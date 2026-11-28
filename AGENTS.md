@@ -79,7 +79,7 @@ tools/check_doc_links.sh        # relative Markdown links resolve
 tools/worktree.sh new|done|list <task>   # git worktree per task in /data/worktrees/pl-<task>/
 tools/validate_data.sh tests/fixtures/data_valid   # validate another data dir
 tools/worktree.sh done <task> --discard  # abandon a task (removes worktree + branch even if unmerged)
-tools/batch.sh duel|match [options]      # headless AI-vs-AI batches (skeleton: exits 2 until roadmap 1.7)
+tools/batch.sh duel|match [options]      # headless AI-vs-AI batches, e.g. duel --a pz4h --b m4_75 --runs 200 --seed 1 --start headon --level normal
 tools/shot.sh [res://scene.tscn] [frames] [out.png]   # render on Xvfb :99 (default main scene, 30 frames, /tmp/opencode/pl-shot.png), then look at the PNG
 tools/play.sh [--windowed] [godot args]   # David plays: real desktop (X11), fullscreen, sound, log out/play.log; Steam entry "Panzer Lanes (dev)"
 tools/sync_agent_twins.sh       # regenerate .opencode/agents/gpt-*.md
