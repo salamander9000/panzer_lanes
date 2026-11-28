@@ -1,0 +1,74 @@
+class_name StartPanel
+extends PanelContainer
+## Start screen of the duel: pick your tank, the target's tank and the start, then Start.
+
+signal start_requested(player_tank: String, target_tank: String, start: String)
+
+var _player: OptionButton = OptionButton.new()
+var _target: OptionButton = OptionButton.new()
+var _start: OptionButton = OptionButton.new()
+
+
+## [param db] lists the tanks; [param start_names] the scenarios of the map; the defaults pre-select entries.
+func setup(db: DataDB, start_names: PackedStringArray, default_player: String, default_target: String,
+		default_start: String) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.1, 0.11, 0.1, 0.96)
+	style.set_corner_radius_all(6)
+	add_theme_stylebox_override("panel", style)
+	set_anchors_preset(Control.PRESET_CENTER)
+	grow_horizontal = Control.GROW_DIRECTION_BOTH
+	grow_vertical = Control.GROW_DIRECTION_BOTH
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 22)
+	add_child(margin)
+	margin.add_child(box)
+	var title := Label.new()
+	title.text = "PANZER LANES  -  target practice"
+	title.add_theme_font_size_override("font_size", 30)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 8)
+	box.add_child(grid)
+	_fill_tanks(_player, db, default_player)
+	_fill_tanks(_target, db, default_target)
+	for i in start_names.size():
+		_start.add_item(start_names[i])
+		if start_names[i] == default_start:
+			_start.select(i)
+	for pair: Array in [["Your tank", _player], ["Target tank", _target], ["Start", _start]]:
+		var l := Label.new()
+		l.text = pair[0]
+		grid.add_child(l)
+		var o: OptionButton = pair[1]
+		o.custom_minimum_size = Vector2(300, 0)
+		grid.add_child(o)
+	var help := Label.new()
+	help.text = "W/S drive, A/D turn (F1: screen-relative scheme)   Mouse aims   LMB fire   RMB look further   Wheel zoom\nF2 third person   R restart   Esc menu"
+	help.add_theme_font_size_override("font_size", 14)
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(help)
+	var go := Button.new()
+	go.text = "Start"
+	go.custom_minimum_size = Vector2(0, 40)
+	go.pressed.connect(func() -> void:
+		start_requested.emit(_player.get_item_text(_player.selected), _target.get_item_text(_target.selected),
+			_start.get_item_text(_start.selected)))
+	box.add_child(go)
+	go.grab_focus.call_deferred()
+
+
+func _fill_tanks(o: OptionButton, db: DataDB, default_id: String) -> void:
+	var ids := db.tank_ids()
+	for i in ids.size():
+		o.add_item(ids[i])
+		o.set_item_metadata(i, ids[i])
+		o.set_item_tooltip(i, String(db.tank(ids[i]).get("name", ids[i])))
+		if ids[i] == default_id:
+			o.select(i)

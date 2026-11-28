@@ -11,9 +11,9 @@ func _init() -> void:
 	for e in errors:
 		printerr("PROBLEM: " + e)
 	if errors.is_empty():
-		print("data OK (%d files: %d rules, %d tanks, %d guns, %d maps, %d ai) in %s" % [
+		print("data OK (%d files: %d rules, %d tanks, %d guns, %d maps, %d ai, %d view) in %s" % [
 			db.file_count(), db.rule_names().size(), db.tank_ids().size(), db.gun_ids().size(),
-			db.map_ids().size(), db.ai_names().size(), dir])
+			db.map_ids().size(), db.ai_names().size(), db.view_names().size(), dir])
 		quit(0)
 	else:
 		printerr("data INVALID: %d problem(s) in %s (%d files read)" % [errors.size(), dir, db.file_count()])

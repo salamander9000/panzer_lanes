@@ -1,0 +1,143 @@
+class_name DuelAudio
+extends Node3D
+## Sound of one duel from sim events and state: gun fire by calibre, reload done (own gun), hit results, shell
+## ground / wall impacts, tank destroyed, and engine idle / drive loops per tank (drive pitched by speed). World
+## sounds are [AudioStreamPlayer3D]s; the listener sits on the own tank. Cue files, gains and the mix:
+## `data/view/audio.json` (volumes from assets/audio/README.md). Take choice uses a view-side RNG.
+
+var _cfg: Dictionary
+var _match: Match
+var _db: DataDB
+var _own_id: int = 0
+var _rng := RandomNumberGenerator.new()
+var _streams: Dictionary = {}          # cue -> Array[AudioStream]
+var _listener: AudioListener3D = AudioListener3D.new()
+var _engines: Dictionary = {}          # tank id -> {idle, drive: AudioStreamPlayer3D}
+var _idle_stream: AudioStream
+var _drive_stream: AudioStream
+var _prev_reload: float = 0.0
+var _caliber: Dictionary = {}
+
+
+func setup(match: Match, db: DataDB, audio_cfg: Dictionary, own_id: int, view_seed: int) -> void:
+	_match = match
+	_db = db
+	_cfg = audio_cfg
+	_own_id = own_id
+	_rng.seed = view_seed
+	if _streams.is_empty():
+		_load_streams()
+	add_child(_listener)
+	_listener.make_current()
+	_prev_reload = match.state.tanks[own_id].reload_left_s
+	for t in match.state.tanks:
+		_caliber[t.id] = float(db.gun(t.def.gun.id)["caliber_mm"])
+		_make_engine(t)
+
+
+func clear() -> void:
+	for id: int in _engines:
+		for k: String in ["idle", "drive"]:
+			var p: AudioStreamPlayer3D = _engines[id][k]
+			if is_instance_valid(p):
+				p.stop()
+				p.queue_free()
+	_engines.clear()
+	_listener.queue_free()
+
+
+## Cues of this step's events.
+func on_step(events: Array[SimEvent]) -> void:
+	for e in events:
+		match e.type:
+			&"shot_fired":
+				var tank: TankState = _match.state.tanks[int(e.data["tank"])]
+				var cue := AudioMath.cue_for_caliber(_cfg["fire_by_caliber_mm"], float(_caliber[tank.id]))
+				_play(cue, Vector2(float(e.data["pos"][0]), float(e.data["pos"][1])))
+			&"shell_hit":
+				_play(String(e.data["result"]), _pt(e.data))
+			&"shell_expired":
+				var reason: String = e.data["reason"]
+				_play("wall" if reason == "obstacle" or reason == "low_cover" else "ground", _pt(e.data))
+			&"tank_destroyed":
+				_play("tank_destroyed", _pt(e.data))
+	var own := _match.state.tanks[_own_id]
+	if _prev_reload > Gun.RELOAD_EPS and own.reload_left_s <= Gun.RELOAD_EPS and own.alive:
+		_play("reload_done", own.pos)
+	_prev_reload = own.reload_left_s
+
+
+## Per frame: listener on the own tank, engine loops from speed.
+func update(views: Array[TankView]) -> void:
+	var eng: Dictionary = _cfg["engine"]
+	for t in _match.state.tanks:
+		var pos := views[t.id].hull_root.global_position
+		var pair: Dictionary = _engines[t.id]
+		var idle: AudioStreamPlayer3D = pair["idle"]
+		var drive: AudioStreamPlayer3D = pair["drive"]
+		idle.global_position = pos
+		drive.global_position = pos
+		if not t.alive:
+			idle.volume_db = float(eng["silent_db"])
+			drive.volume_db = float(eng["silent_db"])
+			continue
+		var mix := AudioMath.engine_mix(t.speed, t.def.max_fwd_mps, eng,
+			0.0 if t.id == _own_id else float(eng["enemy_offset_db"]))
+		idle.volume_db = mix["idle_db"]
+		drive.volume_db = mix["drive_db"]
+		drive.pitch_scale = mix["pitch"]
+		idle.pitch_scale = float(eng["idle_pitch"])
+	_listener.global_position = views[_own_id].hull_root.global_position + Vector3(0.0, float(_cfg["listener_height_m"]), 0.0)
+
+
+func _pt(d: Dictionary) -> Vector2:
+	return Vector2(float(d["point"][0]), float(d["point"][1]))
+
+
+func _load_streams() -> void:
+	var cues: Dictionary = _cfg["cues"]
+	for cue: String in cues:
+		var list: Array[AudioStream] = []
+		for path: String in cues[cue]["files"]:
+			if ResourceLoader.exists(path):
+				list.append(load(path) as AudioStream)
+		_streams[cue] = list
+	var eng: Dictionary = _cfg["engine"]
+	if ResourceLoader.exists(eng["idle_file"]):
+		_idle_stream = load(eng["idle_file"]) as AudioStream
+	if ResourceLoader.exists(eng["drive_file"]):
+		_drive_stream = load(eng["drive_file"]) as AudioStream
+
+
+func _player(db: float, pos: Vector3) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.unit_size = float(_cfg["unit_size_m"])
+	p.max_distance = float(_cfg["max_distance_m"])
+	p.volume_db = db
+	p.position = pos
+	return p
+
+
+## One-shot cue at a sim plane point.
+func _play(cue: String, at: Vector2) -> void:
+	var list: Array = _streams.get(cue, [])
+	if list.is_empty():
+		return
+	var p := _player(float(_cfg["cues"][cue]["volume_db"]), ViewUtil.v3(at, 1.5))
+	p.stream = list[_rng.randi_range(0, list.size() - 1)]
+	add_child(p)
+	p.finished.connect(p.queue_free)
+	p.play()
+
+
+func _make_engine(t: TankState) -> void:
+	var eng: Dictionary = _cfg["engine"]
+	var pair: Dictionary = {}
+	for k: String in ["idle", "drive"]:
+		var p := _player(float(eng["silent_db"]), Vector3.ZERO)
+		p.stream = _idle_stream if k == "idle" else _drive_stream
+		add_child(p)
+		if p.stream != null:
+			p.play()
+		pair[k] = p
+	_engines[t.id] = pair

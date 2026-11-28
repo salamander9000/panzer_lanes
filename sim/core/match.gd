@@ -56,6 +56,8 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 			if not gun_defs.has(gun_id):
 				gun_defs[gun_id] = GunDef.from_dict(gun_id, db.gun(gun_id))
 			tank_defs[tank_id] = TankDef.from_dicts(tank_id, tank_data, gun_defs[gun_id], rules)
+			if setup.reverse_steer_inverted_override >= 0:
+				(tank_defs[tank_id] as TankDef).reverse_steer_inverted = setup.reverse_steer_inverted_override == 1
 		var team: int = seat["team"]
 		var k: int = used.get(team, 0)
 		used[team] = k + 1
@@ -66,7 +68,7 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 
 
 ## Problems with [param setup] against [param db] (empty = fine): unknown map, tank or start scenario, no seats, a seat
-## team that is not the integer 0 or 1,
+## team that is not the integer 0 or 1, a reverse-steering override outside -1..1,
 ## or fewer start entries in the scenario than seats of a team.
 static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 	var out := PackedStringArray()
@@ -75,6 +77,8 @@ static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 		return out
 	if setup.seats.is_empty():
 		out.append("no seats")
+	if setup.reverse_steer_inverted_override < -1 or setup.reverse_steer_inverted_override > 1:
+		out.append("reverse_steer_inverted_override must be -1, 0 or 1, got %d" % setup.reverse_steer_inverted_override)
 	for seat in setup.seats:
 		if not db.has_tank(seat["tank_id"]):
 			out.append("unknown tank '%s'" % seat["tank_id"])

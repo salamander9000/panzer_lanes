@@ -1,0 +1,374 @@
+class_name FxView
+extends Node3D
+## Effects of one duel, driven only by sim events and state: shell tracers (interpolated), muzzle flash, impact dust /
+## sparks, hit flashes per armour result, the ricochet bounce streak, explosion and burning wrecks, and the screen
+## shake requests. All numbers in `data/view/effects.json`. Cosmetic only; the randomness is a view-side RNG.
+
+## Screen shake wanted (trauma 0..1 added to the camera).
+signal shake_requested(trauma: float)
+
+## One fading / moving effect node.
+class Timed extends RefCounted:
+	var node: Node3D
+	var ttl: float = 0.0
+	var total: float = 0.0
+	var velocity: Vector3 = Vector3.ZERO
+	var fade_material: StandardMaterial3D = null
+	var base_alpha: float = 1.0
+	var shrink: bool = false
+
+## One shell in flight, as drawn.
+class Tracer extends RefCounted:
+	var node: MeshInstance3D
+	var origin: Vector2
+	var from: Vector2
+	var to: Vector2
+	var dir: Vector2
+	var height: float = 1.0
+	var dying: bool = false
+
+var _fx: Dictionary
+var _match: Match
+var _db: DataDB
+var _player_id: int = 0
+var _rng := RandomNumberGenerator.new()
+var _timed: Array[Timed] = []
+var _tracers: Dictionary = {}       # shell id -> Tracer
+var _shell_dirs: Dictionary = {}    # shell id -> launch dir (for the cosmetic bounce)
+var _wreck_fx: Dictionary = {}      # tank id -> Node3D (burning wreck)
+var _tracer_mat: StandardMaterial3D
+var _part_mesh: SphereMesh
+var _part_mats: Dictionary = {}
+var _caliber: Dictionary = {}       # tank id -> caliber mm
+
+
+func setup(match: Match, db: DataDB, fx_cfg: Dictionary, player_id: int, view_seed: int) -> void:
+	_match = match
+	_db = db
+	_fx = fx_cfg
+	_player_id = player_id
+	_rng.seed = view_seed
+	_tracer_mat = ViewUtil.unshaded(ViewUtil.color(_fx["tracer"]["color"]))
+	_part_mesh = SphereMesh.new()
+	_part_mesh.radius = 0.5
+	_part_mesh.height = 1.0
+	_part_mesh.radial_segments = 6
+	_part_mesh.rings = 3
+	for t in match.state.tanks:
+		_caliber[t.id] = float(db.gun(t.def.gun.id)["caliber_mm"])
+
+
+## Everything of this step: new tracers and effects from [param events], tracer end points from the shell list.
+func on_step(events: Array[SimEvent]) -> void:
+	# tracers that ended in the previous step have finished their last tick
+	for id: int in _tracers.keys():
+		if (_tracers[id] as Tracer).dying:
+			_free_tracer(id)
+	for e in events:
+		if e.type == &"shot_fired":
+			_on_shot(e.data)
+	var live: Dictionary = {}
+	for s in _match.state.shells:
+		live[s.id] = true
+		var tr: Tracer = _tracers.get(s.id)
+		if tr != null:
+			tr.from = s.prev_pos
+			tr.to = s.pos
+	for id: int in _tracers.keys():
+		if live.has(id):
+			continue
+		var tr: Tracer = _tracers[id]
+		var end := _end_point_of(id, events)
+		if end == Vector2.INF:
+			_free_tracer(id)
+			continue
+		tr.from = tr.to
+		tr.to = end
+		tr.dying = true
+	for e in events:
+		match e.type:
+			&"shell_hit":
+				_on_hit(e.data)
+			&"shell_expired":
+				_on_expired(e.data)
+			&"tank_destroyed":
+				_on_destroyed(e.data)
+			&"wreck_expired":
+				_remove_wreck_fx(int(e.data["tank"]))
+
+
+## Draws the tracers at [param alpha] between the last two ticks.
+func render(alpha: float) -> void:
+	var width := float(_fx["tracer"]["width_m"])
+	var streak := float(_fx["tracer"]["streak_len_m"])
+	for id: int in _tracers:
+		var tr: Tracer = _tracers[id]
+		var head := tr.from.lerp(tr.to, alpha)
+		var length := clampf(head.distance_to(tr.origin), 0.3, streak)
+		var tail := head - tr.dir * length
+		var mid := (head + tail) * 0.5
+		tr.node.position = ViewUtil.v3(mid, tr.height)
+		tr.node.rotation.y = -SimMath.heading_of(tr.dir)
+		tr.node.scale = Vector3(width, width, length)
+		tr.node.visible = true
+
+
+## Removes every effect (new match).
+func clear() -> void:
+	for t in _timed:
+		if is_instance_valid(t.node):
+			t.node.queue_free()
+	_timed.clear()
+	for id: int in _tracers.keys():
+		_free_tracer(id)
+	for id: int in _wreck_fx.keys():
+		_remove_wreck_fx(id)
+	_shell_dirs.clear()
+
+
+func _process(delta: float) -> void:
+	var keep: Array[Timed] = []
+	for t in _timed:
+		t.ttl -= delta
+		if t.ttl <= 0.0 or not is_instance_valid(t.node):
+			if is_instance_valid(t.node):
+				t.node.queue_free()
+			continue
+		var k := 1.0 - t.ttl / t.total
+		if t.velocity != Vector3.ZERO:
+			t.node.position += t.velocity * delta
+		if t.fade_material != null:
+			var c := t.fade_material.albedo_color
+			c.a = t.base_alpha * (1.0 - k)
+			t.fade_material.albedo_color = c
+		if t.shrink:
+			t.node.scale = t.node.scale.lerp(Vector3.ONE * 0.2, k * 0.15)
+		keep.append(t)
+	_timed = keep
+
+
+# --- events ---------------------------------------------------------------------------------------------------
+
+func _on_shot(d: Dictionary) -> void:
+	var tank: TankState = _match.state.tanks[int(d["tank"])]
+	var pos := Vector2(float(d["pos"][0]), float(d["pos"][1]))
+	var dir := Vector2(float(d["dir"][0]), float(d["dir"][1]))
+	var shell_id := int(d["shell"])
+	var height := tank.def.muzzle_height_m
+	var tr := Tracer.new()
+	tr.node = ViewUtil.box(Vector3.ONE, _tracer_mat)
+	tr.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tr.node.visible = false
+	add_child(tr.node)
+	tr.origin = pos
+	tr.from = pos
+	tr.to = pos
+	tr.dir = dir
+	tr.height = height
+	_tracers[shell_id] = tr
+	_shell_dirs[shell_id] = dir
+	var mf: Dictionary = _fx["muzzle_flash"]
+	var cal: float = _caliber[tank.id]
+	var radius := float(mf["radius_per_100mm_m"]) * cal / 100.0
+	_flash(ViewUtil.v3(pos, height), radius, float(mf["duration_s"]), ViewUtil.color(mf["color"]))
+	_burst(ViewUtil.v3(pos, height), Vector3(dir.x, 0.15, dir.y), int(mf["smoke_count"]), float(mf["smoke_lifetime_s"]),
+		float(mf["smoke_size_m"]), float(mf["smoke_speed_mps"]), ViewUtil.color(mf["smoke_color"]), 25.0, -0.5)
+	if tank.id == _player_id:
+		shake_requested.emit(float(_fx["shake"]["own_shot_per_100mm"]) * cal / 100.0)
+
+
+func _on_hit(d: Dictionary) -> void:
+	var target: TankState = _match.state.tanks[int(d["target"])]
+	var owner_id := int(d["owner"])
+	var result: String = d["result"]
+	var p := Vector2(float(d["point"][0]), float(d["point"][1]))
+	var y := _part_height(target.def, d["part"])
+	var h: Dictionary = _fx["hit"][result]
+	var at := ViewUtil.v3(p, y)
+	_flash(at, float(h["flash_radius_m"]), float(h["flash_duration_s"]), ViewUtil.color(h["color"]))
+	_burst(at, Vector3.UP, int(h["count"]), float(h["lifetime_s"]), float(h["size_m"]), float(h["speed_mps"]),
+		ViewUtil.color(h["color"]), 70.0, 4.0)
+	if result == "ricochet":
+		_bounce(p, y, target, d)
+	if int(d["target"]) == _player_id:
+		var cal: float = _caliber.get(owner_id, 75.0)
+		var mult: float = float(_fx["shake"]["result_mult"][result])
+		shake_requested.emit(float(_fx["shake"]["hit_taken_per_100mm"]) * cal / 100.0 * mult)
+
+
+func _on_expired(d: Dictionary) -> void:
+	var reason: String = d["reason"]
+	var p := Vector2(float(d["point"][0]), float(d["point"][1]))
+	var owner_tank: TankState = _match.state.tanks[int(d["owner"])]
+	if reason == "obstacle" or reason == "low_cover":
+		var w: Dictionary = _fx["wall"]
+		var at := ViewUtil.v3(p, owner_tank.def.muzzle_height_m * 0.8)
+		_flash(at, 0.5, float(w["flash_duration_s"]), ViewUtil.color(w["color"]))
+		_burst(at, Vector3.UP, int(w["count"]), float(w["lifetime_s"]), float(w["size_m"]), float(w["speed_mps"]),
+			ViewUtil.color(w["color"]), 80.0, 6.0)
+	else:
+		var g: Dictionary = _fx["dust"]
+		var at := ViewUtil.v3(p, 0.2)
+		_burst(at, Vector3.UP, int(g["count"]), float(g["lifetime_s"]), float(g["size_m"]), float(g["speed_mps"]),
+			ViewUtil.color(g["color"]), 45.0, 5.0)
+
+
+func _on_destroyed(d: Dictionary) -> void:
+	var id := int(d["tank"])
+	var tank: TankState = _match.state.tanks[id]
+	var x: Dictionary = _fx["destroyed"]
+	var at := ViewUtil.v3(tank.pos, tank.def.hull_height_m)
+	_flash(at, float(x["flash_radius_m"]), float(x["flash_duration_s"]), ViewUtil.color(x["explosion_color"]))
+	_burst(at, Vector3.UP, int(x["explosion_count"]), float(x["explosion_lifetime_s"]), float(x["explosion_size_m"]),
+		float(x["explosion_speed_mps"]), ViewUtil.color(x["explosion_color"]), 90.0, 3.0)
+	_remove_wreck_fx(id)
+	var holder := Node3D.new()
+	holder.position = at
+	add_child(holder)
+	var s: Dictionary = _fx["wreck_smoke"]
+	var smoke := _particles(int(s["count"]), float(s["lifetime_s"]), float(s["size_m"]), float(s["speed_mps"]),
+		ViewUtil.color(s["color"]), Vector3.UP, 12.0, -0.6, false)
+	holder.add_child(smoke)
+	var fire := _particles(int(s["fire_count"]), float(s["fire_lifetime_s"]), float(s["fire_size_m"]),
+		float(s["speed_mps"]) * 0.6, ViewUtil.color(s["fire_color"]), Vector3.UP, 20.0, 0.0, false)
+	holder.add_child(fire)
+	_wreck_fx[id] = holder
+	if id == _player_id:
+		shake_requested.emit(float(_fx["shake"]["destroyed"]))
+
+
+func _remove_wreck_fx(id: int) -> void:
+	var n: Node3D = _wreck_fx.get(id)
+	if n != null and is_instance_valid(n):
+		n.queue_free()
+	_wreck_fx.erase(id)
+
+
+## End point of a finished shell from this step's events, or `Vector2.INF`.
+func _end_point_of(shell_id: int, events: Array[SimEvent]) -> Vector2:
+	for e in events:
+		if (e.type == &"shell_hit" or e.type == &"shell_expired") and int(e.data["shell"]) == shell_id:
+			return Vector2(float(e.data["point"][0]), float(e.data["point"][1]))
+	return Vector2.INF
+
+
+func _free_tracer(id: int) -> void:
+	var tr: Tracer = _tracers[id]
+	if is_instance_valid(tr.node):
+		tr.node.queue_free()
+	_tracers.erase(id)
+	_shell_dirs.erase(id)
+
+
+## Cosmetic bounce of a ricochet: the launch direction reflected about the hit face's outward normal (from the
+## target's current hull / turret orientation and the event's `face`; the sim has no normal in the event), turned by
+## a small random angle from the view RNG, drawn as a streak flying off for a moment.
+func _bounce(p: Vector2, y: float, target: TankState, d: Dictionary) -> void:
+	var dir: Vector2 = _shell_dirs.get(int(d["shell"]), Vector2.ZERO)
+	if dir == Vector2.ZERO:
+		return
+	var ang := target.turret_yaw if d["part"] == "turret" and target.def.has_turret else target.heading
+	var fwd := SimMath.dir(ang)
+	var right := SimMath.right(ang)
+	var n := fwd
+	match String(d["face"]):
+		"rear":
+			n = -fwd
+		"side":
+			n = right if dir.dot(right) < 0.0 else -right
+		_:
+			n = fwd
+	var refl := dir - n * (2.0 * dir.dot(n))
+	var jitter := deg_to_rad(float(_fx["bounce"]["turn_jitter_deg"]))
+	refl = refl.rotated(_rng.randf_range(-jitter, jitter)).normalized()
+	var b: Dictionary = _fx["bounce"]
+	var dur := float(b["duration_s"])
+	var mat := ViewUtil.unshaded(ViewUtil.color(b["color"]))
+	var length := float(_fx["tracer"]["streak_len_m"]) * 0.6
+	var node := ViewUtil.box(Vector3.ONE, mat)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.scale = Vector3(float(b["width_m"]), float(b["width_m"]), length)
+	node.position = ViewUtil.v3(p, y) + ViewUtil.v3(refl, 0.0) * (length * 0.5)
+	node.rotation.y = -SimMath.heading_of(refl)
+	add_child(node)
+	var t := Timed.new()
+	t.node = node
+	t.ttl = dur
+	t.total = dur
+	t.velocity = Vector3(refl.x, 0.15, refl.y) * (float(b["length_m"]) / dur)
+	t.fade_material = mat
+	_timed.append(t)
+
+
+# --- builders ---------------------------------------------------------------------------------------------------
+
+## Height of a hit on a part (for the effect only).
+func _part_height(def: TankDef, part: String) -> float:
+	if part == "turret" and def.has_turret:
+		return def.hull_height_m + def.turret_height_m * 0.5
+	return def.hull_height_m * 0.6
+
+
+func _flash(at: Vector3, radius: float, duration: float, color: Color) -> void:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = radius
+	sm.height = radius * 2.0
+	sm.radial_segments = 8
+	sm.rings = 4
+	mi.mesh = sm
+	var mat := ViewUtil.unshaded(color)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = at
+	add_child(mi)
+	var t := Timed.new()
+	t.node = mi
+	t.ttl = duration
+	t.total = duration
+	t.shrink = true
+	_timed.append(t)
+
+
+## One-shot particle burst at [param at] (frees itself after the lifetime).
+func _burst(at: Vector3, dir: Vector3, count: int, lifetime: float, size: float, speed: float, color: Color,
+		spread_deg: float, gravity_y: float) -> void:
+	var p := _particles(count, lifetime, size, speed, color, dir, spread_deg, gravity_y, true)
+	p.position = at
+	add_child(p)
+	var t := Timed.new()
+	t.node = p
+	t.ttl = lifetime + 0.3
+	t.total = t.ttl
+	_timed.append(t)
+
+
+func _particles(count: int, lifetime: float, size: float, speed: float, color: Color, dir: Vector3,
+		spread_deg: float, gravity_y: float, one_shot: bool) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = maxi(count, 1)
+	p.lifetime = lifetime
+	p.one_shot = one_shot
+	p.explosiveness = 1.0 if one_shot else 0.0
+	p.direction = dir.normalized()
+	p.spread = spread_deg
+	p.initial_velocity_min = speed * 0.5
+	p.initial_velocity_max = speed
+	p.gravity = Vector3(0.0, gravity_y, 0.0)
+	p.scale_amount_min = size * 0.6
+	p.scale_amount_max = size
+	p.mesh = _part_mesh
+	p.material_override = _particle_material()
+	var g := Gradient.new()
+	g.set_color(0, Color(color.r, color.g, color.b, color.a))
+	g.set_color(1, Color(color.r, color.g, color.b, 0.0))
+	p.color_ramp = g
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = true
+	return p
+
+
+func _particle_material() -> StandardMaterial3D:
+	if not _part_mats.has("m"):
+		_part_mats["m"] = ViewUtil.unshaded(Color.WHITE, true)
+	return _part_mats["m"]

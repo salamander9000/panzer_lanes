@@ -452,3 +452,52 @@ func test_armour_rules_checks() -> void:
 func test_ai_file_needs_id_and_source() -> void:
 	var errors := _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d.erase("source"))
 	_assert_error(errors, ["ai/difficulty.json: source: missing required key"])
+
+
+# --- view data -------------------------------------------------------------------------------------------------
+
+## Fixture copy with a view/<name>.json written from `d`; returns the errors of loading it.
+func _load_with_view(name: String, d: Dictionary) -> PackedStringArray:
+	var dir := _copy_fixture()
+	_write(dir, "view/%s.json" % name, d)
+	return DataDB.new().load_dir(dir)
+
+
+func test_view_files_are_optional_and_loaded_by_name() -> void:
+	var dir := _copy_fixture()
+	var db := DataDB.new()
+	assert_eq(db.load_dir(dir), PackedStringArray())
+	assert_eq(db.view_names(), PackedStringArray())
+	assert_eq(db.view("camera"), {})
+	_write(dir, "view/other.json", {"id": "other", "source": "estimated", "x": 1})
+	assert_eq(db.load_dir(dir), PackedStringArray(), "unknown view names only need id and source")
+	assert_true(db.has_view("other"))
+	assert_eq(db.view("other")["x"], 1.0)
+	assert_eq(db.view_names(), PackedStringArray(["other"]))
+
+
+func test_real_view_files_are_all_loaded() -> void:
+	var db := DataDB.new()
+	db.load_dir("res://data")
+	for n in ["audio", "camera", "controls", "duel", "effects", "hud", "world"]:
+		assert_true(db.has_view(n), "view/%s.json" % n)
+
+
+func test_view_header_is_checked() -> void:
+	_assert_error(_load_with_view("other", {"id": "wrong", "source": "estimated"}), ["view/other.json", "id"])
+	_assert_error(_load_with_view("other", {"id": "other"}), ["view/other.json", "source"])
+
+
+func test_view_schema_missing_key_wrong_type_and_colour() -> void:
+	var real := JSON.parse_string(FileAccess.get_file_as_string("res://data/view/camera.json")) as Dictionary
+	var broken := real.duplicate(true)
+	(broken["follow"] as Dictionary).erase("pitch_deg")
+	_assert_error(_load_with_view("camera", broken), ["view/camera.json", "follow.pitch_deg", "missing"])
+	broken = real.duplicate(true)
+	broken["follow"]["zoom_min"] = 2.0
+	_assert_error(_load_with_view("camera", broken), ["follow.zoom_min", "zoom_max"])
+	var hud := JSON.parse_string(FileAccess.get_file_as_string("res://data/view/hud.json")) as Dictionary
+	hud["outline"]["colors"]["pen"] = [1.0, 0.0]
+	_assert_error(_load_with_view("hud", hud), ["view/hud.json", "outline.colors.pen", "colour"])
+	hud["outline"]["colors"]["pen"] = [1.0, 0.0, 2.0]
+	_assert_error(_load_with_view("hud", hud), ["outline.colors.pen", "colour"])

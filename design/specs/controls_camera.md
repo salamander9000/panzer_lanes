@@ -48,4 +48,112 @@ in a small start panel), restart key R. Launch: `tools/play.sh res://game/duel/d
 
 ## As built
 
-(filled in by the implementing orchestrator)
+### Target-practice duel (roadmap 1.5)
+
+Launch: `tools/play.sh res://game/duel/duel.tscn` (it is also the project's main scene now). A start panel picks your
+tank, the target's tank and the start (`headon` / `flank`); the target is an idle tank (no bot yet).
+
+**Files.** `game/duel/duel.tscn` + `duel.gd` (scene driver); `game/input/` (`scheme_b.gd`, `seat_controller.gd`,
+`idle_controller.gd`, `player_controller.gd`); `game/view/` (`camera_math.gd`, `camera_rig.gd`, `world_view.gd`,
+`tank_view.gd`, `fx_view.gd`, `view_util.gd`); `game/ui/` (`hud.gd`, `armour_outline.gd`, `start_panel.gd`,
+`pause_menu.gd`); `game/audio/` (`duel_audio.gd`, `audio_math.gd`); numbers in `data/view/*.json`
+([schema](../../data/README.md#viewjson)); tests `tests/unit/test_input_scheme_b.gd`, `test_camera_math.gd`,
+`test_audio_math.gd`, `test_duel_game.gd`, `tests/sim/test_reverse_override.gd`.
+
+**Scene.** `Duel` (Node3D, `duel.gd`) with `WorldEnvironment` and `Sun` from the .tscn; everything else is built in code:
+`CameraRig` (+ `Camera3D`), a `CanvasLayer` with `Hud`, `StartPanel`, `PauseMenu`, and per match a `World` node
+holding `WorldView` (ground grid, boundary bars, obstacles extruded from the sim polygons: `low` 1 m, `high` 6 m,
+heights in `world.json`), one `TankView` per tank, `FxView`, `DuelAudio` and the `ArmourOutline`. A new match frees the
+`World` node.
+
+**Fixed step.** `_process(delta)` adds the real delta to an accumulator and calls `Match.step` while it holds a tick
+(`rules/sim.json tick_hz`), at most `duel.max_steps_per_frame` (5) per frame (the rest is dropped). Rendering
+interpolates `prev_pos/prev_heading/prev_turret_yaw` -> current with `alpha = accumulator * tick_hz` (`lerp_angle`).
+Shell tracers are the game's own nodes keyed by shell id: a shell that ended this tick is drawn flying on to its event
+`point` for its last tick, so it visibly arrives.
+
+**Bot hook (roadmap 1.6).** `SeatController.command_for(match: Match, tank_id: int) -> TankCommand` (null = no
+command). The duel holds `controllers: Dictionary[int, SeatController]`; once per tick, in tank-id order, before
+`Match.step`, it asks each and passes the non-null answers. Seat 0 = `PlayerController`, seat 1 = `IdleController`
+(returns null: the target stands still, never fires). **To add the bot: subclass `SeatController` and put it into
+`controllers[1]` in `Duel._make_controllers()`.** Nothing else in `game/` changes.
+
+**Input map** (`project.godot`): `move_forward/back/left/right` (W S A D), `fire` (LMB), `aim_precise` (RMB hold),
+`zoom_in/out` (wheel), `toggle_scheme` (F1), `toggle_camera` (F2), `restart` (R), `pause` (Esc). Window 1920x1080,
+resizable, stretch `canvas_items` + `expand` (the UI scales; a wider window shows more canvas, not a bigger HUD).
+
+**Aim.** Follow camera: the cursor ray hit on y = 0 (`CameraMath.ground_hit`), computed after the camera moved each
+frame, is the command's `aim_point` for the next ticks. The reticle is drawn at that point clamped to the gun's
+`max_range_m` (from the `GunDef`), range text "N m" and colour in / out of range; the raw cursor keeps the reload ring (and a
+dot when the reticle is clamped away from it). LMB: held fires when loaded; a click shorter than a tick still fires
+once (latch). Third person: `aim_point = tank pos + dir(yaw) * aim_distance_m`, the mouse is captured; no range text
+there.
+
+**Scheme B** (`SchemeB.map`, pure, tested): keys give one of 8 screen directions (screen up = north = heading 0, S alone
+= reverse). `err` = signed shortest angle from the hull heading to the wanted heading. `steer = sign(err) *
+min(|err| / full_steer_deg, 1)`, 0 inside `deadband_deg`; `throttle` 1 up to `slow_start_deg`, falling linearly to
+`min_throttle` (0) at `stop_deg` (big angles pivot on the spot, it never drives backwards toward a key behind it). S alone
+= throttle -1, steer 0 (along the current heading). **Reverse steering:** the sim flips steer while `speed < 0` when
+`reverse_steer_inverted` is set; scheme B flips it back in that case so the hull still turns toward the key (also tested
+against the real sim for both settings). Scheme A is plain W/S throttle, A/D steer; with reverse inversion on, reversing
+steers like a car.
+
+**Camera** (`CameraRig` + `CameraMath`, `camera.json`): follow = `focus = tank + offset`; `offset` = look-ahead toward the
+cursor (`lookahead_frac` 0.25, max 25 m; RMB blends to 0.4 / 35 m and zoom x1.12 over `precise_blend_time_s`), smoothed with a
+critically damped spring (`offset_smooth_time_s` 0.14) while the tank itself is not smoothed (the interpolated hull is
+already smooth), so following a fast tank has no lag. Camera = focus + `distance_m` (44) back along the pitch (55 deg), north-up, divided by the
+wheel zoom (0.8-1.3, smoothed). A 6 m hull is ~190 px long at 1080p. **Ultrawide clamp:** vertical fov 40 deg (`KEEP_HEIGHT`)
+unless the horizontal fov at the window's aspect would exceed `max_h_fov_deg` (67): then `KEEP_WIDTH` with that horizontal fov,
+so 3440x1440 sees no more width than a ~1.85:1 window (and a bit less height) (`CameraMath.fit`, tested). Third person (F2): camera `back_m`
+11 behind the hull centre / `up_m` 3.6 up, looking `look_at_m` ahead along the mouse yaw; the yaw is the turret aim; own
+tank's body fills a lot of the lower screen (tune in data). Screen shake: trauma added per own shot / hit taken / own
+death, offset = `max_offset_m * trauma^2` (view RNG), decays per second.
+
+**Tank view.** Tracks, hull body, nose strip, turret box and barrel from the `TankDef` (sizes, pivot offset, muzzle
+height; barrel radius from the gun's calibre), colours by the tank's side, a flat team plate under it (blue = yours, red =
+enemy). Dead tank: dark colours, burning smoke emitter; the model disappears on `wreck_expired`.
+
+**Effects** (`FxView`, `effects.json`): muzzle flash + smoke puff and a tracer per `shot_fired`; hit flash + particle
+burst per `shell_hit` by result; dust (range / bounds) or wall sparks (obstacle / low_cover) per `shell_expired`;
+explosion + wreck smoke and fire on `tank_destroyed`. **Ricochet bounce** is cosmetic: the event carries no normal, so the
+view reflects the shell's launch direction (remembered from `shot_fired`) about the hit face's outward normal taken from the
+target's current hull / turret orientation and the event's `face` (side: the side the shell came at), turns it by
++-`turn_jitter_deg` from the view RNG, and flies a white streak off for `bounce.duration_s`.
+
+**HUD** (`Hud`, one custom-drawn Control, `hud.json`): bottom-centre HP bar with ammo ("AP"); reticle + range text; reload ring
+around the cursor (fills `1 - reload_left_s / reload_s`, ready colour when full); enemy name + HP bar over living enemies
+(unprojected); hit markers at the impact point ("PEN" orange, "PARTIAL" yellow, "CHIP" grey, "RICOCHET" white, with
+`-damage`), rising and fading; kill feed top right ("<killer name> destroyed <victim name>"); bottom-left indicator line (scheme,
+camera, reverse steering) and a toast when F1 / F2 change it; end banner ("TARGET DESTROYED" / "YOU WERE DESTROYED", R restarts).
+
+**Armour outline** (`ArmourOutline`): eight strips (hull and turret x front / left / right / rear) on the own tank at roof
+height, so the hull does not hide them from the camera, refreshed at `update_hz` (10) from
+`Armour.expected_per_face(enemy.def.gun, enemy.pivot(), own, rules.armour)` for every living enemy. Colour = result:
+ricochet and chip green, partial yellow, pen red (`hud.json outline.colors`). Rule: a strip is coloured only if its face points
+toward an enemy (`visible`; for the side the one nearest the enemy, picked by the sign of the dot with the box's right axis);
+the others (rear when the enemy is in front, the far side) are neutral grey (`hidden_color`); with several enemies the worst
+result wins. No living enemy: all neutral; own tank dead: hidden. The colours change as the hull is angled (tested).
+
+**Audio** (`DuelAudio`, `audio.json`): `AudioStreamPlayer3D`s with the listener (`AudioListener3D`) on the own tank, so
+distance falloff is from the player's tank, not the high camera. `shot_fired` -> `fire_<n>` cue by the nearest key of
+`fire_by_caliber_mm` to the gun's `caliber_mm` (75 -> `fire_75` for kwk40 and m3, 88 -> `fire_88`); `shell_hit` -> the result's cue;
+`shell_expired` reason `obstacle` / `low_cover` -> `wall`, `range` / `bounds` -> `ground`; `tank_destroyed` -> `tank_destroyed`;
+`reload_done` when the own `reload_left_s` crosses to 0 (view-side check each step). Takes picked with a view RNG. Idle and
+drive loops per tank run all the time: equal-power crossfade by speed (`drive_full_speed_frac`), drive pitch
+`pitch_min..pitch_max` by speed, enemies `enemy_offset_db` quieter. Gains from `audio.json` (= assets/audio/README).
+
+**Pause menu** (Esc, the sim stops stepping): Resume, Restart, control scheme A/B, camera follow / third person, "Reverse steering
+inverted (restarts the duel)" (sets `MatchSetup.reverse_steer_inverted_override` to 1 / 0 and restarts at once; it shows the
+data value until touched), bot difficulty (disabled: "coming with the bot"), Back to start panel, Quit. Scheme, camera and reverse
+settings persist over restarts (R, menu, start panel).
+
+**MatchSetup override.** `reverse_steer_inverted_override` (-1 data / 0 / 1), see [architecture](architecture.md#sim-core-roadmap-11-13).
+
+**Command line** (after `--`, for screenshots and playtests): `--autostart` (skip the start panel), `--player=<tank>`,
+`--target=<tank>`, `--start=<scenario>`, `--seed=N`, `--scheme=a|b`, `--camera=follow|third`, `--demo` (drive toward the
+target until `demo_gap_m`, aim at it, fire continuously), `--ff=N` (step N ticks before the first frame), `--pause`.
+`tools/shot.sh <scene> <frames> <out.png> -- <those args>` forwards them. Without `--seed` the match seed comes from the clock
+(view side; the seed is not logged anywhere yet).
+
+**Known limits.** The idle target does not turn its turret (only a command sets the aim). The outline needs a living enemy to
+colour. Agent runs are silent (Dummy audio), so the audio mix is untested by ear.

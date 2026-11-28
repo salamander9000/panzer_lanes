@@ -1,0 +1,415 @@
+extends Node3D
+## The Phase 1 duel scene: start panel -> a [Match] on `duel_arena` with the player's tank (seat 0) and a target (seat 1).
+##
+## This script only drives and shows the sim: a fixed-step accumulator calls `Match.step` at the data tick rate,
+## the views interpolate between ticks, input becomes [TankCommand]s through [SeatController]s. No rules here.
+##
+## **Bot hook (roadmap 1.6):** `controllers` maps tank id -> [SeatController]. Every tick the duel calls
+## `command_for(match, id)` on each (id order) and passes the non-null answers to `Match.step`. Seat 0 is a
+## [PlayerController]; seat 1 is an [IdleController] (target practice). A bot = a `SeatController` subclass put
+## into `controllers[1]` in [method _make_controllers]; nothing else changes.
+##
+## Command line (after `--`): `--autostart [--player=pz4h] [--target=tiger1] [--start=headon|flank] [--seed=N]
+## [--scheme=a|b] [--camera=follow|third] [--demo] [--ff=N] [--pause]`. `--demo` drives toward the target (until `demo_gap_m`),
+## aims at it and fires continuously; `--ff=N` steps N ticks before the first frame (screenshots, playtests); `--pause` opens the pause menu at once.
+
+enum Phase { START, PLAYING, PAUSED }
+
+var _db: DataDB = DataDB.new()
+var _cfg: Dictionary = {}
+var _phase: Phase = Phase.START
+var _tick_dt: float = 1.0 / 30.0
+var _tick_hz: float = 30.0
+var _accumulator: float = 0.0
+
+var _player_tank: String = ""
+var _target_tank: String = ""
+var _start_name: String = ""
+var _seed_arg: int = -1
+var _reverse_override: int = -1
+var _demo: bool = false
+var _fast_forward: int = 0
+var _open_pause: bool = false
+
+var _match: Match = null
+var _player_id: int = 0
+var controllers: Dictionary[int, SeatController] = {}
+var _player: PlayerController = PlayerController.new()
+var _views: Array[TankView] = []
+var _world_root: Node3D = null
+var _fx: FxView = null
+var _audio: DuelAudio = null
+var _outline: ArmourOutline = null
+var _outline_acc: float = 0.0
+
+var _cam: CameraRig = CameraRig.new()
+var _hud: Hud = Hud.new()
+var _start_panel: StartPanel = StartPanel.new()
+var _pause_menu: PauseMenu = PauseMenu.new()
+var _ui: CanvasLayer = CanvasLayer.new()
+var _error_label: Label = null
+
+var _precise_held: bool = false
+var _tp_yaw: float = 0.0
+var _cursor_ground: Vector2 = Vector2.INF
+
+
+func _ready() -> void:
+	var errors := _db.load_dir("res://data")
+	if not errors.is_empty():
+		_show_error("Data problems:\n" + "\n".join(errors))
+		return
+	for n in ["duel", "camera", "controls", "world", "hud", "effects", "audio"]:
+		if not _db.has_view(n):
+			_show_error("data/view/%s.json is missing" % n)
+			return
+		_cfg[n] = _db.view(n)
+	_tick_hz = float(_db.rules("sim")["tick_hz"])
+	_tick_dt = 1.0 / _tick_hz
+	_apply_light()
+	add_child(_cam)
+	_cam.setup(_cfg["camera"], _cfg["effects"]["shake"])
+	add_child(_ui)
+	_hud.setup(_db, _cfg["hud"])
+	_ui.add_child(_hud)
+	_player.scheme_b_tune = _cfg["controls"]["scheme_b"]
+	var duel_cfg: Dictionary = _cfg["duel"]
+	_player_tank = duel_cfg["default_player_tank"]
+	_target_tank = duel_cfg["default_target_tank"]
+	_start_name = duel_cfg["default_start"]
+	var autostart := _parse_args()
+	var map_def := MapDef.from_dict(duel_cfg["default_map"], _db.map(duel_cfg["default_map"]))
+	_start_panel.setup(_db, map_def.start_names(), _player_tank, _target_tank, _start_name)
+	_start_panel.start_requested.connect(_on_start_requested)
+	_ui.add_child(_start_panel)
+	_pause_menu.setup()
+	_pause_menu.visible = false
+	_pause_menu.resume_requested.connect(_resume)
+	_pause_menu.restart_requested.connect(_restart)
+	_pause_menu.scheme_changed.connect(func(i: int) -> void: _set_scheme(i as PlayerController.Scheme))
+	_pause_menu.camera_changed.connect(func(i: int) -> void: _set_camera_mode(i as CameraRig.Mode))
+	_pause_menu.reverse_inverted_changed.connect(_on_reverse_changed)
+	_pause_menu.back_requested.connect(_back_to_start)
+	_pause_menu.quit_requested.connect(func() -> void: get_tree().quit())
+	_ui.add_child(_pause_menu)
+	if autostart:
+		_start_match()
+	else:
+		_show_start_panel()
+
+
+func _show_error(text: String) -> void:
+	push_error(text)
+	_error_label = Label.new()
+	_error_label.text = text
+	add_child(_error_label)
+
+
+func _apply_light() -> void:
+	var l: Dictionary = _cfg["world"]["light"]
+	var sun: DirectionalLight3D = $Sun
+	sun.rotation_degrees = Vector3(float(l["sun_pitch_deg"]), float(l["sun_yaw_deg"]), 0.0)
+	sun.light_energy = float(l["sun_energy"])
+	sun.directional_shadow_max_distance = float(l["shadow_max_distance_m"])
+	($WorldEnvironment as WorldEnvironment).environment.ambient_light_energy = float(l["ambient_energy"])
+
+
+## Reads `OS.get_cmdline_user_args()`; returns true for `--autostart`.
+func _parse_args() -> bool:
+	var autostart := false
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--autostart":
+			autostart = true
+		elif arg == "--demo":
+			_demo = true
+		elif arg == "--pause":
+			_open_pause = true
+		elif arg.begins_with("--ff="):
+			_fast_forward = int(arg.substr(5))
+		elif arg.begins_with("--player="):
+			_player_tank = arg.substr(9)
+		elif arg.begins_with("--target="):
+			_target_tank = arg.substr(9)
+		elif arg.begins_with("--start="):
+			_start_name = arg.substr(8)
+		elif arg.begins_with("--seed="):
+			_seed_arg = int(arg.substr(7))
+		elif arg.begins_with("--scheme="):
+			_player.scheme = PlayerController.Scheme.B if arg.substr(9).to_lower() == "b" else PlayerController.Scheme.A
+		elif arg.begins_with("--camera="):
+			_cam.mode = CameraRig.Mode.THIRD_PERSON if arg.substr(9).begins_with("t") else CameraRig.Mode.FOLLOW
+	return autostart
+
+
+# --- match lifecycle -------------------------------------------------------------------------------------------
+
+func _on_start_requested(player_tank: String, target_tank: String, start: String) -> void:
+	_player_tank = player_tank
+	_target_tank = target_tank
+	_start_name = start
+	_start_match()
+
+
+func _start_match() -> void:
+	_teardown_match()
+	var duel_cfg: Dictionary = _cfg["duel"]
+	var setup := MatchSetup.new()
+	setup.map_id = duel_cfg["default_map"]
+	setup.start = _start_name
+	setup.add_seat(int(duel_cfg["player_team"]), _player_tank)
+	setup.add_seat(int(duel_cfg["target_team"]), _target_tank)
+	setup.reverse_steer_inverted_override = _reverse_override
+	var seed_value := _seed_arg if _seed_arg >= 0 else int(Time.get_ticks_usec() & 0x7fffffff)
+	_match = Match.new(_db, setup, seed_value)
+	if not _match.errors.is_empty():
+		_show_error("Match setup failed: " + ", ".join(_match.errors))
+		_match = null
+		return
+	_player_id = 0
+	_start_panel.visible = false
+	_pause_menu.visible = false
+	_build_world()
+	_make_controllers()
+	_hud.bind(_match, _player_id, _cam, _player, _views)
+	_cam.reset()
+	_tp_yaw = _match.state.tanks[_player_id].turret_yaw
+	_accumulator = 0.0
+	_cursor_ground = Vector2.INF
+	_precise_held = false
+	_player.release_fire()
+	_phase = Phase.PLAYING
+	_apply_mouse_mode()
+	get_viewport().warp_mouse(get_viewport().get_visible_rect().size * 0.5)
+	_refresh_indicator()
+	for i in _fast_forward:
+		_step_once()
+	_fast_forward = 0
+	_outline.refresh(_match, _match.state.tanks[_player_id])
+	_render(0.0, 0.0)
+	if _open_pause:
+		_open_pause = false
+		_pause()
+
+
+## One controller per seat. Roadmap 1.6: put the bot for seat 1 here.
+func _make_controllers() -> void:
+	controllers.clear()
+	controllers[0] = _player
+	controllers[1] = IdleController.new()
+
+
+func _build_world() -> void:
+	_world_root = Node3D.new()
+	_world_root.name = "World"
+	add_child(_world_root)
+	var wv := WorldView.new()
+	_world_root.add_child(wv)
+	wv.build(_match.state.map, _cfg["world"])
+	_views.clear()
+	for t in _match.state.tanks:
+		var tv := TankView.new()
+		_world_root.add_child(tv)
+		tv.setup(t.def, _cfg["world"]["tank"], t.def.side, t.id == _player_id,
+			float(_db.gun(t.def.gun.id)["caliber_mm"]))
+		_views.append(tv)
+	var view_seed := _match.seed_value ^ 0x5bd1e995
+	_fx = FxView.new()
+	_world_root.add_child(_fx)
+	_fx.setup(_match, _db, _cfg["effects"], _player_id, view_seed)
+	_fx.shake_requested.connect(_cam.add_trauma)
+	_audio = DuelAudio.new()
+	_world_root.add_child(_audio)
+	_audio.setup(_match, _db, _cfg["audio"], _player_id, view_seed)
+	_outline = ArmourOutline.new()
+	_world_root.add_child(_outline)
+	_outline.setup(_match.state.tanks[_player_id].def, _cfg["hud"]["outline"], _views[_player_id])
+	_outline_acc = 0.0
+
+
+func _teardown_match() -> void:
+	if _audio != null:
+		_audio.clear()
+	if _world_root != null:
+		_world_root.queue_free()
+		_world_root = null
+	_fx = null
+	_audio = null
+	_outline = null
+	_views.clear()
+	_match = null
+
+
+func _restart() -> void:
+	if _match != null:
+		_start_match()
+
+
+func _back_to_start() -> void:
+	_teardown_match()
+	_hud.active = false
+	_pause_menu.visible = false
+	_show_start_panel()
+
+
+func _show_start_panel() -> void:
+	_phase = Phase.START
+	_start_panel.visible = true
+	_apply_mouse_mode()
+
+
+# --- pause and settings -------------------------------------------------------------------------------------------
+
+func _pause() -> void:
+	_phase = Phase.PAUSED
+	_pause_menu.sync(int(_player.scheme), int(_cam.mode), _match.defs[_player_id].reverse_steer_inverted)
+	_pause_menu.visible = true
+	_player.enabled = false
+	_apply_mouse_mode()
+
+
+func _resume() -> void:
+	_phase = Phase.PLAYING
+	_pause_menu.visible = false
+	_player.enabled = true
+	_player.release_fire()
+	_precise_held = false
+	_apply_mouse_mode()
+
+
+func _set_scheme(s: PlayerController.Scheme) -> void:
+	_player.scheme = s
+	_refresh_indicator()
+	_hud.show_toast("Controls A: W/S drive, A/D turn" if s == PlayerController.Scheme.A else "Controls B: screen-relative WASD")
+
+
+func _set_camera_mode(m: CameraRig.Mode) -> void:
+	_cam.mode = m
+	if _match != null:
+		_tp_yaw = _match.state.tanks[_player_id].turret_yaw
+	_apply_mouse_mode()
+	_refresh_indicator()
+	_hud.show_toast("Camera: follow" if m == CameraRig.Mode.FOLLOW else "Camera: third person")
+
+
+func _on_reverse_changed(on: bool) -> void:
+	_reverse_override = 1 if on else 0
+	_start_match()
+
+
+func _apply_mouse_mode() -> void:
+	_hud.show_reticle = _phase == Phase.PLAYING
+	if _phase == Phase.PLAYING:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _cam.mode == CameraRig.Mode.THIRD_PERSON \
+			else Input.MOUSE_MODE_CONFINED_HIDDEN
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _refresh_indicator() -> void:
+	if _match == null:
+		return
+	_hud.indicator_text = "Controls %s | %s | reverse steering %s | Esc menu  F1 scheme  F2 camera  R restart" % [
+		"A" if _player.scheme == PlayerController.Scheme.A else "B",
+		"follow camera" if _cam.mode == CameraRig.Mode.FOLLOW else "third person",
+		"inverted" if _match.defs[_player_id].reverse_steer_inverted else "normal"]
+
+
+# --- input ------------------------------------------------------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _phase == Phase.START or _match == null:
+		return
+	if event.is_action_pressed(&"pause"):
+		if _phase == Phase.PLAYING:
+			_pause()
+		else:
+			_resume()
+		get_viewport().set_input_as_handled()
+		return
+	if _phase != Phase.PLAYING:
+		return
+	if event.is_action_pressed(&"restart"):
+		_restart()
+	elif event.is_action_pressed(&"toggle_scheme"):
+		_set_scheme(PlayerController.Scheme.B if _player.scheme == PlayerController.Scheme.A else PlayerController.Scheme.A)
+	elif event.is_action_pressed(&"toggle_camera"):
+		_set_camera_mode(CameraRig.Mode.THIRD_PERSON if _cam.mode == CameraRig.Mode.FOLLOW else CameraRig.Mode.FOLLOW)
+	elif event.is_action_pressed(&"zoom_in"):
+		_cam.add_zoom_steps(1)
+	elif event.is_action_pressed(&"zoom_out"):
+		_cam.add_zoom_steps(-1)
+	elif event.is_action(&"fire"):
+		if event.is_pressed():
+			_player.press_fire()
+		else:
+			_player.release_fire()
+	elif event.is_action(&"aim_precise"):
+		_precise_held = event.is_pressed()
+	elif event is InputEventMouseMotion and _cam.mode == CameraRig.Mode.THIRD_PERSON:
+		var motion := event as InputEventMouseMotion
+		_tp_yaw = SimMath.wrap_angle(_tp_yaw + deg_to_rad(motion.relative.x * float(_cfg["camera"]["third_person"]["mouse_deg_per_px"])))
+
+
+# --- frame ------------------------------------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if _phase != Phase.PLAYING or _match == null:
+		return
+	_accumulator += delta
+	var max_steps := int(_cfg["duel"]["max_steps_per_frame"])
+	var steps := 0
+	while _accumulator >= _tick_dt and steps < max_steps:
+		_step_once()
+		_accumulator -= _tick_dt
+		steps += 1
+	if steps >= max_steps and _accumulator >= _tick_dt:
+		_accumulator = fposmod(_accumulator, _tick_dt)   # spiral guard: drop the time we could not simulate
+	_render(clampf(_accumulator * _tick_hz, 0.0, 1.0), delta)
+
+
+func _step_once() -> void:
+	if _demo:
+		var enemy := _match.state.tanks[1]
+		_player.aim_point = enemy.pos
+		_player.fire_held = true
+	var commands: Dictionary = {}
+	var ids: Array = controllers.keys()
+	ids.sort()
+	for id: int in ids:
+		var c := controllers[id].command_for(_match, id)
+		if _demo and id == _player_id and c != null:
+			var far := _match.state.tanks[_player_id].pos.distance_to(_match.state.tanks[1].pos) > float(_cfg["duel"]["demo_gap_m"])
+			c.throttle = 1.0 if far else 0.0
+			c.steer = 0.0
+		if c != null:
+			commands[id] = c
+	var events := _match.step(commands)
+	for e in events:
+		if e.type == &"wreck_expired":
+			_views[int(e.data["tank"])].visible = false   # the wreck obstacle is gone, so is its model
+	_fx.on_step(events)
+	_audio.on_step(events)
+	_hud.on_step(events)
+
+
+func _render(alpha: float, delta: float) -> void:
+	var own := _match.state.tanks[_player_id]
+	for t in _match.state.tanks:
+		_views[t.id].update(t, alpha)
+	_fx.render(alpha)
+	var own_pos := _views[_player_id].render_pos(own, alpha)
+	var vp_size := get_viewport().get_visible_rect().size
+	_cam.update(delta, own_pos, _cursor_ground, _precise_held, _tp_yaw, vp_size)
+	# the cursor ray with the camera as it is now; used for the next ticks and the next camera frame
+	if _cam.mode == CameraRig.Mode.FOLLOW:
+		_cursor_ground = _match.state.tanks[1].pos if _demo else _cam.ground_under(get_viewport().get_mouse_position())
+		if _cursor_ground != Vector2.INF and not _demo:
+			_player.aim_point = _cursor_ground
+	else:
+		_cursor_ground = Vector2.INF
+		_player.aim_point = CameraMath.third_person_aim(own.pos, _tp_yaw, float(_cfg["camera"]["third_person"]["aim_distance_m"]))
+	_audio.update(_views)
+	_outline_acc += delta
+	if _outline_acc >= 1.0 / float(_cfg["hud"]["outline"]["update_hz"]):
+		_outline_acc = 0.0
+		_outline.refresh(_match, own)

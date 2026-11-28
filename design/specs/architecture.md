@@ -173,6 +173,9 @@ m.state_hash() -> int
 - `start = "random"` draws one `randi_range` from the match rng (before anything else) over the sorted scenario
   names. Seat i takes the k-th start entry of its team. Setup errors go to `m.errors` (no `push_error`); the rng is
   seeded first, so even a failed match hashes the same.
+- `MatchSetup.reverse_steer_inverted_override` (int, default -1 = use the data; 0 / 1 = force reverse steering off / on
+  for every seat) is applied to the typed `TankDef`s when the match is built (duel pause menu; tested in
+  `tests/sim/test_reverse_override.gd`). An out-of-range value is a setup error.
 - `keep_log = false` leaves `event_log` empty (long batches); `step` still returns the events.
 - Commands: missing id = previous throttle/steer/aim, no fire. Throttle/steer clamped, non-finite -> 0; a non-finite
   aim keeps the previous aim. A tank never given an aim point carries its turret with the hull; any command sets the

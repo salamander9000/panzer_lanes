@@ -9,6 +9,10 @@ var map_id: String = ""
 var start: String = "random"
 ## Seats in order: `{"team": int, "tank_id": String}`.
 var seats: Array[Dictionary] = []
+## Per-match override of reverse steering for every seat: -1 = use the data (`reverse_steer_inverted` of the tank, else
+## `reverse_steer_inverted_default`), 0 = never inverted, 1 = always inverted. Part of the setup, so the same setup
+## gives the same match. Used by the duel pause menu (Phase 1 tests both settings).
+var reverse_steer_inverted_override: int = -1
 
 
 ## Adds a seat; its tank id in the match is the number of seats added before it.

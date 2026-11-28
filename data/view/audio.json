@@ -1,0 +1,104 @@
+{
+  "id": "audio",
+  "source": "estimated",
+  "note": "Cue files and gains (volume_db from assets/audio/README.md). fire_by_caliber_mm maps a gun's caliber_mm to the fire cue of the nearest key. engine: idle and drive loops are both played, drive fades in with speed (full at drive_full_speed_frac of max forward speed) and its pitch rises from pitch_min to pitch_max; enemy tanks are enemy_offset_db quieter. 3D sound: unit_size_m / max_distance_m of AudioStreamPlayer3D; the listener sits on the own tank.",
+  "unit_size_m": 70,
+  "max_distance_m": 450,
+  "listener_height_m": 1.0,
+  "cues": {
+    "fire_75": {
+      "files": [
+        "res://assets/audio/gun/fire_75.wav",
+        "res://assets/audio/gun/fire_75_02.wav",
+        "res://assets/audio/gun/fire_75_03.wav"
+      ],
+      "volume_db": -4
+    },
+    "fire_88": {
+      "files": [
+        "res://assets/audio/gun/fire_88.wav",
+        "res://assets/audio/gun/fire_88_02.wav",
+        "res://assets/audio/gun/fire_88_03.wav"
+      ],
+      "volume_db": -4
+    },
+    "reload_done": {
+      "files": [
+        "res://assets/audio/gun/reload_done.wav",
+        "res://assets/audio/gun/reload_done_02.wav"
+      ],
+      "volume_db": -5
+    },
+    "pen": {
+      "files": [
+        "res://assets/audio/impact/pen.wav",
+        "res://assets/audio/impact/pen_02.wav",
+        "res://assets/audio/impact/pen_03.wav"
+      ],
+      "volume_db": -5
+    },
+    "partial": {
+      "files": [
+        "res://assets/audio/impact/partial.wav",
+        "res://assets/audio/impact/partial_02.wav",
+        "res://assets/audio/impact/partial_03.wav"
+      ],
+      "volume_db": -6
+    },
+    "chip": {
+      "files": [
+        "res://assets/audio/impact/chip.wav",
+        "res://assets/audio/impact/chip_02.wav",
+        "res://assets/audio/impact/chip_03.wav"
+      ],
+      "volume_db": -6
+    },
+    "ricochet": {
+      "files": [
+        "res://assets/audio/impact/ricochet.wav",
+        "res://assets/audio/impact/ricochet_02.wav",
+        "res://assets/audio/impact/ricochet_03.wav"
+      ],
+      "volume_db": -7
+    },
+    "ground": {
+      "files": [
+        "res://assets/audio/impact/ground.wav",
+        "res://assets/audio/impact/ground_02.wav",
+        "res://assets/audio/impact/ground_03.wav"
+      ],
+      "volume_db": -2
+    },
+    "wall": {
+      "files": [
+        "res://assets/audio/impact/wall.wav",
+        "res://assets/audio/impact/wall_02.wav",
+        "res://assets/audio/impact/wall_03.wav"
+      ],
+      "volume_db": -3
+    },
+    "tank_destroyed": {
+      "files": [
+        "res://assets/audio/explosion/tank_destroyed.wav",
+        "res://assets/audio/explosion/tank_destroyed_02.wav"
+      ],
+      "volume_db": -4
+    }
+  },
+  "fire_by_caliber_mm": {
+    "75": "fire_75",
+    "88": "fire_88"
+  },
+  "engine": {
+    "idle_file": "res://assets/audio/engine/idle_loop.ogg",
+    "drive_file": "res://assets/audio/engine/drive_loop.ogg",
+    "idle_db": -8,
+    "drive_db": -8,
+    "enemy_offset_db": -10,
+    "silent_db": -60,
+    "drive_full_speed_frac": 0.35,
+    "pitch_min": 0.85,
+    "pitch_max": 1.5,
+    "idle_pitch": 1.0
+  }
+}

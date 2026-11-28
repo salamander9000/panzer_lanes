@@ -1,0 +1,212 @@
+{
+  "id": "hud",
+  "source": "estimated",
+  "note": "HUD sizes in pixels at the 1920x1080 base (the canvas stretches with the window), colours r,g,b,a 0..1. outline = the armour outline around the own tank (green = ricochet / chip, yellow = partial, red = pen; faces pointing away from the enemy use hidden).",
+  "font_size": 18,
+  "toast_s": 2.0,
+  "hp_bar": {
+    "width_px": 380,
+    "height_px": 24,
+    "bottom_px": 44,
+    "bg": [
+      0,
+      0,
+      0,
+      0.55
+    ],
+    "fill": [
+      0.3,
+      0.75,
+      0.3,
+      1.0
+    ],
+    "fill_low": [
+      0.85,
+      0.25,
+      0.2,
+      1.0
+    ],
+    "low_frac": 0.3,
+    "text_color": [
+      1,
+      1,
+      1,
+      1.0
+    ]
+  },
+  "reticle": {
+    "ring_radius_px": 22,
+    "line_px": 2,
+    "cross_len_px": 9,
+    "gap_px": 5,
+    "in_range_color": [
+      0.85,
+      1,
+      0.85,
+      0.95
+    ],
+    "out_range_color": [
+      1,
+      0.35,
+      0.3,
+      0.95
+    ],
+    "range_text_size": 16,
+    "range_text_dx_px": 30,
+    "range_text_dy_px": 34
+  },
+  "reload_ring": {
+    "radius_px": 32,
+    "width_px": 5,
+    "bg_color": [
+      0,
+      0,
+      0,
+      0.35
+    ],
+    "loading_color": [
+      1,
+      0.75,
+      0.2,
+      0.95
+    ],
+    "ready_color": [
+      0.4,
+      1,
+      0.4,
+      0.7
+    ]
+  },
+  "enemy_bar": {
+    "width_px": 96,
+    "height_px": 9,
+    "above_m": 3.4,
+    "bg": [
+      0,
+      0,
+      0,
+      0.6
+    ],
+    "fill": [
+      0.9,
+      0.25,
+      0.2,
+      1.0
+    ],
+    "name_size": 14
+  },
+  "hit_marker": {
+    "duration_s": 1.2,
+    "rise_px": 46,
+    "font_size": 24,
+    "show_damage": true,
+    "damage_font_size": 15,
+    "colors": {
+      "pen": [
+        1,
+        0.55,
+        0.1,
+        1.0
+      ],
+      "partial": [
+        1,
+        0.9,
+        0.2,
+        1.0
+      ],
+      "chip": [
+        0.7,
+        0.7,
+        0.7,
+        1.0
+      ],
+      "ricochet": [
+        1,
+        1,
+        1,
+        1.0
+      ]
+    },
+    "texts": {
+      "pen": "PEN",
+      "partial": "PARTIAL",
+      "chip": "CHIP",
+      "ricochet": "RICOCHET"
+    }
+  },
+  "kill_feed": {
+    "max_entries": 5,
+    "duration_s": 7,
+    "font_size": 17,
+    "right_px": 24,
+    "top_px": 24,
+    "line_px": 26
+  },
+  "indicator": {
+    "font_size": 15,
+    "left_px": 18,
+    "bottom_px": 16,
+    "color": [
+      1,
+      1,
+      1,
+      0.75
+    ]
+  },
+  "end_banner": {
+    "font_size": 54,
+    "sub_font_size": 22,
+    "win_color": [
+      0.5,
+      1,
+      0.5,
+      1.0
+    ],
+    "lose_color": [
+      1,
+      0.4,
+      0.35,
+      1.0
+    ]
+  },
+  "outline": {
+    "colors": {
+      "ricochet": [
+        0.25,
+        0.95,
+        0.3,
+        0.95
+      ],
+      "chip": [
+        0.25,
+        0.95,
+        0.3,
+        0.95
+      ],
+      "partial": [
+        1,
+        0.88,
+        0.15,
+        0.95
+      ],
+      "pen": [
+        1,
+        0.2,
+        0.15,
+        0.95
+      ]
+    },
+    "hidden_color": [
+      0.7,
+      0.7,
+      0.7,
+      0.35
+    ],
+    "hull_pad_m": 0.22,
+    "hull_thickness_m": 0.3,
+    "turret_pad_m": 0.08,
+    "turret_thickness_m": 0.17,
+    "height_m": 0.06,
+    "update_hz": 10
+  }
+}

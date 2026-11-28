@@ -1,0 +1,12 @@
+{
+  "id": "controls",
+  "source": "estimated",
+  "note": "Input tuning. scheme_b = screen-relative WASD: err = angle between the hull heading and the pressed direction; steer ramps up to full at full_steer_deg (zero inside deadband_deg); throttle is full up to slow_start_deg, falls to min_throttle at stop_deg (the hull pivots on the spot for big angles).",
+  "scheme_b": {
+    "deadband_deg": 4,
+    "full_steer_deg": 30,
+    "slow_start_deg": 35,
+    "stop_deg": 100,
+    "min_throttle": 0.0
+  }
+}

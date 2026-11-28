@@ -28,7 +28,8 @@ const ROLES: Array[String] = ["scout", "medium", "heavy", "td"]
 const MASS_CLASSES: Array[String] = ["light", "medium", "heavy"]
 
 # Schema mini-language: a key ending in "?" is optional, a String value is a type, a Dictionary value is a nested
-# object. Types: str, bool, arr, strs (array of strings), vec2 (array of two numbers), enum:a|b|c,
+# object. Types: str, bool, arr, strs (array of strings), vec2 (array of two numbers), color (3 or 4 numbers 0..1),
+# obj (any object), enum:a|b|c,
 # float (any number), pos (> 0), nonneg (>= 0), frac (0..1), int (whole number), int+ (whole number >= 1).
 # Keys not listed (`historical`, `refs`, `note`, ...) are allowed and not checked.
 const _COMMON_SCHEMA: Dictionary = {
@@ -134,6 +135,389 @@ const _MAP_SCHEMA: Dictionary = {
 	"starts": {},         # scenario -> seats, checked separately
 }
 
+# View data (`data/view/*.json`): every key the game reads is required; extra keys are allowed and not checked.
+const _VIEW_DUEL_SCHEMA: Dictionary = {
+	"max_steps_per_frame": "int+",
+	"default_map": "str",
+	"default_player_tank": "str",
+	"default_target_tank": "str",
+	"default_start": "str",
+	"player_team": "int",
+	"target_team": "int",
+	"demo_gap_m": "pos",
+}
+
+const _VIEW_CAMERA_SCHEMA: Dictionary = {
+	"follow": {
+		"pitch_deg": "pos",
+		"distance_m": "pos",
+		"fov_deg": "pos",
+		"max_h_fov_deg": "pos",
+		"near_m": "pos",
+		"far_m": "pos",
+		"focus_height_m": "nonneg",
+		"lookahead_frac": "nonneg",
+		"lookahead_max_m": "nonneg",
+		"precise_lookahead_frac": "nonneg",
+		"precise_lookahead_max_m": "nonneg",
+		"precise_zoom": "nonneg",
+		"precise_blend_time_s": "nonneg",
+		"offset_smooth_time_s": "nonneg",
+		"zoom_min": "pos",
+		"zoom_max": "pos",
+		"zoom_step": "pos",
+		"zoom_smooth_time_s": "nonneg",
+	},
+	"third_person": {
+		"back_m": "nonneg",
+		"up_m": "nonneg",
+		"look_at_m": "nonneg",
+		"look_at_height_m": "nonneg",
+		"fov_deg": "pos",
+		"max_h_fov_deg": "pos",
+		"aim_distance_m": "nonneg",
+		"mouse_deg_per_px": "nonneg",
+	},
+}
+
+const _VIEW_CONTROLS_SCHEMA: Dictionary = {
+	"scheme_b": {
+		"deadband_deg": "nonneg",
+		"full_steer_deg": "pos",
+		"slow_start_deg": "pos",
+		"stop_deg": "pos",
+		"min_throttle": "nonneg",
+	},
+}
+
+const _VIEW_WORLD_SCHEMA: Dictionary = {
+	"ground": {
+		"color": "color",
+		"grid_color": "color",
+		"cell_m": "pos",
+		"outer_color": "color",
+		"outer_margin_m": "nonneg",
+	},
+	"boundary": {
+		"height_m": "nonneg",
+		"thickness_m": "nonneg",
+		"color": "color",
+	},
+	"obstacles": {
+		"low_height_m": "nonneg",
+		"high_height_m": "nonneg",
+		"low_color": "color",
+		"high_color": "color",
+		"roof_color": "color",
+	},
+	"tank": {
+		"colors": {
+			"germany": {
+				"hull": "color",
+				"turret": "color",
+				"nose": "color",
+				"barrel": "color",
+			},
+			"allies": {
+				"hull": "color",
+				"turret": "color",
+				"nose": "color",
+				"barrel": "color",
+			},
+		},
+		"wreck_color": "color",
+		"wreck_turret_color": "color",
+		"player_marker_color": "color",
+		"enemy_marker_color": "color",
+		"marker_pad_m": "nonneg",
+		"marker_height_m": "nonneg",
+		"nose_length_frac": "nonneg",
+		"nose_height_frac": "nonneg",
+		"barrel_radius_per_mm": "nonneg",
+		"track_height_frac": "nonneg",
+		"track_width_m": "nonneg",
+		"track_color": "color",
+	},
+	"light": {
+		"sun_energy": "nonneg",
+		"sun_pitch_deg": "float",
+		"sun_yaw_deg": "float",
+		"ambient_energy": "nonneg",
+		"shadow_max_distance_m": "nonneg",
+	},
+}
+
+const _VIEW_HUD_SCHEMA: Dictionary = {
+	"font_size": "pos",
+	"toast_s": "nonneg",
+	"hp_bar": {
+		"width_px": "pos",
+		"height_px": "pos",
+		"bottom_px": "nonneg",
+		"bg": "color",
+		"fill": "color",
+		"fill_low": "color",
+		"low_frac": "nonneg",
+		"text_color": "color",
+	},
+	"reticle": {
+		"ring_radius_px": "nonneg",
+		"line_px": "nonneg",
+		"cross_len_px": "nonneg",
+		"gap_px": "nonneg",
+		"in_range_color": "color",
+		"out_range_color": "color",
+		"range_text_size": "nonneg",
+		"range_text_dx_px": "nonneg",
+		"range_text_dy_px": "nonneg",
+	},
+	"reload_ring": {
+		"radius_px": "nonneg",
+		"width_px": "pos",
+		"bg_color": "color",
+		"loading_color": "color",
+		"ready_color": "color",
+	},
+	"enemy_bar": {
+		"width_px": "pos",
+		"height_px": "pos",
+		"above_m": "pos",
+		"bg": "color",
+		"fill": "color",
+		"name_size": "nonneg",
+	},
+	"hit_marker": {
+		"duration_s": "pos",
+		"rise_px": "nonneg",
+		"font_size": "pos",
+		"show_damage": "bool",
+		"damage_font_size": "nonneg",
+		"colors": {
+			"pen": "color",
+			"partial": "color",
+			"chip": "color",
+			"ricochet": "color",
+		},
+		"texts": {
+			"pen": "str",
+			"partial": "str",
+			"chip": "str",
+			"ricochet": "str",
+		},
+	},
+	"kill_feed": {
+		"max_entries": "int+",
+		"duration_s": "pos",
+		"font_size": "pos",
+		"right_px": "nonneg",
+		"top_px": "nonneg",
+		"line_px": "nonneg",
+	},
+	"indicator": {
+		"font_size": "pos",
+		"left_px": "nonneg",
+		"bottom_px": "nonneg",
+		"color": "color",
+	},
+	"end_banner": {
+		"font_size": "pos",
+		"sub_font_size": "nonneg",
+		"win_color": "color",
+		"lose_color": "color",
+	},
+	"outline": {
+		"colors": {
+			"ricochet": "color",
+			"chip": "color",
+			"partial": "color",
+			"pen": "color",
+		},
+		"hidden_color": "color",
+		"hull_pad_m": "nonneg",
+		"hull_thickness_m": "nonneg",
+		"turret_pad_m": "nonneg",
+		"turret_thickness_m": "nonneg",
+		"height_m": "nonneg",
+		"update_hz": "pos",
+	},
+}
+
+const _VIEW_EFFECTS_SCHEMA: Dictionary = {
+	"muzzle_flash": {
+		"duration_s": "pos",
+		"radius_per_100mm_m": "nonneg",
+		"color": "color",
+		"smoke_count": "int",
+		"smoke_lifetime_s": "nonneg",
+		"smoke_size_m": "nonneg",
+		"smoke_speed_mps": "nonneg",
+		"smoke_color": "color",
+	},
+	"tracer": {
+		"width_m": "nonneg",
+		"streak_len_m": "nonneg",
+		"color": "color",
+		"head_color": "color",
+	},
+	"dust": {
+		"count": "int",
+		"lifetime_s": "pos",
+		"speed_mps": "nonneg",
+		"size_m": "nonneg",
+		"color": "color",
+		"flash_duration_s": "nonneg",
+	},
+	"wall": {
+		"count": "int",
+		"lifetime_s": "pos",
+		"speed_mps": "nonneg",
+		"size_m": "nonneg",
+		"color": "color",
+		"flash_duration_s": "nonneg",
+	},
+	"hit": {
+		"pen": {
+			"count": "int",
+			"lifetime_s": "pos",
+			"speed_mps": "nonneg",
+			"size_m": "nonneg",
+			"color": "color",
+			"flash_radius_m": "nonneg",
+			"flash_duration_s": "nonneg",
+		},
+		"partial": {
+			"count": "int",
+			"lifetime_s": "pos",
+			"speed_mps": "nonneg",
+			"size_m": "nonneg",
+			"color": "color",
+			"flash_radius_m": "nonneg",
+			"flash_duration_s": "nonneg",
+		},
+		"chip": {
+			"count": "int",
+			"lifetime_s": "pos",
+			"speed_mps": "nonneg",
+			"size_m": "nonneg",
+			"color": "color",
+			"flash_radius_m": "nonneg",
+			"flash_duration_s": "nonneg",
+		},
+		"ricochet": {
+			"count": "int",
+			"lifetime_s": "pos",
+			"speed_mps": "nonneg",
+			"size_m": "nonneg",
+			"color": "color",
+			"flash_radius_m": "nonneg",
+			"flash_duration_s": "nonneg",
+		},
+	},
+	"bounce": {
+		"length_m": "nonneg",
+		"duration_s": "pos",
+		"width_m": "nonneg",
+		"color": "color",
+		"height_m": "nonneg",
+		"turn_jitter_deg": "nonneg",
+	},
+	"destroyed": {
+		"explosion_count": "int",
+		"explosion_size_m": "nonneg",
+		"explosion_lifetime_s": "nonneg",
+		"explosion_speed_mps": "nonneg",
+		"explosion_color": "color",
+		"flash_radius_m": "nonneg",
+		"flash_duration_s": "nonneg",
+	},
+	"wreck_smoke": {
+		"count": "int",
+		"lifetime_s": "pos",
+		"size_m": "nonneg",
+		"speed_mps": "nonneg",
+		"color": "color",
+		"fire_count": "int",
+		"fire_lifetime_s": "nonneg",
+		"fire_size_m": "nonneg",
+		"fire_color": "color",
+	},
+	"shake": {
+		"own_shot_per_100mm": "nonneg",
+		"hit_taken_per_100mm": "nonneg",
+		"result_mult": {
+			"pen": "nonneg",
+			"partial": "nonneg",
+			"chip": "nonneg",
+			"ricochet": "nonneg",
+		},
+		"destroyed": "nonneg",
+		"decay_per_s": "pos",
+		"max_offset_m": "nonneg",
+		"max_roll_deg": "nonneg",
+	},
+}
+
+const _VIEW_AUDIO_SCHEMA: Dictionary = {
+	"unit_size_m": "pos",
+	"max_distance_m": "pos",
+	"listener_height_m": "nonneg",
+	"cues": {
+		"fire_75": {
+			"files": "strs",
+			"volume_db": "float",
+		},
+		"fire_88": {
+			"files": "strs",
+			"volume_db": "float",
+		},
+		"reload_done": {
+			"files": "strs",
+			"volume_db": "float",
+		},
+		"pen": {
+			"files": "strs",
+			"volume_db": "float",
+		},
+		"partial": {
+			"files": "strs",
+			"volume_db": "float",
+		},
+		"chip": {
+			"files": "strs",
+			"volume_db": "float",
+		},
+		"ricochet": {
+			"files": "strs",
+			"volume_db": "float",
+		},
+		"ground": {
+			"files": "strs",
+			"volume_db": "float",
+		},
+		"wall": {
+			"files": "strs",
+			"volume_db": "float",
+		},
+		"tank_destroyed": {
+			"files": "strs",
+			"volume_db": "float",
+		},
+	},
+	"fire_by_caliber_mm": "obj",
+	"engine": {
+		"idle_file": "str",
+		"drive_file": "str",
+		"idle_db": "float",
+		"drive_db": "float",
+		"enemy_offset_db": "float",
+		"silent_db": "float",
+		"drive_full_speed_frac": "nonneg",
+		"pitch_min": "nonneg",
+		"pitch_max": "nonneg",
+		"idle_pitch": "nonneg",
+	},
+}
+
 var _errors: PackedStringArray = PackedStringArray()
 var _file_count: int = 0
 var _rules: Dictionary = {}
@@ -142,12 +526,13 @@ var _tank_files: Dictionary = {}   # tank id -> relative file path (duplicate de
 var _guns: Dictionary = {}
 var _maps: Dictionary = {}
 var _ai: Dictionary = {}
+var _view: Dictionary = {}
 
 
 ## Loads and validates everything under [param path] (e.g. "res://data"): `rules/*.json`, `tanks/<side>/*.json`,
-## `guns/*.json`, `maps/*.json`, `ai/*.json`. Replaces what was loaded before. Returns the errors, each formatted
+## `guns/*.json`, `maps/*.json`, `ai/*.json`, `view/*.json`. Replaces what was loaded before. Returns the errors, each formatted
 ## "<file relative to path>: <key path>: <problem>"; an empty array means the data is valid. Missing or empty
-## tanks / guns / maps / ai folders are valid; `rules/sim.json` and `rules/armour.json` are required.
+## tanks / guns / maps / ai / view folders are valid; `rules/sim.json` and `rules/armour.json` are required.
 func load_dir(path: String) -> PackedStringArray:
 	_clear()
 	var root := path.trim_suffix("/")
@@ -159,6 +544,7 @@ func load_dir(path: String) -> PackedStringArray:
 	_load_tanks(root)
 	_load_maps(root)
 	_load_ai(root)
+	_load_view(root)
 	_check_references()
 	return _errors
 
@@ -196,6 +582,16 @@ func rules(name: String) -> Dictionary:
 ## AI data file `ai/<name>.json` (read-only; only id/source are checked here), or an empty dictionary.
 func ai(name: String) -> Dictionary:
 	return _ai.get(name, {})
+
+
+## View data file `view/<name>.json` (read-only; "camera", "controls", "hud", "effects", "audio", "world", "duel"),
+## or an empty dictionary. Feel and look numbers of the game layer; the sim never reads them.
+func view(name: String) -> Dictionary:
+	return _view.get(name, {})
+
+
+func has_view(name: String) -> bool:
+	return _view.has(name)
 
 
 func has_tank(id: String) -> bool:
@@ -244,6 +640,11 @@ func ai_names() -> PackedStringArray:
 	return _sorted_keys(_ai)
 
 
+## Names of the loaded view files, sorted.
+func view_names() -> PackedStringArray:
+	return _sorted_keys(_view)
+
+
 # --- loading ---------------------------------------------------------------------------------------------------
 
 func _clear() -> void:
@@ -255,6 +656,7 @@ func _clear() -> void:
 	_guns = {}
 	_maps = {}
 	_ai = {}
+	_view = {}
 
 
 func _load_rules(root: String) -> void:
@@ -341,6 +743,41 @@ func _load_ai(root: String) -> void:
 		var name := file.get_basename()
 		_check_header(d, rel, name)
 		_ai[name] = _freeze(d)
+
+
+func _load_view(root: String) -> void:
+	for file in _json_files(root + "/view"):
+		var rel := "view/" + file
+		var d := _read_file(root, rel)
+		if d.is_empty():
+			continue
+		var name := file.get_basename()
+		_check_header(d, rel, name)
+		match name:
+			"duel":
+				_check_obj(d, _VIEW_DUEL_SCHEMA, rel, "")
+			"camera":
+				_check_obj(d, _VIEW_CAMERA_SCHEMA, rel, "")
+				_check_camera(d, rel)
+			"controls":
+				_check_obj(d, _VIEW_CONTROLS_SCHEMA, rel, "")
+			"world":
+				_check_obj(d, _VIEW_WORLD_SCHEMA, rel, "")
+			"hud":
+				_check_obj(d, _VIEW_HUD_SCHEMA, rel, "")
+			"effects":
+				_check_obj(d, _VIEW_EFFECTS_SCHEMA, rel, "")
+			"audio":
+				_check_obj(d, _VIEW_AUDIO_SCHEMA, rel, "")
+		_view[name] = _freeze(d)
+
+
+## Extra camera check: the zoom range is ordered.
+func _check_camera(d: Dictionary, rel: String) -> void:
+	var follow: Variant = d.get("follow")
+	if follow is Dictionary and _is_num(follow.get("zoom_min")) and _is_num(follow.get("zoom_max")):
+		if float(follow["zoom_min"]) > float(follow["zoom_max"]):
+			_err(rel, "follow.zoom_min", "must not be above zoom_max")
 
 
 ## Reads and parses one JSON file; returns the top-level object, or an empty dictionary after recording an error.
@@ -431,6 +868,17 @@ func _check_value(v: Variant, spec: String, file: String, path: String) -> void:
 		"arr":
 			if typeof(v) != TYPE_ARRAY:
 				_err(file, path, "expected an array, got %s" % _describe(v))
+		"obj":
+			if typeof(v) != TYPE_DICTIONARY:
+				_err(file, path, "expected an object, got %s" % _describe(v))
+		"color":
+			var ok := typeof(v) == TYPE_ARRAY and ((v as Array).size() == 3 or (v as Array).size() == 4)
+			if ok:
+				for c: Variant in v:
+					if not _is_num(c) or float(c) < 0.0 or float(c) > 1.0:
+						ok = false
+			if not ok:
+				_err(file, path, "expected a colour [r, g, b] or [r, g, b, a] with values 0..1, got %s" % _describe(v))
 		"strs":
 			if typeof(v) != TYPE_ARRAY:
 				_err(file, path, "expected an array of strings, got %s" % _describe(v))
