@@ -1,0 +1,68 @@
+# Phase 1 greybox duel audio
+
+30 mono, 48 kHz clips (2.51 MB of audio). One-shots are 16-bit PCM WAV for clean transients and cheap repeat
+playback; the longer engine beds are Vorbis OGG to keep the bank small. Godot import loops only the two engine
+clips, from sample zero; shots import without compression, trim or normalization. These are sound-design
+proxies, not historical recordings of the Sherman, Pz IV or Tiger. No optional loops in this pass.
+
+## Event map
+
+Paths are relative to this directory. Braces enumerate files explicitly: the empty entry means the canonical
+basename, e.g. `fire_75{,_02,_03}.wav` is `fire_75.wav`, `fire_75_02.wav`, `fire_75_03.wav`.
+`volume_db` is a starting **player gain** before spatial attenuation, not a baked dBFS measurement.
+Descriptions are inferred from waveforms/spectra and construction, not a listening pass.
+
+| File(s) | Event / type | `volume_db` | Waveform-based character | Input(s) and licence |
+|---|---|---:|---|---|
+| `gun/fire_75{,_02,_03}.wav` | M3 75 / KwK 40 fire, shot | -4 | Sharp attack and short outdoor echo; three separate reports. | YleArkisto 76 mm field gun, CC BY 4.0 |
+| `gun/fire_88{,_02,_03}.wav` | KwK 36 fire, shot | -4 | Slower, deeper report with a low pulse and longer tail. | YleArkisto 76 mm field gun, CC BY 4.0; synthesized accents |
+| `gun/reload_done{,_02}.wav` | Reload completes, shot | -5 | Two close clacks with a firmer second latch. | Nox_Sound metal, CC0 1.0 |
+| `impact/pen{,_02,_03}.wav` | Armour penetration, shot | -5 | Weighty clang with a separate crunch and low thump. | Nox_Sound metal and stone, CC0 1.0; synthesized low accent |
+| `impact/partial{,_02,_03}.wav` | Partial penetration, shot | -6 | Damped metal strike; shorter and less bright than pen. | Nox_Sound metal, CC0 1.0 |
+| `impact/chip{,_02,_03}.wav` | Armour chip, shot | -6 | Short, light tap with little low-end body. | Nox_Sound metal, CC0 1.0 |
+| `impact/ricochet{,_02,_03}.wav` | Armour ricochet, shot | -7 | Opening tick followed by a bright, downward-bending ting. | Nox_Sound metal, CC0 1.0; synthesized ring |
+| `impact/ground{,_02,_03}.wav` | Shell hits terrain, shot | -2 | Low-passed dirt strikes with no ringing tail. | Sustainededed dirt via hotf, CC BY 4.0 |
+| `impact/wall{,_02,_03}.wav` | Shell hits a wall/obstacle, shot | -3 | Brighter stone crack and a longer grit trail. | Nox_Sound stone via hotf, CC0 1.0 |
+| `explosion/tank_destroyed{,_02}.wav` | Tank destroyed, shot | -4 | Broad initial blast, low aftershock and delayed stone debris. | unfa grenade and Nox_Sound stone via hotf, CC0 1.0; synthesized low layers |
+| `engine/idle_loop.ogg` | Idling engine, loop | -8 | Steady low tractor pulses with the top end softened. | kyles tractor idle, CC0 1.0 |
+| `engine/drive_loop.ogg` | Moving engine, loop | -8 | Same tractor at a higher pitch, with more midrange machinery texture; not a loaded-engine recording. | kyles tractor idle, CC0 1.0 |
+
+For integration, pick one take per event. Crossfade idle to drive with speed and apply modest pitch changes
+to the drive loop rather than restarting it at each speed change. Start with these levels, then check the
+mix in play with engine, gun and impact voices running together. Released builds need attribution for the two
+CC BY sources; see [CREDITS.md](../../CREDITS.md) for the original links, authors, licences and changes.
+
+## Rebuild and verify
+
+Requires Python 3 with NumPy, FFmpeg with `libvorbis` and `ffprobe`. Use the public Freesound HQ MP3 previews
+(full-resolution downloads require a login). Save each as `<Freesound cache>/<id>/preview-hq.mp3`:
+
+| ID | HQ preview |
+|---|---|
+| 332935 | [YleArkisto 76 mm field gun](https://cdn.freesound.org/previews/332/332935_4415905-hq.mp3) |
+| 569555 | [Nox_Sound metal](https://cdn.freesound.org/previews/569/569555_9250976-hq.mp3) |
+| 637884 | [kyles tractor](https://cdn.freesound.org/previews/637/637884_612689-hq.mp3) |
+
+Additional inputs are the credited hotf `assets/audio/rt/` files `grenade_01.wav`, `grenade_02.wav`,
+`impact_stone_01.wav`–`03.wav` and `impact_dirt_01.wav`–`03.wav`, as present at hotf revision `b90f426`.
+Do not use the unlicensed WW2 archive. From the Panzer Lanes worktree on blackbird:
+
+```bash
+source /data/hotf/tools/art_paths.sh
+export PYTHONDONTWRITEBYTECODE=1
+python3 assets/source/audio/build_duel.py --freesound-cache "$HOTF_ART_CACHE/freesound" \
+    --hotf-rt "$HOTF_ROOT/assets/audio/rt"
+godot --headless --path "$PWD" --import
+# Only needed if Godot generated fresh .import sidecars instead of using the checked-in ones:
+python3 assets/source/audio/check_duel.py --set-imports
+godot --headless --path "$PWD" --import
+mkdir -p "$HOTF_ART_WORK/panzer_lanes/audio"
+python3 assets/source/audio/check_duel.py > "$HOTF_ART_WORK/panzer_lanes/audio/metrics.tsv"
+```
+
+The audit reports duration, peak/RMS, codec/channel/rate (checked), spectral centroid and band energy for
+every decoded file. The OGG check compares the decoded wrap sample step to nearby sample steps and compares
+boundary levels; neither seam stands out by those measures. The 88 has 81–82% energy below 200 Hz versus
+64–69% for the 75; ricochet puts at least 94% above 2 kHz. Pen/partial/chip descend in peak and duration;
+partial also has less high-end energy than pen. These are engineering checks, not proof of how the cues read
+on speakers or in the game mix.

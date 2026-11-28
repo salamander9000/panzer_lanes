@@ -11,7 +11,7 @@ Specs: [specs/README.md](specs/README.md).
 | 0.2 | Godot 4.7 project (`project.godot`, Forward+), folders per [architecture](specs/architecture.md#folders), GUT vendored in `addons/gut/` (copy from `/data/hotf/addons/gut/`) | done |
 | 0.3 | Tools: `validate_data.sh` (+ `.gd`), `test.sh`, `worktree.sh` (`pl-` prefix, `/data/worktrees`), `shot.sh`, `play.sh`, `batch.sh` skeleton; adapt from hotf's | done |
 | 0.4 | `DataDB` loading `data/` with validation of required keys; first rules files | done |
-| 0.5 | Copy worthwhile CC0 / CC BY sounds (gun, impact, explosion) and Poly Haven textures from hotf with credits | todo |
+| 0.5 | Source and prepare a credited CC0 / CC BY [greybox audio set](../assets/audio/README.md): guns, impacts, explosion and engine loops. Poly Haven textures moved to 4.3 | done |
 
 ## Phase 1: greybox tank duel vs AI
 
@@ -64,8 +64,8 @@ Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance
 |---|------|-------|
 | 4.1 | Tank builder (spec -> glb) and the first 2 finished tanks; David approves the quality bar | todo |
 | 4.2 | All tanks, wave vehicles, planes from the builder | todo |
-| 4.3 | Terrain, houses, walls, hedges, trees in the same style | todo |
-| 4.4 | Effects, lighting, grading, sound pass | todo |
+| 4.3 | Terrain, houses, walls, hedges, trees in the same style; source or reuse credited CC0 Poly Haven textures from hotf as needed | todo |
+| 4.4 | Effects, lighting, grading, sound pass using the greybox set as a starting point | todo |
 
 **Exit**: screenshots that look intentional; every model from one pipeline.
 
