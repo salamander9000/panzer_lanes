@@ -559,3 +559,27 @@ func test_real_view_data_has_no_dead_keys() -> void:
 	assert_false((fx["shake"] as Dictionary).has("max_roll_deg"))
 	assert_false((fx["bounce"] as Dictionary).has("height_m"))
 	assert_false((fx["dust"] as Dictionary).has("flash_duration_s"))
+
+
+func test_ai_difficulty_keys_are_checked() -> void:
+	var errors := _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["levels"]["hard"].erase("reaction_ticks"))
+	_assert_error(errors, ["ai/difficulty.json: levels.hard.reaction_ticks: missing required key"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["levels"].erase("easy"))
+	_assert_error(errors, ["ai/difficulty.json: levels.easy: missing required key"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["levels"]["normal"]["lead_accuracy"] = 1.5)
+	_assert_error(errors, ["ai/difficulty.json: levels.normal.lead_accuracy: must be between 0 and 1"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["levels"]["normal"]["reaction_ticks"] = 2.5)
+	_assert_error(errors, ["ai/difficulty.json: levels.normal.reaction_ticks: expected a whole number"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["levels"]["normal"]["reaction_ticks"] = 0)
+	assert_eq(errors, PackedStringArray(), "0 reaction ticks is allowed")
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["levels"]["normal"]["reaction_ticks"] = -1)
+	_assert_error(errors, ["ai/difficulty.json: levels.normal.reaction_ticks: must be >= 0"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["think_x"] = 1; d["brain"].erase("steer_gain"))
+	_assert_error(errors, ["ai/difficulty.json: brain.steer_gain: missing required key"])
+
+
+func test_ai_difficulty_cross_checks() -> void:
+	var errors := _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["fire_tol_min_deg"] = 9)
+	_assert_error(errors, ["ai/difficulty.json: brain.fire_tol_min_deg: must not be above brain.fire_tol_max_deg"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["levels"]["hard"]["max_angle_deg"] = 85)
+	_assert_error(errors, ["ai/difficulty.json: levels.hard.max_angle_deg: must be below 80"])

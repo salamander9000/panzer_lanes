@@ -1,0 +1,100 @@
+class_name BotNav
+extends RefCounted
+## Obstacle knowledge for steering: the map's obstacles grown by a few margins, detours around the first blocking
+## obstacle (no full pathfinding), probe rays and bounds. Static map data only; built once per bot.
+
+var bounds_min: Vector2 = Vector2.ZERO
+var bounds_max: Vector2 = Vector2.ZERO
+var _probe: Array[ConvexPoly] = []
+var _check: Array[ConvexPoly] = []
+var _corner: Array[ConvexPoly] = []
+var _last_corner: Vector2 = Vector2.INF
+
+
+func _init(map: MapDef, p: BotProfile) -> void:
+	var inset := Vector2(p.bounds_inset_m, p.bounds_inset_m)
+	bounds_min = map.bounds_min + inset
+	bounds_max = map.bounds_max - inset
+	for ob in map.obstacles:
+		_probe.append(BotLos.inflate(ob.poly, p.probe_margin_m))
+		_check.append(BotLos.inflate(ob.poly, p.path_check_m))
+		_corner.append(BotLos.inflate(ob.poly, p.path_clearance_m))
+
+
+## [param p] moved inside the inset bounds.
+func clamp_to_bounds(p: Vector2) -> Vector2:
+	return Vector2(clampf(p.x, bounds_min.x, bounds_max.x), clampf(p.y, bounds_min.y, bounds_max.y))
+
+
+## True when [param p] is inside the inset bounds and outside every (path-check) obstacle margin.
+func point_free(p: Vector2) -> bool:
+	if p.x < bounds_min.x or p.x > bounds_max.x or p.y < bounds_min.y or p.y > bounds_max.y:
+		return false
+	for poly in _check:
+		if BotLos.contains(poly, p):
+			return false
+	return true
+
+
+## Index of the first obstacle the segment crosses (by entry), -1 if none. A segment that starts inside an obstacle's
+## margin does not count that obstacle (the tank is already next to it; the probes handle that).
+func first_block(a: Vector2, b: Vector2) -> int:
+	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y))
+	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y))
+	var best := -1
+	var best_t := INF
+	for i in _check.size():
+		var poly := _check[i]
+		if poly.max_pt.x < lo.x or poly.min_pt.x > hi.x or poly.max_pt.y < lo.y or poly.min_pt.y > hi.y:
+			continue
+		var r := Sweep.segment_vs_poly(a, b, poly)
+		if r["hit"] and int(r["edge"]) >= 0 and float(r["t_in"]) < best_t:
+			best_t = r["t_in"]
+			best = i
+	return best
+
+
+## The point to drive to now to reach [param to] from [param from]: `to` itself when the straight line is clear, else
+## a corner of the first blocking obstacle's margin (the cheapest one whose approach is clear).
+func detour(from: Vector2, to: Vector2) -> Vector2:
+	to = clamp_to_bounds(to)
+	var bi := first_block(from, to)
+	if bi < 0:
+		return to
+	var best := to
+	var best_cost := INF
+	var best_clear := false
+	for c in _corner[bi].points:
+		if c.x < bounds_min.x or c.x > bounds_max.x or c.y < bounds_min.y or c.y > bounds_max.y:
+			continue
+		var cost := from.distance_to(c) + c.distance_to(to)
+		if c.distance_squared_to(_last_corner) < 1.0:
+			cost *= 0.85
+		var clear := first_block(from, c) < 0
+		if (clear and not best_clear) or (clear == best_clear and cost < best_cost):
+			best = c
+			best_cost = cost
+			best_clear = clear
+	if best_cost < INF:
+		_last_corner = best
+	return best
+
+
+## Clear fraction (0..1) of a probe ray of [param length] from [param from] along [param dir]: where it first meets an
+## obstacle margin or the inset bounds (when it starts inside them).
+func probe(from: Vector2, dir: Vector2, length: float) -> float:
+	var b := from + dir * length
+	var lo := Vector2(minf(from.x, b.x), minf(from.y, b.y))
+	var hi := Vector2(maxf(from.x, b.x), maxf(from.y, b.y))
+	var best := 1.0
+	for poly in _probe:
+		if poly.max_pt.x < lo.x or poly.min_pt.x > hi.x or poly.max_pt.y < lo.y or poly.min_pt.y > hi.y:
+			continue
+		var r := Sweep.segment_vs_poly(from, b, poly)
+		if r["hit"]:
+			best = minf(best, float(r["t_in"]))
+	if from.x >= bounds_min.x and from.x <= bounds_max.x and from.y >= bounds_min.y and from.y <= bounds_max.y:
+		var te := Sweep.rect_exit(from, b, bounds_min, bounds_max)
+		if te >= 0.0:
+			best = minf(best, te)
+	return best

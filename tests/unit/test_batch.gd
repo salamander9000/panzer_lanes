@@ -1,0 +1,112 @@
+extends GutTest
+## The pure part of `tools/batch.sh duel` (tools/duel_batch.gd): determinism of the JSON lines, seat swapping, result
+## consistency, percentiles and the summary. Uses the real data on duel_arena with short duels.
+
+var _db: DataDB
+
+
+func before_all() -> void:
+	_db = DataDB.new()
+	assert_eq(_db.load_dir("res://data"), PackedStringArray(), "res://data must validate")
+
+
+func _opts(extra: Dictionary = {}) -> Dictionary:
+	var o := {"a": "pz4h", "b": "m4_75", "seed": 7, "start": "headon", "level_a": "normal", "level_b": "normal",
+		"max_s": 60, "swap": true}
+	o.merge(extra, true)
+	return o
+
+
+func _lines(o: Dictionary, n: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	for i in n:
+		out.append(DuelBatch.line(DuelBatch.run_one(_db, o, i)))
+	return out
+
+
+func test_same_options_give_identical_lines() -> void:
+	var first := _lines(_opts(), 3)
+	var second := _lines(_opts(), 3)
+	assert_eq(first, second, "two batches with the same options are byte-identical")
+	assert_false(first[0].contains("wall") or first[0].contains("usec"), "no timing fields in the lines")
+
+
+func test_run_seed_and_swap() -> void:
+	var r0 := DuelBatch.run_one(_db, _opts(), 0)
+	var r1 := DuelBatch.run_one(_db, _opts(), 1)
+	assert_eq(r0["seed"], 7)
+	assert_eq(r1["seed"], 8)
+	assert_eq(r0["seat_of_a"], 0)
+	assert_eq(r1["seat_of_a"], 1, "odd runs: tank a takes seat 1")
+	var off := DuelBatch.run_one(_db, _opts({"swap": false}), 1)
+	assert_eq(off["seat_of_a"], 0, "--swap off keeps a in seat 0")
+	assert_eq(r0["tank_a"], "pz4h")
+	assert_eq(r1["tank_a"], "pz4h", "metrics stay per tank, whatever the seat")
+
+
+func test_result_is_consistent() -> void:
+	for i in 2:
+		var r := DuelBatch.run_one(_db, _opts(), i)
+		for key: String in ["a", "b"]:
+			var t: Dictionary = r[key]
+			var res_sum := 0
+			for k: String in t["results"]:
+				res_sum += int(t["results"][k])
+			assert_eq(res_sum, int(t["hits"]), "result shares add up to the hits")
+			var by_sum := 0
+			for k: String in t["hits_by"]:
+				by_sum += int(t["hits_by"][k])
+			assert_eq(by_sum, int(t["hits"]), "hits_by adds up to the hits")
+			assert_true(int(t["hits"]) <= int(t["shots"]))
+		assert_eq(r["end_reason"], "kill", "pz4h vs m4_75 end in a kill within 60 s")
+		assert_true(r["winner"] == "a" or r["winner"] == "b")
+		var loser: String = "b" if r["winner"] == "a" else "a"
+		assert_eq(r[loser]["hp_left"], 0)
+		assert_gt(r[r["winner"]]["hp_left"], 0)
+		assert_eq(r[r["winner"]]["kills"], 1)
+		assert_true(r["ttk_s"] != null and float(r["ttk_s"]) > 0.0)
+
+
+func test_timeout_is_a_draw_without_ttk() -> void:
+	var r := DuelBatch.run_one(_db, _opts({"max_s": 1}), 0)
+	assert_eq(r["end_reason"], "timeout")
+	assert_eq(r["winner"], "draw")
+	assert_null(r["ttk_s"])
+	assert_gt(int(r["a"]["hp_left"]), 0)
+
+
+func test_random_start_records_the_actual_scenario() -> void:
+	var r := DuelBatch.run_one(_db, _opts({"start": "random", "max_s": 2}), 0)
+	assert_true(r["start"] == "headon" or r["start"] == "flank")
+	var again := DuelBatch.run_one(_db, _opts({"start": "random", "max_s": 2}), 0)
+	assert_eq(again["start"], r["start"], "same seed, same scenario")
+
+
+func test_check_reports_bad_options() -> void:
+	assert_eq(DuelBatch.check(_db, _opts()), PackedStringArray())
+	assert_false(DuelBatch.check(_db, _opts({"a": "no_such_tank"})).is_empty())
+	assert_false(DuelBatch.check(_db, _opts({"level_b": "godlike"})).is_empty())
+	assert_eq(DuelBatch.check(_db, _opts({"start": "random"})), PackedStringArray())
+
+
+func test_percentile() -> void:
+	var v: Array[float] = [10.0, 20.0, 30.0, 40.0, 50.0]
+	assert_almost_eq(DuelBatch.percentile(v, 0.5), 30.0, 0.0001)
+	assert_almost_eq(DuelBatch.percentile(v, 0.25), 20.0, 0.0001)
+	assert_almost_eq(DuelBatch.percentile(v, 0.0), 10.0, 0.0001)
+	assert_almost_eq(DuelBatch.percentile(v, 1.0), 50.0, 0.0001)
+	assert_almost_eq(DuelBatch.percentile([10.0, 20.0] as Array[float], 0.5), 15.0, 0.0001)
+	assert_eq(DuelBatch.percentile([] as Array[float], 0.5), 0.0, "empty gives 0")
+
+
+func test_summary_counts_and_timeouts() -> void:
+	var runs: Array[Dictionary] = []
+	for i in 2:
+		runs.append(DuelBatch.run_one(_db, _opts(), i))
+	runs.append(DuelBatch.run_one(_db, _opts({"max_s": 1}), 2))
+	var text := "\n".join(DuelBatch.summary(runs))
+	assert_true(text.contains("3 runs"), text)
+	assert_true(text.contains("timeout 1"), text)
+	assert_true(text.contains("TTK s (2 kills)"), text)
+	assert_true(text.contains("pz4h"), text)
+	assert_eq(DuelBatch.summary([] as Array[Dictionary]).size(), 0)

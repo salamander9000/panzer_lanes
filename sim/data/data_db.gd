@@ -30,7 +30,8 @@ const MASS_CLASSES: Array[String] = ["light", "medium", "heavy"]
 # Schema mini-language: a key ending in "?" is optional, a String value is a type, a Dictionary value is a nested
 # object. Types: str, bool, arr, strs (array of strings), vec2 (array of two numbers), color (3 or 4 numbers 0..1),
 # obj (any object), enum:a|b|c,
-# float (any number), pos (> 0), nonneg (>= 0), frac (0..1), int (whole number), int+ (whole number >= 1).
+# float (any number), pos (> 0), nonneg (>= 0), frac (0..1), int (whole number), int+ (whole number >= 1),
+# int0 (whole number >= 0).
 # Keys not listed (`historical`, `refs`, `note`, ...) are allowed and not checked.
 const _COMMON_SCHEMA: Dictionary = {
 	"id": "str",
@@ -577,6 +578,74 @@ const _VIEW_AUDIO_SCHEMA: Dictionary = {
 	"sound_height_m": "nonneg",
 }
 
+const _AI_LEVEL: Dictionary = {
+	"think_interval_ticks": "int+",
+	"reaction_ticks": "int0",
+	"aim_error_deg": "nonneg",
+	"lead_accuracy": "frac",
+	"angling_skill": "frac",
+	"max_angle_deg": "nonneg",
+	"retreat_hp_frac": "frac",
+	"engage_range_m": "pos",
+	"max_bloom_deg": "pos",
+	"bloom_patience_ticks": "int0",
+	"fire_tolerance": "pos",
+	"flank_trigger_frac": "frac",
+	"cover_hp_frac": "frac",
+	"cover_reload_min_s": "pos",
+}
+
+const _AI_BRAIN: Dictionary = {
+	"velocity_ema": "frac",
+	"extrapolate_max_s": "nonneg",
+	"aim_error_hold_ticks": "int+",
+	"angle_samples": "int+",
+	"angle_recompute_ticks": "int+",
+	"angle_min_gain_frac": "frac",
+	"aim_retarget_gain_frac": "frac",
+	"hull_aim_offset_frac": "pos",
+	"min_fire_dmg_frac": "frac",
+	"fire_range_frac": "frac",
+	"fire_tol_min_deg": "pos",
+	"fire_tol_max_deg": "pos",
+	"stop_to_fire_s": "nonneg",
+	"approach_stop_frac": "pos",
+	"behaviour_hysteresis": "nonneg",
+	"flank_score": "nonneg",
+	"flank_radius_m": "pos",
+	"flank_angle_deg": "nonneg",
+	"flank_release_mult": "pos",
+	"cover_reload_score": "nonneg",
+	"cover_hp_score": "nonneg",
+	"cover_search_m": "pos",
+	"cover_commit_s": "nonneg",
+	"cover_gap_m": "nonneg",
+	"cover_min_extent_mult": "nonneg",
+	"retreat_safe_m": "pos",
+	"retreat_memory_s": "nonneg",
+	"retreat_step_m": "pos",
+	"finish_hp_frac": "frac",
+	"search_reach_m": "pos",
+	"arrive_m": "pos",
+	"reverse_arc_deg": "pos",
+	"waypoint_reach_m": "pos",
+	"steer_gain": "pos",
+	"probe_len_m": "pos",
+	"probe_angle_deg": "pos",
+	"probe_margin_m": "nonneg",
+	"path_clearance_m": "pos",
+	"path_check_m": "pos",
+	"bounds_inset_m": "nonneg",
+	"stuck_window_ticks": "int+",
+	"stuck_move_m": "pos",
+	"unstick_ticks": "int+",
+}
+
+const _AI_DIFFICULTY_SCHEMA: Dictionary = {
+	"brain": _AI_BRAIN,
+	"levels": {"easy": _AI_LEVEL, "normal": _AI_LEVEL, "hard": _AI_LEVEL},
+}
+
 var _errors: PackedStringArray = PackedStringArray()
 var _file_count: int = 0
 var _rules: Dictionary = {}
@@ -801,6 +870,9 @@ func _load_ai(root: String) -> void:
 			continue
 		var name := file.get_basename()
 		_check_header(d, rel, name)
+		if name == "difficulty":
+			_check_obj(d, _AI_DIFFICULTY_SCHEMA, rel, "")
+			_check_ai_difficulty(d, rel)
 		_ai[name] = _freeze(d)
 
 
@@ -867,6 +939,22 @@ func _check_header(d: Dictionary, rel: String, expected_id: String) -> void:
 	_check_obj(d, _COMMON_SCHEMA, rel, "")
 	if d.get("id") is String and d["id"] != expected_id:
 		_err(rel, "id", "'%s' does not match the file name '%s'" % [d["id"], expected_id])
+
+
+## Cross-key checks of `ai/difficulty.json`: the angle step needs a usable range, tolerances ordered.
+func _check_ai_difficulty(d: Dictionary, rel: String) -> void:
+	var brain: Variant = d.get("brain")
+	if brain is Dictionary:
+		var b: Dictionary = brain
+		if _is_num(b.get("fire_tol_min_deg")) and _is_num(b.get("fire_tol_max_deg")) \
+				and float(b["fire_tol_min_deg"]) > float(b["fire_tol_max_deg"]):
+			_err(rel, "brain.fire_tol_min_deg", "must not be above brain.fire_tol_max_deg")
+	var levels: Variant = d.get("levels")
+	if levels is Dictionary:
+		for level: String in levels:
+			var lv: Variant = levels[level]
+			if lv is Dictionary and _is_num(lv.get("max_angle_deg")) and float(lv["max_angle_deg"]) >= 80.0:
+				_err(rel, "levels.%s.max_angle_deg" % level, "must be below 80")
 
 
 func _check_references() -> void:
@@ -981,7 +1069,7 @@ func _check_value(v: Variant, spec: String, file: String, path: String) -> void:
 		"vec2":
 			if typeof(v) != TYPE_ARRAY or (v as Array).size() != 2 or not _is_num(v[0]) or not _is_num(v[1]):
 				_err(file, path, "expected [x, z] (two numbers), got %s" % _describe(v))
-		"float", "pos", "nonneg", "frac", "int", "int+":
+		"float", "pos", "nonneg", "frac", "int", "int+", "int0":
 			_check_number(v, spec, file, path)
 		_:
 			_err(file, path, "internal: unknown schema type '%s'" % spec)
@@ -994,11 +1082,13 @@ func _check_number(v: Variant, spec: String, file: String, path: String) -> void
 		return
 	var x := float(v)
 	match spec:
-		"int", "int+":
+		"int", "int+", "int0":
 			if x != floorf(x):
 				_err(file, path, "expected a whole number, got %s" % str(v))
 			elif spec == "int+" and x < 1.0:
 				_err(file, path, "must be >= 1, got %s" % str(v))
+			elif spec == "int0" and x < 0.0:
+				_err(file, path, "must be >= 0, got %s" % str(v))
 		"pos":
 			if x <= 0.0:
 				_err(file, path, "must be > 0, got %s" % str(v))

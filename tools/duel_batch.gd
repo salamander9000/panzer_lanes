@@ -1,0 +1,271 @@
+class_name DuelBatch
+extends RefCounted
+## The pure part of `tools/batch.sh duel` (design/specs/ai_and_balance.md "Batch tool"): runs one bot-vs-bot duel
+## on `duel_arena`, turns it into a JSON-able result dictionary, and builds the summary table from many results.
+## No clock, no output: `tools/batch.gd` does the printing, the file and the wall-time perf numbers.
+##
+## Options (dictionary, all keys optional except a / b): `a`, `b` tank ids; `seed` (run i uses `seed + i`); `start`
+## `headon|flank|random` (random: the match rng picks per run, recorded as the actual scenario); `level_a`,
+## `level_b` (`easy|normal|hard`); `max_s` (timeout, seconds); `swap` (true: odd runs seat tank b in seat 0 / team 0).
+##
+## Result keys `tank_a` / `tank_b` are the tank ids; the per-tank numbers live under `a` / `b` and are all about what that tank DID: `hits`, `results`, `hits_by` (`<part>_<face>`
+## of hits it dealt), `front_impact_deg_sum` / `front_hits` (|impact_deg| of the front-face hits it dealt),
+## `damage_dealt`, `low_cover` (its shells stopped by low cover), `kills`; plus its own `hp_left`, `stuck` events
+## and `behaviour` shares (of the ticks the bot was alive).
+
+const MAP_ID := "duel_arena"
+const RESULTS: Array[String] = ["pen", "partial", "chip", "ricochet"]
+const BEHAVIOURS: Array[StringName] = [&"engage", &"flank", &"cover", &"retreat", &"search"]
+
+
+## Problems with the options against [param db] (unknown tank, start, level); empty = fine.
+static func check(db: DataDB, opts: Dictionary) -> PackedStringArray:
+	var setup := _setup(opts, false)
+	var errs := Match.check_setup(db, setup)
+	if errs.is_empty() and setup.start == "random":
+		setup.start = "headon"
+		errs = Match.check_setup(db, setup)
+	for key: String in ["level_a", "level_b"]:
+		var p := BotProfile.from_dict(db.ai("difficulty"), str(opts.get(key, "normal")), 30)
+		if not p.valid:
+			errs.append_array(p.errors)
+	return errs
+
+
+## Runs duel number [param run_index] (0-based) and returns its result dictionary (see the class doc).
+static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
+	var swapped: bool = bool(opts.get("swap", true)) and run_index % 2 == 1
+	var run_seed: int = int(opts.get("seed", 1)) + run_index
+	var tanks: Array[String] = [str(opts["a"]), str(opts["b"])]
+	var levels: Array[String] = [str(opts.get("level_a", "normal")), str(opts.get("level_b", "normal"))]
+	var seat_of: Array[int] = [0, 0]
+	seat_of[0] = 1 if swapped else 0
+	seat_of[1] = 1 - seat_of[0]   # [seat of a, seat of b]
+	var setup := _setup(opts, swapped)
+	var m := Match.new(db, setup, run_seed, false)
+	var bots: Array[DuelBot] = []
+	bots.resize(2)
+	for who in 2:
+		bots[seat_of[who]] = DuelBot.new(db, m, seat_of[who], levels[who])
+	var tick_hz := m.rules.tick_hz
+	var max_ticks := roundi(float(opts.get("max_s", 180)) * float(tick_hz))
+	var acc: Array[Dictionary] = [_new_acc(), _new_acc()]   # by seat
+	var ended_tick := -1
+	var dead: Array[bool] = [false, false]
+	while m.state.tick < max_ticks:
+		var cmds := {}
+		for seat in 2:
+			cmds[seat] = bots[seat].command_for_tick(m)
+		var tick := m.state.tick
+		var events := m.step(cmds)
+		for e in events:
+			_tally(e, acc, dead)
+		if dead[0] or dead[1]:
+			ended_tick = tick + 1
+			break
+	var winner := "draw"
+	var end_reason := "timeout"
+	if dead[0] and dead[1]:
+		end_reason = "mutual"
+	elif dead[0] or dead[1]:
+		end_reason = "kill"
+		winner = "b" if dead[seat_of[0]] else "a"
+	var out := {
+		"run": run_index, "seed": run_seed, "start": m.state.start_name, "tank_a": tanks[0], "tank_b": tanks[1],
+		"level_a": levels[0], "level_b": levels[1], "seat_of_a": seat_of[0], "winner": winner,
+		"end_reason": end_reason,
+		"ttk_s": _r3(float(ended_tick) / float(tick_hz)) if end_reason != "timeout" else null,
+	}
+	for who in 2:
+		var seat := seat_of[who]
+		var a := acc[seat]
+		var bot := bots[seat]
+		var total := 0
+		for b: StringName in BEHAVIOURS:
+			total += int(bot.behaviour_ticks.get(b, 0))
+		var shares := {}
+		for b: StringName in BEHAVIOURS:
+			shares[String(b)] = _r3(float(bot.behaviour_ticks.get(b, 0)) / float(maxi(total, 1)))
+		a["behaviour"] = shares
+		a["stuck"] = bot.stuck_events()
+		a["hp_left"] = m.state.tanks[seat].hp
+		a["damage_dealt"] = int(a["damage_dealt"])
+		a["front_impact_deg_sum"] = _r3(float(a["front_impact_deg_sum"]))
+		out["a" if who == 0 else "b"] = a
+	return out
+
+
+## One JSON line (keys sorted, no timing fields) for a [method run_one] result.
+static func line(run: Dictionary) -> String:
+	return JSON.stringify(run, "", true)
+
+
+## Summary table lines for a list of [method run_one] results (win rates, TTK, hit results, behaviour, ...).
+static func summary(runs: Array[Dictionary]) -> PackedStringArray:
+	var out := PackedStringArray()
+	if runs.is_empty():
+		return out
+	var n := runs.size()
+	var first := runs[0]
+	var names := [str(first["tank_a"]), str(first["tank_b"])]
+	var labels := ["a", "b"]
+	out.append("duel %s (a) vs %s (b): %d runs, levels %s / %s, map %s" % [
+		names[0], names[1], n, first["level_a"], first["level_b"], MAP_ID])
+	var wins := {"a": 0, "b": 0}
+	var timeouts := 0
+	var mutual := 0
+	var seat0_wins := 0
+	var seat0_decided := 0
+	var by_start := {}   # start -> {a, b, draw, n}
+	var ttks: Array[float] = []
+	for r in runs:
+		var st: Dictionary = by_start.get(r["start"], {"a": 0, "b": 0, "draw": 0, "n": 0})
+		st["n"] = int(st["n"]) + 1
+		st[r["winner"]] = int(st[r["winner"]]) + 1
+		by_start[r["start"]] = st
+		if r["winner"] != "draw":
+			wins[r["winner"]] = int(wins[r["winner"]]) + 1
+			seat0_decided += 1
+			var seat_of_winner: int = int(r["seat_of_a"]) if r["winner"] == "a" else 1 - int(r["seat_of_a"])
+			if seat_of_winner == 0:
+				seat0_wins += 1
+		if r["end_reason"] == "timeout":
+			timeouts += 1
+		elif r["end_reason"] == "mutual":
+			mutual += 1
+		if r["ttk_s"] != null:
+			ttks.append(float(r["ttk_s"]))
+	out.append("draws: %d (timeout %d, mutual kill %d)" % [timeouts + mutual, timeouts, mutual])
+	if ttks.is_empty():
+		out.append("TTK: no kills")
+	else:
+		ttks.sort()
+		out.append("TTK s (%d kills): median %.1f  p25 %.1f  p75 %.1f" % [
+			ttks.size(), percentile(ttks, 0.5), percentile(ttks, 0.25), percentile(ttks, 0.75)])
+	if seat0_decided > 0:
+		out.append("seat 0 wins: %d / %d decided (%.1f %%)" % [
+			seat0_wins, seat0_decided, 100.0 * seat0_wins / seat0_decided])
+	for who in 2:
+		var key: String = labels[who]
+		var shots := 0
+		var hits := 0
+		var kills := 0
+		var dmg := 0
+		var lowc := 0
+		var stuck := 0
+		var res := {}
+		var parts := {}
+		var fsum := 0.0
+		var fcnt := 0
+		var beh := {}
+		for r in runs:
+			var t: Dictionary = r[key]
+			shots += int(t["shots"])
+			hits += int(t["hits"])
+			kills += int(t["kills"])
+			dmg += int(t["damage_dealt"])
+			lowc += int(t["low_cover"])
+			stuck += int(t["stuck"])
+			fsum += float(t["front_impact_deg_sum"])
+			fcnt += int(t["front_hits"])
+			for k: String in t["results"]:
+				res[k] = int(res.get(k, 0)) + int(t["results"][k])
+			for k: String in t["hits_by"]:
+				parts[k] = int(parts.get(k, 0)) + int(t["hits_by"][k])
+			for k: String in t["behaviour"]:
+				beh[k] = float(beh.get(k, 0.0)) + float(t["behaviour"][k])
+		out.append("")
+		out.append("%s (%s): wins %d (%.1f %%), kills %d" % [labels[who], names[who], wins[key], 100.0 * int(wins[key]) / n, kills])
+		out.append("  shots %d, hits %d (hit rate %.1f %%), shots per kill %s, damage dealt %d, low-cover blocks %d, stuck %d" % [
+			shots, hits, 100.0 * hits / maxi(shots, 1), ("%.1f" % (float(shots) / kills)) if kills > 0 else "-", dmg, lowc, stuck])
+		var rs: Array[String] = []
+		for k in RESULTS:
+			rs.append("%s %.1f %%" % [k, 100.0 * int(res.get(k, 0)) / maxi(hits, 1)])
+		out.append("  results (of hits dealt): " + ", ".join(rs))
+		var keys: Array = parts.keys()
+		keys.sort_custom(func(x: String, y: String) -> bool:
+			return int(parts[x]) > int(parts[y]) or (int(parts[x]) == int(parts[y]) and x < y))
+		var ps: Array[String] = []
+		for k: String in keys.slice(0, 6):
+			ps.append("%s %.1f %%" % [k, 100.0 * int(parts[k]) / maxi(hits, 1)])
+		out.append("  hits dealt by part/face: " + (", ".join(ps) if not ps.is_empty() else "-"))
+		out.append("  mean impact angle on front hits dealt: %s (%d hits)" % [
+			("%.1f deg" % (fsum / fcnt)) if fcnt > 0 else "-", fcnt])
+		var bs: Array[String] = []
+		for b: StringName in BEHAVIOURS:
+			bs.append("%s %.0f %%" % [b, 100.0 * float(beh.get(String(b), 0.0)) / n])
+		out.append("  behaviour: " + ", ".join(bs))
+	if by_start.size() > 1:
+		out.append("")
+		var starts: Array = by_start.keys()
+		starts.sort()
+		for s: String in starts:
+			var st: Dictionary = by_start[s]
+			out.append("start %s: %d runs, a wins %d, b wins %d, draws %d" % [s, st["n"], st["a"], st["b"], st["draw"]])
+	return out
+
+
+## Linear-interpolated percentile ([param q] 0..1) of an already sorted array.
+static func percentile(sorted: Array[float], q: float) -> float:
+	if sorted.is_empty():
+		return 0.0
+	var pos := q * float(sorted.size() - 1)
+	var lo := int(floor(pos))
+	var hi := mini(lo + 1, sorted.size() - 1)
+	return lerpf(sorted[lo], sorted[hi], pos - float(lo))
+
+
+static func _setup(opts: Dictionary, swapped: bool) -> MatchSetup:
+	var setup := MatchSetup.new()
+	setup.map_id = MAP_ID
+	setup.start = str(opts.get("start", "headon"))
+	var a := str(opts["a"])
+	var b := str(opts["b"])
+	if swapped:
+		setup.add_seat(0, b)
+		setup.add_seat(1, a)
+	else:
+		setup.add_seat(0, a)
+		setup.add_seat(1, b)
+	return setup
+
+
+static func _new_acc() -> Dictionary:
+	return {
+		"shots": 0, "hits": 0, "kills": 0, "damage_dealt": 0, "low_cover": 0,
+		"results": {"pen": 0, "partial": 0, "chip": 0, "ricochet": 0}, "hits_by": {},
+		"front_impact_deg_sum": 0.0, "front_hits": 0,
+	}
+
+
+## Adds one event to the per-seat accumulators; `dead[seat]` is set on `tank_destroyed`.
+static func _tally(e: SimEvent, acc: Array[Dictionary], dead: Array[bool]) -> void:
+	var d := e.data
+	match e.type:
+		&"shot_fired":
+			acc[int(d["tank"])]["shots"] = int(acc[int(d["tank"])]["shots"]) + 1
+		&"shell_hit":
+			var a := acc[int(d["owner"])]
+			a["hits"] = int(a["hits"]) + 1
+			a["damage_dealt"] = int(a["damage_dealt"]) + int(d["damage"])
+			var res: Dictionary = a["results"]
+			var rk := str(d["result"])
+			res[rk] = int(res.get(rk, 0)) + 1
+			var pk := "%s_%s" % [d["part"], d["face"]]
+			var hb: Dictionary = a["hits_by"]
+			hb[pk] = int(hb.get(pk, 0)) + 1
+			if str(d["face"]) == "front":
+				a["front_impact_deg_sum"] = float(a["front_impact_deg_sum"]) + absf(float(d["impact_deg"]))
+				a["front_hits"] = int(a["front_hits"]) + 1
+		&"shell_expired":
+			if str(d["reason"]) == "low_cover":
+				var a := acc[int(d["owner"])]
+				a["low_cover"] = int(a["low_cover"]) + 1
+		&"tank_destroyed":
+			dead[int(d["tank"])] = true
+			var a := acc[int(d["by"])]
+			a["kills"] = int(a["kills"]) + 1
+
+
+static func _r3(x: float) -> float:
+	return snappedf(x, 0.001)

@@ -8,6 +8,7 @@ extends RefCounted
 ## `t_heavy` (allies, heavy), `t_case` (germany casemate, arc 10 deg, traverse 30 deg/s). Gun `g_test`: reload 3 s,
 ## 300 m/s (10 m per tick), range 200, damage 100, no dispersion, pen 150 / 100 / 50 mm at 0 / 100 / 200 m.
 ## Map `m_test`: +-100 m, no obstacles, start `a`: team 0 at (0, 50) heading 0, team 1 at (0, -50) heading 180.
+## `ai/difficulty.json` is a copy of the real `res://data/ai/difficulty.json` (so bot tests use the shipped profiles).
 
 const FIXTURE_RULES := "res://tests/fixtures/data_valid/rules/"
 
@@ -71,7 +72,7 @@ static func base_map() -> Dictionary:
 
 
 ## Builds the data dir. `opts` keys (all optional, Callables take the dictionary and change it):
-## `tank_mut` (Callable(id: String, d: Dictionary)), `gun_mut`, `map_mut`, `sim_mut`, `armour_mut`.
+## `tank_mut` (Callable(id: String, d: Dictionary)), `gun_mut`, `map_mut`, `sim_mut`, `armour_mut`, `ai_mut`.
 static func new_db(opts: Dictionary = {}) -> DataDB:
 	_counter += 1
 	var dir := "user://pl_sim_test_%d" % _counter
@@ -81,6 +82,7 @@ static func new_db(opts: Dictionary = {}) -> DataDB:
 	var armour := _read(FIXTURE_RULES + "armour.json")
 	var gun := base_gun()
 	var map := base_map()
+	var ai := _read("res://data/ai/difficulty.json")
 	var tanks := {
 		"t_med": base_tank("t_med", "germany"),
 		"t_heavy": base_tank("t_heavy", "allies"),
@@ -93,6 +95,8 @@ static func new_db(opts: Dictionary = {}) -> DataDB:
 		(opts["sim_mut"] as Callable).call(sim)
 	if opts.has("armour_mut"):
 		(opts["armour_mut"] as Callable).call(armour)
+	if opts.has("ai_mut"):
+		(opts["ai_mut"] as Callable).call(ai)
 	if opts.has("gun_mut"):
 		(opts["gun_mut"] as Callable).call(gun)
 	if opts.has("map_mut"):
@@ -102,6 +106,7 @@ static func new_db(opts: Dictionary = {}) -> DataDB:
 			(opts["tank_mut"] as Callable).call(id, tanks[id])
 	_write(dir + "/rules/sim.json", sim)
 	_write(dir + "/rules/armour.json", armour)
+	_write(dir + "/ai/difficulty.json", ai)
 	_write(dir + "/guns/g_test.json", gun)
 	_write(dir + "/maps/m_test.json", map)
 	for id: String in tanks:

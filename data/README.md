@@ -116,12 +116,56 @@ files in an unknown `tanks/<side>/` folder or loose in `tanks/`; duplicate ids; 
 sizes, reload, damage, pen values (`roof_mm`, dispersion and `pivot_offset_m` may be 0, the latter negative);
 `rules/armour.json` multipliers outside 0..1; `pen_mm` keys not strictly ascending **in file order** or the first
 not `"0"`; map `bounds.min` not below `max`, duplicate obstacle ids, obstacle ids starting with `wreck_` (reserved for wrecks), non-convex polygons, `team` not 0/1, empty
-`starts`. `source` must be a non-empty string. Polygon winding is not checked yet. `view/duel.json`: `default_map`, both default tanks and `default_start` must exist; `view/audio.json`: every `fire_by_caliber_mm` value must be a key of `cues`, keys numeric.
+`starts`. `source` must be a non-empty string. Polygon winding is not checked yet. `view/duel.json`: `default_map`, both default tanks and `default_start` must exist; `view/audio.json`: every `fire_by_caliber_mm` value must be a key of `cues`, keys numeric. `ai/difficulty.json`: every
+`brain` and `levels.easy|normal|hard` key (types in the table below), `fire_tol_min_deg <= fire_tol_max_deg`, `max_angle_deg < 80`.
 
 ### `ai/difficulty.json`
 
-`levels.easy|normal|hard`, each: `think_interval_ticks`, `reaction_ticks`, `aim_error_deg`, `lead_accuracy` (0..1),
-`angling_skill` (0..1), `max_angle_deg`, `retreat_hp_frac`. Owned by the duel bot task (1.6).
+Duel bot profiles (`sim/ai/`, [ai_and_balance](../design/specs/ai_and_balance.md)). Two required blocks, every key
+required, all numbers `estimated` first guesses: `levels.easy|normal|hard` (what makes a level different) and `brain`
+(constants shared by all levels). Seconds in the data are turned into ticks by the bot.
+
+| `levels.<level>` key | Type | Meaning |
+|---|---|---|
+| `think_interval_ticks` | int >= 1 | the behaviour is re-chosen this often; steering runs every tick between |
+| `reaction_ticks` | int >= 0 | the brain acts on what it saw this many ticks ago |
+| `aim_error_deg` | float >= 0 | aim error (uniform +-), redrawn every `brain.aim_error_hold_ticks` and after each shot |
+| `lead_accuracy` | float 0..1 | share of the enemy's estimated velocity used to lead the shot |
+| `angling_skill` | float 0..1 | blend from square-on (0) to the hull angle with the lowest expected damage (1); 0 = never angles |
+| `max_angle_deg` | float >= 0, < 80 | never turn the hull further than this from square-on |
+| `retreat_hp_frac` | float 0..1 | retreat below this hp fraction |
+| `engage_range_m` | float > 0 | closes in to this distance, then holds position |
+| `max_bloom_deg` | float > 0 | fires only when the gun's bloom is at most this (or after `bloom_patience_ticks` of waiting, aimed and loaded) |
+| `bloom_patience_ticks` | int >= 0 | see above |
+| `fire_tolerance` | float > 0 | turret aim tolerance as a share of the target's half width (clamped by `brain.fire_tol_*`) |
+| `flank_trigger_frac` | float 0..1 | flanks when the best expected damage share against the enemy's current face is below this; 0 = never |
+| `cover_hp_frac` | float 0..1 | seeks cover below this hp fraction; 0 = hp never triggers it |
+| `cover_reload_min_s` | float > 0 | seeks cover while at least this much reload is left (99 = never) |
+
+| `brain` key | Type | Meaning |
+|---|---|---|
+| `velocity_ema` | float 0..1 | smoothing of the enemy velocity estimate from consecutive sightings |
+| `extrapolate_max_s` | float >= 0 | how long a lost enemy's last velocity is carried forward |
+| `aim_error_hold_ticks` | int >= 1 | how long one aim error draw lasts |
+| `angle_samples` | int >= 1 | candidate hull angles per side between square-on and `max_angle_deg` |
+| `angle_recompute_ticks` | int >= 1 | how often the best hull angle is searched again |
+| `angle_min_gain_frac` | float 0..1 | angling needs at least this share of a hit's damage gained over square-on |
+| `aim_retarget_gain_frac` | float 0..1 | aims at a hull point instead of the turret only when it does this much more damage |
+| `hull_aim_offset_frac` | float > 0 | hull aim points sit this share of the hull length from the centre |
+| `min_fire_dmg_frac` | float 0..1 | no shot whose expected damage is below this share of the gun damage (no ricochets / chips) |
+| `fire_range_frac` | float 0..1 | only fires inside this share of the gun's max range |
+| `fire_tol_min_deg`, `fire_tol_max_deg` | float > 0 | clamp of the aim tolerance (min <= max) |
+| `stop_to_fire_s` | float >= 0 | stands still when this little reload is left and the enemy is in sight (bloom) |
+| `approach_stop_frac` | float > 0 | closes in to this share of `engage_range_m` |
+| `behaviour_hysteresis` | float >= 0 | score bonus for staying in cover |
+| `flank_score`, `cover_reload_score`, `cover_hp_score` | float >= 0 | utility scores (engage = 1) |
+| `flank_radius_m`, `flank_angle_deg`, `flank_release_mult` | float | flank point distance and angle off the enemy's heading; the trigger is relaxed by the multiplier while flanking |
+| `cover_search_m`, `cover_commit_s`, `cover_gap_m`, `cover_min_extent_mult` | float | longest trip to cover; time a started trip is kept; gap between wall and hull front; wall extent needed (x hull width) |
+| `retreat_safe_m`, `retreat_memory_s`, `retreat_step_m`, `finish_hp_frac` | float | stops retreating this far away; forgets the threat after this long; step of a retreat without cover; keeps fighting when the enemy is below this hp fraction |
+| `search_reach_m` | float > 0 | search points count as reached this close |
+| `arrive_m`, `reverse_arc_deg`, `waypoint_reach_m`, `steer_gain` | float > 0 | steering: arrival radius; goals this far off the nose are reached in reverse (retreat); waypoint radius; steer per radian of heading error |
+| `probe_len_m`, `probe_angle_deg`, `probe_margin_m`, `path_clearance_m`, `path_check_m`, `bounds_inset_m` | float | probe rays, obstacle margins and the keep-out border of the map |
+| `stuck_window_ticks`, `stuck_move_m`, `unstick_ticks` | int / float / int | stuck detector: window, least movement in it, back-off time |
 
 ### `view/*.json`
 

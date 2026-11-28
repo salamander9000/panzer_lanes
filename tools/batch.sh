@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Headless AI-vs-AI batches (design/specs/ai_and_balance.md#batch-tool). Skeleton until roadmap 1.7.
+# Headless AI-vs-AI batches (design/specs/ai_and_balance.md#batch-tool). `duel` works (roadmap 1.7), `match` is Phase 2.
 #   tools/batch.sh duel --a pz4h --b m4_75 [--runs 200] [--seed 1] [--start headon|flank|random] [--level normal]
+#        [--level-a L] [--level-b L] [--max-s 180] [--swap on|off] [--out file.jsonl] [--print-lines]
+#     Run i uses seed S+i; with --swap on (default) odd runs seat tank b in seat 0 (the map is not symmetric).
+#     JSON lines go to out/batch/<timestamp>_duel_<a>_<b>.jsonl (or --out); the summary table goes to stdout.
 #   tools/batch.sh match [--runs 20] [--seed 1] [--roster mirror|sides] [--bots 3v3]
-# Exit codes: 0 done, 1 bad usage, 2 valid request but not implemented yet.
+# Exit codes: 0 done, 1 bad usage or data problems, 2 valid request but not implemented yet (match).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-$(command -v godot || echo /data/godot/Godot_v4.7.2-stable_linux.x86_64)}"

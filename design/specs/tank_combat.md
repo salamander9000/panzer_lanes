@@ -175,7 +175,7 @@ API, events and tick order: [architecture as built](architecture.md#sim-core-roa
   no behaviour.
 - **Shells**: swept per tick; a shell fired this tick sweeps from the muzzle this tick (the barrel between hull and
   muzzle is not swept, so a muzzle can poke through a wall at point blank). Nearest hit wins; obstacles win exact
-  ties with tanks. Turret hit if the segment crosses the turret box, else hull. A shell expires at exactly
+  ties with tanks. Turret hit if the flight line crosses the turret box, else hull: when a tick segment enters the hull box but ends before the turret box, the line is continued from the hull entry point for one hull diagonal (clamped to the gun's max range) and a turret crossing there is a turret hit (so the result never depends on the tick phase; hit order still uses the hull entry, the hit distance the turret entry). A shell expires at exactly
   `max_range_m`, when leaving the bounds, on a high obstacle or wreck, and on every tank hit (ricochets too; the view
   draws the bounce from the event). Shells ignore their owner's tank and the owner's wreck.
 - **Low cover** ([ADR 0014](../decisions/0014-low-cover-and-shell-resolution.md)): a hull hit is blocked if the shell

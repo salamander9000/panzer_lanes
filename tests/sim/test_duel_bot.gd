@@ -1,0 +1,382 @@
+extends GutTest
+## The duel bot (sim/ai): determinism, perception (line of sight, reaction delay), firing rules, retreat, angling, steering
+## helpers. Fixture tanks `t_med` / map `m_test` come from SimTestUtil (with the shipped ai/difficulty.json); the
+## determinism test runs the real pz4h vs m4_75 on duel_arena.
+
+var _real: DataDB
+
+
+func before_all() -> void:
+	_real = DataDB.new()
+	var errors := _real.load_dir("res://data")
+	assert_eq(errors, PackedStringArray(), "res://data must validate")
+
+
+func after_each() -> void:
+	SimTestUtil.cleanup()
+
+
+## `[db, match]` on `m_test` start `a` (t_med vs t_med by default): tank 0 at (0, 50) north-facing, tank 1 at (0, -50).
+func _duel(opts: Dictionary = {}, seats: Array = [[0, "t_med"], [1, "t_med"]], seed: int = 1) -> Array:
+	var db := SimTestUtil.new_db(opts)
+	var setup := MatchSetup.new()
+	setup.map_id = "m_test"
+	setup.start = "a"
+	for s: Array in seats:
+		setup.add_seat(s[0], s[1])
+	return [db, Match.new(db, setup, seed)]
+
+
+## Map mutation: a high wall (`w` wide, 2 deep) across the middle.
+func _wall_opts(w: float) -> Dictionary:
+	return {"map_mut": func(m: Dictionary) -> void:
+		(m["obstacles"] as Array).append(SimTestUtil.box("wall", "high", Vector2(0, 0), w, 2.0))}
+
+
+func _real_match(seed: int, a: String = "pz4h", b: String = "m4_75", start: String = "headon") -> Match:
+	var s := MatchSetup.new()
+	s.map_id = "duel_arena"
+	s.start = start
+	s.add_seat(0, a)
+	s.add_seat(1, b)
+	return Match.new(_real, s, seed)
+
+
+## Runs a real duel with two bots; returns `[state hash, command digest, event count]`.
+func _run_real(seed: int, ticks: int, la: String = "normal", lb: String = "normal") -> Array:
+	var m := _real_match(seed)
+	var b0 := DuelBot.new(_real, m, 0, la)
+	var b1 := DuelBot.new(_real, m, 1, lb)
+	var digest := HashCtx.new()
+	for i in ticks:
+		var c0 := b0.command_for_tick(m)
+		var c1 := b1.command_for_tick(m)
+		for c in [c0, c1]:
+			digest.put_float(c.throttle)
+			digest.put_float(c.steer)
+			digest.put_vec2(c.aim_point)
+			digest.put_bool(c.fire)
+		m.step({0: c0, 1: c1})
+	return [m.state_hash(), digest.digest(), m.event_log.size()]
+
+
+# --- data ------------------------------------------------------------------------------------------------------
+
+func test_levels_load_and_get_better() -> void:
+	var tick_hz := 30
+	var easy := BotProfile.from_dict(_real.ai("difficulty"), "easy", tick_hz)
+	var normal := BotProfile.from_dict(_real.ai("difficulty"), "normal", tick_hz)
+	var hard := BotProfile.from_dict(_real.ai("difficulty"), "hard", tick_hz)
+	for p in [easy, normal, hard]:
+		assert_true(p.valid, "profile %s valid: %s" % [p.level, p.errors])
+	assert_true(hard.reaction_ticks < normal.reaction_ticks and normal.reaction_ticks < easy.reaction_ticks)
+	assert_true(hard.think_interval_ticks < normal.think_interval_ticks)
+	assert_true(hard.aim_error_rad < normal.aim_error_rad and normal.aim_error_rad < easy.aim_error_rad)
+	assert_true(hard.lead_accuracy > normal.lead_accuracy and normal.lead_accuracy > easy.lead_accuracy)
+	assert_eq(easy.angling_skill, 0.0, "easy does not angle")
+
+
+func test_unknown_level_or_bad_seat_gives_an_inert_bot() -> void:
+	var d := _duel()
+	var bot := DuelBot.new(d[0], d[1], 0, "godlike")
+	assert_false(bot.errors.is_empty())
+	var cmd := bot.command_for_tick(d[1])
+	assert_false(cmd.fire)
+	assert_eq(cmd.throttle, 0.0)
+	var bad := DuelBot.new(d[0], d[1], 5, "normal")
+	assert_false(bad.errors.is_empty(), "no such seat")
+
+
+# --- determinism -----------------------------------------------------------------------------------------------
+
+func test_same_seed_same_commands_and_state() -> void:
+	var a := _run_real(77, 1800)
+	var b := _run_real(77, 1800)
+	assert_eq(a[0], b[0], "state hash after 60 s")
+	assert_eq(a[1], b[1], "command stream digest")
+	assert_eq(a[2], b[2], "event count")
+	assert_gt(int(a[2]), 0, "the bots shot at each other")
+
+
+func test_other_seed_gives_another_fight() -> void:
+	var a := _run_real(77, 1200)
+	var b := _run_real(78, 1200)
+	assert_ne(a[0], b[0], "different seed, different state")
+
+
+func test_bots_fight_and_someone_dies() -> void:
+	var m := _real_match(5)
+	var b0 := DuelBot.new(_real, m, 0, "normal")
+	var b1 := DuelBot.new(_real, m, 1, "normal")
+	for i in 5400:
+		m.step({0: b0.command_for_tick(m), 1: b1.command_for_tick(m)})
+		if not m.state.tanks[0].alive or not m.state.tanks[1].alive:
+			break
+	assert_true(not m.state.tanks[0].alive or not m.state.tanks[1].alive, "a tank was destroyed within 180 s")
+	assert_gt(b0.shots_commanded, 0)
+	assert_gt(b1.shots_commanded, 0)
+
+
+# --- perception ------------------------------------------------------------------------------------------------
+
+func test_hidden_enemy_is_not_fired_at_and_its_movement_is_not_read() -> void:
+	# the enemy is seen at x = 70 (clear of the 60 m wall), then teleported behind the wall; two identical worlds
+	# differ only in where the hidden enemy is, so the bot's commands must be identical
+	var cmds: Array = []
+	for hidden_at in [Vector2(0, -50), Vector2(-20, -50)]:
+		var d := _duel(_wall_opts(60.0))
+		var m: Match = d[1]
+		SimTestUtil.place(m, 1, Vector2(70, -50), 180.0)
+		var bot := DuelBot.new(d[0], m, 0, "hard")
+		for i in 40:
+			m.step({0: bot.command_for_tick(m)})
+		assert_eq(bot.target_id, 1, "it has seen the enemy")
+		SimTestUtil.place(m, 1, hidden_at, 180.0)
+		var seen: Array[TankCommand] = []
+		for i in 90:
+			var c := bot.command_for_tick(m)
+			assert_false(c.fire, "no fire at an enemy behind a wall (tick %d)" % i)
+			seen.append(c)
+			m.step({0: c})
+		cmds.append(seen)
+	for i in 90:
+		var c0: TankCommand = cmds[0][i]
+		var c1: TankCommand = cmds[1][i]
+		assert_eq([c0.throttle, c0.steer, c0.aim_point], [c1.throttle, c1.steer, c1.aim_point],
+			"the hidden enemy's position changed nothing (tick %d)" % i)
+
+
+func test_low_obstacles_do_not_block_sight() -> void:
+	var d := _duel({"map_mut": func(m: Dictionary) -> void:
+		(m["obstacles"] as Array).append(SimTestUtil.box("hedge", "low", Vector2(0, 0), 60.0, 2.0))})
+	var m: Match = d[1]
+	var bot := DuelBot.new(d[0], m, 0, "hard")
+	for i in 30:
+		m.step({0: bot.command_for_tick(m)})
+	assert_eq(bot.target_id, 1, "seen over the hedge")
+
+
+func test_reaction_delay_before_the_aim_follows_a_new_sighting() -> void:
+	# easy: reaction 20 ticks. The enemy is hidden behind the wall, then steps out of cover at a known tick.
+	var d := _duel(_wall_opts(60.0))
+	var m: Match = d[1]
+	SimTestUtil.place(m, 1, Vector2(0, -50), 180.0)
+	var bot := DuelBot.new(d[0], m, 0, "easy")
+	var p := bot.profile
+	for i in 30:
+		m.step({0: bot.command_for_tick(m)})
+	assert_eq(bot.target_id, -1, "nothing seen yet")
+	SimTestUtil.place(m, 1, Vector2(70, -50), 180.0)
+	var seen_at := -1
+	for i in 80:
+		var c := bot.command_for_tick(m)
+		if seen_at < 0 and bot.target_id == 1:
+			seen_at = i
+		if seen_at < 0:
+			assert_eq(bot.fire_block, &"no_target", "not aiming at anything yet (tick %d)" % i)
+			assert_false(c.fire)
+		m.step({0: c})
+	assert_gte(seen_at, p.reaction_ticks, "the brain knows about it only after the reaction time (%d)" % seen_at)
+	assert_lte(seen_at, p.reaction_ticks + p.think_interval_ticks, "and at the next think (%d)" % seen_at)
+
+
+# --- firing ----------------------------------------------------------------------------------------------------
+
+func test_fires_only_when_loaded_and_aimed() -> void:
+	var m := _real_match(3)
+	var b0 := DuelBot.new(_real, m, 0, "normal")
+	var b1 := DuelBot.new(_real, m, 1, "hard")
+	var fired := 0
+	for i in 1500:
+		var cmds := {}
+		for pair: Array in [[b0, 0], [b1, 1]]:
+			var bot: DuelBot = pair[0]
+			var me := m.state.tanks[pair[1]]
+			var c := bot.command_for_tick(m)
+			if c.fire:
+				fired += 1
+				assert_lte(me.reload_left_s, 0.0, "tank %d fired while reloading (tick %d)" % [me.id, i])
+				var off := absf(SimMath.angle_diff(me.turret_yaw, SimMath.heading_of(c.aim_point - me.pivot())))
+				assert_lt(rad_to_deg(off), 3.01, "tank %d fired with the turret %.1f deg off (tick %d)" % [me.id, rad_to_deg(off), i])
+			cmds[me.id] = c
+		m.step(cmds)
+		if not m.state.tanks[0].alive or not m.state.tanks[1].alive:
+			break
+	assert_gt(fired, 0, "and it does fire")
+
+
+func test_does_not_fire_with_the_turret_pointing_the_wrong_way() -> void:
+	var d := _duel()
+	var m: Match = d[1]
+	var me := m.state.tanks[0]
+	me.turret_yaw = deg_to_rad(180.0)   # turret backwards; 45 deg/s needs 4 s to come round
+	var bot := DuelBot.new(d[0], m, 0, "hard")
+	var first_fire := -1
+	for i in 300:
+		var c := bot.command_for_tick(m)
+		if c.fire and first_fire < 0:
+			first_fire = i
+		m.step({0: c})
+	assert_gt(first_fire, 100, "the turret needs ~120 ticks to turn round, no shot before that (%d)" % first_fire)
+
+
+func test_no_shot_at_a_ricochet() -> void:
+	# a plate so oblique that the shell would ricochet: slope 80 deg on every hull and turret front, gun pen 150 < 3x mm
+	var d := _duel({"tank_mut": func(id: String, t: Dictionary) -> void:
+		if id == "t_med":
+			for part: String in ["hull", "turret"]:
+				t["armour"][part]["front"] = {"mm": 100, "slope_deg": 80}})
+	var m: Match = d[1]
+	var bot := DuelBot.new(d[0], m, 0, "hard")
+	var shots := 0
+	for i in 200:
+		var c := bot.command_for_tick(m)
+		if c.fire:
+			shots += 1
+		m.step({0: c})
+	assert_eq(shots, 0, "it holds fire against a ricochet (block: %s)" % bot.fire_block)
+
+
+# --- behaviours ------------------------------------------------------------------------------------------------
+
+func test_retreats_below_the_hp_threshold_keeping_the_front_to_the_enemy() -> void:
+	var d := _duel()
+	var m: Match = d[1]
+	var me := m.state.tanks[0]
+	me.hp = int(float(me.max_hp) * 0.15)   # normal retreats below 25 %
+	var bot := DuelBot.new(d[0], m, 0, "normal")
+	var start_dist := me.pos.distance_to(m.state.tanks[1].pos)
+	var reversed := 0
+	for i in 120:
+		var c := bot.command_for_tick(m)
+		if c.throttle < -0.1:
+			reversed += 1
+		m.step({0: c})
+	assert_eq(bot.last_behaviour, DuelBot.RETREAT)
+	assert_gt(reversed, 20, "it drives backwards")
+	assert_gt(me.pos.distance_to(m.state.tanks[1].pos), start_dist + 5.0, "and gets further away")
+	var to_enemy := SimMath.heading_of(m.state.tanks[1].pos - me.pos)
+	assert_lt(rad_to_deg(absf(SimMath.angle_diff(me.heading, to_enemy))), 60.0, "with the front still toward the enemy")
+
+
+func test_healthy_tank_does_not_retreat() -> void:
+	var d := _duel()
+	var m: Match = d[1]
+	var bot := DuelBot.new(d[0], m, 0, "normal")
+	for i in 60:
+		m.step({0: bot.command_for_tick(m)})
+	assert_ne(bot.last_behaviour, DuelBot.RETREAT)
+
+
+func test_search_heads_for_the_enemy_start_when_nothing_is_seen() -> void:
+	var d := _duel(_wall_opts(60.0))
+	var m: Match = d[1]
+	var bot := DuelBot.new(d[0], m, 0, "normal")
+	var start := m.state.tanks[0].pos
+	for i in 60:
+		m.step({0: bot.command_for_tick(m)})
+	assert_eq(bot.last_behaviour, DuelBot.SEARCH)
+	assert_ne(m.state.tanks[0].pos, start, "it moves")
+
+
+# --- angling ---------------------------------------------------------------------------------------------------
+
+## Square hull with equal plates and a turret nothing can hurt: the enemy has to aim at the hull, and a turned hull
+## has the lower worst-case damage.
+func _angling_opts() -> Dictionary:
+	return {
+		"gun_mut": func(g: Dictionary) -> void:
+			g["ammo"]["ap"]["pen_mm"] = {"0": 100, "100": 100, "200": 100},
+		"tank_mut": func(id: String, t: Dictionary) -> void:
+			t["shape"]["hull"]["length_m"] = 4
+			t["shape"]["hull"]["width_m"] = 4
+			for face: String in ["front", "side", "rear"]:
+				t["armour"]["hull"][face] = {"mm": 100, "slope_deg": 0}
+				t["armour"]["turret"][face] = {"mm": 600, "slope_deg": 0},
+	}
+
+
+func test_hard_bot_angles_its_hull_to_cut_expected_damage() -> void:
+	var d := _duel(_angling_opts())
+	var m: Match = d[1]
+	var me := m.state.tanks[0]
+	var enemy := m.state.tanks[1]
+	var hard := DuelBot.new(d[0], m, 0, "hard")
+	var square := hard.damage_at_offset(me, enemy, enemy.pos, 0.0, m.rules)
+	assert_gt(square, 50.0, "square-on the enemy gun does real damage")
+	var best := hard.best_angle_offset(me, enemy, enemy.pos, m.rules)
+	assert_ne(best, 0.0, "it turns the hull")
+	assert_lte(absf(best), hard.profile.max_angle_rad + 1e-6, "never beyond max_angle")
+	var angled := hard.damage_at_offset(me, enemy, enemy.pos, best, m.rules)
+	assert_lt(angled, square, "expected damage %.0f angled < %.0f square-on" % [angled, square])
+
+
+func test_angling_skill_scales_the_angle_and_easy_does_not_angle() -> void:
+	var d := _duel(_angling_opts())
+	var m: Match = d[1]
+	var me := m.state.tanks[0]
+	var enemy := m.state.tanks[1]
+	var hard := DuelBot.new(d[0], m, 0, "hard").best_angle_offset(me, enemy, enemy.pos, m.rules)
+	var normal := DuelBot.new(d[0], m, 0, "normal").best_angle_offset(me, enemy, enemy.pos, m.rules)
+	var easy := DuelBot.new(d[0], m, 0, "easy").best_angle_offset(me, enemy, enemy.pos, m.rules)
+	assert_eq(easy, 0.0)
+	assert_gt(absf(normal), 0.0)
+	assert_lt(absf(normal), absf(hard), "normal turns less than hard")
+
+
+func test_no_angling_when_the_turret_is_the_weak_point() -> void:
+	# default fixture tanks: turret as weak as the hull front, so turning the hull gains nothing
+	var d := _duel()
+	var m: Match = d[1]
+	var hard := DuelBot.new(d[0], m, 0, "hard")
+	assert_eq(hard.best_angle_offset(m.state.tanks[0], m.state.tanks[1], m.state.tanks[1].pos, m.rules), 0.0)
+
+
+# --- geometry and steering helpers -----------------------------------------------------------------------------
+
+func test_low_cover_distance_matches_the_sim_rule() -> void:
+	# wall across x at z = 0 (1 m thick: exits at z = -0.5 going north); the hull entry is `d` metres beyond the exit
+	var lows: Array[ConvexPoly] = [Obb.make(Vector2(0, 0), 0.0, 1.0, 20.0).to_poly()]
+	var from := Vector2(0, 40)
+	assert_true(BotLos.low_cover_blocks(from, Vector2(0, -0.5 - 5.0), lows, 12.0), "5 m behind the wall: covered")
+	assert_true(BotLos.low_cover_blocks(from, Vector2(0, -0.5 - 12.0), lows, 12.0), "exactly 12 m: still covered")
+	assert_false(BotLos.low_cover_blocks(from, Vector2(0, -0.5 - 12.5), lows, 12.0), "12.5 m: exposed")
+	assert_false(BotLos.low_cover_blocks(from, Vector2(30, -20), lows, 12.0), "path misses the wall")
+
+
+func test_sight_lines_stop_at_high_obstacles_and_wrecks() -> void:
+	var high: Array[ConvexPoly] = [Obb.make(Vector2(0, 0), 0.0, 2.0, 20.0).to_poly()]
+	var none: Array[WreckState] = []
+	assert_true(BotLos.segment_blocked(Vector2(0, 40), Vector2(0, -40), high, none))
+	assert_false(BotLos.segment_blocked(Vector2(30, 40), Vector2(30, -40), high, none))
+	var m: Match = _duel()[1]
+	m.state.tanks[1].alive = false
+	var wreck := WreckState.from_tank(m.state.tanks[1], -1)
+	var wrecks: Array[WreckState] = [wreck]
+	var no_polys: Array[ConvexPoly] = []
+	assert_true(BotLos.segment_blocked(Vector2(0, 0), Vector2(0, -90), no_polys, wrecks), "a wreck blocks sight")
+
+
+func test_detour_goes_around_a_wall() -> void:
+	var d := _duel(_wall_opts(20.0))
+	var m: Match = d[1]
+	var p := BotProfile.from_dict(d[0].ai("difficulty"), "normal", 30)
+	var nav := BotNav.new(m.state.map, p)
+	assert_eq(nav.detour(Vector2(40, 50), Vector2(40, -50)), Vector2(40, -50), "open ground: straight on")
+	var wp := nav.detour(Vector2(0, 50), Vector2(0, -50))
+	assert_gt(absf(wp.x), 10.0, "around the wall's end, not through it: %s" % wp)
+	assert_true(nav.first_block(Vector2(0, 50), wp) < 0, "and the way to the corner is clear")
+
+
+func test_stuck_detector_backs_off() -> void:
+	var d := _duel()
+	var m: Match = d[1]
+	var p := BotProfile.from_dict(d[0].ai("difficulty"), "normal", 30)
+	var me := m.state.tanks[0]
+	var driver := BotDriver.new(p, BotNav.new(m.state.map, p), me.def, RandomNumberGenerator.new())
+	var out := Vector2(1.0, 0.0)
+	for tick in range(0, p.stuck_window_ticks + 2):
+		out = driver.watch(me, tick, Vector2(1.0, 0.0))   # full throttle, never moving
+	assert_eq(driver.stuck_events, 1)
+	assert_lt(out.x, 0.0, "it reverses out")
+	assert_ne(out.y, 0.0, "and turns")

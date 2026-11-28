@@ -1,9 +1,11 @@
 extends SceneTree
 ## Headless AI-vs-AI batch tool (design/specs/ai_and_balance.md#batch-tool). Run via tools/batch.sh.
-## Skeleton: parses and checks the command line; the batches themselves come with roadmap 1.7.
+## `duel` runs bot-vs-bot duels ([DuelBatch]); `match` is not implemented yet (roadmap Phase 2, exits 2).
 
 const USAGE := """usage:
-  tools/batch.sh duel --a <tank> --b <tank> [--runs N] [--seed N] [--start headon|flank|random] [--level easy|normal|hard]
+  tools/batch.sh duel --a <tank> --b <tank> [--runs N=200] [--seed N=1] [--start headon|flank|random=headon]
+        [--level easy|normal|hard=normal] [--level-a L] [--level-b L] [--max-s N=180] [--swap on|off=on]
+        [--out path] [--print-lines]
   tools/batch.sh match [--runs N] [--seed N] [--roster mirror|sides] [--bots 3v3]"""
 
 ## mode -> option -> allowed values ("int" = integer >= 0, "id" = lowercase id, "bots" = NvN, else a list)
@@ -11,6 +13,8 @@ const OPTIONS := {
 	"duel": {
 		"a": "id", "b": "id", "runs": "int", "seed": "int",
 		"start": ["headon", "flank", "random"], "level": ["easy", "normal", "hard"],
+		"level-a": ["easy", "normal", "hard"], "level-b": ["easy", "normal", "hard"],
+		"max-s": "pos", "swap": ["on", "off"], "out": "path", "print-lines": "flag",
 	},
 	"match": {
 		"runs": "int", "seed": "int", "roster": ["mirror", "sides"], "bots": "bots",
@@ -27,8 +31,62 @@ func _init() -> void:
 		printerr(USAGE)
 		quit(1)
 		return
-	print("batch %s %s: not implemented yet (roadmap 1.7)" % [parsed["mode"], JSON.stringify(parsed["opts"])])
+	if parsed["mode"] == "duel":
+		quit(_duel(parsed["opts"]))
+		return
+	print("batch %s %s: not implemented yet (roadmap Phase 2)" % [parsed["mode"], JSON.stringify(parsed["opts"])])
 	quit(2)
+
+
+## Runs the duel batch; returns the exit code (0 ok, 1 bad usage / data problems).
+func _duel(o: Dictionary) -> int:
+	var opts := {
+		"a": o["a"], "b": o["b"], "seed": int(o.get("seed", "1")), "start": o.get("start", "headon"),
+		"level_a": o.get("level-a", o.get("level", "normal")), "level_b": o.get("level-b", o.get("level", "normal")),
+		"max_s": int(o.get("max-s", "180")), "swap": o.get("swap", "on") == "on",
+	}
+	var runs := int(o.get("runs", "200"))
+	var db := DataDB.new()
+	var errs := db.load_dir("res://data")
+	if errs.is_empty():
+		errs = DuelBatch.check(db, opts)
+	if not errs.is_empty():
+		for e in errs:
+			printerr("batch: " + e)
+		return 1
+	var path := str(o.get("out", ""))
+	if path.is_empty():
+		var stamp := Time.get_datetime_string_from_system().replace("-", "").replace(":", "").replace("T", "-")
+		path = "out/batch/%s_duel_%s_%s.jsonl" % [stamp, opts["a"], opts["b"]]
+	if path.is_relative_path():
+		path = ProjectSettings.globalize_path("res://").path_join(path)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		printerr("batch: cannot write %s (error %d)" % [path, FileAccess.get_open_error()])
+		return 1
+	var print_lines := o.has("print-lines")
+	var results: Array[Dictionary] = []
+	var t0 := Time.get_ticks_usec()
+	var sim_ticks := 0
+	for i in runs:
+		var r := DuelBatch.run_one(db, opts, i)
+		results.append(r)
+		var text := DuelBatch.line(r)
+		file.store_line(text)
+		if print_lines:
+			print(text)
+		sim_ticks += roundi((float(r["ttk_s"]) if r["ttk_s"] != null else float(opts["max_s"])) * 30.0)
+	file.close()
+	var wall := float(Time.get_ticks_usec() - t0) / 1.0e6
+	print("")
+	for line in DuelBatch.summary(results):
+		print(line)
+	print("")
+	print("perf: wall %.2f s, simulated %.0f s (%d ticks), %.0f ticks per wall second" % [
+		wall, float(sim_ticks) / 30.0, sim_ticks, float(sim_ticks) / maxf(wall, 0.001)])
+	print("lines: " + path)
+	return 0
 
 
 ## Returns {mode, opts} or {error}.
@@ -48,6 +106,12 @@ func _parse(args: PackedStringArray) -> Dictionary:
 		var key := arg.substr(2)
 		if not allowed.has(key):
 			return {"error": "unknown option '%s' for %s" % [arg, mode]}
+		if allowed[key] is String and allowed[key] == "flag":
+			if opts.has(key):
+				return {"error": "option %s given twice" % arg}
+			opts[key] = "on"
+			i += 1
+			continue
 		if i + 1 >= args.size():
 			return {"error": "option %s needs a value" % arg}
 		var value := args[i + 1]
@@ -58,6 +122,12 @@ func _parse(args: PackedStringArray) -> Dictionary:
 		elif spec == "int":
 			if not value.is_valid_int() or value.to_int() < 0:
 				return {"error": "%s must be a whole number >= 0, got '%s'" % [arg, value]}
+		elif spec == "pos":
+			if not value.is_valid_int() or value.to_int() < 1:
+				return {"error": "%s must be a whole number >= 1, got '%s'" % [arg, value]}
+		elif spec == "path":
+			if value.is_empty() or value.begins_with("--"):
+				return {"error": "%s needs a file path, got '%s'" % [arg, value]}
 		elif spec == "id":
 			if not _is_id(value):
 				return {"error": "%s must be a lowercase id, got '%s'" % [arg, value]}

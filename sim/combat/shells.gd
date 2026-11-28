@@ -8,7 +8,9 @@ extends RefCounted
 ## - `high` obstacles and wrecks (not the shooter's own wreck): the shell stops (`shell_expired` reason `obstacle`);
 ##   ties go to the earlier map obstacle, then the wreck list.
 ## - alive tanks except the shooter, by id: the turret box if the segment crosses it (that part, that entry point),
-##   else the hull box. Equal distances: lower tank id first. Obstacles win ties against tanks.
+##   else the hull box; a segment that enters the hull but ends before the turret box still counts as a turret hit
+##   when the flight line continues into the turret (one hull diagonal on, within max range; see [method _turret_on_line]).
+##   The ordering distance is the hull entry. Equal distances: lower tank id first. Obstacles win ties against tanks.
 ## - the map bounds: leaving them ends the shell (`bounds`).
 ## `low` obstacles never stop a shell; they only make the shell remember where it last left one
 ## (`low_exit_travelled`). A hull hit is blocked (`shell_expired` reason `low_cover`, obstacle = that wall's id,
@@ -76,6 +78,7 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 	var best_tank := -1
 	var best_part := ""
 	var best_face: Dictionary = {}
+	var best_extra := 0.0      # see "extra" below
 	var low_hits: Array[Dictionary] = []   # low obstacles this segment crosses (rare)
 
 	for ob in state.map.obstacles:
@@ -113,15 +116,29 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 		if tank.def.has_turret:
 			fh = Armour.face_hit(tank.turret_obb(), a, b)
 			part = "turret"
-		if not fh["hit"]:
+		var order_t := 0.0     # segment fraction used for the nearest-hit ordering (hull entry for continued hits)
+		var extra := 0.0       # metres of flight past the segment point at order_t (turret behind the hull entry)
+		if fh["hit"]:
+			order_t = fh["t"]
+		else:
 			part = "hull"
 			fh = Armour.face_hit(tank.hull_obb(), a, b)
-		if fh["hit"] and fh["t"] < best_t:
-			best_t = fh["t"]
+			if fh["hit"]:
+				order_t = fh["t"]
+				if tank.def.has_turret:
+					# the segment ends before the turret box: follow the same flight line on from the hull entry
+					var cont := _turret_on_line(tank, shell, gun.max_range_m, fh["point"], travelled0 + order_t * seg_len)
+					if cont["hit"]:
+						part = "turret"
+						fh = cont["fh"]
+						extra = cont["extra"]
+		if fh["hit"] and order_t < best_t:
+			best_t = order_t
 			best_kind = "tank"
 			best_tank = tank.id
 			best_part = part
 			best_face = fh
+			best_extra = extra
 	var t_exit := Sweep.rect_exit(a, b, state.map.bounds_min, state.map.bounds_max)
 	if t_exit >= 0.0 and t_exit < best_t:
 		best_t = t_exit
@@ -138,7 +155,7 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 				if not cover.is_empty():
 					return _expire_result(shell, "low_cover", cover["id"], cover["point"])
 			return {"kind": "hit", "shell": shell, "target": best_tank, "part": best_part, "fh": best_face,
-				"distance": travelled0 + best_t * seg_len}
+				"distance": travelled0 + best_t * seg_len + best_extra}
 	# nothing hit this tick: remember where the path last left a low obstacle
 	for lw in low_hits:
 		if lw["t_out"] < 1.0:
@@ -152,6 +169,24 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 	if range_end:
 		return _expire_result(shell, "range", "", b)
 	return {}
+
+
+## Turret behind the hull entry: when a tick segment enters [param tank]'s hull box but ends before the turret box,
+## the flight line still crosses the turret, so it is a turret hit. Tests the line from the hull entry point
+## [param entry] (shell flight distance [param entry_d]) for one hull diagonal, but not past the gun's max range.
+## Returns `{hit: false}` or `{hit: true, fh, extra}` (`fh` = turret [method Armour.face_hit] along the line, `extra`
+## = metres from the hull entry to the turret entry). Obstacles between hull entry and turret are ignored.
+static func _turret_on_line(tank: TankState, shell: ShellState, max_range: float, entry: Vector2,
+		entry_d: float) -> Dictionary:
+	var hull := tank.hull_obb()
+	var len_m := minf(2.0 * sqrt(hull.half_len * hull.half_len + hull.half_wid * hull.half_wid),
+			maxf(max_range - entry_d, 0.0))
+	if len_m <= 0.0:
+		return {"hit": false}
+	var fh := Armour.face_hit(tank.turret_obb(), entry, entry + shell.dir * len_m)
+	if not fh["hit"]:
+		return {"hit": false}
+	return {"hit": true, "fh": fh, "extra": float(fh["t"]) * len_m}
 
 
 static func _expire_result(shell: ShellState, reason: String, obstacle: String, point: Vector2) -> Dictionary:
