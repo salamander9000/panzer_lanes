@@ -10,7 +10,9 @@ extends RefCounted
 ##
 ## Result keys `tank_a` / `tank_b` are the tank ids; the per-tank numbers live under `a` / `b` and are all about what
 ## that tank DID: `hits`, `results`, `hits_by` (`<part>_<face>` of hits it dealt), `front_impact_deg_sum` / `front_hits`
-## (|impact_deg| of the front-face hits it dealt), `hit_range_sum` (metres the shells of its hits had flown, summed),
+## (|impact_deg| of the front-face hits it dealt), `hull_front_impact_deg_sum` / `hull_front_hits` (the same for hull
+## front hits only, ADR 0015), `over` (its shells that passed over a tank without hitting it, counted per tank and
+## shell; from the `over` field of the shell events), `hit_range_sum` (metres the shells of its hits had flown, summed),
 ## `damage_dealt`, `low_cover` (its shells stopped by low cover), `kills`; plus its own `hp_left`, `stuck` events with
 ## `stuck_at` (`[[x, z], ...]`, one decimal) and `behaviour` shares (of the ticks the bot was alive).
 
@@ -100,6 +102,7 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		a["hp_left"] = m.state.tanks[seat].hp
 		a["damage_dealt"] = int(a["damage_dealt"])
 		a["front_impact_deg_sum"] = _r3(float(a["front_impact_deg_sum"]))
+		a["hull_front_impact_deg_sum"] = _r3(float(a["hull_front_impact_deg_sum"]))
 		a["hit_range_sum"] = _r3(float(a["hit_range_sum"]))
 		out["a" if who == 0 else "b"] = a
 	return out
@@ -167,6 +170,9 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		var parts := {}
 		var fsum := 0.0
 		var fcnt := 0
+		var hsum := 0.0
+		var hcnt := 0
+		var over := 0
 		var range_sum := 0.0
 		var beh := {}
 		for r in runs:
@@ -179,6 +185,9 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 			stuck += int(t["stuck"])
 			fsum += float(t["front_impact_deg_sum"])
 			fcnt += int(t["front_hits"])
+			hsum += float(t["hull_front_impact_deg_sum"])
+			hcnt += int(t["hull_front_hits"])
+			over += int(t["over"])
 			range_sum += float(t["hit_range_sum"])
 			for k: String in t["results"]:
 				res[k] = int(res.get(k, 0)) + int(t["results"][k])
@@ -203,6 +212,16 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		out.append("  hits dealt by part/face: " + (", ".join(ps) if not ps.is_empty() else "-"))
 		out.append("  mean impact angle on front hits dealt: %s (%d hits)" % [
 			("%.1f deg" % (fsum / fcnt)) if fcnt > 0 else "-", fcnt])
+		var hull_hits := 0
+		var turret_hits := 0
+		for k: String in parts:
+			if k.begins_with("hull_"):
+				hull_hits += int(parts[k])
+			elif k.begins_with("turret_"):
+				turret_hits += int(parts[k])
+		out.append("  hits dealt on hull %.1f %%, turret %.1f %%; mean impact angle on hull front hits: %s (%d hits); shells passed over a tank: %d (%.1f %% of shots)" % [
+			100.0 * hull_hits / maxi(hits, 1), 100.0 * turret_hits / maxi(hits, 1),
+			("%.1f deg" % (hsum / hcnt)) if hcnt > 0 else "-", hcnt, over, 100.0 * over / maxi(shots, 1)])
 		out.append("  mean hit range: %s" % (("%.1f m" % (range_sum / hits)) if hits > 0 else "-"))
 		var bs: Array[String] = []
 		for b: StringName in BEHAVIOURS:
@@ -248,6 +267,7 @@ static func _new_acc() -> Dictionary:
 		"shots": 0, "hits": 0, "kills": 0, "damage_dealt": 0, "low_cover": 0,
 		"results": {"pen": 0, "partial": 0, "chip": 0, "ricochet": 0}, "hits_by": {},
 		"front_impact_deg_sum": 0.0, "front_hits": 0, "hit_range_sum": 0.0,
+		"hull_front_impact_deg_sum": 0.0, "hull_front_hits": 0, "over": 0,
 	}
 
 
@@ -271,9 +291,14 @@ static func _tally(e: SimEvent, acc: Array[Dictionary], dead: Array[bool]) -> vo
 			if str(d["face"]) == "front":
 				a["front_impact_deg_sum"] = float(a["front_impact_deg_sum"]) + absf(float(d["impact_deg"]))
 				a["front_hits"] = int(a["front_hits"]) + 1
+				if str(d["part"]) == "hull":
+					a["hull_front_impact_deg_sum"] = float(a["hull_front_impact_deg_sum"]) + absf(float(d["impact_deg"]))
+					a["hull_front_hits"] = int(a["hull_front_hits"]) + 1
+			a["over"] = int(a["over"]) + int(d.get("over", 0))
 		&"shell_expired":
+			var a := acc[int(d["owner"])]
+			a["over"] = int(a["over"]) + int(d.get("over", 0))
 			if str(d["reason"]) == "low_cover":
-				var a := acc[int(d["owner"])]
 				a["low_cover"] = int(a["low_cover"]) + 1
 		&"tank_destroyed":
 			dead[int(d["tank"])] = true

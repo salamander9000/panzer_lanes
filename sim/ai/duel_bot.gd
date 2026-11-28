@@ -27,14 +27,6 @@ const AMMO_KIND := "ap"
 ## Length (m) of the ray cast from the enemy through a wall when looking for cover: structural, only has to be longer
 ## than any map.
 const COVER_RAY_M: float = 200.0
-## Index of the turret aim point in [method _aim_offsets]; 1 and 2 are the hull ends, from [constant AIM_FIRST_STRIP] on
-## the hull strips beside the turret.
-const AIM_TURRET: int = 0
-const AIM_FIRST_STRIP: int = 3
-## Narrowest half width (m) accepted for a hull strip aim point: numeric safety for tanks whose turret is almost as wide
-## as the hull.
-const MIN_STRIP_HALF_M: float = 0.1
-
 ## Why the bot is not firing right now (`ok` when it asks to fire): `no_target`, `hidden`, `reload`, `range`, `aim`,
 ## `bloom`, `line` (high obstacle in the way), `result` (ricochet / pointless chip / hull behind low cover).
 var fire_block: StringName = &"no_target"
@@ -63,7 +55,7 @@ var _high: Array[ConvexPoly] = []
 var _low: Array[ConvexPoly] = []
 var _none: Array[ConvexPoly] = []
 ## Scratch tank standing in for this bot in the armour queries (position, heading and turret yaw are overwritten by
-## `_prepare_self_ghost` and `_worst_damage` before every query; nothing else reads it).
+## `_prepare_self_ghost` and `_hull_damage` before every query; nothing else reads it).
 var _self_ghost: TankState = null
 var _search_points: Array[Vector2] = []
 var _search_idx: int = 0
@@ -71,7 +63,6 @@ var _pursued: bool = false
 var _next_think: int = 0
 var _next_angle: int = 0
 var _cover_commit_until: int = 0
-var _aim_off: Vector2 = Vector2.ZERO
 var _aim_half_w: float = 1.0
 var _best_frac: float = 1.0
 var _aim_err: float = 0.0
@@ -158,14 +149,14 @@ func best_angle_offset(me: TankState, enemy: TankState, enemy_est: Vector2, rule
 	return _pick_angle(me, ghost, enemy_est, rules)
 
 
-## Worst-case damage (over the aim points an enemy could choose) the [param enemy] gun would do to [param me] if its hull
+## Damage the [param enemy] gun would do (aimed at my hull centre) to [param me] if its hull
 ## were turned [param offset] rad away from square-on toward [param enemy_est]. Uses [method Armour.expected_vs_tank].
 func damage_at_offset(me: TankState, enemy: TankState, enemy_est: Vector2, offset: float, rules: SimRules) -> float:
 	var ghost := TankState.spawn(enemy.id, enemy.team, enemy.def, enemy_est, enemy.heading)
 	ghost.turret_yaw = enemy.turret_yaw
 	_prepare_self_ghost(me, enemy_est)
 	_self_ghost.heading = SimMath.heading_of(enemy_est - me.pos)
-	return _worst_damage(ghost, offset, rules, _turret_damage(ghost, rules))
+	return _hull_damage(ghost, offset, rules)
 
 
 # --- perception ------------------------------------------------------------------------------------------------
@@ -385,74 +376,29 @@ func _search_cover(me: TankState, enemy_pos: Vector2, max_dist: float) -> bool:
 
 # --- aiming and firing -----------------------------------------------------------------------------------------
 
-## Points a shooter can aim at, as offsets (forward, right) in metres from the hull centre of [param def]'s tank:
-## the turret, a spot toward each end of the hull (to hit hull plates seen from the side), and the strips of hull
-## beside the turret at the end facing the shooter ([param from_front]: the shooter is ahead of the tank).
-func _aim_offsets(def: TankDef, from_front: bool) -> Array[Vector2]:
-	var reach := def.hull_length_m * profile.hull_aim_offset_frac
-	var end := reach if from_front else -reach
-	var out: Array[Vector2] = [Vector2(def.pivot_offset_m, 0.0), Vector2(reach, 0.0), Vector2(-reach, 0.0)]
-	if def.has_turret:
-		# centre of the hull strip beside the turret: halfway between the turret edge and the hull edge (geometry)
-		var strip := (def.hull_width_m + def.turret_width_m) * 0.25
-		out.append(Vector2(end, strip))
-		out.append(Vector2(end, -strip))
-	return out
-
-
-## Half width (m) of the target the aim point number [param index] of [method _aim_offsets] must hit: the turret, a hull
-## strip beside it (half of the strip's width, at least [constant MIN_STRIP_HALF_M]) or the hull.
-func _aim_half_width(def: TankDef, index: int) -> float:
-	if def.has_turret and index >= AIM_FIRST_STRIP:
-		return maxf((def.hull_width_m - def.turret_width_m) * 0.25, MIN_STRIP_HALF_M)
-	if def.has_turret and index == AIM_TURRET:
-		return def.turret_width_m * 0.5
-	return def.hull_width_m * 0.5
-
-
-## True when [param shooter_pos] is in front of the tank (its forward half-plane).
-func _shooter_in_front(target: TankState, shooter_pos: Vector2) -> bool:
-	return SimMath.dir(target.heading).dot(shooter_pos - target.pos) >= 0.0
-
-
-## Expected result of firing from [param shooter_pos] at the offset [param off] (forward, right) from the target's hull
-## centre: `{dmg, result, part}`; `dmg` is 0 on a miss, a ricochet or a hull hit hidden behind low cover ([param lows]).
-func _evaluate(shooter_pos: Vector2, target: TankState, off: Vector2, rules: SimRules, gun: GunDef,
-		lows: Array[ConvexPoly]) -> Dictionary:
-	var aim_at := target.pos + SimMath.dir(target.heading) * off.x + SimMath.right(target.heading) * off.y
-	var e := Armour.expected_vs_tank(gun, shooter_pos, target, rules.armour, AMMO_KIND, aim_at)
+## Expected result of firing from [param shooter_pos] at the hull centre of [param target] under the hull-target rule
+## (ADR 0015): `{dmg, result, part}`. The shell is aimed at the hull; when a low obstacle in [param lows] hides the hull
+## (hull-down) the shooter aims at the turret instead, so that is what is evaluated. `dmg` is 0 on a miss or a ricochet;
+## a hull hit behind low cover is not possible here (the aim switches to the turret), `result` is then the turret's.
+func _evaluate(shooter_pos: Vector2, target: TankState, rules: SimRules, gun: GunDef, lows: Array[ConvexPoly]) -> Dictionary:
+	var e := Armour.expected_vs_tank(gun, shooter_pos, target, rules.armour, AMMO_KIND)
 	if not e["hit"]:
 		return {"dmg": 0.0, "result": "miss", "part": ""}
-	var dmg := float(e["damage"])
-	var result: String = e["result"]
-	if e["part"] == "hull" and BotLos.low_cover_blocks(shooter_pos, e["point"], lows, rules.low_cover_m):
-		dmg = 0.0
-		result = "covered"
-	return {"dmg": dmg, "result": result, "part": e["part"]}
+	if target.def.has_turret and not lows.is_empty() \
+			and BotLos.low_cover_blocks(shooter_pos, e["point"], lows, rules.low_cover_m):
+		e = Armour.expected_vs_tank(gun, shooter_pos, target, rules.armour, AMMO_KIND, Vector2.INF, true)
+		if not e["hit"]:
+			return {"dmg": 0.0, "result": "covered", "part": ""}
+	return {"dmg": float(e["damage"]), "result": e["result"], "part": e["part"]}
 
 
-## Picks the aim point on the believed enemy: the turret unless another point is clearly better (e.g. the turret is
-## the stronger plate), and records the best damage fraction available (flank trigger).
+## Records the best damage fraction available on the believed enemy (flank trigger). The aim point is always the
+## enemy's hull centre: the sim picks the part from the shell's height, not from where the aim point lies on the tank.
 func _update_aim_choice(m: Match, me: TankState, ghost: TankState) -> void:
 	var gun := me.def.gun
-	var base := gun.base_damage()
-	var shooter := me.pivot()
-	var offsets := _aim_offsets(ghost.def, _shooter_in_front(ghost, shooter))
-	var turret_dmg := float(_evaluate(shooter, ghost, offsets[AIM_TURRET], m.rules, gun, _low)["dmg"])
-	var best_dmg := turret_dmg
-	var pick := 0
-	var top := turret_dmg + profile.aim_retarget_gain_frac * base
-	# nothing can beat a turret hit that already does nearly full damage: skip the other points
-	if top < base:
-		for i in range(1, offsets.size()):
-			var dmg := float(_evaluate(shooter, ghost, offsets[i], m.rules, gun, _low)["dmg"])
-			best_dmg = maxf(best_dmg, dmg)
-			if dmg > top:
-				top = dmg
-				pick = i
-	_best_frac = best_dmg / base
-	_aim_off = offsets[pick]
-	_aim_half_w = _aim_half_width(ghost.def, pick)
+	var dmg := float(_evaluate(me.pivot(), ghost, m.rules, gun, _low)["dmg"])
+	_best_frac = dmg / gun.base_damage()
+	_aim_half_w = ghost.def.hull_width_m * 0.5
 
 
 func _prepare_self_ghost(me: TankState, enemy_est: Vector2) -> void:
@@ -460,26 +406,13 @@ func _prepare_self_ghost(me: TankState, enemy_est: Vector2) -> void:
 	_self_ghost.turret_yaw = SimMath.heading_of(enemy_est - me.pos)
 
 
-## Worst damage over the hull aim points of the enemy against my ghost turned [param offset] off square-on (at least
-## [param floor], the turret's damage, which the hull angle does not change).
-func _worst_damage(enemy_ghost: TankState, offset: float, rules: SimRules, floor_dmg: float) -> float:
+## Damage of the enemy gun on the hull of my ghost turned [param offset] off square-on: the enemy aims at my hull
+## centre (ADR 0015), and that line decides the face and the angle.
+func _hull_damage(enemy_ghost: TankState, offset: float, rules: SimRules) -> float:
 	var bearing := SimMath.heading_of(_self_ghost.pos - enemy_ghost.pos)   # enemy -> me
 	# my square-on heading faces the enemy: bearing + PI
 	_self_ghost.heading = SimMath.wrap_angle(bearing + PI + offset)
-	var gun := enemy_ghost.def.gun
-	var worst := floor_dmg
-	var shooter := enemy_ghost.pivot()
-	var offsets := _aim_offsets(_self_ghost.def, _shooter_in_front(_self_ghost, shooter))
-	for i in range(1, offsets.size()):
-		worst = maxf(worst, float(_evaluate(shooter, _self_ghost, offsets[i], rules, gun, _none)["dmg"]))
-	return worst
-
-
-## Damage of the enemy gun on my turret from where it stands (independent of the hull angle).
-func _turret_damage(enemy_ghost: TankState, rules: SimRules) -> float:
-	var shooter := enemy_ghost.pivot()
-	var offsets := _aim_offsets(_self_ghost.def, _shooter_in_front(_self_ghost, shooter))
-	return float(_evaluate(shooter, _self_ghost, offsets[AIM_TURRET], rules, enemy_ghost.def.gun, _none)["dmg"])
+	return float(_evaluate(enemy_ghost.pivot(), _self_ghost, rules, enemy_ghost.def.gun, _none)["dmg"])
 
 
 ## The hull offset with the lowest worst-case enemy damage within `max_angle` (smaller angles and the current side win
@@ -490,11 +423,10 @@ func _pick_angle(me: TankState, ghost: TankState, enemy_est: Vector2, rules: Sim
 		return 0.0
 	_prepare_self_ghost(me, enemy_est)
 	_self_ghost.heading = SimMath.heading_of(enemy_est - me.pos)
-	var floor_dmg := _turret_damage(ghost, rules)
 	var min_gain := p.angle_min_gain_frac * ghost.def.gun.base_damage()
-	var d0 := _worst_damage(ghost, 0.0, rules, floor_dmg)
-	if d0 - floor_dmg < min_gain:
-		return 0.0   # the turret is the weak point: no hull angle can help
+	var d0 := _hull_damage(ghost, 0.0, rules)
+	if d0 < min_gain:
+		return 0.0   # the hull already shrugs the shot off: no hull angle can help
 	var best_phi := 0.0
 	var best_d := d0
 	var switch_gain := p.angle_switch_gain_frac * ghost.def.gun.base_damage()   # a new angle must beat the best by this
@@ -502,7 +434,7 @@ func _pick_angle(me: TankState, ghost: TankState, enemy_est: Vector2, rules: Sim
 	for k in range(1, p.angle_samples + 1):
 		var phi := p.max_angle_rad * float(k) / float(p.angle_samples)
 		for s: float in [first, -first]:
-			var d := _worst_damage(ghost, s * phi, rules, floor_dmg)
+			var d := _hull_damage(ghost, s * phi, rules)
 			if d < best_d - switch_gain:
 				best_d = d
 				best_phi = s * phi
@@ -525,7 +457,7 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 	_est = ghost.pos
 	var gun := me.def.gun
 	var pivot := me.pivot()
-	var aim_world := ghost.pos + SimMath.dir(ghost.heading) * _aim_off.x + SimMath.right(ghost.heading) * _aim_off.y
+	var aim_world := ghost.pos   # the hull centre; the shell's height picks the part
 	_dist = pivot.distance_to(aim_world)
 	# lead: where the target will be when the shell arrives (scaled by lead_accuracy)
 	var v := _target.vel * p.lead_accuracy
@@ -567,7 +499,7 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 	if BotLos.segment_blocked(muzzle, pivot + SimMath.dir(SimMath.heading_of(aim_vec)) * _dist, _high, m.state.wrecks):
 		fire_block = &"line"
 		return
-	var ev := _evaluate(pivot, ghost, _aim_off, m.rules, gun, _low)
+	var ev := _evaluate(pivot, ghost, m.rules, gun, _low)
 	if float(ev["dmg"]) < p.min_fire_dmg_frac * gun.base_damage() or ev["result"] == "ricochet":
 		fire_block = &"result"
 		return

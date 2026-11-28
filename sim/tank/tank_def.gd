@@ -16,14 +16,17 @@ var mass_class: String = "medium"
 var reverse_steer_inverted: bool = false
 var hull_length_m: float = 1.0
 var hull_width_m: float = 1.0
-## Heights are for Phase 3 (call-ins from above, roof hits); Phase 1 is flat 2D.
+## Height of the hull box (m). A shell's hit height decides hull vs turret (ADR 0015); a casemate's superstructure
+## is part of the hull box, so its height is this one.
 var hull_height_m: float = 1.0
 ## False for casemate tanks: no turret box, hits are hull hits.
 var has_turret: bool = true
 var turret_length_m: float = 0.0
 var turret_width_m: float = 0.0
-## For Phase 3 (see hull_height_m).
+## Height of the turret box (m) above the ring (`turret_ring_height_m`).
 var turret_height_m: float = 0.0
+## Height of the turret ring above the ground (m); the turret box spans ring .. ring + turret_height_m.
+var turret_ring_height_m: float = 0.0
 ## Pivot ahead (+) of the hull centre along the hull axis (0 for casemates).
 var pivot_offset_m: float = 0.0
 var casemate: bool = false
@@ -70,6 +73,7 @@ static func from_dicts(tank_id: String, t: Dictionary, g: GunDef, rules: SimRule
 		d.turret_length_m = float(ts["length_m"])
 		d.turret_width_m = float(ts["width_m"])
 		d.turret_height_m = float(ts["height_m"])
+		d.turret_ring_height_m = float(ts["ring_height_m"])
 		d.pivot_offset_m = float(ts["pivot_offset_m"])
 		d.bound_radius_m = maxf(d.bound_radius_m,
 			absf(d.pivot_offset_m) + 0.5 * Vector2(d.turret_length_m, d.turret_width_m).length())
@@ -83,6 +87,16 @@ static func from_dicts(tank_id: String, t: Dictionary, g: GunDef, rules: SimRule
 			d.plates[part][face] = Vector2(float(block[face]["mm"]), deg_to_rad(float(block[face]["slope_deg"])))
 		d.roof_mm[part] = float(block["roof_mm"])
 	return d
+
+
+## Height of the top of the turret box (m); the hull height for casemates.
+func turret_top_m() -> float:
+	return turret_ring_height_m + turret_height_m if has_turret else hull_height_m
+
+
+## Height of the turret's centre (m); the hull's top for casemates.
+func turret_centre_m() -> float:
+	return turret_ring_height_m + 0.5 * turret_height_m if has_turret else hull_height_m
 
 
 ## Plate of a part and face as `Vector2(mm, slope_rad)`.

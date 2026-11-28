@@ -315,8 +315,8 @@ func test_search_heads_for_the_enemy_start_when_nothing_is_seen() -> void:
 
 # --- angling ---------------------------------------------------------------------------------------------------
 
-## Square hull with equal plates and a turret nothing can hurt: the enemy has to aim at the hull, and a turned hull
-## has the lower worst-case damage.
+## Square hull with equal plates and a turret nothing can hurt: the enemy shoots the hull (ADR 0015), and a turned
+## hull takes less damage.
 func _angling_opts() -> Dictionary:
 	return {
 		"gun_mut": func(g: Dictionary) -> void:
@@ -358,12 +358,23 @@ func test_angling_skill_scales_the_angle_and_easy_does_not_angle() -> void:
 	assert_lt(absf(normal), absf(hard), "normal turns less than hard")
 
 
-func test_no_angling_when_the_turret_is_the_weak_point() -> void:
-	# default fixture tanks: turret as weak as the hull front, so turning the hull gains nothing
-	var d := _duel()
+func test_no_angling_when_no_angle_can_help() -> void:
+	# the gun pens everything however the hull is turned (no ricochet, full damage): turning gains nothing
+	var d := _duel({"gun_mut": func(g: Dictionary) -> void:
+		g["ammo"]["ap"]["pen_mm"] = {"0": 2000, "100": 2000, "200": 2000}})
 	var m: Match = d[1]
 	var hard := DuelBot.new(d[0], m, 0, "hard")
 	assert_eq(hard.best_angle_offset(m.state.tanks[0], m.state.tanks[1], m.state.tanks[1].pos, m.rules), 0.0)
+
+
+func test_bot_angles_against_the_hull_not_a_strong_turret() -> void:
+	# ADR 0015: the enemy shoots the hull, so a hull that gains from angling is turned even when the turret is as weak
+	# as the hull (the old rule would have said "the turret is the weak point")
+	var d := _duel()
+	var m: Match = d[1]
+	var hard := DuelBot.new(d[0], m, 0, "hard")
+	var best := hard.best_angle_offset(m.state.tanks[0], m.state.tanks[1], m.state.tanks[1].pos, m.rules)
+	assert_ne(best, 0.0)
 
 
 # --- geometry and steering helpers -----------------------------------------------------------------------------

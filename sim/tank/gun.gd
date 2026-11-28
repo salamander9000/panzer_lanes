@@ -8,8 +8,12 @@ const RELOAD_EPS: float = 1.0e-6
 
 ## One tick for a living tank: reload countdown, bloom update, and the shot when [param fire] is set and the gun
 ## is loaded. [param turret_step] = |turret traverse| of this tick (rad, from [method Turret.step]). A shot makes
-## exactly one draw from [param rng]. Returns the new shell (id and event are set by the caller) or null.
-static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules, rng: RandomNumberGenerator) -> ShellState:
+## exactly two draws from [param rng], always in this order: the horizontal deviation, then the vertical error
+## (same dispersion cone x `shells.vertical_dispersion_mult`). The vertical error gives the shell its hit height
+## (ADR 0015, [ShellAim]); [param state] supplies the tanks and map for the intended target (null: no tank near the
+## aim point, so the default aimed height). Returns the new shell (id and event are set by the caller) or null.
+static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules, rng: RandomNumberGenerator,
+		state: MatchState = null) -> ShellState:
 	var def := t.def
 	var gun := def.gun
 	var dt := rules.dt
@@ -26,7 +30,16 @@ static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules
 		return null
 	t.reload_left_s = gun.reload_s
 	var muzzle := t.pivot() + SimMath.dir(t.turret_yaw) * def.barrel_length_m
-	var deviation := rng.randf_range(-1.0, 1.0) * (gun.base_disp_rad + t.bloom_rad)
+	var cone := gun.base_disp_rad + t.bloom_rad
+	var deviation := rng.randf_range(-1.0, 1.0) * cone
+	var elevation := rng.randf_range(-1.0, 1.0) * cone * rules.vertical_dispersion_mult
+	var aim_point := t.aim_point if t.has_aim else t.pivot()
+	var aim: Dictionary
+	if state != null:
+		aim = ShellAim.aim_at(state, t, muzzle, aim_point, rules)
+	else:
+		aim = {"target": null, "height": rules.default_aim_height_m, "distance": muzzle.distance_to(aim_point),
+			"hull_down": false}
 	var shell := ShellState.new()
 	shell.owner = t.id
 	shell.pos = muzzle
@@ -34,4 +47,9 @@ static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules
 	shell.dir = SimMath.dir(t.turret_yaw + deviation)
 	shell.speed = gun.shell_speed_mps
 	shell.ammo = "ap"   # Phase 1: AP only
+	var intended: TankState = aim["target"]
+	shell.aim_target = intended.id if intended != null else -1
+	shell.aim_height = float(aim["height"])
+	shell.aim_hull_down = bool(aim["hull_down"])
+	shell.hit_height = ShellAim.hit_height(float(aim["height"]), float(aim["distance"]), elevation)
 	return shell

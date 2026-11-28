@@ -67,6 +67,10 @@ key means changing this table, the validator and its users in the same commit.
 | `reverse_steer_inverted_default` (req) | bool | default when a tank does not set it |
 | `wreck_lifetime_s` (req) | float | wreck stays as a `high` obstacle this long (0 = until match end) |
 | `shells.low_cover_m` (req) | float > 0 | a hull hit is blocked (`low_cover`) when the shell left a `low` obstacle at most this many metres of flight before the hull entry point (hull-down behind a low wall); turret hits are never blocked by low obstacles |
+| `shells.aim_hull_frac` (req) | float 0..1 | ([ADR 0015](../design/decisions/0015-hull-is-the-main-target.md)) a shell aims at this fraction of the intended target's hull height (0.5 = hull centre of mass) |
+| `shells.aim_snap_m` (req) | float > 0 | the intended target is the enemy tank whose hull centre is nearest the aim point and within this many metres |
+| `shells.default_aim_height_m` (req) | float >= 0 | aimed height when no enemy tank is within `aim_snap_m` of the aim point |
+| `shells.vertical_dispersion_mult` (req) | float >= 0 | the vertical aim error angle is drawn from the gun's dispersion cone (base + bloom) times this; shells go higher and lower than the aimed height by `distance x tan(angle)` |
 | `movement.standing_speed_mps` (req) | float > 0 | below this speed a tank turns at `turn_dps` (standing) instead of `turn_dps_moving` |
 
 ### `rules/armour.json`
@@ -83,7 +87,7 @@ Keys of [tank_combat "Damage"](../design/specs/tank_combat.md#damage), all req: 
 | `hp` (req) | int | the one HP pool |
 | `mobility` (req) | object | `max_fwd_mps`, `max_rev_mps`, `accel_mps2`, `brake_mps2`, `turn_dps`, `turn_dps_moving`, `mass_class` (`light`/`medium`/`heavy`), optional `reverse_steer_inverted` |
 | `shape.hull` (req) | object | `length_m`, `width_m`, `height_m` (hull box centred on the tank position) |
-| `shape.turret` (req, except casemate) | object | `length_m`, `width_m`, `height_m`, `pivot_offset_m` (pivot ahead (+) / behind (-) the hull centre along the hull axis), `ring_height_m` |
+| `shape.turret` (req, except casemate) | object | `length_m`, `width_m`, `height_m`, `pivot_offset_m` (pivot ahead (+) / behind (-) the hull centre along the hull axis), `ring_height_m` (the turret box spans `ring_height_m` .. `ring_height_m + height_m`; a shell hits the turret in that height band, [ADR 0015](../design/decisions/0015-hull-is-the-main-target.md)) |
 | `shape.muzzle` (req) | object | `barrel_length_m` (from the turret pivot, or the hull centre for casemates), `height_m` |
 | `turret` (req) | object | `traverse_dps`; `casemate` (bool); `gun_arc_deg` (req when casemate: +- limit from the hull axis) |
 | `gun` (req) | str | id in `guns/` |
@@ -150,8 +154,8 @@ required, all numbers `estimated` first guesses: `levels.easy|normal|hard` (what
 | `angle_samples` | int >= 1 | candidate hull angles per side between square-on and `max_angle_deg` |
 | `angle_recompute_ticks` | int >= 1 | how often the best hull angle is searched again |
 | `angle_min_gain_frac` | float 0..1 | angling needs at least this share of a hit's damage gained over square-on |
-| `aim_retarget_gain_frac` | float 0..1 | aims at a hull point instead of the turret only when it does this much more damage |
-| `hull_aim_offset_frac` | float > 0 | hull aim points sit this share of the hull length from the centre |
+| `aim_retarget_gain_frac` | float 0..1 | unused since [ADR 0015](../design/decisions/0015-hull-is-the-main-target.md) (the bot always aims at the hull centre; kept so the data stays valid) |
+| `hull_aim_offset_frac` | float > 0 | unused since ADR 0015 (see above) |
 | `min_fire_dmg_frac` | float 0..1 | no shot whose expected damage is below this share of the gun damage (no ricochets / chips) |
 | `fire_range_frac` | float 0..1 | only fires inside this share of the gun's max range |
 | `fire_tol_min_deg`, `fire_tol_max_deg` | float > 0 | clamp of the aim tolerance (min <= max) |

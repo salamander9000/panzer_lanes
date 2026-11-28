@@ -50,7 +50,13 @@ const _SIM_SCHEMA: Dictionary = {
 	},
 	"reverse_steer_inverted_default": "bool",
 	"wreck_lifetime_s": "nonneg",
-	"shells": {"low_cover_m": "pos"},
+	"shells": {
+		"low_cover_m": "pos",
+		"aim_hull_frac": "frac",
+		"aim_snap_m": "pos",
+		"default_aim_height_m": "nonneg",
+		"vertical_dispersion_mult": "nonneg",
+	},
 	"movement": {"standing_speed_mps": "pos"},
 }
 

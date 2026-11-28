@@ -3,7 +3,7 @@ extends RefCounted
 ## All mutable state of one match. Callers (view, bots, tests) read it; only [Match] changes it.
 
 var tick: int = 0
-## The match's single random stream (seeded from the match seed; one draw per shot, plus one for a random start).
+## The match's single random stream (seeded from the match seed; two draws per shot, plus one for a random start).
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Tanks by id (= seat index). Dead tanks stay in the array with `alive == false`.
 var tanks: Array[TankState] = []

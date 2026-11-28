@@ -135,22 +135,24 @@ static func expected(gun: GunDef, distance_m: float, tank: TankDef, part: String
 
 
 ## What a shot of [param gun] fired from [param shooter_pos] (the muzzle or the shooter's pivot) would do to
-## [param target] right now, using the same hit test as a real shell: the line goes from [param shooter_pos] to
-## [param aim_at] (default: the target's turret pivot; use `target.pos` to aim at the hull centre), the turret box
-## wins when the line crosses it (casemates: always the hull), face and angle come from [method face_hit]. Returns
-## `{hit: false}` when the line misses, else `{hit: true, part, face, h, distance, point, result, effective_mm, theta,
-## r, damage}` (`distance` = flight distance to the entry point). For the HUD and bots; ignores obstacles.
+## [param target] right now under the hull-target rule (ADR 0015): the shell is aimed at the hull, so the part is the
+## hull; with [param hull_down] (the hull is hidden from the shooter by a low obstacle, which the caller works out,
+## e.g. [method ShellAim.hull_down]) the shooter aims at the turret centre, so the part is the turret (casemates: always
+## the hull). The line goes from [param shooter_pos] to [param aim_at] (default: the hull centre `target.pos`, or the
+## turret pivot when hull-down); face and angle come from [method face_hit] on that part's box. Returns `{hit: false}`
+## when the line misses, else `{hit: true, part, face, h, distance, point, turret_share, result, effective_mm, theta,
+## r, damage}` (`distance` = flight distance to the entry point; `turret_share` = [method ShellAim.turret_share] with the
+## gun's base dispersion, the share of standing shots that stray up into the turret instead; informational, not
+## folded into `damage`; 0 unless [param sim_rules] is given). For the HUD and bots; ignores obstacles.
 static func expected_vs_tank(gun: GunDef, shooter_pos: Vector2, target: TankState, rules: ArmourRules,
-		ammo: String = "ap", aim_at: Vector2 = Vector2.INF) -> Dictionary:
-	var to := target.pivot() if aim_at == Vector2.INF else aim_at
-	var part := "hull"
-	var fh: Dictionary = {"hit": false}
-	if target.def.has_turret:
-		fh = face_hit(target.turret_obb(), shooter_pos, to)
-		part = "turret"
-	if not fh["hit"]:
-		part = "hull"
-		fh = face_hit(target.hull_obb(), shooter_pos, to)
+		ammo: String = "ap", aim_at: Vector2 = Vector2.INF, hull_down: bool = false,
+		sim_rules: SimRules = null) -> Dictionary:
+	var part := "turret" if hull_down and target.def.has_turret else "hull"
+	var obb := target.turret_obb() if part == "turret" else target.hull_obb()
+	var to := aim_at
+	if aim_at == Vector2.INF:
+		to = target.pivot() if part == "turret" else target.pos
+	var fh := face_hit(obb, shooter_pos, to)
 	if not fh["hit"]:
 		return {"hit": false}
 	var distance := shooter_pos.distance_to(fh["point"])
@@ -161,12 +163,17 @@ static func expected_vs_tank(gun: GunDef, shooter_pos: Vector2, target: TankStat
 	out["h"] = fh["h"]
 	out["distance"] = distance
 	out["point"] = fh["point"]
+	out["turret_share"] = 0.0
+	if sim_rules != null:
+		out["turret_share"] = ShellAim.turret_share(target.def, shooter_pos.distance_to(target.pos), gun.base_disp_rad,
+				hull_down, sim_rules)
 	return out
 
 
 ## For the HUD armour outline: what the gun would do to every face of [param target] as seen from
 ## [param shooter_pos]. Returns `{part: {face: {visible, h, result, effective_mm, theta, r, damage}}}` for part
-## `hull` (and `turret` unless casemate) and face `front` / `side` / `rear`. `side` is the side facing the shooter;
+## `hull` (the main target, ADR 0015; both parts are listed so the HUD can show the turret too; a shot hits the turret
+## only when it strays up or the target is hull-down, see [method expected_vs_tank]) (and `turret` unless casemate) and face `front` / `side` / `rear`. `side` is the side facing the shooter;
 ## a face with `visible` false points away from the shooter (h is then 90 deg and the numbers are for a grazing
 ## shot). Distance = shooter to the part's centre.
 static func expected_per_face(gun: GunDef, shooter_pos: Vector2, target: TankState, rules: ArmourRules,

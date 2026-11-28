@@ -131,7 +131,8 @@ static func _nth_start(entries: Array, team: int, k: int) -> Dictionary:
 ## 2. movement of every living tank (by id);
 ## 3. collision: tank vs obstacle / wreck / bounds, then tank pairs i < j, [constant Collision.ITERATIONS] passes;
 ## 4. turret traverse (hull carry first);
-## 5. reload, dispersion bloom, fire (by id; one rng draw per shot; the shell starts at the muzzle);
+## 5. reload, dispersion bloom, fire (by id; two rng draws per shot: horizontal, then vertical; the shell starts at
+##    the muzzle and gets its hit height, see [ShellAim]);
 ## 6. every shell in id order (new ones too) sweeps its tick segment: hits, damage at once, kills create wrecks;
 ## 7. wrecks past their lifetime are removed (`wreck_expired`);
 ## 8. `tick += 1`. Events carry the tick they happened in.
@@ -170,14 +171,15 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 	for t in state.tanks:
 		if not t.alive:
 			continue
-		var shell := Gun.update(t, fire_cmd[t.id], turret_steps[t.id], rules, state.rng)
+		var shell := Gun.update(t, fire_cmd[t.id], turret_steps[t.id], rules, state.rng, state)
 		if shell != null:
 			shell.id = state.next_shell_id
 			state.next_shell_id += 1
 			state.shells.append(shell)
 			events.append(SimEvent.new(state.tick, &"shot_fired", {
 				"tank": t.id, "shell": shell.id, "pos": SimEvent.vec(shell.pos), "dir": SimEvent.vec(shell.dir),
-				"ammo": shell.ammo,
+				"ammo": shell.ammo, "hit_height": shell.hit_height, "aim_target": shell.aim_target,
+				"aim_height": shell.aim_height, "hull_down": shell.aim_hull_down,
 			}))
 	# 6
 	Shells.step_all(state, rules, events)

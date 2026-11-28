@@ -140,7 +140,8 @@ func test_fire_is_not_sticky() -> void:
 	assert_eq(m.state.next_shell_id, 1, "only the first shot")
 
 
-func test_exactly_one_rng_draw_per_shot() -> void:
+func test_exactly_two_rng_draws_per_shot() -> void:
+	# horizontal deviation, then the vertical error (ADR 0015), always in this order, also with zero dispersion
 	var m := _m()
 	var ref := RandomNumberGenerator.new()
 	ref.seed = 1
@@ -150,7 +151,8 @@ func test_exactly_one_rng_draw_per_shot() -> void:
 	assert_eq(m.state.rng.state, ref.state, "no shot, no draw")
 	m.step({0: TankCommand.make(0.0, 0.0, _aim(0.0), true)})
 	ref.randf_range(-1.0, 1.0)
-	assert_eq(m.state.rng.state, ref.state, "one shot, one draw (even with zero dispersion)")
+	ref.randf_range(-1.0, 1.0)
+	assert_eq(m.state.rng.state, ref.state, "one shot, two draws (even with zero dispersion)")
 
 
 func test_dispersion_deviation_within_total_and_uses_rng() -> void:

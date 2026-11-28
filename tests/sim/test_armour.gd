@@ -107,7 +107,7 @@ func test_corner_tie_on_a_rotated_box() -> void:
 	assert_gt(rad_to_deg(float(r["h"])), 0.0)
 
 
-func test_expected_vs_tank_uses_the_shell_hit_rule() -> void:
+func test_expected_vs_tank_aims_at_the_hull_unless_hull_down() -> void:
 	var m := SimTestUtil.new_match()
 	SimTestUtil.place(m, 0, Vector2(0, 40), 0.0)
 	SimTestUtil.place(m, 1, Vector2(0, 0), 180.0)
@@ -116,22 +116,38 @@ func test_expected_vs_tank_uses_the_shell_hit_rule() -> void:
 	var target := m.state.tanks[1]
 	var e := Armour.expected_vs_tank(gun, shooter.pivot(), target, m.rules.armour)
 	assert_true(e["hit"])
-	assert_eq(e["part"], "turret", "aiming at the pivot crosses the turret box")
+	assert_eq(e["part"], "hull", "ADR 0015: the hull is the main target, even through the middle of the turret")
 	assert_eq(e["face"], "front")
 	assert_almost_eq(float(e["h"]), 0.0, 1e-6)
-	assert_almost_eq(float(e["distance"]), 39.5 - 1.5, 1e-3, "pivot z 39.5 to the turret front z = 1.5")
+	assert_almost_eq(float(e["distance"]), 39.5 - 3.0, 1e-3, "pivot z 39.5 to the hull front z = 3")
 	assert_eq(e["result"], "pen")
 	var h := Armour.expected_vs_tank(gun, Vector2(1.2, 40), target, m.rules.armour, "ap", Vector2(1.2, 0))
-	assert_eq(h["part"], "hull", "a line beside the turret box hits the hull")
+	assert_eq(h["part"], "hull")
 	assert_eq(h["face"], "front")
 	var d := Armour.expected(gun, float(h["distance"]), target.def, "hull", "front", float(h["h"]), m.rules.armour)
 	assert_eq(h["damage"], d["damage"], "same numbers as the per-face query")
+	# hull-down: the shooter aims at the turret, so the turret plates count
+	var t := Armour.expected_vs_tank(gun, shooter.pivot(), target, m.rules.armour, "ap", Vector2.INF, true)
+	assert_eq(t["part"], "turret")
+	assert_eq(t["face"], "front")
+	assert_almost_eq(float(t["distance"]), 39.5 - 1.5, 1e-3, "pivot z 39.5 to the turret front z = 1.5")
 	# from behind
 	var rear := Armour.expected_vs_tank(gun, Vector2(0, -40), target, m.rules.armour)
 	assert_eq(rear["face"], "rear")
 	assert_false(Armour.expected_vs_tank(gun, Vector2(30, 40), target, m.rules.armour, "ap", Vector2(30, 0))["hit"], "a miss")
-	# the real shell does the same
 	assert_eq(e["damage"], 100)
+	assert_eq(e["turret_share"], 0.0, "no sim rules given: no share")
+
+
+func test_expected_vs_tank_reports_the_turret_share_when_given_the_sim_rules() -> void:
+	var m := SimTestUtil.new_match({"gun_mut": func(g: Dictionary) -> void: g["dispersion"]["base_deg"] = 3.0})
+	SimTestUtil.place(m, 0, Vector2(0, 80), 0.0)
+	SimTestUtil.place(m, 1, Vector2(0, 0), 180.0)
+	var gun: GunDef = m.defs[0].gun
+	var e := Armour.expected_vs_tank(gun, m.state.tanks[0].pivot(), m.state.tanks[1], m.rules.armour, "ap",
+			Vector2.INF, false, m.rules)
+	assert_gt(float(e["turret_share"]), 0.0)
+	assert_lt(float(e["turret_share"]), 0.5)
 
 
 func test_expected_per_face_for_the_hud_outline() -> void:

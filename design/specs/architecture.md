@@ -186,25 +186,33 @@ m.state_hash() -> int
   `contacts` (sorted string keys), `next_shell_id`, `start_name`.
 - `TankState` (beyond the contract): `prev_pos`, `prev_heading`, `prev_turret_yaw` (view interpolation),
   `bloom_rad`, `killed_by`, `throttle`, `steer`, `aim_point`, `has_aim`, `def`; `pivot()`, `hull_obb()`,
-  `turret_obb()`. `ShellState`: `id`, `owner`, `pos`, `prev_pos`, `dir`, `travelled`, `speed`, `ammo`, low-cover memory.
+  `turret_obb()`. `ShellState`: `id`, `owner`, `pos`, `prev_pos`, `dir`, `travelled`, `speed`, `ammo`, low-cover memory,
+  `hit_height` (ADR 0015: decides hull / turret / over), `aim_target`, `aim_height`, `aim_hull_down`, `over_ids`.
+  `TankDef` also has `turret_ring_height_m`, `turret_top_m()`, `turret_centre_m()`.
 - **Tick order** (`Match.step`): 1 store `prev_*`, apply commands; 2 movement; 3 collision (4 relaxation passes);
-  4 turret (hull carry, then traverse); 5 reload, bloom, fire; 6 shells in id order incl. the new ones, all swept
+  4 turret (hull carry, then traverse); 5 reload, bloom, fire (two rng draws per shot, then `ShellAim` gives the shell its hit height); 6 shells in id order incl. the new ones, all swept
   against the start-of-phase state, then applied in id order; wrecks of tanks killed this tick added; 7 wreck expiry;
   8 `tick += 1`.
 - **Events** (`SimEvent`: `tick`, `type: StringName`, `data`; vectors as `[x, z]`; `to_dict()` sorted keys):
-  `shot_fired {tank, shell, pos, dir, ammo}`; `shell_hit {shell, owner, target, part, face, impact_deg, theta_deg,
-  effective_mm, pen, r, result, damage, hp, point, distance}` (`distance` = shell flight distance to the hit); `shell_expired {shell, owner, reason: range|obstacle|low_cover|bounds,
-  obstacle, point}`; `tank_destroyed {tank, by, point}`; `collision {a, b, obstacle, kind: tank|obstacle|bounds, point}`
+  `shot_fired {tank, shell, pos, dir, ammo, hit_height, aim_target (-1 = none), aim_height, hull_down}`; `shell_hit {shell, owner, target, part, face, impact_deg, theta_deg,
+  effective_mm, pen, r, result, damage, hp, point, distance, hit_height, over}` (`distance` = shell flight distance to the hit;
+  `over` = number of tanks the shell had passed over); `shell_expired {shell, owner, reason: range|obstacle|low_cover|bounds,
+  obstacle, point, hit_height, over}`; `tank_destroyed {tank, by, point}`; `collision {a, b, obstacle, kind: tank|obstacle|bounds, point}`
   (only when a contact begins); `wreck_expired {tank, obstacle}`. Faces, parts, results are `String`.
 - **Query helpers** (the only armour model; bots and the HUD outline use these):
   `GunDef.pen_at(distance_m, ammo := "ap")`, `GunDef.base_damage()`; `TankDef.plate(part, face) -> Vector2(mm, slope_rad)`;
   `Armour.resolve(pen, mm, slope_rad, h_rad, base_damage, rules) -> {result, effective_mm, theta, r, damage}` (the
   shell hit path uses it too); `Armour.expected(gun, distance, tank_def, part, face, h_rad, rules)`;
   `Armour.face_hit(obb, a, b) -> {hit, t, face, point, h, normal, inside}`;
-  `Armour.expected_vs_tank(gun, shooter_pos, target, rules, ammo := "ap", aim_at := Vector2.INF) -> {hit, part, face,
-  h, distance, point, result, effective_mm, theta, r, damage}` (aims at the target pivot by default);
+  `Armour.expected_vs_tank(gun, shooter_pos, target, rules, ammo := "ap", aim_at := Vector2.INF, hull_down := false,
+  sim_rules := null) -> {hit, part, face, h, distance, point, turret_share, result, effective_mm, theta, r, damage}`
+  (ADR 0015: the part is the hull, or the turret when `hull_down`; the line goes to the hull centre by default; `turret_share`
+  = `ShellAim.turret_share` for a standing shooter, 0 without `sim_rules`; the caller decides hull-down, see
+  `ShellAim.hull_down(map, from, target, rules)`);
   `Armour.expected_per_face(gun, shooter_pos, target, rules, ammo := "ap") -> {hull|turret: {front|side|rear: {visible,
-  h, ...resolve}}}` (`side` = the side facing the shooter; casemates have no `turret` key). `Sweep.*`, `Collision.sat()`.
+  h, ...resolve}}}` (`side` = the side facing the shooter; casemates have no `turret` key; lists both parts, the hull is
+  the main target). `ShellAim.intended_target / hull_down / aimed_height / aim_at / hit_height / turret_share` and
+  `Shells.part_at(def, height, crosses_turret) -> hull|turret|over`. `Sweep.*`, `Collision.sat()`.
 - **Hashing**: every stateful class has `hash_into(ctx: HashCtx)`; the ctx writes tick, rng seed and state, every tank
   and shell field, wrecks and contacts in a fixed order into a byte buffer (floats as 64-bit) and `state_hash()`
   reduces it to an int. No Dictionary iteration order is relied on.

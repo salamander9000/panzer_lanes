@@ -6,6 +6,10 @@ extends GutTest
 ## 0 has its muzzle at (x, z - 3.5). A target at heading 180 shows its front to a shooter south of it.
 
 
+## Hit height of a turret hit on the test tanks (hull 1.5 m, turret 1.5 .. 2.2 m); manual shells default to 0 (hull).
+const TURRET_H: float = 2.0
+
+
 func after_each() -> void:
 	SimTestUtil.cleanup()
 
@@ -32,8 +36,16 @@ func _shoot(m: Match, ticks: int = 30) -> Array[SimEvent]:
 	return events
 
 
-func _manual_shell(m: Match, owner: int, pos: Vector2, heading_deg: float) -> ShellState:
+## Options making every shot without a tank near the aim point fly at a turret height (between the test hull top 1.5
+## and the turret top 2.2); merges into [param opts].
+func _turret_height(opts: Dictionary = {}) -> Dictionary:
+	opts["sim_mut"] = func(d: Dictionary) -> void: d["shells"]["default_aim_height_m"] = TURRET_H
+	return opts
+
+
+func _manual_shell(m: Match, owner: int, pos: Vector2, heading_deg: float, height: float = 0.0) -> ShellState:
 	var s := ShellState.new()
+	s.hit_height = height
 	s.id = m.state.next_shell_id
 	m.state.next_shell_id += 1
 	s.owner = owner
@@ -128,7 +140,7 @@ func test_low_wall_blocks_a_hull_hit_close_behind_it() -> void:
 
 
 func test_low_wall_does_not_block_a_turret_hit() -> void:
-	var opts := _wall("hedge", "low", Vector2(0, 10))
+	var opts := _turret_height(_wall("hedge", "low", Vector2(0, 10)))
 	var m := _scene(opts, Vector2(0, 40), Vector2(0, 0))
 	var events := _shoot(m)
 	var hits := SimTestUtil.of_type(events, &"shell_hit")
@@ -142,7 +154,7 @@ func test_low_wall_never_blocks_a_turret_hit_whatever_the_tick_phase() -> void:
 	# same as the hull test above but through the turret line (x = 0): the result must not depend on where the
 	# 10 m segments fall (a segment ending between hull front and turret face used to become a blocked hull hit)
 	for phase in 10:
-		var opts := _wall("hedge", "low", Vector2(0, 10))
+		var opts := _turret_height(_wall("hedge", "low", Vector2(0, 10)))
 		var m := _scene(opts, Vector2(0, 40.0 + phase), Vector2(0, 0))
 		var events := _shoot(m)
 		var hits := SimTestUtil.of_type(events, &"shell_hit")
@@ -198,7 +210,8 @@ func test_cover_still_applies_when_a_segment_ends_exactly_at_the_wall_exit() -> 
 # --- hull vs turret, faces, damage ---------------------------------------------------------------------------
 
 func test_hull_or_turret_by_where_the_line_crosses() -> void:
-	var m := _scene({}, Vector2(0, 40), Vector2(0, 0))
+	# at a turret height the line through the middle meets the turret box; at the default (hull) height beside it: hull
+	var m := _scene(_turret_height(), Vector2(0, 40), Vector2(0, 0))
 	var hits := SimTestUtil.of_type(_shoot(m), &"shell_hit")
 	assert_eq(hits[0].data["part"], "turret", "through the middle: turret box first")
 	assert_eq(hits[0].data["face"], "front")
@@ -217,7 +230,7 @@ func test_segment_ending_between_hull_front_and_turret_is_a_turret_hit() -> void
 	var turret_front_z := m.state.tanks[1].turret_obb().center.y + m.state.tanks[1].turret_obb().half_len
 	assert_gt(turret_front_z, 0.0, "sanity: turret front plane is on the shooter's side of the centre")
 	assert_lt(turret_front_z, 2.5, "sanity: the segment end (z = 2.5) is before the turret face")
-	_manual_shell(m, 0, Vector2(0, 12.5), 0.0)
+	_manual_shell(m, 0, Vector2(0, 12.5), 0.0, TURRET_H)
 	var events := m.step({})
 	var hits := SimTestUtil.of_type(events, &"shell_hit")
 	assert_eq(hits.size(), 1)
@@ -229,7 +242,7 @@ func test_segment_ending_between_hull_front_and_turret_is_a_turret_hit() -> void
 	# same result for every position of the segments relative to the target
 	for phase in 10:
 		var m2 := _scene({}, Vector2(0, 80), Vector2(0, 0))
-		_manual_shell(m2, 0, Vector2(0, 3.0 + 0.1 + float(phase)), 0.0)
+		_manual_shell(m2, 0, Vector2(0, 3.0 + 0.1 + float(phase)), 0.0, TURRET_H)
 		var h2 := SimTestUtil.of_type(m2.step({}), &"shell_hit")
 		assert_eq(h2.size(), 1, "phase %d" % phase)
 		assert_eq(h2[0].data["part"], "turret", "phase %d" % phase)
@@ -238,16 +251,16 @@ func test_segment_ending_between_hull_front_and_turret_is_a_turret_hit() -> void
 func test_hit_distance_of_a_continued_turret_hit_is_the_turret_entry() -> void:
 	var m := _scene({}, Vector2(0, 80), Vector2(0, 0))
 	var turret_front_z := m.state.tanks[1].turret_obb().center.y + m.state.tanks[1].turret_obb().half_len
-	_manual_shell(m, 0, Vector2(0, 12.5), 0.0)
+	_manual_shell(m, 0, Vector2(0, 12.5), 0.0, TURRET_H)
 	var hits := SimTestUtil.of_type(m.step({}), &"shell_hit")
 	var gun: GunDef = m.defs[0].gun
 	assert_almost_eq(float(hits[0].data["pen"]), gun.pen_at(12.5 - turret_front_z), 1e-3)
 
 
 func test_line_missing_the_turret_box_stays_a_hull_hit_even_when_the_segment_ends_early() -> void:
-	# x = 1.2 passes beside the turret (x +-1): the same short segment 12.5 -> 2.5 is a hull hit
+	# x = 1.2 passes beside the turret (x +-1): the same short segment 12.5 -> 2.5 is a hull hit (hull height)
 	var m := _scene({}, Vector2(1.2, 80), Vector2(0, 0))
-	_manual_shell(m, 0, Vector2(1.2, 12.5), 0.0)
+	_manual_shell(m, 0, Vector2(1.2, 12.5), 0.0, 1.0)
 	var hits := SimTestUtil.of_type(m.step({}), &"shell_hit")
 	assert_eq(hits.size(), 1)
 	assert_eq(hits[0].data["part"], "hull")
@@ -256,23 +269,27 @@ func test_line_missing_the_turret_box_stays_a_hull_hit_even_when_the_segment_end
 
 
 func test_continued_turret_line_stops_at_max_range() -> void:
-	# the shell's range ends 1 m after the hull entry, before the turret face: it never reaches the turret, hull hit
+	# the shell's range ends 0.5 m inside the hull, before the turret face: it never reaches the turret; at a turret
+	# height that is not a hull hit either, the shell just ends at max range (having passed over the tank)
 	var m := _scene({}, Vector2(0, 80), Vector2(0, 0))
-	var s := _manual_shell(m, 0, Vector2(0, 12.5), 0.0)
+	var s := _manual_shell(m, 0, Vector2(0, 12.5), 0.0, TURRET_H)
 	s.travelled = m.defs[0].gun.max_range_m - 10.0   # this tick is the last: segment 12.5 -> 2.5
-	var hits := SimTestUtil.of_type(m.step({}), &"shell_hit")
-	assert_eq(hits.size(), 1)
-	assert_eq(hits[0].data["part"], "hull", "range ends 0.5 m inside the hull: it cannot reach the turret")
+	var events := m.step({})
+	assert_eq(SimTestUtil.of_type(events, &"shell_hit").size(), 0, "range ends before the turret: no turret hit")
+	var ex := SimTestUtil.of_type(events, &"shell_expired")
+	assert_eq(ex.size(), 1)
+	assert_eq(ex[0].data["reason"], "range")
+	assert_eq(ex[0].data["over"], 1, "it passed over the tank")
 
 
 func test_turret_faces_follow_the_turret_yaw() -> void:
 	# target hull faces south (front towards the shooter) but its turret points east: the shell meets the turret side
-	var m := _scene({}, Vector2(0, 40), Vector2(0, 0))
+	var m := _scene(_turret_height(), Vector2(0, 40), Vector2(0, 0))
 	m.state.tanks[1].turret_yaw = deg_to_rad(90.0)
 	var hits := SimTestUtil.of_type(_shoot(m), &"shell_hit")
 	assert_eq(hits[0].data["part"], "turret")
 	assert_eq(hits[0].data["face"], "side", "turret oriented by turret yaw, not by the hull")
-	var m2 := _scene({}, Vector2(0, 40), Vector2(0, 0))
+	var m2 := _scene(_turret_height(), Vector2(0, 40), Vector2(0, 0))
 	m2.state.tanks[1].turret_yaw = deg_to_rad(0.0)   # turret turned away from the shooter
 	hits = SimTestUtil.of_type(_shoot(m2), &"shell_hit")
 	assert_eq(hits[0].data["face"], "rear")
@@ -542,7 +559,7 @@ func test_continued_turret_hit_is_ordered_by_its_hull_entry() -> void:
 		var m := _two_targets()
 		SimTestUtil.place(m, a_id, Vector2(0, 0), 180.0)
 		SimTestUtil.place(m, b_id, Vector2(0, -0.3), 180.0)
-		_manual_shell(m, 0, Vector2(0, 12.5), 0.0)
+		_manual_shell(m, 0, Vector2(0, 12.5), 0.0, TURRET_H)
 		var events: Array[SimEvent] = []
 		Shells.step_all(m.state, m.rules, events)
 		var hits := SimTestUtil.of_type(events, &"shell_hit")
@@ -557,7 +574,7 @@ func test_continued_turret_hit_with_the_turret_turned_off_the_hull_axis() -> voi
 	m.state.tanks[1].turret_yaw = deg_to_rad(90.0)
 	var turret := m.state.tanks[1].turret_obb()
 	assert_lt(turret.center.y + turret.half_wid, 2.5, "sanity: the turret side plane is beyond the segment end (z = 2.5)")
-	_manual_shell(m, 0, Vector2(0, 12.5), 0.0)
+	_manual_shell(m, 0, Vector2(0, 12.5), 0.0, TURRET_H)
 	var hits := SimTestUtil.of_type(m.step({}), &"shell_hit")
 	assert_eq(hits.size(), 1)
 	assert_eq(hits[0].data["part"], "turret")
@@ -580,16 +597,16 @@ func test_casemate_with_a_short_segment_is_still_a_hull_hit() -> void:
 
 ## A shell flying at 20 degrees that crosses the hull front plane (z = 3) at x = [param x_front] and ends 0.5 m of flight
 ## inside the hull; the target tank 1 sits at the origin facing south (turret z -0.5..1.5, x -1..1).
-func _oblique_shell(m: Match, x_front: float) -> void:
+func _oblique_shell(m: Match, x_front: float, height: float) -> void:
 	var dir := SimMath.dir(deg_to_rad(20.0))
 	# the point of the line on the plane z = 3, then back 9.5 m along the flight to the segment start
-	_manual_shell(m, 0, Vector2(x_front, 3.0) - dir * 9.5, 20.0)
+	_manual_shell(m, 0, Vector2(x_front, 3.0) - dir * 9.5, 20.0, height)
 
 
 func test_low_wall_in_front_does_not_block_an_oblique_continued_turret_hit() -> void:
 	var opts := _wall("low_wall", "low", Vector2(0, 4.5), 20.0, 1.0)   # z 4..5, across the whole flight line
 	var m := _scene(opts, Vector2(0, 80), Vector2(0, 0))
-	_oblique_shell(m, -0.3)   # reaches the turret front plane at x = 0.25
+	_oblique_shell(m, -0.3, TURRET_H)   # reaches the turret front plane at x = 0.25
 	var events := m.step({})
 	var hits := SimTestUtil.of_type(events, &"shell_hit")
 	assert_eq(hits.size(), 1, "hit")
@@ -597,7 +614,7 @@ func test_low_wall_in_front_does_not_block_an_oblique_continued_turret_hit() -> 
 	assert_eq(SimTestUtil.of_type(events, &"shell_expired").size(), 0, "a low wall never stops a turret hit")
 	# control: the same wall and angle, but a line that stays beside the turret (hull hit) is covered
 	var m2 := _scene(opts, Vector2(0, 80), Vector2(0, 0))
-	_oblique_shell(m2, 1.4)
+	_oblique_shell(m2, 1.4, 0.0)
 	var events2 := m2.step({})
 	var ex := SimTestUtil.of_type(events2, &"shell_expired")
 	assert_eq(ex.size(), 1, "the hull hit behind the wall is stopped")

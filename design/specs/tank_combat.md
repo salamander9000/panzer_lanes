@@ -42,7 +42,7 @@ Per tank data (`data/tanks/*.json`, `mobility`): `max_fwd_mps`, `max_rev_mps`, `
 
 - A shell moves `shell_speed * dt` per tick; each tick sweep the segment against obstacles and tank shapes, nearest
   hit wins. Max range from data; then it disappears (HE bursts).
-- Height rule: shells fly flat at muzzle height. `low` obstacles block hull shots but not turret shots; `high` block
+- Height rule: shells fly flat in 2D; their hit height (below) only decides the part. `low` obstacles block hull shots but not turret shots; `high` block
   all. A low obstacle only shields hulls within `shells.low_cover_m` behind it ([ADR 0014](../decisions/0014-low-cover-and-shell-resolution.md)).
 - **Hull or turret** ([ADR 0015](../decisions/0015-hull-is-the-main-target.md), replaces the old "flight line
   crosses the turret" rule):
@@ -177,16 +177,34 @@ API, events and tick order: [architecture as built](architecture.md#sim-core-roa
 - **Turret**: hull rotation carries the turret, then it traverses at most `traverse_dps * dt` the shortest way.
   Turret box centred on the pivot, oriented by `turret_yaw`. Casemates: gun clamped to `+-gun_arc_deg`, pivot = hull
   centre, **no turret box**: all hits are hull hits and `armour.turret` is unused in Phase 1.
-- **Gun**: one rng draw per shot (tank-id order): deviation = `randf_range(-1, 1) * (base + bloom)`. Bloom target =
+- **Gun**: two rng draws per shot (tank-id order), always in this order: deviation = `randf_range(-1, 1) * (base + bloom)`,
+  then the vertical error angle `randf_range(-1, 1) * (base + bloom) * shells.vertical_dispersion_mult` (drawn also with
+  zero dispersion). Bloom target =
   `moving_add * |speed| / max_fwd + turret_turn_add * (own traverse this tick / max traverse per tick)`; bloom decays
   linearly at `(moving_add + turret_turn_add) / recovery_s` per second. **AP only**: `apcr` / `he` data exists but has
   no behaviour.
+- **Hull target** ([ADR 0015](../decisions/0015-hull-is-the-main-target.md), `sim/combat/shell_aim.gd`): at fire time
+  the *intended target* is the living enemy (other team) whose hull centre is nearest the commanded aim point and at
+  most `shells.aim_snap_m` from it (ties: lower id). *Aimed height* = `shells.aim_hull_frac` x its hull height, or its
+  turret centre (`ring + height / 2`) when it is hull-down: the line from the muzzle to its hull centre enters the hull
+  box and a low obstacle on it was left at most `shells.low_cover_m` before the entry (the ADR 0014 test; casemates are
+  never hull-down). No tank within the snap radius: `shells.default_aim_height_m`. The shell's `hit_height` = aimed
+  height + d x tan(v), d = muzzle to the intended target's hull centre (muzzle to the aim point without a target), v the
+  vertical error above. No commanded aim yet: the aim point is the pivot. The height is stored on the shell
+  (`hit_height`, plus `aim_target`, `aim_height`, `aim_hull_down` for events and tests) and is in the state hash.
 - **Shells**: swept per tick; a shell fired this tick sweeps from the muzzle this tick (the barrel between hull and
   muzzle is not swept, so a muzzle can poke through a wall at point blank). Nearest hit wins; obstacles win exact
-  ties with tanks. Turret hit if the flight line crosses the turret box, else hull: when a tick segment enters the hull box but ends before the turret box, the line is continued from the hull entry point for one hull diagonal (clamped to the gun's max range) and a turret crossing there is a turret hit (so the result never depends on the tick phase; hit order still uses the hull entry, the hit distance the turret entry). A shell expires at exactly
+  ties with tanks. Which part a tank is hit in comes from the hit height (`Shells.part_at`, ADR 0015): at or below the
+  hull height the hull (casemates: everything up to the hull / superstructure height); above it, up to the turret top
+  (`ring_height_m + turret height_m`), the turret when the flight line crosses the turret box; otherwise the shell passes
+  *over* the tank (stored in `ShellState.over_ids`, the tank is not tested again) and flies on to whatever is behind. The turret box
+  is looked for on the line from the segment start for one segment plus one hull diagonal (clamped to the gun's max
+  range) as soon as a segment touches the hull box (or the turret box itself), so the result never depends on the tick
+  phase; hit order uses the hull entry, the hit distance the entry point of the part hit. A shell expires at exactly
   `max_range_m`, when leaving the bounds, on a high obstacle or wreck, and on every tank hit (ricochets too; the view
   draws the bounce from the event). Shells ignore their owner's tank and the owner's wreck.
-- **Low cover** ([ADR 0014](../decisions/0014-low-cover-and-shell-resolution.md)): a hull hit is blocked if the shell
+- **Low cover** ([ADR 0014](../decisions/0014-low-cover-and-shell-resolution.md)): a hull hit (hit height at or below
+  the hull height) is blocked if the shell
   left a low obstacle at most `shells.low_cover_m` (12 m, inclusive) of flight before the hull entry; event
   `shell_expired` reason `low_cover` at the wall exit point (the hull entry if that lies inside the wall).
 - **Same tick**: all shells resolve against the start-of-phase state, apply in id order; every hit counts (HP clamps

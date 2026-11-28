@@ -93,8 +93,9 @@ var cmd: TankCommand = bot.command_for_tick(match)     # once per tick, BEFORE m
   from `reaction_ticks` ago; velocity from consecutive sightings; out of sight only "last seen" remains. It learns an
   enemy died only when it sees the wreck. Own state fully (incl. reload, bloom); enemy defs (tank type) are public.
 - **Behaviours** (scored every `think_interval_ticks`, steered every tick): engage (front to the threat; heading search
-  with `Armour.expected*`, blended by `angling_skill`, capped by `max_angle_deg`; aim candidates = turret + hull strips,
-  pick the best expected damage), flank (when the best expected damage fraction < `flank_trigger_frac`; goal point at
+  with `Armour.expected*`, blended by `angling_skill`, capped by `max_angle_deg`; the enemy gun is assumed to hit the
+  hull centre (ADR 0015), so the angling search minimises the damage of that hull hit; the bot's own aim point is the
+  enemy's hull centre, and when a low wall hides that hull it evaluates the turret instead, the same as the sim), flank (when the best expected damage fraction < `flank_trigger_frac`; goal point at
   the enemy's side relative to its hull), cover (behind a low wall within `low_cover_m`, when reload >=
   `cover_reload_min_s` or hp < `cover_hp_frac`), retreat (hp < `retreat_hp_frac`, reversing, front to the enemy),
   search (last seen, then a grid of search points). Fire only when loaded, turret within tolerance of the lead aim,
@@ -108,7 +109,7 @@ var cmd: TankCommand = bot.command_for_tick(match)     # once per tick, BEFORE m
 - Tried and reverted: an "orbit" flank goal (perpendicular to the enemy->bot line, committed side): more flank time,
   no more side hits, worse M4 vs Tiger results.
 - Tests: `tests/sim/test_duel_bot.gd` (determinism, hidden enemy => no fire / no tracking, kill out of sight not known,
-  fire only loaded + aimed, retreat threshold, angling beats square-on, bad level, partial profile). Tests use the
+  fire only loaded + aimed, retreat threshold, angling beats square-on (and no angling when no angle helps), bad level, partial profile). Tests use the
   pinned profile in `tests/fixtures/data_valid/ai/difficulty.json`, not the live tuning.
 
 ### Batch tool (roadmap 1.7, `tools/batch.gd` + `tools/duel_batch.gd`)
@@ -126,9 +127,12 @@ tools/batch.sh duel --a <tank> --b <tank> [--runs 200] [--seed 1] [--start heado
   floats, no timing fields: `run, seed, start, tank_a, tank_b, level_a, level_b, seat_of_a, winner (a|b|draw),
   end_reason, ttk_s, a: {...}, b: {...}`; per tank: `shots, hits, kills, results {pen, partial, chip, ricochet},
   hits_by {<part>_<face>: n}` (hits **dealt**), `front_hits, front_impact_deg_sum, hit_range_sum, damage_dealt,
-  hp_left, behaviour {shares of alive ticks}, low_cover` (own shells stopped by low cover), `stuck, stuck_at [[x, z]]`.
+  hp_left, behaviour {shares of alive ticks}, low_cover` (own shells stopped by low cover), `stuck, stuck_at [[x, z]]`;
+  ADR 0015 additions: `hull_front_hits, hull_front_impact_deg_sum`, `over` (own shells that passed over a tank, from
+  the `over` field of the shell events).
 - Summary on stdout: draws, TTK median / p25 / p75, seat-0 win rate, per tank wins, hit rate, shots per kill, result
-  shares, faces, mean front impact angle, mean hit range, behaviour shares; per-start table for `random`; perf
+  shares, faces, mean front impact angle, hull vs turret share of hits dealt, mean impact angle on hull front hits,
+  shells passed over a tank (count and % of shots), mean hit range, behaviour shares; per-start table for `random`; perf
   (wall s, ticks per wall second, ~4000-5000) only here.
 - Determinism: `--runs 3 --seed 7` twice => `cmp`-identical files (tested in `tests/unit/test_batch.gd` and by hand).
 

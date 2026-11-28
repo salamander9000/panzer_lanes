@@ -7,9 +7,11 @@ extends RefCounted
 ## the nearest candidate wins:
 ## - `high` obstacles and wrecks (not the shooter's own wreck): the shell stops (`shell_expired` reason `obstacle`);
 ##   ties go to the earlier map obstacle, then the wreck list.
-## - alive tanks except the shooter, by id: the turret box if the segment crosses it (that part, that entry point),
-##   else the hull box; a segment that enters the hull but ends before the turret box still counts as a turret hit
-##   when the flight line continues into the turret (one hull diagonal on, within max range; see [method _turret_on_line]).
+## - alive tanks except the shooter, by id, that the shell has not passed over: the part comes from the shell's hit
+##   height ([method part_at], ADR 0015). At or below the hull height: the hull box entry (a hull hit; casemates:
+##   always while below their height). Above it, up to the turret top: the turret, when the flight line crosses the
+##   turret box (looked for along the line one hull diagonal past the segment, within max range, so the tick phase
+##   does not matter). Otherwise the shell passes over the tank (`ShellState.over_ids`) and flies on.
 ##   The ordering distance is the hull entry. Equal distances: lower tank id first. Obstacles win ties against tanks.
 ## - the map bounds: leaving them ends the shell (`bounds`).
 ## `low` obstacles never stop a shell; they only make the shell remember where it last left one
@@ -78,7 +80,7 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 	var best_tank := -1
 	var best_part := ""
 	var best_face: Dictionary = {}
-	var best_extra := 0.0      # see "extra" below
+	var best_dist := 0.0       # flight distance to the entry point of the best tank hit
 	var low_hits: Array[Dictionary] = []   # low obstacles this segment crosses (rare)
 
 	for ob in state.map.obstacles:
@@ -106,44 +108,58 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 			best_t = r["t_in"]
 			best_kind = "obstacle"
 			best_id = w.id
+	var overs: Array[Dictionary] = []   # tanks this segment passes over: {id, t}
 	for tank in state.tanks:
-		if tank.id == shell.owner or not tank.alive:
+		if tank.id == shell.owner or not tank.alive or shell.over_ids.has(tank.id):
 			continue
 		if Sweep.point_segment_distance(tank.pos, a, b) > tank.def.bound_radius_m:
 			continue
-		var part := "hull"
-		var fh: Dictionary = {"hit": false}
-		if tank.def.has_turret:
-			fh = Armour.face_hit(tank.turret_obb(), a, b)
-			part = "turret"
-		var order_t := 0.0     # segment fraction used for the nearest-hit ordering (hull entry for continued hits)
-		var extra := 0.0       # metres of flight past the segment point at order_t (turret behind the hull entry)
-		if fh["hit"]:
-			order_t = fh["t"]
+		var def := tank.def
+		var fh_hull := Armour.face_hit(tank.hull_obb(), a, b)
+		var touches_hull: bool = fh_hull["hit"]
+		# the part is decided along the flight line, from the hit height (ADR 0015); the turret is looked for on the
+		# line one hull diagonal past this segment, so the tick phase does not matter
+		var fh_turret: Dictionary = {"hit": false}
+		var turret_len := 0.0
+		if def.has_turret and shell.hit_height > def.hull_height_m and shell.hit_height <= def.turret_top_m():
+			var hull := tank.hull_obb()
+			turret_len = minf(seg_len + 2.0 * sqrt(hull.half_len * hull.half_len + hull.half_wid * hull.half_wid),
+					remaining)
+			fh_turret = Armour.face_hit(tank.turret_obb(), a, a + shell.dir * turret_len)
+		var turret_hit: bool = fh_turret["hit"]
+		var crosses_turret := turret_hit and (touches_hull or float(fh_turret["t"]) * turret_len <= seg_len)
+		var part := part_at(def, shell.hit_height, crosses_turret)
+		if part == "over":
+			if touches_hull:
+				overs.append({"id": tank.id, "t": fh_hull["t"]})
+			continue
+		var fh := fh_hull
+		var order_t := 0.0
+		var dist := 0.0
+		if part == "turret":
+			fh = fh_turret
+			dist = travelled0 + float(fh_turret["t"]) * turret_len
+			order_t = fh_hull["t"] if touches_hull else float(fh_turret["t"]) * turret_len / seg_len
 		else:
-			part = "hull"
-			fh = Armour.face_hit(tank.hull_obb(), a, b)
-			if fh["hit"]:
-				order_t = fh["t"]
-				if tank.def.has_turret:
-					# the segment ends before the turret box: follow the same flight line on from the hull entry
-					var cont := _turret_on_line(tank, shell, gun.max_range_m, fh["point"], travelled0 + order_t * seg_len)
-					if cont["hit"]:
-						part = "turret"
-						fh = cont["fh"]
-						extra = cont["extra"]
-		if fh["hit"] and order_t < best_t:
+			if not touches_hull:
+				continue
+			order_t = fh_hull["t"]
+			dist = travelled0 + order_t * seg_len
+		if order_t < best_t:
 			best_t = order_t
 			best_kind = "tank"
 			best_tank = tank.id
 			best_part = part
 			best_face = fh
-			best_extra = extra
+			best_dist = dist
 	var t_exit := Sweep.rect_exit(a, b, state.map.bounds_min, state.map.bounds_max)
 	if t_exit >= 0.0 and t_exit < best_t:
 		best_t = t_exit
 		best_kind = "bounds"
 
+	for o in overs:
+		if float(o["t"]) < best_t:
+			shell.over_ids.append(int(o["id"]))
 	match best_kind:
 		"obstacle":
 			return _expire_result(shell, "obstacle", best_id, a + shell.dir * (seg_len * best_t))
@@ -155,7 +171,7 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 				if not cover.is_empty():
 					return _expire_result(shell, "low_cover", cover["id"], cover["point"])
 			return {"kind": "hit", "shell": shell, "target": best_tank, "part": best_part, "fh": best_face,
-				"distance": travelled0 + best_t * seg_len + best_extra}
+				"distance": best_dist}
 	# nothing hit this tick: remember where the path last left a low obstacle
 	for lw in low_hits:
 		if lw["t_out"] < 1.0:
@@ -171,22 +187,16 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 	return {}
 
 
-## Turret behind the hull entry: when a tick segment enters [param tank]'s hull box but ends before the turret box,
-## the flight line still crosses the turret, so it is a turret hit. Tests the line from the hull entry point
-## [param entry] (shell flight distance [param entry_d]) for one hull diagonal, but not past the gun's max range.
-## Returns `{hit: false}` or `{hit: true, fh, extra}` (`fh` = turret [method Armour.face_hit] along the line, `extra`
-## = metres from the hull entry to the turret entry). Obstacles between hull entry and turret are ignored.
-static func _turret_on_line(tank: TankState, shell: ShellState, max_range: float, entry: Vector2,
-		entry_d: float) -> Dictionary:
-	var hull := tank.hull_obb()
-	var len_m := minf(2.0 * sqrt(hull.half_len * hull.half_len + hull.half_wid * hull.half_wid),
-			maxf(max_range - entry_d, 0.0))
-	if len_m <= 0.0:
-		return {"hit": false}
-	var fh := Armour.face_hit(tank.turret_obb(), entry, entry + shell.dir * len_m)
-	if not fh["hit"]:
-		return {"hit": false}
-	return {"hit": true, "fh": fh, "extra": float(fh["t"]) * len_m}
+## The part of [param def] a shell at [param height] hits where its flight line crosses the tank (ADR 0015):
+## `hull` at or below the hull height (a casemate's superstructure counts as hull), `turret` above it when the line
+## crosses the turret box ([param crosses_turret]) and the height is at most the turret top, else `over`: the shell
+## passes above the tank and flies on.
+static func part_at(def: TankDef, height: float, crosses_turret: bool) -> String:
+	if height <= def.hull_height_m:
+		return "hull"
+	if def.has_turret and crosses_turret and height <= def.turret_top_m():
+		return "turret"
+	return "over"
 
 
 static func _expire_result(shell: ShellState, reason: String, obstacle: String, point: Vector2) -> Dictionary:
@@ -219,6 +229,7 @@ static func _expire(shell: ShellState, state: MatchState, events: Array[SimEvent
 		point: Vector2) -> void:
 	events.append(SimEvent.new(state.tick, &"shell_expired", {
 		"shell": shell.id, "owner": shell.owner, "reason": reason, "obstacle": obstacle, "point": SimEvent.vec(point),
+		"hit_height": shell.hit_height, "over": shell.over_ids.size(),
 	}))
 
 
@@ -241,6 +252,7 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 		"impact_deg": rad_to_deg(fh["h"]), "theta_deg": rad_to_deg(res["theta"]),
 		"effective_mm": res["effective_mm"], "pen": pen, "distance": r["distance"], "r": res["r"],
 		"result": res["result"], "damage": damage, "hp": target.hp, "point": SimEvent.vec(fh["point"]),
+		"hit_height": shell.hit_height, "over": shell.over_ids.size(),
 	}))
 	if not was_alive or target.hp > 0:
 		return null
