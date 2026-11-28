@@ -16,7 +16,7 @@ LAN later. Greybox first; stylised low-poly ("not too low") art later. [GDD](GDD
 | Design | GDD, 13 ADRs, 7 specs written (Phase 1 specs ready to build) | `design/` |
 | Agent setup | 8 agents + gpt twins adapted from hotf, `opencode.json` (MCP servers shared with hotf) | `.opencode/agents/`, `opencode.json` |
 | Godot project | Godot 4.7 Forward+, GUT 9.7.1; main scene = greybox duel `game/duel/duel.tscn` vs still target or duel bot (camera, controls A/B, HUD, hit feedback, armour outline, audio; [controls_camera as built](specs/controls_camera.md#as-built)); feel numbers in `data/view/` | `project.godot`, `game/`, `data/view/`, `addons/gut/` |
-| Tools | validate_data, test, check_doc_links, worktree, shot, play, godot, sync_agent_twins; `batch.sh duel` (bot vs bot headless, metrics, [ai_and_balance as built](specs/ai_and_balance.md#as-built)) | `tools/` |
+| Tools | validate_data, test, check_doc_links, worktree, shot, play (David's launcher: fullscreen, sound, log `out/play.log`; **Steam launcher ready**: desktop entry "Panzer Lanes (dev)" for Steam Remote Play, 2026-11-29), godot, sync_agent_twins; `batch.sh duel` (bot vs bot headless, metrics, [ai_and_balance as built](specs/ai_and_balance.md#as-built)) | `tools/` |
 | Sim, game, data | `DataDB` loader + validator (45 tests), `data/rules/sim.json` + `armour.json` (estimated); tanks Pz IV H, M4A1 (75), Tiger I + their 3 guns ([tank_combat as built](specs/tank_combat.md#as-built)); deterministic combat sim (tick loop, movement, collision, turret, gun, shells, armour; ~8000 ticks/s headless) + `duel_arena` greybox map ([architecture as built](specs/architecture.md#sim-core-roadmap-11-13)); duel bot `sim/ai/` with easy / normal / hard in `data/ai/difficulty.json` ([ai_and_balance as built](specs/ai_and_balance.md#as-built)); 266 tests | `sim/`, `data/`, `tests/` |
 | Assets | First credited greybox duel audio set ready to wire in the duel view; Poly Haven textures deferred to Phase 4 | [Audio cue list](../assets/audio/README.md), [credits](../CREDITS.md) |
 
@@ -36,6 +36,6 @@ Shared contracts written first: data schemas ([data/README](../data/README.md#sc
 
 ## Waiting on David
 
-- Play target practice: `tools/play.sh` ([APPROVALS](APPROVALS.md) A2).
+- Play target practice: `tools/play.sh`, or from Steam: Games -> Add a Non-Steam Game -> "Panzer Lanes (dev)" ([APPROVALS](APPROVALS.md) A2).
 
 - Asymmetry model (decide after Phase 2): [QUESTIONS](QUESTIONS.md).

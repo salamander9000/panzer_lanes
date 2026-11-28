@@ -81,7 +81,7 @@ tools/validate_data.sh tests/fixtures/data_valid   # validate another data dir
 tools/worktree.sh done <task> --discard  # abandon a task (removes worktree + branch even if unmerged)
 tools/batch.sh duel|match [options]      # headless AI-vs-AI batches (skeleton: exits 2 until roadmap 1.7)
 tools/shot.sh [res://scene.tscn] [frames] [out.png]   # render on Xvfb :99 (default main scene, 30 frames, /tmp/opencode/pl-shot.png), then look at the PNG
-tools/play.sh [res://scene.tscn]   # David plays on the real desktop (X11), default the main scene
+tools/play.sh [--windowed] [godot args]   # David plays: real desktop (X11), fullscreen, sound, log out/play.log; Steam entry "Panzer Lanes (dev)"
 tools/sync_agent_twins.sh       # regenerate .opencode/agents/gpt-*.md
 godot --headless --path . --import    # refresh import cache / class list after adding files
 ```
