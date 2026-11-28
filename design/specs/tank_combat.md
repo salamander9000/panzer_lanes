@@ -146,3 +146,10 @@ Head-on medium duel at 100 m, every shot hitting: Pz IV kills an M4 in 6 hits (~
 (~28 s): inside the 15-40 s target; the Pz IV has the better gun, the M4 the better mobility and turret. At 200 m the
 M4 needs ~15 hits (~49 s). The Tiger kills either medium in 4 hits (~18 s); an M4 must flank it (front at 100 m
 ~27 hits).
+
+Architect decisions (2026-11-28):
+
+- The M4 must flank the Tiger: intended.
+- The M4's weak result at 200 m is accepted (max range).
+- The Pz IV vs M4 head-on asymmetry (6 vs 9 hits) and the M4-flanking-Tiger outcome are left to the first bot
+  batches ([roadmap 1.7](../ROADMAP.md)); no change now.
