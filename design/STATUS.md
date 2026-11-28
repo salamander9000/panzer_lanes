@@ -15,15 +15,15 @@ LAN later. Greybox first; stylised low-poly ("not too low") art later. [GDD](GDD
 |------|-------|-------|
 | Design | GDD, 13 ADRs, 7 specs written (Phase 1 specs ready to build) | `design/` |
 | Agent setup | 8 agents + gpt twins adapted from hotf, `opencode.json` (MCP servers shared with hotf) | `.opencode/agents/`, `opencode.json` |
-| Godot project | not created yet | - |
-| Tools | `tools/godot.sh`, `tools/sync_agent_twins.sh`, `tools/check_doc_links.sh`; the rest is Phase 0 | `tools/` |
-| Sim, game, data | nothing yet | - |
+| Godot project | Godot 4.7 Forward+, GUT 9.7.1, placeholder boot scene, folders per architecture | `project.godot`, `game/boot/`, `addons/gut/` |
+| Tools | validate_data, test, check_doc_links, worktree, shot, play, godot, sync_agent_twins; `batch.sh` skeleton (1.7) | `tools/` |
+| Sim, game, data | `DataDB` loader + validator (45 tests), `data/rules/sim.json` + `armour.json` (estimated); no tanks/guns/maps yet | `sim/data/`, `data/rules/`, `tests/` |
 
 ## In progress
 
 Plan (David, 2026-11-28; all Claude agents except audio on GPT):
 
-1. Wave 1, in parallel: `setup` (0.2-0.4) and `tank-data` (1.4, commits after `setup` lands).
+1. Wave 1, in parallel: `setup` (0.2-0.4, **done** 2026-11-28) and `tank-data` (1.4, commits after `setup` lands).
 2. Wave 2: `sim-core` (1.1-1.3), Full verification.
 3. Wave 3: `duel-view` (1.5) with a stationary target tank -> **David plays target practice**; `audio` (0.5, GPT)
    alongside.

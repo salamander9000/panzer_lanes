@@ -1,0 +1,13 @@
+{
+  "id": "sim",
+  "source": "estimated",
+  "note": "Phase 1 starting values, all tuned by feel; see design/specs/architecture.md and data/README.md (rules/sim.json).",
+  "tick_hz": 30,
+  "collision": {
+    "speed_keep_mult": 0.3,
+    "tank_speed_keep_mult": 0.5,
+    "mass_push_share": {"light": 1.0, "medium": 0.6, "heavy": 0.3}
+  },
+  "reverse_steer_inverted_default": false,
+  "wreck_lifetime_s": 30
+}

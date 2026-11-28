@@ -123,4 +123,33 @@ this; just don't let `game/` mutate state.
 
 ## As built
 
-(filled in by the implementing orchestrator)
+### Project and tools (setup, 2026-11-28)
+
+- `project.godot`: "Panzer Lanes", Forward+, main scene `res://game/boot/boot.tscn` (placeholder: camera, sun,
+  ground plane, "Panzer Lanes" label; replaced by the duel scene later). GUT 9.7.1 vendored in `addons/gut/`,
+  `.gutconfig.json` scans `res://tests/unit` and `res://tests/sim`.
+- Tools as listed in [AGENTS.md](../../AGENTS.md#commands). `validate_data.sh [data_dir]` (default `res://data`)
+  runs `tools/validate_data.gd`, which only calls `DataDB` and exits 1 on any error. `worktree.sh` uses
+  `PL_WORKTREES` (default `/data/worktrees`), copies the main checkout's `.godot`; `done` refuses dirty or unmerged
+  task branches unless `--discard`. `shot.sh` renders on Xvfb `:99` via `godot.sh` with the movie writer (output is
+  the project window size, 1920x1080, `--resolution` is ignored). `play.sh` re-imports first unless
+  `PL_SKIP_IMPORT=1`. `batch.sh` parses the options of [ai_and_balance](ai_and_balance.md#batch-tool), then exits 2
+  ("not implemented yet", roadmap 1.7).
+
+### DataDB (`sim/data/data_db.gd`)
+
+- `load_dir(path) -> PackedStringArray`: replaces any earlier load; empty = valid. `errors()`, `file_count()`.
+- Accessors `tank(id)`, `gun(id)`, `map(id)`, `rules(name)`, `ai(name)`; `has_tank/has_gun/has_map/has_rules`;
+  unknown id -> empty `Dictionary`. Listings `tank_ids(side := "")`, `gun_ids()`, `map_ids()`, `rule_names()`,
+  `ai_names()`, all sorted. Directory entries are read in sorted order.
+- Returned dictionaries are the stored ones, **recursively read-only** (`duplicate(true)` to change one). Degrees
+  stay degrees; the sim converts when it builds typed defs.
+- Files with problems are still stored so all errors show at once; contents are only trustworthy when the error
+  list is empty. Error format: `<path relative to the data dir>: <key path>: <problem>`, e.g.
+  `tanks/germany/pz4h.json: mobility.turn_dps: missing required key`.
+- Missing or empty `tanks/`, `guns/`, `maps/`, `ai/` are valid; `rules/sim.json` and `rules/armour.json` are
+  required. Other `rules/*.json` and `ai/*.json` are stored by name, checked only for `id` and `source`.
+- "int" = a JSON number with no fractional part. Extra checks beyond the schema table are listed in
+  [data/README](../../data/README.md#validator-checks).
+- Tests: `tests/unit/test_data_db.gd` copies `tests/fixtures/data_valid/` (kept out of the import scan by a
+  `.gdignore`) to `user://` and breaks one file per test.

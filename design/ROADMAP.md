@@ -8,9 +8,9 @@ Specs: [specs/README.md](specs/README.md).
 | # | Item | State |
 |---|------|-------|
 | 0.1 | Docs, ADRs, specs, agent config (this commit) | done |
-| 0.2 | Godot 4.7 project (`project.godot`, Forward+), folders per [architecture](specs/architecture.md#folders), GUT vendored in `addons/gut/` (copy from `/data/hotf/addons/gut/`) | todo |
-| 0.3 | Tools: `validate_data.sh` (+ `.gd`), `test.sh`, `worktree.sh` (`pl-` prefix, `/data/worktrees`), `shot.sh`, `play.sh`, `batch.sh` skeleton; adapt from hotf's | todo |
-| 0.4 | `DataDB` loading `data/` with validation of required keys; first rules files | todo |
+| 0.2 | Godot 4.7 project (`project.godot`, Forward+), folders per [architecture](specs/architecture.md#folders), GUT vendored in `addons/gut/` (copy from `/data/hotf/addons/gut/`) | done |
+| 0.3 | Tools: `validate_data.sh` (+ `.gd`), `test.sh`, `worktree.sh` (`pl-` prefix, `/data/worktrees`), `shot.sh`, `play.sh`, `batch.sh` skeleton; adapt from hotf's | done |
+| 0.4 | `DataDB` loading `data/` with validation of required keys; first rules files | done |
 | 0.5 | Copy worthwhile CC0 / CC BY sounds (gun, impact, explosion) and Poly Haven textures from hotf with credits | todo |
 
 ## Phase 1: greybox tank duel vs AI

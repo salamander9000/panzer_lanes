@@ -1,0 +1,18 @@
+{
+  "id": "test_arena",
+  "name": "Test arena",
+  "bounds": {"min": [-50, -50], "max": [50, 50]},
+  "obstacles": [
+    {"id": "house_1", "kind": "box", "height": "high", "center": [0, 0], "size": [10, 8], "heading_deg": 15},
+    {"id": "wall_1", "kind": "box", "height": "low", "center": [20, 5], "size": [8, 1]},
+    {"id": "rock_1", "kind": "poly", "height": "high", "points": [[-20, -20], [-16, -20], [-14, -16], [-20, -15]]}
+  ],
+  "starts": {
+    "headon": [
+      {"team": 0, "pos": [0, 40], "heading_deg": 0},
+      {"team": 1, "pos": [0, -40], "heading_deg": 180}
+    ]
+  },
+  "source": "estimated",
+  "note": "Test fixture, not game data."
+}

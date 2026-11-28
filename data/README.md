@@ -18,7 +18,7 @@ All numbers of the game live here as JSON, loaded by `sim/data/data_db.gd` (`Dat
 
 ## Rules
 
-- Units: metres, seconds, m/s, degrees (converted to radians on load), mm for armour and penetration.
+- Units: metres, seconds, m/s, degrees (the sim converts to radians when it builds typed defs; `DataDB` keeps degrees), mm for armour and penetration.
 - Every file (or entry) has `"source"`: `"historical"` (with `refs`), `"estimated"`, `"game"` (tuned for fun), or
   lists the estimated keys under `"estimated": [...]`.
 - **History next to game values**: where a game value differs from history, keep the real one under `historical`:
@@ -105,6 +105,15 @@ Keys of [tank_combat "Damage"](../design/specs/tank_combat.md#damage), all req: 
 | `name`, `bounds` (req) | str, `{"min": [x, z], "max": [x, z]}` | playable area; edges block tanks, shells leaving it vanish |
 | `obstacles` (req) | array | `{"id", "kind": "box", "height": "low"/"high", "center": [x, z], "size": [w, d], "heading_deg"}` or `{"id", "kind": "poly", "height", "points": [[x, z], ...]}` (convex, clockwise) |
 | `starts` (req) | object | scenario name (`headon`, `flank`, ...) -> array of `{"team": 0/1, "pos": [x, z], "heading_deg"}`, one per seat |
+
+### Validator checks
+
+Beyond required keys and types, `DataDB` also fails on: `nation` not fitting `side` (germany only on germany);
+files in an unknown `tanks/<side>/` folder or loose in `tanks/`; duplicate ids; non-positive speeds, masses, hp,
+sizes, reload, damage, pen values (`roof_mm`, dispersion and `pivot_offset_m` may be 0, the latter negative);
+`rules/armour.json` multipliers outside 0..1; `pen_mm` keys not strictly ascending **in file order** or the first
+not `"0"`; map `bounds.min` not below `max`, duplicate obstacle ids, non-convex polygons, `team` not 0/1, empty
+`starts`. `source` must be a non-empty string. Polygon winding is not checked yet.
 
 ### `ai/difficulty.json`
 

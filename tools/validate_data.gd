@@ -1,0 +1,20 @@
+extends SceneTree
+## Validates the game data with DataDB (the only validator). Run: tools/validate_data.sh [data_dir]
+## Prints every problem, then a summary; exit code 1 on problems, 0 when clean.
+
+
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	var dir := args[0] if args.size() > 0 else "res://data"
+	var db := DataDB.new()
+	var errors := db.load_dir(dir)
+	for e in errors:
+		printerr("PROBLEM: " + e)
+	if errors.is_empty():
+		print("data OK (%d files: %d rules, %d tanks, %d guns, %d maps, %d ai) in %s" % [
+			db.file_count(), db.rule_names().size(), db.tank_ids().size(), db.gun_ids().size(),
+			db.map_ids().size(), db.ai_names().size(), dir])
+		quit(0)
+	else:
+		printerr("data INVALID: %d problem(s) in %s (%d files read)" % [errors.size(), dir, db.file_count()])
+		quit(1)

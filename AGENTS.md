@@ -44,8 +44,7 @@ some CC0 / CC BY assets, not its code.
 
 - `sim/` deterministic: same data + seed + command stream => identical event log and state hash. Add a test for every rule.
 - No tank, gun or rule numbers in code; put them in `data/` with honest `source` / `estimated` fields.
-- Run `tools/validate_data.sh`, `tools/test.sh` and `tools/check_doc_links.sh` before every commit (once they exist,
-  Phase 0); verify at the level the brief names, Smoke by default.
+- Run `tools/validate_data.sh`, `tools/test.sh` and `tools/check_doc_links.sh` before every commit ; verify at the level the brief names, Smoke by default.
 - Every task in its own worktree (`tools/worktree.sh new <task>` -> `/data/worktrees/pl-<task>/`); only the
   architect's small doc-only commits happen in `/data/panzer_lanes`. `/tmp` is RAM: small short-lived files only.
 - **Docs change in the same commit as the code** (spec, GDD, ROADMAP, STATUS, APPROVALS). Decisions -> ADR.
@@ -70,7 +69,7 @@ The main session (Opus) is the **architect**: owns GDD / ROADMAP / ADRs / specs,
 commits. `gpt-*` twins only when explicitly asked. The architect never calls the godot / blender / imagegen /
 playwright MCPs itself (their images belong in subagents). Details: [WORKFLOW](design/process/WORKFLOW.md#team).
 
-## Commands (Phase 0 creates the scripts)
+## Commands
 
 ```bash
 tools/validate_data.sh          # after every data change; exit 1 on problems
@@ -78,9 +77,11 @@ tools/test.sh                   # all GUT tests, headless
 tools/test.sh -gselect=test_armour
 tools/check_doc_links.sh        # relative Markdown links resolve
 tools/worktree.sh new|done|list <task>   # git worktree per task in /data/worktrees/pl-<task>/
-tools/batch.sh duel|match [options]      # headless AI-vs-AI batches (balance tool)
-tools/shot.sh [res://scene.tscn] [frames] [out.png]   # render off-screen, then look at the PNG
-tools/play.sh                   # David plays on the real desktop (X11)
+tools/validate_data.sh tests/fixtures/data_valid   # validate another data dir
+tools/worktree.sh done <task> --discard  # abandon a task (removes worktree + branch even if unmerged)
+tools/batch.sh duel|match [options]      # headless AI-vs-AI batches (skeleton: exits 2 until roadmap 1.7)
+tools/shot.sh [res://scene.tscn] [frames] [out.png]   # render on Xvfb :99 (default main scene, 30 frames, /tmp/opencode/pl-shot.png), then look at the PNG
+tools/play.sh [res://scene.tscn]   # David plays on the real desktop (X11), default the main scene
 tools/sync_agent_twins.sh       # regenerate .opencode/agents/gpt-*.md
 godot --headless --path . --import    # refresh import cache / class list after adding files
 ```
