@@ -1,0 +1,128 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "anthropic/claude-opus-5-5",
+  "small_model": "anthropic/claude-sonnet-5-5",
+  "permissions": [
+    {
+      "action": "external_directory",
+      "resource": "/data/worktrees/*",
+      "effect": "allow"
+    }
+  ],
+  "worktree": {
+    "directory": "/data/worktrees"
+  },
+  "agents": {
+    "explore": {
+      "model": "anthropic/claude-sonnet-5-5",
+      "permissions": [
+        {
+          "action": "godot_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "blender_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "imagegen_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "playwright_*",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
+    },
+    "general": {
+      "model": "anthropic/claude-sonnet-5-5",
+      "permissions": [
+        {
+          "action": "godot_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "blender_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "imagegen_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "playwright_*",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
+    }
+  },
+  "mcp": {
+    "servers": {
+      "godot": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "godot-mcp-runtime@4"
+        ],
+        "environment": {
+          "GODOT_PATH": "/data/panzer_lanes/tools/godot.sh",
+          "DISPLAY": ":99"
+        }
+      },
+      "blender": {
+        "type": "local",
+        "command": [
+          "/data/hotf/tools/blender/mcp_proxy.py"
+        ],
+        "environment": {
+          "UV_CACHE_DIR": "/data/art/tools/uv-cache",
+          "UV_PYTHON_INSTALL_DIR": "/data/art/tools/uv-python",
+          "DISABLE_TELEMETRY": "true"
+        }
+      },
+      "playwright": {
+        "type": "local",
+        "command": [
+          "/data/art/playwright/node_modules/.bin/playwright-mcp",
+          "--headless",
+          "--browser",
+          "chromium",
+          "--isolated",
+          "--output-dir",
+          "/tmp/opencode/playwright",
+          "--viewport-size",
+          "1600,1000"
+        ],
+        "environment": {
+          "PLAYWRIGHT_BROWSERS_PATH": "/data/art/playwright/browsers"
+        }
+      },
+      "imagegen": {
+        "type": "local",
+        "command": [
+          "/home/dutesil/.local/bin/uv",
+          "run",
+          "--script",
+          "/data/hotf/tools/imagegen_mcp/server.py"
+        ],
+        "environment": {
+          "UV_CACHE_DIR": "/data/art/tools/uv-cache",
+          "UV_PYTHON_INSTALL_DIR": "/data/art/tools/uv-python",
+          "IMAGEGEN_IDLE_MINUTES": "15"
+        }
+      }
+    }
+  },
+  "experimental": {
+    "subagent_depth": 2
+  }
+}

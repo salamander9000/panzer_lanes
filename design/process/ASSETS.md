@@ -1,0 +1,45 @@
+# Assets and media
+
+Where art, sound, renders, screenshots and scratch go, and the licence rules. Style: [art_style](../specs/art_style.md).
+
+## Licence rules (the repo is public)
+
+- Only **our own work**, **CC0** or **CC BY** (with attribution) goes into git. Every third-party file gets a row in
+  [CREDITS.md](../../CREDITS.md) in the same commit (original link, author, licence, what we changed).
+- Never commit anything from `/data/art/archive/` (e.g. hotf's WW2 audio archive: unlicensed, local listening only),
+  Mixamo raw files, ripped game assets, or anything without a clear licence.
+- From hotf we may copy its CC0 / CC BY files (Poly Haven textures, freesound CC0 / CC BY sounds) with their credit
+  lines from `/data/hotf/CREDITS.md`. Not its Sketchfab tank models (different style).
+
+## Where things go
+
+| What | Where | In git |
+|------|-------|--------|
+| Build scripts (tank builder, prop builders, texture bakers) | `assets/source/<category>/` | yes |
+| Tank specs for the builder | `assets/source/tanks/specs/` (or `data/tanks/` `model` block) | yes |
+| Final models | `assets/models/<category>/<id>.glb` | yes (LFS) |
+| Textures, palette | `assets/textures/` | yes (LFS) |
+| Sounds | `assets/audio/<category>/` | yes (LFS) |
+| Renders for one model's approval | `design/models/<id>/` + `README.md` | yes (LFS) |
+| Dated evidence for a feature or look (screens, short videos) | `design/reviews/YYYY-MM-DD_<topic>/` + `README.md` | yes (LFS), keep small |
+| Concepts, mockups | `design/concepts/<topic>/` | yes (LFS) |
+| Raw downloads | `/data/art/cache/<source>/<id>/` | no |
+| Scratch, big intermediate files, .blend work files | `/data/art/work/panzer_lanes/<topic>/` | no |
+| Batch output | `out/` (git-ignored) | no |
+| Temporary screenshots | `/tmp/opencode/<topic>/` (RAM; few small files, delete after) | no |
+
+## Review folder README header
+
+```
+# <id or topic>
+- Date: YYYY-MM-DD
+- Made by: <agent> for <task>
+- What: <one line>
+- Source / licence: <own work | link + licence>
+- Status: pending David | approved (APPROVALS row) | rejected
+```
+
+## Tools
+
+Blender, imagegen (local SDXL on the 1080 Ti), Playwright and the Godot MCP are shared with hotf; how they start and
+the GPU etiquette (no generation while David plays, stop tools when done): `/data/hotf/tools/ART_TOOLS.md`.

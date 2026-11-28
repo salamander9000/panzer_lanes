@@ -1,0 +1,85 @@
+# Roadmap
+
+Phases end with David playing; the exit is **fun**, not finished. Item states: `todo`, `doing`, `done`, `parked`.
+Specs: [specs/README.md](specs/README.md).
+
+## Phase 0: setup (current)
+
+| # | Item | State |
+|---|------|-------|
+| 0.1 | Docs, ADRs, specs, agent config (this commit) | done |
+| 0.2 | Godot 4.7 project (`project.godot`, Forward+), folders per [architecture](specs/architecture.md#folders), GUT vendored in `addons/gut/` (copy from `/data/hotf/addons/gut/`) | todo |
+| 0.3 | Tools: `validate_data.sh` (+ `.gd`), `test.sh`, `worktree.sh` (`pl-` prefix, `/data/worktrees`), `shot.sh`, `play.sh`, `batch.sh` skeleton; adapt from hotf's | todo |
+| 0.4 | `DataDB` loading `data/` with validation of required keys; first rules files | todo |
+| 0.5 | Copy worthwhile CC0 / CC BY sounds (gun, impact, explosion) and Poly Haven textures from hotf with credits | todo |
+
+## Phase 1: greybox tank duel vs AI
+
+Spec: [tank_combat](specs/tank_combat.md), [controls_camera](specs/controls_camera.md), [ai_and_balance](specs/ai_and_balance.md).
+
+| # | Item | State |
+|---|------|-------|
+| 1.1 | Sim core: tick loop, commands, events, state hash, determinism test | todo |
+| 1.2 | Tank movement + collision, turret, gun, shells, hull/turret hits | todo |
+| 1.3 | Armour faces, effective armour, damage curve, ricochet, events | todo |
+| 1.4 | Data: Pz IV H and M4 (75) (historian: armour per face + slopes, gun pen tables; game values), Tiger I optional | todo |
+| 1.5 | Duel arena (data map), greybox view, camera, controls (scheme A + test scheme B), HUD, hit feedback, armour outline | todo |
+| 1.6 | Duel bot (engage / angle / flank / cover / retreat), difficulty levels | todo |
+| 1.7 | `tools/batch.sh duel` with metrics; first 200-run batch | todo |
+| 1.8 | Camera test: third person once; David picks control scheme | todo |
+
+**Exit**: David vs bot is fun with boxes; angling visibly matters; driving "down the screen" isn't confusing.
+
+## Phase 2: mini-MOBA vs AI
+
+Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance.md#match-brain-phase-2-3-draft).
+
+| # | Item | State |
+|---|------|-------|
+| 2.1 | Match map: lane + flank route, depots, HQs with defences (greybox) | todo |
+| 2.2 | Waves (armoured car, half-track, towed AT gun) with a simple brain | todo |
+| 2.3 | Gold, bounty, assists, depot income, respawn | todo |
+| 2.4 | Shop: tier up, modules, 4 inventory slots, first items (smoke, repair kit, binoculars) | todo |
+| 2.5 | 2 roles (medium, TD) x 2 tiers per side (data) | todo |
+| 2.6 | Match bots (lanes, shop builds, depots), 2v2 / 3v3 | todo |
+| 2.7 | `tools/batch.sh match`; balance pass | todo |
+| 2.8 | Decide the asymmetry model ([ADR 0009](decisions/0009-sides-allies-vs-germany.md)) | todo |
+
+**Exit**: a 15-20 min match vs bots that David wants to replay.
+
+## Phase 3: roles, tiers, call-ins
+
+| # | Item | State |
+|---|------|-------|
+| 3.1 | All 4 roles x 3 tiers per side, modules per tank, item list | todo |
+| 3.2 | Spotting (and whether fog is in) | todo |
+| 3.3 | Call-ins: artillery, airstrike, AT-plane overwatch; roof armour; AA item ([spec](specs/call_ins.md)) | todo |
+| 3.4 | Bots use builds and call-ins; balance batches per role and side | todo |
+
+**Exit**: every role has a reason to be picked; no side above 55-60 % in bot batches.
+
+## Phase 4: art pass
+
+| # | Item | State |
+|---|------|-------|
+| 4.1 | Tank builder (spec -> glb) and the first 2 finished tanks; David approves the quality bar | todo |
+| 4.2 | All tanks, wave vehicles, planes from the builder | todo |
+| 4.3 | Terrain, houses, walls, hedges, trees in the same style | todo |
+| 4.4 | Effects, lighting, grading, sound pass | todo |
+
+**Exit**: screenshots that look intentional; every model from one pipeline.
+
+## Phase 5: LAN
+
+| # | Item | State |
+|---|------|-------|
+| 5.1 | Host-authoritative ENet: commands up, snapshots down, local prediction for own tank | todo |
+| 5.2 | LAN lobby (host / join), teams, bots fill seats | todo |
+| 5.3 | LAN test 2 PCs, 2v2 + bots | todo |
+
+**Exit**: a LAN game without rubber-banding; then a LAN party.
+
+## Later / ideas
+
+Longer matches (~40 min, 4-5 tiers), support role (artillery SPGs, flak), more maps (Italy, east, Normandy), track
+hits, more call-ins, ranked bots. Inbox: [IDEAS.md](IDEAS.md).

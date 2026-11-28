@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Regenerates the GPT twins .opencode/agents/gpt-<name>.md from the Claude originals <name>.md.
+# Edit the original, then run this. Idempotent. Differences a twin gets:
+#   - model: openai/gpt-6.2-sol
+#   - description prefixed with "GPT twin of `<name>` (...): use ONLY when ... Same job as `<name>`: "
+#     (a leading "Opus " in the original description is dropped)
+#   - "the main Opus session" / "The primary agent (Opus)" lose the model name
+#   - orchestrator: delegates to the gpt- twins instead of the Claude agents
+# Usage: tools/sync_agent_twins.sh [name ...]   (default: every non-gpt agent file)
+set -euo pipefail
+cd "$(dirname "$0")/../.opencode/agents"
+
+GPT_MODEL="openai/gpt-6.2-sol"
+
+if [ "$#" -gt 0 ]; then
+	names=("$@")
+else
+	names=()
+	for f in *.md; do
+		case "$f" in gpt-*) continue ;; esac
+		names+=("${f%.md}")
+	done
+fi
+
+for name in "${names[@]}"; do
+	src="$name.md"
+	dst="gpt-$name.md"
+	[ -f "$src" ] || { echo "missing $src" >&2; exit 1; }
+	NAME="$name" GPT_MODEL="$GPT_MODEL" python3 - "$src" "$dst" <<'PY'
+import os, re, sys
+src, dst = sys.argv[1], sys.argv[2]
+name, model = os.environ["NAME"], os.environ["GPT_MODEL"]
+text = open(src, encoding="utf-8").read()
+m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+if not m:
+	sys.exit(f"{src}: no frontmatter")
+front, body = m.group(1), text[m.end():]
+
+def fix_front(line: str) -> str:
+	if line.startswith("model:"):
+		return f"model: {model}"
+	if line.startswith("description:"):
+		desc = line[len("description:"):].strip()
+		desc = re.sub(r"^Opus ", "", desc)
+		return ("description: GPT twin of `%s` (%s, for saving Claude tokens): use ONLY when the brief explicitly "
+			"asks for the GPT/cheap variant, otherwise use `%s`. Same job as `%s`: %s" % (name, model, name, name, desc))
+	return line
+
+front = "\n".join(fix_front(l) for l in front.split("\n"))
+body = body.replace("The main Opus session", "The main session")
+body = body.replace("The primary agent (Opus)", "The primary agent")
+if name == "orchestrator":
+	old = ("- Use the normal agents by default. Only use the `gpt-` twins (`gpt-coder`, `gpt-tester`, ...; same rules, "
+		"cheaper) when your brief explicitly asks for them.")
+	new = ("- You are the GPT twin: delegate to the `gpt-` twins (`gpt-coder`, `gpt-tester`, `gpt-reviewer`, "
+		"`gpt-playtester`, `gpt-historian`, `gpt-balancer`, `gpt-artist`) unless the brief says to use the Claude ones; `explore` "
+		"stays as is. The `gpt-` agents follow the same rules as their twins.")
+	if old not in body:
+		sys.exit(f"{src}: delegation line not found; update tools/sync_agent_twins.sh")
+	body = body.replace(old, new)
+out = f"---\n{front}\n---\n{body}"
+old_out = open(dst, encoding="utf-8").read() if os.path.exists(dst) else None
+if out != old_out:
+	open(dst, "w", encoding="utf-8").write(out)
+	print(f"wrote {dst}")
+else:
+	print(f"unchanged {dst}")
+PY
+done

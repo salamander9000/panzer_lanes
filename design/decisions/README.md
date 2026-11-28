@@ -1,0 +1,44 @@
+# Decisions (ADRs)
+
+One page per decision: context, what was decided, alternatives, consequences. The [GDD](../GDD.md) says *what* the
+game is; the ADRs say *why* and who decided.
+
+## Rules
+
+- David decides direction, feel, look, scope -> ADR "Decided by: David". The architect or an orchestrator decides
+  something alone that matters later -> short ADR "Decided by: architect / orchestrator"; David can overrule any.
+- File `NNNN-kebab-title.md`, next free number, one page max, in the same commit as the change it decides.
+- Never rewrite an accepted decision; write a new ADR and mark the old one `Superseded by [NNNN](...)`.
+- Update the GDD decision table and this index in the same commit.
+
+## Template
+
+```
+# NNNN. Title
+- Status: Accepted | Proposed | Superseded by [NNNN](NNNN-....md) | Rejected
+- Date: YYYY-MM-DD
+- Decided by: David | architect | orchestrator
+- Area: game | tech | art | process
+## Context
+## Decision
+## Alternatives
+## Consequences
+```
+
+## Index
+
+| ADR | Title | Status | Decided by |
+|-----|-------|--------|------------|
+| [0001](0001-godot-separate-repo.md) | Godot 4.7 + GDScript, separate repo from hotf | Accepted | David + architect |
+| [0002](0002-deterministic-command-sim.md) | Deterministic command-driven sim on a 2D plane, fixed 30 Hz tick | Accepted | architect |
+| [0003](0003-numbers-in-data-history-then-fun.md) | All numbers in data; historical baseline, tuned for fun | Accepted | David + architect |
+| [0004](0004-elevated-follow-camera.md) | Elevated follow camera, fixed north-up | Accepted | David + architect |
+| [0005](0005-tank-controls-mouse-turret.md) | Tank controls: W/S throttle, A/D turn the hull, mouse turret | Accepted | David + architect |
+| [0006](0006-armour-faces-damage-curve.md) | Armour faces from geometry, damage curve instead of a hard wall, one HP pool | Accepted | architect |
+| [0007](0007-roles-tiers-modules-inventory.md) | Roles x tiers; tier up + modules + inventory; progression resets each match | Accepted | David |
+| [0008](0008-call-ins.md) | Call-ins: artillery, airstrike, AT-plane overwatch | Accepted | David |
+| [0009](0009-sides-allies-vs-germany.md) | Allies (US, UK, USSR) vs Germany, late war; asymmetry model open | Accepted (asymmetry model open) | David |
+| [0010](0010-stylised-low-poly-own-builder.md) | Stylised low-poly (not too low) from our own Blender builder; no humans | Accepted | David + architect |
+| [0011](0011-vs-ai-first-lan-later.md) | Player vs AI first, AI-vs-AI batches for balance, LAN later | Accepted | David |
+| [0012](0012-match-length.md) | Match length target ~40 min | Accepted | David |
+| [0013](0013-lean-process-public-repo.md) | Lean process: worktree per task, verification levels; public repo licence rules | Accepted | architect |

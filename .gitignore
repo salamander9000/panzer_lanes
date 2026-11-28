@@ -1,0 +1,17 @@
+# Godot
+.godot/
+/android/
+*.translation
+
+# godot-mcp-runtime artifacts
+.mcp/
+
+# Builds and local output
+/build/
+/export/
+/out/
+*.tmp
+
+# Python caches
+__pycache__/
+*.blend1

@@ -1,0 +1,104 @@
+# panzer_lanes -- instructions for agents
+
+**Panzer Lanes** is an arcade WW2 **tank MOBA** David is building for fun with AI agents. WASD drives the hull, the
+mouse aims the turret, armour has front / side / rear / roof and angling matters. Few clear roles with several tiers;
+during a match you tier up your tank, buy modules and fill an inventory with items and call-ins. Lanes with AI vehicle
+waves, capturable depots, an HQ to destroy. Allies (US, UK, USSR) vs Germany, late war. First target: **David vs AI
+bots**, AI-vs-AI headless batches for balance; LAN later (a LAN party, or David with his son).
+
+Sister project: `/data/hotf` (Heroes of the Front). Separate game, separate repo; we borrow its working method and
+some CC0 / CC BY assets, not its code.
+
+## Start here
+
+1. [design/STATUS.md](design/STATUS.md): where things stand, what's in progress, what waits on David.
+2. This file: repo map, rules, commands.
+3. [design/process/WORKFLOW.md](design/process/WORKFLOW.md): how work flows, team, worktrees, who decides what;
+   before committing: [DEFINITION_OF_DONE.md](design/process/DEFINITION_OF_DONE.md).
+4. Only what your task needs: [GDD](design/GDD.md), [ADRs](design/decisions/README.md),
+   [specs](design/specs/README.md), [data/README.md](data/README.md), art and media: [ASSETS.md](design/process/ASSETS.md).
+
+## Where things are
+
+| Path | What |
+|------|------|
+| `sim/` | Game rules. **Pure, deterministic GDScript**: `RefCounted` classes only, no nodes, no rendering, no `randf()` (seeded `RandomNumberGenerator` passed in), no clock reads, fixed 30 Hz tick. Runs headless. Driven only by commands ([architecture](design/specs/architecture.md)). |
+| `sim/ai/` | Bots. They see what a player would see and send the same commands. |
+| `game/` | Godot scenes, camera, input -> commands, rendering, HUD, effects, audio. A thin layer over `sim/`; never rules. |
+| `data/` | All numbers as JSON (tanks, guns, modules, items, call-ins, rosters, waves, rules). Conventions: [data/README.md](data/README.md). |
+| `tests/` | GUT tests (`tests/unit/`, `tests/sim/`). |
+| `tools/` | Scripts: validate data, run tests, batches, screenshots, Godot launcher, worktrees, doc link check, agent twin sync. |
+| `assets/` | Art and sound (binaries in Git LFS, `.gitattributes`); every build script in `assets/source/<category>/` (the tank builder lives there). |
+| `addons/gut/` | GUT test framework (vendored, don't edit). |
+| `.opencode/agents/` | Subagent prompts. Edit the Claude original, then `tools/sync_agent_twins.sh` regenerates the `gpt-*` twins. |
+| `design/GDD.md` | The game as currently decided (decision table linking the ADRs). |
+| `design/STATUS.md`, `ROADMAP.md` | Where things stand; phases and backlog. |
+| `design/APPROVALS.md`, `QUESTIONS.md`, `IDEAS.md`, `BUGS.md` | David's sign-offs; open questions; idea inbox; known bugs. |
+| `design/decisions/` | ADRs: why each decision was taken, by whom. |
+| `design/specs/` | Feature designs: rules, contracts, data keys, tests. |
+| `design/process/` | Workflow, definition of done, brief template, assets and media. |
+| `design/models/`, `reviews/`, `concepts/` | Renders for one model; dated evidence (screens, videos); concept art. |
+| `/data/art/work/panzer_lanes/` (outside git) | Scratch for art work. Raw downloads in `/data/art/cache/`. |
+
+## Rules
+
+- `sim/` deterministic: same data + seed + command stream => identical event log and state hash. Add a test for every rule.
+- No tank, gun or rule numbers in code; put them in `data/` with honest `source` / `estimated` fields.
+- Run `tools/validate_data.sh`, `tools/test.sh` and `tools/check_doc_links.sh` before every commit (once they exist,
+  Phase 0); verify at the level the brief names, Smoke by default.
+- Every task in its own worktree (`tools/worktree.sh new <task>` -> `/data/worktrees/pl-<task>/`); only the
+  architect's small doc-only commits happen in `/data/panzer_lanes`. `/tmp` is RAM: small short-lived files only.
+- **Docs change in the same commit as the code** (spec, GDD, ROADMAP, STATUS, APPROVALS). Decisions -> ADR.
+  Each fact lives in one place; elsewhere, link to it.
+- Commit small with clear messages, explicit paths (`git -C <worktree> add <paths>`), never `git add -A` / `.`;
+  never force-push, `reset --hard` or rewrite history.
+- GDScript: static typing, tabs, `snake_case`, `class_name` for sim classes, `##` doc comments on public API.
+- **The GitHub repo is public.** Only CC0 / CC BY assets and our own work go in, with a line in `CREDITS.md`.
+  Never commit hotf's WW2 audio archive (`/data/art/archive/ww2-audio`, unlicensed) or anything from
+  `/data/art/archive/`.
+- Fun first: each phase ends with David playing it ([ROADMAP](design/ROADMAP.md)). Greybox before art.
+- David sets direction (features, phases, feel and look); agents work autonomously within it and ask only when the
+  brief is unclear in a way that matters or a choice would change how the game plays or looks
+  ([WORKFLOW](design/process/WORKFLOW.md#who-decides-what)).
+- New models: David approves renders of the first "finished" tanks before the style is rolled out ([ADR 0010](design/decisions/0010-stylised-low-poly-own-builder.md)).
+
+## Team (short)
+
+The main session (Opus) is the **architect**: owns GDD / ROADMAP / ADRs / specs, talks to David, briefs
+`orchestrator` subagents ([BRIEF_TEMPLATE](design/process/BRIEF_TEMPLATE.md)). Orchestrators delegate to `coder`,
+`tester`, `reviewer`, `playtester`, `historian`, `balancer`, `artist` and commit their own work; no other subagent
+commits. `gpt-*` twins only when explicitly asked. The architect never calls the godot / blender / imagegen /
+playwright MCPs itself (their images belong in subagents). Details: [WORKFLOW](design/process/WORKFLOW.md#team).
+
+## Commands (Phase 0 creates the scripts)
+
+```bash
+tools/validate_data.sh          # after every data change; exit 1 on problems
+tools/test.sh                   # all GUT tests, headless
+tools/test.sh -gselect=test_armour
+tools/check_doc_links.sh        # relative Markdown links resolve
+tools/worktree.sh new|done|list <task>   # git worktree per task in /data/worktrees/pl-<task>/
+tools/batch.sh duel|match [options]      # headless AI-vs-AI batches (balance tool)
+tools/shot.sh [res://scene.tscn] [frames] [out.png]   # render off-screen, then look at the PNG
+tools/play.sh                   # David plays on the real desktop (X11)
+tools/sync_agent_twins.sh       # regenerate .opencode/agents/gpt-*.md
+godot --headless --path . --import    # refresh import cache / class list after adding files
+```
+
+`godot` = Godot 4.7.2 at `/data/godot/` (on PATH). `tools/godot.sh` is the agents' launcher (Xvfb `:99`, silent audio;
+`PL_DISPLAY=desktop` for the real GPU).
+
+## Tools and MCP servers (`opencode.json`)
+
+Shared with hotf on this machine; each server is visible only to the agents that need it: `godot` for `playtester`
+and `artist`; `blender`, `imagegen`, `playwright` for `artist`. How the art tools work and GPU etiquette (no
+generation while David plays, stop tools when done): `/data/hotf/tools/ART_TOOLS.md`. Xvfb `:99` (user service
+`hotf-xvfb`) is shared with hotf: at most two Godot playtests at once across both projects.
+
+## This machine (blackbird)
+
+David's gaming PC, streamed to his laptop via Steam; its rules are in `~/blackbird/AGENTS.md`. Real desktop / real
+GPU runs (`PL_DISPLAY=desktop tools/godot.sh`, movie writer) are allowed without asking when a check needs real
+rendering: keep them short, close the window, use X11. System changes (packages, services, SSH keys) go into
+`~/blackbird/CHANGELOG.md`. Big files on `/data`, not the system disk. Git pushes use the deploy key alias
+`github-panzer-lanes` (`~/.ssh/config`).

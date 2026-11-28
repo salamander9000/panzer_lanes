@@ -1,0 +1,15 @@
+# Specs
+
+Feature designs: rules, contracts, data keys, tests. The [GDD](../GDD.md) says what the game is; a spec says how a
+feature works precisely enough to build it. Each spec has a **Status** line (`draft` / `ready` / `as built`) and an
+**As built** section that the implementing orchestrator fills in (what was simplified, what differs).
+
+| Spec | What | Status | Phase |
+|------|------|--------|-------|
+| [architecture.md](architecture.md) | sim/game split, tick, commands, state, events, folders, LAN later | ready | 0-1 |
+| [tank_combat.md](tank_combat.md) | movement, turret, shells, hit faces, armour, damage curve, feedback | ready | 1 |
+| [controls_camera.md](controls_camera.md) | input mapping, camera, HUD for the duel | ready | 1 |
+| [ai_and_balance.md](ai_and_balance.md) | bot brain levels, batch tool, metrics, scenarios | ready (duel), draft (match) | 1-3 |
+| [progression.md](progression.md) | roles, tiers, gold, bounty, shop, modules, items, waves, depots, HQ | draft | 2-3 |
+| [call_ins.md](call_ins.md) | artillery, airstrike, AT-plane overwatch, AA, spotting | draft | 3 |
+| [art_style.md](art_style.md) | look, tank builder spec format, effects, quality bar | draft | 4 |

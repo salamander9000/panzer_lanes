@@ -1,0 +1,106 @@
+# Game design document
+
+The game as currently decided. Why each decision was taken: the [ADRs](decisions/README.md). How a feature works
+in detail: the [specs](specs/README.md). Numbers live in `data/`, never here.
+
+## Pitch
+
+**Panzer Lanes** is an arcade WW2 tank MOBA. You drive one tank, WASD for the hull and the mouse for the turret,
+and every shot is a real shell that can penetrate, chip or bounce depending on where and at what angle it hits.
+With a small team (2-4 per side, bots fill the seats) you push lanes behind AI vehicle waves, capture depots and
+destroy the enemy HQ. During the match you earn gold, tier up your tank within its role, buy modules for it and fill
+an inventory with items and call-ins. Easy to learn, with angling, flanking and teamwork as the depth.
+
+Inspiration: *Battle Tanks* (Warcraft III custom map: 5v5 lanes, buy weapons and bigger tanks, control points),
+*World of Tanks* (armour angling), *Battlerite* (WASD + mouse aim from above). Closest existing game: *Steel Swarm:
+APOCALYPSE* (sci-fi tank MOBA); our difference is historical tanks, armour that matters and Battle Tanks-style
+progression.
+
+## Decisions
+
+| # | Decision | ADR |
+|---|----------|-----|
+| 1 | Godot 4.7 + GDScript; own repo, separate from hotf | [0001](decisions/0001-godot-separate-repo.md) |
+| 2 | Deterministic command-driven sim on a 2D plane, fixed 30 Hz tick; game layer only renders | [0002](decisions/0002-deterministic-command-sim.md) |
+| 3 | All numbers in data; historical baseline, tuned for fun | [0003](decisions/0003-numbers-in-data-history-then-fun.md) |
+| 4 | Elevated follow camera, fixed north-up | [0004](decisions/0004-elevated-follow-camera.md) |
+| 5 | Tank controls: W/S throttle, A/D hull turn, mouse turret | [0005](decisions/0005-tank-controls-mouse-turret.md) |
+| 6 | Armour faces from geometry, damage curve instead of a hard wall, one HP pool | [0006](decisions/0006-armour-faces-damage-curve.md) |
+| 7 | Roles x tiers; tier up + modules + inventory; progression resets each match | [0007](decisions/0007-roles-tiers-modules-inventory.md) |
+| 8 | Call-ins (artillery, airstrike, AT-plane overwatch), scouts' signature, telegraphed, hit roofs | [0008](decisions/0008-call-ins.md) |
+| 9 | Allies (US, UK, USSR) vs Germany, late war, no fixed theatre; asymmetry model open | [0009](decisions/0009-sides-allies-vs-germany.md) |
+| 10 | Stylised low-poly ("not too low") from our own Blender builder; no humans | [0010](decisions/0010-stylised-low-poly-own-builder.md) |
+| 11 | Player vs AI first, AI-vs-AI batches for balance, LAN later (host-authoritative), 2-4 per side | [0011](decisions/0011-vs-ai-first-lan-later.md) |
+| 12 | Match length target ~40 min (prototype 15-20) | [0012](decisions/0012-match-length.md) |
+| 13 | Lean process: worktree per task, verification levels, public repo licence rules | [0013](decisions/0013-lean-process-public-repo.md) |
+
+## The player's tank
+
+- **Driving**: arcade tank handling: quick acceleration, hull turns on the spot, reverse at a lower speed, no
+  strafing, no gears. Heavier tanks turn and accelerate slower. [controls_camera](specs/controls_camera.md)
+- **Turret**: follows the mouse at the tank's traverse speed; casemate tank destroyers have a limited gun arc and aim
+  with the hull.
+- **Gun**: left click fires a visible shell; reload per gun; ammo types via modules (AP default, APCR, HE).
+- **Armour**: front / side / rear for hull and turret, roof for call-ins. Angling raises effective armour; too much
+  angle shows the side. Your hull outline shows how strong you are toward each visible enemy.
+  [tank_combat](specs/tank_combat.md)
+- **HP**: one pool per tank. Penetration = full damage, partial = reduced, bounce = little or none.
+
+## Roles and tiers
+
+Four roles, both sides have all of them; tiers open up with the match clock and cost gold.
+[progression](specs/progression.md)
+
+| Role | Job | Germany (draft) | Allies (draft) |
+|---|---|---|---|
+| Scout | spots, flanks, call-ins, takes depots | Pz II Luchs -> Pz 38(t) / Puma -> ... | M3 Stuart -> M5 / T-70 -> M24 Chaffee |
+| Medium | all-rounder, wave clear | Pz III J -> Pz IV H -> Panther G | M4 (75) / T-34-76 -> M4A3 (76) -> T-34-85 / M4A3E8 / Firefly |
+| Heavy | front line, angles, soaks | Pz IV H? -> Tiger I -> Tiger II | Churchill -> KV-1 -> IS-2 (M26 Pershing alt.) |
+| Tank destroyer | big penetration, fragile up close | StuG III -> Jagdpanzer IV -> Jagdpanther | M10 / SU-85 -> M36 / SU-100 (SU-152 heavy assault gun) |
+| Support (later) | artillery, smoke, repair | Wespe, Sturmtiger | M7 Priest, Calliope |
+
+The history of each line is still to be checked (historian). Start with 3 tiers; ~40 min matches may want 4-5.
+
+## In-match economy
+
+- **Gold** from waves near you (no last-hit timing), kills and assists, depots held, a small passive income.
+- **Bounty** of a tank grows with what it is worth (tank + modules + items), so killing the rich player pays for a comeback.
+- **Spend** at your HQ (and later at held depots): **tier up** (next tank in your role, keeps your role), **modules**
+  (tank-specific upgrades), **inventory items** (generic, 4 slots to start). Switching role at the HQ is allowed;
+  modules are refunded partly.
+- Death: respawn at the HQ after a timer; you keep your tank, modules and items.
+
+## Call-ins
+
+Scouts' signature abilities (cooldown, upgradable); others can buy one-off call-ins at a higher price. Always
+telegraphed to the target (circle, siren, plane shadow), hit roof armour, countered by an AA item and by moving.
+Artillery barrage, airstrike run, AT-plane overwatch. Allies have more and better call-ins (air superiority).
+[call_ins](specs/call_ins.md)
+
+## The map and match
+
+- Small team map: a main lane and a flank route per side (later 2-3 lanes), a capturable **depot** per lane side
+  (heals, team income, later shop and respawn point), an **HQ** with defences at each end.
+- **AI waves** of vehicles (armoured cars, half-tracks, towed AT guns that deploy, later light tanks) spawn on a
+  timer and grow over time.
+- Win by destroying the enemy HQ. Prototype ~15-20 min; target ~40 min.
+
+## Sides
+
+Allies (US, UK, USSR) vs Germany, 1943-45; maps can be Italy, the east, Normandy. Both sides cover every role; each
+has a doctrine (Germany: thicker fronts, more penetration, slower and dearer, strong TDs, weaker call-ins; Allies:
+cheaper, faster, better traverse, more call-ins; Soviet heavies and big-gun assault guns). Whether each team is one
+roster (recommended), each player picks a nation, or everything is buyable is open until Phase 2; rosters are data
+so the choice is a config switch. [ADR 0009](decisions/0009-sides-allies-vs-germany.md)
+
+## Look and sound
+
+Stylised low-poly, "not too low": clean shapes, readable silhouettes, one shared palette, consistent bevels, our own
+Blender builder from a spec per tank. The look comes from lighting, shadows and effects (muzzle flash, smoke, dust,
+tracers, sparks, burning wrecks). No humans: waves are vehicles. The first "finished" tanks set the quality bar.
+[art_style](specs/art_style.md). Sound: CC0 / CC BY only (public repo).
+
+## Players
+
+David vs bots first (also the balance tool: AI-vs-AI batches). LAN later: host-authoritative, 2-4 per side, bots
+fill seats; a LAN party or David with his son. [ai_and_balance](specs/ai_and_balance.md), [architecture](specs/architecture.md)
