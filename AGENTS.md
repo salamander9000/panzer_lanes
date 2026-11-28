@@ -94,7 +94,9 @@ godot --headless --path . --import    # refresh import cache / class list after 
 Shared with hotf on this machine; each server is visible only to the agents that need it: `godot` for `playtester`
 and `artist`; `blender`, `imagegen`, `playwright` for `artist`. How the art tools work and GPU etiquette (no
 generation while David plays, stop tools when done): `/data/hotf/tools/ART_TOOLS.md`. Xvfb `:99` (user service
-`hotf-xvfb`) is shared with hotf: at most two Godot playtests at once across both projects.
+`hotf-xvfb`) is shared with hotf: at most two Godot playtests at once across both projects. The godot MCP runs
+without launch / run_script confirmation prompts (`GODOT_MCP_DISABLE_ELICITATION`, David 2026-11-29: agents may
+run the MCPs without asking).
 
 ## This machine (blackbird)
 

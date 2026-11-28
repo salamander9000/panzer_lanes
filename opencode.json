@@ -75,7 +75,8 @@
         ],
         "environment": {
           "GODOT_PATH": "/data/panzer_lanes/tools/godot.sh",
-          "DISPLAY": ":99"
+          "DISPLAY": ":99",
+          "GODOT_MCP_DISABLE_ELICITATION": "true"
         }
       },
       "blender": {
