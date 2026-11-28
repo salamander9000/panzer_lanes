@@ -56,6 +56,14 @@
     "range_text_dy_px": 34,
     "cursor_dot_px": 3
   },
+  "cursor": {
+    "note": "OS cursor in the fight. mode custom_visible = visible system cursor replaced by this dot (works over Steam Remote Play, B017); confined_hidden = hidden + confined, the HUD draws the dot (reticle.cursor_dot_px). F2 third person always captures.",
+    "mode": "custom_visible",
+    "dot_px": 3,
+    "outline_px": 1,
+    "color": [0.85, 1, 0.85, 1.0],
+    "outline_color": [0, 0, 0, 0.8]
+  },
   "reload_ring": {
     "radius_px": 32,
     "width_px": 5,

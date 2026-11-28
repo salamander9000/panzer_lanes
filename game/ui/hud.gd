@@ -18,6 +18,8 @@ var menu_open: bool = false
 var bot_debug: bool = false
 ## The opponent's controller, set by the duel; null for a still target (the overlay then says "no bot").
 var bot: BotController = null
+## True when the OS cursor is the dot image (`hud.json` `cursor.mode` = `custom_visible`): the HUD then skips its own dot.
+var os_cursor_dot: bool = false
 
 var _cfg: Dictionary
 var _tank_cfg: Dictionary
@@ -192,7 +194,7 @@ func _draw_reticle(own: TankState) -> void:
 	if not third_person:
 		_text(reticle_at + Vector2(float(r["range_text_dx_px"]), float(r["range_text_dy_px"])), "%d m" % roundi(dist),
 			int(r["range_text_size"]), col)
-		if reticle_at.distance_to(mouse) > 3.0:
+		if not os_cursor_dot and reticle_at.distance_to(mouse) > 3.0:
 			draw_circle(mouse, float(r["cursor_dot_px"]), col)
 	# reload ring around the cursor
 	var rr: Dictionary = _cfg["reload_ring"]

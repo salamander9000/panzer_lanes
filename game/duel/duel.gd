@@ -54,6 +54,10 @@ var _error_label: Label = null
 var _precise_held: bool = false
 var _tp_yaw: float = 0.0
 var _cursor_ground: Vector2 = Vector2.INF
+var _cursor_dot: Image = null
+## `--mouse-debug` (user arg, after `--`): prints mouse position, mouse mode and aim point once a second.
+var _mouse_debug: bool = "--mouse-debug" in OS.get_cmdline_user_args()
+var _mouse_debug_acc: float = 0.0
 
 
 func _ready() -> void:
@@ -326,11 +330,12 @@ func _toggle_bot_debug() -> void:
 
 func _apply_mouse_mode() -> void:
 	_hud.menu_open = _phase != Phase.PLAYING
-	if _phase == Phase.PLAYING:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _cam.mode == CameraRig.Mode.THIRD_PERSON \
-			else Input.MOUSE_MODE_CONFINED_HIDDEN
-	else:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var third_person := _cam.mode == CameraRig.Mode.THIRD_PERSON
+	var playing := _phase == Phase.PLAYING
+	if _cursor_dot == null:
+		_cursor_dot = CursorMode.make_image(_cfg["hud"]["cursor"])
+	CursorMode.apply(_cfg["hud"]["cursor"], playing, third_person, _cursor_dot)
+	_hud.os_cursor_dot = CursorMode.uses_custom_image(CursorMode.mode_of(_cfg["hud"]["cursor"]), playing, third_person)
 
 
 func _refresh_indicator() -> void:
@@ -395,6 +400,12 @@ func _process(delta: float) -> void:
 	if steps >= max_steps and _accumulator >= _tick_dt:
 		_accumulator = fposmod(_accumulator, _tick_dt)   # spiral guard: drop the time we could not simulate
 	_render(clampf(_accumulator * _tick_hz, 0.0, 1.0), delta)
+	if _mouse_debug:
+		_mouse_debug_acc += delta
+		if _mouse_debug_acc >= 1.0:
+			_mouse_debug_acc = 0.0
+			print("mouse-debug: pos %s mode %d aim %s turret_yaw %.3f" % [get_viewport().get_mouse_position(),
+				Input.mouse_mode, _player.aim_point, _match.state.tanks[_player_id].turret_yaw])
 
 
 func _step_once() -> void:

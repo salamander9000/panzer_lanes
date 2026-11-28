@@ -101,6 +101,17 @@ dot when the reticle is clamped away from it). LMB: held fires when loaded; a cl
 once (latch). Third person: `aim_point = tank pos + dir(yaw) * aim_distance_m`, the mouse is captured; no range text
 there.
 
+**OS cursor** (`CursorMode`, `hud.json` `cursor`; B017). In the fight the system cursor stays **visible and unconfined**
+(`MOUSE_MODE_VISIBLE`), its image replaced by a small dot (`dot_px`, `outline_px`, colours; hotspot centred) that sits in
+the reticle's centre; the HUD then skips its own cursor dot. Why: the old `MOUSE_MODE_CONFINED_HIDDEN` (hidden + pointer
+grab) left the turret dead when David played remotely - remote input is absolute pointer motion, and a hidden / confined
+pointer under Xwayland gets no usable motion (Steam Remote Play also switches to relative mouse mode when the cursor
+hides); hotf never hides the cursor and works over the same remote setups. `cursor.mode = "confined_hidden"` restores
+the old behaviour without code (the HUD draws the dot again); an unknown value falls back to `custom_visible`. Menus
+show the system arrow. The third-person test camera (F2) still captures the mouse (relative motion yaws the view) - not
+checked remotely yet. `--mouse-debug` (user arg: `tools/play.sh -- --mouse-debug`) prints mouse position, mouse mode,
+aim point and turret yaw once a second to the log.
+
 **Scheme B** (`SchemeB.map`, pure, tested): keys give one of 8 screen directions (screen up = north = heading 0, S alone
 = reverse). `err` = signed shortest angle from the hull heading to the wanted heading. `steer = sign(err) *
 min(|err| / full_steer_deg, 1)`, 0 inside `deadband_deg`; `throttle` 1 up to `slow_start_deg`, falling linearly to
