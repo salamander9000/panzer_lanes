@@ -105,4 +105,44 @@ Tiger I.
 
 ## As built
 
-(filled in by the implementing orchestrator)
+### Data (1.4, tank-data)
+
+Files: `data/tanks/germany/pz4h.json`, `data/tanks/germany/tiger1.json`, `data/tanks/allies/m4_75.json` (M4A1 mid
+production, 56 deg glacis), `data/guns/kwk40_l48.json`, `data/guns/kwk36_l56.json`, `data/guns/m3_75.json`.
+Researched by the historian, sources in each file's `refs`, guesses listed in `estimated`.
+
+- Armour: game = historical mm and slope per face. Choice of plate per face (driver plate vs nose, mantlet vs
+  front plate) is in each tank's `note`.
+- Shapes: real size; turret boxes, pivot offsets and barrel lengths are estimated.
+- Mobility and traverse: arcade values (all estimated), real figures in `historical`.
+- Pen tables: `range_scale` 10 (game 0/50/100/150/200 m = real 0-100/500/1000/1500/2000 m), converted from
+  30 deg plates to line of sight with `game = round(pen_30 / cos 30)` (the game's effective armour is pure line of
+  sight, so a gun that defeats t mm at 30 deg defeats t / cos 30). Only `ammo.ap` in Phase 1.
+- Shell speeds follow the real muzzle velocity order: M3 200 < KwK 36 240 < KwK 40 250 m/s.
+
+| Tank | hp | hull front / side / rear eff (square-on) | turret front / side / rear eff | fwd / rev m/s | hull turn dps | turret dps |
+|---|---|---|---|---|---|---|
+| pz4h | 600 | 81 / 30 / 20 | 51 / 33 / 31 | 10.5 / 4.2 | 55 | 40 |
+| m4_75 | 600 | 91 / 38 / 39 | 88 / 51 / 51 | 11.5 / 4.6 | 60 | 50 |
+| tiger1 | 1000 | 101 / 80 / 81 | 101 / 80 / 80 | 8.0 / 3.2 | 38 | 22 |
+
+| Gun | pen at 0 / 100 / 200 m (game) | damage | reload s | shell m/s |
+|---|---|---|---|---|
+| kwk40_l48 | 122 / 98 / 74 | 100 | 3.8 | 250 |
+| m3_75 | 82 / 68 / 55 | 100 | 3.5 | 200 |
+| kwk36_l56 | 139 / 115 / 97 | 160 | 6.0 | 240 |
+
+Hull, square-on, damage share per hit at 0 / 100 / 200 m (spec defaults: partial 0.6..1 -> 0.25..1):
+
+| Shooter -> target | front | side |
+|---|---|---|
+| Pz IV -> M4 | 1 / 1 / 0.64 | 1 / 1 / 1 |
+| M4 -> Pz IV | 1 / 0.70 / 0.40 | 1 / 1 / 1 |
+| M4 -> Tiger | 0.64 / 0.38 / chip | 1 / 0.72 / 0.42 (lower side 60 mm behind the wheels: pen to 100 m, not modelled) |
+| Pz IV -> Tiger | 1 / 0.94 / 0.49 | 1 / 1 / 0.87 |
+| Tiger -> M4, Pz IV | 1 / 1 / 1 | 1 / 1 / 1 |
+
+Head-on medium duel at 100 m, every shot hitting: Pz IV kills an M4 in 6 hits (~19 s), M4 kills a Pz IV in 9
+(~28 s): inside the 15-40 s target; the Pz IV has the better gun, the M4 the better mobility and turret. At 200 m the
+M4 needs ~15 hits (~49 s). The Tiger kills either medium in 4 hits (~18 s); an M4 must flank it (front at 100 m
+~27 hits).

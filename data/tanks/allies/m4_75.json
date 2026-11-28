@@ -1,0 +1,147 @@
+{
+  "id": "m4_75",
+  "name": "M4A1 Sherman (75 mm)",
+  "side": "allies",
+  "nation": "usa",
+  "role": "medium",
+  "tier": 2,
+  "hp": 600,
+  "mobility": {
+    "max_fwd_mps": 11.5,
+    "max_rev_mps": 4.6,
+    "accel_mps2": 5.0,
+    "brake_mps2": 7.5,
+    "turn_dps": 60,
+    "turn_dps_moving": 50,
+    "mass_class": "medium"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 5.84,
+      "width_m": 2.62,
+      "height_m": 1.78
+    },
+    "turret": {
+      "length_m": 2.6,
+      "width_m": 2.25,
+      "height_m": 0.75,
+      "pivot_offset_m": 0.05,
+      "ring_height_m": 1.78
+    },
+    "muzzle": {
+      "barrel_length_m": 2.95,
+      "height_m": 2.24
+    }
+  },
+  "turret": {
+    "traverse_dps": 50,
+    "casemate": false
+  },
+  "gun": "m3_75",
+  "armour": {
+    "hull": {
+      "front": {
+        "mm": 51,
+        "slope_deg": 56
+      },
+      "side": {
+        "mm": 38,
+        "slope_deg": 0
+      },
+      "rear": {
+        "mm": 38,
+        "slope_deg": 10
+      },
+      "roof_mm": 19
+    },
+    "turret": {
+      "front": {
+        "mm": 76,
+        "slope_deg": 30
+      },
+      "side": {
+        "mm": 51,
+        "slope_deg": 5
+      },
+      "rear": {
+        "mm": 51,
+        "slope_deg": 0
+      },
+      "roof_mm": 25
+    }
+  },
+  "historical": {
+    "variant": "M4A1 (75) mid production 1942-43: cast hull, 56 deg glacis, 51 mm; dry stowage, VVSS suspension (Sherman II in UK service)",
+    "weight_t": 30.3,
+    "crew": 5,
+    "engine": "Continental R975 C1, 9-cyl radial petrol",
+    "engine_hp": 400,
+    "engine_hp_note": "gross hp at 2400 rpm; 350 net. 13.2 hp/t gross, 11.6 hp/t net",
+    "power_to_weight_hp_t": 13.2,
+    "max_speed_kmh": 39,
+    "max_speed_kmh_note": "24 mph dash, 21 mph (34 km/h) sustained",
+    "offroad_speed_kmh": 24,
+    "turret_traverse_s_360": 15,
+    "turret_traverse_dps": 24,
+    "turret_traverse_note": "hydraulic or electric power traverse, ~24 deg/s (360 deg in 15 s)",
+    "gun_elevation_deg": [
+      -10,
+      25
+    ],
+    "ammo_stowage": 90,
+    "dimensions_m": {
+      "hull_length": 5.84,
+      "width": 2.62,
+      "height_over_hatch": 2.74,
+      "fire_height": 2.24,
+      "turret_ring_inner_diameter": 1.75,
+      "ground_clearance": 0.43,
+      "gun_overhang": 0.0
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "hull_upper_front_glacis": "51 @ 56 (37-55 over the hatch hoods)",
+      "hull_lower_front": "51 @ 0-45",
+      "hull_sides": "38 @ 0",
+      "hull_rear": "38 @ 0-10",
+      "hull_roof": "19 to 13 @ 83-90",
+      "hull_floor": "13-25",
+      "turret_front": "76 @ 30",
+      "turret_gun_shield_mantlet": "76 @ 0",
+      "turret_rotor_shield": "51 @ 0",
+      "turret_side": "51 @ 5",
+      "turret_rear": "51 @ 0",
+      "turret_roof": "25",
+      "late_1943_variant": "about 100 M4A1 got the 63.5 mm @ 47 deg glacis"
+    },
+    "armour": "game = historical"
+  },
+  "source": "historical",
+  "refs": [
+    "R. P. Hunnicutt, Sherman: A History of the American Medium Tank (1978); data table via afvdatabase.com 'Medium Tank M4 Sherman' (M4A1: 5.84 m, 2.62 m, 2.74 m over hatch, fire height 224 cm, ring 175 cm; armour upper front 5.1 cm @ 37-55, sides 3.8 cm @ 0, rear 0-10, turret front 7.6 @ 30, sides 5.1 @ 5, rear 5.1 @ 0, top 2.5; 24 deg/s)",
+    "onwar.com M4A1 data sheet (Ralph Zuljan, from Chamberlain & Ellis / Hunnicutt): 30.3 t, 400 hp @ 2400, 13.2 hp/t, traverse 360 deg in 15 s, 34 km/h",
+    "weaponsystems.net 'M4A1 Sherman' (39 km/h dash, 34 sustained, 51 mm @ 37-57 upper front, 76 mm gun shield)",
+    "Wikipedia 'M4 Sherman' (glacis 50.8 mm @ 56 deg; later 63.5 mm @ 47 deg; turret front 76.2 mm @ 30 deg, side 50.8 @ 5, rear 50.8, roof 25.4)",
+    "chars-francais.net 'M4 Sherman' (traverse 360 deg in 15 s; 79 track links, 0.43 m ground clearance)",
+    "/data/hotf/data/units/allies/usa_m4a1_sherman.json (legacy sheet: 30.3 t, 400 hp, 51 @ 56, 38, 76/51/51)"
+  ],
+  "estimated": [
+    "hp",
+    "mobility.max_fwd_mps",
+    "mobility.max_rev_mps",
+    "mobility.accel_mps2",
+    "mobility.brake_mps2",
+    "mobility.turn_dps",
+    "mobility.turn_dps_moving",
+    "turret.traverse_dps",
+    "shape.hull.height_m",
+    "shape.turret.length_m",
+    "shape.turret.width_m",
+    "shape.turret.height_m",
+    "shape.turret.pivot_offset_m",
+    "shape.turret.ring_height_m",
+    "shape.muzzle.barrel_length_m",
+    "armour.hull.rear.slope_deg",
+    "historical.offroad_speed_kmh"
+  ],
+  "note": "M4A1 (75 mm) Sherman, mid production (cast hull with 56 deg 51 mm glacis, before the late-1943 47 deg 63.5 mm hull). Hull front = the 51 mm glacis @ 56 deg from vertical (91 mm LOS square-on; the driver/co-driver hatch hoods are only 37-55 deg and weaker, not modelled); sides 38 mm @ 0; rear 38 mm @ 0-10, 10 used; turret front = the cast 76 mm front @ 30 deg (the 76 mm gun shield is vertical, 51 mm rotor shield behind). Dimensions: hull length, width, height over hatch, fire height 2.24 m, ring 1.75 m are Hunnicutt/afvdatabase; hull roof height 1.78 m, turret box (2.6 x 2.25 x 0.75 m above ring, hatches excluded), pivot +0.05 m and barrel 2.95 m (muzzle roughly flush with the hull nose, 0.0 gun overhang) are estimates. Real reverse speed not found. Game mobility/hp/traverse are the briefed tuned values: 11.5 m/s = 41 km/h vs 34-39 real. Real traverse 24 deg/s vs game 50."
+}

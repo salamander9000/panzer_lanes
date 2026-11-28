@@ -1,0 +1,61 @@
+{
+  "id": "kwk36_l56",
+  "name": "8.8 cm KwK 36 L/56",
+  "caliber_mm": 88,
+  "reload_s": 6.0,
+  "shell_speed_mps": 240,
+  "max_range_m": 200,
+  "damage": 160,
+  "dispersion": {
+    "base_deg": 0.3,
+    "moving_add_deg": 2.2,
+    "turret_turn_add_deg": 1.2,
+    "recovery_s": 1.8
+  },
+  "ammo": {
+    "ap": {
+      "pen_mm": {
+        "0": 139,
+        "50": 127,
+        "100": 115,
+        "150": 105,
+        "200": 97
+      },
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "pen_mm_by_m": {
+      "100": 120,
+      "500": 110,
+      "1000": 100,
+      "1500": 91,
+      "2000": 84
+    },
+    "plate": "30 deg from vertical",
+    "range_scale": 10,
+    "vertical_conversion": "game_mm = round(pen_vs_30deg / cos(30 deg)) = x1.155: the game's effective armour is pure line of sight (mm / cos(slope)), so a gun that defeats t mm at 30 deg from vertical defeats t / cos(30) mm of vertical plate. Game distance d (m) takes the real value at d * range_scale (0 m uses the 100 m value).",
+    "reload_s": 8.0,
+    "muzzle_velocity_mps": 773
+  },
+  "source": "historical",
+  "refs": [
+    "Munitionsmerkblatt 5 (12 Dec 1943) as quoted on Axis History Forum t=215918: PzGr.Patr. 39 KwK 36, 10.2 kg, MV 773 m/s, 30 deg: 120/110/100/91/84 mm at 100/500/1000/1500/2000 m",
+    "Jentz, Germany's Tiger Tanks: Tiger I and II Combat Tactics (via armorsite.com Tiger I pages 3 and 5; same table)",
+    "Wikipedia '8.8 cm KwK 36' and de-Wikipedia '8,8-cm-KwK 36' (same table; en variant 132/110/99/91/83 Jentz test-bed alt.; Tiger firing table MV 780 m/s)",
+    "Tank Encyclopedia Tiger I: British 1944 trial, normal rate of fire 5-8 rpm; Wikipedia Tiger I: reload 6-16 s depending on rack; Fleischer p.124: 10 rpm nominal"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.ap.damage_mult",
+    "historical.reload_s"
+  ],
+  "note": "Gun of the Tiger I. Ammo: PzGr. 39 APCBC-HE 10.2 kg only (Phase 1; PzGr. 40 APCR 930 m/s and Gr. 39 HL not modelled). Pen table = official OKW figures vs homogeneous plate at 30 deg from vertical. 773 m/s is the Munitionsmerkblatt/Jentz value; the firing table gives 780 m/s and Wikipedia lists 780. Real reload: nominal 10 rpm (6 s) but British trials measured 5-8 rpm and 6-16 s per round, so historical.reload_s is 8.0 (practical). Researched: caliber, historical.*, ammo.ap.pen_mm (derived). Game values are first guesses (estimated). Game shell speed 240 sits below the KwK 40 (250) because the real muzzle velocity (773) is lower than the L/48's (790)."
+}

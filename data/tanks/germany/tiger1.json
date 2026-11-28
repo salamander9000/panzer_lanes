@@ -1,0 +1,152 @@
+{
+  "id": "tiger1",
+  "name": "Tiger I",
+  "side": "germany",
+  "nation": "germany",
+  "role": "heavy",
+  "tier": 3,
+  "hp": 1000,
+  "mobility": {
+    "max_fwd_mps": 8.0,
+    "max_rev_mps": 3.2,
+    "accel_mps2": 2.8,
+    "brake_mps2": 5.0,
+    "turn_dps": 38,
+    "turn_dps_moving": 30,
+    "mass_class": "heavy"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 6.32,
+      "width_m": 3.55,
+      "height_m": 1.78
+    },
+    "turret": {
+      "length_m": 2.6,
+      "width_m": 2.5,
+      "height_m": 0.95,
+      "pivot_offset_m": 0.0,
+      "ring_height_m": 1.78
+    },
+    "muzzle": {
+      "barrel_length_m": 5.3,
+      "height_m": 2.2
+    }
+  },
+  "turret": {
+    "traverse_dps": 22,
+    "casemate": false
+  },
+  "gun": "kwk36_l56",
+  "armour": {
+    "hull": {
+      "front": {
+        "mm": 100,
+        "slope_deg": 9
+      },
+      "side": {
+        "mm": 80,
+        "slope_deg": 0
+      },
+      "rear": {
+        "mm": 80,
+        "slope_deg": 9
+      },
+      "roof_mm": 25
+    },
+    "turret": {
+      "front": {
+        "mm": 100,
+        "slope_deg": 8
+      },
+      "side": {
+        "mm": 80,
+        "slope_deg": 0
+      },
+      "rear": {
+        "mm": 80,
+        "slope_deg": 0
+      },
+      "roof_mm": 25
+    }
+  },
+  "historical": {
+    "variant": "Pz.Kpfw. VI Ausf. E (Sd.Kfz. 181), mid/late production 1943-44 (HL 230 P45, Panther-type cupola, steel road wheels, Zimmerit)",
+    "weight_t": 57.0,
+    "crew": 5,
+    "engine": "Maybach HL 230 P45, 12-cyl petrol",
+    "engine_hp": 700,
+    "engine_hp_note": "metric PS at 3000 rpm; early Tigers (to #250) HL 210 P45 650 PS",
+    "power_to_weight_hp_t": 12.3,
+    "max_speed_kmh": 38,
+    "max_speed_kmh_note": "sustained road 38-40; theoretical 45.4 (engine governed)",
+    "offroad_speed_kmh": 20,
+    "offroad_speed_kmh_range": "20-25",
+    "turret_traverse_s_360": 60,
+    "turret_traverse_note": "hydraulic, driven from the main engine: low gear 6 deg/s (360 deg in 60 s) independent of rpm; selectable high gear up to ~19 deg/s at 2000 rpm and ~36 deg/s at 3000 rpm (en-Wikipedia, disputed); Krupp manual D656/22: fastest 360 deg in 60 s. Used 60 s",
+    "turret_traverse_dps": 6,
+    "gun_elevation_deg": [
+      -8,
+      15
+    ],
+    "ammo_stowage": 92,
+    "dimensions_m": {
+      "hull_length": 6.316,
+      "length_gun_forward": 8.45,
+      "width_combat_tracks": 3.547,
+      "width_over_track_guards": 3.705,
+      "width_transport_tracks": 3.142,
+      "height_overall_cupola": 3.0,
+      "height_hull_roof": 1.78,
+      "fire_height": 2.195,
+      "ground_clearance": 0.47,
+      "turret_ring_inner_diameter": 1.83,
+      "gun_overhang_past_hull": 2.116
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "hull_front_driver_plate": "100 @ 9",
+      "hull_nose_plate": "100 @ 24-25",
+      "hull_glacis_upper_deck_plate": "60 @ 80",
+      "hull_side_superstructure_upper": "80 @ 0",
+      "hull_side_lower": "60 @ 0",
+      "hull_rear": "80 @ 8-9",
+      "hull_roof_and_floor": "25",
+      "turret_front_plate": "100 @ 8 (5-10)",
+      "turret_mantlet": "120 @ 0 (100-110 edges, up to 200 around the gun, cast, rounded)",
+      "turret_side": "80 @ 0",
+      "turret_rear": "80 @ 0",
+      "turret_roof": "25 (front insert 40 mm; from Mar 1944 40 mm in some sources)"
+    },
+    "armour": "game = historical (driver plate, turret front plate); mantlet and nose plate in the list above"
+  },
+  "source": "historical",
+  "refs": [
+    "Jentz, Germany's Tiger Tanks (Tiger I and II: Combat Tactics) via armorsite.com 'PzKpfw VI Tiger I' armour table (turret front 100@10, mantlet 120@0, superstructure 100@9, hull 100@25, sides 80/60@0, rear 80@0)",
+    "alanhamby.com Tiger I Information Center 'Technical Specifications' (hull front 100@24, upper side 80, lower side 60, rear 80@8, turret front 100@8, mantlet 120, turret top 25 later 40-45; height to hull 1.78 m, cupola 3.00 m; length without gun 6.316 m)",
+    "Tiger Tank Manual D 656/21 (Haynes, Workshop Manual; porschecarshistory.com/wp-content/old/biblio/69): driver's plate 100@9, nose 100@25, sides 60 lower, rear 80@9, 25 deck/belly; width over cross-country tracks 3547 mm, transport tracks 3142 mm, overall 3705 mm, height 3000 mm, ground clearance 470 mm",
+    "Cowper, Tiger Tank (Osprey General Military, 2016) / Jentz & Doyle, Tiger I Heavy Tank 1942-45 (Osprey New Vanguard 5): 57.8 t combat, 700 PS, armour list",
+    "Jentz & Doyle, Germany's Tiger Tanks D.W. to Tiger I (Schiffer 2000) via porschecarshistory.com: Krupp turret manual D 656/22 - traverse fastest 360 deg in 60 s, elevation -8..+15, 100 mm front plates",
+    "armorsite.com Tiger I specifications page (afvdatabase-style table): fire height 2.195 m, turret ring 1.83 m, track-guard width 3.705 m, ground clearance 0.47 m",
+    "Tank Encyclopedia 'Tiger Ausf.E' (armour: driver 100@9, nose 100@25, glacis 60@80, upper side 80@0, lower 60@0, rear 80@9, mantlet 120@0, front 100@5, sides/rear 80@0; British trial: normal gun rate 5-8 rpm)",
+    "Wikipedia 'Tiger I' (turret traverse description, 57 t, 700 PS = 13 PS/t, 3.56 x 6.316 x 3.00 m)"
+  ],
+  "estimated": [
+    "hp",
+    "mobility.max_fwd_mps",
+    "mobility.max_rev_mps",
+    "mobility.accel_mps2",
+    "mobility.brake_mps2",
+    "mobility.turn_dps",
+    "mobility.turn_dps_moving",
+    "turret.traverse_dps",
+    "shape.turret.length_m",
+    "shape.turret.width_m",
+    "shape.turret.height_m",
+    "shape.turret.pivot_offset_m",
+    "shape.muzzle.barrel_length_m",
+    "armour.turret.front.slope_deg",
+    "armour.hull.rear.slope_deg",
+    "historical.turret_traverse_dps"
+  ],
+  "note": "Tiger I Ausf. E, mid/late production (turret roof 25 mm; front insert/later 40 mm). Armour: hull front = the vertical driver's plate 100 mm @ 9 deg (the 100 mm nose plate below is @ 24-25 deg, the lower and more sloped, so the driver's plate is the weaker flat-on face: 101 mm effective vs 110 for the nose); hull side = the 80 mm superstructure/sponson side (upper), the lower hull side behind the wheels is only 60 mm; turret front = the 100 mm front plate @ 8 deg, the 120 mm cast mantlet (110 mm edges, up to 200 mm around the gun) is not used as the representative value because it covers only the centre of the front. Dimensions: hull length 6.316 m, hull roof height 1.78 m (Hamby), fire height 2.195 m, ring 1.83 m inner diameter, turret width/length (2.5 x 2.6 m, 0.95 m high to the roof, cupola excluded), pivot ~0 (turret in the middle of the hull per D 656/22) and barrel_length 5.3 m (hull half length 3.16 + 2.12 m gun overhang) are estimates/derivations. Width 3.55 m = over combat tracks; 3.705 m over track guards. Real reverse speed not found. Real turret traverse is far slower than game (6 deg/s low gear, up to ~19 deg/s high gear vs game 22). Game mobility/hp/traverse are the briefed values, tuned: 8.0 m/s = 28.8 km/h vs real 38 km/h sustained road."
+}
