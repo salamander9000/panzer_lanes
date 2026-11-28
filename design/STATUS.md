@@ -15,9 +15,9 @@ LAN later. Greybox first; stylised low-poly ("not too low") art later. [GDD](GDD
 |------|-------|-------|
 | Design | GDD, 13 ADRs, 7 specs written (Phase 1 specs ready to build) | `design/` |
 | Agent setup | 8 agents + gpt twins adapted from hotf, `opencode.json` (MCP servers shared with hotf) | `.opencode/agents/`, `opencode.json` |
-| Godot project | Godot 4.7 Forward+, GUT 9.7.1, placeholder boot scene, folders per architecture | `project.godot`, `game/boot/`, `addons/gut/` |
+| Godot project | Godot 4.7 Forward+, GUT 9.7.1; main scene = greybox target-practice duel `game/duel/duel.tscn` (camera, controls A/B, HUD, hit feedback, armour outline, audio; [controls_camera as built](specs/controls_camera.md#as-built)); feel numbers in `data/view/` | `project.godot`, `game/`, `data/view/`, `addons/gut/` |
 | Tools | validate_data, test, check_doc_links, worktree, shot, play, godot, sync_agent_twins; `batch.sh` skeleton (1.7) | `tools/` |
-| Sim, game, data | `DataDB` loader + validator (45 tests), `data/rules/sim.json` + `armour.json` (estimated); tanks Pz IV H, M4A1 (75), Tiger I + their 3 guns ([tank_combat as built](specs/tank_combat.md#as-built)); deterministic combat sim (tick loop, movement, collision, turret, gun, shells, armour; ~8000 ticks/s headless) + `duel_arena` greybox map ([architecture as built](specs/architecture.md#sim-core-roadmap-11-13)); 158 tests | `sim/`, `data/`, `tests/` |
+| Sim, game, data | `DataDB` loader + validator (45 tests), `data/rules/sim.json` + `armour.json` (estimated); tanks Pz IV H, M4A1 (75), Tiger I + their 3 guns ([tank_combat as built](specs/tank_combat.md#as-built)); deterministic combat sim (tick loop, movement, collision, turret, gun, shells, armour; ~8000 ticks/s headless) + `duel_arena` greybox map ([architecture as built](specs/architecture.md#sim-core-roadmap-11-13)); 224 tests | `sim/`, `data/`, `tests/` |
 | Assets | First credited greybox duel audio set ready to wire in the duel view; Poly Haven textures deferred to Phase 4 | [Audio cue list](../assets/audio/README.md), [credits](../CREDITS.md) |
 
 ## In progress
@@ -26,7 +26,7 @@ Plan (David, 2026-11-28; all Claude agents except audio on GPT):
 
 1. Wave 1, in parallel: `setup` (0.2-0.4, **done** 2026-11-28) and `tank-data` (1.4, **done** 2026-11-28).
 2. Wave 2: `sim-core` (1.1-1.3, **done** 2026-11-28, Full verification: tester PASS, reviewer findings fixed).
-3. Wave 3: `duel-view` (1.5) with a stationary target tank -> **David plays target practice**; `audio` (0.5, GPT,
+3. Wave 3: `duel-view` (1.5) with a stationary target tank (**done** 2026-11-28, Feature check; -> **David plays target practice**, APPROVALS A2); `audio` (0.5, GPT,
    **done**, assets only).
 4. After David's feedback: `duel-bot` (1.6-1.7), then the real duel and the camera test (1.8).
 
@@ -34,5 +34,7 @@ Shared contracts written first: data schemas ([data/README](../data/README.md#sc
 ([architecture](specs/architecture.md#sim-api)).
 
 ## Waiting on David
+
+- Play target practice: `tools/play.sh` ([APPROVALS](APPROVALS.md) A2).
 
 - Asymmetry model (decide after Phase 2): [QUESTIONS](QUESTIONS.md).
