@@ -44,7 +44,7 @@ some CC0 / CC BY assets, not its code.
 
 - `sim/` deterministic: same data + seed + command stream => identical event log and state hash. Add a test for every rule.
 - No tank, gun or rule numbers in code; put them in `data/` with honest `source` / `estimated` fields.
-- Run `tools/validate_data.sh`, `tools/test.sh` and `tools/check_doc_links.sh` before every commit ; verify at the level the brief names, Smoke by default.
+- Run `tools/validate_data.sh`, `tools/test.sh` and `tools/check_doc_links.sh` before every commit; verify at the level the brief names, Smoke by default.
 - Every task in its own worktree (`tools/worktree.sh new <task>` -> `/data/worktrees/pl-<task>/`); only the
   architect's small doc-only commits happen in `/data/panzer_lanes`. `/tmp` is RAM: small short-lived files only.
 - **Docs change in the same commit as the code** (spec, GDD, ROADMAP, STATUS, APPROVALS). Decisions -> ADR.

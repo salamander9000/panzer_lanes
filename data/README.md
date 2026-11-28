@@ -103,7 +103,7 @@ Keys of [tank_combat "Damage"](../design/specs/tank_combat.md#damage), all req: 
 | Key | Type | Meaning |
 |---|---|---|
 | `name`, `bounds` (req) | str, `{"min": [x, z], "max": [x, z]}` | playable area; edges block tanks, shells leaving it vanish |
-| `obstacles` (req) | array | `{"id", "kind": "box", "height": "low"/"high", "center": [x, z], "size": [w, d], "heading_deg"}` or `{"id", "kind": "poly", "height", "points": [[x, z], ...]}` (convex, clockwise) |
+| `obstacles` (req) | array | `{"id", "kind": "box", "height": "low"/"high", "center": [x, z], "size": [w, d], "heading_deg"}` or `{"id", "kind": "poly", "height", "points": [[x, z], ...]}` (convex, any winding; the sim normalises it) |
 | `starts` (req) | object | scenario name (`headon`, `flank`, ...) -> array of `{"team": 0/1, "pos": [x, z], "heading_deg"}`, one per seat |
 
 ### Validator checks
