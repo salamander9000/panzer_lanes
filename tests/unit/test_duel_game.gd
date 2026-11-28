@@ -31,11 +31,11 @@ func test_duel_scene_starts_steps_and_pauses() -> void:
 	add_child(duel)
 	await get_tree().process_frame
 	assert_null(duel._match, "the start panel is up, no match yet")
-	duel._on_start_requested("pz4h", "tiger1", "flank")
+	duel._on_start_requested("pz4h", "tiger1", "flank", "still")
 	assert_not_null(duel._match)
 	assert_true(duel._match.errors.is_empty())
 	assert_true(duel.controllers[0] is PlayerController, "seat 0 is the player")
-	assert_true(duel.controllers[1] is IdleController, "seat 1 is the idle target (the bot hook)")
+	assert_true(duel.controllers[1] is IdleController, "seat 1 is the idle target for the still opponent")
 	for i in 60:
 		duel._process(1.0 / 30.0)
 	assert_eq(duel._match.state.tick, 60, "one tick per 1/30 s of frame time")
@@ -58,6 +58,121 @@ func test_duel_scene_starts_steps_and_pauses() -> void:
 	assert_true(duel._match.defs[0].reverse_steer_inverted, "the setting survives a restart")
 	duel._back_to_start()
 	assert_null(duel._match)
+
+
+func _fresh_duel() -> Node:
+	var duel: Node = autofree(load("res://game/duel/duel.tscn").instantiate())
+	add_child(duel)
+	return duel
+
+
+func test_opponent_option_maps_to_controller_type() -> void:
+	var duel := _fresh_duel()
+	await get_tree().process_frame
+	duel._on_start_requested("pz4h", "m4_75", "headon", "still")
+	assert_true(duel.controllers[1] is IdleController)
+	assert_null(duel._hud.bot, "no bot for the still target")
+	for level in ["easy", "normal", "hard"]:
+		duel._on_start_requested("pz4h", "m4_75", "headon", level)
+		assert_true(duel.controllers[1] is BotController, "bot for %s" % level)
+		assert_eq((duel.controllers[1] as BotController).level, level)
+		assert_eq((duel.controllers[1] as BotController).bot.seat_id, 1)
+		assert_eq((duel.controllers[1] as BotController).bot.errors, PackedStringArray())
+		assert_eq(duel._hud.bot, duel.controllers[1], "the HUD debug overlay reads the same bot")
+	assert_true(duel.controllers[0] is PlayerController)
+	assert_true(Opponent.make_controller("nonsense", _db, duel._match, 1) is IdleController, "unknown id: idle target")
+
+
+func test_pause_menu_opponent_change_restarts_with_new_controller() -> void:
+	var duel := _fresh_duel()
+	await get_tree().process_frame
+	duel._on_start_requested("pz4h", "m4_75", "headon", "normal")
+	for i in 20:
+		duel._process(1.0 / 30.0)
+	duel._pause()
+	assert_eq(duel._pause_menu._opponent.selected, Opponent.index_of("normal"), "menu shows the current opponent")
+	duel._pause_menu._opponent.select(Opponent.index_of("hard"))
+	duel._pause_menu._opponent.item_selected.emit(Opponent.index_of("hard"))
+	assert_eq(duel._match.state.tick, 0, "changing the opponent restarts the duel")
+	assert_eq((duel.controllers[1] as BotController).level, "hard")
+	duel._pause()
+	assert_eq(duel._pause_menu._opponent.selected, Opponent.index_of("hard"))
+	duel._pause_menu._opponent.item_selected.emit(Opponent.index_of("still"))
+	assert_true(duel.controllers[1] is IdleController)
+
+
+func test_restart_recreates_the_bot() -> void:
+	var duel := _fresh_duel()
+	await get_tree().process_frame
+	duel._on_start_requested("pz4h", "m4_75", "headon", "normal")
+	var first: BotController = duel.controllers[1]
+	for i in 30:
+		duel._process(1.0 / 30.0)
+	duel._restart()
+	var second: BotController = duel.controllers[1]
+	assert_ne(second, first, "a fresh controller")
+	assert_ne(second.bot, first.bot, "a fresh bot for the new match")
+	assert_eq(second.level, "normal", "the opponent setting survives the restart")
+	assert_eq(duel._match.state.tick, 0)
+	assert_eq(duel._hud.bot, second)
+
+
+func test_bot_debug_toggle_and_overlay_draws() -> void:
+	var duel := _fresh_duel()
+	await get_tree().process_frame
+	assert_false(duel._hud.bot_debug, "off by default")
+	duel._on_start_requested("pz4h", "m4_75", "headon", "normal")
+	duel._toggle_bot_debug()
+	assert_true(duel._hud.bot_debug)
+	for i in 5:
+		duel._process(1.0 / 30.0)
+	duel._hud.queue_redraw()
+	await get_tree().process_frame   # the overlay path with a bot must not error (GUT fails the test on engine errors)
+	await get_tree().process_frame
+	duel._on_start_requested("pz4h", "m4_75", "headon", "still")
+	await get_tree().process_frame   # ... nor without one
+	await get_tree().process_frame
+	duel._toggle_bot_debug()
+	assert_false(duel._hud.bot_debug)
+
+
+# --- bot controller ---------------------------------------------------------------------------------------------
+
+func _bot_run(seed_value: int, ticks: int) -> Array:
+	var s := MatchSetup.new()
+	s.map_id = "duel_arena"
+	s.start = "headon"
+	s.add_seat(0, "pz4h")
+	s.add_seat(1, "m4_75")
+	var m := Match.new(_db, s, seed_value)
+	var bot := BotController.new(_db, m, 1, "normal")
+	var log: Array = []
+	for i in ticks:
+		var c := bot.command_for(m, 1)
+		assert_not_null(c, "the bot always answers")
+		log.append([c.throttle, c.steer, c.aim_point, c.fire])
+		m.step({1: c})
+	log.append(m.state_hash() if m.has_method("state_hash") else m.state.tick)
+	return log
+
+
+func test_bot_controller_gives_commands_and_is_deterministic() -> void:
+	var a := _bot_run(7, 240)
+	var b := _bot_run(7, 240)
+	assert_eq(a, b, "same match seed => same command sequence")
+	var moved := false
+	for i in 240:
+		if float(a[i][0]) != 0.0 or float(a[i][1]) != 0.0:
+			moved = true
+	assert_true(moved, "the bot drives")
+
+
+func test_bot_controller_reports_bad_level_without_crashing() -> void:
+	var m := _match()
+	var bot := BotController.new(_db, m, 1, "godlike")
+	assert_false(bot.bot.errors.is_empty())
+	assert_not_null(bot.command_for(m, 1), "neutral command")
+	assert_push_warning_count(1)
 
 
 func test_idle_target_stands_still_and_never_fires() -> void:
@@ -250,7 +365,7 @@ func test_player_keeps_control_after_pause_then_restart_reverse_toggle_or_back_t
 	await get_tree().process_frame
 	var duel := _duel_started()
 	await get_tree().process_frame
-	duel._on_start_requested("pz4h", "m4_75", "headon")
+	duel._on_start_requested("pz4h", "m4_75", "headon", "still")
 	_assert_player_has_control(duel, "first start")
 	duel._pause()
 	assert_false(duel._player.enabled, "pause turns control off")
@@ -265,7 +380,7 @@ func test_player_keeps_control_after_pause_then_restart_reverse_toggle_or_back_t
 	duel._back_to_start()
 	assert_false(duel._player.enabled, "start panel: no control")
 	assert_true(duel._start_panel.visible)
-	duel._on_start_requested("m4_75", "pz4h", "flank")
+	duel._on_start_requested("m4_75", "pz4h", "flank", "still")
 	_assert_player_has_control(duel, "pause -> back to panel -> Start")
 	duel._pause()
 	var ev := InputEventAction.new()
@@ -285,7 +400,7 @@ func test_player_keeps_control_after_pause_then_restart_reverse_toggle_or_back_t
 func test_end_banner_and_reticle_are_hidden_while_a_menu_is_open() -> void:
 	var duel := _duel_started()
 	await get_tree().process_frame
-	duel._on_start_requested("pz4h", "m4_75", "headon")
+	duel._on_start_requested("pz4h", "m4_75", "headon", "still")
 	assert_false(duel._hud.menu_open)
 	duel._pause()
 	assert_true(duel._hud.menu_open)
@@ -299,7 +414,7 @@ func test_seed_is_shown_in_the_pause_menu() -> void:
 	var duel := _duel_started()
 	await get_tree().process_frame
 	duel._seed_arg = 4242
-	duel._on_start_requested("pz4h", "m4_75", "headon")
+	duel._on_start_requested("pz4h", "m4_75", "headon", "still")
 	duel._pause()
 	assert_eq(duel._pause_menu._seed_label.text, "match seed 4242")
 	assert_eq(duel._match.seed_value, 4242)
@@ -354,7 +469,7 @@ func test_a_real_ricochet_reaches_marker_bounce_streak_and_sound_without_errors(
 	var duel := _duel_started()
 	await get_tree().process_frame
 	duel._seed_arg = 7
-	duel._on_start_requested("pz4h", "m4_75", "headon")
+	duel._on_start_requested("pz4h", "m4_75", "headon", "still")
 	var m: Match = duel._match
 	var me := m.state.tanks[0]
 	var target := m.state.tanks[1]

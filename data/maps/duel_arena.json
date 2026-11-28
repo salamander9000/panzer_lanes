@@ -11,7 +11,6 @@
     {"id": "barn_s", "kind": "poly", "height": "high", "points": [[-90, 70], [-78, 68], [-75, 80], [-88, 84]]},
     {"id": "hedge_e", "kind": "box", "height": "low", "center": [30, 15], "size": [1.5, 50], "heading_deg": 0},
     {"id": "hedge_n", "kind": "box", "height": "low", "center": [-30, -80], "size": [55, 1.5], "heading_deg": 5},
-    {"id": "wall_mid", "kind": "box", "height": "low", "center": [15, 20], "size": [8, 1.2], "heading_deg": 0},
     {"id": "wall_nw", "kind": "box", "height": "low", "center": [-18, -30], "size": [1.2, 7], "heading_deg": 0},
     {"id": "wall_ne", "kind": "box", "height": "low", "center": [25, -55], "size": [9, 1.2], "heading_deg": 20},
     {"id": "wall_sw", "kind": "box", "height": "low", "center": [-60, 60], "size": [7, 1.2], "heading_deg": 0}

@@ -6,11 +6,12 @@ extends Node3D
 ##
 ## **Bot hook (roadmap 1.6):** `controllers` maps tank id -> [SeatController]. Every tick the duel calls
 ## `command_for(match, id)` on each (id order) and passes the non-null answers to `Match.step`. Seat 0 is a
-## [PlayerController]; seat 1 is an [IdleController] (target practice). A bot = a `SeatController` subclass put
-## into `controllers[1]` in [method _make_controllers]; nothing else changes.
+## [PlayerController]; seat 1 is the opponent chosen in the start panel / pause menu ([Opponent]): an
+## [IdleController] (still target) or a [BotController] (`easy` / `normal` / `hard`), created fresh for every match
+## in [method _make_controllers]. F3 toggles the bot debug overlay in the HUD.
 ##
 ## Command line (after `--`): `--autostart [--player=pz4h] [--target=tiger1] [--start=headon|flank] [--seed=N]
-## [--scheme=a|b] [--camera=follow|third] [--demo] [--ff=N] [--pause]`. `--demo` drives toward the target (until `demo_gap_m`),
+## [--opponent=still|easy|normal|hard] [--botdebug] [--scheme=a|b] [--camera=follow|third] [--demo] [--ff=N] [--pause]`. `--demo` drives toward the target (until `demo_gap_m`),
 ## aims at it and fires continuously; `--ff=N` steps N ticks before the first frame (screenshots, playtests); `--pause` opens the pause menu at once.
 
 enum Phase { START, PLAYING, PAUSED }
@@ -25,6 +26,7 @@ var _accumulator: float = 0.0
 var _player_tank: String = ""
 var _target_tank: String = ""
 var _start_name: String = ""
+var _opponent: String = "normal"
 var _seed_arg: int = -1
 var _reverse_override: int = -1
 var _demo: bool = false
@@ -78,9 +80,10 @@ func _ready() -> void:
 	_player_tank = duel_cfg["default_player_tank"]
 	_target_tank = duel_cfg["default_target_tank"]
 	_start_name = duel_cfg["default_start"]
+	_opponent = String(duel_cfg["default_opponent"])
 	var autostart := _parse_args()
 	var map_def := MapDef.from_dict(duel_cfg["default_map"], _db.map(duel_cfg["default_map"]))
-	_start_panel.setup(_db, map_def.start_names(), _player_tank, _target_tank, _start_name, _cfg["hud"]["menu"])
+	_start_panel.setup(_db, map_def.start_names(), _player_tank, _target_tank, _start_name, _opponent, _cfg["hud"]["menu"])
 	_start_panel.start_requested.connect(_on_start_requested)
 	_ui.add_child(_start_panel)
 	_pause_menu.setup(_cfg["hud"]["menu"])
@@ -90,6 +93,7 @@ func _ready() -> void:
 	_pause_menu.scheme_changed.connect(func(i: int) -> void: _set_scheme(i as PlayerController.Scheme))
 	_pause_menu.camera_changed.connect(func(i: int) -> void: _set_camera_mode(i as CameraRig.Mode))
 	_pause_menu.reverse_inverted_changed.connect(_on_reverse_changed)
+	_pause_menu.opponent_changed.connect(_on_opponent_changed)
 	_pause_menu.back_requested.connect(_back_to_start)
 	_pause_menu.quit_requested.connect(func() -> void: get_tree().quit())
 	_ui.add_child(_pause_menu)
@@ -123,6 +127,10 @@ func _parse_args() -> bool:
 			autostart = true
 		elif arg == "--demo":
 			_demo = true
+		elif arg == "--botdebug":
+			_hud.bot_debug = true
+		elif arg.begins_with("--opponent="):
+			_opponent = arg.substr(11)
 		elif arg == "--pause":
 			_open_pause = true
 		elif arg.begins_with("--ff="):
@@ -144,10 +152,11 @@ func _parse_args() -> bool:
 
 # --- match lifecycle -------------------------------------------------------------------------------------------
 
-func _on_start_requested(player_tank: String, target_tank: String, start: String) -> void:
+func _on_start_requested(player_tank: String, target_tank: String, start: String, opponent: String) -> void:
 	_player_tank = player_tank
 	_target_tank = target_tank
 	_start_name = start
+	_opponent = opponent
 	_start_match()
 
 
@@ -194,11 +203,12 @@ func _start_match() -> void:
 		_pause()
 
 
-## One controller per seat. Roadmap 1.6: put the bot for seat 1 here.
+## One controller per seat: the player on seat 0, the chosen [Opponent] (fresh, for the new [Match]) on seat 1.
 func _make_controllers() -> void:
 	controllers.clear()
 	controllers[0] = _player
-	controllers[1] = IdleController.new()
+	controllers[1] = Opponent.make_controller(_opponent, _db, _match, 1)
+	_hud.bot = controllers[1] as BotController
 
 
 func _build_world() -> void:
@@ -252,6 +262,7 @@ func _restart() -> void:
 func _back_to_start() -> void:
 	_teardown_match()
 	_hud.active = false
+	_hud.bot = null
 	_pause_menu.visible = false
 	_player.enabled = false
 	_show_start_panel()
@@ -268,7 +279,7 @@ func _show_start_panel() -> void:
 func _pause() -> void:
 	_phase = Phase.PAUSED
 	_pause_menu.sync(int(_player.scheme), int(_cam.mode), _match.defs[_player_id].reverse_steer_inverted,
-		_match.seed_value)
+		_match.seed_value, _opponent)
 	_pause_menu.visible = true
 	_player.enabled = false
 	_apply_mouse_mode()
@@ -303,6 +314,16 @@ func _on_reverse_changed(on: bool) -> void:
 	_start_match()
 
 
+func _on_opponent_changed(opponent: String) -> void:
+	_opponent = opponent
+	_start_match()
+
+
+func _toggle_bot_debug() -> void:
+	_hud.bot_debug = not _hud.bot_debug
+	_hud.show_toast("Bot debug on" if _hud.bot_debug else "Bot debug off")
+
+
 func _apply_mouse_mode() -> void:
 	_hud.menu_open = _phase != Phase.PLAYING
 	if _phase == Phase.PLAYING:
@@ -315,7 +336,7 @@ func _apply_mouse_mode() -> void:
 func _refresh_indicator() -> void:
 	if _match == null:
 		return
-	_hud.indicator_text = "Controls %s | %s | reverse steering %s | Esc menu  F1 scheme  F2 camera  R restart" % [
+	_hud.indicator_text = "Controls %s | %s | reverse steering %s | Esc menu  F1 scheme  F2 camera  F3 bot debug  R restart" % [
 		"A" if _player.scheme == PlayerController.Scheme.A else "B",
 		"follow camera" if _cam.mode == CameraRig.Mode.FOLLOW else "third person",
 		"inverted" if _match.defs[_player_id].reverse_steer_inverted else "normal"]
@@ -341,6 +362,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_set_scheme(PlayerController.Scheme.B if _player.scheme == PlayerController.Scheme.A else PlayerController.Scheme.A)
 	elif event.is_action_pressed(&"toggle_camera"):
 		_set_camera_mode(CameraRig.Mode.THIRD_PERSON if _cam.mode == CameraRig.Mode.FOLLOW else CameraRig.Mode.FOLLOW)
+	elif event.is_action_pressed(&"toggle_bot_debug"):
+		_toggle_bot_debug()
 	elif event.is_action_pressed(&"zoom_in"):
 		_cam.add_zoom_steps(1)
 	elif event.is_action_pressed(&"zoom_out"):

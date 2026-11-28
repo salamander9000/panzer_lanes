@@ -15,7 +15,7 @@ LAN later. Greybox first; stylised low-poly ("not too low") art later. [GDD](GDD
 |------|-------|-------|
 | Design | GDD, 13 ADRs, 7 specs written (Phase 1 specs ready to build) | `design/` |
 | Agent setup | 8 agents + gpt twins adapted from hotf, `opencode.json` (MCP servers shared with hotf) | `.opencode/agents/`, `opencode.json` |
-| Godot project | Godot 4.7 Forward+, GUT 9.7.1; main scene = greybox target-practice duel `game/duel/duel.tscn` (camera, controls A/B, HUD, hit feedback, armour outline, audio; [controls_camera as built](specs/controls_camera.md#as-built)); feel numbers in `data/view/` | `project.godot`, `game/`, `data/view/`, `addons/gut/` |
+| Godot project | Godot 4.7 Forward+, GUT 9.7.1; main scene = greybox duel `game/duel/duel.tscn` vs still target or duel bot (camera, controls A/B, HUD, hit feedback, armour outline, audio; [controls_camera as built](specs/controls_camera.md#as-built)); feel numbers in `data/view/` | `project.godot`, `game/`, `data/view/`, `addons/gut/` |
 | Tools | validate_data, test, check_doc_links, worktree, shot, play, godot, sync_agent_twins; `batch.sh duel` (bot vs bot headless, metrics, [ai_and_balance as built](specs/ai_and_balance.md#as-built)) | `tools/` |
 | Sim, game, data | `DataDB` loader + validator (45 tests), `data/rules/sim.json` + `armour.json` (estimated); tanks Pz IV H, M4A1 (75), Tiger I + their 3 guns ([tank_combat as built](specs/tank_combat.md#as-built)); deterministic combat sim (tick loop, movement, collision, turret, gun, shells, armour; ~8000 ticks/s headless) + `duel_arena` greybox map ([architecture as built](specs/architecture.md#sim-core-roadmap-11-13)); duel bot `sim/ai/` with easy / normal / hard in `data/ai/difficulty.json` ([ai_and_balance as built](specs/ai_and_balance.md#as-built)); 266 tests | `sim/`, `data/`, `tests/` |
 | Assets | First credited greybox duel audio set ready to wire in the duel view; Poly Haven textures deferred to Phase 4 | [Audio cue list](../assets/audio/README.md), [credits](../CREDITS.md) |
@@ -28,7 +28,8 @@ Plan (David, 2026-11-28; all Claude agents except audio on GPT):
 2. Wave 2: `sim-core` (1.1-1.3, **done** 2026-11-28, Full verification: tester PASS, reviewer findings fixed).
 3. Wave 3: `duel-view` (1.5) with a stationary target tank (**done** 2026-11-28, Feature check; -> **David plays target practice**, APPROVALS A2); `audio` (0.5, GPT,
    **done**, assets only).
-4. `duel-bot` (1.6-1.7, **done** 2026-11-29, Full verification minus playtest: bot not yet wired into `game/duel`; tester PASS, reviewer fixes applied; [first duel batch](reviews/2026-11-28_first_duel_batch/README.md): Pz IV vs M4 head-on on target, turret shadows the hull so angling barely matters, map seat bias, M4 never beats the Tiger -> architect). Next: wire `DuelBot` into the duel scene, then the camera test (1.8).
+4. `duel-bot` (1.6-1.7, **done** 2026-11-29, Full verification minus playtest: bot not yet wired into `game/duel`; tester PASS, reviewer fixes applied; [first duel batch](reviews/2026-11-28_first_duel_batch/README.md): Pz IV vs M4 head-on on target, turret shadows the hull so angling barely matters, map seat bias, M4 never beats the Tiger -> architect). 
+5. `bot-wiring` (1.5 finish, **done** 2026-11-29, Feature check; playtest scripted/headless only): duel vs still target or bot easy / normal / hard (start panel + pause menu), F3 bot debug overlay, B2 map fix (`wall_mid` removed). -> **David plays a bot duel** (APPROVALS A2). Next: camera test (1.8).
 
 Shared contracts written first: data schemas ([data/README](../data/README.md#schemas-phase-1)), sim API
 ([architecture](specs/architecture.md#sim-api)).

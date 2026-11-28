@@ -134,4 +134,6 @@ Numbers and proposals: [first duel batch](../reviews/2026-11-28_first_duel_batch
 head-on 52.5 / 47.5 % (TTK 26.6 s) on target; ladder hard > normal > easy holds (77 %, 96 %); ricochets 2-7 % (target
 10-25 %) and front impact angles 2-4 deg, because frontal shots that cross the turret width hit the turret (75-90 %
 of hits are `turret_front`), so hull angling and flanking barely matter; M4 vs Tiger 0 % head-on and flank (flank
-target not met); map seat bias ~56-60 % for seat 0 in head-on.
+target not met); map seat bias ~56-60 % for seat 0 in head-on. **B2 applied** (2026-11-29, `bot-wiring`): `wall_mid`
+removed from `duel_arena.json` (measured seat 0 head-on 71.5 -> 47 %). The bot is wired into the duel scene as seat 1
+([controls_camera as built](controls_camera.md#as-built)).

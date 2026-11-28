@@ -1,19 +1,21 @@
 class_name PauseMenu
 extends PanelContainer
-## Esc menu of the duel: Resume, Restart, control scheme, camera, reverse steering, bot difficulty (disabled until the
-## bot exists), back to the start panel, quit. Emits signals; the duel applies them.
+## Esc menu of the duel: Resume, Restart, control scheme, camera, reverse steering, opponent (still target or a bot
+## level; changing it restarts the duel), back to the start panel, quit. Emits signals; the duel applies them.
 
 signal resume_requested
 signal restart_requested
 signal scheme_changed(index: int)
 signal camera_changed(index: int)
 signal reverse_inverted_changed(on: bool)
+signal opponent_changed(opponent: String)
 signal back_requested
 signal quit_requested
 
 var _scheme: OptionButton = OptionButton.new()
 var _camera: OptionButton = OptionButton.new()
 var _reverse: CheckButton = CheckButton.new()
+var _opponent: OptionButton = OptionButton.new()
 var _seed_label: Label = Label.new()
 
 
@@ -50,10 +52,11 @@ func setup(menu_cfg: Dictionary) -> void:
 	_reverse.text = "Reverse steering inverted (restarts the duel)"
 	_reverse.toggled.connect(func(on: bool) -> void: reverse_inverted_changed.emit(on))
 	box.add_child(_reverse)
-	var diff := OptionButton.new()
-	diff.add_item("Bot difficulty: coming with the bot")
-	diff.disabled = true
-	box.add_child(diff)
+	Opponent.fill(_opponent, Opponent.STILL)
+	for i in Opponent.IDS.size():
+		_opponent.set_item_text(i, "Opponent: %s (restarts the duel)" % Opponent.LABELS[i])
+	_opponent.item_selected.connect(func(i: int) -> void: opponent_changed.emit(Opponent.IDS[i]))
+	box.add_child(_opponent)
 	box.add_child(_button("Back to start panel", func() -> void: back_requested.emit()))
 	box.add_child(_button("Quit", func() -> void: quit_requested.emit()))
 	_seed_label.add_theme_font_size_override("font_size", int(menu_cfg["seed_font_size"]))
@@ -62,9 +65,10 @@ func setup(menu_cfg: Dictionary) -> void:
 	box.add_child(_seed_label)
 
 
-## Shows the current settings in the controls (without emitting their signals) and the match seed.
-func sync(scheme_index: int, camera_index: int, reverse_inverted: bool, match_seed: int) -> void:
+## Shows the current settings in the controls (without emitting their signals), the opponent id and the match seed.
+func sync(scheme_index: int, camera_index: int, reverse_inverted: bool, match_seed: int, opponent: String) -> void:
 	_seed_label.text = "match seed %d" % match_seed
+	_opponent.select(maxi(Opponent.index_of(opponent), 0))
 	_scheme.select(scheme_index)
 	_camera.select(camera_index)
 	_reverse.set_pressed_no_signal(reverse_inverted)

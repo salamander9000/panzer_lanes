@@ -51,10 +51,11 @@ in a small start panel), restart key R. Launch: `tools/play.sh res://game/duel/d
 ### Target-practice duel (roadmap 1.5)
 
 Launch: `tools/play.sh res://game/duel/duel.tscn` (it is also the project's main scene now). A start panel picks your
-tank, the target's tank and the start (`headon` / `flank`); the target is an idle tank (no bot yet).
+tank, the enemy tank, the start (`headon` / `flank`) and the opponent: still target | bot easy | bot normal (default,
+`duel.json default_opponent`) | bot hard (see "Bot opponent" below).
 
 **Files.** `game/duel/duel.tscn` + `duel.gd` (scene driver); `game/input/` (`scheme_b.gd`, `seat_controller.gd`,
-`idle_controller.gd`, `player_controller.gd`); `game/view/` (`camera_math.gd`, `camera_rig.gd`, `world_view.gd`,
+`idle_controller.gd`, `player_controller.gd`, `bot_controller.gd`, `opponent.gd`); `game/view/` (`camera_math.gd`, `camera_rig.gd`, `world_view.gd`,
 `tank_view.gd`, `fx_view.gd`, `view_util.gd`); `game/ui/` (`hud.gd`, `armour_outline.gd`, `start_panel.gd`,
 `pause_menu.gd`, `ui_theme.gd`); `game/audio/` (`duel_audio.gd`, `audio_math.gd`); numbers in `data/view/*.json`
 ([schema](../../data/README.md#viewjson)); tests `tests/unit/test_input_scheme_b.gd`, `test_camera_math.gd`,
@@ -72,11 +73,22 @@ interpolates `prev_pos/prev_heading/prev_turret_yaw` -> current with `alpha = ac
 Shell tracers are the game's own nodes keyed by shell id: a shell that ended this tick is drawn flying on to its event
 `point` for its last tick, so it visibly arrives.
 
-**Bot hook (roadmap 1.6).** `SeatController.command_for(match: Match, tank_id: int) -> TankCommand` (null = no
-command). The duel holds `controllers: Dictionary[int, SeatController]`; once per tick, in tank-id order, before
-`Match.step`, it asks each and passes the non-null answers. Seat 0 = `PlayerController`, seat 1 = `IdleController`
-(returns null: the target stands still, never fires). **To add the bot: subclass `SeatController` and put it into
-`controllers[1]` in `Duel._make_controllers()`.** Nothing else in `game/` changes.
+**Bot hook.** `SeatController.command_for(match: Match, tank_id: int) -> TankCommand` (null = no command). The duel
+holds `controllers: Dictionary[int, SeatController]`; once per tick, in tank-id order, before `Match.step`, it asks each
+and passes the non-null answers. Seat 0 = `PlayerController`; seat 1 from `Duel._make_controllers()` via
+`Opponent.make_controller` (`game/input/opponent.gd`, the one list of choices `still|easy|normal|hard` shared by start
+panel, pause menu and duel): `IdleController` (returns null: stands still, never fires) or `BotController`.
+
+**Bot opponent (roadmap 1.5 finish).** `BotController` (`game/input/bot_controller.gd`) wraps
+`DuelBot.new(db, match, seat, level)` and returns `bot.command_for_tick(match)`; `bot.errors` -> one `push_warning`.
+The bot seeds its own RNG from `match.seed_value` + seat, so the match seed in the pause menu reproduces a duel. Every
+new match (start, R, pause-menu Restart, opponent change) creates a fresh controller. Pause menu: "Opponent: ..."
+selector (restarts the duel). CLI for agents: `--opponent=still|easy|normal|hard`, `--botdebug`.
+**Debug overlay** (F3, `toggle_bot_debug`, off by default): a HUD line top-left `bot <level> | <last_behaviour> | fire
+block: <fire_block> | target: <id>` (or "bot: none (still target)", red errors line if any) and an orange marker
+"bot aim" at the bot's `aim_point` on the ground; sizes / colours in `hud.json bot_debug`. Tests in
+`tests/unit/test_duel_game.gd` (opponent -> controller type, restart / opponent change recreate the bot, overlay
+toggle, BotController deterministic, bad level does not crash).
 
 **Input map** (`project.godot`): `move_forward/back/left/right` (W S A D), `fire` (LMB), `aim_precise` (RMB hold),
 `zoom_in/out` (wheel), `toggle_scheme` (F1), `toggle_camera` (F2), `restart` (R), `pause` (Esc). Window 1920x1080,

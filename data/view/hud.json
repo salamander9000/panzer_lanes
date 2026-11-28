@@ -167,6 +167,32 @@
       0.75
     ]
   },
+  "bot_debug": {
+    "font_size": 16,
+    "left_px": 18,
+    "top_px": 18,
+    "color": [
+      1,
+      0.85,
+      0.3,
+      0.95
+    ],
+    "error_color": [
+      1,
+      0.35,
+      0.3,
+      1.0
+    ],
+    "marker_radius_px": 11,
+    "marker_line_px": 2,
+    "marker_color": [
+      1,
+      0.55,
+      0.1,
+      0.95
+    ],
+    "marker_font_size": 13
+  },
   "end_banner": {
     "font_size": 54,
     "sub_font_size": 22,

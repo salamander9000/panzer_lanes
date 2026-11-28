@@ -1,18 +1,20 @@
 class_name StartPanel
 extends PanelContainer
-## Start screen of the duel: pick your tank, the target's tank and the start, then Start.
+## Start screen of the duel: pick your tank, the target's tank, the start and the opponent (still target or a bot
+## level), then Start.
 
-signal start_requested(player_tank: String, target_tank: String, start: String)
+signal start_requested(player_tank: String, target_tank: String, start: String, opponent: String)
 
 var _player: OptionButton = OptionButton.new()
 var _target: OptionButton = OptionButton.new()
 var _start: OptionButton = OptionButton.new()
+var _opponent: OptionButton = OptionButton.new()
 
 
 ## [param db] lists the tanks (allies, then germany; each by id); [param start_names] the scenarios of the map; the defaults
 ## pre-select entries. [param menu_cfg] = `hud.json` `menu` (theme).
 func setup(db: DataDB, start_names: PackedStringArray, default_player: String, default_target: String,
-		default_start: String, menu_cfg: Dictionary) -> void:
+		default_start: String, default_opponent: String, menu_cfg: Dictionary) -> void:
 	theme = UiTheme.build(menu_cfg)
 	add_theme_stylebox_override("panel", UiTheme.box(menu_cfg, ViewUtil.color(menu_cfg["panel_bg"])))
 	set_anchors_preset(Control.PRESET_CENTER)
@@ -26,7 +28,7 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 	add_child(margin)
 	margin.add_child(box)
 	var title := Label.new()
-	title.text = "PANZER LANES  -  target practice"
+	title.text = "PANZER LANES  -  duel"
 	title.add_theme_font_size_override("font_size", 30)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
@@ -41,7 +43,8 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 		_start.add_item(start_names[i])
 		if start_names[i] == default_start:
 			_start.select(i)
-	for pair: Array in [["Your tank", _player], ["Target tank", _target], ["Start", _start]]:
+	Opponent.fill(_opponent, default_opponent)
+	for pair: Array in [["Your tank", _player], ["Target tank", _target], ["Start", _start], ["Opponent", _opponent]]:
 		var l := Label.new()
 		l.text = pair[0]
 		grid.add_child(l)
@@ -49,7 +52,7 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 		o.custom_minimum_size = Vector2(300, 0)
 		grid.add_child(o)
 	var help := Label.new()
-	help.text = "W/S drive, A/D turn (F1: screen-relative scheme)   Mouse aims   LMB fire   RMB look further   Wheel zoom\nF2 third person   R restart   Esc menu"
+	help.text = "W/S drive, A/D turn (F1: screen-relative scheme)   Mouse aims   LMB fire   RMB look further   Wheel zoom\nF2 third person   F3 bot debug   R restart   Esc menu"
 	help.add_theme_font_size_override("font_size", 14)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(help)
@@ -58,7 +61,8 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 	go.custom_minimum_size = Vector2(0, 40)
 	go.pressed.connect(func() -> void:
 		start_requested.emit(String(_player.get_item_metadata(_player.selected)),
-			String(_target.get_item_metadata(_target.selected)), _start.get_item_text(_start.selected)))
+			String(_target.get_item_metadata(_target.selected)), _start.get_item_text(_start.selected),
+			String(_opponent.get_item_metadata(_opponent.selected))))
 	box.add_child(go)
 	go.grab_focus.call_deferred()
 

@@ -2,7 +2,7 @@ class_name Hud
 extends Control
 ## The duel HUD, drawn in one pass: own HP bar and ammo, reticle with range indicator, reload ring around the cursor,
 ## enemy HP bars over the tanks, hit markers at impact points, kill feed, scheme / camera indicator, toasts, end banner.
-## Reads sim state and events only. Sizes and colours: `data/view/hud.json`.
+## An optional debug overlay shows what the bot is doing (F3). Reads sim state and events only. Sizes and colours: `data/view/hud.json`.
 
 enum End { NONE, WON, LOST }
 
@@ -14,6 +14,10 @@ var active: bool = false
 ## True while the start panel or the pause menu is open: the reticle and the end banner are not drawn (the system
 ## cursor is shown instead).
 var menu_open: bool = false
+## Bot debug overlay on / off (F3, off by default): a text line and a marker at the bot's aim point.
+var bot_debug: bool = false
+## The opponent's controller, set by the duel; null for a still target (the overlay then says "no bot").
+var bot: BotController = null
 
 var _cfg: Dictionary
 var _tank_cfg: Dictionary
@@ -132,6 +136,8 @@ func _draw() -> void:
 	_draw_hp_bar(own)
 	_draw_kill_feed()
 	_draw_indicator()
+	if bot_debug:
+		_draw_bot_debug()
 	_draw_toast_and_banner()
 
 
@@ -253,6 +259,32 @@ func _draw_kill_feed() -> void:
 func _draw_indicator() -> void:
 	var c: Dictionary = _cfg["indicator"]
 	_text(Vector2(float(c["left_px"]), size.y - float(c["bottom_px"])), indicator_text, int(c["font_size"]), ViewUtil.color(c["color"]))
+
+
+func _draw_bot_debug() -> void:
+	var c: Dictionary = _cfg["bot_debug"]
+	var color := ViewUtil.color(c["color"])
+	var pos := Vector2(float(c["left_px"]), float(c["top_px"]) + float(c["font_size"]))
+	if bot == null:
+		_text(pos, "bot: none (still target)", int(c["font_size"]), color)
+		return
+	var b := bot.bot
+	var target := "-" if b.target_id < 0 else str(b.target_id)
+	_text(pos, "bot %s | %s | fire block: %s | target: %s" % [bot.level, b.last_behaviour, b.fire_block, target],
+		int(c["font_size"]), color)
+	if not b.errors.is_empty():
+		_text(pos + Vector2(0.0, float(c["font_size"]) + 4.0), "bot errors: " + ", ".join(b.errors), int(c["font_size"]),
+			ViewUtil.color(c["error_color"]))
+	var s := _cam.screen_of(ViewUtil.v3(b.aim_point, 0.0))
+	if s == Vector2.INF:
+		return
+	var r := float(c["marker_radius_px"])
+	var lw := float(c["marker_line_px"])
+	var mc := ViewUtil.color(c["marker_color"])
+	draw_arc(s, r, 0.0, TAU, 24, mc, lw, true)
+	draw_line(s + Vector2(-r, -r), s + Vector2(r, r), mc, lw)
+	draw_line(s + Vector2(-r, r), s + Vector2(r, -r), mc, lw)
+	_text(s + Vector2(r + 4.0, -r), "bot aim", int(c["marker_font_size"]), mc)
 
 
 func _draw_toast_and_banner() -> void:
