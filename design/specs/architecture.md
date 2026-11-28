@@ -153,3 +153,58 @@ this; just don't let `game/` mutate state.
   [data/README](../../data/README.md#validator-checks).
 - Tests: `tests/unit/test_data_db.gd` copies `tests/fixtures/data_valid/` (kept out of the import scan by a
   `.gdignore`) to `user://` and breaks one file per test.
+
+### Sim core (roadmap 1.1-1.3)
+
+Files: `sim/core/` (`match.gd`, `match_state.gd`, `match_setup.gd`, `tank_command.gd`, `sim_event.gd`,
+`hash_ctx.gd`, `sim_rules.gd`, `sim_math.gd`), `sim/world/` (`obb.gd`, `convex_poly.gd`, `sweep.gd`, `collision.gd`,
+`obstacle_def.gd`, `map_def.gd`), `sim/tank/` (`tank_def.gd`, `gun_def.gd`, `tank_state.gd`, `wreck_state.gd`,
+`movement.gd`, `turret.gd`, `gun.gd`), `sim/combat/` (`armour.gd`, `armour_rules.gd`, `shell_state.gd`, `shells.gd`).
+Rule details and corner cases: [tank_combat as built](tank_combat.md#sim-roadmap-11-13).
+
+```gdscript
+var setup := MatchSetup.new()        # map_id, start ("headon" | "flank" | ... | "random"; default "random"), add_seat(team, tank_id)
+var m := Match.new(db, setup, seed, keep_log := true)   # m.errors (empty = ok), m.rules (SimRules), m.defs[id] (TankDef), m.state, m.event_log
+Match.check_setup(db, setup) -> PackedStringArray       # static; unknown map/tank/start, team not int 0/1, too few starts
+var events: Array[SimEvent] = m.step({id: TankCommand.make(throttle, steer, aim_point, fire)})
+m.state_hash() -> int
+```
+
+- `start = "random"` draws one `randi_range` from the match rng (before anything else) over the sorted scenario
+  names. Seat i takes the k-th start entry of its team. Setup errors go to `m.errors` (no `push_error`); the rng is
+  seeded first, so even a failed match hashes the same.
+- `keep_log = false` leaves `event_log` empty (long batches); `step` still returns the events.
+- Commands: missing id = previous throttle/steer/aim, no fire. Throttle/steer clamped, non-finite -> 0; a non-finite
+  aim keeps the previous aim. A tank never given an aim point carries its turret with the hull; any command sets the
+  aim, so `aim_point = Vector2.ZERO` turns the turret to the origin.
+- `MatchState`: `tick`, `rng`, `tanks: Array[TankState]` (index = id), `shells`, `wrecks`, `map` (`MapDef`),
+  `contacts` (sorted string keys), `next_shell_id`, `start_name`.
+- `TankState` (beyond the contract): `prev_pos`, `prev_heading`, `prev_turret_yaw` (view interpolation),
+  `bloom_rad`, `killed_by`, `throttle`, `steer`, `aim_point`, `has_aim`, `def`; `pivot()`, `hull_obb()`,
+  `turret_obb()`. `ShellState`: `id`, `owner`, `pos`, `prev_pos`, `dir`, `travelled`, `speed`, `ammo`, low-cover memory.
+- **Tick order** (`Match.step`): 1 store `prev_*`, apply commands; 2 movement; 3 collision (4 relaxation passes);
+  4 turret (hull carry, then traverse); 5 reload, bloom, fire; 6 shells in id order incl. the new ones, all swept
+  against the start-of-phase state, then applied in id order; wrecks of tanks killed this tick added; 7 wreck expiry;
+  8 `tick += 1`.
+- **Events** (`SimEvent`: `tick`, `type: StringName`, `data`; vectors as `[x, z]`; `to_dict()` sorted keys):
+  `shot_fired {tank, shell, pos, dir, ammo}`; `shell_hit {shell, owner, target, part, face, impact_deg, theta_deg,
+  effective_mm, pen, r, result, damage, hp, point}`; `shell_expired {shell, owner, reason: range|obstacle|low_cover|bounds,
+  obstacle, point}`; `tank_destroyed {tank, by, point}`; `collision {a, b, obstacle, kind: tank|obstacle|bounds, point}`
+  (only when a contact begins); `wreck_expired {tank, obstacle}`. Faces, parts, results are `String`.
+- **Query helpers** (the only armour model; bots and the HUD outline use these):
+  `GunDef.pen_at(distance_m, ammo := "ap")`, `GunDef.base_damage()`; `TankDef.plate(part, face) -> Vector2(mm, slope_rad)`;
+  `Armour.resolve(pen, mm, slope_rad, h_rad, base_damage, rules) -> {result, effective_mm, theta, r, damage}` (the
+  shell hit path uses it too); `Armour.expected(gun, distance, tank_def, part, face, h_rad, rules)`;
+  `Armour.face_hit(obb, a, b) -> {hit, t, face, point, h, normal, inside}`;
+  `Armour.expected_vs_tank(gun, shooter_pos, target, rules, ammo := "ap", aim_at := Vector2.INF) -> {hit, part, face,
+  h, distance, point, result, effective_mm, theta, r, damage}` (aims at the target pivot by default);
+  `Armour.expected_per_face(gun, shooter_pos, target, rules, ammo := "ap") -> {hull|turret: {front|side|rear: {visible,
+  h, ...resolve}}}` (`side` = the side facing the shooter; casemates have no `turret` key). `Sweep.*`, `Collision.sat()`.
+- **Hashing**: every stateful class has `hash_into(ctx: HashCtx)`; the ctx writes tick, rng seed and state, every tank
+  and shell field, wrecks and contacts in a fixed order into a byte buffer (floats as 64-bit) and `state_hash()`
+  reduces it to an int. No Dictionary iteration order is relied on.
+- **Determinism**: tested (same seed + scripted 60 s duel of real tanks twice => identical log and hash; another
+  seed differs); the tester also confirmed it across separate Godot processes.
+- **Performance**: a 60 s (1800-tick) two-tank duel steps headless in ~0.22 s, ~8000 ticks/s.
+- `SimRules` / `ArmourRules` are typed copies of `rules/sim.json` / `rules/armour.json` with no numeric defaults.
+  Solver constants (`Collision.ITERATIONS = 4`, push skin 0.1 mm, tie epsilons) are named consts, not data.

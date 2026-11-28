@@ -85,6 +85,17 @@ func test_standing_vs_moving_turn_rate() -> void:
 	assert_almost_eq(rad_to_deg(m.state.tanks[0].heading), 1.0, 1e-6, "moving 30 deg/s = 1 deg per tick")
 
 
+func test_standing_speed_threshold_comes_from_data() -> void:
+	var m := _m({"sim_mut": func(d: Dictionary) -> void: d["movement"]["standing_speed_mps"] = 1.0})
+	m.state.tanks[0].speed = 0.5
+	m.step({0: TankCommand.make(1.0, 1.0)})   # speed 0.67 < 1.0: still the standing rate (2 deg per tick)
+	assert_almost_eq(rad_to_deg(m.state.tanks[0].heading), 2.0, 1e-6)
+	var m2 := _m({"sim_mut": func(d: Dictionary) -> void: d["movement"]["standing_speed_mps"] = 0.1})
+	m2.state.tanks[0].speed = 0.5
+	m2.step({0: TankCommand.make(1.0, 1.0)})
+	assert_almost_eq(rad_to_deg(m2.state.tanks[0].heading), 1.0, 1e-6, "above the threshold: moving rate")
+
+
 func test_steer_right_turns_clockwise() -> void:
 	var m := _m()
 	m.step({0: TankCommand.make(0.0, 1.0)})

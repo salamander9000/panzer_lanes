@@ -16,11 +16,13 @@ var mass_class: String = "medium"
 var reverse_steer_inverted: bool = false
 var hull_length_m: float = 1.0
 var hull_width_m: float = 1.0
+## Heights are for Phase 3 (call-ins from above, roof hits); Phase 1 is flat 2D.
 var hull_height_m: float = 1.0
 ## False for casemate tanks: no turret box, hits are hull hits.
 var has_turret: bool = true
 var turret_length_m: float = 0.0
 var turret_width_m: float = 0.0
+## For Phase 3 (see hull_height_m).
 var turret_height_m: float = 0.0
 ## Pivot ahead (+) of the hull centre along the hull axis (0 for casemates).
 var pivot_offset_m: float = 0.0
@@ -28,13 +30,14 @@ var casemate: bool = false
 var gun_arc_rad: float = 0.0
 var traverse_rad_s: float = 1.0
 var barrel_length_m: float = 1.0
+## For Phase 3 (shell height).
 var muzzle_height_m: float = 1.0
 var gun: GunDef = null
 ## Radius around the hull centre that contains hull and turret box (cheap shell broad phase).
 var bound_radius_m: float = 1.0
 ## part ("hull" / "turret") -> face ("front" / "side" / "rear") -> Vector2(mm, slope in rad).
 var plates: Dictionary = {}
-## part -> roof mm.
+## part -> roof mm (Phase 3: roof hits from above).
 var roof_mm: Dictionary = {}
 
 

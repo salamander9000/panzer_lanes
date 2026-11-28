@@ -392,6 +392,8 @@ func test_map_bounds_min_below_max() -> void:
 func test_map_obstacle_checks() -> void:
 	var errors := _load_mutated(MAP, func(d: Dictionary) -> void: d["obstacles"][1]["id"] = "house_1")
 	_assert_error(errors, [MAP + ": obstacles[1].id: duplicate obstacle id 'house_1'"])
+	errors = _load_mutated(MAP, func(d: Dictionary) -> void: d["obstacles"][0]["id"] = "wreck_3")
+	_assert_error(errors, [MAP + ": obstacles[0].id: obstacle ids must not start with 'wreck_'"])
 	errors = _load_mutated(MAP, func(d: Dictionary) -> void: d["obstacles"][0]["height"] = "medium")
 	_assert_error(errors, [MAP + ": obstacles[0].height: 'medium' is not one of low, high"])
 	errors = _load_mutated(MAP, func(d: Dictionary) -> void: d["obstacles"][0].erase("size"))
@@ -432,6 +434,10 @@ func test_sim_rules_checks() -> void:
 	_assert_error(errors, ["rules/sim.json: shells: missing required key"])
 	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["shells"]["low_cover_m"] = 0)
 	_assert_error(errors, ["rules/sim.json: shells.low_cover_m: must be > 0"])
+	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d.erase("movement"))
+	_assert_error(errors, ["rules/sim.json: movement: missing required key"])
+	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["movement"]["standing_speed_mps"] = 0)
+	_assert_error(errors, ["rules/sim.json: movement.standing_speed_mps: must be > 0"])
 
 
 func test_armour_rules_checks() -> void:

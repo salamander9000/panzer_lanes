@@ -49,6 +49,7 @@ const _SIM_SCHEMA: Dictionary = {
 	"reverse_steer_inverted_default": "bool",
 	"wreck_lifetime_s": "nonneg",
 	"shells": {"low_cover_m": "pos"},
+	"movement": {"standing_speed_mps": "pos"},
 }
 
 const _ARMOUR_RULES_SCHEMA: Dictionary = {
@@ -581,6 +582,8 @@ func _check_obstacle(o: Dictionary, rel: String, path: String, seen: Dictionary)
 		if seen.has(o["id"]):
 			_err(rel, path + ".id", "duplicate obstacle id '%s'" % o["id"])
 		seen[o["id"]] = true
+		if (o["id"] as String).begins_with("wreck_"):
+			_err(rel, path + ".id", "obstacle ids must not start with 'wreck_' (reserved for wrecks)")
 	match o.get("kind"):
 		"box":
 			_check_obj(o, {"center": "vec2", "size": "vec2", "heading_deg?": "float"}, rel, path)

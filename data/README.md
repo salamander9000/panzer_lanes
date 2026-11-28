@@ -66,6 +66,7 @@ key means changing this table, the validator and its users in the same commit.
 | `reverse_steer_inverted_default` (req) | bool | default when a tank does not set it |
 | `wreck_lifetime_s` (req) | float | wreck stays as a `high` obstacle this long (0 = until match end) |
 | `shells.low_cover_m` (req) | float > 0 | a hull hit is blocked (`low_cover`) when the shell left a `low` obstacle at most this many metres of flight before the hull entry point (hull-down behind a low wall); turret hits are never blocked by low obstacles |
+| `movement.standing_speed_mps` (req) | float > 0 | below this speed a tank turns at `turn_dps` (standing) instead of `turn_dps_moving` |
 
 ### `rules/armour.json`
 
@@ -113,7 +114,7 @@ Beyond required keys and types, `DataDB` also fails on: `nation` not fitting `si
 files in an unknown `tanks/<side>/` folder or loose in `tanks/`; duplicate ids; non-positive speeds, masses, hp,
 sizes, reload, damage, pen values (`roof_mm`, dispersion and `pivot_offset_m` may be 0, the latter negative);
 `rules/armour.json` multipliers outside 0..1; `pen_mm` keys not strictly ascending **in file order** or the first
-not `"0"`; map `bounds.min` not below `max`, duplicate obstacle ids, non-convex polygons, `team` not 0/1, empty
+not `"0"`; map `bounds.min` not below `max`, duplicate obstacle ids, obstacle ids starting with `wreck_` (reserved for wrecks), non-convex polygons, `team` not 0/1, empty
 `starts`. `source` must be a non-empty string. Polygon winding is not checked yet.
 
 ### `ai/difficulty.json`

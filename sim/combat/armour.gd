@@ -9,7 +9,7 @@ extends RefCounted
 ## Entry points closer than this (metres of segment length; 0.1 mm, positions are 32-bit) count as a corner tie.
 const TIE_DIST_EPS: float = 1.0e-4
 ## Dot products closer than this are equal (tie rule on corners).
-const TIE_DOT_EPS: float = 1.0e-9
+const TIE_DOT_EPS: float = 1.0e-6
 ## `cos(h) * cos(slope)` at or below this counts as grazing: effective armour = the cap.
 const COS_EPS: float = 1.0e-6
 
@@ -132,3 +132,61 @@ static func expected(gun: GunDef, distance_m: float, tank: TankDef, part: String
 		rules: ArmourRules, ammo: String = "ap") -> Dictionary:
 	var plate := tank.plate(part, face)
 	return resolve(gun.pen_at(distance_m, ammo), plate.x, plate.y, h_rad, gun.base_damage(ammo), rules)
+
+
+## What a shot of [param gun] fired from [param shooter_pos] (the muzzle or the shooter's pivot) would do to
+## [param target] right now, using the same hit test as a real shell: the line goes from [param shooter_pos] to
+## [param aim_at] (default: the target's turret pivot; use `target.pos` to aim at the hull centre), the turret box
+## wins when the line crosses it (casemates: always the hull), face and angle come from [method face_hit]. Returns
+## `{hit: false}` when the line misses, else `{hit: true, part, face, h, distance, point, result, effective_mm, theta,
+## r, damage}` (`distance` = flight distance to the entry point). For the HUD and bots; ignores obstacles.
+static func expected_vs_tank(gun: GunDef, shooter_pos: Vector2, target: TankState, rules: ArmourRules,
+		ammo: String = "ap", aim_at: Vector2 = Vector2.INF) -> Dictionary:
+	var to := target.pivot() if aim_at == Vector2.INF else aim_at
+	var part := "hull"
+	var fh: Dictionary = {"hit": false}
+	if target.def.has_turret:
+		fh = face_hit(target.turret_obb(), shooter_pos, to)
+		part = "turret"
+	if not fh["hit"]:
+		part = "hull"
+		fh = face_hit(target.hull_obb(), shooter_pos, to)
+	if not fh["hit"]:
+		return {"hit": false}
+	var distance := shooter_pos.distance_to(fh["point"])
+	var out := expected(gun, distance, target.def, part, fh["face"], fh["h"], rules, ammo)
+	out["hit"] = true
+	out["part"] = part
+	out["face"] = fh["face"]
+	out["h"] = fh["h"]
+	out["distance"] = distance
+	out["point"] = fh["point"]
+	return out
+
+
+## For the HUD armour outline: what the gun would do to every face of [param target] as seen from
+## [param shooter_pos]. Returns `{part: {face: {visible, h, result, effective_mm, theta, r, damage}}}` for part
+## `hull` (and `turret` unless casemate) and face `front` / `side` / `rear`. `side` is the side facing the shooter;
+## a face with `visible` false points away from the shooter (h is then 90 deg and the numbers are for a grazing
+## shot). Distance = shooter to the part's centre.
+static func expected_per_face(gun: GunDef, shooter_pos: Vector2, target: TankState, rules: ArmourRules,
+		ammo: String = "ap") -> Dictionary:
+	var out: Dictionary = {}
+	var parts: Array[String] = ["hull"]
+	if target.def.has_turret:
+		parts.append("turret")
+	for part in parts:
+		var obb: Obb = target.hull_obb() if part == "hull" else target.turret_obb()
+		var to_shooter := (shooter_pos - obb.center).normalized()
+		var distance := shooter_pos.distance_to(obb.center)
+		var side_normal := obb.right if to_shooter.dot(obb.right) >= 0.0 else -obb.right
+		var normals := {"front": obb.forward, "side": side_normal, "rear": -obb.forward}
+		out[part] = {}
+		for face: String in ["front", "side", "rear"]:
+			var dot := to_shooter.dot(normals[face])
+			var h := acos(clampf(dot, 0.0, 1.0))
+			var e := expected(gun, distance, target.def, part, face, h, rules, ammo)
+			e["visible"] = dot > 0.0
+			e["h"] = h
+			out[part][face] = e
+	return out

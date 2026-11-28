@@ -24,16 +24,20 @@ var state: MatchState = MatchState.new()
 ## Every event since tick 0.
 var event_log: Array[SimEvent] = []
 var seed_value: int = 0
+## False: [member event_log] is not appended to (long batches); [method step] still returns the events.
+var keep_log: bool = true
 
 
-## [param db] must be loaded and valid. [param seed] seeds the match's only random stream.
-func _init(db: DataDB, setup: MatchSetup, p_seed: int) -> void:
+## [param db] must be loaded and valid. [param seed] seeds the match's only random stream (also when the setup has
+## errors). [param p_keep_log] false skips the event log.
+func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) -> void:
 	seed_value = p_seed
+	keep_log = p_keep_log
+	state.rng.seed = p_seed
 	errors = Match.check_setup(db, setup)
 	if not errors.is_empty():
 		return
 	rules = SimRules.from_dicts(db.rules("sim"), db.rules("armour"))
-	state.rng.seed = p_seed
 	state.map = MapDef.from_dict(setup.map_id, db.map(setup.map_id))
 	var gun_defs: Dictionary = {}
 	var tank_defs: Dictionary = {}
@@ -61,7 +65,8 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int) -> void:
 		state.tanks.append(TankState.spawn(i, team, def, entry["pos"], entry["heading"]))
 
 
-## Problems with [param setup] against [param db] (empty = fine): unknown map, tank or start scenario, no seats,
+## Problems with [param setup] against [param db] (empty = fine): unknown map, tank or start scenario, no seats, a seat
+## team that is not the integer 0 or 1,
 ## or fewer start entries in the scenario than seats of a team.
 static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 	var out := PackedStringArray()
@@ -73,6 +78,11 @@ static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 	for seat in setup.seats:
 		if not db.has_tank(seat["tank_id"]):
 			out.append("unknown tank '%s'" % seat["tank_id"])
+		var team: Variant = seat["team"]
+		if typeof(team) != TYPE_INT or (team != 0 and team != 1):
+			out.append("seat team must be the integer 0 or 1, got %s" % str(team))
+	if not out.is_empty():
+		return out
 	var starts: Dictionary = db.map(setup.map_id)["starts"]
 	var scenarios: Array[String] = []
 	if setup.start == "random":
@@ -109,7 +119,8 @@ static func _nth_start(entries: Array, team: int, k: int) -> Dictionary:
 
 ## Advances the match by one tick and returns that tick's events (also appended to [member event_log]).
 ## [param commands]: tank id -> [TankCommand]; a tank without an entry keeps its throttle, steer and aim and does
-## not fire. Dead tanks ignore commands.
+## not fire. Dead tanks ignore commands. Non-finite throttle / steer count as 0, a non-finite aim point is ignored
+## (the previous aim stays).
 ##
 ## Tick order:
 ## 1. store `prev_*` (interpolation), apply commands (clamp throttle / steer);
@@ -133,11 +144,13 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 		var fire := false
 		var cmd: Variant = commands.get(t.id)
 		if t.alive and cmd is TankCommand:
+			# non-finite input (NaN / inf from a buggy bot) must never reach the state
 			var c: TankCommand = cmd
-			t.throttle = clampf(c.throttle, -1.0, 1.0)
-			t.steer = clampf(c.steer, -1.0, 1.0)
-			t.aim_point = c.aim_point
-			t.has_aim = true
+			t.throttle = clampf(c.throttle, -1.0, 1.0) if is_finite(c.throttle) else 0.0
+			t.steer = clampf(c.steer, -1.0, 1.0) if is_finite(c.steer) else 0.0
+			if is_finite(c.aim_point.x) and is_finite(c.aim_point.y):
+				t.aim_point = c.aim_point
+				t.has_aim = true
 			fire = c.fire
 		fire_cmd.append(fire)
 	# 2
@@ -174,7 +187,8 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 	state.wrecks = kept
 	# 8
 	state.tick += 1
-	event_log.append_array(events)
+	if keep_log:
+		event_log.append_array(events)
 	return events
 
 

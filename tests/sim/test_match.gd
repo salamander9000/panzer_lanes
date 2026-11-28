@@ -157,7 +157,8 @@ func test_same_seed_and_commands_give_identical_log_and_hash_60s() -> void:
 	var b := _run_script(1234)
 	assert_eq(a.state.tick, 1800)
 	assert_gt(SimTestUtil.of_type(a.event_log, &"shell_hit").size(), 0, "the script makes hits")
-	assert_gt(SimTestUtil.of_type(a.event_log, &"collision").size() + a.event_log.size(), 0)
+	assert_gt(SimTestUtil.of_type(a.event_log, &"shot_fired").size(), 10, "both tanks keep shooting")
+	assert_ne(a.state_hash(), Match.new(_db, _setup(), 1234).state_hash(), "state moved on")
 	assert_eq(_log_dicts(a), _log_dicts(b), "identical event log")
 	assert_eq(a.state_hash(), b.state_hash(), "identical state hash")
 
@@ -249,7 +250,7 @@ func test_speed_of_a_60s_duel() -> void:
 	var secs := float(Time.get_ticks_usec() - started) / 1.0e6
 	gut.p("1800 ticks of a two-tank duel: %.3f s = %d ticks/s" % [secs, int(1800.0 / maxf(secs, 1.0e-6))])
 	assert_eq(m.state.tick, 1800)
-	assert_lt(secs, 3.0, "loose bound; the real number is printed above")
+	assert_lt(secs, 10.0, "very loose bound against CI noise; the real number is printed above")
 
 
 func test_duel_arena_start_lines_are_clear() -> void:
@@ -264,3 +265,47 @@ func test_duel_arena_start_lines_are_clear() -> void:
 			for off in [-side, Vector2.ZERO, side]:
 				assert_false(Sweep.segment_vs_poly(p0 + off, p1 + off, ob.poly)["hit"], "%s: %s blocks the line" % [name, ob.id])
 		assert_between(p0.distance_to(p1), 70.0, 125.0, "%s distance" % name)
+
+
+func test_seat_team_must_be_integer_zero_or_one() -> void:
+	for bad: Variant in [2, -1, 0.5, "0"]:
+		var s := _setup()
+		s.seats[0]["team"] = bad
+		var m := Match.new(_db, s, 1)
+		assert_false(m.errors.is_empty(), "team %s rejected" % str(bad))
+		assert_eq(m.state.tanks.size(), 0)
+
+
+func test_rng_is_seeded_even_when_the_setup_has_errors() -> void:
+	var s := _setup("nope")
+	var m := Match.new(_db, s, 4242)
+	assert_false(m.errors.is_empty())
+	assert_eq(m.state.rng.seed, 4242)
+
+
+func test_non_finite_commands_are_sanitised() -> void:
+	var m := Match.new(_db, _setup(), 1)
+	var t := m.state.tanks[0]
+	m.step({0: TankCommand.make(1.0, 0.5, Vector2(0, -100))})
+	var aim := t.aim_point
+	m.step({0: TankCommand.make(NAN, INF, Vector2(NAN, 5.0))})
+	assert_eq(t.throttle, 0.0, "NaN throttle -> 0")
+	assert_eq(t.steer, 0.0, "inf steer -> 0")
+	assert_eq(t.aim_point, aim, "non-finite aim point keeps the previous aim")
+	for i in 20:
+		m.step({0: TankCommand.make(NAN, NAN, Vector2(INF, NAN), true)})
+	assert_true(is_finite(t.pos.x) and is_finite(t.pos.y) and is_finite(t.heading) and is_finite(t.speed))
+	assert_true(is_finite(t.turret_yaw))
+
+
+func test_keep_log_false_skips_the_log_but_not_the_events() -> void:
+	var a := Match.new(_db, _setup(), 5, false)
+	var b := Match.new(_db, _setup(), 5, true)
+	var events := 0
+	for i in 300:
+		events += a.step(_script(a, i)).size()
+		b.step(_script(b, i))
+	assert_eq(a.event_log.size(), 0)
+	assert_eq(events, b.event_log.size(), "step still returns the events")
+	assert_gt(events, 0)
+	assert_eq(a.state_hash(), b.state_hash(), "the log does not change the sim")

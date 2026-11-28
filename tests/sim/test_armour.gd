@@ -89,6 +89,70 @@ func test_start_inside_uses_most_opposite_normal_and_start_point() -> void:
 	assert_eq(r["face"], "side")
 
 
+func test_corner_tie_on_a_rotated_box() -> void:
+	# box turned 30 degrees; aim exactly at its front-right corner along a 45 degree line (equal slab entries)
+	var box := Obb.make(Vector2(5, -3), deg_to_rad(30), 6.0, 3.0)
+	var corner := box.corners()[0]   # front-right
+	# approach so that the shell moves against both the front normal and the right normal equally
+	var from := corner + (box.forward + box.right).normalized() * 8.0
+	var r := Armour.face_hit(box, from, corner + (corner - from).normalized() * 2.0)
+	assert_true(r["hit"])
+	assert_eq(r["face"], "front", "exact 45 degree corner tie on a rotated box: front before side")
+	assert_almost_eq(rad_to_deg(float(r["h"])), 45.0, 1e-3)
+	assert_true((r["point"] as Vector2).distance_to(corner) < 1e-3)
+	# leaning towards the side normal: side wins
+	var from2 := corner + (box.forward * 0.3 + box.right).normalized() * 8.0
+	r = Armour.face_hit(box, from2, corner + (corner - from2).normalized() * 2.0)
+	assert_eq(r["face"], "side")
+	assert_gt(rad_to_deg(float(r["h"])), 0.0)
+
+
+func test_expected_vs_tank_uses_the_shell_hit_rule() -> void:
+	var m := SimTestUtil.new_match()
+	SimTestUtil.place(m, 0, Vector2(0, 40), 0.0)
+	SimTestUtil.place(m, 1, Vector2(0, 0), 180.0)
+	var gun: GunDef = m.defs[0].gun
+	var shooter := m.state.tanks[0]
+	var target := m.state.tanks[1]
+	var e := Armour.expected_vs_tank(gun, shooter.pivot(), target, m.rules.armour)
+	assert_true(e["hit"])
+	assert_eq(e["part"], "turret", "aiming at the pivot crosses the turret box")
+	assert_eq(e["face"], "front")
+	assert_almost_eq(float(e["h"]), 0.0, 1e-6)
+	assert_almost_eq(float(e["distance"]), 39.5 - 1.5, 1e-3, "pivot z 39.5 to the turret front z = 1.5")
+	assert_eq(e["result"], "pen")
+	var h := Armour.expected_vs_tank(gun, Vector2(1.2, 40), target, m.rules.armour, "ap", Vector2(1.2, 0))
+	assert_eq(h["part"], "hull", "a line beside the turret box hits the hull")
+	assert_eq(h["face"], "front")
+	var d := Armour.expected(gun, float(h["distance"]), target.def, "hull", "front", float(h["h"]), m.rules.armour)
+	assert_eq(h["damage"], d["damage"], "same numbers as the per-face query")
+	# from behind
+	var rear := Armour.expected_vs_tank(gun, Vector2(0, -40), target, m.rules.armour)
+	assert_eq(rear["face"], "rear")
+	assert_false(Armour.expected_vs_tank(gun, Vector2(30, 40), target, m.rules.armour, "ap", Vector2(30, 0))["hit"], "a miss")
+	# the real shell does the same
+	assert_eq(e["damage"], 100)
+
+
+func test_expected_per_face_for_the_hud_outline() -> void:
+	var m := SimTestUtil.new_match()
+	SimTestUtil.place(m, 0, Vector2(0, 40), 0.0)
+	SimTestUtil.place(m, 1, Vector2(0, 0), 180.0)
+	var gun: GunDef = m.defs[0].gun
+	var f := Armour.expected_per_face(gun, m.state.tanks[0].pos, m.state.tanks[1], m.rules.armour)
+	assert_eq(f["hull"]["front"]["visible"], true, "the target shows its front to the shooter")
+	assert_eq(f["hull"]["rear"]["visible"], false)
+	assert_almost_eq(float(f["hull"]["front"]["h"]), 0.0, 1e-6)
+	assert_almost_eq(float(f["hull"]["side"]["h"]), PI / 2.0, 1e-6, "side seen edge on")
+	assert_eq(f["hull"]["front"]["result"], "pen", "100 mm front, pen ~ 130 at 40 m")
+	assert_true(f.has("turret"))
+	var c := SimTestUtil.new_match({}, [[0, "t_med"], [1, "t_case"]])
+	SimTestUtil.place(c, 1, Vector2(0, 0), 180.0)
+	SimTestUtil.place(c, 0, Vector2(0, 40), 0.0)
+	var cf := Armour.expected_per_face(c.defs[0].gun, c.state.tanks[0].pos, c.state.tanks[1], c.rules.armour)
+	assert_false(cf.has("turret"), "casemate: hull only")
+
+
 # --- effective armour and the damage curve ---------------------------------------------------------------------
 
 func test_effective_armour_45_degrees_on_vertical_plate() -> void:

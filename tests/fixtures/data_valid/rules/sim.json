@@ -12,5 +12,8 @@
   "wreck_lifetime_s": 30,
   "shells": {
     "low_cover_m": 12
+  },
+  "movement": {
+    "standing_speed_mps": 0.05
   }
 }

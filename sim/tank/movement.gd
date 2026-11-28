@@ -2,10 +2,6 @@ class_name Movement
 extends RefCounted
 ## Hull movement (design/specs/tank_combat.md "Movement"). Stateless rules over a [TankState].
 
-## Below this |speed| (m/s) the tank counts as standing and turns at the standing rate.
-const STANDING_SPEED_EPS: float = 0.05
-
-
 ## One tick: throttle sets a target speed (forward `throttle * max_fwd`, reverse `throttle * max_rev`), speed
 ## approaches it by `accel` when its magnitude grows in the same direction and by `brake` otherwise (slowing,
 ## coasting, reversing); the hull turns by `steer * rate` (inverted while reversing when the tank's
@@ -19,7 +15,7 @@ static func step(t: TankState, rules: SimRules) -> void:
 	elif t.throttle < 0.0:
 		target = t.throttle * def.max_rev_mps
 	t.speed = approach_speed(t.speed, target, def.accel_mps2, def.brake_mps2, dt)
-	var rate := def.turn_rad_s if absf(t.speed) < STANDING_SPEED_EPS else def.turn_moving_rad_s
+	var rate := def.turn_rad_s if absf(t.speed) < rules.standing_speed_mps else def.turn_moving_rad_s
 	var steer := t.steer
 	if t.speed < 0.0 and def.reverse_steer_inverted:
 		steer = -steer

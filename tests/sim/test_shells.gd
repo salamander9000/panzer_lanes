@@ -168,6 +168,20 @@ func test_low_cover_boundary_at_low_cover_m() -> void:
 		assert_eq(covered, case[1], "hull front at z = %s" % hull_front_z)
 
 
+func test_cover_still_applies_when_a_segment_ends_exactly_at_the_wall_exit() -> void:
+	# wall z 26.5..27.5; shooter muzzle z = 36.5, so the first 10 m segment ends exactly on the wall's far face (26.5);
+	# the hull front is at z = 20 (6.5 m on): covered, decided next tick from the flight memory
+	var opts := _wall("hedge", "low", Vector2(0, 27.0))
+	var m := _scene(opts, Vector2(1.2, 40), Vector2(0, 17.0))
+	var events := _shoot(m)
+	var ex := SimTestUtil.of_type(events, &"shell_expired")
+	assert_eq(ex.size(), 1)
+	assert_eq(ex[0].data["reason"], "low_cover")
+	assert_eq(ex[0].data["obstacle"], "hedge")
+	assert_almost_eq(_point(ex[0]).y, 26.5, 1e-3)
+	assert_eq(m.state.tanks[1].hp, m.state.tanks[1].max_hp)
+
+
 # --- hull vs turret, faces, damage ---------------------------------------------------------------------------
 
 func test_hull_or_turret_by_where_the_line_crosses() -> void:
@@ -371,6 +385,60 @@ func test_simultaneous_kill_both_destroyed() -> void:
 		assert_eq(m.state.wrecks.size(), 2)
 		results.append([m.state_hash(), events.map(func(e: SimEvent) -> Dictionary: return e.to_dict())])
 	assert_eq(results[0], results[1], "deterministic")
+
+
+func _three_tank_opts() -> Dictionary:
+	return {"map_mut": func(d: Dictionary) -> void:
+		d["starts"]["a"].append({"team": 0, "pos": [20, 50], "heading_deg": 0})}
+
+
+func test_two_shells_on_one_tank_in_the_same_tick_all_count() -> void:
+	# tanks 0 and 1 fire from x = +1.2 / -1.2 (or swapped) and both shells reach tank 2's hull front on the same tick;
+	# tank 2 has 100 hp, each hit does 100: both hits are reported, hp clamps at 0, the lower shell id gets the kill
+	var outcomes: Array = []
+	for swap in [false, true]:
+		var m := SimTestUtil.new_match(_three_tank_opts(), [[0, "t_med"], [0, "t_med"], [1, "t_med"]])
+		SimTestUtil.place(m, 0, Vector2(-1.2 if swap else 1.2, 40), 0.0)
+		SimTestUtil.place(m, 1, Vector2(1.2 if swap else -1.2, 40), 0.0)
+		SimTestUtil.place(m, 2, Vector2(0, 0), 180.0)
+		m.state.tanks[2].hp = 100
+		var events := m.step({
+			0: TankCommand.make(0.0, 0.0, Vector2(m.state.tanks[0].pos.x, -1000), true),
+			1: TankCommand.make(0.0, 0.0, Vector2(m.state.tanks[1].pos.x, -1000), true),
+		})
+		for i in 10:
+			events.append_array(m.step({}))
+		var hits := SimTestUtil.of_type(events, &"shell_hit")
+		var killed := SimTestUtil.of_type(events, &"tank_destroyed")
+		assert_eq(hits.size(), 2, "both hits count (swap %s)" % swap)
+		assert_eq(hits[0].tick, hits[1].tick)
+		assert_eq(hits[0].data["shell"], 0, "applied in shell id order")
+		assert_eq(hits[1].data["shell"], 1)
+		assert_eq(hits[1].data["hp"], 0, "hp clamps at 0")
+		assert_eq(killed.size(), 1, "destroyed once")
+		assert_eq(killed[0].data["by"], 0, "kill credit: owner of the lowest shell id, whoever sat where")
+		assert_eq(m.state.tanks[2].killed_by, 0)
+		assert_eq(m.state.wrecks.size(), 1)
+		outcomes.append([killed[0].data["by"], m.state.tanks[2].hp, hits.size(), m.state.wrecks.size()])
+	assert_eq(outcomes[0], outcomes[1], "outcome does not depend on which shooter stands where")
+
+
+func test_a_hit_in_the_same_tick_is_not_blocked_by_a_wreck_made_that_tick() -> void:
+	# shell 0 kills tank 2 on the same tick shell 1 passes through its hull: the second shell still hits tank 2,
+	# it does not stop at a wreck (wrecks appear after the shell phase)
+	var m := SimTestUtil.new_match(_three_tank_opts(), [[0, "t_med"], [0, "t_med"], [1, "t_med"]])
+	SimTestUtil.place(m, 0, Vector2(1.2, 40), 0.0)
+	SimTestUtil.place(m, 1, Vector2(-1.2, 40), 0.0)
+	SimTestUtil.place(m, 2, Vector2(0, 0), 180.0)
+	m.state.tanks[2].hp = 1
+	var events := m.step({
+		0: TankCommand.make(0.0, 0.0, Vector2(1.2, -1000), true),
+		1: TankCommand.make(0.0, 0.0, Vector2(-1.2, -1000), true),
+	})
+	for i in 10:
+		events.append_array(m.step({}))
+	assert_eq(SimTestUtil.of_type(events, &"shell_hit").size(), 2)
+	assert_eq(SimTestUtil.of_type(events, &"shell_expired").size(), 0, "no shell expired against the fresh wreck")
 
 
 func test_dead_tank_shell_in_flight_still_hits() -> void:

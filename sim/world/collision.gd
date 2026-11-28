@@ -53,7 +53,8 @@ static func sat(a: ConvexPoly, b: ConvexPoly) -> Dictionary:
 
 ## One tick of tank collision. Pushes tanks out (state positions change), multiplies speeds by the keep factors
 ## once per contact per tick and appends a `collision` event for every contact that was not present in the previous
-## tick (`state.contacts`, which this updates).
+## tick (`state.contacts`, which this updates). Each tank's hull polygon is built once per pass and rebuilt only
+## when the tank is pushed; contact keys are built only after a SAT hit.
 static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEvent]) -> void:
 	var previous: Dictionary = {}
 	for key in state.contacts:
@@ -61,27 +62,28 @@ static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEve
 	var now: Dictionary = {}
 	var tanks := state.tanks
 	var map := state.map
+	var hulls: Array[ConvexPoly] = []
+	hulls.resize(tanks.size())
 	for _iter in ITERATIONS:
 		var moved := false
 		for t in tanks:
+			hulls[t.id] = t.hull_obb().to_poly() if t.alive else null
+		for t in tanks:
 			if not t.alive:
 				continue
-			var hull := t.hull_obb().to_poly()
 			for ob in map.obstacles:
-				if _tank_vs_poly(t, hull, ob.poly, "o:%d:%s" % [t.id, ob.id], ob.id, state, rules, previous, now, events):
+				if _tank_vs_poly(t, hulls, ob.poly, ob.id, state, rules, previous, now, events):
 					moved = true
-					hull = t.hull_obb().to_poly()
 			for w in state.wrecks:
-				if _tank_vs_poly(t, hull, w.poly, "o:%d:%s" % [t.id, w.id], w.id, state, rules, previous, now, events):
+				if _tank_vs_poly(t, hulls, w.poly, w.id, state, rules, previous, now, events):
 					moved = true
-					hull = t.hull_obb().to_poly()
-			if _tank_vs_bounds(t, state, rules, previous, now, events):
+			if _tank_vs_bounds(t, hulls, state, rules, previous, now, events):
 				moved = true
 		for i in tanks.size():
 			if not tanks[i].alive:
 				continue
 			for j in range(i + 1, tanks.size()):
-				if tanks[j].alive and _tank_vs_tank(tanks[i], tanks[j], state, rules, previous, now, events):
+				if tanks[j].alive and _tank_vs_tank(tanks[i], tanks[j], hulls, state, rules, previous, now, events):
 					moved = true
 		if not moved:
 			break
@@ -100,12 +102,14 @@ static func _touch(key: String, now: Dictionary) -> bool:
 	return true
 
 
-static func _tank_vs_poly(t: TankState, hull: ConvexPoly, poly: ConvexPoly, key: String, obstacle_id: String,
+static func _tank_vs_poly(t: TankState, hulls: Array[ConvexPoly], poly: ConvexPoly, obstacle_id: String,
 		state: MatchState, rules: SimRules, previous: Dictionary, now: Dictionary, events: Array[SimEvent]) -> bool:
-	var r := sat(hull, poly)
+	var r := sat(hulls[t.id], poly)
 	if not r["hit"]:
 		return false
 	t.pos += (r["normal"] as Vector2) * (float(r["depth"]) + PUSH_SKIN)
+	hulls[t.id] = t.hull_obb().to_poly()
+	var key := "o:%d:%s" % [t.id, obstacle_id]
 	if _touch(key, now):
 		t.speed *= rules.speed_keep_mult
 		if not previous.has(key):
@@ -115,9 +119,9 @@ static func _tank_vs_poly(t: TankState, hull: ConvexPoly, poly: ConvexPoly, key:
 	return true
 
 
-static func _tank_vs_bounds(t: TankState, state: MatchState, rules: SimRules, previous: Dictionary,
-		now: Dictionary, events: Array[SimEvent]) -> bool:
-	var poly := t.hull_obb().to_poly()
+static func _tank_vs_bounds(t: TankState, hulls: Array[ConvexPoly], state: MatchState, rules: SimRules,
+		previous: Dictionary, now: Dictionary, events: Array[SimEvent]) -> bool:
+	var poly := hulls[t.id]
 	var lo := state.map.bounds_min
 	var hi := state.map.bounds_max
 	var push := Vector2.ZERO
@@ -137,6 +141,7 @@ static func _tank_vs_bounds(t: TankState, state: MatchState, rules: SimRules, pr
 	if push == Vector2.ZERO:
 		return false
 	t.pos += push + push.sign() * PUSH_SKIN
+	hulls[t.id] = t.hull_obb().to_poly()
 	var key := "b:%d" % t.id
 	if _touch(key, now):
 		t.speed *= rules.speed_keep_mult
@@ -147,9 +152,9 @@ static func _tank_vs_bounds(t: TankState, state: MatchState, rules: SimRules, pr
 	return true
 
 
-static func _tank_vs_tank(a: TankState, b: TankState, state: MatchState, rules: SimRules, previous: Dictionary,
-		now: Dictionary, events: Array[SimEvent]) -> bool:
-	var r := sat(a.hull_obb().to_poly(), b.hull_obb().to_poly())
+static func _tank_vs_tank(a: TankState, b: TankState, hulls: Array[ConvexPoly], state: MatchState, rules: SimRules,
+		previous: Dictionary, now: Dictionary, events: Array[SimEvent]) -> bool:
+	var r := sat(hulls[a.id], hulls[b.id])
 	if not r["hit"]:
 		return false
 	var share_a := rules.push_share(a.def.mass_class)
@@ -159,6 +164,8 @@ static func _tank_vs_tank(a: TankState, b: TankState, state: MatchState, rules: 
 	var push := (r["normal"] as Vector2) * (float(r["depth"]) + PUSH_SKIN)
 	a.pos += push * frac_a
 	b.pos -= push * (1.0 - frac_a)
+	hulls[a.id] = a.hull_obb().to_poly()
+	hulls[b.id] = b.hull_obb().to_poly()
 	var key := "t:%d:%d" % [a.id, b.id]
 	if _touch(key, now):
 		a.speed *= rules.tank_speed_keep_mult

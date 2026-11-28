@@ -42,7 +42,7 @@ Per tank data (`data/tanks/*.json`, `mobility`): `max_fwd_mps`, `max_rev_mps`, `
 - A shell moves `shell_speed * dt` per tick; each tick sweep the segment against obstacles and tank shapes, nearest
   hit wins. Max range from data; then it disappears (HE bursts).
 - Height rule: shells fly flat at muzzle height. `low` obstacles block hull shots but not turret shots; `high` block
-  all.
+  all. A low obstacle only shields hulls within `shells.low_cover_m` behind it ([ADR 0014](../decisions/0014-low-cover-and-shell-resolution.md)).
 - **Hull or turret**: if the 2D segment crosses the target's turret OBB, the turret is hit (turret armour, turret
   facing); otherwise the hull. A low wall in front of a tank therefore makes it hull-down: only the turret can be hit.
 - Own shells never hit the firing tank.
@@ -153,3 +153,46 @@ Architect decisions (2026-11-28):
 - The M4's weak result at 200 m is accepted (max range).
 - The Pz IV vs M4 head-on asymmetry (6 vs 9 hits) and the M4-flanking-Tiger outcome are left to the first bot
   batches ([roadmap 1.7](../ROADMAP.md)); no change now.
+
+### Sim (roadmap 1.1-1.3)
+
+API, events and tick order: [architecture as built](architecture.md#sim-core-roadmap-11-13). Tests: `tests/sim/`.
+
+- **Movement**: throttle -> target speed (`max_fwd` / `max_rev`), approached by `accel` when gaining speed in the same
+  direction, by `brake` when slowing or reversing; no throttle coasts down by `brake`. Below
+  `rules/sim.json movement.standing_speed_mps` the hull turns at `turn_dps`, else `turn_dps_moving`. Reversing with
+  `reverse_steer_inverted` (per tank, default `reverse_steer_inverted_default`, currently `false`) flips the steer sign.
+- **Collision**: hull OBB vs obstacles (low and high), wrecks, other hulls and map bounds; SAT push-out, 4 passes.
+  Obstacles/bounds: the tank takes all of the push, speed x `speed_keep_mult`; tank vs tank: `mass_push_share`
+  normalised per pair, both speeds x `tank_speed_keep_mult`. Speed loss applies every tick a contact persists (sliding
+  along a wall loses speed; untuned). After 4 passes a tank may still overlap slightly.
+- **Turret**: hull rotation carries the turret, then it traverses at most `traverse_dps * dt` the shortest way.
+  Turret box centred on the pivot, oriented by `turret_yaw`. Casemates: gun clamped to `+-gun_arc_deg`, pivot = hull
+  centre, **no turret box**: all hits are hull hits and `armour.turret` is unused in Phase 1.
+- **Gun**: one rng draw per shot (tank-id order): deviation = `randf_range(-1, 1) * (base + bloom)`. Bloom target =
+  `moving_add * |speed| / max_fwd + turret_turn_add * (own traverse this tick / max traverse per tick)`; bloom decays
+  linearly at `(moving_add + turret_turn_add) / recovery_s` per second. **AP only**: `apcr` / `he` data exists but has
+  no behaviour.
+- **Shells**: swept per tick; a shell fired this tick sweeps from the muzzle this tick (the barrel between hull and
+  muzzle is not swept, so a muzzle can poke through a wall at point blank). Nearest hit wins; obstacles win exact
+  ties with tanks. Turret hit if the segment crosses the turret box, else hull. A shell expires at exactly
+  `max_range_m`, when leaving the bounds, on a high obstacle or wreck, and on every tank hit (ricochets too; the view
+  draws the bounce from the event). Shells ignore their owner's tank and the owner's wreck.
+- **Low cover** ([ADR 0014](../decisions/0014-low-cover-and-shell-resolution.md)): a hull hit is blocked if the shell
+  left a low obstacle at most `shells.low_cover_m` (12 m, inclusive) of flight before the hull entry; event
+  `shell_expired` reason `low_cover` at the wall exit point (the hull entry if that lies inside the wall).
+- **Same tick**: all shells resolve against the start-of-phase state, apply in id order; every hit counts (HP clamps
+  at 0, hits on a tank already at 0 are still reported), kill credit = owner of the lowest shell id that took HP to 0;
+  wrecks appear after the shell phase (`high`, `wreck_<tank>` ids, reserved in map data), expire after
+  `wreck_lifetime_s`.
+- **Faces**: entered side by the slab method (largest entry t); exact corner ties (within 1e-4 m) go to the face whose
+  normal is most opposite to the shell (smaller h), then front > side > rear; a segment starting inside the box uses
+  the same rule. Geometry for hits in 64-bit floats. `h` 0..90 deg; `eff = mm / (cos h cos s)` capped at
+  `eff_cap_mult * mm`; `theta = acos(cos h cos s)`.
+- **Damage**: ricochet when `theta > ricochet_deg` (strict) and `pen < overmatch_ratio * mm` (nominal mm); else
+  `r = pen / eff` per the table. HP is an int; damage = `roundi(gun damage * ammo damage_mult * result mult)`
+  (chip of 100 = 5).
+- **Map `data/maps/duel_arena.json`** (greybox, estimated): 250 x 250 m, 5 high houses, 1 high poly barn, 2 long
+  low hedges, 4 short low walls, open middle. `headon`: 120 m apart; `flank`: 85 m, team 1 side-on to team 0's path;
+  the line between the starts is clear (test). David judges the layout when he plays.
+- Sanity run (both tanks standing, aiming, firing): headon Pz IV dies at tick 542 (11 pens), flank M4 at tick 693.

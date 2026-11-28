@@ -33,5 +33,5 @@ static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules
 	shell.prev_pos = muzzle
 	shell.dir = SimMath.dir(t.turret_yaw + deviation)
 	shell.speed = gun.shell_speed_mps
-	shell.ammo = "ap"
+	shell.ammo = "ap"   # Phase 1: AP only
 	return shell

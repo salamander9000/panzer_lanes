@@ -16,22 +16,47 @@ extends RefCounted
 ## most `shells.low_cover_m` metres of flight before it (a wall exit later than the hull entry is clamped to it, so a
 ## hull touching the wall counts). Turret hits are never blocked by low obstacles.
 ## Every hit stops the shell (ricochets too).
+##
+## **Simultaneous resolution.** All shells of a tick are first swept against the state at the start of the shell
+## phase (alive tanks, wrecks as they were; hit points are not touched). Then the results are applied in shell id
+## order: every hit counts, even on a tank another shell of this tick already took to 0 (hp clamps at 0); the kill
+## credit (`tank_destroyed.by`) goes to the owner of the first shell, in id order, that takes hp to 0; wrecks of the
+## tanks killed this tick appear after the phase. A shooter's own wreck is still ignored by its shells: a casemate
+## muzzle can start inside its own hull box, so a shell could otherwise hit the wreck of its owner the next tick.
 
 const LEN_EPS: float = 1.0e-9
 
 
 ## Moves every shell one tick (in id order, shells fired this tick included), resolves hits and expiries and
-## appends their events. Finished shells are removed from `state.shells`.
+## appends their events. Finished shells are removed from `state.shells`. See the class comment for the order.
 static func step_all(state: MatchState, rules: SimRules, events: Array[SimEvent]) -> void:
 	var keep: Array[ShellState] = []
+	var results: Array[Dictionary] = []
 	for shell in state.shells:
-		if not _advance(shell, state, rules, events):
+		var r := _advance(shell, state, rules)
+		if r.is_empty():
 			keep.append(shell)
+		else:
+			results.append(r)
 	state.shells = keep
+	var killed: Array[TankState] = []
+	for r in results:
+		var shell: ShellState = r["shell"]
+		if r["kind"] == "expire":
+			_expire(shell, state, events, r["reason"], r["obstacle"], r["point"])
+		else:
+			var target := _apply_hit(shell, state, rules, events, r)
+			if target != null:
+				killed.append(target)
+	var expires := state.tick + rules.wreck_lifetime_ticks if rules.wreck_lifetime_ticks > 0 else -1
+	for t in killed:
+		state.wrecks.append(WreckState.from_tank(t, expires))
 
 
-## Advances one shell; true when it is finished (hit or expired).
-static func _advance(shell: ShellState, state: MatchState, rules: SimRules, events: Array[SimEvent]) -> bool:
+## Sweeps one shell for one tick and updates its flight (position, distance, low-wall memory). Returns an empty
+## dictionary while it flies on, else the result to apply: `{kind: "expire", shell, reason, obstacle, point}` or
+## `{kind: "hit", shell, target, part, fh, distance}`. Reads tanks and wrecks only.
+static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> Dictionary:
 	var shooter := state.tanks[shell.owner]
 	var gun := shooter.def.gun
 	var a := shell.pos
@@ -42,6 +67,8 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules, even
 	var seg_len := minf(full_len, remaining)
 	var b := a + shell.dir * seg_len
 	shell.prev_pos = a
+	var seg_min := Vector2(minf(a.x, b.x), minf(a.y, b.y))
+	var seg_max := Vector2(maxf(a.x, b.x), maxf(a.y, b.y))
 
 	var best_t := INF
 	var best_kind := ""
@@ -49,19 +76,29 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules, even
 	var best_tank := -1
 	var best_part := ""
 	var best_face: Dictionary = {}
+	var low_hits: Array[Dictionary] = []   # low obstacles this segment crosses (rare)
 
 	for ob in state.map.obstacles:
-		if not ob.high:
+		var p := ob.poly
+		if p.max_pt.x < seg_min.x or p.min_pt.x > seg_max.x or p.max_pt.y < seg_min.y or p.min_pt.y > seg_max.y:
 			continue
-		var r := Sweep.segment_vs_poly(a, b, ob.poly)
-		if r["hit"] and r["t_in"] < best_t:
-			best_t = r["t_in"]
-			best_kind = "obstacle"
-			best_id = ob.id
+		var r := Sweep.segment_vs_poly(a, b, p)
+		if not r["hit"]:
+			continue
+		if ob.high:
+			if r["t_in"] < best_t:
+				best_t = r["t_in"]
+				best_kind = "obstacle"
+				best_id = ob.id
+		else:
+			low_hits.append({"id": ob.id, "t_in": r["t_in"], "t_out": r["t_out"]})
 	for w in state.wrecks:
 		if w.tank_id == shell.owner:
 			continue
-		var r := Sweep.segment_vs_poly(a, b, w.poly)
+		var p := w.poly
+		if p.max_pt.x < seg_min.x or p.min_pt.x > seg_max.x or p.max_pt.y < seg_min.y or p.min_pt.y > seg_max.y:
+			continue
+		var r := Sweep.segment_vs_poly(a, b, p)
 		if r["hit"] and r["t_in"] < best_t:
 			best_t = r["t_in"]
 			best_kind = "obstacle"
@@ -90,31 +127,19 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules, even
 		best_t = t_exit
 		best_kind = "bounds"
 
-	# low obstacles crossed by this segment (flight memory for cover)
-	var low_hits: Array[Dictionary] = []
-	for ob in state.map.obstacles:
-		if ob.high:
-			continue
-		var r := Sweep.segment_vs_poly(a, b, ob.poly)
-		if r["hit"]:
-			low_hits.append({"id": ob.id, "t_in": r["t_in"], "t_out": r["t_out"]})
-
 	match best_kind:
 		"obstacle":
-			_expire(shell, state, events, "obstacle", best_id, a + shell.dir * (seg_len * best_t))
-			return true
+			return _expire_result(shell, "obstacle", best_id, a + shell.dir * (seg_len * best_t))
 		"bounds":
-			_expire(shell, state, events, "bounds", "", a + shell.dir * (seg_len * best_t))
-			return true
+			return _expire_result(shell, "bounds", "", a + shell.dir * (seg_len * best_t))
 		"tank":
 			if best_part == "hull":
 				var cover := _low_cover(shell, a, seg_len, travelled0, best_t, low_hits, rules.low_cover_m)
 				if not cover.is_empty():
-					_expire(shell, state, events, "low_cover", cover["id"], cover["point"])
-					return true
-			_hit(shell, state, rules, events, best_tank, best_part, best_face, travelled0 + best_t * seg_len)
-			return true
-	# nothing hit this tick
+					return _expire_result(shell, "low_cover", cover["id"], cover["point"])
+			return {"kind": "hit", "shell": shell, "target": best_tank, "part": best_part, "fh": best_face,
+				"distance": travelled0 + best_t * seg_len}
+	# nothing hit this tick: remember where the path last left a low obstacle
 	for lw in low_hits:
 		if lw["t_out"] < 1.0:
 			var exit_d: float = travelled0 + float(lw["t_out"]) * seg_len
@@ -125,9 +150,12 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules, even
 	shell.travelled = travelled0 + seg_len
 	shell.pos = b
 	if range_end:
-		_expire(shell, state, events, "range", "", b)
-		return true
-	return false
+		return _expire_result(shell, "range", "", b)
+	return {}
+
+
+static func _expire_result(shell: ShellState, reason: String, obstacle: String, point: Vector2) -> Dictionary:
+	return {"kind": "expire", "shell": shell, "reason": reason, "obstacle": obstacle, "point": point}
 
 
 ## The low obstacle hiding a hull entered at segment fraction [param t_hull]: `{id, point}` or empty. Candidates:
@@ -159,28 +187,32 @@ static func _expire(shell: ShellState, state: MatchState, events: Array[SimEvent
 	}))
 
 
-static func _hit(shell: ShellState, state: MatchState, rules: SimRules, events: Array[SimEvent], target_id: int,
-		part: String, fh: Dictionary, distance: float) -> void:
+## Applies one hit; returns the target when this hit took it from alive to 0 hp (kill credit), else null.
+static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, events: Array[SimEvent],
+		r: Dictionary) -> TankState:
 	var shooter := state.tanks[shell.owner]
-	var target := state.tanks[target_id]
+	var target := state.tanks[r["target"]]
+	var part: String = r["part"]
+	var fh: Dictionary = r["fh"]
 	var gun := shooter.def.gun
+	var pen := gun.pen_at(r["distance"], shell.ammo)
 	var plate := target.def.plate(part, fh["face"])
-	var res := Armour.resolve(gun.pen_at(distance, shell.ammo), plate.x, plate.y, fh["h"],
-		gun.base_damage(shell.ammo), rules.armour)
+	var res := Armour.resolve(pen, plate.x, plate.y, fh["h"], gun.base_damage(shell.ammo), rules.armour)
 	var damage: int = res["damage"]
+	var was_alive := target.hp > 0
 	target.hp = maxi(target.hp - damage, 0)
 	events.append(SimEvent.new(state.tick, &"shell_hit", {
-		"shell": shell.id, "owner": shell.owner, "target": target_id, "part": part, "face": fh["face"],
+		"shell": shell.id, "owner": shell.owner, "target": target.id, "part": part, "face": fh["face"],
 		"impact_deg": rad_to_deg(fh["h"]), "theta_deg": rad_to_deg(res["theta"]),
-		"effective_mm": res["effective_mm"], "pen": gun.pen_at(distance, shell.ammo), "r": res["r"],
+		"effective_mm": res["effective_mm"], "pen": pen, "r": res["r"],
 		"result": res["result"], "damage": damage, "hp": target.hp, "point": SimEvent.vec(fh["point"]),
 	}))
-	if target.hp <= 0:
-		target.alive = false
-		target.speed = 0.0
-		target.killed_by = shell.owner
-		var expires := state.tick + rules.wreck_lifetime_ticks if rules.wreck_lifetime_ticks > 0 else -1
-		state.wrecks.append(WreckState.from_tank(target, expires))
-		events.append(SimEvent.new(state.tick, &"tank_destroyed", {
-			"tank": target_id, "by": shell.owner, "point": SimEvent.vec(fh["point"]),
-		}))
+	if not was_alive or target.hp > 0:
+		return null
+	target.alive = false
+	target.speed = 0.0
+	target.killed_by = shell.owner
+	events.append(SimEvent.new(state.tick, &"tank_destroyed", {
+		"tank": target.id, "by": shell.owner, "point": SimEvent.vec(fh["point"]),
+	}))
+	return target
