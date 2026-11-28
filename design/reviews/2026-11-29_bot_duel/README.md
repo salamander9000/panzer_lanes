@@ -10,8 +10,8 @@ How it is built: [controls_camera as built](../../specs/controls_camera.md#as-bu
 | [03_bot_debug_t300.png](03_bot_debug_t300.png) | Same at tick 300: `engage` |
 | [04_pause_menu.png](04_pause_menu.png) | Pause menu: Opponent selector (restarts the duel), match seed |
 
-Playtest (Claude playtester, scripted shots + headless harness; the live MCP session failed to start, BUGS B010): 18
+Playtest (Claude playtester, scripted shots + headless harness; the live MCP session failed to start, BUGS B015): 18
 scripted bot runs (easy / normal / hard, head-on / flank, idle and charging player) ended without stuck events or bot
 errors; the bot turns, leads and hits, goes to cover while reloading and retreats when hurt; vs an idle player it
-stays at ~120 m (BUGS B009). Not driven by hand: F3 key, R, the pause-menu switch (covered by GUT tests).
+stays at ~120 m (BUGS B014). Not driven by hand: F3 key, R, the pause-menu switch (covered by GUT tests).
 Map: `wall_mid` removed (B2 of the [first duel batch](../2026-11-28_first_duel_batch/README.md)).
