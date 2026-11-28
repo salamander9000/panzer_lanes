@@ -147,7 +147,14 @@
       0.12,
       0.12,
       1.0
-    ]
+    ],
+    "body_width_inset_m": 0.3,
+    "body_length_frac": 0.96,
+    "body_raise_frac": 0.3,
+    "nose_front_frac": 0.48,
+    "nose_overlap_m": 0.02,
+    "hit_height_hull_frac": 0.6,
+    "hit_height_turret_frac": 0.5
   },
   "light": {
     "sun_energy": 1.15,

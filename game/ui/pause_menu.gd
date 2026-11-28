@@ -14,13 +14,13 @@ signal quit_requested
 var _scheme: OptionButton = OptionButton.new()
 var _camera: OptionButton = OptionButton.new()
 var _reverse: CheckButton = CheckButton.new()
+var _seed_label: Label = Label.new()
 
 
-func setup() -> void:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.11, 0.1, 0.96)
-	style.set_corner_radius_all(6)
-	add_theme_stylebox_override("panel", style)
+## [param menu_cfg] = `hud.json` `menu` (theme).
+func setup(menu_cfg: Dictionary) -> void:
+	theme = UiTheme.build(menu_cfg)
+	add_theme_stylebox_override("panel", UiTheme.box(menu_cfg, ViewUtil.color(menu_cfg["panel_bg"])))
 	set_anchors_preset(Control.PRESET_CENTER)
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -56,10 +56,15 @@ func setup() -> void:
 	box.add_child(diff)
 	box.add_child(_button("Back to start panel", func() -> void: back_requested.emit()))
 	box.add_child(_button("Quit", func() -> void: quit_requested.emit()))
+	_seed_label.add_theme_font_size_override("font_size", int(menu_cfg["seed_font_size"]))
+	_seed_label.add_theme_color_override("font_color", ViewUtil.color(menu_cfg["seed_color"]))
+	_seed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_seed_label)
 
 
-## Shows the current settings in the controls (without emitting their signals).
-func sync(scheme_index: int, camera_index: int, reverse_inverted: bool) -> void:
+## Shows the current settings in the controls (without emitting their signals) and the match seed.
+func sync(scheme_index: int, camera_index: int, reverse_inverted: bool, match_seed: int) -> void:
+	_seed_label.text = "match seed %d" % match_seed
 	_scheme.select(scheme_index)
 	_camera.select(camera_index)
 	_reverse.set_pressed_no_signal(reverse_inverted)

@@ -1,7 +1,7 @@
 {
   "id": "effects",
   "source": "estimated",
-  "note": "Greybox effects. Sizes in metres, times in seconds, counts are particles. shake: trauma (0..1) added per event, decays per second; offset = max_offset_m * trauma^2 * random. Shake and flash size scale with gun calibre: trauma = per_100mm * calibre_mm / 100.",
+  "note": "Greybox effects. Sizes in metres, times in seconds, counts are particles. shake: trauma (0..1) added per event, decays per second; offset = max_offset_m * trauma^2 * random. Shake and flash size scale with gun calibre: trauma = per_100mm * calibre_mm / 100. particles: shared shaping of every burst (min fractions of the speed / size range, extra seconds before a burst node is freed, flash shrink).",
   "muzzle_flash": {
     "duration_s": 0.09,
     "radius_per_100mm_m": 0.7,
@@ -20,7 +20,10 @@
       0.7,
       0.7,
       0.5
-    ]
+    ],
+    "smoke_spread_deg": 25,
+    "smoke_gravity_mps2": -0.5,
+    "smoke_up": 0.15
   },
   "tracer": {
     "width_m": 0.14,
@@ -29,12 +32,6 @@
       1,
       0.88,
       0.45,
-      1.0
-    ],
-    "head_color": [
-      1,
-      1,
-      0.8,
       1.0
     ]
   },
@@ -49,7 +46,9 @@
       0.34,
       0.8
     ],
-    "flash_duration_s": 0.06
+    "spread_deg": 45,
+    "gravity_mps2": 5,
+    "height_m": 0.2
   },
   "wall": {
     "count": 22,
@@ -62,7 +61,11 @@
       0.66,
       0.85
     ],
-    "flash_duration_s": 0.06
+    "flash_duration_s": 0.06,
+    "spread_deg": 80,
+    "gravity_mps2": 6,
+    "flash_radius_m": 0.5,
+    "height_frac": 0.8
   },
   "hit": {
     "pen": {
@@ -132,8 +135,9 @@
       0.95,
       1.0
     ],
-    "height_m": 1.4,
-    "turn_jitter_deg": 6
+    "turn_jitter_deg": 6,
+    "streak_frac": 0.6,
+    "rise": 0.15
   },
   "destroyed": {
     "explosion_count": 60,
@@ -147,7 +151,9 @@
       1
     ],
     "flash_radius_m": 3.5,
-    "flash_duration_s": 0.2
+    "flash_duration_s": 0.2,
+    "spread_deg": 90,
+    "gravity_mps2": 3
   },
   "wreck_smoke": {
     "count": 30,
@@ -168,7 +174,12 @@
       0.5,
       0.1,
       0.9
-    ]
+    ],
+    "smoke_spread_deg": 12,
+    "smoke_gravity_mps2": -0.6,
+    "fire_spread_deg": 20,
+    "fire_gravity_mps2": 0,
+    "fire_speed_frac": 0.6
   },
   "shake": {
     "own_shot_per_100mm": 0.3,
@@ -181,7 +192,17 @@
     },
     "destroyed": 0.7,
     "decay_per_s": 2.4,
-    "max_offset_m": 0.5,
-    "max_roll_deg": 0.0
+    "max_offset_m": 0.5
+  },
+  "particles": {
+    "min_speed_frac": 0.5,
+    "min_size_frac": 0.6,
+    "free_pad_s": 0.3,
+    "shrink_end_scale": 0.2,
+    "shrink_rate": 0.15
+  },
+  "hit_shape": {
+    "spread_deg": 70,
+    "gravity_mps2": 4
   }
 }

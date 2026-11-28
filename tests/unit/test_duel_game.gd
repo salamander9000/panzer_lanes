@@ -218,3 +218,195 @@ func test_outline_neutral_without_a_living_enemy_and_hidden_when_dead() -> void:
 	m.state.tanks[0].alive = false
 	o.refresh(m, m.state.tanks[0])
 	assert_false((o._strips["hull_front"] as MeshInstance3D).visible)
+
+
+# --- control state across restarts -----------------------------------------------------------------------------
+
+func _duel_started() -> Node:
+	var duel: Node = autofree(load("res://game/duel/duel.tscn").instantiate())
+	add_child(duel)
+	return duel
+
+
+func _assert_player_has_control(duel: Node, label: String) -> void:
+	assert_true(duel._player.enabled, "%s: player controller enabled" % label)
+	assert_eq(duel._phase, duel.Phase.PLAYING, "%s: playing" % label)
+	assert_false(duel._pause_menu.visible, "%s: pause menu hidden" % label)
+	assert_false(duel._start_panel.visible, "%s: start panel hidden" % label)
+	assert_false(duel._hud.menu_open, "%s: HUD knows no menu is open" % label)
+	assert_eq(duel._hud.end_state, Hud.End.NONE, "%s: no end banner" % label)
+	Input.action_press("move_forward")
+	var cmd: TankCommand = duel._player.command_for(duel._match, 0)
+	Input.action_release("move_forward")
+	assert_not_null(cmd, "%s: command_for gives a command" % label)
+	if cmd != null:
+		assert_eq(cmd.throttle, 1.0, "%s: W is forward" % label)
+	var before: int = duel._match.state.tick
+	duel._process(1.0 / 30.0)
+	assert_eq(duel._match.state.tick, before + 1, "%s: the sim steps" % label)
+
+
+func test_player_keeps_control_after_pause_then_restart_reverse_toggle_or_back_to_panel() -> void:
+	await get_tree().process_frame
+	var duel := _duel_started()
+	await get_tree().process_frame
+	duel._on_start_requested("pz4h", "m4_75", "headon")
+	_assert_player_has_control(duel, "first start")
+	duel._pause()
+	assert_false(duel._player.enabled, "pause turns control off")
+	assert_true(duel._hud.menu_open)
+	duel._hud.end_state = Hud.End.WON   # a win banner left over from the old match
+	duel._restart()
+	_assert_player_has_control(duel, "pause -> Restart")
+	duel._pause()
+	duel._on_reverse_changed(true)
+	_assert_player_has_control(duel, "pause -> reverse steering toggle")
+	duel._pause()
+	duel._back_to_start()
+	assert_false(duel._player.enabled, "start panel: no control")
+	assert_true(duel._start_panel.visible)
+	duel._on_start_requested("m4_75", "pz4h", "flank")
+	_assert_player_has_control(duel, "pause -> back to panel -> Start")
+	duel._pause()
+	var ev := InputEventAction.new()
+	ev.action = &"pause"
+	ev.pressed = true
+	duel._unhandled_input(ev)   # Esc again resumes
+	_assert_player_has_control(duel, "Esc, Esc")
+	duel._pause()
+	var restart := InputEventAction.new()
+	restart.action = &"restart"
+	restart.pressed = true
+	duel._resume()
+	duel._unhandled_input(restart)   # R after a pause
+	_assert_player_has_control(duel, "pause -> resume -> R")
+
+
+func test_end_banner_and_reticle_are_hidden_while_a_menu_is_open() -> void:
+	var duel := _duel_started()
+	await get_tree().process_frame
+	duel._on_start_requested("pz4h", "m4_75", "headon")
+	assert_false(duel._hud.menu_open)
+	duel._pause()
+	assert_true(duel._hud.menu_open)
+	duel._resume()
+	assert_false(duel._hud.menu_open)
+	duel._back_to_start()
+	assert_true(duel._hud.menu_open, "start panel counts as a menu")
+
+
+func test_seed_is_shown_in_the_pause_menu() -> void:
+	var duel := _duel_started()
+	await get_tree().process_frame
+	duel._seed_arg = 4242
+	duel._on_start_requested("pz4h", "m4_75", "headon")
+	duel._pause()
+	assert_eq(duel._pause_menu._seed_label.text, "match seed 4242")
+	assert_eq(duel._match.seed_value, 4242)
+
+
+# --- ricochet end to end --------------------------------------------------------------------------------------
+
+## Scripted seat: fixed aim point, fires every tick.
+class ScriptedSeat extends SeatController:
+	var aim: Vector2 = Vector2.ZERO
+
+	func command_for(_match: Match, _tank_id: int) -> TankCommand:
+		return TankCommand.make(0.0, 0.0, aim, true)
+
+
+## Aim offsets (metres across the line, at the target) that make a [param shooter_id] shot at [param target_id] turned
+## [param yaw_deg] away from the shooter ricochet off the hull front at [param dist] m, by the sim's own query.
+func _ricochet_offsets(shooter_id: String, target_id: String, yaw_deg: float, dist: float) -> Array[float]:
+	var m := _match(shooter_id, target_id)
+	var sh := m.state.tanks[0]
+	var tg := m.state.tanks[1]
+	sh.pos = Vector2(0, 0)
+	tg.pos = Vector2(0, -dist)
+	tg.heading = deg_to_rad(180.0 + yaw_deg)
+	tg.turret_yaw = tg.heading
+	var out: Array[float] = []
+	for i in range(-50, 51):
+		var off := float(i) * 0.1
+		var r := Armour.expected_vs_tank(sh.def.gun, sh.pivot(), tg, m.rules.armour, "ap", tg.pos + Vector2(off, 0.0))
+		if r["hit"] and r["part"] == "hull" and r["face"] == "front" and r["result"] == "ricochet":
+			out.append(off)
+	return out
+
+
+func test_every_tank_front_can_be_angled_into_a_ricochet() -> void:
+	# documents the data: hull-front yaw (away from squarely facing the shooter) that bounces a 40 m shot
+	var need := {"m4_75": 55.0, "pz4h": 70.0, "tiger1": 70.0}
+	for target_id: String in need:
+		var yaw := 0.0
+		var found := false
+		while yaw <= 90.0:
+			if not _ricochet_offsets("pz4h", target_id, yaw, 40.0).is_empty():
+				found = true
+				break
+			yaw += 5.0
+		assert_true(found, "%s hull front ricochets at some yaw" % target_id)
+		assert_lte(yaw, need[target_id], "%s hull front bounces by this yaw" % target_id)
+		assert_true(_ricochet_offsets("pz4h", target_id, 0.0, 40.0).is_empty(), "%s: square on never bounces" % target_id)
+
+
+func test_a_real_ricochet_reaches_marker_bounce_streak_and_sound_without_errors() -> void:
+	var duel := _duel_started()
+	await get_tree().process_frame
+	duel._seed_arg = 7
+	duel._on_start_requested("pz4h", "m4_75", "headon")
+	var m: Match = duel._match
+	var me := m.state.tanks[0]
+	var target := m.state.tanks[1]
+	me.pos = Vector2(0, 60)
+	target.pos = Vector2(0, 20)
+	target.heading = deg_to_rad(180.0 + 60.0)   # the Sherman's glacis turned 60 deg away from us
+	target.turret_yaw = target.heading
+	target.prev_pos = target.pos
+	target.prev_heading = target.heading
+	target.prev_turret_yaw = target.heading
+	# aim at the middle of the longest ricochet band of the sim's own query
+	var offs := _ricochet_offsets("pz4h", "m4_75", 60.0, 40.0)
+	assert_gt(offs.size(), 8, "a band wider than the dispersion exists at 60 deg")
+	var best: Array[float] = []
+	var run: Array[float] = []
+	for o in offs:
+		if not run.is_empty() and o - run[run.size() - 1] > 0.15:
+			run = []
+		run.append(o)
+		if run.size() > best.size():
+			best = run.duplicate()
+	var aim := target.pos + Vector2(best[best.size() / 2], 0.0)
+	me.turret_yaw = SimMath.heading_of(aim - me.pivot())
+	me.prev_turret_yaw = me.turret_yaw
+	var seat := ScriptedSeat.new()
+	seat.aim = aim
+	duel.controllers[0] = seat
+	var hit: SimEvent = null
+	for i in 120:
+		duel._process(1.0 / 30.0)
+		for e in m.event_log:
+			if e.type == &"shell_hit":
+				hit = e
+				break
+		if hit != null:
+			break
+	assert_not_null(hit, "the shot hit the target")
+	assert_eq(hit.data["result"], "ricochet", "and bounced")
+	assert_eq(hit.data["face"], "front")
+	assert_gt(float(hit.data["theta_deg"]), 70.0, "past the ricochet angle")
+	assert_eq(hit.data["damage"], 0)
+	# the view saw it
+	var marker_texts: Array = []
+	for mk: Dictionary in duel._hud._markers:
+		marker_texts.append(mk["text"])
+	assert_has(marker_texts, "RICOCHET", "HUD marker")
+	var bounce_dirs: Array[Vector2] = []
+	for t: FxView.Timed in duel._fx._timed:
+		if t.fade_material != null:
+			bounce_dirs.append(Vector2(t.velocity.x, t.velocity.z).normalized())
+	assert_eq(bounce_dirs.size(), 1, "one bounced tracer")
+	assert_gt(bounce_dirs[0].dot(SimMath.dir(target.heading)), 0.0, "it flies away from the front face")
+	for i in 5:
+		duel._process(1.0 / 30.0)   # tracer end, fade, audio update keep running without errors
+	assert_eq(m.defs[0].gun.id, "kwk40_l48")

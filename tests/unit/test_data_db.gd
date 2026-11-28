@@ -501,3 +501,61 @@ func test_view_schema_missing_key_wrong_type_and_colour() -> void:
 	_assert_error(_load_with_view("hud", hud), ["view/hud.json", "outline.colors.pen", "colour"])
 	hud["outline"]["colors"]["pen"] = [1.0, 0.0, 2.0]
 	_assert_error(_load_with_view("hud", hud), ["outline.colors.pen", "colour"])
+
+
+func _real_view(name: String) -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://data/view/%s.json" % name)) as Dictionary
+
+
+## duel.json pointing at the fixture's map, tanks and start.
+func _fixture_duel() -> Dictionary:
+	var d := _real_view("duel")
+	d["default_map"] = "test_arena"
+	d["default_player_tank"] = "test_pz"
+	d["default_target_tank"] = "test_sherman"
+	d["default_start"] = "headon"
+	return d
+
+
+func test_view_duel_defaults_must_exist() -> void:
+	assert_eq(_load_with_view("duel", _fixture_duel()), PackedStringArray(), "valid against the fixture")
+	var d := _fixture_duel()
+	d["default_map"] = "nowhere"
+	_assert_error(_load_with_view("duel", d), ["view/duel.json", "default_map", "nowhere"])
+	d = _fixture_duel()
+	d["default_player_tank"] = "ghost"
+	_assert_error(_load_with_view("duel", d), ["default_player_tank", "ghost"])
+	d = _fixture_duel()
+	d["default_target_tank"] = "ghost"
+	_assert_error(_load_with_view("duel", d), ["default_target_tank", "ghost"])
+	d = _fixture_duel()
+	d["default_start"] = "flank"
+	_assert_error(_load_with_view("duel", d), ["default_start", "flank"])
+
+
+func test_view_audio_caliber_map_must_point_at_cues() -> void:
+	assert_eq(_load_with_view("audio", _real_view("audio")), PackedStringArray())
+	var a := _real_view("audio")
+	a["fire_by_caliber_mm"]["88"] = "fire_999"
+	_assert_error(_load_with_view("audio", a), ["fire_by_caliber_mm.88", "fire_999"])
+	a = _real_view("audio")
+	a["fire_by_caliber_mm"] = {}
+	_assert_error(_load_with_view("audio", a), ["fire_by_caliber_mm"])
+	a = _real_view("audio")
+	a["fire_by_caliber_mm"] = {"big": "fire_75"}
+	_assert_error(_load_with_view("audio", a), ["fire_by_caliber_mm.big", "caliber"])
+
+
+func test_view_audio_requires_every_cue() -> void:
+	var a := _real_view("audio")
+	(a["cues"] as Dictionary).erase("ricochet")
+	_assert_error(_load_with_view("audio", a), ["view/audio.json", "cues.ricochet", "missing"])
+
+
+func test_real_view_data_has_no_dead_keys() -> void:
+	# keys the code never reads were removed; the schema must not ask for them either
+	var fx := _real_view("effects")
+	assert_false((fx["tracer"] as Dictionary).has("head_color"))
+	assert_false((fx["shake"] as Dictionary).has("max_roll_deg"))
+	assert_false((fx["bounce"] as Dictionary).has("height_m"))
+	assert_false((fx["dust"] as Dictionary).has("flash_duration_s"))

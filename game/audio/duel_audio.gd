@@ -123,7 +123,7 @@ func _play(cue: String, at: Vector2) -> void:
 	var list: Array = _streams.get(cue, [])
 	if list.is_empty():
 		return
-	var p := _player(float(_cfg["cues"][cue]["volume_db"]), ViewUtil.v3(at, 1.5))
+	var p := _player(float(_cfg["cues"][cue]["volume_db"]), ViewUtil.v3(at, float(_cfg["sound_height_m"])))
 	p.stream = list[_rng.randi_range(0, list.size() - 1)]
 	add_child(p)
 	p.finished.connect(p.queue_free)

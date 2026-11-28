@@ -1,6 +1,6 @@
 class_name CameraRig
 extends Node3D
-## The play camera. Follow mode: elevated, north-up, look-ahead toward the cursor (RMB = further + slight zoom),
+## The play camera. Follow mode: elevated, north-up, look-ahead from the cursor's screen offset (RMB = further + slight zoom),
 ## critically damped, ultrawide clamp ([CameraMath.fit]). Third-person mode: behind the turret, mouse yaw. Screen shake on
 ## top. Numbers: `data/view/camera.json`. Never touches the sim.
 
@@ -55,9 +55,11 @@ func add_zoom_steps(steps: int) -> void:
 	zoom = CameraMath.step_zoom(zoom, steps, float(f["zoom_step"]), float(f["zoom_min"]), float(f["zoom_max"]))
 
 
-## Moves the camera. [param own_pos] interpolated hull position; [param cursor] ground point under the cursor (follow;
-## `Vector2.INF` = none); [param precise] RMB held; [param tp_yaw] third-person look heading (rad).
-func update(delta: float, own_pos: Vector2, cursor: Vector2, precise: bool, tp_yaw: float,
+## Moves the camera. [param own_pos] interpolated hull position; [param cursor_ndc] the cursor's offset from the screen
+## centre, -1..1 per axis (`Vector2.INF` = none); [param precise] RMB held; [param tp_yaw] third-person look heading (rad).
+## Follow look-ahead comes from [param cursor_ndc] (see [method CameraMath.lookahead_offset]) and is limited so the own
+## tank stays `safe_margin` inside the screen ([method CameraMath.limit_offset]).
+func update(delta: float, own_pos: Vector2, cursor_ndc: Vector2, precise: bool, tp_yaw: float,
 		viewport_size: Vector2) -> void:
 	var aspect := viewport_size.x / maxf(viewport_size.y, 1.0)
 	var pos3: Vector3
@@ -68,20 +70,27 @@ func update(delta: float, own_pos: Vector2, cursor: Vector2, precise: bool, tp_y
 			float(f["precise_blend_time_s"]), delta)
 		_precise_t = clampf(pt.x, 0.0, 1.0)
 		_precise_vel = pt.y
-		var frac := lerpf(float(f["lookahead_frac"]), float(f["precise_lookahead_frac"]), _precise_t)
-		var max_m := lerpf(float(f["lookahead_max_m"]), float(f["precise_lookahead_max_m"]), _precise_t)
-		var target := Vector2.ZERO if cursor == Vector2.INF else CameraMath.lookahead(own_pos, cursor, frac, max_m)
-		var r := CameraMath.smooth_damp(_offset, target, _offset_vel, float(f["offset_smooth_time_s"]), delta)
-		_offset = r[0]
-		_offset_vel = r[1]
 		var z := CameraMath.smooth_damp_f(_zoom_now, zoom, _zoom_vel, float(f["zoom_smooth_time_s"]), delta)
 		_zoom_now = z.x
 		_zoom_vel = z.y
 		var eff_zoom := _zoom_now * lerpf(1.0, float(f["precise_zoom"]), _precise_t)
+		var dist := float(f["distance_m"]) / eff_zoom
+		var x_m := lerpf(float(f["lookahead_x_m"]), float(f["precise_lookahead_x_m"]), _precise_t)
+		var z_m := lerpf(float(f["lookahead_z_m"]), float(f["precise_lookahead_z_m"]), _precise_t)
+		var target := Vector2.ZERO if cursor_ndc == Vector2.INF else CameraMath.lookahead_offset(cursor_ndc, x_m, z_m)
+		var focus_h := float(f["focus_height_m"])
+		var pitch := float(f["pitch_deg"])
+		var v_fov := float(f["fov_deg"])
+		var max_h := float(f["max_h_fov_deg"])
+		var margin := float(f["safe_margin"])
+		target = CameraMath.limit_offset(own_pos, target, focus_h, pitch, dist, v_fov, max_h, aspect, margin)
+		var r := CameraMath.smooth_damp(_offset, target, _offset_vel, float(f["offset_smooth_time_s"]), delta)
+		_offset = CameraMath.limit_offset(own_pos, r[0], focus_h, pitch, dist, v_fov, max_h, aspect, margin)
+		_offset_vel = r[1]
 		var focus := own_pos + _offset
-		look3 = Vector3(focus.x, float(f["focus_height_m"]), focus.y)
-		pos3 = CameraMath.follow_position(look3, float(f["pitch_deg"]), float(f["distance_m"]) / eff_zoom)
-		_apply_fov(float(f["fov_deg"]), float(f["max_h_fov_deg"]), aspect)
+		look3 = Vector3(focus.x, focus_h, focus.y)
+		pos3 = CameraMath.follow_position(look3, pitch, dist)
+		_apply_fov(v_fov, max_h, aspect)
 	else:
 		var tp: Dictionary = _cfg["third_person"]
 		pos3 = CameraMath.third_person_position(own_pos, tp_yaw, float(tp["back_m"]), float(tp["up_m"]))

@@ -50,13 +50,18 @@ func setup(def: TankDef, tank_cfg: Dictionary, side: String, is_player: bool, ca
 		var track := ViewUtil.box(Vector3(tw, th, l), _track_mat)
 		track.position = Vector3(sx * (w * 0.5 - tw * 0.5), th * 0.5, 0.0)
 		hull_root.add_child(track)
-	var body := ViewUtil.box(Vector3(w - tw * 0.6, h - th * 0.3, l * 0.96), _hull_mat)
-	body.position = Vector3(0.0, th * 0.3 + (h - th * 0.3) * 0.5, 0.0)
+	var raise := th * float(tank_cfg["body_raise_frac"])   # the body starts a little above the ground, over the tracks
+	var body_w := w - float(tank_cfg["body_width_inset_m"])
+	var body_h := h - raise
+	var body := ViewUtil.box(Vector3(body_w, body_h, l * float(tank_cfg["body_length_frac"])), _hull_mat)
+	body.position = Vector3(0.0, raise + body_h * 0.5, 0.0)
 	hull_root.add_child(body)
 	# nose marker so the hull front reads
+	var overlap := float(tank_cfg["nose_overlap_m"])
 	var nose_len := l * float(tank_cfg["nose_length_frac"])
-	var nose := ViewUtil.box(Vector3(w - tw * 0.6 + 0.02, (h - th * 0.3) * float(tank_cfg["nose_height_frac"]) + 0.02, nose_len), _nose_mat)
-	nose.position = Vector3(0.0, th * 0.3 + (h - th * 0.3) * float(tank_cfg["nose_height_frac"]) * 0.5, -(l * 0.48 - nose_len * 0.5))
+	var nose_h := body_h * float(tank_cfg["nose_height_frac"])
+	var nose := ViewUtil.box(Vector3(body_w + overlap, nose_h + overlap, nose_len), _nose_mat)
+	nose.position = Vector3(0.0, raise + nose_h * 0.5, -(l * float(tank_cfg["nose_front_frac"]) - nose_len * 0.5))
 	hull_root.add_child(nose)
 	# turret
 	turret_root.position = Vector3(0.0, 0.0, -def.pivot_offset_m)
@@ -89,6 +94,14 @@ func update(t: TankState, alpha: float) -> void:
 	turret_root.rotation.y = -SimMath.angle_diff(heading, yaw)
 	if not t.alive and not _dead:
 		_set_dead()
+
+
+## Height (m) at which a hit on [param part] shows (effects, hit markers): a fraction of the hull height for the hull,
+## turret-box height above the ring for the turret (`world.json` `tank.hit_height_*_frac`).
+static func hit_height(def: TankDef, part: String, tank_cfg: Dictionary) -> float:
+	if part == "turret" and def.has_turret:
+		return def.hull_height_m + def.turret_height_m * float(tank_cfg["hit_height_turret_frac"])
+	return def.hull_height_m * float(tank_cfg["hit_height_hull_frac"])
 
 
 ## Interpolated world position of the hull centre (for HUD, audio, camera).

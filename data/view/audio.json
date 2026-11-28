@@ -100,5 +100,6 @@
     "pitch_min": 0.85,
     "pitch_max": 1.5,
     "idle_pitch": 1.0
-  }
+  },
+  "sound_height_m": 1.5
 }

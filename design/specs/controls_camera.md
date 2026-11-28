@@ -56,7 +56,7 @@ tank, the target's tank and the start (`headon` / `flank`); the target is an idl
 **Files.** `game/duel/duel.tscn` + `duel.gd` (scene driver); `game/input/` (`scheme_b.gd`, `seat_controller.gd`,
 `idle_controller.gd`, `player_controller.gd`); `game/view/` (`camera_math.gd`, `camera_rig.gd`, `world_view.gd`,
 `tank_view.gd`, `fx_view.gd`, `view_util.gd`); `game/ui/` (`hud.gd`, `armour_outline.gd`, `start_panel.gd`,
-`pause_menu.gd`); `game/audio/` (`duel_audio.gd`, `audio_math.gd`); numbers in `data/view/*.json`
+`pause_menu.gd`, `ui_theme.gd`); `game/audio/` (`duel_audio.gd`, `audio_math.gd`); numbers in `data/view/*.json`
 ([schema](../../data/README.md#viewjson)); tests `tests/unit/test_input_scheme_b.gd`, `test_camera_math.gd`,
 `test_audio_math.gd`, `test_duel_game.gd`, `tests/sim/test_reverse_override.gd`.
 
@@ -98,16 +98,22 @@ min(|err| / full_steer_deg, 1)`, 0 inside `deadband_deg`; `throttle` 1 up to `sl
 against the real sim for both settings). Scheme A is plain W/S throttle, A/D steer; with reverse inversion on, reversing
 steers like a car.
 
-**Camera** (`CameraRig` + `CameraMath`, `camera.json`): follow = `focus = tank + offset`; `offset` = look-ahead toward the
-cursor (`lookahead_frac` 0.25, max 25 m; RMB blends to 0.4 / 35 m and zoom x1.12 over `precise_blend_time_s`), smoothed with a
-critically damped spring (`offset_smooth_time_s` 0.14) while the tank itself is not smoothed (the interpolated hull is
-already smooth), so following a fast tank has no lag. Camera = focus + `distance_m` (44) back along the pitch (55 deg), north-up, divided by the
-wheel zoom (0.8-1.3, smoothed). A 6 m hull is ~190 px long at 1080p. **Ultrawide clamp:** vertical fov 40 deg (`KEEP_HEIGHT`)
-unless the horizontal fov at the window's aspect would exceed `max_h_fov_deg` (67): then `KEEP_WIDTH` with that horizontal fov,
-so 3440x1440 sees no more width than a ~1.85:1 window (and a bit less height) (`CameraMath.fit`, tested). Third person (F2): camera `back_m`
-11 behind the hull centre / `up_m` 3.6 up, looking `look_at_m` ahead along the mouse yaw; the yaw is the turret aim; own
-tank's body fills a lot of the lower screen (tune in data). Screen shake: trauma added per own shot / hit taken / own
-death, offset = `max_offset_m * trauma^2` (view RNG), decays per second.
+**Camera** (`CameraRig` + `CameraMath`, `camera.json`): follow = `focus = tank + offset`. `offset` = look-ahead from the
+cursor's **screen** position: the offset from the screen centre normalised to -1..1 per axis times `lookahead_x_m` (14) /
+`lookahead_z_m` (9) (RMB blends to `precise_lookahead_*` 24 / 15 m and zoom x1.12 over `precise_blend_time_s`). It
+deliberately does not use the ground point under the cursor, which moves with the camera and made a feedback loop
+(cursor near a corner pushed the tank off the screen). The target offset is then limited by `CameraMath.limit_offset` so the
+own tank stays at least `safe_margin` (0.12 of the half screen) inside the screen for any cursor, zoom and aspect (exact pinhole
+projection `CameraMath.ground_ndc`, bisection on the offset scale; tested), and smoothed with a critically damped spring
+(`offset_smooth_time_s` 0.14, the limit applied again after smoothing); the tank itself is not smoothed (the interpolated
+hull is already smooth), so following a fast tank has no lag. Camera = focus + `distance_m` (44) back along the pitch (55 deg),
+north-up, divided by the wheel zoom (0.8-1.3, smoothed). A 6 m hull is ~190 px long at 1080p. **Ultrawide clamp:**
+vertical fov 40 deg (`KEEP_HEIGHT`) unless the horizontal fov at the window's aspect would exceed `max_h_fov_deg` (67): then
+`KEEP_WIDTH` with that horizontal fov, so 3440x1440 sees no more width than a ~1.85:1 window (and a bit less height)
+(`CameraMath.fit`, tested). Third person (F2): camera `back_m` 11 behind the hull centre / `up_m` 3.6 up, looking
+`look_at_m` ahead along the mouse yaw; the yaw is the turret aim; the own tank's body fills a lot of the lower screen (tune in
+data). Screen shake: trauma added per own shot / hit taken / own death, offset = `max_offset_m * trauma^2` (view RNG), decays
+per second.
 
 **Tank view.** Tracks, hull body, nose strip, turret box and barrel from the `TankDef` (sizes, pivot offset, muzzle
 height; barrel radius from the gun's calibre), colours by the tank's side, a flat team plate under it (blue = yours, red =
@@ -122,9 +128,12 @@ target's current hull / turret orientation and the event's `face` (side: the sid
 
 **HUD** (`Hud`, one custom-drawn Control, `hud.json`): bottom-centre HP bar with ammo ("AP"); reticle + range text; reload ring
 around the cursor (fills `1 - reload_left_s / reload_s`, ready colour when full); enemy name + HP bar over living enemies
-(unprojected); hit markers at the impact point ("PEN" orange, "PARTIAL" yellow, "CHIP" grey, "RICOCHET" white, with
-`-damage`), rising and fading; kill feed top right ("<killer name> destroyed <victim name>"); bottom-left indicator line (scheme,
-camera, reverse steering) and a toast when F1 / F2 change it; end banner ("TARGET DESTROYED" / "YOU WERE DESTROYED", R restarts).
+(unprojected; faded to `fade_min_alpha` when the cursor or reticle is within `fade_near_px`, full at `fade_far_px`, so it never
+hides the reticle at close range); hit markers at the impact point ("PEN" orange, "PARTIAL" yellow, "CHIP" grey, "RICOCHET" white, with
+`-damage`), drawn with a thick dark outline, rising and fading; markers of hits within `stack_radius_m` of a live marker
+stack upward by `stack_step_px` instead of overprinting; kill feed top right ("<killer name> destroyed <victim name>"); bottom-left indicator line (scheme,
+camera, reverse steering) and a toast when F1 / F2 change it; end banner ("TARGET DESTROYED" / "YOU WERE DESTROYED", R restarts; not drawn while the pause menu or start panel is open;
+`Hud.menu_open`). The indicator line reads "Controls A | follow camera | reverse steering normal | Esc menu ...".
 
 **Armour outline** (`ArmourOutline`): eight strips (hull and turret x front / left / right / rear) on the own tank at roof
 height, so the hull does not hide them from the camera, refreshed at `update_hz` (10) from
@@ -144,8 +153,17 @@ drive loops per tank run all the time: equal-power crossfade by speed (`drive_fu
 
 **Pause menu** (Esc, the sim stops stepping): Resume, Restart, control scheme A/B, camera follow / third person, "Reverse steering
 inverted (restarts the duel)" (sets `MatchSetup.reverse_steer_inverted_override` to 1 / 0 and restarts at once; it shows the
-data value until touched), bot difficulty (disabled: "coming with the bot"), Back to start panel, Quit. Scheme, camera and reverse
-settings persist over restarts (R, menu, start panel).
+data value until touched), bot difficulty (disabled: "coming with the bot"), Back to start panel, Quit, and the match seed in small text at the bottom. Scheme, camera and reverse
+settings persist over restarts (R, menu, start panel). Every match start (`Duel._start_match`) re-enables the player
+controller, hides the menus and resets the HUD banner and the mouse mode (a pause switches the controller off; tested for
+Restart, the reverse toggle, back to panel + Start, Esc-Esc and R after a pause). Buttons and option buttons have framed fills
+(`UiTheme`, `hud.json menu`). The tank lists are ordered allies then germany, each by id, labelled "<name> [<id>]".
+
+**Match seed.** Printed to the log at every start (`duel: match seed N (...)`) and shown in the pause menu; `--seed=N` repeats a match.
+
+**Frame rate.** Nothing caps the frame rate: no `max_fps` and no physics-tick dependence in `project.godot` (the sim is stepped from
+`_process` by its own accumulator); V-Sync is the engine default (enabled, follows the display refresh, so 120 Hz on the
+3440x1440 virtual monitor). `duel.json max_fps` (0 = uncapped, now 0) sets `Engine.max_fps` if you ever want a cap.
 
 **MatchSetup override.** `reverse_steer_inverted_override` (-1 data / 0 / 1), see [architecture](architecture.md#sim-core-roadmap-11-13).
 
@@ -154,6 +172,21 @@ settings persist over restarts (R, menu, start panel).
 target until `demo_gap_m`, aim at it, fire continuously), `--ff=N` (step N ticks before the first frame), `--pause`.
 `tools/shot.sh <scene> <frames> <out.png> -- <those args>` forwards them. Without `--seed` the match seed comes from the clock
 (view side; the seed is not logged anywhere yet).
+
+**Deliberate view-side display logic** (derived from sim data, never a rule): the reticle range colour and the "N m" text
+compare the aim distance with the `GunDef.max_range_m`; the end banner ("TARGET DESTROYED" / "YOU WERE DESTROYED") comes from
+`tank_destroyed` events and the alive state (a sim `match_ended` event comes with Phase 2 and replaces it); the armour outline,
+reload ring and HP bars read sim state. **Data rule:** every number that shapes feel or look (particle spread, gravity, flash sizes,
+tank proportions, marker offsets, fades, theme colours) is in `data/view/*.json`; only pure UI layout constants stay in code
+(e.g. text baseline offsets, banner and toast screen fractions, the cursor-dot minimum distance, sphere mesh segment counts,
+the tracer's minimum length).
+
+**Ricochet in play.** Needs a hit angle past `rules/armour.json ricochet_deg` (70 deg between the shell's path and the
+plate normal, slope included) with pen < 3x the plate: against a hull front it takes a hull turned away from the shooter, and
+the line must still enter the front face near its corner. Measured with the sim query at 40 m: M4 glacis (56 deg slope) at
+~50-55 deg yaw, Pz IV and Tiger hull fronts at ~65-70 deg yaw; turret side corners clipped at a glancing line (~86 deg) bounce
+at any hull yaw. `tests/unit/test_duel_game.gd` drives a real shot into a ricochet (M4 turned 60 deg at 40 m) through the
+duel scene and checks the RICOCHET marker and the bounced streak.
 
 **Known limits.** The idle target does not turn its turret (only a command sets the aim). The outline needs a living enemy to
 colour. Agent runs are silent (Dummy audio), so the audio mix is untested by ear.

@@ -64,13 +64,14 @@ func _ready() -> void:
 			_show_error("data/view/%s.json is missing" % n)
 			return
 		_cfg[n] = _db.view(n)
+	Engine.max_fps = int(_cfg["duel"]["max_fps"])   # 0 = uncapped; V-Sync (project default) follows the display
 	_tick_hz = float(_db.rules("sim")["tick_hz"])
 	_tick_dt = 1.0 / _tick_hz
 	_apply_light()
 	add_child(_cam)
 	_cam.setup(_cfg["camera"], _cfg["effects"]["shake"])
 	add_child(_ui)
-	_hud.setup(_db, _cfg["hud"])
+	_hud.setup(_db, _cfg["hud"], _cfg["world"]["tank"])
 	_ui.add_child(_hud)
 	_player.scheme_b_tune = _cfg["controls"]["scheme_b"]
 	var duel_cfg: Dictionary = _cfg["duel"]
@@ -79,10 +80,10 @@ func _ready() -> void:
 	_start_name = duel_cfg["default_start"]
 	var autostart := _parse_args()
 	var map_def := MapDef.from_dict(duel_cfg["default_map"], _db.map(duel_cfg["default_map"]))
-	_start_panel.setup(_db, map_def.start_names(), _player_tank, _target_tank, _start_name)
+	_start_panel.setup(_db, map_def.start_names(), _player_tank, _target_tank, _start_name, _cfg["hud"]["menu"])
 	_start_panel.start_requested.connect(_on_start_requested)
 	_ui.add_child(_start_panel)
-	_pause_menu.setup()
+	_pause_menu.setup(_cfg["hud"]["menu"])
 	_pause_menu.visible = false
 	_pause_menu.resume_requested.connect(_resume)
 	_pause_menu.restart_requested.connect(_restart)
@@ -165,6 +166,7 @@ func _start_match() -> void:
 		_show_error("Match setup failed: " + ", ".join(_match.errors))
 		_match = null
 		return
+	print("duel: match seed %d (%s vs %s, start %s)" % [seed_value, _player_tank, _target_tank, _match.state.start_name])
 	_player_id = 0
 	_start_panel.visible = false
 	_pause_menu.visible = false
@@ -177,6 +179,7 @@ func _start_match() -> void:
 	_cursor_ground = Vector2.INF
 	_precise_held = false
 	_player.release_fire()
+	_player.enabled = true   # every match start: a pause (Restart, reverse toggle) or the start panel left it off
 	_phase = Phase.PLAYING
 	_apply_mouse_mode()
 	get_viewport().warp_mouse(get_viewport().get_visible_rect().size * 0.5)
@@ -215,7 +218,7 @@ func _build_world() -> void:
 	var view_seed := _match.seed_value ^ 0x5bd1e995
 	_fx = FxView.new()
 	_world_root.add_child(_fx)
-	_fx.setup(_match, _db, _cfg["effects"], _player_id, view_seed)
+	_fx.setup(_match, _db, _cfg["effects"], _cfg["world"]["tank"], _player_id, view_seed)
 	_fx.shake_requested.connect(_cam.add_trauma)
 	_audio = DuelAudio.new()
 	_world_root.add_child(_audio)
@@ -227,6 +230,8 @@ func _build_world() -> void:
 
 
 func _teardown_match() -> void:
+	if _fx != null:
+		_fx.clear()
 	if _audio != null:
 		_audio.clear()
 	if _world_root != null:
@@ -248,6 +253,7 @@ func _back_to_start() -> void:
 	_teardown_match()
 	_hud.active = false
 	_pause_menu.visible = false
+	_player.enabled = false
 	_show_start_panel()
 
 
@@ -261,7 +267,8 @@ func _show_start_panel() -> void:
 
 func _pause() -> void:
 	_phase = Phase.PAUSED
-	_pause_menu.sync(int(_player.scheme), int(_cam.mode), _match.defs[_player_id].reverse_steer_inverted)
+	_pause_menu.sync(int(_player.scheme), int(_cam.mode), _match.defs[_player_id].reverse_steer_inverted,
+		_match.seed_value)
 	_pause_menu.visible = true
 	_player.enabled = false
 	_apply_mouse_mode()
@@ -297,7 +304,7 @@ func _on_reverse_changed(on: bool) -> void:
 
 
 func _apply_mouse_mode() -> void:
-	_hud.show_reticle = _phase == Phase.PLAYING
+	_hud.menu_open = _phase != Phase.PLAYING
 	if _phase == Phase.PLAYING:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _cam.mode == CameraRig.Mode.THIRD_PERSON \
 			else Input.MOUSE_MODE_CONFINED_HIDDEN
@@ -399,10 +406,17 @@ func _render(alpha: float, delta: float) -> void:
 	_fx.render(alpha)
 	var own_pos := _views[_player_id].render_pos(own, alpha)
 	var vp_size := get_viewport().get_visible_rect().size
-	_cam.update(delta, own_pos, _cursor_ground, _precise_held, _tp_yaw, vp_size)
-	# the cursor ray with the camera as it is now; used for the next ticks and the next camera frame
+	var mouse := get_viewport().get_mouse_position()
+	var cursor_ndc := Vector2.INF
 	if _cam.mode == CameraRig.Mode.FOLLOW:
-		_cursor_ground = _match.state.tanks[1].pos if _demo else _cam.ground_under(get_viewport().get_mouse_position())
+		if _demo:   # look toward the target
+			cursor_ndc = (_match.state.tanks[1].pos - own.pos).normalized() * 0.7
+		else:
+			cursor_ndc = (mouse - vp_size * 0.5) / (vp_size * 0.5)
+	_cam.update(delta, own_pos, cursor_ndc, _precise_held, _tp_yaw, vp_size)
+	# the cursor ray with the camera as it is now: the aim point for the next ticks
+	if _cam.mode == CameraRig.Mode.FOLLOW:
+		_cursor_ground = _cam.ground_under(mouse)
 		if _cursor_ground != Vector2.INF and not _demo:
 			_player.aim_point = _cursor_ground
 	else:

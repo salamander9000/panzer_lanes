@@ -1,7 +1,7 @@
 {
   "id": "camera",
   "source": "estimated",
-  "note": "Elevated north-up follow camera (ADR 0004) and the third-person comparison camera. Angles in degrees, distances in metres, times in seconds. distance_m 44 at pitch 55 and fov 40 makes a 6 m medium tank about 180 px long at 1080p. max_h_fov_deg is the ultrawide clamp: at 16:9 a 40 deg vertical fov is a 65.8 deg horizontal one, so 3440x1440 is held to 67 deg horizontal (and shows a little less vertically). third_person.back_m is measured from the hull centre (a medium hull is ~6 m long, so 11 m is ~8 m behind its rear).",
+  "note": "Elevated north-up follow camera (ADR 0004) and the third-person comparison camera. Angles in degrees, distances in metres, times in seconds. distance_m 44 at pitch 55 and fov 40 makes a 6 m medium tank about 180 px long at 1080p. max_h_fov_deg is the ultrawide clamp: at 16:9 a 40 deg vertical fov is a 65.8 deg horizontal one, so 3440x1440 is held to 67 deg horizontal (and shows a little less vertically). third_person.back_m is measured from the hull centre (a medium hull is ~6 m long, so 11 m is ~8 m behind its rear). Look-ahead is taken from the cursor's screen offset (normalised -1..1 from the screen centre) times lookahead_x_m / lookahead_z_m (precise_* with RMB), so it cannot feed back through the camera; the result is then limited so the own tank stays inside the screen with safe_margin (fraction of the half screen) to spare.",
   "follow": {
     "pitch_deg": 55,
     "distance_m": 44,
@@ -10,17 +10,18 @@
     "near_m": 1.0,
     "far_m": 700,
     "focus_height_m": 1.0,
-    "lookahead_frac": 0.25,
-    "lookahead_max_m": 25,
-    "precise_lookahead_frac": 0.4,
-    "precise_lookahead_max_m": 35,
     "precise_zoom": 1.12,
     "precise_blend_time_s": 0.15,
     "offset_smooth_time_s": 0.14,
     "zoom_min": 0.8,
     "zoom_max": 1.3,
     "zoom_step": 0.05,
-    "zoom_smooth_time_s": 0.1
+    "zoom_smooth_time_s": 0.1,
+    "lookahead_x_m": 14,
+    "lookahead_z_m": 9,
+    "precise_lookahead_x_m": 24,
+    "precise_lookahead_z_m": 15,
+    "safe_margin": 0.12
   },
   "third_person": {
     "back_m": 11,

@@ -7,14 +7,18 @@ extends Control
 enum End { NONE, WON, LOST }
 
 var end_state: End = End.NONE
-## "Scheme A | Follow camera" style line.
+## Bottom-left status line, set by the duel: "Controls A | follow camera | reverse steering normal | Esc menu ...".
 var indicator_text: String = ""
 ## False while the start panel is up (nothing is drawn then).
 var active: bool = false
-## False while a menu is open (the system cursor is shown then).
-var show_reticle: bool = true
+## True while the start panel or the pause menu is open: the reticle and the end banner are not drawn (the system
+## cursor is shown instead).
+var menu_open: bool = false
 
 var _cfg: Dictionary
+var _tank_cfg: Dictionary
+var _cursor_screen: Vector2 = Vector2.ZERO
+var _reticle_screen: Vector2 = Vector2.ZERO
 var _db: DataDB
 var _match: Match
 var _own_id: int = 0
@@ -29,9 +33,11 @@ var _ammo: String = "ap"
 var _font: Font = ThemeDB.fallback_font
 
 
-func setup(db: DataDB, hud_cfg: Dictionary) -> void:
+## [param tank_cfg] = `world.json` `tank` (hit heights).
+func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary) -> void:
 	_db = db
 	_cfg = hud_cfg
+	_tank_cfg = tank_cfg
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
@@ -66,13 +72,17 @@ func on_step(events: Array[SimEvent]) -> void:
 			&"shell_hit":
 				var target: TankState = _match.state.tanks[int(e.data["target"])]
 				var p := Vector2(float(e.data["point"][0]), float(e.data["point"][1]))
-				var y := target.def.hull_height_m * 0.6
-				if e.data["part"] == "turret" and target.def.has_turret:
-					y = target.def.hull_height_m + target.def.turret_height_m * 0.5
+				var y := TankView.hit_height(target.def, String(e.data["part"]), _tank_cfg) + float(hm["lift_m"])
 				var result: String = e.data["result"]
+				var at := ViewUtil.v3(p, y)
+				# markers of hits close together stack upward instead of overprinting each other
+				var slot := 0
+				for other: Dictionary in _markers:
+					if Vector2(other["world"].x, other["world"].z).distance_to(p) <= float(hm["stack_radius_m"]):
+						slot += 1
 				_markers.append({
-					"world": ViewUtil.v3(p, y + 0.5), "text": hm["texts"][result], "color": ViewUtil.color(hm["colors"][result]),
-					"ttl": float(hm["duration_s"]), "damage": int(e.data["damage"]),
+					"world": at, "text": hm["texts"][result], "color": ViewUtil.color(hm["colors"][result]),
+					"ttl": float(hm["duration_s"]), "damage": int(e.data["damage"]), "slot": slot,
 				})
 			&"tank_destroyed":
 				var victim := _match.state.tanks[int(e.data["tank"])]
@@ -114,9 +124,10 @@ func _draw() -> void:
 	if not active or _match == null:
 		return
 	var own := _match.state.tanks[_own_id]
+	_locate_cursor(own)
 	_draw_enemy_bars(own)
 	_draw_hit_markers()
-	if own.alive and show_reticle:
+	if own.alive and not menu_open:
 		_draw_reticle(own)
 	_draw_hp_bar(own)
 	_draw_kill_feed()
@@ -140,22 +151,30 @@ func _draw_hp_bar(own: TankState) -> void:
 		ViewUtil.color(c["text_color"]), HORIZONTAL_ALIGNMENT_CENTER, w)
 
 
+## Where the cursor (reload ring) and the reticle (clamped to the gun's range) are on screen this frame.
+func _locate_cursor(own: TankState) -> void:
+	var third_person := _cam.mode == CameraRig.Mode.THIRD_PERSON
+	_cursor_screen = size * 0.5 if third_person else get_viewport().get_mouse_position()
+	_reticle_screen = _cursor_screen
+	if not third_person:
+		var pivot := own.pivot()
+		var clamped := pivot + (_ctrl.aim_point - pivot).limit_length(own.def.gun.max_range_m)
+		var s := _cam.screen_of(ViewUtil.v3(clamped, 0.0))
+		if s != Vector2.INF:
+			_reticle_screen = s
+
+
 func _draw_reticle(own: TankState) -> void:
 	var r: Dictionary = _cfg["reticle"]
 	var gun := own.def.gun
 	var third_person := _cam.mode == CameraRig.Mode.THIRD_PERSON
-	var mouse := size * 0.5 if third_person else get_viewport().get_mouse_position()
-	var pivot := own.pivot()
+	var mouse := _cursor_screen
+	var reticle_at := _reticle_screen
 	var in_range := true
-	var reticle_at := mouse
 	var dist := 0.0
 	if not third_person:
-		dist = pivot.distance_to(_ctrl.aim_point)
-		in_range = dist <= gun.max_range_m
-		var clamped := pivot + (_ctrl.aim_point - pivot).limit_length(gun.max_range_m)
-		var s := _cam.screen_of(ViewUtil.v3(clamped, 0.0))
-		if s != Vector2.INF:
-			reticle_at = s
+		dist = own.pivot().distance_to(_ctrl.aim_point)
+		in_range = dist <= gun.max_range_m   # display only: the range comes from the GunDef
 	var col := ViewUtil.color(r["in_range_color"] if in_range else r["out_range_color"])
 	var ring := float(r["ring_radius_px"])
 	var lw := float(r["line_px"])
@@ -168,7 +187,7 @@ func _draw_reticle(own: TankState) -> void:
 		_text(reticle_at + Vector2(float(r["range_text_dx_px"]), float(r["range_text_dy_px"])), "%d m" % roundi(dist),
 			int(r["range_text_size"]), col)
 		if reticle_at.distance_to(mouse) > 3.0:
-			draw_circle(mouse, 3.0, col)
+			draw_circle(mouse, float(r["cursor_dot_px"]), col)
 	# reload ring around the cursor
 	var rr: Dictionary = _cfg["reload_ring"]
 	var frac := 1.0 - clampf(own.reload_left_s / gun.reload_s, 0.0, 1.0)
@@ -193,9 +212,13 @@ func _draw_enemy_bars(own: TankState) -> void:
 			continue
 		var w := float(c["width_px"])
 		var h := float(c["height_px"])
-		draw_rect(Rect2(s.x - w * 0.5 - 1, s.y - 1, w + 2, h + 2), ViewUtil.color(c["bg"]))
-		draw_rect(Rect2(s.x - w * 0.5, s.y, w * clampf(float(t.hp) / float(t.max_hp), 0.0, 1.0), h), ViewUtil.color(c["fill"]))
-		_text(Vector2(s.x - 100.0, s.y - 4), _name_of(t), int(c["name_size"]), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 200.0)
+		# fade out when the cursor or reticle is on top of it (close range: the bar sits right over the reticle)
+		var near := minf(s.distance_to(_cursor_screen), s.distance_to(_reticle_screen)) if not menu_open and own.alive else INF
+		var fade := clampf(inverse_lerp(float(c["fade_near_px"]), float(c["fade_far_px"]), near), float(c["fade_min_alpha"]), 1.0)
+		var modulate_a := Color(1, 1, 1, fade)
+		draw_rect(Rect2(s.x - w * 0.5 - 1, s.y - 1, w + 2, h + 2), ViewUtil.color(c["bg"]) * modulate_a)
+		draw_rect(Rect2(s.x - w * 0.5, s.y, w * clampf(float(t.hp) / float(t.max_hp), 0.0, 1.0), h), ViewUtil.color(c["fill"]) * modulate_a)
+		_text(Vector2(s.x - w, s.y - 4), _name_of(t), int(c["name_size"]), Color(1, 1, 1, fade), HORIZONTAL_ALIGNMENT_CENTER, w * 2.0)
 
 
 func _draw_hit_markers() -> void:
@@ -208,11 +231,14 @@ func _draw_hit_markers() -> void:
 		var k := 1.0 - float(m["ttl"]) / total
 		var col: Color = m["color"]
 		col.a = 1.0 - k * k
-		var at := s + Vector2(0.0, -float(hm["rise_px"]) * k)
-		_text(at, String(m["text"]), int(hm["font_size"]), col, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		var at := s + Vector2(0.0, -float(hm["rise_px"]) * k - float(hm["stack_step_px"]) * float(m["slot"]))
+		var outline_col := ViewUtil.color(hm["outline_color"])
+		outline_col.a *= col.a
+		var outline := int(hm["outline_px"])
+		_text(at, String(m["text"]), int(hm["font_size"]), col, HORIZONTAL_ALIGNMENT_CENTER, 200.0, outline, outline_col, -100.0)
 		if bool(hm["show_damage"]) and int(m["damage"]) > 0:
 			_text(at + Vector2(0.0, float(hm["font_size"]) * 0.9), "-%d" % int(m["damage"]), int(hm["damage_font_size"]), col,
-				HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+				HORIZONTAL_ALIGNMENT_CENTER, 200.0, outline, outline_col, -100.0)
 
 
 func _draw_kill_feed() -> void:
@@ -233,7 +259,7 @@ func _draw_toast_and_banner() -> void:
 	if _toast_left > 0.0:
 		var col := Color(1, 1, 1, clampf(_toast_left, 0.0, 1.0))
 		_text(Vector2(0.0, size.y * 0.2), _toast, int(_cfg["font_size"]) + 8, col, HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	if end_state != End.NONE:
+	if end_state != End.NONE and not menu_open:
 		var b: Dictionary = _cfg["end_banner"]
 		var won := end_state == End.WON
 		_text(Vector2(0.0, size.y * 0.38), "TARGET DESTROYED" if won else "YOU WERE DESTROYED", int(b["font_size"]),
@@ -242,8 +268,14 @@ func _draw_toast_and_banner() -> void:
 			Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 
 
-## Text with a dark outline for readability over any ground.
+## Text with a dark outline for readability over any ground. [param outline] / [param outline_color] default to the
+## HUD-wide `text_outline_px` / `text_outline_color`; [param dx] shifts the text sideways (used to centre in a wide box).
 func _text(pos: Vector2, text: String, font_size: int, color: Color,
-		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
-	draw_string_outline(_font, pos, text, align, width, font_size, 4, Color(0, 0, 0, color.a * 0.85))
-	draw_string(_font, pos, text, align, width, font_size, color)
+		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0, outline: int = -1,
+		outline_color: Color = Color(0, 0, 0, -1), dx: float = 0.0) -> void:
+	var o := int(_cfg["text_outline_px"]) if outline < 0 else outline
+	var oc := ViewUtil.color(_cfg["text_outline_color"]) if outline_color.a < 0.0 else outline_color
+	oc.a *= minf(color.a * 1.5, 1.0)
+	var p := pos + Vector2(dx, 0.0)
+	draw_string_outline(_font, p, text, align, width, font_size, o, oc)
+	draw_string(_font, p, text, align, width, font_size, color)

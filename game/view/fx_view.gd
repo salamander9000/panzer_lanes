@@ -28,6 +28,7 @@ class Tracer extends RefCounted:
 	var dying: bool = false
 
 var _fx: Dictionary
+var _tank_cfg: Dictionary
 var _match: Match
 var _db: DataDB
 var _player_id: int = 0
@@ -42,10 +43,12 @@ var _part_mats: Dictionary = {}
 var _caliber: Dictionary = {}       # tank id -> caliber mm
 
 
-func setup(match: Match, db: DataDB, fx_cfg: Dictionary, player_id: int, view_seed: int) -> void:
+## [param fx_cfg] = `effects.json`, [param tank_cfg] = `world.json` `tank` (hit heights).
+func setup(match: Match, db: DataDB, fx_cfg: Dictionary, tank_cfg: Dictionary, player_id: int, view_seed: int) -> void:
 	_match = match
 	_db = db
 	_fx = fx_cfg
+	_tank_cfg = tank_cfg
 	_player_id = player_id
 	_rng.seed = view_seed
 	_tracer_mat = ViewUtil.unshaded(ViewUtil.color(_fx["tracer"]["color"]))
@@ -142,7 +145,8 @@ func _process(delta: float) -> void:
 			c.a = t.base_alpha * (1.0 - k)
 			t.fade_material.albedo_color = c
 		if t.shrink:
-			t.node.scale = t.node.scale.lerp(Vector3.ONE * 0.2, k * 0.15)
+			var p: Dictionary = _fx["particles"]
+			t.node.scale = t.node.scale.lerp(Vector3.ONE * float(p["shrink_end_scale"]), k * float(p["shrink_rate"]))
 		keep.append(t)
 	_timed = keep
 
@@ -171,8 +175,9 @@ func _on_shot(d: Dictionary) -> void:
 	var cal: float = _caliber[tank.id]
 	var radius := float(mf["radius_per_100mm_m"]) * cal / 100.0
 	_flash(ViewUtil.v3(pos, height), radius, float(mf["duration_s"]), ViewUtil.color(mf["color"]))
-	_burst(ViewUtil.v3(pos, height), Vector3(dir.x, 0.15, dir.y), int(mf["smoke_count"]), float(mf["smoke_lifetime_s"]),
-		float(mf["smoke_size_m"]), float(mf["smoke_speed_mps"]), ViewUtil.color(mf["smoke_color"]), 25.0, -0.5)
+	_burst(ViewUtil.v3(pos, height), Vector3(dir.x, float(mf["smoke_up"]), dir.y), int(mf["smoke_count"]),
+		float(mf["smoke_lifetime_s"]), float(mf["smoke_size_m"]), float(mf["smoke_speed_mps"]),
+		ViewUtil.color(mf["smoke_color"]), float(mf["smoke_spread_deg"]), float(mf["smoke_gravity_mps2"]))
 	if tank.id == _player_id:
 		shake_requested.emit(float(_fx["shake"]["own_shot_per_100mm"]) * cal / 100.0)
 
@@ -182,12 +187,13 @@ func _on_hit(d: Dictionary) -> void:
 	var owner_id := int(d["owner"])
 	var result: String = d["result"]
 	var p := Vector2(float(d["point"][0]), float(d["point"][1]))
-	var y := _part_height(target.def, d["part"])
+	var y := TankView.hit_height(target.def, String(d["part"]), _tank_cfg)
 	var h: Dictionary = _fx["hit"][result]
+	var shape: Dictionary = _fx["hit_shape"]
 	var at := ViewUtil.v3(p, y)
 	_flash(at, float(h["flash_radius_m"]), float(h["flash_duration_s"]), ViewUtil.color(h["color"]))
 	_burst(at, Vector3.UP, int(h["count"]), float(h["lifetime_s"]), float(h["size_m"]), float(h["speed_mps"]),
-		ViewUtil.color(h["color"]), 70.0, 4.0)
+		ViewUtil.color(h["color"]), float(shape["spread_deg"]), float(shape["gravity_mps2"]))
 	if result == "ricochet":
 		_bounce(p, y, target, d)
 	if int(d["target"]) == _player_id:
@@ -202,15 +208,15 @@ func _on_expired(d: Dictionary) -> void:
 	var owner_tank: TankState = _match.state.tanks[int(d["owner"])]
 	if reason == "obstacle" or reason == "low_cover":
 		var w: Dictionary = _fx["wall"]
-		var at := ViewUtil.v3(p, owner_tank.def.muzzle_height_m * 0.8)
-		_flash(at, 0.5, float(w["flash_duration_s"]), ViewUtil.color(w["color"]))
+		var at := ViewUtil.v3(p, owner_tank.def.muzzle_height_m * float(w["height_frac"]))
+		_flash(at, float(w["flash_radius_m"]), float(w["flash_duration_s"]), ViewUtil.color(w["color"]))
 		_burst(at, Vector3.UP, int(w["count"]), float(w["lifetime_s"]), float(w["size_m"]), float(w["speed_mps"]),
-			ViewUtil.color(w["color"]), 80.0, 6.0)
+			ViewUtil.color(w["color"]), float(w["spread_deg"]), float(w["gravity_mps2"]))
 	else:
 		var g: Dictionary = _fx["dust"]
-		var at := ViewUtil.v3(p, 0.2)
+		var at := ViewUtil.v3(p, float(g["height_m"]))
 		_burst(at, Vector3.UP, int(g["count"]), float(g["lifetime_s"]), float(g["size_m"]), float(g["speed_mps"]),
-			ViewUtil.color(g["color"]), 45.0, 5.0)
+			ViewUtil.color(g["color"]), float(g["spread_deg"]), float(g["gravity_mps2"]))
 
 
 func _on_destroyed(d: Dictionary) -> void:
@@ -220,17 +226,18 @@ func _on_destroyed(d: Dictionary) -> void:
 	var at := ViewUtil.v3(tank.pos, tank.def.hull_height_m)
 	_flash(at, float(x["flash_radius_m"]), float(x["flash_duration_s"]), ViewUtil.color(x["explosion_color"]))
 	_burst(at, Vector3.UP, int(x["explosion_count"]), float(x["explosion_lifetime_s"]), float(x["explosion_size_m"]),
-		float(x["explosion_speed_mps"]), ViewUtil.color(x["explosion_color"]), 90.0, 3.0)
+		float(x["explosion_speed_mps"]), ViewUtil.color(x["explosion_color"]), float(x["spread_deg"]), float(x["gravity_mps2"]))
 	_remove_wreck_fx(id)
 	var holder := Node3D.new()
 	holder.position = at
 	add_child(holder)
 	var s: Dictionary = _fx["wreck_smoke"]
 	var smoke := _particles(int(s["count"]), float(s["lifetime_s"]), float(s["size_m"]), float(s["speed_mps"]),
-		ViewUtil.color(s["color"]), Vector3.UP, 12.0, -0.6, false)
+		ViewUtil.color(s["color"]), Vector3.UP, float(s["smoke_spread_deg"]), float(s["smoke_gravity_mps2"]), false)
 	holder.add_child(smoke)
 	var fire := _particles(int(s["fire_count"]), float(s["fire_lifetime_s"]), float(s["fire_size_m"]),
-		float(s["speed_mps"]) * 0.6, ViewUtil.color(s["fire_color"]), Vector3.UP, 20.0, 0.0, false)
+		float(s["speed_mps"]) * float(s["fire_speed_frac"]), ViewUtil.color(s["fire_color"]), Vector3.UP,
+		float(s["fire_spread_deg"]), float(s["fire_gravity_mps2"]), false)
 	holder.add_child(fire)
 	_wreck_fx[id] = holder
 	if id == _player_id:
@@ -284,7 +291,7 @@ func _bounce(p: Vector2, y: float, target: TankState, d: Dictionary) -> void:
 	var b: Dictionary = _fx["bounce"]
 	var dur := float(b["duration_s"])
 	var mat := ViewUtil.unshaded(ViewUtil.color(b["color"]))
-	var length := float(_fx["tracer"]["streak_len_m"]) * 0.6
+	var length := float(_fx["tracer"]["streak_len_m"]) * float(b["streak_frac"])
 	var node := ViewUtil.box(Vector3.ONE, mat)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.scale = Vector3(float(b["width_m"]), float(b["width_m"]), length)
@@ -295,19 +302,12 @@ func _bounce(p: Vector2, y: float, target: TankState, d: Dictionary) -> void:
 	t.node = node
 	t.ttl = dur
 	t.total = dur
-	t.velocity = Vector3(refl.x, 0.15, refl.y) * (float(b["length_m"]) / dur)
+	t.velocity = Vector3(refl.x, float(b["rise"]), refl.y) * (float(b["length_m"]) / dur)
 	t.fade_material = mat
 	_timed.append(t)
 
 
 # --- builders ---------------------------------------------------------------------------------------------------
-
-## Height of a hit on a part (for the effect only).
-func _part_height(def: TankDef, part: String) -> float:
-	if part == "turret" and def.has_turret:
-		return def.hull_height_m + def.turret_height_m * 0.5
-	return def.hull_height_m * 0.6
-
 
 func _flash(at: Vector3, radius: float, duration: float, color: Color) -> void:
 	var mi := MeshInstance3D.new()
@@ -338,7 +338,7 @@ func _burst(at: Vector3, dir: Vector3, count: int, lifetime: float, size: float,
 	add_child(p)
 	var t := Timed.new()
 	t.node = p
-	t.ttl = lifetime + 0.3
+	t.ttl = lifetime + float(_fx["particles"]["free_pad_s"])
 	t.total = t.ttl
 	_timed.append(t)
 
@@ -352,10 +352,11 @@ func _particles(count: int, lifetime: float, size: float, speed: float, color: C
 	p.explosiveness = 1.0 if one_shot else 0.0
 	p.direction = dir.normalized()
 	p.spread = spread_deg
-	p.initial_velocity_min = speed * 0.5
+	var shape: Dictionary = _fx["particles"]
+	p.initial_velocity_min = speed * float(shape["min_speed_frac"])
 	p.initial_velocity_max = speed
 	p.gravity = Vector3(0.0, gravity_y, 0.0)
-	p.scale_amount_min = size * 0.6
+	p.scale_amount_min = size * float(shape["min_size_frac"])
 	p.scale_amount_max = size
 	p.mesh = _part_mesh
 	p.material_override = _particle_material()

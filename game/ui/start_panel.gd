@@ -9,13 +9,12 @@ var _target: OptionButton = OptionButton.new()
 var _start: OptionButton = OptionButton.new()
 
 
-## [param db] lists the tanks; [param start_names] the scenarios of the map; the defaults pre-select entries.
+## [param db] lists the tanks (allies, then germany; each by id); [param start_names] the scenarios of the map; the defaults
+## pre-select entries. [param menu_cfg] = `hud.json` `menu` (theme).
 func setup(db: DataDB, start_names: PackedStringArray, default_player: String, default_target: String,
-		default_start: String) -> void:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.11, 0.1, 0.96)
-	style.set_corner_radius_all(6)
-	add_theme_stylebox_override("panel", style)
+		default_start: String, menu_cfg: Dictionary) -> void:
+	theme = UiTheme.build(menu_cfg)
+	add_theme_stylebox_override("panel", UiTheme.box(menu_cfg, ViewUtil.color(menu_cfg["panel_bg"])))
 	set_anchors_preset(Control.PRESET_CENTER)
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -58,17 +57,18 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 	go.text = "Start"
 	go.custom_minimum_size = Vector2(0, 40)
 	go.pressed.connect(func() -> void:
-		start_requested.emit(_player.get_item_text(_player.selected), _target.get_item_text(_target.selected),
-			_start.get_item_text(_start.selected)))
+		start_requested.emit(String(_player.get_item_metadata(_player.selected)),
+			String(_target.get_item_metadata(_target.selected)), _start.get_item_text(_start.selected)))
 	box.add_child(go)
 	go.grab_focus.call_deferred()
 
 
 func _fill_tanks(o: OptionButton, db: DataDB, default_id: String) -> void:
-	var ids := db.tank_ids()
-	for i in ids.size():
-		o.add_item(ids[i])
-		o.set_item_metadata(i, ids[i])
-		o.set_item_tooltip(i, String(db.tank(ids[i]).get("name", ids[i])))
-		if ids[i] == default_id:
-			o.select(i)
+	var i := 0
+	for side in ["allies", "germany"]:
+		for id in db.tank_ids(side):
+			o.add_item("%s  [%s]" % [db.tank(id).get("name", id), id])
+			o.set_item_metadata(i, id)
+			if id == default_id:
+				o.select(i)
+			i += 1

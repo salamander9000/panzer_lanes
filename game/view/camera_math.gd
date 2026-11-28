@@ -28,9 +28,59 @@ static func fit(v_fov: float, aspect: float, max_h_fov_deg: float) -> Dictionary
 		"v_fov_deg": v_fov_deg(max_h_fov_deg, a)}
 
 
-## Look-ahead offset from the tank toward the cursor: `frac * (cursor - tank)`, at most [param max_m] long.
-static func lookahead(tank: Vector2, cursor: Vector2, frac: float, max_m: float) -> Vector2:
-	return (( cursor - tank) * frac).limit_length(max_m)
+## Look-ahead offset (metres, sim plane) from the cursor's screen position: [param ndc] = cursor offset from the screen
+## centre normalised to -1..1 per axis (x right, y down; screen right = east, screen down = south on the north-up
+## camera), times [param x_m] / [param z_m] (the look-ahead at the screen edge). It depends on the cursor's *screen*
+## position only, never on the ground point under it, so moving the camera cannot feed back into it.
+static func lookahead_offset(ndc: Vector2, x_m: float, z_m: float) -> Vector2:
+	var n := Vector2(clampf(ndc.x, -1.0, 1.0), clampf(ndc.y, -1.0, 1.0))
+	return Vector2(n.x * x_m, n.y * z_m)
+
+
+## Screen position (-1..1 per axis, y down) of the ground-plane point [param point] at height [param point_h] seen by the
+## follow camera focused on [param focus] (height [param focus_h]) from [param distance] back along [param pitch_deg], with
+## the same fov rules as [method fit]. Values beyond +-1 are off screen; a point behind the camera gives `Vector2.INF`.
+static func ground_ndc(point: Vector2, point_h: float, focus: Vector2, focus_h: float, pitch_deg: float,
+		distance: float, v_fov: float, max_h_fov_deg: float, aspect: float) -> Vector2:
+	var f := fit(v_fov, aspect, max_h_fov_deg)
+	var p := deg_to_rad(pitch_deg)
+	var focus3 := Vector3(focus.x, focus_h, focus.y)
+	var cam := focus3 + Vector3(0.0, sin(p) * distance, cos(p) * distance)
+	var forward := Vector3(0.0, -sin(p), -cos(p))
+	var up := Vector3(0.0, cos(p), -sin(p))
+	var rel := Vector3(point.x, point_h, point.y) - cam
+	var depth := rel.dot(forward)
+	if depth <= 1.0e-6:
+		return Vector2.INF
+	var tan_h := tan(deg_to_rad(float(f["h_fov_deg"])) * 0.5)
+	var tan_v := tan(deg_to_rad(float(f["v_fov_deg"])) * 0.5)
+	return Vector2(rel.x / (depth * tan_h), -rel.dot(up) / (depth * tan_v))
+
+
+## Scales [param offset] (focus = tank + offset) down until the tank at [param tank] (height [param focus_h]) is no
+## nearer to the screen edge than [param margin] (fraction of the half screen; 0.12 = within +-0.88 on both axes).
+## Returns the largest scaled offset that satisfies it (the full offset when it already does); the result never makes the
+## tank leave the screen, whatever the cursor does.
+static func limit_offset(tank: Vector2, offset: Vector2, focus_h: float, pitch_deg: float, distance: float,
+		v_fov: float, max_h_fov_deg: float, aspect: float, margin: float) -> Vector2:
+	var lim := 1.0 - margin
+	if _tank_inside(tank, offset, focus_h, pitch_deg, distance, v_fov, max_h_fov_deg, aspect, lim):
+		return offset
+	var lo := 0.0
+	var hi := 1.0
+	for i in 28:
+		var mid := (lo + hi) * 0.5
+		if _tank_inside(tank, offset * mid, focus_h, pitch_deg, distance, v_fov, max_h_fov_deg, aspect, lim):
+			lo = mid
+		else:
+			hi = mid
+	return offset * lo
+
+
+static func _tank_inside(tank: Vector2, offset: Vector2, focus_h: float, pitch_deg: float, distance: float,
+		v_fov: float, max_h_fov_deg: float, aspect: float, lim: float) -> bool:
+	var n := ground_ndc(tank, focus_h, tank + offset, focus_h, pitch_deg, distance, v_fov, max_h_fov_deg, aspect)
+	return n != Vector2.INF and absf(n.x) <= lim and absf(n.y) <= lim
 
 
 ## One step of a critically damped spring (no overshoot) from [param current] toward [param target]; returns

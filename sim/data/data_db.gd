@@ -145,6 +145,7 @@ const _VIEW_DUEL_SCHEMA: Dictionary = {
 	"player_team": "int",
 	"target_team": "int",
 	"demo_gap_m": "pos",
+	"max_fps": "int",
 }
 
 const _VIEW_CAMERA_SCHEMA: Dictionary = {
@@ -156,10 +157,6 @@ const _VIEW_CAMERA_SCHEMA: Dictionary = {
 		"near_m": "pos",
 		"far_m": "pos",
 		"focus_height_m": "nonneg",
-		"lookahead_frac": "nonneg",
-		"lookahead_max_m": "nonneg",
-		"precise_lookahead_frac": "nonneg",
-		"precise_lookahead_max_m": "nonneg",
 		"precise_zoom": "nonneg",
 		"precise_blend_time_s": "nonneg",
 		"offset_smooth_time_s": "nonneg",
@@ -167,6 +164,11 @@ const _VIEW_CAMERA_SCHEMA: Dictionary = {
 		"zoom_max": "pos",
 		"zoom_step": "pos",
 		"zoom_smooth_time_s": "nonneg",
+		"lookahead_x_m": "nonneg",
+		"lookahead_z_m": "nonneg",
+		"precise_lookahead_x_m": "nonneg",
+		"precise_lookahead_z_m": "nonneg",
+		"safe_margin": "frac",
 	},
 	"third_person": {
 		"back_m": "nonneg",
@@ -237,6 +239,13 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 		"track_height_frac": "nonneg",
 		"track_width_m": "nonneg",
 		"track_color": "color",
+		"body_width_inset_m": "nonneg",
+		"body_length_frac": "nonneg",
+		"body_raise_frac": "nonneg",
+		"nose_front_frac": "nonneg",
+		"nose_overlap_m": "nonneg",
+		"hit_height_hull_frac": "nonneg",
+		"hit_height_turret_frac": "nonneg",
 	},
 	"light": {
 		"sun_energy": "nonneg",
@@ -285,6 +294,9 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"bg": "color",
 		"fill": "color",
 		"name_size": "nonneg",
+		"fade_near_px": "nonneg",
+		"fade_far_px": "nonneg",
+		"fade_min_alpha": "nonneg",
 	},
 	"hit_marker": {
 		"duration_s": "pos",
@@ -304,6 +316,11 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 			"chip": "str",
 			"ricochet": "str",
 		},
+		"lift_m": "nonneg",
+		"stack_step_px": "nonneg",
+		"stack_radius_m": "nonneg",
+		"outline_px": "nonneg",
+		"outline_color": "color",
 	},
 	"kill_feed": {
 		"max_entries": "int+",
@@ -340,6 +357,21 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"height_m": "nonneg",
 		"update_hz": "pos",
 	},
+	"menu": {
+		"panel_bg": "color",
+		"button_bg": "color",
+		"button_hover": "color",
+		"button_pressed": "color",
+		"button_border": "color",
+		"border_px": "nonneg",
+		"corner_px": "nonneg",
+		"font_color": "color",
+		"disabled_font_color": "color",
+		"seed_font_size": "nonneg",
+		"seed_color": "color",
+	},
+	"text_outline_px": "nonneg",
+	"text_outline_color": "color",
 }
 
 const _VIEW_EFFECTS_SCHEMA: Dictionary = {
@@ -352,12 +384,14 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 		"smoke_size_m": "nonneg",
 		"smoke_speed_mps": "nonneg",
 		"smoke_color": "color",
+		"smoke_spread_deg": "nonneg",
+		"smoke_gravity_mps2": "float",
+		"smoke_up": "nonneg",
 	},
 	"tracer": {
 		"width_m": "nonneg",
 		"streak_len_m": "nonneg",
 		"color": "color",
-		"head_color": "color",
 	},
 	"dust": {
 		"count": "int",
@@ -365,7 +399,9 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 		"speed_mps": "nonneg",
 		"size_m": "nonneg",
 		"color": "color",
-		"flash_duration_s": "nonneg",
+		"spread_deg": "nonneg",
+		"gravity_mps2": "float",
+		"height_m": "nonneg",
 	},
 	"wall": {
 		"count": "int",
@@ -374,6 +410,10 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 		"size_m": "nonneg",
 		"color": "color",
 		"flash_duration_s": "nonneg",
+		"spread_deg": "nonneg",
+		"gravity_mps2": "float",
+		"flash_radius_m": "nonneg",
+		"height_frac": "nonneg",
 	},
 	"hit": {
 		"pen": {
@@ -418,8 +458,9 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 		"duration_s": "pos",
 		"width_m": "nonneg",
 		"color": "color",
-		"height_m": "nonneg",
 		"turn_jitter_deg": "nonneg",
+		"streak_frac": "nonneg",
+		"rise": "nonneg",
 	},
 	"destroyed": {
 		"explosion_count": "int",
@@ -429,6 +470,8 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 		"explosion_color": "color",
 		"flash_radius_m": "nonneg",
 		"flash_duration_s": "nonneg",
+		"spread_deg": "nonneg",
+		"gravity_mps2": "float",
 	},
 	"wreck_smoke": {
 		"count": "int",
@@ -440,6 +483,11 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 		"fire_lifetime_s": "nonneg",
 		"fire_size_m": "nonneg",
 		"fire_color": "color",
+		"smoke_spread_deg": "nonneg",
+		"smoke_gravity_mps2": "float",
+		"fire_spread_deg": "nonneg",
+		"fire_gravity_mps2": "float",
+		"fire_speed_frac": "nonneg",
 	},
 	"shake": {
 		"own_shot_per_100mm": "nonneg",
@@ -453,7 +501,17 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 		"destroyed": "nonneg",
 		"decay_per_s": "pos",
 		"max_offset_m": "nonneg",
-		"max_roll_deg": "nonneg",
+	},
+	"particles": {
+		"min_speed_frac": "nonneg",
+		"min_size_frac": "nonneg",
+		"free_pad_s": "nonneg",
+		"shrink_end_scale": "nonneg",
+		"shrink_rate": "nonneg",
+	},
+	"hit_shape": {
+		"spread_deg": "nonneg",
+		"gravity_mps2": "float",
 	},
 }
 
@@ -516,6 +574,7 @@ const _VIEW_AUDIO_SCHEMA: Dictionary = {
 		"pitch_max": "nonneg",
 		"idle_pitch": "nonneg",
 	},
+	"sound_height_m": "nonneg",
 }
 
 var _errors: PackedStringArray = PackedStringArray()
@@ -815,6 +874,38 @@ func _check_references() -> void:
 		var gun_id: Variant = _tanks[id].get("gun")
 		if gun_id is String and not _guns.has(gun_id):
 			_err(_tank_files[id], "gun", "unknown gun id '%s' (no guns/%s.json)" % [gun_id, gun_id])
+	_check_view_references()
+
+
+## Cross references of `view/duel.json` (defaults exist) and `view/audio.json` (caliber map points at real cues).
+func _check_view_references() -> void:
+	var duel: Variant = _view.get("duel")
+	if duel is Dictionary:
+		var map_id: Variant = duel.get("default_map")
+		if map_id is String and not _maps.has(map_id):
+			_err("view/duel.json", "default_map", "unknown map id '%s'" % map_id)
+		for key in ["default_player_tank", "default_target_tank"]:
+			var tank_id: Variant = duel.get(key)
+			if tank_id is String and not _tanks.has(tank_id):
+				_err("view/duel.json", key, "unknown tank id '%s'" % tank_id)
+		var start: Variant = duel.get("default_start")
+		if start is String and map_id is String and _maps.has(map_id):
+			var starts: Variant = _maps[map_id].get("starts")
+			if starts is Dictionary and not (starts as Dictionary).has(start):
+				_err("view/duel.json", "default_start", "map '%s' has no start '%s'" % [map_id, start])
+	var audio: Variant = _view.get("audio")
+	if audio is Dictionary:
+		var cues: Variant = audio.get("cues")
+		var by_caliber: Variant = audio.get("fire_by_caliber_mm")
+		if by_caliber is Dictionary:
+			if (by_caliber as Dictionary).is_empty():
+				_err("view/audio.json", "fire_by_caliber_mm", "needs at least one caliber -> cue entry")
+			for mm: Variant in by_caliber:
+				var cue: Variant = by_caliber[mm]
+				if not str(mm).is_valid_float():
+					_err("view/audio.json", "fire_by_caliber_mm.%s" % mm, "key must be a caliber in mm")
+				if not (cue is String) or not (cues is Dictionary) or not (cues as Dictionary).has(cue):
+					_err("view/audio.json", "fire_by_caliber_mm.%s" % mm, "unknown cue %s (not in cues)" % str(cue))
 
 
 # --- schema checks ---------------------------------------------------------------------------------------------

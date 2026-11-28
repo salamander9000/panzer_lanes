@@ -53,7 +53,8 @@
     ],
     "range_text_size": 16,
     "range_text_dx_px": 30,
-    "range_text_dy_px": 34
+    "range_text_dy_px": 34,
+    "cursor_dot_px": 3
   },
   "reload_ring": {
     "radius_px": 32,
@@ -93,7 +94,10 @@
       0.2,
       1.0
     ],
-    "name_size": 14
+    "name_size": 14,
+    "fade_near_px": 90,
+    "fade_far_px": 190,
+    "fade_min_alpha": 0.12
   },
   "hit_marker": {
     "duration_s": 1.2,
@@ -132,7 +136,17 @@
       "partial": "PARTIAL",
       "chip": "CHIP",
       "ricochet": "RICOCHET"
-    }
+    },
+    "lift_m": 0.5,
+    "stack_step_px": 44,
+    "stack_radius_m": 4,
+    "outline_px": 6,
+    "outline_color": [
+      0,
+      0,
+      0,
+      0.95
+    ]
   },
   "kill_feed": {
     "max_entries": 5,
@@ -208,5 +222,65 @@
     "turret_thickness_m": 0.17,
     "height_m": 0.06,
     "update_hz": 10
-  }
+  },
+  "menu": {
+    "panel_bg": [
+      0.1,
+      0.11,
+      0.1,
+      0.96
+    ],
+    "button_bg": [
+      0.2,
+      0.22,
+      0.2,
+      1
+    ],
+    "button_hover": [
+      0.3,
+      0.33,
+      0.28,
+      1
+    ],
+    "button_pressed": [
+      0.14,
+      0.16,
+      0.14,
+      1
+    ],
+    "button_border": [
+      0.62,
+      0.66,
+      0.55,
+      1
+    ],
+    "border_px": 2,
+    "corner_px": 4,
+    "font_color": [
+      0.95,
+      0.95,
+      0.9,
+      1
+    ],
+    "disabled_font_color": [
+      0.55,
+      0.55,
+      0.5,
+      1
+    ],
+    "seed_font_size": 13,
+    "seed_color": [
+      0.7,
+      0.7,
+      0.65,
+      0.8
+    ]
+  },
+  "text_outline_px": 4,
+  "text_outline_color": [
+    0,
+    0,
+    0,
+    0.85
+  ]
 }
