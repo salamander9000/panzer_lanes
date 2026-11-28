@@ -40,9 +40,73 @@ All numbers of the game live here as JSON, loaded by `sim/data/data_db.gd` (`Dat
 ```
 
   (Values in this example are illustrative, not checked; the historian fills the real ones.)
+- Full key lists per file: [Schemas](#schemas-phase-1) below.
 - Penetration tables are keyed by **game** distance in metres; the historical table and the `range_scale` used to
   map it stay in `historical` ([tank_combat](../design/specs/tank_combat.md#data-mapping-from-history)).
 - Ids: lowercase snake case, unique per folder; references by id are checked by the validator.
 - No comments in JSON; explanations go in a `"note"` field or the spec.
 - A historical baseline exists in hotf: `/data/hotf/data/weapons/guns.json` (pen tables by real distance vs 30 deg
   plates) and `/data/hotf/data/units/` (`armor_mm` with `slope_deg`). Copy with their refs.
+
+## Schemas (Phase 1)
+
+The contract between `DataDB`, the validator, the historian and the sim. Every file also has `id` (= file name
+without `.json`), `source`, and optionally `refs`, `estimated`, `historical`, `note`. Units in the key names
+(`_m`, `_mps`, `_mps2`, `_dps`, `_deg`, `_s`, `_mm`). "req" = required, the validator fails without it. Changing a
+key means changing this table, the validator and its users in the same commit.
+
+### `rules/sim.json`
+
+| Key | Type | Meaning |
+|---|---|---|
+| `tick_hz` (req) | int | sim ticks per second (30) |
+| `collision.speed_keep_mult` (req) | float 0..1 | speed kept after a push-out against an obstacle |
+| `collision.tank_speed_keep_mult` (req) | float 0..1 | same for tank vs tank |
+| `collision.mass_push_share` (req) | object `light/medium/heavy` -> float | how much of a tank-vs-tank overlap each mass class takes (normalised per pair) |
+| `reverse_steer_inverted_default` (req) | bool | default when a tank does not set it |
+| `wreck_lifetime_s` (req) | float | wreck stays as a `high` obstacle this long (0 = until match end) |
+
+### `rules/armour.json`
+
+Keys of [tank_combat "Damage"](../design/specs/tank_combat.md#damage), all req: `eff_cap_mult`, `ricochet_deg`,
+`overmatch_ratio`, `ricochet_damage_mult`, `partial_r_min`, `partial_min_mult`, `chip_mult`; HE: `he_splash_damage_mult`
+(share of gun damage on a non-pen HE hit), `he_armour_factor` (Phase 2, optional now).
+
+### `tanks/<side>/<id>.json`  (`<side>` = `germany` | `allies`)
+
+| Key | Type | Meaning |
+|---|---|---|
+| `name`, `side`, `nation`, `role`, `tier` (req) | str, `germany`/`allies`, `germany`/`usa`/`uk`/`ussr`, `scout`/`medium`/`heavy`/`td`, int | identity |
+| `hp` (req) | int | the one HP pool |
+| `mobility` (req) | object | `max_fwd_mps`, `max_rev_mps`, `accel_mps2`, `brake_mps2`, `turn_dps`, `turn_dps_moving`, `mass_class` (`light`/`medium`/`heavy`), optional `reverse_steer_inverted` |
+| `shape.hull` (req) | object | `length_m`, `width_m`, `height_m` (hull box centred on the tank position) |
+| `shape.turret` (req, except casemate) | object | `length_m`, `width_m`, `height_m`, `pivot_offset_m` (pivot ahead (+) / behind (-) the hull centre along the hull axis), `ring_height_m` |
+| `shape.muzzle` (req) | object | `barrel_length_m` (from the turret pivot, or the hull centre for casemates), `height_m` |
+| `turret` (req) | object | `traverse_dps`; `casemate` (bool); `gun_arc_deg` (req when casemate: +- limit from the hull axis) |
+| `gun` (req) | str | id in `guns/` |
+| `armour` (req) | object | `hull` and `turret` (casemate: `turret` = the superstructure), each `front`/`side`/`rear` = `{"mm", "slope_deg"}` plus `roof_mm` |
+| `price` | int | Phase 2 |
+
+### `guns/<id>.json`
+
+| Key | Type | Meaning |
+|---|---|---|
+| `name`, `caliber_mm` (req) | str, int | identity |
+| `reload_s`, `shell_speed_mps`, `max_range_m`, `damage` (req) | float, float, float, int | game values |
+| `dispersion` (req) | object | `base_deg`, `moving_add_deg` (at full speed), `turret_turn_add_deg` (at full traverse), `recovery_s` (time for the extra to decay) |
+| `ammo.ap` (req) | object | `pen_mm`: object, **game** distance in m (string keys, ascending, first key "0") -> vertical-plate mm; linear between keys, clamped at the ends; `damage_mult` |
+| `ammo.apcr`, `ammo.he` | object | same shape; `he` adds `splash_radius_m` (Phase 2) |
+| `historical` | object | `pen_mm_by_m` (real metres), `plate` (e.g. `"30 deg from vertical"`), `range_scale`, `vertical_conversion` (how the game table was derived), real `reload_s` / `muzzle_velocity_mps` |
+
+### `maps/<id>.json`
+
+| Key | Type | Meaning |
+|---|---|---|
+| `name`, `bounds` (req) | str, `{"min": [x, z], "max": [x, z]}` | playable area; edges block tanks, shells leaving it vanish |
+| `obstacles` (req) | array | `{"id", "kind": "box", "height": "low"/"high", "center": [x, z], "size": [w, d], "heading_deg"}` or `{"id", "kind": "poly", "height", "points": [[x, z], ...]}` (convex, clockwise) |
+| `starts` (req) | object | scenario name (`headon`, `flank`, ...) -> array of `{"team": 0/1, "pos": [x, z], "heading_deg"}`, one per seat |
+
+### `ai/difficulty.json`
+
+`levels.easy|normal|hard`, each: `think_interval_ticks`, `reaction_ticks`, `aim_error_deg`, `lead_accuracy` (0..1),
+`angling_skill` (0..1), `max_angle_deg`, `retreat_hp_frac`. Owned by the duel bot task (1.6).

@@ -21,7 +21,16 @@ LAN later. Greybox first; stylised low-poly ("not too low") art later. [GDD](GDD
 
 ## In progress
 
-Nothing. Next: Phase 0 items 0.2-0.5, then Phase 1.
+Plan (David, 2026-11-28; all Claude agents except audio on GPT):
+
+1. Wave 1, in parallel: `setup` (0.2-0.4) and `tank-data` (1.4, commits after `setup` lands).
+2. Wave 2: `sim-core` (1.1-1.3), Full verification.
+3. Wave 3: `duel-view` (1.5) with a stationary target tank -> **David plays target practice**; `audio` (0.5, GPT)
+   alongside.
+4. After David's feedback: `duel-bot` (1.6-1.7), then the real duel and the camera test (1.8).
+
+Shared contracts written first: data schemas ([data/README](../data/README.md#schemas-phase-1)), sim API
+([architecture](specs/architecture.md#sim-api)).
 
 ## Waiting on David
 

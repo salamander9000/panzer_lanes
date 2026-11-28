@@ -77,6 +77,37 @@ game/ui/         HUD, armour outline, later shop
 tools/           batch.gd + batch.sh, validate_data, test.sh, shot.sh, worktree.sh, godot.sh, play.sh
 ```
 
+## Sim API
+
+The shape the view, the bots and the batch tool code against. The sim-core task may refine names; it records the
+final API under "As built" and updates its users.
+
+```gdscript
+var db := DataDB.new()
+var errors: PackedStringArray = db.load_dir("res://data")   # raw dicts, validated against data/README "Schemas"
+db.tank("pz4h") / db.gun("kwk40_l48") / db.map("duel_arena") / db.rules("armour")   # -> Dictionary (read-only)
+
+var setup := MatchSetup.new()          # what to play: map, start scenario, seats
+setup.map_id = "duel_arena"
+setup.start = "headon"
+setup.add_seat(0, "pz4h")              # team, tank id; seat index = order added = tank id in the match
+setup.add_seat(1, "m4_75")
+var match := Match.new(db, setup, seed)   # builds typed defs (TankDef, GunDef: degrees -> radians) once
+
+var events: Array[SimEvent] = match.step({0: cmd0, 1: cmd1})   # one tick; missing id = previous throttle/steer, no fire
+match.state        # MatchState, read-only for callers: tick, tanks (Array[TankState] by id), shells, map
+match.state_hash() # int, over every state field (determinism tests, later LAN desync checks)
+match.event_log    # Array[SimEvent] since tick 0; SimEvent.to_dict() for JSON lines
+```
+
+- `TankState` the view reads: `id`, `team`, `tank_id`, `pos: Vector2`, `heading`, `speed`, `turret_yaw` (world),
+  `hp`, `max_hp`, `reload_left_s`, `alive`. `ShellState`: `id`, `owner`, `pos`, `prev_pos`, `dir`.
+- Heading `h` -> direction `Vector2(sin h, -cos h)` (0 = north = -z, clockwise positive).
+- `SimEvent`: `tick`, `type: StringName` (see [Events](#events)), `data: Dictionary` with only ints, floats,
+  strings, bools and arrays of them, so `to_dict()` is stable JSON.
+- Bots (`sim/ai/`) get a read-only view built from `match.state` (only what their tank can see) and return a
+  `TankCommand`; they keep their own state and use the match rng only through the bot's own seeded stream.
+
 ## LAN later (Phase 5, for awareness now)
 
 Host runs the authoritative sim; clients send `TankCommand`s tagged with tick; host broadcasts snapshots (or state
