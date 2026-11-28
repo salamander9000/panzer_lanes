@@ -33,6 +33,12 @@ if [[ "${PL_DISPLAY:-xvfb}" == "desktop" ]]; then
   fi
   export DISPLAY="${PL_DESKTOP_X:-:0}"
   unset WAYLAND_DISPLAY
+  # Agent shells have no XAUTHORITY; Xwayland under mutter keeps its cookie in the runtime dir.
+  if [[ -z "${XAUTHORITY:-}" ]]; then
+    for f in "$XDG_RUNTIME_DIR"/.mutter-Xwaylandauth.*; do
+      [[ -f "$f" ]] && export XAUTHORITY="$f" && break
+    done
+  fi
   exec "$GODOT_BIN" --display-driver x11 "${AUDIO_ARGS[@]}" "$@"
 fi
 
