@@ -65,6 +65,7 @@ key means changing this table, the validator and its users in the same commit.
 | `collision.mass_push_share` (req) | object `light/medium/heavy` -> float | how much of a tank-vs-tank overlap each mass class takes (normalised per pair) |
 | `reverse_steer_inverted_default` (req) | bool | default when a tank does not set it |
 | `wreck_lifetime_s` (req) | float | wreck stays as a `high` obstacle this long (0 = until match end) |
+| `shells.low_cover_m` (req) | float > 0 | a hull hit is blocked (`low_cover`) when the shell left a `low` obstacle at most this many metres of flight before the hull entry point (hull-down behind a low wall); turret hits are never blocked by low obstacles |
 
 ### `rules/armour.json`
 
@@ -103,7 +104,7 @@ Keys of [tank_combat "Damage"](../design/specs/tank_combat.md#damage), all req: 
 | Key | Type | Meaning |
 |---|---|---|
 | `name`, `bounds` (req) | str, `{"min": [x, z], "max": [x, z]}` | playable area; edges block tanks, shells leaving it vanish |
-| `obstacles` (req) | array | `{"id", "kind": "box", "height": "low"/"high", "center": [x, z], "size": [w, d], "heading_deg"}` or `{"id", "kind": "poly", "height", "points": [[x, z], ...]}` (convex, any winding; the sim normalises it) |
+| `obstacles` (req) | array | `{"id", "kind": "box", "height": "low"/"high", "center": [x, z], "size": [w, d], "heading_deg"}` (`w` across = the box's right axis, `d` along its forward axis; at heading 0 `w` runs east-west, `d` north-south; the heading turns clockwise like a tank's) or `{"id", "kind": "poly", "height", "points": [[x, z], ...]}` (convex, any winding; the sim normalises it) |
 | `starts` (req) | object | scenario name (`headon`, `flank`, ...) -> array of `{"team": 0/1, "pos": [x, z], "heading_deg"}`, one per seat |
 
 ### Validator checks

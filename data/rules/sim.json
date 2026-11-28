@@ -1,7 +1,7 @@
 {
   "id": "sim",
   "source": "estimated",
-  "note": "Phase 1 starting values, all tuned by feel; see design/specs/architecture.md and data/README.md (rules/sim.json).",
+  "note": "Phase 1 starting values, all tuned by feel; see design/specs/architecture.md and data/README.md (rules/sim.json). shells.low_cover_m (a low wall hides a hull this close behind it) is a first estimate.",
   "tick_hz": 30,
   "collision": {
     "speed_keep_mult": 0.3,
@@ -9,5 +9,8 @@
     "mass_push_share": {"light": 1.0, "medium": 0.6, "heavy": 0.3}
   },
   "reverse_steer_inverted_default": false,
-  "wreck_lifetime_s": 30
+  "wreck_lifetime_s": 30,
+  "shells": {
+    "low_cover_m": 12
+  }
 }

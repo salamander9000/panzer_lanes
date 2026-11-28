@@ -48,6 +48,7 @@ const _SIM_SCHEMA: Dictionary = {
 	},
 	"reverse_steer_inverted_default": "bool",
 	"wreck_lifetime_s": "nonneg",
+	"shells": {"low_cover_m": "pos"},
 }
 
 const _ARMOUR_RULES_SCHEMA: Dictionary = {

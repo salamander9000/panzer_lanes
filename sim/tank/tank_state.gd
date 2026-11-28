@@ -1,0 +1,92 @@
+class_name TankState
+extends RefCounted
+## Everything that changes about one tank. The view reads `pos`, `heading`, `speed`, `turret_yaw`, `hp`,
+## `reload_left_s`, `alive` and the `prev_*` values (position / angles at the start of the last tick, for
+## interpolation). Only the sim writes it.
+
+var id: int = 0
+var team: int = 0
+## Tank data id (`pz4h`, ...).
+var tank_id: String = ""
+var pos: Vector2 = Vector2.ZERO
+## Radians, 0 = north, clockwise positive.
+var heading: float = 0.0
+## Signed m/s along the heading (negative = reversing).
+var speed: float = 0.0
+## World yaw of the turret (casemate: of the gun), radians.
+var turret_yaw: float = 0.0
+var hp: int = 1
+var max_hp: int = 1
+var reload_left_s: float = 0.0
+var alive: bool = true
+## Id of the tank that destroyed this one, -1 while alive.
+var killed_by: int = -1
+## Dispersion added by movement and turret turning, radians (decays over the gun's `recovery_s`).
+var bloom_rad: float = 0.0
+## State at the start of the last tick (view interpolation).
+var prev_pos: Vector2 = Vector2.ZERO
+var prev_heading: float = 0.0
+var prev_turret_yaw: float = 0.0
+## Last commanded values (a tank without a command keeps them).
+var throttle: float = 0.0
+var steer: float = 0.0
+var aim_point: Vector2 = Vector2.ZERO
+## False until the first command with an aim point: the turret then just rides the hull.
+var has_aim: bool = false
+var def: TankDef = null
+
+
+static func spawn(p_id: int, p_team: int, p_def: TankDef, p_pos: Vector2, p_heading: float) -> TankState:
+	var t := TankState.new()
+	t.id = p_id
+	t.team = p_team
+	t.tank_id = p_def.id
+	t.def = p_def
+	t.pos = p_pos
+	t.heading = p_heading
+	t.turret_yaw = p_heading
+	t.hp = p_def.max_hp
+	t.max_hp = p_def.max_hp
+	t.prev_pos = p_pos
+	t.prev_heading = p_heading
+	t.prev_turret_yaw = p_heading
+	return t
+
+
+## Turret pivot (gun origin) in the world.
+func pivot() -> Vector2:
+	return pos + SimMath.dir(heading) * def.pivot_offset_m
+
+
+## Hull box.
+func hull_obb() -> Obb:
+	return Obb.make(pos, heading, def.hull_length_m, def.hull_width_m)
+
+
+## Turret box (centred on the pivot, oriented by the turret yaw); null for casemate tanks.
+func turret_obb() -> Obb:
+	if not def.has_turret:
+		return null
+	return Obb.make(pivot(), turret_yaw, def.turret_length_m, def.turret_width_m)
+
+
+func hash_into(ctx: HashCtx) -> void:
+	ctx.put_int(id)
+	ctx.put_int(team)
+	ctx.put_string(tank_id)
+	ctx.put_vec2(pos)
+	ctx.put_float(heading)
+	ctx.put_float(speed)
+	ctx.put_float(turret_yaw)
+	ctx.put_int(hp)
+	ctx.put_float(reload_left_s)
+	ctx.put_bool(alive)
+	ctx.put_int(killed_by)
+	ctx.put_float(bloom_rad)
+	ctx.put_vec2(prev_pos)
+	ctx.put_float(prev_heading)
+	ctx.put_float(prev_turret_yaw)
+	ctx.put_float(throttle)
+	ctx.put_float(steer)
+	ctx.put_vec2(aim_point)
+	ctx.put_bool(has_aim)

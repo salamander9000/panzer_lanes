@@ -9,5 +9,8 @@
     "mass_push_share": {"light": 1.0, "medium": 0.6, "heavy": 0.3}
   },
   "reverse_steer_inverted_default": false,
-  "wreck_lifetime_s": 30
+  "wreck_lifetime_s": 30,
+  "shells": {
+    "low_cover_m": 12
+  }
 }

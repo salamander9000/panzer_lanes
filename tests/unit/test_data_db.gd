@@ -428,6 +428,10 @@ func test_sim_rules_checks() -> void:
 	_assert_error(errors, ["collision.mass_push_share.heavy: missing required key"])
 	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d.erase("wreck_lifetime_s"))
 	_assert_error(errors, ["rules/sim.json: wreck_lifetime_s: missing required key"])
+	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d.erase("shells"))
+	_assert_error(errors, ["rules/sim.json: shells: missing required key"])
+	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["shells"]["low_cover_m"] = 0)
+	_assert_error(errors, ["rules/sim.json: shells.low_cover_m: must be > 0"])
 
 
 func test_armour_rules_checks() -> void:

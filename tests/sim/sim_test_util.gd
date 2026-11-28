@@ -1,0 +1,170 @@
+class_name SimTestUtil
+extends RefCounted
+## Helpers for the sim tests: builds a small valid data dir in user:// (round numbers, easy to compute by hand),
+## optionally mutated per test, and matches on it. Call [method cleanup] in `after_each`.
+##
+## Test tanks: `t_med` (germany, medium, 600 hp, 10 m/s, accel 5, brake 10, hull 6 x 3, turret 2 x 2 at pivot +0.5,
+## traverse 45 deg/s = 1.5 deg/tick, plates 100 / 50 / 20 mm hull and 100 / 50 / 25 turret, all slope 0),
+## `t_heavy` (allies, heavy), `t_case` (germany casemate, arc 10 deg, traverse 30 deg/s). Gun `g_test`: reload 3 s,
+## 300 m/s (10 m per tick), range 200, damage 100, no dispersion, pen 150 / 100 / 50 mm at 0 / 100 / 200 m.
+## Map `m_test`: +-100 m, no obstacles, start `a`: team 0 at (0, 50) heading 0, team 1 at (0, -50) heading 180.
+
+const FIXTURE_RULES := "res://tests/fixtures/data_valid/rules/"
+
+static var _dirs: Array[String] = []
+static var _counter: int = 0
+
+
+static func cleanup() -> void:
+	for d in _dirs:
+		_remove_recursive(d)
+	_dirs.clear()
+
+
+static func base_gun() -> Dictionary:
+	return {
+		"id": "g_test", "source": "estimated", "name": "Test gun", "caliber_mm": 75,
+		"reload_s": 3.0, "shell_speed_mps": 300, "max_range_m": 200, "damage": 100,
+		"dispersion": {"base_deg": 0, "moving_add_deg": 0, "turret_turn_add_deg": 0, "recovery_s": 1.5},
+		"ammo": {"ap": {"pen_mm": {"0": 150, "100": 100, "200": 50}, "damage_mult": 1.0}},
+	}
+
+
+static func base_tank(id: String, side: String) -> Dictionary:
+	return {
+		"id": id, "source": "estimated", "name": id, "side": side,
+		"nation": "germany" if side == "germany" else "usa", "role": "medium", "tier": 1, "hp": 600,
+		"mobility": {
+			"max_fwd_mps": 10, "max_rev_mps": 4, "accel_mps2": 5, "brake_mps2": 10,
+			"turn_dps": 60, "turn_dps_moving": 30, "mass_class": "medium",
+		},
+		"shape": {
+			"hull": {"length_m": 6, "width_m": 3, "height_m": 1.5},
+			"turret": {"length_m": 2, "width_m": 2, "height_m": 0.7, "pivot_offset_m": 0.5, "ring_height_m": 1.5},
+			"muzzle": {"barrel_length_m": 3, "height_m": 2},
+		},
+		"turret": {"traverse_dps": 45, "casemate": false},
+		"gun": "g_test",
+		"armour": {
+			"hull": {
+				"front": {"mm": 100, "slope_deg": 0}, "side": {"mm": 50, "slope_deg": 0},
+				"rear": {"mm": 20, "slope_deg": 0}, "roof_mm": 10,
+			},
+			"turret": {
+				"front": {"mm": 100, "slope_deg": 0}, "side": {"mm": 50, "slope_deg": 0},
+				"rear": {"mm": 25, "slope_deg": 0}, "roof_mm": 10,
+			},
+		},
+	}
+
+
+static func base_map() -> Dictionary:
+	return {
+		"id": "m_test", "source": "estimated", "name": "Test map",
+		"bounds": {"min": [-100, -100], "max": [100, 100]},
+		"obstacles": [],
+		"starts": {"a": [
+			{"team": 0, "pos": [0, 50], "heading_deg": 0},
+			{"team": 1, "pos": [0, -50], "heading_deg": 180},
+		]},
+	}
+
+
+## Builds the data dir. `opts` keys (all optional, Callables take the dictionary and change it):
+## `tank_mut` (Callable(id: String, d: Dictionary)), `gun_mut`, `map_mut`, `sim_mut`, `armour_mut`.
+static func new_db(opts: Dictionary = {}) -> DataDB:
+	_counter += 1
+	var dir := "user://pl_sim_test_%d" % _counter
+	_remove_recursive(dir)
+	_dirs.append(dir)
+	var sim := _read(FIXTURE_RULES + "sim.json")
+	var armour := _read(FIXTURE_RULES + "armour.json")
+	var gun := base_gun()
+	var map := base_map()
+	var tanks := {
+		"t_med": base_tank("t_med", "germany"),
+		"t_heavy": base_tank("t_heavy", "allies"),
+		"t_case": base_tank("t_case", "germany"),
+	}
+	tanks["t_heavy"]["mobility"]["mass_class"] = "heavy"
+	tanks["t_case"]["turret"] = {"traverse_dps": 30, "casemate": true, "gun_arc_deg": 10}
+	(tanks["t_case"]["shape"] as Dictionary).erase("turret")
+	if opts.has("sim_mut"):
+		(opts["sim_mut"] as Callable).call(sim)
+	if opts.has("armour_mut"):
+		(opts["armour_mut"] as Callable).call(armour)
+	if opts.has("gun_mut"):
+		(opts["gun_mut"] as Callable).call(gun)
+	if opts.has("map_mut"):
+		(opts["map_mut"] as Callable).call(map)
+	if opts.has("tank_mut"):
+		for id: String in tanks:
+			(opts["tank_mut"] as Callable).call(id, tanks[id])
+	_write(dir + "/rules/sim.json", sim)
+	_write(dir + "/rules/armour.json", armour)
+	_write(dir + "/guns/g_test.json", gun)
+	_write(dir + "/maps/m_test.json", map)
+	for id: String in tanks:
+		_write("%s/tanks/%s/%s.json" % [dir, tanks[id]["side"], id], tanks[id])
+	var db := DataDB.new()
+	var errors := db.load_dir(dir)
+	assert(errors.is_empty(), "test data invalid: %s" % str(errors))
+	return db
+
+
+## A match on `m_test` / start `a`. `seats`: array of `[team, tank_id]` (default t_med vs t_med).
+static func new_match(opts: Dictionary = {}, seats: Array = [[0, "t_med"], [1, "t_med"]], seed: int = 1) -> Match:
+	var setup := MatchSetup.new()
+	setup.map_id = "m_test"
+	setup.start = "a"
+	for s: Array in seats:
+		setup.add_seat(s[0], s[1])
+	return Match.new(new_db(opts), setup, seed)
+
+
+## Puts a tank at a place (heading in degrees; the turret points the same way; previous values follow).
+static func place(m: Match, id: int, pos: Vector2, heading_deg: float) -> void:
+	var t := m.state.tanks[id]
+	t.pos = pos
+	t.prev_pos = pos
+	t.heading = deg_to_rad(heading_deg)
+	t.prev_heading = t.heading
+	t.turret_yaw = t.heading
+	t.prev_turret_yaw = t.heading
+	t.speed = 0.0
+
+
+## Adds a box obstacle to a map dictionary (for `map_mut`).
+static func box(id: String, height: String, center: Vector2, w: float, d: float, heading_deg: float = 0.0) -> Dictionary:
+	return {"id": id, "kind": "box", "height": height, "center": [center.x, center.y], "size": [w, d],
+		"heading_deg": heading_deg}
+
+
+## Events of one type in an array.
+static func of_type(events: Array[SimEvent], type: StringName) -> Array[SimEvent]:
+	var out: Array[SimEvent] = []
+	for e in events:
+		if e.type == type:
+			out.append(e)
+	return out
+
+
+static func _read(path: String) -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+
+static func _write(path: String, d: Dictionary) -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d, "  "))
+	f.close()
+
+
+static func _remove_recursive(dir: String) -> void:
+	if not DirAccess.dir_exists_absolute(dir):
+		return
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + file)
+	for sub in DirAccess.get_directories_at(dir):
+		_remove_recursive(dir + "/" + sub)
+	DirAccess.remove_absolute(dir)

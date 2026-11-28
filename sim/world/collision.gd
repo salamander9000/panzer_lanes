@@ -1,0 +1,170 @@
+class_name Collision
+extends RefCounted
+## Tank collisions: SAT push-out of hull boxes against obstacles, wrecks, other tanks and the map bounds
+## (design/specs/architecture.md "World and coordinates"). Deterministic: tanks by id, pairs i < j, obstacles in
+## map order, then wrecks in creation order.
+
+## Fixed number of relaxation passes per tick (pushes can push into a second obstacle).
+const ITERATIONS: int = 4
+## A pushed tank ends this far (metres) clear of what it hit, so it does not re-touch it by float noise.
+const PUSH_SKIN: float = 1.0e-4
+
+
+## Separating-axis test of two convex polygons. Returns `{hit: false}` or `{hit: true, normal, depth, point}`:
+## `normal` is the unit minimum-translation axis pointing from [param b] towards [param a], `depth` the overlap on
+## it, `point` the vertex of [param a] that is deepest inside [param b].
+static func sat(a: ConvexPoly, b: ConvexPoly) -> Dictionary:
+	if a.max_pt.x < b.min_pt.x or b.max_pt.x < a.min_pt.x or a.max_pt.y < b.min_pt.y or b.max_pt.y < a.min_pt.y:
+		return {"hit": false}
+	var best_depth := INF
+	var best_n := Vector2.ZERO
+	var na := a.normals.size()
+	for i in na + b.normals.size():
+		var axis := a.normals[i] if i < na else b.normals[i - na]
+		var a_min := INF
+		var a_max := -INF
+		for p in a.points:
+			var v := axis.dot(p)
+			a_min = minf(a_min, v)
+			a_max = maxf(a_max, v)
+		var b_min := INF
+		var b_max := -INF
+		for p in b.points:
+			var v := axis.dot(p)
+			b_min = minf(b_min, v)
+			b_max = maxf(b_max, v)
+		var depth := minf(a_max - b_min, b_max - a_min)
+		if depth <= 0.0:
+			return {"hit": false}
+		if depth < best_depth:
+			best_depth = depth
+			best_n = axis
+	if (a.centroid - b.centroid).dot(best_n) < 0.0:
+		best_n = -best_n
+	var point := a.points[0]
+	var lowest := INF
+	for p in a.points:
+		var v := best_n.dot(p)
+		if v < lowest:
+			lowest = v
+			point = p
+	return {"hit": true, "normal": best_n, "depth": best_depth, "point": point}
+
+
+## One tick of tank collision. Pushes tanks out (state positions change), multiplies speeds by the keep factors
+## once per contact per tick and appends a `collision` event for every contact that was not present in the previous
+## tick (`state.contacts`, which this updates).
+static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEvent]) -> void:
+	var previous: Dictionary = {}
+	for key in state.contacts:
+		previous[key] = true
+	var now: Dictionary = {}
+	var tanks := state.tanks
+	var map := state.map
+	for _iter in ITERATIONS:
+		var moved := false
+		for t in tanks:
+			if not t.alive:
+				continue
+			var hull := t.hull_obb().to_poly()
+			for ob in map.obstacles:
+				if _tank_vs_poly(t, hull, ob.poly, "o:%d:%s" % [t.id, ob.id], ob.id, state, rules, previous, now, events):
+					moved = true
+					hull = t.hull_obb().to_poly()
+			for w in state.wrecks:
+				if _tank_vs_poly(t, hull, w.poly, "o:%d:%s" % [t.id, w.id], w.id, state, rules, previous, now, events):
+					moved = true
+					hull = t.hull_obb().to_poly()
+			if _tank_vs_bounds(t, state, rules, previous, now, events):
+				moved = true
+		for i in tanks.size():
+			if not tanks[i].alive:
+				continue
+			for j in range(i + 1, tanks.size()):
+				if tanks[j].alive and _tank_vs_tank(tanks[i], tanks[j], state, rules, previous, now, events):
+					moved = true
+		if not moved:
+			break
+	var keys: Array[String] = []
+	for key: String in now:
+		keys.append(key)
+	keys.sort()
+	state.contacts = keys
+
+
+## True the first time this contact is seen in the tick.
+static func _touch(key: String, now: Dictionary) -> bool:
+	if now.has(key):
+		return false
+	now[key] = true
+	return true
+
+
+static func _tank_vs_poly(t: TankState, hull: ConvexPoly, poly: ConvexPoly, key: String, obstacle_id: String,
+		state: MatchState, rules: SimRules, previous: Dictionary, now: Dictionary, events: Array[SimEvent]) -> bool:
+	var r := sat(hull, poly)
+	if not r["hit"]:
+		return false
+	t.pos += (r["normal"] as Vector2) * (float(r["depth"]) + PUSH_SKIN)
+	if _touch(key, now):
+		t.speed *= rules.speed_keep_mult
+		if not previous.has(key):
+			events.append(SimEvent.new(state.tick, &"collision", {
+				"a": t.id, "b": -1, "obstacle": obstacle_id, "kind": "obstacle", "point": SimEvent.vec(r["point"]),
+			}))
+	return true
+
+
+static func _tank_vs_bounds(t: TankState, state: MatchState, rules: SimRules, previous: Dictionary,
+		now: Dictionary, events: Array[SimEvent]) -> bool:
+	var poly := t.hull_obb().to_poly()
+	var lo := state.map.bounds_min
+	var hi := state.map.bounds_max
+	var push := Vector2.ZERO
+	var point := t.pos
+	if poly.min_pt.x < lo.x:
+		push.x = lo.x - poly.min_pt.x
+		point.x = poly.min_pt.x
+	elif poly.max_pt.x > hi.x:
+		push.x = hi.x - poly.max_pt.x
+		point.x = poly.max_pt.x
+	if poly.min_pt.y < lo.y:
+		push.y = lo.y - poly.min_pt.y
+		point.y = poly.min_pt.y
+	elif poly.max_pt.y > hi.y:
+		push.y = hi.y - poly.max_pt.y
+		point.y = poly.max_pt.y
+	if push == Vector2.ZERO:
+		return false
+	t.pos += push + push.sign() * PUSH_SKIN
+	var key := "b:%d" % t.id
+	if _touch(key, now):
+		t.speed *= rules.speed_keep_mult
+		if not previous.has(key):
+			events.append(SimEvent.new(state.tick, &"collision", {
+				"a": t.id, "b": -1, "obstacle": "", "kind": "bounds", "point": SimEvent.vec(point),
+			}))
+	return true
+
+
+static func _tank_vs_tank(a: TankState, b: TankState, state: MatchState, rules: SimRules, previous: Dictionary,
+		now: Dictionary, events: Array[SimEvent]) -> bool:
+	var r := sat(a.hull_obb().to_poly(), b.hull_obb().to_poly())
+	if not r["hit"]:
+		return false
+	var share_a := rules.push_share(a.def.mass_class)
+	var share_b := rules.push_share(b.def.mass_class)
+	var total := share_a + share_b
+	var frac_a := 0.5 if total <= 0.0 else share_a / total
+	var push := (r["normal"] as Vector2) * (float(r["depth"]) + PUSH_SKIN)
+	a.pos += push * frac_a
+	b.pos -= push * (1.0 - frac_a)
+	var key := "t:%d:%d" % [a.id, b.id]
+	if _touch(key, now):
+		a.speed *= rules.tank_speed_keep_mult
+		b.speed *= rules.tank_speed_keep_mult
+		if not previous.has(key):
+			events.append(SimEvent.new(state.tick, &"collision", {
+				"a": a.id, "b": b.id, "obstacle": "", "kind": "tank", "point": SimEvent.vec(r["point"]),
+			}))
+	return true

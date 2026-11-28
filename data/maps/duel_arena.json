@@ -1,0 +1,31 @@
+{
+  "id": "duel_arena",
+  "name": "Duel arena",
+  "bounds": {"min": [-125, -125], "max": [125, 125]},
+  "obstacles": [
+    {"id": "house_w", "kind": "box", "height": "high", "center": [-8, 5], "size": [10, 9], "heading_deg": 12},
+    {"id": "house_e", "kind": "box", "height": "high", "center": [42, -25], "size": [12, 8], "heading_deg": -20},
+    {"id": "house_se", "kind": "box", "height": "high", "center": [62, 38], "size": [9, 9], "heading_deg": 0},
+    {"id": "house_nw", "kind": "box", "height": "high", "center": [-85, -55], "size": [10, 10], "heading_deg": 30},
+    {"id": "house_ne", "kind": "box", "height": "high", "center": [92, -72], "size": [8, 12], "heading_deg": 0},
+    {"id": "barn_s", "kind": "poly", "height": "high", "points": [[-90, 70], [-78, 68], [-75, 80], [-88, 84]]},
+    {"id": "hedge_e", "kind": "box", "height": "low", "center": [30, 15], "size": [1.5, 50], "heading_deg": 0},
+    {"id": "hedge_n", "kind": "box", "height": "low", "center": [-30, -80], "size": [55, 1.5], "heading_deg": 5},
+    {"id": "wall_mid", "kind": "box", "height": "low", "center": [15, 20], "size": [8, 1.2], "heading_deg": 0},
+    {"id": "wall_nw", "kind": "box", "height": "low", "center": [-18, -30], "size": [1.2, 7], "heading_deg": 0},
+    {"id": "wall_ne", "kind": "box", "height": "low", "center": [25, -55], "size": [9, 1.2], "heading_deg": 20},
+    {"id": "wall_sw", "kind": "box", "height": "low", "center": [-60, 60], "size": [7, 1.2], "heading_deg": 0}
+  ],
+  "starts": {
+    "headon": [
+      {"team": 0, "pos": [0, 60], "heading_deg": 0},
+      {"team": 1, "pos": [0, -60], "heading_deg": 180}
+    ],
+    "flank": [
+      {"team": 0, "pos": [-20, 55], "heading_deg": 0},
+      {"team": 1, "pos": [-60, -20], "heading_deg": 90}
+    ]
+  },
+  "source": "estimated",
+  "note": "Greybox first guess, 250 x 250 m. Houses are high (block everything), hedges and walls are low (block movement and hull shots). The line between the two starts of each scenario (headon: the x = 0 corridor) is clear of every obstacle (tested); walls at (15, 20) and (-18, -30) are hull-down spots next to them."
+}
