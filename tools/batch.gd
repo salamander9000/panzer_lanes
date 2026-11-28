@@ -46,6 +46,9 @@ func _duel(o: Dictionary) -> int:
 		"max_s": int(o.get("max-s", "180")), "swap": o.get("swap", "on") == "on",
 	}
 	var runs := int(o.get("runs", "200"))
+	if runs < 1:
+		printerr("batch: --runs must be at least 1")
+		return 1
 	var db := DataDB.new()
 	var errs := db.load_dir("res://data")
 	if errs.is_empty():
@@ -54,6 +57,7 @@ func _duel(o: Dictionary) -> int:
 		for e in errs:
 			printerr("batch: " + e)
 		return 1
+	var tick_hz := int(db.rules("sim")["tick_hz"])
 	var path := str(o.get("out", ""))
 	if path.is_empty():
 		var stamp := Time.get_datetime_string_from_system().replace("-", "").replace(":", "").replace("T", "-")
@@ -76,7 +80,7 @@ func _duel(o: Dictionary) -> int:
 		file.store_line(text)
 		if print_lines:
 			print(text)
-		sim_ticks += roundi((float(r["ttk_s"]) if r["ttk_s"] != null else float(opts["max_s"])) * 30.0)
+		sim_ticks += roundi((float(r["ttk_s"]) if r["ttk_s"] != null else float(opts["max_s"])) * float(tick_hz))
 	file.close()
 	var wall := float(Time.get_ticks_usec() - t0) / 1.0e6
 	print("")
@@ -84,7 +88,7 @@ func _duel(o: Dictionary) -> int:
 		print(line)
 	print("")
 	print("perf: wall %.2f s, simulated %.0f s (%d ticks), %.0f ticks per wall second" % [
-		wall, float(sim_ticks) / 30.0, sim_ticks, float(sim_ticks) / maxf(wall, 0.001)])
+		wall, float(sim_ticks) / float(tick_hz), sim_ticks, float(sim_ticks) / maxf(wall, 0.001)])
 	print("lines: " + path)
 	return 0
 

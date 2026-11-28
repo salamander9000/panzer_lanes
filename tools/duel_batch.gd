@@ -8,10 +8,11 @@ extends RefCounted
 ## `headon|flank|random` (random: the match rng picks per run, recorded as the actual scenario); `level_a`,
 ## `level_b` (`easy|normal|hard`); `max_s` (timeout, seconds); `swap` (true: odd runs seat tank b in seat 0 / team 0).
 ##
-## Result keys `tank_a` / `tank_b` are the tank ids; the per-tank numbers live under `a` / `b` and are all about what that tank DID: `hits`, `results`, `hits_by` (`<part>_<face>`
-## of hits it dealt), `front_impact_deg_sum` / `front_hits` (|impact_deg| of the front-face hits it dealt),
-## `damage_dealt`, `low_cover` (its shells stopped by low cover), `kills`; plus its own `hp_left`, `stuck` events
-## and `behaviour` shares (of the ticks the bot was alive).
+## Result keys `tank_a` / `tank_b` are the tank ids; the per-tank numbers live under `a` / `b` and are all about what
+## that tank DID: `hits`, `results`, `hits_by` (`<part>_<face>` of hits it dealt), `front_impact_deg_sum` / `front_hits`
+## (|impact_deg| of the front-face hits it dealt), `hit_range_sum` (metres the shells of its hits had flown, summed),
+## `damage_dealt`, `low_cover` (its shells stopped by low cover), `kills`; plus its own `hp_left`, `stuck` events with
+## `stuck_at` (`[[x, z], ...]`, one decimal) and `behaviour` shares (of the ticks the bot was alive).
 
 const MAP_ID := "duel_arena"
 const RESULTS: Array[String] = ["pen", "partial", "chip", "ricochet"]
@@ -25,8 +26,12 @@ static func check(db: DataDB, opts: Dictionary) -> PackedStringArray:
 	if errs.is_empty() and setup.start == "random":
 		setup.start = "headon"
 		errs = Match.check_setup(db, setup)
+	if not db.has_rules("sim"):
+		errs.append("no rules/sim.json loaded")
+		return errs
+	var tick_hz := int(db.rules("sim")["tick_hz"])
 	for key: String in ["level_a", "level_b"]:
-		var p := BotProfile.from_dict(db.ai("difficulty"), str(opts.get(key, "normal")), 30)
+		var p := BotProfile.from_dict(db.ai("difficulty"), str(opts.get(key, "normal")), tick_hz)
 		if not p.valid:
 			errs.append_array(p.errors)
 	return errs
@@ -88,9 +93,14 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 			shares[String(b)] = _r3(float(bot.behaviour_ticks.get(b, 0)) / float(maxi(total, 1)))
 		a["behaviour"] = shares
 		a["stuck"] = bot.stuck_events()
+		var at: Array = []
+		for pos in bot.stuck_positions():
+			at.append([snappedf(pos.x, 0.1), snappedf(pos.y, 0.1)])
+		a["stuck_at"] = at
 		a["hp_left"] = m.state.tanks[seat].hp
 		a["damage_dealt"] = int(a["damage_dealt"])
 		a["front_impact_deg_sum"] = _r3(float(a["front_impact_deg_sum"]))
+		a["hit_range_sum"] = _r3(float(a["hit_range_sum"]))
 		out["a" if who == 0 else "b"] = a
 	return out
 
@@ -157,6 +167,7 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		var parts := {}
 		var fsum := 0.0
 		var fcnt := 0
+		var range_sum := 0.0
 		var beh := {}
 		for r in runs:
 			var t: Dictionary = r[key]
@@ -168,6 +179,7 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 			stuck += int(t["stuck"])
 			fsum += float(t["front_impact_deg_sum"])
 			fcnt += int(t["front_hits"])
+			range_sum += float(t["hit_range_sum"])
 			for k: String in t["results"]:
 				res[k] = int(res.get(k, 0)) + int(t["results"][k])
 			for k: String in t["hits_by"]:
@@ -191,6 +203,7 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		out.append("  hits dealt by part/face: " + (", ".join(ps) if not ps.is_empty() else "-"))
 		out.append("  mean impact angle on front hits dealt: %s (%d hits)" % [
 			("%.1f deg" % (fsum / fcnt)) if fcnt > 0 else "-", fcnt])
+		out.append("  mean hit range: %s" % (("%.1f m" % (range_sum / hits)) if hits > 0 else "-"))
 		var bs: Array[String] = []
 		for b: StringName in BEHAVIOURS:
 			bs.append("%s %.0f %%" % [b, 100.0 * float(beh.get(String(b), 0.0)) / n])
@@ -234,7 +247,7 @@ static func _new_acc() -> Dictionary:
 	return {
 		"shots": 0, "hits": 0, "kills": 0, "damage_dealt": 0, "low_cover": 0,
 		"results": {"pen": 0, "partial": 0, "chip": 0, "ricochet": 0}, "hits_by": {},
-		"front_impact_deg_sum": 0.0, "front_hits": 0,
+		"front_impact_deg_sum": 0.0, "front_hits": 0, "hit_range_sum": 0.0,
 	}
 
 
@@ -249,6 +262,7 @@ static func _tally(e: SimEvent, acc: Array[Dictionary], dead: Array[bool]) -> vo
 			a["hits"] = int(a["hits"]) + 1
 			a["damage_dealt"] = int(a["damage_dealt"]) + int(d["damage"])
 			var res: Dictionary = a["results"]
+			a["hit_range_sum"] = float(a["hit_range_sum"]) + float(d["distance"])
 			var rk := str(d["result"])
 			res[rk] = int(res.get(rk, 0)) + 1
 			var pk := "%s_%s" % [d["part"], d["face"]]

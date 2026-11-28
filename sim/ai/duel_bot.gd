@@ -22,9 +22,18 @@ const COVER := &"cover"
 const RETREAT := &"retreat"
 const SEARCH := &"search"
 
-## The cover spot is searched again after this many ticks or when the bot or its enemy moved this many metres.
-const COVER_CACHE_TICKS: int = 20
-const COVER_CACHE_M: float = 4.0
+## Ammunition the bot reasons with (the sim fires the gun's default round, `ap`; there is no ammo choice yet).
+const AMMO_KIND := "ap"
+## Length (m) of the ray cast from the enemy through a wall when looking for cover: structural, only has to be longer
+## than any map.
+const COVER_RAY_M: float = 200.0
+## Index of the turret aim point in [method _aim_offsets]; 1 and 2 are the hull ends, from [constant AIM_FIRST_STRIP] on
+## the hull strips beside the turret.
+const AIM_TURRET: int = 0
+const AIM_FIRST_STRIP: int = 3
+## Narrowest half width (m) accepted for a hull strip aim point: numeric safety for tanks whose turret is almost as wide
+## as the hull.
+const MIN_STRIP_HALF_M: float = 0.1
 
 ## Why the bot is not firing right now (`ok` when it asks to fire): `no_target`, `hidden`, `reload`, `range`, `aim`,
 ## `bloom`, `line` (high obstacle in the way), `result` (ricochet / pointless chip / hull behind low cover).
@@ -53,6 +62,8 @@ var _target: BotTrack = null
 var _high: Array[ConvexPoly] = []
 var _low: Array[ConvexPoly] = []
 var _none: Array[ConvexPoly] = []
+## Scratch tank standing in for this bot in the armour queries (position, heading and turret yaw are overwritten by
+## `_prepare_self_ghost` and `_worst_damage` before every query; nothing else reads it).
 var _self_ghost: TankState = null
 var _search_points: Array[Vector2] = []
 var _search_idx: int = 0
@@ -102,7 +113,7 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String) -> void:
 		if t.team != me.team:
 			_tracks.append(BotTrack.new(t, profile.reaction_ticks, profile.velocity_ema, m.rules.dt))
 	_build_search_points(m, me)
-	aim_point = me.pivot() + SimMath.dir(me.heading) * 60.0
+	aim_point = me.pivot() + SimMath.dir(me.heading) * profile.idle_aim_m
 
 
 ## The command for the coming tick; call once per tick before `Match.step`.
@@ -121,7 +132,7 @@ func command_for_tick(m: Match) -> TankCommand:
 		_think(m, me, tick)
 		_next_think = tick + profile.think_interval_ticks
 	_gunnery(m, me, cmd, tick)
-	var drive := _movement(m, me, tick)
+	var drive := _movement(me)
 	drive = _driver.watch(me, tick, drive)
 	cmd.throttle = drive.x
 	cmd.steer = drive.y
@@ -132,6 +143,11 @@ func command_for_tick(m: Match) -> TankCommand:
 ## Times the hull got stuck and backed off.
 func stuck_events() -> int:
 	return _driver.stuck_events if _driver != null else 0
+
+
+## Hull positions where the stuck detector fired, in order (for batch diagnostics).
+func stuck_positions() -> Array[Vector2]:
+	return _driver.stuck_positions if _driver != null else ([] as Array[Vector2])
 
 
 ## Hull offset (rad) the bot would pick against [param enemy] at [param enemy_est] for the given [param me]: the one
@@ -159,8 +175,11 @@ func _observe(m: Match, me: TankState, tick: int) -> void:
 		var e := m.state.tanks[tr.enemy_id]
 		var s := BotTrack.Sighting.new()
 		s.tick = tick
-		tr.alive = e.alive
-		if e.alive and _can_see(me, e, m.state.wrecks):
+		# a wreck (or a tank back in the fight) is only news while it is in sight: the bot cannot know otherwise
+		var in_sight := _can_see(me, e, m.state.wrecks)
+		if in_sight:
+			tr.alive = e.alive
+		if e.alive and in_sight:
 			s.visible = true
 			s.pos = e.pos
 			s.heading = e.heading
@@ -170,8 +189,14 @@ func _observe(m: Match, me: TankState, tick: int) -> void:
 
 
 ## Line of sight from the turret pivot to the enemy's pivot, hull centre or a hull corner: no high obstacle or wreck
-## in between. Low obstacles do not block it.
-func _can_see(me: TankState, e: TankState, wrecks: Array[WreckState]) -> bool:
+## in between (a dead enemy's own wreck does not hide it). Low obstacles do not block it.
+func _can_see(me: TankState, e: TankState, all_wrecks: Array[WreckState]) -> bool:
+	var wrecks := all_wrecks
+	if not e.alive:
+		wrecks = []
+		for w in all_wrecks:
+			if w.tank_id != e.id:
+				wrecks.append(w)
 	var from := me.pivot()
 	if not BotLos.segment_blocked(from, e.pivot(), _high, wrecks):
 		return true
@@ -231,9 +256,9 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 			s_flank = p.flank_score
 	var wants_reload := me.reload_left_s >= p.cover_reload_min_s
 	var wants_hp := hpf < p.cover_hp_frac
-	if cur == COVER and tick < _cover_commit_until and me.pos.distance_to(_cover_pos) > p.arrive_m * 2.0:
+	if cur == COVER and tick < _cover_commit_until and me.pos.distance_to(_cover_pos) > p.arrive_m * p.cover_arrive_mult:
 		s_cover = INF   # on the way: finish the move
-	elif (wants_reload or wants_hp) and dist <= p.engage_range_m * 1.5:
+	elif (wants_reload or wants_hp) and dist <= p.engage_range_m * p.cover_trigger_range_mult:
 		if _find_cover(m, me, _est, p.cover_search_m):
 			s_cover = (p.cover_reload_score if wants_reload else 0.0) + (p.cover_hp_score if wants_hp else 0.0)
 			if cur == COVER:
@@ -305,8 +330,9 @@ func _flank_point(me: TankState, enemy: TankState) -> Vector2:
 ## low-cover distance of the wall). Sets `_cover_pos`; false when none within [param max_dist] is usable.
 func _find_cover(m: Match, me: TankState, enemy_pos: Vector2, max_dist: float) -> bool:
 	# the answer only changes when somebody has moved a few metres: reuse it for a while
-	if m.state.tick - _cover_cache_tick < COVER_CACHE_TICKS and enemy_pos.distance_to(_cover_cache_enemy) < COVER_CACHE_M \
-			and me.pos.distance_to(_cover_cache_me) < COVER_CACHE_M and max_dist == _cover_cache_range:
+	var p := profile
+	if m.state.tick - _cover_cache_tick < p.cover_cache_ticks and enemy_pos.distance_to(_cover_cache_enemy) < p.cover_cache_m \
+			and me.pos.distance_to(_cover_cache_me) < p.cover_cache_m and max_dist == _cover_cache_range:
 		return _cover_cache_ok
 	_cover_cache_tick = m.state.tick
 	_cover_cache_enemy = enemy_pos
@@ -323,19 +349,19 @@ func _search_cover(me: TankState, enemy_pos: Vector2, max_dist: float) -> bool:
 	for poly in _low:
 		var anchors: Array[Vector2] = [poly.centroid]
 		for v in poly.points:
-			anchors.append(v.lerp(poly.centroid, 0.6))
+			anchors.append(v.lerp(poly.centroid, p.cover_anchor_lerp))
 		for q in anchors:
 			var dir := q - enemy_pos
-			var len := dir.length()
-			if len < 1.0:
+			var anchor_dist := dir.length()
+			if anchor_dist < 1.0:   # the enemy stands on the anchor: no direction (numeric safety)
 				continue
-			dir /= len
-			var far := enemy_pos + dir * (len + 200.0)
+			dir /= anchor_dist
+			var far := enemy_pos + dir * (anchor_dist + COVER_RAY_M)
 			var r := Sweep.segment_vs_poly(enemy_pos, far, poly)
 			if not r["hit"]:
 				continue
 			var span := far.distance_to(enemy_pos)
-			if (float(r["t_out"]) - float(r["t_in"])) * span < 0.6:
+			if (float(r["t_out"]) - float(r["t_in"])) * span < p.cover_min_thickness_m:
 				continue
 			var spot := enemy_pos + dir * (float(r["t_out"]) * span + half_len + p.cover_gap_m)
 			if not _nav.point_free(spot):
@@ -364,22 +390,22 @@ func _search_cover(me: TankState, enemy_pos: Vector2, max_dist: float) -> bool:
 ## beside the turret at the end facing the shooter ([param from_front]: the shooter is ahead of the tank).
 func _aim_offsets(def: TankDef, from_front: bool) -> Array[Vector2]:
 	var reach := def.hull_length_m * profile.hull_aim_offset_frac
-	var strip := def.hull_width_m * 0.25
-	if def.has_turret:
-		strip = (def.hull_width_m * 0.5 + def.turret_width_m * 0.5) * 0.5
 	var end := reach if from_front else -reach
 	var out: Array[Vector2] = [Vector2(def.pivot_offset_m, 0.0), Vector2(reach, 0.0), Vector2(-reach, 0.0)]
 	if def.has_turret:
+		# centre of the hull strip beside the turret: halfway between the turret edge and the hull edge (geometry)
+		var strip := (def.hull_width_m + def.turret_width_m) * 0.25
 		out.append(Vector2(end, strip))
 		out.append(Vector2(end, -strip))
 	return out
 
 
-## Half width (m) of the target an aim offset must hit.
-func _aim_half_width(def: TankDef, off: Vector2) -> float:
-	if def.has_turret and off.y != 0.0:
-		return maxf((def.hull_width_m - def.turret_width_m) * 0.25, 0.1)
-	if def.has_turret and off.x == def.pivot_offset_m:
+## Half width (m) of the target the aim point number [param index] of [method _aim_offsets] must hit: the turret, a hull
+## strip beside it (half of the strip's width, at least [constant MIN_STRIP_HALF_M]) or the hull.
+func _aim_half_width(def: TankDef, index: int) -> float:
+	if def.has_turret and index >= AIM_FIRST_STRIP:
+		return maxf((def.hull_width_m - def.turret_width_m) * 0.25, MIN_STRIP_HALF_M)
+	if def.has_turret and index == AIM_TURRET:
 		return def.turret_width_m * 0.5
 	return def.hull_width_m * 0.5
 
@@ -394,7 +420,7 @@ func _shooter_in_front(target: TankState, shooter_pos: Vector2) -> bool:
 func _evaluate(shooter_pos: Vector2, target: TankState, off: Vector2, rules: SimRules, gun: GunDef,
 		lows: Array[ConvexPoly]) -> Dictionary:
 	var aim_at := target.pos + SimMath.dir(target.heading) * off.x + SimMath.right(target.heading) * off.y
-	var e := Armour.expected_vs_tank(gun, shooter_pos, target, rules.armour, "ap", aim_at)
+	var e := Armour.expected_vs_tank(gun, shooter_pos, target, rules.armour, AMMO_KIND, aim_at)
 	if not e["hit"]:
 		return {"dmg": 0.0, "result": "miss", "part": ""}
 	var dmg := float(e["damage"])
@@ -412,7 +438,7 @@ func _update_aim_choice(m: Match, me: TankState, ghost: TankState) -> void:
 	var base := gun.base_damage()
 	var shooter := me.pivot()
 	var offsets := _aim_offsets(ghost.def, _shooter_in_front(ghost, shooter))
-	var turret_dmg := float(_evaluate(shooter, ghost, offsets[0], m.rules, gun, _low)["dmg"])
+	var turret_dmg := float(_evaluate(shooter, ghost, offsets[AIM_TURRET], m.rules, gun, _low)["dmg"])
 	var best_dmg := turret_dmg
 	var pick := 0
 	var top := turret_dmg + profile.aim_retarget_gain_frac * base
@@ -426,7 +452,7 @@ func _update_aim_choice(m: Match, me: TankState, ghost: TankState) -> void:
 				pick = i
 	_best_frac = best_dmg / base
 	_aim_off = offsets[pick]
-	_aim_half_w = _aim_half_width(ghost.def, _aim_off)
+	_aim_half_w = _aim_half_width(ghost.def, pick)
 
 
 func _prepare_self_ghost(me: TankState, enemy_est: Vector2) -> void:
@@ -453,7 +479,7 @@ func _worst_damage(enemy_ghost: TankState, offset: float, rules: SimRules, floor
 func _turret_damage(enemy_ghost: TankState, rules: SimRules) -> float:
 	var shooter := enemy_ghost.pivot()
 	var offsets := _aim_offsets(_self_ghost.def, _shooter_in_front(_self_ghost, shooter))
-	return float(_evaluate(shooter, _self_ghost, offsets[0], rules, enemy_ghost.def.gun, _none)["dmg"])
+	return float(_evaluate(shooter, _self_ghost, offsets[AIM_TURRET], rules, enemy_ghost.def.gun, _none)["dmg"])
 
 
 ## The hull offset with the lowest worst-case enemy damage within `max_angle` (smaller angles and the current side win
@@ -471,12 +497,13 @@ func _pick_angle(me: TankState, ghost: TankState, enemy_est: Vector2, rules: Sim
 		return 0.0   # the turret is the weak point: no hull angle can help
 	var best_phi := 0.0
 	var best_d := d0
+	var switch_gain := p.angle_switch_gain_frac * ghost.def.gun.base_damage()   # a new angle must beat the best by this
 	var first := 1.0 if angle_offset >= 0.0 else -1.0
 	for k in range(1, p.angle_samples + 1):
 		var phi := p.max_angle_rad * float(k) / float(p.angle_samples)
 		for s: float in [first, -first]:
 			var d := _worst_damage(ghost, s * phi, rules, floor_dmg)
-			if d < best_d - 0.5:
+			if d < best_d - switch_gain:
 				best_d = d
 				best_phi = s * phi
 	if d0 - best_d < min_gain:
@@ -490,7 +517,7 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 	if _target == null or not _target.alive or _target.last_seen == null:
 		fire_block = &"no_target"
 		_ready_wait = 0
-		cmd.aim_point = me.pivot() + SimMath.dir(me.heading) * 60.0
+		cmd.aim_point = me.pivot() + SimMath.dir(me.heading) * p.idle_aim_m
 		aim_point = cmd.aim_point
 		return
 	_target.update_ghost(tick, p.extrapolate_max_s)
@@ -553,7 +580,7 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 
 # --- movement --------------------------------------------------------------------------------------------------
 
-func _movement(m: Match, me: TankState, tick: int) -> Vector2:
+func _movement(me: TankState) -> Vector2:
 	var p := profile
 	if _target == null or _target.last_seen == null:
 		if last_behaviour != SEARCH or _search_points.is_empty():
@@ -589,7 +616,7 @@ func _build_search_points(m: Match, me: TankState) -> void:
 	var lo := m.state.map.bounds_min
 	var hi := m.state.map.bounds_max
 	var mid := (lo + hi) * 0.5
-	var ext := (hi - lo) / 6.0
+	var ext := (hi - lo) / profile.search_grid_div
 	_search_points.append(mid)
 	for sx in [-1.0, 1.0]:
 		for sy in [-1.0, 1.0]:

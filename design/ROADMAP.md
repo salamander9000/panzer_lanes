@@ -24,8 +24,8 @@ Spec: [tank_combat](specs/tank_combat.md), [controls_camera](specs/controls_came
 | 1.3 | Armour faces, effective armour, damage curve, ricochet, events | done |
 | 1.4 | Data: Pz IV H and M4 (75) (historian: armour per face + slopes, gun pen tables; game values), Tiger I optional | done |
 | 1.5 | Duel arena (data map), greybox view, camera, controls (scheme A + test scheme B), HUD, hit feedback, armour outline | doing (target practice done 2026-11-28; bot duel with 1.6) |
-| 1.6 | Duel bot (engage / angle / flank / cover / retreat), difficulty levels | todo |
-| 1.7 | `tools/batch.sh duel` with metrics; first 200-run batch | todo |
+| 1.6 | Duel bot (engage / angle / flank / cover / retreat), difficulty levels | done |
+| 1.7 | `tools/batch.sh duel` with metrics; first 200-run batch | done ([results](reviews/2026-11-28_first_duel_batch/README.md)) |
 | 1.8 | Camera test: third person once; David picks control scheme | todo |
 
 **Exit**: David vs bot is fun with boxes; angling visibly matters; driving "down the screen" isn't confusing.

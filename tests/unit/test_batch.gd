@@ -58,6 +58,11 @@ func test_result_is_consistent() -> void:
 				by_sum += int(t["hits_by"][k])
 			assert_eq(by_sum, int(t["hits"]), "hits_by adds up to the hits")
 			assert_true(int(t["hits"]) <= int(t["shots"]))
+			if int(t["hits"]) > 0:
+				var mean_range := float(t["hit_range_sum"]) / float(t["hits"])
+				assert_true(mean_range > 5.0 and mean_range < 250.0, "mean hit range %.1f m is a real distance" % mean_range)
+			assert_true(t["stuck_at"] is Array)
+			assert_eq((t["stuck_at"] as Array).size(), int(t["stuck"]), "one position per stuck event")
 		assert_eq(r["end_reason"], "kill", "pz4h vs m4_75 end in a kill within 60 s")
 		assert_true(r["winner"] == "a" or r["winner"] == "b")
 		var loser: String = "b" if r["winner"] == "a" else "a"
@@ -109,4 +114,5 @@ func test_summary_counts_and_timeouts() -> void:
 	assert_true(text.contains("timeout 1"), text)
 	assert_true(text.contains("TTK s (2 kills)"), text)
 	assert_true(text.contains("pz4h"), text)
+	assert_true(text.contains("mean hit range"), text)
 	assert_eq(DuelBatch.summary([] as Array[Dictionary]).size(), 0)

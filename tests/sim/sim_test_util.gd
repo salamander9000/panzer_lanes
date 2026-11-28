@@ -8,7 +8,8 @@ extends RefCounted
 ## `t_heavy` (allies, heavy), `t_case` (germany casemate, arc 10 deg, traverse 30 deg/s). Gun `g_test`: reload 3 s,
 ## 300 m/s (10 m per tick), range 200, damage 100, no dispersion, pen 150 / 100 / 50 mm at 0 / 100 / 200 m.
 ## Map `m_test`: +-100 m, no obstacles, start `a`: team 0 at (0, 50) heading 0, team 1 at (0, -50) heading 180.
-## `ai/difficulty.json` is a copy of the real `res://data/ai/difficulty.json` (so bot tests use the shipped profiles).
+## `ai/difficulty.json` is the fixed test copy `tests/fixtures/data_valid/ai/difficulty.json` (bot tests must not change
+## when the live levels in `data/ai/` are retuned; keep the fixture in step with the schema, not with the tuning).
 
 const FIXTURE_RULES := "res://tests/fixtures/data_valid/rules/"
 
@@ -82,7 +83,7 @@ static func new_db(opts: Dictionary = {}) -> DataDB:
 	var armour := _read(FIXTURE_RULES + "armour.json")
 	var gun := base_gun()
 	var map := base_map()
-	var ai := _read("res://data/ai/difficulty.json")
+	var ai := _read("res://tests/fixtures/data_valid/ai/difficulty.json")
 	var tanks := {
 		"t_med": base_tank("t_med", "germany"),
 		"t_heavy": base_tank("t_heavy", "allies"),

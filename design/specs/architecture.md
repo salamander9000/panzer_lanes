@@ -100,6 +100,8 @@ match.state_hash() # int, over every state field (determinism tests, later LAN d
 match.event_log    # Array[SimEvent] since tick 0; SimEvent.to_dict() for JSON lines
 ```
 
+- Bots: `DuelBot.new(db, match, seat_id, level)`, `bot.command_for_tick(match) -> TankCommand` once per tick before
+  `match.step` ([ai_and_balance as built](ai_and_balance.md#as-built)).
 - `TankState` the view reads: `id`, `team`, `tank_id`, `pos: Vector2`, `heading`, `speed`, `turret_yaw` (world),
   `hp`, `max_hp`, `reload_left_s`, `alive`. `ShellState`: `id`, `owner`, `pos`, `prev_pos`, `dir`.
 - Heading `h` -> direction `Vector2(sin h, -cos h)` (0 = north = -z, clockwise positive).
@@ -191,7 +193,7 @@ m.state_hash() -> int
   8 `tick += 1`.
 - **Events** (`SimEvent`: `tick`, `type: StringName`, `data`; vectors as `[x, z]`; `to_dict()` sorted keys):
   `shot_fired {tank, shell, pos, dir, ammo}`; `shell_hit {shell, owner, target, part, face, impact_deg, theta_deg,
-  effective_mm, pen, r, result, damage, hp, point}`; `shell_expired {shell, owner, reason: range|obstacle|low_cover|bounds,
+  effective_mm, pen, r, result, damage, hp, point, distance}` (`distance` = shell flight distance to the hit); `shell_expired {shell, owner, reason: range|obstacle|low_cover|bounds,
   obstacle, point}`; `tank_destroyed {tank, by, point}`; `collision {a, b, obstacle, kind: tank|obstacle|bounds, point}`
   (only when a contact begins); `wreck_expired {tank, obstacle}`. Faces, parts, results are `String`.
 - **Query helpers** (the only armour model; bots and the HUD outline use these):

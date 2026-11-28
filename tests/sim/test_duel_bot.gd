@@ -76,6 +76,17 @@ func test_levels_load_and_get_better() -> void:
 	assert_eq(easy.angling_skill, 0.0, "easy does not angle")
 
 
+func test_partial_difficulty_data_gives_an_invalid_profile_not_a_crash() -> void:
+	var partial := {"levels": {"normal": {"think_interval_ticks": 3}}, "brain": {"steer_gain": 2.5}}
+	var p := BotProfile.from_dict(partial, "normal", 30)
+	assert_false(p.valid, "missing keys leave the profile invalid")
+	assert_false(p.errors.is_empty())
+	assert_true("\n".join(p.errors).contains("levels.normal.reaction_ticks"), str(p.errors))
+	assert_true("\n".join(p.errors).contains("brain.velocity_ema"), str(p.errors))
+	assert_false(BotProfile.from_dict({"levels": {"normal": 5}, "brain": {}}, "normal", 30).valid, "level is not a dictionary")
+	assert_true(BotProfile.from_dict(_real.ai("difficulty"), "normal", 30).valid)
+
+
 func test_unknown_level_or_bad_seat_gives_an_inert_bot() -> void:
 	var d := _duel()
 	var bot := DuelBot.new(d[0], d[1], 0, "godlike")
@@ -144,6 +155,29 @@ func test_hidden_enemy_is_not_fired_at_and_its_movement_is_not_read() -> void:
 		var c1: TankCommand = cmds[1][i]
 		assert_eq([c0.throttle, c0.steer, c0.aim_point], [c1.throttle, c1.steer, c1.aim_point],
 			"the hidden enemy's position changed nothing (tick %d)" % i)
+
+
+func test_a_kill_out_of_sight_is_not_known_until_the_wreck_is_seen() -> void:
+	var d := _duel(_wall_opts(60.0))
+	var m: Match = d[1]
+	SimTestUtil.place(m, 1, Vector2(70, -50), 180.0)
+	var bot := DuelBot.new(d[0], m, 0, "hard")
+	for i in 40:
+		m.step({0: bot.command_for_tick(m)})
+	assert_eq(bot.target_id, 1, "it has seen the enemy")
+	# the enemy dies behind the wall (no ally, no event: the bot cannot tell)
+	SimTestUtil.place(m, 1, Vector2(-20, -50), 180.0)
+	m.state.tanks[1].hp = 0
+	m.state.tanks[1].alive = false
+	for i in 60:
+		m.step({0: bot.command_for_tick(m)})
+	assert_eq(bot.target_id, 1, "still hunting an enemy it believes alive")
+	# the dead tank comes into view: now it knows
+	var me := m.state.tanks[0]
+	SimTestUtil.place(m, 1, me.pos + Vector2(25, 0), 180.0)
+	for i in 30:
+		m.step({0: bot.command_for_tick(m)})
+	assert_eq(bot.target_id, -1, "it sees the wreck and stops hunting")
 
 
 func test_low_obstacles_do_not_block_sight() -> void:

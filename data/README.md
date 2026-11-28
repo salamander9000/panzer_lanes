@@ -117,7 +117,7 @@ sizes, reload, damage, pen values (`roof_mm`, dispersion and `pivot_offset_m` ma
 `rules/armour.json` multipliers outside 0..1; `pen_mm` keys not strictly ascending **in file order** or the first
 not `"0"`; map `bounds.min` not below `max`, duplicate obstacle ids, obstacle ids starting with `wreck_` (reserved for wrecks), non-convex polygons, `team` not 0/1, empty
 `starts`. `source` must be a non-empty string. Polygon winding is not checked yet. `view/duel.json`: `default_map`, both default tanks and `default_start` must exist; `view/audio.json`: every `fire_by_caliber_mm` value must be a key of `cues`, keys numeric. `ai/difficulty.json`: every
-`brain` and `levels.easy|normal|hard` key (types in the table below), `fire_tol_min_deg <= fire_tol_max_deg`, `max_angle_deg < 80`.
+`brain` and `levels.easy|normal|hard` key (types in the table below), `fire_tol_min_deg <= fire_tol_max_deg`, `max_angle_deg < 80`, `align_full_deg < align_zero_deg < 90`.
 
 ### `ai/difficulty.json`
 
@@ -166,6 +166,16 @@ required, all numbers `estimated` first guesses: `levels.easy|normal|hard` (what
 | `arrive_m`, `reverse_arc_deg`, `waypoint_reach_m`, `steer_gain` | float > 0 | steering: arrival radius; goals this far off the nose are reached in reverse (retreat); waypoint radius; steer per radian of heading error |
 | `probe_len_m`, `probe_angle_deg`, `probe_margin_m`, `path_clearance_m`, `path_check_m`, `bounds_inset_m` | float | probe rays, obstacle margins and the keep-out border of the map |
 | `stuck_window_ticks`, `stuck_move_m`, `unstick_ticks` | int / float / int | stuck detector: window, least movement in it, back-off time |
+| `stuck_driven_throttle`, `stuck_driven_frac` | float 0..1 | the stuck detector counts a tick as driven above this throttle; stuck needs this share of the window driven |
+| `cover_cache_ticks`, `cover_cache_m` | int >= 1, float > 0 | the cover spot is searched again after this many ticks, or when the bot or its enemy moved this far |
+| `cover_min_thickness_m`, `cover_anchor_lerp` | float | cover search: thinnest wall (flight path through it) that counts; where on the way from a wall corner to its centre the anchors for the search lie (0..1) |
+| `cover_trigger_range_mult`, `cover_arrive_mult` | float > 0 | cover is considered inside this many `engage_range_m`; a started trip is "on the way" until within this many `arrive_m` of the spot |
+| `idle_aim_m` | float > 0 | aim point distance straight ahead while there is no target |
+| `search_grid_div` | float > 0 | search points sit at this fraction (1 / value) of the map extent from its centre |
+| `angle_switch_gain_frac` | float >= 0 | a new hull angle must beat the best one so far by this share of the gun's base damage |
+| `whisker_min_throttle`, `probe_speed_s`, `probe_push_gain`, `probe_slow_gain`, `probe_slow_min` | float | steering probes: only active above this throttle; extra probe length per m/s of speed; turn per unit of left/right clearance difference; slow-down from a blocked centre probe (gain, floor 0..1) |
+| `brake_margin_mult` | float > 0 | braking-distance safety factor before arriving |
+| `align_full_deg`, `align_zero_deg` | float | throttle is full when the goal is within `align_full_deg` of the nose and falls (in the cosine) to 0 at `align_zero_deg` (full < zero < 90) |
 
 ### `view/*.json`
 

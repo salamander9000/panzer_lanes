@@ -4,10 +4,15 @@ extends RefCounted
 ## toward a facing heading, probe rays against obstacles and bounds, and a stuck detector that backs off and turns.
 ## Results are `Vector2(throttle, steer)`.
 
-## Probe rays only steer the hull when it really drives (throttle at least this).
-const WHISKER_MIN_THROTTLE: float = 0.3
+## A left/right clearance difference smaller than this counts as "no preference" (numeric safety for `signf`, not
+## tuning).
+const PUSH_DEADBAND: float = 0.05
+## Below this speed (m/s) a reversing hull is treated as standing (numeric safety for the steer inversion in [method hold]).
+const STANDING_SPEED_MPS: float = 0.1
 
 var stuck_events: int = 0
+## Where the hull was (hull centre) each time the stuck detector fired, in order.
+var stuck_positions: Array[Vector2] = []
 
 var _p: BotProfile
 var _nav: BotNav
@@ -57,23 +62,23 @@ func go(me: TankState, keep_front: bool, face_heading: float) -> Vector2:
 		thr = -_align(SimMath.angle_diff(travel, bearing))
 	else:
 		thr = _align(err)
-	var stop_d := me.speed * me.speed / (2.0 * _def.brake_mps2) * 1.3 + _p.arrive_m
+	var stop_d := me.speed * me.speed / (2.0 * _def.brake_mps2) * _p.brake_margin_mult + _p.arrive_m
 	if d_goal <= stop_d:
 		thr = 0.0
 	var turn := clampf(SimMath.angle_diff(me.heading, turn_to) * _p.steer_gain, -1.0, 1.0)
-	if absf(thr) > WHISKER_MIN_THROTTLE:   # turning on the spot does not travel anywhere
-		var length := _p.probe_len_m + absf(me.speed) * 0.5
-		var fc := _nav.probe(me.pos, SimMath.dir(travel), length)
-		var fl := _nav.probe(me.pos, SimMath.dir(travel - _p.probe_angle_rad), length)
-		var fr := _nav.probe(me.pos, SimMath.dir(travel + _p.probe_angle_rad), length)
+	if absf(thr) > _p.whisker_min_throttle:   # turning on the spot does not travel anywhere
+		var reach := _p.probe_len_m + absf(me.speed) * _p.probe_speed_s
+		var fc := _nav.probe(me.pos, SimMath.dir(travel), reach)
+		var fl := _nav.probe(me.pos, SimMath.dir(travel - _p.probe_angle_rad), reach)
+		var fr := _nav.probe(me.pos, SimMath.dir(travel + _p.probe_angle_rad), reach)
 		if minf(fc, minf(fl, fr)) < 1.0:
 			var push := fr - fl   # > 0: the right is clearer, turn right
 			if fc < 1.0:
-				var side := signf(push) if absf(push) > 0.05 else (signf(turn) if turn != 0.0 else 1.0)
+				var side := signf(push) if absf(push) > PUSH_DEADBAND else (signf(turn) if turn != 0.0 else 1.0)
 				turn = side
-				thr *= clampf(fc * 1.5, 0.25, 1.0)
+				thr *= clampf(fc * _p.probe_slow_gain, _p.probe_slow_min, 1.0)
 			else:
-				turn = clampf(turn + push * 1.5, -1.0, 1.0)
+				turn = clampf(turn + push * _p.probe_push_gain, -1.0, 1.0)
 	_last_sign = signf(thr) if thr != 0.0 else _last_sign
 	return Vector2(thr, -turn if (thr < 0.0 and _def.reverse_steer_inverted) else turn)
 
@@ -81,13 +86,13 @@ func go(me: TankState, keep_front: bool, face_heading: float) -> Vector2:
 ## Stands still and turns the hull to [param face_heading].
 func hold(me: TankState, face_heading: float) -> Vector2:
 	var turn := clampf(SimMath.angle_diff(me.heading, face_heading) * _p.steer_gain, -1.0, 1.0)
-	if me.speed < -0.1 and _def.reverse_steer_inverted:
+	if me.speed < -STANDING_SPEED_MPS and _def.reverse_steer_inverted:
 		turn = -turn
 	return Vector2(0.0, turn)
 
 
 ## Stuck detector: pass the command about to be sent; returns it, or the back-off command while unsticking. A tank
-## that was driven (|throttle| > 0.5) for 80 % of `stuck_window_ticks` and moved less than `stuck_move_m` backs
+## that was driven (|throttle| > `stuck_driven_throttle`) for `stuck_driven_frac` of `stuck_window_ticks` and moved less than `stuck_move_m` backs
 ## off in the opposite direction with a random turn for `unstick_ticks`.
 func watch(me: TankState, tick: int, cmd: Vector2) -> Vector2:
 	if tick < _unstick_until:
@@ -95,12 +100,13 @@ func watch(me: TankState, tick: int, cmd: Vector2) -> Vector2:
 	if _win_tick < 0:
 		_win_tick = tick
 		_win_pos = me.pos
-	if absf(cmd.x) > 0.5:
+	if absf(cmd.x) > _p.stuck_driven_throttle:
 		_win_driven += 1
 	if tick - _win_tick >= _p.stuck_window_ticks:
 		var moved := me.pos.distance_to(_win_pos)
-		if float(_win_driven) >= 0.8 * float(_p.stuck_window_ticks) and moved < _p.stuck_move_m:
+		if float(_win_driven) >= _p.stuck_driven_frac * float(_p.stuck_window_ticks) and moved < _p.stuck_move_m:
 			stuck_events += 1
+			stuck_positions.append(me.pos)
 			_unstick_until = tick + _p.unstick_ticks
 			_unstick = Vector2(-_last_sign, 1.0 if _rng.randf() < 0.5 else -1.0)
 			_win_tick = tick
@@ -113,6 +119,8 @@ func watch(me: TankState, tick: int, cmd: Vector2) -> Vector2:
 	return cmd
 
 
-## 1 when the goal is within about 36 degrees of the travel direction, falling to 0 at about 78 degrees.
+## 1 when the goal is within `align_full_deg` of the travel direction, falling (linearly in the cosine) to 0 at
+## `align_zero_deg`.
 func _align(err: float) -> float:
-	return clampf((cos(err) - 0.2) / 0.6, 0.0, 1.0)
+	var c_zero := cos(_p.align_zero_rad)
+	return clampf((cos(err) - c_zero) / (cos(_p.align_full_rad) - c_zero), 0.0, 1.0)

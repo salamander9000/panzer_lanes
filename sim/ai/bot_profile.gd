@@ -37,6 +37,7 @@ var min_fire_dmg_frac: float = 0.0
 var fire_range_frac: float = 0.0
 var fire_tol_min_rad: float = 0.0
 var fire_tol_max_rad: float = 0.0
+## Kept in seconds (compared with `reload_left_s`); the other times are ticks.
 var stop_to_fire_s: float = 0.0
 var approach_stop_frac: float = 0.0
 var behaviour_hysteresis: float = 0.0
@@ -68,11 +69,30 @@ var bounds_inset_m: float = 0.0
 var stuck_window_ticks: int = 1
 var stuck_move_m: float = 0.0
 var unstick_ticks: int = 1
+var cover_cache_ticks: int = 1
+var cover_cache_m: float = 0.0
+var idle_aim_m: float = 0.0
+var cover_min_thickness_m: float = 0.0
+var cover_anchor_lerp: float = 0.0
+var cover_trigger_range_mult: float = 0.0
+var cover_arrive_mult: float = 0.0
+var search_grid_div: float = 1.0
+var angle_switch_gain_frac: float = 0.0
+var whisker_min_throttle: float = 0.0
+var brake_margin_mult: float = 0.0
+var probe_speed_s: float = 0.0
+var probe_push_gain: float = 0.0
+var probe_slow_gain: float = 0.0
+var probe_slow_min: float = 0.0
+var align_full_rad: float = 0.0
+var align_zero_rad: float = 0.0
+var stuck_driven_throttle: float = 0.0
+var stuck_driven_frac: float = 0.0
 
 
 ## Builds the profile of [param level_name] (`easy` / `normal` / `hard`) from the loaded `ai/difficulty.json`
 ## dictionary ([code]db.ai("difficulty")[/code]); [param tick_hz] turns seconds into ticks. On a missing file, level or
-## key `valid` stays false and `errors` says why.
+## key (also a partial dictionary) `valid` stays false and `errors` names what is missing.
 static func from_dict(d: Dictionary, level_name: String, tick_hz: int) -> BotProfile:
 	var p := BotProfile.new()
 	p.level = level_name
@@ -81,69 +101,99 @@ static func from_dict(d: Dictionary, level_name: String, tick_hz: int) -> BotPro
 		return p
 	var levels: Variant = d.get("levels")
 	var brain: Variant = d.get("brain")
-	if not (levels is Dictionary) or not (brain is Dictionary) or not (levels as Dictionary).has(level_name):
+	if not (levels is Dictionary) or not (brain is Dictionary) or not (levels as Dictionary).has(level_name) \
+			or not ((levels as Dictionary)[level_name] is Dictionary):
 		p.errors.append("ai/difficulty.json has no brain block or no level '%s'" % level_name)
 		return p
 	var lv: Dictionary = levels[level_name]
 	var b: Dictionary = brain
+	var where := "levels." + level_name
 	var hz := float(tick_hz)
-	p.think_interval_ticks = maxi(1, int(lv["think_interval_ticks"]))
-	p.reaction_ticks = maxi(0, int(lv["reaction_ticks"]))
-	p.aim_error_rad = deg_to_rad(float(lv["aim_error_deg"]))
-	p.lead_accuracy = float(lv["lead_accuracy"])
-	p.angling_skill = float(lv["angling_skill"])
-	p.max_angle_rad = deg_to_rad(float(lv["max_angle_deg"]))
-	p.retreat_hp_frac = float(lv["retreat_hp_frac"])
-	p.engage_range_m = float(lv["engage_range_m"])
-	p.max_bloom_rad = deg_to_rad(float(lv["max_bloom_deg"]))
-	p.bloom_patience_ticks = int(lv["bloom_patience_ticks"])
-	p.fire_tolerance = float(lv["fire_tolerance"])
-	p.flank_trigger_frac = float(lv["flank_trigger_frac"])
-	p.cover_hp_frac = float(lv["cover_hp_frac"])
-	p.cover_reload_min_s = float(lv["cover_reload_min_s"])
-	p.velocity_ema = float(b["velocity_ema"])
-	p.extrapolate_max_s = float(b["extrapolate_max_s"])
-	p.aim_error_hold_ticks = maxi(1, int(b["aim_error_hold_ticks"]))
-	p.angle_samples = maxi(1, int(b["angle_samples"]))
-	p.angle_recompute_ticks = maxi(1, int(b["angle_recompute_ticks"]))
-	p.angle_min_gain_frac = float(b["angle_min_gain_frac"])
-	p.aim_retarget_gain_frac = float(b["aim_retarget_gain_frac"])
-	p.hull_aim_offset_frac = float(b["hull_aim_offset_frac"])
-	p.min_fire_dmg_frac = float(b["min_fire_dmg_frac"])
-	p.fire_range_frac = float(b["fire_range_frac"])
-	p.fire_tol_min_rad = deg_to_rad(float(b["fire_tol_min_deg"]))
-	p.fire_tol_max_rad = deg_to_rad(float(b["fire_tol_max_deg"]))
-	p.stop_to_fire_s = float(b["stop_to_fire_s"])
-	p.approach_stop_frac = float(b["approach_stop_frac"])
-	p.behaviour_hysteresis = float(b["behaviour_hysteresis"])
-	p.flank_score = float(b["flank_score"])
-	p.flank_radius_m = float(b["flank_radius_m"])
-	p.flank_angle_rad = deg_to_rad(float(b["flank_angle_deg"]))
-	p.flank_release_mult = float(b["flank_release_mult"])
-	p.cover_reload_score = float(b["cover_reload_score"])
-	p.cover_hp_score = float(b["cover_hp_score"])
-	p.cover_search_m = float(b["cover_search_m"])
-	p.cover_commit_ticks = roundi(float(b["cover_commit_s"]) * hz)
-	p.cover_gap_m = float(b["cover_gap_m"])
-	p.cover_min_extent_mult = float(b["cover_min_extent_mult"])
-	p.retreat_safe_m = float(b["retreat_safe_m"])
-	p.retreat_memory_ticks = roundi(float(b["retreat_memory_s"]) * hz)
-	p.retreat_step_m = float(b["retreat_step_m"])
-	p.finish_hp_frac = float(b["finish_hp_frac"])
-	p.search_reach_m = float(b["search_reach_m"])
-	p.arrive_m = float(b["arrive_m"])
-	p.reverse_arc_rad = deg_to_rad(float(b["reverse_arc_deg"]))
-	p.waypoint_reach_m = float(b["waypoint_reach_m"])
-	p.steer_gain = float(b["steer_gain"])
-	p.probe_len_m = float(b["probe_len_m"])
-	p.probe_angle_rad = deg_to_rad(float(b["probe_angle_deg"]))
-	p.probe_margin_m = float(b["probe_margin_m"])
-	p.path_clearance_m = float(b["path_clearance_m"])
-	p.path_check_m = float(b["path_check_m"])
-	p.bounds_inset_m = float(b["bounds_inset_m"])
-	p.stuck_window_ticks = maxi(1, int(b["stuck_window_ticks"]))
-	p.stuck_move_m = float(b["stuck_move_m"])
-	p.unstick_ticks = maxi(1, int(b["unstick_ticks"]))
-	# stop_to_fire_s is kept in seconds (compared with reload_left_s), the others are ticks / metres / radians
-	p.valid = true
+	p.think_interval_ticks = maxi(1, int(p._num(lv, "think_interval_ticks", where)))
+	p.reaction_ticks = maxi(0, int(p._num(lv, "reaction_ticks", where)))
+	p.aim_error_rad = deg_to_rad(p._num(lv, "aim_error_deg", where))
+	p.lead_accuracy = p._num(lv, "lead_accuracy", where)
+	p.angling_skill = p._num(lv, "angling_skill", where)
+	p.max_angle_rad = deg_to_rad(p._num(lv, "max_angle_deg", where))
+	p.retreat_hp_frac = p._num(lv, "retreat_hp_frac", where)
+	p.engage_range_m = p._num(lv, "engage_range_m", where)
+	p.max_bloom_rad = deg_to_rad(p._num(lv, "max_bloom_deg", where))
+	p.bloom_patience_ticks = int(p._num(lv, "bloom_patience_ticks", where))
+	p.fire_tolerance = p._num(lv, "fire_tolerance", where)
+	p.flank_trigger_frac = p._num(lv, "flank_trigger_frac", where)
+	p.cover_hp_frac = p._num(lv, "cover_hp_frac", where)
+	p.cover_reload_min_s = p._num(lv, "cover_reload_min_s", where)
+	p.velocity_ema = p._num(b, "velocity_ema", "brain")
+	p.extrapolate_max_s = p._num(b, "extrapolate_max_s", "brain")
+	p.aim_error_hold_ticks = maxi(1, int(p._num(b, "aim_error_hold_ticks", "brain")))
+	p.angle_samples = maxi(1, int(p._num(b, "angle_samples", "brain")))
+	p.angle_recompute_ticks = maxi(1, int(p._num(b, "angle_recompute_ticks", "brain")))
+	p.angle_min_gain_frac = p._num(b, "angle_min_gain_frac", "brain")
+	p.aim_retarget_gain_frac = p._num(b, "aim_retarget_gain_frac", "brain")
+	p.hull_aim_offset_frac = p._num(b, "hull_aim_offset_frac", "brain")
+	p.min_fire_dmg_frac = p._num(b, "min_fire_dmg_frac", "brain")
+	p.fire_range_frac = p._num(b, "fire_range_frac", "brain")
+	p.fire_tol_min_rad = deg_to_rad(p._num(b, "fire_tol_min_deg", "brain"))
+	p.fire_tol_max_rad = deg_to_rad(p._num(b, "fire_tol_max_deg", "brain"))
+	p.stop_to_fire_s = p._num(b, "stop_to_fire_s", "brain")
+	p.approach_stop_frac = p._num(b, "approach_stop_frac", "brain")
+	p.behaviour_hysteresis = p._num(b, "behaviour_hysteresis", "brain")
+	p.flank_score = p._num(b, "flank_score", "brain")
+	p.flank_radius_m = p._num(b, "flank_radius_m", "brain")
+	p.flank_angle_rad = deg_to_rad(p._num(b, "flank_angle_deg", "brain"))
+	p.flank_release_mult = p._num(b, "flank_release_mult", "brain")
+	p.cover_reload_score = p._num(b, "cover_reload_score", "brain")
+	p.cover_hp_score = p._num(b, "cover_hp_score", "brain")
+	p.cover_search_m = p._num(b, "cover_search_m", "brain")
+	p.cover_commit_ticks = roundi(p._num(b, "cover_commit_s", "brain") * hz)
+	p.cover_gap_m = p._num(b, "cover_gap_m", "brain")
+	p.cover_min_extent_mult = p._num(b, "cover_min_extent_mult", "brain")
+	p.retreat_safe_m = p._num(b, "retreat_safe_m", "brain")
+	p.retreat_memory_ticks = roundi(p._num(b, "retreat_memory_s", "brain") * hz)
+	p.retreat_step_m = p._num(b, "retreat_step_m", "brain")
+	p.finish_hp_frac = p._num(b, "finish_hp_frac", "brain")
+	p.search_reach_m = p._num(b, "search_reach_m", "brain")
+	p.arrive_m = p._num(b, "arrive_m", "brain")
+	p.reverse_arc_rad = deg_to_rad(p._num(b, "reverse_arc_deg", "brain"))
+	p.waypoint_reach_m = p._num(b, "waypoint_reach_m", "brain")
+	p.steer_gain = p._num(b, "steer_gain", "brain")
+	p.probe_len_m = p._num(b, "probe_len_m", "brain")
+	p.probe_angle_rad = deg_to_rad(p._num(b, "probe_angle_deg", "brain"))
+	p.probe_margin_m = p._num(b, "probe_margin_m", "brain")
+	p.path_clearance_m = p._num(b, "path_clearance_m", "brain")
+	p.path_check_m = p._num(b, "path_check_m", "brain")
+	p.bounds_inset_m = p._num(b, "bounds_inset_m", "brain")
+	p.stuck_window_ticks = maxi(1, int(p._num(b, "stuck_window_ticks", "brain")))
+	p.stuck_move_m = p._num(b, "stuck_move_m", "brain")
+	p.unstick_ticks = maxi(1, int(p._num(b, "unstick_ticks", "brain")))
+	p.cover_cache_ticks = maxi(1, int(p._num(b, "cover_cache_ticks", "brain")))
+	p.cover_cache_m = p._num(b, "cover_cache_m", "brain")
+	p.idle_aim_m = p._num(b, "idle_aim_m", "brain")
+	p.cover_min_thickness_m = p._num(b, "cover_min_thickness_m", "brain")
+	p.cover_anchor_lerp = p._num(b, "cover_anchor_lerp", "brain")
+	p.cover_trigger_range_mult = p._num(b, "cover_trigger_range_mult", "brain")
+	p.cover_arrive_mult = p._num(b, "cover_arrive_mult", "brain")
+	p.search_grid_div = maxf(p._num(b, "search_grid_div", "brain"), 1.0e-3)
+	p.angle_switch_gain_frac = p._num(b, "angle_switch_gain_frac", "brain")
+	p.whisker_min_throttle = p._num(b, "whisker_min_throttle", "brain")
+	p.brake_margin_mult = p._num(b, "brake_margin_mult", "brain")
+	p.probe_speed_s = p._num(b, "probe_speed_s", "brain")
+	p.probe_push_gain = p._num(b, "probe_push_gain", "brain")
+	p.probe_slow_gain = p._num(b, "probe_slow_gain", "brain")
+	p.probe_slow_min = p._num(b, "probe_slow_min", "brain")
+	p.align_full_rad = deg_to_rad(p._num(b, "align_full_deg", "brain"))
+	p.align_zero_rad = deg_to_rad(p._num(b, "align_zero_deg", "brain"))
+	p.stuck_driven_throttle = p._num(b, "stuck_driven_throttle", "brain")
+	p.stuck_driven_frac = p._num(b, "stuck_driven_frac", "brain")
+	p.valid = p.errors.is_empty()
 	return p
+
+
+
+## `d[key]` as a float; a missing or non-numeric key adds an error naming [param scope] and returns 0.
+func _num(d: Dictionary, key: String, scope: String) -> float:
+	var v: Variant = d.get(key)
+	if v is float or v is int:
+		return float(v)
+	errors.append("ai/difficulty.json: %s.%s is missing or not a number" % [scope, key])
+	return 0.0

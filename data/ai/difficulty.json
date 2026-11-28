@@ -45,7 +45,26 @@
     "bounds_inset_m": 4,
     "stuck_window_ticks": 45,
     "stuck_move_m": 1.5,
-    "unstick_ticks": 30
+    "unstick_ticks": 30,
+    "cover_cache_ticks": 20,
+    "cover_cache_m": 4.0,
+    "idle_aim_m": 60,
+    "cover_min_thickness_m": 0.6,
+    "cover_anchor_lerp": 0.6,
+    "cover_trigger_range_mult": 1.5,
+    "cover_arrive_mult": 2.0,
+    "search_grid_div": 6.0,
+    "angle_switch_gain_frac": 0.005,
+    "whisker_min_throttle": 0.3,
+    "brake_margin_mult": 1.3,
+    "probe_speed_s": 0.5,
+    "probe_push_gain": 1.5,
+    "probe_slow_gain": 1.5,
+    "probe_slow_min": 0.25,
+    "align_full_deg": 36.87,
+    "align_zero_deg": 78.46,
+    "stuck_driven_throttle": 0.5,
+    "stuck_driven_frac": 0.8
   },
   "levels": {
     "easy": {
@@ -76,9 +95,9 @@
       "max_bloom_deg": 1.2,
       "bloom_patience_ticks": 15,
       "fire_tolerance": 0.8,
-      "flank_trigger_frac": 0.3,
+      "flank_trigger_frac": 0.45,
       "cover_hp_frac": 0.5,
-      "cover_reload_min_s": 2.0
+      "cover_reload_min_s": 3.0
     },
     "hard": {
       "think_interval_ticks": 3,
@@ -92,9 +111,9 @@
       "max_bloom_deg": 0.7,
       "bloom_patience_ticks": 25,
       "fire_tolerance": 0.7,
-      "flank_trigger_frac": 0.35,
+      "flank_trigger_frac": 0.5,
       "cover_hp_frac": 0.6,
-      "cover_reload_min_s": 1.5
+      "cover_reload_min_s": 2.5
     }
   }
 }

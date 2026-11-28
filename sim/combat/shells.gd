@@ -239,7 +239,7 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 	events.append(SimEvent.new(state.tick, &"shell_hit", {
 		"shell": shell.id, "owner": shell.owner, "target": target.id, "part": part, "face": fh["face"],
 		"impact_deg": rad_to_deg(fh["h"]), "theta_deg": rad_to_deg(res["theta"]),
-		"effective_mm": res["effective_mm"], "pen": pen, "r": res["r"],
+		"effective_mm": res["effective_mm"], "pen": pen, "distance": r["distance"], "r": res["r"],
 		"result": res["result"], "damage": damage, "hp": target.hp, "point": SimEvent.vec(fh["point"]),
 	}))
 	if not was_alive or target.hp > 0:

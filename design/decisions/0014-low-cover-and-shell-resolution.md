@@ -24,3 +24,13 @@ on shell id order (a lower id kills first, the next shell hits a fresh wreck).
 ## Consequences
 - One more tunable number (`shells.low_cover_m`); David judges hull-down feel when he plays the duel arena.
 - Mutual and multi-tank kills are order-independent; needed for waves and call-ins later.
+
+## Amendment (2026-11-29, orchestrator duel-bot)
+Hull vs turret was decided per tick segment: a segment that ended between the hull front and the turret face (a 200
+m/s shell moves 6.7 m per tick) counted as a hull hit although the flight line continues into the turret, so ~a quarter
+of frontal shots (all of them against a stationary target, where the phase repeats) depended on the tick phase. Now,
+when a segment enters a hull box, the turret box is also tested along the continued flight line (one hull diagonal,
+clamped to the remaining max range); a crossing makes it a turret hit, never low-cover blocked. Ordering among
+targets still uses the hull entry. This is the rule the spec intended ("shells fly flat at muzzle height").
+Consequence: frontal shots that cross the turret width are turret hits, so hull angling rarely matters in the
+duel (see [first duel batch](../reviews/2026-11-28_first_duel_batch/README.md)); open for the architect.

@@ -43,8 +43,9 @@ Per tank data (`data/tanks/*.json`, `mobility`): `max_fwd_mps`, `max_rev_mps`, `
   hit wins. Max range from data; then it disappears (HE bursts).
 - Height rule: shells fly flat at muzzle height. `low` obstacles block hull shots but not turret shots; `high` block
   all. A low obstacle only shields hulls within `shells.low_cover_m` behind it ([ADR 0014](../decisions/0014-low-cover-and-shell-resolution.md)).
-- **Hull or turret**: if the 2D segment crosses the target's turret OBB, the turret is hit (turret armour, turret
-  facing); otherwise the hull. A low wall in front of a tank therefore makes it hull-down: only the turret can be hit.
+- **Hull or turret**: if the shell's flight line crosses the target's turret OBB, the turret is hit (turret armour,
+  turret facing); otherwise the hull. Decided along the line from the hull entry, not per tick segment, so the result
+  does not depend on the tick phase ([ADR 0014](../decisions/0014-low-cover-and-shell-resolution.md), amendment). A low wall in front of a tank therefore makes it hull-down: only the turret can be hit.
 - Own shells never hit the firing tank.
 
 ## Face and angle (sim/combat/armour.gd)

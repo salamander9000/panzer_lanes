@@ -639,6 +639,25 @@ const _AI_BRAIN: Dictionary = {
 	"stuck_window_ticks": "int+",
 	"stuck_move_m": "pos",
 	"unstick_ticks": "int+",
+	"cover_cache_ticks": "int+",
+	"cover_cache_m": "pos",
+	"idle_aim_m": "pos",
+	"cover_min_thickness_m": "nonneg",
+	"cover_anchor_lerp": "frac",
+	"cover_trigger_range_mult": "pos",
+	"cover_arrive_mult": "pos",
+	"search_grid_div": "pos",
+	"angle_switch_gain_frac": "nonneg",
+	"whisker_min_throttle": "frac",
+	"brake_margin_mult": "pos",
+	"probe_speed_s": "nonneg",
+	"probe_push_gain": "nonneg",
+	"probe_slow_gain": "pos",
+	"probe_slow_min": "frac",
+	"align_full_deg": "nonneg",
+	"align_zero_deg": "pos",
+	"stuck_driven_throttle": "frac",
+	"stuck_driven_frac": "frac",
 }
 
 const _AI_DIFFICULTY_SCHEMA: Dictionary = {
@@ -949,6 +968,9 @@ func _check_ai_difficulty(d: Dictionary, rel: String) -> void:
 		if _is_num(b.get("fire_tol_min_deg")) and _is_num(b.get("fire_tol_max_deg")) \
 				and float(b["fire_tol_min_deg"]) > float(b["fire_tol_max_deg"]):
 			_err(rel, "brain.fire_tol_min_deg", "must not be above brain.fire_tol_max_deg")
+		if _is_num(b.get("align_full_deg")) and _is_num(b.get("align_zero_deg")) \
+				and (float(b["align_full_deg"]) >= float(b["align_zero_deg"]) or float(b["align_zero_deg"]) >= 90.0):
+			_err(rel, "brain.align_full_deg", "must be below brain.align_zero_deg, which must be below 90")
 	var levels: Variant = d.get("levels")
 	if levels is Dictionary:
 		for level: String in levels:

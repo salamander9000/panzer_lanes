@@ -583,3 +583,7 @@ func test_ai_difficulty_cross_checks() -> void:
 	_assert_error(errors, ["ai/difficulty.json: brain.fire_tol_min_deg: must not be above brain.fire_tol_max_deg"])
 	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["levels"]["hard"]["max_angle_deg"] = 85)
 	_assert_error(errors, ["ai/difficulty.json: levels.hard.max_angle_deg: must be below 80"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["align_full_deg"] = 80)
+	_assert_error(errors, ["ai/difficulty.json: brain.align_full_deg: must be below brain.align_zero_deg, which must be below 90"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"].erase("idle_aim_m"))
+	_assert_error(errors, ["ai/difficulty.json: brain.idle_aim_m: missing required key"])
