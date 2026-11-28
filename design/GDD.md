@@ -33,6 +33,8 @@ progression.
 | 11 | Player vs AI first, AI-vs-AI batches for balance, LAN later (host-authoritative), 2-4 per side | [0011](decisions/0011-vs-ai-first-lan-later.md) |
 | 12 | Match length target ~40 min (prototype 15-20) | [0012](decisions/0012-match-length.md) |
 | 13 | Lean process: worktree per task, verification levels, public repo licence rules | [0013](decisions/0013-lean-process-public-repo.md) |
+| 14 | Low walls cover hulls close behind them; shells of one tick resolve together | [0014](decisions/0014-low-cover-and-shell-resolution.md) |
+| 15 | The hull is the main target (per-shell hit height); cross-tier duels not tuned before Phase 2 | [0015](decisions/0015-hull-is-the-main-target.md) |
 
 ## The player's tank
 

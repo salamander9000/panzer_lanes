@@ -60,6 +60,10 @@ time, snowball (gold lead at 10 min -> win %), call-in use and damage.
 
 - Head-on duel between same-tier mediums: 40-60 % either way, TTK 15-40 s.
 - Same-tier medium flanking a heavy from the side: the medium wins clearly more often than head-on.
+- Cross-tier 1v1 duels (e.g. M4 vs Tiger) are **not tuned** until Phase 2-3 progression (tier-ups, modules, gun
+  upgrades), David 2026-11-29 ([ADR 0015](../decisions/0015-hull-is-the-main-target.md)). Batches still report them.
+- Angling matters: hull hits are the majority of hits between good bots, and the mean impact angle on front hits rises
+  with bot angling skill.
 - Ricochets 10-25 % of hits between good bots; chip hits rare (< 15 %).
 - Mirror matches: side win rate 45-55 %; sides matches: 40-60 %.
 

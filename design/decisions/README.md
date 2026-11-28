@@ -43,3 +43,4 @@ game is; the ADRs say *why* and who decided.
 | [0012](0012-match-length.md) | Match length target ~40 min | Accepted | David |
 | [0013](0013-lean-process-public-repo.md) | Lean process: worktree per task, verification levels; public repo licence rules | Accepted | architect |
 | [0014](0014-low-cover-and-shell-resolution.md) | Low cover depth (`shells.low_cover_m`) for hull-down; same-tick shell resolution | Accepted | orchestrator |
+| [0015](0015-hull-is-the-main-target.md) | The hull is the main target: per-shell hit height, vertical spread, aim at the turret when hull-down | Accepted | David + architect |
