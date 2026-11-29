@@ -271,3 +271,29 @@ Details and numbers: [tank_combat as built 2.2](tank_combat.md#ballistics-heat-o
   `segment_times`, `entry_below` are the new building blocks.
 - **Events** gain: `shot_fired.elevation_deg / reachable / clamped`; `shell_hit.face` may be `roof`, `.ammo`, `.over_obstacle`;
   `shell_expired.reason` gains `ground`, `.over_obstacle`; `hit_height` is the shell's height at the hit / end / aimed distance.
+
+### Abilities, statuses, crew state (2.4 part 1)
+
+Rules and numbers: [crew_abilities as built](crew_abilities.md#as-built).
+
+- **`TankCommand`** gets `ability: String` (`""`, `"Q"`, `"E"`; handled once per command), `ability_target: Vector2`
+  (unused by the first set) and `crew_pick: String` (a skill of the open offer). **`MatchSetup`**: `abilities_enabled` (default true; false ->
+  every use refused `disabled`), `crew_xp` (default false), `set_seat_crew(index, level, ranks)`; `Match.check_setup` validates
+  the seat crew.
+- **State** (all hashed, dictionaries with sorted keys): `TankState.statuses: Array[StatusState]` (sorted by id),
+  `cooldowns`, `immune_until`, `heal_accum`, `heal_report_*`, `last_combat_tick`, `crew: CrewState`; `TankState.mods` (derived
+  `AbilityMods`, not hashed); `MatchState.smokes: Array[SmokeArea]`, `next_smoke_id`, `abilities_enabled`, `crew_xp`;
+  `MatchState.ability_rules` (typed `abilities.json`, not hashed); `ShellState.prep`. `TankDef`: `role`, `ability_q`,
+  `ability_e`, and the crew results `crew_moving_disp_mult`, `crew_recovery_mult`, `regen_frac_s`, `prep_add_s`; `CrewState.damagers`
+  (assist record); `MatchState.crew_rules` (typed `crew.json`, not hashed).
+- **Events** (new): `ability_used {tank, slot, ability, target}`, `ability_refused {tank, slot, ability, reason}`,
+  `status_applied {tank, status, source, end_tick}`, `status_ended {tank, status, reason}`, `status_phase {tank, status, phase,
+  end_tick}`, `status_resisted {tank, status, reason}`, `smoke_spawned {id, owner, pos, radius_m, form_tick, end_tick}`,
+  `smoke_ended {id}`, `tank_healed {tank, amount, hp, source}`; `shot_fired` gains `prep`. Crew (part 2): `crew_xp {tank, amount,
+  reason, xp, level}`, `crew_level_up {tank, level, offers}`, `crew_skill_picked {tank, skill, rank, timeout}`, `crew_pick_refused
+  {tank, skill, reason}`.
+- **`Vision`** gains `visible_enemies_for(state, viewer_id)` (the team union; a blinded viewer only sees enemies within the blind
+  range; a dead viewer gets the union), `own_range`, `sight_range`, `smoke_blocked`, `line_clear`; `can_see`, `team_visible_enemies`
+  and `team_sees_point` honour observe, blinded, ambush and smoke. The view and the bots read `visible_enemies_for`.
+- **`Match.step` order** now: 1 commands, **1b ability requests, crew picks + mods**, 2 movement, 3 collision, 4 turret, 5 reload / fire,
+  6 shells (damage / kill XP), **6b statuses (breaks, healing, expiry, smoke) + crew step (levels, offers, pick timeouts)**, 7 wrecks, 8 tick (see the doc comment of `Match.step`).

@@ -16,6 +16,13 @@ var fire: bool = false
 var use_item: int = -1
 ## Target for call-ins / mines (Phase 3, ignored now).
 var item_target: Vector2 = Vector2.ZERO
+## Ability to use this tick: `""` = none, `"Q"` (role ability) or `"E"` (tank ability). Handled once per command; refusals
+## cost nothing and send `ability_refused` ([Abilities]).
+var ability: String = ""
+## World point for abilities that take one (unused by the first set; kept for smoke shell / recovery assist).
+var ability_target: Vector2 = Vector2.ZERO
+## Crew skill id picked from the tank's open level-up offer (`""` = none).
+var crew_pick: String = ""
 
 
 ## Shorthand for tests and bots.

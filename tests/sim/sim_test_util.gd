@@ -12,6 +12,7 @@ extends RefCounted
 ## when the live levels in `data/ai/` are retuned; keep the fixture in step with the schema, not with the tuning).
 
 const FIXTURE_RULES := "res://tests/fixtures/data_valid/rules/"
+const FIXTURE_ROOT := "res://tests/fixtures/data_valid/"
 
 static var _dirs: Array[String] = []
 static var _counter: int = 0
@@ -67,7 +68,9 @@ static func base_map() -> Dictionary:
 
 
 ## Builds the data dir. `opts` keys (all optional, Callables take the dictionary and change it):
-## `tank_mut` (Callable(id: String, d: Dictionary)), `gun_mut`, `map_mut`, `sim_mut`, `armour_mut`, `ai_mut`.
+## `tank_mut` (Callable(id: String, d: Dictionary)), `gun_mut`, `map_mut`, `sim_mut`, `armour_mut`, `ai_mut`,
+## `abilities_mut` / `crew_mut` (the fixture copies of `abilities.json` / `crew.json`, [constant FIXTURE_ROOT]). `ai/abilities.json` and
+## `ai/builds.json` are the fixture copies too.
 static func new_db(opts: Dictionary = {}) -> DataDB:
 	_counter += 1
 	var dir := "user://pl_sim_test_%d" % _counter
@@ -92,6 +95,9 @@ static func new_db(opts: Dictionary = {}) -> DataDB:
 		(opts["armour_mut"] as Callable).call(armour)
 	if opts.has("ai_mut"):
 		(opts["ai_mut"] as Callable).call(ai)
+	var abilities := _read(FIXTURE_ROOT + "abilities.json")
+	if opts.has("abilities_mut"):
+		(opts["abilities_mut"] as Callable).call(abilities)
 	if opts.has("gun_mut"):
 		(opts["gun_mut"] as Callable).call(gun)
 	if opts.has("map_mut"):
@@ -102,6 +108,13 @@ static func new_db(opts: Dictionary = {}) -> DataDB:
 	_write(dir + "/rules/sim.json", sim)
 	_write(dir + "/rules/armour.json", armour)
 	_write(dir + "/ai/difficulty.json", ai)
+	_write(dir + "/abilities.json", abilities)
+	var crew := _read(FIXTURE_ROOT + "crew.json")
+	if opts.has("crew_mut"):
+		(opts["crew_mut"] as Callable).call(crew)
+	_write(dir + "/crew.json", crew)
+	_write(dir + "/ai/abilities.json", _read(FIXTURE_ROOT + "ai/abilities.json"))
+	_write(dir + "/ai/builds.json", _read(FIXTURE_ROOT + "ai/builds.json"))
 	_write(dir + "/guns/g_test.json", gun)
 	_write(dir + "/maps/m_test.json", map)
 	for id: String in tanks:

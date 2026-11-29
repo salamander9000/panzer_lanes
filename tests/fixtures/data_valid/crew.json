@@ -1,0 +1,23 @@
+{
+  "id": "crew",
+  "source": "estimated",
+  "note": "Roadmap 2.4 first guesses (design/proposals/abilities_upgrades.md section 5, spec design/specs/crew_abilities.md). Rank arrays are the TOTAL at that rank (not compounding), all the same length (max rank). xp_to_next[i] = XP needed from level i+1 to i+2. Skills with implemented false are never offered and can't be set (Phase 4).",
+  "max_level": 10,
+  "xp_to_next": [100, 150, 200, 250, 300, 350, 400, 450, 500],
+  "xp": {"damage_per_100": 10, "kill": 50, "assist": 25, "assist_window_s": 10, "wave_kill": 5, "depot_capture": 40},
+  "offer_count": 3,
+  "pick_timeout_s": 12,
+  "field_repairs_delay_s": 8,
+  "skills": {
+    "fast_loader": {"member": "loader", "name": "Fast Loader", "ranks": {"reload_mult": [0.96, 0.92, 0.88]}},
+    "drill": {"member": "loader", "name": "Drill", "ranks": {"prep_add_s": [1, 2, 3]}, "abilities": ["quick_lay", "precision_shot"]},
+    "steady_aim": {"member": "gunner", "name": "Steady Aim", "ranks": {"base_disp_mult": [0.95, 0.90, 0.85]}},
+    "snap_lay": {"member": "gunner", "name": "Snap Lay", "ranks": {"recovery_mult": [0.92, 0.84, 0.76]}},
+    "smooth_driving": {"member": "driver", "name": "Smooth Driving", "ranks": {"moving_disp_mult": [0.95, 0.90, 0.85]}},
+    "mobility": {"member": "driver", "name": "Mobility", "ranks": {"speed_mult": [1.02, 1.04, 1.06], "turn_mult": [1.03, 1.06, 1.09]}},
+    "eagle_eye": {"member": "commander", "name": "Eagle Eye", "ranks": {"sight_add_m": [4, 8, 12]}},
+    "field_repairs": {"member": "commander", "name": "Field Repairs", "ranks": {"regen_frac_s": [0.0015, 0.003, 0.0045]}},
+    "relay": {"member": "radio", "name": "Relay", "implemented": false, "ranks": {"request_delay_add_s": [-0.2, -0.4, -0.6]}},
+    "signal_discipline": {"member": "radio", "name": "Signal Discipline", "implemented": false, "ranks": {"silence_cap_mult": [0.9, 0.8, 0.7]}}
+  }
+}

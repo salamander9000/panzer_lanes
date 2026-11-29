@@ -13,6 +13,10 @@ var seats: Array[Dictionary] = []
 ## `reverse_steer_inverted_default`), 0 = never inverted, 1 = always inverted. Part of the setup, so the same setup
 ## gives the same match. Used by the duel pause menu (Phase 1 tests both settings).
 var reverse_steer_inverted_override: int = -1
+## False: every ability use is refused `disabled` (the duel sandbox switch, roadmap 2.4).
+var abilities_enabled: bool = true
+## True: crews earn XP from combat and level up (matches); false: levels only change through [method set_seat_crew].
+var crew_xp: bool = false
 
 
 ## Adds a seat; its tank id in the match is the number of seats added before it. [param loadout] = `{configuration?, gun?,
@@ -27,3 +31,10 @@ func add_seat(team: int, tank_id: String, loadout: Dictionary = {}) -> void:
 ## Scales the penetration of seat [param index]'s gun by [param mult] (a balance-batch knob, `--pen-mult-b`; 1 = data).
 func set_seat_pen_mult(index: int, mult: float) -> void:
 	seats[index]["pen_mult"] = mult
+
+
+## Sets the crew of seat [param index] directly (sandbox): [param level] 1..max level and [param ranks] skill id -> rank.
+## [method Match.check_setup] validates them (known implemented skills, rank 1..max, ranks spent <= level - 1).
+func set_seat_crew(index: int, level: int, ranks: Dictionary = {}) -> void:
+	seats[index]["crew_level"] = level
+	seats[index]["crew_ranks"] = ranks.duplicate()

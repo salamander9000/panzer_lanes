@@ -1,0 +1,23 @@
+{
+  "id": "abilities",
+  "source": "estimated",
+  "note": "When the bots use an ability (roadmap 2.4, first guesses). Each rule: 'when' = a condition of the small enum in data/README.md (ai/abilities.json) plus that condition's parameters. The bot sends the ability when it is ready (unlocked, off cooldown, not active) and the condition holds. Abilities without a rule are never used by bots. Smoke uses `retreating` (break off a losing exchange), not `taking_fire`, which would pop the cloud at first sight and blind the bot itself.",
+  "rules": {
+    "sprint": {"when": "retreating", "hp_frac": 0.5},
+    "smoke_screen": {"when": "retreating", "hp_frac": 0.4},
+    "brace": {"when": "taking_fire", "recent_s": 1.5},
+    "ambush": {"when": "holding_still"},
+    "repair_aura": {"when": "allies_hurt", "missing_frac": 0.25},
+    "observe": {"when": "watching"},
+    "stabilizer": {"when": "moving_shot", "reload_left_s": 0.5},
+    "moving_fire": {"when": "moving_shot", "reload_left_s": 0.5},
+    "quick_lay": {"when": "after_turn", "turn_deg": 45, "window_s": 1.5, "reload_left_s": 1.0},
+    "vision_port_shot": {"when": "front_shot", "reload_left_s": 0.5, "front_arc_deg": 40},
+    "precision_shot": {"when": "shot_ready", "reload_left_s": 0.5},
+    "hvap": {"when": "shot_ready", "reload_left_s": 0.5},
+    "demolition_shot": {"when": "never"},
+    "smoke_dischargers": {"when": "retreating", "hp_frac": 0.4},
+    "fighting_withdrawal": {"when": "retreating", "hp_frac": 0.5},
+    "steady_advance": {"when": "moving_shot", "reload_left_s": 0.5}
+  }
+}

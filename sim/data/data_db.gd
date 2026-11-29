@@ -964,6 +964,8 @@ var _rosters: Dictionary = {}   # side -> roster
 var _maps: Dictionary = {}
 var _ai: Dictionary = {}
 var _view: Dictionary = {}
+var _abilities: Dictionary = {}   # abilities.json (roadmap 2.4)
+var _crew: Dictionary = {}   # crew.json
 
 
 ## Loads and validates everything under [param path] (e.g. "res://data"): `rules/*.json`, `tanks/<side>/*.json`,
@@ -985,6 +987,7 @@ func load_dir(path: String) -> PackedStringArray:
 	_load_maps(root)
 	_load_ai(root)
 	_load_view(root)
+	_load_ability_files(root)
 	_check_references()
 	return _errors
 
@@ -1037,6 +1040,24 @@ func rules(name: String) -> Dictionary:
 ## AI data file `ai/<name>.json` (read-only; only id/source are checked here), or an empty dictionary.
 func ai(name: String) -> Dictionary:
 	return _ai.get(name, {})
+
+
+## `abilities.json` (read-only; roles' Q abilities, the ability table, statuses), or an empty dictionary. See [AbilityRules].
+func abilities() -> Dictionary:
+	return _abilities
+
+
+## `crew.json` (read-only; levels, XP, skills), or an empty dictionary.
+func crew() -> Dictionary:
+	return _crew
+
+
+func has_abilities() -> bool:
+	return not _abilities.is_empty()
+
+
+func has_crew() -> bool:
+	return not _crew.is_empty()
 
 
 ## View data file `view/<name>.json` (read-only; "camera", "controls", "hud", "effects", "audio", "world", "duel"),
@@ -1137,6 +1158,8 @@ func _clear() -> void:
 	_maps = {}
 	_ai = {}
 	_view = {}
+	_abilities = {}
+	_crew = {}
 
 
 func _load_rules(root: String) -> void:
@@ -1428,6 +1451,7 @@ func _check_references() -> void:
 	_check_upgrade_references()
 	_check_configuration_references()
 	_check_view_references()
+	_check_ability_references()
 
 
 ## Cross references of `view/duel.json` (defaults exist) and `view/audio.json` (caliber map points at real cues).
@@ -2309,3 +2333,266 @@ func _freeze_value(v: Variant) -> void:
 		for item: Variant in v:
 			_freeze_value(item)
 		(v as Array).make_read_only()
+
+
+# --- abilities and crew (roadmap 2.4): kept together so the checks stay apart from the older schemas ---------------
+
+const ABILITY_EFFECTS: Array[String] = ["buff", "smoke", "ambush", "aura", "prepared_shot", "smoke_shell",
+		"construction", "recovery_assist", "secondary_gun"]
+## Params of the abilities the sim implements (the code knows these ids): required keys with their schema type.
+## Optional keys: `offset_m` (smoke), `needs_stationary`, `needs_los`, `no_fire`, `on_front_hit`, `ammo`, `charges`.
+const _ABILITY_PARAMS: Dictionary = {
+	"sprint": {"duration_s": "pos", "fwd_rev_speed_mult": "pos", "accel_mult": "pos", "no_fire?": "bool"},
+	"smoke_screen": {"radius_m": "pos", "form_s": "nonneg", "duration_s": "pos", "offset_m?": "float"},
+	"brace": {"duration_s": "pos", "partial_damage_mult": "frac"},
+	"ambush": {"arm_s": "nonneg", "duration_s": "pos", "first_shot_disp_mult": "pos", "needs_stationary?": "bool"},
+	"repair_aura": {"duration_s": "pos", "radius_m": "pos", "heal_frac_s": "pos", "needs_los?": "bool"},
+	"observe": {"duration_s": "pos", "sight_add_m": "pos", "needs_stationary?": "bool"},
+	"stabilizer": {"duration_s": "pos", "moving_disp_mult": "frac", "recovery_mult": "pos"},
+	"moving_fire": {"duration_s": "pos", "moving_disp_mult": "frac", "recovery_mult": "pos"},
+	"quick_lay": {"duration_s": "pos", "recovery_mult": "pos"},
+	"vision_port_shot": {"window_s": "pos", "disp_mult": "pos", "on_front_hit": "enum:blinded"},
+	"precision_shot": {"window_s": "pos", "disp_mult": "pos"},
+	"hvap": {"window_s": "pos", "charges": "int+", "ammo": "str"},
+	"demolition_shot": {"window_s": "pos", "emplacement_damage_mult": "pos"},
+	"smoke_dischargers": {"radius_m": "pos", "form_s": "nonneg", "duration_s": "pos", "offset_m?": "float"},
+	"fighting_withdrawal": {"duration_s": "pos", "rev_speed_mult": "pos", "rev_accel_mult": "pos"},
+	"steady_advance": {"duration_s": "pos", "moving_disp_mult": "frac", "max_speed_frac": "frac"},
+}
+const _ABILITIES_SCHEMA: Dictionary = {
+	"role_q": "obj",
+	"legacy_ids": "obj",
+	"unlock_level": {"Q": "int+", "E": "int+"},
+	"stationary": {"max_speed_mps": "nonneg", "max_turn_dps": "nonneg"},
+	"recovery_mult_floor": "frac",
+	"abilities": "obj",
+	"statuses": {
+		"blinded": {"duration_s": "pos", "blind_sight_m": "pos", "immunity_s": "nonneg"},
+		"ambushed": {"sight_cap_m": "pos"},
+		"smoke": {"inside_sight_m": "nonneg"},
+	},
+}
+const CREW_MEMBERS: Array[String] = ["loader", "gunner", "driver", "commander", "radio"]
+## Stat keys a crew skill's `ranks` may use (the composing code knows them).
+const CREW_RANK_KEYS: Array[String] = ["reload_mult", "prep_add_s", "base_disp_mult", "recovery_mult",
+		"moving_disp_mult", "speed_mult", "turn_mult", "sight_add_m", "regen_frac_s", "request_delay_add_s",
+		"silence_cap_mult"]
+const CREW_MAX_RANK: int = 3
+const _CREW_SCHEMA: Dictionary = {
+	"max_level": "int+",
+	"xp_to_next": "arr",
+	"xp": {"damage_per_100": "nonneg", "kill": "nonneg", "assist": "nonneg", "assist_window_s": "nonneg",
+			"wave_kill": "nonneg", "depot_capture": "nonneg"},
+	"offer_count": "int+",
+	"pick_timeout_s": "pos",
+	"field_repairs_delay_s": "nonneg",
+	"skills": "obj",
+}
+## Conditions of `ai/abilities.json` (the bots implement them) -> their numeric params (required).
+const AI_ABILITY_CONDITIONS: Dictionary = {
+	"retreating": {"hp_frac": "frac"},
+	"taking_fire": {"recent_s": "nonneg"},
+	"holding_still": {},
+	"allies_hurt": {"missing_frac": "frac"},
+	"after_turn": {"turn_deg": "nonneg", "window_s": "nonneg", "reload_left_s": "nonneg"},
+	"front_shot": {"reload_left_s": "nonneg", "front_arc_deg": "pos"},
+	"shot_ready": {"reload_left_s": "nonneg"},
+	"moving_shot": {"reload_left_s": "nonneg"},
+	"watching": {},
+	"never": {},
+}
+
+
+## Reads `abilities.json` and `crew.json` from the data root (both optional: data dirs without them are valid, the
+## sim then refuses every ability and has no crew skills).
+func _load_ability_files(root: String) -> void:
+	for name in ["abilities", "crew"]:
+		var rel: String = name + ".json"
+		if not FileAccess.file_exists("%s/%s" % [root, rel]):
+			continue
+		var d := _read_file(root, rel)
+		if d.is_empty():
+			continue
+		_check_header(d, rel, name)
+		if name == "abilities":
+			_check_obj(d, _ABILITIES_SCHEMA, rel, "")
+			_check_abilities_file(d, rel)
+			_abilities = _freeze(d)
+		else:
+			_check_obj(d, _CREW_SCHEMA, rel, "")
+			_check_crew_file(d, rel)
+			_crew = _freeze(d)
+
+
+## The ability table of `abilities.json`: every entry's keys, its params for implemented ids, lock groups, and the
+## references inside the file (role Q ids, legacy ids).
+func _check_abilities_file(d: Dictionary, rel: String) -> void:
+	var table: Variant = d.get("abilities")
+	if not (table is Dictionary):
+		return
+	var abilities: Dictionary = table
+	if abilities.is_empty():
+		_err(rel, "abilities", "needs at least one ability")
+	for id: String in abilities:
+		var path := "abilities." + id
+		var a: Variant = abilities[id]
+		if not (a is Dictionary):
+			_err(rel, path, "expected an object, got %s" % _describe(a))
+			continue
+		_check_obj(a, {"name": "str", "slot": "enum:Q|E", "effect": "enum:" + "|".join(ABILITY_EFFECTS),
+				"implemented": "bool", "cooldown_s": "pos", "lock_group?": "str", "params": "obj", "note?": "str"},
+				rel, path)
+		if a.get("implemented") is bool and a["implemented"]:
+			if not _ABILITY_PARAMS.has(id):
+				_err(rel, path, "marked implemented but the sim has no implementation for '%s'" % id)
+			elif a.get("params") is Dictionary:
+				var schema: Dictionary = _ABILITY_PARAMS[id]
+				_check_obj(a["params"], schema, rel, path + ".params")
+	var role_q: Variant = d.get("role_q")
+	if role_q is Dictionary:
+		for role: String in role_q:
+			if not ROSTER_ROLES.has(role):
+				_err(rel, "role_q." + role, "unknown role (one of %s)" % ", ".join(ROSTER_ROLES))
+			var aid: Variant = role_q[role]
+			if not (aid is String) or not abilities.has(aid):
+				_err(rel, "role_q." + role, "unknown ability id %s" % _describe(aid))
+			elif str((abilities[aid] as Dictionary).get("slot")) != "Q":
+				_err(rel, "role_q." + role, "ability '%s' is not a Q ability" % aid)
+		for role in ROSTER_ROLES:
+			if not (role_q as Dictionary).has(role):
+				_err(rel, "role_q." + role, "missing role")
+	var legacy: Variant = d.get("legacy_ids")
+	if legacy is Dictionary:
+		for old: String in legacy:
+			var aid: Variant = legacy[old]
+			if not (aid is String) or not abilities.has(aid):
+				_err(rel, "legacy_ids." + old, "unknown ability id %s" % _describe(aid))
+
+
+## `crew.json`: XP table length, skills (member, rank arrays of one length 1..3, known stat keys).
+func _check_crew_file(d: Dictionary, rel: String) -> void:
+	var max_level: Variant = d.get("max_level")
+	var xp: Variant = d.get("xp_to_next")
+	if xp is Array:
+		for i in (xp as Array).size():
+			_check_value(xp[i], "pos", rel, "xp_to_next[%d]" % i)
+		if _is_num(max_level) and (xp as Array).size() != int(max_level) - 1:
+			_err(rel, "xp_to_next", "needs max_level - 1 = %d entries, has %d" % [int(max_level) - 1, (xp as Array).size()])
+	var skills: Variant = d.get("skills")
+	if not (skills is Dictionary):
+		return
+	if (skills as Dictionary).is_empty():
+		_err(rel, "skills", "needs at least one skill")
+	for id: String in skills:
+		var path := "skills." + id
+		var s: Variant = skills[id]
+		if not (s is Dictionary):
+			_err(rel, path, "expected an object, got %s" % _describe(s))
+			continue
+		_check_obj(s, {"member": "enum:" + "|".join(CREW_MEMBERS), "name": "str", "implemented?": "bool",
+				"ranks": "obj", "abilities?": "strs"}, rel, path)
+		var ranks: Variant = s.get("ranks")
+		if ranks is Dictionary:
+			if (ranks as Dictionary).is_empty():
+				_err(rel, path + ".ranks", "needs at least one stat")
+			for key: String in ranks:
+				var kp := "%s.ranks.%s" % [path, key]
+				if not CREW_RANK_KEYS.has(key):
+					_err(rel, kp, "unknown stat (one of %s)" % ", ".join(CREW_RANK_KEYS))
+				var arr: Variant = ranks[key]
+				if not (arr is Array) or (arr as Array).size() < 1 or (arr as Array).size() > CREW_MAX_RANK:
+					_err(rel, kp, "expected an array of 1..%d numbers (the total at each rank), got %s" % [CREW_MAX_RANK, _describe(arr)])
+					continue
+				for i in (arr as Array).size():
+					_check_value(arr[i], "float", rel, "%s[%d]" % [kp, i])
+				var first: Variant = (ranks as Dictionary)[(ranks as Dictionary).keys()[0]]
+				if first is Array and (first as Array).size() != (arr as Array).size():
+					_err(rel, kp, "rank arrays of one skill must have the same length")
+
+
+## Cross references between abilities / crew / ai / tank data (only for the files that are loaded).
+func _check_ability_references() -> void:
+	var table: Dictionary = {}
+	if _abilities.get("abilities") is Dictionary:
+		table = _abilities["abilities"]
+	var legacy: Dictionary = _abilities.get("legacy_ids", {}) if _abilities.get("legacy_ids") is Dictionary else {}
+	if not table.is_empty():
+		for id: String in _tanks:
+			var explicit := TankConfigs.has_explicit(_tanks[id])
+			var configs: Array = TankConfigs.list(_tanks[id])
+			for i in configs.size():
+				var ab: Variant = (configs[i] as Dictionary).get("abilities")
+				if not (ab is Dictionary and (ab as Dictionary).get("E") is String):
+					continue
+				var e: String = ab["E"]
+				var mapped: String = str(legacy.get(e, e))
+				var path := "configurations[%d].abilities.E" % i if explicit else "abilities.E"
+				if not table.has(mapped):
+					_err(_tank_files[id], path, "unknown ability '%s' (not in abilities.json)" % e)
+				elif str((table[mapped] as Dictionary).get("slot")) != "E":
+					_err(_tank_files[id], path, "ability '%s' is not an E ability" % e)
+	var skills: Dictionary = {}
+	if _crew.get("skills") is Dictionary:
+		skills = _crew["skills"]
+	if not table.is_empty():
+		for sid: String in skills:
+			var s: Variant = skills[sid]
+			if s is Dictionary and (s as Dictionary).get("abilities") is Array:
+				for aid: Variant in s["abilities"]:
+					if not table.has(aid):
+						_err("crew.json", "skills.%s.abilities" % sid, "unknown ability id %s" % _describe(aid))
+	if _ai.has("abilities"):
+		_check_ai_abilities(_ai["abilities"], "ai/abilities.json", table)
+	if _ai.has("builds"):
+		_check_ai_builds(_ai["builds"], "ai/builds.json", skills)
+
+
+## `ai/abilities.json`: `rules` of ability id -> `{when, <condition params>}`; ids known (when abilities.json is
+## loaded), conditions from [constant AI_ABILITY_CONDITIONS], params exactly the condition's.
+func _check_ai_abilities(d: Dictionary, rel: String, table: Dictionary) -> void:
+	var rules: Variant = d.get("rules")
+	if not (rules is Dictionary):
+		_err(rel, "rules", "missing or not an object")
+		return
+	for id: String in rules:
+		var path := "rules." + id
+		if not table.is_empty() and not table.has(id):
+			_err(rel, path, "unknown ability id '%s'" % id)
+		var r: Variant = rules[id]
+		if not (r is Dictionary):
+			_err(rel, path, "expected an object, got %s" % _describe(r))
+			continue
+		var cond: Variant = r.get("when")
+		if not (cond is String) or not AI_ABILITY_CONDITIONS.has(cond):
+			_err(rel, path + ".when", "unknown condition %s (one of %s)" % [_describe(cond), ", ".join(AI_ABILITY_CONDITIONS.keys())])
+			continue
+		var params: Dictionary = AI_ABILITY_CONDITIONS[cond]
+		_check_obj(r, params, rel, path)
+		for key: String in r:
+			if key != "when" and not params.has(key) and not params.has(key + "?"):
+				_err(rel, "%s.%s" % [path, key], "unknown parameter for condition '%s'" % cond)
+
+
+## `ai/builds.json`: `builds` of role -> ordered list of implemented crew skill ids.
+func _check_ai_builds(d: Dictionary, rel: String, skills: Dictionary) -> void:
+	var builds: Variant = d.get("builds")
+	if not (builds is Dictionary):
+		_err(rel, "builds", "missing or not an object")
+		return
+	for role in ROSTER_ROLES:
+		if not (builds as Dictionary).has(role):
+			_err(rel, "builds." + role, "missing role")
+	for role: String in builds:
+		var path := "builds." + role
+		if not ROSTER_ROLES.has(role):
+			_err(rel, path, "unknown role (one of %s)" % ", ".join(ROSTER_ROLES))
+		var list: Variant = builds[role]
+		if not (list is Array):
+			_err(rel, path, "expected an array of skill ids, got %s" % _describe(list))
+			continue
+		for i in (list as Array).size():
+			var sid: Variant = list[i]
+			if not (sid is String) or (not skills.is_empty() and not skills.has(sid)):
+				_err(rel, "%s[%d]" % [path, i], "unknown skill id %s" % _describe(sid))
+			elif not skills.is_empty() and not bool((skills[sid] as Dictionary).get("implemented", true)):
+				_err(rel, "%s[%d]" % [path, i], "skill '%s' is not implemented yet" % sid)

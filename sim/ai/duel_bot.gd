@@ -27,7 +27,7 @@ const AMMO_KIND := ""
 ## Length (m) of the ray cast from the enemy through a wall when looking for cover: structural, only has to be longer
 ## than any map.
 const COVER_RAY_M: float = 200.0
-## Why the bot is not firing right now (`ok` when it asks to fire): `no_target`, `hidden`, `reload`, `range`, `aim`,
+## Why the bot is not firing right now (`ok` when it asks to fire): `no_target`, `hidden`, `reload`, `no_fire` (an ability bars firing, Sprint), `range`, `aim`,
 ## `bloom`, `line` (the predicted shell path is blocked: obstacle, wreck or ally before the aim point, [ShotPreview]), `short` (the gun cannot reach the aim point), `result` (ricochet / pointless chip; against a hull-down enemy the shot is evaluated on its turret, and it is
 ## blocked here only when the turret line misses, `covered`).
 var fire_block: StringName = &"no_target"
@@ -46,6 +46,13 @@ var angle_offset: float = 0.0
 var errors: PackedStringArray = PackedStringArray()
 var profile: BotProfile = null
 var seat_id: int = 0
+## True: at every think the bot sends its Q / E ability when it is usable and its rule in `data/ai/abilities.json` holds
+## ([BotAbilities]). Off by default (`tools/batch.sh --abilities on`). Crew skill picks do not depend on it.
+var use_abilities: bool = false
+## Ability requests sent (`ability` in the command), by slot: for metrics and tests.
+var abilities_sent: Dictionary = {"Q": 0, "E": 0}
+## Crew picks sent.
+var picks_sent: int = 0
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _nav: BotNav = null
@@ -83,6 +90,10 @@ var _cover_cache_ok: bool = false
 var _est: Vector2 = Vector2.ZERO
 var _dist: float = 0.0
 var _started: bool = false
+## Enemy tank ids this bot's player sees ([method Vision.visible_enemies_for]), read once per tick in `_observe`.
+var _visible: Array[int] = []
+var _abilities: BotAbilities = null
+var _builds: Dictionary = {}
 
 
 ## [param p_level] is `easy`, `normal` or `hard` (`data/ai/difficulty.json`). With data problems `errors` is not empty
@@ -97,6 +108,8 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String) -> void:
 		errors.append_array(profile.errors)
 		return
 	_rng.seed = m.seed_value * 1000003 + p_seat_id * 7919 + 104729
+	_abilities = BotAbilities.new(db.ai("abilities").get("rules", {}))
+	_builds = db.ai("builds").get("builds", {})
 	var me := m.state.tanks[p_seat_id]
 	_nav = BotNav.new(m.state.map, profile)
 	_driver = BotDriver.new(profile, _nav, me.def, _rng)
@@ -122,10 +135,21 @@ func command_for_tick(m: Match) -> TankCommand:
 		return cmd
 	var tick := m.state.tick
 	_observe(m, me, tick)
+	var thought := false
 	if not _started or tick >= _next_think:
 		_started = true
 		_think(m, me, tick)
 		_next_think = tick + profile.think_interval_ticks
+		thought = true
+	if use_abilities:
+		_abilities.update(m.state, me, _visible, last_behaviour, _fire_range(me.def.gun))
+		if thought:
+			cmd.ability = _abilities.choose(m.state, me)
+			if cmd.ability != "":
+				abilities_sent[cmd.ability] = int(abilities_sent[cmd.ability]) + 1
+	if not me.crew.offers.is_empty():
+		cmd.crew_pick = BotBuilds.pick(_builds, me.def.role, me.crew.offers)
+		picks_sent += 1
 	_gunnery(m, me, cmd, tick)
 	var drive := _movement(me)
 	drive = _driver.watch(me, tick, drive)
@@ -166,12 +190,15 @@ func damage_at_offset(me: TankState, enemy: TankState, enemy_est: Vector2, offse
 # --- perception ------------------------------------------------------------------------------------------------
 
 func _observe(m: Match, me: TankState, tick: int) -> void:
+	# what the player of this tank sees (team picture; a blinded tank loses the distant part of it)
+	_visible = Vision.visible_enemies_for(m.state, seat_id)
 	for tr in _tracks:
 		var e := m.state.tanks[tr.enemy_id]
 		var s := BotTrack.Sighting.new()
 		s.tick = tick
 		# a wreck (or a tank back in the fight) is only news while it is in sight: the bot cannot know otherwise
-		var in_sight := Vision.can_see(m.state, seat_id, e.id)
+		# (a wreck is no living enemy: it is seen by the bot's own sight, which a blinding also shortens)
+		var in_sight := _visible.has(e.id) if e.alive else Vision.can_see(m.state, seat_id, e.id)
 		if in_sight:
 			tr.alive = e.alive
 		if e.alive and in_sight:
@@ -522,6 +549,10 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 		fire_block = &"reload"
 		_ready_wait = 0
 		return
+	if me.mods.no_fire:   # sprinting: the sim would refuse the shot anyway
+		fire_block = &"no_fire"
+		_ready_wait = 0
+		return
 	if _dist > _fire_range(gun):
 		fire_block = &"range"
 		_ready_wait = 0
@@ -539,7 +570,7 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 	var muzzle := me.muzzle()
 	# the path the shell would fly now (gun elevation through the aimed point, ADR 0020), as far as the bot's team sees
 	# the world: a wall, house, wreck or ally on the way, or an aim point the gun cannot reach, is no shot
-	var view := ShotPreview.view_state(m.state, me.team, Vision.team_visible_enemies(m.state, me.team))
+	var view := ShotPreview.view_state(m.state, me.team, _visible)
 	var path := ShotPreview.preview(view, me, aim_point, m.rules)
 	if path["path_blocked"]:
 		fire_block = &"line"

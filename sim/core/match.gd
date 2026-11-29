@@ -26,6 +26,11 @@ var event_log: Array[SimEvent] = []
 var seed_value: int = 0
 ## False: [member event_log] is not appended to (long batches); [method step] still returns the events.
 var keep_log: bool = true
+## What [method _compose_seat] needs to build a seat's def again (crew picks change it): the data, the seats, the
+## reverse-steering override of the setup.
+var _db: DataDB = null
+var _seats: Array[Dictionary] = []
+var _reverse_override: int = -1
 
 
 ## [param db] must be loaded and valid. [param seed] seeds the match's only random stream (also when the setup has
@@ -38,6 +43,10 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 	if not errors.is_empty():
 		return
 	rules = SimRules.from_dicts(db.rules("sim"), db.rules("armour"))
+	state.ability_rules = AbilityRules.from_db(db, rules.tick_hz)
+	state.crew_rules = CrewRules.from_db(db, rules.tick_hz)
+	state.abilities_enabled = setup.abilities_enabled
+	state.crew_xp = setup.crew_xp
 	state.map = MapDef.from_dict(setup.map_id, db.map(setup.map_id), rules)
 	var tank_defs: Dictionary = {}
 	var scenario := setup.start
@@ -45,27 +54,51 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 		var names := state.map.start_names()
 		scenario = names[state.rng.randi_range(0, names.size() - 1)]
 	state.start_name = scenario
+	_db = db
+	_reverse_override = setup.reverse_steer_inverted_override
 	var used: Dictionary = {}   # team -> number of seats placed
 	for i in setup.seats.size():
 		var seat: Dictionary = setup.seats[i]
-		var tank_id: String = seat["tank_id"]
-		var loadout: Dictionary = seat.get("loadout", {})
-		var pen_mult := float(seat.get("pen_mult", 1.0))
-		# one def per distinct (tank, loadout, pen_mult); seats that match share it
-		var def_key := "%s|%s|%s|%s|%s|%s" % [tank_id, loadout.get("configuration", ""), loadout.get("gun", ""),
-				loadout.get("kit", ""), loadout.get("engine", ""), str(pen_mult)]
+		_seats.append(seat)
+		var def_key := Match.def_key(seat)
 		if not tank_defs.has(def_key):
-			var composed := TankDef.compose(db, tank_id, loadout, rules, pen_mult)
-			if setup.reverse_steer_inverted_override >= 0:
-				composed.reverse_steer_inverted = setup.reverse_steer_inverted_override == 1
-			tank_defs[def_key] = composed
+			tank_defs[def_key] = _compose_seat(seat, seat.get("crew_ranks", {}))
 		var team: int = seat["team"]
 		var k: int = used.get(team, 0)
 		used[team] = k + 1
 		var entry := Match._nth_start(state.map.starts[scenario], team, k)
 		var def: TankDef = tank_defs[def_key]
 		defs.append(def)
-		state.tanks.append(TankState.spawn(i, team, def, entry["pos"], entry["heading"]))
+		var tank := TankState.spawn(i, team, def, entry["pos"], entry["heading"])
+		tank.crew.level = int(seat.get("crew_level", 1))
+		var seat_ranks: Dictionary = seat.get("crew_ranks", {})
+		for skill: String in seat_ranks:
+			tank.crew.ranks[skill] = int(seat_ranks[skill])
+		state.tanks.append(tank)
+
+
+## The def cache key of a seat: tank, loadout (configuration, gun, kit, engine), penetration multiplier and crew ranks (seats that match share one def).
+static func def_key(seat: Dictionary) -> String:
+	var loadout: Dictionary = seat.get("loadout", {})
+	return "%s|%s|%s|%s|%s|%s|%s" % [seat["tank_id"], loadout.get("configuration", ""), loadout.get("gun", ""),
+			loadout.get("kit", ""), loadout.get("engine", ""), str(float(seat.get("pen_mult", 1.0))),
+			Crew.ranks_key(seat.get("crew_ranks", {}))]
+
+
+## Builds the def of tank [param t] again from its seat and its current crew ranks (after a skill pick); hp stays.
+func _recompose(t: TankState) -> void:
+	var def := _compose_seat(_seats[t.id], t.crew.ranks)
+	defs[t.id] = def
+	t.def = def
+
+
+## Composes the def of [param seat] (tank, loadout, pen multiplier) with the crew [param ranks] (skill id -> rank).
+func _compose_seat(seat: Dictionary, ranks: Dictionary) -> TankDef:
+	var composed := TankDef.compose(_db, seat["tank_id"], seat.get("loadout", {}), rules,
+			float(seat.get("pen_mult", 1.0)), ranks)
+	if _reverse_override >= 0:
+		composed.reverse_steer_inverted = _reverse_override == 1
+	return composed
 
 
 ## Problems with [param setup] against [param db] (empty = fine): unknown map, tank or start scenario, no seats, a seat
@@ -91,6 +124,7 @@ static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 		var team: Variant = seat["team"]
 		if typeof(team) != TYPE_INT or (team != 0 and team != 1):
 			out.append("seat team must be the integer 0 or 1, got %s" % str(team))
+		out.append_array(_check_seat_crew(db, seat))
 	if not out.is_empty():
 		return out
 	var starts: Dictionary = db.map(setup.map_id)["starts"]
@@ -117,6 +151,45 @@ static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 	return out
 
 
+## Problems with the crew of one seat ([method MatchSetup.set_seat_crew]): level 1..`crew.max_level`, known implemented
+## skill ids, each rank 1..max rank, ranks spent at most `level - 1`. A seat without crew data is level 1, no ranks.
+static func _check_seat_crew(db: DataDB, seat: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	var level: Variant = seat.get("crew_level", 1)
+	var ranks: Variant = seat.get("crew_ranks", {})
+	var crew := db.crew()
+	var max_level := int(crew.get("max_level", 1))
+	if typeof(level) != TYPE_INT or level < 1 or level > max_level:
+		out.append("seat crew level must be a whole number 1..%d, got %s" % [max_level, str(level)])
+		return out
+	if not (ranks is Dictionary):
+		out.append("seat crew ranks must be a dictionary skill -> rank")
+		return out
+	var skills: Dictionary = crew.get("skills", {})
+	var spent := 0
+	var keys: Array = (ranks as Dictionary).keys()
+	keys.sort()
+	for key: Variant in keys:
+		var skill := str(key)
+		var rank: Variant = ranks[key]
+		if not skills.has(skill):
+			out.append("seat crew: unknown skill '%s'" % skill)
+			continue
+		if not bool((skills[skill] as Dictionary).get("implemented", true)):
+			out.append("seat crew: skill '%s' is not implemented yet" % skill)
+			continue
+		var max_rank := 0
+		for stat: String in (skills[skill] as Dictionary)["ranks"]:
+			max_rank = maxi(max_rank, ((skills[skill] as Dictionary)["ranks"][stat] as Array).size())
+		if typeof(rank) != TYPE_INT or rank < 1 or rank > max_rank:
+			out.append("seat crew: skill '%s' rank must be 1..%d, got %s" % [skill, max_rank, str(rank)])
+			continue
+		spent += int(rank)
+	if spent > int(level) - 1:
+		out.append("seat crew: %d ranks spent but level %d allows %d" % [spent, int(level), int(level) - 1])
+	return out
+
+
 static func _nth_start(entries: Array, team: int, k: int) -> Dictionary:
 	var n := 0
 	for e: Dictionary in entries:
@@ -134,13 +207,19 @@ static func _nth_start(entries: Array, team: int, k: int) -> Dictionary:
 ##
 ## Tick order:
 ## 1. store `prev_*` (interpolation), apply commands (clamp throttle / steer);
+## 1b. ability requests by tank id (validated, `ability_refused` or activated; [Abilities]), then the derived
+##    [AbilityMods] of every tank; crew picks (`crew_pick`, [method Crew.pick]; the picked tank's def is composed again);
 ## 2. movement of every living tank (by id);
 ## 3. collision: tank vs obstacle / wreck / bounds, then tank pairs i < j, [constant Collision.ITERATIONS] passes;
 ## 4. turret traverse (hull carry first);
 ## 5. reload, dispersion bloom, fire (by id; two rng draws per shot: yaw error, then elevation error; the shell starts
-##    at the muzzle, elevated through the aimed point of [ShellAim], see [Gun.update]);
-## 6. every shell in id order (new ones too) sweeps its 3D tick segment: hits, damage at once (plus the spread draws of
-##    the armour rules, when on), kills create wrecks;
+##    at the muzzle, elevated through the aimed point of [ShellAim], see [Gun.update]); Sprint stops the shot, a prepared
+##    shot / ambush are consumed / broken after it ([method Abilities.on_shot]);
+## 6. every shell in id order (new ones too) sweeps its 3D tick segment: hits, damage at once (Brace scales partials; plus
+##    the spread draws of the armour rules, when on), blinding by a Vision Port Shot, kills clear statuses and create wrecks;
+## 6b. statuses ([method Abilities.step_statuses]): Observe / Ambush break on movement, healing (Repair Aura, Field Repairs),
+##    expiry and Ambush arming -> active, smoke expiry; then the crew step ([method Crew.step]: XP -> levels, offers, pick
+##    timeouts) and the mods are recomputed;
 ## 7. wrecks past their lifetime are removed (`wreck_expired`);
 ## 8. `tick += 1`. Events carry the tick they happened in.
 func step(commands: Dictionary = {}) -> Array[SimEvent]:
@@ -165,6 +244,17 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 				t.has_aim = true
 			fire = c.fire
 		fire_cmd.append(fire)
+	# 1b: ability requests (handled once per command, by tank id, refusals included), then the derived mods
+	for t in state.tanks:
+		var ability_cmd: Variant = commands.get(t.id)
+		if ability_cmd is TankCommand and (ability_cmd as TankCommand).ability != "":
+			var ac: TankCommand = ability_cmd
+			var target := ac.ability_target if is_finite(ac.ability_target.x) and is_finite(ac.ability_target.y) else Vector2.ZERO
+			Abilities.request(state, t, ac.ability, target, rules, events)
+		if ability_cmd is TankCommand and (ability_cmd as TankCommand).crew_pick != "":
+			if Crew.pick(state, t, (ability_cmd as TankCommand).crew_pick, events):
+				_recompose(t)
+	Abilities.refresh_mods(state)
 	# 2
 	for t in state.tanks:
 		if t.alive:
@@ -188,9 +278,16 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 				"ammo": shell.ammo, "hit_height": shell.hit_height, "aim_target": shell.aim_target,
 				"aim_height": shell.aim_height, "hull_down": shell.aim_hull_down,
 				"elevation_deg": shell.launch_elevation_deg, "reachable": shell.reachable, "clamped": shell.clamped,
+				"prep": shell.prep,
 			}))
+			Abilities.on_shot(state, t, shell, events)
 	# 6
 	Shells.step_all(state, rules, events)
+	# 6b
+	Abilities.step_statuses(state, rules, events)
+	for id in Crew.step(state, events):   # level-ups, offers, pick timeouts (a timed-out pick changes the def too)
+		_recompose(state.tanks[id])
+	Abilities.refresh_mods(state)
 	# 7
 	var kept: Array[WreckState] = []
 	for w in state.wrecks:

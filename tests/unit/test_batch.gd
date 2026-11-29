@@ -251,3 +251,80 @@ func test_batch_option_parsing() -> void:
 	assert_ne(batch._loadout_error("gun"), "")
 	assert_ne(batch._loadout_error("turbo=1"), "")
 	assert_ne(batch._loadout_error("gun=a,gun=b"), "")
+
+
+# --- ability and crew options (roadmap 2.4) ----------------------------------------------------------------------------
+
+func test_option_parsing_of_abilities_and_crew() -> void:
+	var batch: GDScript = load("res://tools/batch.gd")
+	var ok: Dictionary = batch.parse(PackedStringArray(["duel", "--a", "pz4g", "--b", "m4_75", "--abilities", "on",
+		"--crew-level", "5", "--crew-xp", "off"]))
+	assert_false(ok.has("error"), str(ok))
+	var o: Dictionary = batch.duel_options(ok["opts"])
+	assert_eq(o["abilities"], true)
+	assert_eq(o["crew_level"], 5)
+	assert_eq(o["crew_xp"], false)
+	var plain: Dictionary = batch.duel_options(batch.parse(PackedStringArray(["duel", "--a", "pz4g", "--b", "m4_75"]))["opts"])
+	assert_false(plain.has("abilities") or plain.has("crew_level") or plain.has("crew_xp"), "not given: not set (the old output)")
+	for bad in [["--abilities", "maybe"], ["--crew-level", "0"], ["--crew-level", "x"], ["--crew-xp", "1"]]:
+		var args := PackedStringArray(["duel", "--a", "pz4g", "--b", "m4_75"])
+		args.append_array(PackedStringArray(bad))
+		assert_true(batch.parse(args).has("error"), "rejects %s" % str(bad))
+	assert_eq(DuelBatch.check(_db, _opts({"crew_level": 10})), PackedStringArray())
+	assert_false(DuelBatch.check(_db, _opts({"crew_level": 11})).is_empty(), "above the max crew level")
+
+
+func test_options_off_leave_the_lines_untouched_and_on_add_the_metrics() -> void:
+	var plain := DuelBatch.run_one(_db, _opts(), 0)
+	for key in ["abilities", "crew_level_opt", "crew_xp"]:
+		assert_false(plain.has(key), key)
+	assert_false(plain["a"].has("ability_uses"))
+	assert_false("\n".join(DuelBatch.summary([plain] as Array[Dictionary])).contains("ability uses"))
+	var on := DuelBatch.run_one(_db, _opts({"abilities": true, "crew_level": 5}), 0)
+	assert_eq(on["abilities"], true)
+	assert_eq(on["crew_level_opt"], 5)
+	for who: String in ["a", "b"]:
+		for key in ["ability_uses", "ability_refused", "blinds_applied", "level_ups", "picks", "crew_level", "crew_ranks"]:
+			assert_true(on[who].has(key), "%s.%s" % [who, key])
+		assert_eq(on[who]["crew_level"], 5)
+		var spent := 0
+		for skill: String in on[who]["crew_ranks"]:
+			spent += int(on[who]["crew_ranks"][skill])
+		assert_eq(spent, 4, "level 5 = 4 picks")
+		assert_eq(on[who]["ability_refused"], 0, "the bots check before they ask")
+	var text := "\n".join(DuelBatch.summary([on] as Array[Dictionary]))
+	assert_true(text.contains("abilities on, crew level 5, crew xp off"), text)
+	assert_true(text.contains("ability uses:"), text)
+	var off := DuelBatch.run_one(_db, _opts({"abilities": false}), 0)
+	assert_eq(off["a"]["ability_uses"], {}, "abilities off: the bots use none")
+
+
+func test_abilities_and_crew_batch_is_deterministic() -> void:
+	var o := _opts({"abilities": true, "crew_level": 5, "max_s": 40})
+	var first := _lines(o, 3)
+	assert_eq(first, _lines(o, 3), "same options, same lines")
+	assert_ne(first, _lines(_opts({"max_s": 40}), 3), "the options change the duels")
+
+
+func test_tally_counts_ability_blind_and_crew_events() -> void:
+	var acc: Array[Dictionary] = [DuelBatch._new_acc(true), DuelBatch._new_acc(true)]
+	var dead: Array[bool] = [false, false]
+	var sees: Array[bool] = [true, true]
+	DuelBatch._tally(SimEvent.new(1, &"ability_used", {"tank": 0, "slot": "Q", "ability": "sprint", "target": [0, 0]}), acc, dead, sees, 50.0)
+	DuelBatch._tally(SimEvent.new(2, &"ability_used", {"tank": 0, "slot": "Q", "ability": "sprint", "target": [0, 0]}), acc, dead, sees, 50.0)
+	DuelBatch._tally(SimEvent.new(2, &"ability_used", {"tank": 1, "slot": "E", "ability": "hvap", "target": [0, 0]}), acc, dead, sees, 50.0)
+	DuelBatch._tally(SimEvent.new(3, &"ability_refused", {"tank": 1, "slot": "E", "ability": "hvap", "reason": "cooldown"}), acc, dead, sees, 50.0)
+	DuelBatch._tally(SimEvent.new(4, &"status_applied", {"tank": 1, "status": "blinded", "source": 0, "end_tick": 99}), acc, dead, sees, 50.0)
+	DuelBatch._tally(SimEvent.new(4, &"status_applied", {"tank": 1, "status": "sprint", "source": 1, "end_tick": 99}), acc, dead, sees, 50.0)
+	DuelBatch._tally(SimEvent.new(5, &"crew_level_up", {"tank": 0, "level": 2, "offers": []}), acc, dead, sees, 50.0)
+	DuelBatch._tally(SimEvent.new(5, &"crew_skill_picked", {"tank": 0, "skill": "fast_loader", "rank": 1, "timeout": false}), acc, dead, sees, 50.0)
+	assert_eq(acc[0]["ability_uses"], {"sprint": 2})
+	assert_eq(acc[1]["ability_uses"], {"hvap": 1})
+	assert_eq(acc[1]["ability_refused"], 1)
+	assert_eq(acc[0]["blinds_applied"], 1, "counted for the tank that caused it")
+	assert_eq(acc[1]["blinds_applied"], 0)
+	assert_eq(acc[0]["level_ups"], 1)
+	assert_eq(acc[0]["picks"], 1)
+	var plain: Array[Dictionary] = [DuelBatch._new_acc(), DuelBatch._new_acc()]
+	DuelBatch._tally(SimEvent.new(1, &"ability_used", {"tank": 0, "slot": "Q", "ability": "sprint", "target": [0, 0]}), plain, dead, sees, 50.0)
+	assert_false(plain[0].has("ability_uses"), "no extras requested: no keys")

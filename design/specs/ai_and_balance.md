@@ -284,3 +284,38 @@ bot aim followed (next section).
   Lobbing over houses at a spotted target is still task 2.6 (a seen target has a clear sight line, so it never needs it yet).
 - Tests: `tests/sim/test_shot_preview.gd` (a lobbing bot over a 1 m wall lands on / next to the target; a flat gun does not fire into a 5 m
   low-class wall; a lobbing bot does not fire into a 30 m wall; out-of-reach target; lead).
+
+### Bots use abilities and crew picks (2.4 part 3, `sim/ai/bot_abilities.gd`, `bot_builds.gd`)
+
+- **Perception**: `DuelBot` reads `Vision.visible_enemies_for(state, seat)` (the team's union, minus what a blinded bot is too
+  far to see) for its tracks and the shot preview; a dead enemy is noticed only while the bot's own sight reaches its wreck. Without
+  blinding or smoke the batch output is byte-identical to before.
+- **`DuelBot.use_abilities`** (default false): every think the bot asks `BotAbilities.choose` for "Q" then "E" (the first usable
+  slot wins this tick); usable = `Abilities.refusal` is empty, so it never sends a refused request. The rule of an ability is
+  `ai/abilities.json` `rules.<id>` = `{when, params}`; no rule = never. Conditions (the bot knows its own tank, the enemies it sees,
+  its allies' health and its own hp drops; "enemy" = the nearest one seen, "in range" = within the bot's fire range):
+
+  | `when` | holds when |
+  |---|---|
+  | `retreating` {hp_frac} | behaviour is `retreat`, or hp below `hp_frac` of max |
+  | `taking_fire` {recent_s} | its hp dropped within `recent_s`, or an enemy in sight is within fire range |
+  | `holding_still` | stationary ([`Abilities.is_stationary`]) and (no enemy in sight or behaviour `cover`) |
+  | `allies_hurt` {missing_frac} | HP missing on living allies (itself included) within the ability's `radius_m` with a clear line >= `missing_frac` x its own max HP |
+  | `after_turn` {turn_deg, window_s, reload_left_s} | net hull turn within `window_s` >= `turn_deg`, gun loaded within `reload_left_s`, enemy in range |
+  | `front_shot` {reload_left_s, front_arc_deg} | enemy in range, gun loaded within `reload_left_s`, the bot is within `front_arc_deg` either side of the enemy's hull heading |
+  | `shot_ready` {reload_left_s} | enemy in range, gun loaded within `reload_left_s` |
+  | `moving_shot` {reload_left_s} | `shot_ready` and the hull is not stationary |
+  | `watching` | stationary and no enemy in sight |
+  | `never` | never |
+
+  The bot does not ask to fire while Sprint bars firing (`fire_block` `no_fire`). Crew picks: with an open offer
+  (`tank.crew.offers`) the command carries `crew_pick` = the first offered skill in `ai/builds.json` `builds.<role>`, else the first
+  offer (also with `use_abilities` off). `BotBuilds.build_ranks(db, role, picks)` fills a crew's ranks for `--crew-level`.
+- **Batch**: `--abilities on|off` (bots use abilities and the sim allows them; default off = disabled), `--crew-level N` (1..10; both
+  crews at level N with `N - 1` picks from the role's build), `--crew-xp on|off`. None given: the old output. Any given: the JSON
+  lines gain `abilities`, `crew_level_opt`, `crew_xp` and per side `ability_uses`, `ability_refused`, `blinds_applied` (blinded
+  applied by that side), `level_ups`, `picks`, `crew_level`, `crew_ranks`; the summary gains an `abilities ..., crew level ...` block
+  with the same per side. E unlocks at crew level 3, so `--abilities on` alone only uses Q abilities.
+- Tests: `tests/sim/test_bot_abilities.gd` (each condition true / false, choose order and usability, no requests with the switch
+  off, no refusals over a duel, blinded bot loses a far target, crew pick preference, round-robin ranks and caps),
+  `tests/unit/test_batch.gd` (option parsing, off = old lines, metrics, determinism, tally).

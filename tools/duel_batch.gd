@@ -10,6 +10,13 @@ extends RefCounted
 ## batch); `seed` (run i uses `seed + i`); `start`
 ## `headon|flank|random` (random: the match rng picks per run, recorded as the actual scenario); `level_a`,
 ## `level_b` (`easy|normal|hard`); `max_s` (timeout, seconds); `swap` (true: odd runs seat tank b in seat 0 / team 0).
+## Ability and crew options (roadmap 2.4; all absent = the old duel, same lines): `abilities` (true: the sim allows abilities and the
+## bots use them, [member DuelBot.use_abilities]; false: they are disabled), `crew_level` (1..max, both seats; ranks =
+## [method BotBuilds.build_ranks] of the tank's role with `crew_level - 1` picks), `crew_xp` (true: [member MatchSetup.crew_xp], the crews
+## level up in the fight and the bots pick from `ai/builds.json`). With any of the three set, each side's result
+## also has `ability_uses` (ability id -> uses, from `ability_used`), `ability_refused`, `blinds_applied` (`status_applied` blinded
+## with the side's tank as the source), `level_ups` (`crew_level_up`), `picks` (`crew_skill_picked`), `crew_level` and `crew_ranks`
+## at the end; the result has `abilities`, `crew_level_opt` and `crew_xp`.
 ##
 ## Result keys `tank_a` / `tank_b` are the tank ids; the per-tank numbers live under `a` / `b` and are all about what
 ## that tank DID: `hits`, `results`, `hits_by` (`<part>_<face>` of hits it dealt), `front_impact_deg_sum` / `front_hits`
@@ -33,7 +40,7 @@ const BEHAVIOURS: Array[StringName] = [&"engage", &"flank", &"cover", &"retreat"
 
 ## Problems with the options against [param db] (unknown tank, start, level); empty = fine.
 static func check(db: DataDB, opts: Dictionary) -> PackedStringArray:
-	var setup := _setup(opts, false)
+	var setup := _setup(db, opts, false)
 	var errs := Match.check_setup(db, setup)
 	if errs.is_empty() and setup.start == "random":
 		setup.start = "headon"
@@ -58,7 +65,8 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 	var seat_of: Array[int] = [0, 0]
 	seat_of[0] = 1 if swapped else 0
 	seat_of[1] = 1 - seat_of[0]   # [seat of a, seat of b]
-	var setup := _setup(opts, swapped)
+	var setup := _setup(db, opts, swapped)
+	var extras := _has_extras(opts)
 	var m := Match.new(db, setup, run_seed, false)
 	if opts.has("pen_spread"):
 		m.rules.armour.pen_spread_frac = float(opts["pen_spread"])
@@ -68,9 +76,10 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 	bots.resize(2)
 	for who in 2:
 		bots[seat_of[who]] = DuelBot.new(db, m, seat_of[who], levels[who])
+		bots[seat_of[who]].use_abilities = bool(opts.get("abilities", false))
 	var tick_hz := m.rules.tick_hz
 	var max_ticks := roundi(float(opts.get("max_s", 180)) * float(tick_hz))
-	var acc: Array[Dictionary] = [_new_acc(), _new_acc()]   # by seat
+	var acc: Array[Dictionary] = [_new_acc(extras), _new_acc(extras)]   # by seat
 	var ended_tick := -1
 	var dead: Array[bool] = [false, false]
 	var first_sight_tick := -1
@@ -116,6 +125,10 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		out["pen_spread"] = float(opts["pen_spread"])
 	if opts.has("damage_spread"):
 		out["damage_spread"] = float(opts["damage_spread"])
+	if extras:
+		out["abilities"] = bool(opts.get("abilities", false))
+		out["crew_level_opt"] = int(opts.get("crew_level", 1))
+		out["crew_xp"] = bool(opts.get("crew_xp", false))
 	for who in 2:
 		var seat := seat_of[who]
 		var a := acc[seat]
@@ -136,6 +149,9 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 			at.append([snappedf(pos.x, 0.1), snappedf(pos.y, 0.1)])
 		a["stuck_at"] = at
 		a["hp_left"] = m.state.tanks[seat].hp
+		if extras:
+			a["crew_level"] = m.state.tanks[seat].crew.level
+			a["crew_ranks"] = m.state.tanks[seat].crew.ranks.duplicate()
 		a["damage_dealt"] = int(a["damage_dealt"])
 		a["front_impact_deg_sum"] = _r3(float(a["front_impact_deg_sum"]))
 		a["hull_front_impact_deg_sum"] = _r3(float(a["hull_front_impact_deg_sum"]))
@@ -315,6 +331,8 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		for b: StringName in BEHAVIOURS:
 			bs.append("%s %.0f %%" % [b, 100.0 * float(beh.get(String(b), 0.0)) / n])
 		out.append("  behaviour: " + ", ".join(bs))
+	if first.has("crew_level_opt"):
+		out.append_array(_extras_summary(runs, names))
 	if by_start.size() > 1:
 		out.append("")
 		var starts: Array = by_start.keys()
@@ -335,7 +353,12 @@ static func percentile(sorted: Array[float], q: float) -> float:
 	return lerpf(sorted[lo], sorted[hi], pos - float(lo))
 
 
-static func _setup(opts: Dictionary, swapped: bool) -> MatchSetup:
+## True when any ability / crew option is given (the lines and the summary then carry the extra metrics).
+static func _has_extras(opts: Dictionary) -> bool:
+	return opts.has("abilities") or opts.has("crew_level") or opts.has("crew_xp")
+
+
+static func _setup(db: DataDB, opts: Dictionary, swapped: bool) -> MatchSetup:
 	var setup := MatchSetup.new()
 	setup.map_id = MAP_ID
 	setup.start = str(opts.get("start", "headon"))
@@ -351,11 +374,22 @@ static func _setup(opts: Dictionary, swapped: bool) -> MatchSetup:
 		setup.add_seat(0, a, la)
 		setup.add_seat(1, b, lb)
 		setup.set_seat_pen_mult(1, float(opts.get("pen_mult_b", 1.0)))
+	if _has_extras(opts):
+		setup.abilities_enabled = bool(opts.get("abilities", false))
+		setup.crew_xp = bool(opts.get("crew_xp", false))
+		if opts.has("crew_level"):
+			var level := int(opts["crew_level"])
+			for i in setup.seats.size():
+				# the role of the seat's configuration (the stock one when the loadout names none), see TankConfigs
+				var t := db.tank(str(setup.seats[i]["tank_id"]))
+				var cfg_id := str((setup.seats[i].get("loadout", {}) as Dictionary).get("configuration", TankConfigs.stock_id(t)))
+				var role := str(TankConfigs.get_config(t, cfg_id).get("role", t.get("role", "medium")))
+				setup.set_seat_crew(i, level, BotBuilds.build_ranks(db, role, level - 1))
 	return setup
 
 
-static func _new_acc() -> Dictionary:
-	return {
+static func _new_acc(extras: bool = false) -> Dictionary:
+	var acc := {
 		"shots": 0, "hits": 0, "kills": 0, "damage_dealt": 0, "low_cover": 0,
 		"results": {"pen": 0, "partial": 0, "chip": 0, "ricochet": 0}, "hits_by": {},
 		"front_impact_deg_sum": 0.0, "front_hits": 0, "hit_range_sum": 0.0,
@@ -365,6 +399,13 @@ static func _new_acc() -> Dictionary:
 		"roof_hits": 0, "over_obstacle_hits": 0, "ground_misses": 0,
 		"alive_ticks": 0,
 	}
+	if extras:
+		acc["ability_uses"] = {}
+		acc["ability_refused"] = 0
+		acc["blinds_applied"] = 0
+		acc["level_ups"] = 0
+		acc["picks"] = 0
+	return acc
 
 
 ## Adds one event to the per-seat accumulators; `dead[seat]` is set on `tank_destroyed`. [param sees] (seat -> sees the
@@ -423,10 +464,60 @@ static func _tally(e: SimEvent, acc: Array[Dictionary], dead: Array[bool], sees:
 				a["low_cover"] = int(a["low_cover"]) + 1
 				if hd:
 					a["low_cover_hd"] = int(a["low_cover_hd"]) + 1
+		&"ability_used":
+			var a := acc[int(d["tank"])]
+			if a.has("ability_uses"):
+				var uses: Dictionary = a["ability_uses"]
+				var id := str(d["ability"])
+				uses[id] = int(uses.get(id, 0)) + 1
+		&"ability_refused":
+			_bump(acc[int(d["tank"])], "ability_refused")
+		&"status_applied":
+			if str(d["status"]) == "blinded":
+				_bump(acc[int(d["source"])], "blinds_applied")
+		&"crew_level_up":
+			_bump(acc[int(d["tank"])], "level_ups")
+		&"crew_skill_picked":
+			_bump(acc[int(d["tank"])], "picks")
 		&"tank_destroyed":
 			dead[int(d["tank"])] = true
 			var a := acc[int(d["by"])]
 			a["kills"] = int(a["kills"]) + 1
+
+
+static func _bump(a: Dictionary, key: String) -> void:
+	if a.has(key):
+		a[key] = int(a[key]) + 1
+
+
+## The ability / crew block of the summary: per side the uses per ability, refusals, blinds applied, level-ups, picks.
+static func _extras_summary(runs: Array[Dictionary], names: Array) -> PackedStringArray:
+	var out := PackedStringArray()
+	var first := runs[0]
+	out.append("")
+	out.append("abilities %s, crew level %d, crew xp %s" % ["on" if first["abilities"] else "off", int(first["crew_level_opt"]),
+		"on" if first["crew_xp"] else "off"])
+	for who in 2:
+		var key := "a" if who == 0 else "b"
+		var uses := {}
+		var totals := {"ability_refused": 0, "blinds_applied": 0, "level_ups": 0, "picks": 0}
+		var end_level := 0
+		for r in runs:
+			var t: Dictionary = r[key]
+			for id: String in t["ability_uses"]:
+				uses[id] = int(uses.get(id, 0)) + int(t["ability_uses"][id])
+			for k: String in totals:
+				totals[k] = int(totals[k]) + int(t[k])
+			end_level += int(t["crew_level"])
+		var ids: Array = uses.keys()
+		ids.sort()
+		var us: Array[String] = []
+		for id: String in ids:
+			us.append("%s %d" % [id, uses[id]])
+		out.append("  %s (%s): ability uses: %s; refused %d; blinds applied %d; level-ups %d; picks %d; mean crew level at the end %.1f" % [
+			key, names[who], ", ".join(us) if not us.is_empty() else "-", totals["ability_refused"], totals["blinds_applied"],
+			totals["level_ups"], totals["picks"], float(end_level) / float(runs.size())])
+	return out
 
 
 static func _r3(x: float) -> float:

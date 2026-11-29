@@ -375,7 +375,7 @@ func test_a_tank_without_configurations_has_the_implicit_stock_configuration() -
 	var d := TankDef.compose(_db, "test_pz", {}, _rules)
 	assert_eq(d.loadout["configuration"], "stock")
 	assert_eq(d.role, "medium")
-	assert_eq(d.ability_e, "test_ability", "the tank's top-level abilities.E")
+	assert_eq(d.ability_e, "stabilizer", "the tank's top-level abilities.E")
 	assert_eq(TankDef.compose(_db, "test_sherman", {}, _rules).ability_e, "", "no abilities: none")
 	var list := TankConfigs.list(_db.tank("test_pz"))
 	assert_eq(list.size(), 1)
@@ -547,7 +547,8 @@ func test_every_built_real_configuration_composes_with_each_of_its_guns() -> voi
 				var def := TankDef.compose(real, tank_id, l, rules)
 				assert_eq(def.gun.id, gun_id)
 				assert_eq(def.role, c["role"])
-				assert_eq(def.ability_e, c["abilities"]["E"])
+				var legacy: Dictionary = real.abilities()["legacy_ids"]
+				assert_eq(def.ability_e, legacy.get(c["abilities"]["E"], c["abilities"]["E"]), "E of the configuration (legacy ids mapped)")
 				assert_eq(def.loadout["configuration"], c["id"])
 				assert_true(def.has_turret)
 	assert_eq(built, 6, "pz4g short_75 / long_75 / howitzer_105, m4_75 gun_75 / gun_76 / howitzer_105")
@@ -591,7 +592,7 @@ func test_real_tier_2_configurations_and_b057_boxes() -> void:
 	var howitzer := TankDef.compose(real, "pz4g", {"configuration": "howitzer_105"}, rules)
 	assert_eq(howitzer.gun.id, "kwk_105_pz4")
 	assert_eq(howitzer.model_turret, "pz4_105")
-	assert_eq(howitzer.ability_e, "demo_shot")
+	assert_eq(howitzer.ability_e, "demolition_shot", "the data says demo_shot; legacy_ids maps it")
 	assert_eq(howitzer.barrel_length_m, 2.85)
 	var long := TankDef.compose(real, "pz4g", {"configuration": "long_75"}, rules)
 	assert_eq(long.gun.id, "kwk40_l43", "long_75's stock gun is the L/43")
@@ -625,3 +626,43 @@ func test_real_rosters_list_families_and_the_allies_have_no_ussr() -> void:
 	assert_eq(seen_built, ["m4_75", "pz4g"] as Array[String], "only pz4g and m4_75 are built")
 	assert_false(real.tank("tiger1").is_empty(), "tiger1 stays a data file")
 	assert_true(real.has_tank("pz4h"))
+
+
+# --- configurations and the crew (roadmap 2.4) ---------------------------------------------------------------------
+
+func test_crew_ranks_and_a_skill_pick_keep_the_configuration_loadout_and_e() -> void:
+	var s := MatchSetup.new()
+	s.map_id = "test_arena"
+	s.start = "headon"
+	s.crew_xp = true
+	s.add_seat(0, "test_family", {"configuration": "heavy_turret"})
+	s.add_seat(1, "test_sherman")
+	s.set_seat_crew(0, 2, {"mobility": 1})
+	var m := Match.new(_db, s, 1)
+	assert_eq(m.errors, PackedStringArray())
+	var plain := Match.new(_db, _setup_family("heavy_turret"), 1)
+	assert_ne(Match.def_key(s.seats[0]), Match.def_key(_setup_family("base").seats[0]), "the configuration is in the def key")
+	var before := m.defs[0]
+	assert_eq(before.loadout["configuration"], "heavy_turret")
+	assert_eq(before.ability_e, "test_e_heavy", "E of the active configuration")
+	assert_gt(before.max_fwd_mps, plain.defs[0].max_fwd_mps, "the crew rank applies on top of the configuration")
+	var t := m.state.tanks[0]
+	t.crew.offers = ["fast_loader"]
+	t.crew.offer_deadline_tick = 100
+	var cmd := TankCommand.new()
+	cmd.crew_pick = "fast_loader"
+	m.step({0: cmd})
+	assert_ne(m.defs[0], before, "recomposed after the pick")
+	assert_eq(m.defs[0].loadout, before.loadout, "same configuration / gun / kit / engine")
+	assert_eq(m.defs[0].ability_e, "test_e_heavy")
+	assert_eq(m.defs[0].role, before.role)
+	assert_almost_eq(m.defs[0].gun.reload_s, before.gun.reload_s * 0.96, 0.0001)
+
+
+func _setup_family(configuration: String) -> MatchSetup:
+	var s := MatchSetup.new()
+	s.map_id = "test_arena"
+	s.start = "headon"
+	s.add_seat(0, "test_family", {"configuration": configuration})
+	s.add_seat(1, "test_sherman")
+	return s

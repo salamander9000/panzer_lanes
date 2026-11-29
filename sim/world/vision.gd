@@ -10,6 +10,14 @@ extends RefCounted
 ## of the lower id. The line test is the same whoever looks, so with equal `vision_m` sight is symmetric (A sees B
 ## exactly when B sees A); with different `vision_m` only the range part differs. `low` obstacles never block sight.
 ##
+## **Statuses and smoke** (roadmap 2.4, [Abilities]): the range part is the viewer's `vision_m` plus its Observe bonus, at most
+## `blinded.blind_sight_m` while the viewer is **blinded**, and at most `ambushed.sight_cap_m` for a target in **ambush**
+## (active phase); still `<=`. The line part adds smoke: a line touching a formed [SmokeArea] (segment-circle distance below
+## the radius) is blocked, unless both of its end points lie in that same cloud and are within `smoke.inside_sight_m` of each
+## other. Same lines as before, so sight stays symmetric for equal ranges. A blinded viewer's [method team_visible_enemies]
+## contribution shrinks to its blind range; [method visible_enemies_for] is the one a player or bot should read (it also
+## masks a blinded viewer's own picture of the team's union).
+##
 ## [codeblock]
 ## if Vision.can_see(m.state, 1, 0): ...
 ## var ids := Vision.team_visible_enemies(m.state, 0)    # sorted tank ids the team sees
@@ -26,7 +34,7 @@ static func can_see(state: MatchState, viewer_id: int, target_id: int) -> bool:
 	var e := state.tanks[target_id]
 	if not me.alive:
 		return false
-	if me.pos.distance_to(e.pos) > me.def.vision_m:
+	if me.pos.distance_to(e.pos) > sight_range(state, me, e):
 		return false
 	var high := high_polys(state)
 	var wrecks: Array[WreckState] = []
@@ -37,15 +45,15 @@ static func can_see(state: MatchState, viewer_id: int, target_id: int) -> bool:
 	# id's, so that with equal ranges "A sees B" is exactly "B sees A"
 	var lo := me if me.id < e.id else e
 	var hi := e if me.id < e.id else me
-	if not segment_blocked(lo.pivot(), hi.pivot(), high, wrecks):
+	if not _blocked(state, lo.pivot(), hi.pivot(), high, wrecks):
 		return true
-	if not segment_blocked(lo.pos, hi.pos, high, wrecks):
+	if not _blocked(state, lo.pos, hi.pos, high, wrecks):
 		return true
 	for c in hi.hull_obb().corners():
-		if not segment_blocked(lo.pivot(), c, high, wrecks):
+		if not _blocked(state, lo.pivot(), c, high, wrecks):
 			return true
 	for c in lo.hull_obb().corners():
-		if not segment_blocked(c, hi.pivot(), high, wrecks):
+		if not _blocked(state, c, hi.pivot(), high, wrecks):
 			return true
 	return false
 
@@ -76,18 +84,85 @@ static func team_visible_enemies(state: MatchState, team: int) -> Array[int]:
 	return out
 
 
-## True when a living tank of [param team] has [param point] within its `vision_m` (from its hull centre, `<=`) and a
-## clear line from its turret pivot (no `high` obstacle or wreck). For things that are not tanks, e.g. a shell.
+## The living enemy tanks the *player of tank [param viewer_id]* sees, ascending: the team's union
+## ([method team_visible_enemies]); when the viewer is blinded only those within `blinded.blind_sight_m` of the viewer
+## (a personal mask: its teammates keep their own picture). A dead viewer gets the whole team union (spectating). The
+## view and the bots read this one.
+static func visible_enemies_for(state: MatchState, viewer_id: int) -> Array[int]:
+	var out: Array[int] = []
+	if viewer_id < 0 or viewer_id >= state.tanks.size():
+		return out
+	var me := state.tanks[viewer_id]
+	var union := team_visible_enemies(state, me.team)
+	if not me.alive or not Abilities.is_blinded(me) or state.ability_rules == null:
+		return union
+	var cap := state.ability_rules.blind_sight_m
+	for id in union:
+		if me.pos.distance_to(state.tanks[id].pos) <= cap:
+			out.append(id)
+	return out
+
+
+## True when a living tank of [param team] has [param point] within its sight range (from its hull centre, `<=`; Observe
+## adds, blinded caps) and a clear line from its turret pivot (no `high` obstacle, wreck or smoke). For things that are not
+## tanks, e.g. a shell.
 static func team_sees_point(state: MatchState, team: int, point: Vector2) -> bool:
 	var high := high_polys(state)
 	for v in state.tanks:
 		if v.team != team or not v.alive:
 			continue
-		if v.pos.distance_to(point) > v.def.vision_m:
+		if v.pos.distance_to(point) > own_range(state, v):
 			continue
-		if not segment_blocked(v.pivot(), point, high, state.wrecks):
+		if not _blocked(state, v.pivot(), point, high, state.wrecks):
 			return true
 	return false
+
+
+## The viewer's own sight range (m): `vision_m` + Observe, capped by the blind range while blinded.
+static func own_range(state: MatchState, viewer: TankState) -> float:
+	var r := viewer.def.vision_m
+	var ar := state.ability_rules
+	if ar == null:
+		return r
+	r += Abilities.sight_add(viewer, ar)
+	if Abilities.is_blinded(viewer):
+		r = minf(r, ar.blind_sight_m)
+	return r
+
+
+## The range at which [param viewer] can see [param target]: [method own_range], at most `ambushed.sight_cap_m` when
+## the target is in active ambush.
+static func sight_range(state: MatchState, viewer: TankState, target: TankState) -> float:
+	var r := own_range(state, viewer)
+	if state.ability_rules != null and Abilities.is_ambushed(target):
+		r = minf(r, state.ability_rules.ambush_sight_cap_m)
+	return r
+
+
+## True when a formed smoke cloud blocks the line `a -> b` now (see the class comment for the same-cloud allowance).
+static func smoke_blocked(state: MatchState, a: Vector2, b: Vector2) -> bool:
+	if state.smokes.is_empty():
+		return false
+	var inside_m := state.ability_rules.smoke_inside_sight_m if state.ability_rules != null else 0.0
+	for sm in state.smokes:
+		if not sm.blocks_at(state.tick):
+			continue
+		if Sweep.point_segment_distance(sm.pos, a, b) >= sm.radius_m:
+			continue
+		if a.distance_to(sm.pos) < sm.radius_m and b.distance_to(sm.pos) < sm.radius_m and a.distance_to(b) <= inside_m:
+			continue
+		return true
+	return false
+
+
+## True when the line between the turret pivots of [param a] and [param b] is clear of `high` obstacles, wrecks and smoke
+## (Repair Aura's line of sight).
+static func line_clear(state: MatchState, a: TankState, b: TankState) -> bool:
+	return not _blocked(state, a.pivot(), b.pivot(), high_polys(state), state.wrecks)
+
+
+static func _blocked(state: MatchState, a: Vector2, b: Vector2, polys: Array[ConvexPoly], wrecks: Array[WreckState]) -> bool:
+	return segment_blocked(a, b, polys, wrecks) or smoke_blocked(state, a, b)
 
 
 ## The `high` obstacle polygons of the state's map, in map order.

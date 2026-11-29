@@ -1,0 +1,178 @@
+class_name BotAbilities
+extends RefCounted
+## When a bot uses its Q / E ability (roadmap 2.4, `data/ai/abilities.json`; design/specs/ai_and_balance.md). One instance
+## per [DuelBot]. The bot may only use what a player knows: its own tank, the enemies it sees
+## ([method Vision.visible_enemies_for]), the allies' health bars and the damage it took (its own hp dropping).
+##
+## [codeblock]
+## var ba := BotAbilities.new(db.ai("abilities").get("rules", {}))
+## ba.update(m.state, me, Vision.visible_enemies_for(m.state, me.id), &"engage", fire_range_m)   # every tick
+## cmd.ability = ba.choose(m.state, me)                                                         # "", "Q" or "E"
+## [/codeblock]
+##
+## **Conditions** (the `when` of a rule; parameters in the rule): `retreating` (behaviour is retreat, or hp below `hp_frac`),
+## `taking_fire` (hit within `recent_s`, or a visible enemy within the gun's fire range), `holding_still` (stationary, and no
+## enemy visible or taking cover), `allies_hurt` (HP missing on living allies within the ability's `radius_m` with a
+## clear line, itself included, at least `missing_frac` of its own max HP), `after_turn` (the hull turned at least `turn_deg`
+## net within `window_s`, reload left at most `reload_left_s`, an enemy in fire range), `front_shot` (an enemy in fire range,
+## reload left at most `reload_left_s`, and the bot stands within `front_arc_deg` either side of the enemy's hull heading),
+## `shot_ready` (an enemy in fire range, reload left at most `reload_left_s`), `moving_shot` (as `shot_ready`, and the hull
+## moves), `watching` (stationary, no enemy visible), `never`. "Enemy" = the nearest visible one.
+
+var _rules: Dictionary = {}
+var _state: MatchState = null
+var _me: TankState = null
+var _behaviour: StringName = &""
+var _enemy: TankState = null
+var _enemy_in_range: bool = false
+var _stationary: bool = false
+var _last_hp: int = -1
+var _last_hit_tick: int = -1000000
+var _last_heading: float = 0.0
+var _have_heading: bool = false
+## Signed hull turn per tick (rad), newest last.
+var _turns: Array[float] = []
+var _max_turns: int = 0
+
+
+## [param rules] = `db.ai("abilities")["rules"]` (ability id -> `{when, ...params}`); empty = the bot never uses one.
+func _init(p_rules: Dictionary = {}) -> void:
+	_rules = p_rules
+
+
+## Ability id -> the rule dictionary the bot follows.
+func rules() -> Dictionary:
+	return _rules
+
+
+## Reads this tick's picture; call every tick before [method choose]. [param visible] = ids from
+## [method Vision.visible_enemies_for], [param behaviour] = the bot's current behaviour (`retreat`, `cover`, ...),
+## [param fire_range_m] = the farthest it fires at.
+func update(state: MatchState, me: TankState, visible: Array[int], behaviour: StringName, fire_range_m: float) -> void:
+	_state = state
+	_me = me
+	_behaviour = behaviour
+	if _last_hp >= 0 and me.hp < _last_hp:
+		_last_hit_tick = state.tick
+	_last_hp = me.hp
+	var ar := state.ability_rules
+	_stationary = ar != null and Abilities.is_stationary(me, ar)
+	if _have_heading and ar != null:
+		_turns.append(SimMath.angle_diff(_last_heading, me.heading))
+		if _max_turns == 0:
+			_max_turns = _longest_window_ticks(ar)
+		while _turns.size() > _max_turns:
+			_turns.remove_at(0)
+	_last_heading = me.heading
+	_have_heading = true
+	_enemy = null
+	_enemy_in_range = false
+	var best := INF
+	for id in visible:
+		if id < 0 or id >= state.tanks.size():
+			continue
+		var e := state.tanks[id]
+		if not e.alive or e.team == me.team:
+			continue
+		var d := me.pos.distance_squared_to(e.pos)
+		if d < best:
+			best = d
+			_enemy = e
+	if _enemy != null:
+		_enemy_in_range = me.pos.distance_to(_enemy.pos) <= fire_range_m
+
+
+## "Q" or "E": the first slot whose ability is usable now ([method Abilities.refusal] is empty: unlocked, off cooldown,
+## not active, ...) and whose rule's condition holds; `""` = none this tick. Needs [method update] first.
+func choose(state: MatchState, me: TankState) -> String:
+	if _state == null or state.ability_rules == null:
+		return ""
+	for slot in ["Q", "E"]:
+		var id := Abilities.slot_ability(me, slot)
+		if id == "" or not _rules.has(id):
+			continue
+		if Abilities.refusal(state, me, slot) != "":
+			continue
+		if holds(id):
+			return slot
+	return ""
+
+
+## True when the condition of ability [param id]'s rule holds in the picture of the last [method update].
+func holds(id: String) -> bool:
+	if _state == null or _me == null or not _rules.has(id):
+		return false
+	var rule: Dictionary = _rules[id]
+	var ar := _state.ability_rules
+	match str(rule.get("when", "never")):
+		"retreating":
+			return _behaviour == &"retreat" or _hp_frac() < float(rule["hp_frac"])
+		"taking_fire":
+			return _hit_within(ar.ticks(float(rule["recent_s"]))) or _enemy_in_range
+		"holding_still":
+			return _stationary and (_enemy == null or _behaviour == &"cover")
+		"allies_hurt":
+			return _missing_frac(float(ar.params(id).get("radius_m", 0.0))) >= float(rule["missing_frac"])
+		"after_turn":
+			return _turned_deg(ar.ticks(float(rule["window_s"]))) >= float(rule["turn_deg"]) \
+					and _shot_soon(float(rule["reload_left_s"]))
+		"front_shot":
+			return _shot_soon(float(rule["reload_left_s"])) and _in_front_arc(float(rule["front_arc_deg"]))
+		"shot_ready":
+			return _shot_soon(float(rule["reload_left_s"]))
+		"moving_shot":
+			return not _stationary and _shot_soon(float(rule["reload_left_s"]))
+		"watching":
+			return _stationary and _enemy == null
+	return false
+
+
+func _hp_frac() -> float:
+	return float(_me.hp) / float(_me.max_hp)
+
+
+func _hit_within(ticks: int) -> bool:
+	return _state.tick - _last_hit_tick <= ticks
+
+
+## An enemy in fire range and the gun loaded within [param reload_left_s].
+func _shot_soon(reload_left_s: float) -> bool:
+	return _enemy_in_range and _me.reload_left_s <= reload_left_s
+
+
+## Net hull turn (degrees, absolute) over the last [param ticks] ticks.
+func _turned_deg(ticks: int) -> float:
+	var sum := 0.0
+	for i in mini(ticks, _turns.size()):
+		sum += _turns[_turns.size() - 1 - i]
+	return rad_to_deg(absf(sum))
+
+
+## True when the bot stands within [param arc_deg] either side of the nearest enemy's hull heading (its front, where
+## the enemy's front plate faces).
+func _in_front_arc(arc_deg: float) -> bool:
+	if _enemy == null:
+		return false
+	var bearing := SimMath.heading_of(_me.pos - _enemy.pos)
+	return rad_to_deg(absf(SimMath.angle_diff(_enemy.heading, bearing))) <= arc_deg
+
+
+## HP missing on living allies (itself included) within [param radius_m] with a clear line, as a share of its own max HP.
+func _missing_frac(radius_m: float) -> float:
+	var missing := 0
+	for t in _state.tanks:
+		if not t.alive or t.team != _me.team:
+			continue
+		if t.id != _me.id and (t.pos.distance_to(_me.pos) > radius_m or not Vision.line_clear(_state, _me, t)):
+			continue
+		missing += t.max_hp - t.hp
+	return float(missing) / float(_me.max_hp)
+
+
+func _longest_window_ticks(ar: AbilityRules) -> int:
+	var longest := 1
+	for id: String in _rules:
+		var rule: Dictionary = _rules[id]
+		if rule.has("window_s"):
+			longest = maxi(longest, ar.ticks(float(rule["window_s"])))
+	return longest

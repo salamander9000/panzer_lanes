@@ -1,0 +1,104 @@
+class_name AbilityRules
+extends RefCounted
+## Typed view of `data/abilities.json` plus the few crew numbers the ability code needs, built once per match (and kept
+## in [member MatchState.ability_rules] so [Vision], [Gun] and [Shells] can read the status numbers). A data dir without
+## `abilities.json` gives `available == false`: no tank has an ability, so every use is refused `no_ability` ([Abilities]).
+
+## False when the data dir has no abilities file.
+var available: bool = false
+var tick_hz: int = 30
+## Role -> Q ability id (`scout` counts as `light`).
+var role_q: Dictionary = {}
+## Old tank-data E id -> ability id.
+var legacy_ids: Dictionary = {}
+var unlock_q: int = 1
+var unlock_e: int = 3
+## A hull counts as stationary at or below this speed (m/s) and hull turn rate (rad/s).
+var stationary_speed_mps: float = 0.2
+var stationary_turn_rad_s: float = 0.0
+## Lowest total recovery multiplier (crew x abilities) while an ability shortens the recovery.
+var recovery_floor: float = 0.4
+## Ability id -> its raw dictionary (`name`, `slot`, `effect`, `implemented`, `cooldown_s`, `lock_group`, `params`).
+var table: Dictionary = {}
+var blind_ticks: int = 90
+var blind_sight_m: float = 20.0
+var blind_immunity_ticks: int = 180
+var ambush_sight_cap_m: float = 60.0
+var smoke_inside_sight_m: float = 6.0
+## Out-of-combat delay (ticks) before Field Repairs heal (`crew.json`).
+var field_repairs_delay_ticks: int = 240
+
+
+## Builds the rules from [param db] (which may lack the ability files) for a sim running at [param p_tick_hz].
+static func from_db(db: DataDB, p_tick_hz: int) -> AbilityRules:
+	var r := AbilityRules.new()
+	r.tick_hz = p_tick_hz
+	var d := db.abilities()
+	if d.is_empty():
+		return r
+	r.available = true
+	r.role_q = d["role_q"]
+	r.legacy_ids = d["legacy_ids"]
+	r.unlock_q = int(d["unlock_level"]["Q"])
+	r.unlock_e = int(d["unlock_level"]["E"])
+	r.stationary_speed_mps = float(d["stationary"]["max_speed_mps"])
+	r.stationary_turn_rad_s = deg_to_rad(float(d["stationary"]["max_turn_dps"]))
+	r.recovery_floor = float(d["recovery_mult_floor"])
+	r.table = d["abilities"]
+	var st: Dictionary = d["statuses"]
+	r.blind_ticks = r.ticks(float(st["blinded"]["duration_s"]))
+	r.blind_sight_m = float(st["blinded"]["blind_sight_m"])
+	r.blind_immunity_ticks = r.ticks(float(st["blinded"]["immunity_s"]))
+	r.ambush_sight_cap_m = float(st["ambushed"]["sight_cap_m"])
+	r.smoke_inside_sight_m = float(st["smoke"]["inside_sight_m"])
+	var crew := db.crew()
+	if not crew.is_empty():
+		r.field_repairs_delay_ticks = r.ticks(float(crew["field_repairs_delay_s"]))
+	return r
+
+
+## Seconds -> whole ticks (rounded).
+func ticks(seconds: float) -> int:
+	return roundi(seconds * float(tick_hz))
+
+
+func has_ability(id: String) -> bool:
+	return table.has(id)
+
+
+## The raw dictionary of ability [param id] (empty when unknown).
+func ability(id: String) -> Dictionary:
+	return table.get(id, {})
+
+
+## Params dictionary of ability [param id] (empty when unknown).
+func params(id: String) -> Dictionary:
+	return ability(id).get("params", {})
+
+
+## Cooldown key of an ability: its lock group when it has one, else its id.
+func cooldown_key(id: String) -> String:
+	var a := ability(id)
+	return str(a.get("lock_group", id))
+
+
+## Q ability id of a tank role (`""` = none).
+func q_for_role(role: String) -> String:
+	return str(role_q.get("light" if role == "scout" else role, ""))
+
+
+## E ability id of a configuration (`abilities.E` of [param config]; when it has none, of tank data [param tank_data],
+## the family's own `abilities`), mapped through the legacy ids; `""` = none. An id the table does not know is returned
+## as it is (the validator refuses it in real data).
+func e_for_config(config: Dictionary, tank_data: Dictionary = {}) -> String:
+	var e := _e_of(config)
+	if e == "":
+		e = _e_of(tank_data)
+	return str(legacy_ids.get(e, e)) if e != "" else ""
+
+
+func _e_of(holder: Dictionary) -> String:
+	var ab: Variant = holder.get("abilities")
+	if ab is Dictionary and (ab as Dictionary).get("E") is String:
+		return str((ab as Dictionary)["E"])
+	return ""

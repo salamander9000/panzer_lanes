@@ -44,6 +44,8 @@ var reachable: bool = true
 var clamped: bool = false
 ## True once the flight crossed an obstacle's footprint above it (ADR 0020 batch metric).
 var over_obstacle: bool = false
+## Ability id of the prepared shot this shell was fired with (`vision_port_shot`, `hvap`, ...), `""` = a plain shell.
+var prep: String = ""
 
 
 ## A shell made by hand (tests, tools): horizontal speed [param p_speed], launch speed [param p_vz] up, gravity
@@ -87,6 +89,7 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_float(aim_height)
 	ctx.put_bool(aim_hull_down)
 	ctx.put_bool(over_obstacle)
+	ctx.put_string(prep)
 	ctx.put_int(over_ids.size())
 	for i in over_ids:
 		ctx.put_int(i)

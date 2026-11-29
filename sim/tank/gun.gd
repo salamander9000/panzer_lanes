@@ -7,10 +7,11 @@ const RELOAD_EPS: float = 1.0e-6
 
 
 ## Half-width (rad) of the yaw dispersion cone of [param t]'s next shot: the gun's `base` plus the bloom that moving and
-## turning the turret have built up (it decays over `recovery_s`, see [method update]). The yaw error of a shot is uniform
+## turning the turret have built up (it decays over `recovery_s`, see [method update]), times the next shot's multiplier
+## from [AbilityMods] (prepared shots, the first shot from ambush). The yaw error of a shot is uniform
 ## in `+-` this; the one number [method update], the bots and the HUD spread circle read.
 static func cone_rad(t: TankState) -> float:
-	return t.def.gun.base_disp_rad + t.bloom_rad
+	return (t.def.gun.base_disp_rad + t.bloom_rad) * t.mods.shot_disp_mult
 
 
 ## Half-width (rad) of the elevation error cone: [method cone_rad] x `shells.vertical_dispersion_mult` (x
@@ -40,7 +41,11 @@ static func vertical_dispersion_deg(t: TankState, hull_down: bool, rules: SimRul
 ## spread at the target is what the old hit-height error was, `distance x tan(error)`). [param state] supplies the
 ## tanks and map for the intended target. The aim point is the tank's commanded `aim_point`; before its first command
 ## (`has_aim` false; [method Match.step] ignores non-finite aim points, so it is never NaN) it is the tank's own pivot,
-## which finds no target and gives the default aimed height. The shell fires the gun's `default_ammo`.
+## which finds no target and gives the default aimed height. The shell fires the gun's `default_ammo`, or the ammo of the
+## pending prepared shot (HVAP) and records that preparation in `shell.prep`.
+## Abilities ([member TankState.mods]): Sprint stops the shot (`no_fire`); Stabilizer / Steady Advance / the crew scale the
+## movement part of the bloom (the smallest multiplier, [method AbilityMods.moving_mult]); Quick Lay / Stabilizer / Snap Lay
+## shorten the recovery time ([method AbilityMods.recovery_total]).
 ## Returns the new shell (id and event are set by the caller) or null.
 static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules, rng: RandomNumberGenerator,
 		state: MatchState) -> ShellState:
@@ -51,12 +56,14 @@ static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules
 	# bloom: target from the current movement and turret turning, decays over recovery_s
 	var move_frac := minf(absf(t.speed) / def.max_fwd_mps, 1.0)
 	var turn_frac := minf(turret_step / (def.traverse_rad_s * dt), 1.0)
-	var target := gun.moving_add_rad * move_frac + gun.turret_turn_add_rad * turn_frac
+	var mods := t.mods
+	var target := gun.moving_add_rad * move_frac * mods.moving_mult(t) + gun.turret_turn_add_rad * turn_frac
 	var decay := INF
 	if gun.recovery_s > 0.0:
-		decay = (gun.moving_add_rad + gun.turret_turn_add_rad) / gun.recovery_s * dt
+		var floor_mult := state.ability_rules.recovery_floor if state != null and state.ability_rules != null else 0.0
+		decay = (gun.moving_add_rad + gun.turret_turn_add_rad) / (gun.recovery_s * mods.recovery_total(t, floor_mult)) * dt
 	t.bloom_rad = maxf(0.0, maxf(target, t.bloom_rad - decay))
-	if not fire or t.reload_left_s > RELOAD_EPS:
+	if not fire or mods.no_fire or t.reload_left_s > RELOAD_EPS:
 		return null
 	t.reload_left_s = gun.reload_s
 	var muzzle := t.muzzle()
@@ -80,7 +87,8 @@ static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules
 	shell.speed = launch["hspeed"]
 	shell.vz = launch["vz"]
 	shell.gravity = launch["g"]
-	shell.ammo = gun.default_ammo
+	shell.ammo = mods.prep_ammo if mods.prep_ammo != "" else gun.default_ammo
+	shell.prep = mods.prep
 	var intended: TankState = aim["target"]
 	shell.aim_target = intended.id if intended != null else -1
 	shell.aim_height = float(aim["height"])

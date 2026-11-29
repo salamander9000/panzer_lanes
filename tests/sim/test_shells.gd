@@ -648,9 +648,8 @@ func test_heat_ricochets_above_its_own_angle() -> void:
 	assert_ne(h2[0].data["result"], "ricochet", "the same shot with AP is under its 70 degrees")
 
 
-## Re-pinned 877273099675831630 -> 1871167099746176988 (roadmap 2.1b, ADR 0026): `TankState.hash_into` gained the
-## configuration id (`stock` for these fixture tanks) next to the loadout ids; the events (108) and the match are unchanged.
-const GOLDEN_SPREAD_ZERO_HASH: int = 1871167099746176988
+## Re-pinned for roadmap 2.1b (configuration id in the hash) and 2.4 (abilities, crew assist record state in the hash); the events (108) and the rng stream are unchanged.
+const GOLDEN_SPREAD_ZERO_HASH: int = -427418514916856281
 const GOLDEN_SPREAD_ZERO_EVENTS: int = 108
 
 # --- spread knobs (B027) ---------------------------------------------------------------------------------------------

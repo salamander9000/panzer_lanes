@@ -52,7 +52,7 @@ var roof_mm: float = 0.0
 ## Role of the active configuration (`light` / `medium` / `heavy` / `td` / `support`, or the legacy `scout` of a tank
 ## without configurations); the team caps will use it.
 var role: String = ""
-## Id of the configuration's E ability (`abilities.E`); "" = none. The sim only carries it.
+## Id of the configuration's E ability (`abilities.E`, mapped through the `legacy_ids` of `data/abilities.json`); "" = none.
 var ability_e: String = ""
 ## Model variant names of the configuration (`model.hull` / `model.turret`); "" = the base part. View only.
 var model_hull: String = ""
@@ -61,6 +61,17 @@ var model_turret: String = ""
 ## asked for; `stock` for a tank without `configurations`), `gun` (the fitted gun, the configuration's stock one when
 ## none was asked for), `kit`, `engine`.
 var loadout: Dictionary = {"configuration": "", "gun": "", "kit": "", "engine": ""}
+## Id of the configuration's Q ability (`data/abilities.json` `role_q` of [member role]); `""` = none. Set by [method compose].
+var ability_q: String = ""
+## Crew modifiers the ability rules need *separately* from the baked gun / speed numbers (the strongest-of rules, ADR 0021):
+## total multiplier on the gun's movement dispersion (Smooth Driving) and on its recovery time (Snap Lay). 1 = none. The
+## composing code (crew) sets them instead of baking the two skills into [member gun]; [AbilityMods] and [Gun] apply them.
+var crew_moving_disp_mult: float = 1.0
+var crew_recovery_mult: float = 1.0
+## Out-of-combat regeneration (fraction of max HP per second, Field Repairs); 0 = none.
+var regen_frac_s: float = 0.0
+## Ability id -> extra seconds of its duration / window from the crew (Drill); see [method Abilities.prep_bonus_s].
+var prep_add_s: Dictionary = {}
 
 
 static func from_dicts(tank_id: String, t: Dictionary, g: GunDef, rules: SimRules) -> TankDef:
@@ -146,7 +157,9 @@ static func check_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> P
 ## - `shape_override` (ADR 0024, optional on the gun and the kit data): `{hull?: {...}, turret?: {...}}` keys replace the
 ##   same keys of `shape.hull` / `shape.turret` (the gun's first, then the kit's, so the kit wins); a turret override on
 ##   a casemate is ignored. [param pen_mult] scales the gun's penetration (a balance-batch knob, [member GunDef.pen_mult]).
-static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: SimRules, pen_mult: float = 1.0) -> TankDef:
+## - crew: [param crew_ranks] (skill id -> rank) are applied last, see [method apply_crew].
+static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: SimRules, pen_mult: float = 1.0,
+		crew_ranks: Dictionary = {}) -> TankDef:
 	var t: Dictionary = db.tank(tank_id).duplicate(true)
 	var config_id: String = str(loadout.get("configuration", TankConfigs.stock_id(t)))
 	var cfg: Dictionary = TankConfigs.get_config(t, config_id)
@@ -168,8 +181,9 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 	var d := TankDef.from_dicts(tank_id, t, g, rules)
 	d.loadout = {"configuration": config_id, "gun": gun_id, "kit": kit_id, "engine": engine_id}
 	d.role = str(cfg.get("role", t.get("role", "")))
-	var abilities: Variant = cfg.get("abilities")
-	d.ability_e = str((abilities as Dictionary).get("E", "")) if abilities is Dictionary else ""
+	var ability_rules := AbilityRules.from_db(db, rules.tick_hz)
+	d.ability_q = ability_rules.q_for_role(d.role)
+	d.ability_e = ability_rules.e_for_config(cfg, t)
 	var model: Variant = cfg.get("model")
 	if model is Dictionary:
 		var mh: Variant = (model as Dictionary).get("hull")
@@ -195,6 +209,7 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 		d.accel_mps2 *= float(eng["accel_mult"])
 		d.turn_rad_s *= float(eng["turn_mult"])
 		d.turn_moving_rad_s *= float(eng["turn_mult"])
+	apply_crew(d, db, crew_ranks)
 	return d
 
 
@@ -229,6 +244,53 @@ static func _apply_configuration(t: Dictionary, cfg: Dictionary) -> void:
 	m["turn_dps_moving"] = float(m["turn_dps_moving"]) * turn
 	var tur2: Dictionary = t["turret"]
 	tur2["traverse_dps"] = float(tur2["traverse_dps"]) * float(mob.get("traverse_mult", 1.0))
+
+
+## Applies the crew skills [param ranks] (skill id -> rank, validated by the caller) of `crew.json` to [param d]; each rank
+## value is the *total* at that rank (not compounding). Several skills on one stat multiply (mults) or add. Stats:
+## `reload_mult` (gun reload), `base_disp_mult` (gun base dispersion), `speed_mult` (forward and reverse top speed),
+## `turn_mult` (both hull turn rates), `sight_add_m` (`vision_m`), `regen_frac_s`, `prep_add_s` (per ability id of the skill's
+## `abilities`), and `recovery_mult` / `moving_disp_mult`, which go to [member crew_recovery_mult] / [member crew_moving_disp_mult]
+## (Snap Lay and Smooth Driving join the strongest-of rules of the abilities, so they are not baked into the gun).
+## Skills without ranks, unknown or not implemented ones change nothing.
+static func apply_crew(d: TankDef, db: DataDB, ranks: Dictionary) -> void:
+	if ranks.is_empty():
+		return
+	var skills: Dictionary = db.crew().get("skills", {})
+	var ids: Array = ranks.keys()
+	ids.sort()
+	for id: String in ids:
+		if not skills.has(id) or not bool((skills[id] as Dictionary).get("implemented", true)):
+			continue
+		var skill: Dictionary = skills[id]
+		var rank := clampi(int(ranks[id]), 0, CrewRules.max_rank_of(skill))
+		if rank < 1:
+			continue
+		var stats: Dictionary = skill["ranks"]
+		for stat: String in stats:
+			var v := float((stats[stat] as Array)[rank - 1])
+			match stat:
+				"reload_mult":
+					d.gun.reload_s *= v
+				"base_disp_mult":
+					d.gun.base_disp_rad *= v
+				"recovery_mult":
+					d.crew_recovery_mult *= v
+				"moving_disp_mult":
+					d.crew_moving_disp_mult *= v
+				"speed_mult":
+					d.max_fwd_mps *= v
+					d.max_rev_mps *= v
+				"turn_mult":
+					d.turn_rad_s *= v
+					d.turn_moving_rad_s *= v
+				"sight_add_m":
+					d.vision_m += v
+				"regen_frac_s":
+					d.regen_frac_s += v
+				"prep_add_s":
+					for aid: String in skill.get("abilities", []):
+						d.prep_add_s[aid] = float(d.prep_add_s.get(aid, 0.0)) + v
 
 
 ## Height of the top of the turret box (m); the hull height for casemates.

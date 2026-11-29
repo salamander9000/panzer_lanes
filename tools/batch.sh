@@ -5,6 +5,9 @@
 #        [--loadout-a gun=ID,kit=ID,engine=ID] [--loadout-b ...]   (any subset; none = stock gun, no kit / engine; ADR 0019)
 #        [--pen-mult-b F]      scale tank b's gun penetration (e.g. 0.98 / 1 / 1.02, the B027 cliff test)
 #        [--pen-spread F] [--damage-spread F]   override rules/armour.json pen_spread_frac / damage_spread_frac (0..1)
+#        [--abilities on|off]  bots use their Q / E abilities (default off; E needs crew level 3)
+#        [--crew-level N]      both crews at level N (1..10) with N-1 skill picks from data/ai/builds.json
+#        [--crew-xp on|off]    crews earn XP, level up and pick skills in the fight (default off)
 #     Run i uses seed S+i; with --swap on (default) odd runs seat tank b in seat 0 (the map is not symmetric).
 #     JSON lines go to out/batch/<timestamp>_duel_<a>_<b>.jsonl (or --out); the summary table goes to stdout.
 #   tools/batch.sh match [--runs 20] [--seed 1] [--roster mirror|sides] [--bots 3v3]

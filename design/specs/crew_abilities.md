@@ -94,4 +94,88 @@ Bots get their data builds. That lets David try every ability in a duel before t
 
 ## As built
 
-(filled in by the implementing orchestrator)
+### Part 1: abilities, statuses, vision (roadmap 2.4)
+
+Code: `sim/abilities/` (`abilities.gd` rules, `ability_mods.gd` derived modifiers, `ability_rules.gd` typed data, `status_state.gd`,
+`smoke_area.gd`), `sim/crew/crew_state.gd`; hooks in `Movement`, `Gun`, `Shells`, `Vision`, `Match.step`. Data:
+[`data/abilities.json`](../../data/abilities.json), [README](../../data/README.md#abilitiesjson-crewjson-aiabilitiesjson-aibuildsjson).
+Numbers are first guesses; every number is in data. E comes from the **active configuration** (ADR 0026, 0028):
+`TankDef.compose` reads `configurations[].abilities.E` of the configuration in the seat loadout (the stock one when it names none;
+an implicit `stock` configuration carries the tank's top-level `abilities.E`), mapped through `legacy_ids` (`apcr_burst` -> `hvap`,
+`demo_shot` -> `demolition_shot`) by `AbilityRules.e_for_config`; a configuration without an E gets none (the family's own
+`abilities`, when a tank file still has them, is the fallback). Q is the role's, the role also that of the configuration. The def cache key
+of a seat includes the configuration, and a crew skill pick recomposes with the same configuration / loadout. The validator checks every
+configuration's E (planned ones too) against `abilities.json`. Built-in E ids not yet implemented (`rapid_construction`,
+`recovery_assist`) are refused `not_implemented` when used. `--loadout-a configuration=...` and `--crew-level` use the configuration's role.
+
+- **Use**: `TankCommand.ability = "Q" | "E"`, handled in tick step 1b by tank id. Refusals cost nothing and send
+  `ability_refused` with a reason, checked in this order: `dead`, `disabled`, `no_ability`, `not_implemented`, `locked` (crew
+  level below `unlock_level`), `active` (same status running), `prepared` (another prepared shot pending), `cooldown` (lock
+  group included), `moving` (Ambush / Observe need a stationary hull: speed <= 0.2 m/s and commanded turn <= 1 deg/s),
+  `no_ammo` (HVAP, gun without `ammo.apcr`; the stock `m3_75` has none, `m1a1_76` does).
+- **Timing**: an ability used in tick T with duration D ticks is in effect for ticks T .. T+D-1 and expires at the status step of
+  tick T+D-1; the cooldown starts at use. Statuses never stack or refresh; death clears them (`status_ended death`), cooldowns
+  keep running.
+- **Effects** (`AbilityMods` from the statuses; strongest-of rules inside): Sprint (+25 % speed both ways, +40 % accel, no fire),
+  Fighting Withdrawal (reverse x1.5 capped at the forward top speed, reverse accel x1.5; with Sprint the larger reverse mult),
+  Brace (`partial` hits x0.75, `roundi`), Smoke Screen / Dischargers (a `SmokeArea` at the tank), Ambush (`arming` for `arm_s`,
+  `active` for `duration_s`; breaks on hull move / turn (`moved`), firing (`fired`), damage (`damaged`); the first shot from
+  active ambush has x0.8 dispersion), Repair Aura (strongest heal per tank, LOS blocked by high obstacles / wrecks / smoke, no
+  overheal, `tank_healed` at most once a second), Observe (+25 m sight, ends on movement), Stabilizer / Moving Fire (movement
+  dispersion x0.25, recovery time x0.75), Quick Lay (recovery time x0.5; total with crew Snap Lay floored at
+  `recovery_mult_floor` 0.40), Steady Advance (movement dispersion x0.35 while |speed| <= 0.4 x forward top), the prepared shots
+  Vision Port Shot / Precision Shot (cone x0.8 / x0.6) / HVAP (apcr ammo, 2 charges) / Demolition Shot (consumed, no effect on
+  tanks). A prepared shot is consumed by the next shell fired (a miss too); `ShellState.prep` and `shot_fired.prep` record it.
+  Movement dispersion takes the smallest of `TankDef.crew_moving_disp_mult`, Stabilizer and Steady Advance.
+- **Blinded**: a Vision Port Shot shell that hits `front` (hull or turret) with `pen` / `partial` blinds the target (if it
+  survives) for 3 s; not on side / rear / chip / ricochet; `status_resisted {reason active | immune}`; immunity 6 s from the end.
+- **Vision**: range = `vision_m` + Observe, `min` with the blind range when the viewer is blinded, `min` with the ambush cap
+  (60 m) when the target is in active ambush. A line touching a formed smoke circle is blocked unless both end points are in
+  that cloud and within 6 m. `visible_enemies_for(state, viewer)` is the personal view (see architecture).
+- **Not built**: `implemented: false` abilities (smoke_shell, rapid_construction, recovery_assist, secondary_gun) and skills
+  (relay, signal_discipline). Crew: see Part 2.
+- **Tests**: `tests/sim/test_abilities.gd`, `tests/sim/test_statuses_vision.gd`, `tests/unit/test_data_abilities.gd`.
+
+### Part 2: crew XP, levels, picks, skills (roadmap 2.4)
+
+Code: `sim/crew/crew.gd` (static rules), `crew_rules.gd` (typed `crew.json`, `MatchState.crew_rules`), `crew_state.gd`
+(`tank.crew`, hashed: `level`, `xp`, `ranks`, `offers`, `offer_deadline_tick`, `pending_levels`, `damagers`); hooks in
+`Shells._apply_hit` (damage / kill XP), `Match.step` (1b picks, 6b `Crew.step`), `TankDef.compose` / `apply_crew`
+(skills -> def). Data: [`data/crew.json`](../../data/crew.json), all numbers first guesses.
+
+- **XP** (only when `MatchSetup.crew_xp` is on): damage dealt = the HP actually removed (a clamped last hit pays only what was
+  left) x `damage_per_100` / 100, fractional XP is kept as a float; kill = `kill` (also for a tank that died the same tick);
+  assist = `assist` for every other enemy tank that damaged the victim within `assist_window_s` (inclusive) before the kill
+  (the victim's `crew.damagers`, attacker id -> last damage tick, is hashed and cleared on death); no XP for hits on a teammate.
+  `Crew.add_xp(state, tank, kind, events, scale)` is the one entry (`damage` / `kill` / `assist` / `wave_kill` / `depot_capture`):
+  the wave and depot hooks exist, nothing calls them yet. Each award sends `crew_xp {tank, amount, reason, xp, level}`.
+- **Levels**: `Crew.step` (6b, tanks in id order) raises the level while `xp >= xp_to_next[level-1]`, the rest carries over; at
+  `max_level` the XP is dropped and no more is earned. The level (so the E unlock) rises at once; the offer follows.
+- **Offers**: `offer_count` ids drawn without replacement from the sorted implemented skills below max rank, `randi_range` on
+  the remaining list, from the match rng (a match with `crew_xp` off never draws). Event `crew_level_up {tank, level, offers}`
+  when the offer opens (`level` = the level that earned it); empty `offers` when nothing is eligible (nothing opens). One open
+  offer per tank; further level-ups queue in `pending_levels` and open one per step after the open one is resolved.
+- **Picks**: `TankCommand.crew_pick` (step 1b, a dead tank's too) naming an offered skill: rank + 1, `crew_skill_picked {tank, skill,
+  rank, timeout: false}`, offer closed, def composed again (`hp` and `max_hp` unchanged, the other tanks' defs untouched).
+  Else `crew_pick_refused {tank, skill, reason}`, reasons `no_offer` / `not_offered`; the offer stays open. `pick_timeout_s` after the
+  offer opened the first offered skill is taken at the crew step (`timeout: true`).
+- **Skills in the def**: `TankDef.compose(..., crew_ranks)` applies `TankDef.apply_crew` last; rank values are totals per rank (not
+  compounding). Seat ranks of `set_seat_crew` apply at match start; the match's def cache key includes the ranks.
+  Smooth Driving and Snap Lay are *not* baked into the gun: they set `TankDef.crew_moving_disp_mult` / `crew_recovery_mult`, which
+  the ability mods combine (strongest-of with Stabilizer / Steady Advance, 0.40 floor with Quick Lay). Field Repairs sets
+  `regen_frac_s`, healed out of combat by the heal step (no damage dealt or taken for `field_repairs_delay_s`, strongest source
+  with Repair Aura, never both). Drill fills `TankDef.prep_add_s` (ability id -> seconds), read by `Abilities.prep_bonus_s`.
+
+| Skill (member) | Per rank (1 / 2 / 3, totals) | Where it lands | Implemented |
+|---|---|---|---|
+| fast_loader (loader) | reload x0.96 / 0.92 / 0.88 | `gun.reload_s` | yes |
+| drill (loader) | +1 / 2 / 3 s | `prep_add_s` of Quick Lay (duration) and Precision Shot (window) | yes |
+| steady_aim (gunner) | base dispersion x0.95 / 0.90 / 0.85 | `gun.base_disp_rad` | yes |
+| snap_lay (gunner) | recovery time x0.92 / 0.84 / 0.76 | `crew_recovery_mult` | yes |
+| smooth_driving (driver) | movement dispersion x0.95 / 0.90 / 0.85 | `crew_moving_disp_mult` | yes |
+| mobility (driver) | top speed (fwd + rev) x1.02 / 1.04 / 1.06, both turn rates x1.03 / 1.06 / 1.09 | `max_fwd_mps`, `max_rev_mps`, `turn_*` | yes |
+| eagle_eye (commander) | +4 / 8 / 12 m sight | `vision_m` | yes |
+| field_repairs (commander) | +0.15 / 0.30 / 0.45 % max HP per second out of combat | `regen_frac_s` | yes |
+| relay, signal_discipline (radio) | request delay / silence cap | not applied | no (Phase 4) |
+
+- **Tests**: `tests/sim/test_crew.gd`.

@@ -34,6 +34,28 @@ var aim_point: Vector2 = Vector2.ZERO
 ## False until the first command with an aim point: the turret then just rides the hull.
 var has_aim: bool = false
 var def: TankDef = null
+## `last_combat_tick` of a tank that never fought.
+const NO_COMBAT: int = -1000000
+
+## Running statuses, sorted by id ([StatusState]; abilities and blinded).
+var statuses: Array[StatusState] = []
+## Cooldown key (lock group, else ability id) -> tick the ability is ready again.
+var cooldowns: Dictionary = {}
+## Status id -> tick until which a new application is refused (recovery immunity, `blinded`).
+var immune_until: Dictionary = {}
+## Healing below one HP waiting to be applied (Repair Aura, Field Repairs).
+var heal_accum: float = 0.0
+## HP healed since the last `tank_healed` event, and the tick that event was last sent (at most one per second).
+var heal_report_hp: int = 0
+var heal_report_tick: int = NO_COMBAT
+## What healed most recently (`repair_aura` / `field_repairs`), for the `tank_healed` event.
+var heal_report_source: String = ""
+## Last tick this tank dealt or took damage (hit by / hit with a shell); [constant NO_COMBAT] = never.
+var last_combat_tick: int = NO_COMBAT
+## Crew level, XP, skills ([CrewState]).
+var crew: CrewState = CrewState.new()
+## Derived from the statuses at the start of each tick; not state, not hashed ([AbilityMods]).
+var mods: AbilityMods = AbilityMods.new()
 
 
 static func spawn(p_id: int, p_team: int, p_def: TankDef, p_pos: Vector2, p_heading: float) -> TankState:
@@ -102,3 +124,24 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_float(steer)
 	ctx.put_vec2(aim_point)
 	ctx.put_bool(has_aim)
+	ctx.put_int(statuses.size())
+	for st in statuses:
+		st.hash_into(ctx)
+	_hash_ints(ctx, cooldowns)
+	_hash_ints(ctx, immune_until)
+	ctx.put_float(heal_accum)
+	ctx.put_int(heal_report_hp)
+	ctx.put_int(heal_report_tick)
+	ctx.put_string(heal_report_source)
+	ctx.put_int(last_combat_tick)
+	crew.hash_into(ctx)
+
+
+## String -> int dictionary in sorted key order.
+static func _hash_ints(ctx: HashCtx, d: Dictionary) -> void:
+	var keys: Array = d.keys()
+	keys.sort()
+	ctx.put_int(keys.size())
+	for k: String in keys:
+		ctx.put_string(k)
+		ctx.put_int(int(d[k]))

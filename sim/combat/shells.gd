@@ -27,7 +27,9 @@ extends RefCounted
 ## phase (alive tanks, wrecks as they were; hit points are not touched). Then the results are applied in shell id
 ## order: every hit counts, even on a tank another shell of this tick already took to 0 (hp clamps at 0); the kill
 ## credit (`tank_destroyed.by`) goes to the owner of the first shell, in id order, that takes hp to 0; wrecks of the
-## tanks killed this tick appear after the phase. A shooter's own wreck is still ignored by its shells: a casemate
+## tanks killed this tick appear after the phase. Abilities hook into each hit ([Abilities]): Brace scales the damage of
+## `partial` hits, ambush breaks on damage, a prepared Vision Port Shot blinds on a pen / partial front hit, a kill clears the
+## target's statuses. A shooter's own wreck is still ignored by its shells: a casemate
 ## muzzle can start inside its own hull box, so a shell could otherwise hit the wreck of its owner the next tick.
 ##
 ## **Spread knobs** (`rules/armour.json` `pen_spread_frac`, `damage_spread_frac`; 0 = off, no draw): while applying a
@@ -299,8 +301,9 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 		base_damage *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.damage_spread_frac
 	var plate := target.def.plate(face)
 	var res := Armour.resolve(pen, plate.x, plate.y, r["h"], base_damage, ar, face, shell.ammo)
-	var damage: int = res["damage"]
+	var damage: int = Abilities.modify_damage(target, str(res["result"]), int(res["damage"]))   # Brace scales partials
 	var was_alive := target.hp > 0
+	var hp_before := target.hp
 	target.hp = maxi(target.hp - damage, 0)
 	var p: Vector3 = r["point"]
 	events.append(SimEvent.new(state.tick, &"shell_hit", {
@@ -311,6 +314,10 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 		"hit_height": p.y, "over": shell.over_ids.size(), "over_obstacle": shell.over_obstacle,
 		"hull_down": shell.aim_hull_down, "ammo": shell.ammo,
 	}))
+	# abilities / crew: combat timers, ambush break, Vision Port Shot blinding; damage XP (the HP actually removed)
+	Abilities.after_hit(state, shooter, target, shell, str(res["result"]), face, damage, target.hp > 0, events)
+	if was_alive:
+		Crew.on_damage(state, shooter, target, hp_before - target.hp, events)
 	if not was_alive or target.hp > 0:
 		return null
 	target.alive = false
@@ -319,4 +326,6 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 	events.append(SimEvent.new(state.tick, &"tank_destroyed", {
 		"tank": target.id, "by": shell.owner, "point": SimEvent.vec(Vector2(p.x, p.z)),
 	}))
+	Crew.on_kill(state, shooter, target, events)
+	Abilities.on_death(state, target, events)
 	return target

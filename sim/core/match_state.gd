@@ -15,6 +15,17 @@ var next_shell_id: int = 0
 var contacts: Array[String] = []
 ## Name of the start scenario in use (resolved when the start was `random`).
 var start_name: String = ""
+## Smoke clouds in the order they were made (ids ascending) and the next id.
+var smokes: Array[SmokeArea] = []
+var next_smoke_id: int = 0
+## Setup switches (hashed): abilities usable at all; crew XP earned (the duel sandbox sets crew levels directly).
+var abilities_enabled: bool = true
+var crew_xp: bool = false
+## Typed `data/abilities.json` (not state, not hashed): [Vision], [Gun] and [Shells] read the status numbers from it. Null
+## in a hand-built state: no ability effects.
+var ability_rules: AbilityRules = null
+## Typed `data/crew.json` (not state, not hashed). Null in a hand-built state: no crew XP, offers or picks.
+var crew_rules: CrewRules = null
 
 
 func hash_into(ctx: HashCtx) -> void:
@@ -23,6 +34,12 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_int(rng.state)
 	ctx.put_int(next_shell_id)
 	ctx.put_string(start_name)
+	ctx.put_int(next_smoke_id)
+	ctx.put_bool(abilities_enabled)
+	ctx.put_bool(crew_xp)
+	ctx.put_int(smokes.size())
+	for sm in smokes:
+		sm.hash_into(ctx)
 	ctx.put_int(tanks.size())
 	for t in tanks:
 		t.hash_into(ctx)

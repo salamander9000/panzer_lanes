@@ -6,7 +6,11 @@ const USAGE := """usage:
   tools/batch.sh duel --a <tank> --b <tank> [--runs N=200] [--seed N=1] [--start headon|flank|random=headon]
         [--level easy|normal|hard=normal] [--level-a L] [--level-b L] [--max-s N=180] [--swap on|off=on]
         [--loadout-a configuration=ID,gun=ID,kit=ID,engine=ID] [--loadout-b ...] [--pen-mult-b F] [--pen-spread F] [--damage-spread F]
-        [--out path] [--print-lines]
+        [--abilities on|off=off] [--crew-level N=1] [--crew-xp on|off=off] [--out path] [--print-lines]
+        (abilities on: the sim allows Q / E and the bots use them per data/ai/abilities.json; E unlocks at crew level 3.
+         crew-level N: both crews start at level N with N-1 skill picks from data/ai/builds.json (1..10).
+         crew-xp on: crews earn XP in the fight, level up and the bots pick skills. Any of the three adds the ability / crew
+         lines to the summary and keys to the JSON lines; none = the old output.)
   tools/batch.sh match [--runs N] [--seed N] [--roster mirror|sides] [--bots 3v3]"""
 
 ## mode -> option -> allowed values ("int" = integer >= 0, "id" = lowercase id, "bots" = NvN, else a list)
@@ -17,7 +21,7 @@ const OPTIONS := {
 		"level-a": ["easy", "normal", "hard"], "level-b": ["easy", "normal", "hard"],
 		"max-s": "pos", "swap": ["on", "off"], "out": "path", "print-lines": "flag",
 		"loadout-a": "loadout", "loadout-b": "loadout", "pen-mult-b": "posfloat", "pen-spread": "frac",
-		"damage-spread": "frac",
+		"damage-spread": "frac", "abilities": ["on", "off"], "crew-level": "pos", "crew-xp": ["on", "off"],
 	},
 	"match": {
 		"runs": "int", "seed": "int", "roster": ["mirror", "sides"], "bots": "bots",
@@ -28,7 +32,7 @@ const REQUIRED := {"duel": ["a", "b"], "match": []}
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
-	var parsed := _parse(args)
+	var parsed := parse(args)
 	if parsed.has("error"):
 		printerr("batch: " + str(parsed["error"]))
 		printerr(USAGE)
@@ -43,17 +47,7 @@ func _init() -> void:
 
 ## Runs the duel batch; returns the exit code (0 ok, 1 bad usage / data problems).
 func _duel(o: Dictionary) -> int:
-	var opts := {
-		"a": o["a"], "b": o["b"], "seed": int(o.get("seed", "1")), "start": o.get("start", "headon"),
-		"level_a": o.get("level-a", o.get("level", "normal")), "level_b": o.get("level-b", o.get("level", "normal")),
-		"max_s": int(o.get("max-s", "180")), "swap": o.get("swap", "on") == "on",
-		"loadout_a": parse_loadout(str(o.get("loadout-a", ""))), "loadout_b": parse_loadout(str(o.get("loadout-b", ""))),
-		"pen_mult_b": float(o.get("pen-mult-b", "1")),
-	}
-	if o.has("pen-spread"):
-		opts["pen_spread"] = float(o["pen-spread"])
-	if o.has("damage-spread"):
-		opts["damage_spread"] = float(o["damage-spread"])
+	var opts := duel_options(o)
 	var runs := int(o.get("runs", "200"))
 	if runs < 1:
 		printerr("batch: --runs must be at least 1")
@@ -66,6 +60,32 @@ func _duel(o: Dictionary) -> int:
 		for e in errs:
 			printerr("batch: " + e)
 		return 1
+	return _run_duels(db, o, opts, runs)
+
+
+## The [DuelBatch] options of parsed duel options ([method parse] `opts`).
+static func duel_options(o: Dictionary) -> Dictionary:
+	var opts := {
+		"a": o["a"], "b": o["b"], "seed": int(o.get("seed", "1")), "start": o.get("start", "headon"),
+		"level_a": o.get("level-a", o.get("level", "normal")), "level_b": o.get("level-b", o.get("level", "normal")),
+		"max_s": int(o.get("max-s", "180")), "swap": o.get("swap", "on") == "on",
+		"loadout_a": parse_loadout(str(o.get("loadout-a", ""))), "loadout_b": parse_loadout(str(o.get("loadout-b", ""))),
+		"pen_mult_b": float(o.get("pen-mult-b", "1")),
+	}
+	if o.has("abilities"):
+		opts["abilities"] = o["abilities"] == "on"
+	if o.has("crew-level"):
+		opts["crew_level"] = int(o["crew-level"])
+	if o.has("crew-xp"):
+		opts["crew_xp"] = o["crew-xp"] == "on"
+	if o.has("pen-spread"):
+		opts["pen_spread"] = float(o["pen-spread"])
+	if o.has("damage-spread"):
+		opts["damage_spread"] = float(o["damage-spread"])
+	return opts
+
+
+func _run_duels(db: DataDB, o: Dictionary, opts: Dictionary, runs: int) -> int:
 	var tick_hz := int(db.rules("sim")["tick_hz"])
 	var path := str(o.get("out", ""))
 	if path.is_empty():
@@ -103,7 +123,7 @@ func _duel(o: Dictionary) -> int:
 
 
 ## Returns {mode, opts} or {error}.
-func _parse(args: PackedStringArray) -> Dictionary:
+static func parse(args: PackedStringArray) -> Dictionary:
 	if args.is_empty():
 		return {"error": "missing mode (duel or match)"}
 	var mode := args[0]

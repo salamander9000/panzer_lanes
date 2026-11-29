@@ -96,7 +96,7 @@ func test_valid_fixture_loads_clean() -> void:
 	var db := DataDB.new()
 	var errors := db.load_dir(FIXTURE)
 	assert_eq(errors, PackedStringArray(), "no errors")
-	assert_eq(db.file_count(), 17, "2 rules + 3 guns + 2 kits + 2 engines + 4 tanks + 2 rosters + 1 map + 1 ai files read")
+	assert_eq(db.file_count(), 21, "2 rules + 3 guns + 2 kits + 2 engines + 4 tanks + 2 rosters + 1 map + 3 ai + abilities + crew files read")
 
 
 func test_listings_are_sorted() -> void:
@@ -110,7 +110,7 @@ func test_listings_are_sorted() -> void:
 	assert_eq(db.engine_ids(), PackedStringArray(["test_engine_a", "test_engine_b"]))
 	assert_eq(db.map_ids(), PackedStringArray(["test_arena"]))
 	assert_eq(db.rule_names(), PackedStringArray(["armour", "sim"]))
-	assert_eq(db.ai_names(), PackedStringArray(["difficulty"]))
+	assert_eq(db.ai_names(), PackedStringArray(["abilities", "builds", "difficulty"]))
 
 
 func test_accessors_return_the_data() -> void:
@@ -213,7 +213,7 @@ func test_missing_tanks_guns_maps_folders_are_valid() -> void:
 		_remove_recursive(dir + "/" + sub)
 	var db := DataDB.new()
 	assert_eq(db.load_dir(dir), PackedStringArray())
-	assert_eq(db.file_count(), 2, "only the two rules files")
+	assert_eq(db.file_count(), 4, "the two rules files plus abilities.json and crew.json")
 
 
 func test_missing_rules_file_is_an_error() -> void:

@@ -11,7 +11,9 @@ All numbers of the game live here as JSON, loaded by `sim/data/data_db.gd` (`Dat
 | `rules/armour.json` | damage curve, ricochet, overmatch, caps ([tank_combat](../design/specs/tank_combat.md#damage)) |
 | `tanks/<side>/<id>.json` | one tank, or one chassis **family** with its `configurations` ([schema](#families-and-configurations)): role, tier, side, nation, mobility, shapes, armour, gun id, kits, engines, price |
 | `guns/<id>.json` | reload, shell speed, damage, penetration table, ammo, dispersion |
-| `ai/difficulty.json`, `ai/builds.json` | bot profiles and shop builds |
+| `ai/difficulty.json` | bot profiles ([schema](#aidifficultyjson)) |
+| `ai/abilities.json`, `ai/builds.json` | when bots use abilities; their crew skill preference per role ([schema](#abilitiesjson-crewjson-aiabilitiesjson-aibuildsjson)) |
+| `abilities.json`, `crew.json` | the Q / E ability table with statuses, crew levels, XP and skills (roadmap 2.4; [schema](#abilitiesjson-crewjson-aiabilitiesjson-aibuildsjson)) |
 | `view/<name>.json` | feel and look numbers of the game layer (camera, controls, HUD, effects, audio, greybox look); the sim never reads them |
 | `maps/<id>.json` | obstacles, spawns, lanes, depots, HQs |
 | `kits/<id>.json`, `engines/<id>.json` | armour kits and engines a tank can buy ([schemas](#kitsidjson)) |
@@ -321,6 +323,57 @@ required, all numbers `estimated` first guesses: `levels.easy|normal|hard` (what
 | `whisker_min_throttle`, `probe_speed_s`, `probe_push_gain`, `probe_slow_gain`, `probe_slow_min` | float | steering probes: only active above this throttle; extra probe length per m/s of speed; turn per unit of left/right clearance difference; slow-down from a blocked centre probe (gain, floor 0..1) |
 | `brake_margin_mult` | float > 0 | braking-distance safety factor before arriving |
 | `align_full_deg`, `align_zero_deg` | float | throttle is full when the goal is within `align_full_deg` of the nose and falls (in the cosine) to 0 at `align_zero_deg` (full < zero < 90) |
+
+### `abilities.json`, `crew.json`, `ai/abilities.json`, `ai/builds.json`
+
+Roadmap 2.4 ([crew_abilities](../design/specs/crew_abilities.md)); all numbers `estimated` first guesses, all four files
+optional for the loader (a data dir without them just has no abilities). Accessors: `db.abilities()`, `db.crew()`,
+`db.ai("abilities")`, `db.ai("builds")`.
+
+**`abilities.json`** (id `abilities`):
+
+| Key | Type | Meaning |
+|---|---|---|
+| `role_q` | obj | every roster role (`light`, `medium`, `heavy`, `td`, `support`) -> the id of its **Q** ability (a `slot: "Q"` entry; `scout` counts as `light`) |
+| `legacy_ids` | obj | other spelling of an E id in tank data -> ability id: `apcr_burst` -> `hvap` (the pre-families spelling), `demo_shot` -> `demolition_shot` (the spelling the 2.1b configurations use); applied wherever the E id is read, so the sim only sees ability ids |
+| `unlock_level` | `{Q, E}` int >= 1 | crew level that unlocks the slot |
+| `stationary` | `{max_speed_mps, max_turn_dps}` | a hull at or below both counts as standing still (Ambush / Observe need it, and break when it is exceeded) |
+| `recovery_mult_floor` | 0..1 | lowest total bloom-recovery-time multiplier while an ability shortens it (Quick Lay with Snap Lay) |
+| `abilities.<id>` | obj | `name`, `slot` (`Q` / `E`), `effect` (`buff`, `smoke`, `ambush`, `aura`, `prepared_shot`, and the not built `smoke_shell`, `construction`, `recovery_assist`, `secondary_gun`), `implemented` (false = every use refused `not_implemented`), `cooldown_s` > 0, `lock_group?` (abilities sharing a group share one cooldown), `params` (per ability, see below), `note?` |
+| `statuses.blinded` | obj | `duration_s`, `blind_sight_m` (sight while blinded), `immunity_s` (no re-blind after it ends) |
+| `statuses.ambushed` | obj | `sight_cap_m`: enemies see an active ambush only this close |
+| `statuses.smoke` | obj | `inside_sight_m`: two tanks in the same cloud see each other only this close |
+
+Params of the implemented abilities (the code knows these ids; `needs_*` flags optional): `sprint` {duration_s, fwd_rev_speed_mult,
+accel_mult, no_fire}; `smoke_screen` / `smoke_dischargers` {radius_m, form_s, duration_s, offset_m}; `brace` {duration_s,
+partial_damage_mult}; `ambush` {arm_s, duration_s, first_shot_disp_mult, needs_stationary}; `repair_aura` {duration_s, radius_m,
+heal_frac_s (of the recipient's max HP per second), needs_los}; `observe` {duration_s, sight_add_m, needs_stationary};
+`stabilizer` / `moving_fire` {duration_s, moving_disp_mult, recovery_mult}; `quick_lay` {duration_s, recovery_mult};
+`vision_port_shot` {window_s, disp_mult, on_front_hit: "blinded"}; `precision_shot` {window_s, disp_mult}; `hvap` {window_s,
+charges, ammo (the gun's `ammo.<kind>` table)}; `demolition_shot` {window_s, emplacement_damage_mult}; `fighting_withdrawal`
+{duration_s, rev_speed_mult, rev_accel_mult}; `steady_advance` {duration_s, moving_disp_mult, max_speed_frac}.
+Validator: **every configuration's** `abilities.E` (planned ones too; the implicit `stock` configuration's is the tank's top-level `abilities.E`), through `legacy_ids`, must be an existing `slot: "E"` ability (when `abilities.json` is loaded);
+`role_q` entries must be `slot: "Q"` abilities; an `implemented` ability must be one the sim has code for and carry its params.
+
+**`crew.json`** (id `crew`): `max_level` (int), `xp_to_next` (array of `max_level - 1` numbers: XP from level i+1 to i+2),
+`xp` {damage_per_100, kill, assist, assist_window_s, wave_kill, depot_capture}, `offer_count`, `pick_timeout_s`,
+`field_repairs_delay_s`, `skills.<id>`: `member` (`loader`, `gunner`, `driver`, `commander`, `radio`), `name`, `ranks` (stat ->
+array of 1..3 numbers, **the total at each rank**, all arrays of a skill the same length; stats: `reload_mult`, `prep_add_s`,
+`base_disp_mult`, `recovery_mult`, `moving_disp_mult`, `speed_mult`, `turn_mult`, `sight_add_m`, `regen_frac_s`,
+`request_delay_add_s`, `silence_cap_mult`), `implemented?` (false = never offered, can't be set), `abilities?` (ability ids the
+skill modifies; checked). The sim ([spec](../design/specs/crew_abilities.md#part-2-crew-xp-levels-picks-skills-roadmap-24)) applies
+`reload_mult` / `base_disp_mult` to the gun, `speed_mult` to both top speeds, `turn_mult` to both turn rates, `sight_add_m` to
+`vision_m`; `recovery_mult` / `moving_disp_mult` / `regen_frac_s` / `prep_add_s` go to their own `TankDef` fields (they take part in
+the abilities' strongest-of rules); `request_delay_add_s` / `silence_cap_mult` are not applied yet. Offers draw from the
+implemented skills below max rank, sorted by id.
+
+**`ai/abilities.json`** (id `abilities`): `rules.<ability id>` = `{when, ...}`; `when` is one of `retreating` {hp_frac},
+`taking_fire` {recent_s}, `holding_still`, `allies_hurt` {missing_frac}, `after_turn` {turn_deg, window_s, reload_left_s},
+`front_shot` {reload_left_s, front_arc_deg}, `shot_ready` {reload_left_s}, `moving_shot` {reload_left_s}, `watching`, `never`
+(the bots implement the conditions; params are exactly the listed ones, required). Unknown ability ids are errors.
+
+**`ai/builds.json`** (id `builds`): `builds.<role>` = ordered list of implemented crew skill ids, one per roster role (all five
+required); the bot takes the offered skill that comes first, else the first offer.
 
 ### `view/*.json`
 
