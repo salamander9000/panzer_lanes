@@ -16,7 +16,8 @@ var speed: float = 0.0
 ## Ammo kind ("ap" in Phase 1).
 var ammo: String = "ap"
 ## Height (m above the ground) at which the shell reaches its target; shells fly flat in 2D and this decides only
-## which part of a tank they hit (ADR 0015). Set at fire time. 0 = low (always a hull hit).
+## which part of a tank they hit (ADR 0015). Set at fire time by [method Gun.update]; the default 0 (a shell
+## made by hand, e.g. in tests) is low enough for a hull hit.
 var hit_height: float = 0.0
 ## Fire-time aim (ADR 0015): the intended target's id (-1 = none near the aim point), the aimed height before the
 ## vertical error, and whether the target was hull-down (aimed at the turret). Informational (events, tests).

@@ -30,6 +30,10 @@ Spec: [tank_combat](specs/tank_combat.md), [controls_camera](specs/controls_came
 
 **Exit**: David vs bot is fun with boxes; angling visibly matters; driving "down the screen" isn't confusing.
 
+Note (2026-11-29): [ADR 0015](decisions/0015-hull-is-the-main-target.md) (hull is the main target) is built; angling
+now shows in the batches, but same-tier Pz IV vs M4 is 81-85 % and the arena favours one seat
+([hull-target batch](reviews/2026-11-29_hull_target_batch/README.md), B020-B022).
+
 ## Phase 2: mini-MOBA vs AI
 
 Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance.md#match-brain-phase-2-3-draft).

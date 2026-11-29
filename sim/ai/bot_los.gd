@@ -24,20 +24,10 @@ static func segment_blocked(a: Vector2, b: Vector2, polys: Array[ConvexPoly], wr
 
 ## True when a hull hit at [param entry] by a shell flying from [param from] would be stopped by a low obstacle: the
 ## path crossed a polygon of [param lows] and left it at most [param cover_m] of flight before the entry point (the
-## sim's `shells.low_cover_m` rule). Turret hits are never blocked, so do not call this for them.
+## sim's `shells.low_cover_m` rule, implemented by [method Shells.low_cover_blocks]). Turret hits are never blocked, so
+## do not call this for them.
 static func low_cover_blocks(from: Vector2, entry: Vector2, lows: Array[ConvexPoly], cover_m: float) -> bool:
-	var len := from.distance_to(entry)
-	if len < 1.0e-6:
-		return false
-	var lo := Vector2(minf(from.x, entry.x), minf(from.y, entry.y))
-	var hi := Vector2(maxf(from.x, entry.x), maxf(from.y, entry.y))
-	for p in lows:
-		if _box_miss(p, lo, hi):
-			continue
-		var r := Sweep.segment_vs_poly(from, entry, p)
-		if r["hit"] and len - float(r["t_out"]) * len <= cover_m:
-			return true
-	return false
+	return Shells.low_cover_blocks(from, entry, lows, cover_m)
 
 
 static func _box_miss(p: ConvexPoly, lo: Vector2, hi: Vector2) -> bool:

@@ -31,8 +31,6 @@ var aim_error_hold_ticks: int = 1
 var angle_samples: int = 1
 var angle_recompute_ticks: int = 1
 var angle_min_gain_frac: float = 0.0
-var aim_retarget_gain_frac: float = 0.0
-var hull_aim_offset_frac: float = 0.0
 var min_fire_dmg_frac: float = 0.0
 var fire_range_frac: float = 0.0
 var fire_tol_min_rad: float = 0.0
@@ -129,8 +127,6 @@ static func from_dict(d: Dictionary, level_name: String, tick_hz: int) -> BotPro
 	p.angle_samples = maxi(1, int(p._num(b, "angle_samples", "brain")))
 	p.angle_recompute_ticks = maxi(1, int(p._num(b, "angle_recompute_ticks", "brain")))
 	p.angle_min_gain_frac = p._num(b, "angle_min_gain_frac", "brain")
-	p.aim_retarget_gain_frac = p._num(b, "aim_retarget_gain_frac", "brain")
-	p.hull_aim_offset_frac = p._num(b, "hull_aim_offset_frac", "brain")
 	p.min_fire_dmg_frac = p._num(b, "min_fire_dmg_frac", "brain")
 	p.fire_range_frac = p._num(b, "fire_range_frac", "brain")
 	p.fire_tol_min_rad = deg_to_rad(p._num(b, "fire_tol_min_deg", "brain"))

@@ -199,6 +199,31 @@ static func part_at(def: TankDef, height: float, crosses_turret: bool) -> String
 	return "over"
 
 
+## The ADR 0014 low-cover rule in one place: a hull entered after [param entry_d] metres of flight is hidden by a low
+## obstacle the path left after [param exit_d] metres (negative = never left one) when the gap is at most
+## [param cover_m] (`shells.low_cover_m`, inclusive). Used by the shell flight, [method ShellAim.hull_down] and the bots.
+static func low_cover_hides(entry_d: float, exit_d: float, cover_m: float) -> bool:
+	return exit_d >= 0.0 and entry_d - exit_d <= cover_m
+
+
+## True when a hull hit at [param entry] by a shell flying from [param from] would be stopped by one of the low
+## obstacles [param lows]: the straight path crosses a polygon and leaves it at most [param cover_m] of flight before
+## the entry point ([method low_cover_hides]). Turret hits are never blocked, so do not call this for them.
+static func low_cover_blocks(from: Vector2, entry: Vector2, lows: Array[ConvexPoly], cover_m: float) -> bool:
+	var len_m := from.distance_to(entry)
+	if len_m < 1.0e-6:
+		return false
+	var lo := Vector2(minf(from.x, entry.x), minf(from.y, entry.y))
+	var hi := Vector2(maxf(from.x, entry.x), maxf(from.y, entry.y))
+	for p in lows:
+		if p.max_pt.x < lo.x or p.min_pt.x > hi.x or p.max_pt.y < lo.y or p.min_pt.y > hi.y:
+			continue
+		var r := Sweep.segment_vs_poly(from, entry, p)
+		if r["hit"] and low_cover_hides(len_m, float(r["t_out"]) * len_m, cover_m):
+			return true
+	return false
+
+
 static func _expire_result(shell: ShellState, reason: String, obstacle: String, point: Vector2) -> Dictionary:
 	return {"kind": "expire", "shell": shell, "reason": reason, "obstacle": obstacle, "point": point}
 
@@ -220,7 +245,7 @@ static func _low_cover(shell: ShellState, a: Vector2, seg_len: float, travelled0
 			best_exit = exit_d
 			best_id = lw["id"]
 			best_point = a + shell.dir * (seg_len * t_exit)
-	if best_exit >= 0.0 and hull_d - best_exit <= cover_m:
+	if low_cover_hides(hull_d, best_exit, cover_m):
 		return {"id": best_id, "point": best_point}
 	return {}
 

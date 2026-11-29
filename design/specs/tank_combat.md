@@ -36,7 +36,7 @@ Per tank data (`data/tanks/*.json`, `mobility`): `max_fwd_mps`, `max_rev_mps`, `
   types (`ap` default; `apcr`: more pen near, falls off faster; `he`: low pen, splash), `dispersion_deg` (small,
   deterministic from the match rng; grows while moving and for a short time after turning the turret fast).
 - Fire when loaded and `fire` is set: spawn a shell at the muzzle (turret pivot + barrel length along turret yaw),
-  heading = turret yaw + dispersion, height = muzzle height.
+  heading = turret yaw + dispersion; its hit height comes from the hull-target rule ("Shells" below, [ADR 0015](../decisions/0015-hull-is-the-main-target.md)). A negative hit height counts as hull (the ground is not modelled).
 
 ## Shells (sim/combat/shells.gd)
 

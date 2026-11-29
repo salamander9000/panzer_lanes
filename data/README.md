@@ -154,8 +154,6 @@ required, all numbers `estimated` first guesses: `levels.easy|normal|hard` (what
 | `angle_samples` | int >= 1 | candidate hull angles per side between square-on and `max_angle_deg` |
 | `angle_recompute_ticks` | int >= 1 | how often the best hull angle is searched again |
 | `angle_min_gain_frac` | float 0..1 | angling needs at least this share of a hit's damage gained over square-on |
-| `aim_retarget_gain_frac` | float 0..1 | unused since [ADR 0015](../design/decisions/0015-hull-is-the-main-target.md) (the bot always aims at the hull centre; kept so the data stays valid) |
-| `hull_aim_offset_frac` | float > 0 | unused since ADR 0015 (see above) |
 | `min_fire_dmg_frac` | float 0..1 | no shot whose expected damage is below this share of the gun damage (no ricochets / chips) |
 | `fire_range_frac` | float 0..1 | only fires inside this share of the gun's max range |
 | `fire_tol_min_deg`, `fire_tol_max_deg` | float > 0 | clamp of the aim tolerance (min <= max) |

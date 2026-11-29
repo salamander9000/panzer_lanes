@@ -30,22 +30,11 @@ static func hull_down(map: MapDef, from: Vector2, target: TankState, rules: SimR
 	var fh := Armour.face_hit(target.hull_obb(), from, target.pos)
 	if not fh["hit"]:
 		return false
-	var entry: Vector2 = fh["point"]
-	var len_m := from.distance_to(entry)
-	if len_m < 1.0e-6:
-		return false
-	var lo := Vector2(minf(from.x, entry.x), minf(from.y, entry.y))
-	var hi := Vector2(maxf(from.x, entry.x), maxf(from.y, entry.y))
+	var lows: Array[ConvexPoly] = []
 	for ob in map.obstacles:
-		if ob.high:
-			continue
-		var p := ob.poly
-		if p.max_pt.x < lo.x or p.min_pt.x > hi.x or p.max_pt.y < lo.y or p.min_pt.y > hi.y:
-			continue
-		var r := Sweep.segment_vs_poly(from, entry, p)
-		if r["hit"] and len_m - float(r["t_out"]) * len_m <= rules.low_cover_m:
-			return true
-	return false
+		if not ob.high:
+			lows.append(ob.poly)
+	return Shells.low_cover_blocks(from, fh["point"], lows, rules.low_cover_m)
 
 
 ## Aimed height (m) at [param target]: its hull's centre of mass (`aim_hull_frac` x hull height), or its turret centre

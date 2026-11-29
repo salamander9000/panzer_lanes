@@ -6,11 +6,9 @@
     "velocity_ema": 0.4,
     "extrapolate_max_s": 1.0,
     "aim_error_hold_ticks": 30,
-    "angle_samples": 3,
+    "angle_samples": 8,
     "angle_recompute_ticks": 15,
     "angle_min_gain_frac": 0.05,
-    "aim_retarget_gain_frac": 0.25,
-    "hull_aim_offset_frac": 0.3,
     "min_fire_dmg_frac": 0.12,
     "fire_range_frac": 0.95,
     "fire_tol_min_deg": 0.3,
@@ -111,7 +109,7 @@
       "max_bloom_deg": 0.7,
       "bloom_patience_ticks": 25,
       "fire_tolerance": 0.7,
-      "flank_trigger_frac": 0.5,
+      "flank_trigger_frac": 0.4,
       "cover_hp_frac": 0.6,
       "cover_reload_min_s": 2.5
     }

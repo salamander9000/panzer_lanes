@@ -172,8 +172,9 @@ static func expected_vs_tank(gun: GunDef, shooter_pos: Vector2, target: TankStat
 
 ## For the HUD armour outline: what the gun would do to every face of [param target] as seen from
 ## [param shooter_pos]. Returns `{part: {face: {visible, h, result, effective_mm, theta, r, damage}}}` for part
-## `hull` (the main target, ADR 0015; both parts are listed so the HUD can show the turret too; a shot hits the turret
-## only when it strays up or the target is hull-down, see [method expected_vs_tank]) (and `turret` unless casemate) and face `front` / `side` / `rear`. `side` is the side facing the shooter;
+## `hull` and, unless the target is a casemate, `turret`; faces are `front` / `side` / `rear`. Both parts are listed so the
+## HUD can show the turret too, although under ADR 0015 the hull is the main target (a shot hits the turret only when it
+## strays up or the target is hull-down, see [method expected_vs_tank]). `side` is the side facing the shooter;
 ## a face with `visible` false points away from the shooter (h is then 90 deg and the numbers are for a grazing
 ## shot). Distance = shooter to the part's centre.
 static func expected_per_face(gun: GunDef, shooter_pos: Vector2, target: TankState, rules: ArmourRules,

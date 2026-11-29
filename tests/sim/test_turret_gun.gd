@@ -155,13 +155,39 @@ func test_exactly_two_rng_draws_per_shot() -> void:
 	assert_eq(m.state.rng.state, ref.state, "one shot, two draws (even with zero dispersion)")
 
 
+func test_draw_order_horizontal_then_vertical_values() -> void:
+	# a reference rng with the same state: the first draw x cone is the yaw deviation, the second x cone x
+	# vertical_dispersion_mult is the vertical error that makes hit_height = aimed height + distance x tan(error)
+	var m := _m({"gun_mut": func(g: Dictionary) -> void: g["dispersion"]["base_deg"] = 2.0,
+		"sim_mut": func(d: Dictionary) -> void: d["shells"]["vertical_dispersion_mult"] = 0.5})
+	var t := m.state.tanks[0]
+	SimTestUtil.place(m, 1, Vector2(0, -60), 180.0)
+	t.aim_point = Vector2(0, -60)
+	t.has_aim = true
+	var ref := RandomNumberGenerator.new()
+	ref.seed = m.state.rng.seed
+	ref.state = m.state.rng.state
+	var cone := deg_to_rad(2.0)
+	var first := ref.randf_range(-1.0, 1.0)
+	var second := ref.randf_range(-1.0, 1.0)
+	assert_ne(first, second, "sanity: two different draws")
+	var shell := Gun.update(t, true, 0.0, m.rules, m.state.rng, m.state)
+	assert_almost_eq(SimMath.angle_diff(t.turret_yaw, SimMath.heading_of(shell.dir)), first * cone, 1e-6, "draw 1 x cone: yaw")
+	var muzzle := t.pivot() + SimMath.dir(t.turret_yaw) * t.def.barrel_length_m
+	var dist := muzzle.distance_to(m.state.tanks[1].pos)
+	var aimed := 0.5 * m.defs[1].hull_height_m
+	assert_almost_eq(shell.aim_height, aimed, 1e-9)
+	assert_almost_eq(shell.hit_height, aimed + dist * tan(second * cone * 0.5), 1e-6, "draw 2 x cone x mult: height")
+	assert_eq(m.state.rng.state, ref.state, "exactly those two draws")
+
+
 func test_dispersion_deviation_within_total_and_uses_rng() -> void:
 	var m := _m({"gun_mut": func(d: Dictionary) -> void: d["dispersion"]["base_deg"] = 1.0})
 	var t := m.state.tanks[0]
 	var devs: Array[float] = []
 	for i in 100:
 		t.reload_left_s = 0.0
-		var shell := Gun.update(t, true, 0.0, m.rules, m.state.rng)
+		var shell := Gun.update(t, true, 0.0, m.rules, m.state.rng, m.state)
 		devs.append(SimMath.angle_diff(t.turret_yaw, SimMath.heading_of(shell.dir)))
 	var biggest := 0.0
 	var spread := false
@@ -180,18 +206,18 @@ func test_bloom_grows_while_moving_and_decays_over_recovery() -> void:
 		d["dispersion"]["turret_turn_add_deg"] = 1.0})
 	var t := m.state.tanks[0]
 	t.speed = 10.0   # max_fwd
-	Gun.update(t, false, 0.0, m.rules, m.state.rng)
+	Gun.update(t, false, 0.0, m.rules, m.state.rng, m.state)
 	assert_almost_eq(rad_to_deg(t.bloom_rad), 2.0, 1e-6, "full speed: moving_add_deg")
 	t.speed = 5.0
-	Gun.update(t, false, 0.0, m.rules, m.state.rng)
+	Gun.update(t, false, 0.0, m.rules, m.state.rng, m.state)
 	assert_almost_eq(rad_to_deg(t.bloom_rad), 2.0 - 3.0 / 1.5 / 30.0, 1e-6, "decays by (2 + 1) / recovery per second, not instantly")
 	t.speed = 0.0
 	for i in 14:
-		Gun.update(t, false, 0.0, m.rules, m.state.rng)
+		Gun.update(t, false, 0.0, m.rules, m.state.rng, m.state)
 	# 15 ticks of decay in total at 3 deg / 1.5 s
 	assert_almost_eq(rad_to_deg(t.bloom_rad), 2.0 - 15.0 * 3.0 / 1.5 / 30.0, 1e-6)
 	for i in 20:
-		Gun.update(t, false, 0.0, m.rules, m.state.rng)
+		Gun.update(t, false, 0.0, m.rules, m.state.rng, m.state)
 	assert_eq(t.bloom_rad, 0.0, "fully recovered, floor 0")
 
 
@@ -199,9 +225,9 @@ func test_bloom_from_turret_turning_and_shot_uses_it() -> void:
 	var m := _m({"gun_mut": func(d: Dictionary) -> void: d["dispersion"]["turret_turn_add_deg"] = 1.0})
 	var t := m.state.tanks[0]
 	var full := t.def.traverse_rad_s * m.rules.dt
-	Gun.update(t, false, full, m.rules, m.state.rng)
+	Gun.update(t, false, full, m.rules, m.state.rng, m.state)
 	assert_almost_eq(rad_to_deg(t.bloom_rad), 1.0, 1e-6, "full traverse speed: turret_turn_add_deg")
-	Gun.update(t, false, full * 0.5, m.rules, m.state.rng)
+	Gun.update(t, false, full * 0.5, m.rules, m.state.rng, m.state)
 	assert_almost_eq(rad_to_deg(t.bloom_rad), 1.0 - 1.0 / 1.5 / 30.0, 1e-6, "half speed target 0.5 is below the decaying bloom")
 
 

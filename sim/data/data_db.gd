@@ -608,8 +608,6 @@ const _AI_BRAIN: Dictionary = {
 	"angle_samples": "int+",
 	"angle_recompute_ticks": "int+",
 	"angle_min_gain_frac": "frac",
-	"aim_retarget_gain_frac": "frac",
-	"hull_aim_offset_frac": "pos",
 	"min_fire_dmg_frac": "frac",
 	"fire_range_frac": "frac",
 	"fire_tol_min_deg": "pos",

@@ -206,9 +206,11 @@ m.state_hash() -> int
   `Armour.face_hit(obb, a, b) -> {hit, t, face, point, h, normal, inside}`;
   `Armour.expected_vs_tank(gun, shooter_pos, target, rules, ammo := "ap", aim_at := Vector2.INF, hull_down := false,
   sim_rules := null) -> {hit, part, face, h, distance, point, turret_share, result, effective_mm, theta, r, damage}`
-  (ADR 0015: the part is the hull, or the turret when `hull_down`; the line goes to the hull centre by default; `turret_share`
-  = `ShellAim.turret_share` for a standing shooter, 0 without `sim_rules`; the caller decides hull-down, see
-  `ShellAim.hull_down(map, from, target, rules)`);
+  (ADR 0015 "weight hull vs turret by this rule" is implemented as a plain choice, not a blend: the result is for the
+  **hull** against a normal target and for the **turret** when the caller passes `hull_down` (decide it with
+  `ShellAim.hull_down(map, from, target, rules)`); the line goes to the hull centre (turret pivot when hull-down) by
+  default. `turret_share` = `ShellAim.turret_share` for a standing shooter, 0 without `sim_rules`: informational
+  only, folded into nothing and **not used by the bot**);
   `Armour.expected_per_face(gun, shooter_pos, target, rules, ammo := "ap") -> {hull|turret: {front|side|rear: {visible,
   h, ...resolve}}}` (`side` = the side facing the shooter; casemates have no `turret` key; lists both parts, the hull is
   the main target). `ShellAim.intended_target / hull_down / aimed_height / aim_at / hit_height / turret_share` and

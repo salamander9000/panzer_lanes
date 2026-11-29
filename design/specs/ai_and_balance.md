@@ -99,13 +99,16 @@ var cmd: TankCommand = bot.command_for_tick(match)     # once per tick, BEFORE m
   the enemy's side relative to its hull), cover (behind a low wall within `low_cover_m`, when reload >=
   `cover_reload_min_s` or hp < `cover_hp_frac`), retreat (hp < `retreat_hp_frac`, reversing, front to the enemy),
   search (last seen, then a grid of search points). Fire only when loaded, turret within tolerance of the lead aim,
-  bloom under `max_bloom_deg` (or patience ran out), line clear of high obstacles and not low-cover blocked, and the
-  expected result is not a ricochet.
+  bloom under `max_bloom_deg` (or patience ran out), line clear of high obstacles, and the expected result is not a ricochet or a pointless chip. A hull behind a low
+  wall is not "blocked": the sim aims the shot at the turret then, and the bot evaluates the turret (it holds fire
+  only if the turret line misses or the turret result is poor).
 - **Data**: `data/ai/difficulty.json` (all `estimated`), keys in [data/README](../../data/README.md#aidifficultyjson).
   Levels easy / normal / hard: think 12 / 6 / 3 ticks, reaction 20 / 10 / 5, aim error 2.5 / 1.0 / 0.3 deg, lead
   0.3 / 0.75 / 1.0, angling 0 / 0.5 / 1.0, max angle 30 / 35 / 40, retreat 0.1 / 0.25 / 0.3, flank trigger 0 / 0.45 /
-  0.5, cover reload 99 / 3.0 / 2.5 s; plus a shared `brain` block (steering, cover, stuck, aim). Structural consts
-  left in code carry a `##` reason (`AMMO_KIND`, `COVER_RAY_M`, `MIN_STRIP_HALF_M`, `PUSH_DEADBAND`, ...).
+  0.4 (hard lowered from 0.5 with ADR 0015: the expected damage the bot compares is now that of the hull hit, which a
+  sloped front plate drops below 0.5 at long range, so hard flanked from 120 m and lost to easy; `angle_samples` 8),
+  cover reload 99 / 3.0 / 2.5 s; plus a shared `brain` block (steering, cover, stuck, aim). Structural consts
+  left in code carry a `##` reason (`AMMO_KIND`, `COVER_RAY_M`, `PUSH_DEADBAND`, ...).
 - Tried and reverted: an "orbit" flank goal (perpendicular to the enemy->bot line, committed side): more flank time,
   no more side hits, worse M4 vs Tiger results.
 - Tests: `tests/sim/test_duel_bot.gd` (determinism, hidden enemy => no fire / no tracking, kill out of sight not known,
@@ -129,10 +132,13 @@ tools/batch.sh duel --a <tank> --b <tank> [--runs 200] [--seed 1] [--start heado
   hits_by {<part>_<face>: n}` (hits **dealt**), `front_hits, front_impact_deg_sum, hit_range_sum, damage_dealt,
   hp_left, behaviour {shares of alive ticks}, low_cover` (own shells stopped by low cover), `stuck, stuck_at [[x, z]]`;
   ADR 0015 additions: `hull_front_hits, hull_front_impact_deg_sum`, `over` (own shells that passed over a tank, from
-  the `over` field of the shell events).
+  the `over` field of the shell events), `unsnapped` (own shots with `aim_target` -1 while the enemy lived).
+  The bot commands the *lead* point, which on a fast crosser can lie farther than `shells.aim_snap_m` from the hull
+  centre; such a shot gets `default_aim_height_m` instead of the hull-centre height (the rule is unchanged, the batch
+  summary counts these shots).
 - Summary on stdout: draws, TTK median / p25 / p75, seat-0 win rate, per tank wins, hit rate, shots per kill, result
   shares, faces, mean front impact angle, hull vs turret share of hits dealt, mean impact angle on hull front hits,
-  shells passed over a tank (count and % of shots), mean hit range, behaviour shares; per-start table for `random`; perf
+  shells passed over a tank and unsnapped shots (count and % of shots), mean hit range, behaviour shares; per-start table for `random`; perf
   (wall s, ticks per wall second, ~4000-5000) only here.
 - Determinism: `--runs 3 --seed 7` twice => `cmp`-identical files (tested in `tests/unit/test_batch.gd` and by hand).
 

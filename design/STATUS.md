@@ -31,6 +31,7 @@ Plan (David, 2026-11-28; all Claude agents except audio on GPT):
    **done**, assets only).
 4. `duel-bot` (1.6-1.7, **done** 2026-11-29, Full verification minus playtest: bot not yet wired into `game/duel`; tester PASS, reviewer fixes applied; [first duel batch](reviews/2026-11-28_first_duel_batch/README.md): Pz IV vs M4 head-on on target, turret shadows the hull so angling barely matters, map seat bias, M4 never beats the Tiger -> architect). 
 5. `bot-wiring` (1.5 finish, **done** 2026-11-29, Feature check; playtest scripted/headless only): duel vs still target or bot easy / normal / hard (start panel + pause menu), F3 bot debug overlay, B2 map fix (`wall_mid` removed). -> **David plays a bot duel** (APPROVALS A2). Next: camera test (1.8).
+6. `hull-target` (ADR 0015, **done** 2026-11-29, Full verification: tester PASS, reviewer fixes applied, playtest OK, balancer 200/100-run batches): per-shell hit height, hull is the main target, turret when hull-down. Angling now matters (M4 victims ricochet 14-23 %, hull 60-99 % of hits) but Pz IV beats M4 81-85 % head-on (M3 pen vs Pz IV hull front), the map gives only the north seat a hull-down wall, and hull-down shows a weak turret ([hull-target batch](reviews/2026-11-29_hull_target_batch/README.md)) -> architect (proposals P2, P3, P7).
 
 Shared contracts written first: data schemas ([data/README](../data/README.md#schemas-phase-1)), sim API
 ([architecture](specs/architecture.md#sim-api)).

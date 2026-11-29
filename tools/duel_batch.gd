@@ -11,7 +11,8 @@ extends RefCounted
 ## Result keys `tank_a` / `tank_b` are the tank ids; the per-tank numbers live under `a` / `b` and are all about what
 ## that tank DID: `hits`, `results`, `hits_by` (`<part>_<face>` of hits it dealt), `front_impact_deg_sum` / `front_hits`
 ## (|impact_deg| of the front-face hits it dealt), `hull_front_impact_deg_sum` / `hull_front_hits` (the same for hull
-## front hits only, ADR 0015), `over` (its shells that passed over a tank without hitting it, counted per tank and
+## front hits only, ADR 0015), `unsnapped` (its shots with no enemy within `shells.aim_snap_m` of the aim point while the enemy lived, so they got the
+## default aim height, e.g. a lead point too far ahead of a fast crosser), `over` (its shells that passed over a tank without hitting it, counted per tank and
 ## shell; from the `over` field of the shell events), `hit_range_sum` (metres the shells of its hits had flown, summed),
 ## `damage_dealt`, `low_cover` (its shells stopped by low cover), `kills`; plus its own `hp_left`, `stuck` events with
 ## `stuck_at` (`[[x, z], ...]`, one decimal) and `behaviour` shares (of the ticks the bot was alive).
@@ -173,6 +174,7 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		var hsum := 0.0
 		var hcnt := 0
 		var over := 0
+		var unsnapped := 0
 		var range_sum := 0.0
 		var beh := {}
 		for r in runs:
@@ -188,6 +190,7 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 			hsum += float(t["hull_front_impact_deg_sum"])
 			hcnt += int(t["hull_front_hits"])
 			over += int(t["over"])
+			unsnapped += int(t["unsnapped"])
 			range_sum += float(t["hit_range_sum"])
 			for k: String in t["results"]:
 				res[k] = int(res.get(k, 0)) + int(t["results"][k])
@@ -219,9 +222,11 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 				hull_hits += int(parts[k])
 			elif k.begins_with("turret_"):
 				turret_hits += int(parts[k])
-		out.append("  hits dealt on hull %.1f %%, turret %.1f %%; mean impact angle on hull front hits: %s (%d hits); shells passed over a tank: %d (%.1f %% of shots)" % [
+		out.append("  hits dealt on hull %.1f %%, turret %.1f %%; mean impact angle on hull front hits: %s (%d hits)" % [
 			100.0 * hull_hits / maxi(hits, 1), 100.0 * turret_hits / maxi(hits, 1),
-			("%.1f deg" % (hsum / hcnt)) if hcnt > 0 else "-", hcnt, over, 100.0 * over / maxi(shots, 1)])
+			("%.1f deg" % (hsum / hcnt)) if hcnt > 0 else "-", hcnt])
+		out.append("  shells passed over a tank: %d (%.1f %% of shots); unsnapped shots (no enemy near the aim point): %d (%.1f %%)" % [
+			over, 100.0 * over / maxi(shots, 1), unsnapped, 100.0 * unsnapped / maxi(shots, 1)])
 		out.append("  mean hit range: %s" % (("%.1f m" % (range_sum / hits)) if hits > 0 else "-"))
 		var bs: Array[String] = []
 		for b: StringName in BEHAVIOURS:
@@ -267,7 +272,7 @@ static func _new_acc() -> Dictionary:
 		"shots": 0, "hits": 0, "kills": 0, "damage_dealt": 0, "low_cover": 0,
 		"results": {"pen": 0, "partial": 0, "chip": 0, "ricochet": 0}, "hits_by": {},
 		"front_impact_deg_sum": 0.0, "front_hits": 0, "hit_range_sum": 0.0,
-		"hull_front_impact_deg_sum": 0.0, "hull_front_hits": 0, "over": 0,
+		"hull_front_impact_deg_sum": 0.0, "hull_front_hits": 0, "over": 0, "unsnapped": 0,
 	}
 
 
@@ -276,7 +281,10 @@ static func _tally(e: SimEvent, acc: Array[Dictionary], dead: Array[bool]) -> vo
 	var d := e.data
 	match e.type:
 		&"shot_fired":
-			acc[int(d["tank"])]["shots"] = int(acc[int(d["tank"])]["shots"]) + 1
+			var a := acc[int(d["tank"])]
+			a["shots"] = int(a["shots"]) + 1
+			if int(d.get("aim_target", 0)) == -1:
+				a["unsnapped"] = int(a["unsnapped"]) + 1
 		&"shell_hit":
 			var a := acc[int(d["owner"])]
 			a["hits"] = int(a["hits"]) + 1

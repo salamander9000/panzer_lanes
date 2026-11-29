@@ -28,7 +28,8 @@ const AMMO_KIND := "ap"
 ## than any map.
 const COVER_RAY_M: float = 200.0
 ## Why the bot is not firing right now (`ok` when it asks to fire): `no_target`, `hidden`, `reload`, `range`, `aim`,
-## `bloom`, `line` (high obstacle in the way), `result` (ricochet / pointless chip / hull behind low cover).
+## `bloom`, `line` (high obstacle in the way), `result` (ricochet / pointless chip; against a hull-down enemy the shot is evaluated on its turret, and it is
+## blocked here only when the turret line misses, `covered`).
 var fire_block: StringName = &"no_target"
 ## Behaviour chosen at the last think: `engage`, `flank`, `cover`, `retreat` or `search`.
 var last_behaviour: StringName = SEARCH

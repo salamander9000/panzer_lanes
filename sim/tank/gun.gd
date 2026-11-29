@@ -10,10 +10,12 @@ const RELOAD_EPS: float = 1.0e-6
 ## is loaded. [param turret_step] = |turret traverse| of this tick (rad, from [method Turret.step]). A shot makes
 ## exactly two draws from [param rng], always in this order: the horizontal deviation, then the vertical error
 ## (same dispersion cone x `shells.vertical_dispersion_mult`). The vertical error gives the shell its hit height
-## (ADR 0015, [ShellAim]); [param state] supplies the tanks and map for the intended target (null: no tank near the
-## aim point, so the default aimed height). Returns the new shell (id and event are set by the caller) or null.
+## (ADR 0015, [ShellAim]); [param state] supplies the tanks and map for the intended target. The aim point is the
+## tank's commanded `aim_point`; before its first command (`has_aim` false; [method Match.step] ignores non-finite aim
+## points, so it is never NaN) it is the tank's own pivot, which finds no target and gives the default aimed height.
+## Returns the new shell (id and event are set by the caller) or null.
 static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules, rng: RandomNumberGenerator,
-		state: MatchState = null) -> ShellState:
+		state: MatchState) -> ShellState:
 	var def := t.def
 	var gun := def.gun
 	var dt := rules.dt
@@ -34,12 +36,7 @@ static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules
 	var deviation := rng.randf_range(-1.0, 1.0) * cone
 	var elevation := rng.randf_range(-1.0, 1.0) * cone * rules.vertical_dispersion_mult
 	var aim_point := t.aim_point if t.has_aim else t.pivot()
-	var aim: Dictionary
-	if state != null:
-		aim = ShellAim.aim_at(state, t, muzzle, aim_point, rules)
-	else:
-		aim = {"target": null, "height": rules.default_aim_height_m, "distance": muzzle.distance_to(aim_point),
-			"hull_down": false}
+	var aim := ShellAim.aim_at(state, t, muzzle, aim_point, rules)
 	var shell := ShellState.new()
 	shell.owner = t.id
 	shell.pos = muzzle
