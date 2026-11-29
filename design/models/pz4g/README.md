@@ -1,0 +1,252 @@
+# pz4g
+- Date: 2026-11-29
+- Made by: artist for tank-model-g
+- What: Pz IV Ausf. G late (L/48, no Schuerzen), reference-driven model built with the blueprint-plane method: `assets/models/tanks/pz4g.glb`
+- Source / licence: own work; references linked only, never committed
+- Status: pending David
+
+**For David** (side-by-side sheets with the references, local only, not in git):
+`/data/art/work/panzer_lanes/pz4g/final/01_compare_reference.png` (look at this first),
+`/data/art/work/panzer_lanes/pz4g/final/02_compare_photos.png`, `/data/art/work/panzer_lanes/pz4g/final/03_blueprint_overlay.png`,
+`/data/art/work/panzer_lanes/pz4g/final/04_game_view_default.png`, `/data/art/work/panzer_lanes/pz4g/final/05_game_view_far.png`,
+`/data/art/work/panzer_lanes/pz4g/final/06_closeup_front34.png`, `/data/art/work/panzer_lanes/pz4g/final/07_closeup_rear34.png`.
+Model-only copies in this folder: see the list below.
+
+## Look at these first (model only; the repo is public, so no third-party image is embedded)
+
+1. `compare_reference.png`: David's reference angle (60 deg off the nose front-left, 25 deg down, 45 mm, 10.5 m).
+   Side by side with his reference (polycount screenshot, link in the style README): `final/01_compare_reference.png`.
+2. `compare_photos.png`: the Kubinka '432' 3/4 front angle and the Latrun rear-left angle (photos linked below;
+   side by side: `final/02_compare_photos.png`).
+3. `game_view_default.png`: follow-camera pitch 55 deg, fov 40, **103 m** so the hull is ~100 px long at 2560x1440
+   (98-113 px by heading; ADR 0016 moves the camera out), native-pixel crops, 3 headings, game ground.
+4. `game_view_far.png`: 200 m across at 2560x1440 (155 m), hull 66-75 px.
+5. `closeup_front34.png`, `closeup_rear34.png`.
+6. `blueprint_overlay.png`: orthographic side / top / front / rear with the measured dimension lines (the version over
+   the blueprint is `final/03_blueprint_overlay.png`).
+
+Style target and analysis: [design/concepts/tank_style](../../concepts/tank_style/README.md).
+
+## References
+
+All files in `/data/art/cache/pz4g/` (outside git). Proportions only; never traced mesh-for-mesh or shipped.
+
+**Primary blueprint**: `blueprints/ddb_panzer.gif`, 1205x1600, Russian magazine 4-view "Pz.IV Ausf.G M1:35"
+(side, top, front, rear on one sheet, same scale), from <https://drawingdatabase.com/panzer-iv/>
+(`https://drawingdatabase.com/wp-content/uploads/2015/05/Panzer.gif`); author and licence: unknown, check. It is the
+same drawing as David's sheet `blueprints/david_sheet_thumb.jpg` (480x638 Google thumbnail he linked; Yandex found no
+bigger copy, this GIF is the full-size one; the-blueprints.com has it as 1280x1680 behind a login, id 35163, preview
+`tb_pz_kpfw_iv_ausf_g-35163_preview.jpg`). Views cut to `blueprints/views/{side,top,front,rear}.png` with
+`views.json` (px per metre, origin pixel = hull centre on the ground, facing).
+
+- Scale check: 1059 px fender to fender = 5.92 m -> **178.9 px/m** (side and top share scale and x-alignment); road
+  wheel 83.5 px = 0.467 m (published 0.47), ground contact 3.53 m (published 3.52), cupola top 2.65 m (published 2.68),
+  width 2.89 m (2.88). Front / rear views: 179 px/m from the width over tracks; their heights read 1.4 % taller.
+  5.92 m is the Jentz figure (H, also given for G); 5.89 m is quoted for the G elsewhere; the drawing fits 5.92 better.
+- Ausf. check: G hull and turret, no Schuerzen; **but the gun is the L/43** (muzzle 0.69 m past the fender tip,
+  overall 6.63 m = early G). Late G differences a secondary source must cover: L/48 barrel +0.375 m (overall 7.02 m,
+  the-blueprints vector previews `tbv_7378_pzkpfw_iv_ausf_g_wm.jpg` / `tbv_5952_panzer_iv_ausf_g_wm.jpg`, 1:50, list
+  7020 x 2880 x 2680), turret side vision ports often deleted, bolted 30 mm add-on plates on the driver and nose plates,
+  spare track links on the glacis (photo `kubinka_432_wilson.jpg`).
+- Secondary: `blueprints/ddb_pzkpfw_iv_ausf_h_1943.gif` (1541x2160, drawingdatabase, H with Schuerzen; hull / running
+  gear cross-check), the-blueprints previews `tb_*_preview.jpg` (500 px, G / H / J; 35164 "H without additional
+  armouring" is a clean side view).
+- Style-of-sheet example only (a different tank, not used for measurements): `blueprints/example_sheet_style.jpg`
+  (<https://blenderartists.org/uploads/default/original/4X/a/2/7/a2741eef7ecf22a58f1ca7cf46656559ea6884ef.jpg>).
+
+**Photos** (`photos/`, Wikimedia Commons):
+
+- 3/4 front, best: `kubinka_432_wilson.jpg`: late G '432' Kubinka, right-front, L/48, camo, spare tracks; Alan Wilson, CC BY-SA 2.0,
+  <https://commons.wikimedia.org/wiki/File:Panzer_IV_Ausf.G_%E2%80%98432%E2%80%99_-_Patriot_Museum,_Kubinka_(38390152712).jpg>
+- 3/4 front-left: `munster_veppar.jpg`: G '413' Munster; Veppar, CC BY-SA 4.0, <https://commons.wikimedia.org/wiki/File:Panzer_IV_Ausf_G_Munster.jpg>
+- Side (left), near orthographic: `munster_schol.jpg`: same tank; Σχολαστικος, CC BY-SA 3.0, <https://commons.wikimedia.org/wiki/File:Panzerkampfwagen_IV_Ausf._G,_Deutsches_Panzermuseum,_Munster.jpg>
+- Front: `latrun1.jpg`: G at Latrun; Bukvoed, CC BY 2.5, <https://commons.wikimedia.org/wiki/File:Pz-IVG-latrun-1.jpg>
+- 3/4 rear-left: `latrun4.jpg`: same Latrun G (caution: Syrian post-war turret basket, cupola MG, exhausts); <https://commons.wikimedia.org/wiki/File:Pz-IVG-latrun-4.jpg>
+- Rear: `saumur_hollaender.jpg`: Pz IV (H/J) Saumur, straight rear, muffler and rear plate; Matthias Holländer, CC0, <https://commons.wikimedia.org/wiki/File:Panzer_IV_Saumur.JPG>
+  (Latrun rear `latrun3.jpg` has Syrian vertical exhausts: don't copy.)
+- Extra: `kubinka_mike01-03.jpg` (G Kubinka, front-left, front, side-right; Mike1979 Russia, CC BY-SA 3.0),
+  `huhu_g.jpg` (G Munster front, PD), `darkone_*.jpg` (Munster details, CC BY-SA 2.0), `tormentor_g.jpg` (wartime winter G,
+  PDM), `f2_llewelyn_b.jpg` (F2 wheels / bogies close-up, Hugh Llewelyn, CC BY-SA 2.0).
+
+## Measured dimensions
+
+From the primary blueprint unless noted. x = metres forward of the hull centre (midpoint fender to fender), h = height
+above ground. Reading accuracy about ±3 cm; "est." = not drawn directly, inferred.
+
+| Item | Value (m) |
+|---|---|
+| Length fender tip to fender tip | 5.92 (x +2.96 / -2.96) |
+| Hull nose (top edge of nose plate) / rear plate | x +2.77 / x -2.42 (armoured hull 5.19 long; fenders overhang 0.19 front, 0.54 rear) |
+| Lower hull width (between tracks) | 1.86 (front view) |
+| Superstructure width | 2.36 as built (front view 2.39, photos 2.2-2.4; the top view's diagonal lines contradict the photos and were not used) |
+| Width over fenders / over tracks | 2.89 / 2.85 (track 0.40 wide) |
+| Fender top / bottom edge | h 1.31 / 1.24; front fender end slopes down at ~50 deg, rear ~30 deg |
+| Superstructure roof | h 1.74 |
+| Engine deck | h 1.67, sloping to 1.60 at the rear plate |
+| Driver plate | h 1.29 to 1.74 (0.45 high), front at x +1.89; vertical (10 deg); bolted add-on band above h 1.57 |
+| Glacis | from x +1.89 h 1.29 to x +2.77 h 1.01: 0.92 long, 72 deg from vertical |
+| Nose plate | h 1.01 down to ~0.48, ~12 deg; lower nose curves back under |
+| Turret ring centre | x -0.10 as built (ring not drawn: turret base -0.07..-0.13, Munster side photo -0.05..-0.10), ring Ø 1.68 (data), 6.65 cm left |
+| Turret base (hull roof) / roof front / roof rear | h 1.74 / 2.24 / 2.36 (turret 0.62 high at the rear) |
+| Mantlet face / turret front plate | x +0.90 / +0.82 (1.01 / 0.93 ahead of the ring) |
+| Turret rear plate / bin rear | x -0.93 / -1.79 (0.82 / 1.68 behind the ring) |
+| Turret width base / roof | 2.02 / 1.46 as built (front view); side slope 25 deg |
+| Mantlet (external box) | 0.79 wide x 0.41-0.47 high, h 1.83-2.24, ~0.22 deep |
+| Cupola | centre x -0.75 on the **turret centreline** (bulges through the rear plate), Ø 0.75, top h 2.62-2.65 |
+| Stowage bin | x -0.91 to -1.79 (0.88), h 1.76-2.28 (0.52), ~1.1 wide est. |
+| Gun axis | h 2.06 (drawing shows ~1 deg elevation) |
+| Muzzle | L/43 drawn: x +3.65; **L/48: x ~+4.02-4.06** (1.10 past the fender tip, 7.02 overall) |
+| Muzzle brake | 0.32 long, Ø 0.21 (double baffle), then a 0.14 collar; barrel Ø 0.11 at the muzzle, 0.13 mid, 0.20-0.26 at the sleeve |
+| Road wheels | Ø 0.47, centres h 0.31, x +1.88, +1.38, +0.89, +0.39, -0.13, -0.64, -1.15, -1.64 |
+| Bogies | 4 pairs (1-2, 3-4, 5-6, 7-8), pitch ~0.50 within and between pairs |
+| Return rollers | Ø 0.26, x +1.45, +0.55, -0.47, -1.50, h 0.98 (last one 0.91) |
+| Sprocket (front) | centre x +2.45, h 0.76; Ø ~0.84 with the track wrapped (~0.70 teeth) |
+| Idler (rear) | centre x -2.36, h 0.56, rim Ø ~0.62 |
+| Track | 0.40 wide; top run h 1.18 (top surface); ground contact 3.53 |
+| Muffler | horizontal drum across the rear plate, ~1.45 long, Ø ~0.40, centre h ~1.1, sticks ~0.1 behind the plate; small generator muffler upper left (rear view) |
+
+## Modelling method (David's blueprint-plane method, as applied)
+
+1. The primary 4-view sheet was cut into side / top / front / rear images with a scale and origin each
+   (`/data/art/cache/pz4g/blueprints/views/views.json`: 178.9 px/m, origin = hull centre on the ground; front / rear
+   rescaled 1.4 % vertically to the side view). `/data/art/work/panzer_lanes/pz4g/round0/pz4g_planes.blend` has them as image planes around the
+   model: top on the ground, side, front and rear standing.
+2. Every part was placed on the views in turn (top, then side, then front / rear) on metric grid crops of the same
+   aligned views, and written into `assets/source/tanks/specs/pz4g.json` as explicit coordinates: side profiles
+   extruded across the hull, (X, Z) sections lofted along Y, two-ring lofts with 3D vertices (turret shell, bin),
+   boxes placed on the sloped plates (glacis, driver plate, nose, turret sides, deck), cylinders and lathes. Parts the
+   drawing doesn't show well came from the photos (Kubinka '432' for the late-G front: appliqué, spare links, mantlet).
+3. `assets/source/tanks/build_pz4g.py` turns the spec into the glb, headless and deterministic. Ring position and
+   height, gun axis and ring-to-muzzle come from `data/tanks/germany/pz4g.json`; the build prints a CHECK line per
+   measured value and warns above 2 cm (`--strict` fails).
+4. Check: orthographic renders of the glb at the blueprint's exact pixel scale, composited over the blueprint;
+   distance from every silhouette-edge pixel to the nearest drawn line. Final: side p50 0.6 / p95 6.1 cm, top 2.2 / 7.3,
+   front 1.1 / 6.7, rear 1.7 / 7.8 (antenna left out; the max values are parts the drawing lacks, e.g. the L/48 extension).
+
+## Blueprint vs data
+
+The data file now carries the measured values; the build checks them every time:
+
+```
+CHECK ring_y         blueprint/model -0.100 data -0.100 diff +0.000 ok
+CHECK ring_z         blueprint/model 1.740 data 1.740 diff +0.000 ok
+CHECK gun_axis_z     blueprint/model 2.060 data 2.060 diff +0.000 ok
+CHECK muzzle_y       blueprint/model 4.020 data 4.020 diff -0.000 ok
+CHECK hull_roof_z    blueprint/model 1.745 data 1.740 diff +0.005 ok
+CHECK turret_height  blueprint/model 0.608 data 0.620 diff -0.012 ok
+```
+
+Still not in data (art only): the ring sits 6.65 cm left of the centreline (the sim has no lateral key), the turret
+shell extends 1.00 m ahead / 0.83 m behind the ring (1.69 m with the bin) while the sim box is 2.0 m centred.
+
+## Godot check
+
+`godot --headless --path . --import`, then a small script outside the repo
+(`/data/art/work/panzer_lanes/pz4g/tools/check_glb.gd`) loads the imported glb:
+
+```
+pz4g [Node3D] (0.0, 0.0, 0.0)
+  Hull [MeshInstance3D] (0.0, 0.0, 0.0)
+    TrackL [MeshInstance3D] (0.0, 0.0, 0.0)
+    TrackR [MeshInstance3D] (0.0, 0.0, 0.0)
+    Turret [MeshInstance3D] (-0.0665, 1.74, 0.1)
+      Gun [MeshInstance3D] (0.0, 0.32, -0.65)
+        Muzzle [Node3D] (0.0, 0.0, -3.47)
+    WheelsL [MeshInstance3D] (0.0, 0.0, 0.0)
+    WheelsR [MeshInstance3D] (0.0, 0.0, 0.0)
+CONTRACT Hull>Turret>Gun>Muzzle: Hull>Turret>true>true
+Muzzle global (-0.0665, 2.06, -4.02)
+TrackL under Hull mat res://assets/textures/tanks/tank_track.tres
+TrackR under Hull mat res://assets/textures/tanks/tank_track.tres
+WheelsL under Hull mat res://assets/textures/tanks/tank_palette.tres
+WheelsR under Hull mat res://assets/textures/tanks/tank_palette.tres
+```
+
+## Triangles
+
+| Node | Round 1 | Round 2 | Round 3 | Final |
+|---|---|---|---|---|
+| Hull | 2,228 | 2,346 | 2,186 | 2,182 |
+| Turret | 1,094 | 1,130 | 1,202 | 1,110 |
+| Gun | 476 | 684 | 524 | 524 |
+| TrackL / TrackR | 1,556 each | 2,178 each | 1,614 each | 1,614 each |
+| WheelsL / WheelsR | 3,912 each | 6,008 each | 2,400 each | 2,400 each |
+| **Total** | **14,734** | **20,532** | **11,940** | **11,844** |
+
+Above the <= 10k aim: the remaining cuts (10-sided road wheels, fewer link blocks) show in close-ups. The trims kept the
+Pz IV look: no hidden tyre halves, ring inner walls, swing arms, hull-side track faces; flat quads for holes.
+
+## Paint and readability
+
+`ger_late_patches` (palette slot 1: medium hard-edged three-tone, moderate contrast) on the hull and running gear;
+`ger_late_turret` (slot 2: smaller, softer patches) on the turret and gun, offset 1.9 m so its patches don't continue
+the hull's. Vertex-colour value contrast: dark band round the turret base (x0.45 at the ring), darker mantlet face and
+gun (x0.72), hull roof and deck x0.80 against a full-value turret roof; a dark disc on the roof round the ring
+(r 1.16 m) is the ring gap from above. Chosen from a 5-variant test strip (round 4); at ~100 px the turret reads as a
+lighter shape with a dark rim on every heading. Balkenkreuz on the hull sides and rear plate, "814" on the bin sides
+and rear (the left turret side carries the vision port).
+
+## Known gaps
+
+- Track link blocks and guide horns are fixed geometry while the track texture scrolls (accepted, round 1); the track
+  texture is still the generic 32 px one.
+- Not modelled: spare road wheels on the left superstructure side (drawn on the sheet), Notek light, Zimmerit, tools
+  detail; bolts are small pyramids that only read close up.
+- Camo is box-projected: small seams where a bevel switches between side and top projection; wheel faces carry patches.
+- Turret side vision port on the gunner's side only (late-G practice; the Kubinka photo shows the other side).
+- At 200 m the turret separates only weakly; gun, bin and the rim carry the read.
+- 11.8k triangles (above 10k).
+
+## Rebuild
+
+```bash
+blender -b --factory-startup -P assets/source/tanks/build_pz4g.py -- --spec assets/source/tanks/specs/pz4g.json \
+    --out assets/models/tanks/pz4g.glb [--blend /data/art/work/panzer_lanes/pz4g/x.blend] [--strict]
+godot --headless --path . --import
+```
+
+The build rewrites the shared `assets/textures/tanks/palette.png` / `track.png` from `palette.json` (deterministic).
+Review renders and sheets: scripts in `/data/art/work/panzer_lanes/pz4g/tools/` (`round2_renders.py`, `render_ortho.py`,
+`overlay.py`, `sheets_r4.py`, `check_glb.gd`; work dir, not in git).
+
+## Lessons from pz4h
+
+1. Skirts hid everything that makes a Pz IV a Pz IV: the 8 small wheels in 4 bogies, the big sprocket, the return rollers
+   and the toothed track edge. From the game camera the hull became a featureless slab.
+2. The front had no stepped profile (vertical nose, nearly flat glacis, vertical driver plate with visor and ball MG);
+   it read as a generic wedge.
+3. The turret was a wide flat box with a skirt "crown" and a tiny cupola; the real one is narrow at the roof (1.5 m),
+   sloped sides, a box mantlet in front and a big cupola bulging out of the rear plus a deep bin.
+4. Proportions were invented: turret too far forward and too flat, superstructure too tall/plain, thin gun without the
+   collar and double-baffle brake silhouette, no fender lines.
+5. Spotty camo and big markings on plain boxes add noise instead of shape; shape must read before paint.
+
+## Critique log
+
+- **Round 1** (fresh-session critic, 2026-11-29): "partly, close to yes" (same family as the Kubinka '432' photo,
+  proportions right). (1) road wheels too thick with dark wide tyres, read as car tyres; (2) tracks a smooth band, no
+  link blocks, horns or sag; (3) bogies are slabs, return rollers almost invisible; (4) muzzle brake reads as a square
+  box, mantlet a plain sleeve; (5) high-contrast camo blobs cut across edges, turret lost in the hull from above, side
+  doors too small, bin slightly tall, barrel thin at the far view. Grousers / horns as static geometry accepted (known gap).
+- **Round 2** (fresh-session critic): "Yes, mostly" (reads as a Pz IV, slightly simplified / toy-like; shape right).
+  (1) tracks a thin smooth band with fine teeth: needs chunky alternating link blocks, guide horns, deeper sprocket
+  teeth; (2) mantlet undersized and flat; (3) flat faces: bolts on the appliqué and plate edges, hatch hinges, 2-3x
+  bevels, gunner's-side vision port only; (4) glacis spare links read as a radiator grille, brake hatch lids weak;
+  (5) camo crosses the turret / hull boundary: medium hard-edged patches, darker turret base, lighter turret roof.
+  Also: trim toward <= 10k triangles where the game camera can't see it.
+
+- **Round 3** (fresh-session critic): "Yes - clearly reads as a Pz IV G in the reference style". One major: camo hides
+  the turret outline and the turret / hull line from the game camera ("a camo lozenge with a stick" far out). Minor:
+  turret soft / domed from above (bevels too round), cupola a stacked "wedding cake", plain wheel hubs, spare links and
+  antenna not noticed.
+- **Round 4** (artist, final polish): turret camo smaller / softer and offset, dark ring band and disc, lighter turret
+  roof than hull roof, darker mantlet and gun (picked from a 5-variant test strip); turret bevel back to 0.022; cupola
+  one cylinder with 5 vision blocks and a flat hatch (top 2.62); dark hub caps; spare links in worn-metal value with
+  gaps and horns; 2 m rod antenna.
+- **Round 4 final critic** (fresh session, on `final/`): "Yes. Clearly reads as a Pz IV G in the reference style,
+  remaining points minor." Minor, ranked: (1) turret still blends into the hull at the gun-toward-camera heading
+  (break the pattern at the ring / turret 5-10 % darker / stronger ring shadow; note round 3 asked for a lighter
+  turret, so this is a judgement call for the in-game pass); (2) turret a bit boxy, mantlet block could be thinner;
+  (3) road wheels pick up random camo colours (fixed tyre / hub colours wanted); (4) muzzle brake faceting reads
+  square close up; (5) antenna a stray line in the game views. Not fixed (one fix round per task); filed in
+  [BUGS](../../BUGS.md) B020-B023.

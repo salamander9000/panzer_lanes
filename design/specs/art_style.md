@@ -77,6 +77,24 @@ First model (Pz IV H, 2026-11-29, quality bar pending David: [design/models/pz4h
 - **Gaps for later tanks**: M4 needs a cast round turret, VVSS bogies and a single glacis up to the roof; Tiger needs
   interleaved road wheels and a horseshoe turret. Not modelled: Zimmerit, cupola MG ring, track guide horns.
 
+Second model, Pz IV G late (2026-11-29, pending David: [design/models/pz4g](../models/pz4g/README.md)), after the pz4h
+was rejected as "not resembling a Pz IV":
+
+- **Reference-driven**: proportions from a real 4-view drawing and museum photos, never invented. David's
+  blueprint-plane method: the cut views sit as scaled planes around the model origin and each part's vertices are
+  placed on them (top, then side, then front / rear); an overlay check measures the silhouette against the drawn lines.
+- **Per-tank builder module for now**: `assets/source/tanks/build_pz4g.py` with `specs/pz4g.json` holding explicit
+  coordinates (side profiles, lofted sections, vertex rings, boxes on sloped plates, lathes) instead of parameters.
+  It reuses `build_tank.py` for palette, camo, grime, materials, track UVs and export. Whether the next tanks get the
+  same treatment in one generalised builder is decided after David approves this look.
+- **Data link**: ring position / height, gun axis and ring-to-muzzle come from the data file; the build checks the
+  measured values against it (2 cm tolerance).
+- **Readability**: per-node camo (`ger_late_turret` on the turret and gun: smaller, softer), vertex-colour value
+  contrast (dark turret base band, darker hull roof than turret roof, dark ring disc) so the turret separates from
+  the hull at the game camera. New camo kind `patches` in `palette.json` (slots 1-2); slot 0 (pz4h) unchanged.
+- **Node contract unchanged** (Hull > Turret > Gun > Muzzle, TrackL/R, WheelsL/R, shared materials via the import mapping).
+- **Budget**: ~12k triangles (pz4g 11.8k); the parametric bar was ~7k. Most of it is the visible running gear.
+
 ## Reuse from hotf
 
 Allowed: hotf's CC0 Poly Haven textures and CC0 / CC BY sounds with their credit lines (copy them into

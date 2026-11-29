@@ -35,6 +35,30 @@
       "seed": 1943,
       "kind": "bands",
       "_note": "late-war German three-tone: soft-edged wavy olive bands with thinner red-brown bands, running mostly up-down so they stay continuous over hull edges (side and top projections share the length axis)"
+    },
+    "ger_late_patches": {
+      "slot": 1,
+      "base": "dunkelgelb",
+      "colours": ["olivgruen", "rotbraun"],
+      "seed": 1944,
+      "kind": "patches",
+      "scale": 0.55,
+      "edge": 0.035,
+      "strength": [0.78, 0.74],
+      "coverage": [0.32, 0.17],
+      "_note": "late-war three-tone, readability version (pz4g): medium patches (wavelengths ~1.4-2.5 m), hard-edged, colours pulled a little towards the base for moderate contrast"
+    },
+    "ger_late_turret": {
+      "slot": 2,
+      "base": "dunkelgelb",
+      "colours": ["olivgruen", "rotbraun"],
+      "seed": 1945,
+      "kind": "patches",
+      "scale": 0.4,
+      "edge": 0.06,
+      "strength": [0.5, 0.45],
+      "coverage": [0.26, 0.12],
+      "_note": "turret companion of ger_late_patches: smaller, lower-contrast patches so the turret reads as its own shape from the game camera (pz4g round 4)"
     }
   },
   "track_texture": {

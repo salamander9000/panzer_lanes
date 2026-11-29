@@ -56,7 +56,8 @@ albedo (`vertex_color_use_as_albedo = true` in those materials; Godot's glTF imp
 - Swatches: 16 px cells in the top 64 rows. Faces painted with a swatch get their UVs collapsed to its centre.
 - Camo slots: 256 x 192 px each (6.4 x 4.8 m) below the swatches. Faces painted `base` on a tank whose
   `paint.camo` names a pattern get a box projection (side faces: length x height, front/rear: width x height,
-  top: length x width) into that slot. Patterns are generated from a seed (`kind: bands`).
+  top: length x width) into that slot. Patterns are generated from a seed (`kind: bands`, or `kind: patches` with
+  `scale`, `edge`, `strength`, `coverage`: slot 1 `ger_late_patches` and slot 2 `ger_late_turret`, used by pz4g).
 - Nations and teams differ by palette entries; a spec only names entries.
 
 ## Spec keys (`specs/<id>.json`)
@@ -91,6 +92,38 @@ toward the tank centre as it rises; `"lean": "out"` flips it (a lower nose plate
 | `paint` | `base` swatch, `camo` pattern id (or null), `markings.cross` (`on`: hull_skirt_sides), `markings.number` (`text`, `fill`, `outline`, `height`, `on`: turret_skirt_sides, turret_skirt_rear) |
 | `detail_levels.high / low` | segment counts, track points, bevel width, small-part bevels |
 | `shading` | `soft` (weighted normals, rounded-looking chamfers), `crisp` (flat chamfer facets), `faceted` |
+
+## Pz IV G: reference-driven builder (`build_pz4g.py`, `specs/pz4g.json`)
+
+The second approach, used for the Pz IV G after the parametric pz4h was rejected ("not resembling a Pz IV"): every
+part is a list of coordinates placed on the aligned blueprint views (David's blueprint-plane method; method,
+references and checks in [design/models/pz4g](../../../design/models/pz4g/README.md)). `build_pz4g.py` imports
+`build_tank.py` for the palette, camo, grime, materials, track UVs, finalize and export, so the node contract, the
+shared materials and the determinism are the same.
+
+```bash
+blender -b --factory-startup -P assets/source/tanks/build_pz4g.py -- --spec assets/source/tanks/specs/pz4g.json \
+    --out assets/models/tanks/pz4g.glb [--blend <scratch.blend>] [--strict]
+```
+
+Spec format (metres, Blender X right / Y forward / Z up, origin = hull centre on the ground):
+
+- `data`, `palette`, `blueprint` (measured ring y / z, gun axis z, muzzle y: compared with the data file on every
+  build, CHECK lines, WARN above 2 cm, `--strict` fails), `ring_x` (lateral ring offset), `trunnion_y`.
+- `hull`, `turret`: part lists. Types: `prism_x` (side profile `[[y, z]]` extruded from x0 to x1), `strip_x` (thin
+  plate along a side polyline, e.g. fenders), `loft_y` (stations `[y, top z, chamfer z]` of a chamfered box section),
+  `loft_rings` (rings of explicit `[x, y, z]` vertices; one ring = a flat polygon), `box` (min / max), `obox` (centre,
+  size, rotation in degrees: boxes on sloped plates), `cyl`, `lathe` (profile `[[r, axial]]` along `dir`), `studs`
+  (bolt heads as small pyramids). Any part: `paint` (palette swatch, `base` = hull paint / camo), `bevel`,
+  `repeat {count, step}`, `mirror` (across x = 0).
+- `gun`: lathe profile `[[y, r]]` along the bore (its tip must equal ring y + data barrel length) plus `parts`.
+- `running_gear`: track (x range, thickness, link pitch, loop points, sag, link blocks `grouser`, guide `horn`,
+  `faces` to keep), road wheels (centres, lathe profile, paints, holes, hub paint), bogies (box parts relative to the
+  pair centre), return rollers, sprocket (teeth, rings, hub, holes), idler (rings, spokes).
+- `paint` (base, camo, markings: crosses and numbers with explicit frames), `node_camo` (other pattern per node),
+  `turret_camo_shift`, `vertex_shade` (value multipliers along a node-local axis: readability from the game camera).
+
+Generalising this into the shared builder (or a per-tank module per tank) is open until David approves the look.
 
 ## Not built yet (for the next tanks)
 

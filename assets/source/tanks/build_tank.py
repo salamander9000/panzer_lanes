@@ -120,6 +120,8 @@ class Palette:
 			t = np.clip((x - a) / (b - a), 0.0, 1.0)
 			return t * t * (3.0 - 2.0 * t)
 
+		if pat["kind"] == "patches":
+			return self._patches(pat, U, V, ph, sstep)
 		if pat["kind"] != "bands":
 			raise ValueError("unknown camo kind " + pat["kind"])
 		f1 = np.sin(tau * U / 1.9 + 1.2 * np.sin(tau * V / 2.3 + ph[0]) + ph[1]) \
@@ -130,6 +132,27 @@ class Palette:
 		c2 = sstep(0.98, 1.16, f2) * (1.0 - c1)
 		base = self.srgb(pat["base"])
 		k1, k2 = self.srgb(pat["colours"][0]), self.srgb(pat["colours"][1])
+		c0 = 1.0 - c1 - c2
+		return c0[..., None] * base + c1[..., None] * k1 + c2[..., None] * k2
+
+	def _patches(self, pat, U, V, ph, sstep):
+		"""Few large soft patches; colours pulled towards the base by `strength` (low contrast)."""
+		tau = 2.0 * math.pi
+		k = pat.get("scale", 1.0)  # wavelength factor: < 1 = smaller patches
+		f1 = np.sin(tau * U / (3.6 * k) + 1.1 * np.sin(tau * V / (2.9 * k) + ph[0]) + ph[1]) \
+			+ 0.55 * np.sin(tau * (U / (2.5 * k) + V / (4.4 * k)) + ph[2])
+		f2 = np.sin(tau * U / (2.7 * k) + 1.3 * np.sin(tau * V / (3.3 * k) + ph[3]) + ph[4]) \
+			+ 0.5 * np.sin(tau * (U / (4.1 * k) - V / (2.6 * k)) + ph[5])
+		cov = pat.get("coverage", [0.3, 0.15])
+		t1 = float(np.quantile(f1, 1.0 - cov[0]))
+		t2 = float(np.quantile(f2, 1.0 - cov[1] / max(1.0 - cov[0], 0.1)))
+		e = pat.get("edge", 0.12)  # half width of the soft edge (in noise units): small = hard-edged
+		c1 = sstep(t1 - e, t1 + e, f1)
+		c2 = sstep(t2 - e, t2 + e, f2) * (1.0 - c1)
+		s1, s2 = pat.get("strength", [1.0, 1.0])
+		base = self.srgb(pat["base"])
+		k1 = base + (self.srgb(pat["colours"][0]) - base) * s1
+		k2 = base + (self.srgb(pat["colours"][1]) - base) * s2
 		c0 = 1.0 - c1 - c2
 		return c0[..., None] * base + c1[..., None] * k1 + c2[..., None] * k2
 
