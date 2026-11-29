@@ -5,6 +5,8 @@ Newest first. Each folder: numbered files, look at `01_*` first. Approvals: [des
 
 | Folder | What | Approval |
 |---|---|---|
+| `2026-11-30_sandbox/` | Tank sandbox (2.5): loadout panel (01), Pz IV short 75 + Schürzen with F4 boxes (02), M4 T23 (03), smoke + Q cooldown + locked E (04), Quick Lay active + status row (05), BLINDED tag after a Vision Port Shot (06), level-up cards + XP bar (07), blinded overlay (08, injected status) | A10 pending |
+| `2026-11-30_view_fixes/` | B066: at 3440x1440 an in-sight enemy at the right screen edge is drawn with its HP bar, no arrow (01); off screen = arrow only (02). B067 F4 hit-box overlay (green hull, magenta turret, yellow pivot / muzzle): pz4g base fits the model (03); Schürzen boxes wider than the drawn tank, skirts not drawn yet (04, B071); short 75 drawn with the L/48 (05, B071); m4_75 greybox base (06) and T23 (07) | Info (no approval) |
 | `2026-11-30_map_sizes/` | Larger 8v8–10v10 front: three wave lanes, six depots and paired supply/repair/observation sites (01); unchanged 5v5 lanes_01 comparison (02) | Shaped proposal; pending David's six layout/objective choices |
 | `2026-11-30_map_schematic/` | Simple minimap-style version of the lanes_01 idea: village main lane, S-shaped field flank, two depots and defended HQs (01) | Layout proposal; pending David |
 | `2026-11-30_ballistics/` | Ballistics: L/24 arc over a hedge (01), aim line blocked by a house (02), spread ellipse standing (03) vs driving (04), flat L/48 duel (05) | A8 pending |
