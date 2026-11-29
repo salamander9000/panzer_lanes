@@ -1,0 +1,8 @@
+{
+  "_doc": "Additive world entries only; layered on the unmodified tank palette. Separate embedded structure atlas, never rewrites tank texture bytes.",
+  "swatches": {
+    "concrete": {"index": 26, "srgb": [143, 139, 125]},
+    "concrete_dark": {"index": 27, "srgb": [110, 107, 96]},
+    "sandbag": {"index": 28, "srgb": [157, 140, 104]}
+  }
+}

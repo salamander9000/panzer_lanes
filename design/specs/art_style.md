@@ -227,6 +227,54 @@ Pz IV G guns / kits and M4 T23 / 105 / M4A2 / side plates, pending David (A7): [
 The data schema needs a way to override `shape` per gun / kit (ADR 0024; e.g. `shape_override` on the gun / kit:
 for a gun the turret box, for a kit the hull / turret widths), decided by the wiring task.
 
+### Structures (2026-11-30)
+
+First world-art set, brought forward at David's request: AT gun bunker (depot / HQ defence and support emplacement),
+pillbox, sandbag wall and Czech hedgehog tank traps. Own scripted geometry, proportion references linked in each
+model README; reference images remain outside git. Approval **A9 pending**; these assets are not registered in
+`data/` or used by `game/`, and their dimensions do not establish gameplay balance.
+
+For David: `/data/panzer_lanes/review/2026-11-30_structures/` (01 lineup beside the two tanks, 02 close-ups,
+03 reference comparisons). Optional farmhouse / command-post HQ is deferred to keep this first set focused.
+
+- **Pipeline**: [structure builder and commands](../../assets/source/structures/README.md),
+  `assets/source/structures/build_structures.py` + `specs/structures.json`. Imports tank `Node`, `Palette`,
+  `finalize`, material helpers and the M4's deterministic mesh-ordering helpers; no tank source, palette or texture
+  is changed. `palette_additions.json` adds concrete / sandbag tones in unused cells of a separate embedded atlas;
+  existing timber / steel / team swatches and the shared bevel-edge highlight recipe are reused.
+- **Contract**: metres, origin at the ground footprint centre, forward Godot **-Z**. Root siblings `Body`,
+  `TeamMarker`, `Wreck`; AT bunker also `Gun` > `Muzzle` (empty). Gun pivot Godot `(0, 1.24, -2.35)`, muzzle
+  2.65 m forward; yaw via `rotation.y`, elevation via `rotation.x`. Tested mesh-clearance envelope ±25° yaw,
+  -5°/+12° elevation is art evidence, not a sim rule. Marker is a separate blue-default mesh for later team swapping.
+  Root and Body glTF extras include `footprint_m: [width, depth]`, `front_axis: "-Z"`,
+  `origin: "footprint_center_ground"`, `units: "metres"`, `structure_id`, `height_m` and `wreck_policy`.
+- **Wreck selection**: collapsed / charred geometry under sibling `Wreck`, not a tint on the standing model.
+  Every `.glb.import` uses `assets/source/structures/import_structures.gd` to hide it on import. Keep that import
+  policy: runtime later selects live (`Body`, optional `Gun`, `TeamMarker`) **XOR** `Wreck`.
+  Raw glTF viewers must hide the wreck explicitly; portable glTF visibility is not assumed.
+- **Checks**: `godot --headless --path . --import`, then
+  `godot --headless --path . --script res://assets/source/structures/check_structures.gd` checks all four imported
+  scenes, nodes, extras, body centring / grounding, placement envelope, muzzle parenting / facing and hidden wrecks.
+  Two builds of each GLB are byte-identical. Approval lineup / close-ups use the tank render lighting helper;
+  native-scale game-camera evidence is a Blender approximation of the 55° / FOV40 / 130×88 m view, not a live scene.
+
+| Model | Placement footprint X×Z (m) | Intact triangles (marker included) | Wreck triangles | Proportion reference |
+|---|---|---:|---:|---|
+| [AT gun bunker](../models/at_gun_bunker/README.md) | 6.4×6.8 | 1,320 | 520 | Regelbau 667 plan and surviving casemate photos, adapted frontal gun |
+| [Pillbox](../models/pillbox/README.md) | 3.8×3.34 | 1,504 | 460 | British FW3/22 hexagonal plan |
+| [Sandbag wall](../models/sandbag_wall/README.md) | 4.24×0.84 | 5,624 | 1,440 | US FM5-15 (1944) bag dimensions and broken joints |
+| [Tank traps](../models/tank_traps/README.md) | 6.2×2.1 | 1,472 | 396 | Czech hedgehog angle-iron photos; three per group |
+
+Footprints are conservative static **Body** placement envelopes, including the gaps between the three traps,
+not collision shapes or whole-scene bounds. The bunker gun projects beyond the footprint: forward live envelope
+about 6.41×8.40 m. Ground-body details may protrude by under 1 cm (5 cm check tolerance). No sim shapes were changed.
+
+One polish round after the first fresh critique opened the pillbox rear access down to ground, reduced internal
+concrete highlight seams, fractured the concrete wreck silhouettes (hexagonal pillbox base retained), and scattered
+the sack wreck with dusty / charred colour variation. Rear-access evidence is `07_rear_access.png` in the review folder.
+The second independent fresh critic judged all four **ready for David**, with remaining S4 polish in B063
+([BUGS](../BUGS.md)); no second geometry fix round. Live-scene clutter and wreck readability still need integration evidence.
+
 ## Reuse from hotf
 
 Allowed: hotf's CC0 Poly Haven textures and CC0 / CC BY sounds with their credit lines (copy them into

@@ -10,6 +10,7 @@ Categories: `sim`, `ai`, `controls`, `camera`, `ui`, `view`, `data`, `tools`, `a
 
 | ID | Category | Sev | What / how to see it | Found by | State |
 |----|----------|-----|----------------------|----------|-------|
+| B063 | art | S4 | First structures, final critic polish backlog: concrete roofs unusually clean / some panel-like joints (review `2026-11-30_structures/01_lineup_with_tanks.png`, `02_closeups.png`); sack profiles and crown still regular (02, 05); blue team plates dominate low wall / centre hedgehog (02, 05); AT bunker rear entrance reads as a narrow seam (07); concrete wrecks lose distinctive gun throat / loopholes despite irregular fractured silhouettes (05). All four ready for David A9; native-scale view is a Blender approximation, so terrain-clutter / wreck readability and team swapping await integration. | structures fresh critic R2 | open |
 | B001 | sim | S3 | The barrel between hull centre/pivot and muzzle is not swept: a tank with its gun pushed into a wall at point blank can fire through it (`sim/combat/shells.gd`, first segment starts at the muzzle) | sim-core coder | open |
 | B002 | sim | S4 | `Sweep.segment_vs_poly` (obstacles) and `Armour.face_hit` (tanks) disagree on segments that only touch a box corner at one tangent point (~20 % of exact corner-aimed fuzz cases; deterministic, measure-zero in play) | sim-core tester | open |
 | B003 | controls | S2 | No control after pause-menu Restart / Back to start / reverse-steer toggle (player controller stayed disabled) | duel-view playtester + reviewer | fixed (edba5a7) |

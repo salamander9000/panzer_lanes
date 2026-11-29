@@ -1,0 +1,27 @@
+{
+  "_doc": "Art dimensions, not gameplay collision. Metres; width X, depth Z in Godot. All are estimated adaptations from linked photo/plan references, not exact historical replicas.",
+  "at_gun_bunker": {
+    "kind": "casemate", "footprint_m": [6.4, 6.8], "height_m": 2.65,
+    "gun_pivot": [0, 2.35, 1.24], "gun_length_m": 2.65,
+    "traverse_deg": [-25, 25], "elevation_deg": [-5, 12],
+    "marker": [1.75, -0.65, 2.672],
+    "reference": "Regelbau 667 plan: 6.40 x 6.80 m; exposed portion adapted, left flanking axis rotated to model front; KwK-like pedestal gun. Not a PaK40 replica."
+  },
+  "pillbox": {
+    "kind": "hex", "footprint_m": [3.8, 3.34], "height_m": 1.93,
+    "radius_m": 1.9, "marker": [0, -0.35, 1.952],
+    "reference": "British FW3/22 regular hexagon, nominal wall length 1.8 m, five loopholes and rear doorway. Radius 1.84 m under 60 mm roof overhang."
+  },
+  "sandbag_wall": {
+    "kind": "bags", "footprint_m": [4.24, 0.84], "height_m": 0.9,
+    "bag_m": [0.52, 0.27, 0.15], "rows": 6, "columns": 8,
+    "marker": [0, -0.12, 0.911],
+    "reference": "US FM5-15 1944 pp38-40: filled bag 19 x10 x4.75 inches; broken joints and alternating headers/stretchers. Slightly thickened for tabletop readability."
+  },
+  "tank_traps": {
+    "kind": "hedgehogs", "footprint_m": [6.2, 2.1], "height_m": 1.62,
+    "bar_length_m": 2.1, "angle_leg_m": 0.18, "steel_thickness_m": 0.025,
+    "centres_x": [-2.05, 0, 2.05], "marker": [0, 0, 0.976],
+    "reference": "Czech hedgehog three mutually perpendicular angle irons, late 2.1 m length. Angle leg enlarged from 140 mm to180 mm for default-camera silhouette."
+  }
+}
