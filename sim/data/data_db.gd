@@ -284,6 +284,19 @@ const _VIEW_DUEL_SCHEMA: Dictionary = {
 	"sandbox_readout_range_m?": "nonneg",   # the loadout panel reads the penetration numbers at this distance
 }
 
+const _VIEW_FOG_SCHEMA: Dictionary = {
+	"enabled": "bool",
+	"strength": "frac",
+	"color": "color",
+	"edge_soft_m": "nonneg",
+	"mask_px_per_m": "pos",
+	"margin_m": "nonneg",
+	"update_hz": "pos",
+	"circle_segments": "int+",
+	"lit_grow_m": "nonneg",
+	"hide_sight_ring": "bool",
+}
+
 const _VIEW_SANDBOX_SCHEMA: Dictionary = {
 	"abilities_enabled": "bool",
 	"bot_abilities": "bool",
@@ -470,6 +483,25 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"segments": "pos",
 		"min_semi_axis_m": "nonneg",
 	},
+	"spread_preview": {
+		"mode": "str",
+		"presets": "arr",   # {mode, label} entries (the pause menu)
+		"yaw_rays": "int+",
+		"vertical_rays": "int+",
+		"resample_ms": "nonneg",
+		"cone_color": "color",
+		"cone_width_px": "pos",
+		"cone_end_px": "nonneg",
+		"clear_color": "color",
+		"partial_color": "color",
+		"partial_mark_px": "nonneg",
+		"partial_line_px": "pos",
+		"band_color": "color",
+		"band_min_half_m": "nonneg",
+		"chance_text_size": "pos",
+		"chance_dy_px": "float",
+		"chance_w_px": "pos",
+	},
 	"cursor": {
 		"mode": "enum:custom_visible|confined_hidden",
 		"dot_px": "pos",
@@ -523,8 +555,13 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"duration_s": "pos",
 		"rise_px": "nonneg",
 		"font_size": "pos",
-		"show_damage": "bool",
-		"damage_font_size": "nonneg",
+		"show_numbers": "bool",
+		"templates": {
+			"pen": "str",
+			"partial": "str",
+			"chip": "str",
+			"ricochet": "str",
+		},
 		"colors": {
 			"pen": "color",
 			"partial": "color",
@@ -552,6 +589,60 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"right_px": "nonneg",
 		"top_px": "nonneg",
 		"line_px": "nonneg",
+	},
+	"hit_log": {
+		"enabled": "bool",
+		"max_lines": "int+",
+		"duration_s": "pos",
+		"fade_s": "nonneg",
+		"font_size": "pos",
+		"line_px": "nonneg",
+		"right_px": "nonneg",
+		"top_px": "nonneg",
+		"you_text": "str",
+		"unseen_text": "str",
+		"line": "str",
+		"generic_line": "str",
+	},
+	"stat_cards": {
+		"offset_px": "nonneg",
+		"gap_px": "nonneg",
+		"pad_px": "nonneg",
+		"min_width_px": "nonneg",
+		"line_height": "pos",
+		"font_size": "pos",
+		"title_size": "pos",
+		"small_size": "pos",
+		"border_px": "nonneg",
+		"bg_color": "color",
+		"border_color": "color",
+		"text_color": "color",
+		"dim_color": "color",
+		"own_title_color": "color",
+		"ally_title_color": "color",
+		"enemy_title_color": "color",
+		"verdict_colors": {
+			"pen": "color",
+			"partial": "color",
+			"none": "color",
+		},
+		"armour_label": "str",
+		"face_labels": {
+			"front": "str",
+			"side": "str",
+			"rear": "str",
+		},
+		"gun_template": "str",
+		"gun_template_no_range": "str",
+	},
+	"forward_marker": {
+		"enabled": "bool",
+		"size_m": "pos",
+		"thickness_m": "pos",
+		"ahead_m": "nonneg",
+		"height_m": "nonneg",
+		"min_px": "nonneg",
+		"color": "color",
 	},
 	"indicator": {
 		"font_size": "pos",
@@ -1411,6 +1502,8 @@ func _load_view(root: String) -> void:
 			"hud":
 				_check_obj(d, _VIEW_HUD_SCHEMA, rel, "")
 				_check_ability_ui(d, rel)
+			"fog":
+				_check_obj(d, _VIEW_FOG_SCHEMA, rel, "")
 			"sandbox":
 				_check_obj(d, _VIEW_SANDBOX_SCHEMA, rel, "")
 			"effects":

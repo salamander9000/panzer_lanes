@@ -4,6 +4,9 @@ extends MeshInstance3D
 ## (ADR 0016). `hud.json` `sight_ring`: colour, width in metres (never thinner than `min_px` on screen), height above the
 ## ground, segment count. Pure drawing: the radius is the tank's sight range from the sim.
 
+## True while the fog of war draws the same range (`fog.json` `hide_sight_ring`): the ring stays hidden.
+var suppressed: bool = false
+
 var _cfg: Dictionary
 var _radius: float = 0.0
 var _width_built: float = -1.0
@@ -23,7 +26,7 @@ func setup(ring_cfg: Dictionary, radius_m: float) -> void:
 ## Places the ring around [param centre] (sim plane); [param px_per_m] (screen pixels per metre at the tank) keeps it at
 ## least `min_px` wide; [param shown] false hides it (own tank dead).
 func update(centre: Vector2, shown: bool, px_per_m: float) -> void:
-	visible = shown and _radius > 0.0
+	visible = shown and _radius > 0.0 and not suppressed
 	if not visible:
 		return
 	position = ViewUtil.v3(centre, float(_cfg["height_m"]))

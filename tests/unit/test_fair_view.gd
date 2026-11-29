@@ -302,6 +302,7 @@ func test_sight_ring_sits_at_the_sight_range_and_hides_when_the_tank_dies() -> v
 	var duel := await _duel()
 	var ring: SightRing = duel._ring
 	var own: TankState = duel._match.state.tanks[0]
+	ring.suppressed = false   # with the fog on the ring is hidden (fog.json hide_sight_ring, test_fog_view.gd)
 	duel._render(0.0, 0.0)
 	assert_true(ring.visible)
 	assert_almost_eq(ring.position.x, own.pos.x, 1e-3)
@@ -423,7 +424,7 @@ func test_own_blind_hit_on_an_unseen_enemy_is_a_generic_hit() -> void:
 	before = fx._timed.size()
 	hud.on_step([ev] as Array[SimEvent])
 	fx.on_step([ev] as Array[SimEvent])
-	assert_eq(hud._markers[0]["text"], cfg["texts"]["pen"], "seen: the real result")
+	assert_eq(hud._markers[0]["text"], "%s %d" % [cfg["texts"]["pen"], 40], "seen: the real result and the damage")
 	assert_eq(hud._markers[0]["damage"], 40)
 	assert_gt(fx._timed.size(), before + 1, "flash and burst")
 

@@ -10,6 +10,8 @@ signal restart_requested
 signal scheme_changed(index: int)
 signal camera_changed(index: int)
 signal reverse_inverted_changed(on: bool)
+## The spread preview mode picked (a [SpreadPreview] mode text; view only, no restart).
+signal spread_preview_changed(mode: String)
 signal opponent_changed(opponent: String)
 ## "Apply": restart the duel with the (already updated) sandbox settings.
 signal apply_requested
@@ -19,6 +21,8 @@ signal quit_requested
 var _scheme: OptionButton = OptionButton.new()
 var _camera: OptionButton = OptionButton.new()
 var _reverse: CheckButton = CheckButton.new()
+var _spread: OptionButton = OptionButton.new()
+var _spread_modes: Array[String] = []   # the mode text of each entry of _spread
 var _opponent: OptionButton = OptionButton.new()
 var _seed_label: Label = Label.new()
 var _sandbox: SandboxPanel = null
@@ -70,6 +74,8 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	_reverse.text = "Reverse steering inverted (restarts the duel)"
 	_reverse.toggled.connect(func(on: bool) -> void: reverse_inverted_changed.emit(on))
 	box.add_child(_reverse)
+	_spread.item_selected.connect(func(i: int) -> void: spread_preview_changed.emit(_spread_modes[i]))
+	box.add_child(_spread)
 	Opponent.fill(_opponent, Opponent.STILL)
 	for i in Opponent.IDS.size():
 		_opponent.set_item_text(i, "Opponent: %s (restarts the duel)" % Opponent.LABELS[i])
@@ -81,6 +87,20 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	_seed_label.add_theme_color_override("font_color", ViewUtil.color(menu_cfg["seed_color"]))
 	_seed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_seed_label)
+
+
+## Fills the spread preview choice from `hud.json` `spread_preview.presets` (entries `{mode, label}`).
+func set_spread_presets(presets: Array) -> void:
+	_spread.clear()
+	_spread_modes.clear()
+	for p: Dictionary in presets:
+		_spread.add_item("Spread preview: %s" % str(p["label"]))
+		_spread_modes.append(str(p["mode"]))
+
+
+## Shows the spread preview [param mode] in its choice (no signal); a mode that is not one of the presets selects none.
+func sync_spread(mode: String) -> void:
+	_spread.select(_spread_modes.find(mode))
 
 
 ## Shows the current settings in the controls (without emitting their signals), the opponent id and the match seed.

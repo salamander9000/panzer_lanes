@@ -24,7 +24,19 @@ var bot_debug: bool = false
 var bot: BotController = null
 ## True when the OS cursor is the dot image (`hud.json` `cursor.mode` = `custom_visible`): the HUD then skips its own dot.
 var os_cursor_dot: bool = false
+## True keeps the ALT stats cards on without the key (`--show-stats`, for screenshots).
+var stats_forced: bool = false
+## How the gun's dispersion is shown along the aim line: a "+" list of the [SpreadPreview] modes (`hud.json`
+## `spread_preview.mode` at start; the pause menu and `--spread-preview` set it; kept across matches).
+var spread_mode: String = "ellipse"
+## Screen position the HUD uses instead of the mouse for the cursor / reload ring (`Vector2.INF` = the real mouse): the duel
+## sets it for screenshots (`--aim-at`).
+var cursor_override: Vector2 = Vector2.INF
 
+var _spread: Dictionary = {}       # the last SpreadPreview.sample of the frame ({} without a sampled mode)
+var _spread_full: bool = false     # ... and whether it had the fan
+var _spread_at_ms: int = 0         # ... and when (wall clock; view only)
+var _spread_key: Array = []        # what _spread was sampled for: tick, aim point, turret, bloom, mode
 var _cfg: Dictionary
 var _tank_cfg: Dictionary
 var _cursor_screen: Vector2 = Vector2.ZERO
@@ -47,6 +59,8 @@ var _font: Font = ThemeDB.fallback_font
 var _bar: AbilityBar = AbilityBar.new()
 var _crew_panel: CrewPanel = CrewPanel.new()
 var _blind: BlindOverlay = BlindOverlay.new()
+var _log: HitLog = HitLog.new()
+var _cards: StatCardsLayer = StatCardsLayer.new()
 
 ## A card of the level-up panel was clicked (0-based); the duel turns it into the pick command.
 signal crew_card_clicked(index: int)
@@ -58,6 +72,7 @@ func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary, ability_keys: 
 	_db = db
 	_cfg = hud_cfg
 	_tank_cfg = tank_cfg
+	spread_mode = String((hud_cfg["spread_preview"] as Dictionary)["mode"])
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_blind.setup(hud_cfg)
@@ -67,6 +82,10 @@ func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary, ability_keys: 
 	_crew_panel.setup(hud_cfg)
 	_crew_panel.card_picked.connect(func(i: int) -> void: crew_card_clicked.emit(i))
 	add_child(_crew_panel)
+	_log.setup(hud_cfg)
+	add_child(_log)
+	_cards.setup(hud_cfg, db)
+	add_child(_cards)
 
 
 ## Binds the HUD to a new match.
@@ -88,6 +107,8 @@ func bind(match: Match, own_id: int, cam: CameraRig, ctrl: PlayerController, vie
 	_bar.bind(match, own_id)
 	_crew_panel.bind(match, own_id)
 	_blind.bind(match, own_id)
+	_log.clear()
+	_cards.bind(match, own_id, cam, views, sight, ctrl)
 
 
 ## Hides the match parts (back to the start panel).
@@ -96,6 +117,8 @@ func unbind() -> void:
 	_bar.unbind()
 	_crew_panel.unbind()
 	_blind.unbind()
+	_cards.unbind()
+	_log.clear()
 
 
 func show_toast(text: String) -> void:
@@ -143,11 +166,14 @@ func on_step(events: Array[SimEvent]) -> void:
 				for other: Dictionary in _markers:
 					if Vector2(other["world"].x, other["world"].z).distance_to(p) <= float(hm["stack_radius_m"]):
 						slot += 1
+				var mcolor := ViewUtil.color(hm["generic_color"] if generic else hm["colors"][result])
 				_markers.append({
-					"world": at, "text": hm["generic_text"] if generic else hm["texts"][result],
-					"color": ViewUtil.color(hm["generic_color"] if generic else hm["colors"][result]),
+					"world": at, "text": hm["generic_text"] if generic else HitFeedback.marker_text(e.data, hm),
+					"color": mcolor,
 					"ttl": float(hm["duration_s"]), "damage": 0 if generic else int(e.data["damage"]), "slot": slot,
 				})
+				_log.add(HitFeedback.log_line(e.data, _log_name(owner_id), _log_name(target.id, generic), hm,
+						_cfg["hit_log"], generic), mcolor)
 			&"tank_destroyed":
 				var victim := _match.state.tanks[int(e.data["tank"])]
 				var killer := _match.state.tanks[int(e.data["by"])]
@@ -159,6 +185,18 @@ func on_step(events: Array[SimEvent]) -> void:
 					end_state = End.LOST
 				elif _match.state.tanks[_own_id].alive and _enemies_alive() == 0:
 					end_state = End.WON
+
+
+## The name of tank [param id] in the hit log: "You" for the own tank, "?" for an enemy the team does not see (a hit from an unseen
+## shooter does not tell which tank it was) or when [param unseen], else its display name.
+func _log_name(id: int, unseen: bool = false) -> String:
+	var log_cfg: Dictionary = _cfg["hit_log"]
+	if id == _own_id:
+		return str(log_cfg["you_text"])
+	var t := _match.state.tanks[id]
+	if unseen or (t.team != _match.state.tanks[_own_id].team and not _sight.was_seen(id)):
+		return str(log_cfg["unseen_text"])
+	return _name_of(t)
 
 
 func _enemies_alive() -> int:
@@ -176,10 +214,19 @@ func _name_of(t: TankState) -> String:
 	return String(cfg.get("name", tank_data.get("name", t.tank_id)))
 
 
+## True while the ALT stats cards are drawn: the `show_stats` key is held (or `--show-stats`), a fight is on and no menu is open.
+func stats_wanted() -> bool:
+	return active and _match != null and not menu_open and (stats_forced or Input.is_action_pressed(&"show_stats"))
+
+
 func _process(delta: float) -> void:
 	_bar.visible = active and _match != null
 	_crew_panel.visible = active and not menu_open and _match != null
 	_blind.visible = active and _match != null
+	_log.visible = active and _match != null
+	_cards.visible = stats_wanted()
+	if _cards.visible:
+		_cards.set_enemy_ids(enemy_bar_ids())
 	_toast_left = maxf(_toast_left - delta, 0.0)
 	for m in _markers:
 		m["ttl"] = float(m["ttl"]) - delta
@@ -270,25 +317,38 @@ func _screen_run(pts: Array[Vector3], from: int, to: int, shift: Vector3) -> Pac
 
 ## The predicted path from the muzzle (`hud.json` `aim_line`): normal colour up to the aim point, fainter beyond it, red when
 ## a wall, house, wreck or ally stops it short of the aim point, ending in a landing ring (where the shell comes down or
-## hits) or a red X (blocked). The spread circle of the gun's present dispersion goes at the aim point. View only: the path,
-## the block rule and the dispersion cones are all the sim's ([ShotPreview], [Gun]).
+## hits) or a red X (blocked). The spread circle of the gun's present dispersion goes at the aim point. With the [member
+## spread_mode] flags ([SpreadPreview]): the band under the line, the two cone edge paths, the line coloured by risk (green /
+## yellow / red) with a mark where the nearest blocked ray ends. View only: the path, the block rule and the dispersion
+## cones are all the sim's ([ShotPreview], [Gun], [Ballistics]).
 func _draw_aim_line(own: TankState) -> void:
 	var pv := aim_preview()
 	if pv.is_empty():
+		_spread = {}
 		return
 	var c: Dictionary = _cfg["aim_line"]
+	var sc: Dictionary = _cfg["spread_preview"]
+	var sf := SpreadPreview.flags(spread_mode)
+	_spread = _spread_sample(own, pv, sf)
 	var path: Array[Vector3] = pv["path"]
 	var blocked: bool = pv["path_blocked"]
 	# the sim plane position is the last tick's: follow the tank's interpolated position so the line does not step at 30 Hz
 	var g := _views[_own_id].hull_root.global_position
 	var shift := Vector3(g.x - own.pos.x, 0.0, g.z - own.pos.y)
 	var col := ViewUtil.color(c["blocked_color"] if blocked else c["color"])
+	if bool(sf["risk"]) and not _spread.is_empty():
+		col = _status_color(String(_spread["status"]))
 	var faint := col
 	faint.a *= float(c["beyond_alpha"])
 	var width := float(c["width_px"])
 	var split: int = int(pv["aim_index"])
 	if split < 0:
 		split = path.size() - 1
+	if bool(sf["band"]):
+		_draw_spread_band(own, path, split, shift, col if bool(sf["risk"]) else ViewUtil.color(sc["band_color"]),
+				bool(sf["risk"]), float(sc["band_color"][3]))
+	if bool(sf["cone"]) and not _spread.is_empty():
+		_draw_cone_edges(pv, shift, bool(sf["risk"]))
 	var near := _screen_run(path, 0, split, shift)
 	if near.size() >= 2:
 		draw_polyline(near, col, width, true)
@@ -305,7 +365,93 @@ func _draw_aim_line(own: TankState) -> void:
 		else:
 			draw_arc(end, float(c["landing_radius_px"]), 0.0, TAU, 24, col, float(c["landing_line_px"]), true)
 			draw_circle(end, float(c["landing_line_px"]), col)
+	if bool(sf["risk"]) and not _spread.is_empty() and String(_spread["status"]) == "partial":
+		var at: Vector3 = _spread["first_partial_point"]
+		if at != Vector3.INF:
+			var s := _cam.screen_of(at + shift)
+			if s != Vector2.INF:
+				var pm := float(sc["partial_mark_px"])
+				draw_arc(s, pm, 0.0, TAU, 16, col, float(sc["partial_line_px"]), true)
 	_draw_spread(own, pv)
+
+
+## The [SpreadPreview] sample for this frame, `{}` when the mode needs none. Cached while the tick, the aim point, the tank, its
+## turret and bloom and the sampled kind stay the same (the fan is up to `yaw_rays x vertical_rays` flights).
+func _spread_sample(own: TankState, pv: Dictionary, sf: Dictionary) -> Dictionary:
+	if not (bool(sf["cone"]) or SpreadPreview.needs_fan(sf)):
+		return {}
+	var full := SpreadPreview.needs_fan(sf)
+	var key: Array = [_match.state.tick, _ctrl.aim_point, own.pos, own.turret_yaw, own.bloom_rad, full]
+	if not _spread.is_empty() and _spread_full == full:
+		var age := Time.get_ticks_msec() - _spread_at_ms   # a moving aim point: resample at most every resample_ms
+		if key == _spread_key or age < int((_cfg["spread_preview"] as Dictionary)["resample_ms"]):
+			return _spread
+	_spread_key = key
+	_spread_full = full
+	_spread_at_ms = Time.get_ticks_msec()
+	var view := ShotPreview.view_state(_match.state, own.team, _sight.seen)
+	return SpreadPreview.sample(view, own, pv, _match.rules, _cfg["spread_preview"], full)
+
+
+## Colour of the aim line for a [SpreadPreview] status: `clear` / `partial` / `blocked`.
+func _status_color(status: String) -> Color:
+	var sc: Dictionary = _cfg["spread_preview"]
+	match status:
+		"clear":
+			return ViewUtil.color(sc["clear_color"])
+		"partial":
+			return ViewUtil.color(sc["partial_color"])
+	return ViewUtil.color((_cfg["aim_line"] as Dictionary)["blocked_color"])
+
+
+## Mode `band`: quads along the path up to [param split], as wide as the yaw cone at each point ([method SpreadPreview.band]).
+func _draw_spread_band(own: TankState, path: Array[Vector3], split: int, shift: Vector3, color: Color, tinted: bool,
+		alpha: float) -> void:
+	var sc: Dictionary = _cfg["spread_preview"]
+	var b := SpreadPreview.band(path, Vector2(path[0].x, path[0].z), own.turret_yaw, Gun.cone_rad(own),
+			float(sc["band_min_half_m"]), 0, split)
+	var left: Array[Vector3] = b["left"]
+	var right: Array[Vector3] = b["right"]
+	var fill := color
+	if tinted:
+		fill.a = alpha   # the status colour, at the band's own opacity
+	for i in range(left.size() - 1):
+		var q := PackedVector2Array([_cam.screen_of(left[i] + shift), _cam.screen_of(left[i + 1] + shift),
+			_cam.screen_of(right[i + 1] + shift), _cam.screen_of(right[i] + shift)])
+		if q.has(Vector2.INF):
+			continue
+		draw_colored_polygon(q, fill)
+
+
+## Mode `cone`: the two yaw-cone edge paths, fainter past the aim distance, ending in a dot where each would stop; an edge
+## that is blocked is drawn in the partial colour when [param tinted] (mode `risk`).
+func _draw_cone_edges(pv: Dictionary, shift: Vector3, tinted: bool) -> void:
+	var sc: Dictionary = _cfg["spread_preview"]
+	var paths: Array = _spread["edge_paths"]
+	var blocked: Array = _spread["edge_blocked"]
+	for k in 2:
+		var ep: Array[Vector3] = paths[k]
+		if ep.size() < 2:
+			continue
+		var col := ViewUtil.color(sc["cone_color"])
+		if tinted and bool(blocked[k]):
+			col = ViewUtil.color(sc["partial_color"])
+			col.a = maxf(col.a * 0.7, ViewUtil.color(sc["cone_color"]).a)
+		var faint := col
+		faint.a *= float((_cfg["aim_line"] as Dictionary)["beyond_alpha"])
+		var split := SpreadPreview.aim_index(ep, float(pv["aim_distance_m"]))
+		if split < 0:
+			split = ep.size() - 1
+		var w := float(sc["cone_width_px"])
+		var near := _screen_run(ep, 0, split, shift)
+		if near.size() >= 2:
+			draw_polyline(near, col, w, true)
+		var far := _screen_run(ep, split, ep.size() - 1, shift)
+		if far.size() >= 2:
+			draw_polyline(far, faint, w, true)
+		var end := _cam.screen_of(ep[ep.size() - 1] + shift)
+		if end != Vector2.INF:
+			draw_circle(end, float(sc["cone_end_px"]), col)
 
 
 ## The current dispersion at the aim point: an ellipse on the ground, half-width `distance x tan(yaw cone)` across the line
@@ -342,7 +488,8 @@ func _draw_spread(own: TankState, pv: Dictionary) -> void:
 ## Where the cursor (reload ring) and the reticle (clamped to the gun's range) are on screen this frame.
 func _locate_cursor(own: TankState) -> void:
 	var third_person := _cam.mode == CameraRig.Mode.THIRD_PERSON
-	_cursor_screen = size * 0.5 if third_person else get_viewport().get_mouse_position()
+	var mouse := cursor_override if cursor_override != Vector2.INF else get_viewport().get_mouse_position()
+	_cursor_screen = size * 0.5 if third_person else mouse
 	_reticle_screen = _cursor_screen
 	if not third_person:
 		var pivot := own.pivot()
@@ -376,6 +523,12 @@ func _draw_reticle(own: TankState) -> void:
 			int(r["range_text_size"]), col)
 		if not os_cursor_dot and reticle_at.distance_to(mouse) > 3.0:
 			draw_circle(mouse, float(r["cursor_dot_px"]), col)
+	if bool(SpreadPreview.flags(spread_mode)["chance"]) and not _spread.is_empty():
+		var sc: Dictionary = _cfg["spread_preview"]
+		var w := float(sc["chance_w_px"])   # centred above the reticle (the ellipse spreads sideways)
+		_text(reticle_at + Vector2(-w * 0.5, float(sc["chance_dy_px"])),
+			"%d%%" % SpreadPreview.percent(float(_spread["clear_share"])), int(sc["chance_text_size"]),
+			_status_color(String(_spread["status"])), HORIZONTAL_ALIGNMENT_CENTER, w)
 	# reload ring around the cursor
 	var rr: Dictionary = _cfg["reload_ring"]
 	var frac := 1.0 - clampf(own.reload_left_s / gun.reload_s, 0.0, 1.0)
@@ -679,10 +832,10 @@ func _draw_hit_markers() -> void:
 		var outline_col := ViewUtil.color(hm["outline_color"])
 		outline_col.a *= col.a
 		var outline := int(hm["outline_px"])
-		_text(at, String(m["text"]), int(hm["font_size"]), col, HORIZONTAL_ALIGNMENT_CENTER, 200.0, outline, outline_col, -100.0)
-		if bool(hm["show_damage"]) and int(m["damage"]) > 0:
-			_text(at + Vector2(0.0, float(hm["font_size"]) * 0.9), "-%d" % int(m["damage"]), int(hm["damage_font_size"]), col,
-				HORIZONTAL_ALIGNMENT_CENTER, 200.0, outline, outline_col, -100.0)
+		# the text (result word and numbers) is wider than a fixed box: centre it by its measured width
+		var text := String(m["text"])
+		var tw := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(hm["font_size"])).x
+		_text(at + Vector2(-tw * 0.5, 0.0), text, int(hm["font_size"]), col, HORIZONTAL_ALIGNMENT_LEFT, -1.0, outline, outline_col)
 
 
 func _draw_kill_feed() -> void:

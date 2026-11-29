@@ -12,7 +12,7 @@ extends Node3D
 ## in [method _make_controllers]. F3 toggles the bot debug overlay in the HUD, F4 the hit box overlay ([HitboxOverlay]).
 ##
 ## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
-## [--opponent=still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes]
+## [--opponent=still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
 ## [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
 ## [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
 ## **The sandbox (roadmap 2.5):** one [SandboxSettings] ([member settings]) per session holds both seats' tank, loadout and crew and the
@@ -25,9 +25,13 @@ extends Node3D
 ## pz4g), so `gun=kwk37_l24` alone gives the stock configuration with it; a kit / engine-only arg is merged over the entry
 ## ([method SandboxSettings.set_loadout_arg]); the match composes the tank from it ([TankDef.compose]),
 ## so reticle, aim line, outline and range all use the equipped gun (muzzle = the composed barrel length).
+## `--spread-preview=<mode>` sets the aim line's spread display (a "+" list of ellipse / cone / risk / chance / band, or all;
+## [SpreadPreview]); `--aim-at=x,z` fixes the aim point (and the HUD cursor) on a map point in follow camera, `--bloom-deg=N` gives the
+## player's gun that much dispersion bloom after the start (screenshots; it decays as usual).
 ## `--player-at=x,z[,heading_deg]` / `--target-at=...` put a tank somewhere else after the start (playtests and screenshots,
 ## e.g. a target behind a low wall; the turret follows the heading; not a rule, a placement like `--ff`). `--demo` drives toward the target (until `demo_gap_m`),
-## aims at it and fires continuously; `--ff=N` steps N ticks before the first frame (screenshots, playtests); `--pause` opens the pause menu at once.
+## aims at it and fires continuously; `--fog=on|off` forces the fog of war ([FogView], `data/view/fog.json`); `--fps-log` prints the frame rate
+## and the fog's update cost once a second; `--ff=N` steps N ticks before the first frame (screenshots, playtests); `--pause` opens the pause menu at once.
 
 enum Phase { START, PLAYING, PAUSED }
 
@@ -49,6 +53,8 @@ var _reverse_override: int = -1
 var _demo: bool = false
 var _fast_forward: int = 0
 var _open_pause: bool = false
+var _bloom_arg_deg: float = 0.0   # --bloom-deg=N: the player's dispersion bloom after the start, for screenshots
+var _aim_at_arg: Vector2 = Vector2.INF   # --aim-at=x,z: the aim point (and the HUD cursor) fixed there, for screenshots
 var _scripted_abilities: Array[Dictionary] = []   # --use-ability: {seat, slot, tick}
 var _cli_problems: PackedStringArray = PackedStringArray()   # bad command-line values, shown by _ready
 
@@ -65,6 +71,11 @@ var _sight: SightView = null
 var _smoke: SmokeView = null
 var _shimmer_on: bool = false   # the ambush shimmer of the own tank, as last set
 var _ring: SightRing = null
+var _fog: FogView = null   # the fog of war (fog.json): darkens what the team does not see
+var _fog_arg: int = -1     # --fog=on|off: 1 / 0, -1 = the data's `enabled`
+var _fps_log: bool = "--fps-log" in OS.get_cmdline_user_args()   # prints fps and the fog update cost once a second
+var _fps_acc: float = 0.0
+var _forward: ForwardMarker = null   # the chevron ahead of the own tank's nose, a child of its hull_root
 var _hitboxes: HitboxOverlay = null   # F4: the sim's hit boxes over the drawn tanks (B067)
 var _hitboxes_on: bool = false        # kept across matches
 var _outline_acc: float = 0.0
@@ -95,7 +106,7 @@ func _ready() -> void:
 	if not errors.is_empty():
 		_show_error("Data problems:\n" + "\n".join(errors))
 		return
-	for n in ["duel", "camera", "controls", "world", "hud", "effects", "audio", "models", "sandbox"]:
+	for n in ["duel", "camera", "controls", "world", "hud", "effects", "audio", "models", "sandbox", "fog"]:
 		if not _db.has_view(n):
 			_show_error("data/view/%s.json is missing" % n)
 			return
@@ -133,6 +144,8 @@ func _ready() -> void:
 	_pause_menu.scheme_changed.connect(func(i: int) -> void: _set_scheme(i as PlayerController.Scheme))
 	_pause_menu.camera_changed.connect(func(i: int) -> void: _set_camera_mode(i as CameraRig.Mode))
 	_pause_menu.reverse_inverted_changed.connect(_on_reverse_changed)
+	_pause_menu.set_spread_presets(_cfg["hud"]["spread_preview"]["presets"])
+	_pause_menu.spread_preview_changed.connect(_on_spread_preview_changed)
 	_pause_menu.opponent_changed.connect(_on_opponent_changed)
 	_pause_menu.back_requested.connect(_back_to_start)
 	_pause_menu.quit_requested.connect(func() -> void: get_tree().quit())
@@ -166,8 +179,12 @@ func _parse_args() -> bool:
 			_demo = true
 		elif arg == "--botdebug":
 			_hud.bot_debug = true
+		elif arg.begins_with("--fog="):
+			_fog_arg = 1 if parse_on_off(arg.substr(6), true) else 0
 		elif arg == "--hitboxes":
 			_hitboxes_on = true
+		elif arg == "--show-stats":
+			_hud.stats_forced = true   # the ALT stats cards stay on (screenshots)
 		elif arg.begins_with("--opponent="):
 			_opponent = arg.substr(11)
 		elif arg.begins_with("--loadout-player="):
@@ -178,6 +195,17 @@ func _parse_args() -> bool:
 			_place_arg[0] = _parse_place(arg.substr(12))
 		elif arg.begins_with("--target-at="):
 			_place_arg[1] = _parse_place(arg.substr(12))
+		elif arg.begins_with("--spread-preview="):
+			if SpreadPreview.is_valid(arg.substr(17)):
+				_hud.spread_mode = arg.substr(17).to_lower()
+			else:
+				_cli_problems.append("unknown spread preview mode '%s'" % arg.substr(17))
+		elif arg.begins_with("--bloom-deg="):
+			_bloom_arg_deg = float(arg.substr(12))
+		elif arg.begins_with("--aim-at="):
+			var aim := _parse_place(arg.substr(9))
+			if not is_nan(aim.x):
+				_aim_at_arg = Vector2(aim.x, aim.y)
 		elif arg == "--pause":
 			_open_pause = true
 		elif arg.begins_with("--abilities="):
@@ -326,6 +354,8 @@ func _start_match() -> void:
 	for i in _fast_forward:
 		_step_once()
 	_fast_forward = 0
+	if _bloom_arg_deg > 0.0:   # screenshots: a wide dispersion cone without driving (it decays over the gun's recovery time)
+		_match.state.tanks[_player_id].bloom_rad = deg_to_rad(_bloom_arg_deg)
 	_outline.refresh(_match, _match.state.tanks[_player_id], _sight.seen)
 	_render(0.0, 0.0)
 	if _open_pause:
@@ -393,6 +423,14 @@ func _build_world() -> void:
 	_ring = SightRing.new()
 	_world_root.add_child(_ring)
 	_ring.setup(_cfg["hud"]["sight_ring"], _match.state.tanks[_player_id].def.vision_m)
+	_fog = FogView.new()
+	_world_root.add_child(_fog)
+	_fog.setup(_match, _player_id, _cfg["fog"], _fog_arg)
+	_ring.suppressed = _fog.is_active() and bool(_cfg["fog"]["hide_sight_ring"])
+	_fog.refresh()
+	_forward = ForwardMarker.new()
+	_views[_player_id].hull_root.add_child(_forward)
+	_forward.setup(_cfg["hud"]["forward_marker"], _match.state.tanks[_player_id].def.hull_length_m)
 	_hitboxes = HitboxOverlay.new()
 	_world_root.add_child(_hitboxes)
 	_hitboxes.setup(_cfg["hud"]["hitbox_overlay"])
@@ -412,6 +450,8 @@ func _teardown_match() -> void:
 	_audio = null
 	_outline = null
 	_ring = null
+	_fog = null
+	_forward = null
 	_hitboxes = null
 	_sight = null
 	_views.clear()
@@ -445,6 +485,7 @@ func _pause() -> void:
 	_phase = Phase.PAUSED
 	_pause_menu.sync(int(_player.scheme), int(_cam.mode), _match.defs[_player_id].reverse_steer_inverted,
 		_match.seed_value, _opponent)
+	_pause_menu.sync_spread(_hud.spread_mode)
 	_pause_menu.visible = true
 	_player.enabled = false
 	_apply_mouse_mode()
@@ -477,6 +518,11 @@ func _set_camera_mode(m: CameraRig.Mode) -> void:
 func _on_reverse_changed(on: bool) -> void:
 	_reverse_override = 1 if on else 0
 	_start_match()
+
+
+func _on_spread_preview_changed(mode: String) -> void:
+	_hud.spread_mode = mode
+	_hud.show_toast("Spread preview: %s" % mode)
 
 
 func _on_opponent_changed(opponent: String) -> void:
@@ -591,6 +637,13 @@ func _process(delta: float) -> void:
 	if steps >= max_steps and _accumulator >= _tick_dt:
 		_accumulator = fposmod(_accumulator, _tick_dt)   # spiral guard: drop the time we could not simulate
 	_render(clampf(_accumulator * _tick_hz, 0.0, 1.0), delta)
+	if _fps_log:
+		_fps_acc += delta
+		if _fps_acc >= 1.0:
+			_fps_acc = 0.0
+			print("fps-log: %d fps, fog %s, last mask update %.2f ms, %d updates" % [Engine.get_frames_per_second(),
+				"on" if _fog != null and _fog.is_active() else "off", _fog.last_update_ms if _fog != null else 0.0,
+				_fog.updates if _fog != null else 0])
 	if _mouse_debug:
 		_mouse_debug_acc += delta
 		if _mouse_debug_acc >= 1.0:
@@ -660,7 +713,9 @@ func _render(alpha: float, delta: float) -> void:
 	var mouse := cursor_override if cursor_override != Vector2.INF else get_viewport().get_mouse_position()
 	var cursor_ndc := Vector2.INF
 	if _cam.mode == CameraRig.Mode.FOLLOW:
-		if _demo:   # look toward the target
+		if _aim_at_arg != Vector2.INF:   # look toward the fixed aim point
+			cursor_ndc = (_aim_at_arg - own.pos).normalized() * 0.6
+		elif _demo:   # look toward the target
 			cursor_ndc = (_match.state.tanks[1].pos - own.pos).normalized() * 0.7
 		else:
 			cursor_ndc = (mouse - vp_size * 0.5) / (vp_size * 0.5)
@@ -671,7 +726,11 @@ func _render(alpha: float, delta: float) -> void:
 	# the cursor ray with the camera as it is now: the aim point for the next ticks
 	if _cam.mode == CameraRig.Mode.FOLLOW:
 		_cursor_ground = _cam.ground_under(mouse)
-		if _cursor_ground != Vector2.INF and not _demo:
+		if _aim_at_arg != Vector2.INF:   # screenshots: the aim point and the HUD cursor are fixed on the map point
+			_player.aim_point = _aim_at_arg
+			var at := _cam.screen_of(ViewUtil.v3(_aim_at_arg, 0.0))
+			_hud.cursor_override = at
+		elif _cursor_ground != Vector2.INF and not _demo:
 			_player.aim_point = _cursor_ground
 	else:
 		_cursor_ground = Vector2.INF
@@ -682,6 +741,8 @@ func _render(alpha: float, delta: float) -> void:
 		_cam.distance, _cam.mode == CameraRig.Mode.FOLLOW)
 	_fx.render(alpha, ppm)   # after the camera moved: tracers keep a minimum width in screen pixels
 	_ring.update(own_pos, own.alive, ppm)
+	_fog.update(delta)
+	_forward.update(own.alive, ppm)
 	_audio.update(_views, _sight)
 	_outline_acc += delta
 	if _outline_acc >= 1.0 / float(_cfg["hud"]["outline"]["update_hz"]):
