@@ -53,11 +53,11 @@ Decided 2026-11-30 ([ADR 0019](decisions/0019-progression-tiers-upgrades-caps.md
 |---|------|-------|
 | 2.1 | Historian: tier grid 0-5 both sides per role (rosters draft, sources); tier 2 sandbox data: Pz IV guns (L/24 HEAT, L/43, L/48), M4 guns (75 M3, 76 M1, 105 M4 HEAT), armour kits, engines | done (tier-data, 2026-11-30: [as built](specs/progression.md#data-21-tier-data-2026-11-30)) |
 | 2.1b | Rosters from [ROSTER_PROPOSAL](ROSTER_PROPOSAL.md) ([ADR 0026](decisions/0026-roster-families-configurations.md)): families + configurations schema, `data/rosters/` rewritten (US/UK), tier 2 sandbox: E per configuration, Pz IV 105 game fit | todo |
-| 2.2 | Ballistics: arcs for every gun, numeric obstacle heights, roof hits, HEAT, prediction helper; tank composition from base + upgrades | todo |
+| 2.2 | Ballistics: arcs for every gun, numeric obstacle heights, roof hits, HEAT, prediction helper; tank composition from base + upgrades | done 2026-11-30 (functional; balance -> 2.6, [review](reviews/2026-11-30_ballistics/README.md)) |
 | 2.3 | Models: M4 (75) (A6); gun and kit variants for Pz IV and M4 from the builder | doing (M4A1 (75) model `m4_75` done 2026-11-29, reference-driven like pz4g, 13.9k tris, 5 critic rounds, pending David (A6), [design/models/m4_75](models/m4_75/README.md); gun is a swappable spec block (`gun` / `gun_ref`) for the 76 / 105 variants; not yet in `data/view/models.json`; **variants done** 2026-11-30: `pz4g_variants.glb` (3 guns, front kit, Schürzen), `m4_75_variants.glb` (T23 76 mm, 105, M4A2 hull, side plates), [ADR 0025](decisions/0025-model-variants-parts-glb.md), pending David (A7); wiring into data / the view (`model.hull`, `model.turret`, shape overrides, B057) todo) |
 | 2.4 | Crew levels and skill picks; abilities (smoke, ambush, brace, sprint, repair aura, vision-port shot, APCR burst); statuses (blinded, smoke) | todo |
 | 2.5 | Sandbox view: loadout panel, arc preview + landing marker, Q/E HUD, level-up picks, blinded overlay, smoke clouds, model swaps gun / kit | todo |
-| 2.6 | Bots: arc aiming, abilities, crew builds; batches stock vs elite, L/24 arc vs L/48 flat, front vs side kit | todo |
+| 2.6 | Bots: arc aiming, abilities, crew builds; batches stock vs elite, L/24 arc vs L/48 flat, front vs side kit; plus the 2.2 balance batches a-d (parity after the armour blend + face multiplier, stock vs elite, arc vs flat style, pen-spread knob on the B027 cliff, movement spread) and the L/24 stock gun weakness (B058) | todo |
 | 2.7 | David plays the sandbox | todo |
 
 **Exit**: every gun, kit and ability feels distinct and fun in the duel; arcing over cover works and reads.

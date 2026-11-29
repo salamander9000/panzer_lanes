@@ -12,7 +12,7 @@ behind obstacles", and fast guns that fly flat. Shells used to fly flat with a p
 
 ## Decision
 - **Trajectory**: every shell follows a ballistic arc from the muzzle with gravity (`rules/sim.json`,
-  first guess 9.81 m/s², possibly scaled for the arcade scale). The gun elevates to the low-arc solution that passes
+  first guess 9.81 m/s², possibly scaled for the arcade scale; built: 20 m/s² plus a per-gun `gravity_mult`, [ADR 0027](0027-arc-gravity-per-gun.md)). The gun elevates to the low-arc solution that passes
   through the **aim point** at the aimed height. The aimed height follows ADR 0015: the hull's centre of mass of the
   intended target, or its turret when it is hull-down. Fast guns barely drop, so for them nothing changes in feel.
 - **Dispersion**: horizontal spread as before. The vertical spread is an elevation error (ADR 0015's vertical
