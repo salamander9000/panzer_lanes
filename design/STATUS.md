@@ -67,6 +67,8 @@ Plan (David, 2026-11-28; all Claude agents except audio on GPT):
     byte-identical rebuilds + two fresh GPT critic rounds with one polish round): AT gun bunker, pillbox, sandbag wall
     and tank traps, own builder reusing tank helpers. Real-scale footprints, team-marker nodes and separate collapsed
     wrecks; no scene / sim integration. -> **David looks** (A9), `/data/panzer_lanes/review/2026-11-30_structures/01_lineup_with_tanks.png`.
+    Final critic: all four ready for David; remaining S4 polish B063. Post-rebase Smoke: 540/540 tests, data / doc links,
+    all four import contracts and three headless duels passed.
 
 Shared contracts written first: data schemas ([data/README](../data/README.md#schemas-phase-1)), sim API
 ([architecture](specs/architecture.md#sim-api)).

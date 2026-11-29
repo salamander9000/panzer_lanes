@@ -11,8 +11,8 @@ From the worktree root:
 
 ```bash
 /data/hotf/tools/blender.sh -b --factory-startup -P assets/source/structures/build_structures.py
-godot --headless --path /data/worktrees/pl-structures --import
-godot --headless --path /data/worktrees/pl-structures --script res://assets/source/structures/check_structures.gd
+godot --headless --path . --import
+godot --headless --path . --script res://assets/source/structures/check_structures.gd
 /data/hotf/tools/blender.sh -b --factory-startup -P assets/source/structures/render_structures.py
 python3 assets/source/structures/compose_review.py
 ```

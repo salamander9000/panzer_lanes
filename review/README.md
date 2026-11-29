@@ -7,7 +7,7 @@ Newest first. Each folder: numbered files, look at `01_*` first. Approvals: [des
 |---|---|---|
 | `2026-11-30_map_schematic/` | Simple minimap-style version of the lanes_01 idea: village main lane, S-shaped field flank, two depots and defended HQs (01) | Layout proposal; pending David |
 | `2026-11-30_ballistics/` | Ballistics: L/24 arc over a hedge (01), aim line blocked by a house (02), spread ellipse standing (03) vs driving (04), flat L/48 duel (05) | A8 pending |
-| `2026-11-30_structures/` | First AT gun bunker, pillbox, sandbag wall and Czech hedgehogs beside both tanks (01); close-ups (02), real references (03), native default-camera crop (04), side/top/wreck (05), gun extremes (06) | A9 pending |
+| `2026-11-30_structures/` | First AT gun bunker, pillbox, sandbag wall and Czech hedgehogs beside both tanks (01); close-ups (02), real references (03), native default-camera crop (04), side/top/wreck (05), gun extremes (06), rear access (07). Two fresh critics; all four ready for David. | A9 pending |
 | `2026-11-30_map_proposal/` | First match map suggestion: 600 x 300 m road, open-field flank, depots, HQs, cover and sight ranges (01) | Layout proposal; pending David |
 | `2026-11-30_model_variants/` | Upgrade variants: Pz IV G guns L/24 / L/43 / L/48, front kit, Schürzen (01); M4 T23 76 mm, 105, M4A2 hull, side plates (02), M4A2 vs photos and drawing (03), T23 vs photos (04) | A7 pending |
 | `2026-11-30_view_fairness/` | Wide screens show no extra enemies (edge arrow at the shared rectangle, ultrawide vs 1080p), HULL-DOWN tag (enemy, own), YOU WIN banner near the top | A2 pending |
