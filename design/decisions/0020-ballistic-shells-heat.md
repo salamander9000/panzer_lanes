@@ -44,3 +44,8 @@ behind obstacles", and fast guns that fly flat. Shells used to fly flat with a p
 - The hull-down counter is natural (lob onto the roof); houses can be shot over with team spotting, which rewards
   teamwork.
 - Batches report roof hits and over-obstacle hits.
+
+## Amendment (2026-11-30, David): howitzers fire HE
+The 105 mm howitzers (Sherman, Pz IV game fit) fire **HE**, not HEAT: high damage, low penetration. On a non-pen the HE
+still deals damage, reduced by the armour of the face hit (`rules/armour.json` HE keys). Their big pen HEAT rounds
+are removed. The short 75 (L/24) keeps HEAT.

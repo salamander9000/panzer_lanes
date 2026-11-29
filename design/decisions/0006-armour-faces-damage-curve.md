@@ -32,3 +32,13 @@ Armour is one set per tank (front, side, rear, roof) used for hull and turret al
 Damage after the armour result is scaled by the face hit: `rules/armour.json` `face_damage_mult` = front 0.8, side
 1.15, rear 1.15, roof 1.15 (first guesses). Flanking pays twice: thinner armour and more damage. Readable without
 numbers: "side and rear hurt more".
+
+## Amendment (2026-11-30, David, after playing the sandbox)
+- **Face bonus by impact angle**: the side / rear / roof damage bonus applies only to fairly square hits (horizontal
+  impact angle below `rules/armour.json` `face_bonus_max_angle_deg`, first guess 45). A glancing hit on an angled side
+  counts like a front hit (front multiplier). So angling protects you and real flanking still pays.
+- **Steeper drop-off against heavy armour**: below about half the needed penetration, damage falls off faster (chip
+  floor and partial curve in data; first guess chip 0.03). A weak gun still scratches a heavy tank but clearly needs a
+  flank.
+- **Penetration spread on**: `armour.pen_spread_frac` 0.10 by default (David: "I would definitely keep +-10 % pen").
+  Damage spread stays 0.

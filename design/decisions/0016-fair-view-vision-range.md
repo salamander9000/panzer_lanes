@@ -52,3 +52,7 @@ edge arrows are only for enemies in sight but off screen. Fairness rests on the 
 limits for everyone: a wide screen sees a bit more width at the default zoom, and anyone can zoom out to see the
 whole sight circle.
 
+## Amendment (2026-11-30, David): darker fog of war
+What your team cannot see is visibly **darker** on screen: the area outside the team's sight (100 m circles cut by
+line-of-sight shadows behind high obstacles) is dimmed, so you know where you actually see. The shape comes from the
+sim's sight rule (one model), the view only draws it.

@@ -27,3 +27,8 @@ do". Two proposals with schematics: [map_lanes_01](../proposals/map_lanes_01.md)
 ## Consequences
 - Phase 3 builds `lanes_01` first (3.1); `front_01` follows once the match loop works. The sim needs neutral
   capturable objectives (supply, repair, observation) and multi-lane waves.
+
+## Amendment (2026-11-30, David): terrain for flanking
+Maps need **cliffs, canyons, ridges**: impassable or sight-blocking terrain that lets tanks move unseen under the fog of
+war and creates real flanking routes. Needs terrain in the sim (impassable / sight-blocking areas, maybe heights);
+shaped with the Phase 3 map work.
