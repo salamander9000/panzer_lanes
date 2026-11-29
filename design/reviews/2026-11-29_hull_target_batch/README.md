@@ -5,7 +5,7 @@
 - Source / licence: own work
 - Status: for the architect (proposals below are not applied, except `brain.angle_samples` 3 -> 8)
 
-Data and code as of commit 4fbf43f (bot level normal unless noted, `--swap on` unless noted). Reproduce with
+Data and code as of commit 07ae5ba (bot level normal unless noted, `--swap on` unless noted). Reproduce with
 `tools/batch.sh duel ...` and the seeds below (deterministic). Raw results and the balancer's diagnostic script:
 `/data/art/work/balance/hull-target/res/` (outside git).
 
