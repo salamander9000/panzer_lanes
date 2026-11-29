@@ -22,10 +22,11 @@
       "height_m": 1.74
     },
     "turret": {
-      "length_m": 2.0,
+      "length_m": 2.7,
       "width_m": 2.0,
       "height_m": 0.62,
       "pivot_offset_m": -0.1,
+      "box_offset_m": -0.35,
       "ring_height_m": 1.74
     },
     "muzzle": {
@@ -177,7 +178,6 @@
     "mobility.turn_dps",
     "mobility.turn_dps_moving",
     "turret.traverse_dps",
-    "shape.turret.length_m",
     "shape.turret.width_m",
     "armour.hull.rear.slope_deg",
     "armour.turret.rear.slope_deg",
@@ -186,5 +186,5 @@
     "historical.turret_geometry_m.shell_width",
     "historical.model_dims_m"
   ],
-  "note": "Panzer IV Ausf. G, late production (1943, L/48 gun), without Schuerzen. Same chassis, hp and mobility as pz4h (game values are the tuned ones, not history; real G is 1.4 t lighter than the H but at the same 38 km/h, so no change). Front armour: the historical G has a 50 mm plate plus a 30 mm face-hardened appliqué (bolted, later welded) on both the superstructure front and the nose; the single 80 mm plate is the Ausf. H (some very late G also had it). The appliqué version was chosen because it is what the Ausf. G is (Jentz: G = 30+50, H = 80), which keeps G and H distinct historically; the game counts it as one 80 mm plate @ 9 deg (same as pz4h), since an appliqué spaced by bolts is roughly worth a single plate of the total thickness. Differences from pz4h in the data: turret roof 10 mm (H has 16/25), no skirts either way, historical block (weight 23.6 t, SSG 76). Researched (Jentz): all armour thicknesses and slopes, hull length / width / height overall, gun forward length, track gauge and contact, ring diameter, weight, speeds, elevation, ammo. Measured off the Pz.IV Ausf.G 4-view drawing (drawingdatabase, 1:35; model build tank-model-g, design/models/pz4g/README.md): hull roof 1.74 m, ring 0.10 m behind the hull centre at 1.74 m, turret 0.62 m high, gun axis 2.06 m, ring-to-muzzle 4.12 m with the L/48 (muzzle 4.02 m ahead of the hull centre). Still estimated: turret box width, model_dims_m entries tagged est. B018: the schema has no way to offset the turret box from the pivot (Obb.make(pivot(), ...) centres it, pivot is also the gun origin). With the ring at -0.10 the real shell runs 1.0 m ahead (mantlet face) and 0.83 m behind the ring (rear plate), the bin to 1.69 m behind; the 2.0 m box centred on the ring covers the shell and the front half of the bin, so only the rear 0.7 m of the bin counts as hull. The 66.5 mm lateral ring offset is not represented."
+  "note": "Panzer IV Ausf. G, late production (1943, L/48 gun), without Schuerzen. Same chassis, hp and mobility as pz4h (game values are the tuned ones, not history; real G is 1.4 t lighter than the H but at the same 38 km/h, so no change). Front armour: the historical G has a 50 mm plate plus a 30 mm face-hardened appliqué (bolted, later welded) on both the superstructure front and the nose; the single 80 mm plate is the Ausf. H (some very late G also had it). The appliqué version was chosen because it is what the Ausf. G is (Jentz: G = 30+50, H = 80), which keeps G and H distinct historically; the game counts it as one 80 mm plate @ 9 deg (same as pz4h), since an appliqué spaced by bolts is roughly worth a single plate of the total thickness. Differences from pz4h in the data: turret roof 10 mm (H has 16/25), no skirts either way, historical block (weight 23.6 t, SSG 76). Researched (Jentz): all armour thicknesses and slopes, hull length / width / height overall, gun forward length, track gauge and contact, ring diameter, weight, speeds, elevation, ammo. Measured off the Pz.IV Ausf.G 4-view drawing (drawingdatabase, 1:35; model build tank-model-g, design/models/pz4g/README.md): hull roof 1.74 m, ring 0.10 m behind the hull centre at 1.74 m, turret 0.62 m high, gun axis 2.06 m, ring-to-muzzle 4.12 m with the L/48 (muzzle 4.02 m ahead of the hull centre). Still estimated: turret box width, model_dims_m entries tagged est. Turret box (B018): measured off the drawing the shell runs 1.0 m ahead of the ring (mantlet face) and 0.83 m behind it (rear plate), the stowage bin to 1.69 m behind; the box covers shell + bin: length 2.7 m, centre 0.35 m behind the ring (box_offset_m -0.35). The 66.5 mm lateral ring offset is not represented."
 }

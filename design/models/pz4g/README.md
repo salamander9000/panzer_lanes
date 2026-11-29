@@ -137,7 +137,7 @@ CHECK turret_height  blueprint/model 0.608 data 0.620 diff -0.012 ok
 ```
 
 Still not in data (art only): the ring sits 6.65 cm left of the centreline (the sim has no lateral key), the turret
-shell extends 1.00 m ahead / 0.83 m behind the ring (1.69 m with the bin) while the sim box is 2.0 m centred.
+shell extends 1.00 m ahead / 0.83 m behind the ring (1.69 m with the bin); the data box covers that: length 2.7 m, `box_offset_m` -0.35.
 
 ## Godot check
 
