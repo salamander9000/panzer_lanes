@@ -19,16 +19,21 @@ well-upgraded tank beats a fresh tank of the next tier, but the next tier has th
 ## Tiers
 
 Tiers 0-5, from 1940 to 1945 (ADR 0009 amendment). Tank lists are data (`data/rosters/<side>.json`: tier -> role ->
-tank ids). The historian checks and fills the grid; `?` marks suggestions.
+tank ids, plus `planned` tanks without a data file yet). Draft grid, researched:
 
 | Tier | Germany | Allies (US / UK / USSR) |
 |---|---|---|
-| 0 | Pz II (light) | M3 Stuart (light), Crusader (light / cruiser) |
-| 1 | Pz III (medium), Pz 38(t)? (light), Marder? (TD), Sd.Kfz. 251 Pionier? (support) | Matilda II (heavy), Cromwell? (medium), T-34-76? (medium), M5 Stuart? (light) |
-| 2 | Pz IV (medium), StuG III (TD), Puma? (light), Bergepanther? (support) | M4 Sherman (medium), Churchill (heavy), M10 (TD), M32 ARV / Sherman Dozer? (support) |
-| 3 | Panther (medium), Tiger I (heavy), Jagdpanzer IV? (TD) | Comet (medium), Pershing (medium / heavy), M36 Jackson (TD), M24 Chaffee? (light), T-34-85? |
-| 4 | Tiger II (heavy), Jagdpanther (TD) | IS-2 (heavy), Super Pershing?, Firefly?, SU-100? |
-| 5 (rare) | Jagdtiger (TD), Maus? / E-100? (prototype) | IS-3?, Tortoise?, T95? (prototype) |
+| 0 | light Pz II F | light M3 Stuart, Crusader III, BT-7 |
+| 1 | light Pz 38(t); medium Pz III J; TD Marder III; support Sd.Kfz. 251/7 Pionier | light M5A1 Stuart, T-70; medium M3 Lee, Valentine III; heavy Matilda II, KV-1; TD M3 GMC, SU-76M; support Matilda Scorpion |
+| 2 | light Puma (Sd.Kfz. 234/2); medium **Pz IV G**; heavy Brummbär (game role call); TD StuG III G; support Bergepanzer III (gun game-made) | light M8 Greyhound; medium **M4A1 (75)**, Cromwell, T-34-76; heavy Churchill VII; TD M10, SU-85; support M32 ARV |
+| 3 | light Sd.Kfz. 234/4; medium Panther A; heavy **Tiger I**; TD Jagdpanzer IV; support Bergepanther | light M24 Chaffee; medium Comet, Firefly, T-34-85; heavy M26 Pershing, IS-1; TD M36, SU-100; support Churchill AVRE |
+| 4 | light Leopard (game-made, VK 16.02 cancelled 1943); medium Panther II (prototype); heavy Tiger II; TD Jagdpanther; support Bergepanzer Tiger (P) | light T-80 (game-made numbers); medium T-44, Centurion I; heavy IS-2, Super Pershing; TD ISU-152; support Pershing ARV (game-made) |
+| 5 (rare) | heavy Maus (prototype); TD Jagdtiger | heavy IS-3; TD T28/T95, Tortoise (prototypes) |
+
+Bold = has a data file; the rest are `planned` entries in [data/rosters](../../data/rosters/germany.json) (historian
+2026-11-30, refs per entry). Moved from the first draft: Cromwell and T-34-76 to tier 2, Firefly and SU-100 to
+tier 3, Bergepanther to tier 3, Pershing to heavy. Empty cells (no fitting vehicle): Germany heavy 0-1, medium 0/5,
+TD 0, support 0/5, light 5; Allies TD / support 0, light / medium 5.
 
 - **Roles**: light/scout, medium, heavy, TD, support. Every role continues up the tiers where history allows. Gaps
   may be filled with variants or game-made versions (`"source": "game"`).
@@ -223,4 +228,35 @@ Waves give gold, not bounty.
 
 ## As built
 
-(filled in by the implementing orchestrator)
+### Data (2.1, tier-data, 2026-11-30)
+
+Schemas and validator checks: [data/README](../../data/README.md) (tank `price` / `upgrades` / `abilities`, gun
+`arcing` / elevation / `barrel_length_m` / `default_ammo` / `ammo.heat`, `kits/`, `engines/`, `rosters/`). Tank
+`tier` may be 0; roles add `light` and `support` (`scout` = legacy alias of light). All game values are first
+guesses (`estimated` / `game`), clean round numbers per the [ADR 0003 amendment](../decisions/0003-numbers-in-data-history-then-fun.md); real values under `historical`.
+
+**Assumption:** the tank's `gun` key stays the gun the Phase 1 duel sim loads and must be one of `upgrades.guns`.
+pz4g keeps `kwk40_l48` there while its shop stock gun is the L/24; 2.2 (tank composition) switches to the stock gun.
+
+| Gun | Ammo / game pen (mm, game m 0/50/100/150/200) | Damage | Reload s | Shell m/s | Arcing | Elev. deg | Barrel m | Price |
+|---|---|---|---|---|---|---|---|---|
+| `kwk37_l24` (pz4g stock) | HEAT flat 100 | 120 | 5.0 | 110 | yes | -10/+20 | 2.05 | 0 |
+| `kwk40_l43` | AP 115/105/95/80/70 | 100 | 4.0 | 235 | no | -10/+20 | 3.8 | 400 |
+| `kwk40_l48` | AP 122/111/98/85/74 (unchanged) | 100 | 3.8 | 250 | no | -10/+20 | 4.12 | 600 |
+| `m3_75` (m4_75 stock) | AP 92/84/76/69/62 (unchanged) | 100 | 3.5 | 200 | no | -10/+25 | 2.95 | 0 |
+| `m1a1_76` | AP 110/105/100/90/85; APCR (M93) 200/180/150/130/105 | 100 | 4.0 | 250 | no | -12/+25 | 4.2 | 600 |
+| `m4_105` (sidegrade) | HEAT flat 110 | 200 | 7.0 | 90 | yes | -10/+35 | 2.85 | 500 |
+
+Lines: pz4g L/24 -> L/43 -> L/48; m4_75 M3 -> 76 mm M1A1, and M3 -> 105 mm M4 (sidegrade).
+
+| Kit | Adds (game mm) | speed / accel | Price | Real |
+|---|---|---|---|---|
+| `pz4_front_plates` (front) | hull front +10, turret front +5 | 0.97 / 0.95 | 250 | spare track links (the 30 mm bolted plate is already in the 80 mm base) |
+| `pz4_schuerzen` (side) | hull side +10, turret side +10 | 0.95 / 0.90 | 300 | 5 mm hull, 8 mm turret skirts; HE/HEAT effect later |
+| `m4_front_applique` (front) | hull front +5, turret front +5 | 0.95 / 0.95 | 300 | track links, sandbags, patch plates |
+| `m4_side_applique` (side) | hull side +10 | 0.97 / 0.95 | 250 | 25 mm welded patches over about half the side |
+
+Engines (`source: game`, price 250 each): `pz4_hl120_tune`, `m4_r975_tune`: speed x1.05, accel x1.10, turn x1.05.
+Tank price 1500 both. Abilities E: pz4g `vision_port_shot` (Zeiss TZF optics; NbK 39 smoke dischargers dropped in
+1943), m4_75 `apcr_burst` (US HVAP; smoke mortar rejected as a duplicate of the medium Q). Reasons in each tank's
+`historical.abilities_note`. Open points: [BUGS](../BUGS.md) B042-B045.

@@ -46,7 +46,7 @@ Decided 2026-11-30 ([ADR 0019](decisions/0019-progression-tiers-upgrades-caps.md
 
 | # | Item | State |
 |---|------|-------|
-| 2.1 | Historian: tier grid 0-5 both sides per role (rosters draft, sources); tier 2 sandbox data: Pz IV guns (L/24 HEAT, L/43, L/48), M4 guns (75 M3, 76 M1, 105 M4 HEAT), armour kits, engines | todo |
+| 2.1 | Historian: tier grid 0-5 both sides per role (rosters draft, sources); tier 2 sandbox data: Pz IV guns (L/24 HEAT, L/43, L/48), M4 guns (75 M3, 76 M1, 105 M4 HEAT), armour kits, engines | done (tier-data, 2026-11-30: [as built](specs/progression.md#data-21-tier-data-2026-11-30)) |
 | 2.2 | Ballistics: arcs for every gun, numeric obstacle heights, roof hits, HEAT, prediction helper; tank composition from base + upgrades | todo |
 | 2.3 | Models: M4 (75) (A6); gun and kit variants for Pz IV and M4 from the builder | doing (M4) |
 | 2.4 | Crew levels and skill picks; abilities (smoke, ambush, brace, sprint, repair aura, vision-port shot, APCR burst); statuses (blinded, smoke) | todo |
