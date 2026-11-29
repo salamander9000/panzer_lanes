@@ -1,0 +1,45 @@
+{
+  "_doc": "The ONE shared tank palette (art_style.md). build_tank.py regenerates assets/textures/tanks/palette.png and track.png from this file on every build (deterministic, same bytes every time). Layout of palette.png (size x size px, origin top-left): swatches in a grid of swatch_px cells from the top (index -> col = index % cols, row = index // cols, cols = size / swatch_px), camo slots of camo_slot_px below them. Faces painted with a swatch get their UVs collapsed to the swatch centre; faces painted 'base' on a tank with a camo pattern get a box projection (metres -> pixels, camo_slot_m) into the pattern's slot. Nations and teams differ by entries here, never by one-off colours in a spec. Colours are sRGB 0-255.",
+  "size": 512,
+  "swatch_px": 16,
+  "swatch_rows": 4,
+  "camo_slot_px": [256, 192],
+  "camo_slot_m": [6.4, 4.8],
+  "camo_slots_origin_px": [0, 64],
+  "swatches": {
+    "dunkelgelb": {"index": 0, "srgb": [196, 168, 108], "_note": "RAL 7028 dark yellow, German base 1943-45 (slightly lifted for the stylised look)"},
+    "olivgruen": {"index": 1, "srgb": [84, 96, 56], "_note": "RAL 6003 olive green camo"},
+    "rotbraun": {"index": 2, "srgb": [112, 64, 44], "_note": "RAL 8017 red-brown camo"},
+    "olive_drab": {"index": 3, "srgb": [92, 90, 56], "_note": "US olive drab (M4), placeholder until the M4 build"},
+    "soviet_green": {"index": 4, "srgb": [78, 92, 52], "_note": "4BO protective green, placeholder"},
+    "british_green": {"index": 5, "srgb": [88, 86, 60], "_note": "SCC 15 olive drab, placeholder"},
+    "rubber": {"index": 8, "srgb": [48, 46, 44], "_note": "road wheel tyres"},
+    "steel_dark": {"index": 9, "srgb": [66, 64, 60], "_note": "bare dark steel: MG barrels, hinges, muffler soot"},
+    "metal_worn": {"index": 10, "srgb": [128, 122, 112], "_note": "worn bare metal: tool heads, sprocket teeth"},
+    "track_steel": {"index": 11, "srgb": [92, 84, 74], "_note": "track links (also the base of track.png)"},
+    "rust": {"index": 12, "srgb": [118, 70, 46], "_note": "exhaust / muffler"},
+    "glass": {"index": 13, "srgb": [34, 40, 46], "_note": "vision blocks, ports, headlight lens"},
+    "wood": {"index": 14, "srgb": [132, 98, 62], "_note": "tool handles"},
+    "grille": {"index": 15, "srgb": [42, 40, 36], "_note": "intakes, dark recesses, bore"},
+    "black": {"index": 16, "srgb": [24, 24, 24], "_note": "markings"},
+    "white": {"index": 17, "srgb": [228, 226, 218], "_note": "markings"},
+    "marking_red": {"index": 18, "srgb": [160, 42, 34], "_note": "turret numbers"},
+    "team_blue": {"index": 24, "srgb": [60, 110, 200], "_note": "reserved: team / selection accents"},
+    "team_red": {"index": 25, "srgb": [200, 60, 50], "_note": "reserved: team / selection accents"}
+  },
+  "camo_patterns": {
+    "ger_late_bands": {
+      "slot": 0,
+      "base": "dunkelgelb",
+      "colours": ["olivgruen", "rotbraun"],
+      "seed": 1943,
+      "kind": "bands",
+      "_note": "late-war German three-tone: soft-edged wavy olive bands with thinner red-brown bands, running mostly up-down so they stay continuous over hull edges (side and top projections share the length axis)"
+    }
+  },
+  "track_texture": {
+    "size_px": [32, 32],
+    "base": "track_steel",
+    "_note": "track.png: one link per tile (V), U across the track width; wraps (repeat)"
+  }
+}

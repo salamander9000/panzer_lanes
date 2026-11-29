@@ -19,6 +19,7 @@ LAN later. Greybox first; stylised low-poly ("not too low") art later. [GDD](GDD
 | Tools | validate_data, test, check_doc_links, worktree, shot, play (David's launcher: fullscreen, sound, log `out/play.log`; **Steam launcher ready**: desktop entry "Panzer Lanes (dev)" for Steam Remote Play, 2026-11-29; mouse aiming over remote play / RDP fixed with a visible dot cursor, B017), godot, sync_agent_twins; `batch.sh duel` (bot vs bot headless, metrics, [ai_and_balance as built](specs/ai_and_balance.md#as-built)) | `tools/` |
 | Sim, game, data | `DataDB` loader + validator (45 tests), `data/rules/sim.json` + `armour.json` (estimated); tanks Pz IV H, M4A1 (75), Tiger I + their 3 guns ([tank_combat as built](specs/tank_combat.md#as-built)); deterministic combat sim (tick loop, movement, collision, turret, gun, shells, armour; ~8000 ticks/s headless) + `duel_arena` greybox map ([architecture as built](specs/architecture.md#sim-core-roadmap-11-13)); duel bot `sim/ai/` with easy / normal / hard in `data/ai/difficulty.json` ([ai_and_balance as built](specs/ai_and_balance.md#as-built)); 266 tests | `sim/`, `data/`, `tests/` |
 | Assets | First credited greybox duel audio set ready to wire in the duel view; Poly Haven textures deferred to Phase 4 | [Audio cue list](../assets/audio/README.md), [credits](../CREDITS.md) |
+| Tank models | Builder `build_tank.py` (spec -> glb, deterministic, main + low detail); first model Pz IV H (6856 / 3572 tris), quality bar pending David (A3); not in game yet | [art_style as built](specs/art_style.md#as-built), [pz4h renders](models/pz4h/README.md) |
 
 ## In progress
 
@@ -36,6 +37,7 @@ Shared contracts written first: data schemas ([data/README](../data/README.md#sc
 
 ## Waiting on David
 
+- Quality bar for tank models: Pz IV H renders, main vs simpler ([APPROVALS](APPROVALS.md) A3).
 - Play target practice: `tools/play.sh`, or from Steam: Games -> Add a Non-Steam Game -> "Panzer Lanes (dev)" ([APPROVALS](APPROVALS.md) A2).
 
 - Asymmetry model (decide after Phase 2): [QUESTIONS](QUESTIONS.md).

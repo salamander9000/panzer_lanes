@@ -1,0 +1,132 @@
+{
+  "_doc": "Builder spec for the Panzer IV Ausf. H. Key reference: assets/source/tanks/README.md. Coordinates in metres, Blender axes: +Y forward, +X right, +Z up, origin on the ground under the hull centre (glTF/Godot: forward -Z). Values written as \"data:<path>\" are read from the tank data file (a string value there like '80 @ 12 (14 in some)' gives the number after '@'), so the model shows the same plates as the armour rules. Slopes are degrees from vertical, positive = the plate leans in toward the tank centre as it rises.",
+  "id": "pz4h",
+  "data": "data/tanks/germany/pz4h.json",
+  "palette": "assets/source/tanks/palette.json",
+
+  "hull": {
+    "_doc": "length/width/roof from data shape.hull. Lower hull = side profile extruded between the tracks; superstructure = sloped box over the tracks (sponsons) up to the roof; engine deck behind it.",
+    "length": "data:shape.hull.length_m",
+    "width": "data:shape.hull.width_m",
+    "roof_z": "data:shape.hull.height_m",
+    "_width_note": "data width 2.88 = width over the tracks without Schuerzen (Ausf. H with skirts is ~3.3 m)",
+    "belly_z": 0.42,
+    "fender_z": 1.05,
+    "front_plates": [
+      {"name": "lower_front", "slope_deg": "data:historical.armour_mm_at_deg_from_vertical.hull_lower_front", "lean": "out", "rise": 0.25, "_note": "faces down-forward (lean out)"},
+      {"name": "nose", "slope_deg": "data:historical.armour_mm_at_deg_from_vertical.hull_nose_plate", "rise": 0.38},
+      {"name": "glacis", "slope_deg": 72, "rise": 0.13, "_note": "20 mm transmission cover plate; not in data (no separate armour face)"}
+    ],
+    "superstructure": {
+      "front_slope_deg": "data:armour.hull.front.slope_deg",
+      "side_slope_deg": "data:armour.hull.side.slope_deg",
+      "rear_y": -0.9,
+      "_doc": "front plate starts where the front_plates end; spans the full width over the tracks"
+    },
+    "engine_deck_drop": 0.07,
+    "rear_plates": [
+      {"name": "lower_rear", "slope_deg": -35, "rise": 0.63, "_note": "not in data"},
+      {"name": "rear_upper", "slope_deg": "data:armour.hull.rear.slope_deg", "rise": "to_deck"}
+    ],
+    "rear_overhang": 0.16,
+    "_rear_overhang_doc": "rear plate sits this far ahead of the hull length end; the muffler fills the gap"
+  },
+
+  "running_gear": {
+    "_doc": "Per side, mirrored. y = position along the hull (+ forward), z = axle height (\"auto\" = derived).",
+    "track": {"width": 0.40, "thickness": 0.05, "link_pitch": 0.12},
+    "road_wheels": {
+      "arrangement": "bogie_pairs",
+      "diameter": 0.47,
+      "width": 0.30,
+      "bogie_y": [1.50, 0.50, -0.50, -1.50],
+      "pair_spacing": 0.52
+    },
+    "return_rollers": {"diameter": 0.25, "width": 0.22, "y": [1.62, 0.62, -0.38, -1.38], "z": "auto"},
+    "sprocket": {"position": "front", "y": 2.50, "z": 0.62, "diameter": 0.72, "teeth": 18},
+    "idler": {"y": -2.48, "z": 0.56, "diameter": 0.60, "style": "ring"},
+    "wheels_split": "side",
+    "_wheels_split_doc": "side = one WheelsL / WheelsR mesh each (fewer draw calls, no spin); per_wheel = one node per wheel with its pivot on the axle"
+  },
+
+  "fenders": {"front_y": 2.78, "rear_y": -2.86, "front_flap": [0.2, 0.14], "_doc": "front_flap = [length, drop]"},
+
+  "skirts": {
+    "_doc": "Schuerzen: hull side plates hanging off a rail (gap = distance outside the track), turret skirt = open loop around the turret sides and rear (turret-local plan points, x right, y forward).",
+    "hull": {"plates": 5, "front_y": 2.22, "rear_y": -2.70, "z": [0.60, 1.50], "gap": 0.13, "thickness": 0.03, "plate_gap": 0.025, "missing_plates": []},
+    "turret": {"points": [[1.12, 0.52], [1.28, 0.30], [1.28, -1.30], [0.96, -1.74], [-0.96, -1.74], [-1.28, -1.30], [-1.28, 0.30], [-1.12, 0.52]], "z": [0.08, 0.64], "thickness": 0.025}
+  },
+
+  "turret": {
+    "_doc": "shape box_faceted: plan polygon at the ring (turret-local, x right, y forward, CCW), each edge sloped (deg from vertical) up to the roof. pivot_y = data pivot_offset (forward of hull centre); pivot_x = lateral ring offset.",
+    "shape": "box_faceted",
+    "ring_z": "data:shape.turret.ring_height_m",
+    "pivot_y": "data:shape.turret.pivot_offset_m",
+    "pivot_x": -0.067,
+    "_pivot_x_note": "Pz IV turret ring sat 66.5 mm left of the centreline; the sim ignores it (7 cm)",
+    "height": "data:shape.turret.height_m",
+    "length": "data:shape.turret.length_m",
+    "width": "data:shape.turret.width_m",
+    "front_y": 0.80,
+    "front_half_width": 0.62,
+    "cheek_y": 0.40,
+    "rear_chamfer": 0.16,
+    "slopes": {
+      "front": "data:armour.turret.front.slope_deg",
+      "cheek": "data:armour.turret.side.slope_deg",
+      "side": "data:armour.turret.side.slope_deg",
+      "rear": "data:armour.turret.rear.slope_deg"
+    },
+    "cupola": {"x": -0.30, "y": -0.66, "radius": 0.34, "height": 0.33, "_note": "top = ring_z + height + cupola height = 2.68 (data overall height)"},
+    "side_hatches": true,
+    "stowage_bin": {"width": 1.24, "depth": 0.38, "z": [0.14, 0.60]}
+  },
+
+  "gun": {
+    "_doc": "trunnion_y = turret-local; the muzzle sits barrel_length (data, from the turret pivot) ahead of the pivot at height muzzle_z.",
+    "barrel_length": "data:shape.muzzle.barrel_length_m",
+    "muzzle_z": "data:shape.muzzle.height_m",
+    "trunnion_y": 0.72,
+    "calibre_class": "75",
+    "muzzle_brake": "double_baffle",
+    "mantlet": {"type": "box_rounded", "width": 0.62, "height": 0.44, "depth": 0.24},
+    "coax_mg": true
+  },
+
+  "details": [
+    {"part": "driver_visor", "lod": "both"},
+    {"part": "hull_mg_ball", "lod": "both"},
+    {"part": "roof_hatches", "lod": "both"},
+    {"part": "glacis_hatches", "lod": "both"},
+    {"part": "spare_tracks_nose", "lod": "both", "cols": 4, "rows": 2},
+    {"part": "headlight", "lod": "high"},
+    {"part": "tow_hooks", "lod": "high"},
+    {"part": "engine_deck_hatches", "lod": "both"},
+    {"part": "muffler", "lod": "both"},
+    {"part": "tools_fenders", "lod": "high"},
+    {"part": "jack_rear", "lod": "high"},
+    {"part": "antenna", "lod": "high", "length": 2.0},
+    {"part": "skirt_brackets", "lod": "high"},
+    {"part": "turret_vision_ports", "lod": "high"},
+    {"part": "turret_roof_vent", "lod": "high"},
+    {"part": "turret_skirt_brackets", "lod": "high"}
+  ],
+
+  "paint": {
+    "_doc": "base = palette swatch, camo = palette camo_patterns id (or null), markings in palette colours",
+    "base": "dunkelgelb",
+    "camo": "ger_late_bands",
+    "markings": {
+      "cross": {"style": "balkenkreuz_outline", "on": ["hull_skirt_sides"], "size": 0.56},
+      "number": {"text": "512", "fill": "marking_red", "outline": "white", "height": 0.30, "on": ["turret_skirt_sides", "turret_skirt_rear"]}
+    }
+  },
+
+  "detail_levels": {
+    "_doc": "--detail high -> <id>.glb, low -> <id>_low.glb",
+    "high": {"wheel_segs": 12, "small_segs": 8, "barrel_segs": 12, "track_points": 84, "bevel": 0.03, "bevel_small": true},
+    "low": {"wheel_segs": 8, "small_segs": 6, "barrel_segs": 8, "track_points": 44, "bevel": 0.03, "bevel_small": false}
+  },
+  "shading": "soft",
+  "_shading_doc": "soft = chamfered edges smoothed with weighted normals (rounded-edge look); crisp = smooth only below 35 deg, chamfers are flat facets; faceted = everything flat"
+}

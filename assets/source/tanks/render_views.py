@@ -1,0 +1,478 @@
+"""Approval renders of a built tank .glb (imports the exported file, so the renders show exactly what ships).
+
+    blender -b --factory-startup -P assets/source/tanks/render_views.py -- --glb assets/models/tanks/pz4h.glb \
+        --out /data/art/work/panzer_lanes/tank_model/renders --views game,front34,rear34,side,wire,poses \
+        [--device CPU|CUDA] [--samples 48] [--tag main] [--data data/tanks/germany/pz4h.json]
+
+game view = the follow camera from data/view/camera.json (pitch, distance, vertical fov, focus height) at 1920x1080,
+cropped around the tank at native pixel scale (prints the tank's on-screen length in px). Light and ground colours
+follow data/view/world.json (duel greybox). Output PNGs are written as <out>/<tag>_<view>.png.
+"""
+import argparse
+import json
+import math
+import os
+import sys
+
+import bpy
+import numpy as np
+from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Euler, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+
+
+def rp(p):
+	return p if os.path.isabs(p) else os.path.join(REPO, p)
+
+
+def srgb_to_lin(c):
+	return [(x / 12.92) if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+
+
+def args_():
+	argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+	p = argparse.ArgumentParser()
+	p.add_argument("--glb", required=True)
+	p.add_argument("--out", required=True)
+	p.add_argument("--views", default="game,front34,rear34,side,wire,poses")
+	p.add_argument("--device", default="CPU")
+	p.add_argument("--samples", type=int, default=48)
+	p.add_argument("--tag", default="main")
+	p.add_argument("--data", default=None)
+	p.add_argument("--yaw", type=float, default=-35.0, help="hull heading for the game view, deg (+ = turn left)")
+	p.add_argument("--turret", type=float, default=15.0)
+	return p.parse_args(argv)
+
+
+A = None
+S = bpy.context.scene
+
+
+def setup_render():
+	try:
+		S.render.engine = "CYCLES"
+	except TypeError as e:
+		print("engine", e)
+	S.cycles.samples = A.samples
+	S.cycles.use_denoising = True
+	S.cycles.device = "CPU"
+	if A.device != "CPU":
+		try:
+			prefs = bpy.context.preferences.addons["cycles"].preferences
+			prefs.compute_device_type = A.device
+			prefs.get_devices()
+			for d in prefs.devices:
+				d.use = d.type == A.device
+			S.cycles.device = "GPU"
+		except Exception as e:  # fall back to CPU
+			print("GPU unavailable:", e)
+	vt = [i.identifier for i in bpy.types.ColorManagedViewSettings.bl_rna.properties["view_transform"].enum_items]
+	S.view_settings.view_transform = "AgX" if "AgX" in vt else "Filmic"
+	S.render.image_settings.file_format = "PNG"
+	S.render.image_settings.color_mode = "RGB"
+	S.render.image_settings.compression = 90
+	S.render.film_transparent = False
+
+
+def import_tank():
+	for ob in list(bpy.data.objects):
+		bpy.data.objects.remove(ob)
+	bpy.ops.import_scene.gltf(filepath=rp(A.glb))
+	obs = {o.name.split(".")[0]: o for o in bpy.data.objects}
+	for o in obs.values():
+		o.rotation_mode = "XYZ"
+	# multiply the vertex colour (grime) into the albedo like the game does
+	cattr = obs["Hull"].data.color_attributes
+	cname = cattr[0].name if len(cattr) else ""
+	for mat in bpy.data.materials:
+		if not mat.node_tree:
+			continue
+		nt = mat.node_tree
+		bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+		tex = next((n for n in nt.nodes if n.type == "TEX_IMAGE"), None)
+		if not bsdf or not tex or any(n.type in ("ATTRIBUTE", "VERTEX_COLOR") for n in nt.nodes):
+			continue  # the glTF importer already multiplies COLOR_0 in
+		for l in list(nt.links):
+			if l.to_node == bsdf and l.to_socket.name == "Base Color":
+				nt.links.remove(l)
+		ca = nt.nodes.new("ShaderNodeVertexColor")
+		ca.layer_name = cname
+		mix = nt.nodes.new("ShaderNodeMix")
+		mix.data_type = "RGBA"
+		mix.blend_type = "MULTIPLY"
+		mix.inputs["Factor"].default_value = 1.0
+		nt.links.new(tex.outputs["Color"], mix.inputs[6])
+		nt.links.new(ca.outputs["Color"], mix.inputs[7])
+		nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+	return obs
+
+
+def world_light(kind="game"):
+	w = bpy.data.worlds.new("w") if not S.world else S.world
+	S.world = w
+	w.use_nodes = True
+	bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND")
+	if kind == "studio":
+		bg.inputs["Color"].default_value = (0.9, 0.9, 0.9, 1)
+		bg.inputs["Strength"].default_value = 1.0
+	else:
+		bg.inputs["Color"].default_value = (0.42, 0.52, 0.68, 1)
+		bg.inputs["Strength"].default_value = 0.9
+	wl = json.load(open(rp("data/view/world.json")))["light"]
+	# Godot: light shines along its -Z after rotation (pitch, yaw); convert to Blender axes (x, -z, y)
+	p, y = math.radians(wl["sun_pitch_deg"]), math.radians(wl["sun_yaw_deg"])
+	g = Euler((p, y, 0), "ZXY").to_matrix() @ Vector((0, 0, -1))
+	d = Vector((g.x, -g.z, g.y))
+	sun_data = bpy.data.lights.new("sun", "SUN")
+	sun_data.energy = 4.2
+	sun_data.angle = math.radians(3)
+	sun = bpy.data.objects.new("sun", sun_data)
+	S.collection.objects.link(sun)
+	sun.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+	return sun
+
+
+def ground():
+	g = json.load(open(rp("data/view/world.json")))["ground"]
+	bpy.ops.mesh.primitive_plane_add(size=600, location=(0, 0, 0))
+	pl = bpy.context.active_object
+	pl.name = "ground"
+	mat = bpy.data.materials.new("ground")
+	mat.use_nodes = True
+	nt = mat.node_tree
+	bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+	bsdf.inputs["Roughness"].default_value = 0.95
+	tc = nt.nodes.new("ShaderNodeTexCoord")
+	sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+	nt.links.new(tc.outputs["Object"], sep.inputs[0])
+	cell = float(g["cell_m"])
+
+	def line(axis):
+		m1 = nt.nodes.new("ShaderNodeMath"); m1.operation = "WRAP"
+		m1.inputs[1].default_value = 0.0; m1.inputs[2].default_value = cell
+		nt.links.new(sep.outputs[axis], m1.inputs[0])
+		m2 = nt.nodes.new("ShaderNodeMath"); m2.operation = "LESS_THAN"; m2.inputs[1].default_value = 0.18
+		nt.links.new(m1.outputs[0], m2.inputs[0])
+		return m2
+
+	lx, ly = line(0), line(1)
+	mx = nt.nodes.new("ShaderNodeMath"); mx.operation = "MAXIMUM"
+	nt.links.new(lx.outputs[0], mx.inputs[0]); nt.links.new(ly.outputs[0], mx.inputs[1])
+	mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"
+	mix.inputs[6].default_value = srgb_to_lin(g["color"][:3]) + [1]
+	mix.inputs[7].default_value = srgb_to_lin(g["grid_color"][:3]) + [1]
+	nt.links.new(mx.outputs[0], mix.inputs["Factor"])
+	nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+	pl.data.materials.append(mat)
+	return pl
+
+
+def camera(name="cam"):
+	cd = bpy.data.cameras.new(name)
+	cam = bpy.data.objects.new(name, cd)
+	S.collection.objects.link(cam)
+	S.camera = cam
+	return cam
+
+
+def look_at(cam, eye, target):
+	cam.location = eye
+	cam.rotation_euler = (Vector(target) - Vector(eye)).to_track_quat("-Z", "Y").to_euler()
+
+
+def render(path, w, h, border=None):
+	S.render.resolution_x, S.render.resolution_y = w, h
+	S.render.resolution_percentage = 100
+	if border:
+		S.render.use_border = True
+		S.render.use_crop_to_border = True
+		S.render.border_min_x, S.render.border_max_x, S.render.border_min_y, S.render.border_max_y = border
+	else:
+		S.render.use_border = False
+	S.render.filepath = path
+	bpy.ops.render.render(write_still=True)
+	print("RENDERED", path)
+
+
+def pose(obs, yaw=0.0, turret=0.0, elev=0.0):
+	obs["Hull"].rotation_euler = (0, 0, math.radians(yaw))
+	obs["Turret"].rotation_euler = (0, 0, math.radians(turret))
+	obs["Gun"].rotation_euler = (math.radians(elev), 0, 0)
+	bpy.context.view_layer.update()
+
+
+def tank_px(cam, obs, w, h):
+	"""Screen points of the tank: hull ends + muzzle, and the bbox of all mesh corners."""
+	S.render.resolution_x, S.render.resolution_y = w, h
+	pts = []
+	for o in obs.values():
+		if o.type == "MESH":
+			for c in o.bound_box:
+				pts.append(o.matrix_world @ Vector(c))
+	px = [world_to_camera_view(S, cam, p) for p in pts]
+	xs = [p.x * w for p in px]
+	ys = [(1 - p.y) * h for p in px]
+	hull = obs["Hull"]
+	ends = [world_to_camera_view(S, cam, hull.matrix_world @ Vector(v)) for v in ((0, 2.96, 0.9), (0, -2.96, 0.9))]
+	length = math.hypot((ends[0].x - ends[1].x) * w, (ends[0].y - ends[1].y) * h)
+	return (min(xs), min(ys), max(xs), max(ys)), length
+
+
+def game_cam(cam):
+	c = json.load(open(rp("data/view/camera.json")))["follow"]
+	pitch, dist = math.radians(c["pitch_deg"]), c["distance_m"]
+	focus = Vector((0, 0, c["focus_height_m"]))
+	eye = focus + Vector((0, -math.cos(pitch), math.sin(pitch))) * dist
+	look_at(cam, eye, focus)
+	cam.data.sensor_fit = "VERTICAL"
+	cam.data.angle_y = math.radians(c["fov_deg"])
+	cam.data.clip_start = c["near_m"]
+	cam.data.clip_end = c["far_m"]
+
+
+def crop_border(bb, cw, ch, w=1920, h=1080):
+	cx, cy = (bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2
+	x0 = int(round(cx - cw / 2)); y0 = int(round(cy - ch / 2))
+	return (x0 / w, (x0 + cw) / w, 1 - (y0 + ch) / h, 1 - y0 / h)
+
+
+def load_px(path):
+	img = bpy.data.images.load(path)
+	w, h = img.size
+	a = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1, :, :3]
+	bpy.data.images.remove(img)
+	return a
+
+
+def fit(a, h, w):
+	out = np.zeros((h, w, 3), dtype=np.float32)
+	hh, ww = min(h, a.shape[0]), min(w, a.shape[1])
+	out[:hh, :ww] = a[:hh, :ww]
+	if hh < h:
+		out[hh:, :ww] = a[hh - 1:hh, :ww]
+	if ww < w:
+		out[:, ww:] = out[:, ww - 1:ww]
+	return out
+
+
+def save_px(arr, path):
+	h, w, _ = arr.shape
+	img = bpy.data.images.new("tmp_out", w, h, alpha=False)
+	rgba = np.ones((h, w, 4), dtype=np.float32)
+	rgba[..., :3] = arr[::-1]
+	img.pixels.foreach_set(rgba.ravel())
+	img.filepath_raw = path
+	img.file_format = "PNG"
+	img.save()
+	bpy.data.images.remove(img)
+	print("SAVED", path)
+
+
+def main():
+	global A
+	A = args_()
+	os.makedirs(A.out, exist_ok=True)
+	setup_render()
+	obs = import_tank()
+	views = A.views.split(",")
+	out = lambda v: os.path.join(A.out, "%s_%s.png" % (A.tag, v))
+
+	if "game" in views or "gametile" in views:
+		world_light("game")
+		gnd = ground()
+		cam = camera()
+		game_cam(cam)
+		pose(obs, A.yaw, A.turret, 0)
+		bb, ln = tank_px(cam, obs, 1920, 1080)
+		print("GAMEVIEW tank hull length %.1f px, bbox %.0fx%.0f px" % (ln, bb[2] - bb[0], bb[3] - bb[1]))
+		if "game" in views:
+			render(out("game_a"), 1920, 1080, crop_border(bb, 800, 600))
+			tiles = [render_tile(obs, cam, out("game_b"), 150, 40, 400, 300), render_tile(obs, cam, out("game_c"), 80, -60, 400, 300)]
+			a = fit(load_px(out("game_a")), 600, 800)
+			b, c = fit(load_px(out("game_b")), 300, 400), fit(load_px(out("game_c")), 300, 400)
+			comp = np.concatenate([a, np.concatenate([b, c], axis=0)], axis=1)
+			save_px(comp, out("game_view"))
+		else:
+			render(out("gametile"), 1920, 1080, crop_border(bb, 600, 450))
+		bpy.data.objects.remove(gnd)
+		S.world = None
+		for o in [o for o in bpy.data.objects if o.type in ("LIGHT", "CAMERA")]:
+			bpy.data.objects.remove(o)
+
+	if "front34" in views or "rear34" in views or "shade" in views:
+		world_light("game")
+		gnd = ground()
+		cam = camera()
+		cam.data.lens = 50
+		pose(obs, 0, 0, 0)
+		if "front34" in views:
+			pose(obs, 0, -12, 4)
+			look_at(cam, Vector((-11.0, 13.0, 6.5)), Vector((0, 0.6, 1.1)))
+			render(out("front34"), 1200, 800)
+		if "rear34" in views:
+			pose(obs, 0, 20, 0)
+			look_at(cam, Vector((10.0, -13.0, 6.8)), Vector((0, -0.4, 1.1)))
+			render(out("rear34"), 1200, 800)
+		if "shade" in views:
+			pose(obs, 0, -12, 4)
+			look_at(cam, Vector((-6.5, 7.6, 4.0)), Vector((0, 0.9, 1.3)))
+			render(out("shade"), 640, 420)
+		bpy.data.objects.remove(gnd)
+		for o in [o for o in bpy.data.objects if o.type in ("LIGHT", "CAMERA")]:
+			bpy.data.objects.remove(o)
+
+	if "poses" in views:
+		world_light("game")
+		gnd = ground()
+		cam = camera()
+		cam.data.lens = 50
+		paths = []
+		for i, (tr, el, eye) in enumerate(((90, 20, (-13, 6, 5)), (180, -8, (12, 8, 5)), (-90, -8, (-12, -8, 6)), (0, 20, (13, 3, 3)))):
+			pose(obs, 0, tr, el)
+			look_at(cam, Vector(eye), Vector((0, 0, 1.2)))
+			p = out("pose%d" % i)
+			render(p, 600, 400)
+			paths.append(p)
+		im = [fit(load_px(p), 400, 600) for p in paths]
+		save_px(np.concatenate([np.concatenate(im[:2], axis=1), np.concatenate(im[2:], axis=1)], axis=0), out("poses"))
+		bpy.data.objects.remove(gnd)
+		for o in [o for o in bpy.data.objects if o.type in ("LIGHT", "CAMERA")]:
+			bpy.data.objects.remove(o)
+
+	if "side" in views:
+		side_view(obs, out("side_proportion"))
+	if "top" in views:
+		world_light("studio")
+		cam = camera()
+		cam.data.type = "ORTHO"
+		cam.data.ortho_scale = 9.5
+		pose(obs, 0, 0, 0)
+		look_at(cam, Vector((0, 0.5, 30)), Vector((0, 0.5, 0)))
+		render(out("top"), 900, 1000)
+		for o in [o for o in bpy.data.objects if o.type in ("LIGHT", "CAMERA")]:
+			bpy.data.objects.remove(o)
+	if "wire" in views:
+		wire_view(obs, out("wireframe"))
+
+
+def render_tile(obs, cam, path, yaw, turret, cw, ch):
+	pose(obs, yaw, turret, 0)
+	bb, ln = tank_px(cam, obs, 1920, 1080)
+	print("GAMEVIEW yaw %d hull length %.1f px" % (yaw, ln))
+	render(path, 1920, 1080, crop_border(bb, cw, ch))
+	return path
+
+
+def emissive(name, rgb):
+	m = bpy.data.materials.new(name)
+	m.use_nodes = True
+	nt = m.node_tree
+	for n in list(nt.nodes):
+		if n.type != "OUTPUT_MATERIAL":
+			nt.nodes.remove(n)
+	e = nt.nodes.new("ShaderNodeEmission")
+	e.inputs["Color"].default_value = list(rgb) + [1]
+	e.inputs["Strength"].default_value = 1.0
+	out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+	nt.links.new(e.outputs[0], out.inputs["Surface"])
+	return m
+
+
+def side_view(obs, path):
+	"""Orthographic right-side view (front to the right) with the real-dimension outline from the data file."""
+	world_light("studio")
+	pose(obs, 0, 0, 0)
+	cam = camera()
+	cam.data.type = "ORTHO"
+	cam.data.ortho_scale = 9.6
+	look_at(cam, Vector((30, 0.55, 1.6)), Vector((0, 0.55, 1.6)))
+	d = json.load(open(rp(A.data))) if A.data else None
+	red = emissive("line_red", (0.85, 0.05, 0.05))
+	blue = emissive("line_blue", (0.05, 0.25, 0.9))
+	extra = []
+
+	def seg(a, b, mat, w=0.018):
+		a, b = Vector((2.5, a[0], a[1])), Vector((2.5, b[0], b[1]))
+		c = (a + b) / 2
+		ln = (b - a).length
+		bpy.ops.mesh.primitive_cube_add(size=1, location=c)
+		o = bpy.context.active_object
+		o.scale = (0.001, max(ln, w) if abs(b.y - a.y) > 1e-6 else w, max(ln, w) if abs(b.z - a.z) > 1e-6 else w)
+		o.data.materials.append(mat)
+		extra.append(o)
+
+	def label(txt, y, z, mat, size=0.17):
+		cu = bpy.data.curves.new("t", "FONT")
+		cu.body = txt
+		cu.size = size
+		o = bpy.data.objects.new("t", cu)
+		S.collection.objects.link(o)
+		o.location = (2.6, y, z)
+		o.rotation_euler = (math.radians(90), 0, math.radians(90))
+		o.data.materials.append(mat)
+		extra.append(o)
+
+	if d:
+		dm = d["historical"]["dimensions_m"]
+		sh = d["shape"]
+		L = dm["hull_length"]
+		H = dm["height_overall_cupola"]
+		roof = sh["hull"]["height_m"]
+		gun = dm["length_gun_forward"]
+		mz = sh["muzzle"]["height_m"]
+		pv = sh["turret"]["pivot_offset_m"]
+		tl, th = sh["turret"]["length_m"], sh["turret"]["height_m"]
+		r0, f0 = -L / 2, L / 2
+		seg((r0, 0), (f0, 0), red); seg((r0, 0), (r0, roof), red); seg((f0, 0), (f0, roof), red)
+		seg((r0, roof), (f0, roof), red)
+		seg((r0 - 0.3, H), (f0, H), red)
+		seg((pv - tl / 2, roof + th), (pv + tl / 2, roof + th), blue)
+		seg((pv - tl / 2, roof), (pv - tl / 2, roof + th), blue); seg((pv + tl / 2, roof), (pv + tl / 2, roof + th), blue)
+		seg((pv, mz), (r0 + gun, mz), blue, 0.01)
+		seg((r0 + gun, mz - 0.25), (r0 + gun, mz + 0.25), red)
+		seg((pv, roof - 0.12), (pv, roof + 0.12), blue)
+		label("hull %.2f m, roof %.2f" % (L, roof), -1.2, 0.08, red)
+		label("overall %.2f (cupola)" % H, r0 - 0.3, H + 0.06, red)
+		label("muzzle: %.2f m from hull rear, h %.2f" % (gun, mz), 1.2, mz + 0.30, red)
+		label("data turret box %.1f x %.1f, pivot +%.2f" % (tl, th, pv), -1.6, roof + th + 0.45, blue, 0.15)
+	render(path, 1600, 820)
+	for o in extra:
+		bpy.data.objects.remove(o)
+	for o in [o for o in bpy.data.objects if o.type in ("LIGHT", "CAMERA")]:
+		bpy.data.objects.remove(o)
+
+
+def wire_view(obs, path):
+	world_light("studio")
+	white = bpy.data.materials.new("flatwhite")
+	white.use_nodes = True
+	b = next(n for n in white.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+	b.inputs["Base Color"].default_value = (0.8, 0.8, 0.8, 1)
+	black = emissive("wire", (0.02, 0.02, 0.02))
+	pose(obs, 0, -20, 0)
+	for o in [o for o in obs.values() if o.type == "MESH"]:
+		o.data.materials.clear()
+		o.data.materials.append(white)
+		w = o.copy()
+		w.data = o.data.copy()
+		w.data.materials.clear()
+		w.data.materials.append(black)
+		S.collection.objects.link(w)
+		w.parent = o.parent
+		w.matrix_world = o.matrix_world
+		w.modifiers.clear()
+		w.modifiers.new("tri", "TRIANGULATE")
+		wm = w.modifiers.new("wire", "WIREFRAME")
+		wm.thickness = 0.007
+		wm.use_even_offset = False
+		wm.use_replace = True
+	cam = camera()
+	cam.data.lens = 50
+	look_at(cam, Vector((-9.5, 11.5, 7.5)), Vector((0, 0.5, 1.0)))
+	render(path, 1400, 900)
+
+
+if __name__ == "__main__":
+	main()

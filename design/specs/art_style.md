@@ -49,6 +49,34 @@ Greybox until Phase 4; then terrain with a few CC0 Poly Haven textures (hotf's c
 low-poly houses, walls, hedges, trees and props built in the same style (own scripts). Planes for call-ins in the
 same style.
 
+## As built
+
+First model (Pz IV H, 2026-11-29, quality bar pending David: [design/models/pz4h](../models/pz4h/README.md)).
+
+- **Builder**: `assets/source/tanks/build_tank.py`, Blender Python, headless and deterministic (two builds give
+  byte-identical glbs): `blender -b --factory-startup -P assets/source/tanks/build_tank.py -- --spec
+  assets/source/tanks/specs/pz4h.json --out assets/models/tanks/pz4h.glb [--detail low]`. Primitives only. Each build
+  also rewrites the shared `assets/textures/tanks/palette.png` and `track.png`. Approval renders:
+  `assets/source/tanks/render_views.py` (renders the exported glb).
+- **Spec location**: `assets/source/tanks/specs/<id>.json`, not a `model` block in `data/tanks/`. Why: `data/` holds
+  gameplay numbers the sim reads and validates; the spec is art-only (wheel counts, camo, detail parts). The spec
+  names its data file (`"data"`) and the builder reads hull / turret size, ring height, pivot offset, muzzle height,
+  barrel length and plate slopes from it, so model and armour agree; the spec only adds what data lacks. Keys
+  documented in `assets/source/tanks/README.md`; palette swatches and camo patterns in
+  `assets/source/tanks/palette.json`.
+- **Node contract**: `Hull` (root mesh) > `Turret` (origin at the turret ring centre) > `Gun` (trunnion) > `Muzzle`
+  (empty); `TrackL`/`TrackR` and `WheelsL`/`WheelsR` under `Hull`. Metres, origin at hull centre on the ground,
+  front = Godot -Z. Turret `rotation.y` + turns left, Gun `rotation.x` + raises. Track UV: V increases in the
+  direction the track moves when driving forward; link pitch in `Hull` extras (`track_link_m`). A one-node-per-wheel
+  option exists (untested in Godot).
+- **Materials**: one shared palette material `assets/textures/tanks/tank_palette.tres` and a track material
+  `tank_track.tres`; the glb `.import` files map to them (keeps the vertex-colour grime and stops per-model
+  copies). Track scroll needs a per-instance material or shader parameter (game/ task).
+- **Shading**: soft bevelled (soft / crisp / faceted compared, near identical from the game camera).
+- **Budget**: main ~6.9k triangles (Pz IV H 6856), `--detail low` ~3.6k (3572); bar pending David.
+- **Gaps for later tanks**: M4 needs a cast round turret, VVSS bogies and a single glacis up to the roof; Tiger needs
+  interleaved road wheels and a horseshoe turret. Not modelled: Zimmerit, cupola MG ring, track guide horns.
+
 ## Reuse from hotf
 
 Allowed: hotf's CC0 Poly Haven textures and CC0 / CC BY sounds with their credit lines (copy them into

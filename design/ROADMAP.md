@@ -62,7 +62,7 @@ Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance
 
 | # | Item | State |
 |---|------|-------|
-| 4.1 | Tank builder (spec -> glb) and the first 2 finished tanks; David approves the quality bar | todo |
+| 4.1 | Tank builder (spec -> glb) and the first 2 finished tanks; David approves the quality bar | doing (Pz IV H quality bar pending David, A3) |
 | 4.2 | All tanks, wave vehicles, planes from the builder | todo |
 | 4.3 | Terrain, houses, walls, hedges, trees in the same style; source or reuse credited CC0 Poly Haven textures from hotf as needed | todo |
 | 4.4 | Effects, lighting, grading, sound pass using the greybox set as a starting point | todo |
