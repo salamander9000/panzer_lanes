@@ -35,6 +35,7 @@ progression.
 | 13 | Lean process: worktree per task, verification levels, public repo licence rules | [0013](decisions/0013-lean-process-public-repo.md) |
 | 14 | Low walls cover hulls close behind them; shells of one tick resolve together | [0014](decisions/0014-low-cover-and-shell-resolution.md) |
 | 15 | The hull is the main target (per-shell hit height); cross-tier duels not tuned before Phase 2 | [0015](decisions/0015-hull-is-the-main-target.md) |
+| 16 | Fair view: sight range in the sim (~100 m), gun range <= sight, fights at 40-70 m, camera fits one world area on every screen | [0016](decisions/0016-fair-view-vision-range.md) |
 
 ## The player's tank
 

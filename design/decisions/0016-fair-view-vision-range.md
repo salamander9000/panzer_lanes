@@ -1,0 +1,39 @@
+# 0016. Fair view: sight range is a sim rule, the camera fits one world area on every screen
+- Status: Accepted
+- Date: 2026-11-29
+- Decided by: David (middle fight distance; "someone with a big screen must not have an advantage") + architect
+- Area: game
+
+## Context
+In the first played duel David saw only ~30 m around his tank, while the bot engaged at 70-85 m and guns reached
+200 m: he was shot from "3 screens away". He chose the middle distance (fights at 40-70 m, max ~100 m) on the
+condition that a bigger or wider screen gives no advantage.
+
+## Decision
+- **Sight is a sim rule.** Every tank has a sight range (`vision_m`, tank data with a default in `rules/sim.json`,
+  first guess 100 m; scouts more later), and `high` obstacles and wrecks block line of sight. Enemies outside sight
+  are not drawn and cannot be targeted by bots. The player can still fire blind; shells fly to the gun's max range.
+  Later fog of war / spotting ([QUESTIONS](../QUESTIONS.md) Q3) builds on this rule.
+- **Gun range no longer than sight.** `max_range_m` is about the sight range (first guess 100-110 m). Bots
+  engage at ~40-70 m. Penetration tables stay keyed by game metres (`range_scale` 10).
+- **The camera fits one world area.** On every aspect ratio and resolution the camera fits the same world rectangle
+  around the camera target. It fits the rectangle rather than filling the screen, so the rectangle is always fully
+  visible. Extra screen area, such as the sides of an ultrawide, shows terrain dimmed, never extra enemies. Zoom
+  stays within a small range and never changes sight.
+- **Look-ahead toward the cursor** (RMB further) lets every screen see out to the sight range in the aimed
+  direction.
+- **Off-screen indicators.** Enemies in sight but outside the screen get an edge arrow, and hits taken from an
+  unseen shooter show a direction indicator.
+
+## Alternatives
+- Zoom far out (fights at 50-120 m, tiny tanks); shrink the fight (25-50 m, max ~60 m): see the decision
+  conversation, David picked the middle.
+- Clamp ultrawide to a 16:9 horizontal FOV (the first camera did this): it took away vertical view on wide screens
+  and still let screen size decide what you see.
+
+## Consequences
+- Fairness does not depend on hardware: what matters (enemy visibility, range) is decided in the sim, which is also
+  what LAN needs.
+- Guns' `max_range_m` and bot ranges change in data; the duel arena may need more cover in the new fight band.
+- [controls_camera](../specs/controls_camera.md) and [tank_combat "Scale"](../specs/tank_combat.md#scale-arcade)
+  follow this ADR.

@@ -26,11 +26,20 @@
 
 ## Camera
 
-- Elevated follow: pitch ~55 deg, distance so a medium tank is ~150-200 px tall at 1080p, fixed north-up.
+Fairness first ([ADR 0016](../decisions/0016-fair-view-vision-range.md)): what you can see of enemies is the sim's
+sight range, never the screen size.
+
+- Elevated follow, pitch ~55 deg, fixed north-up. The camera **fits one world rectangle** around its target on every
+  aspect ratio and resolution (fit, not fill). Extra screen area, such as the ultrawide sides, shows dimmed terrain,
+  and enemies outside sight are never drawn. Size the rectangle so a 16:9 screen with full look-ahead sees out to
+  the sight range (~100 m) toward the cursor, with tanks still readable (~80-120 px long at 1440p).
+- Sight: a soft edge or dimming at the sight range around the own tank, so "out of sight" is visible.
+- Off-screen: enemies in sight but outside the screen get an edge arrow; hits from an unseen shooter show a
+  direction indicator.
 - Look-ahead: camera target = tank + `lookahead * (cursor - tank)` clamped (e.g. 0.25 of the way, max 25 m); RMB raises it.
 - Smoothing: critically damped follow, no lag that makes aiming feel late.
-- Zoom range small (e.g. 0.8x-1.3x). No free camera in play (a debug free camera is fine).
-- Ultrawide (3440x1440) must work: horizontal FOV must not give a big advantage; clamp to a max horizontal view.
+- Zoom range small (e.g. 0.9x-1.1x); it never changes sight. No free camera in play (a debug free camera is fine).
+- Ultrawide (3440x1440, David's screen) and 16:9 / 16:10 must all see the same rectangle; no horizontal-FOV clamp.
 - **Third person (test only)**: behind the turret, ~8 m back, 3 m up; mouse yaw turns the turret. Compare once.
 
 ## HUD (Phase 1)

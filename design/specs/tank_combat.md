@@ -12,8 +12,9 @@ like a bounce. Easy to learn: no weak-spot memorising, no random instant kills.
 ## Scale (arcade)
 
 Real ranges and shell speeds are too big and fast for this camera. Game scale: tanks at real size (~5-7 m long),
-typical fight 30-120 m, max gun range ~150-200 m, shell speed 150-300 m/s (visible tracer, slight lead needed at
-range). Penetration tables are keyed by **game** distance (see data mapping below).
+typical fight 40-70 m, max gun range ~100-110 m, no longer than the sight range (~100 m,
+[ADR 0016](../decisions/0016-fair-view-vision-range.md)), shell speed 150-300 m/s (visible tracer, slight lead needed
+at range). Penetration tables are keyed by **game** distance (see data mapping below).
 
 ## Movement (sim/tank/movement.gd)
 
