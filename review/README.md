@@ -5,6 +5,7 @@ Newest first. Each folder: numbered files, look at `01_*` first. Approvals: [des
 
 | Folder | What | Approval |
 |---|---|---|
+| `2026-11-30_map_schematic/` | Simple minimap-style version of the lanes_01 idea: village main lane, S-shaped field flank, two depots and defended HQs (01) | Layout proposal; pending David |
 | `2026-11-30_ballistics/` | Ballistics: L/24 arc over a hedge (01), aim line blocked by a house (02), spread ellipse standing (03) vs driving (04), flat L/48 duel (05) | A8 pending |
 | `2026-11-30_structures/` | First AT gun bunker, pillbox, sandbag wall and Czech hedgehogs beside both tanks (01); close-ups (02), real references (03), native default-camera crop (04), side/top/wreck (05), gun extremes (06) | A9 pending |
 | `2026-11-30_map_proposal/` | First match map suggestion: 600 x 300 m road, open-field flank, depots, HQs, cover and sight ranges (01) | Layout proposal; pending David |

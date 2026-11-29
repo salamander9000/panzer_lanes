@@ -1,10 +1,24 @@
 # lanes_01: village road + S-field
 
+## Plain-language summary
+
+- Start with the simple schematic: `/data/panzer_lanes/review/2026-11-30_map_schematic/01_schematic.png`.
+- Each team starts at an HQ at one end of a 600 × 300 m map.
+- The main lane is a road through a village; each half has one capturable depot.
+- A second, S-shaped route goes through open fields and crosses the road at mid.
+- Both HQs send groups of computer-controlled vehicles ("waves") along both routes; they first meet at mid.
+- Push with your waves, take the enemy depot, then attack its HQ from either route.
+- AT bunkers defend the HQs and depots; houses, low walls and hedges offer scattered cover.
+- Tanks can leave the drawn routes: the field flank is open ground, not a fenced corridor.
+- A medium crosses the full map width in about 55 s; the HQ road trip is about 47 s, the full S about 63 s.
+- This is a mirrored layout idea for David to react to, not approved gameplay or a built map.
+
 - Date: 2026-11-30
 - Status: **draft proposal, pending David; no decision, approval or shipped gameplay**
 - Scope: first Phase 3 / roadmap 3.1 map discussion, not implementation.
 - Geometry source: [lanes_01_draft.json](lanes_01_draft.json), all coordinates and radii **estimated proposals**.
-- Review: `/data/panzer_lanes/review/2026-11-30_map_proposal/01_plan.png`; readable text mirror beside it.
+- Review: simple schematic above first; earlier detailed plan at
+  `/data/panzer_lanes/review/2026-11-30_map_proposal/01_plan.png`, with a readable text mirror beside it.
 
 ## Intent and contract boundary
 
@@ -247,6 +261,7 @@ Recommend the flat road + S-field greybox first. All three remain discussion alt
 From the repository root (or a task worktree):
 
 ```bash
+python3 design/proposals/tools/map_schematic.py
 python3 design/proposals/tools/map_proposal.py --plot
 tools/validate_data.sh
 tools/test.sh
