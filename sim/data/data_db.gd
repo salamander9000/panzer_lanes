@@ -1052,10 +1052,12 @@ func crew() -> Dictionary:
 	return _crew
 
 
+## True when the data dir has an `abilities.json`.
 func has_abilities() -> bool:
 	return not _abilities.is_empty()
 
 
+## True when the data dir has a `crew.json`.
 func has_crew() -> bool:
 	return not _crew.is_empty()
 

@@ -285,7 +285,7 @@ Rules and numbers: [crew_abilities as built](crew_abilities.md#as-built).
   `AbilityMods`, not hashed); `MatchState.smokes: Array[SmokeArea]`, `next_smoke_id`, `abilities_enabled`, `crew_xp`;
   `MatchState.ability_rules` (typed `abilities.json`, not hashed); `ShellState.prep`. `TankDef`: `role`, `ability_q`,
   `ability_e`, and the crew results `crew_moving_disp_mult`, `crew_recovery_mult`, `regen_frac_s`, `prep_add_s`; `CrewState.damagers`
-  (assist record); `MatchState.crew_rules` (typed `crew.json`, not hashed).
+  (assist record: every enemy hit with damage > 0 in the shell phase, so assists do not depend on shell order; kill and assist XP are paid after the whole shell phase); `MatchState.crew_rules` (typed `crew.json`, not hashed).
 - **Events** (new): `ability_used {tank, slot, ability, target}`, `ability_refused {tank, slot, ability, reason}`,
   `status_applied {tank, status, source, end_tick}`, `status_ended {tank, status, reason}`, `status_phase {tank, status, phase,
   end_tick}`, `status_resisted {tank, status, reason}`, `smoke_spawned {id, owner, pos, radius_m, form_tick, end_tick}`,

@@ -59,13 +59,17 @@ static func add_xp(state: MatchState, t: TankState, kind: String, events: Array[
 			"xp": t.crew.xp, "level": t.crew.level}))
 
 
-## [param shooter] took [param hp_removed] HP off [param target] with a shell: damage XP and the assist record. Enemies only.
-static func on_damage(state: MatchState, shooter: TankState, target: TankState, hp_removed: int,
+## A shell of [param shooter] dealt [param damage] to [param target], which lost [param hp_removed] HP of it (less than
+## `damage` when the target was already at 0 this tick). Enemies only: any damage > 0 enters the assist record (also a hit on
+## a tank another shell took to 0 earlier in the same phase, so assists do not depend on the shell order); the damage XP is
+## for the HP actually removed.
+static func on_damage(state: MatchState, shooter: TankState, target: TankState, damage: int, hp_removed: int,
 		events: Array[SimEvent]) -> void:
-	if not state.crew_xp or shooter.team == target.team or hp_removed <= 0:
+	if not state.crew_xp or shooter.team == target.team or damage <= 0:
 		return
 	target.crew.damagers[shooter.id] = state.tick
-	add_xp(state, shooter, KIND_DAMAGE, events, float(hp_removed) / 100.0)
+	if hp_removed > 0:
+		add_xp(state, shooter, KIND_DAMAGE, events, float(hp_removed) / 100.0)
 
 
 ## [param killer] destroyed [param target]: kill XP, and assist XP for every other enemy of the victim that damaged it within
@@ -80,9 +84,7 @@ static func on_kill(state: MatchState, killer: TankState, target: TankState, eve
 	for id: int in ids:
 		if id == killer.id or state.tick - int(target.crew.damagers[id]) > window:
 			continue
-		var helper := state.tanks[id]
-		if helper.team != target.team:
-			add_xp(state, helper, KIND_ASSIST, events)
+		add_xp(state, state.tanks[id], KIND_ASSIST, events)   # the record holds enemies of the victim only
 	target.crew.damagers.clear()
 
 

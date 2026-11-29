@@ -30,7 +30,7 @@ static func build_ranks(db: DataDB, role: String, picks: int) -> Dictionary:
 				break
 			if not skills.has(skill) or not bool(skills[skill].get("implemented", true)):
 				continue
-			if int(ranks.get(skill, 0)) >= max_rank(db, skill):
+			if int(ranks.get(skill, 0)) >= CrewRules.max_rank_of(skills[skill]):
 				continue
 			ranks[skill] = int(ranks.get(skill, 0)) + 1
 			left -= 1
@@ -38,16 +38,6 @@ static func build_ranks(db: DataDB, role: String, picks: int) -> Dictionary:
 		if not progressed:
 			break
 	return ranks
-
-
-## Highest rank of crew skill [param skill] (the length of its rank arrays in `crew.json`; 0 when unknown).
-static func max_rank(db: DataDB, skill: String) -> int:
-	var s: Dictionary = db.crew().get("skills", {}).get(skill, {})
-	var cap := -1
-	for key: String in s.get("ranks", {}):
-		var n := (s["ranks"][key] as Array).size()
-		cap = n if cap < 0 else mini(cap, n)
-	return maxi(cap, 0)
 
 
 static func _role_key(role: String) -> String:

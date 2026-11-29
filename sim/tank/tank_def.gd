@@ -158,8 +158,9 @@ static func check_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> P
 ##   same keys of `shape.hull` / `shape.turret` (the gun's first, then the kit's, so the kit wins); a turret override on
 ##   a casemate is ignored. [param pen_mult] scales the gun's penetration (a balance-batch knob, [member GunDef.pen_mult]).
 ## - crew: [param crew_ranks] (skill id -> rank) are applied last, see [method apply_crew].
+## - [param ability_rules]: the match's rules for the Q / E ability ids (built from [param db] when null).
 static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: SimRules, pen_mult: float = 1.0,
-		crew_ranks: Dictionary = {}) -> TankDef:
+		crew_ranks: Dictionary = {}, ability_rules: AbilityRules = null) -> TankDef:
 	var t: Dictionary = db.tank(tank_id).duplicate(true)
 	var config_id: String = str(loadout.get("configuration", TankConfigs.stock_id(t)))
 	var cfg: Dictionary = TankConfigs.get_config(t, config_id)
@@ -181,9 +182,9 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 	var d := TankDef.from_dicts(tank_id, t, g, rules)
 	d.loadout = {"configuration": config_id, "gun": gun_id, "kit": kit_id, "engine": engine_id}
 	d.role = str(cfg.get("role", t.get("role", "")))
-	var ability_rules := AbilityRules.from_db(db, rules.tick_hz)
-	d.ability_q = ability_rules.q_for_role(d.role)
-	d.ability_e = ability_rules.e_for_config(cfg, t)
+	var ar := ability_rules if ability_rules != null else AbilityRules.from_db(db, rules.tick_hz)
+	d.ability_q = ar.q_for_role(d.role)
+	d.ability_e = ar.e_for_config(cfg, t)
 	var model: Variant = cfg.get("model")
 	if model is Dictionary:
 		var mh: Variant = (model as Dictionary).get("hull")

@@ -64,6 +64,8 @@ var _none: Array[ConvexPoly] = []
 ## Scratch tank standing in for this bot in the armour queries (position, heading and turret yaw are overwritten by
 ## `_prepare_self_ghost` and `_hull_damage` before every query; nothing else reads it).
 var _self_ghost: TankState = null
+## The def `_driver` and `_self_ghost` were built from (the live `me.def` changes when a crew pick recomposes it).
+var _bound_def: TankDef = null
 var _search_points: Array[Vector2] = []
 var _search_idx: int = 0
 var _pursued: bool = false
@@ -117,6 +119,7 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String) -> void:
 		if not ob.high:
 			_low.append(ob.poly)
 	_self_ghost = TankState.spawn(me.id, me.team, me.def, me.pos, me.heading)
+	_bound_def = me.def
 	for t in m.state.tanks:
 		if t.team != me.team:
 			_tracks.append(BotTrack.new(t, profile.reaction_ticks, profile.velocity_ema, m.rules.dt))
@@ -134,6 +137,8 @@ func command_for_tick(m: Match) -> TankCommand:
 	if not me.alive:
 		return cmd
 	var tick := m.state.tick
+	if me.def != _bound_def:   # a crew pick recomposed the def: rebind what was built from the old one
+		_bind_def(me)
 	_observe(m, me, tick)
 	var thought := false
 	if not _started or tick >= _next_think:
@@ -157,6 +162,12 @@ func command_for_tick(m: Match) -> TankCommand:
 	cmd.steer = drive.y
 	behaviour_ticks[last_behaviour] = int(behaviour_ticks[last_behaviour]) + 1
 	return cmd
+
+
+func _bind_def(me: TankState) -> void:
+	_bound_def = me.def
+	_driver.set_def(me.def)
+	_self_ghost = TankState.spawn(me.id, me.team, me.def, me.pos, me.heading)
 
 
 ## Times the hull got stuck and backed off.

@@ -74,13 +74,18 @@ func test_a_prepared_front_penetration_blinds_for_three_seconds() -> void:
 	assert_eq(applied.size(), 1)
 	assert_eq(applied[0].data["tank"], 0)
 	assert_eq(applied[0].data["source"], 2)
-	assert_eq(applied[0].data["end_tick"], 5 + 90)
+	assert_eq(applied[0].data["end_tick"], 5 + 1 + 90, "applied in step 6 of tick 5: the 90 ticks are 6..95")
 	assert_true(Abilities.is_blinded(m.state.tanks[0]))
-	var rest := _run(m, 89)   # ticks 6..94: still blinded through 94, it ends at its status step
+	var blind_ticks := 0   # observable states: after the steps of ticks 5 .. 94 = 90 of them
+	var rest: Array[SimEvent] = []
+	for i in 91:
+		rest.append_array(m.step({}))
+		blind_ticks += 1 if Abilities.is_blinded(m.state.tanks[0]) else 0
+	assert_eq(blind_ticks + 1, 90, "blinded after the steps of ticks 5..94 (tick 5 itself counts)")
 	var ended := SimTestUtil.of_type(rest, &"status_ended")
 	assert_eq(ended.size(), 1)
 	assert_eq(ended[0].data["reason"], "expired")
-	assert_eq(ended[0].tick, 94)
+	assert_eq(ended[0].tick, 5 + 90, "it ends at the status step of tick T + D")
 	assert_false(Abilities.is_blinded(m.state.tanks[0]))
 
 
@@ -140,7 +145,7 @@ func test_a_killing_hit_does_not_blind_and_death_clears_blindness() -> void:
 
 func test_blind_immunity_active_and_recovery_rules() -> void:
 	var m := _m()
-	_hit(m, 2, 0)   # tick 0: blinded until tick 90, expires in tick 89
+	_hit(m, 2, 0)   # tick 0: blinded until tick 91, expires in tick 90
 	assert_true(Abilities.is_blinded(m.state.tanks[0]))
 	_run(m, 49)   # now tick 50
 	var again := _hit(m, 3, 0)   # tick 50: blinded already
@@ -148,17 +153,17 @@ func test_blind_immunity_active_and_recovery_rules() -> void:
 	assert_eq(res.size(), 1)
 	assert_eq(res[0].data["reason"], "active")
 	assert_eq(res[0].data["status"], "blinded")
-	assert_eq(Abilities.status(m.state.tanks[0], "blinded").end_tick, 90, "no refresh")
-	_run(m, 39)   # ticks 51..89
+	assert_eq(Abilities.status(m.state.tanks[0], "blinded").end_tick, 91, "no refresh")
+	_run(m, 40)   # ticks 51..90
 	assert_false(Abilities.is_blinded(m.state.tanks[0]))
-	assert_eq(m.state.tanks[0].immune_until["blinded"], 90 + 180, "immunity starts when it ends")
-	_run(m, 179)   # now tick 269
-	assert_eq(m.state.tick, 269)
+	assert_eq(m.state.tanks[0].immune_until["blinded"], 91 + 180, "immunity starts when it ends")
+	_run(m, 179)   # now tick 270
+	assert_eq(m.state.tick, 270)
 	var imm := _hit(m, 2, 0)
 	assert_eq(SimTestUtil.of_type(imm, &"status_resisted")[0].data["reason"], "immune")
 	assert_eq(_blinded_applied(imm).size(), 0)
-	assert_eq(m.state.tick, 270)
-	var ok := _hit(m, 2, 0)   # tick 270: immunity is over
+	assert_eq(m.state.tick, 271)
+	var ok := _hit(m, 2, 0)   # tick 271: immunity is over
 	assert_eq(_blinded_applied(ok).size(), 1, "blinded again")
 
 

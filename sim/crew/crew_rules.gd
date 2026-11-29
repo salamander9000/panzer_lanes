@@ -3,6 +3,7 @@ extends RefCounted
 ## Typed view of `data/crew.json`, built once per match ([member MatchState.crew_rules]; not state, not hashed). A data dir
 ## without `crew.json` gives `available == false`: no XP, no offers, no skills.
 
+## Field defaults are placeholders, overwritten by [method from_db]; they are unused while `available` is false.
 ## False when the data dir has no crew file.
 var available: bool = false
 var tick_hz: int = 30
@@ -43,10 +44,12 @@ static func from_db(db: DataDB, p_tick_hz: int) -> CrewRules:
 	return r
 
 
+## True when `crew.json` has a skill [param id] (implemented or not).
 func has_skill(id: String) -> bool:
 	return skills.has(id)
 
 
+## True when skill [param id] exists and is not marked `implemented: false`.
 func is_implemented(id: String) -> bool:
 	return skills.has(id) and bool((skills[id] as Dictionary).get("implemented", true))
 

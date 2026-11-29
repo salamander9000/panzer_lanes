@@ -12,60 +12,46 @@ rules (smoke, blinding) rather than raw damage. Nothing to memorise: every effec
 ## Crew XP and levels
 
 - **XP sources** (`data/crew.json` `xp`): damage dealt (per 100 HP), kills, assists, wave kills, depot captures,
-  built emplacements' kills (support).
-- **Levels 1-10.** The XP needed grows per level (`xp_per_level`). Crew level persists through tank purchases in a
+  built emplacements' kills (support, later).
+- **Levels 1-10.** The XP needed grows per level (`xp_to_next`). Crew level persists through tank purchases in a
   match and resets each match.
-- **Level up**: the sim offers 2-3 skills (`offer_count`), drawn deterministically from the skills not yet maxed.
+- **Level up**: the sim offers `offer_count` skills, drawn deterministically from the skills not yet maxed.
   The player picks one with a small panel (keys or click); bots pick from `data/ai/builds.json`. An open pick does
   not pause the game; after `pick_timeout_s` the first offer is taken.
-- **Skills** (`data/crew.json` `skills`, each up to 3 ranks, each rank a small stat modifier):
-
-| Crew member | Skill | Effect per rank (first guess) |
-|---|---|---|
-| Loader | Fast loader | -6 % reload |
-| Gunner | Steady aim | -10 % dispersion, faster bloom recovery |
-| Driver | Smooth driving | +5 % speed, +5 % turn rate |
-| Commander | Eagle eye | +8 m sight |
-| Radio operator | Relay | allies within 60 m share your sight; +1 s warning of call-ins (later) |
-| Any | Repairs | +HP regen out of combat |
-
-- Modifiers apply to the composed `TankDef` (tank + upgrades + crew). They are pure and deterministic.
+- **Skills**: one per crew member role (loader, gunner, driver, commander, radio operator), each up to 3 ranks, each
+  rank a small stat modifier on the composed `TankDef` (tank + upgrades + crew), pure and deterministic. The list,
+  the numbers and what is implemented: `data/crew.json` and the table in "As built" Part 2. Radio skills (Relay: allies
+  share sight, a longer call-in warning; Signal Discipline) wait for the call-in / radio work (Phase 4).
 
 ## Abilities
 
-- **Q = role ability, E = tank ability**, from `data/abilities.json`; roles and tanks reference ability ids.
-  Unlocked by crew level (`unlock_level`: Q at 1, E at 3). Each has a cooldown, a duration and an optional charge
-  time.
-- **Command**: `use_ability {slot, target_point}`, validated by the sim (unlocked, off cooldown, alive).
-- **First set**:
-
-| Id | Slot | Who | Effect |
-|---|---|---|---|
-| `smoke_screen` | Q (medium), E (tanks with smoke launchers) | medium role; Nebelwurfgerät tanks | Smoke area (`radius_m`, `duration_s`) at or in front of the tank; blocks sight for everyone, shells pass through |
-| `ambush` | Q | TD | While still for `arm_s`: enemies see you only within `ambush_sight_m` (e.g. 60 m) until you move or fire; the first shot from ambush has less dispersion |
-| `brace` | Q | heavy | For `duration_s`: partial pens deal `partial_mult` less damage |
-| `sprint` | Q | light | For `duration_s`: +speed, +acceleration, the turret can't fire |
-| `repair_aura` | Q | support | Allies within `radius_m` regain HP per second for `duration_s` |
-| `vision_port_shot` | E | tanks with good optics (data) | The next shot within `window_s` has less dispersion; if it hits the target's front faces (hull or turret front), the target is **blinded** for `blind_s` |
-| `apcr_burst` | E | tanks whose guns have an `apcr` table | The next N shots use APCR (more pen near) |
-| `stabilizer` | E | M4 (gyrostabilizer) | For `duration_s`: no movement dispersion and faster bloom recovery; fire on the move |
+- **Q = role ability, E = tank (configuration) ability**, from `data/abilities.json`; roles and configurations
+  reference ability ids. Unlocked by crew level (`unlock_level`: Q at 1, E at 3). Each has a cooldown and a duration;
+  some have a charge time (an arming phase). Lock groups share one cooldown (the two smoke abilities; Stabilizer and
+  Moving Fire).
+- **Command**: part of the per-tick command (`TankCommand.ability`, `"Q"` / `"E"`), validated by the sim (alive,
+  implemented, unlocked, off cooldown, not already running, stationary where needed). Refusals cost nothing.
+- **Roles' Q**: light = Sprint, medium = Smoke Screen, heavy = Brace, TD = Ambush, support = Repair Aura. E examples:
+  Smoke Dischargers (Nebelwurfgeraet tanks), Vision Port Shot (good optics), HVAP (guns with an `apcr` table),
+  Stabilizer / Moving Fire (gyrostabilised guns), Observe, Quick Lay, Precision Shot, Steady Advance,
+  Fighting Withdrawal, Demolition Shot. The full set, every effect's numbers and which are implemented:
+  `data/abilities.json` and "As built" Part 1.
+- **Design intent**: abilities use the sight rules (smoke, blinding, ambush) or small timed handling changes rather
+  than raw damage; Ambush is a TD's patience reward; Brace and Sprint trade a little for a little.
 
 ## Statuses
 
 Since [ADR 0026](../decisions/0026-roster-families-configurations.md): E is per configuration (vocabulary in
 [ROSTER_PROPOSAL](../ROSTER_PROPOSAL.md#suggested-e-vocabulary)); **blinded is personal** (the blinded player
-doesn't see distant enemies even when teammates spot them; teammates are unaffected); Relay gets redefined.
+doesn't see distant enemies even when teammates spot them; teammates are unaffected).
 
-- **Blinded**:
-  - the tank's sight is `blind_sight_m` (~20 m) for `blind_s` (~4 s);
-  - it can still move and fire;
-  - its team does not get its spotting.
-  - The view dims the player's screen and shows a cracked-periscope overlay, and enemies vanish except within 20 m.
-  - Bots blinded: same sight rule.
-  - Diminishing return: no re-blind within `blind_immunity_s`.
-- **Smoke area**: a circle that blocks line of sight through it (Vision). A tank inside sees and is seen only within
-  `inside_sight_m`. It fades over time.
-- **Ambushed**: the sight rule for enemies is reduced as above (Vision reads statuses).
+- **Blinded**: from a Vision Port Shot front hit. The tank's own sight shrinks to the blind range for a few seconds;
+  it can still move and fire; its team does not get its spotting; no re-blind during the recovery immunity. The view
+  dims the player's screen with a cracked-periscope overlay and enemies vanish beyond the blind range. Bots follow the
+  same rule. Numbers: `data/abilities.json` `statuses.blinded`.
+- **Smoke area**: a circle that blocks line of sight through it (Vision). A tank inside sees and is seen only at very
+  short range. It fades over time.
+- **Ambushed**: while a TD sits in active ambush, enemies see it only within a capped range (Vision reads statuses).
 - Statuses are sim state (`hash_into`), emit `status_applied` / `status_ended`, and are visible in the view.
 
 ## View
@@ -84,13 +70,10 @@ Bots get their data builds. That lets David try every ability in a duel before t
 
 ## Tests
 
-- **XP and levels**: XP thresholds, deterministic offers, the pick timeout.
-- **Skills**: modifiers stack per rank and cap.
-- **Abilities**: refused when locked or on cooldown.
-- **Smoke**: blocks sight through it.
-- **Blind**: applies only on front-face hits within the window; the sight drops and recovers; the immunity holds.
-- **Ambush**: breaks on move or fire.
-- **Determinism**: a duel with abilities, twice, gives identical results.
+Where each rule is covered: `tests/sim/test_abilities.gd`, `test_statuses_vision.gd`, `test_crew.gd`,
+`test_bot_abilities.gd`, `tests/unit/test_data_abilities.gd` (see the "Tests" lines of "As built"). Every rule above
+has a happy-path and an edge-case test, plus a deterministic-duel test (abilities and crew XP on, same seed, same log
+and state hash).
 
 ## As built
 
@@ -114,8 +97,10 @@ configuration's E (planned ones too) against `abilities.json`. Built-in E ids no
   group included), `moving` (Ambush / Observe need a stationary hull: speed <= 0.2 m/s and commanded turn <= 1 deg/s),
   `no_ammo` (HVAP, gun without `ammo.apcr`; the stock `m3_75` has none, `m1a1_76` does).
 - **Timing**: an ability used in tick T with duration D ticks is in effect for ticks T .. T+D-1 and expires at the status step of
-  tick T+D-1; the cooldown starts at use. Statuses never stack or refresh; death clears them (`status_ended death`), cooldowns
-  keep running.
+  tick T+D-1; the cooldown starts at use. A status applied by a **hit** (blinded, applied in the shell step 6 of tick T) lasts
+  the same D whole ticks, the ticks T+1 .. T+D: `end_tick = T+1+D`, it expires at the status step of tick T+D (tick T's own
+  step was already done). Either way a status acts on exactly D ticks. Statuses never stack or refresh; death clears them
+  (`status_ended death`), cooldowns keep running.
 - **Effects** (`AbilityMods` from the statuses; strongest-of rules inside): Sprint (+25 % speed both ways, +40 % accel, no fire),
   Fighting Withdrawal (reverse x1.5 capped at the forward top speed, reverse accel x1.5; with Sprint the larger reverse mult),
   Brace (`partial` hits x0.75, `roundi`), Smoke Screen / Dischargers (a `SmokeArea` at the tank), Ambush (`arming` for `arm_s`,
@@ -131,7 +116,11 @@ configuration's E (planned ones too) against `abilities.json`. Built-in E ids no
   survives) for 3 s; not on side / rear / chip / ricochet; `status_resisted {reason active | immune}`; immunity 6 s from the end.
 - **Vision**: range = `vision_m` + Observe, `min` with the blind range when the viewer is blinded, `min` with the ambush cap
   (60 m) when the target is in active ambush. A line touching a formed smoke circle is blocked unless both end points are in
-  that cloud and within 6 m. `visible_enemies_for(state, viewer)` is the personal view (see architecture).
+  that cloud and within 6 m. The 6 m allowance is **per sight line** and the lines include the hull-corner ones, so two tanks
+  facing each other in one cloud see each other up to about 9 m centre to centre. `visible_enemies_for(state, viewer)` is the
+  personal view (see architecture): under a blinded viewer's mask the near enemies still come from the team union (normal team
+  vision, no extra line check from the blinded tank). Observe's sight bonus is read from the status by `Vision`
+  (`Abilities.sight_add`), not from `AbilityMods`.
 - **Not built**: `implemented: false` abilities (smoke_shell, rapid_construction, recovery_assist, secondary_gun) and skills
   (relay, signal_discipline). Crew: see Part 2.
 - **Tests**: `tests/sim/test_abilities.gd`, `tests/sim/test_statuses_vision.gd`, `tests/unit/test_data_abilities.gd`.
@@ -147,6 +136,9 @@ Code: `sim/crew/crew.gd` (static rules), `crew_rules.gd` (typed `crew.json`, `Ma
   left) x `damage_per_100` / 100, fractional XP is kept as a float; kill = `kill` (also for a tank that died the same tick);
   assist = `assist` for every other enemy tank that damaged the victim within `assist_window_s` (inclusive) before the kill
   (the victim's `crew.damagers`, attacker id -> last damage tick, is hashed and cleared on death); no XP for hits on a teammate.
+  Every enemy hit with damage > 0 on a tank that was alive at the start of the shell phase enters the record, also one that
+  lands on a victim another shell took to 0 earlier in the same tick, and kill / assist XP is paid after the whole phase
+  (`Shells.step_all`), so assists do not depend on the shell-id order; damage XP is for the HP actually removed.
   `Crew.add_xp(state, tank, kind, events, scale)` is the one entry (`damage` / `kill` / `assist` / `wave_kill` / `depot_capture`):
   the wave and depot hooks exist, nothing calls them yet. Each award sends `crew_xp {tank, amount, reason, xp, level}`.
 - **Levels**: `Crew.step` (6b, tanks in id order) raises the level while `xp >= xp_to_next[level-1]`, the rest carries over; at
@@ -156,7 +148,7 @@ Code: `sim/crew/crew.gd` (static rules), `crew_rules.gd` (typed `crew.json`, `Ma
   when the offer opens (`level` = the level that earned it); empty `offers` when nothing is eligible (nothing opens). One open
   offer per tank; further level-ups queue in `pending_levels` and open one per step after the open one is resolved.
 - **Picks**: `TankCommand.crew_pick` (step 1b, a dead tank's too) naming an offered skill: rank + 1, `crew_skill_picked {tank, skill,
-  rank, timeout: false}`, offer closed, def composed again (`hp` and `max_hp` unchanged, the other tanks' defs untouched).
+  rank, timeout: false}`, offer closed, def composed again with the match's `AbilityRules` (`hp` and `max_hp` unchanged, the other tanks' defs untouched, also those that shared the old def). `DuelBot` notices the new `me.def` and rebinds its driver and its self ghost.
   Else `crew_pick_refused {tank, skill, reason}`, reasons `no_offer` / `not_offered`; the offer stays open. `pick_timeout_s` after the
   offer opened the first offered skill is taken at the crew step (`timeout: true`).
 - **Skills in the def**: `TankDef.compose(..., crew_ranks)` applies `TankDef.apply_crew` last; rank values are totals per rank (not

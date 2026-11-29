@@ -453,9 +453,10 @@ func test_build_ranks_respect_caps_and_run_out() -> void:
 	assert_eq(BotBuilds.build_ranks(db, "light", 5), {"lo": 2}, "cap = rank array length 2")
 	assert_eq(BotBuilds.build_ranks(db, "scout", 1), {"lo": 1}, "scout is light")
 	assert_eq(BotBuilds.build_ranks(db, "td", 3), {}, "no build for the role")
-	assert_eq(BotBuilds.max_rank(db, "fl"), 3)
-	assert_eq(BotBuilds.max_rank(db, "lo"), 2)
-	assert_eq(BotBuilds.max_rank(db, "missing"), 0)
+	var skills: Dictionary = db.crew()["skills"]
+	assert_eq(CrewRules.max_rank_of(skills["fl"]), 3)
+	assert_eq(CrewRules.max_rank_of(skills["lo"]), 2)
+	assert_eq(CrewRules.max_rank_of({}), 0)
 
 
 func test_build_ranks_of_the_real_data_pass_the_match_check() -> void:

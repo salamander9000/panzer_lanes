@@ -27,7 +27,9 @@ extends RefCounted
 ## phase (alive tanks, wrecks as they were; hit points are not touched). Then the results are applied in shell id
 ## order: every hit counts, even on a tank another shell of this tick already took to 0 (hp clamps at 0); the kill
 ## credit (`tank_destroyed.by`) goes to the owner of the first shell, in id order, that takes hp to 0; wrecks of the
-## tanks killed this tick appear after the phase. Abilities hook into each hit ([Abilities]): Brace scales the damage of
+## tanks killed this tick appear after the phase, then kill and assist XP is paid (every enemy that damaged the victim,
+## also with a later shell of the same tick, gets its assist, so the result does not depend on the shell order; damage XP
+## is for the HP actually removed). Abilities hook into each hit ([Abilities]): Brace scales the damage of
 ## `partial` hits, ambush breaks on damage, a prepared Vision Port Shot blinds on a pen / partial front hit, a kill clears the
 ## target's statuses. A shooter's own wreck is still ignored by its shells: a casemate
 ## muzzle can start inside its own hull box, so a shell could otherwise hit the wreck of its owner the next tick.
@@ -64,6 +66,8 @@ static func step_all(state: MatchState, rules: SimRules, events: Array[SimEvent]
 	var expires := state.tick + rules.wreck_lifetime_ticks if rules.wreck_lifetime_ticks > 0 else -1
 	for t in killed:
 		state.wrecks.append(WreckState.from_tank(t, expires))
+		# kill and assist XP after the whole phase: every damager of this tick counts, whatever the shell order
+		Crew.on_kill(state, state.tanks[t.killed_by], t, events)
 
 
 ## The time slice of tick number [param ticks] of a flight with horizontal speed [param hspeed] and range cap
@@ -316,8 +320,8 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 	}))
 	# abilities / crew: combat timers, ambush break, Vision Port Shot blinding; damage XP (the HP actually removed)
 	Abilities.after_hit(state, shooter, target, shell, str(res["result"]), face, damage, target.hp > 0, events)
-	if was_alive:
-		Crew.on_damage(state, shooter, target, hp_before - target.hp, events)
+	# every hit of the phase lands on a tank that was alive at its start, so the assist record is order-independent
+	Crew.on_damage(state, shooter, target, damage, hp_before - target.hp, events)
 	if not was_alive or target.hp > 0:
 		return null
 	target.alive = false
@@ -326,6 +330,5 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 	events.append(SimEvent.new(state.tick, &"tank_destroyed", {
 		"tank": target.id, "by": shell.owner, "point": SimEvent.vec(Vector2(p.x, p.z)),
 	}))
-	Crew.on_kill(state, shooter, target, events)
 	Abilities.on_death(state, target, events)
 	return target

@@ -35,6 +35,11 @@ func _init(p: BotProfile, nav: BotNav, def: TankDef, rng: RandomNumberGenerator)
 	_rng = rng
 
 
+## Uses [param def] from now on (the tank's def was composed again, e.g. after a crew skill pick).
+func set_def(def: TankDef) -> void:
+	_def = def
+
+
 ## Sets the final goal and plans the first waypoint from [param me] (call on think ticks).
 func set_goal(me: TankState, goal: Vector2) -> void:
 	_goal = _nav.clamp_to_bounds(goal)

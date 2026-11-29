@@ -4,6 +4,7 @@ extends RefCounted
 ## in [member MatchState.ability_rules] so [Vision], [Gun] and [Shells] can read the status numbers). A data dir without
 ## `abilities.json` gives `available == false`: no tank has an ability, so every use is refused `no_ability` ([Abilities]).
 
+## Field defaults are placeholders, overwritten by [method from_db]; they are unused while `available` is false.
 ## False when the data dir has no abilities file.
 var available: bool = false
 var tick_hz: int = 30
@@ -62,6 +63,7 @@ func ticks(seconds: float) -> int:
 	return roundi(seconds * float(tick_hz))
 
 
+## True when `abilities.json` has an ability [param id] (implemented or not).
 func has_ability(id: String) -> bool:
 	return table.has(id)
 

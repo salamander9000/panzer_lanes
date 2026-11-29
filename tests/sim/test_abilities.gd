@@ -790,3 +790,34 @@ func test_a_scripted_duel_with_abilities_is_deterministic() -> void:
 	assert_eq(JSON.stringify(ja), JSON.stringify(jb), "identical event log")
 	assert_eq(a.state_hash(), b.state_hash(), "identical state hash")
 	assert_ne(_scripted(8).state_hash(), a.state_hash(), "another seed differs")
+
+
+func test_every_new_state_field_is_part_of_the_state_hash() -> void:
+	var base := _m().state_hash()
+	assert_eq(_m().state_hash(), base, "sanity: same setup, same hash")
+	var muts: Dictionary = {
+		"a status": func(m: Match) -> void:
+			m.state.tanks[0].statuses.append(StatusState.make("sprint", 0, 150, 0, "sprint")),
+		"a cooldown": func(m: Match) -> void:
+			m.state.tanks[0].cooldowns["sprint"] = 99,
+		"immune_until": func(m: Match) -> void:
+			m.state.tanks[0].immune_until["blinded"] = 99,
+		"heal_accum": func(m: Match) -> void:
+			m.state.tanks[0].heal_accum = 0.5,
+		"a smoke area": func(m: Match) -> void:
+			m.state.smokes.append(SmokeArea.make(0, 0, 0, Vector2(1, 2), 10.0, 5, 50)),
+	}
+	for what: String in muts:
+		var m := _m()
+		(muts[what] as Callable).call(m)
+		assert_ne(m.state_hash(), base, "%s changes the hash" % what)
+	# the preparation a shell carries
+	var s0 := _m()
+	var s1 := _m()
+	for m in [s0, s1]:
+		var shell := ShellState.make(0, Vector2(0, 40), 1.0, Vector2(0, -1), 300.0)
+		shell.id = 0
+		(m as Match).state.shells.append(shell)
+	assert_eq(s0.state_hash(), s1.state_hash())
+	s1.state.shells[0].prep = "vision_port_shot"
+	assert_ne(s0.state_hash(), s1.state_hash(), "shell.prep changes the hash")

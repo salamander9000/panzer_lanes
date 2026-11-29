@@ -7,7 +7,10 @@ extends RefCounted
 ##
 ## **Timing.** An ability used in tick `T` (step 1b of [method Match.step]) with a duration of `D` ticks has `end_tick = T + D`
 ## and is in effect for the ticks `T .. T + D - 1`; it expires at the status step (6b) of tick `T + D - 1` (event tick), so
-## from the next tick on nothing applies. Cooldowns start at activation: ready again at tick `T + cooldown ticks`.
+## from the next tick on nothing applies. A status applied by a **hit** (blinded: shell step 6 of tick `T`) lasts the same
+## `D` whole ticks, but they are the ticks `T + 1 .. T + D` (tick `T`'s own sight and movement were done before the hit):
+## `end_tick = T + 1 + D`, it expires at the status step of tick `T + D`. Either way a status acts on exactly `D` whole ticks.
+## Cooldowns start at activation: ready again at tick `T + cooldown ticks`.
 ##
 ## **Events** (payloads in design/specs/architecture.md "As built"): `ability_used`, `ability_refused`, `status_applied`,
 ## `status_ended`, `status_phase`, `status_resisted`, `smoke_spawned`, `smoke_ended`, `tank_healed`.
@@ -31,6 +34,7 @@ static func status(t: TankState, id: String) -> StatusState:
 	return null
 
 
+## True while status [param id] runs on [param t].
 static func has_status(t: TankState, id: String) -> bool:
 	return status(t, id) != null
 
@@ -241,7 +245,8 @@ static func after_hit(state: MatchState, shooter: TankState, target: TankState, 
 		events.append(SimEvent.new(state.tick, &"status_resisted", {"tank": target.id, "status": STATUS_BLINDED,
 				"reason": "immune"}))
 	else:
-		_add_status(state, target, StatusState.make(STATUS_BLINDED, state.tick, state.tick + ar.blind_ticks, shooter.id,
+		# applied in step 6: the full duration runs over the next `blind_ticks` ticks (see the class comment)
+		_add_status(state, target, StatusState.make(STATUS_BLINDED, state.tick, state.tick + 1 + ar.blind_ticks, shooter.id,
 				shell.prep), events)
 
 

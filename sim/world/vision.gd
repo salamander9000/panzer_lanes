@@ -14,7 +14,8 @@ extends RefCounted
 ## `blinded.blind_sight_m` while the viewer is **blinded**, and at most `ambushed.sight_cap_m` for a target in **ambush**
 ## (active phase); still `<=`. The line part adds smoke: a line touching a formed [SmokeArea] (segment-circle distance below
 ## the radius) is blocked, unless both of its end points lie in that same cloud and are within `smoke.inside_sight_m` of each
-## other. Same lines as before, so sight stays symmetric for equal ranges. A blinded viewer's [method team_visible_enemies]
+## other (the allowance is per sight line, and the lines include the hull-corner ones, so two tanks facing each other in one
+## cloud can see each other up to about 9 m centre to centre). Same lines as before, so sight stays symmetric for equal ranges. A blinded viewer's [method team_visible_enemies]
 ## contribution shrinks to its blind range; [method visible_enemies_for] is the one a player or bot should read (it also
 ## masks a blinded viewer's own picture of the team's union).
 ##
@@ -86,8 +87,9 @@ static func team_visible_enemies(state: MatchState, team: int) -> Array[int]:
 
 ## The living enemy tanks the *player of tank [param viewer_id]* sees, ascending: the team's union
 ## ([method team_visible_enemies]); when the viewer is blinded only those within `blinded.blind_sight_m` of the viewer
-## (a personal mask: its teammates keep their own picture). A dead viewer gets the whole team union (spectating). The
-## view and the bots read this one.
+## (a personal mask: its teammates keep their own picture). The enemies kept under that mask come from the team union:
+## they are seen by normal team vision (some teammate or the viewer itself, with its usual line tests); there is no extra
+## line check from the blinded viewer. A dead viewer gets the whole team union (spectating). The view and the bots read this one.
 static func visible_enemies_for(state: MatchState, viewer_id: int) -> Array[int]:
 	var out: Array[int] = []
 	if viewer_id < 0 or viewer_id >= state.tanks.size():

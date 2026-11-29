@@ -95,7 +95,7 @@ func _recompose(t: TankState) -> void:
 ## Composes the def of [param seat] (tank, loadout, pen multiplier) with the crew [param ranks] (skill id -> rank).
 func _compose_seat(seat: Dictionary, ranks: Dictionary) -> TankDef:
 	var composed := TankDef.compose(_db, seat["tank_id"], seat.get("loadout", {}), rules,
-			float(seat.get("pen_mult", 1.0)), ranks)
+			float(seat.get("pen_mult", 1.0)), ranks, state.ability_rules)
 	if _reverse_override >= 0:
 		composed.reverse_steer_inverted = _reverse_override == 1
 	return composed
@@ -178,9 +178,7 @@ static func _check_seat_crew(db: DataDB, seat: Dictionary) -> PackedStringArray:
 		if not bool((skills[skill] as Dictionary).get("implemented", true)):
 			out.append("seat crew: skill '%s' is not implemented yet" % skill)
 			continue
-		var max_rank := 0
-		for stat: String in (skills[skill] as Dictionary)["ranks"]:
-			max_rank = maxi(max_rank, ((skills[skill] as Dictionary)["ranks"][stat] as Array).size())
+		var max_rank := CrewRules.max_rank_of(skills[skill])
 		if typeof(rank) != TYPE_INT or rank < 1 or rank > max_rank:
 			out.append("seat crew: skill '%s' rank must be 1..%d, got %s" % [skill, max_rank, str(rank)])
 			continue

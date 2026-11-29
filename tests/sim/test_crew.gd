@@ -263,6 +263,33 @@ func test_two_tanks_killing_each_other_on_one_tick_both_get_kill_xp() -> void:
 	assert_gte(m.state.tanks[2].crew.xp, 50.0)
 
 
+func test_assist_xp_does_not_depend_on_the_shell_order_of_one_tick() -> void:
+	# tanks 0 and 1 (team 0) both hit tank 2 in one tick; the first shell in id order kills it, the other lands on a tank
+	# already at 0 hp: it still earns the assist (before the fix it did only when its shell came first)
+	for order: Array in [[0, 1], [1, 0]]:
+		var m := _m()
+		m.state.tanks[2].hp = 5
+		var approach := SimMath.dir(m.state.tanks[2].heading)
+		for owner: int in order:
+			var s := ShellState.make(owner, m.state.tanks[2].pos + approach * 5.0, 1.0, -approach, 300.0)
+			s.id = m.state.next_shell_id
+			m.state.next_shell_id += 1
+			m.state.shells.append(s)
+		var ev := m.step({})
+		var killer: int = order[0]
+		var helper: int = order[1]
+		assert_eq(_of(ev, &"tank_destroyed")[0].data["by"], killer, "order %s: the first shell kills" % str(order))
+		var by: Dictionary = {}
+		for e in _of(ev, &"crew_xp"):
+			by[[e.data["tank"], e.data["reason"]]] = float(e.data["amount"])
+		assert_almost_eq(float(by.get([helper, "assist"], 0.0)), 25.0, 0.0001, "order %s: the other shooter's assist" % str(order))
+		assert_false(by.has([killer, "assist"]))
+		assert_almost_eq(float(by.get([killer, "kill"], 0.0)), 50.0, 0.0001)
+		assert_false(by.has([helper, "damage"]), "no HP was left to remove for the second shell")
+		assert_almost_eq(float(by.get([killer, "damage"], 0.0)), 0.5, 0.0001, "damage XP stays the HP removed (5 HP)")
+		assert_true(m.state.tanks[2].crew.damagers.is_empty(), "the record is cleared on death")
+
+
 # --- offers ----------------------------------------------------------------------------------------------------
 
 func test_offers_are_three_distinct_eligible_skills_drawn_from_the_sorted_pool_with_the_match_rng() -> void:
@@ -606,6 +633,25 @@ func test_set_seat_crew_applies_at_the_start_and_seats_with_other_ranks_get_thei
 	assert_not_same(m2.defs[0], m2.defs[1], "different ranks, different defs")
 	assert_almost_eq(m2.defs[1].gun.reload_s, 3.0 * 0.96, 0.0001)
 	assert_almost_eq(_m({}, false).defs[1].gun.reload_s, 3.0, 0.0001)
+
+
+func test_a_pick_of_one_seat_leaves_the_def_it_shared_with_another_seat_alone() -> void:
+	var m := _m({}, true, {0: [5, {"fast_loader": 1}], 1: [5, {"fast_loader": 1}]})
+	assert_same(m.defs[0], m.defs[1], "same tank, same ranks: one shared def")
+	var shared := m.defs[1]
+	var reload := shared.gun.reload_s
+	var t := m.state.tanks[0]
+	t.crew.offers = ["fast_loader"]
+	t.crew.offer_deadline_tick = m.state.tick + 100
+	var ev := m.step({0: _pick("fast_loader")})
+	assert_eq(_of(ev, &"crew_skill_picked").size(), 1)
+	assert_eq(t.crew.ranks["fast_loader"], 2)
+	assert_almost_eq(t.def.gun.reload_s, 3.0 * 0.92, 0.0001, "seat 0 has rank 2")
+	assert_not_same(m.defs[0], shared)
+	assert_same(m.defs[1], shared, "seat 1's def object is untouched")
+	assert_same(m.state.tanks[1].def, shared)
+	assert_almost_eq(m.state.tanks[1].def.gun.reload_s, reload, 0.0001)
+	assert_almost_eq(reload, 3.0 * 0.96, 0.0001, "still rank 1")
 
 
 func test_crew_state_is_part_of_the_state_hash() -> void:

@@ -7,7 +7,8 @@ extends RefCounted
 ## Strongest-of rules (design/proposals/abilities_upgrades.md section 2): the movement dispersion takes the smallest
 ## multiplier of Smooth Driving (crew), Stabilizer / Moving Fire and Steady Advance, not their product; the reverse top
 ## speed takes the larger of Sprint and Fighting Withdrawal; the recovery time of Quick Lay with Snap Lay never goes
-## below `recovery_mult_floor`.
+## below `recovery_mult_floor`. Observe's sight bonus is not a mod: [Vision] reads the status itself ([method Abilities.sight_add]),
+## so a status that ends between two ticks changes the sight at once.
 
 ## Forward top speed and acceleration multipliers (Sprint).
 var speed_mult: float = 1.0
@@ -26,8 +27,6 @@ var steady_speed_frac: float = 0.0
 var recovery_mult: float = 1.0
 ## True when one of them shortens the recovery (the floor then applies).
 var recovery_boosted: bool = false
-## Added sight range (Observe), metres.
-var sight_add_m: float = 0.0
 ## Brace: multiplier on the damage of `partial` hits taken.
 var partial_damage_mult: float = 1.0
 ## Multiplier on the dispersion cone of the next shot (prepared shots, the first shot from ambush).
@@ -57,8 +56,6 @@ static func compute(t: TankState, ar: AbilityRules) -> AbilityMods:
 				m.rev_accel_mult = maxf(m.rev_accel_mult, float(p["rev_accel_mult"]))
 			"brace":
 				m.partial_damage_mult = minf(m.partial_damage_mult, float(p["partial_damage_mult"]))
-			"observe":
-				m.sight_add_m = maxf(m.sight_add_m, float(p["sight_add_m"]))
 			"stabilizer", "moving_fire":
 				m.moving_disp_mult = minf(m.moving_disp_mult, float(p["moving_disp_mult"]))
 				m.recovery_mult *= float(p["recovery_mult"])
