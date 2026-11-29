@@ -80,7 +80,7 @@ Plan (David, 2026-11-28; all Claude agents except audio on GPT):
     no must-fix, one fix round): ability framework `sim/abilities/` (5 Q, 11 E implemented, 4 E data-only),
     statuses (blinded personal with immunity, smoke areas, ambush, buffs, prepared shots), `Vision.visible_enemies_for`,
     crew `sim/crew/` (XP, levels 1-10, 3 seeded offers, pick / timeout, 8 skills as def modifiers), bots use abilities
-    from `data/ai/abilities.json` and pick from `data/ai/builds.json`; batch options. No UI yet (2.5). Leftovers B066-B068.
+    from `data/ai/abilities.json` and pick from `data/ai/builds.json`; batch options. No UI yet (2.5). Leftovers B068-B070.
 
 Shared contracts written first: data schemas ([data/README](../data/README.md#schemas-phase-1)), sim API
 ([architecture](specs/architecture.md#sim-api)).
