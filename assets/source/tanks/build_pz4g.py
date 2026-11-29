@@ -140,6 +140,12 @@ def build_one(node, p):
 		return loft3(node, rings, paint)
 	if t == "loft_rings":
 		return loft3(node, p["rings"], paint, p.get("cap0", True), p.get("cap1", True))
+	if t == "convex":  # convex hull of explicit points (flat plates meeting at their true corners, e.g. a turret shell)
+		pts = [tuple(v) for v in p["points"]]
+		if p.get("mirror_points"):  # points given for one side only: add their mirror across x = mirror_x
+			mx = p.get("mirror_x", 0.0)
+			pts += [(2 * mx - x, y, z) for x, y, z in pts if abs(x - mx) > 1e-6]
+		return node.convex(pts, paint)
 	if t == "cyl":
 		return cyl(node, p["p0"], p["p1"], p["r"], p.get("segs", 12), paint, p.get("caps", True), p.get("r1"))
 	if t == "box":
@@ -496,7 +502,8 @@ def main():
 	for p in spec["turret"]:
 		build_part(tur, p)
 	shell = next(p for p in spec["turret"] if p["name"] == "shell")
-	check("turret_height", max(v[2] for rg_ in shell["rings"] for v in rg_) - ring.z, dv["turret_height"], problems)
+	shell_pts = shell["points"] if "points" in shell else [v for rg_ in shell["rings"] for v in rg_]
+	check("turret_height", max(v[2] for v in shell_pts) - ring.z, dv["turret_height"], problems)
 	gun = bt.Node("Gun", origin=trun)
 	nodes["Gun"] = gun
 	g = spec["gun"]

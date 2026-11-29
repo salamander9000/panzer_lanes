@@ -61,6 +61,16 @@
       "_note": "turret companion of ger_late_patches: smaller, lower-contrast patches so the turret reads as its own shape from the game camera (pz4g round 4)"
     }
   },
+  "edge_wear": {
+    "_doc": "Worn-paint edge highlight (ADR 0017 amendment 2026-11-30): faces created by a bevel on a convex edge get a lighter twin of their paint. Every swatch i has its twin at index i + swatch_index_offset (row 1 of the swatch grid); every camo slot s has a half-resolution twin at camo_origin_px + (s % camo_slots_per_row, s // camo_slots_per_row) * camo_slot_px (the free slot-3 area). Twin colour = mix(paint * lift, toward_srgb, mix). The builder checks that twins never overlap used cells.",
+    "swatch_index_offset": 32,
+    "camo_origin_px": [256, 256],
+    "camo_slot_px": [128, 96],
+    "camo_slots_per_row": 2,
+    "lift": 1.12,
+    "toward_srgb": [222, 214, 190],
+    "mix": 0.34
+  },
   "track_texture": {
     "size_px": [32, 32],
     "base": "track_steel",

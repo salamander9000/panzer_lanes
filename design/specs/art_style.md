@@ -93,7 +93,31 @@ was rejected as "not resembling a Pz IV":
   contrast (dark turret base band, darker hull roof than turret roof, dark ring disc) so the turret separates from
   the hull at the game camera. New camo kind `patches` in `palette.json` (slots 1-2); slot 0 (pz4h) unchanged.
 - **Node contract unchanged** (Hull > Turret > Gun > Muzzle, TrackL/R, WheelsL/R, shared materials via the import mapping).
-- **Budget**: ~12k triangles (pz4g 11.8k); the parametric bar was ~7k. Most of it is the visible running gear.
+- **Budget**: ~12k triangles (pz4g 12.1k); the parametric bar was ~7k. Most of it is the visible running gear.
+
+Polish (2026-11-30, ADR 0017 amendment), shared by every tank the builder makes:
+
+- **Edge highlights**: `build_tank.py` tags every face a bevel creates (`Node.bevel`, survives repeats and mirrors);
+  in `finalize` the tagged faces on convex edges map to a lighter twin of their paint (inside corners keep the
+  paint). Twins live in free palette cells: swatch index + 32, camo patterns as half-size twins in the slot-3 area
+  (`palette.json` `edge_wear`: `swatch_index_offset`, `camo_origin_px`, `camo_slot_px`, `camo_slots_per_row`,
+  `lift` 1.12, `toward_srgb` (222, 214, 190), `mix` 0.34). On by default; `paint.edge_wear: false` in a spec turns it
+  off; the build refuses overlapping cells. Unbevelled lathes (wheels, cupola, barrel) get no line. Reads as a thin
+  clean line close up, ~1 px at the game camera: there the light does the work.
+- **Convex primitive**: `Node.convex` / spec part type `convex` (with `mirror_points`) for plated shapes such as the
+  pz4g turret.
+- **Running gear** in fixed colours (base paint discs, dark rubber tyres, dark hub caps), never camo.
+- **Approval light** (`render_views.py`): Cycles, AgX; key sun 3.6 W/m2, 2 deg disc, 40 deg high, 22 deg off the
+  camera azimuth turned away from the tank end the camera sees, so roof / long side / glacis and the front plates
+  get different values; sky fill = gradient of the duel ProceduralSky colours at 0.42.
+- **In-game light (recommended, for the game/ task; not yet tried in Godot)**: DirectionalLight3D
+  `rotation_degrees` (-48, -75, 0), `light_energy` 1.6, shadows on (PSSM 2 splits), `light_angular_distance` 1.5;
+  ambient from the ProceduralSky (`ambient_light_sky_contribution` 1.0, energy 0.6) instead of a flat colour;
+  tonemap AgX, exposure 1.0 (Filmic, white 6, as fallback); SSAO on (radius 1.0, intensity 2.0, power 1.5, detail
+  0.5, horizon 0.06, sharpness 0.98, light_affect 0.15); no outline at default zoom (optional 1 px dark inverted-hull
+  pass at far zoom only). Light values go in `data/view/world.json` `light`, the Environment in
+  `game/duel/duel.tscn` / `game/boot/boot.tscn`. Table with today's values: [pz4g Lighting](../models/pz4g/README.md#lighting).
+  The critic found turret / hull and plate separation at the game camera depends on this light (B036).
 
 ## Reuse from hotf
 

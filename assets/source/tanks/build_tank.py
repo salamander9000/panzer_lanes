@@ -69,12 +69,34 @@ class Palette:
 		self.cols = self.size // self.sw
 		self.swatches = cfg["swatches"]
 		self.patterns = cfg["camo_patterns"]
+		self.edge = cfg.get("edge_wear")  # worn-paint twin of every swatch and camo slot (bevel faces)
+		if self.edge:
+			used = {sw["index"] for sw in self.swatches.values()}
+			off = self.edge["swatch_index_offset"]
+			clash = sorted(i + off for i in used if i + off in used or i + off >= self.cols * cfg["swatch_rows"])
+			if clash:
+				raise ValueError("edge_wear.swatch_index_offset puts edge swatches on used / missing cells %s" % clash)
+			sw_, sh_ = cfg["camo_slot_px"]
+			for pat in self.patterns.values():  # the worn twins must not overlap a camo slot in use
+				ax, ay = self.slot_origin(pat["slot"])
+				for q in self.patterns.values():
+					bx, by, bw, bh = self.edge_slot(q["slot"])
+					if ax < bx + bw and bx < ax + sw_ and ay < by + bh and by < ay + sh_:
+						raise ValueError("edge_wear twin of slot %d overlaps camo slot %d" % (q["slot"], pat["slot"]))
 
 	def srgb(self, name):
 		return np.array(self.swatches[name]["srgb"], dtype=np.float64) / 255.0
 
-	def swatch_uv(self, name):
+	def worn(self, c):
+		"""Edge-wear tone of colour(s) c (sRGB 0-1): lifted, then mixed towards the worn-paint colour."""
+		e = self.edge
+		t = np.array(e["toward_srgb"], dtype=np.float64) / 255.0
+		return np.clip(np.clip(c * e["lift"], 0.0, 1.0) * (1.0 - e["mix"]) + t * e["mix"], 0.0, 1.0)
+
+	def swatch_uv(self, name, edge=False):
 		i = self.swatches[name]["index"]
+		if edge and self.edge:
+			i += self.edge["swatch_index_offset"]
 		px = (i % self.cols) * self.sw + self.sw * 0.5
 		py = (i // self.cols) * self.sw + self.sw * 0.5
 		return (px / self.size, 1.0 - py / self.size)
@@ -85,10 +107,20 @@ class Palette:
 		per_row = self.size // w
 		return x0 + (slot % per_row) * w, y0 + (slot // per_row) * h
 
-	def camo_uv(self, pattern, a_m, b_m):
-		w, h = self.cfg["camo_slot_px"]
+	def edge_slot(self, slot):
+		"""Origin and size of the (smaller) worn twin of camo slot `slot`."""
+		w, h = self.edge["camo_slot_px"]
+		x0, y0 = self.edge["camo_origin_px"]
+		k = self.edge["camo_slots_per_row"]
+		return x0 + (slot % k) * w, y0 + (slot // k) * h, w, h
+
+	def camo_uv(self, pattern, a_m, b_m, edge=False):
 		wm, hm = self.cfg["camo_slot_m"]
-		x0, y0 = self.slot_origin(self.patterns[pattern]["slot"])
+		if edge and self.edge:
+			x0, y0, w, h = self.edge_slot(self.patterns[pattern]["slot"])
+		else:
+			w, h = self.cfg["camo_slot_px"]
+			x0, y0 = self.slot_origin(self.patterns[pattern]["slot"])
 		px = min(max((a_m + wm / 2) / wm * w, 2.0), w - 2.0) + x0
 		py = min(max((b_m + hm / 2) / hm * h, 2.0), h - 2.0) + y0
 		return (px / self.size, 1.0 - py / self.size)
@@ -101,10 +133,17 @@ class Palette:
 			i = sw["index"]
 			x, y = (i % self.cols) * self.sw, (i // self.cols) * self.sw
 			img[y:y + self.sw, x:x + self.sw] = self.srgb(name)
+			if self.edge:
+				j = i + self.edge["swatch_index_offset"]
+				x, y = (j % self.cols) * self.sw, (j // self.cols) * self.sw
+				img[y:y + self.sw, x:x + self.sw] = self.worn(self.srgb(name))
 		for pid, pat in self.patterns.items():
 			x0, y0 = self.slot_origin(pat["slot"])
 			w, h = self.cfg["camo_slot_px"]
 			img[y0:y0 + h, x0:x0 + w] = self._camo(pat, w, h)
+			if self.edge:
+				x0, y0, w, h = self.edge_slot(pat["slot"])
+				img[y0:y0 + h, x0:x0 + w] = self.worn(self._camo(pat, w, h))
 		return img
 
 	def _camo(self, pat, w, h):
@@ -243,6 +282,7 @@ class Node:
 		self.name = name
 		self.bm = bmesh.new()
 		self.uv = self.bm.loops.layers.uv.verify()
+		self.bm.faces.layers.int.new("edge")  # bevel-face tag (adding a layer later would invalidate face refs)
 		self.world = Vector(world)
 		self.origin = Vector(origin)
 		self.grime = grime
@@ -344,7 +384,32 @@ class Node:
 			return faces
 		res = bmesh.ops.bevel(self.bm, geom=list(edges), offset=w, offset_type="OFFSET", segments=segs,
 							  profile=0.5, affect="EDGES", clamp_overlap=True, material=-1)
+		lay = self.edge_layer()
+		for f in res.get("faces", []):  # tag bevel faces: finalize() gives the convex ones the worn-edge tone
+			f[lay] = 1
 		return [f for f in faces if f.is_valid] + list(res.get("faces", []))
+
+	def edge_layer(self):
+		"""Face int layer 'edge' (1 = bevel face). Copied by bmesh duplicate, so repeated / mirrored parts keep it."""
+		return self.bm.faces.layers.int["edge"]
+
+	def convex(self, pts, paint="base", dissolve_deg=0.5):
+		"""Convex hull of explicit points; coplanar triangles merged back into flat n-gon plates."""
+		vs = [self.bm.verts.new(Vector(p)) for p in pts]
+		res = bmesh.ops.convex_hull(self.bm, input=vs, use_existing_faces=False)
+		junk = [g for g in res["geom_interior"] + res["geom_unused"] if isinstance(g, bmesh.types.BMVert)]
+		if junk:
+			bmesh.ops.delete(self.bm, geom=junk, context="VERTS")
+		faces = [g for g in res["geom"] if isinstance(g, bmesh.types.BMFace) and g.is_valid]
+		edges = list({e for f in faces for e in f.edges})
+		verts = list({v for f in faces for v in f.verts})
+		bmesh.ops.dissolve_limit(self.bm, angle_limit=math.radians(dissolve_deg), use_dissolve_boundaries=False,
+									   verts=verts, edges=edges, delimit=set())
+		faces = list({f for v in verts if v.is_valid for f in v.link_faces})
+		for f in faces:
+			f.material_index = pid(paint)
+		bmesh.ops.recalc_face_normals(self.bm, faces=faces)
+		return faces
 
 
 # ----------------------------------------------------------------------------------------------- the builder
@@ -999,14 +1064,37 @@ class TankBuilder:
 		self.markings()
 
 
+def edge_faces(node, pal):
+	"""Bevel faces (tagged by Node.bevel) on convex edges: they get the palette's worn-paint twin (edge_wear in
+	palette.json) instead of the paint, a thin lighter line along every bevelled edge. Concave bevels (inside
+	corners) keep the paint. Every tank built with Node.bevel gets this; no spec key needed (paint.edge_wear: false
+	turns it off)."""
+	if not pal.edge:
+		return set()
+	lay = node.bm.faces.layers.int.get("edge")
+	if lay is None:
+		return set()
+	out = set()
+	lim = math.radians(5.0)
+	for f in node.bm.faces:
+		if not f[lay]:
+			continue
+		if any(e.is_manifold and not e.is_convex and e.calc_face_angle(0.0) > lim for e in f.edges):
+			continue
+		out.add(f)
+	return out
+
+
 def finalize(node, pal, paint_cfg, shading, mats):
 	bm = node.bm
 	bm.normal_update()
 	base = paint_cfg["base"]
 	camo = paint_cfg.get("camo")
+	worn = edge_faces(node, pal) if paint_cfg.get("edge_wear", True) else set()
 	if not node.explicit_uv:
 		for f in bm.faces:
 			name = PAINTS[f.material_index]
+			edge = f in worn
 			if name == "base" and camo:
 				n = f.normal
 				ax = max(range(3), key=lambda i: abs(n[i]))
@@ -1018,10 +1106,10 @@ def finalize(node, pal, paint_cfg, shading, mats):
 						a, b = p.x, p.z - 1.3
 					else:
 						a, b = p.y, p.x
-					loop[node.uv].uv = pal.camo_uv(camo, a + node.camo_shift, b)
+					loop[node.uv].uv = pal.camo_uv(camo, a + node.camo_shift, b, edge)
 			else:
 				sw = base if name in ("base", "base_plain") else name
-				uv = pal.swatch_uv(sw)
+				uv = pal.swatch_uv(sw, edge)
 				for loop in f.loops:
 					loop[node.uv].uv = uv
 	for f in bm.faces:

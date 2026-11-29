@@ -58,6 +58,12 @@ albedo (`vertex_color_use_as_albedo = true` in those materials; Godot's glTF imp
   `paint.camo` names a pattern get a box projection (side faces: length x height, front/rear: width x height,
   top: length x width) into that slot. Patterns are generated from a seed (`kind: bands`, or `kind: patches` with
   `scale`, `edge`, `strength`, `coverage`: slot 1 `ger_late_patches` and slot 2 `ger_late_turret`, used by pz4g).
+- Edge wear (`edge_wear`): every swatch has a lighter worn-paint twin at index + 32 (row 1 of the swatch grid) and
+  every camo slot a half-resolution twin (128 x 96 px) in the free slot-3 area (256, 256). Twin colour =
+  mix(paint x `lift`, `toward_srgb`, `mix`). `Node.bevel` tags the faces it creates (face int layer `edge`, kept by
+  `repeat` / `mirror` duplicates); `finalize` maps tagged faces on convex edges to the twin (concave bevels keep the
+  paint). Result: a thin lighter line along every bevelled edge, on every tank built with either builder, with no
+  spec key (`paint.edge_wear: false` turns it off). Only new cells were added, so older glbs keep their UVs.
 - Nations and teams differ by palette entries; a spec only names entries.
 
 ## Spec keys (`specs/<id>.json`)
@@ -112,7 +118,9 @@ Spec format (metres, Blender X right / Y forward / Z up, origin = hull centre on
   build, CHECK lines, WARN above 2 cm, `--strict` fails), `ring_x` (lateral ring offset), `trunnion_y`.
 - `hull`, `turret`: part lists. Types: `prism_x` (side profile `[[y, z]]` extruded from x0 to x1), `strip_x` (thin
   plate along a side polyline, e.g. fenders), `loft_y` (stations `[y, top z, chamfer z]` of a chamfered box section),
-  `loft_rings` (rings of explicit `[x, y, z]` vertices; one ring = a flat polygon), `box` (min / max), `obox` (centre,
+  `loft_rings` (rings of explicit `[x, y, z]` vertices; one ring = a flat polygon), `convex` (convex hull of explicit
+  `points`, coplanar triangles merged into flat plates; `mirror_points` + `mirror_x` add the mirror of one side:
+  plates meeting at their true corners, e.g. the turret shell; `Node.convex` in `build_tank.py`), `box` (min / max), `obox` (centre,
   size, rotation in degrees: boxes on sloped plates), `cyl`, `lathe` (profile `[[r, axial]]` along `dir`), `studs`
   (bolt heads as small pyramids). Any part: `paint` (palette swatch, `base` = hull paint / camo), `bevel`,
   `repeat {count, step}`, `mirror` (across x = 0).
@@ -120,7 +128,8 @@ Spec format (metres, Blender X right / Y forward / Z up, origin = hull centre on
 - `running_gear`: track (x range, thickness, link pitch, loop points, sag, link blocks `grouser`, guide `horn`,
   `faces` to keep), road wheels (centres, lathe profile, paints, holes, hub paint), bogies (box parts relative to the
   pair centre), return rollers, sprocket (teeth, rings, hub, holes), idler (rings, spokes).
-- `paint` (base, camo, markings: crosses and numbers with explicit frames), `node_camo` (other pattern per node),
+- `paint` (base, camo, markings: crosses and numbers with explicit frames), `node_camo` (other pattern per node;
+  `null` = plain base paint, used for the running gear),
   `turret_camo_shift`, `vertex_shade` (value multipliers along a node-local axis: readability from the game camera).
 
 Generalising this into the shared builder (or a per-tank module per tank) is open until David approves the look.

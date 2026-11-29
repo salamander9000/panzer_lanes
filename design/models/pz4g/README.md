@@ -1,15 +1,14 @@
 # pz4g
-- Date: 2026-11-29
+- Date: 2026-11-29 (polish 2026-11-30)
 - Made by: artist for tank-model-g
 - What: Pz IV Ausf. G late (L/48, no Schuerzen), reference-driven model built with the blueprint-plane method: `assets/models/tanks/pz4g.glb`
 - Source / licence: own work; references linked only, never committed
-- Status: pending David
+- Status: pending David (A4 changes done 2026-11-30: flat turret front, edge highlights, plate-separating light)
 
-**For David** (side-by-side sheets with the references, local only, not in git):
-`/data/art/work/panzer_lanes/pz4g/final/01_compare_reference.png` (look at this first),
-`/data/art/work/panzer_lanes/pz4g/final/02_compare_photos.png`, `/data/art/work/panzer_lanes/pz4g/final/03_blueprint_overlay.png`,
-`/data/art/work/panzer_lanes/pz4g/final/04_game_view_default.png`, `/data/art/work/panzer_lanes/pz4g/final/05_game_view_far.png`,
-`/data/art/work/panzer_lanes/pz4g/final/06_closeup_front34.png`, `/data/art/work/panzer_lanes/pz4g/final/07_closeup_rear34.png`.
+**For David** (polish, 2026-11-30; side-by-side sheets, local only, not in git):
+`/data/art/work/panzer_lanes/pz4g/polish/01_before_after.png` (look at this first: before vs after, 3/4 front / rear, game camera default and far),
+`/data/art/work/panzer_lanes/pz4g/polish/02_compare_reference.png`, `/data/art/work/panzer_lanes/pz4g/polish/03_game_views.png` (with the proposed in-game light).
+Previous sheets: `/data/art/work/panzer_lanes/pz4g/final/`.
 Model-only copies in this folder: see the list below.
 
 ## Look at these first (model only; the repo is public, so no third-party image is embedded)
@@ -19,9 +18,10 @@ Model-only copies in this folder: see the list below.
 2. `compare_photos.png`: the Kubinka '432' 3/4 front angle and the Latrun rear-left angle (photos linked below;
    side by side: `final/02_compare_photos.png`).
 3. `game_view_default.png`: follow-camera pitch 55 deg, fov 40, **103 m** so the hull is ~100 px long at 2560x1440
-   (98-113 px by heading; ADR 0016 moves the camera out), native-pixel crops, 3 headings, game ground.
+   (98-113 px by heading; ADR 0016 moves the camera out), native-pixel crops, 3 headings, game ground, the
+   recommended in-game light (see Lighting).
 4. `game_view_far.png`: 200 m across at 2560x1440 (155 m), hull 66-75 px.
-5. `closeup_front34.png`, `closeup_rear34.png`.
+5. `closeup_front34.png`, `closeup_rear34.png` (approval light, see Lighting).
 6. `blueprint_overlay.png`: orthographic side / top / front / rear with the measured dimension lines (the version over
    the blueprint is `final/03_blueprint_overlay.png`).
 
@@ -90,7 +90,8 @@ above ground. Reading accuracy about ±3 cm; "est." = not drawn directly, inferr
 | Turret base (hull roof) / roof front / roof rear | h 1.74 / 2.24 / 2.36 (turret 0.62 high at the rear) |
 | Mantlet face / turret front plate | x +0.90 / +0.82 (1.01 / 0.93 ahead of the ring) |
 | Turret rear plate / bin rear | x -0.93 / -1.79 (0.82 / 1.68 behind the ring) |
-| Turret width base / roof | 2.02 / 1.46 as built (front view); side slope 25 deg |
+| Turret width base / roof | 2.02 / 1.45-1.55 as built (front view: roof 1.47); side plates 25 deg |
+| Turret front plate | flat, 10 deg; a hexagon in the front view: 1.20 wide at the base (h 1.74), widest 1.78 at h 2.00, 1.55 at the roof edge (h 2.24). Triangular cheek plates fill its lower corners back to the side plates at x +0.35 (0.45 ahead of the ring). Gunner's visor left of the mantlet, small round port right (polish, 2026-11-30; blueprint front / top view, Kubinka photos) |
 | Mantlet (external box) | 0.79 wide x 0.41-0.47 high, h 1.83-2.24, ~0.22 deep |
 | Cupola | centre x -0.75 on the **turret centreline** (bulges through the rear plate), Ø 0.75, top h 2.62-2.65 |
 | Stowage bin | x -0.91 to -1.79 (0.88), h 1.76-2.28 (0.52), ~1.1 wide est. |
@@ -164,27 +165,66 @@ WheelsR under Hull mat res://assets/textures/tanks/tank_palette.tres
 
 ## Triangles
 
-| Node | Round 1 | Round 2 | Round 3 | Final |
-|---|---|---|---|---|
-| Hull | 2,228 | 2,346 | 2,186 | 2,182 |
-| Turret | 1,094 | 1,130 | 1,202 | 1,110 |
-| Gun | 476 | 684 | 524 | 524 |
-| TrackL / TrackR | 1,556 each | 2,178 each | 1,614 each | 1,614 each |
-| WheelsL / WheelsR | 3,912 each | 6,008 each | 2,400 each | 2,400 each |
-| **Total** | **14,734** | **20,532** | **11,940** | **11,844** |
+| Node | Round 1 | Round 2 | Round 3 | Final | Polish |
+|---|---|---|---|---|---|
+| Hull | 2,228 | 2,346 | 2,186 | 2,182 | 2,182 |
+| Turret | 1,094 | 1,130 | 1,202 | 1,110 | 1,166 |
+| Gun | 476 | 684 | 524 | 524 | 684 |
+| TrackL / TrackR | 1,556 each | 2,178 each | 1,614 each | 1,614 each | 1,614 each |
+| WheelsL / WheelsR | 3,912 each | 6,008 each | 2,400 each | 2,400 each | 2,400 each |
+| **Total** | **14,734** | **20,532** | **11,940** | **11,844** | **12,060** |
+
+Polish: turret +56 (convex-hull shell with the flat front plate and cheeks, loader's port), gun +160 (16 sides
+instead of 12: the muzzle brake no longer reads square close up).
 
 Above the <= 10k aim: the remaining cuts (10-sided road wheels, fewer link blocks) show in close-ups. The trims kept the
 Pz IV look: no hidden tyre halves, ring inner walls, swing arms, hull-side track faces; flat quads for holes.
 
 ## Paint and readability
 
-`ger_late_patches` (palette slot 1: medium hard-edged three-tone, moderate contrast) on the hull and running gear;
+`ger_late_patches` (palette slot 1: medium hard-edged three-tone, moderate contrast) on the hull;
 `ger_late_turret` (slot 2: smaller, softer patches) on the turret and gun, offset 1.9 m so its patches don't continue
-the hull's. Vertex-colour value contrast: dark band round the turret base (x0.45 at the ring), darker mantlet face and
-gun (x0.72), hull roof and deck x0.80 against a full-value turret roof; a dark disc on the roof round the ring
-(r 1.16 m) is the ring gap from above. Chosen from a 5-variant test strip (round 4); at ~100 px the turret reads as a
-lighter shape with a dark rim on every heading. Balkenkreuz on the hull sides and rear plate, "814" on the bin sides
-and rear (the left turret side carries the vision port).
+the hull's. Vertex-colour value contrast: dark band round the turret base (x0.36 at the ring up to 0.20 m, polish:
+was x0.45 / 0.16 m), darker mantlet face and gun (x0.72), hull roof and deck x0.80 against a full-value turret roof; a
+dark disc on the roof round the ring (r 1.16 m) is the ring gap from above. Balkenkreuz on the hull sides and rear
+plate, "814" on the bin sides and rear (the left turret side carries the vision port).
+
+- **Edge highlights** (polish, generic in `build_tank.py`, see `assets/source/tanks/README.md` "Palette"): every
+  face a bevel creates on a convex edge takes the palette's worn-paint twin of its paint (`edge_wear` in
+  `palette.json`: paint x1.12 mixed 34 % towards a pale worn tone (222, 214, 190); camo keeps its pattern, just
+  lighter). Close up it is a clean light line on every plate edge (2-4 cm wide, the bevel width); from the game
+  camera it is a sub-pixel lift that brightens the turret roof outline and the hull roof edges a little. No spec key:
+  every tank from either builder gets it.
+- **Running gear in fixed colours** (`node_camo` `WheelsL` / `WheelsR`: null): road wheel discs, bogies, rollers,
+  sprocket and idler in plain dunkelgelb, rubber tyres dark grey (`rubber`), dark hub caps (`steel_dark`); no more
+  random camo patches on the wheels.
+- **Antenna** 1.4 m (was 2 m), radius 7 -> 3.5 mm tapered, `steel_dark`: a faint short tick at the game camera.
+
+## Lighting
+
+**Approval renders** (`render_views.py` `APPROVAL`, `world_light("approval", key_azimuth(eye))`): Cycles, AgX; key
+sun 3.6 W/m2, 2 deg disc, 40 deg high, azimuth 22 deg from the camera turned away from the tank end the camera sees
+(so on a 3/4 front view the long side and the roof take the light and the driver / turret front plates sit a step
+darker; the glacis is lit like the roof); sky fill = vertical gradient of the duel ProceduralSky colours at 0.42;
+contact shadow and corner occlusion come from Cycles itself.
+
+**Recommended in-game light** (Godot 4.7 Forward+; approximated in Blender by `render_views.py` `INGAME`,
+`--light ingame`; the game views in this folder use it; not yet tried in Godot):
+
+| Setting | Value | Now (`data/view/world.json`, `duel.tscn`) |
+|---|---|---|
+| DirectionalLight3D `rotation_degrees` | (-48, -75, 0): sun from the west-south-west, 48 deg high; shadows fall east-north-east, the turret's shadow lands on the deck beside it | (-52, -35, 0): from behind the camera, flat front light |
+| `light_energy`, `shadow_enabled` | 1.6, on (PSSM 2 splits, `shadow_blur` 1.0) | 1.15 |
+| `light_angular_distance` | 1.5 (slightly soft shadow edges) | 0 |
+| Environment ambient | `ambient_light_source` = Sky, `ambient_light_sky_contribution` 1.0, `ambient_light_energy` 0.6 (the existing ProceduralSkyMaterial: lighter from above, ground colour from below, so roofs and sides differ even in shade) | Color (0.6, 0.65, 0.7) x 0.7: the same value on every face |
+| Tonemap | `tonemap_mode` AgX, `tonemap_exposure` 1.0 (Filmic with `tonemap_white` 6 as the fallback) | Linear: the dunkelgelb roof clips |
+| SSAO | on: `ssao_radius` 1.0, `ssao_intensity` 2.0, `ssao_power` 1.5, `ssao_detail` 0.5, `ssao_horizon` 0.06, `ssao_sharpness` 0.98, `ssao_light_affect` 0.15 | off |
+| Outline | none needed at default zoom; if the far view still merges tanks with the ground, a 1 px dark (0.08) inverted-hull `next_pass` on the hull and turret, far zoom only | none |
+
+Blender equivalents: sun strength = pi x Godot energy (Godot's lights drop the 1/pi of a Lambert diffuse), world
+strength = Godot ambient energy with the sky colours as the background. SSAO is approximated by Cycles' occlusion, so
+check the corner darkness in Godot. The light values belong in `data/view/world.json` (`light`) and the Environment
+in `game/duel/duel.tscn` / `game/boot/boot.tscn` (coder's work).
 
 ## Known gaps
 
@@ -192,10 +232,15 @@ and rear (the left turret side carries the vision port).
   texture is still the generic 32 px one.
 - Not modelled: spare road wheels on the left superstructure side (drawn on the sheet), Notek light, Zimmerit, tools
   detail; bolts are small pyramids that only read close up.
-- Camo is box-projected: small seams where a bevel switches between side and top projection; wheel faces carry patches.
+- Camo is box-projected: small seams where a bevel switches between side and top projection (the edge-wear twin uses
+  the same projection, so the light edge lines follow the patches).
+- Edge highlights only exist where the spec asks for a bevel: lathes (cupola, wheels, barrel, muzzle brake) and
+  unbevelled small parts have none; at the game camera the line is sub-pixel, the plane lighting does most of the work.
 - Turret side vision port on the gunner's side only (late-G practice; the Kubinka photo shows the other side).
-- At 200 m the turret separates only weakly; gun, bin and the rim carry the read.
-- 11.8k triangles (above 10k).
+- At 200 m the turret separates mainly through light and shadow (the recommended in-game light) and the dark ring
+  band; under the current flat game light it stays weak.
+- 12.1k triangles (above the 10k aim).
+- The recommended in-game light is a Blender approximation; it needs a Godot check once the coder applies it.
 
 ## Rebuild
 
@@ -207,7 +252,8 @@ godot --headless --path . --import
 
 The build rewrites the shared `assets/textures/tanks/palette.png` / `track.png` from `palette.json` (deterministic).
 Review renders and sheets: scripts in `/data/art/work/panzer_lanes/pz4g/tools/` (`round2_renders.py`, `render_ortho.py`,
-`overlay.py`, `sheets_r4.py`, `check_glb.gd`; work dir, not in git).
+`overlay.py`, `sheets_r4.py`, `check_glb.gd`) and, for the polish, `/data/art/work/panzer_lanes/pz4g/polish/tools/`
+(`edit_spec.py`, `renders.py`, `sheets_polish.py`, `bp_overlay.py`); work dir, not in git.
 
 ## Lessons from pz4h
 
@@ -250,3 +296,15 @@ Review renders and sheets: scripts in `/data/art/work/panzer_lanes/pz4g/tools/` 
   (3) road wheels pick up random camo colours (fixed tyre / hub colours wanted); (4) muzzle brake faceting reads
   square close up; (5) antenna a stray line in the game views. Not fixed (one fix round per task); filed in
   [BUGS](../../BUGS.md) B036-B038 (turret box offset: B018, fixed).
+- **Polish** (pz4g-polish, 2026-11-30, after David's A4 changes): flat 10 deg turret front plate with 25 deg sloped
+  sides and small corner cheeks (blueprint front / top view, `kubinka_mike02.jpg`); generic edge highlights in
+  `build_tank.py` (bevel faces on convex edges map to lighter palette twins, `palette.json` `edge_wear`); approval
+  light and a proposed in-game light ([Lighting](#lighting)); stronger turret base band; fixed running-gear colours
+  (no camo), 1.4 m thinner antenna, 16-sided barrel and brake. 12,060 triangles.
+- **Polish critic** (fresh session, on `polish/`): turret front **yes** (flat plate, sloped sides, matches the Kubinka
+  front photo); edge lines clean close up but ~1 px at the game camera, where the **lighting** makes the plates read:
+  clear with the proposed light, weak with the current game light; turret separation good at default zoom with the
+  proposed light, acceptable far; with the current light still blends far out. No regressions (wheels better).
+  Remaining: (1) adopt the in-game light (game/ task, B036); (2) camo busy at the far zoom; (3) mantlet a thin, nearly
+  flush strip (raise it 3-4 cm, wider); (4) turret corner cheeks read as triangles at 3/4; (5) edge lines invisible at
+  game zoom (brighten turret top edges only, if David wants them in game). (2)-(5) filed as B039.

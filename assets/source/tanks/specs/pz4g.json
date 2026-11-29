@@ -146,15 +146,17 @@
  "turret_camo_shift": 1.9,
  "node_camo": {
   "Turret": "ger_late_turret",
-  "Gun": "ger_late_turret"
+  "Gun": "ger_late_turret",
+  "WheelsL": null,
+  "WheelsR": null
  },
  "vertex_shade": [
   {
    "_doc": "dark band at the turret base all round (local z above the ring), lighter roof",
    "node": "Turret",
    "z0": 0.0,
-   "z1": 0.16,
-   "k0": 0.45,
+   "z1": 0.2,
+   "k0": 0.36,
    "k1": 1.0
   },
   {
@@ -1123,10 +1125,10 @@
    "p1": [
     1.06,
     -0.82,
-    3.86
+    3.26
    ],
-   "r": 0.012,
-   "r1": 0.006,
+   "r": 0.007,
+   "r1": 0.0035,
    "segs": 4,
    "paint": "steel_dark"
   },
@@ -1709,96 +1711,58 @@
  "turret": [
   {
    "name": "shell",
-   "type": "loft_rings",
-   "rings": [
+   "type": "convex",
+   "_doc": "flat 10 deg front plate (hexagon: full roof width at the top, widest at the cheek apex z 2.00, lower corners cut by triangular cheek plates), 25 deg side plates, 12 deg rear plate; points for the right side, mirrored about the turret centreline",
+   "mirror_points": true,
+   "mirror_x": -0.0665,
+   "points": [
     [
-     [
-      0.4835,
-      0.8,
-      1.74
-     ],
-     [
-      0.9435,
-      0.35,
-      1.74
-     ],
-     [
-      0.9435,
-      -0.62,
-      1.74
-     ],
-     [
-      0.6535,
-      -0.93,
-      1.74
-     ],
-     [
-      -0.7865,
-      -0.93,
-      1.74
-     ],
-     [
-      -1.0765,
-      -0.62,
-      1.74
-     ],
-     [
-      -1.0765,
-      0.35,
-      1.74
-     ],
-     [
-      -0.6165,
-      0.8,
-      1.74
-     ]
+     0.5335,
+     0.8,
+     1.74
     ],
     [
-     [
-      0.4335,
-      0.71,
-      2.24
-     ],
-     [
-      0.6635,
-      0.42,
-      2.2791
-     ],
-     [
-      0.6635,
-      -0.55,
-      2.3478
-     ],
-     [
-      0.4935,
-      -0.8,
-      2.34
-     ],
-     [
-      -0.6265,
-      -0.8,
-      2.34
-     ],
-     [
-      -0.7965,
-      -0.55,
-      2.3478
-     ],
-     [
-      -0.7965,
-      0.42,
-      2.2791
-     ],
-     [
-      -0.5665,
-      0.71,
-      2.24
-     ]
+     0.9435,
+     0.45,
+     1.74
+    ],
+    [
+     0.9435,
+     -0.62,
+     1.74
+    ],
+    [
+     0.6535,
+     -0.93,
+     1.74
+    ],
+    [
+     0.8223,
+     0.7542,
+     2.0
+    ],
+    [
+     0.7103,
+     0.7118,
+     2.24
+    ],
+    [
+     0.6922,
+     0.42,
+     2.279
+    ],
+    [
+     0.66,
+     -0.55,
+     2.348
+    ],
+    [
+     0.4935,
+     -0.8,
+     2.34
     ]
    ],
-   "cap0": true,
-   "cap1": true,
-   "bevel": 0.022
+   "bevel": 0.025
   },
   {
    "name": "mantlet_block",
@@ -1917,6 +1881,39 @@
     0
    ],
    "paint": "glass"
+  },
+  {
+   "name": "loader_port",
+   "type": "cyl",
+   "p0": [
+    0.5,
+    0.738,
+    2.08
+   ],
+   "p1": [
+    0.5,
+    0.7597,
+    2.0838
+   ],
+   "r": 0.05,
+   "segs": 8
+  },
+  {
+   "name": "loader_port_hole",
+   "type": "cyl",
+   "p0": [
+    0.5,
+    0.7597,
+    2.0838
+   ],
+   "p1": [
+    0.5,
+    0.7637,
+    2.0845
+   ],
+   "r": 0.022,
+   "segs": 6,
+   "paint": "grille"
   },
   {
    "name": "bin_latch",
@@ -2638,7 +2635,7 @@
   }
  ],
  "gun": {
-  "segs": 12,
+  "segs": 16,
   "_doc": "tube radii +15 % over the real ones for readability at the game camera (critic round 1)",
   "profile": [
    [

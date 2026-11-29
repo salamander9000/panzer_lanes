@@ -5,8 +5,10 @@
         [--device CPU|CUDA] [--samples 48] [--tag main] [--data data/tanks/germany/pz4h.json]
 
 game view = the follow camera from data/view/camera.json (pitch, distance, vertical fov, focus height) at 1920x1080,
-cropped around the tank at native pixel scale (prints the tank's on-screen length in px). Light and ground colours
-follow data/view/world.json (duel greybox). Output PNGs are written as <out>/<tag>_<view>.png.
+cropped around the tank at native pixel scale (prints the tank's on-screen length in px). Game views use the
+recommended in-game light (INGAME below; --light game = the current data/view/world.json light), close-ups the
+approval light (key sun turned away from the visible tank end so front, glacis, side and roof planes separate, sky
+fill, Cycles occlusion). Ground colours follow data/view/world.json. Output PNGs: <out>/<tag>_<view>.png.
 """
 import argparse
 import json
@@ -43,6 +45,8 @@ def args_():
 	p.add_argument("--data", default=None)
 	p.add_argument("--yaw", type=float, default=-35.0, help="hull heading for the game view, deg (+ = turn left)")
 	p.add_argument("--turret", type=float, default=15.0)
+	p.add_argument("--light", default="ingame", choices=["ingame", "game"],
+				   help="game views: recommended in-game light (INGAME) or the current data/view/world.json light")
 	return p.parse_args(argv)
 
 
@@ -109,11 +113,85 @@ def import_tank():
 	return obs
 
 
-def world_light(kind="game"):
+# Recommended in-game light (Godot 4.7 Forward+), see design/models/pz4g/README.md "Lighting". Godot DirectionalLight3D
+# rotation_degrees (pitch, yaw, 0) and light_energy; ambient from the ProceduralSkyMaterial of game/duel/duel.tscn.
+# Blender equivalents: sun strength = pi * Godot energy (Godot drops the 1/pi of a Lambert diffuse), world strength =
+# Godot ambient energy with the sky colours as the background (Cycles gives the sky occlusion SSAO approximates).
+INGAME = {"sun_pitch_deg": -48.0, "sun_yaw_deg": -75.0, "sun_energy": 1.6, "sun_angle_deg": 1.5, "ambient_energy": 0.6,
+		  "sky_top": (0.35, 0.5, 0.7), "sky_horizon": (0.7, 0.75, 0.8), "ground_bottom": (0.35, 0.4, 0.3)}
+# Approval renders: key sun given relative to the camera (azimuth offset towards the tank's front for 3/4 front views),
+# sky fill, AO from Cycles' own occlusion.
+APPROVAL = {"elev_deg": 40.0, "energy": 3.6, "angle_deg": 2.0, "sky_strength": 0.42}
+
+
+def godot_sun_dir(pitch_deg, yaw_deg):
+	"""Direction the light travels, Blender axes, for a Godot light at rotation_degrees (pitch, yaw, 0)."""
+	p, y = math.radians(pitch_deg), math.radians(yaw_deg)
+	g = Euler((p, y, 0), "ZXY").to_matrix() @ Vector((0, 0, -1))
+	return Vector((g.x, -g.z, g.y))
+
+
+def sky_gradient(w, top, horizon, bottom, strength):
+	"""Vertical sky gradient like Godot's ProceduralSkyMaterial (colours sRGB): bottom below the horizon."""
+	nt = w.node_tree
+	bg = next(n for n in nt.nodes if n.type == "BACKGROUND")
+	tc = nt.nodes.new("ShaderNodeTexCoord")
+	sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+	nt.links.new(tc.outputs["Generated"], sep.inputs[0])
+	ramp = nt.nodes.new("ShaderNodeValToRGB")
+	mr = nt.nodes.new("ShaderNodeMapRange")
+	mr.inputs["From Min"].default_value = -1.0
+	mr.inputs["From Max"].default_value = 1.0
+	nt.links.new(sep.outputs["Z"], mr.inputs["Value"])
+	nt.links.new(mr.outputs["Result"], ramp.inputs["Fac"])
+	el = ramp.color_ramp.elements
+	el[0].position, el[0].color = 0.40, srgb_to_lin(bottom) + [1]
+	el[1].position, el[1].color = 1.0, srgb_to_lin(top) + [1]
+	e = el.new(0.5)
+	e.color = srgb_to_lin(horizon) + [1]
+	nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
+	bg.inputs["Strength"].default_value = strength
+
+
+def add_sun(d, energy, angle_deg):
+	sun_data = bpy.data.lights.new("sun", "SUN")
+	sun_data.energy = energy
+	sun_data.angle = math.radians(angle_deg)
+	sun = bpy.data.objects.new("sun", sun_data)
+	S.collection.objects.link(sun)
+	sun.rotation_euler = Vector(d).to_track_quat("-Z", "Y").to_euler()
+	return sun
+
+
+def key_azimuth(eye, rear=False, off=22.0):
+	"""Approval key: `off` degrees from the camera azimuth, turned away from the tank end the camera sees (front or
+	rear), so the long side and the roof take the light and the front / rear plates sit a step darker."""
+	eye_az = math.degrees(math.atan2(eye[1], eye[0])) % 360
+	d = ((270.0 if rear else 90.0) - eye_az + 540) % 360 - 180
+	return eye_az - math.copysign(off, d)
+
+
+def world_light(kind="game", key_azimuth_deg=None):
+	"""kind: game (current data/view/world.json light), ingame (recommended in-game light, INGAME), approval (key sun
+	from key_azimuth_deg (direction towards the sun, deg CCW from +X, Blender) at APPROVAL elevation, sky fill),
+	studio (flat grey)."""
 	w = bpy.data.worlds.new("w") if not S.world else S.world
 	S.world = w
 	w.use_nodes = True
+	for n in list(w.node_tree.nodes):
+		if n.type not in ("BACKGROUND", "OUTPUT_WORLD"):
+			w.node_tree.nodes.remove(n)
 	bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND")
+	if kind == "ingame":
+		g = INGAME
+		sky_gradient(w, g["sky_top"], g["sky_horizon"], g["ground_bottom"], g["ambient_energy"])
+		return add_sun(godot_sun_dir(g["sun_pitch_deg"], g["sun_yaw_deg"]), math.pi * g["sun_energy"], g["sun_angle_deg"])
+	if kind == "approval":
+		a = APPROVAL
+		sky_gradient(w, INGAME["sky_top"], INGAME["sky_horizon"], INGAME["ground_bottom"], a["sky_strength"])
+		az, el = math.radians(key_azimuth_deg if key_azimuth_deg is not None else 120.0), math.radians(a["elev_deg"])
+		to_sun = Vector((math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)))
+		return add_sun(-to_sun, a["energy"], a["angle_deg"])
 	if kind == "studio":
 		bg.inputs["Color"].default_value = (0.9, 0.9, 0.9, 1)
 		bg.inputs["Strength"].default_value = 1.0
@@ -222,7 +300,7 @@ def tank_px(cam, obs, w, h):
 
 def game_cam(cam):
 	c = json.load(open(rp("data/view/camera.json")))["follow"]
-	pitch, dist = math.radians(c["pitch_deg"]), c["distance_m"]
+	pitch, dist = math.radians(c["pitch_deg"]), c.get("distance_m", 103.0)  # zoom rects since ADR 0016: 103 m = hull ~100 px at 1440p
 	focus = Vector((0, 0, c["focus_height_m"]))
 	eye = focus + Vector((0, -math.cos(pitch), math.sin(pitch))) * dist
 	look_at(cam, eye, focus)
@@ -280,7 +358,7 @@ def main():
 	out = lambda v: os.path.join(A.out, "%s_%s.png" % (A.tag, v))
 
 	if "game" in views or "gametile" in views:
-		world_light("game")
+		world_light(A.light)
 		gnd = ground()
 		cam = camera()
 		game_cam(cam)
@@ -302,20 +380,27 @@ def main():
 			bpy.data.objects.remove(o)
 
 	if "front34" in views or "rear34" in views or "shade" in views:
-		world_light("game")
 		gnd = ground()
 		cam = camera()
 		cam.data.lens = 50
 		pose(obs, 0, 0, 0)
+
+		def key(eye, rear=False):
+			for o in [o for o in bpy.data.objects if o.type == "LIGHT"]:
+				bpy.data.objects.remove(o)
+			world_light("approval", key_azimuth(eye, rear))
 		if "front34" in views:
+			key((-11.0, 13.0), False)
 			pose(obs, 0, -12, 4)
 			look_at(cam, Vector((-11.0, 13.0, 6.5)), Vector((0, 0.6, 1.1)))
 			render(out("front34"), 1200, 800)
 		if "rear34" in views:
+			key((10.0, -13.0), True)
 			pose(obs, 0, 20, 0)
 			look_at(cam, Vector((10.0, -13.0, 6.8)), Vector((0, -0.4, 1.1)))
 			render(out("rear34"), 1200, 800)
 		if "shade" in views:
+			key((-6.5, 7.6), False)
 			pose(obs, 0, -12, 4)
 			look_at(cam, Vector((-6.5, 7.6, 4.0)), Vector((0, 0.9, 1.3)))
 			render(out("shade"), 640, 420)
@@ -324,7 +409,7 @@ def main():
 			bpy.data.objects.remove(o)
 
 	if "poses" in views:
-		world_light("game")
+		world_light("approval", 160.0)
 		gnd = ground()
 		cam = camera()
 		cam.data.lens = 50

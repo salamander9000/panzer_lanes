@@ -71,7 +71,7 @@ Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance
 
 | # | Item | State |
 |---|------|-------|
-| 4.1 | Tank builder (spec -> glb) and the first 2 finished tanks; David approves the quality bar | doing (Pz IV H rejected by David; Pz IV G reference-driven model `pz4g` pending David, A4, [ADR 0017](decisions/0017-reference-driven-tank-models.md); generalise the builder for M4 / Tiger after approval) |
+| 4.1 | Tank builder (spec -> glb) and the first 2 finished tanks; David approves the quality bar | doing (Pz IV H rejected by David; Pz IV G reference-driven model `pz4g`: A4 changes done 2026-11-30 (flat turret front, edge highlights, light recipe), pending David's final look, [ADR 0017](decisions/0017-reference-driven-tank-models.md); generalise the builder for M4 / Tiger after approval) |
 | 4.2 | All tanks, wave vehicles, planes from the builder | todo |
 | 4.3 | Terrain, houses, walls, hedges, trees in the same style; source or reuse credited CC0 Poly Haven textures from hotf as needed | todo |
 | 4.4 | Effects, lighting, grading, sound pass using the greybox set as a starting point | todo |
