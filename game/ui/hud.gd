@@ -98,10 +98,9 @@ func on_step(events: Array[SimEvent]) -> void:
 				var shell_dir: Variant = _shell_dirs.get(int(e.data["shell"]))
 				_shell_dirs.erase(int(e.data["shell"]))
 				var owner_id := int(e.data["owner"])
-				if int(e.data["target"]) == _own_id and shell_dir != null and not _sight.was_drawn(_match.state.tanks[owner_id]) \
+				if int(e.data["target"]) == _own_id and shell_dir != null and not _sight.was_seen(owner_id) \
 						and _match.state.tanks[owner_id].team != _match.state.tanks[_own_id].team:
-					# hit by an enemy shooter we do not draw (out of sight, or outside the shared world rectangle; never an
-					# ally): show where the shell came from (its flight reversed)
+					# hit by an enemy shooter we do not see (never by an ally): show where the shell came from (its flight reversed)
 					_hit_dirs.append({"dir": -(shell_dir as Vector2), "ttl": float((_cfg["hit_direction"] as Dictionary)["duration_s"])})
 				if not _sight.hit_shown(_match.state, target, owner_id):
 					continue
@@ -347,17 +346,25 @@ func _draw_reticle(own: TankState) -> void:
 		draw_arc(mouse, rad, -PI * 0.5, -PI * 0.5 + TAU * frac, 48, ViewUtil.color(rr["loading_color"]), width, true)
 
 
-## Ids of the enemy tanks that get a name and HP bar: the living enemies the team sees and that are inside the shared world
-## rectangle (ADR 0016, B031); the ones outside it are edge arrows only.
+## Ids of the enemy tanks that get a name and HP bar: the living enemies the team sees and that are on screen (ADR 0016,
+## B066: the ones off screen are edge arrows only).
 func enemy_bar_ids() -> Array[int]:
 	var out: Array[int] = []
 	if _match == null or _sight == null:
 		return out
 	for id in _sight.seen:
 		var t := _match.state.tanks[id]
-		if t.alive and _sight.in_view(t.pos):
+		if t.alive and _on_screen(t):
 			out.append(id)
 	return out
+
+
+## True when the ground point under tank [param t] projects inside the viewport.
+func _on_screen(t: TankState) -> bool:
+	if _cam == null:
+		return true
+	var s := _cam.screen_of(ViewUtil.v3(_tank_ground(t.id), 0.0))
+	return s != Vector2.INF and Rect2(Vector2.ZERO, _view_size()).has_point(s)
 
 
 func _draw_enemy_bars(own: TankState) -> void:
@@ -450,7 +457,7 @@ func tank_markers() -> Array[Dictionary]:
 		if not t.alive:
 			continue
 		var enemy := t.team != own.team
-		if enemy and not (_sight.seen.has(t.id) and _sight.in_view(t.pos)):
+		if enemy and not (_sight.seen.has(t.id) and _on_screen(t)):
 			continue
 		var ground := _tank_ground(t.id)
 		var hull_px := _cam.px_per_m(ground) * t.def.hull_length_m
@@ -479,11 +486,10 @@ func _draw_tank_markers() -> void:
 		draw_rect(rect, m["color"])
 
 
-## Edge arrows for the enemies the team sees that are outside the shared world rectangle (B031): `[{id, pos, dir, dist,
-## flash}]`. `pos` is where the line from the rectangle's centre to the enemy leaves the rectangle
-## ([method CameraMath.rect_border_point]) projected to the screen and kept inside the inset screen edge (`margin_px`), `dir`
-## the unit screen direction to the enemy, `dist` metres from the own tank, `flash` true while a shot of that enemy is
-## flashing. Without a rectangle (third-person camera) the enemies outside the viewport get them, at the screen edge.
+## Edge arrows for enemies the team sees whose screen position is outside the viewport (ADR 0016, B066: every enemy in sight
+## that is on screen is drawn instead): `[{id, pos, dir, dist, flash}]` (`pos` on the inset screen edge, `dir` the unit screen
+## direction from the screen centre to the enemy, `dist` metres from the own tank, `flash` true while a shot of that enemy
+## is flashing).
 func edge_arrows() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if _match == null or _cam == null:
@@ -493,32 +499,17 @@ func edge_arrows() -> Array[Dictionary]:
 	var own := _match.state.tanks[_own_id]
 	var centre := vp * 0.5
 	var half := centre - Vector2(margin, margin)
-	var rect := _sight.view_rect()
 	for id in _sight.seen:
 		var t := _match.state.tanks[id]
-		if not t.alive or (not rect.is_empty() and not _sight.outside_view(t)):
+		if not t.alive:
 			continue
 		var s := _cam.screen_of(ViewUtil.v3(_tank_ground(id), 0.0))
-		if s == Vector2.INF:
+		if s == Vector2.INF or Rect2(Vector2.ZERO, vp).has_point(s):
 			continue
-		var pos: Vector2
-		var dir: Vector2
-		if rect.is_empty():
-			if Rect2(Vector2.ZERO, vp).has_point(s):
-				continue
-			var v := s - centre
-			var k := minf(half.x / maxf(absf(v.x), 1.0e-6), half.y / maxf(absf(v.y), 1.0e-6))
-			pos = centre + v * k
-			dir = v.normalized()
-		else:
-			var border := CameraMath.rect_border_point(rect[0], rect[1], _tank_ground(id))
-			var sb := _cam.screen_of(ViewUtil.v3(border, 0.0))
-			var sf := _cam.screen_of(ViewUtil.v3(rect[0], 0.0))
-			if sb == Vector2.INF or sf == Vector2.INF:
-				continue
-			dir = (s - sf).normalized() if s.distance_to(sf) > 1.0e-3 else (sb - sf).normalized()
-			pos = Vector2(clampf(sb.x, margin, vp.x - margin), clampf(sb.y, margin, vp.y - margin))
-		out.append({"id": id, "pos": pos, "dir": dir, "dist": own.pos.distance_to(t.pos), "flash": _edge_flash.has(id)})
+		var v := s - centre
+		var k := minf(half.x / maxf(absf(v.x), 1.0e-6), half.y / maxf(absf(v.y), 1.0e-6))
+		out.append({"id": id, "pos": centre + v * k, "dir": v.normalized(),
+			"dist": own.pos.distance_to(t.pos), "flash": _edge_flash.has(id)})
 	return out
 
 

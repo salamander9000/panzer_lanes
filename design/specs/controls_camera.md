@@ -37,8 +37,9 @@ sight range, never the screen size.
   Far out, tanks keep a minimum on-screen size with team-coloured markers, and tracers and hit markers stay
   visible. Look-ahead shrinks as you zoom out.
 - Sight: a subtle ring on the ground at the sight range around the own tank, so "out of sight" is visible.
-- Off-screen: enemies in sight but outside the **shared world rectangle** (not the screen edge) are drawn as an edge
-  arrow only; hits from a shooter you do not draw show a direction indicator.
+- Off-screen: every enemy in sight that is **on screen** is drawn; enemies in sight whose screen position is outside the
+  viewport get an edge arrow only ([ADR 0016](../decisions/0016-fair-view-vision-range.md), 2026-11-30 amendment, B066);
+  hits from a shooter you do not see show a direction indicator.
 - Look-ahead: camera target = tank + `lookahead * (cursor - tank)` clamped (e.g. 0.25 of the way, max 25 m); RMB raises it.
 - Smoothing: critically damped follow, no lag that makes aiming feel late.
 - Zoom never changes sight; the zoom limits are the same for everyone (world rectangle sizes in data). No free camera in play (a debug free camera is fine).
@@ -106,6 +107,14 @@ block: <fire_block> | target: <id>` (or "bot: none (still target)", red errors l
 "bot aim" at the bot's `aim_point` on the ground; sizes / colours in `hud.json bot_debug`. Tests in
 `tests/unit/test_duel_game.gd` (opponent -> controller type, restart / opponent change recreate the bot, overlay
 toggle, BotController deterministic, bad level does not crash).
+**Hit-box overlay** (F4, `toggle_hitboxes`, off by default; CLI `--hitboxes`; B067): `game/view/hitbox_overlay.gd`
+draws, over every drawn tank (never a hidden enemy), the sim's hull box (green) and turret box (magenta) as
+wireframes without depth test, plus yellow crosses at the turret pivot and the muzzle. It builds a scratch `TankState`
+at the drawn (interpolated) pose and asks the sim's own `hull_obb()` / `turret_obb()` / `pivot()` / `muzzle()` of
+the composed loadout `TankDef`, so it shows exactly what shells hit. Colours and cross size: `hud.json`
+`hitbox_overlay`. Tests: `tests/unit/test_hitbox_overlay.gd`. `tools/hitbox_compare.gd` (headless,
+`godot --headless --path . --script res://tools/hitbox_compare.gd`) prints the composed boxes of every pz4g / m4_75
+configuration and kit next to the glb node extents.
 
 **Input map** (`project.godot`): `move_forward/back/left/right` (W S A D), `fire` (LMB), `aim_precise` (RMB hold),
 `zoom_in/out` (wheel), `toggle_scheme` (F1), `toggle_camera` (F2), `restart` (R), `pause` (Esc). Window 1920x1080,
@@ -167,23 +176,17 @@ sides, 4:3 ~97 m east and ~126 m north. Third person (F2): camera `back_m` 11 be
 taken / own death, offset = `max_offset_m * trauma^2` (view RNG), decays per second. The sun's `shadow_max_distance_m` is 420 so
 shadows still reach the far side of the screen from the camera distances above.
 
-**Shared world rectangle (B031, 2026-11-30).** The rectangle the camera fit guarantees on every screen (`CameraRig.rect_at()`
-metres, centred on the camera focus `CameraRig.focus_ground`) decides what of the enemy is drawn, not the screen edge.
-Pure maths in `CameraMath`: `world_rect(focus, size)`, `rect_contains(focus, size, p)` (border inside),
-`rect_border_point(focus, size, p)` (where the ray from the centre to `p` leaves the rectangle). The duel hands the rectangle to
-`SightView.set_view_rect(focus, size, active)` every frame after the camera moved (`active` false in the third-person test
-camera: only sight limits it there). `SightView.in_view(p)`, `tank_shown(t)` (friendly, wreck, or seen **and** in view),
-`outside_view(t)`, `was_drawn(t)` (friendly, or seen last tick and in view) are the one answer for every view:
-an enemy in sight but outside the rectangle has no hull / plate / model outline, no HP bar, no team marker, no HULL-DOWN tag, no
-muzzle flash / smoke / tracer (`FxView` hides an enemy tracer while its head is outside), no hit / death effects at it (an own shot at
-it is a generic "HIT" like any blind hit), no dust or sparks of its shells; its edge arrow is all there is. The arrow sits where the
-ray from the rectangle's centre to the enemy leaves the rectangle, projected to the screen and kept inside the inset edge
-(`edge_arrow.margin_px`); on 16:9 that is about the screen edge, on an ultrawide it is inside the screen and the extra width keeps
-showing terrain and allies. A shot from outside the rectangle still shows the hit-direction arc when it hits the own tank
-(`was_drawn` of the shooter is false). Unchanged on purpose: enemy engine audio is by sight only, and the own tank's armour
-outline reads every seen enemy (it shows how to angle, the arrow already gives the bearing). **Wrecks are always drawn, even
-outside the rectangle** (a dead tank gives nothing away; `tank_shown`). Tests: `tests/unit/test_view_fairness.gd`
-(3440x1440, 2560x1440, 1920x1080, 1920x1200 at default and far zoom).
+**What is drawn: sight, then the screen (B066, 2026-11-30).** The shared world rectangle is only a camera-fit guarantee
+(`CameraRig.rect_at()`); it decides nothing about what is drawn. (B031 briefly hid enemies in sight outside it and drew edge
+arrows there; withdrawn by the [ADR 0016](../decisions/0016-fair-view-vision-range.md) 2026-11-30 amendment because an enemy
+visible at the screen edge vanished.) `SightView.tank_shown(t)` is friendly, wreck, or seen; every view (hull / plate /
+model outline, HP bar, team marker, HULL-DOWN tag, muzzle flash / smoke / tracer, hit / death effects, shell dust) follows sight
+alone, and the engine draws what is on screen. The HUD adds the screen test: `enemy_bar_ids()` and `tank_markers()` list a
+seen enemy only while its ground point projects inside the viewport, and `edge_arrows()` gives an alive seen enemy whose
+ground point projects outside it an arrow on the inset screen edge (`edge_arrow.margin_px`), the direction from the screen centre.
+A wider screen therefore shows a bit more width at the default zoom; anyone can zoom out to the whole sight circle. Tests:
+`tests/unit/test_view_fairness.gd` (on screen beyond the old rectangle: drawn, bar, no arrow; off screen: arrow, no bar; unseen:
+neither), `test_fair_view.gd`.
 
 **HULL-DOWN tag (ADR 0018).** `Hud.hull_down_tags()` (`ShellAim.hull_down(map, muzzle, target, rules)`, the muzzle = `TankState.muzzle()`, pivot + barrel along
 the turret yaw, once per frame per drawn enemy): a small tag over each drawn enemy that is hull-down from the own tank, and over the

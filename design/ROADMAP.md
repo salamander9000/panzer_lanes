@@ -39,7 +39,7 @@ sight 100 m in the sim, guns 110 m, bots fight at 40-70 m, the camera fits one w
 wide zoom, sight ring, edge arrows and a hit-direction arc; arena point-symmetric, M3 +12 % pen; Pz IV vs M4 now
 50.5 % head-on / 55 % flank ([fair-view review](reviews/2026-11-29_fair_view/README.md)). -> David plays (A2).
 
-Note (2026-11-30, view-fairness): B031 (wide screens show no extra enemies: edge arrows at the shared rectangle) and
+Note (2026-11-30, view-fairness): B031 (wide screens show no extra enemies: edge arrows at the shared rectangle; withdrawn 2026-11-30, B066) and
 [ADR 0018](decisions/0018-hull-down-smaller-target.md) (hull-down = smaller target, `shells.hull_down_vertical_mult`
 3.0, HULL-DOWN tag, bots use cover) are built; Pz IV G vs M4 51 % head-on / 53 % flank; bots rarely hull-down in the
 arena (B050) ([review](reviews/2026-11-30_view_fairness/README.md)). -> David plays (A2).

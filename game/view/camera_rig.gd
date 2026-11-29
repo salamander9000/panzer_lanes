@@ -13,9 +13,6 @@ var mode: Mode = Mode.FOLLOW
 var zoom: float = 0.5
 ## Camera distance of the last follow update (m), for views that size things in screen pixels.
 var distance: float = 0.0
-## Ground point (sim plane) the follow camera looks at, centre of the shared world rectangle ([method rect_at]); set by
-## [method update] (before the screen shake).
-var focus_ground: Vector2 = Vector2.ZERO
 
 var _cfg: Dictionary
 var _fx_shake: Dictionary
@@ -117,7 +114,6 @@ func update(delta: float, own_pos: Vector2, cursor_ndc: Vector2, precise: bool, 
 		_offset = CameraMath.limit_offset(own_pos, r[0], focus_h, pitch, dist, v_fov, aspect, margin)
 		_offset_vel = r[1]
 		var focus := own_pos + _offset
-		focus_ground = focus
 		look3 = Vector3(focus.x, focus_h, focus.y)
 		pos3 = CameraMath.follow_position(look3, pitch, dist)
 		camera.fov = v_fov

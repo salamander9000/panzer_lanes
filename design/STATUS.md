@@ -81,6 +81,7 @@ Plan (David, 2026-11-28; all Claude agents except audio on GPT):
     statuses (blinded personal with immunity, smoke areas, ambush, buffs, prepared shots), `Vision.visible_enemies_for`,
     crew `sim/crew/` (XP, levels 1-10, 3 seeded offers, pick / timeout, 8 skills as def modifiers), bots use abilities
     from `data/ai/abilities.json` and pick from `data/ai/builds.json`; batch options. No UI yet (2.5). Leftovers B068-B070.
+16. `view-fixes` (B066 / B067, **done** 2026-11-30, Smoke + Claude playtest at 3440x1440): B031 shared-rectangle hiding removed (ADR 0016 amendment), every in-sight enemy on screen is drawn, arrows only off screen; F4 hit-box overlay (`--hitboxes`) and `tools/hitbox_compare.gd`. Pz IV G boxes match the base model within 7 cm (no data change); the visible mismatches are unwired variants (B071, roadmap 2.5) (shots: `review/2026-11-30_view_fixes/`).
 
 Shared contracts written first: data schemas ([data/README](../data/README.md#schemas-phase-1)), sim API
 ([architecture](specs/architecture.md#sim-api)).

@@ -52,7 +52,7 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 		o.custom_minimum_size = Vector2(300, 0)
 		grid.add_child(o)
 	var help := Label.new()
-	help.text = "W/S drive, A/D turn (F1: screen-relative scheme)   Mouse aims   LMB fire   RMB look further   Wheel zoom\nF2 third person   F3 bot debug   R restart   Esc menu"
+	help.text = "W/S drive, A/D turn (F1: screen-relative scheme)   Mouse aims   LMB fire   RMB look further   Wheel zoom\nF2 third person   F3 bot debug   F4 hit boxes   R restart   Esc menu"
 	help.add_theme_font_size_override("font_size", 14)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(help)

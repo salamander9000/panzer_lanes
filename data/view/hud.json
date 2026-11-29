@@ -232,6 +232,14 @@
     "color": [1, 0.85, 0.1, 1.0],
     "offset_px": 24
   },
+  "hitbox_overlay": {
+    "note": "F4 debug overlay (off by default, bound as the toggle_hitboxes input action; key is the label shown in the help text): the sim's hull box and turret box as wireframes over every drawn tank, a small cross (half-length cross_m) at the turret pivot and at the muzzle. Colours r,g,b,a 0..1; the lines ignore depth.",
+    "key": "F4",
+    "hull_color": [0.2, 1, 0.3, 1.0],
+    "turret_color": [1, 0.35, 0.9, 1.0],
+    "marker_color": [1, 0.95, 0.2, 1.0],
+    "cross_m": 0.25
+  },
   "end_banner": {
     "y_frac": 0.12,
     "font_size": 40,

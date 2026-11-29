@@ -8,10 +8,10 @@ extends Node3D
 ## `command_for(match, id)` on each (id order) and passes the non-null answers to `Match.step`. Seat 0 is a
 ## [PlayerController]; seat 1 is the opponent chosen in the start panel / pause menu ([Opponent]): an
 ## [IdleController] (still target) or a [BotController] (`easy` / `normal` / `hard`), created fresh for every match
-## in [method _make_controllers]. F3 toggles the bot debug overlay in the HUD.
+## in [method _make_controllers]. F3 toggles the bot debug overlay in the HUD, F4 the hit box overlay ([HitboxOverlay]).
 ##
 ## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
-## [--opponent=still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug]
+## [--opponent=still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes]
 ## [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]`. `--loadout-*` with a `configuration` or
 ## `gun` replaces the tank's `data/view/duel.json` `default_loadouts` entry (configuration long_75 with the L/48 for the
 ## pz4g), so `gun=kwk37_l24` alone gives the stock configuration with it; a kit / engine-only arg is merged over the entry; the match composes the tank from it ([TankDef.compose]),
@@ -54,6 +54,8 @@ var _audio: DuelAudio = null
 var _outline: ArmourOutline = null
 var _sight: SightView = null
 var _ring: SightRing = null
+var _hitboxes: HitboxOverlay = null   # F4: the sim's hit boxes over the drawn tanks (B067)
+var _hitboxes_on: bool = false        # kept across matches
 var _outline_acc: float = 0.0
 var _outline_mat: StandardMaterial3D = null   # the optional far-zoom model outline (models.json `outline`), one for all tanks
 var _outline_on: bool = false
@@ -146,6 +148,8 @@ func _parse_args() -> bool:
 			_demo = true
 		elif arg == "--botdebug":
 			_hud.bot_debug = true
+		elif arg == "--hitboxes":
+			_hitboxes_on = true
 		elif arg.begins_with("--opponent="):
 			_opponent = arg.substr(11)
 		elif arg.begins_with("--loadout-player="):
@@ -319,6 +323,10 @@ func _build_world() -> void:
 	_ring = SightRing.new()
 	_world_root.add_child(_ring)
 	_ring.setup(_cfg["hud"]["sight_ring"], _match.state.tanks[_player_id].def.vision_m)
+	_hitboxes = HitboxOverlay.new()
+	_world_root.add_child(_hitboxes)
+	_hitboxes.setup(_cfg["hud"]["hitbox_overlay"])
+	_hitboxes.enabled = _hitboxes_on
 
 
 func _teardown_match() -> void:
@@ -333,6 +341,7 @@ func _teardown_match() -> void:
 	_audio = null
 	_outline = null
 	_ring = null
+	_hitboxes = null
 	_sight = null
 	_views.clear()
 	_match = null
@@ -408,6 +417,13 @@ func _toggle_bot_debug() -> void:
 	_hud.show_toast("Bot debug on" if _hud.bot_debug else "Bot debug off")
 
 
+func _toggle_hitboxes() -> void:
+	_hitboxes_on = not _hitboxes_on
+	if _hitboxes != null:
+		_hitboxes.enabled = _hitboxes_on
+	_hud.show_toast("Hit boxes on" if _hitboxes_on else "Hit boxes off")
+
+
 func _apply_mouse_mode() -> void:
 	_hud.menu_open = _phase != Phase.PLAYING
 	var third_person := _cam.mode == CameraRig.Mode.THIRD_PERSON
@@ -421,10 +437,11 @@ func _apply_mouse_mode() -> void:
 func _refresh_indicator() -> void:
 	if _match == null:
 		return
-	_hud.indicator_text = "Controls %s | %s | reverse steering %s | Esc menu  F1 scheme  F2 camera  F3 bot debug  R restart" % [
+	_hud.indicator_text = "Controls %s | %s | reverse steering %s | Esc menu  F1 scheme  F2 camera  F3 bot debug  %s hit boxes  R restart" % [
 		"A" if _player.scheme == PlayerController.Scheme.A else "B",
 		"follow camera" if _cam.mode == CameraRig.Mode.FOLLOW else "third person",
-		"inverted" if _match.defs[_player_id].reverse_steer_inverted else "normal"]
+		"inverted" if _match.defs[_player_id].reverse_steer_inverted else "normal",
+		String(_cfg["hud"]["hitbox_overlay"]["key"])]
 
 
 # --- input ------------------------------------------------------------------------------------------------------
@@ -449,6 +466,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_set_camera_mode(CameraRig.Mode.THIRD_PERSON if _cam.mode == CameraRig.Mode.FOLLOW else CameraRig.Mode.FOLLOW)
 	elif event.is_action_pressed(&"toggle_bot_debug"):
 		_toggle_bot_debug()
+	elif event.is_action_pressed(&"toggle_hitboxes"):
+		_toggle_hitboxes()
 	elif event.is_action_pressed(&"zoom_in"):
 		_cam.add_zoom_steps(1)
 	elif event.is_action_pressed(&"zoom_out"):
@@ -531,10 +550,9 @@ func _render(alpha: float, delta: float) -> void:
 		else:
 			cursor_ndc = (mouse - vp_size * 0.5) / (vp_size * 0.5)
 	_cam.update(delta, own_pos, cursor_ndc, _precise_held, _tp_yaw, vp_size)
-	# the shared world rectangle of this frame (ADR 0016, B031): an enemy outside it is an edge arrow, not drawn
-	_sight.set_view_rect(_cam.focus_ground, _cam.rect_at(), _cam.mode == CameraRig.Mode.FOLLOW)
 	for t in _match.state.tanks:
 		_views[t.id].apply_visibility(_sight.tank_shown(t))
+	_hitboxes.update(_match.state.tanks, _views, alpha)
 	# the cursor ray with the camera as it is now: the aim point for the next ticks
 	if _cam.mode == CameraRig.Mode.FOLLOW:
 		_cursor_ground = _cam.ground_under(mouse)

@@ -470,6 +470,13 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"color": "color",
 		"offset_px": "float",
 	},
+	"hitbox_overlay": {
+		"key": "str",
+		"hull_color": "color",
+		"turret_color": "color",
+		"marker_color": "color",
+		"cross_m": "pos",
+	},
 	"reload_ring": {
 		"radius_px": "nonneg",
 		"width_px": "pos",

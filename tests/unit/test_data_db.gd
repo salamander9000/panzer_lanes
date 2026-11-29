@@ -1344,6 +1344,18 @@ func test_real_view_files_load_clean_against_the_fixture() -> void:
 	assert_eq(_load_with_view("duel", _fixture_duel()), PackedStringArray())
 
 
+func test_hud_hitbox_overlay_is_checked() -> void:
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d.erase("hitbox_overlay")),
+			["view/hud.json", "hitbox_overlay", "missing"])
+	for key in ["key", "hull_color", "turret_color", "marker_color", "cross_m"]:
+		_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hitbox_overlay"].erase(key)),
+				["view/hud.json", "hitbox_overlay." + key, "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hitbox_overlay"]["hull_color"] = [1, 1, 2, 1]),
+			["hitbox_overlay.hull_color", "colour"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hitbox_overlay"]["cross_m"] = 0),
+			["hitbox_overlay.cross_m", "> 0"])
+
+
 func test_hud_hull_down_tag_is_checked() -> void:
 	var tag: Dictionary = _real_view("hud")["hull_down_tag"]
 	assert_eq(tag["text"], "HULL-DOWN")

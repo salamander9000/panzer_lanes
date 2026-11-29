@@ -1,9 +1,7 @@
 extends GutTest
-## View fairness (ADR 0016 B031, ADR 0018, B023 / B040): the shared world rectangle (pure maths on every aspect ratio, and in
-## the duel: enemies outside it are edge arrows only), the HULL-DOWN tag, the end banner. Sight itself:
+## View fairness (ADR 0016 B066, ADR 0018, B023 / B040): every enemy in sight that is on screen is drawn, off screen ones are
+## edge arrows (in the duel); the camera fit's data; the HULL-DOWN tag; the end banner. Sight itself:
 ## tests/sim/test_vision.gd; the older drawing-follows-sight tests: test_fair_view.gd.
-
-const SCREENS: Array[Vector2] = [Vector2(3440, 1440), Vector2(2560, 1440), Vector2(1920, 1080), Vector2(1920, 1200)]
 
 var _db: DataDB
 
@@ -20,67 +18,7 @@ func _rect(u: float) -> Vector2:
 		Vector2(r["default"][0], r["default"][1]), Vector2(r["far"][0], r["far"][1]))
 
 
-# --- the pure rectangle maths ----------------------------------------------------------------------------------------
-
-func test_world_rect_and_contains_with_the_border_inside() -> void:
-	var focus := Vector2(10, -20)
-	var size := Vector2(130, 88)
-	var r := CameraMath.world_rect(focus, size)
-	assert_eq(r.position, Vector2(-55, -64))
-	assert_eq(r.size, size)
-	assert_true(CameraMath.rect_contains(focus, size, focus))
-	assert_true(CameraMath.rect_contains(focus, size, Vector2(75, -20)), "exactly on the east border: inside")
-	assert_false(CameraMath.rect_contains(focus, size, Vector2(75.01, -20)), "just outside east")
-	assert_true(CameraMath.rect_contains(focus, size, Vector2(10, 24)), "exactly on the south border")
-	assert_false(CameraMath.rect_contains(focus, size, Vector2(10, 24.01)), "just outside south")
-	assert_false(CameraMath.rect_contains(focus, size, Vector2(-55.01, -64.01)), "outside both ways")
-	assert_true(CameraMath.rect_contains(focus, size, Vector2(-55, -64)), "the corner is inside")
-
-
-func test_border_point_lies_on_the_border_along_the_ray_from_the_centre() -> void:
-	var focus := Vector2(5, 5)
-	var size := Vector2(130, 88)
-	var east := CameraMath.rect_border_point(focus, size, Vector2(205, 5))
-	assert_eq(east, Vector2(70, 5), "straight east: the east border")
-	var north := CameraMath.rect_border_point(focus, size, Vector2(5, -500))
-	assert_eq(north, Vector2(5, -39), "straight north (the sim's -z)")
-	var diag := CameraMath.rect_border_point(focus, size, focus + Vector2(130, 130))
-	assert_almost_eq(diag.x, 5.0 + 44.0, 1e-4, "a steep diagonal leaves through the north / south border")
-	assert_almost_eq(diag.y, 5.0 + 44.0, 1e-4)
-	var inside := CameraMath.rect_border_point(focus, size, focus + Vector2(10, 0))
-	assert_eq(inside, Vector2(70, 5), "a point inside is pushed out to the border on the same ray")
-	assert_eq(CameraMath.rect_border_point(focus, size, focus), focus, "the centre itself has no direction")
-	for p: Vector2 in [Vector2(300, 40), Vector2(-90, 200), Vector2(7, -300), Vector2(-60, -50)]:
-		var b := CameraMath.rect_border_point(focus, size, p)
-		assert_true(CameraMath.rect_contains(focus, size, b + (focus - b).normalized() * 1e-3), "just inside the border")
-		assert_false(CameraMath.rect_contains(focus, size, b + (b - focus).normalized() * 1e-3), "just beyond it is outside")
-		assert_lt(absf((b - focus).cross(p - focus)), 1e-2, "on the ray towards the point")
-
-
-func test_the_rectangle_is_the_same_world_size_on_every_aspect_and_fits_every_screen() -> void:
-	var f: Dictionary = _db.view("camera")["follow"]
-	for u: float in [float(f["zoom_default"]), 1.0]:
-		var size := _rect(u)
-		for sc in SCREENS:
-			var aspect := sc.x / sc.y
-			var d := CameraMath.fit_distance(size, float(f["focus_height_m"]), float(f["pitch_deg"]), float(f["fov_deg"]), aspect)
-			var focus := Vector2(33, -12)
-			var worst := 0.0
-			for sx in [-1.0, 1.0]:
-				for sz in [-1.0, 1.0]:
-					var corner := focus + Vector2(sx * size.x * 0.5, sz * size.y * 0.5)
-					assert_true(CameraMath.rect_contains(focus, size, corner), "corner of the rectangle at %s zoom %.1f" % [sc, u])
-					var n := CameraMath.ground_ndc(corner, 0.0, focus, float(f["focus_height_m"]), float(f["pitch_deg"]), d,
-						float(f["fov_deg"]), aspect)
-					worst = maxf(worst, maxf(absf(n.x), absf(n.y)))
-			assert_almost_eq(worst, 1.0, 2e-3, "the whole rectangle is visible and touches the screen edge at %s zoom %.1f" % [sc, u])
-			# arrow points on the border land on the screen as well
-			for p: Vector2 in [Vector2(500, -12), Vector2(33, 500), Vector2(-400, -400), Vector2(33, -500)]:
-				var b := CameraMath.rect_border_point(focus, size, p)
-				var nb := CameraMath.ground_ndc(b, 0.0, focus, float(f["focus_height_m"]), float(f["pitch_deg"]), d,
-					float(f["fov_deg"]), aspect)
-				assert_lte(maxf(absf(nb.x), absf(nb.y)), 1.0 + 2e-3, "arrow point on the border is on screen: %s %s" % [sc, p])
-
+# --- the camera fit (the shared rectangle is a camera guarantee only) -----------------------------------------------
 
 func test_the_default_rectangle_is_the_data_one_whatever_the_screen() -> void:
 	var f: Dictionary = _db.view("camera")["follow"]
@@ -116,99 +54,79 @@ func _refresh(duel: Node) -> void:
 	duel._render(0.0, 0.0)
 
 
-func test_enemy_in_sight_outside_the_rectangle_is_only_an_edge_arrow() -> void:
+## B066 (ADR 0016, 2026-11-30 amendment): every enemy in sight that is on screen is drawn, wherever the camera fit's
+## rectangle ends; edge arrows only for enemies in sight whose screen position is outside the viewport.
+func test_enemy_in_sight_on_screen_beyond_the_old_rectangle_is_drawn_and_has_no_arrow() -> void:
+	var duel := await _duel()
+	var hud: Hud = duel._hud
+	var vp: Vector2 = duel.get_viewport().get_visible_rect().size
+	_place(duel, 0, Vector2(0, 0))
+	# the fit guarantees 130 x 88 m on every screen but a wider screen shows more ground on the focus row (here: 16:9 shows
+	# about +-81 m): a tank 72 m east is beyond the old rectangle (half 65 m) and on screen
+	_place(duel, 1, Vector2(72, 0))
+	_refresh(duel)
+	var s: Vector2 = duel._cam.screen_of(ViewUtil.v3(Vector2(72, 0), 0.0))
+	assert_true(Rect2(Vector2.ZERO, vp).has_point(s), "that point is on screen (viewport %s, point %s)" % [vp, s])
+	assert_true(duel._sight.seen.has(1), "in the team's sight")
+	assert_true(duel._sight.tank_shown(duel._match.state.tanks[1]))
+	assert_true(duel._views[1].visible, "drawn: hull and team plate")
+	assert_eq(hud.enemy_bar_ids(), [1] as Array[int], "with its name / HP bar")
+	assert_eq(hud.edge_arrows().size(), 0, "no edge arrow for a tank that is on screen")
+
+
+func test_enemy_in_sight_off_screen_is_an_edge_arrow_without_bar_or_marker() -> void:
 	var duel := await _duel()
 	var hud: Hud = duel._hud
 	_place(duel, 0, Vector2(0, 0))
-	_place(duel, 1, Vector2(50, 0))   # 50 m east: in sight (100 m), inside the 130 m wide rectangle (half 65)
+	_place(duel, 1, Vector2(95, 0))   # in sight, far east of any window here
 	_refresh(duel)
-	assert_true(duel._views[1].visible, "inside the rectangle: drawn")
-	assert_eq(hud.enemy_bar_ids(), [1] as Array[int], "with its bar")
-	assert_eq(hud.edge_arrows().size(), 0, "and no arrow")
-	_place(duel, 1, Vector2(80, 0))   # in sight, 15 m outside the rectangle
-	_refresh(duel)
-	assert_true(duel._sight.seen.has(1), "still in the team's sight")
-	assert_false(duel._views[1].visible, "outside the rectangle: no hull, no plate")
-	assert_eq(hud.enemy_bar_ids(), [] as Array[int], "no HP bar")
-	for m in hud.tank_markers():
-		assert_ne(int(m["id"]), 1, "no team marker for it either")
-	assert_eq(hud.hull_down_tags().size(), 0, "no tag")
-	var arrows := hud.edge_arrows()
-	assert_eq(arrows.size(), 1, "an edge arrow instead")
-	assert_almost_eq(float(arrows[0]["dist"]), 80.0, 0.5)
-	assert_gt((arrows[0]["dir"] as Vector2).x, 0.9, "pointing east")
 	var vp: Vector2 = duel.get_viewport().get_visible_rect().size
-	var rect: Array[Vector2] = duel._sight.view_rect()
-	var border := CameraMath.rect_border_point(rect[0], rect[1], Vector2(80, 0))
-	assert_almost_eq(border.x, rect[0].x + rect[1].x * 0.5, 1e-3, "the arrow sits on the east border of the rectangle")
+	var s: Vector2 = duel._cam.screen_of(ViewUtil.v3(Vector2(95, 0), 0.0))
+	assert_false(Rect2(Vector2.ZERO, vp).has_point(s), "off screen (viewport %s, point %s)" % [vp, s])
+	assert_true(duel._sight.seen.has(1), "still in the team's sight")
+	assert_eq(hud.enemy_bar_ids(), [] as Array[int], "no bar off screen")
+	for m in hud.tank_markers():
+		assert_ne(int(m["id"]), 1, "no team marker off screen")
+	var arrows := hud.edge_arrows()
+	assert_eq(arrows.size(), 1, "an edge arrow")
+	assert_eq(arrows[0]["id"], 1)
+	assert_gt((arrows[0]["dir"] as Vector2).x, 0.9, "pointing east")
 	var margin := float(_db.view("hud")["edge_arrow"]["margin_px"])
-	var want: Vector2 = duel._cam.screen_of(ViewUtil.v3(border, 0.0))
-	assert_almost_eq((arrows[0]["pos"] as Vector2).x, clampf(want.x, margin, vp.x - margin), 0.5)
-	# it walks back in: drawn again, no arrow
-	_place(duel, 1, Vector2(64.9, 0))
+	assert_almost_eq((arrows[0]["pos"] as Vector2).x, vp.x - margin, 0.5, "on the inset right edge")
+	# it walks back on screen: bar, no arrow
+	_place(duel, 1, Vector2(20, 0))
 	_refresh(duel)
-	assert_true(duel._views[1].visible)
+	assert_eq(hud.enemy_bar_ids(), [1] as Array[int])
 	assert_eq(hud.edge_arrows().size(), 0)
 
 
-func test_the_arrow_follows_the_zoom_the_rectangle_grows_with() -> void:
+func test_unseen_enemy_has_neither_bar_nor_arrow_on_or_off_screen() -> void:
 	var duel := await _duel()
-	_place(duel, 0, Vector2(0, 0))
-	_place(duel, 1, Vector2(80, 0))
-	_refresh(duel)
-	assert_eq(duel._hud.edge_arrows().size(), 1, "default zoom: 80 m is outside")
-	duel._cam.zoom = 1.0   # far: 310 m wide
-	duel._cam.reset()
-	_refresh(duel)
-	assert_eq(duel._hud.edge_arrows().size(), 0, "far zoom: inside the rectangle, no arrow")
-	assert_true(duel._views[1].visible, "drawn")
-
-
-func test_third_person_has_no_rectangle() -> void:
-	var duel := await _duel()
-	_place(duel, 0, Vector2(0, 0))
-	_place(duel, 1, Vector2(80, 0))
-	duel._cam.mode = CameraRig.Mode.THIRD_PERSON
-	_refresh(duel)
-	assert_true(duel._sight.view_rect().is_empty())
-	assert_true(duel._views[1].visible, "only sight limits the debug third-person camera")
-
-
-func test_effects_of_a_shooter_outside_the_rectangle_are_not_drawn_but_its_hit_arc_is() -> void:
-	var duel := await _duel()
-	var fx: FxView = duel._fx
 	var hud: Hud = duel._hud
 	_place(duel, 0, Vector2(0, 0))
-	_place(duel, 1, Vector2(85, 0), PI)   # in sight, outside the rectangle, facing west
+	for p: Vector2 in [Vector2(0, 110), Vector2(160, 0)]:   # out of the 100 m sight: ahead (on screen at far zoom) and far east
+		_place(duel, 1, p)
+		_refresh(duel)
+		assert_false(duel._sight.seen.has(1), "beyond 100 m: not seen at %s" % p)
+		assert_false(duel._views[1].visible)
+		assert_eq(hud.enemy_bar_ids(), [] as Array[int], "no bar at %s" % p)
+		assert_eq(hud.edge_arrows().size(), 0, "no arrow at %s" % p)
+		assert_eq(hud.tank_markers().filter(func(m: Dictionary) -> bool: return int(m["id"]) == 1).size(), 0, "no marker at %s" % p)
+
+
+func test_effects_of_an_enemy_in_sight_are_drawn_on_screen_beyond_the_old_rectangle() -> void:
+	var duel := await _duel()
+	var fx: FxView = duel._fx
+	_place(duel, 0, Vector2(0, 0))
+	_place(duel, 1, Vector2(70, 0), PI)   # in sight, beyond the old 65 m half-width, facing west
 	_refresh(duel)
 	var before := fx._timed.size()
 	var events: Array[SimEvent] = duel._match.step({1: TankCommand.make(0.0, 0.0, Vector2(0, 0), true)})
 	duel._sight.refresh(duel._match.state)
 	fx.on_step(events)
-	hud.on_step(events)
 	assert_eq(events.filter(func(e: SimEvent) -> bool: return e.type == &"shot_fired").size(), 1, "the enemy fired")
-	assert_eq(fx._timed.size(), before, "no muzzle flash or smoke from outside the rectangle")
-	var tr: FxView.Tracer = fx._tracers.values()[0]
-	assert_false(tr.shown, "no tracer while it is outside")
-	assert_eq(hud.edge_arrows().size(), 1)
-	assert_true(hud.edge_arrows()[0]["flash"], "its shot flashes the arrow")
-	# the shell hits us: the hit direction arc still shows
-	var hit := {"shell": int(fx._tracers.keys()[0]), "owner": 1, "target": 0, "part": "hull", "face": "front", "impact_deg": 10.0,
-		"theta_deg": 10.0, "effective_mm": 80.0, "pen": 100.0, "distance": 85.0, "r": 1.0, "result": "pen", "damage": 40,
-		"hp": 100, "point": [3.0, 0.0], "hit_height": 1.0, "over": 0}
-	hud.on_step([SimEvent.new(2, &"shell_hit", hit)] as Array[SimEvent])
-	assert_eq(hud.hit_indicators().size(), 1, "a hit from a shooter outside the rectangle shows the arc")
-	# the same shot with the shooter inside the rectangle: flash and tracer are drawn, no arc
-	fx.clear()
-	_place(duel, 1, Vector2(55, 0), PI)
-	duel._match.state.tanks[1].reload_left_s = 0.0   # loaded again
-	_refresh(duel)
-	before = fx._timed.size()
-	events = duel._match.step({1: TankCommand.make(0.0, 0.0, Vector2(0, 0), true)})
-	duel._sight.refresh(duel._match.state)
-	fx.on_step(events)
-	assert_gt(fx._timed.size(), before, "inside: muzzle flash drawn")
-	assert_true((fx._tracers.values()[0] as FxView.Tracer).shown)
+	assert_gt(fx._timed.size(), before, "muzzle flash drawn")
+	assert_true((fx._tracers.values()[0] as FxView.Tracer).shown, "tracer drawn")
 
 
 # --- HULL-DOWN tag ------------------------------------------------------------------------------------------------------
@@ -231,12 +149,6 @@ func test_hull_down_tag_over_a_drawn_enemy_behind_a_low_wall() -> void:
 	_place(duel, 1, Vector2(-5, -30), 0.0)
 	_refresh(duel)
 	assert_eq(hud.hull_down_tags().size(), 0, "no wall between: no tag")
-	# a hull-down enemy that is outside the rectangle gets no tag (it is not drawn)
-	_place(duel, 0, Vector2(70, -30), PI)
-	_place(duel, 1, Vector2(-23, -30), 0.0)
-	_refresh(duel)
-	assert_false(duel._views[1].visible)
-	assert_eq(hud.hull_down_tags().size(), 0)
 
 
 func test_hull_down_tag_on_the_own_tank_when_it_is_the_one_behind_the_wall() -> void:
