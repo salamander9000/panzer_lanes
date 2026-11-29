@@ -99,7 +99,7 @@ var cmd: TankCommand = bot.command_for_tick(match)     # once per tick, BEFORE m
   enemy's hull centre, and when a low wall hides that hull it evaluates the turret instead, the same as the sim), flank (P4, see below; goal on the circle round the enemy), cover (behind a low wall within `low_cover_m`, when reload >=
   `cover_reload_min_s` or hp < `cover_hp_frac`), retreat (hp < `retreat_hp_frac`, reversing, front to the enemy),
   search (last seen, then a grid of search points). Fire only when loaded, turret within tolerance of the lead aim,
-  bloom under `max_bloom_deg` (or patience ran out), line clear of high obstacles, and the expected result is not a ricochet or a pointless chip. A hull behind a low
+  bloom under `max_bloom_deg` (or patience ran out), the predicted shell path not blocked (see "Bot arc aiming" below), and the expected result is not a ricochet or a pointless chip. A hull behind a low
   wall is not "blocked": the sim aims the shot at the turret then, and the bot evaluates the turret (it holds fire
   only if the turret line misses or the turret result is poor).
 - **Data**: `data/ai/difficulty.json` (all `estimated`), keys in [data/README](../../data/README.md#aidifficultyjson).
@@ -267,4 +267,20 @@ metrics: `roof_hits`, `over_obstacle_hits` (hits by shells that flew over an obs
 ground); the summary prints them with their shares (`roof hits N (x % of hits), hits after flying over an obstacle ..., ground
 misses ... (x % of shots)`) and a `loadouts:` line. Bots still aim as before (a flat aim point, the sim elevates the gun); they
 reason with the gun's `default_ammo` (HEAT for the arcing guns) and the face multipliers (via `Armour.expected*`). The arc-aware
-bot aim is the second job.
+bot aim followed (next section).
+
+### Bot arc aiming (2.2, ballistics part 2, `sim/ai/duel_bot.gd`)
+
+- **Lead with the ballistic flight time**: the time to the lead point is `d / hspeed` with `d` the horizontal distance from the muzzle
+  and `hspeed` from `Ballistics.launch` (the elevation through the aimed height of the believed target, turret centre when it is
+  hull-down), iterated 3 times from the lead point as before. For a flat gun this is the old `distance / speed` to a few percent;
+  an L/24 lob (110 m/s) needs a visibly bigger lead (test: 2x the 300 m/s gun at 90 m, and equal to speed x time of flight).
+  The bot still commands a flat aim point (the lead point); the sim elevates the gun.
+- **Blocked-path rule** (replaces the 2D "line clear of high obstacles" check): before firing the bot asks `ShotPreview.preview` with
+  the world its team sees (`Vision.team_visible_enemies`; obstacles, wrecks, allies and seen enemies, never a hidden tank) for the path
+  the shell would fly now (present turret yaw, commanded aim point). `fire_block` `line`: an obstacle (also a low one: a 1 m wall
+  stops a flat shot that is too low, a lob clears it), a wreck or an ally ends the path more than `ballistics.path_margin_m` before
+  the aim distance; `short`: the shell comes down short (aim point beyond the gun's elevation limit or range). Both hold fire.
+  Lobbing over houses at a spotted target is still task 2.6 (a seen target has a clear sight line, so it never needs it yet).
+- Tests: `tests/sim/test_shot_preview.gd` (a lobbing bot over a 1 m wall lands on / next to the target; a flat gun does not fire into a 5 m
+  low-class wall; a lobbing bot does not fire into a 30 m wall; out-of-reach target; lead).

@@ -126,9 +126,12 @@ built in 2.2); the hit boxes still decide the face (a turret hit uses the turret
 - Hit marker on the target at the impact point: pen (orange flash + "PEN"), partial (yellow), chip (grey),
   ricochet (white spark + visible bounced tracer + distinct "ting").
 - Damage numbers optional (setting), small.
-- **Armour outline**: around the player's hull and turret, each face coloured by how it fares against the strongest
-  visible enemy gun at its current distance (green = bounce/chip, yellow = partial, red = pen). This is the in-game
-  angling tutor.
+- **Armour outline**: around the player's hull (one ring: one armour set per tank, ADR 0023), each face coloured by how it fares
+  against the strongest visible enemy gun at its current distance (green = bounce/chip, yellow = partial, red = pen). This is
+  the in-game angling tutor.
+- **Aim line and spread circle**: the predicted shell path from the muzzle (red and an X when a wall / house / wreck / ally stops
+  it short, a ring where it lands) and the gun's current dispersion at the aim point; only what the team sees counts. See
+  [As built 2.2 part 2](#reticle-aim-line-spread-circle-and-bot-arc-aiming-22-ballistics-part-2).
 - Screen shake on own shots and hits taken, scaled by gun size.
 
 ## Data mapping from history
@@ -376,3 +379,46 @@ Tests: `tests/sim/test_ballistics.gd`, `test_shells.gd`, `test_hull_target.gd`, 
   0.05 m for `kwk36_l56`.
 - **Parity with ADR 0015** (`test_flat_parity.gd`, zero dispersion, real tanks and flat guns, hull-down walls): over 6000
   fuzzed shots (500 in the suite) the part hit (hull / turret / stopped) equals the old rule in 100 %.
+
+### Reticle, aim line, spread circle and bot arc aiming (2.2, ballistics part 2)
+
+Code: `sim/combat/shot_preview.gd` (`ShotPreview`), `Gun.cone_rad` & co. in `sim/tank/gun.gd`, `game/ui/hud.gd` (`aim_preview`,
+`_draw_aim_line`, `_draw_spread`), `game/ui/armour_outline.gd`, `game/duel/duel.gd` (args). Tests: `tests/sim/test_shot_preview.gd`,
+`test_ballistics.gd` (off-axis turret, tank ending), `tests/unit/test_fair_view.gd` (aim line fairness), `test_duel_game.gd`.
+Numbers: `rules/sim.json ballistics.path_margin_m` (1.5 m, estimated), `data/view/hud.json` `aim_line` / `spread_circle`.
+
+- **`ShotPreview.view_state(state, team, seen_enemy_ids)`** builds the state a team knows: its own tanks, the enemies it sees (ids
+  from `Vision.team_visible_enemies` / `SightView.seen`), the map and the wrecks. **`ShotPreview.preview(view, shooter, aim_point,
+  rules)`** does what `Gun.update` does without dispersion: `ShellAim.aim_at` on that state (intended target, aimed height,
+  distance), `Ballistics.launch`, then `Ballistics.fly` along the present turret yaw from the muzzle. Extra keys beyond `fly`:
+  `elevation_deg`, `clamped`, `reachable`, `aim_distance_m`, `aim_height_m`, `hull_down`, `target`, `reach_m` (muzzle to path end),
+  `aim_index` (first path point at or beyond the aim distance, -1 when the path ended before it), `path_blocked`, `blocker`
+  (`obstacle` / `low_cover` / `ally`), `lands_short`. **Blocked** = a `low` / `high` obstacle, a wreck or an ally tank ends the
+  path more than `path_margin_m` before the aim distance; **lands short** = it comes down (ground / range / bounds) more than the
+  margin before it. A visible enemy on the path is no block (it is what the shell hits).
+- **Fair view**: an enemy the team does not see is absent from the view state: it does not stop the path, is not the intended
+  target (no snap: default aimed height) and never changes the line (test: the path is identical with the unseen tank on the line
+  and far away). Obstacles, wrecks, allies and seen enemies count.
+- **Aim line** (HUD, `aim_line`): the preview path projected from the sim muzzle (`own.muzzle()`, composed barrel length; the model's
+  barrel is still the L/48 one), shifted by the tank's interpolation offset so it does not step at 30 Hz. Up to the aim point in
+  `color`, past it with `beyond_alpha` (a flat gun's line runs on to its range or the first wall); `blocked_color` and a red X
+  (`blocked_mark_px`) at the end when blocked; otherwise a landing ring (`landing_radius_px`) where the shell comes down or hits.
+  Drawn for every gun (a flat gun's is near straight, the L/24's a visible arc). Not drawn with the menu open or the tank dead.
+- **Spread circle** (HUD, `spread_circle`): an ellipse on the ground at the aim point (range-clamped like the reticle): half-width
+  `d x tan(Gun.cone_rad)` across the line of fire, half-length `d x tan(Gun.vertical_cone_rad(hull_down))` along it (the height
+  error at the target drawn as depth; for a lob the real landing error along the ground is larger), `d` = aim distance,
+  `min_semi_axis_m` floor. The cones are the numbers `Gun.update` draws with: `cone_rad = base + bloom`, `vertical_cone_rad =
+  cone_rad x vertical_dispersion_mult x hull_down_vertical_mult (if hull-down)`; `dispersion_deg` / `vertical_dispersion_deg` are the
+  same in degrees. Grows with `bloom_rad` (moving, turret turning), decays over `recovery_s`.
+- **Armour outline**: **one ring on the hull** (front / left / right / rear), `Armour.expected_per_face(...)["hull"]`; no turret ring
+  any more (ADR 0023: one armour set, and the colours would repeat). `hud.json outline.turret_*` removed.
+- **Fixes in `Ballistics`**: `predict` takes the aim distance as the straight muzzle-to-point distance (as `Gun.update` does), not
+  its projection on the turret yaw; `fly` ends a hit at the point the live shell reports (a tank hit: the box entry point) and
+  gives a tank's id in `end_id`; a flight with no hit uses the exact segment end (no `lerp(1.0)` rounding). Tested bit-for-bit
+  against the live shell with an off-axis turret and a tank ending.
+- **Playtest** (user args after `--`): `--loadout-player=gun=kwk37_l24[,kit=..,engine=..]`, `--loadout-target=...` (replace keys of
+  `view/duel.json default_loadouts`), `--player-at=x,z[,heading_deg]`, `--target-at=...` (placement). Example, pz4g with the
+  L/24 against a still m4 hull-down behind the 1 m hedge at x = 30:
+  `tools/play.sh -- --autostart --player=pz4g --target=m4_75 --loadout-player=gun=kwk37_l24 --opponent=still --player-at=60,15,270 --target-at=22,15,90`
+  (headed screenshot: `tools/shot.sh res://game/duel/duel.tscn 30 /tmp/opencode/x.png -- <the same args> --demo`).
+

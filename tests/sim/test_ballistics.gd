@@ -218,6 +218,54 @@ func test_prediction_with_obstacles_ends_where_the_live_shell_does() -> void:
 			assert_true(ex[0].data["over_obstacle"])
 
 
+func test_prediction_with_the_turret_off_the_aim_line_equals_the_live_shell_and_ends_on_a_tank() -> void:
+	# the turret has not come round (it is 23 deg off the line to the aim point): the elevation uses the straight distance
+	# to the aim point, as the live shot does, not its projection on the turret yaw; and the shell ends on a tank
+	var m := SimTestUtil.new_match(_lob_opts(), [[0, "t_med"], [1, "t_med"]])
+	SimTestUtil.place(m, 0, Vector2(0, 50), 0.0)
+	var t0 := m.state.tanks[0]
+	var yaw0 := deg_to_rad(10.0)
+	t0.turret_yaw = yaw0
+	t0.prev_turret_yaw = yaw0
+	var yaw1 := yaw0 + deg_to_rad(1.5)   # one tick of traverse (45 deg/s) toward the aim point, then the shot
+	t0.turret_yaw = yaw1
+	var muzzle1 := t0.muzzle()
+	t0.turret_yaw = yaw0
+	var aim := muzzle1 + SimMath.dir(yaw1 + deg_to_rad(25.0)) * 60.0
+	SimTestUtil.place(m, 1, muzzle1 + SimMath.dir(yaw1) * 60.0, 180.0)   # on the turret's line, 60 m = the aim distance
+	t0.turret_yaw = yaw0
+	t0.prev_turret_yaw = yaw0
+	var ev := m.step({0: TankCommand.make(0.0, 0.0, aim, true)})
+	var shot := SimTestUtil.of_type(ev, &"shot_fired")[0]
+	var shell := m.state.shells[0]
+	var yaw := t0.turret_yaw   # the yaw the shell left along (no dispersion): exactly, not through heading_of(dir)
+	assert_almost_eq(yaw, yaw1, 1e-9)
+	var pred := Ballistics.predict(m.defs[0].gun, m.rules, shell.origin, shell.origin_h, yaw, aim, m.rules.default_aim_height_m,
+			m.state, 0)
+	assert_almost_eq(float(pred["elevation_deg"]), float(shot.data["elevation_deg"]), 1e-6, "the same elevation as the live shot")
+	var path: Array[Vector3] = pred["path"]
+	var live: Array[Vector3] = [Vector3(shell.pos.x, shell.height, shell.pos.y)]
+	var hit: SimEvent = null
+	var guard := 0
+	while hit == null and guard < 200:
+		for e in m.step({}):
+			if e.type == &"shell_hit":
+				hit = e
+		if hit == null and not m.state.shells.is_empty():
+			live.append(Vector3(shell.pos.x, shell.height, shell.pos.y))
+		guard += 1
+	assert_not_null(hit, "the shell hits the tank on its line")
+	for i in live.size():
+		assert_eq(live[i], path[i + 1], "tick %d: the same point (bit for bit)" % i)
+	assert_eq(pred["end_kind"], "tank")
+	assert_eq(pred["end_id"], "1")
+	var p: Array = hit.data["point"]
+	var end: Vector3 = pred["landing_point"]
+	assert_almost_eq(end.x, float(p[0]), 1e-4, "the path ends at the point the live shell reports")
+	assert_almost_eq(end.z, float(p[1]), 1e-4)
+	assert_eq(path.size(), live.size() + 2, "muzzle + the flight ticks + the hit point")
+
+
 func test_prediction_range_and_time_of_flight() -> void:
 	var opts := _lob_opts()
 	var gun_mut: Callable = opts["gun_mut"]

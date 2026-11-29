@@ -300,11 +300,10 @@ func test_outline_uses_the_sim_query_and_neutral_for_faces_turned_away() -> void
 	o.refresh(m, own, _SEEN)
 	var cols: Dictionary = _db.view("hud")["outline"]["colors"]
 	var per := Armour.expected_per_face(enemy.def.gun, enemy.pivot(), own, m.rules.armour)
-	assert_eq(_color_of(o, "hull_front"), ViewUtil.color(cols[per["hull"]["front"]["result"]]), "front = the sim's answer")
-	assert_eq(_color_of(o, "turret_front"), ViewUtil.color(cols[per["turret"]["front"]["result"]]))
+	assert_eq(_color_of(o, "front"), ViewUtil.color(cols[per["hull"]["front"]["result"]]), "front = the sim's answer")
+	assert_false(o._mats.has("turret_front"), "one ring on the hull (ADR 0023: one armour set)")
 	var hidden := ViewUtil.color(_db.view("hud")["outline"]["hidden_color"])
-	assert_eq(_color_of(o, "hull_rear"), hidden, "rear points away from the enemy")
-	assert_eq(_color_of(o, "turret_rear"), hidden)
+	assert_eq(_color_of(o, "rear"), hidden, "rear points away from the enemy")
 
 
 func test_outline_changes_when_the_hull_is_angled() -> void:
@@ -313,13 +312,13 @@ func test_outline_changes_when_the_hull_is_angled() -> void:
 	var o: ArmourOutline = made[0]
 	var own := m.state.tanks[0]
 	o.refresh(m, own, _SEEN)
-	var square := _color_of(o, "hull_front")
+	var square := _color_of(o, "front")
 	assert_ne(square, ViewUtil.color(_db.view("hud")["outline"]["hidden_color"]), "square on: the front faces the enemy")
 	own.heading = deg_to_rad(75.0)   # sideways to the enemy: the left / right strip faces it now
 	o.refresh(m, own, _SEEN)
 	var hidden := ViewUtil.color(_db.view("hud")["outline"]["hidden_color"])
-	assert_ne(_color_of(o, "hull_left"), hidden, "a side now faces the Tiger")
-	assert_eq(_color_of(o, "hull_right"), hidden, "the far side does not")
+	assert_ne(_color_of(o, "left"), hidden, "a side now faces the Tiger")
+	assert_eq(_color_of(o, "right"), hidden, "the far side does not")
 
 
 func test_outline_neutral_without_a_living_enemy_and_hidden_when_dead() -> void:
@@ -333,7 +332,45 @@ func test_outline_neutral_without_a_living_enemy_and_hidden_when_dead() -> void:
 		assert_eq(_color_of(o, key), hidden, key)
 	m.state.tanks[0].alive = false
 	o.refresh(m, m.state.tanks[0], _SEEN)
-	assert_false((o._strips["hull_front"] as MeshInstance3D).visible)
+	assert_false((o._strips["front"] as MeshInstance3D).visible)
+
+
+# --- loadouts in the duel ---------------------------------------------------------------------------------------
+
+func test_loadout_args_compose_the_tank_and_the_view_uses_the_sim_muzzle() -> void:
+	assert_eq(Duel_parse("gun=kwk37_l24, kit=x"), {"gun": "kwk37_l24", "kit": "x"})
+	var duel: Node = autofree(load("res://game/duel/duel.tscn").instantiate())
+	add_child(duel)
+	await get_tree().process_frame
+	duel._loadout_player_arg = {"gun": "kwk37_l24"}
+	duel._seed_arg = 5
+	duel._on_start_requested("pz4g", "m4_75", "headon", "still")
+	var own: TankState = duel._match.state.tanks[0]
+	assert_eq(own.def.gun.id, "kwk37_l24", "the arg replaces the default_loadouts L/48")
+	assert_almost_eq(own.muzzle().distance_to(own.pivot()), 2.05, 1e-4, "the muzzle uses the equipped gun's barrel")
+	duel._player.aim_point = Vector2(0, 0)
+	var p: Dictionary = duel._hud.aim_preview()
+	assert_eq((p["path"] as Array)[0], Vector3(own.muzzle().x, own.def.muzzle_height_m, own.muzzle().y), "the aim line starts at the sim muzzle")
+	assert_gt(float(p["elevation_deg"]), 3.0, "the L/24 lobs: the gun is elevated")
+	var stock: Node = autofree(load("res://game/duel/duel.tscn").instantiate())
+	add_child(stock)
+	await get_tree().process_frame
+	stock._seed_arg = 5
+	stock._on_start_requested("pz4g", "m4_75", "headon", "still")
+	assert_eq(stock._match.state.tanks[0].def.gun.id, "kwk40_l48", "without the arg the duel keeps its default L/48")
+
+
+func test_placement_args() -> void:
+	assert_eq(Duel_place("-25,20,180"), Vector3(-25, 20, 180))
+	assert_true(is_nan(Duel_place("3,4").z), "no heading: keep the start's")
+
+
+func Duel_parse(text: String) -> Dictionary:
+	return (load("res://game/duel/duel.gd") as GDScript).call("_parse_loadout", text)
+
+
+func Duel_place(text: String) -> Vector3:
+	return (load("res://game/duel/duel.gd") as GDScript).call("_parse_place", text)
 
 
 # --- control state across restarts -----------------------------------------------------------------------------

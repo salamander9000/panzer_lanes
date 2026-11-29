@@ -1,7 +1,7 @@
 {
   "id": "hud",
   "source": "estimated",
-  "note": "HUD sizes in pixels at the 1920x1080 base (the canvas stretches with the window), colours r,g,b,a 0..1. outline = the armour outline around the own tank (green = ricochet / chip, yellow = partial, red = pen; faces pointing away from the enemy use hidden).",
+  "note": "HUD sizes in pixels at the 1920x1080 base (the canvas stretches with the window), colours r,g,b,a 0..1. outline = the armour outline around the own tank (one ring on the hull, ADR 0023; green = ricochet / chip, yellow = partial, red = pen; faces pointing away from the enemy use hidden). aim_line = the predicted shell path from the muzzle (ShotPreview, only what the team sees): color up to the aim point, beyond_alpha x alpha past it, blocked_color when a wall / house / wreck / ally stops it short (X at that point), a ring (landing_radius_px) where it comes down or hits. spread_circle = the gun's current dispersion at the aim point: an ellipse on the ground, half-width = distance x tan(yaw cone) across the line of fire, half-length = distance x tan(elevation cone) along it (the height error at the target drawn as depth); grows while moving / turning the turret, shrinks when still; min_semi_axis_m keeps it visible at the smallest cone.",
   "font_size": 18,
   "toast_s": 2.0,
   "hp_bar": {
@@ -55,6 +55,23 @@
     "range_text_dx_px": 30,
     "range_text_dy_px": 34,
     "cursor_dot_px": 3
+  },
+  "aim_line": {
+    "color": [0.95, 0.95, 0.7, 0.85],
+    "blocked_color": [1, 0.25, 0.2, 0.95],
+    "width_px": 2,
+    "beyond_alpha": 0.35,
+    "landing_radius_px": 6,
+    "landing_line_px": 2,
+    "blocked_mark_px": 8,
+    "blocked_line_px": 3
+  },
+  "spread_circle": {
+    "color": [0.95, 0.95, 0.7, 0.9],
+    "fill_color": [0.95, 0.95, 0.7, 0.10],
+    "width_px": 2,
+    "segments": 48,
+    "min_semi_axis_m": 0.25
   },
   "cursor": {
     "note": "OS cursor in the fight. mode custom_visible = visible system cursor replaced by this dot (works over Steam Remote Play, B017); confined_hidden = hidden + confined, the HUD draws the dot (reticle.cursor_dot_px). F2 third person always captures.",
@@ -267,8 +284,6 @@
     ],
     "hull_pad_m": 0.22,
     "hull_thickness_m": 0.3,
-    "turret_pad_m": 0.08,
-    "turret_thickness_m": 0.17,
     "height_m": 0.06,
     "update_hz": 10
   },

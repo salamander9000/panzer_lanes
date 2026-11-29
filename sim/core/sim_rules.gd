@@ -34,6 +34,9 @@ var obstacle_height_low_m: float = 0.0
 var obstacle_height_high_m: float = 0.0
 var default_min_elevation_rad: float = 0.0
 var default_max_elevation_rad: float = 0.0
+## A predicted path that ends this close (m, horizontally) before the aim distance still counts as reaching it
+## ([ShotPreview]; HUD aim line and bots).
+var path_margin_m: float = 0.0
 var armour: ArmourRules = null
 
 
@@ -62,6 +65,7 @@ static func from_dicts(sim: Dictionary, armour_rules: Dictionary) -> SimRules:
 	r.obstacle_height_high_m = float(bal["obstacle_height_default_m"]["high"])
 	r.default_min_elevation_rad = deg_to_rad(float(bal["default_min_elevation_deg"]))
 	r.default_max_elevation_rad = deg_to_rad(float(bal["default_max_elevation_deg"]))
+	r.path_margin_m = float(bal["path_margin_m"])
 	r.standing_speed_mps = float(sim["movement"]["standing_speed_mps"])
 	r.vision_default_m = float(sim["vision"]["default_m"])
 	r.armour = ArmourRules.from_dict(armour_rules)

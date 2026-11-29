@@ -1224,6 +1224,17 @@ func test_sim_ballistics_block_is_checked() -> void:
 	_assert_error(errors, ["ballistics.obstacle_height_default_m.high: missing required key"])
 
 
+func test_path_margin_and_the_aim_line_view_keys_are_checked() -> void:
+	var errors := _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["ballistics"].erase("path_margin_m"))
+	_assert_error(errors, ["rules/sim.json: ballistics.path_margin_m: missing required key"])
+	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["ballistics"]["path_margin_m"] = 0)
+	_assert_error(errors, ["ballistics.path_margin_m: must be > 0"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d.erase("aim_line")), ["view/hud.json", "aim_line", "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["aim_line"]["beyond_alpha"] = 1.5), ["aim_line.beyond_alpha"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["spread_circle"].erase("segments")), ["spread_circle.segments", "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["aim_line"]["color"] = [1, 1, 2, 1]), ["aim_line.color", "colour"])
+
+
 func test_armour_rules_new_keys() -> void:
 	var errors := _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d.erase("heat_ricochet_deg"))
 	_assert_error(errors, ["rules/armour.json: heat_ricochet_deg: missing required key"])

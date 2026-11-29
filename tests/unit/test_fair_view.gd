@@ -72,10 +72,47 @@ func test_armour_outline_ignores_enemies_out_of_sight() -> void:
 		assert_eq((duel._outline._mats[key] as StandardMaterial3D).albedo_color, hidden, "%s neutral: the enemy is not seen" % key)
 	_move_enemy(duel, Vector2(0, 0))
 	duel._outline.refresh(duel._match, duel._match.state.tanks[0], duel._sight.seen)
-	assert_ne((duel._outline._mats["hull_front"] as StandardMaterial3D).albedo_color, hidden, "seen: the front faces it")
+	assert_ne((duel._outline._mats["front"] as StandardMaterial3D).albedo_color, hidden, "seen: the front faces it")
 
 
-# --- tracers and effects ------------------------------------------------------------------------------------------
+# --- the aim line ----------------------------------------------------------------------------------------------
+
+func test_aim_line_does_not_react_to_an_enemy_the_team_cannot_see() -> void:
+	var duel := await _duel()
+	var own: TankState = duel._match.state.tanks[0]
+	# the enemy stands 60 m ahead but behind the house line: take a spot out of sight (beyond 100 m) straight on the line
+	_move_enemy(duel, Vector2(0, -60))   # 120 m: unseen
+	duel._player.aim_point = Vector2(0, -60)
+	var blind: Dictionary = duel._hud.aim_preview()
+	assert_ne(blind["end_kind"], "tank", "an unseen tank is not on the path")
+	assert_eq(blind["target"], -1, "and not the intended target: nothing snaps to it")
+	_move_enemy(duel, Vector2(100, 100))   # far away from the line: the same answer without any enemy there
+	duel._player.aim_point = Vector2(0, -60)   # (the render step puts the aim point under the cursor)
+	var elsewhere: Dictionary = duel._hud.aim_preview()
+	assert_eq(blind["path"], elsewhere["path"], "the path is the same whether or not an unseen tank is on the line")
+	assert_eq(blind["aim_height_m"], elsewhere["aim_height_m"])
+	_move_enemy(duel, Vector2(0, 0))   # 60 m: seen
+	duel._player.aim_point = Vector2(0, 0)
+	var seen: Dictionary = duel._hud.aim_preview()
+	assert_eq(seen["target"], 1)
+	assert_eq(seen["end_kind"], "tank", "a seen tank ends the path")
+	assert_eq((seen["path"] as Array)[0], Vector3(own.muzzle().x, own.def.muzzle_height_m, own.muzzle().y), "from the sim muzzle")
+
+
+func test_aim_line_blocked_mark_is_data_driven_and_the_draw_runs() -> void:
+	var duel := await _duel()
+	_move_enemy(duel, Vector2(0, 0))
+	duel._player.aim_point = Vector2(0, 0)
+	duel._hud.size = Vector2(1920, 1080)
+	duel._hud._cam = duel._cam
+	duel._hud.queue_redraw()
+	await get_tree().process_frame   # a real draw pass over the aim line and the spread circle
+	assert_true(duel._hud.aim_preview().has("path"))
+	for key in ["aim_line", "spread_circle"]:
+		assert_true(_db.view("hud").has(key), key)
+
+
+# --- tracers and effects ---------------------------------------------------------------------------------------
 
 func _fire(duel: Node, shooter: int, aim: Vector2) -> Array[SimEvent]:
 	var events: Array[SimEvent] = duel._match.step({shooter: TankCommand.make(0.0, 0.0, aim, true)})
@@ -414,7 +451,7 @@ func test_hit_arc_does_not_trigger_for_a_hit_by_an_ally() -> void:
 	assert_eq(hud.hit_indicators().size(), 1, "the same hit by an enemy does")
 
 
-func test_turret_box_offset_moves_the_turret_mesh_and_the_outline_strips() -> void:
+func test_turret_box_offset_moves_the_turret_mesh_but_not_the_hull_outline() -> void:
 	var s := MatchSetup.new()
 	s.map_id = "duel_arena"
 	s.start = "headon"
@@ -434,7 +471,7 @@ func test_turret_box_offset_moves_the_turret_mesh_and_the_outline_strips() -> vo
 	var outline0: ArmourOutline = autofree(ArmourOutline.new())
 	add_child(outline0)
 	outline0.setup(def, _db.view("hud")["outline"], plain)
-	var strip0: float = (outline0._strips["turret_front"] as MeshInstance3D).position.z
+	var strip0: float = (outline0._strips["front"] as MeshInstance3D).position.z
 	def.turret_box_offset_m = 1.5   # the box sits 1.5 m ahead of the pivot
 	var moved: TankView = autofree(TankView.new())
 	add_child(moved)
@@ -443,10 +480,8 @@ func test_turret_box_offset_moves_the_turret_mesh_and_the_outline_strips() -> vo
 	var outline1: ArmourOutline = autofree(ArmourOutline.new())
 	add_child(outline1)
 	outline1.setup(def, _db.view("hud")["outline"], moved)
-	assert_almost_eq((outline1._strips["turret_front"] as MeshInstance3D).position.z, strip0 - 1.5, 1e-6, "outline follows")
-	assert_almost_eq((outline1._strips["turret_rear"] as MeshInstance3D).position.z,
-		(outline0._strips["turret_rear"] as MeshInstance3D).position.z - 1.5, 1e-6)
-	assert_eq((outline1._strips["hull_front"] as MeshInstance3D).position.z, (outline0._strips["hull_front"] as MeshInstance3D).position.z, "hull strips stay")
+	assert_eq((outline1._strips["front"] as MeshInstance3D).position.z, strip0, "the hull ring does not follow the turret box")
+	assert_false(outline1._strips.has("turret_front"))
 	def.turret_box_offset_m = 0.0
 
 

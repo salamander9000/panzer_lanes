@@ -11,7 +11,12 @@ extends Node3D
 ## in [method _make_controllers]. F3 toggles the bot debug overlay in the HUD.
 ##
 ## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
-## [--opponent=still|easy|normal|hard] [--botdebug] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]`. `--demo` drives toward the target (until `demo_gap_m`),
+## [--opponent=still|easy|normal|hard] [--loadout-player=gun=ID[,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug]
+## [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]`. `--loadout-*` replaces keys of the tank's
+## `data/view/duel.json` `default_loadouts` entry (the L/48 for the pz4g); the match composes the tank from it ([TankDef.compose]),
+## so reticle, aim line, outline and range all use the equipped gun (muzzle = the composed barrel length).
+## `--player-at=x,z[,heading_deg]` / `--target-at=...` put a tank somewhere else after the start (playtests and screenshots,
+## e.g. a target behind a low wall; the turret follows the heading; not a rule, a placement like `--ff`). `--demo` drives toward the target (until `demo_gap_m`),
 ## aims at it and fires continuously; `--ff=N` steps N ticks before the first frame (screenshots, playtests); `--pause` opens the pause menu at once.
 
 enum Phase { START, PLAYING, PAUSED }
@@ -27,6 +32,9 @@ var _player_tank: String = ""
 var _target_tank: String = ""
 var _start_name: String = ""
 var _opponent: String = "normal"
+var _loadout_player_arg: Dictionary = {}   # --loadout-player=gun=ID,kit=ID,engine=ID (merged over default_loadouts)
+var _loadout_target_arg: Dictionary = {}
+var _place_arg: Dictionary = {}   # tank id -> Vector3(x, z, heading_deg) from --player-at / --target-at
 var _seed_arg: int = -1
 var _reverse_override: int = -1
 var _demo: bool = false
@@ -138,6 +146,14 @@ func _parse_args() -> bool:
 			_hud.bot_debug = true
 		elif arg.begins_with("--opponent="):
 			_opponent = arg.substr(11)
+		elif arg.begins_with("--loadout-player="):
+			_loadout_player_arg = _parse_loadout(arg.substr(17))
+		elif arg.begins_with("--loadout-target="):
+			_loadout_target_arg = _parse_loadout(arg.substr(17))
+		elif arg.begins_with("--player-at="):
+			_place_arg[0] = _parse_place(arg.substr(12))
+		elif arg.begins_with("--target-at="):
+			_place_arg[1] = _parse_place(arg.substr(12))
 		elif arg == "--pause":
 			_open_pause = true
 		elif arg.begins_with("--ff="):
@@ -159,6 +175,24 @@ func _parse_args() -> bool:
 	return autostart
 
 
+## "gun=kwk37_l24,kit=x" -> {gun: "kwk37_l24", kit: "x"} (an unknown id fails the match setup with a message).
+static func _parse_loadout(text: String) -> Dictionary:
+	var out: Dictionary = {}
+	for part in text.split(",", false):
+		var kv := part.split("=", false, 1)
+		if kv.size() == 2:
+			out[kv[0].strip_edges()] = kv[1].strip_edges()
+	return out
+
+
+## "x,z" or "x,z,heading_deg" -> Vector3(x, z, heading_deg); the heading defaults to NAN (keep the start's).
+static func _parse_place(text: String) -> Vector3:
+	var p := text.split(",", false)
+	if p.size() < 2:
+		return Vector3(NAN, NAN, NAN)
+	return Vector3(float(p[0]), float(p[1]), float(p[2]) if p.size() > 2 else NAN)
+
+
 # --- match lifecycle -------------------------------------------------------------------------------------------
 
 func _on_start_requested(player_tank: String, target_tank: String, start: String, opponent: String) -> void:
@@ -176,8 +210,10 @@ func _start_match() -> void:
 	setup.map_id = duel_cfg["default_map"]
 	setup.start = _start_name
 	var loadouts: Dictionary = duel_cfg.get("default_loadouts", {})
-	setup.add_seat(int(duel_cfg["player_team"]), _player_tank, loadouts.get(_player_tank, {}))
-	setup.add_seat(int(duel_cfg["target_team"]), _target_tank, loadouts.get(_target_tank, {}))
+	var own_loadout: Dictionary = (loadouts.get(_player_tank, {}) as Dictionary).merged(_loadout_player_arg, true)
+	var target_loadout: Dictionary = (loadouts.get(_target_tank, {}) as Dictionary).merged(_loadout_target_arg, true)
+	setup.add_seat(int(duel_cfg["player_team"]), _player_tank, own_loadout)
+	setup.add_seat(int(duel_cfg["target_team"]), _target_tank, target_loadout)
 	setup.reverse_steer_inverted_override = _reverse_override
 	var seed_value := _seed_arg if _seed_arg >= 0 else int(Time.get_ticks_usec() & 0x7fffffff)
 	_match = Match.new(_db, setup, seed_value)
@@ -185,6 +221,7 @@ func _start_match() -> void:
 		_show_error("Match setup failed: " + ", ".join(_match.errors))
 		_match = null
 		return
+	_apply_placement()
 	print("duel: match seed %d (%s vs %s, start %s)" % [seed_value, _player_tank, _target_tank, _match.state.start_name])
 	_player_id = 0
 	_start_panel.visible = false
@@ -213,6 +250,22 @@ func _start_match() -> void:
 	if _open_pause:
 		_open_pause = false
 		_pause()
+
+
+## `--player-at` / `--target-at`: moves the tank (previous values follow, the turret points along the heading).
+func _apply_placement() -> void:
+	for id: int in _place_arg:
+		var p: Vector3 = _place_arg[id]
+		if is_nan(p.x) or id >= _match.state.tanks.size():
+			continue
+		var t := _match.state.tanks[id]
+		t.pos = Vector2(p.x, p.y)
+		t.prev_pos = t.pos
+		if not is_nan(p.z):
+			t.heading = deg_to_rad(p.z)
+			t.prev_heading = t.heading
+			t.turret_yaw = t.heading
+			t.prev_turret_yaw = t.heading
 
 
 ## One controller per seat: the player on seat 0, the chosen [Opponent] (fresh, for the new [Match]) on seat 1.

@@ -28,7 +28,7 @@ const AMMO_KIND := ""
 ## than any map.
 const COVER_RAY_M: float = 200.0
 ## Why the bot is not firing right now (`ok` when it asks to fire): `no_target`, `hidden`, `reload`, `range`, `aim`,
-## `bloom`, `line` (high obstacle in the way), `result` (ricochet / pointless chip; against a hull-down enemy the shot is evaluated on its turret, and it is
+## `bloom`, `line` (the predicted shell path is blocked: obstacle, wreck or ally before the aim point, [ShotPreview]), `short` (the gun cannot reach the aim point), `result` (ricochet / pointless chip; against a hull-down enemy the shot is evaluated on its turret, and it is
 ## blocked here only when the turret line misses, `covered`).
 var fire_block: StringName = &"no_target"
 ## Behaviour chosen at the last think: `engage`, `flank`, `cover`, `retreat` or `search`.
@@ -52,7 +52,6 @@ var _nav: BotNav = null
 var _driver: BotDriver = null
 var _tracks: Array[BotTrack] = []
 var _target: BotTrack = null
-var _high: Array[ConvexPoly] = []
 var _low: Array[ConvexPoly] = []
 var _none: Array[ConvexPoly] = []
 ## Scratch tank standing in for this bot in the armour queries (position, heading and turret yaw are overwritten by
@@ -101,7 +100,6 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String) -> void:
 	var me := m.state.tanks[p_seat_id]
 	_nav = BotNav.new(m.state.map, profile)
 	_driver = BotDriver.new(profile, _nav, me.def, _rng)
-	_high = Vision.high_polys(m.state)
 	for ob in m.state.map.obstacles:
 		if not ob.high:
 			_low.append(ob.poly)
@@ -500,13 +498,15 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 	var pivot := me.pivot()
 	var aim_world := ghost.pos   # the hull centre; the shell's height picks the part
 	_dist = pivot.distance_to(aim_world)
-	# lead: where the target will be when the shell arrives (scaled by lead_accuracy)
+	# lead: where the target will be when the shell arrives (scaled by lead_accuracy); the time of flight is the ballistic
+	# one (an arcing gun's shell is slow and its path is longer than the straight line), iterated from the lead point
 	var v := _target.vel * p.lead_accuracy
 	var pred := aim_world
-	var t := _dist / gun.shell_speed_mps
+	var aim_h := ShellAim.aimed_height(ghost.def, _enemy_hull_down, m.rules)
+	var t := _flight_time(me, pred, aim_h, m.rules)
 	for _i in 3:
 		pred = aim_world + v * t
-		t = pivot.distance_to(pred) / gun.shell_speed_mps
+		t = _flight_time(me, pred, aim_h, m.rules)
 	if tick >= _aim_err_until:
 		_aim_err = _rng.randf_range(-1.0, 1.0) * p.aim_error_rad
 		_aim_err_until = tick + p.aim_error_hold_ticks
@@ -537,8 +537,15 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 		fire_block = &"bloom"
 		return
 	var muzzle := me.muzzle()
-	if Vision.segment_blocked(muzzle, pivot + SimMath.dir(SimMath.heading_of(aim_vec)) * _dist, _high, m.state.wrecks):
+	# the path the shell would fly now (gun elevation through the aimed point, ADR 0020), as far as the bot's team sees
+	# the world: a wall, house, wreck or ally on the way, or an aim point the gun cannot reach, is no shot
+	var view := ShotPreview.view_state(m.state, me.team, Vision.team_visible_enemies(m.state, me.team))
+	var path := ShotPreview.preview(view, me, aim_point, m.rules)
+	if path["path_blocked"]:
 		fire_block = &"line"
+		return
+	if path["lands_short"]:
+		fire_block = &"short"
 		return
 	var ev := _evaluate(muzzle, ghost, m.rules, gun, _low)
 	# the gate is "is a hit worth it" (per-hit damage); how likely a hit is does not stop the shot (ADR 0018)
@@ -558,6 +565,14 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 ## hull-down (ADR 0018: a smaller target is hit more often from close by).
 func _engage_range() -> float:
 	return profile.engage_range_m * (profile.hull_down_engage_mult if _enemy_hull_down else 1.0)
+
+
+## Seconds a shell of [param me]'s gun needs to reach [param target] (a point at the aimed height [param aim_h]): the
+## horizontal distance from the muzzle over the shell's horizontal speed at the elevation [method Ballistics.launch] picks.
+func _flight_time(me: TankState, target: Vector2, aim_h: float, rules: SimRules) -> float:
+	var d := me.muzzle().distance_to(target)
+	var l := Ballistics.launch(me.def.gun, rules, me.def.muzzle_height_m, d, aim_h)
+	return d / float(l["hspeed"])
 
 
 ## The farthest a bot fires at: the gun's range scaled by `fire_range_frac`, and never beyond the level's `fire_range_m`.

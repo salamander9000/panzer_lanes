@@ -90,15 +90,17 @@ static func launch(gun: GunDef, rules: SimRules, muzzle_h: float, aim_dist: floa
 
 ## The flight a shot of [param gun] would make (no dispersion): from [param muzzle] (x, z) at [param muzzle_h], along
 ## [param yaw] (radians, [SimMath] heading, as the turret points), with the gun elevated through the aim point at
-## [param aim_height]; the aim distance is the distance from the muzzle to [param aim_point] measured along the yaw.
+## [param aim_height]; the aim distance is the straight distance from the muzzle to [param aim_point], as [method
+## Gun.update] takes it (`ShellAim.aim_at().distance`: to the intended target's hull centre, or to the aim point), also
+## when the turret has not yet come round and [param yaw] is off the line to the point.
 ## With a [param state] (map, tanks, wrecks) the flight is cut where it hits something, exactly as [method
 ## Shells.sweep] does for a live shell ([param owner_id] is never hit); without it only the ground, the gun's range
 ## stop it. Returns the dictionary of [method fly] plus `elevation_deg`, `clamped`, `reachable`.
 static func predict(gun: GunDef, rules: SimRules, muzzle: Vector2, muzzle_h: float, yaw: float, aim_point: Vector2,
 		aim_height: float, state: MatchState = null, owner_id: int = -1) -> Dictionary:
 	var dir := SimMath.dir(yaw)
-	var aim_dist := (aim_point - muzzle).dot(dir)
-	var l := launch(gun, rules, muzzle_h, maxf(aim_dist, 0.0), aim_height)
+	var aim_dist := muzzle.distance_to(aim_point)
+	var l := launch(gun, rules, muzzle_h, aim_dist, aim_height)
 	var res := fly(gun, rules, muzzle, muzzle_h, dir, l, state, owner_id)
 	res["elevation_deg"] = l["elevation_deg"]
 	res["clamped"] = l["clamped"]
@@ -134,14 +136,16 @@ static func fly(gun: GunDef, rules: SimRules, muzzle: Vector2, muzzle_h: float, 
 		var t_hit := 1.0
 		if r["kind"] != "":
 			t_hit = r["t"]
-		var end := a.lerp(b, t_hit)
+		var end := b   # exactly the live shell's position when it flies on (a lerp with t = 1 can differ in the last bit)
+		if r["kind"] != "":
+			end = r["point"]   # the point the live shell reports (a tank hit: the entry point of the box)
 		over_obstacle = over_obstacle or bool(r["over_obstacle"])
 		peak = maxf(peak, end.y)
 		path.append(end)
 		t_end = t0 + float(seg["dt"]) * t_hit
 		if r["kind"] != "":
 			kind = r["kind"]
-			end_id = r["id"]
+			end_id = str(r["tank"]) if kind == "tank" else r["id"]
 			break
 		if seg["range_end"]:
 			break

@@ -250,6 +250,12 @@ Details and numbers: [tank_combat as built 2.2](tank_combat.md#ballistics-heat-o
   {path: Array[Vector3], landing_point, time_of_flight_s, end_kind, end_id, blocked, peak_height_m, over_obstacle,
   elevation_deg, clamped, reachable}`. With a `MatchState` the prediction is cut by obstacles, wrecks and tanks exactly as a live
   shell (`Shells.sweep` is shared). World points are `Vector3(x, height, z)`.
+- **`ShotPreview`** (`sim/combat/shot_preview.gd`, static; the HUD aim line and the bots): `view_state(state, team, seen_enemy_ids)
+  -> MatchState` (own tanks + seen enemies + map + wrecks: the world a team knows) and `preview(view, shooter, aim_point, rules) ->`
+  the `Ballistics.fly` dictionary plus `aim_distance_m`, `aim_height_m`, `target`, `reach_m`, `aim_index`, `path_blocked`,
+  `blocker`, `lands_short`; `SimRules.path_margin_m`. **`Gun.cone_rad(t)` / `vertical_cone_rad(t, hull_down, rules)` /
+  `dispersion_deg` / `vertical_dispersion_deg`**: the dispersion cone of the next shot (the number `Gun.update` draws with).
+  [Built](tank_combat.md#reticle-aim-line-spread-circle-and-bot-arc-aiming-22-ballistics-part-2).
 - **`ShellState`**: `pos` / `prev_pos` (2D, as before) plus `height` / `prev_height`, `origin`, `origin_h`, `speed` (now the
   **horizontal** speed), `vz`, `gravity`, `ticks`, `ammo`, `over_obstacle`, `launch_elevation_deg`, `reachable`, `clamped`;
   `ShellState.make(...)` builds one by hand. The view draws a tracer from `prev_pos` / `prev_height` to `pos` / `height`.

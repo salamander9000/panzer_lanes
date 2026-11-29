@@ -6,6 +6,29 @@ extends RefCounted
 const RELOAD_EPS: float = 1.0e-6
 
 
+## Half-width (rad) of the yaw dispersion cone of [param t]'s next shot: the gun's `base` plus the bloom that moving and
+## turning the turret have built up (it decays over `recovery_s`, see [method update]). The yaw error of a shot is uniform
+## in `+-` this; the one number [method update], the bots and the HUD spread circle read.
+static func cone_rad(t: TankState) -> float:
+	return t.def.gun.base_disp_rad + t.bloom_rad
+
+
+## Half-width (rad) of the elevation error cone: [method cone_rad] x `shells.vertical_dispersion_mult` (x
+## `shells.hull_down_vertical_mult` when [param hull_down], ADR 0018).
+static func vertical_cone_rad(t: TankState, hull_down: bool, rules: SimRules) -> float:
+	return cone_rad(t) * ShellAim.vertical_mult(hull_down, rules)
+
+
+## [method cone_rad] in degrees (HUD).
+static func dispersion_deg(t: TankState) -> float:
+	return rad_to_deg(cone_rad(t))
+
+
+## [method vertical_cone_rad] in degrees (HUD).
+static func vertical_dispersion_deg(t: TankState, hull_down: bool, rules: SimRules) -> float:
+	return rad_to_deg(vertical_cone_rad(t, hull_down, rules))
+
+
 ## One tick for a living tank: reload countdown, bloom update, and the shot when [param fire] is set and the gun
 ## is loaded. [param turret_step] = |turret traverse| of this tick (rad, from [method Turret.step]). A shot makes
 ## exactly two draws from [param rng], always in this order: the horizontal deviation (yaw error), then the elevation
@@ -37,13 +60,13 @@ static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules
 		return null
 	t.reload_left_s = gun.reload_s
 	var muzzle := t.muzzle()
-	var cone := gun.base_disp_rad + t.bloom_rad
+	var cone := cone_rad(t)
 	var deviation := rng.randf_range(-1.0, 1.0) * cone
 	var elevation_draw := rng.randf_range(-1.0, 1.0)
 	var aim_point := t.aim_point if t.has_aim else t.pivot()
 	var aim := ShellAim.aim_at(state, t, muzzle, aim_point, rules)
 	# ADR 0018: a hull-down target is a smaller target, the elevation error is wider (same draw, bigger factor)
-	var elevation := elevation_draw * cone * ShellAim.vertical_mult(bool(aim["hull_down"]), rules)
+	var elevation := elevation_draw * cone * ShellAim.vertical_mult(bool(aim["hull_down"]), rules)   # = elevation_draw x vertical_cone_rad
 	var launch := Ballistics.launch(gun, rules, def.muzzle_height_m, float(aim["distance"]), float(aim["height"]), elevation)
 	var shell := ShellState.new()
 	shell.owner = t.id

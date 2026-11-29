@@ -242,9 +242,9 @@ stack upward by `stack_step_px` instead of overprinting; kill feed top right ("<
 camera, reverse steering) and a toast when F1 / F2 change it; end banner ("YOU WIN" / "YOU LOSE"; "TARGET DESTROYED" only against a still target, i.e. no bot; R restarts; not drawn while the pause menu or start panel is open;
 `Hud.menu_open`; see "End banner" below). The indicator line reads "Controls A | follow camera | reverse steering normal | Esc menu ...".
 
-**Armour outline** (`ArmourOutline`): eight strips (hull and turret x front / left / right / rear) on the own tank at roof
+**Armour outline** (`ArmourOutline`): four strips (front / left / right / rear; one ring on the hull since ADR 0023, 2.2) on the own tank at roof
 height, so the hull does not hide them from the camera, refreshed at `update_hz` (10) from
-`Armour.expected_per_face(enemy.def.gun, enemy.pivot(), own, rules.armour)` for every living enemy. Colour = result:
+`Armour.expected_per_face(enemy.def.gun, enemy.pivot(), own, rules.armour)["hull"]` for every living enemy the team sees. Colour = result:
 ricochet and chip green, partial yellow, pen red (`hud.json outline.colors`). Rule: a strip is coloured only if its face points
 toward an enemy (`visible`; for the side the one nearest the enemy, picked by the sign of the dot with the box's right axis);
 the others (rear when the enemy is in front, the far side) are neutral grey (`hidden_color`); with several enemies the worst

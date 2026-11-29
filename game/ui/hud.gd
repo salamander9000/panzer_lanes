@@ -175,6 +175,7 @@ func _draw() -> void:
 	_draw_hit_directions()
 	_draw_hit_markers()
 	if own.alive and not menu_open:
+		_draw_aim_line(own)
 		_draw_reticle(own)
 	_draw_hp_bar(own)
 	_draw_kill_feed()
@@ -198,6 +199,103 @@ func _draw_hp_bar(own: TankState) -> void:
 	draw_rect(Rect2(x, y, w * frac, h), col)
 	_text(Vector2(x, y + h - 5), "HP %d / %d      %s" % [own.hp, own.max_hp, _ammo.to_upper()], int(_cfg["font_size"]),
 		ViewUtil.color(c["text_color"]), HORIZONTAL_ALIGNMENT_CENTER, w)
+
+
+# --- aim line and spread circle (ADR 0020) ---------------------------------------------------------------------
+
+## What a shot fired now would do, [method ShotPreview.preview] for the own tank and the player's aim point, as far as the
+## team sees the world: only the enemies in [member SightView.seen] exist for it (an unseen tank neither stops the line
+## nor changes the aimed height; ADR 0016). `{}` while there is no match or the tank is dead. The one place the HUD asks.
+func aim_preview() -> Dictionary:
+	if _match == null or _sight == null or _ctrl == null:
+		return {}
+	var own := _match.state.tanks[_own_id]
+	if not own.alive:
+		return {}
+	var view := ShotPreview.view_state(_match.state, own.team, _sight.seen)
+	return ShotPreview.preview(view, own, _ctrl.aim_point, _match.rules)
+
+
+## Screen points of the world points [param pts] (index range [param from] .. [param to] inclusive), shifted by
+## [param shift]; points behind the camera are left out.
+func _screen_run(pts: Array[Vector3], from: int, to: int, shift: Vector3) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(from, mini(to, pts.size() - 1) + 1):
+		var s := _cam.screen_of(pts[i] + shift)
+		if s != Vector2.INF:
+			out.append(s)
+	return out
+
+
+## The predicted path from the muzzle (`hud.json` `aim_line`): normal colour up to the aim point, fainter beyond it, red when
+## a wall, house, wreck or ally stops it short of the aim point, ending in a landing ring (where the shell comes down or
+## hits) or a red X (blocked). The spread circle of the gun's present dispersion goes at the aim point. View only: the path,
+## the block rule and the dispersion cones are all the sim's ([ShotPreview], [Gun]).
+func _draw_aim_line(own: TankState) -> void:
+	var pv := aim_preview()
+	if pv.is_empty():
+		return
+	var c: Dictionary = _cfg["aim_line"]
+	var path: Array[Vector3] = pv["path"]
+	var blocked: bool = pv["path_blocked"]
+	# the sim plane position is the last tick's: follow the tank's interpolated position so the line does not step at 30 Hz
+	var g := _views[_own_id].hull_root.global_position
+	var shift := Vector3(g.x - own.pos.x, 0.0, g.z - own.pos.y)
+	var col := ViewUtil.color(c["blocked_color"] if blocked else c["color"])
+	var faint := col
+	faint.a *= float(c["beyond_alpha"])
+	var width := float(c["width_px"])
+	var split: int = int(pv["aim_index"])
+	if split < 0:
+		split = path.size() - 1
+	var near := _screen_run(path, 0, split, shift)
+	if near.size() >= 2:
+		draw_polyline(near, col, width, true)
+	var far := _screen_run(path, split, path.size() - 1, shift)
+	if far.size() >= 2:
+		draw_polyline(far, faint, width, true)
+	var end := _cam.screen_of(path[path.size() - 1] + shift)
+	if end != Vector2.INF:
+		if blocked:
+			var m := float(c["blocked_mark_px"])
+			var lw := float(c["blocked_line_px"])
+			draw_line(end + Vector2(-m, -m), end + Vector2(m, m), col, lw)
+			draw_line(end + Vector2(-m, m), end + Vector2(m, -m), col, lw)
+		else:
+			draw_arc(end, float(c["landing_radius_px"]), 0.0, TAU, 24, col, float(c["landing_line_px"]), true)
+			draw_circle(end, float(c["landing_line_px"]), col)
+	_draw_spread(own, pv)
+
+
+## The current dispersion at the aim point: an ellipse on the ground, half-width `distance x tan(yaw cone)` across the line
+## of fire, half-length `distance x tan(elevation cone)` along it (the height error at the target drawn as depth). The
+## cones are [method Gun.cone_rad] / [method Gun.vertical_cone_rad] (bloom from moving and turning, hull-down widening).
+func _draw_spread(own: TankState, pv: Dictionary) -> void:
+	var c: Dictionary = _cfg["spread_circle"]
+	var gun := own.def.gun
+	var muzzle := own.muzzle()
+	var to_aim := _ctrl.aim_point - muzzle
+	if to_aim.length() < 0.01:
+		return
+	var dir := to_aim.normalized()
+	var d := minf(float(pv["aim_distance_m"]), gun.max_range_m)
+	var centre := muzzle + dir * d
+	var min_axis := float(c["min_semi_axis_m"])
+	var half_w := maxf(d * tan(Gun.cone_rad(own)), min_axis)
+	var half_l := maxf(d * tan(Gun.vertical_cone_rad(own, bool(pv["hull_down"]), _match.rules)), min_axis)
+	var side := Vector2(-dir.y, dir.x)
+	var pts := PackedVector2Array()
+	var n := int(c["segments"])
+	for i in n:
+		var a := TAU * float(i) / float(n)
+		var p := centre + side * (half_w * cos(a)) + dir * (half_l * sin(a))
+		var s := _cam.screen_of(ViewUtil.v3(p, 0.0))
+		if s == Vector2.INF:
+			return
+		pts.append(s)
+	draw_colored_polygon(pts, ViewUtil.color(c["fill_color"]))
+	pts.append(pts[0])
+	draw_polyline(pts, ViewUtil.color(c["color"]), float(c["width_px"]), true)
 
 
 ## Where the cursor (reload ring) and the reticle (clamped to the gun's range) are on screen this frame.
