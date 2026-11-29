@@ -342,11 +342,11 @@ func test_loadout_args_compose_the_tank_and_the_view_uses_the_sim_muzzle() -> vo
 	var duel: Node = autofree(load("res://game/duel/duel.tscn").instantiate())
 	add_child(duel)
 	await get_tree().process_frame
-	duel._loadout_player_arg = {"gun": "kwk37_l24"}
+	duel._loadout_player_arg = {"configuration": "short_75", "gun": "kwk37_l24"}
 	duel._seed_arg = 5
 	duel._on_start_requested("pz4g", "m4_75", "headon", "still")
 	var own: TankState = duel._match.state.tanks[0]
-	assert_eq(own.def.gun.id, "kwk37_l24", "the arg replaces the default_loadouts L/48")
+	assert_eq(own.def.gun.id, "kwk37_l24", "the args replace the default_loadouts configuration and L/48")
 	assert_almost_eq(own.muzzle().distance_to(own.pivot()), 2.05, 1e-4, "the muzzle uses the equipped gun's barrel")
 	duel._player.aim_point = Vector2(0, 0)
 	var p: Dictionary = duel._hud.aim_preview()

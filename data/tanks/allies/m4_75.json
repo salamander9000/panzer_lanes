@@ -41,26 +41,6 @@
   "gun": "m3_75",
   "price": 1500,
   "upgrades": {
-    "guns": [
-      {
-        "gun": "m3_75",
-        "price": 0,
-        "stock": true,
-        "requires": null
-      },
-      {
-        "gun": "m1a1_76",
-        "price": 600,
-        "stock": false,
-        "requires": "m3_75"
-      },
-      {
-        "gun": "m4_105",
-        "price": 500,
-        "stock": false,
-        "requires": "m3_75"
-      }
-    ],
     "kits": [
       {
         "kit": "m4_front_applique",
@@ -79,9 +59,140 @@
       }
     ]
   },
-  "abilities": {
-    "E": "apcr_burst"
-  },
+  "configurations": [
+    {
+      "id": "gun_75",
+      "name": "75 mm M3",
+      "role": "medium",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "stabilizer"
+      },
+      "guns": [
+        {
+          "gun": "m3_75",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ]
+    },
+    {
+      "id": "gun_76",
+      "name": "76 mm M1A1 (T23 turret)",
+      "role": "medium",
+      "price": 600,
+      "stock": false,
+      "abilities": {
+        "E": "hvap"
+      },
+      "guns": [
+        {
+          "gun": "m1a1_76",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "model": {
+        "turret": "t23"
+      },
+      "shape": {
+        "turret": {
+          "length_m": 2.47,
+          "width_m": 2.06,
+          "height_m": 0.78,
+          "box_offset_m": -0.01
+        }
+      },
+      "note": "E hvap uses the gun's existing M93 ammo.apcr table. Price carried over from the old gun line (600), no balancing. Historical note on the ability: E = apcr_burst: US HVAP (M93 for the 76 mm, issued from late 1944 in small numbers; the 75 mm T45 HVAP was developed but not issued). The stock 75 mm M3 has no apcr table, so the ability data (later) must give a game APCR profile for guns without one. smoke_screen (2-inch M3 smoke mortar) was rejected because it duplicates the medium role's Q."
+    },
+    {
+      "id": "howitzer_105",
+      "name": "105 mm howitzer M4",
+      "role": "medium",
+      "price": 500,
+      "stock": false,
+      "abilities": {
+        "E": "demo_shot"
+      },
+      "guns": [
+        {
+          "gun": "m4_105",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "model": {
+        "turret": "m4_105"
+      },
+      "shape": {
+        "turret": {
+          "length_m": 2.21,
+          "box_offset_m": 0.06
+        }
+      },
+      "labels": [
+        "game_fit"
+      ],
+      "note": "Historically the 105 fit used a welded hull; the cast M4A1 hull is a game abstraction. Price carried over from the old gun line (500)."
+    },
+    {
+      "id": "m10",
+      "name": "M10 tank destroyer (3-inch)",
+      "role": "td",
+      "planned": true,
+      "abilities": {
+        "E": "fighting_withdrawal"
+      },
+      "note": "Open-top turret on a new upper hull, needs a model."
+    },
+    {
+      "id": "m32",
+      "name": "M32 recovery vehicle",
+      "role": "support",
+      "planned": true,
+      "abilities": {
+        "E": "recovery_assist"
+      },
+      "labels": [
+        "fictional"
+      ],
+      "note": "Cannon fit fictional if needed."
+    },
+    {
+      "id": "jumbo",
+      "name": "M4A3E2 Jumbo (75/76)",
+      "role": "heavy",
+      "planned": true,
+      "labels": [
+        "candidate"
+      ],
+      "note": "Role open (E open)."
+    },
+    {
+      "id": "firefly",
+      "name": "Sherman Firefly (17-pdr)",
+      "role": "medium",
+      "planned": true,
+      "labels": [
+        "candidate"
+      ],
+      "note": "E open."
+    },
+    {
+      "id": "m36",
+      "name": "M36 Jackson (90 mm)",
+      "role": "td",
+      "planned": true,
+      "labels": [
+        "candidate"
+      ],
+      "note": "E open."
+    }
+  ],
   "armour": {
     "front": {
       "mm": 51,
@@ -172,7 +283,6 @@
         "roof_mm": 25
       }
     },
-    "abilities_note": "E = apcr_burst: US HVAP (M93 for the 76 mm, issued from late 1944 in small numbers; the 75 mm T45 HVAP was developed but not issued). The stock 75 mm M3 has no apcr table, so the ability data (later) must give a game APCR profile for guns without one. smoke_screen (2-inch M3 smoke mortar) was rejected because it duplicates the medium role's Q.",
     "armour_note": "game = historical"
   },
   "source": "historical",
@@ -198,5 +308,5 @@
     "historical.offroad_speed_kmh",
     "armour"
   ],
-  "note": "M4A1 (75 mm) Sherman, mid production (cast hull with 56 deg 51 mm glacis, before the late-1943 47 deg 63.5 mm hull). Hull front = the 51 mm glacis @ 56 deg from vertical (91 mm LOS square-on; the driver/co-driver hatch hoods are only 37-55 deg and weaker, not modelled); sides 38 mm @ 0; rear 38 mm @ 0-10, 10 used; turret front = the cast 76 mm front @ 30 deg (the 76 mm gun shield is vertical, 51 mm rotor shield behind). Dimensions: hull length, width, height over hatch, fire height 2.235 m (88 in), ring 1.75 m are Hunnicutt/afvdatabase; hull roof 1.92 m, turret box (2.05 x 2.0 x 0.725 m above the ring, hatches excluded, centred 0.13 m ahead of the ring), pivot 0.0 m and ring-to-muzzle 2.80 m (muzzle inside the 5.84 m overall length, 0.0 gun overhang) are measured off the 4-view drawing (model m4_75). Real reverse speed not found. Game mobility/hp/traverse are the briefed tuned values: 11.5 m/s = 41 km/h vs 34-39 real. Real traverse 24 deg/s vs game 50. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 51 mm @ 56, side 40 @ 0, rear 40 @ 5, roof 20 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour."
+  "note": "M4A1 (75 mm) Sherman, mid production (cast hull with 56 deg 51 mm glacis, before the late-1943 47 deg 63.5 mm hull). Hull front = the 51 mm glacis @ 56 deg from vertical (91 mm LOS square-on; the driver/co-driver hatch hoods are only 37-55 deg and weaker, not modelled); sides 38 mm @ 0; rear 38 mm @ 0-10, 10 used; turret front = the cast 76 mm front @ 30 deg (the 76 mm gun shield is vertical, 51 mm rotor shield behind). Dimensions: hull length, width, height over hatch, fire height 2.235 m (88 in), ring 1.75 m are Hunnicutt/afvdatabase; hull roof 1.92 m, turret box (2.05 x 2.0 x 0.725 m above the ring, hatches excluded, centred 0.13 m ahead of the ring), pivot 0.0 m and ring-to-muzzle 2.80 m (muzzle inside the 5.84 m overall length, 0.0 gun overhang) are measured off the 4-view drawing (model m4_75). Real reverse speed not found. Game mobility/hp/traverse are the briefed tuned values: 11.5 m/s = 41 km/h vs 34-39 real. Real traverse 24 deg/s vs game 50. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 51 mm @ 56, side 40 @ 0, rear 40 @ 5, roof 20 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour. Family (ADR 0026, 0028): this file is the Sherman family at tier 2; its configurations (75 mm stock, 76 mm in the T23 turret, 105 mm howitzer, planned M10 / M32 / Jumbo / Firefly / M36) hold the gun lines (the old upgrades.guns, prices carried over unchanged: no balancing) and E abilities (the old apcr_burst became hvap on the 76); kits and engines stay family-wide. The top-level role and gun are the stock configuration's (gun_75, m3_75). B057: the gun_76 / howitzer_105 configurations override the turret box, the side kit the hull width."
 }

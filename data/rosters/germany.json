@@ -1,324 +1,393 @@
 {
- "id": "germany",
- "source": "historical",
- "refs": [
-  "Jentz/Doyle, Panzer Tracts",
-  "Zaloga (Osprey/New Vanguard)",
-  "Hunnicutt, Sherman / Pershing / Firepower",
-  "Fletcher, British AFVs",
-  "Wikipedia (pointer only)"
- ],
- "note": "Draft tier grid for Germany (progression spec, ADR 0019). 'roles' lists existing tank data files only; everything else is 'planned' with the intended id. Entries with source 'game' fill history gaps (light at tier 4, support at tier 2 gun). No German light/support tank above the Puma/Bergepanther existed; tier 5 stays rare (Maus, Jagdtiger).",
- "tiers": [
-  {
-   "tier": 0,
-   "roles": {
-    "light": []
-   },
-   "planned": [
+  "id": "germany",
+  "source": "game",
+  "refs": [
+    "design/ROSTER_PROPOSAL.md",
+    "design/decisions/0026-roster-families-configurations.md"
+  ],
+  "note": "families -> configurations; only pz4g and m4_75 are built, the rest planned; tiger1.json and pz4h.json stay as Phase 1 data files but are not in the roster; the old historian draft grid (incl. USSR) was replaced (ADR 0026). Configuration ids, E abilities (suggested, from the proposal's vocabulary) and labels are drafts; no E = open.",
+  "tiers": [
     {
-     "id": "pz2",
-     "name": "Panzer II Ausf. F",
-     "role": "light",
-     "nation": "germany",
-     "year": 1941,
-     "note": "Tier 0 start light: 2 cm KwK 30 autocannon, 35 mm front, 10 t. Weakest scout of the roster, as intended.",
-     "refs": [
-      "Jentz/Doyle, Panzer Tracts 2-2",
-      "Wikipedia: Panzer II"
-     ],
-     "source": "historical"
+      "tier": 0,
+      "families": [
+        {
+          "id": "pz2",
+          "name": "Panzer II",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_20",
+              "name": "20 mm autocannon",
+              "role": "light",
+              "abilities": {
+                "E": "observe"
+              }
+            },
+            {
+              "id": "gun_37",
+              "name": "37 mm cannon",
+              "role": "light",
+              "abilities": {
+                "E": "observe"
+              },
+              "labels": [
+                "fictional"
+              ],
+              "note": "Fictional fit."
+            }
+          ],
+          "note": "Starter light (Q Sprint)."
+        }
+      ]
+    },
+    {
+      "tier": 1,
+      "families": [
+        {
+          "id": "pz3",
+          "name": "Panzer III",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_50",
+              "name": "50 mm",
+              "role": "medium",
+              "abilities": {
+                "E": "vision_port_shot"
+              }
+            },
+            {
+              "id": "short_75",
+              "name": "Short 75 mm",
+              "role": "medium",
+              "abilities": {
+                "E": "quick_lay"
+              }
+            },
+            {
+              "id": "engineer",
+              "name": "Engineer (game conversion)",
+              "role": "support",
+              "abilities": {
+                "E": "rapid_construction"
+              },
+              "labels": [
+                "game_fit"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "stug3",
+          "name": "StuG III",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "short_75",
+              "name": "Short 75 mm",
+              "role": "td",
+              "abilities": {
+                "E": "quick_lay"
+              }
+            },
+            {
+              "id": "long_75",
+              "name": "Long 75 mm",
+              "role": "td",
+              "abilities": {
+                "E": "smoke_dischargers"
+              }
+            },
+            {
+              "id": "stuh_42",
+              "name": "StuH 42, 105 mm assault howitzer",
+              "role": "td",
+              "abilities": {
+                "E": "demo_shot"
+              }
+            }
+          ],
+          "note": "All three use Q Ambush for now."
+        }
+      ]
+    },
+    {
+      "tier": 2,
+      "families": [
+        {
+          "id": "pz4g",
+          "note": "Pz IV family: configurations in data/tanks/germany/pz4g.json."
+        },
+        {
+          "id": "luchs",
+          "name": "Luchs (VK 13.03)",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_20",
+              "name": "20 mm",
+              "role": "light",
+              "abilities": {
+                "E": "observe"
+              }
+            },
+            {
+              "id": "gun_50",
+              "name": "50 mm",
+              "role": "light",
+              "abilities": {
+                "E": "fighting_withdrawal"
+              },
+              "labels": [
+                "game_fit"
+              ],
+              "note": "Proposed fit; verify the turret design and build status before art or data work."
+            }
+          ],
+          "note": "Distinct VK 13.03 chassis, not a refitted Panzer II."
+        }
+      ]
+    },
+    {
+      "tier": 3,
+      "families": [
+        {
+          "id": "panther",
+          "name": "Panther",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "long_75",
+              "name": "Long 75 mm",
+              "role": "medium",
+              "abilities": {
+                "E": "vision_port_shot"
+              }
+            },
+            {
+              "id": "howitzer_105",
+              "name": "105 mm (game fit)",
+              "role": "medium",
+              "abilities": {
+                "E": "demo_shot"
+              },
+              "labels": [
+                "game_fit"
+              ]
+            },
+            {
+              "id": "bergepanther",
+              "name": "Bergepanther recovery vehicle",
+              "role": "support",
+              "abilities": {
+                "E": "recovery_assist"
+              },
+              "labels": [
+                "fictional"
+              ],
+              "note": "Cannon fit fictional if needed."
+            },
+            {
+              "id": "jagdpanther",
+              "name": "Jagdpanther, 88 mm",
+              "role": "td",
+              "abilities": {
+                "E": "fighting_withdrawal"
+              }
+            }
+          ]
+        },
+        {
+          "id": "tiger_i",
+          "name": "Tiger I",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gunfighter",
+              "name": "88 mm gunfighter preset",
+              "role": "heavy",
+              "abilities": {
+                "E": "quick_lay"
+              }
+            },
+            {
+              "id": "breakthrough",
+              "name": "88 mm breakthrough preset (equipment + E)",
+              "role": "heavy",
+              "abilities": {
+                "E": "smoke_dischargers"
+              },
+              "note": "Merge with gunfighter if the difference is only cosmetic or small stat changes."
+            }
+          ],
+          "note": "Becomes this family when built; data/tanks/germany/tiger1.json is the Phase 1 tank, not in the roster."
+        }
+      ]
+    },
+    {
+      "tier": 4,
+      "families": [
+        {
+          "id": "e50",
+          "name": "E 50",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_88",
+              "name": "88 mm (paper chassis, game-designed fit)",
+              "role": "medium",
+              "abilities": {
+                "E": "vision_port_shot"
+              },
+              "labels": [
+                "prototype"
+              ]
+            },
+            {
+              "id": "howitzer_105",
+              "name": "105 mm howitzer",
+              "role": "medium",
+              "abilities": {
+                "E": "demo_shot"
+              },
+              "labels": [
+                "prototype",
+                "game_fit"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "tiger2",
+          "name": "Tiger II",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "long_88",
+              "name": "Long 88 mm",
+              "role": "heavy",
+              "abilities": {
+                "E": "quick_lay"
+              }
+            },
+            {
+              "id": "assault_105",
+              "name": "105 mm assault",
+              "role": "heavy",
+              "abilities": {
+                "E": "demo_shot"
+              },
+              "labels": [
+                "fictional"
+              ]
+            },
+            {
+              "id": "jagdtiger",
+              "name": "Jagdtiger, 128 mm",
+              "role": "td",
+              "abilities": {
+                "E": "precision_shot"
+              }
+            },
+            {
+              "id": "engineer",
+              "name": "Engineer (fictional conversion)",
+              "role": "support",
+              "abilities": {
+                "E": "recovery_assist"
+              },
+              "labels": [
+                "fictional"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "vk1602",
+          "name": "VK 16.02 Leopard",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_50",
+              "name": "50 mm (canceled design, game realization)",
+              "role": "light",
+              "abilities": {
+                "E": "smoke_dischargers"
+              },
+              "labels": [
+                "prototype"
+              ]
+            },
+            {
+              "id": "gun_75",
+              "name": "75 mm (fictional conversion)",
+              "role": "light",
+              "abilities": {
+                "E": "observe"
+              },
+              "labels": [
+                "prototype",
+                "fictional"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tier": 5,
+      "families": [
+        {
+          "id": "maus",
+          "name": "Maus",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_128",
+              "name": "128 mm + coaxial 75 mm",
+              "role": "heavy",
+              "abilities": {
+                "E": "secondary_gun"
+              },
+              "labels": [
+                "prototype"
+              ]
+            }
+          ],
+          "note": "Rare capstone; the secondary shot does not reset the main reload."
+        },
+        {
+          "id": "e100",
+          "name": "E 100",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "siege_150",
+              "name": "Fixed 150 mm siege casemate",
+              "role": "td",
+              "abilities": {
+                "E": "demo_shot"
+              },
+              "labels": [
+                "prototype",
+                "fictional"
+              ],
+              "note": "Fictional conversion of the real E 100 project."
+            }
+          ]
+        }
+      ]
     }
-   ]
-  },
-  {
-   "tier": 1,
-   "roles": {
-    "light": [],
-    "medium": [],
-    "td": []
-   },
-   "planned": [
-    {
-     "id": "pz38t",
-     "name": "Panzer 38(t) Ausf. E/F",
-     "role": "light",
-     "nation": "germany",
-     "year": 1940,
-     "note": "Czech-built 3.7 cm KwK 38(t) L/47 gun, 25 mm front (30 mm on F), fast and reliable; stronger than Pz II, weaker than Pz III. Draft tier-1 light kept.",
-     "refs": [
-      "Jentz, Panzer Tracts 18",
-      "Wikipedia: Panzer 38(t)"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "pz3j",
-     "name": "Panzer III Ausf. J",
-     "role": "medium",
-     "nation": "germany",
-     "year": 1941,
-     "note": "5 cm KwK 38 L/42 (later L/60), 50 mm front, 3-man turret + radio. Tier 1 as the 1940-42 workhorse; gun line could use L/42 -> L/60 and the Ausf. N 7.5 cm L/24 as a HEAT sidegrade.",
-     "refs": [
-      "Jentz/Doyle, Panzer Tracts 3-2",
-      "Wikipedia: Panzer III"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "marder3",
-     "name": "Panzerjaeger 38(t) mit 7,62 cm PaK 36(r) 'Marder III'",
-     "role": "td",
-     "nation": "germany",
-     "year": 1942,
-     "note": "Open-topped 7.62 cm PaK 36(r) (captured Soviet F-22) on the 38(t) hull, 15-50 mm armour; strong gun on a weak, high hull. First German TD of the line.",
-     "refs": [
-      "Jentz/Doyle, Panzer Tracts 7-1",
-      "Wikipedia: Marder III"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "sdkfz251_pionier",
-     "name": "Sd.Kfz. 251/7 Pionierpanzerwagen",
-     "role": "support",
-     "nation": "germany",
-     "year": 1942,
-     "note": "Engineer half-track (bridging kit, pioneers); variants carry a gun (251/10 3.7 cm PaK 36, 251/22 7.5 cm PaK 40). Thin armour (6-14 mm), so it is a builder, not a fighter. Historically thin as a 'tank': nearest honest German support at tier 1.",
-     "refs": [
-      "Spielberger, Sd.Kfz. 251 and variants",
-      "Wikipedia: Sd.Kfz. 251"
-     ],
-     "source": "historical"
-    }
-   ]
-  },
-  {
-   "tier": 2,
-   "roles": {
-    "medium": [
-     "pz4g"
-    ]
-   },
-   "planned": [
-    {
-     "id": "puma",
-     "name": "Sd.Kfz. 234/2 Puma",
-     "role": "light",
-     "nation": "germany",
-     "year": 1944,
-     "note": "Eight-wheeled armoured car, 5 cm KwK 39/1 L/60 (strong for a scout), 30 mm front, ~80 km/h on road. Tier 2 because the gun matches a Pz IV; paper armour. Wheeled: the sim must model it as a fast light.",
-     "refs": [
-      "Jentz/Doyle, Panzer Tracts 13",
-      "Wikipedia: Sd.Kfz. 234"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "brummbaer",
-     "name": "Sturmpanzer IV 'Brummbaer'",
-     "role": "heavy",
-     "nation": "germany",
-     "year": 1943,
-     "note": "15 cm StuH 43 L/12 assault gun on a Pz IV chassis, 100 mm front, ~28 t, slow. Role 'heavy' is a game call: it is a heavy assault gun used to fill the missing German tier-2 heavy slot (history has no German heavy tank before the Tiger). HEAT/HE gun, short range.",
-     "refs": [
-      "Jentz/Doyle, Panzer Tracts 8-1",
-      "Wikipedia: Sturmpanzer IV"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "stug3g",
-     "name": "Sturmgeschuetz III Ausf. G",
-     "role": "td",
-     "nation": "germany",
-     "year": 1943,
-     "note": "7.5 cm StuK 40 L/48, 80 mm front, low silhouette, 23 t; the most-built German AFV of the later war. Tier 2 TD matching Pz IV G gun and armour.",
-     "refs": [
-      "Jentz/Doyle, Panzer Tracts 8-1",
-      "Wikipedia: StuG III"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "bergepanzer3",
-     "name": "Bergepanzer III",
-     "role": "support",
-     "nation": "germany",
-     "year": 1943,
-     "note": "Recovery vehicle converted from worn Pz III hulls (1943-44), turretless with a superstructure, MG only. History is thin for a gun-carrying German support at this tier: gun is game-made (a 5 cm or 7.5 cm emplacement-type gun for the builds). Chosen so Germany has a support at tiers 1-4 without ahistorical hulls.",
-     "refs": [
-      "Wikipedia: Panzer III (variants)",
-      "Jentz/Doyle, Panzer Tracts 3-4 (production figure not verified)"
-     ],
-     "source": "game"
-    }
-   ]
-  },
-  {
-   "tier": 3,
-   "roles": {
-    "heavy": [
-     "tiger1"
-    ]
-   },
-   "planned": [
-    {
-     "id": "sdkfz234_4",
-     "name": "Sd.Kfz. 234/4",
-     "role": "light",
-     "nation": "germany",
-     "year": 1944,
-     "note": "Puma chassis with the 7.5 cm PaK 40 L/46 in an open-topped mount, 30 mm front; ~89 built. Fast tank-hunting scout with a Panther-class gun, wheels, paper armour.",
-     "refs": [
-      "Jentz/Doyle, Panzer Tracts 13",
-      "Wikipedia: Sd.Kfz. 234"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "panther_a",
-     "name": "Panzer V Panther Ausf. A",
-     "role": "medium",
-     "nation": "germany",
-     "year": 1943,
-     "note": "7.5 cm KwK 42 L/70, 80 mm glacis at 55 deg, 100-110 mm mantlet/turret front, 45 t. Draft tier-3 medium kept (Ausf. A: ordinary late-1943 production; D/G are sidegrades or skins).",
-     "refs": [
-      "Jentz/Doyle, Panzer Tracts 5-1",
-      "Wikipedia: Panther tank"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "jagdpz4",
-     "name": "Jagdpanzer IV (L/48)",
-     "role": "td",
-     "nation": "germany",
-     "year": 1944,
-     "note": "7.5 cm StuK 42 L/48 (later L/70(V)), 60 mm front at 45-50 deg, low hull, 24 t. Tier 3 TD, matching Panther armour class at lower cost and mobility.",
-     "refs": [
-      "Jentz/Doyle, Panzer Tracts 9-1",
-      "Wikipedia: Jagdpanzer IV"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "bergepanther",
-     "name": "Bergepanther",
-     "role": "support",
-     "nation": "germany",
-     "year": 1943,
-     "note": "Panther hull recovery vehicle: 40-60 mm armour, MG 34, 4 x 20 mm spade, winch. Moved up from the draft tier 2: it is a 43 t Panther chassis. Real engineer function; any gun is game-made.",
-     "refs": [
-      "Jentz/Doyle, Panzer Tracts 5-3",
-      "Wikipedia: Bergepanther"
-     ],
-     "source": "historical"
-    }
-   ]
-  },
-  {
-   "tier": 4,
-   "roles": {},
-   "planned": [
-    {
-     "id": "leopard",
-     "name": "VK 16.02 Leopard (game-made variant)",
-     "role": "light",
-     "nation": "germany",
-     "year": 1943,
-     "note": "GAP: no real German light tank existed in 1944-45. VK 16.02 Leopard (26 t, 50-60 mm front, 5 cm KwK 39 L/60, 60 km/h) was cancelled in Jan 1943 before a prototype was finished. Game-made fill so the scout line continues at tier 4; guns/armour are invented, and 'light' here means fast scout, not weak.",
-     "refs": [
-      "Jentz/Doyle, Panzer Tracts 13 (Leopard)",
-      "Wikipedia: VK 16.02 Leopard"
-     ],
-     "source": "game"
-    },
-    {
-     "id": "panther2",
-     "name": "Panzer V Panther II",
-     "role": "medium",
-     "nation": "germany",
-     "year": 1944,
-     "note": "Prototype only (hull(s) built 1943-44, 7.5 cm KwK 42 L/70, thicker armour using Tiger II parts: ~100 mm glacis, 120 mm turret front (values to verify)). Thin on history (never in service); alternative: Panther Ausf. F with the Schmalturm.",
-     "refs": [
-      "Jentz/Doyle, Panzer Tracts 5-2",
-      "Wikipedia: Panther II"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "tiger2",
-     "name": "Panzer VI Tiger II (Koenigstiger)",
-     "role": "heavy",
-     "nation": "germany",
-     "year": 1944,
-     "note": "8.8 cm KwK 43 L/71, 150 mm glacis at 50 deg, 180 mm turret front, 68-70 t. Draft tier 4.",
-     "refs": [
-      "Jentz/Doyle, Panzer Tracts 6-3",
-      "Wikipedia: Tiger II"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "jagdpanther",
-     "name": "Jagdpanther",
-     "role": "td",
-     "nation": "germany",
-     "year": 1944,
-     "note": "8.8 cm PaK 43/3 L/71, 80 mm glacis at 55 deg, 45 t; ~415 built. Tier 4 TD.",
-     "refs": [
-      "Jentz/Doyle, Panzer Tracts 9-2",
-      "Wikipedia: Jagdpanther"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "bergetiger_p",
-     "name": "Bergepanzer Tiger (P)",
-     "role": "support",
-     "nation": "germany",
-     "year": 1944,
-     "note": "Recovery vehicle on a Porsche Ferdinand/Elefant hull (1944), very few built. Real but rare; gun is game-made (nothing heavier than MG on the vehicle). Closest honest high-tier German support.",
-     "refs": [
-      "Spielberger, Sturmgeschuetz and Ferdinand",
-      "Wikipedia: Elefant (tank destroyer)"
-     ],
-     "source": "historical"
-    }
-   ]
-  },
-  {
-   "tier": 5,
-   "roles": {},
-   "planned": [
-    {
-     "id": "maus",
-     "name": "Panzerkampfwagen VIII Maus",
-     "role": "heavy",
-     "nation": "germany",
-     "year": 1944,
-     "note": "Prototype: 188 t, 12.8 cm KwK 44 L/55 + 7.5 cm coax, 200 mm hull front, 240 mm turret front; two built, never in service. Tier 5 extreme heavy (cap 1 per team).",
-     "refs": [
-      "Jentz/Doyle, Panzer Tracts 6-3",
-      "Wikipedia: Panzer VIII Maus"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "jagdtiger",
-     "name": "Jagdtiger (Sd.Kfz. 186)",
-     "role": "td",
-     "nation": "germany",
-     "year": 1944,
-     "note": "12.8 cm PaK 44 L/55, 250 mm casemate front, 150 mm glacis at 50 deg, 70 t; 70-88 built (few in action). Tier 5 TD, rare.",
-     "refs": [
-      "Jentz/Doyle, Panzer Tracts 9-3",
-      "Wikipedia: Jagdtiger"
-     ],
-     "source": "historical"
-    }
-   ]
-  }
- ]
+  ]
 }

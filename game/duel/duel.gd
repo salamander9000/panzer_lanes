@@ -11,9 +11,9 @@ extends Node3D
 ## in [method _make_controllers]. F3 toggles the bot debug overlay in the HUD.
 ##
 ## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
-## [--opponent=still|easy|normal|hard] [--loadout-player=gun=ID[,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug]
+## [--opponent=still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug]
 ## [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]`. `--loadout-*` replaces keys of the tank's
-## `data/view/duel.json` `default_loadouts` entry (the L/48 for the pz4g); the match composes the tank from it ([TankDef.compose]),
+## `data/view/duel.json` `default_loadouts` entry (configuration long_75 with the L/48 for the pz4g); the match composes the tank from it ([TankDef.compose]),
 ## so reticle, aim line, outline and range all use the equipped gun (muzzle = the composed barrel length).
 ## `--player-at=x,z[,heading_deg]` / `--target-at=...` put a tank somewhere else after the start (playtests and screenshots,
 ## e.g. a target behind a low wall; the turret follows the heading; not a rule, a placement like `--ff`). `--demo` drives toward the target (until `demo_gap_m`),
@@ -176,7 +176,7 @@ func _parse_args() -> bool:
 	return autostart
 
 
-## "gun=kwk37_l24,kit=x" -> {gun: "kwk37_l24", kit: "x"} (an unknown id fails the match setup with a message).
+## "configuration=short_75,gun=kwk37_l24,kit=x" -> {configuration: ..., gun: ..., kit: "x"} (an unknown id fails the match setup with a message).
 static func _parse_loadout(text: String) -> Dictionary:
 	var out: Dictionary = {}
 	for part in text.split(",", false):

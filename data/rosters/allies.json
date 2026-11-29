@@ -1,547 +1,403 @@
 {
- "id": "allies",
- "source": "historical",
- "refs": [
-  "Jentz/Doyle, Panzer Tracts",
-  "Zaloga (Osprey/New Vanguard)",
-  "Hunnicutt, Sherman / Pershing / Firepower",
-  "Fletcher, British AFVs",
-  "Wikipedia (pointer only)"
- ],
- "note": "Draft tier grid for the Allies (US, UK, USSR). 'roles' lists existing tank data files only. Entries with source 'game' fill history gaps (light at tier 4, support at tier 4). Tier follows combat power, not date; moves from the draft are noted on the entries. Tier 5 is rare prototypes / IS-3.",
- "tiers": [
-  {
-   "tier": 0,
-   "roles": {},
-   "planned": [
+  "id": "allies",
+  "source": "game",
+  "refs": [
+    "design/ROSTER_PROPOSAL.md",
+    "design/decisions/0026-roster-families-configurations.md"
+  ],
+  "note": "families -> configurations; only pz4g and m4_75 are built, the rest planned; tiger1.json and pz4h.json stay as Phase 1 data files but are not in the roster; the old historian draft grid (incl. USSR) was replaced (ADR 0026). Configuration ids, E abilities (suggested, from the proposal's vocabulary) and labels are drafts; no E = open.",
+  "tiers": [
     {
-     "id": "m3_stuart",
-     "name": "M3 Stuart (Light Tank M3)",
-     "role": "light",
-     "nation": "usa",
-     "year": 1941,
-     "note": "37 mm M6 gun, 38 mm front, 12 t, ~58 km/h. Tier 0 start light. (David's list.)",
-     "refs": [
-      "Hunnicutt, Stuart",
-      "Wikipedia: M3 Stuart"
-     ],
-     "source": "historical"
+      "tier": 0,
+      "families": [
+        {
+          "id": "stuart",
+          "name": "M3/M5 Stuart",
+          "nation": "usa",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_37",
+              "name": "37 mm cannon",
+              "role": "light",
+              "abilities": {
+                "E": "stabilizer"
+              }
+            },
+            {
+              "id": "twin_50",
+              "name": "Turreted twin .50 Browning",
+              "role": "light",
+              "abilities": {
+                "E": "stabilizer"
+              },
+              "labels": [
+                "fictional"
+              ],
+              "note": "Must have useful play against other starters, incl. side / rear opportunities under game armour."
+            }
+          ],
+          "note": "Starter light (Q Sprint)."
+        }
+      ]
     },
     {
-     "id": "crusader3",
-     "name": "Crusader III",
-     "role": "light",
-     "nation": "uk",
-     "year": 1942,
-     "note": "Cruiser tank; 6-pdr (57 mm) from the Mk III, 51 mm front, ~43 km/h. Placed at tier 0 on David's list (stock gun 2-pdr as Mk I/II 1940-41, 6-pdr as the gun upgrade). Combat power of the Mk III is closer to tier 1: least-sure.",
-     "refs": [
-      "Fletcher, Universal Tank / Crusader",
-      "Wikipedia: Crusader tank"
-     ],
-     "source": "historical"
+      "tier": 1,
+      "families": [
+        {
+          "id": "crusader",
+          "name": "Crusader",
+          "nation": "uk",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_57",
+              "name": "57 mm / 6-pdr",
+              "role": "medium",
+              "abilities": {
+                "E": "quick_lay"
+              }
+            },
+            {
+              "id": "cs_3in",
+              "name": "3-inch CS",
+              "role": "medium",
+              "abilities": {
+                "E": "quick_lay"
+              }
+            }
+          ]
+        },
+        {
+          "id": "matilda2",
+          "name": "Matilda II",
+          "nation": "uk",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_40",
+              "name": "40 mm / 2-pdr",
+              "role": "heavy",
+              "abilities": {
+                "E": "steady_advance"
+              }
+            },
+            {
+              "id": "cs_3in",
+              "name": "3-inch CS",
+              "role": "heavy",
+              "abilities": {
+                "E": "smoke_shell"
+              }
+            },
+            {
+              "id": "scorpion",
+              "name": "Scorpion",
+              "role": "support",
+              "abilities": {
+                "E": "rapid_construction"
+              }
+            }
+          ],
+          "note": "Early heavy asymmetry (no German heavy at T1) is intentional and needs playtesting."
+        },
+        {
+          "id": "t40_m9",
+          "name": "T40/M9 GMC",
+          "nation": "usa",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_3in",
+              "name": "3-inch (76 mm) tracked prototype",
+              "role": "td",
+              "abilities": {
+                "E": "fighting_withdrawal"
+              },
+              "labels": [
+                "prototype",
+                "candidate"
+              ],
+              "note": "E open; fighting_withdrawal suggested."
+            }
+          ],
+          "note": "Fully tracked Lee-based prototype (not the M3 GMC halftrack); would replace the removed SU-76."
+        }
+      ]
     },
     {
-     "id": "bt7",
-     "name": "BT-7 (model 1937)",
-     "role": "light",
-     "nation": "ussr",
-     "year": 1940,
-     "note": "Fast Christie-type tank, 45 mm 20K gun, 22 mm armour, 13.8 t, 86 km/h on wheels/tracks. Gives the Soviets a tier 0 start vehicle (1940-41 era).",
-     "refs": [
-      "Zaloga, Soviet Light Tanks",
-      "Wikipedia: BT-7"
-     ],
-     "source": "historical"
+      "tier": 2,
+      "families": [
+        {
+          "id": "m4_75",
+          "note": "Sherman family: configurations in data/tanks/allies/m4_75.json."
+        },
+        {
+          "id": "churchill",
+          "name": "Churchill",
+          "nation": "uk",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_75",
+              "name": "75 mm (VII)",
+              "role": "heavy",
+              "abilities": {
+                "E": "steady_advance"
+              }
+            },
+            {
+              "id": "cs_95",
+              "name": "95 mm CS (VIII)",
+              "role": "heavy",
+              "abilities": {
+                "E": "smoke_shell"
+              }
+            }
+          ]
+        },
+        {
+          "id": "m24",
+          "name": "M24 Chaffee",
+          "nation": "usa",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_75",
+              "name": "75 mm",
+              "role": "light",
+              "abilities": {
+                "E": "stabilizer"
+              }
+            }
+          ],
+          "note": "Takes the Allied scout slot at tier 2."
+        }
+      ]
+    },
+    {
+      "tier": 3,
+      "families": [
+        {
+          "id": "comet",
+          "name": "Comet",
+          "nation": "uk",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_77",
+              "name": "77 mm",
+              "role": "medium",
+              "abilities": {
+                "E": "stabilizer"
+              },
+              "note": "Moving Fire, a stabilizer-style movement dispersion; game abstraction."
+            }
+          ],
+          "note": "Sole medium family of the Allies here."
+        },
+        {
+          "id": "pershing",
+          "name": "M26 Pershing",
+          "nation": "usa",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_90",
+              "name": "90 mm",
+              "role": "heavy",
+              "abilities": {
+                "E": "hvap"
+              }
+            },
+            {
+              "id": "engineer",
+              "name": "Engineer (fictional conversion)",
+              "role": "support",
+              "abilities": {
+                "E": "recovery_assist"
+              },
+              "labels": [
+                "fictional"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "avenger",
+          "name": "Avenger",
+          "nation": "uk",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_17pdr",
+              "name": "British 17-pdr",
+              "role": "td",
+              "labels": [
+                "candidate"
+              ],
+              "note": "E open; possible replacement for the SU-100, not separately approved."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tier": 4,
+      "families": [
+        {
+          "id": "centurion",
+          "name": "Centurion",
+          "nation": "uk",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_17pdr",
+              "name": "17-pdr",
+              "role": "medium",
+              "abilities": {
+                "E": "precision_shot"
+              },
+              "labels": [
+                "postwar"
+              ]
+            },
+            {
+              "id": "cs_95",
+              "name": "95 mm CS (unproduced proposal; game realization)",
+              "role": "medium",
+              "abilities": {
+                "E": "demo_shot"
+              },
+              "labels": [
+                "prototype",
+                "postwar"
+              ]
+            },
+            {
+              "id": "fv4005",
+              "name": "FV4005, 183 mm (1950s prototype)",
+              "role": "td",
+              "labels": [
+                "prototype",
+                "postwar"
+              ],
+              "note": "E open."
+            }
+          ]
+        },
+        {
+          "id": "t29",
+          "name": "T29 / T30 / T34 heavy",
+          "nation": "usa",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "t29_105",
+              "name": "T29, 105 mm",
+              "role": "heavy",
+              "labels": [
+                "prototype",
+                "postwar"
+              ],
+              "note": "E open."
+            },
+            {
+              "id": "t34_120",
+              "name": "T34, 120 mm (late-1940s US prototype)",
+              "role": "heavy",
+              "labels": [
+                "prototype",
+                "postwar"
+              ],
+              "note": "E open. The US T34 heavy is not the Soviet T-34."
+            },
+            {
+              "id": "t30_155",
+              "name": "T30, 155 mm",
+              "role": "heavy",
+              "labels": [
+                "prototype",
+                "postwar"
+              ],
+              "note": "E open."
+            },
+            {
+              "id": "engineer",
+              "name": "Engineer (fictional conversion)",
+              "role": "support",
+              "abilities": {
+                "E": "recovery_assist"
+              },
+              "labels": [
+                "fictional"
+              ],
+              "note": "Suggested."
+            }
+          ]
+        },
+        {
+          "id": "m18",
+          "name": "M18 Hellcat",
+          "nation": "usa",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_76",
+              "name": "76 mm",
+              "role": "light",
+              "abilities": {
+                "E": "observe"
+              },
+              "note": "Historical TD, game scout (Q Sprint)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tier": 5,
+      "families": [
+        {
+          "id": "t28",
+          "name": "T28 / T95",
+          "nation": "usa",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_105",
+              "name": "Fixed 105 mm",
+              "role": "heavy",
+              "abilities": {
+                "E": "smoke_dischargers"
+              },
+              "labels": [
+                "prototype"
+              ],
+              "note": "Game heavy."
+            }
+          ]
+        },
+        {
+          "id": "tortoise",
+          "name": "Tortoise",
+          "nation": "uk",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_32pdr",
+              "name": "32-pdr / 94 mm",
+              "role": "td",
+              "abilities": {
+                "E": "precision_shot"
+              },
+              "labels": [
+                "prototype"
+              ]
+            }
+          ]
+        }
+      ]
     }
-   ]
-  },
-  {
-   "tier": 1,
-   "roles": {},
-   "planned": [
-    {
-     "id": "m5_stuart",
-     "name": "M5A1 Stuart (Light Tank M5A1)",
-     "role": "light",
-     "nation": "usa",
-     "year": 1942,
-     "note": "37 mm M6, 64 mm front, twin Cadillac V8 and automatic gearbox, 15 t, 58 km/h. Draft tier-1 light kept.",
-     "refs": [
-      "Hunnicutt, Stuart",
-      "Wikipedia: M5 Stuart"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "t70",
-     "name": "T-70",
-     "role": "light",
-     "nation": "ussr",
-     "year": 1942,
-     "note": "45 mm 20K gun, 35-60 mm front (T-70M 1942), 10 t, 45 km/h. Soviet scout of the 1942-43 era.",
-     "refs": [
-      "Zaloga, Soviet Light Tanks",
-      "Wikipedia: T-70"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "m3_lee",
-     "name": "M3 Lee",
-     "role": "medium",
-     "nation": "usa",
-     "year": 1941,
-     "note": "75 mm M2/M3 hull sponson gun + 37 mm turret gun, 51 mm front, 28 t, tall. Fills the Allied tier 1 medium slot.",
-     "refs": [
-      "Hunnicutt, Lee/Grant",
-      "Wikipedia: M3 Medium Tank"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "valentine3",
-     "name": "Valentine III",
-     "role": "medium",
-     "nation": "uk",
-     "year": 1941,
-     "note": "Infantry tank used as medium: 2-pdr (6-pdr in the Mk IX/X 1943), 60 mm front, 16 t, 24 km/h. History puts it at light-medium power; thin tier 1 option (could be dropped).",
-     "refs": [
-      "Fletcher, Valentine",
-      "Wikipedia: Valentine tank"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "matilda2",
-     "name": "Matilda II",
-     "role": "heavy",
-     "nation": "uk",
-     "year": 1940,
-     "note": "2-pdr gun, 78 mm front/75 mm turret, 26.9 t, 24 km/h. Heavily armoured but slow; the 1940-41 'heavy'. (David's list.)",
-     "refs": [
-      "Fletcher, Matilda",
-      "Wikipedia: Matilda II"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "kv1",
-     "name": "KV-1 (model 1941)",
-     "role": "heavy",
-     "nation": "ussr",
-     "year": 1941,
-     "note": "76 mm L-11/F-32, 75 mm front/turret (90 mm later), 45 t, 35 km/h. The 1941 Soviet heavy, ahead of any German heavy then; tier 1 because the gun is mediocre and it is slow.",
-     "refs": [
-      "Zaloga, KV-1 & KV-2",
-      "Wikipedia: KV-1"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "m3_gmc",
-     "name": "75 mm Gun Motor Carriage M3",
-     "role": "td",
-     "nation": "usa",
-     "year": 1942,
-     "note": "75 mm M1897A4 on an M3 half-track, 12 mm armour, open top. Cheap, thin tier 1 TD.",
-     "refs": [
-      "Zaloga, M3 half-track",
-      "Wikipedia: M3 Gun Motor Carriage"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "su76m",
-     "name": "SU-76M",
-     "role": "td",
-     "nation": "ussr",
-     "year": 1943,
-     "note": "76.2 mm ZiS-3 in an open-topped light chassis, 25-35 mm front, 10.5 t; widely built (~14,000). Tier 1 TD.",
-     "refs": [
-      "Zaloga, SU-76",
-      "Wikipedia: SU-76"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "matilda_scorpion",
-     "name": "Matilda Scorpion (mine-clearing flail)",
-     "role": "support",
-     "nation": "uk",
-     "year": 1942,
-     "note": "Matilda II fitted with a rotating chain flail, used at El Alamein; a small number built (count not verified). Engineer vehicle with real use; keeps turret/armour of the Matilda. Gun role (builds) is the game's.",
-     "refs": [
-      "Fletcher, Mighty Tanks / Matilda variants",
-      "Wikipedia: Matilda II (variants)"
-     ],
-     "source": "historical"
-    }
-   ]
-  },
-  {
-   "tier": 2,
-   "roles": {
-    "medium": [
-     "m4_75"
-    ]
-   },
-   "planned": [
-    {
-     "id": "m8_greyhound",
-     "name": "M8 Greyhound",
-     "role": "light",
-     "nation": "usa",
-     "year": 1943,
-     "note": "Six-wheeled armoured car, 37 mm M6, 19 mm front, 90 km/h. Scout; gun is weak, so the stock gun may get a game upgrade. Thin on history for a tier 2 light: M8 is mostly about speed and sight.",
-     "refs": [
-      "Hunnicutt, Armored Car M8",
-      "Wikipedia: M8 Greyhound"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "cromwell",
-     "name": "Cromwell Mk IV",
-     "role": "medium",
-     "nation": "uk",
-     "year": 1944,
-     "note": "75 mm QF (6-pdr / 75 mm), 76 mm front, 27.5 t, 64 km/h. MOVED from draft tier 1 to tier 2: armour and gun match Sherman/Pz IV; its edge is speed (see report).",
-     "refs": [
-      "Fletcher, Cromwell",
-      "Wikipedia: Cromwell tank"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "t34_76",
-     "name": "T-34 model 1942/43 (76 mm F-34)",
-     "role": "medium",
-     "nation": "ussr",
-     "year": 1942,
-     "note": "76 mm F-34, 45 mm hull front at 60 deg, 30.9 t, 53 km/h. MOVED from draft tier 1 to tier 2: its sloped armour outclasses Pz III and holds against Pz IV L/43 only at range.",
-     "refs": [
-      "Zaloga, T-34/76",
-      "Wikipedia: T-34"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "churchill7",
-     "name": "Churchill VII",
-     "role": "heavy",
-     "nation": "uk",
-     "year": 1944,
-     "note": "75 mm gun, 152 mm front, 40 t, 20 km/h; earlier marks 1941-42 (2-pdr / 6-pdr / 75 mm). Slow infantry tank. David's list (tier 2).",
-     "refs": [
-      "Fletcher, Churchill",
-      "Wikipedia: Churchill tank"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "m10",
-     "name": "3-inch Gun Motor Carriage M10",
-     "role": "td",
-     "nation": "usa",
-     "year": 1942,
-     "note": "76.2 mm M7 (3-in), 57 mm front at 55 deg, 30 t, open turret, 51 km/h. Draft tier 2 TD.",
-     "refs": [
-      "Hunnicutt, Sherman",
-      "Wikipedia: M10 tank destroyer"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "su85",
-     "name": "SU-85",
-     "role": "td",
-     "nation": "ussr",
-     "year": 1943,
-     "note": "85 mm D-5S, 45 mm front at 50 deg, 29.6 t, low casemate. Soviet TD answer to the Tiger.",
-     "refs": [
-      "Zaloga, SU-85/100",
-      "Wikipedia: SU-85"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "m32_arv",
-     "name": "Tank Recovery Vehicle M32",
-     "role": "support",
-     "nation": "usa",
-     "year": 1943,
-     "note": "Sherman hull and turret-less superstructure with a dummy gun; 81 mm mortar for smoke, .50 cal. Sherman Dozer (M4 with a blade, 1944) is a sidegrade / skin. Draft tier 2 support.",
-     "refs": [
-      "Hunnicutt, Sherman",
-      "Wikipedia: M32 Tank Recovery Vehicle"
-     ],
-     "source": "historical"
-    }
-   ]
-  },
-  {
-   "tier": 3,
-   "roles": {},
-   "planned": [
-    {
-     "id": "m24",
-     "name": "Light Tank M24 Chaffee",
-     "role": "light",
-     "nation": "usa",
-     "year": 1944,
-     "note": "75 mm M6 (light aircraft-derived gun), 38 mm front at 60 deg, 18 t, 55 km/h. Draft tier 3 light kept.",
-     "refs": [
-      "Hunnicutt, Stuart / Chaffee",
-      "Wikipedia: M24 Chaffee"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "comet",
-     "name": "Comet (A34)",
-     "role": "medium",
-     "nation": "uk",
-     "year": 1944,
-     "note": "77 mm HV (a short 17-pdr), 101 mm turret front, 76 mm hull front, 32 t, 47 km/h. David's list tier 3.",
-     "refs": [
-      "Fletcher, Comet",
-      "Wikipedia: Comet tank"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "firefly",
-     "name": "Sherman Firefly (VC)",
-     "role": "medium",
-     "nation": "uk",
-     "year": 1944,
-     "note": "17-pdr (76.2 mm) in a Sherman; M4 armour (51 mm hull, 76 mm turret). Tier 3 because the gun kills Panthers at 1+ km; armour is Sherman. Draft put it at tier 4: it is a glass cannon, not an elite-tier tank.",
-     "refs": [
-      "Fletcher, Sherman Firefly",
-      "Wikipedia: Sherman Firefly"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "t34_85",
-     "name": "T-34-85",
-     "role": "medium",
-     "nation": "ussr",
-     "year": 1944,
-     "note": "85 mm ZIS-S-53, 45 mm hull front at 60 deg, 90 mm turret front, 32 t. Draft tier 3 ('?'), kept.",
-     "refs": [
-      "Zaloga, T-34-85",
-      "Wikipedia: T-34"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "m26",
-     "name": "M26 Pershing (T26E3)",
-     "role": "heavy",
-     "nation": "usa",
-     "year": 1945,
-     "note": "90 mm M3 (HVAP shell), 102 mm hull front at 46 deg, 76-102 mm turret front, 41 t; ~20 saw combat Feb-May 1945. Fits as 'heavy' for the Tiger I counter; US called it a heavy/medium. Draft tier 3 medium/heavy; heavy chosen to give the Allies a heavy at tier 3.",
-     "refs": [
-      "Hunnicutt, Pershing",
-      "Wikipedia: M26 Pershing"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "is1",
-     "name": "IS-1 (IS-85)",
-     "role": "heavy",
-     "nation": "ussr",
-     "year": 1943,
-     "note": "85 mm D-5T, 100-120 mm front, 44 t; produced Oct 1943 to mid 1944, replaced by the IS-2. Fills the Soviet tier 3 heavy and bridges KV-1 -> IS-2.",
-     "refs": [
-      "Zaloga, IS-2",
-      "Wikipedia: IS-1"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "m36",
-     "name": "90 mm Gun Motor Carriage M36",
-     "role": "td",
-     "nation": "usa",
-     "year": 1944,
-     "note": "90 mm M3, 100 mm front on the turret, 51 mm hull front at 55 deg, 28 t, open top. David's list (Jackson).",
-     "refs": [
-      "Hunnicutt, Sherman / M36",
-      "Wikipedia: M36 tank destroyer"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "su100",
-     "name": "SU-100",
-     "role": "td",
-     "nation": "ussr",
-     "year": 1944,
-     "note": "100 mm D-10S, 75 mm front at 50 deg, 31.6 t. Draft tier 4 '?': moved to 3 because armour and gun roughly equal Jagdpanzer IV/Panther (see report).",
-     "refs": [
-      "Zaloga, SU-85/100",
-      "Wikipedia: SU-100"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "churchill_avre",
-     "name": "Churchill AVRE",
-     "role": "support",
-     "nation": "uk",
-     "year": 1943,
-     "note": "Churchill III/IV with a 290 mm Petard spigot mortar (bunker buster, 18 kg HE), 102 mm front; D-Day 1944. Real engineer role with fascines and bridges; gun fits the engineer role well.",
-     "refs": [
-      "Fletcher, Churchill AVRE",
-      "Wikipedia: Churchill tank variants (AVRE)"
-     ],
-     "source": "historical"
-    }
-   ]
-  },
-  {
-   "tier": 4,
-   "roles": {},
-   "planned": [
-    {
-     "id": "t80",
-     "name": "T-80 (game-made variant)",
-     "role": "light",
-     "nation": "ussr",
-     "year": 1944,
-     "note": "GAP: there was no real Allied light tank beyond the M24 in 1944-45. The T-80 (1943-44, a few built, 45 mm gun, 35 mm armour, 11.6 t) is only the starting point; here a game-made fast recon (up-gunned) to keep the scout line going at tier 4. Numbers invented.",
-     "refs": [
-      "Zaloga, Soviet Light Tanks",
-      "Wikipedia: T-80 light tank"
-     ],
-     "source": "game"
-    },
-    {
-     "id": "t44",
-     "name": "T-44",
-     "role": "medium",
-     "nation": "ussr",
-     "year": 1944,
-     "note": "85 mm ZIS-S-53, 120 mm hull front at 60 deg, 31.9 t, low silhouette; entered production late 1944 and saw almost no combat. Tier 4 medium of the Soviets.",
-     "refs": [
-      "Zaloga, T-44",
-      "Wikipedia: T-44"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "centurion1",
-     "name": "Centurion Mk I (A41)",
-     "role": "medium",
-     "nation": "uk",
-     "year": 1945,
-     "note": "17-pdr, 76 mm hull front at 60 deg, 51 t, six prototypes arrived in Belgium May 1945, too late for combat. Tier 4 medium; prototype.",
-     "refs": [
-      "Fletcher, Centurion",
-      "Wikipedia: Centurion (tank)"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "is2",
-     "name": "IS-2 (model 1944)",
-     "role": "heavy",
-     "nation": "ussr",
-     "year": 1944,
-     "note": "122 mm D-25T, 120 mm hull front at 60 deg, 46 t. Draft tier 4. (David's list.)",
-     "refs": [
-      "Zaloga, IS-2",
-      "Wikipedia: IS-2"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "super_pershing",
-     "name": "M26E1 / T26E4 'Super Pershing'",
-     "role": "heavy",
-     "nation": "usa",
-     "year": 1945,
-     "note": "90 mm T15E1 L/73 (HVAP 1,100 m/s), 102 mm hull front + 76 mm extra bolted on the glacis, 42 t; a handful built (25 conversions) and ~1 in combat in Germany 1945. Draft tier 4.",
-     "refs": [
-      "Hunnicutt, Pershing",
-      "Wikipedia: M26 Pershing (Super Pershing)"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "isu152",
-     "name": "ISU-152",
-     "role": "td",
-     "nation": "ussr",
-     "year": 1943,
-     "note": "152 mm ML-20S howitzer-gun (the Zveroboy 'beast killer'), 90 mm casemate front, 46 t. Tier 4 TD HE/slow.",
-     "refs": [
-      "Zaloga, ISU-152",
-      "Wikipedia: ISU-152"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "m26_arv",
-     "name": "Pershing recovery/dozer (game-made variant)",
-     "role": "support",
-     "nation": "usa",
-     "year": 1945,
-     "note": "GAP: no Allied heavy engineer/recovery vehicle on Pershing or IS hulls reached service in WWII (the M74 ARV is 1950s). Game-made: Pershing hull with a dozer blade and boom, keeping the M26 armour and a smaller gun. Numbers invented.",
-     "refs": [
-      "Hunnicutt, Pershing (postwar variants)"
-     ],
-     "source": "game"
-    }
-   ]
-  },
-  {
-   "tier": 5,
-   "roles": {},
-   "planned": [
-    {
-     "id": "is3",
-     "name": "IS-3",
-     "role": "heavy",
-     "nation": "ussr",
-     "year": 1945,
-     "note": "122 mm D-25T, ~110-230 mm pike nose, 46 t; built from 1945, shown at the Berlin parade Sept 1945, no combat. Tier 5, rare.",
-     "refs": [
-      "Zaloga, IS-3",
-      "Wikipedia: IS-3"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "t28",
-     "name": "T28 / T95 Super Heavy Tank",
-     "role": "td",
-     "nation": "usa",
-     "year": 1945,
-     "note": "105 mm T5E1, 305 mm front, 95 t, no turret (assault gun); two prototypes built 1945-46, none in action. Tier 5 prototype.",
-     "refs": [
-      "Hunnicutt, Firepower",
-      "Wikipedia: T28 Super Heavy Tank"
-     ],
-     "source": "historical"
-    },
-    {
-     "id": "tortoise",
-     "name": "Tortoise (A39)",
-     "role": "td",
-     "nation": "uk",
-     "year": 1945,
-     "note": "32-pdr (94 mm), 225 mm front, 78 t; designed 1944, six built 1946-47, none in action. Tier 5 prototype.",
-     "refs": [
-      "Fletcher, Tortoise",
-      "Wikipedia: Tortoise heavy assault tank"
-     ],
-     "source": "historical"
-    }
-   ]
-  }
- ]
+  ]
 }

@@ -5,7 +5,7 @@ extends SceneTree
 const USAGE := """usage:
   tools/batch.sh duel --a <tank> --b <tank> [--runs N=200] [--seed N=1] [--start headon|flank|random=headon]
         [--level easy|normal|hard=normal] [--level-a L] [--level-b L] [--max-s N=180] [--swap on|off=on]
-        [--loadout-a gun=ID,kit=ID,engine=ID] [--loadout-b ...] [--pen-mult-b F] [--pen-spread F] [--damage-spread F]
+        [--loadout-a configuration=ID,gun=ID,kit=ID,engine=ID] [--loadout-b ...] [--pen-mult-b F] [--pen-spread F] [--damage-spread F]
         [--out path] [--print-lines]
   tools/batch.sh match [--runs N] [--seed N] [--roster mirror|sides] [--bots 3v3]"""
 
@@ -168,7 +168,7 @@ func _parse(args: PackedStringArray) -> Dictionary:
 	return {"mode": mode, "opts": opts}
 
 
-## `gun=a,kit=b,engine=c` -> `{gun, kit, engine}` (only the keys given); "" -> {}. Use [method _loadout_error] first.
+## `configuration=a,gun=b,kit=c,engine=d` -> `{configuration, gun, kit, engine}` (only the keys given); "" -> {}. Use [method _loadout_error] first.
 static func parse_loadout(text: String) -> Dictionary:
 	var out := {}
 	if text.is_empty():
@@ -180,8 +180,8 @@ static func parse_loadout(text: String) -> Dictionary:
 	return out
 
 
-## "" when [param text] looks like `gun=id,kit=id,engine=id` (any subset), else what is wrong. Whether the ids exist and
-## belong to the tank is checked against the data by [method DuelBatch.check].
+## "" when [param text] looks like `configuration=id,gun=id,kit=id,engine=id` (any subset), else what is wrong. Whether the
+## ids exist and belong to the tank is checked against the data by [method DuelBatch.check] ([method TankDef.check_loadout]).
 static func _loadout_error(text: String) -> String:
 	if text.is_empty():
 		return "empty loadout"
@@ -189,9 +189,9 @@ static func _loadout_error(text: String) -> String:
 	for part in text.split(","):
 		var kv := part.split("=")
 		if kv.size() != 2 or kv[1].is_empty():
-			return "expected key=id pairs like gun=kwk40_l48,kit=pz4_schuerzen, got '%s'" % part
-		if not ["gun", "kit", "engine"].has(kv[0]):
-			return "unknown key '%s' (gun, kit, engine)" % kv[0]
+			return "expected key=id pairs like configuration=long_75,gun=kwk40_l48,kit=pz4_schuerzen, got '%s'" % part
+		if not TankConfigs.LOADOUT_KEYS.has(kv[0]):
+			return "unknown key '%s' (%s)" % [kv[0], ", ".join(TankConfigs.LOADOUT_KEYS)]
 		if seen.has(kv[0]):
 			return "'%s' given twice" % kv[0]
 		seen[kv[0]] = true

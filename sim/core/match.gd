@@ -7,7 +7,7 @@ extends RefCounted
 ## setup.map_id = "duel_arena"
 ## setup.start = "headon"
 ## setup.add_seat(0, "pz4h")
-## setup.add_seat(1, "m4_75", {"gun": "m3_75"})   # optional loadout: gun, kit, engine ids
+## setup.add_seat(1, "m4_75", {"gun": "m3_75"})   # optional loadout: configuration, gun, kit, engine ids
 ## var m := Match.new(db, setup, 1234)
 ## var events: Array[SimEvent] = m.step({0: TankCommand.make(1.0), 1: cmd1})
 ## [/codeblock]
@@ -52,8 +52,8 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 		var loadout: Dictionary = seat.get("loadout", {})
 		var pen_mult := float(seat.get("pen_mult", 1.0))
 		# one def per distinct (tank, loadout, pen_mult); seats that match share it
-		var def_key := "%s|%s|%s|%s|%s" % [tank_id, loadout.get("gun", ""), loadout.get("kit", ""),
-				loadout.get("engine", ""), str(pen_mult)]
+		var def_key := "%s|%s|%s|%s|%s|%s" % [tank_id, loadout.get("configuration", ""), loadout.get("gun", ""),
+				loadout.get("kit", ""), loadout.get("engine", ""), str(pen_mult)]
 		if not tank_defs.has(def_key):
 			var composed := TankDef.compose(db, tank_id, loadout, rules, pen_mult)
 			if setup.reverse_steer_inverted_override >= 0:

@@ -29,5 +29,10 @@
     "coverage_share": "about 0.4-0.5 of the hull side length (estimated)",
     "weight_t": "about 0.3 (estimated)"
   },
-  "note": "Game add: +10 mm on the hull side (real 25 mm over about 40-50 % of the side: a clean number standing in for the partial coverage, since the sim has one value per face; the bare parts stay at 38 mm in reality). The turret patch is not modelled. No effect on front or rear. Cost 3 % speed, 5 % acceleration. ADR 0023: armour_add is one flat value for the whole tank (side 10 mm); the kit used to list hull and turret separately, the hull value was kept."
+  "note": "Game add: +10 mm on the hull side (real 25 mm over about 40-50 % of the side: a clean number standing in for the partial coverage, since the sim has one value per face; the bare parts stay at 38 mm in reality). The turret patch is not modelled. No effect on front or rear. Cost 3 % speed, 5 % acceleration. ADR 0023: armour_add is one flat value for the whole tank (side 10 mm); the kit used to list hull and turret separately, the hull value was kept. B057: shape_override.hull.width_m 2.82 (plates over the sponsons, 2.62 -> 2.82 on both hulls).",
+  "shape_override": {
+    "hull": {
+      "width_m": 2.82
+    }
+  }
 }

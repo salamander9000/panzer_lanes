@@ -9,13 +9,13 @@ All numbers of the game live here as JSON, loaded by `sim/data/data_db.gd` (`Dat
 |------|------|
 | `rules/sim.json` | tick rate, collision, general constants |
 | `rules/armour.json` | damage curve, ricochet, overmatch, caps ([tank_combat](../design/specs/tank_combat.md#damage)) |
-| `tanks/<side>/<id>.json` | one tank: role, tier, side, nation, mobility, shapes, armour, gun id, module slots, price |
+| `tanks/<side>/<id>.json` | one tank, or one chassis **family** with its `configurations` ([schema](#families-and-configurations)): role, tier, side, nation, mobility, shapes, armour, gun id, kits, engines, price |
 | `guns/<id>.json` | reload, shell speed, damage, penetration table, ammo, dispersion |
 | `ai/difficulty.json`, `ai/builds.json` | bot profiles and shop builds |
 | `view/<name>.json` | feel and look numbers of the game layer (camera, controls, HUD, effects, audio, greybox look); the sim never reads them |
 | `maps/<id>.json` | obstacles, spawns, lanes, depots, HQs |
 | `kits/<id>.json`, `engines/<id>.json` | armour kits and engines a tank can buy ([schemas](#kitsidjson)) |
-| `rosters/<side>.json` | tier -> role -> tank ids, plus planned tanks ([schema](#rosterssidejson)) |
+| `rosters/<side>.json` | tier -> families (built tank ids, planned families with planned configurations) ([schema](#rosterssidejson)) |
 | `modules.json`, `items.json`, `call_ins.json`, `waves.json`, `economy.json` | Phase 2-3 |
 
 ## Rules
@@ -102,7 +102,7 @@ damage base, is scaled by `1 + uniform(-f, f)`, drawn from the match rng after t
 0 makes no draw, so a match is byte-identical to one without the key); the face multiplier comes after the damage draw.
 `tools/batch.sh --pen-spread / --damage-spread` override them per batch.
 
-### `tanks/<side>/<id>.json`  (`<side>` = `germany` | `allies`)
+### `tanks/<side>/<id>.json` and families  (`<side>` = `germany` | `allies`)
 
 | Key | Type | Meaning |
 |---|---|---|
@@ -117,8 +117,55 @@ damage base, is scaled by `1 + uniform(-f, f)`, drawn from the match rng after t
 | `armour` (req) | object | **one set** for hull and turret alike ([ADR 0023](../design/decisions/0023-one-armour-set-per-tank.md)): `front`/`side`/`rear` = `{"mm", "slope_deg"}` plus `roof_mm` (a game blend, `estimated`). The old `hull` / `turret` form is rejected by the validator; the real plates go under `historical.armour` (`{hull, turret}`). Hull and turret hit **boxes** stay separate: they decide where and which face is hit (a turret hit uses the turret's facing), not which numbers apply. `roof_mm` is the armour of a hit that enters through the top of a box ([ADR 0020](../design/decisions/0020-ballistic-shells-heat.md)) |
 | `vision_m` | float > 0 | sight range (m); default `rules/sim.json vision.default_m` |
 | `price` | int >= 0 | shop price of the tank |
-| `upgrades` | object | what the shop sells for this tank: `guns` (req inside `upgrades`) `[{"gun": id, "price": int >= 0, "stock": bool, "requires": gun id or null}]`, `kits` `[{"kit": id, "price": int >= 0}]`, `engines` `[{"engine": id, "price": int >= 0, "requires": engine id or null}]` (`kits` and `engines` may be absent or empty; `stock` and `requires` may be absent = false / null). `requires` names another entry of the same list (an upgrade path); the stock gun is the one fitted at the start (exactly one `stock: true`, price 0, `requires` null). The tank's `gun` key **must be the stock gun** (B044; validator): a seat without a loadout gets the stock gun, and `MatchSetup.add_seat(team, tank, {gun, kit, engine})` composes the tank from base + gun + kit + engine ([progression as built](../design/specs/progression.md#loadouts-and-tank-composition-22-ballistics)) |
-| `abilities` | object | only key for now `E` = ability id (non-empty string); the ability data comes later, so the id is not looked up |
+| `upgrades` | object | what the shop sells for this tank (a family, see below: only `kits` / `engines` here, the gun lines live in its configurations): `guns` (req inside `upgrades` for a tank without `configurations`) `[{"gun": id, "price": int >= 0, "stock": bool, "requires": gun id or null}]`, `kits` `[{"kit": id, "price": int >= 0}]`, `engines` `[{"engine": id, "price": int >= 0, "requires": engine id or null}]` (`kits` and `engines` may be absent or empty; `stock` and `requires` may be absent = false / null). `requires` names another entry of the same list (an upgrade path); the stock gun is the one fitted at the start (exactly one `stock: true`, price 0, `requires` null). The tank's `gun` key **must be the stock gun** (B044; validator): a seat without a loadout gets the stock gun, and `MatchSetup.add_seat(team, tank, {configuration, gun, kit, engine})` composes the tank from base + configuration + gun + kit + engine ([progression as built](../design/specs/progression.md#loadouts-and-tank-composition-22-ballistics)) |
+| `abilities` | object | **tank without `configurations` only** (a family has them per configuration): only key `E` = ability id (non-empty string); the ability data comes later, so the id is not looked up |
+| `configurations` | array | ADR 0026 / [0028](../design/decisions/0028-configurations-inside-the-tank-file.md): makes the file a chassis **family**; see [Families and configurations](#families-and-configurations) |
+
+#### Families and configurations
+
+A tank file **is the family**: the chassis (shape, armour, mobility, hp, tier, price, kits, engines). The ways to field
+it, **configurations**, live **inside the tank file** in the array `configurations`. Why inside the file (ADR 0028): a
+configuration has no meaning without its chassis; every cross-check (gun line vs muzzle and hit boxes, kits vs hull) is
+local to one file; there is one file to edit per family; configuration ids are namespaced by the family (`short_75` can
+exist on several families). Helpers: `sim/tank/tank_configs.gd` (`TankConfigs`), used by the validator and by `TankDef`.
+
+With `configurations`: a top-level `abilities` and `upgrades.guns` are **errors** (they moved into the configurations);
+`upgrades` holds only the family-wide `kits` / `engines`. The top-level `role` must equal the stock configuration's role
+and the top-level `gun` its stock gun (so every reader of a tank file keeps working). **Without** `configurations` (Phase 1
+tanks such as `tiger1`, `pz4h`, most fixtures) the old rules stay and the tank has one implicit configuration `stock`
+built from its top-level `role`, `abilities`, `upgrades.guns` (or just its `gun`), price 0.
+
+A **built** configuration (`planned` absent or false):
+
+| Key | Type | Meaning |
+|---|---|---|
+| `id` (req) | str | lowercase snake case, unique in the file |
+| `name`, `role`, `price` (req) | str, `light`/`medium`/`heavy`/`td`/`support`, int >= 0 | identity; the role the team caps will check; the price of the configuration (shop, not checked by the setup) |
+| `stock` | bool | exactly one built configuration has `stock: true`; it costs 0 |
+| `abilities` (req) | object | only key `E` = ability id (non-empty string; **not** looked up: the ability data is a separate task) |
+| `guns` (req) | array | the gun line, same rules as the old `upgrades.guns` (`{gun, price, stock, requires}`: exactly one stock gun at price 0 with `requires` null, `requires` names another entry of the same list, no loops, ids exist) |
+| `labels` | strs | any of `fictional` / `game_fit` / `prototype` / `postwar` / `candidate` (what kind of fit it is) |
+| `model` | object | `{hull?: str\|null, turret?: str\|null}` model variant names (null / absent = the base part); view only, the sim just carries them |
+| `shape` | object | partial overrides: `hull` (`length_m`, `width_m`, `height_m`), `turret` (`length_m`, `width_m`, `height_m`, `pivot_offset_m`, `ring_height_m`, `box_offset_m`), `muzzle` (`barrel_length_m`, `height_m`); unknown keys are errors |
+| `armour_add` | object | `front` / `side` / `rear` / `roof` mm >= 0 added to the family's armour (one set, ADR 0023) |
+| `mobility` | object | multipliers > 0: `speed_mult` (top speeds forward and reverse), `accel_mult`, `turn_mult` (both turn rates), `traverse_mult` (turret traverse) |
+| `casemate`, `gun_arc_deg` | bool, float > 0 | a casemate conversion (no turret box); `gun_arc_deg` is required when `casemate` is true |
+| `exclude_kits`, `exclude_engines` | strs | ids of the family's `upgrades.kits` / `engines` this configuration cannot use |
+| `note`, `refs`, `source`, `estimated`, `historical` | | free; any other key is an error (typo guard) |
+
+A **planned** configuration (`"planned": true`): needs only `id`, `name`, `role`; optional `abilities.E` (absent = E still
+open), `labels`, `note`; must not be `stock`; nothing else is checked; it cannot be used in a loadout.
+
+A **loadout** is `{configuration?, gun?, kit?, engine?}`: `configuration` absent = the stock configuration (unknown or planned
+= error); `gun` absent = that configuration's stock gun, present = it must be in that configuration's `guns`; `kit` /
+`engine` must be in the family's `upgrades` lists and not excluded by the configuration. Unknown keys are errors. The shop
+rules (price, `requires`) are not checked by the setup.
+
+**Composition** (`TankDef.compose`, pure, numbers only from data), in this order: family data -> configuration (`shape`
+overrides per block; `casemate` sets the turret casemate and `gun_arc_deg` and drops the turret box; `armour_add` onto the
+plates / roof; `mobility` multipliers) -> gun (`barrel_length_m`, `shape_override`) -> kit (`shape_override`, `armour_add`,
+`speed_mult`, `accel_mult`) -> engine. The def carries `role`, `ability_e`, `model_hull`, `model_turret` and
+`loadout["configuration"]` (`stock` for the implicit one); the configuration id is part of the state hash.
 
 ### `guns/<id>.json`
 
@@ -149,6 +196,7 @@ Flat folder. An armour kit bought for a tank (listed in its `upgrades.kits`).
 | `shape_override` | object | as on guns (ADR 0024, e.g. a hull variant): replaces keys of `shape.hull` / `shape.turret` while the kit is fitted; applied after the gun's |
 | `speed_mult`, `accel_mult` | float > 0 | multipliers on the tank's top speed and acceleration (absent = 1) |
 | `model_parts` | strs | names of the model parts the kit shows (may be empty or absent) |
+| `model` | object | `{hull?: str\|null, turret?: str\|null}`: the hull / turret model variant the kit needs (art key; the art check script reads `model.hull`); absent = the base part |
 
 ### `engines/<id>.json`
 
@@ -161,12 +209,16 @@ Flat folder. An engine bought for a tank (listed in its `upgrades.engines`).
 ### `rosters/<side>.json`
 
 One file per side; the file name is the side (`germany` or `allies`, anything else is an error). Both files and the
-folder are optional.
+folder are optional. Roster = **families per tier** ([ADR 0026](../design/decisions/0026-roster-families-configurations.md)).
 
 | Key | Type | Meaning |
 |---|---|---|
-| `tiers` (req) | array | every tier 0..5 exactly once: `{"tier": int, "roles": {role: [tank ids]}, "planned"?: [...]}`. Roles are `light`, `medium`, `heavy`, `td`, `support` |
-| `tiers[].planned` | array | tanks not built yet: `{"id", "name", "role"}` (req) plus `note`, `refs` and any extra keys (`nation`, `year`, `source`, ...; not checked). The id must not be an existing tank: once it is built it moves into `roles` |
+| `tiers` (req) | array | every tier 0..5 exactly once: `{"tier": int, "families": [FAMILY, ...]}` (`families` required, may be empty) |
+| built family | `{"id", "note"?}` | a tank of this side with this tier; its configurations come from the tank file (listing `configurations` here is an error: they live in `tanks/<side>/<id>.json`) |
+| planned family | `{"id", "name", "nation", "planned": true, "configurations": [...], "note"?, "refs"?}` | a family not built yet; `id` must not be an existing tank; each configuration is `{"id", "name", "role", "abilities"?: {"E"}, "labels"?, "note"?}` (ids unique per family, roles `light`/`medium`/`heavy`/`td`/`support`, labels as above, `E` a non-empty string when present) |
+
+No family id twice in a roster. **Nation fits the side**: germany -> `germany`; allies -> `usa` or `uk` only (ADR 0026: no
+USSR roster for now), checked by `nation` for planned families and by the tank's `nation` for built ones.
 
 ### `maps/<id>.json`
 
@@ -194,13 +246,18 @@ Ballistics and armour (ADR 0020 / 0023): the `ballistics` block of `rules/sim.js
 Tier data (`upgrades`, kits, engines, rosters): every gun / kit / engine id in a tank's `upgrades` exists; no id twice
 in one list; exactly one `stock: true` gun, free and without `requires`; every `requires` names another entry of the
 same list and the chains have no loop (an error per loop); the tank's `gun` is one of its `upgrades.guns`; `abilities`
-only has the key `E`, a non-empty string. Guns: at least one of `ammo.ap` / `ammo.heat`; `default_ammo` is `ap` or `heat` and a key of
+only has the key `E`, a non-empty string (tank without `configurations`). Guns: at least one of `ammo.ap` / `ammo.heat`; `default_ammo` is `ap` or `heat` and a key of
 `ammo` (required without `ap`); elevation limits strictly inside (-90, 90) and effective min <= max (against the rules' defaults when only one is set); `ammo.heat.pen_mm_flat > 0`. Kits: `slot`
 `front` or `side`, only `front` / `side` faces (ADR 0023: no `hull`/`turret` blocks, no `rear`/`roof`), no negative mm, something added,
-a `front` (`side`) kit adds to a front (side) face, multipliers > 0. Engines: multipliers > 0. Rosters: the file name is a
-side; tiers 0..5 each exactly once; every id in `roles` is a tank of that side with the tier of the roster tier and the
-role of the roster role (`scout` counts as `light`); a `planned` id is not an existing tank; no id appears twice in a
-roster (across tiers, roles and planned); the roles are `light`/`medium`/`heavy`/`td`/`support`.
+a `front` (`side`) kit adds to a front (side) face, multipliers > 0. Engines: multipliers > 0. Configurations (ADR 0026): a
+tank with `configurations` has no top-level `abilities` / `upgrades.guns`; its `role` / `gun` are the stock configuration's;
+exactly one built stock configuration, at price 0; unique snake case ids; per built configuration the key types above, the
+gun line rules (paths `configurations[i].guns[j]`), labels, `model` types, positive `shape` / `mobility` values and
+non-negative `armour_add`, `gun_arc_deg` when `casemate`, exclusion ids in the family's kits / engines, unknown keys;
+planned ones need `id`, `name`, `role` and cannot be stock. Kits: `model` types. `view/duel.json` `default_loadouts` follow
+the loadout rules above. Rosters: the file name is a side; tiers 0..5 each exactly once; a built family is a tank of that
+side with the roster tier (no `configurations`); a planned family id is not an existing tank, has a nation that fits the
+side, and its configurations have unique ids, roles, labels and E; no family id twice in a roster.
 
 ### `ai/difficulty.json`
 
@@ -274,7 +331,7 @@ which refuses to start without `duel`, `camera`, `controls`, `world`, `hud`, `ef
 
 | File | Keys |
 |---|---|
-| `duel.json` | `max_steps_per_frame` (int >= 1, spiral guard), `default_map`, `default_player_tank`, `default_target_tank`, `default_start`, `default_opponent` (`still` / `easy` / `normal` / `hard`, who plays seat 1), `player_team`, `target_team` (int), `demo_gap_m` (`--demo` stops this close), `max_fps` (int, 0 = uncapped), optional `default_loadouts` (object: tank id -> `{gun?, kit?, engine?}`, the loadout the duel scene gives a seat of that tank; live `pz4g` -> `kwk40_l48`, `m4_75` -> `m3_75`, so the duel keeps its feel). Cross-checked: the map, both tanks and the start exist, every `default_loadouts` tank exists and its ids are in the tank's `upgrades` |
+| `duel.json` | `max_steps_per_frame` (int >= 1, spiral guard), `default_map`, `default_player_tank`, `default_target_tank`, `default_start`, `default_opponent` (`still` / `easy` / `normal` / `hard`, who plays seat 1), `player_team`, `target_team` (int), `demo_gap_m` (`--demo` stops this close), `max_fps` (int, 0 = uncapped), optional `default_loadouts` (object: tank id -> `{configuration?, gun?, kit?, engine?}`, the loadout the duel scene gives a seat of that tank; live `pz4g` -> `{configuration: long_75, gun: kwk40_l48}`, `m4_75` -> `{configuration: gun_75}`, so the duel keeps its feel). Cross-checked: the map, both tanks and the start exist, every `default_loadouts` tank exists and its loadout passes the loadout rules (configuration, its gun, family kit / engine) |
 | `camera.json` | `follow`: `pitch_deg`, `fov_deg` (vertical, always `KEEP_HEIGHT`: there is no horizontal-fov clamp), `near_m`, `far_m`, `focus_height_m`, `zoom_rects_m.{close,default,far}` (`[east_west_m, north_south_m]`, both > 0, ordered close <= default <= far on both sides: the world rectangle the camera fits on every screen, [ADR 0016](../design/decisions/0016-fair-view-vision-range.md); the validator requires far >= 2 x `rules/sim.json vision.default_m` in both dimensions so the whole sight circle fits; a tank with its own larger `vision_m` is not checked), `zoom_default` (0..1, the zoom position of the default rectangle and the start zoom), `zoom_step` (zoom position per wheel step), `zoom_smooth_time_s`, `lookahead_scale.{close,default,far}` (look-ahead multiplier at the three zoom keys), `lookahead_x_m`, `lookahead_z_m`, `precise_lookahead_x_m`, `precise_lookahead_z_m` (look-ahead at the screen edge at the default zoom, RMB blends to `precise_*`), `precise_blend_time_s`, `offset_smooth_time_s`, `safe_margin` (0..1, own tank stays this far inside the screen); `third_person`: `back_m`, `up_m`, `look_at_m`, `look_at_height_m`, `fov_deg`, `aim_distance_m`, `mouse_deg_per_px`. Removed with ADR 0016: `distance_m`, `max_h_fov_deg` (both cameras), `precise_zoom`, `zoom_min`, `zoom_max` |
 | `controls.json` | `scheme_b`: `deadband_deg`, `full_steer_deg`, `slow_start_deg`, `stop_deg`, `min_throttle` |
 | `world.json` | `ground` (`color`, `grid_color`, `cell_m`, `outer_color`, `outer_margin_m`), `boundary` (`height_m`, `thickness_m`, `color`), `obstacles` (`low_height_m`, `high_height_m`, `low_color`, `high_color`, `roof_color`), `tank` (`colors.<side>.{hull,turret,nose,barrel}`, `wreck_color`, `wreck_turret_color`, `player_marker_color`, `enemy_marker_color`, `marker_pad_m`, `marker_height_m`, `nose_length_frac`, `nose_height_frac`, `barrel_radius_per_mm`, `track_height_frac`, `track_width_m`, `track_color`, `body_width_inset_m`, `body_length_frac`, `body_raise_frac`, `nose_front_frac`, `nose_overlap_m`, `hit_height_hull_frac`, `hit_height_turret_frac`), `light` (`sun_energy`, `sun_pitch_deg`, `sun_yaw_deg`, `sun_angular_distance_deg` (soft shadow edge), `shadows` (bool), `shadow_splits` (1 / 2 / 4), `shadow_blur`, `shadow_max_distance_m` (cap of the shadow range, from the camera), `shadow_range_cam_factor` (the duel sets the range to camera distance x this, at most `shadow_max_distance_m`; 0 = always the cap: the visible ground lies 0.85-1.45 camera distances away, so a short range keeps the shadow texels small), `shadow_third_person_m` (range in third person), `shadow_split_1/2/3` (PSSM split positions as fractions of the range, used with 4 splits), `shadow_blend_splits`, `shadow_fade_start`, `shadow_pancake_size_m`, `shadow_bias`, `shadow_normal_bias`, `ambient_source` (`sky` = the scene's ProceduralSky, else a flat colour), `ambient_sky_contribution`, `ambient_energy`, `tonemap` (`linear` / `reinhard` / `filmic` / `aces` / `agx`), `exposure`, `ssao.{enabled, radius, intensity, power, detail, horizon, sharpness, light_affect}`; applied by `game/view/world_light.gd` to the duel and boot scenes; the sky colours stay in the `.tscn`; the shadow map size and filter are project settings (`project.godot` `rendering/lights_and_shadows/directional_shadow`: 4096 (8192 sharpens the edges a little more but cost ~35 fps on the 1080 Ti), soft filter quality 3); [art_style in game](../design/specs/art_style.md#in-game-2026-11-30)) |

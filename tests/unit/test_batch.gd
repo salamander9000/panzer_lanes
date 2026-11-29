@@ -175,19 +175,28 @@ func test_hull_down_tally_counts_flagged_shots_hits_and_expiries() -> void:
 # --- loadouts, pen multiplier, spread knobs, ADR 0020 metrics ----------------------------------------------------------
 
 func test_loadouts_are_applied_checked_and_recorded() -> void:
-	var o := _opts({"a": "pz4g", "loadout_a": {"gun": "kwk40_l48"}})
+	var o := _opts({"a": "pz4g", "loadout_a": {"configuration": "long_75", "gun": "kwk40_l48"}})
 	assert_eq(DuelBatch.check(_db, o), PackedStringArray())
 	var r := DuelBatch.run_one(_db, o, 0)
 	assert_eq(r["loadout_a"]["gun"], "kwk40_l48")
+	assert_eq(r["loadout_a"]["configuration"], "long_75")
+	assert_eq(r["loadout_b"]["configuration"], "gun_75", "no loadout: the stock configuration, written out")
 	assert_eq(r["loadout_b"]["gun"], "m3_75", "no loadout: the stock gun, written out")
 	var stock := DuelBatch.run_one(_db, _opts({"a": "pz4g"}), 0)
 	assert_eq(stock["loadout_a"]["gun"], "kwk37_l24", "B044: pz4g without a loadout has the L/24")
+	assert_eq(stock["loadout_a"]["configuration"], "short_75")
 	var swapped := DuelBatch.run_one(_db, o, 1)
 	assert_eq(swapped["loadout_a"]["gun"], "kwk40_l48", "tank a keeps its loadout when seated second")
 	assert_ne(DuelBatch.line(r), DuelBatch.line(stock))
 	var bad := DuelBatch.check(_db, _opts({"a": "pz4g", "loadout_a": {"gun": "m3_75"}}))
-	assert_false(bad.is_empty(), "a gun that is not in the tank's upgrades is a usage error")
-	assert_true(bad[0].contains("m3_75") and bad[0].contains("upgrades.guns"), bad[0])
+	assert_false(bad.is_empty(), "a gun that is not in the configuration's guns is a usage error")
+	assert_true(bad[0].contains("m3_75") and bad[0].contains("guns of configuration 'short_75'"), bad[0])
+	var no_gun := DuelBatch.check(_db, _opts({"a": "pz4g", "loadout_a": {"gun": "kwk40_l48"}}))
+	assert_false(no_gun.is_empty(), "the L/48 belongs to long_75, the default configuration is short_75")
+	var planned := DuelBatch.check(_db, _opts({"a": "pz4g", "loadout_a": {"configuration": "engineer"}}))
+	assert_true(planned[0].contains("planned"), planned[0])
+	var other := DuelBatch.run_one(_db, _opts({"a": "pz4g", "loadout_a": {"configuration": "howitzer_105"}}), 0)
+	assert_eq(other["loadout_a"], {"configuration": "howitzer_105", "gun": "kwk_105_pz4", "kit": "", "engine": ""})
 
 
 func test_pen_mult_b_and_the_spread_knobs_change_the_runs_and_stay_deterministic() -> void:
@@ -237,6 +246,8 @@ func test_batch_option_parsing() -> void:
 	assert_eq(batch.parse_loadout("gun=kwk40_l48,kit=pz4_schuerzen"), {"gun": "kwk40_l48", "kit": "pz4_schuerzen"})
 	assert_eq(batch.parse_loadout(""), {})
 	assert_eq(batch._loadout_error("gun=a,engine=b"), "")
+	assert_eq(batch._loadout_error("configuration=long_75,gun=kwk40_l48"), "")
+	assert_eq(batch.parse_loadout("configuration=long_75,gun=kwk40_l48"), {"configuration": "long_75", "gun": "kwk40_l48"})
 	assert_ne(batch._loadout_error("gun"), "")
 	assert_ne(batch._loadout_error("turbo=1"), "")
 	assert_ne(batch._loadout_error("gun=a,gun=b"), "")

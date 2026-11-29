@@ -34,6 +34,10 @@ const KIT_SLOTS: Array[String] = ["front", "side"]
 const DEFAULT_AMMO_KINDS: Array[String] = ["ap", "heat"]
 const KIT_FACES: Array[String] = ["front", "side"]
 const ABILITY_KEYS: Array[String] = ["E"]
+## Labels of a configuration (ADR 0026): what kind of fit it is.
+const CONFIG_LABELS: Array[String] = ["fictional", "game_fit", "prototype", "postwar", "candidate"]
+## Nations a roster of a side may contain (ADR 0026: no USSR roster for now).
+const ROSTER_NATIONS: Dictionary = {"germany": ["germany"], "allies": ["usa", "uk"]}
 
 # Schema mini-language: a key ending in "?" is optional, a String value is a type, a Dictionary value is a nested
 # object. Types: str, bool, arr, strs (array of strings), vec2 (array of two numbers), color (3 or 4 numbers 0..1),
@@ -132,8 +136,9 @@ const _TANK_SCHEMA: Dictionary = {
 	"armour": _ARMOUR_BLOCK,   # one set for hull and turret (ADR 0023); the old hull / turret form is rejected
 	"vision_m?": "pos",
 	"price?": "int0",
-	"upgrades?": {"guns": "arr", "kits?": "arr", "engines?": "arr"},   # elements: _check_tank_upgrades
+	"upgrades?": {"guns?": "arr", "kits?": "arr", "engines?": "arr"},   # elements: _check_tank_upgrades; guns: required without configurations
 	"abilities?": "obj",   # keys: _check_tank_upgrades
+	"configurations?": "arr",   # ADR 0026: elements: _check_tank_configurations
 }
 
 ## ADR 0024: a gun or kit may replace keys of the tank's `shape.hull` / `shape.turret` (the sim's hit boxes).
@@ -184,6 +189,7 @@ const _KIT_SCHEMA: Dictionary = {
 	"speed_mult?": "pos",
 	"accel_mult?": "pos",
 	"model_parts?": "strs",
+	"model?": "obj",   # {hull?, turret?}: _check_model_block
 }
 
 const _ENGINE_SCHEMA: Dictionary = {
@@ -193,12 +199,52 @@ const _ENGINE_SCHEMA: Dictionary = {
 	"turn_mult": "pos",
 }
 
-const _ROSTER_SCHEMA: Dictionary = {"tiers": "arr"}   # elements: _check_roster
-const _ROSTER_TIER_SCHEMA: Dictionary = {"tier": "int", "roles": "obj", "planned?": "arr"}
-const _ROSTER_PLANNED_SCHEMA: Dictionary = {
+## A built configuration of a tank file (ADR 0026, 0028); unknown keys are checked by _check_configuration.
+const _CONFIG_SCHEMA: Dictionary = {
 	"id": "str",
 	"name": "str",
 	"role": "enum:light|medium|heavy|td|support",
+	"price": "int0",
+	"stock?": "bool",
+	"abilities": {"E": "str"},
+	"guns": "arr",   # elements: _check_upgrade_list
+	"labels?": "strs",   # values: CONFIG_LABELS
+	"model?": "obj",   # _check_model_block
+	"shape?": {
+		"hull?": {"length_m?": "pos", "width_m?": "pos", "height_m?": "pos"},
+		"turret?": {
+			"length_m?": "pos", "width_m?": "pos", "height_m?": "pos", "pivot_offset_m?": "float",
+			"ring_height_m?": "pos", "box_offset_m?": "float",
+		},
+		"muzzle?": {"barrel_length_m?": "pos", "height_m?": "pos"},
+	},
+	"armour_add?": {"front?": "nonneg", "side?": "nonneg", "rear?": "nonneg", "roof?": "nonneg"},
+	"mobility?": {"speed_mult?": "pos", "accel_mult?": "pos", "turn_mult?": "pos", "traverse_mult?": "pos"},
+	"casemate?": "bool",
+	"gun_arc_deg?": "pos",
+	"exclude_kits?": "strs",
+	"exclude_engines?": "strs",
+}
+## Keys a built configuration may have besides _CONFIG_SCHEMA's (unchecked).
+const _CONFIG_FREE_KEYS: Array[String] = ["note", "refs", "source", "estimated", "historical"]
+## A planned configuration, in a tank file or a planned roster family: only these are checked.
+const _PLANNED_CONFIG_SCHEMA: Dictionary = {
+	"id": "str",
+	"name": "str",
+	"role": "enum:light|medium|heavy|td|support",
+	"labels?": "strs",
+	"note?": "str",
+}
+
+const _ROSTER_SCHEMA: Dictionary = {"tiers": "arr"}   # elements: _check_roster
+const _ROSTER_TIER_SCHEMA: Dictionary = {"tier": "int", "families": "arr"}
+const _ROSTER_BUILT_FAMILY_SCHEMA: Dictionary = {"id": "str", "note?": "str"}
+const _ROSTER_PLANNED_FAMILY_SCHEMA: Dictionary = {
+	"id": "str",
+	"name": "str",
+	"nation": "enum:germany|usa|uk|ussr",
+	"planned": "bool",
+	"configurations": "arr",   # elements: _check_planned_config
 	"note?": "str",
 	"refs?": "arr",
 }
@@ -1142,6 +1188,7 @@ func _load_kits(root: String) -> void:
 		_check_header(d, rel, id)
 		_check_obj(d, _KIT_SCHEMA, rel, "")
 		_check_kit_rules(d, rel)
+		_check_model_block(d.get("model"), rel, "model")
 		_kits[id] = _freeze(d)
 
 
@@ -1379,6 +1426,7 @@ func _check_references() -> void:
 		if gun_id is String and not _guns.has(gun_id):
 			_err(_tank_files[id], "gun", "unknown gun id '%s' (no guns/%s.json)" % [gun_id, gun_id])
 	_check_upgrade_references()
+	_check_configuration_references()
 	_check_view_references()
 
 
@@ -1400,7 +1448,7 @@ func _check_view_references() -> void:
 				if not _tanks.has(tank_id):
 					_err("view/duel.json", path, "unknown tank id '%s'" % tank_id)
 				elif not (loadouts[tank_id] is Dictionary):
-					_err("view/duel.json", path, "expected an object {gun, kit, engine}, got %s" % _describe(loadouts[tank_id]))
+					_err("view/duel.json", path, "expected an object {configuration, gun, kit, engine}, got %s" % _describe(loadouts[tank_id]))
 				else:
 					for problem in _loadout_problems(tank_id, loadouts[tank_id]):
 						_err("view/duel.json", path, problem)
@@ -1429,26 +1477,10 @@ func _check_view_references() -> void:
 					_err("view/audio.json", "fire_by_caliber_mm.%s" % mm, "unknown cue %s (not in cues)" % str(cue))
 
 
-## Problems of a loadout `{gun?, kit?, engine?}` of tank [param tank_id] (a loaded tank): keys, ids in its `upgrades`.
+## Problems of a loadout `{configuration?, gun?, kit?, engine?}` of tank [param tank_id] (a loaded tank): see
+## [method TankConfigs.loadout_problems].
 func _loadout_problems(tank_id: String, loadout: Dictionary) -> PackedStringArray:
-	var out := PackedStringArray()
-	var t: Dictionary = _tanks[tank_id]
-	var up: Variant = t.get("upgrades")
-	for key: Variant in loadout:
-		if not ["gun", "kit", "engine"].has(key):
-			out.append("unknown loadout key '%s' (only gun, kit, engine)" % str(key))
-			continue
-		var id: Variant = loadout[key]
-		var listed := false
-		if id is String and up is Dictionary and (up as Dictionary).get(key + "s") is Array:
-			for e: Variant in (up as Dictionary)[key + "s"]:
-				if e is Dictionary and str(e.get(key)) == id:
-					listed = true
-		elif id is String and key == "gun" and str(t.get("gun")) == id:
-			listed = true
-		if not listed:
-			out.append("%s '%s' is not in the upgrades of tank '%s'" % [key, str(id), tank_id])
-	return out
+	return TankConfigs.loadout_problems(_tanks[tank_id], loadout)
 
 
 # --- schema checks ---------------------------------------------------------------------------------------------
@@ -1784,6 +1816,9 @@ func _check_sim_rules(d: Dictionary, rel: String) -> void:
 ## `upgrades` (guns / kits / engines lists) and `abilities` of a tank; the structure only, references to other files
 ## are checked by [method _check_upgrade_references].
 func _check_tank_upgrades(d: Dictionary, rel: String) -> void:
+	if d.get("configurations") != null:
+		_check_tank_configurations(d, rel)
+		return
 	var abilities: Variant = d.get("abilities")
 	if abilities is Dictionary:
 		for key: String in abilities:
@@ -1795,6 +1830,8 @@ func _check_tank_upgrades(d: Dictionary, rel: String) -> void:
 	if not (upgrades is Dictionary):
 		return
 	var u: Dictionary = upgrades
+	if not u.has("guns"):
+		_err(rel, "upgrades.guns", "missing required key")
 	var gun_ids := _check_upgrade_list(u, "guns", "gun", true, true, rel)
 	_check_upgrade_list(u, "kits", "kit", false, false, rel)
 	_check_upgrade_list(u, "engines", "engine", false, true, rel)
@@ -1810,12 +1847,12 @@ func _check_tank_upgrades(d: Dictionary, rel: String) -> void:
 ## One `upgrades.<list_key>` list. Elements: `{<id_key>, price (int >= 0)}`, plus `stock` (bool, guns) and `requires`
 ## (id of another entry of the same list, or null / absent). Returns the valid ids.
 func _check_upgrade_list(u: Dictionary, list_key: String, id_key: String, with_stock: bool, with_requires: bool,
-		rel: String) -> PackedStringArray:
+		rel: String, base_path: String = "") -> PackedStringArray:
 	var ids := PackedStringArray()
 	var list: Variant = u.get(list_key)
 	if not (list is Array):
 		return ids   # absent (optional list) or reported by the schema check
-	var base := "upgrades." + list_key
+	var base := base_path if base_path != "" else "upgrades." + list_key
 	var schema: Dictionary = {id_key: "str", "price": "int0"}
 	if with_stock:
 		schema["stock?"] = "bool"
@@ -1888,6 +1925,191 @@ func _check_requires_cycles(requires: Dictionary, paths: Dictionary, rel: String
 		_err(rel, paths[chain[first]] + ".requires", "requires loop: %s" % " -> ".join(ring))
 
 
+## A tank file with `configurations` (ADR 0026, 0028): the family keeps `upgrades.kits` / `engines`; `abilities` and
+## `upgrades.guns` live in the configurations. Checks every configuration ([method _check_configuration]), exactly one
+## built stock configuration, and that the top-level `role` / `gun` are the stock configuration's (every reader of a tank
+## file keeps working). Gun / kit / engine ids that exist are checked by the reference pass.
+func _check_tank_configurations(d: Dictionary, rel: String) -> void:
+	if d.has("abilities"):
+		_err(rel, "abilities", "moved into configurations[].abilities (ADR 0026)")
+	var kit_ids := PackedStringArray()
+	var engine_ids := PackedStringArray()
+	var upgrades: Variant = d.get("upgrades")
+	if upgrades is Dictionary:
+		var u: Dictionary = upgrades
+		if u.has("guns"):
+			_err(rel, "upgrades.guns", "moved into configurations[].guns (ADR 0026)")
+		kit_ids = _check_upgrade_list(u, "kits", "kit", false, false, rel)
+		engine_ids = _check_upgrade_list(u, "engines", "engine", false, true, rel)
+	var configs: Variant = d["configurations"]
+	if not (configs is Array):
+		return   # reported by the schema check
+	var seen_ids: Dictionary = {}   # id -> path
+	var stock_index := -1
+	var stock_count := 0
+	var items: Array = configs
+	for i in items.size():
+		var path := "configurations[%d]" % i
+		if not (items[i] is Dictionary):
+			_err(rel, path, "expected an object, got %s" % _describe(items[i]))
+			continue
+		var c: Dictionary = items[i]
+		var id: Variant = c.get("id")
+		if id is String and id != "":
+			if not _is_snake_id(id):
+				_err(rel, path + ".id", "must be a lowercase snake case id, got '%s'" % id)
+			if seen_ids.has(id):
+				_err(rel, path + ".id", "duplicate configuration id '%s' (also %s)" % [id, seen_ids[id]])
+			else:
+				seen_ids[id] = path
+		if TankConfigs.is_planned(c):
+			_check_planned_config(c, rel, path)
+			if c.get("stock") is bool and bool(c["stock"]):
+				_err(rel, path + ".stock", "a planned configuration cannot be the stock one")
+			continue
+		_check_configuration(c, rel, path, kit_ids, engine_ids)
+		if c.get("stock") is bool and bool(c["stock"]):
+			stock_count += 1
+			stock_index = i
+	if stock_count != 1:
+		_err(rel, "configurations", "needs exactly one built configuration with stock true, found %d" % stock_count)
+	if stock_count == 1:
+		var stock: Dictionary = items[stock_index]
+		var role: Variant = d.get("role")
+		if role is String and stock.get("role") is String:
+			var top: String = "light" if role == "scout" else str(role)
+			if top != stock["role"]:
+				_err(rel, "role", "'%s' must be the role of the stock configuration ('%s')" % [role, stock["role"]])
+		var gun_id: Variant = d.get("gun")
+		var stock_gun := TankConfigs.stock_gun_id(d, str(stock.get("id", "")))
+		if gun_id is String and stock.get("guns") is Array and gun_id != stock_gun:
+			_err(rel, "gun", "'%s' must be the stock gun of the stock configuration '%s' ('%s'): loadouts start from it" % [
+				gun_id, stock.get("id"), stock_gun])
+
+
+## One built configuration: types and value rules of [constant _CONFIG_SCHEMA], unknown keys, the stock entry costs 0,
+## ability keys, labels, model, the gun line (as the old `upgrades.guns`, paths `configurations[i].guns[j]`), the casemate
+## arc and the kit / engine exclusions (ids of the family's `upgrades`).
+func _check_configuration(c: Dictionary, rel: String, path: String, kit_ids: PackedStringArray,
+		engine_ids: PackedStringArray) -> void:
+	_check_obj(c, _CONFIG_SCHEMA, rel, path)
+	for key: Variant in c:
+		var k := str(key)
+		if not _CONFIG_SCHEMA.has(k) and not _CONFIG_SCHEMA.has(k + "?") and k != "planned" and not _CONFIG_FREE_KEYS.has(k):
+			_err(rel, _join(path, k), "unknown configuration key")
+	if c.get("planned") != null and not (c["planned"] is bool):
+		_err(rel, path + ".planned", "expected true or false, got %s" % _describe(c["planned"]))
+	if c.get("stock") is bool and bool(c["stock"]) and _is_num(c.get("price")) and float(c["price"]) != 0.0:
+		_err(rel, path + ".price", "the stock configuration must cost 0, got %s" % str(c["price"]))
+	_check_ability_keys(c.get("abilities"), rel, path + ".abilities")
+	_check_labels(c.get("labels"), rel, path + ".labels")
+	_check_model_block(c.get("model"), rel, path + ".model")
+	_check_known_keys(c.get("shape"), ["hull", "turret", "muzzle"], rel, path + ".shape")
+	for block: String in ["hull", "turret"]:
+		_check_known_keys((c.get("shape") as Dictionary).get(block) if c.get("shape") is Dictionary else null,
+			["length_m", "width_m", "height_m", "pivot_offset_m", "ring_height_m", "box_offset_m"] if block == "turret"
+			else ["length_m", "width_m", "height_m"], rel, "%s.shape.%s" % [path, block])
+	_check_known_keys((c.get("shape") as Dictionary).get("muzzle") if c.get("shape") is Dictionary else null,
+		["barrel_length_m", "height_m"], rel, path + ".shape.muzzle")
+	_check_known_keys(c.get("armour_add"), ["front", "side", "rear", "roof"], rel, path + ".armour_add")
+	_check_known_keys(c.get("mobility"), ["speed_mult", "accel_mult", "turn_mult", "traverse_mult"], rel, path + ".mobility")
+	if c.get("casemate") is bool and bool(c["casemate"]) and not c.has("gun_arc_deg"):
+		_err(rel, path + ".gun_arc_deg", "required when casemate is true")
+	_check_upgrade_list(c, "guns", "gun", true, true, rel, path + ".guns")
+	for spec: Array in [["exclude_kits", kit_ids, "upgrades.kits"], ["exclude_engines", engine_ids, "upgrades.engines"]]:
+		var excl: Variant = c.get(spec[0])
+		if excl is Array:
+			for j in (excl as Array).size():
+				var ex: Variant = excl[j]
+				if ex is String and not (spec[1] as PackedStringArray).has(ex):
+					_err(rel, "%s.%s[%d]" % [path, spec[0], j], "'%s' is not in the family's %s" % [ex, spec[2]])
+
+
+## A planned configuration (tank file or roster family): `id`, `name`, `role` required; `abilities.E`, `labels`, `note`
+## optional; nothing else is checked.
+func _check_planned_config(c: Dictionary, rel: String, path: String) -> void:
+	_check_obj(c, _PLANNED_CONFIG_SCHEMA, rel, path)
+	_check_labels(c.get("labels"), rel, path + ".labels")
+	var abilities: Variant = c.get("abilities")
+	if abilities != null:
+		if not (abilities is Dictionary):
+			_err(rel, path + ".abilities", "expected an object, got %s" % _describe(abilities))
+		else:
+			_check_ability_keys(abilities, rel, path + ".abilities")
+
+
+## `abilities` of a configuration: only the key `E` (non-empty string, the ability id is not looked up).
+func _check_ability_keys(abilities: Variant, rel: String, path: String) -> void:
+	if not (abilities is Dictionary):
+		return
+	for key: String in abilities:
+		if not ABILITY_KEYS.has(key):
+			_err(rel, path + "." + key, "unknown ability slot (only %s)" % ", ".join(ABILITY_KEYS))
+		else:
+			_check_value(abilities[key], "str", rel, path + "." + key)
+
+
+## `labels`: every entry one of [constant CONFIG_LABELS] (the array type is the schema's).
+func _check_labels(labels: Variant, rel: String, path: String) -> void:
+	if not (labels is Array):
+		return
+	for j in (labels as Array).size():
+		var label: Variant = labels[j]
+		if label is String and not CONFIG_LABELS.has(label):
+			_err(rel, "%s[%d]" % [path, j], "'%s' is not one of %s" % [label, ", ".join(CONFIG_LABELS)])
+
+
+## `model` of a configuration or a kit: `{hull?: str|null, turret?: str|null}`, model variant names (null / absent = the
+## base part). Absent [param model] is fine.
+func _check_model_block(model: Variant, rel: String, path: String) -> void:
+	if model == null:
+		return
+	if not (model is Dictionary):
+		_err(rel, path, "expected an object {hull, turret}, got %s" % _describe(model))
+		return
+	for key: String in model:
+		if key != "hull" and key != "turret":
+			_err(rel, path + "." + key, "unknown model part (only hull, turret)")
+		elif model[key] != null:
+			_check_value(model[key], "str", rel, path + "." + key)
+
+
+## Errors for keys of [param d] (when it is a dictionary) that are not in [param allowed].
+func _check_known_keys(d: Variant, allowed: Array, rel: String, path: String) -> void:
+	if not (d is Dictionary):
+		return
+	for key: String in d:
+		if not allowed.has(key):
+			_err(rel, path + "." + key, "unknown key (only %s)" % ", ".join(allowed))
+
+
+static func _is_snake_id(id: String) -> bool:
+	if id == "":
+		return false
+	for ch in id:
+		if not (ch >= "a" and ch <= "z") and not (ch >= "0" and ch <= "9") and ch != "_":
+			return false
+	return true
+
+
+## The gun ids named by the configurations of a tank exist.
+func _check_configuration_references() -> void:
+	for id: String in _tanks:
+		var configs: Variant = _tanks[id].get("configurations")
+		if not (configs is Array):
+			continue
+		for i in (configs as Array).size():
+			var c: Variant = configs[i]
+			if not (c is Dictionary) or TankConfigs.is_planned(c) or not (c.get("guns") is Array):
+				continue
+			for j in (c["guns"] as Array).size():
+				var e: Variant = c["guns"][j]
+				var ref: Variant = e.get("gun") if e is Dictionary else null
+				if ref is String and not _guns.has(ref):
+					_err(_tank_files[id], "configurations[%d].guns[%d].gun" % [i, j],
+							"unknown gun id '%s' (no guns/%s.json)" % [ref, ref])
+
+
 ## The ids named by a tank's `upgrades` exist (guns, kits, engines).
 func _check_upgrade_references() -> void:
 	for id: String in _tanks:
@@ -1935,9 +2157,10 @@ func _check_kit_rules(d: Dictionary, rel: String) -> void:
 		_err(rel, "armour_add", "a %s kit must add armour to the %s face" % [slot, slot])
 
 
-## A roster file: `tiers` = `{tier, roles: {role: [tank ids]}, planned?: [...]}`, tiers 0..5 once each; every listed
-## tank exists on this side with the tier and role of its slot (`scout` counts as light); planned ids are not tanks yet;
-## no id twice.
+## A roster file (ADR 0026): `tiers` = `{tier, families: [...]}`, tiers 0..5 once each. A family is built
+## (`{id}`: a tank of this side with this tier; its configurations come from the tank file) or planned (`{id, name,
+## nation, planned: true, configurations: [...]}`); no family id twice; the nation fits the side (germany: germany,
+## allies: usa or uk).
 func _check_roster(d: Dictionary, rel: String, side: String) -> void:
 	var tiers: Variant = d.get("tiers")
 	if not (tiers is Array):
@@ -1962,57 +2185,75 @@ func _check_roster(d: Dictionary, rel: String, side: String) -> void:
 				_err(rel, path + ".tier", "duplicate tier %d (also %s)" % [tier, seen_tiers[tier]])
 			else:
 				seen_tiers[tier] = path
-		var roles: Variant = t.get("roles")
-		if roles is Dictionary:
-			for role: String in roles:
-				var role_path := "%s.roles.%s" % [path, role]
-				if not ROSTER_ROLES.has(role):
-					_err(rel, role_path, "unknown role (expected %s)" % ", ".join(ROSTER_ROLES))
-				elif not (roles[role] is Array):
-					_err(rel, role_path, "expected an array of tank ids, got %s" % _describe(roles[role]))
-				else:
-					var tank_ids_here: Array = roles[role]
-					for j in tank_ids_here.size():
-						_check_roster_tank(tank_ids_here[j], "%s[%d]" % [role_path, j], role, tier, side, rel, seen_ids)
-		var planned: Variant = t.get("planned")
-		if planned is Array:
-			var list: Array = planned
+		var families: Variant = t.get("families")
+		if families is Array:
+			var list: Array = families
 			for j in list.size():
-				var p_path := "%s.planned[%d]" % [path, j]
+				var f_path := "%s.families[%d]" % [path, j]
 				if not (list[j] is Dictionary):
-					_err(rel, p_path, "expected an object, got %s" % _describe(list[j]))
+					_err(rel, f_path, "expected an object, got %s" % _describe(list[j]))
 					continue
-				var p: Dictionary = list[j]
-				_check_obj(p, _ROSTER_PLANNED_SCHEMA, rel, p_path)
-				var pid: Variant = p.get("id")
-				if pid is String and pid != "":
-					if _tanks.has(pid):
-						_err(rel, p_path + ".id", "'%s' is an existing tank: list it under roles, not planned" % pid)
-					_claim_roster_id(pid, p_path + ".id", rel, seen_ids)
+				_check_roster_family(list[j], f_path, tier, side, rel, seen_ids)
 	for tier in range(ROSTER_TIER_MIN, ROSTER_TIER_MAX + 1):
 		if not seen_tiers.has(tier):
 			_err(rel, "tiers", "missing tier %d" % tier)
 
 
-func _check_roster_tank(id: Variant, path: String, role: String, tier: int, side: String, rel: String,
+## One family of a roster tier: built (a tank id) or planned (inline, with its planned configurations).
+func _check_roster_family(f: Dictionary, path: String, tier: int, side: String, rel: String,
 		seen_ids: Dictionary) -> void:
-	if not (id is String) or id == "":
-		_err(rel, path, "expected a tank id, got %s" % _describe(id))
+	var planned: Variant = f.get("planned")
+	if planned != null and not (planned is bool):
+		_err(rel, path + ".planned", "expected true or false, got %s" % _describe(planned))
 		return
-	_claim_roster_id(id, path, rel, seen_ids)
+	var id: Variant = f.get("id")
+	if planned is bool and bool(planned):
+		_check_obj(f, _ROSTER_PLANNED_FAMILY_SCHEMA, rel, path)
+		if id is String and id != "":
+			if _tanks.has(id):
+				_err(rel, path + ".id", "'%s' is an existing tank: list it as a built family {id}, not planned" % id)
+			_claim_roster_id(id, path + ".id", rel, seen_ids)
+		_check_roster_nation(f.get("nation"), side, rel, path + ".nation")
+		if f.get("configurations") is Array:
+			var config_ids: Dictionary = {}
+			var configs: Array = f["configurations"]
+			for k in configs.size():
+				var c_path := "%s.configurations[%d]" % [path, k]
+				if not (configs[k] is Dictionary):
+					_err(rel, c_path, "expected an object, got %s" % _describe(configs[k]))
+					continue
+				_check_planned_config(configs[k], rel, c_path)
+				var cid: Variant = configs[k].get("id")
+				if cid is String and cid != "":
+					if config_ids.has(cid):
+						_err(rel, c_path + ".id", "duplicate configuration id '%s' (also %s)" % [cid, config_ids[cid]])
+					else:
+						config_ids[cid] = c_path
+		return
+	_check_obj(f, _ROSTER_BUILT_FAMILY_SCHEMA, rel, path)
+	if f.has("configurations"):
+		_err(rel, path + ".configurations", "a built family takes its configurations from tanks/%s/%s.json, not from the roster" % [
+			side, str(id)])
+	if not (id is String) or id == "":
+		return
+	_claim_roster_id(id, path + ".id", rel, seen_ids)
 	if not _tanks.has(id):
-		_err(rel, path, "unknown tank id '%s' (no tanks/%s/%s.json)" % [id, side, id])
+		_err(rel, path + ".id", "unknown tank id '%s' (no tanks/%s/%s.json; a family that is not built is planned: true)" % [id, side, id])
 		return
 	var tank_def: Dictionary = _tanks[id]
 	if tank_def.get("side") != side:
-		_err(rel, path, "tank '%s' is on side '%s', not '%s'" % [id, str(tank_def.get("side")), side])
+		_err(rel, path + ".id", "tank '%s' is on side '%s', not '%s'" % [id, str(tank_def.get("side")), side])
 	if tier >= 0 and _is_num(tank_def.get("tier")) and float(tank_def["tier"]) != float(tier):
-		_err(rel, path, "tank '%s' has tier %d, listed under tier %d" % [id, int(tank_def["tier"]), tier])
-	var tank_role: String = str(tank_def.get("role", ""))
-	if tank_role == "scout":
-		tank_role = "light"
-	if tank_role != role:
-		_err(rel, path, "tank '%s' has role '%s', listed under '%s'" % [id, str(tank_def.get("role")), role])
+		_err(rel, path + ".id", "tank '%s' has tier %d, listed under tier %d" % [id, int(tank_def["tier"]), tier])
+	_check_roster_nation(tank_def.get("nation"), side, rel, path + ".id", "tank '%s' nation" % id)
+
+
+## The nation of a roster family fits the side: [constant ROSTER_NATIONS] (ADR 0026: no USSR roster for now).
+func _check_roster_nation(nation: Variant, side: String, rel: String, path: String, what: String = "nation") -> void:
+	if not (nation is String) or not ROSTER_NATIONS.has(side):
+		return
+	if not (ROSTER_NATIONS[side] as Array).has(nation):
+		_err(rel, path, "%s '%s' does not fit the %s roster (%s only, ADR 0026)" % [what, nation, side, ", ".join(ROSTER_NATIONS[side])])
 
 
 func _claim_roster_id(id: String, path: String, rel: String, seen_ids: Dictionary) -> void:

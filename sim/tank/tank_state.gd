@@ -82,6 +82,7 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_int(id)
 	ctx.put_int(team)
 	ctx.put_string(tank_id)
+	ctx.put_string(def.loadout["configuration"])
 	ctx.put_string(def.loadout["gun"])
 	ctx.put_string(def.loadout["kit"])
 	ctx.put_string(def.loadout["engine"])

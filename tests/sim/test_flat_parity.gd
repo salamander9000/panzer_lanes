@@ -16,8 +16,9 @@ extends GutTest
 ## explained at most `MAX_EXPLAINED_FRAC`. The rates and every case are printed.
 
 const SHOTS: int = 500
-const SHOOTERS: Array = [["pz4g", "kwk40_l43"], ["pz4g", "kwk40_l48"], ["pz4h", "kwk40_l48"], ["m4_75", "m3_75"],
-	["m4_75", "m1a1_76"], ["tiger1", "kwk36_l56"]]
+## [tank, gun, configuration ("" = the tank has none or the stock one)]
+const SHOOTERS: Array = [["pz4g", "kwk40_l43", "long_75"], ["pz4g", "kwk40_l48", "long_75"], ["pz4h", "kwk40_l48", ""],
+	["m4_75", "m3_75", "gun_75"], ["m4_75", "m1a1_76", "gun_76"], ["tiger1", "kwk36_l56", ""]]
 const TARGETS: Array = ["pz4g", "pz4h", "m4_75", "tiger1"]
 const WALL_H: float = 1.0
 const EDGE_TOL: float = 0.05
@@ -43,7 +44,10 @@ func _match_for(shooter: Array, target: String) -> Match:
 	var setup := MatchSetup.new()
 	setup.map_id = "duel_arena"
 	setup.start = "headon"
-	setup.add_seat(0, shooter[0], {"gun": shooter[1]} if _db.tank(shooter[0]).has("upgrades") else {})
+	var loadout: Dictionary = {"gun": shooter[1]} if _db.tank(shooter[0]).has("upgrades") else {}
+	if shooter[2] != "":
+		loadout["configuration"] = shooter[2]
+	setup.add_seat(0, shooter[0], loadout)
 	setup.add_seat(1, target)
 	var m := Match.new(_db, setup, 1, false)
 	assert_eq(m.errors, PackedStringArray())

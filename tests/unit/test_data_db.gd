@@ -96,14 +96,14 @@ func test_valid_fixture_loads_clean() -> void:
 	var db := DataDB.new()
 	var errors := db.load_dir(FIXTURE)
 	assert_eq(errors, PackedStringArray(), "no errors")
-	assert_eq(db.file_count(), 16, "2 rules + 3 guns + 2 kits + 2 engines + 3 tanks + 2 rosters + 1 map + 1 ai files read")
+	assert_eq(db.file_count(), 17, "2 rules + 3 guns + 2 kits + 2 engines + 4 tanks + 2 rosters + 1 map + 1 ai files read")
 
 
 func test_listings_are_sorted() -> void:
 	var db := DataDB.new()
 	db.load_dir(FIXTURE)
-	assert_eq(db.tank_ids(), PackedStringArray(["test_jagd", "test_pz", "test_sherman"]))
-	assert_eq(db.tank_ids("germany"), PackedStringArray(["test_jagd", "test_pz"]))
+	assert_eq(db.tank_ids(), PackedStringArray(["test_family", "test_jagd", "test_pz", "test_sherman"]))
+	assert_eq(db.tank_ids("germany"), PackedStringArray(["test_family", "test_jagd", "test_pz"]))
 	assert_eq(db.tank_ids("allies"), PackedStringArray(["test_sherman"]))
 	assert_eq(db.gun_ids(), PackedStringArray(["test_gun_a", "test_gun_b", "test_gun_heat"]))
 	assert_eq(db.kit_ids(), PackedStringArray(["test_plate", "test_skirt"]))
@@ -129,7 +129,7 @@ func test_accessors_return_the_data() -> void:
 	assert_eq(db.engine("test_engine_b")["turn_mult"], 1.1)
 	assert_eq(db.gun("test_gun_heat")["ammo"]["heat"]["pen_mm_flat"], 110.0)
 	assert_eq(db.tank("test_pz")["upgrades"]["guns"][0]["gun"], "test_gun_a")
-	assert_eq(db.roster("germany")["tiers"][2]["roles"]["medium"], ["test_pz", "test_jagd"])
+	assert_eq(db.roster("germany")["tiers"][2]["families"], [{"id": "test_pz"}, {"id": "test_jagd"}])
 	assert_true(db.has_kit("test_plate") and db.has_engine("test_engine_a"))
 	assert_true(db.has_roster("germany") and db.has_roster("allies"))
 
@@ -159,7 +159,7 @@ func test_dictionaries_are_read_only_recursively() -> void:
 	assert_true(db.rules("sim").is_read_only())
 	assert_true(db.tank("test_pz")["upgrades"]["guns"][0].is_read_only(), "upgrade entries")
 	assert_true(db.kit("test_skirt")["armour_add"].is_read_only())
-	assert_true(db.roster("germany")["tiers"][2]["roles"]["medium"].is_read_only())
+	assert_true(db.roster("germany")["tiers"][2]["families"].is_read_only())
 
 
 func test_casemate_tank_without_turret_shape_is_valid() -> void:
@@ -176,7 +176,7 @@ func test_reload_replaces_the_previous_data() -> void:
 	var db := DataDB.new()
 	assert_false(db.load_dir(bad).is_empty())
 	assert_eq(db.load_dir(FIXTURE), PackedStringArray(), "second load starts clean")
-	assert_eq(db.tank_ids().size(), 3)
+	assert_eq(db.tank_ids().size(), 4)
 
 
 func test_real_data_dir_loads_clean() -> void:
@@ -288,7 +288,7 @@ func test_int_means_whole_number() -> void:
 	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["hp"] = 500.0)
 	assert_eq(errors, PackedStringArray(), "500.0 is a whole number")
 	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["tier"] = 0)
-	_assert_error(errors, ["rosters/germany.json: tiers[2].roles.medium[0]: tank 'test_pz' has tier 0, listed under tier 2"])
+	_assert_error(errors, ["rosters/germany.json: tiers[2].families[0].id: tank 'test_pz' has tier 0, listed under tier 2"])
 	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["tier"] = -1)
 	_assert_error(errors, [PZ + ": tier: must be >= 0"])
 
@@ -571,6 +571,32 @@ func _fixture_duel() -> Dictionary:
 	return d
 
 
+func test_duel_default_loadouts_name_configurations() -> void:
+	var d := _fixture_duel()
+	d["default_loadouts"] = {"test_family": {"configuration": "heavy_turret", "gun": "test_gun_heat", "kit": "test_skirt"}}
+	assert_eq(_load_with_view("duel", d), PackedStringArray(), "configuration + its gun + a kit it allows")
+	d["default_loadouts"] = {"test_family": {}}
+	assert_eq(_load_with_view("duel", d), PackedStringArray(), "no configuration: the stock one")
+	d["default_loadouts"] = {"test_family": {"configuration": "ghost"}}
+	_assert_error(_load_with_view("duel", d), ["default_loadouts.test_family", "configuration 'ghost' does not exist"])
+	d["default_loadouts"] = {"test_family": {"configuration": "planned_support"}}
+	_assert_error(_load_with_view("duel", d), ["default_loadouts.test_family", "configuration 'planned_support' is planned"])
+	d["default_loadouts"] = {"test_family": {"gun": "test_gun_b"}}
+	_assert_error(_load_with_view("duel", d), ["default_loadouts.test_family", "gun 'test_gun_b' is not in the guns of configuration 'base'"])
+	d["default_loadouts"] = {"test_family": {"configuration": "heavy_turret", "gun": "test_gun_a"}}
+	_assert_error(_load_with_view("duel", d), ["gun 'test_gun_a' is not in the guns of configuration 'heavy_turret'"])
+	d["default_loadouts"] = {"test_family": {"configuration": "heavy_turret", "kit": "test_plate"}}
+	_assert_error(_load_with_view("duel", d), ["kit 'test_plate' is excluded by configuration 'heavy_turret'"])
+	d["default_loadouts"] = {"test_family": {"configuration": "casemate", "engine": "test_engine_b"}}
+	_assert_error(_load_with_view("duel", d), ["engine 'test_engine_b' is excluded by configuration 'casemate'"])
+	d["default_loadouts"] = {"test_family": {"wheels": "x"}}
+	_assert_error(_load_with_view("duel", d), ["unknown loadout key 'wheels' (only configuration, gun, kit, engine)"])
+	d["default_loadouts"] = {"test_pz": {"configuration": "stock"}}
+	assert_eq(_load_with_view("duel", d), PackedStringArray(), "a tank without configurations has the implicit stock one")
+	d["default_loadouts"] = {"test_pz": {"configuration": "other"}}
+	_assert_error(_load_with_view("duel", d), ["configuration 'other' does not exist"])
+
+
 func test_view_duel_defaults_must_exist() -> void:
 	assert_eq(_load_with_view("duel", _fixture_duel()), PackedStringArray(), "valid against the fixture")
 	var d := _fixture_duel()
@@ -763,6 +789,242 @@ func test_new_roles_are_accepted() -> void:
 	_assert_error(errors, [JAGD + ": role: 'artillery' is not one of", "light", "support"])
 
 
+# --- tier data: chassis families and configurations (ADR 0026, 0028) -----------------------------------------------------
+
+func _cfg(d: Dictionary, i: int) -> Dictionary:
+	return d["configurations"][i]
+
+
+func test_family_fixture_has_every_configuration_key() -> void:
+	var db := DataDB.new()
+	assert_eq(db.load_dir(FIXTURE), PackedStringArray())
+	var t := db.tank("test_family")
+	assert_eq((t["configurations"] as Array).size(), 4)
+	assert_true(t["configurations"].is_read_only())
+	assert_false(t.has("abilities"))
+	assert_false(t["upgrades"].has("guns"))
+	var heavy: Dictionary = t["configurations"][1]
+	for key in ["labels", "model", "shape", "armour_add", "mobility", "exclude_kits"]:
+		assert_true(heavy.has(key), key)
+	assert_true(t["configurations"][2]["casemate"])
+	assert_true(t["configurations"][3]["planned"])
+
+
+func test_configurations_move_abilities_and_guns_out_of_the_tank() -> void:
+	var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void: d["abilities"] = {"E": "x"})
+	_assert_error(errors, [FAMILY + ": abilities: moved into configurations", "ADR 0026"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void:
+		d["upgrades"]["guns"] = [{"gun": "test_gun_a", "price": 0, "stock": true, "requires": null}])
+	_assert_error(errors, [FAMILY + ": upgrades.guns: moved into configurations", "ADR 0026"])
+	# a tank without configurations still needs upgrades.guns inside upgrades (old rule)
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"].erase("guns"))
+	_assert_error(errors, [PZ + ": upgrades.guns: missing required key"])
+
+
+func test_configurations_must_be_an_array_of_objects() -> void:
+	var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void: d["configurations"] = "stock")
+	_assert_error(errors, [FAMILY + ": configurations: expected an array"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: d["configurations"][1] = 5)
+	_assert_error(errors, [FAMILY + ": configurations[1]: expected an object"])
+
+
+func test_top_level_role_and_gun_are_the_stock_configurations() -> void:
+	var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void: d["role"] = "heavy")
+	_assert_error(errors, [FAMILY + ": role: 'heavy' must be the role of the stock configuration ('medium')"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: d["gun"] = "test_gun_b")
+	_assert_error(errors, [FAMILY + ": gun: 'test_gun_b' must be the stock gun of the stock configuration 'base' ('test_gun_a')"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: d["role"] = "scout")
+	_assert_error(errors, [FAMILY + ": role"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void:
+		d["role"] = "scout"
+		_cfg(d, 0)["role"] = "light")
+	assert_eq(errors, PackedStringArray(), "scout counts as light")
+
+
+func test_exactly_one_built_stock_configuration_that_costs_nothing() -> void:
+	var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 0)["stock"] = false)
+	_assert_error(errors, [FAMILY + ": configurations: needs exactly one built configuration with stock true, found 0"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["stock"] = true)
+	_assert_error(errors, [FAMILY + ": configurations: needs exactly one built configuration with stock true, found 2"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 0)["price"] = 50)
+	_assert_error(errors, [FAMILY + ": configurations[0].price: the stock configuration must cost 0"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["price"] = -1)
+	_assert_error(errors, [FAMILY + ": configurations[1].price: must be >= 0"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 3)["stock"] = true)
+	_assert_error(errors, [FAMILY + ": configurations[3].stock: a planned configuration cannot be the stock one"])
+	assert_false(_has_error(errors, ["found 2"]), "a planned stock flag does not count as a second stock")
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: d["configurations"] = [])
+	_assert_error(errors, [FAMILY + ": configurations: needs exactly one built configuration with stock true, found 0"])
+
+
+func test_configuration_gun_line_follows_the_upgrade_list_rules() -> void:
+	var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["guns"][0]["stock"] = false)
+	_assert_error(errors, [FAMILY + ": configurations[1].guns: needs exactly one entry with stock true, found 0"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["guns"][1]["stock"] = true)
+	_assert_error(errors, [FAMILY + ": configurations[1].guns: needs exactly one entry with stock true, found 2"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["guns"][0]["price"] = 5)
+	_assert_error(errors, [FAMILY + ": configurations[1].guns[0].price: the stock entry must cost 0"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["guns"][0]["requires"] = "test_gun_heat")
+	_assert_error(errors, [FAMILY + ": configurations[1].guns[0].requires: the stock entry must have requires null"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["guns"][1]["requires"] = "test_gun_a")
+	_assert_error(errors, [FAMILY + ": configurations[1].guns[1].requires: 'test_gun_a' is not in configurations[1].guns"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void:
+		_cfg(d, 1)["guns"][0]["requires"] = null
+		_cfg(d, 1)["guns"].append({"gun": "test_gun_a", "price": 10, "stock": false, "requires": "test_gun_a"}))
+	_assert_error(errors, [FAMILY + ": configurations[1].guns", "requires loop: test_gun_a -> test_gun_a"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["guns"][1]["gun"] = "no_such_gun")
+	_assert_error(errors, [FAMILY + ": configurations[1].guns[1].gun: unknown gun id 'no_such_gun'"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["guns"][1]["gun"] = "test_gun_b")
+	_assert_error(errors, [FAMILY + ": configurations[1].guns[1].gun: duplicate gun 'test_gun_b'"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1).erase("guns"))
+	_assert_error(errors, [FAMILY + ": configurations[1].guns: missing required key"])
+	# the same gun in two configurations is fine
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 2)["guns"][0]["gun"] = "test_gun_b")
+	assert_eq(errors, PackedStringArray())
+
+
+func test_configuration_required_keys_and_types() -> void:
+	for key in ["id", "name", "role", "price", "abilities", "guns"]:
+		var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1).erase(key))
+		_assert_error(errors, [FAMILY + ": configurations[1].%s: missing required key" % key])
+	var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["role"] = "scout")
+	_assert_error(errors, [FAMILY + ": configurations[1].role: 'scout' is not one of light, medium, heavy, td, support"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["price"] = "300")
+	_assert_error(errors, [FAMILY + ": configurations[1].price: expected an integer"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["stock"] = "no")
+	_assert_error(errors, [FAMILY + ": configurations[1].stock: expected true or false"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["name"] = "")
+	_assert_error(errors, [FAMILY + ": configurations[1].name: expected a non-empty string"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["wheels"] = 4)
+	_assert_error(errors, [FAMILY + ": configurations[1].wheels: unknown configuration key"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void:
+		_cfg(d, 1)["refs"] = ["x"]
+		_cfg(d, 1)["source"] = "game"
+		_cfg(d, 1)["note"] = "n")
+	assert_eq(errors, PackedStringArray(), "note, refs, source are free")
+
+
+func test_configuration_ids_are_unique_snake_case() -> void:
+	var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 2)["id"] = "heavy_turret")
+	_assert_error(errors, [FAMILY + ": configurations[2].id: duplicate configuration id 'heavy_turret' (also configurations[1])"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 3)["id"] = "base")
+	_assert_error(errors, [FAMILY + ": configurations[3].id: duplicate configuration id 'base'"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 2)["id"] = "Case-Mate")
+	_assert_error(errors, [FAMILY + ": configurations[2].id: must be a lowercase snake case id"])
+
+
+func test_configuration_ability_labels_and_model_types() -> void:
+	var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["abilities"]["E"] = "")
+	_assert_error(errors, [FAMILY + ": configurations[1].abilities.E: expected a non-empty string"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["abilities"]["E"] = 3)
+	_assert_error(errors, [FAMILY + ": configurations[1].abilities.E: expected a non-empty string"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["abilities"]["Q"] = "x")
+	_assert_error(errors, [FAMILY + ": configurations[1].abilities.Q: unknown ability slot (only E)"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["abilities"] = {})
+	_assert_error(errors, [FAMILY + ": configurations[1].abilities.E: missing required key"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["labels"] = ["fictional", "shiny"])
+	_assert_error(errors, [FAMILY + ": configurations[1].labels[1]: 'shiny' is not one of fictional, game_fit, prototype, postwar, candidate"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["labels"] = "fictional")
+	_assert_error(errors, [FAMILY + ": configurations[1].labels: expected an array of strings"])
+	for label in ["fictional", "game_fit", "prototype", "postwar", "candidate"]:
+		errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["labels"] = [label])
+		assert_eq(errors, PackedStringArray(), label)
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["model"] = "t23")
+	_assert_error(errors, [FAMILY + ": configurations[1].model: expected an object"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["model"] = {"turret": 5})
+	_assert_error(errors, [FAMILY + ": configurations[1].model.turret: expected a non-empty string"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["model"] = {"hull": ""})
+	_assert_error(errors, [FAMILY + ": configurations[1].model.hull: expected a non-empty string"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["model"] = {"gun": "x"})
+	_assert_error(errors, [FAMILY + ": configurations[1].model.gun: unknown model part"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["model"] = {"hull": null, "turret": null})
+	assert_eq(errors, PackedStringArray(), "null = the base part")
+
+
+func test_configuration_shape_armour_and_mobility_values() -> void:
+	var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["shape"]["turret"]["length_m"] = 0)
+	_assert_error(errors, [FAMILY + ": configurations[1].shape.turret.length_m: must be > 0"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["shape"]["hull"]["width_m"] = -2)
+	_assert_error(errors, [FAMILY + ": configurations[1].shape.hull.width_m: must be > 0"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["shape"]["muzzle"]["barrel_length_m"] = 0)
+	_assert_error(errors, [FAMILY + ": configurations[1].shape.muzzle.barrel_length_m: must be > 0"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["shape"]["turret"]["box_offset_m"] = "x")
+	_assert_error(errors, [FAMILY + ": configurations[1].shape.turret.box_offset_m: expected a number"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["shape"]["turret"]["box_offset_m"] = -0.5)
+	assert_eq(errors, PackedStringArray(), "box_offset_m may be negative")
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["shape"]["gun"] = {})
+	_assert_error(errors, [FAMILY + ": configurations[1].shape.gun: unknown key (only hull, turret, muzzle)"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["shape"]["hull"]["depth_m"] = 1)
+	_assert_error(errors, [FAMILY + ": configurations[1].shape.hull.depth_m: unknown key"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["armour_add"]["front"] = -5)
+	_assert_error(errors, [FAMILY + ": configurations[1].armour_add.front: must be >= 0"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["armour_add"]["top"] = 5)
+	_assert_error(errors, [FAMILY + ": configurations[1].armour_add.top: unknown key (only front, side, rear, roof)"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["armour_add"] = {"front": 0, "side": 10, "rear": 5, "roof": 5})
+	assert_eq(errors, PackedStringArray())
+	for key in ["speed_mult", "accel_mult", "turn_mult", "traverse_mult"]:
+		errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["mobility"][key] = 0)
+		_assert_error(errors, [FAMILY + ": configurations[1].mobility.%s: must be > 0" % key])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["mobility"]["max_fwd_mps"] = 5)
+	_assert_error(errors, [FAMILY + ": configurations[1].mobility.max_fwd_mps: unknown key"])
+
+
+func test_casemate_configuration_needs_a_gun_arc() -> void:
+	var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 2).erase("gun_arc_deg"))
+	_assert_error(errors, [FAMILY + ": configurations[2].gun_arc_deg: required when casemate is true"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 2)["gun_arc_deg"] = 0)
+	_assert_error(errors, [FAMILY + ": configurations[2].gun_arc_deg: must be > 0"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 2)["casemate"] = "yes")
+	_assert_error(errors, [FAMILY + ": configurations[2].casemate: expected true or false"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void:
+		_cfg(d, 2)["casemate"] = false
+		_cfg(d, 2).erase("gun_arc_deg"))
+	assert_eq(errors, PackedStringArray(), "casemate false needs no arc")
+
+
+func test_configuration_exclusions_must_be_family_kits_and_engines() -> void:
+	var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["exclude_kits"] = ["test_plate", "no_kit"])
+	_assert_error(errors, [FAMILY + ": configurations[1].exclude_kits[1]: 'no_kit' is not in the family's upgrades.kits"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 2)["exclude_engines"] = ["no_engine"])
+	_assert_error(errors, [FAMILY + ": configurations[2].exclude_engines[0]: 'no_engine' is not in the family's upgrades.engines"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 2)["exclude_engines"] = "test_engine_b")
+	_assert_error(errors, [FAMILY + ": configurations[2].exclude_engines: expected an array of strings"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void:
+		d["upgrades"].erase("kits")
+		d["upgrades"].erase("engines"))
+	_assert_error(errors, [FAMILY + ": configurations[1].exclude_kits[0]: 'test_plate' is not in the family's upgrades.kits"])
+
+
+func test_planned_configuration_in_a_tank_file_is_minimal() -> void:
+	var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void:
+		d["configurations"][3] = {"id": "later", "name": "Later", "role": "td", "planned": true})
+	assert_eq(errors, PackedStringArray(), "id, name, role only: no price, no guns, no E")
+	for key in ["id", "name", "role"]:
+		errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 3).erase(key))
+		_assert_error(errors, [FAMILY + ": configurations[3].%s: missing required key" % key])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 3)["abilities"] = {"E": "recovery_assist"})
+	assert_eq(errors, PackedStringArray(), "a planned configuration may name its E")
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 3)["abilities"] = {"E": ""})
+	_assert_error(errors, [FAMILY + ": configurations[3].abilities.E: expected a non-empty string"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 3)["labels"] = ["nope"])
+	_assert_error(errors, [FAMILY + ": configurations[3].labels[0]"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 3)["guns"] = [{"gun": "no_such_gun"}])
+	assert_eq(errors, PackedStringArray(), "nothing else is checked on a planned configuration")
+
+
+func test_kit_model_block() -> void:
+	var errors := _load_mutated(KIT_PLATE, func(d: Dictionary) -> void: d["model"] = {"hull": "m4a2"})
+	assert_eq(errors, PackedStringArray())
+	errors = _load_mutated(KIT_PLATE, func(d: Dictionary) -> void: d["model"] = {"hull": null, "turret": "x"})
+	assert_eq(errors, PackedStringArray())
+	errors = _load_mutated(KIT_PLATE, func(d: Dictionary) -> void: d["model"] = {"hull": 3})
+	_assert_error(errors, [KIT_PLATE + ": model.hull: expected a non-empty string"])
+	errors = _load_mutated(KIT_PLATE, func(d: Dictionary) -> void: d["model"] = "m4a2")
+	_assert_error(errors, [KIT_PLATE + ": model: expected an object"])
+	errors = _load_mutated(KIT_PLATE, func(d: Dictionary) -> void: d["model"] = {"wheel": "x"})
+	_assert_error(errors, [KIT_PLATE + ": model.wheel: unknown model part"])
+
+
 # --- tier data: guns -------------------------------------------------------------------------------------------
 
 func test_heat_gun_without_ap_is_valid() -> void:
@@ -928,7 +1190,10 @@ func test_engine_multipliers_must_be_positive() -> void:
 	_assert_error(errors, [ENGINE_A + ": name: missing required key"])
 
 
-# --- tier data: rosters ----------------------------------------------------------------------------------------
+# --- tier data: rosters (ADR 0026: families) ----------------------------------------------------------------------
+
+const FAMILY := "tanks/germany/test_family.json"
+
 
 func test_roster_file_name_must_be_a_side() -> void:
 	var dir := _copy_fixture()
@@ -947,15 +1212,6 @@ func test_roster_files_are_optional_per_side() -> void:
 	assert_false(db.has_roster("allies"))
 
 
-func test_roster_roles_must_be_known() -> void:
-	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][2]["roles"]["scout"] = [])
-	_assert_error(errors, [ROSTER_DE + ": tiers[2].roles.scout: unknown role"])
-	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][2]["roles"]["light"] = "test_pz")
-	_assert_error(errors, [ROSTER_DE + ": tiers[2].roles.light: expected an array of tank ids"])
-	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][3]["planned"][0]["role"] = "scout")
-	_assert_error(errors, [ROSTER_DE + ": tiers[3].planned[0].role: 'scout' is not one of light, medium, heavy, td, support"])
-
-
 func test_roster_needs_every_tier_exactly_once() -> void:
 	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"].pop_back())
 	_assert_error(errors, [ROSTER_DE + ": tiers: missing tier 5"])
@@ -969,59 +1225,107 @@ func test_roster_needs_every_tier_exactly_once() -> void:
 	_assert_error(errors, [ROSTER_DE + ": tiers[0].tier: must be 0..5, got -1"])
 	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d.erase("tiers"))
 	_assert_error(errors, [ROSTER_DE + ": tiers: missing required key"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][0].erase("families"))
+	_assert_error(errors, [ROSTER_DE + ": tiers[0].families: missing required key"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][0]["roles"] = {})
+	assert_eq(errors, PackedStringArray(), "an old `roles` key is just an unchecked extra")
 
 
-func test_roster_tank_ids_must_exist_on_that_side() -> void:
-	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][2]["roles"]["medium"].append("test_ghost"))
-	_assert_error(errors, [ROSTER_DE + ": tiers[2].roles.medium[2]: unknown tank id 'test_ghost'"])
-	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][2]["roles"]["medium"].append("test_sherman"))
-	_assert_error(errors, [ROSTER_DE + ": tiers[2].roles.medium[2]", "tank 'test_sherman' is on side 'allies', not 'germany'"])
+func test_roster_built_family_must_be_a_tank_of_that_side_and_tier() -> void:
+	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][2]["families"].append({"id": "test_ghost"}))
+	_assert_error(errors, [ROSTER_DE + ": tiers[2].families[2].id: unknown tank id 'test_ghost'"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][2]["families"].append({"id": "test_sherman"}))
+	_assert_error(errors, [ROSTER_DE + ": tiers[2].families[2].id", "tank 'test_sherman' is on side 'allies', not 'germany'"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["tier"] = 0)
+	_assert_error(errors, [ROSTER_DE + ": tiers[2].families[0].id: tank 'test_pz' has tier 0, listed under tier 2"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][2]["families"][0].erase("id"))
+	_assert_error(errors, [ROSTER_DE + ": tiers[2].families[0].id: missing required key"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][2]["families"][0]["note"] = "a note")
+	assert_eq(errors, PackedStringArray(), "a built family may carry a note")
 
 
-func test_roster_tier_and_role_must_match_the_tank() -> void:
+func test_roster_built_family_must_not_list_configurations() -> void:
 	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
-		d["tiers"][2]["roles"]["medium"].erase("test_jagd")
-		d["tiers"][3]["roles"]["medium"] = ["test_jagd"])
-	_assert_error(errors, [ROSTER_DE + ": tiers[3].roles.medium[0]", "tank 'test_jagd' has tier 2, listed under tier 3"])
+		d["tiers"][3]["families"][0]["configurations"] = [{"id": "base", "name": "Base", "role": "medium"}])
+	_assert_error(errors, [ROSTER_DE + ": tiers[3].families[0].configurations", "tanks/germany/test_family.json"])
+
+
+func test_roster_planned_family_rules() -> void:
+	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][3]["families"][1]["id"] = "test_pz")
+	_assert_error(errors, [ROSTER_DE + ": tiers[3].families[1].id: 'test_pz' is an existing tank"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][3]["families"][1].erase("name"))
+	_assert_error(errors, [ROSTER_DE + ": tiers[3].families[1].name: missing required key"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][3]["families"][1].erase("configurations"))
+	_assert_error(errors, [ROSTER_DE + ": tiers[3].families[1].configurations: missing required key"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][3]["families"][1].erase("nation"))
+	_assert_error(errors, [ROSTER_DE + ": tiers[3].families[1].nation: missing required key"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][3]["families"][1]["planned"] = "yes")
+	_assert_error(errors, [ROSTER_DE + ": tiers[3].families[1].planned: expected true or false"])
 	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
-		d["tiers"][2]["roles"]["medium"].erase("test_jagd")
-		d["tiers"][2]["roles"]["td"] = ["test_jagd"])
-	_assert_error(errors, [ROSTER_DE + ": tiers[2].roles.td[0]", "tank 'test_jagd' has role 'medium', listed under 'td'"])
+		d["tiers"][3]["families"][1]["year"] = 1944
+		d["tiers"][3]["families"][1]["note"] = "x"
+		d["tiers"][3]["families"][1]["refs"] = [])
+	assert_eq(errors, PackedStringArray(), "note, refs and extra keys on planned families")
 
 
-func test_roster_counts_scout_as_light() -> void:
+func test_roster_planned_configuration_rules() -> void:
+	var path := ROSTER_DE + ": tiers[3].families[1].configurations[0]"
+	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
+		d["tiers"][3]["families"][1]["configurations"][0]["role"] = "scout")
+	_assert_error(errors, [path + ".role: 'scout' is not one of light, medium, heavy, td, support"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
+		d["tiers"][3]["families"][1]["configurations"][0]["role"] = "artillery")
+	_assert_error(errors, [path + ".role"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][3]["families"][1]["configurations"][0].erase("name"))
+	_assert_error(errors, [path + ".name: missing required key"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][3]["families"][1]["configurations"][1]["id"] = "gun_a")
+	_assert_error(errors, [ROSTER_DE + ": tiers[3].families[1].configurations[1].id: duplicate configuration id 'gun_a'"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
+		d["tiers"][3]["families"][1]["configurations"][0]["labels"] = ["prototype", "shiny"])
+	_assert_error(errors, [path + ".labels[1]: 'shiny' is not one of fictional, game_fit, prototype, postwar, candidate"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
+		d["tiers"][3]["families"][1]["configurations"][0]["abilities"]["E"] = "")
+	_assert_error(errors, [path + ".abilities.E: expected a non-empty string"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
+		d["tiers"][3]["families"][1]["configurations"][0]["abilities"]["E"] = 4)
+	_assert_error(errors, [path + ".abilities.E: expected a non-empty string"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
+		d["tiers"][3]["families"][1]["configurations"][0]["abilities"]["Q"] = "smoke")
+	_assert_error(errors, [path + ".abilities.Q: unknown ability slot"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
+		d["tiers"][3]["families"][1]["configurations"][0].erase("abilities")
+		d["tiers"][3]["families"][1]["configurations"][0].erase("labels"))
+	assert_eq(errors, PackedStringArray(), "E and labels are optional: absent E = still open")
+
+
+func test_roster_family_id_may_appear_only_once() -> void:
+	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][2]["families"].append({"id": "test_pz"}))
+	_assert_error(errors, [ROSTER_DE + ": tiers[2].families[2].id", "'test_pz' appears twice in this roster"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
+		d["tiers"][4]["families"] = [{"id": "test_planned_heavy", "name": "Again", "nation": "germany", "planned": true, "configurations": []}])
+	_assert_error(errors, [ROSTER_DE + ": tiers[4].families[0].id", "'test_planned_heavy' appears twice"])
+
+
+func test_roster_nation_must_fit_the_side() -> void:
+	# planned families by their nation
+	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][3]["families"][1]["nation"] = "usa")
+	_assert_error(errors, [ROSTER_DE + ": tiers[3].families[1].nation", "'usa' does not fit the germany roster"])
+	errors = _load_mutated(ROSTER_AL, func(d: Dictionary) -> void:
+		d["tiers"][3]["families"] = [{"id": "p1", "name": "P1", "nation": "ussr", "planned": true, "configurations": []}])
+	_assert_error(errors, [ROSTER_AL + ": tiers[3].families[0].nation", "'ussr' does not fit the allies roster", "usa, uk"])
+	for nation in ["usa", "uk"]:
+		errors = _load_mutated(ROSTER_AL, func(d: Dictionary) -> void:
+			d["tiers"][3]["families"] = [{"id": "p1", "name": "P1", "nation": nation, "planned": true, "configurations": []}])
+		assert_eq(errors, PackedStringArray(), "allies: %s" % nation)
+	errors = _load_mutated(ROSTER_AL, func(d: Dictionary) -> void:
+		d["tiers"][3]["families"] = [{"id": "p1", "name": "P1", "nation": "germany", "planned": true, "configurations": []}])
+	_assert_error(errors, [ROSTER_AL, "'germany' does not fit the allies roster"])
+	# built families by the tank's nation
 	var dir := _copy_fixture()
-	var tank := _read(dir, JAGD)
-	tank["role"] = "scout"
-	_write(dir, JAGD, tank)
-	var roster := _read(dir, ROSTER_DE)
-	roster["tiers"][2]["roles"]["medium"].erase("test_jagd")
-	roster["tiers"][2]["roles"]["light"] = ["test_jagd"]
-	_write(dir, ROSTER_DE, roster)
-	assert_eq(DataDB.new().load_dir(dir), PackedStringArray(), "scout in the light slot")
-	roster["tiers"][2]["roles"].erase("light")
-	roster["tiers"][2]["roles"]["medium"].append("test_jagd")
-	_write(dir, ROSTER_DE, roster)
-	_assert_error(DataDB.new().load_dir(dir), ["tank 'test_jagd' has role 'scout', listed under 'medium'"])
-
-
-func test_roster_planned_entries() -> void:
-	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][3]["planned"][0]["id"] = "test_pz")
-	_assert_error(errors, [ROSTER_DE + ": tiers[3].planned[0].id: 'test_pz' is an existing tank"])
-	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][3]["planned"][0].erase("name"))
-	_assert_error(errors, [ROSTER_DE + ": tiers[3].planned[0].name: missing required key"])
-	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
-		d["tiers"][3]["planned"][0]["nation"] = "germany"
-		d["tiers"][3]["planned"][0]["year"] = 1944)
-	assert_eq(errors, PackedStringArray(), "extra keys on planned entries are not checked")
-
-
-func test_roster_id_may_appear_only_once() -> void:
-	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][2]["roles"]["medium"].append("test_pz"))
-	_assert_error(errors, [ROSTER_DE + ": tiers[2].roles.medium[2]", "'test_pz' appears twice in this roster"])
-	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
-		d["tiers"][4]["planned"] = [{"id": "test_planned_heavy", "name": "Again", "role": "heavy"}])
-	_assert_error(errors, [ROSTER_DE + ": tiers[4].planned[0].id", "'test_planned_heavy' appears twice"])
+	var tank := _read(dir, SHERMAN)
+	tank["nation"] = "ussr"
+	_write(dir, SHERMAN, tank)
+	_assert_error(DataDB.new().load_dir(dir), [ROSTER_AL + ": tiers[2].families[0].id", "tank 'test_sherman' nation 'ussr' does not fit the allies roster"])
 
 
 # --- view data: the keys added with the fair view, hull-down tag, models, light -----------------------------------
@@ -1321,7 +1625,7 @@ func test_duel_default_loadouts_are_checked_against_the_tank_upgrades() -> void:
 	_assert_error(_load_with_view("duel", d), ["default_loadouts.ghost", "unknown tank id"])
 	d = _fixture_duel()
 	d["default_loadouts"] = {"test_pz": {"gun": "g_nonexistent"}}
-	_assert_error(_load_with_view("duel", d), ["default_loadouts.test_pz", "gun 'g_nonexistent' is not in the upgrades"])
+	_assert_error(_load_with_view("duel", d), ["default_loadouts.test_pz", "gun 'g_nonexistent' is not in its upgrades.guns"])
 	d["default_loadouts"] = {"test_pz": {"engine": "test_engine_b", "wheels": "x"}}
 	_assert_error(_load_with_view("duel", d), ["unknown loadout key 'wheels'"])
 	d["default_loadouts"] = {"test_sherman": {"gun": "test_gun_b"}}

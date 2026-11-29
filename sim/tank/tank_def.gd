@@ -49,15 +49,25 @@ var bound_radius_m: float = 1.0
 var plates: Dictionary = {}
 ## Roof armour (mm): hits that enter through the top of a box.
 var roof_mm: float = 0.0
-## The loadout this def was composed with (ids; `""` = none): `gun` (the fitted gun, the stock one when none was asked
-## for), `kit`, `engine`.
-var loadout: Dictionary = {"gun": "", "kit": "", "engine": ""}
+## Role of the active configuration (`light` / `medium` / `heavy` / `td` / `support`, or the legacy `scout` of a tank
+## without configurations); the team caps will use it.
+var role: String = ""
+## Id of the configuration's E ability (`abilities.E`); "" = none. The sim only carries it.
+var ability_e: String = ""
+## Model variant names of the configuration (`model.hull` / `model.turret`); "" = the base part. View only.
+var model_hull: String = ""
+var model_turret: String = ""
+## The loadout this def was composed with (ids; `""` = none): `configuration` (the used one, the stock one when none was
+## asked for; `stock` for a tank without `configurations`), `gun` (the fitted gun, the configuration's stock one when
+## none was asked for), `kit`, `engine`.
+var loadout: Dictionary = {"configuration": "", "gun": "", "kit": "", "engine": ""}
 
 
 static func from_dicts(tank_id: String, t: Dictionary, g: GunDef, rules: SimRules) -> TankDef:
 	var d := TankDef.new()
 	d.id = tank_id
 	d.side = t["side"]
+	d.role = str(t.get("role", ""))
 	d.max_hp = int(t["hp"])
 	var m: Dictionary = t["mobility"]
 	d.max_fwd_mps = float(m["max_fwd_mps"])
@@ -100,61 +110,48 @@ static func from_dicts(tank_id: String, t: Dictionary, g: GunDef, rules: SimRule
 	return d
 
 
-## The id of the stock gun of tank data [param t] (`upgrades.guns` entry with `stock: true`), else its `gun`.
+## The id of the stock gun of tank data [param t]: the stock gun of its stock configuration ([TankConfigs]; for a tank
+## without `configurations` the `upgrades.guns` entry with `stock: true`, else its `gun`).
 static func stock_gun_id(t: Dictionary) -> String:
-	var up: Variant = t.get("upgrades")
-	if up is Dictionary and (up as Dictionary).get("guns") is Array:
-		for e: Dictionary in (up as Dictionary)["guns"]:
-			if bool(e.get("stock", false)):
-				return str(e["gun"])
-	return str(t["gun"])
+	return TankConfigs.stock_gun_id(t, TankConfigs.stock_id(t))
 
 
-## Problems with [param loadout] (`{gun?, kit?, engine?}` ids) for tank [param tank_id] (empty = fine): unknown keys,
-## ids that do not exist or are not in the tank's `upgrades` (a tank without `upgrades` only has its own `gun`). The
+## Problems with [param loadout] (`{configuration?, gun?, kit?, engine?}` ids) for tank [param tank_id] (empty = fine):
+## see [method TankConfigs.loadout_problems] (unknown keys, an unknown or planned configuration, a gun outside the
+## configuration, a kit / engine that is not in the family's `upgrades` or is excluded by the configuration). The
 ## shop rules (`requires`, price) are not checked: they are the shop's, not the setup's.
 static func check_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray()
 	if not db.has_tank(tank_id):
 		out.append("unknown tank '%s'" % tank_id)
 		return out
-	var t := db.tank(tank_id)
-	var up: Dictionary = t.get("upgrades", {})
-	for key: Variant in loadout:
-		if not (key is String) or not ["gun", "kit", "engine"].has(key):
-			out.append("tank '%s': unknown loadout key '%s' (only gun, kit, engine)" % [tank_id, str(key)])
-	for key: String in ["gun", "kit", "engine"]:
-		if not loadout.has(key):
-			continue
-		var id: Variant = loadout[key]
-		if not (id is String) or id == "":
-			out.append("tank '%s': loadout %s must be an id string, got %s" % [tank_id, key, str(id)])
-			continue
-		var list_key := key + "s"
-		var listed := false
-		if up.get(list_key) is Array:
-			for e: Dictionary in up[list_key]:
-				if str(e.get(key)) == id:
-					listed = true
-		elif key == "gun" and str(t["gun"]) == id:
-			listed = true
-		if not listed:
-			out.append("tank '%s': %s '%s' is not in its upgrades.%s" % [tank_id, key, id, list_key])
+	for problem in TankConfigs.loadout_problems(db.tank(tank_id), loadout):
+		out.append("tank '%s': %s" % [tank_id, problem])
 	return out
 
 
-## Builds the def of tank [param tank_id] with [param loadout] (`{gun?, kit?, engine?}` ids, see [method check_loadout];
-## the caller validates) from [param db]; pure, numbers only from data:
-## - gun: the loadout gun, else the stock gun; its `barrel_length_m` replaces the tank's muzzle barrel length;
+## Builds the def of tank [param tank_id] with [param loadout] (`{configuration?, gun?, kit?, engine?}` ids, see
+## [method check_loadout]; the caller validates) from [param db]; pure, numbers only from data. Order: family data ->
+## configuration -> gun -> kit -> engine:
+## - configuration (`configuration`, else the stock one; ADR 0026): `shape` replaces keys of `shape.hull` /
+##   `shape.turret` / `shape.muzzle`; `casemate` true makes the tank a casemate (no turret box) with `gun_arc_deg`;
+##   `armour_add` (`front` / `side` / `rear` / `roof` mm) is added to the plates / roof; `mobility` multiplies the top
+##   speeds (`speed_mult`, forward and reverse), `accel_mult`, both turn rates (`turn_mult`) and the turret traverse
+##   (`traverse_mult`); `role`, `abilities.E` and `model` are carried as [member role], [member ability_e],
+##   [member model_hull], [member model_turret];
+## - gun: the loadout gun, else the configuration's stock gun; its `barrel_length_m` replaces the muzzle barrel length;
 ## - kit: `armour_add` (`front` / `side` mm; the validator refuses other faces, ADR 0023) is added to the tank's plates, `speed_mult` scales the top
 ##   speeds (forward and reverse), `accel_mult` the acceleration;
 ## - engine: `speed_mult` (top speeds), `accel_mult`, `turn_mult` (both turn rates);
 ## - `shape_override` (ADR 0024, optional on the gun and the kit data): `{hull?: {...}, turret?: {...}}` keys replace the
-##   same keys of `shape.hull` / `shape.turret` (the gun's first, then the kit's); a turret override on a casemate is
-##   ignored. [param pen_mult] scales the gun's penetration (a balance-batch knob, [member GunDef.pen_mult]).
+##   same keys of `shape.hull` / `shape.turret` (the gun's first, then the kit's, so the kit wins); a turret override on
+##   a casemate is ignored. [param pen_mult] scales the gun's penetration (a balance-batch knob, [member GunDef.pen_mult]).
 static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: SimRules, pen_mult: float = 1.0) -> TankDef:
 	var t: Dictionary = db.tank(tank_id).duplicate(true)
-	var gun_id: String = str(loadout.get("gun", stock_gun_id(t)))
+	var config_id: String = str(loadout.get("configuration", TankConfigs.stock_id(t)))
+	var cfg: Dictionary = TankConfigs.get_config(t, config_id)
+	_apply_configuration(t, cfg)
+	var gun_id: String = str(loadout.get("gun", TankConfigs.stock_gun_id(t, config_id)))
 	var kit_id: String = str(loadout.get("kit", ""))
 	var engine_id: String = str(loadout.get("engine", ""))
 	var gun_data := db.gun(gun_id)
@@ -169,7 +166,16 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 				for key: String in ov[block]:
 					(shape[block] as Dictionary)[key] = ov[block][key]
 	var d := TankDef.from_dicts(tank_id, t, g, rules)
-	d.loadout = {"gun": gun_id, "kit": kit_id, "engine": engine_id}
+	d.loadout = {"configuration": config_id, "gun": gun_id, "kit": kit_id, "engine": engine_id}
+	d.role = str(cfg.get("role", t.get("role", "")))
+	var abilities: Variant = cfg.get("abilities")
+	d.ability_e = str((abilities as Dictionary).get("E", "")) if abilities is Dictionary else ""
+	var model: Variant = cfg.get("model")
+	if model is Dictionary:
+		var mh: Variant = (model as Dictionary).get("hull")
+		var mt: Variant = (model as Dictionary).get("turret")
+		d.model_hull = str(mh) if mh is String else ""
+		d.model_turret = str(mt) if mt is String else ""
 	if kit_id != "":
 		var add: Dictionary = kit["armour_add"]
 		for face: String in add:
@@ -190,6 +196,39 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 		d.turn_rad_s *= float(eng["turn_mult"])
 		d.turn_moving_rad_s *= float(eng["turn_mult"])
 	return d
+
+
+## Applies configuration [param cfg] (see [method compose]) to the writable tank dictionary [param t]: shape overrides,
+## casemate, armour_add, mobility multipliers. An empty configuration (an implicit one) changes nothing.
+static func _apply_configuration(t: Dictionary, cfg: Dictionary) -> void:
+	var shape: Dictionary = t["shape"]
+	var shape_ov: Dictionary = cfg.get("shape", {})
+	for block: String in shape_ov:
+		if shape.has(block):
+			for key: String in shape_ov[block]:
+				(shape[block] as Dictionary)[key] = shape_ov[block][key]
+	if cfg.get("casemate") is bool and bool(cfg["casemate"]):
+		var tur: Dictionary = t["turret"]
+		tur["casemate"] = true
+		tur["gun_arc_deg"] = float(cfg.get("gun_arc_deg", tur.get("gun_arc_deg", 0.0)))
+	var add: Dictionary = cfg.get("armour_add", {})
+	var armour: Dictionary = t["armour"]
+	for face: String in add:
+		if face == "roof":
+			armour["roof_mm"] = float(armour["roof_mm"]) + float(add[face])
+		else:
+			(armour[face] as Dictionary)["mm"] = float((armour[face] as Dictionary)["mm"]) + float(add[face])
+	var mob: Dictionary = cfg.get("mobility", {})
+	var m: Dictionary = t["mobility"]
+	var speed := float(mob.get("speed_mult", 1.0))
+	m["max_fwd_mps"] = float(m["max_fwd_mps"]) * speed
+	m["max_rev_mps"] = float(m["max_rev_mps"]) * speed
+	m["accel_mps2"] = float(m["accel_mps2"]) * float(mob.get("accel_mult", 1.0))
+	var turn := float(mob.get("turn_mult", 1.0))
+	m["turn_dps"] = float(m["turn_dps"]) * turn
+	m["turn_dps_moving"] = float(m["turn_dps_moving"]) * turn
+	var tur2: Dictionary = t["turret"]
+	tur2["traverse_dps"] = float(tur2["traverse_dps"]) * float(mob.get("traverse_mult", 1.0))
 
 
 ## Height of the top of the turret box (m); the hull height for casemates.

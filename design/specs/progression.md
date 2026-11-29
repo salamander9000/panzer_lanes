@@ -253,11 +253,12 @@ L/48 through `view/duel.json default_loadouts`. See [Loadouts and tank compositi
 | `kwk37_l24` (pz4g stock) | HEAT flat 100 | 120 | 5.0 | 110 | yes | -10/+20 | 2.05 | 0 |
 | `kwk40_l43` | AP 115/105/95/80/70 | 100 | 4.0 | 235 | no | -10/+20 | 3.8 | 400 |
 | `kwk40_l48` | AP 122/111/98/85/74 (unchanged) | 100 | 3.8 | 250 | no | -10/+20 | 4.12 | 600 |
-| `m3_75` (m4_75 stock) | AP 92/84/76/69/62 (unchanged) | 100 | 3.5 | 200 | no | -10/+25 | 2.95 | 0 |
+| `m3_75` (m4_75 stock) | AP 92/84/76/69/62 (unchanged) | 100 | 3.5 | 200 | no | -10/+25 | 2.80 (B057, was 2.95) | 0 |
 | `m1a1_76` | AP 110/105/100/90/85; APCR (M93) 200/180/150/130/105 | 100 | 4.0 | 250 | no | -12/+25 | 4.2 | 600 |
 | `m4_105` (sidegrade) | HEAT flat 110 | 200 | 7.0 | 90 | yes | -10/+35 | 2.85 | 500 |
+| `kwk_105_pz4` (game fit, 2.1b) | HEAT flat 110 (mirrors `m4_105`) | 200 | 7.0 | 90 | yes | -10/+35 | 2.85 (estimated) | 500 |
 
-Lines: pz4g L/24 -> L/43 -> L/48; m4_75 M3 -> 76 mm M1A1, and M3 -> 105 mm M4 (sidegrade).
+Lines (the prices are now the configurations' and gun lines', see [Families and configurations](#families-and-configurations-21b)): pz4g L/24 -> L/43 -> L/48; m4_75 M3 -> 76 mm M1A1, and M3 -> 105 mm M4 (sidegrade).
 
 | Kit | Adds (game mm) | speed / accel | Price | Real |
 |---|---|---|---|---|
@@ -267,7 +268,7 @@ Lines: pz4g L/24 -> L/43 -> L/48; m4_75 M3 -> 76 mm M1A1, and M3 -> 105 mm M4 (s
 | `m4_side_applique` (side) | side +10 | 0.97 / 0.95 | 250 | 25 mm welded patches over about half the side |
 
 Engines (`source: game`, price 250 each): `pz4_hl120_tune`, `m4_r975_tune`: speed x1.05, accel x1.10, turn x1.05.
-Tank price 1500 both. Abilities E: pz4g `vision_port_shot` (Zeiss TZF optics; NbK 39 smoke dischargers dropped in
+Tank price 1500 both. Abilities E (2.1, now per configuration, see 2.1b): pz4g `vision_port_shot` (Zeiss TZF optics; NbK 39 smoke dischargers dropped in
 1943), m4_75 `apcr_burst` (US HVAP; smoke mortar rejected as a duplicate of the medium Q). Reasons in each tank's
 `historical.abilities_note`. Open points: [BUGS](../BUGS.md) B042-B045.
 
@@ -299,3 +300,50 @@ TankDef.check_loadout(db, tank_id, loadout) -> PackedStringArray            # wh
 - **Duel scene**: `view/duel.json default_loadouts` (`pz4g` -> `kwk40_l48`, `m4_75` -> `m3_75`) is passed to `add_seat`, so
   the duel plays as before the stock-gun change. The pz4g model is the L/48 one: with another gun its muzzle point is the data
   barrel length (view job later).
+
+### Families and configurations (2.1b)
+
+ADR [0026](../decisions/0026-roster-families-configurations.md) / [0028](../decisions/0028-configurations-inside-the-tank-file.md).
+Schema and validator: [data/README](../../data/README.md#families-and-configurations). Code: `sim/tank/tank_configs.gd`
+(`TankConfigs`, pure statics shared by the validator and `TankDef`), `tank_def.gd`, `tank_state.gd`, `sim/data/data_db.gd`;
+tests `tests/unit/test_data_db.gd`, `tests/sim/test_loadouts.gd`.
+
+```gdscript
+TankConfigs.list(tank_data) -> Array                    # explicit `configurations`, else one implicit "stock"
+TankConfigs.get_config(tank_data, id) -> Dictionary     # {} if none
+TankConfigs.stock_id(tank_data) -> String               # the built stock configuration ("stock" when implicit)
+TankConfigs.stock_gun_id(tank_data, config_id) -> String
+TankConfigs.loadout_problems(tank_data, loadout) -> PackedStringArray   # shared by TankDef.check_loadout and the view/duel.json check
+var def := TankDef.compose(db, "pz4g", {"configuration": "long_75", "gun": "kwk40_l48"}, rules)
+# def.role, def.ability_e, def.model_hull, def.model_turret, def.loadout["configuration"]
+```
+
+- **Loadout** = `{configuration?, gun?, kit?, engine?}`: no configuration = the stock one, no gun = that configuration's stock
+  gun; a gun must be in the configuration's `guns`, a kit / engine in the family's `upgrades` and not excluded by it; an unknown or
+  planned configuration is an error. A tank without `configurations` has the implicit `stock` configuration (`tiger1`, `pz4h`,
+  fixtures). `--loadout-player` / `--loadout-a` take `configuration=ID` too.
+- **Composition order**: family -> configuration (`shape`, `casemate` + `gun_arc_deg`, `armour_add`, `mobility` multipliers incl.
+  `traverse_mult`) -> gun (`barrel_length_m`, `shape_override`) -> kit (`shape_override` wins, `armour_add`, speed / accel) -> engine.
+  The configuration id is in `TankState.hash_into` (the pinned golden hash of `test_shells.gd` was re-pinned for it); `Match`
+  shares a def only for seats with the same tank, configuration, gun, kit, engine and pen multiplier.
+- **Tier 2 configurations** (the old gun prices became the configuration prices, no balancing):
+
+| Family | Configuration | Role | Price | Gun line | E | Model / other |
+|---|---|---|---|---|---|---|
+| `pz4g` | `short_75` (stock) | medium | 0 | `kwk37_l24` | `quick_lay` | `game_fit` |
+| | `long_75` | medium | 400 | `kwk40_l43` (stock), `kwk40_l48` (600, requires L/43) | `vision_port_shot` | |
+| | `howitzer_105` | medium | 500 | `kwk_105_pz4` | `demo_shot` | turret `pz4_105` (no model yet: the view keeps the base turret), `game_fit` |
+| | `engineer`, `jagdpanzer_iv`, `brummbaer` | support / td / heavy | planned | | `rapid_construction`, `smoke_dischargers`, `demo_shot` | |
+| `m4_75` | `gun_75` (stock) | medium | 0 | `m3_75` | `stabilizer` | |
+| | `gun_76` | medium | 600 | `m1a1_76` | `hvap` (the gun's M93 `ammo.apcr`) | turret `t23`, turret box 2.47 x 2.06 x 0.78, `box_offset_m` -0.01 |
+| | `howitzer_105` | medium | 500 | `m4_105` | `demo_shot` | turret `m4_105`, turret length 2.21, `box_offset_m` 0.06, `game_fit` |
+| | `m10`, `m32`, `jumbo`, `firefly`, `m36` | td / support / heavy / medium / td | planned | | `fighting_withdrawal`, `recovery_assist`, none, none, none | `jumbo` / `firefly` / `m36` `candidate` |
+
+- **B057 data part** (art_style "Upgrade variants"): `m3_75` barrel 2.95 -> 2.80; `m4_front_applique` `model.hull` `m4a2`,
+  `model_parts` `["track_links"]`; `m4_side_applique` hull width 2.82; `pz4_schuerzen` hull width 3.33 and turret 2.55 x 3.05,
+  `box_offset_m` -0.37 (kit `shape_override`s). The turret variants are configuration `model.turret`, not gun keys.
+- **Rosters** are families per tier (`data/rosters/<side>.json`, from [ROSTER_PROPOSAL](../ROSTER_PROPOSAL.md)): only `pz4g` and
+  `m4_75` are built, the rest planned families with planned configurations; Allies are US / UK only. `tiger1` and `pz4h` are
+  not in the roster.
+- Not done here: the ability ids are not looked up (`data/abilities.json` is the abilities-crew task); the art check script
+  `assets/source/tanks/check_variants.gd` still reads `upgrades.guns` ([BUGS](../BUGS.md) B063).

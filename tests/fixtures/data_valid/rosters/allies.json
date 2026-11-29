@@ -5,31 +5,31 @@
   "tiers": [
     {
       "tier": 0,
-      "roles": {}
+      "families": []
     },
     {
       "tier": 1,
-      "roles": {}
+      "families": []
     },
     {
       "tier": 2,
-      "roles": {
-        "medium": [
-          "test_sherman"
-        ]
-      }
+      "families": [
+        {
+          "id": "test_sherman"
+        }
+      ]
     },
     {
       "tier": 3,
-      "roles": {}
+      "families": []
     },
     {
       "tier": 4,
-      "roles": {}
+      "families": []
     },
     {
       "tier": 5,
-      "roles": {}
+      "families": []
     }
   ]
 }

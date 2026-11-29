@@ -1,0 +1,35 @@
+{
+  "id": "kwk_105_pz4",
+  "name": "10.5 cm KwK L/28 (Pz IV game fit)",
+  "caliber_mm": 105,
+  "reload_s": 7.0,
+  "shell_speed_mps": 90,
+  "max_range_m": 110,
+  "damage": 200,
+  "arcing": true,
+  "gravity_mult": 3.0,
+  "max_elevation_deg": 35,
+  "min_elevation_deg": -10,
+  "barrel_length_m": 2.85,
+  "default_ammo": "heat",
+  "dispersion": {
+    "base_deg": 0.7,
+    "moving_add_deg": 3.0,
+    "turret_turn_add_deg": 1.5,
+    "recovery_s": 2.0
+  },
+  "ammo": {
+    "heat": {
+      "pen_mm_flat": 110,
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "pointer": "No production Pz IV carried a 10.5 cm gun; see data/guns/m4_105.json historical for the howitzer the values mirror."
+  },
+  "source": "game",
+  "estimated": [
+    "barrel_length_m"
+  ],
+  "note": "Game fit for the Pz IV 10.5 cm howitzer configuration (ADR 0026, design/ROSTER_PROPOSAL.md): no production Pz IV carried a 10.5 cm gun. All values mirror m4_105 for now (no balancing: reload, speed, range, damage, arcing, gravity_mult, elevation, dispersion, HEAT flat 110, default_ammo heat). barrel_length_m 2.85 is estimated for the art (a short howitzer tube, same as m4_105)."
+}

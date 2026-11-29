@@ -5,41 +5,62 @@
   "tiers": [
     {
       "tier": 0,
-      "roles": {}
+      "families": []
     },
     {
       "tier": 1,
-      "roles": {}
+      "families": []
     },
     {
       "tier": 2,
-      "roles": {
-        "medium": [
-          "test_pz",
-          "test_jagd"
-        ]
-      }
+      "families": [
+        {
+          "id": "test_pz"
+        },
+        {
+          "id": "test_jagd"
+        }
+      ]
     },
     {
       "tier": 3,
-      "roles": {},
-      "planned": [
+      "families": [
+        {
+          "id": "test_family"
+        },
         {
           "id": "test_planned_heavy",
           "name": "Test planned heavy",
-          "role": "heavy",
-          "note": "not built yet",
-          "refs": []
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_a",
+              "name": "Gun A",
+              "role": "heavy",
+              "abilities": {
+                "E": "test_e"
+              },
+              "labels": [
+                "prototype"
+              ]
+            },
+            {
+              "id": "gun_b",
+              "name": "Gun B",
+              "role": "heavy"
+            }
+          ]
         }
       ]
     },
     {
       "tier": 4,
-      "roles": {}
+      "families": []
     },
     {
       "tier": 5,
-      "roles": {}
+      "families": []
     }
   ]
 }

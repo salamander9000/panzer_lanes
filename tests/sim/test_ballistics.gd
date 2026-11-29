@@ -288,13 +288,16 @@ func test_prediction_range_and_time_of_flight() -> void:
 
 # --- arc targets from the real data (B042) ---------------------------------------------------------------------------
 
-func _def(tank_id: String, gun_id: String) -> TankDef:
-	return TankDef.compose(_db, tank_id, {"gun": gun_id}, _rules)
+func _def(tank_id: String, gun_id: String, configuration: String = "") -> TankDef:
+	var loadout := {"gun": gun_id}
+	if configuration != "":
+		loadout["configuration"] = configuration
+	return TankDef.compose(_db, tank_id, loadout, _rules)
 
 
 func test_arcing_guns_lob_at_least_six_metres_over_90_m_and_reach_their_range() -> void:
-	for pair: Array in [["pz4g", "kwk37_l24"], ["m4_75", "m4_105"]]:
-		var def := _def(pair[0], pair[1])
+	for pair: Array in [["pz4g", "kwk37_l24", "short_75"], ["m4_75", "m4_105", "howitzer_105"]]:
+		var def := _def(pair[0], pair[1], pair[2])
 		var gun := def.gun
 		assert_true(gun.arcing, "%s is an arcing gun" % pair[1])
 		var pred := Ballistics.predict(gun, _rules, Vector2.ZERO, def.muzzle_height_m, 0.0, Vector2(0, -90), 0.9)
@@ -324,14 +327,15 @@ func test_flat_guns_peak_less_than_a_metre_over_the_line_of_sight_at_100_m() -> 
 	var tested := 0
 	for tank_id in _db.tank_ids():
 		var t := _db.tank(tank_id)
-		var gun_ids: Array[String] = []
-		if t.has("upgrades"):
-			for e: Dictionary in t["upgrades"]["guns"]:
-				gun_ids.append(e["gun"])
-		else:
-			gun_ids.append(t["gun"])
-		for gun_id in gun_ids:
-			var def := _def(tank_id, gun_id)
+		var fits: Array[Array] = []   # [configuration, gun]
+		for c: Dictionary in TankConfigs.list(t):
+			if TankConfigs.is_planned(c):
+				continue
+			for gun_id in TankConfigs.gun_ids(c):
+				fits.append([str(c["id"]), gun_id])
+		for fit in fits:
+			var gun_id: String = fit[1]
+			var def := _def(tank_id, gun_id, fit[0])
 			if def.gun.arcing:
 				continue
 			for aim_h in [0.9, def.muzzle_height_m]:
@@ -358,7 +362,7 @@ func _play(seed_value: int) -> Match:
 	setup.map_id = "duel_arena"
 	setup.start = "headon"
 	setup.add_seat(0, "pz4g")   # the stock L/24 HEAT gun: arcs
-	setup.add_seat(1, "m4_75", {"gun": "m4_105"})
+	setup.add_seat(1, "m4_75", {"configuration": "howitzer_105"})
 	var m := Match.new(_db, setup, seed_value)
 	assert_eq(m.errors, PackedStringArray())
 	for i in 900:
