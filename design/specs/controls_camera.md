@@ -30,15 +30,18 @@ Fairness first ([ADR 0016](../decisions/0016-fair-view-vision-range.md)): what y
 sight range, never the screen size.
 
 - Elevated follow, pitch ~55 deg, fixed north-up. The camera **fits one world rectangle** around its target on every
-  aspect ratio and resolution (fit, not fill). Extra screen area, such as the ultrawide sides, shows dimmed terrain,
-  and enemies outside sight are never drawn. Size the rectangle so a 16:9 screen with full look-ahead sees out to
-  the sight range (~100 m) toward the cursor, with tanks still readable (~80-120 px long at 1440p).
+  aspect ratio, resolution and zoom (fit, not fill). Extra screen area, such as the ultrawide sides, shows terrain
+  and allies; enemies outside sight are never drawn. **Default zoom**: a 16:9 screen with full look-ahead sees out
+  to the sight range (~100 m) toward the cursor, with tanks readable (~80-120 px long at 1440p).
+- **Wide zoom**: the wheel zooms smoothly from close (tanks ~150 px) out to a rectangle of at least 200 m across.
+  Far out, tanks keep a minimum on-screen size with team-coloured markers, and tracers and hit markers stay
+  visible. Look-ahead shrinks as you zoom out.
 - Sight: a soft edge or dimming at the sight range around the own tank, so "out of sight" is visible.
 - Off-screen: enemies in sight but outside the screen get an edge arrow; hits from an unseen shooter show a
   direction indicator.
 - Look-ahead: camera target = tank + `lookahead * (cursor - tank)` clamped (e.g. 0.25 of the way, max 25 m); RMB raises it.
 - Smoothing: critically damped follow, no lag that makes aiming feel late.
-- Zoom range small (e.g. 0.9x-1.1x); it never changes sight. No free camera in play (a debug free camera is fine).
+- Zoom never changes sight; the zoom limits are the same for everyone (world rectangle sizes in data). No free camera in play (a debug free camera is fine).
 - Ultrawide (3440x1440, David's screen) and 16:9 / 16:10 must all see the same rectangle; no horizontal-FOV clamp.
 - **Third person (test only)**: behind the turret, ~8 m back, 3 m up; mouse yaw turns the turret. Compare once.
 
