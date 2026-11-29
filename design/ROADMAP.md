@@ -49,7 +49,7 @@ Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance
 | 2.2 | Waves (armoured car, half-track, towed AT gun) with a simple brain | todo |
 | 2.3 | Gold, bounty, assists, depot income, respawn | todo |
 | 2.4 | Shop: tier up, modules, 4 inventory slots, first items (smoke, repair kit, binoculars) | todo |
-| 2.5 | 2 roles (medium, TD) x 2 tiers per side (data) | todo |
+| 2.5 | 2 roles (medium, TD) x 2 tiers per side (data + models): Pz IV G, Panther G, StuG III G, Jagdpanzer IV; M4 (75), M4A3 (76) W, M10, M36 | todo |
 | 2.6 | Match bots (lanes, shop builds, depots), 2v2 / 3v3 | todo |
 | 2.7 | `tools/batch.sh match`; balance pass | todo |
 | 2.8 | Decide the asymmetry model ([ADR 0009](decisions/0009-sides-allies-vs-germany.md)) | todo |
