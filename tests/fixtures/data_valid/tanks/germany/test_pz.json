@@ -38,36 +38,19 @@
   },
   "gun": "test_gun_a",
   "armour": {
-    "hull": {
-      "front": {
-        "mm": 80,
-        "slope_deg": 15
-      },
-      "side": {
-        "mm": 30,
-        "slope_deg": 0
-      },
-      "rear": {
-        "mm": 20,
-        "slope_deg": 10
-      },
-      "roof_mm": 12
+    "front": {
+      "mm": 80,
+      "slope_deg": 15
     },
-    "turret": {
-      "front": {
-        "mm": 50,
-        "slope_deg": 10
-      },
-      "side": {
-        "mm": 30,
-        "slope_deg": 25
-      },
-      "rear": {
-        "mm": 30,
-        "slope_deg": 15
-      },
-      "roof_mm": 10
-    }
+    "side": {
+      "mm": 30,
+      "slope_deg": 0
+    },
+    "rear": {
+      "mm": 20,
+      "slope_deg": 10
+    },
+    "roof_mm": 12
   },
   "source": "estimated",
   "note": "Test fixture, not game data.",

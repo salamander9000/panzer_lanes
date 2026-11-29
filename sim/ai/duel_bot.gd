@@ -22,8 +22,8 @@ const COVER := &"cover"
 const RETREAT := &"retreat"
 const SEARCH := &"search"
 
-## Ammunition the bot reasons with (the sim fires the gun's default round, `ap`; there is no ammo choice yet).
-const AMMO_KIND := "ap"
+## Ammunition the bot reasons with: "" = the gun's `default_ammo` (the round the sim fires; there is no ammo choice yet).
+const AMMO_KIND := ""
 ## Length (m) of the ray cast from the enemy through a wall when looking for cover: structural, only has to be longer
 ## than any map.
 const COVER_RAY_M: float = 200.0

@@ -1,37 +1,69 @@
 class_name ShellState
 extends RefCounted
-## One shell in flight. `prev_pos -> pos` is the segment it flew in the last tick (a shell fired this tick has
-## `prev_pos` at the muzzle).
+## One shell in flight (ADR 0020). Its flight is the closed form of [Ballistics]: `origin` + `dir * hspeed * t` on the
+## ground plane and `origin_h + vz * t - g * t^2 / 2` in height, with `t = ticks * dt`. `pos` / `height` is where it is
+## now, `prev_pos` / `prev_height` the start of the last tick's segment (a shell fired this tick has them at the muzzle).
 
 var id: int = 0
 ## Tank id of the shooter (a shell never hits its owner).
 var owner: int = 0
 var pos: Vector2 = Vector2.ZERO
 var prev_pos: Vector2 = Vector2.ZERO
-## Unit direction.
+## Height (m above the ground) now and at the start of the last tick's segment.
+var height: float = 0.0
+var prev_height: float = 0.0
+## Unit horizontal direction.
 var dir: Vector2 = Vector2.ZERO
-## Distance flown so far, metres.
+## Where the flight started: the muzzle (x, z) and its height.
+var origin: Vector2 = Vector2.ZERO
+var origin_h: float = 0.0
+## Horizontal distance flown so far, metres (capped by the gun's `max_range_m`).
 var travelled: float = 0.0
+## Horizontal speed (m/s) and vertical launch speed (m/s, up positive); gravity (m/s^2) the shell falls with.
 var speed: float = 0.0
-## Ammo kind ("ap" in Phase 1).
+var vz: float = 0.0
+var gravity: float = 0.0
+## Whole ticks flown (the flight time is `ticks * dt`).
+var ticks: int = 0
+## Ammo kind (`ap`, `heat`, ... the gun's `default_ammo`).
 var ammo: String = "ap"
-## Height (m above the ground) at which the shell reaches its target; shells fly flat in 2D and this decides only
-## which part of a tank they hit (ADR 0015). Set at fire time by [method Gun.update]; the default 0 (a shell
-## made by hand, e.g. in tests) is low enough for a hull hit.
+## Height (m) the path has at the aimed distance, with the elevation error: where this shot would hit a flat wall at the
+## aim point. Informational (events, tests); the part hit comes from the 3D flight.
 var hit_height: float = 0.0
 ## Fire-time aim (ADR 0015): the intended target's id (-1 = none near the aim point), the aimed height before the
-## vertical error, and whether the target was hull-down (aimed at the turret). Informational (events, tests).
+## elevation error, and whether the target was hull-down (aimed at the turret). Informational (events, tests).
 var aim_target: int = -1
 var aim_height: float = 0.0
 var aim_hull_down: bool = false
-## Ids of tanks the flight line has crossed without a hit (the shell was above hull and turret, or missed the
-## turret); a tank in this list is not tested again.
+## Ids of tanks the flight has passed over (their footprint was crossed above their boxes); a tank is listed once.
 var over_ids: Array[int] = []
-## Flight memory for low cover: the distance `travelled` at which the path last left a low obstacle (-1 = never),
-## that obstacle's id and the exit point.
-var low_exit_travelled: float = -1.0
-var low_exit_id: String = ""
-var low_exit_point: Vector2 = Vector2.ZERO
+## The launch elevation (degrees above the horizontal, error included) and the solution flags of [Ballistics.launch]
+## (the aimed point is reachable within the gun limits / the elevation was limited). Informational (events).
+var launch_elevation_deg: float = 0.0
+var reachable: bool = true
+var clamped: bool = false
+## True once the flight crossed an obstacle's footprint above it (ADR 0020 batch metric).
+var over_obstacle: bool = false
+
+
+## A shell made by hand (tests, tools): horizontal speed [param p_speed], launch speed [param p_vz] up, gravity
+## [param p_gravity] (0 = a flat shell).
+static func make(p_owner: int, p_pos: Vector2, p_height: float, p_dir: Vector2, p_speed: float, p_vz: float = 0.0,
+		p_gravity: float = 0.0) -> ShellState:
+	var s := ShellState.new()
+	s.owner = p_owner
+	s.pos = p_pos
+	s.prev_pos = p_pos
+	s.origin = p_pos
+	s.height = p_height
+	s.prev_height = p_height
+	s.origin_h = p_height
+	s.hit_height = p_height
+	s.dir = p_dir.normalized()
+	s.speed = p_speed
+	s.vz = p_vz
+	s.gravity = p_gravity
+	return s
 
 
 func hash_into(ctx: HashCtx) -> void:
@@ -39,17 +71,22 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_int(owner)
 	ctx.put_vec2(pos)
 	ctx.put_vec2(prev_pos)
+	ctx.put_float(height)
+	ctx.put_float(prev_height)
 	ctx.put_vec2(dir)
+	ctx.put_vec2(origin)
+	ctx.put_float(origin_h)
 	ctx.put_float(travelled)
 	ctx.put_float(speed)
+	ctx.put_float(vz)
+	ctx.put_float(gravity)
+	ctx.put_int(ticks)
 	ctx.put_string(ammo)
-	ctx.put_float(low_exit_travelled)
-	ctx.put_string(low_exit_id)
-	ctx.put_vec2(low_exit_point)
 	ctx.put_float(hit_height)
 	ctx.put_int(aim_target)
 	ctx.put_float(aim_height)
 	ctx.put_bool(aim_hull_down)
+	ctx.put_bool(over_obstacle)
 	ctx.put_int(over_ids.size())
 	for i in over_ids:
 		ctx.put_int(i)

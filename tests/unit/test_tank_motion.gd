@@ -75,7 +75,8 @@ func _view(tank_id: String) -> Array:
 	var s := MatchSetup.new()
 	s.map_id = "duel_arena"
 	s.start = "headon"
-	s.add_seat(0, tank_id)
+	# the model is the L/48 one: the duel's default loadout for pz4g (view/duel.json default_loadouts)
+	s.add_seat(0, tank_id, (_db.view("duel")["default_loadouts"] as Dictionary).get(tank_id, {}))
 	s.add_seat(1, "m4_75")
 	var m := Match.new(_db, s, 1)
 	var t := m.state.tanks[0]

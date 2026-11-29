@@ -3,12 +3,7 @@
   "name": "Spare track links and front plates",
   "slot": "front",
   "armour_add": {
-    "hull": {
-      "front": 10
-    },
-    "turret": {
-      "front": 5
-    }
+    "front": 10
   },
   "speed_mult": 0.97,
   "accel_mult": 0.95,
@@ -23,8 +18,7 @@
     "panzerivuniverse.phelpscomputerservices.com Specs-02 (via pz4g refs): armour table"
   ],
   "estimated": [
-    "armour_add.hull.front",
-    "armour_add.turret.front",
+    "armour_add.front",
     "speed_mult",
     "accel_mult",
     "historical.weight_t"
@@ -35,5 +29,5 @@
     "armour_effect": "spare links are field practice, no official armour value; real benefit on the order of 5-10 mm of plate over part of the front",
     "weight_t": "0.2-0.3 (8-12 links at ~25 kg, estimated)"
   },
-  "note": "Game add: +10 mm on the hull front (80 -> 90 mm, about 91 square-on, the Sherman's level) and +5 mm on the turret front: a clean number for a partial, doubtful real effect. The base already counts the real 30 mm appliqué, so nothing is doubled. Cost 3 % speed and 5 % acceleration (weight about 0.25 t on 23.6 t, rounded up for readability)."
+  "note": "Game add: +10 mm on the hull front (80 -> 90 mm, about 91 square-on, the Sherman's level) and +5 mm on the turret front: a clean number for a partial, doubtful real effect. The base already counts the real 30 mm appliqué, so nothing is doubled. Cost 3 % speed and 5 % acceleration (weight about 0.25 t on 23.6 t, rounded up for readability). ADR 0023: armour_add is one flat value for the whole tank (front 10 mm); the kit used to list hull and turret separately, the hull value was kept."
 }

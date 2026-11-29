@@ -7,7 +7,7 @@ extends RefCounted
 ## setup.map_id = "duel_arena"
 ## setup.start = "headon"
 ## setup.add_seat(0, "pz4h")
-## setup.add_seat(1, "m4_75")
+## setup.add_seat(1, "m4_75", {"gun": "m3_75"})   # optional loadout: gun, kit, engine ids
 ## var m := Match.new(db, setup, 1234)
 ## var events: Array[SimEvent] = m.step({0: TankCommand.make(1.0), 1: cmd1})
 ## [/codeblock]
@@ -18,7 +18,7 @@ extends RefCounted
 ## errors the match has no tanks.
 var errors: PackedStringArray = PackedStringArray()
 var rules: SimRules = null
-## Tank defs by tank id (seat index).
+## Tank defs by seat index (= tank id in the match), each composed from the tank data and the seat loadout.
 var defs: Array[TankDef] = []
 var state: MatchState = MatchState.new()
 ## Every event since tick 0.
@@ -38,8 +38,7 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 	if not errors.is_empty():
 		return
 	rules = SimRules.from_dicts(db.rules("sim"), db.rules("armour"))
-	state.map = MapDef.from_dict(setup.map_id, db.map(setup.map_id))
-	var gun_defs: Dictionary = {}
+	state.map = MapDef.from_dict(setup.map_id, db.map(setup.map_id), rules)
 	var tank_defs: Dictionary = {}
 	var scenario := setup.start
 	if scenario == "random":
@@ -50,25 +49,28 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 	for i in setup.seats.size():
 		var seat: Dictionary = setup.seats[i]
 		var tank_id: String = seat["tank_id"]
-		if not tank_defs.has(tank_id):
-			var tank_data := db.tank(tank_id)
-			var gun_id: String = tank_data["gun"]
-			if not gun_defs.has(gun_id):
-				gun_defs[gun_id] = GunDef.from_dict(gun_id, db.gun(gun_id))
-			tank_defs[tank_id] = TankDef.from_dicts(tank_id, tank_data, gun_defs[gun_id], rules)
+		var loadout: Dictionary = seat.get("loadout", {})
+		var pen_mult := float(seat.get("pen_mult", 1.0))
+		# one def per distinct (tank, loadout, pen_mult); seats that match share it
+		var def_key := "%s|%s|%s|%s|%s" % [tank_id, loadout.get("gun", ""), loadout.get("kit", ""),
+				loadout.get("engine", ""), str(pen_mult)]
+		if not tank_defs.has(def_key):
+			var composed := TankDef.compose(db, tank_id, loadout, rules, pen_mult)
 			if setup.reverse_steer_inverted_override >= 0:
-				(tank_defs[tank_id] as TankDef).reverse_steer_inverted = setup.reverse_steer_inverted_override == 1
+				composed.reverse_steer_inverted = setup.reverse_steer_inverted_override == 1
+			tank_defs[def_key] = composed
 		var team: int = seat["team"]
 		var k: int = used.get(team, 0)
 		used[team] = k + 1
 		var entry := Match._nth_start(state.map.starts[scenario], team, k)
-		var def: TankDef = tank_defs[tank_id]
+		var def: TankDef = tank_defs[def_key]
 		defs.append(def)
 		state.tanks.append(TankState.spawn(i, team, def, entry["pos"], entry["heading"]))
 
 
 ## Problems with [param setup] against [param db] (empty = fine): unknown map, tank or start scenario, no seats, a seat
-## team that is not the integer 0 or 1, a reverse-steering override outside -1..1,
+## team that is not the integer 0 or 1, an invalid seat loadout ([method TankDef.check_loadout]), a pen multiplier
+## that is not positive, a reverse-steering override outside -1..1,
 ## or fewer start entries in the scenario than seats of a team.
 static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 	var out := PackedStringArray()
@@ -82,6 +84,10 @@ static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 	for seat in setup.seats:
 		if not db.has_tank(seat["tank_id"]):
 			out.append("unknown tank '%s'" % seat["tank_id"])
+		else:
+			out.append_array(TankDef.check_loadout(db, seat["tank_id"], seat.get("loadout", {})))
+		if float(seat.get("pen_mult", 1.0)) <= 0.0:
+			out.append("seat pen multiplier must be above 0, got %s" % str(seat.get("pen_mult")))
 		var team: Variant = seat["team"]
 		if typeof(team) != TYPE_INT or (team != 0 and team != 1):
 			out.append("seat team must be the integer 0 or 1, got %s" % str(team))
@@ -131,9 +137,10 @@ static func _nth_start(entries: Array, team: int, k: int) -> Dictionary:
 ## 2. movement of every living tank (by id);
 ## 3. collision: tank vs obstacle / wreck / bounds, then tank pairs i < j, [constant Collision.ITERATIONS] passes;
 ## 4. turret traverse (hull carry first);
-## 5. reload, dispersion bloom, fire (by id; two rng draws per shot: horizontal, then vertical; the shell starts at
-##    the muzzle and gets its hit height, see [ShellAim]);
-## 6. every shell in id order (new ones too) sweeps its tick segment: hits, damage at once, kills create wrecks;
+## 5. reload, dispersion bloom, fire (by id; two rng draws per shot: yaw error, then elevation error; the shell starts
+##    at the muzzle, elevated through the aimed point of [ShellAim], see [Gun.update]);
+## 6. every shell in id order (new ones too) sweeps its 3D tick segment: hits, damage at once (plus the spread draws of
+##    the armour rules, when on), kills create wrecks;
 ## 7. wrecks past their lifetime are removed (`wreck_expired`);
 ## 8. `tick += 1`. Events carry the tick they happened in.
 func step(commands: Dictionary = {}) -> Array[SimEvent]:
@@ -180,6 +187,7 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 				"tank": t.id, "shell": shell.id, "pos": SimEvent.vec(shell.pos), "dir": SimEvent.vec(shell.dir),
 				"ammo": shell.ammo, "hit_height": shell.hit_height, "aim_target": shell.aim_target,
 				"aim_height": shell.aim_height, "hull_down": shell.aim_hull_down,
+				"elevation_deg": shell.launch_elevation_deg, "reachable": shell.reachable, "clamped": shell.clamped,
 			}))
 	# 6
 	Shells.step_all(state, rules, events)

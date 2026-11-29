@@ -1,25 +1,27 @@
 class_name Shells
 extends RefCounted
-## Shell flight and hits (design/specs/tank_combat.md "Shells"). Stateless rules; the state is the shells in
-## [MatchState].
+## Shell flight and hits (design/specs/tank_combat.md "Shells", "Ballistics and HEAT", ADR 0020). Stateless rules; the
+## state is the shells in [MatchState].
 ##
-## Each tick a shell sweeps the segment `pos -> pos + dir * speed * dt` (cut at the gun's max range) against, and
-## the nearest candidate wins:
-## - `high` obstacles and wrecks (not the shooter's own wreck): the shell stops (`shell_expired` reason `obstacle`);
-##   ties go to the earlier map obstacle, then the wreck list.
-## - alive tanks except the shooter, by id, that the shell has not passed over: the part comes from the shell's hit
-##   height ([method part_at], ADR 0015). At or below the hull height: the hull box entry (a hull hit; casemates:
-##   always while below their height). Above it, up to the turret top: the turret, when the flight line crosses the
-##   turret box (looked for along the line one hull diagonal past the segment, within max range, so the tick phase
-##   does not matter). Otherwise the shell passes over the tank (`ShellState.over_ids`) and flies on.
-##   The ordering distance is the hull entry. Equal distances: lower tank id first. Obstacles win ties against tanks.
+## **Flight.** A shell's position at tick `n` is the closed form of [Ballistics] at `t = n * dt`. Each tick the straight
+## 3D segment (x, height, z) between the positions at the start and end of the tick is tested ([method sweep]); the last
+## tick is cut where the horizontal distance flown reaches the gun's `max_range_m`.
+##
+## **What a segment hits.** The nearest entry along the segment wins; equal entries go to the earlier of this fixed
+## order: obstacles (map order), wrecks (list order, not the shooter's own), alive tanks except the shooter (by id), the
+## ground, the map bounds.
+## - an obstacle (`low` or `high`, any with a `height_m`) or a wreck is hit when the shell is **below its height**
+##   (strictly: exactly at the height clears it, to within [constant Armour.HEIGHT_EPS]) at a point inside its footprint: entering from the side, or coming
+##   down through its top. A shell above it flies on and remembers it (`ShellState.over_obstacle`). `shell_expired`
+##   reason `obstacle` (a `high` obstacle or a wreck) or `low_cover` (a `low` obstacle).
+## - a tank: the hull box (0 .. hull height) and the turret box (ring .. turret top; casemates have none), each a
+##   closed box. The first box the segment enters decides the part (a tie goes to the hull); [method Armour.box_hit]
+##   gives the face: front / side / rear by the entered side (turret faces follow the turret yaw, the hull's the hull
+##   heading), or **roof** when the segment comes down through the top. A segment that crosses a tank's footprint
+##   without entering a box has passed over it (`ShellState.over_ids`) and flies on.
+## - the ground: height 0 ends the shell (`shell_expired` reason `ground`).
 ## - the map bounds: leaving them ends the shell (`bounds`).
-## `low` obstacles never stop a shell; they only make the shell remember where it last left one
-## (`low_exit_travelled`). A hull hit is blocked (`shell_expired` reason `low_cover`, obstacle = that wall's id,
-## point = the wall exit point) when the shell entered a low obstacle at or before the hull entry point and left it at
-## most `shells.low_cover_m` metres of flight before it (a wall exit later than the hull entry is clamped to it, so a
-## hull touching the wall counts). Turret hits are never blocked by low obstacles.
-## Every hit stops the shell (ricochets too).
+## Every hit stops the shell (ricochets too). A shell at the end of its range expires (`range`).
 ##
 ## **Simultaneous resolution.** All shells of a tick are first swept against the state at the start of the shell
 ## phase (alive tanks, wrecks as they were; hit points are not touched). Then the results are applied in shell id
@@ -27,6 +29,11 @@ extends RefCounted
 ## credit (`tank_destroyed.by`) goes to the owner of the first shell, in id order, that takes hp to 0; wrecks of the
 ## tanks killed this tick appear after the phase. A shooter's own wreck is still ignored by its shells: a casemate
 ## muzzle can start inside its own hull box, so a shell could otherwise hit the wreck of its owner the next tick.
+##
+## **Spread knobs** (`rules/armour.json` `pen_spread_frac`, `damage_spread_frac`; 0 = off, no draw): while applying a
+## hit, penetration is scaled by `1 + uniform(-f, f)` then the damage base by `1 + uniform(-f, f)`, two draws from the
+## match rng in that order (only for a non-zero knob), after all draws of the shots. The face multiplier is applied
+## after the damage draw (inside [method Armour.resolve]).
 
 const LEN_EPS: float = 1.0e-9
 
@@ -47,7 +54,7 @@ static func step_all(state: MatchState, rules: SimRules, events: Array[SimEvent]
 	for r in results:
 		var shell: ShellState = r["shell"]
 		if r["kind"] == "expire":
-			_expire(shell, state, events, r["reason"], r["obstacle"], r["point"])
+			_expire(shell, state, events, r)
 		else:
 			var target := _apply_hit(shell, state, rules, events, r)
 			if target != null:
@@ -57,158 +64,201 @@ static func step_all(state: MatchState, rules: SimRules, events: Array[SimEvent]
 		state.wrecks.append(WreckState.from_tank(t, expires))
 
 
-## Sweeps one shell for one tick and updates its flight (position, distance, low-wall memory). Returns an empty
-## dictionary while it flies on, else the result to apply: `{kind: "expire", shell, reason, obstacle, point}` or
-## `{kind: "hit", shell, target, part, fh, distance}`. Reads tanks and wrecks only.
+## The time slice of tick number [param ticks] of a flight with horizontal speed [param hspeed] and range cap
+## [param max_range_m]: `{dt: seconds of this tick's segment (the tick length, or less when the range runs out),
+## range_end: the segment ends at the range cap}`.
+static func segment_times(hspeed: float, max_range_m: float, ticks: int, dt: float) -> Dictionary:
+	var remaining := maxf(max_range_m - hspeed * (float(ticks) * dt), 0.0)
+	var full_len := hspeed * dt
+	return {"dt": minf(dt, remaining / hspeed), "range_end": full_len >= remaining - LEN_EPS}
+
+
+## Sweeps one shell for one tick; returns an empty dictionary while it flies on, else `{kind: "expire", shell, reason,
+## obstacle, point (Vector2), height}` or `{kind: "hit", shell, target, part, face, h, point (Vector3), distance}`.
+## Updates the flight (position, ticks, over flags). Reads tanks and wrecks only.
 static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> Dictionary:
 	var shooter := state.tanks[shell.owner]
 	var gun := shooter.def.gun
-	var a := shell.pos
-	var travelled0 := shell.travelled
-	var remaining := maxf(gun.max_range_m - travelled0, 0.0)
-	var full_len := shell.speed * rules.dt
-	var range_end := full_len >= remaining - LEN_EPS
-	var seg_len := minf(full_len, remaining)
-	var b := a + shell.dir * seg_len
-	shell.prev_pos = a
-	var seg_min := Vector2(minf(a.x, b.x), minf(a.y, b.y))
-	var seg_max := Vector2(maxf(a.x, b.x), maxf(a.y, b.y))
-
-	var best_t := INF
-	var best_kind := ""
-	var best_id := ""          # obstacle / wreck id
-	var best_tank := -1
-	var best_part := ""
-	var best_face: Dictionary = {}
-	var best_dist := 0.0       # flight distance to the entry point of the best tank hit
-	var low_hits: Array[Dictionary] = []   # low obstacles this segment crosses (rare)
-
-	for ob in state.map.obstacles:
-		var p := ob.poly
-		if p.max_pt.x < seg_min.x or p.min_pt.x > seg_max.x or p.max_pt.y < seg_min.y or p.min_pt.y > seg_max.y:
-			continue
-		var r := Sweep.segment_vs_poly(a, b, p)
-		if not r["hit"]:
-			continue
-		if ob.high:
-			if r["t_in"] < best_t:
-				best_t = r["t_in"]
-				best_kind = "obstacle"
-				best_id = ob.id
-		else:
-			low_hits.append({"id": ob.id, "t_in": r["t_in"], "t_out": r["t_out"]})
-	for w in state.wrecks:
-		if w.tank_id == shell.owner:
-			continue
-		var p := w.poly
-		if p.max_pt.x < seg_min.x or p.min_pt.x > seg_max.x or p.max_pt.y < seg_min.y or p.min_pt.y > seg_max.y:
-			continue
-		var r := Sweep.segment_vs_poly(a, b, p)
-		if r["hit"] and r["t_in"] < best_t:
-			best_t = r["t_in"]
-			best_kind = "obstacle"
-			best_id = w.id
-	var overs: Array[Dictionary] = []   # tanks this segment passes over: {id, t}
-	for tank in state.tanks:
-		if tank.id == shell.owner or not tank.alive or shell.over_ids.has(tank.id):
-			continue
-		if Sweep.point_segment_distance(tank.pos, a, b) > tank.def.bound_radius_m:
-			continue
-		var def := tank.def
-		var fh_hull := Armour.face_hit(tank.hull_obb(), a, b)
-		var touches_hull: bool = fh_hull["hit"]
-		# the part is decided along the flight line, from the hit height (ADR 0015); the turret is looked for on the
-		# line one hull diagonal past this segment, so the tick phase does not matter
-		var fh_turret: Dictionary = {"hit": false}
-		var turret_len := 0.0
-		if def.has_turret and shell.hit_height > def.hull_height_m and shell.hit_height <= def.turret_top_m():
-			var hull := tank.hull_obb()
-			turret_len = minf(seg_len + maxf(2.0 * sqrt(hull.half_len * hull.half_len + hull.half_wid * hull.half_wid),
-					2.0 * def.bound_radius_m), remaining)
-			fh_turret = Armour.face_hit(tank.turret_obb(), a, a + shell.dir * turret_len)
-		var turret_hit: bool = fh_turret["hit"]
-		var crosses_turret := turret_hit and (touches_hull or float(fh_turret["t"]) * turret_len <= seg_len)
-		var part := part_at(def, shell.hit_height, crosses_turret)
-		if part == "over":
-			if touches_hull:
-				overs.append({"id": tank.id, "t": fh_hull["t"]})
-			continue
-		var fh := fh_hull
-		var order_t := 0.0
-		var dist := 0.0
-		if part == "turret":
-			fh = fh_turret
-			dist = travelled0 + float(fh_turret["t"]) * turret_len
-			order_t = fh_hull["t"] if touches_hull else float(fh_turret["t"]) * turret_len / seg_len
-		else:
-			if not touches_hull:
-				continue
-			order_t = fh_hull["t"]
-			dist = travelled0 + order_t * seg_len
-		if order_t < best_t:
-			best_t = order_t
-			best_kind = "tank"
-			best_tank = tank.id
-			best_part = part
-			best_face = fh
-			best_dist = dist
-	var t_exit := Sweep.rect_exit(a, b, state.map.bounds_min, state.map.bounds_max)
-	if t_exit >= 0.0 and t_exit < best_t:
-		best_t = t_exit
-		best_kind = "bounds"
-
-	for o in overs:
-		if float(o["t"]) < best_t:
+	var seg := segment_times(shell.speed, gun.max_range_m, shell.ticks, rules.dt)
+	var t0 := float(shell.ticks) * rules.dt
+	var a := Ballistics.point_at(shell.origin, shell.origin_h, shell.dir, shell.speed, shell.vz, shell.gravity, t0)
+	var b := Ballistics.point_at(shell.origin, shell.origin_h, shell.dir, shell.speed, shell.vz, shell.gravity,
+			t0 + float(seg["dt"]))
+	shell.prev_pos = Vector2(a.x, a.z)
+	shell.prev_height = a.y
+	var r := sweep(state, shell.owner, a, b, shell.over_ids)
+	for o: Dictionary in r["overs"]:
+		if float(o["t"]) < (float(r["t"]) if r["kind"] != "" else INF) and not shell.over_ids.has(int(o["id"])):
 			shell.over_ids.append(int(o["id"]))
-	match best_kind:
-		"obstacle":
-			return _expire_result(shell, "obstacle", best_id, a + shell.dir * (seg_len * best_t))
-		"bounds":
-			return _expire_result(shell, "bounds", "", a + shell.dir * (seg_len * best_t))
+	if r["over_obstacle"]:
+		shell.over_obstacle = true
+	var travelled0: float = shell.speed * t0
+	match r["kind"]:
+		"obstacle", "low_cover", "ground", "bounds":
+			var p: Vector3 = r["point"]
+			return {"kind": "expire", "shell": shell, "reason": r["kind"], "obstacle": r["id"],
+				"point": Vector2(p.x, p.z), "height": p.y}
 		"tank":
-			if best_part == "hull":
-				var cover := _low_cover(shell, a, seg_len, travelled0, best_t, low_hits, rules.low_cover_m)
-				if not cover.is_empty():
-					return _expire_result(shell, "low_cover", cover["id"], cover["point"])
-			return {"kind": "hit", "shell": shell, "target": best_tank, "part": best_part, "fh": best_face,
-				"distance": best_dist}
-	# nothing hit this tick: remember where the path last left a low obstacle
-	for lw in low_hits:
-		if lw["t_out"] < 1.0:
-			var exit_d: float = travelled0 + float(lw["t_out"]) * seg_len
-			if exit_d > shell.low_exit_travelled:
-				shell.low_exit_travelled = exit_d
-				shell.low_exit_id = lw["id"]
-				shell.low_exit_point = a + shell.dir * (seg_len * float(lw["t_out"]))
-	shell.travelled = travelled0 + seg_len
-	shell.pos = b
-	if range_end:
-		return _expire_result(shell, "range", "", b)
+			shell.over_ids.erase(int(r["tank"]))   # an earlier tick's footprint crossing: it was not passed over after all
+			return {"kind": "hit", "shell": shell, "target": r["tank"], "part": r["part"], "face": r["face"],
+				"h": r["h"], "point": r["point"], "distance": travelled0 + float(r["t"]) * shell.speed * float(seg["dt"])}
+	shell.ticks += 1
+	shell.travelled = shell.speed * (t0 + float(seg["dt"]))
+	shell.pos = Vector2(b.x, b.z)
+	shell.height = b.y
+	if seg["range_end"]:
+		return {"kind": "expire", "shell": shell, "reason": "range", "obstacle": "", "point": Vector2(b.x, b.z),
+			"height": b.y}
 	return {}
 
 
-## The part of [param def] a shell at [param height] hits where its flight line crosses the tank (ADR 0015):
-## `hull` at or below the hull height (a casemate's superstructure counts as hull), `turret` above it when the line
-## crosses the turret box ([param crosses_turret]) and the height is at most the turret top, else `over`: the shell
-## passes above the tank and flies on.
-static func part_at(def: TankDef, height: float, crosses_turret: bool) -> String:
-	if height <= def.hull_height_m:
-		return "hull"
-	if def.has_turret and crosses_turret and height <= def.turret_top_m():
-		return "turret"
-	return "over"
+## The one segment test of the shell flight and the prediction ([method Ballistics.predict]): what the straight segment
+## `a -> b` (points `Vector3(x, height, z)`) hits first, see the class comment for the rules and the tie order.
+## [param over_skip]: ids of tanks already counted as passed over (not reported again). [param state] null tests the
+## ground only. Returns `{kind, t, id, point, tank, part, face, h, overs, over_obstacle}`:
+## - `kind`: `""` nothing hit, `obstacle`, `low_cover`, `tank`, `ground`, `bounds`; `t` 0..1 along the segment
+##   (meaningless for `""`), `point` the hit point (Vector3);
+## - `id`: the obstacle or wreck id (`""` otherwise); `tank`, `part`, `face`, `h` for a tank hit (`h` the impact angle,
+##   see [method Armour.box_hit]);
+## - `overs`: tanks whose footprint the segment crossed without entering a box, `[{id, t}]` (t = footprint entry; the
+##   caller keeps those before the hit); `over_obstacle`: the segment crossed an obstacle or wreck footprint above it
+##   before the hit point.
+static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_skip: Array[int]) -> Dictionary:
+	var best_t := INF
+	var best_kind := ""
+	var best_id := ""
+	var best_tank := -1
+	var best_part := ""
+	var best_face := ""
+	var best_h := 0.0
+	var best_point := Vector3.ZERO
+	var overs: Array[Dictionary] = []
+	var cleared: Array[float] = []   # entry t of the footprints the segment crosses above
+	var a2 := Vector2(a.x, a.z)
+	var b2 := Vector2(b.x, b.z)
+	if state != null:
+		var seg_min := Vector2(minf(a2.x, b2.x), minf(a2.y, b2.y))
+		var seg_max := Vector2(maxf(a2.x, b2.x), maxf(a2.y, b2.y))
+		for ob in state.map.obstacles:
+			var p := ob.poly
+			if p.max_pt.x < seg_min.x or p.min_pt.x > seg_max.x or p.max_pt.y < seg_min.y or p.min_pt.y > seg_max.y:
+				continue
+			var r := Sweep.segment_vs_poly(a2, b2, p)
+			if not r["hit"]:
+				continue
+			var t := entry_below(a.y, b.y, ob.height_m, r["t_in"], r["t_out"])
+			if t < 0.0:
+				cleared.append(r["t_in"])
+			elif t < best_t:
+				best_t = t
+				best_kind = "obstacle" if ob.high else "low_cover"
+				best_id = ob.id
+		for w in state.wrecks:
+			if w.tank_id == owner:
+				continue
+			var p := w.poly
+			if p.max_pt.x < seg_min.x or p.min_pt.x > seg_max.x or p.max_pt.y < seg_min.y or p.min_pt.y > seg_max.y:
+				continue
+			var r := Sweep.segment_vs_poly(a2, b2, p)
+			if not r["hit"]:
+				continue
+			var t := entry_below(a.y, b.y, w.height_m, r["t_in"], r["t_out"])
+			if t < 0.0:
+				cleared.append(r["t_in"])
+			elif t < best_t:
+				best_t = t
+				best_kind = "obstacle"
+				best_id = w.id
+		for tank in state.tanks:
+			if tank.id == owner or not tank.alive:
+				continue
+			if Sweep.point_segment_distance(tank.pos, a2, b2) > tank.def.bound_radius_m:
+				continue
+			var hit := tank_hit(tank, a, b)
+			if not hit.is_empty():
+				if float(hit["t"]) < best_t:
+					best_t = hit["t"]
+					best_kind = "tank"
+					best_tank = tank.id
+					best_part = hit["part"]
+					best_face = hit["face"]
+					best_h = hit["h"]
+					best_point = hit["point"]
+					best_id = ""
+				continue
+			if over_skip.has(tank.id):
+				continue
+			var f2 := Armour.face_hit(tank.hull_obb(), a2, b2)
+			if not f2["hit"] and tank.def.has_turret:
+				f2 = Armour.face_hit(tank.turret_obb(), a2, b2)
+			if f2["hit"]:
+				overs.append({"id": tank.id, "t": f2["t"]})
+	if b.y <= 0.0:
+		var t_g := 0.0 if a.y <= 0.0 else a.y / (a.y - b.y)
+		if t_g < best_t:
+			best_t = t_g
+			best_kind = "ground"
+			best_id = ""
+	if state != null:
+		var t_exit := Sweep.rect_exit(a2, b2, state.map.bounds_min, state.map.bounds_max)
+		if t_exit >= 0.0 and t_exit < best_t:
+			best_t = t_exit
+			best_kind = "bounds"
+			best_id = ""
+	var over_obstacle := false
+	for tc in cleared:
+		if best_kind == "" or tc < best_t:
+			over_obstacle = true
+	var out := {"kind": best_kind, "t": best_t if best_kind != "" else 1.0, "id": best_id, "tank": best_tank,
+		"part": best_part, "face": best_face, "h": best_h, "overs": overs, "over_obstacle": over_obstacle,
+		"point": best_point}
+	if best_kind != "tank":
+		out["point"] = a.lerp(b, out["t"])
+	return out
+
+
+## Where a segment through a footprint (entered at [param t_in], left at [param t_out], fractions of the segment) first
+## is **below** the height [param h_m] (strictly): `t_in` when it enters low, the height crossing when it comes down
+## through the top inside the footprint, else -1 (it clears the obstacle). Heights `ha` -> `hb` along the segment.
+static func entry_below(ha: float, hb: float, h_m: float, t_in: float, t_out: float) -> float:
+	var limit := h_m - Armour.HEIGHT_EPS   # heights are 32-bit: "exactly at the height" clears to within 10 micrometres
+	var h_in := ha + (hb - ha) * t_in
+	if h_in < limit:
+		return t_in
+	var h_out := ha + (hb - ha) * t_out
+	if h_out < limit:
+		return clampf((limit - ha) / (hb - ha), t_in, t_out)
+	return -1.0
+
+
+## What the 3D segment `a -> b` hits of [param tank]: `{}` or `{t, part, face, h, point}` (see [method Armour.box_hit]).
+## The hull box spans 0 .. hull height, the turret box ring .. turret top (none for casemates); the first box entered
+## decides the part, a tie goes to the hull.
+static func tank_hit(tank: TankState, a: Vector3, b: Vector3) -> Dictionary:
+	var def := tank.def
+	var hit := Armour.box_hit(tank.hull_obb(), 0.0, def.hull_height_m, a, b)
+	var part := "hull"
+	if def.has_turret:
+		var th := Armour.box_hit(tank.turret_obb(), def.turret_ring_height_m, def.turret_top_m(), a, b)
+		if th["hit"] and (not hit["hit"] or float(th["t"]) < float(hit["t"])):
+			hit = th
+			part = "turret"
+	if not hit["hit"]:
+		return {}
+	return {"t": hit["t"], "part": part, "face": hit["face"], "h": hit["h"], "point": hit["point"]}
 
 
 ## The ADR 0014 low-cover rule in one place: a hull entered after [param entry_d] metres of flight is hidden by a low
 ## obstacle the path left after [param exit_d] metres (negative = never left one) when the gap is at most
-## [param cover_m] (`shells.low_cover_m`, inclusive). Used by the shell flight, [method ShellAim.hull_down] and the bots.
+## [param cover_m] (`shells.low_cover_m`, inclusive). Used by [method ShellAim.hull_down] and the bots (hull-down
+## detection: the aimed point and the bots' cover decisions; the shell flight itself is the 3D test above).
 static func low_cover_hides(entry_d: float, exit_d: float, cover_m: float) -> bool:
 	return exit_d >= 0.0 and entry_d - exit_d <= cover_m
 
 
 ## True when a hull hit at [param entry] by a shell flying from [param from] would be stopped by one of the low
 ## obstacles [param lows]: the straight path crosses a polygon and leaves it at most [param cover_m] of flight before
-## the entry point ([method low_cover_hides]). Turret hits are never blocked, so do not call this for them.
+## the entry point ([method low_cover_hides]). Hull-down detection only ([method ShellAim.hull_down], the bots).
 static func low_cover_blocks(from: Vector2, entry: Vector2, lows: Array[ConvexPoly], cover_m: float) -> bool:
 	var len_m := from.distance_to(entry)
 	if len_m < 1.0e-6:
@@ -224,37 +274,11 @@ static func low_cover_blocks(from: Vector2, entry: Vector2, lows: Array[ConvexPo
 	return false
 
 
-static func _expire_result(shell: ShellState, reason: String, obstacle: String, point: Vector2) -> Dictionary:
-	return {"kind": "expire", "shell": shell, "reason": reason, "obstacle": obstacle, "point": point}
-
-
-## The low obstacle hiding a hull entered at segment fraction [param t_hull]: `{id, point}` or empty. Candidates:
-## the flight memory (earlier ticks) and low obstacles of this segment entered at or before the hull entry.
-static func _low_cover(shell: ShellState, a: Vector2, seg_len: float, travelled0: float, t_hull: float,
-		low_hits: Array[Dictionary], cover_m: float) -> Dictionary:
-	var hull_d := travelled0 + t_hull * seg_len
-	var best_exit := shell.low_exit_travelled
-	var best_id := shell.low_exit_id
-	var best_point := shell.low_exit_point
-	for lw in low_hits:
-		if float(lw["t_in"]) > t_hull:
-			continue
-		var t_exit := minf(float(lw["t_out"]), t_hull)
-		var exit_d := travelled0 + t_exit * seg_len
-		if exit_d > best_exit:
-			best_exit = exit_d
-			best_id = lw["id"]
-			best_point = a + shell.dir * (seg_len * t_exit)
-	if low_cover_hides(hull_d, best_exit, cover_m):
-		return {"id": best_id, "point": best_point}
-	return {}
-
-
-static func _expire(shell: ShellState, state: MatchState, events: Array[SimEvent], reason: String, obstacle: String,
-		point: Vector2) -> void:
+static func _expire(shell: ShellState, state: MatchState, events: Array[SimEvent], r: Dictionary) -> void:
 	events.append(SimEvent.new(state.tick, &"shell_expired", {
-		"shell": shell.id, "owner": shell.owner, "reason": reason, "obstacle": obstacle, "point": SimEvent.vec(point),
-		"hit_height": shell.hit_height, "over": shell.over_ids.size(), "hull_down": shell.aim_hull_down,
+		"shell": shell.id, "owner": shell.owner, "reason": r["reason"], "obstacle": r["obstacle"],
+		"point": SimEvent.vec(r["point"]), "hit_height": r["height"], "over": shell.over_ids.size(),
+		"over_obstacle": shell.over_obstacle, "hull_down": shell.aim_hull_down,
 	}))
 
 
@@ -264,20 +288,28 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 	var shooter := state.tanks[shell.owner]
 	var target := state.tanks[r["target"]]
 	var part: String = r["part"]
-	var fh: Dictionary = r["fh"]
+	var face: String = r["face"]
 	var gun := shooter.def.gun
+	var ar := rules.armour
 	var pen := gun.pen_at(r["distance"], shell.ammo)
-	var plate := target.def.plate(part, fh["face"])
-	var res := Armour.resolve(pen, plate.x, plate.y, fh["h"], gun.base_damage(shell.ammo), rules.armour)
+	if ar.pen_spread_frac > 0.0:
+		pen *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.pen_spread_frac
+	var base_damage := gun.base_damage(shell.ammo)
+	if ar.damage_spread_frac > 0.0:
+		base_damage *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.damage_spread_frac
+	var plate := target.def.plate(face)
+	var res := Armour.resolve(pen, plate.x, plate.y, r["h"], base_damage, ar, face, shell.ammo)
 	var damage: int = res["damage"]
 	var was_alive := target.hp > 0
 	target.hp = maxi(target.hp - damage, 0)
+	var p: Vector3 = r["point"]
 	events.append(SimEvent.new(state.tick, &"shell_hit", {
-		"shell": shell.id, "owner": shell.owner, "target": target.id, "part": part, "face": fh["face"],
-		"impact_deg": rad_to_deg(fh["h"]), "theta_deg": rad_to_deg(res["theta"]),
+		"shell": shell.id, "owner": shell.owner, "target": target.id, "part": part, "face": face,
+		"impact_deg": rad_to_deg(r["h"]), "theta_deg": rad_to_deg(res["theta"]),
 		"effective_mm": res["effective_mm"], "pen": pen, "distance": r["distance"], "r": res["r"],
-		"result": res["result"], "damage": damage, "hp": target.hp, "point": SimEvent.vec(fh["point"]),
-		"hit_height": shell.hit_height, "over": shell.over_ids.size(), "hull_down": shell.aim_hull_down,
+		"result": res["result"], "damage": damage, "hp": target.hp, "point": SimEvent.vec(Vector2(p.x, p.z)),
+		"hit_height": p.y, "over": shell.over_ids.size(), "over_obstacle": shell.over_obstacle,
+		"hull_down": shell.aim_hull_down, "ammo": shell.ammo,
 	}))
 	if not was_alive or target.hp > 0:
 		return null
@@ -285,6 +317,6 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 	target.speed = 0.0
 	target.killed_by = shell.owner
 	events.append(SimEvent.new(state.tick, &"tank_destroyed", {
-		"tank": target.id, "by": shell.owner, "point": SimEvent.vec(fh["point"]),
+		"tank": target.id, "by": shell.owner, "point": SimEvent.vec(Vector2(p.x, p.z)),
 	}))
 	return target

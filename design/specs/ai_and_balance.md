@@ -255,3 +255,16 @@ removed from `duel_arena.json` (measured seat 0 head-on 71.5 -> 47 %). The bot i
 - Tests: `tests/sim/test_hull_down_spread.gd` (spread, borders, events, hit-chance helper, determinism),
   `tests/sim/test_duel_bot.gd` (profile keys, expected damage x chance, closing in, flanking, determinism),
   `tests/unit/test_batch.gd` (metrics).
+
+### Ballistics and loadouts in the batch (2.2, `tools/batch.sh duel`)
+
+New options: `--loadout-a gun=ID,kit=ID,engine=ID` / `--loadout-b ...` (any subset; none = stock gun, no kit or engine; an id that
+is not in the tank's `upgrades` is a usage error, exit 1), `--pen-mult-b F` (scales tank b's gun penetration: the B027 cliff test,
+e.g. 0.98 / 1 / 1.02), `--pen-spread F` / `--damage-spread F` (override `rules/armour.json pen_spread_frac` / `damage_spread_frac`,
+0..1). pz4g without a loadout now has the stock L/24 HEAT gun: use `--loadout-a gun=kwk40_l48` for the old duel. The JSON line
+carries `loadout_a` / `loadout_b` (the resolved ids), `pen_mult_b` and, when set, `pen_spread` / `damage_spread`. New per-tank
+metrics: `roof_hits`, `over_obstacle_hits` (hits by shells that flew over an obstacle), `ground_misses` (shells that ended on the
+ground); the summary prints them with their shares (`roof hits N (x % of hits), hits after flying over an obstacle ..., ground
+misses ... (x % of shots)`) and a `loadouts:` line. Bots still aim as before (a flat aim point, the sim elevates the gun); they
+reason with the gun's `default_ammo` (HEAT for the arcing guns) and the face multipliers (via `Armour.expected*`). The arc-aware
+bot aim is the second job.

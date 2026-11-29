@@ -33,18 +33,23 @@ All numbers of the game live here as JSON, loaded by `sim/data/data_db.gd` (`Dat
   "id": "pz4h",
   "name": "Panzer IV Ausf. H",
   "side": "germany", "nation": "germany", "role": "medium", "tier": 2,
-  "armour": {
-    "hull":   {"front": {"mm": 80, "slope_deg": 15}, "side": {"mm": 30, "slope_deg": 0}, "rear": {"mm": 20, "slope_deg": 10}, "roof_mm": 12},
-    "turret": {"front": {"mm": 50, "slope_deg": 10}, "side": {"mm": 30, "slope_deg": 25}, "rear": {"mm": 30, "slope_deg": 15}, "roof_mm": 10}
+  "armour": {"front": {"mm": 80, "slope_deg": 9}, "side": {"mm": 30, "slope_deg": 5}, "rear": {"mm": 20, "slope_deg": 10}, "roof_mm": 12},
+  "historical": {
+    "armour": {
+      "hull":   {"front": {"mm": 80, "slope_deg": 9}, "side": {"mm": 30, "slope_deg": 0}, "rear": {"mm": 20, "slope_deg": 10}, "roof_mm": 12},
+      "turret": {"front": {"mm": 50, "slope_deg": 10}, "side": {"mm": 30, "slope_deg": 25}, "rear": {"mm": 30, "slope_deg": 15}, "roof_mm": 10}
+    },
+    "max_speed_kmh": 38
   },
-  "historical": {"armour": "same as game", "max_speed_kmh": 38},
   "source": "historical",
   "refs": ["<source>"],
-  "estimated": ["armour.turret.rear.slope_deg"]
+  "estimated": ["armour"]
 }
 ```
 
-  (Values in this example are illustrative, not checked; the historian fills the real ones.)
+  (Values in this example are illustrative, not checked; the historian fills the real ones. **One armour set per
+  tank** ([ADR 0023](../design/decisions/0023-one-armour-set-per-tank.md)): `armour` is a game blend of hull and turret,
+  used for both; the real hull and turret plates stay under `historical.armour`.)
 - Full key lists per file: [Schemas](#schemas-phase-1) below.
 - Penetration tables are keyed by **game** distance in metres; the historical table and the `range_scale` used to
   map it stay in `historical` ([tank_combat](../design/specs/tank_combat.md#data-mapping-from-history)).
@@ -69,13 +74,16 @@ key means changing this table, the validator and its users in the same commit.
 | `collision.tank_speed_keep_mult` (req) | float 0..1 | same for tank vs tank |
 | `collision.mass_push_share` (req) | object `light/medium/heavy` -> float | how much of a tank-vs-tank overlap each mass class takes (normalised per pair) |
 | `reverse_steer_inverted_default` (req) | bool | default when a tank does not set it |
-| `wreck_lifetime_s` (req) | float | wreck stays as a `high` obstacle this long (0 = until match end) |
-| `shells.low_cover_m` (req) | float > 0 | a hull hit is blocked (`low_cover`) when the shell left a `low` obstacle at most this many metres of flight before the hull entry point (hull-down behind a low wall); turret hits are never blocked by low obstacles |
+| `wreck_lifetime_s` (req) | float | wreck stays as an obstacle as high as its tank (hull + turret) this long (0 = until match end) |
+| `shells.low_cover_m` (req) | float > 0 | hull-down detection ([ADR 0014](../design/decisions/0014-low-cover-and-shell-resolution.md), [0018](../design/decisions/0018-hull-down-smaller-target.md)): a hull is hidden when the line to it left a `low` obstacle at most this many metres before the hull entry point, so the shooter aims at the turret (`ShellAim.hull_down`, the bots' cover rules). Since ADR 0020 it no longer blocks shells: a low obstacle stops what flies below its height |
 | `shells.aim_hull_frac` (req) | float 0..1 | ([ADR 0015](../design/decisions/0015-hull-is-the-main-target.md)) a shell aims at this fraction of the intended target's hull height (0.5 = hull centre of mass) |
 | `shells.aim_snap_m` (req) | float > 0 | the intended target is the enemy tank whose hull centre is nearest the aim point and within this many metres |
 | `shells.default_aim_height_m` (req) | float >= 0 | aimed height when no enemy tank is within `aim_snap_m` of the aim point |
-| `shells.vertical_dispersion_mult` (req) | float >= 0 | the vertical aim error angle is drawn from the gun's dispersion cone (base + bloom) times this; shells go higher and lower than the aimed height by `distance x tan(angle)` |
+| `shells.vertical_dispersion_mult` (req) | float >= 0 | the **elevation error** of a shot is drawn from the gun's dispersion cone (base + bloom) times this and added to the elevation that goes through the aimed point; at the target the shell is off the aimed height by about `distance x tan(angle)` (ADR 0020, the old vertical spread) |
 | `shells.hull_down_vertical_mult` (req) | float > 0 | ([ADR 0018](../design/decisions/0018-hull-down-smaller-target.md)) extra factor on the vertical aim error of a shot whose intended target is hull-down (`vertical_dispersion_mult` x this): a hull-down tank is a smaller target. 3.0, estimated, tuned by batch 2026-11-30 |
+| `ballistics.gravity_mps2` (req) | float > 0 | ([ADR 0020](../design/decisions/0020-ballistic-shells-heat.md)) gravity of every shell; a gun scales it with its `gravity_mult`. 20, estimated (arcade scale; real 9.81) |
+| `ballistics.obstacle_height_default_m` (req) | object `low` / `high` -> float > 0 | height (m) of a map obstacle without its own `height_m`: low 1.0, high 6.0, estimated. A shell lower than this inside the footprint hits it |
+| `ballistics.default_min_elevation_deg`, `default_max_elevation_deg` (req) | float | gun elevation limits of a gun that sets none (-10 / +20, estimated) |
 | `vision.default_m` (req) | float > 0 | ([ADR 0016](../design/decisions/0016-fair-view-vision-range.md)) sight range of a tank without its own `vision_m`: an enemy is seen when its hull centre is within this distance of the viewer's hull centre and a line from the viewer's turret pivot to the enemy's pivot, hull centre or a hull corner crosses no `high` obstacle or wreck (`low` obstacles never block sight); see `sim/world/vision.gd` |
 | `movement.standing_speed_mps` (req) | float > 0 | below this speed a tank turns at `turn_dps` (standing) instead of `turn_dps_moving` |
 
@@ -83,7 +91,15 @@ key means changing this table, the validator and its users in the same commit.
 
 Keys of [tank_combat "Damage"](../design/specs/tank_combat.md#damage), all req: `eff_cap_mult`, `ricochet_deg`,
 `overmatch_ratio`, `ricochet_damage_mult`, `partial_r_min`, `partial_min_mult`, `chip_mult`; HE: `he_splash_damage_mult`
-(share of gun damage on a non-pen HE hit), `he_armour_factor` (Phase 2, optional now).
+(share of gun damage on a non-pen HE hit), `he_armour_factor` (Phase 2, optional now). Also req:
+`heat_ricochet_deg` (float > 0, [ADR 0020](../design/decisions/0020-ballistic-shells-heat.md): the ricochet angle of HEAT,
+70 like AP for now; overmatch as AP) and `face_damage_mult` (object `front` / `side` / `rear` / `roof` -> float > 0,
+[ADR 0006](../design/decisions/0006-armour-faces-damage-curve.md) amendment: the damage after the armour result is scaled
+by the face hit, front 0.8, the others 1.15, estimated; the same for hull and turret). Optional, default 0 = off (B027
+balance knobs): `pen_spread_frac`, `damage_spread_frac` (float 0..1): while applying a hit the penetration, then the
+damage base, is scaled by `1 + uniform(-f, f)`, drawn from the match rng after the hit's other numbers are known (a knob at
+0 makes no draw, so a match is byte-identical to one without the key); the face multiplier comes after the damage draw.
+`tools/batch.sh --pen-spread / --damage-spread` override them per batch.
 
 ### `tanks/<side>/<id>.json`  (`<side>` = `germany` | `allies`)
 
@@ -97,10 +113,10 @@ Keys of [tank_combat "Damage"](../design/specs/tank_combat.md#damage), all req: 
 | `shape.muzzle` (req) | object | `barrel_length_m` (from the turret pivot, or the hull centre for casemates), `height_m` |
 | `turret` (req) | object | `traverse_dps`; `casemate` (bool); `gun_arc_deg` (req when casemate: +- limit from the hull axis) |
 | `gun` (req) | str | id in `guns/` |
-| `armour` (req) | object | `hull` and `turret` (casemate: `turret` = the superstructure), each `front`/`side`/`rear` = `{"mm", "slope_deg"}` plus `roof_mm` |
+| `armour` (req) | object | **one set** for hull and turret alike ([ADR 0023](../design/decisions/0023-one-armour-set-per-tank.md)): `front`/`side`/`rear` = `{"mm", "slope_deg"}` plus `roof_mm` (a game blend, `estimated`). The old `hull` / `turret` form is rejected by the validator; the real plates go under `historical.armour` (`{hull, turret}`). Hull and turret hit **boxes** stay separate: they decide where and which face is hit (a turret hit uses the turret's facing), not which numbers apply. `roof_mm` is the armour of a hit that enters through the top of a box ([ADR 0020](../design/decisions/0020-ballistic-shells-heat.md)) |
 | `vision_m` | float > 0 | sight range (m); default `rules/sim.json vision.default_m` |
 | `price` | int >= 0 | shop price of the tank |
-| `upgrades` | object | what the shop sells for this tank: `guns` (req inside `upgrades`) `[{"gun": id, "price": int >= 0, "stock": bool, "requires": gun id or null}]`, `kits` `[{"kit": id, "price": int >= 0}]`, `engines` `[{"engine": id, "price": int >= 0, "requires": engine id or null}]` (`kits` and `engines` may be absent or empty; `stock` and `requires` may be absent = false / null). `requires` names another entry of the same list (an upgrade path); the stock gun is the one fitted at the start (exactly one `stock: true`, price 0, `requires` null). **Assumption:** the tank's `gun` key stays the gun the Phase 1 duel sim loads and must be one of the listed guns (pz4g: `gun` stays `kwk40_l48` while the shop stock gun is the L/24) until the sandbox task composes the tank from its upgrades |
+| `upgrades` | object | what the shop sells for this tank: `guns` (req inside `upgrades`) `[{"gun": id, "price": int >= 0, "stock": bool, "requires": gun id or null}]`, `kits` `[{"kit": id, "price": int >= 0}]`, `engines` `[{"engine": id, "price": int >= 0, "requires": engine id or null}]` (`kits` and `engines` may be absent or empty; `stock` and `requires` may be absent = false / null). `requires` names another entry of the same list (an upgrade path); the stock gun is the one fitted at the start (exactly one `stock: true`, price 0, `requires` null). The tank's `gun` key **must be the stock gun** (B044; validator): a seat without a loadout gets the stock gun, and `MatchSetup.add_seat(team, tank, {gun, kit, engine})` composes the tank from base + gun + kit + engine ([progression as built](../design/specs/progression.md#loadouts-and-tank-composition-22-ballistics)) |
 | `abilities` | object | only key for now `E` = ability id (non-empty string); the ability data comes later, so the id is not looked up |
 
 ### `guns/<id>.json`
@@ -112,10 +128,12 @@ Keys of [tank_combat "Damage"](../design/specs/tank_combat.md#damage), all req: 
 | `dispersion` (req) | object | `base_deg`, `moving_add_deg` (at full speed), `turret_turn_add_deg` (at full traverse), `recovery_s` (time for the extra to decay) |
 | `ammo.ap` | object | `pen_mm`: object, **game** distance in m (string keys, ascending, first key "0") -> vertical-plate mm; linear between keys, clamped at the ends; `damage_mult`. A gun needs `ap` or `heat` (HE alone is not enough) |
 | `ammo.apcr`, `ammo.he` | object | same shape; `he` adds `splash_radius_m` (Phase 2) |
-| `ammo.heat` | object | `pen_mm_flat` (float > 0: HEAT penetration does not fall with distance, so no table), `damage_mult` (float > 0). `sim/tank/gun_def.gd` skips ammo kinds without `pen_mm`, so a gun with only `heat` loads |
+| `ammo.heat` | object | `pen_mm_flat` (float > 0: HEAT penetration does not fall with distance, so no table), `damage_mult` (float > 0). `GunDef` skips ammo kinds without `pen_mm` / `pen_mm_flat`. HEAT ricochets above `rules/armour.json heat_ricochet_deg`; a shell flies the gun's `default_ammo` |
 | `default_ammo` | str | the ammo kind loaded at the start, a key of `ammo`; required when the gun has no `ap`, optional otherwise |
-| `arcing` | bool | the shell flies an arc (howitzer, mortar-like guns) |
-| `min_elevation_deg`, `max_elevation_deg` | float | gun elevation limits (min <= max when both are given) |
+| `arcing` | bool | the shell flies a high arc (howitzer-like guns); informational (every shell is ballistic, [ADR 0020](../design/decisions/0020-ballistic-shells-heat.md)), the view draws an arc preview for these |
+| `gravity_mult` | float > 0 | factor on `rules/sim.json ballistics.gravity_mps2` for this gun's shells (default 1). The arcing guns use 3.5 (`kwk37_l24`) and 3.0 (`m4_105`), estimated (B042): a lob over 90 m peaks 6+ m high and the farthest throw at the maximum elevation reaches `max_range_m` |
+| `shape_override` | object | ([ADR 0024](../design/decisions/0024-upgrades-change-the-model.md)) `{hull?: {...}, turret?: {...}}`: keys of the tank's `shape.hull` (`length_m`, `width_m`, `height_m`) / `shape.turret` (the keys above) replaced while this gun is fitted (a heavier turret, say); applied before the kit's `shape_override`; a turret override on a casemate is ignored |
+| `min_elevation_deg`, `max_elevation_deg` | float | gun elevation limits (min <= max when both are given; absent: `rules/sim.json ballistics.default_*_elevation_deg`). The gun elevates to the low-arc solution through the aimed point, limited to these |
 | `barrel_length_m` | float > 0 | overrides the tank's `shape.muzzle.barrel_length_m` while this gun is fitted |
 | `historical` | object | `pen_mm_by_m` (real metres), `plate` (e.g. `"30 deg from vertical"`), `range_scale`, `vertical_conversion` (how the game table was derived), real `reload_s` / `muzzle_velocity_mps` |
 
@@ -126,7 +144,8 @@ Flat folder. An armour kit bought for a tank (listed in its `upgrades.kits`).
 | Key | Type | Meaning |
 |---|---|---|
 | `name`, `slot` (req) | str, `front`/`side` | identity; the slot the kit occupies |
-| `armour_add` (req) | object | optional `hull` / `turret` blocks, each with optional `front`, `side`, `rear`, `roof` = mm added (float >= 0); other block or face names are errors. Overall at least one value > 0; a `front` kit must add > 0 to at least one front face (hull or turret), a `side` kit to at least one side face |
+| `armour_add` (req) | object | one flat set for the whole tank ([ADR 0023](../design/decisions/0023-one-armour-set-per-tank.md)): optional `front`, `side`, `rear`, `roof` = mm added to that face (float >= 0); other keys are errors, the old `hull` / `turret` blocks too. At least one value > 0; a `front` kit must add > 0 to `front`, a `side` kit to `side` |
+| `shape_override` | object | as on guns (ADR 0024, e.g. a hull variant): replaces keys of `shape.hull` / `shape.turret` while the kit is fitted; applied after the gun's |
 | `speed_mult`, `accel_mult` | float > 0 | multipliers on the tank's top speed and acceleration (absent = 1) |
 | `model_parts` | strs | names of the model parts the kit shows (may be empty or absent) |
 
@@ -153,7 +172,7 @@ folder are optional.
 | Key | Type | Meaning |
 |---|---|---|
 | `name`, `bounds` (req) | str, `{"min": [x, z], "max": [x, z]}` | playable area; edges block tanks, shells leaving it vanish |
-| `obstacles` (req) | array | `{"id", "kind": "box", "height": "low"/"high", "center": [x, z], "size": [w, d], "heading_deg"}` (`w` across = the box's right axis, `d` along its forward axis; at heading 0 `w` runs east-west, `d` north-south; the heading turns clockwise like a tank's) or `{"id", "kind": "poly", "height", "points": [[x, z], ...]}` (convex, any winding; the sim normalises it) |
+| `obstacles` (req) | array | `{"id", "kind": "box", "height": "low"/"high", "height_m", "center": [x, z], "size": [w, d], "heading_deg"}` (`height_m`, float > 0, optional: the obstacle's height in metres, [ADR 0020](../design/decisions/0020-ballistic-shells-heat.md); default by class from `rules/sim.json ballistics.obstacle_height_default_m`: low 1.0, high 6.0. Both classes block tanks; a shell hits an obstacle when it is lower than `height_m` inside the footprint (strictly: exactly at the height clears it). `duel_arena`: houses 6, barns 7, hedges 1.2, walls 1.0, estimated). For a box, `w` across = the box's right axis, `d` along its forward axis; at heading 0 `w` runs east-west, `d` north-south; the heading turns clockwise like a tank's) or `{"id", "kind": "poly", "height", "height_m", "points": [[x, z], ...]}` (convex, any winding; the sim normalises it) |
 | `starts` (req) | object | scenario name (`headon`, `flank`, ...) -> array of `{"team": 0/1, "pos": [x, z], "heading_deg"}`, one per seat |
 
 `duel_arena` is point-symmetric about the origin (every obstacle has a twin at `(-x, -z)`, a `_m` suffix or `wall_sw2` / `barn_n`) and its `headon` starts mirror each other, so neither seat has better cover or lines; tested in `tests/sim/test_duel_arena.gd`. The `flank` start is deliberately not symmetric.
@@ -168,6 +187,8 @@ not `"0"`; map `bounds.min` not below `max`, duplicate obstacle ids, obstacle id
 `starts`. `source` must be a non-empty string. Polygon winding is not checked yet. `view/duel.json`: `default_map`, both default tanks and `default_start` must exist; `view/audio.json`: every `fire_by_caliber_mm` value must be a key of `cues`, keys numeric. `ai/difficulty.json`: every
 `brain` and `levels.easy|normal|hard` key (types in the table below), `fire_tol_min_deg <= fire_tol_max_deg`, `max_angle_deg < 80`, `align_full_deg < align_zero_deg < 90`, `cover_seek_m <= cover_search_m`.
 `view/*.json` (types in the table in the `view/*.json` section): `duel` (also `default_opponent` in `still|easy|normal|hard`), `camera`, `controls`, `world` (also the whole `light` block: enums `ambient_source`, `tonemap`, `shadow_splits` 1 / 2 / 4, `ssao.*`, and `shadow_split_1 < _2 < _3`), `hud` (also `cursor`, `bot_debug`, `hull_down_tag`, `end_banner.y_frac`, `reticle.cursor_dot_px`), `effects` (also `trail_dust` and the `particles.puff_*` keys), `audio`, and `models` (every block; each `models.<tank id>` needs a `res://` `scene` and a three-number `offset_m`, and the tank id must exist).
+
+Ballistics and armour (ADR 0020 / 0023): the `ballistics` block of `rules/sim.json`, `heat_ricochet_deg` and `face_damage_mult` (all four faces) of `rules/armour.json`; a tank's `armour` is the one set (an `armour.hull` / `armour.turret` key is an error that says so); kit `armour_add` is flat (a `hull` / `turret` key is an error); `height_m` of an obstacle > 0; `gravity_mult` > 0; `shape_override` keys are the box keys of the shape; the tank's `gun` is the stock gun of its `upgrades.guns`.
 
 Tier data (`upgrades`, kits, engines, rosters): every gun / kit / engine id in a tank's `upgrades` exists; no id twice
 in one list; exactly one `stock: true` gun, free and without `requires`; every `requires` names another entry of the
@@ -252,7 +273,7 @@ which refuses to start without `duel`, `camera`, `controls`, `world`, `hud`, `ef
 
 | File | Keys |
 |---|---|
-| `duel.json` | `max_steps_per_frame` (int >= 1, spiral guard), `default_map`, `default_player_tank`, `default_target_tank`, `default_start`, `default_opponent` (`still` / `easy` / `normal` / `hard`, who plays seat 1), `player_team`, `target_team` (int), `demo_gap_m` (`--demo` stops this close), `max_fps` (int, 0 = uncapped). Cross-checked: the map, both tanks and the start exist |
+| `duel.json` | `max_steps_per_frame` (int >= 1, spiral guard), `default_map`, `default_player_tank`, `default_target_tank`, `default_start`, `default_opponent` (`still` / `easy` / `normal` / `hard`, who plays seat 1), `player_team`, `target_team` (int), `demo_gap_m` (`--demo` stops this close), `max_fps` (int, 0 = uncapped), optional `default_loadouts` (object: tank id -> `{gun?, kit?, engine?}`, the loadout the duel scene gives a seat of that tank; live `pz4g` -> `kwk40_l48`, `m4_75` -> `m3_75`, so the duel keeps its feel). Cross-checked: the map, both tanks and the start exist, every `default_loadouts` tank exists and its ids are in the tank's `upgrades` |
 | `camera.json` | `follow`: `pitch_deg`, `fov_deg` (vertical, always `KEEP_HEIGHT`: there is no horizontal-fov clamp), `near_m`, `far_m`, `focus_height_m`, `zoom_rects_m.{close,default,far}` (`[east_west_m, north_south_m]`, both > 0, ordered close <= default <= far on both sides: the world rectangle the camera fits on every screen, [ADR 0016](../design/decisions/0016-fair-view-vision-range.md); the validator requires far >= 2 x `rules/sim.json vision.default_m` in both dimensions so the whole sight circle fits; a tank with its own larger `vision_m` is not checked), `zoom_default` (0..1, the zoom position of the default rectangle and the start zoom), `zoom_step` (zoom position per wheel step), `zoom_smooth_time_s`, `lookahead_scale.{close,default,far}` (look-ahead multiplier at the three zoom keys), `lookahead_x_m`, `lookahead_z_m`, `precise_lookahead_x_m`, `precise_lookahead_z_m` (look-ahead at the screen edge at the default zoom, RMB blends to `precise_*`), `precise_blend_time_s`, `offset_smooth_time_s`, `safe_margin` (0..1, own tank stays this far inside the screen); `third_person`: `back_m`, `up_m`, `look_at_m`, `look_at_height_m`, `fov_deg`, `aim_distance_m`, `mouse_deg_per_px`. Removed with ADR 0016: `distance_m`, `max_h_fov_deg` (both cameras), `precise_zoom`, `zoom_min`, `zoom_max` |
 | `controls.json` | `scheme_b`: `deadband_deg`, `full_steer_deg`, `slow_start_deg`, `stop_deg`, `min_throttle` |
 | `world.json` | `ground` (`color`, `grid_color`, `cell_m`, `outer_color`, `outer_margin_m`), `boundary` (`height_m`, `thickness_m`, `color`), `obstacles` (`low_height_m`, `high_height_m`, `low_color`, `high_color`, `roof_color`), `tank` (`colors.<side>.{hull,turret,nose,barrel}`, `wreck_color`, `wreck_turret_color`, `player_marker_color`, `enemy_marker_color`, `marker_pad_m`, `marker_height_m`, `nose_length_frac`, `nose_height_frac`, `barrel_radius_per_mm`, `track_height_frac`, `track_width_m`, `track_color`, `body_width_inset_m`, `body_length_frac`, `body_raise_frac`, `nose_front_frac`, `nose_overlap_m`, `hit_height_hull_frac`, `hit_height_turret_frac`), `light` (`sun_energy`, `sun_pitch_deg`, `sun_yaw_deg`, `sun_angular_distance_deg` (soft shadow edge), `shadows` (bool), `shadow_splits` (1 / 2 / 4), `shadow_blur`, `shadow_max_distance_m` (cap of the shadow range, from the camera), `shadow_range_cam_factor` (the duel sets the range to camera distance x this, at most `shadow_max_distance_m`; 0 = always the cap: the visible ground lies 0.85-1.45 camera distances away, so a short range keeps the shadow texels small), `shadow_third_person_m` (range in third person), `shadow_split_1/2/3` (PSSM split positions as fractions of the range, used with 4 splits), `shadow_blend_splits`, `shadow_fade_start`, `shadow_pancake_size_m`, `shadow_bias`, `shadow_normal_bias`, `ambient_source` (`sky` = the scene's ProceduralSky, else a flat colour), `ambient_sky_contribution`, `ambient_energy`, `tonemap` (`linear` / `reinhard` / `filmic` / `aces` / `agx`), `exposure`, `ssao.{enabled, radius, intensity, power, detail, horizon, sharpness, light_affect}`; applied by `game/view/world_light.gd` to the duel and boot scenes; the sky colours stay in the `.tscn`; the shadow map size and filter are project settings (`project.godot` `rendering/lights_and_shadows/directional_shadow`: 4096 (8192 sharpens the edges a little more but cost ~35 fps on the 1080 Ti), soft filter quality 3); [art_style in game](../design/specs/art_style.md#in-game-2026-11-30)) |

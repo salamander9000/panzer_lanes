@@ -27,6 +27,13 @@ var hull_down_vertical_mult: float = 1.0
 var standing_speed_mps: float = 0.0
 ## Sight range (m) of a tank whose data sets no `vision_m` (ADR 0016).
 var vision_default_m: float = 0.0
+## Ballistics (ADR 0020): gravity (m/s^2, scaled per gun by `gravity_mult`), default obstacle heights (m) of `low` /
+## `high` obstacles without a `height_m`, elevation limits (rad) of a gun without its own.
+var gravity_mps2: float = 0.0
+var obstacle_height_low_m: float = 0.0
+var obstacle_height_high_m: float = 0.0
+var default_min_elevation_rad: float = 0.0
+var default_max_elevation_rad: float = 0.0
 var armour: ArmourRules = null
 
 
@@ -49,6 +56,12 @@ static func from_dicts(sim: Dictionary, armour_rules: Dictionary) -> SimRules:
 	r.default_aim_height_m = float(shells["default_aim_height_m"])
 	r.vertical_dispersion_mult = float(shells["vertical_dispersion_mult"])
 	r.hull_down_vertical_mult = float(shells["hull_down_vertical_mult"])
+	var bal: Dictionary = sim["ballistics"]
+	r.gravity_mps2 = float(bal["gravity_mps2"])
+	r.obstacle_height_low_m = float(bal["obstacle_height_default_m"]["low"])
+	r.obstacle_height_high_m = float(bal["obstacle_height_default_m"]["high"])
+	r.default_min_elevation_rad = deg_to_rad(float(bal["default_min_elevation_deg"]))
+	r.default_max_elevation_rad = deg_to_rad(float(bal["default_max_elevation_deg"]))
 	r.standing_speed_mps = float(sim["movement"]["standing_speed_mps"])
 	r.vision_default_m = float(sim["vision"]["default_m"])
 	r.armour = ArmourRules.from_dict(armour_rules)

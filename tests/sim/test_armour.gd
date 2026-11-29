@@ -7,6 +7,9 @@ var _rules: ArmourRules
 func before_each() -> void:
 	_rules = ArmourRules.from_dict(JSON.parse_string(
 		FileAccess.get_file_as_string("res://tests/fixtures/data_valid/rules/armour.json")))
+	# the curve tests below look at the curve alone; the face multipliers have their own tests at the end
+	for face: String in ["front", "side", "rear", "roof"]:
+		_rules.face_damage_mult[face] = 1.0
 
 
 func after_each() -> void:
@@ -124,9 +127,9 @@ func test_expected_vs_tank_aims_at_the_hull_unless_hull_down() -> void:
 	var h := Armour.expected_vs_tank(gun, Vector2(1.2, 40), target, m.rules.armour, "ap", Vector2(1.2, 0))
 	assert_eq(h["part"], "hull")
 	assert_eq(h["face"], "front")
-	var d := Armour.expected(gun, float(h["distance"]), target.def, "hull", "front", float(h["h"]), m.rules.armour)
+	var d := Armour.expected(gun, float(h["distance"]), target.def, "front", float(h["h"]), m.rules.armour)
 	assert_eq(h["damage"], d["damage"], "same numbers as the per-face query")
-	# hull-down: the shooter aims at the turret, so the turret plates count
+	# hull-down: the shooter aims at the turret (same armour set, the turret box decides the face and the distance)
 	var t := Armour.expected_vs_tank(gun, shooter.pivot(), target, m.rules.armour, "ap", Vector2.INF, true)
 	assert_eq(t["part"], "turret")
 	assert_eq(t["face"], "front")
@@ -135,7 +138,7 @@ func test_expected_vs_tank_aims_at_the_hull_unless_hull_down() -> void:
 	var rear := Armour.expected_vs_tank(gun, Vector2(0, -40), target, m.rules.armour)
 	assert_eq(rear["face"], "rear")
 	assert_false(Armour.expected_vs_tank(gun, Vector2(30, 40), target, m.rules.armour, "ap", Vector2(30, 0))["hit"], "a miss")
-	assert_eq(e["damage"], 100)
+	assert_eq(e["damage"], 80, "100 x the front face multiplier 0.8")
 	assert_eq(e["turret_share"], 0.0, "no sim rules given: no share")
 
 
@@ -172,66 +175,66 @@ func test_expected_per_face_for_the_hud_outline() -> void:
 # --- effective armour and the damage curve ---------------------------------------------------------------------
 
 func test_effective_armour_45_degrees_on_vertical_plate() -> void:
-	var r := Armour.resolve(1000.0, 100.0, 0.0, deg_to_rad(45), 100.0, _rules)
+	var r := Armour.resolve(1000.0, 100.0, 0.0, deg_to_rad(45), 100.0, _rules, "front")
 	assert_almost_eq(float(r["effective_mm"]), 100.0 * sqrt(2.0), 1e-6)
 	assert_almost_eq(rad_to_deg(float(r["theta"])), 45.0, 1e-6)
 
 
 func test_slope_and_angle_combine() -> void:
-	var r := Armour.resolve(1000.0, 100.0, deg_to_rad(60), 0.0, 100.0, _rules)
+	var r := Armour.resolve(1000.0, 100.0, deg_to_rad(60), 0.0, 100.0, _rules, "front")
 	assert_almost_eq(float(r["effective_mm"]), 200.0, 1e-6, "60 deg slope square on: x2")
-	r = Armour.resolve(1000.0, 100.0, deg_to_rad(45), deg_to_rad(45), 100.0, _rules)
+	r = Armour.resolve(1000.0, 100.0, deg_to_rad(45), deg_to_rad(45), 100.0, _rules, "front")
 	assert_almost_eq(float(r["effective_mm"]), 200.0, 1e-6, "cos45 * cos45 = 0.5")
 	assert_almost_eq(rad_to_deg(float(r["theta"])), 60.0, 1e-6)
 
 
 func test_effective_armour_cap_and_grazing() -> void:
-	var r := Armour.resolve(1000.0, 100.0, 0.0, deg_to_rad(89), 100.0, _rules)
+	var r := Armour.resolve(1000.0, 100.0, 0.0, deg_to_rad(89), 100.0, _rules, "front")
 	assert_almost_eq(float(r["effective_mm"]), 400.0, 1e-9, "capped at eff_cap_mult * mm")
-	r = Armour.resolve(1000.0, 100.0, 0.0, PI / 2.0, 100.0, _rules)
+	r = Armour.resolve(1000.0, 100.0, 0.0, PI / 2.0, 100.0, _rules, "front")
 	assert_almost_eq(float(r["effective_mm"]), 400.0, 1e-9, "h = 90: no division by zero")
-	r = Armour.resolve(100.0, 100.0, 0.0, deg_to_rad(80), 100.0, _rules)
+	r = Armour.resolve(100.0, 100.0, 0.0, deg_to_rad(80), 100.0, _rules, "front")
 	assert_almost_eq(float(r["effective_mm"]), 400.0, 1e-9, "100 / cos 80 = 576 -> cap")
 
 
 func test_curve_pen_boundary() -> void:
-	var r := Armour.resolve(100.0, 100.0, 0.0, 0.0, 1000.0, _rules)
+	var r := Armour.resolve(100.0, 100.0, 0.0, 0.0, 1000.0, _rules, "front")
 	assert_eq(r["result"], "pen", "r = 1 exactly")
 	assert_eq(r["damage"], 1000)
-	r = Armour.resolve(99.99, 100.0, 0.0, 0.0, 1000.0, _rules)
+	r = Armour.resolve(99.99, 100.0, 0.0, 0.0, 1000.0, _rules, "front")
 	assert_eq(r["result"], "partial", "just below r = 1")
 	assert_between(int(r["damage"]), 990, 1000)
 
 
 func test_curve_partial_chip_boundary_and_lerp() -> void:
-	var r := Armour.resolve(60.0, 100.0, 0.0, 0.0, 1000.0, _rules)
+	var r := Armour.resolve(60.0, 100.0, 0.0, 0.0, 1000.0, _rules, "front")
 	assert_eq(r["result"], "partial", "r = 0.6 exactly")
 	assert_eq(r["damage"], 250, "lowest partial = partial_min_mult")
-	r = Armour.resolve(59.99, 100.0, 0.0, 0.0, 1000.0, _rules)
+	r = Armour.resolve(59.99, 100.0, 0.0, 0.0, 1000.0, _rules, "front")
 	assert_eq(r["result"], "chip", "just below r = 0.6")
 	assert_eq(r["damage"], 50, "chip_mult 0.05")
-	r = Armour.resolve(80.0, 100.0, 0.0, 0.0, 1000.0, _rules)
+	r = Armour.resolve(80.0, 100.0, 0.0, 0.0, 1000.0, _rules, "front")
 	assert_eq(r["damage"], 625, "r = 0.8: halfway 0.25..1")
 	assert_almost_eq(float(r["r"]), 0.8, 1e-12)
 
 
 func test_curve_ricochet_angle_and_overmatch() -> void:
 	# vertical 100 mm plate; pen 200 < overmatch 3 x 100
-	var r := Armour.resolve(200.0, 100.0, 0.0, deg_to_rad(69.9), 1000.0, _rules)
+	var r := Armour.resolve(200.0, 100.0, 0.0, deg_to_rad(69.9), 1000.0, _rules, "front")
 	assert_ne(r["result"], "ricochet", "below the ricochet angle")
-	r = Armour.resolve(200.0, 100.0, 0.0, deg_to_rad(70.1), 1000.0, _rules)
+	r = Armour.resolve(200.0, 100.0, 0.0, deg_to_rad(70.1), 1000.0, _rules, "front")
 	assert_eq(r["result"], "ricochet", "above the ricochet angle")
 	assert_eq(r["damage"], 0, "ricochet_damage_mult 0")
-	r = Armour.resolve(299.9, 100.0, 0.0, deg_to_rad(75), 1000.0, _rules)
+	r = Armour.resolve(299.9, 100.0, 0.0, deg_to_rad(75), 1000.0, _rules, "front")
 	assert_eq(r["result"], "ricochet", "pen just below overmatch_ratio x mm")
-	r = Armour.resolve(300.0, 100.0, 0.0, deg_to_rad(75), 1000.0, _rules)
+	r = Armour.resolve(300.0, 100.0, 0.0, deg_to_rad(75), 1000.0, _rules, "front")
 	assert_ne(r["result"], "ricochet", "pen = overmatch_ratio x mm overmatches")
 	assert_eq(r["result"], "partial", "300 / 386 = 0.78")
 
 
 func test_ricochet_uses_slope_in_theta() -> void:
 	# h = 0 but a 75 deg slope: theta = 75 > 70
-	var r := Armour.resolve(100.0, 100.0, deg_to_rad(75), 0.0, 1000.0, _rules)
+	var r := Armour.resolve(100.0, 100.0, deg_to_rad(75), 0.0, 1000.0, _rules, "front")
 	assert_eq(r["result"], "ricochet")
 
 
@@ -252,9 +255,122 @@ func test_pen_at_is_piecewise_linear_and_clamped() -> void:
 func test_expected_matches_resolve() -> void:
 	var m := SimTestUtil.new_match()
 	var gun: GunDef = m.defs[0].gun
-	var e := Armour.expected(gun, 100.0, m.defs[1], "hull", "front", 0.0, m.rules.armour)
+	var e := Armour.expected(gun, 100.0, m.defs[1], "front", 0.0, m.rules.armour)
 	assert_eq(e["result"], "pen", "pen 100 vs 100 mm at 100 m, square on")
-	var e2 := Armour.expected(gun, 200.0, m.defs[1], "hull", "front", 0.0, m.rules.armour)
+	var e2 := Armour.expected(gun, 200.0, m.defs[1], "front", 0.0, m.rules.armour)
 	assert_eq(e2["result"], "chip", "pen 50 vs 100 mm: r = 0.5")
-	var e3 := Armour.expected(gun, 0.0, m.defs[1], "hull", "rear", deg_to_rad(60), m.rules.armour)
+	var e3 := Armour.expected(gun, 0.0, m.defs[1], "rear", deg_to_rad(60), m.rules.armour)
 	assert_eq(e3["result"], "pen", "rear 20 mm")
+
+
+# --- 3D box entry: sides and roof (ADR 0020) -------------------------------------------------------------------
+# Box: footprint of _box() (z -3..3, x -1.5..1.5), heights 0 .. 2.
+
+func test_box_hit_sides_keep_the_horizontal_rules() -> void:
+	var cases := [
+		["front", Vector3(0, 1, -10), Vector3(0, 1, 0), Vector3(0, 1, -3)],
+		["rear", Vector3(0, 1, 10), Vector3(0, 1, 0), Vector3(0, 1, 3)],
+		["side", Vector3(10, 1, 0), Vector3(0, 1, 0), Vector3(1.5, 1, 0)],
+	]
+	for c: Array in cases:
+		var r := Armour.box_hit(_box(), 0.0, 2.0, c[1], c[2])
+		assert_true(r["hit"], c[0])
+		assert_eq(r["face"], c[0])
+		assert_almost_eq(float(r["h"]), 0.0, 1e-9)
+		assert_true((r["point"] as Vector3).is_equal_approx(c[3]), "entry point %s" % c[0])
+	# a descending shot at the front still reports the horizontal angle (0), not the pitch
+	var d := Armour.box_hit(_box(), 0.0, 2.0, Vector3(0, 1.5, -10), Vector3(0, 0.9, -2))
+	assert_eq(d["face"], "front")
+	assert_almost_eq(float(d["h"]), 0.0, 1e-9)
+
+
+func test_box_hit_roof_when_the_segment_comes_down_through_the_top() -> void:
+	# 45 degrees down onto the middle of the roof: enters at z = -1 (height 2), 45 deg from the vertical
+	var r := Armour.box_hit(_box(), 0.0, 2.0, Vector3(0, 4, -3), Vector3(0, 0, 1))
+	assert_true(r["hit"])
+	assert_eq(r["face"], "roof")
+	assert_almost_eq(rad_to_deg(float(r["h"])), 45.0, 1e-6, "angle from the vertical")
+	assert_lt((r["point"] as Vector3).distance_to(Vector3(0, 2, -1)), 1e-4, "entry on the roof plane (to within the height tolerance)")
+	# straight down: square on the roof
+	r = Armour.box_hit(_box(), 0.0, 2.0, Vector3(0, 5, 0), Vector3(0, -1, 0))
+	assert_eq(r["face"], "roof")
+	assert_almost_eq(float(r["h"]), 0.0, 1e-9)
+	# nearly flat, just coming down onto the roof edge: roof, close to 90 degrees from the vertical
+	r = Armour.box_hit(_box(), 0.0, 2.0, Vector3(0, 2.1, -10), Vector3(0, 1.9, 10))
+	assert_eq(r["face"], "roof")
+	assert_gt(rad_to_deg(float(r["h"])), 89.0)
+
+
+func test_box_hit_roof_edge_and_corner_ties() -> void:
+	# exactly through the front top edge (z = -3, height 2) at 45 degrees down: front and roof tie, equally opposite
+	# normals -> the order front, side, rear, roof gives the front
+	var r := Armour.box_hit(_box(), 0.0, 2.0, Vector3(0, 5, -6), Vector3(0, 2, -3))
+	assert_eq(r["face"], "front", "equal dots: front before roof")
+	# steeper than 45: the roof normal is more opposite
+	r = Armour.box_hit(_box(), 0.0, 2.0, Vector3(0, 5, -4), Vector3(0, 2, -3))
+	assert_eq(r["face"], "roof")
+	# flatter than 45: the front
+	r = Armour.box_hit(_box(), 0.0, 2.0, Vector3(0, 3, -9), Vector3(0, 2, -3))
+	assert_eq(r["face"], "front")
+	# exactly at the box top height and flat: inside the closed box, a side hit
+	r = Armour.box_hit(_box(), 0.0, 2.0, Vector3(0, 2, -10), Vector3(0, 2, 0))
+	assert_true(r["hit"], "a flat segment exactly at the top height is inside the closed box")
+	assert_eq(r["face"], "front")
+	r = Armour.box_hit(_box(), 0.0, 2.0, Vector3(0, 2.0001, -10), Vector3(0, 2.0001, 0))
+	assert_false(r["hit"], "just above the top: passes over")
+
+
+func test_box_hit_misses_inside_start_and_rising() -> void:
+	assert_false(Armour.box_hit(_box(), 0.0, 2.0, Vector3(5, 1, -10), Vector3(5, 1, 10))["hit"])
+	assert_false(Armour.box_hit(_box(), 0.0, 2.0, Vector3(0, 1, -10), Vector3(0, 1, -5))["hit"], "stops short")
+	var r := Armour.box_hit(_box(), 0.0, 2.0, Vector3(0, 1, 0), Vector3(0, 1, -10))
+	assert_true(r["inside"])
+	assert_eq(r["face"], "rear", "starts inside, flying north: the most opposite normal")
+	# a segment rising into the underside of the box never reports the roof
+	r = Armour.box_hit(_box(), 1.0, 2.0, Vector3(0, 0, 0.0), Vector3(0, 3, 0.5))
+	assert_true(r["hit"])
+	assert_ne(r["face"], "roof")
+
+
+# --- face damage multiplier (ADR 0006 amendment) ----------------------------------------------------------------
+
+func test_face_damage_mult_scales_the_damage_after_the_curve() -> void:
+	var real := ArmourRules.from_dict(JSON.parse_string(
+		FileAccess.get_file_as_string("res://tests/fixtures/data_valid/rules/armour.json")))
+	var cases := {"front": 0.8, "side": 1.15, "rear": 1.15, "roof": 1.15}
+	for face: String in cases:
+		assert_almost_eq(real.face_mult(face), float(cases[face]), 1e-12)
+		var r := Armour.resolve(1000.0, 100.0, 0.0, 0.0, 100.0, real, face)
+		assert_eq(r["result"], "pen")
+		assert_eq(r["damage"], roundi(100.0 * float(cases[face])), "pen on the %s face" % face)
+	# after the partial curve: r = 0.8 -> curve value 0.625 of 1000, times 1.15 on the side
+	var side := Armour.resolve(80.0, 100.0, 0.0, 0.0, 1000.0, real, "side")
+	assert_eq(side["result"], "partial")
+	assert_eq(side["damage"], roundi(1000.0 * 0.625 * 1.15))
+	var front := Armour.resolve(80.0, 100.0, 0.0, 0.0, 1000.0, real, "front")
+	assert_eq(front["damage"], roundi(1000.0 * 0.625 * 0.8))
+	# a ricochet stays 0 whatever the face
+	var ric := Armour.resolve(100.0, 100.0, 0.0, deg_to_rad(80), 1000.0, real, "side")
+	assert_eq(ric["result"], "ricochet")
+	assert_eq(ric["damage"], 0)
+	# expected() (bots, HUD) includes it: one armour model
+	var m := SimTestUtil.new_match()
+	var gun: GunDef = m.defs[0].gun
+	var e_front := Armour.expected(gun, 0.0, m.defs[1], "front", 0.0, m.rules.armour)
+	var e_side := Armour.expected(gun, 0.0, m.defs[1], "side", 0.0, m.rules.armour)
+	assert_eq(e_front["damage"], 80)
+	assert_eq(e_side["damage"], 115)
+
+
+# --- HEAT ----------------------------------------------------------------------------------------------------------
+
+func test_heat_ricochet_uses_its_own_angle() -> void:
+	var rules := ArmourRules.from_dict(JSON.parse_string(
+		FileAccess.get_file_as_string("res://tests/fixtures/data_valid/rules/armour.json")))
+	rules.heat_ricochet_rad = deg_to_rad(60.0)
+	var ap := Armour.resolve(100.0, 100.0, 0.0, deg_to_rad(65), 100.0, rules, "front", "ap")
+	assert_ne(ap["result"], "ricochet", "AP ricochets only above 70")
+	var heat := Armour.resolve(100.0, 100.0, 0.0, deg_to_rad(65), 100.0, rules, "front", "heat")
+	assert_eq(heat["result"], "ricochet", "HEAT above its own 60")
+	var over := Armour.resolve(300.0, 100.0, 0.0, deg_to_rad(65), 100.0, rules, "front", "heat")
+	assert_ne(over["result"], "ricochet", "overmatch as for AP")

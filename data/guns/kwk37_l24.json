@@ -7,6 +7,7 @@
   "max_range_m": 110,
   "damage": 120,
   "arcing": true,
+  "gravity_mult": 3.5,
   "max_elevation_deg": 20,
   "min_elevation_deg": -10,
   "barrel_length_m": 2.05,
@@ -83,7 +84,8 @@
     "dispersion.turret_turn_add_deg",
     "dispersion.recovery_s",
     "ammo.heat.pen_mm_flat",
-    "ammo.heat.damage_mult"
+    "ammo.heat.damage_mult",
+    "gravity_mult"
   ],
-  "note": "Stock gun of the Panzer IV G in the shop (the Ausf. A-F1 gun). HEAT-only in the game: Gr.38 Hl/B-C. Game values are the ADR 0003 'balance, fun, readability, then history' kind: pen_mm_flat 100 (real Hl/C 100 mm @30 deg = 115 mm vertical; Hl/B 75 = 87) sits near the L/48's close-range pen so that the gun's value is the flat pen at every range, the big damage (120: the HEAT filler is ~0.5 kg against 18 g in the AP round) and roof hits from the arc, not out-penetrating the elite gun. Shell speed 110 (real 450 m/s) is not the flat-gun scale (x0.316) but chosen so the arc shows; the 105 is slower. Reload 5.0 (real 4.5) and a wide dispersion cone make it the slow, punishing style. max_elevation_deg / min_elevation_deg are the real gun limits. barrel_length_m 2.05: L/48 muzzle 4.12 m minus the difference of the real tubes (3.855 m overall with brake vs 1.77 m, no brake), measured from the turret pivot. Researched: caliber, historical.*, elevation, HEAT penetration (with the Hl/C 100 vs 90 mm conflict)."
+  "note": "Stock gun of the Panzer IV G in the shop (the Ausf. A-F1 gun). HEAT-only in the game: Gr.38 Hl/B-C. Game values are the ADR 0003 'balance, fun, readability, then history' kind: pen_mm_flat 100 (real Hl/C 100 mm @30 deg = 115 mm vertical; Hl/B 75 = 87) sits near the L/48's close-range pen so that the gun's value is the flat pen at every range, the big damage (120: the HEAT filler is ~0.5 kg against 18 g in the AP round) and roof hits from the arc, not out-penetrating the elite gun. Shell speed 110 (real 450 m/s) is not the flat-gun scale (x0.316) but chosen so the arc shows; the 105 is slower. Reload 5.0 (real 4.5) and a wide dispersion cone make it the slow, punishing style. max_elevation_deg / min_elevation_deg are the real gun limits. barrel_length_m 2.05: L/48 muzzle 4.12 m minus the difference of the real tubes (3.855 m overall with brake vs 1.77 m, no brake), measured from the turret pivot. Researched: caliber, historical.*, elevation, HEAT penetration (with the Hl/C 100 vs 90 mm conflict). gravity_mult 3.5 (estimated, B042): the gun falls under rules/sim.json ballistics.gravity_mps2 (20) x this, so the shell at 110 m/s arcs about 6 m above the muzzle line over 90 m and reaches max_range_m at max_elevation_deg (arcade scale, not the real 450 m/s / 9.81)."
 }

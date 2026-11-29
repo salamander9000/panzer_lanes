@@ -245,8 +245,8 @@ Schemas and validator checks: [data/README](../../data/README.md) (tank `price` 
 `tier` may be 0; roles add `light` and `support` (`scout` = legacy alias of light). All game values are first
 guesses (`estimated` / `game`), clean round numbers per the [ADR 0003 amendment](../decisions/0003-numbers-in-data-history-then-fun.md); real values under `historical`.
 
-**Assumption:** the tank's `gun` key stays the gun the Phase 1 duel sim loads and must be one of `upgrades.guns`.
-pz4g keeps `kwk40_l48` there while its shop stock gun is the L/24; 2.2 (tank composition) switches to the stock gun.
+The tank's `gun` key is the **stock gun** (B044, validator; done in 2.2): pz4g's is now `kwk37_l24`, the duel gets its
+L/48 through `view/duel.json default_loadouts`. See [Loadouts and tank composition](#loadouts-and-tank-composition-22-ballistics).
 
 | Gun | Ammo / game pen (mm, game m 0/50/100/150/200) | Damage | Reload s | Shell m/s | Arcing | Elev. deg | Barrel m | Price |
 |---|---|---|---|---|---|---|---|---|
@@ -261,12 +261,41 @@ Lines: pz4g L/24 -> L/43 -> L/48; m4_75 M3 -> 76 mm M1A1, and M3 -> 105 mm M4 (s
 
 | Kit | Adds (game mm) | speed / accel | Price | Real |
 |---|---|---|---|---|
-| `pz4_front_plates` (front) | hull front +10, turret front +5 | 0.97 / 0.95 | 250 | spare track links (the 30 mm bolted plate is already in the 80 mm base) |
-| `pz4_schuerzen` (side) | hull side +10, turret side +10 | 0.95 / 0.90 | 300 | 5 mm hull, 8 mm turret skirts; HE/HEAT effect later |
-| `m4_front_applique` (front) | hull front +5, turret front +5 | 0.95 / 0.95 | 300 | track links, sandbags, patch plates |
-| `m4_side_applique` (side) | hull side +10 | 0.97 / 0.95 | 250 | 25 mm welded patches over about half the side |
+| `pz4_front_plates` (front) | front +10 (whole tank, ADR 0023; was hull +10 / turret +5) | 0.97 / 0.95 | 250 | spare track links (the 30 mm bolted plate is already in the 80 mm base) |
+| `pz4_schuerzen` (side) | side +10 | 0.95 / 0.90 | 300 | 5 mm hull, 8 mm turret skirts; HE/HEAT effect later |
+| `m4_front_applique` (front) | front +5 | 0.95 / 0.95 | 300 | track links, sandbags, patch plates |
+| `m4_side_applique` (side) | side +10 | 0.97 / 0.95 | 250 | 25 mm welded patches over about half the side |
 
 Engines (`source: game`, price 250 each): `pz4_hl120_tune`, `m4_r975_tune`: speed x1.05, accel x1.10, turn x1.05.
 Tank price 1500 both. Abilities E: pz4g `vision_port_shot` (Zeiss TZF optics; NbK 39 smoke dischargers dropped in
 1943), m4_75 `apcr_burst` (US HVAP; smoke mortar rejected as a duplicate of the medium Q). Reasons in each tank's
 `historical.abilities_note`. Open points: [BUGS](../BUGS.md) B042-B045.
+
+### Loadouts and tank composition (2.2, ballistics)
+
+Code: `sim/core/match_setup.gd`, `match.gd`, `sim/tank/tank_def.gd`; tests `tests/sim/test_loadouts.gd`.
+
+```gdscript
+var setup := MatchSetup.new()
+setup.add_seat(team, tank_id, {"gun": "kwk40_l48", "kit": "pz4_schuerzen", "engine": "pz4_hl120_tune"})   # every key optional
+setup.set_seat_pen_mult(seat_index, 0.98)   # balance knob: scales that seat's gun penetration (batch --pen-mult-b)
+var def := TankDef.compose(db, tank_id, loadout, rules, pen_mult := 1.0)   # pure; what Match builds per seat
+TankDef.check_loadout(db, tank_id, loadout) -> PackedStringArray            # what Match.check_setup reports
+```
+
+- **Composition** (`TankDef.compose`), numbers only from data: the **gun** is the loadout gun, else the stock gun
+  (`upgrades.guns` entry with `stock: true`; a tank without `upgrades` has its `gun`); the gun's `barrel_length_m` replaces the
+  tank's `shape.muzzle.barrel_length_m`. The **kit**'s `armour_add` is added to the face mm (and `roof`) of the one armour set,
+  `speed_mult` scales `max_fwd` and `max_rev`, `accel_mult` the acceleration. The **engine**'s `speed_mult` scales `max_fwd` /
+  `max_rev`, `accel_mult` the acceleration, `turn_mult` both turn rates. Optional `shape_override` (ADR 0024) on the gun, then on
+  the kit, replaces keys of `shape.hull` / `shape.turret` (the hit boxes, bound radius and turret top follow). `TankDef.loadout`
+  records the ids.
+- **Validation**: an invalid loadout (unknown key, an id that is not in the tank's `upgrades.guns` / `kits` / `engines`, a gun
+  other than its own for a tank without `upgrades`, any kit / engine for such a tank) makes `Match.check_setup` return an error
+  (`m.errors`, the match has no tanks; no `push_error`); the batch tool prints it and exits 1. Shop rules (`requires`, price) are
+  not checked at setup, they are the shop's.
+- **Determinism**: the loadout ids are in `TankState.hash_into`, so another loadout is another match hash; the same setup and seed
+  give the same match. Seats with the same tank, loadout and pen multiplier share one def.
+- **Duel scene**: `view/duel.json default_loadouts` (`pz4g` -> `kwk40_l48`, `m4_75` -> `m3_75`) is passed to `add_seat`, so
+  the duel plays as before the stock-gun change. The pz4g model is the L/48 one: with another gun its muzzle point is the data
+  barrel length (view job later).

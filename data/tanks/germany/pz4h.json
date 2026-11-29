@@ -39,36 +39,19 @@
   },
   "gun": "kwk40_l48",
   "armour": {
-    "hull": {
-      "front": {
-        "mm": 80,
-        "slope_deg": 9
-      },
-      "side": {
-        "mm": 30,
-        "slope_deg": 0
-      },
-      "rear": {
-        "mm": 20,
-        "slope_deg": 10
-      },
-      "roof_mm": 11
+    "front": {
+      "mm": 80,
+      "slope_deg": 9
     },
-    "turret": {
-      "front": {
-        "mm": 50,
-        "slope_deg": 10
-      },
-      "side": {
-        "mm": 30,
-        "slope_deg": 25
-      },
-      "rear": {
-        "mm": 30,
-        "slope_deg": 15
-      },
-      "roof_mm": 16
-    }
+    "side": {
+      "mm": 30,
+      "slope_deg": 5
+    },
+    "rear": {
+      "mm": 20,
+      "slope_deg": 10
+    },
+    "roof_mm": 12
   },
   "historical": {
     "variant": "Ausf. H (Sd.Kfz. 161/2), production Apr 1943 - Jul 1944",
@@ -113,7 +96,39 @@
       "cupola": "up to 100 (Ausf. H)",
       "skirts": "Schuerzen 5 mm hull, 8 mm turret (not modelled)"
     },
-    "armour": "game = historical except: turret roof uses the thinner front panel (16 of 16/25 mm); skirts ignored"
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 80,
+          "slope_deg": 9
+        },
+        "side": {
+          "mm": 30,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 20,
+          "slope_deg": 10
+        },
+        "roof_mm": 11
+      },
+      "turret": {
+        "front": {
+          "mm": 50,
+          "slope_deg": 10
+        },
+        "side": {
+          "mm": 30,
+          "slope_deg": 25
+        },
+        "rear": {
+          "mm": 30,
+          "slope_deg": 15
+        },
+        "roof_mm": 16
+      }
+    },
+    "armour_note": "game = historical except: turret roof uses the thinner front panel (16 of 16/25 mm); skirts ignored"
   },
   "source": "historical",
   "refs": [
@@ -142,10 +157,8 @@
     "shape.turret.ring_height_m",
     "shape.muzzle.barrel_length_m",
     "shape.muzzle.height_m",
-    "armour.hull.rear.slope_deg",
-    "armour.turret.side.slope_deg",
-    "armour.turret.rear.slope_deg",
-    "historical.offroad_speed_kmh"
+    "historical.offroad_speed_kmh",
+    "armour"
   ],
-  "note": "Panzer IV Ausf. H. Armour researched (Jentz): hull front = superstructure front (driver's) plate 80 mm @ 9 deg, which is what a flat head-on shot at the box front hits; the lower nose plate is 80 @ 12 deg, practically the same; sides are the 30 mm hull/superstructure side (5 mm Schuerzen ignored). Turret front = 50 mm front plate @ 10 deg (the 50 mm rounded mantlet is equivalent). Turret rear slope varies 14-26 deg by position, 15 used. Roof values: hull 11, turret 16 (front panel; rear panel 25). Shapes: hull length / width and the weights are sourced; hull roof height 1.65 m, turret box (2.0 x 2.0 x 0.7 m above the ring, cupola excluded), pivot offset +0.15 m, muzzle height 2.0 m and barrel_length 3.9 m (pivot to muzzle, from 1.10 m gun overhang past the hull nose in 7.02 m gun-forward length) are estimates from drawings and overall dimensions (2.68 m overall height with cupola). Real reverse speed not found. Game mobility/hp/traverse are the briefed tuned values, not history: 10.5 m/s = 37.8 km/h matches the real road speed; real turret traverse 16 deg/s vs game 40."
+  "note": "Panzer IV Ausf. H. Armour researched (Jentz): hull front = superstructure front (driver's) plate 80 mm @ 9 deg, which is what a flat head-on shot at the box front hits; the lower nose plate is 80 @ 12 deg, practically the same; sides are the 30 mm hull/superstructure side (5 mm Schuerzen ignored). Turret front = 50 mm front plate @ 10 deg (the 50 mm rounded mantlet is equivalent). Turret rear slope varies 14-26 deg by position, 15 used. Roof values: hull 11, turret 16 (front panel; rear panel 25). Shapes: hull length / width and the weights are sourced; hull roof height 1.65 m, turret box (2.0 x 2.0 x 0.7 m above the ring, cupola excluded), pivot offset +0.15 m, muzzle height 2.0 m and barrel_length 3.9 m (pivot to muzzle, from 1.10 m gun overhang past the hull nose in 7.02 m gun-forward length) are estimates from drawings and overall dimensions (2.68 m overall height with cupola). Real reverse speed not found. Game mobility/hp/traverse are the briefed tuned values, not history: 10.5 m/s = 37.8 km/h matches the real road speed; real turret traverse 16 deg/s vs game 40. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 80 mm @ 9, side 30 @ 5, rear 20 @ 10, roof 12 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour."
 }

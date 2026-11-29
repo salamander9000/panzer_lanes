@@ -18,6 +18,12 @@
     "vertical_dispersion_mult": 0.5,
     "hull_down_vertical_mult": 2.0
   },
+  "ballistics": {
+    "gravity_mps2": 20,
+    "obstacle_height_default_m": {"low": 1.0, "high": 6.0},
+    "default_min_elevation_deg": -10,
+    "default_max_elevation_deg": 20
+  },
   "movement": {
     "standing_speed_mps": 0.05
   },

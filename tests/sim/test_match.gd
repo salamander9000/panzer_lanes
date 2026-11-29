@@ -263,7 +263,7 @@ func test_speed_of_a_60s_duel() -> void:
 
 
 func test_duel_arena_start_lines_are_clear() -> void:
-	var map := MapDef.from_dict("duel_arena", _db.map("duel_arena"))
+	var map := MapDef.from_dict("duel_arena", _db.map("duel_arena"), SimRules.from_dicts(_db.rules("sim"), _db.rules("armour")))
 	for name in map.start_names():
 		var entries: Array = map.starts[name]
 		var p0: Vector2 = entries[0]["pos"]

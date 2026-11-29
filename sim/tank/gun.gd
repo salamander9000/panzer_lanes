@@ -8,12 +8,16 @@ const RELOAD_EPS: float = 1.0e-6
 
 ## One tick for a living tank: reload countdown, bloom update, and the shot when [param fire] is set and the gun
 ## is loaded. [param turret_step] = |turret traverse| of this tick (rad, from [method Turret.step]). A shot makes
-## exactly two draws from [param rng], always in this order: the horizontal deviation, then the vertical error
-## (same dispersion cone x `shells.vertical_dispersion_mult`, times `shells.hull_down_vertical_mult` when the intended
-## target is hull-down, ADR 0018: the draw is the same, only its factor changes). The vertical error gives the shell its hit height
-## (ADR 0015, [ShellAim]); [param state] supplies the tanks and map for the intended target. The aim point is the
-## tank's commanded `aim_point`; before its first command (`has_aim` false; [method Match.step] ignores non-finite aim
-## points, so it is never NaN) it is the tank's own pivot, which finds no target and gives the default aimed height.
+## exactly two draws from [param rng], always in this order: the horizontal deviation (yaw error), then the elevation
+## error (same dispersion cone x `shells.vertical_dispersion_mult`, times `shells.hull_down_vertical_mult` when the
+## intended target is hull-down, ADR 0018: the draw is the same, only its factor changes). The shell leaves the muzzle
+## elevated to the low-arc solution ([Ballistics.launch]) through the *aimed point*: the distance from the muzzle to the
+## intended target's hull centre (to the aim point with no target) at the aimed height of [ShellAim] (ADR 0015: the
+## hull's centre of mass, or the turret centre when hull-down), plus the elevation error (an angle, so the vertical
+## spread at the target is what the old hit-height error was, `distance x tan(error)`). [param state] supplies the
+## tanks and map for the intended target. The aim point is the tank's commanded `aim_point`; before its first command
+## (`has_aim` false; [method Match.step] ignores non-finite aim points, so it is never NaN) it is the tank's own pivot,
+## which finds no target and gives the default aimed height. The shell fires the gun's `default_ammo`.
 ## Returns the new shell (id and event are set by the caller) or null.
 static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules, rng: RandomNumberGenerator,
 		state: MatchState) -> ShellState:
@@ -38,18 +42,29 @@ static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules
 	var elevation_draw := rng.randf_range(-1.0, 1.0)
 	var aim_point := t.aim_point if t.has_aim else t.pivot()
 	var aim := ShellAim.aim_at(state, t, muzzle, aim_point, rules)
-	# ADR 0018: a hull-down target is a smaller target, the vertical error is wider (same draw, bigger factor)
+	# ADR 0018: a hull-down target is a smaller target, the elevation error is wider (same draw, bigger factor)
 	var elevation := elevation_draw * cone * ShellAim.vertical_mult(bool(aim["hull_down"]), rules)
+	var launch := Ballistics.launch(gun, rules, def.muzzle_height_m, float(aim["distance"]), float(aim["height"]), elevation)
 	var shell := ShellState.new()
 	shell.owner = t.id
 	shell.pos = muzzle
 	shell.prev_pos = muzzle
+	shell.origin = muzzle
+	shell.origin_h = def.muzzle_height_m
+	shell.height = def.muzzle_height_m
+	shell.prev_height = def.muzzle_height_m
 	shell.dir = SimMath.dir(t.turret_yaw + deviation)
-	shell.speed = gun.shell_speed_mps
-	shell.ammo = "ap"   # Phase 1: AP only
+	shell.speed = launch["hspeed"]
+	shell.vz = launch["vz"]
+	shell.gravity = launch["g"]
+	shell.ammo = gun.default_ammo
 	var intended: TankState = aim["target"]
 	shell.aim_target = intended.id if intended != null else -1
 	shell.aim_height = float(aim["height"])
 	shell.aim_hull_down = bool(aim["hull_down"])
-	shell.hit_height = ShellAim.hit_height(float(aim["height"]), float(aim["distance"]), elevation)
+	shell.launch_elevation_deg = launch["elevation_deg"]
+	shell.reachable = launch["reachable"]
+	shell.clamped = launch["clamped"]
+	var t_aim := float(aim["distance"]) / shell.speed
+	shell.hit_height = shell.origin_h + shell.vz * t_aim - 0.5 * shell.gravity * t_aim * t_aim
 	return shell

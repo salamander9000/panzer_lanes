@@ -3,12 +3,7 @@
   "name": "Front appliqué, track links and sandbags",
   "slot": "front",
   "armour_add": {
-    "hull": {
-      "front": 5
-    },
-    "turret": {
-      "front": 5
-    }
+    "front": 5
   },
   "speed_mult": 0.95,
   "accel_mult": 0.95,
@@ -23,8 +18,7 @@
     "The Armory Life 'Up-Armoring the M4 Sherman': Ninth Army 'composite' of welded track links under sandbags; sandbags and links helped against low-velocity and hollow-charge weapons but were of little value against 75/88 mm high-velocity guns"
   ],
   "estimated": [
-    "armour_add.hull.front",
-    "armour_add.turret.front",
+    "armour_add.front",
     "speed_mult",
     "accel_mult",
     "historical.thickness_mm",
@@ -36,5 +30,5 @@
     "armour_effect": "sandbags: no measured benefit against AP (US Army tests, Patton's ban), some against hollow-charge; links: small; plates: real but late and rare",
     "weight_t": "0.3-0.5 for links; sandbags heavier and soaked (estimated)"
   },
-  "note": "Game add: +5 mm on hull front and turret front. On the 56 degree glacis that is +9 mm of line-of-sight (91 -> 100), about the same gain as the Pz IV's +10 on a near-vertical plate; the 76 mm turret front 76 @30 -> 81 @30. Real thickness of the improvisations is uncertain (links and sandbags are doubtful against AP), so the number is a clean game value, not a measurement. Cost 5 % speed, 5 % acceleration."
+  "note": "Game add: +5 mm on hull front and turret front. On the 56 degree glacis that is +9 mm of line-of-sight (91 -> 100), about the same gain as the Pz IV's +10 on a near-vertical plate; the 76 mm turret front 76 @30 -> 81 @30. Real thickness of the improvisations is uncertain (links and sandbags are doubtful against AP), so the number is a clean game value, not a measurement. Cost 5 % speed, 5 % acceleration. ADR 0023: armour_add is one flat value for the whole tank (front 5 mm); the kit used to list hull and turret separately, the hull value was kept."
 }

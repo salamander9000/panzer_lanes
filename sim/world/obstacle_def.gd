@@ -1,8 +1,11 @@
 class_name ObstacleDef
 extends RefCounted
-## One map obstacle: a convex shape, `high` (blocks tanks and all shells) or `low` (blocks tanks; shells only lose
-## the hull hit behind it, see rules/sim.json `shells.low_cover_m`).
+## One map obstacle: a convex shape with a height. `high` / `low` is its class: both block tanks; a shell hits either when
+## it is lower than `height_m` inside the footprint (the class also gives the default height, `rules/sim.json
+## ballistics.obstacle_height_default_m`, and `low` is what hull-down detection looks at, ADR 0014).
 
 var id: String = ""
 var high: bool = false
 var poly: ConvexPoly = null
+## Height of the obstacle (m, ADR 0020): a shell inside the footprint below this height hits it.
+var height_m: float = 0.0

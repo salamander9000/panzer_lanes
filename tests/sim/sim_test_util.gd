@@ -4,7 +4,7 @@ extends RefCounted
 ## optionally mutated per test, and matches on it. Call [method cleanup] in `after_each`.
 ##
 ## Test tanks: `t_med` (germany, medium, 600 hp, 10 m/s, accel 5, brake 10, hull 6 x 3, turret 2 x 2 at pivot +0.5,
-## traverse 45 deg/s = 1.5 deg/tick, plates 100 / 50 / 20 mm hull and 100 / 50 / 25 turret, all slope 0),
+## traverse 45 deg/s = 1.5 deg/tick, one armour set 100 / 50 / 20 mm front / side / rear, roof 10, all slope 0),
 ## `t_heavy` (allies, heavy), `t_case` (germany casemate, arc 10 deg, traverse 30 deg/s). Gun `g_test`: reload 3 s,
 ## 300 m/s (10 m per tick), range 200, damage 100, no dispersion, pen 150 / 100 / 50 mm at 0 / 100 / 200 m.
 ## Map `m_test`: +-100 m, no obstacles, start `a`: team 0 at (0, 50) heading 0, team 1 at (0, -50) heading 180.
@@ -48,14 +48,8 @@ static func base_tank(id: String, side: String) -> Dictionary:
 		"turret": {"traverse_dps": 45, "casemate": false},
 		"gun": "g_test",
 		"armour": {
-			"hull": {
-				"front": {"mm": 100, "slope_deg": 0}, "side": {"mm": 50, "slope_deg": 0},
-				"rear": {"mm": 20, "slope_deg": 0}, "roof_mm": 10,
-			},
-			"turret": {
-				"front": {"mm": 100, "slope_deg": 0}, "side": {"mm": 50, "slope_deg": 0},
-				"rear": {"mm": 25, "slope_deg": 0}, "roof_mm": 10,
-			},
+			"front": {"mm": 100, "slope_deg": 0}, "side": {"mm": 50, "slope_deg": 0},
+			"rear": {"mm": 20, "slope_deg": 0}, "roof_mm": 10,
 		},
 	}
 

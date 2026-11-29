@@ -165,7 +165,7 @@ Files: `sim/core/` (`match.gd`, `match_state.gd`, `match_setup.gd`, `tank_comman
 Rule details and corner cases: [tank_combat as built](tank_combat.md#sim-roadmap-11-13).
 
 ```gdscript
-var setup := MatchSetup.new()        # map_id, start ("headon" | "flank" | ... | "random"; default "random"), add_seat(team, tank_id)
+var setup := MatchSetup.new()        # map_id, start ("headon" | "flank" | ... | "random"; default "random"), add_seat(team, tank_id, loadout := {})
 var m := Match.new(db, setup, seed, keep_log := true)   # m.errors (empty = ok), m.rules (SimRules), m.defs[id] (TankDef), m.state, m.event_log
 Match.check_setup(db, setup) -> PackedStringArray       # static; unknown map/tank/start, team not int 0/1, too few starts
 var events: Array[SimEvent] = m.step({id: TankCommand.make(throttle, steer, aim_point, fire)})
@@ -236,3 +236,32 @@ m.state_hash() -> int
   by it. The view must not keep its own copy of the rule.
 - The bot API is unchanged. A bot does not receive hit events (only the state), so the "hit from an unseen shooter shows
   its direction" fairness hint of the ADR is a view feature (HUD indicator from the `shell_hit` event), not bot input.
+
+### Ballistics, loadouts, one armour set (2.2)
+
+Details and numbers: [tank_combat as built 2.2](tank_combat.md#ballistics-heat-one-armour-set-and-the-face-multiplier-22-ballistics),
+[progression as built](progression.md#loadouts-and-tank-composition-22-ballistics).
+
+- **`Ballistics`** (`sim/combat/ballistics.gd`, static, the one ballistic model of the sim, the bots and the view):
+  `gravity_of(gun, rules)`, `point_at(origin, h0, dir, hspeed, vz, g, t) -> Vector3(x, height, z)`,
+  `solve_elevation(speed, g, muzzle3, target3, min_deg, max_deg) -> {elevation_deg, elevation_rad, clamped, reachable}`,
+  `launch(gun, rules, muzzle_h, aim_dist, aim_height, error_rad := 0) -> {elevation_*, hspeed, vz, g, clamped, reachable}`,
+  `predict(gun, rules, muzzle: Vector2, muzzle_h, yaw, aim_point: Vector2, aim_height, state := null, owner_id := -1) ->
+  {path: Array[Vector3], landing_point, time_of_flight_s, end_kind, end_id, blocked, peak_height_m, over_obstacle,
+  elevation_deg, clamped, reachable}`. With a `MatchState` the prediction is cut by obstacles, wrecks and tanks exactly as a live
+  shell (`Shells.sweep` is shared). World points are `Vector3(x, height, z)`.
+- **`ShellState`**: `pos` / `prev_pos` (2D, as before) plus `height` / `prev_height`, `origin`, `origin_h`, `speed` (now the
+  **horizontal** speed), `vz`, `gravity`, `ticks`, `ammo`, `over_obstacle`, `launch_elevation_deg`, `reachable`, `clamped`;
+  `ShellState.make(...)` builds one by hand. The view draws a tracer from `prev_pos` / `prev_height` to `pos` / `height`.
+- **`SimRules`** gets `gravity_mps2`, `obstacle_height_low_m` / `_high_m`, `default_min/max_elevation_rad`; `ArmourRules`
+  `heat_ricochet_rad`, `face_damage_mult`, `pen_spread_frac`, `damage_spread_frac`. `MapDef.from_dict(id, dict, rules)` now needs the
+  rules (default obstacle heights); `ObstacleDef.height_m`, `WreckState.height_m`.
+- **`MatchSetup.add_seat(team, tank_id, loadout := {})`**, `set_seat_pen_mult(i, f)`; `Match.defs[i]` is the composed `TankDef` of
+  seat i (`TankDef.compose`); `TankDef.plate(face)` (one set, roof included), `roof_mm: float`, `loadout`.
+- **Armour API**: `Armour.resolve(pen, mm, slope, h, base_damage, rules, face, ammo_kind := "ap")`,
+  `Armour.expected(gun, distance, tank, face, h, rules, ammo := "")` (no `part` argument any more; "" = the gun's `default_ammo`),
+  `Armour.box_hit(obb, y_lo, y_hi, a: Vector3, b: Vector3)`; `expected_vs_tank` / `expected_per_face` keep their shapes (`part` =
+  the box the line enters). `Shells.part_at` is gone (the part comes from the first box entered); `Shells.sweep`, `tank_hit`,
+  `segment_times`, `entry_below` are the new building blocks.
+- **Events** gain: `shot_fired.elevation_deg / reachable / clamped`; `shell_hit.face` may be `roof`, `.ammo`, `.over_obstacle`;
+  `shell_expired.reason` gains `ground`, `.over_obstacle`; `hit_height` is the shell's height at the hit / end / aimed distance.

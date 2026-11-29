@@ -4,7 +4,10 @@ extends RefCounted
 ## on `duel_arena`, turns it into a JSON-able result dictionary, and builds the summary table from many results.
 ## No clock, no output: `tools/batch.gd` does the printing, the file and the wall-time perf numbers.
 ##
-## Options (dictionary, all keys optional except a / b): `a`, `b` tank ids; `seed` (run i uses `seed + i`); `start`
+## Options (dictionary, all keys optional except a / b): `a`, `b` tank ids; `loadout_a`, `loadout_b` (`{gun?, kit?, engine?}`,
+## ADR 0019; none = the stock gun, no kit or engine); `pen_mult_b` (scales the penetration of tank b's gun, the B027 cliff
+## test); `pen_spread`, `damage_spread` (override `rules/armour.json pen_spread_frac` / `damage_spread_frac` for the
+## batch); `seed` (run i uses `seed + i`); `start`
 ## `headon|flank|random` (random: the match rng picks per run, recorded as the actual scenario); `level_a`,
 ## `level_b` (`easy|normal|hard`); `max_s` (timeout, seconds); `swap` (true: odd runs seat tank b in seat 0 / team 0).
 ##
@@ -14,7 +17,8 @@ extends RefCounted
 ## front hits only, ADR 0015), `unsnapped` (its shots with no enemy within `shells.aim_snap_m` of the aim point while the enemy lived, so they got the
 ## default aim height, e.g. a lead point too far ahead of a fast crosser), `over` (its shells that passed over a tank without hitting it, counted per tank and
 ## shell; from the `over` field of the shell events), `hit_range_sum` (metres the shells of its hits had flown, summed),
-## `damage_dealt`, `low_cover` (its shells stopped by low cover), `kills`; ADR 0016 sight metrics: `shot_dist_sum` (metres
+## `damage_dealt`, `low_cover` (its shells stopped by a low obstacle), `kills`; ADR 0020 metrics: `roof_hits` (its hits through a
+## roof), `over_obstacle_hits` (its hits by shells that had flown over an obstacle), `ground_misses` (its shells that ended on the ground); ADR 0016 sight metrics: `shot_dist_sum` (metres
 ## to the enemy at the moment of each of its shots, summed; `shots_near` / `shots_band` / `shots_far` count them below 40 m, 40-70 m, above 70 m) and `shots_unseen` (its shots while it could not see the enemy
 ## by [Vision], must be 0 for bots); ADR 0018 hull-down metrics: `shots_hd` (its shots at a hull-down target, `shot_fired.hull_down`), `hits_hd` (its hits that were such shots), `hits_hd_turret` (of those, turret hits), `low_cover_hd` (such shells stopped by the wall), `over_hd` (such shells that passed over), `hull_down_share` (share of the ticks it was alive in which a low wall hid its hull from the enemy's pivot, [method ShellAim.hull_down]); top level `first_sight_s` (first moment either tank sees the other, null if never); plus its own `hp_left`, `stuck` events with
 ## `stuck_at` (`[[x, z], ...]`, one decimal) and `behaviour` shares (of the ticks the bot was alive).
@@ -56,6 +60,10 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 	seat_of[1] = 1 - seat_of[0]   # [seat of a, seat of b]
 	var setup := _setup(opts, swapped)
 	var m := Match.new(db, setup, run_seed, false)
+	if opts.has("pen_spread"):
+		m.rules.armour.pen_spread_frac = float(opts["pen_spread"])
+	if opts.has("damage_spread"):
+		m.rules.armour.damage_spread_frac = float(opts["damage_spread"])
 	var bots: Array[DuelBot] = []
 	bots.resize(2)
 	for who in 2:
@@ -98,10 +106,16 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 	var out := {
 		"run": run_index, "seed": run_seed, "start": m.state.start_name, "tank_a": tanks[0], "tank_b": tanks[1],
 		"level_a": levels[0], "level_b": levels[1], "seat_of_a": seat_of[0], "winner": winner,
+		"loadout_a": m.defs[seat_of[0]].loadout, "loadout_b": m.defs[seat_of[1]].loadout,
+		"pen_mult_b": float(opts.get("pen_mult_b", 1.0)),
 		"end_reason": end_reason,
 		"ttk_s": _r3(float(ended_tick) / float(tick_hz)) if end_reason != "timeout" else null,
 		"first_sight_s": _r3(float(first_sight_tick) / float(tick_hz)) if first_sight_tick >= 0 else null,
 	}
+	if opts.has("pen_spread"):
+		out["pen_spread"] = float(opts["pen_spread"])
+	if opts.has("damage_spread"):
+		out["damage_spread"] = float(opts["damage_spread"])
 	for who in 2:
 		var seat := seat_of[who]
 		var a := acc[seat]
@@ -147,6 +161,9 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 	var labels := ["a", "b"]
 	out.append("duel %s (a) vs %s (b): %d runs, levels %s / %s, map %s" % [
 		names[0], names[1], n, first["level_a"], first["level_b"], MAP_ID])
+	out.append("loadouts: a %s, b %s, pen mult b %s, spread: pen %s damage %s (rules value when not set)" % [
+		JSON.stringify(first.get("loadout_a", {})), JSON.stringify(first.get("loadout_b", {})),
+		str(first.get("pen_mult_b", 1.0)), str(first.get("pen_spread", "-")), str(first.get("damage_spread", "-"))])
 	var wins := {"a": 0, "b": 0}
 	var timeouts := 0
 	var mutual := 0
@@ -213,6 +230,9 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		var shot_dist_sum := 0.0
 		var unseen := 0
 		var bands := [0, 0, 0]
+		var roof := 0
+		var over_ob := 0
+		var ground := 0
 		var hd := {"shots_hd": 0, "hits_hd": 0, "hits_hd_turret": 0, "low_cover_hd": 0, "over_hd": 0}
 		var hd_share := 0.0
 		var beh := {}
@@ -224,6 +244,9 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 			dmg += int(t["damage_dealt"])
 			lowc += int(t["low_cover"])
 			stuck += int(t["stuck"])
+			roof += int(t.get("roof_hits", 0))
+			over_ob += int(t.get("over_obstacle_hits", 0))
+			ground += int(t.get("ground_misses", 0))
 			fsum += float(t["front_impact_deg_sum"])
 			fcnt += int(t["front_hits"])
 			hsum += float(t["hull_front_impact_deg_sum"])
@@ -272,6 +295,8 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		out.append("  hits dealt on hull %.1f %%, turret %.1f %%; mean impact angle on hull front hits: %s (%d hits)" % [
 			100.0 * hull_hits / maxi(hits, 1), 100.0 * turret_hits / maxi(hits, 1),
 			("%.1f deg" % (hsum / hcnt)) if hcnt > 0 else "-", hcnt])
+		out.append("  roof hits %d (%.1f %% of hits), hits after flying over an obstacle %d (%.1f %% of hits), ground misses %d (%.1f %% of shots)" % [
+			roof, 100.0 * roof / maxi(hits, 1), over_ob, 100.0 * over_ob / maxi(hits, 1), ground, 100.0 * ground / maxi(shots, 1)])
 		out.append("  shells passed over a tank: %d (%.1f %% of shots); unsnapped shots (no enemy near the aim point): %d (%.1f %%)" % [
 			over, 100.0 * over / maxi(shots, 1), unsnapped, 100.0 * unsnapped / maxi(shots, 1)])
 		out.append("  mean hit range: %s; mean distance of shots: %s; shots while the target was unseen: %d" % [
@@ -316,12 +341,16 @@ static func _setup(opts: Dictionary, swapped: bool) -> MatchSetup:
 	setup.start = str(opts.get("start", "headon"))
 	var a := str(opts["a"])
 	var b := str(opts["b"])
+	var la: Dictionary = opts.get("loadout_a", {})
+	var lb: Dictionary = opts.get("loadout_b", {})
 	if swapped:
-		setup.add_seat(0, b)
-		setup.add_seat(1, a)
+		setup.add_seat(0, b, lb)
+		setup.add_seat(1, a, la)
+		setup.set_seat_pen_mult(0, float(opts.get("pen_mult_b", 1.0)))
 	else:
-		setup.add_seat(0, a)
-		setup.add_seat(1, b)
+		setup.add_seat(0, a, la)
+		setup.add_seat(1, b, lb)
+		setup.set_seat_pen_mult(1, float(opts.get("pen_mult_b", 1.0)))
 	return setup
 
 
@@ -333,6 +362,7 @@ static func _new_acc() -> Dictionary:
 		"hull_front_impact_deg_sum": 0.0, "hull_front_hits": 0, "over": 0, "unsnapped": 0,
 		"shot_dist_sum": 0.0, "shots_unseen": 0, "shots_near": 0, "shots_band": 0, "shots_far": 0,
 		"shots_hd": 0, "hits_hd": 0, "hits_hd_turret": 0, "low_cover_hd": 0, "over_hd": 0, "hull_down_ticks": 0,
+		"roof_hits": 0, "over_obstacle_hits": 0, "ground_misses": 0,
 		"alive_ticks": 0,
 	}
 
@@ -372,6 +402,10 @@ static func _tally(e: SimEvent, acc: Array[Dictionary], dead: Array[bool], sees:
 					a["hull_front_impact_deg_sum"] = float(a["hull_front_impact_deg_sum"]) + absf(float(d["impact_deg"]))
 					a["hull_front_hits"] = int(a["hull_front_hits"]) + 1
 			a["over"] = int(a["over"]) + int(d.get("over", 0))
+			if str(d["face"]) == "roof":
+				a["roof_hits"] = int(a["roof_hits"]) + 1
+			if bool(d.get("over_obstacle", false)):
+				a["over_obstacle_hits"] = int(a["over_obstacle_hits"]) + 1
 			if bool(d.get("hull_down", false)):
 				a["hits_hd"] = int(a["hits_hd"]) + 1
 				a["over_hd"] = int(a["over_hd"]) + int(d.get("over", 0))
@@ -383,6 +417,8 @@ static func _tally(e: SimEvent, acc: Array[Dictionary], dead: Array[bool], sees:
 			var hd := bool(d.get("hull_down", false))
 			if hd:
 				a["over_hd"] = int(a["over_hd"]) + int(d.get("over", 0))
+			if str(d["reason"]) == "ground":
+				a["ground_misses"] = int(a["ground_misses"]) + 1
 			if str(d["reason"]) == "low_cover":
 				a["low_cover"] = int(a["low_cover"]) + 1
 				if hd:

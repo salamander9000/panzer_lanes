@@ -10,7 +10,8 @@ var obstacles: Array[ObstacleDef] = []
 var starts: Dictionary = {}
 
 
-static func from_dict(map_id: String, d: Dictionary) -> MapDef:
+## [param rules] gives the default heights of obstacles without `height_m`.
+static func from_dict(map_id: String, d: Dictionary, rules: SimRules) -> MapDef:
 	var m := MapDef.new()
 	m.id = map_id
 	var lo: Array = d["bounds"]["min"]
@@ -21,6 +22,8 @@ static func from_dict(map_id: String, d: Dictionary) -> MapDef:
 		var ob := ObstacleDef.new()
 		ob.id = o["id"]
 		ob.high = o["height"] == "high"
+		ob.height_m = float(o["height_m"]) if o.has("height_m") \
+				else (rules.obstacle_height_high_m if ob.high else rules.obstacle_height_low_m)
 		if o["kind"] == "box":
 			var c: Array = o["center"]
 			var size: Array = o["size"]

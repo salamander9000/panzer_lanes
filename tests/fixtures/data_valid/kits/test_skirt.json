@@ -2,9 +2,14 @@
   "id": "test_skirt",
   "name": "Test side skirts",
   "slot": "side",
-  "armour_add": {"hull": {"side": 5}, "turret": {"side": 5}},
+  "armour_add": {
+    "side": 5
+  },
   "speed_mult": 0.97,
-  "model_parts": ["skirt_l", "skirt_r"],
+  "model_parts": [
+    "skirt_l",
+    "skirt_r"
+  ],
   "source": "estimated",
   "note": "Test fixture, not game data."
 }

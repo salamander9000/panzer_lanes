@@ -7,7 +7,7 @@ var map_id: String = ""
 ## Start scenario name of the map (`headon`, `flank`, ...), or `random` to let the match rng pick one of the map's
 ## scenarios (sorted names).
 var start: String = "random"
-## Seats in order: `{"team": int, "tank_id": String}`.
+## Seats in order: `{"team": int, "tank_id": String, "loadout": Dictionary, "pen_mult": float}`.
 var seats: Array[Dictionary] = []
 ## Per-match override of reverse steering for every seat: -1 = use the data (`reverse_steer_inverted` of the tank, else
 ## `reverse_steer_inverted_default`), 0 = never inverted, 1 = always inverted. Part of the setup, so the same setup
@@ -15,6 +15,14 @@ var seats: Array[Dictionary] = []
 var reverse_steer_inverted_override: int = -1
 
 
-## Adds a seat; its tank id in the match is the number of seats added before it.
-func add_seat(team: int, tank_id: String) -> void:
-	seats.append({"team": team, "tank_id": tank_id})
+## Adds a seat; its tank id in the match is the number of seats added before it. [param loadout] = `{gun?, kit?, engine?}`
+## ids from the tank's `upgrades` (ADR 0019); no `gun` = the stock gun, no kit / engine = none. An invalid loadout makes
+## [method Match.check_setup] report an error and the match is not built (the shop rules `requires` and price are not
+## checked here). The loadout is part of the setup, so the same setup gives the same match.
+func add_seat(team: int, tank_id: String, loadout: Dictionary = {}) -> void:
+	seats.append({"team": team, "tank_id": tank_id, "loadout": loadout.duplicate(), "pen_mult": 1.0})
+
+
+## Scales the penetration of seat [param index]'s gun by [param mult] (a balance-batch knob, `--pen-mult-b`; 1 = data).
+func set_seat_pen_mult(index: int, mult: float) -> void:
+	seats[index]["pen_mult"] = mult

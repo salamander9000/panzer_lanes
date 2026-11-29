@@ -1,6 +1,7 @@
 extends GutTest
-## ADR 0015 "The hull is the main target": aimed height and the intended target, vertical spread, hit height -> part
-## (hull / turret / over), casemates, tick-phase independence, determinism.
+## ADR 0015 "The hull is the main target" under the ballistic shells of ADR 0020: aimed height and the intended target,
+## the elevation error (the old vertical spread), the part a flat shell at a given height hits (hull / turret / over:
+## manual shells with no gravity), casemates, tick-phase independence, determinism.
 ## Test tanks (sim_test_util): hull 6 x 3 x 1.5 m high, turret 2 x 2 from 1.5 to 2.2 m (pivot +0.5), casemate `t_case`
 ## hull 1.5 m. Rules fixture: aim_hull_frac 0.5 (hull centre 0.75 m), turret centre 1.85 m, snap 6 m, default aim
 ## height 1.2 m, vertical dispersion mult 0.5, low_cover_m 12. Shells: 300 m/s = 10 m per tick.
@@ -44,16 +45,11 @@ func _shot(events: Array[SimEvent]) -> SimEvent:
 	return SimTestUtil.of_type(events, &"shot_fired")[0]
 
 
+## A flat shell (no gravity, no climb) of tank 0 at [param height] flying along [param heading_deg].
 func _manual_shell(m: Match, pos: Vector2, height: float, heading_deg: float = 0.0) -> ShellState:
-	var s := ShellState.new()
+	var s := ShellState.make(0, pos, height, SimMath.dir(deg_to_rad(heading_deg)), m.defs[0].gun.shell_speed_mps)
 	s.id = m.state.next_shell_id
 	m.state.next_shell_id += 1
-	s.owner = 0
-	s.pos = pos
-	s.prev_pos = pos
-	s.dir = SimMath.dir(deg_to_rad(heading_deg))
-	s.speed = m.defs[0].gun.shell_speed_mps
-	s.hit_height = height
 	m.state.shells.append(s)
 	return s
 
@@ -171,8 +167,9 @@ func test_vertical_error_grows_with_distance() -> void:
 	var s_far := _spread(far, Vector2(0, 0), 200)
 	assert_gt(s_near, 0.1, "there is a vertical error")
 	assert_gt(s_far, 2.0 * s_near, "three times the distance, about three times the error")
-	# never beyond distance x tan(base cone x mult) = 36.5 m x tan(1 deg) at 40 m (muzzle is 3.5 m ahead of the pivot)
-	assert_lte(s_near, 36.5 * tan(deg_to_rad(1.0)) + 1e-6)
+	# about distance x tan(base cone x mult) = 36.5 m x tan(1 deg) at most at 40 m (muzzle is 3.5 m ahead of the pivot); the
+	# elevation error acts through the arc, so allow a few percent
+	assert_lte(s_near, 36.5 * tan(deg_to_rad(1.0)) * 1.05)
 
 
 func test_vertical_error_grows_with_dispersion_state() -> void:
@@ -203,7 +200,7 @@ func test_vertical_error_goes_up_and_down() -> void:
 func test_vertical_mult_zero_means_a_flat_shot() -> void:
 	var m := _scene({"gun_mut": func(g: Dictionary) -> void: g["dispersion"]["base_deg"] = 2.0,
 		"sim_mut": func(d: Dictionary) -> void: d["shells"]["vertical_dispersion_mult"] = 0.0})
-	assert_eq(_spread(m, Vector2.ZERO, 50), 0.0)
+	assert_almost_eq(_spread(m, Vector2.ZERO, 50), 0.0, 1e-9)
 
 
 func test_turret_share_from_the_cone() -> void:
@@ -224,15 +221,19 @@ func test_turret_share_from_the_cone() -> void:
 
 # --- hit height -> part ----------------------------------------------------------------------------------------
 
-func test_part_at_boundaries() -> void:
-	var def := SimTestUtil.new_match().defs[1]
-	assert_eq(Shells.part_at(def, HULL_H, true), "hull", "exactly at the hull height")
-	assert_eq(Shells.part_at(def, HULL_H, false), "hull")
-	assert_eq(Shells.part_at(def, HULL_H + 0.001, true), "turret", "above the hull, line crosses the turret")
-	assert_eq(Shells.part_at(def, TURRET_TOP, true), "turret", "exactly at the turret top")
-	assert_eq(Shells.part_at(def, TURRET_TOP + 0.001, true), "over", "above the turret top")
-	assert_eq(Shells.part_at(def, HULL_H + 0.5, false), "over", "above the hull, missing the turret box")
-	assert_eq(Shells.part_at(def, -1.0, false), "hull", "into the ground is still the hull")
+func test_tank_hit_box_borders() -> void:
+	var m := _scene()
+	var tank := m.state.tanks[1]
+	var z0 := 30.0
+	var cases := [[1.0, "hull"], [HULL_H, "hull"], [HULL_H + 0.001, "turret"], [TURRET_TOP, "turret"], [TURRET_TOP + 0.001, ""]]
+	for c: Array in cases:
+		var hit := Shells.tank_hit(tank, Vector3(0, c[0], z0), Vector3(0, c[0], -z0))
+		if c[1] == "":
+			assert_true(hit.is_empty(), "above the turret top (%.3f): passes over" % c[0])
+		else:
+			assert_eq(hit["part"], c[1], "height %.3f" % c[0])
+	assert_true(Shells.tank_hit(tank, Vector3(1.2, 1.8, z0), Vector3(1.2, 1.8, -z0)).is_empty(), "over the hull beside the turret")
+	assert_eq(Shells.tank_hit(tank, Vector3(1.2, 1.0, z0), Vector3(1.2, 1.0, -z0))["part"], "hull")
 
 
 func test_shell_exactly_at_hull_height_is_a_hull_hit_through_the_turret_line() -> void:
@@ -316,14 +317,14 @@ func test_a_pass_over_is_counted_once_however_many_ticks_it_spends_in_the_hull()
 
 
 func test_low_wall_is_ignored_by_a_shell_above_the_hull() -> void:
-	# ADR 0014: low obstacles never block a turret hit; a shell passing over the hull stays unaffected as well
+	# ADR 0020: a low obstacle is 1.0 m high: a shell above it flies on, one below it is stopped
 	var m := _scene(_box("hedge", "low", Vector2(0, 10)))
 	_manual_shell(m, Vector2(0, 30), 1.8)
 	var events := _run(m)
 	assert_eq(_hits(events)[0].data["part"], "turret")
 	assert_eq(SimTestUtil.of_type(events, &"shell_expired").size(), 0)
 	var m2 := _scene(_box("hedge", "low", Vector2(0, 10)))
-	_manual_shell(m2, Vector2(1.2, 30), 1.0)   # a hull-height shell beside the turret: covered
+	_manual_shell(m2, Vector2(1.2, 30), 0.9)   # a low shell beside the turret: stopped by the 1.0 m wall
 	assert_eq(SimTestUtil.of_type(_run(m2), &"shell_expired")[0].data["reason"], "low_cover")
 
 
@@ -335,7 +336,7 @@ func test_hull_down_target_hit_at_the_turret_when_the_shooter_aims_at_it() -> vo
 	var hits := _hits(events)
 	assert_eq(hits.size(), 1)
 	assert_eq(hits[0].data["part"], "turret")
-	assert_almost_eq(float(hits[0].data["hit_height"]), 1.85, 1e-6)
+	assert_almost_eq(float(hits[0].data["hit_height"]), 1.85, 0.05, "the arc passes through the aimed turret centre")
 	# the same shot from a tank not behind a wall: a hull hit
 	var open := _scene()
 	var e2 := _fire(open, Vector2.ZERO)
@@ -407,13 +408,14 @@ func test_events_carry_the_hit_height_and_keep_their_old_fields() -> void:
 	var events := _fire(m, Vector2.ZERO)
 	events.append_array(_run(m, 20))
 	var shot := _shot(events)
-	for key: String in ["tank", "shell", "pos", "dir", "ammo", "hit_height", "aim_target", "aim_height", "hull_down"]:
+	for key: String in ["tank", "shell", "pos", "dir", "ammo", "hit_height", "aim_target", "aim_height", "hull_down",
+			"elevation_deg", "reachable", "clamped"]:
 		assert_true(shot.data.has(key), "shot_fired.%s" % key)
 	var hit := _hits(events)[0]
 	for key: String in ["shell", "owner", "target", "part", "face", "impact_deg", "theta_deg", "effective_mm", "pen",
-			"distance", "r", "result", "damage", "hp", "point", "hit_height", "over"]:
+			"distance", "r", "result", "damage", "hp", "point", "hit_height", "over", "over_obstacle"]:
 		assert_true(hit.data.has(key), "shell_hit.%s" % key)
-	assert_almost_eq(float(hit.data["hit_height"]), float(shot.data["hit_height"]), 1e-9)
+	assert_almost_eq(float(hit.data["hit_height"]), float(shot.data["hit_height"]), 0.2, "the shot is aimed at the hull centre; it meets the front face a little before, the arc is still coming down")
 
 
 func test_hit_height_is_part_of_the_state_hash() -> void:

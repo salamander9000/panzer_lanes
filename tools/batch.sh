@@ -2,6 +2,9 @@
 # Headless AI-vs-AI batches (design/specs/ai_and_balance.md#batch-tool). `duel` works (roadmap 1.7), `match` is Phase 2.
 #   tools/batch.sh duel --a pz4h --b m4_75 [--runs 200] [--seed 1] [--start headon|flank|random] [--level normal]
 #        [--level-a L] [--level-b L] [--max-s 180] [--swap on|off] [--out file.jsonl] [--print-lines]
+#        [--loadout-a gun=ID,kit=ID,engine=ID] [--loadout-b ...]   (any subset; none = stock gun, no kit / engine; ADR 0019)
+#        [--pen-mult-b F]      scale tank b's gun penetration (e.g. 0.98 / 1 / 1.02, the B027 cliff test)
+#        [--pen-spread F] [--damage-spread F]   override rules/armour.json pen_spread_frac / damage_spread_frac (0..1)
 #     Run i uses seed S+i; with --swap on (default) odd runs seat tank b in seat 0 (the map is not symmetric).
 #     JSON lines go to out/batch/<timestamp>_duel_<a>_<b>.jsonl (or --out); the summary table goes to stdout.
 #   tools/batch.sh match [--runs 20] [--seed 1] [--roster mirror|sides] [--bots 3v3]

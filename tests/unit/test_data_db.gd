@@ -125,7 +125,7 @@ func test_accessors_return_the_data() -> void:
 	assert_eq(db.rules("armour")["ricochet_deg"], 70.0)
 	assert_true(db.has_tank("test_pz") and db.has_gun("test_gun_b") and db.has_map("test_arena"))
 	assert_true(db.has_rules("sim"))
-	assert_eq(db.kit("test_skirt")["armour_add"]["hull"]["side"], 5.0)
+	assert_eq(db.kit("test_skirt")["armour_add"]["side"], 5.0)
 	assert_eq(db.engine("test_engine_b")["turn_mult"], 1.1)
 	assert_eq(db.gun("test_gun_heat")["ammo"]["heat"]["pen_mm_flat"], 110.0)
 	assert_eq(db.tank("test_pz")["upgrades"]["guns"][0]["gun"], "test_gun_a")
@@ -153,12 +153,12 @@ func test_dictionaries_are_read_only_recursively() -> void:
 	db.load_dir(FIXTURE)
 	var tank := db.tank("test_pz")
 	assert_true(tank.is_read_only())
-	assert_true(tank["armour"]["hull"]["front"].is_read_only(), "nested dictionary")
+	assert_true(tank["armour"]["front"].is_read_only(), "nested dictionary")
 	assert_true(db.map("test_arena")["obstacles"].is_read_only(), "nested array")
 	assert_true(db.map("test_arena")["obstacles"][0].is_read_only(), "dictionary inside an array")
 	assert_true(db.rules("sim").is_read_only())
 	assert_true(db.tank("test_pz")["upgrades"]["guns"][0].is_read_only(), "upgrade entries")
-	assert_true(db.kit("test_skirt")["armour_add"]["hull"].is_read_only())
+	assert_true(db.kit("test_skirt")["armour_add"].is_read_only())
 	assert_true(db.roster("germany")["tiers"][2]["roles"]["medium"].is_read_only())
 
 
@@ -269,8 +269,8 @@ func test_missing_required_key() -> void:
 func test_missing_nested_required_key_has_full_path() -> void:
 	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["mobility"].erase("turn_dps_moving"))
 	_assert_error(errors, [PZ + ": mobility.turn_dps_moving: missing required key"])
-	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["armour"]["hull"]["front"].erase("slope_deg"))
-	_assert_error(errors, [PZ + ": armour.hull.front.slope_deg: missing required key"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["armour"]["front"].erase("slope_deg"))
+	_assert_error(errors, [PZ + ": armour.front.slope_deg: missing required key"])
 
 
 func test_wrong_type_and_range() -> void:
@@ -352,7 +352,7 @@ func test_turret_box_offset_is_optional_and_may_be_negative() -> void:
 
 
 func test_zero_roof_armour_is_fine() -> void:
-	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["armour"]["turret"]["roof_mm"] = 0)
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["armour"]["roof_mm"] = 0)
 	assert_eq(errors, PackedStringArray(), "open-topped vehicles")
 
 
@@ -567,6 +567,7 @@ func _fixture_duel() -> Dictionary:
 	d["default_player_tank"] = "test_pz"
 	d["default_target_tank"] = "test_sherman"
 	d["default_start"] = "headon"
+	d["default_loadouts"] = {"test_pz": {"gun": "test_gun_b", "kit": "test_skirt"}}
 	return d
 
 
@@ -706,9 +707,9 @@ func test_requires_cycles_are_errors() -> void:
 	_assert_error(errors, ["upgrades.engines[1].requires", "requires loop: test_engine_b -> test_engine_b"])
 
 
-func test_tank_gun_must_be_one_of_the_upgrade_guns() -> void:
+func test_tank_gun_must_be_the_stock_gun_of_its_upgrades() -> void:
 	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["gun"] = "test_gun_heat")
-	assert_eq(errors, PackedStringArray(), "any listed gun is fine, not only the stock one")
+	_assert_error(errors, [PZ + ": gun: 'test_gun_heat' must be the stock gun of upgrades.guns ('test_gun_a')"])
 	errors = _load_mutated(PZ, func(d: Dictionary) -> void:
 		d["upgrades"]["guns"].remove_at(2)
 		d["gun"] = "test_gun_heat")
@@ -833,32 +834,32 @@ func test_kit_slot_is_front_or_side() -> void:
 
 
 func test_kit_armour_add_keys() -> void:
-	var errors := _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"]["hull"]["top"] = 5)
-	_assert_error(errors, [KIT_SKIRT + ": armour_add.hull.top: unknown face"])
-	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"]["gun"] = {"front": 5})
-	_assert_error(errors, [KIT_SKIRT + ": armour_add.gun: unknown block"])
-	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"]["hull"]["side"] = -1)
-	_assert_error(errors, [KIT_SKIRT + ": armour_add.hull.side: must be >= 0"])
-	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"]["hull"]["rear"] = "lots")
-	_assert_error(errors, [KIT_SKIRT + ": armour_add.hull.rear: expected a number"])
+	var errors := _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"]["top"] = 5)
+	_assert_error(errors, [KIT_SKIRT + ": armour_add.top: unknown face"])
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"]["side"] = -1)
+	_assert_error(errors, [KIT_SKIRT + ": armour_add.side: must be >= 0"])
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"]["rear"] = "lots")
+	_assert_error(errors, [KIT_SKIRT + ": armour_add.rear: expected a number"])
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {"hull": {"side": 5}})
+	_assert_error(errors, [KIT_SKIRT + ": armour_add.hull: old per-part form"])
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"]["roof"] = 3)
+	assert_eq(errors, PackedStringArray(), "a roof add is fine")
 
 
 func test_kit_must_add_something() -> void:
-	var errors := _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {"hull": {"side": 0}, "turret": {"side": 0}})
+	var errors := _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {"side": 0, "rear": 0})
 	_assert_error(errors, [KIT_SKIRT + ": armour_add: must add armour to at least one face"])
 	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {})
 	_assert_error(errors, [KIT_SKIRT + ": armour_add: must add armour to at least one face"])
 
 
 func test_kit_slot_must_match_the_faces_it_adds_to() -> void:
-	var errors := _load_mutated(KIT_PLATE, func(d: Dictionary) -> void: d["armour_add"] = {"hull": {"side": 10}})
-	_assert_error(errors, [KIT_PLATE + ": armour_add: a front kit must add armour to a front face"])
-	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {"turret": {"front": 10}})
-	_assert_error(errors, [KIT_SKIRT + ": armour_add: a side kit must add armour to a side face"])
-	errors = _load_mutated(KIT_PLATE, func(d: Dictionary) -> void: d["armour_add"] = {"turret": {"front": 10}})
-	assert_eq(errors, PackedStringArray(), "the front add may sit on the turret")
-	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {"hull": {"side": 0, "rear": 5}, "turret": {"side": 3}})
-	assert_eq(errors, PackedStringArray(), "one side face > 0 is enough")
+	var errors := _load_mutated(KIT_PLATE, func(d: Dictionary) -> void: d["armour_add"] = {"side": 10})
+	_assert_error(errors, [KIT_PLATE + ": armour_add: a front kit must add armour to the front face"])
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {"front": 10})
+	_assert_error(errors, [KIT_SKIRT + ": armour_add: a side kit must add armour to the side face"])
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {"side": 3, "rear": 5})
+	assert_eq(errors, PackedStringArray(), "the side face > 0 is enough")
 
 
 func test_kit_multipliers_and_parts() -> void:
@@ -1195,3 +1196,85 @@ func test_ai_hull_down_keys_are_checked() -> void:
 	_assert_error(errors, ["ai/difficulty.json: levels.hard.hull_down_engage_mult: missing required key"])
 	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["levels"]["easy"]["hull_down_engage_mult"] = 0)
 	_assert_error(errors, ["ai/difficulty.json: levels.easy.hull_down_engage_mult: must be > 0"])
+
+
+# --- ballistics, one armour set, loadouts (ADR 0020, 0023, 0019) ------------------------------------------------------
+
+func test_old_per_part_armour_is_rejected_with_a_clear_message() -> void:
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void:
+		var front: Dictionary = d["armour"]["front"].duplicate()
+		d["armour"] = {"hull": {"front": front}, "turret": {"front": front}})
+	_assert_error(errors, [PZ + ": armour.hull: old per-part armour form", "ADR 0023"])
+	_assert_error(errors, [PZ + ": armour.turret: old per-part armour form"])
+
+
+func test_armour_roof_is_required_and_faces_are_checked() -> void:
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["armour"].erase("roof_mm"))
+	_assert_error(errors, [PZ + ": armour.roof_mm: missing required key"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["armour"]["rear"]["mm"] = 0)
+	_assert_error(errors, [PZ + ": armour.rear.mm: must be > 0"])
+
+
+func test_sim_ballistics_block_is_checked() -> void:
+	var errors := _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d.erase("ballistics"))
+	_assert_error(errors, ["rules/sim.json: ballistics: missing required key"])
+	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["ballistics"]["gravity_mps2"] = 0)
+	_assert_error(errors, ["rules/sim.json: ballistics.gravity_mps2: must be > 0"])
+	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["ballistics"]["obstacle_height_default_m"].erase("high"))
+	_assert_error(errors, ["ballistics.obstacle_height_default_m.high: missing required key"])
+
+
+func test_armour_rules_new_keys() -> void:
+	var errors := _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d.erase("heat_ricochet_deg"))
+	_assert_error(errors, ["rules/armour.json: heat_ricochet_deg: missing required key"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["face_damage_mult"].erase("roof"))
+	_assert_error(errors, ["rules/armour.json: face_damage_mult.roof: missing required key"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["face_damage_mult"]["front"] = 0)
+	_assert_error(errors, ["face_damage_mult.front: must be > 0"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d.erase("face_damage_mult"))
+	_assert_error(errors, ["rules/armour.json: face_damage_mult: missing required key"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["pen_spread_frac"] = 1.5)
+	_assert_error(errors, ["rules/armour.json: pen_spread_frac: must be between 0 and 1"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void:
+		d["pen_spread_frac"] = 0.1
+		d["damage_spread_frac"] = 0.2)
+	assert_eq(errors, PackedStringArray(), "the spread knobs are optional and fractions")
+
+
+func test_gun_gravity_mult_and_shape_override() -> void:
+	var errors := _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["gravity_mult"] = 3.5)
+	assert_eq(errors, PackedStringArray())
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["gravity_mult"] = 0)
+	_assert_error(errors, [GUN_HEAT + ": gravity_mult: must be > 0"])
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void:
+		d["shape_override"] = {"turret": {"length_m": 3.0, "box_offset_m": -0.4}})
+	assert_eq(errors, PackedStringArray(), "ADR 0024: a gun may override turret box keys")
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["shape_override"] = {"turret": {"length_m": -1}})
+	_assert_error(errors, [GUN_HEAT + ": shape_override.turret.length_m: must be > 0"])
+	errors = _load_mutated(KIT_PLATE, func(d: Dictionary) -> void: d["shape_override"] = {"hull": {"height_m": 1.9}})
+	assert_eq(errors, PackedStringArray(), "a kit may override hull box keys")
+
+
+func test_obstacle_height_m_is_optional_and_positive() -> void:
+	var errors := _load_mutated(MAP, func(d: Dictionary) -> void: d["obstacles"][0]["height_m"] = 3.5)
+	assert_eq(errors, PackedStringArray())
+	errors = _load_mutated(MAP, func(d: Dictionary) -> void: d["obstacles"][0]["height_m"] = 0)
+	_assert_error(errors, [MAP + ": obstacles[0].height_m: must be > 0"])
+
+
+func test_duel_default_loadouts_are_checked_against_the_tank_upgrades() -> void:
+	var d := _fixture_duel()
+	assert_eq(_load_with_view("duel", d), PackedStringArray(), "gun and kit of test_pz")
+	d["default_loadouts"] = {"ghost": {"gun": "test_gun_a"}}
+	_assert_error(_load_with_view("duel", d), ["default_loadouts.ghost", "unknown tank id"])
+	d = _fixture_duel()
+	d["default_loadouts"] = {"test_pz": {"gun": "g_nonexistent"}}
+	_assert_error(_load_with_view("duel", d), ["default_loadouts.test_pz", "gun 'g_nonexistent' is not in the upgrades"])
+	d["default_loadouts"] = {"test_pz": {"engine": "test_engine_b", "wheels": "x"}}
+	_assert_error(_load_with_view("duel", d), ["unknown loadout key 'wheels'"])
+	d["default_loadouts"] = {"test_sherman": {"gun": "test_gun_b"}}
+	assert_eq(_load_with_view("duel", d), PackedStringArray(), "a tank without upgrades: its own gun")
+	d["default_loadouts"] = {"test_sherman": {"gun": "test_gun_a"}}
+	_assert_error(_load_with_view("duel", d), ["default_loadouts.test_sherman", "gun 'test_gun_a'"])
+	d.erase("default_loadouts")
+	assert_eq(_load_with_view("duel", d), PackedStringArray(), "optional")

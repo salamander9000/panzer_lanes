@@ -93,7 +93,8 @@ func _ready() -> void:
 	_start_name = duel_cfg["default_start"]
 	_opponent = String(duel_cfg["default_opponent"])
 	var autostart := _parse_args()
-	var map_def := MapDef.from_dict(duel_cfg["default_map"], _db.map(duel_cfg["default_map"]))
+	var map_def := MapDef.from_dict(duel_cfg["default_map"], _db.map(duel_cfg["default_map"]),
+			SimRules.from_dicts(_db.rules("sim"), _db.rules("armour")))
 	_start_panel.setup(_db, map_def.start_names(), _player_tank, _target_tank, _start_name, _opponent, _cfg["hud"]["menu"])
 	_start_panel.start_requested.connect(_on_start_requested)
 	_ui.add_child(_start_panel)
@@ -174,8 +175,9 @@ func _start_match() -> void:
 	var setup := MatchSetup.new()
 	setup.map_id = duel_cfg["default_map"]
 	setup.start = _start_name
-	setup.add_seat(int(duel_cfg["player_team"]), _player_tank)
-	setup.add_seat(int(duel_cfg["target_team"]), _target_tank)
+	var loadouts: Dictionary = duel_cfg.get("default_loadouts", {})
+	setup.add_seat(int(duel_cfg["player_team"]), _player_tank, loadouts.get(_player_tank, {}))
+	setup.add_seat(int(duel_cfg["target_team"]), _target_tank, loadouts.get(_target_tank, {}))
 	setup.reverse_steer_inverted_override = _reverse_override
 	var seed_value := _seed_arg if _seed_arg >= 0 else int(Time.get_ticks_usec() & 0x7fffffff)
 	_match = Match.new(_db, setup, seed_value)

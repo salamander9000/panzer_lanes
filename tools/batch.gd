@@ -5,6 +5,7 @@ extends SceneTree
 const USAGE := """usage:
   tools/batch.sh duel --a <tank> --b <tank> [--runs N=200] [--seed N=1] [--start headon|flank|random=headon]
         [--level easy|normal|hard=normal] [--level-a L] [--level-b L] [--max-s N=180] [--swap on|off=on]
+        [--loadout-a gun=ID,kit=ID,engine=ID] [--loadout-b ...] [--pen-mult-b F] [--pen-spread F] [--damage-spread F]
         [--out path] [--print-lines]
   tools/batch.sh match [--runs N] [--seed N] [--roster mirror|sides] [--bots 3v3]"""
 
@@ -15,6 +16,8 @@ const OPTIONS := {
 		"start": ["headon", "flank", "random"], "level": ["easy", "normal", "hard"],
 		"level-a": ["easy", "normal", "hard"], "level-b": ["easy", "normal", "hard"],
 		"max-s": "pos", "swap": ["on", "off"], "out": "path", "print-lines": "flag",
+		"loadout-a": "loadout", "loadout-b": "loadout", "pen-mult-b": "posfloat", "pen-spread": "frac",
+		"damage-spread": "frac",
 	},
 	"match": {
 		"runs": "int", "seed": "int", "roster": ["mirror", "sides"], "bots": "bots",
@@ -44,7 +47,13 @@ func _duel(o: Dictionary) -> int:
 		"a": o["a"], "b": o["b"], "seed": int(o.get("seed", "1")), "start": o.get("start", "headon"),
 		"level_a": o.get("level-a", o.get("level", "normal")), "level_b": o.get("level-b", o.get("level", "normal")),
 		"max_s": int(o.get("max-s", "180")), "swap": o.get("swap", "on") == "on",
+		"loadout_a": parse_loadout(str(o.get("loadout-a", ""))), "loadout_b": parse_loadout(str(o.get("loadout-b", ""))),
+		"pen_mult_b": float(o.get("pen-mult-b", "1")),
 	}
+	if o.has("pen-spread"):
+		opts["pen_spread"] = float(o["pen-spread"])
+	if o.has("damage-spread"):
+		opts["damage_spread"] = float(o["damage-spread"])
 	var runs := int(o.get("runs", "200"))
 	if runs < 1:
 		printerr("batch: --runs must be at least 1")
@@ -129,6 +138,16 @@ func _parse(args: PackedStringArray) -> Dictionary:
 		elif spec == "pos":
 			if not value.is_valid_int() or value.to_int() < 1:
 				return {"error": "%s must be a whole number >= 1, got '%s'" % [arg, value]}
+		elif spec == "posfloat":
+			if not value.is_valid_float() or value.to_float() <= 0.0:
+				return {"error": "%s must be a number above 0, got '%s'" % [arg, value]}
+		elif spec == "frac":
+			if not value.is_valid_float() or value.to_float() < 0.0 or value.to_float() > 1.0:
+				return {"error": "%s must be a number from 0 to 1, got '%s'" % [arg, value]}
+		elif spec == "loadout":
+			var bad := _loadout_error(value)
+			if bad != "":
+				return {"error": "%s: %s" % [arg, bad]}
 		elif spec == "path":
 			if value.is_empty() or value.begins_with("--"):
 				return {"error": "%s needs a file path, got '%s'" % [arg, value]}
@@ -149,7 +168,37 @@ func _parse(args: PackedStringArray) -> Dictionary:
 	return {"mode": mode, "opts": opts}
 
 
-func _is_id(s: String) -> bool:
+## `gun=a,kit=b,engine=c` -> `{gun, kit, engine}` (only the keys given); "" -> {}. Use [method _loadout_error] first.
+static func parse_loadout(text: String) -> Dictionary:
+	var out := {}
+	if text.is_empty():
+		return out
+	for part in text.split(","):
+		var kv := part.split("=")
+		if kv.size() == 2:
+			out[kv[0]] = kv[1]
+	return out
+
+
+## "" when [param text] looks like `gun=id,kit=id,engine=id` (any subset), else what is wrong. Whether the ids exist and
+## belong to the tank is checked against the data by [method DuelBatch.check].
+static func _loadout_error(text: String) -> String:
+	if text.is_empty():
+		return "empty loadout"
+	var seen := {}
+	for part in text.split(","):
+		var kv := part.split("=")
+		if kv.size() != 2 or kv[1].is_empty():
+			return "expected key=id pairs like gun=kwk40_l48,kit=pz4_schuerzen, got '%s'" % part
+		if not ["gun", "kit", "engine"].has(kv[0]):
+			return "unknown key '%s' (gun, kit, engine)" % kv[0]
+		if seen.has(kv[0]):
+			return "'%s' given twice" % kv[0]
+		seen[kv[0]] = true
+	return ""
+
+
+static func _is_id(s: String) -> bool:
 	if s.is_empty():
 		return false
 	for c in s:

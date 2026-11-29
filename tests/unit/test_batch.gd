@@ -170,3 +170,73 @@ func test_hull_down_tally_counts_flagged_shots_hits_and_expiries() -> void:
 	assert_eq(acc[0]["low_cover_hd"], 1)
 	assert_eq(acc[0]["over_hd"], 1)
 	assert_eq(acc[1]["shots_hd"], 0)
+
+
+# --- loadouts, pen multiplier, spread knobs, ADR 0020 metrics ----------------------------------------------------------
+
+func test_loadouts_are_applied_checked_and_recorded() -> void:
+	var o := _opts({"a": "pz4g", "loadout_a": {"gun": "kwk40_l48"}})
+	assert_eq(DuelBatch.check(_db, o), PackedStringArray())
+	var r := DuelBatch.run_one(_db, o, 0)
+	assert_eq(r["loadout_a"]["gun"], "kwk40_l48")
+	assert_eq(r["loadout_b"]["gun"], "m3_75", "no loadout: the stock gun, written out")
+	var stock := DuelBatch.run_one(_db, _opts({"a": "pz4g"}), 0)
+	assert_eq(stock["loadout_a"]["gun"], "kwk37_l24", "B044: pz4g without a loadout has the L/24")
+	var swapped := DuelBatch.run_one(_db, o, 1)
+	assert_eq(swapped["loadout_a"]["gun"], "kwk40_l48", "tank a keeps its loadout when seated second")
+	assert_ne(DuelBatch.line(r), DuelBatch.line(stock))
+	var bad := DuelBatch.check(_db, _opts({"a": "pz4g", "loadout_a": {"gun": "m3_75"}}))
+	assert_false(bad.is_empty(), "a gun that is not in the tank's upgrades is a usage error")
+	assert_true(bad[0].contains("m3_75") and bad[0].contains("upgrades.guns"), bad[0])
+
+
+func test_pen_mult_b_and_the_spread_knobs_change_the_runs_and_stay_deterministic() -> void:
+	var base := _lines(_opts(), 2)
+	var weak := _lines(_opts({"pen_mult_b": 0.5}), 2)
+	assert_ne(base, weak, "scaling b's penetration changes the duel")
+	assert_eq(weak, _lines(_opts({"pen_mult_b": 0.5}), 2), "and is deterministic")
+	var spread := _lines(_opts({"pen_spread": 0.2, "damage_spread": 0.2}), 2)
+	assert_ne(base, spread)
+	assert_eq(spread, _lines(_opts({"pen_spread": 0.2, "damage_spread": 0.2}), 2))
+	var zero := DuelBatch.run_one(_db, _opts({"pen_spread": 0.0, "damage_spread": 0.0}), 0)
+	assert_eq(zero["pen_spread"], 0.0, "the override is recorded")
+	zero.erase("pen_spread")
+	zero.erase("damage_spread")
+	assert_eq(DuelBatch.line(zero), base[0], "0 = the rule's own value 0: the same duel")
+	var r := DuelBatch.run_one(_db, _opts({"pen_mult_b": 0.5}), 0)
+	assert_eq(r["pen_mult_b"], 0.5)
+
+
+func test_adr_0020_metrics_are_in_the_lines_and_the_summary() -> void:
+	var r := DuelBatch.run_one(_db, _opts({"a": "pz4g"}), 0)
+	for key: String in ["a", "b"]:
+		for k: String in ["roof_hits", "over_obstacle_hits", "ground_misses"]:
+			assert_true((r[key] as Dictionary).has(k), "%s.%s" % [key, k])
+	var text := "\n".join(DuelBatch.summary([r]))
+	assert_true(text.contains("roof hits"), text)
+	assert_true(text.contains("ground misses"), text)
+	assert_true(text.contains("loadouts:"), text)
+
+
+func test_tally_counts_roof_over_obstacle_and_ground() -> void:
+	var acc: Array[Dictionary] = [DuelBatch._new_acc(), DuelBatch._new_acc()]
+	var dead: Array[bool] = [false, false]
+	var sees: Array[bool] = [true, true]
+	var hit := {"owner": 0, "damage": 10, "distance": 30.0, "result": "pen", "part": "hull", "face": "roof", "impact_deg": 30.0,
+		"over": 0, "over_obstacle": true, "hull_down": false}
+	DuelBatch._tally(SimEvent.new(1, &"shell_hit", hit), acc, dead, sees, 50.0)
+	DuelBatch._tally(SimEvent.new(2, &"shell_expired", {"owner": 0, "reason": "ground", "over": 0, "hull_down": false}), acc, dead, sees, 50.0)
+	assert_eq(acc[0]["roof_hits"], 1)
+	assert_eq(acc[0]["over_obstacle_hits"], 1)
+	assert_eq(acc[0]["ground_misses"], 1)
+	assert_eq(acc[1]["roof_hits"], 0)
+
+
+func test_batch_option_parsing() -> void:
+	var batch: GDScript = load("res://tools/batch.gd")
+	assert_eq(batch.parse_loadout("gun=kwk40_l48,kit=pz4_schuerzen"), {"gun": "kwk40_l48", "kit": "pz4_schuerzen"})
+	assert_eq(batch.parse_loadout(""), {})
+	assert_eq(batch._loadout_error("gun=a,engine=b"), "")
+	assert_ne(batch._loadout_error("gun"), "")
+	assert_ne(batch._loadout_error("turbo=1"), "")
+	assert_ne(batch._loadout_error("gun=a,gun=b"), "")

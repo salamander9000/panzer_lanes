@@ -3,12 +3,7 @@
   "name": "Schürzen side skirts",
   "slot": "side",
   "armour_add": {
-    "hull": {
-      "side": 10
-    },
-    "turret": {
-      "side": 10
-    }
+    "side": 10
   },
   "speed_mult": 0.95,
   "accel_mult": 0.9,
@@ -22,8 +17,7 @@
     "Tank Encyclopedia 'Panzerkampfwagen IV Ausf.H' and 'Ausf.J': six plates per hull side, turret nearly enclosed, 5 mm / 8 mm, introduced against Soviet PTRS-41 / PTRD-41 anti-tank rifles; Thoma wire-mesh skirts 600 kg lighter than the plate type"
   ],
   "estimated": [
-    "armour_add.hull.side",
-    "armour_add.turret.side",
+    "armour_add.side",
     "speed_mult",
     "accel_mult",
     "historical.weight_t"
@@ -38,5 +32,5 @@
     "weight_t": "not found in the sources checked (est. about 0.9-1.2 t for the plate type; the wire-mesh Thoma type was 600 kg lighter)",
     "width_over_tracks_m": 3.33
   },
-  "note": "Game add: +10 mm on the side faces of hull and turret (real 5 / 8 mm; similar faces get one clean value, ADR 0003 amendment). Against AP it is a small buff; the HE / HEAT effect (a skirt that detonates a hollow charge early, which the 105 and later guns will care about) comes with the HEAT-vs-armour rules. Cost 5 % speed, 10 % acceleration (the heaviest kit of the two tanks). Hides the hull vision ports; the model builder needs the 3.33 m width."
+  "note": "Game add: +10 mm on the side faces of hull and turret (real 5 / 8 mm; similar faces get one clean value, ADR 0003 amendment). Against AP it is a small buff; the HE / HEAT effect (a skirt that detonates a hollow charge early, which the 105 and later guns will care about) comes with the HEAT-vs-armour rules. Cost 5 % speed, 10 % acceleration (the heaviest kit of the two tanks). Hides the hull vision ports; the model builder needs the 3.33 m width. ADR 0023: armour_add is one flat value for the whole tank (side 10 mm); the kit used to list hull and turret separately, the hull value was kept."
 }

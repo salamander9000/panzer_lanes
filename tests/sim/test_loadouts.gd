@@ -1,0 +1,319 @@
+extends GutTest
+## Loadouts (ADR 0019) and the composition of a tank from its data, gun, kit and engine ([method TankDef.compose]):
+## default = the stock gun, gun swap (barrel length), kit armour_add and multipliers, engine multipliers, ADR 0024 shape
+## overrides, invalid loadouts rejected by the setup check, the loadout in the state hash.
+## Fixture data (tests/fixtures/data_valid): `test_pz` (stock gun test_gun_a, guns b and heat, kits test_skirt side +5 and
+## test_plate front +20, engines a x1.1 / b x1.2), `test_jagd` (casemate, no upgrades), `test_sherman`.
+
+const FIXTURE := "res://tests/fixtures/data_valid"
+
+var _db: DataDB
+var _rules: SimRules
+var _tmp: Array[String] = []
+
+
+func before_each() -> void:
+	_db = DataDB.new()
+	assert_eq(_db.load_dir(FIXTURE), PackedStringArray())
+	_rules = SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"))
+
+
+func after_each() -> void:
+	for d in _tmp:
+		_remove(d)
+	_tmp.clear()
+
+
+func _remove(dir: String) -> void:
+	if not DirAccess.dir_exists_absolute(dir):
+		return
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + f)
+	for s in DirAccess.get_directories_at(dir):
+		_remove(dir + "/" + s)
+	DirAccess.remove_absolute(dir)
+
+
+func _copy(src: String, dst: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dst)
+	for f in DirAccess.get_files_at(src):
+		DirAccess.copy_absolute(src + "/" + f, dst + "/" + f)
+	for s in DirAccess.get_directories_at(src):
+		_copy(src + "/" + s, dst + "/" + s)
+
+
+## A DataDB of the fixture where `mutate` changed the file `rel` (a dictionary).
+func _db_with(rel: String, mutate: Callable) -> DataDB:
+	var dir := "user://pl_loadout_%d" % _tmp.size()
+	_remove(dir)
+	_copy(FIXTURE, dir)
+	_tmp.append(dir)
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "/" + rel))
+	mutate.call(d)
+	var f := FileAccess.open(dir + "/" + rel, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d, "  ", false))
+	f.close()
+	var db := DataDB.new()
+	assert_eq(db.load_dir(dir), PackedStringArray())
+	return db
+
+
+func _setup(l0: Dictionary, l1: Dictionary = {}) -> MatchSetup:
+	var s := MatchSetup.new()
+	s.map_id = "test_arena"
+	s.start = "headon"
+	s.add_seat(0, "test_pz", l0)
+	s.add_seat(1, "test_sherman", l1)
+	return s
+
+
+# --- defaults and the gun ------------------------------------------------------------------------------------------
+
+func test_no_loadout_is_the_stock_gun_and_nothing_else() -> void:
+	var d := TankDef.compose(_db, "test_pz", {}, _rules)
+	assert_eq(d.gun.id, "test_gun_a", "upgrades.guns stock: true")
+	assert_eq(d.loadout, {"gun": "test_gun_a", "kit": "", "engine": ""})
+	assert_eq(d.plate("front"), Vector2(80.0, deg_to_rad(15.0)))
+	assert_eq(d.plate("side"), Vector2(30.0, 0.0))
+	assert_eq(d.roof_mm, 12.0)
+	assert_eq(d.max_fwd_mps, 9.0)
+	assert_eq(d.accel_mps2, 2.0)
+	assert_almost_eq(d.turn_rad_s, deg_to_rad(35.0), 1e-9)
+	assert_eq(d.barrel_length_m, 3.0, "the tank's own barrel: test_gun_a has no barrel_length_m")
+	var plain := TankDef.compose(_db, "test_jagd", {}, _rules)
+	assert_eq(plain.gun.id, "test_gun_a", "a tank without upgrades: its own gun")
+
+
+func test_the_stock_gun_wins_over_the_tank_gun_key() -> void:
+	# B044: the tank's `gun` is the stock gun; if the data disagreed the stock entry is still what a default seat gets
+	var m := Match.new(_db, _setup({}), 1)
+	assert_eq(m.errors, PackedStringArray())
+	assert_eq(m.defs[0].gun.id, "test_gun_a")
+	assert_eq(m.defs[1].gun.id, "test_gun_b", "test_sherman has no upgrades: its `gun`")
+
+
+func test_gun_swap_changes_gun_and_barrel_length() -> void:
+	var d := TankDef.compose(_db, "test_pz", {"gun": "test_gun_heat"}, _rules)
+	assert_eq(d.gun.id, "test_gun_heat")
+	assert_eq(d.gun.default_ammo, "heat")
+	assert_true(d.gun.arcing)
+	assert_eq(d.barrel_length_m, 1.8, "the gun's barrel_length_m replaces the tank's 3.0")
+	assert_almost_eq(d.gun.min_elevation_rad, deg_to_rad(-5.0), 1e-9)
+	assert_almost_eq(d.gun.max_elevation_rad, deg_to_rad(40.0), 1e-9)
+	var b := TankDef.compose(_db, "test_pz", {"gun": "test_gun_b"}, _rules)
+	assert_eq(b.gun.id, "test_gun_b")
+	assert_eq(b.barrel_length_m, 3.0)
+	assert_almost_eq(b.gun.max_elevation_rad, _rules.default_max_elevation_rad, 1e-12, "no own limits: the rules defaults")
+	assert_almost_eq(rad_to_deg(b.gun.min_elevation_rad), -10.0, 1e-9)
+	# the muzzle of a tank state follows the composed barrel
+	var m := Match.new(_db, _setup({"gun": "test_gun_heat"}), 1)
+	var t := m.state.tanks[0]
+	assert_almost_eq(t.muzzle().distance_to(t.pivot()), 1.8, 1e-5)
+
+
+# --- kit and engine ------------------------------------------------------------------------------------------------
+
+func test_kit_adds_armour_to_the_whole_tank_and_scales_speed() -> void:
+	var plate := TankDef.compose(_db, "test_pz", {"kit": "test_plate"}, _rules)
+	assert_eq(plate.plate("front").x, 100.0, "80 + 20 front")
+	assert_almost_eq(plate.plate("front").y, deg_to_rad(15.0), 1e-6, "the slope stays")
+	assert_eq(plate.plate("side").x, 30.0, "other faces unchanged")
+	assert_almost_eq(plate.max_fwd_mps, 9.0 * 0.95, 1e-9)
+	assert_almost_eq(plate.max_rev_mps, 3.0 * 0.95, 1e-9)
+	assert_almost_eq(plate.accel_mps2, 2.0 * 0.95, 1e-9)
+	assert_almost_eq(plate.turn_rad_s, deg_to_rad(35.0), 1e-9, "a kit does not turn the tank slower")
+	var skirt := TankDef.compose(_db, "test_pz", {"kit": "test_skirt"}, _rules)
+	assert_eq(skirt.plate("side").x, 35.0)
+	assert_eq(skirt.plate("front").x, 80.0)
+	assert_almost_eq(skirt.max_fwd_mps, 9.0 * 0.97, 1e-9)
+	assert_almost_eq(skirt.accel_mps2, 2.0, 1e-9, "test_skirt has no accel_mult: 1")
+	assert_eq(skirt.loadout["kit"], "test_skirt")
+
+
+func test_kit_roof_add_and_the_data_stay_untouched() -> void:
+	var db := _db_with("kits/test_plate.json", func(d: Dictionary) -> void: d["armour_add"]["roof"] = 8)
+	var d := TankDef.compose(db, "test_pz", {"kit": "test_plate"}, _rules)
+	assert_eq(d.roof_mm, 20.0)
+	assert_eq(db.tank("test_pz")["armour"]["roof_mm"], 12.0, "composing never changes the data")
+	assert_eq(TankDef.compose(db, "test_pz", {}, _rules).roof_mm, 12.0)
+
+
+func test_engine_scales_speed_acceleration_and_turning() -> void:
+	var a := TankDef.compose(_db, "test_pz", {"engine": "test_engine_a"}, _rules)
+	assert_almost_eq(a.max_fwd_mps, 9.0 * 1.1, 1e-9)
+	assert_almost_eq(a.max_rev_mps, 3.0 * 1.1, 1e-9)
+	assert_almost_eq(a.accel_mps2, 2.0 * 1.2, 1e-9)
+	assert_almost_eq(a.turn_rad_s, deg_to_rad(35.0), 1e-9, "turn_mult 1.0")
+	var b := TankDef.compose(_db, "test_pz", {"engine": "test_engine_b"}, _rules)
+	assert_almost_eq(b.max_fwd_mps, 9.0 * 1.2, 1e-9)
+	assert_almost_eq(b.turn_rad_s, deg_to_rad(35.0) * 1.1, 1e-9)
+	assert_almost_eq(b.turn_moving_rad_s, deg_to_rad(25.0) * 1.1, 1e-9)
+	assert_almost_eq(b.brake_mps2, 6.0, 1e-9, "braking is not an engine matter")
+
+
+func test_all_three_together_are_deterministic() -> void:
+	var l := {"gun": "test_gun_heat", "kit": "test_plate", "engine": "test_engine_b"}
+	var a := TankDef.compose(_db, "test_pz", l, _rules)
+	var b := TankDef.compose(_db, "test_pz", l, _rules)
+	assert_eq(a.max_fwd_mps, b.max_fwd_mps)
+	assert_almost_eq(a.max_fwd_mps, 9.0 * 0.95 * 1.2, 1e-9, "kit x engine")
+	assert_almost_eq(a.accel_mps2, 2.0 * 0.95 * 1.3, 1e-9)
+	assert_eq(a.plate("front"), b.plate("front"))
+	assert_eq(a.loadout, l.merged({}))
+
+
+# --- ADR 0024: shape overrides ----------------------------------------------------------------------------------------
+
+func test_a_gun_may_override_the_turret_box_and_a_kit_the_hull_box() -> void:
+	var db := _db_with("guns/test_gun_heat.json", func(d: Dictionary) -> void:
+		d["shape_override"] = {"turret": {"length_m": 3.2, "height_m": 1.1, "box_offset_m": -0.4}})
+	var base := TankDef.compose(db, "test_pz", {}, _rules)
+	assert_eq(base.turret_length_m, 2.5, "no override with another gun")
+	var d := TankDef.compose(db, "test_pz", {"gun": "test_gun_heat"}, _rules)
+	assert_eq(d.turret_length_m, 3.2)
+	assert_eq(d.turret_height_m, 1.1)
+	assert_eq(d.turret_box_offset_m, -0.4)
+	assert_eq(d.turret_width_m, 2.2, "keys not overridden keep the tank's value")
+	assert_almost_eq(d.turret_top_m(), 1.5 + 1.1, 1e-9, "the turret box top follows")
+	var db2 := _db_with("kits/test_plate.json", func(k: Dictionary) -> void: k["shape_override"] = {"hull": {"height_m": 1.8, "length_m": 6.4}})
+	var h := TankDef.compose(db2, "test_pz", {"kit": "test_plate"}, _rules)
+	assert_eq(h.hull_height_m, 1.8)
+	assert_eq(h.hull_length_m, 6.4)
+	assert_almost_eq(h.bound_radius_m, maxf(0.5 * Vector2(6.4, 2.9).length(), 0.2 + 0.5 * Vector2(2.5, 2.2).length()), 1e-9, "bound radius recomputed")
+	# the hit boxes follow: a tank built from the override has the taller box
+	var s := _setup({"kit": "test_plate"})
+	var m := Match.new(db2, s, 1)
+	assert_eq(m.defs[0].hull_height_m, 1.8)
+	# both: the kit's applies after the gun's when they name the same key
+	var db3 := _db_with("guns/test_gun_heat.json", func(g: Dictionary) -> void: g["shape_override"] = {"hull": {"height_m": 1.7}})
+	var dir3: String = _tmp[_tmp.size() - 1]
+	var kit: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir3 + "/kits/test_plate.json"))
+	kit["shape_override"] = {"hull": {"height_m": 1.9}}
+	var f := FileAccess.open(dir3 + "/kits/test_plate.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(kit, "  ", false))
+	f.close()
+	var db4 := DataDB.new()
+	assert_eq(db4.load_dir(dir3), PackedStringArray())
+	assert_eq(TankDef.compose(db4, "test_pz", {"gun": "test_gun_heat"}, _rules).hull_height_m, 1.7)
+	assert_eq(TankDef.compose(db4, "test_pz", {"gun": "test_gun_heat", "kit": "test_plate"}, _rules).hull_height_m, 1.9)
+	assert_not_null(db3)
+
+
+func test_a_turret_override_on_a_casemate_is_ignored() -> void:
+	var db := _db_with("guns/test_gun_a.json", func(d: Dictionary) -> void: d["shape_override"] = {"turret": {"length_m": 9.0}})
+	var d := TankDef.compose(db, "test_jagd", {}, _rules)
+	assert_false(d.has_turret)
+	assert_eq(d.turret_length_m, 0.0)
+
+
+# --- invalid loadouts ---------------------------------------------------------------------------------------------------
+
+func test_invalid_loadouts_reject_the_setup_with_a_clear_error() -> void:
+	var cases := [
+		[{"gun": "nope"}, "gun 'nope' is not in its upgrades.guns"],
+		[{"gun": "test_gun_b", "kit": "ghost"}, "kit 'ghost' is not in its upgrades.kits"],
+		[{"engine": "test_engine_x"}, "engine 'test_engine_x' is not in its upgrades.engines"],
+		[{"turbo": "yes"}, "unknown loadout key 'turbo'"],
+		[{"gun": ""}, "loadout gun must be an id string"],
+	]
+	for c: Array in cases:
+		var s := _setup(c[0])
+		var errs := Match.check_setup(_db, s)
+		assert_false(errs.is_empty(), str(c))
+		var found := false
+		for e in errs:
+			found = found or e.contains(c[1])
+		assert_true(found, "%s in %s" % [c[1], errs])
+		var m := Match.new(_db, s, 1)
+		assert_false(m.errors.is_empty(), "no match with a bad loadout")
+		assert_eq(m.state.tanks.size(), 0)
+	# a tank without upgrades takes only its own gun, no kit
+	assert_eq(Match.check_setup(_db, _setup({}, {"gun": "test_gun_b"})), PackedStringArray(), "its own gun is fine")
+	assert_false(Match.check_setup(_db, _setup({}, {"gun": "test_gun_a"})).is_empty())
+	assert_false(Match.check_setup(_db, _setup({}, {"kit": "test_skirt"})).is_empty())
+	# the shop rules are not the setup's business: an end-of-line gun without owning the earlier ones is fine
+	assert_eq(Match.check_setup(_db, _setup({"gun": "test_gun_heat", "kit": "test_skirt", "engine": "test_engine_b"})), PackedStringArray())
+
+
+func test_a_bad_pen_mult_is_rejected() -> void:
+	var s := _setup({})
+	s.set_seat_pen_mult(0, 0.0)
+	assert_false(Match.check_setup(_db, s).is_empty())
+
+
+# --- the loadout is part of the match -----------------------------------------------------------------------------------
+
+func test_the_loadout_is_in_the_state_hash_and_the_same_setup_gives_the_same_match() -> void:
+	var a := Match.new(_db, _setup({"gun": "test_gun_b"}), 5)
+	var b := Match.new(_db, _setup({"gun": "test_gun_b"}), 5)
+	var c := Match.new(_db, _setup({"gun": "test_gun_a"}), 5)
+	var d := Match.new(_db, _setup({"gun": "test_gun_a", "kit": "test_skirt"}), 5)
+	assert_eq(a.state_hash(), b.state_hash())
+	assert_ne(a.state_hash(), c.state_hash(), "another gun, another match")
+	assert_ne(c.state_hash(), d.state_hash(), "a kit changes the hash")
+	for i in 90:
+		a.step({0: TankCommand.make(1.0, 0.3, Vector2(0, -40), true)})
+		b.step({0: TankCommand.make(1.0, 0.3, Vector2(0, -40), true)})
+	assert_eq(a.state_hash(), b.state_hash())
+
+
+func test_seats_share_a_def_only_when_tank_and_loadout_match() -> void:
+	var s := MatchSetup.new()
+	s.map_id = "test_arena"
+	s.start = "headon"
+	s.add_seat(0, "test_pz")
+	s.add_seat(1, "test_pz", {"engine": "test_engine_a"})
+	var m := Match.new(_db, s, 1)
+	assert_ne(m.defs[0], m.defs[1])
+	assert_almost_eq(m.defs[1].max_fwd_mps, 9.9, 1e-9)
+	assert_eq(m.defs[0].max_fwd_mps, 9.0)
+	var mirror := MatchSetup.new()
+	mirror.map_id = "test_arena"
+	mirror.start = "headon"
+	mirror.add_seat(0, "test_pz")
+	mirror.add_seat(1, "test_pz")
+	var mm := Match.new(_db, mirror, 1)
+	assert_eq(mm.defs[0], mm.defs[1], "the same tank and loadout share one def")
+
+
+func test_pen_mult_scales_the_seats_gun_only() -> void:
+	var s := MatchSetup.new()
+	s.map_id = "test_arena"
+	s.start = "headon"
+	s.add_seat(0, "test_pz")
+	s.add_seat(1, "test_pz")
+	s.set_seat_pen_mult(1, 1.1)
+	var m := Match.new(_db, s, 1)
+	assert_almost_eq(m.defs[1].gun.pen_at(0.0), 100.0 * 1.1, 1e-9)
+	assert_eq(m.defs[0].gun.pen_at(0.0), 100.0, "seat 0 unchanged (the defs are not shared with a different multiplier)")
+	assert_eq(m.defs[1].gun.damage, m.defs[0].gun.damage)
+	# HEAT scales too
+	var h := TankDef.compose(_db, "test_pz", {"gun": "test_gun_heat"}, _rules, 0.9)
+	assert_almost_eq(h.gun.pen_at(50.0, "heat"), 99.0, 1e-9)
+
+
+# --- the real data -------------------------------------------------------------------------------------------------------
+
+func test_real_tanks_gun_is_their_stock_gun_and_pz4g_defaults_to_the_l24() -> void:
+	var real := DataDB.new()
+	assert_eq(real.load_dir("res://data"), PackedStringArray())
+	var rules := SimRules.from_dicts(real.rules("sim"), real.rules("armour"))
+	for id in real.tank_ids():
+		assert_eq(TankDef.stock_gun_id(real.tank(id)), real.tank(id)["gun"], "%s: gun = stock gun" % id)
+	assert_eq(real.tank("pz4g")["gun"], "kwk37_l24", "B044")
+	var d := TankDef.compose(real, "pz4g", {}, rules)
+	assert_eq(d.gun.id, "kwk37_l24")
+	assert_eq(d.barrel_length_m, 2.05)
+	var l48 := TankDef.compose(real, "pz4g", {"gun": "kwk40_l48"}, rules)
+	assert_eq(l48.barrel_length_m, 4.12)
+	assert_eq(l48.plate("front").x, 80.0, "one armour set, blend: front 80")
+	assert_eq(TankDef.compose(real, "pz4g", {"kit": "pz4_schuerzen"}, rules).plate("side").x, 40.0, "30 + 10")
+	assert_eq(TankDef.compose(real, "m4_75", {"kit": "m4_front_applique"}, rules).plate("front").x, 56.0, "51 + 5")
+	assert_almost_eq(TankDef.compose(real, "pz4g", {"engine": "pz4_hl120_tune"}, rules).max_fwd_mps, 10.5 * 1.05, 1e-9)
+	var duel: Dictionary = real.view("duel")["default_loadouts"]
+	assert_eq(duel["pz4g"], {"gun": "kwk40_l48"})
+	assert_eq(duel["m4_75"], {"gun": "m3_75"})
+	var armour := {"pz4g": [80, 30, 20, 11], "pz4h": [80, 30, 20, 12], "m4_75": [51, 40, 40, 20], "tiger1": [100, 80, 80, 25]}
+	for id: String in armour:
+		var def := TankDef.compose(real, id, {}, rules)
+		assert_eq([def.plate("front").x, def.plate("side").x, def.plate("rear").x, def.roof_mm], armour[id].map(func(v: int) -> float: return float(v)), id)

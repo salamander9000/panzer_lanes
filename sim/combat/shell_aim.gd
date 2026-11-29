@@ -1,9 +1,11 @@
 class_name ShellAim
 extends RefCounted
-## The hull-target rule at fire time (design/decisions/0015-hull-is-the-main-target.md): which enemy tank the shot is
-## meant for, how high the shooter aims at it, and the shell's hit height with its vertical spread. Stateless and pure.
+## The aimed point at fire time (design/decisions/0015-hull-is-the-main-target.md, amended by 0020): which enemy tank
+## the shot is meant for and how high the shooter aims at it. The gun is elevated through that point ([Ballistics]);
+## the vertical spread is an elevation error. Stateless and pure.
 ##
-## Shells still fly flat in 2D. The height only decides the part a tank is hit in (see [method Shells.part_at]).
+## The `hit_chance` / `turret_share` helpers are the flat approximation of the old hit-height rule: the share of the
+## vertical error that lands in a band of heights at the target's distance. They stay for the bots' expected damage.
 
 
 ## The enemy tank (other team, alive) whose hull centre is nearest [param aim_point] and within
@@ -59,7 +61,8 @@ static func aim_at(state: MatchState, shooter: TankState, muzzle: Vector2, aim_p
 		"distance": muzzle.distance_to(target.pos), "hull_down": down}
 
 
-## Hit height of a shell with vertical aim error [param elevation_rad]: aimed height + distance x tan(error).
+## Height at the target of a flat shot with vertical aim error [param elevation_rad]: aimed height + distance x
+## tan(error). For flat guns this is what the 3D flight does at the aimed distance, to within centimetres.
 static func hit_height(aimed_m: float, distance_m: float, elevation_rad: float) -> float:
 	return aimed_m + distance_m * tan(elevation_rad)
 
@@ -98,7 +101,7 @@ static func turret_share(target: TankDef, distance_m: float, disp_rad: float, is
 ## of shots from [param distance_m] with dispersion cone [param disp_rad] that land on a part of [param target] that
 ## can be hit. Not hull-down: every hit height up to the top of the tank (hull band, below ground included, plus turret
 ## band; a casemate's top is its hull height); the rest flies over. Hull-down: only the turret band counts, because a
-## hull hit is stopped by the low wall ([method Shells.part_at], ADR 0014): that is [method turret_share], with the
+## hull hit is stopped by the low wall (ADR 0014): that is [method turret_share], with the
 ## wider hull-down vertical error. The aimed height is the one [method aimed_height] gives. Ignores the horizontal
 ## spread and whether the line crosses the turret box. A casemate is never hull-down (asked, it counts as not).
 static func hit_chance(target: TankDef, distance_m: float, disp_rad: float, is_hull_down: bool,

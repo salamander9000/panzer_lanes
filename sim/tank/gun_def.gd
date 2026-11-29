@@ -1,12 +1,15 @@
 class_name GunDef
 extends RefCounted
-## Typed `data/guns/<id>.json` (degrees -> radians). Phase 1 fires AP only; other ammo kinds are loaded but have
-## no behaviour yet.
+## Typed `data/guns/<id>.json` (degrees -> radians). A gun fires its `default_ammo` (`ap`, or `heat` for the arcing
+## guns, ADR 0020); `apcr` / `he` data is loaded but has no behaviour yet.
 
-## One ammo kind: penetration table (game distance in m -> mm, ascending) and damage multiplier.
+## One ammo kind: penetration table (game distance in m -> mm, ascending) or a flat penetration (HEAT), and the
+## damage multiplier.
 class AmmoDef extends RefCounted:
 	var dist: PackedFloat64Array = PackedFloat64Array()
 	var pen: PackedFloat64Array = PackedFloat64Array()
+	## > 0: the penetration at every distance (`heat`, `pen_mm_flat`).
+	var flat_pen: float = 0.0
 	var damage_mult: float = 1.0
 
 var id: String = ""
@@ -18,11 +21,26 @@ var base_disp_rad: float = 0.0
 var moving_add_rad: float = 0.0
 var turret_turn_add_rad: float = 0.0
 var recovery_s: float = 0.0
+## Ammo kind the gun fires (data `default_ammo`, else `ap`).
+var default_ammo: String = "ap"
+## Arcing gun (howitzer-like, ADR 0020); informational: the arc itself comes from the ballistics for every gun.
+var arcing: bool = false
+## Factor on `rules/sim.json ballistics.gravity_mps2` for this gun's shells (estimated per gun, B042).
+var gravity_mult: float = 1.0
+## Gun elevation limits (rad).
+var min_elevation_rad: float = 0.0
+var max_elevation_rad: float = 0.0
+## Barrel length (m) overriding the tank's `shape.muzzle.barrel_length_m` while this gun is fitted; -1 = none.
+var barrel_length_m: float = -1.0
+## Scale on every penetration this gun reports (1 = data). A tuning knob for balance batches (`--pen-mult-b`),
+## set through [method MatchSetup.set_seat_pen_mult].
+var pen_mult: float = 1.0
 ## Ammo kind ("ap", ...) -> AmmoDef.
 var ammo: Dictionary = {}
 
 
-static func from_dict(gun_id: String, d: Dictionary) -> GunDef:
+## [param rules] supplies the default elevation limits of a gun that sets none.
+static func from_dict(gun_id: String, d: Dictionary, rules: SimRules = null) -> GunDef:
 	var g := GunDef.new()
 	g.id = gun_id
 	g.reload_s = float(d["reload_s"])
@@ -34,14 +52,26 @@ static func from_dict(gun_id: String, d: Dictionary) -> GunDef:
 	g.moving_add_rad = deg_to_rad(float(disp["moving_add_deg"]))
 	g.turret_turn_add_rad = deg_to_rad(float(disp["turret_turn_add_deg"]))
 	g.recovery_s = float(disp["recovery_s"])
+	g.default_ammo = str(d.get("default_ammo", "ap"))
+	g.arcing = bool(d.get("arcing", false))
+	g.gravity_mult = float(d.get("gravity_mult", 1.0))
+	g.barrel_length_m = float(d.get("barrel_length_m", -1.0))
+	g.min_elevation_rad = deg_to_rad(float(d["min_elevation_deg"])) if d.has("min_elevation_deg") \
+			else (rules.default_min_elevation_rad if rules != null else -0.5 * PI)
+	g.max_elevation_rad = deg_to_rad(float(d["max_elevation_deg"])) if d.has("max_elevation_deg") \
+			else (rules.default_max_elevation_rad if rules != null else 0.5 * PI)
 	var kinds: Array = (d["ammo"] as Dictionary).keys()
 	kinds.sort()
 	for kind: String in kinds:
 		var src: Dictionary = d["ammo"][kind]
-		if not src.has("pen_mm"):
+		if not src.has("pen_mm") and not src.has("pen_mm_flat"):
 			continue
 		var a := AmmoDef.new()
 		a.damage_mult = float(src["damage_mult"])
+		if src.has("pen_mm_flat"):
+			a.flat_pen = float(src["pen_mm_flat"])
+			g.ammo[kind] = a
+			continue
 		var pairs: Array = []
 		for key: String in src["pen_mm"]:
 			pairs.append([float(key), float(src["pen_mm"][key])])
@@ -59,11 +89,19 @@ func ammo_def(kind: String = "ap") -> AmmoDef:
 
 
 ## Penetration (mm, vertical plate) after [param distance_m] of flight: linear between table entries, clamped at
-## both ends. 0 when the gun has no such ammo.
+## both ends; flat ammo (HEAT) ignores the distance. Times [member pen_mult]. 0 when the gun has no such ammo.
 func pen_at(distance_m: float, kind: String = "ap") -> float:
 	var a := ammo_def(kind)
-	if a == null or a.dist.is_empty():
+	if a == null:
 		return 0.0
+	if a.flat_pen > 0.0:
+		return a.flat_pen * pen_mult
+	if a.dist.is_empty():
+		return 0.0
+	return _table_pen(a, distance_m) * pen_mult
+
+
+func _table_pen(a: AmmoDef, distance_m: float) -> float:
 	var n := a.dist.size()
 	if distance_m <= a.dist[0]:
 		return a.pen[0]

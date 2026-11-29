@@ -39,36 +39,19 @@
   },
   "gun": "kwk36_l56",
   "armour": {
-    "hull": {
-      "front": {
-        "mm": 100,
-        "slope_deg": 9
-      },
-      "side": {
-        "mm": 80,
-        "slope_deg": 0
-      },
-      "rear": {
-        "mm": 80,
-        "slope_deg": 9
-      },
-      "roof_mm": 25
+    "front": {
+      "mm": 100,
+      "slope_deg": 9
     },
-    "turret": {
-      "front": {
-        "mm": 100,
-        "slope_deg": 8
-      },
-      "side": {
-        "mm": 80,
-        "slope_deg": 0
-      },
-      "rear": {
-        "mm": 80,
-        "slope_deg": 0
-      },
-      "roof_mm": 25
-    }
+    "side": {
+      "mm": 80,
+      "slope_deg": 0
+    },
+    "rear": {
+      "mm": 80,
+      "slope_deg": 5
+    },
+    "roof_mm": 25
   },
   "historical": {
     "variant": "Pz.Kpfw. VI Ausf. E (Sd.Kfz. 181), mid/late production 1943-44 (HL 230 P45, Panther-type cupola, steel road wheels, Zimmerit)",
@@ -117,7 +100,39 @@
       "turret_rear": "80 @ 0",
       "turret_roof": "25 (front insert 40 mm; from Mar 1944 40 mm in some sources)"
     },
-    "armour": "game = historical (driver plate, turret front plate); mantlet and nose plate in the list above"
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 100,
+          "slope_deg": 9
+        },
+        "side": {
+          "mm": 80,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 80,
+          "slope_deg": 9
+        },
+        "roof_mm": 25
+      },
+      "turret": {
+        "front": {
+          "mm": 100,
+          "slope_deg": 8
+        },
+        "side": {
+          "mm": 80,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 80,
+          "slope_deg": 0
+        },
+        "roof_mm": 25
+      }
+    },
+    "armour_note": "game = historical (driver plate, turret front plate); mantlet and nose plate in the list above"
   },
   "source": "historical",
   "refs": [
@@ -144,9 +159,8 @@
     "shape.turret.height_m",
     "shape.turret.pivot_offset_m",
     "shape.muzzle.barrel_length_m",
-    "armour.turret.front.slope_deg",
-    "armour.hull.rear.slope_deg",
-    "historical.turret_traverse_dps"
+    "historical.turret_traverse_dps",
+    "armour"
   ],
-  "note": "Tiger I Ausf. E, mid/late production (turret roof 25 mm; front insert/later 40 mm). Armour: hull front = the vertical driver's plate 100 mm @ 9 deg (the 100 mm nose plate below is @ 24-25 deg, the lower and more sloped, so the driver's plate is the weaker flat-on face: 101 mm effective vs 110 for the nose); hull side = the 80 mm superstructure/sponson side (upper), the lower hull side behind the wheels is only 60 mm; turret front = the 100 mm front plate @ 8 deg, the 120 mm cast mantlet (110 mm edges, up to 200 mm around the gun) is not used as the representative value because it covers only the centre of the front. Dimensions: hull length 6.316 m, hull roof height 1.78 m (Hamby), fire height 2.195 m, ring 1.83 m inner diameter, turret width/length (2.5 x 2.6 m, 0.95 m high to the roof, cupola excluded), pivot ~0 (turret in the middle of the hull per D 656/22) and barrel_length 5.3 m (hull half length 3.16 + 2.12 m gun overhang) are estimates/derivations. Width 3.55 m = over combat tracks; 3.705 m over track guards. Real reverse speed not found. Real turret traverse is far slower than game (6 deg/s low gear, up to ~19 deg/s high gear vs game 22). Game mobility/hp/traverse are the briefed values, tuned: 8.0 m/s = 28.8 km/h vs real 38 km/h sustained road."
+  "note": "Tiger I Ausf. E, mid/late production (turret roof 25 mm; front insert/later 40 mm). Armour: hull front = the vertical driver's plate 100 mm @ 9 deg (the 100 mm nose plate below is @ 24-25 deg, the lower and more sloped, so the driver's plate is the weaker flat-on face: 101 mm effective vs 110 for the nose); hull side = the 80 mm superstructure/sponson side (upper), the lower hull side behind the wheels is only 60 mm; turret front = the 100 mm front plate @ 8 deg, the 120 mm cast mantlet (110 mm edges, up to 200 mm around the gun) is not used as the representative value because it covers only the centre of the front. Dimensions: hull length 6.316 m, hull roof height 1.78 m (Hamby), fire height 2.195 m, ring 1.83 m inner diameter, turret width/length (2.5 x 2.6 m, 0.95 m high to the roof, cupola excluded), pivot ~0 (turret in the middle of the hull per D 656/22) and barrel_length 5.3 m (hull half length 3.16 + 2.12 m gun overhang) are estimates/derivations. Width 3.55 m = over combat tracks; 3.705 m over track guards. Real reverse speed not found. Real turret traverse is far slower than game (6 deg/s low gear, up to ~19 deg/s high gear vs game 22). Game mobility/hp/traverse are the briefed values, tuned: 8.0 m/s = 28.8 km/h vs real 38 km/h sustained road. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 100 mm @ 9, side 80 @ 0, rear 80 @ 5, roof 25 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour."
 }

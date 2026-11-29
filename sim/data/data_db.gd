@@ -30,7 +30,6 @@ const ROSTER_ROLES: Array[String] = ["light", "medium", "heavy", "td", "support"
 const ROSTER_TIER_MIN: int = 0   # every roster lists each tier MIN..MAX exactly once
 const ROSTER_TIER_MAX: int = 5
 const KIT_SLOTS: Array[String] = ["front", "side"]
-const KIT_BLOCKS: Array[String] = ["hull", "turret"]
 const KIT_FACES: Array[String] = ["front", "side", "rear", "roof"]
 const ABILITY_KEYS: Array[String] = ["E"]
 
@@ -65,6 +64,12 @@ const _SIM_SCHEMA: Dictionary = {
 		"vertical_dispersion_mult": "nonneg",
 		"hull_down_vertical_mult": "pos",
 	},
+	"ballistics": {
+		"gravity_mps2": "pos",
+		"obstacle_height_default_m": {"low": "pos", "high": "pos"},
+		"default_min_elevation_deg": "float",
+		"default_max_elevation_deg": "float",
+	},
 	"movement": {"standing_speed_mps": "pos"},
 	"vision": {"default_m": "pos"},
 }
@@ -72,7 +77,11 @@ const _SIM_SCHEMA: Dictionary = {
 const _ARMOUR_RULES_SCHEMA: Dictionary = {
 	"eff_cap_mult": "pos",
 	"ricochet_deg": "pos",
+	"heat_ricochet_deg": "pos",
 	"overmatch_ratio": "pos",
+	"face_damage_mult": {"front": "pos", "side": "pos", "rear": "pos", "roof": "pos"},
+	"pen_spread_frac?": "frac",
+	"damage_spread_frac?": "frac",
 	"ricochet_damage_mult": "frac",
 	"partial_r_min": "frac",
 	"partial_min_mult": "frac",
@@ -117,11 +126,20 @@ const _TANK_SCHEMA: Dictionary = {
 		"gun_arc_deg?": "pos",   # required when casemate (checked separately)
 	},
 	"gun": "str",
-	"armour": {"hull": _ARMOUR_BLOCK, "turret": _ARMOUR_BLOCK},
+	"armour": _ARMOUR_BLOCK,   # one set for hull and turret (ADR 0023); the old hull / turret form is rejected
 	"vision_m?": "pos",
 	"price?": "int0",
 	"upgrades?": {"guns": "arr", "kits?": "arr", "engines?": "arr"},   # elements: _check_tank_upgrades
 	"abilities?": "obj",   # keys: _check_tank_upgrades
+}
+
+## ADR 0024: a gun or kit may replace keys of the tank's `shape.hull` / `shape.turret` (the sim's hit boxes).
+const _SHAPE_OVERRIDE: Dictionary = {
+	"hull?": {"length_m?": "pos", "width_m?": "pos", "height_m?": "pos"},
+	"turret?": {
+		"length_m?": "pos", "width_m?": "pos", "height_m?": "pos", "pivot_offset_m?": "float",
+		"ring_height_m?": "pos", "box_offset_m?": "float",
+	},
 }
 
 const _AMMO: Dictionary = {"damage_mult": "pos"}   # + pen_mm (checked separately)
@@ -146,6 +164,8 @@ const _GUN_SCHEMA: Dictionary = {
 		"heat?": {"pen_mm_flat": "pos", "damage_mult": "pos"},
 	},
 	"arcing?": "bool",
+	"gravity_mult?": "pos",
+	"shape_override?": _SHAPE_OVERRIDE,
 	"max_elevation_deg?": "float",
 	"min_elevation_deg?": "float",
 	"barrel_length_m?": "pos",
@@ -156,7 +176,8 @@ const _GUN_SCHEMA: Dictionary = {
 const _KIT_SCHEMA: Dictionary = {
 	"name": "str",
 	"slot": "enum:front|side",
-	"armour_add": "obj",   # blocks and faces: _check_kit_rules
+	"armour_add": "obj",   # faces: _check_kit_rules
+	"shape_override?": _SHAPE_OVERRIDE,
 	"speed_mult?": "pos",
 	"accel_mult?": "pos",
 	"model_parts?": "strs",
@@ -198,6 +219,7 @@ const _VIEW_DUEL_SCHEMA: Dictionary = {
 	"target_team": "int",
 	"demo_gap_m": "pos",
 	"max_fps": "int",
+	"default_loadouts?": "obj",   # tank id -> {gun?, kit?, engine?}: checked in _check_view_references
 }
 
 const _VIEW_CAMERA_SCHEMA: Dictionary = {
@@ -1352,6 +1374,17 @@ func _check_view_references() -> void:
 			var tank_id: Variant = duel.get(key)
 			if tank_id is String and not _tanks.has(tank_id):
 				_err("view/duel.json", key, "unknown tank id '%s'" % tank_id)
+		var loadouts: Variant = duel.get("default_loadouts")
+		if loadouts is Dictionary:
+			for tank_id: String in loadouts:
+				var path := "default_loadouts." + tank_id
+				if not _tanks.has(tank_id):
+					_err("view/duel.json", path, "unknown tank id '%s'" % tank_id)
+				elif not (loadouts[tank_id] is Dictionary):
+					_err("view/duel.json", path, "expected an object {gun, kit, engine}, got %s" % _describe(loadouts[tank_id]))
+				else:
+					for problem in _loadout_problems(tank_id, loadouts[tank_id]):
+						_err("view/duel.json", path, problem)
 		var start: Variant = duel.get("default_start")
 		if start is String and map_id is String and _maps.has(map_id):
 			var starts: Variant = _maps[map_id].get("starts")
@@ -1375,6 +1408,28 @@ func _check_view_references() -> void:
 					_err("view/audio.json", "fire_by_caliber_mm.%s" % mm, "key must be a caliber in mm")
 				if not (cue is String) or not (cues is Dictionary) or not (cues as Dictionary).has(cue):
 					_err("view/audio.json", "fire_by_caliber_mm.%s" % mm, "unknown cue %s (not in cues)" % str(cue))
+
+
+## Problems of a loadout `{gun?, kit?, engine?}` of tank [param tank_id] (a loaded tank): keys, ids in its `upgrades`.
+func _loadout_problems(tank_id: String, loadout: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	var t: Dictionary = _tanks[tank_id]
+	var up: Variant = t.get("upgrades")
+	for key: Variant in loadout:
+		if not ["gun", "kit", "engine"].has(key):
+			out.append("unknown loadout key '%s' (only gun, kit, engine)" % str(key))
+			continue
+		var id: Variant = loadout[key]
+		var listed := false
+		if id is String and up is Dictionary and (up as Dictionary).get(key + "s") is Array:
+			for e: Variant in (up as Dictionary)[key + "s"]:
+				if e is Dictionary and str(e.get(key)) == id:
+					listed = true
+		elif id is String and key == "gun" and str(t.get("gun")) == id:
+			listed = true
+		if not listed:
+			out.append("%s '%s' is not in the upgrades of tank '%s'" % [key, str(id), tank_id])
+	return out
 
 
 # --- schema checks ---------------------------------------------------------------------------------------------
@@ -1545,6 +1600,11 @@ func _check_tank_rules(d: Dictionary, rel: String, side_folder: String) -> void:
 		var nation_ok: bool = (nation == "germany") == (d["side"] == "germany")
 		if SIDES.has(d["side"]) and not nation_ok:
 			_err(rel, "nation", "'%s' does not fit side '%s'" % [nation, d["side"]])
+	var armour: Variant = d.get("armour")
+	if armour is Dictionary:
+		for old: String in ["hull", "turret"]:
+			if (armour as Dictionary).has(old):
+				_err(rel, "armour." + old, "old per-part armour form: use one set `armour: {front, side, rear, roof_mm}` (ADR 0023); the real hull and turret plates go under historical.armour")
 	var turret: Variant = d.get("turret")
 	var casemate := false
 	if turret is Dictionary:
@@ -1596,7 +1656,7 @@ func _check_map(d: Dictionary, rel: String) -> void:
 
 
 func _check_obstacle(o: Dictionary, rel: String, path: String, seen: Dictionary) -> void:
-	_check_obj(o, {"id": "str", "kind": "enum:box|poly", "height": "enum:low|high"}, rel, path)
+	_check_obj(o, {"id": "str", "kind": "enum:box|poly", "height": "enum:low|high", "height_m?": "pos"}, rel, path)
 	if o.get("id") is String:
 		if seen.has(o["id"]):
 			_err(rel, path + ".id", "duplicate obstacle id '%s'" % o["id"])
@@ -1686,6 +1746,10 @@ func _check_tank_upgrades(d: Dictionary, rel: String) -> void:
 	var gun_id: Variant = d.get("gun")
 	if gun_id is String and _guns.has(gun_id) and u.get("guns") is Array and not gun_ids.has(gun_id):
 		_err(rel, "gun", "'%s' is not in upgrades.guns" % gun_id)
+	elif gun_id is String and _guns.has(gun_id) and u.get("guns") is Array:
+		for e: Variant in u["guns"]:
+			if e is Dictionary and e.get("stock") is bool and e["stock"] and e.get("gun") != gun_id:
+				_err(rel, "gun", "'%s' must be the stock gun of upgrades.guns ('%s'): loadouts start from it (B044)" % [gun_id, e.get("gun")])
 
 
 ## One `upgrades.<list_key>` list. Elements: `{<id_key>, price (int >= 0)}`, plus `stock` (bool, guns) and `requires`
@@ -1788,36 +1852,32 @@ func _check_upgrade_references() -> void:
 							"unknown %s id '%s' (no %ss/%s.json)" % [spec[1], ref, spec[1], ref])
 
 
-## `armour_add`: `hull` / `turret` blocks of `front` / `side` / `rear` / `roof` (mm >= 0; unknown keys are errors);
-## something must be added, and a front (side) kit must add to a front (side) face.
+## `armour_add` (ADR 0023): one flat set for the whole tank, `front` / `side` / `rear` / `roof` = mm added (>= 0; unknown
+## keys are errors, the old `hull` / `turret` blocks too); something must be added, and a front (side) kit must add to
+## `front` (`side`).
 func _check_kit_rules(d: Dictionary, rel: String) -> void:
 	var add: Variant = d.get("armour_add")
 	if not (add is Dictionary):
 		return
 	var total := 0.0
-	var added: Dictionary = {}   # face -> sum over hull and turret
-	for block: String in add:
-		var path := "armour_add." + block
-		if not KIT_BLOCKS.has(block):
-			_err(rel, path, "unknown block (only %s)" % ", ".join(KIT_BLOCKS))
+	var added: Dictionary = {}   # face -> mm
+	for face: String in add:
+		var path := "armour_add." + face
+		if face == "hull" or face == "turret":
+			_err(rel, path, "old per-part form: armour_add is one flat set of faces for the whole tank (ADR 0023)")
 			continue
-		if not (add[block] is Dictionary):
-			_err(rel, path, "expected an object, got %s" % _describe(add[block]))
+		if not KIT_FACES.has(face):
+			_err(rel, path, "unknown face (only %s)" % ", ".join(KIT_FACES))
 			continue
-		var faces: Dictionary = add[block]
-		for face: String in faces:
-			if not KIT_FACES.has(face):
-				_err(rel, "%s.%s" % [path, face], "unknown face (only %s)" % ", ".join(KIT_FACES))
-				continue
-			_check_value(faces[face], "nonneg", rel, "%s.%s" % [path, face])
-			if _is_num(faces[face]) and float(faces[face]) > 0.0:
-				total += float(faces[face])
-				added[face] = float(added.get(face, 0.0)) + float(faces[face])
+		_check_value(add[face], "nonneg", rel, path)
+		if _is_num(add[face]) and float(add[face]) > 0.0:
+			total += float(add[face])
+			added[face] = float(add[face])
 	if total <= 0.0:
 		_err(rel, "armour_add", "must add armour to at least one face (all values are 0 or missing)")
 	var slot: Variant = d.get("slot")
 	if slot is String and KIT_SLOTS.has(slot) and not added.has(slot) and total > 0.0:
-		_err(rel, "armour_add", "a %s kit must add armour to a %s face" % [slot, slot])
+		_err(rel, "armour_add", "a %s kit must add armour to the %s face" % [slot, slot])
 
 
 ## A roster file: `tiers` = `{tier, roles: {role: [tank ids]}, planned?: [...]}`, tiers 0..5 once each; every listed

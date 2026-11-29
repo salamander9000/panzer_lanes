@@ -38,7 +38,7 @@
     "traverse_dps": 40,
     "casemate": false
   },
-  "gun": "kwk40_l48",
+  "gun": "kwk37_l24",
   "price": 1500,
   "upgrades": {
     "guns": [
@@ -83,36 +83,19 @@
     "E": "vision_port_shot"
   },
   "armour": {
-    "hull": {
-      "front": {
-        "mm": 80,
-        "slope_deg": 9
-      },
-      "side": {
-        "mm": 30,
-        "slope_deg": 0
-      },
-      "rear": {
-        "mm": 20,
-        "slope_deg": 10
-      },
-      "roof_mm": 11
+    "front": {
+      "mm": 80,
+      "slope_deg": 9
     },
-    "turret": {
-      "front": {
-        "mm": 50,
-        "slope_deg": 10
-      },
-      "side": {
-        "mm": 30,
-        "slope_deg": 25
-      },
-      "rear": {
-        "mm": 30,
-        "slope_deg": 15
-      },
-      "roof_mm": 10
-    }
+    "side": {
+      "mm": 30,
+      "slope_deg": 5
+    },
+    "rear": {
+      "mm": 20,
+      "slope_deg": 10
+    },
+    "roof_mm": 11
   },
   "historical": {
     "variant": "Ausf. G (Sd.Kfz. 161/1, later 161/2), late production with 7.5 cm KwK 40 L/48 (about Apr - Jun 1943); no Schuerzen",
@@ -199,8 +182,40 @@
       "cupola": "50 early G, up to 95 on very late G with the one-piece round hatch (Wikipedia / Jentz)",
       "skirts": "none on this model (field-retrofitted Schuerzen 5 mm hull, 8 mm turret, from Mar 1943; not modelled)"
     },
-    "armour": "game = historical: hull front = 80 mm effective (50+30 appliqué counted as one 80 mm plate @ 9); turret roof 10 mm (G) unlike the Ausf. H 16/25; skirts none",
-    "abilities_note": "E = vision_port_shot: Zeiss TZF 5b/5f sights are the textbook 'good optics' case; the NbK 39 turret smoke dischargers of early G were dropped in 1943 (and smoke_screen is already the medium role's Q)."
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 80,
+          "slope_deg": 9
+        },
+        "side": {
+          "mm": 30,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 20,
+          "slope_deg": 10
+        },
+        "roof_mm": 11
+      },
+      "turret": {
+        "front": {
+          "mm": 50,
+          "slope_deg": 10
+        },
+        "side": {
+          "mm": 30,
+          "slope_deg": 25
+        },
+        "rear": {
+          "mm": 30,
+          "slope_deg": 15
+        },
+        "roof_mm": 10
+      }
+    },
+    "abilities_note": "E = vision_port_shot: Zeiss TZF 5b/5f sights are the textbook 'good optics' case; the NbK 39 turret smoke dischargers of early G were dropped in 1943 (and smoke_screen is already the medium role's Q).",
+    "armour_note": "game = historical: hull front = 80 mm effective (50+30 appliqué counted as one 80 mm plate @ 9); turret roof 10 mm (G) unlike the Ausf. H 16/25; skirts none"
   },
   "source": "historical",
   "refs": [
@@ -223,12 +238,11 @@
     "mobility.turn_dps_moving",
     "turret.traverse_dps",
     "shape.turret.width_m",
-    "armour.hull.rear.slope_deg",
-    "armour.turret.rear.slope_deg",
     "historical.offroad_speed_kmh",
     "historical.turret_geometry_m.shell_extent_from_ring_centre",
     "historical.turret_geometry_m.shell_width",
-    "historical.model_dims_m"
+    "historical.model_dims_m",
+    "armour"
   ],
-  "note": "Panzer IV Ausf. G, late production (1943, L/48 gun), without Schuerzen. Same chassis, hp and mobility as pz4h (game values are the tuned ones, not history; real G is 1.4 t lighter than the H but at the same 38 km/h, so no change). Front armour: the historical G has a 50 mm plate plus a 30 mm face-hardened appliqué (bolted, later welded) on both the superstructure front and the nose; the single 80 mm plate is the Ausf. H (some very late G also had it). The appliqué version was chosen because it is what the Ausf. G is (Jentz: G = 30+50, H = 80), which keeps G and H distinct historically; the game counts it as one 80 mm plate @ 9 deg (same as pz4h), since an appliqué spaced by bolts is roughly worth a single plate of the total thickness. Differences from pz4h in the data: turret roof 10 mm (H has 16/25), no skirts either way, historical block (weight 23.6 t, SSG 76). Researched (Jentz): all armour thicknesses and slopes, hull length / width / height overall, gun forward length, track gauge and contact, ring diameter, weight, speeds, elevation, ammo. Measured off the Pz.IV Ausf.G 4-view drawing (drawingdatabase, 1:35; model build tank-model-g, design/models/pz4g/README.md): hull roof 1.74 m, ring 0.10 m behind the hull centre at 1.74 m, turret 0.62 m high, gun axis 2.06 m, ring-to-muzzle 4.12 m with the L/48 (muzzle 4.02 m ahead of the hull centre). Still estimated: turret box width, model_dims_m entries tagged est. Turret box (B018): measured off the drawing the shell runs 1.0 m ahead of the ring (mantlet face) and 0.83 m behind it (rear plate), the stowage bin to 1.69 m behind; the box covers shell + bin: length 2.7 m, centre 0.35 m behind the ring (box_offset_m -0.35). The 66.5 mm lateral ring offset is not represented."
+  "note": "Panzer IV Ausf. G, late production (1943, L/48 gun), without Schuerzen. Same chassis, hp and mobility as pz4h (game values are the tuned ones, not history; real G is 1.4 t lighter than the H but at the same 38 km/h, so no change). Front armour: the historical G has a 50 mm plate plus a 30 mm face-hardened appliqué (bolted, later welded) on both the superstructure front and the nose; the single 80 mm plate is the Ausf. H (some very late G also had it). The appliqué version was chosen because it is what the Ausf. G is (Jentz: G = 30+50, H = 80), which keeps G and H distinct historically; the game counts it as one 80 mm plate @ 9 deg (same as pz4h), since an appliqué spaced by bolts is roughly worth a single plate of the total thickness. Differences from pz4h in the data: turret roof 10 mm (H has 16/25), no skirts either way, historical block (weight 23.6 t, SSG 76). Researched (Jentz): all armour thicknesses and slopes, hull length / width / height overall, gun forward length, track gauge and contact, ring diameter, weight, speeds, elevation, ammo. Measured off the Pz.IV Ausf.G 4-view drawing (drawingdatabase, 1:35; model build tank-model-g, design/models/pz4g/README.md): hull roof 1.74 m, ring 0.10 m behind the hull centre at 1.74 m, turret 0.62 m high, gun axis 2.06 m, ring-to-muzzle 4.12 m with the L/48 (muzzle 4.02 m ahead of the hull centre). Still estimated: turret box width, model_dims_m entries tagged est. Turret box (B018): measured off the drawing the shell runs 1.0 m ahead of the ring (mantlet face) and 0.83 m behind it (rear plate), the stowage bin to 1.69 m behind; the box covers shell + bin: length 2.7 m, centre 0.35 m behind the ring (box_offset_m -0.35). The 66.5 mm lateral ring offset is not represented. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 80 mm @ 9, side 30 @ 5, rear 20 @ 10, roof 11 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour. B044: the top-level gun is the stock gun (kwk37_l24); the duel scene asks for the L/48 through view/duel.json default_loadouts."
 }

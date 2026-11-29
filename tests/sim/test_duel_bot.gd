@@ -321,8 +321,7 @@ func test_no_shot_at_a_ricochet() -> void:
 	# a plate so oblique that the shell would ricochet: slope 80 deg on every hull and turret front, gun pen 150 < 3x mm
 	var d := _duel({"tank_mut": func(id: String, t: Dictionary) -> void:
 		if id == "t_med":
-			for part: String in ["hull", "turret"]:
-				t["armour"][part]["front"] = {"mm": 100, "slope_deg": 80}})
+			t["armour"]["front"] = {"mm": 100, "slope_deg": 80}})
 	var m: Match = d[1]
 	var bot := DuelBot.new(d[0], m, 0, "hard")
 	var shots := 0
@@ -499,11 +498,11 @@ func _flank_opts(side_mm: int = 50, my_front_mm: int = 40) -> Dictionary:
 			g["ammo"]["ap"]["pen_mm"] = {"0": 80, "100": 70, "200": 60},
 		"tank_mut": func(id: String, t: Dictionary) -> void:
 			if id == "t_heavy":
-				t["armour"]["hull"]["front"] = {"mm": 100, "slope_deg": 0}
-				t["armour"]["hull"]["side"] = {"mm": side_mm, "slope_deg": 0}
-				t["armour"]["hull"]["rear"] = {"mm": side_mm, "slope_deg": 0}
+				t["armour"]["front"] = {"mm": 100, "slope_deg": 0}
+				t["armour"]["side"] = {"mm": side_mm, "slope_deg": 0}
+				t["armour"]["rear"] = {"mm": side_mm, "slope_deg": 0}
 			elif id == "t_med":
-				t["armour"]["hull"]["front"] = {"mm": my_front_mm, "slope_deg": 0},
+				t["armour"]["front"] = {"mm": my_front_mm, "slope_deg": 0},
 	}
 
 
@@ -565,8 +564,8 @@ func test_a_flank_under_way_is_not_dropped_when_the_better_position_is_no_longer
 	assert_gte(started, 0, "it starts to flank")
 	# the enemy's side is now as thick as its front: a fresh judgement would say "no flank"
 	var enemy := m.state.tanks[1]
-	enemy.def.plates["hull"]["side"] = Vector2(100.0, 0.0)
-	enemy.def.plates["hull"]["rear"] = Vector2(100.0, 0.0)
+	enemy.def.plates["side"] = Vector2(100.0, 0.0)
+	enemy.def.plates["rear"] = Vector2(100.0, 0.0)
 	var flipped := 0
 	for i in 60:
 		_pin(m, 1, Vector2(0, -40))
@@ -604,7 +603,7 @@ func test_flank_goes_round_the_enemy_not_straight_past_it() -> void:
 
 # --- angling ---------------------------------------------------------------------------------------------------
 
-## Square hull with equal plates and a turret nothing can hurt: the enemy shoots the hull (ADR 0015), and a turned
+## Square hull with equal plates all round (one armour set, ADR 0023): the enemy shoots the hull (ADR 0015), and a turned
 ## hull takes less damage.
 func _angling_opts() -> Dictionary:
 	return {
@@ -614,8 +613,7 @@ func _angling_opts() -> Dictionary:
 			t["shape"]["hull"]["length_m"] = 4
 			t["shape"]["hull"]["width_m"] = 4
 			for face: String in ["front", "side", "rear"]:
-				t["armour"]["hull"][face] = {"mm": 100, "slope_deg": 0}
-				t["armour"]["turret"][face] = {"mm": 600, "slope_deg": 0},
+				t["armour"][face] = {"mm": 100, "slope_deg": 0},
 	}
 
 
@@ -656,10 +654,10 @@ func test_no_angling_when_no_angle_can_help() -> void:
 	assert_eq(hard.best_angle_offset(m.state.tanks[0], m.state.tanks[1], m.state.tanks[1].pos, m.rules), 0.0)
 
 
-func test_bot_angles_against_the_hull_not_a_strong_turret() -> void:
-	# ADR 0015: the enemy shoots the hull, so a hull that gains from angling is turned even when the turret is as weak
-	# as the hull (the old rule would have said "the turret is the weak point")
-	var d := _duel()
+func test_bot_angles_the_hull_with_the_one_armour_set() -> void:
+	# ADR 0015 / 0023: the enemy shoots the hull with the tank's one armour set, so a hull that gains from angling is
+	# turned (there is no separate "weak turret" any more)
+	var d := _duel(_angling_opts())
 	var m: Match = d[1]
 	var hard := DuelBot.new(d[0], m, 0, "hard")
 	var best := hard.best_angle_offset(m.state.tanks[0], m.state.tanks[1], m.state.tanks[1].pos, m.rules)

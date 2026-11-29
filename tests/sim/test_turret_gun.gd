@@ -157,7 +157,7 @@ func test_exactly_two_rng_draws_per_shot() -> void:
 
 func test_draw_order_horizontal_then_vertical_values() -> void:
 	# a reference rng with the same state: the first draw x cone is the yaw deviation, the second x cone x
-	# vertical_dispersion_mult is the vertical error that makes hit_height = aimed height + distance x tan(error)
+	# vertical_dispersion_mult is the elevation error added to the elevation that goes through the aimed point
 	var m := _m({"gun_mut": func(g: Dictionary) -> void: g["dispersion"]["base_deg"] = 2.0,
 		"sim_mut": func(d: Dictionary) -> void: d["shells"]["vertical_dispersion_mult"] = 0.5})
 	var t := m.state.tanks[0]
@@ -177,7 +177,11 @@ func test_draw_order_horizontal_then_vertical_values() -> void:
 	var dist := muzzle.distance_to(m.state.tanks[1].pos)
 	var aimed := 0.5 * m.defs[1].hull_height_m
 	assert_almost_eq(shell.aim_height, aimed, 1e-9)
-	assert_almost_eq(shell.hit_height, aimed + dist * tan(second * cone * 0.5), 1e-6, "draw 2 x cone x mult: height")
+	var solved := Ballistics.launch(t.def.gun, m.rules, t.def.muzzle_height_m, dist, aimed)
+	assert_almost_eq(deg_to_rad(shell.launch_elevation_deg), float(solved["elevation_rad"]) + second * cone * 0.5, 1e-9,
+		"draw 2 x cone x mult: the elevation error on top of the solution")
+	assert_almost_eq(shell.hit_height, aimed + dist * tan(second * cone * 0.5), 0.05 * dist * absf(tan(second * cone * 0.5)) + 1e-6,
+		"and at the aimed distance it is the old distance x tan(error) off the aimed height")
 	assert_eq(m.state.rng.state, ref.state, "exactly those two draws")
 
 

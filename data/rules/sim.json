@@ -1,7 +1,7 @@
 {
   "id": "sim",
   "source": "estimated",
-  "note": "Phase 1 starting values, all tuned by feel; see design/specs/architecture.md and data/README.md (rules/sim.json). shells.low_cover_m (a low wall hides a hull this close behind it) and the hull-target keys shells.aim_hull_frac / aim_snap_m / default_aim_height_m / vertical_dispersion_mult (ADR 0015: how high a shell aims and how far it strays up and down) are first estimates; so is shells.hull_down_vertical_mult (ADR 0018: extra vertical spread on shots at a hull-down target, first guess 2.0, raised to 3.0, estimated, tuned by batch 2026-11-30); so is movement.standing_speed_mps (below it a tank turns at the standing rate). vision.default_m (sight range of a tank without its own vision_m, ADR 0016) is a first guess for the middle fight distance (fights at 40-70 m).",
+  "note": "Phase 1 starting values, all tuned by feel; see design/specs/architecture.md and data/README.md (rules/sim.json). shells.low_cover_m (a low wall hides a hull this close behind it) and the hull-target keys shells.aim_hull_frac / aim_snap_m / default_aim_height_m / vertical_dispersion_mult (ADR 0015: how high a shell aims and how far it strays up and down) are first estimates; so is shells.hull_down_vertical_mult (ADR 0018: extra vertical spread on shots at a hull-down target, first guess 2.0, raised to 3.0, estimated, tuned by batch 2026-11-30); so is movement.standing_speed_mps (below it a tank turns at the standing rate). vision.default_m (sight range of a tank without its own vision_m, ADR 0016) is a first guess for the middle fight distance (fights at 40-70 m). ballistics (ADR 0020, B042, all estimated): gravity_mps2 20 is the arcade-scale gravity (real 9.81; shells are slow and the ranges short), a gun scales it with its own gravity_mult (the arcing guns 3.0-3.5 so the arc shows within 110 m); obstacle_height_default_m gives low / high obstacles a height when the map sets no height_m; default_min / max_elevation_deg are the gun limits of a gun without its own.",
   "tick_hz": 30,
   "collision": {
     "speed_keep_mult": 0.3,
@@ -17,6 +17,12 @@
     "default_aim_height_m": 1.2,
     "vertical_dispersion_mult": 0.5,
     "hull_down_vertical_mult": 3.0
+  },
+  "ballistics": {
+    "gravity_mps2": 20,
+    "obstacle_height_default_m": {"low": 1.0, "high": 6.0},
+    "default_min_elevation_deg": -10,
+    "default_max_elevation_deg": 20
   },
   "movement": {
     "standing_speed_mps": 0.05

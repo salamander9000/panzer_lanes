@@ -1,6 +1,7 @@
 extends GutTest
-## ADR 0018 "Hull-down means a smaller target": the extra vertical spread of shots at a hull-down target
-## (`shells.hull_down_vertical_mult`), the wall / over-the-turret borders that decide where those shots end, the
+## ADR 0018 "Hull-down means a smaller target": the extra elevation error of shots at a hull-down target
+## (`shells.hull_down_vertical_mult`), the wall / over-the-turret borders that decide where those shots end (ADR 0020:
+## the 1.0 m wall stops what flies below it), the
 ## `hull_down` flag on the shot and hit events, the one expected-hit helper [method ShellAim.hit_chance], determinism.
 ## Test tanks (sim_test_util): hull 6 x 3 x 1.5 m high, turret 2 x 2 from 1.5 to 2.2 m. Rules fixture: aim_hull_frac 0.5
 ## (hull centre 0.75 m), turret centre 1.85 m, vertical dispersion mult 0.5, hull-down mult 2.0, low_cover_m 12.
@@ -34,7 +35,8 @@ func _scene(hull_down: bool, opts: Dictionary = {}) -> Match:
 	return m
 
 
-## Fires [param n] shots at the target's hull centre; returns the vertical error angle (rad) of each.
+## Fires [param n] shots at the target's hull centre; returns the elevation error angle (rad) of each: the launch
+## elevation minus the error-free solution through the aimed point.
 func _errors(m: Match, aim: Vector2, n: int) -> Array[float]:
 	var t := m.state.tanks[0]
 	var out: Array[float] = []
@@ -44,21 +46,17 @@ func _errors(m: Match, aim: Vector2, n: int) -> Array[float]:
 		t.aim_point = aim
 		t.has_aim = true
 		var shell := Gun.update(t, true, 0.0, m.rules, m.state.rng, m.state)
-		var d := shell.pos.distance_to(m.state.tanks[1].pos) if shell.aim_target >= 0 else shell.pos.distance_to(aim)
-		out.append(atan((shell.hit_height - shell.aim_height) / d))
+		var d := shell.origin.distance_to(m.state.tanks[1].pos) if shell.aim_target >= 0 else shell.origin.distance_to(aim)
+		var solved := Ballistics.launch(t.def.gun, m.rules, t.def.muzzle_height_m, d, shell.aim_height)
+		out.append(deg_to_rad(shell.launch_elevation_deg) - float(solved["elevation_rad"]))
 	return out
 
 
+## A flat shell (no gravity) of tank 0 flying north at [param height].
 func _manual_shell(m: Match, pos: Vector2, height: float) -> void:
-	var s := ShellState.new()
+	var s := ShellState.make(0, pos, height, Vector2(0, -1), m.defs[0].gun.shell_speed_mps)
 	s.id = m.state.next_shell_id
 	m.state.next_shell_id += 1
-	s.owner = 0
-	s.pos = pos
-	s.prev_pos = pos
-	s.dir = Vector2(0, -1)
-	s.speed = m.defs[0].gun.shell_speed_mps
-	s.hit_height = height
 	m.state.shells.append(s)
 
 
@@ -118,14 +116,24 @@ func test_a_high_wall_does_not_make_a_hull_down_target() -> void:
 # --- borders: wall stop vs flying over --------------------------------------------------------------------------
 
 func test_hull_down_target_borders_wall_turret_and_over() -> void:
-	# hull height exactly: a hull hit, stopped by the wall
+	# below the 1.0 m wall: stopped by it (reason low_cover)
 	var m := _scene(true)
-	_manual_shell(m, Vector2(0, 30), HULL_H)
+	_manual_shell(m, Vector2(0, 30), 0.9)
 	var events := _run(m)
 	assert_eq(SimTestUtil.of_type(events, &"shell_hit").size(), 0)
 	var ex := SimTestUtil.of_type(events, &"shell_expired")
 	assert_eq(ex.size(), 1)
-	assert_eq(ex[0].data["reason"], "low_cover", "exactly the hull height is still a hull hit: the wall stops it")
+	assert_eq(ex[0].data["reason"], "low_cover", "the wall stops what flies below its height")
+	# exactly the wall height clears it; the hull is then hit above the wall's line
+	var edge := _scene(true)
+	_manual_shell(edge, Vector2(0, 30), 1.0)
+	var eh := SimTestUtil.of_type(_run(edge), &"shell_hit")
+	assert_eq(eh.size(), 1, "exactly at the wall height: over it")
+	assert_eq(eh[0].data["part"], "hull")
+	# exactly the hull height: a hull hit, over the wall
+	var hull_top := _scene(true)
+	_manual_shell(hull_top, Vector2(0, 30), HULL_H)
+	assert_eq(SimTestUtil.of_type(_run(hull_top), &"shell_hit")[0].data["part"], "hull")
 	# just above: a turret hit (the wall never stops those)
 	var above := _scene(true)
 	_manual_shell(above, Vector2(0, 30), HULL_H + 0.001)
@@ -164,7 +172,7 @@ func test_shot_and_hit_events_carry_hull_down() -> void:
 
 func test_shell_expired_carries_hull_down() -> void:
 	var m := _scene(true)
-	_manual_shell(m, Vector2(0, 30), HULL_H)
+	_manual_shell(m, Vector2(0, 30), 0.9)
 	m.state.shells[0].aim_hull_down = true
 	var ex := SimTestUtil.of_type(_run(m), &"shell_expired")[0]
 	assert_true(ex.data["hull_down"])

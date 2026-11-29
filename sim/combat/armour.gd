@@ -3,11 +3,17 @@ extends RefCounted
 ## Faces, effective armour and the damage curve (design/specs/tank_combat.md "Face and angle", "Damage"). The one
 ## armour model: the shell hit path, the HUD armour outline and the bots all call these functions.
 ##
-## Strings used in results: faces `front` / `side` / `rear`, parts `hull` / `turret`, results `pen` / `partial` /
+## One armour set per tank (ADR 0023): the face's plate is the same for the hull box and the turret box; the part
+## (`hull` / `turret`) only says which box was hit.
+##
+## Strings used in results: faces `front` / `side` / `rear` / `roof`, parts `hull` / `turret`, results `pen` / `partial` /
 ## `chip` / `ricochet`.
 
 ## Entry points closer than this (metres of segment length; 0.1 mm, positions are 32-bit) count as a corner tie.
 const TIE_DIST_EPS: float = 1.0e-4
+## Heights (m) are compared with this tolerance (10 micrometres): world points are 32-bit `Vector3`s, good to about
+## 2e-7 m at 2 m, so a shell flying exactly at a box top or an obstacle height decides the same way every time.
+const HEIGHT_EPS: float = 1.0e-5
 ## Dot products closer than this are equal (tie rule on corners).
 const TIE_DOT_EPS: float = 1.0e-6
 ## `cos(h) * cos(slope)` at or below this counts as grazing: effective armour = the cap.
@@ -83,6 +89,88 @@ static func face_hit(obb: Obb, a: Vector2, b: Vector2) -> Dictionary:
 	return {"hit": true, "t": t, "face": face, "point": a + (b - a) * t, "h": h, "normal": normal, "inside": inside}
 
 
+## Which face of a box the 3D segment `a -> b` enters (ADR 0020). The box is [param obb] (the horizontal footprint) from the
+## height [param y_lo] to [param y_hi]; points are `Vector3(x, height, z)`; the box is closed (a segment exactly at
+## `y_hi` is inside it; heights are compared to within [constant HEIGHT_EPS]). Returns `{hit: false}` or `{hit: true, t, face, point: Vector3, h, normal: Vector3, inside}`:
+## `face` is `front` / `side` / `rear` for a side entered (`h` = the **horizontal** angle between the reversed shell
+## direction and the face normal, 0..PI/2, as [method face_hit]) or `roof` when the segment enters from above (a
+## descending segment through the top; `h` = the angle between the reversed direction and the vertical normal, so a
+## flat shot is near PI/2). A segment rising into the underside enters through the best horizontal face instead.
+## Starting inside (`inside`, `t = 0`): the face whose normal is most opposite to the shell direction.
+##
+## Ties (candidate faces whose entry distances differ by at most [constant TIE_DIST_EPS], e.g. a corner or an edge of
+## the top) go to the face whose normal is most opposite to the shell's 3D direction, then front, side, rear, roof.
+static func box_hit(obb: Obb, y_lo: float, y_hi: float, a: Vector3, b: Vector3) -> Dictionary:
+	var dx := float(b.x) - float(a.x)
+	var dy := float(b.y) - float(a.y)
+	var dz := float(b.z) - float(a.z)
+	var seg_len := sqrt(dx * dx + dy * dy + dz * dz)
+	if seg_len < 1.0e-12:
+		return {"hit": false}
+	var hlen := sqrt(dx * dx + dz * dz)
+	var ux := dx / seg_len
+	var uy := dy / seg_len
+	var uz := dz / seg_len
+	var rx := float(a.x) - float(obb.center.x)
+	var rz := float(a.z) - float(obb.center.y)
+	var au := rx * obb.forward.x + rz * obb.forward.y
+	var av := rx * obb.right.x + rz * obb.right.y
+	var du := dx * obb.forward.x + dz * obb.forward.y
+	var dv := dx * obb.right.x + dz * obb.right.y
+	var su := _slab(au, du, obb.half_len)
+	var sv := _slab(av, dv, obb.half_wid)
+	var sy := _slab(float(a.y) - 0.5 * (y_lo + y_hi), dy, 0.5 * (y_hi - y_lo) + HEIGHT_EPS)
+	var t_near := maxf(maxf(su.x, sv.x), sy.x)
+	var t_far := minf(minf(su.y, sv.y), sy.y)
+	if t_near > t_far or t_far < 0.0 or t_near > 1.0:
+		return {"hit": false}
+	var inside := t_near < 0.0
+	var t := 0.0 if inside else t_near
+	# candidate faces: [entry t, name, normal]
+	var cands: Array = []
+	if inside:
+		cands = [[0.0, "front", Vector3(obb.forward.x, 0.0, obb.forward.y)],
+			[0.0, "side", Vector3(obb.right.x, 0.0, obb.right.y)],
+			[0.0, "side", Vector3(-obb.right.x, 0.0, -obb.right.y)],
+			[0.0, "rear", Vector3(-obb.forward.x, 0.0, -obb.forward.y)],
+			[0.0, "roof", Vector3.UP]]
+	else:
+		if absf(du) >= 1.0e-12:
+			var n_u := Vector3(-obb.forward.x, 0.0, -obb.forward.y) if du > 0.0 else Vector3(obb.forward.x, 0.0, obb.forward.y)
+			cands.append([su.x, "rear" if du > 0.0 else "front", n_u])
+		if absf(dv) >= 1.0e-12:
+			var n_v := Vector3(-obb.right.x, 0.0, -obb.right.y) if dv > 0.0 else Vector3(obb.right.x, 0.0, obb.right.y)
+			cands.append([sv.x, "side", n_v])
+		if dy < -1.0e-12:
+			cands.append([sy.x, "roof", Vector3.UP])
+	var face := "side"
+	var normal := Vector3.ZERO
+	if not cands.is_empty():
+		var best_t := -INF
+		for c: Array in cands:
+			best_t = maxf(best_t, float(c[0]))
+		var best_dot := -INF
+		var order := {"front": 0, "side": 1, "rear": 2, "roof": 3}
+		for c: Array in cands:
+			if (best_t - float(c[0])) * seg_len > TIE_DIST_EPS:
+				continue
+			var n: Vector3 = c[2]
+			var dot := -(ux * n.x + uy * n.y + uz * n.z)
+			if dot > best_dot + TIE_DOT_EPS or (absf(dot - best_dot) <= TIE_DOT_EPS and int(order[c[1]]) < int(order[face])):
+				best_dot = dot
+				face = c[1]
+				normal = n
+	var h := PI * 0.5
+	if face == "roof":
+		h = acos(clampf(-uy, 0.0, 1.0))
+	elif hlen > 1.0e-12:
+		var hx := dx / hlen
+		var hz := dz / hlen
+		h = acos(clampf(-(hx * normal.x + hz * normal.z), -1.0, 1.0))
+	var point := Vector3(float(a.x) + dx * t, float(a.y) + dy * t, float(a.z) + dz * t)
+	return {"hit": true, "t": t, "face": face, "point": point, "h": h, "normal": normal, "inside": inside}
+
+
 ## Slab of one box axis: `Vector2(t_near, t_far)` of the line `a + d t` inside `[-half, half]` (infinite when the
 ## line is parallel and inside, empty = (INF, -INF) when parallel and outside).
 static func _slab(a: float, d: float, half: float) -> Vector2:
@@ -96,14 +184,17 @@ static func _slab(a: float, d: float, half: float) -> Vector2:
 
 
 ## The damage curve for one hit. [param pen] = penetration at the hit distance (mm), [param face_mm] and
-## [param slope_rad] the plate, [param h_rad] the horizontal impact angle, [param base_damage] gun damage x ammo
-## multiplier. Returns `{result, effective_mm, theta, r, damage}`; `damage` is an int (rounded).
+## [param slope_rad] the plate, [param h_rad] the impact angle (horizontal for a side face, from the vertical for the
+## roof), [param base_damage] gun damage x ammo multiplier, [param face] the face hit (`front` / `side` / `rear` /
+## `roof`: its `face_damage_mult` scales the damage last, ADR 0006 amendment), [param ammo_kind] the ammo (`heat` uses
+## `heat_ricochet_deg`). Returns `{result, effective_mm, theta, r, damage}`; `damage` is an int (rounded).
 ##
 ## `eff = mm / (cos h * cos slope)` capped at `eff_cap_mult * mm`; `theta = acos(cos h * cos slope)`;
 ## ricochet when `theta > ricochet_deg` and `pen < overmatch_ratio * mm` (nominal mm); else `r = pen / eff`:
-## `r >= 1` pen, `partial_r_min <= r < 1` partial (damage x lerp(partial_min_mult, 1, ...)), below that chip.
+## `r >= 1` pen, `partial_r_min <= r < 1` partial (damage x lerp(partial_min_mult, 1, ...)), below that chip. The
+## damage is `roundi(base_damage * result mult * face mult)`.
 static func resolve(pen: float, face_mm: float, slope_rad: float, h_rad: float, base_damage: float,
-		rules: ArmourRules) -> Dictionary:
+		rules: ArmourRules, face: String, ammo_kind: String = "ap") -> Dictionary:
 	var cos_total := cos(h_rad) * cos(slope_rad)
 	var eff := face_mm * rules.eff_cap_mult
 	if cos_total > COS_EPS:
@@ -112,7 +203,8 @@ static func resolve(pen: float, face_mm: float, slope_rad: float, h_rad: float, 
 	var r := pen / eff
 	var result := "pen"
 	var mult := 1.0
-	if theta > rules.ricochet_rad and pen < rules.overmatch_ratio * face_mm:
+	var ricochet_rad := rules.heat_ricochet_rad if ammo_kind == "heat" else rules.ricochet_rad
+	if theta > ricochet_rad and pen < rules.overmatch_ratio * face_mm:
 		result = "ricochet"
 		mult = rules.ricochet_damage_mult
 	elif r >= 1.0:
@@ -123,15 +215,18 @@ static func resolve(pen: float, face_mm: float, slope_rad: float, h_rad: float, 
 	else:
 		result = "chip"
 		mult = rules.chip_mult
-	return {"result": result, "effective_mm": eff, "theta": theta, "r": r, "damage": roundi(base_damage * mult)}
+	return {"result": result, "effective_mm": eff, "theta": theta, "r": r,
+		"damage": roundi(base_damage * mult * rules.face_mult(face))}
 
 
-## What a shot of [param gun] would do at [param distance_m] to [param part] / [param face] of [param tank] with
-## horizontal impact angle [param h_rad]; same dictionary as [method resolve]. For the HUD and bots.
-static func expected(gun: GunDef, distance_m: float, tank: TankDef, part: String, face: String, h_rad: float,
-		rules: ArmourRules, ammo: String = "ap") -> Dictionary:
-	var plate := tank.plate(part, face)
-	return resolve(gun.pen_at(distance_m, ammo), plate.x, plate.y, h_rad, gun.base_damage(ammo), rules)
+## What a shot of [param gun] would do at [param distance_m] to [param face] of [param tank] (one armour set for hull and
+## turret, ADR 0023) with impact angle [param h_rad]; same dictionary as [method resolve], face multiplier included.
+## [param ammo] "" = the gun's `default_ammo`. For the HUD and bots.
+static func expected(gun: GunDef, distance_m: float, tank: TankDef, face: String, h_rad: float,
+		rules: ArmourRules, ammo: String = "") -> Dictionary:
+	var kind := gun.default_ammo if ammo == "" else ammo
+	var plate := tank.plate(face)
+	return resolve(gun.pen_at(distance_m, kind), plate.x, plate.y, h_rad, gun.base_damage(kind), rules, face, kind)
 
 
 ## What a shot of [param gun] fired from [param shooter_pos] (pass [method TankState.muzzle]: the shell starts there, so the
@@ -148,7 +243,7 @@ static func expected(gun: GunDef, distance_m: float, tank: TankDef, part: String
 ## standing shots that land on a part that can be hit at all, wider vertical spread when hull-down (ADR 0018), the number
 ## the bots multiply the damage with; 1 unless [param sim_rules] is given). For the HUD and bots; ignores obstacles.
 static func expected_vs_tank(gun: GunDef, shooter_pos: Vector2, target: TankState, rules: ArmourRules,
-		ammo: String = "ap", aim_at: Vector2 = Vector2.INF, hull_down: bool = false,
+		ammo: String = "", aim_at: Vector2 = Vector2.INF, hull_down: bool = false,
 		sim_rules: SimRules = null) -> Dictionary:
 	var part := "turret" if hull_down and target.def.has_turret else "hull"
 	var obb := target.turret_obb() if part == "turret" else target.hull_obb()
@@ -159,7 +254,7 @@ static func expected_vs_tank(gun: GunDef, shooter_pos: Vector2, target: TankStat
 	if not fh["hit"]:
 		return {"hit": false}
 	var distance := shooter_pos.distance_to(fh["point"])
-	var out := expected(gun, distance, target.def, part, fh["face"], fh["h"], rules, ammo)
+	var out := expected(gun, distance, target.def, fh["face"], fh["h"], rules, ammo)
 	out["hit"] = true
 	out["part"] = part
 	out["face"] = fh["face"]
@@ -184,7 +279,7 @@ static func expected_vs_tank(gun: GunDef, shooter_pos: Vector2, target: TankStat
 ## a face with `visible` false points away from the shooter (h is then 90 deg and the numbers are for a grazing
 ## shot). Distance = shooter to the part's centre.
 static func expected_per_face(gun: GunDef, shooter_pos: Vector2, target: TankState, rules: ArmourRules,
-		ammo: String = "ap") -> Dictionary:
+		ammo: String = "") -> Dictionary:
 	var out: Dictionary = {}
 	var parts: Array[String] = ["hull"]
 	if target.def.has_turret:
@@ -199,7 +294,7 @@ static func expected_per_face(gun: GunDef, shooter_pos: Vector2, target: TankSta
 		for face: String in ["front", "side", "rear"]:
 			var dot := to_shooter.dot(normals[face])
 			var h := acos(clampf(dot, 0.0, 1.0))
-			var e := expected(gun, distance, target.def, part, face, h, rules, ammo)
+			var e := expected(gun, distance, target.def, face, h, rules, ammo)
 			e["visible"] = dot > 0.0
 			e["h"] = h
 			out[part][face] = e

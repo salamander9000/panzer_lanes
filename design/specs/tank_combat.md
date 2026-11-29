@@ -36,9 +36,12 @@ Per tank data (`data/tanks/*.json`, `mobility`): `max_fwd_mps`, `max_rev_mps`, `
   types (`ap` default; `apcr`: more pen near, falls off faster; `he`: low pen, splash), `dispersion_deg` (small,
   deterministic from the match rng; grows while moving and for a short time after turning the turret fast).
 - Fire when loaded and `fire` is set: spawn a shell at the muzzle (turret pivot + barrel length along turret yaw),
-  heading = turret yaw + dispersion; its hit height comes from the hull-target rule ("Shells" below, [ADR 0015](../decisions/0015-hull-is-the-main-target.md)). A negative hit height counts as hull (the ground is not modelled).
+  heading = turret yaw + dispersion; its elevation goes through the aimed point of the hull-target rule ([ADR 0015](../decisions/0015-hull-is-the-main-target.md), [ADR 0020](../decisions/0020-ballistic-shells-heat.md): "Ballistics and HEAT" below, built: [As built 2.2](#ballistics-heat-one-armour-set-and-the-face-multiplier-22-ballistics)).
 
 ## Shells (sim/combat/shells.gd)
+
+*Phase 1 design; the flat-shell and hit-height rules of this section were replaced by "Ballistics and HEAT" below
+([ADR 0020](../decisions/0020-ballistic-shells-heat.md)), see [As built 2.2](#ballistics-heat-one-armour-set-and-the-face-multiplier-22-ballistics).*
 
 - A shell moves `shell_speed * dt` per tick; each tick sweep the segment against obstacles and tank shapes, nearest
   hit wins. Max range from data; then it disappears (HE bursts).
@@ -90,11 +93,12 @@ point**.
 ## Face and angle (sim/combat/armour.gd)
 
 Armour values: one set per tank for hull and turret alike ([ADR 0023](../decisions/0023-one-armour-set-per-tank.md),
-migration in Phase 2 item 2.2); the hit boxes still decide the face (a turret hit uses the turret's facing).
+built in 2.2); the hit boxes still decide the face (a turret hit uses the turret's facing).
 
 
-- Face = the OBB side the segment enters: `front`, `side` (left/right same values), `rear`. Turret has its own faces
-  relative to turret yaw. `roof` only for call-ins and HE splash from above (Phase 3).
+- Face = the box side the segment enters: `front`, `side` (left/right same values), `rear`. The turret box has its own
+  faces relative to turret yaw. `roof` when the shell comes down through the top of a box (arcs, [ADR 0020](../decisions/0020-ballistic-shells-heat.md)),
+  also call-ins and HE splash from above (Phase 3).
 - Horizontal impact angle `h` = angle between the reversed shell direction and the face normal (0 = square on).
 - Plate slope `s` from data per face (`slope_deg`, from vertical).
 - **Effective armour** `eff = mm / (cos(h) * cos(s))`, capped at `eff_cap_mult * mm` (e.g. 4x) to avoid infinities.
@@ -106,7 +110,7 @@ migration in Phase 2 item 2.2); the hit boxes still decide the face (a turret hi
 
 | Result | Rule (data `rules/armour.json`) | Damage |
 |---|---|---|
-| ricochet | `theta > ricochet_deg` (70) and `pen < overmatch_ratio * mm` (3x) | `ricochet_damage_mult` (0) |
+| ricochet | `theta > ricochet_deg` (70; HEAT: `heat_ricochet_deg`) and `pen < overmatch_ratio * mm` (3x) | `ricochet_damage_mult` (0) |
 | pen | `r >= 1` | `damage * 1.0` |
 | partial | `partial_r_min <= r < 1` (0.6) | `damage * lerp(partial_min_mult, 1, (r - 0.6) / 0.4)` (0.25..1) |
 | chip | `r < partial_r_min` | `damage * chip_mult` (0.05) |
@@ -158,7 +162,8 @@ production, 56 deg glacis), `data/guns/kwk40_l48.json`, `data/guns/kwk36_l56.jso
 Researched by the historian, sources in each file's `refs`, guesses listed in `estimated`.
 
 - Armour: game = historical mm and slope per face. Choice of plate per face (driver plate vs nose, mantlet vs
-  front plate) is in each tank's `note`.
+  front plate) is in each tank's `note`. *(Replaced in 2.2 by one blended set per tank, ADR 0023; the tables below show the
+  Phase 1 hull / turret values, the real ones are now under `historical.armour`.)*
 - Shapes: real size; turret boxes, pivot offsets and barrel lengths are estimated.
 - Mobility and traverse: arcade values (all estimated), real figures in `historical`.
 - Pen tables: `range_scale` 10 (game 0/50/100/150/200 m = real 0-100/500/1000/1500/2000 m), converted from
@@ -201,6 +206,11 @@ Architect decisions (2026-11-28):
   batches ([roadmap 1.7](../ROADMAP.md)); no change now.
 
 ### Sim (roadmap 1.1-1.3)
+
+*Since 2.2 ([ADR 0020](../decisions/0020-ballistic-shells-heat.md), [0023](../decisions/0023-one-armour-set-per-tank.md)) the **Gun** (draws
+meaning), **Hull target** (hit height), **Shells**, **Low cover**, **Faces** (roof) and `armour.turret` bullets below changed:
+read [Ballistics, HEAT, one armour set and the face multiplier (2.2)](#ballistics-heat-one-armour-set-and-the-face-multiplier-22-ballistics)
+first. The aimed height, the intended target and hull-down detection are unchanged.*
 
 API, events and tick order: [architecture as built](architecture.md#sim-core-roadmap-11-13). Tests: `tests/sim/`.
 
@@ -297,3 +307,72 @@ API, events and tick order: [architecture as built](architecture.md#sim-core-roa
 - **Turret box offset (B018)**: optional `shape.turret.box_offset_m` (default 0): the turret box centre sits that far ahead
   (+) / behind (-) the pivot along the turret axis (`TankState.turret_obb`, used by the shell hit test, the armour queries
   and `TankDef.bound_radius_m`). No tank sets it yet (pz4h / pz4g belong to another task). Tests in `test_hull_target.gd`.
+
+### Ballistics, HEAT, one armour set and the face multiplier (2.2, ballistics)
+
+Code: `sim/combat/ballistics.gd` (`Ballistics`), `shells.gd`, `armour.gd`, `shell_state.gd`, `sim/tank/gun.gd`, `tank_def.gd`.
+Tests: `tests/sim/test_ballistics.gd`, `test_shells.gd`, `test_hull_target.gd`, `test_hull_down_spread.gd`,
+`test_armour.gd`, `test_flat_parity.gd`, `test_loadouts.gd`. Numbers (all estimated): `rules/sim.json ballistics`, gun
+`gravity_mult`, [data/README](../../data/README.md).
+
+- **Flight.** A shell leaves the muzzle (x, z, `muzzle.height_m`) along `turret_yaw + yaw error` with horizontal speed
+  `v cos(el)` and vertical speed `v sin(el)`, gravity `g = rules gravity_mps2 x gun gravity_mult`. Position at tick `n` is the
+  closed form `origin + dir * hspeed * t`, `height = h0 + vz t - g t^2 / 2` with `t = n / 30` (no drift); a tick tests the
+  straight 3D segment between two such points. `max_range_m` caps the **horizontal** distance flown (the last tick is cut
+  there, `shell_expired` reason `range`).
+- **Elevation** (`Ballistics.launch`, `solve_elevation`): the **low arc** through the aimed point: horizontal distance `d`
+  = muzzle to the intended target's hull centre (to the aim point with no target), height = the ADR 0015 aimed height
+  (hull centre of mass, turret centre when hull-down, `default_aim_height_m` with no tank). `tan el = (v^2 - sqrt(v^4 - g
+  (g d^2 + 2 dh v^2))) / (g d)`. Limited to the gun's `min` / `max_elevation_deg`. A point no trajectory reaches (too far / too
+  high) gets the **farthest throw** towards its height (45 degrees at equal height; `tan el = v / sqrt(v^2 + 2 g dh)`), limited
+  by the gun: `reachable` false (a shell falls short, the shot is still fired), `clamped` says whether a limit applied.
+  `shot_fired` carries `elevation_deg`, `reachable`, `clamped`.
+- **Dispersion.** Two draws per shot, same order as before: the yaw error `draw1 x cone`, then the **elevation error**
+  `draw2 x cone x vertical_dispersion_mult` (x `hull_down_vertical_mult` for a hull-down target, ADR 0018), added to the solved
+  elevation. At the target distance that is `d x tan(error)` off the aimed height, as the old vertical spread was (flat guns:
+  within 0.6 % over 200 fuzzed shots, `test_flat_parity`); nothing was rescaled. `shot_fired.hit_height` / `ShellState.hit_height`
+  = the height of the path at the aimed distance.
+- **What a segment hits** (`Shells.sweep`, also used by `Ballistics.predict`): the nearest entry along the segment; ties go to
+  this fixed order: obstacles (map order), wrecks (list order, not the shooter's), alive tanks (by id, not the shooter), the
+  ground, the bounds.
+  - **Obstacles** (`low` and `high` alike, wrecks as well): hit when the shell is **below `height_m` strictly** (exactly at
+    the height clears it; heights compare to within 10 micrometres) at a point inside the footprint, entering from the side or
+    coming down through the top. `shell_expired` reason `obstacle` (a high obstacle or a wreck) or `low_cover` (a low obstacle)
+    at the entry point. A wreck is as high as its tank (hull + turret box, the hull for a casemate).
+  - **Tanks**: hull box 0 .. `hull height_m`; turret box `ring_height_m` .. + turret `height_m` (none for casemates, which are
+    all hull); closed boxes. The first box the segment enters decides the part (a tie: hull). Face by the side entered, from the
+    turret's yaw for the turret box: `front` / `side` / `rear` with the **horizontal** angle and the plate slope as before, or
+    **`roof`** when it comes down through the top: roof armour `roof_mm`, slope 0, impact angle measured from the vertical (a
+    flat shot is near 90 degrees and ricochets, a steep one does not). Corner / edge ties take the face whose normal is most
+    opposite to the shell, then front, side, rear, roof (`Armour.box_hit`). A segment that crosses a tank's footprint without
+    entering a box has passed over it (`over_ids`, event field `over`). Pitch does not enter the impact angle of a side face (open
+    question: arcs hit side plates ~20 degrees more obliquely in reality).
+  - **Ground**: height <= 0 ends the shell, `shell_expired` reason `ground` at the landing point. **Bounds** as before.
+- **Low cover and hull-down.** `low_cover_m` (ADR 0014) now only decides hull-down detection (aim at the turret, the bots' cover
+  rules); a hull is protected by a low obstacle exactly when the physical path is below the obstacle's height.
+- **HEAT** (`ammo.heat`, fired when it is the gun's `default_ammo`): penetration `pen_mm_flat` at every distance, ricochet above
+  `heat_ricochet_deg` (70), overmatch as AP (`pen < 3 x mm`). `shell_hit.ammo` names the ammo.
+- **One armour set** (ADR 0023): `armour {front, side, rear, roof_mm}` is used for hull and turret hits alike (face from the box
+  entered). Kit `armour_add {front|side|rear|roof: mm}` adds to the whole tank. Game values (blend, estimated): pz4g front 80/9,
+  side 30/5, rear 20/10, roof 11; pz4h the same with roof 12; m4_75 51/56, 40/0, 40/5, roof 20; tiger1 100/9, 80/0, 80/5, roof 25.
+  The real hull and turret plates are under `historical.armour`.
+- **Face multiplier** (ADR 0006 amendment): `damage = roundi(base x result mult x face_damage_mult[face])`, front 0.8, side /
+  rear / roof 1.15 (`rules/armour.json`, estimated), after the curve (ricochet stays 0) and after the damage spread draw; hull
+  and turret alike. `Armour.resolve(pen, mm, slope, h, base_damage, rules, face, ammo_kind)` and `Armour.expected*` (bots, HUD)
+  include it: one armour model.
+- **Spread knobs** (B027): `pen_spread_frac` / `damage_spread_frac` in `rules/armour.json` (default 0): each hit draws
+  `uniform(-1, 1)` from the match rng, pen first, then damage base (only for a knob > 0); a match with both 0 hashes like one
+  without the keys (test). `tools/batch.sh duel --pen-spread F --damage-spread F` override per batch.
+- **Events**: `shell_hit {..., part, face (front/side/rear/roof), impact_deg, hit_height (= height at the hit), over,
+  over_obstacle, ammo}`; `shell_expired {..., reason: range|obstacle|low_cover|ground|bounds, hit_height (at the end), over,
+  over_obstacle}`; `over_obstacle` = the shell flew over an obstacle footprint before it ended (batches count it).
+- **Prediction** (`Ballistics.predict(gun, rules, muzzle, muzzle_h, yaw, aim_point, aim_height, state := null, owner_id := -1)`):
+  the elevation as above, then the same per-tick samples and `Shells.sweep` as the live shell (equal bit for bit, tested)
+  -> `{path (a point per tick), landing_point, time_of_flight_s, end_kind, end_id, blocked, peak_height_m, over_obstacle,
+  elevation_deg, clamped, reachable}`. The reticle (second job) and bots use it.
+- **Arc numbers** (real data, muzzle height 2.06 m, aim 0.9 m): `kwk37_l24` (v 110, g 70): elevation 9.0 / 14.9 deg and flight
+  0.55 / 0.85 s at 60 / 90 m, peak 7.8 m at 90 m, 116.5 m ground range at 20 deg; `m4_105` (v 90, g 60): 12.0 / 20.0 deg,
+  0.68 / 1.06 s, peak 10.0 m at 90 m, 129.7 m at 35 deg. Flat guns at 100 m peak at most 0.18 m over the muzzle line (`m3_75`),
+  0.05 m for `kwk36_l56`.
+- **Parity with ADR 0015** (`test_flat_parity.gd`, zero dispersion, real tanks and flat guns, hull-down walls): over 6000
+  fuzzed shots (500 in the suite) the part hit (hull / turret / stopped) equals the old rule in 100 %.

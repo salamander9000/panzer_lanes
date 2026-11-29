@@ -1,22 +1,56 @@
 {
   "id": "test_sherman",
   "name": "Test tank test_sherman",
-  "side": "allies", "nation": "usa", "role": "medium", "tier": 2,
+  "side": "allies",
+  "nation": "usa",
+  "role": "medium",
+  "tier": 2,
   "hp": 500,
   "mobility": {
-    "max_fwd_mps": 9.0, "max_rev_mps": 3.0, "accel_mps2": 2.0, "brake_mps2": 6.0,
-    "turn_dps": 35, "turn_dps_moving": 25, "mass_class": "medium"
+    "max_fwd_mps": 9.0,
+    "max_rev_mps": 3.0,
+    "accel_mps2": 2.0,
+    "brake_mps2": 6.0,
+    "turn_dps": 35,
+    "turn_dps_moving": 25,
+    "mass_class": "medium"
   },
   "shape": {
-    "hull": {"length_m": 6.0, "width_m": 2.9, "height_m": 1.5},
-    "turret": {"length_m": 2.5, "width_m": 2.2, "height_m": 0.9, "pivot_offset_m": 0.2, "ring_height_m": 1.5},
-    "muzzle": {"barrel_length_m": 3.0, "height_m": 2.0}
+    "hull": {
+      "length_m": 6.0,
+      "width_m": 2.9,
+      "height_m": 1.5
+    },
+    "turret": {
+      "length_m": 2.5,
+      "width_m": 2.2,
+      "height_m": 0.9,
+      "pivot_offset_m": 0.2,
+      "ring_height_m": 1.5
+    },
+    "muzzle": {
+      "barrel_length_m": 3.0,
+      "height_m": 2.0
+    }
   },
-  "turret": {"traverse_dps": 24},
+  "turret": {
+    "traverse_dps": 24
+  },
   "gun": "test_gun_b",
   "armour": {
-    "hull":   {"front": {"mm": 80, "slope_deg": 15}, "side": {"mm": 30, "slope_deg": 0}, "rear": {"mm": 20, "slope_deg": 10}, "roof_mm": 12},
-    "turret": {"front": {"mm": 50, "slope_deg": 10}, "side": {"mm": 30, "slope_deg": 25}, "rear": {"mm": 30, "slope_deg": 15}, "roof_mm": 10}
+    "front": {
+      "mm": 80,
+      "slope_deg": 15
+    },
+    "side": {
+      "mm": 30,
+      "slope_deg": 0
+    },
+    "rear": {
+      "mm": 20,
+      "slope_deg": 10
+    },
+    "roof_mm": 12
   },
   "source": "estimated",
   "note": "Test fixture, not game data."

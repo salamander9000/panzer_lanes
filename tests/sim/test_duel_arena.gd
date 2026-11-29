@@ -10,7 +10,7 @@ var _map: MapDef
 func before_all() -> void:
 	_db = DataDB.new()
 	assert_eq(_db.load_dir("res://data"), PackedStringArray(), "res://data must validate")
-	_map = MapDef.from_dict("duel_arena", _db.map("duel_arena"))
+	_map = MapDef.from_dict("duel_arena", _db.map("duel_arena"), SimRules.from_dicts(_db.rules("sim"), _db.rules("armour")))
 
 
 ## Sorted corner list of a polygon, negated when [param flip], as strings with 2 decimals (for set comparison).

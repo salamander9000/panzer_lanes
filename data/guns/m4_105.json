@@ -7,6 +7,7 @@
   "max_range_m": 110,
   "damage": 200,
   "arcing": true,
+  "gravity_mult": 3.0,
   "max_elevation_deg": 35,
   "min_elevation_deg": -10,
   "barrel_length_m": 2.85,
@@ -68,7 +69,8 @@
     "dispersion.moving_add_deg",
     "dispersion.turret_turn_add_deg",
     "dispersion.recovery_s",
-    "historical.reload_s"
+    "historical.reload_s",
+    "gravity_mult"
   ],
-  "note": "Sidegrade of the Sherman (M4(105) / M4A3(105), assault gun). HEAT-only in the game (M67; M1 HE not modelled yet): flat pen 110 (real 102 mm @0 deg, up to ~140 @30 deg quoted), big damage 200 (3 hits kill a 600 hp tank; HEAT filler 1.33 kg against 0.5 kg of the 7.5 cm Hl), 7 s reload, the slowest and widest shell in the game (90 m/s, real 381): an arcing gun for hull-down tanks and roofs, not for moving targets. barrel_length_m 2.85: the howitzer ends about where the hull nose does (afvdatabase overhang 0, like the M3's 2.95) and the 22.5-calibre tube is shorter. max/min elevation are the real limits. Researched: caliber, historical.* (MV, elevation, HEAT pen range with the conflict noted)."
+  "note": "Sidegrade of the Sherman (M4(105) / M4A3(105), assault gun). HEAT-only in the game (M67; M1 HE not modelled yet): flat pen 110 (real 102 mm @0 deg, up to ~140 @30 deg quoted), big damage 200 (3 hits kill a 600 hp tank; HEAT filler 1.33 kg against 0.5 kg of the 7.5 cm Hl), 7 s reload, the slowest and widest shell in the game (90 m/s, real 381): an arcing gun for hull-down tanks and roofs, not for moving targets. barrel_length_m 2.85: the howitzer ends about where the hull nose does (afvdatabase overhang 0, like the M3's 2.95) and the 22.5-calibre tube is shorter. max/min elevation are the real limits. Researched: caliber, historical.* (MV, elevation, HEAT pen range with the conflict noted). gravity_mult 3.0 (estimated, B042): the gun falls under rules/sim.json ballistics.gravity_mps2 (20) x this, so the shell at 90 m/s arcs about 6 m above the muzzle line over 90 m and reaches max_range_m at max_elevation_deg (arcade scale, not the real 450 m/s / 9.81)."
 }
