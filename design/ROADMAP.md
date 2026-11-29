@@ -34,6 +34,11 @@ Note (2026-11-29): [ADR 0015](decisions/0015-hull-is-the-main-target.md) (hull i
 now shows in the batches, but same-tier Pz IV vs M4 is 81-85 % and the arena favours one seat
 ([hull-target batch](reviews/2026-11-29_hull_target_batch/README.md), B020-B022).
 
+Note (2026-11-29, 1.5 / 1.7 follow-up): [ADR 0016](decisions/0016-fair-view-vision-range.md) (fair view) is built:
+sight 100 m in the sim, guns 110 m, bots fight at 40-70 m, the camera fits one world rectangle on every screen with
+wide zoom, sight ring, edge arrows and a hit-direction arc; arena point-symmetric, M3 +12 % pen; Pz IV vs M4 now
+50.5 % head-on / 55 % flank ([fair-view review](reviews/2026-11-29_fair_view/README.md)). -> David plays (A2).
+
 ## Phase 2: mini-MOBA vs AI
 
 Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance.md#match-brain-phase-2-3-draft).
