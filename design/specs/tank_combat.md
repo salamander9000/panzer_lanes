@@ -111,6 +111,8 @@ migration in Phase 2 item 2.2); the hit boxes still decide the face (a turret hi
 | partial | `partial_r_min <= r < 1` (0.6) | `damage * lerp(partial_min_mult, 1, (r - 0.6) / 0.4)` (0.25..1) |
 | chip | `r < partial_r_min` | `damage * chip_mult` (0.05) |
 
+- **Face multiplier** ([ADR 0006](../decisions/0006-armour-faces-damage-curve.md) amendment): the damage of every result is
+  scaled by `face_damage_mult[face]` (front 0.8, side 1.15, rear 1.15, roof 1.15).
 - HE: pen small; on non-pen still deals `he_splash_damage` with a low armour factor (good vs light tanks and waves).
 - One HP pool per tank; 0 HP = destroyed (wreck stays as a `high` obstacle for a while, data).
 - No crits, ammo racks or module damage in Phase 1. A short **track hit** (slow for 2 s) is a candidate for Phase 3.
