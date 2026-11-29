@@ -24,7 +24,7 @@ support role builds emplacements ([ADRs 0019-0022](decisions/README.md)).
 | Tools | validate_data, test, check_doc_links, worktree, shot, play (David's launcher: fullscreen, sound, log `out/play.log`; **Steam launcher ready**: desktop entry "Panzer Lanes (dev)" for Steam Remote Play, 2026-11-29; mouse aiming over remote play / RDP fixed with a visible dot cursor, B017), godot, sync_agent_twins; `batch.sh duel` (bot vs bot headless, metrics, [ai_and_balance as built](specs/ai_and_balance.md#as-built)) | `tools/` |
 | Sim, game, data | `DataDB` loader + validator (87 tests), `data/rules/sim.json` + `armour.json` (estimated); tanks Pz IV H, Pz IV G, M4A1 (75), Tiger I; 7 guns (incl. tier 2 lines with HEAT), 4 armour kits, 2 engines, draft rosters tiers 0-5 ([progression as built](specs/progression.md#as-built)) ([tank_combat as built](specs/tank_combat.md#as-built)); deterministic combat sim (tick loop, movement, collision, turret, gun, shells, armour; ~8000 ticks/s headless) + `duel_arena` greybox map ([architecture as built](specs/architecture.md#sim-core-roadmap-11-13)); duel bot `sim/ai/` with easy / normal / hard in `data/ai/difficulty.json` ([ai_and_balance as built](specs/ai_and_balance.md#as-built)); hull-is-main-target hit height (ADR 0015); sight rule `sim/world/vision.gd` (ADR 0016); 415 tests | `sim/`, `data/`, `tests/` |
 | Assets | First credited greybox duel audio set ready to wire in the duel view; Poly Haven textures deferred to Phase 5 (world art) | [Audio cue list](../assets/audio/README.md), [credits](../CREDITS.md) |
-| Tank models | Pz IV H (`build_tank.py`) rejected by David; Pz IV G (`build_pz4g.py`, blueprint-plane coordinates in `specs/pz4g.json`, 12.1k tris, 4 critique rounds + polish: flat turret front, generic edge highlights, recommended in-game light in art_style) pending David's final look (A4); data `pz4g.json` matches the model; **in the duel** since 2026-11-30 (default German tank, motion, wreck, new scene light; A5) | [art_style as built](specs/art_style.md#as-built), [pz4g renders](models/pz4g/README.md) |
+| Tank models | Pz IV H (`build_tank.py`) rejected by David; Pz IV G (`build_pz4g.py`, blueprint-plane coordinates in `specs/pz4g.json`, 12.1k tris, 4 critique rounds + polish: flat turret front, generic edge highlights, recommended in-game light in art_style) pending David's final look (A4); data `pz4g.json` matches the model; **in the duel** since 2026-11-30 (default German tank, motion, wreck, new scene light; A5); M4A1 Sherman (75) `m4_75` (`build_m4_75.py`, PSC Aug 1943, 13.9k tris, 5 critique rounds: reads as an M4A1, style "mostly" at the pz4g bar) pending David (A6), not yet in the duel | [art_style as built](specs/art_style.md#as-built), [pz4g renders](models/pz4g/README.md), [m4_75 renders](models/m4_75/README.md) |
 
 ## In progress
 
@@ -48,6 +48,10 @@ Plan (David, 2026-11-28; all Claude agents except audio on GPT):
    recoil, per-side track scroll, pitch / bob, muzzle flash at Muzzle, dust trail, charred wreck pose; art_style light
    (sun, sky ambient, AgX, SSAO, camera-following 4-split shadows); far-zoom outline switch off. pz4g vs m4_75 53 %
    head-on; ~173-181 fps at 3440x1440 ([review](reviews/2026-11-30_pz4g_in_game/README.md)). -> **David looks** (A5).
+9. `m4-model` (2.3 first piece, **done** 2026-11-29, Smoke + 5 fresh-critic rounds): M4A1 Sherman (75) model
+   `m4_75.glb` (PSC Aug 1943, blueprint-plane method, 13.9k tris; data shape aligned to the drawing: hull roof /
+   ring 1.92 m, turret 2.05 x 2.0 x 0.725, ring-to-muzzle 2.80). Critic R4/R5: reads as an M4A1 (75), pz4g style
+   "mostly" (leftovers B046). -> **David looks** (A6). Not yet wired into the duel (`data/view/models.json`).
 
 Shared contracts written first: data schemas ([data/README](../data/README.md#schemas-phase-1)), sim API
 ([architecture](specs/architecture.md#sim-api)).

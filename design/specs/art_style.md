@@ -154,6 +154,31 @@ The pz4g model and the recommended light are in the duel (`game/view/tank_view.g
   (`material_overlay`, cull front, grown along the normals) on every model mesh while the wheel zoom is at or beyond
   `min_zoom`; its width follows the camera so it stays about `grow_px` wide.
 
+Third model, M4A1 Sherman (75) (2026-11-29, pending David A6: [design/models/m4_75](../models/m4_75/README.md)): Pressed
+Steel Car, Aug 1943, same method and node contract as pz4g; 13.9k triangles; not yet in `data/view/models.json`.
+What the M4 needed that the Pz IV didn't:
+
+- **Own module, shared builder untouched**: `assets/source/tanks/build_m4_75.py` + `specs/m4_75.json`; `build_tank.py`
+  unchanged (pz4g geometry identical; its glb hash only differs by the embedded palette image, which Godot replaces
+  through the import mapping).
+- **Deterministic order**: bmesh returned bevels, duplicates and convex hulls in an address-dependent order, so 1 in 4
+  builds differed; `build_m4_75.py` sorts bevel edges, rebuilds convex hulls canonically and sorts verts / faces before
+  export. The shared builder has the same flaw (pz4g, B047).
+- **Cast forms**: upper hull as lofted cross-sections with 26-34 cm soft shoulders, a slight side bulge and a
+  bulbous rear; hoods as convex blisters on the glacis; a crowned turret shell. Flat plates (appliqué) keep plain bevels.
+- **Edge wear on rounded castings**: spec keys `edge_paint` (bevel faces of a part take a given swatch, here
+  `olive_drab_worn`) and `worn_bands` (a worn line along a lofted crest), broken by `paint.edge_break` (a fixed hash
+  leaves 15 % of bevel faces / 25-35 % of band faces unworn). Module-only keys.
+- **Plain paint instead of camo**: olive drab (80, 76, 49) with value shading by face slope (tops full value, sides
+  x0.86-0.88, running gear x0.84) and the pz4g turret-base band and ring disc; markings as mesh stars (crisp edges),
+  not decal cells.
+- **Palette**: `olive_drab` revalued, new cells `wood_dark` 19, `olive_drab_worn` 20, `olive_drab_dark` 21,
+  `rubber_light` 22 (pz4g cells unchanged).
+- **Swappable gun**: everything that elevates is the spec's `gun` block built by `build_gun()` (or `gun_ref` to a
+  separate gun JSON), for the later 76 mm / 105 mm variants (ROADMAP 2.3).
+- **Drawing scale per axis**: the only 4-view found (the-blueprints 60116) doesn't match the published dimensions at
+  one scale (137 / 129 / 133 px/m along / up / across), so each view was resampled per axis.
+
 ## Reuse from hotf
 
 Allowed: hotf's CC0 Poly Haven textures and CC0 / CC BY sounds with their credit lines (copy them into

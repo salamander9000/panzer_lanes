@@ -213,7 +213,7 @@ SSAO), not yet applied in Godot (B036).
 - The recommended in-game light is a Blender approximation; Olive drab on the greybox green ground stays a
   low-contrast pairing by nature (shape, shadow, the dark ring band and the white stars carry it).
 
-Leftovers from the round 5 critic (to design/BUGS.md, see BUGS for the id):
+Leftovers from the round 5 critic (design/BUGS.md B046, B049; builder determinism B047, data B048):
 
 - (major) Edge highlights read as cream dashes / tape: wanted thinner, continuous, less saturated (lighter olive, not
   cream) strips fading out along the glacis edge, sponson shoulder, deck rim and turret roof edge.
