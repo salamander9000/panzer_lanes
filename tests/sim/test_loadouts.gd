@@ -130,12 +130,12 @@ func test_kit_adds_armour_to_the_whole_tank_and_scales_speed() -> void:
 	assert_eq(skirt.loadout["kit"], "test_skirt")
 
 
-func test_kit_roof_add_and_the_data_stay_untouched() -> void:
-	var db := _db_with("kits/test_plate.json", func(d: Dictionary) -> void: d["armour_add"]["roof"] = 8)
-	var d := TankDef.compose(db, "test_pz", {"kit": "test_plate"}, _rules)
-	assert_eq(d.roof_mm, 20.0)
-	assert_eq(db.tank("test_pz")["armour"]["roof_mm"], 12.0, "composing never changes the data")
-	assert_eq(TankDef.compose(db, "test_pz", {}, _rules).roof_mm, 12.0)
+func test_kit_leaves_the_roof_and_the_data_untouched() -> void:
+	# ADR 0023: kits add to front or side only (the validator refuses rear / roof)
+	var d := TankDef.compose(_db, "test_pz", {"kit": "test_plate"}, _rules)
+	assert_eq(d.roof_mm, 12.0)
+	assert_eq(_db.tank("test_pz")["armour"]["roof_mm"], 12.0, "composing never changes the data")
+	assert_eq(TankDef.compose(_db, "test_pz", {}, _rules).plate("front").x, 80.0)
 
 
 func test_engine_scales_speed_acceleration_and_turning() -> void:

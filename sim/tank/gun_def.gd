@@ -39,8 +39,8 @@ var pen_mult: float = 1.0
 var ammo: Dictionary = {}
 
 
-## [param rules] supplies the default elevation limits of a gun that sets none.
-static func from_dict(gun_id: String, d: Dictionary, rules: SimRules = null) -> GunDef:
+## [param rules] (required) supplies the default elevation limits of a gun that sets none.
+static func from_dict(gun_id: String, d: Dictionary, rules: SimRules) -> GunDef:
 	var g := GunDef.new()
 	g.id = gun_id
 	g.reload_s = float(d["reload_s"])
@@ -57,9 +57,9 @@ static func from_dict(gun_id: String, d: Dictionary, rules: SimRules = null) -> 
 	g.gravity_mult = float(d.get("gravity_mult", 1.0))
 	g.barrel_length_m = float(d.get("barrel_length_m", -1.0))
 	g.min_elevation_rad = deg_to_rad(float(d["min_elevation_deg"])) if d.has("min_elevation_deg") \
-			else (rules.default_min_elevation_rad if rules != null else -0.5 * PI)
+			else rules.default_min_elevation_rad
 	g.max_elevation_rad = deg_to_rad(float(d["max_elevation_deg"])) if d.has("max_elevation_deg") \
-			else (rules.default_max_elevation_rad if rules != null else 0.5 * PI)
+			else rules.default_max_elevation_rad
 	var kinds: Array = (d["ammo"] as Dictionary).keys()
 	kinds.sort()
 	for kind: String in kinds:

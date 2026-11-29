@@ -783,15 +783,26 @@ func test_gun_needs_ap_or_heat() -> void:
 
 
 func test_default_ammo_must_name_an_ammo_kind() -> void:
-	var errors := _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["default_ammo"] = "apcr")
-	_assert_error(errors, [GUN_HEAT + ": default_ammo: 'apcr' is not an ammo kind of this gun"])
+	var errors := _load_mutated(GUN_HEAT, func(d: Dictionary) -> void:
+		d["ammo"]["apcr"] = {"pen_mm": {"0": 100}, "damage_mult": 1.0}
+		d["default_ammo"] = "apcr")
+	_assert_error(errors, [GUN_HEAT + ": default_ammo: 'apcr' must be ap or heat"])
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["default_ammo"] = "ap")
+	_assert_error(errors, [GUN_HEAT + ": default_ammo: 'ap' is not an ammo kind of this gun"])
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["default_ammo"] = "")
+	_assert_error(errors, [GUN_HEAT + ": default_ammo: '' must be ap or heat"])
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d.erase("default_ammo"))
 	_assert_error(errors, [GUN_HEAT + ": default_ammo: required when the gun has no ap ammo"])
 	# (the pen table is cut to one key: JSON.stringify sorts keys as strings, which would scramble "50" and "150")
 	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
 		d["ammo"]["ap"]["pen_mm"] = {"0": 100}
+		d["ammo"]["heat"] = {"pen_mm_flat": 80, "damage_mult": 1.0}
+		d["default_ammo"] = "heat")
+	assert_eq(errors, PackedStringArray(), "an ap gun may default to the other kind it has (heat)")
+	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
+		d["ammo"]["ap"]["pen_mm"] = {"0": 100}
 		d["default_ammo"] = "he")
-	assert_eq(errors, PackedStringArray(), "an ap gun may default to another kind it has")
+	_assert_error(errors, [GUN_A + ": default_ammo: 'he' must be ap or heat"])
 	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
 		d["ammo"]["ap"]["pen_mm"] = {"0": 100}
 		d["default_ammo"] = "heat")
@@ -818,10 +829,39 @@ func test_gun_elevation_and_barrel_keys() -> void:
 	assert_eq(errors, PackedStringArray(), "min == max is allowed")
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d.erase("max_elevation_deg"))
 	assert_eq(errors, PackedStringArray(), "min alone is not compared")
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["max_elevation_deg"] = -20)
+	_assert_error(errors, [GUN_HEAT + ": min_elevation_deg: must not be above max_elevation_deg"])
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d.erase("min_elevation_deg"); d["max_elevation_deg"] = -20)
+	_assert_error(errors, [GUN_HEAT + ": max_elevation_deg: is below the default minimum elevation"])
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d.erase("max_elevation_deg"); d["min_elevation_deg"] = 30)
+	_assert_error(errors, [GUN_HEAT + ": min_elevation_deg: is above the default maximum elevation"])
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["barrel_length_m"] = 0)
 	_assert_error(errors, [GUN_HEAT + ": barrel_length_m: must be > 0"])
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["arcing"] = "yes")
 	_assert_error(errors, [GUN_HEAT + ": arcing: expected true or false"])
+
+
+func test_gun_elevation_limits_stay_inside_90_degrees() -> void:
+	# 90 degrees would make the horizontal speed 0 (division by zero in the range cap)
+	for deg in [90, 95, -90, -100]:
+		var key := "max_elevation_deg" if deg > 0 else "min_elevation_deg"
+		var errors := _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d[key] = deg)
+		_assert_error(errors, [GUN_HEAT + ": %s: must be strictly between -90 and 90" % key])
+	var ok := _load_mutated(GUN_HEAT, func(d: Dictionary) -> void:
+		d["max_elevation_deg"] = 89.9
+		d["min_elevation_deg"] = -89.9)
+	assert_eq(ok, PackedStringArray(), "just inside is fine")
+
+
+func test_default_elevation_limits_of_the_rules_are_checked() -> void:
+	var errors := _load_mutated("rules/sim.json", func(d: Dictionary) -> void:
+		d["ballistics"]["default_min_elevation_deg"] = 20
+		d["ballistics"]["default_max_elevation_deg"] = 10)
+	_assert_error(errors, ["rules/sim.json: ballistics.default_min_elevation_deg: must be below default_max_elevation_deg"])
+	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["ballistics"]["default_max_elevation_deg"] = 90)
+	_assert_error(errors, ["rules/sim.json: ballistics.default_max_elevation_deg: must be strictly between -90 and 90"])
+	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["ballistics"]["default_min_elevation_deg"] = -90)
+	_assert_error(errors, ["ballistics.default_min_elevation_deg: must be strictly between -90 and 90"])
 
 
 # --- tier data: kits and engines -------------------------------------------------------------------------------
@@ -838,16 +878,17 @@ func test_kit_armour_add_keys() -> void:
 	_assert_error(errors, [KIT_SKIRT + ": armour_add.top: unknown face"])
 	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"]["side"] = -1)
 	_assert_error(errors, [KIT_SKIRT + ": armour_add.side: must be >= 0"])
-	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"]["rear"] = "lots")
-	_assert_error(errors, [KIT_SKIRT + ": armour_add.rear: expected a number"])
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"]["side"] = "lots")
+	_assert_error(errors, [KIT_SKIRT + ": armour_add.side: expected a number"])
 	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {"hull": {"side": 5}})
 	_assert_error(errors, [KIT_SKIRT + ": armour_add.hull: old per-part form"])
-	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"]["roof"] = 3)
-	assert_eq(errors, PackedStringArray(), "a roof add is fine")
+	for face in ["rear", "roof"]:
+		errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"][face] = 3)
+		_assert_error(errors, [KIT_SKIRT + ": armour_add.%s: unknown face" % face])   # ADR 0023: kits add to front or side only
 
 
 func test_kit_must_add_something() -> void:
-	var errors := _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {"side": 0, "rear": 0})
+	var errors := _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {"side": 0, "front": 0})
 	_assert_error(errors, [KIT_SKIRT + ": armour_add: must add armour to at least one face"])
 	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {})
 	_assert_error(errors, [KIT_SKIRT + ": armour_add: must add armour to at least one face"])
@@ -858,7 +899,7 @@ func test_kit_slot_must_match_the_faces_it_adds_to() -> void:
 	_assert_error(errors, [KIT_PLATE + ": armour_add: a front kit must add armour to the front face"])
 	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {"front": 10})
 	_assert_error(errors, [KIT_SKIRT + ": armour_add: a side kit must add armour to the side face"])
-	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {"side": 3, "rear": 5})
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {"side": 3, "front": 5})
 	assert_eq(errors, PackedStringArray(), "the side face > 0 is enough")
 
 

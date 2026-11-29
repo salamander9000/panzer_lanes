@@ -335,6 +335,10 @@ Tests: `tests/sim/test_ballistics.gd`, `test_shells.gd`, `test_hull_target.gd`, 
   elevation. At the target distance that is `d x tan(error)` off the aimed height, as the old vertical spread was (flat guns:
   within 0.6 % over 200 fuzzed shots, `test_flat_parity`); nothing was rescaled. `shot_fired.hit_height` / `ShellState.hit_height`
   = the height of the path at the aimed distance.
+- **Elevation error and the per-tick chord**: the elevation error of a shot is added **after** the gun's elevation limit clamp, so dispersion may take the
+  barrel slightly past `min` / `max_elevation_deg` (intended: the limits bound the aim, not the spread). Impact points lie on the straight per-tick
+  chords of the flight (a tick tests the segment between two closed-form positions; `Ballistics.predict` takes the same chords), up to about 0.1 m
+  off the smooth parabola at steep angles.
 - **What a segment hits** (`Shells.sweep`, also used by `Ballistics.predict`): the nearest entry along the segment; ties go to
   this fixed order: obstacles (map order), wrecks (list order, not the shooter's), alive tanks (by id, not the shooter), the
   ground, the bounds.
@@ -421,4 +425,3 @@ Numbers: `rules/sim.json ballistics.path_margin_m` (1.5 m, estimated), `data/vie
   L/24 against a still m4 hull-down behind the 1 m hedge at x = 30:
   `tools/play.sh -- --autostart --player=pz4g --target=m4_75 --loadout-player=gun=kwk37_l24 --opponent=still --player-at=60,15,270 --target-at=22,15,90`
   (headed screenshot: `tools/shot.sh res://game/duel/duel.tscn 30 /tmp/opencode/x.png -- <the same args> --demo`).
-

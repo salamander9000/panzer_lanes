@@ -18,6 +18,12 @@ const HEIGHT_EPS: float = 1.0e-5
 const TIE_DOT_EPS: float = 1.0e-6
 ## `cos(h) * cos(slope)` at or below this counts as grazing: effective armour = the cap.
 const COS_EPS: float = 1.0e-6
+## Faces of a box hit, in the order ties are broken (front, side, rear, roof).
+const FACE_NAMES: Array[String] = ["front", "side", "rear", "roof"]
+const FACE_FRONT: int = 0
+const FACE_SIDE: int = 1
+const FACE_REAR: int = 2
+const FACE_ROOF: int = 3
 
 
 ## Which face of [param obb] the segment `a -> b` enters. Returns `{hit: false}` or
@@ -126,40 +132,45 @@ static func box_hit(obb: Obb, y_lo: float, y_hi: float, a: Vector3, b: Vector3) 
 		return {"hit": false}
 	var inside := t_near < 0.0
 	var t := 0.0 if inside else t_near
-	# candidate faces: [entry t, name, normal]
-	var cands: Array = []
+	# candidate faces as parallel typed arrays (entry t, face index into FACE_NAMES = the tie order, outward-ish normal)
+	var c_t := PackedFloat64Array()
+	var c_face := PackedInt32Array()
+	var c_n := PackedVector3Array()
 	if inside:
-		cands = [[0.0, "front", Vector3(obb.forward.x, 0.0, obb.forward.y)],
-			[0.0, "side", Vector3(obb.right.x, 0.0, obb.right.y)],
-			[0.0, "side", Vector3(-obb.right.x, 0.0, -obb.right.y)],
-			[0.0, "rear", Vector3(-obb.forward.x, 0.0, -obb.forward.y)],
-			[0.0, "roof", Vector3.UP]]
+		c_t = PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0])
+		c_face = PackedInt32Array([FACE_FRONT, FACE_SIDE, FACE_SIDE, FACE_REAR, FACE_ROOF])
+		c_n = PackedVector3Array([Vector3(obb.forward.x, 0.0, obb.forward.y), Vector3(obb.right.x, 0.0, obb.right.y),
+			Vector3(-obb.right.x, 0.0, -obb.right.y), Vector3(-obb.forward.x, 0.0, -obb.forward.y), Vector3.UP])
 	else:
 		if absf(du) >= 1.0e-12:
-			var n_u := Vector3(-obb.forward.x, 0.0, -obb.forward.y) if du > 0.0 else Vector3(obb.forward.x, 0.0, obb.forward.y)
-			cands.append([su.x, "rear" if du > 0.0 else "front", n_u])
+			c_t.append(su.x)
+			c_face.append(FACE_REAR if du > 0.0 else FACE_FRONT)
+			c_n.append(Vector3(-obb.forward.x, 0.0, -obb.forward.y) if du > 0.0 else Vector3(obb.forward.x, 0.0, obb.forward.y))
 		if absf(dv) >= 1.0e-12:
-			var n_v := Vector3(-obb.right.x, 0.0, -obb.right.y) if dv > 0.0 else Vector3(obb.right.x, 0.0, obb.right.y)
-			cands.append([sv.x, "side", n_v])
+			c_t.append(sv.x)
+			c_face.append(FACE_SIDE)
+			c_n.append(Vector3(-obb.right.x, 0.0, -obb.right.y) if dv > 0.0 else Vector3(obb.right.x, 0.0, obb.right.y))
 		if dy < -1.0e-12:
-			cands.append([sy.x, "roof", Vector3.UP])
-	var face := "side"
+			c_t.append(sy.x)
+			c_face.append(FACE_ROOF)
+			c_n.append(Vector3.UP)
+	var face_i := FACE_SIDE
 	var normal := Vector3.ZERO
-	if not cands.is_empty():
+	if not c_t.is_empty():
 		var best_t := -INF
-		for c: Array in cands:
-			best_t = maxf(best_t, float(c[0]))
+		for t_c in c_t:
+			best_t = maxf(best_t, t_c)
 		var best_dot := -INF
-		var order := {"front": 0, "side": 1, "rear": 2, "roof": 3}
-		for c: Array in cands:
-			if (best_t - float(c[0])) * seg_len > TIE_DIST_EPS:
+		for i in c_t.size():
+			if (best_t - c_t[i]) * seg_len > TIE_DIST_EPS:
 				continue
-			var n: Vector3 = c[2]
+			var n := c_n[i]
 			var dot := -(ux * n.x + uy * n.y + uz * n.z)
-			if dot > best_dot + TIE_DOT_EPS or (absf(dot - best_dot) <= TIE_DOT_EPS and int(order[c[1]]) < int(order[face])):
+			if dot > best_dot + TIE_DOT_EPS or (absf(dot - best_dot) <= TIE_DOT_EPS and c_face[i] < face_i):
 				best_dot = dot
-				face = c[1]
+				face_i = c_face[i]
 				normal = n
+	var face: String = FACE_NAMES[face_i]
 	var h := PI * 0.5
 	if face == "roof":
 		h = acos(clampf(-uy, 0.0, 1.0))

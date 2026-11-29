@@ -83,7 +83,7 @@ key means changing this table, the validator and its users in the same commit.
 | `shells.hull_down_vertical_mult` (req) | float > 0 | ([ADR 0018](../design/decisions/0018-hull-down-smaller-target.md)) extra factor on the vertical aim error of a shot whose intended target is hull-down (`vertical_dispersion_mult` x this): a hull-down tank is a smaller target. 3.0, estimated, tuned by batch 2026-11-30 |
 | `ballistics.gravity_mps2` (req) | float > 0 | ([ADR 0020](../design/decisions/0020-ballistic-shells-heat.md)) gravity of every shell; a gun scales it with its `gravity_mult`. 20, estimated (arcade scale; real 9.81) |
 | `ballistics.obstacle_height_default_m` (req) | object `low` / `high` -> float > 0 | height (m) of a map obstacle without its own `height_m`: low 1.0, high 6.0, estimated. A shell lower than this inside the footprint hits it |
-| `ballistics.default_min_elevation_deg`, `default_max_elevation_deg` (req) | float | gun elevation limits of a gun that sets none (-10 / +20, estimated) |
+| `ballistics.default_min_elevation_deg`, `default_max_elevation_deg` (req) | float | gun elevation limits of a gun that sets none (-10 / +20, estimated); strictly inside -90 .. 90, min < max |
 | `ballistics.path_margin_m` (req) | float > 0 | a predicted shell path ([`ShotPreview`](../design/specs/tank_combat.md#reticle-aim-line-spread-circle-and-bot-arc-aiming-22-ballistics-part-2)) that ends this many metres (horizontally) before the aim distance still counts as reaching the aim point; used by the HUD aim line and the bots' blocked-path rule. 1.5, estimated |
 | `vision.default_m` (req) | float > 0 | ([ADR 0016](../design/decisions/0016-fair-view-vision-range.md)) sight range of a tank without its own `vision_m`: an enemy is seen when its hull centre is within this distance of the viewer's hull centre and a line from the viewer's turret pivot to the enemy's pivot, hull centre or a hull corner crosses no `high` obstacle or wreck (`low` obstacles never block sight); see `sim/world/vision.gd` |
 | `movement.standing_speed_mps` (req) | float > 0 | below this speed a tank turns at `turn_dps` (standing) instead of `turn_dps_moving` |
@@ -130,11 +130,11 @@ damage base, is scaled by `1 + uniform(-f, f)`, drawn from the match rng after t
 | `ammo.ap` | object | `pen_mm`: object, **game** distance in m (string keys, ascending, first key "0") -> vertical-plate mm; linear between keys, clamped at the ends; `damage_mult`. A gun needs `ap` or `heat` (HE alone is not enough) |
 | `ammo.apcr`, `ammo.he` | object | same shape; `he` adds `splash_radius_m` (Phase 2) |
 | `ammo.heat` | object | `pen_mm_flat` (float > 0: HEAT penetration does not fall with distance, so no table), `damage_mult` (float > 0). `GunDef` skips ammo kinds without `pen_mm` / `pen_mm_flat`. HEAT ricochets above `rules/armour.json heat_ricochet_deg`; a shell flies the gun's `default_ammo` |
-| `default_ammo` | str | the ammo kind loaded at the start, a key of `ammo`; required when the gun has no `ap`, optional otherwise |
+| `default_ammo` | str | the ammo kind loaded at the start: `ap` or `heat` (the only kinds with behaviour) and a key of `ammo`; required when the gun has no `ap`, optional otherwise |
 | `arcing` | bool | the shell flies a high arc (howitzer-like guns); informational (every shell is ballistic, [ADR 0020](../design/decisions/0020-ballistic-shells-heat.md)), the view draws an arc preview for these |
 | `gravity_mult` | float > 0 | factor on `rules/sim.json ballistics.gravity_mps2` for this gun's shells (default 1). The arcing guns use 3.5 (`kwk37_l24`) and 3.0 (`m4_105`), estimated (B042): a lob over 90 m peaks 6+ m high and the farthest throw at the maximum elevation reaches `max_range_m` |
 | `shape_override` | object | ([ADR 0024](../design/decisions/0024-upgrades-change-the-model.md)) `{hull?: {...}, turret?: {...}}`: keys of the tank's `shape.hull` (`length_m`, `width_m`, `height_m`) / `shape.turret` (the keys above) replaced while this gun is fitted (a heavier turret, say); applied before the kit's `shape_override`; a turret override on a casemate is ignored |
-| `min_elevation_deg`, `max_elevation_deg` | float | gun elevation limits (min <= max when both are given; absent: `rules/sim.json ballistics.default_*_elevation_deg`). The gun elevates to the low-arc solution through the aimed point, limited to these |
+| `min_elevation_deg`, `max_elevation_deg` | float | gun elevation limits (each strictly inside -90 .. 90: at 90 the horizontal speed is 0; the effective min, the gun's or the default, is not above the effective max; absent: `rules/sim.json ballistics.default_*_elevation_deg`). The gun elevates to the low-arc solution through the aimed point, limited to these |
 | `barrel_length_m` | float > 0 | overrides the tank's `shape.muzzle.barrel_length_m` while this gun is fitted |
 | `historical` | object | `pen_mm_by_m` (real metres), `plate` (e.g. `"30 deg from vertical"`), `range_scale`, `vertical_conversion` (how the game table was derived), real `reload_s` / `muzzle_velocity_mps` |
 
@@ -145,7 +145,7 @@ Flat folder. An armour kit bought for a tank (listed in its `upgrades.kits`).
 | Key | Type | Meaning |
 |---|---|---|
 | `name`, `slot` (req) | str, `front`/`side` | identity; the slot the kit occupies |
-| `armour_add` (req) | object | one flat set for the whole tank ([ADR 0023](../design/decisions/0023-one-armour-set-per-tank.md)): optional `front`, `side`, `rear`, `roof` = mm added to that face (float >= 0); other keys are errors, the old `hull` / `turret` blocks too. At least one value > 0; a `front` kit must add > 0 to `front`, a `side` kit to `side` |
+| `armour_add` (req) | object | one flat set for the whole tank ([ADR 0023](../design/decisions/0023-one-armour-set-per-tank.md)): optional `front`, `side` = mm added to that face (float >= 0); other keys (`rear`, `roof`, the old `hull` / `turret` blocks) are errors. At least one value > 0; a `front` kit must add > 0 to `front`, a `side` kit to `side` |
 | `shape_override` | object | as on guns (ADR 0024, e.g. a hull variant): replaces keys of `shape.hull` / `shape.turret` while the kit is fitted; applied after the gun's |
 | `speed_mult`, `accel_mult` | float > 0 | multipliers on the tank's top speed and acceleration (absent = 1) |
 | `model_parts` | strs | names of the model parts the kit shows (may be empty or absent) |
@@ -194,9 +194,9 @@ Ballistics and armour (ADR 0020 / 0023): the `ballistics` block of `rules/sim.js
 Tier data (`upgrades`, kits, engines, rosters): every gun / kit / engine id in a tank's `upgrades` exists; no id twice
 in one list; exactly one `stock: true` gun, free and without `requires`; every `requires` names another entry of the
 same list and the chains have no loop (an error per loop); the tank's `gun` is one of its `upgrades.guns`; `abilities`
-only has the key `E`, a non-empty string. Guns: at least one of `ammo.ap` / `ammo.heat`; `default_ammo` is a key of
-`ammo` (required without `ap`); `min_elevation_deg <= max_elevation_deg`; `ammo.heat.pen_mm_flat > 0`. Kits: `slot`
-`front` or `side`, only `hull`/`turret` blocks and `front`/`side`/`rear`/`roof` faces, no negative mm, something added,
+only has the key `E`, a non-empty string. Guns: at least one of `ammo.ap` / `ammo.heat`; `default_ammo` is `ap` or `heat` and a key of
+`ammo` (required without `ap`); elevation limits strictly inside (-90, 90) and effective min <= max (against the rules' defaults when only one is set); `ammo.heat.pen_mm_flat > 0`. Kits: `slot`
+`front` or `side`, only `front` / `side` faces (ADR 0023: no `hull`/`turret` blocks, no `rear`/`roof`), no negative mm, something added,
 a `front` (`side`) kit adds to a front (side) face, multipliers > 0. Engines: multipliers > 0. Rosters: the file name is a
 side; tiers 0..5 each exactly once; every id in `roles` is a tank of that side with the tier of the roster tier and the
 role of the roster role (`scout` counts as `light`); a `planned` id is not an existing tank; no id appears twice in a

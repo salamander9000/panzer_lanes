@@ -648,6 +648,9 @@ func test_heat_ricochets_above_its_own_angle() -> void:
 	assert_ne(h2[0].data["result"], "ricochet", "the same shot with AP is under its 70 degrees")
 
 
+const GOLDEN_SPREAD_ZERO_HASH: int = 877273099675831630
+const GOLDEN_SPREAD_ZERO_EVENTS: int = 108
+
 # --- spread knobs (B027) ---------------------------------------------------------------------------------------------
 
 func _spread_match(pen_f: float, dmg_f: float, keys: bool = true, seed_value: int = 5) -> Match:
@@ -682,6 +685,15 @@ func test_spread_knobs_at_zero_change_nothing() -> void:
 	assert_eq(zero.rules.armour.pen_spread_frac, 0.0)
 
 
+func test_spread_knobs_at_zero_hash_to_the_pinned_golden_value() -> void:
+	# regression guard for the random-number order of a duel (two draws per shot, none for the knobs at 0): fixture tanks,
+	# gun with 0.5 deg dispersion, both firing every reload for 400 ticks, seed 5. The constant is the hash recorded when
+	# the knobs were added; change it only when the rules deliberately change the random stream or the outcome.
+	var m := _spread_match(0.0, 0.0, true, 5)
+	assert_eq(m.state_hash(), GOLDEN_SPREAD_ZERO_HASH, "state hash after 400 ticks (%d shots hit)" % SimTestUtil.of_type(m.event_log, &"shell_hit").size())
+	assert_eq(m.event_log.size(), GOLDEN_SPREAD_ZERO_EVENTS, "and the number of events")
+
+
 func test_spread_knobs_scale_pen_and_damage_deterministically() -> void:
 	var a := _spread_match(0.1, 0.2)
 	var b := _spread_match(0.1, 0.2)
@@ -696,7 +708,7 @@ func test_spread_knobs_scale_pen_and_damage_deterministically() -> void:
 	assert_gt(pens.size(), 5, "penetration varies per hit")
 	assert_gt(dmgs.size(), 5, "and so does the damage")
 	for e in SimTestUtil.of_type(a.event_log, &"shell_hit"):
-		var base: float = m_pen_at(a, float(e.data["distance"]))
+		var base: float = _m_pen_at(a, float(e.data["distance"]))
 		assert_between(float(e.data["pen"]), base * 0.9 - 1e-6, base * 1.1 + 1e-6, "pen within +-10 %")
 		assert_lte(int(e.data["damage"]), roundi(100.0 * 1.2 * 1.15))
 	# one knob only: only the pen varies
@@ -708,7 +720,7 @@ func test_spread_knobs_scale_pen_and_damage_deterministically() -> void:
 	assert_eq(d1.size(), 1, "damage is fixed when only the pen spread is on (pen results do 100 x 0.8 or 1.15)")
 
 
-func m_pen_at(m: Match, distance: float) -> float:
+func _m_pen_at(m: Match, distance: float) -> float:
 	return m.defs[0].gun.pen_at(distance)
 
 

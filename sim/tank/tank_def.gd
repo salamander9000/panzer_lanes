@@ -146,7 +146,7 @@ static func check_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> P
 ## Builds the def of tank [param tank_id] with [param loadout] (`{gun?, kit?, engine?}` ids, see [method check_loadout];
 ## the caller validates) from [param db]; pure, numbers only from data:
 ## - gun: the loadout gun, else the stock gun; its `barrel_length_m` replaces the tank's muzzle barrel length;
-## - kit: `armour_add` (`front` / `side` / `rear` / `roof` mm) is added to the tank's plates, `speed_mult` scales the top
+## - kit: `armour_add` (`front` / `side` mm; the validator refuses other faces, ADR 0023) is added to the tank's plates, `speed_mult` scales the top
 ##   speeds (forward and reverse), `accel_mult` the acceleration;
 ## - engine: `speed_mult` (top speeds), `accel_mult`, `turn_mult` (both turn rates);
 ## - `shape_override` (ADR 0024, optional on the gun and the kit data): `{hull?: {...}, turret?: {...}}` keys replace the

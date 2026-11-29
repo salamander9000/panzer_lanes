@@ -30,7 +30,9 @@ const ROSTER_ROLES: Array[String] = ["light", "medium", "heavy", "td", "support"
 const ROSTER_TIER_MIN: int = 0   # every roster lists each tier MIN..MAX exactly once
 const ROSTER_TIER_MAX: int = 5
 const KIT_SLOTS: Array[String] = ["front", "side"]
-const KIT_FACES: Array[String] = ["front", "side", "rear", "roof"]
+## Ammo kinds a gun may fire by default: the only ones with behaviour (`apcr` / `he` data exists but does nothing yet).
+const DEFAULT_AMMO_KINDS: Array[String] = ["ap", "heat"]
+const KIT_FACES: Array[String] = ["front", "side"]
 const ABILITY_KEYS: Array[String] = ["E"]
 
 # Schema mini-language: a key ending in "?" is optional, a String value is a type, a Dictionary value is a nested
@@ -1102,6 +1104,7 @@ func _load_rules(root: String) -> void:
 		match name:
 			"sim":
 				_check_obj(d, _SIM_SCHEMA, rel, "")
+				_check_sim_rules(d, rel)
 			"armour":
 				_check_obj(d, _ARMOUR_RULES_SCHEMA, rel, "")
 		_rules[name] = _freeze(d)
@@ -1723,8 +1726,10 @@ func _is_convex(points: Array) -> bool:
 
 # --- tier data checks: gun extras, tank upgrades, kits, rosters ---------------------------------------------------
 
-## Cross-key checks of a gun: at least one of `ap` / `heat`, `default_ammo` names an ammo kind of the gun (required
-## without `ap`), `min_elevation_deg` <= `max_elevation_deg`.
+## Cross-key checks of a gun: at least one of `ap` / `heat`, `default_ammo` is `ap` or `heat` (the only ammo kinds with
+## behaviour) and an ammo kind of the gun (required without `ap`), the elevation limits lie strictly inside (-90, 90)
+## degrees (at 90 the horizontal speed is 0 and the flight never advances) and the effective `min_elevation_deg` (the gun's
+## or the rules' default) is not above the effective `max_elevation_deg`.
 func _check_gun_rules(d: Dictionary, rel: String) -> void:
 	var ammo: Variant = d.get("ammo")
 	if ammo is Dictionary:
@@ -1732,14 +1737,48 @@ func _check_gun_rules(d: Dictionary, rel: String) -> void:
 		if not a.has("ap") and not a.has("heat"):
 			_err(rel, "ammo", "needs at least one of ap / heat (he alone is not enough)")
 		var default_ammo: Variant = d.get("default_ammo")
-		if default_ammo is String and default_ammo != "":
-			if not a.has(default_ammo):
+		if default_ammo is String:
+			if not DEFAULT_AMMO_KINDS.has(default_ammo):
+				_err(rel, "default_ammo", "'%s' must be ap or heat (the only ammo kinds with behaviour)" % default_ammo)
+			elif not a.has(default_ammo):
 				_err(rel, "default_ammo", "'%s' is not an ammo kind of this gun (ammo has: %s)" % [default_ammo, ", ".join(a.keys())])
 		elif not d.has("default_ammo") and not a.has("ap"):
 			_err(rel, "default_ammo", "required when the gun has no ap ammo")
-	if _is_num(d.get("min_elevation_deg")) and _is_num(d.get("max_elevation_deg")) \
-			and float(d["min_elevation_deg"]) > float(d["max_elevation_deg"]):
-		_err(rel, "min_elevation_deg", "must not be above max_elevation_deg")
+	for key: String in ["min_elevation_deg", "max_elevation_deg"]:
+		if _is_num(d.get(key)) and not _elevation_ok(float(d[key])):
+			_err(rel, key, "must be strictly between -90 and 90 degrees")
+	var bal: Variant = (_rules.get("sim", {}) as Dictionary).get("ballistics")
+	var lo: Variant = d.get("min_elevation_deg")
+	var hi: Variant = d.get("max_elevation_deg")
+	if lo == null and bal is Dictionary:
+		lo = bal.get("default_min_elevation_deg")
+	if hi == null and bal is Dictionary:
+		hi = bal.get("default_max_elevation_deg")
+	if _is_num(lo) and _is_num(hi) and float(lo) > float(hi):
+		if d.has("min_elevation_deg") and d.has("max_elevation_deg"):
+			_err(rel, "min_elevation_deg", "must not be above max_elevation_deg")
+		elif d.has("min_elevation_deg"):
+			_err(rel, "min_elevation_deg", "is above the default maximum elevation (rules/sim.json ballistics.default_max_elevation_deg = %s)" % str(hi))
+		else:
+			_err(rel, "max_elevation_deg", "is below the default minimum elevation (rules/sim.json ballistics.default_min_elevation_deg = %s)" % str(lo))
+
+
+static func _elevation_ok(deg: float) -> bool:
+	return deg > -90.0 and deg < 90.0
+
+
+## `rules/sim.json ballistics`: the default elevation limits lie strictly inside (-90, 90) and min < max.
+func _check_sim_rules(d: Dictionary, rel: String) -> void:
+	var bal: Variant = d.get("ballistics")
+	if not (bal is Dictionary):
+		return
+	var lo: Variant = bal.get("default_min_elevation_deg")
+	var hi: Variant = bal.get("default_max_elevation_deg")
+	for pair: Array in [["default_min_elevation_deg", lo], ["default_max_elevation_deg", hi]]:
+		if _is_num(pair[1]) and not _elevation_ok(float(pair[1])):
+			_err(rel, "ballistics." + str(pair[0]), "must be strictly between -90 and 90 degrees")
+	if _is_num(lo) and _is_num(hi) and float(lo) >= float(hi):
+		_err(rel, "ballistics.default_min_elevation_deg", "must be below default_max_elevation_deg")
 
 
 ## `upgrades` (guns / kits / engines lists) and `abilities` of a tank; the structure only, references to other files
@@ -1868,8 +1907,8 @@ func _check_upgrade_references() -> void:
 							"unknown %s id '%s' (no %ss/%s.json)" % [spec[1], ref, spec[1], ref])
 
 
-## `armour_add` (ADR 0023): one flat set for the whole tank, `front` / `side` / `rear` / `roof` = mm added (>= 0; unknown
-## keys are errors, the old `hull` / `turret` blocks too); something must be added, and a front (side) kit must add to
+## `armour_add` (ADR 0023): one flat set for the whole tank, `front` / `side` = mm added (>= 0; unknown keys, `rear` / `roof`
+## included, are errors, the old `hull` / `turret` blocks too); something must be added, and a front (side) kit must add to
 ## `front` (`side`).
 func _check_kit_rules(d: Dictionary, rel: String) -> void:
 	var add: Variant = d.get("armour_add")

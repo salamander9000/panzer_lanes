@@ -23,6 +23,7 @@ enum Phase { START, PLAYING, PAUSED }
 
 var _db: DataDB = DataDB.new()
 var _cfg: Dictionary = {}
+var _sim_rules: SimRules = null   # built once in _ready from the data (map defaults); the match builds its own
 var _phase: Phase = Phase.START
 var _tick_dt: float = 1.0 / 30.0
 var _tick_hz: float = 30.0
@@ -101,8 +102,8 @@ func _ready() -> void:
 	_start_name = duel_cfg["default_start"]
 	_opponent = String(duel_cfg["default_opponent"])
 	var autostart := _parse_args()
-	var map_def := MapDef.from_dict(duel_cfg["default_map"], _db.map(duel_cfg["default_map"]),
-			SimRules.from_dicts(_db.rules("sim"), _db.rules("armour")))
+	_sim_rules = SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"))   # once: the start panel's map and every later use
+	var map_def := MapDef.from_dict(duel_cfg["default_map"], _db.map(duel_cfg["default_map"]), _sim_rules)
 	_start_panel.setup(_db, map_def.start_names(), _player_tank, _target_tank, _start_name, _opponent, _cfg["hud"]["menu"])
 	_start_panel.start_requested.connect(_on_start_requested)
 	_ui.add_child(_start_panel)
