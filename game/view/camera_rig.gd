@@ -54,7 +54,7 @@ func add_trauma(amount: float) -> void:
 	_trauma = minf(_trauma + amount, 1.0)
 
 
-## Wheel steps (+1 in, -1 out), follow mode only.
+## Wheel steps (+1 in, -1 out). The duel calls it in every camera mode; only the follow camera shows it.
 func add_zoom_steps(steps: int) -> void:
 	zoom = CameraMath.step_zoom(zoom, steps, float(_cfg["follow"]["zoom_step"]))
 

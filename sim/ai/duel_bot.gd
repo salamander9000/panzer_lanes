@@ -98,10 +98,9 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String) -> void:
 	var me := m.state.tanks[p_seat_id]
 	_nav = BotNav.new(m.state.map, profile)
 	_driver = BotDriver.new(profile, _nav, me.def, _rng)
+	_high = Vision.high_polys(m.state)
 	for ob in m.state.map.obstacles:
-		if ob.high:
-			_high.append(ob.poly)
-		else:
+		if not ob.high:
 			_low.append(ob.poly)
 	_self_ghost = TankState.spawn(me.id, me.team, me.def, me.pos, me.heading)
 	for t in m.state.tanks:
@@ -225,9 +224,12 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	var s_engage := 1.0
 	var s_flank := 0.0
 	var s_cover := 0.0
-	if p.flank_trigger_frac > 0.0 and _best_result != "pen" and _flank_better:
-		var trigger := p.flank_trigger_frac * (p.flank_release_mult if cur == FLANK else 1.0)
-		if _best_frac < trigger:
+	if p.flank_trigger_frac > 0.0 and _best_result != "pen":
+		if cur == FLANK and me.pos.distance_to(_flank_goal(me, ghost)) > p.arrive_m:
+			# a flank under way is finished (not re-judged every think) unless the shot from here penetrates by now
+			if _best_frac < p.flank_trigger_frac * p.flank_release_mult:
+				s_flank = p.flank_score
+		elif _flank_better and _best_frac < p.flank_trigger_frac:
 			s_flank = p.flank_score
 	var wants_reload := me.reload_left_s >= p.cover_reload_min_s
 	var wants_hp := hpf < p.cover_hp_frac
@@ -498,7 +500,7 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 		fire_block = &"reload"
 		_ready_wait = 0
 		return
-	if _dist > gun.max_range_m * p.fire_range_frac:
+	if _dist > _fire_range(gun):
 		fire_block = &"range"
 		_ready_wait = 0
 		return
@@ -513,7 +515,7 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 		fire_block = &"bloom"
 		return
 	var muzzle := pivot + SimMath.dir(me.turret_yaw) * me.def.barrel_length_m
-	if BotLos.segment_blocked(muzzle, pivot + SimMath.dir(SimMath.heading_of(aim_vec)) * _dist, _high, m.state.wrecks):
+	if Vision.segment_blocked(muzzle, pivot + SimMath.dir(SimMath.heading_of(aim_vec)) * _dist, _high, m.state.wrecks):
 		fire_block = &"line"
 		return
 	var ev := _evaluate(pivot, ghost, m.rules, gun, _low)
@@ -529,6 +531,11 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 
 # --- movement --------------------------------------------------------------------------------------------------
 
+## The farthest a bot fires at: the gun's range scaled by `fire_range_frac`, and never beyond the level's `fire_range_m`.
+func _fire_range(gun: GunDef) -> float:
+	return minf(gun.max_range_m * profile.fire_range_frac, profile.fire_range_m)
+
+
 func _movement(me: TankState) -> Vector2:
 	var p := profile
 	if _target == null or _target.last_seen == null:
@@ -541,9 +548,12 @@ func _movement(me: TankState) -> Vector2:
 		ENGAGE:
 			var stand := dist <= p.engage_range_m
 			if not stand and _target.visible_now and me.reload_left_s <= p.stop_to_fire_s \
-					and dist <= me.def.gun.max_range_m * p.fire_range_frac:
+					and dist <= _fire_range(me.def.gun):
 				stand = true
 			if stand:
+				# too close for the fight band: back off with the front to the enemy toward the stand-off point
+				if p.min_range_frac > 0.0 and _target.visible_now and dist < p.engage_range_m * p.min_range_frac:
+					return _driver.go(me, true, to_enemy + angle_offset)
 				return _driver.hold(me, to_enemy + angle_offset)
 			return _driver.go(me, false, to_enemy)
 		FLANK:

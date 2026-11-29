@@ -195,3 +195,57 @@ func test_team_sees_point_by_range_and_line() -> void:
 	_kill_with_wreck(w, 1)
 	assert_false(Vision.team_sees_point(w.state, 0, Vector2(0, -50)), "the wreck 10 m ahead hides the point behind it")
 	assert_true(Vision.team_sees_point(w.state, 0, Vector2(0, -5)), "a point in front of the wreck is seen")
+
+
+# --- symmetry --------------------------------------------------------------------------------------------------
+
+func test_sight_is_symmetric_around_obstacle_corners_and_a_wreck() -> void:
+	# fuzz on the real duel_arena: tanks of equal vision_m dropped near random obstacle corners with random headings (and
+	# turret yaws, so the pivots move); with a wreck standing about. A sees B exactly when B sees A.
+	var db := DataDB.new()
+	assert_eq(db.load_dir("res://data"), PackedStringArray())
+	var s := MatchSetup.new()
+	s.map_id = "duel_arena"
+	s.start = "headon"
+	s.add_seat(0, "pz4h")
+	s.add_seat(1, "m4_75")
+	var m := Match.new(db, s, 1)
+	var ghost := TankState.spawn(7, 1, m.state.tanks[1].def, Vector2(-40, 10), 0.7)
+	ghost.alive = false
+	m.state.wrecks.append(WreckState.from_tank(ghost, -1))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261129
+	var obstacles := m.state.map.obstacles
+	var seen := 0
+	var hidden := 0
+	for i in 600:
+		var pts: Array[Vector2] = []
+		for k in 2:
+			var ob := obstacles[rng.randi_range(0, obstacles.size() - 1)]
+			var corner := ob.poly.points[rng.randi_range(0, ob.poly.points.size() - 1)]
+			pts.append(corner + Vector2(rng.randf_range(-12.0, 12.0), rng.randf_range(-12.0, 12.0)))
+		if i % 3 == 0:   # also pairs close to each other, past one corner
+			pts[1] = pts[0] + Vector2(rng.randf_range(-60.0, 60.0), rng.randf_range(-60.0, 60.0))
+		for k in 2:
+			var t := m.state.tanks[k]
+			t.pos = pts[k]
+			t.heading = rng.randf_range(-PI, PI)
+			t.turret_yaw = rng.randf_range(-PI, PI)
+		var ab := Vision.can_see(m.state, 0, 1)
+		var ba := Vision.can_see(m.state, 1, 0)
+		assert_eq(ab, ba, "sight differs for %s / %s (headings %.2f %.2f)" % [pts[0], pts[1], m.state.tanks[0].heading, m.state.tanks[1].heading])
+		if ab:
+			seen += 1
+		elif m.state.tanks[0].pos.distance_to(m.state.tanks[1].pos) <= 100.0:
+			hidden += 1
+	assert_gt(seen, 50, "the fuzz sees plenty of lines of sight (%d)" % seen)
+	assert_gt(hidden, 50, "and plenty of blocked ones inside the range (%d)" % hidden)
+
+
+func test_different_vision_ranges_stay_asymmetric() -> void:
+	var opts := _opts([], false, func(id: String, t: Dictionary) -> void:
+		if id == "t_heavy":
+			t["vision_m"] = 150)
+	var m := _pair(120.0, opts, [[0, "t_med"], [1, "t_heavy"]])
+	assert_true(Vision.can_see(m.state, 1, 0))
+	assert_false(Vision.can_see(m.state, 0, 1), "by design: the shorter-sighted tank does not see it")

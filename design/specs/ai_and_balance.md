@@ -105,7 +105,7 @@ var cmd: TankCommand = bot.command_for_tick(match)     # once per tick, BEFORE m
 - **Data**: `data/ai/difficulty.json` (all `estimated`), keys in [data/README](../../data/README.md#aidifficultyjson).
   Levels easy / normal / hard: think 12 / 6 / 3 ticks, reaction 20 / 10 / 5, aim error 2.5 / 1.0 / 0.3 deg, lead
   0.3 / 0.75 / 1.0, angling 0 / 0.5 / 1.0, max angle 30 / 35 / 40, retreat 0.1 / 0.25 / 0.3, `engage_range_m`
-  45 / 55 / 65 (ADR 0016, was 70 / 85 / 85), `flank_trigger_frac` 0 / 0.9 / 0.9 (P4, below), cover on hp < 0 / 0.5 / 0.6 and
+  52 / 55 / 65 (ADR 0016, was 70 / 85 / 85), `fire_range_m` 60 / 90 / 90, `flank_trigger_frac` 0 / 0.9 / 0.9 (P4, below), cover on hp < 0 / 0.5 / 0.6 and
   **never for reload** (`cover_reload_min_s` 99 at every level, see "Fair view"); `angle_samples` 8; plus a shared
   `brain` block (steering, cover, stuck, aim). Structural consts left in code carry a `##` reason (`AMMO_KIND`,
   `COVER_RAY_M`, `PUSH_DEADBAND`, ...).
@@ -162,7 +162,7 @@ removed from `duel_arena.json` (measured seat 0 head-on 71.5 -> 47 %). The bot i
   after 2.1 s (batch `first_sight_s`). When it loses the enemy it drives toward the last sighting only as far as
   `engage_range_m * approach_stop_frac` from it (closer than that: looks elsewhere), so it does not drive onto the spot
   and brawl at point blank round a house.
-- **Ranges** (data): guns `max_range_m` 110; `engage_range_m` 45 / 55 / 65; `retreat_safe_m` 140 -> 110 (beyond sight);
+- **Ranges** (data): guns `max_range_m` 110; `engage_range_m` 52 / 55 / 65; `levels.*.fire_range_m` 60 / 90 / 90 (below); `retreat_safe_m` 140 -> 110 (beyond sight);
   `flank_radius_m` 40 -> 55 (the flank circle is the fight band). Reviewed and left: `cover_search_m` 40,
   `cover_trigger_range_mult` 1.5 (cover considered inside 68 / 82 / 98 m), `idle_aim_m` 60, `retreat_step_m` 40,
   `search_reach_m` 12, `search_grid_div` 6.
@@ -170,7 +170,9 @@ removed from `duel_arena.json` (measured seat 0 head-on 71.5 -> 47 %). The bot i
   the enemy's facing armour is **not a penetration** with an expected damage share below the trigger, **and** the enemy gun
   does at least `brain.flank_deficit_frac` (0.15) more expected damage to its hull than it does to his (it is losing the
   exchange), **and** the flank position (`flank_goal`, 120 deg off the enemy's heading at 55 m) gives a penetration or
-  `brain.flank_gain_frac` (0.25) more. The flank is driven round the enemy on the 55 m circle in steps of
+  `brain.flank_gain_frac` (0.25) more. Once a flank is under way it is carried on (not re-judged every think) until the
+  shot from here penetrates, the shot's damage share passes `flank_trigger_frac * flank_release_mult`, or the flank goal
+  is reached (`arrive_m`); test: the better position stops being better mid-flank, the bot keeps flanking. The flank is driven round the enemy on the 55 m circle in steps of
   `brain.flank_step_deg` (45), not straight at the point (a straight flank passes the enemy at point blank). Only normal
   and hard flank. The deficit clause is an addition to P4: without it the M4 mirror (partial hit both ways) flanked
   48 % of the time, showed its side to the standing easy bot and lost 72 % to it (ladder inverted). Tests: M4-like bot
@@ -189,9 +191,25 @@ removed from `duel_arena.json` (measured seat 0 head-on 71.5 -> 47 %). The bot i
   team 0 (-20, 55) -> (-12, 55) (the new `wall_sw2` stands at (-25, 55)). M4 mirror `--swap off`, headon, 40 runs: seat 0
   57 % (was 88 %).
 - **Batch**: new per-run `first_sight_s` (first tick either tank sees the other by `Vision`, null if never) and per tank
-  `shot_dist_sum` (m to the enemy when it fires, summed) and `shots_unseen` (shots with the target not in the shooter's
+  `shot_dist_sum` (m to the enemy when it fires, summed), `shots_near` / `shots_band` / `shots_far` (shots below 40 m, 40-70 m, above 70 m) and `shots_unseen` (shots with the target not in the shooter's
   sight, must be 0 for bots); the summary prints `first sight s` median / p25 / p75, the mean distance of shots and the
   unseen count. Old fields unchanged.
-- **Numbers** (normal vs normal, pz4h vs m4_75, 20 runs, seed 1): headon pz4h 100 %, TTK 25 s, first sight 2.1 s, mean shot
-  distance 36 m; flank start (seat 0 wins 85 %: not symmetric) pz4h 45 %, TTK 25 s. The Pz IV / M4 imbalance is the gun / armour data (finding 1 / P2), not a bot
-  matter: without any flank the Pz IV wins 100 %.
+- **Numbers** (normal vs normal, final data: M3 +12 %, `fire_range_m` 60 / 90 / 90; full table in the
+  [fair-view review](../reviews/2026-11-29_fair_view/README.md)): pz4h vs m4_75 head-on (200, seed 1) pz4h 50.5 %, TTK
+  22.5 s, first sight 2.1 s, shots 0 / 83 / 17 % below 40 / 40-70 / above 70 m; flank (200, seed 1001) pz4h 55 %, no
+  timeouts; M4 mirror `--swap off` (100, seed 6001) seat 0 50 % of decided, 34 mutual kills; ladder hard > normal 97.5 %,
+  normal > easy 100 %; 0 shots at an unseen target. With a 70 m cap head-on was 25 % (80: 33 %, 90: 52 %, no cap 43 %):
+  the Pz IV's edge is its pen at 70-90 m, the M4's at 40-60 m.
+- **Fire range cap**: `levels.*.fire_range_m` (easy 60, normal 90, hard 90) is the farthest a bot fires at, in both the
+  engage path and the approach path (`stop_to_fire` stands and shoots only inside it); the effective range is
+  `min(gun max_range_m * fire_range_frac, fire_range_m)`. The first playtest saw a normal bot fire at 88 m and 70 m while
+  closing in. Tests: no shot at 85 m with a 70 m cap (`fire_block` `range`), and an approach where every shot is within
+  the cap.
+- **Back-off** (`brain.min_range_frac` 0.7): while standing, a visible enemy closer than `min_range_frac * engage_range_m`
+  (36 / 39 / 46 m) makes the bot reverse with its front to the enemy toward the stand-off point (balancer fix B); 0 turns it
+  off (the fixture profile). Test: reverses inside the minimum range, holds with 0.
+- **Sight is symmetric** ([tank_combat as built](tank_combat.md#fair-view-adr-0016-sim-half)): the bots and the view see
+  each other or neither does; `DuelBot` takes its high-obstacle list from `Vision.high_polys` and uses
+  `Vision.segment_blocked` (`BotLos.segment_blocked` stays as a pass-through for the tests).
+- **P2** (data, balancer batch 2026-11-29): `m3_75` `ammo.ap.pen_mm` +12 % (92 / 84 / 76 / 69 / 62), now an `estimated`
+  gameplay value (see the gun's note); the only step that gave Pz IV vs M4 head-on 42 % and flank 55 %.

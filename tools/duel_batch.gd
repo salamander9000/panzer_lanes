@@ -15,12 +15,15 @@ extends RefCounted
 ## default aim height, e.g. a lead point too far ahead of a fast crosser), `over` (its shells that passed over a tank without hitting it, counted per tank and
 ## shell; from the `over` field of the shell events), `hit_range_sum` (metres the shells of its hits had flown, summed),
 ## `damage_dealt`, `low_cover` (its shells stopped by low cover), `kills`; ADR 0016 sight metrics: `shot_dist_sum` (metres
-## to the enemy at the moment of each of its shots, summed) and `shots_unseen` (its shots while it could not see the enemy
+## to the enemy at the moment of each of its shots, summed; `shots_near` / `shots_band` / `shots_far` count them below 40 m, 40-70 m, above 70 m) and `shots_unseen` (its shots while it could not see the enemy
 ## by [Vision], must be 0 for bots); top level `first_sight_s` (first moment either tank sees the other, null if never); plus its own `hp_left`, `stuck` events with
 ## `stuck_at` (`[[x, z], ...]`, one decimal) and `behaviour` shares (of the ticks the bot was alive).
 
 const MAP_ID := "duel_arena"
 const RESULTS: Array[String] = ["pen", "partial", "chip", "ricochet"]
+## Edges (m) of the fight-band report (ADR 0016): shots below the first, between, above the second.
+const BAND_NEAR_M: float = 40.0
+const BAND_FAR_M: float = 70.0
 const BEHAVIOURS: Array[StringName] = [&"engage", &"flank", &"cover", &"retreat", &"search"]
 
 
@@ -200,6 +203,7 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		var range_sum := 0.0
 		var shot_dist_sum := 0.0
 		var unseen := 0
+		var bands := [0, 0, 0]
 		var beh := {}
 		for r in runs:
 			var t: Dictionary = r[key]
@@ -218,6 +222,9 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 			range_sum += float(t["hit_range_sum"])
 			shot_dist_sum += float(t.get("shot_dist_sum", 0.0))
 			unseen += int(t.get("shots_unseen", 0))
+			bands[0] += int(t.get("shots_near", 0))
+			bands[1] += int(t.get("shots_band", 0))
+			bands[2] += int(t.get("shots_far", 0))
 			for k: String in t["results"]:
 				res[k] = int(res.get(k, 0)) + int(t["results"][k])
 			for k: String in t["hits_by"]:
@@ -256,6 +263,9 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		out.append("  mean hit range: %s; mean distance of shots: %s; shots while the target was unseen: %d" % [
 			("%.1f m" % (range_sum / hits)) if hits > 0 else "-",
 			("%.1f m" % (shot_dist_sum / shots)) if shots > 0 else "-", unseen])
+		out.append("  shots by distance: < %.0f m %.1f %%, %.0f-%.0f m %.1f %%, > %.0f m %.1f %%" % [
+			BAND_NEAR_M, 100.0 * bands[0] / maxi(shots, 1), BAND_NEAR_M, BAND_FAR_M, 100.0 * bands[1] / maxi(shots, 1),
+			BAND_FAR_M, 100.0 * bands[2] / maxi(shots, 1)])
 		var bs: Array[String] = []
 		for b: StringName in BEHAVIOURS:
 			bs.append("%s %.0f %%" % [b, 100.0 * float(beh.get(String(b), 0.0)) / n])
@@ -301,7 +311,7 @@ static func _new_acc() -> Dictionary:
 		"results": {"pen": 0, "partial": 0, "chip": 0, "ricochet": 0}, "hits_by": {},
 		"front_impact_deg_sum": 0.0, "front_hits": 0, "hit_range_sum": 0.0,
 		"hull_front_impact_deg_sum": 0.0, "hull_front_hits": 0, "over": 0, "unsnapped": 0,
-		"shot_dist_sum": 0.0, "shots_unseen": 0,
+		"shot_dist_sum": 0.0, "shots_unseen": 0, "shots_near": 0, "shots_band": 0, "shots_far": 0,
 	}
 
 
@@ -314,6 +324,8 @@ static func _tally(e: SimEvent, acc: Array[Dictionary], dead: Array[bool], sees:
 			var a := acc[int(d["tank"])]
 			a["shots"] = int(a["shots"]) + 1
 			a["shot_dist_sum"] = float(a["shot_dist_sum"]) + gap
+			var band := "shots_near" if gap < BAND_NEAR_M else ("shots_band" if gap <= BAND_FAR_M else "shots_far")
+			a[band] = int(a[band]) + 1
 			if not sees[int(d["tank"])]:
 				a["shots_unseen"] = int(a["shots_unseen"]) + 1
 			if int(d.get("aim_target", 0)) == -1:

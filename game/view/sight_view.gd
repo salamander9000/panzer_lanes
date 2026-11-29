@@ -43,9 +43,17 @@ func point_seen(state: MatchState, p: Vector2) -> bool:
 	return Vision.team_sees_point(state, team, p)
 
 
-## True when the effects of a hit on [param target] by tank [param owner_id] are shown: a hit on a friendly tank, a shot by
-## a friendly tank (our own fire is always feedback), or an enemy target that was in sight.
+## True when a hit on [param target] by tank [param owner_id] is shown at all: a hit on a friendly tank, a shot by a
+## friendly tank (our own fire is always feedback), or an enemy target that was in sight. See [method hit_generic] for the
+## blind own-team hits, which are shown with less detail.
 func hit_shown(state: MatchState, target: TankState, owner_id: int) -> bool:
 	if friendly(target) or was_seen(target.id):
 		return true
 	return owner_id >= 0 and owner_id < state.tanks.size() and friendly(state.tanks[owner_id])
+
+
+## True for a hit that [method hit_shown] only because the shot was ours: an enemy target the team did not see. It is shown
+## as a generic "HIT" marker without result, damage, flash or burst, so a blind shot at the edge of the gun's range does not
+## reveal more than "something was hit".
+func hit_generic(state: MatchState, target: TankState, owner_id: int) -> bool:
+	return not friendly(target) and not was_seen(target.id) and hit_shown(state, target, owner_id)

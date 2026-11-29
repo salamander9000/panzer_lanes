@@ -97,12 +97,16 @@ func on_step(events: Array[SimEvent]) -> void:
 				var p := Vector2(float(e.data["point"][0]), float(e.data["point"][1]))
 				var shell_dir: Variant = _shell_dirs.get(int(e.data["shell"]))
 				_shell_dirs.erase(int(e.data["shell"]))
-				if int(e.data["target"]) == _own_id and shell_dir != null and not _sight.was_seen(int(e.data["owner"])):
-					# hit by a shooter we do not see: show where the shell came from (its flight reversed)
+				var owner_id := int(e.data["owner"])
+				if int(e.data["target"]) == _own_id and shell_dir != null and not _sight.was_seen(owner_id) \
+						and _match.state.tanks[owner_id].team != _match.state.tanks[_own_id].team:
+					# hit by an enemy shooter we do not see (never by an ally): show where the shell came from (its flight reversed)
 					_hit_dirs.append({"dir": -(shell_dir as Vector2), "ttl": float((_cfg["hit_direction"] as Dictionary)["duration_s"])})
-				if not _sight.hit_shown(_match.state, target, int(e.data["owner"])):
+				if not _sight.hit_shown(_match.state, target, owner_id):
 					continue
-				var y := TankView.hit_height(target.def, String(e.data["part"]), _tank_cfg) + float(hm["lift_m"])
+				var generic := _sight.hit_generic(_match.state, target, owner_id)
+				var part: String = "hull" if generic else String(e.data["part"])   # a blind hit does not tell the part either
+				var y := TankView.hit_height(target.def, part, _tank_cfg) + float(hm["lift_m"])
 				var result: String = e.data["result"]
 				var at := ViewUtil.v3(p, y)
 				# markers of hits close together stack upward instead of overprinting each other
@@ -111,8 +115,9 @@ func on_step(events: Array[SimEvent]) -> void:
 					if Vector2(other["world"].x, other["world"].z).distance_to(p) <= float(hm["stack_radius_m"]):
 						slot += 1
 				_markers.append({
-					"world": at, "text": hm["texts"][result], "color": ViewUtil.color(hm["colors"][result]),
-					"ttl": float(hm["duration_s"]), "damage": int(e.data["damage"]), "slot": slot,
+					"world": at, "text": hm["generic_text"] if generic else hm["texts"][result],
+					"color": ViewUtil.color(hm["generic_color"] if generic else hm["colors"][result]),
+					"ttl": float(hm["duration_s"]), "damage": 0 if generic else int(e.data["damage"]), "slot": slot,
 				})
 			&"tank_destroyed":
 				var victim := _match.state.tanks[int(e.data["tank"])]
@@ -363,10 +368,14 @@ func _draw_edge_arrows() -> void:
 		var tip := pos + dir * sz * 0.6
 		var pts := PackedVector2Array([tip, pos - dir * sz * 0.4 + side * sz * 0.5, pos - dir * sz * 0.4 - side * sz * 0.5])
 		draw_colored_polygon(pts, col)
-		draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), oc, 1.5, true)
+		draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), oc, 3.0, true)
 		if bool(c["show_distance"]):
-			var label_at := pos - dir * sz + Vector2(-40.0, 5.0)
-			_text(label_at, "%d m" % roundi(float(a["dist"])), int(c["font_size"]), col, HORIZONTAL_ALIGNMENT_CENTER, 80.0)
+			var label := "%d m" % roundi(float(a["dist"]))
+			var fs := int(c["font_size"])
+			var half_w := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs).x * 0.5
+			# the label sits inside the screen next to the arrow: below it on a top edge, beside it on a side edge
+			var centre := pos - dir * (sz * 0.5) - Vector2(dir.x * (half_w + 8.0), dir.y * (float(fs) + 6.0))
+			_text(centre + Vector2(-100.0, float(fs) * 0.35), label, fs, col, HORIZONTAL_ALIGNMENT_CENTER, 200.0)
 
 
 ## Hit-direction arcs `[{angle, alpha, centre}]`: screen angle (rad) around the own tank towards where an unseen

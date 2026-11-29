@@ -347,3 +347,106 @@ func test_hud_and_data_have_no_horizontal_fov_clamp_left() -> void:
 	assert_false((cam["follow"] as Dictionary).has("max_h_fov_deg"))
 	assert_false((cam["third_person"] as Dictionary).has("max_h_fov_deg"))
 	assert_false((cam["follow"] as Dictionary).has("precise_zoom"), "RMB no longer zooms: it only looks further")
+
+
+# --- review fixes ---------------------------------------------------------------------------------------------------
+
+func test_enemy_engine_loops_are_silent_while_the_enemy_is_not_seen() -> void:
+	var duel := await _duel()
+	var silent := float(_db.view("audio")["engine"]["silent_db"])
+	var pair: Dictionary = duel._audio._engines[1]
+	duel._render(0.0, 0.0)
+	assert_eq((pair["idle"] as AudioStreamPlayer3D).volume_db, silent, "unseen: idle loop muted")
+	assert_eq((pair["drive"] as AudioStreamPlayer3D).volume_db, silent, "and the drive loop")
+	_move_enemy(duel, Vector2(0, 0))
+	assert_gt((pair["idle"] as AudioStreamPlayer3D).volume_db, silent, "seen: audible again")
+	_move_enemy(duel, Vector2(0, -60))
+	assert_eq((pair["idle"] as AudioStreamPlayer3D).volume_db, silent, "out of sight again: muted")
+	var own_idle: AudioStreamPlayer3D = duel._audio._engines[0]["idle"]
+	assert_gt(own_idle.volume_db, silent, "the own engine is always heard")
+
+
+func test_own_blind_hit_on_an_unseen_enemy_is_a_generic_hit() -> void:
+	var duel := await _duel()   # enemy 120 m away: not seen
+	var hud: Hud = duel._hud
+	var fx: FxView = duel._fx
+	var ev := SimEvent.new(1, &"shell_hit", _hit_data(0, 1))
+	var before := fx._timed.size()
+	hud.on_step([ev] as Array[SimEvent])
+	fx.on_step([ev] as Array[SimEvent])
+	var cfg: Dictionary = _db.view("hud")["hit_marker"]
+	assert_eq(hud._markers.size(), 1)
+	assert_eq(hud._markers[0]["text"], cfg["generic_text"], "only 'HIT': no result text")
+	assert_eq(hud._markers[0]["damage"], 0, "no damage number")
+	assert_eq(hud._markers[0]["color"], ViewUtil.color(cfg["generic_color"]))
+	assert_eq(fx._timed.size(), before + 1, "no flash and no burst at the target, only the dust of the impact")
+	# the same hit on a seen enemy shows everything
+	_move_enemy(duel, Vector2(0, 0))
+	hud._markers.clear()
+	before = fx._timed.size()
+	hud.on_step([ev] as Array[SimEvent])
+	fx.on_step([ev] as Array[SimEvent])
+	assert_eq(hud._markers[0]["text"], cfg["texts"]["pen"], "seen: the real result")
+	assert_eq(hud._markers[0]["damage"], 40)
+	assert_gt(fx._timed.size(), before + 1, "flash and burst")
+
+
+func test_hit_arc_does_not_trigger_for_a_hit_by_an_ally() -> void:
+	var duel := await _duel()
+	duel._match.state.tanks[1].team = 0   # tank 1 is an ally now
+	duel._sight.refresh(duel._match.state)
+	var hud: Hud = duel._hud
+	duel._render(0.0, 0.0)
+	var ally_hit := _hit_data(1, 0)
+	ally_hit["shell"] = 90
+	hud.on_step([_shot_event(1, 90, Vector2(0, 1)), SimEvent.new(1, &"shell_hit", ally_hit)] as Array[SimEvent])
+	assert_eq(hud.hit_indicators().size(), 0, "friendly fire gives no arc")
+	duel._match.state.tanks[1].team = 1
+	duel._sight.refresh(duel._match.state)
+	var enemy_hit := _hit_data(1, 0)
+	enemy_hit["shell"] = 91
+	hud.on_step([_shot_event(1, 91, Vector2(0, 1)), SimEvent.new(1, &"shell_hit", enemy_hit)] as Array[SimEvent])
+	assert_eq(hud.hit_indicators().size(), 1, "the same hit by an enemy does")
+
+
+func test_turret_box_offset_moves_the_turret_mesh_and_the_outline_strips() -> void:
+	var s := MatchSetup.new()
+	s.map_id = "duel_arena"
+	s.start = "headon"
+	s.add_seat(0, "pz4h")
+	s.add_seat(1, "m4_75")
+	var m := Match.new(_db, s, 1)
+	var def: TankDef = m.state.tanks[0].def
+	var turret_mesh := func(view: TankView) -> MeshInstance3D:
+		for c in view.turret_root.get_children():
+			if c is MeshInstance3D and (c as MeshInstance3D).mesh is BoxMesh:
+				return c
+		return null
+	var plain: TankView = autofree(TankView.new())
+	add_child(plain)
+	plain.setup(def, _db.view("world")["tank"], def.side, true, 75.0)
+	var z0: float = (turret_mesh.call(plain) as MeshInstance3D).position.z
+	var outline0: ArmourOutline = autofree(ArmourOutline.new())
+	add_child(outline0)
+	outline0.setup(def, _db.view("hud")["outline"], plain)
+	var strip0: float = (outline0._strips["turret_front"] as MeshInstance3D).position.z
+	def.turret_box_offset_m = 1.5   # the box sits 1.5 m ahead of the pivot
+	var moved: TankView = autofree(TankView.new())
+	add_child(moved)
+	moved.setup(def, _db.view("world")["tank"], def.side, true, 75.0)
+	assert_almost_eq((turret_mesh.call(moved) as MeshInstance3D).position.z, z0 - 1.5, 1e-6, "turret box 1.5 m forward (-z)")
+	var outline1: ArmourOutline = autofree(ArmourOutline.new())
+	add_child(outline1)
+	outline1.setup(def, _db.view("hud")["outline"], moved)
+	assert_almost_eq((outline1._strips["turret_front"] as MeshInstance3D).position.z, strip0 - 1.5, 1e-6, "outline follows")
+	assert_almost_eq((outline1._strips["turret_rear"] as MeshInstance3D).position.z,
+		(outline0._strips["turret_rear"] as MeshInstance3D).position.z - 1.5, 1e-6)
+	assert_eq((outline1._strips["hull_front"] as MeshInstance3D).position.z, (outline0._strips["hull_front"] as MeshInstance3D).position.z, "hull strips stay")
+	def.turret_box_offset_m = 0.0
+
+
+func test_edge_arrow_is_big_enough_to_notice() -> void:
+	var c: Dictionary = _db.view("hud")["edge_arrow"]
+	assert_gte(float(c["size_px"]), 40.0, "arrow at least ~40 px at the 1080p base")
+	assert_gte(int(c["font_size"]), 16, "distance text at least 16 px")
+	assert_gte(float(c["margin_px"]), float(c["size_px"]), "inset enough that the whole arrow stays on screen")

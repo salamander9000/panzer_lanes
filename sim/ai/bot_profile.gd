@@ -17,6 +17,8 @@ var angling_skill: float = 0.0
 var max_angle_rad: float = 0.0
 var retreat_hp_frac: float = 0.0
 var engage_range_m: float = 0.0
+## The farthest this level fires at (both while closing in and while standing).
+var fire_range_m: float = 0.0
 var max_bloom_rad: float = 0.0
 var bloom_patience_ticks: int = 0
 var fire_tolerance: float = 0.0
@@ -60,6 +62,8 @@ var retreat_memory_ticks: int = 0
 var retreat_step_m: float = 0.0
 var finish_hp_frac: float = 0.0
 var search_reach_m: float = 0.0
+## A visible enemy closer than this share of `engage_range_m` makes the bot back off (0 = never).
+var min_range_frac: float = 0.0
 var arrive_m: float = 0.0
 var reverse_arc_rad: float = 0.0
 var waypoint_reach_m: float = 0.0
@@ -121,6 +125,7 @@ static func from_dict(d: Dictionary, level_name: String, tick_hz: int) -> BotPro
 	p.max_angle_rad = deg_to_rad(p._num(lv, "max_angle_deg", where))
 	p.retreat_hp_frac = p._num(lv, "retreat_hp_frac", where)
 	p.engage_range_m = p._num(lv, "engage_range_m", where)
+	p.fire_range_m = p._num(lv, "fire_range_m", where)
 	p.max_bloom_rad = deg_to_rad(p._num(lv, "max_bloom_deg", where))
 	p.bloom_patience_ticks = int(p._num(lv, "bloom_patience_ticks", where))
 	p.fire_tolerance = p._num(lv, "fire_tolerance", where)
@@ -158,6 +163,7 @@ static func from_dict(d: Dictionary, level_name: String, tick_hz: int) -> BotPro
 	p.retreat_step_m = p._num(b, "retreat_step_m", "brain")
 	p.finish_hp_frac = p._num(b, "finish_hp_frac", "brain")
 	p.search_reach_m = p._num(b, "search_reach_m", "brain")
+	p.min_range_frac = p._num(b, "min_range_frac", "brain")
 	p.arrive_m = p._num(b, "arrive_m", "brain")
 	p.reverse_arc_rad = deg_to_rad(p._num(b, "reverse_arc_deg", "brain"))
 	p.waypoint_reach_m = p._num(b, "waypoint_reach_m", "brain")

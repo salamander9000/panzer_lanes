@@ -322,6 +322,8 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 			"chip": "str",
 			"ricochet": "str",
 		},
+		"generic_text": "str",
+		"generic_color": "color",
 		"lift_m": "nonneg",
 		"stack_step_px": "nonneg",
 		"stack_radius_m": "nonneg",
@@ -630,6 +632,7 @@ const _AI_LEVEL: Dictionary = {
 	"max_angle_deg": "nonneg",
 	"retreat_hp_frac": "frac",
 	"engage_range_m": "pos",
+	"fire_range_m": "pos",
 	"max_bloom_deg": "pos",
 	"bloom_patience_ticks": "int0",
 	"fire_tolerance": "pos",
@@ -670,6 +673,7 @@ const _AI_BRAIN: Dictionary = {
 	"retreat_step_m": "pos",
 	"finish_hp_frac": "frac",
 	"search_reach_m": "pos",
+	"min_range_frac": "nonneg",
 	"arrive_m": "pos",
 	"reverse_arc_deg": "pos",
 	"waypoint_reach_m": "pos",
@@ -966,7 +970,9 @@ func _load_view(root: String) -> void:
 		_view[name] = _freeze(d)
 
 
-## Extra camera check: the zoom rectangles are positive and ordered close <= default <= far on both sides.
+## Extra camera check: the zoom rectangles are positive and ordered close <= default <= far on both sides, and the far one
+## is at least twice `rules/sim.json vision.default_m` across in both dimensions (the whole sight circle fits, ADR 0016;
+## a tank with its own larger `vision_m` is not checked here).
 func _check_camera(d: Dictionary, rel: String) -> void:
 	var follow: Variant = d.get("follow")
 	if not (follow is Dictionary) or not (follow.get("zoom_rects_m") is Dictionary):
@@ -985,6 +991,11 @@ func _check_camera(d: Dictionary, rel: String) -> void:
 	for i in 2:
 		if sizes[i].x > sizes[i + 1].x or sizes[i].y > sizes[i + 1].y:
 			_err(rel, "follow.zoom_rects_m", "%s must not be larger than %s (close <= default <= far)" % [names[i], names[i + 1]])
+	var vision: Variant = (_rules.get("sim", {}) as Dictionary).get("vision")
+	if vision is Dictionary and _is_num(vision.get("default_m")):
+		var need := 2.0 * float(vision["default_m"])
+		if sizes[2].x < need or sizes[2].y < need:
+			_err(rel, "follow.zoom_rects_m.far", "must be at least 2 x rules/sim.json vision.default_m = %s m in both dimensions, got %s x %s" % [str(need), str(sizes[2].x), str(sizes[2].y)])
 
 
 ## Reads and parses one JSON file; returns the top-level object, or an empty dictionary after recording an error.

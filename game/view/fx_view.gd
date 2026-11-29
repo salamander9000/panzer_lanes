@@ -7,7 +7,8 @@ extends Node3D
 ## **Fair view (ADR 0016):** with a [SightView] only what the player's team can see is drawn. Always shown: everything of
 ## the team's own tanks (shots, tracers, flashes, hits on them), hits on a friendly tank, wreck fires. Enemy muzzle flashes
 ## and smoke only while the shooter is seen; an enemy tracer while the shooter is seen or the shell is in the team's sight;
-## impacts, ricochet streaks and explosions of enemy tanks only when the tank was seen (or the shot was ours); dust and
+## impacts and ricochet streaks of enemy tanks only when the tank was seen (our own blind hit on an unseen enemy shows only dust);
+## explosions only when the tank was seen; dust and
 ## sparks of an enemy's shell only where the team sees the point. Without a SightView everything is drawn.
 
 ## Screen shake wanted (trauma 0..1 added to the camera).
@@ -212,7 +213,9 @@ func _on_hit(d: Dictionary) -> void:
 	var h: Dictionary = _fx["hit"][result]
 	var shape: Dictionary = _fx["hit_shape"]
 	var at := ViewUtil.v3(p, y)
-	if _hit_shown(target, owner_id):
+	if _sight != null and _sight.hit_generic(_match.state, target, owner_id):
+		_dust(p)   # a blind hit: only the dust of the impact, no flash, burst or bounce at the target
+	elif _hit_shown(target, owner_id):
 		_flash(at, float(h["flash_radius_m"]), float(h["flash_duration_s"]), ViewUtil.color(h["color"]))
 		_burst(at, Vector3.UP, int(h["count"]), float(h["lifetime_s"]), float(h["size_m"]), float(h["speed_mps"]),
 			ViewUtil.color(h["color"]), float(shape["spread_deg"]), float(shape["gravity_mps2"]))
@@ -237,10 +240,14 @@ func _on_expired(d: Dictionary) -> void:
 		_burst(at, Vector3.UP, int(w["count"]), float(w["lifetime_s"]), float(w["size_m"]), float(w["speed_mps"]),
 			ViewUtil.color(w["color"]), float(w["spread_deg"]), float(w["gravity_mps2"]))
 	else:
-		var g: Dictionary = _fx["dust"]
-		var at := ViewUtil.v3(p, float(g["height_m"]))
-		_burst(at, Vector3.UP, int(g["count"]), float(g["lifetime_s"]), float(g["size_m"]), float(g["speed_mps"]),
-			ViewUtil.color(g["color"]), float(g["spread_deg"]), float(g["gravity_mps2"]))
+		_dust(p)
+
+
+func _dust(p: Vector2) -> void:
+	var g: Dictionary = _fx["dust"]
+	var at := ViewUtil.v3(p, float(g["height_m"]))
+	_burst(at, Vector3.UP, int(g["count"]), float(g["lifetime_s"]), float(g["size_m"]), float(g["speed_mps"]),
+		ViewUtil.color(g["color"]), float(g["spread_deg"]), float(g["gravity_mps2"]))
 
 
 func _on_destroyed(d: Dictionary) -> void:
@@ -248,7 +255,7 @@ func _on_destroyed(d: Dictionary) -> void:
 	var tank: TankState = _match.state.tanks[id]
 	var x: Dictionary = _fx["destroyed"]
 	var at := ViewUtil.v3(tank.pos, tank.def.hull_height_m)
-	if _hit_shown(tank, int(d["by"])):   # the wreck fire below is always drawn: wrecks are
+	if _sight == null or _sight.friendly(tank) or _sight.was_seen(tank.id):   # the wreck fire below is always drawn: wrecks are
 		_flash(at, float(x["flash_radius_m"]), float(x["flash_duration_s"]), ViewUtil.color(x["explosion_color"]))
 		_burst(at, Vector3.UP, int(x["explosion_count"]), float(x["explosion_lifetime_s"]), float(x["explosion_size_m"]),
 			float(x["explosion_speed_mps"]), ViewUtil.color(x["explosion_color"]), float(x["spread_deg"]), float(x["gravity_mps2"]))

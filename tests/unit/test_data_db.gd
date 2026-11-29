@@ -515,6 +515,11 @@ func test_view_schema_missing_key_wrong_type_and_colour() -> void:
 	broken = real.duplicate(true)
 	broken["follow"]["zoom_rects_m"]["far"] = [200.0, -1.0]
 	_assert_error(_load_with_view("camera", broken), ["follow.zoom_rects_m.far", "> 0"])
+	broken = real.duplicate(true)
+	broken["follow"]["zoom_rects_m"]["far"] = [400.0, 199.0]
+	_assert_error(_load_with_view("camera", broken), ["follow.zoom_rects_m.far", "2 x", "vision.default_m"])
+	broken["follow"]["zoom_rects_m"]["far"] = [400.0, 200.0]
+	assert_eq(_load_with_view("camera", broken), PackedStringArray(), "exactly twice the sight range is enough")
 	var hud := JSON.parse_string(FileAccess.get_file_as_string("res://data/view/hud.json")) as Dictionary
 	hud["outline"]["colors"]["pen"] = [1.0, 0.0]
 	_assert_error(_load_with_view("hud", hud), ["view/hud.json", "outline.colors.pen", "colour"])

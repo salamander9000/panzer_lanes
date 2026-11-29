@@ -4,9 +4,11 @@ extends RefCounted
 ## [MatchState]; bots perceive only through it and the view draws enemies only while the player's team sees them.
 ##
 ## A living viewer sees a target tank when the target's hull centre is within the viewer's `vision_m`
-## ([member TankDef.vision_m], `<=`, so a target at exactly the range is seen) of the viewer's hull centre, and a line
-## from the viewer's turret pivot to the target's pivot, hull centre or one of its hull corners crosses no `high`
-## obstacle and no wreck (the target's own wreck does not hide it). `low` obstacles never block sight.
+## ([member TankDef.vision_m], `<=`, so a target at exactly the range is seen) of the viewer's hull centre, and one of
+## these lines crosses no `high` obstacle and no wreck (the target's own wreck does not hide it): pivot to pivot, hull
+## centre to hull centre, the lower id's pivot to a hull corner of the higher id, the higher id's pivot to a hull corner
+## of the lower id. The line test is the same whoever looks, so with equal `vision_m` sight is symmetric (A sees B
+## exactly when B sees A); with different `vision_m` only the range part differs. `low` obstacles never block sight.
 ##
 ## [codeblock]
 ## if Vision.can_see(m.state, 1, 0): ...
@@ -31,13 +33,19 @@ static func can_see(state: MatchState, viewer_id: int, target_id: int) -> bool:
 	for w in state.wrecks:
 		if w.tank_id != e.id and w.tank_id != me.id:
 			wrecks.append(w)
-	var from := me.pivot()
-	if not segment_blocked(from, e.pivot(), high, wrecks):
+	# the line test does not depend on who looks: the same segments, always drawn from the lower id's point to the higher
+	# id's, so that with equal ranges "A sees B" is exactly "B sees A"
+	var lo := me if me.id < e.id else e
+	var hi := e if me.id < e.id else me
+	if not segment_blocked(lo.pivot(), hi.pivot(), high, wrecks):
 		return true
-	if not segment_blocked(from, e.pos, high, wrecks):
+	if not segment_blocked(lo.pos, hi.pos, high, wrecks):
 		return true
-	for c in e.hull_obb().corners():
-		if not segment_blocked(from, c, high, wrecks):
+	for c in hi.hull_obb().corners():
+		if not segment_blocked(lo.pivot(), c, high, wrecks):
+			return true
+	for c in lo.hull_obb().corners():
+		if not segment_blocked(c, hi.pivot(), high, wrecks):
 			return true
 	return false
 

@@ -137,7 +137,7 @@ Researched by the historian, sources in each file's `refs`, guesses listed in `e
 | Gun | pen at 0 / 100 / 200 m (game) | damage | reload s | shell m/s |
 |---|---|---|---|---|
 | kwk40_l48 | 122 / 98 / 74 | 100 | 3.8 | 250 |
-| m3_75 | 82 / 68 / 55 | 100 | 3.5 | 200 |
+| m3_75 | 92 / 76 / 62 (was 82 / 68 / 55, +12 %, ADR 0016 rebalance) | 100 | 3.5 | 200 |
 | kwk36_l56 | 139 / 115 / 97 | 160 | 6.0 | 240 |
 
 Hull, square-on, damage share per hit at 0 / 100 / 200 m (spec defaults: partial 0.6..1 -> 0.25..1):
@@ -233,8 +233,12 @@ API, events and tick order: [architecture as built](architecture.md#sim-core-roa
   crosses no `high` obstacle and no wreck (the target's own wreck and the viewer's do not count; `low` obstacles never
   block). Dead viewers see nothing. `team_visible_enemies` is the sorted union over a team, `team_sees_point` the same
   rule for a point (a shell). Tests: `tests/sim/test_vision.gd`. Bots and the view use only this.
-- **Ranges**: `max_range_m` 200 -> 110 for `kwk40_l48`, `kwk36_l56`, `m3_75` (`estimated`; pen tables unchanged, the
-  200 m row is unused). A shell therefore never outlives the sight range by more than 10 m.
+- **Sight is symmetric**: the line test is the same whoever looks (pivot-pivot, centre-centre, the lower id's pivot to the
+  higher id's corners and the higher id's pivot to the lower id's corners, always drawn from the lower id's end), so with
+  equal `vision_m` A sees B exactly when B sees A (fuzz test on `duel_arena` with a wreck). Different `vision_m` (scouts
+  later) are asymmetric **by design**: only the range part differs.
+- **Ranges**: `max_range_m` 200 -> 110 for `kwk40_l48`, `kwk36_l56`, `m3_75` (`estimated`; pen tables unchanged except the
+  M3's +12 % above, the 200 m row is unused). A shell therefore never outlives the sight range by more than 10 m.
 - **Turret box offset (B018)**: optional `shape.turret.box_offset_m` (default 0): the turret box centre sits that far ahead
   (+) / behind (-) the pivot along the turret axis (`TankState.turret_obb`, used by the shell hit test, the armour queries
   and `TankDef.bound_radius_m`). No tank sets it yet (pz4h / pz4g belong to another task). Tests in `test_hull_target.gd`.

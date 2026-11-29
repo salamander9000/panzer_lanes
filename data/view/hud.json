@@ -145,6 +145,13 @@
       "chip": "CHIP",
       "ricochet": "RICOCHET"
     },
+    "generic_text": "HIT",
+    "generic_color": [
+      0.8,
+      0.8,
+      0.8,
+      1.0
+    ],
     "lift_m": 0.5,
     "stack_step_px": 44,
     "stack_radius_m": 4,
@@ -278,11 +285,11 @@
   },
   "edge_arrow": {
     "note": "Enemies the team sees but whose screen position is outside the viewport get an arrow at the screen edge (inset margin_px) pointing at them, with the distance in metres; an enemy shot fired off-screen flashes it (flash_color, flash_scale x size) for flash_s.",
-    "margin_px": 30,
-    "size_px": 20,
+    "margin_px": 44,
+    "size_px": 44,
     "color": [1, 0.25, 0.2, 0.9],
-    "outline_color": [0, 0, 0, 0.85],
-    "font_size": 14,
+    "outline_color": [0, 0, 0, 0.9],
+    "font_size": 20,
     "show_distance": true,
     "flash_color": [1, 0.9, 0.4, 1.0],
     "flash_s": 0.5,

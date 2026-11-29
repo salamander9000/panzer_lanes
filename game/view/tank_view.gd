@@ -70,7 +70,8 @@ func setup(def: TankDef, tank_cfg: Dictionary, side: String, is_player: bool, ca
 	turret_root.position = Vector3(0.0, 0.0, -def.pivot_offset_m)
 	if def.has_turret:
 		var tur := ViewUtil.box(Vector3(def.turret_width_m, def.turret_height_m, def.turret_length_m), _turret_mat)
-		tur.position = Vector3(0.0, def.hull_height_m + def.turret_height_m * 0.5, 0.0)
+		# the box's centre lies `turret_box_offset_m` ahead (+) of the pivot along the turret axis (local -z); the barrel stays on the pivot
+		tur.position = Vector3(0.0, def.hull_height_m + def.turret_height_m * 0.5, -def.turret_box_offset_m)
 		turret_root.add_child(tur)
 	var barrel := MeshInstance3D.new()
 	var cm := CylinderMesh.new()

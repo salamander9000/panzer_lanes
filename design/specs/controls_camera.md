@@ -179,7 +179,9 @@ shooter that fired or a target that died in that tick still counts for its event
 impacts. The game never computes sight itself. Per rendered frame `TankView.apply_visibility` shows a tank when it is friendly,
 a wreck (dead; `TankView.expired` keeps an expired wreck hidden) or an enemy in sight: mesh and team plate. The HUD draws enemy name /
 HP bars only for living seen enemies (`Hud.enemy_bar_ids`), team markers and edge arrows likewise, and hit markers only when the hit is
-shown (`SightView.hit_shown`: target friendly, owner friendly, or the target was seen). `FxView` (given the `SightView`): an
+shown (`SightView.hit_shown`: target friendly, owner friendly, or the target was seen). **Own blind hits** (`SightView.hit_generic`: our shot
+hit an enemy the team does not see) show only a generic marker (`hit_marker.generic_text` "HIT", `generic_color`; no result text, no
+damage, hull height whatever the part) and, in `FxView`, only the impact dust - no flash, burst, ricochet streak or explosion at the target. `FxView` (given the `SightView`): an
 enemy tracer is drawn while its shooter is seen or the shell itself is in the team's sight; enemy muzzle flash / smoke only
 while the shooter is seen; hit effects, ricochet streaks and the explosion only when `hit_shown`; dust and wall sparks of an
 enemy shell only where the team sees the point; own shots, hits on a friendly tank and wreck fires are always drawn. The armour
@@ -190,12 +192,14 @@ so it does not flicker when the hull turns), fading in over `fade_px`; tracers k
 (`FxView.render(alpha, px_per_m)`); HUD text and hit markers are screen-sized already. **Sight ring** (`SightRing`,
 `hud.json sight_ring`): a flat translucent ring on the ground at the own tank's `vision_m`, never thinner than `min_px` on
 screen, hidden when the own tank is dead. **Indicators:** `Hud.edge_arrows()` - an arrow on the inset screen edge (`edge_arrow.margin_px`)
-pointing at each seen enemy whose screen position is outside the viewport, with its distance; a seen enemy's shot flashes its arrow
+pointing at each seen enemy whose screen position is outside the viewport, with its distance (`size_px` 44 triangle, `font_size` 20 text with outline, inset `margin_px` 44 so the whole arrow stays on screen; the label sits inside the screen next to it); a seen enemy's shot flashes its arrow
 (`flash_s`; this is the optional off-screen muzzle-flash marker). `Hud.hit_indicators()` - when a `shell_hit` has the own tank as
-target and the shooter is not seen, a red arc of `arc_deg` at `radius_px` around the own tank towards where the shell came from
+target and an **enemy** shooter (never an ally: team check) is not seen, a red arc of `arc_deg` at `radius_px` around the own tank towards where the shell came from
 (the flight direction remembered from `shot_fired`, reversed, projected through the camera; never the shooter's true position),
-fading over `duration_s`. Tests: `tests/unit/test_fair_view.gd`, `test_camera_math.gd`. Audio is not filtered by sight (hearing is
-a separate channel; not decided).
+fading over `duration_s`. **Turret box offset (B018):** `TankView` places the turret box, and `ArmourOutline` its turret strips, `TankDef.turret_box_offset_m` ahead of the pivot along the turret axis (the barrel stays on the pivot). Tests: `tests/unit/test_fair_view.gd`, `test_camera_math.gd`. **Audio** (`DuelAudio.update(views, sight)`): the idle and drive loops
+of an enemy tank the team does not see are muted (`silent_db`, no fade: the loops are set every frame), so an engine never gives a
+hidden tank's position or speed away; gunfire, hit and explosion cues stay positional and audible at any distance (gunfire carries;
+decided by the orchestrator, not an oversight).
 
 **HUD** (`Hud`, one custom-drawn Control, `hud.json`): bottom-centre HP bar with ammo ("AP"); reticle + range text; reload ring
 around the cursor (fills `1 - reload_left_s / reload_s`, ready colour when full); enemy name + HP bar over living enemies

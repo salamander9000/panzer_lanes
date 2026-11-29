@@ -28,14 +28,16 @@ func setup(def: TankDef, outline_cfg: Dictionary, view: TankView) -> void:
 	_has_turret = def.has_turret
 	var y := float(_cfg["height_m"])
 	_add_ring("hull", view.hull_root, def.hull_width_m, def.hull_length_m, float(_cfg["hull_pad_m"]),
-		float(_cfg["hull_thickness_m"]), def.hull_height_m + y)
+		float(_cfg["hull_thickness_m"]), def.hull_height_m + y, 0.0)
 	if _has_turret:
 		_add_ring("turret", view.turret_root, def.turret_width_m, def.turret_length_m, float(_cfg["turret_pad_m"]),
-			float(_cfg["turret_thickness_m"]), def.hull_height_m + def.turret_height_m + y)
+			float(_cfg["turret_thickness_m"]), def.hull_height_m + def.turret_height_m + y, def.turret_box_offset_m)
 	paint_neutral()
 
 
-func _add_ring(part: String, parent: Node3D, width: float, length: float, pad: float, thick: float, y: float) -> void:
+## [param ahead] shifts the whole ring along the parent's forward axis (the turret box's `turret_box_offset_m`).
+func _add_ring(part: String, parent: Node3D, width: float, length: float, pad: float, thick: float, y: float,
+		ahead: float) -> void:
 	var h := float(_cfg["height_m"])
 	var specs: Dictionary = {
 		"front": [Vector3(width + 2.0 * pad + thick, h, thick), Vector3(0.0, y, -(length * 0.5 + pad + thick * 0.5))],
@@ -46,7 +48,7 @@ func _add_ring(part: String, parent: Node3D, width: float, length: float, pad: f
 	for face: String in specs:
 		var mat := ViewUtil.unshaded(_hidden)
 		var mi := ViewUtil.box(specs[face][0], mat)
-		mi.position = specs[face][1]
+		mi.position = (specs[face][1] as Vector3) + Vector3(0.0, 0.0, -ahead)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mi)
 		_strips["%s_%s" % [part, face]] = mi

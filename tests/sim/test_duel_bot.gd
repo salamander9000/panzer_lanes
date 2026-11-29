@@ -412,6 +412,82 @@ func test_search_goes_toward_the_last_seen_spot_only_as_far_as_the_fighting_dist
 	assert_true(bot2._pursued, "within the fighting distance of the last sighting: considered pursued")
 
 
+# --- fire range, minimum range -----------------------------------------------------------------------------------
+
+func _level_opts(level: String, key: String, value: float) -> Dictionary:
+	return {"ai_mut": func(d: Dictionary) -> void: d["levels"][level][key] = value}
+
+
+func test_bot_never_fires_beyond_its_levels_fire_range() -> void:
+	# standing at 85 m with a sight range of 100 and a gun range of 200: only `fire_range_m` stops the shot
+	for cap: float in [70.0, 200.0]:
+		var d := _duel(_level_opts("normal", "fire_range_m", cap))
+		var m: Match = d[1]
+		SimTestUtil.place(m, 0, Vector2(0, 40), 0.0)
+		SimTestUtil.place(m, 1, Vector2(0, -45), 180.0)
+		var bot := DuelBot.new(d[0], m, 0, "normal")
+		var fired := 0
+		for i in 150:
+			_pin(m, 0, Vector2(0, 40))
+			_pin(m, 1, Vector2(0, -45))
+			var c := bot.command_for_tick(m)
+			if c.fire:
+				fired += 1
+			m.step({0: c})
+		if cap < 100.0:
+			assert_eq(fired, 0, "85 m is beyond a 70 m fire range")
+			assert_eq(bot.fire_block, &"range")
+		else:
+			assert_gt(fired, 0, "with a long enough fire range it shoots")
+
+
+func test_closing_in_bot_does_not_stop_to_fire_beyond_fire_range_m() -> void:
+	# approach path: it wants to stand 40 m away, would stop to fire as soon as the gun's range allows, but the level caps it
+	var opts := {"ai_mut": func(d: Dictionary) -> void:
+		d["levels"]["normal"]["fire_range_m"] = 70.0
+		d["levels"]["normal"]["engage_range_m"] = 40.0}
+	var d := _duel(opts)
+	var m: Match = d[1]
+	SimTestUtil.place(m, 0, Vector2(0, 45), 0.0)
+	SimTestUtil.place(m, 1, Vector2(0, -45), 180.0)
+	var bot := DuelBot.new(d[0], m, 0, "normal")
+	var shots: Array[float] = []
+	for i in 400:
+		_pin(m, 1, Vector2(0, -45))
+		var c := bot.command_for_tick(m)
+		if c.fire:
+			shots.append(m.state.tanks[0].pos.distance_to(m.state.tanks[1].pos))
+		m.step({0: c})
+	assert_gt(shots.size(), 0, "it fires once it is close enough")
+	for dist in shots:
+		assert_lte(dist, 71.0, "a shot from %.1f m" % dist)
+
+
+func test_bot_backs_off_with_its_front_to_an_enemy_inside_min_range() -> void:
+	# fixture normal: engage 85 m, min_range_frac 0.7 -> 59.5 m; the enemy stands 40 m away
+	var reversed := {}
+	for frac: float in [0.7, 0.0]:
+		var d := _duel({"ai_mut": func(dd: Dictionary) -> void: dd["brain"]["min_range_frac"] = frac})
+		var m: Match = d[1]
+		SimTestUtil.place(m, 0, Vector2(0, 10), 0.0)
+		SimTestUtil.place(m, 1, Vector2(0, -30), 180.0)
+		var bot := DuelBot.new(d[0], m, 0, "normal")
+		var back := 0
+		for i in 150:
+			_pin(m, 1, Vector2(0, -30))
+			var c := bot.command_for_tick(m)
+			if c.throttle < -0.1:
+				back += 1
+			m.step({0: c})
+		reversed[frac] = back
+		if frac > 0.0:
+			assert_gt(m.state.tanks[0].pos.distance_to(m.state.tanks[1].pos), 45.0, "it opened the distance")
+			var to_enemy := SimMath.heading_of(m.state.tanks[1].pos - m.state.tanks[0].pos)
+			assert_lt(rad_to_deg(absf(SimMath.angle_diff(m.state.tanks[0].heading, to_enemy))), 45.0, "front still to the enemy")
+	assert_gt(reversed[0.7], 20, "reverses inside the minimum range")
+	assert_eq(reversed[0.0], 0, "min_range_frac 0 = it just holds")
+
+
 # --- flanking (P4) ---------------------------------------------------------------------------------------------
 
 ## The bot is `t_med` with a 40 mm front; the enemy `t_heavy` has a 100 mm front and [param side_mm] side / rear plates; the
@@ -471,6 +547,33 @@ func test_does_not_flank_when_no_flank_position_is_clearly_better() -> void:
 	# side and rear are as thick as the front: partial everywhere, nothing to gain by going round
 	var seen := _behaviours_vs(_flank_opts(100), 180.0)
 	assert_false(seen.has(DuelBot.FLANK), "a flank would hit the same 100 mm (%s)" % str(seen.keys()))
+
+
+func test_a_flank_under_way_is_not_dropped_when_the_better_position_is_no_longer_better() -> void:
+	var d := _duel(_flank_opts(), _FLANK_SEATS)
+	var m: Match = d[1]
+	SimTestUtil.place(m, 0, Vector2(0, 10), 0.0)
+	SimTestUtil.place(m, 1, Vector2(0, -40), 180.0)
+	var bot := DuelBot.new(d[0], m, 0, "normal")
+	var started := -1
+	for i in 120:
+		_pin(m, 1, Vector2(0, -40))
+		m.step({0: bot.command_for_tick(m)})
+		if bot.last_behaviour == DuelBot.FLANK:
+			started = i
+			break
+	assert_gte(started, 0, "it starts to flank")
+	# the enemy's side is now as thick as its front: a fresh judgement would say "no flank"
+	var enemy := m.state.tanks[1]
+	enemy.def.plates["hull"]["side"] = Vector2(100.0, 0.0)
+	enemy.def.plates["hull"]["rear"] = Vector2(100.0, 0.0)
+	var flipped := 0
+	for i in 60:
+		_pin(m, 1, Vector2(0, -40))
+		m.step({0: bot.command_for_tick(m)})
+		if bot.last_behaviour != DuelBot.FLANK:
+			flipped += 1
+	assert_eq(flipped, 0, "the flank is carried on while the shot from here is still no penetration")
 
 
 func test_easy_never_flanks() -> void:

@@ -475,7 +475,7 @@ func _render(alpha: float, delta: float) -> void:
 	var ppm := _cam.px_per_m(own_pos)
 	_fx.render(alpha, ppm)   # after the camera moved: tracers keep a minimum width in screen pixels
 	_ring.update(own_pos, own.alive, ppm)
-	_audio.update(_views)
+	_audio.update(_views, _sight)
 	_outline_acc += delta
 	if _outline_acc >= 1.0 / float(_cfg["hud"]["outline"]["update_hz"]):
 		_outline_acc = 0.0

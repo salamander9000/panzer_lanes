@@ -4,6 +4,10 @@ extends Node3D
 ## ground / wall impacts, tank destroyed, and engine idle / drive loops per tank (drive pitched by speed). World
 ## sounds are [AudioStreamPlayer3D]s; the listener sits on the own tank. Cue files, gains and the mix:
 ## `data/view/audio.json` (volumes from assets/audio/README.md). Take choice uses a view-side RNG.
+##
+## **Fair view (ADR 0016):** the engine loops of an enemy tank the team does not see are silent (an idle or drive loop
+## would give its position and speed away at any distance). Gunfire, hits and explosions stay positional and audible:
+## gunfire carries (a decision, not an oversight).
 
 var _cfg: Dictionary
 var _match: Match
@@ -67,8 +71,9 @@ func on_step(events: Array[SimEvent]) -> void:
 	_prev_reload = own.reload_left_s
 
 
-## Per frame: listener on the own tank, engine loops from speed.
-func update(views: Array[TankView]) -> void:
+## Per frame: listener on the own tank, engine loops from speed. [param sight]: enemy tanks it does not list as seen
+## have silent engines (null = everything is heard).
+func update(views: Array[TankView], sight: SightView = null) -> void:
 	var eng: Dictionary = _cfg["engine"]
 	for t in _match.state.tanks:
 		var pos := views[t.id].hull_root.global_position
@@ -77,7 +82,7 @@ func update(views: Array[TankView]) -> void:
 		var drive: AudioStreamPlayer3D = pair["drive"]
 		idle.global_position = pos
 		drive.global_position = pos
-		if not t.alive:
+		if not t.alive or (sight != null and not sight.tank_shown(t)):
 			idle.volume_db = float(eng["silent_db"])
 			drive.volume_db = float(eng["silent_db"])
 			continue
