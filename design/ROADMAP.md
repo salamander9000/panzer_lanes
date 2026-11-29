@@ -3,7 +3,7 @@
 Phases end with David playing; the exit is **fun**, not finished. Item states: `todo`, `doing`, `done`, `parked`.
 Specs: [specs/README.md](specs/README.md).
 
-## Phase 0: setup (current)
+## Phase 0: setup
 
 | # | Item | State |
 |---|------|-------|
@@ -13,7 +13,7 @@ Specs: [specs/README.md](specs/README.md).
 | 0.4 | `DataDB` loading `data/` with validation of required keys; first rules files | done |
 | 0.5 | Source and prepare a credited CC0 / CC BY [greybox audio set](../assets/audio/README.md): guns, impacts, explosion and engine loops. Poly Haven textures moved to 4.3 | done |
 
-## Phase 1: greybox tank duel vs AI
+## Phase 1: greybox tank duel vs AI (current: David plays, A2)
 
 Spec: [tank_combat](specs/tank_combat.md), [controls_camera](specs/controls_camera.md), [ai_and_balance](specs/ai_and_balance.md).
 
@@ -39,56 +39,76 @@ sight 100 m in the sim, guns 110 m, bots fight at 40-70 m, the camera fits one w
 wide zoom, sight ring, edge arrows and a hit-direction arc; arena point-symmetric, M3 +12 % pen; Pz IV vs M4 now
 50.5 % head-on / 55 % flank ([fair-view review](reviews/2026-11-29_fair_view/README.md)). -> David plays (A2).
 
-## Phase 2: mini-MOBA vs AI
+## Phase 2: tank sandbox (tier 2 duel with upgrades, crew, abilities)
 
-Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance.md#match-brain-phase-2-3-draft).
+Decided 2026-11-30 ([ADR 0019](decisions/0019-progression-tiers-upgrades-caps.md), [0020](decisions/0020-ballistic-shells-heat.md), [0021](decisions/0021-crew-levels-abilities.md)). Specs:
+[progression](specs/progression.md#upgrades-inside-a-tank), [tank_combat "Ballistics"](specs/tank_combat.md#ballistics-and-heat), [crew_abilities](specs/crew_abilities.md).
 
 | # | Item | State |
 |---|------|-------|
-| 2.1 | Match map: lane + flank route, depots, HQs with defences (greybox) | todo |
-| 2.2 | Waves (armoured car, half-track, towed AT gun) with a simple brain | todo |
-| 2.3 | Gold, bounty, assists, depot income, respawn | todo |
-| 2.4 | Shop: tier up, modules, 4 inventory slots, first items (smoke, repair kit, binoculars) | todo |
-| 2.5 | 2 roles (medium, TD) x 2 tiers per side (data + models): Pz IV G, Panther G, StuG III G, Jagdpanzer IV; M4 (75), M4A3 (76) W, M10, M36 | todo |
-| 2.6 | Match bots (lanes, shop builds, depots), 2v2 / 3v3 | todo |
-| 2.7 | `tools/batch.sh match`; balance pass | todo |
-| 2.8 | Decide the asymmetry model ([ADR 0009](decisions/0009-sides-allies-vs-germany.md)) | todo |
+| 2.1 | Historian: tier grid 0-5 both sides per role (rosters draft, sources); tier 2 sandbox data: Pz IV guns (L/24 HEAT, L/43, L/48), M4 guns (75 M3, 76 M1, 105 M4 HEAT), armour kits, engines | todo |
+| 2.2 | Ballistics: arcs for every gun, numeric obstacle heights, roof hits, HEAT, prediction helper; tank composition from base + upgrades | todo |
+| 2.3 | Models: M4 (75) (A6); gun and kit variants for Pz IV and M4 from the builder | doing (M4) |
+| 2.4 | Crew levels and skill picks; abilities (smoke, ambush, brace, sprint, repair aura, vision-port shot, APCR burst); statuses (blinded, smoke) | todo |
+| 2.5 | Sandbox view: loadout panel, arc preview + landing marker, Q/E HUD, level-up picks, blinded overlay, smoke clouds, model swaps gun / kit | todo |
+| 2.6 | Bots: arc aiming, abilities, crew builds; batches stock vs elite, L/24 arc vs L/48 flat, front vs side kit | todo |
+| 2.7 | David plays the sandbox | todo |
+
+**Exit**: every gun, kit and ability feels distinct and fun in the duel; arcing over cover works and reads.
+
+## Phase 3: match loop vs AI
+
+Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance.md).
+
+| # | Item | State |
+|---|------|-------|
+| 3.1 | Match map `lanes_01`: main lane + flank route, heights, depots, HQs with bunkers (greybox) | todo |
+| 3.2 | Waves (armoured car, half-track, towed AT gun) with a simple brain | todo |
+| 3.3 | Gold, bounty, assists, depot income, crew XP in matches, respawn | todo |
+| 3.4 | Shop: buy any unlocked tank (skip tiers), team role caps, upgrades, items | todo |
+| 3.5 | Support role: builds (AT emplacement, sandbags, tank traps), repair aura ([ADR 0022](decisions/0022-support-role-builds.md)) | todo |
+| 3.6 | Content tiers 0-2, data + models: Pz II, Stuart, Crusader; Pz III, Matilda, Cromwell / T-34; Churchill, StuG III, M10; support vehicles | todo |
+| 3.7 | Match bots (tank buys, upgrades, lanes, depots, builds), 2v2 / 3v3 | todo |
+| 3.8 | `tools/batch.sh match`; balance pass incl. elite tier N vs stock tier N+1 | todo |
+| 3.9 | Decide the asymmetry model ([ADR 0009](decisions/0009-sides-allies-vs-germany.md), Q1) | todo |
 
 **Exit**: a 15-20 min match vs bots that David wants to replay.
 
-## Phase 3: roles, tiers, call-ins
+## Phase 4: all tiers, call-ins, spotting
 
 | # | Item | State |
 |---|------|-------|
-| 3.1 | All 4 roles x 3 tiers per side, modules per tank, item list | todo |
-| 3.2 | Spotting (and whether fog is in) | todo |
-| 3.3 | Call-ins: artillery, airstrike, AT-plane overwatch; roof armour; AA item ([spec](specs/call_ins.md)) | todo |
-| 3.4 | Bots use builds and call-ins; balance batches per role and side | todo |
+| 4.1 | Content tiers 3-5 (Tiger I, Panther, Comet, Pershing, M36, Tiger II, IS-2, Jagdtiger, ...) | todo |
+| 4.2 | Spotting / fog of war decision (Q3) | todo |
+| 4.3 | Call-ins: artillery, airstrike, AT-plane overwatch; AA emplacement and flak support ([spec](specs/call_ins.md)) | todo |
+| 4.4 | Bots use call-ins; balance batches per role, side and tier; ~40 min matches | todo |
 
-**Exit**: every role has a reason to be picked; no side above 55-60 % in bot batches.
+**Exit**: every role has a reason to be picked; no side above 55-60 % in bot batches; 40-min matches hold.
 
-## Phase 4: art pass
+## Phase 5: art pass (world, effects, sound)
+
+Tank models are made with each content item (ADR 0017); this phase is the world and the polish.
 
 | # | Item | State |
 |---|------|-------|
-| 4.1 | Tank builder (spec -> glb) and the first 2 finished tanks; David approves the quality bar | doing (Pz IV H rejected by David; Pz IV G reference-driven model `pz4g`: A4 changes done 2026-11-30 (flat turret front, edge highlights, light recipe), pending David's final look, [ADR 0017](decisions/0017-reference-driven-tank-models.md); generalise the builder for M4 / Tiger after approval; `pz4g` in the duel since 2026-11-30 via `data/view/models.json`, A5) |
-| 4.2 | All tanks, wave vehicles, planes from the builder | todo |
-| 4.3 | Terrain, houses, walls, hedges, trees in the same style; source or reuse credited CC0 Poly Haven textures from hotf as needed | todo |
-| 4.4 | Effects, lighting, grading, sound pass using the greybox set as a starting point | doing (first piece 2026-11-30, `pz4g-in-game`: art_style scene light in `data/view/world.json` `light` (sun, sky ambient, AgX, SSAO, camera-following shadows), soft round particle puffs, dust trail, model motion; pending David A5) |
+| 5.1 | Tank builder (spec -> glb) and the first 2 finished tanks; David approves the quality bar | doing (Pz IV H rejected by David; Pz IV G reference-driven model `pz4g`: A4 changes done 2026-11-30 (flat turret front, edge highlights, light recipe), pending David's final look, [ADR 0017](decisions/0017-reference-driven-tank-models.md); generalise the builder for M4 / Tiger after approval; `pz4g` in the duel since 2026-11-30 via `data/view/models.json`, A5) |
+| 5.2 | Wave vehicles, emplacements, planes from the builder | todo |
+| 5.3 | Terrain, houses, walls, hedges, trees in the same style; source or reuse credited CC0 Poly Haven textures from hotf as needed | todo |
+| 5.4 | Effects, lighting, grading, sound pass using the greybox set as a starting point | doing (first piece 2026-11-30, `pz4g-in-game`: art_style scene light in `data/view/world.json` `light` (sun, sky ambient, AgX, SSAO, camera-following shadows), soft round particle puffs, dust trail, model motion; pending David A5) |
 
 **Exit**: screenshots that look intentional; every model from one pipeline.
 
-## Phase 5: LAN
+## Phase 6: LAN
 
 | # | Item | State |
 |---|------|-------|
-| 5.1 | Host-authoritative ENet: commands up, snapshots down, local prediction for own tank | todo |
-| 5.2 | LAN lobby (host / join), teams, bots fill seats | todo |
-| 5.3 | LAN test 2 PCs, 2v2 + bots | todo |
+| 6.1 | Host-authoritative ENet: commands up, snapshots down, local prediction for own tank | todo |
+| 6.2 | LAN lobby (host / join), teams, bots fill seats | todo |
+| 6.3 | LAN test 2 PCs, 2v2 + bots | todo |
 
 **Exit**: a LAN game without rubber-banding; then a LAN party.
 
 ## Later / ideas
 
-Longer matches (~40 min, 4-5 tiers), support role (artillery SPGs, flak), more maps (Italy, east, Normandy), track
-hits, more call-ins, ranked bots. Inbox: [IDEAS.md](IDEAS.md).
+More maps (Italy, east, Normandy), track hits, more call-ins, artillery SPGs, depot shops, ranked bots. Inbox:
+[IDEAS.md](IDEAS.md).

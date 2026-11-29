@@ -1,184 +1,225 @@
 # Progression, economy and the match
 
-- Status: ready for Phase 2 (roadmap 2.1-2.7); Phase 3 parts marked "later". Numbers below are first guesses for
-  data (`"source": "estimated"`), not code.
-- Decisions: [ADR 0007](../decisions/0007-roles-tiers-modules-inventory.md), [0009](../decisions/0009-sides-allies-vs-germany.md), [0012](../decisions/0012-match-length.md), [0016](../decisions/0016-fair-view-vision-range.md) (sight, distances), [0018](../decisions/0018-hull-down-smaller-target.md)
+- Status: ready for the tier 2 sandbox (roadmap Phase 2: tank upgrades); ready for the match loop (Phase 3) except
+  the parts marked "later". Numbers below are first guesses for data (`"source": "estimated"`), not code.
+- Decisions: [ADR 0019](../decisions/0019-progression-tiers-upgrades-caps.md) (tiers, upgrades, caps), [0021](../decisions/0021-crew-levels-abilities.md) (crew, abilities), [0022](../decisions/0022-support-role-builds.md) (support), [0020](../decisions/0020-ballistic-shells-heat.md) (arcing guns), [0009](../decisions/0009-sides-allies-vs-germany.md), [0012](../decisions/0012-match-length.md), [0016](../decisions/0016-fair-view-vision-range.md)
+- Crew and abilities in detail: [crew_abilities](crew_abilities.md).
 
 ## Goal
 
-A 15-20 min match vs bots that David wants to replay: push a lane behind AI waves, fight tanks at 40-70 m, earn
-gold, tier up once or twice, buy a module or two and a few items, take the depot, kill the HQ. Simple to read: gold
-for being where the fight is, no last-hitting, nothing to memorise.
+A match where every few minutes there is a real decision:
+- upgrade the tank you have, or save for the next tier, or skip a tier;
+- which gun or armour kit;
+- which crew skill;
+- which role the team still needs.
 
-## Match setup
+It should stay easy to read: gold for being where the fight is, no last-hitting, no armour tables to memorise. A
+well-upgraded tank beats a fresh tank of the next tier, but the next tier has the higher ceiling.
 
-- Teams of 2-4 (`MatchSetup` seats), bots fill empty seats. Phase 2 plays 2v2 and 3v3.
-- **Asymmetry model for Phase 2: A** (team = side roster: Germany vs Allies), plus `mirror` mode (both teams use one
-  side's roster) for balance batches. The final choice is roadmap 2.8, after David has played Phase 2
-  ([ADR 0009](../decisions/0009-sides-allies-vs-germany.md)).
-- Before the match each seat picks a **role** (Phase 2: medium or tank destroyer) and starts at tier 1 of that role.
-- Win: destroy the enemy HQ. No timer in Phase 2 (batches report match length).
+## Tiers
 
-## Roles and tiers
+Tiers 0-5, from 1940 to 1945 (ADR 0009 amendment). Tank lists are data (`data/rosters/<side>.json`: tier -> role ->
+tank ids). The historian checks and fills the grid; `?` marks suggestions.
 
-Data: `data/rosters/<side>.json` -> per role an ordered list of tiers, each a list of tank ids (more than one = a
-choice at that tier). Tier gates and prices: `data/economy.json`.
+| Tier | Germany | Allies (US / UK / USSR) |
+|---|---|---|
+| 0 | Pz II (light) | M3 Stuart (light), Crusader (light / cruiser) |
+| 1 | Pz III (medium), Pz 38(t)? (light), Marder? (TD), Sd.Kfz. 251 Pionier? (support) | Matilda II (heavy), Cromwell? (medium), T-34-76? (medium), M5 Stuart? (light) |
+| 2 | Pz IV (medium), StuG III (TD), Puma? (light), Bergepanther? (support) | M4 Sherman (medium), Churchill (heavy), M10 (TD), M32 ARV / Sherman Dozer? (support) |
+| 3 | Panther (medium), Tiger I (heavy), Jagdpanzer IV? (TD) | Comet (medium), Pershing (medium / heavy), M36 Jackson (TD), M24 Chaffee? (light), T-34-85? |
+| 4 | Tiger II (heavy), Jagdpanther (TD) | IS-2 (heavy), Super Pershing?, Firefly?, SU-100? |
+| 5 (rare) | Jagdtiger (TD), Maus? / E-100? (prototype) | IS-3?, Tortoise?, T95? (prototype) |
 
-**Phase 2 content** (2 roles x 2 tiers per side; the historian checks the lines and fills the data):
+- **Roles**: light/scout, medium, heavy, TD, support. Every role continues up the tiers where history allows. Gaps
+  may be filled with variants or game-made versions (`"source": "game"`).
+- **Unlock**: `tier_unlock_min` per tier on the match clock. First guesses for a ~40 min match: 0, 4, 9, 15, 22 and
+  30 min. Prototype matches of 15-20 min stop at tier 2-3.
+- **Price** per tank (`price`) rises steeply by tier; tier 5 is very expensive.
 
-| Side | Role | Tier 1 | Tier 2 |
-|---|---|---|---|
-| Germany | medium | Pz IV G (exists) | Panther G |
-| Germany | TD | StuG III G | Jagdpanzer IV (L/70) |
-| Allies | medium | M4 Sherman (75) (exists) | M4A3 (76) W |
-| Allies | TD | M10 | M36 |
+## Buying tanks
 
-- Same tier on both sides is tuned to 40-60 % in duels; cross-tier is not tuned (it is what you pay for).
-- Casemate TDs (StuG, Jagdpanzer IV) aim with the hull (`gun_arc_deg`); the M10 / M36 have open turrets that turn
-  slowly. The roof armour of open turrets matters only from Phase 3 (call-ins).
-- **Later**: scout and heavy roles, tier 3 (Tiger I, Tiger II, Panther, Jagdpanther, T-34-85, Firefly, IS-2, M26,
-  SU-100, ...), Soviet and British options at a tier ([GDD roles table](../GDD.md#roles-and-tiers)).
+- Everyone starts in a **tier 0 light tank** (pick one of the side's tier 0 tanks).
+- At the HQ shop you can buy **any tank of an unlocked tier, in any role**. Skipping tiers is allowed.
+- A new tank starts **stock**:
+  - its own default gun, no kit, standard engine;
+  - full HP, at the HQ.
+- The old tank's upgrades are refunded at `upgrade_refund` (60 %). The crew carries over ([crew_abilities](crew_abilities.md)).
+- **Team composition caps** (`data/economy.json` `caps`, by team size): first guess per 5 players 1 heavy, 1 TD,
+  2 medium, 1 light-or-support; tier 5 at most 1 per team; light and medium uncapped at tier 0-1. A tank over the cap
+  is greyed out with the reason. Caps count tanks currently owned, including dead players waiting to respawn.
+
+## Upgrades inside a tank
+
+Each tank's data lists its upgrade options (`upgrades` in `data/tanks/...`). Their items live in `data/guns/` (guns),
+`data/kits/` (armour kits) and `data/engines/` (engines). All are bought with gold at the HQ.
+
+- **Guns**:
+  - A **line** in order (e.g. Pz IV: 7.5 cm KwK 37 L/24 HEAT, arcing -> KwK 40 L/43 -> KwK 40 L/48), plus
+    **sidegrades** where they change the style (e.g. M4: 75 mm M3 -> 76 mm M1, or the 105 mm M4 howitzer with
+    HEAT, arcing).
+  - Owned guns can be swapped at the HQ for free.
+  - Guns may be invented for balance (`"source": "game"`); the model builder makes the barrel.
+- **Armour kit**, one slot, pick **front** or **side**:
+  - front: bolted plates, spare track links, sandbags; adds mm to the front faces;
+  - side: Schürzen, side plates; adds mm to the side faces, and later more vs HE/HEAT.
+  - Each adds weight: -speed / -acceleration (data). Swap at the HQ (the other kit is refunded).
+- **Engine**: one or two levels: +speed, +acceleration, a small +turn rate.
+- **Visible on the model**: the gun barrel, the kit parts (Schürzen, plates, sandbags), and engine deck changes
+  where they exist ([art_style](art_style.md)).
+- **Elite vs next tier** (batch targets):
+  - **elite tier N vs stock tier N+1**: 55-65 % for the elite tank;
+  - **elite tier N+1 vs elite tier N**: >= 70 %;
+  - **stock vs elite of the same tank**: >= 75 % for elite.
 
 ## Gold
 
 All values in `data/economy.json`.
 
-- **Waves**: gold for every enemy wave unit destroyed within `wave_share_radius_m` (first guess 120 m) of you,
-  split among the allied tanks in that radius. No last-hit needed.
-- **Kills**: the victim's **bounty** goes to the killer; tanks that dealt damage in the last `assist_window_s` (15 s)
-  share `assist_share` (50 % of the bounty, split). Bounty = `bounty_base + bounty_worth_mult * worth`, where worth
-  = tank tier price + modules + items held, so killing the rich player pays for a comeback.
-- **Depots**: every `depot_tick_s` each held depot pays `depot_income` to every tank of the holding team.
-- **Passive**: `passive_per_s` to every tank, slowly rising with the match clock (`passive_growth_per_min`).
-- **Target pacing** (prototype): an average player can afford tier 2 soon after it unlocks (~6 min) plus one module.
+- **Waves**: gold for every enemy wave unit destroyed within `wave_share_radius_m` (120 m) of you, split among the
+  allied tanks in that radius. No last-hit needed.
+- **Kills**:
+  - the victim's **bounty** goes to the killer;
+  - tanks that dealt damage within `assist_window_s` (15 s) share `assist_share` (50 % of the bounty).
+  - Bounty = `bounty_base + bounty_worth_mult * worth`, where worth = tank price + upgrades owned.
+- **Depots**: each held depot pays every tank of the holding team `depot_income` every `depot_tick_s`.
+- **Passive**: `passive_per_s`, rising slowly with the clock.
+- **Pacing target** (prototype, 15-20 min): tier 1 soon after it unlocks; a gun upgrade or a tier 2 tank by ~10 min.
   Batches report the gold curve per player.
 
 ## Shop
 
-At your HQ (inside `shop_radius_m`); held depots as shops are "later". Key B opens it (only in range); shop
-commands are discrete sim commands (`buy_module`, `buy_item`, `sell_item`, `tier_up`, `switch_role`), validated by
-the sim (range, gold, gates), logged like every other command.
+At your HQ (inside `shop_radius_m`); depot shops come later. B opens it, only in range. Shop actions are discrete sim
+commands, validated by the sim (range, gold, gates, caps) and logged:
+- `buy_tank`
+- `buy_upgrade`
+- `equip_gun`
+- `equip_kit`
+- `buy_item`
+- `sell_item`
 
-1. **Tier up**: next tier in your role. Gated by `tier_unlock_min` (tier 2 at 6 min) and the price. You appear in
-   the new tank at the HQ with full HP. Modules don't carry over and are refunded at `module_refund` (60 %).
-2. **Modules** (tank-specific, `data/modules.json` + `modules` list per tank): 3 slots per tank, each module 2 levels.
-   Phase 2 set, all plain stat changes:
-   - **Engine**: +speed, +acceleration.
-   - **Turret drive**: +traverse.
-   - **Gun laying**: less dispersion and faster dispersion recovery.
-   - **APCR rounds**: more penetration near, falling off faster with range (the `apcr` ammo block in the gun data;
-     a toggle key switches AP / APCR).
-   - Later: Schürzen, extra track links, long gun variants, HE.
-3. **Inventory items** (generic, `data/items.json`, 4 slots, keys 1-4):
-   - **Smoke**: a smoke area at your tank that blocks sight (a sim LOS rule) for a few seconds.
-   - **Repair kit**: heals X HP over a few seconds, cancelled when you are hit.
-   - **Binoculars**: +sight range while standing still, after a short delay.
-   - Later: mines, AA MG, spall liner, call-ins ([call_ins](call_ins.md)).
-4. **Role switch** at the HQ: pick the highest unlocked tier of another role that you can afford. Modules are
-   refunded.
+Shop panel tabs: **Tanks**, a tier x role grid with lock reasons; **Upgrades** for this tank (guns line and
+sidegrades, kit, engine); **Items**.
+
+## Inventory items
+
+Generic, 4 slots, keys 1-4 (`data/items.json`):
+- **Repair kit**: heals over a few seconds, cancelled when hit.
+- **Binoculars**: +sight while standing still, after a short delay.
+- **Mines** (later).
+- **Call-ins** (later, [call_ins](call_ins.md)).
+
+Smoke is an ability now ([crew_abilities](crew_abilities.md)).
+
+## Support builds
+
+Detail: [ADR 0022](../decisions/0022-support-role-builds.md).
+
+- **Who builds**: support tanks only, from a build menu (keys 5-8, or the ability wheel). Data:
+  `data/builds.json` gives cost, build time, HP, cap per player and decay.
+- **What**:
+  - an AT gun emplacement: a static gun with arc, sight and armour;
+  - a sandbag wall: low cover;
+  - tank traps: block movement only;
+  - an AA emplacement (later, with call-ins).
+- **Build rules**: placement on free ground in sight of the builder, not inside the enemy half's depot radius.
+- **Gold**: destroying an emplacement gives gold like a wave unit.
 
 ## Death and respawn
 
-Respawn at your HQ after `respawn_s[tier]` (first guess 10 s at tier 1, 15 s at tier 2). You keep tank, modules,
-items and gold; the killer gets the bounty. The wreck stays as an obstacle (existing rule).
+You respawn at your HQ after `respawn_s[tier]` (first guess 8 s at tier 0, up to 25 s at tier 5). You keep tank,
+upgrades, crew, items and gold. The killer gets the bounty. The wreck stays as an obstacle (existing rule).
 
 ## Waves
 
-- Every `wave_interval_s` (first guess 30 s) each HQ sends a wave along each lane path.
-- **Phase 2 units**, with their own data in `data/units/` and the same combat rules (armour, hit height, sight):
-  - **Armoured car**: Sd.Kfz. 222 / M8 Greyhound; fast, light, small gun.
-  - **Half-track**: Sd.Kfz. 251 / M3; MG only, so it hurts only other waves and open-topped vehicles.
-  - **Towed AT gun**: PaK 40 / 57 mm M1, every 3rd wave. It drives as a tow, stops when an enemy is in sight, deploys
-    in `deploy_s` and is then a static, low, fragile gun with a narrow arc.
-- Waves grow with the clock (`wave_growth`: +1 unit every N minutes, cap).
-- **Wave brain** (sim/ai, simple):
-  - Follow the lane path.
-  - When an enemy is in sight and in range, stop and shoot it. Priority: enemy wave units, then towers, then tanks.
-  - Resume the path when nothing is in sight.
-- Wave units give gold, not bounty.
+Every `wave_interval_s` (30 s) each HQ sends a wave along each lane path. Units live in `data/units/` and use the
+same combat rules (armour, ballistics, sight):
+- **Armoured car**: Sd.Kfz. 222 / M8 Greyhound.
+- **Half-track**: Sd.Kfz. 251 / M3, MG only; hurts waves and open tops.
+- **Towed AT gun**: PaK 40 / 57 mm M1, every 3rd wave. It drives as a tow, stops when an enemy is in sight and
+  deploys in `deploy_s`.
+
+Waves grow with the clock (`wave_growth`) and get later-war units in later tiers' time bands. The **wave brain**
+(sim/ai) is simple:
+- follow the lane path;
+- stop and shoot when an enemy is in sight and in range;
+- target priority: wave units, then emplacements, then tanks.
+
+Waves give gold, not bounty.
 
 ## Depots and HQ
 
 - **Depot** (one per lane per side half):
-  - **Capture:** only your team's tanks within `capture_radius_m` for `capture_s`. Contested pauses it; leaving lets
-    it decay. Wave units don't capture.
-  - **Effects:** heals allied tanks in its radius (`depot_heal_per_s`) and pays team income.
-  - **Defence:** one AT bunker, a static gun with sight and armour from data, which shoots the holder's enemies.
-- **HQ**:
-  - Big HP, two AT bunkers. It can only be damaged once its side's depot is lost (prototype rule, data switch
-    `hq_needs_depot`, so it can be turned off).
-  - Destroying it wins.
-  - The shop and respawn are at the HQ.
+  - **Capture**: only your tanks within `capture_radius_m` for `capture_s`; contested pauses it, leaving decays it.
+  - **Effects**: heals allies (`depot_heal_per_s`), pays income.
+  - **Defence**: one AT bunker.
+- **HQ**: big HP and two AT bunkers. It can only be damaged once its side's depot on that lane is lost (data switch
+  `hq_needs_depot`). The shop and respawn are at the HQ. Destroying it wins.
 
-## Map (Phase 2)
+## Map (Phase 3)
 
-- `data/maps/lanes_01.json`: ~600 x 300 m. One **main lane** (road with hedges, houses, low walls) and one **flank
-  route** (open fields, sparse cover), joining at each HQ.
-- One depot per side on the main lane. HQ at each end. Lane paths as polylines.
-- Spawn points and shop radius near the HQ.
-- Cover spaced for 40-70 m fights; mirrored for fairness (like `duel_arena`); greybox first.
+- `data/maps/lanes_01.json`: ~600 x 300 m.
+- **Lanes**: one main lane (road, hedges, houses, low walls) and one flank route (open fields), joining at each HQ.
+- **Points**: depots and HQs; lane paths as polylines; spawn and shop radius at the HQ.
+- **Cover**: spaced for 40-70 m fights; heights per obstacle (ADR 0020); mirrored for fairness; greybox first.
 
 ## View (game/)
 
-- **HUD:** gold, match clock, your tier and role.
-- **Shop panel (B):**
-  - Tier up shows the next tank with its key numbers.
-  - Modules show their level.
-  - Items show the slots.
-  - Greyed out with the reason: gold, gate, out of range.
-- **Inventory bar:** slots 1-4 with cooldown rings.
-- **Minimap:** lanes, depots (owner colour, capture progress), HQs, allies and waves; enemies only while your team
-  sees them.
-- **World:** capture ring and progress at depots; respawn timer; kill feed with bounty; gold pop-ups.
+- **HUD**: gold, match clock, tier, crew level; Q/E and 1-4 with cooldowns.
+- **Shop panel**: as above.
+- **Minimap**: lanes, depots (owner, capture progress), HQs, allies, emplacements, waves. Enemies show only while
+  your team sees them.
+- **World**: capture ring, respawn timer, kill feed with bounty, gold and XP pop-ups.
 
 ## Bots (match brain)
 
-- **Lane choice:** spread by role (data).
-- **Waves:** follow its lane's waves and fight what the waves meet.
-- **Retreat:** to the depot or HQ to heal below `retreat_hp_frac`.
-- **Shop:** buy from a build per role in `data/ai/builds.json` when at the HQ; tier up when gold and clock allow.
-- **Depots:** capture or contest the nearest depot when its lane is pushed.
-- **Focus:** focus the lowest-HP visible enemy in range.
-- **Fairness:** the same sight, commands and shop rules as players. The duel brain stays in charge of the actual
-  tank fight.
+- **Build data** (`data/ai/builds.json`): which tank to buy at which gold and tier, the upgrade order, crew skill
+  picks, ability use and support builds.
+- **Lanes and fights**: lane choice by role. They follow their waves and retreat to heal below `retreat_hp_frac`.
+- **Depots and targets**: capture and contest depots; focus the lowest-HP visible enemy.
+- **Fairness**: the same sight, commands, caps and shop rules as players. The duel brain still runs the tank
+  fight; arcing guns aim through the shared ballistic helper.
 
 ## Sim additions
 
-- **Typed entities next to tanks:** `UnitState` for wave units, static guns (bunkers, AT guns) and HQ/depot
-  buildings, in deterministic id order.
-- **`MatchState` gains:** gold per seat, the clock, depots, HQs, waves, and items in effect (smoke areas).
-- **New events:** `gold`, `bounty`, `capture_progress`, `captured`, `wave_spawned`, `unit_destroyed`, `bought`,
-  `tier_up`, `respawn`, `hq_destroyed`, and `match_ended` (also closes B009 in [BUGS](../BUGS.md)).
-- **Vision:** smoke areas block line of sight in `Vision`; binoculars change the viewer's range.
+- **Tank composition**: `TankDef` built from base data plus equipped gun, kit, engine and crew modifiers. It is
+  rebuilt at the HQ and deterministic.
+- **Typed entities**: `UnitState` for waves, emplacements, bunkers and HQ / depot buildings, in deterministic id
+  order.
+- **`MatchState` gains**: gold, XP and level per seat, the clock, depots, HQs, waves, emplacements, smoke areas and
+  statuses.
+- **New events**:
+  - economy: `gold`, `bounty`, `xp`, `level_up`;
+  - shop: `bought`, `equipped`;
+  - match: `capture_progress`, `captured`, `wave_spawned`, `unit_destroyed`, `built`, `respawn`, `hq_destroyed`,
+    `match_ended` (closes B009 in [BUGS](../BUGS.md));
+  - abilities: `ability_used`, `status_applied`, `status_ended`.
 
 ## Tests
 
-- **Gold:** wave share split, assist window edges, bounty formula and clamps, depot ticks, passive growth.
-- **Shop:** buy and refuse (gold, range, gate); tier up and refund; switch role.
-- **Items:** smoke blocks LOS for its duration; the repair kit cancels when hit; binoculars range and delay.
-- **Waves:** spawn on schedule and growth; follow the path; AT gun deploy; target priority.
-- **Depots and HQ:**
-  - capture, contest, decay;
-  - heal in radius;
-  - HQ immune while its depot is held, if the switch is on;
-  - `match_ended` on HQ death.
-- **Respawn:** timer by tier.
-- **Determinism:** a whole 3v3 bot match twice gives identical event log and hash, and a different seed differs.
+- **Shop**:
+  - buy, refuse (gold, range, gate, cap), skip a tier;
+  - refunds; gun swap;
+  - kit front vs side changes the face mm and the speed.
+- **Gold**: wave share split, assist window edges, bounty formula, depot ticks, passive growth.
+- **Support**: build placement rules, decay, caps.
+- **Waves**: schedule and growth, path following, AT gun deploy, target priority.
+- **Depots and HQ**: capture, contest, decay, heal, HQ immunity switch, `match_ended`.
+- **Respawn**: timer by tier.
+- **Determinism**: a whole 3v3 bot match twice gives an identical log and hash; a different seed differs.
 
 ## Batch metrics (`tools/batch.sh match`)
 
-- Win rate per side (and per seat in mirror mode); match length.
-- Per player: gold curve and tier-up times.
-- Kills by role; depot holding time.
-- Snowball: gold lead at 8 min against win %.
-- Wave kills per side.
-- Targets: [ai_and_balance](ai_and_balance.md#balance-targets-first).
+- **Outcome**: win rate per side (per seat in mirror mode), match length.
+- **Per player**: gold and XP curves; tank buys (tier, time, skipped tiers); upgrades bought.
+- **Teams**: role mix and cap hits; kills by role and tier; depot holding time.
+- **Snowball**: gold lead at 8 min against the win rate.
+- **Duel batches**: elite vs stock and elite N vs stock N+1 ([targets](#upgrades-inside-a-tank)).
 
 ## Open
 
-- Asymmetry model, final (roadmap 2.8).
-- Tiers for 40-min matches ([QUESTIONS](../QUESTIONS.md) Q2).
+- Asymmetry model, final ([QUESTIONS](../QUESTIONS.md) Q1).
 - Depot shops and respawns (later).
+- Exact unlock times after the first match batches.
 
 ## As built
 

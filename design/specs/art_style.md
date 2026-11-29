@@ -1,6 +1,6 @@
 # Art style and the tank builder
 
-- Status: draft (Phase 4; greybox until then)
+- Status: as built for tanks (ADR 0017, models made with each content item); world art Phase 5
 - Decisions: [ADR 0010](../decisions/0010-stylised-low-poly-own-builder.md)
 
 ## Look
@@ -45,7 +45,7 @@ dust trail, exhaust puffs, muzzle flash + smoke, tracer, impact sparks / dirt, r
 
 ## World
 
-Greybox until Phase 4; then terrain with a few CC0 Poly Haven textures (hotf's credited ones may be copied),
+Greybox until Phase 5; then terrain with a few CC0 Poly Haven textures (hotf's credited ones may be copied),
 low-poly houses, walls, hedges, trees and props built in the same style (own scripts). Planes for call-ins in the
 same style.
 

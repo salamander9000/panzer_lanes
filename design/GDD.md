@@ -38,6 +38,10 @@ progression.
 | 16 | Fair view: sight range in the sim (~100 m), gun range <= sight, fights at 40-70 m, camera fits one world area on every screen | [0016](decisions/0016-fair-view-vision-range.md) |
 | 17 | Tank models are reference-driven (blueprint planes, fresh-critic rounds), with edge highlights | [0017](decisions/0017-reference-driven-tank-models.md) |
 | 18 | Hull-down means a smaller target, not stronger armour | [0018](decisions/0018-hull-down-smaller-target.md) |
+| 19 | Start light, buy any unlocked tier (skip allowed), team role caps, tiers 0-5; gun / kit / engine upgrades per tank | [0019](decisions/0019-progression-tiers-upgrades-caps.md) |
+| 20 | Ballistic shells for every gun; arcing HEAT; roof hits | [0020](decisions/0020-ballistic-shells-heat.md) |
+| 21 | Crew levels with skill picks; Q role + E tank abilities; blinded and smoke | [0021](decisions/0021-crew-levels-abilities.md) |
+| 22 | Support role builds emplacements, repairs; AA with call-ins | [0022](decisions/0022-support-role-builds.md) |
 
 ## The player's tank
 
@@ -45,7 +49,7 @@ progression.
   strafing, no gears. Heavier tanks turn and accelerate slower. [controls_camera](specs/controls_camera.md)
 - **Turret**: follows the mouse at the tank's traverse speed; casemate tank destroyers have a limited gun arc and aim
   with the hull.
-- **Gun**: left click fires a visible shell; reload per gun; ammo types via modules (AP default, APCR, HE).
+- **Gun**: left click fires a visible shell that follows a real arc: fast guns fly flat, slow HEAT guns lob over cover and can hit roofs ([ADR 0020](decisions/0020-ballistic-shells-heat.md)); reload per gun; better guns are upgrades.
 - **Armour**: front / side / rear for hull and turret, roof for call-ins. Angling raises effective armour; too much
   angle shows the side. Your hull outline shows how strong you are toward each visible enemy.
   [tank_combat](specs/tank_combat.md)
@@ -53,27 +57,35 @@ progression.
 
 ## Roles and tiers
 
-Four roles, both sides have all of them; tiers open up with the match clock and cost gold.
-[progression](specs/progression.md)
+Tiers 0-5 from 1940 to 1945 ([ADR 0019](decisions/0019-progression-tiers-upgrades-caps.md)):
+- Everyone starts in a tier 0 light tank (Pz II, M3 Stuart, Crusader).
+- At the HQ you buy **any tank of an unlocked tier, in any role**, and you may skip tiers.
+- Team caps per role keep the mix sane (per 5 players about 1 heavy, 1 TD, 2 medium, 1 light or support; tier 5 at
+  most 1).
 
-| Role | Job | Germany (draft) | Allies (draft) |
-|---|---|---|---|
-| Scout | spots, flanks, call-ins, takes depots | Pz II Luchs -> Pz 38(t) / Puma -> ... | M3 Stuart -> M5 / T-70 -> M24 Chaffee |
-| Medium | all-rounder, wave clear | Pz III J -> Pz IV H -> Panther G | M4 (75) / T-34-76 -> M4A3 (76) -> T-34-85 / M4A3E8 / Firefly |
-| Heavy | front line, angles, soaks | Pz IV H? -> Tiger I -> Tiger II | Churchill -> KV-1 -> IS-2 (M26 Pershing alt.) |
-| Tank destroyer | big penetration, fragile up close | StuG III -> Jagdpanzer IV -> Jagdpanther | M10 / SU-85 -> M36 / SU-100 (SU-152 heavy assault gun) |
-| Support (later) | artillery, smoke, repair | Wespe, Sturmtiger | M7 Priest, Calliope |
+Roles: **light/scout** (sight, speed, later call-ins), **medium** (all-rounder, wave clear), **heavy** (front line),
+**TD** (big guns, fragile up close), **support** (builds AT emplacements, sandbags and tank traps; repairs; AA when
+planes come, [ADR 0022](decisions/0022-support-role-builds.md)). Draft grid: [progression](specs/progression.md#tiers).
 
-The history of each line is still to be checked (historian). Start with 3 tiers; ~40 min matches may want 4-5.
+Inside each tank you upgrade:
+- the **gun**: a line plus sidegrades, e.g. Pz IV: L/24 HEAT arcing -> L/43 -> L/48;
+- one **armour kit**: front or side;
+- the **engine**.
+
+A well-upgraded tank beats a fresh one of the next tier, while the next tier has the higher ceiling. The **crew**
+levels up, and you pick one of 2-3 skills each level. Each tank has two **abilities**: Q for the role (e.g. smoke,
+ambush) and E for the tank (e.g. the vision-port shot that blinds the target) ([ADR 0021](decisions/0021-crew-levels-abilities.md),
+[crew_abilities](specs/crew_abilities.md)).
 
 ## In-match economy
 
-- **Gold** from waves near you (no last-hit timing), kills and assists, depots held, a small passive income.
-- **Bounty** of a tank grows with what it is worth (tank + modules + items), so killing the rich player pays for a comeback.
-- **Spend** at your HQ (and later at held depots): **tier up** (next tank in your role, keeps your role), **modules**
-  (tank-specific upgrades), **inventory items** (generic, 4 slots to start). Switching role at the HQ is allowed;
-  modules are refunded partly.
-- Death: respawn at the HQ after a timer; you keep your tank, modules and items.
+- **Gold** from waves near you (no last-hit timing), kills and assists, depots held, a small passive income. **Crew
+  XP** comes separately, from fighting.
+- **Bounty** of a tank grows with what it is worth (tank + upgrades), so killing the rich player pays for a comeback.
+- **Spend** at your HQ: a **new tank** (any unlocked tier, caps permitting), **upgrades** for the current tank (guns,
+  armour kit, engine), **inventory items** (generic, 4 slots). Upgrades of a replaced tank are partly refunded; the
+  crew carries over.
+- Death: respawn at the HQ after a timer; you keep tank, upgrades, crew and items.
 
 ## Call-ins
 
@@ -92,7 +104,7 @@ Artillery barrage, airstrike run, AT-plane overwatch. Allies have more and bette
 
 ## Sides
 
-Allies (US, UK, USSR) vs Germany, 1943-45; maps can be Italy, the east, Normandy. Both sides cover every role; each
+Allies (US, UK, USSR) vs Germany, 1940-45 across the tiers; maps can be Italy, the east, Normandy. Both sides cover every role; each
 has a doctrine (Germany: thicker fronts, more penetration, slower and dearer, strong TDs, weaker call-ins; Allies:
 cheaper, faster, better traverse, more call-ins; Soviet heavies and big-gun assault guns). Whether each team is one
 roster (recommended), each player picks a nation, or everything is buyable is open until Phase 2; rosters are data

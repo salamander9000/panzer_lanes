@@ -35,7 +35,7 @@ game is; the ADRs say *why* and who decided.
 | [0004](0004-elevated-follow-camera.md) | Elevated follow camera, fixed north-up | Accepted | David + architect |
 | [0005](0005-tank-controls-mouse-turret.md) | Tank controls: W/S throttle, A/D turn the hull, mouse turret | Accepted | David + architect |
 | [0006](0006-armour-faces-damage-curve.md) | Armour faces from geometry, damage curve instead of a hard wall, one HP pool | Accepted | architect |
-| [0007](0007-roles-tiers-modules-inventory.md) | Roles x tiers; tier up + modules + inventory; progression resets each match | Accepted | David |
+| [0007](0007-roles-tiers-modules-inventory.md) | Roles x tiers; tier up + modules + inventory; progression resets each match | Accepted (partly superseded by 0019) | David |
 | [0008](0008-call-ins.md) | Call-ins: artillery, airstrike, AT-plane overwatch | Accepted | David |
 | [0009](0009-sides-allies-vs-germany.md) | Allies (US, UK, USSR) vs Germany, late war; asymmetry model open | Accepted (asymmetry model open) | David |
 | [0010](0010-stylised-low-poly-own-builder.md) | Stylised low-poly (not too low) from our own Blender builder; no humans | Accepted | David + architect |
@@ -47,3 +47,7 @@ game is; the ADRs say *why* and who decided.
 | [0016](0016-fair-view-vision-range.md) | Fair view: sight range is a sim rule, gun range <= sight, camera fits one world area on every screen | Accepted | David + architect |
 | [0017](0017-reference-driven-tank-models.md) | Tank models are reference-driven: blueprint-plane method, coordinate specs, fresh-critic rounds; per-tank builder module until the look is approved | Accepted | David (method) + orchestrator |
 | [0018](0018-hull-down-smaller-target.md) | Hull-down means a smaller target (extra vertical spread), no armour changes | Accepted | David + architect |
+| [0019](0019-progression-tiers-upgrades-caps.md) | Progression: start light, buy any unlocked tier (skip allowed), team role caps, tiers 0-5, gun / armour-kit / engine upgrades per tank | Accepted | David + architect |
+| [0020](0020-ballistic-shells-heat.md) | Ballistic shells for every gun, arcing HEAT guns, numeric obstacle heights, roof hits, landing preview | Accepted | David + architect |
+| [0021](0021-crew-levels-abilities.md) | Crew XP and levels with skill picks; Q role ability + E tank ability; blinded and smoke vision statuses | Accepted | David + architect |
+| [0022](0022-support-role-builds.md) | Support role builds AT emplacements, sandbags, tank traps (AA with call-ins), repair aura | Accepted | David + architect |

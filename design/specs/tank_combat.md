@@ -55,6 +55,38 @@ Per tank data (`data/tanks/*.json`, `mobility`): `max_fwd_mps`, `max_rev_mps`, `
     hit in the turret.
 - Own shells never hit the firing tank.
 
+## Ballistics and HEAT
+
+Phase 2, [ADR 0020](../decisions/0020-ballistic-shells-heat.md).
+
+Replaces the flat shell with a per-shell hit height. The aim-height and hull-down rules above stay as the **aimed
+point**.
+
+- **Arc**:
+  - Gravity from `rules/sim.json` (`ballistics.gravity_mps2`).
+  - The gun's elevation is the low-arc solution through the aimed point at the aimed height, limited by
+    `max_elevation_deg` / `min_elevation_deg` per gun.
+  - Dispersion: a yaw error (horizontal) and an elevation error (vertical: `vertical_dispersion_mult`, x ADR 0018 when
+    the target is hull-down).
+  - Per tick the shell's 3D segment (x, z, height) is tested in fixed order.
+- **Obstacles and ground**:
+  - Obstacles get `height_m` in map data. Defaults: `low` 1.0 m, `high` 6 m, wrecks the tank's height.
+  - The shell hits an obstacle when its height inside the footprint is below the obstacle's height.
+  - Ground at height 0 ends the shell (HE bursts later).
+- **Tanks**:
+  - **Entry**: the hull box spans 0 to the hull height, the turret box from there to the turret top. The first box
+    the 3D segment enters decides the part.
+  - **Faces**: front, side or rear by the entered side, as now. **Roof** when it enters through the top. Roof
+    armour is `roof_mm`; the impact angle is measured from the roof normal (vertical), so a shallow flat shot
+    ricochets off a roof and a steep one doesn't.
+  - Casemates are all hull, as before.
+- **HEAT** (`ammo.heat`): flat `pen_mm` (no distance key needed), damage per gun data. It ricochets above
+  `heat_ricochet_deg` (data; may equal the AP value). Overmatch as for AP.
+- **Prediction helper** (pure, in sim): `Ballistics.predict(gun, muzzle, aim_point, aim_height) -> path + landing
+  point + time of flight`. The reticle (landing marker, arc preview for guns flagged `arcing`) and the bots use it.
+- **Fast guns**: with shell speeds of 200-300 m/s over 40-110 m the drop is small. Their feel must not change
+  versus ADR 0015; a test compares hit parts against the old rule for flat guns.
+
 ## Face and angle (sim/combat/armour.gd)
 
 - Face = the OBB side the segment enters: `front`, `side` (left/right same values), `rear`. Turret has its own faces

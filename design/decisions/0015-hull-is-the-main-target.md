@@ -1,5 +1,5 @@
 # 0015. The hull is the main target: per-shell hit height
-- Status: Accepted
+- Status: Accepted (amended by 0020: hit height from the trajectory)
 - Date: 2026-11-29
 - Decided by: David (option "hull is the main target") + architect (rule details)
 - Area: game

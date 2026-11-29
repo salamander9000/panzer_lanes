@@ -1,24 +1,29 @@
 # Status
 
-Where the project stands (updated 2026-11-28). Orchestrators update the area table and "In progress" at the end of
+Where the project stands (updated 2026-11-30). Orchestrators update the area table and "In progress" at the end of
 each task. New architect session: read this, then [ROADMAP.md](ROADMAP.md) and [AGENTS.md](../AGENTS.md).
 
 **Direction (David, 2026-11-28):** arcade WW2 tank MOBA, WASD + mouse turret, armour angling, roles with tiers,
 tier up + modules + inventory + call-ins, Allies (US, UK, USSR) vs Germany. David vs AI first, AI-vs-AI for balance,
 LAN later. Greybox first; stylised low-poly ("not too low") art later. [GDD](GDD.md).
 
-**Current phase: Phase 0, setup** ([ROADMAP](ROADMAP.md)).
+**Progression (David, 2026-11-30):** tiers 0-5 (1940-45), everyone starts light, buy any unlocked tier (skip allowed)
+within team role caps; upgrades inside each tank (gun line + sidegrades, armour kit front or side, engine); arcing
+HEAT guns by real ballistics; crew levels with skill picks; Q role + E tank abilities (smoke, vision-port blind);
+support role builds emplacements ([ADRs 0019-0022](decisions/README.md)).
+
+**Current phase: Phase 1 exit** (David plays the bot duel, A2); **next: Phase 2, tier 2 tank sandbox** ([ROADMAP](ROADMAP.md)).
 
 ## Areas
 
 | Area | State | Where |
 |------|-------|-------|
-| Design | GDD, 13 ADRs, 7 specs written (Phase 1 specs ready to build) | `design/` |
+| Design | GDD, 22 ADRs, 8 specs; Phase 2 (sandbox) and Phase 3 (match loop) specs ready: [progression](specs/progression.md), [crew_abilities](specs/crew_abilities.md), [tank_combat ballistics](specs/tank_combat.md#ballistics-and-heat) | `design/` |
 | Agent setup | 8 agents + gpt twins adapted from hotf, `opencode.json` (MCP servers shared with hotf) | `.opencode/agents/`, `opencode.json` |
 | Godot project | Godot 4.7 Forward+, GUT 9.7.1; main scene = greybox duel `game/duel/duel.tscn` vs still target or duel bot (fair-view camera fitting one world rectangle on every screen with wide zoom, sight ring, edge arrows, hit-direction arc (ADR 0016), controls A/B, HUD, hit feedback, armour outline, audio; [controls_camera as built](specs/controls_camera.md#as-built)); feel numbers in `data/view/` | `project.godot`, `game/`, `data/view/`, `addons/gut/` |
 | Tools | validate_data, test, check_doc_links, worktree, shot, play (David's launcher: fullscreen, sound, log `out/play.log`; **Steam launcher ready**: desktop entry "Panzer Lanes (dev)" for Steam Remote Play, 2026-11-29; mouse aiming over remote play / RDP fixed with a visible dot cursor, B017), godot, sync_agent_twins; `batch.sh duel` (bot vs bot headless, metrics, [ai_and_balance as built](specs/ai_and_balance.md#as-built)) | `tools/` |
 | Sim, game, data | `DataDB` loader + validator (45 tests), `data/rules/sim.json` + `armour.json` (estimated); tanks Pz IV H, M4A1 (75), Tiger I + their 3 guns ([tank_combat as built](specs/tank_combat.md#as-built)); deterministic combat sim (tick loop, movement, collision, turret, gun, shells, armour; ~8000 ticks/s headless) + `duel_arena` greybox map ([architecture as built](specs/architecture.md#sim-core-roadmap-11-13)); duel bot `sim/ai/` with easy / normal / hard in `data/ai/difficulty.json` ([ai_and_balance as built](specs/ai_and_balance.md#as-built)); hull-is-main-target hit height (ADR 0015); sight rule `sim/world/vision.gd` (ADR 0016); 369 tests | `sim/`, `data/`, `tests/` |
-| Assets | First credited greybox duel audio set ready to wire in the duel view; Poly Haven textures deferred to Phase 4 | [Audio cue list](../assets/audio/README.md), [credits](../CREDITS.md) |
+| Assets | First credited greybox duel audio set ready to wire in the duel view; Poly Haven textures deferred to Phase 5 (world art) | [Audio cue list](../assets/audio/README.md), [credits](../CREDITS.md) |
 | Tank models | Pz IV H (`build_tank.py`) rejected by David; Pz IV G (`build_pz4g.py`, blueprint-plane coordinates in `specs/pz4g.json`, 12.1k tris, 4 critique rounds + polish: flat turret front, generic edge highlights, recommended in-game light in art_style) pending David's final look (A4); data `pz4g.json` matches the model; **in the duel** since 2026-11-30 (default German tank, motion, wreck, new scene light; A5) | [art_style as built](specs/art_style.md#as-built), [pz4g renders](models/pz4g/README.md) |
 
 ## In progress
@@ -46,6 +51,11 @@ Plan (David, 2026-11-28; all Claude agents except audio on GPT):
 
 Shared contracts written first: data schemas ([data/README](../data/README.md#schemas-phase-1)), sim API
 ([architecture](specs/architecture.md#sim-api)).
+
+
+Next (architect plan, 2026-11-30, after David's progression decisions): Phase 2 sandbox. 2.1 `tier0-5-data`
+(historian: tier grid + tier 2 sandbox content) now; 2.2 `ballistics` after `view-fairness` lands; 2.3 model
+variants after the M4 (A6); 2.4 `abilities-crew` after 2.2; 2.5 sandbox view; 2.6 bots + batches; 2.7 David plays.
 
 ## Waiting on David
 

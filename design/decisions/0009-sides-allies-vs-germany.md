@@ -21,3 +21,7 @@ roster, can each player pick a nation, or can anyone buy any tank?
 
 ## Consequences
 - Allies get more choice per role than Germany; balance by role, not tank for tank.
+
+## Amendment (2026-11-30, David)
+The tiers span the whole war, **1940-45** (tier 0: Pz II, Crusader, Stuart; tier 5: late heavies and a few
+prototypes), not only 1943-45 ([ADR 0019](0019-progression-tiers-upgrades-caps.md)).
