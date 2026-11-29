@@ -92,6 +92,11 @@ Next (architect plan, 2026-11-30, after David's progression decisions): Phase 2 
 **done** 2026-11-30 (draft rosters 0-5, Pz IV / M4 gun lines incl. HEAT, kits, engines, upgrade schema + validator; Smoke); 2.2 `ballistics` next (`view-fairness` landed); 2.3 model
 variants **done** 2026-11-30 (A7; data wired in 2.1b, view B057); 2.1b `roster-families` **done** 2026-11-30; 2.4 `abilities-crew` **done** 2026-11-30; 2.5 sandbox view; 2.6 bots + batches; 2.7 David plays.
 
+**Paused (David, 2026-11-30).** Everything up to 2.5 (tank sandbox) is on main; David plays the sandbox (A10).
+Not started: 2.6 sandbox bots (behaviour), worktree `/data/worktrees/pl-sandbox-bots/` exists, clean, no commits;
+resume with its brief (map walls for B050, cover by reload fraction B058, hull-down hold, arc use, ability rules
+B069, passive push B014). Balance batches only after David's play feedback.
+
 ## Waiting on David
 
 - First structures (bunkers, sandbags, tank traps): `/data/panzer_lanes/review/2026-11-30_structures/01_lineup_with_tanks.png` first ([APPROVALS](APPROVALS.md) A9).
