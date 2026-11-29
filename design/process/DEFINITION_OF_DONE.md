@@ -25,7 +25,9 @@ the level and a time budget; when it doesn't, the level is **Smoke**.
 |-------|------|--------------------------------|--------|
 | **Smoke** (default) | most features, data, tools, docs, art | one cheap sanity check: a 3-5 run `tools/batch.sh duel`, or the scene boots + 1 screenshot (`tools/shot.sh`) | ~5-10 min |
 | **Feature check** | player-facing gameplay or UI | Smoke + one `gpt-playtester` pass (short scenario, <= 5 screenshots); `reviewer` if `sim/` changed non-trivially | ~15-20 min |
-| **Full** | phase close, sim-core / determinism changes, balance work, or David asks | `tester` (determinism, edge cases), `reviewer`, Claude `playtester`, `balancer` batch (200+ duels or 20+ matches) | as needed |
+| **Full** | phase close, sim-core / determinism changes, or David asks | `tester` (determinism, edge cases), `reviewer`, Claude `playtester`; a short sanity batch (20 runs) that the feature works | as needed |
 
 - **At most one fix round**; then commit what works and file the rest in [BUGS.md](../BUGS.md).
-- Big batches only by the `balancer` for balance work.
+- **No balancing while features are being built** (David, 2026-11-30: "it doesn't have to be balanced at the moment, it
+  just needs to do what it is supposed to"). Features are checked for function. Big balance batches only in a
+  dedicated balance task (the architect schedules them, e.g. at a phase end) or when David asks.
