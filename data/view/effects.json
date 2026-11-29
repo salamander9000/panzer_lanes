@@ -52,6 +52,20 @@
     "gravity_mps2": 5,
     "height_m": 0.2
   },
+  "trail_dust": {
+    "note": "Dust behind a driving tank: one emitter per tank, on above min_speed_mps; speed_scale = ground speed / full_speed_mps (at least min_scale) scales the emission rate. Placed at the end of the hull away from the travel direction.",
+    "min_speed_mps": 1.5,
+    "full_speed_mps": 8,
+    "min_scale": 0.35,
+    "count": 20,
+    "lifetime_s": 1.1,
+    "size_m": 0.9,
+    "speed_mps": 1.4,
+    "color": [0.55, 0.47, 0.34, 0.45],
+    "spread_deg": 55,
+    "gravity_mps2": 0.4,
+    "height_m": 0.3
+  },
   "wall": {
     "count": 22,
     "lifetime_s": 0.7,
@@ -201,7 +215,10 @@
     "min_size_frac": 0.6,
     "free_pad_s": 0.3,
     "shrink_end_scale": 0.2,
-    "shrink_rate": 0.15
+    "shrink_rate": 0.15,
+    "puff_texture_px": 64,
+    "puff_mid": 0.5,
+    "puff_mid_alpha": 0.6
   },
   "hit_shape": {
     "spread_deg": 70,

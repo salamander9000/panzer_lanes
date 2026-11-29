@@ -10,7 +10,7 @@ extends Node3D
 ## [IdleController] (still target) or a [BotController] (`easy` / `normal` / `hard`), created fresh for every match
 ## in [method _make_controllers]. F3 toggles the bot debug overlay in the HUD.
 ##
-## Command line (after `--`): `--autostart [--player=pz4h] [--target=tiger1] [--start=headon|flank] [--seed=N]
+## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
 ## [--opponent=still|easy|normal|hard] [--botdebug] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]`. `--demo` drives toward the target (until `demo_gap_m`),
 ## aims at it and fires continuously; `--ff=N` steps N ticks before the first frame (screenshots, playtests); `--pause` opens the pause menu at once.
 
@@ -45,6 +45,8 @@ var _outline: ArmourOutline = null
 var _sight: SightView = null
 var _ring: SightRing = null
 var _outline_acc: float = 0.0
+var _outline_mat: StandardMaterial3D = null   # the optional far-zoom model outline (models.json `outline`), one for all tanks
+var _outline_on: bool = false
 
 var _cam: CameraRig = CameraRig.new()
 var _hud: Hud = Hud.new()
@@ -70,7 +72,7 @@ func _ready() -> void:
 	if not errors.is_empty():
 		_show_error("Data problems:\n" + "\n".join(errors))
 		return
-	for n in ["duel", "camera", "controls", "world", "hud", "effects", "audio"]:
+	for n in ["duel", "camera", "controls", "world", "hud", "effects", "audio", "models"]:
 		if not _db.has_view(n):
 			_show_error("data/view/%s.json is missing" % n)
 			return
@@ -120,12 +122,7 @@ func _show_error(text: String) -> void:
 
 
 func _apply_light() -> void:
-	var l: Dictionary = _cfg["world"]["light"]
-	var sun: DirectionalLight3D = $Sun
-	sun.rotation_degrees = Vector3(float(l["sun_pitch_deg"]), float(l["sun_yaw_deg"]), 0.0)
-	sun.light_energy = float(l["sun_energy"])
-	sun.directional_shadow_max_distance = float(l["shadow_max_distance_m"])
-	($WorldEnvironment as WorldEnvironment).environment.ambient_light_energy = float(l["ambient_energy"])
+	WorldLight.apply($Sun, ($WorldEnvironment as WorldEnvironment).environment, _cfg["world"]["light"])
 
 
 ## Reads `OS.get_cmdline_user_args()`; returns true for `--autostart`.
@@ -236,13 +233,16 @@ func _build_world() -> void:
 		var tv := TankView.new()
 		_world_root.add_child(tv)
 		tv.setup(t.def, _cfg["world"]["tank"], t.def.side, t.id == _player_id,
-			float(_db.gun(t.def.gun.id)["caliber_mm"]))
+			float(_db.gun(t.def.gun.id)["caliber_mm"]), _cfg["models"])
 		_views.append(tv)
 	var view_seed := _match.seed_value ^ 0x5bd1e995
 	_fx = FxView.new()
 	_world_root.add_child(_fx)
 	_fx.setup(_match, _db, _cfg["effects"], _cfg["world"]["tank"], _player_id, view_seed, _sight)
 	_fx.shake_requested.connect(_cam.add_trauma)
+	_fx.muzzle_provider = func(id: int) -> Vector3: return _views[id].muzzle_world()
+	_outline_mat = null
+	_outline_on = false
 	_audio = DuelAudio.new()
 	_world_root.add_child(_audio)
 	_audio.setup(_match, _db, _cfg["audio"], _player_id, view_seed)
@@ -440,7 +440,9 @@ func _step_once() -> void:
 			commands[id] = c
 	var events := _match.step(commands)
 	for e in events:
-		if e.type == &"wreck_expired":
+		if e.type == &"shot_fired":
+			_views[int(e.data["tank"])].fire()   # gun recoil
+		elif e.type == &"wreck_expired":
 			_views[int(e.data["tank"])].expired = true   # the wreck obstacle is gone, so is its model
 			_views[int(e.data["tank"])].visible = false
 	_sight.refresh(_match.state)   # once per tick: the views read it until the next one
@@ -452,7 +454,7 @@ func _step_once() -> void:
 func _render(alpha: float, delta: float) -> void:
 	var own := _match.state.tanks[_player_id]
 	for t in _match.state.tanks:
-		_views[t.id].update(t, alpha)
+		_views[t.id].update(t, alpha, delta)
 		_views[t.id].apply_visibility(_sight.tank_shown(t))
 	var own_pos := _views[_player_id].render_pos(own, alpha)
 	var vp_size := get_viewport().get_visible_rect().size
@@ -473,6 +475,9 @@ func _render(alpha: float, delta: float) -> void:
 		_cursor_ground = Vector2.INF
 		_player.aim_point = CameraMath.third_person_aim(own.pos, _tp_yaw, float(_cfg["camera"]["third_person"]["aim_distance_m"]))
 	var ppm := _cam.px_per_m(own_pos)
+	_update_model_outline(ppm)
+	($Sun as DirectionalLight3D).directional_shadow_max_distance = WorldLight.shadow_range(_cfg["world"]["light"],
+		_cam.distance, _cam.mode == CameraRig.Mode.FOLLOW)
 	_fx.render(alpha, ppm)   # after the camera moved: tracers keep a minimum width in screen pixels
 	_ring.update(own_pos, own.alive, ppm)
 	_audio.update(_views, _sight)
@@ -480,3 +485,20 @@ func _render(alpha: float, delta: float) -> void:
 	if _outline_acc >= 1.0 / float(_cfg["hud"]["outline"]["update_hz"]):
 		_outline_acc = 0.0
 		_outline.refresh(_match, own, _sight.seen)
+
+
+## The optional model outline (`models.json` `outline`, off by default): an inverted-hull overlay on every model mesh while the
+## wheel zoom is at or beyond `min_zoom`; its width follows the camera so it stays about `grow_px` wide on screen.
+func _update_model_outline(px_per_m: float) -> void:
+	var o: Dictionary = _cfg["models"]["outline"]
+	if not bool(o["enabled"]):
+		return
+	var want := _cam.zoom >= float(o["min_zoom"])
+	if _outline_mat == null:
+		_outline_mat = ModelOutline.make_material(ViewUtil.color(o["color"]))
+	if px_per_m > 0.0:
+		_outline_mat.grow_amount = ModelOutline.grow_m(float(o["grow_px"]), px_per_m, float(o["grow_min_m"]))
+	if want != _outline_on:
+		_outline_on = want
+		for v in _views:
+			v.set_outline(_outline_mat if want else null)

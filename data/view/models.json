@@ -1,0 +1,44 @@
+{
+  "id": "models",
+  "source": "estimated",
+  "note": "Tank models in the game (view only). `models.<tank id>`: a tank listed here draws its glb (node contract: design/specs/art_style.md), every other tank keeps the greybox. `scene` = res:// path of the imported glb, `offset_m` = [x, y, z] shift of the model inside the hull frame (the glb root is the hull centre on the ground, front = -Z, so [0,0,0] when it lines up with the sim). team_plate: the model keeps the greybox ground plate (world.json tank marker colours) and gets a small flat plate on the turret roof (hidden on the wreck), `size_m` [width, length], `position_m` on the Turret node (x, y up from the ring, z), `height_m` thickness. motion: track_half_width_m = 0 reads the half track gauge from the model (TrackL / TrackR centres); recoil_* = gun moves back recoil_m in recoil_back_s and returns in recoil_return_s; pitch_* = hull nose up per m/s^2 of acceleration (clamped, smoothed with pitch_smooth_s, accel_smooth_s filters the tick-stepped speed); bob_* = suspension bob amplitude, one cycle per bob_wavelength_m driven, full amplitude at bob_full_speed_mps; wheel_radius_m only used when a model has one node per wheel under WheelsL / WheelsR. wreck: tint multiplies the palette / track colours, the turret is shifted turret_offset_m (x, y, z) and tilted turret_tilt_deg (pitch, yaw, roll), the gun droops gun_droop_deg. outline: an optional inverted-hull outline (material overlay, cull front) shown only when the camera zoom position is >= min_zoom; grow_px is the width on screen, grow_min_m the least in metres; default off.",
+  "models": {
+    "pz4g": {
+      "scene": "res://assets/models/tanks/pz4g.glb",
+      "offset_m": [0.0, 0.0, 0.0]
+    }
+  },
+  "team_plate": {
+    "top_enabled": true,
+    "size_m": [0.8, 0.7],
+    "position_m": [0.0, 0.64, -0.3],
+    "height_m": 0.03
+  },
+  "motion": {
+    "track_half_width_m": 0.0,
+    "recoil_m": 0.18,
+    "recoil_back_s": 0.06,
+    "recoil_return_s": 0.35,
+    "pitch_deg_per_mps2": 0.35,
+    "pitch_max_deg": 2.5,
+    "pitch_smooth_s": 0.12,
+    "accel_smooth_s": 0.2,
+    "bob_amplitude_m": 0.012,
+    "bob_wavelength_m": 1.6,
+    "bob_full_speed_mps": 8.0,
+    "wheel_radius_m": 0.4
+  },
+  "wreck": {
+    "tint": [0.36, 0.33, 0.3, 1.0],
+    "turret_offset_m": [0.12, 0.0, 0.08],
+    "turret_tilt_deg": [3.0, 8.0, 4.0],
+    "gun_droop_deg": 6.0
+  },
+  "outline": {
+    "enabled": false,
+    "color": [0.05, 0.05, 0.05, 1.0],
+    "grow_px": 1.2,
+    "grow_min_m": 0.01,
+    "min_zoom": 0.7
+  }
+}

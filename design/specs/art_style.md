@@ -110,7 +110,7 @@ Polish (2026-11-30, ADR 0017 amendment), shared by every tank the builder makes:
 - **Approval light** (`render_views.py`): Cycles, AgX; key sun 3.6 W/m2, 2 deg disc, 40 deg high, 22 deg off the
   camera azimuth turned away from the tank end the camera sees, so roof / long side / glacis and the front plates
   get different values; sky fill = gradient of the duel ProceduralSky colours at 0.42.
-- **In-game light (recommended, for the game/ task; not yet tried in Godot)**: DirectionalLight3D
+- **In-game light (recommended; applied 2026-11-30, see [In game](#in-game-2026-11-30))**: DirectionalLight3D
   `rotation_degrees` (-48, -75, 0), `light_energy` 1.6, shadows on (PSSM 2 splits), `light_angular_distance` 1.5;
   ambient from the ProceduralSky (`ambient_light_sky_contribution` 1.0, energy 0.6) instead of a flat colour;
   tonemap AgX, exposure 1.0 (Filmic, white 6, as fallback); SSAO on (radius 1.0, intensity 2.0, power 1.5, detail
@@ -118,6 +118,41 @@ Polish (2026-11-30, ADR 0017 amendment), shared by every tank the builder makes:
   pass at far zoom only). Light values go in `data/view/world.json` `light`, the Environment in
   `game/duel/duel.tscn` / `game/boot/boot.tscn`. Table with today's values: [pz4g Lighting](../models/pz4g/README.md#lighting).
   The critic found turret / hull and plate separation at the game camera depends on this light (B036).
+
+### In game (2026-11-30)
+
+The pz4g model and the recommended light are in the duel (`game/view/tank_view.gd`, `tank_motion.gd`, `world_light.gd`,
+`model_outline.gd`; tests `tests/unit/test_tank_motion.gd`). Numbers live in `data/view/models.json` and
+`world.json` `light` ([data/README](../../data/README.md#viewjson)); this lists what the code does.
+
+- **Which tanks get a model**: the explicit list `data/view/models.json` `models.<tank id>.scene` (+ `offset_m`, zero:
+  the glb lines up with the sim's hull frame and pivot, `Turret` sits at `-pivot_offset_m` as in the data). Only `pz4g`
+  is listed; "a glb exists" is not the rule (pz4h.glb exists and was rejected). Every other tank keeps the greybox.
+  The duel's default player tank is `pz4g` (`duel.json`); pz4h stays selectable.
+- **One class**: `TankView` keeps its API (`hull_root`, `turret_root`, `update`, `apply_visibility`, `hit_height`,
+  `render_pos`, `expired`; new `update(..., delta)`, `fire()`, `muzzle_world()`, `set_outline()`). The model sits on a
+  `body` node under `hull_root`; `turret_root` stays a ground-level frame at the pivot (the armour outline hangs on it)
+  and the model's own `Turret` node gets the same yaw. The greybox's ground team plate stays under the model, plus a
+  small plate on the turret roof (`team_plate`); the HUD far-zoom squares are unchanged.
+- **Nodes used**: `Turret` (yaw), `Gun` (recoil along local +Z), `Muzzle` (world position for the muzzle flash and
+  smoke via `FxView.muzzle_provider`; greybox tanks keep the sim's point), `TrackL` / `TrackR` (UV scroll on a
+  per-tank copy of `tank_track.tres`), `Hull` extras `track_link_pitch_m` (one texture tile per link). The palette
+  material is copied once per tank (wreck tint). `WheelsL` / `WheelsR` are **one mesh per side**: no wheel spin; the
+  code spins the children of those nodes if a model ever has one node per wheel (`motion.wheel_radius_m`).
+- **Motion** (`TankMotion` helpers, all numbers in `models.json` `motion`): side speeds from the hull speed and the
+  turn rate (`speed +- turn_rate * half_track`; a pivot turn gives opposite directions), measured per frame on the
+  interpolated pose; recoil from `shot_fired` (0.18 m back in 0.06 s, 0.35 s home); hull pitch from the filtered
+  acceleration (nose up when accelerating, down when braking, clamped) and a sine bob that follows the distance
+  driven, both on `body` only. Dust trail behind a driving tank: `effects.json` `trail_dust`, one emitter per tank, off
+  for unseen enemies (fair view).
+- **Wreck**: the copied palette / track materials are tinted (`wreck.tint`), the turret is shifted and tilted, the gun
+  droops, tracks stop; the roof plate hides. The burning-wreck smoke is unchanged.
+- **Light**: `world.json` `light` applied by `WorldLight.apply` to the sun and the Environment of `duel.tscn` and
+  `boot.tscn` (the sky colours stay in the scenes); values and meaning in the [pz4g Lighting
+  table](../models/pz4g/README.md#lighting). AgX, sky ambient, soft shadows from the west-south-west, SSAO. Shadows: 4 PSSM splits over a range that follows the camera distance (`shadow_range_cam_factor` x distance, the visible ground is only 0.85-1.45 distances away), 4096 shadow map and a high soft filter (`project.godot`; 8192 is a little cleaner but cost ~35 fps); a fixed 420 m range with 2 splits gave saw-tooth shadow edges.
+- **Outline switch**: `models.json` `outline.enabled` (default false): an inverted-hull overlay
+  (`material_overlay`, cull front, grown along the normals) on every model mesh while the wheel zoom is at or beyond
+  `min_zoom`; its width follows the camera so it stays about `grow_px` wide.
 
 ## Reuse from hotf
 

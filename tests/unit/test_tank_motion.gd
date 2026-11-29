@@ -1,0 +1,264 @@
+extends GutTest
+## Pure motion helpers of the tank model ([TankMotion]) and the model branch of [TankView].
+
+var _db: DataDB
+
+
+func before_all() -> void:
+	_db = DataDB.new()
+	assert_eq(_db.load_dir("res://data"), PackedStringArray())
+
+
+# --- TankMotion ------------------------------------------------------------------------------------------------
+
+func test_side_speeds_straight_and_turning() -> void:
+	var s := TankMotion.side_speeds(5.0, 0.0, 1.2)
+	assert_eq(s, Vector2(5.0, 5.0), "straight: both tracks at hull speed")
+	s = TankMotion.side_speeds(5.0, 0.5, 1.2)   # clockwise = turning right: the left track is the outer one
+	assert_almost_eq(s.x, 5.6, 1e-5)
+	assert_almost_eq(s.y, 4.4, 1e-5)
+	s = TankMotion.side_speeds(0.0, 0.5, 1.2)   # pivot turn on the spot: opposite directions
+	assert_almost_eq(s.x, 0.6, 1e-5)
+	assert_almost_eq(s.y, -0.6, 1e-5)
+	s = TankMotion.side_speeds(0.0, -0.5, 1.2)
+	assert_lt(s.x, 0.0)
+	assert_gt(s.y, 0.0)
+
+
+func test_scroll_delta_sign_and_link_pitch() -> void:
+	var pitch := 0.12
+	assert_almost_eq(TankMotion.scroll_delta(pitch, pitch), -1.0, 1e-6, "one link forward = one tile, toward +V (offset shrinks)")
+	assert_almost_eq(TankMotion.scroll_delta(-pitch * 0.5, pitch), 0.5, 1e-6, "backwards reverses it")
+	assert_eq(TankMotion.scroll_delta(0.0, pitch), 0.0, "standing still: no scroll")
+	var sides := TankMotion.side_speeds(0.0, 1.0, 1.0)   # pivot: the two sides scroll in opposite directions
+	assert_lt(TankMotion.scroll_delta(sides.x, pitch) * TankMotion.scroll_delta(sides.y, pitch), 0.0)
+
+
+func test_recoil_offset_timing() -> void:
+	var d := 0.18
+	assert_eq(TankMotion.recoil_offset(-0.1, d, 0.06, 0.35), 0.0, "before the shot")
+	assert_eq(TankMotion.recoil_offset(0.0, d, 0.06, 0.35), 0.0, "at the shot")
+	assert_almost_eq(TankMotion.recoil_offset(0.03, d, 0.06, 0.35), d * 0.5, 1e-6, "halfway back")
+	assert_almost_eq(TankMotion.recoil_offset(0.06, d, 0.06, 0.35), d, 1e-6, "peak at the back time")
+	assert_almost_eq(TankMotion.recoil_offset(0.06 + 0.175, d, 0.06, 0.35), d * 0.5, 1e-6, "halfway home")
+	assert_eq(TankMotion.recoil_offset(0.41, d, 0.06, 0.35), 0.0, "home exactly at back + return")
+	assert_eq(TankMotion.recoil_offset(5.0, d, 0.06, 0.35), 0.0, "long after")
+
+
+func test_pitch_target_nose_lifts_when_accelerating_and_dips_when_braking() -> void:
+	assert_gt(TankMotion.pitch_target(4.5, 0.35, 2.5), 0.0, "accelerating: nose up")
+	assert_lt(TankMotion.pitch_target(-7.0, 0.35, 2.5), 0.0, "braking: nose down")
+	assert_eq(TankMotion.pitch_target(0.0, 0.35, 2.5), 0.0)
+	assert_almost_eq(TankMotion.pitch_target(100.0, 0.35, 2.5), deg_to_rad(2.5), 1e-6, "clamped")
+	assert_almost_eq(TankMotion.pitch_target(-100.0, 0.35, 2.5), -deg_to_rad(2.5), 1e-6)
+
+
+func test_bob_and_smooth() -> void:
+	assert_eq(TankMotion.bob_offset(PI * 0.5, 0.0, 0.02), 0.0, "standing: no bob")
+	assert_almost_eq(TankMotion.bob_offset(PI * 0.5, 1.0, 0.02), 0.02, 1e-6)
+	assert_almost_eq(TankMotion.bob_offset(PI * 0.5, 3.0, 0.02), 0.02, 1e-6, "speed fraction clamped")
+	assert_eq(TankMotion.smooth(1.0, 5.0, 0.1, 0.0), 5.0, "tau 0 jumps")
+	assert_eq(TankMotion.smooth(1.0, 5.0, 0.0, 0.2), 1.0, "no time, no move")
+	var one := TankMotion.smooth(0.0, 1.0, 0.2, 0.2)
+	var two := TankMotion.smooth(TankMotion.smooth(0.0, 1.0, 0.1, 0.2), 1.0, 0.1, 0.2)
+	assert_almost_eq(one, two, 1e-6, "frame-rate independent")
+
+
+func test_wheel_angle_delta_rolls_forward() -> void:
+	assert_lt(TankMotion.wheel_angle_delta(1.0, 0.4), 0.0, "forward: top toward -z = negative X rotation")
+	assert_almost_eq(TankMotion.wheel_angle_delta(TAU * 0.4, 0.4), -TAU, 1e-5, "one circumference = one turn")
+
+
+# --- the model branch of TankView ------------------------------------------------------------------------------
+
+func _view(tank_id: String) -> Array:
+	var s := MatchSetup.new()
+	s.map_id = "duel_arena"
+	s.start = "headon"
+	s.add_seat(0, tank_id)
+	s.add_seat(1, "m4_75")
+	var m := Match.new(_db, s, 1)
+	var t := m.state.tanks[0]
+	var v: TankView = autofree(TankView.new())
+	add_child(v)
+	v.setup(t.def, _db.view("world")["tank"], t.def.side, true, 75.0, _db.view("models"))
+	return [v, t]
+
+
+func test_models_json_maps_only_pz4g_and_the_scene_exists() -> void:
+	var models: Dictionary = _db.view("models")["models"]
+	assert_eq(models.keys(), ["pz4g"], "explicit mapping: only the approved model")
+	for id: String in models:
+		assert_true(_db.tank_ids("germany").has(id) or _db.tank_ids("allies").has(id), "%s is a tank" % id)
+		assert_true(ResourceLoader.exists(String(models[id]["scene"])), "%s scene exists" % id)
+	for k in ["motion", "wreck", "outline", "team_plate"]:
+		assert_true((_db.view("models") as Dictionary).has(k), k)
+	assert_false(bool(_db.view("models")["outline"]["enabled"]), "outline off by default")
+
+
+func test_pz4g_view_builds_the_model_and_others_stay_greybox() -> void:
+	var r := _view("pz4g")
+	var v: TankView = r[0]
+	assert_true(v.has_model())
+	assert_not_null(v.body)
+	for n in ["Hull", "Turret", "Gun", "Muzzle", "TrackL", "TrackR"]:
+		assert_not_null(v.body.find_child(n, true, false), n)
+	assert_ne(v.muzzle_world(), Vector3.INF, "a model has a muzzle point")
+	var def: TankDef = (r[1] as TankState).def
+	assert_almost_eq(v.muzzle_world().y, def.muzzle_height_m, 0.02, "model muzzle at the data muzzle height")
+	assert_almost_eq(v.muzzle_world().z, -(def.barrel_length_m + def.pivot_offset_m), 0.15,
+		"model muzzle at the data barrel length from the pivot")
+	for id in ["pz4h", "m4_75"]:
+		var g := _view(id)
+		assert_false((g[0] as TankView).has_model(), "%s keeps the greybox" % id)
+		assert_eq((g[0] as TankView).muzzle_world(), Vector3.INF)
+
+
+func test_model_tracks_scroll_per_side_and_wreck_stops_them() -> void:
+	var r := _view("pz4g")
+	var v: TankView = r[0]
+	var t: TankState = r[1]
+	t.pos = Vector2.ZERO
+	t.prev_pos = Vector2.ZERO
+	v.update(t, 1.0, 0.0)   # first frame: only places
+	var left: StandardMaterial3D = v._track_mats[0]
+	var right: StandardMaterial3D = v._track_mats[1]
+	assert_ne(left, right, "a material per side")
+	assert_ne(left, load("res://assets/textures/tanks/tank_track.tres"), "copies, not the shared resource")
+	# drive north 0.5 m in one frame
+	t.pos = Vector2(0.0, -0.5)
+	t.prev_pos = t.pos
+	v.update(t, 1.0, 1.0 / 60.0)
+	assert_almost_eq(left.uv1_offset.y, fposmod(TankMotion.scroll_delta(0.5, v._link_pitch_m), 1.0), 1e-5, "forward: offset shrinks (wrapped to 0..1)")
+	assert_almost_eq(left.uv1_offset.y, right.uv1_offset.y, 1e-6, "straight: both sides equal")
+	assert_ne(left.uv1_offset.y, 0.0)
+	# pivot on the spot (clockwise): the sides scroll in opposite directions
+	var l0 := left.uv1_offset.y
+	var r0 := right.uv1_offset.y
+	t.heading = 0.1
+	t.prev_heading = 0.1
+	v.update(t, 1.0, 1.0 / 60.0)
+	var dl := fposmod(left.uv1_offset.y - l0 + 0.5, 1.0) - 0.5
+	var dr := fposmod(right.uv1_offset.y - r0 + 0.5, 1.0) - 0.5
+	assert_lt(dl * dr, 0.0, "pivot turn: opposite directions")
+	assert_lt(dl, 0.0, "clockwise: the left track goes forward")
+	# the wreck: tint, no more scrolling
+	t.alive = false
+	t.pos = Vector2(0.0, -3.0)
+	v.update(t, 1.0, 1.0 / 60.0)
+	var frozen := left.uv1_offset.y
+	t.pos = Vector2(0.0, -5.0)
+	v.update(t, 1.0, 1.0 / 60.0)
+	assert_eq(left.uv1_offset.y, frozen, "a wreck's tracks stand still")
+	assert_lt(left.albedo_color.r, 0.5, "charred")
+	assert_false(v._top_plate.visible, "no team plate on the wreck")
+
+
+func test_model_gun_recoils_after_fire_and_returns() -> void:
+	var r := _view("pz4g")
+	var v: TankView = r[0]
+	var t: TankState = r[1]
+	var rest: float = v._mdl_gun.position.z
+	v.update(t, 1.0, 1.0 / 60.0)
+	assert_eq(v._mdl_gun.position.z, rest, "no shot, no recoil")
+	v.fire()
+	v.update(t, 1.0, 0.06)
+	assert_almost_eq(v._mdl_gun.position.z, rest + float(_db.view("models")["motion"]["recoil_m"]), 1e-5, "back at the peak (+z)")
+	v.update(t, 1.0, 0.5)
+	assert_almost_eq(v._mdl_gun.position.z, rest, 1e-6, "home again")
+
+
+func test_model_turret_follows_the_yaw_and_hull_pitches_on_the_body_only() -> void:
+	var r := _view("pz4g")
+	var v: TankView = r[0]
+	var t: TankState = r[1]
+	t.turret_yaw = deg_to_rad(90.0)
+	t.prev_turret_yaw = t.turret_yaw
+	v.update(t, 1.0, 0.0)
+	assert_almost_eq(angle_difference(v._mdl_turret.rotation.y, -deg_to_rad(90.0)), 0.0, 1e-5)
+	assert_almost_eq(angle_difference(v.turret_root.rotation.y, v._mdl_turret.rotation.y), 0.0, 1e-5, "outline frame and model agree")
+	# braking hard from speed: the nose dips (rotation.x < 0) on the body, hull_root stays level
+	t.pos = Vector2.ZERO
+	t.prev_pos = Vector2.ZERO
+	v.update(t, 1.0, 1.0 / 60.0)
+	for i in 30:   # 30 frames at 8 m/s
+		t.pos += Vector2(0.0, -8.0 / 60.0)
+		t.prev_pos = t.pos
+		v.update(t, 1.0, 1.0 / 60.0)
+	for i in 6:   # then standing: a braking spike
+		v.update(t, 1.0, 1.0 / 60.0)
+	assert_lt(v.body.rotation.x, 0.0, "nose down while braking")
+	assert_eq(v.hull_root.rotation.x, 0.0, "the hull frame itself does not pitch")
+	assert_lt(absf(v.body.rotation.x), deg_to_rad(float(_db.view("models")["motion"]["pitch_max_deg"])) + 1e-6)
+
+
+func test_outline_overlay_switches_on_and_off() -> void:
+	var v: TankView = _view("pz4g")[0]
+	var mat := ModelOutline.make_material(Color.BLACK)
+	v.set_outline(mat)
+	for mi in v._meshes:
+		assert_eq(mi.material_overlay, mat)
+	v.set_outline(null)
+	assert_null((v._meshes[0] as MeshInstance3D).material_overlay)
+	assert_almost_eq(ModelOutline.grow_m(1.0, 4.0, 0.01), 0.25, 1e-6)
+	assert_eq(ModelOutline.grow_m(1.0, 400.0, 0.01), 0.01, "never below the minimum")
+
+
+# --- the light --------------------------------------------------------------------------------------------------
+
+func test_world_light_applies_the_data() -> void:
+	var l: Dictionary = _db.view("world")["light"]
+	var sun: DirectionalLight3D = autofree(DirectionalLight3D.new())
+	var env := Environment.new()
+	WorldLight.apply(sun, env, l)
+	assert_eq(env.tonemap_mode, Environment.TONE_MAPPER_AGX)
+	assert_true(env.ssao_enabled)
+	assert_eq(env.ambient_light_source, Environment.AMBIENT_SOURCE_SKY)
+	assert_almost_eq(env.ambient_light_energy, float(l["ambient_energy"]), 1e-6)
+	assert_almost_eq(sun.light_energy, 1.6, 1e-6)
+	assert_almost_eq(sun.rotation_degrees.x, -48.0, 1e-3)
+	assert_almost_eq(sun.rotation_degrees.y, -75.0, 1e-3)
+	assert_true(sun.shadow_enabled)
+	assert_eq(sun.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
+	assert_almost_eq(sun.light_angular_distance, 1.5, 1e-6)
+	assert_gte(sun.directional_shadow_max_distance, 420.0)
+	assert_eq(String(_db.view("duel")["default_player_tank"]), "pz4g")
+
+
+# --- in the duel scene ----------------------------------------------------------------------------------------
+
+func test_duel_with_the_model_fires_recoils_and_leaves_a_trail() -> void:
+	var duel: Node = autofree(load("res://game/duel/duel.tscn").instantiate())
+	add_child(duel)
+	await get_tree().process_frame
+	duel._demo = true
+	duel._on_start_requested("pz4g", "m4_75", "headon", "still")
+	assert_true(duel._views[0].has_model(), "the default German tank draws its model")
+	assert_false(duel._views[1].has_model())
+	assert_ne(duel._fx.muzzle_provider.call(0), Vector3.INF)
+	assert_eq(duel._fx.muzzle_provider.call(1), Vector3.INF, "greybox: the sim's muzzle point")
+	var shot := false
+	var trail := false
+	for i in 400:
+		duel._process(1.0 / 30.0)
+		if duel._views[0]._recoil_t < 1.0:
+			shot = true
+		if (duel._fx._trails[0] as CPUParticles3D).emitting:
+			trail = true
+	assert_true(shot, "a shot_fired event reached the view")
+	assert_true(trail, "the driving tank leaves dust")
+	assert_lt(abs(duel._views[0]._pitch), deg_to_rad(3.0))
+
+
+func test_shadow_range_follows_the_camera_distance() -> void:
+	var l: Dictionary = _db.view("world")["light"]
+	var cap := float(l["shadow_max_distance_m"])
+	var k := float(l["shadow_range_cam_factor"])
+	assert_almost_eq(WorldLight.shadow_range(l, 100.0, true), 100.0 * k, 1e-4, "short camera distance: short range")
+	assert_eq(WorldLight.shadow_range(l, 10000.0, true), cap, "never above the cap")
+	assert_eq(WorldLight.shadow_range(l, 0.0, true), cap, "unknown distance: the cap")
+	assert_lte(WorldLight.shadow_range(l, 100.0, false), cap, "third person has its own range")
+	var sun: DirectionalLight3D = autofree(DirectionalLight3D.new())
+	WorldLight.apply(sun, Environment.new(), l)
+	assert_eq(sun.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
+	assert_true(sun.directional_shadow_blend_splits)

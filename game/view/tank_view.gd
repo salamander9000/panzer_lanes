@@ -1,13 +1,18 @@
 class_name TankView
 extends Node3D
-## Greybox tank: tracks, hull and nose boxes, turret box and barrel from the [TankDef], coloured by the tank's side
-## (`data/view/world.json` `tank`), with a team marker plate under it. [method update] places it from the interpolated
-## sim state. No rules: it only draws.
+## One tank as drawn: the glb model when `data/view/models.json` lists the tank id (design/specs/art_style.md node contract),
+## otherwise the greybox (tracks, hull and nose boxes, turret box and barrel from the [TankDef], coloured by the tank's
+## side from `data/view/world.json` `tank`). Both have a team marker plate on the ground. [method update] places it from
+## the interpolated sim state; a model also moves (track scroll, gun recoil, hull pitch and bob, wreck pose, see
+## [TankMotion]). No rules: it only draws.
 
-## Hull frame (position and heading of the tank); children: hull boxes, the turret root.
+## Hull frame (position and heading of the tank); children: the body (model) or hull boxes (greybox), the turret root.
 var hull_root: Node3D = Node3D.new()
-## Turret frame at the pivot, rotated by the turret yaw relative to the hull.
+## Turret frame at the pivot on the ground, rotated by the turret yaw relative to the hull (the model's own Turret node
+## follows it; [ArmourOutline] hangs its strips here).
 var turret_root: Node3D = Node3D.new()
+## Model only: child of [member hull_root] carrying the model; it pitches and bobs, the plate and the position stay put.
+var body: Node3D = null
 
 ## True once the wreck is gone (`wreck_expired`): the model stays hidden whatever the sight rules say.
 var expired: bool = false
@@ -22,32 +27,81 @@ var _track_mat: StandardMaterial3D
 var _dead: bool = false
 var _colors: Dictionary
 
+# model branch
+var _models_cfg: Dictionary = {}
+var _motion: Dictionary = {}
+var _meshes: Array[MeshInstance3D] = []
+var _mats: Array[StandardMaterial3D] = []         # the per-tank copies of the shared model materials
+var _track_mats: Array[StandardMaterial3D] = []   # [left, right]: scrolled
+var _mdl_turret: Node3D = null
+var _mdl_gun: Node3D = null
+var _mdl_muzzle: Node3D = null
+var _top_plate: MeshInstance3D = null
+var _wheels: Array = [[], []]                     # per side: per-wheel nodes (empty while a side is one mesh)
+var _gun_rest: Vector3 = Vector3.ZERO
+var _turret_rest: Vector3 = Vector3.ZERO
+var _half_track_m: float = 1.0
+var _link_pitch_m: float = 0.12
+var _scroll: Array[float] = [0.0, 0.0]
+var _recoil_t: float = 1000.0
+var _have_last: bool = false
+var _last_pos: Vector2 = Vector2.ZERO
+var _last_heading: float = 0.0
+var _last_speed: float = 0.0
+var _accel: float = 0.0
+var _pitch: float = 0.0
+var _bob_phase: float = 0.0
+
 
 ## [param tank_cfg] = `world.json` `tank`; [param side] = `germany` / `allies`; [param is_player] picks the marker colour;
-## [param caliber_mm] sizes the barrel.
-func setup(def: TankDef, tank_cfg: Dictionary, side: String, is_player: bool, caliber_mm: float) -> void:
+## [param caliber_mm] sizes the greybox barrel; [param models_cfg] = `models.json` (empty: always the greybox).
+func setup(def: TankDef, tank_cfg: Dictionary, side: String, is_player: bool, caliber_mm: float,
+		models_cfg: Dictionary = {}) -> void:
 	_def = def
 	_cfg = tank_cfg
+	_models_cfg = models_cfg
 	_colors = tank_cfg["colors"][side]
+	add_child(hull_root)
+	hull_root.add_child(turret_root)
+	turret_root.position = Vector3(0.0, 0.0, -def.pivot_offset_m)
+	# team marker plate on the ground (both branches)
+	var pad := float(tank_cfg["marker_pad_m"])
+	var marker_col := ViewUtil.color(tank_cfg["player_marker_color" if is_player else "enemy_marker_color"])
+	var marker := ViewUtil.box(Vector3(def.hull_width_m + pad * 2.0, float(tank_cfg["marker_height_m"]),
+		def.hull_length_m + pad * 2.0), ViewUtil.unshaded(marker_col))
+	marker.position.y = float(tank_cfg["marker_height_m"]) * 0.5
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hull_root.add_child(marker)
+	_build_model(marker_col)
+	if body == null:
+		_build_greybox(caliber_mm)
+
+
+## True when this tank draws its glb (and not the greybox).
+func has_model() -> bool:
+	return body != null
+
+
+## True when `models.json` maps [param tank_id] to a model scene.
+static func model_listed(models_cfg: Dictionary, tank_id: String) -> bool:
+	return (models_cfg.get("models", {}) as Dictionary).has(tank_id)
+
+
+# --- builders ------------------------------------------------------------------------------------------------------
+
+func _build_greybox(caliber_mm: float) -> void:
+	var def := _def
+	var tank_cfg := _cfg
 	_hull_mat = ViewUtil.lit(ViewUtil.color(_colors["hull"]))
 	_turret_mat = ViewUtil.lit(ViewUtil.color(_colors["turret"]))
 	_nose_mat = ViewUtil.lit(ViewUtil.color(_colors["nose"]))
 	_barrel_mat = ViewUtil.lit(ViewUtil.color(_colors["barrel"]))
 	_track_mat = ViewUtil.lit(ViewUtil.color(tank_cfg["track_color"]))
-	add_child(hull_root)
-	hull_root.add_child(turret_root)
 	var l := def.hull_length_m
 	var w := def.hull_width_m
 	var h := def.hull_height_m
 	var th := h * float(tank_cfg["track_height_frac"])
 	var tw := float(tank_cfg["track_width_m"])
-	# team marker plate
-	var pad := float(tank_cfg["marker_pad_m"])
-	var marker := ViewUtil.box(Vector3(w + pad * 2.0, float(tank_cfg["marker_height_m"]), l + pad * 2.0),
-		ViewUtil.unshaded(ViewUtil.color(tank_cfg["player_marker_color" if is_player else "enemy_marker_color"])))
-	marker.position.y = float(tank_cfg["marker_height_m"]) * 0.5
-	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hull_root.add_child(marker)
 	# tracks and body
 	for sx in [-1.0, 1.0]:
 		var track := ViewUtil.box(Vector3(tw, th, l), _track_mat)
@@ -56,9 +110,9 @@ func setup(def: TankDef, tank_cfg: Dictionary, side: String, is_player: bool, ca
 	var raise := th * float(tank_cfg["body_raise_frac"])   # the body starts a little above the ground, over the tracks
 	var body_w := w - float(tank_cfg["body_width_inset_m"])
 	var body_h := h - raise
-	var body := ViewUtil.box(Vector3(body_w, body_h, l * float(tank_cfg["body_length_frac"])), _hull_mat)
-	body.position = Vector3(0.0, raise + body_h * 0.5, 0.0)
-	hull_root.add_child(body)
+	var body_box := ViewUtil.box(Vector3(body_w, body_h, l * float(tank_cfg["body_length_frac"])), _hull_mat)
+	body_box.position = Vector3(0.0, raise + body_h * 0.5, 0.0)
+	hull_root.add_child(body_box)
 	# nose marker so the hull front reads
 	var overlap := float(tank_cfg["nose_overlap_m"])
 	var nose_len := l * float(tank_cfg["nose_length_frac"])
@@ -67,7 +121,6 @@ func setup(def: TankDef, tank_cfg: Dictionary, side: String, is_player: bool, ca
 	nose.position = Vector3(0.0, raise + nose_h * 0.5, -(l * float(tank_cfg["nose_front_frac"]) - nose_len * 0.5))
 	hull_root.add_child(nose)
 	# turret
-	turret_root.position = Vector3(0.0, 0.0, -def.pivot_offset_m)
 	if def.has_turret:
 		var tur := ViewUtil.box(Vector3(def.turret_width_m, def.turret_height_m, def.turret_length_m), _turret_mat)
 		# the box's centre lies `turret_box_offset_m` ahead (+) of the pivot along the turret axis (local -z); the barrel stays on the pivot
@@ -88,21 +141,135 @@ func setup(def: TankDef, tank_cfg: Dictionary, side: String, is_player: bool, ca
 	turret_root.add_child(barrel)
 
 
-## Places the tank from [param t] interpolated by [param alpha] (0..1 between the last two ticks).
-func update(t: TankState, alpha: float) -> void:
+## Instances the glb listed for this tank and finds its nodes by name. False (and nothing added) when the tank has no
+## entry; a listed scene that is broken logs an error and also returns false, so the tank falls back to the greybox.
+func _build_model(marker_col: Color) -> bool:
+	var entry: Variant = (_models_cfg.get("models", {}) as Dictionary).get(_def.id)
+	if entry == null:
+		return false
+	var ps := load(String(entry["scene"])) as PackedScene
+	if ps == null:
+		push_error("TankView: cannot load model %s for %s, using the greybox" % [entry["scene"], _def.id])
+		return false
+	var root := ps.instantiate() as Node3D
+	var nodes: Dictionary = {}
+	for n in ["Hull", "Turret", "Gun", "Muzzle", "TrackL", "TrackR"]:
+		nodes[n] = root.find_child(n, true, false) as Node3D
+		if nodes[n] == null:
+			push_error("TankView: model %s has no node %s, using the greybox" % [entry["scene"], n])
+			root.free()
+			return false
+	_motion = _models_cfg["motion"]
+	body = Node3D.new()
+	body.name = "Body"
+	hull_root.add_child(body)
+	var off: Array = entry.get("offset_m", [0.0, 0.0, 0.0])
+	root.position = Vector3(float(off[0]), float(off[1]), float(off[2]))
+	body.add_child(root)
+	_mdl_turret = nodes["Turret"]
+	_mdl_gun = nodes["Gun"]
+	_mdl_muzzle = nodes["Muzzle"]
+	_gun_rest = _mdl_gun.position
+	_turret_rest = _mdl_turret.position
+	var extras: Variant = (nodes["Hull"] as Node3D).get_meta("extras", {})
+	if extras is Dictionary and (extras as Dictionary).has("track_link_pitch_m"):
+		_link_pitch_m = float(extras["track_link_pitch_m"])
+	# one copy per shared material (tank_palette) and per track side (tank_track): scrolling and wreck tint are per tank
+	var copies: Dictionary = {}
+	_track_mats.resize(2)
+	_collect_meshes(root)
+	for mi in _meshes:
+		var side_idx := -1
+		if mi == nodes["TrackL"]:
+			side_idx = 0
+		elif mi == nodes["TrackR"]:
+			side_idx = 1
+		for s in mi.mesh.get_surface_count():
+			var src := mi.get_active_material(s) as StandardMaterial3D
+			if src == null:
+				continue
+			var copy: StandardMaterial3D
+			if side_idx >= 0:
+				copy = src.duplicate() as StandardMaterial3D
+				_track_mats[side_idx] = copy
+			else:
+				if not copies.has(src):
+					copies[src] = src.duplicate()
+				copy = copies[src]
+			mi.set_surface_override_material(s, copy)
+			if not _mats.has(copy):
+				_mats.append(copy)
+	var half := float(_motion["track_half_width_m"])
+	if half <= 0.0:   # the middle of the two tracks from the model itself
+		half = absf(((nodes["TrackR"] as MeshInstance3D).get_aabb().get_center().x
+			- (nodes["TrackL"] as MeshInstance3D).get_aabb().get_center().x) * 0.5)
+	_half_track_m = maxf(half, 0.1)
+	for side_idx in 2:
+		var wn := root.find_child("WheelsL" if side_idx == 0 else "WheelsR", true, false)
+		if wn != null:   # a one-node-per-wheel model has Node3D children here; a one-mesh side has none (no spin)
+			for c in wn.get_children():
+				if c is Node3D:
+					(_wheels[side_idx] as Array).append(c)
+	# a small team plate on the turret roof (the ground plate sits under the model and mostly hides at the game camera)
+	var tp: Dictionary = _models_cfg["team_plate"]
+	if bool(tp["top_enabled"]):
+		var sz: Array = tp["size_m"]
+		var pos: Array = tp["position_m"]
+		var plate := ViewUtil.box(Vector3(float(sz[0]), float(tp["height_m"]), float(sz[1])), ViewUtil.unshaded(marker_col))
+		plate.position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
+		plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_mdl_turret.add_child(plate)
+		_top_plate = plate
+	return true
+
+
+func _collect_meshes(n: Node) -> void:
+	if n is MeshInstance3D:
+		_meshes.append(n)
+	for c in n.get_children():
+		_collect_meshes(c)
+
+
+# --- per frame ------------------------------------------------------------------------------------------------------
+
+## Places the tank from [param t] interpolated by [param alpha] (0..1 between the last two ticks). [param delta] (s, the
+## frame time) drives the model's motion; 0 only places it.
+func update(t: TankState, alpha: float, delta: float = 0.0) -> void:
 	var pos := t.prev_pos.lerp(t.pos, alpha)
 	var heading := lerp_angle(t.prev_heading, t.heading, alpha)
 	var yaw := lerp_angle(t.prev_turret_yaw, t.turret_yaw, alpha)
 	hull_root.position = ViewUtil.v3(pos)
 	hull_root.rotation.y = ViewUtil.yaw_of(heading)
-	turret_root.rotation.y = -SimMath.angle_diff(heading, yaw)
+	var rel := -SimMath.angle_diff(heading, yaw)
+	turret_root.rotation.y = rel
 	if not t.alive and not _dead:
 		_set_dead()
+	if body != null:
+		_update_model(pos, heading, rel, delta)
 
 
 ## Shows or hides the whole tank (mesh and team plate) by the sight rules; an expired wreck stays hidden.
 func apply_visibility(shown: bool) -> void:
 	visible = shown and not expired
+
+
+## A shot of this tank: the gun kicks back ([TankMotion.recoil_offset]).
+func fire() -> void:
+	_recoil_t = 0.0
+
+
+## World position of the model's `Muzzle` node, or `Vector3.INF` for a greybox (callers keep their own point).
+func muzzle_world() -> Vector3:
+	if _mdl_muzzle == null or not _mdl_muzzle.is_inside_tree():
+		return Vector3.INF
+	return _mdl_muzzle.global_position
+
+
+## Puts [param mat] on every model mesh as an overlay (the inverted-hull outline), or removes it when null. No-op on a
+## greybox.
+func set_outline(mat: Material) -> void:
+	for mi in _meshes:
+		mi.material_overlay = mat
 
 
 ## Height (m) at which a hit on [param part] shows (effects, hit markers): a fraction of the hull height for the hull,
@@ -118,8 +285,61 @@ func render_pos(t: TankState, alpha: float) -> Vector2:
 	return t.prev_pos.lerp(t.pos, alpha)
 
 
+func _update_model(pos: Vector2, heading: float, rel_yaw: float, delta: float) -> void:
+	if _dead:
+		_mdl_turret.rotation = _wreck_turret_rotation(rel_yaw)
+		_have_last = false
+		return
+	_mdl_turret.rotation.y = rel_yaw
+	_recoil_t += delta
+	_mdl_gun.position = _gun_rest + Vector3(0.0, 0.0, TankMotion.recoil_offset(_recoil_t, float(_motion["recoil_m"]),
+		float(_motion["recoil_back_s"]), float(_motion["recoil_return_s"])))
+	if delta > 0.0 and _have_last:
+		var fwd_m := (pos - _last_pos).dot(SimMath.dir(heading))
+		var turn := wrapf(heading - _last_heading, -PI, PI)   # rad, + clockwise
+		var sides := TankMotion.side_speeds(fwd_m, turn, _half_track_m)   # metres this frame: x left, y right
+		for i in 2:
+			var d: float = sides[i]
+			if d != 0.0:
+				_scroll[i] = fposmod(_scroll[i] + TankMotion.scroll_delta(d, _link_pitch_m), 1.0)
+				(_track_mats[i] as StandardMaterial3D).uv1_offset = Vector3(0.0, _scroll[i], 0.0)
+				for w: Node3D in _wheels[i]:
+					w.rotation.x += TankMotion.wheel_angle_delta(d, float(_motion["wheel_radius_m"]))
+		var speed := fwd_m / delta
+		_accel = TankMotion.smooth(_accel, (speed - _last_speed) / delta, delta, float(_motion["accel_smooth_s"]))
+		_last_speed = speed
+		_pitch = TankMotion.smooth(_pitch, TankMotion.pitch_target(_accel, float(_motion["pitch_deg_per_mps2"]),
+			float(_motion["pitch_max_deg"])), delta, float(_motion["pitch_smooth_s"]))
+		_bob_phase = fposmod(_bob_phase + absf(fwd_m) / float(_motion["bob_wavelength_m"]) * TAU, TAU)
+		body.rotation.x = _pitch
+		body.position.y = TankMotion.bob_offset(_bob_phase, absf(speed) / float(_motion["bob_full_speed_mps"]),
+			float(_motion["bob_amplitude_m"]))
+	_last_pos = pos
+	_last_heading = heading
+	_have_last = true
+
+
+func _wreck_turret_rotation(rel_yaw: float) -> Vector3:
+	var tilt: Array = (_models_cfg["wreck"] as Dictionary)["turret_tilt_deg"]
+	return Vector3(deg_to_rad(float(tilt[0])), rel_yaw + deg_to_rad(float(tilt[1])), deg_to_rad(float(tilt[2])))
+
+
 func _set_dead() -> void:
 	_dead = true
+	if body != null:
+		var w: Dictionary = _models_cfg["wreck"]
+		var tint := ViewUtil.color(w["tint"])
+		for m in _mats:
+			m.albedo_color = tint
+		if _top_plate != null:
+			_top_plate.visible = false
+		var o: Array = w["turret_offset_m"]
+		_mdl_turret.position = _turret_rest + Vector3(float(o[0]), float(o[1]), float(o[2]))
+		_mdl_gun.position = _gun_rest
+		_mdl_gun.rotation.x = -deg_to_rad(float(w["gun_droop_deg"]))
+		body.rotation.x = 0.0
+		body.position.y = 0.0
+		return
 	_hull_mat.albedo_color = ViewUtil.color(_cfg["wreck_color"])
 	_nose_mat.albedo_color = ViewUtil.color(_cfg["wreck_color"])
 	_turret_mat.albedo_color = ViewUtil.color(_cfg["wreck_turret_color"])

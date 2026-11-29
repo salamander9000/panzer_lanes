@@ -47,10 +47,14 @@ var _tracers: Dictionary = {}       # shell id -> Tracer
 var _shell_dirs: Dictionary = {}    # shell id -> launch dir (for the cosmetic bounce)
 var _wreck_fx: Dictionary = {}      # tank id -> Node3D (burning wreck)
 var _tracer_mat: StandardMaterial3D
-var _part_mesh: SphereMesh
+var _part_mesh: QuadMesh
 var _part_mats: Dictionary = {}
 var _caliber: Dictionary = {}       # tank id -> caliber mm
 var _sight: SightView = null
+var _trails: Dictionary = {}        # tank id -> CPUParticles3D (dust trail, emitting while the tank drives)
+## Optional `func(tank_id: int) -> Vector3`: the world position of a model's muzzle (`Vector3.INF` = none, use the
+## sim's muzzle point). Set by the duel from the tank views; the muzzle flash and smoke start there.
+var muzzle_provider: Callable = Callable()
 
 
 ## [param fx_cfg] = `effects.json`, [param tank_cfg] = `world.json` `tank` (hit heights), [param sight] the team's sight
@@ -65,13 +69,11 @@ func setup(match: Match, db: DataDB, fx_cfg: Dictionary, tank_cfg: Dictionary, p
 	_player_id = player_id
 	_rng.seed = view_seed
 	_tracer_mat = ViewUtil.unshaded(ViewUtil.color(_fx["tracer"]["color"]))
-	_part_mesh = SphereMesh.new()
-	_part_mesh.radius = 0.5
-	_part_mesh.height = 1.0
-	_part_mesh.radial_segments = 6
-	_part_mesh.rings = 3
+	_part_mesh = QuadMesh.new()   # a camera-facing soft round puff (see _particle_material), 1 m across before scaling
+	_part_mesh.size = Vector2.ONE
 	for t in match.state.tanks:
 		_caliber[t.id] = float(db.gun(t.def.gun.id)["caliber_mm"])
+	_make_trails()
 
 
 ## Everything of this step: new tracers and effects from [param events], tracer end points from the shell list.
@@ -133,6 +135,7 @@ func render(alpha: float, px_per_m: float = 0.0) -> void:
 		tr.node.rotation.y = -SimMath.heading_of(tr.dir)
 		tr.node.scale = Vector3(width, width, length)
 		tr.node.visible = tr.shown
+	_update_trails(alpha)
 
 
 ## Removes every effect (new match).
@@ -146,6 +149,7 @@ func clear() -> void:
 	for id: int in _wreck_fx.keys():
 		_remove_wreck_fx(id)
 	_shell_dirs.clear()
+	_trails.clear()   # the nodes are children: freed with the duel's world
 
 
 func _process(delta: float) -> void:
@@ -196,8 +200,13 @@ func _on_shot(d: Dictionary) -> void:
 	var cal: float = _caliber[tank.id]
 	var radius := float(mf["radius_per_100mm_m"]) * cal / 100.0
 	if tr.shown:   # an unseen enemy's muzzle flash and smoke would give its position away
-		_flash(ViewUtil.v3(pos, height), radius, float(mf["duration_s"]), ViewUtil.color(mf["color"]))
-		_burst(ViewUtil.v3(pos, height), Vector3(dir.x, float(mf["smoke_up"]), dir.y), int(mf["smoke_count"]),
+		var at := ViewUtil.v3(pos, height)
+		if muzzle_provider.is_valid():   # a model's own muzzle node, the sim's point for a greybox
+			var mw: Vector3 = muzzle_provider.call(tank.id)
+			if mw != Vector3.INF:
+				at = mw
+		_flash(at, radius, float(mf["duration_s"]), ViewUtil.color(mf["color"]))
+		_burst(at, Vector3(dir.x, float(mf["smoke_up"]), dir.y), int(mf["smoke_count"]),
 			float(mf["smoke_lifetime_s"]), float(mf["smoke_size_m"]), float(mf["smoke_speed_mps"]),
 			ViewUtil.color(mf["smoke_color"]), float(mf["smoke_spread_deg"]), float(mf["smoke_gravity_mps2"]))
 	if tank.id == _player_id:
@@ -241,6 +250,38 @@ func _on_expired(d: Dictionary) -> void:
 			ViewUtil.color(w["color"]), float(w["spread_deg"]), float(w["gravity_mps2"]))
 	else:
 		_dust(p)
+
+
+## One dust-trail emitter per tank (world-space particles, off until the tank drives).
+func _make_trails() -> void:
+	var g: Dictionary = _fx["trail_dust"]
+	for t in _match.state.tanks:
+		var p := _particles(int(g["count"]), float(g["lifetime_s"]), float(g["size_m"]), float(g["speed_mps"]),
+			ViewUtil.color(g["color"]), Vector3.UP, float(g["spread_deg"]), float(g["gravity_mps2"]), false)
+		p.emitting = false
+		p.position = ViewUtil.v3(t.pos, float(g["height_m"]))
+		add_child(p)
+		_trails[t.id] = p
+
+
+## Dust behind a driving tank: on above `min_speed_mps`, the emission speed follows the ground speed. An enemy the team
+## does not see leaves no trail (fair view); a wreck none.
+func _update_trails(alpha: float) -> void:
+	var g: Dictionary = _fx["trail_dust"]
+	for t in _match.state.tanks:
+		var p: CPUParticles3D = _trails.get(t.id)
+		if p == null:
+			continue
+		var sp := absf(t.speed)
+		var on := t.alive and sp >= float(g["min_speed_mps"]) and _shooter_shown(t)
+		if p.emitting != on:
+			p.emitting = on
+		if not on:
+			continue
+		p.speed_scale = clampf(sp / float(g["full_speed_mps"]), float(g["min_scale"]), 1.0)
+		var h := lerp_angle(t.prev_heading, t.heading, alpha)
+		var behind := t.prev_pos.lerp(t.pos, alpha) - SimMath.dir(h) * (t.def.hull_length_m * 0.5 * signf(t.speed))
+		p.position = ViewUtil.v3(behind, float(g["height_m"]))
 
 
 func _dust(p: Vector2) -> void:
@@ -414,11 +455,36 @@ func _particles(count: int, lifetime: float, size: float, speed: float, color: C
 	g.set_color(1, Color(color.r, color.g, color.b, 0.0))
 	p.color_ramp = g
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not one_shot:
+		# A continuous emitter draws its not-yet-emitted pool particles as opaque black discs at the emitter until each has
+		# been emitted once (seen on the real GPU as a black blob behind a driving tank). Pre-simulating one lifetime makes
+		# every particle live from the start.
+		p.preprocess = lifetime
 	p.emitting = true
 	return p
 
 
 func _particle_material() -> StandardMaterial3D:
 	if not _part_mats.has("m"):
-		_part_mats["m"] = ViewUtil.unshaded(Color.WHITE, true)
+		var m := ViewUtil.unshaded(Color.WHITE, true)
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.albedo_texture = _puff_texture()
+		m.render_priority = 1
+		_part_mats["m"] = m
 	return _part_mats["m"]
+
+
+## A small radial gradient (opaque centre, soft transparent rim), made once and shared by every particle.
+func _puff_texture() -> GradientTexture2D:
+	var p: Dictionary = _fx["particles"]
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, float(p["puff_mid"]), 1.0])
+	g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, float(p["puff_mid_alpha"])), Color(1, 1, 1, 0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = int(p["puff_texture_px"])
+	t.height = int(p["puff_texture_px"])
+	return t

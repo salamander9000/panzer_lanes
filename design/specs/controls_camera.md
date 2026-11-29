@@ -68,10 +68,15 @@ tank, the enemy tank, the start (`headon` / `flank`) and the opponent: still tar
 
 **Files.** `game/duel/duel.tscn` + `duel.gd` (scene driver); `game/input/` (`scheme_b.gd`, `seat_controller.gd`,
 `idle_controller.gd`, `player_controller.gd`, `bot_controller.gd`, `opponent.gd`); `game/view/` (`camera_math.gd`, `camera_rig.gd`, `world_view.gd`,
-`tank_view.gd`, `fx_view.gd`, `view_util.gd`, `sight_view.gd`, `sight_ring.gd`); `game/ui/` (`hud.gd`, `armour_outline.gd`, `start_panel.gd`,
+`tank_view.gd`, `tank_motion.gd`, `model_outline.gd`, `world_light.gd`, `fx_view.gd`, `view_util.gd`, `sight_view.gd`, `sight_ring.gd`); `game/ui/` (`hud.gd`, `armour_outline.gd`, `start_panel.gd`,
 `pause_menu.gd`, `ui_theme.gd`); `game/audio/` (`duel_audio.gd`, `audio_math.gd`); numbers in `data/view/*.json`
 ([schema](../../data/README.md#viewjson)); tests `tests/unit/test_input_scheme_b.gd`, `test_camera_math.gd`,
-`test_audio_math.gd`, `test_duel_game.gd`, `test_fair_view.gd`, `tests/sim/test_reverse_override.gd`.
+`test_audio_math.gd`, `test_tank_motion.gd`, `test_duel_game.gd`, `test_fair_view.gd`, `tests/sim/test_reverse_override.gd`.
+
+**Tank models (2026-11-30).** Tanks listed in `data/view/models.json` draw their glb instead of the greybox
+(`TankView`, [art_style: in game](art_style.md#in-game-2026-11-30)); the start panel's default player tank is now `pz4g`
+(`duel.json default_player_tank`; every tank stays selectable). Camera, HUD markers, the armour outline and audio only
+use the view's `hull_root` / `turret_root` frames and work the same with a model.
 
 **Scene.** `Duel` (Node3D, `duel.gd`) with `WorldEnvironment` and `Sun` from the .tscn; everything else is built in code:
 `CameraRig` (+ `Camera3D`), a `CanvasLayer` with `Hud`, `StartPanel`, `PauseMenu`, and per match a `World` node

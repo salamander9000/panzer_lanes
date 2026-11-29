@@ -19,7 +19,7 @@ LAN later. Greybox first; stylised low-poly ("not too low") art later. [GDD](GDD
 | Tools | validate_data, test, check_doc_links, worktree, shot, play (David's launcher: fullscreen, sound, log `out/play.log`; **Steam launcher ready**: desktop entry "Panzer Lanes (dev)" for Steam Remote Play, 2026-11-29; mouse aiming over remote play / RDP fixed with a visible dot cursor, B017), godot, sync_agent_twins; `batch.sh duel` (bot vs bot headless, metrics, [ai_and_balance as built](specs/ai_and_balance.md#as-built)) | `tools/` |
 | Sim, game, data | `DataDB` loader + validator (45 tests), `data/rules/sim.json` + `armour.json` (estimated); tanks Pz IV H, M4A1 (75), Tiger I + their 3 guns ([tank_combat as built](specs/tank_combat.md#as-built)); deterministic combat sim (tick loop, movement, collision, turret, gun, shells, armour; ~8000 ticks/s headless) + `duel_arena` greybox map ([architecture as built](specs/architecture.md#sim-core-roadmap-11-13)); duel bot `sim/ai/` with easy / normal / hard in `data/ai/difficulty.json` ([ai_and_balance as built](specs/ai_and_balance.md#as-built)); hull-is-main-target hit height (ADR 0015); sight rule `sim/world/vision.gd` (ADR 0016); 369 tests | `sim/`, `data/`, `tests/` |
 | Assets | First credited greybox duel audio set ready to wire in the duel view; Poly Haven textures deferred to Phase 4 | [Audio cue list](../assets/audio/README.md), [credits](../CREDITS.md) |
-| Tank models | Pz IV H (`build_tank.py`) rejected by David; Pz IV G (`build_pz4g.py`, blueprint-plane coordinates in `specs/pz4g.json`, 12.1k tris, 4 critique rounds + polish: flat turret front, generic edge highlights, recommended in-game light in art_style) pending David's final look (A4); data `pz4g.json` matches the model; not in game yet | [art_style as built](specs/art_style.md#as-built), [pz4g renders](models/pz4g/README.md) |
+| Tank models | Pz IV H (`build_tank.py`) rejected by David; Pz IV G (`build_pz4g.py`, blueprint-plane coordinates in `specs/pz4g.json`, 12.1k tris, 4 critique rounds + polish: flat turret front, generic edge highlights, recommended in-game light in art_style) pending David's final look (A4); data `pz4g.json` matches the model; **in the duel** since 2026-11-30 (default German tank, motion, wreck, new scene light; A5) | [art_style as built](specs/art_style.md#as-built), [pz4g renders](models/pz4g/README.md) |
 
 ## In progress
 
@@ -38,6 +38,11 @@ Plan (David, 2026-11-28; all Claude agents except audio on GPT):
    310 x 210), sight ring, edge arrows, hit-direction arc; point-symmetric arena (P3), P4 flank, M3 +12 % pen (P2):
    Pz IV vs M4 50.5 % head-on, 55 % flank ([fair-view review](reviews/2026-11-29_fair_view/README.md)). -> **David
    plays a bot duel** (A2). Open: P7 hull-down design, pen cliff, ricochets (B027-B035).
+8. `pz4g-in-game` (4.1 / 4.4 first piece, **done** 2026-11-30, Feature check + look check): the Pz IV G model replaces the
+   greybox in the duel (`data/view/models.json`; other tanks stay greybox), default German tank `pz4g`; turret yaw,
+   recoil, per-side track scroll, pitch / bob, muzzle flash at Muzzle, dust trail, charred wreck pose; art_style light
+   (sun, sky ambient, AgX, SSAO, camera-following 4-split shadows); far-zoom outline switch off. pz4g vs m4_75 53 %
+   head-on; ~173-181 fps at 3440x1440 ([review](reviews/2026-11-30_pz4g_in_game/README.md)). -> **David looks** (A5).
 
 Shared contracts written first: data schemas ([data/README](../data/README.md#schemas-phase-1)), sim API
 ([architecture](specs/architecture.md#sim-api)).
@@ -45,6 +50,7 @@ Shared contracts written first: data schemas ([data/README](../data/README.md#sc
 ## Waiting on David
 
 - Tank model look: Pz IV G, reference-driven; A4 changes done (flat turret front, edge highlights, plate-separating light): `/data/art/work/panzer_lanes/pz4g/polish/01_before_after.png` first ([APPROVALS](APPROVALS.md) A4).
+- Pz IV G in game + new scene lighting: play the duel or see [the review](reviews/2026-11-30_pz4g_in_game/README.md) ([APPROVALS](APPROVALS.md) A5).
 - Play target practice: `tools/play.sh`, or from Steam: Games -> Add a Non-Steam Game -> "Panzer Lanes (dev)" ([APPROVALS](APPROVALS.md) A2).
 
 - Asymmetry model (decide after Phase 2): [QUESTIONS](QUESTIONS.md).

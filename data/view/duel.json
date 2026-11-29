@@ -4,7 +4,7 @@
   "note": "Duel scene driver and defaults (view only). max_steps_per_frame caps catch-up ticks per rendered frame so a slow frame cannot spiral; the leftover time is dropped. demo_gap_m: with --demo the player drives toward the target until this close (screenshots and playtests). default_opponent: who plays seat 1 (still | easy | normal | hard). max_fps: Engine.max_fps, 0 = not capped (V-Sync follows the display refresh).",
   "max_steps_per_frame": 5,
   "default_map": "duel_arena",
-  "default_player_tank": "pz4h",
+  "default_player_tank": "pz4g",
   "default_target_tank": "m4_75",
   "default_start": "headon",
   "default_opponent": "normal",

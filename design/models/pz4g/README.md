@@ -208,23 +208,22 @@ sun 3.6 W/m2, 2 deg disc, 40 deg high, azimuth 22 deg from the camera turned awa
 darker; the glacis is lit like the roof); sky fill = vertical gradient of the duel ProceduralSky colours at 0.42;
 contact shadow and corner occlusion come from Cycles itself.
 
-**Recommended in-game light** (Godot 4.7 Forward+; approximated in Blender by `render_views.py` `INGAME`,
-`--light ingame`; the game views in this folder use it; not yet tried in Godot):
+**In-game light** (Godot 4.7 Forward+; recommended 2026-11-29, applied in game 2026-11-30; approximated in Blender by
+`render_views.py` `INGAME`, `--light ingame`). The values live in `data/view/world.json` `light`, applied by
+`game/view/world_light.gd`; see [art_style, In game](../../specs/art_style.md#in-game-2026-11-30):
 
-| Setting | Value | Now (`data/view/world.json`, `duel.tscn`) |
+| Setting | Value | As built (`data/view/world.json` `light`) |
 |---|---|---|
-| DirectionalLight3D `rotation_degrees` | (-48, -75, 0): sun from the west-south-west, 48 deg high; shadows fall east-north-east, the turret's shadow lands on the deck beside it | (-52, -35, 0): from behind the camera, flat front light |
-| `light_energy`, `shadow_enabled` | 1.6, on (PSSM 2 splits, `shadow_blur` 1.0) | 1.15 |
-| `light_angular_distance` | 1.5 (slightly soft shadow edges) | 0 |
-| Environment ambient | `ambient_light_source` = Sky, `ambient_light_sky_contribution` 1.0, `ambient_light_energy` 0.6 (the existing ProceduralSkyMaterial: lighter from above, ground colour from below, so roofs and sides differ even in shade) | Color (0.6, 0.65, 0.7) x 0.7: the same value on every face |
-| Tonemap | `tonemap_mode` AgX, `tonemap_exposure` 1.0 (Filmic with `tonemap_white` 6 as the fallback) | Linear: the dunkelgelb roof clips |
-| SSAO | on: `ssao_radius` 1.0, `ssao_intensity` 2.0, `ssao_power` 1.5, `ssao_detail` 0.5, `ssao_horizon` 0.06, `ssao_sharpness` 0.98, `ssao_light_affect` 0.15 | off |
-| Outline | none needed at default zoom; if the far view still merges tanks with the ground, a 1 px dark (0.08) inverted-hull `next_pass` on the hull and turret, far zoom only | none |
+| DirectionalLight3D `rotation_degrees` | (-48, -75, 0): sun from the west-south-west, 48 deg high; shadows fall east-north-east, the turret's shadow lands on the deck beside it | (-48, -75, 0), as recommended |
+| `light_energy`, `shadow_enabled` | 1.6, on (PSSM 2 splits, `shadow_blur` 1.0) | 1.6, shadows on; 4 PSSM splits over a range that follows the camera distance, 4096 shadow map, filter quality 3 (see art_style) |
+| `light_angular_distance` | 1.5 (slightly soft shadow edges) | 1.5 |
+| Environment ambient | `ambient_light_source` = Sky, `ambient_light_sky_contribution` 1.0, `ambient_light_energy` 0.6 (the existing ProceduralSkyMaterial: lighter from above, ground colour from below, so roofs and sides differ even in shade) | as recommended (sky, contribution 1.0, energy 0.6) |
+| Tonemap | `tonemap_mode` AgX, `tonemap_exposure` 1.0 (Filmic with `tonemap_white` 6 as the fallback) | AgX, exposure 1.0 |
+| SSAO | on: `ssao_radius` 1.0, `ssao_intensity` 2.0, `ssao_power` 1.5, `ssao_detail` 0.5, `ssao_horizon` 0.06, `ssao_sharpness` 0.98, `ssao_light_affect` 0.15 | on, as recommended |
+| Outline | none needed at default zoom; if the far view still merges tanks with the ground, a 1 px dark (0.08) inverted-hull `next_pass` on the hull and turret, far zoom only | none by default (`data/view/models.json` `outline`, off; works when switched on) |
 
 Blender equivalents: sun strength = pi x Godot energy (Godot's lights drop the 1/pi of a Lambert diffuse), world
-strength = Godot ambient energy with the sky colours as the background. SSAO is approximated by Cycles' occlusion, so
-check the corner darkness in Godot. The light values belong in `data/view/world.json` (`light`) and the Environment
-in `game/duel/duel.tscn` / `game/boot/boot.tscn` (coder's work).
+strength = Godot ambient energy with the sky colours as the background. SSAO is approximated by Cycles' occlusion.
 
 ## Known gaps
 
@@ -240,7 +239,6 @@ in `game/duel/duel.tscn` / `game/boot/boot.tscn` (coder's work).
 - At 200 m the turret separates mainly through light and shadow (the recommended in-game light) and the dark ring
   band; under the current flat game light it stays weak.
 - 12.1k triangles (above the 10k aim).
-- The recommended in-game light is a Blender approximation; it needs a Godot check once the coder applies it.
 
 ## Rebuild
 

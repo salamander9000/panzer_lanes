@@ -157,10 +157,39 @@
     "hit_height_turret_frac": 0.5
   },
   "light": {
-    "sun_energy": 1.15,
-    "sun_pitch_deg": -52,
-    "sun_yaw_deg": -35,
-    "ambient_energy": 0.7,
-    "shadow_max_distance_m": 420
+    "note": "Sun, ambient, tonemap and SSAO (game/view/world_light.gd, applied by the duel and the boot scene). The recipe: design/specs/art_style.md. shadow_max_distance_m is measured from the camera, so it must exceed the far-zoom camera distance (~420). ambient_source sky = lit by the scene's ProceduralSky (lighter from above); tonemap: linear | reinhard | filmic | aces | agx; shadow_splits 1 | 2 | 4.",
+    "sun_energy": 1.6,
+    "sun_pitch_deg": -48,
+    "sun_yaw_deg": -75,
+    "sun_angular_distance_deg": 1.5,
+    "shadows": true,
+    "shadow_splits": 4,
+    "shadow_blur": 1.0,
+    "shadow_max_distance_m": 420,
+    "shadow_range_cam_factor": 1.6,
+    "shadow_third_person_m": 160,
+    "shadow_split_1": 0.5,
+    "shadow_split_2": 0.65,
+    "shadow_split_3": 0.82,
+    "shadow_blend_splits": true,
+    "shadow_fade_start": 0.9,
+    "shadow_pancake_size_m": 20,
+    "shadow_bias": 0.05,
+    "shadow_normal_bias": 1.0,
+    "ambient_source": "sky",
+    "ambient_sky_contribution": 1.0,
+    "ambient_energy": 0.6,
+    "tonemap": "agx",
+    "exposure": 1.0,
+    "ssao": {
+      "enabled": true,
+      "radius": 1.0,
+      "intensity": 2.0,
+      "power": 1.5,
+      "detail": 0.5,
+      "horizon": 0.06,
+      "sharpness": 0.98,
+      "light_affect": 0.15
+    }
   }
 }
