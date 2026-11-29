@@ -123,8 +123,8 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 		var turret_len := 0.0
 		if def.has_turret and shell.hit_height > def.hull_height_m and shell.hit_height <= def.turret_top_m():
 			var hull := tank.hull_obb()
-			turret_len = minf(seg_len + 2.0 * sqrt(hull.half_len * hull.half_len + hull.half_wid * hull.half_wid),
-					remaining)
+			turret_len = minf(seg_len + maxf(2.0 * sqrt(hull.half_len * hull.half_len + hull.half_wid * hull.half_wid),
+					2.0 * def.bound_radius_m), remaining)
 			fh_turret = Armour.face_hit(tank.turret_obb(), a, a + shell.dir * turret_len)
 		var turret_hit: bool = fh_turret["hit"]
 		var crosses_turret := turret_hit and (touches_hull or float(fh_turret["t"]) * turret_len <= seg_len)

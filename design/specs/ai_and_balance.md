@@ -88,15 +88,15 @@ var cmd: TankCommand = bot.command_for_tick(match)     # once per tick, BEFORE m
   stuck detector).
 - **Determinism**: own `RandomNumberGenerator` seeded from `match.seed_value` + seat; drawn only for aim error and
   stuck escapes. Both bots compute from the same pre-step state.
-- **Perception**: LOS = segments from its pivot to the enemy's pivot, centre and box corners, blocked by `high`
-  obstacles and wrecks only (low walls never block sight). Sightings go into a ring buffer; the brain acts on the one
+- **Perception** (ADR 0016): an enemy is seen only through `Vision.can_see` ([architecture](architecture.md#sight-adr-0016)):
+  within the tank's `vision_m` (100 m) and in line of sight from the pivot to the enemy's pivot, centre or a box corner,
+  blocked by `high` obstacles and wrecks only (low walls never block sight). Sightings go into a ring buffer; the brain acts on the one
   from `reaction_ticks` ago; velocity from consecutive sightings; out of sight only "last seen" remains. It learns an
   enemy died only when it sees the wreck. Own state fully (incl. reload, bloom); enemy defs (tank type) are public.
 - **Behaviours** (scored every `think_interval_ticks`, steered every tick): engage (front to the threat; heading search
   with `Armour.expected*`, blended by `angling_skill`, capped by `max_angle_deg`; the enemy gun is assumed to hit the
   hull centre (ADR 0015), so the angling search minimises the damage of that hull hit; the bot's own aim point is the
-  enemy's hull centre, and when a low wall hides that hull it evaluates the turret instead, the same as the sim), flank (when the best expected damage fraction < `flank_trigger_frac`; goal point at
-  the enemy's side relative to its hull), cover (behind a low wall within `low_cover_m`, when reload >=
+  enemy's hull centre, and when a low wall hides that hull it evaluates the turret instead, the same as the sim), flank (P4, see below; goal on the circle round the enemy), cover (behind a low wall within `low_cover_m`, when reload >=
   `cover_reload_min_s` or hp < `cover_hp_frac`), retreat (hp < `retreat_hp_frac`, reversing, front to the enemy),
   search (last seen, then a grid of search points). Fire only when loaded, turret within tolerance of the lead aim,
   bloom under `max_bloom_deg` (or patience ran out), line clear of high obstacles, and the expected result is not a ricochet or a pointless chip. A hull behind a low
@@ -104,11 +104,11 @@ var cmd: TankCommand = bot.command_for_tick(match)     # once per tick, BEFORE m
   only if the turret line misses or the turret result is poor).
 - **Data**: `data/ai/difficulty.json` (all `estimated`), keys in [data/README](../../data/README.md#aidifficultyjson).
   Levels easy / normal / hard: think 12 / 6 / 3 ticks, reaction 20 / 10 / 5, aim error 2.5 / 1.0 / 0.3 deg, lead
-  0.3 / 0.75 / 1.0, angling 0 / 0.5 / 1.0, max angle 30 / 35 / 40, retreat 0.1 / 0.25 / 0.3, flank trigger 0 / 0.45 /
-  0.4 (hard lowered from 0.5 with ADR 0015: the expected damage the bot compares is now that of the hull hit, which a
-  sloped front plate drops below 0.5 at long range, so hard flanked from 120 m and lost to easy; `angle_samples` 8),
-  cover reload 99 / 3.0 / 2.5 s; plus a shared `brain` block (steering, cover, stuck, aim). Structural consts
-  left in code carry a `##` reason (`AMMO_KIND`, `COVER_RAY_M`, `PUSH_DEADBAND`, ...).
+  0.3 / 0.75 / 1.0, angling 0 / 0.5 / 1.0, max angle 30 / 35 / 40, retreat 0.1 / 0.25 / 0.3, `engage_range_m`
+  45 / 55 / 65 (ADR 0016, was 70 / 85 / 85), `flank_trigger_frac` 0 / 0.9 / 0.9 (P4, below), cover on hp < 0 / 0.5 / 0.6 and
+  **never for reload** (`cover_reload_min_s` 99 at every level, see "Fair view"); `angle_samples` 8; plus a shared
+  `brain` block (steering, cover, stuck, aim). Structural consts left in code carry a `##` reason (`AMMO_KIND`,
+  `COVER_RAY_M`, `PUSH_DEADBAND`, ...).
 - Tried and reverted: an "orbit" flank goal (perpendicular to the enemy->bot line, committed side): more flank time,
   no more side hits, worse M4 vs Tiger results.
 - Tests: `tests/sim/test_duel_bot.gd` (determinism, hidden enemy => no fire / no tracking, kill out of sight not known,
@@ -151,3 +151,47 @@ of hits are `turret_front`), so hull angling and flanking barely matter; M4 vs T
 target not met); map seat bias ~56-60 % for seat 0 in head-on. **B2 applied** (2026-11-29, `bot-wiring`): `wall_mid`
 removed from `duel_arena.json` (measured seat 0 head-on 71.5 -> 47 %). The bot is wired into the duel scene as seat 1
 ([controls_camera as built](controls_camera.md#as-built)).
+
+### Fair view (ADR 0016, bot half, `fair-view`)
+
+- **Sight**: `DuelBot._observe` asks `Vision.can_see(state, seat, enemy)`; the private LOS copy is deleted. The bot fires
+  only when `visible_delayed and visible_now` (tests: an enemy 130 m away in a clear line, and one 90 m away behind a
+  house, are never fired at over 120-150 ticks and `fire_block` is `no_target` / `hidden`; in sight it engages). The bot
+  does not get hit events, so it does not turn toward an unseen shooter (the ADR's hit-direction hint is for the HUD).
+- **Search**: still toward the enemy start, then the grid; a headon duel starts 120 m apart and the tanks see each other
+  after 2.1 s (batch `first_sight_s`). When it loses the enemy it drives toward the last sighting only as far as
+  `engage_range_m * approach_stop_frac` from it (closer than that: looks elsewhere), so it does not drive onto the spot
+  and brawl at point blank round a house.
+- **Ranges** (data): guns `max_range_m` 110; `engage_range_m` 45 / 55 / 65; `retreat_safe_m` 140 -> 110 (beyond sight);
+  `flank_radius_m` 40 -> 55 (the flank circle is the fight band). Reviewed and left: `cover_search_m` 40,
+  `cover_trigger_range_mult` 1.5 (cover considered inside 68 / 82 / 98 m), `idle_aim_m` 60, `retreat_step_m` 40,
+  `search_reach_m` 12, `search_grid_div` 6.
+- **P4 flank rule**: the bot flanks (score `flank_score` > engage) when `flank_trigger_frac > 0` and the shot from here at
+  the enemy's facing armour is **not a penetration** with an expected damage share below the trigger, **and** the enemy gun
+  does at least `brain.flank_deficit_frac` (0.15) more expected damage to its hull than it does to his (it is losing the
+  exchange), **and** the flank position (`flank_goal`, 120 deg off the enemy's heading at 55 m) gives a penetration or
+  `brain.flank_gain_frac` (0.25) more. The flank is driven round the enemy on the 55 m circle in steps of
+  `brain.flank_step_deg` (45), not straight at the point (a straight flank passes the enemy at point blank). Only normal
+  and hard flank. The deficit clause is an addition to P4: without it the M4 mirror (partial hit both ways) flanked
+  48 % of the time, showed its side to the standing easy bot and lost 72 % to it (ladder inverted). Tests: M4-like bot
+  vs a thicker front -> flank; vs a side it can penetrate -> engage; even exchange -> no flank; no better flank position
+  -> no flank; easy never flanks; flank keeps a fighting distance.
+- **Cover for reload removed** (data: `cover_reload_min_s` normal 3.0 -> 99, hard 2.5 -> 99; hp-based cover stays): with
+  the symmetric map (below) both seats have a wall near the fight, and hiding behind it every reload cost the normal and
+  hard bots (hull-down shows a turret no better than the hull, review finding 3 / P7): hard beat easy only 52 % (was 100 %). Without it
+  the ladder is hard > normal > easy again (60 duels each, seed 3001, M4 mirror: hard beat normal 100 %, normal beat easy
+  97 %, hard beat easy 100 %). Revisit with P7.
+- **Nav fix** (`BotNav.detour`): the detour corner is now chosen so that the way on from it is clear too; before, a bot
+  that was sent round a house reached the near corner, found the house still in the way and circled there forever (two
+  bots in the first batch idled for 150 s behind `house_w`).
+- **Map** `duel_arena`: point-symmetric (every obstacle has a twin at `(-x, -z)`), `house_w` moved from (-8, 5) to
+  (-13, 5) so the centre houses leave a 14 m gap, `house_ne` replaced by `barn_n` (mirror of `barn_s`), `flank` start of
+  team 0 (-20, 55) -> (-12, 55) (the new `wall_sw2` stands at (-25, 55)). M4 mirror `--swap off`, headon, 40 runs: seat 0
+  57 % (was 88 %).
+- **Batch**: new per-run `first_sight_s` (first tick either tank sees the other by `Vision`, null if never) and per tank
+  `shot_dist_sum` (m to the enemy when it fires, summed) and `shots_unseen` (shots with the target not in the shooter's
+  sight, must be 0 for bots); the summary prints `first sight s` median / p25 / p75, the mean distance of shots and the
+  unseen count. Old fields unchanged.
+- **Numbers** (normal vs normal, pz4h vs m4_75, 20 runs, seed 1): headon pz4h 100 %, TTK 25 s, first sight 2.1 s, mean shot
+  distance 36 m; flank start (seat 0 wins 85 %: not symmetric) pz4h 45 %, TTK 25 s. The Pz IV / M4 imbalance is the gun / armour data (finding 1 / P2), not a bot
+  matter: without any flank the Pz IV wins 100 %.

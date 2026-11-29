@@ -72,6 +72,24 @@ func test_result_is_consistent() -> void:
 		assert_true(r["ttk_s"] != null and float(r["ttk_s"]) > 0.0)
 
 
+func test_sight_metrics_first_sight_shot_distance_and_no_blind_shots() -> void:
+	for start: String in ["headon", "flank"]:
+		var r := DuelBatch.run_one(_db, _opts({"start": start}), 0)
+		assert_true(r["first_sight_s"] != null, "%s: the tanks see each other at some point" % start)
+		for key: String in ["a", "b"]:
+			var t: Dictionary = r[key]
+			assert_eq(int(t["shots_unseen"]), 0, "%s: a bot never fires at a tank it cannot see" % start)
+			if int(t["shots"]) > 0:
+				var mean := float(t["shot_dist_sum"]) / float(t["shots"])
+				assert_true(mean > 5.0 and mean < 125.0, "mean shot distance %.1f m" % mean)
+	var head := DuelBatch.run_one(_db, _opts({"start": "headon"}), 0)
+	assert_gt(float(head["first_sight_s"]), 0.5, "120 m apart at the start: out of sight for a while (ADR 0016)")
+	assert_lt(float(head["first_sight_s"]), 20.0, "but the bots search for each other and meet")
+	var line := DuelBatch.line(head)
+	for old_key in ["seat_of_a", "ttk_s", "hit_range_sum", "behaviour"]:
+		assert_true(line.contains(old_key), "old field %s is still there" % old_key)
+
+
 func test_timeout_is_a_draw_without_ttk() -> void:
 	var r := DuelBatch.run_one(_db, _opts({"max_s": 1}), 0)
 	assert_eq(r["end_reason"], "timeout")

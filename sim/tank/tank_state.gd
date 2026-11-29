@@ -63,11 +63,13 @@ func hull_obb() -> Obb:
 	return Obb.make(pos, heading, def.hull_length_m, def.hull_width_m)
 
 
-## Turret box (centred on the pivot, oriented by the turret yaw); null for casemate tanks.
+## Turret box (oriented by the turret yaw, centred on the pivot moved `turret_box_offset_m` along the turret axis);
+## null for casemate tanks.
 func turret_obb() -> Obb:
 	if not def.has_turret:
 		return null
-	return Obb.make(pivot(), turret_yaw, def.turret_length_m, def.turret_width_m)
+	return Obb.make(pivot() + SimMath.dir(turret_yaw) * def.turret_box_offset_m, turret_yaw, def.turret_length_m,
+		def.turret_width_m)
 
 
 func hash_into(ctx: HashCtx) -> void:

@@ -131,13 +131,13 @@ func test_bots_fight_and_someone_dies() -> void:
 # --- perception ------------------------------------------------------------------------------------------------
 
 func test_hidden_enemy_is_not_fired_at_and_its_movement_is_not_read() -> void:
-	# the enemy is seen at x = 70 (clear of the 60 m wall), then teleported behind the wall; two identical worlds
+	# the enemy is seen from (50, -20) (clear of the 60 m wall, within 100 m), then teleported behind the wall; two identical worlds
 	# differ only in where the hidden enemy is, so the bot's commands must be identical
 	var cmds: Array = []
 	for hidden_at in [Vector2(0, -50), Vector2(-20, -50)]:
 		var d := _duel(_wall_opts(60.0))
 		var m: Match = d[1]
-		SimTestUtil.place(m, 1, Vector2(70, -50), 180.0)
+		SimTestUtil.place(m, 1, Vector2(50, -20), 180.0)
 		var bot := DuelBot.new(d[0], m, 0, "hard")
 		for i in 40:
 			m.step({0: bot.command_for_tick(m)})
@@ -157,10 +157,73 @@ func test_hidden_enemy_is_not_fired_at_and_its_movement_is_not_read() -> void:
 			"the hidden enemy's position changed nothing (tick %d)" % i)
 
 
+## Holds a tank on its spot (the bot would drive off), keeping its heading and turret.
+func _pin(m: Match, id: int, pos: Vector2) -> void:
+	var t := m.state.tanks[id]
+	t.pos = pos
+	t.prev_pos = pos
+	t.speed = 0.0
+
+
+## Runs the bot for [param ticks] with both tanks pinned; returns `[fired, targeted, blocks]` (shots asked for, ticks it had a
+## target, the set of `fire_block` reasons seen).
+func _watch(d: Array, bot_pos: Vector2, enemy_pos: Vector2, ticks: int) -> Array:
+	var m: Match = d[1]
+	var bot: DuelBot = d[2]
+	var fired := 0
+	var targeted := 0
+	var blocks := {}
+	for i in ticks:
+		_pin(m, 0, bot_pos)
+		_pin(m, 1, enemy_pos)
+		var c := bot.command_for_tick(m)
+		if c.fire:
+			fired += 1
+		if bot.target_id == 1:
+			targeted += 1
+		blocks[bot.fire_block] = true
+		m.step({0: c})
+	return [fired, targeted, blocks]
+
+
+func _sight_duel(opts: Dictionary = {}) -> Array:
+	var d := _duel(opts)
+	var m: Match = d[1]
+	SimTestUtil.place(m, 0, Vector2(0, 60), 0.0)
+	SimTestUtil.place(m, 1, Vector2(0, -70), 180.0)
+	return [d[0], m, DuelBot.new(d[0], m, 0, "hard")]
+
+
+func test_enemy_beyond_vision_range_in_a_clear_line_is_never_fired_at() -> void:
+	var d := _sight_duel()
+	var r := _watch(d, Vector2(0, 60), Vector2(0, -70), 120)   # 130 m apart, vision_m 100, nothing in between
+	assert_eq(r[0], 0, "no shot at an enemy 130 m away")
+	assert_eq(r[1], 0, "it never saw it")
+	assert_false((r[2] as Dictionary).has(&"ok"), "fire_block never ok: %s" % str(r[2].keys()))
+	assert_true((r[2] as Dictionary).has(&"no_target"), "nothing to shoot at")
+	# in range (95 m): it engages
+	var r2 := _watch(d, Vector2(0, 60), Vector2(0, -35), 200)
+	assert_gt(r2[1], 0, "now it sees the enemy")
+	assert_gt(r2[0], 0, "and fires")
+
+
+func test_enemy_in_range_behind_a_house_is_never_fired_at() -> void:
+	var d := _sight_duel(_wall_opts(30.0))   # house across the middle (z = 0)
+	var r := _watch(d, Vector2(0, 60), Vector2(0, -30), 150)   # 90 m apart, in range but behind the house
+	assert_eq(r[0], 0, "no shot at an enemy behind a house")
+	assert_eq(r[1], 0, "not seen")
+	for reason: StringName in (r[2] as Dictionary):
+		assert_true(reason in [&"no_target", &"hidden"], "fire_block %s while it cannot see" % reason)
+	# it steps out from behind the house (still within 100 m): now it is seen and engaged
+	var r2 := _watch(d, Vector2(0, 60), Vector2(40, -30), 200)
+	assert_gt(r2[1], 0, "seen past the house's edge")
+	assert_gt(r2[0], 0, "and engaged")
+
+
 func test_a_kill_out_of_sight_is_not_known_until_the_wreck_is_seen() -> void:
 	var d := _duel(_wall_opts(60.0))
 	var m: Match = d[1]
-	SimTestUtil.place(m, 1, Vector2(70, -50), 180.0)
+	SimTestUtil.place(m, 1, Vector2(50, -20), 180.0)
 	var bot := DuelBot.new(d[0], m, 0, "hard")
 	for i in 40:
 		m.step({0: bot.command_for_tick(m)})
@@ -200,7 +263,7 @@ func test_reaction_delay_before_the_aim_follows_a_new_sighting() -> void:
 	for i in 30:
 		m.step({0: bot.command_for_tick(m)})
 	assert_eq(bot.target_id, -1, "nothing seen yet")
-	SimTestUtil.place(m, 1, Vector2(70, -50), 180.0)
+	SimTestUtil.place(m, 1, Vector2(50, -20), 180.0)
 	var seen_at := -1
 	for i in 80:
 		var c := bot.command_for_tick(m)
@@ -311,6 +374,129 @@ func test_search_heads_for_the_enemy_start_when_nothing_is_seen() -> void:
 		m.step({0: bot.command_for_tick(m)})
 	assert_eq(bot.last_behaviour, DuelBot.SEARCH)
 	assert_ne(m.state.tanks[0].pos, start, "it moves")
+
+
+func test_search_goes_toward_the_last_seen_spot_only_as_far_as_the_fighting_distance() -> void:
+	# seen at (50, -20), 94 m away, then the enemy slips behind the wall: the bot does not drive onto the spot but stops
+	# `engage_range_m * approach_stop_frac` (85 * 0.9 in the fixture profile) short of it
+	var d := _duel(_wall_opts(60.0))
+	var m: Match = d[1]
+	SimTestUtil.place(m, 0, Vector2(0, 60), 0.0)
+	SimTestUtil.place(m, 1, Vector2(50, -20), 180.0)
+	var bot := DuelBot.new(d[0], m, 0, "normal")
+	for i in 40:
+		_pin(m, 0, Vector2(0, 60))
+		m.step({0: bot.command_for_tick(m)})
+	assert_eq(bot.target_id, 1, "seen")
+	_pin(m, 1, Vector2(0, -30))   # behind the wall
+	for i in 60:
+		_pin(m, 0, Vector2(0, 60))
+		m.step({0: bot.command_for_tick(m)})
+	assert_eq(bot.last_behaviour, DuelBot.SEARCH)
+	var stand := bot.profile.engage_range_m * bot.profile.approach_stop_frac
+	assert_almost_eq(bot._driver._goal.distance_to(Vector2(50, -20)), stand, 4.0, "the goal is a fighting distance from the last sighting")
+	# already inside that distance and the enemy is gone: no pointless drive onto the spot, it looks elsewhere
+	var near := _duel(_wall_opts(30.0))
+	var m2: Match = near[1]
+	SimTestUtil.place(m2, 0, Vector2(0, 30), 0.0)
+	SimTestUtil.place(m2, 1, Vector2(30, -20), 180.0)
+	var bot2 := DuelBot.new(near[0], m2, 0, "normal")
+	for i in 40:
+		_pin(m2, 0, Vector2(0, 30))
+		m2.step({0: bot2.command_for_tick(m2)})
+	assert_eq(bot2.target_id, 1, "seen at 58 m")
+	_pin(m2, 1, Vector2(0, -30))
+	for i in 60:
+		_pin(m2, 0, Vector2(0, 30))
+		m2.step({0: bot2.command_for_tick(m2)})
+	assert_true(bot2._pursued, "within the fighting distance of the last sighting: considered pursued")
+
+
+# --- flanking (P4) ---------------------------------------------------------------------------------------------
+
+## The bot is `t_med` with a 40 mm front; the enemy `t_heavy` has a 100 mm front and [param side_mm] side / rear plates; the
+## shared gun only part-penetrates 100 mm at 50 m (pen 75 mm: r = 0.75, a partial hit) but defeats 50 mm and 40 mm. So the
+## bot cannot penetrate the plate it faces while the enemy penetrates it.
+func _flank_opts(side_mm: int = 50, my_front_mm: int = 40) -> Dictionary:
+	return {
+		"gun_mut": func(g: Dictionary) -> void:
+			g["ammo"]["ap"]["pen_mm"] = {"0": 80, "100": 70, "200": 60},
+		"tank_mut": func(id: String, t: Dictionary) -> void:
+			if id == "t_heavy":
+				t["armour"]["hull"]["front"] = {"mm": 100, "slope_deg": 0}
+				t["armour"]["hull"]["side"] = {"mm": side_mm, "slope_deg": 0}
+				t["armour"]["hull"]["rear"] = {"mm": side_mm, "slope_deg": 0}
+			elif id == "t_med":
+				t["armour"]["hull"]["front"] = {"mm": my_front_mm, "slope_deg": 0},
+	}
+
+
+const _FLANK_SEATS: Array = [[0, "t_med"], [1, "t_heavy"]]
+
+
+## The behaviours a "normal" bot at (0, 10) shows over 90 ticks against an enemy 50 m ahead whose heading is
+## [param enemy_heading_deg] (180 = its front plate toward the bot, 90 = its side).
+func _behaviours_vs(opts: Dictionary, enemy_heading_deg: float) -> Dictionary:
+	var d := _duel(opts, _FLANK_SEATS)
+	var m: Match = d[1]
+	SimTestUtil.place(m, 0, Vector2(0, 10), 0.0)
+	SimTestUtil.place(m, 1, Vector2(0, -40), enemy_heading_deg)
+	var bot := DuelBot.new(d[0], m, 0, "normal")
+	var seen := {}
+	for i in 90:
+		_pin(m, 1, Vector2(0, -40))
+		m.step({0: bot.command_for_tick(m)})
+		seen[bot.last_behaviour] = true
+	return seen
+
+
+func test_flanks_when_the_front_is_only_a_partial_hit_and_the_side_penetrates() -> void:
+	var seen := _behaviours_vs(_flank_opts(), 180.0)
+	assert_true(seen.has(DuelBot.FLANK), "a partial hit on the front plate and a penetration from the side: flank (%s)" % str(seen.keys()))
+
+
+func test_engages_when_it_penetrates_the_facing_plate() -> void:
+	var seen := _behaviours_vs(_flank_opts(), 90.0)   # the enemy shows its 50 mm side
+	assert_false(seen.has(DuelBot.FLANK), "it can penetrate what it sees: no flank (%s)" % str(seen.keys()))
+	assert_true(seen.has(DuelBot.ENGAGE))
+
+
+func test_does_not_flank_when_it_is_not_losing_the_exchange() -> void:
+	# the same partial hit on the front, but its own front is as thick as the enemy's: the enemy only part-penetrates it too
+	var seen := _behaviours_vs(_flank_opts(50, 100), 180.0)
+	assert_false(seen.has(DuelBot.FLANK), "an even exchange is not worth leaving position for (%s)" % str(seen.keys()))
+
+
+func test_does_not_flank_when_no_flank_position_is_clearly_better() -> void:
+	# side and rear are as thick as the front: partial everywhere, nothing to gain by going round
+	var seen := _behaviours_vs(_flank_opts(100), 180.0)
+	assert_false(seen.has(DuelBot.FLANK), "a flank would hit the same 100 mm (%s)" % str(seen.keys()))
+
+
+func test_easy_never_flanks() -> void:
+	var d := _duel(_flank_opts(), _FLANK_SEATS)
+	var m: Match = d[1]
+	SimTestUtil.place(m, 0, Vector2(0, 10), 0.0)
+	SimTestUtil.place(m, 1, Vector2(0, -40), 180.0)
+	var bot := DuelBot.new(d[0], m, 0, "easy")
+	for i in 90:
+		_pin(m, 1, Vector2(0, -40))
+		m.step({0: bot.command_for_tick(m)})
+		assert_ne(bot.last_behaviour, DuelBot.FLANK, "flank_trigger_frac 0 = never (tick %d)" % i)
+
+
+func test_flank_goes_round_the_enemy_not_straight_past_it() -> void:
+	var d := _duel(_flank_opts(), _FLANK_SEATS)
+	var m: Match = d[1]
+	SimTestUtil.place(m, 0, Vector2(0, 10), 0.0)
+	SimTestUtil.place(m, 1, Vector2(0, -40), 180.0)
+	var bot := DuelBot.new(d[0], m, 0, "normal")
+	var closest := INF
+	for i in 400:
+		_pin(m, 1, Vector2(0, -40))
+		m.step({0: bot.command_for_tick(m)})
+		closest = minf(closest, m.state.tanks[0].pos.distance_to(Vector2(0, -40)))
+	assert_gt(closest, 30.0, "it kept a fighting distance on the way round (closest %.1f m)" % closest)
 
 
 # --- angling ---------------------------------------------------------------------------------------------------

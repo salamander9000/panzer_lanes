@@ -462,3 +462,68 @@ func test_same_seed_gives_the_same_log_and_hash_and_another_seed_differs() -> vo
 	assert_eq(a.state_hash(), b.state_hash())
 	assert_ne(_log(a), _log(c))
 	assert_ne(a.state_hash(), c.state_hash())
+
+
+# --- turret box offset (B018, `shape.turret.box_offset_m`) -------------------------------------------------------
+
+func _offset_opts(offset: float) -> Dictionary:
+	return {"tank_mut": func(_id: String, t: Dictionary) -> void:
+		if (t["shape"] as Dictionary).has("turret"):
+			t["shape"]["turret"]["box_offset_m"] = offset}
+
+
+func test_turret_box_centre_follows_box_offset_along_the_turret_axis() -> void:
+	var plain := _scene()
+	var t0 := plain.state.tanks[1]   # at the origin facing south (+z): pivot at (0, 0.5)
+	assert_eq(t0.def.turret_box_offset_m, 0.0, "default: the box is centred on the pivot")
+	assert_almost_eq(t0.turret_obb().center, t0.pivot(), Vector2(1e-5, 1e-5))
+	var m := _scene(_offset_opts(1.0))
+	var t := m.state.tanks[1]
+	assert_almost_eq(t.turret_obb().center, Vector2(0, 1.5), Vector2(1e-5, 1e-5), "1 m ahead of the pivot along the turret axis")
+	t.turret_yaw = deg_to_rad(90.0)   # turret turned east: the offset turns with it, the pivot stays
+	assert_almost_eq(t.turret_obb().center, t.pivot() + Vector2(1.0, 0.0), Vector2(1e-5, 1e-5))
+	var behind := _scene(_offset_opts(-1.0)).state.tanks[1]
+	assert_almost_eq(behind.turret_obb().center, Vector2(0, -0.5), Vector2(1e-5, 1e-5), "negative: behind the pivot")
+
+
+func test_bound_radius_covers_an_offset_turret() -> void:
+	var def := _scene(_offset_opts(5.0)).defs[1]
+	assert_almost_eq(def.bound_radius_m, 0.5 + 5.0 + 0.5 * Vector2(2.0, 2.0).length(), 1e-5)
+	assert_almost_eq(_scene().defs[1].bound_radius_m, 0.5 * Vector2(6.0, 3.0).length(), 1e-5, "no offset: the hull decides")
+
+
+func test_shell_hits_the_turret_only_where_the_offset_box_is() -> void:
+	# an eastbound shell 1.8 m high at z = 2.2: the turret box spans z -0.5 .. 1.5 (centred on the pivot, z 0.5) and
+	# 0.5 .. 2.5 with a 1 m offset toward the front; the hull (z -3 .. 3) is below the shell either way
+	var plain := _scene()
+	_manual_shell(plain, Vector2(-30, 2.2), 1.8, 90.0)
+	var events := _run(plain)
+	assert_eq(_hits(events).size(), 0, "without the offset the shell passes over the hull beside the turret")
+	assert_eq(plain.state.tanks[1].hp, plain.state.tanks[1].max_hp)
+	var m := _scene(_offset_opts(1.0))
+	_manual_shell(m, Vector2(-30, 2.2), 1.8, 90.0)
+	var hits := _hits(_run(m))
+	assert_eq(hits.size(), 1, "with the offset the box is there")
+	assert_eq(hits[0].data["part"], "turret")
+	assert_eq(hits[0].data["face"], "side")
+	# and the same shell at z = -0.3 hits the plain turret but misses the offset one
+	var plain2 := _scene()
+	_manual_shell(plain2, Vector2(-30, -0.3), 1.8, 90.0)
+	assert_eq(_hits(_run(plain2)).size(), 1)
+	var m2 := _scene(_offset_opts(1.0))
+	_manual_shell(m2, Vector2(-30, -0.3), 1.8, 90.0)
+	assert_eq(_hits(_run(m2)).size(), 0, "z = -0.3 is behind the moved box (0.5 .. 2.5)")
+
+
+func test_armour_query_uses_the_offset_turret_box() -> void:
+	var m := _scene(_offset_opts(1.0), Vector2(0, 40))
+	var shooter := m.state.tanks[0]
+	var target := m.state.tanks[1]
+	var e := Armour.expected_vs_tank(shooter.def.gun, shooter.pivot(), target, m.rules.armour, "ap", Vector2.INF, true)
+	assert_true(e["hit"])
+	assert_eq(e["part"], "turret")
+	# the line runs to the pivot and enters the moved box through its front face 1.5 m beyond the pivot's front-face entry
+	var plain := _scene({}, Vector2(0, 40))
+	var e0 := Armour.expected_vs_tank(plain.state.tanks[0].def.gun, plain.state.tanks[0].pivot(), plain.state.tanks[1],
+		plain.rules.armour, "ap", Vector2.INF, true)
+	assert_almost_eq(float(e0["distance"]) - float(e["distance"]), 1.0, 1e-4, "entry 1 m nearer the shooter")

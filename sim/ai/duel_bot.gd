@@ -1,7 +1,7 @@
 class_name DuelBot
 extends RefCounted
 ## Deterministic bot for one tank in a duel (design/specs/ai_and_balance.md "Duel brain"). It sees what a player
-## sees (its own tank; an enemy only in line of sight, acting on the sighting from `reaction_ticks` ago), and sends the
+## sees (its own tank; an enemy only in sight ([Vision]: range and line of sight), acting on the sighting from `reaction_ticks` ago), and sends the
 ## same [TankCommand] a player would. Utility-scored behaviours every `think_interval_ticks`: engage (face the threat,
 ## angle the hull by the armour model, lead the shot, fire only when loaded, aimed and not pointless), flank, take
 ## cover behind a low wall, retreat, search. All numbers come from `data/ai/difficulty.json`.
@@ -66,6 +66,9 @@ var _next_angle: int = 0
 var _cover_commit_until: int = 0
 var _aim_half_w: float = 1.0
 var _best_frac: float = 1.0
+var _best_result: String = "pen"
+## A flank position would give a clearly better expected hit than the current spot (see `_update_aim_choice`).
+var _flank_better: bool = false
 var _aim_err: float = 0.0
 var _aim_err_until: int = 0
 var _ready_wait: int = 0
@@ -168,7 +171,7 @@ func _observe(m: Match, me: TankState, tick: int) -> void:
 		var s := BotTrack.Sighting.new()
 		s.tick = tick
 		# a wreck (or a tank back in the fight) is only news while it is in sight: the bot cannot know otherwise
-		var in_sight := _can_see(me, e, m.state.wrecks)
+		var in_sight := Vision.can_see(m.state, seat_id, e.id)
 		if in_sight:
 			tr.alive = e.alive
 		if e.alive and in_sight:
@@ -178,26 +181,6 @@ func _observe(m: Match, me: TankState, tick: int) -> void:
 			s.turret_yaw = e.turret_yaw
 			s.hp_frac = float(e.hp) / float(e.max_hp)
 		tr.record(s)
-
-
-## Line of sight from the turret pivot to the enemy's pivot, hull centre or a hull corner: no high obstacle or wreck
-## in between (a dead enemy's own wreck does not hide it). Low obstacles do not block it.
-func _can_see(me: TankState, e: TankState, all_wrecks: Array[WreckState]) -> bool:
-	var wrecks := all_wrecks
-	if not e.alive:
-		wrecks = []
-		for w in all_wrecks:
-			if w.tank_id != e.id:
-				wrecks.append(w)
-	var from := me.pivot()
-	if not BotLos.segment_blocked(from, e.pivot(), _high, wrecks):
-		return true
-	if not BotLos.segment_blocked(from, e.pos, _high, wrecks):
-		return true
-	for c in e.hull_obb().corners():
-		if not BotLos.segment_blocked(from, c, _high, wrecks):
-			return true
-	return false
 
 
 # --- the brain -------------------------------------------------------------------------------------------------
@@ -242,7 +225,7 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	var s_engage := 1.0
 	var s_flank := 0.0
 	var s_cover := 0.0
-	if p.flank_trigger_frac > 0.0:
+	if p.flank_trigger_frac > 0.0 and _best_result != "pen" and _flank_better:
 		var trigger := p.flank_trigger_frac * (p.flank_release_mult if cur == FLANK else 1.0)
 		if _best_frac < trigger:
 			s_flank = p.flank_score
@@ -280,7 +263,15 @@ func _search_think(me: TankState) -> void:
 	angle_offset = 0.0
 	var goal := Vector2.ZERO
 	if _target != null and _target.last_seen != null and not _pursued:
+		# toward where the enemy was last seen, but only as close as the fighting distance (ADR 0016: fights at
+		# 40-70 m, not at point blank round a house); already that close and it is gone: look elsewhere
 		goal = _target.ghost.pos
+		var off := me.pos - goal
+		var stand := profile.engage_range_m * profile.approach_stop_frac
+		if off.length() > stand:
+			goal += off.normalized() * stand
+		else:
+			goal = me.pos
 		if me.pos.distance_to(goal) <= profile.search_reach_m:
 			_pursued = true
 	if _target == null or _pursued or _target.last_seen == null:
@@ -303,9 +294,9 @@ func _retreat_goal(m: Match, me: TankState) -> void:
 		_driver.set_goal(me, me.pos + (me.pos - _est).normalized() * p.retreat_step_m)
 
 
-## A point at the enemy's side or rear (`flank_angle_deg` off its heading, `flank_radius_m` away): the free one of the
-## two sides that is closer to the bot.
-func _flank_point(me: TankState, enemy: TankState) -> Vector2:
+## The side or rear position the flank aims for (`flank_angle_deg` off the enemy's heading, `flank_radius_m` away): the
+## free one of the two sides that is closer to the bot.
+func _flank_goal(me: TankState, enemy: TankState) -> Vector2:
 	var p := profile
 	var a := enemy.pos + SimMath.dir(enemy.heading + p.flank_angle_rad) * p.flank_radius_m
 	var b := enemy.pos + SimMath.dir(enemy.heading - p.flank_angle_rad) * p.flank_radius_m
@@ -316,6 +307,19 @@ func _flank_point(me: TankState, enemy: TankState) -> Vector2:
 	if b_free and not a_free:
 		return b
 	return a if me.pos.distance_squared_to(a) <= me.pos.distance_squared_to(b) else b
+
+
+## Where to drive while flanking: a point on the `flank_radius_m` circle around the enemy, `flank_step_deg` further round
+## from the bot's present bearing toward [method _flank_goal], so the bot goes round the enemy instead of straight past
+## it (the fight stays at about the circle's radius, ADR 0016).
+func _flank_point(me: TankState, enemy: TankState) -> Vector2:
+	var p := profile
+	var goal := _flank_goal(me, enemy)
+	var now := SimMath.wrap_angle(SimMath.heading_of(me.pos - enemy.pos) - enemy.heading)
+	var want := SimMath.wrap_angle(SimMath.heading_of(goal - enemy.pos) - enemy.heading)
+	var step := clampf(SimMath.angle_diff(now, want), -p.flank_step_rad, p.flank_step_rad)
+	var wp := enemy.pos + SimMath.dir(enemy.heading + now + step) * p.flank_radius_m
+	return wp if _nav.point_free(wp) else goal
 
 
 ## Looks for a spot just behind a low obstacle on the side away from [param enemy_pos] (the hull within the sim's
@@ -393,12 +397,24 @@ func _evaluate(shooter_pos: Vector2, target: TankState, rules: SimRules, gun: Gu
 	return {"dmg": float(e["damage"]), "result": e["result"], "part": e["part"]}
 
 
-## Records the best damage fraction available on the believed enemy (flank trigger). The aim point is always the
-## enemy's hull centre: the sim picks the part from the shell's height, not from where the aim point lies on the tank.
+## Records what a shot from here would do to the believed enemy (damage fraction and result) and whether flanking is
+## worth it (P4): the result from here is not a penetration, the enemy's gun does at least `flank_deficit_frac` more
+## (of a full hit) to my hull than mine does to his, and from the flank position my shot would penetrate or do
+## `flank_gain_frac` more than now. A flank costs time and shows my side, so it is only for the tank that is losing the
+## exchange. The aim point is always the enemy's hull centre: the sim picks the part from the shell's height, not from
+## where the aim point lies on the tank.
 func _update_aim_choice(m: Match, me: TankState, ghost: TankState) -> void:
+	var p := profile
 	var gun := me.def.gun
-	var dmg := float(_evaluate(me.pivot(), ghost, m.rules, gun, _low)["dmg"])
-	_best_frac = dmg / gun.base_damage()
+	var ev := _evaluate(me.pivot(), ghost, m.rules, gun, _low)
+	_best_frac = float(ev["dmg"]) / gun.base_damage()
+	_best_result = str(ev["result"])
+	_flank_better = false
+	if p.flank_trigger_frac > 0.0 and _best_result != "pen":
+		var theirs := damage_at_offset(me, ghost, _est, angle_offset, m.rules) / ghost.def.gun.base_damage()
+		if theirs - _best_frac >= p.flank_deficit_frac:
+			var ef := _evaluate(_flank_goal(me, ghost), ghost, m.rules, gun, _low)
+			_flank_better = ef["result"] == "pen" or float(ef["dmg"]) / gun.base_damage() - _best_frac >= p.flank_gain_frac
 	_aim_half_w = ghost.def.hull_width_m * 0.5
 
 

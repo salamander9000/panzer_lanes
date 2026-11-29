@@ -43,6 +43,12 @@ var flank_score: float = 0.0
 var flank_radius_m: float = 0.0
 var flank_angle_rad: float = 0.0
 var flank_release_mult: float = 0.0
+## How far round the enemy (rad) the next flank waypoint lies from the bot's present bearing.
+var flank_step_rad: float = 0.0
+## Expected damage fraction a flank position must add to the current one (when it is not a penetration there).
+var flank_gain_frac: float = 0.0
+## How much more (fraction of a full hit) the enemy gun must do to my hull than mine does to his before a flank is worth it.
+var flank_deficit_frac: float = 0.0
 var cover_reload_score: float = 0.0
 var cover_hp_score: float = 0.0
 var cover_search_m: float = 0.0
@@ -138,6 +144,9 @@ static func from_dict(d: Dictionary, level_name: String, tick_hz: int) -> BotPro
 	p.flank_radius_m = p._num(b, "flank_radius_m", "brain")
 	p.flank_angle_rad = deg_to_rad(p._num(b, "flank_angle_deg", "brain"))
 	p.flank_release_mult = p._num(b, "flank_release_mult", "brain")
+	p.flank_gain_frac = p._num(b, "flank_gain_frac", "brain")
+	p.flank_deficit_frac = p._num(b, "flank_deficit_frac", "brain")
+	p.flank_step_rad = deg_to_rad(p._num(b, "flank_step_deg", "brain"))
 	p.cover_reload_score = p._num(b, "cover_reload_score", "brain")
 	p.cover_hp_score = p._num(b, "cover_hp_score", "brain")
 	p.cover_search_m = p._num(b, "cover_search_m", "brain")

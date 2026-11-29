@@ -223,3 +223,16 @@ m.state_hash() -> int
 - **Performance**: a 60 s (1800-tick) two-tank duel steps headless in ~0.22 s, ~8000 ticks/s.
 - `SimRules` / `ArmourRules` are typed copies of `rules/sim.json` / `rules/armour.json` with no numeric defaults.
   Solver constants (`Collision.ITERATIONS = 4`, push skin 0.1 mm, tie epsilons) are named consts, not data.
+
+### Sight (ADR 0016)
+
+- `Vision` (`sim/world/vision.gd`, pure static queries on a `MatchState`, no state of its own) is the one sight rule:
+  `can_see(state, viewer_id, target_id)`, `visible_enemies(state, viewer_id)`, `team_visible_enemies(state, team)` (sorted
+  ids, the team's shared view that the duel view draws), `team_sees_point(state, team, point)` (a shell), `high_polys`,
+  `segment_blocked`. Rule and tests: [tank_combat as built](tank_combat.md#fair-view-adr-0016-sim-half). Range =
+  `TankDef.vision_m` (tank data, else `SimRules.vision_default_m`).
+- **Bots and the view use only this**: `DuelBot` perceives an enemy only through `Vision.can_see` (the old private LOS
+  helper is gone; `BotLos.segment_blocked` delegates to `Vision.segment_blocked`), the batch tool counts a shot as "unseen"
+  by it. The view must not keep its own copy of the rule.
+- The bot API is unchanged. A bot does not receive hit events (only the state), so the "hit from an unseen shooter shows
+  its direction" fairness hint of the ADR is a view feature (HUD indicator from the `shell_hit` event), not bot input.

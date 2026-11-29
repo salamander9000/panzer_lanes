@@ -55,7 +55,9 @@ func first_block(a: Vector2, b: Vector2) -> int:
 
 
 ## The point to drive to now to reach [param to] from [param from]: `to` itself when the straight line is clear, else
-## a corner of the first blocking obstacle's margin (the cheapest one whose approach is clear).
+## a corner of the first blocking obstacle's margin: the cheapest one whose approach is clear, preferring a corner from
+## which the way on to `to` is clear too (else the bot reaches the near corner, finds the obstacle still in the way and
+## circles there forever).
 func detour(from: Vector2, to: Vector2) -> Vector2:
 	to = clamp_to_bounds(to)
 	var bi := first_block(from, to)
@@ -63,18 +65,20 @@ func detour(from: Vector2, to: Vector2) -> Vector2:
 		return to
 	var best := to
 	var best_cost := INF
-	var best_clear := false
+	var best_rank := -1   # 2: both legs clear, 1: the approach is clear, 0: neither
 	for c in _corner[bi].points:
 		if c.x < bounds_min.x or c.x > bounds_max.x or c.y < bounds_min.y or c.y > bounds_max.y:
 			continue
 		var cost := from.distance_to(c) + c.distance_to(to)
 		if c.distance_squared_to(_last_corner) < 1.0:
 			cost *= 0.85
-		var clear := first_block(from, c) < 0
-		if (clear and not best_clear) or (clear == best_clear and cost < best_cost):
+		var rank := 0
+		if first_block(from, c) < 0:
+			rank = 2 if first_block(c, to) < 0 else 1
+		if rank > best_rank or (rank == best_rank and cost < best_cost):
 			best = c
 			best_cost = cost
-			best_clear = clear
+			best_rank = rank
 	if best_cost < INF:
 		_last_corner = best
 	return best

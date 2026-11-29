@@ -34,8 +34,16 @@ func _script(m: Match, tick: int) -> Dictionary:
 	return {0: c0, 1: c1}
 
 
+## The headon starts are 120 m apart, beyond the guns' `max_range_m` (110, ADR 0016): move both tanks 40 m onto the
+## corridor (80 m apart) so that scripted shots can hit.
+func _close_in(m: Match) -> void:
+	SimTestUtil.place(m, 0, Vector2(0, 40), 0.0)
+	SimTestUtil.place(m, 1, Vector2(0, -40), 180.0)
+
+
 func _run_script(seed: int, ticks: int = 1800) -> Match:
 	var m := Match.new(_db, _setup(), seed)
+	_close_in(m)
 	for i in ticks:
 		m.step(_script(m, i))
 	return m
@@ -231,8 +239,9 @@ func test_every_real_tank_spawns_and_fires_one_shell() -> void:
 
 
 func test_real_tanks_hit_each_other_head_on() -> void:
-	# Pz IV vs M4 at 120 m, both standing, each aiming at the other: at least one real pen / partial / chip hit
+	# Pz IV vs M4 at 80 m, both standing, each aiming at the other: at least one real pen / partial / chip hit
 	var m := Match.new(_db, _setup(), 7)
+	_close_in(m)
 	var hits := 0
 	for i in 600:
 		var ev := m.step({

@@ -29,6 +29,9 @@ var turret_height_m: float = 0.0
 var turret_ring_height_m: float = 0.0
 ## Pivot ahead (+) of the hull centre along the hull axis (0 for casemates).
 var pivot_offset_m: float = 0.0
+## The turret box's centre lies this far ahead (+) / behind (-) of the pivot along the turret axis (`shape.turret.box_offset_m`,
+## default 0 = box centred on the pivot; for a turret whose bulk sits behind or in front of its ring, e.g. a bustle).
+var turret_box_offset_m: float = 0.0
 var casemate: bool = false
 var gun_arc_rad: float = 0.0
 var traverse_rad_s: float = 1.0
@@ -77,8 +80,9 @@ static func from_dicts(tank_id: String, t: Dictionary, g: GunDef, rules: SimRule
 		d.turret_height_m = float(ts["height_m"])
 		d.turret_ring_height_m = float(ts["ring_height_m"])
 		d.pivot_offset_m = float(ts["pivot_offset_m"])
-		d.bound_radius_m = maxf(d.bound_radius_m,
-			absf(d.pivot_offset_m) + 0.5 * Vector2(d.turret_length_m, d.turret_width_m).length())
+		d.turret_box_offset_m = float(ts.get("box_offset_m", 0.0))
+		d.bound_radius_m = maxf(d.bound_radius_m, absf(d.pivot_offset_m) + absf(d.turret_box_offset_m)
+			+ 0.5 * Vector2(d.turret_length_m, d.turret_width_m).length())
 	d.barrel_length_m = float(t["shape"]["muzzle"]["barrel_length_m"])
 	d.muzzle_height_m = float(t["shape"]["muzzle"]["height_m"])
 	d.gun = g

@@ -198,8 +198,8 @@ API, events and tick order: [architecture as built](architecture.md#sim-core-roa
   hull height the hull (casemates: everything up to the hull / superstructure height); above it, up to the turret top
   (`ring_height_m + turret height_m`), the turret when the flight line crosses the turret box; otherwise the shell passes
   *over* the tank (stored in `ShellState.over_ids`, the tank is not tested again) and flies on to whatever is behind. The turret box
-  is looked for on the line from the segment start for one segment plus one hull diagonal (clamped to the gun's max
-  range) as soon as a segment touches the hull box (or the turret box itself), so the result never depends on the tick
+  is looked for on the line from the segment start for one segment plus one hull diagonal (or two bound radii when
+  the turret sticks out further, `shape.turret.box_offset_m`; clamped to the gun's max range) as soon as a segment touches the hull box (or the turret box itself), so the result never depends on the tick
   phase; hit order uses the hull entry, the hit distance the entry point of the part hit. A shell expires at exactly
   `max_range_m`, when leaving the bounds, on a high obstacle or wreck, and on every tank hit (ricochets too; the view
   draws the bounce from the event). Shells ignore their owner's tank and the owner's wreck.
@@ -218,7 +218,23 @@ API, events and tick order: [architecture as built](architecture.md#sim-core-roa
 - **Damage**: ricochet when `theta > ricochet_deg` (strict) and `pen < overmatch_ratio * mm` (nominal mm); else
   `r = pen / eff` per the table. HP is an int; damage = `roundi(gun damage * ammo damage_mult * result mult)`
   (chip of 100 = 5).
-- **Map `data/maps/duel_arena.json`** (greybox, estimated): 250 x 250 m, 5 high houses, 1 high poly barn, 2 long
-  low hedges, 4 short low walls, open middle. `headon`: 120 m apart; `flank`: 85 m, team 1 side-on to team 0's path;
-  the line between the starts is clear (test). David judges the layout when he plays.
+- **Map `data/maps/duel_arena.json`** (greybox, estimated): 250 x 250 m, point-symmetric about the origin (ADR 0016:
+  every obstacle has a twin at `(-x, -z)`; 10 high houses / barns, 5 low hedges and 6 low walls incl. mirrors, open
+  middle). `headon`: 120 m apart (beyond sight: the bots search each other out), mirror starts; `flank`: ~89 m, team 1
+  side-on to team 0's path (deliberately not symmetric); the line between the headon starts is clear (tests
+  `test_duel_arena.gd`, `test_match.gd`). David judges the layout when he plays.
 - Sanity run (both tanks standing, aiming, firing): headon Pz IV dies at tick 542 (11 pens), flank M4 at tick 693.
+
+### Fair view (ADR 0016, sim half)
+
+- **Sight rule** (`sim/world/vision.gd`, `Vision`): a living tank sees a target tank when the hull centres are at most the
+  viewer's `vision_m` apart (`<=`: exactly at the range is seen; tank data `vision_m`, else `rules/sim.json
+  vision.default_m` = 100) and a line from the viewer's turret pivot to the target's pivot, hull centre or any hull corner
+  crosses no `high` obstacle and no wreck (the target's own wreck and the viewer's do not count; `low` obstacles never
+  block). Dead viewers see nothing. `team_visible_enemies` is the sorted union over a team, `team_sees_point` the same
+  rule for a point (a shell). Tests: `tests/sim/test_vision.gd`. Bots and the view use only this.
+- **Ranges**: `max_range_m` 200 -> 110 for `kwk40_l48`, `kwk36_l56`, `m3_75` (`estimated`; pen tables unchanged, the
+  200 m row is unused). A shell therefore never outlives the sight range by more than 10 m.
+- **Turret box offset (B018)**: optional `shape.turret.box_offset_m` (default 0): the turret box centre sits that far ahead
+  (+) / behind (-) the pivot along the turret axis (`TankState.turret_obb`, used by the shell hit test, the armour queries
+  and `TankDef.bound_radius_m`). No tank sets it yet (pz4h / pz4g belong to another task). Tests in `test_hull_target.gd`.

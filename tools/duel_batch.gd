@@ -14,7 +14,9 @@ extends RefCounted
 ## front hits only, ADR 0015), `unsnapped` (its shots with no enemy within `shells.aim_snap_m` of the aim point while the enemy lived, so they got the
 ## default aim height, e.g. a lead point too far ahead of a fast crosser), `over` (its shells that passed over a tank without hitting it, counted per tank and
 ## shell; from the `over` field of the shell events), `hit_range_sum` (metres the shells of its hits had flown, summed),
-## `damage_dealt`, `low_cover` (its shells stopped by low cover), `kills`; plus its own `hp_left`, `stuck` events with
+## `damage_dealt`, `low_cover` (its shells stopped by low cover), `kills`; ADR 0016 sight metrics: `shot_dist_sum` (metres
+## to the enemy at the moment of each of its shots, summed) and `shots_unseen` (its shots while it could not see the enemy
+## by [Vision], must be 0 for bots); top level `first_sight_s` (first moment either tank sees the other, null if never); plus its own `hp_left`, `stuck` events with
 ## `stuck_at` (`[[x, z], ...]`, one decimal) and `behaviour` shares (of the ticks the bot was alive).
 
 const MAP_ID := "duel_arena"
@@ -60,14 +62,20 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 	var acc: Array[Dictionary] = [_new_acc(), _new_acc()]   # by seat
 	var ended_tick := -1
 	var dead: Array[bool] = [false, false]
+	var first_sight_tick := -1
 	while m.state.tick < max_ticks:
 		var cmds := {}
 		for seat in 2:
 			cmds[seat] = bots[seat].command_for_tick(m)
 		var tick := m.state.tick
+		# sight and distance as the shooters see them when they decide (before the step moves anybody)
+		var sees: Array[bool] = [Vision.can_see(m.state, 0, 1), Vision.can_see(m.state, 1, 0)]
+		var gap := m.state.tanks[0].pos.distance_to(m.state.tanks[1].pos)
+		if first_sight_tick < 0 and (sees[0] or sees[1]):
+			first_sight_tick = tick
 		var events := m.step(cmds)
 		for e in events:
-			_tally(e, acc, dead)
+			_tally(e, acc, dead, sees, gap)
 		if dead[0] or dead[1]:
 			ended_tick = tick + 1
 			break
@@ -83,6 +91,7 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		"level_a": levels[0], "level_b": levels[1], "seat_of_a": seat_of[0], "winner": winner,
 		"end_reason": end_reason,
 		"ttk_s": _r3(float(ended_tick) / float(tick_hz)) if end_reason != "timeout" else null,
+		"first_sight_s": _r3(float(first_sight_tick) / float(tick_hz)) if first_sight_tick >= 0 else null,
 	}
 	for who in 2:
 		var seat := seat_of[who]
@@ -105,6 +114,7 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		a["front_impact_deg_sum"] = _r3(float(a["front_impact_deg_sum"]))
 		a["hull_front_impact_deg_sum"] = _r3(float(a["hull_front_impact_deg_sum"]))
 		a["hit_range_sum"] = _r3(float(a["hit_range_sum"]))
+		a["shot_dist_sum"] = _r3(float(a["shot_dist_sum"]))
 		out["a" if who == 0 else "b"] = a
 	return out
 
@@ -132,7 +142,13 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 	var seat0_decided := 0
 	var by_start := {}   # start -> {a, b, draw, n}
 	var ttks: Array[float] = []
+	var sights: Array[float] = []
+	var never_seen := 0
 	for r in runs:
+		if r.get("first_sight_s") != null:
+			sights.append(float(r["first_sight_s"]))
+		else:
+			never_seen += 1
 		var st: Dictionary = by_start.get(r["start"], {"a": 0, "b": 0, "draw": 0, "n": 0})
 		st["n"] = int(st["n"]) + 1
 		st[r["winner"]] = int(st[r["winner"]]) + 1
@@ -156,6 +172,12 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		ttks.sort()
 		out.append("TTK s (%d kills): median %.1f  p25 %.1f  p75 %.1f" % [
 			ttks.size(), percentile(ttks, 0.5), percentile(ttks, 0.25), percentile(ttks, 0.75)])
+	if not sights.is_empty():
+		sights.sort()
+		out.append("first sight s: median %.1f  p25 %.1f  p75 %.1f%s" % [percentile(sights, 0.5), percentile(sights, 0.25),
+			percentile(sights, 0.75), ("  (never in %d runs)" % never_seen) if never_seen > 0 else ""])
+	elif never_seen > 0:
+		out.append("first sight: never")
 	if seat0_decided > 0:
 		out.append("seat 0 wins: %d / %d decided (%.1f %%)" % [
 			seat0_wins, seat0_decided, 100.0 * seat0_wins / seat0_decided])
@@ -176,6 +198,8 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		var over := 0
 		var unsnapped := 0
 		var range_sum := 0.0
+		var shot_dist_sum := 0.0
+		var unseen := 0
 		var beh := {}
 		for r in runs:
 			var t: Dictionary = r[key]
@@ -192,6 +216,8 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 			over += int(t["over"])
 			unsnapped += int(t["unsnapped"])
 			range_sum += float(t["hit_range_sum"])
+			shot_dist_sum += float(t.get("shot_dist_sum", 0.0))
+			unseen += int(t.get("shots_unseen", 0))
 			for k: String in t["results"]:
 				res[k] = int(res.get(k, 0)) + int(t["results"][k])
 			for k: String in t["hits_by"]:
@@ -227,7 +253,9 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 			("%.1f deg" % (hsum / hcnt)) if hcnt > 0 else "-", hcnt])
 		out.append("  shells passed over a tank: %d (%.1f %% of shots); unsnapped shots (no enemy near the aim point): %d (%.1f %%)" % [
 			over, 100.0 * over / maxi(shots, 1), unsnapped, 100.0 * unsnapped / maxi(shots, 1)])
-		out.append("  mean hit range: %s" % (("%.1f m" % (range_sum / hits)) if hits > 0 else "-"))
+		out.append("  mean hit range: %s; mean distance of shots: %s; shots while the target was unseen: %d" % [
+			("%.1f m" % (range_sum / hits)) if hits > 0 else "-",
+			("%.1f m" % (shot_dist_sum / shots)) if shots > 0 else "-", unseen])
 		var bs: Array[String] = []
 		for b: StringName in BEHAVIOURS:
 			bs.append("%s %.0f %%" % [b, 100.0 * float(beh.get(String(b), 0.0)) / n])
@@ -273,16 +301,21 @@ static func _new_acc() -> Dictionary:
 		"results": {"pen": 0, "partial": 0, "chip": 0, "ricochet": 0}, "hits_by": {},
 		"front_impact_deg_sum": 0.0, "front_hits": 0, "hit_range_sum": 0.0,
 		"hull_front_impact_deg_sum": 0.0, "hull_front_hits": 0, "over": 0, "unsnapped": 0,
+		"shot_dist_sum": 0.0, "shots_unseen": 0,
 	}
 
 
-## Adds one event to the per-seat accumulators; `dead[seat]` is set on `tank_destroyed`.
-static func _tally(e: SimEvent, acc: Array[Dictionary], dead: Array[bool]) -> void:
+## Adds one event to the per-seat accumulators; `dead[seat]` is set on `tank_destroyed`. [param sees] (seat -> sees the
+## other tank) and [param gap] (m between the tanks) are as they were before the step that made the event.
+static func _tally(e: SimEvent, acc: Array[Dictionary], dead: Array[bool], sees: Array[bool], gap: float) -> void:
 	var d := e.data
 	match e.type:
 		&"shot_fired":
 			var a := acc[int(d["tank"])]
 			a["shots"] = int(a["shots"]) + 1
+			a["shot_dist_sum"] = float(a["shot_dist_sum"]) + gap
+			if not sees[int(d["tank"])]:
+				a["shots_unseen"] = int(a["shots_unseen"]) + 1
 			if int(d.get("aim_target", 0)) == -1:
 				a["unsnapped"] = int(a["unsnapped"]) + 1
 		&"shell_hit":

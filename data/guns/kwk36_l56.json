@@ -4,7 +4,7 @@
   "caliber_mm": 88,
   "reload_s": 6.0,
   "shell_speed_mps": 240,
-  "max_range_m": 200,
+  "max_range_m": 110,
   "damage": 160,
   "dispersion": {
     "base_deg": 0.3,
@@ -57,5 +57,5 @@
     "ammo.ap.damage_mult",
     "historical.reload_s"
   ],
-  "note": "Gun of the Tiger I. Ammo: PzGr. 39 APCBC-HE 10.2 kg only (Phase 1; PzGr. 40 APCR 930 m/s and Gr. 39 HL not modelled). Pen table = official OKW figures vs homogeneous plate at 30 deg from vertical. 773 m/s is the Munitionsmerkblatt/Jentz value; the firing table gives 780 m/s and Wikipedia lists 780. Real reload: nominal 10 rpm (6 s) but British trials measured 5-8 rpm and 6-16 s per round, so historical.reload_s is 8.0 (practical). Researched: caliber, historical.*, ammo.ap.pen_mm (derived). Game values are first guesses (estimated). Game shell speed 240 sits below the KwK 40 (250) because the real muzzle velocity (773) is lower than the L/48's (790)."
+  "note": "Gun of the Tiger I. Ammo: PzGr. 39 APCBC-HE 10.2 kg only (Phase 1; PzGr. 40 APCR 930 m/s and Gr. 39 HL not modelled). Pen table = official OKW figures vs homogeneous plate at 30 deg from vertical. 773 m/s is the Munitionsmerkblatt/Jentz value; the firing table gives 780 m/s and Wikipedia lists 780. Real reload: nominal 10 rpm (6 s) but British trials measured 5-8 rpm and 6-16 s per round, so historical.reload_s is 8.0 (practical). Researched: caliber, historical.*, ammo.ap.pen_mm (derived). Game values are first guesses (estimated). Game shell speed 240 sits below the KwK 40 (250) because the real muzzle velocity (773) is lower than the L/48's (790). max_range_m 110 (was 200): about the sight range (ADR 0016; vision_m default 100 m); the pen table still lists values to 200 m, unused beyond max_range_m."
 }

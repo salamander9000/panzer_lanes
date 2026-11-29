@@ -20,6 +20,9 @@
     "flank_radius_m": 40,
     "flank_angle_deg": 120,
     "flank_release_mult": 1.6,
+    "flank_gain_frac": 0.25,
+    "flank_deficit_frac": 0.15,
+    "flank_step_deg": 45,
     "cover_reload_score": 1.2,
     "cover_hp_score": 0.6,
     "cover_search_m": 40,
@@ -93,7 +96,7 @@
       "max_bloom_deg": 1.2,
       "bloom_patience_ticks": 15,
       "fire_tolerance": 0.8,
-      "flank_trigger_frac": 0.3,
+      "flank_trigger_frac": 0.9,
       "cover_hp_frac": 0.5,
       "cover_reload_min_s": 2.0
     },
@@ -109,7 +112,7 @@
       "max_bloom_deg": 0.7,
       "bloom_patience_ticks": 25,
       "fire_tolerance": 0.7,
-      "flank_trigger_frac": 0.35,
+      "flank_trigger_frac": 0.9,
       "cover_hp_frac": 0.6,
       "cover_reload_min_s": 1.5
     }

@@ -4,7 +4,7 @@
   "caliber_mm": 75,
   "reload_s": 3.5,
   "shell_speed_mps": 200,
-  "max_range_m": 200,
+  "max_range_m": 110,
   "damage": 100,
   "dispersion": {
     "base_deg": 0.4,
@@ -58,5 +58,5 @@
     "historical.reload_s",
     "historical.pen_mm_by_m"
   ],
-  "note": "Gun of the M4 / M4A1 Sherman (75). Ammo: APC M61 (APCBC, 6.79 kg, MV 618-619 m/s) only (Phase 1; AP M72, HVAP T45, HE M48 not modelled). The real table is in yards; metric values are linear interpolation / extrapolation of the FM 17-12 figures (66/60/55/50 mm at 457/914/1371/1829 m) and the 0-yd value of panzer-war.com (71), so historical.pen_mm_by_m is marked estimated. US figures are for the US 'complete penetration' criterion vs homogeneous plate; they are not directly comparable to the German Krupp-type tables of the KwK 40 / KwK 36 (British/US criteria are usually somewhat harsher; German tables flatter their guns by several mm). Real max rate of fire 20 rpm (3.0 s); sustained aimed fire is slower. Game values are first guesses (estimated)."
+  "note": "Gun of the M4 / M4A1 Sherman (75). Ammo: APC M61 (APCBC, 6.79 kg, MV 618-619 m/s) only (Phase 1; AP M72, HVAP T45, HE M48 not modelled). The real table is in yards; metric values are linear interpolation / extrapolation of the FM 17-12 figures (66/60/55/50 mm at 457/914/1371/1829 m) and the 0-yd value of panzer-war.com (71), so historical.pen_mm_by_m is marked estimated. US figures are for the US 'complete penetration' criterion vs homogeneous plate; they are not directly comparable to the German Krupp-type tables of the KwK 40 / KwK 36 (British/US criteria are usually somewhat harsher; German tables flatter their guns by several mm). Real max rate of fire 20 rpm (3.0 s); sustained aimed fire is slower. Game values are first guesses (estimated). max_range_m 110 (was 200): about the sight range (ADR 0016; vision_m default 100 m); the pen table still lists values to 200 m, unused beyond max_range_m."
 }
