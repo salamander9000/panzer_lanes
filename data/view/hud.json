@@ -208,9 +208,17 @@
     ],
     "marker_font_size": 13
   },
+  "hull_down_tag": {
+    "note": "ADR 0018: small tag over a drawn enemy that is hull-down from the own tank, and over the own tank when it is hull-down from a drawn enemy. offset_px = how far above the tank's HP-bar line.",
+    "text": "HULL-DOWN",
+    "font_size": 20,
+    "color": [1, 0.85, 0.1, 1.0],
+    "offset_px": 24
+  },
   "end_banner": {
-    "font_size": 54,
-    "sub_font_size": 22,
+    "y_frac": 0.12,
+    "font_size": 40,
+    "sub_font_size": 18,
     "win_color": [
       0.5,
       1,

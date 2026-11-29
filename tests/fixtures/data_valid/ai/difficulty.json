@@ -22,10 +22,12 @@
     "flank_release_mult": 1.6,
     "flank_gain_frac": 0.25,
     "flank_deficit_frac": 0.15,
+    "hull_down_flank_chance": 0.6,
     "flank_step_deg": 45,
     "cover_reload_score": 1.2,
     "cover_hp_score": 0.6,
     "cover_search_m": 40,
+    "cover_seek_m": 15,
     "cover_commit_s": 5,
     "cover_gap_m": 2.0,
     "cover_min_extent_mult": 1.0,
@@ -84,7 +86,8 @@
       "fire_tolerance": 1.0,
       "flank_trigger_frac": 0.0,
       "cover_hp_frac": 0.0,
-      "cover_reload_min_s": 99
+      "cover_reload_min_s": 99,
+      "hull_down_engage_mult": 1.0
     },
     "normal": {
       "think_interval_ticks": 6,
@@ -101,7 +104,8 @@
       "fire_tolerance": 0.8,
       "flank_trigger_frac": 0.9,
       "cover_hp_frac": 0.5,
-      "cover_reload_min_s": 2.0
+      "cover_reload_min_s": 2.0,
+      "hull_down_engage_mult": 0.7
     },
     "hard": {
       "think_interval_ticks": 3,
@@ -118,7 +122,8 @@
       "fire_tolerance": 0.7,
       "flank_trigger_frac": 0.9,
       "cover_hp_frac": 0.6,
-      "cover_reload_min_s": 1.5
+      "cover_reload_min_s": 1.5,
+      "hull_down_engage_mult": 0.6
     }
   }
 }

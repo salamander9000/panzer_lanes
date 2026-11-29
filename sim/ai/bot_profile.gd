@@ -25,6 +25,9 @@ var fire_tolerance: float = 0.0
 var flank_trigger_frac: float = 0.0
 var cover_hp_frac: float = 0.0
 var cover_reload_min_s: float = 0.0
+## Share of `engage_range_m` this level stands off at against a hull-down enemy (ADR 0018): below 1 it closes in, 1 =
+## ignores the hull-down state.
+var hull_down_engage_mult: float = 1.0
 
 # shared brain
 var velocity_ema: float = 0.0
@@ -51,9 +54,15 @@ var flank_step_rad: float = 0.0
 var flank_gain_frac: float = 0.0
 ## How much more (fraction of a full hit) the enemy gun must do to my hull than mine does to his before a flank is worth it.
 var flank_deficit_frac: float = 0.0
+## A hull-down enemy is flanked (levels with `flank_trigger_frac` > 0) while the share of my shots that can hit it
+## ([method ShellAim.hit_chance]) is below this.
+var hull_down_flank_chance: float = 0.0
 var cover_reload_score: float = 0.0
 var cover_hp_score: float = 0.0
 var cover_search_m: float = 0.0
+## How far (m) the bot looks for a low wall to hide behind while reloading or damaged (a near wall: crossing open
+## ground under fire for a far one costs more than it gains); `cover_search_m` stays for the retreat.
+var cover_seek_m: float = 0.0
 var cover_commit_ticks: int = 0
 var cover_gap_m: float = 0.0
 var cover_min_extent_mult: float = 0.0
@@ -132,6 +141,7 @@ static func from_dict(d: Dictionary, level_name: String, tick_hz: int) -> BotPro
 	p.flank_trigger_frac = p._num(lv, "flank_trigger_frac", where)
 	p.cover_hp_frac = p._num(lv, "cover_hp_frac", where)
 	p.cover_reload_min_s = p._num(lv, "cover_reload_min_s", where)
+	p.hull_down_engage_mult = p._num(lv, "hull_down_engage_mult", where)
 	p.velocity_ema = p._num(b, "velocity_ema", "brain")
 	p.extrapolate_max_s = p._num(b, "extrapolate_max_s", "brain")
 	p.aim_error_hold_ticks = maxi(1, int(p._num(b, "aim_error_hold_ticks", "brain")))
@@ -151,10 +161,12 @@ static func from_dict(d: Dictionary, level_name: String, tick_hz: int) -> BotPro
 	p.flank_release_mult = p._num(b, "flank_release_mult", "brain")
 	p.flank_gain_frac = p._num(b, "flank_gain_frac", "brain")
 	p.flank_deficit_frac = p._num(b, "flank_deficit_frac", "brain")
+	p.hull_down_flank_chance = p._num(b, "hull_down_flank_chance", "brain")
 	p.flank_step_rad = deg_to_rad(p._num(b, "flank_step_deg", "brain"))
 	p.cover_reload_score = p._num(b, "cover_reload_score", "brain")
 	p.cover_hp_score = p._num(b, "cover_hp_score", "brain")
 	p.cover_search_m = p._num(b, "cover_search_m", "brain")
+	p.cover_seek_m = p._num(b, "cover_seek_m", "brain")
 	p.cover_commit_ticks = roundi(p._num(b, "cover_commit_s", "brain") * hz)
 	p.cover_gap_m = p._num(b, "cover_gap_m", "brain")
 	p.cover_min_extent_mult = p._num(b, "cover_min_extent_mult", "brain")

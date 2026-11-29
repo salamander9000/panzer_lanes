@@ -37,8 +37,8 @@ sight range, never the screen size.
   Far out, tanks keep a minimum on-screen size with team-coloured markers, and tracers and hit markers stay
   visible. Look-ahead shrinks as you zoom out.
 - Sight: a subtle ring on the ground at the sight range around the own tank, so "out of sight" is visible.
-- Off-screen: enemies in sight but outside the screen get an edge arrow; hits from an unseen shooter show a
-  direction indicator.
+- Off-screen: enemies in sight but outside the **shared world rectangle** (not the screen edge) are drawn as an edge
+  arrow only; hits from a shooter you do not draw show a direction indicator.
 - Look-ahead: camera target = tank + `lookahead * (cursor - tank)` clamped (e.g. 0.25 of the way, max 25 m); RMB raises it.
 - Smoothing: critically damped follow, no lag that makes aiming feel late.
 - Zoom never changes sight; the zoom limits are the same for everyone (world rectangle sizes in data). No free camera in play (a debug free camera is fine).
@@ -167,6 +167,33 @@ sides, 4:3 ~97 m east and ~126 m north. Third person (F2): camera `back_m` 11 be
 taken / own death, offset = `max_offset_m * trauma^2` (view RNG), decays per second. The sun's `shadow_max_distance_m` is 420 so
 shadows still reach the far side of the screen from the camera distances above.
 
+**Shared world rectangle (B031, 2026-11-30).** The rectangle the camera fit guarantees on every screen (`CameraRig.rect_at()`
+metres, centred on the camera focus `CameraRig.focus_ground`) decides what of the enemy is drawn, not the screen edge.
+Pure maths in `CameraMath`: `world_rect(focus, size)`, `rect_contains(focus, size, p)` (border inside),
+`rect_border_point(focus, size, p)` (where the ray from the centre to `p` leaves the rectangle). The duel hands the rectangle to
+`SightView.set_view_rect(focus, size, active)` every frame after the camera moved (`active` false in the third-person test
+camera: only sight limits it there). `SightView.in_view(p)`, `tank_shown(t)` (friendly, wreck, or seen **and** in view),
+`outside_view(t)`, `was_drawn(t)` (friendly, or seen last tick and in view) are the one answer for every view:
+an enemy in sight but outside the rectangle has no hull / plate / model outline, no HP bar, no team marker, no HULL-DOWN tag, no
+muzzle flash / smoke / tracer (`FxView` hides an enemy tracer while its head is outside), no hit / death effects at it (an own shot at
+it is a generic "HIT" like any blind hit), no dust or sparks of its shells; its edge arrow is all there is. The arrow sits where the
+ray from the rectangle's centre to the enemy leaves the rectangle, projected to the screen and kept inside the inset edge
+(`edge_arrow.margin_px`); on 16:9 that is about the screen edge, on an ultrawide it is inside the screen and the extra width keeps
+showing terrain and allies. A shot from outside the rectangle still shows the hit-direction arc when it hits the own tank
+(`was_drawn` of the shooter is false). Unchanged on purpose: enemy engine audio is by sight only, and the own tank's armour
+outline reads every seen enemy (it shows how to angle, the arrow already gives the bearing). **Wrecks are always drawn, even
+outside the rectangle** (a dead tank gives nothing away; `tank_shown`). Tests: `tests/unit/test_view_fairness.gd`
+(3440x1440, 2560x1440, 1920x1080, 1920x1200 at default and far zoom).
+
+**HULL-DOWN tag (ADR 0018).** `Hud.hull_down_tags()` (`ShellAim.hull_down(map, muzzle, target, rules)`, the muzzle = `TankState.muzzle()`, pivot + barrel along
+the turret yaw, once per frame per drawn enemy): a small tag over each drawn enemy that is hull-down from the own tank, and over the
+own tank when it is hull-down from a drawn enemy. `hud.json hull_down_tag` = `{text, font_size 20, color [1, 0.85, 0.1, 1], offset_px}` (px above the
+tank's HP-bar line; drawn with the HUD-wide text outline). Never for an enemy that is not drawn.
+
+**End banner (B023 / B040).** `Hud.end_banner_text()`: "YOU WIN" / "YOU LOSE"; "TARGET DESTROYED" only when the opponent is a still
+target (`Hud.bot == null`, `--opponent=still`). Baseline at `hud.json end_banner.y_frac` (0.12) of the screen height, sizes also in `end_banner`
+(40 / 18), so it stays off the wreck at the centre.
+
 **Tank view.** Tracks, hull body, nose strip, turret box and barrel from the `TankDef` (sizes, pivot offset, muzzle
 height; barrel radius from the gun's calibre), colours by the tank's side, a flat team plate under it (blue = yours, red =
 enemy). Dead tank: dark colours, burning smoke emitter; the model disappears on `wreck_expired`.
@@ -212,8 +239,8 @@ around the cursor (fills `1 - reload_left_s / reload_s`, ready colour when full)
 hides the reticle at close range); hit markers at the impact point ("PEN" orange, "PARTIAL" yellow, "CHIP" grey, "RICOCHET" white, with
 `-damage`), drawn with a thick dark outline, rising and fading; markers of hits within `stack_radius_m` of a live marker
 stack upward by `stack_step_px` instead of overprinting; kill feed top right ("<killer name> destroyed <victim name>"); bottom-left indicator line (scheme,
-camera, reverse steering) and a toast when F1 / F2 change it; end banner ("TARGET DESTROYED" / "YOU WERE DESTROYED", R restarts; not drawn while the pause menu or start panel is open;
-`Hud.menu_open`). The indicator line reads "Controls A | follow camera | reverse steering normal | Esc menu ...".
+camera, reverse steering) and a toast when F1 / F2 change it; end banner ("YOU WIN" / "YOU LOSE"; "TARGET DESTROYED" only against a still target, i.e. no bot; R restarts; not drawn while the pause menu or start panel is open;
+`Hud.menu_open`; see "End banner" below). The indicator line reads "Controls A | follow camera | reverse steering normal | Esc menu ...".
 
 **Armour outline** (`ArmourOutline`): eight strips (hull and turret x front / left / right / rear) on the own tank at roof
 height, so the hull does not hide them from the camera, refreshed at `update_hz` (10) from
@@ -257,7 +284,7 @@ writer still writes the 1920x1080 project viewport, so an ultrawide image has to
 **Deliberate view-side display logic** (derived from sim data, never a rule): which things are drawn follows `Vision` (the sim's
 sight rule; the view only asks); the camera's fit math, look-ahead limits and the marker / edge-arrow geometry are pure view
 maths; the reticle range colour and the "N m" text
-compare the aim distance with the `GunDef.max_range_m`; the end banner ("TARGET DESTROYED" / "YOU WERE DESTROYED") comes from
+compare the aim distance with the `GunDef.max_range_m`; the end banner ("YOU WIN" / "YOU LOSE" / "TARGET DESTROYED") comes from
 `tank_destroyed` events and the alive state (a sim `match_ended` event comes with Phase 2 and replaces it); the armour outline,
 reload ring and HP bars read sim state. **Data rule:** every number that shapes feel or look (particle spread, gravity, flash sizes,
 tank proportions, marker offsets, fades, theme colours) is in `data/view/*.json`; only pure UI layout constants stay in code

@@ -21,6 +21,8 @@ var aim_hull_frac: float = 0.0
 var aim_snap_m: float = 0.0
 var default_aim_height_m: float = 0.0
 var vertical_dispersion_mult: float = 0.0
+## ADR 0018: extra factor on the vertical aim error of a shot at a hull-down target (a smaller target).
+var hull_down_vertical_mult: float = 1.0
 ## Below this |speed| (m/s) a tank counts as standing and turns at the standing rate.
 var standing_speed_mps: float = 0.0
 ## Sight range (m) of a tank whose data sets no `vision_m` (ADR 0016).
@@ -46,6 +48,7 @@ static func from_dicts(sim: Dictionary, armour_rules: Dictionary) -> SimRules:
 	r.aim_snap_m = float(shells["aim_snap_m"])
 	r.default_aim_height_m = float(shells["default_aim_height_m"])
 	r.vertical_dispersion_mult = float(shells["vertical_dispersion_mult"])
+	r.hull_down_vertical_mult = float(shells["hull_down_vertical_mult"])
 	r.standing_speed_mps = float(sim["movement"]["standing_speed_mps"])
 	r.vision_default_m = float(sim["vision"]["default_m"])
 	r.armour = ArmourRules.from_dict(armour_rules)

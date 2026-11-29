@@ -455,7 +455,6 @@ func _render(alpha: float, delta: float) -> void:
 	var own := _match.state.tanks[_player_id]
 	for t in _match.state.tanks:
 		_views[t.id].update(t, alpha, delta)
-		_views[t.id].apply_visibility(_sight.tank_shown(t))
 	var own_pos := _views[_player_id].render_pos(own, alpha)
 	var vp_size := get_viewport().get_visible_rect().size
 	var mouse := cursor_override if cursor_override != Vector2.INF else get_viewport().get_mouse_position()
@@ -466,6 +465,10 @@ func _render(alpha: float, delta: float) -> void:
 		else:
 			cursor_ndc = (mouse - vp_size * 0.5) / (vp_size * 0.5)
 	_cam.update(delta, own_pos, cursor_ndc, _precise_held, _tp_yaw, vp_size)
+	# the shared world rectangle of this frame (ADR 0016, B031): an enemy outside it is an edge arrow, not drawn
+	_sight.set_view_rect(_cam.focus_ground, _cam.rect_at(), _cam.mode == CameraRig.Mode.FOLLOW)
+	for t in _match.state.tanks:
+		_views[t.id].apply_visibility(_sight.tank_shown(t))
 	# the cursor ray with the camera as it is now: the aim point for the next ticks
 	if _cam.mode == CameraRig.Mode.FOLLOW:
 		_cursor_ground = _cam.ground_under(mouse)

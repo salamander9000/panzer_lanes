@@ -98,9 +98,10 @@ func on_step(events: Array[SimEvent]) -> void:
 				var shell_dir: Variant = _shell_dirs.get(int(e.data["shell"]))
 				_shell_dirs.erase(int(e.data["shell"]))
 				var owner_id := int(e.data["owner"])
-				if int(e.data["target"]) == _own_id and shell_dir != null and not _sight.was_seen(owner_id) \
+				if int(e.data["target"]) == _own_id and shell_dir != null and not _sight.was_drawn(_match.state.tanks[owner_id]) \
 						and _match.state.tanks[owner_id].team != _match.state.tanks[_own_id].team:
-					# hit by an enemy shooter we do not see (never by an ally): show where the shell came from (its flight reversed)
+					# hit by an enemy shooter we do not draw (out of sight, or outside the shared world rectangle; never an
+					# ally): show where the shell came from (its flight reversed)
 					_hit_dirs.append({"dir": -(shell_dir as Vector2), "ttl": float((_cfg["hit_direction"] as Dictionary)["duration_s"])})
 				if not _sight.hit_shown(_match.state, target, owner_id):
 					continue
@@ -169,6 +170,7 @@ func _draw() -> void:
 	_locate_cursor(own)
 	_draw_tank_markers()
 	_draw_enemy_bars(own)
+	_draw_hull_down_tags()
 	_draw_edge_arrows()
 	_draw_hit_directions()
 	_draw_hit_markers()
@@ -247,13 +249,15 @@ func _draw_reticle(own: TankState) -> void:
 		draw_arc(mouse, rad, -PI * 0.5, -PI * 0.5 + TAU * frac, 48, ViewUtil.color(rr["loading_color"]), width, true)
 
 
-## Ids of the enemy tanks that get a name and HP bar: the living enemies the team sees (ADR 0016).
+## Ids of the enemy tanks that get a name and HP bar: the living enemies the team sees and that are inside the shared world
+## rectangle (ADR 0016, B031); the ones outside it are edge arrows only.
 func enemy_bar_ids() -> Array[int]:
 	var out: Array[int] = []
 	if _match == null or _sight == null:
 		return out
 	for id in _sight.seen:
-		if _match.state.tanks[id].alive:
+		var t := _match.state.tanks[id]
+		if t.alive and _sight.in_view(t.pos):
 			out.append(id)
 	return out
 
@@ -262,9 +266,7 @@ func _draw_enemy_bars(own: TankState) -> void:
 	var c: Dictionary = _cfg["enemy_bar"]
 	for id in enemy_bar_ids():
 		var t := _match.state.tanks[id]
-		var base := _views[t.id].hull_root.global_position
-		var top := base + Vector3(0.0, t.def.hull_height_m + t.def.turret_height_m + float(c["above_m"]), 0.0)
-		var s := _cam.screen_of(top)
+		var s := _cam.screen_of(_tank_top(t, float(c["above_m"])))
 		if s == Vector2.INF:
 			continue
 		var w := float(c["width_px"])
@@ -276,6 +278,55 @@ func _draw_enemy_bars(own: TankState) -> void:
 		draw_rect(Rect2(s.x - w * 0.5 - 1, s.y - 1, w + 2, h + 2), ViewUtil.color(c["bg"]) * modulate_a)
 		draw_rect(Rect2(s.x - w * 0.5, s.y, w * clampf(float(t.hp) / float(t.max_hp), 0.0, 1.0), h), ViewUtil.color(c["fill"]) * modulate_a)
 		_text(Vector2(s.x - w, s.y - 4), _name_of(t), int(c["name_size"]), Color(1, 1, 1, fade), HORIZONTAL_ALIGNMENT_CENTER, w * 2.0)
+
+
+# --- hull-down tags (ADR 0018) -----------------------------------------------------------------------------------
+
+## Muzzle point of [param t] in the sim plane (where its shots start; the origin the sim's hull-down test uses).
+static func _muzzle_of(t: TankState) -> Vector2:
+	return t.muzzle()
+
+
+## "HULL-DOWN" tags `[{id, own, screen}]` (ADR 0018, [method ShellAim.hull_down]): one over each drawn enemy that is
+## hull-down from the own tank's muzzle, and one (`own` true, over the own tank) when the own tank is hull-down from a drawn
+## enemy's muzzle. `screen` is the tag's anchor (text baseline, centred) `hull_down_tag.offset_px` above the tank's bar line.
+## Asked once per frame; only drawn enemies count, so a tag never gives away an unseen tank.
+func hull_down_tags() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _match == null or _cam == null or _sight == null or not _cfg.has("hull_down_tag"):
+		return out
+	var tag: Dictionary = _cfg["hull_down_tag"]
+	var bar: Dictionary = _cfg["enemy_bar"]
+	var own := _match.state.tanks[_own_id]
+	var map := _match.state.map
+	var own_hidden := false
+	for id in enemy_bar_ids():
+		var t := _match.state.tanks[id]
+		if own.alive and ShellAim.hull_down(map, _muzzle_of(own), t, _match.rules):
+			var s := _cam.screen_of(_tank_top(t, float(bar["above_m"])))
+			if s != Vector2.INF:
+				out.append({"id": id, "own": false, "screen": s + Vector2(0.0, -float(tag["offset_px"]))})
+		if own.alive and ShellAim.hull_down(map, _muzzle_of(t), own, _match.rules):
+			own_hidden = true
+	if own_hidden:
+		var s := _cam.screen_of(_tank_top(own, float(bar["above_m"])))
+		if s != Vector2.INF:
+			out.append({"id": _own_id, "own": true, "screen": s + Vector2(0.0, -float(tag["offset_px"]))})
+	return out
+
+
+func _tank_top(t: TankState, above_m: float) -> Vector3:
+	var base := _views[t.id].hull_root.global_position
+	return base + Vector3(0.0, t.def.hull_height_m + t.def.turret_height_m + above_m, 0.0)
+
+
+func _draw_hull_down_tags() -> void:
+	if not _cfg.has("hull_down_tag"):
+		return
+	var tag: Dictionary = _cfg["hull_down_tag"]
+	for h in hull_down_tags():
+		_text(h["screen"], String(tag["text"]), int(tag["font_size"]), ViewUtil.color(tag["color"]),
+			HORIZONTAL_ALIGNMENT_CENTER, 200.0, -1, Color(0, 0, 0, -1), -100.0)
 
 
 # --- fair view: markers, edge arrows, hit directions ----------------------------------------------------------
@@ -301,7 +352,7 @@ func tank_markers() -> Array[Dictionary]:
 		if not t.alive:
 			continue
 		var enemy := t.team != own.team
-		if enemy and not _sight.seen.has(t.id):
+		if enemy and not (_sight.seen.has(t.id) and _sight.in_view(t.pos)):
 			continue
 		var ground := _tank_ground(t.id)
 		var hull_px := _cam.px_per_m(ground) * t.def.hull_length_m
@@ -330,9 +381,11 @@ func _draw_tank_markers() -> void:
 		draw_rect(rect, m["color"])
 
 
-## Edge arrows for enemies the team sees whose screen position is outside the viewport: `[{id, pos, dir, dist, flash}]`
-## (`pos` on the inset screen edge, `dir` the unit screen direction to the enemy, `dist` metres from the own tank, `flash`
-## true while a shot of that enemy is flashing).
+## Edge arrows for the enemies the team sees that are outside the shared world rectangle (B031): `[{id, pos, dir, dist,
+## flash}]`. `pos` is where the line from the rectangle's centre to the enemy leaves the rectangle
+## ([method CameraMath.rect_border_point]) projected to the screen and kept inside the inset screen edge (`margin_px`), `dir`
+## the unit screen direction to the enemy, `dist` metres from the own tank, `flash` true while a shot of that enemy is
+## flashing. Without a rectangle (third-person camera) the enemies outside the viewport get them, at the screen edge.
 func edge_arrows() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if _match == null or _cam == null:
@@ -342,16 +395,32 @@ func edge_arrows() -> Array[Dictionary]:
 	var own := _match.state.tanks[_own_id]
 	var centre := vp * 0.5
 	var half := centre - Vector2(margin, margin)
+	var rect := _sight.view_rect()
 	for id in _sight.seen:
 		var t := _match.state.tanks[id]
-		var ground := _tank_ground(id)
-		var s := _cam.screen_of(ViewUtil.v3(ground, 0.0))
-		if s == Vector2.INF or Rect2(Vector2.ZERO, vp).has_point(s):
+		if not t.alive or (not rect.is_empty() and not _sight.outside_view(t)):
 			continue
-		var v := s - centre
-		var k := minf(half.x / maxf(absf(v.x), 1.0e-6), half.y / maxf(absf(v.y), 1.0e-6))
-		out.append({"id": id, "pos": centre + v * k, "dir": v.normalized(),
-			"dist": own.pos.distance_to(t.pos), "flash": _edge_flash.has(id)})
+		var s := _cam.screen_of(ViewUtil.v3(_tank_ground(id), 0.0))
+		if s == Vector2.INF:
+			continue
+		var pos: Vector2
+		var dir: Vector2
+		if rect.is_empty():
+			if Rect2(Vector2.ZERO, vp).has_point(s):
+				continue
+			var v := s - centre
+			var k := minf(half.x / maxf(absf(v.x), 1.0e-6), half.y / maxf(absf(v.y), 1.0e-6))
+			pos = centre + v * k
+			dir = v.normalized()
+		else:
+			var border := CameraMath.rect_border_point(rect[0], rect[1], _tank_ground(id))
+			var sb := _cam.screen_of(ViewUtil.v3(border, 0.0))
+			var sf := _cam.screen_of(ViewUtil.v3(rect[0], 0.0))
+			if sb == Vector2.INF or sf == Vector2.INF:
+				continue
+			dir = (s - sf).normalized() if s.distance_to(sf) > 1.0e-3 else (sb - sf).normalized()
+			pos = Vector2(clampf(sb.x, margin, vp.x - margin), clampf(sb.y, margin, vp.y - margin))
+		out.append({"id": id, "pos": pos, "dir": dir, "dist": own.pos.distance_to(t.pos), "flash": _edge_flash.has(id)})
 	return out
 
 
@@ -481,10 +550,22 @@ func _draw_toast_and_banner() -> void:
 	if end_state != End.NONE and not menu_open:
 		var b: Dictionary = _cfg["end_banner"]
 		var won := end_state == End.WON
-		_text(Vector2(0.0, size.y * 0.38), "TARGET DESTROYED" if won else "YOU WERE DESTROYED", int(b["font_size"]),
+		var y := size.y * float(b["y_frac"])
+		_text(Vector2(0.0, y), end_banner_text(), int(b["font_size"]),
 			ViewUtil.color(b["win_color"] if won else b["lose_color"]), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-		_text(Vector2(0.0, size.y * 0.38 + float(b["sub_font_size"]) * 2.0), "R = restart    Esc = menu", int(b["sub_font_size"]),
+		_text(Vector2(0.0, y + float(b["sub_font_size"]) * 1.6), "R = restart    Esc = menu", int(b["sub_font_size"]),
 			Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+
+
+## The end banner's headline: "YOU WIN" / "YOU LOSE"; "TARGET DESTROYED" only against a still target (no bot: target
+## practice, B023). Empty while the fight is on.
+func end_banner_text() -> String:
+	match end_state:
+		End.WON:
+			return "TARGET DESTROYED" if bot == null else "YOU WIN"
+		End.LOST:
+			return "YOU LOSE"
+	return ""
 
 
 ## Text with a dark outline for readability over any ground. [param outline] / [param outline_color] default to the

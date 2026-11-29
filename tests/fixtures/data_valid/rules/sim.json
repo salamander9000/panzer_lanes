@@ -15,7 +15,8 @@
     "aim_hull_frac": 0.5,
     "aim_snap_m": 6,
     "default_aim_height_m": 1.2,
-    "vertical_dispersion_mult": 0.5
+    "vertical_dispersion_mult": 0.5,
+    "hull_down_vertical_mult": 2.0
   },
   "movement": {
     "standing_speed_mps": 0.05

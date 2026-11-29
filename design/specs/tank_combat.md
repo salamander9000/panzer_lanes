@@ -215,7 +215,9 @@ API, events and tick order: [architecture as built](architecture.md#sim-core-roa
   centre, **no turret box**: all hits are hull hits and `armour.turret` is unused in Phase 1.
 - **Gun**: two rng draws per shot (tank-id order), always in this order: deviation = `randf_range(-1, 1) * (base + bloom)`,
   then the vertical error angle `randf_range(-1, 1) * (base + bloom) * shells.vertical_dispersion_mult` (drawn also with
-  zero dispersion). Bloom target =
+  zero dispersion), times `shells.hull_down_vertical_mult` (3.0, estimated, tuned by batch 2026-11-30; first guess 2.0) when the intended target is hull-down
+  ([ADR 0018](../decisions/0018-hull-down-smaller-target.md): the draw and its order are the same, only the factor
+  changes once the aim is known, so a seed gives the same random numbers). Bloom target =
   `moving_add * |speed| / max_fwd + turret_turn_add * (own traverse this tick / max traverse per tick)`; bloom decays
   linearly at `(moving_add + turret_turn_add) / recovery_s` per second. **AP only**: `apcr` / `he` data exists but has
   no behaviour.
@@ -228,6 +230,21 @@ API, events and tick order: [architecture as built](architecture.md#sim-core-roa
   height + d x tan(v), d = muzzle to the intended target's hull centre (muzzle to the aim point without a target), v the
   vertical error above. No commanded aim yet: the aim point is the pivot. The height is stored on the shell
   (`hit_height`, plus `aim_target`, `aim_height`, `aim_hull_down` for events and tests) and is in the state hash.
+- **Hull-down is a smaller target** ([ADR 0018](../decisions/0018-hull-down-smaller-target.md), `ShellAim.vertical_mult`):
+  the wider vertical error sends more shells below the turret (a hull hit, stopped by the low wall: `shell_expired`
+  `low_cover`) or above its top (they fly over). The borders did not change: a hit height of exactly the hull height is a
+  hull hit (walled), just above is a turret hit, exactly the turret top still a turret hit, just above flies over
+  (`tests/sim/test_hull_down_spread.gd`). The flag is on the events: `shot_fired.hull_down` (since ADR 0015),
+  `shell_hit.hull_down` and `shell_expired.hull_down`, carried from fire time on the shell (`ShellState.aim_hull_down`).
+- **One expected-hit model** (`ShellAim.hit_chance(target_def, distance_m, disp_rad, is_hull_down, rules) -> float`, with
+  `ShellAim.turret_share` and `vertical_mult`): the share (0..1) of shots from `distance_m` with dispersion cone `disp_rad`
+  that land on a part that can hit at all, for a vertical error uniform in `+- disp_rad x vertical_mult`. Not hull-down:
+  every hit height up to the top of the tank (the hull band plus the turret band; casemates: the hull height). Hull-down:
+  only the turret band (the hull band is walled), i.e. `turret_share` with the wider spread. Casemates are never
+  hull-down. Horizontal spread and whether the line crosses the turret box are ignored. `Armour.expected_vs_tank`
+  returns it as `hit_chance` (1 without `sim_rules`; pass `TankState.muzzle()` as the shooter position so the distance is the
+  shell's: the muzzle is pivot + barrel along the turret yaw, one formula for `Gun.update`, the bots and the HUD); the duel bot multiplies the expected damage with it
+  (`DuelBot._evaluate`), the view can use the same helper.
 - **Shells**: swept per tick; a shell fired this tick sweeps from the muzzle this tick (the barrel between hull and
   muzzle is not swept, so a muzzle can poke through a wall at point blank). Nearest hit wins; obstacles win exact
   ties with tanks. Which part a tank is hit in comes from the hit height (`Shells.part_at`, ADR 0015): at or below the

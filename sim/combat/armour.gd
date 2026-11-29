@@ -134,16 +134,19 @@ static func expected(gun: GunDef, distance_m: float, tank: TankDef, part: String
 	return resolve(gun.pen_at(distance_m, ammo), plate.x, plate.y, h_rad, gun.base_damage(ammo), rules)
 
 
-## What a shot of [param gun] fired from [param shooter_pos] (the muzzle or the shooter's pivot) would do to
+## What a shot of [param gun] fired from [param shooter_pos] (pass [method TankState.muzzle]: the shell starts there, so the
+## distance, the pen and `hit_chance` match the sim; the pivot or a planned position is an approximation) would do to
 ## [param target] right now under the hull-target rule (ADR 0015): the shell is aimed at the hull, so the part is the
 ## hull; with [param hull_down] (the hull is hidden from the shooter by a low obstacle, which the caller works out,
 ## e.g. [method ShellAim.hull_down]) the shooter aims at the turret centre, so the part is the turret (casemates: always
 ## the hull). The line goes from [param shooter_pos] to [param aim_at] (default: the hull centre `target.pos`, or the
 ## turret pivot when hull-down); face and angle come from [method face_hit] on that part's box. Returns `{hit: false}`
-## when the line misses, else `{hit: true, part, face, h, distance, point, turret_share, result, effective_mm, theta,
+## when the line misses, else `{hit: true, part, face, h, distance, point, turret_share, hit_chance, result, effective_mm, theta,
 ## r, damage}` (`distance` = flight distance to the entry point; `turret_share` = [method ShellAim.turret_share] with the
 ## gun's base dispersion, the share of standing shots that stray up into the turret instead; informational, not
-## folded into `damage`; 0 unless [param sim_rules] is given). For the HUD and bots; ignores obstacles.
+## folded into `damage`; 0 unless [param sim_rules] is given; `hit_chance` = [method ShellAim.hit_chance], the share of
+## standing shots that land on a part that can be hit at all, wider vertical spread when hull-down (ADR 0018), the number
+## the bots multiply the damage with; 1 unless [param sim_rules] is given). For the HUD and bots; ignores obstacles.
 static func expected_vs_tank(gun: GunDef, shooter_pos: Vector2, target: TankState, rules: ArmourRules,
 		ammo: String = "ap", aim_at: Vector2 = Vector2.INF, hull_down: bool = false,
 		sim_rules: SimRules = null) -> Dictionary:
@@ -164,7 +167,10 @@ static func expected_vs_tank(gun: GunDef, shooter_pos: Vector2, target: TankStat
 	out["distance"] = distance
 	out["point"] = fh["point"]
 	out["turret_share"] = 0.0
+	out["hit_chance"] = 1.0
 	if sim_rules != null:
+		out["hit_chance"] = ShellAim.hit_chance(target.def, shooter_pos.distance_to(target.pos), gun.base_disp_rad,
+				hull_down, sim_rules)
 		out["turret_share"] = ShellAim.turret_share(target.def, shooter_pos.distance_to(target.pos), gun.base_disp_rad,
 				hull_down, sim_rules)
 	return out

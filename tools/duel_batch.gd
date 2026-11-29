@@ -16,7 +16,7 @@ extends RefCounted
 ## shell; from the `over` field of the shell events), `hit_range_sum` (metres the shells of its hits had flown, summed),
 ## `damage_dealt`, `low_cover` (its shells stopped by low cover), `kills`; ADR 0016 sight metrics: `shot_dist_sum` (metres
 ## to the enemy at the moment of each of its shots, summed; `shots_near` / `shots_band` / `shots_far` count them below 40 m, 40-70 m, above 70 m) and `shots_unseen` (its shots while it could not see the enemy
-## by [Vision], must be 0 for bots); top level `first_sight_s` (first moment either tank sees the other, null if never); plus its own `hp_left`, `stuck` events with
+## by [Vision], must be 0 for bots); ADR 0018 hull-down metrics: `shots_hd` (its shots at a hull-down target, `shot_fired.hull_down`), `hits_hd` (its hits that were such shots), `hits_hd_turret` (of those, turret hits), `low_cover_hd` (such shells stopped by the wall), `over_hd` (such shells that passed over), `hull_down_share` (share of the ticks it was alive in which a low wall hid its hull from the enemy's pivot, [method ShellAim.hull_down]); top level `first_sight_s` (first moment either tank sees the other, null if never); plus its own `hp_left`, `stuck` events with
 ## `stuck_at` (`[[x, z], ...]`, one decimal) and `behaviour` shares (of the ticks the bot was alive).
 
 const MAP_ID := "duel_arena"
@@ -76,6 +76,12 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		var gap := m.state.tanks[0].pos.distance_to(m.state.tanks[1].pos)
 		if first_sight_tick < 0 and (sees[0] or sees[1]):
 			first_sight_tick = tick
+		for seat in 2:
+			var me := m.state.tanks[seat]
+			if me.alive:
+				acc[seat]["alive_ticks"] = int(acc[seat]["alive_ticks"]) + 1
+				if ShellAim.hull_down(m.state.map, m.state.tanks[1 - seat].pivot(), me, m.rules):
+					acc[seat]["hull_down_ticks"] = int(acc[seat]["hull_down_ticks"]) + 1
 		var events := m.step(cmds)
 		for e in events:
 			_tally(e, acc, dead, sees, gap)
@@ -107,6 +113,9 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		for b: StringName in BEHAVIOURS:
 			shares[String(b)] = _r3(float(bot.behaviour_ticks.get(b, 0)) / float(maxi(total, 1)))
 		a["behaviour"] = shares
+		a["hull_down_share"] = _r3(float(a["hull_down_ticks"]) / float(maxi(int(a["alive_ticks"]), 1)))
+		a.erase("hull_down_ticks")
+		a.erase("alive_ticks")
 		a["stuck"] = bot.stuck_events()
 		var at: Array = []
 		for pos in bot.stuck_positions():
@@ -204,6 +213,8 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		var shot_dist_sum := 0.0
 		var unseen := 0
 		var bands := [0, 0, 0]
+		var hd := {"shots_hd": 0, "hits_hd": 0, "hits_hd_turret": 0, "low_cover_hd": 0, "over_hd": 0}
+		var hd_share := 0.0
 		var beh := {}
 		for r in runs:
 			var t: Dictionary = r[key]
@@ -225,6 +236,9 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 			bands[0] += int(t.get("shots_near", 0))
 			bands[1] += int(t.get("shots_band", 0))
 			bands[2] += int(t.get("shots_far", 0))
+			for k: String in hd:
+				hd[k] = int(hd[k]) + int(t.get(k, 0))
+			hd_share += float(t.get("hull_down_share", 0.0))
 			for k: String in t["results"]:
 				res[k] = int(res.get(k, 0)) + int(t["results"][k])
 			for k: String in t["hits_by"]:
@@ -266,6 +280,12 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		out.append("  shots by distance: < %.0f m %.1f %%, %.0f-%.0f m %.1f %%, > %.0f m %.1f %%" % [
 			BAND_NEAR_M, 100.0 * bands[0] / maxi(shots, 1), BAND_NEAR_M, BAND_FAR_M, 100.0 * bands[1] / maxi(shots, 1),
 			BAND_FAR_M, 100.0 * bands[2] / maxi(shots, 1)])
+		out.append("  vs hull-down targets: shots %d (%.1f %% of shots), hit rate %.1f %%, of the hits %.1f %% on the turret; shells walled %d (%.1f %%), flew over %d (%.1f %%)" % [
+			hd["shots_hd"], 100.0 * int(hd["shots_hd"]) / maxi(shots, 1), 100.0 * int(hd["hits_hd"]) / maxi(int(hd["shots_hd"]), 1),
+			100.0 * int(hd["hits_hd_turret"]) / maxi(int(hd["hits_hd"]), 1), hd["low_cover_hd"],
+			100.0 * int(hd["low_cover_hd"]) / maxi(int(hd["shots_hd"]), 1), hd["over_hd"],
+			100.0 * int(hd["over_hd"]) / maxi(int(hd["shots_hd"]), 1)])
+		out.append("  own time hull-down (share of alive ticks, mean of runs): %.1f %%" % (100.0 * hd_share / n))
 		var bs: Array[String] = []
 		for b: StringName in BEHAVIOURS:
 			bs.append("%s %.0f %%" % [b, 100.0 * float(beh.get(String(b), 0.0)) / n])
@@ -312,6 +332,8 @@ static func _new_acc() -> Dictionary:
 		"front_impact_deg_sum": 0.0, "front_hits": 0, "hit_range_sum": 0.0,
 		"hull_front_impact_deg_sum": 0.0, "hull_front_hits": 0, "over": 0, "unsnapped": 0,
 		"shot_dist_sum": 0.0, "shots_unseen": 0, "shots_near": 0, "shots_band": 0, "shots_far": 0,
+		"shots_hd": 0, "hits_hd": 0, "hits_hd_turret": 0, "low_cover_hd": 0, "over_hd": 0, "hull_down_ticks": 0,
+		"alive_ticks": 0,
 	}
 
 
@@ -330,6 +352,8 @@ static func _tally(e: SimEvent, acc: Array[Dictionary], dead: Array[bool], sees:
 				a["shots_unseen"] = int(a["shots_unseen"]) + 1
 			if int(d.get("aim_target", 0)) == -1:
 				a["unsnapped"] = int(a["unsnapped"]) + 1
+			if bool(d.get("hull_down", false)):
+				a["shots_hd"] = int(a["shots_hd"]) + 1
 		&"shell_hit":
 			var a := acc[int(d["owner"])]
 			a["hits"] = int(a["hits"]) + 1
@@ -348,11 +372,21 @@ static func _tally(e: SimEvent, acc: Array[Dictionary], dead: Array[bool], sees:
 					a["hull_front_impact_deg_sum"] = float(a["hull_front_impact_deg_sum"]) + absf(float(d["impact_deg"]))
 					a["hull_front_hits"] = int(a["hull_front_hits"]) + 1
 			a["over"] = int(a["over"]) + int(d.get("over", 0))
+			if bool(d.get("hull_down", false)):
+				a["hits_hd"] = int(a["hits_hd"]) + 1
+				a["over_hd"] = int(a["over_hd"]) + int(d.get("over", 0))
+				if str(d["part"]) == "turret":
+					a["hits_hd_turret"] = int(a["hits_hd_turret"]) + 1
 		&"shell_expired":
 			var a := acc[int(d["owner"])]
 			a["over"] = int(a["over"]) + int(d.get("over", 0))
+			var hd := bool(d.get("hull_down", false))
+			if hd:
+				a["over_hd"] = int(a["over_hd"]) + int(d.get("over", 0))
 			if str(d["reason"]) == "low_cover":
 				a["low_cover"] = int(a["low_cover"]) + 1
+				if hd:
+					a["low_cover_hd"] = int(a["low_cover_hd"]) + 1
 		&"tank_destroyed":
 			dead[int(d["tank"])] = true
 			var a := acc[int(d["by"])]

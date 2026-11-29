@@ -465,7 +465,8 @@ func test_sim_rules_checks() -> void:
 	_assert_error(errors, ["rules/sim.json: shells: missing required key"])
 	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["shells"]["low_cover_m"] = 0)
 	_assert_error(errors, ["rules/sim.json: shells.low_cover_m: must be > 0"])
-	for key: String in ["aim_hull_frac", "aim_snap_m", "default_aim_height_m", "vertical_dispersion_mult"]:
+	for key: String in ["aim_hull_frac", "aim_snap_m", "default_aim_height_m", "vertical_dispersion_mult",
+			"hull_down_vertical_mult"]:
 		errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["shells"].erase(key))
 		_assert_error(errors, ["rules/sim.json: shells.%s: missing required key" % key])
 	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["shells"]["aim_hull_frac"] = 1.5)
@@ -474,6 +475,10 @@ func test_sim_rules_checks() -> void:
 	_assert_error(errors, ["rules/sim.json: shells.aim_snap_m: must be > 0"])
 	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["shells"]["vertical_dispersion_mult"] = -0.1)
 	_assert_error(errors, ["rules/sim.json: shells.vertical_dispersion_mult: must be >= 0"])
+	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["shells"]["hull_down_vertical_mult"] = 0)
+	_assert_error(errors, ["rules/sim.json: shells.hull_down_vertical_mult: must be > 0"])
+	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["shells"]["hull_down_vertical_mult"] = "2")
+	_assert_error(errors, ["rules/sim.json: shells.hull_down_vertical_mult: expected a number"])
 	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d.erase("movement"))
 	_assert_error(errors, ["rules/sim.json: movement: missing required key"])
 	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["movement"]["standing_speed_mps"] = 0)
@@ -519,7 +524,7 @@ func test_view_files_are_optional_and_loaded_by_name() -> void:
 func test_real_view_files_are_all_loaded() -> void:
 	var db := DataDB.new()
 	db.load_dir("res://data")
-	for n in ["audio", "camera", "controls", "duel", "effects", "hud", "world"]:
+	for n in ["audio", "camera", "controls", "duel", "effects", "hud", "models", "world"]:
 		assert_true(db.has_view(n), "view/%s.json" % n)
 
 
@@ -632,6 +637,10 @@ func test_ai_difficulty_keys_are_checked() -> void:
 func test_ai_difficulty_cross_checks() -> void:
 	var errors := _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["fire_tol_min_deg"] = 9)
 	_assert_error(errors, ["ai/difficulty.json: brain.fire_tol_min_deg: must not be above brain.fire_tol_max_deg"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["cover_seek_m"] = 41)
+	_assert_error(errors, ["ai/difficulty.json: brain.cover_seek_m: must not be above brain.cover_search_m"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["cover_seek_m"] = 40)
+	assert_eq(errors, PackedStringArray(), "equal is fine")
 	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["levels"]["hard"]["max_angle_deg"] = 85)
 	_assert_error(errors, ["ai/difficulty.json: levels.hard.max_angle_deg: must be below 80"])
 	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["align_full_deg"] = 80)
@@ -971,3 +980,218 @@ func test_roster_id_may_appear_only_once() -> void:
 	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
 		d["tiers"][4]["planned"] = [{"id": "test_planned_heavy", "name": "Again", "role": "heavy"}])
 	_assert_error(errors, [ROSTER_DE + ": tiers[4].planned[0].id", "'test_planned_heavy' appears twice"])
+
+
+# --- view data: the keys added with the fair view, hull-down tag, models, light -----------------------------------
+
+## The real view file `name` with `mutate` applied, loaded into the fixture; returns the errors.
+func _view_mut(name: String, mutate: Callable) -> PackedStringArray:
+	var d := _real_view(name)
+	mutate.call(d)
+	return _load_with_view(name, d)
+
+
+func test_real_view_files_load_clean_against_the_fixture() -> void:
+	# models.json names pz4g, which the fixture does not have: every other real file is valid as it is
+	for n in ["audio", "camera", "controls", "effects", "hud", "world"]:
+		assert_eq(_load_with_view(n, _real_view(n)), PackedStringArray(), "view/%s.json" % n)
+	assert_eq(_load_with_view("duel", _fixture_duel()), PackedStringArray())
+
+
+func test_hud_hull_down_tag_is_checked() -> void:
+	var tag: Dictionary = _real_view("hud")["hull_down_tag"]
+	assert_eq(tag["text"], "HULL-DOWN")
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d.erase("hull_down_tag")),
+			["view/hud.json", "hull_down_tag", "missing"])
+	for key: String in ["text", "font_size", "color", "offset_px"]:
+		_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"].erase(key)),
+				["view/hud.json", "hull_down_tag." + key, "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"]["text"] = ""),
+			["hull_down_tag.text", "non-empty string"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"]["text"] = 5),
+			["hull_down_tag.text", "string"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"]["font_size"] = 0),
+			["hull_down_tag.font_size", "> 0"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"]["color"] = [1, 1, 1, 1, 1]),
+			["hull_down_tag.color", "colour"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"]["color"] = [1, 1, 2, 1]),
+			["hull_down_tag.color", "colour"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"]["offset_px"] = "up"),
+			["hull_down_tag.offset_px", "number"])
+	assert_eq(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"]["offset_px"] = -4), PackedStringArray(),
+			"a negative offset (below the bar line) is a number too")
+
+
+func test_hud_end_banner_y_frac_is_checked() -> void:
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["end_banner"].erase("y_frac")),
+			["view/hud.json", "end_banner.y_frac", "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["end_banner"]["y_frac"] = 1.2),
+			["end_banner.y_frac", "between 0 and 1"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["end_banner"]["y_frac"] = -0.1),
+			["end_banner.y_frac", "between 0 and 1"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["end_banner"]["y_frac"] = "top"),
+			["end_banner.y_frac", "number"])
+	assert_eq(_view_mut("hud", func(d: Dictionary) -> void: d["end_banner"]["y_frac"] = 0.0), PackedStringArray())
+	assert_eq(_view_mut("hud", func(d: Dictionary) -> void: d["end_banner"]["y_frac"] = 1.0), PackedStringArray())
+	for key: String in ["font_size", "sub_font_size", "win_color", "lose_color"]:
+		_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["end_banner"].erase(key)),
+				["end_banner." + key, "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["end_banner"]["win_color"] = [1, 0]),
+			["end_banner.win_color", "colour"])
+
+
+func test_hud_cursor_and_bot_debug_are_checked() -> void:
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d.erase("cursor")), ["hud.json", "cursor", "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["cursor"]["mode"] = "hidden"),
+			["cursor.mode", "custom_visible"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["cursor"]["mode"] = 1),
+			["cursor.mode", "string"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["cursor"]["dot_px"] = 0), ["cursor.dot_px", "> 0"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["cursor"].erase("outline_color")),
+			["cursor.outline_color", "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["cursor"]["color"] = [0.5]), ["cursor.color", "colour"])
+	assert_eq(_view_mut("hud", func(d: Dictionary) -> void: d["cursor"]["mode"] = "confined_hidden"), PackedStringArray())
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["reticle"].erase("cursor_dot_px")),
+			["reticle.cursor_dot_px", "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["bot_debug"].erase("error_color")),
+			["bot_debug.error_color", "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["bot_debug"]["font_size"] = -1),
+			["bot_debug.font_size", "> 0"])
+
+
+func test_world_light_is_checked() -> void:
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["light"].erase("tonemap")),
+			["world.json", "light.tonemap", "missing"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["light"]["tonemap"] = "hdr"),
+			["light.tonemap", "agx"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["light"]["shadow_splits"] = 3),
+			["light.shadow_splits", "1, 2, 4"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["light"]["shadow_splits"] = 2.5),
+			["light.shadow_splits", "1, 2, 4"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["light"]["shadows"] = "yes"),
+			["light.shadows", "true or false"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["light"]["ambient_source"] = "flat"),
+			["light.ambient_source", "sky"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["light"]["exposure"] = 0),
+			["light.exposure", "> 0"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["light"]["shadow_fade_start"] = 1.5),
+			["light.shadow_fade_start", "between 0 and 1"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["light"].erase("ssao")),
+			["light.ssao", "missing"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["light"]["ssao"].erase("radius")),
+			["light.ssao.radius", "missing"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["light"]["ssao"]["enabled"] = 1),
+			["light.ssao.enabled", "true or false"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["light"]["shadow_split_2"] = 0.4),
+			["light.shadow_split_2", "above the previous"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["light"]["shadow_split_1"] = 0.0),
+			["light.shadow_split_1", "above the previous"])
+
+
+func test_effects_trail_dust_and_particles_are_checked() -> void:
+	_assert_error(_view_mut("effects", func(d: Dictionary) -> void: d.erase("trail_dust")),
+			["effects.json", "trail_dust", "missing"])
+	_assert_error(_view_mut("effects", func(d: Dictionary) -> void: d["trail_dust"].erase("full_speed_mps")),
+			["trail_dust.full_speed_mps", "missing"])
+	_assert_error(_view_mut("effects", func(d: Dictionary) -> void: d["trail_dust"]["full_speed_mps"] = 0),
+			["trail_dust.full_speed_mps", "> 0"])
+	_assert_error(_view_mut("effects", func(d: Dictionary) -> void: d["trail_dust"]["min_scale"] = 2),
+			["trail_dust.min_scale", "between 0 and 1"])
+	_assert_error(_view_mut("effects", func(d: Dictionary) -> void: d["trail_dust"]["count"] = 2.5),
+			["trail_dust.count", "whole number"])
+	_assert_error(_view_mut("effects", func(d: Dictionary) -> void: d["trail_dust"]["color"] = [0.5, 0.5]),
+			["trail_dust.color", "colour"])
+	_assert_error(_view_mut("effects", func(d: Dictionary) -> void: d["particles"].erase("puff_mid")),
+			["particles.puff_mid", "missing"])
+	_assert_error(_view_mut("effects", func(d: Dictionary) -> void: d["particles"]["puff_texture_px"] = 0),
+			["particles.puff_texture_px", ">= 1"])
+	_assert_error(_view_mut("effects", func(d: Dictionary) -> void: d["particles"]["puff_mid_alpha"] = 1.5),
+			["particles.puff_mid_alpha", "between 0 and 1"])
+	_assert_error(_view_mut("effects", func(d: Dictionary) -> void: d["dust"].erase("height_m")),
+			["effects.json", "dust.height_m", "missing"])
+	_assert_error(_view_mut("effects", func(d: Dictionary) -> void: d["dust"]["lifetime_s"] = 0),
+			["dust.lifetime_s", "> 0"])
+
+
+func test_duel_default_opponent_is_checked() -> void:
+	_assert_error(_load_with_view("duel", _fixture_duel().merged({"default_opponent": "godlike"}, true)),
+			["default_opponent", "still, easy, normal, hard"])
+	var d := _fixture_duel()
+	d.erase("default_opponent")
+	_assert_error(_load_with_view("duel", d), ["default_opponent", "missing"])
+	d["default_opponent"] = "still"
+	assert_eq(_load_with_view("duel", d), PackedStringArray())
+
+
+## The real models.json with the pz4g entry renamed to the fixture's `test_pz`, so tank ids resolve.
+func _fixture_models() -> Dictionary:
+	var d := _real_view("models")
+	d["models"] = {"test_pz": (d["models"] as Dictionary)["pz4g"]}
+	return d
+
+
+func test_models_json_is_checked() -> void:
+	assert_eq(_load_with_view("models", _fixture_models()), PackedStringArray(), "valid against the fixture")
+	var d := _fixture_models()
+	d["models"] = {"ghost": d["models"]["test_pz"]}
+	_assert_error(_load_with_view("models", d), ["view/models.json", "models.ghost", "unknown tank id"])
+	d = _fixture_models()
+	d["models"]["test_pz"]["scene"] = "assets/models/pz4g.glb"
+	_assert_error(_load_with_view("models", d), ["models.test_pz.scene", "res://"])
+	d = _fixture_models()
+	d["models"]["test_pz"].erase("scene")
+	_assert_error(_load_with_view("models", d), ["models.test_pz.scene", "missing"])
+	d = _fixture_models()
+	d["models"]["test_pz"]["offset_m"] = [0, 0]
+	_assert_error(_load_with_view("models", d), ["models.test_pz.offset_m", "three numbers"])
+	d = _fixture_models()
+	d["models"]["test_pz"] = "pz4g.glb"
+	_assert_error(_load_with_view("models", d), ["models.test_pz", "expected an object"])
+	d = _fixture_models()
+	d["models"] = []
+	_assert_error(_load_with_view("models", d), ["view/models.json", "models", "expected an object"])
+	for block: String in ["team_plate", "motion", "wreck", "outline"]:
+		d = _fixture_models()
+		d.erase(block)
+		_assert_error(_load_with_view("models", d), ["view/models.json", block, "missing"])
+	d = _fixture_models()
+	d["team_plate"]["size_m"] = [0.8]
+	_assert_error(_load_with_view("models", d), ["team_plate.size_m", "two numbers"])
+	d = _fixture_models()
+	d["team_plate"]["top_enabled"] = "yes"
+	_assert_error(_load_with_view("models", d), ["team_plate.top_enabled", "true or false"])
+	d = _fixture_models()
+	d["motion"]["bob_wavelength_m"] = 0
+	_assert_error(_load_with_view("models", d), ["motion.bob_wavelength_m", "> 0"])
+	d = _fixture_models()
+	d["motion"].erase("wheel_radius_m")
+	_assert_error(_load_with_view("models", d), ["motion.wheel_radius_m", "missing"])
+	d = _fixture_models()
+	d["wreck"]["tint"] = [0.4, 0.3]
+	_assert_error(_load_with_view("models", d), ["wreck.tint", "colour"])
+	d = _fixture_models()
+	d["wreck"]["turret_tilt_deg"] = [3, 8]
+	_assert_error(_load_with_view("models", d), ["wreck.turret_tilt_deg", "three numbers"])
+	d = _fixture_models()
+	d["outline"]["min_zoom"] = 1.5
+	_assert_error(_load_with_view("models", d), ["outline.min_zoom", "between 0 and 1"])
+	d = _fixture_models()
+	d["outline"]["enabled"] = 0
+	_assert_error(_load_with_view("models", d), ["outline.enabled", "true or false"])
+
+
+func test_real_models_json_loads_clean_with_the_real_tanks() -> void:
+	var db := DataDB.new()
+	assert_eq(db.load_dir("res://data"), PackedStringArray())
+	assert_true(db.has_view("models"))
+
+
+func test_ai_hull_down_keys_are_checked() -> void:
+	var errors := _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"].erase("hull_down_flank_chance"))
+	_assert_error(errors, ["ai/difficulty.json: brain.hull_down_flank_chance: missing required key"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["hull_down_flank_chance"] = 1.5)
+	_assert_error(errors, ["ai/difficulty.json: brain.hull_down_flank_chance: must be between 0 and 1"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["levels"]["hard"].erase("hull_down_engage_mult"))
+	_assert_error(errors, ["ai/difficulty.json: levels.hard.hull_down_engage_mult: missing required key"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["levels"]["easy"]["hull_down_engage_mult"] = 0)
+	_assert_error(errors, ["ai/difficulty.json: levels.easy.hull_down_engage_mult: must be > 0"])

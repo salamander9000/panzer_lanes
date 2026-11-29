@@ -9,7 +9,8 @@ const RELOAD_EPS: float = 1.0e-6
 ## One tick for a living tank: reload countdown, bloom update, and the shot when [param fire] is set and the gun
 ## is loaded. [param turret_step] = |turret traverse| of this tick (rad, from [method Turret.step]). A shot makes
 ## exactly two draws from [param rng], always in this order: the horizontal deviation, then the vertical error
-## (same dispersion cone x `shells.vertical_dispersion_mult`). The vertical error gives the shell its hit height
+## (same dispersion cone x `shells.vertical_dispersion_mult`, times `shells.hull_down_vertical_mult` when the intended
+## target is hull-down, ADR 0018: the draw is the same, only its factor changes). The vertical error gives the shell its hit height
 ## (ADR 0015, [ShellAim]); [param state] supplies the tanks and map for the intended target. The aim point is the
 ## tank's commanded `aim_point`; before its first command (`has_aim` false; [method Match.step] ignores non-finite aim
 ## points, so it is never NaN) it is the tank's own pivot, which finds no target and gives the default aimed height.
@@ -31,12 +32,14 @@ static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules
 	if not fire or t.reload_left_s > RELOAD_EPS:
 		return null
 	t.reload_left_s = gun.reload_s
-	var muzzle := t.pivot() + SimMath.dir(t.turret_yaw) * def.barrel_length_m
+	var muzzle := t.muzzle()
 	var cone := gun.base_disp_rad + t.bloom_rad
 	var deviation := rng.randf_range(-1.0, 1.0) * cone
-	var elevation := rng.randf_range(-1.0, 1.0) * cone * rules.vertical_dispersion_mult
+	var elevation_draw := rng.randf_range(-1.0, 1.0)
 	var aim_point := t.aim_point if t.has_aim else t.pivot()
 	var aim := ShellAim.aim_at(state, t, muzzle, aim_point, rules)
+	# ADR 0018: a hull-down target is a smaller target, the vertical error is wider (same draw, bigger factor)
+	var elevation := elevation_draw * cone * ShellAim.vertical_mult(bool(aim["hull_down"]), rules)
 	var shell := ShellState.new()
 	shell.owner = t.id
 	shell.pos = muzzle

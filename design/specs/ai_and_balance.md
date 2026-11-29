@@ -104,9 +104,10 @@ var cmd: TankCommand = bot.command_for_tick(match)     # once per tick, BEFORE m
   only if the turret line misses or the turret result is poor).
 - **Data**: `data/ai/difficulty.json` (all `estimated`), keys in [data/README](../../data/README.md#aidifficultyjson).
   Levels easy / normal / hard: think 12 / 6 / 3 ticks, reaction 20 / 10 / 5, aim error 2.5 / 1.0 / 0.3 deg, lead
-  0.3 / 0.75 / 1.0, angling 0 / 0.5 / 1.0, max angle 30 / 35 / 40, retreat 0.1 / 0.25 / 0.3, `engage_range_m`
-  52 / 55 / 65 (ADR 0016, was 70 / 85 / 85), `fire_range_m` 60 / 90 / 90, `flank_trigger_frac` 0 / 0.9 / 0.9 (P4, below), cover on hp < 0 / 0.5 / 0.6 and
-  **never for reload** (`cover_reload_min_s` 99 at every level, see "Fair view"); `angle_samples` 8; plus a shared
+  0.3 / 0.75 / 1.0, `max_bloom_deg` 3.0 / 1.2 / 0.9 (hard 0.7 -> 0.9: at 0.7 hard waited for the bloom to settle and fired less than
+  normal, the Pz IV G mirror ladder inverted), angling 0 / 0.5 / 1.0, max angle 30 / 35 / 40, retreat 0.1 / 0.25 / 0.3, `engage_range_m`
+  52 / 55 / 65 (ADR 0016, was 70 / 85 / 85), `fire_range_m` 60 / 90 / 90, `flank_trigger_frac` 0 / 0.9 / 0.9 (P4, below), cover on hp < 0 / 0.5 / 0.5 and while at least
+  99 / 4.0 / 4.0 s of reload are left (easy never; see "Hull-down (ADR 0018)"); `hull_down_engage_mult` 1.0 / 0.7 / 0.6; `angle_samples` 8; plus a shared
   `brain` block (steering, cover, stuck, aim). Structural consts left in code carry a `##` reason (`AMMO_KIND`,
   `COVER_RAY_M`, `PUSH_DEADBAND`, ...).
 - Tried and reverted: an "orbit" flank goal (perpendicular to the enemy->bot line, committed side): more flank time,
@@ -178,7 +179,7 @@ removed from `duel_arena.json` (measured seat 0 head-on 71.5 -> 47 %). The bot i
   48 % of the time, showed its side to the standing easy bot and lost 72 % to it (ladder inverted). Tests: M4-like bot
   vs a thicker front -> flank; vs a side it can penetrate -> engage; even exchange -> no flank; no better flank position
   -> no flank; easy never flanks; flank keeps a fighting distance.
-- **Cover for reload removed** (data: `cover_reload_min_s` normal 3.0 -> 99, hard 2.5 -> 99; hp-based cover stays): with
+- **Cover for reload removed** (superseded by "Hull-down (ADR 0018)" below, which turns it on again with a near-wall search) (data: `cover_reload_min_s` normal 3.0 -> 99, hard 2.5 -> 99; hp-based cover stays): with
   the symmetric map (below) both seats have a wall near the fight, and hiding behind it every reload cost the normal and
   hard bots (hull-down shows a turret no better than the hull, review finding 3 / P7): hard beat easy only 52 % (was 100 %). Without it
   the ladder is hard > normal > easy again (60 duels each, seed 3001, M4 mirror: hard beat normal 100 %, normal beat easy
@@ -213,3 +214,44 @@ removed from `duel_arena.json` (measured seat 0 head-on 71.5 -> 47 %). The bot i
   `Vision.segment_blocked` (`BotLos.segment_blocked` stays as a pass-through for the tests).
 - **P2** (data, balancer batch 2026-11-29): `m3_75` `ammo.ap.pen_mm` +12 % (92 / 84 / 76 / 69 / 62), now an `estimated`
   gameplay value (see the gun's note); the only step that gave Pz IV vs M4 head-on 42 % and flank 55 %.
+
+### Hull-down (ADR 0018, `view-fairness`, sim / bot half)
+
+- **Expected damage = damage x hit chance.** `DuelBot._evaluate` returns `{dmg (expected), hit_dmg, chance, result, part,
+  hull_down}`: `hit_dmg` is the damage of one hit, `chance` is `ShellAim.hit_chance` ([tank_combat as
+  built](tank_combat.md#sim-roadmap-11-13)), `dmg = hit_dmg x chance`. A hull-down enemy (the low wall hides its hull, so the
+  turret is evaluated) is a small target: the chance falls with distance and dispersion. **Like with like:** the fire gate
+  (`min_fire_dmg_frac`), `_best_frac` and the flank gain compare **per-hit** damage (`hit_dmg`), as the enemy's damage on me
+  (`damage_at_offset`) is per hit too; the low chance against a hull-down enemy is handled by its own rule
+  (`hull_down_flank_chance`, below) and never stops a shot (a first version gated on `dmg` and held fire at range).
+  The angling search stays on pure armour numbers (`with_chance` false). Shot distances use `TankState.muzzle()` like the sim.
+- **Against a hull-down enemy**: (1) it stands closer: `levels.*.hull_down_engage_mult` (1.0 / 0.7 / 0.6) scales the fighting
+  distance (approach stop, stand-off, back-off band), easy ignores it; (2) levels that flank (`flank_trigger_frac` > 0) take the
+  flank behaviour (score `flank_score`) while the chance to hit it is below `brain.hull_down_flank_chance` (0.6), whether or
+  not a flank position is a better armour shot: the point is to get round the wall.
+- **Cover is back** (B032): the search for a wall to hide behind while reloading or damaged is limited to
+  `brain.cover_seek_m` (20 m; the retreat keeps `cover_search_m` 40): in the first retuning the 40 m trip across the open
+  cost more than the wall gave (234 ticks in the cover behaviour, never near the spot, 0 % of the time hull-down). Cover on
+  reload while at least `cover_reload_min_s` (4.0 s at normal / hard, easy 99 = never) is left, or hp below `cover_hp_frac`
+  (0.5 / 0.5) with `cover_hp_score` 1.2 (above the engage score 1, so the hp trigger alone wins). Shorter reload thresholds
+  (2.0 / 3.0 s) hid every reload and cost the ladder (hard vs easy fell to 40-80 %).
+- **Metrics** (`tools/duel_batch.gd`, per tank): `shots_hd` (own shots at a hull-down target, `shot_fired.hull_down`),
+  `hits_hd`, `hits_hd_turret`, `low_cover_hd` (walled), `over_hd` (flew over), `hull_down_share` (share of its alive ticks a
+  wall hid its own hull from the enemy's pivot). The summary prints "vs hull-down targets: shots, hit rate, turret share of
+  the hits, walled, flew over" and "own time hull-down".
+- **Numbers** (fix round, 40-run batches, `--start random`, seed 1, normal unless stated; `shells.hull_down_vertical_mult` 3.0
+  and hard `max_bloom_deg` 0.9 from the balancer): Pz IV G mirror hard vs normal 47.5 % (50.5 % at n = 100; was 23-40 %), M4
+  mirror hard vs normal 80 % (balancer, n = 40: 72.5 %), normal vs easy 90-100 %; pz4g vs m4_75 head-on (40) 55 % (balancer
+  n = 200: 51.0 %, TTK 22.5 s), flank (200) 53.3 %, M4 mirror `--swap off` (100) seat 0 60.3 % of decided. Hit rate against
+  hull-down targets (own shots, flank start): 87.5 % at mult 2.0, 66-79 % at 3.0, 60 % at 4.0 (open about 91 %); in the M4
+  hard vs normal batch 17 hull-down shots at 70.6 % and 11 at 54.5 %, 12-18 % of them walled, 18 % flew over. Own time
+  hull-down 0-6 %.
+- **Finding: in the duel arena the bots almost never get hull-down** (3-6 % of their time, a few shots per batch at hull-down
+  targets). Reasons: the reload trigger (`cover_reload_min_s` 4.0) is longer than the 3.5-3.8 s reloads of the M4 / Pz IV G, so
+  it never fires for them; the hp trigger (below 0.5) comes late, the fight is mostly over; and there is rarely a low wall within
+  `cover_seek_m` (20 m) in the 40-70 m fight band. Needs a bot rule (hold a hull-down spot and fire from it; choose the
+  fighting spot behind a wall) and / or more low walls in the middle of the map later; the hull-down numbers above are mostly
+  for the player's side.
+- Tests: `tests/sim/test_hull_down_spread.gd` (spread, borders, events, hit-chance helper, determinism),
+  `tests/sim/test_duel_bot.gd` (profile keys, expected damage x chance, closing in, flanking, determinism),
+  `tests/unit/test_batch.gd` (metrics).

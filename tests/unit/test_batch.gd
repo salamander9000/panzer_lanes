@@ -134,3 +134,39 @@ func test_summary_counts_and_timeouts() -> void:
 	assert_true(text.contains("pz4h"), text)
 	assert_true(text.contains("mean hit range"), text)
 	assert_eq(DuelBatch.summary([] as Array[Dictionary]).size(), 0)
+
+
+func test_hull_down_metrics_are_in_the_lines_and_the_summary() -> void:
+	var r := DuelBatch.run_one(_db, _opts(), 0)
+	for who: String in ["a", "b"]:
+		var t: Dictionary = r[who]
+		for key: String in ["shots_hd", "hits_hd", "hits_hd_turret", "low_cover_hd", "over_hd", "hull_down_share"]:
+			assert_true(t.has(key), "%s.%s" % [who, key])
+		assert_false(t.has("hull_down_ticks"), "the raw tick counters are folded into the share")
+		assert_true(float(t["hull_down_share"]) >= 0.0 and float(t["hull_down_share"]) <= 1.0)
+		assert_lte(int(t["hits_hd"]), int(t["shots_hd"]), "hull-down hits cannot exceed hull-down shots")
+		assert_lte(int(t["hits_hd_turret"]), int(t["hits_hd"]))
+	var text := "\n".join(DuelBatch.summary([r] as Array[Dictionary]))
+	assert_true(text.contains("vs hull-down targets"), text)
+	assert_true(text.contains("own time hull-down"), text)
+
+
+func test_hull_down_tally_counts_flagged_shots_hits_and_expiries() -> void:
+	var acc: Array[Dictionary] = [DuelBatch._new_acc(), DuelBatch._new_acc()]
+	var dead: Array[bool] = [false, false]
+	var sees: Array[bool] = [true, true]
+	DuelBatch._tally(SimEvent.new(1, &"shot_fired", {"tank": 0, "hull_down": true, "aim_target": 1}), acc, dead, sees, 50.0)
+	DuelBatch._tally(SimEvent.new(1, &"shot_fired", {"tank": 0, "hull_down": false, "aim_target": 1}), acc, dead, sees, 50.0)
+	DuelBatch._tally(SimEvent.new(2, &"shell_hit", {"owner": 0, "target": 1, "part": "turret", "face": "front", "impact_deg": 5.0,
+		"result": "pen", "damage": 100, "distance": 50.0, "over": 0, "hull_down": true}), acc, dead, sees, 50.0)
+	DuelBatch._tally(SimEvent.new(2, &"shell_expired", {"owner": 0, "reason": "low_cover", "over": 0, "hull_down": true}),
+			acc, dead, sees, 50.0)
+	DuelBatch._tally(SimEvent.new(2, &"shell_expired", {"owner": 0, "reason": "range", "over": 1, "hull_down": true}),
+			acc, dead, sees, 50.0)
+	assert_eq(acc[0]["shots"], 2)
+	assert_eq(acc[0]["shots_hd"], 1)
+	assert_eq(acc[0]["hits_hd"], 1)
+	assert_eq(acc[0]["hits_hd_turret"], 1)
+	assert_eq(acc[0]["low_cover_hd"], 1)
+	assert_eq(acc[0]["over_hd"], 1)
+	assert_eq(acc[1]["shots_hd"], 0)

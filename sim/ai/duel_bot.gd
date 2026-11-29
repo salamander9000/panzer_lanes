@@ -69,6 +69,9 @@ var _best_frac: float = 1.0
 var _best_result: String = "pen"
 ## A flank position would give a clearly better expected hit than the current spot (see `_update_aim_choice`).
 var _flank_better: bool = false
+## The believed enemy is hull-down from here (ADR 0018) and the share of my shots that can hit it.
+var _enemy_hull_down: bool = false
+var _best_chance: float = 1.0
 var _aim_err: float = 0.0
 var _aim_err_until: int = 0
 var _ready_wait: int = 0
@@ -211,6 +214,7 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 			angle_offset = _pick_angle(me, ghost, _est, m.rules)
 	else:
 		angle_offset = 0.0
+		_enemy_hull_down = false
 	# retreat first: hurt, the enemy not almost dead, and recently seen
 	if hpf < p.retreat_hp_frac and _target.last_seen.hp_frac >= p.finish_hp_frac and age <= p.retreat_memory_ticks:
 		last_behaviour = RETREAT
@@ -231,12 +235,14 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 				s_flank = p.flank_score
 		elif _flank_better and _best_frac < p.flank_trigger_frac:
 			s_flank = p.flank_score
+	if p.flank_trigger_frac > 0.0 and _enemy_hull_down and _best_chance < p.hull_down_flank_chance:
+		s_flank = p.flank_score   # ADR 0018: a hull-down enemy is a small target at range: go round the wall
 	var wants_reload := me.reload_left_s >= p.cover_reload_min_s
 	var wants_hp := hpf < p.cover_hp_frac
 	if cur == COVER and tick < _cover_commit_until and me.pos.distance_to(_cover_pos) > p.arrive_m * p.cover_arrive_mult:
 		s_cover = INF   # on the way: finish the move
 	elif (wants_reload or wants_hp) and dist <= p.engage_range_m * p.cover_trigger_range_mult:
-		if _find_cover(m, me, _est, p.cover_search_m):
+		if _find_cover(m, me, _est, p.cover_seek_m):
 			s_cover = (p.cover_reload_score if wants_reload else 0.0) + (p.cover_hp_score if wants_hp else 0.0)
 			if cur == COVER:
 				s_cover += p.behaviour_hysteresis
@@ -253,7 +259,7 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	match next:
 		ENGAGE:
 			var back := (me.pos - _est).normalized()
-			_driver.set_goal(me, _est + back * p.engage_range_m * p.approach_stop_frac)
+			_driver.set_goal(me, _est + back * _engage_range() * p.approach_stop_frac)
 		FLANK:
 			_driver.set_goal(me, _flank_point(me, ghost))
 		COVER:
@@ -385,18 +391,30 @@ func _search_cover(me: TankState, enemy_pos: Vector2, max_dist: float) -> bool:
 
 ## Expected result of firing from [param shooter_pos] at the hull centre of [param target] under the hull-target rule
 ## (ADR 0015): `{dmg, result, part}`. The shell is aimed at the hull; when a low obstacle in [param lows] hides the hull
-## (hull-down) the shooter aims at the turret instead, so that is what is evaluated. `dmg` is 0 on a miss or a ricochet;
-## a hull hit behind low cover is not possible here (the aim switches to the turret), `result` is then the turret's.
-func _evaluate(shooter_pos: Vector2, target: TankState, rules: SimRules, gun: GunDef, lows: Array[ConvexPoly]) -> Dictionary:
-	var e := Armour.expected_vs_tank(gun, shooter_pos, target, rules.armour, AMMO_KIND)
+## (hull-down) the shooter aims at the turret instead, so that is what is evaluated. `dmg` is the expected damage: the
+## damage of the hit times `chance`, the share of shots that can hit at all ([method ShellAim.hit_chance], ADR 0018: the
+## wider vertical spread against a hull-down target); it is 0 on a miss or a ricochet. `hit_dmg` is the damage of one hit:
+## the fire gate and the flank scoring use it (like with like: the enemy's damage on me is per hit too), `dmg` is for
+## reading and tests. Callers pass the muzzle as [param shooter_pos] where it is the shot (the sim's distance and
+## hull-down origin); the flank scoring passes a planned hull position. `hull_down` whether the hull was hidden. With [param with_chance] false `chance` is 1 and `dmg` = `hit_dmg` (the
+## angling model compares armour only). A hull hit behind low cover is not possible here (the aim switches to the
+## turret), `result` is then the turret's.
+func _evaluate(shooter_pos: Vector2, target: TankState, rules: SimRules, gun: GunDef, lows: Array[ConvexPoly],
+		with_chance: bool = true) -> Dictionary:
+	var sim_rules: SimRules = rules if with_chance else null
+	var e := Armour.expected_vs_tank(gun, shooter_pos, target, rules.armour, AMMO_KIND, Vector2.INF, false, sim_rules)
+	var down := false
 	if not e["hit"]:
-		return {"dmg": 0.0, "result": "miss", "part": ""}
+		return {"dmg": 0.0, "hit_dmg": 0.0, "chance": 0.0, "result": "miss", "part": "", "hull_down": false}
 	if target.def.has_turret and not lows.is_empty() \
 			and BotLos.low_cover_blocks(shooter_pos, e["point"], lows, rules.low_cover_m):
-		e = Armour.expected_vs_tank(gun, shooter_pos, target, rules.armour, AMMO_KIND, Vector2.INF, true)
+		down = true
+		e = Armour.expected_vs_tank(gun, shooter_pos, target, rules.armour, AMMO_KIND, Vector2.INF, true, sim_rules)
 		if not e["hit"]:
-			return {"dmg": 0.0, "result": "covered", "part": ""}
-	return {"dmg": float(e["damage"]), "result": e["result"], "part": e["part"]}
+			return {"dmg": 0.0, "hit_dmg": 0.0, "chance": 0.0, "result": "covered", "part": "", "hull_down": true}
+	var chance := float(e["hit_chance"])
+	return {"dmg": float(e["damage"]) * chance, "hit_dmg": float(e["damage"]), "chance": chance,
+		"result": e["result"], "part": e["part"], "hull_down": down}
 
 
 ## Records what a shot from here would do to the believed enemy (damage fraction and result) and whether flanking is
@@ -408,15 +426,19 @@ func _evaluate(shooter_pos: Vector2, target: TankState, rules: SimRules, gun: Gu
 func _update_aim_choice(m: Match, me: TankState, ghost: TankState) -> void:
 	var p := profile
 	var gun := me.def.gun
-	var ev := _evaluate(me.pivot(), ghost, m.rules, gun, _low)
-	_best_frac = float(ev["dmg"]) / gun.base_damage()
+	var ev := _evaluate(me.muzzle(), ghost, m.rules, gun, _low)
+	# like with like: my per-hit damage is compared with the enemy's per-hit damage (`damage_at_offset`) and with the
+	# per-hit damage from a flank position; how rarely a hull-down enemy is hit is handled by `hull_down_flank_chance`
+	_best_frac = float(ev["hit_dmg"]) / gun.base_damage()
 	_best_result = str(ev["result"])
+	_best_chance = float(ev["chance"])
+	_enemy_hull_down = bool(ev["hull_down"])
 	_flank_better = false
 	if p.flank_trigger_frac > 0.0 and _best_result != "pen":
 		var theirs := damage_at_offset(me, ghost, _est, angle_offset, m.rules) / ghost.def.gun.base_damage()
 		if theirs - _best_frac >= p.flank_deficit_frac:
 			var ef := _evaluate(_flank_goal(me, ghost), ghost, m.rules, gun, _low)
-			_flank_better = ef["result"] == "pen" or float(ef["dmg"]) / gun.base_damage() - _best_frac >= p.flank_gain_frac
+			_flank_better = ef["result"] == "pen" or float(ef["hit_dmg"]) / gun.base_damage() - _best_frac >= p.flank_gain_frac
 	_aim_half_w = ghost.def.hull_width_m * 0.5
 
 
@@ -431,7 +453,7 @@ func _hull_damage(enemy_ghost: TankState, offset: float, rules: SimRules) -> flo
 	var bearing := SimMath.heading_of(_self_ghost.pos - enemy_ghost.pos)   # enemy -> me
 	# my square-on heading faces the enemy: bearing + PI
 	_self_ghost.heading = SimMath.wrap_angle(bearing + PI + offset)
-	return float(_evaluate(enemy_ghost.pivot(), _self_ghost, rules, enemy_ghost.def.gun, _none)["dmg"])
+	return float(_evaluate(enemy_ghost.muzzle(), _self_ghost, rules, enemy_ghost.def.gun, _none, false)["dmg"])
 
 
 ## The hull offset with the lowest worst-case enemy damage within `max_angle` (smaller angles and the current side win
@@ -514,12 +536,13 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 	if me.bloom_rad > p.max_bloom_rad and _ready_wait < p.bloom_patience_ticks:
 		fire_block = &"bloom"
 		return
-	var muzzle := pivot + SimMath.dir(me.turret_yaw) * me.def.barrel_length_m
+	var muzzle := me.muzzle()
 	if Vision.segment_blocked(muzzle, pivot + SimMath.dir(SimMath.heading_of(aim_vec)) * _dist, _high, m.state.wrecks):
 		fire_block = &"line"
 		return
-	var ev := _evaluate(pivot, ghost, m.rules, gun, _low)
-	if float(ev["dmg"]) < p.min_fire_dmg_frac * gun.base_damage() or ev["result"] == "ricochet":
+	var ev := _evaluate(muzzle, ghost, m.rules, gun, _low)
+	# the gate is "is a hit worth it" (per-hit damage); how likely a hit is does not stop the shot (ADR 0018)
+	if float(ev["hit_dmg"]) < p.min_fire_dmg_frac * gun.base_damage() or ev["result"] == "ricochet":
 		fire_block = &"result"
 		return
 	fire_block = &"ok"
@@ -530,6 +553,12 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 
 
 # --- movement --------------------------------------------------------------------------------------------------
+
+## The fighting distance the bot stands off at: `engage_range_m`, closer by `hull_down_engage_mult` while the enemy is
+## hull-down (ADR 0018: a smaller target is hit more often from close by).
+func _engage_range() -> float:
+	return profile.engage_range_m * (profile.hull_down_engage_mult if _enemy_hull_down else 1.0)
+
 
 ## The farthest a bot fires at: the gun's range scaled by `fire_range_frac`, and never beyond the level's `fire_range_m`.
 func _fire_range(gun: GunDef) -> float:
@@ -546,13 +575,13 @@ func _movement(me: TankState) -> Vector2:
 	var dist := me.pos.distance_to(_est)
 	match last_behaviour:
 		ENGAGE:
-			var stand := dist <= p.engage_range_m
+			var stand := dist <= _engage_range()
 			if not stand and _target.visible_now and me.reload_left_s <= p.stop_to_fire_s \
 					and dist <= _fire_range(me.def.gun):
 				stand = true
 			if stand:
 				# too close for the fight band: back off with the front to the enemy toward the stand-off point
-				if p.min_range_frac > 0.0 and _target.visible_now and dist < p.engage_range_m * p.min_range_frac:
+				if p.min_range_frac > 0.0 and _target.visible_now and dist < _engage_range() * p.min_range_frac:
 					return _driver.go(me, true, to_enemy + angle_offset)
 				return _driver.hold(me, to_enemy + angle_offset)
 			return _driver.go(me, false, to_enemy)

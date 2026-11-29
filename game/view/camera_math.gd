@@ -51,6 +51,30 @@ static func zoom_rect(u: float, mid: float, close: Vector2, default_rect: Vector
 	return Vector2(a.x * pow(b.x / a.x, t), a.y * pow(b.y / a.y, t))
 
 
+## The shared world rectangle (ADR 0016, B031): [param size] (east-west x north-south metres) centred on the camera
+## focus [param focus] (sim plane). Every screen sees all of it, whatever its aspect ratio.
+static func world_rect(focus: Vector2, size: Vector2) -> Rect2:
+	return Rect2(focus - size * 0.5, size)
+
+
+## True when [param p] is inside the shared world rectangle (the border counts as inside).
+static func rect_contains(focus: Vector2, size: Vector2, p: Vector2) -> bool:
+	var d := (p - focus).abs()
+	return d.x <= size.x * 0.5 and d.y <= size.y * 0.5
+
+
+## Where the ray from the rectangle's centre [param focus] towards [param p] leaves the shared world rectangle
+## (the point on its border; for an arrow at the border). [param p] equal to [param focus] gives [param focus].
+static func rect_border_point(focus: Vector2, size: Vector2, p: Vector2) -> Vector2:
+	var d := p - focus
+	if d.is_zero_approx():
+		return focus
+	var half := size * 0.5
+	var kx := half.x / absf(d.x) if absf(d.x) > 1.0e-9 else INF
+	var kz := half.y / absf(d.y) if absf(d.y) > 1.0e-9 else INF
+	return focus + d * minf(kx, kz)
+
+
 ## Linear interpolation between three keys at the zoom positions 0, [param mid] and 1 (e.g. the look-ahead scale).
 static func zoom_keyed(u: float, mid: float, close: float, default_value: float, far: float) -> float:
 	var k := clampf(u, 0.0, 1.0)

@@ -254,7 +254,7 @@ static func _expire(shell: ShellState, state: MatchState, events: Array[SimEvent
 		point: Vector2) -> void:
 	events.append(SimEvent.new(state.tick, &"shell_expired", {
 		"shell": shell.id, "owner": shell.owner, "reason": reason, "obstacle": obstacle, "point": SimEvent.vec(point),
-		"hit_height": shell.hit_height, "over": shell.over_ids.size(),
+		"hit_height": shell.hit_height, "over": shell.over_ids.size(), "hull_down": shell.aim_hull_down,
 	}))
 
 
@@ -277,7 +277,7 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 		"impact_deg": rad_to_deg(fh["h"]), "theta_deg": rad_to_deg(res["theta"]),
 		"effective_mm": res["effective_mm"], "pen": pen, "distance": r["distance"], "r": res["r"],
 		"result": res["result"], "damage": damage, "hp": target.hp, "point": SimEvent.vec(fh["point"]),
-		"hit_height": shell.hit_height, "over": shell.over_ids.size(),
+		"hit_height": shell.hit_height, "over": shell.over_ids.size(), "hull_down": shell.aim_hull_down,
 	}))
 	if not was_alive or target.hp > 0:
 		return null

@@ -28,6 +28,9 @@ condition that a bigger or wider screen gives no advantage.
   direction at the default zoom.
 - **Off-screen indicators.** Enemies in sight but outside the screen get an edge arrow, and hits taken from an
   unseen shooter show a direction indicator.
+  - Amended 2026-11-30 (B031, David): the edge applies at the shared world rectangle of the camera fit, not at the
+    screen edge. An enemy outside that rectangle is shown only as an edge arrow, so a wider screen shows no extra
+    enemies. It still shows extra terrain and allies.
 
 ## Alternatives
 - Zoom far out (fights at 50-120 m, tiny tanks); shrink the fight (25-50 m, max ~60 m): see the decision

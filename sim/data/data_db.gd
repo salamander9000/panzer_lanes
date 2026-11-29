@@ -36,7 +36,7 @@ const ABILITY_KEYS: Array[String] = ["E"]
 
 # Schema mini-language: a key ending in "?" is optional, a String value is a type, a Dictionary value is a nested
 # object. Types: str, bool, arr, strs (array of strings), vec2 (array of two numbers), color (3 or 4 numbers 0..1),
-# obj (any object), enum:a|b|c,
+# vec3 (array of three numbers), obj (any object), enum:a|b|c,
 # float (any number), pos (> 0), nonneg (>= 0), frac (0..1), int (whole number), int+ (whole number >= 1),
 # int0 (whole number >= 0).
 # Keys not listed (`historical`, `refs`, `note`, ...) are allowed and not checked.
@@ -63,6 +63,7 @@ const _SIM_SCHEMA: Dictionary = {
 		"aim_snap_m": "pos",
 		"default_aim_height_m": "nonneg",
 		"vertical_dispersion_mult": "nonneg",
+		"hull_down_vertical_mult": "pos",
 	},
 	"movement": {"standing_speed_mps": "pos"},
 	"vision": {"default_m": "pos"},
@@ -192,6 +193,7 @@ const _VIEW_DUEL_SCHEMA: Dictionary = {
 	"default_player_tank": "str",
 	"default_target_tank": "str",
 	"default_start": "str",
+	"default_opponent": "enum:still|easy|normal|hard",
 	"player_team": "int",
 	"target_team": "int",
 	"demo_gap_m": "pos",
@@ -300,6 +302,34 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 		"sun_yaw_deg": "float",
 		"ambient_energy": "nonneg",
 		"shadow_max_distance_m": "nonneg",
+		"sun_angular_distance_deg": "nonneg",
+		"shadows": "bool",
+		"shadow_splits": "enum_int:1|2|4",
+		"shadow_blur": "nonneg",
+		"shadow_range_cam_factor": "nonneg",
+		"shadow_third_person_m": "nonneg",
+		"shadow_split_1": "frac",
+		"shadow_split_2": "frac",
+		"shadow_split_3": "frac",
+		"shadow_blend_splits": "bool",
+		"shadow_fade_start": "frac",
+		"shadow_pancake_size_m": "nonneg",
+		"shadow_bias": "nonneg",
+		"shadow_normal_bias": "nonneg",
+		"ambient_source": "enum:sky|color",
+		"ambient_sky_contribution": "frac",
+		"tonemap": "enum:linear|reinhard|filmic|aces|agx",
+		"exposure": "pos",
+		"ssao": {
+			"enabled": "bool",
+			"radius": "pos",
+			"intensity": "nonneg",
+			"power": "pos",
+			"detail": "frac",
+			"horizon": "frac",
+			"sharpness": "frac",
+			"light_affect": "frac",
+		},
 	},
 }
 
@@ -326,6 +356,31 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"range_text_size": "nonneg",
 		"range_text_dx_px": "nonneg",
 		"range_text_dy_px": "nonneg",
+		"cursor_dot_px": "nonneg",
+	},
+	"cursor": {
+		"mode": "enum:custom_visible|confined_hidden",
+		"dot_px": "pos",
+		"outline_px": "nonneg",
+		"color": "color",
+		"outline_color": "color",
+	},
+	"bot_debug": {
+		"font_size": "pos",
+		"left_px": "nonneg",
+		"top_px": "nonneg",
+		"color": "color",
+		"error_color": "color",
+		"marker_radius_px": "nonneg",
+		"marker_line_px": "nonneg",
+		"marker_color": "color",
+		"marker_font_size": "nonneg",
+	},
+	"hull_down_tag": {
+		"text": "str",
+		"font_size": "pos",
+		"color": "color",
+		"offset_px": "float",
 	},
 	"reload_ring": {
 		"radius_px": "nonneg",
@@ -386,6 +441,7 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"color": "color",
 	},
 	"end_banner": {
+		"y_frac": "frac",
 		"font_size": "pos",
 		"sub_font_size": "nonneg",
 		"win_color": "color",
@@ -485,6 +541,19 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 		"lifetime_s": "pos",
 		"speed_mps": "nonneg",
 		"size_m": "nonneg",
+		"color": "color",
+		"spread_deg": "nonneg",
+		"gravity_mps2": "float",
+		"height_m": "nonneg",
+	},
+	"trail_dust": {
+		"min_speed_mps": "nonneg",
+		"full_speed_mps": "pos",
+		"min_scale": "frac",
+		"count": "int",
+		"lifetime_s": "pos",
+		"size_m": "nonneg",
+		"speed_mps": "nonneg",
 		"color": "color",
 		"spread_deg": "nonneg",
 		"gravity_mps2": "float",
@@ -595,10 +664,50 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 		"free_pad_s": "nonneg",
 		"shrink_end_scale": "nonneg",
 		"shrink_rate": "nonneg",
+		"puff_texture_px": "int+",
+		"puff_mid": "frac",
+		"puff_mid_alpha": "frac",
 	},
 	"hit_shape": {
 		"spread_deg": "nonneg",
 		"gravity_mps2": "float",
+	},
+}
+
+const _VIEW_MODELS_SCHEMA: Dictionary = {
+	"models": "obj",   # tank id -> {scene, offset_m}: _check_models
+	"team_plate": {
+		"top_enabled": "bool",
+		"size_m": "vec2",
+		"position_m": "vec3",
+		"height_m": "nonneg",
+	},
+	"motion": {
+		"track_half_width_m": "nonneg",
+		"recoil_m": "nonneg",
+		"recoil_back_s": "pos",
+		"recoil_return_s": "pos",
+		"pitch_deg_per_mps2": "nonneg",
+		"pitch_max_deg": "nonneg",
+		"pitch_smooth_s": "nonneg",
+		"accel_smooth_s": "nonneg",
+		"bob_amplitude_m": "nonneg",
+		"bob_wavelength_m": "pos",
+		"bob_full_speed_mps": "pos",
+		"wheel_radius_m": "nonneg",
+	},
+	"wreck": {
+		"tint": "color",
+		"turret_offset_m": "vec3",
+		"turret_tilt_deg": "vec3",
+		"gun_droop_deg": "float",
+	},
+	"outline": {
+		"enabled": "bool",
+		"color": "color",
+		"grow_px": "nonneg",
+		"grow_min_m": "nonneg",
+		"min_zoom": "frac",
 	},
 }
 
@@ -680,6 +789,7 @@ const _AI_LEVEL: Dictionary = {
 	"flank_trigger_frac": "frac",
 	"cover_hp_frac": "frac",
 	"cover_reload_min_s": "pos",
+	"hull_down_engage_mult": "pos",
 }
 
 const _AI_BRAIN: Dictionary = {
@@ -702,10 +812,12 @@ const _AI_BRAIN: Dictionary = {
 	"flank_release_mult": "pos",
 	"flank_gain_frac": "frac",
 	"flank_deficit_frac": "nonneg",
+	"hull_down_flank_chance": "frac",
 	"flank_step_deg": "pos",
 	"cover_reload_score": "nonneg",
 	"cover_hp_score": "nonneg",
 	"cover_search_m": "pos",
+	"cover_seek_m": "pos",
 	"cover_commit_s": "nonneg",
 	"cover_gap_m": "nonneg",
 	"cover_min_extent_mult": "nonneg",
@@ -1093,13 +1205,51 @@ func _load_view(root: String) -> void:
 				_check_obj(d, _VIEW_CONTROLS_SCHEMA, rel, "")
 			"world":
 				_check_obj(d, _VIEW_WORLD_SCHEMA, rel, "")
+				_check_world_light(d, rel)
 			"hud":
 				_check_obj(d, _VIEW_HUD_SCHEMA, rel, "")
 			"effects":
 				_check_obj(d, _VIEW_EFFECTS_SCHEMA, rel, "")
 			"audio":
 				_check_obj(d, _VIEW_AUDIO_SCHEMA, rel, "")
+			"models":
+				_check_obj(d, _VIEW_MODELS_SCHEMA, rel, "")
+				_check_models(d, rel)
 		_view[name] = _freeze(d)
+
+
+## Extra models check: every `models.<tank id>` entry has a `res://` scene path and a three-number `offset_m`.
+## (That the tank id exists is checked in [method _check_view_references].)
+func _check_models(d: Dictionary, rel: String) -> void:
+	var models: Variant = d.get("models")
+	if not (models is Dictionary):
+		return
+	for id: String in models:
+		var entry: Variant = models[id]
+		var path := "models." + id
+		if not (entry is Dictionary):
+			_err(rel, path, "expected an object, got %s" % _describe(entry))
+			continue
+		_check_obj(entry, {"scene": "str", "offset_m": "vec3"}, rel, path)
+		var scene: Variant = (entry as Dictionary).get("scene")
+		if scene is String and not (scene as String).begins_with("res://"):
+			_err(rel, path + ".scene", "must be a res:// path, got '%s'" % scene)
+
+
+## Extra world light check: the shadow split positions rise (`shadow_split_1` < `_2` < `_3`).
+func _check_world_light(d: Dictionary, rel: String) -> void:
+	var light: Variant = d.get("light")
+	if not (light is Dictionary):
+		return
+	var prev := 0.0
+	for i in 3:
+		var v: Variant = (light as Dictionary).get("shadow_split_%d" % (i + 1))
+		if not _is_num(v):
+			return   # the schema check already reported it
+		if float(v) <= prev:
+			_err(rel, "light.shadow_split_%d" % (i + 1), "must be above the previous split (%s)" % str(prev))
+			return
+		prev = float(v)
 
 
 ## Extra camera check: the zoom rectangles are positive and ordered close <= default <= far on both sides, and the far one
@@ -1168,6 +1318,9 @@ func _check_ai_difficulty(d: Dictionary, rel: String) -> void:
 		if _is_num(b.get("fire_tol_min_deg")) and _is_num(b.get("fire_tol_max_deg")) \
 				and float(b["fire_tol_min_deg"]) > float(b["fire_tol_max_deg"]):
 			_err(rel, "brain.fire_tol_min_deg", "must not be above brain.fire_tol_max_deg")
+		if _is_num(b.get("cover_seek_m")) and _is_num(b.get("cover_search_m")) \
+				and float(b["cover_seek_m"]) > float(b["cover_search_m"]):
+			_err(rel, "brain.cover_seek_m", "must not be above brain.cover_search_m (the retreat looks at least as far)")
 		if _is_num(b.get("align_full_deg")) and _is_num(b.get("align_zero_deg")) \
 				and (float(b["align_full_deg"]) >= float(b["align_zero_deg"]) or float(b["align_zero_deg"]) >= 90.0):
 			_err(rel, "brain.align_full_deg", "must be below brain.align_zero_deg, which must be below 90")
@@ -1204,6 +1357,11 @@ func _check_view_references() -> void:
 			var starts: Variant = _maps[map_id].get("starts")
 			if starts is Dictionary and not (starts as Dictionary).has(start):
 				_err("view/duel.json", "default_start", "map '%s' has no start '%s'" % [map_id, start])
+	var models: Variant = _view.get("models")
+	if models is Dictionary and (models.get("models") is Dictionary):
+		for id: String in models["models"]:
+			if not _tanks.has(id):
+				_err("view/models.json", "models." + id, "unknown tank id '%s'" % id)
 	var audio: Variant = _view.get("audio")
 	if audio is Dictionary:
 		var cues: Variant = audio.get("cues")
@@ -1260,6 +1418,11 @@ func _check_value(v: Variant, spec: String, file: String, path: String) -> void:
 		elif not options.has(v):
 			_err(file, path, "'%s' is not one of %s" % [v, ", ".join(options)])
 		return
+	if spec.begins_with("enum_int:"):
+		var options := spec.substr(9).split("|")
+		if not _is_num(v) or not options.has(str(int(v))) or float(v) != floorf(float(v)):
+			_err(file, path, "must be one of %s, got %s" % [", ".join(options), _describe(v)])
+		return
 	match spec:
 		"str":
 			if typeof(v) != TYPE_STRING or (v as String) == "":
@@ -1292,6 +1455,10 @@ func _check_value(v: Variant, spec: String, file: String, path: String) -> void:
 		"vec2":
 			if typeof(v) != TYPE_ARRAY or (v as Array).size() != 2 or not _is_num(v[0]) or not _is_num(v[1]):
 				_err(file, path, "expected [x, z] (two numbers), got %s" % _describe(v))
+		"vec3":
+			if typeof(v) != TYPE_ARRAY or (v as Array).size() != 3 or not _is_num(v[0]) or not _is_num(v[1]) \
+					or not _is_num(v[2]):
+				_err(file, path, "expected [x, y, z] (three numbers), got %s" % _describe(v))
 		"float", "pos", "nonneg", "frac", "int", "int+", "int0":
 			_check_number(v, spec, file, path)
 		_:

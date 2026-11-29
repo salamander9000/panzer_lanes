@@ -208,15 +208,20 @@ func test_visible_enemy_off_screen_gets_an_edge_arrow_and_hit_markers_of_unseen_
 	assert_eq(hud.edge_arrows().size(), 0, "an unseen enemy gets no arrow")
 	_move_enemy(duel, Vector2(0, 20))   # 40 m: on screen
 	assert_eq(hud.edge_arrows().size(), 0, "on screen: no arrow")
-	_move_enemy(duel, Vector2(90, 60))   # 90 m east: in sight, beyond the side of the default view (the test window is square)
+	_move_enemy(duel, Vector2(90, 60))   # 90 m east: in sight, outside the shared world rectangle (65 m each way at the default zoom)
+	assert_false(duel._views[1].visible, "outside the rectangle: not drawn, only an arrow (B031)")
 	var arrows := hud.edge_arrows()
-	assert_eq(arrows.size(), 1, "seen but off screen: an edge arrow")
+	assert_eq(arrows.size(), 1, "seen but outside the rectangle: an edge arrow")
 	assert_eq(arrows[0]["id"], 1)
 	assert_almost_eq(float(arrows[0]["dist"]), 90.0, 0.5, "with its distance")
 	var vp := duel.get_viewport().get_visible_rect().size
 	var p: Vector2 = arrows[0]["pos"]
 	var margin := float(_db.view("hud")["edge_arrow"]["margin_px"])
-	assert_lte(absf(p.x - (vp.x - margin)), 0.5, "on the right edge, inset by the margin")
+	var rect: Array[Vector2] = duel._sight.view_rect()
+	var border := CameraMath.rect_border_point(rect[0], rect[1], Vector2(90, 60))
+	var want: Vector2 = duel._cam.screen_of(ViewUtil.v3(border, 0.0))
+	assert_almost_eq(p.x, clampf(want.x, margin, vp.x - margin), 0.5, "on the rectangle's border, projected")
+	assert_almost_eq(p.y, clampf(want.y, margin, vp.y - margin), 0.5)
 	assert_true(Rect2(Vector2.ZERO, vp).has_point(p), "inside the screen")
 	assert_gt((arrows[0]["dir"] as Vector2).x, 0.9, "pointing right")
 	# an off-screen shot of that enemy flashes the arrow

@@ -714,3 +714,142 @@ func test_stuck_detector_backs_off() -> void:
 	assert_eq(driver.stuck_events, 1)
 	assert_lt(out.x, 0.0, "it reverses out")
 	assert_ne(out.y, 0.0, "and turns")
+
+
+# --- hull-down (ADR 0018) ----------------------------------------------------------------------------------------
+
+## Map with a low hedge just in front of the enemy tank (at (0, -40)), and a gun with a real spread.
+func _hd_opts(wall: bool) -> Dictionary:
+	return {
+		"gun_mut": func(g: Dictionary) -> void: g["dispersion"]["base_deg"] = 3.0,
+		"map_mut": func(m: Dictionary) -> void:
+			if wall:
+				(m["obstacles"] as Array).append(SimTestUtil.box("hedge", "low", Vector2(0, -35), 20.0, 1.0)),
+	}
+
+
+## Hard bot at (0, 10) facing an enemy 50 m ahead; `[db, match, bot]`.
+func _hd_duel(wall: bool, level: String = "hard") -> Array:
+	var d := _duel(_hd_opts(wall))
+	var m: Match = d[1]
+	SimTestUtil.place(m, 0, Vector2(0, 10), 0.0)
+	SimTestUtil.place(m, 1, Vector2(0, -40), 180.0)
+	return [d[0], m, DuelBot.new(d[0], m, 0, level)]
+
+
+func _hd_run(d: Array, ticks: int) -> Dictionary:
+	var m: Match = d[1]
+	var bot: DuelBot = d[2]
+	var seen := {}
+	for i in ticks:
+		_pin(m, 1, Vector2(0, -40))
+		m.step({0: bot.command_for_tick(m)})
+		seen[bot.last_behaviour] = true
+	return seen
+
+
+func test_hull_down_profile_keys_load_and_easy_ignores_hull_down() -> void:
+	var easy := BotProfile.from_dict(_real.ai("difficulty"), "easy", 30)
+	var normal := BotProfile.from_dict(_real.ai("difficulty"), "normal", 30)
+	var hard := BotProfile.from_dict(_real.ai("difficulty"), "hard", 30)
+	assert_eq(easy.hull_down_engage_mult, 1.0, "easy does not change its stand-off")
+	for p in [normal, hard]:
+		assert_true(p.valid, str(p.errors))
+		assert_gt(p.hull_down_engage_mult, 0.0)
+		assert_lt(p.hull_down_engage_mult, 1.0, "%s closes in on a hull-down enemy" % p.level)
+		assert_gt(p.hull_down_flank_chance, 0.0)
+		assert_gt(p.cover_seek_m, 0.0)
+	var broken := (_real.ai("difficulty") as Dictionary).duplicate(true)
+	(broken["levels"]["hard"] as Dictionary).erase("hull_down_engage_mult")
+	assert_false(BotProfile.from_dict(broken, "hard", 30).valid)
+	broken = (_real.ai("difficulty") as Dictionary).duplicate(true)
+	(broken["brain"] as Dictionary).erase("hull_down_flank_chance")
+	var p := BotProfile.from_dict(broken, "hard", 30)
+	assert_false(p.valid)
+	assert_true(" ".join(p.errors).contains("hull_down_flank_chance"))
+
+
+func test_expected_damage_is_multiplied_by_the_hit_chance() -> void:
+	var down := _hd_duel(true)
+	var open := _hd_duel(false)
+	var results: Array[Dictionary] = []
+	for d: Array in [down, open]:
+		var m: Match = d[1]
+		var bot: DuelBot = d[2]
+		var me := m.state.tanks[0]
+		results.append(bot._evaluate(me.muzzle(), m.state.tanks[1], m.rules, me.def.gun, bot._low))
+	assert_true(results[0]["hull_down"], "the hedge hides the hull: the turret is evaluated")
+	assert_eq(results[0]["part"], "turret")
+	assert_false(results[1]["hull_down"])
+	assert_eq(results[1]["part"], "hull")
+	for r in results:
+		assert_almost_eq(float(r["dmg"]), float(r["hit_dmg"]) * float(r["chance"]), 1e-9)
+		assert_gt(float(r["hit_dmg"]), 0.0)
+	assert_lt(float(results[0]["chance"]), 0.5, "3 deg dispersion at 50 m: a hull-down tank is a small target")
+	assert_gt(float(results[1]["chance"]), 0.9, "the open hull is hit nearly always")
+	assert_lt(float(results[0]["dmg"]), 0.5 * float(results[1]["dmg"]))
+	# the helper the bot uses is the sim's one
+	var me2: TankState = (down[1] as Match).state.tanks[0]
+	var e := (down[1] as Match).state.tanks[1]
+	assert_almost_eq(float(results[0]["chance"]),
+			ShellAim.hit_chance(e.def, me2.muzzle().distance_to(e.pos), me2.def.gun.base_disp_rad, true, (down[1] as Match).rules), 1e-9)
+
+
+func test_bot_stands_closer_against_a_hull_down_enemy() -> void:
+	var down := _hd_duel(true)
+	_hd_run(down, 60)
+	var bot: DuelBot = down[2]
+	assert_true(bot._enemy_hull_down)
+	assert_almost_eq(bot._engage_range(), bot.profile.engage_range_m * bot.profile.hull_down_engage_mult, 1e-9)
+	var open := _hd_duel(false)
+	_hd_run(open, 60)
+	var bot2: DuelBot = open[2]
+	assert_false(bot2._enemy_hull_down)
+	assert_almost_eq(bot2._engage_range(), bot2.profile.engage_range_m, 1e-9)
+	var easy := _hd_duel(true, "easy")
+	_hd_run(easy, 60)
+	assert_almost_eq((easy[2] as DuelBot)._engage_range(), (easy[2] as DuelBot).profile.engage_range_m, 1e-9, "easy ignores it")
+
+
+func test_bot_flanks_a_hull_down_enemy_it_can_hardly_hit_and_not_an_open_one() -> void:
+	var seen := _hd_run(_hd_duel(true), 90)
+	assert_true(seen.has(DuelBot.FLANK), "hull-down enemy, chance well below hull_down_flank_chance: goes round the wall")
+	seen = _hd_run(_hd_duel(false), 90)
+	assert_false(seen.has(DuelBot.FLANK), "an open enemy that the shot penetrates: no flank")
+	seen = _hd_run(_hd_duel(true, "easy"), 90)
+	assert_false(seen.has(DuelBot.FLANK), "easy never flanks")
+
+
+func test_hull_down_duel_is_deterministic() -> void:
+	var logs: Array[String] = []
+	for k in 2:
+		var d := _hd_duel(true)
+		var m: Match = d[1]
+		var bot: DuelBot = d[2]
+		for i in 400:
+			m.step({0: bot.command_for_tick(m)})
+		var parts: Array[String] = []
+		for e in m.event_log:
+			parts.append(JSON.stringify(e.to_dict(), "", true))
+		logs.append("\n".join(parts) + str(m.state_hash()))
+	assert_eq(logs[0], logs[1])
+
+
+func test_fire_gate_looks_at_the_damage_of_a_hit_not_the_chance_to_hit() -> void:
+	# a hull-down enemy with a hit chance far below min_fire_dmg_frac (0.12): the shot is still worth taking
+	var d := _hd_duel(true)
+	var m: Match = d[1]
+	var bot: DuelBot = d[2]
+	var me := m.state.tanks[0]
+	var ev := bot._evaluate(me.muzzle(), m.state.tanks[1], m.rules, me.def.gun, bot._low)
+	assert_true(float(ev["dmg"]) < bot.profile.min_fire_dmg_frac * me.def.gun.base_damage() or float(ev["chance"]) < 0.5)
+	assert_gt(float(ev["hit_dmg"]), bot.profile.min_fire_dmg_frac * me.def.gun.base_damage())
+	var fired := 0
+	for i in 150:
+		_pin(m, 0, Vector2(0, 10))
+		_pin(m, 1, Vector2(0, -40))
+		var c := bot.command_for_tick(m)
+		if c.fire:
+			fired += 1
+		m.step({0: c})
+	assert_gt(fired, 0, "the bot fires at a hull-down enemy it can hardly hit")

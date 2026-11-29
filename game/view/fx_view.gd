@@ -134,7 +134,7 @@ func render(alpha: float, px_per_m: float = 0.0) -> void:
 		tr.node.position = ViewUtil.v3(mid, tr.height)
 		tr.node.rotation.y = -SimMath.heading_of(tr.dir)
 		tr.node.scale = Vector3(width, width, length)
-		tr.node.visible = tr.shown
+		tr.node.visible = tr.shown and (_sight == null or _sight.friendly(_match.state.tanks[tr.shooter]) or _sight.in_view(head))
 	_update_trails(alpha)
 
 
@@ -240,8 +240,8 @@ func _on_expired(d: Dictionary) -> void:
 	var reason: String = d["reason"]
 	var p := Vector2(float(d["point"][0]), float(d["point"][1]))
 	var owner_tank: TankState = _match.state.tanks[int(d["owner"])]
-	if _sight != null and not _sight.friendly(owner_tank) and not _sight.point_seen(_match.state, p):
-		return   # an unseen enemy's shell ends out of sight: no dust or sparks to give it away
+	if _sight != null and not _sight.friendly(owner_tank) and (not _sight.point_seen(_match.state, p) or not _sight.in_view(p)):
+		return   # an unseen enemy's shell ends out of sight or outside the shared world rectangle: no dust or sparks
 	if reason == "obstacle" or reason == "low_cover":
 		var w: Dictionary = _fx["wall"]
 		var at := ViewUtil.v3(p, owner_tank.def.muzzle_height_m * float(w["height_frac"]))
@@ -296,7 +296,7 @@ func _on_destroyed(d: Dictionary) -> void:
 	var tank: TankState = _match.state.tanks[id]
 	var x: Dictionary = _fx["destroyed"]
 	var at := ViewUtil.v3(tank.pos, tank.def.hull_height_m)
-	if _sight == null or _sight.friendly(tank) or _sight.was_seen(tank.id):   # the wreck fire below is always drawn: wrecks are
+	if _sight == null or _sight.was_drawn(tank):   # the wreck fire below is always drawn: wrecks are
 		_flash(at, float(x["flash_radius_m"]), float(x["flash_duration_s"]), ViewUtil.color(x["explosion_color"]))
 		_burst(at, Vector3.UP, int(x["explosion_count"]), float(x["explosion_lifetime_s"]), float(x["explosion_size_m"]),
 			float(x["explosion_speed_mps"]), ViewUtil.color(x["explosion_color"]), float(x["spread_deg"]), float(x["gravity_mps2"]))
@@ -317,16 +317,21 @@ func _on_destroyed(d: Dictionary) -> void:
 		shake_requested.emit(float(_fx["shake"]["destroyed"]))
 
 
-## True when a shot by [param shooter] is drawn muzzle-first: no sight rules, a friendly shooter, or an enemy in sight.
+## True when a shot by [param shooter] is drawn muzzle-first: no sight rules, a friendly shooter, or an enemy in sight and
+## inside the shared world rectangle ([method SightView.was_drawn]).
 func _shooter_shown(shooter: TankState) -> bool:
-	return _sight == null or _sight.friendly(shooter) or _sight.was_seen(shooter.id)
+	return _sight == null or _sight.was_drawn(shooter)
 
 
-## A tracer is drawn while its shooter is shown or the shell itself is in the team's sight.
+## A tracer is drawn while its shooter is shown or the shell itself is in the team's sight; an enemy's only inside the
+## shared world rectangle (B031).
 func _tracer_shown(tr: Tracer, at: Vector2) -> bool:
 	if _sight == null:
 		return true
-	return _shooter_shown(_match.state.tanks[tr.shooter]) or _sight.point_seen(_match.state, at)
+	var shooter := _match.state.tanks[tr.shooter]
+	if _sight.friendly(shooter):
+		return true
+	return _sight.in_view(at) and (_sight.was_drawn(shooter) or _sight.point_seen(_match.state, at))
 
 
 ## True when the effects of a hit on [param target] by tank [param owner_id] are drawn ([method SightView.hit_shown]).

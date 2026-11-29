@@ -1,7 +1,7 @@
 {
   "id": "sim",
   "source": "estimated",
-  "note": "Phase 1 starting values, all tuned by feel; see design/specs/architecture.md and data/README.md (rules/sim.json). shells.low_cover_m (a low wall hides a hull this close behind it) and the hull-target keys shells.aim_hull_frac / aim_snap_m / default_aim_height_m / vertical_dispersion_mult (ADR 0015: how high a shell aims and how far it strays up and down) are first estimates; so is movement.standing_speed_mps (below it a tank turns at the standing rate). vision.default_m (sight range of a tank without its own vision_m, ADR 0016) is a first guess for the middle fight distance (fights at 40-70 m).",
+  "note": "Phase 1 starting values, all tuned by feel; see design/specs/architecture.md and data/README.md (rules/sim.json). shells.low_cover_m (a low wall hides a hull this close behind it) and the hull-target keys shells.aim_hull_frac / aim_snap_m / default_aim_height_m / vertical_dispersion_mult (ADR 0015: how high a shell aims and how far it strays up and down) are first estimates; so is shells.hull_down_vertical_mult (ADR 0018: extra vertical spread on shots at a hull-down target, first guess 2.0, raised to 3.0, estimated, tuned by batch 2026-11-30); so is movement.standing_speed_mps (below it a tank turns at the standing rate). vision.default_m (sight range of a tank without its own vision_m, ADR 0016) is a first guess for the middle fight distance (fights at 40-70 m).",
   "tick_hz": 30,
   "collision": {
     "speed_keep_mult": 0.3,
@@ -15,7 +15,8 @@
     "aim_hull_frac": 0.5,
     "aim_snap_m": 6,
     "default_aim_height_m": 1.2,
-    "vertical_dispersion_mult": 0.5
+    "vertical_dispersion_mult": 0.5,
+    "hull_down_vertical_mult": 3.0
   },
   "movement": {
     "standing_speed_mps": 0.05

@@ -64,19 +64,48 @@ static func hit_height(aimed_m: float, distance_m: float, elevation_rad: float) 
 	return aimed_m + distance_m * tan(elevation_rad)
 
 
+## Factor on the gun's dispersion cone for the vertical aim error: `shells.vertical_dispersion_mult`, times
+## `shells.hull_down_vertical_mult` when the target is hull-down (ADR 0018). The one place both [method Gun.update]
+## and the share / chance helpers below take it from.
+static func vertical_mult(is_hull_down: bool, rules: SimRules) -> float:
+	return rules.vertical_dispersion_mult * (rules.hull_down_vertical_mult if is_hull_down else 1.0)
+
+
+## Share (0..1) of the vertical error (uniform in `+- cone`, [param cone] rad) that puts the hit height in
+## `(lo, hi]` for a shot aimed at [param aimed] m over [param distance_m]. `lo` may be `-INF`. Zero cone: all or nothing.
+static func _band_share(lo: float, hi: float, aimed: float, distance_m: float, cone: float) -> float:
+	if cone <= 0.0:
+		return 1.0 if aimed > lo and aimed <= hi else 0.0
+	var v_lo := -cone if lo == -INF else maxf(atan((lo - aimed) / distance_m), -cone)
+	var v_hi := minf(atan((hi - aimed) / distance_m), cone)
+	return clampf((v_hi - v_lo) / (2.0 * cone), 0.0, 1.0)
+
+
 ## Share (0..1) of shots that land on the turret band (above the hull, up to the turret top) of [param target] from
-## [param distance_m] when the vertical error is uniform in `+- disp_rad x vertical_dispersion_mult`. For HUD and bots;
-## ignores the horizontal spread and whether the line crosses the turret box. Casemates have no turret band: 0.
+## [param distance_m] when the vertical error is uniform in `+- disp_rad x` [method vertical_mult] (so wider when
+## [param is_hull_down], ADR 0018). For HUD and bots; ignores the horizontal spread and whether the line crosses the
+## turret box. Casemates have no turret band: 0.
 static func turret_share(target: TankDef, distance_m: float, disp_rad: float, is_hull_down: bool,
 		rules: SimRules) -> float:
 	if not target.has_turret or distance_m <= 0.0:
 		return 0.0
 	var aimed := aimed_height(target, is_hull_down, rules)
-	var lo := target.hull_height_m
-	var hi := target.turret_top_m()
-	var cone := disp_rad * rules.vertical_dispersion_mult
-	if cone <= 0.0:
-		return 1.0 if aimed > lo and aimed <= hi else 0.0
-	var v_lo := maxf(atan((lo - aimed) / distance_m), -cone)
-	var v_hi := minf(atan((hi - aimed) / distance_m), cone)
-	return clampf((v_hi - v_lo) / (2.0 * cone), 0.0, 1.0)
+	return _band_share(target.hull_height_m, target.turret_top_m(), aimed, distance_m,
+			disp_rad * vertical_mult(is_hull_down, rules))
+
+
+## The expected-hit model (ADR 0018), one helper for the bots and [method Armour.expected_vs_tank]: the share (0..1)
+## of shots from [param distance_m] with dispersion cone [param disp_rad] that land on a part of [param target] that
+## can be hit. Not hull-down: every hit height up to the top of the tank (hull band, below ground included, plus turret
+## band; a casemate's top is its hull height); the rest flies over. Hull-down: only the turret band counts, because a
+## hull hit is stopped by the low wall ([method Shells.part_at], ADR 0014): that is [method turret_share], with the
+## wider hull-down vertical error. The aimed height is the one [method aimed_height] gives. Ignores the horizontal
+## spread and whether the line crosses the turret box. A casemate is never hull-down (asked, it counts as not).
+static func hit_chance(target: TankDef, distance_m: float, disp_rad: float, is_hull_down: bool,
+		rules: SimRules) -> float:
+	if is_hull_down and target.has_turret:
+		return turret_share(target, distance_m, disp_rad, true, rules)
+	if distance_m <= 0.0:
+		return 1.0
+	return _band_share(-INF, target.turret_top_m(), aimed_height(target, false, rules), distance_m,
+			disp_rad * vertical_mult(false, rules))
