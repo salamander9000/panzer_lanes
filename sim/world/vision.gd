@@ -1,0 +1,115 @@
+class_name Vision
+extends RefCounted
+## Sight rule (ADR 0016): the one place that decides what a tank can see. Pure, stateless, deterministic queries on a
+## [MatchState]; bots perceive only through it and the view draws enemies only while the player's team sees them.
+##
+## A living viewer sees a target tank when the target's hull centre is within the viewer's `vision_m`
+## ([member TankDef.vision_m], `<=`, so a target at exactly the range is seen) of the viewer's hull centre, and a line
+## from the viewer's turret pivot to the target's pivot, hull centre or one of its hull corners crosses no `high`
+## obstacle and no wreck (the target's own wreck does not hide it). `low` obstacles never block sight.
+##
+## [codeblock]
+## if Vision.can_see(m.state, 1, 0): ...
+## var ids := Vision.team_visible_enemies(m.state, 0)    # sorted tank ids the team sees
+## [/codeblock]
+
+
+## True when tank [param viewer_id] (alive) sees tank [param target_id] (alive or dead: a dead target is its wreck).
+static func can_see(state: MatchState, viewer_id: int, target_id: int) -> bool:
+	if viewer_id == target_id or viewer_id < 0 or target_id < 0:
+		return false
+	if viewer_id >= state.tanks.size() or target_id >= state.tanks.size():
+		return false
+	var me := state.tanks[viewer_id]
+	var e := state.tanks[target_id]
+	if not me.alive:
+		return false
+	if me.pos.distance_to(e.pos) > me.def.vision_m:
+		return false
+	var high := high_polys(state)
+	var wrecks: Array[WreckState] = []
+	for w in state.wrecks:
+		if w.tank_id != e.id and w.tank_id != me.id:
+			wrecks.append(w)
+	var from := me.pivot()
+	if not segment_blocked(from, e.pivot(), high, wrecks):
+		return true
+	if not segment_blocked(from, e.pos, high, wrecks):
+		return true
+	for c in e.hull_obb().corners():
+		if not segment_blocked(from, c, high, wrecks):
+			return true
+	return false
+
+
+## Ids of the living enemy tanks (other teams) that [param viewer_id] sees, ascending.
+static func visible_enemies(state: MatchState, viewer_id: int) -> Array[int]:
+	var out: Array[int] = []
+	if viewer_id < 0 or viewer_id >= state.tanks.size():
+		return out
+	var team := state.tanks[viewer_id].team
+	for t in state.tanks:
+		if t.team != team and t.alive and can_see(state, viewer_id, t.id):
+			out.append(t.id)
+	return out
+
+
+## Ids of the living enemy tanks of [param team] that any living tank of that team sees, ascending (the team's
+## shared view; the duel view draws exactly these).
+static func team_visible_enemies(state: MatchState, team: int) -> Array[int]:
+	var out: Array[int] = []
+	for t in state.tanks:
+		if t.team == team or not t.alive:
+			continue
+		for v in state.tanks:
+			if v.team == team and v.alive and can_see(state, v.id, t.id):
+				out.append(t.id)
+				break
+	return out
+
+
+## True when a living tank of [param team] has [param point] within its `vision_m` (from its hull centre, `<=`) and a
+## clear line from its turret pivot (no `high` obstacle or wreck). For things that are not tanks, e.g. a shell.
+static func team_sees_point(state: MatchState, team: int, point: Vector2) -> bool:
+	var high := high_polys(state)
+	for v in state.tanks:
+		if v.team != team or not v.alive:
+			continue
+		if v.pos.distance_to(point) > v.def.vision_m:
+			continue
+		if not segment_blocked(v.pivot(), point, high, state.wrecks):
+			return true
+	return false
+
+
+## The `high` obstacle polygons of the state's map, in map order.
+static func high_polys(state: MatchState) -> Array[ConvexPoly]:
+	var out: Array[ConvexPoly] = []
+	if state.map == null:
+		return out
+	for ob in state.map.obstacles:
+		if ob.high:
+			out.append(ob.poly)
+	return out
+
+
+## True when the segment `a -> b` crosses any of [param polys] or a wreck hull of [param wrecks].
+static func segment_blocked(a: Vector2, b: Vector2, polys: Array[ConvexPoly], wrecks: Array[WreckState]) -> bool:
+	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y))
+	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y))
+	for p in polys:
+		if _box_miss(p, lo, hi):
+			continue
+		if Sweep.segment_vs_poly(a, b, p)["hit"]:
+			return true
+	for w in wrecks:
+		var p := w.poly
+		if _box_miss(p, lo, hi):
+			continue
+		if Sweep.segment_vs_poly(a, b, p)["hit"]:
+			return true
+	return false
+
+
+static func _box_miss(p: ConvexPoly, lo: Vector2, hi: Vector2) -> bool:
+	return p.max_pt.x < lo.x or p.min_pt.x > hi.x or p.max_pt.y < lo.y or p.min_pt.y > hi.y

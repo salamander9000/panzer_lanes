@@ -71,6 +71,7 @@ key means changing this table, the validator and its users in the same commit.
 | `shells.aim_snap_m` (req) | float > 0 | the intended target is the enemy tank whose hull centre is nearest the aim point and within this many metres |
 | `shells.default_aim_height_m` (req) | float >= 0 | aimed height when no enemy tank is within `aim_snap_m` of the aim point |
 | `shells.vertical_dispersion_mult` (req) | float >= 0 | the vertical aim error angle is drawn from the gun's dispersion cone (base + bloom) times this; shells go higher and lower than the aimed height by `distance x tan(angle)` |
+| `vision.default_m` (req) | float > 0 | ([ADR 0016](../design/decisions/0016-fair-view-vision-range.md)) sight range of a tank without its own `vision_m`: an enemy is seen when its hull centre is within this distance of the viewer's hull centre and a line from the viewer's turret pivot to the enemy's pivot, hull centre or a hull corner crosses no `high` obstacle or wreck (`low` obstacles never block sight); see `sim/world/vision.gd` |
 | `movement.standing_speed_mps` (req) | float > 0 | below this speed a tank turns at `turn_dps` (standing) instead of `turn_dps_moving` |
 
 ### `rules/armour.json`
@@ -92,6 +93,7 @@ Keys of [tank_combat "Damage"](../design/specs/tank_combat.md#damage), all req: 
 | `turret` (req) | object | `traverse_dps`; `casemate` (bool); `gun_arc_deg` (req when casemate: +- limit from the hull axis) |
 | `gun` (req) | str | id in `guns/` |
 | `armour` (req) | object | `hull` and `turret` (casemate: `turret` = the superstructure), each `front`/`side`/`rear` = `{"mm", "slope_deg"}` plus `roof_mm` |
+| `vision_m` | float > 0 | sight range (m); default `rules/sim.json vision.default_m` |
 | `price` | int | Phase 2 |
 
 ### `guns/<id>.json`

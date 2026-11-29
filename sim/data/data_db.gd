@@ -58,6 +58,7 @@ const _SIM_SCHEMA: Dictionary = {
 		"vertical_dispersion_mult": "nonneg",
 	},
 	"movement": {"standing_speed_mps": "pos"},
+	"vision": {"default_m": "pos"},
 }
 
 const _ARMOUR_RULES_SCHEMA: Dictionary = {
@@ -109,6 +110,7 @@ const _TANK_SCHEMA: Dictionary = {
 	},
 	"gun": "str",
 	"armour": {"hull": _ARMOUR_BLOCK, "turret": _ARMOUR_BLOCK},
+	"vision_m?": "pos",
 	"price?": "int",
 }
 

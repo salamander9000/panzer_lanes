@@ -4,22 +4,9 @@ extends RefCounted
 ## applies it (ADR 0014), polygon helpers. Pure, stateless.
 
 
-## True when the segment `a -> b` crosses any of [param polys] (high obstacles) or a wreck hull.
+## True when the segment `a -> b` crosses any of [param polys] (high obstacles) or a wreck hull ([method Vision.segment_blocked]).
 static func segment_blocked(a: Vector2, b: Vector2, polys: Array[ConvexPoly], wrecks: Array[WreckState]) -> bool:
-	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y))
-	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y))
-	for p in polys:
-		if _box_miss(p, lo, hi):
-			continue
-		if Sweep.segment_vs_poly(a, b, p)["hit"]:
-			return true
-	for w in wrecks:
-		var p := w.poly
-		if _box_miss(p, lo, hi):
-			continue
-		if Sweep.segment_vs_poly(a, b, p)["hit"]:
-			return true
-	return false
+	return Vision.segment_blocked(a, b, polys, wrecks)
 
 
 ## True when a hull hit at [param entry] by a shell flying from [param from] would be stopped by a low obstacle: the
@@ -28,10 +15,6 @@ static func segment_blocked(a: Vector2, b: Vector2, polys: Array[ConvexPoly], wr
 ## do not call this for them.
 static func low_cover_blocks(from: Vector2, entry: Vector2, lows: Array[ConvexPoly], cover_m: float) -> bool:
 	return Shells.low_cover_blocks(from, entry, lows, cover_m)
-
-
-static func _box_miss(p: ConvexPoly, lo: Vector2, hi: Vector2) -> bool:
-	return p.max_pt.x < lo.x or p.min_pt.x > hi.x or p.max_pt.y < lo.y or p.min_pt.y > hi.y
 
 
 ## True when [param pt] lies inside (or on the edge of) the convex polygon.

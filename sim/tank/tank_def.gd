@@ -35,6 +35,8 @@ var traverse_rad_s: float = 1.0
 var barrel_length_m: float = 1.0
 ## For Phase 3 (shell height).
 var muzzle_height_m: float = 1.0
+## Sight range (m, ADR 0016): tank data `vision_m`, else `rules/sim.json vision.default_m`. See [Vision].
+var vision_m: float = 1.0
 var gun: GunDef = null
 ## Radius around the hull centre that contains hull and turret box (cheap shell broad phase).
 var bound_radius_m: float = 1.0
@@ -80,6 +82,7 @@ static func from_dicts(tank_id: String, t: Dictionary, g: GunDef, rules: SimRule
 	d.barrel_length_m = float(t["shape"]["muzzle"]["barrel_length_m"])
 	d.muzzle_height_m = float(t["shape"]["muzzle"]["height_m"])
 	d.gun = g
+	d.vision_m = float(t.get("vision_m", rules.vision_default_m))
 	for part: String in ["hull", "turret"]:
 		var block: Dictionary = t["armour"][part]
 		d.plates[part] = {}

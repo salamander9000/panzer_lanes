@@ -23,6 +23,8 @@ var default_aim_height_m: float = 0.0
 var vertical_dispersion_mult: float = 0.0
 ## Below this |speed| (m/s) a tank counts as standing and turns at the standing rate.
 var standing_speed_mps: float = 0.0
+## Sight range (m) of a tank whose data sets no `vision_m` (ADR 0016).
+var vision_default_m: float = 0.0
 var armour: ArmourRules = null
 
 
@@ -45,6 +47,7 @@ static func from_dicts(sim: Dictionary, armour_rules: Dictionary) -> SimRules:
 	r.default_aim_height_m = float(shells["default_aim_height_m"])
 	r.vertical_dispersion_mult = float(shells["vertical_dispersion_mult"])
 	r.standing_speed_mps = float(sim["movement"]["standing_speed_mps"])
+	r.vision_default_m = float(sim["vision"]["default_m"])
 	r.armour = ArmourRules.from_dict(armour_rules)
 	return r
 
