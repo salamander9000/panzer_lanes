@@ -1,5 +1,7 @@
 # lanes_01: village road + S-field
 
+**5v5 map** — retained unchanged; larger teams: [map sizes proposal](map_sizes.md).
+
 ## Plain-language summary
 
 - Start with the simple schematic: `/data/panzer_lanes/review/2026-11-30_map_schematic/01_schematic.png`.
