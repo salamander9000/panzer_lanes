@@ -45,3 +45,4 @@ game is; the ADRs say *why* and who decided.
 | [0014](0014-low-cover-and-shell-resolution.md) | Low cover depth (`shells.low_cover_m`) for hull-down; same-tick shell resolution | Accepted | orchestrator |
 | [0015](0015-hull-is-the-main-target.md) | The hull is the main target: per-shell hit height, vertical spread, aim at the turret when hull-down | Accepted | David + architect |
 | [0016](0016-fair-view-vision-range.md) | Fair view: sight range is a sim rule, gun range <= sight, camera fits one world area on every screen | Accepted | David + architect |
+| [0017](0017-reference-driven-tank-models.md) | Tank models are reference-driven: blueprint-plane method, coordinate specs, fresh-critic rounds; per-tank builder module until the look is approved | Proposed (look pending David, A4) | David (method) + orchestrator |

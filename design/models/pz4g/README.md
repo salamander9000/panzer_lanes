@@ -249,4 +249,4 @@ Review renders and sheets: scripts in `/data/art/work/panzer_lanes/pz4g/tools/` 
   turret, so this is a judgement call for the in-game pass); (2) turret a bit boxy, mantlet block could be thinner;
   (3) road wheels pick up random camo colours (fixed tyre / hub colours wanted); (4) muzzle brake faceting reads
   square close up; (5) antenna a stray line in the game views. Not fixed (one fix round per task); filed in
-  [BUGS](../../BUGS.md) B020-B023.
+  [BUGS](../../BUGS.md) B036-B038 (turret box offset: B018, fixed).
