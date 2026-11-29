@@ -9,6 +9,7 @@ with the reason).
 | Track hits (short slow) | architect | raw | Phase 3 candidate, no long immobilisation |
 | [Abilities, crew, upgrades and call-ins: worked options](proposals/abilities_upgrades.md) | David 2026-11-30 / GPT proposal | raw | Non-canonical base for ROADMAP 2.4 and the later match loop; concrete first guesses and recommended review questions, not approved mechanics |
 | Maps: Italian village, eastern steppe, Normandy bocage | David | raw | no fixed theatre |
+| [First match map: `lanes_01` layout proposal](proposals/map_lanes_01.md) | David 2026-11-30 ("give suggestions on map") | raw | Roadmap 3.1 discussion draft only: point-symmetric road and open-field flank, two depots, HQ defences; plan in `review/2026-11-30_map_proposal/01_plan.png`; awaiting David's layout choices, not implementation approval |
 | Destructible houses / walls | architect | raw | new routes like Steel Swarm; heavy for the sim |
 | Pings for bot teammates (attack here, defend, help) | architect | raw | Phase 2-3 |
 | Mirror mode (same side both teams) | architect | shaped | needed for balance tests anyway |

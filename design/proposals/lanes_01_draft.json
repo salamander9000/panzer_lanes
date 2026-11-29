@@ -1,0 +1,92 @@
+{
+  "id": "lanes_01_draft",
+  "name": "Lanes 01 — village road and S-field (unapproved draft)",
+  "bounds": {"min": [-300, -150], "max": [300, 150]},
+  "obstacles": [
+    {"id": "house_w1", "kind": "box", "height": "high", "center": [-205, 32], "size": [14, 18], "heading_deg": 0},
+    {"id": "house_e1", "kind": "box", "height": "high", "center": [205, -32], "size": [14, 18], "heading_deg": 0},
+    {"id": "house_w2", "kind": "box", "height": "high", "center": [-165, -36], "size": [18, 16], "heading_deg": 0},
+    {"id": "house_e2", "kind": "box", "height": "high", "center": [165, 36], "size": [18, 16], "heading_deg": 0},
+    {"id": "house_w3", "kind": "box", "height": "high", "center": [-92, 34], "size": [16, 18], "heading_deg": 0},
+    {"id": "house_e3", "kind": "box", "height": "high", "center": [92, -34], "size": [16, 18], "heading_deg": 0},
+    {"id": "house_w4", "kind": "box", "height": "high", "center": [-48, -25], "size": [14, 14], "heading_deg": 0},
+    {"id": "house_e4", "kind": "box", "height": "high", "center": [48, 25], "size": [14, 14], "heading_deg": 0},
+    {"id": "house_w5", "kind": "box", "height": "high", "center": [-35, 40], "size": [16, 18], "heading_deg": 0},
+    {"id": "house_e5", "kind": "box", "height": "high", "center": [35, -40], "size": [16, 18], "heading_deg": 0},
+    {"id": "barn_w", "kind": "poly", "height": "high", "points": [[-151, -130], [-139, -130], [-139, -120], [-151, -120]]},
+    {"id": "barn_e", "kind": "poly", "height": "high", "points": [[151, 130], [139, 130], [139, 120], [151, 120]]},
+    {"id": "wall_mid_w", "kind": "box", "height": "low", "center": [-24, -14], "size": [1.2, 12], "heading_deg": 0},
+    {"id": "wall_mid_e", "kind": "box", "height": "low", "center": [24, 14], "size": [1.2, 12], "heading_deg": 0},
+    {"id": "wall_depot_w_outer", "kind": "box", "height": "low", "center": [-155, -18], "size": [1.2, 12], "heading_deg": 0},
+    {"id": "wall_depot_e_outer", "kind": "box", "height": "low", "center": [155, 18], "size": [1.2, 12], "heading_deg": 0},
+    {"id": "wall_depot_w_inner", "kind": "box", "height": "low", "center": [-107, 18], "size": [1.2, 12], "heading_deg": 0},
+    {"id": "wall_depot_e_inner", "kind": "box", "height": "low", "center": [107, -18], "size": [1.2, 12], "heading_deg": 0},
+    {"id": "hedge_w1", "kind": "box", "height": "low", "center": [-205, -47], "size": [24, 1.5], "heading_deg": 0},
+    {"id": "hedge_e1", "kind": "box", "height": "low", "center": [205, 47], "size": [24, 1.5], "heading_deg": 0},
+    {"id": "hedge_w2", "kind": "box", "height": "low", "center": [-118, -62], "size": [28, 1.5], "heading_deg": 0},
+    {"id": "hedge_e2", "kind": "box", "height": "low", "center": [118, 62], "size": [28, 1.5], "heading_deg": 0},
+    {"id": "wall_escape_w", "kind": "box", "height": "low", "center": [-75, -118], "size": [14, 1.2], "heading_deg": 0},
+    {"id": "wall_escape_e", "kind": "box", "height": "low", "center": [75, 118], "size": [14, 1.2], "heading_deg": 0}
+  ],
+  "starts": {
+    "hq_draft": [
+      {"team": 0, "pos": [-276, 0], "heading_deg": 90},
+      {"team": 1, "pos": [276, 0], "heading_deg": 270}
+    ]
+  },
+  "source": "estimated",
+  "note": "Proposal only; not installed in data/maps. Base keys use the current Phase 1 schema. All geometry/radii are estimated proposals, not approved game values. The proposal extension below has no live loader contract. Coordinates are [x,z] metres.",
+  "proposal": {
+    "status": "draft_for_discussion_not_approved",
+    "schema_status": "No Phase 3 map schema exists yet; this extension is documentation/plot input only, not a loader contract.",
+    "source": "estimated",
+    "symmetry": "point symmetry about [0,0], swapping team 0 and team 1",
+    "road_width_m": 12,
+    "reference_medium_speed_mps": 11,
+    "reference_hull_size_m": [6, 3],
+    "clearance_probe_radius_m": 4,
+    "sight_reference_m": 100,
+    "gun_reference_m": 110,
+    "paths": [
+      {"id": "main", "purpose": "sole formal depot lane; road", "points": [[-260, 0], [-130, 0], [0, 0], [130, 0], [260, 0]]},
+      {"id": "field", "purpose": "single secondary S route, two field pockets, crossing main at centre; not an extra depot lane", "points": [[-260, 0], [-220, -60], [-150, -95], [-70, -95], [0, 0], [70, 95], [150, 95], [220, 60], [260, 0]]}
+    ],
+    "wave_polylines": [
+      {"team": 0, "path": "main", "direction": "forward"},
+      {"team": 1, "path": "main", "direction": "reverse"},
+      {"team": 0, "path": "field", "direction": "forward"},
+      {"team": 1, "path": "field", "direction": "reverse"}
+    ],
+    "hqs": [
+      {"id": "hq_w", "team": 0, "pos": [-260, 0], "footprint_size_m": [12, 12], "shop_radius_m": 26, "spawn": [-276, 0], "spawn_radius_m": 7, "wave_spawn": [-245, 0], "wave_connector_to_path": [[-245, 0], [-245, -22.5]], "bunkers": [[-232, -27], [-232, 27]]},
+      {"id": "hq_e", "team": 1, "pos": [260, 0], "footprint_size_m": [12, 12], "shop_radius_m": 26, "spawn": [276, 0], "spawn_radius_m": 7, "wave_spawn": [245, 0], "wave_connector_to_path": [[245, 0], [245, 22.5]], "bunkers": [[232, 27], [232, -27]]}
+    ],
+    "depots": [
+      {"id": "depot_w", "team": 0, "pos": [-130, 0], "capture_radius_m": 22, "building_pos": [-130, 10], "footprint_size_m": [6, 6], "bunker": [-130, 35]},
+      {"id": "depot_e", "team": 1, "pos": [130, 0], "capture_radius_m": 22, "building_pos": [130, -10], "footprint_size_m": [6, 6], "bunker": [130, -35]}
+    ],
+    "bunker_footprint_size_m": [6, 6],
+    "hq_damage_gate": "The defending side's sole main-lane depot must be lost before its HQ takes damage, regardless of attack route. Proposed interpretation of hq_needs_depot, not implemented here.",
+    "support_candidates": [
+      {"id": "S1w", "pos": [-175, 18], "purpose": "rear road shoulder AT / repair staging"},
+      {"id": "S1e", "pos": [175, -18], "purpose": "rear road shoulder AT / repair staging"},
+      {"id": "S2w", "pos": [-72, -48], "purpose": "field exit sandbags / covering AT"},
+      {"id": "S2e", "pos": [72, 48], "purpose": "field exit sandbags / covering AT"},
+      {"id": "S3w", "pos": [-35, 64], "purpose": "village shoulder fallback, not guaranteed sight"},
+      {"id": "S3e", "pos": [35, -64], "purpose": "village shoulder fallback, not guaranteed sight"}
+    ],
+    "fight_zones": [
+      {"id": "M", "label": "M: junction", "center": [0, 0], "radius_m": 35, "firing_points": [[-28.1, -14], [28.1, 14]], "walls": ["wall_mid_w", "wall_mid_e"], "expected_gap_to_wall_m": 0.5},
+      {"id": "W", "label": "W: depot approach", "center": [-130, 0], "radius_m": 39, "firing_points": [[-159.1, -18], [-102.9, 18]], "walls": ["wall_depot_w_outer", "wall_depot_w_inner"], "expected_gap_to_wall_m": 0.5},
+      {"id": "E", "label": "E: depot approach", "center": [130, 0], "radius_m": 39, "firing_points": [[159.1, 18], [102.9, -18]], "walls": ["wall_depot_e_outer", "wall_depot_e_inner"], "expected_gap_to_wall_m": 0.5}
+    ],
+    "sight_circle_centers": [[-130, 0], [0, 0], [130, 0]],
+    "height_targets": [
+      {"id_prefix": "house_", "target_height_m": 3, "fallback_height_m": 2.2, "fallback": "roofless low single-storey ruins, still high for sight; only after checked trajectory"},
+      {"id_prefix": "barn_", "target_height_m": 3, "fallback_height_m": 2.2, "fallback": "ruined farm shell; only after checked trajectory"},
+      {"id_prefix": "wall_", "target_height_m": 1.1},
+      {"id_prefix": "hedge_", "target_height_m": 1.2}
+    ],
+    "height_note": "Targets are future numeric heights per ADR 0020, deliberately NOT obstacle height_m. Current high/low classes do not prove lob clearance. No gravity choice is proposed; trajectory verification is required for each gun/range/roof footprint."
+  }
+}

@@ -5,6 +5,7 @@ Newest first. Each folder: numbered files, look at `01_*` first. Approvals: [des
 
 | Folder | What | Approval |
 |---|---|---|
+| `2026-11-30_map_proposal/` | First match map suggestion: 600 x 300 m road, open-field flank, depots, HQs, cover and sight ranges (01) | Layout proposal; pending David |
 | `2026-11-30_model_variants/` | Upgrade variants: Pz IV G guns L/24 / L/43 / L/48, front kit, Schürzen (01); M4 T23 76 mm, 105, M4A2 hull, side plates (02), M4A2 vs photos and drawing (03), T23 vs photos (04) | A7 pending |
 | `2026-11-30_view_fairness/` | Wide screens show no extra enemies (edge arrow at the shared rectangle, ultrawide vs 1080p), HULL-DOWN tag (enemy, own), YOU WIN banner near the top | A2 pending |
 | `2026-11-30_m4_75_model/` | M4A1 Sherman (75) model vs museum photos, vs Pz IV G style, blueprint, game views | A6 pending |
