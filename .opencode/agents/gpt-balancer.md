@@ -1,7 +1,7 @@
 ---
-description: GPT twin of `balancer` (openai/gpt-6.2-sol, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `balancer`. Same job as `balancer`: Balance analyst for panzer_lanes. Runs batches of headless AI-vs-AI duels (tank vs tank, head-on / flanked) and full bot matches with tools/batch.sh, analyses win rates, time to kill, hits by armour face, ricochets, gold curve, tier-up timings, match length and snowball, and proposes data changes with expected effects. Read-only; the primary agent decides what to apply.
+description: GPT twin of `balancer` (openai/gpt-6.1-sol#high, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `balancer`. Same job as `balancer`: Balance analyst for panzer_lanes. Runs batches of headless AI-vs-AI duels (tank vs tank, head-on / flanked) and full bot matches with tools/batch.sh, analyses win rates, time to kill, hits by armour face, ricochets, gold curve, tier-up timings, match length and snowball, and proposes data changes with expected effects. Read-only; the primary agent decides what to apply.
 mode: subagent
-model: openai/gpt-6.2-sol
+model: openai/gpt-6.1-sol#high
 color: "#61afef"
 permissions:
   - action: subagent

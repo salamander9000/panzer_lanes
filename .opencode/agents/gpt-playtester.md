@@ -1,7 +1,7 @@
 ---
-description: GPT twin of `playtester` (openai/gpt-6.2-sol, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `playtester`. Same job as `playtester`: Plays panzer_lanes through the Godot MCP runtime on the hidden Xvfb display - runs the game, drives a tank and fights a bot, buys in the shop, captures a depot, takes screenshots and reports visual, UX and runtime bugs with screenshot paths. Never edits files. Use at the Feature check / Full verification levels (gpt-playtester for routine runs).
+description: GPT twin of `playtester` (openai/gpt-6.1-sol#high, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `playtester`. Same job as `playtester`: Plays panzer_lanes through the Godot MCP runtime on the hidden Xvfb display - runs the game, drives a tank and fights a bot, buys in the shop, captures a depot, takes screenshots and reports visual, UX and runtime bugs with screenshot paths. Never edits files. Use at the Feature check / Full verification levels (gpt-playtester for routine runs).
 mode: subagent
-model: openai/gpt-6.2-sol
+model: openai/gpt-6.1-sol#high
 color: "#e5c07b"
 permissions:
   - action: subagent

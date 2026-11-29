@@ -1,7 +1,7 @@
 ---
-description: GPT twin of `orchestrator` (openai/gpt-6.2-sol, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `orchestrator`. Same job as `orchestrator`: orchestrator for self-contained side quests in panzer_lanes (a bug hunt, an investigation, a whole small feature, a data research + integration task, a balance pass) so the main session's context stays clean. Give it a complete brief; it delegates to coder/tester/reviewer/playtester/historian/balancer/artist/explore as needed, may edit, commit and push its own work, and returns a short result.
+description: GPT twin of `orchestrator` (openai/gpt-6.1-sol#high, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `orchestrator`. Same job as `orchestrator`: orchestrator for self-contained side quests in panzer_lanes (a bug hunt, an investigation, a whole small feature, a data research + integration task, a balance pass) so the main session's context stays clean. Give it a complete brief; it delegates to coder/tester/reviewer/playtester/historian/balancer/artist/explore as needed, may edit, commit and push its own work, and returns a short result.
 mode: subagent
-model: openai/gpt-6.2-sol
+model: openai/gpt-6.1-sol#high
 color: "#f5a742"
 permissions:
   - action: subagent

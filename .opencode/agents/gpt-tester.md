@@ -1,7 +1,7 @@
 ---
-description: GPT twin of `tester` (openai/gpt-6.2-sol, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `tester`. Same job as `tester`: Independent verify-only subagent for panzer_lanes. Runs data validation, the GUT suite, determinism checks and edge cases (armour/penetration borders, ricochets, simultaneous kills) against a described change, and returns PASS/FAIL with evidence. Never edits files. Brief it with what changed and what correct looks like.
+description: GPT twin of `tester` (openai/gpt-6.1-sol#high, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `tester`. Same job as `tester`: Independent verify-only subagent for panzer_lanes. Runs data validation, the GUT suite, determinism checks and edge cases (armour/penetration borders, ricochets, simultaneous kills) against a described change, and returns PASS/FAIL with evidence. Never edits files. Brief it with what changed and what correct looks like.
 mode: subagent
-model: openai/gpt-6.2-sol
+model: openai/gpt-6.1-sol#high
 color: "#98c379"
 permissions:
   - action: subagent

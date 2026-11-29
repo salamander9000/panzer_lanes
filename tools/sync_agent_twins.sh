@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerates the GPT twins .opencode/agents/gpt-<name>.md from the Claude originals <name>.md.
 # Edit the original, then run this. Idempotent. Differences a twin gets:
-#   - model: openai/gpt-6.2-sol
+#   - model: openai/gpt-6.1-sol#high
 #   - description prefixed with "GPT twin of `<name>` (...): use ONLY when ... Same job as `<name>`: "
 #     (a leading "Opus " in the original description is dropped)
 #   - "the main Opus session" / "The primary agent (Opus)" lose the model name
@@ -10,7 +10,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.opencode/agents"
 
-GPT_MODEL="openai/gpt-6.2-sol"
+GPT_MODEL="openai/gpt-6.1-sol#high"
 
 if [ "$#" -gt 0 ]; then
 	names=("$@")

@@ -1,7 +1,7 @@
 ---
-description: GPT twin of `reviewer` (openai/gpt-6.2-sol, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `reviewer`. Same job as `reviewer`: Read-only code reviewer for panzer_lanes. Reviews the uncommitted diff (or a given commit range) for determinism in sim/, rules leaking into game/, hardcoded numbers, typing and style, missing tests and drift from the GDD. Use for non-trivial sim/ changes, at the Full verification level, or when the brief asks.
+description: GPT twin of `reviewer` (openai/gpt-6.1-sol#high, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `reviewer`. Same job as `reviewer`: Read-only code reviewer for panzer_lanes. Reviews the uncommitted diff (or a given commit range) for determinism in sim/, rules leaking into game/, hardcoded numbers, typing and style, missing tests and drift from the GDD. Use for non-trivial sim/ changes, at the Full verification level, or when the brief asks.
 mode: subagent
-model: openai/gpt-6.2-sol
+model: openai/gpt-6.1-sol#high
 color: "#c678dd"
 permissions:
   - action: subagent

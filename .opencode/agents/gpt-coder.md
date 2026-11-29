@@ -1,7 +1,7 @@
 ---
-description: GPT twin of `coder` (openai/gpt-6.2-sol, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `coder`. Same job as `coder`: Implements one well-defined piece of panzer_lanes (a sim module, a bot behaviour, a scene/UI piece, a tool, a Blender builder script) plus its tests, runs the checks and reports. Never commits. Give it a complete brief - goal, files, rules from the spec/ADRs/GDD, expected behaviour, how to test.
+description: GPT twin of `coder` (openai/gpt-6.1-sol#high, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `coder`. Same job as `coder`: Implements one well-defined piece of panzer_lanes (a sim module, a bot behaviour, a scene/UI piece, a tool, a Blender builder script) plus its tests, runs the checks and reports. Never commits. Give it a complete brief - goal, files, rules from the spec/ADRs/GDD, expected behaviour, how to test.
 mode: subagent
-model: openai/gpt-6.2-sol
+model: openai/gpt-6.1-sol#high
 color: "#56b6c2"
 permissions:
   - action: subagent

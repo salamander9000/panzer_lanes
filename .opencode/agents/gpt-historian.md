@@ -1,7 +1,7 @@
 ---
-description: GPT twin of `historian` (openai/gpt-6.2-sol, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `historian`. Same job as `historian`: Tank-history researcher for panzer_lanes. Finds real figures for US/UK/USSR/German tanks 1943-45 (armour in mm and slope per face incl. roof, gun penetration tables, speeds, turret traverse, reload, crew, weight) with sources, and may update data/ JSON directly, then validates. Gameplay numbers may be tuned away from history. Brief it with which tanks, guns or topic to research.
+description: GPT twin of `historian` (openai/gpt-6.1-sol#high, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `historian`. Same job as `historian`: Tank-history researcher for panzer_lanes. Finds real figures for US/UK/USSR/German tanks 1943-45 (armour in mm and slope per face incl. roof, gun penetration tables, speeds, turret traverse, reload, crew, weight) with sources, and may update data/ JSON directly, then validates. Gameplay numbers may be tuned away from history. Brief it with which tanks, guns or topic to research.
 mode: subagent
-model: openai/gpt-6.2-sol
+model: openai/gpt-6.1-sol#high
 color: "#d19a66"
 permissions:
   - action: subagent
