@@ -53,3 +53,42 @@ rear and roof 1.15.
 | m4_75 | M3 | 19 | 94.9 % | 0.7 % | 2.7 % | 1.3 % |
 
 The median time to kill is 26.9 s. The stock L/24 is clearly weaker, which is a balance question for 2.6.
+
+## Partial balancer numbers (stopped early by David, snapshot f967a07)
+
+These are for 2.6. Raw output is in `/data/art/work/balance/ballistics/`. All runs use normal level and seed 1.
+
+| Batch | Head-on | Flank |
+|---|---|---|
+| a. pz4g L/48 vs M4 (75), n = 200 | 19.5 % (TTK 28.2 s, was 22.5) | 37.5 % |
+| b. pz4g elite vs stock (L/24) | 100 % | 70 % |
+| b. M4 elite (76 + kit + engine) vs stock | 32 % | 96 % |
+| c. pz4g L/24 vs L/48 | 1 % | 32 % |
+| c. M4 105 vs 76 | 22 % | 39 % |
+| c. pz4g L/24 vs M4 (75) | 0 % | 11 % |
+
+**d. Pen spread on the B027 cliff** (pz4g L/48 vs M4, head-on, n = 200). Rows are the M3's pen multiplier, columns
+the pen spread:
+
+| M3 pen | 0 | 0.1 | 0.2 |
+|---|---|---|---|
+| 0.98 | 20.5 % | 23 % | 39.5 % |
+| 1.00 | 19.5 % | 19.5 % | 33 % |
+| 1.02 | 17.5 % | 16 % | 24.5 % |
+
+**Why the numbers are off:**
+- Head-on, the M4 wins an 8-hit race; the pz4g wins only when the M4 misses.
+- Bots whose reload is longer than `cover_reload_min_s` (4.0 s) spend about half their time in cover. Raising that
+  value to 99 moves L/24 vs L/48 head-on from 1 % to 30 %, and 105 vs 76 from 22 % to 64 %.
+- Moving fire: at half speed there is no penalty up to 55 m; at full speed the hit rate drops to 65-68 % at 55 m
+  and 42-44 % at 70 m. The proposal is `moving_add_deg` 3.0.
+
+**Roof and ground-miss share per gun:**
+
+| Gun | Roof hits, head-on / flank | Ground misses, head-on / flank |
+|---|---|---|
+| L/24 | 21.6 % / 5.8 % | 29.1 % / 12.1 % |
+| 105 | 18.8 % / 15.2 % | 31.8 % / 21.4 % |
+| Flat guns | 0-0.6 % | 3-6 % |
+
+Proposals and the rest of the numbers are in [B058](../../BUGS.md).
