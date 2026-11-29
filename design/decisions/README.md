@@ -51,3 +51,5 @@ game is; the ADRs say *why* and who decided.
 | [0020](0020-ballistic-shells-heat.md) | Ballistic shells for every gun, arcing HEAT guns, numeric obstacle heights, roof hits, landing preview | Accepted | David + architect |
 | [0021](0021-crew-levels-abilities.md) | Crew XP and levels with skill picks; Q role ability + E tank ability; blinded and smoke vision statuses | Accepted | David + architect |
 | [0022](0022-support-role-builds.md) | Support role builds AT emplacements, sandbags, tank traps (AA with call-ins), repair aura | Accepted | David + architect |
+| [0023](0023-one-armour-set-per-tank.md) | One armour set per tank (front, side, rear, roof) for hull and turret alike | Accepted | David + architect |
+| [0024](0024-upgrades-change-the-model.md) | Upgrades can change the model: hull variants (kits), turret variants (guns), matching hit boxes | Accepted | David + architect |

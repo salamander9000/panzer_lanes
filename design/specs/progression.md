@@ -69,8 +69,10 @@ Each tank's data lists its upgrade options (`upgrades` in `data/tanks/...`). The
   - side: Schürzen, side plates; adds mm to the side faces, and later more vs HE/HEAT.
   - Each adds weight: -speed / -acceleration (data). Swap at the HQ (the other kit is refunded).
 - **Engine**: one or two levels: +speed, +acceleration, a small +turn rate.
-- **Visible on the model**: the gun barrel, the kit parts (Schürzen, plates, sandbags), and engine deck changes
-  where they exist ([art_style](art_style.md)).
+- **Visible on the model** ([ADR 0024](../decisions/0024-upgrades-change-the-model.md)): the gun barrel, and where history did it a
+  whole **turret variant** (e.g. M4 76 mm -> T23 turret). Kit parts (Schürzen, plates, sandbags) are visible, or a
+  whole **hull variant** (e.g. M4 front kit -> welded M4A2 hull). Hit boxes follow the variant. Armour is one set
+  per tank ([ADR 0023](../decisions/0023-one-armour-set-per-tank.md)); kits add to its front or side.
 - **Elite vs next tier** (batch targets):
   - **elite tier N vs stock tier N+1**: 55-65 % for the elite tank;
   - **elite tier N+1 vs elite tier N**: >= 70 %;

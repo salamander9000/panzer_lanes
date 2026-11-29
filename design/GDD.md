@@ -42,6 +42,8 @@ progression.
 | 20 | Ballistic shells for every gun; arcing HEAT; roof hits | [0020](decisions/0020-ballistic-shells-heat.md) |
 | 21 | Crew levels with skill picks; Q role + E tank abilities; blinded and smoke | [0021](decisions/0021-crew-levels-abilities.md) |
 | 22 | Support role builds emplacements, repairs; AA with call-ins | [0022](decisions/0022-support-role-builds.md) |
+| 23 | One armour set per tank (front / side / rear / roof) for hull and turret | [0023](decisions/0023-one-armour-set-per-tank.md) |
+| 24 | Upgrades can change the model (hull variants from kits, turret variants from guns) | [0024](decisions/0024-upgrades-change-the-model.md) |
 
 ## The player's tank
 
@@ -50,7 +52,7 @@ progression.
 - **Turret**: follows the mouse at the tank's traverse speed; casemate tank destroyers have a limited gun arc and aim
   with the hull.
 - **Gun**: left click fires a visible shell that follows a real arc: fast guns fly flat, slow HEAT guns lob over cover and can hit roofs ([ADR 0020](decisions/0020-ballistic-shells-heat.md)); reload per gun; better guns are upgrades.
-- **Armour**: front / side / rear for hull and turret, roof for call-ins. Angling raises effective armour; too much
+- **Armour**: one set per tank, front / side / rear plus roof, used for hull and turret alike ([ADR 0023](decisions/0023-one-armour-set-per-tank.md)). Angling raises effective armour; too much
   angle shows the side. Your hull outline shows how strong you are toward each visible enemy.
   [tank_combat](specs/tank_combat.md)
 - **HP**: one pool per tank. Penetration = full damage, partial = reduced, bounce = little or none.
