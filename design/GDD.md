@@ -36,6 +36,8 @@ progression.
 | 14 | Low walls cover hulls close behind them; shells of one tick resolve together | [0014](decisions/0014-low-cover-and-shell-resolution.md) |
 | 15 | The hull is the main target (per-shell hit height); cross-tier duels not tuned before Phase 2 | [0015](decisions/0015-hull-is-the-main-target.md) |
 | 16 | Fair view: sight range in the sim (~100 m), gun range <= sight, fights at 40-70 m, camera fits one world area on every screen | [0016](decisions/0016-fair-view-vision-range.md) |
+| 17 | Tank models are reference-driven (blueprint planes, fresh-critic rounds), with edge highlights | [0017](decisions/0017-reference-driven-tank-models.md) |
+| 18 | Hull-down means a smaller target, not stronger armour | [0018](decisions/0018-hull-down-smaller-target.md) |
 
 ## The player's tank
 

@@ -1,7 +1,7 @@
 # 0017: Reference-driven tank models (blueprint-plane method)
 
 - Date: 2026-11-29
-- Status: Proposed (the resulting look is pending David, [APPROVALS](../APPROVALS.md) A4)
+- Status: Accepted (David 2026-11-30 approved the Pz IV G look with changes, [APPROVALS](../APPROVALS.md) A4)
 - Decided by: David (modelling method), orchestrator (per-tank builder module, critic rounds)
 
 ## Context
@@ -28,3 +28,7 @@ pz4". Proportions were invented, every part was a generic parameter, and the ski
 
 More work per tank (references + 3-4 rounds) but no invented shapes; budget ~12k triangles where the running gear
 needs it. Details: [art_style as built](../specs/art_style.md#as-built), [pz4g](../models/pz4g/README.md).
+
+## Amendment (2026-11-30, David)
+Edge highlights are part of the look: bevelled edges get a lighter worn-paint tone, and the render and game lighting
+separate flat, sloped and side plates, so the plate structure reads from the game camera.
