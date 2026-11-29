@@ -19,18 +19,19 @@
     "hull": {
       "length_m": 5.84,
       "width_m": 2.62,
-      "height_m": 1.78
+      "height_m": 1.92
     },
     "turret": {
-      "length_m": 2.6,
-      "width_m": 2.25,
-      "height_m": 0.75,
-      "pivot_offset_m": 0.05,
-      "ring_height_m": 1.78
+      "length_m": 2.05,
+      "width_m": 2.0,
+      "height_m": 0.725,
+      "pivot_offset_m": 0.0,
+      "box_offset_m": 0.13,
+      "ring_height_m": 1.92
     },
     "muzzle": {
-      "barrel_length_m": 2.95,
-      "height_m": 2.24
+      "barrel_length_m": 2.8,
+      "height_m": 2.235
     }
   },
   "turret": {
@@ -166,7 +167,9 @@
     "weaponsystems.net 'M4A1 Sherman' (39 km/h dash, 34 sustained, 51 mm @ 37-57 upper front, 76 mm gun shield)",
     "Wikipedia 'M4 Sherman' (glacis 50.8 mm @ 56 deg; later 63.5 mm @ 47 deg; turret front 76.2 mm @ 30 deg, side 50.8 @ 5, rear 50.8, roof 25.4)",
     "chars-francais.net 'M4 Sherman' (traverse 360 deg in 15 s; 79 track links, 0.43 m ground clearance)",
-    "/data/hotf/data/units/allies/usa_m4a1_sherman.json (legacy sheet: 30.3 t, 400 hp, 51 @ 56, 38, 76/51/51)"
+    "/data/hotf/data/units/allies/usa_m4a1_sherman.json (legacy sheet: 30.3 t, 400 hp, 51 @ 56, 38, 76/51/51)",
+    "the-blueprints.com 'M4A1 75mm Sherman V' 4-view, id 60116 (817x1166, sent in by Dr Dan Saranga; author and licence unknown, check), https://www.the-blueprints.com/blueprints/tanks/tanks-m/60116/view/m4a1_75mm_sherman_v/ : resampled to the published length / ground contact / height (design/models/m4_75/README.md); hull roof 1.92, ring on the turret plan centre (pivot 0.0), turret 0.75 above the ring, 2.05 long incl. gun shield (box +0.13 ahead of the ring), 2.0 wide, muzzle 2.80 ahead of the hull centre, gun axis 2.22 drawn vs 2.235 published (88 in fire height, used)",
+    "theshermantank.com 'M4A1 Early spec sheet' (Hunnicutt data: length 230 in, width 103 in, height over hatch 108 in, fire height 88 in, ground contact 147 in, tread 83 in, 20 x 9 in road wheels, 22 in idler, 13-tooth sprocket pitch dia 25.04 in)"
   ],
   "estimated": [
     "hp",
@@ -177,15 +180,8 @@
     "mobility.turn_dps",
     "mobility.turn_dps_moving",
     "turret.traverse_dps",
-    "shape.hull.height_m",
-    "shape.turret.length_m",
-    "shape.turret.width_m",
-    "shape.turret.height_m",
-    "shape.turret.pivot_offset_m",
-    "shape.turret.ring_height_m",
-    "shape.muzzle.barrel_length_m",
     "armour.hull.rear.slope_deg",
     "historical.offroad_speed_kmh"
   ],
-  "note": "M4A1 (75 mm) Sherman, mid production (cast hull with 56 deg 51 mm glacis, before the late-1943 47 deg 63.5 mm hull). Hull front = the 51 mm glacis @ 56 deg from vertical (91 mm LOS square-on; the driver/co-driver hatch hoods are only 37-55 deg and weaker, not modelled); sides 38 mm @ 0; rear 38 mm @ 0-10, 10 used; turret front = the cast 76 mm front @ 30 deg (the 76 mm gun shield is vertical, 51 mm rotor shield behind). Dimensions: hull length, width, height over hatch, fire height 2.24 m, ring 1.75 m are Hunnicutt/afvdatabase; hull roof height 1.78 m, turret box (2.6 x 2.25 x 0.75 m above ring, hatches excluded), pivot +0.05 m and barrel 2.95 m (muzzle roughly flush with the hull nose, 0.0 gun overhang) are estimates. Real reverse speed not found. Game mobility/hp/traverse are the briefed tuned values: 11.5 m/s = 41 km/h vs 34-39 real. Real traverse 24 deg/s vs game 50."
+  "note": "M4A1 (75 mm) Sherman, mid production (cast hull with 56 deg 51 mm glacis, before the late-1943 47 deg 63.5 mm hull). Hull front = the 51 mm glacis @ 56 deg from vertical (91 mm LOS square-on; the driver/co-driver hatch hoods are only 37-55 deg and weaker, not modelled); sides 38 mm @ 0; rear 38 mm @ 0-10, 10 used; turret front = the cast 76 mm front @ 30 deg (the 76 mm gun shield is vertical, 51 mm rotor shield behind). Dimensions: hull length, width, height over hatch, fire height 2.235 m (88 in), ring 1.75 m are Hunnicutt/afvdatabase; hull roof 1.92 m, turret box (2.05 x 2.0 x 0.725 m above the ring, hatches excluded, centred 0.13 m ahead of the ring), pivot 0.0 m and ring-to-muzzle 2.80 m (muzzle inside the 5.84 m overall length, 0.0 gun overhang) are measured off the 4-view drawing (model m4_75). Real reverse speed not found. Game mobility/hp/traverse are the briefed tuned values: 11.5 m/s = 41 km/h vs 34-39 real. Real traverse 24 deg/s vs game 50."
 }
