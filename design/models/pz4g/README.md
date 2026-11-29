@@ -6,9 +6,9 @@
 - Status: pending David (A4 changes done 2026-11-30: flat turret front, edge highlights, plate-separating light)
 
 **For David** (polish, 2026-11-30; side-by-side sheets, local only, not in git):
-`/data/art/work/panzer_lanes/pz4g/polish/01_before_after.png` (look at this first: before vs after, 3/4 front / rear, game camera default and far),
-`/data/art/work/panzer_lanes/pz4g/polish/02_compare_reference.png`, `/data/art/work/panzer_lanes/pz4g/polish/03_game_views.png` (with the proposed in-game light).
-Previous sheets: `/data/art/work/panzer_lanes/pz4g/final/`.
+`/data/panzer_lanes/review/2026-11-30_pz4g_polish/01_before_after.png` (look at this first: before vs after, 3/4 front / rear, game camera default and far),
+`/data/panzer_lanes/review/2026-11-30_pz4g_polish/02_compare_reference.png`, `/data/panzer_lanes/review/2026-11-30_pz4g_polish/03_game_views.png` (with the proposed in-game light).
+Previous sheets: `/data/panzer_lanes/review/2026-11-29_pz4g_model/`.
 Model-only copies in this folder: see the list below.
 
 ## Look at these first (model only; the repo is public, so no third-party image is embedded)

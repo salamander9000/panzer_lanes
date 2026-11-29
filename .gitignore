@@ -15,3 +15,8 @@
 # Python caches
 __pycache__/
 *.blend1
+
+# David's review folder (one place for everything he looks at; may hold third-party references)
+/review/*
+!/review/README.md
+!/review/.gdignore

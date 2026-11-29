@@ -134,7 +134,9 @@ ADRs and GDD sections your brief names.
 - If the brief says not to commit, leave your changes uncommitted and list them.
 - Docs change in the same commit as the code (`design/process/DEFINITION_OF_DONE.md`): the spec "as built", GDD
   if the decided game changed, your ROADMAP item state, the STATUS area table / "In progress", APPROVALS (a
-  `pending` row with evidence paths) if you produced something David must look at, and the ADR index if you wrote
+  `pending` row with evidence paths) if you produced something David must look at (and put every image or video he
+  should see into `/data/panzer_lanes/review/<YYYY-MM-DD>_<topic>/`, numbered, with a row in
+  `/data/panzer_lanes/review/README.md`; copy playtester screenshots there too; never point him elsewhere), and the ADR index if you wrote
   an ADR, and `design/BUGS.md` rows for leftovers and new findings (category, severity, how to see it). Run
   `tools/check_doc_links.sh`.
 

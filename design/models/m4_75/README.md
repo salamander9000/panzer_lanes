@@ -6,7 +6,7 @@
 - Status: pending David
 
 **For David** (side-by-side sheets, local only, not in git): look at
-`/data/art/work/panzer_lanes/m4_75/final/01_compare_photos.png` first (model next to the museum photos), then
+`/data/panzer_lanes/review/2026-11-30_m4_75_model/01_compare_photos.png` first (model next to the museum photos), then
 `02_compare_style_pz4g.png` (next to your style reference and the pz4g), `03_blueprint_overlay.png`,
 `04_game_view_default.png`, `05_game_view_far.png`, `06_closeup_front34.png`, `07_closeup_rear34.png` in the same folder.
 Earlier rounds: `/data/art/work/panzer_lanes/m4_75/round1/` ... `round4/`.

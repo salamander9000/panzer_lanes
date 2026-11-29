@@ -38,7 +38,8 @@ some CC0 / CC BY assets, not its code.
 | `design/specs/` | Feature designs: rules, contracts, data keys, tests. |
 | `design/process/` | Workflow, definition of done, brief template, assets and media. |
 | `design/models/`, `reviews/`, `concepts/` | Renders for one model; dated evidence (screens, videos); concept art. |
-| `/data/art/work/panzer_lanes/` (outside git) | Scratch for art work. Raw downloads in `/data/art/cache/`. |
+| `review/` (git-ignored) | **Everything David looks at**, one folder per topic, index in `review/README.md` ([ASSETS](design/process/ASSETS.md#where-things-go)) |
+| `/data/art/work/panzer_lanes/` (outside git) | Scratch for art work (agents only). Raw downloads in `/data/art/cache/`. |
 
 ## Rules
 

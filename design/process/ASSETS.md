@@ -13,6 +13,12 @@ Where art, sound, renders, screenshots and scratch go, and the licence rules. St
 
 ## Where things go
 
+**Rule (David, 2026-11-30): everything David looks at is in ONE folder, `/data/panzer_lanes/review/`**
+(git-ignored, so it may hold third-party references and comparison sheets). One subfolder per topic
+`<YYYY-MM-DD>_<topic>/`, numbered files (`01_*` first), and a row in [review/README.md](../../review/README.md), newest
+first. Agents in worktrees write there by absolute path. The folders below are for history and the build, not for
+David to browse.
+
 | What | Where | In git |
 |------|-------|--------|
 | Build scripts (tank builder, prop builders, texture bakers) | `assets/source/<category>/` | yes |
@@ -24,7 +30,8 @@ Where art, sound, renders, screenshots and scratch go, and the licence rules. St
 | Dated evidence for a feature or look (screens, short videos) | `design/reviews/YYYY-MM-DD_<topic>/` + `README.md` | yes (LFS), keep small |
 | Concepts, mockups | `design/concepts/<topic>/` | yes (LFS) |
 | Raw downloads | `/data/art/cache/<source>/<id>/` | no |
-| Scratch, big intermediate files, .blend work files | `/data/art/work/panzer_lanes/<topic>/` | no |
+| **For David to look at** (final renders, comparison sheets, screenshots, videos) | `/data/panzer_lanes/review/<date>_<topic>/` | no (ignored) |
+| Scratch, big intermediate files, .blend work files, earlier rounds | `/data/art/work/panzer_lanes/<topic>/` | no |
 | Batch output | `out/` (git-ignored) | no |
 | Temporary screenshots | `/tmp/opencode/<topic>/` (RAM; few small files, delete after) | no |
 

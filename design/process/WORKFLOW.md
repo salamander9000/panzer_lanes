@@ -55,7 +55,8 @@ commits small doc changes itself in `/data/panzer_lanes`. Subagents (`.opencode/
 - **Visual changes**: look at a screenshot or video before reporting to David. Xvfb `:99` renders in software
   (~1-2 s per frame), so it can't judge feel or fps; use the real desktop for that (`PL_DISPLAY=desktop`).
 - **Fun checks** are David's: build the smallest playable thing, then ask him to play (`tools/play.sh`).
-- **Report to David in plain language**: what changed, what to play or look at, what you need from him.
+- **Report to David in plain language**: what changed, what to play or look at, what you need from him. Everything
+  to look at is in `/data/panzer_lanes/review/` ([ASSETS](ASSETS.md#where-things-go)).
 
 ## Worktree per task
 

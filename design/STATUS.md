@@ -63,7 +63,7 @@ variants after the M4 (A6); 2.4 `abilities-crew` after 2.2; 2.5 sandbox view; 2.
 
 ## Waiting on David
 
-- Tank model look: Pz IV G, reference-driven; A4 changes done (flat turret front, edge highlights, plate-separating light): `/data/art/work/panzer_lanes/pz4g/polish/01_before_after.png` first ([APPROVALS](APPROVALS.md) A4).
+- Tank model look: Pz IV G, reference-driven; A4 changes done (flat turret front, edge highlights, plate-separating light): `/data/panzer_lanes/review/2026-11-30_pz4g_polish/01_before_after.png` first ([APPROVALS](APPROVALS.md) A4).
 - Pz IV G in game + new scene lighting: play the duel or see [the review](reviews/2026-11-30_pz4g_in_game/README.md) ([APPROVALS](APPROVALS.md) A5).
 - Play target practice: `tools/play.sh`, or from Steam: Games -> Add a Non-Steam Game -> "Panzer Lanes (dev)" ([APPROVALS](APPROVALS.md) A2).
 
