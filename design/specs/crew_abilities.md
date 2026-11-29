@@ -47,7 +47,8 @@ rules (smoke, blinding) rather than raw damage. Nothing to memorise: every effec
 | `sprint` | Q | light | For `duration_s`: +speed, +acceleration, the turret can't fire |
 | `repair_aura` | Q | support | Allies within `radius_m` regain HP per second for `duration_s` |
 | `vision_port_shot` | E | tanks with good optics (data) | The next shot within `window_s` has less dispersion; if it hits the target's front faces (hull or turret front), the target is **blinded** for `blind_s` |
-| `apcr_burst` | E | some tanks | The next N shots use APCR (more pen near) |
+| `apcr_burst` | E | tanks whose guns have an `apcr` table | The next N shots use APCR (more pen near) |
+| `stabilizer` | E | M4 (gyrostabilizer) | For `duration_s`: no movement dispersion and faster bloom recovery; fire on the move |
 
 ## Statuses
 
