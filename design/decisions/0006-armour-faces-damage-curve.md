@@ -24,3 +24,6 @@ could never hurt a tier-3 front, and that player is out of the game.
 
 ## Consequences
 - Low tiers stay useful from the side; good angling still pays; batches measure bounce and partial shares.
+
+## Amendment (2026-11-30)
+Armour is one set per tank (front, side, rear, roof) used for hull and turret alike: [ADR 0023](0023-one-armour-set-per-tank.md).

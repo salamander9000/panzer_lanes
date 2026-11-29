@@ -89,6 +89,10 @@ point**.
 
 ## Face and angle (sim/combat/armour.gd)
 
+Armour values: one set per tank for hull and turret alike ([ADR 0023](../decisions/0023-one-armour-set-per-tank.md),
+migration in Phase 2 item 2.2); the hit boxes still decide the face (a turret hit uses the turret's facing).
+
+
 - Face = the OBB side the segment enters: `front`, `side` (left/right same values), `rear`. Turret has its own faces
   relative to turret yaw. `roof` only for call-ins and HE splash from above (Phase 3).
 - Horizontal impact angle `h` = angle between the reversed shell direction and the face normal (0 = square on).
