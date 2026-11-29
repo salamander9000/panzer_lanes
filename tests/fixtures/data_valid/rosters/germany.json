@@ -1,0 +1,45 @@
+{
+  "id": "germany",
+  "source": "estimated",
+  "note": "Test fixture, not game data.",
+  "tiers": [
+    {
+      "tier": 0,
+      "roles": {}
+    },
+    {
+      "tier": 1,
+      "roles": {}
+    },
+    {
+      "tier": 2,
+      "roles": {
+        "medium": [
+          "test_pz",
+          "test_jagd"
+        ]
+      }
+    },
+    {
+      "tier": 3,
+      "roles": {},
+      "planned": [
+        {
+          "id": "test_planned_heavy",
+          "name": "Test planned heavy",
+          "role": "heavy",
+          "note": "not built yet",
+          "refs": []
+        }
+      ]
+    },
+    {
+      "tier": 4,
+      "roles": {}
+    },
+    {
+      "tier": 5,
+      "roles": {}
+    }
+  ]
+}

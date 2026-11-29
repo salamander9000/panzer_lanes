@@ -14,7 +14,8 @@ All numbers of the game live here as JSON, loaded by `sim/data/data_db.gd` (`Dat
 | `ai/difficulty.json`, `ai/builds.json` | bot profiles and shop builds |
 | `view/<name>.json` | feel and look numbers of the game layer (camera, controls, HUD, effects, audio, greybox look); the sim never reads them |
 | `maps/<id>.json` | obstacles, spawns, lanes, depots, HQs |
-| `rosters/<side>.json` | role -> tiers -> tank ids |
+| `kits/<id>.json`, `engines/<id>.json` | armour kits and engines a tank can buy ([schemas](#kitsidjson)) |
+| `rosters/<side>.json` | tier -> role -> tank ids, plus planned tanks ([schema](#rosterssidejson)) |
 | `modules.json`, `items.json`, `call_ins.json`, `waves.json`, `economy.json` | Phase 2-3 |
 
 ## Rules
@@ -87,7 +88,7 @@ Keys of [tank_combat "Damage"](../design/specs/tank_combat.md#damage), all req: 
 
 | Key | Type | Meaning |
 |---|---|---|
-| `name`, `side`, `nation`, `role`, `tier` (req) | str, `germany`/`allies`, `germany`/`usa`/`uk`/`ussr`, `scout`/`medium`/`heavy`/`td`, int | identity |
+| `name`, `side`, `nation`, `role`, `tier` (req) | str, `germany`/`allies`, `germany`/`usa`/`uk`/`ussr`, `scout`/`light`/`medium`/`heavy`/`td`/`support`, int >= 0 (tiers 0-5) | identity; `scout` is the legacy alias of `light` (a roster counts it as light) |
 | `hp` (req) | int | the one HP pool |
 | `mobility` (req) | object | `max_fwd_mps`, `max_rev_mps`, `accel_mps2`, `brake_mps2`, `turn_dps`, `turn_dps_moving`, `mass_class` (`light`/`medium`/`heavy`), optional `reverse_steer_inverted` |
 | `shape.hull` (req) | object | `length_m`, `width_m`, `height_m` (hull box centred on the tank position) |
@@ -97,7 +98,9 @@ Keys of [tank_combat "Damage"](../design/specs/tank_combat.md#damage), all req: 
 | `gun` (req) | str | id in `guns/` |
 | `armour` (req) | object | `hull` and `turret` (casemate: `turret` = the superstructure), each `front`/`side`/`rear` = `{"mm", "slope_deg"}` plus `roof_mm` |
 | `vision_m` | float > 0 | sight range (m); default `rules/sim.json vision.default_m` |
-| `price` | int | Phase 2 |
+| `price` | int >= 0 | shop price of the tank |
+| `upgrades` | object | what the shop sells for this tank: `guns` (req inside `upgrades`) `[{"gun": id, "price": int >= 0, "stock": bool, "requires": gun id or null}]`, `kits` `[{"kit": id, "price": int >= 0}]`, `engines` `[{"engine": id, "price": int >= 0, "requires": engine id or null}]` (`kits` and `engines` may be absent or empty; `stock` and `requires` may be absent = false / null). `requires` names another entry of the same list (an upgrade path); the stock gun is the one fitted at the start (exactly one `stock: true`, price 0, `requires` null). **Assumption:** the tank's `gun` key stays the gun the Phase 1 duel sim loads and must be one of the listed guns (pz4g: `gun` stays `kwk40_l48` while the shop stock gun is the L/24) until the sandbox task composes the tank from its upgrades |
+| `abilities` | object | only key for now `E` = ability id (non-empty string); the ability data comes later, so the id is not looked up |
 
 ### `guns/<id>.json`
 
@@ -106,9 +109,43 @@ Keys of [tank_combat "Damage"](../design/specs/tank_combat.md#damage), all req: 
 | `name`, `caliber_mm` (req) | str, int | identity |
 | `reload_s`, `shell_speed_mps`, `max_range_m`, `damage` (req) | float, float, float, int | game values; `max_range_m` is about the sight range (live 110, sight 100, [ADR 0016](../design/decisions/0016-fair-view-vision-range.md)); the pen table may list distances beyond it, they are unused |
 | `dispersion` (req) | object | `base_deg`, `moving_add_deg` (at full speed), `turret_turn_add_deg` (at full traverse), `recovery_s` (time for the extra to decay) |
-| `ammo.ap` (req) | object | `pen_mm`: object, **game** distance in m (string keys, ascending, first key "0") -> vertical-plate mm; linear between keys, clamped at the ends; `damage_mult` |
+| `ammo.ap` | object | `pen_mm`: object, **game** distance in m (string keys, ascending, first key "0") -> vertical-plate mm; linear between keys, clamped at the ends; `damage_mult`. A gun needs `ap` or `heat` (HE alone is not enough) |
 | `ammo.apcr`, `ammo.he` | object | same shape; `he` adds `splash_radius_m` (Phase 2) |
+| `ammo.heat` | object | `pen_mm_flat` (float > 0: HEAT penetration does not fall with distance, so no table), `damage_mult` (float > 0). `sim/tank/gun_def.gd` skips ammo kinds without `pen_mm`, so a gun with only `heat` loads |
+| `default_ammo` | str | the ammo kind loaded at the start, a key of `ammo`; required when the gun has no `ap`, optional otherwise |
+| `arcing` | bool | the shell flies an arc (howitzer, mortar-like guns) |
+| `min_elevation_deg`, `max_elevation_deg` | float | gun elevation limits (min <= max when both are given) |
+| `barrel_length_m` | float > 0 | overrides the tank's `shape.muzzle.barrel_length_m` while this gun is fitted |
 | `historical` | object | `pen_mm_by_m` (real metres), `plate` (e.g. `"30 deg from vertical"`), `range_scale`, `vertical_conversion` (how the game table was derived), real `reload_s` / `muzzle_velocity_mps` |
+
+### `kits/<id>.json`
+
+Flat folder. An armour kit bought for a tank (listed in its `upgrades.kits`).
+
+| Key | Type | Meaning |
+|---|---|---|
+| `name`, `slot` (req) | str, `front`/`side` | identity; the slot the kit occupies |
+| `armour_add` (req) | object | optional `hull` / `turret` blocks, each with optional `front`, `side`, `rear`, `roof` = mm added (float >= 0); other block or face names are errors. Overall at least one value > 0; a `front` kit must add > 0 to at least one front face (hull or turret), a `side` kit to at least one side face |
+| `speed_mult`, `accel_mult` | float > 0 | multipliers on the tank's top speed and acceleration (absent = 1) |
+| `model_parts` | strs | names of the model parts the kit shows (may be empty or absent) |
+
+### `engines/<id>.json`
+
+Flat folder. An engine bought for a tank (listed in its `upgrades.engines`).
+
+| Key | Type | Meaning |
+|---|---|---|
+| `name`, `speed_mult`, `accel_mult`, `turn_mult` (req) | str, float > 0 x3 | identity; multipliers on top speed, acceleration and turn rates |
+
+### `rosters/<side>.json`
+
+One file per side; the file name is the side (`germany` or `allies`, anything else is an error). Both files and the
+folder are optional.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `tiers` (req) | array | every tier 0..5 exactly once: `{"tier": int, "roles": {role: [tank ids]}, "planned"?: [...]}`. Roles are `light`, `medium`, `heavy`, `td`, `support` |
+| `tiers[].planned` | array | tanks not built yet: `{"id", "name", "role"}` (req) plus `note`, `refs` and any extra keys (`nation`, `year`, `source`, ...; not checked). The id must not be an existing tank: once it is built it moves into `roles` |
 
 ### `maps/<id>.json`
 
@@ -129,6 +166,17 @@ sizes, reload, damage, pen values (`roof_mm`, dispersion and `pivot_offset_m` ma
 not `"0"`; map `bounds.min` not below `max`, duplicate obstacle ids, obstacle ids starting with `wreck_` (reserved for wrecks), non-convex polygons, `team` not 0/1, empty
 `starts`. `source` must be a non-empty string. Polygon winding is not checked yet. `view/duel.json`: `default_map`, both default tanks and `default_start` must exist; `view/audio.json`: every `fire_by_caliber_mm` value must be a key of `cues`, keys numeric. `ai/difficulty.json`: every
 `brain` and `levels.easy|normal|hard` key (types in the table below), `fire_tol_min_deg <= fire_tol_max_deg`, `max_angle_deg < 80`, `align_full_deg < align_zero_deg < 90`.
+
+Tier data (`upgrades`, kits, engines, rosters): every gun / kit / engine id in a tank's `upgrades` exists; no id twice
+in one list; exactly one `stock: true` gun, free and without `requires`; every `requires` names another entry of the
+same list and the chains have no loop (an error per loop); the tank's `gun` is one of its `upgrades.guns`; `abilities`
+only has the key `E`, a non-empty string. Guns: at least one of `ammo.ap` / `ammo.heat`; `default_ammo` is a key of
+`ammo` (required without `ap`); `min_elevation_deg <= max_elevation_deg`; `ammo.heat.pen_mm_flat > 0`. Kits: `slot`
+`front` or `side`, only `hull`/`turret` blocks and `front`/`side`/`rear`/`roof` faces, no negative mm, something added,
+a `front` (`side`) kit adds to a front (side) face, multipliers > 0. Engines: multipliers > 0. Rosters: the file name is a
+side; tiers 0..5 each exactly once; every id in `roles` is a tank of that side with the tier of the roster tier and the
+role of the roster role (`scout` counts as `light`); a `planned` id is not an existing tank; no id appears twice in a
+roster (across tiers, roles and planned); the roles are `light`/`medium`/`heavy`/`td`/`support`.
 
 ### `ai/difficulty.json`
 

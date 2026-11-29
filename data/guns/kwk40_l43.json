@@ -1,0 +1,76 @@
+{
+  "id": "kwk40_l43",
+  "name": "7.5 cm KwK 40 L/43",
+  "caliber_mm": 75,
+  "reload_s": 4.0,
+  "shell_speed_mps": 235,
+  "max_range_m": 110,
+  "damage": 100,
+  "arcing": false,
+  "max_elevation_deg": 20,
+  "min_elevation_deg": -10,
+  "barrel_length_m": 3.8,
+  "default_ammo": "ap",
+  "dispersion": {
+    "base_deg": 0.4,
+    "moving_add_deg": 2.0,
+    "turret_turn_add_deg": 1.0,
+    "recovery_s": 1.5
+  },
+  "ammo": {
+    "ap": {
+      "pen_mm": {
+        "0": 115,
+        "50": 105,
+        "100": 95,
+        "150": 80,
+        "200": 70
+      },
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "pen_mm_by_m": {
+      "100": 98,
+      "500": 91,
+      "1000": 82,
+      "1500": 72,
+      "2000": 63
+    },
+    "plate": "30 deg from vertical",
+    "range_scale": 10,
+    "vertical_conversion": "Real x1.155 = 113 / 105 / 95 / 83 / 73 at 100/500/1000/1500/2000 m (0 m takes the 100 m value). Game table rounded to clean 5 mm: 115 / 105 / 95 / 80 / 70 (the last two rounded down so the L/43 never out-penetrates the L/48's 85 / 74 at long range).",
+    "reload_s": 5.0,
+    "reload_note": "10-15 rpm as for the L/48 (same 75x495R round); 5.0 = mid",
+    "muzzle_velocity_mps": 740,
+    "muzzle_velocity_note": "PzGr 39, 740 m/s (Wikipedia, panzerworld); some sources 750",
+    "barrel_bore_length_m": 3.281,
+    "barrel_length_calibres": 43,
+    "elevation_deg": [
+      -10,
+      20
+    ],
+    "difference_to_l48": "tube 334 mm shorter than the L/48 (Wikipedia); same cartridge and shell"
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia '7.5 cm KwK 40' (en): StuK 40 L/43 PzGr 39 740 m/s, pen vs 30 deg 98/91/82/72/63 mm at 100/500/1000/1500/2000 m (Spielberger, Sturmgeschuetz & its Variants p.67; Doyle/Jentz Osprey NV 39 p.18); bore 3281 mm; L/48 is 334 mm longer; elevation -10/+20; L/43 on Pz IV F2 / G (about 1000 of 1687 G) Apr 1942 - Jun 1943",
+    "panzerworld.com 'Armor Penetration Table': Pzgr. 39 740 m/s 99/91/82/72/63 mm (Munitionsmerkblatt 5)",
+    "/data/hotf/data/weapons/guns.json kwk40_75mm_l43 (same 98/91/82/72/63 table)"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "barrel_length_m",
+    "ammo.ap.pen_mm",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.ap.damage_mult",
+    "historical.reload_s"
+  ],
+  "note": "Middle of the Pz IV line: same shell as the L/48 with 7 % lower real muzzle velocity, so a little less pen (about 5-10 mm), a slower shell (235 = 250 x 740/790, rounded) and a little more dispersion / reload than the L/48 and clearly better than the L/24 HEAT at range. Game pen table is the conversion rounded to clean 5 mm (see historical.vertical_conversion). barrel_length_m 3.8: L/48 muzzle 4.12 m minus the 0.334 m difference, same brake. Ammo: PzGr 39 APCBC-HE only (PzGr 40 APCR not modelled). Researched: caliber, historical.*, ammo.ap.pen_mm (derived), elevation."
+}

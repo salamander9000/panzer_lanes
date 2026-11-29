@@ -1,0 +1,89 @@
+{
+  "id": "kwk37_l24",
+  "name": "7.5 cm KwK 37 L/24",
+  "caliber_mm": 75,
+  "reload_s": 5.0,
+  "shell_speed_mps": 110,
+  "max_range_m": 110,
+  "damage": 120,
+  "arcing": true,
+  "max_elevation_deg": 20,
+  "min_elevation_deg": -10,
+  "barrel_length_m": 2.05,
+  "default_ammo": "heat",
+  "dispersion": {
+    "base_deg": 0.5,
+    "moving_add_deg": 2.5,
+    "turret_turn_add_deg": 1.2,
+    "recovery_s": 2.0
+  },
+  "ammo": {
+    "heat": {
+      "pen_mm_flat": 100,
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "muzzle_velocity_mps": 450,
+    "muzzle_velocity_note": "Gr.38 Hl HEAT 450 m/s (452 in one table); the AP round K.Gr.rot.Pz is 385 m/s",
+    "reload_s": 4.5,
+    "reload_note": "12-15 rounds/min (Wikipedia, Pawlas Waffen-Revue W 127 via panzerworld) = 4-5 s",
+    "barrel_bore_length_m": 1.7625,
+    "barrel_length_calibres": 23.5,
+    "elevation_deg": [
+      -10,
+      20
+    ],
+    "plate": "HEAT: 30 deg from vertical (same table header as the AP rows in Wikipedia 'KwK 40' and panzerworld 'Armor Penetration Table'); the German HEAT figure is flat over range",
+    "heat_pen_mm_real": {
+      "Gr.38 Hl": 45,
+      "Gr.38 Hl/A": 70,
+      "Gr.38 Hl/B": 75,
+      "Gr.38 Hl/C": 100
+    },
+    "heat_pen_conflict": "Gr.38 Hl/C is 100 mm in Munitionsmerkblatt 5 as tabulated on panzerworld.com (armor-penetration-table) and Wikipedia KwK 40, but 90 mm on the panzerworld KwK 37 page and 115 mm (vs 90 deg, US/UK 50 % criterion, calculated) in Bird & Livingston via Wikipedia KwK 37; Hl/A 70 (81 calc), Hl/B 75 (87 calc)",
+    "heat_vertical_equivalent_mm": 115,
+    "vertical_conversion": "Hl/C 100 mm vs 30 deg = 100 / cos(30) = 115 mm of vertical plate. The game value 100 is deliberately lower, see note.",
+    "other_ammo": {
+      "K.Gr.rot.Pz APCBC-HE": {
+        "mass_kg": 6.8,
+        "muzzle_velocity_mps": 385,
+        "pen_mm_by_m": {
+          "100": 41,
+          "500": 39,
+          "1000": 35,
+          "1500": 33,
+          "2000": 30
+        },
+        "plate": "30 deg from vertical"
+      },
+      "Sprgr.34 HE": {
+        "mass_kg": 5.74,
+        "muzzle_velocity_mps": 420
+      }
+    },
+    "range_scale": 10
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia '7.5 cm KwK 37' (en): bore 1762.5 mm = 23.5 cal, elevation -10/+20, 12-15 rpm, K.Gr.rot.Pz 385 m/s, Hl/B and Hl/C 450 m/s, Bird & Livingston calculated 90 deg values (Hl/A 81, Hl/B 87, Hl/C 115 mm)",
+    "panzerworld.com 'Armor Penetration Table' (https://panzerworld.com/armor-penetration-table), from Munitionsmerkblatt 5 (OKH 1943): Gr.38 Hl/A 4.40 kg 70 mm, Hl/B 4.57 kg 75 mm, Hl/C 4.57 kg 100 mm, all 450 m/s, flat 100-2000 m; Hl 45 mm",
+    "panzerworld.com '7,5 cm Kw K (L/24)': barrel 1.7665 m, elevation +20/-10, 12-15 rpm",
+    "Wikipedia '7.5 cm KwK 40' (en) performance table: Gr.38 Hl/C 100 mm at every range, 30 deg from vertical",
+    "/data/hotf/data/weapons/guns.json kwk37_75mm_l24 (AP 41/39/35/33/30; HEAT flat 75 estimated)"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "barrel_length_m",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.heat.pen_mm_flat",
+    "ammo.heat.damage_mult"
+  ],
+  "note": "Stock gun of the Panzer IV G in the shop (the Ausf. A-F1 gun). HEAT-only in the game: Gr.38 Hl/B-C. Game values are the ADR 0003 'balance, fun, readability, then history' kind: pen_mm_flat 100 (real Hl/C 100 mm @30 deg = 115 mm vertical; Hl/B 75 = 87) sits near the L/48's close-range pen so that the gun's value is the flat pen at every range, the big damage (120: the HEAT filler is ~0.5 kg against 18 g in the AP round) and roof hits from the arc, not out-penetrating the elite gun. Shell speed 110 (real 450 m/s) is not the flat-gun scale (x0.316) but chosen so the arc shows; the 105 is slower. Reload 5.0 (real 4.5) and a wide dispersion cone make it the slow, punishing style. max_elevation_deg / min_elevation_deg are the real gun limits. barrel_length_m 2.05: L/48 muzzle 4.12 m minus the difference of the real tubes (3.855 m overall with brake vs 1.77 m, no brake), measured from the turret pivot. Researched: caliber, historical.*, elevation, HEAT penetration (with the Hl/C 100 vs 90 mm conflict)."
+}

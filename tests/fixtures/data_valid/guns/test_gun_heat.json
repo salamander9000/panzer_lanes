@@ -1,0 +1,21 @@
+{
+  "id": "test_gun_heat",
+  "name": "Test gun HEAT (arcing)",
+  "caliber_mm": 105,
+  "reload_s": 6.0,
+  "shell_speed_mps": 80,
+  "max_range_m": 120,
+  "damage": 150,
+  "dispersion": {"base_deg": 0.4, "moving_add_deg": 0.5, "turret_turn_add_deg": 0.3, "recovery_s": 1.0},
+  "ammo": {
+    "heat": {"pen_mm_flat": 110, "damage_mult": 1.0},
+    "he": {"pen_mm": {"0": 20, "150": 15}, "damage_mult": 0.5, "splash_radius_m": 4}
+  },
+  "default_ammo": "heat",
+  "arcing": true,
+  "min_elevation_deg": -5,
+  "max_elevation_deg": 40,
+  "barrel_length_m": 1.8,
+  "source": "estimated",
+  "note": "Test fixture, not game data."
+}

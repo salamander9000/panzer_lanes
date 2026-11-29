@@ -1,0 +1,35 @@
+{
+  "id": "allies",
+  "source": "estimated",
+  "note": "Test fixture, not game data.",
+  "tiers": [
+    {
+      "tier": 0,
+      "roles": {}
+    },
+    {
+      "tier": 1,
+      "roles": {}
+    },
+    {
+      "tier": 2,
+      "roles": {
+        "medium": [
+          "test_sherman"
+        ]
+      }
+    },
+    {
+      "tier": 3,
+      "roles": {}
+    },
+    {
+      "tier": 4,
+      "roles": {}
+    },
+    {
+      "tier": 5,
+      "roles": {}
+    }
+  ]
+}

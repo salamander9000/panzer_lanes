@@ -39,6 +39,49 @@
     "casemate": false
   },
   "gun": "kwk40_l48",
+  "price": 1500,
+  "upgrades": {
+    "guns": [
+      {
+        "gun": "kwk37_l24",
+        "price": 0,
+        "stock": true,
+        "requires": null
+      },
+      {
+        "gun": "kwk40_l43",
+        "price": 400,
+        "stock": false,
+        "requires": "kwk37_l24"
+      },
+      {
+        "gun": "kwk40_l48",
+        "price": 600,
+        "stock": false,
+        "requires": "kwk40_l43"
+      }
+    ],
+    "kits": [
+      {
+        "kit": "pz4_front_plates",
+        "price": 250
+      },
+      {
+        "kit": "pz4_schuerzen",
+        "price": 300
+      }
+    ],
+    "engines": [
+      {
+        "engine": "pz4_hl120_tune",
+        "price": 250,
+        "requires": null
+      }
+    ]
+  },
+  "abilities": {
+    "E": "vision_port_shot"
+  },
   "armour": {
     "hull": {
       "front": {
@@ -156,7 +199,8 @@
       "cupola": "50 early G, up to 95 on very late G with the one-piece round hatch (Wikipedia / Jentz)",
       "skirts": "none on this model (field-retrofitted Schuerzen 5 mm hull, 8 mm turret, from Mar 1943; not modelled)"
     },
-    "armour": "game = historical: hull front = 80 mm effective (50+30 appliqué counted as one 80 mm plate @ 9); turret roof 10 mm (G) unlike the Ausf. H 16/25; skirts none"
+    "armour": "game = historical: hull front = 80 mm effective (50+30 appliqué counted as one 80 mm plate @ 9); turret roof 10 mm (G) unlike the Ausf. H 16/25; skirts none",
+    "abilities_note": "E = vision_port_shot: Zeiss TZF 5b/5f sights are the textbook 'good optics' case; the NbK 39 turret smoke dischargers of early G were dropped in 1943 (and smoke_screen is already the medium role's Q)."
   },
   "source": "historical",
   "refs": [

@@ -24,8 +24,15 @@ extends RefCounted
 
 const SIDES: Array[String] = ["germany", "allies"]
 const NATIONS: Array[String] = ["germany", "usa", "uk", "ussr"]
-const ROLES: Array[String] = ["scout", "medium", "heavy", "td"]
+const ROLES: Array[String] = ["scout", "light", "medium", "heavy", "td", "support"]   # scout = legacy alias of light
 const MASS_CLASSES: Array[String] = ["light", "medium", "heavy"]
+const ROSTER_ROLES: Array[String] = ["light", "medium", "heavy", "td", "support"]
+const ROSTER_TIER_MIN: int = 0   # every roster lists each tier MIN..MAX exactly once
+const ROSTER_TIER_MAX: int = 5
+const KIT_SLOTS: Array[String] = ["front", "side"]
+const KIT_BLOCKS: Array[String] = ["hull", "turret"]
+const KIT_FACES: Array[String] = ["front", "side", "rear", "roof"]
+const ABILITY_KEYS: Array[String] = ["E"]
 
 # Schema mini-language: a key ending in "?" is optional, a String value is a type, a Dictionary value is a nested
 # object. Types: str, bool, arr, strs (array of strings), vec2 (array of two numbers), color (3 or 4 numbers 0..1),
@@ -81,8 +88,8 @@ const _TANK_SCHEMA: Dictionary = {
 	"name": "str",
 	"side": "enum:germany|allies",
 	"nation": "enum:germany|usa|uk|ussr",
-	"role": "enum:scout|medium|heavy|td",
-	"tier": "int+",
+	"role": "enum:scout|light|medium|heavy|td|support",
+	"tier": "int0",
 	"hp": "int+",
 	"mobility": {
 		"max_fwd_mps": "pos",
@@ -111,7 +118,9 @@ const _TANK_SCHEMA: Dictionary = {
 	"gun": "str",
 	"armour": {"hull": _ARMOUR_BLOCK, "turret": _ARMOUR_BLOCK},
 	"vision_m?": "pos",
-	"price?": "int",
+	"price?": "int0",
+	"upgrades?": {"guns": "arr", "kits?": "arr", "engines?": "arr"},   # elements: _check_tank_upgrades
+	"abilities?": "obj",   # keys: _check_tank_upgrades
 }
 
 const _AMMO: Dictionary = {"damage_mult": "pos"}   # + pen_mm (checked separately)
@@ -130,11 +139,43 @@ const _GUN_SCHEMA: Dictionary = {
 		"recovery_s": "nonneg",
 	},
 	"ammo": {
-		"ap": _AMMO,
+		"ap?": _AMMO,   # at least one of ap / heat: _check_gun_rules
 		"apcr?": _AMMO,
 		"he?": {"damage_mult": "pos", "splash_radius_m?": "pos"},
+		"heat?": {"pen_mm_flat": "pos", "damage_mult": "pos"},
 	},
+	"arcing?": "bool",
+	"max_elevation_deg?": "float",
+	"min_elevation_deg?": "float",
+	"barrel_length_m?": "pos",
+	"default_ammo?": "str",
 	"historical?": {},
+}
+
+const _KIT_SCHEMA: Dictionary = {
+	"name": "str",
+	"slot": "enum:front|side",
+	"armour_add": "obj",   # blocks and faces: _check_kit_rules
+	"speed_mult?": "pos",
+	"accel_mult?": "pos",
+	"model_parts?": "strs",
+}
+
+const _ENGINE_SCHEMA: Dictionary = {
+	"name": "str",
+	"speed_mult": "pos",
+	"accel_mult": "pos",
+	"turn_mult": "pos",
+}
+
+const _ROSTER_SCHEMA: Dictionary = {"tiers": "arr"}   # elements: _check_roster
+const _ROSTER_TIER_SCHEMA: Dictionary = {"tier": "int", "roles": "obj", "planned?": "arr"}
+const _ROSTER_PLANNED_SCHEMA: Dictionary = {
+	"id": "str",
+	"name": "str",
+	"role": "enum:light|medium|heavy|td|support",
+	"note?": "str",
+	"refs?": "arr",
 }
 
 const _MAP_SCHEMA: Dictionary = {
@@ -719,15 +760,18 @@ var _rules: Dictionary = {}
 var _tanks: Dictionary = {}
 var _tank_files: Dictionary = {}   # tank id -> relative file path (duplicate detection)
 var _guns: Dictionary = {}
+var _kits: Dictionary = {}
+var _engines: Dictionary = {}
+var _rosters: Dictionary = {}   # side -> roster
 var _maps: Dictionary = {}
 var _ai: Dictionary = {}
 var _view: Dictionary = {}
 
 
 ## Loads and validates everything under [param path] (e.g. "res://data"): `rules/*.json`, `tanks/<side>/*.json`,
-## `guns/*.json`, `maps/*.json`, `ai/*.json`, `view/*.json`. Replaces what was loaded before. Returns the errors, each formatted
+## `guns/*.json`, `kits/*.json`, `engines/*.json`, `rosters/<side>.json`, `maps/*.json`, `ai/*.json`, `view/*.json`. Replaces what was loaded before. Returns the errors, each formatted
 ## "<file relative to path>: <key path>: <problem>"; an empty array means the data is valid. Missing or empty
-## tanks / guns / maps / ai / view folders are valid; `rules/sim.json` and `rules/armour.json` are required.
+## tanks / guns / kits / engines / rosters / maps / ai / view folders are valid; `rules/sim.json` and `rules/armour.json` are required.
 func load_dir(path: String) -> PackedStringArray:
 	_clear()
 	var root := path.trim_suffix("/")
@@ -736,7 +780,10 @@ func load_dir(path: String) -> PackedStringArray:
 		return _errors
 	_load_rules(root)
 	_load_guns(root)
+	_load_kits(root)
+	_load_engines(root)
 	_load_tanks(root)
+	_load_rosters(root)
 	_load_maps(root)
 	_load_ai(root)
 	_load_view(root)
@@ -762,6 +809,21 @@ func tank(id: String) -> Dictionary:
 ## Gun definition `guns/<id>.json` (read-only), or an empty dictionary.
 func gun(id: String) -> Dictionary:
 	return _guns.get(id, {})
+
+
+## Kit definition `kits/<id>.json` (read-only), or an empty dictionary.
+func kit(id: String) -> Dictionary:
+	return _kits.get(id, {})
+
+
+## Engine definition `engines/<id>.json` (read-only), or an empty dictionary.
+func engine(id: String) -> Dictionary:
+	return _engines.get(id, {})
+
+
+## Roster `rosters/<side>.json` (read-only; `side` = "germany" / "allies"), or an empty dictionary.
+func roster(side: String) -> Dictionary:
+	return _rosters.get(side, {})
 
 
 ## Map definition `maps/<id>.json` (read-only), or an empty dictionary.
@@ -797,6 +859,18 @@ func has_gun(id: String) -> bool:
 	return _guns.has(id)
 
 
+func has_kit(id: String) -> bool:
+	return _kits.has(id)
+
+
+func has_engine(id: String) -> bool:
+	return _engines.has(id)
+
+
+func has_roster(side: String) -> bool:
+	return _rosters.has(side)
+
+
 func has_map(id: String) -> bool:
 	return _maps.has(id)
 
@@ -818,6 +892,16 @@ func tank_ids(side: String = "") -> PackedStringArray:
 ## Gun ids, sorted.
 func gun_ids() -> PackedStringArray:
 	return _sorted_keys(_guns)
+
+
+## Kit ids, sorted.
+func kit_ids() -> PackedStringArray:
+	return _sorted_keys(_kits)
+
+
+## Engine ids, sorted.
+func engine_ids() -> PackedStringArray:
+	return _sorted_keys(_engines)
 
 
 ## Map ids, sorted.
@@ -849,6 +933,9 @@ func _clear() -> void:
 	_tanks = {}
 	_tank_files = {}
 	_guns = {}
+	_kits = {}
+	_engines = {}
+	_rosters = {}
 	_maps = {}
 	_ai = {}
 	_view = {}
@@ -888,7 +975,51 @@ func _load_guns(root: String) -> void:
 				var a: Variant = (ammo as Dictionary).get(kind)
 				if a is Dictionary:
 					_check_pen_table((a as Dictionary).get("pen_mm"), rel, "ammo.%s.pen_mm" % kind)
+		_check_gun_rules(d, rel)
 		_guns[id] = _freeze(d)
+
+
+func _load_kits(root: String) -> void:
+	for file in _json_files(root + "/kits"):
+		var rel := "kits/" + file
+		var d := _read_file(root, rel)
+		if d.is_empty():
+			continue
+		var id := file.get_basename()
+		_check_header(d, rel, id)
+		_check_obj(d, _KIT_SCHEMA, rel, "")
+		_check_kit_rules(d, rel)
+		_kits[id] = _freeze(d)
+
+
+func _load_engines(root: String) -> void:
+	for file in _json_files(root + "/engines"):
+		var rel := "engines/" + file
+		var d := _read_file(root, rel)
+		if d.is_empty():
+			continue
+		var id := file.get_basename()
+		_check_header(d, rel, id)
+		_check_obj(d, _ENGINE_SCHEMA, rel, "")
+		_engines[id] = _freeze(d)
+
+
+## `rosters/<side>.json`: the file name is the side; a name that is not a side is an error (and the file is not stored).
+## Runs after the tanks are loaded (the roster entries are checked against them).
+func _load_rosters(root: String) -> void:
+	for file in _json_files(root + "/rosters"):
+		var rel := "rosters/" + file
+		var d := _read_file(root, rel)
+		if d.is_empty():
+			continue
+		var side := file.get_basename()
+		_check_header(d, rel, side)
+		if not SIDES.has(side):
+			_errors.append("%s: unknown roster file (the file name is the side: %s)" % [rel, " or ".join(SIDES)])
+			continue
+		_check_obj(d, _ROSTER_SCHEMA, rel, "")
+		_check_roster(d, rel, side)
+		_rosters[side] = _freeze(d)
 
 
 func _load_tanks(root: String) -> void:
@@ -909,6 +1040,7 @@ func _load_tanks(root: String) -> void:
 			_check_header(d, rel, id)
 			_check_obj(d, _TANK_SCHEMA, rel, "")
 			_check_tank_rules(d, rel, side)
+			_check_tank_upgrades(d, rel)
 			if _tank_files.has(id):
 				_errors.append("%s: id: duplicate tank id '%s' (also %s)" % [rel, id, _tank_files[id]])
 				continue
@@ -1052,6 +1184,7 @@ func _check_references() -> void:
 		var gun_id: Variant = _tanks[id].get("gun")
 		if gun_id is String and not _guns.has(gun_id):
 			_err(_tank_files[id], "gun", "unknown gun id '%s' (no guns/%s.json)" % [gun_id, gun_id])
+	_check_upgrade_references()
 	_check_view_references()
 
 
@@ -1343,6 +1476,268 @@ func _is_convex(points: Array) -> bool:
 				return false
 			sign_seen = s
 	return true
+
+
+# --- tier data checks: gun extras, tank upgrades, kits, rosters ---------------------------------------------------
+
+## Cross-key checks of a gun: at least one of `ap` / `heat`, `default_ammo` names an ammo kind of the gun (required
+## without `ap`), `min_elevation_deg` <= `max_elevation_deg`.
+func _check_gun_rules(d: Dictionary, rel: String) -> void:
+	var ammo: Variant = d.get("ammo")
+	if ammo is Dictionary:
+		var a: Dictionary = ammo
+		if not a.has("ap") and not a.has("heat"):
+			_err(rel, "ammo", "needs at least one of ap / heat (he alone is not enough)")
+		var default_ammo: Variant = d.get("default_ammo")
+		if default_ammo is String and default_ammo != "":
+			if not a.has(default_ammo):
+				_err(rel, "default_ammo", "'%s' is not an ammo kind of this gun (ammo has: %s)" % [default_ammo, ", ".join(a.keys())])
+		elif not d.has("default_ammo") and not a.has("ap"):
+			_err(rel, "default_ammo", "required when the gun has no ap ammo")
+	if _is_num(d.get("min_elevation_deg")) and _is_num(d.get("max_elevation_deg")) \
+			and float(d["min_elevation_deg"]) > float(d["max_elevation_deg"]):
+		_err(rel, "min_elevation_deg", "must not be above max_elevation_deg")
+
+
+## `upgrades` (guns / kits / engines lists) and `abilities` of a tank; the structure only, references to other files
+## are checked by [method _check_upgrade_references].
+func _check_tank_upgrades(d: Dictionary, rel: String) -> void:
+	var abilities: Variant = d.get("abilities")
+	if abilities is Dictionary:
+		for key: String in abilities:
+			if not ABILITY_KEYS.has(key):
+				_err(rel, "abilities." + key, "unknown ability slot (only %s)" % ", ".join(ABILITY_KEYS))
+			else:
+				_check_value(abilities[key], "str", rel, "abilities." + key)
+	var upgrades: Variant = d.get("upgrades")
+	if not (upgrades is Dictionary):
+		return
+	var u: Dictionary = upgrades
+	var gun_ids := _check_upgrade_list(u, "guns", "gun", true, true, rel)
+	_check_upgrade_list(u, "kits", "kit", false, false, rel)
+	_check_upgrade_list(u, "engines", "engine", false, true, rel)
+	var gun_id: Variant = d.get("gun")
+	if gun_id is String and _guns.has(gun_id) and u.get("guns") is Array and not gun_ids.has(gun_id):
+		_err(rel, "gun", "'%s' is not in upgrades.guns" % gun_id)
+
+
+## One `upgrades.<list_key>` list. Elements: `{<id_key>, price (int >= 0)}`, plus `stock` (bool, guns) and `requires`
+## (id of another entry of the same list, or null / absent). Returns the valid ids.
+func _check_upgrade_list(u: Dictionary, list_key: String, id_key: String, with_stock: bool, with_requires: bool,
+		rel: String) -> PackedStringArray:
+	var ids := PackedStringArray()
+	var list: Variant = u.get(list_key)
+	if not (list is Array):
+		return ids   # absent (optional list) or reported by the schema check
+	var base := "upgrades." + list_key
+	var schema: Dictionary = {id_key: "str", "price": "int0"}
+	if with_stock:
+		schema["stock?"] = "bool"
+	var requires: Dictionary = {}   # id -> required id
+	var paths: Dictionary = {}      # id -> element path
+	var stock_count := 0
+	var items: Array = list
+	for i in items.size():
+		var path := "%s[%d]" % [base, i]
+		if not (items[i] is Dictionary):
+			_err(rel, path, "expected an object, got %s" % _describe(items[i]))
+			continue
+		var e: Dictionary = items[i]
+		_check_obj(e, schema, rel, path)
+		var id: Variant = e.get(id_key)
+		var has_id: bool = id is String and id != ""
+		if has_id:
+			if paths.has(id):
+				_err(rel, "%s.%s" % [path, id_key], "duplicate %s '%s' in %s" % [id_key, id, base])
+			else:
+				paths[id] = path
+				ids.append(id)
+		var req: Variant = e.get("requires")
+		if with_requires and req != null:
+			if req is String and req != "":
+				if has_id and not requires.has(id):
+					requires[id] = req
+			else:
+				_err(rel, path + ".requires", "expected an id or null, got %s" % _describe(req))
+		if with_stock and e.get("stock") is bool and e["stock"]:
+			stock_count += 1
+			if _is_num(e.get("price")) and float(e["price"]) != 0.0:
+				_err(rel, path + ".price", "the stock entry must cost 0, got %s" % str(e["price"]))
+			if req != null:
+				_err(rel, path + ".requires", "the stock entry must have requires null")
+	if with_stock and stock_count != 1:
+		_err(rel, base, "needs exactly one entry with stock true, found %d" % stock_count)
+	for id: String in requires:
+		if not paths.has(requires[id]):
+			_err(rel, paths[id] + ".requires", "'%s' is not in %s" % [requires[id], base])
+	_check_requires_cycles(requires, paths, rel)
+	return ids
+
+
+## `requires` chains (id -> required id, only ids that exist in the list) must not loop; one error per loop.
+func _check_requires_cycles(requires: Dictionary, paths: Dictionary, rel: String) -> void:
+	var reported: Dictionary = {}
+	for start: String in requires:
+		var cur: String = start
+		var steps := 0
+		while requires.has(cur) and steps <= requires.size():
+			cur = requires[cur]
+			steps += 1
+		if not requires.has(cur) or reported.has(cur):
+			continue
+		var chain: Array[String] = [cur]   # cur lies on a loop now: walk it once
+		var next: String = requires[cur]
+		while next != cur:
+			chain.append(next)
+			next = requires[next]
+		for member in chain:
+			reported[member] = true
+		var first := 0   # start the report at the smallest id, whichever member the walk landed on
+		for k in chain.size():
+			if chain[k] < chain[first]:
+				first = k
+		var ring := PackedStringArray()
+		for k in chain.size() + 1:
+			ring.append(chain[(first + k) % chain.size()])
+		_err(rel, paths[chain[first]] + ".requires", "requires loop: %s" % " -> ".join(ring))
+
+
+## The ids named by a tank's `upgrades` exist (guns, kits, engines).
+func _check_upgrade_references() -> void:
+	for id: String in _tanks:
+		var upgrades: Variant = _tanks[id].get("upgrades")
+		if not (upgrades is Dictionary):
+			continue
+		var lists: Array[Array] = [["guns", "gun", _guns], ["kits", "kit", _kits], ["engines", "engine", _engines]]
+		for spec in lists:
+			var list: Variant = (upgrades as Dictionary).get(spec[0])
+			if not (list is Array):
+				continue
+			for i in (list as Array).size():
+				var e: Variant = list[i]
+				var ref: Variant = e.get(spec[1]) if e is Dictionary else null
+				if ref is String and not (spec[2] as Dictionary).has(ref):
+					_err(_tank_files[id], "upgrades.%s[%d].%s" % [spec[0], i, spec[1]],
+							"unknown %s id '%s' (no %ss/%s.json)" % [spec[1], ref, spec[1], ref])
+
+
+## `armour_add`: `hull` / `turret` blocks of `front` / `side` / `rear` / `roof` (mm >= 0; unknown keys are errors);
+## something must be added, and a front (side) kit must add to a front (side) face.
+func _check_kit_rules(d: Dictionary, rel: String) -> void:
+	var add: Variant = d.get("armour_add")
+	if not (add is Dictionary):
+		return
+	var total := 0.0
+	var added: Dictionary = {}   # face -> sum over hull and turret
+	for block: String in add:
+		var path := "armour_add." + block
+		if not KIT_BLOCKS.has(block):
+			_err(rel, path, "unknown block (only %s)" % ", ".join(KIT_BLOCKS))
+			continue
+		if not (add[block] is Dictionary):
+			_err(rel, path, "expected an object, got %s" % _describe(add[block]))
+			continue
+		var faces: Dictionary = add[block]
+		for face: String in faces:
+			if not KIT_FACES.has(face):
+				_err(rel, "%s.%s" % [path, face], "unknown face (only %s)" % ", ".join(KIT_FACES))
+				continue
+			_check_value(faces[face], "nonneg", rel, "%s.%s" % [path, face])
+			if _is_num(faces[face]) and float(faces[face]) > 0.0:
+				total += float(faces[face])
+				added[face] = float(added.get(face, 0.0)) + float(faces[face])
+	if total <= 0.0:
+		_err(rel, "armour_add", "must add armour to at least one face (all values are 0 or missing)")
+	var slot: Variant = d.get("slot")
+	if slot is String and KIT_SLOTS.has(slot) and not added.has(slot) and total > 0.0:
+		_err(rel, "armour_add", "a %s kit must add armour to a %s face" % [slot, slot])
+
+
+## A roster file: `tiers` = `{tier, roles: {role: [tank ids]}, planned?: [...]}`, tiers 0..5 once each; every listed
+## tank exists on this side with the tier and role of its slot (`scout` counts as light); planned ids are not tanks yet;
+## no id twice.
+func _check_roster(d: Dictionary, rel: String, side: String) -> void:
+	var tiers: Variant = d.get("tiers")
+	if not (tiers is Array):
+		return
+	var seen_tiers: Dictionary = {}
+	var seen_ids: Dictionary = {}   # id -> path of its first use
+	var entries: Array = tiers
+	for i in entries.size():
+		var path := "tiers[%d]" % i
+		if not (entries[i] is Dictionary):
+			_err(rel, path, "expected an object, got %s" % _describe(entries[i]))
+			continue
+		var t: Dictionary = entries[i]
+		_check_obj(t, _ROSTER_TIER_SCHEMA, rel, path)
+		var tier := -1
+		if _is_num(t.get("tier")) and float(t["tier"]) == floorf(float(t["tier"])):
+			tier = int(t["tier"])
+			if tier < ROSTER_TIER_MIN or tier > ROSTER_TIER_MAX:
+				_err(rel, path + ".tier", "must be %d..%d, got %d" % [ROSTER_TIER_MIN, ROSTER_TIER_MAX, tier])
+				tier = -1
+			elif seen_tiers.has(tier):
+				_err(rel, path + ".tier", "duplicate tier %d (also %s)" % [tier, seen_tiers[tier]])
+			else:
+				seen_tiers[tier] = path
+		var roles: Variant = t.get("roles")
+		if roles is Dictionary:
+			for role: String in roles:
+				var role_path := "%s.roles.%s" % [path, role]
+				if not ROSTER_ROLES.has(role):
+					_err(rel, role_path, "unknown role (expected %s)" % ", ".join(ROSTER_ROLES))
+				elif not (roles[role] is Array):
+					_err(rel, role_path, "expected an array of tank ids, got %s" % _describe(roles[role]))
+				else:
+					var tank_ids_here: Array = roles[role]
+					for j in tank_ids_here.size():
+						_check_roster_tank(tank_ids_here[j], "%s[%d]" % [role_path, j], role, tier, side, rel, seen_ids)
+		var planned: Variant = t.get("planned")
+		if planned is Array:
+			var list: Array = planned
+			for j in list.size():
+				var p_path := "%s.planned[%d]" % [path, j]
+				if not (list[j] is Dictionary):
+					_err(rel, p_path, "expected an object, got %s" % _describe(list[j]))
+					continue
+				var p: Dictionary = list[j]
+				_check_obj(p, _ROSTER_PLANNED_SCHEMA, rel, p_path)
+				var pid: Variant = p.get("id")
+				if pid is String and pid != "":
+					if _tanks.has(pid):
+						_err(rel, p_path + ".id", "'%s' is an existing tank: list it under roles, not planned" % pid)
+					_claim_roster_id(pid, p_path + ".id", rel, seen_ids)
+	for tier in range(ROSTER_TIER_MIN, ROSTER_TIER_MAX + 1):
+		if not seen_tiers.has(tier):
+			_err(rel, "tiers", "missing tier %d" % tier)
+
+
+func _check_roster_tank(id: Variant, path: String, role: String, tier: int, side: String, rel: String,
+		seen_ids: Dictionary) -> void:
+	if not (id is String) or id == "":
+		_err(rel, path, "expected a tank id, got %s" % _describe(id))
+		return
+	_claim_roster_id(id, path, rel, seen_ids)
+	if not _tanks.has(id):
+		_err(rel, path, "unknown tank id '%s' (no tanks/%s/%s.json)" % [id, side, id])
+		return
+	var tank_def: Dictionary = _tanks[id]
+	if tank_def.get("side") != side:
+		_err(rel, path, "tank '%s' is on side '%s', not '%s'" % [id, str(tank_def.get("side")), side])
+	if tier >= 0 and _is_num(tank_def.get("tier")) and float(tank_def["tier"]) != float(tier):
+		_err(rel, path, "tank '%s' has tier %d, listed under tier %d" % [id, int(tank_def["tier"]), tier])
+	var tank_role: String = str(tank_def.get("role", ""))
+	if tank_role == "scout":
+		tank_role = "light"
+	if tank_role != role:
+		_err(rel, path, "tank '%s' has role '%s', listed under '%s'" % [id, str(tank_def.get("role")), role])
+
+
+func _claim_roster_id(id: String, path: String, rel: String, seen_ids: Dictionary) -> void:
+	if seen_ids.has(id):
+		_err(rel, path, "'%s' appears twice in this roster (also %s)" % [id, seen_ids[id]])
+	else:
+		seen_ids[id] = path
 
 
 # --- helpers ---------------------------------------------------------------------------------------------------

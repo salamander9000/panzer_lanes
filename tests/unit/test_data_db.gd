@@ -7,6 +7,12 @@ const PZ := "tanks/germany/test_pz.json"
 const JAGD := "tanks/germany/test_jagd.json"
 const SHERMAN := "tanks/allies/test_sherman.json"
 const GUN_A := "guns/test_gun_a.json"
+const GUN_HEAT := "guns/test_gun_heat.json"
+const KIT_SKIRT := "kits/test_skirt.json"
+const KIT_PLATE := "kits/test_plate.json"
+const ENGINE_A := "engines/test_engine_a.json"
+const ROSTER_DE := "rosters/germany.json"
+const ROSTER_AL := "rosters/allies.json"
 const MAP := "maps/test_arena.json"
 
 var _tmp_dirs: Array[String] = []
@@ -90,7 +96,7 @@ func test_valid_fixture_loads_clean() -> void:
 	var db := DataDB.new()
 	var errors := db.load_dir(FIXTURE)
 	assert_eq(errors, PackedStringArray(), "no errors")
-	assert_eq(db.file_count(), 9, "2 rules + 2 guns + 3 tanks + 1 map + 1 ai files read")
+	assert_eq(db.file_count(), 16, "2 rules + 3 guns + 2 kits + 2 engines + 3 tanks + 2 rosters + 1 map + 1 ai files read")
 
 
 func test_listings_are_sorted() -> void:
@@ -99,7 +105,9 @@ func test_listings_are_sorted() -> void:
 	assert_eq(db.tank_ids(), PackedStringArray(["test_jagd", "test_pz", "test_sherman"]))
 	assert_eq(db.tank_ids("germany"), PackedStringArray(["test_jagd", "test_pz"]))
 	assert_eq(db.tank_ids("allies"), PackedStringArray(["test_sherman"]))
-	assert_eq(db.gun_ids(), PackedStringArray(["test_gun_a", "test_gun_b"]))
+	assert_eq(db.gun_ids(), PackedStringArray(["test_gun_a", "test_gun_b", "test_gun_heat"]))
+	assert_eq(db.kit_ids(), PackedStringArray(["test_plate", "test_skirt"]))
+	assert_eq(db.engine_ids(), PackedStringArray(["test_engine_a", "test_engine_b"]))
 	assert_eq(db.map_ids(), PackedStringArray(["test_arena"]))
 	assert_eq(db.rule_names(), PackedStringArray(["armour", "sim"]))
 	assert_eq(db.ai_names(), PackedStringArray(["difficulty"]))
@@ -117,12 +125,23 @@ func test_accessors_return_the_data() -> void:
 	assert_eq(db.rules("armour")["ricochet_deg"], 70.0)
 	assert_true(db.has_tank("test_pz") and db.has_gun("test_gun_b") and db.has_map("test_arena"))
 	assert_true(db.has_rules("sim"))
+	assert_eq(db.kit("test_skirt")["armour_add"]["hull"]["side"], 5.0)
+	assert_eq(db.engine("test_engine_b")["turn_mult"], 1.1)
+	assert_eq(db.gun("test_gun_heat")["ammo"]["heat"]["pen_mm_flat"], 110.0)
+	assert_eq(db.tank("test_pz")["upgrades"]["guns"][0]["gun"], "test_gun_a")
+	assert_eq(db.roster("germany")["tiers"][2]["roles"]["medium"], ["test_pz", "test_jagd"])
+	assert_true(db.has_kit("test_plate") and db.has_engine("test_engine_a"))
+	assert_true(db.has_roster("germany") and db.has_roster("allies"))
 
 
 func test_unknown_ids_give_empty_dictionaries() -> void:
 	var db := DataDB.new()
 	db.load_dir(FIXTURE)
 	assert_true(db.tank("nope").is_empty())
+	assert_true(db.kit("nope").is_empty())
+	assert_true(db.engine("nope").is_empty())
+	assert_true(db.roster("nope").is_empty())
+	assert_false(db.has_kit("nope") or db.has_engine("nope") or db.has_roster("nope"))
 	assert_true(db.gun("nope").is_empty())
 	assert_true(db.map("nope").is_empty())
 	assert_true(db.rules("nope").is_empty())
@@ -138,6 +157,9 @@ func test_dictionaries_are_read_only_recursively() -> void:
 	assert_true(db.map("test_arena")["obstacles"].is_read_only(), "nested array")
 	assert_true(db.map("test_arena")["obstacles"][0].is_read_only(), "dictionary inside an array")
 	assert_true(db.rules("sim").is_read_only())
+	assert_true(db.tank("test_pz")["upgrades"]["guns"][0].is_read_only(), "upgrade entries")
+	assert_true(db.kit("test_skirt")["armour_add"]["hull"].is_read_only())
+	assert_true(db.roster("germany")["tiers"][2]["roles"]["medium"].is_read_only())
 
 
 func test_casemate_tank_without_turret_shape_is_valid() -> void:
@@ -175,7 +197,7 @@ func test_missing_data_dir_is_an_error() -> void:
 
 func test_empty_tanks_guns_maps_folders_are_valid() -> void:
 	var dir := _copy_fixture()
-	for sub in ["tanks/germany", "tanks/allies", "guns", "maps", "ai"]:
+	for sub in ["tanks/germany", "tanks/allies", "guns", "kits", "engines", "rosters", "maps", "ai"]:
 		for file in DirAccess.get_files_at(dir + "/" + sub):
 			DirAccess.remove_absolute(dir + "/" + sub + "/" + file)
 	var db := DataDB.new()
@@ -187,7 +209,7 @@ func test_empty_tanks_guns_maps_folders_are_valid() -> void:
 
 func test_missing_tanks_guns_maps_folders_are_valid() -> void:
 	var dir := _copy_fixture()
-	for sub in ["tanks", "guns", "maps", "ai"]:
+	for sub in ["tanks", "guns", "kits", "engines", "rosters", "maps", "ai"]:
 		_remove_recursive(dir + "/" + sub)
 	var db := DataDB.new()
 	assert_eq(db.load_dir(dir), PackedStringArray())
@@ -266,7 +288,9 @@ func test_int_means_whole_number() -> void:
 	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["hp"] = 500.0)
 	assert_eq(errors, PackedStringArray(), "500.0 is a whole number")
 	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["tier"] = 0)
-	_assert_error(errors, [PZ + ": tier: must be >= 1"])
+	_assert_error(errors, ["rosters/germany.json: tiers[2].roles.medium[0]: tank 'test_pz' has tier 0, listed under tier 2"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["tier"] = -1)
+	_assert_error(errors, [PZ + ": tier: must be >= 0"])
 
 
 func test_enums() -> void:
@@ -371,9 +395,9 @@ func test_pen_table_is_checked_for_he_too() -> void:
 	_assert_error(errors, [GUN_A + ": ammo.he.pen_mm: first key must be \"0\""])
 
 
-func test_gun_missing_ap_ammo() -> void:
+func test_gun_with_he_only_is_not_enough() -> void:
 	var errors := _load_mutated(GUN_A, func(d: Dictionary) -> void: d["ammo"].erase("ap"))
-	_assert_error(errors, [GUN_A + ": ammo.ap: missing required key"])
+	_assert_error(errors, [GUN_A + ": ammo: needs at least one of ap / heat", "he alone"])
 
 
 func test_gun_dispersion_keys() -> void:
@@ -614,3 +638,336 @@ func test_ai_difficulty_cross_checks() -> void:
 	_assert_error(errors, ["ai/difficulty.json: brain.align_full_deg: must be below brain.align_zero_deg, which must be below 90"])
 	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"].erase("idle_aim_m"))
 	_assert_error(errors, ["ai/difficulty.json: brain.idle_aim_m: missing required key"])
+
+
+# --- tier data: tank upgrades ----------------------------------------------------------------------------------
+
+func test_unknown_upgrade_references() -> void:
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][1]["gun"] = "no_such_gun")
+	_assert_error(errors, [PZ + ": upgrades.guns[1].gun: unknown gun id 'no_such_gun'"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["kits"][0]["kit"] = "no_such_kit")
+	_assert_error(errors, [PZ + ": upgrades.kits[0].kit: unknown kit id 'no_such_kit'", "kits/no_such_kit.json"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["engines"][1]["engine"] = "no_such_engine")
+	_assert_error(errors, [PZ + ": upgrades.engines[1].engine: unknown engine id 'no_such_engine'"])
+
+
+func test_duplicate_upgrade_ids() -> void:
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][2]["gun"] = "test_gun_b")
+	_assert_error(errors, [PZ + ": upgrades.guns[2].gun: duplicate gun 'test_gun_b'"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["kits"][1]["kit"] = "test_skirt")
+	_assert_error(errors, [PZ + ": upgrades.kits[1].kit: duplicate kit 'test_skirt'"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["engines"][1]["engine"] = "test_engine_a")
+	_assert_error(errors, [PZ + ": upgrades.engines[1].engine: duplicate engine 'test_engine_a'"])
+
+
+func test_exactly_one_stock_gun() -> void:
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][0]["stock"] = false)
+	_assert_error(errors, [PZ + ": upgrades.guns: needs exactly one entry with stock true, found 0"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][1]["stock"] = true)
+	_assert_error(errors, [PZ + ": upgrades.guns: needs exactly one entry with stock true, found 2"])
+
+
+func test_stock_gun_is_free_and_has_no_requires() -> void:
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][0]["price"] = 50)
+	_assert_error(errors, [PZ + ": upgrades.guns[0].price: the stock entry must cost 0"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][0]["requires"] = "test_gun_b")
+	_assert_error(errors, [PZ + ": upgrades.guns[0].requires: the stock entry must have requires null"])
+
+
+func test_requires_must_name_an_entry_of_the_same_list() -> void:
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][1]["requires"] = "test_gun_zzz")
+	_assert_error(errors, [PZ + ": upgrades.guns[1].requires: 'test_gun_zzz' is not in upgrades.guns"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["engines"][1]["requires"] = "test_engine_zzz")
+	_assert_error(errors, [PZ + ": upgrades.engines[1].requires: 'test_engine_zzz' is not in upgrades.engines"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][1]["requires"] = 7)
+	_assert_error(errors, [PZ + ": upgrades.guns[1].requires: expected an id or null"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][1].erase("requires"))
+	assert_eq(errors, PackedStringArray(), "absent requires means null")
+
+
+func test_requires_cycles_are_errors() -> void:
+	# gun_a is the stock gun (requires must stay null), so the loop is gun_b <-> gun_heat
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][1]["requires"] = "test_gun_heat")
+	_assert_error(errors, [PZ + ": upgrades.guns", "requires loop: test_gun_b -> test_gun_heat -> test_gun_b"])
+	assert_eq(errors.size(), 1, "one error per loop: " + str(errors))
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["engines"][0]["requires"] = "test_engine_b")
+	_assert_error(errors, [PZ + ": upgrades.engines", "requires loop: test_engine_a -> test_engine_b -> test_engine_a"])
+	assert_eq(errors.size(), 1, "one error per loop: " + str(errors))
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["engines"][1]["requires"] = "test_engine_b")
+	_assert_error(errors, ["upgrades.engines[1].requires", "requires loop: test_engine_b -> test_engine_b"])
+
+
+func test_tank_gun_must_be_one_of_the_upgrade_guns() -> void:
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["gun"] = "test_gun_heat")
+	assert_eq(errors, PackedStringArray(), "any listed gun is fine, not only the stock one")
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void:
+		d["upgrades"]["guns"].remove_at(2)
+		d["gun"] = "test_gun_heat")
+	_assert_error(errors, [PZ + ": gun: 'test_gun_heat' is not in upgrades.guns"])
+
+
+func test_upgrades_guns_required_kits_and_engines_optional() -> void:
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"].erase("guns"))
+	_assert_error(errors, [PZ + ": upgrades.guns: missing required key"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void:
+		d["upgrades"].erase("kits")
+		d["upgrades"].erase("engines"))
+	assert_eq(errors, PackedStringArray(), "kits and engines may be absent")
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void:
+		d["upgrades"]["kits"] = []
+		d["upgrades"]["engines"] = [])
+	assert_eq(errors, PackedStringArray(), "or empty")
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][1]["price"] = -5)
+	_assert_error(errors, [PZ + ": upgrades.guns[1].price: must be >= 0"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["kits"][0].erase("price"))
+	_assert_error(errors, [PZ + ": upgrades.kits[0].price: missing required key"])
+
+
+func test_tank_price_is_a_nonnegative_whole_number() -> void:
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["price"] = 0)
+	assert_eq(errors, PackedStringArray(), "0 is fine")
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["price"] = -1)
+	_assert_error(errors, [PZ + ": price: must be >= 0"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["price"] = 10.5)
+	_assert_error(errors, [PZ + ": price: expected a whole number"])
+
+
+func test_abilities_only_know_the_e_slot() -> void:
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["abilities"]["Q"] = "something")
+	_assert_error(errors, [PZ + ": abilities.Q: unknown ability slot"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["abilities"]["E"] = "")
+	_assert_error(errors, [PZ + ": abilities.E: expected a non-empty string"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["abilities"]["E"] = 3)
+	_assert_error(errors, [PZ + ": abilities.E: expected a non-empty string"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d.erase("abilities"))
+	assert_eq(errors, PackedStringArray(), "abilities are optional")
+
+
+func test_new_roles_are_accepted() -> void:
+	for role in ["light", "support", "scout"]:
+		var errors := _load_mutated(JAGD, func(d: Dictionary) -> void: d["role"] = role)
+		# the roster lists test_jagd under medium, so only the roster check may complain
+		for e in errors:
+			assert_false(e.contains(JAGD), "role %s: %s" % [role, e])
+	var errors := _load_mutated(JAGD, func(d: Dictionary) -> void: d["role"] = "artillery")
+	_assert_error(errors, [JAGD + ": role: 'artillery' is not one of", "light", "support"])
+
+
+# --- tier data: guns -------------------------------------------------------------------------------------------
+
+func test_heat_gun_without_ap_is_valid() -> void:
+	var db := DataDB.new()
+	assert_eq(db.load_dir(FIXTURE), PackedStringArray())
+	assert_false(db.gun("test_gun_heat")["ammo"].has("ap"))
+	var errors := _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["ammo"].erase("he"))
+	assert_eq(errors, PackedStringArray(), "heat alone is enough")
+
+
+func test_gun_needs_ap_or_heat() -> void:
+	var errors := _load_mutated(GUN_HEAT, func(d: Dictionary) -> void:
+		d["ammo"].erase("heat")
+		d["default_ammo"] = "he")
+	_assert_error(errors, [GUN_HEAT + ": ammo: needs at least one of ap / heat"])
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["ammo"]["ap"] = {"pen_mm": {"0": 100}, "damage_mult": 1.0})
+	assert_eq(errors, PackedStringArray(), "ap and heat together are fine")
+
+
+func test_default_ammo_must_name_an_ammo_kind() -> void:
+	var errors := _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["default_ammo"] = "apcr")
+	_assert_error(errors, [GUN_HEAT + ": default_ammo: 'apcr' is not an ammo kind of this gun"])
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d.erase("default_ammo"))
+	_assert_error(errors, [GUN_HEAT + ": default_ammo: required when the gun has no ap ammo"])
+	# (the pen table is cut to one key: JSON.stringify sorts keys as strings, which would scramble "50" and "150")
+	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
+		d["ammo"]["ap"]["pen_mm"] = {"0": 100}
+		d["default_ammo"] = "he")
+	assert_eq(errors, PackedStringArray(), "an ap gun may default to another kind it has")
+	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
+		d["ammo"]["ap"]["pen_mm"] = {"0": 100}
+		d["default_ammo"] = "heat")
+	_assert_error(errors, [GUN_A + ": default_ammo: 'heat' is not an ammo kind"])
+	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
+		d["ammo"]["ap"]["pen_mm"] = {"0": 100}
+		d.erase("default_ammo"))
+	assert_eq(errors, PackedStringArray(), "default_ammo is optional with ap")
+
+
+func test_heat_pen_is_flat_and_positive() -> void:
+	var errors := _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["ammo"]["heat"]["pen_mm_flat"] = 0)
+	_assert_error(errors, [GUN_HEAT + ": ammo.heat.pen_mm_flat: must be > 0"])
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["ammo"]["heat"].erase("damage_mult"))
+	_assert_error(errors, [GUN_HEAT + ": ammo.heat.damage_mult: missing required key"])
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["ammo"]["heat"].erase("pen_mm_flat"))
+	_assert_error(errors, [GUN_HEAT + ": ammo.heat.pen_mm_flat: missing required key"])
+
+
+func test_gun_elevation_and_barrel_keys() -> void:
+	var errors := _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["min_elevation_deg"] = 41)
+	_assert_error(errors, [GUN_HEAT + ": min_elevation_deg: must not be above max_elevation_deg"])
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["min_elevation_deg"] = 40)
+	assert_eq(errors, PackedStringArray(), "min == max is allowed")
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d.erase("max_elevation_deg"))
+	assert_eq(errors, PackedStringArray(), "min alone is not compared")
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["barrel_length_m"] = 0)
+	_assert_error(errors, [GUN_HEAT + ": barrel_length_m: must be > 0"])
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["arcing"] = "yes")
+	_assert_error(errors, [GUN_HEAT + ": arcing: expected true or false"])
+
+
+# --- tier data: kits and engines -------------------------------------------------------------------------------
+
+func test_kit_slot_is_front_or_side() -> void:
+	var errors := _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["slot"] = "rear")
+	_assert_error(errors, [KIT_SKIRT + ": slot: 'rear' is not one of front, side"])
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d.erase("armour_add"))
+	_assert_error(errors, [KIT_SKIRT + ": armour_add: missing required key"])
+
+
+func test_kit_armour_add_keys() -> void:
+	var errors := _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"]["hull"]["top"] = 5)
+	_assert_error(errors, [KIT_SKIRT + ": armour_add.hull.top: unknown face"])
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"]["gun"] = {"front": 5})
+	_assert_error(errors, [KIT_SKIRT + ": armour_add.gun: unknown block"])
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"]["hull"]["side"] = -1)
+	_assert_error(errors, [KIT_SKIRT + ": armour_add.hull.side: must be >= 0"])
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"]["hull"]["rear"] = "lots")
+	_assert_error(errors, [KIT_SKIRT + ": armour_add.hull.rear: expected a number"])
+
+
+func test_kit_must_add_something() -> void:
+	var errors := _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {"hull": {"side": 0}, "turret": {"side": 0}})
+	_assert_error(errors, [KIT_SKIRT + ": armour_add: must add armour to at least one face"])
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {})
+	_assert_error(errors, [KIT_SKIRT + ": armour_add: must add armour to at least one face"])
+
+
+func test_kit_slot_must_match_the_faces_it_adds_to() -> void:
+	var errors := _load_mutated(KIT_PLATE, func(d: Dictionary) -> void: d["armour_add"] = {"hull": {"side": 10}})
+	_assert_error(errors, [KIT_PLATE + ": armour_add: a front kit must add armour to a front face"])
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {"turret": {"front": 10}})
+	_assert_error(errors, [KIT_SKIRT + ": armour_add: a side kit must add armour to a side face"])
+	errors = _load_mutated(KIT_PLATE, func(d: Dictionary) -> void: d["armour_add"] = {"turret": {"front": 10}})
+	assert_eq(errors, PackedStringArray(), "the front add may sit on the turret")
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["armour_add"] = {"hull": {"side": 0, "rear": 5}, "turret": {"side": 3}})
+	assert_eq(errors, PackedStringArray(), "one side face > 0 is enough")
+
+
+func test_kit_multipliers_and_parts() -> void:
+	var errors := _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["speed_mult"] = 0)
+	_assert_error(errors, [KIT_SKIRT + ": speed_mult: must be > 0"])
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["accel_mult"] = -1)
+	_assert_error(errors, [KIT_SKIRT + ": accel_mult: must be > 0"])
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["model_parts"] = [1])
+	_assert_error(errors, [KIT_SKIRT + ": model_parts: expected an array of strings"])
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void:
+		d.erase("speed_mult")
+		d.erase("model_parts"))
+	assert_eq(errors, PackedStringArray(), "mults and parts are optional")
+	errors = _load_mutated(KIT_SKIRT, func(d: Dictionary) -> void: d["id"] = "other")
+	_assert_error(errors, [KIT_SKIRT + ": id:", "'other'"])
+
+
+func test_engine_multipliers_must_be_positive() -> void:
+	for key in ["speed_mult", "accel_mult", "turn_mult"]:
+		var errors := _load_mutated(ENGINE_A, func(d: Dictionary) -> void: d[key] = 0)
+		_assert_error(errors, [ENGINE_A + ": %s: must be > 0" % key])
+		errors = _load_mutated(ENGINE_A, func(d: Dictionary) -> void: d.erase(key))
+		_assert_error(errors, [ENGINE_A + ": %s: missing required key" % key])
+	var errors := _load_mutated(ENGINE_A, func(d: Dictionary) -> void: d.erase("name"))
+	_assert_error(errors, [ENGINE_A + ": name: missing required key"])
+
+
+# --- tier data: rosters ----------------------------------------------------------------------------------------
+
+func test_roster_file_name_must_be_a_side() -> void:
+	var dir := _copy_fixture()
+	_write(dir, "rosters/japan.json", _read(dir, ROSTER_AL).merged({"id": "japan"}, true))
+	var db := DataDB.new()
+	_assert_error(db.load_dir(dir), ["rosters/japan.json", "unknown roster file"])
+	assert_false(db.has_roster("japan"))
+
+
+func test_roster_files_are_optional_per_side() -> void:
+	var dir := _copy_fixture()
+	DirAccess.remove_absolute(dir + "/" + ROSTER_AL)
+	var db := DataDB.new()
+	assert_eq(db.load_dir(dir), PackedStringArray())
+	assert_true(db.has_roster("germany"))
+	assert_false(db.has_roster("allies"))
+
+
+func test_roster_roles_must_be_known() -> void:
+	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][2]["roles"]["scout"] = [])
+	_assert_error(errors, [ROSTER_DE + ": tiers[2].roles.scout: unknown role"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][2]["roles"]["light"] = "test_pz")
+	_assert_error(errors, [ROSTER_DE + ": tiers[2].roles.light: expected an array of tank ids"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][3]["planned"][0]["role"] = "scout")
+	_assert_error(errors, [ROSTER_DE + ": tiers[3].planned[0].role: 'scout' is not one of light, medium, heavy, td, support"])
+
+
+func test_roster_needs_every_tier_exactly_once() -> void:
+	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"].pop_back())
+	_assert_error(errors, [ROSTER_DE + ": tiers: missing tier 5"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][0]["tier"] = 1)
+	_assert_error(errors, [ROSTER_DE + ": tiers[1].tier: duplicate tier 1"])
+	_assert_error(errors, [ROSTER_DE + ": tiers: missing tier 0"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][5]["tier"] = 6)
+	_assert_error(errors, [ROSTER_DE + ": tiers[5].tier: must be 0..5, got 6"])
+	_assert_error(errors, [ROSTER_DE + ": tiers: missing tier 5"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][0]["tier"] = -1)
+	_assert_error(errors, [ROSTER_DE + ": tiers[0].tier: must be 0..5, got -1"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d.erase("tiers"))
+	_assert_error(errors, [ROSTER_DE + ": tiers: missing required key"])
+
+
+func test_roster_tank_ids_must_exist_on_that_side() -> void:
+	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][2]["roles"]["medium"].append("test_ghost"))
+	_assert_error(errors, [ROSTER_DE + ": tiers[2].roles.medium[2]: unknown tank id 'test_ghost'"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][2]["roles"]["medium"].append("test_sherman"))
+	_assert_error(errors, [ROSTER_DE + ": tiers[2].roles.medium[2]", "tank 'test_sherman' is on side 'allies', not 'germany'"])
+
+
+func test_roster_tier_and_role_must_match_the_tank() -> void:
+	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
+		d["tiers"][2]["roles"]["medium"].erase("test_jagd")
+		d["tiers"][3]["roles"]["medium"] = ["test_jagd"])
+	_assert_error(errors, [ROSTER_DE + ": tiers[3].roles.medium[0]", "tank 'test_jagd' has tier 2, listed under tier 3"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
+		d["tiers"][2]["roles"]["medium"].erase("test_jagd")
+		d["tiers"][2]["roles"]["td"] = ["test_jagd"])
+	_assert_error(errors, [ROSTER_DE + ": tiers[2].roles.td[0]", "tank 'test_jagd' has role 'medium', listed under 'td'"])
+
+
+func test_roster_counts_scout_as_light() -> void:
+	var dir := _copy_fixture()
+	var tank := _read(dir, JAGD)
+	tank["role"] = "scout"
+	_write(dir, JAGD, tank)
+	var roster := _read(dir, ROSTER_DE)
+	roster["tiers"][2]["roles"]["medium"].erase("test_jagd")
+	roster["tiers"][2]["roles"]["light"] = ["test_jagd"]
+	_write(dir, ROSTER_DE, roster)
+	assert_eq(DataDB.new().load_dir(dir), PackedStringArray(), "scout in the light slot")
+	roster["tiers"][2]["roles"].erase("light")
+	roster["tiers"][2]["roles"]["medium"].append("test_jagd")
+	_write(dir, ROSTER_DE, roster)
+	_assert_error(DataDB.new().load_dir(dir), ["tank 'test_jagd' has role 'scout', listed under 'medium'"])
+
+
+func test_roster_planned_entries() -> void:
+	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][3]["planned"][0]["id"] = "test_pz")
+	_assert_error(errors, [ROSTER_DE + ": tiers[3].planned[0].id: 'test_pz' is an existing tank"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][3]["planned"][0].erase("name"))
+	_assert_error(errors, [ROSTER_DE + ": tiers[3].planned[0].name: missing required key"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
+		d["tiers"][3]["planned"][0]["nation"] = "germany"
+		d["tiers"][3]["planned"][0]["year"] = 1944)
+	assert_eq(errors, PackedStringArray(), "extra keys on planned entries are not checked")
+
+
+func test_roster_id_may_appear_only_once() -> void:
+	var errors := _load_mutated(ROSTER_DE, func(d: Dictionary) -> void: d["tiers"][2]["roles"]["medium"].append("test_pz"))
+	_assert_error(errors, [ROSTER_DE + ": tiers[2].roles.medium[2]", "'test_pz' appears twice in this roster"])
+	errors = _load_mutated(ROSTER_DE, func(d: Dictionary) -> void:
+		d["tiers"][4]["planned"] = [{"id": "test_planned_heavy", "name": "Again", "role": "heavy"}])
+	_assert_error(errors, [ROSTER_DE + ": tiers[4].planned[0].id", "'test_planned_heavy' appears twice"])

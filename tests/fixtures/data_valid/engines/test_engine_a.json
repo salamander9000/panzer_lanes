@@ -1,0 +1,9 @@
+{
+  "id": "test_engine_a",
+  "name": "Test engine A",
+  "speed_mult": 1.1,
+  "accel_mult": 1.2,
+  "turn_mult": 1.0,
+  "source": "estimated",
+  "note": "Test fixture, not game data."
+}

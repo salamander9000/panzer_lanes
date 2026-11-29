@@ -1,0 +1,11 @@
+{
+  "id": "test_plate",
+  "name": "Test front plate",
+  "slot": "front",
+  "armour_add": {"hull": {"front": 20, "roof": 0}},
+  "speed_mult": 0.95,
+  "accel_mult": 0.95,
+  "model_parts": [],
+  "source": "estimated",
+  "note": "Test fixture, not game data."
+}

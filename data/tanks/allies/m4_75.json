@@ -38,6 +38,49 @@
     "casemate": false
   },
   "gun": "m3_75",
+  "price": 1500,
+  "upgrades": {
+    "guns": [
+      {
+        "gun": "m3_75",
+        "price": 0,
+        "stock": true,
+        "requires": null
+      },
+      {
+        "gun": "m1a1_76",
+        "price": 600,
+        "stock": false,
+        "requires": "m3_75"
+      },
+      {
+        "gun": "m4_105",
+        "price": 500,
+        "stock": false,
+        "requires": "m3_75"
+      }
+    ],
+    "kits": [
+      {
+        "kit": "m4_front_applique",
+        "price": 300
+      },
+      {
+        "kit": "m4_side_applique",
+        "price": 250
+      }
+    ],
+    "engines": [
+      {
+        "engine": "m4_r975_tune",
+        "price": 250,
+        "requires": null
+      }
+    ]
+  },
+  "abilities": {
+    "E": "apcr_burst"
+  },
   "armour": {
     "hull": {
       "front": {
@@ -113,7 +156,8 @@
       "turret_roof": "25",
       "late_1943_variant": "about 100 M4A1 got the 63.5 mm @ 47 deg glacis"
     },
-    "armour": "game = historical"
+    "armour": "game = historical",
+    "abilities_note": "E = apcr_burst: US HVAP (M93 for the 76 mm, issued from late 1944 in small numbers; the 75 mm T45 HVAP was developed but not issued). The stock 75 mm M3 has no apcr table, so the ability data (later) must give a game APCR profile for guns without one. smoke_screen (2-inch M3 smoke mortar) was rejected because it duplicates the medium role's Q."
   },
   "source": "historical",
   "refs": [
