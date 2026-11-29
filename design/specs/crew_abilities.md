@@ -68,6 +68,10 @@ In the duel start panel and pause menu:
 
 Bots get their data builds. That lets David try every ability in a duel before the match loop exists.
 
+As built (2.5): a loadout panel for the player and the opponent (family, configuration, gun, kit, engine, crew level, skill ranks) plus
+the switches abilities on / bot uses abilities / pen spread, in the start panel and the pause menu ("Apply" restarts the duel); details in
+[controls_camera As built](controls_camera.md#as-built) "Tank sandbox panel". No XP in the sandbox (`crew_xp` off, levels are set directly).
+
 ## Tests
 
 Where each rule is covered: `tests/sim/test_abilities.gd`, `test_statuses_vision.gd`, `test_crew.gd`,
@@ -171,3 +175,20 @@ Code: `sim/crew/crew.gd` (static rules), `crew_rules.gd` (typed `crew.json`, `Ma
 | relay, signal_discipline (radio) | request delay / silence cap | not applied | no (Phase 4) |
 
 - **Tests**: `tests/sim/test_crew.gd`.
+
+### Part 3: the view (roadmap 2.5)
+
+What the player sees, all read from the sim (no rule in `game/`): details, files and tests in
+[controls_camera as built](controls_camera.md#as-built) ("Abilities, crew, blinded view, smoke").
+
+- **Input**: Q / E (`controls.json abilities.keys`) -> `TankCommand.ability` with the cursor's ground point as `ability_target`, once per press;
+  1-3 or a click pick a level-up card (`crew_pick`).
+- **HUD**: Q and E circles at the HP bar with cooldown / active rings and seconds, "Lv 3" while locked, OFF with abilities off; refusal flashes
+  ("Cooldown 12 s", "Locked: level 3", "Must stand still", "No HVAP ammo"); status icon row with timers (brace, sprint, withdrawal,
+  stabilizer, moving fire, quick lay, observe, steady advance, a pending prepared shot with its charges); "AMBUSH (arming)" / "AMBUSH 9.6 s" label and the
+  model shimmer while the ambush is active; crew level, and with `crew_xp` on an XP bar to the next level; the level-up cards with the timeout bar.
+- **Blinded**: the player's screen dims with a cracked-periscope vignette and "BLINDED n s"; enemies beyond the blind range vanish because the view
+  draws `Vision.visible_enemies_for` (personal) instead of the team union; a blinded enemy shows "BLINDED n" over its bar.
+- **Smoke**: soft puff clouds inside each `SmokeArea` circle, forming until the sim's form tick and fading before its end; world, so both sides see it.
+- **Sandbox defaults** (`data/view/sandbox.json`): abilities on, bot abilities on, crew XP off, crew level 1; the duel's CLI and the loadout panel (start panel and pause menu, `SandboxSettings`; see [controls_camera](controls_camera.md#as-built)) change them, the crew level per seat and the skill ranks (capped at level - 1, the `check_setup` rule) in the panel.
+- **Tests**: `tests/unit/test_ability_hud.gd`, `test_data_db.gd` (view schemas).

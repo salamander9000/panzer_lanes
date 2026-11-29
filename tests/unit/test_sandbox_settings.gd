@@ -1,0 +1,544 @@
+extends GutTest
+## The tank sandbox's choices ([SandboxSettings], roadmap 2.5): defaults, the mapping to a [MatchSetup], every combination
+## the setters can reach is valid (TankConfigs + Match.check_setup), invalid picks are refused, configuration changes reset
+## the gun, the skill cap (ranks spent <= level - 1) and that the readout texts carry the numbers of the data files.
+
+const FIXTURE := "res://tests/fixtures/data_valid"
+
+var _db: DataDB
+var _fx: DataDB
+
+
+func before_all() -> void:
+	_db = DataDB.new()
+	assert_eq(_db.load_dir("res://data"), PackedStringArray())
+	_fx = DataDB.new()
+	assert_eq(_fx.load_dir(FIXTURE), PackedStringArray())
+
+
+func _setup_for(s: SandboxSettings) -> MatchSetup:
+	var setup := MatchSetup.new()
+	setup.map_id = "duel_arena"
+	setup.start = "headon"
+	s.apply_to_setup(setup)
+	return setup
+
+
+func _seat(tank: String) -> SandboxSettings.Seat:
+	var seat := SandboxSettings.Seat.new()
+	SandboxSettings.set_tank(_db, seat, tank)
+	return seat
+
+
+# --- defaults and the mapping ---------------------------------------------------------------------------------------
+
+func test_defaults_follow_the_data() -> void:
+	var s := SandboxSettings.defaults(_db)
+	var duel: Dictionary = _db.view("duel")
+	assert_eq(s.player.tank_id, duel["default_player_tank"])
+	assert_eq(s.bot.tank_id, duel["default_target_tank"])
+	assert_eq(s.player.loadout(), {"configuration": "long_75", "gun": "kwk40_l48"}, "pz4g: the duel's default loadout")
+	assert_eq(s.bot.loadout(), {"configuration": "gun_75", "gun": "m3_75"})
+	assert_eq(s.pen_spread_frac_on, float(duel["sandbox_pen_spread_frac"]))
+	assert_false(s.pen_spread)
+	assert_eq(s.pen_spread_frac(), 0.0, "switch off = no override")
+	assert_eq(s.abilities_enabled, bool(_db.view("sandbox")["abilities_enabled"]))
+	assert_eq(s.bot_abilities, bool(_db.view("sandbox")["bot_abilities"]))
+	assert_false(s.crew_xp, "no XP in the sandbox")
+	assert_eq(s.player.level, int(_db.view("sandbox")["crew_level"]))
+
+
+func test_apply_to_setup_maps_seats_loadouts_and_crews() -> void:
+	var s := SandboxSettings.defaults(_db)
+	SandboxSettings.set_kit(_db, s.player, "pz4_schuerzen")
+	SandboxSettings.set_engine(_db, s.player, "pz4_hl120_tune")
+	SandboxSettings.set_level(_db, s.player, 6)
+	SandboxSettings.set_rank(_db, s.player, "fast_loader", 3)
+	SandboxSettings.set_rank(_db, s.player, "eagle_eye", 2)
+	SandboxSettings.set_level(_db, s.bot, 4)
+	s.abilities_enabled = false
+	s.crew_xp = false
+	var setup := _setup_for(s)
+	assert_eq(setup.seats.size(), 2)
+	assert_eq(setup.seats[0]["team"], 0)
+	assert_eq(setup.seats[1]["team"], 1)
+	assert_eq(setup.seats[0]["tank_id"], "pz4g")
+	assert_eq(setup.seats[0]["loadout"], {"configuration": "long_75", "gun": "kwk40_l48", "kit": "pz4_schuerzen",
+		"engine": "pz4_hl120_tune"})
+	assert_eq(setup.seats[0]["crew_level"], 6)
+	assert_eq(setup.seats[0]["crew_ranks"], {"fast_loader": 3, "eagle_eye": 2})
+	assert_eq(setup.seats[1]["tank_id"], "m4_75")
+	assert_eq(setup.seats[1]["loadout"], {"configuration": "gun_75", "gun": "m3_75"})
+	assert_eq(setup.seats[1]["crew_level"], 4)
+	assert_eq(setup.seats[1]["crew_ranks"], {})
+	assert_false(setup.abilities_enabled)
+	assert_false(setup.crew_xp)
+	assert_eq(Match.check_setup(_db, setup), PackedStringArray())
+	var m := Match.new(_db, setup, 1)
+	assert_eq(m.errors, PackedStringArray())
+	assert_eq(m.state.tanks[0].crew.level, 6)
+	assert_eq(m.state.tanks[0].def.loadout["kit"], "pz4_schuerzen")
+
+
+func test_pen_spread_applies_to_the_built_match_only_when_on() -> void:
+	var s := SandboxSettings.defaults(_db)
+	var m := Match.new(_db, _setup_for(s), 1)
+	var data_value: float = m.rules.armour.pen_spread_frac
+	s.apply_to_match(m)
+	assert_eq(m.rules.armour.pen_spread_frac, data_value, "switch off leaves the data value")
+	s.pen_spread = true
+	s.apply_to_match(m)
+	assert_eq(m.rules.armour.pen_spread_frac, float(_db.view("duel")["sandbox_pen_spread_frac"]))
+	assert_eq(s.pen_spread_frac(), m.rules.armour.pen_spread_frac)
+
+
+# --- every reachable combination is valid ---------------------------------------------------------------------------
+
+## Walks the panel's choices for [param tank_id] through the setters (configuration, then gun, kit, engine) and checks each
+## seat with [method TankConfigs.loadout_problems] and a whole setup with [method Match.check_setup]. Returns the count.
+func _walk_all_combos(db: DataDB, tank_id: String) -> int:
+	var count := 0
+	var seat := SandboxSettings.Seat.new()
+	SandboxSettings.set_tank(db, seat, tank_id)
+	for cfg: Dictionary in SandboxSettings.configurations(db, tank_id):
+		if not cfg["selectable"]:
+			assert_false(SandboxSettings.set_configuration(db, seat, cfg["id"]), "planned %s refused" % cfg["id"])
+			continue
+		assert_true(SandboxSettings.set_configuration(db, seat, cfg["id"]))
+		var ch := SandboxSettings.choices(db, tank_id, cfg["id"])
+		var kits: PackedStringArray = [""]
+		kits.append_array(ch["kits"])
+		var engines: PackedStringArray = [""]
+		engines.append_array(ch["engines"])
+		for gun: String in ch["guns"]:
+			for kit in kits:
+				for engine in engines:
+					assert_true(SandboxSettings.set_configuration(db, seat, cfg["id"]))
+					assert_true(SandboxSettings.set_gun(db, seat, gun))
+					assert_true(SandboxSettings.set_kit(db, seat, kit))
+					assert_true(SandboxSettings.set_engine(db, seat, engine))
+					var problems := TankConfigs.loadout_problems(db.tank(tank_id), seat.loadout())
+					assert_eq(problems, PackedStringArray(), "%s %s" % [tank_id, str(seat.loadout())])
+					var setup := MatchSetup.new()
+					setup.map_id = "duel_arena"
+					setup.start = "headon"
+					setup.add_seat(0, tank_id, seat.loadout())
+					setup.set_seat_crew(0, seat.level, seat.ranks)
+					setup.add_seat(1, tank_id, {})
+					assert_eq(Match.check_setup(db, setup), PackedStringArray(), "%s %s" % [tank_id, str(seat.loadout())])
+					count += 1
+	return count
+
+
+func test_every_pz4g_combination_is_valid() -> void:
+	assert_gt(_walk_all_combos(_db, "pz4g"), 10, "short 1 + long 2 + howitzer 1 guns x kits x engines")
+
+
+func test_every_m4_75_combination_is_valid() -> void:
+	assert_gt(_walk_all_combos(_db, "m4_75"), 10)
+
+
+func test_other_duel_tanks_have_the_implicit_stock_configuration() -> void:
+	for id in ["pz4h", "tiger1"]:
+		assert_gt(_walk_all_combos(_db, id), 0, id)
+	var cfgs := SandboxSettings.configurations(_db, "tiger1")
+	assert_eq(cfgs.size(), 1)
+	assert_eq(cfgs[0]["id"], "stock")
+
+
+func test_a_real_match_builds_for_a_sample_of_combinations() -> void:
+	var s := SandboxSettings.defaults(_db)
+	for cfg in ["short_75", "long_75", "howitzer_105"]:
+		assert_true(SandboxSettings.set_configuration(_db, s.player, cfg))
+		var m := Match.new(_db, _setup_for(s), 1)
+		assert_eq(m.errors, PackedStringArray(), cfg)
+		assert_eq(m.state.tanks[0].def.loadout["configuration"], cfg)
+		assert_eq(m.state.tanks[0].def.loadout["gun"], s.player.gun)
+
+
+func test_tank_list_offers_the_built_families_and_the_duel_tanks() -> void:
+	var ids := SandboxSettings.tank_ids(_db)
+	for id in ["pz4g", "m4_75", "pz4h", "tiger1"]:
+		assert_true(ids.has(id), id)
+
+
+# --- refusals and resets ---------------------------------------------------------------------------------------------
+
+func test_planned_and_unknown_configurations_are_refused() -> void:
+	var seat := _seat("m4_75")
+	var before := seat.loadout()
+	assert_false(SandboxSettings.set_configuration(_db, seat, "firefly"), "planned")
+	assert_false(SandboxSettings.set_configuration(_db, seat, "nope"))
+	assert_eq(seat.loadout(), before)
+	var planned := 0
+	for c: Dictionary in SandboxSettings.configurations(_db, "m4_75"):
+		if c["planned"]:
+			assert_false(c["selectable"], "planned configurations are listed greyed")
+			planned += 1
+	assert_gt(planned, 0)
+
+
+func test_changing_the_configuration_resets_the_gun_to_its_stock_gun() -> void:
+	var seat := _seat("pz4g")   # long_75 with the L/48
+	assert_eq(seat.gun, "kwk40_l48")
+	assert_true(SandboxSettings.set_configuration(_db, seat, "howitzer_105"))
+	assert_eq(seat.gun, "kwk_105_pz4")
+	assert_true(SandboxSettings.set_configuration(_db, seat, "long_75"))
+	assert_eq(seat.gun, "kwk40_l43", "the configuration's stock gun, not the L/48 from before")
+	assert_true(SandboxSettings.set_configuration(_db, seat, "short_75"))
+	assert_eq(seat.gun, "kwk37_l24")
+
+
+func test_a_gun_of_another_configuration_is_refused() -> void:
+	var seat := _seat("pz4g")
+	assert_true(SandboxSettings.set_configuration(_db, seat, "short_75"))
+	assert_false(SandboxSettings.set_gun(_db, seat, "kwk40_l48"))
+	assert_eq(seat.gun, "kwk37_l24")
+	assert_false(SandboxSettings.set_kit(_db, seat, "m4_front_applique"), "another family's kit")
+	assert_false(SandboxSettings.set_engine(_db, seat, "m4_r975_tune"))
+	assert_eq(seat.kit, "")
+
+
+func test_changing_the_tank_resets_the_loadout_but_keeps_the_crew() -> void:
+	var seat := _seat("pz4g")
+	SandboxSettings.set_kit(_db, seat, "pz4_schuerzen")
+	SandboxSettings.set_level(_db, seat, 5)
+	SandboxSettings.set_rank(_db, seat, "mobility", 2)
+	SandboxSettings.set_tank(_db, seat, "m4_75")
+	assert_eq(seat.loadout(), {"configuration": "gun_75", "gun": "m3_75"})
+	assert_eq(seat.level, 5)
+	assert_eq(seat.ranks, {"mobility": 2})
+	SandboxSettings.set_tank(_db, seat, "no_such_tank")
+	assert_eq(seat.tank_id, "m4_75", "an unknown tank is ignored")
+
+
+func test_excluded_kits_and_engines_are_not_offered_and_are_dropped() -> void:
+	# fixture family: heavy_turret excludes kit test_plate, casemate excludes engine test_engine_b
+	var seat := SandboxSettings.Seat.new()
+	seat.tank_id = "test_family"
+	assert_true(SandboxSettings.set_configuration(_fx, seat, "base"))
+	assert_true(SandboxSettings.set_kit(_fx, seat, "test_plate"))
+	assert_false(SandboxSettings.kits(_fx, "test_family", "heavy_turret").has("test_plate"))
+	assert_true(SandboxSettings.kits(_fx, "test_family", "base").has("test_plate"))
+	assert_true(SandboxSettings.set_configuration(_fx, seat, "heavy_turret"))
+	assert_eq(seat.kit, "", "the excluded kit was dropped with the configuration change")
+	assert_false(SandboxSettings.set_kit(_fx, seat, "test_plate"))
+	assert_eq(TankConfigs.loadout_problems(_fx.tank("test_family"), seat.loadout()), PackedStringArray())
+	assert_true(SandboxSettings.set_configuration(_fx, seat, "base"))
+	assert_true(SandboxSettings.set_engine(_fx, seat, "test_engine_b"))
+	assert_true(SandboxSettings.set_configuration(_fx, seat, "casemate"))
+	assert_eq(seat.engine, "")
+	assert_false(SandboxSettings.engines(_fx, "test_family", "casemate").has("test_engine_b"))
+
+
+func test_loadout_arg_follows_the_command_line_rule() -> void:
+	var seat := _seat("pz4g")
+	# an arg naming a gun replaces the default loadout (stock configuration of the tank when it names none)
+	assert_eq(SandboxSettings.set_loadout_arg(_db, seat, {"configuration": "short_75", "gun": "kwk37_l24"}), PackedStringArray())
+	assert_eq(seat.loadout(), {"configuration": "short_75", "gun": "kwk37_l24"})
+	# kit / engine only: merged over the default loadout (long_75 / L/48)
+	SandboxSettings.set_tank(_db, seat, "pz4g")
+	assert_eq(SandboxSettings.set_loadout_arg(_db, seat, {"kit": "pz4_schuerzen"}), PackedStringArray())
+	assert_eq(seat.loadout(), {"configuration": "long_75", "gun": "kwk40_l48", "kit": "pz4_schuerzen"})
+	# an invalid arg reports the problem and leaves the seat alone
+	var before := seat.loadout()
+	var problems := SandboxSettings.set_loadout_arg(_db, seat, {"configuration": "short_75", "gun": "kwk40_l48"})
+	assert_false(problems.is_empty())
+	assert_eq(seat.loadout(), before)
+	assert_false(SandboxSettings.set_loadout_arg(_db, seat, {"configuration": "firefly"}).is_empty())
+
+
+# --- crew -----------------------------------------------------------------------------------------------------------
+
+func test_skill_list_is_the_implemented_skills_of_the_data() -> void:
+	var ids := SandboxSettings.skill_ids(_db)
+	assert_eq(ids.size(), 8, "8 implemented skills (relay and signal_discipline are not)")
+	assert_false(ids.has("relay"))
+	assert_false(ids.has("signal_discipline"))
+	assert_eq(SandboxSettings.max_level(_db), int(_db.crew()["max_level"]))
+	assert_eq(SandboxSettings.max_rank(_db, "fast_loader"), 3)
+	assert_eq(SandboxSettings.max_rank(_db, "nope"), 0)
+
+
+func test_ranks_are_capped_by_level_minus_one() -> void:
+	var seat := _seat("pz4g")
+	SandboxSettings.set_level(_db, seat, 1)
+	assert_eq(SandboxSettings.set_rank(_db, seat, "fast_loader", 1), 0, "level 1 has no points")
+	SandboxSettings.set_level(_db, seat, 3)   # 2 points
+	assert_eq(SandboxSettings.set_rank(_db, seat, "fast_loader", 3), 2, "capped by the points")
+	assert_eq(SandboxSettings.points_left(seat), 0)
+	assert_eq(SandboxSettings.set_rank(_db, seat, "drill", 1), 0, "no points left for another skill")
+	assert_eq(SandboxSettings.set_rank(_db, seat, "fast_loader", 1), 1, "lowering frees points")
+	assert_eq(SandboxSettings.set_rank(_db, seat, "drill", 3), 1)
+	assert_eq(SandboxSettings.points_left(seat), 0)
+	assert_eq(SandboxSettings.set_rank(_db, seat, "nope", 1), 0)
+	assert_eq(SandboxSettings.set_rank(_db, seat, "relay", 1), 0, "not implemented: not selectable")
+	assert_false(seat.ranks.has("relay"))
+
+
+func test_max_level_gives_ten_skill_points_and_the_rank_cap() -> void:
+	var seat := _seat("pz4g")
+	SandboxSettings.set_level(_db, seat, 99)
+	assert_eq(seat.level, SandboxSettings.max_level(_db), "clamped to max")
+	SandboxSettings.set_level(_db, seat, -5)
+	assert_eq(seat.level, 1, "clamped to 1")
+	SandboxSettings.set_level(_db, seat, SandboxSettings.max_level(_db))
+	var left := SandboxSettings.max_level(_db) - 1
+	for id in SandboxSettings.skill_ids(_db):
+		SandboxSettings.set_rank(_db, seat, id, 99)
+	assert_eq(SandboxSettings.ranks_spent(seat), left, "the points run out before the skills do")
+	for id: String in seat.ranks:
+		assert_lte(int(seat.ranks[id]), SandboxSettings.max_rank(_db, id))
+
+
+func test_lowering_the_level_trims_the_ranks_to_the_new_cap() -> void:
+	var seat := _seat("pz4g")
+	SandboxSettings.set_level(_db, seat, 10)
+	SandboxSettings.set_rank(_db, seat, "fast_loader", 3)
+	SandboxSettings.set_rank(_db, seat, "steady_aim", 3)
+	SandboxSettings.set_rank(_db, seat, "eagle_eye", 3)
+	assert_eq(SandboxSettings.ranks_spent(seat), 9)
+	SandboxSettings.set_level(_db, seat, 5)   # 4 points
+	assert_eq(SandboxSettings.ranks_spent(seat), 4)
+	assert_eq(seat.ranks.get("fast_loader", 0), 3, "the first skills keep their ranks, the last ones are cut")
+	assert_eq(seat.ranks.get("steady_aim", 0), 1)
+	assert_false(seat.ranks.has("eagle_eye"), "a skill cut to 0 is removed from the dictionary")
+	SandboxSettings.set_level(_db, seat, 1)
+	assert_eq(seat.ranks, {})
+
+
+func test_every_skill_set_passes_check_setup_at_every_level() -> void:
+	# whatever the setters leave behind is a valid crew
+	for level in range(1, SandboxSettings.max_level(_db) + 1):
+		var s := SandboxSettings.defaults(_db)
+		SandboxSettings.set_level(_db, s.player, level)
+		for id in SandboxSettings.skill_ids(_db):
+			SandboxSettings.set_rank(_db, s.player, id, 3)
+		assert_lte(SandboxSettings.ranks_spent(s.player), level - 1)
+		assert_eq(Match.check_setup(_db, _setup_for(s)), PackedStringArray(), "level %d" % level)
+
+
+# --- readouts -------------------------------------------------------------------------------------------------------
+
+func test_gun_line_carries_the_numbers_of_the_gun_file() -> void:
+	var d := _db.gun("kwk40_l43")
+	var line := SandboxSettings.gun_line(_db, "kwk40_l43")
+	assert_string_contains(line, str(d["name"]))
+	assert_string_contains(line, "pen %d mm" % int(d["ammo"]["ap"]["pen_mm"]["100"]), "pen at the readout range, read from the table")
+	assert_string_contains(line, "dmg %d" % int(d["damage"]))
+	assert_string_contains(line, "reload %s s" % SandboxSettings.num(float(d["reload_s"])))
+	assert_string_contains(line, "%d m/s" % int(d["shell_speed_mps"]))
+	assert_string_contains(line, "flat")
+	var short := SandboxSettings.gun_line(_db, "kwk40_l43", true)
+	assert_false(short.contains("mm"), "the short form drops the units")
+	assert_string_contains(short, "pen %d" % int(d["ammo"]["ap"]["pen_mm"]["100"]))
+	assert_string_contains(short, "dmg %d" % int(d["damage"]))
+	assert_false(short.contains("m/s") or short.contains("reload"), "option text is short enough not to clip: " + short)
+
+
+func test_player_note_keeps_the_first_player_facing_sentence() -> void:
+	assert_eq(SandboxSettings.player_note("Light Q. Faster and quicker. The gun can't fire."), "Faster and quicker.")
+	assert_eq(SandboxSettings.player_note("The next two shells are apcr; refused 'no_ammo' when the gun has none (old id x)."),
+			"The next two shells are apcr.", "text from 'refused' on is dropped")
+	assert_eq(SandboxSettings.player_note("Small cloud (Nebelwurfgeraet); shares the lock group."), "Small cloud; shares the lock group.")
+	assert_eq(SandboxSettings.player_note(""), "")
+
+
+func test_arcing_gun_line_shows_the_arc_and_the_heat_pen() -> void:
+	var d := _db.gun("m4_105")
+	var line := SandboxSettings.gun_line(_db, "m4_105")
+	assert_string_contains(line, "arcs x%s" % SandboxSettings.num(float(d["gravity_mult"])))
+	assert_string_contains(line, "pen %d mm" % int(d["ammo"]["heat"]["pen_mm_flat"]))
+	assert_string_contains(line, "dmg %d" % int(d["damage"]))
+
+
+func test_apcr_pen_is_listed_for_guns_with_the_table() -> void:
+	var d := _db.gun("m1a1_76")
+	assert_string_contains(SandboxSettings.gun_line(_db, "m1a1_76"), "APCR %d mm" % int(d["ammo"]["apcr"]["pen_mm"]["100"]))
+	assert_false(SandboxSettings.gun_line(_db, "m3_75").contains("APCR"))
+
+
+func test_kit_and_engine_lines_carry_their_numbers() -> void:
+	var k := _db.kit("pz4_schuerzen")
+	var kl := SandboxSettings.kit_line(_db, "pz4_schuerzen")
+	assert_string_contains(kl, "+%d mm side" % int(k["armour_add"]["side"]))
+	assert_string_contains(kl, "speed x%s" % SandboxSettings.num(float(k["speed_mult"])))
+	assert_string_contains(kl, "accel x%s" % SandboxSettings.num(float(k["accel_mult"])))
+	var e := _db.engine("pz4_hl120_tune")
+	var el := SandboxSettings.engine_line(_db, "pz4_hl120_tune")
+	assert_string_contains(el, "speed x%s" % SandboxSettings.num(float(e["speed_mult"])))
+	assert_string_contains(el, "accel x%s" % SandboxSettings.num(float(e["accel_mult"])))
+	assert_eq(SandboxSettings.kit_line(_db, ""), "no kit")
+
+
+func test_ability_and_skill_lines_come_from_the_data_files() -> void:
+	var a: Dictionary = _db.abilities()["abilities"]["vision_port_shot"]
+	var line := SandboxSettings.ability_line(_db, "vision_port_shot")
+	assert_string_contains(line, str(a["name"]))
+	assert_string_contains(line, "%d s cooldown" % int(a["cooldown_s"]))
+	assert_string_contains(line, SandboxSettings.player_note(str(a["note"])))
+	assert_eq(SandboxSettings.ability_line(_db, ""), "")
+	var hv := SandboxSettings.ability_line(_db, "hvap").split(": ", true, 1)[1]
+	assert_false(hv.contains("refused") or hv.contains("apcr_burst") or hv.contains("("), "no dev wording: " + hv)
+	var sk := SandboxSettings.skill_line(_db, "fast_loader")
+	assert_string_contains(sk, "Fast Loader")
+	assert_string_contains(sk, "reload x0.96 / 0.92 / 0.88")
+	assert_eq(SandboxSettings.skill_pick_line(_db, "fast_loader", 2), "Fast Loader 2: reload x0.92")
+	assert_eq(SandboxSettings.skill_pick_line(_db, "fast_loader", 0), "")
+
+
+func test_configuration_list_maps_legacy_e_ids_and_marks_planned() -> void:
+	var cfgs := SandboxSettings.configurations(_db, "m4_75")
+	var by_id: Dictionary = {}
+	for c in cfgs:
+		by_id[c["id"]] = c
+	assert_eq(by_id["gun_75"]["e"], "stabilizer")
+	assert_eq(by_id["gun_75"]["role"], "medium")
+	assert_eq(by_id["howitzer_105"]["e"], "demolition_shot", "demo_shot is the legacy spelling")
+	assert_true(by_id["firefly"]["planned"])
+	assert_false(by_id["firefly"]["selectable"])
+	assert_eq(by_id["gun_76"]["e"], "hvap", "apcr_burst mapped")
+
+
+func test_tank_readout_shows_the_composed_tank() -> void:
+	var seat := _seat("pz4g")
+	SandboxSettings.set_kit(_db, seat, "pz4_schuerzen")
+	SandboxSettings.set_level(_db, seat, 4)
+	SandboxSettings.set_rank(_db, seat, "fast_loader", 2)
+	var def := TankDef.compose(_db, "pz4g", seat.loadout(), SimRules.from_dicts(_db.rules("sim"), _db.rules("armour")), 1.0, seat.ranks)
+	var text := SandboxSettings.tank_readout(_db, seat)
+	assert_string_contains(text, "HP %d" % def.max_hp)
+	assert_string_contains(text, "side %s" % SandboxSettings.num((def.plates["side"] as Vector2).x), "the kit's side armour is in the composed number")
+	assert_string_contains(text, "Vision Port Shot")
+	assert_string_contains(text, "Smoke Screen")
+	assert_string_contains(text, "Fast Loader 2")
+	assert_string_contains(text, "from crew level %d" % int(_db.abilities()["unlock_level"]["E"]))
+	assert_string_contains(text, str(_db.kit("pz4_schuerzen")["name"]))
+
+
+func test_num_formatting() -> void:
+	assert_eq(SandboxSettings.num(76.0), "76")
+	assert_eq(SandboxSettings.num(3.5), "3.5")
+	assert_eq(SandboxSettings.num(0.96), "0.96")
+	assert_eq(SandboxSettings.num(11.025), "11.03")
+
+
+# --- the panel (controls only; no rules) ---------------------------------------------------------------------------
+
+func test_panel_builds_and_edits_through_the_setters() -> void:
+	var s := SandboxSettings.defaults(_db)
+	var panel: SandboxPanel = autofree(SandboxPanel.new())
+	add_child(panel)
+	panel.setup(_db, s, 500.0, 14, _db.view("hud")["menu"])
+	var lp: LoadoutPanel = null
+	for n in panel.find_children("*", "LoadoutPanel", true, false):
+		lp = n
+		break
+	assert_not_null(lp)
+	var changed_count := [0]
+	panel.changed.connect(func() -> void: changed_count[0] += 1)
+	var opts := lp.find_children("*", "OptionButton", true, false)
+	assert_eq(opts.size(), 5, "tank, configuration, gun, kit, engine")
+	var config_o: OptionButton = opts[1]
+	var short_index := -1
+	for i in config_o.item_count:
+		if config_o.get_item_metadata(i) == "short_75":
+			short_index = i
+	assert_gte(short_index, 0)
+	config_o.select(short_index)
+	config_o.item_selected.emit(short_index)
+	assert_eq(s.player.configuration, "short_75")
+	assert_eq(s.player.gun, "kwk37_l24", "the gun went back to the configuration's stock gun")
+	assert_eq(changed_count[0], 1)
+	await get_tree().process_frame   # the deferred refresh
+	var gun_o: OptionButton = opts[2]
+	assert_eq(gun_o.item_count, 1)
+	assert_eq(gun_o.get_item_metadata(gun_o.selected), "kwk37_l24")
+	# a planned configuration is listed greyed
+	var planned_disabled := 0
+	var bot_cfg: OptionButton = panel.find_children("*", "OptionButton", true, false)[6]
+	for i in bot_cfg.item_count:
+		if bot_cfg.is_item_disabled(i):
+			planned_disabled += 1
+	assert_gt(planned_disabled, 0)
+	# the level spin box caps the rank spin boxes
+	var spins := lp.find_children("*", "SpinBox", true, false)
+	var level_spin: SpinBox = spins[0]
+	level_spin.value = 3
+	await get_tree().process_frame
+	assert_eq(s.player.level, 3)
+	var rank_spin: SpinBox = spins[1]
+	assert_eq(rank_spin.max_value, 2.0, "2 points at level 3")
+	rank_spin.value = 2
+	assert_eq(s.player.ranks, {"fast_loader": 2})
+	await get_tree().process_frame
+	assert_eq((spins[2] as SpinBox).max_value, 0.0, "no points left for the other skills")
+
+
+# --- in the duel scene -----------------------------------------------------------------------------------------------
+
+func _duel() -> Node:
+	var duel: Node = autofree(load("res://game/duel/duel.tscn").instantiate())
+	add_child(duel)
+	await get_tree().process_frame
+	duel._seed_arg = 3
+	return duel
+
+
+func test_pause_menu_apply_restarts_the_duel_with_the_new_loadout() -> void:
+	var duel: Node = await _duel()
+	duel._on_start_requested("pz4g", "m4_75", "headon", "still")
+	assert_eq(duel._match.state.tanks[0].def.loadout["configuration"], "long_75")
+	var first_view: TankView = duel._views[0]
+	duel._pause()
+	assert_true(duel._pause_menu.visible)
+	var st: SandboxSettings = duel.settings
+	assert_true(SandboxSettings.set_configuration(_db, st.player, "short_75"))
+	assert_true(SandboxSettings.set_kit(_db, st.player, "pz4_schuerzen"))
+	SandboxSettings.set_tank(_db, st.bot, "tiger1")
+	SandboxSettings.set_level(_db, st.player, 5)
+	SandboxSettings.set_rank(_db, st.player, "fast_loader", 3)
+	st.abilities_enabled = false
+	st.pen_spread = true
+	assert_eq(duel._match.state.tanks[0].def.loadout["configuration"], "long_75", "nothing changes before Apply")
+	duel._pause_menu.apply_requested.emit()
+	var m: Match = duel._match
+	assert_eq(m.state.tanks[0].def.loadout["configuration"], "short_75")
+	assert_eq(m.state.tanks[0].def.loadout["kit"], "pz4_schuerzen")
+	assert_eq(m.state.tanks[0].def.gun.id, "kwk37_l24")
+	assert_eq(m.state.tanks[1].def.id, "tiger1")
+	assert_eq(m.state.tanks[0].crew.level, 5)
+	assert_eq(m.state.tanks[0].crew.ranks.get("fast_loader", 0), 3)
+	assert_false(m.state.abilities_enabled)
+	assert_eq(m.rules.armour.pen_spread_frac, float(_db.view("duel")["sandbox_pen_spread_frac"]))
+	assert_eq(duel._views.size(), 2)
+	assert_ne(duel._views[0], first_view, "the tank views were rebuilt")
+	assert_eq(duel._views[1].get_parent(), duel._world_root)
+	assert_false(duel._pause_menu.visible, "the duel runs again")
+
+
+func test_start_panel_edits_reach_the_match() -> void:
+	var duel: Node = await _duel()
+	var st: SandboxSettings = duel.settings
+	SandboxSettings.set_configuration(_db, st.player, "howitzer_105")
+	SandboxSettings.set_kit(_db, st.bot, "m4_side_applique")
+	duel._on_start_requested(st.player.tank_id, st.bot.tank_id, "headon", "still")   # what the panel's Start button sends
+	assert_eq(duel._match.state.tanks[0].def.gun.id, "kwk_105_pz4", "the panel's loadout is kept, not reset to the default")
+	assert_eq(duel._match.state.tanks[1].def.loadout["kit"], "m4_side_applique")
+	assert_eq(duel._match.rules.armour.pen_spread_frac, 0.0, "pen spread off: the data value")
+
+
+func test_bot_abilities_switch_reaches_the_controller_and_the_hud_shows_abilities_off() -> void:
+	var duel: Node = await _duel()
+	duel.settings.bot_abilities = false
+	duel.settings.abilities_enabled = false
+	duel._on_start_requested("pz4g", "m4_75", "headon", "normal")
+	assert_false((duel.controllers[1] as BotController).bot.use_abilities)
+	assert_false(duel._match.state.abilities_enabled)
+
+
+func test_the_start_and_pause_panels_share_the_duels_settings() -> void:
+	var duel: Node = await _duel()
+	assert_eq(duel._start_panel.settings, duel.settings)
+	duel._on_start_requested("pz4g", "m4_75", "headon", "still")
+	assert_not_null(duel._pause_menu._sandbox)

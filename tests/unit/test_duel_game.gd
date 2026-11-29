@@ -342,7 +342,8 @@ func test_loadout_args_compose_the_tank_and_the_view_uses_the_sim_muzzle() -> vo
 	var duel: Node = autofree(load("res://game/duel/duel.tscn").instantiate())
 	add_child(duel)
 	await get_tree().process_frame
-	duel._loadout_player_arg = {"configuration": "short_75", "gun": "kwk37_l24"}
+	assert_eq(SandboxSettings.set_loadout_arg(duel._db, duel.settings.player, {"configuration": "short_75", "gun": "kwk37_l24"}),
+		PackedStringArray())
 	duel._seed_arg = 5
 	duel._on_start_requested("pz4g", "m4_75", "headon", "still")
 	var own: TankState = duel._match.state.tanks[0]
@@ -358,16 +359,6 @@ func test_loadout_args_compose_the_tank_and_the_view_uses_the_sim_muzzle() -> vo
 	stock._seed_arg = 5
 	stock._on_start_requested("pz4g", "m4_75", "headon", "still")
 	assert_eq(stock._match.state.tanks[0].def.gun.id, "kwk40_l48", "without the arg the duel keeps its default L/48")
-
-
-func test_loadout_arg_with_a_gun_or_configuration_replaces_the_default_entry() -> void:
-	var script: GDScript = load("res://game/duel/duel.gd")
-	var base := {"configuration": "long_75", "gun": "kwk40_l48"}
-	assert_eq(script._loadout_for(base, {"gun": "kwk37_l24"}), {"gun": "kwk37_l24"}, "gun alone: the stock configuration")
-	assert_eq(script._loadout_for(base, {"configuration": "short_75"}), {"configuration": "short_75"})
-	assert_eq(script._loadout_for(base, {"kit": "pz4_schuerzen"}),
-			{"configuration": "long_75", "gun": "kwk40_l48", "kit": "pz4_schuerzen"}, "kit only: merged")
-	assert_eq(script._loadout_for(base, {}), base)
 
 
 func test_placement_args() -> void:

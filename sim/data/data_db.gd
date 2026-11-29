@@ -269,6 +269,15 @@ const _VIEW_DUEL_SCHEMA: Dictionary = {
 	"demo_gap_m": "pos",
 	"max_fps": "int",
 	"default_loadouts?": "obj",   # tank id -> {gun?, kit?, engine?}: checked in _check_view_references
+	"sandbox_pen_spread_frac?": "frac",   # the sandbox pen spread switch's value (SandboxSettings)
+	"sandbox_readout_range_m?": "nonneg",   # the loadout panel reads the penetration numbers at this distance
+}
+
+const _VIEW_SANDBOX_SCHEMA: Dictionary = {
+	"abilities_enabled": "bool",
+	"bot_abilities": "bool",
+	"crew_xp": "bool",
+	"crew_level": "int+",
 }
 
 const _VIEW_CAMERA_SCHEMA: Dictionary = {
@@ -310,7 +319,11 @@ const _VIEW_CONTROLS_SCHEMA: Dictionary = {
 		"stop_deg": "pos",
 		"min_throttle": "nonneg",
 	},
+	"abilities": {"keys": {"Q": "str", "E": "str"}, "pick_keys": "strs"},
 }
+
+## Icon shapes `AbilityIcons` can draw (`hud.json` `ability_ui.icons.<ability id>.shape`).
+const _ICON_SHAPES: PackedStringArray = ["chevron", "cloud", "shield", "eye", "cross", "target", "bullet", "back", "gyro", "block"]
 
 const _VIEW_WORLD_SCHEMA: Dictionary = {
 	"ground": {
@@ -565,6 +578,8 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"corner_px": "nonneg",
 		"font_color": "color",
 		"disabled_font_color": "color",
+		"column_w_px": "pos",
+		"font_px": "pos",
 		"seed_font_size": "nonneg",
 		"seed_color": "color",
 	},
@@ -603,6 +618,44 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"arrow_px": "nonneg",
 		"color": "color",
 		"duration_s": "pos",
+	},
+	"ability_ui": {
+		"gap_px": "nonneg", "icon_px": "pos", "icon_gap_px": "nonneg", "ring_px": "pos", "bg": "color",
+		"key_font_size": "pos", "name_font_size": "pos", "time_font_size": "pos", "lock_font_size": "pos", "key_color": "color",
+		"name_gap_px": "nonneg", "ready_ring_color": "color", "cooldown_ring_color": "color", "cooldown_bg_ring_color": "color",
+		"active_ring_color": "color", "cooldown_shade": "color", "locked_shade": "color", "locked_ring_color": "color",
+		"disabled_shade": "color", "dim_alpha": "frac", "text_color": "color", "locked_text_color": "color",
+		"locked_format": "str", "disabled_text": "str", "unavailable_text": "str", "empty_text": "str",
+		"flash_s": "pos", "flash_font_size": "pos", "flash_color": "color", "flash_rise_px": "nonneg", "flash_gap_px": "nonneg",
+		"flash_ring_extra_px": "nonneg", "flash_outline_px": "nonneg", "flash_outline_color": "color", "flash_plate_color": "color",
+		"flash_plate_pad_px": "nonneg", "glyph_line_px": "pos", "status_glyph_line_px": "pos", "ring_segments": "int+",
+		"status_ring_segments": "int+", "pie_segments": "int+", "key_badge_color": "color", "key_badge_radius_frac": "pos",
+		"blocked_shade": "color", "blocked_ring_color": "color", "blocked_text_color": "color", "blocked_font_size": "pos",
+		"blocked_texts": "obj",   # refusal reason -> short text in the circle: _check_ability_ui
+		"status_row": {"icon_px": "pos", "gap_px": "nonneg", "above_px": "nonneg", "ring_px": "pos", "font_size": "pos",
+				"charges_font_size": "pos", "ring_color": "color", "bg": "color"},
+		"crew": {"font_size": "pos", "gap_px": "nonneg", "color": "color", "xp_bar_height_px": "pos",
+				"xp_bg": "color", "xp_fill": "color", "max_text": "str", "level_format": "str", "xp_format": "str"},
+		"ambush_label": {"font_size": "pos", "above_px": "nonneg", "armed_color": "color", "arming_color": "color",
+				"arming_format": "str", "active_format": "str"},
+		"texts": "obj",   # refusal reason -> text: _check_ability_ui
+		"icons": "obj",   # ability id -> {shape, color}: _check_ability_ui, _check_view_references
+	},
+	"blinded_tag": {"text": "str", "font_size": "pos", "color": "color", "offset_px": "float", "show_time": "bool"},
+	"blind_overlay": {
+		"dim_color": "color", "vignette_color": "color", "vignette_inner": "frac", "vignette_outer": "pos",
+		"vignette_segments": "int+", "crack_color": "color", "crack_dark_color": "color", "crack_width_px": "pos",
+		"crack_seed": "int", "crack_origins": "arr", "crack_rays": "int+", "crack_length_frac": "pos",
+		"crack_segments": "int+", "crack_jitter": "nonneg", "crack_branch_chance": "frac", "fade_in_s": "nonneg",
+		"label": "str", "label_font_size": "pos", "label_color": "color", "label_y_frac": "frac", "time_font_size": "pos",
+		"time_format": "str", "hint": "str", "hint_font_size": "pos",
+	},
+	"crew_panel": {
+		"card_w_px": "pos", "card_h_px": "pos", "gap_px": "nonneg", "y_frac": "frac", "bg": "color", "hover_bg": "color",
+		"border": "color", "border_px": "nonneg", "title_font_size": "pos", "title_color": "color", "title_format": "str",
+		"key_font_size": "pos", "name_font_size": "pos", "member_font_size": "pos", "line_font_size": "pos",
+		"rank_font_size": "pos", "member_color": "color", "line_color": "color", "rank_format": "str",
+		"timer_height_px": "nonneg", "timer_fill": "color", "timer_bg": "color", "pad_px": "nonneg", "hint": "str",
 	},
 	"text_outline_px": "nonneg",
 	"text_outline_color": "color",
@@ -765,10 +818,27 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 		"spread_deg": "nonneg",
 		"gravity_mps2": "float",
 	},
+	"smoke_cloud": {
+		"puffs_per_m2": "pos", "puff_min": "int+", "puff_max": "int+", "puff_size_frac": "pos", "height_min_m": "nonneg",
+		"height_max_m": "nonneg", "color": "color", "texture_px": "int+", "puff_mid": "frac", "puff_mid_alpha": "frac",
+		"spread_from": "frac", "fade_out_s": "nonneg", "drift_mps": "nonneg", "ground_alpha": "frac", "ground_color": "color",
+		"seed": "int",
+	},
 }
 
 const _VIEW_MODELS_SCHEMA: Dictionary = {
-	"models": "obj",   # tank id -> {scene, offset_m}: _check_models
+	"models": "obj",   # tank id -> {scene, offset_m, team_plate_position_m?}: _check_models
+	"shimmer": {
+		"color": "color",
+		"rim_power": "nonneg",
+		"rim_strength": "nonneg",
+		"band_scale_per_m": "nonneg",
+		"band_speed_mps": "nonneg",
+		"band_strength": "nonneg",
+		"pulse_hz": "nonneg",
+		"transparency_min": "frac",
+		"transparency_max": "frac",
+	},
 	"team_plate": {
 		"top_enabled": "bool",
 		"size_m": "vec2",
@@ -1328,6 +1398,9 @@ func _load_view(root: String) -> void:
 				_check_world_light(d, rel)
 			"hud":
 				_check_obj(d, _VIEW_HUD_SCHEMA, rel, "")
+				_check_ability_ui(d, rel)
+			"sandbox":
+				_check_obj(d, _VIEW_SANDBOX_SCHEMA, rel, "")
 			"effects":
 				_check_obj(d, _VIEW_EFFECTS_SCHEMA, rel, "")
 			"audio":
@@ -1336,6 +1409,27 @@ func _load_view(root: String) -> void:
 				_check_obj(d, _VIEW_MODELS_SCHEMA, rel, "")
 				_check_models(d, rel)
 		_view[name] = _freeze(d)
+
+
+## `hud.json` `ability_ui`: `texts` values are strings, every `icons.<id>` has a known `shape` and a `color`.
+func _check_ability_ui(d: Dictionary, rel: String) -> void:
+	var ui: Variant = d.get("ability_ui")
+	if not (ui is Dictionary):
+		return
+	for key: String in ["texts", "blocked_texts"]:
+		var texts: Variant = ui.get(key)
+		if texts is Dictionary:
+			for reason: String in texts:
+				if typeof(texts[reason]) != TYPE_STRING:
+					_err(rel, "ability_ui.%s.%s" % [key, reason], "expected a string, got %s" % _describe(texts[reason]))
+	var icons: Variant = ui.get("icons")
+	if icons is Dictionary:
+		for id: String in icons:
+			var path := "ability_ui.icons." + id
+			if not (icons[id] is Dictionary):
+				_err(rel, path, "expected an object {shape, color}, got %s" % _describe(icons[id]))
+				continue
+			_check_obj(icons[id], {"shape": "enum:" + "|".join(_ICON_SHAPES), "color": "color"}, rel, path)
 
 
 ## Extra models check: every `models.<tank id>` entry has a `res://` scene path and a three-number `offset_m`.
@@ -1350,7 +1444,7 @@ func _check_models(d: Dictionary, rel: String) -> void:
 		if not (entry is Dictionary):
 			_err(rel, path, "expected an object, got %s" % _describe(entry))
 			continue
-		_check_obj(entry, {"scene": "str", "offset_m": "vec3"}, rel, path)
+		_check_obj(entry, {"scene": "str", "offset_m": "vec3", "team_plate_position_m?": "vec3"}, rel, path)
 		var scene: Variant = (entry as Dictionary).get("scene")
 		if scene is String and not (scene as String).begins_with("res://"):
 			_err(rel, path + ".scene", "must be a res:// path, got '%s'" % scene)
@@ -2499,7 +2593,7 @@ func _check_crew_file(d: Dictionary, rel: String) -> void:
 			_err(rel, path, "expected an object, got %s" % _describe(s))
 			continue
 		_check_obj(s, {"member": "enum:" + "|".join(CREW_MEMBERS), "name": "str", "implemented?": "bool",
-				"ranks": "obj", "abilities?": "strs"}, rel, path)
+				"ranks": "obj", "abilities?": "strs", "line?": "str"}, rel, path)
 		var ranks: Variant = s.get("ranks")
 		if ranks is Dictionary:
 			if (ranks as Dictionary).is_empty():

@@ -13,6 +13,8 @@
 | LMB | fire |
 | RMB (hold) | precision aim: camera look-ahead further toward the cursor (no zoom change) |
 | Mouse wheel | zoom between a close and a far world rectangle (same limits for everyone) |
+| Q / E | role ability / tank ability (`TankCommand.ability`, target = the cursor's ground point; keys in `controls.json`) |
+| 1-3 | pick a card of the crew level-up panel while an offer is open (or click it) |
 | 1-4 | use inventory item (Phase 2+) |
 | B | shop (at the HQ, Phase 2) |
 | Tab | scoreboard (Phase 2) |
@@ -114,7 +116,10 @@ at the drawn (interpolated) pose and asks the sim's own `hull_obb()` / `turret_o
 the composed loadout `TankDef`, so it shows exactly what shells hit. Colours and cross size: `hud.json`
 `hitbox_overlay`. Tests: `tests/unit/test_hitbox_overlay.gd`. `tools/hitbox_compare.gd` (headless,
 `godot --headless --path . --script res://tools/hitbox_compare.gd`) prints the composed boxes of every pz4g / m4_75
-configuration and kit next to the glb node extents.
+configuration and kit next to the glb node extents. Since the view draws the loadout parts (art_style "Loadout parts in
+the view"), the crosses sit on the drawn pivot and barrel tip: the drawn `Muzzle` node is within 0.1 mm of
+`TankState.muzzle()` at `muzzle_height_m` forward and up (the pz4g model's ring is 6.65 cm off the hull axis, sideways
+only); `TankView.muzzle_world()` is that drawn point. Tracers start at the sim point (the same place).
 
 **Input map** (`project.godot`): `move_forward/back/left/right` (W S A D), `fire` (LMB), `aim_precise` (RMB hold),
 `zoom_in/out` (wheel), `toggle_scheme` (F1), `toggle_camera` (F2), `restart` (R), `pause` (Esc). Window 1920x1080,
@@ -182,8 +187,8 @@ arrows there; withdrawn by the [ADR 0016](../decisions/0016-fair-view-vision-ran
 visible at the screen edge vanished.) `SightView.tank_shown(t)` is friendly, wreck, or seen; every view (hull / plate /
 model outline, HP bar, team marker, HULL-DOWN tag, muzzle flash / smoke / tracer, hit / death effects, shell dust) follows sight
 alone, and the engine draws what is on screen. The HUD adds the screen test: `enemy_bar_ids()` and `tank_markers()` list a
-seen enemy only while its ground point projects inside the viewport, and `edge_arrows()` gives an alive seen enemy whose
-ground point projects outside it an arrow on the inset screen edge (`edge_arrow.margin_px`), the direction from the screen centre.
+seen enemy only while some part of its hull projects inside the viewport (B073: not its ground point; `Hud.hull_screen_rect`), and `edge_arrows()` gives an alive seen enemy whose
+hull is wholly outside it an arrow on the inset screen edge (`edge_arrow.margin_px`), the direction from the screen centre.
 A wider screen therefore shows a bit more width at the default zoom; anyone can zoom out to the whole sight circle. Tests:
 `tests/unit/test_view_fairness.gd` (on screen beyond the old rectangle: drawn, bar, no arrow; off screen: arrow, no bar; unseen:
 neither), `test_fair_view.gd`.
@@ -208,8 +213,8 @@ view reflects the shell's launch direction (remembered from `shot_fired`) about 
 target's current hull / turret orientation and the event's `face` (side: the side the shell came at), turns it by
 +-`turn_jitter_deg` from the view RNG, and flies a white streak off for `bounce.duration_s`.
 
-**Fair view drawing** (ADR 0016; player team = seat 0's team). `SightView` (`game/view/sight_view.gd`) caches `Vision.team_visible_enemies`
-once per sim tick (the duel refreshes it after each step and at match start) plus the previous tick's answer (`was_seen`: a
+**Fair view drawing** (ADR 0016; player team = seat 0's team). `SightView` (`game/view/sight_view.gd`) caches the player's personal `Vision.visible_enemies_for`
+(the team union, masked while the player is blinded) once per sim tick (the duel refreshes it after each step and at match start) plus the previous tick's answer (`was_seen`: a
 shooter that fired or a target that died in that tick still counts for its events); `team_sees_point` asks about shells and
 impacts. The game never computes sight itself. Per rendered frame `TankView.apply_visibility` shows a tank when it is friendly,
 a wreck (dead; `TankView.expired` keeps an expired wreck hidden) or an enemy in sight: mesh and team plate. The HUD draws enemy name /
@@ -245,6 +250,51 @@ stack upward by `stack_step_px` instead of overprinting; kill feed top right ("<
 camera, reverse steering) and a toast when F1 / F2 change it; end banner ("YOU WIN" / "YOU LOSE"; "TARGET DESTROYED" only against a still target, i.e. no bot; R restarts; not drawn while the pause menu or start panel is open;
 `Hud.menu_open`; see "End banner" below). The indicator line reads "Controls A | follow camera | reverse steering normal | Esc menu ...".
 
+**Abilities, crew, blinded view, smoke (roadmap 2.5, view side).** All of it only reads sim state / events; sizes, colours, texts:
+`hud.json` (`ability_ui`, `blinded_tag`, `blind_overlay`, `crew_panel`), `effects.json` (`smoke_cloud`), `controls.json` (`abilities`).
+- **Input** (`PlayerController`): `press_ability("Q" | "E")` queues the slot, the next command carries `ability` and
+  `ability_target = aim_point` (once per press; at most one per tick, a second press waits one tick; the queue holds 2);
+  `queue_pick(i)` makes the next command carry `crew_pick = offers[i]` (nothing when no offer / out of range). `ability_slot_for(event, keys)` /
+  `pick_index_for(event, pick_keys)` map fresh key presses (not echoes, physical keys) to a slot / card; the duel calls them from
+  `_unhandled_input` while playing (1-3 only while the own tank has an open offer, so they stay free for items later). A paused /
+  disabled controller drops queued presses. Tests: `tests/unit/test_ability_hud.gd`.
+- **`AbilityInfo`** (pure, `game/ui/ability_info.gd`): `slot_info` (state `ready | cooldown | active | locked | disabled | unavailable | blocked | none`, all decided by `Abilities.refusal` (`blocked` = prepared / moving / no_ammo / dead, with its `reason`; the icon shows an orange ring and `ability_ui.blocked_texts.<reason>`, never the green ready ring),
+  cooldown left / fraction from `Abilities.ready_tick` and `abilities.json` `cooldown_s`, running time left / fraction of the status,
+  unlock level), `status_progress`, `status_icons`, `ambush_info`, `shimmer_wanted` (ambush **active**, not arming), `blind_info`, `seconds_text`,
+  `refusal_text(reason)` (templates `hud.json ability_ui.texts` with `{s}` seconds of cooldown left at the event tick, `{level}`, `{name}`),
+  `crew_info`, `offer_cards` (skill name / member / `line` from `crew.json`), `offer_left_s / _frac`.
+- **`AbilityBar`** (child of `Hud`): Q left and E right of the HP bar (circles `icon_px`: glyph from `ability_ui.icons.<id>` drawn by `AbilityIcons`,
+  key bubble, short name above; ring = cooldown left (yellow, dark pie over the part still cooling) / running time left (blue); seconds in the
+  middle (`10+` whole seconds, below one decimal); "Lv N" while crew level < unlock level; OFF when the match has abilities off; N/A for
+  `implemented: false`); the status icon row above the bar (every running status but ambush / blinded, ring + seconds, `xN` charges of HVAP);
+  the crew line on the bar's top edge ("Crew Lv N", with `MatchSetup.crew_xp` also "xp / needed XP" and a thin XP bar, MAX at the top level; with XP
+  off just the set level); the "AMBUSH 9.6 s" / "AMBUSH (arming 1.2 s)" label; a refused use blinks the ring and floats the reason text above the name for
+  `flash_s` ("Cooldown 12 s", "Locked: level 3", "Must stand still", "No HVAP ammo" ...) on a dark plate with a dark outline (`flash_plate_*`, `flash_outline_*`). Glyph line widths, ring / pie segment counts and the key badge are `ability_ui` keys too. Hidden while the own tank is dead.
+- **`CrewPanel`** (level-up cards): while `tank.crew.offers` is not empty, 2-3 cards (key number, skill name, member, "rank n / max" = the rank
+  the pick gives, one `line`) and the timeout bar (sim `offer_deadline_tick`); a click on a card emits `Hud.crew_card_clicked`, the duel turns it
+  into `queue_pick`. The panel takes the mouse only over its cards (`_has_point`), so a click elsewhere still fires. Toast "<skill>: rank n" on
+  `crew_skill_picked` ("(auto)" after the timeout). Hidden while a menu is open. The cards sit in the top third (`crew_panel.y_frac` 0.16) so they stay clear of the own tank at the screen centre.
+- **`BlindOverlay`** (behind the HUD): while the own tank is blinded: dimmed screen, an elliptical dark vignette (`vignette_inner` .. `_outer`),
+  procedural cracks (`make_cracks`, seeded from `crack_seed`, `crack_origins` impact points), "BLINDED", the seconds left and a hint line. The
+  **personal view**: `SightView.new(team, viewer_id)` uses `Vision.visible_enemies_for(state, player)`, so every enemy beyond the blind range
+  disappears (mesh, bar, marker, arrow, armour outline, audio mute); without a viewer it is still the team union. Shell / impact points keep
+  using `team_sees_point`. A blinded **enemy** you can see gets "BLINDED 2.1" over its bar (`Hud.blinded_tags`, `blinded_tag`).
+- **Smoke** (`SmokeView`, in the world): one cloud per `SmokeArea` of the sim state: `puffs_per_m2` x area billboard puffs (soft radial
+  texture, `puff_min`..`puff_max`) inside the sim circle (puff size = `puff_size_frac` x radius, so the cloud never leaves the circle) plus a faint flat disc
+  of the exact radius (what blocks sight). It grows / fades in from the spawn (`smoke_spawned` event tick) to the sim's `form_tick`
+  (`envelope`, pure) and fades out over the last `fade_out_s` before `end_tick`; everyone sees it (world, no sight check).
+- **Ambush**: the duel calls `TankView.set_shimmer(AbilityInfo.shimmer_wanted(own))` on change.
+- **Ammo label (B059)**: `Hud.ammo_label(tank)` = the prepared shot's ammo (`mods.prep_ammo`, `APCR` for HVAP) else the gun's `default_ammo`
+  (`HEAT` for the L/24), right from the first frame.
+- **Edge arrows (B073)**: `Hud._on_screen` is now "any part of the hull is on screen" (the projected hull box corners at ground and turret
+  top, `Hud.hull_screen_rect`), used for bars, markers and arrows alike: a tank half over the edge is drawn with its bar and has **no**
+  arrow; only a tank wholly outside gets the arrow. Test: `test_a_hull_half_over_the_screen_edge_has_no_edge_arrow_b073`.
+- **Duel switches**: one `SandboxSettings` (`Duel.settings`, see "Tank sandbox panel" below) holds `abilities_enabled`, `bot_abilities`, `crew_xp` and
+  each seat's crew level (defaults `data/view/sandbox.json`); CLI `--abilities=on|off`, `--bot-abilities=on|off`, `--crew-level=N` (both seats),
+  `--crew-xp=on|off`, `--pen-spread=on|off`; debug `--use-ability=[b:]Q|E@tick` (seat 0, `b:` = the opponent; repeatable).
+  `Duel._make_setup()` (`SandboxSettings.apply_to_setup`) is the one place the `MatchSetup` is built; `Duel.build_setup` is gone.
+- **Not done**: B060 (landing ring vs cursor at short aims: needs a design call, left open).
+
 **Armour outline** (`ArmourOutline`): four strips (front / left / right / rear; one ring on the hull since ADR 0023, 2.2) on the own tank at roof
 height, so the hull does not hide them from the camera, refreshed at `update_hz` (10) from
 `Armour.expected_per_face(enemy.def.gun, enemy.pivot(), own, rules.armour)["hull"]` for every living enemy the team sees. Colour = result:
@@ -269,6 +319,32 @@ controller, hides the menus and resets the HUD banner and the mouse mode (a paus
 Restart, the reverse toggle, back to panel + Start, Esc-Esc and R after a pause). Buttons and option buttons have framed fills
 (`UiTheme`, `hud.json menu`). The tank lists are ordered allies then germany, each by id, labelled "<name> [<id>]".
 
+**Tank sandbox panel (roadmap 2.5, view side).** The start panel (your tank / opponent tank columns, then Start and Opponent) and
+the pause menu (second column to the right, "Apply loadouts and restart the duel") share one [`SandboxPanel`](../../game/ui/sandbox_panel.gd):
+two [`LoadoutPanel`](../../game/ui/loadout_panel.gd) columns (player, opponent) and three switches (abilities on, bot uses abilities,
+pen spread +-N %). Each column: tank (every tank with a data file, allies then germany; `pz4h` / `tiger1` have the implicit `stock`
+configuration), configuration (name, role, E ability; `planned` ones greyed and not selectable), gun (the configuration's `guns`
+line, each option shows pen at `duel.json sandbox_readout_range_m`, damage, reload, shell speed, flat / arcs x gravity), kit (none or
+the family's, minus the configuration's exclusions; option shows armour added and speed / accel mult), engine (speed / accel / turn
+mult), crew level (SpinBox 1..`crew.json max_level`) and a rank SpinBox per implemented skill (max rank 3, the maximum shrinks
+with the points left; the tooltip is the skill's data line), and a readout of the composed tank (role, HP, speed, face armour with the
+kit, gun / kit / engine lines, Q and E with their descriptions and unlock levels from `abilities.json`, the picked skills). The choices
+live in one [`SandboxSettings`](../../game/duel/sandbox_settings.gd) (pure, no nodes): `defaults(db)` (duel.json tanks and
+`default_loadouts`, `view/sandbox.json`), setters (`set_tank`, `set_configuration` -> stock gun and drops excluded kit / engine,
+`set_gun`, `set_kit`, `set_engine`, `set_level` -> trims ranks, `set_rank` -> capped by level - 1 minus the other ranks;
+`set_loadout_arg` = the `--loadout-*` rule) that refuse invalid picks, so a combination the panel can reach always passes
+`TankConfigs.loadout_problems` and `Match.check_setup`; `apply_to_setup(setup, player_team, bot_team)` adds the two seats with
+loadouts and `set_seat_crew`, sets `abilities_enabled` and `crew_xp` (false in the sandbox); `apply_to_match(match)` sets
+`rules.armour.pen_spread_frac` to `duel.json sandbox_pen_spread_frac` when the switch is on (off keeps the data value);
+`bot_abilities` goes to the bot controller. **In the duel:** `Duel.settings` is the one instance (start panel, pause menu and CLI all edit it);
+the CLI applies `--player` / `--target` (an unknown id is a command-line problem shown by the error label), then `--loadout-*`
+(`set_loadout_arg`, problems shown the same way), then the switches. `_start_match` builds the setup from it, calls `apply_to_match` after
+`Match.new`, and passes `bot_abilities` to the bot controller; the HUD's ability bar already reads `state.abilities_enabled`. The pause
+menu's **Apply** (`apply_requested`) is a restart: the settings were edited in place, the new match gets new tank views (loadout variants
+and all), controllers and HUD binding. Edits in the pause menu do nothing until Apply (or R / Restart, which also uses them). The panel
+tanks of `start_requested` are only applied when they differ from the settings (so a panel loadout is not reset). Tests:
+`tests/unit/test_sandbox_settings.gd` (settings, panel, duel scene: Apply, panel edits, bot switch), `test_data_db.gd` (the two duel.json keys).
+
 **Match seed.** Printed to the log at every start (`duel: match seed N (...)`) and shown in the pause menu; `--seed=N` repeats a match.
 
 **Frame rate.** Nothing caps the frame rate: no `max_fps` and no physics-tick dependence in `project.godot` (the sim is stepped from
@@ -279,7 +355,7 @@ Restart, the reverse toggle, back to panel + Start, Esc-Esc and R after a pause)
 
 **Command line** (after `--`, for screenshots and playtests): `--autostart` (skip the start panel), `--player=<tank>`,
 `--target=<tank>`, `--start=<scenario>`, `--seed=N`, `--scheme=a|b`, `--camera=follow|third`, `--zoom=<0..1>` (start zoom position, 0 close, 1 far), `--demo` (drive toward the
-target until `demo_gap_m`, aim at it, fire continuously), `--ff=N` (step N ticks before the first frame), `--pause`.
+target until `demo_gap_m`, aim at it, fire continuously), `--ff=N` (step N ticks before the first frame), `--pause`, `--abilities=on|off`, `--bot-abilities=on|off`, `--crew-level=N`, `--crew-xp=on|off`, `--use-ability=[b:]Q|E@tick`.
 `tools/shot.sh <scene> <frames> <out.png> -- <those args>` forwards them (`PL_SHOT_RES=1920x1080` sets the window size; the movie
 writer still writes the 1920x1080 project viewport, so an ultrawide image has to be rendered in a SubViewport of that size). Without `--seed` the match seed comes from the clock
 (view side; the seed is not logged anywhere yet).

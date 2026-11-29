@@ -1,7 +1,9 @@
 class_name Hud
 extends Control
 ## The duel HUD, drawn in one pass: own HP bar and ammo, reticle with range indicator, reload ring around the cursor,
-## enemy HP bars over the tanks, hit markers at impact points, kill feed, scheme / camera indicator, toasts, end banner.
+## enemy HP bars over the tanks, hit markers at impact points, kill feed, scheme / camera indicator, toasts, end banner. Abilities,
+## statuses, the crew line, the level-up cards and the blinded overlay are helper controls it owns ([AbilityBar], [CrewPanel],
+## [BlindOverlay]); here: the BLINDED tag over a blinded enemy.
 ## Fair view (ADR 0016): enemy bars, team markers and edge arrows only for enemies the team sees ([SightView]); team
 ## markers keep tanks readable when zoomed out; a hit from an unseen shooter shows a direction arc. An optional debug
 ## overlay shows what the bot is doing (F3). Reads sim state and events only. Sizes and colours: `data/view/hud.json`.
@@ -41,17 +43,30 @@ var _markers: Array = []
 var _feed: Array = []
 var _toast: String = ""
 var _toast_left: float = 0.0
-var _ammo: String = "ap"
 var _font: Font = ThemeDB.fallback_font
+var _bar: AbilityBar = AbilityBar.new()
+var _crew_panel: CrewPanel = CrewPanel.new()
+var _blind: BlindOverlay = BlindOverlay.new()
+
+## A card of the level-up panel was clicked (0-based); the duel turns it into the pick command.
+signal crew_card_clicked(index: int)
 
 
-## [param tank_cfg] = `world.json` `tank` (hit heights).
-func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary) -> void:
+## [param tank_cfg] = `world.json` `tank` (hit heights); [param ability_keys] = `controls.json` `abilities.keys` (the key names on the
+## ability icons).
+func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary, ability_keys: Dictionary = {"Q": "Q", "E": "E"}) -> void:
 	_db = db
 	_cfg = hud_cfg
 	_tank_cfg = tank_cfg
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_blind.setup(hud_cfg)
+	add_child(_blind)   # behind this control's own drawing (show_behind_parent)
+	_bar.setup(hud_cfg, ability_keys)
+	add_child(_bar)
+	_crew_panel.setup(hud_cfg)
+	_crew_panel.card_picked.connect(func(i: int) -> void: crew_card_clicked.emit(i))
+	add_child(_crew_panel)
 
 
 ## Binds the HUD to a new match.
@@ -69,8 +84,18 @@ func bind(match: Match, own_id: int, cam: CameraRig, ctrl: PlayerController, vie
 	_markers.clear()
 	_feed.clear()
 	end_state = End.NONE
-	_ammo = "ap"
 	active = true
+	_bar.bind(match, own_id)
+	_crew_panel.bind(match, own_id)
+	_blind.bind(match, own_id)
+
+
+## Hides the match parts (back to the start panel).
+func unbind() -> void:
+	active = false
+	_bar.unbind()
+	_crew_panel.unbind()
+	_blind.unbind()
 
 
 func show_toast(text: String) -> void:
@@ -78,14 +103,18 @@ func show_toast(text: String) -> void:
 	_toast_left = float(_cfg["toast_s"])
 
 
-## Hit markers, kill feed and the ammo label from this step's events.
+## Hit markers, kill feed, toasts and the ability flashes from this step's events.
 func on_step(events: Array[SimEvent]) -> void:
 	var hm: Dictionary = _cfg["hit_marker"]
+	_bar.on_step(events)
 	for e in events:
 		match e.type:
-			&"shot_fired":
+			&"crew_skill_picked":
 				if int(e.data["tank"]) == _own_id:
-					_ammo = String(e.data["ammo"])
+					var skill: Dictionary = _match.state.crew_rules.skills.get(str(e.data["skill"]), {})
+					show_toast("%s%s: rank %d" % [str(skill.get("name", e.data["skill"])), " (auto)" if bool(e.data["timeout"]) else "",
+							int(e.data["rank"])])
+			&"shot_fired":
 				_shell_dirs[int(e.data["shell"])] = Vector2(float(e.data["dir"][0]), float(e.data["dir"][1]))
 				var shooter := int(e.data["tank"])
 				if _match.state.tanks[shooter].team != _match.state.tanks[_own_id].team and _sight.was_seen(shooter):
@@ -140,11 +169,17 @@ func _enemies_alive() -> int:
 	return n
 
 
+## The name shown for [param t]: its configuration's `name` (a tank file with `configurations`), else the tank's name.
 func _name_of(t: TankState) -> String:
-	return String(_db.tank(t.tank_id).get("name", t.tank_id))
+	var tank_data := _db.tank(t.tank_id)
+	var cfg := TankConfigs.get_config(tank_data, str(t.def.loadout["configuration"]))
+	return String(cfg.get("name", tank_data.get("name", t.tank_id)))
 
 
 func _process(delta: float) -> void:
+	_bar.visible = active and _match != null
+	_crew_panel.visible = active and not menu_open and _match != null
+	_blind.visible = active and _match != null
 	_toast_left = maxf(_toast_left - delta, 0.0)
 	for m in _markers:
 		m["ttl"] = float(m["ttl"]) - delta
@@ -170,6 +205,7 @@ func _draw() -> void:
 	_draw_tank_markers()
 	_draw_enemy_bars(own)
 	_draw_hull_down_tags()
+	_draw_blinded_tags()
 	_draw_edge_arrows()
 	_draw_hit_directions()
 	_draw_hit_markers()
@@ -196,8 +232,14 @@ func _draw_hp_bar(own: TankState) -> void:
 	var frac := clampf(float(own.hp) / float(own.max_hp), 0.0, 1.0)
 	var col := ViewUtil.color(c["fill_low"] if frac <= float(c["low_frac"]) else c["fill"])
 	draw_rect(Rect2(x, y, w * frac, h), col)
-	_text(Vector2(x, y + h - 5), "HP %d / %d      %s" % [own.hp, own.max_hp, _ammo.to_upper()], int(_cfg["font_size"]),
+	_text(Vector2(x, y + h - 5), "HP %d / %d      %s" % [own.hp, own.max_hp, ammo_label(own).to_upper()], int(_cfg["font_size"]),
 		ViewUtil.color(c["text_color"]), HORIZONTAL_ALIGNMENT_CENTER, w)
+
+
+## The ammo kind the next shell of [param own] is: a prepared shot's ammo (HVAP -> `apcr`) or the gun's own `default_ammo` (B059: right
+## from the start, `heat` for the L/24; the sim has no ammo choice). Reads the sim only.
+func ammo_label(own: TankState) -> String:
+	return own.mods.prep_ammo if own.mods.prep_ammo != "" else own.def.gun.default_ammo
 
 
 # --- aim line and spread circle (ADR 0020) ---------------------------------------------------------------------
@@ -359,12 +401,32 @@ func enemy_bar_ids() -> Array[int]:
 	return out
 
 
-## True when the ground point under tank [param t] projects inside the viewport.
+## True when any part of tank [param t]'s hull is inside the viewport (B073): the corners of the hull box on the ground and at the
+## top of the turret, projected, give a screen box that touches the viewport. A tank half over the edge is on screen (drawn, no
+## edge arrow); only a tank wholly outside gets the arrow, so a hull slice and an arrow never show together.
 func _on_screen(t: TankState) -> bool:
 	if _cam == null:
 		return true
-	var s := _cam.screen_of(ViewUtil.v3(_tank_ground(t.id), 0.0))
-	return s != Vector2.INF and Rect2(Vector2.ZERO, _view_size()).has_point(s)
+	return hull_screen_rect(t).intersects(Rect2(Vector2.ZERO, _view_size()))
+
+
+## The screen box of the hull of [param t] at its drawn position (empty `Rect2()` when it is behind the camera).
+func hull_screen_rect(t: TankState) -> Rect2:
+	var g := _tank_ground(t.id)
+	var shift := g - t.pos
+	var top := t.def.hull_height_m + t.def.turret_height_m
+	var lo := Vector2.INF
+	var hi := -Vector2.INF
+	var any := false
+	for c in t.hull_obb().corners():
+		for y: float in [0.0, top]:
+			var s := _cam.screen_of(ViewUtil.v3(c + shift, y))
+			if s == Vector2.INF:
+				continue
+			any = true
+			lo = lo.min(s)
+			hi = hi.max(s)
+	return Rect2(lo, hi - lo) if any else Rect2()
 
 
 func _draw_enemy_bars(own: TankState) -> void:
@@ -432,6 +494,37 @@ func _draw_hull_down_tags() -> void:
 	for h in hull_down_tags():
 		_text(h["screen"], String(tag["text"]), int(tag["font_size"]), ViewUtil.color(tag["color"]),
 			HORIZONTAL_ALIGNMENT_CENTER, 200.0, -1, Color(0, 0, 0, -1), -100.0)
+
+
+# --- blinded enemies ----------------------------------------------------------------------------------------------
+
+## "BLINDED" tags `[{id, screen, left_s}]` over the drawn enemies that are blinded (the player blinded them); `screen` = the tag anchor
+## (centred baseline) `blinded_tag.offset_px` above the tank's HP-bar line. Only enemies that are drawn (seen, on screen).
+func blinded_tags() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _match == null or _cam == null or _sight == null or not _cfg.has("blinded_tag"):
+		return out
+	var tag: Dictionary = _cfg["blinded_tag"]
+	var bar: Dictionary = _cfg["enemy_bar"]
+	for id in enemy_bar_ids():
+		var t := _match.state.tanks[id]
+		var info := AbilityInfo.blind_info(_match.state, t)
+		if not info["on"]:
+			continue
+		var s := _cam.screen_of(_tank_top(t, float(bar["above_m"])))
+		if s != Vector2.INF:
+			out.append({"id": id, "screen": s + Vector2(0.0, -float(tag["offset_px"])), "left_s": info["left_s"]})
+	return out
+
+
+func _draw_blinded_tags() -> void:
+	var tag: Dictionary = _cfg["blinded_tag"]
+	for b in blinded_tags():
+		var text := str(tag["text"])
+		if bool(tag["show_time"]):
+			text += " %.1f" % float(b["left_s"])
+		_text(b["screen"], text, int(tag["font_size"]), ViewUtil.color(tag["color"]), HORIZONTAL_ALIGNMENT_CENTER, 200.0, -1,
+			Color(0, 0, 0, -1), -100.0)
 
 
 # --- fair view: markers, edge arrows, hit directions ----------------------------------------------------------
@@ -504,7 +597,7 @@ func edge_arrows() -> Array[Dictionary]:
 		if not t.alive:
 			continue
 		var s := _cam.screen_of(ViewUtil.v3(_tank_ground(id), 0.0))
-		if s == Vector2.INF or Rect2(Vector2.ZERO, vp).has_point(s):
+		if s == Vector2.INF or _on_screen(t):
 			continue
 		var v := s - centre
 		var k := minf(half.x / maxf(absf(v.x), 1.0e-6), half.y / maxf(absf(v.y), 1.0e-6))
@@ -662,9 +755,4 @@ func end_banner_text() -> String:
 func _text(pos: Vector2, text: String, font_size: int, color: Color,
 		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0, outline: int = -1,
 		outline_color: Color = Color(0, 0, 0, -1), dx: float = 0.0) -> void:
-	var o := int(_cfg["text_outline_px"]) if outline < 0 else outline
-	var oc := ViewUtil.color(_cfg["text_outline_color"]) if outline_color.a < 0.0 else outline_color
-	oc.a *= minf(color.a * 1.5, 1.0)
-	var p := pos + Vector2(dx, 0.0)
-	draw_string_outline(_font, p, text, align, width, font_size, o, oc)
-	draw_string(_font, p, text, align, width, font_size, color)
+	HudText.draw(self, _font, _cfg, pos, text, font_size, color, align, width, outline, outline_color, dx)

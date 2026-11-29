@@ -1,3 +1,4 @@
+class_name Duel
 extends Node3D
 ## The Phase 1 duel scene: start panel -> a [Match] on `duel_arena` with the player's tank (seat 0) and a target (seat 1).
 ##
@@ -12,9 +13,17 @@ extends Node3D
 ##
 ## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
 ## [--opponent=still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes]
-## [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]`. `--loadout-*` with a `configuration` or
+## [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
+## [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
+## **The sandbox (roadmap 2.5):** one [SandboxSettings] ([member settings]) per session holds both seats' tank, loadout and crew and the
+## switches (abilities, bot abilities, XP, pen spread). It starts from `duel.json` / `sandbox.json` ([method SandboxSettings.defaults]), the
+## command line below edits it, the start panel and the pause menu edit it through the [SandboxPanel], and every match start turns it into
+## the [MatchSetup] ([method SandboxSettings.apply_to_setup]; pen spread: [method SandboxSettings.apply_to_match]). `--crew-level` sets
+## both seats. `--use-ability=Q@60` sends the player's Q at tick 60 (`b:` =
+## the opponent's seat; a debug aid for screenshots and playtests, repeatable). `--loadout-*` with a `configuration` or
 ## `gun` replaces the tank's `data/view/duel.json` `default_loadouts` entry (configuration long_75 with the L/48 for the
-## pz4g), so `gun=kwk37_l24` alone gives the stock configuration with it; a kit / engine-only arg is merged over the entry; the match composes the tank from it ([TankDef.compose]),
+## pz4g), so `gun=kwk37_l24` alone gives the stock configuration with it; a kit / engine-only arg is merged over the entry
+## ([method SandboxSettings.set_loadout_arg]); the match composes the tank from it ([TankDef.compose]),
 ## so reticle, aim line, outline and range all use the equipped gun (muzzle = the composed barrel length).
 ## `--player-at=x,z[,heading_deg]` / `--target-at=...` put a tank somewhere else after the start (playtests and screenshots,
 ## e.g. a target behind a low wall; the turret follows the heading; not a rule, a placement like `--ff`). `--demo` drives toward the target (until `demo_gap_m`),
@@ -30,18 +39,18 @@ var _tick_dt: float = 1.0 / 30.0
 var _tick_hz: float = 30.0
 var _accumulator: float = 0.0
 
-var _player_tank: String = ""
-var _target_tank: String = ""
+## The sandbox choices of the session (tanks, loadouts, crews, switches); the panels edit it in place.
+var settings: SandboxSettings = null
 var _start_name: String = ""
 var _opponent: String = "normal"
-var _loadout_player_arg: Dictionary = {}   # --loadout-player=gun=ID,kit=ID,engine=ID (merged over default_loadouts)
-var _loadout_target_arg: Dictionary = {}
 var _place_arg: Dictionary = {}   # tank id -> Vector3(x, z, heading_deg) from --player-at / --target-at
 var _seed_arg: int = -1
 var _reverse_override: int = -1
 var _demo: bool = false
 var _fast_forward: int = 0
 var _open_pause: bool = false
+var _scripted_abilities: Array[Dictionary] = []   # --use-ability: {seat, slot, tick}
+var _cli_problems: PackedStringArray = PackedStringArray()   # bad command-line values, shown by _ready
 
 var _match: Match = null
 var _player_id: int = 0
@@ -53,6 +62,8 @@ var _fx: FxView = null
 var _audio: DuelAudio = null
 var _outline: ArmourOutline = null
 var _sight: SightView = null
+var _smoke: SmokeView = null
+var _shimmer_on: bool = false   # the ambush shimmer of the own tank, as last set
 var _ring: SightRing = null
 var _hitboxes: HitboxOverlay = null   # F4: the sim's hit boxes over the drawn tanks (B067)
 var _hitboxes_on: bool = false        # kept across matches
@@ -84,7 +95,7 @@ func _ready() -> void:
 	if not errors.is_empty():
 		_show_error("Data problems:\n" + "\n".join(errors))
 		return
-	for n in ["duel", "camera", "controls", "world", "hud", "effects", "audio", "models"]:
+	for n in ["duel", "camera", "controls", "world", "hud", "effects", "audio", "models", "sandbox"]:
 		if not _db.has_view(n):
 			_show_error("data/view/%s.json is missing" % n)
 			return
@@ -96,24 +107,29 @@ func _ready() -> void:
 	add_child(_cam)
 	_cam.setup(_cfg["camera"], _cfg["effects"]["shake"])
 	add_child(_ui)
-	_hud.setup(_db, _cfg["hud"], _cfg["world"]["tank"])
+	_hud.setup(_db, _cfg["hud"], _cfg["world"]["tank"], _cfg["controls"]["abilities"]["keys"])
+	_hud.crew_card_clicked.connect(func(i: int) -> void: _player.queue_pick(i))
 	_ui.add_child(_hud)
+	settings = SandboxSettings.defaults(_db)   # duel.json tanks and loadouts, sandbox.json switches and crew level
 	_player.scheme_b_tune = _cfg["controls"]["scheme_b"]
 	var duel_cfg: Dictionary = _cfg["duel"]
-	_player_tank = duel_cfg["default_player_tank"]
-	_target_tank = duel_cfg["default_target_tank"]
 	_start_name = duel_cfg["default_start"]
 	_opponent = String(duel_cfg["default_opponent"])
 	var autostart := _parse_args()
+	if not _cli_problems.is_empty():
+		_show_error("Command line problems: " + ", ".join(_cli_problems))
+		return
 	_sim_rules = SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"))   # once: the start panel's map and every later use
 	var map_def := MapDef.from_dict(duel_cfg["default_map"], _db.map(duel_cfg["default_map"]), _sim_rules)
-	_start_panel.setup(_db, map_def.start_names(), _player_tank, _target_tank, _start_name, _opponent, _cfg["hud"]["menu"])
+	_start_panel.setup(_db, map_def.start_names(), settings.player.tank_id, settings.bot.tank_id, _start_name, _opponent,
+		_cfg["hud"]["menu"], settings, _cfg["controls"]["abilities"])
 	_start_panel.start_requested.connect(_on_start_requested)
 	_ui.add_child(_start_panel)
-	_pause_menu.setup(_cfg["hud"]["menu"])
+	_pause_menu.setup(_cfg["hud"]["menu"], _db, settings)
 	_pause_menu.visible = false
 	_pause_menu.resume_requested.connect(_resume)
 	_pause_menu.restart_requested.connect(_restart)
+	_pause_menu.apply_requested.connect(_restart)   # the panel already edited `settings`; a restart builds the new match from it
 	_pause_menu.scheme_changed.connect(func(i: int) -> void: _set_scheme(i as PlayerController.Scheme))
 	_pause_menu.camera_changed.connect(func(i: int) -> void: _set_camera_mode(i as CameraRig.Mode))
 	_pause_menu.reverse_inverted_changed.connect(_on_reverse_changed)
@@ -141,6 +157,8 @@ func _apply_light() -> void:
 ## Reads `OS.get_cmdline_user_args()`; returns true for `--autostart`.
 func _parse_args() -> bool:
 	var autostart := false
+	var loadout_player_arg: Dictionary = {}   # --loadout-*: applied after the loop, once the tanks are known
+	var loadout_target_arg: Dictionary = {}
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--autostart":
 			autostart = true
@@ -153,21 +171,36 @@ func _parse_args() -> bool:
 		elif arg.begins_with("--opponent="):
 			_opponent = arg.substr(11)
 		elif arg.begins_with("--loadout-player="):
-			_loadout_player_arg = _parse_loadout(arg.substr(17))
+			loadout_player_arg = _parse_loadout(arg.substr(17))
 		elif arg.begins_with("--loadout-target="):
-			_loadout_target_arg = _parse_loadout(arg.substr(17))
+			loadout_target_arg = _parse_loadout(arg.substr(17))
 		elif arg.begins_with("--player-at="):
 			_place_arg[0] = _parse_place(arg.substr(12))
 		elif arg.begins_with("--target-at="):
 			_place_arg[1] = _parse_place(arg.substr(12))
 		elif arg == "--pause":
 			_open_pause = true
+		elif arg.begins_with("--abilities="):
+			settings.abilities_enabled = parse_on_off(arg.substr(12), settings.abilities_enabled)
+		elif arg.begins_with("--bot-abilities="):
+			settings.bot_abilities = parse_on_off(arg.substr(16), settings.bot_abilities)
+		elif arg.begins_with("--crew-xp="):
+			settings.crew_xp = parse_on_off(arg.substr(10), settings.crew_xp)
+		elif arg.begins_with("--pen-spread="):
+			settings.pen_spread = parse_on_off(arg.substr(13), settings.pen_spread)
+		elif arg.begins_with("--crew-level="):
+			SandboxSettings.set_level(_db, settings.player, int(arg.substr(13)))
+			SandboxSettings.set_level(_db, settings.bot, int(arg.substr(13)))
+		elif arg.begins_with("--use-ability="):
+			var s := _parse_use_ability(arg.substr(14))
+			if not s.is_empty():
+				_scripted_abilities.append(s)
 		elif arg.begins_with("--ff="):
 			_fast_forward = int(arg.substr(5))
 		elif arg.begins_with("--player="):
-			_player_tank = arg.substr(9)
+			_set_cli_tank(settings.player, arg.substr(9))
 		elif arg.begins_with("--target="):
-			_target_tank = arg.substr(9)
+			_set_cli_tank(settings.bot, arg.substr(9))
 		elif arg.begins_with("--start="):
 			_start_name = arg.substr(8)
 		elif arg.begins_with("--seed="):
@@ -178,7 +211,42 @@ func _parse_args() -> bool:
 			_cam.zoom = clampf(float(arg.substr(7)), 0.0, 1.0)
 		elif arg.begins_with("--camera="):
 			_cam.mode = CameraRig.Mode.THIRD_PERSON if arg.substr(9).begins_with("t") else CameraRig.Mode.FOLLOW
+	for pair: Array in [[settings.player, loadout_player_arg, "--loadout-player"], [settings.bot, loadout_target_arg, "--loadout-target"]]:
+		var arg_loadout: Dictionary = pair[1]
+		if not arg_loadout.is_empty():
+			for problem in SandboxSettings.set_loadout_arg(_db, pair[0], arg_loadout):
+				_cli_problems.append("%s: %s" % [pair[2], problem])
 	return autostart
+
+
+## `--player` / `--target`: picks the tank of [param seat] (an unknown id is a command-line problem, shown at start).
+func _set_cli_tank(seat: SandboxSettings.Seat, tank_id: String) -> void:
+	if _db.has_tank(tank_id):
+		SandboxSettings.set_tank(_db, seat, tank_id)
+	else:
+		_cli_problems.append("unknown tank '%s'" % tank_id)
+
+
+## "on" / "off" (also true / false, 1 / 0, yes / no) -> bool; anything else gives [param fallback].
+static func parse_on_off(text: String, fallback: bool) -> bool:
+	match text.to_lower():
+		"on", "true", "1", "yes":
+			return true
+		"off", "false", "0", "no":
+			return false
+	return fallback
+
+
+## `--use-ability` value "Q@60" / "b:E@30" -> {seat, slot, tick} (seat 1 with the `b:` prefix); `{}` when malformed.
+static func _parse_use_ability(text: String) -> Dictionary:
+	var seat := 0
+	if text.begins_with("b:"):
+		seat = 1
+		text = text.substr(2)
+	var p := text.split("@", false)
+	if p.size() != 2 or (p[0] != "Q" and p[0] != "E") or not p[1].is_valid_int():
+		return {}
+	return {"seat": seat, "slot": p[0], "tick": int(p[1])}
 
 
 ## "configuration=short_75,gun=kwk37_l24,kit=x" -> {configuration: ..., gun: ..., kit: "x"} (an unknown id fails the match setup with a message).
@@ -189,15 +257,6 @@ static func _parse_loadout(text: String) -> Dictionary:
 		if kv.size() == 2:
 			out[kv[0].strip_edges()] = kv[1].strip_edges()
 	return out
-
-
-## The loadout of a seat from its `default_loadouts` entry [param base] and the command-line [param arg]: an arg that
-## names a `configuration` or `gun` replaces the entry (a gun of another configuration would not fit it), otherwise the
-## arg's keys (kit, engine) are merged over it.
-static func _loadout_for(base: Dictionary, arg: Dictionary) -> Dictionary:
-	if arg.has("configuration") or arg.has("gun"):
-		return arg.duplicate()
-	return base.merged(arg, true)
 
 
 ## "x,z" or "x,z,heading_deg" -> Vector3(x, z, heading_deg); the heading defaults to NAN (keep the start's).
@@ -211,37 +270,43 @@ static func _parse_place(text: String) -> Vector3:
 # --- match lifecycle -------------------------------------------------------------------------------------------
 
 func _on_start_requested(player_tank: String, target_tank: String, start: String, opponent: String) -> void:
-	_player_tank = player_tank
-	_target_tank = target_tank
+	if player_tank != settings.player.tank_id:   # the panel normally edits `settings` itself; this keeps the signal usable on its own
+		SandboxSettings.set_tank(_db, settings.player, player_tank)
+	if target_tank != settings.bot.tank_id:
+		SandboxSettings.set_tank(_db, settings.bot, target_tank)
 	_start_name = start
 	_opponent = opponent
 	_start_match()
 
 
-func _start_match() -> void:
-	_teardown_match()
+## The [MatchSetup] of the next match: the duel's map and start, the reverse-steering override and the sandbox [member settings]
+## (seats with loadouts and crews, abilities, crew XP). The one place the match setup is built.
+func _make_setup() -> MatchSetup:
 	var duel_cfg: Dictionary = _cfg["duel"]
 	var setup := MatchSetup.new()
 	setup.map_id = duel_cfg["default_map"]
 	setup.start = _start_name
-	var loadouts: Dictionary = duel_cfg.get("default_loadouts", {})
-	var own_loadout := _loadout_for(loadouts.get(_player_tank, {}), _loadout_player_arg)
-	var target_loadout := _loadout_for(loadouts.get(_target_tank, {}), _loadout_target_arg)
-	setup.add_seat(int(duel_cfg["player_team"]), _player_tank, own_loadout)
-	setup.add_seat(int(duel_cfg["target_team"]), _target_tank, target_loadout)
 	setup.reverse_steer_inverted_override = _reverse_override
+	settings.apply_to_setup(setup, int(duel_cfg["player_team"]), int(duel_cfg["target_team"]))
+	return setup
+
+
+func _start_match() -> void:
+	_teardown_match()
+	var setup := _make_setup()
 	var seed_value := _seed_arg if _seed_arg >= 0 else int(Time.get_ticks_usec() & 0x7fffffff)
 	_match = Match.new(_db, setup, seed_value)
 	if not _match.errors.is_empty():
 		_show_error("Match setup failed: " + ", ".join(_match.errors))
 		_match = null
 		return
+	settings.apply_to_match(_match)   # the pen spread switch
 	_apply_placement()
-	print("duel: match seed %d (%s vs %s, start %s)" % [seed_value, _player_tank, _target_tank, _match.state.start_name])
+	print("duel: match seed %d (%s vs %s, start %s)" % [seed_value, settings.player.tank_id, settings.bot.tank_id, _match.state.start_name])
 	_player_id = 0
 	_start_panel.visible = false
 	_pause_menu.visible = false
-	_sight = SightView.new(_match.state.tanks[_player_id].team)
+	_sight = SightView.new(_match.state.tanks[_player_id].team, _player_id)   # the personal view: a blinded player's mask shows
 	_sight.refresh(_match.state)
 	_build_world()
 	_make_controllers()
@@ -252,6 +317,7 @@ func _start_match() -> void:
 	_cursor_ground = Vector2.INF
 	_precise_held = false
 	_player.release_fire()
+	_player.clear_queued()
 	_player.enabled = true   # every match start: a pause (Restart, reverse toggle) or the start panel left it off
 	_phase = Phase.PLAYING
 	_apply_mouse_mode()
@@ -287,7 +353,7 @@ func _apply_placement() -> void:
 func _make_controllers() -> void:
 	controllers.clear()
 	controllers[0] = _player
-	controllers[1] = Opponent.make_controller(_opponent, _db, _match, 1)
+	controllers[1] = Opponent.make_controller(_opponent, _db, _match, 1, settings.bot_abilities)
 	_hud.bot = controllers[1] as BotController
 
 
@@ -313,6 +379,10 @@ func _build_world() -> void:
 	_fx.muzzle_provider = func(id: int) -> Vector3: return _views[id].muzzle_world()
 	_outline_mat = null
 	_outline_on = false
+	_smoke = SmokeView.new()
+	_world_root.add_child(_smoke)
+	_smoke.setup(_match, _cfg["effects"]["smoke_cloud"])
+	_shimmer_on = false
 	_audio = DuelAudio.new()
 	_world_root.add_child(_audio)
 	_audio.setup(_match, _db, _cfg["audio"], _player_id, view_seed)
@@ -338,6 +408,7 @@ func _teardown_match() -> void:
 		_world_root.queue_free()
 		_world_root = null
 	_fx = null
+	_smoke = null
 	_audio = null
 	_outline = null
 	_ring = null
@@ -354,7 +425,7 @@ func _restart() -> void:
 
 func _back_to_start() -> void:
 	_teardown_match()
-	_hud.active = false
+	_hud.unbind()
 	_hud.bot = null
 	_pause_menu.visible = false
 	_player.enabled = false
@@ -363,6 +434,7 @@ func _back_to_start() -> void:
 
 func _show_start_panel() -> void:
 	_phase = Phase.START
+	_start_panel.refresh()
 	_start_panel.visible = true
 	_apply_mouse_mode()
 
@@ -449,6 +521,10 @@ func _refresh_indicator() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _phase == Phase.START or _match == null:
 		return
+	if _phase == Phase.PLAYING and event is InputEventKey:
+		if _handle_ability_key(event):
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed(&"pause"):
 		if _phase == Phase.PLAYING:
 			_pause()
@@ -482,6 +558,22 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and _cam.mode == CameraRig.Mode.THIRD_PERSON:
 		var motion := event as InputEventMouseMotion
 		_tp_yaw = SimMath.wrap_angle(_tp_yaw + deg_to_rad(motion.relative.x * float(_cfg["camera"]["third_person"]["mouse_deg_per_px"])))
+
+
+## Q / E (`controls.json` `abilities.keys`) queue the ability; 1-3 (`pick_keys`) pick a card while a level-up offer is open.
+## True when the key was used.
+func _handle_ability_key(event: InputEvent) -> bool:
+	var keys: Dictionary = _cfg["controls"]["abilities"]
+	var slot := PlayerController.ability_slot_for(event, keys["keys"])
+	if slot != "":
+		_player.press_ability(slot)
+		return true
+	if not _match.state.tanks[_player_id].crew.offers.is_empty():
+		var i := PlayerController.pick_index_for(event, keys["pick_keys"])
+		if i >= 0:
+			_player.queue_pick(i)
+			return true
+	return false
 
 
 # --- frame ------------------------------------------------------------------------------------------------------
@@ -523,6 +615,7 @@ func _step_once() -> void:
 			c.steer = 0.0
 		if c != null:
 			commands[id] = c
+	_apply_scripted_abilities(commands)
 	var events := _match.step(commands)
 	for e in events:
 		if e.type == &"shot_fired":
@@ -531,15 +624,37 @@ func _step_once() -> void:
 			_views[int(e.data["tank"])].expired = true   # the wreck obstacle is gone, so is its model
 			_views[int(e.data["tank"])].visible = false
 	_sight.refresh(_match.state)   # once per tick: the views read it until the next one
+	_smoke.on_step(events)
 	_fx.on_step(events)
 	_audio.on_step(events)
 	_hud.on_step(events)
+
+
+## `--use-ability`: adds the scripted ability of this tick to the seat's command (a seat without a command, the still target, gets a
+## neutral one that keeps its aim).
+func _apply_scripted_abilities(commands: Dictionary) -> void:
+	for s in _scripted_abilities:
+		if int(s["tick"]) != _match.state.tick or int(s["seat"]) >= _match.state.tanks.size():
+			continue
+		var seat := int(s["seat"])
+		var t := _match.state.tanks[seat]
+		var c: TankCommand = commands.get(seat)
+		if c == null:
+			c = TankCommand.make(0.0, 0.0, t.aim_point if t.has_aim else t.pos + SimMath.dir(t.turret_yaw) * 50.0)
+			commands[seat] = c
+		c.ability = str(s["slot"])
+		c.ability_target = c.aim_point
 
 
 func _render(alpha: float, delta: float) -> void:
 	var own := _match.state.tanks[_player_id]
 	for t in _match.state.tanks:
 		_views[t.id].update(t, alpha, delta)
+	var shimmer := AbilityInfo.shimmer_wanted(own)   # ambush (active) shimmers the own tank
+	if shimmer != _shimmer_on:
+		_shimmer_on = shimmer
+		_views[_player_id].set_shimmer(shimmer)
+	_smoke.update(alpha)
 	var own_pos := _views[_player_id].render_pos(own, alpha)
 	var vp_size := get_viewport().get_visible_rect().size
 	var mouse := cursor_override if cursor_override != Vector2.INF else get_viewport().get_mouse_position()

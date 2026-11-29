@@ -1,7 +1,9 @@
 class_name PauseMenu
 extends PanelContainer
 ## Esc menu of the duel: Resume, Restart, control scheme, camera, reverse steering, opponent (still target or a bot
-## level; changing it restarts the duel), back to the start panel, quit. Emits signals; the duel applies them.
+## level; changing it restarts the duel), back to the start panel, quit. With sandbox settings ([method setup]) the tank
+## sandbox ([SandboxPanel]) sits to the right and "Apply" restarts the duel with the chosen loadouts, crews and switches.
+## Emits signals; the duel applies them.
 
 signal resume_requested
 signal restart_requested
@@ -9,6 +11,8 @@ signal scheme_changed(index: int)
 signal camera_changed(index: int)
 signal reverse_inverted_changed(on: bool)
 signal opponent_changed(opponent: String)
+## "Apply": restart the duel with the (already updated) sandbox settings.
+signal apply_requested
 signal back_requested
 signal quit_requested
 
@@ -17,10 +21,12 @@ var _camera: OptionButton = OptionButton.new()
 var _reverse: CheckButton = CheckButton.new()
 var _opponent: OptionButton = OptionButton.new()
 var _seed_label: Label = Label.new()
+var _sandbox: SandboxPanel = null
 
 
-## [param menu_cfg] = `hud.json` `menu` (theme).
-func setup(menu_cfg: Dictionary) -> void:
+## [param menu_cfg] = `hud.json` `menu` (theme). With [param db] and [param settings] the sandbox section is added (the
+## settings are edited in place; [signal apply_requested] tells the duel to use them).
+func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = null) -> void:
 	theme = UiTheme.build(menu_cfg)
 	add_theme_stylebox_override("panel", UiTheme.box(menu_cfg, ViewUtil.color(menu_cfg["panel_bg"])))
 	set_anchors_preset(Control.PRESET_CENTER)
@@ -33,7 +39,19 @@ func setup(menu_cfg: Dictionary) -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 22)
 	add_child(margin)
-	margin.add_child(box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 22)
+	margin.add_child(row)
+	row.add_child(box)
+	if db != null and settings != null:
+		var side_box := VBoxContainer.new()
+		side_box.add_theme_constant_override("separation", 8)
+		_sandbox = SandboxPanel.new()
+		_sandbox.setup(db, settings, float(menu_cfg["column_w_px"]), int(menu_cfg["font_px"]), menu_cfg)
+		side_box.add_child(_sandbox)
+		side_box.add_child(_button("Apply loadouts and restart the duel", func() -> void: apply_requested.emit()))
+		row.add_child(VSeparator.new())
+		row.add_child(side_box)
 	var title := Label.new()
 	title.text = "PAUSED"
 	title.add_theme_font_size_override("font_size", 28)
@@ -72,6 +90,8 @@ func sync(scheme_index: int, camera_index: int, reverse_inverted: bool, match_se
 	_scheme.select(scheme_index)
 	_camera.select(camera_index)
 	_reverse.set_pressed_no_signal(reverse_inverted)
+	if _sandbox != null:
+		_sandbox.refresh()
 
 
 func _button(text: String, on_press: Callable) -> Button:

@@ -14,11 +14,11 @@ static func index_of(id: String) -> int:
 
 
 ## The [SeatController] for [param id] on [param seat_id] of [param match]: an [IdleController] for `still`, else a
-## [BotController] at that level. An unknown id gives the idle target.
-static func make_controller(id: String, db: DataDB, match: Match, seat_id: int) -> SeatController:
+## [BotController] at that level ([param use_abilities]: it uses its abilities). An unknown id gives the idle target.
+static func make_controller(id: String, db: DataDB, match: Match, seat_id: int, use_abilities: bool = false) -> SeatController:
 	if id == STILL or not IDS.has(id):
 		return IdleController.new()
-	return BotController.new(db, match, seat_id, id)
+	return BotController.new(db, match, seat_id, id, use_abilities)
 
 
 ## Fills [param o] with the choices and selects [param selected_id].

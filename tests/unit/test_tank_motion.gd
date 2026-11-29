@@ -86,9 +86,9 @@ func _view(tank_id: String) -> Array:
 	return [v, t]
 
 
-func test_models_json_maps_only_pz4g_and_the_scene_exists() -> void:
+func test_models_json_maps_only_the_listed_tanks_and_the_scenes_exist() -> void:
 	var models: Dictionary = _db.view("models")["models"]
-	assert_eq(models.keys(), ["pz4g"], "explicit mapping: only the approved model")
+	assert_eq(models.keys(), ["pz4g", "m4_75"], "explicit mapping: only the built models (pz4h.glb was rejected)")
 	for id: String in models:
 		assert_true(_db.tank_ids("germany").has(id) or _db.tank_ids("allies").has(id), "%s is a tank" % id)
 		assert_true(ResourceLoader.exists(String(models[id]["scene"])), "%s scene exists" % id)
@@ -97,7 +97,7 @@ func test_models_json_maps_only_pz4g_and_the_scene_exists() -> void:
 	assert_false(bool(_db.view("models")["outline"]["enabled"]), "outline off by default")
 
 
-func test_pz4g_view_builds_the_model_and_others_stay_greybox() -> void:
+func test_listed_tanks_build_the_model_and_others_stay_greybox() -> void:
 	var r := _view("pz4g")
 	var v: TankView = r[0]
 	assert_true(v.has_model())
@@ -109,7 +109,10 @@ func test_pz4g_view_builds_the_model_and_others_stay_greybox() -> void:
 	assert_almost_eq(v.muzzle_world().y, def.muzzle_height_m, 0.02, "model muzzle at the data muzzle height")
 	assert_almost_eq(v.muzzle_world().z, -(def.barrel_length_m + def.pivot_offset_m), 0.15,
 		"model muzzle at the data barrel length from the pivot")
-	for id in ["pz4h", "m4_75"]:
+	var m4 := _view("m4_75")
+	assert_true((m4[0] as TankView).has_model(), "the Sherman is listed")
+	assert_almost_eq((m4[0] as TankView).muzzle_world().z, -2.8, 0.02, "M3: 2.80 m from the pivot")
+	for id in ["pz4h"]:
 		var g := _view(id)
 		assert_false((g[0] as TankView).has_model(), "%s keeps the greybox" % id)
 		assert_eq((g[0] as TankView).muzzle_world(), Vector3.INF)
@@ -235,9 +238,9 @@ func test_duel_with_the_model_fires_recoils_and_leaves_a_trail() -> void:
 	duel._demo = true
 	duel._on_start_requested("pz4g", "m4_75", "headon", "still")
 	assert_true(duel._views[0].has_model(), "the default German tank draws its model")
-	assert_false(duel._views[1].has_model())
+	assert_true(duel._views[1].has_model(), "so does the Sherman (m4_75 is listed)")
 	assert_ne(duel._fx.muzzle_provider.call(0), Vector3.INF)
-	assert_eq(duel._fx.muzzle_provider.call(1), Vector3.INF, "greybox: the sim's muzzle point")
+	assert_ne(duel._fx.muzzle_provider.call(1), Vector3.INF)
 	var shot := false
 	var trail := false
 	for i in 400:

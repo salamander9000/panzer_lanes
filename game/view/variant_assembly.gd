@@ -1,0 +1,201 @@
+class_name VariantAssembly
+extends RefCounted
+## Builds the model of a loadout from the base glb and its `<id>_variants.glb` parts (ADR 0025, art_style "Upgrade
+## variants"). The view only draws: which parts a loadout needs comes from the [TankDef] (`loadout.gun`, `model_hull`,
+## `model_turret`, `model_parts`), the parts and their extras (`slot`, `variant`, `attach`, `for`, `turret`, `base`) from
+## the variants glb. Same recipe as `assets/source/tanks/check_variants.gd`:
+## - `Hull.mesh` <- `Hull_<model_hull>`, `Turret.mesh` + transform <- `Turret_<model_turret>`;
+## - `Gun` mesh + transform <- `Gun_<gun id>`, `Muzzle` transform <- its `Muzzle_<gun id>`;
+## - every `model_parts` entry: the `Kit_*` node with `variant` = the part and `for` = the hull (attach `Hull`) or turret
+##   (attach `Turret`) variant in use, added as a mesh under its attach node.
+## A loadout whose gun has no model (a Pz IV with the 105): the closest barrel of the tank's guns is drawn and the
+## `Muzzle` node is put on the **sim's** muzzle point, so flash and tracers still start where the shell does.
+
+## variants scene path -> {part name -> {extras, mesh, transform, muzzle?}}; the scene is read once.
+static var _parts_cache: Dictionary = {}
+## Notes already logged (one `push_warning` per distinct note).
+static var _warned: Dictionary = {}
+
+
+## `res://.../<id>_variants.glb` of the base model scene [param scene_path] (`res://.../<id>.glb`).
+static func variants_path(scene_path: String) -> String:
+	return scene_path.get_basename() + "_variants." + scene_path.get_extension()
+
+
+## The parts of the variants scene at [param path] (top-level mesh nodes): `name` -> `{extras: Dictionary, mesh: Mesh,
+## transform: Transform3D, muzzle: Transform3D}` (`muzzle` only for guns, the `Muzzle_*` child in the gun's frame).
+## Cached; `{}` when the scene is missing (the tank then only draws its base model).
+static func load_parts(path: String) -> Dictionary:
+	if _parts_cache.has(path):
+		return _parts_cache[path]
+	var parts: Dictionary = {}
+	var ps: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
+	if ps != null:
+		var scene: Node = ps.instantiate()
+		for c in scene.get_children():
+			var mi := c as MeshInstance3D
+			if mi == null:
+				continue
+			var extras: Variant = mi.get_meta("extras", {}) if mi.has_meta("extras") else {}
+			var part: Dictionary = {
+				"extras": extras if extras is Dictionary else {},
+				"mesh": mi.mesh,
+				"transform": mi.transform,
+			}
+			var variant := str((part["extras"] as Dictionary).get("variant", ""))
+			var mz := mi.get_node_or_null("Muzzle_" + variant) as Node3D
+			if mz != null:
+				part["muzzle"] = mz.transform
+			parts[String(mi.name)] = part
+		scene.free()
+	_parts_cache[path] = parts
+	return parts
+
+
+## What the def needs from the parts: `gun`, `hull`, `turret` (variant names, "" = the base one), `kit_parts`,
+## `barrel_length_m`, `muzzle_height_m` (the sim's muzzle, used when a gun has no model).
+static func spec_of(def: TankDef) -> Dictionary:
+	return {
+		"gun": str(def.loadout.get("gun", "")),
+		"hull": def.model_hull,
+		"turret": def.model_turret,
+		"kit_parts": Array(def.model_parts),
+		"barrel_length_m": def.barrel_length_m,
+		"muzzle_height_m": def.muzzle_height_m,
+	}
+
+
+## Swaps / attaches the parts for [param spec] ([method spec_of]) on [param root], an instance of the base glb (nodes
+## `Hull` > `Turret` > `Gun` > `Muzzle`). Returns `{hull, turret, gun_exact, turret_exact, kits, notes}`: the hull and
+## turret variants in use, whether the gun and the turret were found as asked, the kit nodes added, and what is missing
+## (each note is logged once with `push_warning`).
+static func assemble(root: Node3D, parts: Dictionary, spec: Dictionary) -> Dictionary:
+	var report: Dictionary = {"hull": "", "turret": "", "gun_exact": true, "turret_exact": true, "kits": [], "notes": []}
+	var hull := root.find_child("Hull", true, false) as MeshInstance3D
+	var tur := root.find_child("Turret", true, false) as MeshInstance3D
+	var gun := root.find_child("Gun", true, false) as MeshInstance3D
+	var mz := root.find_child("Muzzle", true, false) as Node3D
+	if hull == null or tur == null or gun == null or mz == null:
+		_note(report, "base model lacks Hull / Turret / Gun / Muzzle: nothing swapped")
+		return report
+	var hull_extras: Variant = hull.get_meta("extras", {})
+	var tank_id := str((hull_extras as Dictionary).get("tank_id", root.name)) if hull_extras is Dictionary else String(root.name)
+	# hull
+	var hvar := str(spec.get("hull", ""))
+	if hvar != "":
+		if parts.has("Hull_" + hvar):
+			hull.mesh = parts["Hull_" + hvar]["mesh"]
+		else:
+			_note(report, "%s: no Hull_%s model, the base hull is drawn" % [tank_id, hvar])
+			hvar = ""
+	if hvar == "":
+		hvar = _base_variant(parts, "Hull_")
+	report["hull"] = hvar
+	# turret
+	var tvar := str(spec.get("turret", ""))
+	if tvar != "":
+		if parts.has("Turret_" + tvar):
+			var tp: Dictionary = parts["Turret_" + tvar]
+			tur.mesh = tp["mesh"]
+			tur.transform = tp["transform"]
+		else:
+			_note(report, "%s: no Turret_%s model, the base turret is drawn" % [tank_id, tvar])
+			report["turret_exact"] = false
+			tvar = ""
+	if tvar == "":
+		tvar = _base_variant(parts, "Turret_")
+	report["turret"] = tvar
+	# gun and muzzle
+	var gun_id := str(spec.get("gun", ""))
+	if parts.has("Gun_" + gun_id):
+		var gp: Dictionary = parts["Gun_" + gun_id]
+		gun.mesh = gp["mesh"]
+		gun.transform = gp["transform"]
+		if gp.has("muzzle"):
+			mz.transform = gp["muzzle"]
+	else:
+		report["gun_exact"] = false
+		_note(report, "%s: no Gun_%s model, the closest barrel is drawn and the muzzle sits on the sim's point" % [tank_id, gun_id])
+		var sub := _closest_gun(parts, tvar, float(spec.get("barrel_length_m", 0.0)))
+		if sub != "":
+			var sp: Dictionary = parts[sub]
+			gun.mesh = sp["mesh"]
+			gun.transform = sp["transform"]
+		# the muzzle on the sim's point (turret frame: origin on the ring, forward -Z), in the gun's frame
+		var in_turret := Vector3(0.0, float(spec.get("muzzle_height_m", 0.0)) - tur.position.y,
+			-float(spec.get("barrel_length_m", 0.0)))
+		mz.transform = Transform3D(Basis.IDENTITY, gun.transform.affine_inverse() * in_turret)
+	# kits
+	for kit_part: Variant in spec.get("kit_parts", []):
+		var node_name := _find_kit(parts, str(kit_part), hvar, tvar)
+		if node_name == "":
+			_note(report, "%s: no Kit_ model for part '%s' on hull %s / turret %s" % [tank_id, str(kit_part), hvar, tvar])
+			continue
+		var kp: Dictionary = parts[node_name]
+		var attach := str((kp["extras"] as Dictionary).get("attach", "Hull"))
+		var parent: Node3D = tur if attach == "Turret" else hull
+		var mi := MeshInstance3D.new()
+		mi.name = node_name
+		mi.mesh = kp["mesh"]
+		mi.transform = kp["transform"]
+		parent.add_child(mi)
+		(report["kits"] as Array).append(mi)
+	return report
+
+
+# --- helpers --------------------------------------------------------------------------------------------------------
+
+## Variant name of the base part among the nodes starting with [param prefix] (extras `base`); "base" when there are
+## no variants of that slot.
+static func _base_variant(parts: Dictionary, prefix: String) -> String:
+	var names: Array = parts.keys()
+	names.sort()
+	for n: String in names:
+		if n.begins_with(prefix) and bool((parts[n]["extras"] as Dictionary).get("base", false)):
+			return str((parts[n]["extras"] as Dictionary).get("variant", "base"))
+	return "base"
+
+
+## Name of the `Kit_*` node of model part [param part] that fits the hull / turret variant in use, "" when none.
+static func _find_kit(parts: Dictionary, part: String, hvar: String, tvar: String) -> String:
+	var names: Array = parts.keys()
+	names.sort()
+	for n: String in names:
+		var ex: Dictionary = parts[n]["extras"]
+		if str(ex.get("slot", "")) != "kit" or str(ex.get("variant", "")) != part:
+			continue
+		var want := tvar if str(ex.get("attach", "Hull")) == "Turret" else hvar
+		if str(ex.get("for", "base")) == want:
+			return n
+	return ""
+
+
+## The gun node (of the turret variant [param tvar]) whose barrel is the longest not past [param barrel_m]; the shortest
+## when all are longer; "" when the turret has none. A barrel past the sim's muzzle would draw the gun longer than it fires.
+static func _closest_gun(parts: Dictionary, tvar: String, barrel_m: float) -> String:
+	var best := ""
+	var best_len := -1.0
+	var shortest := ""
+	var shortest_len := INF
+	var names: Array = parts.keys()
+	names.sort()
+	for n: String in names:
+		var p: Dictionary = parts[n]
+		var ex: Dictionary = p["extras"]
+		if str(ex.get("slot", "")) != "gun" or str(ex.get("turret", "base")) != tvar or not p.has("muzzle"):
+			continue
+		var length := -((p["transform"] as Transform3D) * (p["muzzle"] as Transform3D).origin).z
+		if length <= barrel_m + 0.001 and length > best_len:
+			best = n
+			best_len = length
+		if length < shortest_len:
+			shortest = n
+			shortest_len = length
+	return best if best != "" else shortest
+
+
+static func _note(report: Dictionary, msg: String) -> void:
+	(report["notes"] as Array).append(msg)
+	if not _warned.has(msg):
+		_warned[msg] = true
+		push_warning("VariantAssembly: " + msg)

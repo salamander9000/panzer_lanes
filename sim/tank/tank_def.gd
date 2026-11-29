@@ -57,6 +57,9 @@ var ability_e: String = ""
 ## Model variant names of the configuration (`model.hull` / `model.turret`); "" = the base part. View only.
 var model_hull: String = ""
 var model_turret: String = ""
+## Model parts of the fitted kit (`model_parts` of its data; empty = none or no kit). View only; the kit's `model.hull` /
+## `model.turret` replace [member model_hull] / [member model_turret] (a kit selects its hull variant, ADR 0025).
+var model_parts: PackedStringArray = PackedStringArray()
 ## The loadout this def was composed with (ids; `""` = none): `configuration` (the used one, the stock one when none was
 ## asked for; `stock` for a tank without `configurations`), `gun` (the fitted gun, the configuration's stock one when
 ## none was asked for), `kit`, `engine`.
@@ -149,7 +152,7 @@ static func check_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> P
 ##   `armour_add` (`front` / `side` / `rear` / `roof` mm) is added to the plates / roof; `mobility` multiplies the top
 ##   speeds (`speed_mult`, forward and reverse), `accel_mult`, both turn rates (`turn_mult`) and the turret traverse
 ##   (`traverse_mult`); `role`, `abilities.E` and `model` are carried as [member role], [member ability_e],
-##   [member model_hull], [member model_turret];
+##   [member model_hull], [member model_turret] (the kit's `model` and `model_parts` follow below);
 ## - gun: the loadout gun, else the configuration's stock gun; its `barrel_length_m` replaces the muzzle barrel length;
 ## - kit: `armour_add` (`front` / `side` mm; the validator refuses other faces, ADR 0023) is added to the tank's plates, `speed_mult` scales the top
 ##   speeds (forward and reverse), `accel_mult` the acceleration;
@@ -192,6 +195,15 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 		d.model_hull = str(mh) if mh is String else ""
 		d.model_turret = str(mt) if mt is String else ""
 	if kit_id != "":
+		var kit_model: Variant = kit.get("model")
+		if kit_model is Dictionary:
+			if (kit_model as Dictionary).get("hull") is String:
+				d.model_hull = str(kit_model["hull"])
+			if (kit_model as Dictionary).get("turret") is String:
+				d.model_turret = str(kit_model["turret"])
+		if kit.get("model_parts") is Array:
+			for part: Variant in kit["model_parts"]:
+				d.model_parts.append(str(part))
 		var add: Dictionary = kit["armour_add"]
 		for face: String in add:
 			if face == "roof":

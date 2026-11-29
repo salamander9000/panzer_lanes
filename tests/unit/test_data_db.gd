@@ -1339,7 +1339,7 @@ func _view_mut(name: String, mutate: Callable) -> PackedStringArray:
 
 func test_real_view_files_load_clean_against_the_fixture() -> void:
 	# models.json names pz4g, which the fixture does not have: every other real file is valid as it is
-	for n in ["audio", "camera", "controls", "effects", "hud", "world"]:
+	for n in ["audio", "camera", "controls", "effects", "hud", "sandbox", "world"]:
 		assert_eq(_load_with_view(n, _real_view(n)), PackedStringArray(), "view/%s.json" % n)
 	assert_eq(_load_with_view("duel", _fixture_duel()), PackedStringArray())
 
@@ -1378,6 +1378,39 @@ func test_hud_hull_down_tag_is_checked() -> void:
 			["hull_down_tag.offset_px", "number"])
 	assert_eq(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"]["offset_px"] = -4), PackedStringArray(),
 			"a negative offset (below the bar line) is a number too")
+
+
+func test_sandbox_and_ability_view_data_are_checked() -> void:
+	for key: String in ["abilities_enabled", "bot_abilities", "crew_xp", "crew_level"]:
+		_assert_error(_view_mut("sandbox", func(d: Dictionary) -> void: d.erase(key)), ["view/sandbox.json", key, "missing"])
+	_assert_error(_view_mut("sandbox", func(d: Dictionary) -> void: d["crew_level"] = 0), ["sandbox.json", "crew_level", ">= 1"])
+	_assert_error(_view_mut("sandbox", func(d: Dictionary) -> void: d["bot_abilities"] = "on"), ["bot_abilities", "true or false"])
+	# controls: the ability keys
+	_assert_error(_view_mut("controls", func(d: Dictionary) -> void: d["abilities"]["keys"].erase("E")),
+			["view/controls.json", "abilities.keys.E", "missing"])
+	_assert_error(_view_mut("controls", func(d: Dictionary) -> void: d["abilities"]["pick_keys"] = [1, 2]),
+			["abilities.pick_keys", "strings"])
+	# hud: ability_ui, blind overlay, crew panel
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"].erase("icon_px")), ["view/hud.json", "ability_ui.icon_px", "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"]["status_row"]["ring_color"] = [2, 0, 0]),
+			["ability_ui.status_row.ring_color", "colour"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"]["icons"]["sprint"]["shape"] = "banana"),
+			["ability_ui.icons.sprint.shape", "banana"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"]["icons"]["sprint"].erase("color")),
+			["ability_ui.icons.sprint.color", "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"]["texts"]["locked"] = 5), ["ability_ui.texts.locked", "string"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"]["blocked_texts"]["moving"] = 5),
+			["ability_ui.blocked_texts.moving", "string"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"].erase("ring_segments")), ["ability_ui.ring_segments", "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"]["pie_segments"] = 0), ["ability_ui.pie_segments"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["menu"].erase("column_w_px")), ["menu.column_w_px", "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d.erase("blind_overlay")), ["view/hud.json", "blind_overlay", "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["blind_overlay"]["vignette_inner"] = 1.5), ["blind_overlay.vignette_inner", "between 0 and 1"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["crew_panel"]["card_w_px"] = 0), ["crew_panel.card_w_px", "> 0"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["blinded_tag"].erase("text")), ["blinded_tag.text", "missing"])
+	# effects: the smoke cloud
+	_assert_error(_view_mut("effects", func(d: Dictionary) -> void: d.erase("smoke_cloud")), ["view/effects.json", "smoke_cloud", "missing"])
+	_assert_error(_view_mut("effects", func(d: Dictionary) -> void: d["smoke_cloud"]["puff_max"] = 0), ["smoke_cloud.puff_max", ">= 1"])
 
 
 func test_hud_end_banner_y_frac_is_checked() -> void:
@@ -1481,6 +1514,16 @@ func test_duel_default_opponent_is_checked() -> void:
 	assert_eq(_load_with_view("duel", d), PackedStringArray())
 
 
+func test_duel_sandbox_keys_are_checked() -> void:
+	var d := _fixture_duel()
+	d["sandbox_pen_spread_frac"] = 0.1
+	d["sandbox_readout_range_m"] = 100
+	assert_eq(_load_with_view("duel", d), PackedStringArray())
+	_assert_error(_load_with_view("duel", _fixture_duel().merged({"sandbox_pen_spread_frac": 1.5}, true)), ["sandbox_pen_spread_frac"])
+	_assert_error(_load_with_view("duel", _fixture_duel().merged({"sandbox_pen_spread_frac": "ten"}, true)), ["sandbox_pen_spread_frac"])
+	_assert_error(_load_with_view("duel", _fixture_duel().merged({"sandbox_readout_range_m": -1}, true)), ["sandbox_readout_range_m"])
+
+
 ## The real models.json with the pz4g entry renamed to the fixture's `test_pz`, so tank ids resolve.
 func _fixture_models() -> Dictionary:
 	var d := _real_view("models")
@@ -1536,6 +1579,24 @@ func test_models_json_is_checked() -> void:
 	d = _fixture_models()
 	d["outline"]["enabled"] = 0
 	_assert_error(_load_with_view("models", d), ["outline.enabled", "true or false"])
+	# shimmer block and the optional per-model team plate position
+	d = _fixture_models()
+	d.erase("shimmer")
+	_assert_error(_load_with_view("models", d), ["view/models.json", "shimmer", "missing"])
+	d = _fixture_models()
+	d["shimmer"].erase("pulse_hz")
+	_assert_error(_load_with_view("models", d), ["shimmer.pulse_hz", "missing"])
+	d = _fixture_models()
+	d["shimmer"]["transparency_max"] = 1.5
+	_assert_error(_load_with_view("models", d), ["shimmer.transparency_max", "between 0 and 1"])
+	d = _fixture_models()
+	d["shimmer"]["color"] = [0.5, 0.5]
+	_assert_error(_load_with_view("models", d), ["shimmer.color", "colour"])
+	d = _fixture_models()
+	d["models"]["test_pz"]["team_plate_position_m"] = [0.0, 0.8, -0.1]
+	assert_eq(_load_with_view("models", d), PackedStringArray(), "optional plate position accepted")
+	d["models"]["test_pz"]["team_plate_position_m"] = [0.0, 0.8]
+	_assert_error(_load_with_view("models", d), ["models.test_pz.team_plate_position_m", "three numbers"])
 
 
 func test_real_models_json_loads_clean_with_the_real_tanks() -> void:

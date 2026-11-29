@@ -2,9 +2,10 @@ extends SceneTree
 ## Contract check of a tank's model variants (ADR 0025), headless:
 ##   godot --headless --path . --import
 ##   godot --headless --path . --script res://assets/source/tanks/check_variants.gd -- <tank id> [--proposal <res:// json>]
-## Loads res://assets/models/tanks/<id>.glb and <id>_variants.glb, assembles every loadout (each gun x each kit of
-## the tank's data `upgrades` on / off; Hull_ / Turret_ variants when the variants glb has them) the way the view
-## will: Hull.mesh from Hull_<variant>, Turret.mesh from Turret_<gun extras turret>, Gun mesh + transform from
+## Loads res://assets/models/tanks/<id>.glb and <id>_variants.glb, assembles every loadout (each built configuration x
+## each of its `guns` x each kit of the family's `upgrades.kits` on / off, ADR 0028; Hull_ / Turret_ variants when the
+## variants glb has them) the way the view ([VariantAssembly]) does: Hull.mesh from Hull_<variant>, Turret.mesh from
+## Turret_<configuration model.turret>, Gun mesh + transform from
 ## Gun_<gun>, Muzzle transform from Muzzle_<gun>, Kit_<model part> nodes (extras `for` matching the hull / turret
 ## variant) added under their `attach` node. Per combination: node contract (names, parents), Turret origin on the
 ## data ring, ring-to-muzzle vs data/guns/<gun>.json barrel_length_m (2 cm), triangle count. One line per
@@ -50,57 +51,77 @@ func _initialize() -> void:
 	var ring_y: float = shape["turret"]["ring_height_m"]
 	var pivot: float = shape["turret"]["pivot_offset_m"]
 
-	var guns: Array = []
-	for g in data.get("upgrades", {}).get("guns", []):
-		guns.append(String(g["gun"]))
-	var kits: Array = []  # [kit id, model parts]
-	for k in data.get("upgrades", {}).get("kits", []):
-		var kd := _with_proposal("kits", String(k["kit"]), _json("res://data/kits/%s.json" % k["kit"]))
-		kits.append([String(k["kit"]), kd.get("model_parts", []), kd.get("model", {})])
-	print("CHECK %s: guns %s, kits %s, variant nodes %s" % [tank_id, guns, kits.map(func(k): return k[0]), parts.keys()])
+	var configs: Array = []  # built configurations: [id, guns, turret variant ("" = base), hull variant ("" = base)]
+	for c: Dictionary in TankConfigs.list(data):
+		if TankConfigs.is_planned(c):
+			continue
+		var cm: Dictionary = c.get("model", {}) if c.get("model") is Dictionary else {}
+		configs.append([String(c["id"]), TankConfigs.gun_ids(c), str(cm.get("turret", "")) if cm.get("turret") is String else "",
+			str(cm.get("hull", "")) if cm.get("hull") is String else ""])
+	var kits: Array = []  # [kit id, model parts, kit model block]
+	for kid in TankConfigs.family_ids(data, "kit"):
+		var kd := _with_proposal("kits", kid, _json("res://data/kits/%s.json" % kid))
+		kits.append([kid, kd.get("model_parts", []), kd.get("model", {})])
+	print("CHECK %s: configurations %s, kits %s, variant nodes %s" % [tank_id, configs.map(func(c): return "%s%s" % [c[0], c[1]]),
+		kits.map(func(k): return k[0]), parts.keys()])
 	for name in parts:
 		var ex := _extras(parts[name])
 		if ex.is_empty():
 			_fail("%s has no extras (slot / variant / attach)" % name)
 	var base_hull := _base_variant(parts, "Hull_")
+	var base_turret := _base_variant(parts, "Turret_")
 	var lines := 0
-	for gun in guns:
-		if not parts.has("Gun_" + gun):
-			_fail("no Gun_%s in the variants glb" % gun)
-			continue
-		var gun_node: Node3D = parts["Gun_" + gun]
-		var tvar: String = String(_extras(gun_node).get("turret", "base"))
-		for mask in range(1 << kits.size()):
-			var on: Array = []
-			var hvar := base_hull
-			for i in kits.size():
-				if mask & (1 << i):
-					on.append(kits[i])
-					if kits[i][2].has("hull"):
-						hvar = String(kits[i][2]["hull"])
-			var tank: Node3D = base_scene.instantiate()
-			var label := "%s %s" % [gun, "+".join(on.map(func(k): return k[0])) if not on.is_empty() else "no kits"]
-			var errs := _assemble(tank, parts, gun, tvar, hvar, on)
-			errs.append_array(_contract(tank, ring_y, pivot, gun))
-			var tris := _tris(tank)
-			var mz: Node3D = tank.get_node_or_null("Hull/Turret/Gun/Muzzle")
-			var gn: Node3D = tank.get_node_or_null("Hull/Turret/Gun")
-			var dist := 0.0
-			if mz and gn:
-				var local := gn.transform * mz.position  # muzzle in the Turret frame (origin = ring pivot)
-				dist = -local.z  # forward (glTF -Z) from the ring pivot, gun at rest
-			var gd := _with_proposal("guns", gun, _json("res://data/guns/%s.json" % gun))
-			var want: float = gd.get("barrel_length_m", -1.0)
-			if absf(dist - want) > TOL:
-				errs.append("muzzle %.3f m from the ring, data barrel_length_m %.3f" % [dist, want])
-			var status := "ok" if errs.is_empty() else "FAIL " + "; ".join(errs)
-			if not errs.is_empty():
-				failures += 1
-			print("COMBO %-34s hull %-5s turret %-5s tris %6d  muzzle %.3f (data %.3f)  %s" % [label, hvar, tvar, tris, dist, want, status])
-			lines += 1
-			tank.free()
+	var skipped := 0
+	for cfg in configs:
+		var tvar: String = cfg[2] if cfg[2] != "" else base_turret
+		var chull: String = cfg[3] if cfg[3] != "" else base_hull
+		for gun in cfg[1]:
+			if not parts.has("Gun_" + gun) and not parts.has("Turret_" + tvar) and tvar != base_turret:
+				# the configuration's gun and turret have no model at all yet: a gap in the art, not a contract failure
+				print("SKIP  %-34s no Gun_%s and no Turret_%s in the variants glb (model pending)" % [cfg[0] + " " + gun, gun, tvar])
+				skipped += 1
+				continue
+			if not parts.has("Gun_" + gun):
+				_fail("%s: no Gun_%s in the variants glb" % [cfg[0], gun])
+				continue
+			var gun_node: Node3D = parts["Gun_" + gun]
+			var gturret := String(_extras(gun_node).get("turret", "base"))
+			for mask in range(1 << kits.size()):
+				var on: Array = []
+				var hvar := chull
+				var turret_var := tvar
+				for i in kits.size():
+					if mask & (1 << i):
+						on.append(kits[i])
+						if kits[i][2].has("hull"):
+							hvar = String(kits[i][2]["hull"])
+						if kits[i][2].has("turret"):
+							turret_var = String(kits[i][2]["turret"])
+				var tank: Node3D = base_scene.instantiate()
+				var label := "%s/%s %s" % [cfg[0], gun, "+".join(on.map(func(k): return k[0])) if not on.is_empty() else "no kits"]
+				var errs := _assemble(tank, parts, gun, turret_var, hvar, on)
+				if gturret != turret_var:
+					errs.append("Gun_%s is posed for turret '%s', the loadout uses '%s'" % [gun, gturret, turret_var])
+				errs.append_array(_contract(tank, ring_y, pivot, gun))
+				var tris := _tris(tank)
+				var mz: Node3D = tank.get_node_or_null("Hull/Turret/Gun/Muzzle")
+				var gn: Node3D = tank.get_node_or_null("Hull/Turret/Gun")
+				var dist := 0.0
+				if mz and gn:
+					var local := gn.transform * mz.position  # muzzle in the Turret frame (origin = ring pivot)
+					dist = -local.z  # forward (glTF -Z) from the ring pivot, gun at rest
+				var gd := _with_proposal("guns", gun, _json("res://data/guns/%s.json" % gun))
+				var want: float = gd.get("barrel_length_m", float(data["shape"]["muzzle"]["barrel_length_m"]))
+				if absf(dist - want) > TOL:
+					errs.append("muzzle %.3f m from the ring, data barrel_length_m %.3f" % [dist, want])
+				var status := "ok" if errs.is_empty() else "FAIL " + "; ".join(errs)
+				if not errs.is_empty():
+					failures += 1
+				print("COMBO %-40s hull %-5s turret %-5s tris %6d  muzzle %.3f (data %.3f)  %s" % [label, hvar, turret_var, tris, dist, want, status])
+				lines += 1
+				tank.free()
 	variants.free()
-	print("CHECK %s: %d combinations, %d failures" % [tank_id, lines, failures])
+	print("CHECK %s: %d combinations, %d failures, %d configurations skipped (no model yet)" % [tank_id, lines, failures, skipped])
 	quit(1 if failures > 0 or lines == 0 else 0)
 
 

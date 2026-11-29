@@ -126,8 +126,8 @@ The pz4g model and the recommended light are in the duel (`game/view/tank_view.g
 `world.json` `light` ([data/README](../../data/README.md#viewjson)); this lists what the code does.
 
 - **Which tanks get a model**: the explicit list `data/view/models.json` `models.<tank id>.scene` (+ `offset_m`, zero:
-  the glb lines up with the sim's hull frame and pivot, `Turret` sits at `-pivot_offset_m` as in the data). Only `pz4g`
-  is listed; "a glb exists" is not the rule (pz4h.glb exists and was rejected). Every other tank keeps the greybox.
+  the glb lines up with the sim's hull frame and pivot, `Turret` sits at `-pivot_offset_m` as in the data). `pz4g` and
+  `m4_75` (2026-11-30) are listed; "a glb exists" is not the rule (pz4h.glb exists and was rejected). Every other tank keeps the greybox.
   The duel's default player tank is `pz4g` (`duel.json`); pz4h stays selectable.
 - **One class**: `TankView` keeps its API (`hull_root`, `turret_root`, `update`, `apply_visibility`, `hit_height`,
   `render_pos`, `expired`; new `update(..., delta)`, `fire()`, `muzzle_world()`, `set_outline()`). The model sits on a
@@ -206,7 +206,44 @@ Pz IV G guns / kits and M4 T23 / 105 / M4A2 / side plates, pending David (A7): [
 - **Triangles** (base -> range): pz4g 12,060 base, 11,628 (L/24, no kits) to 15,524 (L/48 all-on); m4_75 13,856 base
   to 16,880 (T23, M4A2, side kit). Tables per loadout in the model READMEs.
 
-**Data keys and hit boxes to wire** (B057; **data wired** by roster-families 2.1b, 2026-11-30: the T23 / 105 turret keys went to the m4_75 **configurations** `gun_76` / `howitzer_105` as `model.turret` + `shape.turret`, not onto the guns, [ADR 0028](../decisions/0028-configurations-inside-the-tank-file.md); the view assembly is still open):
+**Loadout parts in the view (2.5, 2026-11-30)**: `game/view/variant_assembly.gd` (`VariantAssembly`) + `tank_view.gd`;
+tests `tests/unit/test_variant_assembly.gd`.
+
+- **Recipe**: `TankView` instances `<id>.glb`, reads `<id>_variants.glb` once (cached: per part the extras, mesh, transform
+  and the gun's `Muzzle_` transform; no nodes kept) and assembles from the `TankDef`: `loadout.gun` -> `Gun_<gun>` (mesh,
+  transform, `Muzzle` transform); `model_turret` -> `Turret_<variant>`; `model_hull` -> `Hull_<variant>`; `model_parts` ->
+  the `Kit_` node whose `variant` = the part and `for` = the hull (attach `Hull`) / turret (attach `Turret`) variant in
+  use, added as a mesh under its attach node. It runs before the outline / wreck material copies, so kit meshes are
+  outlined, tinted and shimmered like the rest. The base combination (pz4g L/48, M3 Sherman) swaps in the identical base
+  parts: the same look.
+- **Def fields**: the kit's data reaches the view through the def: `TankDef.model_parts` (the kit's `model_parts`) and the kit's
+  `model.hull` / `model.turret` replacing the configuration's `model_hull` / `model_turret` (the kit wins; test in
+  `test_variant_assembly.gd`). No rule uses them.
+- **The muzzle**: the drawn `Muzzle` node is the sim's muzzle (`TankState.muzzle()` at `muzzle_height_m`): all 21 built
+  loadouts (pz4g 4 guns, m4_75 3 guns, each with no kit and both kits), at two poses, are within 0.1 mm forward and in
+  height; sideways the pz4g model's 6.65 cm ring offset (unmodelled in the sim, B067) shows. `TankView.muzzle_world()`
+  returns it; the muzzle flash / smoke (`FxView.muzzle_provider`) start there, tracers at the sim point (the same place),
+  the aim line from `TankState.muzzle()` (the sim point, hud.gd). Greybox: the sim point.
+- **A loadout without parts** (pz4g `howitzer_105`: gun `kwk_105_pz4`, turret `pz4_105`): the base turret is drawn, the
+  barrel is the longest of the tank's guns not past the sim barrel (the L/24 for the 2.85 m of the 105), and the `Muzzle` node is
+  put on the sim's muzzle point so flash and tracer still start where the shell does (the flash then sits 0.8 m ahead
+  of the drawn barrel). One `push_warning` per missing part; `TankView.assembly()` reports `gun_exact` / `turret_exact` /
+  `notes`. Open for the artist: `Gun_kwk_105_pz4` + `Turret_pz4_105`.
+- **`check_variants.gd`** (B064) reads the built `configurations[].guns` and the configuration `model.turret` / `model.hull`
+  (a configuration with neither a gun nor a turret model is `SKIP`, not a failure): pz4g 12 combinations ok (+ the 105
+  skipped), m4_75 12 ok.
+- **m4_75** is in `models.json` (offset 0); its team plate sits at `team_plate_position_m` `[0, 0.79, -0.1]` on the turret
+  roof (the Pz IV's position is under the Sherman's crowned roof). Sim turret boxes vs the drawn turrets (B072): the T23
+  box (2.06 x 2.47 x 0.78) matches the drawn T23 shell to 1 cm across; behind it the shell is 5 cm longer, in front the
+  box ends 0.25 m past the shell, where the gun mantlet sits (Gun node), so box and drawn turret + mantlet agree; the cupola
+  is above the box (as pz4g).
+- **Ambush shimmer**: `TankView.set_shimmer(on)` (called by the HUD for the player's tank while `ambushed`), numbers in
+  `models.json` `shimmer`: `game/view/shimmer.gdshader` as `material_overlay` (rim glow + faint bands) and a see-through pulse
+  (`GeometryInstance3D.transparency` between `transparency_min` / `_max`); greybox tanks too; it takes the overlay slot
+  from the outline while on and gives it back; a wreck ends it. `setup()` can run again on the same view (restart with another
+  loadout: the old frame is freed, anything hung on `hull_root` / `turret_root` must be made again).
+
+**Data keys and hit boxes to wire** (B057; **data wired** by roster-families 2.1b, 2026-11-30: the T23 / 105 turret keys went to the m4_75 **configurations** `gun_76` / `howitzer_105` as `model.turret` + `shape.turret`, not onto the guns, [ADR 0028](../decisions/0028-configurations-inside-the-tank-file.md); the view assembly is built, see above):
 
 | Where | Key | Value | Why |
 |---|---|---|---|

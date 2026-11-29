@@ -4,7 +4,8 @@ extends Node3D
 ## otherwise the greybox (tracks, hull and nose boxes, turret box and barrel from the [TankDef], coloured by the tank's
 ## side from `data/view/world.json` `tank`). Both have a team marker plate on the ground. [method update] places it from
 ## the interpolated sim state; a model also moves (track scroll, gun recoil, hull pitch and bob, wreck pose, see
-## [TankMotion]). No rules: it only draws.
+## [TankMotion]). The model is the base glb plus the parts of the loadout in `<id>_variants.glb` ([VariantAssembly]: gun,
+## turret, hull, kit meshes from the [TankDef]). No rules: it only draws.
 
 ## Hull frame (position and heading of the tank); children: the body (model) or hull boxes (greybox), the turret root.
 var hull_root: Node3D = Node3D.new()
@@ -26,6 +27,12 @@ var _barrel_mat: StandardMaterial3D
 var _track_mat: StandardMaterial3D
 var _dead: bool = false
 var _colors: Dictionary
+var _marker: MeshInstance3D = null
+var _outline_mat: Material = null
+var _shimmer_on: bool = false
+var _shimmer_mat: ShaderMaterial = null
+var _shimmer_t: float = 0.0
+var _assembly: Dictionary = {}                     # report of [method VariantAssembly.assemble] (model only)
 
 # model branch
 var _models_cfg: Dictionary = {}
@@ -57,6 +64,7 @@ var _bob_phase: float = 0.0
 ## [param caliber_mm] sizes the greybox barrel; [param models_cfg] = `models.json` (empty: always the greybox).
 func setup(def: TankDef, tank_cfg: Dictionary, side: String, is_player: bool, caliber_mm: float,
 		models_cfg: Dictionary = {}) -> void:
+	_reset()
 	_def = def
 	_cfg = tank_cfg
 	_models_cfg = models_cfg
@@ -72,9 +80,44 @@ func setup(def: TankDef, tank_cfg: Dictionary, side: String, is_player: bool, ca
 	marker.position.y = float(tank_cfg["marker_height_m"]) * 0.5
 	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hull_root.add_child(marker)
+	_marker = marker
 	_build_model(marker_col)
 	if body == null:
 		_build_greybox(caliber_mm)
+
+
+## Back to a fresh view so [method setup] can run again (a restart with another loadout): the old frames are freed, so
+## anything hung on `hull_root` / `turret_root` (the armour outline) has to be made again.
+func _reset() -> void:
+	if hull_root.get_parent() == self:
+		remove_child(hull_root)
+		hull_root.queue_free()
+		hull_root = Node3D.new()
+		turret_root = Node3D.new()
+	body = null
+	expired = false
+	_dead = false
+	_marker = null
+	_meshes.clear()
+	_mats.clear()
+	_track_mats.clear()
+	_mdl_turret = null
+	_mdl_gun = null
+	_mdl_muzzle = null
+	_top_plate = null
+	_wheels = [[], []]
+	_scroll = [0.0, 0.0]
+	_recoil_t = 1000.0
+	_have_last = false
+	_last_speed = 0.0
+	_accel = 0.0
+	_pitch = 0.0
+	_bob_phase = 0.0
+	_assembly = {}
+	_outline_mat = null
+	_shimmer_on = false
+	_shimmer_t = 0.0
+	visible = true
 
 
 ## True when this tank draws its glb (and not the greybox).
@@ -159,6 +202,8 @@ func _build_model(marker_col: Color) -> bool:
 			push_error("TankView: model %s has no node %s, using the greybox" % [entry["scene"], n])
 			root.free()
 			return false
+	var parts := VariantAssembly.load_parts(VariantAssembly.variants_path(String(entry["scene"])))
+	_assembly = VariantAssembly.assemble(root, parts, VariantAssembly.spec_of(_def))
 	_motion = _models_cfg["motion"]
 	body = Node3D.new()
 	body.name = "Body"
@@ -214,7 +259,7 @@ func _build_model(marker_col: Color) -> bool:
 	var tp: Dictionary = _models_cfg["team_plate"]
 	if bool(tp["top_enabled"]):
 		var sz: Array = tp["size_m"]
-		var pos: Array = tp["position_m"]
+		var pos: Array = entry.get("team_plate_position_m", tp["position_m"])
 		var plate := ViewUtil.box(Vector3(float(sz[0]), float(tp["height_m"]), float(sz[1])), ViewUtil.unshaded(marker_col))
 		plate.position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
 		plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -246,6 +291,8 @@ func update(t: TankState, alpha: float, delta: float = 0.0) -> void:
 		_set_dead()
 	if body != null:
 		_update_model(pos, heading, rel, delta)
+	if _shimmer_on and delta > 0.0:
+		_update_shimmer(delta)
 
 
 ## Shows or hides the whole tank (mesh and team plate) by the sight rules; an expired wreck stays hidden.
@@ -258,18 +305,87 @@ func fire() -> void:
 	_recoil_t = 0.0
 
 
-## World position of the model's `Muzzle` node, or `Vector3.INF` for a greybox (callers keep their own point).
+## World position of the model's `Muzzle` node (the tip of the barrel drawn for the loadout; the part swap puts it on the
+## sim's muzzle point, `TankState.muzzle()` at `muzzle_height_m`, within a few cm), or `Vector3.INF` for a greybox
+## (callers keep their own point).
 func muzzle_world() -> Vector3:
 	if _mdl_muzzle == null or not _mdl_muzzle.is_inside_tree():
 		return Vector3.INF
 	return _mdl_muzzle.global_position
 
 
+## What [method VariantAssembly.assemble] did for this model (`hull`, `turret` variant in use, `gun_exact`, `turret_exact`,
+## `kits`, `notes`); empty for a greybox.
+func assembly() -> Dictionary:
+	return _assembly
+
+
 ## Puts [param mat] on every model mesh as an overlay (the inverted-hull outline), or removes it when null. No-op on a
-## greybox.
+## greybox. While the ambush shimmer is on, the shimmer is the overlay and the outline comes back with it going off.
 func set_outline(mat: Material) -> void:
-	for mi in _meshes:
+	_outline_mat = mat
+	_apply_overlay()
+
+
+## The ambush shimmer (`models.json` `shimmer`): a slow rim glow with faint bands running over the model (the greybox
+## too) and a gentle see-through pulse; the HUD switches it on for the player's own tank while the `ambushed` status runs.
+func set_shimmer(on: bool) -> void:
+	if on == _shimmer_on:
+		return
+	_shimmer_on = on
+	_shimmer_t = 0.0
+	if on and _shimmer_mat == null:
+		_shimmer_mat = _make_shimmer_material()
+	_apply_overlay()
+	if not on:
+		for mi in _shimmer_targets():
+			mi.transparency = 0.0
+
+
+## True while [method set_shimmer] is on.
+func is_shimmering() -> bool:
+	return _shimmer_on
+
+
+func _apply_overlay() -> void:
+	var mat: Material = _shimmer_mat if _shimmer_on else _outline_mat
+	for mi in _shimmer_targets():
 		mi.material_overlay = mat
+
+
+## The meshes the overlays go on: the model's, or a greybox's (everything under the hull frame but the ground plate).
+func _shimmer_targets() -> Array[MeshInstance3D]:
+	if body != null:
+		return _meshes
+	var out: Array[MeshInstance3D] = []
+	_collect_greybox(hull_root, out)
+	return out
+
+
+func _collect_greybox(n: Node, out: Array[MeshInstance3D]) -> void:
+	if n is MeshInstance3D and n != _marker:
+		out.append(n)
+	for c in n.get_children():
+		_collect_greybox(c, out)
+
+
+func _make_shimmer_material() -> ShaderMaterial:
+	var cfg: Dictionary = _models_cfg["shimmer"]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://game/view/shimmer.gdshader") as Shader
+	m.set_shader_parameter("shimmer_color", ViewUtil.color(cfg["color"]))
+	for key: String in ["rim_power", "rim_strength", "band_scale_per_m", "band_speed_mps", "band_strength"]:
+		m.set_shader_parameter(key, float(cfg[key]))
+	return m
+
+
+func _update_shimmer(delta: float) -> void:
+	var cfg: Dictionary = _models_cfg["shimmer"]
+	_shimmer_t += delta
+	var k := 0.5 + 0.5 * sin(_shimmer_t * TAU * float(cfg["pulse_hz"]))
+	var tr := lerpf(float(cfg["transparency_min"]), float(cfg["transparency_max"]), k)
+	for mi in _shimmer_targets():
+		mi.transparency = tr
 
 
 ## Height (m) at which a hit on [param part] shows (effects, hit markers): a fraction of the hull height for the hull,
@@ -326,6 +442,7 @@ func _wreck_turret_rotation(rel_yaw: float) -> Vector3:
 
 func _set_dead() -> void:
 	_dead = true
+	set_shimmer(false)
 	if body != null:
 		var w: Dictionary = _models_cfg["wreck"]
 		var tint := ViewUtil.color(w["tint"])

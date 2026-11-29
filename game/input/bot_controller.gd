@@ -12,10 +12,12 @@ var level: String = "normal"
 var _warned: bool = false
 
 
-## A fresh bot for seat [param seat_id] of [param match] at [param p_level]. Make a new controller for every new match.
-func _init(db: DataDB, match: Match, seat_id: int, p_level: String) -> void:
+## A fresh bot for seat [param seat_id] of [param match] at [param p_level]; [param use_abilities] lets it use its Q / E abilities
+## ([member DuelBot.use_abilities]). Make a new controller for every new match.
+func _init(db: DataDB, match: Match, seat_id: int, p_level: String, use_abilities: bool = false) -> void:
 	level = p_level
 	bot = DuelBot.new(db, match, seat_id, p_level)
+	bot.use_abilities = use_abilities
 	_warn_errors()
 
 
