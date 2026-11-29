@@ -56,3 +56,4 @@ game is; the ADRs say *why* and who decided.
 | [0025](0025-model-variants-parts-glb.md) | Model variants ship as `<id>_variants.glb` (swappable `Gun_` / `Turret_` / `Hull_` / `Kit_` nodes) next to the unchanged base glb | Accepted | orchestrator |
 | [0026](0026-roster-families-configurations.md) | Roster direction: chassis families per tier with configurations, shared Q / E per configuration, US/UK, prototypes to ~1955 at tiers 4-5, personal blindness, call-in direction | Accepted (first step) | David + architect |
 | [0025](0025-arc-gravity-per-gun.md) | Arcade gravity 20 m/s² plus a per-gun `gravity_mult` for arcing guns (L/24 3.5, 105 3.0), B042 targets | Accepted | orchestrator |
+| [0027](0027-arc-gravity-per-gun.md) | Arcade gravity 20 m/s² plus a per-gun `gravity_mult` for arcing guns (L/24 3.5, 105 3.0), B042 targets | Accepted | orchestrator |

@@ -1,4 +1,4 @@
-# 0025. Arcade gravity plus a per-gun gravity multiplier for arcing guns
+# 0027. Arcade gravity plus a per-gun gravity multiplier for arcing guns
 - Status: Accepted
 - Date: 2026-11-30
 - Decided by: orchestrator (task `ballistics`, roadmap 2.2; B042)
