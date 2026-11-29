@@ -1,21 +1,24 @@
 class_name CameraRig
 extends Node3D
-## The play camera. Follow mode: elevated, north-up, look-ahead from the cursor's screen offset (RMB = further + slight zoom),
-## critically damped, ultrawide clamp ([CameraMath.fit]). Third-person mode: behind the turret, mouse yaw. Screen shake on
-## top. Numbers: `data/view/camera.json`. Never touches the sim.
+## The play camera. Follow mode: elevated, north-up, fits one world rectangle on every screen ([CameraMath.fit_distance],
+## ADR 0016; the wheel zooms between three rectangles), look-ahead from the cursor's screen offset (RMB = further, smaller
+## when zoomed out), critically damped. Third-person mode: behind the turret, mouse yaw. Screen shake on top. Numbers:
+## `data/view/camera.json`. Never touches the sim.
 
 enum Mode { FOLLOW, THIRD_PERSON }
 
 var camera: Camera3D = Camera3D.new()
 var mode: Mode = Mode.FOLLOW
-## Wheel zoom (1 = base distance; higher = closer).
-var zoom: float = 1.0
+## Wheel zoom position, 0 = close rectangle ... 1 = far rectangle (`camera.json` `zoom_default` at the start).
+var zoom: float = 0.5
+## Camera distance of the last follow update (m), for views that size things in screen pixels.
+var distance: float = 0.0
 
 var _cfg: Dictionary
 var _fx_shake: Dictionary
 var _offset: Vector2 = Vector2.ZERO
 var _offset_vel: Vector2 = Vector2.ZERO
-var _zoom_now: float = 1.0
+var _zoom_now: float = 0.5
 var _zoom_vel: float = 0.0
 var _precise_t: float = 0.0
 var _precise_vel: float = 0.0
@@ -31,6 +34,8 @@ func setup(cfg: Dictionary, shake_cfg: Dictionary) -> void:
 	camera.current = true
 	camera.near = float((cfg["follow"] as Dictionary)["near_m"])
 	camera.far = float((cfg["follow"] as Dictionary)["far_m"])
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT   # always the vertical fov: the world rectangle fits by distance, not by fov
+	zoom = float((cfg["follow"] as Dictionary)["zoom_default"])
 	reset()
 
 
@@ -51,8 +56,28 @@ func add_trauma(amount: float) -> void:
 
 ## Wheel steps (+1 in, -1 out), follow mode only.
 func add_zoom_steps(steps: int) -> void:
+	zoom = CameraMath.step_zoom(zoom, steps, float(_cfg["follow"]["zoom_step"]))
+
+
+## The world rectangle (east-west x north-south metres) the follow camera fits at zoom position [param u] (default: the
+## smoothed current zoom).
+func rect_at(u: float = -1.0) -> Vector2:
 	var f: Dictionary = _cfg["follow"]
-	zoom = CameraMath.step_zoom(zoom, steps, float(f["zoom_step"]), float(f["zoom_min"]), float(f["zoom_max"]))
+	var r: Dictionary = f["zoom_rects_m"]
+	var k := _zoom_now if u < 0.0 else u
+	return CameraMath.zoom_rect(k, float(f["zoom_default"]), _vec(r["close"]), _vec(r["default"]), _vec(r["far"]))
+
+
+## Look-ahead scale at zoom position [param u] (default: the smoothed current zoom).
+func lookahead_scale_at(u: float = -1.0) -> float:
+	var f: Dictionary = _cfg["follow"]
+	var s: Dictionary = f["lookahead_scale"]
+	var k := _zoom_now if u < 0.0 else u
+	return CameraMath.zoom_keyed(k, float(f["zoom_default"]), float(s["close"]), float(s["default"]), float(s["far"]))
+
+
+static func _vec(a: Array) -> Vector2:
+	return Vector2(float(a[0]), float(a[1]))
 
 
 ## Moves the camera. [param own_pos] interpolated hull position; [param cursor_ndc] the cursor's offset from the screen
@@ -73,30 +98,31 @@ func update(delta: float, own_pos: Vector2, cursor_ndc: Vector2, precise: bool, 
 		var z := CameraMath.smooth_damp_f(_zoom_now, zoom, _zoom_vel, float(f["zoom_smooth_time_s"]), delta)
 		_zoom_now = z.x
 		_zoom_vel = z.y
-		var eff_zoom := _zoom_now * lerpf(1.0, float(f["precise_zoom"]), _precise_t)
-		var dist := float(f["distance_m"]) / eff_zoom
-		var x_m := lerpf(float(f["lookahead_x_m"]), float(f["precise_lookahead_x_m"]), _precise_t)
-		var z_m := lerpf(float(f["lookahead_z_m"]), float(f["precise_lookahead_z_m"]), _precise_t)
+		var dist := CameraMath.fit_distance(rect_at(), float(f["focus_height_m"]), float(f["pitch_deg"]),
+			float(f["fov_deg"]), aspect)
+		distance = dist
+		var la_scale := lookahead_scale_at()
+		var x_m := lerpf(float(f["lookahead_x_m"]), float(f["precise_lookahead_x_m"]), _precise_t) * la_scale
+		var z_m := lerpf(float(f["lookahead_z_m"]), float(f["precise_lookahead_z_m"]), _precise_t) * la_scale
 		var target := Vector2.ZERO if cursor_ndc == Vector2.INF else CameraMath.lookahead_offset(cursor_ndc, x_m, z_m)
 		var focus_h := float(f["focus_height_m"])
 		var pitch := float(f["pitch_deg"])
 		var v_fov := float(f["fov_deg"])
-		var max_h := float(f["max_h_fov_deg"])
 		var margin := float(f["safe_margin"])
-		target = CameraMath.limit_offset(own_pos, target, focus_h, pitch, dist, v_fov, max_h, aspect, margin)
+		target = CameraMath.limit_offset(own_pos, target, focus_h, pitch, dist, v_fov, aspect, margin)
 		var r := CameraMath.smooth_damp(_offset, target, _offset_vel, float(f["offset_smooth_time_s"]), delta)
-		_offset = CameraMath.limit_offset(own_pos, r[0], focus_h, pitch, dist, v_fov, max_h, aspect, margin)
+		_offset = CameraMath.limit_offset(own_pos, r[0], focus_h, pitch, dist, v_fov, aspect, margin)
 		_offset_vel = r[1]
 		var focus := own_pos + _offset
 		look3 = Vector3(focus.x, focus_h, focus.y)
 		pos3 = CameraMath.follow_position(look3, pitch, dist)
-		_apply_fov(v_fov, max_h, aspect)
+		camera.fov = v_fov
 	else:
 		var tp: Dictionary = _cfg["third_person"]
 		pos3 = CameraMath.third_person_position(own_pos, tp_yaw, float(tp["back_m"]), float(tp["up_m"]))
 		var ahead := own_pos + SimMath.dir(tp_yaw) * float(tp["look_at_m"])
 		look3 = Vector3(ahead.x, float(tp["look_at_height_m"]), ahead.y)
-		_apply_fov(float(tp["fov_deg"]), float(tp["max_h_fov_deg"]), aspect)
+		camera.fov = float(tp["fov_deg"])
 	# shake
 	if _trauma > 0.0:
 		var amp := float(_fx_shake["max_offset_m"]) * _trauma * _trauma
@@ -119,7 +145,11 @@ func screen_of(world: Vector3) -> Vector2:
 	return camera.unproject_position(world)
 
 
-func _apply_fov(v_fov: float, max_h: float, aspect: float) -> void:
-	var fit := CameraMath.fit(v_fov, aspect, max_h)
-	camera.keep_aspect = Camera3D.KEEP_HEIGHT if fit["keep_height"] else Camera3D.KEEP_WIDTH
-	camera.fov = fit["fov_deg"]
+## Screen pixels (viewport units) per metre on the ground around [param at] (sim plane), 0 when it is behind the camera.
+## For things that keep a minimum on-screen size (tracers, the sight ring).
+func px_per_m(at: Vector2) -> float:
+	var a := screen_of(ViewUtil.v3(at, 0.0))
+	var b := screen_of(ViewUtil.v3(at + Vector2(1.0, 0.0), 0.0))
+	if a == Vector2.INF or b == Vector2.INF:
+		return 0.0
+	return a.distance_to(b)

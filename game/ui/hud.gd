@@ -2,7 +2,9 @@ class_name Hud
 extends Control
 ## The duel HUD, drawn in one pass: own HP bar and ammo, reticle with range indicator, reload ring around the cursor,
 ## enemy HP bars over the tanks, hit markers at impact points, kill feed, scheme / camera indicator, toasts, end banner.
-## An optional debug overlay shows what the bot is doing (F3). Reads sim state and events only. Sizes and colours: `data/view/hud.json`.
+## Fair view (ADR 0016): enemy bars, team markers and edge arrows only for enemies the team sees ([SightView]); team
+## markers keep tanks readable when zoomed out; a hit from an unseen shooter shows a direction arc. An optional debug
+## overlay shows what the bot is doing (F3). Reads sim state and events only. Sizes and colours: `data/view/hud.json`.
 
 enum End { NONE, WON, LOST }
 
@@ -31,6 +33,10 @@ var _own_id: int = 0
 var _cam: CameraRig
 var _ctrl: PlayerController
 var _views: Array[TankView] = []
+var _sight: SightView = null
+var _shell_dirs: Dictionary = {}   # shell id -> flight direction (sim plane), from shot_fired
+var _hit_dirs: Array = []          # {dir: Vector2 (towards where the shell came from), ttl}
+var _edge_flash: Dictionary = {}   # enemy tank id -> seconds of off-screen shot flash left
 var _markers: Array = []
 var _feed: Array = []
 var _toast: String = ""
@@ -49,8 +55,13 @@ func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary) -> void:
 
 
 ## Binds the HUD to a new match.
-func bind(match: Match, own_id: int, cam: CameraRig, ctrl: PlayerController, views: Array[TankView]) -> void:
+func bind(match: Match, own_id: int, cam: CameraRig, ctrl: PlayerController, views: Array[TankView],
+		sight: SightView) -> void:
 	_match = match
+	_sight = sight
+	_shell_dirs.clear()
+	_hit_dirs.clear()
+	_edge_flash.clear()
 	_own_id = own_id
 	_cam = cam
 	_ctrl = ctrl
@@ -75,9 +86,22 @@ func on_step(events: Array[SimEvent]) -> void:
 			&"shot_fired":
 				if int(e.data["tank"]) == _own_id:
 					_ammo = String(e.data["ammo"])
+				_shell_dirs[int(e.data["shell"])] = Vector2(float(e.data["dir"][0]), float(e.data["dir"][1]))
+				var shooter := int(e.data["tank"])
+				if _match.state.tanks[shooter].team != _match.state.tanks[_own_id].team and _sight.was_seen(shooter):
+					_edge_flash[shooter] = float((_cfg["edge_arrow"] as Dictionary)["flash_s"])
+			&"shell_expired":
+				_shell_dirs.erase(int(e.data["shell"]))
 			&"shell_hit":
 				var target: TankState = _match.state.tanks[int(e.data["target"])]
 				var p := Vector2(float(e.data["point"][0]), float(e.data["point"][1]))
+				var shell_dir: Variant = _shell_dirs.get(int(e.data["shell"]))
+				_shell_dirs.erase(int(e.data["shell"]))
+				if int(e.data["target"]) == _own_id and shell_dir != null and not _sight.was_seen(int(e.data["owner"])):
+					# hit by a shooter we do not see: show where the shell came from (its flight reversed)
+					_hit_dirs.append({"dir": -(shell_dir as Vector2), "ttl": float((_cfg["hit_direction"] as Dictionary)["duration_s"])})
+				if not _sight.hit_shown(_match.state, target, int(e.data["owner"])):
+					continue
 				var y := TankView.hit_height(target.def, String(e.data["part"]), _tank_cfg) + float(hm["lift_m"])
 				var result: String = e.data["result"]
 				var at := ViewUtil.v3(p, y)
@@ -120,6 +144,13 @@ func _process(delta: float) -> void:
 	for m in _markers:
 		m["ttl"] = float(m["ttl"]) - delta
 	_markers = _markers.filter(func(m: Dictionary) -> bool: return float(m["ttl"]) > 0.0)
+	for h in _hit_dirs:
+		h["ttl"] = float(h["ttl"]) - delta
+	_hit_dirs = _hit_dirs.filter(func(h: Dictionary) -> bool: return float(h["ttl"]) > 0.0)
+	for id: int in _edge_flash.keys():
+		_edge_flash[id] = float(_edge_flash[id]) - delta
+		if float(_edge_flash[id]) <= 0.0:
+			_edge_flash.erase(id)
 	for f in _feed:
 		f["ttl"] = float(f["ttl"]) - delta
 	_feed = _feed.filter(func(f: Dictionary) -> bool: return float(f["ttl"]) > 0.0)
@@ -131,7 +162,10 @@ func _draw() -> void:
 		return
 	var own := _match.state.tanks[_own_id]
 	_locate_cursor(own)
+	_draw_tank_markers()
 	_draw_enemy_bars(own)
+	_draw_edge_arrows()
+	_draw_hit_directions()
 	_draw_hit_markers()
 	if own.alive and not menu_open:
 		_draw_reticle(own)
@@ -208,11 +242,21 @@ func _draw_reticle(own: TankState) -> void:
 		draw_arc(mouse, rad, -PI * 0.5, -PI * 0.5 + TAU * frac, 48, ViewUtil.color(rr["loading_color"]), width, true)
 
 
+## Ids of the enemy tanks that get a name and HP bar: the living enemies the team sees (ADR 0016).
+func enemy_bar_ids() -> Array[int]:
+	var out: Array[int] = []
+	if _match == null or _sight == null:
+		return out
+	for id in _sight.seen:
+		if _match.state.tanks[id].alive:
+			out.append(id)
+	return out
+
+
 func _draw_enemy_bars(own: TankState) -> void:
 	var c: Dictionary = _cfg["enemy_bar"]
-	for t in _match.state.tanks:
-		if t.team == own.team or not t.alive:
-			continue
+	for id in enemy_bar_ids():
+		var t := _match.state.tanks[id]
 		var base := _views[t.id].hull_root.global_position
 		var top := base + Vector3(0.0, t.def.hull_height_m + t.def.turret_height_m + float(c["above_m"]), 0.0)
 		var s := _cam.screen_of(top)
@@ -227,6 +271,138 @@ func _draw_enemy_bars(own: TankState) -> void:
 		draw_rect(Rect2(s.x - w * 0.5 - 1, s.y - 1, w + 2, h + 2), ViewUtil.color(c["bg"]) * modulate_a)
 		draw_rect(Rect2(s.x - w * 0.5, s.y, w * clampf(float(t.hp) / float(t.max_hp), 0.0, 1.0), h), ViewUtil.color(c["fill"]) * modulate_a)
 		_text(Vector2(s.x - w, s.y - 4), _name_of(t), int(c["name_size"]), Color(1, 1, 1, fade), HORIZONTAL_ALIGNMENT_CENTER, w * 2.0)
+
+
+# --- fair view: markers, edge arrows, hit directions ----------------------------------------------------------
+
+func _view_size() -> Vector2:
+	return size if size.x > 1.0 and size.y > 1.0 else get_viewport_rect().size
+
+
+func _tank_ground(id: int) -> Vector2:
+	var p := _views[id].hull_root.global_position
+	return Vector2(p.x, p.z)
+
+
+## Team-coloured markers for tanks whose hull is shorter than `tank_marker.min_px` on screen (zoomed out): own and allied
+## tanks, and the enemies the team sees. `[{id, screen, color, alpha}]`; alpha fades in over `fade_px` below the minimum.
+func tank_markers() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _match == null or _cam == null:
+		return out
+	var c: Dictionary = _cfg["tank_marker"]
+	var own := _match.state.tanks[_own_id]
+	for t in _match.state.tanks:
+		if not t.alive:
+			continue
+		var enemy := t.team != own.team
+		if enemy and not _sight.seen.has(t.id):
+			continue
+		var ground := _tank_ground(t.id)
+		var hull_px := _cam.px_per_m(ground) * t.def.hull_length_m
+		var alpha := clampf((float(c["min_px"]) - hull_px) / float(c["fade_px"]), 0.0, 1.0)
+		if alpha <= 0.0:
+			continue
+		var s := _cam.screen_of(ViewUtil.v3(ground, 0.0))
+		if s == Vector2.INF:
+			continue
+		var col_key := "enemy_color" if enemy else ("own_color" if t.id == _own_id else "ally_color")
+		var col := ViewUtil.color(c[col_key])
+		col.a *= alpha
+		out.append({"id": t.id, "screen": s, "color": col, "alpha": alpha})
+	return out
+
+
+func _draw_tank_markers() -> void:
+	var c: Dictionary = _cfg["tank_marker"]
+	var sz := float(c["size_px"])
+	var oc := ViewUtil.color(c["outline_color"])
+	for m in tank_markers():
+		var rect := Rect2((m["screen"] as Vector2) - Vector2(sz, sz) * 0.5, Vector2(sz, sz))
+		var o := oc
+		o.a *= float(m["alpha"])
+		draw_rect(rect.grow(float(c["outline_px"])), o)
+		draw_rect(rect, m["color"])
+
+
+## Edge arrows for enemies the team sees whose screen position is outside the viewport: `[{id, pos, dir, dist, flash}]`
+## (`pos` on the inset screen edge, `dir` the unit screen direction to the enemy, `dist` metres from the own tank, `flash`
+## true while a shot of that enemy is flashing).
+func edge_arrows() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _match == null or _cam == null:
+		return out
+	var vp := _view_size()
+	var margin := float((_cfg["edge_arrow"] as Dictionary)["margin_px"])
+	var own := _match.state.tanks[_own_id]
+	var centre := vp * 0.5
+	var half := centre - Vector2(margin, margin)
+	for id in _sight.seen:
+		var t := _match.state.tanks[id]
+		var ground := _tank_ground(id)
+		var s := _cam.screen_of(ViewUtil.v3(ground, 0.0))
+		if s == Vector2.INF or Rect2(Vector2.ZERO, vp).has_point(s):
+			continue
+		var v := s - centre
+		var k := minf(half.x / maxf(absf(v.x), 1.0e-6), half.y / maxf(absf(v.y), 1.0e-6))
+		out.append({"id": id, "pos": centre + v * k, "dir": v.normalized(),
+			"dist": own.pos.distance_to(t.pos), "flash": _edge_flash.has(id)})
+	return out
+
+
+func _draw_edge_arrows() -> void:
+	var c: Dictionary = _cfg["edge_arrow"]
+	var oc := ViewUtil.color(c["outline_color"])
+	for a in edge_arrows():
+		var flash: bool = a["flash"]
+		var sz := float(c["size_px"]) * (float(c["flash_scale"]) if flash else 1.0)
+		var col := ViewUtil.color(c["flash_color"] if flash else c["color"])
+		var dir: Vector2 = a["dir"]
+		var pos: Vector2 = a["pos"]
+		var side := Vector2(-dir.y, dir.x)
+		var tip := pos + dir * sz * 0.6
+		var pts := PackedVector2Array([tip, pos - dir * sz * 0.4 + side * sz * 0.5, pos - dir * sz * 0.4 - side * sz * 0.5])
+		draw_colored_polygon(pts, col)
+		draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), oc, 1.5, true)
+		if bool(c["show_distance"]):
+			var label_at := pos - dir * sz + Vector2(-40.0, 5.0)
+			_text(label_at, "%d m" % roundi(float(a["dist"])), int(c["font_size"]), col, HORIZONTAL_ALIGNMENT_CENTER, 80.0)
+
+
+## Hit-direction arcs `[{angle, alpha, centre}]`: screen angle (rad) around the own tank towards where an unseen
+## shooter's shell came from, alpha fading with the remaining time.
+func hit_indicators() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _match == null or _cam == null or _hit_dirs.is_empty():
+		return out
+	var own_ground := _tank_ground(_own_id)
+	var centre := _cam.screen_of(ViewUtil.v3(own_ground, 0.0))
+	if centre == Vector2.INF:
+		return out
+	var total := float((_cfg["hit_direction"] as Dictionary)["duration_s"])
+	for h in _hit_dirs:
+		var toward := _cam.screen_of(ViewUtil.v3(own_ground + (h["dir"] as Vector2) * 10.0, 0.0))
+		if toward == Vector2.INF or toward.distance_to(centre) < 1.0e-3:
+			continue
+		out.append({"angle": (toward - centre).angle(), "alpha": clampf(float(h["ttl"]) / total, 0.0, 1.0), "centre": centre})
+	return out
+
+
+func _draw_hit_directions() -> void:
+	var c: Dictionary = _cfg["hit_direction"]
+	var r := float(c["radius_px"])
+	var half := deg_to_rad(float(c["arc_deg"]))
+	for h in hit_indicators():
+		var col := ViewUtil.color(c["color"])
+		col.a *= float(h["alpha"])
+		var centre: Vector2 = h["centre"]
+		var ang: float = h["angle"]
+		draw_arc(centre, r, ang - half, ang + half, 20, col, float(c["width_px"]), true)
+		var dir := Vector2.from_angle(ang)
+		var side := Vector2(-dir.y, dir.x)
+		var base := centre + dir * (r + float(c["width_px"]) * 0.5)
+		var a := float(c["arrow_px"])
+		draw_colored_polygon(PackedVector2Array([base + dir * a, base + side * a * 0.6, base - side * a * 0.6]), col)
 
 
 func _draw_hit_markers() -> void:

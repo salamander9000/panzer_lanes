@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Render a scene off-screen (Xvfb :99, software Vulkan) and save its last frame as a PNG you can look at.
 # Usage: tools/shot.sh [res://scene.tscn] [frames] [out.png] [-- scene args...]
-#   defaults: the main scene, 30 frames, /tmp/opencode/pl-shot.png
+#   defaults: the main scene, 30 frames, /tmp/opencode/pl-shot.png; PL_SHOT_RES=3440x1440 sets the window size (default 1280x720)
 #   Everything after "--" goes to the scene as user args, e.g. the duel:
 #   tools/shot.sh res://game/duel/duel.tscn 40 /tmp/opencode/duel.png -- --autostart --player=pz4h --target=tiger1 --demo
 # Rendering on lavapipe is slow (1-2 s per 3D frame); 10-30 frames are plenty for a still.
@@ -15,7 +15,7 @@ if [[ "${4:-}" == "--" ]]; then extra=("${@:5}"); fi
 mkdir -p "$(dirname "$out")" /tmp/opencode
 tmp="$(mktemp -d /tmp/opencode/pl-shot.XXXXXX)"
 trap 'rm -rf "$tmp"' EXIT
-args=(--path . --resolution 1280x720 --write-movie "$tmp/f.png" --fixed-fps 30 --quit-after "$frames")
+args=(--path . --resolution "${PL_SHOT_RES:-1280x720}" --write-movie "$tmp/f.png" --fixed-fps 30 --quit-after "$frames")
 [[ -n "$scene" ]] && args+=("$scene")
 [[ ${#extra[@]} -gt 0 ]] && args+=(-- "${extra[@]}")
 tools/godot.sh "${args[@]}" >"$tmp/log.txt" 2>&1 || { cat "$tmp/log.txt"; exit 1; }

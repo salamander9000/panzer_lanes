@@ -3,6 +3,12 @@ extends Node3D
 ## Effects of one duel, driven only by sim events and state: shell tracers (interpolated), muzzle flash, impact dust /
 ## sparks, hit flashes per armour result, the ricochet bounce streak, explosion and burning wrecks, and the screen
 ## shake requests. All numbers in `data/view/effects.json`. Cosmetic only; the randomness is a view-side RNG.
+##
+## **Fair view (ADR 0016):** with a [SightView] only what the player's team can see is drawn. Always shown: everything of
+## the team's own tanks (shots, tracers, flashes, hits on them), hits on a friendly tank, wreck fires. Enemy muzzle flashes
+## and smoke only while the shooter is seen; an enemy tracer while the shooter is seen or the shell is in the team's sight;
+## impacts, ricochet streaks and explosions of enemy tanks only when the tank was seen (or the shot was ours); dust and
+## sparks of an enemy's shell only where the team sees the point. Without a SightView everything is drawn.
 
 ## Screen shake wanted (trauma 0..1 added to the camera).
 signal shake_requested(trauma: float)
@@ -26,6 +32,8 @@ class Tracer extends RefCounted:
 	var dir: Vector2
 	var height: float = 1.0
 	var dying: bool = false
+	var shooter: int = -1
+	var shown: bool = true
 
 var _fx: Dictionary
 var _tank_cfg: Dictionary
@@ -41,11 +49,15 @@ var _tracer_mat: StandardMaterial3D
 var _part_mesh: SphereMesh
 var _part_mats: Dictionary = {}
 var _caliber: Dictionary = {}       # tank id -> caliber mm
+var _sight: SightView = null
 
 
-## [param fx_cfg] = `effects.json`, [param tank_cfg] = `world.json` `tank` (hit heights).
-func setup(match: Match, db: DataDB, fx_cfg: Dictionary, tank_cfg: Dictionary, player_id: int, view_seed: int) -> void:
+## [param fx_cfg] = `effects.json`, [param tank_cfg] = `world.json` `tank` (hit heights), [param sight] the team's sight
+## (null = draw everything).
+func setup(match: Match, db: DataDB, fx_cfg: Dictionary, tank_cfg: Dictionary, player_id: int, view_seed: int,
+		sight: SightView = null) -> void:
 	_match = match
+	_sight = sight
 	_db = db
 	_fx = fx_cfg
 	_tank_cfg = tank_cfg
@@ -77,6 +89,7 @@ func on_step(events: Array[SimEvent]) -> void:
 		if tr != null:
 			tr.from = s.prev_pos
 			tr.to = s.pos
+			tr.shown = _tracer_shown(tr, s.pos)
 	for id: int in _tracers.keys():
 		if live.has(id):
 			continue
@@ -88,6 +101,7 @@ func on_step(events: Array[SimEvent]) -> void:
 		tr.from = tr.to
 		tr.to = end
 		tr.dying = true
+		tr.shown = tr.shown or _tracer_shown(tr, end)
 	for e in events:
 		match e.type:
 			&"shell_hit":
@@ -100,10 +114,14 @@ func on_step(events: Array[SimEvent]) -> void:
 				_remove_wreck_fx(int(e.data["tank"]))
 
 
-## Draws the tracers at [param alpha] between the last two ticks.
-func render(alpha: float) -> void:
+## Draws the tracers at [param alpha] between the last two ticks. [param px_per_m] (screen pixels per metre near the
+## action, 0 = unknown) keeps them at least `tracer.min_px` wide and `min_len_px` long on screen when zoomed out.
+func render(alpha: float, px_per_m: float = 0.0) -> void:
 	var width := float(_fx["tracer"]["width_m"])
 	var streak := float(_fx["tracer"]["streak_len_m"])
+	if px_per_m > 0.0:
+		width = maxf(width, float(_fx["tracer"]["min_px"]) / px_per_m)
+		streak = maxf(streak, float(_fx["tracer"]["min_len_px"]) / px_per_m)
 	for id: int in _tracers:
 		var tr: Tracer = _tracers[id]
 		var head := tr.from.lerp(tr.to, alpha)
@@ -113,7 +131,7 @@ func render(alpha: float) -> void:
 		tr.node.position = ViewUtil.v3(mid, tr.height)
 		tr.node.rotation.y = -SimMath.heading_of(tr.dir)
 		tr.node.scale = Vector3(width, width, length)
-		tr.node.visible = true
+		tr.node.visible = tr.shown
 
 
 ## Removes every effect (new match).
@@ -169,15 +187,18 @@ func _on_shot(d: Dictionary) -> void:
 	tr.to = pos
 	tr.dir = dir
 	tr.height = height
+	tr.shooter = tank.id
+	tr.shown = _shooter_shown(tank)
 	_tracers[shell_id] = tr
 	_shell_dirs[shell_id] = dir
 	var mf: Dictionary = _fx["muzzle_flash"]
 	var cal: float = _caliber[tank.id]
 	var radius := float(mf["radius_per_100mm_m"]) * cal / 100.0
-	_flash(ViewUtil.v3(pos, height), radius, float(mf["duration_s"]), ViewUtil.color(mf["color"]))
-	_burst(ViewUtil.v3(pos, height), Vector3(dir.x, float(mf["smoke_up"]), dir.y), int(mf["smoke_count"]),
-		float(mf["smoke_lifetime_s"]), float(mf["smoke_size_m"]), float(mf["smoke_speed_mps"]),
-		ViewUtil.color(mf["smoke_color"]), float(mf["smoke_spread_deg"]), float(mf["smoke_gravity_mps2"]))
+	if tr.shown:   # an unseen enemy's muzzle flash and smoke would give its position away
+		_flash(ViewUtil.v3(pos, height), radius, float(mf["duration_s"]), ViewUtil.color(mf["color"]))
+		_burst(ViewUtil.v3(pos, height), Vector3(dir.x, float(mf["smoke_up"]), dir.y), int(mf["smoke_count"]),
+			float(mf["smoke_lifetime_s"]), float(mf["smoke_size_m"]), float(mf["smoke_speed_mps"]),
+			ViewUtil.color(mf["smoke_color"]), float(mf["smoke_spread_deg"]), float(mf["smoke_gravity_mps2"]))
 	if tank.id == _player_id:
 		shake_requested.emit(float(_fx["shake"]["own_shot_per_100mm"]) * cal / 100.0)
 
@@ -191,11 +212,12 @@ func _on_hit(d: Dictionary) -> void:
 	var h: Dictionary = _fx["hit"][result]
 	var shape: Dictionary = _fx["hit_shape"]
 	var at := ViewUtil.v3(p, y)
-	_flash(at, float(h["flash_radius_m"]), float(h["flash_duration_s"]), ViewUtil.color(h["color"]))
-	_burst(at, Vector3.UP, int(h["count"]), float(h["lifetime_s"]), float(h["size_m"]), float(h["speed_mps"]),
-		ViewUtil.color(h["color"]), float(shape["spread_deg"]), float(shape["gravity_mps2"]))
-	if result == "ricochet":
-		_bounce(p, y, target, d)
+	if _hit_shown(target, owner_id):
+		_flash(at, float(h["flash_radius_m"]), float(h["flash_duration_s"]), ViewUtil.color(h["color"]))
+		_burst(at, Vector3.UP, int(h["count"]), float(h["lifetime_s"]), float(h["size_m"]), float(h["speed_mps"]),
+			ViewUtil.color(h["color"]), float(shape["spread_deg"]), float(shape["gravity_mps2"]))
+		if result == "ricochet":
+			_bounce(p, y, target, d)
 	if int(d["target"]) == _player_id:
 		var cal: float = _caliber.get(owner_id, 75.0)
 		var mult: float = float(_fx["shake"]["result_mult"][result])
@@ -206,6 +228,8 @@ func _on_expired(d: Dictionary) -> void:
 	var reason: String = d["reason"]
 	var p := Vector2(float(d["point"][0]), float(d["point"][1]))
 	var owner_tank: TankState = _match.state.tanks[int(d["owner"])]
+	if _sight != null and not _sight.friendly(owner_tank) and not _sight.point_seen(_match.state, p):
+		return   # an unseen enemy's shell ends out of sight: no dust or sparks to give it away
 	if reason == "obstacle" or reason == "low_cover":
 		var w: Dictionary = _fx["wall"]
 		var at := ViewUtil.v3(p, owner_tank.def.muzzle_height_m * float(w["height_frac"]))
@@ -224,9 +248,10 @@ func _on_destroyed(d: Dictionary) -> void:
 	var tank: TankState = _match.state.tanks[id]
 	var x: Dictionary = _fx["destroyed"]
 	var at := ViewUtil.v3(tank.pos, tank.def.hull_height_m)
-	_flash(at, float(x["flash_radius_m"]), float(x["flash_duration_s"]), ViewUtil.color(x["explosion_color"]))
-	_burst(at, Vector3.UP, int(x["explosion_count"]), float(x["explosion_lifetime_s"]), float(x["explosion_size_m"]),
-		float(x["explosion_speed_mps"]), ViewUtil.color(x["explosion_color"]), float(x["spread_deg"]), float(x["gravity_mps2"]))
+	if _hit_shown(tank, int(d["by"])):   # the wreck fire below is always drawn: wrecks are
+		_flash(at, float(x["flash_radius_m"]), float(x["flash_duration_s"]), ViewUtil.color(x["explosion_color"]))
+		_burst(at, Vector3.UP, int(x["explosion_count"]), float(x["explosion_lifetime_s"]), float(x["explosion_size_m"]),
+			float(x["explosion_speed_mps"]), ViewUtil.color(x["explosion_color"]), float(x["spread_deg"]), float(x["gravity_mps2"]))
 	_remove_wreck_fx(id)
 	var holder := Node3D.new()
 	holder.position = at
@@ -242,6 +267,23 @@ func _on_destroyed(d: Dictionary) -> void:
 	_wreck_fx[id] = holder
 	if id == _player_id:
 		shake_requested.emit(float(_fx["shake"]["destroyed"]))
+
+
+## True when a shot by [param shooter] is drawn muzzle-first: no sight rules, a friendly shooter, or an enemy in sight.
+func _shooter_shown(shooter: TankState) -> bool:
+	return _sight == null or _sight.friendly(shooter) or _sight.was_seen(shooter.id)
+
+
+## A tracer is drawn while its shooter is shown or the shell itself is in the team's sight.
+func _tracer_shown(tr: Tracer, at: Vector2) -> bool:
+	if _sight == null:
+		return true
+	return _shooter_shown(_match.state.tanks[tr.shooter]) or _sight.point_seen(_match.state, at)
+
+
+## True when the effects of a hit on [param target] by tank [param owner_id] are drawn ([method SightView.hit_shown]).
+func _hit_shown(target: TankState, owner_id: int) -> bool:
+	return _sight == null or _sight.hit_shown(_match.state, target, owner_id)
 
 
 func _remove_wreck_fx(id: int) -> void:

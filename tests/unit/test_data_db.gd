@@ -320,6 +320,13 @@ func test_negative_pivot_offset_is_fine() -> void:
 	assert_eq(errors, PackedStringArray())
 
 
+func test_turret_box_offset_is_optional_and_may_be_negative() -> void:
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["shape"]["turret"]["box_offset_m"] = -0.8)
+	assert_eq(errors, PackedStringArray(), "optional float, either sign")
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["shape"]["turret"]["box_offset_m"] = "far")
+	assert_false(errors.is_empty(), "must be a number")
+
+
 func test_zero_roof_armour_is_fine() -> void:
 	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["armour"]["turret"]["roof_mm"] = 0)
 	assert_eq(errors, PackedStringArray(), "open-topped vehicles")
@@ -503,8 +510,11 @@ func test_view_schema_missing_key_wrong_type_and_colour() -> void:
 	(broken["follow"] as Dictionary).erase("pitch_deg")
 	_assert_error(_load_with_view("camera", broken), ["view/camera.json", "follow.pitch_deg", "missing"])
 	broken = real.duplicate(true)
-	broken["follow"]["zoom_min"] = 2.0
-	_assert_error(_load_with_view("camera", broken), ["follow.zoom_min", "zoom_max"])
+	broken["follow"]["zoom_rects_m"]["close"] = [400.0, 300.0]
+	_assert_error(_load_with_view("camera", broken), ["follow.zoom_rects_m", "close", "default"])
+	broken = real.duplicate(true)
+	broken["follow"]["zoom_rects_m"]["far"] = [200.0, -1.0]
+	_assert_error(_load_with_view("camera", broken), ["follow.zoom_rects_m.far", "> 0"])
 	var hud := JSON.parse_string(FileAccess.get_file_as_string("res://data/view/hud.json")) as Dictionary
 	hud["outline"]["colors"]["pen"] = [1.0, 0.0]
 	_assert_error(_load_with_view("hud", hud), ["view/hud.json", "outline.colors.pen", "colour"])
@@ -585,6 +595,9 @@ func test_ai_difficulty_keys_are_checked() -> void:
 	_assert_error(errors, ["ai/difficulty.json: levels.normal.reaction_ticks: must be >= 0"])
 	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["think_x"] = 1; d["brain"].erase("steer_gain"))
 	_assert_error(errors, ["ai/difficulty.json: brain.steer_gain: missing required key"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"].erase("flank_gain_frac"); d["brain"].erase("flank_step_deg"))
+	_assert_error(errors, ["ai/difficulty.json: brain.flank_gain_frac: missing required key"])
+	_assert_error(errors, ["ai/difficulty.json: brain.flank_step_deg: missing required key"])
 
 
 func test_ai_difficulty_cross_checks() -> void:

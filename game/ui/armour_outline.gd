@@ -7,7 +7,7 @@ extends Node3D
 ## The colours come from the sim's pure query [method Armour.expected_per_face] (enemy gun, enemy position, own tank):
 ## no second armour model here. A face pointing away from an enemy (`visible` false), and the side that is not facing
 ## it, take the neutral `hidden_color`. With several living enemies each strip shows the worst result among the
-## enemies it faces. No living enemy: all strips neutral.
+## enemies it faces. No living enemy the team sees: all strips neutral (ADR 0016: unseen enemies are not used).
 ##
 ## Hull strips hang on the tank's hull frame at roof height, turret strips on its turret frame at turret-roof height (on
 ## the ground the hull itself would hide the front and rear strips from the elevated camera); they turn with the tank.
@@ -64,8 +64,9 @@ func hide_all() -> void:
 		(_strips[key] as MeshInstance3D).visible = false
 
 
-## Recolours the strips from the sim state: own tank [param own] against every living enemy.
-func refresh(match: Match, own: TankState) -> void:
+## Recolours the strips from the sim state: own tank [param own] against every living enemy the team sees
+## ([param seen], ids from [SightView]; an enemy out of sight must not show where it is by colouring a face).
+func refresh(match: Match, own: TankState, seen: Array[int]) -> void:
 	if not own.alive:
 		hide_all()
 		return
@@ -75,7 +76,7 @@ func refresh(match: Match, own: TankState) -> void:
 		worst[key] = -1
 		(_strips[key] as MeshInstance3D).visible = true
 	for enemy in match.state.tanks:
-		if enemy.team == own.team or not enemy.alive:
+		if enemy.team == own.team or not enemy.alive or not seen.has(enemy.id):
 			continue
 		var per_face := Armour.expected_per_face(enemy.def.gun, enemy.pivot(), own, match.rules.armour)
 		for part: String in per_face:

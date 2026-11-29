@@ -1,45 +1,189 @@
 extends GutTest
-## CameraMath: ultrawide fov clamp, look-ahead, smoothing, ground ray, zoom.
+## CameraMath: the camera fits one world rectangle on every screen (ADR 0016), zoom keys, look-ahead, smoothing, ground ray.
 
 const V_FOV := 40.0
-const MAX_H := 67.0
+const PITCH := 55.0
+const FOCUS_H := 1.0
+const ASPECTS: Array[float] = [3440.0 / 1440.0, 16.0 / 9.0, 16.0 / 10.0, 4.0 / 3.0]
 
 
-func test_h_fov_round_trip() -> void:
+func test_h_fov_follows_the_aspect() -> void:
 	var h := CameraMath.h_fov_deg(40.0, 16.0 / 9.0)
 	assert_between(h, 65.5, 66.5, "40 deg vertical at 16:9 is ~65.8 deg horizontal")
-	assert_almost_eq(CameraMath.v_fov_deg(h, 16.0 / 9.0), 40.0, 1e-6)
+	assert_gt(CameraMath.h_fov_deg(40.0, 3440.0 / 1440.0), h, "no clamp: an ultrawide sees a wider angle")
+	assert_almost_eq(CameraMath.h_fov_deg(40.0, 0.0), h, 1e-9, "a bad aspect counts as 16:9")
 
 
-func test_16_9_keeps_height() -> void:
-	var r := CameraMath.fit(V_FOV, 16.0 / 9.0, MAX_H)
-	assert_true(r["keep_height"])
-	assert_eq(r["fov_deg"], V_FOV)
+# --- fit one world rectangle ---------------------------------------------------------------------------------
+
+var _follow: Dictionary = {}
 
 
-func test_ultrawide_holds_horizontal_view() -> void:
-	var r := CameraMath.fit(V_FOV, 3440.0 / 1440.0, MAX_H)
-	assert_false(r["keep_height"], "21:9 would show more than 67 deg: width is kept")
-	assert_eq(r["fov_deg"], MAX_H)
-	assert_lt(r["v_fov_deg"], V_FOV, "a little less vertically")
-	assert_almost_eq(CameraMath.h_fov_deg(r["v_fov_deg"], 3440.0 / 1440.0), MAX_H, 1e-6)
+func _f() -> Dictionary:
+	if _follow.is_empty():
+		var db := DataDB.new()
+		db.load_dir("res://data")
+		_follow = db.view("camera")["follow"]
+	return _follow
 
 
-func test_narrower_than_16_9_keeps_height() -> void:
-	assert_true(CameraMath.fit(V_FOV, 4.0 / 3.0, MAX_H)["keep_height"])
-	assert_true(CameraMath.fit(V_FOV, 1.0, MAX_H)["keep_height"])
+func _rect_at(u: float) -> Vector2:
+	var f := _f()
+	var r: Dictionary = f["zoom_rects_m"]
+	return CameraMath.zoom_rect(u, float(f["zoom_default"]), Vector2(r["close"][0], r["close"][1]),
+		Vector2(r["default"][0], r["default"][1]), Vector2(r["far"][0], r["far"][1]))
 
 
-func test_exactly_at_the_maximum_keeps_height() -> void:
-	var aspect := 2.0
-	var exact := CameraMath.h_fov_deg(V_FOV, aspect)
-	assert_true(CameraMath.fit(V_FOV, aspect, exact)["keep_height"])
-	assert_false(CameraMath.fit(V_FOV, aspect, exact - 0.01)["keep_height"])
+## Largest |ndc| over the four ground corners of [param rect] centred under the focus at distance [param d].
+func _corner_extent(rect: Vector2, d: float, aspect: float) -> Vector2:
+	var worst := Vector2.ZERO
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var n := CameraMath.ground_ndc(Vector2(sx * rect.x * 0.5, sz * rect.y * 0.5), 0.0, Vector2.ZERO, FOCUS_H, PITCH,
+				d, V_FOV, aspect)
+			worst = Vector2(maxf(worst.x, absf(n.x)), maxf(worst.y, absf(n.y)))
+	return worst
 
 
-func test_bad_aspect_counts_as_16_9() -> void:
-	assert_true(CameraMath.fit(V_FOV, 0.0, MAX_H)["keep_height"])
-	assert_true(CameraMath.fit(V_FOV, -3.0, MAX_H)["keep_height"])
+func test_the_same_world_rectangle_fits_every_screen_at_every_zoom() -> void:
+	var screens: Array[Vector2] = [Vector2(3440, 1440), Vector2(2560, 1440), Vector2(1920, 1080), Vector2(1920, 1200)]
+	for u in [0.0, 0.25, float(_f()["zoom_default"]), 0.75, 1.0]:
+		var rect := _rect_at(u)
+		for sc in screens:
+			var aspect := sc.x / sc.y
+			var d := CameraMath.fit_distance(rect, FOCUS_H, PITCH, V_FOV, aspect)
+			var ext := _corner_extent(rect, d, aspect)
+			var label := "u %s screen %s" % [u, sc]
+			assert_lte(maxf(ext.x, ext.y), 1.0 + 1e-6, "every corner inside the screen, " + label)
+			assert_gte(maxf(ext.x, ext.y), 1.0 - 1e-6, "tight on at least one axis (fit, not fill), " + label)
+			var nearer := _corner_extent(rect, d * 0.98, aspect)
+			assert_gt(maxf(nearer.x, nearer.y), 1.0, "any closer and a corner is cut off, " + label)
+		assert_eq(_rect_at(u), rect, "the rectangle depends on the zoom only, never on the screen")
+
+
+func test_16_9_is_tight_on_both_axes_and_wider_or_taller_screens_only_add_terrain() -> void:
+	var rect := _rect_at(float(_f()["zoom_default"]))
+	var d169 := CameraMath.fit_distance(rect, FOCUS_H, PITCH, V_FOV, 16.0 / 9.0)
+	var ext := _corner_extent(rect, d169, 16.0 / 9.0)
+	assert_gt(ext.x, 0.985, "16:9: the default rectangle also fills the width")
+	assert_gt(ext.y, 0.985, "and the height")
+	var dwide := CameraMath.fit_distance(rect, FOCUS_H, PITCH, V_FOV, 3440.0 / 1440.0)
+	assert_almost_eq(dwide, d169, d169 * 0.01, "ultrawide: same camera distance (the depth binds), so the same height, plus the sides")
+	assert_gt(CameraMath.fit_distance(rect, FOCUS_H, PITCH, V_FOV, 4.0 / 3.0), d169, "4:3 is bound by the width: farther")
+	assert_gt(CameraMath.fit_distance(rect, FOCUS_H, PITCH, V_FOV, 16.0 / 10.0), d169)
+
+
+func test_zoom_rect_keys_and_log_interpolation() -> void:
+	var f := _f()
+	var mid := float(f["zoom_default"])
+	var close := _rect_at(0.0)
+	var def := _rect_at(mid)
+	var far := _rect_at(1.0)
+	assert_eq(close, Vector2(f["zoom_rects_m"]["close"][0], f["zoom_rects_m"]["close"][1]))
+	assert_eq(def, Vector2(f["zoom_rects_m"]["default"][0], f["zoom_rects_m"]["default"][1]))
+	assert_gte(far.x, 200.0, "far is at least 200 m across, east-west")
+	assert_gte(far.y, 200.0, "and north-south: the whole 200 m sight circle fits")
+	var half := _rect_at(mid * 0.5)
+	assert_almost_eq(half.x, sqrt(close.x * def.x), 1e-6, "geometric middle")
+	var last := _rect_at(0.0)
+	for i in range(1, 21):
+		var r := _rect_at(float(i) / 20.0)
+		assert_gt(r.x, last.x, "monotone: zooming out always shows more")
+		assert_gt(r.y, last.y)
+		last = r
+	assert_eq(_rect_at(-3.0), close, "clamped")
+	assert_eq(_rect_at(9.0), far)
+	assert_almost_eq(CameraMath.zoom_keyed(0.0, 0.5, 0.8, 1.0, 0.1), 0.8, 1e-9)
+	assert_almost_eq(CameraMath.zoom_keyed(0.5, 0.5, 0.8, 1.0, 0.1), 1.0, 1e-9)
+	assert_almost_eq(CameraMath.zoom_keyed(1.0, 0.5, 0.8, 1.0, 0.1), 0.1, 1e-9)
+	assert_almost_eq(CameraMath.zoom_keyed(0.75, 0.5, 0.8, 1.0, 0.1), 0.55, 1e-9)
+
+
+## Pixels (of a screen of [param screen]) along the east-west direction of a [param length] m hull at the screen centre.
+func _hull_px(rect: Vector2, screen: Vector2, length: float) -> float:
+	var aspect := screen.x / screen.y
+	var d := CameraMath.fit_distance(rect, FOCUS_H, PITCH, V_FOV, aspect)
+	var a := CameraMath.ground_ndc(Vector2(-length * 0.5, 0.0), 0.0, Vector2.ZERO, FOCUS_H, PITCH, d, V_FOV, aspect)
+	var b := CameraMath.ground_ndc(Vector2(length * 0.5, 0.0), 0.0, Vector2.ZERO, FOCUS_H, PITCH, d, V_FOV, aspect)
+	return (b.x - a.x) * 0.5 * screen.x
+
+
+func test_tanks_are_readable_at_the_default_and_close_zoom() -> void:
+	var def := _rect_at(float(_f()["zoom_default"]))
+	assert_between(_hull_px(def, Vector2(2560, 1440), 6.0), 80.0, 120.0, "default, 1440p: a 6 m hull is 80-120 px")
+	assert_between(_hull_px(def, Vector2(3440, 1440), 6.0), 80.0, 120.0, "default, ultrawide 1440p")
+	assert_between(_hull_px(_rect_at(0.0), Vector2(2560, 1440), 6.0), 130.0, 170.0, "close, 1440p: ~150 px")
+	for sc: Vector2 in [Vector2(1920, 1080), Vector2(1920, 1200), Vector2(1440, 1080)]:
+		assert_gte(_hull_px(def, sc, 6.0), 50.0, "default zoom stays readable (>= 50 px at 1080p-class) on %s" % sc)
+
+
+func test_look_ahead_keeps_the_tank_on_screen_at_every_zoom_and_aspect() -> void:
+	var f := _f()
+	var margin := float(f["safe_margin"])
+	for aspect in ASPECTS:
+		for u in [0.0, 0.3, 0.5, 0.8, 1.0]:
+			var d := CameraMath.fit_distance(_rect_at(u), FOCUS_H, PITCH, V_FOV, aspect)
+			var scale := CameraMath.zoom_keyed(u, float(f["zoom_default"]), float(f["lookahead_scale"]["close"]),
+				float(f["lookahead_scale"]["default"]), float(f["lookahead_scale"]["far"]))
+			for prefix in ["", "precise_"]:
+				for ndc in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+					var wanted := CameraMath.lookahead_offset(ndc, float(f[prefix + "lookahead_x_m"]) * scale,
+						float(f[prefix + "lookahead_z_m"]) * scale)
+					var got := CameraMath.limit_offset(Vector2(7, -3), wanted, FOCUS_H, PITCH, d, V_FOV, aspect, margin)
+					var n := _inside(Vector2(7, -3), got, d, aspect)
+					assert_lte(absf(n.x), 1.0 - margin + 1e-4, "x inside the safe margin %s %s %s %s" % [aspect, u, prefix, ndc])
+					assert_lte(absf(n.y), 1.0 - margin + 1e-4, "y inside the safe margin %s %s %s %s" % [aspect, u, prefix, ndc])
+
+
+func test_look_ahead_shrinks_when_zoomed_out() -> void:
+	var f := _f()
+	var s: Dictionary = f["lookahead_scale"]
+	var mid := float(f["zoom_default"])
+	var near := CameraMath.zoom_keyed(mid, mid, float(s["close"]), float(s["default"]), float(s["far"]))
+	var far := CameraMath.zoom_keyed(1.0, mid, float(s["close"]), float(s["default"]), float(s["far"]))
+	assert_lt(far, near * 0.5, "far out the own tank stays near the centre")
+	var d := CameraMath.fit_distance(_rect_at(1.0), FOCUS_H, PITCH, V_FOV, 16.0 / 9.0)
+	var d0 := CameraMath.fit_distance(_rect_at(mid), FOCUS_H, PITCH, V_FOV, 16.0 / 9.0)
+	var offset_far := CameraMath.limit_offset(Vector2.ZERO, CameraMath.lookahead_offset(Vector2(1, 0), float(f["lookahead_x_m"]) * far,
+		float(f["lookahead_z_m"]) * far), FOCUS_H, PITCH, d, V_FOV, 16.0 / 9.0, float(f["safe_margin"]))
+	var offset_mid := CameraMath.limit_offset(Vector2.ZERO, CameraMath.lookahead_offset(Vector2(1, 0), float(f["lookahead_x_m"]) * near,
+		float(f["lookahead_z_m"]) * near), FOCUS_H, PITCH, d0, V_FOV, 16.0 / 9.0, float(f["safe_margin"]))
+	assert_lt(offset_far.length(), offset_mid.length())
+
+
+## Ground distance from the tank to the screen edge in a direction, with the cursor at the screen edge that way.
+func _reach(dir: Vector2, aspect: float) -> float:
+	var f := _f()
+	var u := float(f["zoom_default"])
+	var d := CameraMath.fit_distance(_rect_at(u), FOCUS_H, PITCH, V_FOV, aspect)
+	var wanted := CameraMath.lookahead_offset(dir, float(f["lookahead_x_m"]), float(f["lookahead_z_m"]))
+	var off := CameraMath.limit_offset(Vector2.ZERO, wanted, FOCUS_H, PITCH, d, V_FOV, aspect, float(f["safe_margin"]))
+	var k := 0.0
+	while k < 400.0:   # walk from the tank along dir until the point leaves the screen
+		var n := CameraMath.ground_ndc(dir * k, 0.0, off, FOCUS_H, PITCH, d, V_FOV, aspect)
+		if n == Vector2.INF or absf(n.x) > 1.0 or absf(n.y) > 1.0:
+			break
+		k += 0.1
+	return k
+
+
+func test_default_zoom_with_full_look_ahead_sees_the_sight_range_on_16_9() -> void:
+	assert_gte(_reach(Vector2.RIGHT, 16.0 / 9.0), 98.0, "east: ~100 m from the own tank")
+	assert_gte(_reach(Vector2.LEFT, 16.0 / 9.0), 98.0, "west")
+	assert_gte(_reach(Vector2.UP, 16.0 / 9.0), 98.0, "north (the safe margin allows ~115 m)")
+	assert_gte(_reach(Vector2.DOWN, 16.0 / 9.0), 65.0, "south is shorter (the near ground is compressed less)")
+	assert_gte(_reach(Vector2.RIGHT, 3440.0 / 1440.0), _reach(Vector2.RIGHT, 16.0 / 9.0), "ultrawide: never less")
+
+
+func test_far_zoom_shows_the_whole_sight_circle_around_the_tank() -> void:
+	var f := _f()
+	for aspect in ASPECTS:
+		var d := CameraMath.fit_distance(_rect_at(1.0), FOCUS_H, PITCH, V_FOV, aspect)
+		for k in 16:
+			var a := TAU * float(k) / 16.0
+			var p := Vector2(sin(a), -cos(a)) * 100.0   # a point on the 100 m sight circle
+			var n := CameraMath.ground_ndc(p, 0.0, Vector2.ZERO, FOCUS_H, PITCH, d, V_FOV, aspect)
+			assert_lt(maxf(absf(n.x), absf(n.y)), 1.0, "sight circle inside the screen at far zoom, aspect %s angle %d" % [aspect, k * 22])
 
 
 func test_lookahead_comes_from_the_screen_offset() -> void:
@@ -49,7 +193,7 @@ func test_lookahead_comes_from_the_screen_offset() -> void:
 
 
 func _inside(tank: Vector2, offset: Vector2, dist: float, aspect: float) -> Vector2:
-	return CameraMath.ground_ndc(tank, 1.0, tank + offset, 1.0, 55.0, dist, 40.0, 67.0, aspect)
+	return CameraMath.ground_ndc(tank, 1.0, tank + offset, 1.0, 55.0, dist, 40.0, aspect)
 
 
 func test_ground_ndc_centre_and_direction() -> void:
@@ -64,11 +208,11 @@ func test_ground_ndc_centre_and_direction() -> void:
 func test_limit_offset_keeps_the_tank_on_screen_for_any_cursor() -> void:
 	var margin := 0.12
 	for aspect in [16.0 / 9.0, 3440.0 / 1440.0, 4.0 / 3.0]:
-		for dist in [44.0 / 1.3, 44.0, 44.0 / 0.8]:
+		for dist in [34.0, 44.0, 55.0, 130.0, 300.0]:
 			for ndc in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(0, 1), Vector2(1, 0)]:
 				for x_m in [14.0, 24.0, 60.0]:   # also absurd look-aheads: the limit must still hold
 					var wanted := CameraMath.lookahead_offset(ndc, x_m, x_m * 0.7)
-					var got := CameraMath.limit_offset(Vector2(3, 4), wanted, 1.0, 55.0, dist, 40.0, 67.0, aspect, margin)
+					var got := CameraMath.limit_offset(Vector2(3, 4), wanted, 1.0, 55.0, dist, 40.0, aspect, margin)
 					var n := _inside(Vector2(3, 4), got, dist, aspect)
 					assert_lte(absf(n.x), 1.0 - margin + 1e-4, "x on screen %s %s %s" % [aspect, dist, ndc])
 					assert_lte(absf(n.y), 1.0 - margin + 1e-4, "y on screen %s %s %s" % [aspect, dist, ndc])
@@ -77,18 +221,7 @@ func test_limit_offset_keeps_the_tank_on_screen_for_any_cursor() -> void:
 
 func test_limit_offset_leaves_small_offsets_alone() -> void:
 	var small := Vector2(2.0, -2.0)
-	assert_eq(CameraMath.limit_offset(Vector2.ZERO, small, 1.0, 55.0, 44.0, 40.0, 67.0, 16.0 / 9.0, 0.12), small)
-
-
-func test_default_lookahead_data_is_inside_the_margin_even_with_rmb() -> void:
-	var db := DataDB.new()
-	db.load_dir("res://data")
-	var f: Dictionary = db.view("camera")["follow"]
-	for prefix in ["", "precise_"]:
-		var wanted := CameraMath.lookahead_offset(Vector2(1, 1), float(f[prefix + "lookahead_x_m"]), float(f[prefix + "lookahead_z_m"]))
-		var got := CameraMath.limit_offset(Vector2.ZERO, wanted, float(f["focus_height_m"]), float(f["pitch_deg"]),
-			float(f["distance_m"]) / float(f["zoom_max"]), float(f["fov_deg"]), float(f["max_h_fov_deg"]), 16.0 / 9.0, float(f["safe_margin"]))
-		assert_lte(got.distance_to(wanted), wanted.length() * 0.35, "%slook-ahead is mostly usable, not mostly clipped" % prefix)
+	assert_eq(CameraMath.limit_offset(Vector2.ZERO, small, 1.0, 55.0, 44.0, 40.0, 16.0 / 9.0, 0.12), small)
 
 
 func test_smooth_damp_converges_without_overshoot() -> void:
@@ -138,10 +271,11 @@ func test_smooth_damp_frame_rate_independent_enough() -> void:
 	assert_almost_eq(a.x, b.x, 0.02, "same time, different frame rate: nearly the same")
 
 
-func test_zoom_steps_clamp() -> void:
-	assert_almost_eq(CameraMath.step_zoom(1.0, 1, 0.05, 0.8, 1.3), 1.05, 1e-9)
-	assert_eq(CameraMath.step_zoom(1.28, 3, 0.05, 0.8, 1.3), 1.3)
-	assert_eq(CameraMath.step_zoom(0.82, -5, 0.05, 0.8, 1.3), 0.8)
+func test_zoom_steps_clamp_and_wheel_in_goes_close() -> void:
+	assert_almost_eq(CameraMath.step_zoom(0.5, 1, 0.1), 0.4, 1e-9, "wheel in = towards the close rectangle (0)")
+	assert_almost_eq(CameraMath.step_zoom(0.5, -1, 0.1), 0.6, 1e-9)
+	assert_eq(CameraMath.step_zoom(0.05, 3, 0.1), 0.0)
+	assert_eq(CameraMath.step_zoom(0.95, -3, 0.1), 1.0)
 
 
 func test_ground_hit() -> void:

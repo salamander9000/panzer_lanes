@@ -1,31 +1,62 @@
 class_name CameraMath
 extends RefCounted
-## Pure camera maths (no nodes): ultrawide fov clamp, look-ahead, critically damped smoothing, ground ray.
+## Pure camera maths (no nodes): fit one world rectangle on every screen, zoom keys, look-ahead, critically damped smoothing,
+## ground ray.
 ## Tuning comes from `data/view/camera.json`.
 
 
 ## Horizontal fov (deg) of a camera with vertical fov [param v_fov_deg] and [param aspect] (width / height).
 static func h_fov_deg(v_fov_deg: float, aspect: float) -> float:
-	return rad_to_deg(2.0 * atan(tan(deg_to_rad(v_fov_deg) * 0.5) * aspect))
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(v_fov_deg) * 0.5) * _aspect(aspect)))
 
 
-## Vertical fov (deg) of a camera with horizontal fov [param h_fov_deg] and [param aspect].
-static func v_fov_deg(h_fov_deg_value: float, aspect: float) -> float:
-	return rad_to_deg(2.0 * atan(tan(deg_to_rad(h_fov_deg_value) * 0.5) / aspect))
+## A non-positive aspect counts as 16:9.
+static func _aspect(aspect: float) -> float:
+	return aspect if aspect > 0.0 else 16.0 / 9.0
 
 
-## Ultrawide clamp. Returns `{keep_height: bool, fov_deg: float, h_fov_deg: float, v_fov_deg: float}`:
-## normally the vertical fov is [param v_fov_deg] (Godot `KEEP_HEIGHT`); when that would show more than
-## [param max_h_fov_deg] horizontally at [param aspect], the horizontal fov is held at the maximum instead (Godot
-## `KEEP_WIDTH`, `fov_deg` is then the horizontal one) and the vertical view shrinks. Exactly the maximum keeps the
-## height. A non-positive aspect counts as 16:9.
-static func fit(v_fov: float, aspect: float, max_h_fov_deg: float) -> Dictionary:
-	var a := aspect if aspect > 0.0 else 16.0 / 9.0
-	var h := h_fov_deg(v_fov, a)
-	if h <= max_h_fov_deg:
-		return {"keep_height": true, "fov_deg": v_fov, "h_fov_deg": h, "v_fov_deg": v_fov}
-	return {"keep_height": false, "fov_deg": max_h_fov_deg, "h_fov_deg": max_h_fov_deg,
-		"v_fov_deg": v_fov_deg(max_h_fov_deg, a)}
+## Camera distance (m, back along the pitch from the focus) at which the world rectangle [param rect] (`x` = east-west,
+## `y` = north-south metres on the ground, centred under the focus, which looks at height [param focus_h]) just fits the
+## screen of [param aspect] (width / height) with the vertical fov [param v_fov]: every corner is inside the screen and at
+## least one is on its edge (fit, not fill: the smallest such distance). Exact (closed form of [method ground_ndc]): a
+## wider screen is bound by the rectangle's depth, a narrower one by its width.
+static func fit_distance(rect: Vector2, focus_h: float, pitch_deg: float, v_fov: float, aspect: float) -> float:
+	var p := deg_to_rad(pitch_deg)
+	var tan_v := tan(deg_to_rad(v_fov) * 0.5)
+	var tan_h := tan_v * _aspect(aspect)
+	var forward := Vector3(0.0, -sin(p), -cos(p))
+	var up := Vector3(0.0, cos(p), -sin(p))
+	var best := 0.0
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var rel := Vector3(sx * rect.x * 0.5, -focus_h, sz * rect.y * 0.5)   # corner minus the focus, d-independent
+			var c := rel.dot(forward)   # depth = d + c, screen y numerator = rel . up (independent of d)
+			best = maxf(best, maxf(absf(rel.x) / tan_h - c, absf(rel.dot(up)) / tan_v - c))
+	return best
+
+
+## World rectangle for the zoom position [param u] (0 = close, [param mid] = default, 1 = far; [param close],
+## [param default_rect], [param far] in metres): geometric (log) interpolation of both sides between the neighbouring keys.
+static func zoom_rect(u: float, mid: float, close: Vector2, default_rect: Vector2, far: Vector2) -> Vector2:
+	var k := clampf(u, 0.0, 1.0)
+	var a := close
+	var b := default_rect
+	var t := 0.0
+	if k <= mid:
+		t = k / mid if mid > 0.0 else 1.0
+	else:
+		a = default_rect
+		b = far
+		t = (k - mid) / (1.0 - mid) if mid < 1.0 else 0.0
+	return Vector2(a.x * pow(b.x / a.x, t), a.y * pow(b.y / a.y, t))
+
+
+## Linear interpolation between three keys at the zoom positions 0, [param mid] and 1 (e.g. the look-ahead scale).
+static func zoom_keyed(u: float, mid: float, close: float, default_value: float, far: float) -> float:
+	var k := clampf(u, 0.0, 1.0)
+	if k <= mid:
+		return lerpf(close, default_value, k / mid if mid > 0.0 else 1.0)
+	return lerpf(default_value, far, (k - mid) / (1.0 - mid) if mid < 1.0 else 0.0)
 
 
 ## Look-ahead offset (metres, sim plane) from the cursor's screen position: [param ndc] = cursor offset from the screen
@@ -39,10 +70,10 @@ static func lookahead_offset(ndc: Vector2, x_m: float, z_m: float) -> Vector2:
 
 ## Screen position (-1..1 per axis, y down) of the ground-plane point [param point] at height [param point_h] seen by the
 ## follow camera focused on [param focus] (height [param focus_h]) from [param distance] back along [param pitch_deg], with
-## the same fov rules as [method fit]. Values beyond +-1 are off screen; a point behind the camera gives `Vector2.INF`.
+## the vertical fov [param v_fov] at [param aspect]. Values beyond +-1 are off screen; a point behind the camera gives
+## `Vector2.INF`.
 static func ground_ndc(point: Vector2, point_h: float, focus: Vector2, focus_h: float, pitch_deg: float,
-		distance: float, v_fov: float, max_h_fov_deg: float, aspect: float) -> Vector2:
-	var f := fit(v_fov, aspect, max_h_fov_deg)
+		distance: float, v_fov: float, aspect: float) -> Vector2:
 	var p := deg_to_rad(pitch_deg)
 	var focus3 := Vector3(focus.x, focus_h, focus.y)
 	var cam := focus3 + Vector3(0.0, sin(p) * distance, cos(p) * distance)
@@ -52,8 +83,8 @@ static func ground_ndc(point: Vector2, point_h: float, focus: Vector2, focus_h: 
 	var depth := rel.dot(forward)
 	if depth <= 1.0e-6:
 		return Vector2.INF
-	var tan_h := tan(deg_to_rad(float(f["h_fov_deg"])) * 0.5)
-	var tan_v := tan(deg_to_rad(float(f["v_fov_deg"])) * 0.5)
+	var tan_v := tan(deg_to_rad(v_fov) * 0.5)
+	var tan_h := tan_v * _aspect(aspect)
 	return Vector2(rel.x / (depth * tan_h), -rel.dot(up) / (depth * tan_v))
 
 
@@ -62,15 +93,15 @@ static func ground_ndc(point: Vector2, point_h: float, focus: Vector2, focus_h: 
 ## Returns the largest scaled offset that satisfies it (the full offset when it already does); the result never makes the
 ## tank leave the screen, whatever the cursor does.
 static func limit_offset(tank: Vector2, offset: Vector2, focus_h: float, pitch_deg: float, distance: float,
-		v_fov: float, max_h_fov_deg: float, aspect: float, margin: float) -> Vector2:
+		v_fov: float, aspect: float, margin: float) -> Vector2:
 	var lim := 1.0 - margin
-	if _tank_inside(tank, offset, focus_h, pitch_deg, distance, v_fov, max_h_fov_deg, aspect, lim):
+	if _tank_inside(tank, offset, focus_h, pitch_deg, distance, v_fov, aspect, lim):
 		return offset
 	var lo := 0.0
 	var hi := 1.0
 	for i in 28:
 		var mid := (lo + hi) * 0.5
-		if _tank_inside(tank, offset * mid, focus_h, pitch_deg, distance, v_fov, max_h_fov_deg, aspect, lim):
+		if _tank_inside(tank, offset * mid, focus_h, pitch_deg, distance, v_fov, aspect, lim):
 			lo = mid
 		else:
 			hi = mid
@@ -78,8 +109,8 @@ static func limit_offset(tank: Vector2, offset: Vector2, focus_h: float, pitch_d
 
 
 static func _tank_inside(tank: Vector2, offset: Vector2, focus_h: float, pitch_deg: float, distance: float,
-		v_fov: float, max_h_fov_deg: float, aspect: float, lim: float) -> bool:
-	var n := ground_ndc(tank, focus_h, tank + offset, focus_h, pitch_deg, distance, v_fov, max_h_fov_deg, aspect)
+		v_fov: float, aspect: float, lim: float) -> bool:
+	var n := ground_ndc(tank, focus_h, tank + offset, focus_h, pitch_deg, distance, v_fov, aspect)
 	return n != Vector2.INF and absf(n.x) <= lim and absf(n.y) <= lim
 
 
@@ -106,9 +137,9 @@ static func smooth_damp_f(current: float, target: float, velocity: float, smooth
 	return Vector2(r[0].x, r[1].x)
 
 
-## Zoom after wheel [param steps] (+ = in), clamped to the range.
-static func step_zoom(zoom: float, steps: int, step: float, zoom_min: float, zoom_max: float) -> float:
-	return clampf(zoom + float(steps) * step, zoom_min, zoom_max)
+## Zoom position after wheel [param steps] (+ = in, towards 0 = close), clamped to 0..1.
+static func step_zoom(zoom: float, steps: int, step: float) -> float:
+	return clampf(zoom - float(steps) * step, 0.0, 1.0)
 
 
 ## Where the ray from [param origin] along [param dir] meets the ground plane y = 0, as `Vector2(x, z)`; `Vector2.INF`

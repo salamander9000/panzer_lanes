@@ -9,6 +9,9 @@ var hull_root: Node3D = Node3D.new()
 ## Turret frame at the pivot, rotated by the turret yaw relative to the hull.
 var turret_root: Node3D = Node3D.new()
 
+## True once the wreck is gone (`wreck_expired`): the model stays hidden whatever the sight rules say.
+var expired: bool = false
+
 var _def: TankDef
 var _cfg: Dictionary
 var _hull_mat: StandardMaterial3D
@@ -94,6 +97,11 @@ func update(t: TankState, alpha: float) -> void:
 	turret_root.rotation.y = -SimMath.angle_diff(heading, yaw)
 	if not t.alive and not _dead:
 		_set_dead()
+
+
+## Shows or hides the whole tank (mesh and team plate) by the sight rules; an expired wreck stays hidden.
+func apply_visibility(shown: bool) -> void:
+	visible = shown and not expired
 
 
 ## Height (m) at which a hit on [param part] shows (effects, hit markers): a fraction of the hull height for the hull,

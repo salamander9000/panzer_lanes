@@ -257,6 +257,46 @@
     "height_m": 0.06,
     "update_hz": 10
   },
+  "tank_marker": {
+    "note": "Far-zoom readability: when a tank's hull is shorter than min_px on screen (1080p base units), a team-coloured square of size_px is drawn on it, fading in over fade_px below min_px. Own = blue, allies = blue, visible enemies = red.",
+    "min_px": 40,
+    "fade_px": 12,
+    "size_px": 14,
+    "outline_px": 2,
+    "outline_color": [0, 0, 0, 0.85],
+    "own_color": [0.35, 0.65, 1, 1.0],
+    "ally_color": [0.3, 0.55, 0.95, 1.0],
+    "enemy_color": [1, 0.25, 0.2, 1.0]
+  },
+  "sight_ring": {
+    "note": "Subtle ring on the ground at the own tank's sight range (vision_m). width_m is the ring's width in metres; it never gets thinner than min_px on screen.",
+    "color": [1, 1, 1, 0.22],
+    "width_m": 0.7,
+    "min_px": 2.0,
+    "height_m": 0.05,
+    "segments": 160
+  },
+  "edge_arrow": {
+    "note": "Enemies the team sees but whose screen position is outside the viewport get an arrow at the screen edge (inset margin_px) pointing at them, with the distance in metres; an enemy shot fired off-screen flashes it (flash_color, flash_scale x size) for flash_s.",
+    "margin_px": 30,
+    "size_px": 20,
+    "color": [1, 0.25, 0.2, 0.9],
+    "outline_color": [0, 0, 0, 0.85],
+    "font_size": 14,
+    "show_distance": true,
+    "flash_color": [1, 0.9, 0.4, 1.0],
+    "flash_s": 0.5,
+    "flash_scale": 1.6
+  },
+  "hit_direction": {
+    "note": "A hit on the own tank from a shooter the team does not see: a red arc of arc_deg half-angle at radius_px around the own tank, on the side the shell came from (the shell's flight direction reversed, not the shooter's real position), fading over duration_s.",
+    "radius_px": 150,
+    "arc_deg": 22,
+    "width_px": 10,
+    "arrow_px": 18,
+    "color": [1, 0.2, 0.15, 0.95],
+    "duration_s": 1.8
+  },
   "menu": {
     "panel_bg": [
       0.1,

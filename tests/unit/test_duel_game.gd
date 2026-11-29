@@ -3,6 +3,7 @@ extends GutTest
 ## view interpolation and the armour outline wiring. No rules are tested here; those live in tests/sim.
 
 var _db: DataDB
+const _SEEN: Array[int] = [1]   # the enemy the outline may use
 
 
 func before_all() -> void:
@@ -296,7 +297,7 @@ func test_outline_uses_the_sim_query_and_neutral_for_faces_turned_away() -> void
 	var o: ArmourOutline = made[0]
 	var own := m.state.tanks[0]
 	var enemy := m.state.tanks[1]   # 120 m north, facing us; we face north
-	o.refresh(m, own)
+	o.refresh(m, own, _SEEN)
 	var cols: Dictionary = _db.view("hud")["outline"]["colors"]
 	var per := Armour.expected_per_face(enemy.def.gun, enemy.pivot(), own, m.rules.armour)
 	assert_eq(_color_of(o, "hull_front"), ViewUtil.color(cols[per["hull"]["front"]["result"]]), "front = the sim's answer")
@@ -311,11 +312,11 @@ func test_outline_changes_when_the_hull_is_angled() -> void:
 	var made := _outline(m)
 	var o: ArmourOutline = made[0]
 	var own := m.state.tanks[0]
-	o.refresh(m, own)
+	o.refresh(m, own, _SEEN)
 	var square := _color_of(o, "hull_front")
 	assert_ne(square, ViewUtil.color(_db.view("hud")["outline"]["hidden_color"]), "square on: the front faces the enemy")
 	own.heading = deg_to_rad(75.0)   # sideways to the enemy: the left / right strip faces it now
-	o.refresh(m, own)
+	o.refresh(m, own, _SEEN)
 	var hidden := ViewUtil.color(_db.view("hud")["outline"]["hidden_color"])
 	assert_ne(_color_of(o, "hull_left"), hidden, "a side now faces the Tiger")
 	assert_eq(_color_of(o, "hull_right"), hidden, "the far side does not")
@@ -326,12 +327,12 @@ func test_outline_neutral_without_a_living_enemy_and_hidden_when_dead() -> void:
 	var made := _outline(m)
 	var o: ArmourOutline = made[0]
 	m.state.tanks[1].alive = false
-	o.refresh(m, m.state.tanks[0])
+	o.refresh(m, m.state.tanks[0], _SEEN)
 	var hidden := ViewUtil.color(_db.view("hud")["outline"]["hidden_color"])
 	for key: String in o._mats:
 		assert_eq(_color_of(o, key), hidden, key)
 	m.state.tanks[0].alive = false
-	o.refresh(m, m.state.tanks[0])
+	o.refresh(m, m.state.tanks[0], _SEEN)
 	assert_false((o._strips["hull_front"] as MeshInstance3D).visible)
 
 

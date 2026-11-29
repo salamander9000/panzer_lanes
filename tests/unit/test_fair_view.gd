@@ -1,0 +1,349 @@
+extends GutTest
+## Fair view (ADR 0016), game side: what is drawn follows the sim's sight rule. Enemy meshes, bars, markers, tracers,
+## effects and the armour outline only for enemies the team sees; wrecks always; markers when zoomed out; the sight ring;
+## edge arrows for visible enemies off screen; a direction arc for hits from an unseen shooter. Sight itself is tested
+## in tests/sim/test_vision.gd; camera fitting in test_camera_math.gd.
+
+var _db: DataDB
+
+
+func before_all() -> void:
+	_db = DataDB.new()
+	assert_eq(_db.load_dir("res://data"), PackedStringArray())
+
+
+## A started duel (headon: player (0, 60) facing north, enemy (0, -60), 120 m apart = out of the 100 m sight).
+func _duel(opponent: String = "still") -> Node:
+	var duel: Node = autofree(load("res://game/duel/duel.tscn").instantiate())
+	add_child(duel)
+	await get_tree().process_frame
+	duel._seed_arg = 3
+	duel._on_start_requested("pz4h", "m4_75", "headon", opponent)
+	return duel
+
+
+func _place(t: TankState, p: Vector2) -> void:
+	t.pos = p
+	t.prev_pos = p
+
+
+## Moves the enemy, asks the sight again and redraws.
+func _move_enemy(duel: Node, p: Vector2) -> void:
+	_place(duel._match.state.tanks[1], p)
+	duel._sight.refresh(duel._match.state)
+	duel._render(0.0, 0.0)
+
+
+## The cursor on the screen centre (no look-ahead), as the headless test window has no real mouse.
+func _centre_cursor(duel: Node) -> void:
+	duel.cursor_override = duel.get_viewport().get_visible_rect().size * 0.5
+
+
+# --- drawing follows sight ---------------------------------------------------------------------------------------
+
+func test_enemy_out_of_sight_is_not_drawn_in_sight_is_and_a_wreck_always_is() -> void:
+	var duel := await _duel()
+	var enemy: TankState = duel._match.state.tanks[1]
+	duel._render(0.0, 0.0)
+	assert_false(duel._views[1].visible, "120 m away: out of the 100 m sight, mesh and team plate hidden")
+	assert_true(duel._views[0].visible, "the own tank is always drawn")
+	assert_eq(duel._hud.enemy_bar_ids(), [] as Array[int], "no name / HP bar for an unseen enemy")
+	_move_enemy(duel, Vector2(0, 0))   # 60 m: clear line of sight along the x = 0 corridor
+	assert_true(duel._views[1].visible, "in sight: drawn")
+	assert_eq(duel._hud.enemy_bar_ids(), [1] as Array[int], "with its HP bar")
+	_move_enemy(duel, Vector2(0, -60))
+	assert_false(duel._views[1].visible, "out of sight again")
+	enemy.alive = false
+	enemy.hp = 0
+	duel._sight.refresh(duel._match.state)
+	duel._render(0.0, 0.0)
+	assert_true(duel._views[1].visible, "a wreck is always drawn, seen or not")
+	assert_eq(duel._hud.enemy_bar_ids(), [] as Array[int], "but a dead enemy has no HP bar")
+	duel._views[1].expired = true
+	duel._render(0.0, 0.0)
+	assert_false(duel._views[1].visible, "a wreck that expired is gone")
+
+
+func test_armour_outline_ignores_enemies_out_of_sight() -> void:
+	var duel := await _duel()
+	var hidden := ViewUtil.color(_db.view("hud")["outline"]["hidden_color"])
+	duel._outline.refresh(duel._match, duel._match.state.tanks[0], duel._sight.seen)
+	for key: String in duel._outline._mats:
+		assert_eq((duel._outline._mats[key] as StandardMaterial3D).albedo_color, hidden, "%s neutral: the enemy is not seen" % key)
+	_move_enemy(duel, Vector2(0, 0))
+	duel._outline.refresh(duel._match, duel._match.state.tanks[0], duel._sight.seen)
+	assert_ne((duel._outline._mats["hull_front"] as StandardMaterial3D).albedo_color, hidden, "seen: the front faces it")
+
+
+# --- tracers and effects ------------------------------------------------------------------------------------------
+
+func _fire(duel: Node, shooter: int, aim: Vector2) -> Array[SimEvent]:
+	var events: Array[SimEvent] = duel._match.step({shooter: TankCommand.make(0.0, 0.0, aim, true)})
+	duel._sight.refresh(duel._match.state)
+	duel._fx.on_step(events)
+	duel._hud.on_step(events)
+	return events
+
+
+func test_unseen_enemy_shot_has_no_flash_and_a_hidden_tracer_until_it_enters_sight() -> void:
+	var duel := await _duel()
+	var fx: FxView = duel._fx
+	var before := fx._timed.size()
+	var events := _fire(duel, 1, Vector2(0, 60))
+	assert_eq(events.filter(func(e: SimEvent) -> bool: return e.type == &"shot_fired").size(), 1, "the enemy fired")
+	assert_eq(fx._timed.size(), before, "no muzzle flash or smoke from an unseen gun")
+	assert_eq(fx._tracers.size(), 1)
+	var tr: FxView.Tracer = fx._tracers.values()[0]
+	assert_false(tr.shown, "tracer hidden while the shell is out of the team's sight")
+	var became_visible := false
+	for i in 40:
+		var ev: Array[SimEvent] = duel._match.step({})
+		duel._sight.refresh(duel._match.state)
+		fx.on_step(ev)
+		if fx._tracers.has(tr_id(fx, tr)) and tr.shown:
+			became_visible = true
+			break
+		if not fx._tracers.has(tr_id(fx, tr)):
+			break
+	assert_true(became_visible or tr.shown, "the shell is drawn once it flies into the own tank's sight")
+
+
+func tr_id(fx: FxView, tr: FxView.Tracer) -> int:
+	for id: int in fx._tracers:
+		if fx._tracers[id] == tr:
+			return id
+	return -1
+
+
+func test_seen_enemy_shot_and_own_shots_are_drawn() -> void:
+	var duel := await _duel()
+	_move_enemy(duel, Vector2(0, 0))
+	var fx: FxView = duel._fx
+	var before := fx._timed.size()
+	_fire(duel, 1, Vector2(0, 60))
+	assert_gt(fx._timed.size(), before, "a seen enemy's muzzle flash and smoke are drawn")
+	assert_true((fx._tracers.values()[0] as FxView.Tracer).shown)
+	_move_enemy(duel, Vector2(0, -60))   # unseen again
+	fx.clear()
+	before = fx._timed.size()
+	_fire(duel, 0, Vector2(0, -60))
+	assert_gt(fx._timed.size(), before, "our own muzzle flash is always drawn, even firing blind")
+	assert_true((fx._tracers.values()[0] as FxView.Tracer).shown, "and our own tracer")
+
+
+func test_hit_on_the_own_tank_is_always_shown_even_from_an_unseen_shooter() -> void:
+	var duel := await _duel()
+	var fx: FxView = duel._fx
+	var ev := SimEvent.new(1, &"shell_hit", _hit_data(1, 0))
+	var before := fx._timed.size()
+	fx.on_step([ev] as Array[SimEvent])
+	assert_gt(fx._timed.size(), before, "hit flash on our own tank")
+	# a hit on the unseen enemy by nobody we know (e.g. fired by the enemy at its own side): not shown
+	var ev2 := SimEvent.new(1, &"shell_hit", _hit_data(1, 1))
+	before = fx._timed.size()
+	fx.on_step([ev2] as Array[SimEvent])
+	assert_eq(fx._timed.size(), before, "an unseen enemy's impact is not drawn")
+
+
+func _hit_data(owner: int, target: int) -> Dictionary:
+	return {"shell": 99, "owner": owner, "target": target, "part": "hull", "face": "front", "impact_deg": 10.0,
+		"theta_deg": 10.0, "effective_mm": 80.0, "pen": 100.0, "distance": 80.0, "r": 1.0, "result": "pen", "damage": 40,
+		"hp": 100, "point": [0.0, 59.0], "hit_height": 1.0, "over": 0}
+
+
+func test_tracer_keeps_a_minimum_width_in_pixels_when_zoomed_out() -> void:
+	var duel := await _duel()
+	_move_enemy(duel, Vector2(0, 0))
+	_fire(duel, 0, Vector2(0, 0))
+	var fx: FxView = duel._fx
+	for i in 5:   # let the shell get away from the muzzle (the streak is as long as the way flown, up to streak_len_m)
+		var ev: Array[SimEvent] = duel._match.step({})
+		fx.on_step(ev)
+	fx.render(1.0, 0.0)
+	var tr: FxView.Tracer = fx._tracers.values()[0]
+	var thin := tr.node.scale.x
+	assert_almost_eq(thin, float(_db.view("effects")["tracer"]["width_m"]), 1e-6, "no pixel info: the data width")
+	fx.render(1.0, 1.0)   # 1 px per metre (far out)
+	assert_almost_eq(tr.node.scale.x, float(_db.view("effects")["tracer"]["min_px"]), 1e-6, "min_px wide on screen")
+	assert_gte(tr.node.scale.z, float(_db.view("effects")["tracer"]["min_len_px"]) * 0.99, "and min_len_px long")
+
+
+# --- indicators ---------------------------------------------------------------------------------------------------
+
+func _shot_event(shooter: int, shell: int, dir: Vector2) -> SimEvent:
+	return SimEvent.new(1, &"shot_fired", {"tank": shooter, "shell": shell, "pos": [0.0, -60.0], "dir": [dir.x, dir.y],
+		"ammo": "ap", "hit_height": 1.0, "aim_target": "hull", "aim_height": 1.0, "hull_down": false})
+
+
+func test_hit_from_an_unseen_shooter_shows_the_direction_it_came_from() -> void:
+	var duel := await _duel()
+	_centre_cursor(duel)
+	var hud: Hud = duel._hud
+	duel._render(0.0, 0.0)
+	var d := _hit_data(1, 0)
+	hud.on_step([_shot_event(1, 99, Vector2(0, 1)), SimEvent.new(1, &"shell_hit", d)] as Array[SimEvent])   # flew south
+	var arcs := hud.hit_indicators()
+	assert_eq(arcs.size(), 1, "the shooter is not seen: a direction arc")
+	assert_almost_eq(float(arcs[0]["angle"]), -PI * 0.5, 0.2, "the shell flew south, so the arc points up the screen (north)")
+	assert_almost_eq(float(arcs[0]["alpha"]), 1.0, 1e-6)
+	hud._process(float(_db.view("hud")["hit_direction"]["duration_s"]) + 0.1)
+	assert_eq(hud.hit_indicators().size(), 0, "it fades away")
+
+
+func test_hit_from_a_seen_shooter_has_no_direction_arc() -> void:
+	var duel := await _duel()
+	_move_enemy(duel, Vector2(0, 0))
+	var hud: Hud = duel._hud
+	hud.on_step([_shot_event(1, 98, Vector2(0, 1)), SimEvent.new(1, &"shell_hit", _hit_data(1, 0))] as Array[SimEvent])
+	assert_eq(hud.hit_indicators().size(), 0, "we see the shooter: no arc")
+	# a hit on the enemy by us never makes an arc
+	hud.on_step([_shot_event(0, 97, Vector2(0, -1)), SimEvent.new(1, &"shell_hit", _hit_data(0, 1))] as Array[SimEvent])
+	assert_eq(hud.hit_indicators().size(), 0)
+
+
+func test_visible_enemy_off_screen_gets_an_edge_arrow_and_hit_markers_of_unseen_hits_are_not_shown() -> void:
+	var duel := await _duel()
+	_centre_cursor(duel)
+	var hud: Hud = duel._hud
+	assert_eq(hud.edge_arrows().size(), 0, "an unseen enemy gets no arrow")
+	_move_enemy(duel, Vector2(0, 20))   # 40 m: on screen
+	assert_eq(hud.edge_arrows().size(), 0, "on screen: no arrow")
+	_move_enemy(duel, Vector2(90, 60))   # 90 m east: in sight, beyond the side of the default view (the test window is square)
+	var arrows := hud.edge_arrows()
+	assert_eq(arrows.size(), 1, "seen but off screen: an edge arrow")
+	assert_eq(arrows[0]["id"], 1)
+	assert_almost_eq(float(arrows[0]["dist"]), 90.0, 0.5, "with its distance")
+	var vp := duel.get_viewport().get_visible_rect().size
+	var p: Vector2 = arrows[0]["pos"]
+	var margin := float(_db.view("hud")["edge_arrow"]["margin_px"])
+	assert_lte(absf(p.x - (vp.x - margin)), 0.5, "on the right edge, inset by the margin")
+	assert_true(Rect2(Vector2.ZERO, vp).has_point(p), "inside the screen")
+	assert_gt((arrows[0]["dir"] as Vector2).x, 0.9, "pointing right")
+	# an off-screen shot of that enemy flashes the arrow
+	hud.on_step([_shot_event(1, 96, Vector2(0, 1))] as Array[SimEvent])
+	assert_true(hud.edge_arrows()[0]["flash"], "muzzle flash marker for a seen enemy shooting off screen")
+	# a hit marker of an unseen target is not added
+	_move_enemy(duel, Vector2(0, -60))
+	duel._sight.refresh(duel._match.state)   # a second tick out of sight (the last tick's sight still counts for its events)
+	var n: int = hud._markers.size()
+	hud.on_step([SimEvent.new(1, &"shell_hit", _hit_data(1, 1))] as Array[SimEvent])
+	assert_eq(hud._markers.size(), n, "no hit marker on an unseen enemy by an enemy")
+
+
+# --- zoom: markers ------------------------------------------------------------------------------------------------
+
+func test_team_markers_appear_when_the_hull_gets_small() -> void:
+	var duel := await _duel()
+	var hud: Hud = duel._hud
+	_move_enemy(duel, Vector2(0, 0))
+	assert_eq(hud.tank_markers().size(), 0, "default zoom: hulls are big enough, no markers")
+	duel._cam.zoom = 1.0   # fully out
+	duel._cam.reset()
+	duel._render(0.0, 0.0)
+	var markers := hud.tank_markers()
+	assert_eq(markers.size(), 2, "far zoom: a marker on the own tank and on the seen enemy")
+	var blue := ViewUtil.color(_db.view("hud")["tank_marker"]["own_color"])
+	var red := ViewUtil.color(_db.view("hud")["tank_marker"]["enemy_color"])
+	for m in markers:
+		var c: Color = m["color"]
+		assert_almost_eq(c.a, float(m["alpha"]), 1e-4, "faded in by the size")
+		if int(m["id"]) == 0:
+			assert_almost_eq(c.b, blue.b, 1e-4, "own = blue")
+		else:
+			assert_almost_eq(c.r, red.r, 1e-4, "enemy = red")
+	_move_enemy(duel, Vector2(0, -60))
+	var ids: Array[int] = []
+	for m in hud.tank_markers():
+		ids.append(int(m["id"]))
+	assert_eq(ids, [0] as Array[int], "an unseen enemy gets no marker")
+	assert_lte(float(markers[0]["alpha"]), 1.0)
+
+
+# --- sight ring ---------------------------------------------------------------------------------------------------
+
+func test_sight_ring_sits_at_the_sight_range_and_hides_when_the_tank_dies() -> void:
+	var duel := await _duel()
+	var ring: SightRing = duel._ring
+	var own: TankState = duel._match.state.tanks[0]
+	duel._render(0.0, 0.0)
+	assert_true(ring.visible)
+	assert_almost_eq(ring.position.x, own.pos.x, 1e-3)
+	assert_almost_eq(ring.position.z, own.pos.y, 1e-3)
+	var cfg: Dictionary = _db.view("hud")["sight_ring"]
+	var box := ring.mesh.get_aabb()
+	var r := own.def.vision_m
+	assert_almost_eq(box.size.x, 2.0 * (r + float(cfg["width_m"]) * 0.5), 0.1, "outer radius = vision_m + half the width")
+	ring.update(own.pos, true, 0.1)   # far out: a metre is 0.1 px, so the ring is widened to min_px
+	assert_gt(ring.mesh.get_aabb().size.x, box.size.x, "never thinner than min_px on screen")
+	own.alive = false
+	duel._render(0.0, 0.0)
+	assert_false(ring.visible, "no ring for a dead tank")
+
+
+func test_sight_ring_mesh_is_a_closed_annulus() -> void:
+	var m := SightRing.ring_mesh(100.0, 2.0, 32)
+	var box := m.get_aabb()
+	assert_almost_eq(box.size.x, 202.0, 1e-3)
+	assert_almost_eq(box.size.z, 202.0, 1e-3)
+	assert_almost_eq(box.size.y, 0.0, 1e-3, "flat")
+	assert_eq(m.surface_get_array_len(0), 64)
+
+
+# --- the view cache ---------------------------------------------------------------------------------------------
+
+func test_sight_view_was_seen_covers_the_last_tick() -> void:
+	var s := MatchSetup.new()
+	s.map_id = "duel_arena"
+	s.start = "headon"
+	s.add_seat(0, "pz4h")
+	s.add_seat(1, "m4_75")
+	var m := Match.new(_db, s, 1)
+	var sight := SightView.new(0)
+	sight.refresh(m.state)
+	assert_false(sight.was_seen(1))
+	m.state.tanks[1].pos = Vector2(0, 0)
+	sight.refresh(m.state)
+	assert_true(sight.was_seen(1), "seen now")
+	assert_true(sight.tank_shown(m.state.tanks[1]))
+	m.state.tanks[1].pos = Vector2(0, -60)
+	sight.refresh(m.state)
+	assert_true(sight.was_seen(1), "seen at the start of that tick: its shot or death still counts")
+	assert_false(sight.tank_shown(m.state.tanks[1]), "but the tank itself is hidden now")
+	sight.refresh(m.state)
+	assert_false(sight.was_seen(1))
+	m.state.tanks[1].alive = false
+	assert_true(sight.tank_shown(m.state.tanks[1]), "a wreck is always shown")
+	assert_true(sight.tank_shown(m.state.tanks[0]), "own tanks always")
+
+
+# --- the rig ------------------------------------------------------------------------------------------------------
+
+func test_camera_rig_fits_the_data_rectangle_with_the_vertical_fov_on_every_window() -> void:
+	var cfg: Dictionary = _db.view("camera")
+	var rig: CameraRig = autofree(CameraRig.new())
+	add_child(rig)
+	rig.setup(cfg, _db.view("effects")["shake"])
+	var f: Dictionary = cfg["follow"]
+	assert_eq(rig.zoom, float(f["zoom_default"]), "starts at the default zoom")
+	for sc: Vector2 in [Vector2(3440, 1440), Vector2(2560, 1440), Vector2(1920, 1080), Vector2(1920, 1200), Vector2(1440, 1080)]:
+		rig.update(0.0, Vector2(10, 20), Vector2.ZERO, false, 0.0, sc)
+		assert_eq(rig.camera.keep_aspect, Camera3D.KEEP_HEIGHT, "no horizontal-fov clamp: always the vertical fov")
+		assert_eq(rig.camera.fov, float(f["fov_deg"]))
+		var want := CameraMath.fit_distance(rig.rect_at(), float(f["focus_height_m"]), float(f["pitch_deg"]), float(f["fov_deg"]),
+			sc.x / sc.y)
+		assert_almost_eq(rig.distance, want, 1e-6, "distance fits the rectangle on %s" % sc)
+		assert_almost_eq(rig.camera.global_position.distance_to(Vector3(10, float(f["focus_height_m"]), 20)), want, 1e-3)
+	rig.add_zoom_steps(-20)
+	assert_eq(rig.zoom, 1.0, "wheel out stops at the far rectangle")
+	rig.update(10.0, Vector2.ZERO, Vector2.ZERO, false, 0.0, Vector2(1920, 1080))
+	assert_almost_eq(rig.rect_at().x, float(f["zoom_rects_m"]["far"][0]), 1.0, "after the zoom smoothing")
+	assert_almost_eq(rig.rect_at().y, float(f["zoom_rects_m"]["far"][1]), 1.0)
+	rig.add_zoom_steps(20)
+	assert_eq(rig.zoom, 0.0, "wheel in stops at the close rectangle")
+
+
+func test_hud_and_data_have_no_horizontal_fov_clamp_left() -> void:
+	var cam: Dictionary = _db.view("camera")
+	assert_false((cam["follow"] as Dictionary).has("max_h_fov_deg"))
+	assert_false((cam["third_person"] as Dictionary).has("max_h_fov_deg"))
+	assert_false((cam["follow"] as Dictionary).has("precise_zoom"), "RMB no longer zooms: it only looks further")

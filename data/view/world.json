@@ -161,6 +161,6 @@
     "sun_pitch_deg": -52,
     "sun_yaw_deg": -35,
     "ambient_energy": 0.7,
-    "shadow_max_distance_m": 140
+    "shadow_max_distance_m": 420
   }
 }

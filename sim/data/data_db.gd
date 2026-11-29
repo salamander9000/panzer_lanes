@@ -99,7 +99,7 @@ const _TANK_SCHEMA: Dictionary = {
 		# required unless turret.casemate (checked separately)
 		"turret?": {
 			"length_m": "pos", "width_m": "pos", "height_m": "pos",
-			"pivot_offset_m": "float", "ring_height_m": "pos",
+			"pivot_offset_m": "float", "ring_height_m": "pos", "box_offset_m?": "float",
 		},
 		"muzzle": {"barrel_length_m": "pos", "height_m": "pos"},
 	},
@@ -160,19 +160,17 @@ const _VIEW_DUEL_SCHEMA: Dictionary = {
 const _VIEW_CAMERA_SCHEMA: Dictionary = {
 	"follow": {
 		"pitch_deg": "pos",
-		"distance_m": "pos",
 		"fov_deg": "pos",
-		"max_h_fov_deg": "pos",
 		"near_m": "pos",
 		"far_m": "pos",
 		"focus_height_m": "nonneg",
-		"precise_zoom": "nonneg",
-		"precise_blend_time_s": "nonneg",
-		"offset_smooth_time_s": "nonneg",
-		"zoom_min": "pos",
-		"zoom_max": "pos",
+		"zoom_rects_m": {"close": "vec2", "default": "vec2", "far": "vec2"},   # ordered, positive: _check_camera
+		"zoom_default": "frac",
 		"zoom_step": "pos",
 		"zoom_smooth_time_s": "nonneg",
+		"lookahead_scale": {"close": "nonneg", "default": "nonneg", "far": "nonneg"},
+		"precise_blend_time_s": "nonneg",
+		"offset_smooth_time_s": "nonneg",
 		"lookahead_x_m": "nonneg",
 		"lookahead_z_m": "nonneg",
 		"precise_lookahead_x_m": "nonneg",
@@ -185,7 +183,6 @@ const _VIEW_CAMERA_SCHEMA: Dictionary = {
 		"look_at_m": "nonneg",
 		"look_at_height_m": "nonneg",
 		"fov_deg": "pos",
-		"max_h_fov_deg": "pos",
 		"aim_distance_m": "nonneg",
 		"mouse_deg_per_px": "nonneg",
 	},
@@ -379,6 +376,42 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"seed_font_size": "nonneg",
 		"seed_color": "color",
 	},
+	"tank_marker": {
+		"min_px": "pos",
+		"fade_px": "pos",
+		"size_px": "pos",
+		"outline_px": "nonneg",
+		"outline_color": "color",
+		"own_color": "color",
+		"ally_color": "color",
+		"enemy_color": "color",
+	},
+	"sight_ring": {
+		"color": "color",
+		"width_m": "pos",
+		"min_px": "nonneg",
+		"height_m": "nonneg",
+		"segments": "int+",
+	},
+	"edge_arrow": {
+		"margin_px": "nonneg",
+		"size_px": "pos",
+		"color": "color",
+		"outline_color": "color",
+		"font_size": "nonneg",
+		"show_distance": "bool",
+		"flash_color": "color",
+		"flash_s": "nonneg",
+		"flash_scale": "pos",
+	},
+	"hit_direction": {
+		"radius_px": "pos",
+		"arc_deg": "pos",
+		"width_px": "pos",
+		"arrow_px": "nonneg",
+		"color": "color",
+		"duration_s": "pos",
+	},
 	"text_outline_px": "nonneg",
 	"text_outline_color": "color",
 }
@@ -400,6 +433,8 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 	"tracer": {
 		"width_m": "nonneg",
 		"streak_len_m": "nonneg",
+		"min_px": "nonneg",
+		"min_len_px": "nonneg",
 		"color": "color",
 	},
 	"dust": {
@@ -621,6 +656,9 @@ const _AI_BRAIN: Dictionary = {
 	"flank_radius_m": "pos",
 	"flank_angle_deg": "nonneg",
 	"flank_release_mult": "pos",
+	"flank_gain_frac": "frac",
+	"flank_deficit_frac": "nonneg",
+	"flank_step_deg": "pos",
 	"cover_reload_score": "nonneg",
 	"cover_hp_score": "nonneg",
 	"cover_search_m": "pos",
@@ -928,12 +966,25 @@ func _load_view(root: String) -> void:
 		_view[name] = _freeze(d)
 
 
-## Extra camera check: the zoom range is ordered.
+## Extra camera check: the zoom rectangles are positive and ordered close <= default <= far on both sides.
 func _check_camera(d: Dictionary, rel: String) -> void:
 	var follow: Variant = d.get("follow")
-	if follow is Dictionary and _is_num(follow.get("zoom_min")) and _is_num(follow.get("zoom_max")):
-		if float(follow["zoom_min"]) > float(follow["zoom_max"]):
-			_err(rel, "follow.zoom_min", "must not be above zoom_max")
+	if not (follow is Dictionary) or not (follow.get("zoom_rects_m") is Dictionary):
+		return
+	var rects: Dictionary = follow["zoom_rects_m"]
+	var names: Array[String] = ["close", "default", "far"]
+	var sizes: Array[Vector2] = []
+	for n in names:
+		var v: Variant = rects.get(n)
+		if not (v is Array) or (v as Array).size() != 2 or not _is_num(v[0]) or not _is_num(v[1]):
+			return   # the schema check already reported it
+		if float(v[0]) <= 0.0 or float(v[1]) <= 0.0:
+			_err(rel, "follow.zoom_rects_m." + n, "both sides must be > 0")
+			return
+		sizes.append(Vector2(float(v[0]), float(v[1])))
+	for i in 2:
+		if sizes[i].x > sizes[i + 1].x or sizes[i].y > sizes[i + 1].y:
+			_err(rel, "follow.zoom_rects_m", "%s must not be larger than %s (close <= default <= far)" % [names[i], names[i + 1]])
 
 
 ## Reads and parses one JSON file; returns the top-level object, or an empty dictionary after recording an error.

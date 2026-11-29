@@ -11,8 +11,8 @@
 | A / D | turn hull left / right |
 | Mouse | turret aims at the ground point under the cursor |
 | LMB | fire |
-| RMB (hold) | precision aim: camera look-ahead further toward the cursor, slight zoom |
-| Mouse wheel | zoom within a small range |
+| RMB (hold) | precision aim: camera look-ahead further toward the cursor (no zoom change) |
+| Mouse wheel | zoom between a close and a far world rectangle (same limits for everyone) |
 | 1-4 | use inventory item (Phase 2+) |
 | B | shop (at the HQ, Phase 2) |
 | Tab | scoreboard (Phase 2) |
@@ -36,13 +36,13 @@ sight range, never the screen size.
 - **Wide zoom**: the wheel zooms smoothly from close (tanks ~150 px) out to a rectangle of at least 200 m across.
   Far out, tanks keep a minimum on-screen size with team-coloured markers, and tracers and hit markers stay
   visible. Look-ahead shrinks as you zoom out.
-- Sight: a soft edge or dimming at the sight range around the own tank, so "out of sight" is visible.
+- Sight: a subtle ring on the ground at the sight range around the own tank, so "out of sight" is visible.
 - Off-screen: enemies in sight but outside the screen get an edge arrow; hits from an unseen shooter show a
   direction indicator.
 - Look-ahead: camera target = tank + `lookahead * (cursor - tank)` clamped (e.g. 0.25 of the way, max 25 m); RMB raises it.
 - Smoothing: critically damped follow, no lag that makes aiming feel late.
 - Zoom never changes sight; the zoom limits are the same for everyone (world rectangle sizes in data). No free camera in play (a debug free camera is fine).
-- Ultrawide (3440x1440, David's screen) and 16:9 / 16:10 must all see the same rectangle; no horizontal-FOV clamp.
+- Ultrawide (3440x1440, David's screen) and 16:9 / 16:10 must all see the same rectangle; no horizontal-FOV clamp (built, see As built).
 - **Third person (test only)**: behind the turret, ~8 m back, 3 m up; mouse yaw turns the turret. Compare once.
 
 ## HUD (Phase 1)
@@ -68,10 +68,10 @@ tank, the enemy tank, the start (`headon` / `flank`) and the opponent: still tar
 
 **Files.** `game/duel/duel.tscn` + `duel.gd` (scene driver); `game/input/` (`scheme_b.gd`, `seat_controller.gd`,
 `idle_controller.gd`, `player_controller.gd`, `bot_controller.gd`, `opponent.gd`); `game/view/` (`camera_math.gd`, `camera_rig.gd`, `world_view.gd`,
-`tank_view.gd`, `fx_view.gd`, `view_util.gd`); `game/ui/` (`hud.gd`, `armour_outline.gd`, `start_panel.gd`,
+`tank_view.gd`, `fx_view.gd`, `view_util.gd`, `sight_view.gd`, `sight_ring.gd`); `game/ui/` (`hud.gd`, `armour_outline.gd`, `start_panel.gd`,
 `pause_menu.gd`, `ui_theme.gd`); `game/audio/` (`duel_audio.gd`, `audio_math.gd`); numbers in `data/view/*.json`
 ([schema](../../data/README.md#viewjson)); tests `tests/unit/test_input_scheme_b.gd`, `test_camera_math.gd`,
-`test_audio_math.gd`, `test_duel_game.gd`, `tests/sim/test_reverse_override.gd`.
+`test_audio_math.gd`, `test_duel_game.gd`, `test_fair_view.gd`, `tests/sim/test_reverse_override.gd`.
 
 **Scene.** `Duel` (Node3D, `duel.gd`) with `WorldEnvironment` and `Sun` from the .tscn; everything else is built in code:
 `CameraRig` (+ `Camera3D`), a `CanvasLayer` with `Hud`, `StartPanel`, `PauseMenu`, and per match a `World` node
@@ -133,22 +133,34 @@ min(|err| / full_steer_deg, 1)`, 0 inside `deadband_deg`; `throttle` 1 up to `sl
 against the real sim for both settings). Scheme A is plain W/S throttle, A/D steer; with reverse inversion on, reversing
 steers like a car.
 
-**Camera** (`CameraRig` + `CameraMath`, `camera.json`): follow = `focus = tank + offset`. `offset` = look-ahead from the
-cursor's **screen** position: the offset from the screen centre normalised to -1..1 per axis times `lookahead_x_m` (14) /
-`lookahead_z_m` (9) (RMB blends to `precise_lookahead_*` 24 / 15 m and zoom x1.12 over `precise_blend_time_s`). It
-deliberately does not use the ground point under the cursor, which moves with the camera and made a feedback loop
-(cursor near a corner pushed the tank off the screen). The target offset is then limited by `CameraMath.limit_offset` so the
-own tank stays at least `safe_margin` (0.12 of the half screen) inside the screen for any cursor, zoom and aspect (exact pinhole
-projection `CameraMath.ground_ndc`, bisection on the offset scale; tested), and smoothed with a critically damped spring
-(`offset_smooth_time_s` 0.14, the limit applied again after smoothing); the tank itself is not smoothed (the interpolated
-hull is already smooth), so following a fast tank has no lag. Camera = focus + `distance_m` (44) back along the pitch (55 deg),
-north-up, divided by the wheel zoom (0.8-1.3, smoothed). A 6 m hull is ~190 px long at 1080p. **Ultrawide clamp:**
-vertical fov 40 deg (`KEEP_HEIGHT`) unless the horizontal fov at the window's aspect would exceed `max_h_fov_deg` (67): then
-`KEEP_WIDTH` with that horizontal fov, so 3440x1440 sees no more width than a ~1.85:1 window (and a bit less height)
-(`CameraMath.fit`, tested). Third person (F2): camera `back_m` 11 behind the hull centre / `up_m` 3.6 up, looking
-`look_at_m` ahead along the mouse yaw; the yaw is the turret aim; the own tank's body fills a lot of the lower screen (tune in
-data). Screen shake: trauma added per own shot / hit taken / own death, offset = `max_offset_m * trauma^2` (view RNG), decays
-per second.
+**Camera** (`CameraRig` + `CameraMath`, `camera.json`; [ADR 0016](../decisions/0016-fair-view-vision-range.md)): follow =
+`focus = tank + offset`. **It fits one world rectangle.** `CameraMath.fit_distance(rect, focus_h, pitch, fov, aspect)` is the
+smallest camera distance (back along the 55 deg pitch, vertical fov 40 deg, always `KEEP_HEIGHT`) at which all four ground corners
+of the east-west x north-south rectangle (centred under the focus) project inside the screen: exact closed form of the pinhole
+projection (`ground_ndc`), tested to be tight on one axis for 3440x1440, 2560x1440, 1920x1080 and 1920x1200. A wider screen is
+bound by the rectangle's depth (same camera, so the same vertical view, plus terrain at the sides), a narrower one by its width.
+There is **no horizontal-fov clamp** (`max_h_fov_deg`, `KEEP_WIDTH` are gone, also for the third-person camera). **Zoom** is a
+position 0..1 (`zoom` on the rig, wheel steps of `zoom_step` 0.1, smoothed with `zoom_smooth_time_s`) between three rectangles
+(`zoom_rects_m`): close 85 x 57 m at 0, default 130 x 88 m at `zoom_default` 0.5, far 310 x 210 m at 1 (log interpolation of both
+sides); far is >= 200 m across so the whole 200 m sight circle fits around the tank; a rectangle is about 1.48:1 because the
+ground trapezoid then fills a 16:9 screen on both axes. Numbers (6 m hull along east-west, centre of the screen): default 94 px
+at 2560x1440 (and 3440x1440), 71 px at 1920x1080, 56 px at 1440x1080 (4:3), 50 px at 1280x1024; close 145 px at 1440p; far 40 px
+at 1440p (the HUD adds team markers there). The same rectangle fits on every screen; RMB no longer zooms (the old slight zoom
+conflicted with seeing further), it only blends the look-ahead.
+`offset` = look-ahead from the cursor's **screen** position: the offset from the screen centre normalised to -1..1 per axis
+times `lookahead_x_m` (20) / `lookahead_z_m` (30) (RMB blends to `precise_lookahead_*` 45 / 45 over `precise_blend_time_s`), all
+times `lookahead_scale` at the zoom (keys close 0.8 / default 1 / far 0.1, so far out the own tank stays near the centre). It
+deliberately does not use the ground point under the cursor, which moves with the camera and made a feedback loop. The target
+offset is then limited by `CameraMath.limit_offset` so the own tank stays at least `safe_margin` (0.12 of the half screen) inside
+the screen for any cursor, zoom and aspect (bisection on the offset scale; tested for the four aspects at five zooms), and
+smoothed with a critically damped spring (`offset_smooth_time_s` 0.14, limit applied again after smoothing); the tank itself is
+not smoothed, so following a fast tank has no lag. **What you see at the default zoom on a 16:9 screen with the cursor at the
+edge** (tested): ~101 m east / west of the own tank, ~106 m north, ~74 m south (the near ground is compressed, the safe margin
+would allow ~40 m of offset north and ~64 m south); with RMB 126 m east, 116 north, 89 south. An ultrawide sees ~129 m to the
+sides, 4:3 ~97 m east and ~126 m north. Third person (F2): camera `back_m` 11 behind the hull centre / `up_m` 3.6 up, looking
+`look_at_m` ahead along the mouse yaw; the yaw is the turret aim; fov 65 (vertical). Screen shake: trauma added per own shot / hit
+taken / own death, offset = `max_offset_m * trauma^2` (view RNG), decays per second. The sun's `shadow_max_distance_m` is 420 so
+shadows still reach the far side of the screen from the camera distances above.
 
 **Tank view.** Tracks, hull body, nose strip, turret box and barrel from the `TankDef` (sizes, pivot offset, muzzle
 height; barrel radius from the gun's calibre), colours by the tank's side, a flat team plate under it (blue = yours, red =
@@ -160,6 +172,30 @@ explosion + wreck smoke and fire on `tank_destroyed`. **Ricochet bounce** is cos
 view reflects the shell's launch direction (remembered from `shot_fired`) about the hit face's outward normal taken from the
 target's current hull / turret orientation and the event's `face` (side: the side the shell came at), turns it by
 +-`turn_jitter_deg` from the view RNG, and flies a white streak off for `bounce.duration_s`.
+
+**Fair view drawing** (ADR 0016; player team = seat 0's team). `SightView` (`game/view/sight_view.gd`) caches `Vision.team_visible_enemies`
+once per sim tick (the duel refreshes it after each step and at match start) plus the previous tick's answer (`was_seen`: a
+shooter that fired or a target that died in that tick still counts for its events); `team_sees_point` asks about shells and
+impacts. The game never computes sight itself. Per rendered frame `TankView.apply_visibility` shows a tank when it is friendly,
+a wreck (dead; `TankView.expired` keeps an expired wreck hidden) or an enemy in sight: mesh and team plate. The HUD draws enemy name /
+HP bars only for living seen enemies (`Hud.enemy_bar_ids`), team markers and edge arrows likewise, and hit markers only when the hit is
+shown (`SightView.hit_shown`: target friendly, owner friendly, or the target was seen). `FxView` (given the `SightView`): an
+enemy tracer is drawn while its shooter is seen or the shell itself is in the team's sight; enemy muzzle flash / smoke only
+while the shooter is seen; hit effects, ricochet streaks and the explosion only when `hit_shown`; dust and wall sparks of an
+enemy shell only where the team sees the point; own shots, hits on a friendly tank and wreck fires are always drawn. The armour
+outline uses only the seen enemies (`ArmourOutline.refresh(match, own, seen)`). The F3 bot overlay still shows everything.
+**Zoomed-out readability:** `Hud.tank_markers()` draws a team-coloured square (`tank_marker`: blue own / allies, red seen enemies)
+on every living tank whose hull projects shorter than `min_px` (40, in 1080p-base units; measured as `px_per_m x hull_length_m`
+so it does not flicker when the hull turns), fading in over `fade_px`; tracers keep `tracer.min_px` / `min_len_px` on screen
+(`FxView.render(alpha, px_per_m)`); HUD text and hit markers are screen-sized already. **Sight ring** (`SightRing`,
+`hud.json sight_ring`): a flat translucent ring on the ground at the own tank's `vision_m`, never thinner than `min_px` on
+screen, hidden when the own tank is dead. **Indicators:** `Hud.edge_arrows()` - an arrow on the inset screen edge (`edge_arrow.margin_px`)
+pointing at each seen enemy whose screen position is outside the viewport, with its distance; a seen enemy's shot flashes its arrow
+(`flash_s`; this is the optional off-screen muzzle-flash marker). `Hud.hit_indicators()` - when a `shell_hit` has the own tank as
+target and the shooter is not seen, a red arc of `arc_deg` at `radius_px` around the own tank towards where the shell came from
+(the flight direction remembered from `shot_fired`, reversed, projected through the camera; never the shooter's true position),
+fading over `duration_s`. Tests: `tests/unit/test_fair_view.gd`, `test_camera_math.gd`. Audio is not filtered by sight (hearing is
+a separate channel; not decided).
 
 **HUD** (`Hud`, one custom-drawn Control, `hud.json`): bottom-centre HP bar with ammo ("AP"); reticle + range text; reload ring
 around the cursor (fills `1 - reload_left_s / reload_s`, ready colour when full); enemy name + HP bar over living enemies
@@ -203,12 +239,15 @@ Restart, the reverse toggle, back to panel + Start, Esc-Esc and R after a pause)
 **MatchSetup override.** `reverse_steer_inverted_override` (-1 data / 0 / 1), see [architecture](architecture.md#sim-core-roadmap-11-13).
 
 **Command line** (after `--`, for screenshots and playtests): `--autostart` (skip the start panel), `--player=<tank>`,
-`--target=<tank>`, `--start=<scenario>`, `--seed=N`, `--scheme=a|b`, `--camera=follow|third`, `--demo` (drive toward the
+`--target=<tank>`, `--start=<scenario>`, `--seed=N`, `--scheme=a|b`, `--camera=follow|third`, `--zoom=<0..1>` (start zoom position, 0 close, 1 far), `--demo` (drive toward the
 target until `demo_gap_m`, aim at it, fire continuously), `--ff=N` (step N ticks before the first frame), `--pause`.
-`tools/shot.sh <scene> <frames> <out.png> -- <those args>` forwards them. Without `--seed` the match seed comes from the clock
+`tools/shot.sh <scene> <frames> <out.png> -- <those args>` forwards them (`PL_SHOT_RES=1920x1080` sets the window size; the movie
+writer still writes the 1920x1080 project viewport, so an ultrawide image has to be rendered in a SubViewport of that size). Without `--seed` the match seed comes from the clock
 (view side; the seed is not logged anywhere yet).
 
-**Deliberate view-side display logic** (derived from sim data, never a rule): the reticle range colour and the "N m" text
+**Deliberate view-side display logic** (derived from sim data, never a rule): which things are drawn follows `Vision` (the sim's
+sight rule; the view only asks); the camera's fit math, look-ahead limits and the marker / edge-arrow geometry are pure view
+maths; the reticle range colour and the "N m" text
 compare the aim distance with the `GunDef.max_range_m`; the end banner ("TARGET DESTROYED" / "YOU WERE DESTROYED") comes from
 `tank_destroyed` events and the alive state (a sim `match_ended` event comes with Phase 2 and replaces it); the armour outline,
 reload ring and HP bars read sim state. **Data rule:** every number that shapes feel or look (particle spread, gravity, flash sizes,

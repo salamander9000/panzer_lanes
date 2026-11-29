@@ -11,7 +11,7 @@ extends Node3D
 ## in [method _make_controllers]. F3 toggles the bot debug overlay in the HUD.
 ##
 ## Command line (after `--`): `--autostart [--player=pz4h] [--target=tiger1] [--start=headon|flank] [--seed=N]
-## [--opponent=still|easy|normal|hard] [--botdebug] [--scheme=a|b] [--camera=follow|third] [--demo] [--ff=N] [--pause]`. `--demo` drives toward the target (until `demo_gap_m`),
+## [--opponent=still|easy|normal|hard] [--botdebug] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]`. `--demo` drives toward the target (until `demo_gap_m`),
 ## aims at it and fires continuously; `--ff=N` steps N ticks before the first frame (screenshots, playtests); `--pause` opens the pause menu at once.
 
 enum Phase { START, PLAYING, PAUSED }
@@ -42,6 +42,8 @@ var _world_root: Node3D = null
 var _fx: FxView = null
 var _audio: DuelAudio = null
 var _outline: ArmourOutline = null
+var _sight: SightView = null
+var _ring: SightRing = null
 var _outline_acc: float = 0.0
 
 var _cam: CameraRig = CameraRig.new()
@@ -54,6 +56,9 @@ var _error_label: Label = null
 var _precise_held: bool = false
 var _tp_yaw: float = 0.0
 var _cursor_ground: Vector2 = Vector2.INF
+## Screen position the camera and the aim use instead of the mouse (`Vector2.INF` = the real mouse). A seam for tests
+## (a headless window has no mouse).
+var cursor_override: Vector2 = Vector2.INF
 var _cursor_dot: Image = null
 ## `--mouse-debug` (user arg, after `--`): prints mouse position, mouse mode and aim point once a second.
 var _mouse_debug: bool = "--mouse-debug" in OS.get_cmdline_user_args()
@@ -149,6 +154,8 @@ func _parse_args() -> bool:
 			_seed_arg = int(arg.substr(7))
 		elif arg.begins_with("--scheme="):
 			_player.scheme = PlayerController.Scheme.B if arg.substr(9).to_lower() == "b" else PlayerController.Scheme.A
+		elif arg.begins_with("--zoom="):
+			_cam.zoom = clampf(float(arg.substr(7)), 0.0, 1.0)
 		elif arg.begins_with("--camera="):
 			_cam.mode = CameraRig.Mode.THIRD_PERSON if arg.substr(9).begins_with("t") else CameraRig.Mode.FOLLOW
 	return autostart
@@ -183,9 +190,11 @@ func _start_match() -> void:
 	_player_id = 0
 	_start_panel.visible = false
 	_pause_menu.visible = false
+	_sight = SightView.new(_match.state.tanks[_player_id].team)
+	_sight.refresh(_match.state)
 	_build_world()
 	_make_controllers()
-	_hud.bind(_match, _player_id, _cam, _player, _views)
+	_hud.bind(_match, _player_id, _cam, _player, _views, _sight)
 	_cam.reset()
 	_tp_yaw = _match.state.tanks[_player_id].turret_yaw
 	_accumulator = 0.0
@@ -200,7 +209,7 @@ func _start_match() -> void:
 	for i in _fast_forward:
 		_step_once()
 	_fast_forward = 0
-	_outline.refresh(_match, _match.state.tanks[_player_id])
+	_outline.refresh(_match, _match.state.tanks[_player_id], _sight.seen)
 	_render(0.0, 0.0)
 	if _open_pause:
 		_open_pause = false
@@ -232,7 +241,7 @@ func _build_world() -> void:
 	var view_seed := _match.seed_value ^ 0x5bd1e995
 	_fx = FxView.new()
 	_world_root.add_child(_fx)
-	_fx.setup(_match, _db, _cfg["effects"], _cfg["world"]["tank"], _player_id, view_seed)
+	_fx.setup(_match, _db, _cfg["effects"], _cfg["world"]["tank"], _player_id, view_seed, _sight)
 	_fx.shake_requested.connect(_cam.add_trauma)
 	_audio = DuelAudio.new()
 	_world_root.add_child(_audio)
@@ -241,6 +250,9 @@ func _build_world() -> void:
 	_world_root.add_child(_outline)
 	_outline.setup(_match.state.tanks[_player_id].def, _cfg["hud"]["outline"], _views[_player_id])
 	_outline_acc = 0.0
+	_ring = SightRing.new()
+	_world_root.add_child(_ring)
+	_ring.setup(_cfg["hud"]["sight_ring"], _match.state.tanks[_player_id].def.vision_m)
 
 
 func _teardown_match() -> void:
@@ -254,6 +266,8 @@ func _teardown_match() -> void:
 	_fx = null
 	_audio = null
 	_outline = null
+	_ring = null
+	_sight = null
 	_views.clear()
 	_match = null
 
@@ -427,7 +441,9 @@ func _step_once() -> void:
 	var events := _match.step(commands)
 	for e in events:
 		if e.type == &"wreck_expired":
-			_views[int(e.data["tank"])].visible = false   # the wreck obstacle is gone, so is its model
+			_views[int(e.data["tank"])].expired = true   # the wreck obstacle is gone, so is its model
+			_views[int(e.data["tank"])].visible = false
+	_sight.refresh(_match.state)   # once per tick: the views read it until the next one
 	_fx.on_step(events)
 	_audio.on_step(events)
 	_hud.on_step(events)
@@ -437,10 +453,10 @@ func _render(alpha: float, delta: float) -> void:
 	var own := _match.state.tanks[_player_id]
 	for t in _match.state.tanks:
 		_views[t.id].update(t, alpha)
-	_fx.render(alpha)
+		_views[t.id].apply_visibility(_sight.tank_shown(t))
 	var own_pos := _views[_player_id].render_pos(own, alpha)
 	var vp_size := get_viewport().get_visible_rect().size
-	var mouse := get_viewport().get_mouse_position()
+	var mouse := cursor_override if cursor_override != Vector2.INF else get_viewport().get_mouse_position()
 	var cursor_ndc := Vector2.INF
 	if _cam.mode == CameraRig.Mode.FOLLOW:
 		if _demo:   # look toward the target
@@ -456,8 +472,11 @@ func _render(alpha: float, delta: float) -> void:
 	else:
 		_cursor_ground = Vector2.INF
 		_player.aim_point = CameraMath.third_person_aim(own.pos, _tp_yaw, float(_cfg["camera"]["third_person"]["aim_distance_m"]))
+	var ppm := _cam.px_per_m(own_pos)
+	_fx.render(alpha, ppm)   # after the camera moved: tracers keep a minimum width in screen pixels
+	_ring.update(own_pos, own.alive, ppm)
 	_audio.update(_views)
 	_outline_acc += delta
 	if _outline_acc >= 1.0 / float(_cfg["hud"]["outline"]["update_hz"]):
 		_outline_acc = 0.0
-		_outline.refresh(_match, own)
+		_outline.refresh(_match, own, _sight.seen)

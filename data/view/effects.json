@@ -28,6 +28,8 @@
   "tracer": {
     "width_m": 0.14,
     "streak_len_m": 7,
+    "min_px": 3,
+    "min_len_px": 14,
     "color": [
       1,
       0.88,
