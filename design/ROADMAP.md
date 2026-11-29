@@ -68,7 +68,8 @@ Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance
 
 | # | Item | State |
 |---|------|-------|
-| 3.1 | Match map `lanes_01`: main lane + flank route, heights, depots, HQs with bunkers (greybox) | todo |
+| 3.1 | Match map `lanes_01` (5v5, [ADR 0029](decisions/0029-maps-by-team-size.md), [proposal](proposals/map_lanes_01.md)): main lane + flank route, heights, depots, HQs with bunkers (greybox) | todo |
+| 3.1b | Large map `front_01` (8v8-10v10, [proposal](proposals/map_sizes.md)): 3 lanes, river crossings, 6 depots, supply / repair / observation objectives | todo |
 | 3.2 | Waves (armoured car, half-track, towed AT gun) with a simple brain | todo |
 | 3.3 | Gold, bounty, assists, depot income, crew XP in matches, respawn | todo |
 | 3.4 | Shop: buy any unlocked tank (skip tiers), team role caps, upgrades, items | todo |

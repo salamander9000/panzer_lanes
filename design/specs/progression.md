@@ -172,6 +172,10 @@ Waves give gold, not bounty.
 
 ## Map (Phase 3)
 
+Maps by team size ([ADR 0029](../decisions/0029-maps-by-team-size.md)): `lanes_01` for 5v5 ([proposal](../proposals/map_lanes_01.md)),
+`front_01` for 8v8-10v10 with supply / repair / observation objectives ([proposal](../proposals/map_sizes.md)). The HQ
+can be attacked once one of its side's depots is lost; no forward respawn at first.
+
 - `data/maps/lanes_01.json`: ~600 x 300 m.
 - **Lanes**: one main lane (road, hedges, houses, low walls) and one flank route (open fields), joining at each HQ.
 - **Points**: depots and HQs; lane paths as polylines; spawn and shop radius at the HQ.
