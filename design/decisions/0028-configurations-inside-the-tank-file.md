@@ -31,4 +31,4 @@ conversions with their own role, model and E). The data needed a place for them 
 ## Consequences
 - Schema and checks: [data/README](../../data/README.md); as built: [progression](../specs/progression.md#as-built).
 - Tools that read `upgrades.guns` of a family must read the configurations' `guns` instead (the art check script
-  `assets/source/tanks/check_variants.gd`, [BUGS](../BUGS.md) B063).
+  `assets/source/tanks/check_variants.gd`, [BUGS](../BUGS.md) B064).

@@ -12,8 +12,9 @@ extends Node3D
 ##
 ## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
 ## [--opponent=still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug]
-## [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]`. `--loadout-*` replaces keys of the tank's
-## `data/view/duel.json` `default_loadouts` entry (configuration long_75 with the L/48 for the pz4g); the match composes the tank from it ([TankDef.compose]),
+## [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]`. `--loadout-*` with a `configuration` or
+## `gun` replaces the tank's `data/view/duel.json` `default_loadouts` entry (configuration long_75 with the L/48 for the
+## pz4g), so `gun=kwk37_l24` alone gives the stock configuration with it; a kit / engine-only arg is merged over the entry; the match composes the tank from it ([TankDef.compose]),
 ## so reticle, aim line, outline and range all use the equipped gun (muzzle = the composed barrel length).
 ## `--player-at=x,z[,heading_deg]` / `--target-at=...` put a tank somewhere else after the start (playtests and screenshots,
 ## e.g. a target behind a low wall; the turret follows the heading; not a rule, a placement like `--ff`). `--demo` drives toward the target (until `demo_gap_m`),
@@ -186,6 +187,15 @@ static func _parse_loadout(text: String) -> Dictionary:
 	return out
 
 
+## The loadout of a seat from its `default_loadouts` entry [param base] and the command-line [param arg]: an arg that
+## names a `configuration` or `gun` replaces the entry (a gun of another configuration would not fit it), otherwise the
+## arg's keys (kit, engine) are merged over it.
+static func _loadout_for(base: Dictionary, arg: Dictionary) -> Dictionary:
+	if arg.has("configuration") or arg.has("gun"):
+		return arg.duplicate()
+	return base.merged(arg, true)
+
+
 ## "x,z" or "x,z,heading_deg" -> Vector3(x, z, heading_deg); the heading defaults to NAN (keep the start's).
 static func _parse_place(text: String) -> Vector3:
 	var p := text.split(",", false)
@@ -211,8 +221,8 @@ func _start_match() -> void:
 	setup.map_id = duel_cfg["default_map"]
 	setup.start = _start_name
 	var loadouts: Dictionary = duel_cfg.get("default_loadouts", {})
-	var own_loadout: Dictionary = (loadouts.get(_player_tank, {}) as Dictionary).merged(_loadout_player_arg, true)
-	var target_loadout: Dictionary = (loadouts.get(_target_tank, {}) as Dictionary).merged(_loadout_target_arg, true)
+	var own_loadout := _loadout_for(loadouts.get(_player_tank, {}), _loadout_player_arg)
+	var target_loadout := _loadout_for(loadouts.get(_target_tank, {}), _loadout_target_arg)
 	setup.add_seat(int(duel_cfg["player_team"]), _player_tank, own_loadout)
 	setup.add_seat(int(duel_cfg["target_team"]), _target_tank, target_loadout)
 	setup.reverse_steer_inverted_override = _reverse_override

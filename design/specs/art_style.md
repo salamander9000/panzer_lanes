@@ -206,7 +206,7 @@ Pz IV G guns / kits and M4 T23 / 105 / M4A2 / side plates, pending David (A7): [
 - **Triangles** (base -> range): pz4g 12,060 base, 11,628 (L/24, no kits) to 15,524 (L/48 all-on); m4_75 13,856 base
   to 16,880 (T23, M4A2, side kit). Tables per loadout in the model READMEs.
 
-**Data keys and hit boxes to wire** (data/ not changed here; B057):
+**Data keys and hit boxes to wire** (B057; **data wired** by roster-families 2.1b, 2026-11-30: the T23 / 105 turret keys went to the m4_75 **configurations** `gun_76` / `howitzer_105` as `model.turret` + `shape.turret`, not onto the guns, [ADR 0028](../decisions/0028-configurations-inside-the-tank-file.md); the view assembly is still open):
 
 | Where | Key | Value | Why |
 |---|---|---|---|
