@@ -23,3 +23,12 @@ No S1-S3 defects found.
 - S4 (cosmetic, ui): the "HULL-DOWN" tag is very small and dim at default zoom (about 8-9 px text over a 1080p tank); easy to miss next to the name and bar (shots c, d). Own tag is readable but at the edge of "noticeable".
 - S4 (cosmetic, ui): in shot e the reticle sits on top of the enemy wreck, so the wreck is hard to read at that moment; not a banner problem (the banner itself does not cover it).
 - Note (test harness, not a bug): teleporting the enemy to (85, 60) puts it on the edge of `house_nw_m` and the sim logs an obstacle collision event for it.
+
+## After the fix round (orchestrator)
+- Tag enlarged: `hull_down_tag.font_size` 20, colour [1, 0.85, 0.1, 1] (HUD outline). Reticle on the wreck: B051.
+- Balance (balancer, normal, seed 1): pz4g vs m4_75 head-on 200 runs 51.0 % (TTK 22.5 s), flank 200 runs 53.3 %;
+  m4 mirror swap off 100 runs seat 0 60.3 % of decided; ladder 40 runs: m4 hard > normal 72.5-80 %, normal > easy
+  100 %; pz4g hard > normal 47.5 % (50.5 % at 100 runs; was 30-34 % before hard `max_bloom_deg` 0.9), normal > easy
+  90 %. Hit rate vs hull-down: ~91 % open, 87.5 % at mult 2.0, 66-79 % at 3.0 (chosen), 60 % at 4.0 (hull-down side
+  wins 69 % in the flank start: too strong). Own time hull-down 0-6 % (B050).
+- For David: `/data/panzer_lanes/review/2026-11-30_view_fairness/` (01-05).
