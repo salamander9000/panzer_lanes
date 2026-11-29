@@ -11,3 +11,4 @@ with the reason).
 | Destructible houses / walls | architect | raw | new routes like Steel Swarm; heavy for the sim |
 | Pings for bot teammates (attack here, defend, help) | architect | raw | Phase 2-3 |
 | Mirror mode (same side both teams) | architect | shaped | needed for balance tests anyway |
+| Random spread on penetration (and maybe damage), e.g. +-10-20 % per shot from the match rng | David 2026-11-30 | shaped | Smooths the pen / partial cliff (B027) and makes armour a felt probability. Build as data knobs `armour.pen_spread_frac` / `damage_spread_frac`, default 0, in task `ballistics` (2.2); balancer compares 0 / 10 / 20 %; sandbox pause-menu switch; decide after David plays (amend ADR 0006 then) |
