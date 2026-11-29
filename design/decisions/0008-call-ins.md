@@ -20,3 +20,9 @@ David: scouts/light tanks can call in airstrikes, artillery and AT-plane overwat
 
 ## Consequences
 - Needs spotting/fog rules so 'spotted' means something (Phase 3).
+
+## Amendment (2026-11-30, David): direction for Phase 4
+From tier 2, scouts pick one reusable call-in module at the HQ in an inventory slot; other roles buy single-use
+call-ins. Candidates: AT rocket run, fragmentation bombs (brief Tracked status), artillery with suppression, radio
+disruption (Silence: no new external call-ins / recon), recon flyby; telegraphed, with recovery immunity. The
+call-ins spec is revised in Phase 4 ([ADR 0026](0026-roster-families-configurations.md)).

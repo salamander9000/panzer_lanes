@@ -52,6 +52,7 @@ Decided 2026-11-30 ([ADR 0019](decisions/0019-progression-tiers-upgrades-caps.md
 | # | Item | State |
 |---|------|-------|
 | 2.1 | Historian: tier grid 0-5 both sides per role (rosters draft, sources); tier 2 sandbox data: Pz IV guns (L/24 HEAT, L/43, L/48), M4 guns (75 M3, 76 M1, 105 M4 HEAT), armour kits, engines | done (tier-data, 2026-11-30: [as built](specs/progression.md#data-21-tier-data-2026-11-30)) |
+| 2.1b | Rosters from [ROSTER_PROPOSAL](ROSTER_PROPOSAL.md) ([ADR 0026](decisions/0026-roster-families-configurations.md)): families + configurations schema, `data/rosters/` rewritten (US/UK), tier 2 sandbox: E per configuration, Pz IV 105 game fit | todo |
 | 2.2 | Ballistics: arcs for every gun, numeric obstacle heights, roof hits, HEAT, prediction helper; tank composition from base + upgrades | todo |
 | 2.3 | Models: M4 (75) (A6); gun and kit variants for Pz IV and M4 from the builder | doing (M4A1 (75) model `m4_75` done 2026-11-29, reference-driven like pz4g, 13.9k tris, 5 critic rounds, pending David (A6), [design/models/m4_75](models/m4_75/README.md); gun is a swappable spec block (`gun` / `gun_ref`) for the 76 / 105 variants; not yet in `data/view/models.json`; **variants done** 2026-11-30: `pz4g_variants.glb` (3 guns, front kit, Schürzen), `m4_75_variants.glb` (T23 76 mm, 105, M4A2 hull, side plates), [ADR 0025](decisions/0025-model-variants-parts-glb.md), pending David (A7); wiring into data / the view (`model.hull`, `model.turret`, shape overrides, B057) todo) |
 | 2.4 | Crew levels and skill picks; abilities (smoke, ambush, brace, sprint, repair aura, vision-port shot, APCR burst); statuses (blinded, smoke) | todo |
@@ -72,7 +73,7 @@ Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance
 | 3.3 | Gold, bounty, assists, depot income, crew XP in matches, respawn | todo |
 | 3.4 | Shop: buy any unlocked tank (skip tiers), team role caps, upgrades, items | todo |
 | 3.5 | Support role: builds (AT emplacement, sandbags, tank traps), repair aura ([ADR 0022](decisions/0022-support-role-builds.md)) | todo |
-| 3.6 | Content tiers 0-2, data + models: Pz II, Stuart, Crusader; Pz III, Matilda, Cromwell / T-34; Churchill, StuG III, M10; support vehicles | todo |
+| 3.6 | Content tiers 0-2 per [ROSTER_PROPOSAL](ROSTER_PROPOSAL.md), data + models: Pz II, Stuart (T0); Pz III, StuG III, Crusader, Matilda (T1); rest of the Pz IV and Sherman families (Jagdpanzer IV, Brummbär, M10, M32, engineers), Luchs, Churchill, Chaffee (T2) | todo |
 | 3.7 | Match bots (tank buys, upgrades, lanes, depots, builds), 2v2 / 3v3 | todo |
 | 3.8 | `tools/batch.sh match`; balance pass incl. elite tier N vs stock tier N+1 | todo |
 | 3.9 | Decide the asymmetry model ([ADR 0009](decisions/0009-sides-allies-vs-germany.md), Q1) | todo |

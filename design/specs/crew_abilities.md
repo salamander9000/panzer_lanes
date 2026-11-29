@@ -52,6 +52,10 @@ rules (smoke, blinding) rather than raw damage. Nothing to memorise: every effec
 
 ## Statuses
 
+Since [ADR 0026](../decisions/0026-roster-families-configurations.md): E is per configuration (vocabulary in
+[ROSTER_PROPOSAL](../ROSTER_PROPOSAL.md#suggested-e-vocabulary)); **blinded is personal** (the blinded player
+doesn't see distant enemies even when teammates spot them; teammates are unaffected); Relay gets redefined.
+
 - **Blinded**:
   - the tank's sight is `blind_sight_m` (~20 m) for `blind_s` (~4 s);
   - it can still move and fire;

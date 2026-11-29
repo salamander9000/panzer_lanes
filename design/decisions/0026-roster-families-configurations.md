@@ -1,0 +1,66 @@
+# 0026. Roster direction: chassis families per tier with configurations; US/UK; prototypes to ~1955
+- Status: Accepted (first step; lineups, abilities and numbers will be tuned)
+- Date: 2026-11-30
+- Decided by: David (with a roster discussion: [ROSTER_PROPOSAL](../ROSTER_PROPOSAL.md)) + architect
+- Area: game
+- Amends: [ADR 0019](0019-progression-tiers-upgrades-caps.md), [0009](0009-sides-allies-vs-germany.md), [0021](0021-crew-levels-abilities.md), [0008](0008-call-ins.md)
+
+## Context
+David worked out a roster, ability and team-vision proposal in a separate discussion
+([design/ROSTER_PROPOSAL.md](../ROSTER_PROPOSAL.md)) and wants it as the first step, knowing that abilities,
+call-ins and numbers will change.
+
+## Decision
+- **The roster proposal is the draft roster** for tiers 0-5: lineups, roles, suggested E per configuration, call-in
+  direction and team vision. It replaces the historian's draft grid in `data/rosters/`. Where the proposal says
+  "open" or "candidate", it stays open.
+- **One chassis family, one tier.**
+  - A family includes its TD, heavy and support derivatives (e.g. the Pz IV family at tier 2: short 75 / long 75 /
+    105 medium, engineer, Jagdpanzer IV, Brummbär).
+  - A higher tier is always a new chassis.
+- **Buying and configurations.**
+  - You buy a **family**; you get its stock configuration.
+  - Other configurations are bought **inside the family** like upgrades and swapped at the HQ for free: guns, and
+    conversions with their own role, model and E. Conversions cost more.
+  - Team caps check the **active configuration's role**.
+  - The gun line, armour kit and engine upgrades of [ADR 0019](0019-progression-tiers-upgrades-caps.md) stay, per
+    configuration where they apply.
+  - Owned tanks of earlier tiers stay usable: switch at the HQ.
+- **Shared Q per role** (light Sprint, medium Smoke Screen, heavy Brace, TD Ambush, support Repair Aura).
+  **E is per configuration**, from the proposal's E vocabulary.
+- **Sides**: Allies are **US / UK** for now. The USSR may return later as a separate nation. Germany vs US/UK
+  ([ADR 0009](0009-sides-allies-vs-germany.md) amendment).
+- **Era**: tiers 0-3 are 1940-45 service vehicles, with game fits labelled. Tiers 4-5 may use paper designs and
+  early Cold War prototypes **up to ~1955**, labelled "prototype" or "postwar" in the shop (e.g. US T34 heavy,
+  FV4005, Centurion 95 mm CS).
+- **No playable halftracks** (AI waves keep them). No wheeled player vehicles proposed.
+- **Damage fairness goal**: a healthy tank of a low tier should not die to one ordinary hit, even a large howitzer
+  penetration. Calibre alone gives no one-shot. Balance target, checked by batches.
+- **Team vision**: the team shares the union of its spotting by default ([ADR 0016](0016-fair-view-vision-range.md)).
+  **Blinded is personal**: the blinded player can't see distant enemies even when teammates spot them, and their
+  own spotting contribution drops. Teammates are not affected. The crew skill "Relay" is to be redefined.
+- **Call-ins direction** (Phase 4, revises [ADR 0008](0008-call-ins.md)):
+  - from tier 2, scouts choose one reusable call-in module at the HQ in an inventory slot; other roles buy
+    single-use call-ins;
+  - candidates: AT rocket run, fragmentation bombs with a brief **Tracked** status, artillery with suppression, a
+    radio-disruption **Silence** that blocks only new external call-ins / recon, and a recon flyby;
+  - all telegraphed, with a recovery immunity window.
+- **Roster size target**: design for up to 10v10. Tiers 2-4 aim for at least 8 meaningful configurations per side;
+  gaps stay gaps rather than filler. This is a roster target, not a change to team sizes or caps.
+
+## Alternatives
+- Each tank as a separate purchase (the first ADR 0019 reading): no family identity, more buys.
+- Keep the USSR now: more models before the first match loop.
+
+## Consequences
+- **Data**: `data/rosters/` is rewritten to families and configurations; the schema gets families, configurations,
+  conversions and E per configuration.
+- **Sandbox (Phase 2)**: tier 2 Pz IV and Sherman families with their gun configurations. The Pz IV 105 game fit
+  and E per configuration go into the sandbox data. Conversions (Jagdpanzer IV, M10, ...) need new models
+  (Phase 3 content).
+- **Open, from the proposal's checklist**:
+  - the tier 3 holes and candidates (T40/M9, Avenger);
+  - which advanced Sherman variants (Jumbo, Firefly, M36) are worth including;
+  - E for the tier 4 guns; the two Tiger I presets;
+  - how engineer / recovery tanks fight;
+  - unlock pacing and caps for 10v10; T5 rarity.

@@ -44,6 +44,7 @@ progression.
 | 22 | Support role builds emplacements, repairs; AA with call-ins | [0022](decisions/0022-support-role-builds.md) |
 | 23 | One armour set per tank (front / side / rear / roof) for hull and turret | [0023](decisions/0023-one-armour-set-per-tank.md) |
 | 24 | Upgrades can change the model (hull variants from kits, turret variants from guns) | [0024](decisions/0024-upgrades-change-the-model.md) |
+| 26 | Roster: chassis families per tier with configurations; Germany vs US/UK; prototypes to ~1955 at tiers 4-5 | [0026](decisions/0026-roster-families-configurations.md) |
 
 ## The player's tank
 
@@ -59,8 +60,11 @@ progression.
 
 ## Roles and tiers
 
-Tiers 0-5 from 1940 to 1945 ([ADR 0019](decisions/0019-progression-tiers-upgrades-caps.md)):
-- Everyone starts in a tier 0 light tank (Pz II, M3 Stuart, Crusader).
+Tiers 0-5 from 1940 to 1945, with labelled prototypes up to ~1955 at tiers 4-5 ([ADR 0019](decisions/0019-progression-tiers-upgrades-caps.md),
+[ADR 0026](decisions/0026-roster-families-configurations.md); draft lineups: [ROSTER_PROPOSAL](ROSTER_PROPOSAL.md)). You buy a
+**chassis family** per tier and its **configurations** inside it (guns; conversions such as the Jagdpanzer IV or M10
+with their own role):
+- Everyone starts in a tier 0 light tank (Pz II or M3 Stuart).
 - At the HQ you buy **any tank of an unlocked tier, in any role**, and you may skip tiers.
 - Team caps per role keep the mix sane (per 5 players about 1 heavy, 1 TD, 2 medium, 1 light or support; tier 5 at
   most 1).
@@ -106,7 +110,7 @@ Artillery barrage, airstrike run, AT-plane overwatch. Allies have more and bette
 
 ## Sides
 
-Allies (US, UK, USSR) vs Germany, 1940-45 across the tiers; maps can be Italy, the east, Normandy. Both sides cover every role; each
+Allies (US, UK; the USSR maybe later as its own nation) vs Germany, 1940-45 across the tiers (prototypes to ~1955 at the top); maps can be Italy, the east, Normandy. Both sides cover every role; each
 has a doctrine (Germany: thicker fronts, more penetration, slower and dearer, strong TDs, weaker call-ins; Allies:
 cheaper, faster, better traverse, more call-ins; Soviet heavies and big-gun assault guns). Whether each team is one
 roster (recommended), each player picks a nation, or everything is buyable is open until Phase 2; rosters are data

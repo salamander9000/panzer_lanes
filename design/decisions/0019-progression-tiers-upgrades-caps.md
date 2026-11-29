@@ -48,3 +48,9 @@ David (2026-11-30):
   ([ADR 0017](0017-reference-driven-tank-models.md)).
 - The shop needs caps and gates, and bots need build data for which tank to buy and which upgrades.
 - Matches of ~40 min have room for 6 tiers. Prototype matches stop at tier 2-3.
+
+## Amendment (2026-11-30, David): families and configurations
+You buy a **chassis family** per tier (one family, one tier, incl. its TD / heavy / support derivatives). Its other
+**configurations** (guns, conversions with their own role, model and E) are bought inside it and swapped at the HQ
+for free; caps check the active configuration's role; owned earlier tanks stay usable. No playable halftracks.
+Draft lineups: [ROSTER_PROPOSAL](../ROSTER_PROPOSAL.md), rules: [ADR 0026](0026-roster-families-configurations.md).

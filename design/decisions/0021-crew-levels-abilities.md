@@ -35,3 +35,9 @@ see any enemy)". He chose "pick 1 of 2-3 each level" and "one ability per role +
   cooldowns, status effects), smoke areas in Vision.
 - The HUD gets Q/E with cooldowns, a level-up pick panel and the blinded overlay. Spec:
   [crew_abilities](../specs/crew_abilities.md).
+
+## Amendment (2026-11-30, David)
+Q stays shared per role. **E is per configuration** (from the E vocabulary in [ROSTER_PROPOSAL](../ROSTER_PROPOSAL.md)).
+**Blinded is personal**: the blinded player can't see distant enemies even when teammates spot them, and its own
+spotting contribution drops; teammates are unaffected. The Relay crew skill is to be redefined
+([ADR 0026](0026-roster-families-configurations.md)).

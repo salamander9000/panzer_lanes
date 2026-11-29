@@ -54,3 +54,4 @@ game is; the ADRs say *why* and who decided.
 | [0023](0023-one-armour-set-per-tank.md) | One armour set per tank (front, side, rear, roof) for hull and turret alike | Accepted | David + architect |
 | [0024](0024-upgrades-change-the-model.md) | Upgrades can change the model: hull variants (kits), turret variants (guns), matching hit boxes | Accepted | David + architect |
 | [0025](0025-model-variants-parts-glb.md) | Model variants ship as `<id>_variants.glb` (swappable `Gun_` / `Turret_` / `Hull_` / `Kit_` nodes) next to the unchanged base glb | Accepted | orchestrator |
+| [0026](0026-roster-families-configurations.md) | Roster direction: chassis families per tier with configurations, shared Q / E per configuration, US/UK, prototypes to ~1955 at tiers 4-5, personal blindness, call-in direction | Accepted (first step) | David + architect |

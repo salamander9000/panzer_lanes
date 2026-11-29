@@ -1,5 +1,5 @@
 # 0009. Allies (US, UK, USSR) vs Germany, late war; asymmetry model open
-- Status: Accepted (asymmetry model open)
+- Status: Accepted (asymmetry model open; amended 2026-11-30: US/UK, era to ~1955 at tiers 4-5)
 - Date: 2026-11-28
 - Decided by: David
 - Area: game
@@ -25,3 +25,8 @@ roster, can each player pick a nation, or can anyone buy any tank?
 ## Amendment (2026-11-30, David)
 The tiers span the whole war, **1940-45** (tier 0: Pz II, Crusader, Stuart; tier 5: late heavies and a few
 prototypes), not only 1943-45 ([ADR 0019](0019-progression-tiers-upgrades-caps.md)).
+
+## Amendment (2026-11-30, David): US/UK, era to ~1955 at the top
+Playable Allies are **US / UK** for now; the USSR may come back later as a separate nation. Tiers 0-3 are 1940-45
+service vehicles; tiers 4-5 may use paper designs and early Cold War prototypes up to ~1955, labelled in the shop
+([ADR 0026](0026-roster-families-configurations.md)).

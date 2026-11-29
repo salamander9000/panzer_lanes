@@ -18,6 +18,10 @@ well-upgraded tank beats a fresh tank of the next tier, but the next tier has th
 
 ## Tiers
 
+**Draft roster: [ROSTER_PROPOSAL](../ROSTER_PROPOSAL.md)** (adopted 2026-11-30, [ADR 0026](../decisions/0026-roster-families-configurations.md)):
+chassis families per tier with configurations, Germany vs US/UK, prototypes up to ~1955 at tiers 4-5. The table below
+is the older historian grid, kept until `data/rosters/` is rewritten from the proposal.
+
 Tiers 0-5, from 1940 to 1945 (ADR 0009 amendment). Tank lists are data (`data/rosters/<side>.json`: tier -> role ->
 tank ids, plus `planned` tanks without a data file yet). Draft grid, researched:
 
@@ -42,6 +46,10 @@ TD 0, support 0/5, light 5; Allies TD / support 0, light / medium 5.
 - **Price** per tank (`price`) rises steeply by tier; tier 5 is very expensive.
 
 ## Buying tanks
+
+Since [ADR 0026](../decisions/0026-roster-families-configurations.md): you buy a **family** (its stock configuration);
+its other configurations (guns, conversions with their own role, model and E) are bought inside it and swapped at
+the HQ for free; conversions cost more; caps check the active configuration's role; owned earlier tanks stay usable.
 
 - Everyone starts in a **tier 0 light tank** (pick one of the side's tier 0 tanks).
 - At the HQ shop you can buy **any tank of an unlocked tier, in any role**. Skipping tiers is allowed.
