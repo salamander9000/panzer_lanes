@@ -44,3 +44,11 @@ condition that a bigger or wider screen gives no advantage.
 - Guns' `max_range_m` and bot ranges change in data; the duel arena may need more cover in the new fight band.
 - [controls_camera](../specs/controls_camera.md) and [tank_combat "Scale"](../specs/tank_combat.md#scale-arcade)
   follow this ADR.
+
+## Amendment (2026-11-30, David): show what is on screen
+The B031 rule (enemies outside the shared rectangle shown only as arrows) is **withdrawn**. In play it felt wrong:
+an enemy visible at the screen edge was hidden. Every enemy in your team's sight that is on your screen is drawn;
+edge arrows are only for enemies in sight but off screen. Fairness rests on the sim's sight range and the same zoom
+limits for everyone: a wide screen sees a bit more width at the default zoom, and anyone can zoom out to see the
+whole sight circle.
+
