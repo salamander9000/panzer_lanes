@@ -19,3 +19,10 @@ some tanks pointless.
 
 ## Consequences
 - Balancing is data work; the balancer proposes, the architect decides.
+
+## Amendment (2026-11-30, David)
+Order of priority: **balance, fun, readability**, then history. Game armour and gun values are simplified
+"effective" values. They may be lower than the real plate to stand in for weak spots (a Tiger's 100 mm front can be
+less in the game), rounded to clean numbers, and the same across similar faces, so that a player reads armour from
+the outline colours and a few rules of thumb, never from metallurgy. Real values stay under `historical` for
+reference. Every number is a starting point that the balance batches and David's play keep tuning.

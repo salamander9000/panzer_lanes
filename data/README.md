@@ -22,6 +22,9 @@ All numbers of the game live here as JSON, loaded by `sim/data/data_db.gd` (`Dat
 - Units: metres, seconds, m/s, degrees (the sim converts to radians when it builds typed defs; `DataDB` keeps degrees), mm for armour and penetration.
 - Every file (or entry) has `"source"`: `"historical"` (with `refs`), `"estimated"`, `"game"` (tuned for fun), or
   lists the estimated keys under `"estimated": [...]`.
+- **Game values first** (ADR 0003 amendment, David 2026-11-30): balance, fun and readability before history. Game
+  armour is a simplified effective value: rounded, may be lower than the real plate to stand in for weak spots, the
+  same across similar faces. Expect every value to be tuned again by batches and play.
 - **History next to game values**: where a game value differs from history, keep the real one under `historical`:
 
 ```json
