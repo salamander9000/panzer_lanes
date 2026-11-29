@@ -5,6 +5,7 @@ Newest first. Each folder: numbered files, look at `01_*` first. Approvals: [des
 
 | Folder | What | Approval |
 |---|---|---|
+| `2026-11-30_model_variants/` | Upgrade variants: Pz IV G guns L/24 / L/43 / L/48, front kit, Schürzen (01); M4 T23 76 mm, 105, M4A2 hull, side plates (02), M4A2 vs photos and drawing (03), T23 vs photos (04) | A7 pending |
 | `2026-11-30_m4_75_model/` | M4A1 Sherman (75) model vs museum photos, vs Pz IV G style, blueprint, game views | A6 pending |
 | `2026-11-30_pz4g_in_game/` | Pz IV G in the duel, new scene light (before / after) | A5 pending |
 | `2026-11-30_pz4g_polish/` | Pz IV G polish: flat turret front, edge highlights | A4 (changes done) |

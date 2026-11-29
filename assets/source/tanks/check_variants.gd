@@ -1,0 +1,229 @@
+extends SceneTree
+## Contract check of a tank's model variants (ADR 0025), headless:
+##   godot --headless --path . --import
+##   godot --headless --path . --script res://assets/source/tanks/check_variants.gd -- <tank id> [--proposal <res:// json>]
+## Loads res://assets/models/tanks/<id>.glb and <id>_variants.glb, assembles every loadout (each gun x each kit of
+## the tank's data `upgrades` on / off; Hull_ / Turret_ variants when the variants glb has them) the way the view
+## will: Hull.mesh from Hull_<variant>, Turret.mesh from Turret_<gun extras turret>, Gun mesh + transform from
+## Gun_<gun>, Muzzle transform from Muzzle_<gun>, Kit_<model part> nodes (extras `for` matching the hull / turret
+## variant) added under their `attach` node. Per combination: node contract (names, parents), Turret origin on the
+## data ring, ring-to-muzzle vs data/guns/<gun>.json barrel_length_m (2 cm), triangle count. One line per
+## combination; exit code 1 on any failure.
+## Hull / turret variants: the base ones are the Hull_ / Turret_ nodes with extras `base` (no variant nodes: "base").
+## A kit selects a hull variant through its data `model.hull`. `--proposal <json>`: the file's `data_proposal`
+## ({"guns": {id: {key: value}}, "kits": {id: {...}}}) is merged over the data in memory, to check the data changes
+## a model needs before they are made (data/ itself is never written).
+
+const TOL := 0.02
+var failures := 0
+var proposal := {}  # data_proposal of --proposal: {"guns": {id: {...}}, "kits": {id: {...}}}
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.is_empty():
+		push_error("usage: -- <tank id>")
+		quit(2)
+		return
+	var tank_id: String = args[0]
+	var pi := args.find("--proposal")
+	if pi >= 0 and pi + 1 < args.size():
+		var pf := _json(args[pi + 1])
+		proposal = pf.get("data_proposal", {})
+		print("CHECK %s: data proposal from %s applied in memory: %s" % [tank_id, args[pi + 1], JSON.stringify(proposal)])
+	var data := _tank_data(tank_id)
+	if data.is_empty():
+		_fail("no data/tanks/*/%s.json" % tank_id)
+		quit(1)
+		return
+	var base_scene: PackedScene = load("res://assets/models/tanks/%s.glb" % tank_id)
+	var var_scene: PackedScene = load("res://assets/models/tanks/%s_variants.glb" % tank_id)
+	if base_scene == null or var_scene == null:
+		_fail("cannot load %s.glb / %s_variants.glb (run godot --import first)" % [tank_id, tank_id])
+		quit(1)
+		return
+	var variants: Node = var_scene.instantiate()
+	var parts := {}  # node name -> node
+	for c in variants.get_children():
+		parts[String(c.name)] = c
+	var shape: Dictionary = data["shape"]
+	var ring_y: float = shape["turret"]["ring_height_m"]
+	var pivot: float = shape["turret"]["pivot_offset_m"]
+
+	var guns: Array = []
+	for g in data.get("upgrades", {}).get("guns", []):
+		guns.append(String(g["gun"]))
+	var kits: Array = []  # [kit id, model parts]
+	for k in data.get("upgrades", {}).get("kits", []):
+		var kd := _with_proposal("kits", String(k["kit"]), _json("res://data/kits/%s.json" % k["kit"]))
+		kits.append([String(k["kit"]), kd.get("model_parts", []), kd.get("model", {})])
+	print("CHECK %s: guns %s, kits %s, variant nodes %s" % [tank_id, guns, kits.map(func(k): return k[0]), parts.keys()])
+	for name in parts:
+		var ex := _extras(parts[name])
+		if ex.is_empty():
+			_fail("%s has no extras (slot / variant / attach)" % name)
+	var base_hull := _base_variant(parts, "Hull_")
+	var lines := 0
+	for gun in guns:
+		if not parts.has("Gun_" + gun):
+			_fail("no Gun_%s in the variants glb" % gun)
+			continue
+		var gun_node: Node3D = parts["Gun_" + gun]
+		var tvar: String = String(_extras(gun_node).get("turret", "base"))
+		for mask in range(1 << kits.size()):
+			var on: Array = []
+			var hvar := base_hull
+			for i in kits.size():
+				if mask & (1 << i):
+					on.append(kits[i])
+					if kits[i][2].has("hull"):
+						hvar = String(kits[i][2]["hull"])
+			var tank: Node3D = base_scene.instantiate()
+			var label := "%s %s" % [gun, "+".join(on.map(func(k): return k[0])) if not on.is_empty() else "no kits"]
+			var errs := _assemble(tank, parts, gun, tvar, hvar, on)
+			errs.append_array(_contract(tank, ring_y, pivot, gun))
+			var tris := _tris(tank)
+			var mz: Node3D = tank.get_node_or_null("Hull/Turret/Gun/Muzzle")
+			var gn: Node3D = tank.get_node_or_null("Hull/Turret/Gun")
+			var dist := 0.0
+			if mz and gn:
+				var local := gn.transform * mz.position  # muzzle in the Turret frame (origin = ring pivot)
+				dist = -local.z  # forward (glTF -Z) from the ring pivot, gun at rest
+			var gd := _with_proposal("guns", gun, _json("res://data/guns/%s.json" % gun))
+			var want: float = gd.get("barrel_length_m", -1.0)
+			if absf(dist - want) > TOL:
+				errs.append("muzzle %.3f m from the ring, data barrel_length_m %.3f" % [dist, want])
+			var status := "ok" if errs.is_empty() else "FAIL " + "; ".join(errs)
+			if not errs.is_empty():
+				failures += 1
+			print("COMBO %-34s hull %-5s turret %-5s tris %6d  muzzle %.3f (data %.3f)  %s" % [label, hvar, tvar, tris, dist, want, status])
+			lines += 1
+			tank.free()
+	variants.free()
+	print("CHECK %s: %d combinations, %d failures" % [tank_id, lines, failures])
+	quit(1 if failures > 0 or lines == 0 else 0)
+
+
+func _assemble(tank: Node3D, parts: Dictionary, gun: String, tvar: String, hvar: String, on: Array) -> Array:
+	var errs: Array = []
+	var hull: MeshInstance3D = tank.get_node_or_null("Hull")
+	var tur: MeshInstance3D = tank.get_node_or_null("Hull/Turret")
+	var g: MeshInstance3D = tank.get_node_or_null("Hull/Turret/Gun")
+	var mz: Node3D = tank.get_node_or_null("Hull/Turret/Gun/Muzzle")
+	if hull == null or tur == null or g == null or mz == null:
+		return ["base glb lacks Hull/Turret/Gun/Muzzle"]
+	if parts.has("Hull_" + hvar):
+		hull.mesh = parts["Hull_" + hvar].mesh
+		if not parts["Hull_" + hvar].transform.is_equal_approx(Transform3D.IDENTITY):
+			errs.append("Hull_%s is not at the Hull frame origin" % hvar)
+	elif hvar != "base":
+		errs.append("no Hull_%s" % hvar)
+	if parts.has("Turret_" + tvar):
+		tur.mesh = parts["Turret_" + tvar].mesh
+		tur.transform = parts["Turret_" + tvar].transform
+	elif tvar != "base":
+		errs.append("no Turret_%s" % tvar)
+	var gv: MeshInstance3D = parts["Gun_" + gun]
+	g.mesh = gv.mesh
+	g.transform = gv.transform
+	var mv: Node3D = gv.get_node_or_null("Muzzle_" + gun)
+	if mv == null:
+		errs.append("Gun_%s has no Muzzle_%s" % [gun, gun])
+	else:
+		mz.transform = mv.transform
+	for k in on:
+		for mp in k[1]:
+			var found := false
+			for name in parts:
+				var ex := _extras(parts[name])
+				if String(ex.get("slot", "")) != "kit" or String(ex.get("variant", "")) != String(mp):
+					continue
+				var att := String(ex.get("attach", ""))
+				var want := hvar if att == "Hull" else tvar
+				if String(ex.get("for", "base")) != want:
+					continue
+				var parent: Node = hull if att == "Hull" else (tur if att == "Turret" else null)
+				if parent == null:
+					errs.append("%s: attach %s unknown" % [name, att])
+					continue
+				var dup: Node3D = parts[name].duplicate()
+				parent.add_child(dup)
+				found = true
+			if not found:
+				errs.append("kit %s: no Kit_ node for model part %s" % [k[0], mp])
+	return errs
+
+
+func _contract(tank: Node3D, ring_y: float, pivot: float, gun: String) -> Array:
+	var errs: Array = []
+	var want := {"Hull": tank, "Hull/Turret": "Hull", "Hull/Turret/Gun": "Hull/Turret", "Hull/Turret/Gun/Muzzle": "Hull/Turret/Gun",
+		"Hull/TrackL": "Hull", "Hull/TrackR": "Hull", "Hull/WheelsL": "Hull", "Hull/WheelsR": "Hull"}
+	for path in want:
+		var n := tank.get_node_or_null(path)
+		if n == null:
+			errs.append("missing " + path)
+			continue
+		var p = want[path]
+		var expected: Node = p if p is Node else tank.get_node_or_null(p)
+		if n.get_parent() != expected:
+			errs.append("%s has the wrong parent" % path)
+	var tur: Node3D = tank.get_node_or_null("Hull/Turret")
+	if tur:
+		if absf(tur.position.y - ring_y) > TOL or absf(-tur.position.z - pivot) > TOL:
+			errs.append("Turret origin (%.3f, %.3f) not on the data ring (h %.3f, pivot %.3f)" % [tur.position.y, -tur.position.z, ring_y, pivot])
+	return errs
+
+
+func _base_variant(parts: Dictionary, prefix: String) -> String:
+	for name in parts:
+		if String(name).begins_with(prefix) and bool(_extras(parts[name]).get("base", false)):
+			return String(_extras(parts[name]).get("variant", "base"))
+	return "base"
+
+
+func _with_proposal(kind: String, id: String, d: Dictionary) -> Dictionary:
+	var patch: Dictionary = proposal.get(kind, {}).get(id, {})
+	for k in patch:
+		d[k] = patch[k]
+	return d
+
+
+func _tris(n: Node) -> int:
+	var t := 0
+	if n is MeshInstance3D and n.mesh:
+		var m: Mesh = n.mesh
+		for s in m.get_surface_count():
+			var arr := m.surface_get_arrays(s)
+			var idx = arr[Mesh.ARRAY_INDEX]
+			t += (idx.size() if idx != null and idx.size() > 0 else arr[Mesh.ARRAY_VERTEX].size()) / 3
+	for c in n.get_children():
+		t += _tris(c)
+	return t
+
+
+func _extras(n: Node) -> Dictionary:
+	return n.get_meta("extras", {}) if n.has_meta("extras") else {}
+
+
+func _tank_data(tank_id: String) -> Dictionary:
+	var d := DirAccess.open("res://data/tanks")
+	if d == null:
+		return {}
+	for nation in d.get_directories():
+		var p := "res://data/tanks/%s/%s.json" % [nation, tank_id]
+		if FileAccess.file_exists(p):
+			return _json(p)
+	return {}
+
+
+func _json(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var v = JSON.parse_string(f.get_as_text())
+	return v if v is Dictionary else {}
+
+
+func _fail(msg: String) -> void:
+	failures += 1
+	print("FAIL " + msg)

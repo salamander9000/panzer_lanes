@@ -172,6 +172,28 @@ def build_one(node, p):
 		m = bt.axis_frame(p["p0"], p["dir"])
 		return node.lathe([tuple(x) for x in p["profile"]], m, p.get("segs", 12), p.get("paints", paint),
 						  p.get("cap0"), p.get("cap1"))
+	if t == "skirt_plate":  # flat plate hanging outside the track: polygon in (y, z), outer face leaning with z
+		x0, x1 = p["x_out"]  # outer face x at z_lean[0] / z_lean[1] (lean out at the top)
+		z0, z1 = p["z_lean"]
+		th = p["thickness"]
+		pts = []
+		for y, z in p["poly_yz"]:
+			xo = x0 + (x1 - x0) * (z - z0) / (z1 - z0)
+			pts += [(xo, y, z), (xo - th, y, z)]
+		faces = node.convex(pts, paint)
+		if p.get("inner_paint"):  # the face towards the hull (built on the +x side; mirror copies keep it)
+			for f in faces:
+				if f.normal.x < -0.5:
+					f.material_index = bt.pid(p["inner_paint"])
+		return faces
+	if t == "wall":  # open plan polyline [[x, y]] -> plate of thickness t from z0 to z1 (mitred corners)
+		faces = node.wall([tuple(v) for v in p["points_xy"]], p["z"][0], p["z"][1], p["thickness"], paint)
+		if p.get("inner_paint"):  # faces looking towards the polyline's centre (x, y) = 0
+			for f in faces:
+				c = f.calc_center_median()
+				if abs(f.normal.z) < 0.5 and f.normal.x * c.x + f.normal.y * c.y < 0:
+					f.material_index = bt.pid(p["inner_paint"])
+		return faces
 	raise ValueError("unknown part type " + t)
 
 
@@ -439,6 +461,85 @@ def markings(nodes, mk):
 		d.number(nodes[c.get("node", "Turret")], m, c)
 
 
+# ----------------------------------------------------------------------------------------------- determinism (variants only)
+
+def _convex_canonical(self, pts, paint="base", dissolve_deg=0.5):
+	"""Convex hull of explicit points rebuilt in a canonical order (same fix as build_m4_75.py, B047): bmesh's
+	convex_hull / dissolve_limit return the plates in a varying order from run to run."""
+	vs = [self.bm.verts.new(Vector(p)) for p in pts]
+	res = bmesh.ops.convex_hull(self.bm, input=vs, use_existing_faces=False)
+	junk = []
+	for g in res["geom_interior"] + res["geom_unused"]:
+		if isinstance(g, bmesh.types.BMVert) and g not in junk:
+			junk.append(g)
+	if junk:
+		bmesh.ops.delete(self.bm, geom=junk, context="VERTS")
+	faces = [g for g in res["geom"] if isinstance(g, bmesh.types.BMFace) and g.is_valid]
+	edges = list({e for f in faces for e in f.edges})
+	verts = list({v for f in faces for v in f.verts})
+	bmesh.ops.dissolve_limit(self.bm, angle_limit=math.radians(dissolve_deg), use_dissolve_boundaries=False,
+							 verts=verts, edges=edges, delimit=set())
+	faces = list({f for v in verts if v.is_valid for f in v.link_faces})
+	polys = []
+	for f in faces:
+		co = [tuple(round(c, 6) for c in v.co) for v in f.verts]
+		k = co.index(min(co))
+		polys.append(co[k:] + co[:k])
+	polys.sort()
+	bmesh.ops.delete(self.bm, geom=list({v for f in faces for v in f.verts}), context="VERTS")
+	vmap = {co: self.bm.verts.new(co) for co in sorted({c for p in polys for c in p})}
+	out = []
+	for p in polys:
+		f = self.bm.faces.new([vmap[c] for c in p])
+		f.material_index = bt.pid(paint)
+		out.append(f)
+	bmesh.ops.recalc_face_normals(self.bm, faces=out)
+	return out
+
+
+def _bevel_sorted(self, faces, w, segs=1, angle=30.0):
+	"""bt.Node.bevel with the edges handed to bmesh in a fixed order (B047), and with the face normals updated
+	first: Node.loft does not compute normals, so in build_tank.py's version calc_face_angle reads 0 for obox / box
+	parts and their `bevel` is silently skipped (the base pz4g.glb is built that way and stays so)."""
+	if w <= 0 or not faces:
+		return faces
+	self.bm.normal_update()
+	edges = set()
+	for f in faces:
+		for e in f.edges:
+			if e.is_manifold and e.calc_face_angle(0.0) > math.radians(angle):
+				edges.add(e)
+	if not edges:
+		return faces
+	key = lambda e: sorted(tuple(round(c, 6) for c in v.co) for v in e.verts)
+	res = bmesh.ops.bevel(self.bm, geom=sorted(edges, key=key), offset=w, offset_type="OFFSET", segments=segs,
+						  profile=0.5, affect="EDGES", clamp_overlap=True, material=-1)
+	lay = self.edge_layer()
+	for f in res.get("faces", []):
+		f[lay] = 1
+	return [f for f in faces if f.is_valid] + list(res.get("faces", []))
+
+
+def canonical_order(bm):
+	"""Sort verts and faces by geometry so the exported glb is byte-identical between builds (B047)."""
+	r = lambda v: tuple(round(c, 5) for c in v)
+	fkey = {f: (r(f.calc_center_median()), tuple(r(v.co) for v in f.verts), f.material_index) for f in bm.faces}
+	vk = {v: (r(v.co), sorted(fkey[f][:2] for f in v.link_faces)) for v in bm.verts}
+	vrank = {v: i for i, v in enumerate(sorted(bm.verts, key=lambda v: vk[v]))}
+	frank = {f: i for i, f in enumerate(sorted(bm.faces, key=lambda f: fkey[f]))}
+	bm.verts.sort(key=lambda v: vrank[v])
+	bm.faces.sort(key=lambda f: frank[f])
+	bm.verts.index_update()
+	bm.faces.index_update()
+
+
+def deterministic():
+	"""Patch the shared Node for this build process only (the base pz4g.glb build keeps build_tank.py's
+	methods, so its output is unchanged)."""
+	bt.Node.convex = _convex_canonical
+	bt.Node.bevel = _bevel_sorted
+
+
 # ----------------------------------------------------------------------------------------------- data checks
 
 def data_values(spec, data):
@@ -461,6 +562,164 @@ def zmax(node):
 	return max(v.co.z for v in node.bm.verts)
 
 
+# ----------------------------------------------------------------------------------------------- gun, shading, export
+
+def build_gun(name, g, trun, muzzle_y, problems):
+	"""Gun node: lathe `profile` [[y, r]] along +Y in hull coordinates (tip = ring y + data barrel length) plus
+	`parts` (brake ports ...); origin = trunnion."""
+	gun = bt.Node(name, origin=trun)
+	m = bt.axis_frame((trun.x, 0.0, trun.z), (0, 1, 0))
+	gun.lathe([(r, y) for y, r in g["profile"]], m, g["segs"], g.get("paints", "base"), "grille", "grille")
+	for p in g.get("parts", []):
+		build_part(gun, p)
+	if abs(g["profile"][-1][0] - muzzle_y) > TOL:
+		check("gun_tip_y", g["profile"][-1][0], muzzle_y, problems)
+	return gun
+
+
+def vertex_shade(ob, ao):
+	"""Value multiplier along a node-local axis (readability from the game camera)."""
+	me = ob.data
+	col = me.color_attributes["Col"]
+	for poly in me.polygons:
+		for li in poly.loop_indices:
+			z = me.vertices[me.loops[li].vertex_index].co["xyz".index(ao.get("axis", "z"))]
+			t = min(max((z - ao["z0"]) / (ao["z1"] - ao["z0"]), 0.0), 1.0)
+			k = ao["k0"] + (ao["k1"] - ao["k0"]) * t * t * (3 - 2 * t)
+			c = col.data[li].color
+			col.data[li].color = (c[0] * k, c[1] * k, c[2] * k, c[3])
+
+
+def tri_count(ob):
+	dg = bpy.context.evaluated_depsgraph_get()
+	me = ob.evaluated_get(dg).to_mesh()
+	me.calc_loop_triangles()
+	n = len(me.loop_triangles)
+	ob.evaluated_get(dg).to_mesh_clear()
+	return n
+
+
+def export_glb(path):
+	out = bt.repo_path(path)
+	os.makedirs(os.path.dirname(out), exist_ok=True)
+	props = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
+	kw = dict(filepath=out, export_format="GLB", use_selection=False, export_apply=True, export_yup=True,
+			  export_extras=True, export_vertex_color="NAME", export_vertex_color_name="Col", export_all_vertex_colors=False,
+			  export_cameras=False, export_lights=False, export_animations=False, export_image_format="AUTO", export_materials="EXPORT")
+	bpy.ops.export_scene.gltf(**{k: v for k, v in kw.items() if k in props})
+	print("WROTE", out)
+
+
+# ----------------------------------------------------------------------------------------------- variants (ADR 0025)
+
+def build_variants(args, spec, pal, mats, ring, trun, problems):
+	"""<id>_variants.glb: every swappable part as a top-level node with glTF extras (ADR 0025).
+
+	Variants spec (`--variants specs/<id>_variants.json`):
+	- `guns` {gun id: gun block | "base"}: same format as the spec's `gun`; "base" = the base glb's gun. Muzzle =
+	  ring y + data/guns/<id>.json barrel_length_m (the profile tip is checked against it). Node `Gun_<id>`, origin
+	  on the trunnion, transform = its pose in the Turret frame; child empty `Muzzle_<id>`.
+	- `kits` {model part: {attach: Hull | Turret, parts: [...], markings: {crosses, numbers}, camo_scale}}: node
+	  `Kit_<part>`; camo_scale > 1 = smaller camo patches (big flat skirt plates).
+	  Hull kits use hull coordinates; Turret kits turret-local coordinates (origin on the ring centre), so the node
+	  sits at the identity in its attach frame. Camo: the attach node's pattern (spec node_camo), turret shift for
+	  Turret kits.
+	- `vertex_shade`: as the spec's, by node name; every Gun_* also gets the spec's rules for "Gun".
+	The base glb is not built here; this process sorts its meshes (B047 fixes) so two builds are byte-identical."""
+	deterministic()
+	vs = bt.load_json(args.variants)
+	nodes, meta = {}, {}
+	for gid, g in vs["guns"].items():
+		if gid.startswith("_"):
+			continue
+		gd = bt.load_json(os.path.join("data", "guns", gid + ".json"))
+		muzzle_y = ring.y + gd["barrel_length_m"]
+		block = spec["gun"] if g == "base" else g
+		nm = "Gun_" + gid
+		print("GUN %s barrel_length_m %.3f muzzle_y %.3f tip %.3f" % (gid, gd["barrel_length_m"], muzzle_y, block["profile"][-1][0]))
+		nodes[nm] = build_gun(nm, block, trun, muzzle_y, problems)
+		meta[nm] = {"extras": {"slot": "gun", "variant": gid, "attach": "Turret", "turret": vs.get("gun_turret", {}).get(gid, "base")},
+					"loc": trun - ring, "muzzle": (0.0, muzzle_y - trun.y, 0.0), "camo_node": "Gun", "shade_node": "Gun"}
+	d = Decals()
+	for part, k in vs["kits"].items():
+		if part.startswith("_"):
+			continue
+		tur = k["attach"] == "Turret"
+		nm = "Kit_" + part
+		nd = bt.Node(nm, world=ring if tur else (0, 0, 0), camo_shift=spec.get("turret_camo_shift", 0.0) if tur else 0.0)
+		for p in k["parts"]:
+			build_part(nd, p)
+		mk = k.get("markings", {})
+		for c in mk.get("crosses", []):
+			d.cross(nd, bt.frame(c["c"], c["u"], c["up"], Vector(c["u"]).cross(Vector(c["up"]))), c["size"])
+		for c in mk.get("numbers", []):
+			d.number(nd, bt.frame(c["c"], c["u"], c["up"], Vector(c["u"]).cross(Vector(c["up"]))), c)
+		nodes[nm] = nd
+		meta[nm] = {"extras": {"slot": "kit", "variant": part, "attach": k["attach"], "for": k.get("for", "base")},
+					"loc": Vector((0, 0, 0)), "camo_node": k["attach"], "shade_node": None, "camo_scale": k.get("camo_scale")}
+	if problems:
+		msg = "spec and data disagree by more than %.0f cm: %s" % (TOL * 100, ", ".join(problems))
+		if args.strict:
+			raise SystemExit("ERROR " + msg)
+		print("WARN " + msg)
+
+	obs = {}
+	for nm, nd in nodes.items():
+		canonical_order(nd.bm)
+		pc = dict(spec["paint"])
+		cn = meta[nm]["camo_node"]
+		if cn in spec.get("node_camo", {}):
+			pc["camo"] = spec["node_camo"][cn]
+		k = meta[nm].get("camo_scale")
+		if k:  # smaller patches on big flat plates (skirts): coordinates scaled, folded back into the slot
+			orig = pal.camo_uv
+			ha, hb = (m / 2 - 0.05 for m in pal.cfg["camo_slot_m"])
+
+			def fold(x, half):
+				t = (x + half) % (4 * half)
+				return (t if t < 2 * half else 4 * half - t) - half
+			pal.camo_uv = lambda pat, a, b, edge=False: orig(pat, fold(a * k, ha), fold(b * k, hb), edge)
+			obs[nm] = bt.finalize(nd, pal, pc, spec.get("shading", "soft"), mats)
+			pal.camo_uv = orig
+		else:
+			obs[nm] = bt.finalize(nd, pal, pc, spec.get("shading", "soft"), mats)
+	for nm, ob in obs.items():
+		for ao in spec.get("vertex_shade", []):
+			if meta[nm]["shade_node"] and ao["node"] == meta[nm]["shade_node"]:
+				vertex_shade(ob, ao)
+		for ao in vs.get("vertex_shade", []):
+			if ao["node"] == nm:
+				vertex_shade(ob, ao)
+		ob.location = meta[nm]["loc"]
+		for k_, v_ in meta[nm]["extras"].items():
+			ob[k_] = v_
+		if "muzzle" in meta[nm]:
+			mz = bpy.data.objects.new("Muzzle_" + meta[nm]["extras"]["variant"], None)
+			bpy.context.scene.collection.objects.link(mz)
+			mz.parent = ob
+			mz.location = meta[nm]["muzzle"]
+
+	tris = {nm: tri_count(ob) for nm, ob in obs.items()}
+	print("TRIS %s_variants %s" % (spec["id"], json.dumps(tris)))
+	# hit-box numbers (data terms) the kits change: hull width over the skirts, turret box over the turret skirt
+	for nm, ob in obs.items():
+		vv = [v.co for v in ob.data.vertices]
+		if meta[nm]["extras"].get("slot") != "kit" or not vv:
+			continue
+		xs, ys, zs = [v.x for v in vv], [v.y for v in vv], [v.z for v in vv]
+		if meta[nm]["extras"]["attach"] == "Hull":
+			print("HITBOX %s hull frame: width over the part %.3f (|x| max %.3f), y %.3f..%.3f, z %.3f..%.3f" % (
+				nm, 2 * max(abs(x) for x in xs), max(abs(x) for x in xs), min(ys), max(ys), min(zs), max(zs)))
+		else:
+			print("HITBOX %s turret frame (ring centre): width %.3f, length %.3f (y %.3f..%.3f, box centre %+.3f), z %.3f..%.3f above the ring" % (
+				nm, max(xs) - min(xs), max(ys) - min(ys), min(ys), max(ys), (min(ys) + max(ys)) / 2, min(zs), max(zs)))
+	if args.blend:
+		os.makedirs(os.path.dirname(args.blend), exist_ok=True)
+		bpy.ops.wm.save_as_mainfile(filepath=args.blend)
+	if args.out:
+		export_glb(args.out)
+
+
 # ----------------------------------------------------------------------------------------------- main
 
 def main():
@@ -470,6 +729,7 @@ def main():
 	ap.add_argument("--out", default=None)
 	ap.add_argument("--blend", default=None)
 	ap.add_argument("--strict", action="store_true")
+	ap.add_argument("--variants", default=None, help="variants spec: build <id>_variants.glb (ADR 0025) instead of the base")
 	args = ap.parse_args(argv)
 	spec = bt.load_json(args.spec)
 	data = bt.load_json(spec["data"])
@@ -489,6 +749,8 @@ def main():
 	problems = []
 	for k in ("ring_y", "ring_z", "gun_axis_z", "muzzle_y"):
 		check(k, bp[k], dv[k], problems)
+	if args.variants:
+		return build_variants(args, spec, pal, mats, ring, trun, problems)
 
 	nodes = {}
 	hull = bt.Node("Hull")
@@ -504,15 +766,7 @@ def main():
 	shell = next(p for p in spec["turret"] if p["name"] == "shell")
 	shell_pts = shell["points"] if "points" in shell else [v for rg_ in shell["rings"] for v in rg_]
 	check("turret_height", max(v[2] for v in shell_pts) - ring.z, dv["turret_height"], problems)
-	gun = bt.Node("Gun", origin=trun)
-	nodes["Gun"] = gun
-	g = spec["gun"]
-	m = bt.axis_frame((trun.x, 0.0, trun.z), (0, 1, 0))
-	gun.lathe([(r, y) for y, r in g["profile"]], m, g["segs"], g.get("paints", "base"), "grille", "grille")
-	for p in g.get("parts", []):
-		build_part(gun, p)
-	if abs(g["profile"][-1][0] - muzzle_y) > TOL:
-		check("gun_tip_y", g["profile"][-1][0], muzzle_y, problems)
+	nodes["Gun"] = build_gun("Gun", spec["gun"], trun, muzzle_y, problems)
 
 	rg = spec["running_gear"]
 	pitch = None
@@ -533,15 +787,7 @@ def main():
 			pc["camo"] = spec["node_camo"][nm]
 		obs[nm] = bt.finalize(nd, pal, pc, spec.get("shading", "soft"), mats)
 	for ao in spec.get("vertex_shade", []):  # value contrast for readability (local z of the node)
-		me = obs[ao["node"]].data
-		col = me.color_attributes["Col"]
-		for poly in me.polygons:
-			for li in poly.loop_indices:
-				z = me.vertices[me.loops[li].vertex_index].co["xyz".index(ao.get("axis", "z"))]
-				t = min(max((z - ao["z0"]) / (ao["z1"] - ao["z0"]), 0.0), 1.0)
-				k = ao["k0"] + (ao["k1"] - ao["k0"]) * t * t * (3 - 2 * t)
-				c = col.data[li].color
-				col.data[li].color = (c[0] * k, c[1] * k, c[2] * k, c[3])
+		vertex_shade(obs[ao["node"]], ao)
 	for nm, ob in obs.items():
 		if nm == "Hull":
 			continue

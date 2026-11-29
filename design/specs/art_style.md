@@ -179,6 +179,54 @@ What the M4 needed that the Pz IV didn't:
 - **Drawing scale per axis**: the only 4-view found (the-blueprints 60116) doesn't match the published dimensions at
   one scale (137 / 129 / 133 px/m along / up / across), so each view was resampled per axis.
 
+### Upgrade variants (2026-11-30)
+
+Pz IV G guns / kits and M4 T23 / 105 / M4A2 / side plates, pending David (A7): [pz4g variants](../models/pz4g/README.md#variants-upgrade-guns-and-kits-adr-0025),
+[m4_75 variants](../models/m4_75/README.md#variants-upgrade-guns-and-kits-adr-0025). Format: [ADR 0025](../decisions/0025-model-variants-parts-glb.md).
+
+- **Delivery**: `<id>.glb` stays the base combination (not rebuilt: `pz4g.glb`, `m4_75.glb` unchanged, bytes and
+  hashes too). `<id>_variants.glb` (`build_<id>.py --variants specs/<id>_variants.json`) holds every swappable part as
+  a top-level node with glTF extras `slot` (gun / turret / hull / kit), `variant`, `attach` (Turret / Hull), plus `turret`
+  (guns), `gun` / `kit` (turret / hull variants), `for` (kits: the hull / turret variant they fit) and `base` on the
+  copies of the base parts (identical to the base nodes, compared per node). Two variants builds are byte-identical.
+- **Nodes**: pz4g: `Gun_kwk37_l24`, `Gun_kwk40_l43`, `Gun_kwk40_l48` (+ `Muzzle_<gun id>`; sleeve / tube / brake only,
+  the mantlet stays in the base turret), `Kit_track_links`, `Kit_front_plates`, `Kit_schuerzen_hull` (Hull),
+  `Kit_schuerzen_turret` (Turret). m4_75: `Hull_m4a1` / `Hull_m4a2`, `Turret_m34a1` / `Turret_t23` / `Turret_m4_105`,
+  `Gun_m3_75` / `Gun_m1a1_76` / `Gun_m4_105` (+ muzzles; the gun shield / mantlet elevates as on the base),
+  `Kit_side_plates` (for m4a1), `Kit_side_plates_m4a2`, `Kit_track_links_m4a2`. The ring does not move on any variant.
+- **Assembly** (the view, later task): instance the base; `Hull.mesh` <- `Hull_<model.hull>`, `Turret.mesh` <-
+  `Turret_<model.turret>`, `Gun` mesh + transform <- `Gun_<gun id>`, `Muzzle` transform <- `Muzzle_<gun id>`; add the
+  `Kit_<part>` of each fitted kit's `model_parts` whose `for` matches, under `attach`. `assets/source/tanks/check_variants.gd`
+  (`godot --headless --path . --script res://assets/source/tanks/check_variants.gd -- <id> [--proposal <spec>]`) does
+  that for every gun x kit loadout and checks the contract, the ring, muzzle vs data `barrel_length_m` (2 cm) and
+  triangles; pz4g 12/12, m4_75 12/12 with the proposal below (8/12 fail on today's data).
+- **New builder pieces** (module-local, base output unchanged): pz4g part types `skirt_plate`, `wall` (keys
+  `inner_paint`, `camo_scale`); variant parts get normals updated before bevelling (the base build skips box bevels,
+  B053) and the B047 sort fixes; `render_variants.py` renders loadouts (`--combos`, game / 3/4 / ortho / silhouettes).
+- **Triangles** (base -> range): pz4g 12,060 base, 11,628 (L/24, no kits) to 15,524 (L/48 all-on); m4_75 13,856 base
+  to 16,880 (T23, M4A2, side kit). Tables per loadout in the model READMEs.
+
+**Data keys and hit boxes to wire** (data/ not changed here; B057):
+
+| Where | Key | Value | Why |
+|---|---|---|---|
+| `data/guns/m1a1_76.json` | `model.turret` | `"t23"` | ADR 0024: the 76 mm comes in the T23 turret |
+| `data/guns/m4_105.json` | `model.turret` | `"m4_105"` | the 105 turret / M52 shield |
+| `data/guns/m3_75.json` | `barrel_length_m` | 2.95 -> **2.80** | the approved model and `m4_75.json` shape.muzzle; 2.95 puts the sim muzzle 15 cm ahead |
+| `data/kits/m4_front_applique.json` | `model.hull`, `model_parts` | `"m4a2"`, `["track_links"]` (drop `sandbags`) | David: front kit = welded M4A2 hull |
+| `data/kits/m4_side_applique.json` | `model_parts` | `["side_plates"]` (already) | node `Kit_side_plates` / `_m4a2` |
+| `data/kits/pz4_front_plates.json`, `pz4_schuerzen.json` | `model_parts` | already match the `Kit_` nodes | - |
+| pz4g + Schürzen | `shape.hull.width_m` | 2.88 -> **3.33** (3.36 over the hangers) | skirts widen the hull |
+| pz4g + Schürzen | `shape.turret` | width 2.0 -> **2.55**, length 2.7 -> **3.05**, `box_offset_m` -0.35 -> **-0.37** | turret skirt; heights unchanged |
+| m4_75 + M4A2 hull | `shape.hull` | 5.86 x 2.62 x 1.92 (data today 5.84 x 2.62 x 1.92: keep) | ring unchanged |
+| m4_75 + side kit | `shape.hull.width_m` | 2.62 -> **2.82** (both hulls) | plates over the sponsons |
+| m4_75 + T23 | `shape.turret` | length **2.47**, width **2.06**, height **0.78**, `box_offset_m` **-0.01** (pivot 0, ring 1.92); muzzle height 2.235, barrel 4.20 | T23 casting + M62 mantlet |
+| m4_75 + 105 | `shape.turret` | length **2.21**, width 2.0, height 0.725, `box_offset_m` **+0.06**; muzzle height 2.235, barrel 2.85 | high bustle + M52 shield |
+| pz4g guns | - | none: barrels 2.05 / 3.80 / 4.12 and muzzle height 2.06 match | - |
+
+The data schema needs a way to override `shape` per gun / kit (ADR 0024; e.g. `shape_override` on the gun / kit:
+for a gun the turret box, for a kit the hull / turret widths), decided by the wiring task.
+
 ## Reuse from hotf
 
 Allowed: hotf's CC0 Poly Haven textures and CC0 / CC BY sounds with their credit lines (copy them into

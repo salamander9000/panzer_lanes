@@ -134,6 +134,25 @@ Spec format (metres, Blender X right / Y forward / Z up, origin = hull centre on
 
 Generalising this into the shared builder (or a per-tank module per tank) is open until David approves the look.
 
+**Variants** ([ADR 0025](../../../design/decisions/0025-model-variants-parts-glb.md)): `build_pz4g.py --variants
+specs/pz4g_variants.json --out assets/models/tanks/pz4g_variants.glb` builds only the swappable parts (`Gun_<gun id>`
+with `Muzzle_<gun id>`, `Kit_<model part>`, glTF extras `slot` / `variant` / `attach` / `turret` / `for`; guns in the
+`gun` format, Hull kits in hull coordinates, Turret kits turret-local), sorted for byte-identical output (B047 fixes,
+`--variants` only; the base build is unchanged). Extra part types for kits: `skirt_plate` (polygon in (y, z), outer
+face leaning between `x_out` at `z_lean`, `thickness`) and `wall` (open plan polyline `points_xy`, `z` [z0, z1],
+`thickness`). `check_variants.gd` (headless Godot, `-- <id>`) assembles every gun x kit loadout from the data file and
+checks the node contract, ring, muzzle distance and triangles; `render_variants.py` renders loadouts (game camera,
+3/4, ortho, poses, silhouettes for blueprint overlays). Details: [design/models/pz4g](../../../design/models/pz4g/README.md#variants-upgrade-guns-and-kits-adr-0025).
+The M4 (`build_m4_75.py --variants specs/m4_75_variants.json --out assets/models/tanks/m4_75_variants.glb`) adds hull and
+turret variants: `Hull_<variant>` (mesh in the Hull frame, extras `kit`), `Turret_<variant>` (origin on the ring, extras
+`gun`), the base ones (`Hull_m4a1`, `Turret_m34a1`, `Gun_m3_75`) built by the base build steps in the same process and
+marked extras `base`, so they equal the nodes of `m4_75.glb`; guns may set their own `trunnion_y`; kits name their data
+model part in `variant` and the hull / turret variant they fit in `for`. `check_variants.gd -- m4_75 --proposal
+res://assets/source/tanks/specs/m4_75_variants.json` applies the spec's `data_proposal` in memory (data the model
+needs but `data/` does not have yet). Details: [design/models/m4_75](../../../design/models/m4_75/README.md#variants-upgrade-guns-and-kits-adr-0025).
+Note: `bt.Node.loft` leaves face normals unset, so `bevel` on `obox` / `box` parts is skipped in the base build
+(calc_face_angle reads 0); the variants build updates normals first, so kit boxes are bevelled.
+
 ## Not built yet (for the next tanks)
 
 - M4 Sherman: turret shape `cast_round` (loft of rounded sections), VVSS bogies (bogie style with volute springs and

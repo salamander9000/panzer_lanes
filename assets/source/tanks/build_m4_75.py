@@ -456,36 +456,10 @@ def build_gun(g, trun, muzzle_y, problems):
 	return gun
 
 
-# ----------------------------------------------------------------------------------------------- main
+# ----------------------------------------------------------------------------------------------- base build steps
 
-def main():
-	argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-	ap = argparse.ArgumentParser()
-	ap.add_argument("--spec", required=True)
-	ap.add_argument("--out", default=None)
-	ap.add_argument("--blend", default=None)
-	ap.add_argument("--strict", action="store_true")
-	args = ap.parse_args(argv)
-	spec = bt.load_json(args.spec)
-	data = bt.load_json(spec["data"])
-	pal = bt.Palette(bt.resolve(bt.load_json(spec["palette"]), {}))
-	for ob in list(bpy.data.objects):
-		bpy.data.objects.remove(ob)
-	pal_img = bt.save_png(pal.image(), "tank_palette", os.path.join(bt.TEX_DIR, "palette.png"))
-	trk_img = bt.save_png(pal.track_image(), "tank_track", os.path.join(bt.TEX_DIR, "track.png"))
-	mats = {"tank_palette": bt.make_material("tank_palette", pal_img, False),
-			"tank_track": bt.make_material("tank_track", trk_img, True)}
-
-	dv = pz.data_values(spec, data)
-	bp = spec["blueprint"]
-	ring = Vector((spec["ring_x"], dv["ring_y"], dv["ring_z"]))
-	trun = Vector((spec["ring_x"], spec["trunnion_y"], dv["gun_axis_z"]))
-	muzzle_y = dv["muzzle_y"]
-	problems = []
-	for k in ("ring_y", "ring_z", "gun_axis_z", "muzzle_y"):
-		pz.check(k, bp[k], dv[k], problems)
-
-	EDGE_BREAK[0] = spec["paint"].get("edge_break", 0.0)
+def build_nodes(spec, dv, ring, trun, muzzle_y, problems):
+	"""Every node of the base model (bmesh, not finalized) in the base build order; returns (nodes, link pitch)."""
 	nodes = {}
 	hull = bt.Node("Hull")
 	nodes["Hull"] = hull
@@ -508,12 +482,28 @@ def main():
 		track_connectors(nodes, rg, side)
 		build_wheels_vvss(nodes, rg, side)
 	markings(nodes, spec["paint"].get("markings", {}))
-	if problems:
-		msg = "spec and data disagree by more than %.0f cm: %s" % (pz.TOL * 100, ", ".join(problems))
-		if args.strict:
-			raise SystemExit("ERROR " + msg)
-		print("WARN " + msg)
+	return nodes, pitch
 
+
+def shade(ob, ao):
+	"""One spec `vertex_shade` rule: value multiplier along a node-local axis, or by face slope (`axis` nz)."""
+	me = ob.data
+	col = me.color_attributes["Col"]
+	for poly in me.polygons:
+		for li in poly.loop_indices:
+			if ao.get("axis") == "nz":  # by face slope: tops lighter than sides
+				z = poly.normal.z
+			else:
+				z = me.vertices[me.loops[li].vertex_index].co["xyz".index(ao.get("axis", "z"))]
+			t = min(max((z - ao["z0"]) / (ao["z1"] - ao["z0"]), 0.0), 1.0)
+			k = ao["k0"] + (ao["k1"] - ao["k0"]) * t * t * (3 - 2 * t)
+			c = col.data[li].color
+			col.data[li].color = (c[0] * k, c[1] * k, c[2] * k, c[3])
+
+
+def finalize_nodes(nodes, spec, pal, mats, role=None):
+	"""Sorted, finalized objects; spec vertex_shade rules applied by node name (`role` maps a node name to the
+	base node whose rules it takes, e.g. Hull_m4a2 -> Hull)."""
 	obs = {}
 	for nm, nd in nodes.items():
 		canonical_order(nd.bm)
@@ -522,18 +512,191 @@ def main():
 			pc["camo"] = spec["node_camo"][nm]
 		obs[nm] = bt.finalize(nd, pal, pc, spec.get("shading", "soft"), mats)
 	for ao in spec.get("vertex_shade", []):  # value contrast for readability (node-local axis)
-		me = obs[ao["node"]].data
-		col = me.color_attributes["Col"]
-		for poly in me.polygons:
-			for li in poly.loop_indices:
-				if ao.get("axis") == "nz":  # by face slope: tops lighter than sides
-					z = poly.normal.z
-				else:
-					z = me.vertices[me.loops[li].vertex_index].co["xyz".index(ao.get("axis", "z"))]
-				t = min(max((z - ao["z0"]) / (ao["z1"] - ao["z0"]), 0.0), 1.0)
-				k = ao["k0"] + (ao["k1"] - ao["k0"]) * t * t * (3 - 2 * t)
-				c = col.data[li].color
-				col.data[li].color = (c[0] * k, c[1] * k, c[2] * k, c[3])
+		for nm, ob in obs.items():
+			if (role or {}).get(nm, nm) == ao["node"]:
+				shade(ob, ao)
+	return obs
+
+
+def tri_counts(obs):
+	dg = bpy.context.evaluated_depsgraph_get()
+	tris = {}
+	for nm, ob in obs.items():
+		me = ob.evaluated_get(dg).to_mesh()
+		me.calc_loop_triangles()
+		tris[nm] = len(me.loop_triangles)
+		ob.evaluated_get(dg).to_mesh_clear()
+	return tris
+
+
+def export_glb(path):
+	out = bt.repo_path(path)
+	os.makedirs(os.path.dirname(out), exist_ok=True)
+	props = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
+	kw = dict(filepath=out, export_format="GLB", use_selection=False, export_apply=True, export_yup=True,
+			  export_extras=True, export_vertex_color="NAME", export_vertex_color_name="Col", export_all_vertex_colors=False,
+			  export_cameras=False, export_lights=False, export_animations=False, export_image_format="AUTO", export_materials="EXPORT")
+	bpy.ops.export_scene.gltf(**{k: v for k, v in kw.items() if k in props})
+	print("WROTE", out)
+
+
+def report_problems(problems, strict):
+	if problems:
+		msg = "spec and data disagree by more than %.0f cm: %s" % (pz.TOL * 100, ", ".join(problems))
+		if strict:
+			raise SystemExit("ERROR " + msg)
+		print("WARN " + msg)
+
+
+# ----------------------------------------------------------------------------------------------- variants (ADR 0025)
+
+def build_variants(args, spec, pal, mats, dv, ring, trun, muzzle_y, problems):
+	"""<id>_variants.glb (ADR 0025): every swappable part as a top-level node with glTF extras `slot`, `variant`,
+	`attach` and `turret` (guns) / `for` (kits) / `kit` (hull variants) / `gun` (turret variants) / `base`.
+
+	The base Hull, Turret and Gun are built by the base build steps in this process (same code, same order), so
+	`Hull_<base>`, `Turret_<base>` and `Gun_<base gun>` are identical to the nodes of <id>.glb (running gear dropped).
+	Variants spec (`--variants specs/<id>_variants.json`), hull coordinates throughout:
+	- `hulls` {variant: "base" | {parts, markings, kit}}: `Hull_<variant>`, mesh in the Hull frame (replaces Hull.mesh;
+	  running gear, tracks and ring shared). `kit` = the data kit that selects it (extras, for the view).
+	- `turrets` {variant: "base" | {parts, markings}}: `Turret_<variant>`, origin on the ring, pose in the Hull frame.
+	- `guns` {gun id: "base" | gun block (+ `trunnion_y`)}: `Gun_<id>` origin on its trunnion, pose in the Turret
+	  frame, child `Muzzle_<id>` at ring y + data/guns/<id>.json barrel_length_m ("base": the base gun and muzzle).
+	  `gun_turret` {gun id: turret variant} -> extras `turret`.
+	- `kits` {name: {attach, for, variant (default name), parts, markings}}: `Kit_<name>`, extras variant = the data
+	  model part, `for` = the hull (attach Hull) or turret (attach Turret) variant it fits.
+	New variant parts are bevelled with their normals updated (obox / lathe bevels apply; the base build leaves them
+	unbevelled, B047 note), base copies are untouched."""
+	vs = bt.load_json(args.variants)
+	base_nodes, _ = build_nodes(spec, dv, ring, trun, muzzle_y, problems)
+	for nm in ("TrackL", "TrackR", "WheelsL", "WheelsR"):
+		base_nodes.pop(nm).bm.free()
+	bh = next(k for k, v in vs["hulls"].items() if v == "base")
+	btu = next(k for k, v in vs["turrets"].items() if v == "base")
+	bg = next(k for k, v in vs["guns"].items() if v == "base")
+	gt = vs.get("gun_turret", {})
+	rename = {"Hull": "Hull_" + bh, "Turret": "Turret_" + btu, "Gun": "Gun_" + bg}
+	meta = {"Hull_" + bh: {"extras": {"slot": "hull", "variant": bh, "attach": "Hull", "base": True}, "loc": Vector((0, 0, 0))},
+			"Turret_" + btu: {"extras": {"slot": "turret", "variant": btu, "attach": "Hull", "base": True}, "loc": ring.copy()},
+			"Gun_" + bg: {"extras": {"slot": "gun", "variant": bg, "attach": "Turret", "turret": gt.get(bg, btu), "base": True},
+						  "loc": trun - ring, "muzzle": (0.0, muzzle_y - trun.y, 0.0)}}
+	obs = {rename[k]: v for k, v in finalize_nodes(base_nodes, spec, pal, mats).items()}
+	for nm, ob in obs.items():
+		ob.name = nm
+		ob.data.name = nm
+
+	bt.Node.bevel = pz._bevel_sorted  # variant parts only: normals updated before bevelling
+	nodes, role = {}, {}
+	for v, h in vs["hulls"].items():
+		if h == "base" or v.startswith("_"):
+			continue
+		nm = "Hull_" + v
+		nd = bt.Node(nm)
+		for p in h["parts"]:
+			build_part(nd, p)
+		markings({"Hull": nd}, h.get("markings", {}))
+		nodes[nm], role[nm] = nd, "Hull"
+		meta[nm] = {"extras": {"slot": "hull", "variant": v, "attach": "Hull", "kit": h.get("kit", "")}, "loc": Vector((0, 0, 0))}
+		if h.get("ring_pos"):
+			meta[nm]["extras"]["ring_pos"] = h["ring_pos"]
+	for v, t in vs["turrets"].items():
+		if t == "base" or v.startswith("_"):
+			continue
+		nm = "Turret_" + v
+		nd = bt.Node(nm, origin=ring)
+		for p in t["parts"]:
+			build_part(nd, p)
+		markings({"Turret": nd}, t.get("markings", {}))
+		nodes[nm], role[nm] = nd, "Turret"
+		meta[nm] = {"extras": {"slot": "turret", "variant": v, "attach": "Hull", "gun": ",".join(g for g, tv in gt.items() if tv == v)}, "loc": ring.copy()}
+	for gid, g in vs["guns"].items():
+		if g == "base" or gid.startswith("_"):
+			continue
+		gd = bt.load_json(os.path.join("data", "guns", gid + ".json"))
+		my = ring.y + gd["barrel_length_m"]
+		tr = Vector((ring.x, g.get("trunnion_y", spec["trunnion_y"]), dv["gun_axis_z"]))
+		print("GUN %s barrel_length_m %.3f muzzle_y %.3f tip %.3f trunnion_y %.3f" % (gid, gd["barrel_length_m"], my, g["profile"][-1][0], tr.y))
+		nm = "Gun_" + gid
+		nd = build_gun(g, tr, my, problems)
+		nd.name = nm
+		nodes[nm], role[nm] = nd, "Gun"
+		meta[nm] = {"extras": {"slot": "gun", "variant": gid, "attach": "Turret", "turret": gt.get(gid, btu)}, "loc": tr - ring,
+					"muzzle": (0.0, my - tr.y, 0.0)}
+	for k, kit in vs["kits"].items():
+		if k.startswith("_"):
+			continue
+		nm = "Kit_" + k
+		tur = kit["attach"] == "Turret"
+		nd = bt.Node(nm, origin=ring if tur else (0, 0, 0))
+		for p in kit["parts"]:
+			build_part(nd, p)
+		markings({kit["attach"]: nd}, kit.get("markings", {}))
+		nodes[nm], role[nm] = nd, kit["attach"]
+		meta[nm] = {"extras": {"slot": "kit", "variant": kit.get("variant", k), "attach": kit["attach"], "for": kit.get("for", "base")},
+					"loc": ring.copy() if tur else Vector((0, 0, 0))}
+	report_problems(problems, args.strict)
+	obs.update(finalize_nodes(nodes, spec, pal, mats, role))
+
+	for nm, ob in obs.items():
+		ob.location = meta[nm]["loc"]
+		for k_, v_ in meta[nm]["extras"].items():
+			ob[k_] = v_
+		if "muzzle" in meta[nm]:
+			mz = bpy.data.objects.new("Muzzle_" + meta[nm]["extras"]["variant"], None)
+			bpy.context.scene.collection.objects.link(mz)
+			mz.parent = ob
+			mz.location = meta[nm]["muzzle"]
+	tris = tri_counts(obs)
+	print("TRIS %s_variants %s" % (spec["id"], json.dumps(tris)))
+	for nm, ob in obs.items():  # extents in the attach frame (hit-box numbers in data terms are derived from these)
+		vv = [v.co for v in ob.data.vertices]
+		lo = [min(v[i] for v in vv) for i in range(3)]
+		hi = [max(v[i] for v in vv) for i in range(3)]
+		print("EXTENT %-22s x %+.3f..%+.3f  y %+.3f..%+.3f  z %+.3f..%+.3f (node-local, Blender axes)" % (nm, lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
+	if args.blend:
+		os.makedirs(os.path.dirname(args.blend), exist_ok=True)
+		bpy.ops.wm.save_as_mainfile(filepath=args.blend)
+	if args.out:
+		export_glb(args.out)
+
+
+# ----------------------------------------------------------------------------------------------- main
+
+def main():
+	argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+	ap = argparse.ArgumentParser()
+	ap.add_argument("--spec", required=True)
+	ap.add_argument("--out", default=None)
+	ap.add_argument("--blend", default=None)
+	ap.add_argument("--strict", action="store_true")
+	ap.add_argument("--variants", default=None, help="variants spec: build <id>_variants.glb (ADR 0025) instead of the base")
+	args = ap.parse_args(argv)
+	spec = bt.load_json(args.spec)
+	data = bt.load_json(spec["data"])
+	pal = bt.Palette(bt.resolve(bt.load_json(spec["palette"]), {}))
+	for ob in list(bpy.data.objects):
+		bpy.data.objects.remove(ob)
+	pal_img = bt.save_png(pal.image(), "tank_palette", os.path.join(bt.TEX_DIR, "palette.png"))
+	trk_img = bt.save_png(pal.track_image(), "tank_track", os.path.join(bt.TEX_DIR, "track.png"))
+	mats = {"tank_palette": bt.make_material("tank_palette", pal_img, False),
+			"tank_track": bt.make_material("tank_track", trk_img, True)}
+
+	dv = pz.data_values(spec, data)
+	bp = spec["blueprint"]
+	ring = Vector((spec["ring_x"], dv["ring_y"], dv["ring_z"]))
+	trun = Vector((spec["ring_x"], spec["trunnion_y"], dv["gun_axis_z"]))
+	muzzle_y = dv["muzzle_y"]
+	problems = []
+	for k in ("ring_y", "ring_z", "gun_axis_z", "muzzle_y"):
+		pz.check(k, bp[k], dv[k], problems)
+
+	EDGE_BREAK[0] = spec["paint"].get("edge_break", 0.0)
+	if args.variants:
+		return build_variants(args, spec, pal, mats, dv, ring, trun, muzzle_y, problems)
+	nodes, pitch = build_nodes(spec, dv, ring, trun, muzzle_y, problems)
+	report_problems(problems, args.strict)
+
+	obs = finalize_nodes(nodes, spec, pal, mats)
 	for nm, ob in obs.items():
 		if nm == "Hull":
 			continue
@@ -555,26 +718,13 @@ def main():
 	h["track_link_pitch_m"] = round(pitch, 5)
 	h["track_uv_note"] = "TrackL/TrackR: U across the track, V = belt length / link pitch (one link per texture tile); in Godot V grows in the direction the belt moves when driving forward"
 
-	dg = bpy.context.evaluated_depsgraph_get()
-	tris = {}
-	for nm, ob in obs.items():
-		me = ob.evaluated_get(dg).to_mesh()
-		me.calc_loop_triangles()
-		tris[nm] = len(me.loop_triangles)
-		ob.evaluated_get(dg).to_mesh_clear()
+	tris = tri_counts(obs)
 	print("TRIS %s total=%d %s" % (spec["id"], sum(tris.values()), json.dumps(tris)))
 	if args.blend:
 		os.makedirs(os.path.dirname(args.blend), exist_ok=True)
 		bpy.ops.wm.save_as_mainfile(filepath=args.blend)
 	if args.out:
-		out = bt.repo_path(args.out)
-		os.makedirs(os.path.dirname(out), exist_ok=True)
-		props = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
-		kw = dict(filepath=out, export_format="GLB", use_selection=False, export_apply=True, export_yup=True,
-				  export_extras=True, export_vertex_color="NAME", export_vertex_color_name="Col", export_all_vertex_colors=False,
-				  export_cameras=False, export_lights=False, export_animations=False, export_image_format="AUTO", export_materials="EXPORT")
-		bpy.ops.export_scene.gltf(**{k: v for k, v in kw.items() if k in props})
-		print("WROTE", out)
+		export_glb(args.out)
 
 
 if __name__ == "__main__":

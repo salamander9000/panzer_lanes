@@ -1,0 +1,1594 @@
+{
+ "_doc": "Pz IV G upgrade variants (ADR 0025): build with build_pz4g.py --spec specs/pz4g.json --variants specs/pz4g_variants.json --out assets/models/tanks/pz4g_variants.glb. Guns in hull coordinates like the base spec's gun; Hull kits in hull coordinates; Turret kits turret-local (origin on the ring centre). References: design/models/pz4g/README.md 'Variants'.",
+ "guns": {
+  "kwk37_l24": {
+   "_doc": "KwK 37 L/24 (Ausf. F1 gun, Bundesarchiv 146-1979Anh.-001-10 side photo): fat recoil sleeve ~0.38 m out of the mantlet, thick barrel jacket, thinner last ~0.24 m, no brake. Muzzle = ring y + 2.05 (data); measured protrusion 1.04 m vs 1.01 here",
+   "segs": 16,
+   "profile": [
+    [
+     0.8,
+     0.13
+    ],
+    [
+     1.38,
+     0.13
+    ],
+    [
+     1.39,
+     0.115
+    ],
+    [
+     1.41,
+     0.104
+    ],
+    [
+     1.7,
+     0.098
+    ],
+    [
+     1.72,
+     0.08
+    ],
+    [
+     1.93,
+     0.076
+    ],
+    [
+     1.95,
+     0.07
+    ]
+   ]
+  },
+  "kwk40_l43": {
+   "_doc": "KwK 40 L/43 with the single-chamber ball brake (F2 / early G; later L/43s had the double-baffle brake of the L/48). Same mount and sleeve as the L/48, tube 0.32 m shorter and 10 % thinner than the L/48's; near-spherical ball (diameter 0.21 = 1.8x the tube at the muzzle, 16 sides), one horizontal slot each side; ball ~1.6x the tube diameter with one big side port each side (Bundesarchiv 169-0084); muzzle = ring y + 3.80 (data)",
+   "segs": 16,
+   "profile": [
+    [
+     0.8,
+     0.13
+    ],
+    [
+     1.15,
+     0.13
+    ],
+    [
+     1.15,
+     0.108
+    ],
+    [
+     1.6,
+     0.098
+    ],
+    [
+     1.62,
+     0.072
+    ],
+    [
+     2.05,
+     0.0675
+    ],
+    [
+     3.44,
+     0.058
+    ],
+    [
+     3.44,
+     0.066
+    ],
+    [
+     3.48,
+     0.066
+    ],
+    [
+     3.49,
+     0.05
+    ],
+    [
+     3.5041,
+     0.0525
+    ],
+    [
+     3.5275,
+     0.0804
+    ],
+    [
+     3.5591,
+     0.0987
+    ],
+    [
+     3.595,
+     0.105
+    ],
+    [
+     3.6309,
+     0.0987
+    ],
+    [
+     3.6625,
+     0.0804
+    ],
+    [
+     3.6859,
+     0.0525
+    ],
+    [
+     3.7,
+     0.026
+    ]
+   ],
+   "parts": [
+    {
+     "name": "brake_port",
+     "type": "obox",
+     "c": [
+      -0.1695,
+      3.595,
+      2.06
+     ],
+     "size": [
+      0.012,
+      0.08,
+      0.035
+     ],
+     "paint": "grille"
+    },
+    {
+     "name": "brake_port",
+     "type": "obox",
+     "c": [
+      0.0365,
+      3.595,
+      2.06
+     ],
+     "size": [
+      0.012,
+      0.08,
+      0.035
+     ],
+     "paint": "grille"
+    }
+   ]
+  },
+  "kwk40_l48": "base"
+ },
+ "kits": {
+  "track_links": {
+   "attach": "Hull",
+   "_doc": "spare track links: two more on each end of the base glacis row, a row between the brake hatches, a row on the nose, three on the driver plate",
+   "parts": [
+    {
+     "name": "glacis_links_outer",
+     "type": "obox",
+     "c": [
+      0.7,
+      2.5846,
+      1.1083
+     ],
+     "size": [
+      0.115,
+      0.36,
+      0.05
+     ],
+     "rot": [
+      -22.5741,
+      0,
+      0
+     ],
+     "paint": "steel_dark",
+     "repeat": {
+      "count": 2,
+      "step": [
+       0.14,
+       0,
+       0
+      ]
+     },
+     "mirror": true
+    },
+    {
+     "name": "glacis_links_outer_horn",
+     "type": "obox",
+     "c": [
+      0.7,
+      2.5913,
+      1.1245
+     ],
+     "size": [
+      0.035,
+      0.09,
+      0.085
+     ],
+     "rot": [
+      -22.5741,
+      0,
+      0
+     ],
+     "paint": "rust",
+     "repeat": {
+      "count": 2,
+      "step": [
+       0.14,
+       0,
+       0
+      ]
+     },
+     "mirror": true
+    },
+    {
+     "name": "glacis_links_bar",
+     "_doc": "encloses the base bar (1.4 m) so no faces are coplanar",
+     "type": "obox",
+     "c": [
+      0.0,
+      2.4892,
+      1.175
+     ],
+     "size": [
+      1.8,
+      0.05,
+      0.106
+     ],
+     "rot": [
+      -22.5741,
+      0,
+      0
+     ],
+     "paint": "base"
+    },
+    {
+     "name": "glacis_links_upper",
+     "type": "obox",
+     "c": [
+      -0.84,
+      2.1788,
+      1.3312
+     ],
+     "size": [
+      0.115,
+      0.36,
+      0.05
+     ],
+     "rot": [
+      -22.5741,
+      0,
+      0
+     ],
+     "paint": "steel_dark",
+     "repeat": {
+      "count": 13,
+      "step": [
+       0.14,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "name": "glacis_links_upper_horn",
+     "type": "obox",
+     "c": [
+      -0.84,
+      2.1855,
+      1.3473
+     ],
+     "size": [
+      0.035,
+      0.09,
+      0.085
+     ],
+     "rot": [
+      -22.5741,
+      0,
+      0
+     ],
+     "paint": "rust",
+     "repeat": {
+      "count": 13,
+      "step": [
+       0.14,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "name": "glacis_links_upper_bar",
+     "type": "obox",
+     "c": [
+      0.0,
+      2.0741,
+      1.418
+     ],
+     "size": [
+      1.82,
+      0.035,
+      0.045
+     ],
+     "rot": [
+      -22.5741,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008
+    },
+    {
+     "name": "glacis_links_upper_bar",
+     "type": "obox",
+     "c": [
+      0.0,
+      2.3142,
+      1.3182
+     ],
+     "size": [
+      1.82,
+      0.035,
+      0.045
+     ],
+     "rot": [
+      -22.5741,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008
+    },
+    {
+     "name": "nose_links",
+     "type": "obox",
+     "c": [
+      -0.49,
+      2.8232,
+      0.762
+     ],
+     "size": [
+      0.115,
+      0.05,
+      0.36
+     ],
+     "rot": [
+      -11.5601,
+      0,
+      0
+     ],
+     "paint": "steel_dark",
+     "repeat": {
+      "count": 8,
+      "step": [
+       0.14,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "name": "nose_links_horn",
+     "type": "obox",
+     "c": [
+      -0.49,
+      2.8403,
+      0.7585
+     ],
+     "size": [
+      0.035,
+      0.085,
+      0.09
+     ],
+     "rot": [
+      -11.5601,
+      0,
+      0
+     ],
+     "paint": "rust",
+     "repeat": {
+      "count": 8,
+      "step": [
+       0.14,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "name": "nose_links_bar",
+     "type": "obox",
+     "c": [
+      0.0,
+      2.8904,
+      0.941
+     ],
+     "size": [
+      1.16,
+      0.04,
+      0.045
+     ],
+     "rot": [
+      -11.5601,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008
+    },
+    {
+     "name": "driver_links",
+     "type": "obox",
+     "c": [
+      0.0,
+      1.9059,
+      1.5108
+     ],
+     "size": [
+      0.115,
+      0.05,
+      0.36
+     ],
+     "rot": [
+      11.3099,
+      0,
+      0
+     ],
+     "paint": "steel_dark",
+     "repeat": {
+      "count": 3,
+      "step": [
+       0.14,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "name": "driver_links_horn",
+     "type": "obox",
+     "c": [
+      0.0,
+      1.9231,
+      1.5142
+     ],
+     "size": [
+      0.035,
+      0.085,
+      0.09
+     ],
+     "rot": [
+      11.3099,
+      0,
+      0
+     ],
+     "paint": "rust",
+     "repeat": {
+      "count": 3,
+      "step": [
+       0.14,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "name": "driver_links_bar",
+     "type": "obox",
+     "c": [
+      0.14,
+      1.9023,
+      1.7077
+     ],
+     "size": [
+      0.5,
+      0.04,
+      0.04
+     ],
+     "rot": [
+      11.3099,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008
+    }
+   ]
+  },
+  "front_plates": {
+   "attach": "Hull",
+   "_doc": "bolted plates over the base appliqu\u00e9: nose (between the tow brackets), driver plate either side of visor / MG ball (game kit, see data/kits/pz4_front_plates.json)",
+   "parts": [
+    {
+     "name": "nose_plate",
+     "_doc": "second bolted plate over the base nose appliqu\u00e9, between the tow brackets",
+     "type": "obox",
+     "c": [
+      0.0,
+      2.7815,
+      0.7705
+     ],
+     "size": [
+      1.34,
+      0.035,
+      0.4
+     ],
+     "rot": [
+      -11.5601,
+      0,
+      0
+     ],
+     "bevel": 0.012
+    },
+    {
+     "name": "nose_plate_bolts",
+     "type": "studs",
+     "normal": [
+      0,
+      0.9797,
+      -0.2004
+     ],
+     "size": 0.055,
+     "height": 0.028,
+     "points": [
+      [
+       -0.62,
+       2.766,
+       0.607
+      ],
+      [
+       0.62,
+       2.766,
+       0.607
+      ],
+      [
+       -0.62,
+       2.8314,
+       0.927
+      ],
+      [
+       0.62,
+       2.8314,
+       0.927
+      ]
+     ]
+    },
+    {
+     "name": "driver_cheek_left",
+     "_doc": "bolted plate left of the driver visor",
+     "type": "obox",
+     "c": [
+      -0.89,
+      1.9152,
+      1.5282
+     ],
+     "size": [
+      0.54,
+      0.075,
+      0.37
+     ],
+     "rot": [
+      11.3099,
+      0,
+      0
+     ],
+     "bevel": 0.016
+    },
+    {
+     "name": "driver_cheek_right",
+     "_doc": "bolted plate right of the MG ball",
+     "type": "obox",
+     "c": [
+      0.98,
+      1.9152,
+      1.5282
+     ],
+     "size": [
+      0.36,
+      0.075,
+      0.37
+     ],
+     "rot": [
+      11.3099,
+      0,
+      0
+     ],
+     "bevel": 0.016
+    },
+    {
+     "name": "driver_cheek_bolts",
+     "type": "studs",
+     "normal": [
+      0,
+      0.9806,
+      0.1961
+     ],
+     "size": 0.055,
+     "height": 0.028,
+     "points": [
+      [
+       -1.1,
+       1.981,
+       1.3906
+      ],
+      [
+       -0.89,
+       1.981,
+       1.3906
+      ],
+      [
+       -0.68,
+       1.981,
+       1.3906
+      ],
+      [
+       0.85,
+       1.981,
+       1.3906
+      ],
+      [
+       1.11,
+       1.981,
+       1.3906
+      ],
+      [
+       -1.1,
+       1.923,
+       1.6806
+      ],
+      [
+       -0.89,
+       1.923,
+       1.6806
+      ],
+      [
+       -0.68,
+       1.923,
+       1.6806
+      ],
+      [
+       0.85,
+       1.923,
+       1.6806
+      ],
+      [
+       1.11,
+       1.923,
+       1.6806
+      ]
+     ]
+    }
+   ]
+  },
+  "schuerzen_hull": {
+   "attach": "Hull",
+   "camo_scale": 1.5,
+   "_doc": "5 mm skirts: five plates per side on a rail with hooks, arms and braces from the superstructure / fenders; width over the skirts 3.33 (Jentz)",
+   "parts": [
+    {
+     "name": "skirt_plate_1",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       2.632,
+       1.12
+      ],
+      [
+       2.632,
+       1.32
+      ],
+      [
+       2.15,
+       1.655
+      ],
+      [
+       1.326,
+       1.75
+      ],
+      [
+       1.326,
+       0.555
+      ],
+      [
+       2.15,
+       0.738
+      ]
+     ],
+     "x_out": [
+      1.55,
+      1.665
+     ],
+     "z_lean": [
+      0.55,
+      1.75
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_plate_2",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       1.298,
+       0.555
+      ],
+      [
+       1.298,
+       1.75
+      ],
+      [
+       0.347,
+       1.75
+      ],
+      [
+       0.347,
+       0.55
+      ]
+     ],
+     "x_out": [
+      1.55,
+      1.665
+     ],
+     "z_lean": [
+      0.55,
+      1.75
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_plate_3",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       0.319,
+       0.55
+      ],
+      [
+       0.319,
+       1.75
+      ],
+      [
+       -0.602,
+       1.75
+      ],
+      [
+       -0.602,
+       0.55
+      ]
+     ],
+     "x_out": [
+      1.55,
+      1.665
+     ],
+     "z_lean": [
+      0.55,
+      1.75
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_plate_4",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       -0.63,
+       0.55
+      ],
+      [
+       -0.63,
+       1.75
+      ],
+      [
+       -1.567,
+       1.75
+      ],
+      [
+       -1.567,
+       0.54
+      ]
+     ],
+     "x_out": [
+      1.55,
+      1.665
+     ],
+     "z_lean": [
+      0.55,
+      1.75
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_plate_5",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       -1.595,
+       0.535
+      ],
+      [
+       -1.595,
+       1.75
+      ],
+      [
+       -2.505,
+       1.655
+      ],
+      [
+       -2.505,
+       0.713
+      ]
+     ],
+     "x_out": [
+      1.55,
+      1.665
+     ],
+     "z_lean": [
+      0.55,
+      1.75
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_rail",
+     "type": "obox",
+     "c": [
+      1.565,
+      -0.05,
+      1.69
+     ],
+     "size": [
+      0.04,
+      4.8,
+      0.04
+     ],
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.6125,
+      1.85,
+      1.772
+     ],
+     "size": [
+      0.125,
+      0.065,
+      0.035
+     ],
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger_lip",
+     "type": "obox",
+     "c": [
+      1.668,
+      1.85,
+      1.715
+     ],
+     "size": [
+      0.012,
+      0.065,
+      0.13
+     ],
+     "rot": [
+      0,
+      5.48,
+      0
+     ],
+     "mirror": true
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.6125,
+      0.82,
+      1.772
+     ],
+     "size": [
+      0.125,
+      0.065,
+      0.035
+     ],
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger_lip",
+     "type": "obox",
+     "c": [
+      1.668,
+      0.82,
+      1.715
+     ],
+     "size": [
+      0.012,
+      0.065,
+      0.13
+     ],
+     "rot": [
+      0,
+      5.48,
+      0
+     ],
+     "mirror": true
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.6125,
+      -0.14,
+      1.772
+     ],
+     "size": [
+      0.125,
+      0.065,
+      0.035
+     ],
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger_lip",
+     "type": "obox",
+     "c": [
+      1.668,
+      -0.14,
+      1.715
+     ],
+     "size": [
+      0.012,
+      0.065,
+      0.13
+     ],
+     "rot": [
+      0,
+      5.48,
+      0
+     ],
+     "mirror": true
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.6125,
+      -1.1,
+      1.772
+     ],
+     "size": [
+      0.125,
+      0.065,
+      0.035
+     ],
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger_lip",
+     "type": "obox",
+     "c": [
+      1.668,
+      -1.1,
+      1.715
+     ],
+     "size": [
+      0.012,
+      0.065,
+      0.13
+     ],
+     "rot": [
+      0,
+      5.48,
+      0
+     ],
+     "mirror": true
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.6125,
+      -2.05,
+      1.772
+     ],
+     "size": [
+      0.125,
+      0.065,
+      0.035
+     ],
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger_lip",
+     "type": "obox",
+     "c": [
+      1.668,
+      -2.05,
+      1.715
+     ],
+     "size": [
+      0.012,
+      0.065,
+      0.13
+     ],
+     "rot": [
+      0,
+      5.48,
+      0
+     ],
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      1.17,
+      2.05,
+      1.66
+     ],
+     "p1": [
+      1.55,
+      2.05,
+      1.68
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.43,
+      2.05,
+      1.3
+     ],
+     "p1": [
+      1.55,
+      2.05,
+      1.665
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      1.17,
+      1.05,
+      1.66
+     ],
+     "p1": [
+      1.55,
+      1.05,
+      1.68
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.43,
+      1.05,
+      1.3
+     ],
+     "p1": [
+      1.55,
+      1.05,
+      1.665
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      1.17,
+      0.05,
+      1.66
+     ],
+     "p1": [
+      1.55,
+      0.05,
+      1.68
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.43,
+      0.05,
+      1.3
+     ],
+     "p1": [
+      1.55,
+      0.05,
+      1.665
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      1.17,
+      -0.85,
+      1.66
+     ],
+     "p1": [
+      1.55,
+      -0.85,
+      1.68
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.43,
+      -0.85,
+      1.3
+     ],
+     "p1": [
+      1.55,
+      -0.85,
+      1.665
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      0.97,
+      -1.75,
+      1.66
+     ],
+     "p1": [
+      1.55,
+      -1.75,
+      1.68
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.43,
+      -1.75,
+      1.3
+     ],
+     "p1": [
+      1.55,
+      -1.75,
+      1.665
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      1.12,
+      -2.3,
+      1.47
+     ],
+     "p1": [
+      1.55,
+      -2.3,
+      1.67
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.43,
+      -2.3,
+      1.3
+     ],
+     "p1": [
+      1.55,
+      -2.3,
+      1.665
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "mirror": true
+    }
+   ],
+   "markings": {
+    "crosses": [
+     {
+      "c": [
+       1.6142916666666667,
+       0.82,
+       1.2
+      ],
+      "u": [
+       0,
+       1,
+       0
+      ],
+      "up": [
+       0.0954,
+       0,
+       0.9954
+      ],
+      "size": 0.36
+     },
+     {
+      "c": [
+       -1.6142916666666667,
+       0.82,
+       1.2
+      ],
+      "u": [
+       0,
+       -1,
+       0
+      ],
+      "up": [
+       -0.0954,
+       0,
+       0.9954
+      ],
+      "size": 0.36
+     }
+    ]
+   }
+  },
+  "schuerzen_turret": {
+   "attach": "Turret",
+   "camo_scale": 1.3,
+   "_doc": "8 mm turret skirt, open at the front, two-leaf doors opposite the side hatches, three supports per side; turret numbers move onto it",
+   "parts": [
+    {
+     "name": "turret_skirt",
+     "type": "wall",
+     "points_xy": [
+      [
+       -0.72,
+       1.14
+      ],
+      [
+       -0.98,
+       0.8
+      ],
+      [
+       -1.22,
+       0.45
+      ],
+      [
+       -1.26,
+       0.0
+      ],
+      [
+       -1.24,
+       -0.55
+      ],
+      [
+       -1.06,
+       -1.05
+      ],
+      [
+       -0.82,
+       -1.52
+      ],
+      [
+       -0.32,
+       -1.86
+      ],
+      [
+       0.0,
+       -1.88
+      ],
+      [
+       0.32,
+       -1.86
+      ],
+      [
+       0.82,
+       -1.52
+      ],
+      [
+       1.06,
+       -1.05
+      ],
+      [
+       1.24,
+       -0.55
+      ],
+      [
+       1.26,
+       0.0
+      ],
+      [
+       1.22,
+       0.45
+      ],
+      [
+       0.98,
+       0.8
+      ],
+      [
+       0.72,
+       1.14
+      ]
+     ],
+     "z": [
+      0.06,
+      0.53
+     ],
+     "thickness": 0.018,
+     "bevel": 0.006,
+     "inner_paint": "base_plain"
+    },
+    {
+     "name": "door_gap",
+     "type": "obox",
+     "c": [
+      1.2687,
+      0.02,
+      0.295
+     ],
+     "size": [
+      0.006,
+      0.014,
+      0.45
+     ],
+     "paint": "grille",
+     "mirror": true
+    },
+    {
+     "name": "door_gap",
+     "type": "obox",
+     "c": [
+      1.2582,
+      -0.27,
+      0.295
+     ],
+     "size": [
+      0.006,
+      0.014,
+      0.45
+     ],
+     "paint": "grille",
+     "mirror": true
+    },
+    {
+     "name": "door_gap",
+     "type": "obox",
+     "c": [
+      1.2476,
+      -0.56,
+      0.295
+     ],
+     "size": [
+      0.006,
+      0.014,
+      0.45
+     ],
+     "paint": "grille",
+     "mirror": true
+    },
+    {
+     "name": "door_hinge",
+     "type": "cyl",
+     "p0": [
+      1.282,
+      0.0,
+      0.11
+     ],
+     "p1": [
+      1.282,
+      0.0,
+      0.19
+     ],
+     "r": 0.018,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "door_hinge",
+     "type": "cyl",
+     "p0": [
+      1.282,
+      0.0,
+      0.39
+     ],
+     "p1": [
+      1.282,
+      0.0,
+      0.47
+     ],
+     "r": 0.018,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "door_hinge",
+     "type": "cyl",
+     "p0": [
+      1.2624,
+      -0.54,
+      0.11
+     ],
+     "p1": [
+      1.2624,
+      -0.54,
+      0.19
+     ],
+     "r": 0.018,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "door_hinge",
+     "type": "cyl",
+     "p0": [
+      1.2624,
+      -0.54,
+      0.39
+     ],
+     "p1": [
+      1.2624,
+      -0.54,
+      0.47
+     ],
+     "r": 0.018,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "skirt_support",
+     "type": "cyl",
+     "p0": [
+      0.87,
+      0.4,
+      0.3
+     ],
+     "p1": [
+      1.215,
+      0.4,
+      0.32
+     ],
+     "r": 0.018,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "skirt_support",
+     "type": "cyl",
+     "p0": [
+      0.57,
+      -1.25,
+      0.32
+     ],
+     "p1": [
+      0.95,
+      -1.25,
+      0.34
+     ],
+     "r": 0.018,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "skirt_support",
+     "type": "cyl",
+     "p0": [
+      0.3,
+      -1.71,
+      0.32
+     ],
+     "p1": [
+      0.3,
+      -1.85,
+      0.34
+     ],
+     "r": 0.018,
+     "segs": 6,
+     "mirror": true
+    }
+   ],
+   "markings": {
+    "numbers": [
+     {
+      "c": [
+       1.1594,
+       -0.8034,
+       0.295
+      ],
+      "u": [
+       0.3387,
+       0.9409,
+       0
+      ],
+      "up": [
+       0,
+       0,
+       1
+      ],
+      "text": "814",
+      "fill": "black",
+      "outline": "white",
+      "height": 0.2
+     },
+     {
+      "c": [
+       -1.1594,
+       -0.8034,
+       0.295
+      ],
+      "u": [
+       0.3387,
+       -0.9409,
+       0
+      ],
+      "up": [
+       0,
+       0,
+       1
+      ],
+      "text": "814",
+      "fill": "black",
+      "outline": "white",
+      "height": 0.2
+     }
+    ]
+   }
+  }
+ },
+ "vertex_shade": [
+  {
+   "_doc": "turret skirt: darker low edge like the turret base band",
+   "node": "Kit_schuerzen_turret",
+   "z0": 0.06,
+   "z1": 0.3,
+   "k0": 0.8,
+   "k1": 1.0
+  }
+ ]
+}

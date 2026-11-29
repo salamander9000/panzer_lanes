@@ -253,6 +253,92 @@ Review renders and sheets: scripts in `/data/art/work/panzer_lanes/pz4g/tools/` 
 `overlay.py`, `sheets_r4.py`, `check_glb.gd`) and, for the polish, `/data/art/work/panzer_lanes/pz4g/polish/tools/`
 (`edit_spec.py`, `renders.py`, `sheets_polish.py`, `bp_overlay.py`); work dir, not in git.
 
+## Variants (upgrade guns and kits, ADR 0025)
+
+- Date: 2026-11-30, artist for model-variants (round 1 + critic fix round)
+- What: `assets/models/tanks/pz4g_variants.glb` next to the unchanged base `pz4g.glb` ([ADR 0025](../../decisions/0025-model-variants-parts-glb.md));
+  spec `assets/source/tanks/specs/pz4g_variants.json`
+- Status: pending David
+- For David: `/data/panzer_lanes/review/2026-11-30_model_variants/01_pz4g_variants.png`; model-only copies here:
+  `variants_game_view.png` (game camera, native crops), `variants_closeup.png` (3/4 front)
+
+```bash
+blender -b --factory-startup -P assets/source/tanks/build_pz4g.py -- --spec assets/source/tanks/specs/pz4g.json \
+    --variants assets/source/tanks/specs/pz4g_variants.json --out assets/models/tanks/pz4g_variants.glb
+godot --headless --path . --import
+godot --headless --path . --script res://assets/source/tanks/check_variants.gd -- pz4g    # every loadout, exit 1 on a failure
+blender -b --factory-startup -P assets/source/tanks/render_variants.py -- --id pz4g --out <dir> \
+    --combos "L/24=kwk37_l24;all-on=kwk40_l48+track_links+front_plates+schuerzen_hull+schuerzen_turret" --views game,front34
+```
+
+The variants build sorts its meshes (the B047 fixes, ported locally and switched on only with `--variants`), so two
+builds are byte-identical; the base build path is unchanged (rebuilds have the same content as the committed
+`pz4g.glb`: same triangles, positions, UVs and colours per node; bytes still vary as B047 says).
+
+**Nodes** (all top level; extras on each):
+
+| Node | Extras | What |
+|---|---|---|
+| `Gun_kwk37_l24` + `Muzzle_kwk37_l24` | slot gun, variant kwk37_l24, attach Turret, turret base | KwK 37 L/24 (stock): fat recoil sleeve 0.44 m out of the mantlet, thick jacket, thin last 0.24 m, no brake; muzzle 2.05 m from the ring |
+| `Gun_kwk40_l43` + `Muzzle_kwk40_l43` | ... variant kwk40_l43 | KwK 40 L/43 with the single-chamber **ball brake** (F2 / early G): near-sphere 0.21 m (1.8x the tube), one horizontal slot each side; tube 10 % thinner than the L/48's; muzzle 3.80 m |
+| `Gun_kwk40_l48` + `Muzzle_kwk40_l48` | ... variant kwk40_l48 | copy of the base gun (same content), double-baffle brake; muzzle 4.12 m |
+| `Kit_track_links` | slot kit, variant track_links, attach Hull, for base | spare links in dark steel with rust horns (the base row is worn grey): +2 each end of the base glacis row, a full-width row of 13 on the upper glacis (over the brake hatches, two bars), 8 on the nose, 3 on the driver plate |
+| `Kit_front_plates` | ... attach Hull | bolted plates over the base appliqué: nose (between the tow brackets, 35 mm) and 75 mm cheek plates either side of visor / MG ball (6 + 4 bolt heads, 7.5 cm proud of the appliqué) |
+| `Kit_schuerzen_hull` | ... attach Hull | 5 plates per side (20 mm, bevelled, 28 mm gaps, cut front / rear corners, leaning out to 3.33 m at the top), one hanger strap over each plate top, rail, arms and braces; inner faces plain sand; camo 1.5x smaller than the hull's; crosses move onto the skirts |
+| `Kit_schuerzen_turret` | ... attach Turret | 8 mm turret skirt open at the front, two-leaf doors opposite the side hatches, 3 supports per side; inner face plain sand, camo 1.3x smaller; "814" on its rear sides |
+
+Gun nodes: origin on the trunnion, transform = pose in the Turret frame. The mantlet stays part of the base `Turret`
+(it does not elevate in the base either), so a gun swap changes only the tube / sleeve / brake.
+
+**Triangles** (Godot count, `check_variants.gd`; parts: L/24 gun 252, L/43 596, L/48 684, links 860, plates 188,
+hull skirts 1,612, turret skirt 804):
+
+| Gun | no kits | + front kit | + Schuerzen | all-on |
+|---|---|---|---|---|
+| L/24 | 11,628 | 12,676 | 14,044 | 15,092 |
+| L/43 | 11,972 | 13,020 | 14,388 | 15,436 |
+| L/48 (base) | 12,060 | 13,108 | 14,476 | 15,524 |
+
+**Hit box** (data terms, measured on the kit meshes): Schuerzen: `shape.hull.width_m` 2.88 -> **3.33** (plates;
+3.36 over the hanger straps); turret over the skirt 2.54 wide (2.60 with hinges), 3.03 long (1.14 ahead of the ring to 1.89
+behind), centre 0.37 behind the ring: `shape.turret` width 2.0 -> **2.55**, length 2.7 -> **3.05**, `box_offset_m`
+-0.35 -> **-0.37**; heights unchanged (skirt top 1.75 m hull, 2.27 m turret, both under the existing box tops). Front
+kit: hull length unchanged (nose links end 2.91 m ahead of the centre, fender tip 2.96). Guns: `barrel_length_m`
+2.05 / 3.80 / 4.12 and `height_m` 2.06 already match the models.
+
+**References** (local only, `/data/art/cache/model_variants/pz4g/sources.txt`, proportions only):
+L/24: Bundesarchiv Bild 146-1979Anh.-001-10 (Ausf. F1 side, CC BY-SA 3.0 de,
+<https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_146-1979Anh.-001-10,_Panzer_IV,_Ausf._F-1.jpg>);
+L/43 ball brake: Bundesarchiv Bild 169-0084 (CC BY-SA 3.0 de,
+<https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_169-0084,_Russland,_Panzer_IV.jpg>), length checked on
+the primary G drawing (drawn L/43 muzzle 3.65 vs data 3.70); Schuerzen: the H drawing
+`/data/art/cache/pz4g/blueprints/ddb_pzkpfw_iv_ausf_h_1943.gif` (drawingdatabase, unknown, check; side / top / front,
+~197 px/m) and Bundesarchiv Bild 101I-695-0406-03 (CC BY-SA 3.0 de,
+<https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-695-0406-03,_Russland,_Panzer_IV_am_Waldrand.jpg>),
+101I-700-0272-17A (rails without plates); front kit: Kubinka '432' (above). Ball vs double baffle on the L/43: both
+are historical (the primary drawing shows a double-baffle L/43 = mid G); the ball brake is the F2 / early-G gun the
+shop line (L/24 -> L/43 -> L/48) follows and reads different from the L/48 close up; at the game camera the length
+(0.32 m) is the difference.
+
+**Duplicate markings**: the base hull crosses sit behind the skirts (hidden); the base "814" on the bin sides sits
+behind the turret skirt and only shows in slivers from above, so the skirt carries the readable number (kept). Hiding
+base markings would need a Hull_ / Turret_ variant (not worth it).
+
+**Critique log (variants)**
+
+- Round 1 (fresh critic): L/24 yes, L/43 mostly, L/48 yes, front kit mostly (barely different from the base at the
+  game camera), Schuerzen yes (style mostly), all-on yes. Fixed: L/43 brake a real near-sphere 1.8x the tube with one
+  horizontal slot, tube 10 % thinner; skirt inner faces plain sand (were camo in shade: a dark cage from above),
+  milder dark band on the turret skirt; kit links dark steel / rust and a second full-width row on the upper glacis;
+  cheek plates 75 mm thick, 7.5 cm proud, bevelled, bolted (checked in the export); skirt plates 20 mm with bevel and
+  edge highlight, one hanger strap per plate, 28 mm gaps; skirt camo scaled 1.5x (hull) / 1.3x (turret) smaller;
+  L/24 sleeve thicker and longer. Markings: see above (no change).
+- Round 2 (fresh critic): L/24 mostly (G mantlet on an F1 gun: a game shortcut), L/43 yes (real ball brake), L/48 yes,
+  front kit mostly (dark link rows read at the game camera; cheek plates still hard to see), Schuerzen yes (style
+  mostly), all-on yes. Remaining (not fixed, one fix round per task): L/43 and L/48 hard to tell apart at the game
+  camera, turret skirt the brightest ring from above, cheek plates, turret number cut by the skirt edge, skirt camo /
+  plate seams: [BUGS](../../BUGS.md) B055.
+
 ## Lessons from pz4h
 
 1. Skirts hid everything that makes a Pz IV a Pz IV: the 8 small wheels in 4 bogies, the big sprocket, the return rollers

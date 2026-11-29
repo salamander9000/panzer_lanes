@@ -252,6 +252,135 @@ mantlet that doesn't elevate belongs there. Armour kits would be extra parts in 
 Review renders and sheets: `/data/art/work/panzer_lanes/m4_75/tools/` (`make_spec.py`, `views.py`, `grid.py`,
 `render_ortho.py`, `overlay.py`, `renders.py`, `sheets.py`, `repo_images.py`, `check_glb.gd`); work dir, not in git.
 
+## Variants (upgrade guns and kits, ADR 0025)
+
+- Date: 2026-11-30, artist for model-variants (round 1, fresh critic, fix round 2)
+- What: `assets/models/tanks/m4_75_variants.glb` next to the unchanged base `m4_75.glb`
+  ([ADR 0025](../../decisions/0025-model-variants-parts-glb.md), [ADR 0024](../../decisions/0024-upgrades-change-the-model.md));
+  spec `assets/source/tanks/specs/m4_75_variants.json` (written by the scratch generator
+  `/data/art/work/panzer_lanes/model_variants/m4/tools/make_variants_spec.py`)
+- Status: pending David
+- For David: `/data/panzer_lanes/review/2026-11-30_model_variants/02_m4_variants.png` (game camera + close-ups), then
+  `03_m4a2_vs_photo.png` (M4A2 hull vs photos and the drawing overlay) and `04_t23_vs_photo.png`; model-only copies
+  here: `variants_game_view.png`, `variants_closeup.png`
+
+```bash
+blender -b --factory-startup -P assets/source/tanks/build_m4_75.py -- --spec assets/source/tanks/specs/m4_75.json \
+    --variants assets/source/tanks/specs/m4_75_variants.json --out assets/models/tanks/m4_75_variants.glb
+godot --headless --path . --import
+godot --headless --path . --script res://assets/source/tanks/check_variants.gd -- m4_75 \
+    --proposal res://assets/source/tanks/specs/m4_75_variants.json     # 12 loadouts, exit 1 on a failure
+blender -b --factory-startup -P assets/source/tanks/render_variants.py -- --id m4_75 --out <dir> \
+    --combos "T23=m1a1_76;all-on=m1a1_76+hull:m4a2+track_links+side_plates" --views game,front34
+```
+
+`m4_75.glb` is not rebuilt. `build_m4_75.py` was refactored into build steps (base output still byte-identical to the
+committed glb); the variants build runs the same base steps in-process, so `Hull_m4a1`, `Turret_m34a1`, `Gun_m3_75`
+and `Muzzle_m3_75` equal `Hull`, `Turret`, `Gun`, `Muzzle` of `m4_75.glb` (positions, normals, UVs, colours,
+indices, transforms compared per node). Two variants builds are byte-identical.
+
+**Nodes** (all top level; glTF extras on each):
+
+| Node | Extras | What |
+|---|---|---|
+| `Hull_m4a1` | slot hull, variant m4a1, attach Hull, base | the approved cast M4A1 hull (copy of `Hull`) |
+| `Hull_m4a2` | slot hull, variant m4a2, attach Hull, kit m4_front_applique | **Fisher M4A2(75) large-hatch welded hull** (winter 1943/44): one-piece 47.7 deg glacis from (+1.60, h 1.92) to (+2.37, h 1.22), flat vertical sides 2.62 wide with a weld lip at the roof edge and the glacis edge proud of the sides, flat roof, deck 8.5 deg as the M4A1; cast sharp-nose differential cover with a crease rib, bolted flange; two large drivers' hatches in the roof with periscopes, roof ventilator, bullet-splash strip; MG ball in a cast boss, headlights in welded brush guards, siren, travel lock, lifting eyes, tow cable; factory 1 in sponson plates (2 right, 1 left, as the M4A1's Quick Fix); deck: one armoured intake grille behind the turret (half the deck width), engine doors with the star, rear grille, armoured filler caps; rear plate 10 deg down below the sponson line with a bolt row, grouser-hole covers, curved sheet deflector, twin exhausts, tail lights, pintle, sledgehammer. Running gear, tracks, ring (h 1.92, y 0) shared, so no `ring_pos` |
+| `Turret_m34a1` | slot turret, variant m34a1, attach Hull, base | copy of `Turret` |
+| `Turret_t23` | slot turret, variant t23, attach Hull, gun m1a1_76 | **T23** (76 mm): cast shell 2.06 wide, roof h 2.70, rear -1.25 with the rounded undercut, flat-ish front for the M62 mantlet; all-round vision cupola (top 2.95) right rear with 6 blocks, loader's split hatch (D82081, mid 1944), rear ventilator, periscopes, blade sight, lifting eyes, bustle rail; stars on the sides. No rotor shield |
+| `Turret_m4_105` | slot turret, variant m4_105, attach Hull, gun m4_105 | **M4(105)**: the 75 casting with the high bustle (rear raised, ~8 cm longer), oval loader's hatch, second ventilator on the rear roof, narrower M52 rotor shield without ears, no cheek appliqué; split commander's hatch (vision cupola came later) |
+| `Gun_m3_75` + `Muzzle_m3_75` | slot gun, variant m3_75, attach Turret, turret m34a1, base | copy of `Gun` (muzzle 2.80) |
+| `Gun_m1a1_76` + `Muzzle_m1a1_76` | ... turret t23 | 76 mm M1A1, **mid 1944**: plain tapered tube with the M1A1C thread protector (no brake: brakes reached the lines in the fall of 1944); M62 one-piece mantlet: wide flat rounded rectangle 1.30 x 0.58 m, 0.25 proud of the casting front, elevates with the gun (as the base gun shield does); collar, coax and sight ports, canvas-cover studs. Trunnion y 0.80; muzzle 4.20 |
+| `Gun_m4_105` + `Muzzle_m4_105` | ... turret m4_105 | 105 mm howitzer M4: short fat plain tube (r 0.124-0.135, 1.4x round 1; ~2x the 75's), thick recoil collar (r 0.155), dark wide bore recessed in the muzzle face, no brake; round bulbous M52 shield (lofted superellipse 1.0 x 0.6 m, 0.30 proud) with four big screws, lifting hooks, sight and coax ports; muzzle 2.85 |
+| `Kit_side_plates` | slot kit, variant side_plates, attach Hull, for m4a1 | side kit on the cast hull: four irregular field-welded salvaged plates per side (Third Army early 1945), different layouts left and right: 0.72-1.0 x 0.46-0.58 m, 6-14 cm gaps and one stepped overlap per side, each turned 2-5 deg in its plane and leaning 2-4 deg out at the top, 6.5 cm thick plus 0-3.5 cm steps; dark olive drab (other-tank paint) with one bare-steel plate per side; dark weld bead round every plate (a backing plate 2.5 cm larger); no worn edge band. Covers the Quick Fix plates, the left tow cable and the base hull stars; one star repainted per side |
+| `Kit_side_plates_m4a2` | ... variant side_plates, for m4a2 | the same layout on the welded hull, taller plates (up to 0.58 m); they swallow the factory sponson plates, so only one kind of rectangle shows |
+| `Kit_track_links_m4a2` | slot kit, variant track_links, attach Hull, for m4a2 | spare T48 links welded in strips on the 47 deg glacis (4 + 6 + 4 links, pins, grousers, retaining bars), clear of the MG ball, headlights and travel lock (Ede M4(105) photo) |
+
+**Side kit choice**: irregular field-welded salvaged plates over the sponsons (Third Army practice from Dec 1944 /
+early 1945, Zaloga via the historian) rather than track links on the sides. The darker / bare-steel plates with dark
+weld seams make a broken dark band along each side from the game camera, and they look improvised next to the
+factory plates of the base (which stays "early, less armour"). Spare links stay the front-kit add-on.
+
+**Data the model needs** (not changed here; `data_proposal` in the variants spec, applied in memory by
+`check_variants.gd --proposal`):
+
+- `data/guns/m3_75.json` `barrel_length_m` 2.95 -> **2.80** (the approved model and `m4_75.json` shape.muzzle say 2.80;
+  with 2.95 the sim muzzle sits 15 cm ahead of the model; the 76 mm's 4.20 still matches the drawing: 4.46 with the
+  brake, ~4.2 without).
+- `data/kits/m4_front_applique.json`: `model.hull` **"m4a2"** and `model_parts` **["track_links"]** (drop `sandbags`:
+  David's front kit is the M4A2 hull; no sandbag mesh is built).
+- Turret selection by gun (ADR 0024 `model.turret`): m3_75 -> m34a1, m1a1_76 -> t23, m4_105 -> m4_105 (today in the
+  `Gun_` extras `turret`).
+
+**Hit box per variant** (data terms, measured on the meshes; Hull frame, ring centre y 0):
+
+| Variant | Value |
+|---|---|
+| M4A2 hull | `shape.hull` length **5.86** (track front +2.92 to deflector / fender -2.94; published 5.93 counts the M4A2 nose and rear plate on its own drawing), width **2.62** (2.67 over the factory plates), height **1.92** (roof; ring unchanged) |
+| Side kit | width over the plates **2.82** on both hulls (x up to ±1.41); length and height unchanged |
+| T23 + 76 mm | `shape.turret` length **2.47** (mantlet front +1.22 to rear -1.25; 2.52 over the bustle rail), width **2.06**, height **0.78** (roof h 2.70; cupola top 2.95 excluded like the base hatches), `box_offset_m` **-0.01**, `pivot_offset_m` 0.0, `ring_height_m` 1.92; `shape.muzzle` height **2.235** (drawing 2.25, within 2 cm), barrel 4.20 |
+| 105 mm | `shape.turret` length **2.21** (M52 shield front +1.16 to bustle -1.045), width **2.0**, height **0.725**, `box_offset_m` **+0.06**, pivot 0.0, ring 1.92; `shape.muzzle` height 2.235, barrel **2.85** (kept: afvdatabase gives 0 in overhang for both the 75 and the 105 and the photos can't separate 2.80 from 2.85, so the data value stands) |
+| 75 mm (base) | unchanged: 2.05 x 2.0 x 0.725, box +0.13; muzzle 2.235, barrel 2.80 |
+
+**Triangles** (Godot count per loadout, `check_variants.gd`; parts: Hull_m4a2 4,288 vs 3,730, T23 1,892, 105 turret
+1,744 vs 1,222, 76 mm gun 756, 105 mm gun 688 vs 512, side plates 468, glacis links 1,084):
+
+| Gun (turret) | M4A1, no kits | M4A1 + side kit | M4A2 (front kit) | M4A2 + side kit |
+|---|---|---|---|---|
+| 75 mm (M34A1, base) | 13,856 | 14,324 | 15,498 | 15,966 |
+| 76 mm (T23) | 14,770 | 15,238 | 16,412 | 16,880 |
+| 105 mm (M4(105)) | 14,554 | 15,022 | 16,196 | 16,664 |
+
+**Method**: blueprint planes on the M4A3(76)W 4-view (`/data/art/cache/model_variants/m4a2/M4A3_Sherman_1945.gif`,
+drawingdatabase, isotropic 185.8 px/m, author and licence unknown, check; same 47 deg hull and T23 turret, HVSS and
+sandshields drawn), aligned on the sprocket / idler and hull roof (m4 y = drawing y - 0.30, z - 0.06); measured on
+metric grid crops and pixel scans (glacis, roof, deck, turret levels, gun axis, mantlet, cupola); the M4A2(76)W
+drawing `m4a2-sherman.gif` (not isotropic) for the M4A2 rear plate, deflector and exhausts; photos for what drawings
+don't show. Orthographic silhouettes (`render_variants.py --views silhouette --px_per_m 185.8`) over the drawing:
+`/data/art/work/panzer_lanes/model_variants/m4/renders/ov2/overlay_a2t23.png` (also on sheet 03): glacis, roof, deck,
+turret profile and plan within a few cm; differences are the drawing's HVSS / sandshields / M4A3 rear and the muzzle
+brake (drawn) vs the mid-1944 plain tube.
+
+**References** (local only, `/data/art/cache/model_variants/*/sources.txt`; proportions only, never traced):
+
+- M4A2: `m4a2/kyiv_m4a2_75_47deg.jpg` (Pavlo1, CC BY-SA 4.0, <https://commons.wikimedia.org/wiki/File:M4A2_Sherman,_Kyiv.JPG>),
+  `m4a2/kubinka_m4a2_galin_pd.jpg` (PD, <https://commons.wikimedia.org/wiki/File:M4A2_Sherman_in_the_Kubinka.jpg>),
+  `m4a2/spb_m4a2_76_vvss.jpg` (Terminator216, CC BY-SA 4.0, <https://commons.wikimedia.org/wiki/File:M4A2(76).jpg>),
+  `m4a2/grabow_1945_m4a2_76_pd.jpg` (US Army Signal Corps, PD, <https://commons.wikimedia.org/wiki/File:M4A2_Lend-Lease_Tank_at_Grabow_Germany_May_1945.jpg>);
+  drawings `M4A3_Sherman_1945.gif`, `m4a2-sherman.gif` (<https://drawingdatabase.com/m4-sherman/>, unknown, check).
+  No free photo of a museum M4A2(75) large-hatch tank exists; the 76 mm survivors share the hull.
+- T23: `t23/saumur_m4a1_76w_ballymena_wilson.jpg` (Alan Wilson, CC BY-SA 2.0), `t23/saumur_m4a1_76w_hvss_vanbeem.jpg`
+  (AlfvanBeem, CC0), `t23/bastogne_m4a3_76w_hvss.jpg` (CC BY 4.0; author in sources.txt); the drawing above.
+- M4(105): `m4_105/bastogne_m4_105_vvss.jpg` (Ad Meskens, CC BY-SA 4.0,
+  <https://commons.wikimedia.org/wiki/File:Bastogne_War_Museum_M4(105)_VVSS_Sherman_105mm_tank.jpg>),
+  `m4_105/latrun_m4_105.jpg` (Bukvoed, CC BY 2.5, <https://commons.wikimedia.org/wiki/File:M4-Sherman-105mm-latrun-3.jpg>).
+- Kits: `sherman_kits/ede_m4_105_spare_tracks_glacis.jpg` (Joost J. Bakker, CC BY 2.0); text sources in the historian's
+  notes (`/data/art/work/panzer_lanes/model_variants/refs_notes.md`).
+
+**Deviations / shortcuts**: the T23 and the 105 turret also sit on the cast M4A1 hull (M4A1(76)W used a different,
+47 deg cast hull; the 105 came on welded hulls): a game shortcut the shop allows. The M4A2's factory plates follow
+the M4A1's 2 right / 1 left layout (the historian estimated 2 per side, +-0.15 m). The M4A2's large-hatch hood
+casting at the glacis top is a straight splash strip.
+
+**Base glacis fittings (found while checking, base not changed)**: in `m4_75.json` the spare links, the travel-lock
+base and the travel-lock clamp use `rot` [+35.8, 0, 0] on a glacis that falls forward, so their thin axis is ~72 deg
+off the glacis normal: the two spare links stand off the 54 deg plate like fins and the clamp / base blocks sit
+twisted (section renders: `/data/art/work/panzer_lanes/model_variants/m4/base_glacis_side.png`). The sign should be
+negative (the M4A2 parts use -GL_DEG). `Hull_m4a1` is a base copy and carries the same tilt.
+
+**Critique log (variants)**
+
+- Round 1 (fresh critic): T23 yes, 105 partly (barely distinct at the game camera), M4A2 hull yes (meets David's
+  request), side kit partly (no at the game camera), all-on mostly.
+- Round 2 (artist, fix round): 105 tube 1.4x thicker with a dark recessed bore and a thick recoil collar, round M52
+  shield 0.30 proud; side kit rebuilt as irregular field-welded plates (sizes, gaps, steps, tilts, dark olive drab /
+  bare steel, dark weld beads, no pale edge band) that also cover the M4A2 factory plates; T23 M62 mantlet 1.30 x 0.58,
+  0.25 proud; M4A2 sharp nose angular in plan (front face 0.88 wide, chamfered corners). 105 barrel kept at 2.85.
+- Round 2 (fresh critic): T23 yes, 105 yes close up / partly at the game camera, M4A2 hull mostly yes (the boxy
+  one-piece glacis David asked for; rear not rendered), side kit partly (still reads flush from above), all-on yes.
+  Remaining (not fixed, one fix round per task): side kit thickness / outline at the game camera, the 105 outline from
+  above, M4A2 rear render, T23 roof tone, traverse / elevation extremes (76 mm over the glacis links) not rendered:
+  [BUGS](../../BUGS.md) B056.
+
 ## Critique log
 
 - **Round 1** (fresh-session critic): reads as a Sherman "mostly"; pz4g style "partly" ("smooth toy vs detailed
