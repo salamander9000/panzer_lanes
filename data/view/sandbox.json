@@ -1,9 +1,10 @@
 {
   "id": "sandbox",
   "source": "estimated",
-  "note": "Defaults of the tank sandbox (roadmap 2.5): what the duel starts with for abilities and the crew; the command line (--abilities=on|off, --bot-abilities=on|off, --crew-level=N, --crew-xp=on|off) and later the loadout panel change them per run. abilities_enabled = MatchSetup.abilities_enabled (off: every use is refused 'disabled'); bot_abilities = DuelBot.use_abilities of the opponent; crew_xp = crews earn XP and level up (off: the level only changes through crew_level); crew_level = the start crew level of both seats (E unlocks at level 3).",
+  "note": "Defaults of the tank sandbox (roadmap 2.5): what the duel starts with for abilities and the crew; the command line (--abilities=on|off, --bot-abilities=on|off, --crew-level=N, --crew-xp=on|off) and later the loadout panel change them per run. abilities_enabled = MatchSetup.abilities_enabled (off: every use is refused 'disabled'); bot_abilities = DuelBot.use_abilities of the opponent; crew_xp = crews earn XP and level up (off: the level only changes through crew_level); crew_level = the start crew level of both seats (E unlocks at level 3). pen_spread (optional, default true): the pen spread switch starts on (+-view/duel.json sandbox_pen_spread_frac); off writes 0 into the match, it does not fall back to rules/armour.json (B081).",
   "abilities_enabled": true,
   "bot_abilities": true,
   "crew_xp": false,
-  "crew_level": 1
+  "crew_level": 1,
+  "pen_spread": true
 }

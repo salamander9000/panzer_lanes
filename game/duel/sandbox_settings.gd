@@ -57,15 +57,16 @@ var abilities_enabled: bool = true
 var bot_abilities: bool = false
 ## `MatchSetup.crew_xp`: false in the sandbox, levels only change here.
 var crew_xp: bool = false
-## Pen spread switch: on = [member pen_spread_frac_on] is applied to the match's `armour.pen_spread_frac`.
-var pen_spread: bool = false
+## Pen spread switch: on = [member pen_spread_frac_on] is applied to the match's `armour.pen_spread_frac`, off = 0 (B081:
+## off does not fall back to the data value, which is 0.10 now). Starts on (`view/sandbox.json pen_spread`).
+var pen_spread: bool = true
 ## The "pen spread on" value (`view/duel.json sandbox_pen_spread_frac`).
 var pen_spread_frac_on: float = 0.0
 
 
 ## The settings the duel starts with: the tanks and loadouts of `view/duel.json` (`default_player_tank`,
 ## `default_target_tank`, `default_loadouts`), the switches and the crew level of `view/sandbox.json` when it exists
-## (`abilities_enabled`, `bot_abilities`, `crew_xp`, `crew_level`), pen spread off.
+## (`abilities_enabled`, `bot_abilities`, `crew_xp`, `crew_level`, `pen_spread`; on when the key is missing).
 static func defaults(db: DataDB) -> SandboxSettings:
 	var s := SandboxSettings.new()
 	var duel: Dictionary = db.view("duel") if db.has_view("duel") else {}
@@ -77,6 +78,7 @@ static func defaults(db: DataDB) -> SandboxSettings:
 		s.abilities_enabled = bool(sb.get("abilities_enabled", s.abilities_enabled))
 		s.bot_abilities = bool(sb.get("bot_abilities", s.bot_abilities))
 		s.crew_xp = bool(sb.get("crew_xp", s.crew_xp))
+		s.pen_spread = bool(sb.get("pen_spread", s.pen_spread))
 		var lvl := int(sb.get("crew_level", 1))
 		set_level(db, s.player, lvl)
 		set_level(db, s.bot, lvl)
@@ -100,11 +102,10 @@ func pen_spread_frac() -> float:
 	return pen_spread_frac_on if pen_spread else 0.0
 
 
-## Applies the pen spread to a built match like `tools/duel_batch.gd` does (`m.rules.armour.pen_spread_frac`). Switch off =
-## the match keeps the data value of `rules/armour.json`.
+## Applies the pen spread to a built match like `tools/duel_batch.gd` does (`m.rules.armour.pen_spread_frac`): on = the
+## sandbox value, off = 0 written explicitly (the data value of `rules/armour.json` is 0.10 by default).
 func apply_to_match(m: Match) -> void:
-	if pen_spread:
-		m.rules.armour.pen_spread_frac = pen_spread_frac_on
+	m.rules.armour.pen_spread_frac = pen_spread_frac()
 
 
 # --- seat editing (every setter keeps the seat valid) ---------------------------------------------------------------

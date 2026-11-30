@@ -85,6 +85,7 @@ func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary, ability_keys: 
 	_log.setup(hud_cfg)
 	add_child(_log)
 	_cards.setup(hud_cfg, db)
+	_cards.show_behind_parent = true   # drawn before the HUD's own _draw: the hit markers and the aim line stay readable over a card
 	add_child(_cards)
 
 
@@ -217,11 +218,10 @@ func _enemies_alive() -> int:
 	return n
 
 
-## The name shown for [param t]: its configuration's `name` (a tank file with `configurations`), else the tank's name.
+## The name shown for [param t] in the hit log, the kill feed and over the enemy bars: the tank's name ("Tiger I", "M4A1 (75)", as the
+## stat cards title it), not its configuration or gun label.
 func _name_of(t: TankState) -> String:
-	var tank_data := _db.tank(t.tank_id)
-	var cfg := TankConfigs.get_config(tank_data, str(t.def.loadout["configuration"]))
-	return String(cfg.get("name", tank_data.get("name", t.tank_id)))
+	return String(_db.tank(t.tank_id).get("name", t.tank_id))
 
 
 ## True while the ALT stats cards are drawn: the `show_stats` key is held (or `--show-stats`), a fight is on and no menu is open.
@@ -380,8 +380,15 @@ func _draw_aim_line(own: TankState) -> void:
 		if at != Vector3.INF:
 			var s := _cam.screen_of(at + shift)
 			if s != Vector2.INF:
+				# a ring with a dark rim and a centre dot at the point where the nearest blocked ray ends (the shell's 3D end
+				# point: on the obstacle face at the height it hits), so it reads as "here"
 				var pm := float(sc["partial_mark_px"])
-				draw_arc(s, pm, 0.0, TAU, 16, col, float(sc["partial_line_px"]), true)
+				var pw := float(sc["partial_line_px"])
+				var rim := ViewUtil.color(_cfg["text_outline_color"])
+				draw_arc(s, pm, 0.0, TAU, 24, rim, pw + 2.0, true)
+				draw_arc(s, pm, 0.0, TAU, 24, col, pw, true)
+				draw_circle(s, pw + 0.5, rim)
+				draw_circle(s, pw - 0.5, col)
 	_draw_spread(own, pv)
 
 

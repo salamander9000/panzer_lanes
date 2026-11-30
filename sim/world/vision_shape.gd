@@ -223,10 +223,39 @@ static func _ray(ctx: _Ctx, angle: float, blockers: Array) -> float:
 		if poly.max_pt.x < minf(ctx.pivot.x, e.x) or poly.min_pt.x > maxf(ctx.pivot.x, e.x) \
 				or poly.max_pt.y < minf(ctx.pivot.y, e.y) or poly.min_pt.y > maxf(ctx.pivot.y, e.y):
 			continue
-		var t_in := Sweep.segment_entry(ctx.pivot, e, poly)
+		var t_in := _segment_entry(ctx.pivot, e, poly)
 		if t_in >= 0.0:
 			t *= t_in
 	return t
+
+
+## `Sweep.segment_vs_poly` without the Dictionary: the entry `t_in` (0..1) when the segment `a -> b` hits [param poly], -1.0 when it
+## misses (same arithmetic, same numbers; the hot loop of [method _ray]).
+static func _segment_entry(a: Vector2, b: Vector2, poly: ConvexPoly) -> float:
+	var ax := float(a.x)
+	var ay := float(a.y)
+	var dx := float(b.x) - ax
+	var dy := float(b.y) - ay
+	var t_in := 0.0
+	var t_out := 1.0
+	for i in poly.points.size():
+		var n := poly.normals[i]
+		var p := poly.points[i]
+		var s := n.x * (ax - p.x) + n.y * (ay - p.y)
+		var denom := n.x * dx + n.y * dy
+		if absf(denom) < Sweep.PARALLEL_EPS:
+			if s > 0.0:
+				return -1.0
+			continue
+		var t := -s / denom
+		if denom < 0.0:
+			if t > t_in:
+				t_in = t
+		elif t < t_out:
+			t_out = t
+		if t_in > t_out:
+			return -1.0
+	return t_in
 
 
 static func _point(ctx: _Ctx, angle: float, t: float) -> Vector2:

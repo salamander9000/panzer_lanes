@@ -335,7 +335,7 @@ live in one [`SandboxSettings`](../../game/duel/sandbox_settings.gd) (pure, no n
 `set_loadout_arg` = the `--loadout-*` rule) that refuse invalid picks, so a combination the panel can reach always passes
 `TankConfigs.loadout_problems` and `Match.check_setup`; `apply_to_setup(setup, player_team, bot_team)` adds the two seats with
 loadouts and `set_seat_crew`, sets `abilities_enabled` and `crew_xp` (false in the sandbox); `apply_to_match(match)` sets
-`rules.armour.pen_spread_frac` to `duel.json sandbox_pen_spread_frac` when the switch is on (off keeps the data value);
+`rules.armour.pen_spread_frac` to `duel.json sandbox_pen_spread_frac` when the switch is on (the default, `sandbox.json pen_spread`), 0 when it is off (written explicitly: the data value is 0.10 now);
 `bot_abilities` goes to the bot controller. **In the duel:** `Duel.settings` is the one instance (start panel, pause menu and CLI all edit it);
 the CLI applies `--player` / `--target` (an unknown id is a command-line problem shown by the error label), then `--loadout-*`
 (`set_loadout_arg`, problems shown the same way), then the switches. `_start_match` builds the setup from it, calls `apply_to_match` after

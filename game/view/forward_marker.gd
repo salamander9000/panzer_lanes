@@ -2,8 +2,9 @@ class_name ForwardMarker
 extends MeshInstance3D
 ## A subtle chevron on the ground just ahead of the own tank's nose, so you see which way the hull points even when it stands
 ## still. A child of the own tank's `hull_root` (so it follows the interpolated hull pose and turns with it), flat on the ground,
-## pointing along the hull's forward axis. Hidden while the tank is dead. Style: `hud.json` `forward_marker`; it never gets smaller
-## than `min_px` on screen (zoomed out). Pure drawing, no rules.
+## pointing along the hull's forward axis, with a darker rim (a slightly bigger chevron underneath) so it reads on any ground.
+## Hidden while the tank is dead. Style: `hud.json` `forward_marker`; it never gets smaller than `min_px` on screen (zoomed out).
+## Pure drawing, no rules.
 
 var _cfg: Dictionary = {}
 var _nose_m: float = 0.0
@@ -15,12 +16,26 @@ func setup(marker_cfg: Dictionary, hull_length_m: float) -> void:
 	_cfg = marker_cfg
 	_nose_m = hull_length_m * 0.5
 	mesh = chevron_mesh(float(marker_cfg["size_m"]), float(marker_cfg["thickness_m"]))
-	material_override = ViewUtil.unshaded(ViewUtil.color(marker_cfg["color"]))
-	(material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	(material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+	material_override = _material(ViewUtil.color(marker_cfg["color"]), 1)
+	var extra := float(marker_cfg["outline_extra_m"])
+	var rim := MeshInstance3D.new()
+	rim.name = "Rim"
+	rim.mesh = chevron_mesh(float(marker_cfg["size_m"]) + extra, float(marker_cfg["thickness_m"]) + 2.0 * extra)
+	rim.material_override = _material(ViewUtil.color(marker_cfg["outline_color"]), 0)
+	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rim.position = Vector3(0.0, -0.005, 0.0)
+	add_child(rim)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	position = Vector3(0.0, float(marker_cfg["height_m"]), -(_nose_m + float(marker_cfg["ahead_m"])))
 	visible = false
+
+
+func _material(col: Color, priority: int) -> StandardMaterial3D:
+	var mat := ViewUtil.unshaded(col)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.render_priority = priority
+	return mat
 
 
 ## Shows the marker while [param shown] (the own tank alive and the option on); [param px_per_m] (screen pixels per metre at

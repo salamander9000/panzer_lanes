@@ -1,9 +1,10 @@
 class_name HitboxOverlay
 extends Node3D
 ## Debug overlay (F4, off by default): the sim's hit boxes drawn as wireframes over every tank that is drawn, so they
-## can be compared with the model (B067). Hull box (0 .. hull height) and turret box (ring .. ring + turret height) come
-## straight from [method TankState.hull_obb] / [method TankState.turret_obb] / [method TankState.pivot] of the tank's
-## composed [TankDef], at the interpolated pose the [TankView] is drawn at. A small cross marks the turret pivot (at the
+## can be compared with the model (B067). The hull is the sim's sloped hit volume ([method TankDef.hull_profile], ADR 0030:
+## the side profile extruded across the hull width, in the frame of [method TankState.hull_obb]), the turret box (ring ..
+## ring + turret height) comes from [method TankState.turret_obb] / [method TankState.pivot] of the tank's composed
+## [TankDef], at the interpolated pose the [TankView] is drawn at. A small cross marks the turret pivot (at the
 ## ring height) and the muzzle (at the muzzle height). Lines are unshaded and ignore depth, so they show through the
 ## model. A tank that is not drawn (sight rules, expired wreck) gets no boxes. Colours and size: `hud.json`
 ## `hitbox_overlay`. No rules: it only draws what the sim holds.
@@ -64,7 +65,7 @@ func update(tanks: Array[TankState], views: Array[TankView], alpha: float) -> vo
 			any = true
 		var shape := boxes(t, t.prev_pos.lerp(t.pos, alpha), lerp_angle(t.prev_heading, t.heading, alpha),
 			lerp_angle(t.prev_turret_yaw, t.turret_yaw, alpha))
-		_box_lines(shape["hull"], _hull_color)
+		_profile_lines(shape["hull"], _hull_color)
 		if not (shape["turret"] as PackedVector3Array).is_empty():
 			_box_lines(shape["turret"], _turret_color)
 		_cross(shape["pivot"], _marker_color)
@@ -74,8 +75,10 @@ func update(tanks: Array[TankState], views: Array[TankView], alpha: float) -> vo
 
 
 ## The sim boxes of [param t] at the pose [param pos] / [param heading] / [param turret_yaw] (the tank's own values for
-## the sim pose; interpolated ones for drawing), in 3D (sim x, y -> world x, z): `hull` and `turret` = 8 corners each
-## (the 4 [method Obb.corners] at the bottom, then the same 4 at the top; `turret` is empty for a casemate), `pivot` =
+## the sim pose; interpolated ones for drawing), in 3D (sim x, y -> world x, z): `hull` = the hull profile points
+## ([method TankDef.hull_profile], n of them) on the **right** side of the hull (`+right` of the hull [Obb], half the hull
+## width from the centre line) followed by the same n points on the **left** side, 2n vertices; `turret` = 8 corners (the 4
+## [method Obb.corners] at the bottom, then the same 4 at the top; empty for a casemate), `pivot` =
 ## the turret pivot at the ring height (the hull centre's top for a casemate), `muzzle` = the shell start point.
 ## The boxes are the ones [TankState] builds ([method TankState.hull_obb], [method TankState.turret_obb]), so what is
 ## drawn is what the sim tests.
@@ -87,11 +90,21 @@ static func boxes(t: TankState, pos: Vector2, heading: float, turret_yaw: float)
 	s.turret_yaw = turret_yaw
 	var def := t.def
 	var out: Dictionary = {}
-	out["hull"] = _prism(s.hull_obb().corners(), 0.0, def.hull_height_m)
+	out["hull"] = _extrude_profile(s.hull_obb(), def.hull_profile())
 	var tb := s.turret_obb()
 	out["turret"] = _prism(tb.corners(), def.turret_ring_height_m, def.turret_top_m()) if tb != null else PackedVector3Array()
 	out["pivot"] = ViewUtil.v3(s.pivot(), def.turret_ring_height_m if def.has_turret else def.hull_height_m)
 	out["muzzle"] = ViewUtil.v3(s.muzzle(), def.muzzle_height_m)
+	return out
+
+
+## The side [param profile] (u forward, y up) placed in the frame of [param box]: the points on the right side, then on the
+## left side (the box's `right` axis, half its width each way).
+static func _extrude_profile(box: Obb, profile: PackedVector2Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for side: float in [1.0, -1.0]:
+		for q in profile:
+			out.append(ViewUtil.v3(box.center + box.forward * q.x + box.right * (side * box.half_wid), q.y))
 	return out
 
 
@@ -103,6 +116,16 @@ static func _prism(c: PackedVector2Array, y0: float, y1: float) -> PackedVector3
 	for p in c:
 		out.append(ViewUtil.v3(p, y1))
 	return out
+
+
+## Both side outlines (the closed profile on the right and on the left) and the cross edges between them.
+func _profile_lines(p: PackedVector3Array, col: Color) -> void:
+	var n := p.size() / 2
+	for i in n:
+		var j := (i + 1) % n
+		_line(p[i], p[j], col)
+		_line(p[i + n], p[j + n], col)
+		_line(p[i], p[i + n], col)
 
 
 func _box_lines(p: PackedVector3Array, col: Color) -> void:

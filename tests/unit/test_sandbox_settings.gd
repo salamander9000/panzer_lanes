@@ -40,8 +40,10 @@ func test_defaults_follow_the_data() -> void:
 	assert_eq(s.player.loadout(), {"configuration": "long_75", "gun": "kwk40_l48"}, "pz4g: the duel's default loadout")
 	assert_eq(s.bot.loadout(), {"configuration": "gun_75", "gun": "m3_75"})
 	assert_eq(s.pen_spread_frac_on, float(duel["sandbox_pen_spread_frac"]))
-	assert_false(s.pen_spread)
-	assert_eq(s.pen_spread_frac(), 0.0, "switch off = no override")
+	assert_true(s.pen_spread, "pen spread starts on (B081)")
+	assert_eq(s.pen_spread_frac(), s.pen_spread_frac_on)
+	s.pen_spread = false
+	assert_eq(s.pen_spread_frac(), 0.0, "switch off = 0")
 	assert_eq(s.abilities_enabled, bool(_db.view("sandbox")["abilities_enabled"]))
 	assert_eq(s.bot_abilities, bool(_db.view("sandbox")["bot_abilities"]))
 	assert_false(s.crew_xp, "no XP in the sandbox")
@@ -80,16 +82,19 @@ func test_apply_to_setup_maps_seats_loadouts_and_crews() -> void:
 	assert_eq(m.state.tanks[0].def.loadout["kit"], "pz4_schuerzen")
 
 
-func test_pen_spread_applies_to_the_built_match_only_when_on() -> void:
+func test_pen_spread_on_applies_the_sandbox_value_and_off_writes_zero() -> void:
 	var s := SandboxSettings.defaults(_db)
 	var m := Match.new(_db, _setup_for(s), 1)
-	var data_value: float = m.rules.armour.pen_spread_frac
+	assert_gt(float(_db.rules("armour")["pen_spread_frac"]), 0.0, "the data value is on by default, so off must override it")
 	s.apply_to_match(m)
-	assert_eq(m.rules.armour.pen_spread_frac, data_value, "switch off leaves the data value")
+	assert_eq(m.rules.armour.pen_spread_frac, float(_db.view("duel")["sandbox_pen_spread_frac"]), "default: on")
+	assert_eq(s.pen_spread_frac(), m.rules.armour.pen_spread_frac)
+	s.pen_spread = false
+	s.apply_to_match(m)
+	assert_eq(m.rules.armour.pen_spread_frac, 0.0, "switch off writes 0 explicitly")
 	s.pen_spread = true
 	s.apply_to_match(m)
 	assert_eq(m.rules.armour.pen_spread_frac, float(_db.view("duel")["sandbox_pen_spread_frac"]))
-	assert_eq(s.pen_spread_frac(), m.rules.armour.pen_spread_frac)
 
 
 # --- every reachable combination is valid ---------------------------------------------------------------------------
@@ -499,7 +504,7 @@ func test_pause_menu_apply_restarts_the_duel_with_the_new_loadout() -> void:
 	SandboxSettings.set_level(_db, st.player, 5)
 	SandboxSettings.set_rank(_db, st.player, "fast_loader", 3)
 	st.abilities_enabled = false
-	st.pen_spread = true
+	st.pen_spread = true   # the default
 	assert_eq(duel._match.state.tanks[0].def.loadout["configuration"], "long_75", "nothing changes before Apply")
 	duel._pause_menu.apply_requested.emit()
 	var m: Match = duel._match
@@ -525,7 +530,10 @@ func test_start_panel_edits_reach_the_match() -> void:
 	duel._on_start_requested(st.player.tank_id, st.bot.tank_id, "headon", "still")   # what the panel's Start button sends
 	assert_eq(duel._match.state.tanks[0].def.gun.id, "kwk_105_pz4", "the panel's loadout is kept, not reset to the default")
 	assert_eq(duel._match.state.tanks[1].def.loadout["kit"], "m4_side_applique")
-	assert_eq(duel._match.rules.armour.pen_spread_frac, float(_db.rules("armour")["pen_spread_frac"]), "pen spread off: the data value")
+	assert_eq(duel._match.rules.armour.pen_spread_frac, float(_db.view("duel")["sandbox_pen_spread_frac"]), "pen spread starts on")
+	st.pen_spread = false
+	duel._on_start_requested(st.player.tank_id, st.bot.tank_id, "headon", "still")
+	assert_eq(duel._match.rules.armour.pen_spread_frac, 0.0, "pen spread off: 0, not the data value")
 
 
 func test_bot_abilities_switch_reaches_the_controller_and_the_hud_shows_abilities_off() -> void:

@@ -197,18 +197,33 @@ func test_enemy_card_colours_each_face_by_what_your_gun_does_at_this_distance() 
 	p = _pair(130.0)   # pen 85 mm: partial on the front (r 0.85), pen on the side
 	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(_verdicts(c), ["partial", "pen", "pen"] as Array[String])
-	p = _pair(190.0)   # pen 55 mm: below partial_r_min (0.6) on the front = no pen, side still pens
+	# pen 55 mm against the front sloped 60 deg (200 mm effective): r 0.275 is below partial_r_min (0.5) = no pen, side still pens
+	p = _pair(190.0, 60.0)
 	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(_verdicts(c), ["none", "pen", "pen"] as Array[String])
+	# every verdict is what the sim's own Armour.expected says for the card's distance and the plate square-on
+	var own: TankState = p["match"].state.tanks[0]
+	var foe: TankState = p["match"].state.tanks[p["enemy"]]
+	var faces: Array[String] = ["front", "side", "rear"]
+	for i in 3:
+		var e := Armour.expected(own.def.gun, own.pos.distance_to(foe.pos), foe.def, faces[i], 0.0, p["match"].rules.armour)
+		var want := "pen" if e["result"] == "pen" else ("partial" if e["result"] == "partial" else "none")
+		assert_eq(c["armour"][i]["verdict"], want, faces[i])
+		assert_eq(c["armour"][i]["mm"], roundi(float(e["effective_mm"])), faces[i])
 
 
 func test_enemy_card_verdict_at_the_exact_penetration_border() -> void:
 	var p := _pair(100.0)   # pen exactly 100 mm against 100 mm: r = 1 is a pen
 	var c := StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(c["armour"][0]["verdict"], "pen")
-	p = _pair(180.0)   # pen exactly 60 mm against 100 mm: r = 0.6 = partial_r_min is still a partial
+	p = _pair(200.0)   # pen exactly 50 mm (the table's last value) against 100 mm: r = 0.5 = partial_r_min is still a partial
+	assert_eq(p["match"].rules.armour.partial_r_min, 0.5, "the rule this case is built on")
 	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(c["armour"][0]["verdict"], "partial")
+	p = _pair(200.0, 0.0)
+	p["match"].rules.armour.partial_r_min = 0.5000001   # just above: the same shot is now below the band
+	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
+	assert_eq(c["armour"][0]["verdict"], "none")
 
 
 func test_card_armour_is_the_effective_value_square_on() -> void:

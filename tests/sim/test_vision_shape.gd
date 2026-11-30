@@ -244,3 +244,17 @@ func test_pruned_rays_give_the_identical_shape() -> void:
 	var m2 := _match(obstacles, Vector2(-30, 0))   # pivot just beside the seam house
 	var t2 := m2.state.tanks[0]
 	assert_eq(VisionShape.viewer_shape(m2.state, t2, 96, true), VisionShape.viewer_shape(m2.state, t2, 96, false), "also close to a house")
+
+
+func test_segment_entry_matches_sweep_segment_vs_poly() -> void:
+	var poly := ConvexPoly.from_points(PackedVector2Array([Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]))
+	var segs := [[Vector2(-5, 0), Vector2(5, 0)], [Vector2(-5, 3), Vector2(5, 3)], [Vector2(-5, 0), Vector2(-2, 0)],
+			[Vector2(0, 0), Vector2(5, 0)], [Vector2(-5, 1.5), Vector2(5, 1.5)], [Vector2(-5, 1), Vector2(5, 1)],
+			[Vector2(-3, -3), Vector2(3, 3)], [Vector2(-5, 0), Vector2(-1, 0)]]
+	for sg: Array in segs:
+		var r := Sweep.segment_vs_poly(sg[0], sg[1], poly)
+		var t := VisionShape._segment_entry(sg[0], sg[1], poly)
+		if r["hit"]:
+			assert_eq(t, float(r["t_in"]), "same entry for %s" % str(sg))
+		else:
+			assert_eq(t, -1.0, "miss for %s" % str(sg))

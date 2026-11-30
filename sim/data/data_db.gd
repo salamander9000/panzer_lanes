@@ -302,6 +302,7 @@ const _VIEW_SANDBOX_SCHEMA: Dictionary = {
 	"bot_abilities": "bool",
 	"crew_xp": "bool",
 	"crew_level": "int+",
+	"pen_spread?": "bool",   # the sandbox pen spread switch starts on / off (default on)
 }
 
 const _VIEW_CAMERA_SCHEMA: Dictionary = {
@@ -643,6 +644,8 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"height_m": "nonneg",
 		"min_px": "nonneg",
 		"color": "color",
+		"outline_color": "color",
+		"outline_extra_m": "nonneg",
 	},
 	"indicator": {
 		"font_size": "pos",

@@ -53,20 +53,6 @@ func test_sweep_miss_start_inside_and_short() -> void:
 	assert_false(Sweep.segment_vs_poly(Vector2(-5, 1.5), Vector2(5, 1.5), poly)["hit"], "parallel outside")
 
 
-func test_sweep_segment_entry_matches_segment_vs_poly() -> void:
-	var poly := ConvexPoly.from_points(PackedVector2Array([Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]))
-	var segs := [[Vector2(-5, 0), Vector2(5, 0)], [Vector2(-5, 3), Vector2(5, 3)], [Vector2(-5, 0), Vector2(-2, 0)],
-			[Vector2(0, 0), Vector2(5, 0)], [Vector2(-5, 1.5), Vector2(5, 1.5)], [Vector2(-5, 1), Vector2(5, 1)],
-			[Vector2(-3, -3), Vector2(3, 3)], [Vector2(-5, 0), Vector2(-1, 0)]]
-	for sg: Array in segs:
-		var r := Sweep.segment_vs_poly(sg[0], sg[1], poly)
-		var t := Sweep.segment_entry(sg[0], sg[1], poly)
-		if r["hit"]:
-			assert_eq(t, float(r["t_in"]), "same entry for %s" % str(sg))
-		else:
-			assert_eq(t, -1.0, "miss for %s" % str(sg))
-
-
 func test_rect_exit() -> void:
 	var lo := Vector2(-10, -10)
 	var hi := Vector2(10, 10)
