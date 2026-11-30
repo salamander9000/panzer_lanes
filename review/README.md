@@ -7,6 +7,7 @@ Existing folder paths stay unchanged.
 
 | Folder | What | Approval |
 |---|---|---|
+| `tanks_t0_t2_greybox_2026-11-30/` | Tier 0-2 tanks as greyboxes: start panel with every T0-T2 family and greyed "later" items (01, 02), Pz II 20 mm magazine ring + ALT card (03), StuG III casemate arc + hit boxes (04), Matilda CS Smoke Shell cloud (05) | A17 |
 | `audio_trial_2026-11-30/` | Free Prunus tank pack and Minetest CC0 mortar-shot alternatives versus the current audio. Open `01_listen.html`; opt-in trial instructions included. Originals/default preserved; no perceptual improvement claimed. | Audio audition; pending David |
 | `2026-11-30_audio_research_gpt/` | Sound research: current cues versus six cannon/ricochet previews; engine/tracks and armour source links (downloads blocked). Open `01_listen.html` to compare. GPT workers only; no game changes or perceptual validation. | Listening shortlist; pending David |
 | `2026-11-30_sandbox_bots/` | Sandbox bots (2.6): bot hull-down behind a new fight-band wall (01, 02), 105 bot spinning in flank (03, bug fixed after the shot), 105 bot pushing after lobs (04) | A15 pending |

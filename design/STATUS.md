@@ -40,9 +40,6 @@ runs ([ADR 0026 amendment](decisions/0026-roster-families-configurations.md#amen
 Running (one orchestrator each, own worktree):
 - **match-core** (`pl-match-core`, ROADMAP 3.1 / 3.2 / 3.3 part): waves, wave brain, depots, bunkers, HQ, win / lose,
   respawn on lanes_01. Next: match-economy (gold, shop, caps, items), then match-bots, then David plays a match.
-- **content-data-t0-2** (`pl-content-data-t0-2`, 3.6): data for 12 tanks (T0 Pz II, Stuart; T1 Pz III, StuG III,
-  Crusader, Matilda II; T2 Luchs, Chaffee, Churchill, Jagdpanzer IV, Brummbär, M10), magazine guns, Smoke Shell E,
-  all pickable as greyboxes in the sandbox.
 - **models-t0** (`pl-models-t0`, 3.6 art): Pz II and Stuart models. Next: T1, then T2 models.
 - **model-realism** (`pl-model-realism`, 5.1): pz4g and m4_75 a bit more realistic (shapes, textures), fresh critics.
 
@@ -54,13 +51,14 @@ Running (one orchestrator each, own worktree):
 | Sim | deterministic 30 Hz command sim. Core rules: ballistic 3D shells (arcs per gun), one armour set per tank, sloped hull hit volume, damage curve 100/90/80/70 % + chip 10 % ([ADR 0032](decisions/0032-readable-damage-curve-no-hull-down.md)), HE floor 30 %, face multiplier by angle, pen spread ±10 %. Also: sight 100 m + fog, abilities / statuses / crew, families and configurations, loadouts, map terrain (water, cliffs, objectives). No hull-down. | `sim/`, [tank_combat as built](specs/tank_combat.md#as-built), [architecture as built](specs/architecture.md#as-built) |
 | Bots | duel bots (easy / normal / hard): cover behind high obstacles by reload fraction, arc lobs, abilities, push vs a passive player, line sidestep. No match brain yet. | `sim/ai/`, [ai_and_balance as built](specs/ai_and_balance.md#as-built) |
 | Game | the duel / sandbox scene: loadout panel; maps duel_arena, front_01, lanes_01; opponent none / still / bot. Fair-view camera with wide zoom, fog, edge arrows. HUD: aim line + spread preview (Line + % / Band, colour = predicted pen result), hit numbers + log, ALT stat cards, Q/E HUD, F3 bot debug, F4 hit boxes, minimap (M). Models per loadout, scene light, audio. | `game/`, `data/view/`, [controls_camera as built](specs/controls_camera.md#as-built) |
-| Data | tanks pz4g and m4_75 (families with 3 configurations each), plus pz4h and tiger1 (not in the roster); guns, kits, engines, rosters 0-5 (only pz4g / m4_75 built), abilities, crew, ai, maps, rules | `data/`, [data/README](../data/README.md) |
+| Data | tiers 0-2 built (2026-12-01, first-guess numbers, not balanced): T0 pz2, stuart; T1 pz3, stug3, crusader, matilda2; T2 pz4g (+ Jagdpanzer IV, Brummbär), m4_75 (+ M10), luchs, m24, churchill, each with its configurations; magazine guns (20 mm, twin .50, [ADR 0033](decisions/0033-magazine-guns.md)); plus pz4h and tiger1 (not in the roster); guns, kits, engines, rosters 0-5, abilities (Smoke Shell built), crew, ai, maps, rules. New tanks are greyboxes (exact hit boxes) until their models land | `data/`, [data/README](../data/README.md), [progression as built](specs/progression.md#as-built) |
 | Art | own Blender builders, reference-driven (blueprint planes, fresh critics; [ADR 0017](decisions/0017-reference-driven-tank-models.md)): Pz IV G + M4A1 with upgrade variants, 4 structures, 8 wave vehicles; audio set (CC0 / CC BY) | `assets/`, [art_style as built](specs/art_style.md#as-built) |
 | Tools | validate_data, test (~1000 GUT tests), check_doc_links, worktree, shot, play (Steam entry "Panzer Lanes (dev)"), batch (duel, `--map`, loadouts, abilities, crew), maps generator `tools/maps/gen_maps.py` | `tools/` |
 
 ## Open: waiting on David
 
-- Nothing pending; A2-A16 approved for now (2026-11-30). New rows come with the tasks above.
+- **A17** (pending): tier 0-2 tanks as greyboxes in the sandbox, magazine guns, Smoke Shell
+  ([APPROVALS](APPROVALS.md)). A2-A16 approved for now (2026-11-30).
 - **Open questions:** [QUESTIONS](QUESTIONS.md) Q1 asymmetry, Q3 fog / spotting (fog now exists as a view of the sight
   rule).
 
