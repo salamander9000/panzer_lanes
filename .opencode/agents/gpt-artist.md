@@ -1,7 +1,7 @@
 ---
-description: GPT twin of `artist` (openai/gpt-6.1-sol#high, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `artist`. Same job as `artist`: Art worker for panzer_lanes. Owns Blender (tank models built by our own builder script from per-tank specs, renders, glb export), imagegen (concepts, textures) and Poly Haven CC0 browsing with Playwright, plus in-game shots through the Godot MCP; produces the review folders (design/models, design/reviews, design/concepts). Returns file paths and short written observations, not images. Never commits. Give it a complete brief - what to make or review, source/licence rules, where results go, what to report.
+description: GPT twin of `artist` (openai/gpt-6.2-astra#high, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `artist`. Same job as `artist`: Art worker for panzer_lanes. Owns Blender (tank models built by our own builder script from per-tank specs, renders, glb export), imagegen (concepts, textures) and Poly Haven CC0 browsing with Playwright, plus in-game shots through the Godot MCP; produces the review folders (design/models, design/reviews, design/concepts). Returns file paths and short written observations, not images. Never commits. Give it a complete brief - what to make or review, source/licence rules, where results go, what to report.
 mode: subagent
-model: openai/gpt-6.1-sol#high
+model: openai/gpt-6.2-astra#high
 color: "#e06c75"
 permissions:
   - action: subagent

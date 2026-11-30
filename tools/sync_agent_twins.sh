@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerates the GPT twins .opencode/agents/gpt-<name>.md from the Claude originals <name>.md.
 # Edit the original, then run this. Idempotent. Differences a twin gets:
-#   - model: openai/gpt-6.1-sol#high
+#   - model: openai/gpt-6.1-sol#high (artist: openai/gpt-6.2-astra#high)
 #   - description prefixed with "GPT twin of `<name>` (...): use ONLY when ... Same job as `<name>`: "
 #     (a leading "Opus " in the original description is dropped)
 #   - "the main Opus session" / "The primary agent (Opus)" lose the model name
@@ -26,7 +26,9 @@ for name in "${names[@]}"; do
 	src="$name.md"
 	dst="gpt-$name.md"
 	[ -f "$src" ] || { echo "missing $src" >&2; exit 1; }
-	NAME="$name" GPT_MODEL="$GPT_MODEL" python3 - "$src" "$dst" <<'PY'
+	model="$GPT_MODEL"
+	[ "$name" != "artist" ] || model="openai/gpt-6.2-astra#high"
+	NAME="$name" GPT_MODEL="$model" python3 - "$src" "$dst" <<'PY'
 import os, re, sys
 src, dst = sys.argv[1], sys.argv[2]
 name, model = os.environ["NAME"], os.environ["GPT_MODEL"]
