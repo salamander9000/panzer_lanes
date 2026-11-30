@@ -5,6 +5,13 @@ extends Control
 ## sees them ([SightView.seen]) every frame. View only: it reads the [MapDef], the tank states and the sight cache. Size, corner and
 ## colours: `data/view/minimap.json`; the key that shows / hides it: `controls.json` `minimap_key` (handled by the duel).
 
+## Icon shape proportions (fractions of `objective_px`): shapes, not user-facing sizes, so they stay here.
+const _DIAMOND := 1.2     # supply: half-diagonal
+const _CROSS_ARM := 0.35  # repair: half thickness of the plus arms
+const _TRI_TOP := 1.2     # observation: apex height above the centre
+const _TRI_BASE := 0.8    # observation: base depth below the centre
+const _SPAWN_R := 0.5     # spawn: radius of the hollow circle
+
 var _cfg: Dictionary = {}
 var _map: MapDef = null
 var _match: Match = null
@@ -130,25 +137,26 @@ func _draw_objective(c: Control, o: ObjectiveDef, px_per_m: float) -> void:
 	var r := float(_cfg["objective_px"])
 	if o.kind != &"spawn" and o.kind != &"bunker":
 		var ring := Color(col.r, col.g, col.b, float(_cfg["objective_ring_alpha"]))
-		c.draw_arc(at, maxf(o.radius_m * px_per_m, r), 0.0, TAU, 24, ring, 1.0, true)
+		c.draw_arc(at, maxf(o.radius_m * px_per_m, r), 0.0, TAU, int(_cfg["ring_segments"]), ring, float(_cfg["ring_px"]), true)
 	match o.kind:
 		&"hq":
 			c.draw_rect(Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), col)
 		&"depot":
 			c.draw_circle(at, r, col)
 		&"supply":
-			c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r * 1.2), at + Vector2(r * 1.2, 0),
-				at + Vector2(0, r * 1.2), at + Vector2(-r * 1.2, 0)]), col)
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r * _DIAMOND), at + Vector2(r * _DIAMOND, 0),
+				at + Vector2(0, r * _DIAMOND), at + Vector2(-r * _DIAMOND, 0)]), col)
 		&"repair":
-			c.draw_rect(Rect2(at + Vector2(-r, -r * 0.35), Vector2(r * 2.0, r * 0.7)), col)
-			c.draw_rect(Rect2(at + Vector2(-r * 0.35, -r), Vector2(r * 0.7, r * 2.0)), col)
+			c.draw_rect(Rect2(at + Vector2(-r, -r * _CROSS_ARM), Vector2(r * 2.0, r * _CROSS_ARM * 2.0)), col)
+			c.draw_rect(Rect2(at + Vector2(-r * _CROSS_ARM, -r), Vector2(r * _CROSS_ARM * 2.0, r * 2.0)), col)
 		&"observation":
-			c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r * 1.2), at + Vector2(r, r * 0.8),
-				at + Vector2(-r, r * 0.8)]), col)
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r * _TRI_TOP), at + Vector2(r, r * _TRI_BASE),
+				at + Vector2(-r, r * _TRI_BASE)]), col)
 		&"bunker":
-			c.draw_rect(Rect2(at - Vector2(1.5, 1.5), Vector2(3, 3)), col)
+			var b := float(_cfg["bunker_px"])
+			c.draw_rect(Rect2(at - Vector2(b, b) * 0.5, Vector2(b, b)), col)
 		_:   # spawn: a small hollow circle
-			c.draw_arc(at, r * 0.5, 0.0, TAU, 12, col, 1.0, true)
+			c.draw_arc(at, r * _SPAWN_R, 0.0, TAU, int(_cfg["spawn_segments"]), col, float(_cfg["ring_px"]), true)
 
 
 func _draw_dynamic() -> void:

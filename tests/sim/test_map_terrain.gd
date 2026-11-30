@@ -264,6 +264,49 @@ func test_the_strongest_source_wins_and_a_zero_rate_yard_heals_nothing() -> void
 	assert_eq(other.state.tanks[0].hp, 300, "only repair objectives heal")
 
 
+## Tank 0 (damaged to 300 hp) stands in a yard of `yard_frac`; it also has a running Repair Aura of its own when
+## [param aura] (rate from the abilities data) and Field Repairs of [param regen] (out of combat; 0 = none).
+## Returns the `tank_healed` sources seen over 2 s.
+func _sources(yard_frac: float, aura: bool, regen: float) -> Array:
+	var m := _scene(_opts([], [_yard(Vector2(0, 50), 10, yard_frac)]), Vector2(0, 50), Vector2(80, 80))
+	var t := m.state.tanks[0]
+	t.hp = 300
+	t.def.regen_frac_s = regen
+	t.last_combat_tick = -100000
+	if aura:
+		t.statuses.append(StatusState.make("repair_aura", 0, -1, 0, "repair_aura"))
+	var out: Array = []
+	for e in _run(m, 60):
+		if e.type == &"tank_healed" and e.data["tank"] == 0 and not out.has(e.data["source"]):
+			out.append(e.data["source"])
+	return out
+
+
+func test_a_stronger_aura_or_field_repairs_beats_the_yard() -> void:
+	var aura_rate := float(SimTestUtil.new_match().state.ability_rules.params("repair_aura")["heal_frac_s"])
+	assert_eq(aura_rate, 0.01, "fixture aura 1 %/s")
+	assert_eq(_sources(0.005, true, 0.0), ["repair_aura"], "aura 0.01 > yard 0.005")
+	assert_eq(_sources(0.01, false, 0.02), ["field_repairs"], "regen 0.02 > yard 0.01")
+	assert_eq(_sources(0.015, true, 0.02), ["field_repairs"], "regen 0.02 > aura 0.01 and yard 0.015")
+
+
+func test_a_stronger_yard_beats_aura_and_field_repairs() -> void:
+	assert_eq(_sources(0.03, true, 0.02), ["repair_yard"])
+	assert_eq(_sources(0.03, false, 0.0), ["repair_yard"], "alone, too")
+	var m := _scene(_opts([], [_yard(Vector2(0, 50), 10, 0.03)]), Vector2(0, 50), Vector2(80, 80))
+	m.state.tanks[0].hp = 300
+	m.state.tanks[0].def.regen_frac_s = 0.02
+	m.state.tanks[0].last_combat_tick = -100000
+	_run(m, 60)
+	assert_between(m.state.tanks[0].hp - 300, 35, 37, "0.03 x 600 hp = 18 hp/s over 2 s: the strongest, not the sum")
+
+
+func test_equal_rates_keep_the_earlier_source_not_the_yard() -> void:
+	assert_eq(_sources(0.01, true, 0.0), ["repair_aura"], "aura 0.01 = yard 0.01: the aura, the yard compares with a strict >")
+	assert_eq(_sources(0.02, false, 0.02), ["field_repairs"], "regen 0.02 = yard 0.02: Field Repairs")
+	assert_eq(_sources(0.02, true, 0.02), ["field_repairs"], "regen 0.02 > aura 0.01, = yard 0.02")
+
+
 func test_a_dead_tank_in_the_yard_is_not_healed() -> void:
 	var m := _scene(_opts([], [_yard(Vector2(0, 50), 10, 0.02)]), Vector2(0, 50), Vector2(80, 80))
 	m.state.tanks[0].hp = 0

@@ -86,7 +86,7 @@ static func hash01(text: String) -> float:
 ## [param aspect_slack] in log ratio) the one facing [param face_toward] wins, so a square bunker turns to the enemy and a
 ## long sandbag wall keeps its long side along the footprint's long side.
 static func structure_fit(corners: PackedVector2Array, model_footprint: Vector2, face_toward: Vector2,
-		aspect_slack: float = 0.25) -> Dictionary:
+		aspect_slack: float) -> Dictionary:
 	var centre := Vector2.ZERO
 	for p in corners:
 		centre += p

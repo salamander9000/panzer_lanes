@@ -240,6 +240,14 @@ m.state_hash() -> int
   by shadows behind `high` obstacles and wrecks) for the fog of war; tested against `Vision.team_sees_point`. No rule
   reads it; only the view draws it ([controls_camera screen feedback](controls_camera.md#screen-feedback-2026-11-30-davids-sandbox-feedback-approvals-a10---a11)).
 
+### Map terrain and objectives (3.1 greybox, ADR 0031)
+
+- `MapDef.obstacles` also holds cliffs (`terrain == &"cliff"`, `high`), so sight, shells, hull-down and bot cover treat
+  them like houses. `MapDef.water` is a separate list that only `Collision` (after obstacles, before wrecks) and `BotNav`
+  read. `ground`, `lanes`, `objectives` and `ObstacleDef.look` are data for the view and the later match loop.
+- `Abilities._heal` takes a third source, a `repair` objective's `heal_frac_s` (source `repair_yard`; strongest wins).
+- Details and the maps: [progression as built](progression.md#maps-31--31b-greybox-2026-11-30).
+
 ### Ballistics, loadouts, one armour set (2.2)
 
 Details and numbers: [tank_combat as built 2.2](tank_combat.md#ballistics-heat-one-armour-set-and-the-face-multiplier-22-ballistics),

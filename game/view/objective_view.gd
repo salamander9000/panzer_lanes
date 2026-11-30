@@ -20,7 +20,7 @@ func build(map: MapDef, map_cfg: Dictionary) -> void:
 		var segs := int(cfg["segments"])
 		overlay.add_flat_ring(o.pos, 0.0, o.radius_m, y, fill, segs)
 		overlay.add_flat_ring(o.pos, maxf(o.radius_m - float(cfg["ring_width_m"]), 0.0), o.radius_m, y + 0.01, ring, segs)
-		_add_label(o, kind, cfg["label"], Color(col.r, col.g, col.b, 1.0).lerp(Color.WHITE, float(cfg["label"]["white_mix"])))
+		_add_label(o, kind, cfg["label"], Color(col.r, col.g, col.b, 1.0).lerp(Color.WHITE, float(cfg["label"]["white_mix"])), float(cfg["label_north_frac"]))
 	var mesh := overlay.build()
 	if mesh != null:
 		var mi := MeshInstance3D.new()
@@ -33,7 +33,7 @@ func build(map: MapDef, map_cfg: Dictionary) -> void:
 		add_child(mi)
 
 
-func _add_label(o: ObjectiveDef, kind: Dictionary, label_cfg: Dictionary, color: Color) -> void:
+func _add_label(o: ObjectiveDef, kind: Dictionary, label_cfg: Dictionary, color: Color, north_frac: float) -> void:
 	var l := Label3D.new()
 	l.name = "Label_" + o.id
 	l.text = String(kind["prefix"]) + o.label
@@ -47,5 +47,5 @@ func _add_label(o: ObjectiveDef, kind: Dictionary, label_cfg: Dictionary, color:
 	l.outline_size = int(label_cfg["outline_px"])
 	l.outline_modulate = ViewUtil.color(label_cfg["outline_color"])
 	l.render_priority = 2
-	l.position = ViewUtil.v3(o.pos, float(kind["label_height_m"]))
+	l.position = ViewUtil.v3(o.pos + Vector2(0.0, -o.radius_m * north_frac), float(kind["label_height_m"]))   # north (-z) edge: clear of a tank in the ring
 	add_child(l)

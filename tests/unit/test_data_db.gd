@@ -1921,6 +1921,9 @@ func test_minimap_and_controls_keys_are_checked() -> void:
 	m["corner"] = "middle"
 	_assert_error(_load_with_view("minimap", m), ["view/minimap.json", "corner", "top_left"])
 	m = _real_view("minimap")
+	m.erase("bunker_px")
+	_assert_error(_load_with_view("minimap", m), ["view/minimap.json", "bunker_px", "missing required key"])
+	m = _real_view("minimap")
 	m.erase("max_px")
 	_assert_error(_load_with_view("minimap", m), ["view/minimap.json", "max_px", "missing required key"])
 	m = _real_view("minimap")
@@ -1941,6 +1944,17 @@ func test_world_map_look_is_checked() -> void:
 	w = _real_view("world")
 	w["map"]["structures"]["pillbox"]["model"] = "res://assets/models/structures/nope.glb"
 	_assert_error(_load_with_view("world", w), ["map.structures.pillbox.model", "not found"])
+	w = _real_view("world")
+	w["map"]["structures"]["bunker"]["footprint_m"] = [6.4, 0]
+	_assert_error(_load_with_view("world", w), ["map.structures.bunker.footprint_m", "above 0"])
+	w["map"]["structures"]["bunker"]["footprint_m"] = [-1, 6.8]
+	_assert_error(_load_with_view("world", w), ["map.structures.bunker.footprint_m", "above 0"])
+	w = _real_view("world")
+	w["map"].erase("structure_aspect_slack")
+	_assert_error(_load_with_view("world", w), ["map.structure_aspect_slack", "missing required key"])
+	w = _real_view("world")
+	w["map"]["objective"].erase("label_north_frac")
+	_assert_error(_load_with_view("world", w), ["map.objective.label_north_frac", "missing required key"])
 	w = _real_view("world")
 	w["map"]["objective"]["kinds"]["hq"]["prefix"] = 3
 	_assert_error(_load_with_view("world", w), ["map.objective.kinds.hq.prefix", "string"])

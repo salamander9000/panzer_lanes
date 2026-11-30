@@ -408,6 +408,9 @@ def serialise(m):
 	out = ["{", '  "id": %s,' % json.dumps(m["id"]), '  "name": %s,' % json.dumps(m["name"], ensure_ascii=False),
 		'  "bounds": %s,' % line(m["bounds"])]
 	for key in ("lanes", "ground", "obstacles", "objectives"):
+		if not m[key]:
+			out.append('  "%s": [],' % key)
+			continue
 		out.append('  "%s": [' % key)
 		for i, o in enumerate(m[key]):
 			out.append("    " + line(o) + ("," if i < len(m[key]) - 1 else ""))

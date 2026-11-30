@@ -45,6 +45,7 @@ progression.
 | 23 | One armour set per tank (front / side / rear / roof) for hull and turret | [0023](decisions/0023-one-armour-set-per-tank.md) |
 | 24 | Upgrades can change the model (hull variants from kits, turret variants from guns) | [0024](decisions/0024-upgrades-change-the-model.md) |
 | 29 | Maps by team size: lanes_01 (5v5), front_01 (8v8-10v10, 3 lanes + supply / repair / observation objectives) | [0029](decisions/0029-maps-by-team-size.md) |
+| 31 | Map file carries terrain (water blocks tanks only, cliffs block everything), lanes and objectives; repair yards heal; maps are generated point-symmetric (`tools/maps/`) | [0031](decisions/0031-map-terrain-objectives-schema.md) |
 | 26 | Roster: chassis families per tier with configurations; Germany vs US/UK; prototypes to ~1955 at tiers 4-5 | [0026](decisions/0026-roster-families-configurations.md) |
 
 ## The player's tank

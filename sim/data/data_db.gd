@@ -318,6 +318,10 @@ const _VIEW_MINIMAP_SCHEMA: Dictionary = {
 	"enemy_color": "color",
 	"tank_px": "pos",
 	"arrow_px": "pos",
+	"bunker_px": "pos",
+	"ring_px": "pos",
+	"ring_segments": "int+",
+	"spawn_segments": "int+",
 }
 
 const _VIEW_FOG_SCHEMA: Dictionary = {
@@ -403,6 +407,7 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 			"name": {"font_size": "int+", "pixel_size": "pos", "color": "color", "at_frac": "frac", "y_m": "nonneg"},
 		},
 		"structure_height_slack": "pos",
+		"structure_aspect_slack": "nonneg",
 		"tree": {
 			"trunk_color": "color",
 			"canopy_colors": "arr",
@@ -421,6 +426,7 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 			"y_m": "nonneg",
 			"segments": "int+",
 			"roof_team_mix": "frac",
+			"label_north_frac": "nonneg",
 			"label": {"pixel_size": "pos", "outline_px": "nonneg", "outline_color": "color", "white_mix": "frac"},
 		},
 	},
@@ -1626,6 +1632,9 @@ func _check_world_map(d: Dictionary, rel: String) -> void:
 			_check_obj(entry, table[2], rel, entry_path)
 			if path == "objective.kinds" and typeof(entry.get("prefix")) != TYPE_STRING:
 				_err(rel, entry_path + ".prefix", "expected a string (may be empty)")
+			var fp: Variant = entry.get("footprint_m")
+			if path == "structures" and _is_vec2(fp) and (float(fp[0]) <= 0.0 or float(fp[1]) <= 0.0):
+				_err(rel, entry_path + ".footprint_m", "both sides must be above 0, got %s" % _describe(fp))
 			if path == "structures" and entry.get("model") is String and not ResourceLoader.exists(String(entry["model"])):
 				_err(rel, entry_path + ".model", "model file '%s' not found" % entry["model"])
 	var tree: Variant = (m as Dictionary).get("tree")

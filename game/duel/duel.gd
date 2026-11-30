@@ -38,6 +38,7 @@ extends Node3D
 
 enum Phase { START, PLAYING, PAUSED }
 
+
 var _db: DataDB = DataDB.new()
 var _cfg: Dictionary = {}
 var _sim_rules: SimRules = null   # built once in _ready from the data (map defaults); the match builds its own
@@ -128,6 +129,8 @@ func _ready() -> void:
 	_hud.setup(_db, _cfg["hud"], _cfg["world"]["tank"], _cfg["controls"]["abilities"]["keys"])
 	_hud.crew_card_clicked.connect(func(i: int) -> void: _player.queue_pick(i))
 	_ui.add_child(_hud)
+	_minimap.visible = false
+	_ui.add_child(_minimap)   # before the start panel and the pause menu: they draw over it
 	settings = SandboxSettings.defaults(_db)   # duel.json tanks and loadouts, sandbox.json switches and crew level
 	_player.scheme_b_tune = _cfg["controls"]["scheme_b"]
 	var duel_cfg: Dictionary = _cfg["duel"]
@@ -163,8 +166,6 @@ func _ready() -> void:
 	_pause_menu.back_requested.connect(_back_to_start)
 	_pause_menu.quit_requested.connect(func() -> void: get_tree().quit())
 	_ui.add_child(_pause_menu)
-	_minimap.visible = false
-	_ui.add_child(_minimap)
 	if autostart:
 		_start_match()
 	else:
@@ -352,7 +353,8 @@ func _start_match() -> void:
 		return
 	settings.apply_to_match(_match)   # the pen spread switch
 	_apply_placement()
-	print("duel: match seed %d (%s vs %s, start %s)" % [seed_value, settings.player.tank_id, settings.bot.tank_id, _match.state.start_name])
+	print("duel: match seed %d (%s vs %s, start %s)" % [seed_value, settings.player.tank_id,
+		"none" if _match.state.tanks.size() < 2 else settings.bot.tank_id, _match.state.start_name])
 	_player_id = 0
 	_start_panel.visible = false
 	_pause_menu.visible = false

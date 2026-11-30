@@ -180,6 +180,10 @@ can be attacked once one of its side's depots is lost; no forward respawn at fir
 - **Lanes**: one main lane (road, hedges, houses, low walls) and one flank route (open fields), joining at each HQ.
 - **Points**: depots and HQs; lane paths as polylines; spawn and shop radius at the HQ.
 - **Cover**: spaced for 40-70 m fights; heights per obstacle (ADR 0020); mirrored for fairness; greybox first.
+- **Terrain** ([ADR 0031](../decisions/0031-map-terrain-objectives-schema.md)): water blocks tanks only (fords and
+  bridges are gaps), cliffs block movement, sight and shells; canyons and ridges give hidden flanks under the fog.
+- **Objectives in the map file**: HQ, depot, supply, repair, observation, bunker and spawn sites with a team (or
+  neutral), a radius and a label; lanes as named polylines. Built greybox state: [As built](#maps-31--31b-greybox-2026-11-30).
 
 ## View (game/)
 
@@ -351,3 +355,29 @@ var def := TankDef.compose(db, "pz4g", {"configuration": "long_75", "gun": "kwk4
   not in the roster.
 - Not done here: the ability ids are not looked up (`data/abilities.json` is the abilities-crew task); the art check script
   `assets/source/tanks/check_variants.gd` still reads `upgrades.guns` ([BUGS](../BUGS.md) B063).
+
+### Maps (3.1 / 3.1b greybox, 2026-11-30)
+
+Built for a look and a drive; the match loop (waves, capture, gold, HQ damage) is still to come.
+
+- **Schema**: obstacle `terrain` (`water` / `cliff`), view-only `look` and `ground`, `lanes`, `objectives`
+  ([data/README](../../data/README.md#mapsidjson), [ADR 0031](../decisions/0031-map-terrain-objectives-schema.md)).
+  `MapDef` gains `water`, `ground`, `lanes` (`LaneDef`), `objectives` (`ObjectiveDef`, team -1 = neutral),
+  `objectives_of_kind()`. Water is a separate list (collision and bot steering only); cliffs are `high` obstacles.
+- **Maps** (generated, point-symmetric: `tools/maps/gen_maps.py`; plans by `tools/maps/render_map.py`):
+  - `front_01` 900 x 600 m: north road, centre bridge, south hedgerow lanes; river with a bridge and two fords;
+    6 depots with pillboxes, 2 HQs with 2 AT bunkers each, supply / repair / observation pairs; villages, woods
+    (72 trees), hedges, hull-down walls; a canyon and a ridge per half plus rock outcrops at the fords.
+    Starts `hq`, `free_roam`, `bridge_duel`.
+  - `lanes_01` 600 x 300 m from the draft: village road + S-field, 2 depots, HQ bunkers, a ridge per half for a hidden
+    flank. Starts `hq`, `free_roam`, `mid_duel`.
+  - Medium (11.5 m/s) scripted drives HQ to HQ: front_01 outer lanes 91 s, centre 66 s; lanes_01 road 43 s, S-field 63 s
+    (`tests/sim/test_maps.gd`).
+- **Effects**: the repair yard heals any living tank inside its ring at `heal_frac_s` (front_01: 2 %/s; a third heal
+  source next to Repair Aura and Field Repairs). Depots, HQs, supply and observation are **drawn only** (no capture,
+  ownership, gold, spotting or HQ gate yet). No `rough` terrain.
+- **View**: start panel map choice and opponent `none` (one-seat match); ground decals, road strips with lane names,
+  water, rock cliffs, trees (MultiMesh), the structure glbs at bunker / pillbox / sandbag / tank-trap sites, objective
+  rings and labels in team colour, minimap (M) with enemies only when seen, camera focus kept inside the map
+  (`data/view/world.json` `map`, `minimap.json`, `duel.json` `maps`). `--map=`, `--fps-log`.
+

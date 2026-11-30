@@ -148,7 +148,8 @@ func _place_structure(ob: ObstacleDef, solid: MeshBatch) -> void:
 		return
 	var fp: Array = s["footprint_m"]
 	var centre := (_map.bounds_min + _map.bounds_max) * 0.5
-	var fit := MapMath.structure_fit(ob.poly.points, Vector2(float(fp[0]), float(fp[1])), centre)
+	var fit := MapMath.structure_fit(ob.poly.points, Vector2(float(fp[0]), float(fp[1])), centre,
+			float(_cfg["structure_aspect_slack"]))
 	var k := float(fit["scale"])
 	var model_h := float(s["height_m"])
 	if model_h > 0.0 and ob.height_m > 0.0:   # a model never grows taller than the sim's height of the obstacle

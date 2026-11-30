@@ -62,6 +62,8 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 		if start_names[i] == default_start:
 			_start.select(i)
 	Opponent.fill(_opponent, default_opponent)
+	_opponent.item_selected.connect(func(_i: int) -> void: _sandbox.set_opponent_enabled(not Opponent.is_none(_selected_opponent())))
+	_sandbox.set_opponent_enabled(not Opponent.is_none(default_opponent))
 	var pairs: Array = [["Start", _start], ["Opponent", _opponent]]
 	if not _maps.is_empty():
 		for i in _maps.size():
@@ -91,9 +93,13 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 	go.custom_minimum_size = Vector2(0, 40)
 	go.pressed.connect(func() -> void:
 		start_requested.emit(settings.player.tank_id, settings.bot.tank_id, _start.get_item_text(_start.selected),
-			String(_opponent.get_item_metadata(_opponent.selected))))
+			_selected_opponent()))
 	box.add_child(go)
 	go.grab_focus.call_deferred()
+
+
+func _selected_opponent() -> String:
+	return String(_opponent.get_item_metadata(_opponent.selected))
 
 
 ## The id of the chosen map ("" without a Map option).

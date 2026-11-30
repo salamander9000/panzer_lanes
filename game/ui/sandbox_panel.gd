@@ -44,6 +44,13 @@ func setup(db: DataDB, settings: SandboxSettings, width: float, font_size: int, 
 	refresh()
 
 
+## Greys out the opponent's tank column and bot switch (opponent `none`: there is no second tank to set up) or enables them again.
+func set_opponent_enabled(on: bool) -> void:
+	_bot.modulate = Color(1.0, 1.0, 1.0, 1.0 if on else 0.4)
+	_bot.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+	_bot_abilities.disabled = not on
+
+
 ## Shows the current settings in every control (after the settings were changed from outside).
 func refresh() -> void:
 	_player.refresh()

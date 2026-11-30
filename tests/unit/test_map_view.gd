@@ -72,7 +72,7 @@ func _box_corners(centre: Vector2, w: float, d: float, heading_deg: float) -> Pa
 
 func test_structure_fit_square_footprint_faces_the_target() -> void:
 	var c := Vector2(-358, -16)
-	var fit := MapMath.structure_fit(_box_corners(c, 6.0, 6.0, 0.0), Vector2(6.4, 6.8), Vector2.ZERO)
+	var fit := MapMath.structure_fit(_box_corners(c, 6.0, 6.0, 0.0), Vector2(6.4, 6.8), Vector2.ZERO, 0.25)
 	var f := SimMath.dir(float(fit["heading"]))
 	assert_gt(f.dot((Vector2.ZERO - c).normalized()), 0.9, "a bunker on the west side turns east, toward the map centre")
 	assert_almost_eq(float(fit["scale"]), sqrt(6.0 / 6.4 * 6.0 / 6.8), 1e-4)
@@ -82,7 +82,7 @@ func test_structure_fit_long_footprint_keeps_the_long_side_along() -> void:
 	# a 6 x 1.2 wall (long side across the heading-0 box) for a model 4.24 wide and 0.84 deep
 	for h in [0.0, 37.0, 90.0, 200.0]:
 		var corners := _box_corners(Vector2(-200, 30), 6.0, 1.2, h)
-		var fit := MapMath.structure_fit(corners, Vector2(4.24, 0.84), Vector2.ZERO)
+		var fit := MapMath.structure_fit(corners, Vector2(4.24, 0.84), Vector2.ZERO, 0.25)
 		var fwd := SimMath.dir(float(fit["heading"]))
 		var model_x := SimMath.right(float(fit["heading"]))   # the model's width axis, in the plane
 		var long_axis := (corners[1] - corners[0]) if (corners[1] - corners[0]).length() > (corners[2] - corners[1]).length() else (corners[2] - corners[1])
@@ -240,6 +240,10 @@ func test_map_view_draws_front_01_in_few_meshes() -> void:
 		if ch is Label3D:
 			labels += 1
 	assert_eq(labels, map.lanes.size() * 2, "each lane's name twice, lying on the road")
+	for o in map.objectives:   # labels sit on the north edge of the ring, clear of a tank standing in it
+		var lab := mv.get_node("Objectives/Label_" + o.id) as Label3D
+		assert_almost_eq(lab.position.z, o.pos.y - o.radius_m * float(_db.view("world")["map"]["objective"]["label_north_frac"]), 1e-4, o.id)
+		assert_almost_eq(lab.position.x, o.pos.x, 1e-4)
 	var structures := 0
 	for ob in map.obstacles:
 		if (_db.view("world")["map"]["structures"] as Dictionary).has(ob.look):
@@ -300,3 +304,30 @@ func test_duel_map_choice_and_one_seat_match() -> void:
 	duel._on_start_requested("pz4h", "m4_75", "hq", "still")
 	assert_eq(duel._match.state.tanks.size(), 2)
 	duel._back_to_start()
+
+
+func test_start_panel_greys_out_the_opponent_column_for_none() -> void:
+	var duel: Node = autofree(load("res://game/duel/duel.tscn").instantiate())
+	add_child(duel)
+	await get_tree().process_frame
+	var panel: StartPanel = duel._start_panel
+	var bot: LoadoutPanel = panel._sandbox._bot
+	assert_eq(bot.process_mode, Node.PROCESS_MODE_INHERIT, "a bot opponent: the column is live")
+	panel._opponent.select(Opponent.index_of("none"))
+	panel._opponent.item_selected.emit(Opponent.index_of("none"))
+	assert_eq(bot.process_mode, Node.PROCESS_MODE_DISABLED)
+	assert_lt(bot.modulate.a, 1.0)
+	assert_true(panel._sandbox._bot_abilities.disabled)
+	panel._opponent.select(Opponent.index_of("easy"))
+	panel._opponent.item_selected.emit(Opponent.index_of("easy"))
+	assert_eq(bot.process_mode, Node.PROCESS_MODE_INHERIT)
+	assert_eq(bot.modulate.a, 1.0)
+	assert_false(panel._sandbox._bot_abilities.disabled)
+
+
+func test_minimap_is_below_the_pause_menu() -> void:
+	var duel: Node = autofree(load("res://game/duel/duel.tscn").instantiate())
+	add_child(duel)
+	await get_tree().process_frame
+	assert_lt(duel._minimap.get_index(), duel._pause_menu.get_index(), "the pause menu draws over the minimap")
+	assert_lt(duel._minimap.get_index(), duel._start_panel.get_index())
