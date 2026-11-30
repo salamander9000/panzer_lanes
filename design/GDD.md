@@ -106,7 +106,7 @@ Artillery barrage, airstrike run, AT-plane overwatch. Allies have more and bette
 
 - Small team map: a main lane and a flank route per side (later 2-3 lanes), a capturable **depot** per lane side
   (heals, team income, later shop and respawn point), an **HQ** with defences at each end.
-- **AI waves** of vehicles (armoured cars, half-tracks, towed AT guns that deploy, later light tanks) spawn on a
+- **AI waves** of vehicles (armoured cars, MG and AT gun half-tracks, supply trucks, later light tanks) spawn on a
   timer and grow over time.
 - Win by destroying the enemy HQ. Prototype ~15-20 min; target ~40 min.
 
