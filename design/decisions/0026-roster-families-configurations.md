@@ -68,3 +68,14 @@ call-ins and numbers will change.
 ## Amendment (2026-11-30, David)
 Wave units ("creeps") may be half-tracks, armoured cars and trucks; the no-halftrack rule is for player vehicles only.
 The AT wave unit is a gun half-track (251/22, T48 GMC), not a towed gun.
+
+## Amendment (2026-11-30, David): tiers 0-2 content round
+- **Order:** all tier 0-2 tanks go into the game before the balance pass ("we need first all tanks in game, then we
+  can start balancing"); the match loop (Phase 3) is built in parallel.
+- **Greybox first:** each tank is playable in the sandbox as a greybox with real hit boxes as soon as its data
+  exists; its model replaces the greybox later, tier by tier.
+- **Autocannons and MGs** (Pz II / Luchs 20 mm, Stuart twin .50) fire from a **magazine**: hold to fire a clip of
+  fast, low-damage shots, then a long magazine reload.
+- **Left out of this round:** the support configurations (Pz III / Pz IV engineer, Matilda Scorpion, M32) until
+  support builds exist (ROADMAP 3.5); the T40/M9 candidate; the Sherman extras (Jumbo, Firefly, M36).
+- **Open tops** (M10) get no special rule, only a low roof armour value.

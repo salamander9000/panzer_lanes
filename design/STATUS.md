@@ -1,6 +1,6 @@
 # Status
 
-Where the project stands (updated 2026-11-30, architect handover). New architect session: read this, then
+Where the project stands (updated 2026-11-30). New architect session: read this, then
 [ROADMAP.md](ROADMAP.md), [AGENTS.md](../AGENTS.md), [GDD](GDD.md) and the [ADR index](decisions/README.md).
 The history of each task is in git (`git log`) and in the specs' "As built" sections.
 
@@ -33,9 +33,18 @@ The history of each task is in git (`git log`) and in the specs' "As built" sect
 
 ## Current phase
 
-**Phase 2: tier 2 tank sandbox.** Items 2.1-2.6 are built (2.6 is behaviour only); 2.7 "David plays" is under way. He
-plays and sends feedback, and the architect turns it into ADR amendments and tasks. Phase 3 (match loop) is specced;
-the maps are built as greybox for a look. ([ROADMAP](ROADMAP.md).)
+**Phase 2 done for now, Phase 3 + tier 0-2 content under way** (David 2026-11-30: "feels much better now"; the
+pending approvals A2-A16 are approved for now). No balancing until all tier 0-2 tanks are in and the first match
+runs ([ADR 0026 amendment](decisions/0026-roster-families-configurations.md#amendment-2026-11-30-david-tiers-0-2-content-round)).
+
+Running (one orchestrator each, own worktree):
+- **match-core** (`pl-match-core`, ROADMAP 3.1 / 3.2 / 3.3 part): waves, wave brain, depots, bunkers, HQ, win / lose,
+  respawn on lanes_01. Next: match-economy (gold, shop, caps, items), then match-bots, then David plays a match.
+- **content-data-t0-2** (`pl-content-data-t0-2`, 3.6): data for 12 tanks (T0 Pz II, Stuart; T1 Pz III, StuG III,
+  Crusader, Matilda II; T2 Luchs, Chaffee, Churchill, Jagdpanzer IV, Brummbär, M10), magazine guns, Smoke Shell E,
+  all pickable as greyboxes in the sandbox.
+- **models-t0** (`pl-models-t0`, 3.6 art): Pz II and Stuart models. Next: T1, then T2 models.
+- **model-realism** (`pl-model-realism`, 5.1): pz4g and m4_75 a bit more realistic (shapes, textures), fresh critics.
 
 ## What exists (on main)
 
@@ -51,31 +60,17 @@ the maps are built as greybox for a look. ([ROADMAP](ROADMAP.md).)
 
 ## Open: waiting on David
 
-- **A16:** the damage curve + no hull-down. Duels got slow (median ~88 s, bots in cover 40-55 %) and Pz IV long 75 vs
-  M4 75 is now 3 / 16 (B100): a balance pass is likely next once he has played.
-- **A15:** the sandbox bots; is "pop out, shoot, duck" fun (B098)?
-- **A14:** the spread preview colours (Line + % / Band, warm-white obstruction ring).
-- **A10:** the sandbox: his feedback round 1 is done (ADR 0032, the spread preview, the screen feedback tasks). The
-  camera still feels strange to him; he is getting used to it, so don't change it unasked.
-- **Older pending looks:**
-  - A2: the duel vs bot;
-  - A4 / A5: the Pz IV G final look and the scene light;
-  - A7: the upgrade variants;
-  - A8: ballistics;
-  - A9: structures.
-- **Answered or approved:** A6 (M4), A12 (maps first look; maps parked: "need a lot more work later"), A13 (wave
-  units: "good enough for now").
+- Nothing pending; A2-A16 approved for now (2026-11-30). New rows come with the tasks above.
 - **Open questions:** [QUESTIONS](QUESTIONS.md) Q1 asymmetry, Q3 fog / spotting (fog now exists as a view of the sight
   rule).
 
 ## Likely next tasks (architect's view)
 
-1. **Balance pass** for the tier 2 sandbox (balancer + data), after David's A16 play: TTK back into 15-40 s, bots
-   less hide-y, Pz IV vs M4 configurations, the elite vs stock targets ([progression](specs/progression.md#upgrades-inside-a-tank)).
-   Includes the 2.6 balance part (B058 leftovers, B100).
-2. **Phase 3 match loop**: waves with the wave models and a wave brain, gold / XP, shop with caps, depots and HQ,
-   the match bot on lanes_01 first ([progression](specs/progression.md), [ROADMAP](ROADMAP.md) 3.x).
-3. **Content tiers 0-2** (Pz II, Stuart, Pz III, StuG, Crusader, Matilda, conversions) once the match loop exists.
+1. **Match loop** in order: match-core -> match-economy -> match-bots -> David plays a match on lanes_01.
+2. **Tier 0-2 models**: T0 -> T1 -> T2 (one Blender at a time); then the support builds (3.5) with the engineer /
+   M32 / Scorpion configurations.
+3. **Balance pass** once all tier 0-2 tanks are in and a match runs: duels within each tier, elite vs next tier, match
+   pacing (incl. B058 leftovers, B100).
 
 ## Not ours / leave alone
 
