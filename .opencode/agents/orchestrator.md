@@ -135,9 +135,11 @@ ADRs and GDD sections your brief names.
 - Docs change in the same commit as the code (`design/process/DEFINITION_OF_DONE.md`): the spec "as built", GDD
   if the decided game changed, your ROADMAP item state, the STATUS area table / "In progress", APPROVALS (a
   `pending` row with evidence paths) if you produced something David must look at (and put every image or video he
-  should see into `/data/panzer_lanes/review/<YYYY-MM-DD>_<topic>/`, numbered, with a row in
+  should see into `/data/panzer_lanes/review/<topic>_<YYYY-MM-DD>/`, numbered, with a row in
   `/data/panzer_lanes/review/README.md`; copy playtester screenshots there too; never point him elsewhere), and the ADR index if you wrote
-  an ADR, and `design/BUGS.md` rows for leftovers and new findings (category, severity, how to see it). Run
+  an ADR, and `design/BUGS.md` rows for leftovers and new findings (category, severity, how to see it). Name/topic
+  first, timestamp last for new review folders, including `design/reviews/`; preserve existing paths
+  (see ASSETS for same-day run suffixes). Run
   `tools/check_doc_links.sh`.
 
 ## Result

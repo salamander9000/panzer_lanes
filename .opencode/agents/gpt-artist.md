@@ -261,13 +261,14 @@ are shared on this machine) first.
   `/data/art/work/panzer_lanes/<topic>/`; `/tmp/opencode/<topic>/` only for small, short-lived files (logs, a few
   screenshots), deleted when you finish: `/tmp` is RAM on this machine. Anything over ~100 MB, downloads, video
   frames and render sequences go to `/data/art/work/panzer_lanes/<topic>/`. Only final evidence goes into the repo.
-- **Everything David should look at goes to ONE place: `/data/panzer_lanes/review/<YYYY-MM-DD>_<topic>/`** (absolute
+- **Everything David should look at goes to ONE place: `/data/panzer_lanes/review/<topic>_<YYYY-MM-DD>/`** (absolute
   path in the main checkout, also when you work in a worktree; git-ignored, so comparison sheets with photos or
   references are fine there). Number the files (`01_...` = look at this first), keep only the final round, and add
   or update the row in `/data/panzer_lanes/review/README.md` (newest first). Never point David at `/data/art/work`.
 - Results follow `design/process/ASSETS.md`: one tank or asset -> `design/models/<id>/` with README header
   fields and standard render names (for David's approval); feature/look evidence ->
-  `design/reviews/<YYYY-MM-DD>_<topic>/`; concepts -> `design/concepts/<topic>/`. JPG q90 for renders and scenery,
+  `design/reviews/<topic>_<YYYY-MM-DD>/`; name/topic first, timestamp last for all new review folders (existing
+  paths stay unchanged; see ASSETS for same-day run suffixes). Concepts -> `design/concepts/<topic>/`. JPG q90 for renders and scenery,
   PNG for UI/precise comparisons, max 1920 px wide; videos H.264 mp4, short.
 - Edit only `assets/`, `design/models/`, `design/reviews/`, `design/concepts/`, `CREDITS.md` and
   `/data/art/work`, `/data/art/cache`, `/tmp/opencode`. Never put anything from `/data/art/archive/` into the repo.
