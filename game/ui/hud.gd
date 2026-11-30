@@ -33,6 +33,7 @@ var spread_mode: String = "ellipse"
 ## sets it for screenshots (`--aim-at`).
 var cursor_override: Vector2 = Vector2.INF
 
+var _cull: PreviewCull = null     # the obstacles near the shot preview's rays (a big map has hundreds)
 var _spread: Dictionary = {}       # the last SpreadPreview.sample of the frame ({} without a sampled mode)
 var _spread_full: bool = false     # ... and whether it had the fan
 var _spread_at_ms: int = 0         # ... and when (wall clock; view only)
@@ -94,6 +95,7 @@ func bind(match: Match, own_id: int, cam: CameraRig, ctrl: PlayerController, vie
 		sight: SightView) -> void:
 	_match = match
 	_sight = sight
+	_cull = PreviewCull.new(match.state.map)
 	_reset_spread_cache()
 	_shell_dirs.clear()
 	_hit_dirs.clear()
@@ -310,8 +312,15 @@ func aim_preview() -> Dictionary:
 	var own := _match.state.tanks[_own_id]
 	if not own.alive:
 		return {}
+	return ShotPreview.preview(_preview_view(own, 0.0), own, _ctrl.aim_point, _match.rules)
+
+
+## The team's [ShotPreview.view_state] with only the obstacles near rays of [param own] up to [param cone_rad] off its turret (the
+## result of a preview on it equals the full map's, [PreviewCull]).
+func _preview_view(own: TankState, cone_rad: float) -> MatchState:
 	var view := ShotPreview.view_state(_match.state, own.team, _sight.seen)
-	return ShotPreview.preview(view, own, _ctrl.aim_point, _match.rules)
+	return _cull.view_for(view, own.muzzle(), own.turret_yaw, cone_rad, own.def.gun.max_range_m, _ctrl.aim_point,
+			_match.rules.aim_snap_m + 1.0)
 
 
 ## Screen points of the world points [param pts] (index range [param from] .. [param to] inclusive), shifted by
@@ -406,8 +415,7 @@ func _spread_sample(own: TankState, pv: Dictionary, sf: Dictionary) -> Dictionar
 	_spread_key = key
 	_spread_full = full
 	_spread_at_ms = Time.get_ticks_msec()
-	var view := ShotPreview.view_state(_match.state, own.team, _sight.seen)
-	return SpreadPreview.sample(view, own, pv, _match.rules, _cfg["spread_preview"], full)
+	return SpreadPreview.sample(_preview_view(own, Gun.cone_rad(own)), own, pv, _match.rules, _cfg["spread_preview"], full)
 
 
 ## Colour of the aim line for a [SpreadPreview] status: `clear` / `partial` / `blocked`.
