@@ -18,6 +18,33 @@ extends RefCounted
 ## reload left at most `reload_left_s`, and the bot stands within `front_arc_deg` either side of the enemy's hull heading),
 ## `shot_ready` (an enemy in fire range, reload left at most `reload_left_s`), `moving_shot` (as `shot_ready`, and the hull
 ## moves), `watching` (stationary, no enemy visible), `never`. "Enemy" = the nearest visible one.
+##
+## **2.6 conditions** (they read the [BotAbilities.Picture] the bot passes to [method update]): `withdrawing` (retreating, or crossing
+## open ground: behaviour `cover` / `hull_down` / `push`, the hull moves, at least `min_goal_m` still to go, and hit within `recent_s`
+## or an enemy in sight seen firing within `recent_s`), `hit_recently` (hit within `recent_s`), `holding_spot` (stationary
+## in behaviour `hull_down` or `cover`), `front_shot` (now also: lined up, the shot would hit the front for a pen / partial, and the
+## enemy is neither blinded nor still immune to blinding), `hvap_needed` (a shot is ready, the gun's normal ammunition would not
+## penetrate the face it would hit but the `apcr` would), `precise_shot` (a shot is lined up and the enemy is hull-down or at least
+## `min_range_m` away), `advancing` (behaviour `push`, the hull moves, a shot is ready).
+
+## What the bot knows about its shot and its trip this tick, filled by [DuelBot] (all things its player sees on the screen).
+class Picture extends RefCounted:
+	## Metres from the hull to its movement goal.
+	var goal_dist: float = 0.0
+	## An enemy is in sight, in fire range, and the turret is on the aim point (the bot could fire when loaded).
+	var lined_up: bool = false
+	## Metres to the believed target.
+	var target_dist: float = 0.0
+	## Ticks since an enemy in sight was seen firing (the muzzle-flash proxy, [DuelBot]); a large number = not lately.
+	var ticks_since_flash: int = 1000000
+	## A low wall hides the target's hull from here.
+	var enemy_hull_down: bool = false
+	## Result and face of the shot from here (`pen` / `partial` / ...; `front` / `side` / ...), "" when unknown.
+	var shot_result: String = ""
+	var shot_face: String = ""
+	## The gun has an `apcr` table, and the result of that round on the same aim (`pen` = penetrates).
+	var has_apcr: bool = false
+	var apcr_result: String = ""
 
 var _rules: Dictionary = {}
 var _state: MatchState = null
@@ -28,6 +55,7 @@ var _enemy_in_range: bool = false
 var _stationary: bool = false
 var _last_hp: int = -1
 var _last_hit_tick: int = -1000000
+var _pic: Picture = Picture.new()
 var _last_heading: float = 0.0
 var _have_heading: bool = false
 ## Signed hull turn per tick (rad), newest last.
@@ -48,10 +76,12 @@ func rules() -> Dictionary:
 ## Reads this tick's picture; call every tick before [method choose]. [param visible] = ids from
 ## [method Vision.visible_enemies_for], [param behaviour] = the bot's current behaviour (`retreat`, `cover`, ...),
 ## [param fire_range_m] = the farthest it fires at.
-func update(state: MatchState, me: TankState, visible: Array[int], behaviour: StringName, fire_range_m: float) -> void:
+func update(state: MatchState, me: TankState, visible: Array[int], behaviour: StringName, fire_range_m: float,
+		picture: Picture = null) -> void:
 	_state = state
 	_me = me
 	_behaviour = behaviour
+	_pic = picture if picture != null else Picture.new()
 	if _last_hp >= 0 and me.hp < _last_hp:
 		_last_hit_tick = state.tick
 	_last_hp = me.hp
@@ -107,6 +137,20 @@ func holds(id: String) -> bool:
 	match str(rule.get("when", "never")):
 		"retreating":
 			return _behaviour == &"retreat" or _hp_frac() < float(rule["hp_frac"])
+		"withdrawing":
+			return _behaviour == &"retreat" or _hp_frac() < float(rule["hp_frac"]) or _crossing(rule, ar)
+		"hit_recently":
+			return _hit_within(ar.ticks(float(rule["recent_s"])))
+		"holding_spot":
+			return _stationary and (_behaviour == &"hull_down" or _behaviour == &"cover")
+		"hvap_needed":
+			return _shot_soon(float(rule["reload_left_s"])) and _pic.has_apcr and _pic.shot_result != "pen" \
+					and _pic.apcr_result == "pen"
+		"precise_shot":
+			return _shot_soon(float(rule["reload_left_s"])) and _pic.lined_up \
+					and (_pic.enemy_hull_down or _pic.target_dist >= float(rule["min_range_m"]))
+		"advancing":
+			return _behaviour == &"push" and not _stationary and _shot_soon(float(rule["reload_left_s"]))
 		"taking_fire":
 			return _hit_within(ar.ticks(float(rule["recent_s"]))) or _enemy_in_range
 		"holding_still":
@@ -117,7 +161,9 @@ func holds(id: String) -> bool:
 			return _turned_deg(ar.ticks(float(rule["window_s"]))) >= float(rule["turn_deg"]) \
 					and _shot_soon(float(rule["reload_left_s"]))
 		"front_shot":
-			return _shot_soon(float(rule["reload_left_s"])) and _in_front_arc(float(rule["front_arc_deg"]))
+			return _shot_soon(float(rule["reload_left_s"])) and _in_front_arc(float(rule["front_arc_deg"])) \
+					and _pic.lined_up and _pic.shot_face == "front" and (_pic.shot_result == "pen" or _pic.shot_result == "partial") \
+					and _blindable(_enemy)
 		"shot_ready":
 			return _shot_soon(float(rule["reload_left_s"]))
 		"moving_shot":
@@ -125,6 +171,26 @@ func holds(id: String) -> bool:
 		"watching":
 			return _stationary and _enemy == null
 	return false
+
+
+## Crossing open ground to a spot: on the way (`cover`, `hull_down`, `push`) with the hull moving and at least `min_goal_m` to go,
+## and **under fire**: hit within `recent_s`, or an enemy in sight fired within `recent_s` (its muzzle flash, [member
+## BotAbilities.Picture.ticks_since_flash]). An enemy merely in range is not enough: a bot that pushes a passive player pops no smoke.
+func _crossing(rule: Dictionary, ar: AbilityRules) -> bool:
+	if _behaviour != &"cover" and _behaviour != &"hull_down" and _behaviour != &"push":
+		return false
+	if _stationary or _pic.goal_dist < float(rule["min_goal_m"]):
+		return false
+	var recent := ar.ticks(float(rule["recent_s"]))
+	return _hit_within(recent) or (_enemy != null and _pic.ticks_since_flash <= recent)
+
+
+## True when [param e] (a tank in sight) can be blinded now: not blinded already and not in the recovery immunity that follows
+## (a player sees the blinding and counts the immunity seconds after it).
+func _blindable(e: TankState) -> bool:
+	if e == null or Abilities.is_blinded(e):
+		return false
+	return _state.tick >= int(e.immune_until.get(Abilities.STATUS_BLINDED, 0))
 
 
 func _hp_frac() -> float:

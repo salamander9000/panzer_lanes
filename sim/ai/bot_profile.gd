@@ -24,7 +24,12 @@ var bloom_patience_ticks: int = 0
 var fire_tolerance: float = 0.0
 var flank_trigger_frac: float = 0.0
 var cover_hp_frac: float = 0.0
-var cover_reload_min_s: float = 0.0
+## Seeks cover (a wall within `cover_seek_m`) while the share of the gun's own reload still left is above this (99 = never).
+var cover_reload_frac: float = 0.0
+## Holds a hull-down spot while hp is at least this share of max (99 = never, easy).
+var hold_hp_frac: float = 0.0
+## Ticks without being engaged (no damage taken, no enemy shot seen) while an enemy is in sight before the bot pushes in; 0 = never.
+var passive_push_ticks: int = 0
 ## Share of `engage_range_m` this level stands off at against a hull-down enemy (ADR 0018): below 1 it closes in, 1 =
 ## ignores the hull-down state.
 var hull_down_engage_mult: float = 1.0
@@ -105,6 +110,36 @@ var align_full_rad: float = 0.0
 var align_zero_rad: float = 0.0
 var stuck_driven_throttle: float = 0.0
 var stuck_driven_frac: float = 0.0
+## Hull-down hold (2.6): longest trip (m) to a spot, band of the distance to the enemy as multiples of the fighting distance,
+## utility score, ticks it is not taken again after the bot left it for a flank / push.
+var hold_seek_m: float = 0.0
+var hold_range_lo_mult: float = 0.0
+var hold_range_hi_mult: float = 0.0
+var hold_score: float = 0.0
+## A hold spot's lines to the enemy, this far (m) to either side of the centre line too, must be clear of houses and wrecks.
+var hold_sight_margin_m: float = 0.0
+## The hold spot counts as reached this close (m), tighter than `arrive_m`: the hull is hidden only on the spot.
+var hold_arrive_m: float = 0.0
+## A hold spot must stay hidden from the enemy's pivot moved this far (m) to either side, not only from where it is believed to stand.
+var hold_hide_margin_m: float = 0.0
+var hold_cooldown_ticks: int = 0
+## Passive-player push: utility score, share of the fighting distance it closes to, longest trip to a nearer hull-down spot, how
+## much nearer to the enemy than now such a spot must be.
+var push_score: float = 0.0
+var push_range_mult: float = 0.0
+var push_seek_m: float = 0.0
+var push_gain_m: float = 0.0
+## HE ammunition: the fire gate share of the gun damage (HE does splash damage on a non-penetration, so it is lower).
+var he_min_fire_dmg_frac: float = 0.0
+## Arcing guns: muzzle speed at or below which a gun lobs, the slower-gun factor (own reload above the enemy's x this = do not
+## trade in the open), the longer hold search, the hold score of that case, how many metres a roof-hit spot counts as nearer.
+var arc_gun_speed_mps: float = 0.0
+var arc_open_reload_factor: float = 0.0
+var arc_seek_mult: float = 0.0
+var arc_hold_score: float = 0.0
+var arc_roof_pref_m: float = 0.0
+## Arc classes sorted by `max_speed_mps`: `{max_speed_mps, stand_m, range_lo_m, range_hi_m}`.
+var arc_classes: Array[Dictionary] = []
 
 
 ## Builds the profile of [param level_name] (`easy` / `normal` / `hard`) from the loaded `ai/difficulty.json`
@@ -140,7 +175,9 @@ static func from_dict(d: Dictionary, level_name: String, tick_hz: int) -> BotPro
 	p.fire_tolerance = p._num(lv, "fire_tolerance", where)
 	p.flank_trigger_frac = p._num(lv, "flank_trigger_frac", where)
 	p.cover_hp_frac = p._num(lv, "cover_hp_frac", where)
-	p.cover_reload_min_s = p._num(lv, "cover_reload_min_s", where)
+	p.cover_reload_frac = p._num(lv, "cover_reload_frac", where)
+	p.hold_hp_frac = p._num(lv, "hold_hp_frac", where)
+	p.passive_push_ticks = roundi(p._num(lv, "passive_push_s", where) * hz)
 	p.hull_down_engage_mult = p._num(lv, "hull_down_engage_mult", where)
 	p.velocity_ema = p._num(b, "velocity_ema", "brain")
 	p.extrapolate_max_s = p._num(b, "extrapolate_max_s", "brain")
@@ -208,9 +245,56 @@ static func from_dict(d: Dictionary, level_name: String, tick_hz: int) -> BotPro
 	p.align_zero_rad = deg_to_rad(p._num(b, "align_zero_deg", "brain"))
 	p.stuck_driven_throttle = p._num(b, "stuck_driven_throttle", "brain")
 	p.stuck_driven_frac = p._num(b, "stuck_driven_frac", "brain")
+	p.hold_seek_m = p._num(b, "hold_seek_m", "brain")
+	p.hold_range_lo_mult = p._num(b, "hold_range_lo_mult", "brain")
+	p.hold_range_hi_mult = p._num(b, "hold_range_hi_mult", "brain")
+	p.hold_score = p._num(b, "hold_score", "brain")
+	p.hold_sight_margin_m = p._num(b, "hold_sight_margin_m", "brain")
+	p.hold_arrive_m = p._num(b, "hold_arrive_m", "brain")
+	p.hold_hide_margin_m = p._num(b, "hold_hide_margin_m", "brain")
+	p.hold_cooldown_ticks = roundi(p._num(b, "hold_cooldown_s", "brain") * hz)
+	p.push_score = p._num(b, "push_score", "brain")
+	p.push_range_mult = p._num(b, "push_range_mult", "brain")
+	p.push_seek_m = p._num(b, "push_seek_m", "brain")
+	p.push_gain_m = p._num(b, "push_gain_m", "brain")
+	p.he_min_fire_dmg_frac = p._num(b, "he_min_fire_dmg_frac", "brain")
+	p.arc_gun_speed_mps = p._num(b, "arc_gun_speed_mps", "brain")
+	p.arc_open_reload_factor = p._num(b, "arc_open_reload_factor", "brain")
+	p.arc_seek_mult = p._num(b, "arc_seek_mult", "brain")
+	p.arc_hold_score = p._num(b, "arc_hold_score", "brain")
+	p.arc_roof_pref_m = p._num(b, "arc_roof_pref_m", "brain")
+	p._load_arc_classes(b.get("arc_classes"))
 	p.valid = p.errors.is_empty()
 	return p
 
+
+
+func _load_arc_classes(v: Variant) -> void:
+	if not (v is Dictionary) or (v as Dictionary).is_empty():
+		errors.append("ai/difficulty.json: brain.arc_classes is missing or empty")
+		return
+	var ids: Array = (v as Dictionary).keys()
+	ids.sort()
+	for id: String in ids:
+		var c: Variant = v[id]
+		if not (c is Dictionary):
+			errors.append("ai/difficulty.json: brain.arc_classes.%s is not an object" % id)
+			continue
+		var where := "brain.arc_classes." + id
+		arc_classes.append({"id": id, "max_speed_mps": _num(c, "max_speed_mps", where), "stand_m": _num(c, "stand_m", where),
+				"range_lo_m": _num(c, "range_lo_m", where), "range_hi_m": _num(c, "range_hi_m", where)})
+	arc_classes.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x["max_speed_mps"]) < float(y["max_speed_mps"]))
+
+
+## The arc class of [param gun] (the first by `max_speed_mps` whose limit the muzzle speed is under), `{}` when the gun is
+## not an arcing one (its muzzle speed is above `arc_gun_speed_mps`).
+func arc_class_of(gun: GunDef) -> Dictionary:
+	if gun.shell_speed_mps > arc_gun_speed_mps:
+		return {}
+	for c in arc_classes:
+		if gun.shell_speed_mps <= float(c["max_speed_mps"]):
+			return c
+	return arc_classes.back() if not arc_classes.is_empty() else {}
 
 
 ## `d[key]` as a float; a missing or non-numeric key adds an error naming [param scope] and returns 0.

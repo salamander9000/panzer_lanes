@@ -354,3 +354,45 @@ func test_tally_counts_ability_blind_and_crew_events() -> void:
 	var plain: Array[Dictionary] = [DuelBatch._new_acc(), DuelBatch._new_acc()]
 	DuelBatch._tally(SimEvent.new(1, &"ability_used", {"tank": 0, "slot": "Q", "ability": "sprint", "target": [0, 0]}), plain, dead, sees, 50.0)
 	assert_false(plain[0].has("ability_uses"), "no extras requested: no keys")
+
+
+# --- sandbox bots (roadmap 2.6): new metrics, --map / --start NAME ---------------------------------------------------------
+
+func test_lines_carry_the_sandbox_bot_metrics_and_the_summary_prints_them() -> void:
+	var r := DuelBatch.run_one(_db, _opts({"max_s": 30}), 0)
+	for who: String in ["a", "b"]:
+		for key in ["cover_entries", "arc_shots_over_cover", "stuck", "hull_down_share", "roof_hits", "over_obstacle_hits"]:
+			assert_true(r[who].has(key), "%s.%s" % [who, key])
+		for b in ["hull_down", "push", "engage", "cover"]:
+			assert_true((r[who]["behaviour"] as Dictionary).has(b), "behaviour share %s" % b)
+	var text := "\n".join(DuelBatch.summary([r] as Array[Dictionary]))
+	assert_true(text.contains("cover entries on reload"), text)
+	assert_true(text.contains("hull_down "), "the behaviour line lists hull_down")
+	assert_false(r.has("map"), "no --map given: the line is the old one")
+
+
+func test_map_and_start_options_parse_and_reach_the_batch() -> void:
+	var batch: GDScript = load("res://tools/batch.gd")
+	var ok: Dictionary = batch.parse(PackedStringArray(["duel", "--a", "pz4g", "--b", "m4_75", "--map", "front_01", "--start", "bridge_duel"]))
+	assert_false(ok.has("error"), str(ok))
+	var o: Dictionary = batch.duel_options(ok["opts"])
+	assert_eq(o["map"], "front_01")
+	assert_eq(o["start"], "bridge_duel")
+	var plain: Dictionary = batch.duel_options(batch.parse(PackedStringArray(["duel", "--a", "pz4g", "--b", "m4_75"]))["opts"])
+	assert_false(plain.has("map"), "not given: not set")
+	assert_eq(DuelBatch.check(_db, _opts({"map": "front_01", "start": "bridge_duel"})), PackedStringArray())
+	assert_false(DuelBatch.check(_db, _opts({"map": "front_01", "start": "headon"})).is_empty(), "headon is not a start of front_01")
+	assert_false(DuelBatch.check(_db, _opts({"map": "no_such_map"})).is_empty())
+	assert_eq(DuelBatch.check(_db, _opts({"map": "lanes_01", "start": "random"})), PackedStringArray())
+
+
+func test_bots_run_the_big_maps_from_their_duel_starts_without_getting_stuck_for_good() -> void:
+	for pair: Array in [["front_01", "bridge_duel"], ["lanes_01", "mid_duel"]]:
+		var o := _opts({"map": pair[0], "start": pair[1], "max_s": 25, "a": "pz4g", "b": "m4_75"})
+		var first := _lines(o, 2)
+		assert_eq(first, _lines(o, 2), "%s: deterministic" % pair[0])
+		var r := DuelBatch.run_one(_db, o, 0)
+		assert_eq(r["start"], pair[1])
+		assert_eq(r["map"], pair[0])
+		assert_lt(int(r["a"]["stuck"]) + int(r["b"]["stuck"]), 4, "%s: few stuck events" % pair[0])
+		assert_gt(int(r["a"]["shots"]) + int(r["b"]["shots"]), 0, "%s: they fight" % pair[0])

@@ -8,7 +8,8 @@ extends RefCounted
 ## ADR 0019; none = the stock gun, no kit or engine); `pen_mult_b` (scales the penetration of tank b's gun, the B027 cliff
 ## test); `pen_spread`, `damage_spread` (override `rules/armour.json pen_spread_frac` / `damage_spread_frac` for the
 ## batch); `seed` (run i uses `seed + i`); `start`
-## `headon|flank|random` (random: the match rng picks per run, recorded as the actual scenario); `level_a`,
+## `headon|flank|random` or any start name of the map (random: the match rng picks per run, recorded as the actual scenario); `map`
+## (a map id, default `duel_arena`: `front_01` with `bridge_duel`, `lanes_01` with `mid_duel` also work); `level_a`,
 ## `level_b` (`easy|normal|hard`); `max_s` (timeout, seconds); `swap` (true: odd runs seat tank b in seat 0 / team 0).
 ## Ability and crew options (roadmap 2.4; all absent = the old duel, same lines): `abilities` (true: the sim allows abilities and the
 ## bots use them, [member DuelBot.use_abilities]; false: they are disabled), `crew_level` (1..max, both seats; ranks =
@@ -31,12 +32,14 @@ extends RefCounted
 ## by [Vision], must be 0 for bots); ADR 0018 hull-down metrics: `shots_hd` (its shots at a hull-down target, `shot_fired.hull_down`), `hits_hd` (its hits that were such shots), `hits_hd_turret` (of those, turret hits), `low_cover_hd` (such shells stopped by the wall), `over_hd` (such shells that passed over), `hull_down_share` (share of the ticks it was alive in which a low wall hid its hull from the enemy's pivot, [method ShellAim.hull_down]); top level `first_sight_s` (first moment either tank sees the other, null if never); plus its own `hp_left`, `stuck` events with
 ## `stuck_at` (`[[x, z], ...]`, one decimal) and `behaviour` shares (of the ticks the bot was alive).
 
-const MAP_ID := "duel_arena"
+const DEFAULT_MAP_ID := "duel_arena"
+## Kept for old callers: the default map.
+const MAP_ID := DEFAULT_MAP_ID
 const RESULTS: Array[String] = ["pen", "partial", "chip", "ricochet"]
 ## Edges (m) of the fight-band report (ADR 0016): shots below the first, between, above the second.
 const BAND_NEAR_M: float = 40.0
 const BAND_FAR_M: float = 70.0
-const BEHAVIOURS: Array[StringName] = [&"engage", &"flank", &"cover", &"retreat", &"search"]
+const BEHAVIOURS: Array[StringName] = [&"engage", &"flank", &"cover", &"retreat", &"search", &"hull_down", &"push"]
 
 
 ## Problems with the options against [param db] (unknown tank, start, level); empty = fine.
@@ -44,7 +47,9 @@ static func check(db: DataDB, opts: Dictionary) -> PackedStringArray:
 	var setup := _setup(db, opts, false)
 	var errs := Match.check_setup(db, setup)
 	if errs.is_empty() and setup.start == "random":
-		setup.start = "headon"
+		var starts: Array = (db.map(setup.map_id).get("starts", {}) as Dictionary).keys()
+		starts.sort()
+		setup.start = str(starts[0]) if not starts.is_empty() else "headon"
 		errs = Match.check_setup(db, setup)
 	if not db.has_rules("sim"):
 		errs.append("no rules/sim.json loaded")
@@ -122,6 +127,8 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		"ttk_s": _r3(float(ended_tick) / float(tick_hz)) if end_reason != "timeout" else null,
 		"first_sight_s": _r3(float(first_sight_tick) / float(tick_hz)) if first_sight_tick >= 0 else null,
 	}
+	if opts.has("map"):
+		out["map"] = str(opts["map"])
 	if opts.has("pen_spread"):
 		out["pen_spread"] = float(opts["pen_spread"])
 	if opts.has("damage_spread"):
@@ -145,6 +152,8 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		a.erase("hull_down_ticks")
 		a.erase("alive_ticks")
 		a["stuck"] = bot.stuck_events()
+		a["cover_entries"] = bot.cover_entries
+		a["arc_shots_over_cover"] = bot.arc_shots_over_cover
 		var at: Array = []
 		for pos in bot.stuck_positions():
 			at.append([snappedf(pos.x, 0.1), snappedf(pos.y, 0.1)])
@@ -177,7 +186,7 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 	var names := [str(first["tank_a"]), str(first["tank_b"])]
 	var labels := ["a", "b"]
 	out.append("duel %s (a) vs %s (b): %d runs, levels %s / %s, map %s" % [
-		names[0], names[1], n, first["level_a"], first["level_b"], MAP_ID])
+		names[0], names[1], n, first["level_a"], first["level_b"], first.get("map", DEFAULT_MAP_ID)])
 	out.append("loadouts: a %s, b %s, pen mult b %s, spread: pen %s damage %s (rules value when not set)" % [
 		JSON.stringify(first.get("loadout_a", {})), JSON.stringify(first.get("loadout_b", {})),
 		str(first.get("pen_mult_b", 1.0)), str(first.get("pen_spread", "-")), str(first.get("damage_spread", "-"))])
@@ -253,6 +262,8 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		var ground := 0
 		var hd := {"shots_hd": 0, "hits_hd": 0, "hits_hd_turret": 0, "low_cover_hd": 0, "over_hd": 0}
 		var hd_share := 0.0
+		var cover_entries := 0
+		var arc_over := 0
 		var beh := {}
 		for r in runs:
 			var t: Dictionary = r[key]
@@ -280,6 +291,8 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 			for k: String in hd:
 				hd[k] = int(hd[k]) + int(t.get(k, 0))
 			hd_share += float(t.get("hull_down_share", 0.0))
+			cover_entries += int(t.get("cover_entries", 0))
+			arc_over += int(t.get("arc_shots_over_cover", 0))
 			for k: String in t["results"]:
 				res[k] = int(res.get(k, 0)) + int(t["results"][k])
 			for k: String in t.get("damage_by_result", {}):
@@ -335,6 +348,8 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 			100.0 * int(hd["low_cover_hd"]) / maxi(int(hd["shots_hd"]), 1), hd["over_hd"],
 			100.0 * int(hd["over_hd"]) / maxi(int(hd["shots_hd"]), 1)])
 		out.append("  own time hull-down (share of alive ticks, mean of runs): %.1f %%" % (100.0 * hd_share / n))
+		out.append("  cover entries on reload: %d (%.2f per run); arc shots over cover (a low wall on the flat line, the lob clear): %d" % [
+			cover_entries, float(cover_entries) / n, arc_over])
 		var bs: Array[String] = []
 		for b: StringName in BEHAVIOURS:
 			bs.append("%s %.0f %%" % [b, 100.0 * float(beh.get(String(b), 0.0)) / n])
@@ -368,7 +383,7 @@ static func _has_extras(opts: Dictionary) -> bool:
 
 static func _setup(db: DataDB, opts: Dictionary, swapped: bool) -> MatchSetup:
 	var setup := MatchSetup.new()
-	setup.map_id = MAP_ID
+	setup.map_id = str(opts.get("map", DEFAULT_MAP_ID))
 	setup.start = str(opts.get("start", "headon"))
 	var a := str(opts["a"])
 	var b := str(opts["b"])

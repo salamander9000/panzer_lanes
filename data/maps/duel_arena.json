@@ -22,7 +22,11 @@
     {"id": "hedge_n_m", "kind": "box", "height": "low", "height_m": 1.2, "center": [30, 80], "size": [55, 1.5], "heading_deg": 5},
     {"id": "wall_nw_m", "kind": "box", "height": "low", "height_m": 1.0, "center": [18, 30], "size": [1.2, 7], "heading_deg": 0},
     {"id": "wall_sw2", "kind": "box", "height": "low", "height_m": 1.0, "center": [-25, 55], "size": [9, 1.2], "heading_deg": 20},
-    {"id": "wall_sw_m", "kind": "box", "height": "low", "height_m": 1.0, "center": [60, -60], "size": [7, 1.2], "heading_deg": 0}
+    {"id": "wall_sw_m", "kind": "box", "height": "low", "height_m": 1.0, "center": [60, -60], "size": [7, 1.2], "heading_deg": 0},
+    {"id": "wall_c", "kind": "box", "height": "low", "height_m": 1.0, "center": [9, 23], "size": [8, 1.2], "heading_deg": 0},
+    {"id": "wall_f", "kind": "box", "height": "low", "height_m": 1.0, "center": [-25, 22], "size": [8, 1.2], "heading_deg": -15},
+    {"id": "wall_c_m", "kind": "box", "height": "low", "height_m": 1.0, "center": [-9, -23], "size": [8, 1.2], "heading_deg": 0},
+    {"id": "wall_f_m", "kind": "box", "height": "low", "height_m": 1.0, "center": [25, -22], "size": [8, 1.2], "heading_deg": -15}
   ],
   "starts": {
     "headon": [
@@ -35,5 +39,5 @@
     ]
   },
   "source": "estimated",
-  "note": "Greybox first guess, 250 x 250 m, point-symmetric about the origin (every obstacle has a mirror image at (-x, -z) with the same size and heading; `_m` suffix, `wall_sw2` mirrors `wall_ne`, `barn_n` mirrors `barn_s`) so neither headon seat has better cover or lines: ADR 0016 fights happen at 40-70 m, in the middle of the map, and the first mirror-less map gave the north seat hull-down cover only (batch review 2026-11-29). The `flank` start is deliberately not symmetric. Houses are high (block movement, shots and sight), hedges and walls are low (block movement and hull shots, not sight). The line between the two headon starts (the x = 0 corridor) is clear of every obstacle, also with sight (tested); the two centre houses stand 14 m apart; obstacle heights (`height_m`, ADR 0020): houses 6 m, barns 7 m, hedges 1.2 m, walls 1.0 m (estimated: a shell flying lower than that inside the footprint is stopped, a higher one clears it); walls at (-18, -30) / (18, 30) and (25, -55) / (-25, 55) are hull-down spots next to the corridor."
+  "note": "Greybox first guess, 250 x 250 m, point-symmetric about the origin (every obstacle has a mirror image at (-x, -z) with the same size and heading; `_m` suffix, `wall_sw2` mirrors `wall_ne`, `barn_n` mirrors `barn_s`) so neither headon seat has better cover or lines: ADR 0016 fights happen at 40-70 m, in the middle of the map, and the first mirror-less map gave the north seat hull-down cover only (batch review 2026-11-29). The `flank` start is deliberately not symmetric. Houses are high (block movement, shots and sight), hedges and walls are low (block movement and hull shots, not sight). The line between the two headon starts (the x = 0 corridor) is clear of every obstacle, also with sight (tested); the two centre houses stand 14 m apart; obstacle heights (`height_m`, ADR 0020): houses 6 m, barns 7 m, hedges 1.2 m, walls 1.0 m (estimated: a shell flying lower than that inside the footprint is stopped, a higher one clears it); walls at (-18, -30) / (18, 30) and (25, -55) / (-25, 55) are hull-down spots next to the corridor. B050: the bots stop to fight 40-55 m apart at about z = +-15..35 and almost never stood behind a low wall, because none lay in that band, so two mirrored pairs of 8 x 1.2 m walls were added: `wall_c` (9, 23) / `wall_c_m` (-9, -23), facing the corridor, a hull-down spot for each headon seat just beside the x = 0 line (the corridor stays clear), and `wall_f` (-25, 22) / `wall_f_m` (25, -22) heading -15, for the west tank of the `flank` start fighting at (-30..-40, 15..25) against the north tank at (-18, 60), next to the existing `wall_sw2` (tested: tests/sim/test_duel_arena_cover.gd)."
 }

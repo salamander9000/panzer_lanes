@@ -296,7 +296,9 @@ required, all numbers `estimated` first guesses: `levels.easy|normal|hard` (what
 | `fire_tolerance` | float > 0 | turret aim tolerance as a share of the target's half width (clamped by `brain.fire_tol_*`) |
 | `flank_trigger_frac` | float 0..1 | a flank is considered only while the expected damage share of a shot at the enemy's facing armour is below this and the result is not a penetration (a partial hit or worse), plus the `brain.flank_*` conditions; 0 = never |
 | `cover_hp_frac` | float 0..1 | seeks cover below this hp fraction; 0 = hp never triggers it |
-| `cover_reload_min_s` | float > 0 | seeks cover while at least this much reload is left (99 = never) |
+| `cover_reload_frac` | float >= 0 | (2.6, replaces `cover_reload_min_s`) seeks cover (a wall within `brain.cover_seek_m`) while the share of the gun's **own** reload still left is above this (live 0.6: right after a shot, until 40 % of the reload has run); 99 = never (easy) |
+| `hold_hp_frac` | float >= 0 | (2.6) holds a hull-down spot (`hull_down` behaviour) while hp is at least this share of max; 99 = never (easy) |
+| `passive_push_s` | float >= 0 | (2.6) pushes in (`push` behaviour) after this many seconds with an enemy in sight **within the bot's fire range** in which nobody shot (no damage taken, no enemy shot seen; the shot is seen `reaction_ticks` late); losing sight resets the count; 0 = never (easy) |
 | `hull_down_engage_mult` | float > 0 | ([ADR 0018](../design/decisions/0018-hull-down-smaller-target.md)) the fighting distance (`engage_range_m`, the approach stop and the back-off band) is multiplied by this while the enemy is hull-down: below 1 closes in (a smaller target is hit more often from near), 1 = ignores hull-down (easy) |
 
 | `brain` key | Type | Meaning |
@@ -320,6 +322,11 @@ required, all numbers `estimated` first guesses: `levels.easy|normal|hard` (what
 | `flank_step_deg` | float > 0 | the flank goes round the enemy on the `flank_radius_m` circle, this far (degrees) round from the bot's present bearing per step, instead of straight past it |
 | `cover_search_m`, `cover_seek_m`, `cover_commit_s`, `cover_gap_m`, `cover_min_extent_mult` | float | longest trip to cover when retreating; longest trip (> 0) to a wall to hide behind while reloading or damaged (a near wall: a long trip across open ground costs more than it gains); time a started trip is kept; gap between wall and hull front; wall extent needed (x hull width) |
 | `hull_down_flank_chance` | float 0..1 | ([ADR 0018](../design/decisions/0018-hull-down-smaller-target.md)) a level with `flank_trigger_frac` > 0 flanks a hull-down enemy while the share of its shots that can hit it (`ShellAim.hit_chance`, standing dispersion) is below this |
+| `hold_seek_m`, `hold_range_lo_mult`, `hold_range_hi_mult` (lo <= hi), `hold_score`, `hold_cooldown_s`, `hold_sight_margin_m`, `hold_arrive_m`, `hold_hide_margin_m` | float | (2.6) the hull-down hold: longest trip to a spot (30); the spot's distance to the enemy must lie between `lo` and `hi` x the fighting distance (0.7 / 1.3); its utility score (1.3, above engage 1, below the flank 1.5); seconds before the bot may hold again after leaving a spot to flank or push (10); the sight lines from the spot to the enemy, and two parallel ones this far (m) to either side, must clear every house and wreck (2.5); the spot counts as reached within this many metres (1.0, tighter than `arrive_m`: the hull is hidden only on the spot); the spot must stay hidden from the enemy's pivot moved this far to either side too (1.5 m) |
+| `push_score`, `push_range_mult`, `push_seek_m`, `push_gain_m` | float | (2.6) the passive-player push: utility score (1.4); the push closes to this x the fighting distance (0.6); longest trip to a hull-down spot nearer the enemy (40); how much nearer than now such a spot must be (10 m) |
+| `he_min_fire_dmg_frac` | float 0..1 | (2.6) the fire gate for HE guns: share of the gun's damage a hit must do (HE does splash damage on a non-penetration; live 0.08 against `min_fire_dmg_frac` 0.12) |
+| `arc_gun_speed_mps`, `arc_open_reload_factor`, `arc_seek_mult`, `arc_hold_score`, `arc_roof_pref_m` | float | (2.6) arcing guns: a gun lobs when its muzzle speed is at most this (150 m/s: the L/24 at 110 and the 105s at 90; the validator wants an `arc_classes` entry reaching it); it "trades in the open" when its reload is above the enemy gun's x this (1.3), and then looks `arc_seek_mult` (1.5) x `hold_seek_m` for a wall spot and scores holding it `arc_hold_score` (1.6, above the flank); a spot from which the lob comes down on the roof counts this many metres nearer (8) |
+| `arc_classes` | object | (2.6) per class `{max_speed_mps, stand_m, range_lo_m, range_hi_m}` (`stand_m` between the two limits): the first class by `max_speed_mps` that the gun's muzzle speed is at most. The class's `stand_m` replaces the level's `engage_range_m` (no hull-down factor: a lob goes over the wall), `range_lo_m` is where it backs off, and `range_lo_m` .. `range_hi_m` the band of its hold spots and the near limit of its push. Live `howitzer` (<= 100 m/s) 48 / 35 / 62 m, `lob` (<= 150) 45 / 32 / 58 m |
 | `retreat_safe_m`, `retreat_memory_s`, `retreat_step_m`, `finish_hp_frac` | float | stops retreating this far away (live 110, beyond the sight range); forgets the threat after this long; step of a retreat without cover; keeps fighting when the enemy is below this hp fraction |
 | `search_reach_m` | float > 0 | search points count as reached this close |
 | `min_range_frac` | float >= 0 | a visible enemy closer than this share of `engage_range_m` makes the bot back off (reverse, front to the enemy) toward the stand-off point; 0 = never (live 0.7) |
@@ -382,8 +389,12 @@ implemented skills below max rank, sorted by id.
 
 **`ai/abilities.json`** (id `abilities`): `rules.<ability id>` = `{when, ...}`; `when` is one of `retreating` {hp_frac},
 `taking_fire` {recent_s}, `holding_still`, `allies_hurt` {missing_frac}, `after_turn` {turn_deg, window_s, reload_left_s},
-`front_shot` {reload_left_s, front_arc_deg}, `shot_ready` {reload_left_s}, `moving_shot` {reload_left_s}, `watching`, `never`
-(the bots implement the conditions; params are exactly the listed ones, required). Unknown ability ids are errors.
+`front_shot` {reload_left_s, front_arc_deg}, `shot_ready` {reload_left_s}, `moving_shot` {reload_left_s}, `watching`, `never`, and since 2.6
+`withdrawing` {hp_frac, recent_s, min_goal_m} (retreating, or crossing open ground to a spot under fire: hit, or an enemy in sight seen firing, within `recent_s`), `hit_recently` {recent_s},
+`holding_spot`, `hvap_needed` {reload_left_s}, `precise_shot` {reload_left_s, min_range_m}, `advancing` {reload_left_s}
+(the bots implement the conditions, [table with the exact meaning](../design/specs/ai_and_balance.md#sandbox-bots-26-behaviour);
+params are exactly the listed ones, required). `front_shot` now also needs a lined-up frontal pen / partial on an enemy that is not
+blinded or immune. Unknown ability ids are errors.
 
 **`ai/builds.json`** (id `builds`): `builds.<role>` = ordered list of implemented crew skill ids, one per roster role (all five
 required); the bot takes the offered skill that comes first, else the first offer.

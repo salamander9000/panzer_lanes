@@ -46,11 +46,18 @@ func set_goal(me: TankState, goal: Vector2) -> void:
 	_wp = _nav.detour(me.pos, _goal)
 
 
+## The goal set last (after the bounds clamp).
+func goal() -> Vector2:
+	return _goal
+
+
 ## Drives toward the goal. [param keep_front]: when the goal lies in the rear arc, reverse and steer toward
-## [param face_heading] instead of turning round. Arriving (within `arrive_m`) holds facing [param face_heading].
-func go(me: TankState, keep_front: bool, face_heading: float) -> Vector2:
+## [param face_heading] instead of turning round. Arriving (within `arrive_m`, or [param arrive_m] when it is above 0: a spot that
+## has to be exact) holds facing [param face_heading].
+func go(me: TankState, keep_front: bool, face_heading: float, arrive_m: float = -1.0) -> Vector2:
+	var arrive := arrive_m if arrive_m > 0.0 else _p.arrive_m
 	var d_goal := me.pos.distance_to(_goal)
-	if d_goal <= _p.arrive_m:
+	if d_goal <= arrive:
 		return hold(me, face_heading)
 	if _wp != _goal and me.pos.distance_to(_wp) <= _p.waypoint_reach_m:
 		_wp = _nav.detour(me.pos, _goal)
@@ -67,7 +74,7 @@ func go(me: TankState, keep_front: bool, face_heading: float) -> Vector2:
 		thr = -_align(SimMath.angle_diff(travel, bearing))
 	else:
 		thr = _align(err)
-	var stop_d := me.speed * me.speed / (2.0 * _def.brake_mps2) * _p.brake_margin_mult + _p.arrive_m
+	var stop_d := me.speed * me.speed / (2.0 * _def.brake_mps2) * _p.brake_margin_mult + arrive
 	if d_goal <= stop_d:
 		thr = 0.0
 	var turn := clampf(SimMath.angle_diff(me.heading, turn_to) * _p.steer_gain, -1.0, 1.0)

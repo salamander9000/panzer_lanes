@@ -58,8 +58,9 @@ func _ba(m: Match) -> BotAbilities:
 	return BotAbilities.new(_used_db.ai("abilities")["rules"])
 
 
-func _upd(ba: BotAbilities, m: Match, visible: Array[int], behaviour: StringName = &"engage", range_m: float = FIRE_RANGE) -> void:
-	ba.update(m.state, m.state.tanks[0], visible, behaviour, range_m)
+func _upd(ba: BotAbilities, m: Match, visible: Array[int], behaviour: StringName = &"engage", range_m: float = FIRE_RANGE,
+		pic: BotAbilities.Picture = null) -> void:
+	ba.update(m.state, m.state.tanks[0], visible, behaviour, range_m, pic)
 
 
 func _see(m: Match) -> Array[int]:
@@ -218,20 +219,24 @@ func test_front_shot_needs_the_enemy_to_face_the_bot() -> void:
 	var me := m.state.tanks[0]
 	var ba := _ba(m)
 	me.reload_left_s = 0.0
-	_upd(ba, m, _see(m))
+	var pic := BotAbilities.Picture.new()   # the bot is lined up and its shot would be a front penetration (2.6: see test_sandbox_bot_abilities)
+	pic.lined_up = true
+	pic.shot_face = "front"
+	pic.shot_result = "pen"
+	_upd(ba, m, _see(m), &"engage", FIRE_RANGE, pic)
 	assert_true(ba.holds("vision_port_shot"), "the enemy faces me")
 	foe.heading = deg_to_rad(180.0 - 39.0)   # 39 deg off: inside the 40 deg arc
-	_upd(ba, m, _see(m))
+	_upd(ba, m, _see(m), &"engage", FIRE_RANGE, pic)
 	assert_true(ba.holds("vision_port_shot"), "inside the front arc")
 	foe.heading = deg_to_rad(180.0 - 41.0)
-	_upd(ba, m, _see(m))
+	_upd(ba, m, _see(m), &"engage", FIRE_RANGE, pic)
 	assert_false(ba.holds("vision_port_shot"), "just outside the arc")
 	foe.heading = deg_to_rad(0.0)   # its back to me
-	_upd(ba, m, _see(m))
+	_upd(ba, m, _see(m), &"engage", FIRE_RANGE, pic)
 	assert_false(ba.holds("vision_port_shot"), "I am behind it")
 	foe.heading = deg_to_rad(180.0)
 	me.reload_left_s = 2.0
-	_upd(ba, m, _see(m))
+	_upd(ba, m, _see(m), &"engage", FIRE_RANGE, pic)
 	assert_false(ba.holds("vision_port_shot"), "gun not nearly loaded")
 
 

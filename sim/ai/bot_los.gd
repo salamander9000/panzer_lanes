@@ -35,3 +35,8 @@ static func inflate(poly: ConvexPoly, d: float) -> ConvexPoly:
 		var denom := 1.0 + n1.dot(n2)
 		pts.append(poly.points[i] + (n1 + n2) * (d / maxf(denom, 0.2)))
 	return ConvexPoly.from_points(pts)
+
+
+## True when the straight line `a -> b` crosses any of [param lows] (a flat shot along it would meet the wall).
+static func low_line_crossed(a: Vector2, b: Vector2, lows: Array[ConvexPoly]) -> bool:
+	return Vision.segment_blocked(a, b, lows, [] as Array[WreckState])

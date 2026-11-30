@@ -1154,7 +1154,9 @@ const _AI_LEVEL: Dictionary = {
 	"fire_tolerance": "pos",
 	"flank_trigger_frac": "frac",
 	"cover_hp_frac": "frac",
-	"cover_reload_min_s": "pos",
+	"cover_reload_frac": "nonneg",
+	"hold_hp_frac": "nonneg",
+	"passive_push_s": "nonneg",
 	"hull_down_engage_mult": "pos",
 }
 
@@ -1225,6 +1227,33 @@ const _AI_BRAIN: Dictionary = {
 	"align_zero_deg": "pos",
 	"stuck_driven_throttle": "frac",
 	"stuck_driven_frac": "frac",
+	"hold_seek_m": "pos",
+	"hold_range_lo_mult": "nonneg",
+	"hold_range_hi_mult": "pos",
+	"hold_score": "nonneg",
+	"hold_sight_margin_m": "nonneg",
+	"hold_arrive_m": "pos",
+	"hold_hide_margin_m": "nonneg",
+	"hold_cooldown_s": "nonneg",
+	"push_score": "nonneg",
+	"push_range_mult": "pos",
+	"push_seek_m": "pos",
+	"push_gain_m": "nonneg",
+	"he_min_fire_dmg_frac": "frac",
+	"arc_gun_speed_mps": "pos",
+	"arc_open_reload_factor": "pos",
+	"arc_seek_mult": "pos",
+	"arc_hold_score": "nonneg",
+	"arc_roof_pref_m": "nonneg",
+	"arc_classes": "obj",
+}
+
+## One entry of `ai/difficulty.json` `brain.arc_classes` (an arcing gun's class is the first by `max_speed_mps` whose limit its muzzle speed is under).
+const _AI_ARC_CLASS: Dictionary = {
+	"max_speed_mps": "pos",
+	"stand_m": "pos",
+	"range_lo_m": "pos",
+	"range_hi_m": "pos",
 }
 
 const _AI_DIFFICULTY_SCHEMA: Dictionary = {
@@ -1792,6 +1821,34 @@ func _check_ai_difficulty(d: Dictionary, rel: String) -> void:
 		if _is_num(b.get("align_full_deg")) and _is_num(b.get("align_zero_deg")) \
 				and (float(b["align_full_deg"]) >= float(b["align_zero_deg"]) or float(b["align_zero_deg"]) >= 90.0):
 			_err(rel, "brain.align_full_deg", "must be below brain.align_zero_deg, which must be below 90")
+	if brain is Dictionary:
+		var hb: Dictionary = brain
+		if _is_num(hb.get("hold_range_lo_mult")) and _is_num(hb.get("hold_range_hi_mult")) \
+				and float(hb["hold_range_lo_mult"]) > float(hb["hold_range_hi_mult"]):
+			_err(rel, "brain.hold_range_lo_mult", "must not be above brain.hold_range_hi_mult")
+		var cls: Variant = hb.get("arc_classes")
+		if cls is Dictionary and _is_num(hb.get("arc_gun_speed_mps")):
+			var top := 0.0
+			for cid: String in cls:
+				if cls[cid] is Dictionary and _is_num((cls[cid] as Dictionary).get("max_speed_mps")):
+					top = maxf(top, float((cls[cid] as Dictionary)["max_speed_mps"]))
+			if not (cls as Dictionary).is_empty() and top < float(hb["arc_gun_speed_mps"]):
+				_err(rel, "brain.arc_classes", "the largest max_speed_mps (%s) must reach brain.arc_gun_speed_mps (%s): a gun that lobs needs a class" % [top, hb["arc_gun_speed_mps"]])
+	if brain is Dictionary and (brain as Dictionary).get("arc_classes") is Dictionary:
+		var classes: Dictionary = (brain as Dictionary)["arc_classes"]
+		if classes.is_empty():
+			_err(rel, "brain.arc_classes", "needs at least one class")
+		for cid: String in classes:
+			var cpath := "brain.arc_classes." + cid
+			var cv: Variant = classes[cid]
+			if not (cv is Dictionary):
+				_err(rel, cpath, "expected an object, got %s" % _describe(cv))
+				continue
+			_check_obj(cv, _AI_ARC_CLASS, rel, cpath)
+			var c: Dictionary = cv
+			if _is_num(c.get("range_lo_m")) and _is_num(c.get("stand_m")) and _is_num(c.get("range_hi_m")) \
+					and not (float(c["range_lo_m"]) <= float(c["stand_m"]) and float(c["stand_m"]) <= float(c["range_hi_m"])):
+				_err(rel, cpath + ".stand_m", "must lie between range_lo_m and range_hi_m")
 	var levels: Variant = d.get("levels")
 	if levels is Dictionary:
 		for level: String in levels:
@@ -2913,13 +2970,19 @@ const _CREW_SCHEMA: Dictionary = {
 ## Conditions of `ai/abilities.json` (the bots implement them) -> their numeric params (required).
 const AI_ABILITY_CONDITIONS: Dictionary = {
 	"retreating": {"hp_frac": "frac"},
+	"withdrawing": {"hp_frac": "frac", "recent_s": "nonneg", "min_goal_m": "nonneg"},
 	"taking_fire": {"recent_s": "nonneg"},
+	"hit_recently": {"recent_s": "nonneg"},
 	"holding_still": {},
+	"holding_spot": {},
 	"allies_hurt": {"missing_frac": "frac"},
 	"after_turn": {"turn_deg": "nonneg", "window_s": "nonneg", "reload_left_s": "nonneg"},
 	"front_shot": {"reload_left_s": "nonneg", "front_arc_deg": "pos"},
 	"shot_ready": {"reload_left_s": "nonneg"},
+	"hvap_needed": {"reload_left_s": "nonneg"},
+	"precise_shot": {"reload_left_s": "nonneg", "min_range_m": "nonneg"},
 	"moving_shot": {"reload_left_s": "nonneg"},
+	"advancing": {"reload_left_s": "nonneg"},
 	"watching": {},
 	"never": {},
 }

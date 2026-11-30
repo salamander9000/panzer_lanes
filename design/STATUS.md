@@ -12,7 +12,7 @@ within team role caps; upgrades inside each tank (gun line + sidegrades, armour 
 HEAT guns by real ballistics; crew levels with skill picks; Q role + E tank abilities (smoke, vision-port blind);
 support role builds emplacements ([ADRs 0019-0022](decisions/README.md)).
 
-**Current phase: Phase 1 exit** (David plays the bot duel, A2) and **Phase 2, tier 2 tank sandbox** (2.5 sandbox view done, A10; next 2.6 bots + balance, 2.7 David plays) ([ROADMAP](ROADMAP.md)).
+**Current phase: Phase 1 exit** (David plays the bot duel, A2) and **Phase 2, tier 2 tank sandbox** (2.5 sandbox view done, A10; 2.6 bot behaviour done, balance after David plays; 2.7 David plays) ([ROADMAP](ROADMAP.md)).
 
 ## Areas
 
@@ -96,6 +96,8 @@ Plan (David, 2026-11-28; all Claude agents except audio on GPT):
     `/data/panzer_lanes/review/2026-11-30_wave_units/01_lineup_with_tanks.png` first, then 05 for R1/R2 native comparison.
 22. `spread-pen` (A11 answer, **done** 2026-11-30, Feature check: smoke + short Claude playtest, screenshots skipped at David's request): spread preview reduced to "Line + %" (default) and "Band"; line / band colour and reticle number = predicted armour result with base pen on the visible enemy hit (`ShotPreview.predict_hit`), obstruction as a warm-white ring + dashes (follow-up `spread-mark`: was magenta "!") and `clear N %`, red X when blocked; `ShotPreview.ray` in sim/ closes B085. Waits on David (A14).
 
+22. `sandbox-bots` (2.6 behaviour only, **done** 2026-11-30, Feature check + reviewer + Claude playtest, one fix round): duel bots use the sandbox tanks. Cover when > 60 % of the own reload is left and a wall is within reach (B058); a `hull_down` behaviour holds a wall spot at fight range while loaded (B050); arc guns (L/24, 105 HE) lob over low walls, stand in a data sweet spot, take a wall spot before trading with a faster gun, rarely flank; `push` after 8-12 s of a passive enemy in range (B014); ability rules per ability (B069, new `when`s); 4 mirrored low walls in the `duel_arena` fight band; batch `--map` / `--start NAME` + metrics; bots drive and fight on `front_01` / `lanes_01` duel starts. 988/988 tests, determinism cmp identical. Behaviour table: [ai_and_balance as built](specs/ai_and_balance.md#as-built). No balancing: win rates moved (105 vs L/48 now 16/20) and wait for David's play. -> David meets the new bot in the sandbox (A15), shots `review/2026-11-30_sandbox_bots/`.
+
 Shared contracts written first: data schemas ([data/README](../data/README.md#schemas-phase-1)), sim API
 ([architecture](specs/architecture.md#sim-api)).
 
@@ -103,11 +105,6 @@ Shared contracts written first: data schemas ([data/README](../data/README.md#sc
 Next (architect plan, 2026-11-30, after David's progression decisions): Phase 2 sandbox. 2.1 `tier-data`
 **done** 2026-11-30 (draft rosters 0-5, Pz IV / M4 gun lines incl. HEAT, kits, engines, upgrade schema + validator; Smoke); 2.2 `ballistics` next (`view-fairness` landed); 2.3 model
 variants **done** 2026-11-30 (A7; data wired in 2.1b, view B057); 2.1b `roster-families` **done** 2026-11-30; 2.4 `abilities-crew` **done** 2026-11-30; 2.5 sandbox view; 2.6 bots + batches; 2.7 David plays.
-
-**Paused (David, 2026-11-30).** Everything up to 2.5 (tank sandbox) is on main; David plays the sandbox (A10).
-Not started: 2.6 sandbox bots (behaviour), worktree `/data/worktrees/pl-sandbox-bots/` exists, clean, no commits;
-resume with its brief (map walls for B050, cover by reload fraction B058, hull-down hold, arc use, ability rules
-B069, passive push B014). Balance batches only after David's play feedback.
 
 ## Waiting on David
 

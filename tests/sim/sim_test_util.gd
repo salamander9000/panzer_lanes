@@ -69,8 +69,9 @@ static func base_map() -> Dictionary:
 
 ## Builds the data dir. `opts` keys (all optional, Callables take the dictionary and change it):
 ## `tank_mut` (Callable(id: String, d: Dictionary)), `gun_mut`, `map_mut`, `sim_mut`, `armour_mut`, `ai_mut`,
-## `abilities_mut` / `crew_mut` (the fixture copies of `abilities.json` / `crew.json`, [constant FIXTURE_ROOT]). `ai/abilities.json` and
-## `ai/builds.json` are the fixture copies too.
+## `abilities_mut` / `crew_mut` (the fixture copies of `abilities.json` / `crew.json`, [constant FIXTURE_ROOT]), `extra_guns`
+## (gun id -> Callable(gun: Dictionary) that edits a copy of `g_test`; written as `guns/<id>.json`, a tank picks one with `tank_mut`
+## setting `gun`). `ai/abilities.json` and `ai/builds.json` are the fixture copies too.
 static func new_db(opts: Dictionary = {}) -> DataDB:
 	_counter += 1
 	var dir := "user://pl_sim_test_%d" % _counter
@@ -116,6 +117,12 @@ static func new_db(opts: Dictionary = {}) -> DataDB:
 	_write(dir + "/ai/abilities.json", _read(FIXTURE_ROOT + "ai/abilities.json"))
 	_write(dir + "/ai/builds.json", _read(FIXTURE_ROOT + "ai/builds.json"))
 	_write(dir + "/guns/g_test.json", gun)
+	var extra: Dictionary = opts.get("extra_guns", {})
+	for gid: String in extra:
+		var g2: Dictionary = gun.duplicate(true)
+		g2["id"] = gid
+		(extra[gid] as Callable).call(g2)
+		_write("%s/guns/%s.json" % [dir, gid], g2)
 	_write(dir + "/maps/m_test.json", map)
 	for id: String in tanks:
 		_write("%s/tanks/%s/%s.json" % [dir, tanks[id]["side"], id], tanks[id])
@@ -148,9 +155,13 @@ static func place(m: Match, id: int, pos: Vector2, heading_deg: float) -> void:
 
 
 ## Adds a box obstacle to a map dictionary (for `map_mut`).
-static func box(id: String, height: String, center: Vector2, w: float, d: float, heading_deg: float = 0.0) -> Dictionary:
-	return {"id": id, "kind": "box", "height": height, "center": [center.x, center.y], "size": [w, d],
+static func box(id: String, height: String, center: Vector2, w: float, d: float, heading_deg: float = 0.0,
+		height_m: float = 0.0) -> Dictionary:
+	var out := {"id": id, "kind": "box", "height": height, "center": [center.x, center.y], "size": [w, d],
 		"heading_deg": heading_deg}
+	if height_m > 0.0:
+		out["height_m"] = height_m
+	return out
 
 
 ## Events of one type in an array.

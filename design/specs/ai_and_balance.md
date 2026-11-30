@@ -80,7 +80,7 @@ var bot := DuelBot.new(db, match, seat_id, "normal")   # "easy" | "normal" | "ha
 var cmd: TankCommand = bot.command_for_tick(match)     # once per tick, BEFORE match.step({seat_id: cmd, ...})
 ```
 
-- Debug / metrics fields: `last_behaviour` (`engage|flank|cover|retreat|search`), `behaviour_ticks`, `shots_commanded`,
+- Debug / metrics fields: `last_behaviour` (`engage|flank|cover|hull_down|push|retreat|search`; the last two since 2.6), `behaviour_ticks`, `shots_commanded`, `cover_entries`, `arc_shots_over_cover`,
   `fire_block` (why it is not firing), `aim_point`, `target_id`, `angle_offset`, `profile`, `stuck_events()`.
 - Files: `duel_bot.gd` (brain), `bot_profile.gd` (typed level + `brain` block, s -> ticks, deg -> rad), `bot_track.gd`
   (what it knows of one enemy), `bot_los.gd` (LOS, low-cover replica), `bot_nav.gd` (obstacle margins, one detour
@@ -96,8 +96,7 @@ var cmd: TankCommand = bot.command_for_tick(match)     # once per tick, BEFORE m
 - **Behaviours** (scored every `think_interval_ticks`, steered every tick): engage (front to the threat; heading search
   with `Armour.expected*`, blended by `angling_skill`, capped by `max_angle_deg`; the enemy gun is assumed to hit the
   hull centre (ADR 0015), so the angling search minimises the damage of that hull hit; the bot's own aim point is the
-  enemy's hull centre, and when a low wall hides that hull it evaluates the turret instead, the same as the sim), flank (P4, see below; goal on the circle round the enemy), cover (behind a low wall within `low_cover_m`, when reload >=
-  `cover_reload_min_s` or hp < `cover_hp_frac`), retreat (hp < `retreat_hp_frac`, reversing, front to the enemy),
+  enemy's hull centre, and when a low wall hides that hull it evaluates the turret instead, the same as the sim), flank (P4, see below; goal on the circle round the enemy), cover (behind a low wall within `low_cover_m`, when the share of the gun's own reload left is above `cover_reload_frac` or hp < `cover_hp_frac`; *the first version used `cover_reload_min_s` seconds: superseded by [Sandbox bots (2.6)](#sandbox-bots-26-behaviour)*), retreat (hp < `retreat_hp_frac`, reversing, front to the enemy),
   search (last seen, then a grid of search points). Fire only when loaded, turret within tolerance of the lead aim,
   bloom under `max_bloom_deg` (or patience ran out), the predicted shell path not blocked (see "Bot arc aiming" below), and the expected result is not a ricochet or a pointless chip. A hull behind a low
   wall is not "blocked": the sim aims the shot at the turret then, and the bot evaluates the turret (it holds fire
@@ -107,7 +106,7 @@ var cmd: TankCommand = bot.command_for_tick(match)     # once per tick, BEFORE m
   0.3 / 0.75 / 1.0, `max_bloom_deg` 3.0 / 1.2 / 0.9 (hard 0.7 -> 0.9: at 0.7 hard waited for the bloom to settle and fired less than
   normal, the Pz IV G mirror ladder inverted), angling 0 / 0.5 / 1.0, max angle 30 / 35 / 40, retreat 0.1 / 0.25 / 0.3, `engage_range_m`
   52 / 55 / 65 (ADR 0016, was 70 / 85 / 85), `fire_range_m` 60 / 90 / 90, `flank_trigger_frac` 0 / 0.9 / 0.9 (P4, below), cover on hp < 0 / 0.5 / 0.5 and while at least
-  99 / 4.0 / 4.0 s of reload are left (easy never; see "Hull-down (ADR 0018)"); `hull_down_engage_mult` 1.0 / 0.7 / 0.6; `angle_samples` 8; plus a shared
+  99 / 4.0 / 4.0 s of reload are left (*superseded in 2.6: `cover_reload_frac` 99 / 0.6 / 0.6 of the gun's own reload*; easy never; see "Hull-down (ADR 0018)"); `hull_down_engage_mult` 1.0 / 0.7 / 0.6; `angle_samples` 8; plus a shared
   `brain` block (steering, cover, stuck, aim). Structural consts left in code carry a `##` reason (`AMMO_KIND`,
   `COVER_RAY_M`, `PUSH_DEADBAND`, ...).
 - Tried and reverted: an "orbit" flank goal (perpendicular to the enemy->bot line, committed side): more flank time,
@@ -232,7 +231,7 @@ removed from `duel_arena.json` (measured seat 0 head-on 71.5 -> 47 %). The bot i
 - **Cover is back** (B032): the search for a wall to hide behind while reloading or damaged is limited to
   `brain.cover_seek_m` (20 m; the retreat keeps `cover_search_m` 40): in the first retuning the 40 m trip across the open
   cost more than the wall gave (234 ticks in the cover behaviour, never near the spot, 0 % of the time hull-down). Cover on
-  reload while at least `cover_reload_min_s` (4.0 s at normal / hard, easy 99 = never) is left, or hp below `cover_hp_frac`
+  reload while at least `cover_reload_min_s` (4.0 s at normal / hard, easy 99 = never; *superseded in 2.6 by `cover_reload_frac`*) is left, or hp below `cover_hp_frac`
   (0.5 / 0.5) with `cover_hp_score` 1.2 (above the engage score 1, so the hp trigger alone wins). Shorter reload thresholds
   (2.0 / 3.0 s) hid every reload and cost the ladder (hard vs easy fell to 40-80 %).
 - **Metrics** (`tools/duel_batch.gd`, per tank): `shots_hd` (own shots at a hull-down target, `shot_fired.hull_down`),
@@ -247,7 +246,7 @@ removed from `duel_arena.json` (measured seat 0 head-on 71.5 -> 47 %). The bot i
   hard vs normal batch 17 hull-down shots at 70.6 % and 11 at 54.5 %, 12-18 % of them walled, 18 % flew over. Own time
   hull-down 0-6 %.
 - **Finding: in the duel arena the bots almost never get hull-down** (3-6 % of their time, a few shots per batch at hull-down
-  targets). Reasons: the reload trigger (`cover_reload_min_s` 4.0) is longer than the 3.5-3.8 s reloads of the M4 / Pz IV G, so
+  targets). *(Fixed in 2.6, B050 / B058: see Sandbox bots.)* Reasons: the reload trigger (`cover_reload_min_s` 4.0) is longer than the 3.5-3.8 s reloads of the M4 / Pz IV G, so
   it never fires for them; the hp trigger (below 0.5) comes late, the fight is mostly over; and there is rarely a low wall within
   `cover_seek_m` (20 m) in the 40-70 m fight band. Needs a bot rule (hold a hull-down spot and fire from it; choose the
   fighting spot behind a wall) and / or more low walls in the middle of the map later; the hull-down numbers above are mostly
@@ -298,11 +297,17 @@ bot aim followed (next section).
   | `when` | holds when |
   |---|---|
   | `retreating` {hp_frac} | behaviour is `retreat`, or hp below `hp_frac` of max |
+  | `withdrawing` {hp_frac, recent_s, min_goal_m} | (2.6) `retreating`, **or crossing open ground to a spot under fire**: behaviour `cover` / `hull_down` / `push`, the hull moves, at least `min_goal_m` still to go, and **under fire**: hit within `recent_s`, or an enemy in sight seen firing within `recent_s` (the flash proxy below). An enemy merely in range is not fire: a bot pushing a passive player pops no smoke (fix round) |
+  | `hit_recently` {recent_s} | (2.6) its hp dropped within `recent_s` (an enemy in range alone is not enough) |
+  | `holding_spot` | (2.6) stationary in behaviour `hull_down` or `cover` |
   | `taking_fire` {recent_s} | its hp dropped within `recent_s`, or an enemy in sight is within fire range |
   | `holding_still` | stationary ([`Abilities.is_stationary`]) and (no enemy in sight or behaviour `cover`) |
   | `allies_hurt` {missing_frac} | HP missing on living allies (itself included) within the ability's `radius_m` with a clear line >= `missing_frac` x its own max HP |
   | `after_turn` {turn_deg, window_s, reload_left_s} | net hull turn within `window_s` >= `turn_deg`, gun loaded within `reload_left_s`, enemy in range |
-  | `front_shot` {reload_left_s, front_arc_deg} | enemy in range, gun loaded within `reload_left_s`, the bot is within `front_arc_deg` either side of the enemy's hull heading |
+  | `front_shot` {reload_left_s, front_arc_deg} | enemy in range, gun loaded within `reload_left_s`, the bot is within `front_arc_deg` either side of the enemy's hull heading; since 2.6 also: the turret is on the aim point, the shot from here would be a `pen` / `partial` on the **front** face, and the enemy is neither blinded nor still immune to blinding (`immune_until`, which a player counts from the blinding he saw) |
+  | `hvap_needed` {reload_left_s} | (2.6) a shot is ready, the gun has an `apcr` table, the normal round would not penetrate the face it hits (`Armour.expected_vs_tank`) and the apcr round would |
+  | `precise_shot` {reload_left_s, min_range_m} | (2.6) a shot is ready and lined up, and the target is hull-down or at least `min_range_m` away |
+  | `advancing` {reload_left_s} | (2.6) behaviour `push`, the hull moves, a shot is ready (the bot also caps its throttle to Steady Advance's `max_speed_frac` while it runs) |
   | `shot_ready` {reload_left_s} | enemy in range, gun loaded within `reload_left_s` |
   | `moving_shot` {reload_left_s} | `shot_ready` and the hull is not stationary |
   | `watching` | stationary and no enemy in sight |
@@ -319,3 +324,100 @@ bot aim followed (next section).
 - Tests: `tests/sim/test_bot_abilities.gd` (each condition true / false, choose order and usability, no requests with the switch
   off, no refusals over a duel, blinded bot loses a far target, crew pick preference, round-robin ranks and caps),
   `tests/unit/test_batch.gd` (option parsing, off = old lines, metrics, determinism, tally).
+
+### Sandbox bots (2.6 behaviour)
+
+Behaviour only, **no balancing** (`sim/ai/`, `data/ai/`; all values `estimated`; keys in [data/README](../../data/README.md#aidifficultyjson)).
+Tests: `tests/sim/test_sandbox_bots.gd` (cover, hold, arcs, push, angling, determinism), `tests/sim/test_sandbox_bot_abilities.gd`
+(the new `when`s), `tests/unit/test_batch.gd` (metrics, `--map`), `tests/unit/test_data_abilities.gd` (validator). The tests use the pinned
+fixture profile (`hold_hp_frac` 99 and `passive_push_s` 0 there: the old tests see the old bot) and synthetic maps.
+
+- **Cover by the share of the reload left (B058).** `levels.*.cover_reload_frac`: the bot looks for a low wall within `cover_seek_m` (20 m) while
+  `reload_left_s / gun.reload_s` is **above** the value (normal / hard 0.6: right after a shot until 40 % of the reload has run; easy 99 = never).
+  Every gun follows its own reload (the 7 s 105 and the 3.5 s M3 alike; *the old `cover_reload_min_s` seconds rule never fired for 3.5-3.8 s guns
+  and half-fired for 5-7 s ones: superseded*). No wall in reach: it keeps engaging. The hp trigger (`cover_hp_frac`) is unchanged. New: once at
+  the spot it **stays while the gun is still reloading** (more than `stop_to_fire_s` left) and goes out when nearly loaded; the cover and
+  hold spots count as reached within `hold_arrive_m` (1 m, not `arrive_m` 3 m: the hull is hidden only on the spot). `cover_entries` counts
+  the trips started because of the reload.
+- **Hold a hull-down spot (B050), behaviour `hull_down`.** At hp >= `hold_hp_frac` (0.7; easy never) the bot searches (`hold_seek_m` 30 m,
+  `_find_spot`, cached like the cover search) for a spot behind a low wall with: the distance to the enemy inside `hold_range_lo_mult` ..
+  `hold_range_hi_mult` x the fighting distance (0.7 .. 1.3, the arc class band for a lobbing gun); the hull **hidden by the sim's own test
+  `ShellAim.hull_down`** from the enemy's muzzle, its pivot and its pivot moved `hold_hide_margin_m` (1.5 m) to either side; the sight lines to
+  the enemy and two parallel ones `hold_sight_margin_m` (2.5 m) aside clear of houses and wrecks (a marginal view loses the enemy at the first
+  step: the bot would go searching); and **the gun reaches the enemy from there** (`ShotPreview.preview` on a view of just the two tanks, the
+  map and the wrecks ends on the enemy: a flat gun behind a tall wall, or a house, does not qualify). It drives there (utility `hold_score` 1.3: above engage 1,
+  below flank 1.5), faces the enemy and fights from it. Each think the spot is **re-judged** against where the enemy is believed to be
+  now (no longer hidden, out of the band, no shot from it: engage; hp below `cover_hp_frac` 0.5: the usual cover / retreat rules; the entry needs
+  `hold_hp_frac`, an entered hold is kept down to the cover fraction, so the label does not flicker between cover and hull-down while the hp sits
+  in between). A bot in **cover that is loaded again, still hidden at a fighting distance with a shot from there**, is reported as `hull_down` from then on
+  (same place, same fight; also at hp between the two fractions). Leaving it for a
+  flank or a push blocks holding for `hold_cooldown_s` (10 s). The reload cover is not taken while a hold spot exists. The existing flank rule
+  against a hull-down enemy keeps its higher score, so two holders do not sit forever (see the push).
+- **Arcing guns** (muzzle speed <= `arc_gun_speed_mps` 150: the L/24 HEAT at 110 m/s, the 105 mm HE howitzers at 90; the class comes from
+  `brain.arc_classes`, first by `max_speed_mps`: `howitzer` <= 100, `lob` <= 150). The aim point the bot commands only picks the target and the
+  turret yaw: the sim's elevation comes from the distance to the intended target and the aimed height (turret centre when hull-down), so the
+  bot **chooses where to stand and what to expect**, not an aim point:
+  - `_shot_from(spot, heading, enemy)` flies the gun's real path (`ShotPreview.preview`, which is `Ballistics.fly`) from a hypothetical spot and
+    reports whether it ends on the enemy, **which face** it enters (the sim's `Shells.tank_hit` on the last segment: `roof` / `front` / ...) and the
+    impact angle. The bot's expected result for a lobbing gun uses that face and angle through `Armour.expected` (a roof hit = thin roof plate =
+    a penetration; test: prediction face = the face of the real `shell_hit`). The fire gate (path blocked by a wall / house) is the old
+    blocked-path rule; a 300 m/s flat shot from the same spot at the same wall holds fire (`line`), the lob flies over (test).
+  - **Flanking (fix round).** Arcing guns **never take the hull-down flank** (the rule is for flat guns: a lob goes over the wall, and when no lob reaches
+    the bot holds a wall spot, stands in its sweet spot or, against a passive enemy, pushes). The P4 flank rule judges an **HE** gun by its damage, not by
+    penetration: HE does damage on a non-pen (a partial), so it only counts as "falls short" below `he_min_fire_dmg_frac`. The 20-run 105 batch (seed 11)
+    had the 105 in `flank` 25 % of the time because every HE partial looked like a loss, and one run showed it spinning for over 60 s: the flank goal
+    is the nearer of two side points and flipped between them (west / east, 100 m apart) as the enemy's heading wobbled, the bot turning back and forth with throttle 0
+    (a goal 126 deg off the nose gives no throttle). A flank under way now **keeps its side** (`_flank_side`, reset when a flank starts). Tests: HE vs AP flank, arc
+    vs a tall wall, the side commit. `arc_shots_over_cover` counts the shots commanded with a low wall across the flat line and the lob clear.
+  - Distance: the class's `stand_m` (howitzer 48, lob 45 m) replaces the level's `engage_range_m` (no `hull_down_engage_mult`: the lob goes over the wall), it
+    backs off inside `range_lo_m` (35 / 32); hold spots lie in `range_lo_m` .. `range_hi_m` (35-62 / 32-58). A spot from which the lob comes down on the roof counts
+    `arc_roof_pref_m` (8 m) nearer when the nearest spot is picked.
+  - **Not trading in the open**: when the bot's reload is above the enemy gun's x `arc_open_reload_factor` (1.3: the 5 s L/24 and 7 s 105
+    against 3.5-3.8 s guns) it looks `arc_seek_mult` (1.5) x as far for a hold spot from which the lob reaches and scores holding it
+    `arc_hold_score` 1.6 (above the flank): "go there first". No such spot: it engages as before.
+  - **HE fire gate**: HE does splash damage on a non-penetration (about 0.1-0.4 of 200), so `he_min_fire_dmg_frac` (0.08) replaces
+    `min_fire_dmg_frac` (0.12) for guns whose `default_ammo` is `he`; HE never ricochets. A flat AP shot at a 300 mm plate is still held (`result`); the same plate does not stop the HE (test).
+  - **B026 (lead snapping): skipped.** The command is one point, and the snap radius `shells.aim_snap_m` (6 m) is smaller than the lead of a slow shell on
+    a crossing target; clamping the lead would give up the lead to gain a hull-centre elevation that an unsnapped shot (distance to the lead point,
+    default aim height) already has within decimetres. Measured in the 10-run sanity batches: 0-5 % `unsnapped` shots for the 105 and the L/24
+    (the 25 % of B058 was before the hold / sweet-spot rules).
+- **Abilities (B069)**: rules in `data/ai/abilities.json`; the new `when`s are in the table above. Sprint / Fighting Withdrawal / Smoke Screen
+  / Smoke Dischargers: `withdrawing` (retreat, or crossing open ground to cover, a hold spot or a push under fire; never at first sight: a
+  hit within 2 s, or an enemy in sight seen firing within 2 s, 15-18 m to go). Brace: `hit_recently` (2 s). Ambush: `holding_spot`.
+  HVAP: `hvap_needed` (AP does not penetrate the face it would hit, the apcr does, by `Armour.expected_vs_tank` with `"apcr"`). Vision Port Shot:
+  `front_shot` (lined up, frontal pen / partial, enemy not blinded / immune). Precision Shot: `precise_shot` (lined up, hull-down target or
+  >= 55 m). Steady Advance: `advancing` (a push; the bot creeps while it runs). Stabilizer / Moving Fire: `moving_shot` unchanged. Quick Lay:
+  `after_turn` unchanged (45 deg in 1.5 s, gun within 1 s of loaded: looked at, sane). Demolition Shot: `never`. `DuelBot` fills a
+  `BotAbilities.Picture` each tick (goal distance, lined up, target distance, hull-down, shot result and face, apcr result).
+- **Passive player (B014), behaviour `push`.** `_calm_ticks` counts ticks with an enemy in sight **within the fire range** (`_fire_range`: the gun's range
+  x `fire_range_frac`, capped by the level's `fire_range_m`; an enemy sighted from afar on a big map is not a standoff) in which nobody fired; no enemy in
+  sight at all resets it. Damage taken resets it; so does the **flash proxy**: the `reload_left_s` of an enemy in sight rising. The reload is hidden state; the proxy stands in for
+  the visible muzzle flash (nothing else of the enemy's gun is read), and the news reaches the brain `reaction_ticks` later (`_flash_queue`), the same
+  delay the sightings have. The `withdrawing` ability condition reads the same delayed flash. After `passive_push_s` (normal 12 s, hard 8 s, easy 0 = never) at
+  hp >= `cover_hp_frac` the bot pushes (utility `push_score` 1.4, below the flank; it also ends a hold): to a hull-down spot nearer the enemy by `push_gain_m` (10 m) within
+  `push_seek_m` (40 m) if there is one, else to `push_range_mult` (0.6) x the fighting distance (the class's near limit for an arc gun), the hull
+  angled as in an engage. The enemy shooting again resets the timer and the bot is back in the normal fight.
+- **Metrics** (`tools/batch.sh duel`, per tank, old fields unchanged): `cover_entries`, `arc_shots_over_cover`, behaviour shares now also
+  `hull_down` and `push`, plus the existing `hull_down_share`, `roof_hits`, `over_obstacle_hits`, `stuck`, ability uses (`--abilities on`). The summary prints
+  "cover entries on reload ..., arc shots over cover ...". New batch options **`--map ID`** and **`--start NAME`** (any start of the map,
+  `random` = one of its starts): `front_01` / `bridge_duel`, `lanes_01` / `mid_duel`; the JSON line gets `map` only when `--map` is given.
+- **Bigger maps**: `BotNav` already treats water as an obstacle (cliffs are `high` obstacles); no sim change was needed. 3-4 run batches of
+  pz4g vs m4_75 and the 105 vs the L/48 on `front_01` / `bridge_duel` and `lanes_01` / `mid_duel` (120 s): no crash, 0 stuck, all duels end in a kill.
+  The wall search skips walls too far to matter (`front_01` runs at about 520 instead of 300 ticks per wall second, results byte-identical).
+- **Numbers** (20 runs, seed 11, `--start random --abilities on --crew-level 5`, normal vs normal; behaviour shares of alive ticks, **not balance**; before = the
+  first 2.6 build, after = the fix round). **m4 howitzer_105 (a) vs pz4g L/48 (b)**: a before: engage 4, flank 25, cover 9, retreat 32, search 21, hull_down 10, push 0 %,
+  stuck 10, hull-down time 21 %, cover entries 1.65 / run, arc shots over cover 25 of 90, roof hits 2 of 58, ground misses 31 %, smoke 31; a after: engage 20, flank 0, cover 18,
+  retreat 9, search 27, hull_down 26, push 0 %, **stuck 0**, hull-down 36 %, cover entries 1.2, arc over cover 48 of 103, roof hits 14 of 80 (17 %), ground misses 21 %, smoke 21,
+  unsnapped 14 of 103 (B026, open); b before / after: flank 0 / 0, stuck 3 / 3, smoke 26 / 19, vision port 22 / 17 (blinds 2 / 10). **pz4g L/24 (a) vs m4_75 (b)**: a before: engage 26,
+  cover 33, retreat 15, search 19, hull_down 8 %, hull-down time 53 %, cover entries 3.55, arc over cover 93 of 137, roof hits 18, quick_lay 36, smoke 24, stuck 4; a after: engage 24,
+  cover 39, retreat 10, search 19, hull_down 8 %, hull-down 51 %, cover entries 3.15, arc over cover 84 of 128, roof hits 12, quick_lay 30, smoke 20, stuck 1; b before: engage 9, flank 9, cover 20,
+  hull_down 29, **push 5 %** (sightings from afar counted as calm), stuck 2; b after: engage 4, flank 3, cover 18, hull_down 50, **push 0 %**, stuck 1, cover entries 0.75, smoke 17,
+  stabilizer 39. The batches show no `push` after the fix (the bots shoot each other): it is the passive-player sandbox case (tests).
+- **Fix round (2026-11-30)**: the flank / spin fix above; calm gating by fire range, reset on lost sight, flash delayed by `reaction_ticks`; smoke while crossing needs
+  real fire; the cover-to-hold relabel and the hold kept down to the cover fraction; `cover_entries` counts only trips where the reload was the sole trigger; the believed shot
+  (`_lob`, `_shot_eval`, `_apcr_result`) is forgotten when there is no target in sight; named consts (`AMMO_APCR`, `AMMO_HE`, `FACE_PROBE_EXTEND`); validator: `hold_range_lo_mult <= hold_range_hi_mult`
+  and the largest `arc_classes.max_speed_mps` reaches `arc_gun_speed_mps`. Tests are trace-based now (hold dropped within 60 ticks of the enemy moving; no `push` while shots / hits keep
+  coming, then `push`; out-of-range and lost-sight calm; flash delay) and a determinism run with a lob gun, hold and push.
+- **Left out**: **B010** (flank rarely reaches a side or rear; an orbit variant was tried and reverted, needs the balancer) and **B011** (stuck events: 0-4 per 10 runs
+  in these batches, positions in `stuck_at`; no cheap fix). `design/BUGS.md` rows B010 / B011 / B026 stay open; B014 / B050 / B058 / B069 are addressed (the row
+  text is the architect's to update).
