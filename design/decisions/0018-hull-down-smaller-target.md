@@ -1,5 +1,5 @@
 # 0018. Hull-down means a smaller target, not stronger armour
-- Status: Accepted
+- Status: Superseded by [0032](0032-readable-damage-curve-no-hull-down.md) (hull-down removed, David 2026-11-30)
 - Date: 2026-11-30
 - Decided by: David (option "smaller target", no armour memorising) + architect
 - Area: game

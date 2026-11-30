@@ -42,3 +42,6 @@ numbers: "side and rear hurt more".
   flank.
 - **Penetration spread on**: `armour.pen_spread_frac` 0.10 by default (David: "I would definitely keep +-10 % pen").
   Damage spread stays 0.
+
+## Amendment (2026-11-30, later): readable curve
+The partial curve and chip value of the earlier amendments are replaced by the piecewise-linear table of [ADR 0032](0032-readable-damage-curve-no-hull-down.md) (100/90/80/70 % break points, chip 10 %). The face bonus by angle and the pen spread stay.

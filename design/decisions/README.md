@@ -46,7 +46,7 @@ game is; the ADRs say *why* and who decided.
 | [0015](0015-hull-is-the-main-target.md) | The hull is the main target: per-shell hit height, vertical spread, aim at the turret when hull-down | Accepted | David + architect |
 | [0016](0016-fair-view-vision-range.md) | Fair view: sight range is a sim rule, gun range <= sight, camera fits one world area on every screen | Accepted | David + architect |
 | [0017](0017-reference-driven-tank-models.md) | Tank models are reference-driven: blueprint-plane method, coordinate specs, fresh-critic rounds; per-tank builder module until the look is approved | Accepted | David (method) + orchestrator |
-| [0018](0018-hull-down-smaller-target.md) | Hull-down means a smaller target (extra vertical spread), no armour changes | Accepted | David + architect |
+| [0018](0018-hull-down-smaller-target.md) | Hull-down means a smaller target (extra vertical spread), no armour changes | Superseded by 0032 | David + architect |
 | [0019](0019-progression-tiers-upgrades-caps.md) | Progression: start light, buy any unlocked tier (skip allowed), team role caps, tiers 0-5, gun / armour-kit / engine upgrades per tank | Accepted | David + architect |
 | [0020](0020-ballistic-shells-heat.md) | Ballistic shells for every gun, arcing HEAT guns, numeric obstacle heights, roof hits, landing preview | Accepted | David + architect |
 | [0021](0021-crew-levels-abilities.md) | Crew XP and levels with skill picks; Q role ability + E tank ability; blinded and smoke vision statuses | Accepted | David + architect |
@@ -60,3 +60,4 @@ game is; the ADRs say *why* and who decided.
 | [0029](0029-maps-by-team-size.md) | Maps by team size: lanes_01 (5v5) and front_01 (8v8-10v10, 3 lanes, supply / repair / observation objectives, no forward respawn) | Accepted (first step) | David + architect |
 | [0030](0030-sloped-hull-hit-volume.md) | Hull hit volume leans back at the front (rear optional) by measured per-tank insets, not the armour slope; `TankDef.hull_profile()` for the overlay | Accepted | orchestrator |
 | [0031](0031-map-terrain-objectives-schema.md) | Map terrain and objectives in the map file: `terrain` water (blocks tanks only) / cliff (high, blocks all), view-only `look` / `ground`, `lanes`, `objectives`; repair yard heals, observation drawn only; maps generated point-symmetric | Accepted | orchestrator |
+| [0032](0032-readable-damage-curve-no-hull-down.md) | Readable damage curve (100/90/80/70 % breaks, chip 10 %); HE always does >= 30 %; hull-down removed, low walls block movement only | Accepted | David + architect |

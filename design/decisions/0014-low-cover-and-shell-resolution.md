@@ -1,5 +1,5 @@
 # 0014. Low cover depth and same-tick shell resolution
-- Status: Accepted
+- Status: Accepted; the low-cover part is superseded by [0032](0032-readable-damage-curve-no-hull-down.md) (low walls block movement only)
 - Date: 2026-11-28
 - Decided by: orchestrator (sim-core); David can overrule
 - Area: sim

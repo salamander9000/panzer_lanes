@@ -106,6 +106,9 @@ built in 2.2); the hit boxes still decide the face (a turret hit uses the turret
 
 ## Damage
 
+**Current rule: [ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md)** (piecewise-linear curve, chip 10 %, HE floor 30 %, no hull-down;
+low walls block movement only). The table below is the original Phase 1 rule.
+
 `r = pen_at_distance / eff` (with ammo modifiers).
 
 | Result | Rule (data `rules/armour.json`) | Damage |

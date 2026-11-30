@@ -49,3 +49,6 @@ behind obstacles", and fast guns that fly flat. Shells used to fly flat with a p
 The 105 mm howitzers (Sherman, Pz IV game fit) fire **HE**, not HEAT: high damage, low penetration. On a non-pen the HE
 still deals damage, reduced by the armour of the face hit (`rules/armour.json` HE keys). Their big pen HEAT rounds
 are removed. The short 75 (L/24) keeps HEAT.
+
+## Amendment (2026-11-30, later)
+HE rounds always do damage, with a floor of 30 %; they never ricochet and never chip ([ADR 0032](0032-readable-damage-curve-no-hull-down.md)).

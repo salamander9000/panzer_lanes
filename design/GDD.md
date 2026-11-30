@@ -37,13 +37,14 @@ progression.
 | 15 | The hull is the main target (per-shell hit height); cross-tier duels not tuned before Phase 2 | [0015](decisions/0015-hull-is-the-main-target.md) |
 | 16 | Fair view: sight range in the sim (~100 m), gun range <= sight, fights at 40-70 m, camera fits one world area on every screen | [0016](decisions/0016-fair-view-vision-range.md) |
 | 17 | Tank models are reference-driven (blueprint planes, fresh-critic rounds), with edge highlights | [0017](decisions/0017-reference-driven-tank-models.md) |
-| 18 | Hull-down means a smaller target, not stronger armour | [0018](decisions/0018-hull-down-smaller-target.md) |
+| 18 | ~~Hull-down means a smaller target~~ (superseded by 32) | [0018](decisions/0018-hull-down-smaller-target.md) |
 | 19 | Start light, buy any unlocked tier (skip allowed), team role caps, tiers 0-5; gun / kit / engine upgrades per tank | [0019](decisions/0019-progression-tiers-upgrades-caps.md) |
 | 20 | Ballistic shells for every gun; arcing HEAT; roof hits | [0020](decisions/0020-ballistic-shells-heat.md) |
 | 21 | Crew levels with skill picks; Q role + E tank abilities; blinded and smoke | [0021](decisions/0021-crew-levels-abilities.md) |
 | 22 | Support role builds emplacements, repairs; AA with call-ins | [0022](decisions/0022-support-role-builds.md) |
 | 23 | One armour set per tank (front / side / rear / roof) for hull and turret | [0023](decisions/0023-one-armour-set-per-tank.md) |
 | 24 | Upgrades can change the model (hull variants from kits, turret variants from guns) | [0024](decisions/0024-upgrades-change-the-model.md) |
+| 32 | Readable damage curve (100/90/80/70 %, chip 10 %), HE always >= 30 %, no hull-down | [0032](decisions/0032-readable-damage-curve-no-hull-down.md) |
 | 29 | Maps by team size: lanes_01 (5v5), front_01 (8v8-10v10, 3 lanes + supply / repair / observation objectives) | [0029](decisions/0029-maps-by-team-size.md) |
 | 31 | Map file carries terrain (water blocks tanks only, cliffs block everything), lanes and objectives; repair yards heal; maps are generated point-symmetric (`tools/maps/`) | [0031](decisions/0031-map-terrain-objectives-schema.md) |
 | 26 | Roster: chassis families per tier with configurations; Germany vs US/UK; prototypes to ~1955 at tiers 4-5 | [0026](decisions/0026-roster-families-configurations.md) |
@@ -58,7 +59,7 @@ progression.
 - **Armour**: one set per tank, front / side / rear plus roof, used for hull and turret alike ([ADR 0023](decisions/0023-one-armour-set-per-tank.md)). Angling raises effective armour; too much
   angle shows the side. Your hull outline shows how strong you are toward each visible enemy.
   [tank_combat](specs/tank_combat.md)
-- **HP**: one pool per tank. Penetration = full damage, partial = reduced, bounce = little or none.
+- **HP**: one pool per tank. Penetration = full damage; below it damage falls in clear steps (90 % pen -> 90 % damage, 80 % -> 70 %, 70 % -> 40 %, less = a 10 % scratch); HE always does at least 30 %; a bounce does none ([ADR 0032](decisions/0032-readable-damage-curve-no-hull-down.md)).
 
 ## Roles and tiers
 

@@ -41,3 +41,6 @@ Phase 1 must end with angling visibly mattering.
   vs turret by this rule.
 - Balance targets for **same tier only** until Phase 2 progression (David, 2026-11-29: upgrades such as the M4's
   76 mm gun will change cross-tier fights, so 1v1 duels across tiers are not tuned now).
+
+## Amendment (2026-11-30)
+The "aim at the turret when the target is hull-down" rule is gone, because hull-down is removed ([ADR 0032](0032-readable-damage-curve-no-hull-down.md)).
