@@ -254,8 +254,8 @@ are shared on this machine) first.
   are **proportion references only**: never imported, traced mesh-for-mesh, or shipped. CC0 Poly Haven textures,
   HDRIs and props are allowed; each one gets a `CREDITS.md` row. Never invent a licence or author: write
   `unknown, check`. No NC/ND assets, no game rips.
-- GPU etiquette (`/data/hotf/tools/ART_TOOLS.md`): `curl -s localhost:8090/api/status`; if `"game"` is not null David is
-  playing: no image generation, no CUDA renders (Cycles CPU only, small).
+- GPU: agents may use the GPU (renders, image generation, real-desktop runs, batches) at any time, even while David plays (David, 2026-11-30); stop tools when done. No need to check the Steam status first; this overrides the etiquette in
+  `/data/hotf/tools/ART_TOOLS.md` for this project.
 - Paths: scripts take `/data/art` paths from the shared helpers (`/data/hotf/tools/art_paths.py` /
   `art_paths.sh`) or from the project's own copy if it has one. Scratch and intermediates in
   `/data/art/work/panzer_lanes/<topic>/`; `/tmp/opencode/<topic>/` only for small, short-lived files (logs, a few

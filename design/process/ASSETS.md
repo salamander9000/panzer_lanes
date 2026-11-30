@@ -49,4 +49,4 @@ David to browse.
 ## Tools
 
 Blender, imagegen (local SDXL on the 1080 Ti), Playwright and the Godot MCP are shared with hotf; how they start and
-the GPU etiquette (no generation while David plays, stop tools when done): `/data/hotf/tools/ART_TOOLS.md`.
+`/data/hotf/tools/ART_TOOLS.md`. GPU: agents may use the GPU (renders, image generation, real-desktop runs, batches) at any time, even while David plays (David, 2026-11-30); stop tools when done; this overrides the "don't while David plays" rule in hotf's notes for this project.

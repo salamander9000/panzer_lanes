@@ -191,10 +191,8 @@ names (`design/specs/tank_combat.md`, `progression.md`, `ai_and_balance.md`) and
 ## How to work
 
 - **Machine etiquette (blackbird is David's gaming PC, 4 cores / 8 threads)**: at most **2** batch processes in
-  parallel, always under `nice -n 19` (`tools/batch.sh` renices itself). Before starting a batch, check that no
-  interactive game runs: `pgrep -af godot` (a non-headless game / editor on the desktop) and
-  `curl -s localhost:8090/api/status` (a Steam game); if one does, do not start, report and wait. Never kill or
-  resume processes someone else paused (state `T`).
+  parallel, always under `nice -n 19` (`tools/batch.sh` renices itself). Batches may run while David plays (David,
+  2026-11-30). Never kill or resume processes someone else paused (state `T`).
 - Use the project's batch runner, `tools/batch.sh`, to run AI-vs-AI games headless with many seeds. Two modes:
   **duels** (tank vs tank on a flat arena, head-on and flanked, optionally the same tank mirrored) and **matches**
   (full bot-vs-bot games on a map). Use at least 200 duels per pairing and 100 matches per configuration unless
