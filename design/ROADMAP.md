@@ -62,6 +62,8 @@ Decided 2026-11-30 ([ADR 0019](decisions/0019-progression-tiers-upgrades-caps.md
 
 Note (2026-11-30, feedback-sim, David's sandbox feedback A10): face bonus only below 45 deg impact, steeper partial curve (chip 0.03), pen spread +-10 % on, 105 howitzers fire HE, Pz IV long 75 = L/48 only, hull hit volume follows the glacis ([ADR 0030](decisions/0030-sloped-hull-hit-volume.md)); [tank_combat as built](specs/tank_combat.md#as-built). Balance stays in 2.6.
 
+Note (2026-11-30, damage-curve, [ADR 0032](decisions/0032-readable-damage-curve-no-hull-down.md)): readable piecewise-linear damage curve (chip 0.10), HE floor 30 %, hull-down removed (low walls block movement only; bots cover behind houses); functional, balance stays in 2.6 (B100). -> David tries it (A16).
+
 **Exit**: every gun, kit and ability feels distinct and fun in the duel; arcing over cover works and reads.
 
 ## Phase 3: match loop vs AI

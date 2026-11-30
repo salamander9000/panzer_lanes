@@ -1,6 +1,6 @@
 extends GutTest
 ## View fairness (ADR 0016 B066, ADR 0018, B023 / B040): every enemy in sight that is on screen is drawn, off screen ones are
-## edge arrows (in the duel); the camera fit's data; the HULL-DOWN tag; the end banner. Sight itself:
+## edge arrows (in the duel); the camera fit's data; the end banner. Sight itself:
 ## tests/sim/test_vision.gd; the older drawing-follows-sight tests: test_fair_view.gd.
 
 var _db: DataDB
@@ -129,49 +129,19 @@ func test_effects_of_an_enemy_in_sight_are_drawn_on_screen_beyond_the_old_rectan
 	assert_true((fx._tracers.values()[0] as FxView.Tracer).shown, "tracer drawn")
 
 
-# --- HULL-DOWN tag ------------------------------------------------------------------------------------------------------
+# --- no HULL-DOWN tag (ADR 0032) ------------------------------------------------------------------------------------------
 
-func test_hull_down_tag_over_a_drawn_enemy_behind_a_low_wall() -> void:
+func test_there_is_no_hull_down_tag_behind_a_low_wall() -> void:
 	var duel := await _duel()
 	var hud: Hud = duel._hud
-	# the low wall wall_nw is at (-18, -30), 1.2 m thick in x: the enemy stands right behind it (west), we shoot from the east
+	# the low wall wall_nw is at (-18, -30): the enemy stands right behind it (west), we shoot from the east: no tag, no method
 	_place(duel, 0, Vector2(12, -30), PI)
 	_place(duel, 1, Vector2(-23, -30), 0.0)
 	_refresh(duel)
 	assert_true(duel._views[1].visible, "35 m: drawn")
-	var tags := hud.hull_down_tags()
-	assert_eq(tags.size(), 1, "one tag, over the enemy")
-	assert_eq(tags[0]["id"], 1)
-	assert_false(tags[0]["own"])
-	var bar_top: Vector2 = duel._cam.screen_of(ViewUtil.v3(Vector2(-23, -30), 0.0))
-	assert_lt((tags[0]["screen"] as Vector2).y, bar_top.y, "above the tank")
-	# in the open: no tag
-	_place(duel, 1, Vector2(-5, -30), 0.0)
-	_refresh(duel)
-	assert_eq(hud.hull_down_tags().size(), 0, "no wall between: no tag")
-
-
-func test_hull_down_tag_on_the_own_tank_when_it_is_the_one_behind_the_wall() -> void:
-	var duel := await _duel()
-	var hud: Hud = duel._hud
-	_place(duel, 0, Vector2(-23, -30), 0.0)   # we are behind the wall, the enemy east of it
-	_place(duel, 1, Vector2(12, -30), PI)
-	_refresh(duel)
-	var tags := hud.hull_down_tags()
-	assert_eq(tags.size(), 1, "only the own tag: the enemy stands in the open")
-	assert_true(tags[0]["own"])
-	assert_eq(tags[0]["id"], 0)
-	duel._match.state.tanks[1].alive = false   # a dead shooter does not count
-	_refresh(duel)
-	assert_eq(hud.hull_down_tags().size(), 0)
-
-
-func test_hull_down_tag_keys_are_in_the_data() -> void:
-	var tag: Dictionary = _db.view("hud")["hull_down_tag"]
-	assert_eq(tag["text"], "HULL-DOWN")
-	assert_gt(float(tag["font_size"]), 0.0)
-	assert_eq((tag["color"] as Array).size(), 4)
-	assert_true(tag.has("offset_px"))
+	assert_false(hud.has_method("hull_down_tags"), "the tag is gone")
+	assert_false(hud._cfg.has("hull_down_tag"), "and its data")
+	assert_false(_db.view("hud").has("hull_down_tag"))
 
 
 # --- end banner ---------------------------------------------------------------------------------------------------------

@@ -64,12 +64,10 @@ const _SIM_SCHEMA: Dictionary = {
 	"reverse_steer_inverted_default": "bool",
 	"wreck_lifetime_s": "nonneg",
 	"shells": {
-		"low_cover_m": "pos",
 		"aim_hull_frac": "frac",
 		"aim_snap_m": "pos",
 		"default_aim_height_m": "nonneg",
 		"vertical_dispersion_mult": "nonneg",
-		"hull_down_vertical_mult": "pos",
 	},
 	"ballistics": {
 		"gravity_mps2": "pos",
@@ -91,14 +89,9 @@ const _ARMOUR_RULES_SCHEMA: Dictionary = {
 	"pen_spread_frac?": "frac",
 	"damage_spread_frac?": "frac",
 	"ricochet_damage_mult": "frac",
-	"partial_r_min": "frac",
-	"partial_min_mult": "frac",
-	"partial_curve_exp": "pos",
+	"damage_curve": "arr",   # list of [r, mult] pairs: _check_armour_rules
 	"chip_mult": "frac",
 	"face_bonus_max_angle_deg": "pos",   # <= 90: _check_armour_rules
-	"he_splash_damage_mult": "frac",
-	"he_armour_factor": "frac",
-	"he_reference_mm": "pos",
 	"he_min_mult": "frac",
 }
 
@@ -618,12 +611,6 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"marker_line_px": "nonneg",
 		"marker_color": "color",
 		"marker_font_size": "nonneg",
-	},
-	"hull_down_tag": {
-		"text": "str",
-		"font_size": "pos",
-		"color": "color",
-		"offset_px": "float",
 	},
 	"hitbox_overlay": {
 		"key": "str",
@@ -1155,9 +1142,7 @@ const _AI_LEVEL: Dictionary = {
 	"flank_trigger_frac": "frac",
 	"cover_hp_frac": "frac",
 	"cover_reload_frac": "nonneg",
-	"hold_hp_frac": "nonneg",
 	"passive_push_s": "nonneg",
-	"hull_down_engage_mult": "pos",
 }
 
 const _AI_BRAIN: Dictionary = {
@@ -1180,7 +1165,6 @@ const _AI_BRAIN: Dictionary = {
 	"flank_release_mult": "pos",
 	"flank_gain_frac": "frac",
 	"flank_deficit_frac": "nonneg",
-	"hull_down_flank_chance": "frac",
 	"flank_step_deg": "pos",
 	"cover_reload_score": "nonneg",
 	"cover_hp_score": "nonneg",
@@ -1227,24 +1211,16 @@ const _AI_BRAIN: Dictionary = {
 	"align_zero_deg": "pos",
 	"stuck_driven_throttle": "frac",
 	"stuck_driven_frac": "frac",
-	"hold_seek_m": "pos",
-	"hold_range_lo_mult": "nonneg",
-	"hold_range_hi_mult": "pos",
-	"hold_score": "nonneg",
-	"hold_sight_margin_m": "nonneg",
 	"hold_arrive_m": "pos",
-	"hold_hide_margin_m": "nonneg",
-	"hold_cooldown_s": "nonneg",
+	"line_block_s": "pos",
+	"unblock_step_m": "pos",
+	"unblock_max_m": "pos",
+	"unblock_angles": "int+",
+	"unblock_commit_s": "pos",
 	"push_score": "nonneg",
 	"push_range_mult": "pos",
-	"push_seek_m": "pos",
-	"push_gain_m": "nonneg",
 	"he_min_fire_dmg_frac": "frac",
 	"arc_gun_speed_mps": "pos",
-	"arc_open_reload_factor": "pos",
-	"arc_seek_mult": "pos",
-	"arc_hold_score": "nonneg",
-	"arc_roof_pref_m": "nonneg",
 	"arc_classes": "obj",
 }
 
@@ -1815,6 +1791,8 @@ func _check_ai_difficulty(d: Dictionary, rel: String) -> void:
 		if _is_num(b.get("fire_tol_min_deg")) and _is_num(b.get("fire_tol_max_deg")) \
 				and float(b["fire_tol_min_deg"]) > float(b["fire_tol_max_deg"]):
 			_err(rel, "brain.fire_tol_min_deg", "must not be above brain.fire_tol_max_deg")
+		if _is_num(b.get("unblock_step_m")) and _is_num(b.get("unblock_max_m")) and float(b["unblock_max_m"]) < float(b["unblock_step_m"]):
+			_err(rel, "brain.unblock_max_m", "must not be below brain.unblock_step_m")
 		if _is_num(b.get("cover_seek_m")) and _is_num(b.get("cover_search_m")) \
 				and float(b["cover_seek_m"]) > float(b["cover_search_m"]):
 			_err(rel, "brain.cover_seek_m", "must not be above brain.cover_search_m (the retreat looks at least as far)")
@@ -1823,9 +1801,6 @@ func _check_ai_difficulty(d: Dictionary, rel: String) -> void:
 			_err(rel, "brain.align_full_deg", "must be below brain.align_zero_deg, which must be below 90")
 	if brain is Dictionary:
 		var hb: Dictionary = brain
-		if _is_num(hb.get("hold_range_lo_mult")) and _is_num(hb.get("hold_range_hi_mult")) \
-				and float(hb["hold_range_lo_mult"]) > float(hb["hold_range_hi_mult"]):
-			_err(rel, "brain.hold_range_lo_mult", "must not be above brain.hold_range_hi_mult")
 		var cls: Variant = hb.get("arc_classes")
 		if cls is Dictionary and _is_num(hb.get("arc_gun_speed_mps")):
 			var top := 0.0
@@ -2376,12 +2351,43 @@ static func _elevation_ok(deg: float) -> bool:
 	return deg > -90.0 and deg < 90.0
 
 
-## `rules/armour.json` cross-checks: the face bonus angle is at most 90 degrees, `partial_r_min` is below 1.
+## `rules/armour.json` cross-checks: the face bonus angle is at most 90 degrees; `damage_curve` (ADR 0032) is a list of
+## `[r, mult]` pairs, `r` strictly descending, the first `r` exactly 1.0, every `mult` in (0, 1] and not above the one before (the damage
+## never rises as the penetration ratio falls), and `chip_mult` is below the last `mult` (a chip is worse than the worst partial).
 func _check_armour_rules(d: Dictionary, rel: String) -> void:
 	if _is_num(d.get("face_bonus_max_angle_deg")) and float(d["face_bonus_max_angle_deg"]) > 90.0:
 		_err(rel, "face_bonus_max_angle_deg", "must be at most 90 degrees")
-	if _is_num(d.get("partial_r_min")) and float(d["partial_r_min"]) >= 1.0:
-		_err(rel, "partial_r_min", "must be below 1 (the partial band is partial_r_min .. 1)")
+	var curve: Variant = d.get("damage_curve")
+	if typeof(curve) != TYPE_ARRAY:
+		return   # missing / wrong type: reported by the schema
+	var pts: Array = curve
+	if pts.is_empty():
+		_err(rel, "damage_curve", "needs at least one [r, mult] point (the first is [1.0, 1.0])")
+		return
+	var prev_r := INF
+	var prev_m := 1.0
+	for i in pts.size():
+		var path := "damage_curve[%d]" % i
+		var pt: Variant = pts[i]
+		if typeof(pt) != TYPE_ARRAY or (pt as Array).size() != 2 or not _is_num(pt[0]) or not _is_num(pt[1]):
+			_err(rel, path, "expected [r, mult] (two numbers), got %s" % _describe(pt))
+			return
+		var r := float(pt[0])
+		var m := float(pt[1])
+		if i == 0 and r != 1.0:
+			_err(rel, path, "the first point must have r exactly 1.0, got %s" % str(pt[0]))
+		if r <= 0.0:
+			_err(rel, path, "r must be > 0, got %s" % str(pt[0]))
+		elif r >= prev_r:
+			_err(rel, path, "r must be strictly descending (%s is not below %s)" % [str(pt[0]), str(prev_r)])
+		if m <= 0.0 or m > 1.0:
+			_err(rel, path, "mult must be in (0, 1], got %s" % str(pt[1]))
+		elif m > prev_m:
+			_err(rel, path, "mult must not rise as r falls (%s is above the %s before it)" % [str(pt[1]), str(prev_m)])
+		prev_r = r
+		prev_m = m
+	if _is_num(d.get("chip_mult")) and float(d["chip_mult"]) >= prev_m:
+		_err(rel, "chip_mult", "must be below the last damage_curve mult (%s): a chip is worse than the worst partial" % str(prev_m))
 
 
 ## Sloped hull ends of a tank file's `shape.hull`: each `from` height is below the hull height, and the two top insets

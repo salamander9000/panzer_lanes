@@ -266,7 +266,6 @@ func _draw() -> void:
 	_locate_cursor(own)
 	_draw_tank_markers()
 	_draw_enemy_bars(own)
-	_draw_hull_down_tags()
 	_draw_blinded_tags()
 	_draw_edge_arrows()
 	_draw_hit_directions()
@@ -340,7 +339,7 @@ func _screen_run(pts: Array[Vector3], from: int, to: int, shift: Vector3) -> Pac
 ## The predicted path from the muzzle (`hud.json` `aim_line`, `spread_preview`): coloured by the predicted armour result on the
 ## tank it ends on ([method SpreadPreview.result_color] of [method ShotPreview.predict_hit]; white when it hits no visible
 ## enemy), normal up to the aim point and fainter beyond it, ending in a landing ring (where the shell comes down or hits) or,
-## when a wall, house, wreck or ally stops it short of the aim point, a red X. A partly obstructed cone (some of the sampled
+## when a house, wreck or ally stops it short of the aim point, a red X. A partly obstructed cone (some of the sampled
 ## rays are blocked) adds a ring mark where the nearest blocked ray ends and a dashed segment of the obstruction colour on
 ## the line. Mode `band` adds the band under the line and puts the number at its far end; mode `line` leaves the number to the
 ## reticle. The spread circle of the gun's present dispersion goes at the aim point. View only: the path, the block rule, the
@@ -352,7 +351,7 @@ func _draw_aim_line(own: TankState) -> void:
 	var sc: Dictionary = _cfg["spread_preview"]
 	_spread = _spread_sample(own, pv)
 	var pred := ShotPreview.predict_hit(view, own, pv, _match.rules)
-	var col := SpreadPreview.result_color(pred, _match.rules.armour.partial_r_min, sc["result_colors"])
+	var col := SpreadPreview.result_color(pred, _match.rules.armour.curve_r_min(), sc["result_colors"])
 	var texts: Dictionary = sc["texts"]
 	_aim_text = SpreadPreview.result_text(pred, texts)
 	_aim_text_color = col
@@ -469,7 +468,7 @@ func _draw_spread_band(own: TankState, path: Array[Vector3], split: int, shift: 
 
 ## The current dispersion at the aim point: an ellipse on the ground, half-width `distance x tan(yaw cone)` across the line
 ## of fire, half-length `distance x tan(elevation cone)` along it (the height error at the target drawn as depth). The
-## cones are [method Gun.cone_rad] / [method Gun.vertical_cone_rad] (bloom from moving and turning, hull-down widening).
+## cones are [method Gun.cone_rad] / [method Gun.vertical_cone_rad] (bloom from moving and turning).
 func _draw_spread(own: TankState, pv: Dictionary) -> void:
 	var c: Dictionary = _cfg["spread_circle"]
 	var gun := own.def.gun
@@ -482,7 +481,7 @@ func _draw_spread(own: TankState, pv: Dictionary) -> void:
 	var centre := muzzle + dir * d
 	var min_axis := float(c["min_semi_axis_m"])
 	var half_w := maxf(d * tan(Gun.cone_rad(own)), min_axis)
-	var half_l := maxf(d * tan(Gun.vertical_cone_rad(own, bool(pv["hull_down"]), _match.rules)), min_axis)
+	var half_l := maxf(d * tan(Gun.vertical_cone_rad(own, _match.rules)), min_axis)
 	var side := Vector2(-dir.y, dir.x)
 	var pts := PackedVector2Array()
 	var n := int(c["segments"])
@@ -616,53 +615,11 @@ func _draw_enemy_bars(own: TankState) -> void:
 		_text(Vector2(s.x - w, s.y - 4), _name_of(t), int(c["name_size"]), Color(1, 1, 1, fade), HORIZONTAL_ALIGNMENT_CENTER, w * 2.0)
 
 
-# --- hull-down tags (ADR 0018) -----------------------------------------------------------------------------------
-
-## Muzzle point of [param t] in the sim plane (where its shots start; the origin the sim's hull-down test uses).
-static func _muzzle_of(t: TankState) -> Vector2:
-	return t.muzzle()
-
-
-## "HULL-DOWN" tags `[{id, own, screen}]` (ADR 0018, [method ShellAim.hull_down]): one over each drawn enemy that is
-## hull-down from the own tank's muzzle, and one (`own` true, over the own tank) when the own tank is hull-down from a drawn
-## enemy's muzzle. `screen` is the tag's anchor (text baseline, centred) `hull_down_tag.offset_px` above the tank's bar line.
-## Asked once per frame; only drawn enemies count, so a tag never gives away an unseen tank.
-func hull_down_tags() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	if _match == null or _cam == null or _sight == null or not _cfg.has("hull_down_tag"):
-		return out
-	var tag: Dictionary = _cfg["hull_down_tag"]
-	var bar: Dictionary = _cfg["enemy_bar"]
-	var own := _match.state.tanks[_own_id]
-	var map := _match.state.map
-	var own_hidden := false
-	for id in enemy_bar_ids():
-		var t := _match.state.tanks[id]
-		if own.alive and ShellAim.hull_down(map, _muzzle_of(own), t, _match.rules):
-			var s := _cam.screen_of(_tank_top(t, float(bar["above_m"])))
-			if s != Vector2.INF:
-				out.append({"id": id, "own": false, "screen": s + Vector2(0.0, -float(tag["offset_px"]))})
-		if own.alive and ShellAim.hull_down(map, _muzzle_of(t), own, _match.rules):
-			own_hidden = true
-	if own_hidden:
-		var s := _cam.screen_of(_tank_top(own, float(bar["above_m"])))
-		if s != Vector2.INF:
-			out.append({"id": _own_id, "own": true, "screen": s + Vector2(0.0, -float(tag["offset_px"]))})
-	return out
-
+# --- tank anchors -------------------------------------------------------------------------------------------------
 
 func _tank_top(t: TankState, above_m: float) -> Vector3:
 	var base := _views[t.id].hull_root.global_position
 	return base + Vector3(0.0, t.def.hull_height_m + t.def.turret_height_m + above_m, 0.0)
-
-
-func _draw_hull_down_tags() -> void:
-	if not _cfg.has("hull_down_tag"):
-		return
-	var tag: Dictionary = _cfg["hull_down_tag"]
-	for h in hull_down_tags():
-		_text(h["screen"], String(tag["text"]), int(tag["font_size"]), ViewUtil.color(tag["color"]),
-			HORIZONTAL_ALIGNMENT_CENTER, 200.0, -1, Color(0, 0, 0, -1), -100.0)
 
 
 # --- blinded enemies ----------------------------------------------------------------------------------------------

@@ -575,10 +575,7 @@ func test_sim_rules_checks() -> void:
 	_assert_error(errors, ["rules/sim.json: wreck_lifetime_s: missing required key"])
 	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d.erase("shells"))
 	_assert_error(errors, ["rules/sim.json: shells: missing required key"])
-	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["shells"]["low_cover_m"] = 0)
-	_assert_error(errors, ["rules/sim.json: shells.low_cover_m: must be > 0"])
-	for key: String in ["aim_hull_frac", "aim_snap_m", "default_aim_height_m", "vertical_dispersion_mult",
-			"hull_down_vertical_mult"]:
+	for key: String in ["aim_hull_frac", "aim_snap_m", "default_aim_height_m", "vertical_dispersion_mult"]:
 		errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["shells"].erase(key))
 		_assert_error(errors, ["rules/sim.json: shells.%s: missing required key" % key])
 	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["shells"]["aim_hull_frac"] = 1.5)
@@ -587,10 +584,11 @@ func test_sim_rules_checks() -> void:
 	_assert_error(errors, ["rules/sim.json: shells.aim_snap_m: must be > 0"])
 	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["shells"]["vertical_dispersion_mult"] = -0.1)
 	_assert_error(errors, ["rules/sim.json: shells.vertical_dispersion_mult: must be >= 0"])
-	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["shells"]["hull_down_vertical_mult"] = 0)
-	_assert_error(errors, ["rules/sim.json: shells.hull_down_vertical_mult: must be > 0"])
-	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["shells"]["hull_down_vertical_mult"] = "2")
-	_assert_error(errors, ["rules/sim.json: shells.hull_down_vertical_mult: expected a number"])
+	# ADR 0032: the hull-down keys are gone, the real and fixture rules do not have them
+	for dir: String in ["res://data", "res://tests/fixtures/data_valid"]:
+		var sim: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "/rules/sim.json"))
+		assert_false((sim["shells"] as Dictionary).has("low_cover_m"), dir)
+		assert_false((sim["shells"] as Dictionary).has("hull_down_vertical_mult"), dir)
 	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d.erase("movement"))
 	_assert_error(errors, ["rules/sim.json: movement: missing required key"])
 	errors = _load_mutated("rules/sim.json", func(d: Dictionary) -> void: d["movement"]["standing_speed_mps"] = 0)
@@ -600,31 +598,79 @@ func test_sim_rules_checks() -> void:
 func test_armour_rules_checks() -> void:
 	var errors := _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d.erase("chip_mult"))
 	_assert_error(errors, ["rules/armour.json: chip_mult: missing required key"])
-	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["partial_r_min"] = 1.5)
-	_assert_error(errors, ["rules/armour.json: partial_r_min: must be between 0 and 1"])
-	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d.erase("he_armour_factor"))
-	_assert_error(errors, ["rules/armour.json: he_armour_factor: missing required key"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d.erase("damage_curve"))
+	_assert_error(errors, ["rules/armour.json: damage_curve: missing required key"])
 
 
 func test_armour_rules_new_keys_are_required_and_checked() -> void:
-	# 2026-11-30 sandbox feedback: face bonus angle, partial curve exponent, HE scaling
-	for key in ["face_bonus_max_angle_deg", "partial_curve_exp", "he_reference_mm", "he_min_mult"]:
+	for key in ["face_bonus_max_angle_deg", "damage_curve", "he_min_mult"]:
 		var errors := _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d.erase(key))
 		_assert_error(errors, ["rules/armour.json: %s: missing required key" % key])
-	var errors := _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["partial_curve_exp"] = 0)
-	_assert_error(errors, ["rules/armour.json: partial_curve_exp: must be > 0"])
-	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["partial_curve_exp"] = -1)
-	_assert_error(errors, ["rules/armour.json: partial_curve_exp: must be > 0"])
-	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["he_reference_mm"] = 0)
-	_assert_error(errors, ["rules/armour.json: he_reference_mm: must be > 0"])
-	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["he_min_mult"] = 1.5)
+	var errors := _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["he_min_mult"] = 1.5)
 	_assert_error(errors, ["rules/armour.json: he_min_mult: must be between 0 and 1"])
 	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["face_bonus_max_angle_deg"] = 91)
 	_assert_error(errors, ["rules/armour.json: face_bonus_max_angle_deg: must be at most 90"])
 	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["face_bonus_max_angle_deg"] = 90)
 	assert_eq(errors, PackedStringArray(), "90 is the largest angle (every glancing hit keeps the bonus)")
-	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["partial_r_min"] = 1.0)
-	_assert_error(errors, ["rules/armour.json: partial_r_min: must be below 1"])
+
+
+func test_damage_curve_checks() -> void:
+	# ADR 0032: a list of [r, mult] pairs, r strictly descending from exactly 1.0, mult in (0, 1]
+	var errors := _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["damage_curve"] = "x")
+	_assert_error(errors, ["rules/armour.json: damage_curve: expected an array"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["damage_curve"] = [])
+	_assert_error(errors, ["rules/armour.json: damage_curve: needs at least one"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["damage_curve"] = [[0.95, 1.0], [0.7, 0.4]])
+	_assert_error(errors, ["damage_curve[0]", "first point must have r exactly 1.0"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["damage_curve"] = [[1.0, 1.0], [0.8, 0.7], [0.8, 0.5]])
+	_assert_error(errors, ["damage_curve[2]", "strictly descending"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["damage_curve"] = [[1.0, 1.0], [0.7, 0.4], [0.8, 0.5]])
+	_assert_error(errors, ["damage_curve[2]", "strictly descending"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["damage_curve"] = [[1.0, 1.0], [0.7, 0.0]])
+	_assert_error(errors, ["damage_curve[1]", "mult must be in (0, 1]"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["damage_curve"] = [[1.0, 1.0], [0.7, 1.2]])
+	_assert_error(errors, ["damage_curve[1]", "mult must be in (0, 1]"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["damage_curve"] = [[1.0, 1.0], [0.0, 0.5]])
+	_assert_error(errors, ["damage_curve[1]", "r must be > 0"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["damage_curve"] = [[1.0, 1.0], ["a", 0.5]])
+	_assert_error(errors, ["damage_curve[1]", "expected [r, mult]"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["damage_curve"] = [[1.0]])
+	_assert_error(errors, ["damage_curve[0]", "expected [r, mult]"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["damage_curve"] = [[1.0, 1.0]])
+	assert_eq(errors, PackedStringArray(), "a single point is a valid curve (full damage down to r 1, then chip)")
+
+
+func test_damage_curve_never_rises_and_the_chip_is_below_it() -> void:
+	var errors := _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["damage_curve"] = [[1.0, 0.8], [0.8, 0.9]])
+	_assert_error(errors, ["damage_curve[1]", "must not rise as r falls"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["damage_curve"] = [[1.0, 1.0], [0.9, 0.5], [0.8, 0.6]])
+	_assert_error(errors, ["damage_curve[2]", "must not rise as r falls"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["damage_curve"] = [[1.0, 1.0], [0.8, 1.0], [0.7, 0.4]])
+	assert_eq(errors, PackedStringArray(), "equal neighbours are fine (a plateau)")
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["chip_mult"] = 0.4)
+	_assert_error(errors, ["chip_mult", "must be below the last damage_curve mult"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["chip_mult"] = 0.5)
+	_assert_error(errors, ["chip_mult", "must be below the last damage_curve mult"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["chip_mult"] = 0.39)
+	assert_eq(errors, PackedStringArray(), "just below the last mult (0.4)")
+
+
+func test_removed_hull_down_and_old_curve_keys_are_not_in_the_rules() -> void:
+	for dir: String in ["res://data", "res://tests/fixtures/data_valid"]:
+		var armour: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "/rules/armour.json"))
+		for key: String in ["partial_r_min", "partial_min_mult", "partial_curve_exp", "he_splash_damage_mult", "he_armour_factor",
+				"he_reference_mm"]:
+			assert_false(armour.has(key), "%s/rules/armour.json has no %s" % [dir, key])
+		assert_true(armour.has("damage_curve"))
+		var text := FileAccess.get_file_as_string(dir + "/rules/sim.json")
+		assert_false(text.contains("\"low_cover_m\""), dir)
+		assert_false(text.contains("\"hull_down_vertical_mult\""), dir)
+		var ai: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "/ai/difficulty.json"))
+		for key: String in ["hull_down_flank_chance", "hold_score", "hold_seek_m", "push_seek_m", "arc_hold_score"]:
+			assert_false((ai["brain"] as Dictionary).has(key), "%s has no brain.%s" % [dir, key])
+		for lv: String in ai["levels"]:
+			assert_false((ai["levels"][lv] as Dictionary).has("hull_down_engage_mult"))
+			assert_false((ai["levels"][lv] as Dictionary).has("hold_hp_frac"))
 
 
 func test_ai_file_needs_id_and_source() -> void:
@@ -1510,28 +1556,8 @@ func test_hud_hitbox_overlay_is_checked() -> void:
 			["hitbox_overlay.cross_m", "> 0"])
 
 
-func test_hud_hull_down_tag_is_checked() -> void:
-	var tag: Dictionary = _real_view("hud")["hull_down_tag"]
-	assert_eq(tag["text"], "HULL-DOWN")
-	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d.erase("hull_down_tag")),
-			["view/hud.json", "hull_down_tag", "missing"])
-	for key: String in ["text", "font_size", "color", "offset_px"]:
-		_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"].erase(key)),
-				["view/hud.json", "hull_down_tag." + key, "missing"])
-	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"]["text"] = ""),
-			["hull_down_tag.text", "non-empty string"])
-	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"]["text"] = 5),
-			["hull_down_tag.text", "string"])
-	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"]["font_size"] = 0),
-			["hull_down_tag.font_size", "> 0"])
-	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"]["color"] = [1, 1, 1, 1, 1]),
-			["hull_down_tag.color", "colour"])
-	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"]["color"] = [1, 1, 2, 1]),
-			["hull_down_tag.color", "colour"])
-	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"]["offset_px"] = "up"),
-			["hull_down_tag.offset_px", "number"])
-	assert_eq(_view_mut("hud", func(d: Dictionary) -> void: d["hull_down_tag"]["offset_px"] = -4), PackedStringArray(),
-			"a negative offset (below the bar line) is a number too")
+func test_hud_has_no_hull_down_tag_any_more() -> void:
+	assert_false(_real_view("hud").has("hull_down_tag"), "ADR 0032")
 
 
 func test_sandbox_and_ability_view_data_are_checked() -> void:
@@ -1757,17 +1783,6 @@ func test_real_models_json_loads_clean_with_the_real_tanks() -> void:
 	var db := DataDB.new()
 	assert_eq(db.load_dir("res://data"), PackedStringArray())
 	assert_true(db.has_view("models"))
-
-
-func test_ai_hull_down_keys_are_checked() -> void:
-	var errors := _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"].erase("hull_down_flank_chance"))
-	_assert_error(errors, ["ai/difficulty.json: brain.hull_down_flank_chance: missing required key"])
-	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["hull_down_flank_chance"] = 1.5)
-	_assert_error(errors, ["ai/difficulty.json: brain.hull_down_flank_chance: must be between 0 and 1"])
-	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["levels"]["hard"].erase("hull_down_engage_mult"))
-	_assert_error(errors, ["ai/difficulty.json: levels.hard.hull_down_engage_mult: missing required key"])
-	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["levels"]["easy"]["hull_down_engage_mult"] = 0)
-	_assert_error(errors, ["ai/difficulty.json: levels.easy.hull_down_engage_mult: must be > 0"])
 
 
 # --- ballistics, one armour set, loadouts (ADR 0020, 0023, 0019) ------------------------------------------------------

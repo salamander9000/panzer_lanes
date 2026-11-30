@@ -12,7 +12,7 @@ extends RefCounted
 ## [codeblock]
 ## var view := ShotPreview.view_state(m.state, team, Vision.team_visible_enemies(m.state, team))
 ## var p := ShotPreview.preview(view, tank, aim_point, m.rules)
-## if p["path_blocked"]: ...   # a wall, house, wreck or ally is in the way before the aim point
+## if p["path_blocked"]: ...   # a house, wreck or ally is in the way before the aim point
 ## [/codeblock]
 
 
@@ -34,15 +34,15 @@ static func view_state(state: MatchState, team: int, seen_enemy_ids: Array[int])
 ## present turret yaw, from its muzzle. Returns the dictionary of [method Ballistics.fly] (`path`, `landing_point`,
 ## `time_of_flight_s`, `end_kind`, `end_id`, `peak_height_m`, ...) plus:
 ## - `elevation_deg`, `clamped`, `reachable`: the launch ([method Ballistics.launch]);
-## - `aim_distance_m`, `aim_height_m`, `hull_down`, `target`: the aimed point as the sim would take it ([method
+## - `aim_distance_m`, `aim_height_m`, `target`: the aimed point as the sim would take it ([method
 ##   ShellAim.aim_at]; `target` the intended tank id or -1);
 ## - `reach_m`: horizontal distance from the muzzle to where the path ends;
 ## - `aim_index`: index in `path` of the first point at or beyond the aim distance, -1 when the path ended before it;
-## - `path_blocked` (not the `blocked` of [method Ballistics.fly], which is any hit): a `low` / `high` obstacle, a wreck or a tank of the shooter's team stops the shell more than
+## - `path_blocked` (not the `blocked` of [method Ballistics.fly], which is any hit): a `high` obstacle, a wreck or a tank of the shooter's team stops the shell more than
 ##   `rules.path_margin_m` short of the aim distance (it would never reach the aim point);
 ## - `lands_short`: the shell comes down (ground, range, bounds) more than the margin short of the aim distance (the aim
 ##   point is out of reach of the gun's elevation or range);
-## - `blocker`: what blocked it (`obstacle` / `low_cover` / `ally`), else `""`.
+## - `blocker`: what blocked it (`obstacle` / `ally`), else `""`.
 ## [param view] is normally a [method view_state].
 static func preview(view: MatchState, shooter: TankState, aim_point: Vector2, rules: SimRules) -> Dictionary:
 	var gun := shooter.def.gun
@@ -69,7 +69,6 @@ static func preview(view: MatchState, shooter: TankState, aim_point: Vector2, ru
 	res["reachable"] = l["reachable"]
 	res["aim_distance_m"] = aim_dist
 	res["aim_height_m"] = float(aim["height"])
-	res["hull_down"] = bool(aim["hull_down"])
 	res["target"] = target.id if target != null else -1
 	res["reach_m"] = reach
 	res["aim_index"] = aim_index
@@ -82,7 +81,7 @@ static func preview(view: MatchState, shooter: TankState, aim_point: Vector2, ru
 ## One shell of [param shooter] with the yaw error [param yaw_err] and the elevation error [param elev_err] (rad), as [method
 ## Gun.update] launches it at the aim point of [param pv] (a [method preview] of the same [param view]) and flown through
 ## [param view]: the same launch as [method preview] plus the errors, along the turret yaw + [param yaw_err]. Returns
-## `{path, end, end_kind, blocked}`; `blocked` is the rule of [method preview] (`path_blocked`: a wall, house, wreck or ally stops it
+## `{path, end, end_kind, blocked}`; `blocked` is the rule of [method preview] (`path_blocked`: a house, wreck or ally stops it
 ## more than `path_margin_m` short of the aim distance). The spread preview flies its dispersion samples with it.
 static func ray(view: MatchState, shooter: TankState, pv: Dictionary, rules: SimRules, yaw_err: float,
 		elev_err: float) -> Dictionary:
@@ -124,7 +123,7 @@ static func predict_hit(view: MatchState, shooter: TankState, pv: Dictionary, ru
 		"r": res["r"], "result": res["result"], "damage": res["damage"], "face_mult": res["face_mult"]}
 
 
-## The rule of [member preview]'s `blocker` for a flown [param res] ([method Ballistics.fly]): `obstacle` / `low_cover` /
+## The rule of [member preview]'s `blocker` for a flown [param res] ([method Ballistics.fly]): `obstacle` /
 ## `ally` when the flight ended that way more than `path_margin_m` short of [param aim_dist], else `""`.
 static func _blocker(view: MatchState, shooter: TankState, res: Dictionary, aim_dist: float, rules: SimRules) -> String:
 	var end: Vector3 = res["landing_point"]
@@ -133,7 +132,7 @@ static func _blocker(view: MatchState, shooter: TankState, res: Dictionary, aim_
 	if reach >= aim_dist - rules.path_margin_m:
 		return ""
 	var kind: String = res["end_kind"]
-	if kind == "obstacle" or kind == "low_cover":
+	if kind == "obstacle":
 		return kind
 	if kind == "tank":
 		var hit := _tank(view, int(res["end_id"]))

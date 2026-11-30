@@ -228,21 +228,37 @@ func test_the_2_6_ability_conditions_validate_with_their_parameters() -> void:
 	_assert_error(errors, ["rules.sprint.min_goal_m", "missing required key"])
 
 
+func test_the_sidestep_keys_are_checked() -> void:
+	for key in ["line_block_s", "unblock_step_m", "unblock_max_m", "unblock_angles", "unblock_commit_s"]:
+		var errors := _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"].erase(key))
+		_assert_error(errors, ["brain.%s" % key, "missing required key"])
+	var errors := _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["line_block_s"] = 0)
+	_assert_error(errors, ["brain.line_block_s", "must be > 0"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["unblock_commit_s"] = 0)
+	_assert_error(errors, ["brain.unblock_commit_s", "must be > 0"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void:
+		d["brain"]["unblock_step_m"] = 10
+		d["brain"]["unblock_max_m"] = 5)
+	_assert_error(errors, ["brain.unblock_max_m", "must not be below brain.unblock_step_m"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void:
+		d["brain"]["unblock_step_m"] = 5
+		d["brain"]["unblock_max_m"] = 5)
+	assert_eq(errors, PackedStringArray(), "equal is one ring")
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["unblock_angles"] = 0)
+	_assert_error(errors, ["brain.unblock_angles", "must be >= 1"])
+
+
 func test_the_2_6_difficulty_keys_and_arc_classes_are_checked() -> void:
 	var errors := _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["levels"]["normal"].erase("cover_reload_frac"))
 	_assert_error(errors, ["levels.normal.cover_reload_frac", "missing required key"])
-	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"].erase("hold_score"))
-	_assert_error(errors, ["brain.hold_score", "missing required key"])
+	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"].erase("push_score"))
+	_assert_error(errors, ["brain.push_score", "missing required key"])
 	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["arc_classes"]["lob"].erase("stand_m"))
 	_assert_error(errors, ["brain.arc_classes.lob.stand_m", "missing required key"])
 	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["arc_classes"]["lob"]["stand_m"] = 99)
 	_assert_error(errors, ["brain.arc_classes.lob.stand_m", "between range_lo_m and range_hi_m"])
 	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["arc_classes"] = {})
 	_assert_error(errors, ["brain.arc_classes", "at least one class"])
-	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void:
-		d["brain"]["hold_range_lo_mult"] = 1.5
-		d["brain"]["hold_range_hi_mult"] = 1.0)
-	_assert_error(errors, ["brain.hold_range_lo_mult", "must not be above brain.hold_range_hi_mult"])
 	errors = _load_mutated("ai/difficulty.json", func(d: Dictionary) -> void: d["brain"]["arc_gun_speed_mps"] = 400)
 	_assert_error(errors, ["brain.arc_classes", "must reach brain.arc_gun_speed_mps"])
 	assert_eq(_load_mutated("ai/difficulty.json", func(_d: Dictionary) -> void: pass), PackedStringArray())

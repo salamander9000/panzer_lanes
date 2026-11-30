@@ -7,8 +7,7 @@ extends RefCounted
 ## beyond reading obstacle footprints.
 ##
 ## An obstacle is kept when its bounding circle may touch (a) the wedge the rays fly in (from the muzzle along the turret yaw, `cone_rad`
-## to either side, up to the gun's range) or (b) the line from the muzzle to the aim point, `margin_m` wide (the hull-down test of
-## [method ShellAim.hull_down] looks along that line at the intended target, which stands within `aim_snap_m` of the aim point).
+## to either side, up to the gun's range) or (b) the line from the muzzle to the aim point, `margin_m` wide.
 
 ## Beyond this half angle (rad) the wedge test is not worth it (and `tan` blows up): everything is kept.
 const MAX_CONE_RAD: float = 1.2

@@ -180,9 +180,10 @@ func test_prediction_equals_the_live_flight_tick_by_tick() -> void:
 
 
 func test_prediction_with_obstacles_ends_where_the_live_shell_does() -> void:
-	# [wall height, class, wall z, ending of the flight]: a 3 m low wall right in front of the muzzle, a 40 m high wall
-	# far ahead, and a 1 m low wall that the arc flies over
-	for case: Array in [[3.0, "low", 44.0, "low_cover"], [40.0, "high", 5.0, "obstacle"], [1.0, "low", 5.0, "ground"]]:
+	# [wall height, class, wall z, ending of the flight]: a 3 m high wall right in front of the muzzle, a 40 m high wall
+	# far ahead, a 1 m high wall that the arc flies over, and a 40 m *low* wall that shells ignore (ADR 0032)
+	for case: Array in [[3.0, "high", 44.0, "obstacle"], [40.0, "high", 5.0, "obstacle"], [1.0, "high", 5.0, "ground"],
+			[40.0, "low", 5.0, "ground"]]:
 		var wall_h: float = case[0]
 		var extra := func(d: Dictionary) -> void:
 			var o := SimTestUtil.box("wall", case[1], Vector2(0, case[2]), 30.0, 2.0)
@@ -213,9 +214,12 @@ func test_prediction_with_obstacles_ends_where_the_live_shell_does() -> void:
 		assert_almost_eq((pred["landing_point"] as Vector3).x, float(p[0]), 1e-4)
 		assert_almost_eq((pred["landing_point"] as Vector3).z, float(p[1]), 1e-4)
 		assert_eq(pred["blocked"], live_reason != "ground", str(case))
-		if case[3] == "ground":
+		if case[3] == "ground" and case[1] == "high":
 			assert_true(pred["over_obstacle"], "the prediction knows it cleared the wall")
 			assert_true(ex[0].data["over_obstacle"])
+		if case[1] == "low":
+			assert_false(pred["over_obstacle"], "a low wall is not even a thing flown over")
+			assert_false(ex[0].data["over_obstacle"])
 
 
 func test_prediction_with_the_turret_off_the_aim_line_equals_the_live_shell_and_ends_on_a_tank() -> void:

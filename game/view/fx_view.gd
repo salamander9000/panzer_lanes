@@ -242,7 +242,7 @@ func _on_expired(d: Dictionary) -> void:
 	var owner_tank: TankState = _match.state.tanks[int(d["owner"])]
 	if _sight != null and not _sight.friendly(owner_tank) and not _sight.point_seen(_match.state, p):
 		return   # an unseen enemy's shell ends out of sight: no dust or sparks to give it away
-	if reason == "obstacle" or reason == "low_cover":
+	if reason == "obstacle":
 		var w: Dictionary = _fx["wall"]
 		var at := ViewUtil.v3(p, owner_tank.def.muzzle_height_m * float(w["height_frac"]))
 		_flash(at, float(w["flash_radius_m"]), float(w["flash_duration_s"]), ViewUtil.color(w["color"]))

@@ -40,6 +40,8 @@ Per tank data (`data/tanks/*.json`, `mobility`): `max_fwd_mps`, `max_rev_mps`, `
 
 ## Shells (sim/combat/shells.gd)
 
+*Hull-down and low cover were removed by [ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md): see [ADR 0032 as built](#adr-0032-damage-curve-he-floor-no-hull-down-2026-11-30).*
+
 *Phase 1 design; the flat-shell and hit-height rules of this section were replaced by "Ballistics and HEAT" below
 ([ADR 0020](../decisions/0020-ballistic-shells-heat.md)), see [As built 2.2](#ballistics-heat-one-armour-set-and-the-face-multiplier-22-ballistics).*
 
@@ -115,15 +117,15 @@ low walls block movement only). The table below is the original Phase 1 rule.
 |---|---|---|
 | ricochet | `theta > ricochet_deg` (70; HEAT: `heat_ricochet_deg`) and `pen < overmatch_ratio * mm` (3x) | `ricochet_damage_mult` (0) |
 | pen | `r >= 1` | `damage * 1.0` |
-| partial | `partial_r_min <= r < 1` (0.5) | `damage * (partial_min_mult + (1 - partial_min_mult) * x^partial_curve_exp)`, `x = (r - 0.5) / 0.5` (0.1 at the bottom, `x^2`: steeper than a line) |
-| chip | `r < partial_r_min` | `damage * chip_mult` (0.03) |
+| partial | `0.7 <= r < 1` (last point of `damage_curve`) | `damage * curve(r)`, piecewise linear through `damage_curve` `[[1.0, 1.0], [0.9, 0.9], [0.8, 0.7], [0.7, 0.4]]` |
+| chip | `r < 0.7` | `damage * chip_mult` (0.10) |
 
 - **Face multiplier** ([ADR 0006](../decisions/0006-armour-faces-damage-curve.md) amendment): the damage of every result is
   scaled by `face_damage_mult[face]` (front 0.8, side 1.15, rear 1.15, roof 1.15) **by impact angle**: `side` / `rear` give
   their bonus only when the horizontal impact angle is below `face_bonus_max_angle_deg` (45); a glancing hit counts like
   `front`; the roof keeps its bonus always. Values: see [Sandbox feedback](#sandbox-feedback-2026-11-30-face-bonus-by-angle-drop-off-he-sloped-hull-front).
-- **HE** (the 105 mm howitzers, [ADR 0020](../decisions/0020-ballistic-shells-heat.md) amendment): never ricochets; `r >= 1` is a
-  pen, else a partial of `damage * he_splash_damage_mult * clamp(1 - he_armour_factor * eff / he_reference_mm, he_min_mult, 1)`.
+- **HE** (the 105 mm howitzers, [ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md)): never ricochets, never chips;
+  `r >= 1` is a pen, else a partial of `damage * max(curve(r), he_min_mult)` (0.30), then the face multiplier.
 - One HP pool per tank; 0 HP = destroyed (wreck stays as a `high` obstacle for a while, data).
 - No crits, ammo racks or module damage in Phase 1. A short **track hit** (slow for 2 s) is a candidate for Phase 3.
 
@@ -215,6 +217,8 @@ Architect decisions (2026-11-28):
   batches ([roadmap 1.7](../ROADMAP.md)); no change now.
 
 ### Sim (roadmap 1.1-1.3)
+
+*Hull-down and low cover were removed by [ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md): see [ADR 0032 as built](#adr-0032-damage-curve-he-floor-no-hull-down-2026-11-30).*
 
 *Since 2.2 ([ADR 0020](../decisions/0020-ballistic-shells-heat.md), [0023](../decisions/0023-one-armour-set-per-tank.md)) the **Gun** (draws
 meaning), **Hull target** (hit height), **Shells**, **Low cover**, **Faces** (roof) and `armour.turret` bullets below changed:
@@ -319,6 +323,8 @@ API, events and tick order: [architecture as built](architecture.md#sim-core-roa
 
 ### Ballistics, HEAT, one armour set and the face multiplier (2.2, ballistics)
 
+*Hull-down and low cover were removed by [ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md): see [ADR 0032 as built](#adr-0032-damage-curve-he-floor-no-hull-down-2026-11-30).*
+
 Code: `sim/combat/ballistics.gd` (`Ballistics`), `shells.gd`, `armour.gd`, `shell_state.gd`, `sim/tank/gun.gd`, `tank_def.gd`.
 Tests: `tests/sim/test_ballistics.gd`, `test_shells.gd`, `test_hull_target.gd`, `test_hull_down_spread.gd`,
 `test_armour.gd`, `test_flat_parity.gd`, `test_loadouts.gd`. Numbers (all estimated): `rules/sim.json ballistics`, gun
@@ -395,6 +401,8 @@ Tests: `tests/sim/test_ballistics.gd`, `test_shells.gd`, `test_hull_target.gd`, 
 
 ### Sandbox feedback (2026-11-30): face bonus by angle, drop-off, HE, sloped hull front
 
+*The drop-off curve and the HE rule below were replaced by [ADR 0032 as built](#adr-0032-damage-curve-he-floor-no-hull-down-2026-11-30).*
+
 David's feedback after playing the sandbox ([ADR 0006](../decisions/0006-armour-faces-damage-curve.md) amendment, [ADR 0020](../decisions/0020-ballistic-shells-heat.md)
 amendment). Code: `sim/combat/armour.gd` (`resolve`, `box_hit`), `armour_rules.gd` (`face_mult`), `sim/tank/tank_def.gd`
 (`hull_*_inset_*`, `hull_profile`), `sim/combat/shells.gd` (`tank_hit`), `sim/data/data_db.gd` (validator), `tools/duel_batch.gd`.
@@ -449,6 +457,8 @@ Tests: `test_armour.gd` (curve, face angle, HE), `test_shells.gd` (HE shells), `
 
 ### Reticle, aim line, spread circle and bot arc aiming (2.2, ballistics part 2)
 
+*Hull-down and low cover were removed by [ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md): see [ADR 0032 as built](#adr-0032-damage-curve-he-floor-no-hull-down-2026-11-30).*
+
 Code: `sim/combat/shot_preview.gd` (`ShotPreview`), `Gun.cone_rad` & co. in `sim/tank/gun.gd`, `game/ui/hud.gd` (`aim_preview`,
 `_draw_aim_line`, `_draw_spread`), `game/ui/armour_outline.gd`, `game/duel/duel.gd` (args). Tests: `tests/sim/test_shot_preview.gd`,
 `test_ballistics.gd` (off-axis turret, tank ending), `tests/unit/test_fair_view.gd` (aim line fairness), `test_duel_game.gd`.
@@ -488,3 +498,27 @@ Numbers: `rules/sim.json ballistics.path_margin_m` (1.5 m, estimated), `data/vie
   L/24 against a still m4 hull-down behind the 1 m hedge at x = 30:
   `tools/play.sh -- --autostart --player=pz4g --target=m4_75 --loadout-player=gun=kwk37_l24 --opponent=still --player-at=60,15,270 --target-at=22,15,90`
   (headed screenshot: `tools/shot.sh res://game/duel/duel.tscn 30 /tmp/opencode/x.png -- <the same args> --demo`).
+
+### ADR 0032: damage curve, HE floor, no hull-down (2026-11-30)
+
+David after playing the sandbox ([ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md)). Function only, not balanced.
+Code: `sim/combat/armour_rules.gd` (`curve_mult`, `curve_r_min`), `armour.gd` (`resolve`), `shells.gd` (`sweep`), `shell_aim.gd`,
+`sim/tank/gun.gd`, `shot_preview.gd`, `sim/data/data_db.gd` (validator). Tests: `test_armour.gd` (curve values and break points, HE),
+`tests/sim/test_no_hull_down.gd`, `tests/unit/test_shot_predict.gd` (`predict_hit` = `Armour.resolve` for every ammo and result
+class), `test_data_db.gd`.
+
+- **Damage curve.** `rules/armour.json damage_curve` = `[[r, mult], ...]`, first r 1.0, r strictly descending, mult in (0, 1]
+  (validator); now `[[1.0, 1.0], [0.9, 0.9], [0.8, 0.7], [0.7, 0.4]]`. `r >= 1` pen x1; between points linear
+  (`ArmourRules.curve_mult`); below the last point chip `chip_mult` 0.10. r 0.95 -> 0.95, 0.85 -> 0.8, 0.75 -> 0.55, 0.69 -> chip.
+  Then the face multiplier. In a real hit `r` includes the +-10 % pen spread; the preview uses base pen. AP / HEAT ricochet unchanged.
+  Removed: `partial_r_min`, `partial_min_mult`, `partial_curve_exp`.
+- **HE**: no ricochet, no chip; mult = `max(curve(r), he_min_mult)` (0.30); class pen at `r >= 1`, else partial. Removed:
+  `he_splash_damage_mult`, `he_armour_factor`, `he_reference_mm`.
+- **No hull-down, no low cover.** `Shells.sweep` skips `low` obstacles, so shells (flat and arcing, live flight and the
+  `Ballistics` / `ShotPreview` paths) fly over low walls and hedges; they block movement only. `high` obstacles, cliffs and wrecks
+  block shells and sight as before. The aimed point is always the intended target's hull centre (no turret switch), the vertical
+  spread is `vertical_dispersion_mult` only. Removed: `shells.low_cover_m`, `shells.hull_down_vertical_mult`, `ShellAim.hull_down`,
+  the `hull_down` parameters of `ShellAim.hit_chance`, `Gun.vertical_cone_rad`, `Armour.expected_vs_tank` and `ShotPreview`,
+  `ShellState.aim_hull_down`, the `hull_down` fields of `shot_fired` / `shell_hit` / `shell_expired`, the `shell_expired` reason
+  `low_cover`.
+

@@ -20,11 +20,11 @@ extends RefCounted
 ## moves), `watching` (stationary, no enemy visible), `never`. "Enemy" = the nearest visible one.
 ##
 ## **2.6 conditions** (they read the [BotAbilities.Picture] the bot passes to [method update]): `withdrawing` (retreating, or crossing
-## open ground: behaviour `cover` / `hull_down` / `push`, the hull moves, at least `min_goal_m` still to go, and hit within `recent_s`
+## open ground: behaviour `cover` / `push`, the hull moves, at least `min_goal_m` still to go, and hit within `recent_s`
 ## or an enemy in sight seen firing within `recent_s`), `hit_recently` (hit within `recent_s`), `holding_spot` (stationary
-## in behaviour `hull_down` or `cover`), `front_shot` (now also: lined up, the shot would hit the front for a pen / partial, and the
+## in behaviour `cover`), `front_shot` (now also: lined up, the shot would hit the front for a pen / partial, and the
 ## enemy is neither blinded nor still immune to blinding), `hvap_needed` (a shot is ready, the gun's normal ammunition would not
-## penetrate the face it would hit but the `apcr` would), `precise_shot` (a shot is lined up and the enemy is hull-down or at least
+## penetrate the face it would hit but the `apcr` would), `precise_shot` (a shot is lined up and the target is at least
 ## `min_range_m` away), `advancing` (behaviour `push`, the hull moves, a shot is ready).
 
 ## What the bot knows about its shot and its trip this tick, filled by [DuelBot] (all things its player sees on the screen).
@@ -37,8 +37,6 @@ class Picture extends RefCounted:
 	var target_dist: float = 0.0
 	## Ticks since an enemy in sight was seen firing (the muzzle-flash proxy, [DuelBot]); a large number = not lately.
 	var ticks_since_flash: int = 1000000
-	## A low wall hides the target's hull from here.
-	var enemy_hull_down: bool = false
 	## Result and face of the shot from here (`pen` / `partial` / ...; `front` / `side` / ...), "" when unknown.
 	var shot_result: String = ""
 	var shot_face: String = ""
@@ -142,13 +140,13 @@ func holds(id: String) -> bool:
 		"hit_recently":
 			return _hit_within(ar.ticks(float(rule["recent_s"])))
 		"holding_spot":
-			return _stationary and (_behaviour == &"hull_down" or _behaviour == &"cover")
+			return _stationary and _behaviour == &"cover"
 		"hvap_needed":
 			return _shot_soon(float(rule["reload_left_s"])) and _pic.has_apcr and _pic.shot_result != "pen" \
 					and _pic.apcr_result == "pen"
 		"precise_shot":
 			return _shot_soon(float(rule["reload_left_s"])) and _pic.lined_up \
-					and (_pic.enemy_hull_down or _pic.target_dist >= float(rule["min_range_m"]))
+					and _pic.target_dist >= float(rule["min_range_m"])
 		"advancing":
 			return _behaviour == &"push" and not _stationary and _shot_soon(float(rule["reload_left_s"]))
 		"taking_fire":
@@ -173,11 +171,11 @@ func holds(id: String) -> bool:
 	return false
 
 
-## Crossing open ground to a spot: on the way (`cover`, `hull_down`, `push`) with the hull moving and at least `min_goal_m` to go,
+## Crossing open ground to a spot: on the way (`cover`, `push`) with the hull moving and at least `min_goal_m` to go,
 ## and **under fire**: hit within `recent_s`, or an enemy in sight fired within `recent_s` (its muzzle flash, [member
 ## BotAbilities.Picture.ticks_since_flash]). An enemy merely in range is not enough: a bot that pushes a passive player pops no smoke.
 func _crossing(rule: Dictionary, ar: AbilityRules) -> bool:
-	if _behaviour != &"cover" and _behaviour != &"hull_down" and _behaviour != &"push":
+	if _behaviour != &"cover" and _behaviour != &"push":
 		return false
 	if _stationary or _pic.goal_dist < float(rule["min_goal_m"]):
 		return false

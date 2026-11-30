@@ -23,10 +23,12 @@ func _lob_gun() -> Callable:
 
 
 ## `{match, opts}` with the obstacles added to the map and an optional gun mutation.
-func _match(obstacles: Array, gun_mut: Callable = Callable()) -> Match:
+func _match(obstacles: Array, gun_mut: Callable = Callable(), spotter: bool = false) -> Match:
 	var opts: Dictionary = {"map_mut": func(m: Dictionary) -> void:
 		for o: Dictionary in obstacles:
-			(m["obstacles"] as Array).append(o)}
+			(m["obstacles"] as Array).append(o)
+		if spotter:
+			(m["starts"]["a"] as Array).append({"team": 0, "pos": [40, -10], "heading_deg": 0})}
 	if gun_mut.is_valid():
 		opts["gun_mut"] = gun_mut
 	_db = SimTestUtil.new_db(opts)
@@ -35,6 +37,8 @@ func _match(obstacles: Array, gun_mut: Callable = Callable()) -> Match:
 	setup.start = "a"
 	setup.add_seat(0, "t_med")
 	setup.add_seat(1, "t_med")
+	if spotter:
+		setup.add_seat(0, "t_med")   # an ally with a clear view of the enemy: the high wall between the bot and it blocks sight
 	return Match.new(_db, setup, 1)
 
 
@@ -85,21 +89,36 @@ func test_preview_and_the_live_shell_agree() -> void:
 
 
 func test_a_high_obstacle_on_the_path_blocks_it() -> void:
-	# 'low' class, 5 m tall (a low obstacle does not block sight, so the target stays in view): a flat shot cannot clear it
-	var wall := SimTestUtil.box("tall", "low", Vector2(0, 20), 12.0, 2.0)
+	# 'high' class, 5 m tall: a flat shot cannot clear it
+	var wall := SimTestUtil.box("tall", "high", Vector2(0, 20), 12.0, 2.0)
 	wall["height_m"] = 5.0
 	var m := _match([wall])
 	SimTestUtil.place(m, 0, Vector2(0, 50), 0.0)
 	SimTestUtil.place(m, 1, Vector2(0, -10), 180.0)
 	var p := ShotPreview.preview(_view(m, [1]), m.state.tanks[0], Vector2(0, -10), m.rules)
 	assert_true(p["path_blocked"])
-	assert_eq(p["blocker"], "low_cover")
-	assert_eq(p["end_kind"], "low_cover")
+	assert_eq(p["blocker"], "obstacle")
+	assert_eq(p["end_kind"], "obstacle")
 	assert_lt(float(p["reach_m"]), 31.0, "it ends at the wall (30 m away), well short of the target")
 
 
+func test_a_low_wall_does_not_block_the_preview() -> void:
+	# ADR 0032: low walls block movement only, whatever their height_m: the path flies through the wall's footprint
+	var wall := SimTestUtil.box("hedge", "low", Vector2(0, 20), 12.0, 2.0)
+	wall["height_m"] = 5.0
+	var m := _match([wall])
+	SimTestUtil.place(m, 0, Vector2(0, 50), 0.0)
+	SimTestUtil.place(m, 1, Vector2(0, -10), 180.0)
+	var p := ShotPreview.preview(_view(m, [1]), m.state.tanks[0], Vector2(0, -10), m.rules)
+	assert_false(p["path_blocked"])
+	assert_eq(p["blocker"], "")
+	assert_eq(p["end_kind"], "tank")
+	assert_false(p["over_obstacle"], "a low wall is not even counted as flown over")
+	assert_false(p.has("hull_down"), "no hull-down field in the preview")
+
+
 func test_a_lob_clears_a_wall_a_flat_shot_does_not() -> void:
-	var wall := SimTestUtil.box("tall", "low", Vector2(0, 20), 12.0, 2.0)
+	var wall := SimTestUtil.box("tall", "high", Vector2(0, 20), 12.0, 2.0)
 	wall["height_m"] = 3.0
 	var flat := _match([wall])
 	var lob := _match([wall], _lob_gun())
@@ -116,14 +135,14 @@ func test_a_lob_clears_a_wall_a_flat_shot_does_not() -> void:
 
 func test_the_exact_margin_counts_as_reaching_the_aim_point() -> void:
 	# a wall just in front of the target: path ends at it, `path_margin_m` (1.5 m) from the aim distance
-	var wall := SimTestUtil.box("tall", "low", Vector2(0, 0), 12.0, 2.0)   # y from -1 to +1: front face 1 m before z = 0
+	var wall := SimTestUtil.box("tall", "high", Vector2(0, 0), 12.0, 2.0)   # y from -1 to +1: front face 1 m before z = 0
 	wall["height_m"] = 5.0
 	var m := _match([wall])
 	SimTestUtil.place(m, 0, Vector2(0, 50), 0.0)
 	var t0 := m.state.tanks[0]
 	var muzzle := t0.muzzle()
 	var near := ShotPreview.preview(_view(m, []), t0, Vector2(0, 0.5), m.rules)   # aim point inside the wall: ends 1.5 m short? no: at the face
-	assert_eq(near["end_kind"], "low_cover")
+	assert_eq(near["end_kind"], "obstacle")
 	var margin := m.rules.path_margin_m
 	var face_dist := muzzle.y - 1.0
 	var aim_dist := face_dist + margin   # the wall face is exactly the margin before the aim distance
@@ -192,10 +211,8 @@ func test_the_cone_grows_when_moving_and_decays_over_the_recovery_time() -> void
 	t.speed = t.def.max_fwd_mps
 	Gun.update(t, false, 0.0, m.rules, m.state.rng, m.state)
 	assert_almost_eq(Gun.dispersion_deg(t), 3.0, 1e-6, "base 0.5 + moving 2.5 at full speed")
-	var vert := Gun.vertical_dispersion_deg(t, false, m.rules)
+	var vert := Gun.vertical_dispersion_deg(t, m.rules)
 	assert_almost_eq(vert, 3.0 * m.rules.vertical_dispersion_mult, 1e-6, "elevation cone = cone x vertical_dispersion_mult")
-	var down := Gun.vertical_dispersion_deg(t, true, m.rules)
-	assert_almost_eq(down, vert * m.rules.hull_down_vertical_mult, 1e-6, "hull-down widens the elevation cone (ADR 0018)")
 	t.speed = 0.0
 	var prev := Gun.dispersion_deg(t)
 	# the extra decays at (moving_add + turret_turn_add) / recovery_s = 1.85 deg/s: 2.5 deg of bloom is gone after 41 ticks
@@ -259,9 +276,10 @@ func _run_bot(m: Match, bot_pos: Vector2, enemy_pos: Vector2, ticks: int) -> Dic
 	return {"fired": fired, "blocks": blocks, "events": events, "bot": bot}
 
 
-func test_a_bot_with_a_lobbing_gun_shoots_over_a_low_wall_and_lands_on_the_target() -> void:
-	var wall := SimTestUtil.box("wall", "low", Vector2(0, 20), 14.0, 1.0)   # 1 m high, 30 m in front of the bot
-	var m := _match([wall], _lob_gun())
+func test_a_bot_with_a_lobbing_gun_shoots_over_a_house_and_lands_on_the_target() -> void:
+	var wall := SimTestUtil.box("wall", "high", Vector2(0, 20), 14.0, 1.0, 0.0, 1.0)   # 1 m tall house wall, 30 m in front of the bot
+	var m := _match([wall], _lob_gun(), true)
+	SimTestUtil.place(m, 2, Vector2(40, -10), 0.0)
 	SimTestUtil.place(m, 0, Vector2(0, 50), 0.0)
 	SimTestUtil.place(m, 1, Vector2(0, -10), 180.0)
 	m.state.tanks[0].reload_left_s = 0.0
@@ -278,16 +296,17 @@ func test_a_bot_with_a_lobbing_gun_shoots_over_a_low_wall_and_lands_on_the_targe
 			var p := Vector2(float(e.data["point"][0]), float(e.data["point"][1]))
 			if p.distance_to(Vector2(0, -10)) < 6.0:
 				near += 1
-			assert_ne(e.data["reason"], "low_cover", "no lob ends in the wall")
-		assert_false(e.type == &"shell_expired" and e.data["reason"] == "low_cover", "no shell ends in the wall")
+			assert_ne(e.data["reason"], "obstacle", "no lob ends in the wall")
+		assert_false(e.type == &"shell_expired" and e.data["reason"] == "obstacle", "no shell ends in the wall")
 	assert_gt(shots, 0)
 	assert_gt(near, 0, "a lob lands on or next to the target (a hit, or the ground within 6 m)")
 
 
 func test_a_flat_gun_does_not_fire_into_a_wall_it_cannot_clear() -> void:
-	var wall := SimTestUtil.box("tall", "low", Vector2(0, 20), 14.0, 1.0)
+	var wall := SimTestUtil.box("tall", "high", Vector2(0, 20), 14.0, 1.0)
 	wall["height_m"] = 5.0
-	var m := _match([wall])   # the flat fixture gun
+	var m := _match([wall], Callable(), true)   # the flat fixture gun
+	SimTestUtil.place(m, 2, Vector2(40, -10), 0.0)
 	SimTestUtil.place(m, 0, Vector2(0, 50), 0.0)
 	SimTestUtil.place(m, 1, Vector2(0, -10), 180.0)
 	var r := _run_bot(m, Vector2(0, 50), Vector2(0, -10), 240)
@@ -301,9 +320,10 @@ func test_a_flat_gun_does_not_fire_into_a_wall_it_cannot_clear() -> void:
 
 
 func test_a_lobbing_bot_does_not_fire_into_a_wall_taller_than_its_arc() -> void:
-	var wall := SimTestUtil.box("huge", "low", Vector2(0, 20), 14.0, 1.0)
+	var wall := SimTestUtil.box("huge", "high", Vector2(0, 20), 14.0, 1.0)
 	wall["height_m"] = 30.0
-	var m := _match([wall], _lob_gun())
+	var m := _match([wall], _lob_gun(), true)
+	SimTestUtil.place(m, 2, Vector2(40, -10), 0.0)
 	SimTestUtil.place(m, 0, Vector2(0, 50), 0.0)
 	SimTestUtil.place(m, 1, Vector2(0, -10), 180.0)
 	var r := _run_bot(m, Vector2(0, 50), Vector2(0, -10), 240)

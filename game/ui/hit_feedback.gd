@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## **The percentage** is `r * 100` of the event, i.e. the sim's `r = pen / effective armour` of the plate hit
 ## ([method Armour.resolve]): the shell's penetration (spread included) as a share of the armour it had to get through at this
-## angle (`effective_mm`). A partial penetration is `partial_r_min <= r < 1`, so "PARTIAL 62 %" means the shell had 62 % of the
+## angle (`effective_mm`). A partial penetration is a `r` between the last point of the `damage_curve` (0.7) and 1 (an HE hit below it is a partial too), so "PARTIAL 62 %" means the shell had 62 % of the
 ## penetration needed (100 % = a clean pen).
 
 ## Placeholders of the marker / log templates: `{name}` the result word (`hit_marker.texts`), `{damage}` damage dealt, `{pct}`

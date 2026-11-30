@@ -4,7 +4,7 @@ extends RefCounted
 ## sees (its own tank; an enemy only in sight ([Vision]: range and line of sight), acting on the sighting from `reaction_ticks` ago), and sends the
 ## same [TankCommand] a player would. Utility-scored behaviours every `think_interval_ticks`: engage (face the threat,
 ## angle the hull by the armour model, lead the shot, fire only when loaded, aimed and not pointless), flank, take
-## cover behind a low wall, hold a hull-down spot, push a passive enemy, retreat, search. All numbers come from `data/ai/difficulty.json`.
+## cover behind a house or cliff (`high` obstacles; low walls block movement only, ADR 0032), push a passive enemy, retreat, search. All numbers come from `data/ai/difficulty.json`.
 ##
 ## [codeblock]
 ## var bot := DuelBot.new(db, match, 1, "normal")        # seat 1 plays at "normal"; "easy" | "normal" | "hard"
@@ -21,8 +21,6 @@ const FLANK := &"flank"
 const COVER := &"cover"
 const RETREAT := &"retreat"
 const SEARCH := &"search"
-## Fights from a spot behind a low wall that hides the hull from the enemy (2.6).
-const HULL_DOWN := &"hull_down"
 ## Closes in on an enemy that does not engage (2.6).
 const PUSH := &"push"
 
@@ -35,21 +33,20 @@ const AMMO_HE := "he"
 ## How far past the end of the predicted path (as a share of its last segment) the face probe of `_shot_from` reaches, so that the
 ## probe segment enters the box the path ends on (the path ends exactly on the box surface, where a 32-bit entry test can miss).
 const FACE_PROBE_EXTEND: float = 0.5
-## Length (m) of the ray cast from the enemy through a wall when looking for cover: structural, only has to be longer
+## Length (m) of the ray cast from the enemy through a house when looking for cover: structural, only has to be longer
 ## than any map.
 const COVER_RAY_M: float = 200.0
 ## Why the bot is not firing right now (`ok` when it asks to fire): `no_target`, `hidden`, `reload`, `no_fire` (an ability bars firing, Sprint), `range`, `aim`,
-## `bloom`, `line` (the predicted shell path is blocked: obstacle, wreck or ally before the aim point, [ShotPreview]), `short` (the gun cannot reach the aim point), `result` (ricochet / pointless chip; against a hull-down enemy the shot is evaluated on its turret, and it is
-## blocked here only when the turret line misses, `covered`).
+## `bloom`, `line` (the predicted shell path is blocked: obstacle, wreck or ally before the aim point, [ShotPreview]), `short` (the gun cannot reach the aim point), `result` (ricochet / pointless chip).
 var fire_block: StringName = &"no_target"
-## Behaviour chosen at the last think: `engage`, `flank`, `cover`, `hull_down`, `push`, `retreat` or `search`.
+## Behaviour chosen at the last think: `engage`, `flank`, `cover`, `push`, `retreat` or `search`.
 var last_behaviour: StringName = SEARCH
 ## Ticks spent per behaviour (for metrics).
-var behaviour_ticks: Dictionary = {ENGAGE: 0, FLANK: 0, COVER: 0, HULL_DOWN: 0, PUSH: 0, RETREAT: 0, SEARCH: 0}
+var behaviour_ticks: Dictionary = {ENGAGE: 0, FLANK: 0, COVER: 0, PUSH: 0, RETREAT: 0, SEARCH: 0}
 ## Times the bot started a trip to cover because of its reload (metrics).
 var cover_entries: int = 0
-## Own shots commanded at an arcing gun's target while a low wall crossed the flat line to it and the predicted lob was clear
-## (the shell flies over: metrics).
+## Own shots commanded at an arcing gun's target while a high obstacle crossed the flat line to it and the predicted lob was
+## clear (the shell flies over: metrics).
 var arc_shots_over_cover: int = 0
 ## Ticks with a command that asked to fire (the sim fires it when loaded, which the bot makes sure of).
 var shots_commanded: int = 0
@@ -75,9 +72,7 @@ var _nav: BotNav = null
 var _driver: BotDriver = null
 var _tracks: Array[BotTrack] = []
 var _target: BotTrack = null
-var _low: Array[ConvexPoly] = []
-var _none: Array[ConvexPoly] = []
-## The high obstacles (they stop the sight and the shells; the walls to hide behind are `_low`).
+## The high obstacles (they stop the sight and the shells: the cover to hide behind; low walls only block movement).
 var _high: Array[ConvexPoly] = []
 ## Scratch tank standing in for this bot in the armour queries (position, heading and turret yaw are overwritten by
 ## `_prepare_self_ghost` and `_hull_damage` before every query; nothing else reads it).
@@ -90,22 +85,23 @@ var _pursued: bool = false
 var _next_think: int = 0
 var _next_angle: int = 0
 var _cover_commit_until: int = 0
+## Ticks the shot has been blocked by an obstacle on the line (`fire_block` `line`), reset by a shot; and the sidestep spot the bot goes
+## to when that lasts (a house corner between two tanks that see each other; low walls no longer matter, ADR 0032).
+var _line_ticks: int = 0
+var _unblock_pos: Vector2 = Vector2.INF
+var _unblock_until: int = 0
+## No new search for a sidestep spot before this tick (the last search found none).
+var _unblock_retry: int = 0
+var _unblock_cache: Dictionary = {}
 var _aim_half_w: float = 1.0
 var _best_frac: float = 1.0
 var _best_result: String = "pen"
 ## A flank position would give a clearly better expected hit than the current spot (see `_update_aim_choice`).
 var _flank_better: bool = false
-## The believed enemy is hull-down from here (ADR 0018) and the share of my shots that can hit it.
-var _enemy_hull_down: bool = false
-var _best_chance: float = 1.0
 var _aim_err: float = 0.0
 var _aim_err_until: int = 0
 var _ready_wait: int = 0
 var _cover_pos: Vector2 = Vector2.ZERO
-## The hull-down spot the bot goes to / holds (valid while `last_behaviour` is `hull_down`), and when it may hold again.
-var _hold_pos: Vector2 = Vector2.ZERO
-var _hold_block_until: int = 0
-var _spot_cache: Dictionary = {}
 ## Ticks an enemy has been in sight without anyone shooting (no damage taken, no enemy shot seen); reset by either.
 var _calm_ticks: int = 0
 ## The flash proxy (below) per tick, newest last, delayed by `reaction_ticks`; and the tick of the last flash that reached the brain.
@@ -162,9 +158,7 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String) -> void:
 	_nav = BotNav.new(m.state.map, profile)
 	_driver = BotDriver.new(profile, _nav, me.def, _rng)
 	for ob in m.state.map.obstacles:
-		if not ob.high:
-			_low.append(ob.poly)
-		else:
+		if ob.high:
 			_high.append(ob.poly)
 	_self_ghost = TankState.spawn(me.id, me.team, me.def, me.pos, me.heading)
 	_spot_ghost = TankState.spawn(me.id, me.team, me.def, me.pos, me.heading)
@@ -210,6 +204,7 @@ func command_for_tick(m: Match) -> TankCommand:
 		cmd.crew_pick = BotBuilds.pick(_builds, me.def.role, me.crew.offers)
 		picks_sent += 1
 	_gunnery(m, me, cmd, tick)
+	_line_ticks = _line_ticks + 1 if fire_block == &"line" else 0   # consecutive ticks only: any other outcome starts the count again
 	var drive := _movement(me)
 	drive = _driver.watch(me, tick, drive)
 	cmd.throttle = drive.x
@@ -319,7 +314,6 @@ func _fill_picture(me: TankState) -> void:
 	pic.goal_dist = me.pos.distance_to(_driver.goal())
 	pic.lined_up = _lined_up
 	pic.target_dist = _dist
-	pic.enemy_hull_down = _enemy_hull_down
 	pic.shot_result = str(_shot_eval.get("result", ""))
 	pic.shot_face = str(_shot_eval.get("face", ""))
 	pic.ticks_since_flash = _state.tick - _last_flash_tick
@@ -349,6 +343,7 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	var ghost := _target.ghost
 	var hpf := float(me.hp) / float(me.max_hp)
 	var age := tick - _target.last_seen.tick
+	var cur_in_cover := last_behaviour == COVER
 	if _target.visible_delayed:
 		_pursued = false
 		_update_aim_choice(m, me, ghost)
@@ -357,7 +352,6 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 			angle_offset = _pick_angle(me, ghost, _est, m.rules)
 	else:
 		angle_offset = 0.0
-		_enemy_hull_down = false
 		_clear_shot_picture()
 	# retreat first: hurt, the enemy not almost dead, and recently seen
 	if hpf < p.retreat_hp_frac and _target.last_seen.hp_frac >= p.finish_hp_frac and age <= p.retreat_memory_ticks:
@@ -365,6 +359,12 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 		_retreat_goal(m, me)
 		return
 	if not _target.visible_delayed:
+		# in cover behind a house the enemy is out of sight by design: stay while the gun still reloads (or the hp is low), as
+		# long as the enemy was seen lately; otherwise look for it
+		if cur_in_cover and age <= p.retreat_memory_ticks and (me.reload_left_s > p.stop_to_fire_s or hpf < p.cover_hp_frac):
+			last_behaviour = COVER
+			_driver.set_goal(me, _cover_pos)
+			return
 		_search_think(me)
 		return
 	var dist := me.pos.distance_to(_est)
@@ -372,7 +372,6 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	var s_engage := 1.0
 	var s_flank := 0.0
 	var s_cover := 0.0
-	var s_hold := 0.0
 	var s_push := 0.0
 	if p.flank_trigger_frac > 0.0 and _shot_falls_short():
 		if cur == FLANK and me.pos.distance_to(_flank_goal(me, ghost)) > p.arrive_m:
@@ -381,41 +380,12 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 				s_flank = p.flank_score
 		elif _flank_better and _best_frac < p.flank_trigger_frac:
 			s_flank = p.flank_score
-	# ADR 0018: a hull-down enemy is a small target at range: go round the wall (an arcing gun never does: it lobs over it, or holds /
-	# stands in its sweet spot until a lob reaches, and the passive-player push is its way in)
-	if p.flank_trigger_frac > 0.0 and _enemy_hull_down and _best_chance < p.hull_down_flank_chance and _arc_class.is_empty():
-		s_flank = p.flank_score
-	# hold a hull-down spot (2.6, B050): healthy, a wall within reach hides the hull from the enemy at the fighting distance
-	var arc_open := _arc_in_the_open(ghost)
-	var hold_on := p.hold_score > 0.0 and p.hold_hp_frac <= 1.0 and tick >= _hold_block_until
-	var healthy := hpf >= p.hold_hp_frac
-	# a bot in cover that is loaded again, still hidden at a fighting distance with a shot from there, is holding that spot: at hp
-	# between the cover and the hold fraction too (the same place and the same fight, so it is reported as `hull_down`)
-	var settled := hold_on and cur == COVER and me.reload_left_s <= p.stop_to_fire_s and hpf >= p.cover_hp_frac \
-			and me.pos.distance_to(_cover_pos) <= p.arrive_m * p.cover_arrive_mult and _spot_valid(me.pos, ghost, _hold_band())
-	# a hold, once taken, is kept down to the cover fraction (the entry needs `hold_hp_frac`: no flicker between cover and hold at the
-	# same spot while the hp sits in between)
-	var keeping := cur == HULL_DOWN and hpf >= p.cover_hp_frac
-	if hold_on and (healthy or settled or keeping):
-		var seek := p.hold_seek_m * (p.arc_seek_mult if arc_open else 1.0)
-		var have := false
-		if cur == HULL_DOWN and (healthy or keeping) and _spot_valid(_hold_pos, ghost, _hold_band()):
-			have = true   # still hidden from where the enemy is now: keep holding
-		elif settled:
-			_hold_pos = me.pos
-			have = true
-		elif healthy and _find_spot(m, me, ghost, &"hold", seek, _hold_band()):
-			_hold_pos = _spot_cache[&"hold"]["pos"]
-			have = true
-		if have:
-			s_hold = (p.arc_hold_score if arc_open else p.hold_score) + (p.behaviour_hysteresis if cur == HULL_DOWN else 0.0)
 	# a passive enemy (nobody has shot for `passive_push_s` while it is in sight): close in
 	if p.passive_push_ticks > 0 and _calm_ticks >= p.passive_push_ticks and hpf >= p.cover_hp_frac:
 		s_push = p.push_score + (p.behaviour_hysteresis if cur == PUSH else 0.0)
-		s_hold = 0.0   # holding a spot does not work against an enemy that never shoots: go in (or round)
-	# cover (B058): right after a shot most of the gun's own reload is left; hide when a wall is within reach. An hp trigger too.
+	# cover (B058): right after a shot most of the gun's own reload is left; hide when a house is within reach. An hp trigger too.
 	var reload_frac := me.reload_left_s / me.def.gun.reload_s
-	var wants_reload := reload_frac > p.cover_reload_frac and s_hold <= 0.0
+	var wants_reload := reload_frac > p.cover_reload_frac
 	var wants_hp := hpf < p.cover_hp_frac
 	if cur == COVER and tick < _cover_commit_until and me.pos.distance_to(_cover_pos) > p.arrive_m * p.cover_arrive_mult:
 		s_cover = INF   # on the way: finish the move
@@ -427,14 +397,28 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 			s_cover = (p.cover_reload_score if wants_reload else 0.0) + (p.cover_hp_score if wants_hp else 0.0)
 			if cur == COVER:
 				s_cover += p.behaviour_hysteresis
+	# the shot has been blocked by a house on `line_block_s` consecutive ticks, and still is from here (the sim's own preview): sidestep to
+	# a spot with a clear shot (the FLANK behaviour). Cover (reload / hp) wins over it; a sidestep under way is kept until it arrives or
+	# `unblock_commit_s` runs out
+	var sidestep := false
+	if s_cover <= s_engage:   # cover would not be taken anyway
+		if _unblock_pos.is_finite() and tick < _unblock_until and me.pos.distance_to(_unblock_pos) > p.arrive_m:
+			sidestep = true
+		elif _line_ticks >= p.line_block_ticks and tick >= _unblock_retry and not bool(_shot_from(me.pos, me.heading, ghost).get("hits", false)):
+			if _find_clear_spot(me, ghost, tick):
+				_unblock_until = tick + p.unblock_commit_ticks
+				sidestep = true
+			else:
+				_unblock_retry = tick + p.unblock_commit_ticks   # nothing found: do not search again at once
+	if sidestep:
+		s_flank = maxf(s_flank, p.flank_score)
+	else:
+		_unblock_pos = Vector2.INF
 	var next := ENGAGE
 	var best := s_engage
 	if s_flank > best:
 		best = s_flank
 		next = FLANK
-	if s_hold > best:
-		best = s_hold
-		next = HULL_DOWN
 	if s_push > best:
 		best = s_push
 		next = PUSH
@@ -444,8 +428,6 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 		_cover_commit_until = tick + p.cover_commit_ticks
 		if wants_reload and not wants_hp:
 			cover_entries += 1
-	if cur == HULL_DOWN and (next == FLANK or next == PUSH):
-		_hold_block_until = tick + p.hold_cooldown_ticks   # left the spot to go round / in: do not jump straight back
 	if next == FLANK and cur != FLANK:
 		_flank_side = 0
 	last_behaviour = next
@@ -454,11 +436,9 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 			var back := (me.pos - _est).normalized()
 			_driver.set_goal(me, _est + back * _engage_range() * p.approach_stop_frac)
 		FLANK:
-			_driver.set_goal(me, _flank_point(me, ghost))
-		HULL_DOWN:
-			_driver.set_goal(me, _hold_pos)
+			_driver.set_goal(me, _unblock_pos if _unblock_pos.is_finite() else _flank_point(me, ghost))
 		PUSH:
-			_driver.set_goal(me, _push_goal(m, me, ghost))
+			_driver.set_goal(me, _push_goal(me, ghost))
 		COVER:
 			_driver.set_goal(me, _cover_pos)
 
@@ -473,6 +453,8 @@ func _shot_falls_short() -> bool:
 
 
 func _clear_shot_picture() -> void:
+	_line_ticks = 0
+	_unblock_pos = Vector2.INF
 	_lob = {}
 	_shot_eval = {}
 	_apcr_result = ""
@@ -487,7 +469,7 @@ func _search_think(me: TankState) -> void:
 		# 40-70 m, not at point blank round a house); already that close and it is gone: look elsewhere
 		goal = _target.ghost.pos
 		var off := me.pos - goal
-		var stand := _engage_range_base() * profile.approach_stop_frac
+		var stand := _engage_range() * profile.approach_stop_frac
 		if off.length() > stand:
 			goal += off.normalized() * stand
 		else:
@@ -549,8 +531,7 @@ func _flank_point(me: TankState, enemy: TankState) -> Vector2:
 	return wp if _nav.point_free(wp) else goal
 
 
-## Looks for a spot just behind a low obstacle on the side away from [param enemy_pos] (the hull within the sim's
-## low-cover distance of the wall). Sets `_cover_pos`; false when none within [param max_dist] is usable.
+## Looks for a spot just behind a high obstacle (house, cliff) on the side away from [param enemy_pos], out of the enemy's sight. Sets `_cover_pos`; false when none within [param max_dist] is usable.
 func _find_cover(m: Match, me: TankState, enemy_pos: Vector2, max_dist: float) -> bool:
 	# the answer only changes when somebody has moved a few metres: reuse it for a while
 	var p := profile
@@ -567,7 +548,7 @@ func _find_cover(m: Match, me: TankState, enemy_pos: Vector2, max_dist: float) -
 
 func _search_cover(me: TankState, enemy_pos: Vector2, max_dist: float) -> bool:
 	var best := INF
-	for spot in _wall_spots(me, enemy_pos, max_dist):
+	for spot in _cover_spots(me, enemy_pos, max_dist):
 		var d := me.pos.distance_to(spot)
 		if d > max_dist or d >= best:
 			continue
@@ -576,15 +557,15 @@ func _search_cover(me: TankState, enemy_pos: Vector2, max_dist: float) -> bool:
 	return best < INF
 
 
-## Every spot just behind a low wall on the side away from [param enemy_pos] that a hull of [param me]'s size could stand at: the
-## wall is thick enough along the line from the enemy and wide enough across it, the spot is free of obstacles. In the order of
-## the walls (so the nearest-wins rules of the callers are stable). Walls too far from the bot to have a spot within [param max_dist]
-## of it are skipped (a spot lies at most the wall's size plus half the hull length plus the gap behind it).
-func _wall_spots(me: TankState, enemy_pos: Vector2, max_dist: float) -> Array[Vector2]:
+## Every spot just behind a high obstacle on the side away from [param enemy_pos] that a hull of [param me]'s size could stand at: the
+## obstacle is thick enough along the line from the enemy and wide enough across it, the spot is free of obstacles. In the order of
+## the obstacles (so the nearest-wins rules of the callers are stable). Ones too far from the bot to have a spot within [param max_dist]
+## of it are skipped (a spot lies at most the obstacle's size plus half the hull length plus the gap behind it).
+func _cover_spots(me: TankState, enemy_pos: Vector2, max_dist: float) -> Array[Vector2]:
 	var p := profile
 	var out: Array[Vector2] = []
 	var half_len := me.def.hull_length_m * 0.5
-	for poly in _low:
+	for poly in _high:
 		var gap := Vector2(maxf(maxf(poly.min_pt.x - me.pos.x, me.pos.x - poly.max_pt.x), 0.0),
 				maxf(maxf(poly.min_pt.y - me.pos.y, me.pos.y - poly.max_pt.y), 0.0)).length()
 		if gap > max_dist + (poly.max_pt - poly.min_pt).length() + half_len + p.cover_gap_m:
@@ -621,61 +602,44 @@ func _wall_spots(me: TankState, enemy_pos: Vector2, max_dist: float) -> Array[Ve
 	return out
 
 
-# --- hull-down hold, arcs, push ---------------------------------------------------------------------------------
+# --- sidestep out of a blocked line, arcs, push ---------------------------------------------------------------------------------
 
-## The distance band (m, x = nearest, y = farthest) from the enemy a hold spot must lie in: the fighting distance times
-## `hold_range_lo_mult` / `hold_range_hi_mult`, or the arc class's own band for a lobbing gun.
-func _hold_band() -> Vector2:
-	if not _arc_class.is_empty():
-		return Vector2(float(_arc_class["range_lo_m"]), float(_arc_class["range_hi_m"]))
-	var base := _engage_range_base()
-	return Vector2(base * profile.hold_range_lo_mult, base * profile.hold_range_hi_mult)
-
-
-## True when a lobbing gun that fires slower than the enemy's (own reload above the enemy's x `arc_open_reload_factor`) would
-## trade in the open: it should take a hull-down spot first.
-func _arc_in_the_open(enemy: TankState) -> bool:
-	if _arc_class.is_empty() or _bound_def == null:
-		return false
-	return _bound_def.gun.reload_s > enemy.def.gun.reload_s * profile.arc_open_reload_factor
-
-
-## True when a hull at [param spot] (nose on the enemy) is hidden from the enemy's muzzle and pivot by a low wall (the sim's own
-## test, [method ShellAim.hull_down]), the spot lies in [param band] from the enemy, and the bot's gun can hit the enemy from it
-## ([method _shot_from]: the shell's path ends on the enemy, e.g. a lob over the wall).
-func _spot_valid(spot: Vector2, enemy: TankState, band: Vector2) -> bool:
-	var d := spot.distance_to(enemy.pos)
-	if d < band.x or d > band.y:
-		return false
-	if not _sight_margin_clear(spot, enemy.pos):
-		return false
-	var heading := SimMath.heading_of(enemy.pos - spot)
-	_spot_ghost.pos = spot
-	_spot_ghost.heading = heading
-	# hidden (the sim's test) from the enemy's muzzle and from its pivot, and from the pivot moved `hold_hide_margin_m` to either side:
-	# the enemy's turret may have turned, or the enemy stepped aside, since the last sighting
-	var side := (spot - enemy.pos).normalized().orthogonal() * profile.hold_hide_margin_m
-	for from: Vector2 in [enemy.muzzle(), enemy.pivot(), enemy.pivot() + side, enemy.pivot() - side]:
-		if not ShellAim.hull_down(_map, from, _spot_ghost, _rules):
-			return false
-	return bool(_shot_from(spot, heading, enemy).get("hits", false))
+## Looks for the nearest spot round the bot (rings of `unblock_step_m` up to `unblock_max_m`, `unblock_angles` directions) where the
+## hull is free, the enemy is still in the fire range, no house or wreck lies on the straight line from the bot to the spot (the
+## trip is a straight drive, not a detour round the very house that blocks the line; a spot behind a low wall is fine) and the bot's
+## shot from there ends on the enemy ([method _shot_from]). Sets `_unblock_pos`; false when there is none (`_unblock_pos` is then
+## INF: the bot stays and the push / flank rules go on). Cached like [method _find_cover] while neither tank moved `cover_cache_m`.
+func _find_clear_spot(me: TankState, enemy: TankState, tick: int) -> bool:
+	var p := profile
+	var c := _unblock_cache
+	if not c.is_empty() and tick - int(c["tick"]) < p.cover_cache_ticks and enemy.pos.distance_to(c["enemy"]) < p.cover_cache_m \
+			and me.pos.distance_to(c["me"]) < p.cover_cache_m:
+		_unblock_pos = c["pos"]
+		return _unblock_pos.is_finite()
+	_unblock_pos = _search_clear_spot(me, enemy)
+	_unblock_cache = {"tick": tick, "enemy": enemy.pos, "me": me.pos, "pos": _unblock_pos}
+	return _unblock_pos.is_finite()
 
 
-## True when the sight lines from [param a] to [param b] and the two parallel to it `hold_sight_margin_m` to either side clear no
-## high obstacle or wreck: a spot whose view of the enemy is marginal (a house corner a metre off the line) would lose sight at the
-## first step the enemy takes and the bot would go searching.
-func _sight_margin_clear(a: Vector2, b: Vector2) -> bool:
-	var side := (b - a).normalized().orthogonal() * profile.hold_sight_margin_m
-	for off: Vector2 in [Vector2.ZERO, side, -side]:
-		if Vision.segment_blocked(a + off, b + off, _high, _state.wrecks):
-			return false
-	return true
+func _search_clear_spot(me: TankState, enemy: TankState) -> Vector2:
+	var p := profile
+	var r := p.unblock_step_m
+	while r <= p.unblock_max_m + 1.0e-6:
+		for k in p.unblock_angles:
+			var spot := me.pos + SimMath.dir(TAU * float(k) / float(p.unblock_angles)) * r
+			var d := spot.distance_to(enemy.pos)
+			if d > _fire_range(me.def.gun) or not _nav.point_free(spot) or Vision.segment_blocked(me.pos, spot, _high, _state.wrecks):
+				continue
+			if bool(_shot_from(spot, SimMath.heading_of(enemy.pos - spot), enemy).get("hits", false)):
+				return spot
+		r += p.unblock_step_m
+	return Vector2.INF
 
 
 ## The shot the bot's gun would fly from [param spot] with the hull on [param heading] and the turret on [param enemy] (the
 ## believed enemy tank), as its team sees the world ([ShotPreview.preview] on a state of just the two tanks, the map and the wrecks):
 ## `{hits, roof, face, h, reach}`: the shell ends on the enemy, which face it enters (the sim's own [method Shells.tank_hit] on the last
-## path segment), the impact angle, and the flight distance. A lob over a low wall that comes down on the enemy is `hits`.
+## path segment), the impact angle, and the flight distance. A lob over a house that comes down on the enemy is `hits`.
 func _shot_from(spot: Vector2, heading: float, enemy: TankState) -> Dictionary:
 	var g := _spot_ghost
 	g.pos = spot
@@ -703,45 +667,12 @@ func _shot_from(spot: Vector2, heading: float, enemy: TankState) -> Dictionary:
 	return out
 
 
-## Looks for a hull-down spot ([method _spot_valid]) within [param max_dist] of the bot, in [param band] from the enemy, the nearest
-## one (an arcing gun counts a spot from which the lob comes down on the roof `arc_roof_pref_m` nearer). The answer is cached per
-## [param kind] for `cover_cache_ticks` while nobody moved `cover_cache_m`; the spot is `_spot_cache[kind]["pos"]`.
-func _find_spot(m: Match, me: TankState, enemy: TankState, kind: StringName, max_dist: float, band: Vector2) -> bool:
-	var p := profile
-	var c: Dictionary = _spot_cache.get(kind, {})
-	if not c.is_empty() and m.state.tick - int(c["tick"]) < p.cover_cache_ticks and enemy.pos.distance_to(c["enemy"]) < p.cover_cache_m \
-			and me.pos.distance_to(c["me"]) < p.cover_cache_m and c["range"] == max_dist and c["band"] == band:
-		return bool(c["ok"])
-	var best := INF
-	var best_pos := Vector2.ZERO
-	for spot in _wall_spots(me, enemy.pos, max_dist):
-		var d := me.pos.distance_to(spot)
-		if d > max_dist:
-			continue
-		if not _spot_valid(spot, enemy, band):
-			continue
-		var cost := d
-		if not _arc_class.is_empty() and bool(_shot_from(spot, SimMath.heading_of(enemy.pos - spot), enemy)["roof"]):
-			cost -= p.arc_roof_pref_m
-		if cost < best:
-			best = cost
-			best_pos = spot
-	_spot_cache[kind] = {"tick": m.state.tick, "enemy": enemy.pos, "me": me.pos, "range": max_dist, "band": band,
-			"ok": best < INF, "pos": best_pos}
-	return best < INF
-
-
-## Where a push goes: a hull-down spot nearer the enemy than the bot stands (at least `push_gain_m` nearer, not nearer than the push
-## distance) when one lies within `push_seek_m`, else the point at the push distance (`push_range_mult` x the fighting distance; the
-## arc class's near limit for a lobbing gun) on the line to the enemy.
-func _push_goal(m: Match, me: TankState, enemy: TankState) -> Vector2:
-	var p := profile
-	var near := _engage_range_base() * p.push_range_mult
+## Where a push goes: the point at the push distance (`push_range_mult` x the fighting distance; the arc class's near limit for
+## a lobbing gun) on the line to the enemy, or the bot's own spot when that point is not free.
+func _push_goal(me: TankState, enemy: TankState) -> Vector2:
+	var near := _engage_range() * profile.push_range_mult
 	if not _arc_class.is_empty():
 		near = float(_arc_class["range_lo_m"])
-	var dist := me.pos.distance_to(enemy.pos)
-	if dist - p.push_gain_m > near and _find_spot(m, me, enemy, &"push", p.push_seek_m, Vector2(near, dist - p.push_gain_m)):
-		return _spot_cache[&"push"]["pos"]
 	var goal := enemy.pos + (me.pos - enemy.pos).normalized() * near
 	return goal if _nav.point_free(goal) else me.pos
 
@@ -749,31 +680,21 @@ func _push_goal(m: Match, me: TankState, enemy: TankState) -> Vector2:
 # --- aiming and firing -----------------------------------------------------------------------------------------
 
 ## Expected result of firing from [param shooter_pos] at the hull centre of [param target] under the hull-target rule
-## (ADR 0015): `{dmg, result, part}`. The shell is aimed at the hull; when a low obstacle in [param lows] hides the hull
-## (hull-down) the shooter aims at the turret instead, so that is what is evaluated. `dmg` is the expected damage: the
-## damage of the hit times `chance`, the share of shots that can hit at all ([method ShellAim.hit_chance], ADR 0018: the
-## wider vertical spread against a hull-down target); it is 0 on a miss or a ricochet. `hit_dmg` is the damage of one hit:
-## the fire gate and the flank scoring use it (like with like: the enemy's damage on me is per hit too), `dmg` is for
-## reading and tests. Callers pass the muzzle as [param shooter_pos] where it is the shot (the sim's distance and
-## hull-down origin); the flank scoring passes a planned hull position. `hull_down` whether the hull was hidden. With [param with_chance] false `chance` is 1 and `dmg` = `hit_dmg` (the
-## angling model compares armour only). A hull hit behind low cover is not possible here (the aim switches to the
-## turret), `result` is then the turret's.
-func _evaluate(shooter_pos: Vector2, target: TankState, rules: SimRules, gun: GunDef, lows: Array[ConvexPoly],
-		with_chance: bool = true, ammo: String = AMMO_KIND) -> Dictionary:
+## (ADR 0015): `{dmg, hit_dmg, chance, result, part, face}`. The shell is aimed at the hull. `dmg` is the expected damage: the
+## damage of the hit times `chance`, the share of shots that can hit at all ([method ShellAim.hit_chance]); it is 0 on a miss or
+## a ricochet. `hit_dmg` is the damage of one hit: the fire gate and the flank scoring use it (like with like: the enemy's
+## damage on me is per hit too), `dmg` is for reading and tests. Callers pass the muzzle as [param shooter_pos] where it is the
+## shot (the sim's distance); the flank scoring passes a planned hull position. With [param with_chance] false `chance` is 1 and
+## `dmg` = `hit_dmg` (the angling model compares armour only).
+func _evaluate(shooter_pos: Vector2, target: TankState, rules: SimRules, gun: GunDef, with_chance: bool = true,
+		ammo: String = AMMO_KIND) -> Dictionary:
 	var sim_rules: SimRules = rules if with_chance else null
-	var e := Armour.expected_vs_tank(gun, shooter_pos, target, rules.armour, ammo, Vector2.INF, false, sim_rules)
-	var down := false
+	var e := Armour.expected_vs_tank(gun, shooter_pos, target, rules.armour, ammo, Vector2.INF, sim_rules)
 	if not e["hit"]:
-		return {"dmg": 0.0, "hit_dmg": 0.0, "chance": 0.0, "result": "miss", "part": "", "face": "", "hull_down": false}
-	if target.def.has_turret and not lows.is_empty() \
-			and BotLos.low_cover_blocks(shooter_pos, e["point"], lows, rules.low_cover_m):
-		down = true
-		e = Armour.expected_vs_tank(gun, shooter_pos, target, rules.armour, ammo, Vector2.INF, true, sim_rules)
-		if not e["hit"]:
-			return {"dmg": 0.0, "hit_dmg": 0.0, "chance": 0.0, "result": "covered", "part": "", "face": "", "hull_down": true}
+		return {"dmg": 0.0, "hit_dmg": 0.0, "chance": 0.0, "result": "miss", "part": "", "face": ""}
 	var chance := float(e["hit_chance"])
 	return {"dmg": float(e["damage"]) * chance, "hit_dmg": float(e["damage"]), "chance": chance,
-		"result": e["result"], "part": e["part"], "face": e["face"], "hull_down": down}
+		"result": e["result"], "part": e["part"], "face": e["face"]}
 
 
 ## An arcing gun's evaluation [param ev] (from [method _evaluate], the flat-line model) replaced by the shot it would really fly
@@ -801,25 +722,23 @@ func _with_lob(ev: Dictionary, gun: GunDef, ghost: TankState, rules: SimRules) -
 func _update_aim_choice(m: Match, me: TankState, ghost: TankState) -> void:
 	var p := profile
 	var gun := me.def.gun
-	var ev := _evaluate(me.muzzle(), ghost, m.rules, gun, _low)
+	var ev := _evaluate(me.muzzle(), ghost, m.rules, gun)
 	if not _arc_class.is_empty():
 		_lob = _shot_from(me.pos, me.heading, ghost)
 		ev = _with_lob(ev, gun, ghost, m.rules)
 	_shot_eval = ev
 	_apcr_result = ""
 	if gun.ammo_def(AMMO_APCR) != null:
-		_apcr_result = str(_evaluate(me.muzzle(), ghost, m.rules, gun, _low, true, AMMO_APCR)["result"])
+		_apcr_result = str(_evaluate(me.muzzle(), ghost, m.rules, gun, true, AMMO_APCR)["result"])
 	# like with like: my per-hit damage is compared with the enemy's per-hit damage (`damage_at_offset`) and with the
-	# per-hit damage from a flank position; how rarely a hull-down enemy is hit is handled by `hull_down_flank_chance`
+	# per-hit damage from a flank position
 	_best_frac = float(ev["hit_dmg"]) / gun.base_damage()
 	_best_result = str(ev["result"])
-	_best_chance = float(ev["chance"])
-	_enemy_hull_down = bool(ev["hull_down"])
 	_flank_better = false
 	if p.flank_trigger_frac > 0.0 and _shot_falls_short():
 		var theirs := damage_at_offset(me, ghost, _est, angle_offset, m.rules) / ghost.def.gun.base_damage()
 		if theirs - _best_frac >= p.flank_deficit_frac:
-			var ef := _evaluate(_flank_goal(me, ghost), ghost, m.rules, gun, _low)
+			var ef := _evaluate(_flank_goal(me, ghost), ghost, m.rules, gun)
 			_flank_better = ef["result"] == "pen" or float(ef["hit_dmg"]) / gun.base_damage() - _best_frac >= p.flank_gain_frac
 	_aim_half_w = ghost.def.hull_width_m * 0.5
 
@@ -835,7 +754,7 @@ func _hull_damage(enemy_ghost: TankState, offset: float, rules: SimRules) -> flo
 	var bearing := SimMath.heading_of(_self_ghost.pos - enemy_ghost.pos)   # enemy -> me
 	# my square-on heading faces the enemy: bearing + PI
 	_self_ghost.heading = SimMath.wrap_angle(bearing + PI + offset)
-	return float(_evaluate(enemy_ghost.muzzle(), _self_ghost, rules, enemy_ghost.def.gun, _none, false)["dmg"])
+	return float(_evaluate(enemy_ghost.muzzle(), _self_ghost, rules, enemy_ghost.def.gun, false)["dmg"])
 
 
 ## The hull offset with the lowest worst-case enemy damage within `max_angle` (smaller angles and the current side win
@@ -886,7 +805,7 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 	# one (an arcing gun's shell is slow and its path is longer than the straight line), iterated from the lead point
 	var v := _target.vel * p.lead_accuracy
 	var pred := aim_world
-	var aim_h := ShellAim.aimed_height(ghost.def, _enemy_hull_down, m.rules)
+	var aim_h := ShellAim.aimed_height(ghost.def, m.rules)
 	var t := _flight_time(me, pred, aim_h, m.rules)
 	for _i in 3:
 		pred = aim_world + v * t
@@ -928,7 +847,7 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 		return
 	var muzzle := me.muzzle()
 	# the path the shell would fly now (gun elevation through the aimed point, ADR 0020), as far as the bot's team sees
-	# the world: a wall, house, wreck or ally on the way, or an aim point the gun cannot reach, is no shot
+	# the world: a house, wreck or ally on the way, or an aim point the gun cannot reach, is no shot
 	var view := ShotPreview.view_state(m.state, me.team, _visible)
 	var path := ShotPreview.preview(view, me, aim_point, m.rules)
 	if path["path_blocked"]:
@@ -937,9 +856,9 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 	if path["lands_short"]:
 		fire_block = &"short"
 		return
-	var ev := _with_lob(_evaluate(muzzle, ghost, m.rules, gun, _low), gun, ghost, m.rules)
-	# the gate is "is a hit worth it" (per-hit damage); how likely a hit is does not stop the shot (ADR 0018). HE does splash
-	# damage on a non-penetration, so it has its own, lower gate
+	var ev := _with_lob(_evaluate(muzzle, ghost, m.rules, gun), gun, ghost, m.rules)
+	# the gate is "is a hit worth it" (per-hit damage); how likely a hit is does not stop the shot. HE does damage on a
+	# non-penetration (ADR 0032), so it has its own, lower gate
 	var gate := p.he_min_fire_dmg_frac if gun.default_ammo == AMMO_HE else p.min_fire_dmg_frac
 	if float(ev["hit_dmg"]) < gate * gun.base_damage() or ev["result"] == "ricochet":
 		fire_block = &"result"
@@ -947,7 +866,7 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 	fire_block = &"ok"
 	cmd.fire = true
 	shots_commanded += 1
-	if not _arc_class.is_empty() and bool(_lob.get("hits", false)) and BotLos.low_line_crossed(muzzle, ghost.pos, _low):
+	if not _arc_class.is_empty() and bool(_lob.get("hits", false)) and BotLos.line_crossed(muzzle, ghost.pos, _high):
 		arc_shots_over_cover += 1
 	_ready_wait = 0
 	_aim_err_until = tick
@@ -955,17 +874,9 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 
 # --- movement --------------------------------------------------------------------------------------------------
 
-## The fighting distance the bot stands off at: `engage_range_m`, closer by `hull_down_engage_mult` while the enemy is
-## hull-down (ADR 0018: a smaller target is hit more often from close by).
-func _engage_range() -> float:
-	if not _arc_class.is_empty():
-		return _engage_range_base()   # a lobbing gun goes over the wall: no need to close in on a hull-down enemy
-	return profile.engage_range_m * (profile.hull_down_engage_mult if _enemy_hull_down else 1.0)
-
-
-## The fighting distance before the hull-down factor: the level's `engage_range_m`, an arcing gun's own sweet-spot distance
+## The fighting distance the bot stands off at: the level's `engage_range_m`, an arcing gun's own sweet-spot distance
 ## (`arc_classes.<class>.stand_m`) instead.
-func _engage_range_base() -> float:
+func _engage_range() -> float:
 	if not _arc_class.is_empty():
 		return float(_arc_class["stand_m"])
 	return profile.engage_range_m
@@ -1017,8 +928,6 @@ func _movement(me: TankState) -> Vector2:
 		FLANK:
 			return _driver.go(me, false, to_enemy)
 		COVER:
-			return _driver.go(me, false, to_enemy, p.hold_arrive_m)
-		HULL_DOWN:
 			return _driver.go(me, false, to_enemy, p.hold_arrive_m)
 		PUSH:
 			return _creep(me, _driver.go(me, false, to_enemy + angle_offset))

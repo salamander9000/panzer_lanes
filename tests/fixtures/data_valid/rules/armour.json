@@ -1,20 +1,15 @@
 {
   "id": "armour",
   "source": "estimated",
-  "note": "Damage curve of design/specs/tank_combat.md#damage. he_splash_damage_mult is a first estimate (share of gun damage on a non-penetrating HE hit); he_armour_factor / he_reference_mm / he_min_mult scale it by the armour. Test fixture: the pen spread is off (no key).",
+  "note": "Damage curve of design/specs/tank_combat.md#damage (ADR 0032): damage_curve is a list of [r, mult] points, linear between them; below the last point a chip; HE never ricochets or chips and floors at he_min_mult.",
   "ricochet_deg": 70,
   "heat_ricochet_deg": 70,
   "overmatch_ratio": 3,
   "eff_cap_mult": 4,
-  "partial_r_min": 0.5,
-  "partial_min_mult": 0.1,
-  "partial_curve_exp": 2.0,
-  "chip_mult": 0.03,
+  "damage_curve": [[1.0, 1.0], [0.9, 0.9], [0.8, 0.7], [0.7, 0.4]],
+  "chip_mult": 0.10,
   "ricochet_damage_mult": 0,
   "face_damage_mult": {"front": 0.8, "side": 1.15, "rear": 1.15, "roof": 1.15},
   "face_bonus_max_angle_deg": 45,
-  "he_splash_damage_mult": 0.5,
-  "he_armour_factor": 0.5,
-  "he_reference_mm": 100,
-  "he_min_mult": 0.2
+  "he_min_mult": 0.30
 }

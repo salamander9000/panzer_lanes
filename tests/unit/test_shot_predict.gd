@@ -99,14 +99,14 @@ func test_armour_exactly_at_the_pen_is_a_pen() -> void:
 	assert_eq(_predict(m2)["result"], "partial")
 
 
-func test_he_on_a_thick_front_is_a_splash_partial_never_a_ricochet() -> void:
+func test_he_on_a_thick_front_is_the_floor_partial_never_a_ricochet() -> void:
 	var m := _match(100.0, 0.0, _he())
 	_place(m, 20.0)
 	var p := _predict(m)
 	assert_eq(p["ammo"], "he")
 	assert_eq(p["pen"], 50.0, "flat pen at every range")
 	assert_eq(p["result"], "partial")
-	assert_eq(p["damage"], 20, "100 x 0.5 x clamp(1 - 0.5 x 100 / 100) x front 0.8")
+	assert_eq(p["damage"], 24, "r 0.5 is below the curve: HE floor 0.30 x 100 x front 0.8")
 	var steep := _match(100.0, 80.0, _he(), func(d: Dictionary) -> void: d["ricochet_deg"] = 50)
 	_place(steep, 20.0)
 	var s := _predict(steep)
@@ -162,17 +162,48 @@ func test_face_bonus_needs_a_square_hit() -> void:
 	assert_true(glancing, "found a glancing side / rear hit")
 
 
-func test_hull_down_target_is_hit_on_the_turret() -> void:
-	# a low wall 6 m in front of the target hides its hull: the shot aims at the turret and the shell passes over the wall
+func test_a_low_wall_in_front_does_not_change_the_hit() -> void:
+	# ADR 0032: a low wall 6 m in front of the target neither hides its hull nor moves the aim to the turret
 	var wall := SimTestUtil.box("cover", "low", Vector2(0, 24), 12.0, 1.0)
 	var m := _match(100.0, 0.0, Callable(), Callable(), [wall])
 	_place(m, 30.0)   # target at z = 20: 4 m behind the wall
 	var view := ShotPreview.view_state(m.state, 0, _seen)
 	var pv := ShotPreview.preview(view, m.state.tanks[0], m.state.tanks[1].pos, m.rules)
-	assert_true(pv["hull_down"], "the setup is hull-down")
+	assert_false(pv.has("hull_down"))
+	assert_false(pv["path_blocked"])
 	var p := ShotPreview.predict_hit(view, m.state.tanks[0], pv, m.rules)
 	assert_true(p["hit"], str(pv["end_kind"]))
-	assert_eq(p["part"], "turret")
+	assert_eq(p["part"], "hull")
+	var open := _match()
+	_place(open, 30.0)
+	var q := _predict(open)
+	assert_eq(p["damage"], q["damage"], "the same hit as without the wall")
+	assert_eq(p["r"], q["r"])
+
+
+func test_predict_matches_armour_resolve_for_every_ammo_and_class() -> void:
+	# the preview is Armour.resolve on the flight's own numbers: same r (no spread) gives the same class and the same damage
+	var cases := [[100.0, 0.0, Callable()], [120.0, 0.0, Callable()], [140.0, 0.0, Callable()], [400.0, 0.0, Callable()],
+		[100.0, 80.0, Callable()], [100.0, 0.0, _he(50.0)], [60.0, 0.0, _he(50.0)], [400.0, 0.0, _he(50.0)],
+		[100.0, 80.0, _he(50.0)], [100.0, 0.0, _heat(120.0)], [100.0, 80.0, _heat(60.0)]]
+	for c: Array in cases:
+		var m := _match(float(c[0]), float(c[1]), c[2])
+		_place(m, 20.0)
+		var view := ShotPreview.view_state(m.state, 0, _seen)
+		var shooter := m.state.tanks[0]
+		var pv := ShotPreview.preview(view, shooter, m.state.tanks[1].pos, m.rules)
+		var p := ShotPreview.predict_hit(view, shooter, pv, m.rules)
+		assert_true(p["hit"])
+		var gun := shooter.def.gun
+		var ammo := gun.default_ammo
+		var plate := m.state.tanks[1].def.plate(str(p["face"]))
+		var direct := Armour.resolve(gun.pen_at(float(pv["hit_distance_m"]), ammo), plate.x, plate.y, float(pv["hit_h"]),
+				gun.base_damage(ammo), m.rules.armour, str(p["face"]), ammo)
+		assert_eq(p["result"], direct["result"], "case %s" % str(c))
+		assert_eq(p["damage"], direct["damage"], "case %s" % str(c))
+		assert_eq(p["r"], direct["r"], "case %s" % str(c))
+		# and the sim's own hit with the pen spread off lands on the same numbers
+		assert_true(p["result"] in ["pen", "partial", "chip", "ricochet"])
 
 
 # --- what is not a target ---------------------------------------------------------------------------------------------------

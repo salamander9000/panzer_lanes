@@ -31,10 +31,10 @@ static func is_valid(mode: String) -> bool:
 ## - `centre_blocked`: the zero-error path is blocked (`pv.path_blocked`);
 ## - `status`: `blocked` (centre blocked), `partial` (centre clear, some ray blocked), `clear` ([method status]);
 ## - `first_partial_point`: the end of the blocked ray (any ray of the fan) nearest to the muzzle, `Vector3.INF` when none;
-## - `cone_rad`, `vertical_cone_rad`: the cones used (incl. bloom and hull-down widening).
+## - `cone_rad`, `vertical_cone_rad`: the cones used (incl. bloom).
 static func sample(view: MatchState, shooter: TankState, pv: Dictionary, rules: SimRules, cfg: Dictionary) -> Dictionary:
 	var cone := Gun.cone_rad(shooter)
-	var vcone := Gun.vertical_cone_rad(shooter, bool(pv["hull_down"]), rules)
+	var vcone := Gun.vertical_cone_rad(shooter, rules)
 	var n_yaw := maxi(int(cfg["yaw_rays"]), 2)
 	var n_vert := maxi(int(cfg["vertical_rays"]), 1)
 	if n_vert % 2 == 0:
@@ -96,16 +96,16 @@ static func percent(share: float) -> int:
 
 
 ## The line colour for a predicted hit ([method ShotPreview.predict_hit]): [param colors] = `spread_preview.result_colors`,
-## [param partial_r_min] = `armour.partial_r_min`. `pen` -> `pen`; `partial` -> `partial_low` at `r = partial_r_min` blending to
+## [param curve_r_min] = [method ArmourRules.curve_r_min] (the last point of `armour.damage_curve`, 0.7). `pen` -> `pen`; `partial` -> `partial_low` at `r = curve_r_min` blending to
 ## `partial_high` at `r = 1` (HE partials use the same blend, clamped); `chip`; `ricochet`; no hit on a visible enemy -> `none`.
-static func result_color(pred: Dictionary, partial_r_min: float, colors: Dictionary) -> Color:
+static func result_color(pred: Dictionary, curve_r_min: float, colors: Dictionary) -> Color:
 	if not bool(pred.get("hit", false)):
 		return ViewUtil.color(colors["none"])
 	match str(pred["result"]):
 		"pen":
 			return ViewUtil.color(colors["pen"])
 		"partial":
-			var x := clampf((float(pred["r"]) - partial_r_min) / maxf(1.0 - partial_r_min, 1.0e-6), 0.0, 1.0)
+			var x := clampf((float(pred["r"]) - curve_r_min) / maxf(1.0 - curve_r_min, 1.0e-6), 0.0, 1.0)
 			return ViewUtil.color(colors["partial_low"]).lerp(ViewUtil.color(colors["partial_high"]), x)
 		"chip":
 			return ViewUtil.color(colors["chip"])

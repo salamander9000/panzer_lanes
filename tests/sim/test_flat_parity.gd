@@ -1,15 +1,13 @@
 extends GutTest
 ## Flat-gun parity (ADR 0020, "Fast guns: their feel must not change versus ADR 0015"): over a seeded fuzz of shots with
-## zero dispersion, the part hit by the 3D ballistic model (hull / turret / stopped by a low wall / miss) is compared
-## with the OLD ADR 0015 + 0014 rule, re-implemented here as the reference ([method _old_rule]): the shell flies the
-## straight line from the muzzle; its hit height is the aimed height of [ShellAim]; at or below the hull height it hits the
-## hull (unless the ADR 0014 low-cover rule hides the hull), above it the turret when the line crosses the turret box and
-## the height is at most the turret top, else it flies over. Real tanks, real flat guns, `duel_arena` data.
+## zero dispersion, the part hit by the 3D ballistic model (hull / miss) is compared with the straight-line ADR 0015 rule,
+## re-implemented here as the reference ([method _old_rule]): the shell flies the straight line from the muzzle; its hit height
+## is the aimed height of [ShellAim]; at or below the hull height it hits the hull, above it the turret when the line crosses
+## the turret box and the height is at most the turret top, else it flies over. No walls (ADR 0032: low walls do not touch
+## shells). Real tanks, real flat guns, `duel_arena` data.
 ##
 ## Differences are only allowed where the two rules are defined differently by design, near a border:
 ## - the aimed height lies within 5 cm of a box edge (hull top, turret ring, turret top);
-## - a low wall stands between the tanks and the 12 m low-cover border of the old rule is within 3 m of the gap, or the
-##   shell's flight height at the wall is within 15 cm of the wall height (the new rule stops what flies below the wall);
 ## - the same part but another face: the target's sloped hull front (`shape.hull.front_inset_*`) cuts the top-front corner, so a
 ##   shot the old box took on its side can enter through the slanted front plane.
 ## Besides the part, the face and the horizontal impact angle `h` of the hit are compared with the old rule (same
@@ -22,10 +20,7 @@ const SHOTS: int = 500
 const SHOOTERS: Array = [["pz4g", "kwk40_l48", "long_75"], ["pz4h", "kwk40_l48", ""],
 	["m4_75", "m3_75", "gun_75"], ["m4_75", "m1a1_76", "gun_76"], ["tiger1", "kwk36_l56", ""]]
 const TARGETS: Array = ["pz4g", "pz4h", "m4_75", "tiger1"]
-const WALL_H: float = 1.0
 const EDGE_TOL: float = 0.05
-const WALL_BORDER_GAP: float = 3.0
-const WALL_BORDER_H: float = 0.15
 const H_TOL_DEG: float = 0.5
 const MAX_UNEXPLAINED_FRAC: float = 0.05
 const MAX_EXPLAINED_FRAC: float = 0.10
@@ -72,9 +67,9 @@ func _place(t: TankState, pos: Vector2, heading: float, turret_yaw: float) -> vo
 	t.bloom_rad = 0.0
 
 
-## The old rule: `{part, face, h_deg}` with part "hull" / "turret" / "low_cover" / "miss" for a shot from [param shooter] at
+## The old rule: `{part, face, h_deg}` with part "hull" / "turret" / "miss" for a shot from [param shooter] at
 ## [param target] (zero dispersion); face and the horizontal impact angle (degrees) are those of the box line hit.
-func _old_rule(m: Match, shooter: TankState, target: TankState, aim: Dictionary, lows: Array[ConvexPoly]) -> Dictionary:
+func _old_rule(shooter: TankState, target: TankState, aim: Dictionary) -> Dictionary:
 	var muzzle := shooter.muzzle()
 	var end := muzzle + SimMath.dir(shooter.turret_yaw) * shooter.def.gun.max_range_m
 	var hull := Armour.face_hit(target.hull_obb(), muzzle, end)
@@ -83,8 +78,6 @@ func _old_rule(m: Match, shooter: TankState, target: TankState, aim: Dictionary,
 	if h <= def.hull_height_m:
 		if not hull["hit"]:
 			return {"part": "miss", "face": "", "h_deg": 0.0}
-		if Shells.low_cover_blocks(muzzle, hull["point"], lows, m.rules.low_cover_m):
-			return {"part": "low_cover", "face": "", "h_deg": 0.0}
 		return {"part": "hull", "face": hull["face"], "h_deg": rad_to_deg(float(hull["h"]))}
 	if def.has_turret and h <= def.turret_top_m():
 		var tur := Armour.face_hit(target.turret_obb(), muzzle, end)
@@ -110,8 +103,6 @@ func _new_rule(m: Match, shooter: TankState, aim_point: Vector2) -> Dictionary:
 	for e in events:
 		if e.type == &"shell_hit":
 			return {"part": e.data["part"], "face": e.data["face"], "h_deg": float(e.data["impact_deg"]), "event": e}
-		if e.type == &"shell_expired" and e.data["reason"] == "low_cover":
-			return {"part": "low_cover", "face": "", "h_deg": 0.0, "event": e}
 	return {"part": "miss", "face": "", "h_deg": 0.0, "event": null}
 
 
@@ -123,8 +114,7 @@ func test_part_hit_matches_the_old_rule_for_every_flat_gun() -> void:
 	var compared_faces := 0
 	var face_mismatches := 0
 	var worst_h := 0.0
-	var counts := {"hull": 0, "turret": 0, "low_cover": 0, "miss": 0}
-	var hull_down_shots := 0
+	var counts := {"hull": 0, "turret": 0, "miss": 0}
 	var roofs := 0
 	for i in SHOTS:
 		var shooter_cfg: Array = SHOOTERS[rng.randi_range(0, SHOOTERS.size() - 1)]
@@ -143,31 +133,9 @@ func test_part_hit_matches_the_old_rule_for_every_flat_gun() -> void:
 		# the turret points at the target from the pivot: the muzzle lies on that line
 		t0.turret_yaw = SimMath.heading_of(target_pos - t0.pivot())
 		var muzzle := t0.muzzle()
-		var hull := Armour.face_hit(t1.hull_obb(), muzzle, target_pos)
-		var wall_gap := -1.0
-		var obstacles: Array[ObstacleDef] = []
-		var lows: Array[ConvexPoly] = []
-		if hull["hit"] and rng.randf() < 0.6:
-			# a low wall across the line, `gap` metres before the hull entry (half of them inside the 12 m cover band)
-			wall_gap = rng.randf_range(2.0, 10.0) if rng.randf() < 0.5 else rng.randf_range(10.0, 25.0)
-			var line_dir := (target_pos - muzzle).normalized()
-			var entry: Vector2 = hull["point"]
-			var centre := entry - line_dir * (wall_gap + 0.5)
-			if muzzle.distance_to(centre) > 6.0:
-				var ob := ObstacleDef.new()
-				ob.id = "w"
-				ob.high = false
-				ob.height_m = WALL_H
-				ob.poly = Obb.make(centre, SimMath.heading_of(line_dir), 1.0, 14.0).to_poly()
-				obstacles.append(ob)
-				lows.append(ob.poly)
-			else:
-				wall_gap = -1.0
-		m.state.map.obstacles = obstacles
+		m.state.map.obstacles = []
 		var aim := ShellAim.aim_at(m.state, t0, muzzle, target_pos, m.rules)
-		if aim["hull_down"]:
-			hull_down_shots += 1
-		var old_res := _old_rule(m, t0, t1, aim, lows)
+		var old_res := _old_rule(t0, t1, aim)
 		var old: String = old_res["part"]
 		var new_res := _new_rule(m, t0, target_pos)
 		var got: String = new_res["part"]
@@ -196,35 +164,25 @@ func test_part_hit_matches_the_old_rule_for_every_flat_gun() -> void:
 		var slant: bool = same_part and not same_face and def.hull_front_top_inset_m > 0.0 \
 				and got == "hull" and new_res["face"] == "front" and new_res["event"] != null \
 				and float(new_res["event"].data["hit_height"]) > def.hull_front_inset_from_m
-		var near_wall := false
-		if wall_gap >= 0.0:
-			var along := muzzle.distance_to(target_pos)
-			var h_at_wall: float = def.muzzle_height_m
-			# straight-line height at the wall between the muzzle height and the aimed height
-			var frac := (along - def.hull_length_m * 0.5 - wall_gap) / along
-			h_at_wall = lerpf(t0.def.muzzle_height_m, h, clampf(frac, 0.0, 1.0))
-			near_wall = absf(wall_gap - m.rules.low_cover_m) <= WALL_BORDER_GAP or absf(h_at_wall - WALL_H) <= WALL_BORDER_H
-		var line := "%s/%s -> %s d %.0f gap %.1f aimed %.2f hull_down %s: old %s %s %.1f deg, new %s %s %.1f deg" % [
-			shooter_cfg[0], shooter_cfg[1], target_id, dist, wall_gap, h, aim["hull_down"], old, old_res["face"],
+		var line := "%s/%s -> %s d %.0f aimed %.2f: old %s %s %.1f deg, new %s %s %.1f deg" % [
+			shooter_cfg[0], shooter_cfg[1], target_id, dist, h, old, old_res["face"],
 			old_res["h_deg"], got, new_res["face"], new_res["h_deg"]]
 		mismatches.append(line)
-		if not (near_edge or near_wall or slant):
+		if not (near_edge or slant):
 			unexplained.append(line)
 	gut.p(("flat-gun parity: %d shots; explained differences %d (%.1f %%), unexplained %d (%.1f %%); of %d hits with the same part, "
-			+ "%d differ in face / h; worst h difference on equal faces %.3f deg; new outcomes %s, hull-down aims %d, roof hits %d") % [
+			+ "%d differ in face / h; worst h difference on equal faces %.3f deg; new outcomes %s, roof hits %d") % [
 		SHOTS, mismatches.size(), 100.0 * mismatches.size() / SHOTS, unexplained.size(), 100.0 * unexplained.size() / SHOTS,
-		compared_faces, face_mismatches, worst_h, str(counts), hull_down_shots, roofs])
+		compared_faces, face_mismatches, worst_h, str(counts), roofs])
 	for line in mismatches:
 		gut.p("  explained: " + line)
 	for line in unexplained:
 		gut.p("  UNEXPLAINED: " + line)
 	assert_gt(int(counts["hull"]), 100, "the fuzz hits hulls")
-	assert_gt(int(counts["turret"]), 20, "and turrets (hull-down aims)")
-	assert_gt(hull_down_shots, 20, "and has hull-down cases")
 	assert_gt(compared_faces, 100, "faces and angles were compared on many hits")
 	assert_lte(float(unexplained.size()) / SHOTS, MAX_UNEXPLAINED_FRAC, "unexplained differences stay rare")
 	assert_lte(float(mismatches.size()) / SHOTS, MAX_EXPLAINED_FRAC, "and so do the explained border cases")
-	assert_eq(roofs, 0, "aimed at the hull centre or the turret centre, nothing is hit through the roof")
+	assert_eq(roofs, 0, "aimed at the hull centre, nothing is hit through the roof")
 
 
 func test_the_elevation_error_is_the_old_vertical_spread_for_flat_guns() -> void:
@@ -256,7 +214,7 @@ func test_the_elevation_error_is_the_old_vertical_spread_for_flat_guns() -> void
 		var solved := Ballistics.launch(g, m.rules, t0.def.muzzle_height_m, d, shell.aim_height)
 		var err := deg_to_rad(shell.launch_elevation_deg) - float(solved["elevation_rad"])
 		var old_dev := d * tan(err)
-		t1.alive = false   # the shot is made (aim and hull-down are decided); now nothing may stop the flight
+		t1.alive = false   # the shot is made (the aim is decided); now nothing may stop the flight
 		m.state.shells.append(shell)
 		var events: Array[SimEvent] = []
 		var prev := Vector2(0.0, shell.origin_h)   # (horizontal distance flown, height)

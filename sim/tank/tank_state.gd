@@ -81,7 +81,7 @@ func pivot() -> Vector2:
 
 
 ## Muzzle point in the world: where a shell starts (the turret pivot plus the barrel length along the turret yaw). The one
-## formula for [method Gun.update], the bots and the HUD; hull-down is judged from here ([method ShellAim.hull_down]).
+## formula for [method Gun.update], the bots and the HUD.
 func muzzle() -> Vector2:
 	return pivot() + SimMath.dir(turret_yaw) * def.barrel_length_m
 

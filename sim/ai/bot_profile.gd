@@ -24,15 +24,10 @@ var bloom_patience_ticks: int = 0
 var fire_tolerance: float = 0.0
 var flank_trigger_frac: float = 0.0
 var cover_hp_frac: float = 0.0
-## Seeks cover (a wall within `cover_seek_m`) while the share of the gun's own reload still left is above this (99 = never).
+## Seeks cover (a house within `cover_seek_m`) while the share of the gun's own reload still left is above this (99 = never).
 var cover_reload_frac: float = 0.0
-## Holds a hull-down spot while hp is at least this share of max (99 = never, easy).
-var hold_hp_frac: float = 0.0
 ## Ticks without being engaged (no damage taken, no enemy shot seen) while an enemy is in sight before the bot pushes in; 0 = never.
 var passive_push_ticks: int = 0
-## Share of `engage_range_m` this level stands off at against a hull-down enemy (ADR 0018): below 1 it closes in, 1 =
-## ignores the hull-down state.
-var hull_down_engage_mult: float = 1.0
 
 # shared brain
 var velocity_ema: float = 0.0
@@ -59,13 +54,10 @@ var flank_step_rad: float = 0.0
 var flank_gain_frac: float = 0.0
 ## How much more (fraction of a full hit) the enemy gun must do to my hull than mine does to his before a flank is worth it.
 var flank_deficit_frac: float = 0.0
-## A hull-down enemy is flanked (levels with `flank_trigger_frac` > 0) while the share of my shots that can hit it
-## ([method ShellAim.hit_chance]) is below this.
-var hull_down_flank_chance: float = 0.0
 var cover_reload_score: float = 0.0
 var cover_hp_score: float = 0.0
 var cover_search_m: float = 0.0
-## How far (m) the bot looks for a low wall to hide behind while reloading or damaged (a near wall: crossing open
+## How far (m) the bot looks for a house or cliff to hide behind while reloading or damaged (a near wall: crossing open
 ## ground under fire for a far one costs more than it gains); `cover_search_m` stays for the retreat.
 var cover_seek_m: float = 0.0
 var cover_commit_ticks: int = 0
@@ -110,34 +102,22 @@ var align_full_rad: float = 0.0
 var align_zero_rad: float = 0.0
 var stuck_driven_throttle: float = 0.0
 var stuck_driven_frac: float = 0.0
-## Hull-down hold (2.6): longest trip (m) to a spot, band of the distance to the enemy as multiples of the fighting distance,
-## utility score, ticks it is not taken again after the bot left it for a flank / push.
-var hold_seek_m: float = 0.0
-var hold_range_lo_mult: float = 0.0
-var hold_range_hi_mult: float = 0.0
-var hold_score: float = 0.0
-## A hold spot's lines to the enemy, this far (m) to either side of the centre line too, must be clear of houses and wrecks.
-var hold_sight_margin_m: float = 0.0
-## The hold spot counts as reached this close (m), tighter than `arrive_m`: the hull is hidden only on the spot.
+## The cover spot counts as reached this close (m), tighter than `arrive_m`: the hull is hidden only on the spot.
 var hold_arrive_m: float = 0.0
-## A hold spot must stay hidden from the enemy's pivot moved this far (m) to either side, not only from where it is believed to stand.
-var hold_hide_margin_m: float = 0.0
-var hold_cooldown_ticks: int = 0
-## Passive-player push: utility score, share of the fighting distance it closes to, longest trip to a nearer hull-down spot, how
-## much nearer to the enemy than now such a spot must be.
+## Sidestep out of a blocked line (ADR 0032): ticks of a blocked line before it, the ring step and reach (m), the directions tried per
+## ring, and ticks the sidestep is kept.
+var line_block_ticks: int = 0
+var unblock_step_m: float = 0.0
+var unblock_max_m: float = 0.0
+var unblock_angles: int = 1
+var unblock_commit_ticks: int = 0
+## Passive-player push: utility score and the share of the fighting distance it closes to.
 var push_score: float = 0.0
 var push_range_mult: float = 0.0
-var push_seek_m: float = 0.0
-var push_gain_m: float = 0.0
-## HE ammunition: the fire gate share of the gun damage (HE does splash damage on a non-penetration, so it is lower).
+## HE ammunition: the fire gate share of the gun damage (HE does at least `he_min_mult` of it on any hit, so it is lower).
 var he_min_fire_dmg_frac: float = 0.0
-## Arcing guns: muzzle speed at or below which a gun lobs, the slower-gun factor (own reload above the enemy's x this = do not
-## trade in the open), the longer hold search, the hold score of that case, how many metres a roof-hit spot counts as nearer.
+## Arcing guns: muzzle speed at or below which a gun lobs.
 var arc_gun_speed_mps: float = 0.0
-var arc_open_reload_factor: float = 0.0
-var arc_seek_mult: float = 0.0
-var arc_hold_score: float = 0.0
-var arc_roof_pref_m: float = 0.0
 ## Arc classes sorted by `max_speed_mps`: `{max_speed_mps, stand_m, range_lo_m, range_hi_m}`.
 var arc_classes: Array[Dictionary] = []
 
@@ -176,9 +156,7 @@ static func from_dict(d: Dictionary, level_name: String, tick_hz: int) -> BotPro
 	p.flank_trigger_frac = p._num(lv, "flank_trigger_frac", where)
 	p.cover_hp_frac = p._num(lv, "cover_hp_frac", where)
 	p.cover_reload_frac = p._num(lv, "cover_reload_frac", where)
-	p.hold_hp_frac = p._num(lv, "hold_hp_frac", where)
 	p.passive_push_ticks = roundi(p._num(lv, "passive_push_s", where) * hz)
-	p.hull_down_engage_mult = p._num(lv, "hull_down_engage_mult", where)
 	p.velocity_ema = p._num(b, "velocity_ema", "brain")
 	p.extrapolate_max_s = p._num(b, "extrapolate_max_s", "brain")
 	p.aim_error_hold_ticks = maxi(1, int(p._num(b, "aim_error_hold_ticks", "brain")))
@@ -198,7 +176,6 @@ static func from_dict(d: Dictionary, level_name: String, tick_hz: int) -> BotPro
 	p.flank_release_mult = p._num(b, "flank_release_mult", "brain")
 	p.flank_gain_frac = p._num(b, "flank_gain_frac", "brain")
 	p.flank_deficit_frac = p._num(b, "flank_deficit_frac", "brain")
-	p.hull_down_flank_chance = p._num(b, "hull_down_flank_chance", "brain")
 	p.flank_step_rad = deg_to_rad(p._num(b, "flank_step_deg", "brain"))
 	p.cover_reload_score = p._num(b, "cover_reload_score", "brain")
 	p.cover_hp_score = p._num(b, "cover_hp_score", "brain")
@@ -245,24 +222,16 @@ static func from_dict(d: Dictionary, level_name: String, tick_hz: int) -> BotPro
 	p.align_zero_rad = deg_to_rad(p._num(b, "align_zero_deg", "brain"))
 	p.stuck_driven_throttle = p._num(b, "stuck_driven_throttle", "brain")
 	p.stuck_driven_frac = p._num(b, "stuck_driven_frac", "brain")
-	p.hold_seek_m = p._num(b, "hold_seek_m", "brain")
-	p.hold_range_lo_mult = p._num(b, "hold_range_lo_mult", "brain")
-	p.hold_range_hi_mult = p._num(b, "hold_range_hi_mult", "brain")
-	p.hold_score = p._num(b, "hold_score", "brain")
-	p.hold_sight_margin_m = p._num(b, "hold_sight_margin_m", "brain")
 	p.hold_arrive_m = p._num(b, "hold_arrive_m", "brain")
-	p.hold_hide_margin_m = p._num(b, "hold_hide_margin_m", "brain")
-	p.hold_cooldown_ticks = roundi(p._num(b, "hold_cooldown_s", "brain") * hz)
+	p.line_block_ticks = roundi(p._num(b, "line_block_s", "brain") * hz)
+	p.unblock_step_m = p._num(b, "unblock_step_m", "brain")
+	p.unblock_max_m = p._num(b, "unblock_max_m", "brain")
+	p.unblock_angles = maxi(1, int(p._num(b, "unblock_angles", "brain")))
+	p.unblock_commit_ticks = roundi(p._num(b, "unblock_commit_s", "brain") * hz)
 	p.push_score = p._num(b, "push_score", "brain")
 	p.push_range_mult = p._num(b, "push_range_mult", "brain")
-	p.push_seek_m = p._num(b, "push_seek_m", "brain")
-	p.push_gain_m = p._num(b, "push_gain_m", "brain")
 	p.he_min_fire_dmg_frac = p._num(b, "he_min_fire_dmg_frac", "brain")
 	p.arc_gun_speed_mps = p._num(b, "arc_gun_speed_mps", "brain")
-	p.arc_open_reload_factor = p._num(b, "arc_open_reload_factor", "brain")
-	p.arc_seek_mult = p._num(b, "arc_seek_mult", "brain")
-	p.arc_hold_score = p._num(b, "arc_hold_score", "brain")
-	p.arc_roof_pref_m = p._num(b, "arc_roof_pref_m", "brain")
 	p._load_arc_classes(b.get("arc_classes"))
 	p.valid = p.errors.is_empty()
 	return p

@@ -197,7 +197,7 @@ func test_enemy_card_colours_each_face_by_what_your_gun_does_at_this_distance() 
 	p = _pair(130.0)   # pen 85 mm: partial on the front (r 0.85), pen on the side
 	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(_verdicts(c), ["partial", "pen", "pen"] as Array[String])
-	# pen 55 mm against the front sloped 60 deg (200 mm effective): r 0.275 is below partial_r_min (0.5) = no pen, side still pens
+	# pen 55 mm against the front sloped 60 deg (200 mm effective): r 0.275 is below the last curve point (0.7) = no pen, side still pens
 	p = _pair(190.0, 60.0)
 	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(_verdicts(c), ["none", "pen", "pen"] as Array[String])
@@ -216,12 +216,14 @@ func test_enemy_card_verdict_at_the_exact_penetration_border() -> void:
 	var p := _pair(100.0)   # pen exactly 100 mm against 100 mm: r = 1 is a pen
 	var c := StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(c["armour"][0]["verdict"], "pen")
-	p = _pair(200.0)   # pen exactly 50 mm (the table's last value) against 100 mm: r = 0.5 = partial_r_min is still a partial
-	assert_eq(p["match"].rules.armour.partial_r_min, 0.5, "the rule this case is built on")
+	p = _pair(200.0)   # pen exactly 50 mm (the table's last value) against 100 mm: r = 0.5 is below the real curve's last point 0.7
+	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
+	assert_eq(c["armour"][0]["verdict"], "none")
+	p["match"].rules.armour.damage_curve.assign([[1.0, 1.0], [0.5, 0.2]])   # r = 0.5 is now the last point: still a partial
 	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(c["armour"][0]["verdict"], "partial")
 	p = _pair(200.0, 0.0)
-	p["match"].rules.armour.partial_r_min = 0.5000001   # just above: the same shot is now below the band
+	p["match"].rules.armour.damage_curve.assign([[1.0, 1.0], [0.5000001, 0.2]])   # just above: below the curve
 	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(c["armour"][0]["verdict"], "none")
 
@@ -230,7 +232,7 @@ func test_card_armour_is_the_effective_value_square_on() -> void:
 	var p := _pair(50.0, 60.0)   # front plate 100 mm sloped 60 deg: 200 mm effective
 	var c := StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(c["armour"][0]["mm"], 200)
-	assert_eq(c["armour"][0]["verdict"], "partial", "pen 125 against 200 mm: r 0.625")
+	assert_eq(c["armour"][0]["verdict"], "none", "pen 125 against 200 mm: r 0.625, below the last curve point (0.7)")
 	assert_eq(c["armour"][1]["mm"], 50, "the side is not sloped")
 
 

@@ -89,7 +89,7 @@ func test_preview_equals_the_full_map_for_many_aims_and_turrets() -> void:
 		for aim in aims:
 			var full := ShotPreview.preview(view, t, aim, m.rules)
 			var cut := ShotPreview.preview(_cut(m, view, aim, 0.0), t, aim, m.rules)
-			for k: String in ["path", "landing_point", "end_kind", "end_id", "path_blocked", "blocker", "lands_short", "hull_down", "target", "aim_index"]:
+			for k: String in ["path", "landing_point", "end_kind", "end_id", "path_blocked", "blocker", "lands_short", "target", "aim_index"]:
 				assert_eq(cut[k], full[k], "%s at yaw %s aim %s" % [k, yaw_deg, aim])
 
 
@@ -106,8 +106,8 @@ func test_fan_sample_equals_the_full_map() -> void:
 		assert_eq(str(cut), str(full), "the sample at yaw %s" % yaw_deg)
 
 
-func test_hull_down_of_a_target_off_the_turret_line_is_kept() -> void:
-	# the aimed tank stands to the side of the turret line behind a low wall: the hull-down look goes along muzzle -> aim point
+func test_the_aimed_target_off_the_turret_line_is_the_same_on_the_cut_map() -> void:
+	# the aimed tank stands to the side of the turret line behind a low wall: the aim (target, height) is the same on the cut map
 	var wall := SimTestUtil.box("cover", "low", Vector2(15, 10), 6.0, 1.0)
 	var m := _match([wall])
 	var t := m.state.tanks[0]
@@ -116,5 +116,6 @@ func test_hull_down_of_a_target_off_the_turret_line_is_kept() -> void:
 	var aim := m.state.tanks[1].pos
 	var full := ShellAim.aim_at(view, t, t.muzzle(), aim, m.rules)
 	var cut := ShellAim.aim_at(_cut(m, view, aim, 0.0), t, t.muzzle(), aim, m.rules)
-	assert_eq(cut["hull_down"], full["hull_down"])
+	assert_false(full.has("hull_down"))
 	assert_eq(cut["height"], full["height"])
+	assert_eq(cut["target"], full["target"])

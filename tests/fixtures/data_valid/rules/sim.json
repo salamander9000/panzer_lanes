@@ -11,12 +11,10 @@
   "reverse_steer_inverted_default": false,
   "wreck_lifetime_s": 30,
   "shells": {
-    "low_cover_m": 12,
     "aim_hull_frac": 0.5,
     "aim_snap_m": 6,
     "default_aim_height_m": 1.2,
-    "vertical_dispersion_mult": 0.5,
-    "hull_down_vertical_mult": 2.0
+    "vertical_dispersion_mult": 0.5
   },
   "ballistics": {
     "gravity_mps2": 20,

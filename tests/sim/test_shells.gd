@@ -194,18 +194,28 @@ func test_default_obstacle_heights_come_from_the_rules() -> void:
 	assert_eq(custom.state.map.obstacles[0].height_m, 9.0)
 
 
-func test_low_obstacle_stops_what_is_below_its_height_and_reports_low_cover() -> void:
-	var m := _scene(_wall("hedge", "low", Vector2(0, 10)), Vector2(80, 80), Vector2(-80, 80))
-	_flat(m, 0, Vector2(0, 30), 0.0, 0.9)
+func test_low_obstacle_never_stops_a_shell() -> void:
+	# ADR 0032: low walls and hedges block movement only, whatever height the shell has
+	for h in [0.1, 0.9, 1.0, 1.5]:
+		var m := _scene(_wall("hedge", "low", Vector2(0, 10)), Vector2(80, 80), Vector2(-80, 80))
+		_flat(m, 0, Vector2(0, 30), 0.0, h)
+		var events := _run(m, 10)
+		assert_eq(SimTestUtil.of_type(events, &"shell_expired").size(), 0, "height %s: flies on" % h)
+		assert_false(m.state.shells[0].over_obstacle, "and does not even remember a low wall")
+
+
+func test_high_obstacle_stops_what_is_below_its_height() -> void:
+	var m := _scene(_wall("house", "high", Vector2(0, 10)), Vector2(80, 80), Vector2(-80, 80))
+	_flat(m, 0, Vector2(0, 30), 0.0, 5.9)
 	var ex := SimTestUtil.of_type(_run(m, 10), &"shell_expired")
 	assert_eq(ex.size(), 1)
-	assert_eq(ex[0].data["reason"], "low_cover")
-	assert_eq(ex[0].data["obstacle"], "hedge")
+	assert_eq(ex[0].data["reason"], "obstacle")
+	assert_eq(ex[0].data["obstacle"], "house")
 	assert_almost_eq(_point(ex[0]).y, 10.5, 1e-3, "at the entry face, the side the shell comes from")
-	var over := _scene(_wall("hedge", "low", Vector2(0, 10)), Vector2(80, 80), Vector2(-80, 80))
-	_flat(over, 0, Vector2(0, 30), 0.0, 1.5)
+	var over := _scene(_wall("house", "high", Vector2(0, 10)), Vector2(80, 80), Vector2(-80, 80))
+	_flat(over, 0, Vector2(0, 30), 0.0, 6.5)
 	var events := _run(over, 10)
-	assert_eq(SimTestUtil.of_type(events, &"shell_expired").size(), 0, "above the 1.0 m wall: flies on")
+	assert_eq(SimTestUtil.of_type(events, &"shell_expired").size(), 0, "above the 6 m house: flies on")
 	assert_true(over.state.shells[0].over_obstacle, "and remembers it")
 
 
@@ -656,8 +666,8 @@ func _he_opts(pen: float = 50.0) -> Dictionary:
 		g["default_ammo"] = "he"}
 
 
-func test_he_shell_on_a_thick_front_is_a_splash_partial_with_the_exact_number() -> void:
-	# t_med front 100 mm @ 0, gun damage 100, he pen 50: r = 0.5; share 0.5 * clamp(1 - 0.5 * 100 / 100, 0.2, 1) = 0.25; front x0.8
+func test_he_shell_on_a_thick_front_is_the_floor_partial_with_the_exact_number() -> void:
+	# t_med front 100 mm @ 0, gun damage 100, he pen 50: r = 0.5, below the curve (ADR 0032): HE floor 0.30; front x0.8
 	var m := _scene(_he_opts(), Vector2(0, 40), Vector2(0, 0))
 	var events := _shoot(m)
 	var shot := SimTestUtil.of_type(events, &"shot_fired")[0]
@@ -667,9 +677,9 @@ func test_he_shell_on_a_thick_front_is_a_splash_partial_with_the_exact_number() 
 	assert_eq(hits[0].data["ammo"], "he")
 	assert_eq(hits[0].data["face"], "front")
 	assert_eq(hits[0].data["result"], "partial")
-	assert_eq(hits[0].data["damage"], 20, "100 * 0.25 * 0.8")
+	assert_eq(hits[0].data["damage"], 24, "100 * 0.30 * 0.8")
 	assert_eq(hits[0].data["pen"], 50.0, "flat pen at every range")
-	assert_eq(m.state.tanks[1].hp, 600 - 20)
+	assert_eq(m.state.tanks[1].hp, 600 - 24)
 
 
 func test_he_shell_on_a_thin_rear_pens_for_full_damage_and_the_face_bonus() -> void:

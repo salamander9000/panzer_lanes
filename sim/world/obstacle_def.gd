@@ -1,8 +1,9 @@
 class_name ObstacleDef
 extends RefCounted
-## One map obstacle: a convex shape with a height. `high` / `low` is its class: both block tanks; a shell hits either when
-## it is lower than `height_m` inside the footprint (the class also gives the default height, `rules/sim.json
-## ballistics.obstacle_height_default_m`, and `low` is what hull-down detection looks at, ADR 0014).
+## One map obstacle: a convex shape with a height. `high` / `low` is its class: both block tanks; only a `high` one stops
+## shells and sight (a shell hits it when it is lower than `height_m` inside the footprint); a `low` one (wall, hedge)
+## blocks movement only, ADR 0032 (the class also gives the default height, `rules/sim.json
+## ballistics.obstacle_height_default_m`).
 
 var id: String = ""
 var high: bool = false

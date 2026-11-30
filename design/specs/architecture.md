@@ -158,6 +158,8 @@ this; just don't let `game/` mutate state.
 
 ### Sim core (roadmap 1.1-1.3)
 
+*Hull-down, low cover and their parameters / event fields below were removed by [ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md); see [tank_combat as built](tank_combat.md#adr-0032-damage-curve-he-floor-no-hull-down-2026-11-30).*
+
 Files: `sim/core/` (`match.gd`, `match_state.gd`, `match_setup.gd`, `tank_command.gd`, `sim_event.gd`,
 `hash_ctx.gd`, `sim_rules.gd`, `sim_math.gd`), `sim/world/` (`obb.gd`, `convex_poly.gd`, `sweep.gd`, `collision.gd`,
 `obstacle_def.gd`, `map_def.gd`), `sim/tank/` (`tank_def.gd`, `gun_def.gd`, `tank_state.gd`, `wreck_state.gd`,
@@ -194,9 +196,9 @@ m.state_hash() -> int
   against the start-of-phase state, then applied in id order; wrecks of tanks killed this tick added; 7 wreck expiry;
   8 `tick += 1`.
 - **Events** (`SimEvent`: `tick`, `type: StringName`, `data`; vectors as `[x, z]`; `to_dict()` sorted keys):
-  `shot_fired {tank, shell, pos, dir, ammo, hit_height, aim_target (-1 = none), aim_height, hull_down}`; `shell_hit {shell, owner, target, part, face, impact_deg, theta_deg,
+  `shot_fired {tank, shell, pos, dir, ammo, hit_height, aim_target (-1 = none), aim_height}` (`hull_down` removed, ADR 0032); `shell_hit {shell, owner, target, part, face, impact_deg, theta_deg,
   effective_mm, pen, r, result, damage, hp, point, distance, hit_height, over}` (`distance` = shell flight distance to the hit;
-  `over` = number of tanks the shell had passed over); `shell_expired {shell, owner, reason: range|obstacle|low_cover|bounds,
+  `over` = number of tanks the shell had passed over); `shell_expired {shell, owner, reason: range|obstacle|bounds|ground (`low_cover` removed, ADR 0032),
   obstacle, point, hit_height, over}`; `tank_destroyed {tank, by, point}`; `collision {a, b, obstacle, kind: tank|obstacle|bounds, point}`
   (only when a contact begins); `wreck_expired {tank, obstacle}`. Faces, parts, results are `String`.
 - **Query helpers** (the only armour model; bots and the HUD outline use these):

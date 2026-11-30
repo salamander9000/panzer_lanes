@@ -274,7 +274,7 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 			events.append(SimEvent.new(state.tick, &"shot_fired", {
 				"tank": t.id, "shell": shell.id, "pos": SimEvent.vec(shell.pos), "dir": SimEvent.vec(shell.dir),
 				"ammo": shell.ammo, "hit_height": shell.hit_height, "aim_target": shell.aim_target,
-				"aim_height": shell.aim_height, "hull_down": shell.aim_hull_down,
+				"aim_height": shell.aim_height,
 				"elevation_deg": shell.launch_elevation_deg, "reachable": shell.reachable, "clamped": shell.clamped,
 				"prep": shell.prep,
 			}))

@@ -277,12 +277,11 @@ static func _slab(a: float, d: float, half: float) -> Vector2:
 ## applied last ([method ArmourRules.face_mult]: the `side` / `rear` bonus only for a square hit, ADR 0006 amendment).
 ##
 ## `eff = mm / (cos h * cos slope)` capped at `eff_cap_mult * mm`; `theta = acos(cos h * cos slope)`; `r = pen / eff`.
-## AP / HEAT: ricochet when `theta > ricochet_deg` and `pen < overmatch_ratio * mm` (nominal mm); else `r >= 1` pen
-## (x1); `partial_r_min <= r < 1` partial with mult `partial_min_mult + (1 - partial_min_mult) * x^partial_curve_exp`,
-## `x = (r - partial_r_min) / (1 - partial_r_min)`; below `partial_r_min` chip (`chip_mult`).
-## HE (ammo_kind `he`, ADR 0020 amendment): it bursts on impact, so it never ricochets; `r >= 1` is a pen (x1), else
-## `partial` with mult `he_splash_damage_mult * clamp(1 - he_armour_factor * eff / he_reference_mm, he_min_mult, 1)`
-## (`chip` if that is not above `chip_mult`). The damage is `roundi(base_damage * result mult * face mult)`.
+## AP / HEAT (ADR 0032): ricochet when `theta > ricochet_deg` and `pen < overmatch_ratio * mm` (nominal mm); else `r >= 1`
+## pen (x1); a `damage_curve` value (piecewise linear in `r`) is a partial; below the last curve point a chip
+## (`chip_mult`).
+## HE (ammo_kind `he`): it bursts on impact, so it never ricochets and never chips; `r >= 1` is a pen (x1), else a
+## partial with mult `max(curve(r), he_min_mult)`. The damage is `roundi(base_damage * result mult * face mult)`.
 static func resolve(pen: float, face_mm: float, slope_rad: float, h_rad: float, base_damage: float,
 		rules: ArmourRules, face: String, ammo_kind: String = "ap") -> Dictionary:
 	var cos_total := cos(h_rad) * cos(slope_rad)
@@ -295,9 +294,8 @@ static func resolve(pen: float, face_mm: float, slope_rad: float, h_rad: float, 
 	var mult := 1.0
 	if ammo_kind == "he":
 		if r < 1.0:
-			mult = rules.he_splash_damage_mult * clampf(1.0 - rules.he_armour_factor * eff / rules.he_reference_mm,
-					rules.he_min_mult, 1.0)
-			result = "partial" if mult > rules.chip_mult else "chip"
+			result = "partial"
+			mult = maxf(rules.curve_mult(r), rules.he_min_mult)
 	else:
 		var ricochet_rad := rules.heat_ricochet_rad if ammo_kind == "heat" else rules.ricochet_rad
 		if theta > ricochet_rad and pen < rules.overmatch_ratio * face_mm:
@@ -305,13 +303,13 @@ static func resolve(pen: float, face_mm: float, slope_rad: float, h_rad: float, 
 			mult = rules.ricochet_damage_mult
 		elif r >= 1.0:
 			result = "pen"
-		elif r >= rules.partial_r_min:
-			result = "partial"
-			var x := (r - rules.partial_r_min) / (1.0 - rules.partial_r_min)
-			mult = rules.partial_min_mult + (1.0 - rules.partial_min_mult) * pow(x, rules.partial_curve_exp)
 		else:
-			result = "chip"
-			mult = rules.chip_mult
+			mult = rules.curve_mult(r)
+			if mult < 0.0:
+				result = "chip"
+				mult = rules.chip_mult
+			else:
+				result = "partial"
 	var fm := rules.face_mult(face, h_rad)
 	return {"result": result, "effective_mm": eff, "theta": theta, "r": r,
 		"damage": roundi(base_damage * mult * fm), "face_mult": fm}
@@ -330,31 +328,26 @@ static func expected(gun: GunDef, distance_m: float, tank: TankDef, face: String
 ## What a shot of [param gun] fired from [param shooter_pos] (pass [method TankState.muzzle]: the shell starts there, so the
 ## distance, the pen and `hit_chance` match the sim; the pivot or a planned position is an approximation) would do to
 ## [param target] right now under the hull-target rule (ADR 0015): the shell is aimed at the hull, so the part is the
-## hull; with [param hull_down] (the hull is hidden from the shooter by a low obstacle, which the caller works out,
-## e.g. [method ShellAim.hull_down]) the shooter aims at the turret centre, so the part is the turret (casemates: always
-## the hull). The line goes from [param shooter_pos] to [param aim_at] (default: the hull centre `target.pos`, or the
-## turret pivot when hull-down); face and angle come from [method face_hit] on that part's box. Returns `{hit: false}`
+## hull. The line goes from [param shooter_pos] to [param aim_at] (default: the hull centre `target.pos`); face and angle
+## come from [method face_hit] on the hull's box. Returns `{hit: false}`
 ## when the line misses, else `{hit: true, part, face, h, distance, point, turret_share, hit_chance, result, effective_mm, theta,
 ## r, damage}` (`distance` = flight distance to the entry point; `turret_share` = [method ShellAim.turret_share] with the
 ## gun's base dispersion, the share of standing shots that stray up into the turret instead; informational, not
 ## folded into `damage`; 0 unless [param sim_rules] is given; `hit_chance` = [method ShellAim.hit_chance], the share of
-## standing shots that land on a part that can be hit at all, wider vertical spread when hull-down (ADR 0018), the number
-## the bots multiply the damage with; 1 unless [param sim_rules] is given). For the HUD and bots; ignores obstacles.
+## standing shots that land on a part that can be hit at all, the number the bots multiply the damage with; 1 unless
+## [param sim_rules] is given). For the HUD and bots; ignores obstacles.
 static func expected_vs_tank(gun: GunDef, shooter_pos: Vector2, target: TankState, rules: ArmourRules,
-		ammo: String = "", aim_at: Vector2 = Vector2.INF, hull_down: bool = false,
-		sim_rules: SimRules = null) -> Dictionary:
-	var part := "turret" if hull_down and target.def.has_turret else "hull"
-	var obb := target.turret_obb() if part == "turret" else target.hull_obb()
+		ammo: String = "", aim_at: Vector2 = Vector2.INF, sim_rules: SimRules = null) -> Dictionary:
 	var to := aim_at
 	if aim_at == Vector2.INF:
-		to = target.pivot() if part == "turret" else target.pos
-	var fh := face_hit(obb, shooter_pos, to)
+		to = target.pos
+	var fh := face_hit(target.hull_obb(), shooter_pos, to)
 	if not fh["hit"]:
 		return {"hit": false}
 	var distance := shooter_pos.distance_to(fh["point"])
 	var out := expected(gun, distance, target.def, fh["face"], fh["h"], rules, ammo)
 	out["hit"] = true
-	out["part"] = part
+	out["part"] = "hull"
 	out["face"] = fh["face"]
 	out["h"] = fh["h"]
 	out["distance"] = distance
@@ -363,9 +356,9 @@ static func expected_vs_tank(gun: GunDef, shooter_pos: Vector2, target: TankStat
 	out["hit_chance"] = 1.0
 	if sim_rules != null:
 		out["hit_chance"] = ShellAim.hit_chance(target.def, shooter_pos.distance_to(target.pos), gun.base_disp_rad,
-				hull_down, sim_rules)
+				sim_rules)
 		out["turret_share"] = ShellAim.turret_share(target.def, shooter_pos.distance_to(target.pos), gun.base_disp_rad,
-				hull_down, sim_rules)
+				sim_rules)
 	return out
 
 
@@ -373,7 +366,7 @@ static func expected_vs_tank(gun: GunDef, shooter_pos: Vector2, target: TankStat
 ## [param shooter_pos]. Returns `{part: {face: {visible, h, result, effective_mm, theta, r, damage}}}` for part
 ## `hull` and, unless the target is a casemate, `turret`; faces are `front` / `side` / `rear`. Both parts are listed so the
 ## HUD can show the turret too, although under ADR 0015 the hull is the main target (a shot hits the turret only when it
-## strays up or the target is hull-down, see [method expected_vs_tank]). `side` is the side facing the shooter;
+## strays up or arcs in, see [method expected_vs_tank]). `side` is the side facing the shooter;
 ## a face with `visible` false points away from the shooter (h is then 90 deg and the numbers are for a grazing
 ## shot). Distance = shooter to the part's centre.
 static func expected_per_face(gun: GunDef, shooter_pos: Vector2, target: TankState, rules: ArmourRules,

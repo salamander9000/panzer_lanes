@@ -21,7 +21,7 @@ Utility-style, a few behaviours scored each N ticks:
    expected result is not a ricochet.
 2. **Flank**: when the enemy front is too strong (expected result chip/ricochet), drive to reach its side or rear,
    using obstacles.
-3. **Take cover / hull-down**: move behind a low wall facing the enemy when reloading or damaged.
+3. **Take cover**: move behind a high obstacle (house, cliff) when reloading or damaged (hull-down removed, [ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md)).
 4. **Retreat**: below HP threshold, back off keeping the front toward the enemy.
 
 The armour model functions (`armour.gd`) are reused by the bot to evaluate angles and shots; no separate guesswork.
@@ -216,6 +216,8 @@ removed from `duel_arena.json` (measured seat 0 head-on 71.5 -> 47 %). The bot i
 
 ### Hull-down (ADR 0018, `view-fairness`, sim / bot half)
 
+*Hull-down and low-wall cover were removed by [ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md): see [Bots without hull-down](#bots-without-hull-down-adr-0032-2026-11-30).*
+
 - **Expected damage = damage x hit chance.** `DuelBot._evaluate` returns `{dmg (expected), hit_dmg, chance, result, part,
   hull_down}`: `hit_dmg` is the damage of one hit, `chance` is `ShellAim.hit_chance` ([tank_combat as
   built](tank_combat.md#sim-roadmap-11-13)), `dmg = hit_dmg x chance`. A hull-down enemy (the low wall hides its hull, so the
@@ -327,6 +329,8 @@ bot aim followed (next section).
 
 ### Sandbox bots (2.6 behaviour)
 
+*Hull-down and low-wall cover were removed by [ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md): see [Bots without hull-down](#bots-without-hull-down-adr-0032-2026-11-30).*
+
 Behaviour only, **no balancing** (`sim/ai/`, `data/ai/`; all values `estimated`; keys in [data/README](../../data/README.md#aidifficultyjson)).
 Tests: `tests/sim/test_sandbox_bots.gd` (cover, hold, arcs, push, angling, determinism), `tests/sim/test_sandbox_bot_abilities.gd`
 (the new `when`s), `tests/unit/test_batch.gd` (metrics, `--map`), `tests/unit/test_data_abilities.gd` (validator). The tests use the pinned
@@ -421,3 +425,34 @@ fixture profile (`hold_hp_frac` 99 and `passive_push_s` 0 there: the old tests s
 - **Left out**: **B010** (flank rarely reaches a side or rear; an orbit variant was tried and reverted, needs the balancer) and **B011** (stuck events: 0-4 per 10 runs
   in these batches, positions in `stuck_at`; no cheap fix). `design/BUGS.md` rows B010 / B011 / B026 stay open; B014 / B050 / B058 / B069 are addressed (the row
   text is the architect's to update).
+
+### Bots without hull-down (ADR 0032, 2026-11-30)
+
+Behaviour only, no balancing. Code: `sim/ai/duel_bot.gd`, `bot_los.gd` (`low_line_crossed` -> `line_crossed`), `bot_profile.gd`,
+`bot_abilities.gd`; `tools/duel_batch.gd`. Tests: `tests/sim/test_no_hull_down.gd` (no `hull_down` behaviour over 3 seeds x 2 starts on
+`duel_arena`), `test_sandbox_bots.gd` (a low wall is no cover, no hold; lobs over a house with an ally spotter), `test_duel_bot.gd`,
+`test_duel_arena_cover.gd` (the arena's low walls are movement-only).
+
+- **Removed**: the `hull_down` behaviour (hold a hull-down spot), the hull-down flank and stand-off, the low-wall cover search and the
+  "roof preference" of arcing guns. Data keys gone: `levels.*.hold_hp_frac`, `hull_down_engage_mult`; `brain.hull_down_flank_chance`,
+  `hold_seek_m`, `hold_range_lo_mult`, `hold_range_hi_mult`, `hold_score`, `hold_sight_margin_m`, `hold_hide_margin_m`, `hold_cooldown_s`,
+  `push_seek_m`, `push_gain_m`, `arc_open_reload_factor`, `arc_seek_mult`, `arc_hold_score`, `arc_roof_pref_m`. `hold_arrive_m` stays (the
+  cover spot's arrival distance). Behaviours now: `engage|flank|cover|push|retreat|search`.
+- **Cover = `high` obstacles only** (houses, cliffs; not wrecks, they come and go), with the reload-fraction and hp triggers unchanged.
+  A bot hidden behind a house loses sight of the enemy; it stays in cover while its gun still reloads (or hp is low) for up to
+  `retreat_memory_s` after the last sighting instead of dropping straight to search.
+- **Push**: the goal is the push distance on the line to the enemy (no hull-down spot).
+- **Arcing guns** still lob over a house when the arc clears it; `arc_shots_over_cover` counts those lobs.
+- **Line sidestep (new, orchestrator):** with only high cover two tanks could see each other with a house corner on the line of fire and
+  neither able to shoot. After `brain.line_block_s` (1 s) of a blocked line the bot drives to the nearest spot (rings of `unblock_step_m`
+  up to `unblock_max_m`, `unblock_angles` directions) where its predicted shot ends on the enemy, for at least `unblock_commit_s`;
+  labelled `flank`. All estimated.
+- **Batch**: the hull-down metrics (`shots_hd`, `hits_hd`, `low_cover_hd`, `over_hd`, `hull_down_share`) and `low_cover` are gone; the
+  behaviour shares stay. `test_batch.gd` runs with `max_s` 150 (duels got longer).
+- **Sanity numbers** (after the fix round; 20 runs, seed 1, headon, normal, before any balancing; 3-run batch twice byte-identical):
+  pz4g long_75 vs m4_75 gun_75: Pz IV 3 wins, M4 16, 1 draw, TTK median 88 s (main before: 13 / 7, 44 s); mean damage per hit Pz IV
+  pen 95.9 / partial 69.0 / ricochet 0, M4 pen 103.6 / partial 75.5 / chip 8.0; behaviour Pz IV engage 16 flank 4 cover 41 retreat 15
+  search 21 push 4 %, M4 19 / 4 / 40 / 7 / 30 / 0 %. m4_75 howitzer_105 vs pz4g long_75: M4 12 wins, Pz IV 6, 2 draws, TTK 89 s; M4 HE
+  pen 228.3 (51 % of hits) / partial 60.3 (49 %), roof hits 6; Pz IV pen 98.3 / partial 68.0; behaviour M4 engage 11 flank 1 cover 55
+  retreat 17 search 15 %, Pz IV 26 / 4 / 23 / 12 / 35 %. Bots spend 40-55 % in cover and the long-75 duel swung to the M4: balance work
+  for 2.6 / David, not this task.

@@ -185,7 +185,7 @@ shadows still reach the far side of the screen from the camera distances above.
 (`CameraRig.rect_at()`); it decides nothing about what is drawn. (B031 briefly hid enemies in sight outside it and drew edge
 arrows there; withdrawn by the [ADR 0016](../decisions/0016-fair-view-vision-range.md) 2026-11-30 amendment because an enemy
 visible at the screen edge vanished.) `SightView.tank_shown(t)` is friendly, wreck, or seen; every view (hull / plate /
-model outline, HP bar, team marker, HULL-DOWN tag, muzzle flash / smoke / tracer, hit / death effects, shell dust) follows sight
+model outline, HP bar, team marker, muzzle flash / smoke / tracer, hit / death effects, shell dust) follows sight
 alone, and the engine draws what is on screen. The HUD adds the screen test: `enemy_bar_ids()` and `tank_markers()` list a
 seen enemy only while some part of its hull projects inside the viewport (B073: not its ground point; `Hud.hull_screen_rect`), and `edge_arrows()` gives an alive seen enemy whose
 hull is wholly outside it an arrow on the inset screen edge (`edge_arrow.margin_px`), the direction from the screen centre.
@@ -193,10 +193,7 @@ A wider screen therefore shows a bit more width at the default zoom; anyone can 
 `tests/unit/test_view_fairness.gd` (on screen beyond the old rectangle: drawn, bar, no arrow; off screen: arrow, no bar; unseen:
 neither), `test_fair_view.gd`.
 
-**HULL-DOWN tag (ADR 0018).** `Hud.hull_down_tags()` (`ShellAim.hull_down(map, muzzle, target, rules)`, the muzzle = `TankState.muzzle()`, pivot + barrel along
-the turret yaw, once per frame per drawn enemy): a small tag over each drawn enemy that is hull-down from the own tank, and over the
-own tank when it is hull-down from a drawn enemy. `hud.json hull_down_tag` = `{text, font_size 20, color [1, 0.85, 0.1, 1], offset_px}` (px above the
-tank's HP-bar line; drawn with the HUD-wide text outline). Never for an enemy that is not drawn.
+**HULL-DOWN tag (ADR 0018): removed** with hull-down ([ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md)); `hud.json hull_down_tag` and `Hud.hull_down_tags()` are gone.
 
 **End banner (B023 / B040).** `Hud.end_banner_text()`: "YOU WIN" / "YOU LOSE"; "TARGET DESTROYED" only when the opponent is a still
 target (`Hud.bot == null`, `--opponent=still`). Baseline at `hud.json end_banner.y_frac` (0.12) of the screen height, sizes also in `end_banner`
@@ -423,8 +420,8 @@ Shots: `review/2026-11-30_feedback_view/` (numbered). Tests: `tests/unit/test_fe
     blocked ray ends plus a dashed segment of `obstruction_color` (dark rim) on the line around that
     distance, and a second smaller line `clear 80 %` (the share of the sampled cone rays that reach the aim point, rounded down; a
     sample share, not a hit probability).
-  `SpreadPreview.sample` flies a deterministic `yaw_rays` x `vertical_rays` grid (11 x 3) with the gun's current cones (bloom,
-  hull-down) through `ShotPreview.view_state` (unseen tanks absent) using `ShotPreview.ray`, which launches as `Gun.update` does (with
+  `SpreadPreview.sample` flies a deterministic `yaw_rays` x `vertical_rays` grid (11 x 3) with the gun's current cones (bloom)
+  through `ShotPreview.view_state` (unseen tanks absent) using `ShotPreview.ray`, which launches as `Gun.update` does (with
   the yaw / elevation error) and judges by the `ShotPreview.preview` block rule, one private rule in `sim/` (**B085 closed**: game/
   no longer copies sim rules; parity tests in `test_spread_preview.gd` / `test_shot_predict.gd`, which also checks `predict_hit`
   against a real shell's `shell_hit`). Cached per tick + aim point, resampled at most every `resample_ms`; ~3-5 ms per full sample.
@@ -446,3 +443,13 @@ Shots: `review/2026-11-30_feedback_view/` (numbered). Tests: `tests/unit/test_fe
 - **F4 hit boxes** draw the sloped hull: `TankDef.hull_profile()` (side profile, ADR 0030) extruded across `hull_width_m` in the
   hull OBB frame (B082).
 - **Sandbox pen spread** (B081): the switch defaults on (`sandbox.json pen_spread`), off writes 0 into the match's armour rules.
+
+### ADR 0032: damage curve and no hull-down in the view (2026-11-30)
+
+- The HULL-DOWN tag is gone (enemy and own tank), with `hud.json hull_down_tag`; the ALT cards had no hull-down hint.
+- The spread preview's % (`r` with base pen) and damage come from `ShotPreview.predict_hit`, which uses `Armour.resolve`, so they
+  follow the new curve and the HE floor directly ([tank_combat as built](tank_combat.md#adr-0032-damage-curve-he-floor-no-hull-down-2026-11-30)).
+- Low walls and hedges no longer give a "blocked" X or a "partly obstructed" ring: shells ignore `low` obstacles, so only `high`
+  obstacles, cliffs, wrecks and allies do. `game/audio` and `game/view/fx_view.gd` lost the `low_cover` expiry reason.
+  (`PreviewCull` still lists low obstacles in its cut map; harmless, the sweep skips them.)
+

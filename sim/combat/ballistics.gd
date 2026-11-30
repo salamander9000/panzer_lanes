@@ -111,7 +111,7 @@ static func predict(gun: GunDef, rules: SimRules, muzzle: Vector2, muzzle_h: flo
 ## Flies a launch (see [method launch]) tick by tick. Returns `{path: Array[Vector3] (one point per tick, the first is
 ## the muzzle, the last the end), landing_point: Vector3 (the end), time_of_flight_s, end_kind, end_id, blocked,
 ## peak_height_m, over_obstacle}`. `end_kind`: `ground`, `range`, `bounds`, `obstacle` (a high obstacle or wreck),
-## `low_cover` (a low obstacle), `tank` (`end_id` = the tank id as a string); `blocked` is true for the last three.
+## `tank` (`end_id` = the tank id as a string); `blocked` is true for the last two.
 ## `over_obstacle`: the flight crossed an obstacle's footprint above it before it ended. When the end is a tank: `hit_part`
 ## (`hull` / `turret`), `hit_face` (`front` / `side` / `rear` / `roof`), `hit_h` (the impact angle, rad) and `hit_distance_m` (the
 ## shell's flight distance to the entry point, as the live shell's `shell_hit.distance`); `""` / 0 otherwise.
@@ -164,6 +164,6 @@ static func fly(gun: GunDef, rules: SimRules, muzzle: Vector2, muzzle_h: float, 
 			break
 		ticks += 1
 	return {"path": path, "landing_point": path[path.size() - 1], "time_of_flight_s": t_end, "end_kind": kind,
-		"end_id": end_id, "blocked": kind in ["obstacle", "low_cover", "tank"], "peak_height_m": peak,
+		"end_id": end_id, "blocked": kind in ["obstacle", "tank"], "peak_height_m": peak,
 		"over_obstacle": over_obstacle, "hit_part": hit_part, "hit_face": hit_face, "hit_h": hit_h,
 		"hit_distance_m": hit_distance}

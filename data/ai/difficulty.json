@@ -1,7 +1,7 @@
 {
   "id": "difficulty",
   "source": "estimated",
-  "note": "Duel bot profiles (roadmap 1.6), every number a first guess to be tuned by batches (1.7). 'levels' = what makes easy / normal / hard different; 'brain' = shared behaviour constants. Keys are documented in data/README.md (ai/difficulty.json). Seconds in the data are turned into ticks by the bot. Cover / hull-down keys (cover_seek_m, cover_hp_*, hull_down_*; ADR 0018) retuned by a quick ladder only, the balancer has the real batches. 2.6 (sandbox bots, behaviour only, no balancing): cover_reload_frac (share of the gun's own reload; replaces the old cover_reload_min_s seconds), hold_* / push_* / passive_push_s (hull-down hold, passive-player push), he_min_fire_dmg_frac, arc_* and arc_classes (arcing guns), all first guesses.",
+  "note": "Duel bot profiles (roadmap 1.6), every number a first guess to be tuned by batches (1.7). 'levels' = what makes easy / normal / hard different; 'brain' = shared behaviour constants. Keys are documented in data/README.md (ai/difficulty.json). Seconds in the data are turned into ticks by the bot. Cover keys (cover_seek_m, cover_hp_*) retuned by a quick ladder only, the balancer has the real batches. 2.6 (sandbox bots, behaviour only, no balancing): cover_reload_frac (share of the gun's own reload; replaces the old cover_reload_min_s seconds), push_* / passive_push_s (passive-player push), he_min_fire_dmg_frac, arc_* and arc_classes (arcing guns), all first guesses. ADR 0032 removed the hull-down hold and every hull-down / low-wall key (hold_hp_frac, hold_seek_m, hold_range_*, hold_score, hold_sight_margin_m, hold_hide_margin_m, hold_cooldown_s, hull_down_engage_mult, hull_down_flank_chance, push_seek_m, push_gain_m, arc_open_reload_factor, arc_seek_mult, arc_hold_score, arc_roof_pref_m): cover is behind high obstacles only (hold_arrive_m is the cover spot's arrival distance now).",
   "brain": {
     "velocity_ema": 0.4,
     "extrapolate_max_s": 1.0,
@@ -22,7 +22,6 @@
     "flank_release_mult": 1.6,
     "flank_gain_frac": 0.25,
     "flank_deficit_frac": 0.15,
-    "hull_down_flank_chance": 0.6,
     "flank_step_deg": 45,
     "cover_reload_score": 1.2,
     "cover_hp_score": 1.2,
@@ -69,24 +68,16 @@
     "align_zero_deg": 78.46,
     "stuck_driven_throttle": 0.5,
     "stuck_driven_frac": 0.8,
-    "hold_seek_m": 30,
-    "hold_range_lo_mult": 0.7,
-    "hold_range_hi_mult": 1.3,
-    "hold_score": 1.3,
-    "hold_sight_margin_m": 2.5,
     "hold_arrive_m": 1.0,
-    "hold_hide_margin_m": 1.5,
-    "hold_cooldown_s": 10,
+    "line_block_s": 1.0,
+    "unblock_step_m": 5,
+    "unblock_max_m": 25,
+    "unblock_angles": 16,
+    "unblock_commit_s": 4,
     "push_score": 1.4,
     "push_range_mult": 0.6,
-    "push_seek_m": 40,
-    "push_gain_m": 10,
     "he_min_fire_dmg_frac": 0.08,
     "arc_gun_speed_mps": 150,
-    "arc_open_reload_factor": 1.3,
-    "arc_seek_mult": 1.5,
-    "arc_hold_score": 1.6,
-    "arc_roof_pref_m": 8,
     "arc_classes": {
       "howitzer": {"max_speed_mps": 100, "stand_m": 48, "range_lo_m": 35, "range_hi_m": 62},
       "lob": {"max_speed_mps": 150, "stand_m": 45, "range_lo_m": 32, "range_hi_m": 58}
@@ -109,9 +100,7 @@
       "flank_trigger_frac": 0.0,
       "cover_hp_frac": 0.0,
       "cover_reload_frac": 99,
-      "hold_hp_frac": 99,
-      "passive_push_s": 0,
-      "hull_down_engage_mult": 1.0
+      "passive_push_s": 0
     },
     "normal": {
       "think_interval_ticks": 6,
@@ -129,9 +118,7 @@
       "flank_trigger_frac": 0.9,
       "cover_hp_frac": 0.5,
       "cover_reload_frac": 0.6,
-      "hold_hp_frac": 0.7,
-      "passive_push_s": 12,
-      "hull_down_engage_mult": 0.7
+      "passive_push_s": 12
     },
     "hard": {
       "think_interval_ticks": 3,
@@ -149,9 +136,7 @@
       "flank_trigger_frac": 0.9,
       "cover_hp_frac": 0.5,
       "cover_reload_frac": 0.6,
-      "hold_hp_frac": 0.7,
-      "passive_push_s": 8,
-      "hull_down_engage_mult": 0.6
+      "passive_push_s": 8
     }
   }
 }

@@ -12,7 +12,7 @@ func before_all() -> void:
 
 func _opts(extra: Dictionary = {}) -> Dictionary:
 	var o := {"a": "pz4h", "b": "m4_75", "seed": 7, "start": "headon", "level_a": "normal", "level_b": "normal",
-		"max_s": 60, "swap": true}
+		"max_s": 150, "swap": true}
 	o.merge(extra, true)
 	return o
 
@@ -63,7 +63,7 @@ func test_result_is_consistent() -> void:
 				assert_true(mean_range > 5.0 and mean_range < 250.0, "mean hit range %.1f m is a real distance" % mean_range)
 			assert_true(t["stuck_at"] is Array)
 			assert_eq((t["stuck_at"] as Array).size(), int(t["stuck"]), "one position per stuck event")
-		assert_eq(r["end_reason"], "kill", "pz4h vs m4_75 end in a kill within 60 s")
+		assert_eq(r["end_reason"], "kill", "pz4h vs m4_75 end in a kill within 150 s")
 		assert_true(r["winner"] == "a" or r["winner"] == "b")
 		var loser: String = "b" if r["winner"] == "a" else "a"
 		assert_eq(r[loser]["hp_left"], 0)
@@ -136,40 +136,31 @@ func test_summary_counts_and_timeouts() -> void:
 	assert_eq(DuelBatch.summary([] as Array[Dictionary]).size(), 0)
 
 
-func test_hull_down_metrics_are_in_the_lines_and_the_summary() -> void:
+func test_hull_down_metrics_are_gone_from_the_lines_and_the_summary() -> void:
+	# ADR 0032: no hull-down stats, no low-cover count (low walls do not touch shells)
 	var r := DuelBatch.run_one(_db, _opts(), 0)
 	for who: String in ["a", "b"]:
 		var t: Dictionary = r[who]
-		for key: String in ["shots_hd", "hits_hd", "hits_hd_turret", "low_cover_hd", "over_hd", "hull_down_share"]:
-			assert_true(t.has(key), "%s.%s" % [who, key])
-		assert_false(t.has("hull_down_ticks"), "the raw tick counters are folded into the share")
-		assert_true(float(t["hull_down_share"]) >= 0.0 and float(t["hull_down_share"]) <= 1.0)
-		assert_lte(int(t["hits_hd"]), int(t["shots_hd"]), "hull-down hits cannot exceed hull-down shots")
-		assert_lte(int(t["hits_hd_turret"]), int(t["hits_hd"]))
+		for key: String in ["shots_hd", "hits_hd", "hits_hd_turret", "low_cover_hd", "over_hd", "hull_down_share", "hull_down_ticks",
+				"low_cover", "alive_ticks"]:
+			assert_false(t.has(key), "%s.%s" % [who, key])
 	var text := "\n".join(DuelBatch.summary([r] as Array[Dictionary]))
-	assert_true(text.contains("vs hull-down targets"), text)
-	assert_true(text.contains("own time hull-down"), text)
+	assert_false(text.contains("hull-down"), text)
+	assert_false(text.contains("low-cover"), text)
+	assert_true(text.contains("behaviour:"), "the behaviour shares stay")
 
 
-func test_hull_down_tally_counts_flagged_shots_hits_and_expiries() -> void:
+func test_tally_ignores_old_hull_down_fields() -> void:
 	var acc: Array[Dictionary] = [DuelBatch._new_acc(), DuelBatch._new_acc()]
 	var dead: Array[bool] = [false, false]
 	var sees: Array[bool] = [true, true]
-	DuelBatch._tally(SimEvent.new(1, &"shot_fired", {"tank": 0, "hull_down": true, "aim_target": 1}), acc, dead, sees, 50.0)
-	DuelBatch._tally(SimEvent.new(1, &"shot_fired", {"tank": 0, "hull_down": false, "aim_target": 1}), acc, dead, sees, 50.0)
-	DuelBatch._tally(SimEvent.new(2, &"shell_hit", {"owner": 0, "target": 1, "part": "turret", "face": "front", "impact_deg": 5.0,
-		"result": "pen", "damage": 100, "distance": 50.0, "over": 0, "hull_down": true}), acc, dead, sees, 50.0)
-	DuelBatch._tally(SimEvent.new(2, &"shell_expired", {"owner": 0, "reason": "low_cover", "over": 0, "hull_down": true}),
-			acc, dead, sees, 50.0)
-	DuelBatch._tally(SimEvent.new(2, &"shell_expired", {"owner": 0, "reason": "range", "over": 1, "hull_down": true}),
-			acc, dead, sees, 50.0)
-	assert_eq(acc[0]["shots"], 2)
-	assert_eq(acc[0]["shots_hd"], 1)
-	assert_eq(acc[0]["hits_hd"], 1)
-	assert_eq(acc[0]["hits_hd_turret"], 1)
-	assert_eq(acc[0]["low_cover_hd"], 1)
-	assert_eq(acc[0]["over_hd"], 1)
-	assert_eq(acc[1]["shots_hd"], 0)
+	DuelBatch._tally(SimEvent.new(1, &"shot_fired", {"tank": 0, "aim_target": 1}), acc, dead, sees, 50.0)
+	DuelBatch._tally(SimEvent.new(2, &"shell_hit", {"owner": 0, "target": 1, "part": "hull", "face": "front", "impact_deg": 5.0,
+		"result": "pen", "damage": 100, "distance": 50.0, "over": 0}), acc, dead, sees, 50.0)
+	DuelBatch._tally(SimEvent.new(2, &"shell_expired", {"owner": 0, "reason": "range", "over": 1}), acc, dead, sees, 50.0)
+	assert_eq(acc[0]["shots"], 1)
+	assert_eq(acc[0]["hits"], 1)
+	assert_eq(acc[0]["over"], 1)
 
 
 # --- loadouts, pen multiplier, spread knobs, ADR 0020 metrics ----------------------------------------------------------
@@ -258,9 +249,9 @@ func test_tally_counts_roof_over_obstacle_and_ground() -> void:
 	var dead: Array[bool] = [false, false]
 	var sees: Array[bool] = [true, true]
 	var hit := {"owner": 0, "damage": 10, "distance": 30.0, "result": "pen", "part": "hull", "face": "roof", "impact_deg": 30.0,
-		"over": 0, "over_obstacle": true, "hull_down": false}
+		"over": 0, "over_obstacle": true}
 	DuelBatch._tally(SimEvent.new(1, &"shell_hit", hit), acc, dead, sees, 50.0)
-	DuelBatch._tally(SimEvent.new(2, &"shell_expired", {"owner": 0, "reason": "ground", "over": 0, "hull_down": false}), acc, dead, sees, 50.0)
+	DuelBatch._tally(SimEvent.new(2, &"shell_expired", {"owner": 0, "reason": "ground", "over": 0}), acc, dead, sees, 50.0)
 	assert_eq(acc[0]["roof_hits"], 1)
 	assert_eq(acc[0]["over_obstacle_hits"], 1)
 	assert_eq(acc[0]["ground_misses"], 1)
@@ -361,13 +352,14 @@ func test_tally_counts_ability_blind_and_crew_events() -> void:
 func test_lines_carry_the_sandbox_bot_metrics_and_the_summary_prints_them() -> void:
 	var r := DuelBatch.run_one(_db, _opts({"max_s": 30}), 0)
 	for who: String in ["a", "b"]:
-		for key in ["cover_entries", "arc_shots_over_cover", "stuck", "hull_down_share", "roof_hits", "over_obstacle_hits"]:
+		for key in ["cover_entries", "arc_shots_over_cover", "stuck", "roof_hits", "over_obstacle_hits"]:
 			assert_true(r[who].has(key), "%s.%s" % [who, key])
-		for b in ["hull_down", "push", "engage", "cover"]:
+		for b in ["push", "engage", "cover"]:
 			assert_true((r[who]["behaviour"] as Dictionary).has(b), "behaviour share %s" % b)
+		assert_false((r[who]["behaviour"] as Dictionary).has("hull_down"), "no hull_down behaviour share")
 	var text := "\n".join(DuelBatch.summary([r] as Array[Dictionary]))
 	assert_true(text.contains("cover entries on reload"), text)
-	assert_true(text.contains("hull_down "), "the behaviour line lists hull_down")
+	assert_false(text.contains("hull_down"), "the behaviour line has no hull_down")
 	assert_false(r.has("map"), "no --map given: the line is the old one")
 
 

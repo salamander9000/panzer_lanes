@@ -14,10 +14,9 @@ static func cone_rad(t: TankState) -> float:
 	return (t.def.gun.base_disp_rad + t.bloom_rad) * t.mods.shot_disp_mult
 
 
-## Half-width (rad) of the elevation error cone: [method cone_rad] x `shells.vertical_dispersion_mult` (x
-## `shells.hull_down_vertical_mult` when [param hull_down], ADR 0018).
-static func vertical_cone_rad(t: TankState, hull_down: bool, rules: SimRules) -> float:
-	return cone_rad(t) * ShellAim.vertical_mult(hull_down, rules)
+## Half-width (rad) of the elevation error cone: [method cone_rad] x `shells.vertical_dispersion_mult`.
+static func vertical_cone_rad(t: TankState, rules: SimRules) -> float:
+	return cone_rad(t) * ShellAim.vertical_mult(rules)
 
 
 ## [method cone_rad] in degrees (HUD).
@@ -26,18 +25,17 @@ static func dispersion_deg(t: TankState) -> float:
 
 
 ## [method vertical_cone_rad] in degrees (HUD).
-static func vertical_dispersion_deg(t: TankState, hull_down: bool, rules: SimRules) -> float:
-	return rad_to_deg(vertical_cone_rad(t, hull_down, rules))
+static func vertical_dispersion_deg(t: TankState, rules: SimRules) -> float:
+	return rad_to_deg(vertical_cone_rad(t, rules))
 
 
 ## One tick for a living tank: reload countdown, bloom update, and the shot when [param fire] is set and the gun
 ## is loaded. [param turret_step] = |turret traverse| of this tick (rad, from [method Turret.step]). A shot makes
 ## exactly two draws from [param rng], always in this order: the horizontal deviation (yaw error), then the elevation
-## error (same dispersion cone x `shells.vertical_dispersion_mult`, times `shells.hull_down_vertical_mult` when the
-## intended target is hull-down, ADR 0018: the draw is the same, only its factor changes). The shell leaves the muzzle
+## error (same dispersion cone x `shells.vertical_dispersion_mult`). The shell leaves the muzzle
 ## elevated to the low-arc solution ([Ballistics.launch]) through the *aimed point*: the distance from the muzzle to the
 ## intended target's hull centre (to the aim point with no target) at the aimed height of [ShellAim] (ADR 0015: the
-## hull's centre of mass, or the turret centre when hull-down), plus the elevation error (an angle, so the vertical
+## hull's centre of mass), plus the elevation error (an angle, so the vertical
 ## spread at the target is what the old hit-height error was, `distance x tan(error)`). [param state] supplies the
 ## tanks and map for the intended target. The aim point is the tank's commanded `aim_point`; before its first command
 ## (`has_aim` false; [method Match.step] ignores non-finite aim points, so it is never NaN) it is the tank's own pivot,
@@ -72,8 +70,7 @@ static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules
 	var elevation_draw := rng.randf_range(-1.0, 1.0)
 	var aim_point := t.aim_point if t.has_aim else t.pivot()
 	var aim := ShellAim.aim_at(state, t, muzzle, aim_point, rules)
-	# ADR 0018: a hull-down target is a smaller target, the elevation error is wider (same draw, bigger factor)
-	var elevation := elevation_draw * cone * ShellAim.vertical_mult(bool(aim["hull_down"]), rules)   # = elevation_draw x vertical_cone_rad
+	var elevation := elevation_draw * cone * ShellAim.vertical_mult(rules)   # = elevation_draw x vertical_cone_rad
 	var launch := Ballistics.launch(gun, rules, def.muzzle_height_m, float(aim["distance"]), float(aim["height"]), elevation)
 	var shell := ShellState.new()
 	shell.owner = t.id
@@ -92,7 +89,6 @@ static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules
 	var intended: TankState = aim["target"]
 	shell.aim_target = intended.id if intended != null else -1
 	shell.aim_height = float(aim["height"])
-	shell.aim_hull_down = bool(aim["hull_down"])
 	shell.launch_elevation_deg = launch["elevation_deg"]
 	shell.reachable = launch["reachable"]
 	shell.clamped = launch["clamped"]

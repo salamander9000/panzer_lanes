@@ -63,7 +63,7 @@ func test_crossing_open_ground_under_fire_to_a_spot_pops_smoke() -> void:
 	var me := m.state.tanks[0]
 	var ba := BotAbilities.new(RULES)
 	me.speed = 6.0   # the hull moves
-	for b: StringName in [&"cover", &"hull_down", &"push"]:
+	for b: StringName in [&"cover", &"push"]:
 		_upd(ba, m, b, _pic(30.0, 30))
 		assert_true(ba.holds("smoke_screen"), "%s: moving toward a spot, the enemy fired 1 s ago" % b)
 	_upd(ba, m, &"engage", _pic(30.0, 30))
@@ -88,7 +88,7 @@ func test_an_enemy_in_range_that_does_not_shoot_is_not_fire() -> void:
 	var me := m.state.tanks[0]
 	var ba := BotAbilities.new(RULES)
 	me.speed = 6.0
-	for b: StringName in [&"cover", &"hull_down", &"push"]:
+	for b: StringName in [&"cover", &"push"]:
 		_upd(ba, m, b, _pic(30.0))   # in sight, in range, no wall between, but nobody fired
 		assert_false(ba.holds("smoke_screen"), "%s: no hit, no flash: no smoke" % b)
 	_upd(ba, m, &"push", _pic(30.0, 60))
@@ -132,13 +132,14 @@ func test_ambush_needs_a_held_spot() -> void:
 	var m := _m()
 	var me := m.state.tanks[0]
 	var ba := BotAbilities.new(RULES)
-	for b: StringName in [&"hull_down", &"cover"]:
-		_upd(ba, m, b, _pic())
-		assert_true(ba.holds("ambush"), "%s, standing" % b)
+	_upd(ba, m, &"cover", _pic())
+	assert_true(ba.holds("ambush"), "cover, standing")
+	_upd(ba, m, &"hull_down", _pic())
+	assert_false(ba.holds("ambush"), "there is no hull_down behaviour any more (ADR 0032)")
 	_upd(ba, m, &"engage", _pic())
 	assert_false(ba.holds("ambush"), "standing in the open")
 	me.speed = 4.0
-	_upd(ba, m, &"hull_down", _pic())
+	_upd(ba, m, &"cover", _pic())
 	assert_false(ba.holds("ambush"), "still on the way to the spot")
 
 
@@ -220,7 +221,7 @@ func test_hvap_only_when_the_normal_round_cannot_penetrate_but_the_apcr_can() ->
 
 # --- precise_shot, advancing -------------------------------------------------------------------------------------------------
 
-func test_precision_shot_at_range_or_at_a_hull_down_target_when_lined_up() -> void:
+func test_precision_shot_at_range_when_lined_up() -> void:
 	var m := _m()
 	var ba := BotAbilities.new(RULES)
 	_upd(ba, m, &"engage", _lined("front", "pen", 60.0))
@@ -229,12 +230,9 @@ func test_precision_shot_at_range_or_at_a_hull_down_target_when_lined_up() -> vo
 	assert_true(ba.holds("precision_shot"), "exactly min_range_m")
 	_upd(ba, m, &"engage", _lined("front", "pen", 40.0))
 	assert_false(ba.holds("precision_shot"), "close and open: no need")
-	var small := _lined("front", "pen", 40.0)
-	small.enemy_hull_down = true
-	_upd(ba, m, &"engage", small)
-	assert_true(ba.holds("precision_shot"), "a small hull-down target")
-	small.lined_up = false
-	_upd(ba, m, &"engage", small)
+	var far := _lined("front", "pen", 60.0)
+	far.lined_up = false
+	_upd(ba, m, &"engage", far)
 	assert_false(ba.holds("precision_shot"), "not lined up")
 
 

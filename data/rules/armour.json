@@ -1,23 +1,18 @@
 {
   "id": "armour",
   "source": "estimated",
-  "note": "Damage curve of design/specs/tank_combat.md#damage. Partial band (ADR 0006 amendment 2026-11-30): r >= 1 pen (x1); partial_r_min <= r < 1 partial with mult partial_min_mult + (1 - partial_min_mult) * x^partial_curve_exp, x = (r - partial_r_min) / (1 - partial_r_min); below partial_r_min chip (chip_mult). All estimated (David: the drop-off against heavy armour was too gentle). heat_ricochet_deg (ADR 0020): the ricochet angle of HEAT, estimated, the same as AP for now. pen_spread_frac / damage_spread_frac (optional, default 0 = off): a hit scales penetration / damage by 1 + uniform(-f, f) from the match rng; pen spread is on at 0.10 (David: keep +-10 % pen), damage spread stays 0. face_damage_mult (ADR 0006 amendment, David): damage after the armour result is scaled by the face hit, front 0.8, side / rear / roof 1.15, first guesses (estimated). face_bonus_max_angle_deg (ADR 0006 amendment): the side / rear bonus applies only when the horizontal impact angle is below this, a glancing hit counts as front; the roof keeps its bonus always (its angle is measured from the vertical, an arcing shot is always above 45). HE (ADR 0020 amendment, howitzers): no ricochet; r >= 1 is a pen, else a partial of base damage * he_splash_damage_mult * clamp(1 - he_armour_factor * effective_mm / he_reference_mm, he_min_mult, 1): 0.5 of the damage on thin plate, falling to 0.1 on 100+ mm effective armour (all first estimates).",
-  "estimated": ["heat_ricochet_deg", "face_damage_mult", "face_bonus_max_angle_deg", "pen_spread_frac", "damage_spread_frac", "partial_r_min", "partial_min_mult", "partial_curve_exp", "chip_mult", "he_splash_damage_mult", "he_armour_factor", "he_reference_mm", "he_min_mult"],
+  "note": "Damage curve of design/specs/tank_combat.md#damage (ADR 0032, David 2026-11-30: readable, calculable in the head). damage_curve = break points [r, mult], r = pen / effective_mm, strictly descending from 1.0, linear between the points, mults in (0, 1]: r >= 1 pen (x1); 0.9..1 -> 0.9..1 (-1 % per 1 %); 0.8..0.9 -> 0.7..0.9 (-2 per 1); 0.7..0.8 -> 0.4..0.7 (-3 per 1); below the last point (r < 0.7) a chip of chip_mult (0.10, a scratch). All estimated. The face multiplier and the pen spread apply on top. heat_ricochet_deg (ADR 0020): the ricochet angle of HEAT, estimated, the same as AP for now. pen_spread_frac / damage_spread_frac (optional, default 0 = off): a hit scales penetration / damage by 1 + uniform(-f, f) from the match rng; pen spread is on at 0.10 (David: keep +-10 % pen), damage spread stays 0. face_damage_mult (ADR 0006 amendment, David): damage after the armour result is scaled by the face hit, front 0.8, side / rear / roof 1.15, first guesses (estimated). face_bonus_max_angle_deg (ADR 0006 amendment): the side / rear bonus applies only when the horizontal impact angle is below this, a glancing hit counts as front; the roof keeps its bonus always (its angle is measured from the vertical, an arcing shot is always above 45). HE (ADR 0032, replaces the ADR 0020 splash rule): never ricochets, never chips; r >= 1 is a pen, below that a partial with mult max(curve(r), he_min_mult), he_min_mult 0.30 (so below r 0.7 an HE hit still does 30 % of the damage).",
+  "estimated": ["heat_ricochet_deg", "face_damage_mult", "face_bonus_max_angle_deg", "pen_spread_frac", "damage_spread_frac", "damage_curve", "chip_mult", "he_min_mult"],
   "ricochet_deg": 70,
   "heat_ricochet_deg": 70,
   "overmatch_ratio": 3,
   "eff_cap_mult": 4,
-  "partial_r_min": 0.5,
-  "partial_min_mult": 0.1,
-  "partial_curve_exp": 2.0,
-  "chip_mult": 0.03,
+  "damage_curve": [[1.0, 1.0], [0.9, 0.9], [0.8, 0.7], [0.7, 0.4]],
+  "chip_mult": 0.10,
   "ricochet_damage_mult": 0,
   "face_damage_mult": {"front": 0.8, "side": 1.15, "rear": 1.15, "roof": 1.15},
   "face_bonus_max_angle_deg": 45,
   "pen_spread_frac": 0.10,
   "damage_spread_frac": 0,
-  "he_splash_damage_mult": 0.5,
-  "he_armour_factor": 0.5,
-  "he_reference_mm": 100,
-  "he_min_mult": 0.2
+  "he_min_mult": 0.30
 }

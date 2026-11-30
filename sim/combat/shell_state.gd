@@ -31,10 +31,9 @@ var ammo: String = "ap"
 ## aim point. Informational (events, tests); the part hit comes from the 3D flight.
 var hit_height: float = 0.0
 ## Fire-time aim (ADR 0015): the intended target's id (-1 = none near the aim point), the aimed height before the
-## elevation error, and whether the target was hull-down (aimed at the turret). Informational (events, tests).
+## elevation error. Informational (events, tests).
 var aim_target: int = -1
 var aim_height: float = 0.0
-var aim_hull_down: bool = false
 ## Ids of tanks the flight has passed over (their footprint was crossed above their boxes); a tank is listed once.
 var over_ids: Array[int] = []
 ## The launch elevation (degrees above the horizontal, error included) and the solution flags of [Ballistics.launch]
@@ -87,7 +86,6 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_float(hit_height)
 	ctx.put_int(aim_target)
 	ctx.put_float(aim_height)
-	ctx.put_bool(aim_hull_down)
 	ctx.put_bool(over_obstacle)
 	ctx.put_string(prep)
 	ctx.put_int(over_ids.size())

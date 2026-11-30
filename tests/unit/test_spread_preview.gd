@@ -164,13 +164,12 @@ func test_ray_with_a_yaw_error_flies_beside_the_line() -> void:
 	assert_gt(((left["end"] as Vector3) - (right["end"] as Vector3)).length(), 0.1)
 
 
-func test_hull_down_widens_the_vertical_cone_only() -> void:
+func test_the_sampled_cones_are_the_guns() -> void:
 	var m := _match([])
 	var view := _view(m)
 	var pv := ShotPreview.preview(view, m.state.tanks[0], Vector2(0, -10), m.rules)
-	pv["hull_down"] = true
 	var s := SpreadPreview.sample(view, m.state.tanks[0], pv, m.rules, CFG)
-	assert_almost_eq(float(s["vertical_cone_rad"]), Gun.vertical_cone_rad(m.state.tanks[0], true, m.rules), 1e-9)
+	assert_almost_eq(float(s["vertical_cone_rad"]), Gun.vertical_cone_rad(m.state.tanks[0], m.rules), 1e-9)
 	assert_almost_eq(float(s["cone_rad"]), Gun.cone_rad(m.state.tanks[0]), 1e-9)
 
 
@@ -207,19 +206,19 @@ func _colors() -> Dictionary:
 func test_result_colors_by_result() -> void:
 	var c := _colors()
 	var rc: Dictionary = c["result_colors"]
-	var r_min := 0.5
+	var r_min := 0.7
 	assert_eq(SpreadPreview.result_color({"hit": false}, r_min, rc), ViewUtil.color(rc["none"]))
 	assert_eq(SpreadPreview.result_color({"hit": true, "result": "pen", "r": 1.3}, r_min, rc), ViewUtil.color(rc["pen"]))
 	assert_eq(SpreadPreview.result_color({"hit": true, "result": "chip", "r": 0.2}, r_min, rc), ViewUtil.color(rc["chip"]))
 	assert_eq(SpreadPreview.result_color({"hit": true, "result": "ricochet", "r": 1.3}, r_min, rc), ViewUtil.color(rc["ricochet"]))
 	var hi := SpreadPreview.result_color({"hit": true, "result": "partial", "r": 1.0}, r_min, rc)
-	var lo := SpreadPreview.result_color({"hit": true, "result": "partial", "r": 0.5}, r_min, rc)
-	var mid := SpreadPreview.result_color({"hit": true, "result": "partial", "r": 0.75}, r_min, rc)
+	var lo := SpreadPreview.result_color({"hit": true, "result": "partial", "r": 0.7}, r_min, rc)
+	var mid := SpreadPreview.result_color({"hit": true, "result": "partial", "r": 0.85}, r_min, rc)
 	assert_eq(hi, ViewUtil.color(rc["partial_high"]), "yellow at r = 1")
-	assert_eq(lo, ViewUtil.color(rc["partial_low"]), "orange at r = partial_r_min")
+	assert_eq(lo, ViewUtil.color(rc["partial_low"]), "orange at the last curve point (r 0.7)")
 	assert_eq(mid, lo.lerp(hi, 0.5), "linear in between")
-	var he := SpreadPreview.result_color({"hit": true, "result": "partial", "r": 0.1}, r_min, rc)
-	assert_eq(he, lo, "an HE partial below partial_r_min clamps to the low colour")
+	var he := SpreadPreview.result_color({"hit": true, "result": "partial", "r": 0.3}, r_min, rc)
+	assert_eq(he, lo, "an HE partial below the last curve point clamps to the low colour")
 
 
 func test_result_text_formats() -> void:

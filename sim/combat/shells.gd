@@ -10,10 +10,10 @@ extends RefCounted
 ## **What a segment hits.** The nearest entry along the segment wins; equal entries go to the earlier of this fixed
 ## order: obstacles (map order), wrecks (list order, not the shooter's own), alive tanks except the shooter (by id), the
 ## ground, the map bounds.
-## - an obstacle (`low` or `high`, any with a `height_m`) or a wreck is hit when the shell is **below its height**
+## - a `high` obstacle (any with a `height_m`) or a wreck is hit when the shell is **below its height**
 ##   (strictly: exactly at the height clears it, to within [constant Armour.HEIGHT_EPS]) at a point inside its footprint: entering from the side, or coming
 ##   down through its top. A shell above it flies on and remembers it (`ShellState.over_obstacle`). `shell_expired`
-##   reason `obstacle` (a `high` obstacle or a wreck) or `low_cover` (a `low` obstacle).
+##   reason `obstacle`. `low` obstacles (walls, hedges) block movement only: shells ignore them entirely (ADR 0032).
 ## - a tank: the hull box (0 .. hull height) and the turret box (ring .. turret top; casemates have none), each a
 ##   closed box. The first box the segment enters decides the part (a tie goes to the hull); [method Armour.box_hit]
 ##   gives the face: front / side / rear by the entered side (turret faces follow the turret yaw, the hull's the hull
@@ -100,7 +100,7 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 		shell.over_obstacle = true
 	var travelled0: float = shell.speed * t0
 	match r["kind"]:
-		"obstacle", "low_cover", "ground", "bounds":
+		"obstacle", "ground", "bounds":
 			var p: Vector3 = r["point"]
 			return {"kind": "expire", "shell": shell, "reason": r["kind"], "obstacle": r["id"],
 				"point": Vector2(p.x, p.z), "height": p.y}
@@ -122,7 +122,7 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 ## `a -> b` (points `Vector3(x, height, z)`) hits first, see the class comment for the rules and the tie order.
 ## [param over_skip]: ids of tanks already counted as passed over (not reported again). [param state] null tests the
 ## ground only. Returns `{kind, t, id, point, tank, part, face, h, overs, over_obstacle}`:
-## - `kind`: `""` nothing hit, `obstacle`, `low_cover`, `tank`, `ground`, `bounds`; `t` 0..1 along the segment
+## - `kind`: `""` nothing hit, `obstacle`, `tank`, `ground`, `bounds`; `t` 0..1 along the segment
 ##   (meaningless for `""`), `point` the hit point (Vector3);
 ## - `id`: the obstacle or wreck id (`""` otherwise); `tank`, `part`, `face`, `h` for a tank hit (`h` the impact angle,
 ##   see [method Armour.box_hit]);
@@ -146,6 +146,8 @@ static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_sk
 		var seg_min := Vector2(minf(a2.x, b2.x), minf(a2.y, b2.y))
 		var seg_max := Vector2(maxf(a2.x, b2.x), maxf(a2.y, b2.y))
 		for ob in state.map.obstacles:
+			if not ob.high:
+				continue   # low obstacles block movement only (ADR 0032)
 			var p := ob.poly
 			if p.max_pt.x < seg_min.x or p.min_pt.x > seg_max.x or p.max_pt.y < seg_min.y or p.min_pt.y > seg_max.y:
 				continue
@@ -157,7 +159,7 @@ static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_sk
 				cleared.append(r["t_in"])
 			elif t < best_t:
 				best_t = t
-				best_kind = "obstacle" if ob.high else "low_cover"
+				best_kind = "obstacle"
 				best_id = ob.id
 		for w in state.wrecks:
 			if w.tank_id == owner:
@@ -255,37 +257,11 @@ static func tank_hit(tank: TankState, a: Vector3, b: Vector3) -> Dictionary:
 	return {"t": hit["t"], "part": part, "face": hit["face"], "h": hit["h"], "point": hit["point"]}
 
 
-## The ADR 0014 low-cover rule in one place: a hull entered after [param entry_d] metres of flight is hidden by a low
-## obstacle the path left after [param exit_d] metres (negative = never left one) when the gap is at most
-## [param cover_m] (`shells.low_cover_m`, inclusive). Used by [method ShellAim.hull_down] and the bots (hull-down
-## detection: the aimed point and the bots' cover decisions; the shell flight itself is the 3D test above).
-static func low_cover_hides(entry_d: float, exit_d: float, cover_m: float) -> bool:
-	return exit_d >= 0.0 and entry_d - exit_d <= cover_m
-
-
-## True when a hull hit at [param entry] by a shell flying from [param from] would be stopped by one of the low
-## obstacles [param lows]: the straight path crosses a polygon and leaves it at most [param cover_m] of flight before
-## the entry point ([method low_cover_hides]). Hull-down detection only ([method ShellAim.hull_down], the bots).
-static func low_cover_blocks(from: Vector2, entry: Vector2, lows: Array[ConvexPoly], cover_m: float) -> bool:
-	var len_m := from.distance_to(entry)
-	if len_m < 1.0e-6:
-		return false
-	var lo := Vector2(minf(from.x, entry.x), minf(from.y, entry.y))
-	var hi := Vector2(maxf(from.x, entry.x), maxf(from.y, entry.y))
-	for p in lows:
-		if p.max_pt.x < lo.x or p.min_pt.x > hi.x or p.max_pt.y < lo.y or p.min_pt.y > hi.y:
-			continue
-		var r := Sweep.segment_vs_poly(from, entry, p)
-		if r["hit"] and low_cover_hides(len_m, float(r["t_out"]) * len_m, cover_m):
-			return true
-	return false
-
-
 static func _expire(shell: ShellState, state: MatchState, events: Array[SimEvent], r: Dictionary) -> void:
 	events.append(SimEvent.new(state.tick, &"shell_expired", {
 		"shell": shell.id, "owner": shell.owner, "reason": r["reason"], "obstacle": r["obstacle"],
 		"point": SimEvent.vec(r["point"]), "hit_height": r["height"], "over": shell.over_ids.size(),
-		"over_obstacle": shell.over_obstacle, "hull_down": shell.aim_hull_down,
+		"over_obstacle": shell.over_obstacle,
 	}))
 
 
@@ -317,7 +293,7 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 		"effective_mm": res["effective_mm"], "pen": pen, "distance": r["distance"], "r": res["r"],
 		"result": res["result"], "damage": damage, "hp": target.hp, "point": SimEvent.vec(Vector2(p.x, p.z)),
 		"hit_height": p.y, "over": shell.over_ids.size(), "over_obstacle": shell.over_obstacle,
-		"hull_down": shell.aim_hull_down, "ammo": shell.ammo,
+		"ammo": shell.ammo,
 	}))
 	# abilities / crew: combat timers, ambush break, Vision Port Shot blinding; damage XP (the HP actually removed)
 	Abilities.after_hit(state, shooter, target, shell, str(res["result"]), face, damage, target.hp > 0, events)

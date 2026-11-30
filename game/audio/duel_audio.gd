@@ -62,7 +62,7 @@ func on_step(events: Array[SimEvent]) -> void:
 				_play(String(e.data["result"]), _pt(e.data))
 			&"shell_expired":
 				var reason: String = e.data["reason"]
-				_play("wall" if reason == "obstacle" or reason == "low_cover" else "ground", _pt(e.data))
+				_play("wall" if reason == "obstacle" else "ground", _pt(e.data))
 			&"tank_destroyed":
 				_play("tank_destroyed", _pt(e.data))
 	var own := _match.state.tanks[_own_id]

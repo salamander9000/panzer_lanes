@@ -4,7 +4,7 @@ extends GutTest
 ## manual shells with no gravity), casemates, tick-phase independence, determinism.
 ## Test tanks (sim_test_util): hull 6 x 3 x 1.5 m high, turret 2 x 2 from 1.5 to 2.2 m (pivot +0.5), casemate `t_case`
 ## hull 1.5 m. Rules fixture: aim_hull_frac 0.5 (hull centre 0.75 m), turret centre 1.85 m, snap 6 m, default aim
-## height 1.2 m, vertical dispersion mult 0.5, low_cover_m 12. Shells: 300 m/s = 10 m per tick.
+## height 1.2 m, vertical dispersion mult 0.5. Shells: 300 m/s = 10 m per tick.
 
 const HULL_H: float = 1.5
 const TURRET_TOP: float = 2.2
@@ -73,7 +73,7 @@ func test_aim_snaps_to_the_tank_near_the_aim_point() -> void:
 	assert_eq(e.data["aim_target"], 1)
 	assert_almost_eq(float(e.data["aim_height"]), 0.5 * HULL_H, 1e-6, "hull centre of mass")
 	assert_almost_eq(float(e.data["hit_height"]), 0.5 * HULL_H, 1e-6, "no dispersion: no vertical error")
-	assert_false(e.data["hull_down"])
+	assert_false(e.data.has("hull_down"), "ADR 0032: no hull-down field")
 
 
 func test_snap_boundary_is_inclusive_and_nearest_tank_wins() -> void:
@@ -108,31 +108,14 @@ func test_default_aim_height_when_no_tank_is_near_the_aim_point() -> void:
 	assert_almost_eq(float(_shot(_fire(custom, Vector2(0.0, -1000.0))).data["hit_height"]), 2.0, 1e-6, "from the data")
 
 
-func test_hull_down_target_is_aimed_at_the_turret_centre() -> void:
-	# hedge z 9.5..10.5, hull front at z = 3: 6.5 m behind the wall (<= 12): hull-down
+func test_a_low_wall_in_front_never_changes_the_aimed_height() -> void:
+	# ADR 0032: the hull is the main target everywhere; a hedge 6.5 m before the hull does not move the aim to the turret
 	var m := _scene(_box("hedge", "low", Vector2(0, 10)))
 	var e := _shot(_fire(m, Vector2(0.0, 0.0)))
-	assert_true(e.data["hull_down"])
-	assert_almost_eq(float(e.data["aim_height"]), 1.5 + 0.35, 1e-6, "turret ring 1.5 + half the turret height 0.7")
-	# the same wall far in front of the tank (hull entry 46.5 m behind it): not hull-down
-	var far := _scene(_box("hedge", "low", Vector2(0, 10)), Vector2(0, 40), Vector2(0, -40))
-	var f := _shot(_fire(far, Vector2(0.0, -40.0)))
-	assert_false(f.data["hull_down"])
-	assert_almost_eq(float(f.data["aim_height"]), 0.75, 1e-6)
-	# a high wall is not "low cover": it never makes the aim switch to the turret
+	assert_eq(e.data["aim_target"], 1)
+	assert_almost_eq(float(e.data["aim_height"]), 0.75, 1e-6, "the hull centre of mass")
 	var high := _scene(_box("house", "high", Vector2(0, 10)))
-	assert_false(_shot(_fire(high, Vector2(0.0, 0.0))).data["hull_down"])
-
-
-func test_hull_down_boundary_follows_low_cover_m() -> void:
-	# wall exit at z = 10.5 - gap: the hull front is at z = 3, so the wall at z 15 +- 0.5 ends 11.5 m before: covered;
-	# at z 16 +- 0.5: 12.5 m: exposed (12 m is inclusive, as in ADR 0014)
-	var covered := _scene(_box("w", "low", Vector2(0, 14.5)))   # exit at z = 14.0 .. travelling south the exit is the z = 14 face
-	assert_true(ShellAim.hull_down(covered.state.map, Vector2(0, 40), covered.state.tanks[1], covered.rules), "11 m")
-	var edge := _scene(_box("w", "low", Vector2(0, 15.5)))   # the exit face is z = 15: 12 m
-	assert_true(ShellAim.hull_down(edge.state.map, Vector2(0, 40), edge.state.tanks[1], edge.rules), "exactly 12 m")
-	var exposed := _scene(_box("w", "low", Vector2(0, 15.6)))   # exit at z = 15.1: 12.1 m
-	assert_false(ShellAim.hull_down(exposed.state.map, Vector2(0, 40), exposed.state.tanks[1], exposed.rules), "12.1 m")
+	assert_almost_eq(float(_shot(_fire(high, Vector2(0.0, 0.0))).data["aim_height"]), 0.75, 1e-6)
 
 
 func test_casemate_is_never_aimed_at_a_turret() -> void:
@@ -140,7 +123,6 @@ func test_casemate_is_never_aimed_at_a_turret() -> void:
 	SimTestUtil.place(m, 0, Vector2(0, 40), 0.0)
 	SimTestUtil.place(m, 1, Vector2(0, 0), 180.0)
 	var e := _shot(_fire(m, Vector2(0.0, 0.0)))
-	assert_false(e.data["hull_down"])
 	assert_almost_eq(float(e.data["aim_height"]), 0.75, 1e-6)
 
 
@@ -206,17 +188,16 @@ func test_vertical_mult_zero_means_a_flat_shot() -> void:
 func test_turret_share_from_the_cone() -> void:
 	var m := _scene()
 	var def := m.defs[1]
-	assert_eq(ShellAim.turret_share(def, 80.0, 0.0, false, m.rules), 0.0, "no spread: the aimed height is the hull")
-	assert_eq(ShellAim.turret_share(def, 80.0, 0.0, true, m.rules), 1.0, "no spread, hull-down: the turret centre")
-	assert_eq(ShellAim.turret_share(def, 80.0, deg_to_rad(1.0), false, m.rules), 0.0, "cone (0.5 deg) too narrow to reach the turret band at 80 m")
-	var wide := ShellAim.turret_share(def, 80.0, deg_to_rad(4.0), false, m.rules)
+	assert_eq(ShellAim.turret_share(def, 80.0, 0.0, m.rules), 0.0, "no spread: the aimed height is the hull")
+	assert_eq(ShellAim.turret_share(def, 80.0, deg_to_rad(1.0), m.rules), 0.0, "cone (0.5 deg) too narrow to reach the turret band at 80 m")
+	var wide := ShellAim.turret_share(def, 80.0, deg_to_rad(4.0), m.rules)
 	assert_gt(wide, 0.0, "a wider cone reaches it")
 	assert_lt(wide, 0.5)
 	# 80 m, cone +-0.035 rad: band 1.5..2.2 m over a 0.75 m aim is atan(0.75/80) .. atan(1.45/80): 0.00937 .. 0.01812
 	assert_almost_eq(wide, (atan(1.45 / 80.0) - atan(0.75 / 80.0)) / (2.0 * deg_to_rad(4.0) * 0.5), 1e-6)
-	assert_eq(ShellAim.turret_share(m.defs[1], 0.0, deg_to_rad(2.0), false, m.rules), 0.0, "no distance, no share")
+	assert_eq(ShellAim.turret_share(m.defs[1], 0.0, deg_to_rad(2.0), m.rules), 0.0, "no distance, no share")
 	var c := SimTestUtil.new_match({}, [[0, "t_med"], [1, "t_case"]])
-	assert_eq(ShellAim.turret_share(c.defs[1], 80.0, deg_to_rad(2.0), false, c.rules), 0.0, "casemates have no turret band")
+	assert_eq(ShellAim.turret_share(c.defs[1], 80.0, deg_to_rad(2.0), c.rules), 0.0, "casemates have no turret band")
 
 
 # --- hit height -> part ----------------------------------------------------------------------------------------
@@ -316,35 +297,35 @@ func test_a_pass_over_is_counted_once_however_many_ticks_it_spends_in_the_hull()
 	assert_eq(s.over_ids[0], 1)
 
 
-func test_low_wall_is_ignored_by_a_shell_above_the_hull() -> void:
-	# ADR 0020: a low obstacle is 1.0 m high: a shell above it flies on, one below it is stopped
+func test_low_wall_is_ignored_by_every_shell() -> void:
+	# ADR 0032: a low obstacle blocks movement only. A shell above it flies on, and so does one below its height
 	var m := _scene(_box("hedge", "low", Vector2(0, 10)))
 	_manual_shell(m, Vector2(0, 30), 1.8)
 	var events := _run(m)
 	assert_eq(_hits(events)[0].data["part"], "turret")
 	assert_eq(SimTestUtil.of_type(events, &"shell_expired").size(), 0)
 	var m2 := _scene(_box("hedge", "low", Vector2(0, 10)))
-	_manual_shell(m2, Vector2(1.2, 30), 0.9)   # a low shell beside the turret: stopped by the 1.0 m wall
-	assert_eq(SimTestUtil.of_type(_run(m2), &"shell_expired")[0].data["reason"], "low_cover")
+	_manual_shell(m2, Vector2(1.2, 30), 0.9)   # below the 1.0 m wall's height: no longer stopped by it
+	var e2 := _run(m2)
+	assert_eq(_hits(e2).size(), 1, "it reaches the hull")
+	assert_eq(_hits(e2)[0].data["part"], "hull")
+	assert_eq(SimTestUtil.of_type(e2, &"shell_expired").size(), 0)
 
 
-func test_hull_down_target_hit_at_the_turret_when_the_shooter_aims_at_it() -> void:
-	# the whole chain: wall in front, shot aimed at the tank, no dispersion: aimed at the turret centre = a turret hit
+func test_a_shot_aimed_at_a_tank_behind_a_low_wall_hits_the_hull() -> void:
+	# the whole chain: wall in front, shot aimed at the tank, no dispersion: aimed at the hull centre = a hull hit
 	var m := _scene(_box("hedge", "low", Vector2(0, 10)))
 	var events := _fire(m, Vector2.ZERO)
 	events.append_array(_run(m, 20))
 	var hits := _hits(events)
 	assert_eq(hits.size(), 1)
-	assert_eq(hits[0].data["part"], "turret")
-	assert_almost_eq(float(hits[0].data["hit_height"]), 1.85, 0.05, "the arc passes through the aimed turret centre")
-	# the same shot from a tank not behind a wall: a hull hit
+	assert_eq(hits[0].data["part"], "hull")
 	var open := _scene()
 	var e2 := _fire(open, Vector2.ZERO)
 	e2.append_array(_run(open, 20))
 	assert_eq(_hits(e2)[0].data["part"], "hull")
+	assert_almost_eq(float(_hits(e2)[0].data["hit_height"]), float(hits[0].data["hit_height"]), 1e-6, "the wall changes nothing")
 
-
-# --- casemates --------------------------------------------------------------------------------------------------
 
 func _casemate_scene() -> Match:
 	var m := SimTestUtil.new_match({}, [[0, "t_med"], [1, "t_case"]])
@@ -408,7 +389,7 @@ func test_events_carry_the_hit_height_and_keep_their_old_fields() -> void:
 	var events := _fire(m, Vector2.ZERO)
 	events.append_array(_run(m, 20))
 	var shot := _shot(events)
-	for key: String in ["tank", "shell", "pos", "dir", "ammo", "hit_height", "aim_target", "aim_height", "hull_down",
+	for key: String in ["tank", "shell", "pos", "dir", "ammo", "hit_height", "aim_target", "aim_height",
 			"elevation_deg", "reachable", "clamped"]:
 		assert_true(shot.data.has(key), "shot_fired.%s" % key)
 	var hit := _hits(events)[0]
@@ -521,11 +502,10 @@ func test_armour_query_uses_the_offset_turret_box() -> void:
 	var m := _scene(_offset_opts(1.0), Vector2(0, 40))
 	var shooter := m.state.tanks[0]
 	var target := m.state.tanks[1]
-	var e := Armour.expected_vs_tank(shooter.def.gun, shooter.pivot(), target, m.rules.armour, "ap", Vector2.INF, true)
+	var e := Armour.face_hit(target.turret_obb(), shooter.pivot(), target.pivot())
 	assert_true(e["hit"])
-	assert_eq(e["part"], "turret")
-	# the line runs to the pivot and enters the moved box through its front face 1.5 m beyond the pivot's front-face entry
+	# the line runs to the pivot and enters the moved box through its front face 1 m nearer the shooter than the plain box's
 	var plain := _scene({}, Vector2(0, 40))
-	var e0 := Armour.expected_vs_tank(plain.state.tanks[0].def.gun, plain.state.tanks[0].pivot(), plain.state.tanks[1],
-		plain.rules.armour, "ap", Vector2.INF, true)
-	assert_almost_eq(float(e0["distance"]) - float(e["distance"]), 1.0, 1e-4, "entry 1 m nearer the shooter")
+	var e0 := Armour.face_hit(plain.state.tanks[1].turret_obb(), plain.state.tanks[0].pivot(), plain.state.tanks[1].pivot())
+	assert_almost_eq(float(e0["point"].distance_to(plain.state.tanks[0].pivot())) - float(e["point"].distance_to(shooter.pivot())),
+			1.0, 1e-4, "entry 1 m nearer the shooter")

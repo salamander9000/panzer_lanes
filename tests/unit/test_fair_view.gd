@@ -209,7 +209,7 @@ func test_tracer_keeps_a_minimum_width_in_pixels_when_zoomed_out() -> void:
 
 func _shot_event(shooter: int, shell: int, dir: Vector2) -> SimEvent:
 	return SimEvent.new(1, &"shot_fired", {"tank": shooter, "shell": shell, "pos": [0.0, -60.0], "dir": [dir.x, dir.y],
-		"ammo": "ap", "hit_height": 1.0, "aim_target": "hull", "aim_height": 1.0, "hull_down": false})
+		"ammo": "ap", "hit_height": 1.0, "aim_target": "hull", "aim_height": 1.0})
 
 
 func test_hit_from_an_unseen_shooter_shows_the_direction_it_came_from() -> void:
