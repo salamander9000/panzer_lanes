@@ -1,102 +1,56 @@
 class_name SpreadPreview
 extends RefCounted
-## What the gun's dispersion does to the aim line (View only; `hud.json` `spread_preview`). The HUD aim line is the shell with
-## a zero error ([ShotPreview]); a real shot deviates by up to the yaw cone ([Gun.cone_rad]) sideways and the elevation cone
-## ([Gun.vertical_cone_rad]) up and down, so a house corner beside the line can still stop it. This class samples the cone
-## deterministically (no RNG) with the sim's own flight ([Ballistics.launch], [Ballistics.fly], exactly as [method Gun.update]
-## makes a shell) against the team's view state ([ShotPreview.view_state]: an unseen enemy is absent) and answers: do the
-## cone's edges reach the aim point, which share of the cone does, and where does the first blocked ray end.
+## What the gun's dispersion and the armour do to the aim line (View only; `hud.json` `spread_preview`). The HUD aim line is the
+## shell with a zero error ([ShotPreview]); a real shot deviates by up to the yaw cone ([Gun.cone_rad]) sideways and the elevation
+## cone ([Gun.vertical_cone_rad]) up and down, so a house corner beside the line can still stop it. This class samples the cone
+## deterministically (no RNG) with the sim's own flight ([ShotPreview.ray]) against the team's view state ([ShotPreview.view_state]:
+## an unseen enemy is absent) and answers: which share of the cone reaches the aim point and where does the first blocked ray end.
+## It also turns the sim's predicted armour result ([ShotPreview.predict_hit]) into the line colour and the number text.
 ##
-## **Modes** (`spread_preview.mode`, a "+" separated list of the names below, or `all`): `ellipse` (only the ground ellipse of
-## the spread, which is drawn in every mode), `cone` (A: the two yaw edge paths), `risk` (B: the aim line is green / yellow /
-## red by [method status]), `chance` (C: the share of the cone that reaches the aim point as a percentage), `band` (D: a
-## translucent band along the path, as wide as the yaw cone at each point).
+## **Modes** (`spread_preview.mode`): `line` ("Line + %": the aim line coloured by the predicted result, the number at the
+## reticle) and `band` ("Band": a translucent band along the path, as wide as the yaw cone at each point, in the result colour, the
+## number at its far end). Both mark a partly obstructed cone with a warning mark and a dashed segment on the line.
 ##
 ## **Sampling**: `yaw_rays` x `vertical_rays` rays on an even grid over the cone (both ends included: `-1 .. +1` times the cone;
-## the vertical count is made odd so the middle row is the zero elevation error). The two outer columns of the middle row are
-## the cone edge paths. A ray is blocked by the same rule as the aim line ([method ShotPreview.preview]: a high or low
-## obstacle, a wreck or an ally stops it more than `path_margin_m` short of the aim distance).
+## the vertical count is made odd so the middle row is the zero elevation error). A ray is blocked by the same rule as the aim line
+## ([method ShotPreview.preview]: a high or low obstacle, a wreck or an ally stops it more than `path_margin_m` short of the aim
+## distance).
 
-## The mode names a [code]spread_preview.mode[/code] list may contain.
-const MODES: Array[String] = ["ellipse", "cone", "risk", "chance", "band"]
-
-
-## The flags of a mode text: `{cone, risk, chance, band}` (bools; `ellipse` needs none, it is always drawn). `all` sets
-## them all; unknown names set nothing (see [method is_valid]).
-static func flags(mode: String) -> Dictionary:
-	var f := {"cone": false, "risk": false, "chance": false, "band": false}
-	for part in mode.to_lower().split("+", false):
-		var token := part.strip_edges()
-		if token == "all":
-			for k: String in f:
-				f[k] = true
-		elif f.has(token):
-			f[token] = true
-	return f
+## The names `spread_preview.mode` may take.
+const MODES: Array[String] = ["line", "band"]
 
 
-## True when every name of [param mode] is a known mode (or `all`) and the list is not empty.
+## True when [param mode] is one of [constant MODES] (case-insensitive).
 static func is_valid(mode: String) -> bool:
-	var parts := mode.to_lower().split("+", false)
-	if parts.is_empty():
-		return false
-	for part in parts:
-		var token := part.strip_edges()
-		if token != "all" and not MODES.has(token):
-			return false
-	return true
-
-
-## True when [param f] ([method flags]) needs the sampled fan (risk colour or clear share) and not just the edge rays.
-static func needs_fan(f: Dictionary) -> bool:
-	return bool(f["risk"]) or bool(f["chance"])
+	return MODES.has(mode.to_lower().strip_edges())
 
 
 ## The samples of the cone of [param shooter] aiming at [param aim_point]; [param pv] is its [method ShotPreview.preview] (taken
-## against [param view]), [param cfg] = `hud.json` `spread_preview` (`yaw_rays`, `vertical_rays`). With [param full_fan] false only
-## the two edge rays are flown (mode `cone` / `band` alone). Returns:
-## - `rays`: grid size (0 without the fan), `clear`: rays that reach the aim point, `clear_share`: their fraction (1.0 without a fan);
+## against [param view]), [param cfg] = `hud.json` `spread_preview` (`yaw_rays`, `vertical_rays`). Returns:
+## - `rays`: grid size, `clear`: rays that reach the aim point, `clear_share`: their fraction;
 ## - `centre_blocked`: the zero-error path is blocked (`pv.path_blocked`);
-## - `status`: `blocked` (centre blocked), `partial` (centre clear, some ray or edge blocked), `clear` ([method status]);
-## - `edge_paths`: the two edge flights (yaw -cone, +cone) as `Array[Vector3]`, `edge_ends`: where they end, `edge_blocked`: bools;
+## - `status`: `blocked` (centre blocked), `partial` (centre clear, some ray blocked), `clear` ([method status]);
 ## - `first_partial_point`: the end of the blocked ray (any ray of the fan) nearest to the muzzle, `Vector3.INF` when none;
 ## - `cone_rad`, `vertical_cone_rad`: the cones used (incl. bloom and hull-down widening).
-static func sample(view: MatchState, shooter: TankState, pv: Dictionary, rules: SimRules, cfg: Dictionary,
-		full_fan: bool = true) -> Dictionary:
+static func sample(view: MatchState, shooter: TankState, pv: Dictionary, rules: SimRules, cfg: Dictionary) -> Dictionary:
 	var cone := Gun.cone_rad(shooter)
 	var vcone := Gun.vertical_cone_rad(shooter, bool(pv["hull_down"]), rules)
 	var n_yaw := maxi(int(cfg["yaw_rays"]), 2)
 	var n_vert := maxi(int(cfg["vertical_rays"]), 1)
 	if n_vert % 2 == 0:
 		n_vert += 1
-	var mid := n_vert >> 1
-	var edge_paths: Array = [[] as Array[Vector3], [] as Array[Vector3]]
-	var edge_ends: Array[Vector3] = [Vector3.INF, Vector3.INF]
-	var edge_blocked: Array[bool] = [false, false]
 	var first := Vector3.INF
 	var first_d := INF
 	var muzzle := shooter.muzzle()
 	var clear := 0
 	var total := 0
-	var columns: Array[int] = [0, n_yaw - 1]   # the edge columns are always flown
-	if full_fan:
-		columns = []
-		for i in n_yaw:
-			columns.append(i)
-	for i in columns:
+	for i in n_yaw:
 		var yaw_f := -1.0 + 2.0 * float(i) / float(n_yaw - 1)
-		var rows: Array[int] = []
-		if full_fan:
-			for j in n_vert:
-				rows.append(j)
-		else:
-			rows.append(mid)
-		for j in rows:
+		for j in n_vert:
 			var vert_f := 0.0 if n_vert == 1 else -1.0 + 2.0 * float(j) / float(n_vert - 1)
-			var r := ray(view, shooter, pv, rules, yaw_f * cone, vert_f * vcone)
+			var r := ShotPreview.ray(view, shooter, pv, rules, yaw_f * cone, vert_f * vcone)
 			total += 1
-			var blocked: bool = r["blocked"]
-			if not blocked:
+			if not bool(r["blocked"]):
 				clear += 1
 			else:
 				var e: Vector3 = r["end"]
@@ -104,17 +58,10 @@ static func sample(view: MatchState, shooter: TankState, pv: Dictionary, rules: 
 				if d < first_d:
 					first_d = d
 					first = e
-			if j == mid and (i == 0 or i == n_yaw - 1):
-				var k := 0 if i == 0 else 1
-				edge_paths[k] = r["path"]
-				edge_ends[k] = r["end"]
-				edge_blocked[k] = blocked
 	var centre_blocked: bool = pv["path_blocked"]
-	var share := float(clear) / float(total) if full_fan else 1.0
-	var any_blocked := clear < total or edge_blocked[0] or edge_blocked[1]
-	return {"rays": total if full_fan else 0, "clear": clear, "clear_share": share, "centre_blocked": centre_blocked,
-		"status": status(centre_blocked, any_blocked), "edge_paths": edge_paths, "edge_ends": edge_ends,
-		"edge_blocked": edge_blocked, "first_partial_point": first, "cone_rad": cone, "vertical_cone_rad": vcone}
+	return {"rays": total, "clear": clear, "clear_share": float(clear) / float(total), "centre_blocked": centre_blocked,
+		"status": status(centre_blocked, clear < total), "first_partial_point": first, "cone_rad": cone,
+		"vertical_cone_rad": vcone}
 
 
 ## `blocked` when the centre path is blocked, else `partial` when part of the cone is, else `clear`.
@@ -122,36 +69,6 @@ static func status(centre_blocked: bool, any_blocked: bool) -> String:
 	if centre_blocked:
 		return "blocked"
 	return "partial" if any_blocked else "clear"
-
-
-## One shell of [param shooter] with the yaw error [param yaw_err] and the elevation error [param elev_err] (rad), as [method
-## Gun.update] launches it at the aim point of [param pv], flown through [param view]. Returns `{path, end, end_kind, blocked}`
-## (`blocked` by the rule of [method ShotPreview.preview]).
-##
-## **Duplicated sim rules** (kept in step by a parity test, `test_ray_matches_shot_preview_*`; they could move into `sim/` later): the
-## launch (`Ballistics.launch` + `Ballistics.fly` with the yaw / elevation error) is [method Gun.update]'s and [method
-## ShotPreview.preview]'s, and the `blocked` rule below is `ShotPreview.preview`'s `blocker` (`obstacle` / `low_cover` / an ally tank
-## more than `path_margin_m` short of the aim distance).
-static func ray(view: MatchState, shooter: TankState, pv: Dictionary, rules: SimRules, yaw_err: float,
-		elev_err: float) -> Dictionary:
-	var gun := shooter.def.gun
-	var muzzle := shooter.muzzle()
-	var aim_dist: float = pv["aim_distance_m"]
-	var l := Ballistics.launch(gun, rules, shooter.def.muzzle_height_m, aim_dist, float(pv["aim_height_m"]), elev_err)
-	var res := Ballistics.fly(gun, rules, muzzle, shooter.def.muzzle_height_m, SimMath.dir(shooter.turret_yaw + yaw_err), l,
-			view, shooter.id)
-	var end: Vector3 = res["landing_point"]
-	var reach := Vector2(end.x - muzzle.x, end.z - muzzle.y).length()
-	var kind: String = res["end_kind"]
-	var blocked := false
-	if reach < aim_dist - rules.path_margin_m:
-		if kind == "obstacle" or kind == "low_cover":
-			blocked = true
-		elif kind == "tank":
-			for t in view.tanks:
-				if t.id == int(res["end_id"]):
-					blocked = t.team == shooter.team
-	return {"path": res["path"], "end": end, "end_kind": kind, "blocked": blocked}
 
 
 ## The band along a path (mode `band`): for the points `from .. to` (inclusive) of [param path] the points `half` metres to
@@ -172,18 +89,83 @@ static func band(path: Array[Vector3], muzzle: Vector2, yaw: float, cone: float,
 	return {"left": left, "right": right}
 
 
-## Index of the first point of [param path] at or beyond [param dist] metres (horizontal) from its first point, -1 when it
-## ends before (as `aim_index` of [method ShotPreview.preview], for the edge paths).
-static func aim_index(path: Array[Vector3], dist: float) -> int:
-	if path.is_empty():
-		return -1
-	var o := Vector2(path[0].x, path[0].z)
-	for i in path.size():
-		if Vector2(path[i].x, path[i].z).distance_to(o) >= dist:
-			return i
-	return -1
-
-
 ## The percentage shown for [param share] (0..1): rounded down, so one blocked ray never reads 100.
 static func percent(share: float) -> int:
 	return clampi(int(floor(share * 100.0 + 1.0e-6)), 0, 100)
+
+
+
+## The line colour for a predicted hit ([method ShotPreview.predict_hit]): [param colors] = `spread_preview.result_colors`,
+## [param partial_r_min] = `armour.partial_r_min`. `pen` -> `pen`; `partial` -> `partial_low` at `r = partial_r_min` blending to
+## `partial_high` at `r = 1` (HE partials use the same blend, clamped); `chip`; `ricochet`; no hit on a visible enemy -> `none`.
+static func result_color(pred: Dictionary, partial_r_min: float, colors: Dictionary) -> Color:
+	if not bool(pred.get("hit", false)):
+		return ViewUtil.color(colors["none"])
+	match str(pred["result"]):
+		"pen":
+			return ViewUtil.color(colors["pen"])
+		"partial":
+			var x := clampf((float(pred["r"]) - partial_r_min) / maxf(1.0 - partial_r_min, 1.0e-6), 0.0, 1.0)
+			return ViewUtil.color(colors["partial_low"]).lerp(ViewUtil.color(colors["partial_high"]), x)
+		"chip":
+			return ViewUtil.color(colors["chip"])
+		"ricochet":
+			return ViewUtil.color(colors["ricochet"])
+	return ViewUtil.color(colors["none"])
+
+
+## The number text for a predicted hit: [param texts] = `spread_preview.texts` (`pen` "PEN %d %% · %d" = round(r x 100) and the
+## damage, `partial` the same without the word, `chip` "CHIP · %d" = the damage, `ricochet` "RICOCHET"). `""` when [param pred] is
+## no hit.
+static func result_text(pred: Dictionary, texts: Dictionary) -> String:
+	if not bool(pred.get("hit", false)):
+		return ""
+	var result := str(pred["result"])
+	if not texts.has(result):
+		return ""
+	var pct := roundi(float(pred["r"]) * 100.0)
+	var dmg := int(pred["damage"])
+	match result:
+		"pen", "partial":
+			return str(texts[result]) % [pct, dmg]
+		"chip":
+			return str(texts[result]) % [dmg]
+	return str(texts[result])
+
+
+## The point of [param path] at horizontal distance [param dist] from [param muzzle] (linear between the path points); the first /
+## last point when [param dist] is before / after the path.
+static func point_at_distance(path: Array[Vector3], muzzle: Vector2, dist: float) -> Vector3:
+	if path.is_empty():
+		return Vector3.INF
+	var prev := path[0]
+	var prev_d := Vector2(prev.x - muzzle.x, prev.z - muzzle.y).length()
+	if dist <= prev_d:
+		return prev
+	for i in range(1, path.size()):
+		var p := path[i]
+		var d := Vector2(p.x - muzzle.x, p.z - muzzle.y).length()
+		if dist <= d:
+			return prev.lerp(p, (dist - prev_d) / maxf(d - prev_d, 1.0e-9))
+		prev = p
+		prev_d = d
+	return path[path.size() - 1]
+
+
+## The dashes of the obstruction mark on the aim line: dashes of [param dash_m] separated by [param gap_m] over the horizontal
+## distances `centre - half .. centre + half` from [param muzzle] (clamped to the path), as `[a, b]` pairs of world points on
+## [param path] (the part past the path's end is left out). [param centre] is the horizontal distance of the blocked ray's end.
+static func dash_segments(path: Array[Vector3], muzzle: Vector2, centre: float, half_m: float, dash_m: float,
+		gap_m: float) -> Array:
+	var out: Array = []
+	if path.size() < 2 or dash_m <= 0.0:
+		return out
+	var last := path[path.size() - 1]
+	var end_d := Vector2(last.x - muzzle.x, last.z - muzzle.y).length()
+	var d := maxf(centre - half_m, 0.0)
+	var stop := minf(centre + half_m, end_d)
+	while d < stop:
+		var d2 := minf(d + dash_m, stop)
+		out.append([point_at_distance(path, muzzle, d), point_at_distance(path, muzzle, d2)])
+		d += dash_m + maxf(gap_m, 0.0)
+	return out

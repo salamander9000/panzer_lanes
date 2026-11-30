@@ -112,7 +112,9 @@ static func predict(gun: GunDef, rules: SimRules, muzzle: Vector2, muzzle_h: flo
 ## the muzzle, the last the end), landing_point: Vector3 (the end), time_of_flight_s, end_kind, end_id, blocked,
 ## peak_height_m, over_obstacle}`. `end_kind`: `ground`, `range`, `bounds`, `obstacle` (a high obstacle or wreck),
 ## `low_cover` (a low obstacle), `tank` (`end_id` = the tank id as a string); `blocked` is true for the last three.
-## `over_obstacle`: the flight crossed an obstacle's footprint above it before it ended.
+## `over_obstacle`: the flight crossed an obstacle's footprint above it before it ended. When the end is a tank: `hit_part`
+## (`hull` / `turret`), `hit_face` (`front` / `side` / `rear` / `roof`), `hit_h` (the impact angle, rad) and `hit_distance_m` (the
+## shell's flight distance to the entry point, as the live shell's `shell_hit.distance`); `""` / 0 otherwise.
 static func fly(gun: GunDef, rules: SimRules, muzzle: Vector2, muzzle_h: float, dir: Vector2, l: Dictionary,
 		state: MatchState = null, owner_id: int = -1) -> Dictionary:
 	var hspeed: float = l["hspeed"]
@@ -126,6 +128,10 @@ static func fly(gun: GunDef, rules: SimRules, muzzle: Vector2, muzzle_h: float, 
 	var peak := muzzle_h
 	var t_end := 0.0
 	var ticks := 0
+	var hit_part := ""
+	var hit_face := ""
+	var hit_h := 0.0
+	var hit_distance := 0.0
 	var no_overs: Array[int] = []
 	while ticks < MAX_PREDICT_TICKS:
 		var seg := Shells.segment_times(hspeed, gun.max_range_m, ticks, dt)
@@ -146,10 +152,18 @@ static func fly(gun: GunDef, rules: SimRules, muzzle: Vector2, muzzle_h: float, 
 		if r["kind"] != "":
 			kind = r["kind"]
 			end_id = str(r["tank"]) if kind == "tank" else r["id"]
+			if kind == "tank":
+				# what the live shell reports ([method Shells._advance]): the same expression, so the distance is bit-equal
+				var travelled0 := hspeed * t0
+				hit_part = r["part"]
+				hit_face = r["face"]
+				hit_h = r["h"]
+				hit_distance = travelled0 + float(r["t"]) * hspeed * float(seg["dt"])
 			break
 		if seg["range_end"]:
 			break
 		ticks += 1
 	return {"path": path, "landing_point": path[path.size() - 1], "time_of_flight_s": t_end, "end_kind": kind,
 		"end_id": end_id, "blocked": kind in ["obstacle", "low_cover", "tank"], "peak_height_m": peak,
-		"over_obstacle": over_obstacle}
+		"over_obstacle": over_obstacle, "hit_part": hit_part, "hit_face": hit_face, "hit_h": hit_h,
+		"hit_distance_m": hit_distance}

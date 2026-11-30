@@ -94,6 +94,7 @@ Plan (David, 2026-11-28; all Claude agents except audio on GPT):
     All eight ready to show David; T48 barrel/marker integration checks and minor polish remain B095-B096.
     935/935 tests, data / doc links, eight contracts and three sanity duels passed. -> **David looks** (A13),
     `/data/panzer_lanes/review/2026-11-30_wave_units/01_lineup_with_tanks.png` first, then 05 for R1/R2 native comparison.
+22. `spread-pen` (A11 answer, **done** 2026-11-30, Feature check: smoke + short Claude playtest, screenshots skipped at David's request): spread preview reduced to "Line + %" (default) and "Band"; line / band colour and reticle number = predicted armour result with base pen on the visible enemy hit (`ShotPreview.predict_hit`), obstruction as magenta "!" + dashes and `clear N %`, red X when blocked; `ShotPreview.ray` in sim/ closes B085. Waits on David (A14).
 
 Shared contracts written first: data schemas ([data/README](../data/README.md#schemas-phase-1)), sim API
 ([architecture](specs/architecture.md#sim-api)).
@@ -110,7 +111,7 @@ B069, passive push B014). Balance batches only after David's play feedback.
 
 ## Waiting on David
 
-- Screen feedback: pick a spread variant (A-D) in the pause menu, try Alt cards, hit numbers, fog: `/data/panzer_lanes/review/2026-11-30_feedback_view/05a_cone.png` first ([APPROVALS](APPROVALS.md) A11).
+- Spread preview with pen colour: try it in game, Esc -> "Spread preview: Line + %" / "Band" ([APPROVALS](APPROVALS.md) A14; A11 answered).
 - Maps front_01 + lanes_01 to drive around: `/data/panzer_lanes/review/2026-11-30_maps/00_front_01_layout.png` first ([APPROVALS](APPROVALS.md) A12).
 - First structures (bunkers, sandbags, tank traps): `/data/panzer_lanes/review/2026-11-30_structures/01_lineup_with_tanks.png` first ([APPROVALS](APPROVALS.md) A9).
 - Upgrade variants (Pz IV guns / kits, M4 T23 / 105 / M4A2 / side plates): `/data/panzer_lanes/review/2026-11-30_model_variants/01_pz4g_variants.png` first ([APPROVALS](APPROVALS.md) A7).

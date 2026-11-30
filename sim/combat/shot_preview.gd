@@ -56,14 +56,7 @@ static func preview(view: MatchState, shooter: TankState, aim_point: Vector2, ru
 	var reach := Vector2(end.x - muzzle.x, end.z - muzzle.y).length()
 	var kind: String = res["end_kind"]
 	var short := reach < aim_dist - rules.path_margin_m
-	var blocker := ""
-	if short:
-		if kind == "obstacle" or kind == "low_cover":
-			blocker = kind
-		elif kind == "tank":
-			var hit := _tank(view, int(res["end_id"]))
-			if hit != null and hit.team == shooter.team:
-				blocker = "ally"
+	var blocker := _blocker(view, shooter, res, aim_dist, rules)
 	var aim_index := -1
 	var path: Array[Vector3] = res["path"]
 	for i in path.size():
@@ -84,6 +77,69 @@ static func preview(view: MatchState, shooter: TankState, aim_point: Vector2, ru
 	res["path_blocked"] = blocker != ""
 	res["lands_short"] = short and (kind == "ground" or kind == "range" or kind == "bounds")
 	return res
+
+
+## One shell of [param shooter] with the yaw error [param yaw_err] and the elevation error [param elev_err] (rad), as [method
+## Gun.update] launches it at the aim point of [param pv] (a [method preview] of the same [param view]) and flown through
+## [param view]: the same launch as [method preview] plus the errors, along the turret yaw + [param yaw_err]. Returns
+## `{path, end, end_kind, blocked}`; `blocked` is the rule of [method preview] (`path_blocked`: a wall, house, wreck or ally stops it
+## more than `path_margin_m` short of the aim distance). The spread preview flies its dispersion samples with it.
+static func ray(view: MatchState, shooter: TankState, pv: Dictionary, rules: SimRules, yaw_err: float,
+		elev_err: float) -> Dictionary:
+	var gun := shooter.def.gun
+	var aim_dist: float = pv["aim_distance_m"]
+	var l := Ballistics.launch(gun, rules, shooter.def.muzzle_height_m, aim_dist, float(pv["aim_height_m"]), elev_err)
+	var res := Ballistics.fly(gun, rules, shooter.muzzle(), shooter.def.muzzle_height_m,
+			SimMath.dir(shooter.turret_yaw + yaw_err), l, view, shooter.id)
+	return {"path": res["path"], "end": res["landing_point"], "end_kind": res["end_kind"],
+		"blocked": _blocker(view, shooter, res, aim_dist, rules) != ""}
+
+
+## What a shot of [param shooter] would do to the tank its path ends on, with the **base** penetration and damage (no
+## `pen_spread_frac` / `damage_spread_frac`: those are luck), by the steps of [method Shells._apply_hit]: the part, face and impact
+## angle of the end of [param pv]'s flight ([method Ballistics.fly] `hit_*`), the pen at the flight distance for the ammo the shot
+## would fire (a prepared shot's, else the gun's `default_ammo`, as [method Gun.update]), the target's plate for that face, and
+## [method Armour.resolve]. [param pv] is [method preview] of [param view] (normally a [method view_state]: an enemy the team
+## does not see is absent and cannot be hit, ADR 0016). Not applied: Brace and the other ability damage changes
+## ([method Abilities.modify_damage]), so `damage` is the plain curve value.
+## Returns `{hit: false}` when the path ends on no tank of the other team (ground, obstacle, ally, nothing), else `{hit: true,
+## target (tank id), part, face, h, distance, ammo, pen, plate_mm, effective_mm, theta, r, result, damage, face_mult}` ([method
+## Armour.resolve]'s `result` / `effective_mm` / `theta` / `r` / `damage` / `face_mult`).
+static func predict_hit(view: MatchState, shooter: TankState, pv: Dictionary, rules: SimRules) -> Dictionary:
+	if pv.get("end_kind", "") != "tank":
+		return {"hit": false}
+	var target := _tank(view, int(pv["end_id"]))
+	if target == null or target.team == shooter.team:
+		return {"hit": false}
+	var gun := shooter.def.gun
+	var mods := shooter.mods
+	var ammo := mods.prep_ammo if mods.prep_ammo != "" else gun.default_ammo
+	var face: String = pv["hit_face"]
+	var distance: float = pv["hit_distance_m"]
+	var pen := gun.pen_at(distance, ammo)
+	var plate := target.def.plate(face)
+	var res := Armour.resolve(pen, plate.x, plate.y, float(pv["hit_h"]), gun.base_damage(ammo), rules.armour, face, ammo)
+	return {"hit": true, "target": target.id, "part": pv["hit_part"], "face": face, "h": pv["hit_h"], "distance": distance,
+		"ammo": ammo, "pen": pen, "plate_mm": plate.x, "effective_mm": res["effective_mm"], "theta": res["theta"],
+		"r": res["r"], "result": res["result"], "damage": res["damage"], "face_mult": res["face_mult"]}
+
+
+## The rule of [member preview]'s `blocker` for a flown [param res] ([method Ballistics.fly]): `obstacle` / `low_cover` /
+## `ally` when the flight ended that way more than `path_margin_m` short of [param aim_dist], else `""`.
+static func _blocker(view: MatchState, shooter: TankState, res: Dictionary, aim_dist: float, rules: SimRules) -> String:
+	var end: Vector3 = res["landing_point"]
+	var muzzle := shooter.muzzle()
+	var reach := Vector2(end.x - muzzle.x, end.z - muzzle.y).length()
+	if reach >= aim_dist - rules.path_margin_m:
+		return ""
+	var kind: String = res["end_kind"]
+	if kind == "obstacle" or kind == "low_cover":
+		return kind
+	if kind == "tank":
+		var hit := _tank(view, int(res["end_id"]))
+		if hit != null and hit.team == shooter.team:
+			return "ally"
+	return ""
 
 
 static func _tank(view: MatchState, tank_id: int) -> TankState:

@@ -26,18 +26,20 @@ var bot: BotController = null
 var os_cursor_dot: bool = false
 ## True keeps the ALT stats cards on without the key (`--show-stats`, for screenshots).
 var stats_forced: bool = false
-## How the gun's dispersion is shown along the aim line: a "+" list of the [SpreadPreview] modes (`hud.json`
-## `spread_preview.mode` at start; the pause menu and `--spread-preview` set it; kept across matches).
-var spread_mode: String = "ellipse"
+## How the shot is shown along the aim line: a [SpreadPreview] mode, `line` or `band` (`hud.json` `spread_preview.mode` at start; the
+## pause menu and `--spread-preview` set it; kept across matches in the session).
+var spread_mode: String = "line"
 ## Screen position the HUD uses instead of the mouse for the cursor / reload ring (`Vector2.INF` = the real mouse): the duel
 ## sets it for screenshots (`--aim-at`).
 var cursor_override: Vector2 = Vector2.INF
 
 var _cull: PreviewCull = null     # the obstacles near the shot preview's rays (a big map has hundreds)
-var _spread: Dictionary = {}       # the last SpreadPreview.sample of the frame ({} without a sampled mode)
-var _spread_full: bool = false     # ... and whether it had the fan
+var _spread: Dictionary = {}       # the last SpreadPreview.sample of the frame ({} while there is no aim line)
 var _spread_at_ms: int = 0         # ... and when (wall clock; view only)
-var _spread_key: Array = []        # what _spread was sampled for: tick, aim point, turret, bloom, mode
+var _spread_key: Array = []        # what _spread was sampled for: tick, aim point, turret, bloom
+var _aim_text: String = ""         # the number of the predicted result at the reticle (mode line), "" = none
+var _aim_text_color: Color = Color.WHITE
+var _clear_text: String = ""       # the second line "clear 80 %" while part of the cone is obstructed
 var _cfg: Dictionary
 var _tank_cfg: Dictionary
 var _cursor_screen: Vector2 = Vector2.ZERO
@@ -130,8 +132,9 @@ func unbind() -> void:
 func _reset_spread_cache() -> void:
 	_spread = {}
 	_spread_key = []
-	_spread_full = false
 	_spread_at_ms = 0
+	_aim_text = ""
+	_clear_text = ""
 
 
 func show_toast(text: String) -> void:
@@ -334,149 +337,133 @@ func _screen_run(pts: Array[Vector3], from: int, to: int, shift: Vector3) -> Pac
 	return out
 
 
-## The predicted path from the muzzle (`hud.json` `aim_line`): normal colour up to the aim point, fainter beyond it, red when
-## a wall, house, wreck or ally stops it short of the aim point, ending in a landing ring (where the shell comes down or
-## hits) or a red X (blocked). The spread circle of the gun's present dispersion goes at the aim point. With the [member
-## spread_mode] flags ([SpreadPreview]): the band under the line, the two cone edge paths, the line coloured by risk (green /
-## yellow / red) with a mark where the nearest blocked ray ends. View only: the path, the block rule and the dispersion
-## cones are all the sim's ([ShotPreview], [Gun], [Ballistics]).
+## The predicted path from the muzzle (`hud.json` `aim_line`, `spread_preview`): coloured by the predicted armour result on the
+## tank it ends on ([method SpreadPreview.result_color] of [method ShotPreview.predict_hit]; white when it hits no visible
+## enemy), normal up to the aim point and fainter beyond it, ending in a landing ring (where the shell comes down or hits) or,
+## when a wall, house, wreck or ally stops it short of the aim point, a red X. A partly obstructed cone (some of the sampled
+## rays are blocked) adds a warning mark where the nearest blocked ray ends and a dashed segment of the obstruction colour on
+## the line. Mode `band` adds the band under the line and puts the number at its far end; mode `line` leaves the number to the
+## reticle. The spread circle of the gun's present dispersion goes at the aim point. View only: the path, the block rule, the
+## armour result and the dispersion cones are all the sim's ([ShotPreview], [Armour], [Gun], [Ballistics]).
 func _draw_aim_line(own: TankState) -> void:
-	var pv := aim_preview()
-	if pv.is_empty():
-		_spread = {}
-		return
+	var view := _preview_view(own, 0.0)
+	var pv := ShotPreview.preview(view, own, _ctrl.aim_point, _match.rules)
 	var c: Dictionary = _cfg["aim_line"]
 	var sc: Dictionary = _cfg["spread_preview"]
-	var sf := SpreadPreview.flags(spread_mode)
-	_spread = _spread_sample(own, pv, sf)
+	_spread = _spread_sample(own, pv)
+	var pred := ShotPreview.predict_hit(view, own, pv, _match.rules)
+	var col := SpreadPreview.result_color(pred, _match.rules.armour.partial_r_min, sc["result_colors"])
+	var texts: Dictionary = sc["texts"]
+	_aim_text = SpreadPreview.result_text(pred, texts)
+	_aim_text_color = col
+	var partial: bool = String(_spread["status"]) == "partial"
+	_clear_text = str(texts["clear"]) % SpreadPreview.percent(float(_spread["clear_share"])) if partial else ""
 	var path: Array[Vector3] = pv["path"]
 	var blocked: bool = pv["path_blocked"]
 	# the sim plane position is the last tick's: follow the tank's interpolated position so the line does not step at 30 Hz
 	var g := _views[_own_id].hull_root.global_position
 	var shift := Vector3(g.x - own.pos.x, 0.0, g.z - own.pos.y)
-	var col := ViewUtil.color(c["blocked_color"] if blocked else c["color"])
-	if bool(sf["risk"]) and not _spread.is_empty():
-		col = _status_color(String(_spread["status"]))
 	var faint := col
 	faint.a *= float(c["beyond_alpha"])
 	var width := float(c["width_px"])
 	var split: int = int(pv["aim_index"])
 	if split < 0:
 		split = path.size() - 1
-	if bool(sf["band"]):
-		_draw_spread_band(own, path, split, shift, col if bool(sf["risk"]) else ViewUtil.color(sc["band_color"]),
-				bool(sf["risk"]), float(sc["band_color"][3]))
-	if bool(sf["cone"]) and not _spread.is_empty():
-		_draw_cone_edges(pv, shift, bool(sf["risk"]))
+	if spread_mode == "band":
+		var fill := col
+		fill.a = float(sc["band_alpha"])
+		_draw_spread_band(own, path, split, shift, fill)
 	var near := _screen_run(path, 0, split, shift)
 	if near.size() >= 2:
 		draw_polyline(near, col, width, true)
-	var far := _screen_run(path, split, path.size() - 1, shift)
-	if far.size() >= 2:
-		draw_polyline(far, faint, width, true)
+	if not blocked:
+		var far := _screen_run(path, split, path.size() - 1, shift)
+		if far.size() >= 2:
+			draw_polyline(far, faint, width, true)
 	var end := _cam.screen_of(path[path.size() - 1] + shift)
 	if end != Vector2.INF:
 		if blocked:
+			var bc := ViewUtil.color(c["blocked_color"])
 			var m := float(c["blocked_mark_px"])
 			var lw := float(c["blocked_line_px"])
-			draw_line(end + Vector2(-m, -m), end + Vector2(m, m), col, lw)
-			draw_line(end + Vector2(-m, m), end + Vector2(m, -m), col, lw)
+			draw_line(end + Vector2(-m, -m), end + Vector2(m, m), bc, lw)
+			draw_line(end + Vector2(-m, m), end + Vector2(m, -m), bc, lw)
 		else:
 			draw_arc(end, float(c["landing_radius_px"]), 0.0, TAU, 24, col, float(c["landing_line_px"]), true)
 			draw_circle(end, float(c["landing_line_px"]), col)
-	if bool(sf["risk"]) and not _spread.is_empty() and String(_spread["status"]) == "partial":
-		var at: Vector3 = _spread["first_partial_point"]
-		if at != Vector3.INF:
-			var s := _cam.screen_of(at + shift)
-			if s != Vector2.INF:
-				# a ring with a dark rim and a centre dot at the point where the nearest blocked ray ends (the shell's 3D end
-				# point: on the obstacle face at the height it hits), so it reads as "here"
-				var pm := float(sc["partial_mark_px"])
-				var pw := float(sc["partial_line_px"])
-				var rim := ViewUtil.color(_cfg["text_outline_color"])
-				draw_arc(s, pm, 0.0, TAU, 24, rim, pw + 2.0, true)
-				draw_arc(s, pm, 0.0, TAU, 24, col, pw, true)
-				draw_circle(s, pw + 0.5, rim)
-				draw_circle(s, pw - 0.5, col)
+	if partial:
+		_draw_obstruction(own, path, shift)
+	if spread_mode == "band":
+		var at := _cam.screen_of(path[split] + shift)
+		if at != Vector2.INF:
+			var w := float(sc["text_w_px"])
+			if _aim_text != "":
+				_text(at + Vector2(-w * 0.5, float(sc["band_text_dy_px"])), _aim_text, int(sc["band_text_size"]), col,
+					HORIZONTAL_ALIGNMENT_CENTER, w)
+			if _clear_text != "":
+				_text(at + Vector2(-w * 0.5, float(sc["band_text_dy_px"]) - float(sc["band_text_size"]) - 2.0),
+					_clear_text, int(sc["clear_text_size"]), ViewUtil.color(sc["obstruction_color"]),
+					HORIZONTAL_ALIGNMENT_CENTER, w)
 	_draw_spread(own, pv)
 
 
-## The [SpreadPreview] sample for this frame, `{}` when the mode needs none. Cached while the tick, the aim point, the tank, its
-## turret and bloom and the sampled kind stay the same (the fan is up to `yaw_rays x vertical_rays` flights).
-func _spread_sample(own: TankState, pv: Dictionary, sf: Dictionary) -> Dictionary:
-	if not (bool(sf["cone"]) or SpreadPreview.needs_fan(sf)):
-		return {}
-	var full := SpreadPreview.needs_fan(sf)
-	var key: Array = [_match.state.tick, _ctrl.aim_point, own.pos, own.turret_yaw, own.bloom_rad, full]
-	if not _spread.is_empty() and _spread_full == full:
+## The mark of a partly obstructed cone: a dashed segment of the obstruction colour on the line around where the nearest blocked
+## ray ends, and a warning triangle with "!" at that ray's end point (the shell's 3D end point, on the obstacle face at the height it
+## hits).
+func _draw_obstruction(own: TankState, path: Array[Vector3], shift: Vector3) -> void:
+	var at: Vector3 = _spread["first_partial_point"]
+	if at == Vector3.INF:
+		return
+	var sc: Dictionary = _cfg["spread_preview"]
+	var col := ViewUtil.color(sc["obstruction_color"])
+	var muzzle := own.muzzle()
+	var d := Vector2(at.x - muzzle.x, at.z - muzzle.y).length()
+	for seg: Array in SpreadPreview.dash_segments(path, muzzle, d, float(sc["dash_half_m"]), float(sc["dash_m"]),
+			float(sc["dash_gap_m"])):
+		var a := _cam.screen_of((seg[0] as Vector3) + shift)
+		var b := _cam.screen_of((seg[1] as Vector3) + shift)
+		if a != Vector2.INF and b != Vector2.INF:
+			draw_line(a, b, col, float(sc["dash_line_px"]))
+	var s := _cam.screen_of(at + shift)
+	if s == Vector2.INF:
+		return
+	var m := float(sc["warn_mark_px"])
+	var lw := float(sc["warn_line_px"])
+	var tri := PackedVector2Array([s + Vector2(0, -m), s + Vector2(m * 0.87, m * 0.5), s + Vector2(-m * 0.87, m * 0.5)])
+	var rim := ViewUtil.color(_cfg["text_outline_color"])
+	draw_colored_polygon(tri, Color(rim.r, rim.g, rim.b, 0.55))
+	tri.append(tri[0])
+	draw_polyline(tri, col, lw, true)
+	_text(s + Vector2(-8, m * 0.5 - 1.0), "!", int(m), col, HORIZONTAL_ALIGNMENT_CENTER, 16)
+
+
+## The [SpreadPreview] sample for this frame. Cached while the tick, the aim point, the tank, its turret and bloom stay the same
+## (the fan is up to `yaw_rays x vertical_rays` flights).
+func _spread_sample(own: TankState, pv: Dictionary) -> Dictionary:
+	var key: Array = [_match.state.tick, _ctrl.aim_point, own.pos, own.turret_yaw, own.bloom_rad]
+	if not _spread.is_empty():
 		var age := Time.get_ticks_msec() - _spread_at_ms   # a moving aim point: resample at most every resample_ms
 		if key == _spread_key or age < int((_cfg["spread_preview"] as Dictionary)["resample_ms"]):
 			return _spread
 	_spread_key = key
-	_spread_full = full
 	_spread_at_ms = Time.get_ticks_msec()
-	return SpreadPreview.sample(_preview_view(own, Gun.cone_rad(own)), own, pv, _match.rules, _cfg["spread_preview"], full)
+	return SpreadPreview.sample(_preview_view(own, Gun.cone_rad(own)), own, pv, _match.rules, _cfg["spread_preview"])
 
 
-## Colour of the aim line for a [SpreadPreview] status: `clear` / `partial` / `blocked`.
-func _status_color(status: String) -> Color:
-	var sc: Dictionary = _cfg["spread_preview"]
-	match status:
-		"clear":
-			return ViewUtil.color(sc["clear_color"])
-		"partial":
-			return ViewUtil.color(sc["partial_color"])
-	return ViewUtil.color((_cfg["aim_line"] as Dictionary)["blocked_color"])
-
-
-## Mode `band`: quads along the path up to [param split], as wide as the yaw cone at each point ([method SpreadPreview.band]).
-func _draw_spread_band(own: TankState, path: Array[Vector3], split: int, shift: Vector3, color: Color, tinted: bool,
-		alpha: float) -> void:
+## Mode `band`: quads along the path up to [param split], as wide as the yaw cone at each point ([method SpreadPreview.band]),
+## filled with [param fill] (the predicted result's colour at the band's opacity).
+func _draw_spread_band(own: TankState, path: Array[Vector3], split: int, shift: Vector3, fill: Color) -> void:
 	var sc: Dictionary = _cfg["spread_preview"]
 	var b := SpreadPreview.band(path, Vector2(path[0].x, path[0].z), own.turret_yaw, Gun.cone_rad(own),
 			float(sc["band_min_half_m"]), 0, split)
 	var left: Array[Vector3] = b["left"]
 	var right: Array[Vector3] = b["right"]
-	var fill := color
-	if tinted:
-		fill.a = alpha   # the status colour, at the band's own opacity
 	for i in range(left.size() - 1):
 		var q := PackedVector2Array([_cam.screen_of(left[i] + shift), _cam.screen_of(left[i + 1] + shift),
 			_cam.screen_of(right[i + 1] + shift), _cam.screen_of(right[i] + shift)])
 		if q.has(Vector2.INF):
 			continue
 		draw_colored_polygon(q, fill)
-
-
-## Mode `cone`: the two yaw-cone edge paths, fainter past the aim distance, ending in a dot where each would stop; an edge
-## that is blocked is drawn in the partial colour when [param tinted] (mode `risk`).
-func _draw_cone_edges(pv: Dictionary, shift: Vector3, tinted: bool) -> void:
-	var sc: Dictionary = _cfg["spread_preview"]
-	var paths: Array = _spread["edge_paths"]
-	var blocked: Array = _spread["edge_blocked"]
-	for k in 2:
-		var ep: Array[Vector3] = paths[k]
-		if ep.size() < 2:
-			continue
-		var col := ViewUtil.color(sc["cone_color"])
-		if tinted and bool(blocked[k]):
-			col = ViewUtil.color(sc["partial_color"])
-			col.a = maxf(col.a * 0.7, ViewUtil.color(sc["cone_color"]).a)
-		var faint := col
-		faint.a *= float((_cfg["aim_line"] as Dictionary)["beyond_alpha"])
-		var split := SpreadPreview.aim_index(ep, float(pv["aim_distance_m"]))
-		if split < 0:
-			split = ep.size() - 1
-		var w := float(sc["cone_width_px"])
-		var near := _screen_run(ep, 0, split, shift)
-		if near.size() >= 2:
-			draw_polyline(near, col, w, true)
-		var far := _screen_run(ep, split, ep.size() - 1, shift)
-		if far.size() >= 2:
-			draw_polyline(far, faint, w, true)
-		var end := _cam.screen_of(ep[ep.size() - 1] + shift)
-		if end != Vector2.INF:
-			draw_circle(end, float(sc["cone_end_px"]), col)
 
 
 ## The current dispersion at the aim point: an ellipse on the ground, half-width `distance x tan(yaw cone)` across the line
@@ -548,12 +535,15 @@ func _draw_reticle(own: TankState) -> void:
 			int(r["range_text_size"]), col)
 		if not os_cursor_dot and reticle_at.distance_to(mouse) > 3.0:
 			draw_circle(mouse, float(r["cursor_dot_px"]), col)
-	if bool(SpreadPreview.flags(spread_mode)["chance"]) and not _spread.is_empty():
+	if spread_mode == "line":
 		var sc: Dictionary = _cfg["spread_preview"]
-		var w := float(sc["chance_w_px"])   # centred above the reticle (the ellipse spreads sideways)
-		_text(reticle_at + Vector2(-w * 0.5, float(sc["chance_dy_px"])),
-			"%d%%" % SpreadPreview.percent(float(_spread["clear_share"])), int(sc["chance_text_size"]),
-			_status_color(String(_spread["status"])), HORIZONTAL_ALIGNMENT_CENTER, w)
+		var w := float(sc["text_w_px"])   # centred above the reticle (the ellipse spreads sideways)
+		if _aim_text != "":
+			_text(reticle_at + Vector2(-w * 0.5, float(sc["text_dy_px"])), _aim_text, int(sc["text_size"]), _aim_text_color,
+				HORIZONTAL_ALIGNMENT_CENTER, w)
+		if _clear_text != "":
+			_text(reticle_at + Vector2(-w * 0.5, float(sc["clear_dy_px"])), _clear_text, int(sc["clear_text_size"]),
+				ViewUtil.color(sc["obstruction_color"]), HORIZONTAL_ALIGNMENT_CENTER, w)
 	# reload ring around the cursor
 	var rr: Dictionary = _cfg["reload_ring"]
 	var frac := 1.0 - clampf(own.reload_left_s / gun.reload_s, 0.0, 1.0)

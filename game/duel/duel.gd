@@ -25,8 +25,7 @@ extends Node3D
 ## pz4g), so `gun=kwk37_l24` alone gives the stock configuration with it; a kit / engine-only arg is merged over the entry
 ## ([method SandboxSettings.set_loadout_arg]); the match composes the tank from it ([TankDef.compose]),
 ## so reticle, aim line, outline and range all use the equipped gun (muzzle = the composed barrel length).
-## `--spread-preview=<mode>` sets the aim line's spread display (a "+" list of ellipse / cone / risk / chance / band, or all;
-## [SpreadPreview]); `--aim-at=x,z` fixes the aim point (and the HUD cursor) on a map point in follow camera, `--bloom-deg=N` gives the
+## `--spread-preview=line|band` sets the aim line's display ("Line + %" or "Band", [SpreadPreview]); `--aim-at=x,z` fixes the aim point (and the HUD cursor) on a map point in follow camera, `--bloom-deg=N` gives the
 ## player's gun that much dispersion bloom after the start (screenshots; it decays as usual).
 ## `--player-at=x,z[,heading_deg]` / `--target-at=...` put a tank somewhere else after the start (playtests and screenshots,
 ## e.g. a target behind a low wall; the turret follows the heading; not a rule, a placement like `--ff`). `--demo` drives toward the target (until `demo_gap_m`),

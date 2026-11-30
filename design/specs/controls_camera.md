@@ -404,19 +404,29 @@ Shots: `review/2026-11-30_feedback_view/` (numbered). Tests: `tests/unit/test_fe
   cards stack upward (`StatCards.separate`); the cards draw behind the hit markers and the aim line.
 - **Reticle and reload ring** smaller (`reticle` ring 10 px, line 1.5, cross 5, range text 13 px; `reload_ring` radius 16, width
   2; cursor dot 2 px), at the 1080p base: readable at 1920x1080 and 3440x1440 (`04a`, `04b`).
-- **Spread preview** (`SpreadPreview`, `hud.json spread_preview`; pause menu "Spread preview: ...", CLI
-  `--spread-preview=<mode>`; kept across restarts in `Hud.spread_mode`). The ground ellipse is drawn in every mode; modes join with
-  `+` (`all` = every one); default `risk+chance`:
-  - `cone` (A): two faint paths at the aim yaw +- `Gun.cone_rad`, each ending where it would stop;
-  - `risk` (B): the line green when the whole cone reaches the aim point, yellow when part of it is stopped (a ring at the
-    nearest blocked ray's end point), red + X when the centre is blocked;
-  - `chance` (C): the **clear share** above the reticle, the share of sampled cone rays that reach the aim point (rounded down;
-    a sample share, not a hit probability);
-  - `band` (D): a translucent band, half-width = horizontal distance x tan(yaw cone), at least `band_min_half_m`.
+- **Spread preview** (`SpreadPreview`, `hud.json spread_preview`; pause menu "Spread preview: Line + %" / "Spread preview: Band", CLI
+  `--spread-preview=line|band`; kept across restarts in `Hud.spread_mode`, in-session only; David 2026-11-30: the earlier A-D variants
+  were dropped). The ground ellipse is drawn in both. **The colour is the predicted armour result on the target**
+  (`ShotPreview.predict_hit`: the tank the aim line ends on, part / face / angle from `Ballistics.fly`'s `hit_*`, the pen of the ammo
+  the shot would fire at the flight distance, `Armour.resolve`; base pen and damage, so no `pen_spread_frac` / `damage_spread_frac`
+  luck and no Brace; an unseen enemy is absent from the view, ADR 0016):
+  - legend (`result_colors`): `pen` (r >= 1) green; `partial` yellow at r = 1 blending to orange at r = `partial_r_min` (HE partials
+    the same, clamped); `chip` grey; `ricochet` blue-white; no hit on a visible enemy (ground, wall, ally, nothing) neutral white;
+  - **Line + %** (default): the aim line in that colour and a number above the reticle: `PEN 118 % · 96` (round(r x 100), expected
+    damage), `74 % · 31` (partial), `CHIP · 6`, `RICOCHET`; HE non-pen as partial / chip; nothing without a visible enemy hit.
+    Texts in `texts`;
+  - **Band**: a translucent band along the path (half-width = horizontal distance x tan(yaw cone), at least `band_min_half_m`) in
+    the result colour at `band_alpha`, the line in the same colour, the same number smaller at the band's far end (the aim point);
+  - **obstruction is not the line colour**: a blocked centre path ends in the red X (`aim_line.blocked_color`) at the blocker, the
+    line neutral and solid only up to it; a partly blocked cone (centre clear, some sampled ray stopped) adds a magenta warning
+    triangle with "!" where the nearest blocked ray ends plus a dashed segment of `obstruction_color` on the line around that
+    distance, and a second smaller line `clear 80 %` (the share of the sampled cone rays that reach the aim point, rounded down; a
+    sample share, not a hit probability).
   `SpreadPreview.sample` flies a deterministic `yaw_rays` x `vertical_rays` grid (11 x 3) with the gun's current cones (bloom,
-  hull-down) through `ShotPreview.view_state` (unseen tanks absent), launched as `Gun.update` launches and judged by the
-  `ShotPreview.preview` block rule. Those two rules are copied in `game/ui/spread_preview.gd` (no sim hook for an aim error);
-  parity tests keep them equal (B085). Cached per tick + aim point, resampled at most every `resample_ms`; ~5 ms per full sample.
+  hull-down) through `ShotPreview.view_state` (unseen tanks absent) using `ShotPreview.ray`, which launches as `Gun.update` does (with
+  the yaw / elevation error) and judges by the `ShotPreview.preview` block rule, one private rule in `sim/` (**B085 closed**: game/
+  no longer copies sim rules; parity tests in `test_spread_preview.gd` / `test_shot_predict.gd`, which also checks `predict_hit`
+  against a real shell's `shell_hit`). Cached per tick + aim point, resampled at most every `resample_ms`; ~3-5 ms per full sample.
   Screenshot hooks: `--aim-at=x,z`, `--bloom-deg=N`.
 - **Fog of war** ([ADR 0016](../decisions/0016-fair-view-vision-range.md) amendment; `data/view/fog.json`, CLI `--fog=on|off`, default
   on). `VisionShape` (`sim/world/vision_shape.gd`, pure, deterministic) builds per living allied tank its sight circle

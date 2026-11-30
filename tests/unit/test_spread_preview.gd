@@ -36,22 +36,20 @@ func _view(m: Match, seen: Array[int] = []) -> MatchState:
 	return ShotPreview.view_state(m.state, 0, seen)
 
 
-func _sample(m: Match, aim: Vector2 = Vector2(0, -10), seen: Array[int] = [], cfg: Dictionary = CFG,
-		full: bool = true) -> Dictionary:
+func _sample(m: Match, aim: Vector2 = Vector2(0, -10), seen: Array[int] = [], cfg: Dictionary = CFG) -> Dictionary:
 	var view := _view(m, seen)
 	var pv := ShotPreview.preview(view, m.state.tanks[0], aim, m.rules)
-	return SpreadPreview.sample(view, m.state.tanks[0], pv, m.rules, cfg, full)
+	return SpreadPreview.sample(view, m.state.tanks[0], pv, m.rules, cfg)
 
 
-# --- parity with the sim's aim line ----------------------------------------------------------------------------------------
+# --- ShotPreview.ray (B085) ----------------------------------------------------------------------------------------------
 
-## `ray()` repeats the launch and the blocked rule of ShotPreview.preview; with no yaw / elevation error it must end at the same point
-## and give the same blocked flag.
+## `ShotPreview.ray` with no yaw / elevation error must end at the same point as `preview` and give the same blocked flag.
 func _assert_ray_parity(m: Match, aim: Vector2, want_blocked: bool, what: String) -> void:
 	var view := _view(m)
 	var shooter := m.state.tanks[0]
 	var pv := ShotPreview.preview(view, shooter, aim, m.rules)
-	var r := SpreadPreview.ray(view, shooter, pv, m.rules, 0.0, 0.0)
+	var r := ShotPreview.ray(view, shooter, pv, m.rules, 0.0, 0.0)
 	var end: Vector3 = r["end"]
 	var want: Vector3 = pv["landing_point"]
 	assert_almost_eq(end.x, want.x, 1e-4, "%s: end x" % what)
@@ -96,10 +94,6 @@ func test_open_field_is_clear() -> void:
 	assert_eq(s["clear"], s["rays"])
 	assert_eq(s["first_partial_point"], Vector3.INF, "nothing blocked, no mark")
 	assert_false(s["centre_blocked"])
-	var e0: Vector3 = s["edge_ends"][0]
-	var e1: Vector3 = s["edge_ends"][1]
-	assert_ne(e0, e1, "the two edges are different paths")
-	assert_almost_eq((e0.x + e1.x) * 0.5, 0.0, 0.01, "mirrored about the line of fire")
 	assert_almost_eq(float(s["cone_rad"]), deg_to_rad(2.0), 1e-6, "the gun's cone")
 
 
@@ -111,8 +105,6 @@ func test_aim_past_a_house_corner_is_partial() -> void:
 	assert_eq(s["status"], "partial")
 	assert_gt(float(s["clear_share"]), 0.0)
 	assert_lt(float(s["clear_share"]), 1.0)
-	assert_true((s["edge_blocked"] as Array).has(true), "one edge ray hits the wall")
-	assert_false((s["edge_blocked"] as Array).all(func(b: bool) -> bool: return b), "the other passes")
 	var p: Vector3 = s["first_partial_point"]
 	assert_ne(p, Vector3.INF)
 	assert_between(p.z, 18.0, 22.0, "the mark is where the ray meets the wall (z = 21 face)")
@@ -139,18 +131,17 @@ func test_zero_cone_gives_all_or_nothing() -> void:
 	var s := _sample(m)
 	assert_eq(s["status"], "clear", "no spread: the line passes the corner and so does every ray")
 	assert_eq(s["clear_share"], 1.0)
-	assert_eq((s["edge_ends"] as Array)[0], (s["edge_ends"] as Array)[1], "both edges are the line itself")
 
 
 func test_an_unseen_enemy_neither_stops_nor_ends_a_ray() -> void:
 	var m := _match([])
 	SimTestUtil.place(m, 1, Vector2(0, 20), 180.0)   # in the line of fire
 	var pv_seen := ShotPreview.preview(_view(m, [1]), m.state.tanks[0], Vector2(0, -10), m.rules)
-	var seen := SpreadPreview.ray(_view(m, [1]), m.state.tanks[0], pv_seen, m.rules, 0.0, 0.0)
+	var seen := ShotPreview.ray(_view(m, [1]), m.state.tanks[0], pv_seen, m.rules, 0.0, 0.0)
 	assert_eq(seen["end_kind"], "tank", "a seen enemy is hit")
 	assert_false(seen["blocked"], "an enemy tank is a target, not a blocker")
 	var pv_unseen := ShotPreview.preview(_view(m, []), m.state.tanks[0], Vector2(0, -10), m.rules)
-	var unseen := SpreadPreview.ray(_view(m, []), m.state.tanks[0], pv_unseen, m.rules, 0.0, 0.0)
+	var unseen := ShotPreview.ray(_view(m, []), m.state.tanks[0], pv_unseen, m.rules, 0.0, 0.0)
 	assert_ne(unseen["end_kind"], "tank", "an unseen enemy is absent: the ray flies through")
 	assert_false(unseen["blocked"])
 
@@ -162,14 +153,15 @@ func test_ray_count_comes_from_the_data() -> void:
 	assert_eq(_sample(m, Vector2(0, -10), [], {"yaw_rays": 4, "vertical_rays": 2})["rays"], 12, "an even vertical count is made odd")
 
 
-func test_edges_only_flies_just_the_edges() -> void:
+func test_ray_with_a_yaw_error_flies_beside_the_line() -> void:
 	var m := _match([_wall(0.5)])
-	var s := _sample(m, Vector2(0, -10), [], CFG, false)
-	assert_eq(s["rays"], 0, "no fan")
-	assert_eq(s["clear_share"], 1.0)
-	assert_eq((s["edge_paths"] as Array).size(), 2)
-	assert_true((s["edge_paths"][0] as Array).size() >= 2)
-	assert_true((s["edge_blocked"] as Array).has(true), "the edge rays still see the wall")
+	var view := _view(m)
+	var shooter := m.state.tanks[0]
+	var pv := ShotPreview.preview(view, shooter, Vector2(0, -10), m.rules)
+	var left := ShotPreview.ray(view, shooter, pv, m.rules, deg_to_rad(2.0), 0.0)
+	var right := ShotPreview.ray(view, shooter, pv, m.rules, -deg_to_rad(2.0), 0.0)
+	assert_ne(left["blocked"], right["blocked"], "the wall edge is 0.5 m to one side: one edge ray hits it, the other passes")
+	assert_gt(((left["end"] as Vector3) - (right["end"] as Vector3)).length(), 0.1)
 
 
 func test_hull_down_widens_the_vertical_cone_only() -> void:
@@ -198,21 +190,61 @@ func test_band_half_width_is_distance_times_tan_cone() -> void:
 	assert_eq((part["left"] as Array).size(), 2, "the range is clamped to the path")
 
 
-func test_mode_flags_and_validation() -> void:
-	var f := SpreadPreview.flags("risk+chance")
-	assert_true(f["risk"] and f["chance"])
-	assert_false(f["cone"] or f["band"])
-	assert_false(SpreadPreview.needs_fan(SpreadPreview.flags("cone+band")))
-	assert_true(SpreadPreview.needs_fan(f))
-	var all := SpreadPreview.flags("ALL")
-	assert_true(all["cone"] and all["risk"] and all["chance"] and all["band"])
-	var none := SpreadPreview.flags("ellipse")
-	assert_false(none["cone"] or none["risk"] or none["chance"] or none["band"])
-	assert_true(SpreadPreview.is_valid("ellipse"))
-	assert_true(SpreadPreview.is_valid("cone+band"))
-	assert_true(SpreadPreview.is_valid("all"))
-	assert_false(SpreadPreview.is_valid("cone+banana"))
+func test_mode_validation() -> void:
+	assert_true(SpreadPreview.is_valid("line"))
+	assert_true(SpreadPreview.is_valid("BAND"))
+	assert_false(SpreadPreview.is_valid("cone"))
+	assert_false(SpreadPreview.is_valid("risk+chance"))
 	assert_false(SpreadPreview.is_valid(""))
+
+
+func _colors() -> Dictionary:
+	var db := DataDB.new()
+	assert_eq(db.load_dir("res://data"), PackedStringArray())
+	return db.view("hud")["spread_preview"]
+
+
+func test_result_colors_by_result() -> void:
+	var c := _colors()
+	var rc: Dictionary = c["result_colors"]
+	var r_min := 0.5
+	assert_eq(SpreadPreview.result_color({"hit": false}, r_min, rc), ViewUtil.color(rc["none"]))
+	assert_eq(SpreadPreview.result_color({"hit": true, "result": "pen", "r": 1.3}, r_min, rc), ViewUtil.color(rc["pen"]))
+	assert_eq(SpreadPreview.result_color({"hit": true, "result": "chip", "r": 0.2}, r_min, rc), ViewUtil.color(rc["chip"]))
+	assert_eq(SpreadPreview.result_color({"hit": true, "result": "ricochet", "r": 1.3}, r_min, rc), ViewUtil.color(rc["ricochet"]))
+	var hi := SpreadPreview.result_color({"hit": true, "result": "partial", "r": 1.0}, r_min, rc)
+	var lo := SpreadPreview.result_color({"hit": true, "result": "partial", "r": 0.5}, r_min, rc)
+	var mid := SpreadPreview.result_color({"hit": true, "result": "partial", "r": 0.75}, r_min, rc)
+	assert_eq(hi, ViewUtil.color(rc["partial_high"]), "yellow at r = 1")
+	assert_eq(lo, ViewUtil.color(rc["partial_low"]), "orange at r = partial_r_min")
+	assert_eq(mid, lo.lerp(hi, 0.5), "linear in between")
+	var he := SpreadPreview.result_color({"hit": true, "result": "partial", "r": 0.1}, r_min, rc)
+	assert_eq(he, lo, "an HE partial below partial_r_min clamps to the low colour")
+
+
+func test_result_text_formats() -> void:
+	var t: Dictionary = _colors()["texts"]
+	assert_eq(SpreadPreview.result_text({"hit": true, "result": "pen", "r": 1.18, "damage": 96}, t), "PEN 118 % · 96")
+	assert_eq(SpreadPreview.result_text({"hit": true, "result": "partial", "r": 0.74, "damage": 31}, t), "74 % · 31")
+	assert_eq(SpreadPreview.result_text({"hit": true, "result": "chip", "r": 0.2, "damage": 6}, t), "CHIP · 6")
+	assert_eq(SpreadPreview.result_text({"hit": true, "result": "ricochet", "r": 1.2, "damage": 0}, t), "RICOCHET")
+	assert_eq(SpreadPreview.result_text({"hit": false}, t), "", "no visible enemy hit: no number")
+
+
+func test_dash_segments_stay_on_the_path() -> void:
+	var path: Array[Vector3] = [Vector3(0, 2, 50), Vector3(0, 2, 30), Vector3(0, 1, 10)]
+	var muzzle := Vector2(0, 50)
+	var d := SpreadPreview.dash_segments(path, muzzle, 20.0, 4.0, 1.0, 1.0)
+	assert_eq(d.size(), 4, "16 .. 24 m: dashes at 16, 18, 20, 22")
+	for seg: Array in d:
+		for p: Vector3 in seg:
+			assert_between(Vector2(p.x - muzzle.x, p.z - muzzle.y).length(), 15.99, 24.01)
+	var near_end := SpreadPreview.dash_segments(path, muzzle, 38.0, 6.0, 1.0, 0.5)
+	for seg: Array in near_end:
+		assert_lte(((seg[1] as Vector3).z), 50.0)
+		assert_gte(((seg[1] as Vector3).z), 10.0, "never past the end of the path")
+	assert_eq(SpreadPreview.dash_segments(path, muzzle, 100.0, 4.0, 1.0, 1.0).size(), 0, "a blocked point far past the path: nothing")
+	assert_eq(SpreadPreview.point_at_distance(path, muzzle, 30.0), Vector3(0, 1.5, 20))
 
 
 func test_percent_rounds_down() -> void:
@@ -222,23 +254,19 @@ func test_percent_rounds_down() -> void:
 	assert_eq(SpreadPreview.percent(0.5), 50)
 
 
-func test_aim_index() -> void:
-	var path: Array[Vector3] = [Vector3(0, 2, 50), Vector3(0, 2, 40), Vector3(0, 1, 20)]
-	assert_eq(SpreadPreview.aim_index(path, 10.0), 1)
-	assert_eq(SpreadPreview.aim_index(path, 30.0), 2)
-	assert_eq(SpreadPreview.aim_index(path, 31.0), -1, "the path ends short of it")
-
-
 func test_the_real_data_is_valid() -> void:
 	var db := DataDB.new()
 	assert_eq(db.load_dir("res://data"), PackedStringArray())
 	var c: Dictionary = db.view("hud")["spread_preview"]
 	assert_true(SpreadPreview.is_valid(String(c["mode"])), "the default mode")
+	assert_eq(c["mode"], "line", "the default is Line + %")
 	assert_between(int(c["yaw_rays"]), 9, 15)
-	assert_gt((c["presets"] as Array).size(), 0)
+	assert_eq((c["presets"] as Array).size(), 2)
 	for p: Dictionary in c["presets"]:
 		assert_true(SpreadPreview.is_valid(String(p["mode"])), str(p["mode"]))
 		assert_ne(String(p["label"]), "")
+	assert_eq((c["presets"] as Array)[0]["label"], "Line + %")
+	assert_eq((c["presets"] as Array)[1]["label"], "Band")
 
 
 # --- the HUD and the pause menu -------------------------------------------------------------------------------------------
@@ -257,8 +285,7 @@ func test_hud_draws_every_mode_and_the_pause_menu_sets_it() -> void:
 		duel._render(0.0, 0.0)
 		hud.queue_redraw()
 		await get_tree().process_frame
-		var flags := SpreadPreview.flags(hud.spread_mode)
-		assert_eq(hud._spread.is_empty(), not (flags["cone"] or flags["risk"] or flags["chance"]), "sampled only when a mode needs it: " + p["mode"])
+		assert_false(hud._spread.is_empty(), "both options need the fan sample: " + p["mode"])
 	duel._pause()
 	assert_eq(duel._pause_menu._spread_modes[duel._pause_menu._spread.selected], hud.spread_mode, "the menu shows the current mode")
 	duel._start_match()
