@@ -35,12 +35,16 @@ const MAX_DEPTH: int = 11
 const DEFAULT_CIRCLE_SAMPLES: int = 96
 ## Consecutive polygon points closer than this (m) are merged.
 const DEDUPE_M: float = 1.0e-3
+## A blocker is only tried by rays within its angular span (seen from the pivot) widened by this (rad); a hit outside the span is impossible,
+## the margin only covers rounding.
+const SPAN_MARGIN: float = 1.0e-3
 
 
 ## The sight polygon of one tank (empty when it is dead or sees nothing): points in increasing ray angle around its turret
 ## pivot. [param circle_samples] rays are cast evenly round the circle; more are added at obstacle corners and where the outline
-## jumps.
-static func viewer_shape(state: MatchState, viewer: TankState, circle_samples: int = DEFAULT_CIRCLE_SAMPLES) -> PackedVector2Array:
+## jumps. Each ray is only tested against the blockers whose angular span contains it; [param prune] = false tests every blocker
+## (the same result, slower: for the tests).
+static func viewer_shape(state: MatchState, viewer: TankState, circle_samples: int = DEFAULT_CIRCLE_SAMPLES, prune: bool = true) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	if viewer == null or not viewer.alive:
 		return out
@@ -82,21 +86,23 @@ static func viewer_shape(state: MatchState, viewer: TankState, circle_samples: i
 				angles.append(_wrap(a + s * half - ANGLE_EPS))
 				angles.append(_wrap(a + s * half + ANGLE_EPS))
 	angles.sort()
+	var count := angles.size()
+	var cands := _candidates(ctx, angles, prune)
 	var ts: Array[float] = []
 	var any := false
-	for a in angles:
-		var t := _ray(ctx, a)
+	for i in count:
+		var t := _ray(ctx, angles[i], cands[i])
 		ts.append(t)
 		any = any or t > DEDUPE_M
 	if not any:
 		return out
 	var pts := PackedVector2Array()
-	var count := angles.size()
 	for i in count:
-		pts.append(_point(ctx, angles[i], ts[i]))
+		var p0 := _point(ctx, angles[i], ts[i])
+		pts.append(p0)
 		var j := (i + 1) % count
 		var a1 := angles[j] + (TAU if j == 0 else 0.0)
-		_refine(ctx, pts, angles[i], ts[i], a1, ts[j], 0)
+		_refine(ctx, pts, cands[i], angles[i], p0, a1, _point(ctx, a1, ts[j]), 0)
 	return _dedupe(pts)
 
 
@@ -189,7 +195,7 @@ class _Ctx:
 
 
 ## How far (m) a point on the ray from the pivot at [param angle] is still seen: the circle, the nearest blocker, smoke.
-static func _ray(ctx: _Ctx, angle: float) -> float:
+static func _ray(ctx: _Ctx, angle: float, blockers: Array) -> float:
 	var d := Vector2(cos(angle), sin(angle))
 	var f := ctx.pivot - ctx.centre
 	var b := f.dot(d)
@@ -210,16 +216,16 @@ static func _ray(ctx: _Ctx, angle: float) -> float:
 				t = minf(t, -gb - root)
 		else:
 			t = minf(t, minf(-gb + root, ctx.inside_m))
-	for poly in ctx.blockers:
+	for poly: ConvexPoly in blockers:
 		if t <= 0.0:
 			return 0.0
 		var e := ctx.pivot + d * t
 		if poly.max_pt.x < minf(ctx.pivot.x, e.x) or poly.min_pt.x > maxf(ctx.pivot.x, e.x) \
 				or poly.max_pt.y < minf(ctx.pivot.y, e.y) or poly.min_pt.y > maxf(ctx.pivot.y, e.y):
 			continue
-		var hit := Sweep.segment_vs_poly(ctx.pivot, e, poly)
-		if hit["hit"]:
-			t *= float(hit["t_in"])
+		var t_in := Sweep.segment_entry(ctx.pivot, e, poly)
+		if t_in >= 0.0:
+			t *= t_in
 	return t
 
 
@@ -227,19 +233,60 @@ static func _point(ctx: _Ctx, angle: float, t: float) -> Vector2:
 	return ctx.pivot + Vector2(cos(angle), sin(angle)) * t
 
 
-## Adds the points between the rays `a0` and `a1` (exclusive) where the outline bends away from the chord.
-static func _refine(ctx: _Ctx, pts: PackedVector2Array, a0: float, t0: float, a1: float, t1: float, depth: int) -> void:
+## Adds the points between the rays `a0` (ending at `p0`) and `a1` (at `p1`), exclusive, where the outline bends away from the chord.
+## [param blockers]: the ones that can hit rays in that angle range.
+static func _refine(ctx: _Ctx, pts: PackedVector2Array, blockers: Array, a0: float, p0: Vector2, a1: float, p1: Vector2, depth: int) -> void:
 	if a1 - a0 <= MIN_GAP or depth >= MAX_DEPTH:
 		return
 	var am := 0.5 * (a0 + a1)
-	var tm := _ray(ctx, _wrap(am))
-	var q := _point(ctx, am, tm)
-	var chord_mid := 0.5 * (_point(ctx, a0, t0) + _point(ctx, a1, t1))
-	if q.distance_to(chord_mid) <= REFINE_TOL_M:
+	var q := _point(ctx, am, _ray(ctx, _wrap(am), blockers))
+	if q.distance_to(0.5 * (p0 + p1)) <= REFINE_TOL_M:
 		return
-	_refine(ctx, pts, a0, t0, am, tm, depth + 1)
+	_refine(ctx, pts, blockers, a0, p0, am, q, depth + 1)
 	pts.append(q)
-	_refine(ctx, pts, am, tm, a1, t1, depth + 1)
+	_refine(ctx, pts, blockers, am, q, a1, p1, depth + 1)
+
+
+## For each gap between consecutive sorted ray [param angles] (the last one wraps to `angles[0] + TAU`), the blockers whose angular
+## span from the pivot touches it, in blocker order (the order of the unpruned loop, so the result is identical). A ray at
+## `angles[i]` uses entry `i`. A blocker the pivot is next to (no useful span) is kept in every gap.
+static func _candidates(ctx: _Ctx, angles: Array[float], prune: bool) -> Array:
+	var count := angles.size()
+	var out: Array = []
+	for i in count:
+		out.append(ctx.blockers if not prune else [])
+	if not prune:
+		return out
+	var ext: Array[float] = angles.duplicate()
+	ext.append(angles[0] + TAU)
+	for poly in ctx.blockers:
+		var pad := 0.01
+		if ctx.pivot.x >= poly.min_pt.x - pad and ctx.pivot.x <= poly.max_pt.x + pad \
+				and ctx.pivot.y >= poly.min_pt.y - pad and ctx.pivot.y <= poly.max_pt.y + pad:
+			for i in count:
+				out[i].append(poly)
+			continue
+		var c := poly.centroid - ctx.pivot
+		var ac := atan2(c.y, c.x)
+		var lo_rel := 0.0
+		var hi_rel := 0.0
+		for v in poly.points:
+			var d := v - ctx.pivot
+			var rel := wrapf(atan2(d.y, d.x) - ac, -PI, PI)
+			lo_rel = minf(lo_rel, rel)
+			hi_rel = maxf(hi_rel, rel)
+		var lo := ac + lo_rel - SPAN_MARGIN
+		var hi := ac + hi_rel + SPAN_MARGIN
+		for shift in [-TAU, 0.0, TAU]:
+			var l: float = lo + shift
+			var h: float = hi + shift
+			if h < ext[0] or l > ext[count]:
+				continue
+			var first := maxi(ext.bsearch(l, true) - 1, 0)
+			var last := mini(ext.bsearch(h, false) - 1, count - 1)
+			for i in range(first, last + 1):
+				out[i].append(poly)
+	return out
 
 
 static func _dedupe(pts: PackedVector2Array) -> PackedVector2Array:

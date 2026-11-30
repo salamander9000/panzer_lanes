@@ -47,7 +47,7 @@ static func is_valid(mode: String) -> bool:
 	return true
 
 
-## True when [param f] ([method flags]) needs the sampled fan (risk colour or hit chance) and not just the edge rays.
+## True when [param f] ([method flags]) needs the sampled fan (risk colour or clear share) and not just the edge rays.
 static func needs_fan(f: Dictionary) -> bool:
 	return bool(f["risk"]) or bool(f["chance"])
 
@@ -127,6 +127,11 @@ static func status(centre_blocked: bool, any_blocked: bool) -> String:
 ## One shell of [param shooter] with the yaw error [param yaw_err] and the elevation error [param elev_err] (rad), as [method
 ## Gun.update] launches it at the aim point of [param pv], flown through [param view]. Returns `{path, end, end_kind, blocked}`
 ## (`blocked` by the rule of [method ShotPreview.preview]).
+##
+## **Duplicated sim rules** (kept in step by a parity test, `test_ray_matches_shot_preview_*`; they could move into `sim/` later): the
+## launch (`Ballistics.launch` + `Ballistics.fly` with the yaw / elevation error) is [method Gun.update]'s and [method
+## ShotPreview.preview]'s, and the `blocked` rule below is `ShotPreview.preview`'s `blocker` (`obstacle` / `low_cover` / an ally tank
+## more than `path_margin_m` short of the aim distance).
 static func ray(view: MatchState, shooter: TankState, pv: Dictionary, rules: SimRules, yaw_err: float,
 		elev_err: float) -> Dictionary:
 	var gun := shooter.def.gun

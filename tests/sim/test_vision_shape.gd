@@ -225,3 +225,22 @@ func test_same_state_gives_identical_shapes() -> void:
 func test_pivot_inside_a_blocker_sees_nothing() -> void:
 	var m := _match([["bunker", "high", Vector2.ZERO, 30.0, 30.0]])
 	assert_eq(VisionShape.team_shapes(m.state, 0).size(), 0, "the rule blocks every line from inside")
+
+
+func test_pruned_rays_give_the_identical_shape() -> void:
+	# houses on the +-pi seam (due -x of the pivot), one right next to the pivot, one far, and a wreck
+	var obstacles := [["seam", "high", Vector2(-40, 5), 6.0, 12.0, 20.0], ["seam2", "high", Vector2(-60, -3), 8.0, 4.0, 0.0],
+			["near", "high", Vector2(7, 4), 4.0, 4.0, 35.0], ["far", "high", Vector2(80, -60), 10.0, 10.0, 10.0],
+			["a", "high", Vector2(-20, -25), 8.0, 5.0, 30.0], ["b", "high", Vector2(25, 10), 6.0, 10.0, -10.0]]
+	var m := _match(obstacles, Vector2(3, 5))
+	SimTestUtil.place(m, 1, Vector2(30, -40), 0.0)
+	_kill_with_wreck(m, 1)
+	for t in m.state.tanks:
+		if t.team == 0:
+			var fast := VisionShape.viewer_shape(m.state, t, 96, true)
+			var slow := VisionShape.viewer_shape(m.state, t, 96, false)
+			assert_gt(fast.size(), 96, "obstacle corners add rays")
+			assert_eq(fast, slow, "pruning rays by angular span changes nothing")
+	var m2 := _match(obstacles, Vector2(-30, 0))   # pivot just beside the seam house
+	var t2 := m2.state.tanks[0]
+	assert_eq(VisionShape.viewer_shape(m2.state, t2, 96, true), VisionShape.viewer_shape(m2.state, t2, 96, false), "also close to a house")

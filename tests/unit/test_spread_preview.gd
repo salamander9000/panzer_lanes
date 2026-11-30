@@ -43,6 +43,41 @@ func _sample(m: Match, aim: Vector2 = Vector2(0, -10), seen: Array[int] = [], cf
 	return SpreadPreview.sample(view, m.state.tanks[0], pv, m.rules, cfg, full)
 
 
+# --- parity with the sim's aim line ----------------------------------------------------------------------------------------
+
+## `ray()` repeats the launch and the blocked rule of ShotPreview.preview; with no yaw / elevation error it must end at the same point
+## and give the same blocked flag.
+func _assert_ray_parity(m: Match, aim: Vector2, want_blocked: bool, what: String) -> void:
+	var view := _view(m)
+	var shooter := m.state.tanks[0]
+	var pv := ShotPreview.preview(view, shooter, aim, m.rules)
+	var r := SpreadPreview.ray(view, shooter, pv, m.rules, 0.0, 0.0)
+	var end: Vector3 = r["end"]
+	var want: Vector3 = pv["landing_point"]
+	assert_almost_eq(end.x, want.x, 1e-4, "%s: end x" % what)
+	assert_almost_eq(end.y, want.y, 1e-4, "%s: end y" % what)
+	assert_almost_eq(end.z, want.z, 1e-4, "%s: end z" % what)
+	assert_eq(r["end_kind"], pv["end_kind"], "%s: end kind" % what)
+	assert_eq(r["blocked"], pv["path_blocked"], "%s: blocked flag" % what)
+	assert_eq(r["blocked"], want_blocked, "%s: expected flag" % what)
+
+
+func test_ray_matches_shot_preview_for_an_open_shot() -> void:
+	_assert_ray_parity(_match([]), Vector2(0, -10), false, "open")
+
+
+func test_ray_matches_shot_preview_blocked_by_a_house() -> void:
+	_assert_ray_parity(_match([_wall(-3.0)]), Vector2(0, -10), true, "house across the line")
+
+
+func test_ray_matches_shot_preview_when_the_shell_lands_short_of_the_aim() -> void:
+	# aim beyond the gun's 200 m range: the shell falls short but nothing blocked it
+	var m := _match([])
+	_assert_ray_parity(m, Vector2(0, -300), false, "short of the aim")
+	var pv := ShotPreview.preview(_view(m), m.state.tanks[0], Vector2(0, -300), m.rules)
+	assert_true(pv["lands_short"], "the case really is a short landing")
+
+
 # --- the sample ---------------------------------------------------------------------------------------------------------
 
 func test_sample_is_deterministic() -> void:

@@ -93,6 +93,7 @@ func bind(match: Match, own_id: int, cam: CameraRig, ctrl: PlayerController, vie
 		sight: SightView) -> void:
 	_match = match
 	_sight = sight
+	_reset_spread_cache()
 	_shell_dirs.clear()
 	_hit_dirs.clear()
 	_edge_flash.clear()
@@ -114,11 +115,20 @@ func bind(match: Match, own_id: int, cam: CameraRig, ctrl: PlayerController, vie
 ## Hides the match parts (back to the start panel).
 func unbind() -> void:
 	active = false
+	_reset_spread_cache()
 	_bar.unbind()
 	_crew_panel.unbind()
 	_blind.unbind()
 	_cards.unbind()
 	_log.clear()
+
+
+## Forgets the cached spread sample (a new match or the start panel: it belongs to the old match's tanks and tick).
+func _reset_spread_cache() -> void:
+	_spread = {}
+	_spread_key = []
+	_spread_full = false
+	_spread_at_ms = 0
 
 
 func show_toast(text: String) -> void:

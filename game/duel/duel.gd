@@ -641,9 +641,13 @@ func _process(delta: float) -> void:
 		_fps_acc += delta
 		if _fps_acc >= 1.0:
 			_fps_acc = 0.0
-			print("fps-log: %d fps, fog %s, last mask update %.2f ms, %d updates" % [Engine.get_frames_per_second(),
-				"on" if _fog != null and _fog.is_active() else "off", _fog.last_update_ms if _fog != null else 0.0,
-				_fog.updates if _fog != null else 0])
+			var vrid := get_viewport().get_viewport_rid()
+			RenderingServer.viewport_set_measure_render_time(vrid, true)
+			print("fps-log: %d fps, fog %s, last mask update %.2f ms, %d updates, render gpu %.2f ms cpu %.2f ms" % [
+				Engine.get_frames_per_second(), "on" if _fog != null and _fog.is_active() else "off",
+				_fog.last_update_ms if _fog != null else 0.0, _fog.updates if _fog != null else 0,
+				RenderingServer.viewport_get_measured_render_time_gpu(vrid),
+				RenderingServer.viewport_get_measured_render_time_cpu(vrid)])
 	if _mouse_debug:
 		_mouse_debug_acc += delta
 		if _mouse_debug_acc >= 1.0:

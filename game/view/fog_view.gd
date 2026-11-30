@@ -6,12 +6,14 @@ extends Node3D
 ## How: the shapes are filled white into a world-aligned mask (a SubViewport of [Polygon2D]s, `mask_px_per_m`, updated only when
 ## the picture changed and at most `update_hz` times a second: a tank moved or turned, a wreck or smoke appeared, the blind
 ## status changed). A full-screen quad ([code]fog.gdshader[/code]) rebuilds each pixel's world position from the depth buffer and
-## darkens it where the mask is dark, with a soft edge, so houses and wrecks outside sight are dimmed too. The `high` obstacles
+## darkens it where the mask is dark, with a soft edge (the mask is blurred once per update into a second SubViewport,
+## [code]fog_blur.gdshader[/code], so the screen pass reads one tap), so houses and wrecks outside sight are dimmed too. The `high` obstacles
 ## and wrecks the shapes light are filled into the mask a little grown (a house's inside is "not seen" by the sight rule, but
 ## a house you look at is not dimmed). The HUD is a CanvasLayer and stays undimmed. A blinded player gets the team's shapes
 ## under a circle mask ([method VisionShape.personal_mask]). No per-pixel polygon work: the GPU samples a texture.
 
 const SHADER: Shader = preload("res://game/view/fog.gdshader")
+const BLUR: Shader = preload("res://game/view/fog_blur.gdshader")
 
 var _cfg: Dictionary = {}
 var _match: Match = null
@@ -20,6 +22,8 @@ var _active: bool = false
 var _quad: MeshInstance3D = null
 var _mat: ShaderMaterial = null
 var _vp: SubViewport = null
+var _blur_vp: SubViewport = null
+var _blur_pending: bool = false
 var _polys: Node2D = null
 var _pool: Array[Polygon2D] = []
 var _signature: Array = []
@@ -62,10 +66,26 @@ func setup(p_match: Match, viewer_id: int, cfg: Dictionary, override: int = -1) 
 	_polys.scale = Vector2(ppm, ppm)
 	_polys.position = -lo * ppm
 	_vp.add_child(_polys)
+	# the soft edge is blurred into a second mask once per update (13 taps on a small texture), so the screen pass reads one tap
+	_blur_vp = SubViewport.new()
+	_blur_vp.disable_3d = true
+	_blur_vp.size = _vp.size
+	_blur_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_blur_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
+	add_child(_blur_vp)
+	var blur_rect := ColorRect.new()
+	blur_rect.size = Vector2(_vp.size)
+	var blur_mat := ShaderMaterial.new()
+	blur_mat.shader = BLUR
+	blur_mat.set_shader_parameter("src", _vp.get_texture())
+	blur_mat.set_shader_parameter("radius_px", float(cfg["edge_soft_m"]) * 0.5 * ppm)
+	blur_mat.set_shader_parameter("texel", Vector2(1.0, 1.0) / Vector2(_vp.size))
+	blur_rect.material = blur_mat
+	_blur_vp.add_child(blur_rect)
 	_mat = ShaderMaterial.new()
 	_mat.shader = SHADER
 	_mat.render_priority = 100
-	_mat.set_shader_parameter("mask", _vp.get_texture())
+	_mat.set_shader_parameter("mask", _blur_vp.get_texture())
 	_mat.set_shader_parameter("world_min", lo)
 	_mat.set_shader_parameter("world_size", size)
 	var col := ViewUtil.color(cfg["color"])
@@ -95,6 +115,9 @@ func is_active() -> bool:
 func update(delta: float) -> void:
 	if not _active or _match == null:
 		return
+	if _blur_pending:   # the mask was drawn last frame: blur it now (a viewport cannot read one drawn in the same frame)
+		_blur_pending = false
+		_blur_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_since_s += delta
 	if _since_s < 1.0 / float(_cfg["update_hz"]):
 		return
@@ -126,6 +149,7 @@ func refresh() -> void:
 		_pool[i].visible = false
 	_mat.set_shader_parameter("blind", VisionShape.personal_mask(state, _viewer_id))
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_blur_pending = true
 	updates += 1
 	last_update_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 

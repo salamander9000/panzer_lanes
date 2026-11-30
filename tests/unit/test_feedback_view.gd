@@ -369,3 +369,29 @@ func test_duel_own_tank_carries_the_forward_marker() -> void:
 	duel._match.state.tanks[0].alive = false
 	duel._render(0.0, 0.0)
 	assert_false(fm.visible, "hidden when dead")
+
+
+func test_another_tanks_prepared_ammo_does_not_change_its_card() -> void:
+	var p := _pair(50.0)
+	var m: Match = p["match"]
+	var before := StatCards.card_for(m, 0, p["enemy"], p["db"], p["sight"])
+	m.state.tanks[p["enemy"]].mods.prep_ammo = "apcr"   # hidden information
+	var after := StatCards.card_for(m, 0, p["enemy"], p["db"], p["sight"])
+	assert_eq(after["pen_mm"], before["pen_mm"], "the enemy's pen is its default ammo's")
+	assert_eq(after["damage"], before["damage"])
+	m.state.tanks[0].mods.prep_ammo = "apcr"   # your own prepared shot does count (own gun fires it)
+	var own := StatCards.card_for(m, 0, 0, p["db"], p["sight"], m.state.tanks[0].pivot() + Vector2(0, -50))
+	assert_eq(own["pen_mm"], m.state.tanks[0].def.gun.pen_at(50.0, "apcr"))
+
+
+func test_hud_drops_the_spread_sample_cache_on_bind_and_unbind() -> void:
+	var duel := await _duel()
+	var hud: Hud = duel._hud
+	hud._spread = {"status": "clear"}
+	hud._spread_key = [1]
+	hud.unbind()
+	assert_true(hud._spread.is_empty() and hud._spread_key.is_empty(), "unbind clears it")
+	hud._spread = {"status": "clear"}
+	hud._spread_key = [1]
+	duel._on_start_requested("pz4h", "m4_75", "headon", "still")   # a new match binds again
+	assert_true(hud._spread.is_empty() and hud._spread_key.is_empty(), "bind starts clean")

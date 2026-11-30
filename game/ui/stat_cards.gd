@@ -52,7 +52,8 @@ static func card_for(match: Match, own_id: int, tank_id: int, db: DataDB, sight:
 			verdict = VERDICT_PEN if e["result"] == "pen" else (VERDICT_PARTIAL if e["result"] == "partial" else VERDICT_NONE)
 		armour.append({"face": face, "mm": roundi(float(e["effective_mm"])), "verdict": verdict})
 	var gun := t.def.gun
-	var kind: String = t.mods.prep_ammo if t.mods.prep_ammo != "" else gun.default_ammo
+	# only your own prepared shot counts: another tank's prepared ammo is hidden information, its card uses the gun's default ammo
+	var kind: String = t.mods.prep_ammo if is_own and t.mods.prep_ammo != "" else gun.default_ammo
 	return {
 		"id": tank_id, "own": is_own, "enemy": enemy, "title": str(db.tank(t.tank_id).get("name", t.tank_id)), "loadout_line": loadout_line(db, t),
 		"hp": t.hp, "max_hp": t.max_hp, "armour": armour, "gun_name": str(db.gun(gun.id).get("name", gun.id)),

@@ -2,7 +2,7 @@ shader_type spatial;
 // Fog of war (ADR 0016 amendment): a full-screen pass that darkens everything whose ground position is outside what the player's
 // team sees. The world position of each pixel comes from the depth buffer (so houses, wrecks and tanks are dimmed too, by the
 // map position they stand on); `mask` is the world-aligned picture of the sim's sight shapes (white = seen). The mask is read
-// through a small disc of taps for the soft edge. Pure drawing: the shapes are the sim's (VisionShape).
+// already blurred (fog_blur.gdshader, once per mask update), so one tap gives the soft edge. Pure drawing: the shapes are the sim's (VisionShape).
 render_mode unshaded, fog_disabled, depth_test_disabled, depth_draw_never, cull_disabled, blend_mix;
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
@@ -38,21 +38,12 @@ void fragment() {
 	vec2 xz = (INV_VIEW_MATRIX * vec4(view.xyz, 1.0)).xz;
 	float r = soft_m * 0.5;
 	float s = seen_at(xz);
-	if (soft_m > 0.0) {
-		// 1 + 6 + 6 taps on two rings (half and full radius), the outer ring turned by 30 degrees
-		float sum = s * 1.5;
-		float wsum = 1.5;
-		for (int i = 0; i < 6; i++) {
-			float a = float(i) * 1.0471976;
-			vec2 d = vec2(cos(a), sin(a));
-			vec2 e = vec2(cos(a + 0.5235988), sin(a + 0.5235988));
-			sum += seen_at(xz + d * r * 0.5) + seen_at(xz + e * r);
-			wsum += 2.0;
-		}
-		s = smoothstep(0.1, 0.9, sum / wsum);
-	}
+	s = soft_m > 0.0 ? smoothstep(0.1, 0.9, s) : step(0.5, s);
 	if (blind.z >= 0.0) {
 		s *= 1.0 - smoothstep(blind.z - r, blind.z + r, distance(xz, blind.xy));
+	}
+	if (s > 0.999) {
+		discard;   // seen: no blend traffic for the lit part of the screen
 	}
 	ALBEDO = fog_color;
 	ALPHA = strength * (1.0 - s);
