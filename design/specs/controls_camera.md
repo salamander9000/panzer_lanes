@@ -418,8 +418,9 @@ Shots: `review/2026-11-30_feedback_view/` (numbered). Tests: `tests/unit/test_fe
   - **Band**: a translucent band along the path (half-width = horizontal distance x tan(yaw cone), at least `band_min_half_m`) in
     the result colour at `band_alpha`, the line in the same colour, the same number smaller at the band's far end (the aim point);
   - **obstruction is not the line colour**: a blocked centre path ends in the red X (`aim_line.blocked_color`) at the blocker, the
-    line neutral and solid only up to it; a partly blocked cone (centre clear, some sampled ray stopped) adds a magenta warning
-    triangle with "!" where the nearest blocked ray ends plus a dashed segment of `obstruction_color` on the line around that
+    line neutral and solid only up to it; a partly blocked cone (centre clear, some sampled ray stopped) adds a ring mark (light
+    warm white `obstruction_color` with a dark outline and centre dot, David 2026-11-30: a circle, never purple) where the nearest
+    blocked ray ends plus a dashed segment of `obstruction_color` (dark rim) on the line around that
     distance, and a second smaller line `clear 80 %` (the share of the sampled cone rays that reach the aim point, rounded down; a
     sample share, not a hit probability).
   `SpreadPreview.sample` flies a deterministic `yaw_rays` x `vertical_rays` grid (11 x 3) with the gun's current cones (bloom,

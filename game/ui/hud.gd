@@ -341,7 +341,7 @@ func _screen_run(pts: Array[Vector3], from: int, to: int, shift: Vector3) -> Pac
 ## tank it ends on ([method SpreadPreview.result_color] of [method ShotPreview.predict_hit]; white when it hits no visible
 ## enemy), normal up to the aim point and fainter beyond it, ending in a landing ring (where the shell comes down or hits) or,
 ## when a wall, house, wreck or ally stops it short of the aim point, a red X. A partly obstructed cone (some of the sampled
-## rays are blocked) adds a warning mark where the nearest blocked ray ends and a dashed segment of the obstruction colour on
+## rays are blocked) adds a ring mark where the nearest blocked ray ends and a dashed segment of the obstruction colour on
 ## the line. Mode `band` adds the band under the line and puts the number at its far end; mode `line` leaves the number to the
 ## reticle. The spread circle of the gun's present dispersion goes at the aim point. View only: the path, the block rule, the
 ## armour result and the dispersion cones are all the sim's ([ShotPreview], [Armour], [Gun], [Ballistics]).
@@ -407,34 +407,35 @@ func _draw_aim_line(own: TankState) -> void:
 	_draw_spread(own, pv)
 
 
-## The mark of a partly obstructed cone: a dashed segment of the obstruction colour on the line around where the nearest blocked
-## ray ends, and a warning triangle with "!" at that ray's end point (the shell's 3D end point, on the obstacle face at the height it
-## hits).
+## The mark of a partly obstructed cone: a dashed segment of the obstruction colour (over a dark rim) on the line around where
+## the nearest blocked ray ends, and a ring with a dark outline and a centre dot at that ray's end point (the shell's 3D end
+## point, on the obstacle face at the height it hits), so it reads as "here".
 func _draw_obstruction(own: TankState, path: Array[Vector3], shift: Vector3) -> void:
 	var at: Vector3 = _spread["first_partial_point"]
 	if at == Vector3.INF:
 		return
 	var sc: Dictionary = _cfg["spread_preview"]
 	var col := ViewUtil.color(sc["obstruction_color"])
+	var rim := ViewUtil.color(_cfg["text_outline_color"])
 	var muzzle := own.muzzle()
 	var d := Vector2(at.x - muzzle.x, at.z - muzzle.y).length()
+	var dw := float(sc["dash_line_px"])
 	for seg: Array in SpreadPreview.dash_segments(path, muzzle, d, float(sc["dash_half_m"]), float(sc["dash_m"]),
 			float(sc["dash_gap_m"])):
 		var a := _cam.screen_of((seg[0] as Vector3) + shift)
 		var b := _cam.screen_of((seg[1] as Vector3) + shift)
 		if a != Vector2.INF and b != Vector2.INF:
-			draw_line(a, b, col, float(sc["dash_line_px"]))
+			draw_line(a, b, rim, dw + 2.0)
+			draw_line(a, b, col, dw)
 	var s := _cam.screen_of(at + shift)
 	if s == Vector2.INF:
 		return
 	var m := float(sc["warn_mark_px"])
 	var lw := float(sc["warn_line_px"])
-	var tri := PackedVector2Array([s + Vector2(0, -m), s + Vector2(m * 0.87, m * 0.5), s + Vector2(-m * 0.87, m * 0.5)])
-	var rim := ViewUtil.color(_cfg["text_outline_color"])
-	draw_colored_polygon(tri, Color(rim.r, rim.g, rim.b, 0.55))
-	tri.append(tri[0])
-	draw_polyline(tri, col, lw, true)
-	_text(s + Vector2(-8, m * 0.5 - 1.0), "!", int(m), col, HORIZONTAL_ALIGNMENT_CENTER, 16)
+	draw_arc(s, m, 0.0, TAU, 24, rim, lw + 2.0, true)
+	draw_arc(s, m, 0.0, TAU, 24, col, lw, true)
+	draw_circle(s, lw + 0.5, rim)
+	draw_circle(s, lw - 0.5, col)
 
 
 ## The [SpreadPreview] sample for this frame. Cached while the tick, the aim point, the tank, its turret and bloom stay the same
