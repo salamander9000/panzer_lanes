@@ -64,3 +64,7 @@ call-ins and numbers will change.
   - E for the tier 4 guns; the two Tiger I presets;
   - how engineer / recovery tanks fight;
   - unlock pacing and caps for 10v10; T5 rarity.
+
+## Amendment (2026-11-30, David)
+Wave units ("creeps") may be half-tracks, armoured cars and trucks; the no-halftrack rule is for player vehicles only.
+The AT wave unit is a gun half-track (251/22, T48 GMC), not a towed gun.

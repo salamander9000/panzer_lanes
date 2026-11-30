@@ -150,8 +150,10 @@ Every `wave_interval_s` (30 s) each HQ sends a wave along each lane path. Units 
 same combat rules (armour, ballistics, sight):
 - **Armoured car**: Sd.Kfz. 222 / M8 Greyhound.
 - **Half-track**: Sd.Kfz. 251 / M3, MG only; hurts waves and open tops.
-- **Towed AT gun**: PaK 40 / 57 mm M1, every 3rd wave. It drives as a tow, stops when an enemy is in sight and
-  deploys in `deploy_s`.
+- **AT half-track**: Sd.Kfz. 251/22 (PaK 40) / T48 GMC (57 mm), every 3rd wave. Drives with the wave, stops when an
+  enemy is in sight and fires; slow traverse, narrow arc, fragile (David 2026-11-30: guns on half-tracks instead of
+  towed guns).
+- **Truck**: Opel Blitz / GMC CCKW, unarmed supply vehicle; gives gold when destroyed.
 
 Waves grow with the clock (`wave_growth`) and get later-war units in later tiers' time bands. The **wave brain**
 (sim/ai) is simple:
