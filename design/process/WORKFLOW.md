@@ -38,13 +38,21 @@ commits small doc changes itself in `/data/panzer_lanes`. Subagents (`.opencode/
 | `playtester` | nothing | Plays through the Godot MCP on Xvfb: scenario, screenshots, bugs |
 | `historian` | `data/` | Real tank figures with sources (armour, slopes, guns, penetration, speeds) |
 | `balancer` | nothing | AI-vs-AI batches (`tools/batch.sh`), stats, proposed data changes |
-| `artist` | `assets/`, `design/models|reviews|concepts/`, `CREDITS.md` | Tank builder, renders, glb export, textures, concepts |
+| `modeller` | `assets/`, `design/models|reviews|concepts/`, `CREDITS.md` | Every 3D model (tanks and variants, wave vehicles, structures): references, blueprint planes, builder specs, overlay checks, renders, glb export ([ADR 0017](../decisions/0017-reference-driven-tank-models.md)) |
+| `critic` | scratch only | Fresh-session look review of a model or a look with a fixed rubric; verdict and ranked findings. Routine checks: wave units, structures, props, in-game look evidence |
+| `critic-expert` | scratch only | The same critic for tank models before David's approval and first-of-a-kind looks |
+| `artist` | `assets/`, `design/models|reviews|concepts/`, `CREDITS.md` | Concepts, textures, palette, Poly Haven assets, in-game shots; not models |
 
-- `gpt-*` twins (same prompts on a cheaper model) only when David or the brief asks; regenerate them with
-  `tools/sync_agent_twins.sh` after editing an original.
-- MCP servers are visible only to the agents that need them (godot: playtester, artist; blender / imagegen /
-  playwright: artist). The architect and orchestrators never call them: images belong in workers. Briefs ask for few,
-  small screenshots and a written report.
+- **Models**: `modeller` builds, a critic judges, never the same session. The orchestrator runs the rounds: modeller
+  round -> fresh critic on the modeller's critic pack -> the fix-now findings back to the modeller; findings marked
+  as taste go to David.
+- `gpt-*` twins (same prompts on a GPT model) only when David or the brief asks; `critic-expert` is the same kind of
+  generated twin of `critic` on another Claude model. Regenerate them all with `tools/sync_agent_twins.sh` after
+  editing an original. Which model each agent runs on is the `model:` line of its file in `.opencode/agents/`.
+- MCP servers are visible only to the agents that need them (godot: playtester, artist, modeller; blender /
+  playwright: artist, modeller; imagegen: artist). The architect, orchestrators and critics never call them: images
+  belong in workers. Briefs ask for few, small screenshots and a written report; the modeller and the critics look
+  as much as the model needs.
 - Only orchestrators commit. Never two editing agents on the same files; split by folder.
 
 ## Working rules

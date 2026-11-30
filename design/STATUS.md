@@ -28,6 +28,8 @@ The history of each task is in git (`git log`) and in the specs' "As built" sect
   - **MCPs without confirmation prompts.**
   - **GPT twins** (`gpt-*`) when he asks for GPT: for proposals, art, research.
   - **Screenshots only when useful.** He often says "I will try it myself".
+  - **Models: `modeller` builds, `critic` / `critic-expert` judge** ([WORKFLOW](process/WORKFLOW.md#team),
+    [ADR 0017](decisions/0017-reference-driven-tank-models.md) amendment); `artist` keeps concepts and textures.
 
 ## Current phase
 
@@ -81,6 +83,10 @@ the maps are built as greybox for a look. ([ROADMAP](ROADMAP.md).)
 - **Uncommitted edits in `/data/panzer_lanes`:** folder naming "topic first, date last" in `design/process/ASSETS.md`
   and `AGENTS.md`, plus `.opencode/agents/*` and `review/README.md`. Don't commit or revert them; ask David.
 - **Its worktrees:** `pl-audio-research-gpt`, `pl-audio-trial-gpt`, `pl-roster-proposal`.
+- **Waiting on those edits:** `artist.md`, `orchestrator.md` and `AGENTS.md` still describe `artist` as the model
+  builder and don't name `modeller` / `critic`. Once the other session's edits are committed: take the model rules
+  out of `artist.md`, add the two agents to the orchestrator's delegation list, to the `gpt-` list in
+  `tools/sync_agent_twins.sh` and to the team and MCP lines in `AGENTS.md`. Until then, name the agents in the brief.
 
 ## Process notes for the next architect
 

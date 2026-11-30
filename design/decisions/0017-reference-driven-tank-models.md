@@ -32,3 +32,17 @@ needs it. Details: [art_style as built](../specs/art_style.md#as-built), [pz4g](
 ## Amendment (2026-11-30, David)
 Edge highlights are part of the look: bevelled edges get a lighter worn-paint tone, and the render and game lighting
 separate flat, sloped and side plates, so the plate structure reads from the game camera.
+
+## Amendment (2026-11-30, David): modeller and critic agents
+The method gets its own agents ([WORKFLOW, Team](../process/WORKFLOW.md#team)):
+- `modeller` builds every 3D model. It carries the method in its prompt (before, each brief had to explain it to the
+  general `artist`), runs at high effort and may look at its renders as often as the model needs.
+- The fresh-session critic is now the `critic` agent with a fixed rubric: identity, proportions, style, game-camera
+  read, variants, build faults. It separates faults from taste, and a finding that reverses an earlier critic goes to
+  David instead of into another fix round (the Pz IV turret tone and the M4 edge wear went back and forth).
+- The Claude critics run on a different model than the Claude modeller, so the two don't share blind spots: `critic`
+  for routine checks, `critic-expert` for tanks before David's approval. David picked the models; they are the
+  `model:` lines in `.opencode/agents/`. `gpt-modeller` and `gpt-critic` share one model, so a model built by the
+  GPT twin is better judged by a Claude critic.
+- Not tested yet: whether a newer model builds better tanks than the current one. Before changing the modeller's
+  model, give both the same brief and tank and let a critic judge blind.
