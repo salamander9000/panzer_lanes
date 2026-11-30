@@ -522,3 +522,15 @@ class), `test_data_db.gd`.
   `ShellState.aim_hull_down`, the `hull_down` fields of `shot_fired` / `shell_hit` / `shell_expired`, the `shell_expired` reason
   `low_cover`.
 
+### Magazine guns and configuration `armour` / `hp` (content-data-t0-2, [ADR 0033](../decisions/0033-magazine-guns.md))
+
+- **Magazine guns** (`sim/tank/gun.gd`, `GunDef.mag_rounds` / `mag_interval_s`, `TankState.mag_left`): with `fire` held a round
+  goes every `interval_s` (`reload_left_s` is the pause); the last round sets `reload_left_s = reload_s` (the magazine reload,
+  `mag_left` 0, `TankState.mag_reloading()`), and the clip refills when that runs out (a shot in the same tick is allowed). A
+  part-used clip is kept. Each round is a normal shot (two rng draws, bloom, `Abilities.on_shot`), so a prepared shot goes with
+  the first round only. Crew `reload_mult` scales `reload_s` only. `mag_left` is in the state hash of a magazine gun only, so one-shot
+  guns keep their hashes. HUD: the reload ring is full while rounds are left and shows the magazine reload; "n/N" beside it. Audio:
+  the reload click plays when the clip is full again.
+- **Bots**: a bot with a magazine gun keeps `fire` true mid-burst while its gates hold (aim, range, line, result gate), so the burst goes
+  out at the gun's rate; `shots_commanded` counts a round when it is due. A casemate bot's hull angle is limited to half the gun arc.
+- Tests: `tests/sim/test_magazine_guns.gd`, `tests/sim/test_bot_content.gd`.

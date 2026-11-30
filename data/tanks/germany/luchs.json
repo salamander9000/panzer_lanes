@@ -1,0 +1,234 @@
+{
+  "id": "luchs",
+  "name": "Panzer II Ausf. L Luchs (VK 13.03)",
+  "side": "germany",
+  "nation": "germany",
+  "role": "light",
+  "tier": 2,
+  "hp": 480,
+  "mobility": {
+    "max_fwd_mps": 14.5,
+    "max_rev_mps": 6.0,
+    "accel_mps2": 6.0,
+    "brake_mps2": 8.5,
+    "turn_dps": 80,
+    "turn_dps_moving": 65,
+    "mass_class": "light"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 4.63,
+      "width_m": 2.48,
+      "height_m": 1.4,
+      "front_inset_from_m": 0.7,
+      "front_top_inset_m": 0.7
+    },
+    "turret": {
+      "length_m": 1.95,
+      "width_m": 1.65,
+      "height_m": 0.62,
+      "pivot_offset_m": -0.25,
+      "box_offset_m": -0.05,
+      "ring_height_m": 1.4
+    },
+    "muzzle": {
+      "barrel_length_m": 2.2,
+      "height_m": 1.62
+    }
+  },
+  "turret": {
+    "traverse_dps": 50,
+    "casemate": false
+  },
+  "gun": "kwk38_l55_20",
+  "price": 1500,
+  "upgrades": {
+    "kits": [
+      {
+        "kit": "luchs_front_plate",
+        "price": 250
+      }
+    ]
+  },
+  "configurations": [
+    {
+      "id": "gun_20",
+      "name": "20 mm autocannon (KwK 38)",
+      "role": "light",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "observe"
+      },
+      "guns": [
+        {
+          "gun": "kwk38_l55_20",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "note": "Historical: the Luchs' 2 cm KwK 38 (L/55 receiver with the longer Flak barrel), 10-round box; 320-330 rounds. E observe: the proposal's suggestion."
+    },
+    {
+      "id": "gun_50",
+      "name": "50 mm KwK 39 L/60 (proposed fit)",
+      "role": "light",
+      "price": 400,
+      "stock": false,
+      "abilities": {
+        "E": "fighting_withdrawal"
+      },
+      "guns": [
+        {
+          "gun": "kwk39_l60",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "labels": [
+        "game_fit"
+      ],
+      "shape": {
+        "turret": {
+          "length_m": 2.4,
+          "width_m": 1.95,
+          "height_m": 0.65,
+          "box_offset_m": -0.2
+        },
+        "muzzle": {
+          "height_m": 1.72
+        }
+      },
+      "note": "Proposed fit, not built: in April 1943 it was decided to produce the Luchs with the 5 cm KwK 39 L/60 from vehicle no. 101 (the original order of 800 was to include 700 as Luchs 5 cm; Panzerspähwagen II (5 cm) VK 13.03), in a new Daimler-Benz turret with the hull hatches moved forward. No 5 cm vehicle was completed, so the turret box and gun height here are game estimates (bigger box than the 20 mm turret, which the 5 cm gun did not fit). E fighting_withdrawal: the proposal's suggestion."
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 30,
+      "slope_deg": 17
+    },
+    "side": {
+      "mm": 20,
+      "slope_deg": 5
+    },
+    "rear": {
+      "mm": 20,
+      "slope_deg": 10
+    },
+    "roof_mm": 13
+  },
+  "historical": {
+    "variant": "Panzer II Ausf. L Luchs = Panzerspähwagen II, Sd.Kfz. 123, VK 13.03: a new chassis (MAN / Daimler-Benz) with interleaved road wheels, not a refitted Panzer II (Jentz & Doyle, Panzer Tracts 2-2)",
+    "production": "100 built Sep 1943 - Jan 1944 (serial 200101-200200) by MAN; Wikipedia 'Luchs (tank)' says Sept 1942 in one place; 800 ordered, 700 of them planned as Luchs 5 cm",
+    "weight_t": 11.8,
+    "crew": 4,
+    "crew_note": "commander / gunner, loader, driver, radio operator",
+    "engine": "Maybach HL 66 P, 6-cyl petrol",
+    "engine_hp": 180,
+    "engine_hp_note": "metric PS; one vehicle was fitted with a Tatra 103 diesel (220 PS)",
+    "power_to_weight_hp_t": 15.3,
+    "transmission": "Aphon SSG 48, 6 forward / 1 reverse",
+    "max_speed_kmh": 60,
+    "offroad_speed_kmh": 30,
+    "offroad_speed_note": "estimated (not found); road range 260-290 km",
+    "turret_traverse_dps": 15,
+    "turret_traverse_note": "hand crank, real rate not found (estimated); game 50",
+    "gun_elevation_deg": [
+      -9.5,
+      20
+    ],
+    "ammo_stowage": 320,
+    "ammo_stowage_note": "320 rounds (Wikipedia 'Luchs (tank)') or 330 (Wikipedia 'Panzer II'); 2250 rounds MG",
+    "dimensions_m": {
+      "hull_length": 4.63,
+      "width_over_tracks": 2.48,
+      "height_overall": 2.21,
+      "ground_clearance": 0.4,
+      "hull_roof_height": "1.40 (estimated)",
+      "turret_roof_height": "2.02 (estimated; the 2.21 includes the commander's hatch)",
+      "gun_axis_height": "1.62 (estimated)"
+    },
+    "model_dims_m": {
+      "_doc": "For the 3D modeller. 'est' = estimated.",
+      "road_wheels": "5 large interleaved (Schachtellaufwerk) per side, dia 0.735 (Wikipedia), two rows; slack track, no return rollers",
+      "track": "estimated ~0.30 wide; the track runs slack over the wheels (no return rollers)",
+      "hull": "three-piece beak nose, front 30 mm sloped 10-25 deg; box superstructure",
+      "turret": "small three-man-less two-man turret (commander / gunner and loader), Nebelwurfgerät 39 smoke dischargers on the turret sides",
+      "turret_ring": "~1.2 (est)"
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "hull_front": "30 @ 10-25 (three-piece beak)",
+      "hull_sides": "20",
+      "hull_rear": "20",
+      "hull_roof": "13 (engine deck) / 10",
+      "floor": "10",
+      "turret_front": "30",
+      "turret_mantlet": "30",
+      "turret_sides": "20",
+      "turret_rear": "20",
+      "turret_roof": "10-20 (valka.cz 10; tank-afv.com 20: conflict)"
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 30,
+          "slope_deg": 17
+        },
+        "side": {
+          "mm": 20,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 20,
+          "slope_deg": 10
+        },
+        "roof_mm": 13
+      },
+      "turret": {
+        "front": {
+          "mm": 30,
+          "slope_deg": 10
+        },
+        "side": {
+          "mm": 20,
+          "slope_deg": 20
+        },
+        "rear": {
+          "mm": 20,
+          "slope_deg": 20
+        },
+        "roof_mm": 10
+      }
+    },
+    "armour_note": "game: front 30 @ 17 (hull beak 10-25 deg, mean), side 20 @ 5, rear 20 @ 10, roof 13; some units added 20 mm plates to the front (Wikipedia) = kit luchs_front_plate"
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia 'Luchs (tank)' (en): 11.8 t, 4.63 x 2.48 x 2.21 m, crew 4, HL 66 P 180 PS, 60 km/h, 30 mm front sloped 10-25, 20 sides / rear, 13 top, 10 bottom, 320 rounds 20 mm, 5 cm KwK 39 L/60 turret ordered April 1943 and never built, 100 built, wheel dia 735 mm",
+    "Wikipedia 'Panzer II' (en): Ausf. L 6-speed gearbox, 330 rounds of 20 mm and 2250 of 7.92 mm, 60 km/h",
+    "Wikipedia 'Luchs (tank)' bibliography: Jentz & Doyle, Panzer Tracts No. 2-2 (2007); Chamberlain & Doyle (1999)",
+    "valka.cz 'Pz.Kpfw. II Ausf. L Luchs': Panzerspähwagen II (5 cm)(VK 13.03) planned from the 101st vehicle, new turret by Daimler-Benz, hatches moved forward; hull front 20-30, sides 20, rear 20, roof 10, floor 5.5; turret front 30, sides 20, roof 10",
+    "tank-afv.com 'Sd.Kfz.123 Panzer II Luchs': nose 30 mm on a three-piece beak sloped 10-25 deg, turret top 20, engine deck 13, floor 10",
+    "tankhistoria.com 'Luchs' (cited by design/ROSTER_PROPOSAL.md): development overview with the proposed 50 mm armament (page not retrievable, not re-checked)"
+  ],
+  "estimated": [
+    "hp",
+    "price",
+    "mobility",
+    "turret.traverse_dps",
+    "shape.hull.height_m",
+    "shape.hull.front_inset_from_m",
+    "shape.hull.front_top_inset_m",
+    "shape.turret",
+    "shape.muzzle",
+    "historical.offroad_speed_kmh",
+    "historical.turret_traverse_dps",
+    "historical.model_dims_m",
+    "armour",
+    "configurations[gun_50].price",
+    "configurations[gun_50].shape"
+  ],
+  "note": "Luchs (Pz II Ausf. L, VK 13.03) at tier 2, a distinct chassis (the proposal, design/ROSTER_PROPOSAL.md T2). 50 mm fit checked (Wikipedia 'Luchs (tank)', valka.cz): the 5 cm KwK 39 L/60 was decided for production in April 1943 (700 of the 800 ordered), needing a new Daimler-Benz turret; mass production never started and no 5 cm vehicle was completed; hence label game_fit. Researched: weight, dimensions, engine, speed, armour 30 / 20 / 20 / 13, ammunition, wheel diameter. Estimated: hull roof (the 2.21 m includes the commander's hatch), turret box, front lean (three-piece beak, ~0.7 m behind the nose at the roof), gun heights. Game values: hp 480 (T2 light low end), speed 14.5 m/s (60 km/h = 16.7, capped at the 14.5 light cap), turn rates, traverse 50, price 1500 (T2 family price), no balancing. Armour (ADR 0023): front 30 @ 17, side 20 @ 5, rear 20 @ 10, roof 13. Kit: luchs_front_plate (the 20 mm plates some units bolted on). No Schürzen or engine line (no basis). Note: the gun's barrel_length_m overrides the tank's (data/README composition), so the Luchs carries the 20 mm gun file's 2.2 m and the 5 cm file's 3.6 m from its pivot -0.25 (tip ~1.0 m past the 4.63 m hull's nose: oversized, game fit)."
+}

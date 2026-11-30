@@ -145,11 +145,166 @@
       "id": "m10",
       "name": "M10 tank destroyer (3-inch)",
       "role": "td",
-      "planned": true,
+      "price": 700,
+      "stock": false,
       "abilities": {
         "E": "fighting_withdrawal"
       },
-      "note": "Open-top turret on a new upper hull, needs a model."
+      "guns": [
+        {
+          "gun": "m7_3in",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "shape": {
+        "hull": {
+          "length_m": 5.97,
+          "width_m": 3.05,
+          "height_m": 1.8,
+          "front_inset_from_m": 0.85,
+          "front_top_inset_m": 1.3,
+          "rear_inset_from_m": 0.8,
+          "rear_top_inset_m": 0.7
+        },
+        "turret": {
+          "length_m": 2.9,
+          "width_m": 2.4,
+          "height_m": 0.77,
+          "pivot_offset_m": 0.0,
+          "box_offset_m": -0.45,
+          "ring_height_m": 1.8
+        },
+        "muzzle": {
+          "barrel_length_m": 3.84,
+          "height_m": 2.11
+        }
+      },
+      "armour": {
+        "front": {
+          "mm": 40,
+          "slope_deg": 55
+        },
+        "side": {
+          "mm": 22,
+          "slope_deg": 25
+        },
+        "rear": {
+          "mm": 22,
+          "slope_deg": 20
+        },
+        "roof_mm": 8
+      },
+      "mobility": {
+        "speed_mult": 1.1,
+        "traverse_mult": 0.4
+      },
+      "exclude_kits": [
+        "m4_front_applique",
+        "m4_side_applique"
+      ],
+      "exclude_engines": [
+        "m4_r975_tune"
+      ],
+      "source": "historical",
+      "refs": [
+        "afvdatabase.com '3\" GMC M10' (https://afvdatabase.com/usa/3ingmcm10.html), after Hunnicutt / Ordnance data: 29,600 kg, hull length without gun 597.2 cm, width 305 cm, height over AA MG 290 cm, tread 211 cm, ground clearance 43 cm, fire height 211 cm, ring 175 cm, gun overhang 85.6 cm, 3\" Gun M7 in mount M5 +30 / -10, 54 rounds, 375 hp net GM 6046 twin diesel, 48 km/h dash / 40 sustained, hull armour upper front 1.5 in @ 55, lower front 2.0 in @ 0-56, upper sides / rear 0.75 in @ 38, lower sides / rear 1.0 in @ 0, front top 0.75 in, rear top 0.375 in; turret front (gun shield) 2.25 in @ 45, sides 1.0 in @ 15, rear 1.0 in, top 0.75 in (front third only)",
+        "Wikipedia 'M10 tank destroyer' (en): glacis 38 mm @ 55, upper sides and rear 19 mm @ 38, pentagonal manually rotated open-topped turret, 25 mm sides sloping 15 deg, partial 19 mm roof over the front third, 57 mm gun shield sloped 45 deg, lower hull 25 mm sides and rear, 'very slow turret rotation ... hand crank ... approximately 80 seconds to rotate a full 360 degrees', 5.97 m hull / 6.83 m with gun, 3.05 m wide, 29.6 t, 40-48 km/h",
+        "ww2armor.org 'M10 GMC' (about-m10): 29.6 t, 22 ft 5 in long, 10 ft wide, 9 ft 6 in tall, 54 rounds"
+      ],
+      "estimated": [
+        "price",
+        "hp",
+        "shape",
+        "armour",
+        "mobility.speed_mult",
+        "mobility.traverse_mult",
+        "historical.model_dims_m"
+      ],
+      "historical": {
+        "variant": "3-inch Gun Motor Carriage M10 (GM 6046 twin diesel), M4A2-based lower hull with a new sloped upper hull and an open-topped pentagonal turret; M10A1 had a Ford GAA V8 on the M4A3 hull",
+        "weight_t": 29.6,
+        "crew": 5,
+        "engine": "General Motors 6046, twin 6-cyl 2-stroke diesels",
+        "engine_hp": 375,
+        "engine_hp_note": "net (410 gross); 12.7 hp/t; M10A1 Ford GAA 450 hp",
+        "max_speed_kmh": 48,
+        "max_speed_kmh_note": "48 km/h dash, 40 km/h sustained (afvdatabase; Wikipedia 40-48 km/h); the M4A1 in this file is 39 / 34 km/h",
+        "turret_traverse_dps": 4.5,
+        "turret_traverse_note": "hand-cranked, about 80 s for 360 deg (Wikipedia); the barrel was so heavy that the turret could not traverse on a slope above 4 deg until the 3,600 lb counterweights were added (Dec 1942). The game uses traverse_mult 0.4 (20 deg/s vs the Sherman's 50): real 4.5 vs the Sherman's 24 would be 0.19; estimated, so it reads 'slow' without being unplayable",
+        "gun_elevation_deg": [
+          -10,
+          30
+        ],
+        "ammo_stowage": 54,
+        "ammo_stowage_note": "48 in the sponson racks, 6 ready in the turret rear",
+        "dimensions_m": {
+          "hull_length": 5.97,
+          "length_with_gun": 6.83,
+          "width": 3.05,
+          "height_over_aa_mg": 2.9,
+          "fire_height": 2.11,
+          "turret_ring_diameter": 1.75,
+          "gun_overhang": 0.856,
+          "ground_clearance": 0.43,
+          "tread": 2.11,
+          "hull_roof_height": "1.8 (estimated: M10 overall height without the MG about 2.57 m less the 0.77 m open turret)"
+        },
+        "armour": {
+          "hull": {
+            "front": {
+              "mm": 38,
+              "slope_deg": 55
+            },
+            "side": {
+              "mm": 19,
+              "slope_deg": 38
+            },
+            "rear": {
+              "mm": 19,
+              "slope_deg": 38
+            },
+            "roof_mm": 19
+          },
+          "turret": {
+            "front": {
+              "mm": 57,
+              "slope_deg": 45
+            },
+            "side": {
+              "mm": 25,
+              "slope_deg": 15
+            },
+            "rear": {
+              "mm": 25,
+              "slope_deg": 0
+            },
+            "roof_mm": 19
+          }
+        },
+        "armour_mm_at_deg_from_vertical": {
+          "hull_upper_front_glacis": "38 @ 55",
+          "hull_lower_front": "51 @ 0-56 (cast transmission cover 51)",
+          "hull_upper_sides": "19 @ 38",
+          "hull_lower_sides": "25 @ 0",
+          "hull_upper_rear": "19 @ 38",
+          "hull_lower_rear": "25 @ 0",
+          "hull_roof": "19 front, 9.5 rear",
+          "hull_floor": "13",
+          "turret_front_gun_shield": "57 @ 45",
+          "turret_side": "25 @ 15",
+          "turret_rear": "25 @ 0",
+          "turret_roof": "19 over the front third only, open above the crew"
+        },
+        "armour_note": "Game (ADR 0023, a full replacement set for the conversion, hull-weighted): front 40 @ 55 (the 38 mm glacis, 66 mm line of sight; the turret shield 57 @ 45 = 81 mm), side 22 @ 25 (upper 19 @ 38, lower 25 @ 0), rear 22 @ 20, roof 8 (open top: most of the turret has no roof, hull deck 19 / 9.5). Compared with the M4A1 family set (51 @ 56, 40, 40, 20) it is much thinner: the TD trades armour for the 3-inch gun and ambush.",
+        "model_dims_m": {
+          "_doc": "For the modeller; estimated.",
+          "road_wheels": "as the M4A1: 3 bogies of 2 wheels per side (VVSS), return rollers at the rear of each bogie, 13-tooth sprocket, track T48 0.42 m wide, pitch 0.15, ground contact 3.73 m (afvdatabase)",
+          "turret": "five-sided open-topped turret with a triangular cast gun shield at the front and (from Dec 1942) triangular lead counterweights at the rear (later 'duckbill'); hit box 2.9 x 2.4 x 0.77 m on a 1.8 m ring, centre 0.45 m behind the ring; sloped upper hull (glacis 55 deg from vertical, sides and rear 38 deg)"
+        }
+      },
+      "note": "Tier 2 conversion (ADR 0026 amendment 2026-11-30): the M10 is now built on the Sherman chassis family. Own hull shape (5.97 x 3.05 x 1.8 m with its 55 deg glacis: front leans back from 0.85 m, 1.3 m at the top, and the 38 deg upper rear plate: 0.8 m / 0.7 m), own open turret box (2.9 x 2.4 x 0.77 m on a 1.8 m ring, 0.45 m behind the ring centre), own armour set (the `armour` configuration key replaces the family's), the 3-inch M7 (m7_3in) with the muzzle 3.84 m from the pivot at 2.11 m. Open top = only the low roof_mm 8 (no special rule). Mobility: speed_mult 1.1 (48 km/h dash vs 39: real faster, estimated; 12.65 m/s), traverse_mult 0.4 (hand-cranked, 80 s per turn; 20 deg/s). hp not overridden (600: same chassis weight class; the M10 is as heavy as the M4A1, the thin armour is the cost). Price 700 (a conversion, estimated). The Sherman kits (appliqué patches, M4A2 front hull) and the R975 tune do not apply (excluded: the M10 has its own hull and a diesel). E fighting_withdrawal as proposed. m32, jumbo, firefly, m36 stay planned."
     },
     {
       "id": "m32",
@@ -312,5 +467,5 @@
     "historical.offroad_speed_kmh",
     "armour"
   ],
-  "note": "M4A1 (75 mm) Sherman, mid production (cast hull with 56 deg 51 mm glacis, before the late-1943 47 deg 63.5 mm hull). Hull front = the 51 mm glacis @ 56 deg from vertical (91 mm LOS square-on; the driver/co-driver hatch hoods are only 37-55 deg and weaker, not modelled); sides 38 mm @ 0; rear 38 mm @ 0-10, 10 used; turret front = the cast 76 mm front @ 30 deg (the 76 mm gun shield is vertical, 51 mm rotor shield behind). Dimensions: hull length, width, height over hatch, fire height 2.235 m (88 in), ring 1.75 m are Hunnicutt/afvdatabase; hull roof 1.92 m, turret box (2.05 x 2.0 x 0.725 m above the ring, hatches excluded, centred 0.13 m ahead of the ring), pivot 0.0 m and ring-to-muzzle 2.80 m (muzzle inside the 5.84 m overall length, 0.0 gun overhang) are measured off the 4-view drawing (model m4_75). Real reverse speed not found. Game mobility/hp/traverse are the briefed tuned values: 11.5 m/s = 41 km/h vs 34-39 real. Real traverse 24 deg/s vs game 50. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 51 mm @ 56, side 40 @ 0, rear 40 @ 5, roof 20 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour. Family (ADR 0026, 0028): this file is the Sherman family at tier 2; its configurations (75 mm stock, 76 mm in the T23 turret, 105 mm howitzer, planned M10 / M32 / Jumbo / Firefly / M36) hold the gun lines (the old upgrades.guns, prices carried over unchanged: no balancing) and E abilities (the old apcr_burst became hvap on the 76); kits and engines stay family-wide. The top-level role and gun are the stock configuration's (gun_75, m3_75). B057: the gun_76 / howitzer_105 configurations override the turret box, the side kit the hull width. Hull front hit shape (sandbox feedback 2026-11-30, measured off the builder spec, estimated): m4_75 (upper hull loft rings + nose profile, builder spec): the glacis (54 deg from vertical, 35 deg from horizontal) runs from the roof at y = 1.38 m to y = 2.4 m / z = 1.2 m; the line through it reaches the box front (2.92 m, the fender tip) at z = 0.84 m, so the front leans back from 0.84 m and sits 1.54 m behind the front end at the 1.92 m roof; the nose casting and every hull point of the spec lie inside it (max overshoot 1 cm). The rear is left vertical: the engine deck falls only 0.26 m over 2 m (a deck, not a plate; it would make deck hits count as rear)."
+  "note": "M4A1 (75 mm) Sherman, mid production (cast hull with 56 deg 51 mm glacis, before the late-1943 47 deg 63.5 mm hull). Hull front = the 51 mm glacis @ 56 deg from vertical (91 mm LOS square-on; the driver/co-driver hatch hoods are only 37-55 deg and weaker, not modelled); sides 38 mm @ 0; rear 38 mm @ 0-10, 10 used; turret front = the cast 76 mm front @ 30 deg (the 76 mm gun shield is vertical, 51 mm rotor shield behind). Dimensions: hull length, width, height over hatch, fire height 2.235 m (88 in), ring 1.75 m are Hunnicutt/afvdatabase; hull roof 1.92 m, turret box (2.05 x 2.0 x 0.725 m above the ring, hatches excluded, centred 0.13 m ahead of the ring), pivot 0.0 m and ring-to-muzzle 2.80 m (muzzle inside the 5.84 m overall length, 0.0 gun overhang) are measured off the 4-view drawing (model m4_75). Real reverse speed not found. Game mobility/hp/traverse are the briefed tuned values: 11.5 m/s = 41 km/h vs 34-39 real. Real traverse 24 deg/s vs game 50. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 51 mm @ 56, side 40 @ 0, rear 40 @ 5, roof 20 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour. Family (ADR 0026, 0028): this file is the Sherman family at tier 2; its configurations (75 mm stock, 76 mm in the T23 turret, 105 mm howitzer, M10 built (2026-11-30), planned M32 / Jumbo / Firefly / M36) hold the gun lines (the old upgrades.guns, prices carried over unchanged: no balancing) and E abilities (the old apcr_burst became hvap on the 76); kits and engines stay family-wide. The top-level role and gun are the stock configuration's (gun_75, m3_75). B057: the gun_76 / howitzer_105 configurations override the turret box, the side kit the hull width. Hull front hit shape (sandbox feedback 2026-11-30, measured off the builder spec, estimated): m4_75 (upper hull loft rings + nose profile, builder spec): the glacis (54 deg from vertical, 35 deg from horizontal) runs from the roof at y = 1.38 m to y = 2.4 m / z = 1.2 m; the line through it reaches the box front (2.92 m, the fender tip) at z = 0.84 m, so the front leans back from 0.84 m and sits 1.54 m behind the front end at the 1.92 m roof; the nose casting and every hull point of the spec lie inside it (max overshoot 1 cm). The rear is left vertical: the engine deck falls only 0.26 m over 2 m (a deck, not a plate; it would make deck hits count as rear)."
 }

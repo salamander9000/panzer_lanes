@@ -1,0 +1,254 @@
+{
+  "id": "pz3",
+  "name": "Panzer III Ausf. L",
+  "side": "germany",
+  "nation": "germany",
+  "role": "medium",
+  "tier": 1,
+  "hp": 500,
+  "mobility": {
+    "max_fwd_mps": 11.0,
+    "max_rev_mps": 4.4,
+    "accel_mps2": 4.8,
+    "brake_mps2": 7.0,
+    "turn_dps": 58,
+    "turn_dps_moving": 48,
+    "mass_class": "medium"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 5.56,
+      "width_m": 2.95,
+      "height_m": 1.65,
+      "front_inset_from_m": 0.85,
+      "front_top_inset_m": 1.0
+    },
+    "turret": {
+      "length_m": 2.3,
+      "width_m": 2.05,
+      "height_m": 0.55,
+      "pivot_offset_m": 0.0,
+      "box_offset_m": -0.12,
+      "ring_height_m": 1.65
+    },
+    "muzzle": {
+      "barrel_length_m": 3.6,
+      "height_m": 1.9
+    }
+  },
+  "turret": {
+    "traverse_dps": 45,
+    "casemate": false
+  },
+  "gun": "kwk39_l60",
+  "price": 900,
+  "upgrades": {
+    "kits": [
+      {
+        "kit": "pz3_schuerzen",
+        "price": 250
+      }
+    ],
+    "engines": [
+      {
+        "engine": "pz3_hl120_tune",
+        "price": 200,
+        "requires": null
+      }
+    ]
+  },
+  "configurations": [
+    {
+      "id": "gun_50",
+      "name": "50 mm KwK 39 L/60",
+      "role": "medium",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "vision_port_shot"
+      },
+      "guns": [
+        {
+          "gun": "kwk39_l60",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "note": "Historical: Ausf. J (1942) with the L/60 and the Ausf. L (the J with the 20 mm spaced front plates). E vision_port_shot: the proposal's suggestion (Zeiss optics, the Pz III's three-man turret)."
+    },
+    {
+      "id": "short_75",
+      "name": "Short 75 mm (L/24)",
+      "role": "medium",
+      "price": 400,
+      "stock": false,
+      "abilities": {
+        "E": "quick_lay"
+      },
+      "guns": [
+        {
+          "gun": "kwk37_l24",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "note": "Historical: the Panzer III Ausf. N (1942-43, 7.5 cm KwK 37 L/24, the Pz IV F1's gun, HEAT for self-defence) on the same hull armour as the Ausf. L. E quick_lay: the proposal's suggestion."
+    },
+    {
+      "id": "engineer",
+      "name": "Engineer (game conversion)",
+      "role": "support",
+      "planned": true,
+      "abilities": {
+        "E": "rapid_construction"
+      },
+      "labels": [
+        "game_fit"
+      ],
+      "note": "Game conversion of the Pz III chassis; how it fights is open (ADR 0026)."
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 60,
+      "slope_deg": 15
+    },
+    "side": {
+      "mm": 30,
+      "slope_deg": 5
+    },
+    "rear": {
+      "mm": 45,
+      "slope_deg": 10
+    },
+    "roof_mm": 12
+  },
+  "historical": {
+    "variant": "Ausf. L (Sd.Kfz. 141/1), the Ausf. J with the long 5 cm and 20 mm spaced front plates, Jun 1942 - Jun 1943 (1470 built); Ausf. N (short 75) on the same armour",
+    "weight_t": 22.5,
+    "weight_t_note": "Panzernet 22.5 t (L and M); Wikipedia 23.0 t for the family; wardrawings.be quotes 21.3 t (L) / 22.3 t (J late); Ausf. N 23 t",
+    "crew": 5,
+    "engine": "Maybach HL 120 TRM, 12-cyl petrol",
+    "engine_hp": 300,
+    "engine_hp_note": "metric PS at 3000 rpm; ~265 PS governed in service (panzerfabrik.net)",
+    "power_to_weight_hp_t": 13.3,
+    "transmission": "ZF SSG 77, 6 forward / 1 reverse",
+    "max_speed_kmh": 40,
+    "max_speed_kmh_note": "road, Wikipedia 'Panzer III' (regulated speed varied with transmission and weight, 'around 40 km/h')",
+    "offroad_speed_kmh": 20,
+    "turret_traverse_dps": 16,
+    "turret_traverse_note": "powered traverse (engine-driven) plus hand crank; real rate not found (estimated ~16 deg/s); game 45",
+    "gun_elevation_deg": [
+      -10,
+      20
+    ],
+    "ammo_stowage": 84,
+    "ammo_stowage_note": "5 cm: 99 -> 84 rounds with the L/60 and the TZF 5e (Panzernet); Ausf. N 64 rounds of 7.5 cm",
+    "mg_ammo_stowage": 3750,
+    "mg_ammo_stowage_note": "estimated from memory, not verified",
+    "dimensions_m": {
+      "hull_length": 5.56,
+      "length_gun_forward": 6.41,
+      "length_note": "Ausf. J hull 5.56, Ausf. L / M with the L/60 6.41 (Panzernet, wardrawings.be); Ausf. N 5.65 incl. the short gun",
+      "gun_overhang_past_nose": 0.85,
+      "width_over_tracks": 2.95,
+      "width_note": "2.97 on the Ausf. M / N; with Schürzen ~3.4 (estimated)",
+      "height_overall_cupola": 2.5,
+      "ground_clearance": 0.385,
+      "hull_roof_height": "1.65 (estimated)",
+      "turret_roof_height": "2.20 (estimated)",
+      "gun_axis_height": "1.9 (estimated)"
+    },
+    "turret_geometry_m": {
+      "ring_diameter": 1.52,
+      "ring_diameter_note": "Pz III ring 1.52 m (wardrawings-type sources; not re-verified for the L)",
+      "ring_position_along_hull": "about the hull centre (estimated)",
+      "shell_extent": "~0.95 ahead of the ring centre to the mantlet face, ~1.3 behind with the stowage bin (estimated)"
+    },
+    "model_dims_m": {
+      "_doc": "For the 3D modeller. 'est' = estimated.",
+      "road_wheels": "6 per side, torsion bar, dia 0.52, tyre width 0.079 (Wikipedia 'Sturmgeschütz III': 520 x 79 mm)",
+      "return_rollers": "3 per side (est)",
+      "track": "Kgs 61/400/120, 400 mm shoe, ~93-99 links per side (est)",
+      "sprocket": "front, 18 teeth, dia ~0.72 (est); idler rear ~0.60 (est)",
+      "hull": "box hull; front: 50 mm nose plate at ~21 deg from vertical, 50 mm superstructure front at ~9 deg, 20 mm spaced plate across the superstructure front and the mantlet (Ausf. L)",
+      "mantlet": "50 mm + 20 mm spaced plate, box ~0.8 wide x 0.45 high (est); barrel KwK 39 L/60 with a small muzzle brake, ~3.0 m (est)"
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "hull_nose_plate": "50 @ 21 (wardrawings.be N: 69 deg from horizontal)",
+      "superstructure_front": "50 + 20 spaced @ 9",
+      "hull_sides": "30 @ 0",
+      "hull_rear": "50",
+      "hull_roof": "16-18 (engine deck 18 on the L?; estimated)",
+      "floor": "16",
+      "turret_front": "57 (= 50 mantlet + 20 spaced mantlet plate on the Ausf. L, wardrawings 57+20) @ 15",
+      "turret_sides": "30 @ 25",
+      "turret_rear": "30 @ 15",
+      "turret_roof": "10"
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 70,
+          "slope_deg": 15
+        },
+        "side": {
+          "mm": 30,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 50,
+          "slope_deg": 10
+        },
+        "roof_mm": 17
+      },
+      "turret": {
+        "front": {
+          "mm": 77,
+          "slope_deg": 15
+        },
+        "side": {
+          "mm": 30,
+          "slope_deg": 25
+        },
+        "rear": {
+          "mm": 30,
+          "slope_deg": 15
+        },
+        "roof_mm": 10
+      }
+    },
+    "armour_note": "hull front 50 + 20 spaced and turret front 57 + 20 spaced are given as the sum of plate and spaced plate; the game counts the spaced plate as a half (front 60 @ 15 = 50 + 10) because a plate at a gap is worth less than a single plate; turret roof 10 (hull deck 16-18)"
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia 'Panzer III' (en): armour Ausf. J 50 mm front / rear, J1/L/M + 20 mm offset plate on front hull and turret, Schürzen 5 / 8 mm on M, KwK 39 L/60 from Ausf. J, Ausf. N 7.5 cm KwK 37 L/24, HL 120 TRM 300 PS, 40 km/h, production counts (L 1470, M 517, N 614)",
+    "panzernet.net 'Panzerkampfwagen III' technical-data table: Ausf. J 21.6 t 5.56 m, L 22.5 t 6.41 m, M 22.5 t 6.41 m, N 23 t 5.65 m; width 2.95 / 2.97, height 2.50; L: ammunition 99 -> 84 rounds, TZF 5e",
+    "panzerfabrik.net 'Panzer III': Ausf. J 5.49 x 2.95 x 2.50 m, 50 mm front / rear, 30 mm side, 10 mm roof, HL 120 TRM 265 hp, 40 km/h, 155 km range",
+    "wardrawings.be Pz.Kpfw III Ausf.N / L data sheets (via web search snippets): hull 50 mm @ 69 deg, superstructure 50+20 / 50 @ 81 deg, turret 57+20 / 57 @ 75 deg (angles from horizontal), side 30 @ 90; length with gun 6.41 m, barrel overhang 0.85 m (J / L), width 2.95",
+    "Wikipedia 'Sturmgeschütz III' (en): road-wheel and tyre size 520 x 79 mm, Pz III hull family",
+    "data/tanks/germany/pz4g.json (same HL 120 TRM, ring and hit-box conventions)"
+  ],
+  "estimated": [
+    "hp",
+    "price",
+    "mobility",
+    "turret.traverse_dps",
+    "shape.hull.height_m",
+    "shape.hull.front_inset_from_m",
+    "shape.hull.front_top_inset_m",
+    "shape.turret",
+    "shape.muzzle",
+    "historical.offroad_speed_kmh",
+    "historical.turret_traverse_dps",
+    "historical.turret_geometry_m",
+    "historical.mg_ammo_stowage",
+    "historical.model_dims_m",
+    "armour",
+    "configurations[short_75].price",
+    "upgrades"
+  ],
+  "note": "Panzer III, tier 1 medium (ADR 0026 tiers 0-2 round). Variant: Ausf. L (the J/L/M hull with 50 mm + 20 mm spaced front, KwK 39 L/60), gun_50 stock; short_75 is the Ausf. N fit (N was built on L / M hulls and reworked tanks with the same armour, 7.5 cm KwK 37 L/24; 614-700 built). Researched: armour (Wikipedia, wardrawings.be angles from the Ausf. N sheet: hull 50 @ 69 deg from horizontal = 21 deg from vertical, superstructure 50+20 @ 81 deg = 9, turret 57+20 @ 75 deg = 15), weight (22.5 t Panzernet; 22.7 / 21.3 in other sources), dimensions (hull 5.56 incl. the Ausf. J figure, 6.41 m with the L/60 gun, 2.95 wide, 2.50 over the cupola), engine, speed. Estimated: hull roof height 1.65 m (the 2.50 m includes the cupola), turret box (ring 1.52 m, box 2.3 x 2.05 x 0.55), front lean (nose plate vertical-ish to 0.85 m, the superstructure front ~1.0 m behind the nose at roof level), gun axis 1.9 m, wheel sizes. No scale drawing was measured (wardrawings.be pages could not be retrieved, only their search snippets). Game values (hp 500 = T1, speed 11.0 m/s for 40 km/h, turn, traverse x ~3, prices) are first guesses, no balancing. Armour (ADR 0023): one set: front 60 @ 15 = 50 mm plate plus the 20 mm spaced plate counted as +10, side 30 @ 5, rear 45 @ 10 (hull rear 50, turret 30, weighted to the hull), roof 12 (hull 16-18, turret 10). Kits: Schürzen (Ausf. L/M, 1943) and the engine tune; no front kit (the 20 mm plate is in the base). The planned engineer conversion stays planned. Barrel lengths: the guns' barrel_length_m override the tank's: 3.6 from the pivot for the 5 cm (real tip 3.63: ok), but the short 75 (kwk37_l24) has 2.05 from the pivot while the real Ausf. N tip is about the hull nose (~2.9), ~0.85 m short (existing gun file, not changed)."
+}

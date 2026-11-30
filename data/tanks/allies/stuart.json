@@ -1,0 +1,230 @@
+{
+  "id": "stuart",
+  "name": "Light Tank M5A1 Stuart",
+  "side": "allies",
+  "nation": "usa",
+  "role": "light",
+  "tier": 0,
+  "hp": 400,
+  "mobility": {
+    "max_fwd_mps": 14.0,
+    "max_rev_mps": 5.6,
+    "accel_mps2": 6.0,
+    "brake_mps2": 8.5,
+    "turn_dps": 75,
+    "turn_dps_moving": 62,
+    "mass_class": "light"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 4.5,
+      "width_m": 2.24,
+      "height_m": 1.52,
+      "front_inset_from_m": 0.75,
+      "front_top_inset_m": 0.85
+    },
+    "turret": {
+      "length_m": 2.4,
+      "width_m": 1.9,
+      "height_m": 0.8,
+      "pivot_offset_m": 0.1,
+      "box_offset_m": -0.25,
+      "ring_height_m": 1.52
+    },
+    "muzzle": {
+      "barrel_length_m": 2.2,
+      "height_m": 1.97
+    }
+  },
+  "turret": {
+    "traverse_dps": 55,
+    "casemate": false
+  },
+  "gun": "m6_37",
+  "price": 0,
+  "configurations": [
+    {
+      "id": "gun_37",
+      "name": "37 mm Gun M6",
+      "role": "light",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "stabilizer"
+      },
+      "guns": [
+        {
+          "gun": "m6_37",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "note": "Stock Stuart. E stabilizer has a real basis: the M5A1 turret had the Westinghouse gyro-stabilizer (elevation only) and the Stuart was meant to fire on the move."
+    },
+    {
+      "id": "twin_50",
+      "name": "Turreted twin .50 Browning M2HB",
+      "role": "light",
+      "price": 250,
+      "stock": false,
+      "abilities": {
+        "E": "stabilizer"
+      },
+      "guns": [
+        {
+          "gun": "m2hb_twin",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "labels": [
+        "fictional"
+      ],
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 1.7,
+          "height_m": 1.97
+        }
+      },
+      "note": "FICTIONAL fit (no Stuart had a turret with two .50 M2HB). Magazine gun: 14 rounds at 0.13 s, 11 damage and 24 / 19 / 13 mm pen per round (m2hb_twin), reload 4.5 s. Against the other starters' game armour it beats thin side / rear plates (Panzer II 15-20 mm, the Stuart's own 25 mm side only on partial damage) and not 30+ mm fronts: the side-and-rear flanker the proposal asks for. Same hull, armour and turret box as the 37 mm Stuart; price 250 (cheap T0 option, estimated)."
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 32,
+      "slope_deg": 45
+    },
+    "side": {
+      "mm": 25,
+      "slope_deg": 0
+    },
+    "rear": {
+      "mm": 25,
+      "slope_deg": 20
+    },
+    "roof_mm": 13
+  },
+  "historical": {
+    "variant": "M5A1 (Stuart VI in British service), late production 1943-44: welded sloped hull, M3A3-type turret with rear bustle and SCR-508 radio, Cadillac twin V8, gyro stabilizer, 147 rounds of 37 mm",
+    "variant_choice": "M5A1 rather than M3A1: the most numerous late model (6,810 built + 775 converted vs 4,621 M3A1), the Stuart that US and British units fielded in Normandy and north-west Europe 1944-45, welded sloped hull and the roomy bustle turret (a better base for the invented twin .50 fit). The M3A1 (Continental radial, riveted hull, 1941-43) is the desert / early-war model.",
+    "production": "first acceptance Nov 1942; M5 (Apr 1942) had the small M3A1 turret",
+    "weight_t": 15.2,
+    "weight_t_note": "33,500 lb combat weight with rubber tracks (afvdatabase); Tank Encyclopedia 16.5 t, M5 15.0 t",
+    "crew": 4,
+    "engine": "Twin Cadillac Series 42, 90 deg V8 petrol, two Hydra-Matic transmissions",
+    "engine_hp": 220,
+    "engine_hp_note": "net, 110 per engine at 3,400 rpm (296 gross at 3,200); 14.5 hp/t net",
+    "power_to_weight_hp_t": 14.5,
+    "max_speed_kmh": 58,
+    "max_speed_kmh_note": "36 mph level road; 29-30 km/h off road (Tank Encyclopedia / BAIV: 18 mph)",
+    "offroad_speed_kmh": 29,
+    "turret_traverse_dps": 24,
+    "turret_traverse_note": "24 deg/s max, hydraulic power or manual (afvdatabase), 360 deg",
+    "gun_elevation_deg": [
+      -10,
+      20
+    ],
+    "ammo_stowage": 147,
+    "mg_ammo_stowage": "6,750 .30 cal (3 x M1919: coaxial, bow, AA pintle)",
+    "dimensions_m": {
+      "hull_length": 4.34,
+      "hull_length_note": "4.34 m without gun and sand shields (M5, afvdatabase); 4.84 m over sand shields and rear stowage box (M5A1); hit box 4.5 m = hull plus the rear stowage",
+      "width": 2.24,
+      "width_note": "2.24 m without sand shields, 2.30 m over them",
+      "height_over_aa_mg": 2.57,
+      "height_overall": 2.33,
+      "height_note": "Tank Encyclopedia 2.33 m (7 ft 8 in) without the AA mount",
+      "fire_height": 1.97,
+      "turret_ring_diameter": 1.187,
+      "ground_clearance": 0.42,
+      "tread": 1.86,
+      "hull_roof_height": "1.52 (estimated: overall 2.33 less the 0.8 m turret)",
+      "gun_overhang": 0.0
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "hull_upper_front_glacis": "28.6 @ 48",
+      "hull_lower_front_cast": "44.5 @ 23 (M5A1 38-64 @ 0-23 in some data)",
+      "hull_sides": "25.4 @ 0",
+      "hull_rear": "25.4 @ 49 upper, 25.4 @ 0 middle, 25.4 @ 17 lower",
+      "hull_roof": "12.7 @ 90",
+      "hull_floor": "12.7 / 9.5",
+      "turret_front": "44.5 @ 10",
+      "turret_gun_shield_cast": "51 @ 0-14",
+      "turret_side": "31.8 @ 0",
+      "turret_rear": "31.8 @ 0",
+      "turret_roof": "12.7 @ 75-90",
+      "note": "Wikipedia 'M3 Stuart' lists the earlier M3: 38 mm upper front hull, 44 lower, 51 mantlet, 38 turret sides, 25 hull sides and rear"
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 29,
+          "slope_deg": 48
+        },
+        "side": {
+          "mm": 25,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 25,
+          "slope_deg": 20
+        },
+        "roof_mm": 13
+      },
+      "turret": {
+        "front": {
+          "mm": 45,
+          "slope_deg": 10
+        },
+        "side": {
+          "mm": 32,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 32,
+          "slope_deg": 0
+        },
+        "roof_mm": 13
+      }
+    },
+    "armour_note": "Game (ADR 0023 blend, weighted to the hull): front 32 mm @ 45 (line of sight 45 mm: between the 29 @ 48 glacis = 43 mm and the 44.5 @ 10 turret = 45 mm, 51 mm shield), side 25 (the hull; turret 32), rear 25 @ 20 (upper rear plate 25 @ 49, middle rear 25 @ 0, turret rear 32 @ 0), roof 13. The 25 mm sides and rear are what the 20 mm and .50 starters have to work on.",
+    "model_dims_m": {
+      "_doc": "For the 3D modeller; x across, y forward of the hull centre (hull box 4.5 m, nose y = +2.25). All estimated unless sourced.",
+      "road_wheels": "4 per side (2 bogies of 2 wheels), diameter about 0.56 (est), rubber tyred",
+      "return_rollers": "3 per side",
+      "sprocket": "14-tooth front drive (afvdatabase), idler trailing at the rear",
+      "track": "T16E1 rubber, width 0.295, pitch 0.14, 66 shoes per side, ground contact length 2.97 (afvdatabase)",
+      "turret": "ring 1.187 m (46.75 in); M3A3-type turret with a rear bustle; the hit box 2.4 x 1.9 x 0.8 m is centred 0.25 m behind the ring (the bustle), ring 0.1 m ahead of the hull centre (est.)",
+      "glacis": "29 mm plate 48 deg from vertical (42 deg from horizontal) from the lower nose cast (about 0.75 m high) to the hull roof"
+    }
+  },
+  "source": "historical",
+  "refs": [
+    "afvdatabase.com 'Light Tank M5 Stuart' (https://afvdatabase.com/usa/m5stuart.html), data from Hunnicutt, Stuart: A History of the American Light Tank: M5A1 33,500 lb, 2 x Cadillac Series 42 (220 hp net), 58 km/h, 147 x 37 mm, +20 / -10, 24 deg/s, hull upper front 1.125 in @ 48, sides 1.0 in, rear 1.0 in, turret front 1.5 in @ 10, shield 2.0 in, sides / rear 1.25 in, tops 0.5 in, height over AA mount 101 in, fire height 77.4 in, ring 46.75 in, tread 73.3 in, ground clearance 16.5 in, 3 return rollers, 14-tooth sprocket, T16E1 track 11.6 in",
+    "Wikipedia 'M3 Stuart' (en): M5A1 spec box 15.2 t, 4.84 m with sand shields and stowage box, 2.29 m wide, 2.57 m over the AA mount, 220 hp, 58 km/h, range 160 km; M3 armour 38 / 44 / 51 / 38 / 25 / 25 mm",
+    "Tank Encyclopedia 'Light Tank M5 Stuart' (https://tanks-encyclopedia.com/ww2/us/m5_stuart.php): M5A1 4.62 x 2.39 x 2.33 m, 16.5 t, 58 / 29 km/h road / off-road; Westinghouse gyro stabilizer and oil-gear power traverse in the M5A1 turret",
+    "BAIV 'Restoration of M5A1 Stuart' (baiv.nl): 36 mph road, 18 mph off road, armour 13-51 mm",
+    "/data/hotf/data/units/allies/usa_m5_stuart.json (legacy sheet: 15 t, 220 hp, 58 / 30 km/h, hull 29 / 28 / 25, turret 51 / 32 / 32)"
+  ],
+  "estimated": [
+    "hp",
+    "price",
+    "mobility.max_fwd_mps",
+    "mobility.max_rev_mps",
+    "mobility.accel_mps2",
+    "mobility.brake_mps2",
+    "mobility.turn_dps",
+    "mobility.turn_dps_moving",
+    "turret.traverse_dps",
+    "shape.hull",
+    "shape.turret",
+    "shape.muzzle",
+    "configurations[1].price",
+    "historical.hull_roof_height",
+    "historical.model_dims_m",
+    "armour"
+  ],
+  "note": "Tier 0 light starter, Allies (usa). M5A1 chosen over the M3A1 (see historical.variant_choice). Family (ADR 0026, 0028): configurations gun_37 (37 mm M6, stock, E stabilizer) and the fictional twin_50 (turreted twin .50 M2HB, magazine gun, E stabilizer). No kits / engines: nothing with a real basis on a T0 starter. Researched: armour, weight, engine, speeds, traverse, elevation, dimensions, guns' real data (data/guns/m6_37.json, m2hb_twin.json). Game values (hp 400, mobility, traverse 55 vs real 24, price, armour blend, hit boxes) are first guesses, estimated, no balancing: 14.0 m/s = 50 km/h vs 58 real (the cap for lights is about 14.5). Hit boxes (estimated from the published length / width / height; no drawing measured): hull 4.5 x 2.24 x 1.52 m, front leans back from 0.75 m, top 0.85 m behind the nose (42 deg glacis); turret 2.4 x 1.9 x 0.8 m on a 1.52 m ring, pivot +0.1 m, box -0.25 m (rear bustle); muzzle 2.2 m ring-to-muzzle at 1.97 m (fire height 77.4 in)."
+}

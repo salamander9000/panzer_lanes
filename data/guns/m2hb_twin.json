@@ -1,0 +1,77 @@
+{
+  "id": "m2hb_twin",
+  "name": "Twin .50 Browning M2HB (turreted fit, fictional)",
+  "caliber_mm": 13,
+  "reload_s": 4.5,
+  "shell_speed_mps": 290,
+  "max_range_m": 75,
+  "damage": 11,
+  "arcing": false,
+  "max_elevation_deg": 25,
+  "min_elevation_deg": -10,
+  "barrel_length_m": 1.7,
+  "default_ammo": "ap",
+  "magazine": {
+    "rounds": 14,
+    "interval_s": 0.13
+  },
+  "dispersion": {
+    "base_deg": 1.1,
+    "moving_add_deg": 3.0,
+    "turret_turn_add_deg": 1.8,
+    "recovery_s": 1.2
+  },
+  "ammo": {
+    "ap": {
+      "pen_mm": {
+        "0": 24,
+        "50": 19,
+        "100": 13,
+        "150": 8,
+        "200": 4
+      },
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "pen_mm_by_m": {
+      "100": 24,
+      "500": 19,
+      "1000": 13,
+      "1500": 8,
+      "2000": 4
+    },
+    "pen_mm_by_m_note": "Cartridge .50 AP M2 (about 22.9 g bullet, 890 m/s) at normal incidence (0 deg, a vertical plate): 22 mm face-hardened plate at 91 m (100 yd), 25 mm RHA at 200 m, 19 mm at 500 m (547 yd), 10 mm at 1200 m (US ordnance figures as quoted on Wikipedia '.50 BMG'). 100 m = 24 (between the 22 mm FHA and 25 mm RHA figures), 1000 m = 13 and 1500 m = 8 are interpolated / extrapolated, 2000 m = 4 a guess: estimated. These are normal-incidence values, so no 30 deg conversion (x1.155) is applied.",
+    "plate": "0 deg (normal incidence), US 'complete penetration'",
+    "range_scale": 10,
+    "vertical_conversion": "Values are already vertical-plate mm (0 deg); the game uses them as they are. Game distance d (m) takes the real value at d * range_scale (0 m uses the 100 m value).",
+    "muzzle_velocity_mps": 890,
+    "rate_of_fire_rpm_each": "450-575 (M2HB, single gun), so about 900-1150 rpm for the pair",
+    "magazine_note": "belt-fed (110-round belts in the M2 tank mounts) in reality; the 14-round game clip is an arcade abstraction of a short burst, not a historical magazine",
+    "fit_note": "fictional: no Stuart had a turret with two .50 M2HB in place of the 37 mm (the M5A1 carried .30 Brownings; real multiple .50 mounts were the M16 MGMC quad mount and the M45 Quadmount, not a Stuart turret)."
+  },
+  "source": "estimated",
+  "refs": [
+    "Wikipedia '.50 BMG' (en): M2HB with AP cartridges perforates 22 mm face-hardened plate at 91 m, 25 mm RHA at 200 m, 19 mm at 547 yd; M2 AP 19 mm at 500 m, 10 mm at 1,200 m (survivalmonkey.com ID chart quoting the TM)",
+    "Wikipedia 'M2 Browning': rate of fire 450-575 rpm (M2HB)"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "barrel_length_m",
+    "magazine.rounds",
+    "magazine.interval_s",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.ap.damage_mult",
+    "ammo.ap.pen_mm",
+    "max_elevation_deg",
+    "min_elevation_deg",
+    "historical.pen_mm_by_m"
+  ],
+  "note": "FICTIONAL fit (label fictional on the stuart configuration twin_50): a turreted twin .50 Browning M2HB on the Stuart turret. Magazine gun (ADR 0033): damage 11 and ammo.ap.pen_mm are PER ROUND; the clip is 14 rounds at 0.13 s (1.8 s of fire), then the 4.5 s magazine reload. Pen per round (24 / 19 / 13 / 8 / 4 at game 0 / 50 / 100 / 150 / 200 m) beats thin side and rear plates (Panzer II 15-20 mm) and not the 30+ mm fronts of the other starters; max_range_m 75. Wide spread (1.1 deg base) because it is a machine gun. Real data under historical; the AP table is from the US .50 AP M2 figures (normal incidence). barrel_length_m 1.7 (ring-to-muzzle, the guns sit in the mantlet and project about 0.8 m); elevation +25 / -10 assumed."
+}

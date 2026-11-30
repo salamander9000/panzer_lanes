@@ -5,39 +5,14 @@
     "design/ROSTER_PROPOSAL.md",
     "design/decisions/0026-roster-families-configurations.md"
   ],
-  "note": "families -> configurations; only pz4g and m4_75 are built, the rest planned; tiger1.json and pz4h.json stay as Phase 1 data files but are not in the roster; the old historian draft grid (incl. USSR) was replaced (ADR 0026). Configuration ids, E abilities (suggested, from the proposal's vocabulary) and labels are drafts; no E = open.",
+  "note": "families -> configurations; built: stuart, crusader, matilda2 (T0-T1), m4_75, churchill, m24 (T2; m4_75 incl. the M10 configuration); the rest planned; tiger1.json and pz4h.json stay as Phase 1 data files but are not in the roster; the old historian draft grid (incl. USSR) was replaced (ADR 0026). Configuration ids, E abilities (suggested, from the proposal's vocabulary) and labels are drafts; no E = open.",
   "tiers": [
     {
       "tier": 0,
       "families": [
         {
           "id": "stuart",
-          "name": "M3/M5 Stuart",
-          "nation": "usa",
-          "planned": true,
-          "configurations": [
-            {
-              "id": "gun_37",
-              "name": "37 mm cannon",
-              "role": "light",
-              "abilities": {
-                "E": "stabilizer"
-              }
-            },
-            {
-              "id": "twin_50",
-              "name": "Turreted twin .50 Browning",
-              "role": "light",
-              "abilities": {
-                "E": "stabilizer"
-              },
-              "labels": [
-                "fictional"
-              ],
-              "note": "Must have useful play against other starters, incl. side / rear opportunities under game armour."
-            }
-          ],
-          "note": "Starter light (Q Sprint)."
+          "note": "Starter light: configurations (37 mm M6 stock, fictional twin .50) in data/tanks/allies/stuart.json."
         }
       ]
     },
@@ -46,60 +21,11 @@
       "families": [
         {
           "id": "crusader",
-          "name": "Crusader",
-          "nation": "uk",
-          "planned": true,
-          "configurations": [
-            {
-              "id": "gun_57",
-              "name": "57 mm / 6-pdr",
-              "role": "medium",
-              "abilities": {
-                "E": "quick_lay"
-              }
-            },
-            {
-              "id": "cs_3in",
-              "name": "3-inch CS",
-              "role": "medium",
-              "abilities": {
-                "E": "quick_lay"
-              }
-            }
-          ]
+          "note": "Crusader III: configurations (6-pdr stock, 3-inch CS) in data/tanks/allies/crusader.json."
         },
         {
           "id": "matilda2",
-          "name": "Matilda II",
-          "nation": "uk",
-          "planned": true,
-          "configurations": [
-            {
-              "id": "gun_40",
-              "name": "40 mm / 2-pdr",
-              "role": "heavy",
-              "abilities": {
-                "E": "steady_advance"
-              }
-            },
-            {
-              "id": "cs_3in",
-              "name": "3-inch CS",
-              "role": "heavy",
-              "abilities": {
-                "E": "smoke_shell"
-              }
-            },
-            {
-              "id": "scorpion",
-              "name": "Scorpion",
-              "role": "support",
-              "abilities": {
-                "E": "rapid_construction"
-              }
-            }
-          ],
-          "note": "Early heavy asymmetry (no German heavy at T1) is intentional and needs playtesting."
+          "note": "Matilda II: configurations (2-pdr stock, 3-inch CS, Scorpion planned) in data/tanks/allies/matilda2.json. Early heavy asymmetry (no German heavy at T1) is intentional and needs playtesting."
         },
         {
           "id": "t40_m9",
@@ -134,44 +60,11 @@
         },
         {
           "id": "churchill",
-          "name": "Churchill",
-          "nation": "uk",
-          "planned": true,
-          "configurations": [
-            {
-              "id": "gun_75",
-              "name": "75 mm (VII)",
-              "role": "heavy",
-              "abilities": {
-                "E": "steady_advance"
-              }
-            },
-            {
-              "id": "cs_95",
-              "name": "95 mm CS (VIII)",
-              "role": "heavy",
-              "abilities": {
-                "E": "smoke_shell"
-              }
-            }
-          ]
+          "note": "Churchill VII: configurations (75 mm stock, 95 mm CS VIII) in data/tanks/allies/churchill.json."
         },
         {
           "id": "m24",
-          "name": "M24 Chaffee",
-          "nation": "usa",
-          "planned": true,
-          "configurations": [
-            {
-              "id": "gun_75",
-              "name": "75 mm",
-              "role": "light",
-              "abilities": {
-                "E": "stabilizer"
-              }
-            }
-          ],
-          "note": "Takes the Allied scout slot at tier 2."
+          "note": "M24 Chaffee: configuration gun_75 in data/tanks/allies/m24.json. Takes the Allied scout slot at tier 2."
         }
       ]
     },

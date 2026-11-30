@@ -1,0 +1,81 @@
+{
+  "id": "kwk36_l45_37",
+  "name": "3.7 cm KwK 36 L/45 (Pz II game fit)",
+  "caliber_mm": 37,
+  "reload_s": 3.0,
+  "shell_speed_mps": 235,
+  "max_range_m": 110,
+  "damage": 58,
+  "barrel_length_m": 2.3,
+  "min_elevation_deg": -10,
+  "max_elevation_deg": 25,
+  "default_ammo": "ap",
+  "dispersion": {
+    "base_deg": 0.4,
+    "moving_add_deg": 2.2,
+    "turret_turn_add_deg": 1.1,
+    "recovery_s": 1.5
+  },
+  "ammo": {
+    "ap": {
+      "pen_mm": {
+        "0": 39,
+        "50": 33,
+        "100": 27,
+        "150": 22
+      },
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "pen_mm_by_m": {
+      "100": 34,
+      "500": 29,
+      "1000": 23,
+      "1500": 19
+    },
+    "plate": "30 deg from vertical",
+    "range_scale": 10,
+    "vertical_conversion": "game_mm = round(pen_vs_30deg / cos(30 deg)) = x1.155: the game's effective armour is pure line of sight (mm / cos(slope)), so a gun that defeats t mm at 30 deg from vertical defeats t / cos(30) mm of vertical plate. Game distance d (m) takes the real value at d * range_scale (0 m uses the 100 m value).",
+    "muzzle_velocity_mps": 745,
+    "muzzle_velocity_note": "PzGr 18 / 39 AP 0.658 kg 745 m/s; PzGr 40 (APCR 0.368 kg) 1020 m/s",
+    "other_ammo": {
+      "PzGr 40 APCR": {
+        "mass_kg": 0.368,
+        "muzzle_velocity_mps": 1020,
+        "pen_mm_by_m": {
+          "100": 64,
+          "500": 31
+        },
+        "plate": "30 deg from vertical"
+      },
+      "Sprgr 34 HE": {}
+    },
+    "elevation_deg": [
+      -10,
+      25
+    ],
+    "elevation_note": "as fitted in the Pz III turret (Wikipedia 'Panzer III'); the real Pz II turret never carried this gun",
+    "reload_s": 4.0,
+    "reload_note": "practical tank rate about 15 rpm (estimated; the towed PaK 36 was quoted at 13-15 rpm)"
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia '3.7 cm KwK 36' (en): 37x249R, PzGr.18 0.658 kg 745 m/s pen 34 / 29 / 23 / 19 mm at 100 / 500 / 1000 / 1500 m, PzGr 40 1020 m/s 64 / 31 mm, 30 deg from vertical (panzerworld.com Armor Penetration Table)",
+    "Wikipedia 'Panzer III' (en): KwK 36 L/45 in Ausf. A-G, adequate in 1939-40"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "barrel_length_m",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.ap.damage_mult",
+    "historical.reload_s"
+  ],
+  "note": "Fictional fit for the Panzer II (config gun_37, label fictional): no Panzer II carried it (the 37 mm needs the Pz III's larger ring; the nearest real thing is the 5 cm PaK 38 on the Pz II chassis, Pz.Sfl 1c). The gun itself is real (Pz III Ausf. A-G; the towed twin is the 3.7 cm PaK 36). Game ap = PzGr 18/39 AP 34 / 29 / 23 / 19 mm @30 deg x1.155 -> 39 / 33 / 27 / 22 mm vertical at 0 / 50 / 100 / 150 game m. Game values (reload 3.0 vs real ~4, damage 58, shell speed 235 = 745 m/s x0.316, range, dispersion) are first guesses; range 110 like the main guns. barrel_length_m 2.3 from the pivot, estimated (about 0.1 longer than the 20 mm). Researched: caliber, elevation, PzGr 18 and PzGr 40 pen tables, muzzle velocities."
+}

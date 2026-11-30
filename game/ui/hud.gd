@@ -547,6 +547,13 @@ func _draw_reticle(own: TankState) -> void:
 	# reload ring around the cursor
 	var rr: Dictionary = _cfg["reload_ring"]
 	var frac := 1.0 - clampf(own.reload_left_s / gun.reload_s, 0.0, 1.0)
+	if gun.is_magazine():
+		# magazine gun (ADR 0033): the ring is the magazine reload only (full while rounds are left: the pause between two
+		# rounds of a burst does not animate it); the rounds left show beside it
+		frac = frac if own.mag_reloading() else 1.0
+		_text(mouse + Vector2(float(rr["radius_px"]) + float(rr["width_px"]) + 4.0, float(rr["radius_px"]) * 0.4),
+			"%d/%d" % [own.mag_left, gun.mag_rounds], int(r["range_text_size"]),
+			ViewUtil.color(rr["loading_color"] if own.mag_reloading() else rr["ready_color"]))
 	var rad := float(rr["radius_px"])
 	var width := float(rr["width_px"])
 	draw_arc(mouse, rad, 0.0, TAU, 48, ViewUtil.color(rr["bg_color"]), width, true)

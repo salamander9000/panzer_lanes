@@ -556,9 +556,13 @@ func test_every_built_real_configuration_composes_with_each_of_its_guns() -> voi
 	var real := DataDB.new()
 	assert_eq(real.load_dir("res://data"), PackedStringArray())
 	var rules := SimRules.from_dicts(real.rules("sim"), real.rules("armour"))
+	var legacy: Dictionary = real.abilities()["legacy_ids"]
 	var built := 0
-	for tank_id in ["pz4g", "m4_75"]:
+	var casemates := 0
+	for tank_id in real.tank_ids():   # every real tank with explicit configurations (the roster grows: nothing is listed by hand)
 		var t := real.tank(tank_id)
+		if not TankConfigs.has_explicit(t):
+			continue
 		for c: Dictionary in TankConfigs.list(t):
 			if TankConfigs.is_planned(c):
 				assert_eq(TankDef.check_loadout(real, tank_id, {"configuration": c["id"]}).size(), 1, "%s/%s planned" % [tank_id, c["id"]])
@@ -569,12 +573,23 @@ func test_every_built_real_configuration_composes_with_each_of_its_guns() -> voi
 				assert_eq(TankDef.check_loadout(real, tank_id, l), PackedStringArray(), str(l))
 				var def := TankDef.compose(real, tank_id, l, rules)
 				assert_eq(def.gun.id, gun_id)
-				assert_eq(def.role, c["role"])
-				var legacy: Dictionary = real.abilities()["legacy_ids"]
-				assert_eq(def.ability_e, legacy.get(c["abilities"]["E"], c["abilities"]["E"]), "E of the configuration (legacy ids mapped)")
+				assert_eq(def.role, c["role"], str(l))
+				if c.has("abilities") and (c["abilities"] as Dictionary).has("E"):
+					assert_eq(def.ability_e, legacy.get(c["abilities"]["E"], c["abilities"]["E"]), "E of the configuration (legacy ids mapped): %s" % str(l))
 				assert_eq(def.loadout["configuration"], c["id"])
-				assert_true(def.has_turret)
-	assert_eq(built, 6, "pz4g short_75 / long_75 / howitzer_105, m4_75 gun_75 / gun_76 / howitzer_105")
+				var casemate: bool = bool(c.get("casemate", (t["turret"] as Dictionary).get("casemate", false)))   # a conversion, or a casemate family (StuG III)
+				assert_eq(def.has_turret, not casemate, "a casemate configuration has no turret box: %s" % str(l))
+				assert_eq(def.casemate, casemate, str(l))
+				if casemate:
+					casemates += 1
+					assert_gt(def.gun_arc_rad, 0.0, "a casemate has a gun arc: %s" % str(l))
+				if c.has("hp"):
+					assert_eq(def.max_hp, int(c["hp"]), "a configuration's own hp: %s" % str(l))
+				assert_gt(def.max_hp, 0)
+				var db_gun: Dictionary = real.gun(gun_id)
+				assert_eq(def.gun.is_magazine(), db_gun.has("magazine"), "magazine keys reach the GunDef: %s" % gun_id)
+	assert_gte(built, 6, "at least pz4g short_75 / long_75 / howitzer_105 and m4_75 gun_75 / gun_76 / howitzer_105 are built")
+	assert_gte(casemates, 1, "the casemate conversions (Jagdpanzer IV, Brummbaer, StuG III) are built")
 
 
 func test_real_tier_2_configurations_and_b057_boxes() -> void:
@@ -640,7 +655,13 @@ func test_real_tier_2_configurations_and_b057_boxes() -> void:
 	assert_eq(float(long_guns[0]["price"]), 0.0, "stock inside the configuration")
 	assert_eq(float(TankConfigs.get_config(real.tank("pz4g"), "long_75")["price"]), 400.0, "the configuration price is unchanged")
 	# a planned configuration is not usable, and the old gun-only loadouts fail on the other configuration
-	assert_false(TankDef.check_loadout(real, "pz4g", {"configuration": "jagdpanzer_iv"}).is_empty())
+	assert_false(TankDef.check_loadout(real, "pz4g", {"configuration": "engineer"}).is_empty(), "engineer stays planned")
+	assert_eq(TankDef.check_loadout(real, "pz4g", {"configuration": "jagdpanzer_iv"}), PackedStringArray(), "the Jagdpanzer IV is built")
+	var jagd := TankDef.compose(real, "pz4g", {"configuration": "jagdpanzer_iv"}, rules)
+	assert_true(jagd.casemate)
+	assert_false(jagd.has_turret)
+	assert_eq(jagd.role, "td")
+	assert_eq(jagd.gun.id, "kwk40_l48")
 	assert_false(TankDef.check_loadout(real, "pz4g", {"gun": "kwk40_l48"}).is_empty(), "the L/48 is in long_75, not in the stock short_75")
 	assert_eq(TankDef.check_loadout(real, "pz4g", {"configuration": "long_75", "gun": "kwk40_l48", "kit": "pz4_schuerzen"}), PackedStringArray())
 	assert_eq(TankConfigs.list(real.tank("tiger1")).size(), 1, "Phase 1 tanks keep one implicit configuration")
@@ -660,8 +681,11 @@ func test_real_rosters_list_families_and_the_allies_have_no_ussr() -> void:
 				assert_eq(side == "germany", nation == "germany")
 				if not f.get("planned", false):
 					seen_built.append(f["id"])
-	seen_built.sort()
-	assert_eq(seen_built, ["m4_75", "pz4g"] as Array[String], "only pz4g and m4_75 are built")
+					assert_true(real.has_tank(f["id"]), "a built roster family is a tank file: %s" % f["id"])
+					assert_eq(real.tank(f["id"])["side"], side, f["id"])
+	for id in ["pz4g", "m4_75"]:
+		assert_true(seen_built.has(id), "%s is built" % id)
+	assert_eq(seen_built.size(), real.tank_ids().size() - ["pz4h", "tiger1"].size(), "every tank file is a built family except the two Phase 1 tanks kept as data (pz4h, tiger1)")
 	assert_false(real.tank("tiger1").is_empty(), "tiger1 stays a data file")
 	assert_true(real.has_tank("pz4h"))
 
@@ -704,3 +728,53 @@ func _setup_family(configuration: String) -> MatchSetup:
 	s.add_seat(0, "test_family", {"configuration": configuration})
 	s.add_seat(1, "test_sherman")
 	return s
+
+
+# --- configuration `armour` and `hp` (full replacement, before armour_add) ------------------------------------------------
+
+const _CONVERSION_ARMOUR := {"front": {"mm": 60.0, "slope_deg": 40.0}, "side": {"mm": 35.0, "slope_deg": 0.0},
+	"rear": {"mm": 25.0, "slope_deg": 5.0}, "roof_mm": 8.0}
+
+
+func _db_with_conversion(extra: Dictionary = {}) -> DataDB:
+	return _db_with("tanks/germany/test_family.json", func(d: Dictionary) -> void:
+		var c: Dictionary = d["configurations"][1]   # heavy_turret: armour_add front +20 / roof +5
+		c["armour"] = _CONVERSION_ARMOUR.duplicate(true)
+		c["hp"] = 321
+		for k: String in extra:
+			c[k] = extra[k])
+
+
+func test_a_configuration_armour_and_hp_replace_the_tanks() -> void:
+	var db := _db_with_conversion()
+	var base := TankDef.compose(db, "test_family", {}, _rules)
+	assert_eq(base.max_hp, 500, "the stock configuration keeps the tank's hp")
+	assert_eq(base.plate("front").x, 80.0)
+	var d := TankDef.compose(db, "test_family", {"configuration": "heavy_turret"}, _rules)
+	assert_eq(d.max_hp, 321, "hp replaces the tank's")
+	assert_eq(d.plate("front").x, 80.0, "60 (the configuration's own plate) + 20 (armour_add on top)")
+	assert_almost_eq(d.plate("front").y, deg_to_rad(40.0), 1e-6, "the slope is the configuration's")
+	assert_eq(d.plate("side").x, 35.0, "the tank's 30 is replaced, not added to")
+	assert_eq(d.plate("rear").x, 25.0)
+	assert_almost_eq(d.plate("rear").y, deg_to_rad(5.0), 1e-6)
+	assert_eq(d.roof_mm, 13.0, "8 + 5 from armour_add")
+	var m := Match.new(db, _family_setup({"configuration": "heavy_turret"}), 1)
+	assert_eq(m.errors, PackedStringArray())
+	assert_eq(m.state.tanks[0].max_hp, 321)
+	assert_eq(m.state.tanks[0].hp, 321)
+	assert_eq(m.state.tanks[1].max_hp, 500, "the other seat has the base configuration")
+	assert_eq(db.tank("test_family")["armour"]["front"]["mm"], 80, "composing never changes the data")
+
+
+func test_a_configuration_with_armour_only_keeps_the_hp_and_one_with_hp_only_keeps_the_plates() -> void:
+	var only_armour := _db_with("tanks/germany/test_family.json", func(d: Dictionary) -> void:
+		d["configurations"][2]["armour"] = _CONVERSION_ARMOUR.duplicate(true))
+	var a := TankDef.compose(only_armour, "test_family", {"configuration": "casemate"}, _rules)
+	assert_eq(a.max_hp, 500)
+	assert_eq(a.plate("front").x, 60.0, "no armour_add on the casemate configuration: exactly the replacement")
+	var only_hp := _db_with("tanks/germany/test_family.json", func(d: Dictionary) -> void:
+		d["configurations"][2]["hp"] = 650)
+	var h := TankDef.compose(only_hp, "test_family", {"configuration": "casemate"}, _rules)
+	assert_eq(h.max_hp, 650)
+	assert_eq(h.plate("front").x, 80.0)
+	assert_almost_eq(h.plate("rear").y, deg_to_rad(10.0), 1e-6)

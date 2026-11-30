@@ -18,11 +18,14 @@ const FACES: Array[String] = ["front", "side", "rear"]
 
 ## The card of tank [param tank_id], or `{}` when it gets none: a dead tank, or an enemy [param sight] does not see.
 ## Otherwise `{id, own, enemy, title, loadout_line, hp, max_hp, armour: [{face, mm, verdict}], gun_name, pen_mm, damage,
-## distance_m}`:
+## distance_m, magazine, casemate_arc_deg}`:
 ## - `title` the tank's name, `loadout_line` "configuration · kit · engine" names (the configuration left out when it only repeats the
 ##   tank's name, kit / engine when none; `""` for a plain stock tank), `gun_name` the composed gun's name;
 ## - `armour` the three faces, `mm` the effective armour square-on (rounded), `verdict` the result of **your** gun (the own tank's
 ##   [param own_id], its default ammo or the prepared shot) at the current distance against that face, only for an enemy;
+## - `armour` and `hp` are the **composed** ones (the configuration's own armour set and HP included, ADR 0023 / 0028);
+## - `magazine` `{rounds, interval_s, reload_s}` for a magazine gun (`damage` is then per round; ADR 0033), `{}` for any other gun;
+##   `casemate_arc_deg` the half arc each side of a casemate (no turret), -1 for a turreted tank;
 ## - `pen_mm` / `damage` the tank's own gun at `distance_m`: for another tank the distance to your tank; for your own card the distance to
 ##   [param aim_point] (clamped to the gun's range), `pen_mm` -1 and `distance_m` -1 while there is no aim point.
 static func card_for(match: Match, own_id: int, tank_id: int, db: DataDB, sight: SightView,
@@ -59,7 +62,15 @@ static func card_for(match: Match, own_id: int, tank_id: int, db: DataDB, sight:
 		"hp": t.hp, "max_hp": t.max_hp, "armour": armour, "gun_name": str(db.gun(gun.id).get("name", gun.id)),
 		"pen_mm": gun.pen_at(distance, kind) if distance >= 0.0 else -1.0, "damage": roundi(gun.base_damage(kind)),
 		"distance_m": distance,
+		"magazine": magazine_of(gun), "casemate_arc_deg": rad_to_deg(t.def.gun_arc_rad) if t.def.casemate else -1.0,
 	}
+
+
+## `{rounds, interval_s, reload_s}` of a magazine gun (`reload_s` = the whole clip's reload), `{}` for a one-shot gun.
+static func magazine_of(gun: GunDef) -> Dictionary:
+	if gun.mag_rounds <= 0:
+		return {}
+	return {"rounds": gun.mag_rounds, "interval_s": gun.mag_interval_s, "reload_s": gun.reload_s}
 
 
 ## Cards of every tank that gets one, in tank-id order: the own tank, living allies, enemies in [param sight] (a hidden enemy never).

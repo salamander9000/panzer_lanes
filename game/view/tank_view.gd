@@ -1,8 +1,10 @@
 class_name TankView
 extends Node3D
 ## One tank as drawn: the glb model when `data/view/models.json` lists the tank id (design/specs/art_style.md node contract),
-## otherwise the greybox (tracks, hull and nose boxes, turret box and barrel from the [TankDef], coloured by the tank's
-## side from `data/view/world.json` `tank`). Both have a team marker plate on the ground. [method update] places it from
+## otherwise the greybox: the hull prism of the sim's hull hit volume (length / width / height and the sloped ends of
+## [method TankDef.hull_profile], the front faces in the nose colour), track strips, the turret box at its ring height (none
+## on a casemate) and the barrel, all from the composed [TankDef] and coloured by the tank's side from `data/view/world.json`
+## `tank`: the greybox is the hit box picture. Both have a team marker plate on the ground. [method update] places it from
 ## the interpolated sim state; a model also moves (track scroll, gun recoil, hull pitch and bob, wreck pose, see
 ## [TankMotion]). The model is the base glb plus the parts of the loadout in `<id>_variants.glb` ([VariantAssembly]: gun,
 ## turret, hull, kit meshes from the [TankDef]). No rules: it only draws.
@@ -32,6 +34,7 @@ var _outline_mat: Material = null
 var _shimmer_on: bool = false
 var _shimmer_mat: ShaderMaterial = null
 var _shimmer_t: float = 0.0
+var _config_greybox: bool = false                  # [method config_needs_greybox]: the model is skipped
 var _assembly: Dictionary = {}                     # report of [method VariantAssembly.assemble] (model only)
 
 # model branch
@@ -61,13 +64,17 @@ var _bob_phase: float = 0.0
 
 
 ## [param tank_cfg] = `world.json` `tank`; [param side] = `germany` / `allies`; [param is_player] picks the marker colour;
-## [param caliber_mm] sizes the greybox barrel; [param models_cfg] = `models.json` (empty: always the greybox).
+## [param caliber_mm] sizes the greybox barrel; [param models_cfg] = `models.json` (empty: always the greybox);
+## [param config] = the raw configuration of the loadout (`TankConfigs.get_config`; empty for none): a configuration whose
+## shape differs from the base model's and that brings no model part of its own is drawn as the greybox, see
+## [method config_needs_greybox].
 func setup(def: TankDef, tank_cfg: Dictionary, side: String, is_player: bool, caliber_mm: float,
-		models_cfg: Dictionary = {}) -> void:
+		models_cfg: Dictionary = {}, config: Dictionary = {}) -> void:
 	_reset()
 	_def = def
 	_cfg = tank_cfg
 	_models_cfg = models_cfg
+	_config_greybox = config_needs_greybox(config)
 	_colors = tank_cfg["colors"][side]
 	add_child(hull_root)
 	hull_root.add_child(turret_root)
@@ -130,6 +137,28 @@ static func model_listed(models_cfg: Dictionary, tank_id: String) -> bool:
 	return (models_cfg.get("models", {}) as Dictionary).has(tank_id)
 
 
+## The greybox rule for configurations of a modelled family: the base glb only fits a configuration with the base shape, so
+## a configuration **without a model part of its own** (`model.hull` / `model.turret`, the variant names in the family's
+## `_variants.glb`) that is a casemate (`casemate: true`), overrides the hull shape (`shape.hull`) or overrides the turret
+## shape (`shape.turret`; needs its own `model.turret`) is drawn as the greybox, because the base Pz IV / Sherman model would
+## show the wrong hull and turret (Jagdpanzer IV, Brummbaer, M10). A configuration with only a gun / armour / role change keeps
+## the base model; so does one that has the model part for what it changes (the 10.5 cm Pz IV: `model.turret`).
+## [param config] is a raw configuration dictionary (empty = no change).
+static func config_needs_greybox(config: Dictionary) -> bool:
+	var model: Variant = config.get("model")
+	var has_hull_part := model is Dictionary and (model as Dictionary).get("hull") is String
+	var has_turret_part := model is Dictionary and (model as Dictionary).get("turret") is String
+	var shape: Variant = config.get("shape")
+	var hull_shape := shape is Dictionary and (shape as Dictionary).get("hull") is Dictionary \
+		and not ((shape as Dictionary)["hull"] as Dictionary).is_empty()
+	var turret_shape := shape is Dictionary and (shape as Dictionary).get("turret") is Dictionary \
+		and not ((shape as Dictionary)["turret"] as Dictionary).is_empty()
+	var casemate := config.get("casemate") is bool and bool(config["casemate"])
+	if (casemate or hull_shape) and not has_hull_part:
+		return true
+	return turret_shape and not has_turret_part
+
+
 # --- builders ------------------------------------------------------------------------------------------------------
 
 func _build_greybox(caliber_mm: float) -> void:
@@ -140,34 +169,34 @@ func _build_greybox(caliber_mm: float) -> void:
 	_nose_mat = ViewUtil.lit(ViewUtil.color(_colors["nose"]))
 	_barrel_mat = ViewUtil.lit(ViewUtil.color(_colors["barrel"]))
 	_track_mat = ViewUtil.lit(ViewUtil.color(tank_cfg["track_color"]))
-	var l := def.hull_length_m
 	var w := def.hull_width_m
-	var h := def.hull_height_m
-	var th := h * float(tank_cfg["track_height_frac"])
+	var profile := def.hull_profile()
+	# The hull IS the sim's hull hit volume (ADR 0030): the full length / width / height box with the front (and rear) end
+	# leaning back as the profile says; its front faces take the nose colour so the front reads. The tracks are the same
+	# profile cut at the track height, a strip along each side, proud of the hull side by `nose_overlap_m` (no z-fighting).
+	var hull_mesh := MeshInstance3D.new()
+	hull_mesh.mesh = GreyboxMesh.prism(profile, -w * 0.5, w * 0.5)
+	hull_mesh.set_surface_override_material(0, _hull_mat)
+	if hull_mesh.mesh.get_surface_count() > 1:
+		hull_mesh.set_surface_override_material(1, _nose_mat)
+	hull_root.add_child(hull_mesh)
+	var th := def.hull_height_m * float(tank_cfg["track_height_frac"])
 	var tw := float(tank_cfg["track_width_m"])
-	# tracks and body
+	var proud := float(tank_cfg["nose_overlap_m"])
+	var strip := GreyboxMesh.clip_below(profile, th)
 	for sx in [-1.0, 1.0]:
-		var track := ViewUtil.box(Vector3(tw, th, l), _track_mat)
-		track.position = Vector3(sx * (w * 0.5 - tw * 0.5), th * 0.5, 0.0)
+		var inner := w * 0.5 - tw   # lateral edge nearest the hull centre
+		var outer := w * 0.5 + proud
+		var track := MeshInstance3D.new()
+		track.mesh = GreyboxMesh.prism(strip, inner if sx > 0.0 else -outer, outer if sx > 0.0 else -inner)
+		track.material_override = _track_mat
 		hull_root.add_child(track)
-	var raise := th * float(tank_cfg["body_raise_frac"])   # the body starts a little above the ground, over the tracks
-	var body_w := w - float(tank_cfg["body_width_inset_m"])
-	var body_h := h - raise
-	var body_box := ViewUtil.box(Vector3(body_w, body_h, l * float(tank_cfg["body_length_frac"])), _hull_mat)
-	body_box.position = Vector3(0.0, raise + body_h * 0.5, 0.0)
-	hull_root.add_child(body_box)
-	# nose marker so the hull front reads
-	var overlap := float(tank_cfg["nose_overlap_m"])
-	var nose_len := l * float(tank_cfg["nose_length_frac"])
-	var nose_h := body_h * float(tank_cfg["nose_height_frac"])
-	var nose := ViewUtil.box(Vector3(body_w + overlap, nose_h + overlap, nose_len), _nose_mat)
-	nose.position = Vector3(0.0, raise + nose_h * 0.5, -(l * float(tank_cfg["nose_front_frac"]) - nose_len * 0.5))
-	hull_root.add_child(nose)
-	# turret
+	# turret box (none on a casemate: its superstructure is part of the hull box, the gun comes out of the hull front)
 	if def.has_turret:
 		var tur := ViewUtil.box(Vector3(def.turret_width_m, def.turret_height_m, def.turret_length_m), _turret_mat)
-		# the box's centre lies `turret_box_offset_m` ahead (+) of the pivot along the turret axis (local -z); the barrel stays on the pivot
-		tur.position = Vector3(0.0, def.hull_height_m + def.turret_height_m * 0.5, -def.turret_box_offset_m)
+		# the box spans the ring height .. + its height; its centre lies `turret_box_offset_m` ahead (+) of the pivot along the
+		# turret axis (local -z); the barrel stays on the pivot
+		tur.position = Vector3(0.0, def.turret_ring_height_m + def.turret_height_m * 0.5, -def.turret_box_offset_m)
 		turret_root.add_child(tur)
 	var barrel := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
@@ -188,7 +217,7 @@ func _build_greybox(caliber_mm: float) -> void:
 ## entry; a listed scene that is broken logs an error and also returns false, so the tank falls back to the greybox.
 func _build_model(marker_col: Color) -> bool:
 	var entry: Variant = (_models_cfg.get("models", {}) as Dictionary).get(_def.id)
-	if entry == null:
+	if entry == null or _config_greybox:
 		return false
 	var ps := load(String(entry["scene"])) as PackedScene
 	if ps == null:

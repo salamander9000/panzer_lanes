@@ -166,8 +166,9 @@ static func check_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> P
 ## configuration -> gun -> kit -> engine:
 ## - configuration (`configuration`, else the stock one; ADR 0026): `shape` replaces keys of `shape.hull` /
 ##   `shape.turret` / `shape.muzzle`; `casemate` true makes the tank a casemate (no turret box) with `gun_arc_deg`;
-##   `armour_add` (`front` / `side` / `rear` / `roof` mm) is added to the plates / roof; `mobility` multiplies the top
-##   speeds (`speed_mult`, forward and reverse), `accel_mult`, both turn rates (`turn_mult`) and the turret traverse
+##   `hp` replaces the tank's hp; `armour` (same form as the tank's `armour`) replaces the whole armour set (a conversion
+##   has its own plates), applied before `armour_add` (`front` / `side` / `rear` / `roof` mm), which is added to the plates /
+##   roof; `mobility` multiplies the top speeds (`speed_mult`, forward and reverse), `accel_mult`, both turn rates (`turn_mult`) and the turret traverse
 ##   (`traverse_mult`); `role`, `abilities.E` and `model` are carried as [member role], [member ability_e],
 ##   [member model_hull], [member model_turret] (the kit's `model` and `model_parts` follow below);
 ## - gun: the loadout gun, else the configuration's stock gun; its `barrel_length_m` replaces the muzzle barrel length;
@@ -245,7 +246,8 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 
 
 ## Applies configuration [param cfg] (see [method compose]) to the writable tank dictionary [param t]: shape overrides,
-## casemate, armour_add, mobility multipliers. An empty configuration (an implicit one) changes nothing.
+## casemate, `hp` (replaces the tank's hp), `armour` (a full replacement armour set, then `armour_add` on top), mobility
+## multipliers. An empty configuration (an implicit one) changes nothing.
 static func _apply_configuration(t: Dictionary, cfg: Dictionary) -> void:
 	var shape: Dictionary = t["shape"]
 	var shape_ov: Dictionary = cfg.get("shape", {})
@@ -257,6 +259,10 @@ static func _apply_configuration(t: Dictionary, cfg: Dictionary) -> void:
 		var tur: Dictionary = t["turret"]
 		tur["casemate"] = true
 		tur["gun_arc_deg"] = float(cfg.get("gun_arc_deg", tur.get("gun_arc_deg", 0.0)))
+	if cfg.get("hp") is float or cfg.get("hp") is int:
+		t["hp"] = int(cfg["hp"])
+	if cfg.get("armour") is Dictionary:
+		t["armour"] = (cfg["armour"] as Dictionary).duplicate(true)   # a conversion's own plates (armour_add follows)
 	var add: Dictionary = cfg.get("armour_add", {})
 	var armour: Dictionary = t["armour"]
 	for face: String in add:

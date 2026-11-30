@@ -1,0 +1,68 @@
+{
+  "id": "qf95_how",
+  "name": "Ordnance QF 95 mm tank howitzer (Churchill VIII)",
+  "caliber_mm": 95,
+  "reload_s": 6.5,
+  "shell_speed_mps": 95,
+  "max_range_m": 110,
+  "damage": 180,
+  "arcing": true,
+  "gravity_mult": 3.0,
+  "max_elevation_deg": 35,
+  "min_elevation_deg": -10,
+  "default_ammo": "he",
+  "dispersion": {
+    "base_deg": 0.7,
+    "moving_add_deg": 3.0,
+    "turret_turn_add_deg": 1.5,
+    "recovery_s": 2.0
+  },
+  "ammo": {
+    "he": {
+      "pen_mm_flat": 45,
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "muzzle_velocity_mps": 330,
+    "muzzle_velocity_note": "330 m/s (1,100 ft/s) with the 11 kg (25 lb) HE shell, fixed QF 94 x 206R round (Wikipedia)",
+    "shell_weight_kg": 11.0,
+    "barrel_length_m": 2.04,
+    "barrel_length_note": "80.4 in (2.04 m) for the tank version; the towed infantry howitzer had 85.5 in (2.17 m)",
+    "rate_of_fire_rpm": "7 (the infantry version; the tank rate not found)",
+    "effective_range_m": 7315,
+    "elevation_deg": [
+      -5,
+      30
+    ],
+    "elevation_note": "-5 / +30 for the howitzer itself (Wikipedia); the Churchill turret limits not found",
+    "heat_round": "HEAT / hollow-charge (50/50 pentolite, No 233 direct-action fuze) and smoke rounds were issued; a HESH round may have been planned. Not modelled (Phase 1: the howitzers fire HE, ADR 0020 amendment)",
+    "reload_s": 8.5,
+    "reload_note": "7 rpm quoted for the infantry howitzer; estimated",
+    "ammo_stowage": 47,
+    "ammo_stowage_note": "about 47 rounds in the Churchill VIII (not verified)"
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia 'Ordnance QF 95 mm howitzer' (en): tank howitzer barrel 80.4 in (2.04 m), shell 25 lb (11 kg), muzzle velocity 330 m/s, elevation -5 / +30, built from a 3.7-inch AA gun barrel with 25-pdr breech and 6-pdr recoil, issued 1944; HEAT 50/50 pentolite",
+    "Wikipedia 'Churchill tank' (en): Mark V and VIII carry the QF 95 mm howitzer (close support)"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "gravity_mult",
+    "max_elevation_deg",
+    "min_elevation_deg",
+    "ammo.he.pen_mm_flat",
+    "ammo.he.damage_mult",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "historical.reload_s",
+    "historical.ammo_stowage"
+  ],
+  "note": "CS gun of the Churchill VIII (config cs_95). HE only. Copies kwk_105_pz4 / m4_105: arcing, gravity_mult 3.0, flat pen 45 (a little below the 105's 50: smaller shell), damage 180 (between the 3-inch's 140 and the 105's 200), 6.5 s reload (7.0 for the 105), 95 m/s (real 330 m/s; 'howitzer' bot class <= 100). The real elevation is +30 / -5; the game uses -10 / +35 like the 105s so the lob reaches max_range_m. No barrel_length_m: the muzzle is set by the Churchill configuration shape.muzzle (2.5 m from the pivot, estimated; the real tube is 2.04 m plus the mantlet)."
+}

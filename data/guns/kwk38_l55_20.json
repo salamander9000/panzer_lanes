@@ -1,0 +1,94 @@
+{
+  "id": "kwk38_l55_20",
+  "name": "2 cm KwK 30/38 L/55",
+  "caliber_mm": 20,
+  "reload_s": 5.5,
+  "shell_speed_mps": 330,
+  "max_range_m": 75,
+  "damage": 18,
+  "barrel_length_m": 2.2,
+  "min_elevation_deg": -9.5,
+  "max_elevation_deg": 20,
+  "default_ammo": "ap",
+  "magazine": {
+    "rounds": 10,
+    "interval_s": 0.25
+  },
+  "dispersion": {
+    "base_deg": 0.45,
+    "moving_add_deg": 2.5,
+    "turret_turn_add_deg": 1.2,
+    "recovery_s": 1.5
+  },
+  "ammo": {
+    "ap": {
+      "pen_mm": {
+        "0": 46,
+        "50": 23,
+        "100": 12
+      },
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "muzzle_velocity_mps": 1050,
+    "muzzle_velocity_note": "PzGr 40 (tungsten-core APCR, 100 g) 1050 m/s; PzGr 39 (AP, 148 g) 780 m/s",
+    "plate": "30 deg from vertical",
+    "pen_mm_by_m": {
+      "100": 40,
+      "500": 20
+    },
+    "pen_mm_by_m_note": "PzGr 40 (Wikipedia '2 cm KwK 30' via panzerworld.com Armor Penetration Table: 40 mm at 100 m, 20 mm at 500 m). The 1000 m value is not in the sources checked: game key '100' (= real 1000 m) uses ~10 mm @30 deg, estimated.",
+    "other_ammo": {
+      "PzGr 39 AP": {
+        "mass_kg": 0.148,
+        "muzzle_velocity_mps": 780,
+        "pen_mm_by_m": {
+          "100": 23,
+          "500": 14,
+          "1000": 9
+        },
+        "plate": "30 deg from vertical",
+        "note": "100 / 500 m Wikipedia '2 cm KwK 30'; 1000 m = 9 mm from the Wikipedia 'Luchs (tank)' table (20 / 14 / 9, 148 g, 780 m/s)"
+      },
+      "Sprgr 39 HE": {
+        "mass_kg": 0.132,
+        "muzzle_velocity_mps": 995
+      }
+    },
+    "rate_of_fire_rpm": "KwK 30: ~280 rpm practical, 600 rpm cyclic (Wikipedia 'Panzer II', FlaK 30 basis; the KwK 30 infobox says 260 rpm); KwK 38 (Luchs, L/55 receiver with a longer Flak barrel) is quoted faster, ~450 rpm cyclic: not verified",
+    "magazine": "10-round box magazine (KwK 38); 180 rounds carried on the Pz II F, 320-330 on the Luchs",
+    "elevation_deg": [
+      -9.5,
+      20
+    ],
+    "vertical_conversion": "game_mm = round(pen_vs_30deg / cos(30 deg)) = x1.155: the game's effective armour is pure line of sight (mm / cos(slope)), so a gun that defeats t mm at 30 deg from vertical defeats t / cos(30) mm of vertical plate. Game distance d (m) takes the real value at d * range_scale (0 m uses the 100 m value).",
+    "range_scale": 10,
+    "reload_s": 3.0,
+    "reload_note": "real: time to change a 10-round box, about 3 s (estimated); sustained rate ~220-280 rpm"
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia '2 cm KwK 30' (en): 20x138B, 260 rpm, 10-round box (KwK 38), elevation -9.5 / +20, PzGr 39 23 / 14 mm and PzGr 40 40 / 20 mm at 100 / 500 m at 30 deg, ammunition table (PzGr 39 148 g 780 m/s; PzGr 40 100 g 1050 m/s)",
+    "Wikipedia 'Luchs (tank)' (en): 2 cm KwK 38 (L/65 Flak barrel), 320 rounds, PzGr 20 / 14 / 9 mm at 100 / 500 / 1000 m, PzGr 40 40 / 20 mm",
+    "Wikipedia 'Panzer II' (en): 600 rpm cyclic, 280 rpm sustained, 10-round magazines, 180 rounds carried (via militaryfactory.com)",
+    "panzerworld.com 'Armor Penetration Table' (via Wikipedia): average pen vs RHA 30 deg from vertical"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "barrel_length_m",
+    "magazine.rounds",
+    "magazine.interval_s",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.ap.damage_mult",
+    "ammo.ap.pen_mm.100",
+    "historical.reload_s"
+  ],
+  "note": "Gun of the Panzer II (gun_20) and the Luchs (gun_20), the KwK 30 and KwK 38 are one game gun (same bore, case, ballistics; the KwK 38 is the faster-firing version). Autocannon from a magazine (ADR to come: gun key magazine): hold fire for a clip of 10 rounds, one every 0.25 s (240 rpm, the real practical rate), then reload_s 5.5 refills the whole clip; damage and pen are per round. Game ap table = the PzGr 40 tungsten-core round (46 / 23 / 12 mm vertical at 0 / 50 / 100 game m), a deliberate stand-in: the plain PzGr 39 (27 / 16 / 10 mm) cannot hurt a 32 mm Stuart side at any game range, which would leave the starter gun useless against its natural opponent; PzGr 40 was a scarce round (a few per crew), so this is a game-first choice (ADR 0003 amendment) and flagged for the balance pass: set ap to the PzGr 39 row if the 20 mm is too strong. Both real tables stay under historical. Researched: caliber, elevation, magazine size, both pen tables (100 / 500 m), muzzle velocities. Game values (reload, shell speed, range 75 m = the autocannon is a short-range weapon, damage 18 per round, dispersion) are first guesses. barrel_length_m 2.2 from the turret pivot: estimated (the Pz II F gun tip lies close to the hull nose; ring about 0.1 m behind the centre); the Luchs uses the same value (its L/65 Flak barrel is longer, not modelled)."
+}

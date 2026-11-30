@@ -1,0 +1,77 @@
+{
+  "id": "qf75",
+  "name": "Ordnance QF 75 mm (Churchill VII)",
+  "caliber_mm": 75,
+  "reload_s": 3.8,
+  "shell_speed_mps": 200,
+  "max_range_m": 110,
+  "damage": 100,
+  "arcing": false,
+  "max_elevation_deg": 20,
+  "min_elevation_deg": -12,
+  "barrel_length_m": 3.3,
+  "default_ammo": "ap",
+  "dispersion": {
+    "base_deg": 0.4,
+    "moving_add_deg": 2.0,
+    "turret_turn_add_deg": 1.0,
+    "recovery_s": 1.5
+  },
+  "ammo": {
+    "ap": {
+      "pen_mm": {
+        "0": 92,
+        "50": 84,
+        "100": 76,
+        "150": 69,
+        "200": 62
+      },
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "pen_mm_by_m": {
+      "100": 71,
+      "500": 65,
+      "1000": 59,
+      "1500": 54,
+      "2000": 48
+    },
+    "pen_mm_by_m_note": "The QF 75 mm fires the US 75 mm ammunition (M61 APCBC 6.79 kg, 618-620 m/s, HE M48 6.8 kg 625 m/s), so the table is the m3_75 one (US FM 17-12, 30 deg), also estimated there as metric values. A British test figure of 68 mm at 500 yd (Churchill VI forum quoting a source, weak) agrees within 5 %.",
+    "plate": "30 deg from vertical (US complete-penetration criterion; British 50 % criterion similar)",
+    "range_scale": 10,
+    "vertical_conversion": "Same as data/guns/m3_75.json: x1.155 then the balancer's +12 % (92/84/76/69/62). The game table is copied from m3_75 so that the same shell has the same penetration in the game.",
+    "muzzle_velocity_mps": 620,
+    "muzzle_velocity_note": "Wikipedia 'Ordnance QF 75 mm': 2,030 ft/s (620 m/s) with APC M61; HE M48 2,050 ft/s (625 m/s)",
+    "barrel_overall_length_m": 3.0,
+    "reload_s": 6.0,
+    "reload_note": "real rate not found; the gun is the 6-pdr bored out, loader in a Churchill turret with 84 rounds; estimated",
+    "elevation_deg": "not found for the Churchill VII mount (War Thunder lists -12 / +20: weak); -12 / +20 assumed",
+    "ammo_stowage": 84
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia 'Ordnance QF 75 mm' (en): a 6-pounder mounting with a new barrel and modified breech, fires the US 75 mm ammunition, barrel 118.1 in (3.00 m), 620 m/s; chiefly on the Churchill and Cromwell",
+    "Wikipedia 'Ordnance QF 6-pounder' / armourersbench.com 'QF 6pdr Anti-Tank Gun': QF 75 mm made by boring out the 6-pdr barrel for the US M46 HE round",
+    "data/guns/m3_75.json (same ammunition; M61 APC at 30 deg: 66/60/55/50 mm at 500/1000/1500/2000 yd, Hunnicutt / FM 17-12)",
+    "enlisted.net forum (quoting a Churchill VI source): British 75 mm AP 68 mm at 500 yd, weak source"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "barrel_length_m",
+    "max_elevation_deg",
+    "min_elevation_deg",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.ap.damage_mult",
+    "ammo.ap.pen_mm",
+    "historical.reload_s",
+    "historical.pen_mm_by_m"
+  ],
+  "note": "Stock gun of the Churchill VII (family churchill, configuration gun_75). Same ammunition as the Sherman's 75 mm M3, so same ballistics: game table, speed, damage and dispersion copied from data/guns/m3_75.json (not a separate research result; this file exists because the gun is on a British hull with its own barrel length and reload, per the brief). Reload 3.8 s (slightly slower than the M3's 3.5: heavier turret crew, real rate unknown). barrel_length_m 3.3 = ring-to-muzzle on the Churchill VII (hull nose 3.72 m ahead of the hull centre, pivot +0.3): estimated."
+}

@@ -141,6 +141,8 @@ static func request(state: MatchState, t: TankState, slot: String, target: Vecto
 			events.append(SimEvent.new(state.tick, &"smoke_spawned", {"id": sm.id, "owner": t.id,
 					"pos": SimEvent.vec(sm.pos), "radius_m": sm.radius_m, "form_tick": sm.form_tick,
 					"end_tick": sm.end_tick}))
+		"smoke_shell":
+			_launch_smoke_shell(state, t, id, p, target, rules)
 		"ambush":
 			var arm := ar.ticks(float(p["arm_s"]))
 			var end := state.tick + (arm if arm > 0 else ar.ticks(float(p["duration_s"])))
@@ -153,6 +155,44 @@ static func request(state: MatchState, t: TankState, slot: String, target: Vecto
 		_:   # buff, aura
 			var dur := ar.ticks(float(p["duration_s"]) + prep_bonus_s(t, id))
 			_add_status(state, t, StatusState.make(id, state.tick, state.tick + dur, t.id, id), events)
+
+
+## Smoke Shell: a smoke round leaves the muzzle of [param t] along its turret yaw, elevated by the gun's normal ballistics
+## ([method Ballistics.launch]) to come down on the ground [param target] metres away, the distance from the muzzle to
+## [param target] (the aim point of the command) limited to the ability's `range_m` and the gun's `max_range_m` (a short-range
+## gun still forms its cloud). It is a [ShellState] with `smoke` set: no
+## damage, no rng draw, and it does not touch the gun's reload (the ability has its own cooldown); where it lands the cloud forms
+## ([method land_smoke_shell]). A shell that comes down short on a tank, wreck or obstacle in its path forms the cloud there.
+static func _launch_smoke_shell(state: MatchState, t: TankState, id: String, p: Dictionary, target: Vector2,
+		rules: SimRules) -> void:
+	var muzzle := t.muzzle()
+	var dist := minf(muzzle.distance_to(target), minf(float(p["range_m"]), t.def.gun.max_range_m))
+	var launch := Ballistics.launch(t.def.gun, rules, t.def.muzzle_height_m, dist, 0.0)
+	var shell := ShellState.make(t.id, muzzle, t.def.muzzle_height_m, SimMath.dir(t.turret_yaw), float(launch["hspeed"]),
+			float(launch["vz"]), float(launch["g"]))
+	shell.id = state.next_shell_id
+	state.next_shell_id += 1
+	shell.ammo = "smoke"
+	shell.smoke = id
+	shell.launch_elevation_deg = float(launch["elevation_deg"])
+	shell.reachable = bool(launch["reachable"])
+	shell.clamped = bool(launch["clamped"])
+	state.shells.append(shell)
+
+
+## A smoke shell ([param shell], `smoke` = the ability id) landed at [param point]: its cloud forms there (`radius_m`,
+## `form_s`, `duration_s` of the ability's params; `smoke_spawned`, owned by the shooter's tank and team).
+static func land_smoke_shell(state: MatchState, shell: ShellState, point: Vector2, events: Array[SimEvent]) -> void:
+	var ar := state.ability_rules
+	var p := ar.params(shell.smoke)
+	var owner := state.tanks[shell.owner]
+	var form := state.tick + ar.ticks(float(p["form_s"]))
+	var sm := SmokeArea.make(state.next_smoke_id, owner.id, owner.team, point, float(p["radius_m"]), form,
+			form + ar.ticks(float(p["duration_s"])))
+	state.next_smoke_id += 1
+	state.smokes.append(sm)
+	events.append(SimEvent.new(state.tick, &"smoke_spawned", {"id": sm.id, "owner": owner.id, "pos": SimEvent.vec(sm.pos),
+			"radius_m": sm.radius_m, "form_tick": sm.form_tick, "end_tick": sm.end_tick}))
 
 
 ## Extra seconds of ability [param id] from the crew (Drill: Quick Lay's duration, Precision Shot's window), from the tank's

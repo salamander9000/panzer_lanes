@@ -1,0 +1,231 @@
+{
+  "id": "pz2",
+  "name": "Panzer II Ausf. F",
+  "side": "germany",
+  "nation": "germany",
+  "role": "light",
+  "tier": 0,
+  "hp": 400,
+  "mobility": {
+    "max_fwd_mps": 12.0,
+    "max_rev_mps": 5.0,
+    "accel_mps2": 5.5,
+    "brake_mps2": 8.0,
+    "turn_dps": 75,
+    "turn_dps_moving": 62,
+    "mass_class": "light"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 4.81,
+      "width_m": 2.28,
+      "height_m": 1.3,
+      "front_inset_from_m": 0.8,
+      "front_top_inset_m": 0.55
+    },
+    "turret": {
+      "length_m": 1.75,
+      "width_m": 1.55,
+      "height_m": 0.62,
+      "pivot_offset_m": -0.1,
+      "box_offset_m": -0.05,
+      "ring_height_m": 1.3
+    },
+    "muzzle": {
+      "barrel_length_m": 2.2,
+      "height_m": 1.58
+    }
+  },
+  "turret": {
+    "traverse_dps": 45,
+    "casemate": false
+  },
+  "gun": "kwk38_l55_20",
+  "price": 0,
+  "configurations": [
+    {
+      "id": "gun_20",
+      "name": "20 mm autocannon (KwK 30/38)",
+      "role": "light",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "observe"
+      },
+      "guns": [
+        {
+          "gun": "kwk38_l55_20",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "note": "Historical: the Pz II's own 2 cm KwK 30 L/55 (the game gun file also stands for the KwK 38, see data/guns/kwk38_l55_20.json). 10-round magazine, magazine gun in the game. E observe: the proposal's suggestion (a recon tank sees further while it stands still)."
+    },
+    {
+      "id": "gun_37",
+      "name": "37 mm cannon (fictional fit)",
+      "role": "light",
+      "price": 300,
+      "stock": false,
+      "abilities": {
+        "E": "observe"
+      },
+      "guns": [
+        {
+          "gun": "kwk36_l45_37",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "labels": [
+        "fictional"
+      ],
+      "note": "Fictional: no Panzer II ever carried the 3.7 cm KwK 36 (it needs the Pz III's larger turret ring; the real up-gun experiments mounted the 5 cm PaK 38 in an open superstructure, Pz.Sfl 1c / Ausf. G). Uses the Pz II turret box unchanged: the gun is 20 cm longer than the 20 mm (barrel from the pivot 2.3 m)."
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 35,
+      "slope_deg": 10
+    },
+    "side": {
+      "mm": 15,
+      "slope_deg": 5
+    },
+    "rear": {
+      "mm": 15,
+      "slope_deg": 10
+    },
+    "roof_mm": 10
+  },
+  "historical": {
+    "variant": "Ausf. F (Sd.Kfz. 121), the last main production Panzer II tank, Mar 1941 - Jul 1942 (509-524 built, Jentz Panzer Tracts 2-3)",
+    "weight_t": 9.5,
+    "crew": 3,
+    "crew_note": "commander / gunner, loader / radio, driver",
+    "engine": "Maybach HL 62 TRM, 6-cyl petrol",
+    "engine_hp": 140,
+    "engine_hp_note": "metric PS; power-to-weight ~14.7 PS/t at 9.5 t",
+    "transmission": "ZF SSG 46, 6 forward / 1 reverse (Ausf. D/E used a 7-speed box, F went back to the C running gear)",
+    "max_speed_kmh": 40,
+    "max_speed_kmh_note": "Jentz 39.5 km/h road; Tank Encyclopedia / Wikipedia 40",
+    "offroad_speed_kmh": 20,
+    "offroad_speed_kmh_note": "estimated, not found in the sources checked (cross-country range 126 km vs 190 km on the road)",
+    "turret_traverse_dps": 15,
+    "turret_traverse_note": "hand crank; real rate not found (estimated ~15 deg/s); game value 45 (x3 like the Pz IV)",
+    "gun_elevation_deg": [
+      -9.5,
+      20
+    ],
+    "ammo_stowage": 180,
+    "mg_ammo_stowage": 2100,
+    "mg_ammo_note": "Jentz via valka.cz 2100 rounds; wardrawings.be quotes 1425 for the Ausf. c-C",
+    "dimensions_m": {
+      "hull_length": 4.81,
+      "hull_length_note": "Jentz / historyofwar.org / onwar.com; Tank Encyclopedia lists 4.75",
+      "width_over_tracks": 2.28,
+      "height_overall": 2.15,
+      "height_note": "to the commander's cupola top (Tank Encyclopedia, historyofwar.org, valka.cz)",
+      "ground_clearance": 0.345,
+      "hull_roof_height": "1.30 (estimated: 2.15 minus the cupola, minus a 0.62 turret)",
+      "turret_roof_height": "1.92 (estimated)",
+      "gun_axis_height": "1.58 (estimated)"
+    },
+    "turret_geometry_m": {
+      "ring_diameter": 1.2,
+      "ring_diameter_note": "estimated, not found",
+      "ring_position_along_hull": "about 0.1 behind the hull centre (estimated)",
+      "shell_extent": "about 0.85 ahead of the ring centre to the mantlet face, 0.9 behind, width ~1.55 (estimated); cupola on the left rear of the roof"
+    },
+    "model_dims_m": {
+      "_doc": "For the 3D modeller. 'est' = estimated from photos / drawings, not measured.",
+      "road_wheels": "5 large per side, leaf-sprung (quarter-elliptic), dia ~0.60 (est); tyres rubber",
+      "return_rollers": "3 per side (est)",
+      "track": "Kgs 67/300/90: 300 mm shoe, 108 links per side (Jentz via valka.cz); gauge ~1.9 (est)",
+      "sprocket": "front, ~0.60 dia (est); idler rear, ~0.60 dia (est)",
+      "hull": "box hull with a flat 35 mm nose plate; superstructure front one piece with a visor and a dummy visor beside it; a commander's cupola with a periscope (Wikipedia)",
+      "mantlet": "30 mm, small; barrel 2 cm KwK 30 with a flash hider, visible length ~1.4 m (est)"
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "hull_nose_plate": "35 @ ~10 (est: 'flat 35 mm plate')",
+      "superstructure_front": "30 @ ~10 (wardrawings Ausf. c: 80 deg from horizontal)",
+      "hull_sides": "15 (14.5)",
+      "hull_rear": "15 (10 upper / 14.5 lower, valka.cz)",
+      "roof": "10-12",
+      "floor": "5",
+      "turret_front": "30",
+      "turret_mantlet": "30",
+      "turret_sides": "15 @ ~21 (wardrawings Ausf. c: 69 deg from horizontal)",
+      "turret_rear": "15 @ ~21",
+      "turret_roof": "10"
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 35,
+          "slope_deg": 10
+        },
+        "side": {
+          "mm": 15,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 15,
+          "slope_deg": 10
+        },
+        "roof_mm": 10
+      },
+      "turret": {
+        "front": {
+          "mm": 30,
+          "slope_deg": 10
+        },
+        "side": {
+          "mm": 15,
+          "slope_deg": 21
+        },
+        "rear": {
+          "mm": 15,
+          "slope_deg": 21
+        },
+        "roof_mm": 10
+      }
+    },
+    "armour_conflict": "the side armour is quoted 15 mm (Jentz via valka.cz 14.5; Wikipedia variants section 15) and 20 mm (Wikipedia armour section, War Thunder wiki); the game uses 15",
+    "armour_note": "game = hull front 35 mm (the main target, ADR 0015, weighted to the hull; the turret front is 30), side 15 @ 5 (hull 15 @ 0, turret 15 @ 21 blended), rear 15 @ 10, roof 10"
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia 'Panzer II' (en): Ausf. F 35 mm hull front, superstructure / turret 30 front and 15 sides / rear, 9.5 t, 509 built Mar 1941 - Jul 1942, Maybach HL 62 TRM 140 PS, 39.5 km/h (Jentz 1996 p.278), 2 cm KwK 30 L/55 with 180 rounds from 10-round magazines",
+    "valka.cz 'Pz.Kpfw. II Ausf. F' (citing Jentz & Doyle, Panzer Tracts 2-3, 2010): 9500 kg, 4810 x 2150 mm, ground clearance 345 mm, track Kgs 67/300/90 (108 links), armour hull 14.5/30/35 front, sides 14.5, rear 10/14.5, roof 10-12, floor 5; turret 30 front, mantlet 30, sides 14.5; 180 rounds 20 mm + 2100 MG",
+    "historyofwar.org 'Panzerkampfwagen II Ausf F' and onwar.com: hull 4.81 m, width 2.28 m, height 2.15 m, 9.5 t",
+    "Tank Encyclopedia 'Panzer II Ausf.A-F and Ausf.L' (tanks-encyclopedia.com/ww2/germany/panzer_ii.php): 4.75 x 2.28 x 2.15 m, 9.5 t, 40 km/h, 190 km",
+    "wardrawings.be Pz.Kpfw II Ausf.c/A/B/C: angles from horizontal (superstructure front 80 deg, turret sides 69 deg), combat weight 8.9 t (the c-C predecessor)"
+  ],
+  "estimated": [
+    "hp",
+    "price",
+    "mobility.max_fwd_mps",
+    "mobility.max_rev_mps",
+    "mobility.accel_mps2",
+    "mobility.brake_mps2",
+    "mobility.turn_dps",
+    "mobility.turn_dps_moving",
+    "turret.traverse_dps",
+    "shape.hull.height_m",
+    "shape.hull.front_inset_from_m",
+    "shape.hull.front_top_inset_m",
+    "shape.turret",
+    "shape.muzzle",
+    "historical.offroad_speed_kmh",
+    "historical.turret_traverse_dps",
+    "historical.turret_geometry_m",
+    "historical.model_dims_m",
+    "armour",
+    "configurations[gun_37].price",
+    "configurations[gun_20].abilities.E"
+  ],
+  "note": "Panzer II Ausf. F, the tier 0 starter light of Germany (ADR 0026 tiers 0-2 round; Q Sprint by role). Researched (Jentz via secondary sources): armour thicknesses, weight, hull length / width / overall height, engine, speed, ammunition, track. Estimated: hull and turret box heights (the overall 2.15 m includes the cupola; hull roof 1.30, turret box 0.62 above the ring), turret box, front lean (the nose plate rises vertically to ~0.8 m, the glacis then leans back to the superstructure front ~0.55 m behind the nose at roof level), gun height, wheel dimensions, turret ring. No scale drawing was measured for this tank (the Ausf. c/A/B/C wardrawings.be sheets are the nearest, angles only). Game values (hp 400 = T0, speed 12.0 m/s for 40 km/h with the light-class boost, accel, turn, traverse x3 real, price 0 = the starter) are first guesses, no balancing. Armour (ADR 0023): one set; front 35 @ 10 = the hull nose, side 15 @ 5, rear 15 @ 10, roof 10. No kits or engines: no historical basis worth a shop line (the Ausf. F had no appliqué or Schürzen programme; the HL 62 TRM was never up-rated). Config gun_37 is fictional (see its note). magazine: the 20 mm autocannon uses the new gun key (data/guns/kwk38_l55_20.json)."
+}

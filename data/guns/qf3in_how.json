@@ -1,0 +1,63 @@
+{
+  "id": "qf3in_how",
+  "name": "Ordnance QF 3-inch (76.2 mm) howitzer, CS tanks",
+  "caliber_mm": 76,
+  "reload_s": 5.0,
+  "shell_speed_mps": 85,
+  "max_range_m": 110,
+  "damage": 140,
+  "arcing": true,
+  "gravity_mult": 3.0,
+  "max_elevation_deg": 35,
+  "min_elevation_deg": -10,
+  "default_ammo": "he",
+  "dispersion": {
+    "base_deg": 0.8,
+    "moving_add_deg": 3.0,
+    "turret_turn_add_deg": 1.5,
+    "recovery_s": 2.0
+  },
+  "ammo": {
+    "he": {
+      "pen_mm_flat": 40,
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "muzzle_velocity_mps": "180-210 (600-700 ft/s)",
+    "shell_weight_kg": {
+      "HE": 6.3,
+      "smoke": 6.0
+    },
+    "shell_note": "HE 13 7/8 lb (6.3 kg); smoke 13 1/4 lb (6.0 kg); the gun was meant to fire smoke to blind the enemy, HE as a secondary round",
+    "barrel_length_m": 1.9,
+    "barrel_length_calibres": 25,
+    "effective_range_m": "1800-2300 (2000-2500 yd)",
+    "reload_s": 8.0,
+    "reload_note": "real rate not found; hand-loaded 6 kg shells; estimated",
+    "elevation_deg": "not found for the Crusader / Matilda CS turret mounts; the game limits are a lob band",
+    "users": "Crusader I CS / II CS (cruiser tanks), Matilda II CS (Mk IV CS), Churchill I / II (hull mounted, Mk II CS in the turret), Valentine III CS, Covenanter, Tetrarch CS, Daimler armoured car, Staghound"
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia 'Ordnance QF 3-inch howitzer' (en): barrel 75 in (1.9 m, 25 calibres), muzzle velocity 600-700 ft/s (180-210 m/s), HE 13 7/8 lb, smoke 13 1/4 lb, range 2,000-2,500 yd; Crusader CS, Matilda II Mk IV CS",
+    "Wikipedia 'Crusader tank' (en): Crusader I CS / II CS carry a QF 3-inch howitzer in the turret instead of the 2-pdr"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "gravity_mult",
+    "max_elevation_deg",
+    "min_elevation_deg",
+    "ammo.he.pen_mm_flat",
+    "ammo.he.damage_mult",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "historical.reload_s"
+  ],
+  "note": "CS (close support) gun of the Crusader (config cs_3in) and the Matilda II (config cs_3in). HE only in the game (the smoke shell is the E 'smoke_shell' ability of the Matilda, whose data come later). Copies the pattern of data/guns/kwk_105_pz4.json (arcing, gravity_mult 3.0, default_ammo he, flat pen): HE flat 40 (estimated), damage 140 (3 hits kill a 400 hp T0, 4 a 500), 5 s reload (small hand-loaded shell), slow lob 85 m/s (real 180-210; 'howitzer' bot class <= 100): at 35 deg it reaches 113 m with gravity 20 x 3. No barrel_length_m here: the gun is on two chassis, the tank configurations set shape.muzzle (Crusader 2.1 m, Matilda 2.0 m from the pivot, estimated; the real tube is 1.9 m)."
+}

@@ -430,7 +430,8 @@ func _build_world() -> void:
 		var tv := TankView.new()
 		_world_root.add_child(tv)
 		tv.setup(t.def, _cfg["world"]["tank"], t.def.side, t.id == _player_id,
-			float(_db.gun(t.def.gun.id)["caliber_mm"]), _cfg["models"])
+			float(_db.gun(t.def.gun.id)["caliber_mm"]), _cfg["models"],
+			TankConfigs.get_config(_db.tank(t.tank_id), str(t.def.loadout["configuration"])))
 		_views.append(tv)
 	var view_seed := _match.seed_value ^ 0x5bd1e995
 	_fx = FxView.new()

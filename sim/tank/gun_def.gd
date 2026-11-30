@@ -14,7 +14,13 @@ class AmmoDef extends RefCounted:
 	var damage_mult: float = 1.0
 
 var id: String = ""
+## Seconds to reload; for a magazine gun ([member mag_rounds] > 0) the **magazine reload** (refilling the whole clip after
+## its last round).
 var reload_s: float = 1.0
+## Magazine gun (ADR 0033, data `magazine`): rounds per clip (0 = a one-shot gun) and seconds between two rounds of a burst.
+## `damage` and the penetration table are per round.
+var mag_rounds: int = 0
+var mag_interval_s: float = 0.0
 var shell_speed_mps: float = 1.0
 var max_range_m: float = 1.0
 var damage: float = 1.0
@@ -45,6 +51,9 @@ static func from_dict(gun_id: String, d: Dictionary, rules: SimRules) -> GunDef:
 	var g := GunDef.new()
 	g.id = gun_id
 	g.reload_s = float(d["reload_s"])
+	if d.get("magazine") is Dictionary:
+		g.mag_rounds = int(d["magazine"]["rounds"])
+		g.mag_interval_s = float(d["magazine"]["interval_s"])
 	g.shell_speed_mps = float(d["shell_speed_mps"])
 	g.max_range_m = float(d["max_range_m"])
 	g.damage = float(d["damage"])
@@ -82,6 +91,11 @@ static func from_dict(gun_id: String, d: Dictionary, rules: SimRules) -> GunDef:
 			a.pen.append(p[1])
 		g.ammo[kind] = a
 	return g
+
+
+## True for a magazine gun (a burst of [member mag_rounds] rounds, then the magazine reload).
+func is_magazine() -> bool:
+	return mag_rounds > 0
 
 
 ## Ammo definition of a kind, or null.

@@ -125,7 +125,7 @@ configuration's E (planned ones too) against `abilities.json`. Built-in E ids no
   personal view (see architecture): under a blinded viewer's mask the near enemies still come from the team union (normal team
   vision, no extra line check from the blinded tank). Observe's sight bonus is read from the status by `Vision`
   (`Abilities.sight_add`), not from `AbilityMods`.
-- **Not built**: `implemented: false` abilities (smoke_shell, rapid_construction, recovery_assist, secondary_gun) and skills
+- **Not built**: `implemented: false` abilities (rapid_construction, recovery_assist, secondary_gun) and skills
   (relay, signal_discipline). Crew: see Part 2.
 - **Tests**: `tests/sim/test_abilities.gd`, `tests/sim/test_statuses_vision.gd`, `tests/unit/test_data_abilities.gd`.
 
@@ -192,3 +192,17 @@ What the player sees, all read from the sim (no rule in `game/`): details, files
 - **Smoke**: soft puff clouds inside each `SmokeArea` circle, forming until the sim's form tick and fading before its end; world, so both sides see it.
 - **Sandbox defaults** (`data/view/sandbox.json`): abilities on, bot abilities on, crew XP off, crew level 1; the duel's CLI and the loadout panel (start panel and pause menu, `SandboxSettings`; see [controls_camera](controls_camera.md#as-built)) change them, the crew level per seat and the skill ranks (capped at level - 1, the `check_setup` rule) in the panel.
 - **Tests**: `tests/unit/test_ability_hud.gd`, `test_data_db.gd` (view schemas).
+
+### Smoke Shell (content-data-t0-2)
+
+`smoke_shell` (E, params `range_m` 70, `radius_m` 10, `form_s` 0.5, `duration_s` 6, cooldown 32, no lock group) is built.
+`Abilities._launch_smoke_shell`: a `ShellState` with `smoke` = the ability id leaves the muzzle along the **turret yaw**, elevated by the
+gun's own ballistics ([`Ballistics.launch`](../../sim/combat/ballistics.gd)) to come down on the ground at the distance from the
+muzzle to the command's `ability_target` (the aim point), limited to `range_m` and to the gun's `max_range_m`. `Shells` flies it like any shell and, when it lands on
+the ground, an obstacle / wreck or a tank, ends it with `shell_expired` reason `smoke` and `Abilities.land_smoke_shell` forms the
+`SmokeArea` (event `smoke_spawned`, formed after `form_s`) at that point; at the range cap or the map bounds (a shell leaving the map) it just expires. No
+damage, no rng draw, no `shot_fired`, the gun's reload is untouched (usable while reloading). Bot: condition `screening`
+(`data/ai/abilities.json`): an enemy in sight and retreating / hp below `hp_frac`, or hit within `recent_s` with more than
+`reload_min_s` of reload left; `BotAbilities.target_for` aims `place_frac` of the way to the enemy, `DuelBot` sends it as
+`ability_target`. The game sends the cursor ground point as `ability_target` already; the view's cloud reacts to `smoke_spawned`
+(no shell tracer is drawn: tracers follow `shot_fired`). Tests: `tests/sim/test_smoke_shell.gd`.

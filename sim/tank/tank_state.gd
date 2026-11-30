@@ -17,7 +17,12 @@ var speed: float = 0.0
 var turret_yaw: float = 0.0
 var hp: int = 1
 var max_hp: int = 1
+## Seconds until the gun can fire again: the reload of a one-shot gun; for a magazine gun the pause to the next round
+## (`reload_left_s` > 0 while `mag_left` > 0) or the magazine reload (`mag_left` is 0, see [method mag_reloading]).
 var reload_left_s: float = 0.0
+## Magazine gun only (ADR 0033): rounds left in the clip (full at spawn; 0 while the magazine reloads, it refills when
+## `reload_left_s` runs out). 0 and meaningless for a one-shot gun. HUD: `mag_left` of `def.gun.mag_rounds`.
+var mag_left: int = 0
 var alive: bool = true
 ## Id of the tank that destroyed this one, -1 while alive.
 var killed_by: int = -1
@@ -69,10 +74,16 @@ static func spawn(p_id: int, p_team: int, p_def: TankDef, p_pos: Vector2, p_head
 	t.turret_yaw = p_heading
 	t.hp = p_def.max_hp
 	t.max_hp = p_def.max_hp
+	t.mag_left = p_def.gun.mag_rounds if p_def.gun != null else 0   # (a def built by hand may have no gun)
 	t.prev_pos = p_pos
 	t.prev_heading = p_heading
 	t.prev_turret_yaw = p_heading
 	return t
+
+
+## True while a magazine gun reloads its whole clip (no round left; false for a one-shot gun). HUD and audio.
+func mag_reloading() -> bool:
+	return def.gun != null and def.gun.mag_rounds > 0 and mag_left <= 0
 
 
 ## Turret pivot (gun origin) in the world.
@@ -114,6 +125,8 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_float(turret_yaw)
 	ctx.put_int(hp)
 	ctx.put_float(reload_left_s)
+	if def.gun != null and def.gun.mag_rounds > 0:   # only magazine guns: the hash of a one-shot gun is what it was before ADR 0033
+		ctx.put_int(mag_left)
 	ctx.put_bool(alive)
 	ctx.put_int(killed_by)
 	ctx.put_float(bloom_rad)

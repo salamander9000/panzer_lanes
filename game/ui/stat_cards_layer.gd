@@ -108,6 +108,14 @@ func rows(card: Dictionary) -> Array:
 	else:
 		gun_text = str(_cfg["gun_template_no_range"]).replace("{gun}", str(card["gun_name"])).replace("{damage}", str(int(card["damage"])))
 	out.append([{"text": gun_text, "color": text_col, "size": int(_cfg["font_size"])}])
+	var mag: Dictionary = card.get("magazine", {})
+	if not mag.is_empty():   # a magazine gun: rounds x damage per round, the gap between rounds, the clip's reload
+		out.append([{"text": str(_cfg["magazine_template"]).replace("{rounds}", str(int(mag["rounds"]))) \
+			.replace("{damage}", str(int(card["damage"]))).replace("{interval}", SandboxSettings.num(float(mag["interval_s"]))) \
+			.replace("{reload}", SandboxSettings.num(float(mag["reload_s"]))), "color": dim_col, "size": int(_cfg["small_size"])}])
+	if float(card.get("casemate_arc_deg", -1.0)) >= 0.0:
+		out.append([{"text": str(_cfg["casemate_template"]).replace("{arc}", SandboxSettings.num(float(card["casemate_arc_deg"]))),
+			"color": dim_col, "size": int(_cfg["small_size"])}])
 	return out
 
 

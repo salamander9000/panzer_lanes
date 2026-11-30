@@ -1979,3 +1979,59 @@ func test_world_map_look_is_checked() -> void:
 	w = _real_view("world")
 	w["map"].erase("water")
 	_assert_error(_load_with_view("world", w), ["view/world.json", "map.water", "missing required key"])
+
+
+# --- magazine guns (ADR 0033) and configuration armour / hp ---------------------------------------------------------------
+
+func test_a_magazine_gun_loads_and_its_keys_are_checked() -> void:
+	var errors := _load_mutated(GUN_A, func(d: Dictionary) -> void: d["magazine"] = {"rounds": 10, "interval_s": 0.15})
+	assert_false(_has_error(errors, ["magazine"]), "a valid magazine (interval below reload_s 4): %s" % [errors])   # (the re-written pen table keys sort as text: not this test's business)
+	var g := GunDef.from_dict("t", {"reload_s": 4, "shell_speed_mps": 100, "max_range_m": 100, "damage": 10,
+		"dispersion": {"base_deg": 0, "moving_add_deg": 0, "turret_turn_add_deg": 0, "recovery_s": 1},
+		"ammo": {"ap": {"pen_mm": {"0": 10}, "damage_mult": 1.0}}, "magazine": {"rounds": 10, "interval_s": 0.15}},
+		SimRules.new())
+	assert_true(g.is_magazine())
+	assert_eq(g.mag_rounds, 10)
+	assert_eq(g.mag_interval_s, 0.15)
+	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void: d["magazine"] = {"rounds": 1, "interval_s": 0.15})
+	_assert_error(errors, [GUN_A + ": magazine.rounds: must be at least 2"])
+	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void: d["magazine"] = {"rounds": 2.5, "interval_s": 0.15})
+	_assert_error(errors, [GUN_A + ": magazine.rounds"])
+	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void: d["magazine"] = {"rounds": 5, "interval_s": 4.0})
+	_assert_error(errors, [GUN_A + ": magazine.interval_s: must be below reload_s"])
+	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void: d["magazine"] = {"rounds": 5, "interval_s": 3.9})
+	assert_false(_has_error(errors, ["magazine"]), "just below the magazine reload is fine")
+	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void: d["magazine"] = {"rounds": 5, "interval_s": 0})
+	_assert_error(errors, [GUN_A + ": magazine.interval_s"])
+	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void: d["magazine"] = {"rounds": 5})
+	_assert_error(errors, [GUN_A + ": magazine.interval_s: missing required key"])
+	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void: d["magazine"] = 5)
+	_assert_error(errors, [GUN_A + ": magazine: expected an object"])
+
+
+func test_configuration_armour_and_hp_are_checked() -> void:
+	var plates := {"front": {"mm": 60, "slope_deg": 40}, "side": {"mm": 35, "slope_deg": 0},
+		"rear": {"mm": 25, "slope_deg": 5}, "roof_mm": 8}
+	var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void:
+		_cfg(d, 2)["armour"] = plates.duplicate(true)
+		_cfg(d, 2)["hp"] = 650)
+	assert_eq(errors, PackedStringArray(), "a full armour set and an hp on a configuration")
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void:
+		var a: Dictionary = plates.duplicate(true)
+		a.erase("rear")
+		_cfg(d, 2)["armour"] = a)
+	_assert_error(errors, [FAMILY + ": configurations[2].armour.rear: missing required key"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void:
+		var a: Dictionary = plates.duplicate(true)
+		a["front"]["mm"] = 0
+		_cfg(d, 2)["armour"] = a)
+	_assert_error(errors, [FAMILY + ": configurations[2].armour.front.mm"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void:
+		var a: Dictionary = plates.duplicate(true)
+		a["turret"] = {"mm": 10, "slope_deg": 0}
+		_cfg(d, 2)["armour"] = a)
+	_assert_error(errors, [FAMILY + ": configurations[2].armour.turret", "unknown"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 2)["hp"] = 0)
+	_assert_error(errors, [FAMILY + ": configurations[2].hp"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 2)["hp"] = 12.5)
+	_assert_error(errors, [FAMILY + ": configurations[2].hp"])

@@ -252,7 +252,7 @@
     "generic_line": "{from} -> {to}   {result}"
   },
   "stat_cards": {
-    "note": "ALT stats cards above every drawn tank while show_stats (Alt) is held (or --show-stats): name + HP, configuration / kit / engine names, the gun name, the effective armour front / side / rear square-on (plate slope only; an enemy's values are coloured by what YOUR gun does to that face at the current distance: pen / partial / none = chip or ricochet), and the tank's gun pen at the distance to your tank (your own card: to the aim point) with damage. offset_px = px above the enemy bar line; gap_px between cards pushed apart; sizes in px at the 1080p base.",
+    "note": "ALT stats cards above every drawn tank while show_stats (Alt) is held (or --show-stats): name + HP, configuration / kit / engine names, the gun name, the effective armour front / side / rear square-on (plate slope only; an enemy's values are coloured by what YOUR gun does to that face at the current distance: pen / partial / none = chip or ricochet), and the tank's gun pen at the distance to your tank (your own card: to the aim point) with damage; a magazine gun adds a line (rounds x damage per round, interval, clip reload, magazine_template) and a casemate its arc (casemate_template). offset_px = px above the enemy bar line; gap_px between cards pushed apart; sizes in px at the 1080p base.",
     "offset_px": 30,
     "gap_px": 6,
     "pad_px": 7,
@@ -277,7 +277,9 @@
     "armour_label": "Armour",
     "face_labels": {"front": "F", "side": "S", "rear": "R"},
     "gun_template": "{gun}: pen {pen} mm @ {dist} m · dmg {damage}",
-    "gun_template_no_range": "{gun}: dmg {damage}"
+    "gun_template_no_range": "{gun}: dmg {damage}",
+    "magazine_template": "Magazine {rounds} × {damage} dmg · every {interval} s · clip reload {reload} s",
+    "casemate_template": "Casemate, arc ±{arc}°"
   },
   "forward_marker": {
     "note": "A chevron on the ground ahead of the own tank's nose (turns with the hull, hidden when dead): which way the hull points, also when standing still. size_m = chevron length, thickness_m = arm width, ahead_m = gap beyond the nose (clear of the nose outline), height_m above the ground, min_px = never shorter than this on screen (zoomed out), outline_color / outline_extra_m = a dark rim that grows the chevron by this much on every side so it reads on light and dark ground. enabled false removes it. (Playtest: 0.5 alpha, 1.4 m, 0.8 m ahead was too faint and hid under the aim line and the nose outline.)",

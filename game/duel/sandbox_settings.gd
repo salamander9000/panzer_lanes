@@ -349,10 +349,14 @@ static func gun_numbers(db: DataDB, gun_id: String, short: bool = false) -> Stri
 	var d := db.gun(gun_id)
 	var g := GunDef.from_dict(gun_id, d, rules)
 	var range_m := readout_range_m(db)
+	var per_round := " x%d" % g.mag_rounds if g.mag_rounds > 0 else ""   # a magazine gun: damage is per round (ADR 0033)
 	if short:
-		return "pen %s, dmg %s" % [num(g.pen_at(range_m, g.default_ammo)), num(g.base_damage(g.default_ammo))]
-	var text := "pen %s mm, dmg %s, reload %s s, %s m/s, %s" % [
-		num(g.pen_at(range_m, g.default_ammo)), num(g.base_damage(g.default_ammo)), num(g.reload_s),
+		return "pen %s, dmg %s%s" % [num(g.pen_at(range_m, g.default_ammo)), num(g.base_damage(g.default_ammo)), per_round]
+	var reload_text := "reload %s s" % num(g.reload_s)
+	if g.mag_rounds > 0:
+		reload_text = "%d rounds every %s s, clip reload %s s" % [g.mag_rounds, num(g.mag_interval_s), num(g.reload_s)]
+	var text := "pen %s mm, dmg %s%s, %s, %s m/s, %s" % [
+		num(g.pen_at(range_m, g.default_ammo)), num(g.base_damage(g.default_ammo)), per_round, reload_text,
 		num(g.shell_speed_mps), ("arcs x%s" % num(g.gravity_mult)) if g.arcing else "flat"]
 	if g.ammo.has("apcr"):
 		text += ", APCR %s mm" % num(g.pen_at(range_m, "apcr"))

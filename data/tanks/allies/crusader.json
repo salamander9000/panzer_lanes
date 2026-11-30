@@ -1,0 +1,233 @@
+{
+  "id": "crusader",
+  "name": "Cruiser Tank Mk VI Crusader III (A15)",
+  "side": "allies",
+  "nation": "uk",
+  "role": "medium",
+  "tier": 1,
+  "hp": 500,
+  "mobility": {
+    "max_fwd_mps": 12.5,
+    "max_rev_mps": 5.0,
+    "accel_mps2": 5.0,
+    "brake_mps2": 7.5,
+    "turn_dps": 62,
+    "turn_dps_moving": 52,
+    "mass_class": "medium"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 5.98,
+      "width_m": 2.6,
+      "height_m": 1.55,
+      "front_inset_from_m": 0.75,
+      "front_top_inset_m": 0.5
+    },
+    "turret": {
+      "length_m": 2.4,
+      "width_m": 1.95,
+      "height_m": 0.79,
+      "pivot_offset_m": 0.25,
+      "box_offset_m": -0.1,
+      "ring_height_m": 1.45
+    },
+    "muzzle": {
+      "barrel_length_m": 2.9,
+      "height_m": 1.75
+    }
+  },
+  "turret": {
+    "traverse_dps": 50,
+    "casemate": false
+  },
+  "gun": "qf6_57",
+  "price": 800,
+  "upgrades": {
+    "engines": [
+      {
+        "engine": "crusader_governor_open",
+        "price": 250,
+        "requires": null
+      }
+    ]
+  },
+  "configurations": [
+    {
+      "id": "gun_57",
+      "name": "57 mm / 6-pdr",
+      "role": "medium",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "quick_lay"
+      },
+      "guns": [
+        {
+          "gun": "qf6_57",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "note": "Historical: the Crusader III was the first British tank with the 6-pdr (Mk III L/43)."
+    },
+    {
+      "id": "cs_3in",
+      "name": "3-inch CS howitzer",
+      "role": "medium",
+      "price": 450,
+      "stock": false,
+      "abilities": {
+        "E": "quick_lay"
+      },
+      "guns": [
+        {
+          "gun": "qf3in_how",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "labels": [
+        "game_fit"
+      ],
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 2.1,
+          "height_m": 1.75
+        }
+      },
+      "note": "Historical: the 3-inch howitzer CS was the Crusader I CS / II CS (2-pdr turret, 40 / 49 mm armour, 4-5 crew); here it sits on the Crusader III chassis and armour set as a game fit (ADR 0023: one armour set, one hull). Same chassis, so the shape is the family's; only the muzzle (short howitzer tube) is overridden. E quick_lay as in the proposal."
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 45,
+      "slope_deg": 25
+    },
+    "side": {
+      "mm": 25,
+      "slope_deg": 0
+    },
+    "rear": {
+      "mm": 28,
+      "slope_deg": 10
+    },
+    "roof_mm": 10
+  },
+  "historical": {
+    "variant": "Cruiser Tank Mk VI Crusader III (A15, Cruiser Mk VIB), 6-pdr, 1942-43; the 3-inch CS is the Mk I CS / Mk II CS configuration",
+    "production": "Crusader III from May 1942 (144 by July), first in action Oct 1942 at El Alamein; 5,300 Crusaders all marks",
+    "weight_t": 20.0,
+    "weight_t_note": "19.7 long tons (Mk III); Mk I / II 18.8-19.0 long tons (19.1-19.3 t)",
+    "crew": 3,
+    "crew_note": "Mk III: commander (also loader), gunner, driver; Mk I / II 4-5",
+    "engine": "Nuffield Liberty Mk IV, 27 litre V12 petrol",
+    "engine_hp": 340,
+    "engine_hp_note": "bhp at 1,500 rpm; 17 hp/t",
+    "power_to_weight_hp_t": 17,
+    "max_speed_kmh": 43,
+    "max_speed_kmh_note": "27 mph (Tank Museum) / 26 mph road, 15 mph (24 km/h) off road (Wikipedia); governors opened in the desert gave up to 40 mph (wwiivehicles), very hard on the engine",
+    "offroad_speed_kmh": 24,
+    "turret_traverse_dps": "not found",
+    "turret_traverse_note": "hand / power traverse not documented in the sources checked; the game value 50 is a guess",
+    "gun_elevation_deg": [
+      -10,
+      20
+    ],
+    "gun_elevation_note": "not found; shoulder-controlled elevation, balanced gun",
+    "ammo_stowage": 65,
+    "ammo_stowage_note": "6-pdr; the 3-inch CS carried about 50 HE / smoke rounds (not verified)",
+    "mg_ammo_stowage": "3,375-4,950 x 7.92 mm Besa",
+    "dimensions_m": {
+      "hull_length": 5.98,
+      "hull_length_note": "5.98 m without the auxiliary fuel tank, 6.31 m with it (Wikipedia / AFV 8)",
+      "width": 2.77,
+      "width_note": "2.77 m overall (9 ft 1 in); the hit box 2.6 m is the hull over the tracks (estimated)",
+      "height_overall": 2.24,
+      "ground_clearance": 0.41,
+      "tread": 2.31,
+      "track_width": 0.246,
+      "hull_roof_height": "1.55 (est: front hood), ring at 1.45",
+      "gun_axis_height": "1.75 (est)"
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "hull_front": "Mk II / III glacis about 30-40 @ 30 (AFV 8: 30 @ 30, nose 20-40; Mk II 49 max); sources disagree",
+      "hull_sides": "14 + 14 spaced (outer plate + inner plate, 28 total), vertical",
+      "hull_rear": "28 @ 11 (14-28)",
+      "hull_roof": "7-14",
+      "turret_front": "51 @ 7 (Mk III; Mk II 49 @ 7)",
+      "turret_side": "24 @ 45 (Mk II; the Mk III is thicker, 30-36 quoted)",
+      "turret_rear": "30 @ 32",
+      "turret_roof": "7-14",
+      "note": "The Wikipedia / Tank Museum 'Mk III 51 mm' is the maximum (turret front / mantlet). AA Mk II turrets (30 / 14 / 17) are a different design."
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 40,
+          "slope_deg": 30
+        },
+        "side": {
+          "mm": 28,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 28,
+          "slope_deg": 11
+        },
+        "roof_mm": 14
+      },
+      "turret": {
+        "front": {
+          "mm": 51,
+          "slope_deg": 7
+        },
+        "side": {
+          "mm": 30,
+          "slope_deg": 30
+        },
+        "rear": {
+          "mm": 30,
+          "slope_deg": 32
+        },
+        "roof_mm": 10
+      }
+    },
+    "armour_note": "Game (ADR 0023 blend, weighted to the hull): front 45 @ 25 (hull 40 @ 30 = 46 mm, turret 51 @ 7 = 51 mm), side 25 @ 0 (the 14 + 14 spaced hull sides count a little less than 28, the turret sides 24-36 @ 30-45), rear 28 @ 10, roof 10. All values estimated: the Mk III hull figures are the Mk II ones from AFV 8, not confirmed.",
+    "model_dims_m": {
+      "_doc": "For the 3D modeller; estimated unless sourced.",
+      "road_wheels": "5 per side, pressed steel with solid rubber tyres, diameter 0.81 (32 in, Wikipedia); Christie helical-spring suspension",
+      "track": "width 0.246 (est), tread 2.31 m",
+      "turret": "polygonal turret, longer and taller than the Mk I / II for the 6-pdr, vertical front plate with the gun in an internal mantlet, coaxial Besa on the left; hit box 2.4 x 1.95 x 0.79 m, ring 0.25 m ahead of the hull centre (est.), driver's raised hood front right"
+    }
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia 'Crusader tank' (en): Mk III 19.7 long tons, 6.31 m (with fuel tank), 2.77 m, 2.24 m, crew 3, 340 bhp Liberty, 15 mph off road, 5 road wheels of 32 in, armour Mk I 40 / II 49 / III 51 mm, 65 rounds 6-pdr",
+    "The Tank Museum 'Crusader III' (tankmuseum.org): 20 tons, 27 mph / 43.4 km/h, 51 mm armour, crew 3",
+    "wwiivehicles.com 'Cruiser Mk VI Crusader II' (archived web.archive.org, from Forty, Bingham AFV 8, Chamberlain & Ellis): 5.98 m, height 2.24 m, ground clearance 0.41 m, hull front upper 30 @ 30, turret front 49 @ 7, turret sides 24 @ 45, turret rear 30 @ 32, hull rear 28 @ 11, hull sides 14 + 14, 41.8 km/h; wwiivehicles 'Crusader I, II, III': governors opened to 40 mph",
+    "Wikipedia 'Ordnance QF 6-pounder' and 'Ordnance QF 3-inch howitzer' (see data/guns/qf6_57.json, qf3in_how.json)"
+  ],
+  "estimated": [
+    "hp",
+    "price",
+    "mobility.max_fwd_mps",
+    "mobility.max_rev_mps",
+    "mobility.accel_mps2",
+    "mobility.brake_mps2",
+    "mobility.turn_dps",
+    "mobility.turn_dps_moving",
+    "turret.traverse_dps",
+    "shape.hull",
+    "shape.turret",
+    "shape.muzzle",
+    "configurations[1].price",
+    "upgrades.engines[0].price",
+    "historical.hull_roof_height",
+    "historical.gun_elevation_deg",
+    "historical.model_dims_m",
+    "armour"
+  ],
+  "note": "Tier 1 medium (family crusader), UK. Crusader III (6-pdr) stock; the 3-inch CS (Crusader I / II CS in reality) is a game-fit configuration on the same chassis. One engine upgrade with a real basis (crusader_governor_open: the desert crews opened the engine governors, up to 40 mph). No armour kits (none documented that fits the game kit schema: the Crusader's extra plates around the ammunition racks and the Mk II / III armour are in the base set). Researched: weight, crew, engine, speeds, dimensions, armour (Mk II figures, Mk III hull values not confirmed), gun data. Game values are first guesses: 12.5 m/s = 45 km/h vs 43 real (the tune rule: real road km/h / 3.6, tuned), hp 500, traverse 50, hit boxes estimated from the published length / width / height (no drawing measured): hull 5.98 x 2.6 x 1.55 m, front leans back from 0.75 m, top 0.5 m behind the nose (30 deg glacis); turret 2.4 x 1.95 x 0.79 m on a 1.45 m ring, pivot +0.25 m, box -0.1 m; muzzle 2.9 m at 1.75 m (6-pdr; 2.1 m for the CS howitzer)."
+}

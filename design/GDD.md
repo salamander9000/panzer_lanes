@@ -48,6 +48,7 @@ progression.
 | 29 | Maps by team size: lanes_01 (5v5), front_01 (8v8-10v10, 3 lanes + supply / repair / observation objectives) | [0029](decisions/0029-maps-by-team-size.md) |
 | 31 | Map file carries terrain (water blocks tanks only, cliffs block everything), lanes and objectives; repair yards heal; maps are generated point-symmetric (`tools/maps/`) | [0031](decisions/0031-map-terrain-objectives-schema.md) |
 | 26 | Roster: chassis families per tier with configurations; Germany vs US/UK; prototypes to ~1955 at tiers 4-5 | [0026](decisions/0026-roster-families-configurations.md) |
+| 33 | Magazine guns: hold to fire a clip at a fixed interval, then a magazine reload; a partly used clip is kept | [0033](decisions/0033-magazine-guns.md) |
 
 ## The player's tank
 
@@ -55,7 +56,7 @@ progression.
   strafing, no gears. Heavier tanks turn and accelerate slower. [controls_camera](specs/controls_camera.md)
 - **Turret**: follows the mouse at the tank's traverse speed; casemate tank destroyers have a limited gun arc and aim
   with the hull.
-- **Gun**: left click fires a visible shell that follows a real arc: fast guns fly flat, slow HEAT guns lob over cover and can hit roofs ([ADR 0020](decisions/0020-ballistic-shells-heat.md)); reload per gun; better guns are upgrades.
+- **Gun**: left click fires a visible shell that follows a real arc: fast guns fly flat, slow HEAT guns lob over cover and can hit roofs ([ADR 0020](decisions/0020-ballistic-shells-heat.md)); reload per gun; better guns are upgrades. Autocannons and MGs (Pz II / Luchs 20 mm, Stuart twin .50) fire from a magazine: hold to fire a clip of fast, low-damage rounds, then a long magazine reload ([ADR 0033](decisions/0033-magazine-guns.md)).
 - **Armour**: one set per tank, front / side / rear plus roof, used for hull and turret alike ([ADR 0023](decisions/0023-one-armour-set-per-tank.md)). Angling raises effective armour; too much
   angle shows the side. Your hull outline shows how strong you are toward each visible enemy.
   [tank_combat](specs/tank_combat.md)

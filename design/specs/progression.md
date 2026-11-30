@@ -358,6 +358,28 @@ var def := TankDef.compose(db, "pz4g", {"configuration": "long_75", "gun": "kwk4
 - Not done here: the ability ids are not looked up (`data/abilities.json` is the abilities-crew task); the art check script
   `assets/source/tanks/check_variants.gd` still reads `upgrades.guns` ([BUGS](../BUGS.md) B063).
 
+### Tier 0-2 pickers and greybox view (content-data-t0-2, game/ only)
+
+- **Pickers** (`game/ui/roster_picker.gd`, `RosterPicker`; used by `LoadoutPanel`, so the start panel, the pause-menu
+  loadout and the bot's tank): the tank list is every family of `rosters/<side>.json` (allies first), by tier then roster
+  order, as "T1 UK · Crusader". A roster entry `{id}` is **built** (its tank file exists; configurations come from the file,
+  a `planned` configuration is listed greyed "(later)"); an entry with `planned: true` is listed greyed "(later)" with its
+  roster configurations and cannot be picked. Tank files no roster lists (`pz4h`, `tiger1`) are still offered as built
+  families of their file's tier. The bot takes any built family + configuration + gun of its configuration, like the player.
+- **Greybox** (`TankView`, `GreyboxMesh`): the hull is a prism of `TankDef.hull_profile()` (full length / width / height,
+  front and rear lean-back, front faces in the nose colour), the tracks the same profile cut at the track height, the turret
+  box spans `ring_height_m` .. + height (none on a casemate), the barrel sits at `muzzle.height_m`; it is the hit box picture.
+  **Rule:** a configuration of a modelled family that has no model part of its own (`model.hull` / `model.turret`) and is a
+  casemate, overrides `shape.hull`, or overrides `shape.turret` is drawn as the greybox, not the base Pz IV / Sherman glb
+  (`TankView.config_needs_greybox`; Jagdpanzer IV, Brummbaer, M10). `TankView.setup` takes the raw configuration for it.
+- **ALT cards** (`hud.json stat_cards`): the composed armour / HP (configuration `armour` / `hp` included), a magazine line
+  (rounds x damage per round, interval, clip reload) and "Casemate, arc ±N°". The sandbox gun lines show "x N" damage and the
+  magazine for a magazine gun.
+
+- **Configuration `armour` / `hp`** (content-data-t0-2, `TankDef._apply_configuration`): a built configuration may set `armour` (a full
+  replacement set, same form as the tank's) and `hp` (replaces the tank's hp); applied before `armour_add`. Conversions
+  (Jagdpanzer IV, Brummbaer, M10) use them with `shape`, `casemate`, `gun_arc_deg`. Tests: `tests/sim/test_loadouts.gd`.
+
 ### Maps (3.1 / 3.1b greybox, 2026-11-30)
 
 Built for a look and a drive; the match loop (waves, capture, gold, HQ damage) is still to come.

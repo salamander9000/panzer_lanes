@@ -17,7 +17,9 @@ extends RefCounted
 ## net within `window_s`, reload left at most `reload_left_s`, an enemy in fire range), `front_shot` (an enemy in fire range,
 ## reload left at most `reload_left_s`, and the bot stands within `front_arc_deg` either side of the enemy's hull heading),
 ## `shot_ready` (an enemy in fire range, reload left at most `reload_left_s`), `moving_shot` (as `shot_ready`, and the hull
-## moves), `watching` (stationary, no enemy visible), `never`. "Enemy" = the nearest visible one.
+## moves), `watching` (stationary, no enemy visible), `screening` (the Smoke Shell: an enemy in sight and the bot retreating /
+## below `hp_frac`, or hit within `recent_s` with more than `reload_min_s` of reload left; aimed `place_frac` of the way to the
+## enemy, [method target_for]), `never`. "Enemy" = the nearest visible one.
 ##
 ## **2.6 conditions** (they read the [BotAbilities.Picture] the bot passes to [method update]): `withdrawing` (retreating, or crossing
 ## open ground: behaviour `cover` / `push`, the hull moves, at least `min_goal_m` still to go, and hit within `recent_s`
@@ -168,7 +170,30 @@ func holds(id: String) -> bool:
 			return not _stationary and _shot_soon(float(rule["reload_left_s"]))
 		"watching":
 			return _stationary and _enemy == null
+		"screening":
+			return _screening(rule, ar)
 	return false
+
+
+## The world point the ability [param id] is aimed at (the command's `ability_target`; only the Smoke Shell is aimed): the
+## point `place_frac` of the way from the bot to the nearest visible enemy, so the cloud lands between them. The bot's own
+## position when there is no enemy or the ability takes no target.
+func target_for(id: String) -> Vector2:
+	if _me == null:
+		return Vector2.ZERO
+	if _enemy == null or not _rules.has(id) or str(_rules[id].get("when", "")) != "screening":
+		return _me.pos
+	return _me.pos.lerp(_enemy.pos, float(_rules[id]["place_frac"]))
+
+
+## Smoke Shell: an enemy in sight and the bot is losing the exchange (retreating, or hp below `hp_frac`) or exposed (hit within
+## `recent_s` while its gun still has more than `reload_min_s` to reload: it cannot answer, so it breaks the enemy's line).
+func _screening(rule: Dictionary, ar: AbilityRules) -> bool:
+	if _enemy == null:
+		return false
+	var losing := _behaviour == &"retreat" or _hp_frac() < float(rule["hp_frac"])
+	var exposed := _hit_within(ar.ticks(float(rule["recent_s"]))) and _me.reload_left_s > float(rule["reload_min_s"])
+	return losing or exposed
 
 
 ## Crossing open ground to a spot: on the way (`cover`, `push`) with the hull moving and at least `min_goal_m` to go,

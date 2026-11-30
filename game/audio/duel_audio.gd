@@ -66,7 +66,9 @@ func on_step(events: Array[SimEvent]) -> void:
 			&"tank_destroyed":
 				_play("tank_destroyed", _pt(e.data))
 	var own := _match.state.tanks[_own_id]
-	if _prev_reload > Gun.RELOAD_EPS and own.reload_left_s <= Gun.RELOAD_EPS and own.alive:
+	# a magazine gun clicks only at a full clip (the magazine reload is over), not between the rounds of a burst
+	var clip_ready := not own.def.gun.is_magazine() or own.mag_left == own.def.gun.mag_rounds
+	if _prev_reload > Gun.RELOAD_EPS and own.reload_left_s <= Gun.RELOAD_EPS and own.alive and clip_ready:
 		_play("reload_done", own.pos)
 	_prev_reload = own.reload_left_s
 

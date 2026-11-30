@@ -1,0 +1,191 @@
+{
+  "id": "m24",
+  "name": "Light Tank M24 Chaffee",
+  "side": "allies",
+  "nation": "usa",
+  "role": "light",
+  "tier": 2,
+  "hp": 480,
+  "mobility": {
+    "max_fwd_mps": 13.5,
+    "max_rev_mps": 5.4,
+    "accel_mps2": 5.5,
+    "brake_mps2": 8.0,
+    "turn_dps": 70,
+    "turn_dps_moving": 58,
+    "mass_class": "light"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 5.03,
+      "width_m": 2.9,
+      "height_m": 1.45,
+      "front_inset_from_m": 0.65,
+      "front_top_inset_m": 1.2
+    },
+    "turret": {
+      "length_m": 2.7,
+      "width_m": 2.1,
+      "height_m": 0.98,
+      "pivot_offset_m": 0.2,
+      "box_offset_m": -0.1,
+      "ring_height_m": 1.45
+    },
+    "muzzle": {
+      "barrel_length_m": 2.8,
+      "height_m": 1.85
+    }
+  },
+  "turret": {
+    "traverse_dps": 50,
+    "casemate": false
+  },
+  "gun": "m3_75",
+  "price": 1500,
+  "configurations": [
+    {
+      "id": "gun_75",
+      "name": "75 mm Gun M6",
+      "role": "light",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "stabilizer"
+      },
+      "guns": [
+        {
+          "gun": "m3_75",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "note": "Uses the existing data/guns/m3_75.json: the 75 mm Gun M6 (M64 mount) has the same ballistics as the Sherman's M3 (same L/40 tube, lighter recoil system; M61 APC, 619 m/s, FM 17-12 table), so no new gun file. The gun's barrel_length_m 2.80 (ring to muzzle, from the Sherman) is matched by moving the M24 turret pivot to +0.2 m (muzzle 3.0 m ahead of the hull centre = 2.515 m hull half-length + 0.53 m real overhang). The gun's elevation limits are the file's (-10 / +25); the real M64 mount is +15 / -10."
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 25,
+      "slope_deg": 60
+    },
+    "side": {
+      "mm": 22,
+      "slope_deg": 12
+    },
+    "rear": {
+      "mm": 19,
+      "slope_deg": 20
+    },
+    "roof_mm": 13
+  },
+  "historical": {
+    "variant": "Light Tank M24 Chaffee, production from April 1944 (4,731 built); fielded in Europe from Dec 1944",
+    "weight_t": 18.4,
+    "weight_t_note": "40,500 lb combat weight (afvdatabase)",
+    "crew": 5,
+    "engine": "Twin Cadillac Series 44T24, V8 petrol, two Hydra-Matic transmissions (8 forward / 4 reverse)",
+    "engine_hp": 220,
+    "engine_hp_note": "net, 110 per engine (296 gross); 12 hp/t",
+    "power_to_weight_hp_t": 12,
+    "max_speed_kmh": 56,
+    "max_speed_kmh_note": "35 mph level road; off-road speed not found",
+    "offroad_speed_kmh": "not found",
+    "turret_traverse_dps": 24,
+    "turret_traverse_note": "24 deg/s, hydraulic power or manual (afvdatabase)",
+    "gun_elevation_deg": [
+      -10,
+      15
+    ],
+    "ammo_stowage": 48,
+    "mg_ammo_stowage": "440 .50 cal + 3,750 .30 cal",
+    "dimensions_m": {
+      "hull_length": 5.03,
+      "hull_length_note": "without gun, with sand shields (afvdatabase); 5.56 m with gun (Wikipedia)",
+      "gun_overhang": 0.53,
+      "width": 3.0,
+      "width_note": "over the sand shields; tread 2.40 m, track 0.41 m: hull box 2.9 m is estimated",
+      "height_over_aa_mg": 2.77,
+      "height_overall": "about 2.48 (Wikipedia 2.77 m is over the MG)",
+      "fire_height": 1.85,
+      "turret_ring_diameter": 1.5,
+      "ground_clearance": 0.46,
+      "hull_roof_height": "1.45 (estimated: ring height; overall 2.43 less the 0.98 m turret)"
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "hull_upper_front_glacis": "25.4 @ 60",
+      "hull_lower_front": "25.4 @ 45",
+      "hull_front_sides": "25.4 @ 12",
+      "hull_rear_sides": "19 @ 12",
+      "hull_rear": "19 @ 0 upper, 19 @ 42 lower",
+      "hull_roof": "12.7 @ 77-90",
+      "hull_floor": "12.7 / 9.5",
+      "turret_front_gun_shield_cast": "38 @ 0-60",
+      "turret_side": "25.4 @ 25 (right), 25.4 @ 20 (left)",
+      "turret_rear": "25.4 @ 0",
+      "turret_roof": "12.7 @ 68-90"
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 25,
+          "slope_deg": 60
+        },
+        "side": {
+          "mm": 22,
+          "slope_deg": 12
+        },
+        "rear": {
+          "mm": 19,
+          "slope_deg": 20
+        },
+        "roof_mm": 13
+      },
+      "turret": {
+        "front": {
+          "mm": 38,
+          "slope_deg": 30
+        },
+        "side": {
+          "mm": 25,
+          "slope_deg": 22
+        },
+        "rear": {
+          "mm": 25,
+          "slope_deg": 0
+        },
+        "roof_mm": 13
+      }
+    },
+    "armour_note": "Game (ADR 0023 blend, hull-weighted): front 25 @ 60 (the glacis plate, 50 mm line of sight; the cast turret front 38 @ 0-60), side 22 @ 12 (hull front sides 25.4, rear sides 19, all @ 12; turret sides 25.4 @ 20-25), rear 19 @ 20, roof 13.",
+    "model_dims_m": {
+      "_doc": "For the 3D modeller; estimated unless sourced.",
+      "road_wheels": "5 individually sprung dual wheels per side on torsion bars (afvdatabase); 3 dual return rollers; 13-tooth front sprocket; dual compensating idler at the rear; shock absorbers on the first 2 and last 2 wheels",
+      "track": "T72 / T85E1, width 0.41 (16 in), pitch 0.14, 75 shoes per side, ground contact 2.85 m (afvdatabase)",
+      "turret": "ring 1.50 m (60 in), low wide cast / welded turret with a long mantlet, hit box 2.7 x 2.1 x 0.98 m on a 1.45 m ring, pivot +0.2 m ahead of the hull centre (est.), box -0.1 m"
+    }
+  },
+  "source": "historical",
+  "refs": [
+    "afvdatabase.com 'Light Tank M24 Chaffee' (https://afvdatabase.com/usa/m24chaffee.html), after Hunnicutt / Ordnance data: 40,500 lb, 5.03 m hull without gun, 3.0 m over sand shields, gun overhang 0.53 m, height over AA MG 277 cm, fire height 185 cm, ring 150 cm, 220 hp net, 35 mph, 48 rounds 75 mm, +15 / -10, 24 deg/s, armour (hull upper front 1.0 in @ 60, lower front 1.0 in @ 45, front sides 1.0 in @ 12, rear sides 0.75 in @ 12, rear 0.75 in, top 0.5 in; turret front cast 1.5 in @ 0-60, sides 1.0 in @ 25 / 20, rear 1.0 in)",
+    "Wikipedia 'M24 Chaffee' (en): 18.37 t, 5.56 m with gun, 3 m wide, 2.77 m high, armour 10-38 mm, 56 km/h, 5 crew, torsion bars, ground clearance 0.46 m",
+    "Wikipedia '75 mm gun M2-M6' via data/guns/m3_75.json (M6 = same ballistics as the M3)"
+  ],
+  "estimated": [
+    "hp",
+    "price",
+    "mobility.max_fwd_mps",
+    "mobility.max_rev_mps",
+    "mobility.accel_mps2",
+    "mobility.brake_mps2",
+    "mobility.turn_dps",
+    "mobility.turn_dps_moving",
+    "turret.traverse_dps",
+    "shape.hull",
+    "shape.turret",
+    "shape.muzzle",
+    "historical.hull_roof_height",
+    "historical.model_dims_m",
+    "armour"
+  ],
+  "note": "Tier 2 light (family m24), USA: takes the Allied scout slot. One configuration, gun_75, with the existing m3_75 (same ballistics as the M6; see the configuration note). E stabilizer. No kits / engines (nothing with a real basis in the sources checked). Researched: armour, weight, engine, speed, traverse, elevation, dimensions. Game values are first guesses: 13.5 m/s = 48.6 km/h vs 56 real (lights cap near 14.5), hp 480 (T2 light), traverse 50 vs 24 real, hit boxes estimated from the published numbers (no drawing measured): hull 5.03 x 2.9 x 1.45 m, front leans back from 0.65 m, top 1.2 m behind the nose (the 60 deg glacis is a long low slope), turret 2.7 x 2.1 x 0.98 m on a 1.45 m ring, pivot +0.2 m, box -0.1 m, muzzle 2.8 m at 1.85 m (fire height)."
+}

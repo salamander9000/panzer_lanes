@@ -200,6 +200,7 @@ func command_for_tick(m: Match) -> TankCommand:
 			cmd.ability = _abilities.choose(m.state, me)
 			if cmd.ability != "":
 				abilities_sent[cmd.ability] = int(abilities_sent[cmd.ability]) + 1
+				cmd.ability_target = _abilities.target_for(Abilities.slot_ability(me, cmd.ability))
 	if not me.crew.offers.is_empty():
 		cmd.crew_pick = BotBuilds.pick(_builds, me.def.role, me.crew.offers)
 		picks_sent += 1
@@ -761,7 +762,9 @@ func _hull_damage(enemy_ghost: TankState, offset: float, rules: SimRules) -> flo
 ## ties), only when it gains `angle_min_gain_frac` over square-on; scaled by `angling_skill`.
 func _pick_angle(me: TankState, ghost: TankState, enemy_est: Vector2, rules: SimRules) -> float:
 	var p := profile
-	if p.angling_skill <= 0.0 or p.max_angle_rad <= 0.0:
+	# a casemate gun cannot leave its arc: the hull is turned to the enemy (movement) and an angle must stay well inside the arc
+	var max_angle := minf(p.max_angle_rad, 0.5 * me.def.gun_arc_rad) if me.def.casemate else p.max_angle_rad
+	if p.angling_skill <= 0.0 or max_angle <= 0.0:
 		return 0.0
 	_prepare_self_ghost(me, enemy_est)
 	_self_ghost.heading = SimMath.heading_of(enemy_est - me.pos)
@@ -774,7 +777,7 @@ func _pick_angle(me: TankState, ghost: TankState, enemy_est: Vector2, rules: Sim
 	var switch_gain := p.angle_switch_gain_frac * ghost.def.gun.base_damage()   # a new angle must beat the best by this
 	var first := 1.0 if angle_offset >= 0.0 else -1.0
 	for k in range(1, p.angle_samples + 1):
-		var phi := p.max_angle_rad * float(k) / float(p.angle_samples)
+		var phi := max_angle * float(k) / float(p.angle_samples)
 		for s: float in [first, -first]:
 			var d := _hull_damage(ghost, s * phi, rules)
 			if d < best_d - switch_gain:
@@ -822,7 +825,10 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 		fire_block = &"hidden"
 		_ready_wait = 0
 		return
-	if me.reload_left_s > 0.0:
+	# a magazine gun mid-clip only waits for the next round of the burst: the bot keeps firing (holds the trigger) while the
+	# same gates hold, so the burst goes out at the gun's own rate; the magazine reload (no round left) is a real reload
+	var mid_burst := gun.is_magazine() and me.mag_left > 0
+	if me.reload_left_s > 0.0 and not mid_burst:
 		fire_block = &"reload"
 		_ready_wait = 0
 		return
@@ -865,6 +871,8 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 		return
 	fire_block = &"ok"
 	cmd.fire = true
+	if me.reload_left_s - m.rules.dt > Gun.RELOAD_EPS:
+		return   # mid-burst, the next round not due this tick: the trigger stays held, the sim fires it when its interval is up
 	shots_commanded += 1
 	if not _arc_class.is_empty() and bool(_lob.get("hits", false)) and BotLos.line_crossed(muzzle, ghost.pos, _high):
 		arc_shots_over_cover += 1

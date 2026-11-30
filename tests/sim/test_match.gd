@@ -235,7 +235,14 @@ func test_every_real_tank_spawns_and_fires_one_shell() -> void:
 		assert_eq(m.state.shells.size() + SimTestUtil.of_type(events, &"shell_hit").size(), 1, id)
 		for i in 60:
 			m.step({})
-		assert_eq(m.state.tanks[0].reload_left_s > 0.0, true, "%s reloading" % id)
+		var gun := m.state.tanks[0].def.gun
+		if gun.is_magazine():
+			# a magazine gun is not reloading after one round: the pause to the next round is over, one round is gone
+			assert_eq(m.state.tanks[0].mag_left, gun.mag_rounds - 1, "%s: one round of the clip fired" % id)
+			assert_false(m.state.tanks[0].mag_reloading(), "%s is not reloading the magazine" % id)
+		else:
+			# 1 tick of the shot + 60 ticks later: the reload has run down by that much (still > 0 for a long reload)
+			assert_almost_eq(m.state.tanks[0].reload_left_s, maxf(0.0, gun.reload_s - 60.0 * m.rules.dt), 1e-6, "%s reload" % id)
 
 
 func test_real_tanks_hit_each_other_head_on() -> void:

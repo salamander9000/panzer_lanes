@@ -22,6 +22,9 @@ extends RefCounted
 ## - the ground: height 0 ends the shell (`shell_expired` reason `ground`).
 ## - the map bounds: leaving them ends the shell (`bounds`).
 ## Every hit stops the shell (ricochets too). A shell at the end of its range expires (`range`).
+## A **smoke shell** (`ShellState.smoke`, the Smoke Shell ability) flies like any shell but does no damage: when it lands on
+## the ground, an obstacle / wreck or a tank it ends with `shell_expired` reason `smoke` and [method Abilities.land_smoke_shell]
+## forms the cloud at that point; at the range cap or the map bounds it just expires.
 ##
 ## **Simultaneous resolution.** All shells of a tick are first swept against the state at the start of the shell
 ## phase (alive tanks, wrecks as they were; hit points are not touched). Then the results are applied in shell id
@@ -59,6 +62,9 @@ static func step_all(state: MatchState, rules: SimRules, events: Array[SimEvent]
 		var shell: ShellState = r["shell"]
 		if r["kind"] == "expire":
 			_expire(shell, state, events, r)
+		elif r["kind"] == "smoke":
+			_expire(shell, state, events, r)   # `shell_expired` reason `smoke`, then the cloud
+			Abilities.land_smoke_shell(state, shell, r["point"], events)
 		else:
 			var target := _apply_hit(shell, state, rules, events, r)
 			if target != null:
@@ -102,9 +108,16 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 	match r["kind"]:
 		"obstacle", "ground", "bounds":
 			var p: Vector3 = r["point"]
+			if shell.smoke != "" and r["kind"] != "bounds":   # a smoke shell lands: the cloud forms here
+				return {"kind": "smoke", "shell": shell, "reason": "smoke", "obstacle": r["id"],
+					"point": Vector2(p.x, p.z), "height": p.y}
 			return {"kind": "expire", "shell": shell, "reason": r["kind"], "obstacle": r["id"],
 				"point": Vector2(p.x, p.z), "height": p.y}
 		"tank":
+			if shell.smoke != "":   # lands on the tank: no damage, the cloud forms at the hit point
+				var tp: Vector3 = r["point"]
+				return {"kind": "smoke", "shell": shell, "reason": "smoke", "obstacle": "",
+					"point": Vector2(tp.x, tp.z), "height": tp.y}
 			shell.over_ids.erase(int(r["tank"]))   # an earlier tick's footprint crossing: it was not passed over after all
 			return {"kind": "hit", "shell": shell, "target": r["tank"], "part": r["part"], "face": r["face"],
 				"h": r["h"], "point": r["point"], "distance": travelled0 + float(r["t"]) * shell.speed * float(seg["dt"])}

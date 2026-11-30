@@ -90,7 +90,7 @@
     },
     "smoke_shell": {
       "name": "Smoke Shell", "slot": "E", "effect": "smoke_shell", "implemented": false, "cooldown_s": 32,
-      "params": {"range_m": 70, "radius_m": 10, "duration_s": 6},
+      "params": {"range_m": 70, "radius_m": 10, "form_s": 0.5, "duration_s": 6},
       "note": "Needs a utility projectile (not built yet)."
     },
     "rapid_construction": {

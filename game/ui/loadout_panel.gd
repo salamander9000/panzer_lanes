@@ -2,7 +2,8 @@ class_name LoadoutPanel
 extends VBoxContainer
 ## The loadout of one seat in the tank sandbox (start panel and pause menu, one for the player and one for the bot): tank,
 ## configuration, gun, kit, engine, crew level and skill ranks, and a readout of the composed tank. It edits a
-## [SandboxSettings.Seat] only through the `SandboxSettings.set_*` statics, so every state it can reach is valid; it holds
+## [SandboxSettings.Seat] only through the `SandboxSettings.set_*` statics, so every state it can reach is valid; the tank list
+## is every family of the rosters by tier and side ([RosterPicker]: planned ones greyed "later"); it holds
 ## no rules and no numbers (the option texts and the readout come from [SandboxSettings] and `data/`).
 
 ## The seat was changed through the panel.
@@ -113,8 +114,16 @@ func refresh() -> void:
 	if _seat == null:
 		return
 	_busy = true
-	_fill(_tank, SandboxSettings.tank_ids(_db), _seat.tank_id, func(id: String) -> Array:
-		return [str(_db.tank(id).get("name", id)), "", false])
+	# every family of the rosters by side and tier (planned ones greyed "later", see [RosterPicker]); the tank list of a
+	# data set without any roster is just its tank files
+	var fam_ids := PackedStringArray()
+	var fam_by_id: Dictionary = {}
+	for f: Dictionary in RosterPicker.all_families(_db):
+		fam_ids.append(f["id"])
+		fam_by_id[f["id"]] = f
+	_fill(_tank, fam_ids, _seat.tank_id, func(id: String) -> Array:
+		var f: Dictionary = fam_by_id[id]
+		return [RosterPicker.family_text(f), str(f["note"]), not bool(f["selectable"])])
 	var ch := SandboxSettings.choices(_db, _seat.tank_id, _seat.configuration)
 	var cfg_ids := PackedStringArray()
 	var cfg_by_id: Dictionary = {}
@@ -123,10 +132,7 @@ func refresh() -> void:
 		cfg_by_id[c["id"]] = c
 	_fill(_config, cfg_ids, _seat.configuration, func(id: String) -> Array:
 		var c: Dictionary = cfg_by_id[id]
-		var text := "%s  [%s, E %s]" % [c["name"], c["role"], SandboxSettings.ability_name(_db, c["e"])]
-		if c["planned"]:
-			text += "  (planned)"
-		return [text, SandboxSettings.ability_line(_db, c["e"]), not c["selectable"]])
+		return [RosterPicker.config_text(_db, c), SandboxSettings.ability_line(_db, c["e"]), not c["selectable"]])
 	_fill(_gun, ch["guns"], _seat.gun, func(id: String) -> Array:
 		return [SandboxSettings.gun_line(_db, id, true), "", false])
 	var kit_ids := PackedStringArray([""])

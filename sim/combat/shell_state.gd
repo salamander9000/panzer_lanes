@@ -45,6 +45,9 @@ var clamped: bool = false
 var over_obstacle: bool = false
 ## Ability id of the prepared shot this shell was fired with (`vision_port_shot`, `hvap`, ...), `""` = a plain shell.
 var prep: String = ""
+## Ability id of a **smoke shell** (`smoke_shell`, a utility round; see `Abilities`), `""` = a normal shell. It does no
+## damage: where it lands (ground, obstacle, a tank) it forms the ability's smoke cloud instead ([method Shells.step_all]).
+var smoke: String = ""
 
 
 ## A shell made by hand (tests, tools): horizontal speed [param p_speed], launch speed [param p_vz] up, gravity
@@ -88,6 +91,8 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_float(aim_height)
 	ctx.put_bool(over_obstacle)
 	ctx.put_string(prep)
+	if smoke != "":   # only a smoke shell: the hash of a normal shell is unchanged
+		ctx.put_string(smoke)
 	ctx.put_int(over_ids.size())
 	for i in over_ids:
 		ctx.put_int(i)

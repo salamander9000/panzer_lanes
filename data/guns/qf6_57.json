@@ -1,0 +1,105 @@
+{
+  "id": "qf6_57",
+  "name": "Ordnance QF 6-pdr (57 mm) Mk III tank gun",
+  "caliber_mm": 57,
+  "reload_s": 3.6,
+  "shell_speed_mps": 250,
+  "max_range_m": 110,
+  "damage": 85,
+  "arcing": false,
+  "max_elevation_deg": 20,
+  "min_elevation_deg": -10,
+  "barrel_length_m": 2.9,
+  "default_ammo": "ap",
+  "dispersion": {
+    "base_deg": 0.35,
+    "moving_add_deg": 1.9,
+    "turret_turn_add_deg": 1.0,
+    "recovery_s": 1.5
+  },
+  "ammo": {
+    "ap": {
+      "pen_mm": {
+        "0": 105,
+        "50": 94,
+        "100": 82,
+        "150": 70,
+        "200": 61
+      },
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "pen_mm_by_m": {
+      "100": 91,
+      "500": 81,
+      "1000": 71,
+      "1500": 61,
+      "2000": 53
+    },
+    "pen_mm_by_m_note": "Anchor: AP shot as a tank gun penetrates 81 mm (Mk III) / 83 mm (Mk V) at 500 yd and 30 deg (Wikipedia 'Ordnance QF 6-pounder', note 25). The other distances follow the shape of the 6-pdr APCBC vertical-plate table on the same page (115 / 103 / 90 / 78 / 68 mm at 100 / 500 / 1000 / 1500 / 2000 m: ratios 1.12 / 1 / 0.87 / 0.76 / 0.66) applied to the 81 mm anchor. The whole row is therefore interpolated: estimated.",
+    "plate": "30 deg from vertical (British method; the Wikipedia vertical-plate row is 'estimated', not a test table)",
+    "range_scale": 10,
+    "vertical_conversion": "game_mm = round(pen_vs_30deg / cos(30 deg)) = x1.155: the game's effective armour is pure line of sight (mm / cos(slope)), so a gun that defeats t mm at 30 deg from vertical defeats t / cos(30) mm of vertical plate. Game distance d (m) takes the real value at d * range_scale (0 m uses the 100 m value).",
+    "wikipedia_vertical_table_mm": {
+      "AP_L50_Mk_IV_V": {
+        "100": 135,
+        "500": 112,
+        "1000": 89,
+        "1500": 70,
+        "2000": 55
+      },
+      "APCBC_L50": {
+        "100": 115,
+        "500": 103,
+        "1000": 90,
+        "1500": 78,
+        "2000": 68
+      },
+      "APDS": {
+        "100": 177,
+        "500": 160,
+        "1000": 140,
+        "1500": 123,
+        "2000": 108
+      }
+    },
+    "muzzle_velocity_mps": 792,
+    "muzzle_velocity_note": "Mk III (L/43, 2.45 m barrel) tank gun: APCBC Mk 9T 792 m/s, APC Mk 8T 846, AP 853 m/s; Mk V (L/50, the later tank gun of the Churchill IV, Cromwell, Cavalier) 831 / 884 / 892 m/s. The Crusader III got the Mk III; the brief asked for the Mk V, the Mk III is used because it is the Crusader's gun, the Mk V is about +5 % velocity",
+    "other_ammo": "APDS Mk 1 (from March 1944, 1,151 m/s on the L/43) and APCR existed but the Crusader III was out of the line by then; HE Mk 10T (3 kg, 820 m/s) from 1943; none modelled",
+    "reload_s": 5.0,
+    "reload_note": "10-12 rpm quoted for the 6-pdr; in the Crusader III the commander also loads (crew cut to 3), so slower; estimated",
+    "barrel_overall_length_m": 2.54,
+    "barrel_length_calibres": 43,
+    "elevation_deg": [
+      -10,
+      20
+    ],
+    "elevation_note": "not found for the Crusader III mount; -10 / +20 assumed (shoulder-controlled elevation)",
+    "ammo_stowage": 65
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia 'Ordnance QF 6-pounder' (en): Mk II / III L/43 2.54 m, Mk IV / V L/50 2.82 m, ammunition table (AP 853 / APC 846 / APCBC 792 m/s on the L/43), 'AP in use as a tank gun, penetration was 81 mm (Mark 3) and 83 mm (Mark 5) at 500 yards, 30 deg', vertical-plate estimate table",
+    "Wikipedia 'Crusader tank' (en): Mk III 57 mm 6-pdr, 65 rounds, crew reduced to 3",
+    "wwiivehicles.com 'Cruiser Mk VI Crusader III' (archived): 6-pdr muzzle velocity 2,800 ft/s, AP round 6.28 lb, 65 rounds",
+    "armourersbench.com 'QF 6pdr Anti-Tank Gun': AP 70 mm at 1,500 m, APCBC 3.1 in, APDS 4.8 in at 1,500 m"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "barrel_length_m",
+    "max_elevation_deg",
+    "min_elevation_deg",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.ap.damage_mult",
+    "historical.reload_s",
+    "historical.pen_mm_by_m"
+  ],
+  "note": "Stock gun of the Crusader III (family crusader, configuration gun_57). The brief named the Mk V; the Crusader III really carried the Mk III (L/43), so the historical block is the Mk III (792-853 m/s) and the Mk V figures are in the muzzle_velocity_note. One game ammo: the uncapped / capped AP as a single 'ap' row (APDS, APCR and HE not modelled). The game table is the plain 30 deg conversion (x1.155) of the interpolated row, rounded: 105 / 94 / 82 / 70 / 61 at game 0 / 50 / 100 / 150 / 200 m; no balancing boost. The 75 mm M3 table (92 / 84 / 76 / 69 / 62) carries the balancer's +12 % so the 6-pdr is stronger up close and equal at 150-200 m. Damage 85, reload 3.6 s (real 10-12 rpm, loaded by the commander), a tighter moving spread (British tanks fired on the move with a shoulder-controlled gun; E quick_lay is the Crusader's trait). barrel_length_m 2.9 = ring-to-muzzle on the Crusader III (hull nose 2.99 m ahead of the hull centre, turret pivot +0.25, muzzle about 0.15 m past the nose): estimated."
+}

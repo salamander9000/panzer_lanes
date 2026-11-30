@@ -5,39 +5,14 @@
     "design/ROSTER_PROPOSAL.md",
     "design/decisions/0026-roster-families-configurations.md"
   ],
-  "note": "families -> configurations; only pz4g and m4_75 are built, the rest planned; tiger1.json and pz4h.json stay as Phase 1 data files but are not in the roster; the old historian draft grid (incl. USSR) was replaced (ADR 0026). Configuration ids, E abilities (suggested, from the proposal's vocabulary) and labels are drafts; no E = open.",
+  "note": "families -> configurations; built: pz2 (T0), pz3 and stug3 (T1), pz4g and luchs (T2), the rest planned (the Pz III / Pz IV engineer conversions stay planned inside their tank files); tiger1.json and pz4h.json stay as Phase 1 data files but are not in the roster; the old historian draft grid (incl. USSR) was replaced (ADR 0026). Configuration ids, E abilities (suggested, from the proposal's vocabulary) and labels are drafts; no E = open.",
   "tiers": [
     {
       "tier": 0,
       "families": [
         {
           "id": "pz2",
-          "name": "Panzer II",
-          "nation": "germany",
-          "planned": true,
-          "configurations": [
-            {
-              "id": "gun_20",
-              "name": "20 mm autocannon",
-              "role": "light",
-              "abilities": {
-                "E": "observe"
-              }
-            },
-            {
-              "id": "gun_37",
-              "name": "37 mm cannon",
-              "role": "light",
-              "abilities": {
-                "E": "observe"
-              },
-              "labels": [
-                "fictional"
-              ],
-              "note": "Fictional fit."
-            }
-          ],
-          "note": "Starter light (Q Sprint)."
+          "note": "Panzer II family: configurations in data/tanks/germany/pz2.json (tier 0 starter light; Q Sprint by role)."
         }
       ]
     },
@@ -46,71 +21,11 @@
       "families": [
         {
           "id": "pz3",
-          "name": "Panzer III",
-          "nation": "germany",
-          "planned": true,
-          "configurations": [
-            {
-              "id": "gun_50",
-              "name": "50 mm",
-              "role": "medium",
-              "abilities": {
-                "E": "vision_port_shot"
-              }
-            },
-            {
-              "id": "short_75",
-              "name": "Short 75 mm",
-              "role": "medium",
-              "abilities": {
-                "E": "quick_lay"
-              }
-            },
-            {
-              "id": "engineer",
-              "name": "Engineer (game conversion)",
-              "role": "support",
-              "abilities": {
-                "E": "rapid_construction"
-              },
-              "labels": [
-                "game_fit"
-              ]
-            }
-          ]
+          "note": "Panzer III family: configurations in data/tanks/germany/pz3.json (engineer stays planned there)."
         },
         {
           "id": "stug3",
-          "name": "StuG III",
-          "nation": "germany",
-          "planned": true,
-          "configurations": [
-            {
-              "id": "short_75",
-              "name": "Short 75 mm",
-              "role": "td",
-              "abilities": {
-                "E": "quick_lay"
-              }
-            },
-            {
-              "id": "long_75",
-              "name": "Long 75 mm",
-              "role": "td",
-              "abilities": {
-                "E": "smoke_dischargers"
-              }
-            },
-            {
-              "id": "stuh_42",
-              "name": "StuH 42, 105 mm assault howitzer",
-              "role": "td",
-              "abilities": {
-                "E": "demo_shot"
-              }
-            }
-          ],
-          "note": "All three use Q Ambush for now."
+          "note": "StuG III family: configurations in data/tanks/germany/stug3.json (all three use Q Ambush by role)."
         }
       ]
     },
@@ -123,32 +38,7 @@
         },
         {
           "id": "luchs",
-          "name": "Luchs (VK 13.03)",
-          "nation": "germany",
-          "planned": true,
-          "configurations": [
-            {
-              "id": "gun_20",
-              "name": "20 mm",
-              "role": "light",
-              "abilities": {
-                "E": "observe"
-              }
-            },
-            {
-              "id": "gun_50",
-              "name": "50 mm",
-              "role": "light",
-              "abilities": {
-                "E": "fighting_withdrawal"
-              },
-              "labels": [
-                "game_fit"
-              ],
-              "note": "Proposed fit; verify the turret design and build status before art or data work."
-            }
-          ],
-          "note": "Distinct VK 13.03 chassis, not a refitted Panzer II."
+          "note": "Luchs family: configurations in data/tanks/germany/luchs.json (distinct VK 13.03 chassis, not a refitted Panzer II)."
         }
       ]
     },

@@ -181,6 +181,7 @@ const _GUN_SCHEMA: Dictionary = {
 	"min_elevation_deg?": "float",
 	"barrel_length_m?": "pos",
 	"default_ammo?": "str",
+	"magazine?": {"rounds": "int+", "interval_s": "pos"},   # ADR 0033; cross-checks: _check_gun_rules
 	"historical?": {},
 }
 
@@ -222,6 +223,8 @@ const _CONFIG_SCHEMA: Dictionary = {
 		},
 		"muzzle?": {"barrel_length_m?": "pos", "height_m?": "pos"},
 	},
+	"armour?": _ARMOUR_BLOCK,   # a full replacement armour set (a conversion's own plates), before armour_add
+	"hp?": "int+",   # replaces the tank's hp
 	"armour_add?": {"front?": "nonneg", "side?": "nonneg", "rear?": "nonneg", "roof?": "nonneg"},
 	"mobility?": {"speed_mult?": "pos", "accel_mult?": "pos", "turn_mult?": "pos", "traverse_mult?": "pos"},
 	"casemate?": "bool",
@@ -463,16 +466,10 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 		"enemy_marker_color": "color",
 		"marker_pad_m": "nonneg",
 		"marker_height_m": "nonneg",
-		"nose_length_frac": "nonneg",
-		"nose_height_frac": "nonneg",
 		"barrel_radius_per_mm": "nonneg",
 		"track_height_frac": "nonneg",
 		"track_width_m": "nonneg",
 		"track_color": "color",
-		"body_width_inset_m": "nonneg",
-		"body_length_frac": "nonneg",
-		"body_raise_frac": "nonneg",
-		"nose_front_frac": "nonneg",
 		"nose_overlap_m": "nonneg",
 		"hit_height_hull_frac": "nonneg",
 		"hit_height_turret_frac": "nonneg",
@@ -720,6 +717,8 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		},
 		"gun_template": "str",
 		"gun_template_no_range": "str",
+		"magazine_template": "str",
+		"casemate_template": "str",
 	},
 	"forward_marker": {
 		"enabled": "bool",
@@ -2328,6 +2327,14 @@ func _check_gun_rules(d: Dictionary, rel: String) -> void:
 				_err(rel, "default_ammo", "'he' needs pen_mm or pen_mm_flat to be fired")
 		elif not d.has("default_ammo") and not a.has("ap"):
 			_err(rel, "default_ammo", "required when the gun has no ap ammo")
+	var mag: Variant = d.get("magazine")
+	if mag is Dictionary:   # ADR 0033: a clip of at least 2 rounds, rounds closer together than the magazine reload
+		var rounds: Variant = (mag as Dictionary).get("rounds")
+		if _is_num(rounds) and float(rounds) < 2.0:
+			_err(rel, "magazine.rounds", "must be at least 2 (a one-round clip is a plain gun), got %s" % str(rounds))
+		var interval: Variant = (mag as Dictionary).get("interval_s")
+		if _is_num(interval) and _is_num(d.get("reload_s")) and float(interval) > 0.0 and float(interval) >= float(d["reload_s"]):
+			_err(rel, "magazine.interval_s", "must be below reload_s (the magazine reload), got %s >= %s" % [str(interval), str(d["reload_s"])])
 	for key: String in ["min_elevation_deg", "max_elevation_deg"]:
 		if _is_num(d.get(key)) and not _elevation_ok(float(d[key])):
 			_err(rel, key, "must be strictly between -90 and 90 degrees")
@@ -2620,6 +2627,7 @@ func _check_configuration(c: Dictionary, rel: String, path: String, kit_ids: Pac
 			else ["length_m", "width_m", "height_m"] + _HULL_INSET_KEYS, rel, "%s.shape.%s" % [path, block])
 	_check_known_keys((c.get("shape") as Dictionary).get("muzzle") if c.get("shape") is Dictionary else null,
 		["barrel_length_m", "height_m"], rel, path + ".shape.muzzle")
+	_check_known_keys(c.get("armour"), ["front", "side", "rear", "roof_mm"], rel, path + ".armour")
 	_check_known_keys(c.get("armour_add"), ["front", "side", "rear", "roof"], rel, path + ".armour_add")
 	_check_known_keys(c.get("mobility"), ["speed_mult", "accel_mult", "turn_mult", "traverse_mult"], rel, path + ".mobility")
 	if c.get("casemate") is bool and bool(c["casemate"]) and not c.has("gun_arc_deg"):
@@ -2939,6 +2947,7 @@ const _ABILITY_PARAMS: Dictionary = {
 	"vision_port_shot": {"window_s": "pos", "disp_mult": "pos", "on_front_hit": "enum:blinded"},
 	"precision_shot": {"window_s": "pos", "disp_mult": "pos"},
 	"hvap": {"window_s": "pos", "charges": "int+", "ammo": "str"},
+	"smoke_shell": {"range_m": "pos", "radius_m": "pos", "form_s": "nonneg", "duration_s": "pos"},
 	"demolition_shot": {"window_s": "pos", "emplacement_damage_mult": "pos"},
 	"smoke_dischargers": {"radius_m": "pos", "form_s": "nonneg", "duration_s": "pos", "offset_m?": "float"},
 	"fighting_withdrawal": {"duration_s": "pos", "rev_speed_mult": "pos", "rev_accel_mult": "pos"},
@@ -2990,6 +2999,7 @@ const AI_ABILITY_CONDITIONS: Dictionary = {
 	"moving_shot": {"reload_left_s": "nonneg"},
 	"advancing": {"reload_left_s": "nonneg"},
 	"watching": {},
+	"screening": {"hp_frac": "frac", "recent_s": "nonneg", "reload_min_s": "nonneg", "place_frac": "frac"},
 	"never": {},
 }
 

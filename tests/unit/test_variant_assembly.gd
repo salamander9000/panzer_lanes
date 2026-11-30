@@ -73,6 +73,8 @@ func test_drawn_muzzle_is_the_sim_muzzle_for_every_loadout() -> void:
 		for cfg: Dictionary in TankConfigs.list(fam):
 			if TankConfigs.is_planned(cfg):
 				continue
+			if TankView.config_needs_greybox(cfg):   # casemate / other hull without a model part of its own: the greybox, no glb
+				continue
 			for gun in TankConfigs.gun_ids(cfg):
 				for kit in kits:
 					var lo := {"configuration": str(cfg["id"]), "gun": gun}
