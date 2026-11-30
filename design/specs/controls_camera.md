@@ -379,3 +379,59 @@ duel scene and checks the RICOCHET marker and the bounced streak.
 
 **Known limits.** The idle target does not turn its turret (only a command sets the aim). The outline needs a living enemy to
 colour. Agent runs are silent (Dummy audio), so the audio mix is untested by ear.
+
+### Screen feedback (2026-11-30, David's sandbox feedback, APPROVALS A10 -> A11)
+
+Shots: `review/2026-11-30_feedback_view/` (numbered). Tests: `tests/unit/test_feedback_view.gd`, `test_spread_preview.gd`,
+`test_fog_view.gd`, `test_hitbox_overlay.gd`, `tests/sim/test_vision_shape.gd`.
+
+- **Forward marker** (`game/view/forward_marker.gd`, `hud.json forward_marker`): a flat chevron with a dark rim, a child of the own
+  tank's `hull_root` (so it follows the interpolated hull), `ahead_m` beyond the nose, never shorter than `min_px` on screen, hidden
+  when the tank is dead.
+- **Hit numbers** (`HitFeedback`, `hud.json hit_marker.templates`, `show_numbers` default on): the marker text is the result plus
+  a number line from the `shell_hit` fields: "PEN 120" (damage), "PARTIAL 62 % · 54" (`r` x 100 = pen as % of the effective
+  armour of the plate hit at that angle, spread included, capped at 99 for a partial; then damage), "CHIP · 6", "RICOCHET". Hits
+  dealt and taken; an own hit on an unseen enemy stays "HIT" without numbers. CHIP is light blue-grey for contrast on the ground.
+- **Hit log** (`HitLog`, `hud.json hit_log`, `enabled` default on): right-aligned under the kill feed, the last `max_lines` (5)
+  hits dealt and taken ("You -> Tiger I   hull front   PARTIAL 62 % · 54"), fading; an unseen shooter / target is "?". Tank names
+  (`Hud._name_of`) now are the tank name, also in the kill feed and enemy bars.
+- **ALT stat cards** (`StatCards`, `StatCardsLayer`, input action `show_stats` = Alt, CLI `--show-stats` keeps them on;
+  `hud.json stat_cards`): over every drawn tank (own, allies, seen enemies on screen; never a hidden one): name + HP, the
+  configuration / kit / engine line, armour front / side / rear as effective mm square-on (`Armour.expected(...).effective_mm`
+  at h = 0), the tank's gun with its pen at the distance to you (own card: to the aim point) and damage. On an enemy card each
+  face is green (your gun pens) / yellow (partial) / red (chip or ricochet) from `Armour.expected` with your gun at the current
+  distance. Pen and damage use the gun's `default_ammo` for every tank but your own (no leak of a prepared shot). Overlapping
+  cards stack upward (`StatCards.separate`); the cards draw behind the hit markers and the aim line.
+- **Reticle and reload ring** smaller (`reticle` ring 10 px, line 1.5, cross 5, range text 13 px; `reload_ring` radius 16, width
+  2; cursor dot 2 px), at the 1080p base: readable at 1920x1080 and 3440x1440 (`04a`, `04b`).
+- **Spread preview** (`SpreadPreview`, `hud.json spread_preview`; pause menu "Spread preview: ...", CLI
+  `--spread-preview=<mode>`; kept across restarts in `Hud.spread_mode`). The ground ellipse is drawn in every mode; modes join with
+  `+` (`all` = every one); default `risk+chance`:
+  - `cone` (A): two faint paths at the aim yaw +- `Gun.cone_rad`, each ending where it would stop;
+  - `risk` (B): the line green when the whole cone reaches the aim point, yellow when part of it is stopped (a ring at the
+    nearest blocked ray's end point), red + X when the centre is blocked;
+  - `chance` (C): the **clear share** above the reticle, the share of sampled cone rays that reach the aim point (rounded down;
+    a sample share, not a hit probability);
+  - `band` (D): a translucent band, half-width = horizontal distance x tan(yaw cone), at least `band_min_half_m`.
+  `SpreadPreview.sample` flies a deterministic `yaw_rays` x `vertical_rays` grid (11 x 3) with the gun's current cones (bloom,
+  hull-down) through `ShotPreview.view_state` (unseen tanks absent), launched as `Gun.update` launches and judged by the
+  `ShotPreview.preview` block rule. Those two rules are copied in `game/ui/spread_preview.gd` (no sim hook for an aim error);
+  parity tests keep them equal (B085). Cached per tick + aim point, resampled at most every `resample_ms`; ~5 ms per full sample.
+  Screenshot hooks: `--aim-at=x,z`, `--bloom-deg=N`.
+- **Fog of war** ([ADR 0016](../decisions/0016-fair-view-vision-range.md) amendment; `data/view/fog.json`, CLI `--fog=on|off`, default
+  on). `VisionShape` (`sim/world/vision_shape.gd`, pure, deterministic) builds per living allied tank its sight circle
+  (`Vision.own_range`, around the hull centre) cut by shadows behind `high` obstacles and wrecks seen from the turret pivot (rays
+  to blocker corners +- epsilon plus `circle_segments` round the circle, rays tested only against blockers in their angular
+  span); it agrees with `Vision.team_sees_point` on test grids except within 0.5 m of an edge. Smoke is cut approximately (no
+  hull-corner lines); the ambush cap does not apply (it is about targets, not ground). `FogView` fills the shapes into a
+  world-aligned SubViewport mask (`mask_px_per_m` 3), blurs it once per update into a second viewport (`edge_soft_m`), redrawn
+  only when a tank moved, a wreck / smoke changed or the blind state changed, at most `update_hz` (20); a full-screen shader
+  rebuilds each pixel's world position from depth and darkens it (`strength` 0.65), so houses and wrecks outside sight dim too;
+  the HUD stays undimmed. Lit house / wreck footprints are grown by `lit_grow_m` so their own walls are not dimmed. Blinded: the
+  team shapes under a `blind_sight_m` circle (the personal view); dead: the team union. The **sight ring is hidden** while the
+  fog is drawn (`hide_sight_ring`: the fog edge shows the same range). Cost at 3440x1440 on the GTX 1080 Ti: GPU 7.3-7.9 ms vs
+  6.4-7.1 ms without fog, mask update ~1.1 ms at <= 20 Hz; 118-120 fps (vsync 120) with one dip to 114 in 30 s (B086).
+  `--fps-log` prints fps, mask update time and GPU / CPU render ms once a second.
+- **F4 hit boxes** draw the sloped hull: `TankDef.hull_profile()` (side profile, ADR 0030) extruded across `hull_width_m` in the
+  hull OBB frame (B082).
+- **Sandbox pen spread** (B081): the switch defaults on (`sandbox.json pen_spread`), off writes 0 into the match's armour rules.

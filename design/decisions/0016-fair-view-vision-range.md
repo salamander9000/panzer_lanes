@@ -56,3 +56,6 @@ whole sight circle.
 What your team cannot see is visibly **darker** on screen: the area outside the team's sight (100 m circles cut by
 line-of-sight shadows behind high obstacles) is dimmed, so you know where you actually see. The shape comes from the
 sim's sight rule (one model), the view only draws it.
+As built (2026-11-30, feedback-view, decided by: orchestrator): `VisionShape` (pure sim helper) builds the shape, `FogView`
+dims everything outside it with a soft edge (`data/view/fog.json`, on by default, `--fog=off`); the sight ring is hidden while
+the fog is drawn; smoke is cut approximately. Details: [controls_camera](../specs/controls_camera.md#screen-feedback-2026-11-30-davids-sandbox-feedback-approvals-a10---a11).
