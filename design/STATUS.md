@@ -94,7 +94,7 @@ Plan (David, 2026-11-28; all Claude agents except audio on GPT):
     All eight ready to show David; T48 barrel/marker integration checks and minor polish remain B095-B096.
     935/935 tests, data / doc links, eight contracts and three sanity duels passed. -> **David looks** (A13),
     `/data/panzer_lanes/review/2026-11-30_wave_units/01_lineup_with_tanks.png` first, then 05 for R1/R2 native comparison.
-22. `spread-pen` (A11 answer, **done** 2026-11-30, Feature check: smoke + short Claude playtest, screenshots skipped at David's request): spread preview reduced to "Line + %" (default) and "Band"; line / band colour and reticle number = predicted armour result with base pen on the visible enemy hit (`ShotPreview.predict_hit`), obstruction as magenta "!" + dashes and `clear N %`, red X when blocked; `ShotPreview.ray` in sim/ closes B085. Waits on David (A14).
+22. `spread-pen` (A11 answer, **done** 2026-11-30, Feature check: smoke + short Claude playtest, screenshots skipped at David's request): spread preview reduced to "Line + %" (default) and "Band"; line / band colour and reticle number = predicted armour result with base pen on the visible enemy hit (`ShotPreview.predict_hit`), obstruction as a warm-white ring + dashes (follow-up `spread-mark`: was magenta "!") and `clear N %`, red X when blocked; `ShotPreview.ray` in sim/ closes B085. Waits on David (A14).
 
 Shared contracts written first: data schemas ([data/README](../data/README.md#schemas-phase-1)), sim API
 ([architecture](specs/architecture.md#sim-api)).
