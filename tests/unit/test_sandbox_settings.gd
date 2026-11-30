@@ -184,7 +184,7 @@ func test_changing_the_configuration_resets_the_gun_to_its_stock_gun() -> void:
 	assert_true(SandboxSettings.set_configuration(_db, seat, "howitzer_105"))
 	assert_eq(seat.gun, "kwk_105_pz4")
 	assert_true(SandboxSettings.set_configuration(_db, seat, "long_75"))
-	assert_eq(seat.gun, "kwk40_l43", "the configuration's stock gun, not the L/48 from before")
+	assert_eq(seat.gun, "kwk40_l48", "the configuration's stock gun (the L/48 is its only gun since 2026-11-30)")
 	assert_true(SandboxSettings.set_configuration(_db, seat, "short_75"))
 	assert_eq(seat.gun, "kwk37_l24")
 
@@ -344,11 +344,11 @@ func test_player_note_keeps_the_first_player_facing_sentence() -> void:
 	assert_eq(SandboxSettings.player_note(""), "")
 
 
-func test_arcing_gun_line_shows_the_arc_and_the_heat_pen() -> void:
+func test_arcing_gun_line_shows_the_arc_and_the_he_pen() -> void:
 	var d := _db.gun("m4_105")
 	var line := SandboxSettings.gun_line(_db, "m4_105")
 	assert_string_contains(line, "arcs x%s" % SandboxSettings.num(float(d["gravity_mult"])))
-	assert_string_contains(line, "pen %d mm" % int(d["ammo"]["heat"]["pen_mm_flat"]))
+	assert_string_contains(line, "pen %d mm" % int(d["ammo"]["he"]["pen_mm_flat"]))
 	assert_string_contains(line, "dmg %d" % int(d["damage"]))
 
 
@@ -525,7 +525,7 @@ func test_start_panel_edits_reach_the_match() -> void:
 	duel._on_start_requested(st.player.tank_id, st.bot.tank_id, "headon", "still")   # what the panel's Start button sends
 	assert_eq(duel._match.state.tanks[0].def.gun.id, "kwk_105_pz4", "the panel's loadout is kept, not reset to the default")
 	assert_eq(duel._match.state.tanks[1].def.loadout["kit"], "m4_side_applique")
-	assert_eq(duel._match.rules.armour.pen_spread_frac, 0.0, "pen spread off: the data value")
+	assert_eq(duel._match.rules.armour.pen_spread_frac, float(_db.rules("armour")["pen_spread_frac"]), "pen spread off: the data value")
 
 
 func test_bot_abilities_switch_reaches_the_controller_and_the_hud_shows_abilities_off() -> void:

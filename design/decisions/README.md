@@ -58,3 +58,4 @@ game is; the ADRs say *why* and who decided.
 | [0027](0027-arc-gravity-per-gun.md) | Arcade gravity 20 m/s² plus a per-gun `gravity_mult` for arcing guns (L/24 3.5, 105 3.0), B042 targets | Accepted | orchestrator |
 | [0028](0028-configurations-inside-the-tank-file.md) | Configurations live inside the tank (family) file; loadout = configuration + gun + kit + engine; rosters list families | Accepted | orchestrator |
 | [0029](0029-maps-by-team-size.md) | Maps by team size: lanes_01 (5v5) and front_01 (8v8-10v10, 3 lanes, supply / repair / observation objectives, no forward respawn) | Accepted (first step) | David + architect |
+| [0030](0030-sloped-hull-hit-volume.md) | Hull hit volume leans back at the front (rear optional) by measured per-tank insets, not the armour slope; `TankDef.hull_profile()` for the overlay | Accepted | orchestrator |

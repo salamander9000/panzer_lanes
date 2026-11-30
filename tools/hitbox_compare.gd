@@ -13,7 +13,7 @@ const MODEL_PATHS: Array[String] = [
 
 # tank id -> [configuration, gun] pairs (the guns each configuration offers)
 const SETUPS: Dictionary = {
-	"pz4g": [["short_75", "kwk37_l24"], ["long_75", "kwk40_l43"], ["long_75", "kwk40_l48"], ["howitzer_105", "kwk_105_pz4"]],
+	"pz4g": [["short_75", "kwk37_l24"], ["long_75", "kwk40_l48"], ["howitzer_105", "kwk_105_pz4"]],
 	"m4_75": [["gun_75", "m3_75"], ["gun_76", "m1a1_76"], ["howitzer_105", "m4_105"]],
 }
 const KITS: Dictionary = {

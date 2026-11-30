@@ -202,6 +202,29 @@ func test_a_gun_may_override_the_turret_box_and_a_kit_the_hull_box() -> void:
 	assert_not_null(db3)
 
 
+func test_hull_insets_come_from_the_tank_and_a_kit_or_configuration_may_override_them() -> void:
+	assert_eq(TankDef.compose(_db, "test_pz", {}, _rules).hull_front_top_inset_m, 0.0, "no keys: the plain box")
+	var db := _db_with("tanks/germany/test_pz.json", func(t: Dictionary) -> void:
+		t["shape"]["hull"].merge({"front_inset_from_m": 0.6, "front_top_inset_m": 0.9, "rear_inset_from_m": 1.0, "rear_top_inset_m": 0.3}))
+	var d := TankDef.compose(db, "test_pz", {}, _rules)
+	assert_eq([d.hull_front_inset_from_m, d.hull_front_top_inset_m, d.hull_rear_inset_from_m, d.hull_rear_top_inset_m], [0.6, 0.9, 1.0, 0.3])
+	# a kit's shape_override.hull carries them (B057: a hull variant)
+	var db2 := _db_with("kits/test_plate.json", func(k: Dictionary) -> void:
+		k["shape_override"] = {"hull": {"front_top_inset_m": 0.5, "front_inset_from_m": 0.4}})
+	var k := TankDef.compose(db2, "test_pz", {"kit": "test_plate"}, _rules)
+	assert_eq([k.hull_front_inset_from_m, k.hull_front_top_inset_m], [0.4, 0.5])
+	assert_eq(TankDef.compose(db2, "test_pz", {}, _rules).hull_front_top_inset_m, 0.0, "without the kit: the tank's own")
+	# a configuration's shape.hull too
+	var db3 := _db_with("tanks/germany/test_family.json", func(t: Dictionary) -> void:
+		for c: Dictionary in t["configurations"]:
+			if c.get("id") == "heavy_turret":
+				if not (c["shape"] as Dictionary).has("hull"):
+					c["shape"]["hull"] = {}
+				c["shape"]["hull"].merge({"front_top_inset_m": 0.7, "front_inset_from_m": 0.3}))
+	var c := TankDef.compose(db3, "test_family", {"configuration": "heavy_turret"}, _rules)
+	assert_eq([c.hull_front_inset_from_m, c.hull_front_top_inset_m], [0.3, 0.7])
+
+
 func test_a_turret_override_on_a_casemate_is_ignored() -> void:
 	var db := _db_with("guns/test_gun_a.json", func(d: Dictionary) -> void: d["shape_override"] = {"turret": {"length_m": 9.0}})
 	var d := TankDef.compose(db, "test_jagd", {}, _rules)
@@ -595,12 +618,27 @@ func test_real_tier_2_configurations_and_b057_boxes() -> void:
 	assert_eq(howitzer.ability_e, "demolition_shot", "the data says demo_shot; legacy_ids maps it")
 	assert_eq(howitzer.barrel_length_m, 2.85)
 	var long := TankDef.compose(real, "pz4g", {"configuration": "long_75"}, rules)
-	assert_eq(long.gun.id, "kwk40_l43", "long_75's stock gun is the L/43")
+	assert_eq(long.gun.id, "kwk40_l48", "long_75's stock (and only) gun is the L/48")
 	assert_eq(long.ability_e, "vision_port_shot")
 	assert_eq(TankDef.compose(real, "pz4g", {}, rules).ability_e, "quick_lay")
 	# the 105 game fit mirrors the m4_105 values
 	for key in ["reload_s", "shell_speed_mps", "max_range_m", "damage", "arcing", "gravity_mult", "max_elevation_deg", "min_elevation_deg", "ammo", "dispersion", "default_ammo"]:
 		assert_eq(real.gun("kwk_105_pz4")[key], real.gun("m4_105")[key], key)
+	# the howitzers fire HE (ADR 0020 amendment), the short 75 keeps HEAT, the L/43 stays a data file nobody fits
+	for gun_id in ["m4_105", "kwk_105_pz4"]:
+		var g := GunDef.from_dict(gun_id, real.gun(gun_id), rules)
+		assert_eq(g.default_ammo, "he", gun_id)
+		assert_eq(g.pen_at(10.0, "he"), 50.0, "flat HE pen")
+		assert_eq(g.pen_at(100.0, "he"), 50.0)
+		assert_false(g.ammo.has("heat"), "no HEAT any more")
+		assert_eq(g.base_damage("he"), 200.0)
+	assert_eq(GunDef.from_dict("kwk37_l24", real.gun("kwk37_l24"), rules).default_ammo, "heat")
+	assert_true(real.has_gun("kwk40_l43"), "unused but valid data (the art spec references it)")
+	var long_guns: Array = TankConfigs.get_config(real.tank("pz4g"), "long_75")["guns"]
+	assert_eq(long_guns.size(), 1, "long_75: the L/48 only")
+	assert_eq(long_guns[0]["gun"], "kwk40_l48")
+	assert_eq(float(long_guns[0]["price"]), 0.0, "stock inside the configuration")
+	assert_eq(float(TankConfigs.get_config(real.tank("pz4g"), "long_75")["price"]), 400.0, "the configuration price is unchanged")
 	# a planned configuration is not usable, and the old gun-only loadouts fail on the other configuration
 	assert_false(TankDef.check_loadout(real, "pz4g", {"configuration": "jagdpanzer_iv"}).is_empty())
 	assert_false(TankDef.check_loadout(real, "pz4g", {"gun": "kwk40_l48"}).is_empty(), "the L/48 is in long_75, not in the stock short_75")

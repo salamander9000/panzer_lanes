@@ -67,9 +67,9 @@ Each tank's data lists its upgrade options (`upgrades` in `data/tanks/...`). The
 `data/kits/` (armour kits) and `data/engines/` (engines). All are bought with gold at the HQ.
 
 - **Guns**:
-  - A **line** in order (e.g. Pz IV: 7.5 cm KwK 37 L/24 HEAT, arcing -> KwK 40 L/43 -> KwK 40 L/48), plus
-    **sidegrades** where they change the style (e.g. M4: 75 mm M3 -> 76 mm M1, or the 105 mm M4 howitzer with
-    HEAT, arcing).
+  - A **line** in order (e.g. Pz IV: 7.5 cm KwK 37 L/24 HEAT, arcing -> KwK 40 L/48; the L/43 left the game
+    2026-11-30, its data file is unused), plus **sidegrades** where they change the style (e.g. M4: 75 mm M3 -> 76 mm M1,
+    or the 105 mm M4 howitzer firing HE, arcing).
   - Owned guns can be swapped at the HQ for free.
   - Guns may be invented for balance (`"source": "game"`); the model builder makes the barrel.
 - **Armour kit**, one slot, pick **front** or **side**:
@@ -255,14 +255,14 @@ L/48 through `view/duel.json default_loadouts`. See [Loadouts and tank compositi
 | Gun | Ammo / game pen (mm, game m 0/50/100/150/200) | Damage | Reload s | Shell m/s | Arcing | Elev. deg | Barrel m | Price |
 |---|---|---|---|---|---|---|---|---|
 | `kwk37_l24` (pz4g stock) | HEAT flat 100 | 120 | 5.0 | 110 | yes | -10/+20 | 2.05 | 0 |
-| `kwk40_l43` | AP 115/105/95/80/70 | 100 | 4.0 | 235 | no | -10/+20 | 3.8 | 400 |
-| `kwk40_l48` | AP 122/111/98/85/74 (unchanged) | 100 | 3.8 | 250 | no | -10/+20 | 4.12 | 600 |
+| `kwk40_l43` (unused since 2026-11-30: no configuration fits it) | AP 115/105/95/80/70 | 100 | 4.0 | 235 | no | -10/+20 | 3.8 | (400) |
+| `kwk40_l48` (`long_75`'s only gun) | AP 122/111/98/85/74 (unchanged) | 100 | 3.8 | 250 | no | -10/+20 | 4.12 | 0 (inside `long_75`, 400) |
 | `m3_75` (m4_75 stock) | AP 92/84/76/69/62 (unchanged) | 100 | 3.5 | 200 | no | -10/+25 | 2.80 (B057, was 2.95) | 0 |
 | `m1a1_76` | AP 110/105/100/90/85; APCR (M93) 200/180/150/130/105 | 100 | 4.0 | 250 | no | -12/+25 | 4.2 | 600 |
-| `m4_105` (sidegrade) | HEAT flat 110 | 200 | 7.0 | 90 | yes | -10/+35 | 2.85 | 500 |
-| `kwk_105_pz4` (game fit, 2.1b) | HEAT flat 110 (mirrors `m4_105`) | 200 | 7.0 | 90 | yes | -10/+35 | 2.85 (estimated) | 500 |
+| `m4_105` (sidegrade) | HE flat 50 | 200 | 7.0 | 90 | yes | -10/+35 | 2.85 | 500 |
+| `kwk_105_pz4` (game fit, 2.1b) | HE flat 50 (mirrors `m4_105`) | 200 | 7.0 | 90 | yes | -10/+35 | 2.85 (estimated) | 500 |
 
-Lines (the prices are now the configurations' and gun lines', see [Families and configurations](#families-and-configurations-21b)): pz4g L/24 -> L/43 -> L/48; m4_75 M3 -> 76 mm M1A1, and M3 -> 105 mm M4 (sidegrade).
+Lines (the prices are now the configurations' and gun lines', see [Families and configurations](#families-and-configurations-21b)): pz4g L/24, and L/48 as `long_75`'s only gun; m4_75 M3 -> 76 mm M1A1, and M3 -> 105 mm M4 (sidegrade).
 
 | Kit | Adds (game mm) | speed / accel | Price | Real |
 |---|---|---|---|---|
@@ -335,7 +335,7 @@ var def := TankDef.compose(db, "pz4g", {"configuration": "long_75", "gun": "kwk4
 | Family | Configuration | Role | Price | Gun line | E | Model / other |
 |---|---|---|---|---|---|---|
 | `pz4g` | `short_75` (stock) | medium | 0 | `kwk37_l24` | `quick_lay` | `game_fit` |
-| | `long_75` | medium | 400 | `kwk40_l43` (stock), `kwk40_l48` (600, requires L/43) | `vision_port_shot` | |
+| | `long_75` | medium | 400 | `kwk40_l48` (stock, the only gun; was L/43 stock + L/48 for 600) | `vision_port_shot` | |
 | | `howitzer_105` | medium | 500 | `kwk_105_pz4` | `demo_shot` | turret `pz4_105` (no model yet: the view keeps the base turret), `game_fit` |
 | | `engineer`, `jagdpanzer_iv`, `brummbaer` | support / td / heavy | planned | | `rapid_construction`, `smoke_dischargers`, `demo_shot` | |
 | `m4_75` | `gun_75` (stock) | medium | 0 | `m3_75` | `stabilizer` | |

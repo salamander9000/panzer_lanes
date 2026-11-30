@@ -396,8 +396,12 @@ func test_pen_table_is_checked_for_he_too() -> void:
 
 
 func test_gun_with_he_only_is_not_enough() -> void:
-	var errors := _load_mutated(GUN_A, func(d: Dictionary) -> void: d["ammo"].erase("ap"))
-	_assert_error(errors, [GUN_A + ": ammo: needs at least one of ap / heat", "he alone"])
+	# an he without penetration data cannot be fired: it does not count as a usable ammo kind
+	var errors := _load_mutated(GUN_A, func(d: Dictionary) -> void:
+		d["ammo"].erase("ap")
+		d["ammo"]["he"].erase("pen_mm")
+		d["default_ammo"] = "he")
+	_assert_error(errors, [GUN_A + ": ammo: needs at least one of ap / heat / he", "he alone without penetration"])
 
 
 func test_gun_dispersion_keys() -> void:
@@ -491,7 +495,28 @@ func test_armour_rules_checks() -> void:
 	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["partial_r_min"] = 1.5)
 	_assert_error(errors, ["rules/armour.json: partial_r_min: must be between 0 and 1"])
 	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d.erase("he_armour_factor"))
-	assert_eq(errors, PackedStringArray(), "he_armour_factor is optional")
+	_assert_error(errors, ["rules/armour.json: he_armour_factor: missing required key"])
+
+
+func test_armour_rules_new_keys_are_required_and_checked() -> void:
+	# 2026-11-30 sandbox feedback: face bonus angle, partial curve exponent, HE scaling
+	for key in ["face_bonus_max_angle_deg", "partial_curve_exp", "he_reference_mm", "he_min_mult"]:
+		var errors := _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d.erase(key))
+		_assert_error(errors, ["rules/armour.json: %s: missing required key" % key])
+	var errors := _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["partial_curve_exp"] = 0)
+	_assert_error(errors, ["rules/armour.json: partial_curve_exp: must be > 0"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["partial_curve_exp"] = -1)
+	_assert_error(errors, ["rules/armour.json: partial_curve_exp: must be > 0"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["he_reference_mm"] = 0)
+	_assert_error(errors, ["rules/armour.json: he_reference_mm: must be > 0"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["he_min_mult"] = 1.5)
+	_assert_error(errors, ["rules/armour.json: he_min_mult: must be between 0 and 1"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["face_bonus_max_angle_deg"] = 91)
+	_assert_error(errors, ["rules/armour.json: face_bonus_max_angle_deg: must be at most 90"])
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["face_bonus_max_angle_deg"] = 90)
+	assert_eq(errors, PackedStringArray(), "90 is the largest angle (every glancing hit keeps the bonus)")
+	errors = _load_mutated("rules/armour.json", func(d: Dictionary) -> void: d["partial_r_min"] = 1.0)
+	_assert_error(errors, ["rules/armour.json: partial_r_min: must be below 1"])
 
 
 func test_ai_file_needs_id_and_source() -> void:
@@ -1035,11 +1060,26 @@ func test_heat_gun_without_ap_is_valid() -> void:
 	assert_eq(errors, PackedStringArray(), "heat alone is enough")
 
 
-func test_gun_needs_ap_or_heat() -> void:
+func test_gun_needs_ap_heat_or_he_with_pen_data() -> void:
 	var errors := _load_mutated(GUN_HEAT, func(d: Dictionary) -> void:
 		d["ammo"].erase("heat")
+		d["ammo"]["he"].erase("pen_mm")
 		d["default_ammo"] = "he")
-	_assert_error(errors, [GUN_HEAT + ": ammo: needs at least one of ap / heat"])
+	_assert_error(errors, [GUN_HEAT + ": ammo: needs at least one of ap / heat / he"])
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void:
+		d["ammo"].erase("heat")
+		d["default_ammo"] = "he")
+	assert_eq(errors, PackedStringArray(), "an he with a pen table is a usable ammo kind (ADR 0020 amendment)")
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void:
+		d["ammo"].erase("heat")
+		d["ammo"]["he"] = {"pen_mm_flat": 50, "damage_mult": 1.0}
+		d["default_ammo"] = "he")
+	assert_eq(errors, PackedStringArray(), "flat HE (the howitzers) is valid without a table")
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void:
+		d["ammo"].erase("heat")
+		d["ammo"]["he"] = {"pen_mm_flat": 0, "damage_mult": 1.0}
+		d["default_ammo"] = "he")
+	_assert_error(errors, [GUN_HEAT + ": ammo.he.pen_mm_flat: must be > 0"])
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["ammo"]["ap"] = {"pen_mm": {"0": 100}, "damage_mult": 1.0})
 	assert_eq(errors, PackedStringArray(), "ap and heat together are fine")
 
@@ -1048,11 +1088,11 @@ func test_default_ammo_must_name_an_ammo_kind() -> void:
 	var errors := _load_mutated(GUN_HEAT, func(d: Dictionary) -> void:
 		d["ammo"]["apcr"] = {"pen_mm": {"0": 100}, "damage_mult": 1.0}
 		d["default_ammo"] = "apcr")
-	_assert_error(errors, [GUN_HEAT + ": default_ammo: 'apcr' must be ap or heat"])
+	_assert_error(errors, [GUN_HEAT + ": default_ammo: 'apcr' must be ap, heat or he"])
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["default_ammo"] = "ap")
 	_assert_error(errors, [GUN_HEAT + ": default_ammo: 'ap' is not an ammo kind of this gun"])
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["default_ammo"] = "")
-	_assert_error(errors, [GUN_HEAT + ": default_ammo: '' must be ap or heat"])
+	_assert_error(errors, [GUN_HEAT + ": default_ammo: '' must be ap, heat or he"])
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d.erase("default_ammo"))
 	_assert_error(errors, [GUN_HEAT + ": default_ammo: required when the gun has no ap ammo"])
 	# (the pen table is cut to one key: JSON.stringify sorts keys as strings, which would scramble "50" and "150")
@@ -1064,7 +1104,12 @@ func test_default_ammo_must_name_an_ammo_kind() -> void:
 	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
 		d["ammo"]["ap"]["pen_mm"] = {"0": 100}
 		d["default_ammo"] = "he")
-	_assert_error(errors, [GUN_A + ": default_ammo: 'he' must be ap or heat"])
+	assert_eq(errors, PackedStringArray(), "an ap gun may default to its he (with pen data)")
+	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
+		d["ammo"]["ap"]["pen_mm"] = {"0": 100}
+		d["ammo"]["he"] = {"damage_mult": 0.5}
+		d["default_ammo"] = "he")
+	_assert_error(errors, [GUN_A + ": default_ammo: 'he' needs pen_mm or pen_mm_flat"])
 	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
 		d["ammo"]["ap"]["pen_mm"] = {"0": 100}
 		d["default_ammo"] = "heat")
@@ -1668,6 +1713,37 @@ func test_armour_rules_new_keys() -> void:
 		d["pen_spread_frac"] = 0.1
 		d["damage_spread_frac"] = 0.2)
 	assert_eq(errors, PackedStringArray(), "the spread knobs are optional and fractions")
+
+
+func test_hull_inset_keys_are_optional_and_checked() -> void:
+	# fixture hull: 6.0 long, 1.5 high
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void:
+		d["shape"]["hull"].merge({"front_inset_from_m": 0.8, "front_top_inset_m": 1.2, "rear_inset_from_m": 1.0,
+			"rear_top_inset_m": 0.5}))
+	assert_eq(errors, PackedStringArray(), "all four keys are valid")
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["shape"]["hull"]["front_top_inset_m"] = 0)
+	assert_eq(errors, PackedStringArray(), "0 = a vertical end")
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["shape"]["hull"]["front_top_inset_m"] = -0.1)
+	_assert_error(errors, [PZ + ": shape.hull.front_top_inset_m: must be >= 0"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["shape"]["hull"]["rear_inset_from_m"] = -1)
+	_assert_error(errors, [PZ + ": shape.hull.rear_inset_from_m: must be >= 0"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["shape"]["hull"]["front_inset_from_m"] = 1.5)
+	_assert_error(errors, [PZ + ": shape.hull.front_inset_from_m: must be below shape.hull.height_m"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void:
+		d["shape"]["hull"].merge({"front_top_inset_m": 3.0, "rear_top_inset_m": 3.0}))
+	_assert_error(errors, [PZ + ": shape.hull: front_top_inset_m + rear_top_inset_m", "must be below length_m"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["shape"]["hull"]["front_top_inset_m"] = "far")
+	_assert_error(errors, [PZ + ": shape.hull.front_top_inset_m: expected a number"])
+	# a kit / gun / configuration may carry them too (B057 skirts overriding the hull)
+	errors = _load_mutated(KIT_PLATE, func(d: Dictionary) -> void:
+		d["shape_override"] = {"hull": {"front_inset_from_m": 0.5, "front_top_inset_m": 0.4}})
+	assert_eq(errors, PackedStringArray())
+	errors = _load_mutated(KIT_PLATE, func(d: Dictionary) -> void: d["shape_override"] = {"hull": {"rear_top_inset_m": -1}})
+	_assert_error(errors, [KIT_PLATE + ": shape_override.hull.rear_top_inset_m: must be >= 0"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["shape"]["hull"]["front_top_inset_m"] = 0.6)
+	assert_eq(errors, PackedStringArray(), "a configuration may override the front too")
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["shape"]["hull"]["rear_top_inset_m"] = -0.6)
+	_assert_error(errors, [FAMILY + ": configurations[1].shape.hull.rear_top_inset_m: must be >= 0"])
 
 
 func test_gun_gravity_mult_and_shape_override() -> void:

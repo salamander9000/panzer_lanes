@@ -30,8 +30,9 @@ const ROSTER_ROLES: Array[String] = ["light", "medium", "heavy", "td", "support"
 const ROSTER_TIER_MIN: int = 0   # every roster lists each tier MIN..MAX exactly once
 const ROSTER_TIER_MAX: int = 5
 const KIT_SLOTS: Array[String] = ["front", "side"]
-## Ammo kinds a gun may fire by default: the only ones with behaviour (`apcr` / `he` data exists but does nothing yet).
-const DEFAULT_AMMO_KINDS: Array[String] = ["ap", "heat"]
+## Ammo kinds a gun may fire by default: the only ones with behaviour (`apcr` data exists but does nothing yet; `he` has
+## behaviour since the ADR 0020 amendment: the howitzers).
+const DEFAULT_AMMO_KINDS: Array[String] = ["ap", "heat", "he"]
 const KIT_FACES: Array[String] = ["front", "side"]
 const ABILITY_KEYS: Array[String] = ["E"]
 ## Labels of a configuration (ADR 0026): what kind of fit it is.
@@ -92,14 +93,22 @@ const _ARMOUR_RULES_SCHEMA: Dictionary = {
 	"ricochet_damage_mult": "frac",
 	"partial_r_min": "frac",
 	"partial_min_mult": "frac",
+	"partial_curve_exp": "pos",
 	"chip_mult": "frac",
+	"face_bonus_max_angle_deg": "pos",   # <= 90: _check_armour_rules
 	"he_splash_damage_mult": "frac",
-	"he_armour_factor?": "frac",
+	"he_armour_factor": "frac",
+	"he_reference_mm": "pos",
+	"he_min_mult": "frac",
 }
 
 const _PLATE: Dictionary = {"mm": "pos", "slope_deg": "nonneg"}
 const _ARMOUR_BLOCK: Dictionary = {"front": _PLATE, "side": _PLATE, "rear": _PLATE, "roof_mm": "nonneg"}
+## The sloped-end keys of `shape.hull` (all optional, 0 = a vertical end): see `TankDef.hull_front_top_inset_m`.
+const _HULL_INSET_KEYS: Array[String] = ["front_inset_from_m", "front_top_inset_m", "rear_inset_from_m", "rear_top_inset_m"]
 const _BOX: Dictionary = {"length_m": "pos", "width_m": "pos", "height_m": "pos"}
+const _HULL_BOX: Dictionary = {"length_m": "pos", "width_m": "pos", "height_m": "pos", "front_inset_from_m?": "nonneg",
+	"front_top_inset_m?": "nonneg", "rear_inset_from_m?": "nonneg", "rear_top_inset_m?": "nonneg"}
 
 const _TANK_SCHEMA: Dictionary = {
 	"name": "str",
@@ -119,7 +128,7 @@ const _TANK_SCHEMA: Dictionary = {
 		"reverse_steer_inverted?": "bool",
 	},
 	"shape": {
-		"hull": _BOX,
+		"hull": _HULL_BOX,
 		# required unless turret.casemate (checked separately)
 		"turret?": {
 			"length_m": "pos", "width_m": "pos", "height_m": "pos",
@@ -143,7 +152,8 @@ const _TANK_SCHEMA: Dictionary = {
 
 ## ADR 0024: a gun or kit may replace keys of the tank's `shape.hull` / `shape.turret` (the sim's hit boxes).
 const _SHAPE_OVERRIDE: Dictionary = {
-	"hull?": {"length_m?": "pos", "width_m?": "pos", "height_m?": "pos"},
+	"hull?": {"length_m?": "pos", "width_m?": "pos", "height_m?": "pos", "front_inset_from_m?": "nonneg",
+		"front_top_inset_m?": "nonneg", "rear_inset_from_m?": "nonneg", "rear_top_inset_m?": "nonneg"},
 	"turret?": {
 		"length_m?": "pos", "width_m?": "pos", "height_m?": "pos", "pivot_offset_m?": "float",
 		"ring_height_m?": "pos", "box_offset_m?": "float",
@@ -166,9 +176,9 @@ const _GUN_SCHEMA: Dictionary = {
 		"recovery_s": "nonneg",
 	},
 	"ammo": {
-		"ap?": _AMMO,   # at least one of ap / heat: _check_gun_rules
+		"ap?": _AMMO,   # at least one of ap / heat / he (with pen data): _check_gun_rules
 		"apcr?": _AMMO,
-		"he?": {"damage_mult": "pos", "splash_radius_m?": "pos"},
+		"he?": {"damage_mult": "pos", "splash_radius_m?": "pos", "pen_mm_flat?": "pos"},   # pen_mm table or pen_mm_flat: _check_gun_rules
 		"heat?": {"pen_mm_flat": "pos", "damage_mult": "pos"},
 	},
 	"arcing?": "bool",
@@ -211,7 +221,8 @@ const _CONFIG_SCHEMA: Dictionary = {
 	"labels?": "strs",   # values: CONFIG_LABELS
 	"model?": "obj",   # _check_model_block
 	"shape?": {
-		"hull?": {"length_m?": "pos", "width_m?": "pos", "height_m?": "pos"},
+		"hull?": {"length_m?": "pos", "width_m?": "pos", "height_m?": "pos", "front_inset_from_m?": "nonneg",
+			"front_top_inset_m?": "nonneg", "rear_inset_from_m?": "nonneg", "rear_top_inset_m?": "nonneg"},
 		"turret?": {
 			"length_m?": "pos", "width_m?": "pos", "height_m?": "pos", "pivot_offset_m?": "float",
 			"ring_height_m?": "pos", "box_offset_m?": "float",
@@ -1255,6 +1266,7 @@ func _load_rules(root: String) -> void:
 				_check_sim_rules(d, rel)
 			"armour":
 				_check_obj(d, _ARMOUR_RULES_SCHEMA, rel, "")
+				_check_armour_rules(d, rel)
 		_rules[name] = _freeze(d)
 	for required in ["sim", "armour"]:
 		if not _rules.has(required) and not FileAccess.file_exists("%s/rules/%s.json" % [root, required]):
@@ -1274,7 +1286,7 @@ func _load_guns(root: String) -> void:
 		if ammo is Dictionary:
 			for kind: String in ["ap", "apcr", "he"]:
 				var a: Variant = (ammo as Dictionary).get(kind)
-				if a is Dictionary:
+				if a is Dictionary and not (kind == "he" and (a as Dictionary).has("pen_mm_flat")):   # flat HE: no table
 					_check_pen_table((a as Dictionary).get("pen_mm"), rel, "ammo.%s.pen_mm" % kind)
 		_check_gun_rules(d, rel)
 		_guns[id] = _freeze(d)
@@ -1793,6 +1805,8 @@ func _check_tank_rules(d: Dictionary, rel: String, side_folder: String) -> void:
 	var shape: Variant = d.get("shape")
 	if shape is Dictionary and not casemate and not (shape as Dictionary).has("turret"):
 		_err(rel, "shape.turret", "missing required key (only casemate tanks may omit it)")
+	if shape is Dictionary and (shape as Dictionary).get("hull") is Dictionary:
+		_check_hull_insets(shape["hull"], rel)
 
 
 func _check_map(d: Dictionary, rel: String) -> void:
@@ -1885,22 +1899,26 @@ func _is_convex(points: Array) -> bool:
 
 # --- tier data checks: gun extras, tank upgrades, kits, rosters ---------------------------------------------------
 
-## Cross-key checks of a gun: at least one of `ap` / `heat`, `default_ammo` is `ap` or `heat` (the only ammo kinds with
-## behaviour) and an ammo kind of the gun (required without `ap`), the elevation limits lie strictly inside (-90, 90)
+## Cross-key checks of a gun: at least one of `ap` / `heat` / `he` (an `he` counts with `pen_mm` or `pen_mm_flat`),
+## `default_ammo` is `ap`, `heat` or `he` (the only ammo kinds with behaviour) and an ammo kind of the gun (required
+## without `ap`), the elevation limits lie strictly inside (-90, 90)
 ## degrees (at 90 the horizontal speed is 0 and the flight never advances) and the effective `min_elevation_deg` (the gun's
 ## or the rules' default) is not above the effective `max_elevation_deg`.
 func _check_gun_rules(d: Dictionary, rel: String) -> void:
 	var ammo: Variant = d.get("ammo")
 	if ammo is Dictionary:
 		var a: Dictionary = ammo
-		if not a.has("ap") and not a.has("heat"):
-			_err(rel, "ammo", "needs at least one of ap / heat (he alone is not enough)")
+		var he_ok := a.get("he") is Dictionary and ((a["he"] as Dictionary).has("pen_mm") or (a["he"] as Dictionary).has("pen_mm_flat"))
+		if not a.has("ap") and not a.has("heat") and not he_ok:
+			_err(rel, "ammo", "needs at least one of ap / heat / he (an he needs pen_mm or pen_mm_flat: he alone without penetration is not enough)")
 		var default_ammo: Variant = d.get("default_ammo")
 		if default_ammo is String:
 			if not DEFAULT_AMMO_KINDS.has(default_ammo):
-				_err(rel, "default_ammo", "'%s' must be ap or heat (the only ammo kinds with behaviour)" % default_ammo)
+				_err(rel, "default_ammo", "'%s' must be ap, heat or he (the only ammo kinds with behaviour)" % default_ammo)
 			elif not a.has(default_ammo):
 				_err(rel, "default_ammo", "'%s' is not an ammo kind of this gun (ammo has: %s)" % [default_ammo, ", ".join(a.keys())])
+			elif default_ammo == "he" and not he_ok:
+				_err(rel, "default_ammo", "'he' needs pen_mm or pen_mm_flat to be fired")
 		elif not d.has("default_ammo") and not a.has("ap"):
 			_err(rel, "default_ammo", "required when the gun has no ap ammo")
 	for key: String in ["min_elevation_deg", "max_elevation_deg"]:
@@ -1924,6 +1942,32 @@ func _check_gun_rules(d: Dictionary, rel: String) -> void:
 
 static func _elevation_ok(deg: float) -> bool:
 	return deg > -90.0 and deg < 90.0
+
+
+## `rules/armour.json` cross-checks: the face bonus angle is at most 90 degrees, `partial_r_min` is below 1.
+func _check_armour_rules(d: Dictionary, rel: String) -> void:
+	if _is_num(d.get("face_bonus_max_angle_deg")) and float(d["face_bonus_max_angle_deg"]) > 90.0:
+		_err(rel, "face_bonus_max_angle_deg", "must be at most 90 degrees")
+	if _is_num(d.get("partial_r_min")) and float(d["partial_r_min"]) >= 1.0:
+		_err(rel, "partial_r_min", "must be below 1 (the partial band is partial_r_min .. 1)")
+
+
+## Sloped hull ends of a tank file's `shape.hull`: each `from` height is below the hull height, and the two top insets
+## together are shorter than the hull (the ends must not cross). Overrides by configurations, guns and kits are only
+## range-checked per key.
+func _check_hull_insets(hull: Dictionary, rel: String) -> void:
+	var height: Variant = hull.get("height_m")
+	var length: Variant = hull.get("length_m")
+	if _is_num(height):
+		for key: String in ["front_inset_from_m", "rear_inset_from_m"]:
+			if _is_num(hull.get(key)) and float(hull[key]) >= float(height):
+				_err(rel, "shape.hull." + key, "must be below shape.hull.height_m (%s)" % str(height))
+	if _is_num(length):
+		var sum := 0.0
+		for key: String in ["front_top_inset_m", "rear_top_inset_m"]:
+			sum += float(hull[key]) if _is_num(hull.get(key)) else 0.0
+		if sum >= float(length):
+			_err(rel, "shape.hull", "front_top_inset_m + rear_top_inset_m (%s) must be below length_m (%s)" % [str(sum), str(length)])
 
 
 ## `rules/sim.json ballistics`: the default elevation limits lie strictly inside (-90, 90) and min < max.
@@ -2135,7 +2179,7 @@ func _check_configuration(c: Dictionary, rel: String, path: String, kit_ids: Pac
 	for block: String in ["hull", "turret"]:
 		_check_known_keys((c.get("shape") as Dictionary).get(block) if c.get("shape") is Dictionary else null,
 			["length_m", "width_m", "height_m", "pivot_offset_m", "ring_height_m", "box_offset_m"] if block == "turret"
-			else ["length_m", "width_m", "height_m"], rel, "%s.shape.%s" % [path, block])
+			else ["length_m", "width_m", "height_m"] + _HULL_INSET_KEYS, rel, "%s.shape.%s" % [path, block])
 	_check_known_keys((c.get("shape") as Dictionary).get("muzzle") if c.get("shape") is Dictionary else null,
 		["barrel_length_m", "height_m"], rel, path + ".shape.muzzle")
 	_check_known_keys(c.get("armour_add"), ["front", "side", "rear", "roof"], rel, path + ".armour_add")

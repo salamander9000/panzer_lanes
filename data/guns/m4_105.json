@@ -11,7 +11,7 @@
   "max_elevation_deg": 35,
   "min_elevation_deg": -10,
   "barrel_length_m": 2.85,
-  "default_ammo": "heat",
+  "default_ammo": "he",
   "dispersion": {
     "base_deg": 0.7,
     "moving_add_deg": 3.0,
@@ -19,8 +19,8 @@
     "recovery_s": 2.0
   },
   "ammo": {
-    "heat": {
-      "pen_mm_flat": 110,
+    "he": {
+      "pen_mm_flat": 50,
       "damage_mult": 1.0
     }
   },
@@ -63,8 +63,8 @@
     "max_range_m",
     "damage",
     "barrel_length_m",
-    "ammo.heat.pen_mm_flat",
-    "ammo.heat.damage_mult",
+    "ammo.he.pen_mm_flat",
+    "ammo.he.damage_mult",
     "dispersion.base_deg",
     "dispersion.moving_add_deg",
     "dispersion.turret_turn_add_deg",
@@ -72,5 +72,5 @@
     "historical.reload_s",
     "gravity_mult"
   ],
-  "note": "Sidegrade of the Sherman (M4(105) / M4A3(105), assault gun). HEAT-only in the game (M67; M1 HE not modelled yet): flat pen 110 (real 102 mm @0 deg, up to ~140 @30 deg quoted), big damage 200 (3 hits kill a 600 hp tank; HEAT filler 1.33 kg against 0.5 kg of the 7.5 cm Hl), 7 s reload, the slowest and widest shell in the game (90 m/s, real 381): an arcing gun for hull-down tanks and roofs, not for moving targets. barrel_length_m 2.85: the howitzer ends about where the hull nose does (afvdatabase overhang 0, like the M3's 2.95) and the 22.5-calibre tube is shorter. max/min elevation are the real limits. Researched: caliber, historical.* (MV, elevation, HEAT pen range with the conflict noted). gravity_mult 3.0 (estimated, B042): the gun falls under rules/sim.json ballistics.gravity_mps2 (20) x this, so the shell at 90 m/s arcs about 6 m above the muzzle line over 90 m and reaches max_range_m at max_elevation_deg (arcade scale, not the real 450 m/s / 9.81)."
+  "note": "Sidegrade of the Sherman (M4(105) / M4A3(105), assault gun). Fires **HE** in the game (ADR 0020 amendment, David 2026-11-30: M1 HE, high damage, low penetration; the M67 HEAT round the real M4(105) was issued is no longer modelled, its figures stay under historical): flat pen 50 (estimated: HE has no real plate figure, 50 mm lets it punch thin sides, rears and roofs and splash the rest, see rules/armour.json he_*), big damage 200 (3 hits kill a 600 hp tank), 7 s reload, the slowest and widest shell in the game (90 m/s, real 472 m/s for M1 HE): an arcing gun for hull-down tanks and roofs, not for moving targets. On a non-pen the HE still deals he_splash_damage_mult x a share that falls with the effective armour (rules/armour.json). barrel_length_m 2.85: the howitzer ends about where the hull nose does (afvdatabase overhang 0, like the M3's 2.95) and the 22.5-calibre tube is shorter. max/min elevation are the real limits. Researched: caliber, historical.* (MV, elevation, HEAT pen range with the conflict noted). gravity_mult 3.0 (estimated, B042): the gun falls under rules/sim.json ballistics.gravity_mps2 (20) x this, so the shell at 90 m/s arcs about 6 m above the muzzle line over 90 m and reaches max_range_m at max_elevation_deg (arcade scale, not the real 450 m/s / 9.81)."
 }

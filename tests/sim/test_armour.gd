@@ -206,16 +206,37 @@ func test_curve_pen_boundary() -> void:
 	assert_between(int(r["damage"]), 990, 1000)
 
 
-func test_curve_partial_chip_boundary_and_lerp() -> void:
-	var r := Armour.resolve(60.0, 100.0, 0.0, 0.0, 1000.0, _rules, "front")
-	assert_eq(r["result"], "partial", "r = 0.6 exactly")
-	assert_eq(r["damage"], 250, "lowest partial = partial_min_mult")
-	r = Armour.resolve(59.99, 100.0, 0.0, 0.0, 1000.0, _rules, "front")
-	assert_eq(r["result"], "chip", "just below r = 0.6")
-	assert_eq(r["damage"], 50, "chip_mult 0.05")
+func test_curve_partial_chip_boundary_and_curve() -> void:
+	# fixture rules: partial_r_min 0.5, partial_min_mult 0.1, partial_curve_exp 2, chip_mult 0.03; base damage 1000
+	var r := Armour.resolve(50.0, 100.0, 0.0, 0.0, 1000.0, _rules, "front")
+	assert_eq(r["result"], "partial", "r = 0.5 exactly")
+	assert_eq(r["damage"], 100, "lowest partial = partial_min_mult")
+	r = Armour.resolve(49.99, 100.0, 0.0, 0.0, 1000.0, _rules, "front")
+	assert_eq(r["result"], "chip", "just below r = 0.5")
+	assert_eq(r["damage"], 30, "chip_mult 0.03")
 	r = Armour.resolve(80.0, 100.0, 0.0, 0.0, 1000.0, _rules, "front")
-	assert_eq(r["damage"], 625, "r = 0.8: halfway 0.25..1")
+	# x = (0.8 - 0.5) / 0.5 = 0.6; mult = 0.1 + 0.9 * 0.6^2 = 0.424
+	assert_eq(r["damage"], 424, "r = 0.8: 0.1 + 0.9 * 0.36")
 	assert_almost_eq(float(r["r"]), 0.8, 1e-12)
+	r = Armour.resolve(75.0, 100.0, 0.0, 0.0, 1000.0, _rules, "front")
+	assert_eq(r["damage"], 325, "r = 0.75: x = 0.5, 0.1 + 0.9 * 0.25")
+	# steeper than the old straight line (the line gave 0.625 at 0.8): below the line everywhere inside the band
+	for pen in [55.0, 65.0, 75.0, 85.0, 95.0]:
+		var line: float = 0.1 + 0.9 * (pen - 50.0) / 50.0
+		assert_lt(float(Armour.resolve(pen, 100.0, 0.0, 0.0, 1000.0, _rules, "front")["damage"]), line * 1000.0)
+	# continuous at the top of the band: just under r = 1 is nearly the full damage
+	r = Armour.resolve(99.99, 100.0, 0.0, 0.0, 1000.0, _rules, "front")
+	assert_between(int(r["damage"]), 998, 1000)
+
+
+func test_partial_curve_exponent_is_data() -> void:
+	var rules := ArmourRules.from_dict(JSON.parse_string(
+		FileAccess.get_file_as_string("res://tests/fixtures/data_valid/rules/armour.json")))
+	rules.partial_curve_exp = 1.0
+	for face: String in ["front", "side", "rear", "roof"]:
+		rules.face_damage_mult[face] = 1.0
+	var r := Armour.resolve(80.0, 100.0, 0.0, 0.0, 1000.0, rules, "front")
+	assert_eq(r["damage"], 640, "exp 1 = the straight line 0.1 + 0.9 * 0.6")
 
 
 func test_curve_ricochet_angle_and_overmatch() -> void:
@@ -258,7 +279,9 @@ func test_expected_matches_resolve() -> void:
 	var e := Armour.expected(gun, 100.0, m.defs[1], "front", 0.0, m.rules.armour)
 	assert_eq(e["result"], "pen", "pen 100 vs 100 mm at 100 m, square on")
 	var e2 := Armour.expected(gun, 200.0, m.defs[1], "front", 0.0, m.rules.armour)
-	assert_eq(e2["result"], "chip", "pen 50 vs 100 mm: r = 0.5")
+	assert_eq(e2["result"], "partial", "pen 50 vs 100 mm: r = 0.5 = partial_r_min, the lowest partial")
+	var e2b := Armour.expected(gun, 200.0, m.defs[1], "front", deg_to_rad(30), m.rules.armour)
+	assert_eq(e2b["result"], "chip", "pen 50 vs 100 / cos 30 = 115 mm: r = 0.43")
 	var e3 := Armour.expected(gun, 0.0, m.defs[1], "rear", deg_to_rad(60), m.rules.armour)
 	assert_eq(e3["result"], "pen", "rear 20 mm")
 
@@ -339,16 +362,17 @@ func test_face_damage_mult_scales_the_damage_after_the_curve() -> void:
 		FileAccess.get_file_as_string("res://tests/fixtures/data_valid/rules/armour.json")))
 	var cases := {"front": 0.8, "side": 1.15, "rear": 1.15, "roof": 1.15}
 	for face: String in cases:
-		assert_almost_eq(real.face_mult(face), float(cases[face]), 1e-12)
+		assert_almost_eq(real.face_mult(face, 0.0), float(cases[face]), 1e-12)
 		var r := Armour.resolve(1000.0, 100.0, 0.0, 0.0, 100.0, real, face)
 		assert_eq(r["result"], "pen")
 		assert_eq(r["damage"], roundi(100.0 * float(cases[face])), "pen on the %s face" % face)
-	# after the partial curve: r = 0.8 -> curve value 0.625 of 1000, times 1.15 on the side
+		assert_almost_eq(float(r["face_mult"]), float(cases[face]), 1e-12, "the multiplier is in the result")
+	# after the partial curve: r = 0.8 -> curve value 0.424 of 1000, times 1.15 on the side
 	var side := Armour.resolve(80.0, 100.0, 0.0, 0.0, 1000.0, real, "side")
 	assert_eq(side["result"], "partial")
-	assert_eq(side["damage"], roundi(1000.0 * 0.625 * 1.15))
+	assert_eq(side["damage"], roundi(1000.0 * 0.424 * 1.15))
 	var front := Armour.resolve(80.0, 100.0, 0.0, 0.0, 1000.0, real, "front")
-	assert_eq(front["damage"], roundi(1000.0 * 0.625 * 0.8))
+	assert_eq(front["damage"], roundi(1000.0 * 0.424 * 0.8))
 	# a ricochet stays 0 whatever the face
 	var ric := Armour.resolve(100.0, 100.0, 0.0, deg_to_rad(80), 1000.0, real, "side")
 	assert_eq(ric["result"], "ricochet")
@@ -360,6 +384,137 @@ func test_face_damage_mult_scales_the_damage_after_the_curve() -> void:
 	var e_side := Armour.expected(gun, 0.0, m.defs[1], "side", 0.0, m.rules.armour)
 	assert_eq(e_front["damage"], 80)
 	assert_eq(e_side["damage"], 115)
+
+
+func test_side_and_rear_bonus_only_below_the_face_bonus_angle() -> void:
+	var real := ArmourRules.from_dict(JSON.parse_string(
+		FileAccess.get_file_as_string("res://tests/fixtures/data_valid/rules/armour.json")))
+	assert_almost_eq(real.face_bonus_max_angle_rad, deg_to_rad(45.0), 1e-12)
+	for face: String in ["side", "rear"]:
+		assert_almost_eq(real.face_mult(face, deg_to_rad(44.99)), 1.15, 1e-12, "%s just below 45: the bonus" % face)
+		assert_almost_eq(real.face_mult(face, deg_to_rad(45.0)), 0.8, 1e-12, "%s at exactly 45: counts like front" % face)
+		assert_almost_eq(real.face_mult(face, deg_to_rad(80.0)), 0.8, 1e-12, "%s glancing: front multiplier" % face)
+		assert_almost_eq(real.face_mult(face, 0.0), 1.15, 1e-12, "%s square on" % face)
+	assert_almost_eq(real.face_mult("front", 0.0), 0.8, 1e-12)
+	assert_almost_eq(real.face_mult("front", deg_to_rad(60.0)), 0.8, 1e-12, "front is always the front multiplier")
+	for h in [0.0, 45.0, 85.0, 90.0]:
+		assert_almost_eq(real.face_mult("roof", deg_to_rad(h)), 1.15, 1e-12, "the roof keeps its bonus at %s deg" % h)
+	# through resolve: a side pen at 30 deg gets 1.15, at 60 deg 0.8 (pen 1000 vs 100 mm: always a pen)
+	var square := Armour.resolve(1000.0, 100.0, 0.0, deg_to_rad(30), 100.0, real, "side")
+	assert_eq(square["result"], "pen")
+	assert_eq(square["damage"], 115)
+	var glancing := Armour.resolve(1000.0, 100.0, 0.0, deg_to_rad(60), 100.0, real, "side")
+	assert_eq(glancing["result"], "pen")
+	assert_eq(glancing["damage"], 80)
+	assert_eq(Armour.resolve(1000.0, 100.0, 0.0, deg_to_rad(60), 100.0, real, "rear")["damage"], 80)
+	# the roof: a steep arc (h from the vertical, here 85 deg for a shallow shot) still pays 1.15
+	assert_eq(Armour.resolve(1000.0, 10.0, 0.0, deg_to_rad(40), 100.0, real, "roof")["damage"], 115)
+
+
+func test_expected_and_per_face_use_the_angle_rule() -> void:
+	var m := SimTestUtil.new_match()
+	var gun: GunDef = m.defs[0].gun
+	var square := Armour.expected(gun, 0.0, m.defs[1], "side", deg_to_rad(20), m.rules.armour)
+	var glancing := Armour.expected(gun, 0.0, m.defs[1], "side", deg_to_rad(50), m.rules.armour)
+	assert_eq(square["damage"], 115)
+	assert_eq(glancing["damage"], 80, "the HUD / bot number follows the sim rule")
+	assert_almost_eq(float(glancing["face_mult"]), 0.8, 1e-12)
+	# the same numbers through the sim's own hit: expected() == resolve() with the same inputs
+	var plate := m.defs[1].plate("side")
+	var direct := Armour.resolve(gun.pen_at(0.0), plate.x, plate.y, deg_to_rad(50), gun.base_damage(), m.rules.armour, "side")
+	assert_eq(glancing["damage"], direct["damage"])
+
+
+# --- HE (ADR 0020 amendment) ----------------------------------------------------------------------------------
+
+func _he_rules() -> ArmourRules:
+	var rules := ArmourRules.from_dict(JSON.parse_string(
+		FileAccess.get_file_as_string("res://tests/fixtures/data_valid/rules/armour.json")))
+	for face: String in ["front", "side", "rear", "roof"]:
+		rules.face_damage_mult[face] = 1.0
+	return rules
+
+
+func test_he_pens_thin_plate_for_full_damage() -> void:
+	var rules := _he_rules()
+	var r := Armour.resolve(50.0, 30.0, 0.0, 0.0, 200.0, rules, "side", "he")
+	assert_eq(r["result"], "pen", "HE pen 50 vs a 30 mm side")
+	assert_eq(r["damage"], 200)
+	r = Armour.resolve(50.0, 50.0, 0.0, 0.0, 200.0, rules, "side", "he")
+	assert_eq(r["result"], "pen", "r = 1 exactly")
+	assert_eq(r["damage"], 200)
+
+
+func test_he_non_pen_is_a_splash_share_that_falls_with_the_armour() -> void:
+	var rules := _he_rules()
+	# 100 mm square on, pen 50: r = 0.5; share = 0.5 * clamp(1 - 0.5 * 100 / 100, 0.2, 1) = 0.5 * 0.5 = 0.25
+	var r := Armour.resolve(50.0, 100.0, 0.0, 0.0, 200.0, rules, "front", "he")
+	assert_eq(r["result"], "partial")
+	assert_eq(r["damage"], 50, "200 * 0.5 * 0.5")
+	# 60 mm: 0.5 * (1 - 0.3) = 0.35
+	r = Armour.resolve(50.0, 60.0, 0.0, 0.0, 200.0, rules, "front", "he")
+	assert_eq(r["damage"], 70, "200 * 0.5 * 0.7")
+	# the effective armour counts: 60 mm at 60 deg = 120 mm eff -> clamp(1 - 0.6, ...) = 0.4 -> 0.2
+	r = Armour.resolve(50.0, 60.0, 0.0, deg_to_rad(60), 200.0, rules, "front", "he")
+	assert_almost_eq(float(r["effective_mm"]), 120.0, 1e-9)
+	assert_eq(r["damage"], 40, "200 * 0.5 * 0.4")
+
+
+func test_he_share_has_a_floor() -> void:
+	var rules := _he_rules()
+	# 300 mm: 1 - 1.5 < 0 -> he_min_mult 0.2 -> 0.5 * 0.2 = 0.1
+	var r := Armour.resolve(50.0, 300.0, 0.0, 0.0, 200.0, rules, "front", "he")
+	assert_eq(r["result"], "partial", "HE never drops to a chip while the floor is above chip_mult")
+	assert_eq(r["damage"], 20, "200 * 0.5 * 0.2")
+	# exactly at the floor: 1 - 0.5 * 160 / 100 = 0.2
+	r = Armour.resolve(50.0, 160.0, 0.0, 0.0, 200.0, rules, "front", "he")
+	assert_eq(r["damage"], 20)
+	# a splash share not above chip_mult counts as a chip: 0.5 * 0.05 = 0.025 <= 0.03
+	rules.he_min_mult = 0.05
+	r = Armour.resolve(50.0, 300.0, 0.0, 0.0, 200.0, rules, "front", "he")
+	assert_eq(r["result"], "chip")
+	assert_eq(r["damage"], 5, "200 * 0.025")
+	rules.he_min_mult = 0.07   # 0.035 > 0.03: partial again
+	assert_eq(Armour.resolve(50.0, 300.0, 0.0, 0.0, 200.0, rules, "front", "he")["result"], "partial")
+
+
+func test_he_never_ricochets() -> void:
+	var rules := _he_rules()
+	var ap := Armour.resolve(50.0, 100.0, 0.0, deg_to_rad(80), 200.0, rules, "side", "ap")
+	assert_eq(ap["result"], "ricochet", "the same grazing shot as AP bounces")
+	var he := Armour.resolve(50.0, 100.0, 0.0, deg_to_rad(80), 200.0, rules, "side", "he")
+	assert_ne(he["result"], "ricochet", "HE bursts on impact")
+	assert_gt(he["damage"], 0)
+	# the eff cap (4 x mm) bounds the armour term: 100 mm at 80 deg = 400 -> floor
+	assert_almost_eq(float(he["effective_mm"]), 400.0, 1e-9)
+	assert_eq(he["damage"], 20)
+
+
+func test_he_face_multiplier_comes_after_the_splash() -> void:
+	var real := ArmourRules.from_dict(JSON.parse_string(
+		FileAccess.get_file_as_string("res://tests/fixtures/data_valid/rules/armour.json")))
+	var r := Armour.resolve(50.0, 100.0, 0.0, 0.0, 200.0, real, "side", "he")
+	assert_eq(r["damage"], roundi(200.0 * 0.5 * 0.5 * 1.15), "square on the side: bonus")
+	r = Armour.resolve(50.0, 100.0, 0.0, deg_to_rad(60), 200.0, real, "side", "he")
+	# 100 mm at 60 deg = 200 mm eff -> floor 0.2; the glancing side counts as front (0.8)
+	assert_eq(r["damage"], roundi(200.0 * 0.5 * 0.2 * 0.8))
+
+
+func test_expected_for_an_he_gun_gives_the_resolve_number() -> void:
+	var m := SimTestUtil.new_match()
+	var gun: GunDef = m.defs[0].gun
+	var he := GunDef.AmmoDef.new()
+	he.flat_pen = 50.0
+	he.damage_mult = 1.0
+	gun.ammo["he"] = he
+	gun.default_ammo = "he"
+	var thick := m.defs[1]
+	var plate := thick.plate("front")
+	var e := Armour.expected(gun, 40.0, thick, "front", 0.0, m.rules.armour)
+	var direct := Armour.resolve(50.0, plate.x, plate.y, 0.0, gun.base_damage("he"), m.rules.armour, "front", "he")
+	assert_eq(e["damage"], direct["damage"])
+	assert_eq(e["result"], direct["result"])
+	assert_eq(Armour.expected(gun, 40.0, thick, "front", 0.0, m.rules.armour, "he")["damage"], direct["damage"])
 
 
 # --- HEAT ----------------------------------------------------------------------------------------------------------

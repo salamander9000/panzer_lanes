@@ -75,7 +75,7 @@ Roles: **light/scout** (sight, speed, later call-ins), **medium** (all-rounder, 
 planes come, [ADR 0022](decisions/0022-support-role-builds.md)). Draft grid: [progression](specs/progression.md#tiers).
 
 Inside each tank you upgrade:
-- the **gun**: a line plus sidegrades, e.g. Pz IV: L/24 HEAT arcing -> L/43 -> L/48;
+- the **gun**: a line plus sidegrades, e.g. Pz IV: L/24 HEAT arcing, long 75 (L/48), 10.5 cm howitzer (HE);
 - one **armour kit**: front or side;
 - the **engine**.
 

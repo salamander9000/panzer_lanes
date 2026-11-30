@@ -19,7 +19,9 @@
     "hull": {
       "length_m": 5.92,
       "width_m": 2.88,
-      "height_m": 1.65
+      "height_m": 1.65,
+      "front_inset_from_m": 0.95,
+      "front_top_inset_m": 0.56
     },
     "turret": {
       "length_m": 2.0,
@@ -141,6 +143,8 @@
     "/data/hotf/data/units/ger/ger_pz4_h.json (legacy sheet: 80/30/20 hull, turret front listed 80 incl. appliqué; 25 t, 300 hp)"
   ],
   "estimated": [
+    "shape.hull.front_inset_from_m",
+    "shape.hull.front_top_inset_m",
     "hp",
     "mobility.max_fwd_mps",
     "mobility.max_rev_mps",
@@ -160,5 +164,5 @@
     "historical.offroad_speed_kmh",
     "armour"
   ],
-  "note": "Panzer IV Ausf. H. Armour researched (Jentz): hull front = superstructure front (driver's) plate 80 mm @ 9 deg, which is what a flat head-on shot at the box front hits; the lower nose plate is 80 @ 12 deg, practically the same; sides are the 30 mm hull/superstructure side (5 mm Schuerzen ignored). Turret front = 50 mm front plate @ 10 deg (the 50 mm rounded mantlet is equivalent). Turret rear slope varies 14-26 deg by position, 15 used. Roof values: hull 11, turret 16 (front panel; rear panel 25). Shapes: hull length / width and the weights are sourced; hull roof height 1.65 m, turret box (2.0 x 2.0 x 0.7 m above the ring, cupola excluded), pivot offset +0.15 m, muzzle height 2.0 m and barrel_length 3.9 m (pivot to muzzle, from 1.10 m gun overhang past the hull nose in 7.02 m gun-forward length) are estimates from drawings and overall dimensions (2.68 m overall height with cupola). Real reverse speed not found. Game mobility/hp/traverse are the briefed tuned values, not history: 10.5 m/s = 37.8 km/h matches the real road speed; real turret traverse 16 deg/s vs game 40. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 80 mm @ 9, side 30 @ 5, rear 20 @ 10, roof 12 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour."
+  "note": "Panzer IV Ausf. H. Armour researched (Jentz): hull front = superstructure front (driver's) plate 80 mm @ 9 deg, which is what a flat head-on shot at the box front hits; the lower nose plate is 80 @ 12 deg, practically the same; sides are the 30 mm hull/superstructure side (5 mm Schuerzen ignored). Turret front = 50 mm front plate @ 10 deg (the 50 mm rounded mantlet is equivalent). Turret rear slope varies 14-26 deg by position, 15 used. Roof values: hull 11, turret 16 (front panel; rear panel 25). Shapes: hull length / width and the weights are sourced; hull roof height 1.65 m, turret box (2.0 x 2.0 x 0.7 m above the ring, cupola excluded), pivot offset +0.15 m, muzzle height 2.0 m and barrel_length 3.9 m (pivot to muzzle, from 1.10 m gun overhang past the hull nose in 7.02 m gun-forward length) are estimates from drawings and overall dimensions (2.68 m overall height with cupola). Real reverse speed not found. Game mobility/hp/traverse are the briefed tuned values, not history: 10.5 m/s = 37.8 km/h matches the real road speed; real turret traverse 16 deg/s vs game 40. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 80 mm @ 9, side 30 @ 5, rear 20 @ 10, roof 12 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour. Hull front hit shape (sandbox feedback 2026-11-30, measured off the builder spec, estimated): pz4h (no point list in its spec: derived from the builder's hull_profile rules, front_plates lower_front 60 out / nose 12 / glacis 72, superstructure front 9 deg, shifted to the 2.96 m hull front): nose tip (2.96, 0.67), nose top (2.88, 1.05), glacis end (2.48, 1.18), roof edge (2.405, 1.65); the line from the nose top to the roof edge reaches the box front at z = 0.95 m and sits 0.56 m behind the front end at the 1.65 m roof; the glacis notch lies inside. Rear left vertical."
 }

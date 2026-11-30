@@ -9,7 +9,9 @@ extends GutTest
 ## Differences are only allowed where the two rules are defined differently by design, near a border:
 ## - the aimed height lies within 5 cm of a box edge (hull top, turret ring, turret top);
 ## - a low wall stands between the tanks and the 12 m low-cover border of the old rule is within 3 m of the gap, or the
-##   shell's flight height at the wall is within 15 cm of the wall height (the new rule stops what flies below the wall).
+##   shell's flight height at the wall is within 15 cm of the wall height (the new rule stops what flies below the wall);
+## - the same part but another face: the target's sloped hull front (`shape.hull.front_inset_*`) cuts the top-front corner, so a
+##   shot the old box took on its side can enter through the slanted front plane.
 ## Besides the part, the face and the horizontal impact angle `h` of the hit are compared with the old rule (same
 ## `Armour.face_hit` on the same box and line; `H_TOL_DEG` tolerance). A part / face / h difference is *explained* when
 ## it is near such a border, *unexplained* otherwise. Bounds: unexplained at most `MAX_UNEXPLAINED_FRAC` of the shots,
@@ -17,7 +19,7 @@ extends GutTest
 
 const SHOTS: int = 500
 ## [tank, gun, configuration ("" = the tank has none or the stock one)]
-const SHOOTERS: Array = [["pz4g", "kwk40_l43", "long_75"], ["pz4g", "kwk40_l48", "long_75"], ["pz4h", "kwk40_l48", ""],
+const SHOOTERS: Array = [["pz4g", "kwk40_l48", "long_75"], ["pz4h", "kwk40_l48", ""],
 	["m4_75", "m3_75", "gun_75"], ["m4_75", "m1a1_76", "gun_76"], ["tiger1", "kwk36_l56", ""]]
 const TARGETS: Array = ["pz4g", "pz4h", "m4_75", "tiger1"]
 const WALL_H: float = 1.0
@@ -189,6 +191,11 @@ func test_part_hit_matches_the_old_rule_for_every_flat_gun() -> void:
 		var def := t1.def
 		var near_edge := absf(h - def.hull_height_m) <= EDGE_TOL or absf(h - def.turret_ring_height_m) <= EDGE_TOL \
 				or absf(h - def.turret_top_m()) <= EDGE_TOL
+		# the sloped hull front (2026-11-30) cuts the top-front corner: a shot the old box took on its
+		# side enters through the slanted front plane instead (same part, other face and angle) when it hits above the lean's start
+		var slant: bool = same_part and not same_face and def.hull_front_top_inset_m > 0.0 \
+				and got == "hull" and new_res["face"] == "front" and new_res["event"] != null \
+				and float(new_res["event"].data["hit_height"]) > def.hull_front_inset_from_m
 		var near_wall := false
 		if wall_gap >= 0.0:
 			var along := muzzle.distance_to(target_pos)
@@ -201,7 +208,7 @@ func test_part_hit_matches_the_old_rule_for_every_flat_gun() -> void:
 			shooter_cfg[0], shooter_cfg[1], target_id, dist, wall_gap, h, aim["hull_down"], old, old_res["face"],
 			old_res["h_deg"], got, new_res["face"], new_res["h_deg"]]
 		mismatches.append(line)
-		if not (near_edge or near_wall):
+		if not (near_edge or near_wall or slant):
 			unexplained.append(line)
 	gut.p(("flat-gun parity: %d shots; explained differences %d (%.1f %%), unexplained %d (%.1f %%); of %d hits with the same part, "
 			+ "%d differ in face / h; worst h difference on equal faces %.3f deg; new outcomes %s, hull-down aims %d, roof hits %d") % [

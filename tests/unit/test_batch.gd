@@ -200,20 +200,46 @@ func test_loadouts_are_applied_checked_and_recorded() -> void:
 
 
 func test_pen_mult_b_and_the_spread_knobs_change_the_runs_and_stay_deterministic() -> void:
-	var base := _lines(_opts(), 2)
-	var weak := _lines(_opts({"pen_mult_b": 0.5}), 2)
+	# the data default pen spread is on (rules/armour.json pen_spread_frac 0.10); the comparisons below switch it off explicitly
+	var off := {"pen_spread": 0.0, "damage_spread": 0.0}
+	var base := _lines(_opts(off), 2)
+	var weak := _lines(_opts({"pen_mult_b": 0.5}).merged(off), 2)
 	assert_ne(base, weak, "scaling b's penetration changes the duel")
-	assert_eq(weak, _lines(_opts({"pen_mult_b": 0.5}), 2), "and is deterministic")
+	assert_eq(weak, _lines(_opts({"pen_mult_b": 0.5}).merged(off), 2), "and is deterministic")
 	var spread := _lines(_opts({"pen_spread": 0.2, "damage_spread": 0.2}), 2)
 	assert_ne(base, spread)
 	assert_eq(spread, _lines(_opts({"pen_spread": 0.2, "damage_spread": 0.2}), 2))
-	var zero := DuelBatch.run_one(_db, _opts({"pen_spread": 0.0, "damage_spread": 0.0}), 0)
+	var zero := DuelBatch.run_one(_db, _opts(off), 0)
 	assert_eq(zero["pen_spread"], 0.0, "the override is recorded")
 	zero.erase("pen_spread")
 	zero.erase("damage_spread")
-	assert_eq(DuelBatch.line(zero), base[0], "0 = the rule's own value 0: the same duel")
+	var data_default := DuelBatch.run_one(_db, _opts(), 0)
+	assert_false(data_default.has("pen_spread"), "no override: nothing recorded")
+	assert_ne(DuelBatch.line(data_default), DuelBatch.line(zero), "the rule's own pen_spread_frac (0.10) is on without an override")
 	var r := DuelBatch.run_one(_db, _opts({"pen_mult_b": 0.5}), 0)
 	assert_eq(r["pen_mult_b"], 0.5)
+
+
+func test_damage_by_result_adds_up_and_is_in_the_summary() -> void:
+	var runs: Array[Dictionary] = []
+	for i in 2:
+		runs.append(DuelBatch.run_one(_db, _opts({"pen_spread": 0.0, "damage_spread": 0.0}), i))
+	for r in runs:
+		for key: String in ["a", "b"]:
+			var t: Dictionary = r[key]
+			var by: Dictionary = t["damage_by_result"]
+			var sum := 0
+			for k: String in by:
+				sum += int(by[k])
+				if int(t["results"][k]) == 0:
+					assert_eq(int(by[k]), 0, "no hits of a result, no damage of it")
+			assert_eq(sum, int(t["damage_dealt"]), "damage by result adds up to the damage dealt")
+	var text := "\n".join(DuelBatch.summary(runs))
+	assert_true(text.contains("mean damage per hit by result: pen "), text)
+	var line_a := DuelBatch.line(runs[0])
+	assert_eq(line_a, DuelBatch.line(DuelBatch.run_one(_db, _opts({"pen_spread": 0.0, "damage_spread": 0.0}), 0)),
+			"deterministic")
+	assert_true(line_a.contains("\"damage_by_result\""))
 
 
 func test_adr_0020_metrics_are_in_the_lines_and_the_summary() -> void:

@@ -60,6 +60,8 @@ Decided 2026-11-30 ([ADR 0019](decisions/0019-progression-tiers-upgrades-caps.md
 | 2.6 | Bots: arc aiming, abilities, crew builds; batches stock vs elite, L/24 arc vs L/48 flat, front vs side kit; plus the 2.2 balance batches a-d (parity after the armour blend + face multiplier, stock vs elite, arc vs flat style, pen-spread knob on the B027 cliff, movement spread) and the L/24 stock gun weakness (B058) | todo |
 | 2.7 | David plays the sandbox | todo |
 
+Note (2026-11-30, feedback-sim, David's sandbox feedback A10): face bonus only below 45 deg impact, steeper partial curve (chip 0.03), pen spread +-10 % on, 105 howitzers fire HE, Pz IV long 75 = L/48 only, hull hit volume follows the glacis ([ADR 0030](decisions/0030-sloped-hull-hit-volume.md)); [tank_combat as built](specs/tank_combat.md#as-built). Balance stays in 2.6.
+
 **Exit**: every gun, kit and ability feels distinct and fun in the duel; arcing over cover works and reads.
 
 ## Phase 3: match loop vs AI

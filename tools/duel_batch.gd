@@ -24,7 +24,8 @@ extends RefCounted
 ## front hits only, ADR 0015), `unsnapped` (its shots with no enemy within `shells.aim_snap_m` of the aim point while the enemy lived, so they got the
 ## default aim height, e.g. a lead point too far ahead of a fast crosser), `over` (its shells that passed over a tank without hitting it, counted per tank and
 ## shell; from the `over` field of the shell events), `hit_range_sum` (metres the shells of its hits had flown, summed),
-## `damage_dealt`, `low_cover` (its shells stopped by a low obstacle), `kills`; ADR 0020 metrics: `roof_hits` (its hits through a
+## `damage_dealt`, `damage_by_result` (result -> damage it dealt with hits of that result; with `results` the mean damage per hit by
+## result, e.g. how much a partial really hurts), `low_cover` (its shells stopped by a low obstacle), `kills`; ADR 0020 metrics: `roof_hits` (its hits through a
 ## roof), `over_obstacle_hits` (its hits by shells that had flown over an obstacle), `ground_misses` (its shells that ended on the ground); ADR 0016 sight metrics: `shot_dist_sum` (metres
 ## to the enemy at the moment of each of its shots, summed; `shots_near` / `shots_band` / `shots_far` count them below 40 m, 40-70 m, above 70 m) and `shots_unseen` (its shots while it could not see the enemy
 ## by [Vision], must be 0 for bots); ADR 0018 hull-down metrics: `shots_hd` (its shots at a hull-down target, `shot_fired.hull_down`), `hits_hd` (its hits that were such shots), `hits_hd_turret` (of those, turret hits), `low_cover_hd` (such shells stopped by the wall), `over_hd` (such shells that passed over), `hull_down_share` (share of the ticks it was alive in which a low wall hid its hull from the enemy's pivot, [method ShellAim.hull_down]); top level `first_sight_s` (first moment either tank sees the other, null if never); plus its own `hp_left`, `stuck` events with
@@ -235,6 +236,7 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		var lowc := 0
 		var stuck := 0
 		var res := {}
+		var dmg_res := {}
 		var parts := {}
 		var fsum := 0.0
 		var fcnt := 0
@@ -280,6 +282,8 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 			hd_share += float(t.get("hull_down_share", 0.0))
 			for k: String in t["results"]:
 				res[k] = int(res.get(k, 0)) + int(t["results"][k])
+			for k: String in t.get("damage_by_result", {}):
+				dmg_res[k] = int(dmg_res.get(k, 0)) + int(t["damage_by_result"][k])
 			for k: String in t["hits_by"]:
 				parts[k] = int(parts.get(k, 0)) + int(t["hits_by"][k])
 			for k: String in t["behaviour"]:
@@ -292,6 +296,10 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		for k in RESULTS:
 			rs.append("%s %.1f %%" % [k, 100.0 * int(res.get(k, 0)) / maxi(hits, 1)])
 		out.append("  results (of hits dealt): " + ", ".join(rs))
+		var ms: Array[String] = []
+		for k in RESULTS:
+			ms.append("%s %s" % [k, ("%.1f" % (float(dmg_res.get(k, 0)) / int(res[k]))) if int(res.get(k, 0)) > 0 else "-"])
+		out.append("  mean damage per hit by result: " + ", ".join(ms))
 		var keys: Array = parts.keys()
 		keys.sort_custom(func(x: String, y: String) -> bool:
 			return int(parts[x]) > int(parts[y]) or (int(parts[x]) == int(parts[y]) and x < y))
@@ -392,6 +400,7 @@ static func _new_acc(extras: bool = false) -> Dictionary:
 	var acc := {
 		"shots": 0, "hits": 0, "kills": 0, "damage_dealt": 0, "low_cover": 0,
 		"results": {"pen": 0, "partial": 0, "chip": 0, "ricochet": 0}, "hits_by": {},
+		"damage_by_result": {"pen": 0, "partial": 0, "chip": 0, "ricochet": 0},
 		"front_impact_deg_sum": 0.0, "front_hits": 0, "hit_range_sum": 0.0,
 		"hull_front_impact_deg_sum": 0.0, "hull_front_hits": 0, "over": 0, "unsnapped": 0,
 		"shot_dist_sum": 0.0, "shots_unseen": 0, "shots_near": 0, "shots_band": 0, "shots_far": 0,
@@ -433,6 +442,8 @@ static func _tally(e: SimEvent, acc: Array[Dictionary], dead: Array[bool], sees:
 			a["hit_range_sum"] = float(a["hit_range_sum"]) + float(d["distance"])
 			var rk := str(d["result"])
 			res[rk] = int(res.get(rk, 0)) + 1
+			var dbr: Dictionary = a["damage_by_result"]
+			dbr[rk] = int(dbr.get(rk, 0)) + int(d["damage"])
 			var pk := "%s_%s" % [d["part"], d["face"]]
 			var hb: Dictionary = a["hits_by"]
 			hb[pk] = int(hb.get(pk, 0)) + 1

@@ -648,6 +648,56 @@ func test_heat_ricochets_above_its_own_angle() -> void:
 	assert_ne(h2[0].data["result"], "ricochet", "the same shot with AP is under its 70 degrees")
 
 
+# --- HE (ADR 0020 amendment: the howitzers) ---------------------------------------------------------------------
+
+func _he_opts(pen: float = 50.0) -> Dictionary:
+	return {"gun_mut": func(g: Dictionary) -> void:
+		g["ammo"] = {"he": {"pen_mm_flat": pen, "damage_mult": 1.0}}
+		g["default_ammo"] = "he"}
+
+
+func test_he_shell_on_a_thick_front_is_a_splash_partial_with_the_exact_number() -> void:
+	# t_med front 100 mm @ 0, gun damage 100, he pen 50: r = 0.5; share 0.5 * clamp(1 - 0.5 * 100 / 100, 0.2, 1) = 0.25; front x0.8
+	var m := _scene(_he_opts(), Vector2(0, 40), Vector2(0, 0))
+	var events := _shoot(m)
+	var shot := SimTestUtil.of_type(events, &"shot_fired")[0]
+	assert_eq(shot.data["ammo"], "he")
+	var hits := SimTestUtil.of_type(events, &"shell_hit")
+	assert_eq(hits.size(), 1)
+	assert_eq(hits[0].data["ammo"], "he")
+	assert_eq(hits[0].data["face"], "front")
+	assert_eq(hits[0].data["result"], "partial")
+	assert_eq(hits[0].data["damage"], 20, "100 * 0.25 * 0.8")
+	assert_eq(hits[0].data["pen"], 50.0, "flat pen at every range")
+	assert_eq(m.state.tanks[1].hp, 600 - 20)
+
+
+func test_he_shell_on_a_thin_rear_pens_for_full_damage_and_the_face_bonus() -> void:
+	var m := _scene(_he_opts(), Vector2(0, 40), Vector2(0, 0), 0.0)   # the target's rear faces the shooter: 20 mm
+	var hits := SimTestUtil.of_type(_shoot(m), &"shell_hit")
+	assert_eq(hits[0].data["face"], "rear")
+	assert_eq(hits[0].data["result"], "pen")
+	assert_eq(hits[0].data["damage"], 115, "100 * 1.15 (a square rear hit keeps its bonus)")
+
+
+func test_he_never_ricochets_where_ap_would() -> void:
+	var opts := _he_opts(100.0)
+	opts["armour_mut"] = func(d: Dictionary) -> void: d["ricochet_deg"] = 50
+	var results: Dictionary = {}
+	for ammo: String in ["he", "ap"]:
+		var m := _scene(opts, Vector2(80, 80), Vector2(0, 0))
+		var s := _flat(m, 0, Vector2(1.2 + 20.0 * tan(deg_to_rad(55.0)), 23.0), 0.0, 1.0)
+		s.dir = Vector2(-sin(deg_to_rad(55.0)), -cos(deg_to_rad(55.0)))
+		s.ammo = ammo
+		var hits := SimTestUtil.of_type(_run(m, 20), &"shell_hit")
+		assert_eq(hits.size(), 1)
+		results[ammo] = hits[0].data
+	assert_eq(results["he"]["result"], "pen" if float(results["he"]["r"]) >= 1.0 else "partial", "HE bursts on impact: never a ricochet")
+	assert_gt(int(results["he"]["damage"]), 0)
+	assert_ne(results["he"]["result"], "ricochet")
+	assert_eq(results["ap"]["result"], "ricochet", "the same shot with AP is over its (lowered) 50 degrees")
+
+
 ## Re-pinned for roadmap 2.1b (configuration id in the hash) and 2.4 (abilities, crew assist record state in the hash); the events (108) and the rng stream are unchanged.
 const GOLDEN_SPREAD_ZERO_HASH: int = -427418514916856281
 const GOLDEN_SPREAD_ZERO_EVENTS: int = 108

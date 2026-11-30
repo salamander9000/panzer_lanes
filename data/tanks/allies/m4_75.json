@@ -19,7 +19,9 @@
     "hull": {
       "length_m": 5.84,
       "width_m": 2.62,
-      "height_m": 1.92
+      "height_m": 1.92,
+      "front_inset_from_m": 0.84,
+      "front_top_inset_m": 1.54
     },
     "turret": {
       "length_m": 2.05,
@@ -297,6 +299,8 @@
     "theshermantank.com 'M4A1 Early spec sheet' (Hunnicutt data: length 230 in, width 103 in, height over hatch 108 in, fire height 88 in, ground contact 147 in, tread 83 in, 20 x 9 in road wheels, 22 in idler, 13-tooth sprocket pitch dia 25.04 in)"
   ],
   "estimated": [
+    "shape.hull.front_inset_from_m",
+    "shape.hull.front_top_inset_m",
     "hp",
     "mobility.max_fwd_mps",
     "mobility.max_rev_mps",
@@ -308,5 +312,5 @@
     "historical.offroad_speed_kmh",
     "armour"
   ],
-  "note": "M4A1 (75 mm) Sherman, mid production (cast hull with 56 deg 51 mm glacis, before the late-1943 47 deg 63.5 mm hull). Hull front = the 51 mm glacis @ 56 deg from vertical (91 mm LOS square-on; the driver/co-driver hatch hoods are only 37-55 deg and weaker, not modelled); sides 38 mm @ 0; rear 38 mm @ 0-10, 10 used; turret front = the cast 76 mm front @ 30 deg (the 76 mm gun shield is vertical, 51 mm rotor shield behind). Dimensions: hull length, width, height over hatch, fire height 2.235 m (88 in), ring 1.75 m are Hunnicutt/afvdatabase; hull roof 1.92 m, turret box (2.05 x 2.0 x 0.725 m above the ring, hatches excluded, centred 0.13 m ahead of the ring), pivot 0.0 m and ring-to-muzzle 2.80 m (muzzle inside the 5.84 m overall length, 0.0 gun overhang) are measured off the 4-view drawing (model m4_75). Real reverse speed not found. Game mobility/hp/traverse are the briefed tuned values: 11.5 m/s = 41 km/h vs 34-39 real. Real traverse 24 deg/s vs game 50. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 51 mm @ 56, side 40 @ 0, rear 40 @ 5, roof 20 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour. Family (ADR 0026, 0028): this file is the Sherman family at tier 2; its configurations (75 mm stock, 76 mm in the T23 turret, 105 mm howitzer, planned M10 / M32 / Jumbo / Firefly / M36) hold the gun lines (the old upgrades.guns, prices carried over unchanged: no balancing) and E abilities (the old apcr_burst became hvap on the 76); kits and engines stay family-wide. The top-level role and gun are the stock configuration's (gun_75, m3_75). B057: the gun_76 / howitzer_105 configurations override the turret box, the side kit the hull width."
+  "note": "M4A1 (75 mm) Sherman, mid production (cast hull with 56 deg 51 mm glacis, before the late-1943 47 deg 63.5 mm hull). Hull front = the 51 mm glacis @ 56 deg from vertical (91 mm LOS square-on; the driver/co-driver hatch hoods are only 37-55 deg and weaker, not modelled); sides 38 mm @ 0; rear 38 mm @ 0-10, 10 used; turret front = the cast 76 mm front @ 30 deg (the 76 mm gun shield is vertical, 51 mm rotor shield behind). Dimensions: hull length, width, height over hatch, fire height 2.235 m (88 in), ring 1.75 m are Hunnicutt/afvdatabase; hull roof 1.92 m, turret box (2.05 x 2.0 x 0.725 m above the ring, hatches excluded, centred 0.13 m ahead of the ring), pivot 0.0 m and ring-to-muzzle 2.80 m (muzzle inside the 5.84 m overall length, 0.0 gun overhang) are measured off the 4-view drawing (model m4_75). Real reverse speed not found. Game mobility/hp/traverse are the briefed tuned values: 11.5 m/s = 41 km/h vs 34-39 real. Real traverse 24 deg/s vs game 50. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 51 mm @ 56, side 40 @ 0, rear 40 @ 5, roof 20 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour. Family (ADR 0026, 0028): this file is the Sherman family at tier 2; its configurations (75 mm stock, 76 mm in the T23 turret, 105 mm howitzer, planned M10 / M32 / Jumbo / Firefly / M36) hold the gun lines (the old upgrades.guns, prices carried over unchanged: no balancing) and E abilities (the old apcr_burst became hvap on the 76); kits and engines stay family-wide. The top-level role and gun are the stock configuration's (gun_75, m3_75). B057: the gun_76 / howitzer_105 configurations override the turret box, the side kit the hull width. Hull front hit shape (sandbox feedback 2026-11-30, measured off the builder spec, estimated): m4_75 (upper hull loft rings + nose profile, builder spec): the glacis (54 deg from vertical, 35 deg from horizontal) runs from the roof at y = 1.38 m to y = 2.4 m / z = 1.2 m; the line through it reaches the box front (2.92 m, the fender tip) at z = 0.84 m, so the front leans back from 0.84 m and sits 1.54 m behind the front end at the 1.92 m roof; the nose casting and every hull point of the spec lie inside it (max overshoot 1 cm). The rear is left vertical: the engine deck falls only 0.26 m over 2 m (a deck, not a plate; it would make deck hits count as rear)."
 }

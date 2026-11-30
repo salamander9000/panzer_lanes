@@ -14,6 +14,11 @@ const TIE_DIST_EPS: float = 1.0e-4
 ## Heights (m) are compared with this tolerance (10 micrometres): world points are 32-bit `Vector3`s, good to about
 ## 2e-7 m at 2 m, so a shell flying exactly at a box top or an obstacle height decides the same way every time.
 const HEIGHT_EPS: float = 1.0e-5
+## Direction components, segment lengths and slab / plane slopes below this count as zero (a segment parallel to a box axis or
+## plane). Shared by the slab tests, the slanted-end planes and their entry-candidate test.
+const PARALLEL_EPS: float = 1.0e-12
+## A sloped hull end whose lean starts within this height (m) of the top is a vertical end (see [method end_leans]).
+const LEAN_EPS: float = 1.0e-9
 ## Dot products closer than this are equal (tie rule on corners).
 const TIE_DOT_EPS: float = 1.0e-6
 ## `cos(h) * cos(slope)` at or below this counts as grazing: effective armour = the cap.
@@ -40,7 +45,7 @@ static func face_hit(obb: Obb, a: Vector2, b: Vector2) -> Dictionary:
 	var dx := float(b.x) - float(a.x)
 	var dy := float(b.y) - float(a.y)
 	var seg_len := sqrt(dx * dx + dy * dy)
-	if seg_len < 1.0e-12:
+	if seg_len < PARALLEL_EPS:
 		return {"hit": false}
 	var ux := dx / seg_len
 	var uy := dy / seg_len
@@ -106,12 +111,23 @@ static func face_hit(obb: Obb, a: Vector2, b: Vector2) -> Dictionary:
 ##
 ## Ties (candidate faces whose entry distances differ by at most [constant TIE_DIST_EPS], e.g. a corner or an edge of
 ## the top) go to the face whose normal is most opposite to the shell's 3D direction, then front, side, rear, roof.
-static func box_hit(obb: Obb, y_lo: float, y_hi: float, a: Vector3, b: Vector3) -> Dictionary:
+##
+## **Sloped ends** (the four optional parameters, all metres; see `TankDef.hull_front_top_inset_m`): the front end of the
+## volume leans back from the height [param front_from] (absolute height, like [param y_lo]) up to [param y_hi], where it
+## sits [param front_top] behind the vertical front end of [param obb]; below `front_from` it is vertical. The rear end the
+## same with [param rear_from] / [param rear_top]. The volume is the convex prism of the box cut by those half-spaces. A
+## segment entering through a slanted plane whose end it is flying into (its horizontal direction opposes the end's
+## horizontal normal) gets the face `front` (rear plane: `rear`) and `h` against that *horizontal* normal, exactly as through
+## the vertical end. A segment that comes down onto the slant while flying away from or across that end enters it like the top
+## of a plain box: face `roof`, `h` from the vertical. An end with `front_top` / `rear_top` <= 0 (the default) or
+## `from >= y_hi` is the plain vertical one: with all four at 0 the result is bit-identical to the old plain box.
+static func box_hit(obb: Obb, y_lo: float, y_hi: float, a: Vector3, b: Vector3, front_from: float = 0.0,
+		front_top: float = 0.0, rear_from: float = 0.0, rear_top: float = 0.0) -> Dictionary:
 	var dx := float(b.x) - float(a.x)
 	var dy := float(b.y) - float(a.y)
 	var dz := float(b.z) - float(a.z)
 	var seg_len := sqrt(dx * dx + dy * dy + dz * dz)
-	if seg_len < 1.0e-12:
+	if seg_len < PARALLEL_EPS:
 		return {"hit": false}
 	var hlen := sqrt(dx * dx + dz * dz)
 	var ux := dx / seg_len
@@ -128,6 +144,23 @@ static func box_hit(obb: Obb, y_lo: float, y_hi: float, a: Vector3, b: Vector3) 
 	var sy := _slab(float(a.y) - 0.5 * (y_lo + y_hi), dy, 0.5 * (y_hi - y_lo) + HEIGHT_EPS)
 	var t_near := maxf(maxf(su.x, sv.x), sy.x)
 	var t_far := minf(minf(su.y, sv.y), sy.y)
+	# slanted ends: half-spaces `sign * u + k * (y - from) - half_len <= 0` (sign +1 front, -1 rear)
+	var front_k := _lean(front_from, front_top, y_hi)
+	var rear_k := _lean(rear_from, rear_top, y_hi)
+	var front_slab := Vector2(-INF, INF)
+	var rear_slab := Vector2(-INF, INF)
+	var front_dg := 0.0
+	var rear_dg := 0.0
+	if front_k > 0.0:
+		front_dg = du + front_k * dy
+		front_slab = _plane_slab(au + front_k * (float(a.y) - front_from) - obb.half_len, front_dg)
+		t_near = maxf(t_near, front_slab.x)
+		t_far = minf(t_far, front_slab.y)
+	if rear_k > 0.0:
+		rear_dg = -du + rear_k * dy
+		rear_slab = _plane_slab(-au + rear_k * (float(a.y) - rear_from) - obb.half_len, rear_dg)
+		t_near = maxf(t_near, rear_slab.x)
+		t_far = minf(t_far, rear_slab.y)
 	if t_near > t_far or t_far < 0.0 or t_near > 1.0:
 		return {"hit": false}
 	var inside := t_near < 0.0
@@ -142,18 +175,37 @@ static func box_hit(obb: Obb, y_lo: float, y_hi: float, a: Vector3, b: Vector3) 
 		c_n = PackedVector3Array([Vector3(obb.forward.x, 0.0, obb.forward.y), Vector3(obb.right.x, 0.0, obb.right.y),
 			Vector3(-obb.right.x, 0.0, -obb.right.y), Vector3(-obb.forward.x, 0.0, -obb.forward.y), Vector3.UP])
 	else:
-		if absf(du) >= 1.0e-12:
+		if absf(du) >= PARALLEL_EPS:
 			c_t.append(su.x)
 			c_face.append(FACE_REAR if du > 0.0 else FACE_FRONT)
 			c_n.append(Vector3(-obb.forward.x, 0.0, -obb.forward.y) if du > 0.0 else Vector3(obb.forward.x, 0.0, obb.forward.y))
-		if absf(dv) >= 1.0e-12:
+		if absf(dv) >= PARALLEL_EPS:
 			c_t.append(sv.x)
 			c_face.append(FACE_SIDE)
 			c_n.append(Vector3(-obb.right.x, 0.0, -obb.right.y) if dv > 0.0 else Vector3(obb.right.x, 0.0, obb.right.y))
-		if dy < -1.0e-12:
+		if dy < -PARALLEL_EPS:
 			c_t.append(sy.x)
 			c_face.append(FACE_ROOF)
 			c_n.append(Vector3.UP)
+		# A slanted end is the `front` / `rear` face only when the shell's horizontal direction opposes that end's horizontal
+		# normal (du < 0 for the front, du > 0 for the rear); a shell moving away or sideways that comes down onto the slant
+		# enters it like the top of a plain box: `roof`, normal UP, h from the vertical.
+		if front_k > 0.0 and front_dg < -PARALLEL_EPS:
+			c_t.append(front_slab.x)
+			if du < -PARALLEL_EPS:
+				c_face.append(FACE_FRONT)
+				c_n.append(Vector3(obb.forward.x, 0.0, obb.forward.y))
+			else:
+				c_face.append(FACE_ROOF)
+				c_n.append(Vector3.UP)
+		if rear_k > 0.0 and rear_dg < -PARALLEL_EPS:
+			c_t.append(rear_slab.x)
+			if du > PARALLEL_EPS:
+				c_face.append(FACE_REAR)
+				c_n.append(Vector3(-obb.forward.x, 0.0, -obb.forward.y))
+			else:
+				c_face.append(FACE_ROOF)
+				c_n.append(Vector3.UP)
 	var face_i := FACE_SIDE
 	var normal := Vector3.ZERO
 	if not c_t.is_empty():
@@ -174,7 +226,7 @@ static func box_hit(obb: Obb, y_lo: float, y_hi: float, a: Vector3, b: Vector3) 
 	var h := PI * 0.5
 	if face == "roof":
 		h = acos(clampf(-uy, 0.0, 1.0))
-	elif hlen > 1.0e-12:
+	elif hlen > PARALLEL_EPS:
 		var hx := dx / hlen
 		var hz := dz / hlen
 		h = acos(clampf(-(hx * normal.x + hz * normal.z), -1.0, 1.0))
@@ -182,10 +234,33 @@ static func box_hit(obb: Obb, y_lo: float, y_hi: float, a: Vector3, b: Vector3) 
 	return {"hit": true, "t": t, "face": face, "point": point, "h": h, "normal": normal, "inside": inside}
 
 
+## Lean of a sloped end: metres of horizontal setback per metre of height (`top_inset / (y_hi - from)`), 0 when the end is
+## vertical (no inset, or it would start at or above the top).
+static func _lean(from: float, top_inset: float, y_hi: float) -> float:
+	if not end_leans(from, top_inset, y_hi):
+		return 0.0
+	return top_inset / (y_hi - from)
+
+
+## True when a sloped hull end leans: a top inset above 0 and a lean start [param from_m] below the top [param y_hi]
+## (by more than [constant LEAN_EPS]); otherwise the end is vertical. The one test of [method box_hit] and
+## `TankDef.hull_profile`.
+static func end_leans(from_m: float, top_inset_m: float, y_hi: float) -> bool:
+	return top_inset_m > 0.0 and y_hi - from_m > LEAN_EPS
+
+
+## The `t` interval where `g_a + dg * t <= 0` (same convention as [method _slab]: `(t_near, t_far)`, empty = (INF, -INF)).
+static func _plane_slab(g_a: float, dg: float) -> Vector2:
+	if absf(dg) < PARALLEL_EPS:
+		return Vector2(-INF, INF) if g_a <= 0.0 else Vector2(INF, -INF)
+	var t0 := -g_a / dg
+	return Vector2(-INF, t0) if dg > 0.0 else Vector2(t0, INF)
+
+
 ## Slab of one box axis: `Vector2(t_near, t_far)` of the line `a + d t` inside `[-half, half]` (infinite when the
 ## line is parallel and inside, empty = (INF, -INF) when parallel and outside).
 static func _slab(a: float, d: float, half: float) -> Vector2:
-	if absf(d) < 1.0e-12:
+	if absf(d) < PARALLEL_EPS:
 		if absf(a) > half:
 			return Vector2(INF, -INF)
 		return Vector2(-INF, INF)
@@ -197,13 +272,17 @@ static func _slab(a: float, d: float, half: float) -> Vector2:
 ## The damage curve for one hit. [param pen] = penetration at the hit distance (mm), [param face_mm] and
 ## [param slope_rad] the plate, [param h_rad] the impact angle (horizontal for a side face, from the vertical for the
 ## roof), [param base_damage] gun damage x ammo multiplier, [param face] the face hit (`front` / `side` / `rear` /
-## `roof`: its `face_damage_mult` scales the damage last, ADR 0006 amendment), [param ammo_kind] the ammo (`heat` uses
-## `heat_ricochet_deg`). Returns `{result, effective_mm, theta, r, damage}`; `damage` is an int (rounded).
+## `roof`), [param ammo_kind] the ammo (`heat` uses `heat_ricochet_deg`, `he` has its own rule below). Returns
+## `{result, effective_mm, theta, r, damage, face_mult}`; `damage` is an int (rounded), `face_mult` the multiplier
+## applied last ([method ArmourRules.face_mult]: the `side` / `rear` bonus only for a square hit, ADR 0006 amendment).
 ##
-## `eff = mm / (cos h * cos slope)` capped at `eff_cap_mult * mm`; `theta = acos(cos h * cos slope)`;
-## ricochet when `theta > ricochet_deg` and `pen < overmatch_ratio * mm` (nominal mm); else `r = pen / eff`:
-## `r >= 1` pen, `partial_r_min <= r < 1` partial (damage x lerp(partial_min_mult, 1, ...)), below that chip. The
-## damage is `roundi(base_damage * result mult * face mult)`.
+## `eff = mm / (cos h * cos slope)` capped at `eff_cap_mult * mm`; `theta = acos(cos h * cos slope)`; `r = pen / eff`.
+## AP / HEAT: ricochet when `theta > ricochet_deg` and `pen < overmatch_ratio * mm` (nominal mm); else `r >= 1` pen
+## (x1); `partial_r_min <= r < 1` partial with mult `partial_min_mult + (1 - partial_min_mult) * x^partial_curve_exp`,
+## `x = (r - partial_r_min) / (1 - partial_r_min)`; below `partial_r_min` chip (`chip_mult`).
+## HE (ammo_kind `he`, ADR 0020 amendment): it bursts on impact, so it never ricochets; `r >= 1` is a pen (x1), else
+## `partial` with mult `he_splash_damage_mult * clamp(1 - he_armour_factor * eff / he_reference_mm, he_min_mult, 1)`
+## (`chip` if that is not above `chip_mult`). The damage is `roundi(base_damage * result mult * face mult)`.
 static func resolve(pen: float, face_mm: float, slope_rad: float, h_rad: float, base_damage: float,
 		rules: ArmourRules, face: String, ammo_kind: String = "ap") -> Dictionary:
 	var cos_total := cos(h_rad) * cos(slope_rad)
@@ -214,20 +293,28 @@ static func resolve(pen: float, face_mm: float, slope_rad: float, h_rad: float, 
 	var r := pen / eff
 	var result := "pen"
 	var mult := 1.0
-	var ricochet_rad := rules.heat_ricochet_rad if ammo_kind == "heat" else rules.ricochet_rad
-	if theta > ricochet_rad and pen < rules.overmatch_ratio * face_mm:
-		result = "ricochet"
-		mult = rules.ricochet_damage_mult
-	elif r >= 1.0:
-		result = "pen"
-	elif r >= rules.partial_r_min:
-		result = "partial"
-		mult = lerpf(rules.partial_min_mult, 1.0, (r - rules.partial_r_min) / (1.0 - rules.partial_r_min))
+	if ammo_kind == "he":
+		if r < 1.0:
+			mult = rules.he_splash_damage_mult * clampf(1.0 - rules.he_armour_factor * eff / rules.he_reference_mm,
+					rules.he_min_mult, 1.0)
+			result = "partial" if mult > rules.chip_mult else "chip"
 	else:
-		result = "chip"
-		mult = rules.chip_mult
+		var ricochet_rad := rules.heat_ricochet_rad if ammo_kind == "heat" else rules.ricochet_rad
+		if theta > ricochet_rad and pen < rules.overmatch_ratio * face_mm:
+			result = "ricochet"
+			mult = rules.ricochet_damage_mult
+		elif r >= 1.0:
+			result = "pen"
+		elif r >= rules.partial_r_min:
+			result = "partial"
+			var x := (r - rules.partial_r_min) / (1.0 - rules.partial_r_min)
+			mult = rules.partial_min_mult + (1.0 - rules.partial_min_mult) * pow(x, rules.partial_curve_exp)
+		else:
+			result = "chip"
+			mult = rules.chip_mult
+	var fm := rules.face_mult(face, h_rad)
 	return {"result": result, "effective_mm": eff, "theta": theta, "r": r,
-		"damage": roundi(base_damage * mult * rules.face_mult(face))}
+		"damage": roundi(base_damage * mult * fm), "face_mult": fm}
 
 
 ## What a shot of [param gun] would do at [param distance_m] to [param face] of [param tank] (one armour set for hull and

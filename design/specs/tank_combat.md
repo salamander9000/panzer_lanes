@@ -112,12 +112,15 @@ built in 2.2); the hit boxes still decide the face (a turret hit uses the turret
 |---|---|---|
 | ricochet | `theta > ricochet_deg` (70; HEAT: `heat_ricochet_deg`) and `pen < overmatch_ratio * mm` (3x) | `ricochet_damage_mult` (0) |
 | pen | `r >= 1` | `damage * 1.0` |
-| partial | `partial_r_min <= r < 1` (0.6) | `damage * lerp(partial_min_mult, 1, (r - 0.6) / 0.4)` (0.25..1) |
-| chip | `r < partial_r_min` | `damage * chip_mult` (0.05) |
+| partial | `partial_r_min <= r < 1` (0.5) | `damage * (partial_min_mult + (1 - partial_min_mult) * x^partial_curve_exp)`, `x = (r - 0.5) / 0.5` (0.1 at the bottom, `x^2`: steeper than a line) |
+| chip | `r < partial_r_min` | `damage * chip_mult` (0.03) |
 
 - **Face multiplier** ([ADR 0006](../decisions/0006-armour-faces-damage-curve.md) amendment): the damage of every result is
-  scaled by `face_damage_mult[face]` (front 0.8, side 1.15, rear 1.15, roof 1.15).
-- HE: pen small; on non-pen still deals `he_splash_damage` with a low armour factor (good vs light tanks and waves).
+  scaled by `face_damage_mult[face]` (front 0.8, side 1.15, rear 1.15, roof 1.15) **by impact angle**: `side` / `rear` give
+  their bonus only when the horizontal impact angle is below `face_bonus_max_angle_deg` (45); a glancing hit counts like
+  `front`; the roof keeps its bonus always. Values: see [Sandbox feedback](#sandbox-feedback-2026-11-30-face-bonus-by-angle-drop-off-he-sloped-hull-front).
+- **HE** (the 105 mm howitzers, [ADR 0020](../decisions/0020-ballistic-shells-heat.md) amendment): never ricochets; `r >= 1` is a
+  pen, else a partial of `damage * he_splash_damage_mult * clamp(1 - he_armour_factor * eff / he_reference_mm, he_min_mult, 1)`.
 - One HP pool per tank; 0 HP = destroyed (wreck stays as a `high` obstacle for a while, data).
 - No crits, ammo racks or module damage in Phase 1. A short **track hit** (slow for 2 s) is a candidate for Phase 3.
 
@@ -153,7 +156,7 @@ Tiger I.
 - Turret: traverse limit per tick; casemate arc clamp.
 - Shells: travel, max range, obstacle block (low vs high), hull vs turret selection, no self hit.
 - Faces: square-on front/side/rear give `h = 0` and the right face; 45 deg gives `eff = mm * 1.414` for a vertical plate.
-- Damage curve: each boundary (`r = 1`, `r = 0.6`, ricochet angle, overmatch) on both sides.
+- Damage curve: each boundary (`r = 1`, `r = 0.5` since 2026-11-30 (was 0.6), ricochet angle, overmatch) on both sides.
 - Determinism (see [architecture](architecture.md#tests-that-must-exist-from-phase-1)).
 
 ## As built
@@ -186,7 +189,7 @@ Researched by the historian, sources in each file's `refs`, guesses listed in `e
 | m3_75 | 92 / 76 / 62 (was 82 / 68 / 55, +12 %, ADR 0016 rebalance) | 100 | 3.5 | 200 |
 | kwk36_l56 | 139 / 115 / 97 | 160 | 6.0 | 240 |
 
-Hull, square-on, damage share per hit at 0 / 100 / 200 m (spec defaults: partial 0.6..1 -> 0.25..1):
+Hull, square-on, damage share per hit at 0 / 100 / 200 m (the original Phase 1 curve, partial 0.6..1 -> 0.25..1 linear; **predates the 2026-11-30 curve** (partial 0.5..1 -> 0.1..1 with exponent 2, chip 0.03) and the face multipliers, so the numbers below and the hit counts after them are historical; see [Sandbox feedback](#sandbox-feedback-2026-11-30-face-bonus-by-angle-drop-off-he-sloped-hull-front)):
 
 | Shooter -> target | front | side |
 |---|---|---|
@@ -357,8 +360,9 @@ Tests: `tests/sim/test_ballistics.gd`, `test_shells.gd`, `test_hull_target.gd`, 
   - **Ground**: height <= 0 ends the shell, `shell_expired` reason `ground` at the landing point. **Bounds** as before.
 - **Low cover and hull-down.** `low_cover_m` (ADR 0014) now only decides hull-down detection (aim at the turret, the bots' cover
   rules); a hull is protected by a low obstacle exactly when the physical path is below the obstacle's height.
-- **HEAT** (`ammo.heat`, fired when it is the gun's `default_ammo`): penetration `pen_mm_flat` at every distance, ricochet above
-  `heat_ricochet_deg` (70), overmatch as AP (`pen < 3 x mm`). `shell_hit.ammo` names the ammo.
+- **HEAT** (`ammo.heat`, fired when it is the gun's `default_ammo`; only the short 75 `kwk37_l24` since 2026-11-30, the howitzers fire
+  HE): penetration `pen_mm_flat` at every distance, ricochet above `heat_ricochet_deg` (70), overmatch as AP (`pen < 3 x mm`).
+  `shell_hit.ammo` names the ammo.
 - **One armour set** (ADR 0023): `armour {front, side, rear, roof_mm}` is used for hull and turret hits alike (face from the box
   entered). Kit `armour_add {front|side|rear|roof: mm}` adds to the whole tank. Game values (blend, estimated): pz4g front 80/9,
   side 30/5, rear 20/10, roof 11; pz4h the same with roof 12; m4_75 51/56, 40/0, 40/5, roof 20; tiger1 100/9, 80/0, 80/5, roof 25.
@@ -366,9 +370,11 @@ Tests: `tests/sim/test_ballistics.gd`, `test_shells.gd`, `test_hull_target.gd`, 
 - **Face multiplier** (ADR 0006 amendment): `damage = roundi(base x result mult x face_damage_mult[face])`, front 0.8, side /
   rear / roof 1.15 (`rules/armour.json`, estimated), after the curve (ricochet stays 0) and after the damage spread draw; hull
   and turret alike. `Armour.resolve(pen, mm, slope, h, base_damage, rules, face, ammo_kind)` and `Armour.expected*` (bots, HUD)
-  include it: one armour model.
-- **Spread knobs** (B027): `pen_spread_frac` / `damage_spread_frac` in `rules/armour.json` (default 0): each hit draws
-  `uniform(-1, 1)` from the match rng, pen first, then damage base (only for a knob > 0); a match with both 0 hashes like one
+  include it: one armour model. (Since 2026-11-30 the side / rear bonus depends on the impact angle, and the numbers of the
+  curve changed: see the Sandbox feedback subsection below.)
+- **Spread knobs** (B027): `pen_spread_frac` / `damage_spread_frac` in `rules/armour.json` (optional, key default 0; the shipped
+  data has pen 0.10 since 2026-11-30, damage 0): each hit draws
+  `uniform(-1, 1)` from the match rng, pen first, then damage base (only for a knob > 0); hits are applied in shell-id order, so the draws are deterministic for one seed and command stream (accepted: the draw order follows the shell ids, not the tick of arrival); a match with both 0 hashes like one
   without the keys (test). `tools/batch.sh duel --pen-spread F --damage-spread F` override per batch.
 - **Events**: `shell_hit {..., part, face (front/side/rear/roof), impact_deg, hit_height (= height at the hit), over,
   over_obstacle, ammo}`; `shell_expired {..., reason: range|obstacle|low_cover|ground|bounds, hit_height (at the end), over,
@@ -383,6 +389,60 @@ Tests: `tests/sim/test_ballistics.gd`, `test_shells.gd`, `test_hull_target.gd`, 
   0.05 m for `kwk36_l56`.
 - **Parity with ADR 0015** (`test_flat_parity.gd`, zero dispersion, real tanks and flat guns, hull-down walls): over 6000
   fuzzed shots (500 in the suite) the part hit (hull / turret / stopped) equals the old rule in 100 %.
+
+### Sandbox feedback (2026-11-30): face bonus by angle, drop-off, HE, sloped hull front
+
+David's feedback after playing the sandbox ([ADR 0006](../decisions/0006-armour-faces-damage-curve.md) amendment, [ADR 0020](../decisions/0020-ballistic-shells-heat.md)
+amendment). Code: `sim/combat/armour.gd` (`resolve`, `box_hit`), `armour_rules.gd` (`face_mult`), `sim/tank/tank_def.gd`
+(`hull_*_inset_*`, `hull_profile`), `sim/combat/shells.gd` (`tank_hit`), `sim/data/data_db.gd` (validator), `tools/duel_batch.gd`.
+Tests: `test_armour.gd` (curve, face angle, HE), `test_shells.gd` (HE shells), `test_sloped_hull.gd`, `test_loadouts.gd`,
+`test_data_db.gd`, `test_batch.gd`. All numbers estimated, in data.
+
+- **Face bonus by impact angle.** `ArmourRules.face_mult(face, h_rad)` is the one place: `side` / `rear` give their
+  `face_damage_mult` only when the horizontal impact angle `h < face_bonus_max_angle_deg` (45); at 45 deg or more they use the
+  `front` multiplier (a glancing hit on an angled side counts like a front hit). `front` is always its own value. **`roof` keeps its
+  bonus always**: its `h` is measured from the vertical and a shell that reaches the roof arcs in (always steeper than 45), so
+  getting above the tank is the reward. `Armour.resolve` applies it (so `expected`, `expected_vs_tank`, `expected_per_face`: bots and
+  HUD) and returns it as `face_mult` (additive field). Non-visible faces of `expected_per_face` have h = 90 deg: front multiplier.
+- **Steeper drop-off.** `r >= 1` pen (x1); `partial_r_min <= r < 1` partial with mult `partial_min_mult + (1 - partial_min_mult) *
+  x^partial_curve_exp`, `x = (r - partial_r_min) / (1 - partial_r_min)`; below `partial_r_min` chip = `chip_mult`. Values
+  `partial_r_min` 0.5 (was 0.6), `partial_min_mult` 0.1 (0.25), `partial_curve_exp` 2.0 (new; the old line is exponent 1),
+  `chip_mult` 0.03 (0.05). At r = 0.8 a partial now does 0.424 of the damage (the old line 0.625), at r = 0.75 0.325.
+- **Pen spread on.** `pen_spread_frac` 0.10 in the data (`damage_spread_frac` stays 0). The sim tests use the fixture rules (no
+  spread). `tools/batch.sh ... --pen-spread 0` turns it off for a batch (`duel_batch` overrides the rules value when the
+  option is given). The sandbox's own pen-spread switch (game/) still adds its value on top of the data value: it is now a
+  no-op switch, to be reworked in game/.
+- **HE** (`ammo.he` with `pen_mm_flat`; `m4_105`, `kwk_105_pz4`: `pen_mm_flat` 50, `damage_mult` 1.0, `default_ammo` "he", damage
+  200; the HEAT is gone from them, the real M67 figures stay under `historical`). `Armour.resolve(..., ammo_kind "he")`: **no
+  ricochet**; `r >= 1` pen (full damage, face mult); else `partial` (or `chip` when the HE mult is not above `chip_mult`) with
+  `damage = base * he_splash_damage_mult * clamp(1 - he_armour_factor * effective_mm / he_reference_mm, he_min_mult, 1)`, then the
+  face multiplier. Values: `he_splash_damage_mult` 0.5 (was 0.3), `he_armour_factor` 0.5 (now required), `he_reference_mm` 100,
+  `he_min_mult` 0.2: 50 mm effective -> 0.375 of the damage, 100 mm -> 0.25, 160 mm and up -> 0.1. No splash on other tanks.
+  The validator allows `he` as a gun's default and sole ammo kind when it has `pen_mm` or `pen_mm_flat`. The short 75 keeps HEAT.
+- **Pz IV long 75 = L/48 only.** `pz4g` configuration `long_75` ("Long 75 mm (L/48)"): its only gun is `kwk40_l48` (stock, price
+  0); the configuration keeps its price 400 (so the L/48 now costs 400 instead of 400 + 600; no balancing). `data/guns/kwk40_l43.json`
+  stays as an unused data file (the art spec `pz4g_variants.json` still names it).
+- **Sloped hull front.** The hull hit box was a full-height rectangle, so the top-front of the box was air in front of a glacis
+  and a shell lobbed there entered through the "roof" at a grazing angle and bounced. New optional keys in `shape.hull` (also
+  allowed in a kit / gun `shape_override` and a configuration's `shape.hull`): `front_inset_from_m` (height where the front starts
+  leaning back, default 0), `front_top_inset_m` (how far the front at the hull top sits behind the vertical front end, default 0 = vertical, the old
+  box), and the same pair `rear_inset_from_m` / `rear_top_inset_m`. The hull hit volume is the convex prism `|v| <= half width`,
+  `0 <= y <= hull height`, `u <= half_len - max(0, y - from) * top / (hull_h - from)`, mirrored for the rear.
+  `Armour.box_hit(obb, y_lo, y_hi, a, b, front_from, front_top, rear_from, rear_top)` adds the two half-spaces (all four at 0: bit-identical
+  to the old box; tested); an entry through a slanted plane is face `front` (rear: `rear`) with `h` against the face's horizontal
+  normal (the plate slope for effective armour still comes from the armour data; a descending shell flying toward the end onto the slant is a front hit, not a
+  roof hit). The slant counts as front / rear only when the shell's horizontal direction opposes that end's normal; a shell flying away from or across the end that comes down onto the slant enters it like a plain box top: `roof`, `h` from the vertical. Ties and inside-start rules as before. The 2D footprint paths (`Armour.face_hit`, `expected_vs_tank`, collision, the
+  "passed over a tank" bookkeeping) stay the full rectangle. Validator: the four keys >= 0, `from` below `height_m`, the two top
+  insets together below `length_m` (tank files; overrides per key only). `TankDef.hull_front_inset_from_m` / `_front_top_inset_m` /
+  `_rear_inset_from_m` / `_rear_top_inset_m` and `TankDef.hull_profile()` (the side-profile polygon for the F4 overlay).
+  **Measured per tank off the builder specs** (not from the plate slope, a game blend per ADR 0023; estimated, in each tank's note):
+  `m4_75` from 0.84 m, top inset 1.54 m (the 54 deg glacis line from the roof at y 1.38 m down to the fender tip, the nose casting and
+  all hull points of the spec inside it, max overshoot 1 cm); `pz4g` 0.88 / 1.26 (the line through the nose-plate and driver-plate top
+  corner; 3 mm overshoot); `pz4h` 0.95 / 0.56 (derived from the builder's `hull_profile` rules, which hold no point list). `tiger1` stays
+  a plain box (no builder spec yet). The rear stays vertical on all three: the engine deck only falls 0.1-0.26 m, a deck not a plate, and
+  a rear inset would count deck hits as rear.
+- **Batch metric.** `tools/duel_batch.gd`: per tank `damage_by_result` (damage dealt per result); the summary prints "mean damage per
+  hit by result" (`pen 112.3, partial 41.0, chip 3.1, ricochet -`).
 
 ### Reticle, aim line, spread circle and bot arc aiming (2.2, ballistics part 2)
 

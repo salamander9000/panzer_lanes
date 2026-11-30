@@ -238,11 +238,12 @@ static func entry_below(ha: float, hb: float, h_m: float, t_in: float, t_out: fl
 
 
 ## What the 3D segment `a -> b` hits of [param tank]: `{}` or `{t, part, face, h, point}` (see [method Armour.box_hit]).
-## The hull box spans 0 .. hull height, the turret box ring .. turret top (none for casemates); the first box entered
-## decides the part, a tie goes to the hull.
+## The hull volume spans 0 .. hull height (a box whose front / rear ends may lean back, `TankDef.hull_front_top_inset_m`),
+## the turret box ring .. turret top (none for casemates); the first box entered decides the part, a tie goes to the hull.
 static func tank_hit(tank: TankState, a: Vector3, b: Vector3) -> Dictionary:
 	var def := tank.def
-	var hit := Armour.box_hit(tank.hull_obb(), 0.0, def.hull_height_m, a, b)
+	var hit := Armour.box_hit(tank.hull_obb(), 0.0, def.hull_height_m, a, b, def.hull_front_inset_from_m,
+			def.hull_front_top_inset_m, def.hull_rear_inset_from_m, def.hull_rear_top_inset_m)
 	var part := "hull"
 	if def.has_turret:
 		var th := Armour.box_hit(tank.turret_obb(), def.turret_ring_height_m, def.turret_top_m(), a, b)

@@ -368,7 +368,7 @@ func _hit_tank1(m: Match, prep: String = "") -> Array[SimEvent]:
 
 func test_brace_scales_partial_hits_only() -> void:
 	var results: Dictionary = {}
-	for k: Array in [["pen", 1.0], ["partial", 0.6], ["chip", 0.4]]:
+	for k: Array in [["pen", 1.0], ["partial", 0.6], ["chip", 0.25]]:
 		for braced in [false, true]:
 			var m := _m()
 			m.state.tanks[0].def.gun.pen_mult = k[1]

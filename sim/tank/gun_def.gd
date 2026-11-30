@@ -1,14 +1,15 @@
 class_name GunDef
 extends RefCounted
-## Typed `data/guns/<id>.json` (degrees -> radians). A gun fires its `default_ammo` (`ap`, or `heat` for the arcing
-## guns, ADR 0020); `apcr` / `he` data is loaded but has no behaviour yet.
+## Typed `data/guns/<id>.json` (degrees -> radians). A gun fires its `default_ammo`: `ap`, `heat` (the short 75) or `he`
+## (the 105 mm howitzers, ADR 0020 amendment: flat penetration, splash damage on a non-pen, see [method Armour.resolve]);
+## `apcr` data is loaded but has no behaviour yet.
 
-## One ammo kind: penetration table (game distance in m -> mm, ascending) or a flat penetration (HEAT), and the
+## One ammo kind: penetration table (game distance in m -> mm, ascending) or a flat penetration (HEAT, HE), and the
 ## damage multiplier.
 class AmmoDef extends RefCounted:
 	var dist: PackedFloat64Array = PackedFloat64Array()
 	var pen: PackedFloat64Array = PackedFloat64Array()
-	## > 0: the penetration at every distance (`heat`, `pen_mm_flat`).
+	## > 0: the penetration at every distance (`heat`, `he`: `pen_mm_flat`).
 	var flat_pen: float = 0.0
 	var damage_mult: float = 1.0
 

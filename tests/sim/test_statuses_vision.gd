@@ -111,7 +111,7 @@ func test_no_blind_on_side_rear_chip_unprepared_or_ricochet() -> void:
 	assert_eq(SimTestUtil.of_type(ev, &"shell_hit")[0].data["face"], "rear")
 	assert_eq(_blinded_applied(ev).size(), 0, "rear")
 	var chip := _m()
-	chip.state.tanks[2].def.gun.pen_mult = 0.4
+	chip.state.tanks[2].def.gun.pen_mult = 0.25   # r below partial_r_min (0.5)
 	ev = _hit(chip, 2, 0)
 	assert_eq(SimTestUtil.of_type(ev, &"shell_hit")[0].data["result"], "chip")
 	assert_eq(_blinded_applied(ev).size(), 0, "chip")

@@ -99,7 +99,7 @@ func test_drawn_muzzle_is_the_sim_muzzle_for_every_loadout() -> void:
 						fallbacks.append(label)
 	gut.p("muzzle: %d loadouts, largest error beyond the ring offset %.1f mm; parts missing (fallback, muzzle on the sim point): %s" % [
 		_combos, _max_err * 1000.0, str(fallbacks)])
-	assert_eq(_combos, 21, "pz4g 4 guns + m4_75 3 guns, each with no kit and 2 kits")
+	assert_eq(_combos, 18, "pz4g 3 guns + m4_75 3 guns, each with no kit and 2 kits")
 	assert_eq(fallbacks.size(), 3, "only the pz4g howitzer has no gun / turret model (x3 kits)")
 
 

@@ -11,7 +11,7 @@
   "max_elevation_deg": 35,
   "min_elevation_deg": -10,
   "barrel_length_m": 2.85,
-  "default_ammo": "heat",
+  "default_ammo": "he",
   "dispersion": {
     "base_deg": 0.7,
     "moving_add_deg": 3.0,
@@ -19,8 +19,8 @@
     "recovery_s": 2.0
   },
   "ammo": {
-    "heat": {
-      "pen_mm_flat": 110,
+    "he": {
+      "pen_mm_flat": 50,
       "damage_mult": 1.0
     }
   },
@@ -29,7 +29,8 @@
   },
   "source": "game",
   "estimated": [
-    "barrel_length_m"
+    "barrel_length_m",
+    "ammo.he.pen_mm_flat"
   ],
-  "note": "Game fit for the Pz IV 10.5 cm howitzer configuration (ADR 0026, design/ROSTER_PROPOSAL.md): no production Pz IV carried a 10.5 cm gun. All values mirror m4_105 for now (no balancing: reload, speed, range, damage, arcing, gravity_mult, elevation, dispersion, HEAT flat 110, default_ammo heat). barrel_length_m 2.85 is estimated for the art (a short howitzer tube, same as m4_105)."
+  "note": "Game fit for the Pz IV 10.5 cm howitzer configuration (ADR 0026, design/ROSTER_PROPOSAL.md): no production Pz IV carried a 10.5 cm gun. All values mirror m4_105 for now (no balancing: reload, speed, range, damage, arcing, gravity_mult, elevation, dispersion, HE flat 50, default_ammo he: the howitzers fire HE, ADR 0020 amendment). barrel_length_m 2.85 is estimated for the art (a short howitzer tube, same as m4_105)."
 }

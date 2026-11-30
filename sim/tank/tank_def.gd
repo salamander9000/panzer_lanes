@@ -20,6 +20,19 @@ var hull_width_m: float = 1.0
 ## Height of the hull box (m): the box spans 0 .. this; a casemate's superstructure is part of the hull box, so its
 ## height is this one.
 var hull_height_m: float = 1.0
+## Sloped hull ends of the hit volume (`shape.hull.front_inset_from_m` / `front_top_inset_m` / `rear_inset_from_m` /
+## `rear_top_inset_m`; all default 0 = the plain full-height box). In the side profile (u forward from the hull centre, y
+## up) the **front** end is vertical at `u = hull_length_m / 2` from the ground up to the height
+## [member hull_front_inset_from_m], then leans back in a straight line so that at the hull top (`hull_height_m`) it sits
+## [member hull_front_top_inset_m] metres behind the vertical front end (a glacis / nose plate). The **rear** end the
+## same with the `rear` pair. The hit volume is the convex prism `|v| <= half width`, `0 <= y <= hull_height_m`, `u` between
+## the two ends; the 2D footprint (collision, `face_hit`, `expected_vs_tank`) stays the full rectangle. A top inset of 0
+## means a vertical end (the `from` height is then ignored). Measured per tank off the model, not derived from the plate
+## slope in `armour` (that one is a game blend, ADR 0023). [method hull_profile] gives the polygon.
+var hull_front_inset_from_m: float = 0.0
+var hull_front_top_inset_m: float = 0.0
+var hull_rear_inset_from_m: float = 0.0
+var hull_rear_top_inset_m: float = 0.0
 ## False for casemate tanks: no turret box, hits are hull hits.
 var has_turret: bool = true
 var turret_length_m: float = 0.0
@@ -96,6 +109,10 @@ static func from_dicts(tank_id: String, t: Dictionary, g: GunDef, rules: SimRule
 	d.hull_length_m = float(hull["length_m"])
 	d.hull_width_m = float(hull["width_m"])
 	d.hull_height_m = float(hull["height_m"])
+	d.hull_front_inset_from_m = float(hull.get("front_inset_from_m", 0.0))
+	d.hull_front_top_inset_m = float(hull.get("front_top_inset_m", 0.0))
+	d.hull_rear_inset_from_m = float(hull.get("rear_inset_from_m", 0.0))
+	d.hull_rear_top_inset_m = float(hull.get("rear_top_inset_m", 0.0))
 	var tur: Dictionary = t["turret"]
 	d.casemate = bool(tur.get("casemate", false))
 	d.traverse_rad_s = deg_to_rad(float(tur["traverse_dps"]))
@@ -157,7 +174,8 @@ static func check_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> P
 ## - kit: `armour_add` (`front` / `side` mm; the validator refuses other faces, ADR 0023) is added to the tank's plates, `speed_mult` scales the top
 ##   speeds (forward and reverse), `accel_mult` the acceleration;
 ## - engine: `speed_mult` (top speeds), `accel_mult`, `turn_mult` (both turn rates);
-## - `shape_override` (ADR 0024, optional on the gun and the kit data): `{hull?: {...}, turret?: {...}}` keys replace the
+## - `shape_override` (ADR 0024, optional on the gun and the kit data): `{hull?: {...}, turret?: {...}}` keys (the hull's
+##   sloped-end keys included, [member hull_front_top_inset_m]) replace the
 ##   same keys of `shape.hull` / `shape.turret` (the gun's first, then the kit's, so the kit wins); a turret override on
 ##   a casemate is ignored. [param pen_mult] scales the gun's penetration (a balance-batch knob, [member GunDef.pen_mult]).
 ## - crew: [param crew_ranks] (skill id -> rank) are applied last, see [method apply_crew].
@@ -309,6 +327,31 @@ static func apply_crew(d: TankDef, db: DataDB, ranks: Dictionary) -> void:
 ## Height of the top of the turret box (m); the hull height for casemates.
 func turret_top_m() -> float:
 	return turret_ring_height_m + turret_height_m if has_turret else hull_height_m
+
+
+## The side profile of the hull hit volume ([member hull_front_inset_from_m] & co.) as a closed polygon, for the F4 hit-box
+## overlay: points `Vector2(u, y)` with `u` metres **forward** of the hull centre (along the hull axis, negative =
+## behind) and `y` the height above the ground, counter-clockwise (u right, y up), the first point not repeated: rear
+## bottom `(-L/2, 0)`, front bottom `(L/2, 0)`, then the front end (the break `(L/2, front_from)` when the front leans from above the ground, then
+## the top corner `(L/2 - front_top, H)`), the rear top corner `(-L/2 + rear_top, H)` and the rear break
+## `(-L/2, rear_from)` when the rear leans from above the ground. Without insets that is the 4-corner rectangle (rear bottom, front bottom,
+## front top, rear top). The hull's width is the box width (`hull_width_m`) at every point of the profile.
+func hull_profile() -> PackedVector2Array:
+	var hl := 0.5 * hull_length_m
+	var out := PackedVector2Array([Vector2(-hl, 0.0), Vector2(hl, 0.0)])
+	if Armour.end_leans(hull_front_inset_from_m, hull_front_top_inset_m, hull_height_m):
+		if hull_front_inset_from_m > 0.0:
+			out.append(Vector2(hl, hull_front_inset_from_m))
+		out.append(Vector2(hl - hull_front_top_inset_m, hull_height_m))
+	else:
+		out.append(Vector2(hl, hull_height_m))
+	if Armour.end_leans(hull_rear_inset_from_m, hull_rear_top_inset_m, hull_height_m):
+		out.append(Vector2(-hl + hull_rear_top_inset_m, hull_height_m))
+		if hull_rear_inset_from_m > 0.0:
+			out.append(Vector2(-hl, hull_rear_inset_from_m))
+	else:
+		out.append(Vector2(-hl, hull_height_m))
+	return out
 
 
 ## Height of the turret's centre (m); the hull's top for casemates.
