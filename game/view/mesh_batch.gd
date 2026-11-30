@@ -59,6 +59,21 @@ func add_flat_ring(centre: Vector2, r_in: float, r_out: float, y: float, color: 
 			add_flat_triangle(centre + d0 * r_in, centre + d1 * r_out, centre + d1 * r_in, y, color)
 
 
+## A part of a flat ring from angle [param a0] to [param a1] (radians, 0 = +x towards +z, any order, at most a full turn), r_in..r_out.
+func add_flat_arc(centre: Vector2, r_in: float, r_out: float, y: float, a0: float, a1: float, color: Color, segments: int = 48) -> void:
+	var span := clampf(a1 - a0, 0.0, TAU)
+	if span <= 0.0:
+		return
+	var n := maxi(int(ceil(float(segments) * span / TAU)), 1)
+	for i in n:
+		var b0 := a0 + span * float(i) / float(n)
+		var b1 := a0 + span * float(i + 1) / float(n)
+		var d0 := Vector2(cos(b0), sin(b0))
+		var d1 := Vector2(cos(b1), sin(b1))
+		add_flat_triangle(centre + d0 * r_in, centre + d0 * r_out, centre + d1 * r_out, y, color)
+		add_flat_triangle(centre + d0 * r_in, centre + d1 * r_out, centre + d1 * r_in, y, color)
+
+
 ## Prism over the convex [param poly] from [param y0] up to [param y1]: walls in [param wall_color], flat top in [param roof_color].
 ## No bottom face (nobody looks from below).
 func add_prism(poly: ConvexPoly, y0: float, y1: float, wall_color: Color, roof_color: Color) -> void:

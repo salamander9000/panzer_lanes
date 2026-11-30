@@ -13,7 +13,7 @@ extends Node3D
 ##
 ## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
 ## [--map=duel_arena|front_01|lanes_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
-## [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
+## [--mode=duel|match] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
 ## [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
 ## **The sandbox (roadmap 2.5):** one [SandboxSettings] ([member settings]) per session holds both seats' tank, loadout and crew and the
 ## switches (abilities, bot abilities, XP, pen spread). It starts from `duel.json` / `sandbox.json` ([method SandboxSettings.defaults]), the
@@ -31,6 +31,12 @@ extends Node3D
 ## e.g. a target behind a low wall; the turret follows the heading; not a rule, a placement like `--ff`). `--demo` drives toward the target (until `demo_gap_m`),
 ## aims at it and fires continuously; `--fog=on|off` forces the fog of war ([FogView], `data/view/fog.json`); `--fps-log` prints the frame rate
 ## and the fog's update cost once a second; `--ff=N` steps N ticks before the first frame (screenshots, playtests); `--pause` opens the pause menu at once.
+## **Match mode (Phase 3 match core):** the start panel's Mode option (`Match`, offered for maps with lanes, HQs and depots: `lanes_01`,
+## `front_01`) or `--mode=match` sets `MatchSetup.match_rules`: waves, structures, depots, the HQ gate, respawn and the match end run in the
+## sim; the scene adds the [UnitViews] (wave vehicles), the [MatchHud] (clock, wave countdown, depots, HQ bars, respawn), the destroyed look of
+## structures and depot colours ([MapView], [ObjectiveView]). A match starts at the HQs (`duel.json` `match_start`; `--start=` wins) with the
+## chosen opponent on team 1 (its tank respawns too). The duel rules are off: a death is no LOSS, the banner comes with `match_ended`.
+## `tools/shot.sh` / `godot --path . -- --autostart --mode=match --map=lanes_01 --ff=900 --opponent=none` shows a match after 30 s.
 ## **Maps:** the start panel's Map option (`duel.json` `maps`) picks the map, `--map=<id>` does the same from the command line (the
 ## `--start=` default is then that map's `default_start`). Opponent `none` builds a one-seat match (nobody to shoot at). The minimap
 ## ([Minimap], key `controls.json` `minimap_key`) and the follow camera's map bounds belong to the map.
@@ -53,6 +59,7 @@ var _start_arg: bool = false      # --start= given: it wins over the map's defau
 var _map_id: String = ""
 var _maps: Array[Dictionary] = []   # MapMath.map_choices of duel.json
 var _opponent: String = "normal"
+var _match_mode: bool = false     # Mode: Match (start panel / --mode=match); the next match gets MatchSetup.match_rules
 var _place_arg: Dictionary = {}   # tank id -> Vector3(x, z, heading_deg) from --player-at / --target-at
 var _seed_arg: int = -1
 var _reverse_override: int = -1
@@ -81,6 +88,11 @@ var _fog: FogView = null   # the fog of war (fog.json): darkens what the team do
 var _fog_arg: int = -1     # --fog=on|off: 1 / 0, -1 = the data's `enabled`
 var _fps_log: bool = "--fps-log" in OS.get_cmdline_user_args()   # prints fps and the fog update cost once a second
 var _fps_acc: float = 0.0
+var _units: UnitViews = null          # match mode: the wave vehicles
+var _map_view: MapView = null         # match mode: structures (destroyed look, team colour) and depot rings
+var _wrecks_root: Node3D = null       # match mode: the wrecks of tanks that stood up again (their old hull frames)
+var _parked: Dictionary = {}          # tank id -> Array[Node3D]: those wrecks, oldest first (each expires on its own)
+var _depot_seen: Dictionary = {}      # depot id -> [owner, progress] last given to the ObjectiveView
 var _forward: ForwardMarker = null   # the chevron ahead of the own tank's nose, a child of its hull_root
 var _hitboxes: HitboxOverlay = null   # F4: the sim's hit boxes over the drawn tanks (B067)
 var _hitboxes_on: bool = false        # kept across matches
@@ -90,6 +102,7 @@ var _outline_on: bool = false
 
 var _cam: CameraRig = CameraRig.new()
 var _hud: Hud = Hud.new()
+var _match_hud: MatchHud = MatchHud.new()
 var _minimap: Minimap = Minimap.new()
 var _start_panel: StartPanel = StartPanel.new()
 var _pause_menu: PauseMenu = PauseMenu.new()
@@ -128,6 +141,9 @@ func _ready() -> void:
 	_hud.setup(_db, _cfg["hud"], _cfg["world"]["tank"], _cfg["controls"]["abilities"]["keys"])
 	_hud.crew_card_clicked.connect(func(i: int) -> void: _player.queue_pick(i))
 	_ui.add_child(_hud)
+	_match_hud.setup(_cfg["hud"], _cfg["world"]["map"]["objective"]["team_colors"])
+	_match_hud.toast_requested.connect(_hud.show_toast)
+	_ui.add_child(_match_hud)   # over the HUD: its respawn line and HQ bars; the end banner is the HUD's
 	_minimap.visible = false
 	_ui.add_child(_minimap)   # before the start panel and the pause menu: they draw over it
 	settings = SandboxSettings.defaults(_db)   # duel.json tanks and loadouts, sandbox.json switches and crew level
@@ -137,6 +153,7 @@ func _ready() -> void:
 	_map_id = String(duel_cfg["default_map"])
 	_maps = MapMath.map_choices(duel_cfg, _map_id, _start_name)
 	_opponent = String(duel_cfg["default_opponent"])
+	_match_mode = String(duel_cfg["default_mode"]) == "match"
 	var autostart := _parse_args()
 	if not _db.has_map(_map_id):
 		_cli_problems.append("unknown map '%s'" % _map_id)
@@ -148,7 +165,8 @@ func _ready() -> void:
 	_sim_rules = SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"))   # once: the start panel's map and every later use
 	var map_def := MapDef.from_dict(_map_id, _db.map(_map_id), _sim_rules)
 	_start_panel.setup(_db, map_def.start_names(), settings.player.tank_id, settings.bot.tank_id, _start_name, _opponent,
-		_cfg["hud"]["menu"], settings, _cfg["controls"]["abilities"], _maps, _map_id)
+		_cfg["hud"]["menu"], settings, _cfg["controls"]["abilities"], _maps, _map_id,
+		"match" if _match_mode else "duel")
 	_start_panel.start_requested.connect(_on_start_requested)
 	_ui.add_child(_start_panel)
 	_pause_menu.setup(_cfg["hud"]["menu"], _db, settings)
@@ -202,6 +220,11 @@ func _parse_args() -> bool:
 			_hud.stats_forced = true   # the ALT stats cards stay on (screenshots)
 		elif arg.begins_with("--opponent="):
 			_opponent = arg.substr(11)
+		elif arg.begins_with("--mode="):
+			if arg.substr(7) in ["duel", "match"]:
+				_match_mode = arg.substr(7) == "match"
+			else:
+				_cli_problems.append("unknown mode '%s' (duel or match)" % arg.substr(7))
 		elif arg.begins_with("--loadout-player="):
 			loadout_player_arg = _parse_loadout(arg.substr(17))
 		elif arg.begins_with("--loadout-target="):
@@ -324,6 +347,7 @@ func _on_start_requested(player_tank: String, target_tank: String, start: String
 	_opponent = opponent
 	if _start_panel.selected_map() != "":
 		_map_id = _start_panel.selected_map()
+	_match_mode = _start_panel.selected_mode() == "match"
 	_start_match()
 
 
@@ -334,6 +358,10 @@ func _make_setup() -> MatchSetup:
 	var setup := MatchSetup.new()
 	setup.map_id = _map_id
 	setup.start = _start_name
+	if _match_mode:
+		setup.match_rules = true
+		if not _start_arg:
+			setup.start = String(duel_cfg["match_start"])   # a match starts at the HQs
 	setup.reverse_steer_inverted_override = _reverse_override
 	settings.apply_to_setup(setup, int(duel_cfg["player_team"]), int(duel_cfg["target_team"]))
 	if Opponent.is_none(_opponent):
@@ -352,7 +380,7 @@ func _start_match() -> void:
 		return
 	settings.apply_to_match(_match)   # the pen spread switch
 	_apply_placement()
-	print("duel: match seed %d (%s vs %s, start %s)" % [seed_value, settings.player.tank_id,
+	print("duel: %s seed %d (%s vs %s, start %s)" % ["match mode" if _match_mode else "match", seed_value, settings.player.tank_id,
 		"none" if _match.state.tanks.size() < 2 else settings.bot.tank_id, _match.state.start_name])
 	_player_id = 0
 	_start_panel.visible = false
@@ -362,6 +390,7 @@ func _start_match() -> void:
 	_build_world()
 	_make_controllers()
 	_hud.bind(_match, _player_id, _cam, _player, _views, _sight)
+	_match_hud.bind(_match, _player_id, _cam, _sight, _units)
 	var choice := MapMath.choice_of(_maps, _match.state.map.id)
 	_cam.set_bounds(_match.state.map.bounds_min, _match.state.map.bounds_max, float(choice.get("camera_margin_m", -1.0)))
 	_minimap.setup(_cfg["minimap"], _match.state.map)
@@ -425,6 +454,7 @@ func _build_world() -> void:
 	var wv := WorldView.new()
 	_world_root.add_child(wv)
 	wv.build(_match.state.map, _cfg["world"])
+	_map_view = wv.map_view
 	_views.clear()
 	for t in _match.state.tanks:
 		var tv := TankView.new()
@@ -433,12 +463,29 @@ func _build_world() -> void:
 			float(_db.gun(t.def.gun.id)["caliber_mm"]), _cfg["models"],
 			TankConfigs.get_config(_db.tank(t.tank_id), str(t.def.loadout["configuration"])))
 		_views.append(tv)
+	_parked.clear()
+	_depot_seen.clear()
+	_units = null
+	_wrecks_root = null
+	if _match.state.match_mode:
+		_wrecks_root = Node3D.new()
+		_wrecks_root.name = "Wrecks"
+		_world_root.add_child(_wrecks_root)
+		_units = UnitViews.new()
+		_units.name = "Units"
+		_world_root.add_child(_units)
+		_units.setup(_match, _cfg["models"], _cfg["world"]["tank"], _match.state.tanks[_player_id].team, _sight)
+		_units.update(0.0, 0.0)
+		_init_structure_colours()
 	var view_seed := _match.seed_value ^ 0x5bd1e995
 	_fx = FxView.new()
 	_world_root.add_child(_fx)
 	_fx.setup(_match, _db, _cfg["effects"], _cfg["world"]["tank"], _player_id, view_seed, _sight)
 	_fx.shake_requested.connect(_cam.add_trauma)
 	_fx.muzzle_provider = func(id: int) -> Vector3: return _views[id].muzzle_world()
+	_fx.unit_muzzle_provider = func(id: int) -> Vector3:
+		var uv := _units.view_of(id) if _units != null else null
+		return uv.muzzle_world() if uv != null else Vector3.INF
 	_outline_mat = null
 	_outline_on = false
 	_smoke = SmokeView.new()
@@ -486,6 +533,11 @@ func _teardown_match() -> void:
 	_forward = null
 	_hitboxes = null
 	_sight = null
+	_units = null
+	_map_view = null
+	_wrecks_root = null
+	_parked.clear()
+	_depot_seen.clear()
 	_views.clear()
 	_match = null
 
@@ -498,6 +550,7 @@ func _restart() -> void:
 func _back_to_start() -> void:
 	_teardown_match()
 	_hud.unbind()
+	_match_hud.unbind()
 	_hud.bot = null
 	_minimap.unbind()
 	_minimap.visible = false
@@ -715,13 +768,94 @@ func _step_once() -> void:
 		if e.type == &"shot_fired":
 			_views[int(e.data["tank"])].fire()   # gun recoil
 		elif e.type == &"wreck_expired":
-			_views[int(e.data["tank"])].expired = true   # the wreck obstacle is gone, so is its model
-			_views[int(e.data["tank"])].visible = false
+			_on_wreck_expired(int(e.data["tank"]))
+		elif _match.state.match_mode:
+			_on_match_event(e)
 	_sight.refresh(_match.state)   # once per tick: the views read it until the next one
 	_smoke.on_step(events)
 	_fx.on_step(events)
 	_audio.on_step(events)
 	_hud.on_step(events)
+	if _units != null:
+		_units.on_step(events)
+		_match_hud.on_step(events)
+
+
+## The wreck of tank [param id] is gone: the oldest wreck left standing (a tank that stood up again leaves its old wrecks parked, oldest
+## first) or the dead tank's own.
+func _on_wreck_expired(id: int) -> void:
+	var parked: Array = _parked.get(id, [])
+	if not parked.is_empty():
+		(parked.pop_front() as Node3D).queue_free()
+		return
+	_views[id].expired = true   # the wreck obstacle is gone, so is its model
+	_views[id].visible = false
+
+
+## Match mode events that change what is drawn: a tank died (pose it as a wreck now, a respawn can come before the next frame), stood up
+## again, a structure fell, a depot's bunker changed hands.
+func _on_match_event(e: SimEvent) -> void:
+	match e.type:
+		&"tank_destroyed":
+			var t := _match.state.tanks[int(e.data["tank"])]
+			_views[t.id].update(t, 1.0, 0.0)
+		&"respawn":
+			_on_tank_respawn(int(e.data["tank"]))
+		&"unit_destroyed":
+			if bool(e.data["structure"]):
+				var u := _match.state.unit(int(e.data["unit"]))
+				if u != null and _map_view != null:
+					_map_view.mark_destroyed(u.objective_id)
+		&"captured":
+			var b := _match.state.unit(int(e.data.get("bunker", -1)))
+			if b != null and _map_view != null:
+				_map_view.set_structure_team(b.objective_id, _team_colour(b.team))
+
+
+## The colour of [param team] on the map (`world.json` `map.objective.team_colors`).
+func _team_colour(team: int) -> Color:
+	return ViewUtil.color(_cfg["world"]["map"]["objective"]["team_colors"][str(team) if team >= 0 else "neutral"])
+
+
+## Match start: every structure's team marker in its team colour (the glb's own marker colour is a placeholder).
+func _init_structure_colours() -> void:
+	for u in _match.state.units:
+		if u.is_structure() and _map_view != null:
+			_map_view.set_structure_team(u.objective_id, _team_colour(u.team))
+
+
+## The tank [param id] stands again at its spawn: its old wreck stays where it was (a separate frame in the world, expiring on its own) and
+## the view is built new for the revived tank, with everything that hung on the old hull frame (the own tank's armour outline, the forward
+## marker).
+func _on_tank_respawn(id: int) -> void:
+	var t := _match.state.tanks[id]
+	var view := _views[id]
+	if id == _player_id:
+		if _outline != null:
+			_outline.hide_all()   # its strips hang on the old hull frame: they stay with the wreck, hidden
+			_outline.queue_free()
+		if _forward != null:
+			_forward.queue_free()
+	var wreck := view.detach_wreck()
+	if wreck != null:
+		_wrecks_root.add_child(wreck)
+		if not _parked.has(id):
+			_parked[id] = []
+		(_parked[id] as Array).append(wreck)
+	view.setup(t.def, _cfg["world"]["tank"], t.def.side, id == _player_id, float(_db.gun(t.def.gun.id)["caliber_mm"]), _cfg["models"])
+	if _outline_on:
+		view.set_outline(_outline_mat)
+	if id != _player_id:
+		return
+	_shimmer_on = false
+	_outline = ArmourOutline.new()
+	_world_root.add_child(_outline)
+	_outline.setup(t.def, _cfg["hud"]["outline"], view)
+	_forward = ForwardMarker.new()
+	view.hull_root.add_child(_forward)
+	_forward.setup(_cfg["hud"]["forward_marker"], t.def.hull_length_m)
+	_cam.reset()   # the camera snaps to the spawn
+	_tp_yaw = t.turret_yaw
 
 
 ## `--use-ability`: adds the scripted ability of this tick to the seat's command (a seat without a command, the still target, gets a
@@ -749,6 +883,9 @@ func _render(alpha: float, delta: float) -> void:
 		_shimmer_on = shimmer
 		_views[_player_id].set_shimmer(shimmer)
 	_smoke.update(alpha)
+	if _units != null:
+		_units.update(alpha, delta)
+		_update_depot_view()
 	var own_pos := _views[_player_id].render_pos(own, alpha)
 	var vp_size := get_viewport().get_visible_rect().size
 	var mouse := cursor_override if cursor_override != Vector2.INF else get_viewport().get_mouse_position()
@@ -789,6 +926,19 @@ func _render(alpha: float, delta: float) -> void:
 	if _outline_acc >= 1.0 / float(_cfg["hud"]["outline"]["update_hz"]):
 		_outline_acc = 0.0
 		_outline.refresh(_match, own, _sight.seen)
+
+
+## Match mode: each depot ring in the colour of its owner, with the capture progress arc of the capturing team (only redrawn when the owner
+## or the progress moved by 2 % or more).
+func _update_depot_view() -> void:
+	if _map_view == null or _map_view.objectives == null:
+		return
+	for d in _match.state.depots:
+		var seen: Array = _depot_seen.get(d.id, [-2, -1.0])
+		if int(seen[0]) == d.owner and absf(float(seen[1]) - d.progress) < 0.02 and not (d.progress == 0.0 and float(seen[1]) != 0.0):
+			continue
+		_depot_seen[d.id] = [d.owner, d.progress]
+		_map_view.objectives.set_depot(d.id, _team_colour(d.owner), _team_colour(1 - d.owner), d.progress)
 
 
 ## The optional model outline (`models.json` `outline`, off by default): an inverted-hull overlay on every model mesh while the

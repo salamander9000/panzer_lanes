@@ -164,7 +164,7 @@ func _poly(i: int) -> Polygon2D:
 	return _pool[i]
 
 
-## What the picture depends on: where the viewer's team's living tanks stand and where their turret pivot is (to 5 cm), who is alive, the wrecks and
+## What the picture depends on: where the viewer's team's living tanks stand and where their turret pivot is (to 5 cm), who is alive, the team's wave units (match mode), the wrecks and
 ## formed smokes, the viewer's blind state and the sight range (Observe).
 func _signature_of(state: MatchState) -> Array:
 	var sig: Array = [state.wrecks.size(), state.smokes.size(), VisionShape.personal_mask(state, _viewer_id)]
@@ -176,6 +176,10 @@ func _signature_of(state: MatchState) -> Array:
 				sig.append(t.pos.snapped(Vector2(0.05, 0.05)))
 				sig.append(t.pivot().snapped(Vector2(0.05, 0.05)))
 				sig.append(Vision.own_range(state, t))
+	for u in state.units:   # match mode: the team's wave vehicles and structures are viewers too (VisionShape.team_shapes)
+		if u.team == team and u.is_active():
+			sig.append(u.id)
+			sig.append(u.pos.snapped(Vector2(0.05, 0.05)))
 	for sm in state.smokes:
 		sig.append(sm.blocks_at(state.tick))
 		sig.append(sm.radius_m)

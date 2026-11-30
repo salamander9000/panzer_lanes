@@ -287,6 +287,8 @@ const _VIEW_DUEL_SCHEMA: Dictionary = {
 	"sandbox_pen_spread_frac?": "frac",   # the sandbox pen spread switch's value (SandboxSettings)
 	"sandbox_readout_range_m?": "nonneg",   # the loadout panel reads the penetration numbers at this distance
 	"maps?": "arr",   # start panel map choices {id, label, default_start, camera_margin_m?}: _check_view_references
+	"default_mode": "enum:duel|match",   # start panel Mode / --mode= default
+	"match_start": "str",                # the start scenario of a match (checked against the map in the duel scene)
 }
 
 const _VIEW_MINIMAP_SCHEMA: Dictionary = {
@@ -318,6 +320,9 @@ const _VIEW_MINIMAP_SCHEMA: Dictionary = {
 	"ring_px": "pos",
 	"ring_segments": "int+",
 	"spawn_segments": "int+",
+	"unit_px": "pos",   # match mode view keys (progression.md "Match core view")
+	"depot_arc_px": "pos",
+	"destroyed_color": "color",
 }
 
 const _VIEW_FOG_SCHEMA: Dictionary = {
@@ -404,6 +409,7 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 		},
 		"structure_height_slack": "pos",
 		"structure_aspect_slack": "nonneg",
+		"structure_destroyed": {"prism_height_frac": "frac", "prism_tint": "color"},
 		"tree": {
 			"trunk_color": "color",
 			"canopy_colors": "arr",
@@ -731,6 +737,19 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"outline_color": "color",
 		"outline_extra_m": "nonneg",
 	},
+	"match": {
+		"top_px": "nonneg", "clock_size": "pos", "clock_color": "color", "wave_size": "pos", "wave_color": "color",
+		"wave_text": "str", "wave_over_text": "str", "hq_immune_text": "str", "win_text": "str", "lose_text": "str", "draw_text": "str",
+		"hq_bar": {"width_px": "pos", "height_px": "pos", "gap_px": "nonneg", "bg": "color", "own_color": "color", "enemy_color": "color",
+			"dead_color": "color", "text_size": "pos", "own_label": "str", "enemy_label": "str"},
+		"depot": {"top_px": "nonneg", "radius_px": "pos", "spacing_px": "pos", "arc_px": "pos", "label_size": "pos", "outline_color": "color",
+			"outline_px": "nonneg"},
+		"respawn": {"y_frac": "frac", "font_size": "pos", "color": "color", "text": "str"},
+		"unit_bar": {"width_px": "pos", "height_px": "pos", "structure_width_px": "pos", "structure_height_px": "pos", "above_m": "nonneg",
+			"bg": "color", "fill_friendly": "color", "fill_enemy": "color"},
+		"unit_marker": {"min_px": "pos", "size_px": "pos", "outline_px": "nonneg", "outline_color": "color", "friendly_color": "color",
+			"enemy_color": "color"},
+	},
 	"indicator": {
 		"font_size": "pos",
 		"left_px": "nonneg",
@@ -1017,6 +1036,11 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 
 const _VIEW_MODELS_SCHEMA: Dictionary = {
 	"models": "obj",   # tank id -> {scene, offset_m, team_plate_position_m?}: _check_models
+	"units": "obj",    # wave vehicle id -> {scene, offset_m}: _check_models
+	"unit_view": {
+		"recoil_m": "nonneg", "recoil_back_s": "pos", "recoil_return_s": "pos", "track_scroll": "bool", "link_pitch_m": "pos",
+		"wreck_greybox_color": "color",
+	},
 	"shimmer": {
 		"color": "color",
 		"rim_power": "nonneg",
@@ -1339,12 +1363,12 @@ func crew() -> Dictionary:
 	return _crew
 
 
-## True when the data dir has an `abilities.json`.
 ## Unit definition `units/<id>.json` (read-only), or an empty dictionary (match core).
 func unit(id: String) -> Dictionary:
 	return _units.get(id, {})
 
 
+## True when `units/<id>.json` exists.
 func has_unit(id: String) -> bool:
 	return _units.has(id)
 
@@ -1354,6 +1378,7 @@ func unit_ids() -> PackedStringArray:
 	return _sorted_keys(_units)
 
 
+## True when the data dir has an `abilities.json`.
 func has_abilities() -> bool:
 	return not _abilities.is_empty()
 
@@ -1714,12 +1739,17 @@ func _check_ability_ui(d: Dictionary, rel: String) -> void:
 ## Extra models check: every `models.<tank id>` entry has a `res://` scene path and a three-number `offset_m`.
 ## (That the tank id exists is checked in [method _check_view_references].)
 func _check_models(d: Dictionary, rel: String) -> void:
-	var models: Variant = d.get("models")
+	_check_model_table(d, "models", rel)
+	_check_model_table(d, "units", rel)   # wave vehicles (match mode): the same {scene, offset_m} entries
+
+
+func _check_model_table(d: Dictionary, key: String, rel: String) -> void:
+	var models: Variant = d.get(key)
 	if not (models is Dictionary):
 		return
 	for id: String in models:
 		var entry: Variant = models[id]
-		var path := "models." + id
+		var path := key + "." + id
 		if not (entry is Dictionary):
 			_err(rel, path, "expected an object, got %s" % _describe(entry))
 			continue
@@ -1921,6 +1951,10 @@ func _check_view_references() -> void:
 		for id: String in models["models"]:
 			if not _tanks.has(id):
 				_err("view/models.json", "models." + id, "unknown tank id '%s'" % id)
+	if models is Dictionary and (models.get("units") is Dictionary):
+		for id: String in models["units"]:
+			if not has_unit(id):
+				_err("view/models.json", "units." + id, "unknown unit id '%s'" % id)
 	var audio: Variant = _view.get("audio")
 	if audio is Dictionary:
 		var cues: Variant = audio.get("cues")
@@ -3274,6 +3308,7 @@ const _MATCH_RULES_SCHEMA: Dictionary = {
 	"bunker_max_m": "pos",
 	"hq_needs_depot": "bool",
 	"respawn_s": "arr",
+	"respawn_ring_m": "nonneg",
 	"wave_wreck_s": "nonneg",
 	"brain": {"think_s": "pos", "follow_gap_m": "nonneg", "aim_tolerance_deg": "nonneg"},
 }
@@ -3305,6 +3340,8 @@ func _check_unit(d: Dictionary, rel: String) -> void:
 			_err(rel, key, "a structure (%s) has no %s" % [kind, key])
 		elif not structure and not d.has(key):
 			_err(rel, key, "missing required key (a wave vehicle needs it)")
+	if structure and d.get("weapon") is Dictionary and float((d["weapon"] as Dictionary).get("arc_deg", 360.0)) != 360.0:
+		_err(rel, "weapon.arc_deg", "a structure fires all round (arc_deg 360): its heading is not used")
 	if kind == "truck" and d.has("weapon"):
 		_err(rel, "weapon", "a truck is unarmed")
 	if kind == "at_halftrack" and not (d.get("weapon") is Dictionary and float((d["weapon"] as Dictionary).get("deploy_s", 0.0)) > 0.0):

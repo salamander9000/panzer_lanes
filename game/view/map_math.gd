@@ -169,3 +169,21 @@ static func choice_of(choices: Array[Dictionary], id: String) -> Dictionary:
 		if c["id"] == id:
 			return c
 	return {}
+
+
+## True when the raw map data [param map_dict] (`data/maps/<id>.json`) can run in match mode: it has lanes, an HQ for each team and a depot
+## (`Match.check_setup` is the real check; this only decides what the start panel offers).
+static func supports_match(map_dict: Dictionary) -> bool:
+	if (map_dict.get("lanes", []) as Array).is_empty():
+		return false
+	var hq_teams: Dictionary = {}
+	var depots := 0
+	for o: Variant in map_dict.get("objectives", []):
+		if not (o is Dictionary):
+			continue
+		match str((o as Dictionary).get("kind", "")):
+			"hq":
+				hq_teams[(o as Dictionary).get("team")] = true
+			"depot":
+				depots += 1
+	return hq_teams.size() >= 2 and depots > 0

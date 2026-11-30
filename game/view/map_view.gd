@@ -6,8 +6,14 @@ extends Node3D
 ## ([ObjectiveView]). Static pieces are merged into a few meshes ([MeshBatch]). Heights come from the sim (`ObstacleDef.height_m`),
 ## colours and model paths from `data/view/world.json` `map`. Rules: none; it only draws what the [MapDef] says.
 
+## The objective rings and labels (depot rings change colour in match mode, [method ObjectiveView.set_depot]).
+var objectives: ObjectiveView = null
+
 var _cfg: Dictionary = {}
 var _map: MapDef = null
+var _structure_ids: Dictionary = {}    # obstacle ids of the hq / bunker objectives (match structures)
+var _structure_nodes: Dictionary = {}  # obstacle id -> Node3D (the placed glb, or the separate prism of a structure)
+var _team_mats: Dictionary = {}        # obstacle id -> Array of the copied TeamMarker materials
 
 
 ## True when [param look] is drawn here (a look with an entry in `map.looks`, `map.structures`, or `tree`); an obstacle with
@@ -22,6 +28,12 @@ static func handles(look: String, map_cfg: Dictionary) -> bool:
 func build(map: MapDef, map_cfg: Dictionary) -> void:
 	_map = map
 	_cfg = map_cfg
+	_structure_ids.clear()
+	_structure_nodes.clear()
+	_team_mats.clear()
+	for o in map.objectives:
+		if o.kind == &"hq" or o.kind == &"bunker":
+			_structure_ids[o.id] = o
 	var flat := MeshBatch.new()      # decals, water, lanes: lit, no shadow
 	var solid := MeshBatch.new()     # prisms: lit, cast shadows
 	_build_ground(flat)
@@ -40,7 +52,7 @@ func build(map: MapDef, map_cfg: Dictionary) -> void:
 	_add_mesh(flat, false, "Ground")
 	_add_mesh(solid, true, "Solid")
 	_build_trees(trees)
-	var objectives := ObjectiveView.new()
+	objectives = ObjectiveView.new()
 	objectives.name = "Objectives"
 	add_child(objectives)
 	objectives.build(map, _cfg)
@@ -135,7 +147,71 @@ func _add_prism(ob: ObstacleDef, solid: MeshBatch) -> void:
 		var team := _team_colour_at(ob.poly.centroid)
 		if team.a > 0.0:
 			roof = roof.lerp(Color(team.r, team.g, team.b, 1.0), float(_cfg["objective"]["roof_team_mix"]))
+	if _structure_ids.has(ob.id):   # a match structure (the HQ): its own mesh, so a destroyed one can sink and darken
+		var mi := MeshInstance3D.new()
+		mi.name = ob.id
+		mi.mesh = WorldView.extrude(ob.poly, ob.height_m, wall, roof)
+		var mat := ViewUtil.lit(Color.WHITE)
+		mat.vertex_color_use_as_albedo = true
+		mat.vertex_color_is_srgb = true
+		mi.material_override = mat
+		add_child(mi)
+		_structure_nodes[ob.id] = mi
+		return
 	solid.add_prism(ob.poly, 0.0, ob.height_m, wall, roof)
+
+
+# --- match structures ----------------------------------------------------------------------------------------------
+
+## The node of the structure on obstacle [param obstacle_id] (the glb, or the prism mesh of an HQ); null when there is none.
+func structure_node(obstacle_id: String) -> Node3D:
+	return _structure_nodes.get(obstacle_id)
+
+
+## The destroyed look of the structure on [param obstacle_id] (`unit_destroyed`): a glb shows its `Wreck` mesh instead of the intact
+## parts, a prism sinks to `structure_destroyed.prism_height_frac` and darkens. False when there is no such structure.
+func mark_destroyed(obstacle_id: String) -> bool:
+	var n: Node3D = _structure_nodes.get(obstacle_id)
+	if n == null:
+		return false
+	var d: Dictionary = _cfg["structure_destroyed"]
+	if n is MeshInstance3D:
+		n.scale.y = float(d["prism_height_frac"])
+		((n as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = ViewUtil.color(d["prism_tint"])
+		return true
+	var wreck := n.find_child("Wreck", true, false) as Node3D
+	if wreck == null:   # a model without a wreck mesh: sink it like a prism
+		n.scale.y *= float(d["prism_height_frac"])
+		return true
+	for part in ["Body", "Gun", "TeamMarker"]:
+		var c := n.find_child(part, true, false) as Node3D
+		if c != null:
+			c.visible = false
+	wreck.visible = true
+	return true
+
+
+## Gives the structure on [param obstacle_id] the team marker colour [param color] (a depot's bunker changes hands). The marker mesh
+## material is copied on first use (the glb's is shared by every placed structure). False when there is no marker to colour.
+func set_structure_team(obstacle_id: String, color: Color) -> bool:
+	var n: Node3D = _structure_nodes.get(obstacle_id)
+	if n == null:
+		return false
+	if not _team_mats.has(obstacle_id):
+		var copies: Array = []
+		var marker := n.find_child("TeamMarker", true, false) as MeshInstance3D
+		if marker != null and marker.mesh != null:
+			for i in marker.mesh.get_surface_count():
+				var src := marker.get_active_material(i) as StandardMaterial3D
+				if src != null:
+					var copy := src.duplicate() as StandardMaterial3D
+					marker.set_surface_override_material(i, copy)
+					copies.append(copy)
+		_team_mats[obstacle_id] = copies
+	var mats: Array = _team_mats[obstacle_id]
+	for m: StandardMaterial3D in mats:
+		m.albedo_color = color
+	return not mats.is_empty()
 
 
 func _place_structure(ob: ObstacleDef, solid: MeshBatch) -> void:
@@ -160,6 +236,7 @@ func _place_structure(ob: ObstacleDef, solid: MeshBatch) -> void:
 	node.rotation.y = ViewUtil.yaw_of(float(fit["heading"]))
 	node.scale = Vector3(k, k, k)
 	add_child(node)
+	_structure_nodes[ob.id] = node
 
 
 # --- trees ---------------------------------------------------------------------------------------------------------

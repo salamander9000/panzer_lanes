@@ -16,6 +16,7 @@ var _maps: Array[Dictionary] = []   # [method MapMath.map_choices]
 var _map: OptionButton = OptionButton.new()
 var _start: OptionButton = OptionButton.new()
 var _opponent: OptionButton = OptionButton.new()
+var _mode: OptionButton = OptionButton.new()   # Duel | Match (match mode, the Phase 3 match core)
 
 
 ## [param db] lists the tanks (allies, then germany; each by id); [param start_names] the scenarios of the map; the defaults
@@ -23,9 +24,11 @@ var _opponent: OptionButton = OptionButton.new()
 ## a fresh [method SandboxSettings.defaults], then [param default_player] / [param default_target] pick the tanks).
 ## [param abilities_cfg] = `controls.json` `abilities` (the key names in the help text; empty = Q / E and 1-3).
 ## [param map_choices] = [method MapMath.map_choices] (empty = no Map option, [param start_names] stay), [param default_map] pre-selects one.
+## [param default_mode] `duel` / `match` pre-selects the Mode (a map without lanes, HQs and depots cannot be played as a match: the entry is
+## disabled and the Start option is fixed to the map's HQ start while Match is chosen).
 func setup(db: DataDB, start_names: PackedStringArray, default_player: String, default_target: String,
 		default_start: String, default_opponent: String, menu_cfg: Dictionary, shared_settings: SandboxSettings = null,
-		abilities_cfg: Dictionary = {}, map_choices: Array[Dictionary] = [], default_map: String = "") -> void:
+		abilities_cfg: Dictionary = {}, map_choices: Array[Dictionary] = [], default_map: String = "", default_mode: String = "duel") -> void:
 	_db = db
 	_maps = map_choices
 	settings = shared_settings
@@ -65,14 +68,24 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 	_opponent.item_selected.connect(func(_i: int) -> void: _sandbox.set_opponent_enabled(not Opponent.is_none(_selected_opponent())))
 	_sandbox.set_opponent_enabled(not Opponent.is_none(default_opponent))
 	var pairs: Array = [["Start", _start], ["Opponent", _opponent]]
+	_mode.add_item("Duel")
+	_mode.set_item_metadata(0, "duel")
+	_mode.add_item("Match")
+	_mode.set_item_metadata(1, "match")
+	_mode.item_selected.connect(func(_i: int) -> void: _sync_mode())
+	pairs.push_front(["Mode", _mode])
 	if not _maps.is_empty():
 		for i in _maps.size():
 			_map.add_item(String(_maps[i]["label"]))
 			if _maps[i]["id"] == default_map:
 				_map.select(i)
-		_map.item_selected.connect(func(i: int) -> void: _fill_starts(db.map(String(_maps[i]["id"])), String(_maps[i]["default_start"])))
+		_map.item_selected.connect(func(i: int) -> void:
+			_fill_starts(db.map(String(_maps[i]["id"])), String(_maps[i]["default_start"]))
+			_sync_mode())
 		pairs.push_front(["Map", _map])
 	for pair: Array in pairs:
+		if pair[1] == _mode:
+			_mode.select(1 if default_mode == "match" else 0)
 		var l := Label.new()
 		l.text = pair[0]
 		row.add_child(l)
@@ -95,11 +108,32 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 		start_requested.emit(settings.player.tank_id, settings.bot.tank_id, _start.get_item_text(_start.selected),
 			_selected_opponent()))
 	box.add_child(go)
+	_sync_mode()
 	go.grab_focus.call_deferred()
 
 
 func _selected_opponent() -> String:
 	return String(_opponent.get_item_metadata(_opponent.selected))
+
+
+## `duel` or `match`: the chosen Mode (`match` only while the chosen map supports it).
+func selected_mode() -> String:
+	return String(_mode.get_item_metadata(_mode.selected))
+
+
+## True when the map [param map_id] is offered in match mode ([method MapMath.supports_match] of its data).
+func map_supports_match(map_id: String) -> bool:
+	return _db != null and _db.has_map(map_id) and MapMath.supports_match(_db.map(map_id))
+
+
+## Disables Match for a map that cannot run it (falling back to Duel) and fixes the Start option while Match is chosen (a match
+## always starts at the HQs).
+func _sync_mode() -> void:
+	var can := map_supports_match(selected_map() if not _maps.is_empty() else "")
+	_mode.set_item_disabled(1, not can)
+	if not can and _mode.selected == 1:
+		_mode.select(0)
+	_start.disabled = selected_mode() == "match"
 
 
 ## The id of the chosen map ("" without a Map option).

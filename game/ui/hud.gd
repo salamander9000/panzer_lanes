@@ -11,6 +11,8 @@ extends Control
 enum End { NONE, WON, LOST }
 
 var end_state: End = End.NONE
+## Match mode: the match ended without a winner (both HQs fell in the same tick); the banner says DRAW.
+var match_draw: bool = false
 ## Bottom-left status line, set by the duel: "Controls A | follow camera | reverse steering normal | Esc menu ...".
 var indicator_text: String = ""
 ## False while the start panel is up (nothing is drawn then).
@@ -109,6 +111,7 @@ func bind(match: Match, own_id: int, cam: CameraRig, ctrl: PlayerController, vie
 	_markers.clear()
 	_feed.clear()
 	end_state = End.NONE
+	match_draw = false
 	active = true
 	_bar.bind(match, own_id)
 	_crew_panel.bind(match, own_id)
@@ -158,49 +161,134 @@ func on_step(events: Array[SimEvent]) -> void:
 				var shooter := int(e.data["tank"])
 				if _match.state.tanks[shooter].team != _match.state.tanks[_own_id].team and _sight.was_seen(shooter):
 					_edge_flash[shooter] = float((_cfg["edge_arrow"] as Dictionary)["flash_s"])
+			&"unit_shot":
+				_shell_dirs[int(e.data["shell"])] = Vector2(float(e.data["dir"][0]), float(e.data["dir"][1]))
 			&"shell_expired":
 				_shell_dirs.erase(int(e.data["shell"]))
 			&"shell_hit":
-				var target: TankState = _match.state.tanks[int(e.data["target"])]
-				var p := Vector2(float(e.data["point"][0]), float(e.data["point"][1]))
-				var shell_dir: Variant = _shell_dirs.get(int(e.data["shell"]))
-				_shell_dirs.erase(int(e.data["shell"]))
-				var owner_id := int(e.data["owner"])
-				if int(e.data["target"]) == _own_id and shell_dir != null and not _sight.was_seen(owner_id) \
-						and _match.state.tanks[owner_id].team != _match.state.tanks[_own_id].team:
-					# hit by an enemy shooter we do not see (never by an ally): show where the shell came from (its flight reversed)
-					_hit_dirs.append({"dir": -(shell_dir as Vector2), "ttl": float((_cfg["hit_direction"] as Dictionary)["duration_s"])})
-				if not _sight.hit_shown(_match.state, target, owner_id):
-					continue
-				var generic := _sight.hit_generic(_match.state, target, owner_id)
-				var part: String = "hull" if generic else String(e.data["part"])   # a blind hit does not tell the part either
-				var y := TankView.hit_height(target.def, part, _tank_cfg) + float(hm["lift_m"])
-				var result: String = e.data["result"]
-				var at := ViewUtil.v3(p, y)
-				# markers of hits close together stack upward instead of overprinting each other
-				var slot := 0
-				for other: Dictionary in _markers:
-					if Vector2(other["world"].x, other["world"].z).distance_to(p) <= float(hm["stack_radius_m"]):
-						slot += 1
-				var mcolor := ViewUtil.color(hm["generic_color"] if generic else hm["colors"][result])
-				_markers.append({
-					"world": at, "text": hm["generic_text"] if generic else HitFeedback.marker_text(e.data, hm),
-					"color": mcolor,
-					"ttl": float(hm["duration_s"]), "damage": 0 if generic else int(e.data["damage"]), "slot": slot,
-				})
-				_log.add(HitFeedback.log_line(e.data, _log_name(owner_id), _log_name(target.id, generic), hm,
-						_cfg["hit_log"], generic), mcolor)
+				_on_shell_hit(e.data)
 			&"tank_destroyed":
-				var victim := _match.state.tanks[int(e.data["tank"])]
-				var killer := _match.state.tanks[int(e.data["by"])]
-				_feed.append({"text": "%s destroyed %s" % [_name_of(killer), _name_of(victim)],
-					"ttl": float((_cfg["kill_feed"] as Dictionary)["duration_s"])})
-				if _feed.size() > int((_cfg["kill_feed"] as Dictionary)["max_entries"]):
-					_feed.pop_front()
-				if int(e.data["tank"]) == _own_id:
-					end_state = End.LOST
-				elif _match.state.tanks[_own_id].alive and _enemies_alive() == 0:
-					end_state = End.WON
+				_on_tank_destroyed(e.data)
+			&"unit_destroyed":
+				_on_unit_destroyed(e.data)
+			&"match_ended":
+				_on_match_ended(e.data)
+
+
+## `match_ended {winner, reason, draw?}`: the banner. Both HQs falling in one tick is a draw (`draw` true, or no winner).
+func _on_match_ended(d: Dictionary) -> void:
+	match_draw = bool(d.get("draw", false)) or int(d.get("winner", -1)) < 0
+	end_state = End.WON if not match_draw and int(d["winner"]) == _match.state.tanks[_own_id].team else End.LOST
+
+
+## One `shell_hit`: the hit marker and log line, and the direction arc for a hit on the own tank by a shooter we do not see. A hit on a
+## tank has `target` >= 0; a hit on a wave unit or structure has `target` -1 and `unit` (shown only for the team's own tanks' shots).
+## `owner` is -1 for a unit's shell (`owner_unit`): such an id never indexes the tank list.
+func _on_shell_hit(d: Dictionary) -> void:
+	var hm: Dictionary = _cfg["hit_marker"]
+	var own := _match.state.tanks[_own_id]
+	var p := Vector2(float(d["point"][0]), float(d["point"][1]))
+	var shell_dir: Variant = _shell_dirs.get(int(d["shell"]))
+	_shell_dirs.erase(int(d["shell"]))
+	var owner_id := int(d["owner"])
+	var owner_unit := int(d.get("owner_unit", -1))
+	var target_id := int(d["target"])
+	var generic := false
+	var y := 0.0
+	var target_name := ""
+	if target_id >= 0:
+		var target: TankState = _match.state.tanks[target_id]
+		var shooter_team := _shooter_team(owner_id, owner_unit)
+		if target_id == _own_id and shell_dir != null and shooter_team != own.team and not _shooter_seen(owner_id, owner_unit):
+			# hit by an enemy shooter we do not see (never by an ally): show where the shell came from (its flight reversed)
+			_hit_dirs.append({"dir": -(shell_dir as Vector2), "ttl": float((_cfg["hit_direction"] as Dictionary)["duration_s"])})
+		if not _sight.hit_shown(_match.state, target, owner_id):
+			return
+		generic = _sight.hit_generic(_match.state, target, owner_id)
+		var part: String = "hull" if generic else String(d["part"])   # a blind hit does not tell the part either
+		y = TankView.hit_height(target.def, part, _tank_cfg) + float(hm["lift_m"])
+		target_name = _log_name(target.id, generic)
+	else:
+		if owner_id < 0 or _match.state.tanks[owner_id].team != own.team:
+			return   # a hit on a wave unit shows only for the team's own tanks' shots
+		var u := _match.state.unit(int(d.get("unit", -1)))
+		y = float(d["hit_height"]) + float(hm["lift_m"])
+		target_name = u.def.name if u != null else "?"
+	var result: String = d["result"]
+	var at := ViewUtil.v3(p, y)
+	# markers of hits close together stack upward instead of overprinting each other
+	var slot := 0
+	for other: Dictionary in _markers:
+		if Vector2(other["world"].x, other["world"].z).distance_to(p) <= float(hm["stack_radius_m"]):
+			slot += 1
+	var mcolor := ViewUtil.color(hm["generic_color"] if generic else hm["colors"][result])
+	_markers.append({
+		"world": at, "text": hm["generic_text"] if generic else HitFeedback.marker_text(d, hm),
+		"color": mcolor,
+		"ttl": float(hm["duration_s"]), "damage": 0 if generic else int(d["damage"]), "slot": slot,
+	})
+	_log.add(HitFeedback.log_line(d, _log_name_of_shooter(owner_id, owner_unit), target_name, hm, _cfg["hit_log"], generic), mcolor)
+
+
+## The team of the shooter of a shell: tank [param owner_id], else wave unit [param owner_unit] (-1 when neither is known).
+func _shooter_team(owner_id: int, owner_unit: int) -> int:
+	if owner_id >= 0:
+		return _match.state.tanks[owner_id].team
+	var u := _match.state.unit(owner_unit)
+	return u.team if u != null else -1
+
+
+## True when the shooter (tank or unit) is not the enemy's, or the enemy was in sight (so a hit from it shows no direction arc).
+func _shooter_seen(owner_id: int, owner_unit: int) -> bool:
+	if owner_id >= 0:
+		return _sight.was_seen(owner_id)
+	return _sight.unit_was_seen(owner_unit)
+
+
+## The shooter's name in the hit log: "You" / the tank's name / "?" for an unseen enemy tank, the unit's name (or "?" unseen) for a unit.
+func _log_name_of_shooter(owner_id: int, owner_unit: int) -> String:
+	if owner_id >= 0:
+		return _log_name(owner_id)
+	var u := _match.state.unit(owner_unit)
+	if u == null or (u.team != _match.state.tanks[_own_id].team and not _sight.unit_was_seen(u.id)):
+		return str((_cfg["hit_log"] as Dictionary)["unseen_text"])
+	return u.def.name
+
+
+func _on_tank_destroyed(d: Dictionary) -> void:
+	var victim := _match.state.tanks[int(d["tank"])]
+	var by := int(d["by"])   # -1 when a wave unit / structure killed it (`by_unit`)
+	var killer_name := ""
+	if by >= 0:
+		killer_name = _name_of(_match.state.tanks[by])
+	else:
+		var ku := _match.state.unit(int(d.get("by_unit", -1)))
+		killer_name = ku.def.name if ku != null else "?"
+	_add_feed("%s destroyed %s" % [killer_name, _name_of(victim)])
+	if _match.state.match_mode:
+		return   # a match goes on after a death (respawn) and ends with an HQ: `match_ended`
+	if int(d["tank"]) == _own_id:
+		end_state = End.LOST
+	elif _match.state.tanks[_own_id].alive and _enemies_alive() == 0:
+		end_state = End.WON
+
+
+## A wave vehicle or structure destroyed: a kill feed line for the team's own tank's kills and for every structure.
+func _on_unit_destroyed(d: Dictionary) -> void:
+	var killer := int(d.get("killer_tank", -1))
+	var structure := bool(d.get("structure", false))
+	if killer != _own_id and not structure:
+		return
+	var u := _match.state.unit(int(d["unit"]))
+	var what := u.def.name if u != null else String(d.get("def", "unit"))
+	var by := _name_of(_match.state.tanks[killer]) if killer >= 0 else ("Wave" if int(d.get("killer_unit", -1)) >= 0 else "?")
+	_add_feed("%s destroyed %s" % [by, what])
+
+
+func _add_feed(text: String) -> void:
+	_feed.append({"text": text, "ttl": float((_cfg["kill_feed"] as Dictionary)["duration_s"])})
+	if _feed.size() > int((_cfg["kill_feed"] as Dictionary)["max_entries"]):
+		_feed.pop_front()
 
 
 ## The name of tank [param id] in the hit log: "You" for the own tank, "?" for an enemy the team does not see (a hit from an unseen
@@ -867,7 +955,7 @@ func _draw_toast_and_banner() -> void:
 		var won := end_state == End.WON
 		var y := size.y * float(b["y_frac"])
 		_text(Vector2(0.0, y), end_banner_text(), int(b["font_size"]),
-			ViewUtil.color(b["win_color"] if won else b["lose_color"]), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+			Color.WHITE if match_draw else ViewUtil.color(b["win_color"] if won else b["lose_color"]), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		_text(Vector2(0.0, y + float(b["sub_font_size"]) * 1.6), "R = restart    Esc = menu", int(b["sub_font_size"]),
 			Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 
@@ -875,6 +963,11 @@ func _draw_toast_and_banner() -> void:
 ## The end banner's headline: "YOU WIN" / "YOU LOSE"; "TARGET DESTROYED" only against a still target (no bot: target
 ## practice, B023). Empty while the fight is on.
 func end_banner_text() -> String:
+	if _match != null and _match.state.match_mode and end_state != End.NONE:
+		var m: Dictionary = _cfg["match"]
+		if match_draw:
+			return str(m["draw_text"])
+		return str(m["win_text"] if end_state == End.WON else m["lose_text"])
 	match end_state:
 		End.WON:
 			return "TARGET DESTROYED" if bot == null else "YOU WIN"

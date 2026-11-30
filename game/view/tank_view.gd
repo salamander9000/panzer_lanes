@@ -127,6 +127,19 @@ func _reset() -> void:
 	visible = true
 
 
+## Match mode, a respawn: the tank stands again and this view is set up again ([method setup]). When its wreck is still on the map the old
+## hull frame (the wreck as drawn) is taken out of this view and returned, so the caller can keep it standing where it was; null when the
+## wreck is gone (the frame is freed by [method setup]) or the tank was not dead. The returned node is no longer part of the view.
+func detach_wreck() -> Node3D:
+	if not _dead or expired or hull_root.get_parent() != self:
+		return null
+	var wreck := hull_root
+	remove_child(wreck)
+	hull_root = Node3D.new()
+	turret_root = Node3D.new()
+	return wreck
+
+
 ## True when this tank draws its glb (and not the greybox).
 func has_model() -> bool:
 	return body != null

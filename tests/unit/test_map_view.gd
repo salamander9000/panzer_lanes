@@ -250,7 +250,11 @@ func test_map_view_draws_front_01_in_few_meshes() -> void:
 			structures += 1
 			assert_not_null(mv.get_node_or_null(NodePath(ob.id)), "structure %s placed" % ob.id)
 	assert_gt(structures, 0)
-	assert_lt(_count_meshes(wv), 12 + structures * 3 + 8, "merged: a handful of meshes, not one per obstacle (%d)" % _count_meshes(wv))
+	var own_meshes := 0   # match structures (the HQ prism) and depot rings are their own meshes, so a match can change them
+	for o in map.objectives:
+		if o.kind == &"hq" or o.kind == &"depot":
+			own_meshes += 1
+	assert_lt(_count_meshes(wv), 12 + structures * 3 + 8 + own_meshes, "merged: a handful of meshes, not one per obstacle (%d)" % _count_meshes(wv))
 
 
 func test_map_view_draws_every_shipped_map_and_leaves_the_arena_alone() -> void:

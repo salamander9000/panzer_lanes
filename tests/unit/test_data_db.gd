@@ -1708,11 +1708,15 @@ func test_duel_sandbox_keys_are_checked() -> void:
 func _fixture_models() -> Dictionary:
 	var d := _real_view("models")
 	d["models"] = {"test_pz": (d["models"] as Dictionary)["pz4g"]}
+	d["units"] = {}   # the fixture has no wave units (the real ids are checked against data/units)
 	return d
 
 
 func test_models_json_is_checked() -> void:
 	assert_eq(_load_with_view("models", _fixture_models()), PackedStringArray(), "valid against the fixture")
+	var ghost := _fixture_models()
+	ghost["units"] = {"ghost": {"scene": "res://x.glb", "offset_m": [0.0, 0.0, 0.0]}}
+	_assert_error(_load_with_view("models", ghost), ["units.ghost"])   # no such wave unit in the fixture's data/units
 	var d := _fixture_models()
 	d["models"] = {"ghost": d["models"]["test_pz"]}
 	_assert_error(_load_with_view("models", d), ["view/models.json", "models.ghost", "unknown tank id"])

@@ -58,6 +58,12 @@ func on_step(events: Array[SimEvent]) -> void:
 				var tank: TankState = _match.state.tanks[int(e.data["tank"])]
 				var cue := AudioMath.cue_for_caliber(_cfg["fire_by_caliber_mm"], float(_caliber[tank.id]))
 				_play(cue, Vector2(float(e.data["pos"][0]), float(e.data["pos"][1])))
+			&"unit_shot":
+				var cal := _unit_caliber(int(e.data["unit"]))
+				if cal > 0.0:
+					_play(AudioMath.cue_for_caliber(_cfg["fire_by_caliber_mm"], cal), Vector2(float(e.data["pos"][0]), float(e.data["pos"][1])))
+			&"unit_destroyed":
+				_play("tank_destroyed", Vector2(float(e.data["pos"][0]), float(e.data["pos"][1])))
 			&"shell_hit":
 				_play(String(e.data["result"]), _pt(e.data))
 			&"shell_expired":
@@ -95,6 +101,15 @@ func update(views: Array[TankView], sight: SightView = null) -> void:
 		drive.pitch_scale = mix["pitch"]
 		idle.pitch_scale = float(eng["idle_pitch"])
 	_listener.global_position = views[_own_id].hull_root.global_position + Vector3(0.0, float(_cfg["listener_height_m"]), 0.0)
+
+
+## Caliber (mm) of the weapon of wave unit / structure [param unit_id] (0 = none: no cue).
+func _unit_caliber(unit_id: int) -> float:
+	var u := _match.state.unit(unit_id)
+	if u == null or u.def.gun == null:
+		return 0.0
+	var w: Variant = _db.unit(u.def_id).get("weapon")
+	return float(((w as Dictionary)["gun"] as Dictionary)["caliber_mm"]) if w is Dictionary else 0.0
 
 
 func _pt(d: Dictionary) -> Vector2:

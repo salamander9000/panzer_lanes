@@ -5,6 +5,10 @@ extends Node3D
 ## (and the ground decals, lanes, water, trees, structures and objectives of the bigger maps) are drawn by [MapView].
 
 
+## The [MapView] of the map (terrain decals, structures, objective rings); set by [method build].
+var map_view: MapView = null
+
+
 func build(map: MapDef, cfg: Dictionary) -> void:
 	var size := map.bounds_max - map.bounds_min
 	var centre := (map.bounds_min + map.bounds_max) * 0.5
@@ -32,7 +36,7 @@ func build(map: MapDef, cfg: Dictionary) -> void:
 	add_child(ground)
 	_build_boundary(map, cfg["boundary"])
 	var o: Dictionary = cfg["obstacles"]
-	var map_view := MapView.new()
+	map_view = MapView.new()
 	map_view.name = "MapView"
 	add_child(map_view)
 	map_view.build(map, cfg["map"])

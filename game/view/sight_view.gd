@@ -13,7 +13,12 @@ var viewer_id: int = -1
 ## Living enemy tank ids the player sees now (sorted, from [method Vision.visible_enemies_for], or the team's union without a viewer).
 var seen: Array[int] = []
 
+## Match mode: ids of the active enemy wave vehicles and structures the team sees now ([method Vision.team_visible_units], sorted);
+## empty outside match mode.
+var seen_units: Array[int] = []
+
 var _before: Array[int] = []
+var _units_before: Array[int] = []
 
 
 func _init(team_id: int = 0, p_viewer_id: int = -1) -> void:
@@ -25,6 +30,20 @@ func _init(team_id: int = 0, p_viewer_id: int = -1) -> void:
 func refresh(state: MatchState) -> void:
 	_before = seen
 	seen = Vision.visible_enemies_for(state, viewer_id) if viewer_id >= 0 else Vision.team_visible_enemies(state, team)
+	if state.match_mode:
+		_units_before = seen_units
+		seen_units = Vision.team_visible_units(state, team)
+
+
+## True when the unit / structure [param u] is drawn: one of the team's own, or an enemy the team sees now. (A unit that died keeps
+## the answer it had; the view does not ask again.)
+func unit_shown(u: UnitState) -> bool:
+	return u.team == team or seen_units.has(u.id)
+
+
+## True when the enemy unit [param id] was in sight at the start or at the end of the last tick (a shooter that fired and died in it).
+func unit_was_seen(id: int) -> bool:
+	return seen_units.has(id) or _units_before.has(id)
 
 
 ## True when the tank is drawn: a friendly tank, a wreck (dead tank), or an enemy in sight now. Whether it is on the screen

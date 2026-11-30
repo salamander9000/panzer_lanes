@@ -170,6 +170,8 @@ func _draw_dynamic() -> void:
 		if not friendly and not _sight.seen.has(t.id):
 			continue
 		_dynamic.draw_circle(to_px(t.pos), tank_px, ViewUtil.color(_cfg["ally_color"] if friendly else _cfg["enemy_color"]))
+	if _match.state.match_mode:
+		_draw_match()
 	var own := _match.state.tanks[_own_id]
 	if own.alive:
 		var at := to_px(own.pos)
@@ -178,3 +180,29 @@ func _draw_dynamic() -> void:
 		var a := float(_cfg["arrow_px"])
 		_dynamic.draw_colored_polygon(PackedVector2Array([at + fwd * a, at - fwd * a * 0.7 + right * a * 0.6, at - fwd * a * 0.3,
 			at - fwd * a * 0.7 - right * a * 0.6]), ViewUtil.color(_cfg["own_color"]))
+
+
+## Match mode: depots in the colour of their owner with the capture arc of the capturing team, destroyed bunkers and HQs greyed out, the
+## wave vehicles (the team's own, enemies only while the team sees them).
+func _draw_match() -> void:
+	var state := _match.state
+	var own_team := state.tanks[_own_id].team
+	var r := float(_cfg["objective_px"])
+	for d in state.depots:
+		var at := to_px(d.pos)
+		_dynamic.draw_circle(at, r, _team_color(d.owner))
+		if d.progress > 0.0:
+			_dynamic.draw_arc(at, r + float(_cfg["depot_arc_px"]), -PI * 0.5, -PI * 0.5 + TAU * d.progress, 24, _team_color(1 - d.owner),
+				float(_cfg["depot_arc_px"]), true)
+	var unit_px := float(_cfg["unit_px"])
+	for u in state.units:
+		if u.is_structure():
+			if not u.alive:
+				var at := to_px(u.pos)
+				var b := float(_cfg["bunker_px"]) if u.def.kind != UnitDef.KIND_HQ else r
+				_dynamic.draw_rect(Rect2(at - Vector2(b, b) * 0.5, Vector2(b, b)), ViewUtil.color(_cfg["destroyed_color"]))
+			continue
+		if not u.is_active() or not _sight.unit_shown(u):
+			continue
+		_dynamic.draw_rect(Rect2(to_px(u.pos) - Vector2(unit_px, unit_px) * 0.5, Vector2(unit_px, unit_px)),
+			ViewUtil.color(_cfg["ally_color"] if u.team == own_team else _cfg["enemy_color"]))
