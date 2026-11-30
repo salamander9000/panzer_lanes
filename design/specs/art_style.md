@@ -312,6 +312,63 @@ the sack wreck with dusty / charred colour variation. Rear-access evidence is `0
 The second independent fresh critic judged all four **ready for David**, with remaining S4 polish in B063
 ([BUGS](../BUGS.md)); no second geometry fix round. Live-scene clutter and wreck readability still need integration evidence.
 
+### Wave units (2026-11-30)
+
+Eight AI wave vehicles, assets only ([progression Waves](progression.md#waves), ADR 0026 amendment).
+Approval **A13 pending**; no `data/`, `sim/` or `game/` integration. For David:
+`/data/panzer_lanes/review/2026-11-30_wave_units/`: 01 lineup beside the unchanged Pz IV G and M4A1,
+02 German close-ups, 03 US close-ups, 04 photographic comparisons. The lineup is a Blender approximation of the
+default game camera at native 1440p scale, not an integrated Godot screenshot.
+
+- **Build:** [unit builder and commands](../../assets/source/units/README.md),
+  `assets/source/units/build_units.py` and eight coordinate specs. Shared tank geometry, palette, bevel-edge
+  highlights, track UV and deterministic mesh-ordering helpers are imported read-only; tank assets are unchanged.
+  German Dunkelgelb/camo and US olive drab/stars use the existing palette and import materials.
+  The 251 variants share one hull function, as do the M3A1/T48; only their weapon furniture changes.
+- **References:** calibrated top/side/front drawing planes, explicit metre coordinates (plan, then side, then front),
+  and re-imported GLB silhouette overlays. Drawing previews are approximate art-scale references, not surveyed
+  vehicle measurements; per-model READMEs link the source drawings, photographs, registration and limitations.
+  All third-party images stay outside git. No verified museum photograph of an intact 251/22 was found:
+  its comparison uses an explicitly labelled exact wartime ETO Report 308 photograph and museum PaK 40 inset.
+- **Contract:** metres, origin at the footprint centre on the ground, Godot **-Z** forward.
+  Root siblings `Body`, `TeamMarker`, hidden `Wreck`; armoured cars `Body > Turret > Gun > Muzzle`,
+  half-tracks `Body > Gun > Muzzle`; trucks unarmed. `WheelsL/R` are grouped meshes, not individually
+  spinnable wheels. Half-tracks add `TrackL/R` with UV-scroll material and `Body.track_link_pitch_m`.
+  Root and Body extras: `unit_id`, `footprint_m: [width,depth]`, `units: "metres"`,
+  `origin: "footprint_center_ground"`, `front_axis: "-Z"`. Footprints are conservative static body
+  placement envelopes excluding moving weapons, **not sim collision shapes**.
+- **Import:** committed `.glb.import` sidecars use `assets/source/units/import_units.gd` to remove a redundant
+  identity wrapper and hide `Wreck`. Raw glTF visibility is not portable: other viewers must hide it explicitly.
+  Live = Body/TeamMarker; destroyed = Wreck alone. Future view code must duplicate materials for scrolling,
+  tinting and team colours. No crew/humans. Wrecks deliberately share the silhouette within each half-track pair.
+- **Checks:** `godot --headless --path . --import`, then
+  `godot --headless --path . --script res://assets/source/units/check_units.gd`.
+  The checker validates all eight imported hierarchies, metadata, grounded/centred body envelopes (5 cm art
+  tolerance), muzzle direction, wheels, track UV/materials and hidden wrecks; prints intact/wreck triangles.
+  Two fresh builds of every GLB are byte-identical; manifests live beside the builder.
+
+| Model | Placement footprint X×Z (m) | Intact triangles (marker included) | Wreck triangles |
+|---|---|---:|---:|
+| [Sd.Kfz. 222](../models/sdkfz222/README.md) | 2.00×4.80 | 6,248 | 844 |
+| [Sd.Kfz. 251/1 Ausf. D](../models/sdkfz251_1/README.md) | 2.10×5.80 | 7,644 | 2,596 |
+| [Sd.Kfz. 251/22](../models/sdkfz251_22/README.md) | 2.10×5.80 | 7,888 | 2,596 |
+| [Opel Blitz](../models/opel_blitz/README.md) | 2.27×6.10 | 5,892 | 1,152 |
+| [M8 Greyhound](../models/m8_greyhound/README.md) | 2.54×5.00 | 6,204 | 1,172 |
+| [M3A1 half-track](../models/m3_halftrack/README.md) | 2.22×6.18 | 7,576 | 1,940 |
+| [T48 GMC](../models/t48_gmc/README.md) | 2.22×6.18 | 7,492 | 1,940 |
+| [GMC CCKW](../models/gmc_cckw/README.md) | 2.35×6.92 | 7,560 | 1,480 |
+
+One fix round after the first fresh critique broadened the T48 shield to its drawing, separated both AT barrels
+from their bonnets by paint value (no added length), simplified German half-track bonnet/cowl camo, enlarged the
+truck team marks, softened the Opel bonnet/canvas and clipped the M8 front fenders. Footprints, gun pivots and
+neutral muzzle transforms are unchanged. `05_native_wave_comparison.png` shows native-scale R1/R2 evidence:
+truck marks grow from roughly 5×5 to 16×13 pixels at this angle/light. Final build hashes and measured bounds:
+`assets/source/units/round2_manifest.json`; R1 manifest retained as historical evidence.
+The second fresh critic judged **all eight ready for David**, the T48 with a caveat: its shield reads sooner than
+its barrel at native size. Both truck markers and the 251/22 barrel now read. Remaining T48 identification/marker
+checks and wreck/canvas/M8 polish are [B095-B096](../BUGS.md). No further geometry round; moving-wave,
+terrain-clutter and opposing-heading evidence await integration.
+
 ## Reuse from hotf
 
 Allowed: hotf's CC0 Poly Haven textures and CC0 / CC BY sounds with their credit lines (copy them into

@@ -26,6 +26,7 @@ support role builds emplacements ([ADRs 0019-0022](decisions/README.md)).
 | Assets | First credited greybox duel audio set ready to wire in the duel view; Poly Haven textures deferred to Phase 5 (world art) | [Audio cue list](../assets/audio/README.md), [credits](../CREDITS.md) |
 | Tank models | Pz IV H (`build_tank.py`) rejected by David; Pz IV G (`build_pz4g.py`, blueprint-plane coordinates in `specs/pz4g.json`, 12.1k tris, 4 critique rounds + polish: flat turret front, generic edge highlights, recommended in-game light in art_style) pending David's final look (A4); data `pz4g.json` matches the model; **in the duel** since 2026-11-30 (default German tank, motion, wreck, new scene light; A5); M4A1 Sherman (75) `m4_75` (`build_m4_75.py`, PSC Aug 1943, 13.9k tris, 5 critique rounds: reads as an M4A1, style "mostly" at the pz4g bar) pending David (A6), in the duel since 2.5 (sandbox-view); upgrade variants (ADR 0025 `<id>_variants.glb`: Pz IV L/24 / L/43 / L/48, front kit, Schürzen; M4 T23 76 mm, 105, M4A2 hull, side plates; 2 critic rounds each) pending David (A7), drawn per loadout in the duel (2.5) | [art_style as built](specs/art_style.md#as-built), [pz4g renders](models/pz4g/README.md), [m4_75 renders](models/m4_75/README.md) |
 | Structures | First AT gun bunker, pillbox, sandbag wall and Czech hedgehog tank traps; own scripted models reusing tank helpers, real-scale footprints and wreck variants; pending David A9. Drawn at the bunker, pillbox, sandbag and tank-trap sites of the front_01 / lanes_01 maps (view only, no gameplay); optional HQ building deferred. | [structures as built](specs/art_style.md#structures-2026-11-30) |
+| Wave models | Eight own reference-driven vehicle models: 222, 251/1 D, 251/22, Opel Blitz; M8, M3A1, T48, CCKW. Shared hull builders for each half-track pair; grouped wheels, track-scroll materials, weapon pivots, team markers and hidden wrecks. Assets only, pending David A13; wave data / sim / view integration still pending (3.2). | [wave units as built](specs/art_style.md#wave-units-2026-11-30) |
 
 ## In progress
 
@@ -87,6 +88,13 @@ Plan (David, 2026-11-28; all Claude agents except audio on GPT):
 19. `feedback-view` (A10 feedback, screen half, **done** 2026-11-30, Feature check + reviewer, Claude playtest, one fix round): forward chevron, hit numbers ("PARTIAL 62 % · 54") + hit log, ALT stat cards (armour square-on coloured by your pen), smaller reticle / reload ring, four spread-preview variants switchable in the pause menu (default risk + clear %), darker fog of war (`VisionShape` + `FogView`, sight ring hidden with fog; 118-120 fps at 3440x1440), B081 / B082 fixed; leftovers B084-B088. -> **David picks a spread variant** (A11), shots `review/2026-11-30_feedback_view/`.
 20. `maps` (3.1 / 3.1b greybox, **doing**: map built for a look, match loop pending; Feature check: Claude playtest (river, fords, bridge, canyon, repair heal, minimap all work, no errors), reviewer, one fix round; duel_arena batches byte-identical to before): `front_01` (900 x 600 m: 3 lanes, river + bridge + 2 fords, canyons / ridges / outcrops, 6 depots, HQs with AT bunkers, supply / repair / observation pairs) and `lanes_01` (600 x 300 m + a ridge per half), generated point-symmetric (`tools/maps/`); map terrain water / cliff, lanes, objectives ([ADR 0031](decisions/0031-map-terrain-objectives-schema.md), [progression as built](specs/progression.md#maps-31--31b-greybox-2026-11-30)); repair yard heals, the other objectives are drawn only; start panel Map + Opponent Nobody, minimap (M), structure glbs at bunker sites. 111-120 fps with the fog at 3440x1440 after culling the HUD spread preview's obstacles (`PreviewCull`, B092). Leftovers B089-B094. -> **David drives the maps** (A12), shots `review/2026-11-30_maps/`.
 
+21. `wave-units` (3.2 art prerequisite, **done** 2026-11-30, Smoke + eight headless import-contract checks,
+    byte-identical paired builds + two fresh GPT critic rounds, one fix round): 222, 251/1 D, 251/22, Opel Blitz;
+    M8, M3A1, T48, CCKW. Own coordinate specs and shared half-track hull functions, no gameplay files changed.
+    All eight ready to show David; T48 barrel/marker integration checks and minor polish remain B095-B096.
+    935/935 tests, data / doc links, eight contracts and three sanity duels passed. -> **David looks** (A13),
+    `/data/panzer_lanes/review/2026-11-30_wave_units/01_lineup_with_tanks.png` first, then 05 for R1/R2 native comparison.
+
 Shared contracts written first: data schemas ([data/README](../data/README.md#schemas-phase-1)), sim API
 ([architecture](specs/architecture.md#sim-api)).
 
@@ -111,3 +119,4 @@ B069, passive push B014). Balance batches only after David's play feedback.
 - Play target practice: `tools/play.sh`, or from Steam: Games -> Add a Non-Steam Game -> "Panzer Lanes (dev)" ([APPROVALS](APPROVALS.md) A2).
 
 - Asymmetry model (decide after Phase 2): [QUESTIONS](QUESTIONS.md).
+- Wave vehicles: `/data/panzer_lanes/review/2026-11-30_wave_units/01_lineup_with_tanks.png` first, then German / US close-ups and photo comparisons ([APPROVALS](APPROVALS.md) A13). Assets only, not in the match yet.

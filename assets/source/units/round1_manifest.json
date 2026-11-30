@@ -1,0 +1,186 @@
+[
+  {
+    "unit_id": "gmc_cckw",
+    "build1_sha256": "16df2ef3f0e5d49bad69d526bee92c4a74f9b17c3ea27849d63e769b5389c4bd",
+    "build2_sha256": "16df2ef3f0e5d49bad69d526bee92c4a74f9b17c3ea27849d63e769b5389c4bd",
+    "intact_tris": 7556,
+    "wreck_tris": 1480,
+    "footprint_m": [
+      2.35,
+      6.92
+    ],
+    "measured_live_xyz_blender_min_max_m": [
+      [
+        -1.1795,
+        -3.46,
+        0.0
+      ],
+      [
+        1.1795,
+        3.46,
+        2.98
+      ]
+    ]
+  },
+  {
+    "unit_id": "m3_halftrack",
+    "build1_sha256": "1bef5f74deaad26615abd352b3a905a4fefd13bac12a5887e7450e25ef673315",
+    "build2_sha256": "1bef5f74deaad26615abd352b3a905a4fefd13bac12a5887e7450e25ef673315",
+    "intact_tris": 7576,
+    "wreck_tris": 1940,
+    "footprint_m": [
+      2.22,
+      6.18
+    ],
+    "measured_live_xyz_blender_min_max_m": [
+      [
+        -1.125,
+        -3.09,
+        0.0
+      ],
+      [
+        1.125,
+        3.09,
+        2.752
+      ]
+    ]
+  },
+  {
+    "unit_id": "m8_greyhound",
+    "build1_sha256": "1fe49662011241ff22ca42d6b64be955c06601d0b09feac1a70f0dbb337b075b",
+    "build2_sha256": "1fe49662011241ff22ca42d6b64be955c06601d0b09feac1a70f0dbb337b075b",
+    "intact_tris": 6164,
+    "wreck_tris": 1172,
+    "footprint_m": [
+      2.54,
+      5.0
+    ],
+    "measured_live_xyz_blender_min_max_m": [
+      [
+        -1.268,
+        -2.5,
+        0.0
+      ],
+      [
+        1.268,
+        2.45,
+        1.9686
+      ]
+    ]
+  },
+  {
+    "unit_id": "opel_blitz",
+    "build1_sha256": "cad59fba3cd3eeeb72f9af89a1a9a1ac91ac523ea3dbda0e7612ae3f8bfa6e01",
+    "build2_sha256": "cad59fba3cd3eeeb72f9af89a1a9a1ac91ac523ea3dbda0e7612ae3f8bfa6e01",
+    "intact_tris": 6040,
+    "wreck_tris": 1152,
+    "footprint_m": [
+      2.27,
+      6.1
+    ],
+    "measured_live_xyz_blender_min_max_m": [
+      [
+        -1.1395,
+        -3.05,
+        0.0
+      ],
+      [
+        1.1395,
+        3.05,
+        2.88
+      ]
+    ]
+  },
+  {
+    "unit_id": "sdkfz222",
+    "build1_sha256": "697c9639eb0bd1ccaa5c0adf85d0f3e9822042587bb876a1ad5eca78c72a0b5e",
+    "build2_sha256": "697c9639eb0bd1ccaa5c0adf85d0f3e9822042587bb876a1ad5eca78c72a0b5e",
+    "intact_tris": 6248,
+    "wreck_tris": 844,
+    "footprint_m": [
+      2.0,
+      4.8
+    ],
+    "measured_live_xyz_blender_min_max_m": [
+      [
+        -1.0075,
+        -2.4,
+        0.0
+      ],
+      [
+        1.0075,
+        2.32,
+        2.0999
+      ]
+    ]
+  },
+  {
+    "unit_id": "sdkfz251_1",
+    "build1_sha256": "06f6f9953016a5dd6b6869e596929053e2b7ba39f3928a2a00f44faa7fe231eb",
+    "build2_sha256": "06f6f9953016a5dd6b6869e596929053e2b7ba39f3928a2a00f44faa7fe231eb",
+    "intact_tris": 7644,
+    "wreck_tris": 2596,
+    "footprint_m": [
+      2.1,
+      5.8
+    ],
+    "measured_live_xyz_blender_min_max_m": [
+      [
+        -1.054,
+        -2.9225,
+        0.0
+      ],
+      [
+        1.054,
+        2.899,
+        2.0392
+      ]
+    ]
+  },
+  {
+    "unit_id": "sdkfz251_22",
+    "build1_sha256": "77691541b3c530c7415b7c3158f9442ae54b859abab2d32c27f6e608caa45ae1",
+    "build2_sha256": "77691541b3c530c7415b7c3158f9442ae54b859abab2d32c27f6e608caa45ae1",
+    "intact_tris": 7888,
+    "wreck_tris": 2596,
+    "footprint_m": [
+      2.1,
+      5.8
+    ],
+    "measured_live_xyz_blender_min_max_m": [
+      [
+        -1.054,
+        -2.9225,
+        0.0
+      ],
+      [
+        1.054,
+        2.899,
+        2.1391
+      ]
+    ]
+  },
+  {
+    "unit_id": "t48_gmc",
+    "build1_sha256": "304f591d946ca0b015a6a3b13302f3b6f05878e4ddb580c96937d4fafb1a89ef",
+    "build2_sha256": "304f591d946ca0b015a6a3b13302f3b6f05878e4ddb580c96937d4fafb1a89ef",
+    "intact_tris": 7444,
+    "wreck_tris": 1940,
+    "footprint_m": [
+      2.22,
+      6.18
+    ],
+    "measured_live_xyz_blender_min_max_m": [
+      [
+        -1.125,
+        -3.09,
+        0.0
+      ],
+      [
+        1.125,
+        3.09,
+        2.2793
+      ]
+    ]
+  }
+]
