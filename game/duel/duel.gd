@@ -12,7 +12,7 @@ extends Node3D
 ## in [method _make_controllers]. F3 toggles the bot debug overlay in the HUD, F4 the hit box overlay ([HitboxOverlay]).
 ##
 ## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
-## [--opponent=still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
+## [--map=duel_arena|front_01|lanes_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
 ## [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
 ## [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
 ## **The sandbox (roadmap 2.5):** one [SandboxSettings] ([member settings]) per session holds both seats' tank, loadout and crew and the
@@ -32,6 +32,9 @@ extends Node3D
 ## e.g. a target behind a low wall; the turret follows the heading; not a rule, a placement like `--ff`). `--demo` drives toward the target (until `demo_gap_m`),
 ## aims at it and fires continuously; `--fog=on|off` forces the fog of war ([FogView], `data/view/fog.json`); `--fps-log` prints the frame rate
 ## and the fog's update cost once a second; `--ff=N` steps N ticks before the first frame (screenshots, playtests); `--pause` opens the pause menu at once.
+## **Maps:** the start panel's Map option (`duel.json` `maps`) picks the map, `--map=<id>` does the same from the command line (the
+## `--start=` default is then that map's `default_start`). Opponent `none` builds a one-seat match (nobody to shoot at). The minimap
+## ([Minimap], key `controls.json` `minimap_key`) and the follow camera's map bounds belong to the map.
 
 enum Phase { START, PLAYING, PAUSED }
 
@@ -46,6 +49,9 @@ var _accumulator: float = 0.0
 ## The sandbox choices of the session (tanks, loadouts, crews, switches); the panels edit it in place.
 var settings: SandboxSettings = null
 var _start_name: String = ""
+var _start_arg: bool = false      # --start= given: it wins over the map's default start
+var _map_id: String = ""
+var _maps: Array[Dictionary] = []   # MapMath.map_choices of duel.json
 var _opponent: String = "normal"
 var _place_arg: Dictionary = {}   # tank id -> Vector3(x, z, heading_deg) from --player-at / --target-at
 var _seed_arg: int = -1
@@ -84,6 +90,7 @@ var _outline_on: bool = false
 
 var _cam: CameraRig = CameraRig.new()
 var _hud: Hud = Hud.new()
+var _minimap: Minimap = Minimap.new()
 var _start_panel: StartPanel = StartPanel.new()
 var _pause_menu: PauseMenu = PauseMenu.new()
 var _ui: CanvasLayer = CanvasLayer.new()
@@ -106,7 +113,7 @@ func _ready() -> void:
 	if not errors.is_empty():
 		_show_error("Data problems:\n" + "\n".join(errors))
 		return
-	for n in ["duel", "camera", "controls", "world", "hud", "effects", "audio", "models", "sandbox", "fog"]:
+	for n in ["duel", "camera", "controls", "world", "hud", "effects", "audio", "models", "sandbox", "fog", "minimap"]:
 		if not _db.has_view(n):
 			_show_error("data/view/%s.json is missing" % n)
 			return
@@ -125,15 +132,21 @@ func _ready() -> void:
 	_player.scheme_b_tune = _cfg["controls"]["scheme_b"]
 	var duel_cfg: Dictionary = _cfg["duel"]
 	_start_name = duel_cfg["default_start"]
+	_map_id = String(duel_cfg["default_map"])
+	_maps = MapMath.map_choices(duel_cfg, _map_id, _start_name)
 	_opponent = String(duel_cfg["default_opponent"])
 	var autostart := _parse_args()
+	if not _db.has_map(_map_id):
+		_cli_problems.append("unknown map '%s'" % _map_id)
+	elif not _start_arg:
+		_start_name = String(MapMath.choice_of(_maps, _map_id).get("default_start", _start_name))
 	if not _cli_problems.is_empty():
 		_show_error("Command line problems: " + ", ".join(_cli_problems))
 		return
 	_sim_rules = SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"))   # once: the start panel's map and every later use
-	var map_def := MapDef.from_dict(duel_cfg["default_map"], _db.map(duel_cfg["default_map"]), _sim_rules)
+	var map_def := MapDef.from_dict(_map_id, _db.map(_map_id), _sim_rules)
 	_start_panel.setup(_db, map_def.start_names(), settings.player.tank_id, settings.bot.tank_id, _start_name, _opponent,
-		_cfg["hud"]["menu"], settings, _cfg["controls"]["abilities"])
+		_cfg["hud"]["menu"], settings, _cfg["controls"]["abilities"], _maps, _map_id)
 	_start_panel.start_requested.connect(_on_start_requested)
 	_ui.add_child(_start_panel)
 	_pause_menu.setup(_cfg["hud"]["menu"], _db, settings)
@@ -150,6 +163,8 @@ func _ready() -> void:
 	_pause_menu.back_requested.connect(_back_to_start)
 	_pause_menu.quit_requested.connect(func() -> void: get_tree().quit())
 	_ui.add_child(_pause_menu)
+	_minimap.visible = false
+	_ui.add_child(_minimap)
 	if autostart:
 		_start_match()
 	else:
@@ -231,6 +246,9 @@ func _parse_args() -> bool:
 			_set_cli_tank(settings.bot, arg.substr(9))
 		elif arg.begins_with("--start="):
 			_start_name = arg.substr(8)
+			_start_arg = true
+		elif arg.begins_with("--map="):
+			_map_id = arg.substr(6)
 		elif arg.begins_with("--seed="):
 			_seed_arg = int(arg.substr(7))
 		elif arg.begins_with("--scheme="):
@@ -304,6 +322,8 @@ func _on_start_requested(player_tank: String, target_tank: String, start: String
 		SandboxSettings.set_tank(_db, settings.bot, target_tank)
 	_start_name = start
 	_opponent = opponent
+	if _start_panel.selected_map() != "":
+		_map_id = _start_panel.selected_map()
 	_start_match()
 
 
@@ -312,10 +332,12 @@ func _on_start_requested(player_tank: String, target_tank: String, start: String
 func _make_setup() -> MatchSetup:
 	var duel_cfg: Dictionary = _cfg["duel"]
 	var setup := MatchSetup.new()
-	setup.map_id = duel_cfg["default_map"]
+	setup.map_id = _map_id
 	setup.start = _start_name
 	setup.reverse_steer_inverted_override = _reverse_override
 	settings.apply_to_setup(setup, int(duel_cfg["player_team"]), int(duel_cfg["target_team"]))
+	if Opponent.is_none(_opponent):
+		setup.seats.resize(1)   # opponent `none`: a one-seat match, nobody on the other side
 	return setup
 
 
@@ -339,6 +361,11 @@ func _start_match() -> void:
 	_build_world()
 	_make_controllers()
 	_hud.bind(_match, _player_id, _cam, _player, _views, _sight)
+	var choice := MapMath.choice_of(_maps, _match.state.map.id)
+	_cam.set_bounds(_match.state.map.bounds_min, _match.state.map.bounds_max, float(choice.get("camera_margin_m", -1.0)))
+	_minimap.setup(_cfg["minimap"], _match.state.map)
+	_minimap.bind(_match, _player_id, _sight)
+	_minimap.visible = true
 	_cam.reset()
 	_tp_yaw = _match.state.tanks[_player_id].turret_yaw
 	_accumulator = 0.0
@@ -383,6 +410,9 @@ func _apply_placement() -> void:
 func _make_controllers() -> void:
 	controllers.clear()
 	controllers[0] = _player
+	if _match.state.tanks.size() < 2:   # opponent `none`: nobody on seat 1
+		_hud.bot = null
+		return
 	controllers[1] = Opponent.make_controller(_opponent, _db, _match, 1, settings.bot_abilities)
 	_hud.bot = controllers[1] as BotController
 
@@ -467,6 +497,8 @@ func _back_to_start() -> void:
 	_teardown_match()
 	_hud.unbind()
 	_hud.bot = null
+	_minimap.unbind()
+	_minimap.visible = false
 	_pause_menu.visible = false
 	_player.enabled = false
 	_show_start_panel()
@@ -580,7 +612,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _phase != Phase.PLAYING:
 		return
-	if event.is_action_pressed(&"restart"):
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
+			and (event as InputEventKey).keycode == OS.find_keycode_from_string(String(_cfg["controls"]["minimap_key"])):
+		_minimap.toggle()
+	elif event.is_action_pressed(&"restart"):
 		_restart()
 	elif event.is_action_pressed(&"toggle_scheme"):
 		_set_scheme(PlayerController.Scheme.B if _player.scheme == PlayerController.Scheme.A else PlayerController.Scheme.A)
@@ -643,8 +678,8 @@ func _process(delta: float) -> void:
 			_fps_acc = 0.0
 			var vrid := get_viewport().get_viewport_rid()
 			RenderingServer.viewport_set_measure_render_time(vrid, true)
-			print("fps-log: %d fps, fog %s, last mask update %.2f ms, %d updates, render gpu %.2f ms cpu %.2f ms" % [
-				Engine.get_frames_per_second(), "on" if _fog != null and _fog.is_active() else "off",
+			print("fps-log: %d fps (%s, zoom %.2f), fog %s, last mask update %.2f ms, %d updates, render gpu %.2f ms cpu %.2f ms" % [
+				Engine.get_frames_per_second(), _match.state.map.id if _match != null else "-", _cam.zoom, "on" if _fog != null and _fog.is_active() else "off",
 				_fog.last_update_ms if _fog != null else 0.0, _fog.updates if _fog != null else 0,
 				RenderingServer.viewport_get_measured_render_time_gpu(vrid),
 				RenderingServer.viewport_get_measured_render_time_cpu(vrid)])
@@ -657,7 +692,7 @@ func _process(delta: float) -> void:
 
 
 func _step_once() -> void:
-	if _demo:
+	if _demo and _match.state.tanks.size() > 1:
 		var enemy := _match.state.tanks[1]
 		_player.aim_point = enemy.pos
 		_player.fire_held = true
@@ -666,7 +701,7 @@ func _step_once() -> void:
 	ids.sort()
 	for id: int in ids:
 		var c := controllers[id].command_for(_match, id)
-		if _demo and id == _player_id and c != null:
+		if _demo and id == _player_id and c != null and _match.state.tanks.size() > 1:
 			var far := _match.state.tanks[_player_id].pos.distance_to(_match.state.tanks[1].pos) > float(_cfg["duel"]["demo_gap_m"])
 			c.throttle = 1.0 if far else 0.0
 			c.steer = 0.0
@@ -719,7 +754,7 @@ func _render(alpha: float, delta: float) -> void:
 	if _cam.mode == CameraRig.Mode.FOLLOW:
 		if _aim_at_arg != Vector2.INF:   # look toward the fixed aim point
 			cursor_ndc = (_aim_at_arg - own.pos).normalized() * 0.6
-		elif _demo:   # look toward the target
+		elif _demo and _match.state.tanks.size() > 1:   # look toward the target
 			cursor_ndc = (_match.state.tanks[1].pos - own.pos).normalized() * 0.7
 		else:
 			cursor_ndc = (mouse - vp_size * 0.5) / (vp_size * 0.5)
@@ -734,7 +769,7 @@ func _render(alpha: float, delta: float) -> void:
 			_player.aim_point = _aim_at_arg
 			var at := _cam.screen_of(ViewUtil.v3(_aim_at_arg, 0.0))
 			_hud.cursor_override = at
-		elif _cursor_ground != Vector2.INF and not _demo:
+		elif _cursor_ground != Vector2.INF and not (_demo and _match.state.tanks.size() > 1):
 			_player.aim_point = _cursor_ground
 	else:
 		_cursor_ground = Vector2.INF

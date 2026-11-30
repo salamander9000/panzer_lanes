@@ -1,0 +1,236 @@
+extends GutTest
+## The generated maps (data/maps/front_01.json, lanes_01.json; tools/maps/gen_maps.py) on the real data: every map and
+## start scenario loads, and one tank can drive every lane (both directions on some), the west / east canyon and the
+## river crossings with a simple pure-pursuit follower, arriving in time and never getting stuck. The follower lives
+## here (it is a test tool, not a bot).
+
+const TANK := "m4_75"
+## Look-ahead of the follower along the route (m).
+const LOOK_M := 12.0
+## Stuck window: the tank must move this far in this many ticks (5 m in 5 s) until it has arrived.
+const STUCK_TICKS := 150
+const STUCK_M := 5.0
+
+var _db: DataDB
+
+
+func before_all() -> void:
+	_db = DataDB.new()
+	var errors := _db.load_dir("res://data")
+	assert_eq(errors, PackedStringArray(), "res://data must validate")
+
+
+# --- every map loads -------------------------------------------------------------------------------------------
+
+func test_every_map_and_start_loads() -> void:
+	var ids := _db.map_ids()
+	assert_true(ids.size() >= 3, "duel_arena, front_01 and lanes_01 exist")
+	for id in ids:
+		var names := _start_names(id)
+		assert_false(names.is_empty(), "%s has starts" % id)
+		for start in names:
+			var s := MatchSetup.new()
+			s.map_id = id
+			s.start = start
+			s.add_seat(0, "pz4g")
+			s.add_seat(1, "m4_75")
+			var m := Match.new(_db, s, 1)
+			assert_eq(m.errors, PackedStringArray(), "%s / %s loads" % [id, start])
+			if m.errors.is_empty():
+				for t in m.state.tanks:
+					var lo := m.state.map.bounds_min
+					var hi := m.state.map.bounds_max
+					assert_true(t.pos.x > lo.x and t.pos.x < hi.x and t.pos.y > lo.y and t.pos.y < hi.y,
+						"%s / %s: tank %d starts inside the bounds" % [id, start, t.id])
+
+
+func _start_names(id: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for k in (_db.map(id)["starts"] as Dictionary).keys():
+		out.append(str(k))
+	out.sort()
+	return out
+
+
+# --- front_01 lanes --------------------------------------------------------------------------------------------
+
+func test_front_01_has_three_lanes_and_objectives() -> void:
+	var m := _match("front_01", "hq", 0)
+	var map := m.state.map
+	assert_eq(map.lanes.size(), 3)
+	assert_eq(map.water.size(), 4)
+	assert_eq(map.objectives_of_kind(&"depot").size(), 6)
+	assert_eq(map.objectives_of_kind(&"hq").size(), 2)
+	assert_eq(map.objectives_of_kind(&"spawn").size(), 2)
+	assert_eq(map.objectives_of_kind(&"repair").size(), 2)
+
+
+func test_front_01_drive_lane_north() -> void:
+	_drive_lane("front_01", "lane_north", false)
+
+
+func test_front_01_drive_lane_centre() -> void:
+	_drive_lane("front_01", "lane_centre", false)
+
+
+func test_front_01_drive_lane_south() -> void:
+	_drive_lane("front_01", "lane_south", false)
+
+
+func test_front_01_drive_lane_north_reverse() -> void:
+	_drive_lane("front_01", "lane_north", true)
+
+
+func test_front_01_drive_lane_centre_reverse() -> void:
+	_drive_lane("front_01", "lane_centre", true)
+
+
+# --- lanes_01 --------------------------------------------------------------------------------------------------
+
+func test_lanes_01_drive_lane_main() -> void:
+	_drive_lane("lanes_01", "lane_main", false)
+
+
+func test_lanes_01_drive_lane_field() -> void:
+	_drive_lane("lanes_01", "lane_field", false)
+
+
+func test_lanes_01_drive_lane_field_reverse() -> void:
+	_drive_lane("lanes_01", "lane_field", true)
+
+
+# --- hidden flanks ---------------------------------------------------------------------------------------------
+
+## Waypoints through the west canyon (corridor 22 m wide, NW -> SE) from the north road's diagonal to the supply dump.
+const CANYON_W: Array[Vector2] = [Vector2(-318, -158), Vector2(-292, -152), Vector2(-275, -150), Vector2(-175, -60),
+	Vector2(-150, -62), Vector2(-140, -80), Vector2(-140, -95)]
+
+
+func test_front_01_drive_west_canyon() -> void:
+	_drive_route("front_01", CANYON_W, "canyon_w", 8.0)
+
+
+func test_front_01_drive_east_canyon() -> void:
+	var mirrored: Array[Vector2] = []
+	for p in CANYON_W:
+		mirrored.append(-p)
+	_drive_route("front_01", mirrored, "canyon_e", 8.0)
+
+
+func test_front_01_river_blocks_off_the_crossings() -> void:
+	# driving straight east at x = 0 between the bridge and the north ford hits the water: no crossing
+	var m := _match("front_01", "hq", 0)
+	SimTestUtil.place(m, 0, Vector2(-60, -100), 90.0)
+	for i in 600:
+		m.step({0: TankCommand.make(1.0, 0.0, Vector2(100, -100))})
+	assert_lt(m.state.tanks[0].pos.x, 0.0, "the river stops a tank off the fords and the bridge")
+
+
+# --- helpers ---------------------------------------------------------------------------------------------------
+
+func _match(map_id: String, start: String, team: int) -> Match:
+	var s := MatchSetup.new()
+	s.map_id = map_id
+	s.start = start
+	s.add_seat(team, TANK)
+	var m := Match.new(_db, s, 1)
+	assert_eq(m.errors, PackedStringArray(), "%s / %s loads with one %s seat" % [map_id, start, TANK])
+	return m
+
+
+func _drive_lane(map_id: String, lane_id: String, reverse: bool) -> void:
+	var team := 1 if reverse else 0
+	var m := _match(map_id, "hq", team)
+	var lane: LaneDef = null
+	for l in m.state.map.lanes:
+		if l.id == lane_id:
+			lane = l
+	assert_not_null(lane, "%s has lane %s" % [map_id, lane_id])
+	if lane == null:
+		return
+	var route := PackedVector2Array(lane.points)
+	if reverse:
+		route.reverse()
+	# arrive inside the enemy spawn ring
+	var spawn: ObjectiveDef = null
+	for o in m.state.map.objectives_of_kind(&"spawn"):
+		if o.team == 1 - team:
+			spawn = o
+	assert_not_null(spawn, "enemy spawn objective")
+	var res := _follow(m, route, spawn.pos, spawn.radius_m)
+	gut.p("%s %s%s: %s in %.1f s over %.0f m (top speed %.1f m/s)" % [map_id, lane_id, " (reverse)" if reverse else "",
+		"arrived" if res["arrived"] else "FAILED", res["ticks"] / 30.0, res["length"], res["vmax"]])
+	assert_false(res["stuck"], "%s %s: never stuck (stuck at tick %d, pos %s)" % [map_id, lane_id, res["ticks"], res["pos"]])
+	assert_true(res["arrived"], "%s %s: reached the enemy spawn within %d ticks (ended %s)" % [map_id, lane_id,
+		res["budget"], res["pos"]])
+
+
+func _drive_route(map_id: String, pts: Array[Vector2], label: String, tol: float) -> void:
+	var m := _match(map_id, "hq", 0)
+	var route := PackedVector2Array(pts)
+	SimTestUtil.place(m, 0, route[0], rad_to_deg(SimMath.heading_of(route[1] - route[0])))
+	var res := _follow(m, route, route[route.size() - 1], tol)
+	gut.p("%s %s: %s in %.1f s over %.0f m" % [map_id, label, "arrived" if res["arrived"] else "FAILED",
+		res["ticks"] / 30.0, res["length"]])
+	assert_false(res["stuck"], "%s %s: never stuck (stuck at tick %d, pos %s)" % [map_id, label, res["ticks"], res["pos"]])
+	assert_true(res["arrived"], "%s %s: arrived (ended %s)" % [map_id, label, res["pos"]])
+
+
+## Pure-pursuit drive of tank 0 along [param route] until it is within [param tol] of [param goal]. Returns `arrived`,
+## `stuck`, `ticks` (used, or the tick it got stuck), `budget`, `length`, `vmax`, `pos`.
+func _follow(m: Match, route: PackedVector2Array, goal: Vector2, tol: float) -> Dictionary:
+	var cum := PackedFloat64Array([0.0])
+	for i in range(1, route.size()):
+		cum.append(cum[i - 1] + route[i].distance_to(route[i - 1]))
+	var total: float = cum[cum.size() - 1]
+	var vmax: float = float(_db.tank(TANK)["mobility"]["max_fwd_mps"])
+	var budget := int(2.5 * total / vmax * 30.0)
+	var t := m.state.tanks[0]
+	var hist := PackedVector2Array()
+	var s := 0.0
+	var res := {"arrived": false, "stuck": false, "ticks": budget, "budget": budget, "length": total, "vmax": vmax,
+		"pos": t.pos}
+	for tick in budget:
+		if t.pos.distance_to(goal) <= tol:
+			res["arrived"] = true
+			res["ticks"] = tick
+			break
+		hist.append(t.pos)
+		if tick >= STUCK_TICKS and t.pos.distance_to(hist[tick - STUCK_TICKS]) < STUCK_M:
+			res["stuck"] = true
+			res["ticks"] = tick
+			break
+		s = _project(route, cum, t.pos, s)
+		var target := _point_at(route, cum, minf(s + LOOK_M, total))
+		var err := SimMath.angle_diff(t.heading, SimMath.heading_of(target - t.pos))
+		var steer := clampf(err / deg_to_rad(30.0), -1.0, 1.0)
+		var throttle := clampf(1.0 - absf(err) / deg_to_rad(70.0), 0.25, 1.0)
+		m.step({0: TankCommand.make(throttle, steer, target)})
+	res["pos"] = t.pos
+	return res
+
+
+## Arc length of the closest route point to [param p] within a window around [param s] (never goes backwards).
+func _project(route: PackedVector2Array, cum: PackedFloat64Array, p: Vector2, s: float) -> float:
+	var best_d := INF
+	var best_s := s
+	for i in range(route.size() - 1):
+		if cum[i + 1] < s - 5.0 or cum[i] > s + 40.0:
+			continue
+		var a := route[i]
+		var b := route[i + 1]
+		var ab := b - a
+		var u := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+		var d := (a + ab * u).distance_to(p)
+		if d < best_d:
+			best_d = d
+			best_s = cum[i] + u * ab.length()
+	return maxf(s, best_s)
+
+
+func _point_at(route: PackedVector2Array, cum: PackedFloat64Array, s: float) -> Vector2:
+	for i in range(route.size() - 1):
+		if s <= cum[i + 1]:
+			var len := cum[i + 1] - cum[i]
+			return route[i].lerp(route[i + 1], 0.0 if len <= 0.0 else (s - cum[i]) / len)
+	return route[route.size() - 1]

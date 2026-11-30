@@ -1,7 +1,8 @@
 class_name StartPanel
 extends PanelContainer
 ## Start screen of the duel: the tank sandbox ([SandboxPanel]: tank, configuration, gun, kit, engine, crew and the switches
-## of your tank and of the opponent's), the start and the opponent (still target or a bot level), then Start.
+## of your tank and of the opponent's), the map, its start and the opponent (nobody, still target or a bot level), then Start.
+## Choosing a map refills the Start list with that map's scenarios ([method selected_map] tells the duel which map).
 ## The choices live in [member settings] (edited in place); [signal start_requested] carries the tanks, start and opponent as
 ## before, the duel reads the rest from the settings.
 
@@ -10,6 +11,9 @@ signal start_requested(player_tank: String, target_tank: String, start: String, 
 ## The sandbox choices (the duel's own instance when [method setup] got one).
 var settings: SandboxSettings = null
 var _sandbox: SandboxPanel = SandboxPanel.new()
+var _db: DataDB = null
+var _maps: Array[Dictionary] = []   # [method MapMath.map_choices]
+var _map: OptionButton = OptionButton.new()
 var _start: OptionButton = OptionButton.new()
 var _opponent: OptionButton = OptionButton.new()
 
@@ -18,9 +22,12 @@ var _opponent: OptionButton = OptionButton.new()
 ## pre-select entries. [param menu_cfg] = `hud.json` `menu` (theme). [param shared_settings]: the settings the duel keeps (null =
 ## a fresh [method SandboxSettings.defaults], then [param default_player] / [param default_target] pick the tanks).
 ## [param abilities_cfg] = `controls.json` `abilities` (the key names in the help text; empty = Q / E and 1-3).
+## [param map_choices] = [method MapMath.map_choices] (empty = no Map option, [param start_names] stay), [param default_map] pre-selects one.
 func setup(db: DataDB, start_names: PackedStringArray, default_player: String, default_target: String,
 		default_start: String, default_opponent: String, menu_cfg: Dictionary, shared_settings: SandboxSettings = null,
-		abilities_cfg: Dictionary = {}) -> void:
+		abilities_cfg: Dictionary = {}, map_choices: Array[Dictionary] = [], default_map: String = "") -> void:
+	_db = db
+	_maps = map_choices
 	settings = shared_settings
 	if settings == null:
 		settings = SandboxSettings.defaults(db)
@@ -55,7 +62,15 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 		if start_names[i] == default_start:
 			_start.select(i)
 	Opponent.fill(_opponent, default_opponent)
-	for pair: Array in [["Start", _start], ["Opponent", _opponent]]:
+	var pairs: Array = [["Start", _start], ["Opponent", _opponent]]
+	if not _maps.is_empty():
+		for i in _maps.size():
+			_map.add_item(String(_maps[i]["label"]))
+			if _maps[i]["id"] == default_map:
+				_map.select(i)
+		_map.item_selected.connect(func(i: int) -> void: _fill_starts(db.map(String(_maps[i]["id"])), String(_maps[i]["default_start"])))
+		pairs.push_front(["Map", _map])
+	for pair: Array in pairs:
 		var l := Label.new()
 		l.text = pair[0]
 		row.add_child(l)
@@ -79,6 +94,22 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 			String(_opponent.get_item_metadata(_opponent.selected))))
 	box.add_child(go)
 	go.grab_focus.call_deferred()
+
+
+## The id of the chosen map ("" without a Map option).
+func selected_map() -> String:
+	return "" if _maps.is_empty() else String(_maps[maxi(_map.selected, 0)]["id"])
+
+
+## Refills the Start list with the scenarios of [param map_dict] (a raw `maps/<id>.json`), sorted, selecting [param pick].
+func _fill_starts(map_dict: Dictionary, pick: String) -> void:
+	_start.clear()
+	var names: Array = (map_dict["starts"] as Dictionary).keys()
+	names.sort()
+	for i in names.size():
+		_start.add_item(String(names[i]))
+		if names[i] == pick:
+			_start.select(i)
 
 
 ## Shows the current [member settings] in the controls (after the duel changed them, e.g. from command-line loadouts).

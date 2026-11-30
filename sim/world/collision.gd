@@ -1,8 +1,8 @@
 class_name Collision
 extends RefCounted
-## Tank collisions: SAT push-out of hull boxes against obstacles, wrecks, other tanks and the map bounds
+## Tank collisions: SAT push-out of hull boxes against obstacles, water, wrecks, other tanks and the map bounds
 ## (design/specs/architecture.md "World and coordinates"). Deterministic: tanks by id, pairs i < j, obstacles in
-## map order, then wrecks in creation order.
+## map order, then water in map order, then wrecks in creation order.
 
 ## Fixed number of relaxation passes per tick (pushes can push into a second obstacle).
 const ITERATIONS: int = 4
@@ -73,6 +73,9 @@ static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEve
 				continue
 			for ob in map.obstacles:
 				if _tank_vs_poly(t, hulls, ob.poly, ob.id, state, rules, previous, now, events):
+					moved = true
+			for wa in map.water:   # tanks cannot cross water (shells and sight do)
+				if _tank_vs_poly(t, hulls, wa.poly, wa.id, state, rules, previous, now, events):
 					moved = true
 			for w in state.wrecks:
 				if _tank_vs_poly(t, hulls, w.poly, w.id, state, rules, previous, now, events):

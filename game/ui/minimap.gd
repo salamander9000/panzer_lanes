@@ -1,0 +1,172 @@
+class_name Minimap
+extends Control
+## Corner minimap (north up) of the match's map: bounds, water, cliffs, woods (dots), buildings, lanes and the objectives as icons
+## in team colour (static layer, drawn once per match), then the own tank (arrow), allies and enemies only while the player's team
+## sees them ([SightView.seen]) every frame. View only: it reads the [MapDef], the tank states and the sight cache. Size, corner and
+## colours: `data/view/minimap.json`; the key that shows / hides it: `controls.json` `minimap_key` (handled by the duel).
+
+var _cfg: Dictionary = {}
+var _map: MapDef = null
+var _match: Match = null
+var _own_id: int = 0
+var _sight: SightView = null
+var _map_px: Vector2 = Vector2.ZERO   # the map's box inside the padding
+var _pad: float = 0.0
+var _static: Control = Control.new()    # the drawn-once layer
+var _dynamic: Control = Control.new()   # the tanks, redrawn every frame (a later child draws above the static one)
+
+
+## Sets the minimap up for [param map] ([param cfg] = `minimap.json`); shown until [method toggle].
+func setup(cfg: Dictionary, map: MapDef) -> void:
+	_cfg = cfg
+	_map = map
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pad = float(cfg["pad_px"])
+	_map_px = MapMath.minimap_size(map.bounds_max - map.bounds_min, float(cfg["max_px"]))
+	var box := _map_px + Vector2(_pad, _pad) * 2.0
+	custom_minimum_size = box
+	size = box
+	_place(String(cfg["corner"]), float(cfg["margin_px"]), box)
+	_static.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_static.size = box
+	_dynamic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dynamic.size = box
+	if _static.get_parent() == null:
+		add_child(_static)
+		add_child(_dynamic)
+		_static.draw.connect(_draw_static)
+		_dynamic.draw.connect(_draw_dynamic)
+	_static.queue_redraw()
+
+
+## Binds the running match: [param own_id] = the player's tank, [param sight] = what the team sees.
+func bind(m: Match, own_id: int, sight: SightView) -> void:
+	_match = m
+	_own_id = own_id
+	_sight = sight
+	_dynamic.queue_redraw()
+
+
+## Forgets the match (the start panel is up): nothing dynamic is drawn.
+func unbind() -> void:
+	_match = null
+	_sight = null
+	_dynamic.queue_redraw()
+
+
+## Shows / hides the minimap.
+func toggle() -> void:
+	visible = not visible
+
+
+func _process(_delta: float) -> void:
+	if visible:
+		_dynamic.queue_redraw()
+
+
+func _place(corner: String, margin: float, box: Vector2) -> void:
+	var right := corner.ends_with("right")
+	var bottom := corner.begins_with("bottom")
+	anchor_left = 1.0 if right else 0.0
+	anchor_right = anchor_left
+	anchor_top = 1.0 if bottom else 0.0
+	anchor_bottom = anchor_top
+	offset_left = -margin - box.x if right else margin
+	offset_right = offset_left + box.x
+	offset_top = -margin - box.y if bottom else margin
+	offset_bottom = offset_top + box.y
+	grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END
+	grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
+
+
+## World (x, z) -> pixel inside this control.
+func to_px(p: Vector2) -> Vector2:
+	return MapMath.world_to_minimap(p, _map.bounds_min, _map.bounds_max, _map_px) + Vector2(_pad, _pad)
+
+
+func _team_color(team: int) -> Color:
+	return ViewUtil.color(_cfg["team_colors"][str(team) if team >= 0 else "neutral"])
+
+
+func _poly_px(poly: ConvexPoly) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in poly.points:
+		out.append(to_px(p))
+	return out
+
+
+func _draw_static() -> void:
+	var c := _static
+	c.draw_rect(Rect2(Vector2.ZERO, size), ViewUtil.color(_cfg["background"]))
+	c.draw_rect(Rect2(Vector2(_pad, _pad), _map_px), ViewUtil.color(_cfg["ground"]))
+	for ob in _map.water:
+		c.draw_colored_polygon(_poly_px(ob.poly), ViewUtil.color(_cfg["water"]))
+	var wood_px := float(_cfg["wood_px"])
+	for ob in _map.obstacles:
+		if ob.look == "tree":
+			var at := to_px(ob.poly.centroid)
+			c.draw_rect(Rect2(at - Vector2(wood_px, wood_px) * 0.5, Vector2(wood_px, wood_px)), ViewUtil.color(_cfg["wood"]))
+		elif ob.terrain == &"cliff":
+			c.draw_colored_polygon(_poly_px(ob.poly), ViewUtil.color(_cfg["cliff"]))
+		elif ob.high:
+			c.draw_colored_polygon(_poly_px(ob.poly), ViewUtil.color(_cfg["building"]))
+		elif ob.look == "wall":
+			c.draw_colored_polygon(_poly_px(ob.poly), ViewUtil.color(_cfg["wall"]))
+	for lane in _map.lanes:
+		var line := PackedVector2Array()
+		for p in lane.points:
+			line.append(to_px(p))
+		c.draw_polyline(line, ViewUtil.color(_cfg["lane"]), float(_cfg["lane_px"]), true)
+	var span := _map.bounds_max - _map.bounds_min
+	var px_per_m := _map_px.x / maxf(span.x, 0.0001)
+	for o in _map.objectives:
+		_draw_objective(c, o, px_per_m)
+	c.draw_rect(Rect2(Vector2(_pad, _pad), _map_px), ViewUtil.color(_cfg["border"]), false, float(_cfg["border_px"]))
+
+
+func _draw_objective(c: Control, o: ObjectiveDef, px_per_m: float) -> void:
+	var col := _team_color(o.team)
+	var at := to_px(o.pos)
+	var r := float(_cfg["objective_px"])
+	if o.kind != &"spawn" and o.kind != &"bunker":
+		var ring := Color(col.r, col.g, col.b, float(_cfg["objective_ring_alpha"]))
+		c.draw_arc(at, maxf(o.radius_m * px_per_m, r), 0.0, TAU, 24, ring, 1.0, true)
+	match o.kind:
+		&"hq":
+			c.draw_rect(Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), col)
+		&"depot":
+			c.draw_circle(at, r, col)
+		&"supply":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r * 1.2), at + Vector2(r * 1.2, 0),
+				at + Vector2(0, r * 1.2), at + Vector2(-r * 1.2, 0)]), col)
+		&"repair":
+			c.draw_rect(Rect2(at + Vector2(-r, -r * 0.35), Vector2(r * 2.0, r * 0.7)), col)
+			c.draw_rect(Rect2(at + Vector2(-r * 0.35, -r), Vector2(r * 0.7, r * 2.0)), col)
+		&"observation":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r * 1.2), at + Vector2(r, r * 0.8),
+				at + Vector2(-r, r * 0.8)]), col)
+		&"bunker":
+			c.draw_rect(Rect2(at - Vector2(1.5, 1.5), Vector2(3, 3)), col)
+		_:   # spawn: a small hollow circle
+			c.draw_arc(at, r * 0.5, 0.0, TAU, 12, col, 1.0, true)
+
+
+func _draw_dynamic() -> void:
+	if _match == null or _map == null:
+		return
+	var tank_px := float(_cfg["tank_px"])
+	for t in _match.state.tanks:
+		if not t.alive or t.id == _own_id:
+			continue
+		var friendly := t.team == _match.state.tanks[_own_id].team
+		if not friendly and not _sight.seen.has(t.id):
+			continue
+		_dynamic.draw_circle(to_px(t.pos), tank_px, ViewUtil.color(_cfg["ally_color"] if friendly else _cfg["enemy_color"]))
+	var own := _match.state.tanks[_own_id]
+	if own.alive:
+		var at := to_px(own.pos)
+		var fwd := SimMath.dir(own.heading)
+		var right := Vector2(-fwd.y, fwd.x)
+		var a := float(_cfg["arrow_px"])
+		_dynamic.draw_colored_polygon(PackedVector2Array([at + fwd * a, at - fwd * a * 0.7 + right * a * 0.6, at - fwd * a * 0.3,
+			at - fwd * a * 0.7 - right * a * 0.6]), ViewUtil.color(_cfg["own_color"]))

@@ -9,3 +9,8 @@ var high: bool = false
 var poly: ConvexPoly = null
 ## Height of the obstacle (m, ADR 0020): a shell inside the footprint below this height hits it.
 var height_m: float = 0.0
+## What the shape is: `&"obstacle"` (default), `&"cliff"` (a tall obstacle, in [member MapDef.obstacles]), `&"water"`
+## (in [member MapDef.water]: blocks tank movement only) or `&"ground"` (a view-only decal in [member MapDef.ground]).
+var terrain: StringName = &"obstacle"
+## View-only hint for the renderer (`house`, `river`, `road`, ...); the sim ignores it. "" = none.
+var look: String = ""

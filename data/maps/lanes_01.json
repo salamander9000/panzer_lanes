@@ -1,0 +1,81 @@
+{
+  "id": "lanes_01",
+  "name": "Lanes 01 (5v5, greybox)",
+  "bounds": {"min": [-300, -150], "max": [300, 150]},
+  "lanes": [
+    {"id": "lane_main", "name": "Village road", "points": [[-245, 0], [-130, 0], [0, 0], [130, 0], [245, 0]], "width_m": 12},
+    {"id": "lane_field", "name": "S-field", "points": [[-245, 0], [-245, -22.5], [-220, -60], [-150, -95], [-70, -95], [0, 0], [70, 95], [150, 95], [220, 60], [245, 22.5], [245, 0]], "width_m": 12}
+  ],
+  "ground": [
+  ],
+  "obstacles": [
+    {"id": "hq_w", "kind": "box", "height": "high", "height_m": 8, "look": "hq", "center": [-266, 0], "size": [12, 12], "heading_deg": 0},
+    {"id": "hq_e", "kind": "box", "height": "high", "height_m": 8, "look": "hq", "center": [266, 0], "size": [12, 12], "heading_deg": 180},
+    {"id": "bunker_hq_w_n", "kind": "box", "height": "high", "height_m": 2.5, "look": "bunker", "center": [-224, -22], "size": [6, 6], "heading_deg": 0},
+    {"id": "bunker_hq_e_s", "kind": "box", "height": "high", "height_m": 2.5, "look": "bunker", "center": [224, 22], "size": [6, 6], "heading_deg": 180},
+    {"id": "bunker_hq_w_s", "kind": "box", "height": "high", "height_m": 2.5, "look": "bunker", "center": [-232, 27], "size": [6, 6], "heading_deg": 0},
+    {"id": "bunker_hq_e_n", "kind": "box", "height": "high", "height_m": 2.5, "look": "bunker", "center": [232, -27], "size": [6, 6], "heading_deg": 180},
+    {"id": "bld_depot_w", "kind": "box", "height": "high", "height_m": 4, "look": "depot", "center": [-130, 13], "size": [6, 6], "heading_deg": 0},
+    {"id": "bld_depot_e", "kind": "box", "height": "high", "height_m": 4, "look": "depot", "center": [130, -13], "size": [6, 6], "heading_deg": 180},
+    {"id": "pillbox_depot_w", "kind": "box", "height": "high", "height_m": 2.5, "look": "pillbox", "center": [-130, 35], "size": [6, 6], "heading_deg": 0},
+    {"id": "pillbox_depot_e", "kind": "box", "height": "high", "height_m": 2.5, "look": "pillbox", "center": [130, -35], "size": [6, 6], "heading_deg": 180},
+    {"id": "sandbags_depot_w", "kind": "box", "height": "low", "height_m": 1, "look": "sandbags", "center": [-142, -15], "size": [6, 1.2], "heading_deg": 0},
+    {"id": "sandbags_depot_e", "kind": "box", "height": "low", "height_m": 1, "look": "sandbags", "center": [142, 15], "size": [6, 1.2], "heading_deg": 180},
+    {"id": "traps_depot_w", "kind": "box", "height": "low", "height_m": 1, "look": "tank_traps", "center": [-118, 16], "size": [5, 1.5], "heading_deg": 0},
+    {"id": "traps_depot_e", "kind": "box", "height": "low", "height_m": 1, "look": "tank_traps", "center": [118, -16], "size": [5, 1.5], "heading_deg": 180},
+    {"id": "house_w1", "kind": "box", "height": "high", "height_m": 5, "look": "house", "center": [-205, 32], "size": [14, 18], "heading_deg": 0},
+    {"id": "house_e1", "kind": "box", "height": "high", "height_m": 5, "look": "house", "center": [205, -32], "size": [14, 18], "heading_deg": 180},
+    {"id": "house_w2", "kind": "box", "height": "high", "height_m": 5, "look": "house", "center": [-165, -36], "size": [18, 16], "heading_deg": 0},
+    {"id": "house_e2", "kind": "box", "height": "high", "height_m": 5, "look": "house", "center": [165, 36], "size": [18, 16], "heading_deg": 180},
+    {"id": "house_w3", "kind": "box", "height": "high", "height_m": 5, "look": "house", "center": [-92, 34], "size": [16, 18], "heading_deg": 0},
+    {"id": "house_e3", "kind": "box", "height": "high", "height_m": 5, "look": "house", "center": [92, -34], "size": [16, 18], "heading_deg": 180},
+    {"id": "house_w4", "kind": "box", "height": "high", "height_m": 5, "look": "house", "center": [-48, -25], "size": [14, 14], "heading_deg": 0},
+    {"id": "house_e4", "kind": "box", "height": "high", "height_m": 5, "look": "house", "center": [48, 25], "size": [14, 14], "heading_deg": 180},
+    {"id": "house_w5", "kind": "box", "height": "high", "height_m": 5, "look": "house", "center": [-35, 40], "size": [16, 18], "heading_deg": 0},
+    {"id": "house_e5", "kind": "box", "height": "high", "height_m": 5, "look": "house", "center": [35, -40], "size": [16, 18], "heading_deg": 180},
+    {"id": "barn_w", "kind": "poly", "height": "high", "height_m": 7, "look": "barn", "points": [[-151, -130], [-139, -130], [-139, -120], [-151, -120]]},
+    {"id": "barn_e", "kind": "poly", "height": "high", "height_m": 7, "look": "barn", "points": [[151, 130], [139, 130], [139, 120], [151, 120]]},
+    {"id": "wall_mid_w", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [-24, -13], "size": [1.2, 6], "heading_deg": 0},
+    {"id": "wall_mid_e", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [24, 13], "size": [1.2, 6], "heading_deg": 180},
+    {"id": "wall_depot_w_outer", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [-155, -18], "size": [1.2, 12], "heading_deg": 0},
+    {"id": "wall_depot_e_outer", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [155, 18], "size": [1.2, 12], "heading_deg": 180},
+    {"id": "wall_depot_w_inner", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [-107, 18], "size": [1.2, 12], "heading_deg": 0},
+    {"id": "wall_depot_e_inner", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [107, -18], "size": [1.2, 12], "heading_deg": 180},
+    {"id": "hedge_w1", "kind": "box", "height": "low", "height_m": 1.4, "look": "hedge", "center": [-205, -47], "size": [24, 1.5], "heading_deg": 0},
+    {"id": "hedge_e1", "kind": "box", "height": "low", "height_m": 1.4, "look": "hedge", "center": [205, 47], "size": [24, 1.5], "heading_deg": 180},
+    {"id": "ridge_w", "kind": "box", "terrain": "cliff", "height": "high", "height_m": 10, "look": "rock", "center": [-110, -62], "size": [50, 8], "heading_deg": 0},
+    {"id": "ridge_e", "kind": "box", "terrain": "cliff", "height": "high", "height_m": 10, "look": "rock", "center": [110, 62], "size": [50, 8], "heading_deg": 180},
+    {"id": "wall_escape_w", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [-75, -118], "size": [14, 1.2], "heading_deg": 0},
+    {"id": "wall_escape_e", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [75, 118], "size": [14, 1.2], "heading_deg": 180}
+  ],
+  "objectives": [
+    {"id": "hq_w", "kind": "hq", "team": 0, "pos": [-260, 0], "radius_m": 26, "label": "HQ"},
+    {"id": "hq_e", "kind": "hq", "team": 1, "pos": [260, 0], "radius_m": 26, "label": "HQ"},
+    {"id": "spawn_w", "kind": "spawn", "team": 0, "pos": [-245, 0], "radius_m": 8, "label": "Spawn"},
+    {"id": "spawn_e", "kind": "spawn", "team": 1, "pos": [245, 0], "radius_m": 8, "label": "Spawn"},
+    {"id": "bunker_hq_w_n", "kind": "bunker", "team": 0, "pos": [-224, -22], "radius_m": 6, "label": "AT bunker"},
+    {"id": "bunker_hq_e_s", "kind": "bunker", "team": 1, "pos": [224, 22], "radius_m": 6, "label": "AT bunker"},
+    {"id": "bunker_hq_w_s", "kind": "bunker", "team": 0, "pos": [-232, 27], "radius_m": 6, "label": "AT bunker"},
+    {"id": "bunker_hq_e_n", "kind": "bunker", "team": 1, "pos": [232, -27], "radius_m": 6, "label": "AT bunker"},
+    {"id": "depot_w", "kind": "depot", "team": 0, "pos": [-130, 0], "radius_m": 22, "label": "Depot"},
+    {"id": "depot_e", "kind": "depot", "team": 1, "pos": [130, 0], "radius_m": 22, "label": "Depot"},
+    {"id": "pillbox_depot_w", "kind": "bunker", "team": 0, "pos": [-130, 35], "radius_m": 6, "label": "Pillbox"},
+    {"id": "pillbox_depot_e", "kind": "bunker", "team": 1, "pos": [130, -35], "radius_m": 6, "label": "Pillbox"}
+  ],
+  "starts": {
+    "hq": [
+      {"team": 0, "pos": [-245, 0], "heading_deg": 90},
+      {"team": 1, "pos": [245, 0], "heading_deg": 270}
+    ],
+    "free_roam": [
+      {"team": 0, "pos": [-100, 0], "heading_deg": 90},
+      {"team": 1, "pos": [245, 0], "heading_deg": 270}
+    ],
+    "mid_duel": [
+      {"team": 0, "pos": [-35, 0], "heading_deg": 90},
+      {"team": 1, "pos": [35, 0], "heading_deg": 270}
+    ]
+  },
+  "source": "estimated",
+  "note": "Greybox, 600 x 300 m, 5v5, all values estimated; from design/proposals/lanes_01_draft.json. Point-symmetric about the origin: every item has a twin at (-x, -z) (heading + 180, teams swapped, ids w<->e), so the west half is team 0's. Two lanes: the village road (straight, the depot lane) and the S-field route (crosses the road at the centre); a cliff ridge (NW / SE) hides a flank. The HQ AT bunkers and depot buildings are 9+ m off the lane centre lines. Generated by tools/maps/gen_maps.py: edit the generator, not this file."
+}

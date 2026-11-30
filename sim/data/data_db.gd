@@ -265,7 +265,15 @@ const _MAP_SCHEMA: Dictionary = {
 	"bounds": {"min": "vec2", "max": "vec2"},
 	"obstacles": "arr",   # elements checked separately
 	"starts": {},         # scenario -> seats, checked separately
+	"ground?": "arr",     # view-only decals, checked separately
+	"lanes?": "arr",
+	"objectives?": "arr",
 }
+
+const _TERRAINS: Array[String] = ["obstacle", "water", "cliff"]
+const _OBSTACLE_LOOKS: String = "house|barn|ruin|wall|hedge|tree|rock|river|bridge_rail|hq|depot|bunker|pillbox|sandbags|tank_traps|supply|repair|observation"
+const _GROUND_LOOKS: String = "road|ford|bridge|field|mud|woods_floor|village"
+const _OBJECTIVE_KINDS: String = "hq|depot|supply|repair|observation|bunker|spawn"
 
 # View data (`data/view/*.json`): every key the game reads is required; extra keys are allowed and not checked.
 const _VIEW_DUEL_SCHEMA: Dictionary = {
@@ -274,7 +282,7 @@ const _VIEW_DUEL_SCHEMA: Dictionary = {
 	"default_player_tank": "str",
 	"default_target_tank": "str",
 	"default_start": "str",
-	"default_opponent": "enum:still|easy|normal|hard",
+	"default_opponent": "enum:none|still|easy|normal|hard",
 	"player_team": "int",
 	"target_team": "int",
 	"demo_gap_m": "pos",
@@ -282,6 +290,34 @@ const _VIEW_DUEL_SCHEMA: Dictionary = {
 	"default_loadouts?": "obj",   # tank id -> {gun?, kit?, engine?}: checked in _check_view_references
 	"sandbox_pen_spread_frac?": "frac",   # the sandbox pen spread switch's value (SandboxSettings)
 	"sandbox_readout_range_m?": "nonneg",   # the loadout panel reads the penetration numbers at this distance
+	"maps?": "arr",   # start panel map choices {id, label, default_start, camera_margin_m?}: _check_view_references
+}
+
+const _VIEW_MINIMAP_SCHEMA: Dictionary = {
+	"corner": "enum:top_left|top_right|bottom_left|bottom_right",
+	"margin_px": "nonneg",
+	"max_px": "pos",
+	"pad_px": "nonneg",
+	"background": "color",
+	"border": "color",
+	"border_px": "nonneg",
+	"ground": "color",
+	"water": "color",
+	"cliff": "color",
+	"building": "color",
+	"wall": "color",
+	"wood": "color",
+	"wood_px": "pos",
+	"lane": "color",
+	"lane_px": "pos",
+	"objective_px": "pos",
+	"objective_ring_alpha": "frac",
+	"team_colors": {"0": "color", "1": "color", "neutral": "color"},
+	"own_color": "color",
+	"ally_color": "color",
+	"enemy_color": "color",
+	"tank_px": "pos",
+	"arrow_px": "pos",
 }
 
 const _VIEW_FOG_SCHEMA: Dictionary = {
@@ -345,12 +381,49 @@ const _VIEW_CONTROLS_SCHEMA: Dictionary = {
 		"min_throttle": "nonneg",
 	},
 	"abilities": {"keys": {"Q": "str", "E": "str"}, "pick_keys": "strs"},
+	"minimap_key": "str",   # OS key name (physical-key independent): toggles the minimap
 }
 
 ## Icon shapes `AbilityIcons` can draw (`hud.json` `ability_ui.icons.<ability id>.shape`).
 const _ICON_SHAPES: PackedStringArray = ["chevron", "cloud", "shield", "eye", "cross", "target", "bullet", "back", "gyro", "block"]
 
+## Looks of `world.json` `map.looks` (obstacle looks drawn as prisms; `tree` and `river` have their own drawing) and the
+## structure looks (`map.structures`: a glb placed on the footprint; they also need an entry in `looks` for the fallback prism).
+const _MAP_PRISM_LOOKS: PackedStringArray = ["house", "barn", "ruin", "wall", "hedge", "rock", "bridge_rail", "hq", "depot",
+		"supply", "repair", "observation", "bunker", "pillbox", "sandbags", "tank_traps"]
+const _MAP_STRUCTURE_LOOKS: PackedStringArray = ["bunker", "pillbox", "sandbags", "tank_traps"]
+
 const _VIEW_WORLD_SCHEMA: Dictionary = {
+	"map": {
+		"water": {"color": "color", "y_m": "nonneg"},
+		"lane": {
+			"color": "color",
+			"y_m": "nonneg",
+			"miter_limit": "pos",
+			"name": {"font_size": "int+", "pixel_size": "pos", "color": "color", "at_frac": "frac", "y_m": "nonneg"},
+		},
+		"structure_height_slack": "pos",
+		"tree": {
+			"trunk_color": "color",
+			"canopy_colors": "arr",
+			"trunk_radius_m": "pos",
+			"trunk_frac": "frac",
+			"canopy_radius_mult": "pos",
+			"size_var": "frac",
+			"trunk_segments": "int+",
+			"canopy_segments": "int+",
+		},
+		"objective": {
+			"team_colors": {"0": "color", "1": "color", "neutral": "color"},
+			"ring_width_m": "pos",
+			"ring_alpha": "frac",
+			"fill_alpha": "frac",
+			"y_m": "nonneg",
+			"segments": "int+",
+			"roof_team_mix": "frac",
+			"label": {"pixel_size": "pos", "outline_px": "nonneg", "outline_color": "color", "white_mix": "frac"},
+		},
+	},
 	"ground": {
 		"color": "color",
 		"grid_color": "color",
@@ -1502,6 +1575,9 @@ func _load_view(root: String) -> void:
 			"world":
 				_check_obj(d, _VIEW_WORLD_SCHEMA, rel, "")
 				_check_world_light(d, rel)
+				_check_world_map(d, rel)
+			"minimap":
+				_check_obj(d, _VIEW_MINIMAP_SCHEMA, rel, "")
 			"hud":
 				_check_obj(d, _VIEW_HUD_SCHEMA, rel, "")
 				_check_ability_ui(d, rel)
@@ -1517,6 +1593,48 @@ func _load_view(root: String) -> void:
 				_check_obj(d, _VIEW_MODELS_SCHEMA, rel, "")
 				_check_models(d, rel)
 		_view[name] = _freeze(d)
+
+
+## `world.json` `map`: every ground look, prism look, structure and objective kind has its entry (the per-look tables are
+## checked here because their keys are data), the tree canopy colours are colours and each structure model file exists.
+func _check_world_map(d: Dictionary, rel: String) -> void:
+	var m: Variant = d.get("map")
+	if not (m is Dictionary):
+		return   # the schema check reported it
+	var tables: Array = [
+		["ground_looks", _GROUND_LOOKS.split("|"), {"color": "color", "y_m": "nonneg"}],
+		["looks", _MAP_PRISM_LOOKS, {"wall": "color", "roof": "color", "team_roof?": "bool"}],
+		["structures", _MAP_STRUCTURE_LOOKS, {"model": "str", "footprint_m": "vec2", "height_m": "nonneg"}],
+	]
+	if (m as Dictionary).get("objective") is Dictionary:
+		tables.append(["objective.kinds", _OBJECTIVE_KINDS.split("|"),
+				{"font_size": "int+", "label_height_m": "nonneg", "label_alpha": "frac", "alpha_mul": "frac"}])
+	for table: Array in tables:
+		var path := String(table[0])
+		var node: Variant = m
+		for part in path.split("."):
+			node = (node as Dictionary).get(part) if node is Dictionary else null
+		if not (node is Dictionary):
+			_err(rel, "map." + path, "missing required object (one entry per %s)" % ", ".join(table[1]))
+			continue
+		for key: String in table[1]:
+			var entry_path := "map.%s.%s" % [path, key]
+			var entry: Variant = (node as Dictionary).get(key)
+			if not (entry is Dictionary):
+				_err(rel, entry_path, "expected an object, got %s" % _describe(entry))
+				continue
+			_check_obj(entry, table[2], rel, entry_path)
+			if path == "objective.kinds" and typeof(entry.get("prefix")) != TYPE_STRING:
+				_err(rel, entry_path + ".prefix", "expected a string (may be empty)")
+			if path == "structures" and entry.get("model") is String and not ResourceLoader.exists(String(entry["model"])):
+				_err(rel, entry_path + ".model", "model file '%s' not found" % entry["model"])
+	var tree: Variant = (m as Dictionary).get("tree")
+	if tree is Dictionary and (tree as Dictionary).get("canopy_colors") is Array:
+		var colors: Array = tree["canopy_colors"]
+		if colors.is_empty():
+			_err(rel, "map.tree.canopy_colors", "needs at least one colour")
+		for i in colors.size():
+			_check_value(colors[i], "color", rel, "map.tree.canopy_colors[%d]" % i)
 
 
 ## `hud.json` `ability_ui`: `texts` values are strings, every `icons.<id>` has a known `shape` and a `color`.
@@ -1665,6 +1783,25 @@ func _check_references() -> void:
 	_check_ability_references()
 
 
+## One entry of `view/duel.json` `maps`: `{id, label, default_start, camera_margin_m?}` with a known map and one of its starts.
+func _check_duel_map_choice(e: Variant, path: String, listed: Dictionary) -> void:
+	if not (e is Dictionary):
+		_err("view/duel.json", path, "expected an object {id, label, default_start}, got %s" % _describe(e))
+		return
+	_check_obj(e, {"id": "str", "label": "str", "default_start": "str", "camera_margin_m?": "nonneg"}, "view/duel.json", path)
+	var id: Variant = e.get("id")
+	if id is String and not _maps.has(id):
+		_err("view/duel.json", path + ".id", "unknown map id '%s'" % id)
+	elif id is String:
+		if listed.has(id):
+			_err("view/duel.json", path + ".id", "duplicate map '%s'" % id)
+		listed[id] = true
+		var starts: Variant = _maps[id].get("starts")
+		var start: Variant = e.get("default_start")
+		if start is String and starts is Dictionary and not (starts as Dictionary).has(start):
+			_err("view/duel.json", path + ".default_start", "map '%s' has no start '%s'" % [id, start])
+
+
 ## Cross references of `view/duel.json` (defaults exist) and `view/audio.json` (caliber map points at real cues).
 func _check_view_references() -> void:
 	var duel: Variant = _view.get("duel")
@@ -1692,6 +1829,13 @@ func _check_view_references() -> void:
 			var starts: Variant = _maps[map_id].get("starts")
 			if starts is Dictionary and not (starts as Dictionary).has(start):
 				_err("view/duel.json", "default_start", "map '%s' has no start '%s'" % [map_id, start])
+		var choices: Variant = duel.get("maps")
+		if choices is Array:
+			var listed: Dictionary = {}
+			for i in (choices as Array).size():
+				_check_duel_map_choice(choices[i], "maps[%d]" % i, listed)
+			if map_id is String and not (choices as Array).is_empty() and not listed.has(map_id):
+				_err("view/duel.json", "maps", "the default map '%s' is not in the list" % map_id)
 	var models: Variant = _view.get("models")
 	if models is Dictionary and (models.get("models") is Dictionary):
 		for id: String in models["models"]:
@@ -1907,11 +2051,18 @@ func _check_tank_rules(d: Dictionary, rel: String, side_folder: String) -> void:
 
 func _check_map(d: Dictionary, rel: String) -> void:
 	var bounds: Variant = d.get("bounds")
+	var has_bounds := false
+	var b_lo := Vector2.ZERO
+	var b_hi := Vector2.ZERO
 	if bounds is Dictionary and _is_vec2(bounds.get("min")) and _is_vec2(bounds.get("max")):
 		var lo: Array = bounds["min"]
 		var hi: Array = bounds["max"]
 		if float(lo[0]) >= float(hi[0]) or float(lo[1]) >= float(hi[1]):
 			_err(rel, "bounds", "min must be below max in both x and z")
+		else:
+			has_bounds = true
+			b_lo = Vector2(float(lo[0]), float(lo[1]))
+			b_hi = Vector2(float(hi[0]), float(hi[1]))
 	var obstacles: Variant = d.get("obstacles")
 	if obstacles is Array:
 		var seen := {}
@@ -1922,6 +2073,36 @@ func _check_map(d: Dictionary, rel: String) -> void:
 				_err(rel, path, "expected an object, got %s" % _describe(o))
 				continue
 			_check_obstacle(o, rel, path, seen)
+	var ground: Variant = d.get("ground")
+	if ground is Array:
+		var seen_ground := {}
+		for i in (ground as Array).size():
+			var path := "ground[%d]" % i
+			var g: Variant = ground[i]
+			if not (g is Dictionary):
+				_err(rel, path, "expected an object, got %s" % _describe(g))
+				continue
+			_check_ground(g, rel, path, seen_ground)
+	var lanes: Variant = d.get("lanes")
+	if lanes is Array:
+		var seen_lanes := {}
+		for i in (lanes as Array).size():
+			var path := "lanes[%d]" % i
+			var l: Variant = lanes[i]
+			if not (l is Dictionary):
+				_err(rel, path, "expected an object, got %s" % _describe(l))
+				continue
+			_check_lane(l, rel, path, seen_lanes)
+	var objectives: Variant = d.get("objectives")
+	if objectives is Array:
+		var seen_obj := {}
+		for i in (objectives as Array).size():
+			var path := "objectives[%d]" % i
+			var ob: Variant = objectives[i]
+			if not (ob is Dictionary):
+				_err(rel, path, "expected an object, got %s" % _describe(ob))
+				continue
+			_check_objective(ob, rel, path, seen_obj, has_bounds, b_lo, b_hi)
 	var starts: Variant = d.get("starts")
 	if starts is Dictionary:
 		if (starts as Dictionary).is_empty():
@@ -1941,16 +2122,53 @@ func _check_map(d: Dictionary, rel: String) -> void:
 				_check_obj(seat, {"team": "int", "pos": "vec2", "heading_deg": "float"}, rel, seat_path)
 				if _is_num(seat.get("team")) and not [0.0, 1.0].has(float(seat["team"])):
 					_err(rel, seat_path + ".team", "must be 0 or 1, got %s" % str(seat["team"]))
+				if has_bounds and _is_vec2(seat.get("pos")) and not _in_bounds(seat["pos"], b_lo, b_hi):
+					_err(rel, seat_path + ".pos", "start position is outside the map bounds")
+
+
+func _in_bounds(pos: Array, lo: Vector2, hi: Vector2) -> bool:
+	var x := float(pos[0])
+	var z := float(pos[1])
+	return x >= lo.x and x <= hi.x and z >= lo.y and z <= hi.y
 
 
 func _check_obstacle(o: Dictionary, rel: String, path: String, seen: Dictionary) -> void:
-	_check_obj(o, {"id": "str", "kind": "enum:box|poly", "height": "enum:low|high", "height_m?": "pos"}, rel, path)
+	_check_obj(o, {"id": "str", "kind": "enum:box|poly", "height_m?": "pos", "look?": "enum:" + _OBSTACLE_LOOKS,
+			"terrain?": "enum:" + "|".join(_TERRAINS)}, rel, path)
+	var terrain: Variant = o.get("terrain", "obstacle")
+	match terrain:
+		"water":
+			for key in ["height", "height_m"]:
+				if o.has(key):
+					_err(rel, _join(path, key), "water has no height (it only blocks tank movement); remove the key")
+		"cliff":
+			if o.get("height") != "high":
+				_err(rel, path + ".height", "a cliff must have height \"high\"")
+			if not o.has("height_m"):
+				_err(rel, path + ".height_m", "a cliff needs height_m (> 0)")
+		_:
+			_check_obj(o, {"height": "enum:low|high"}, rel, path)
 	if o.get("id") is String:
 		if seen.has(o["id"]):
 			_err(rel, path + ".id", "duplicate obstacle id '%s'" % o["id"])
 		seen[o["id"]] = true
 		if (o["id"] as String).begins_with("wreck_"):
 			_err(rel, path + ".id", "obstacle ids must not start with 'wreck_' (reserved for wrecks)")
+	_check_shape(o, rel, path)
+
+
+## View-only ground area: an id, a `look` and a convex shape (no height, never collides).
+func _check_ground(g: Dictionary, rel: String, path: String, seen: Dictionary) -> void:
+	_check_obj(g, {"id": "str", "kind": "enum:box|poly", "look": "enum:" + _GROUND_LOOKS}, rel, path)
+	if g.get("id") is String:
+		if seen.has(g["id"]):
+			_err(rel, path + ".id", "duplicate ground id '%s'" % g["id"])
+		seen[g["id"]] = true
+	_check_shape(g, rel, path)
+
+
+## The shape keys of a box / poly entry (obstacles and ground).
+func _check_shape(o: Dictionary, rel: String, path: String) -> void:
 	match o.get("kind"):
 		"box":
 			_check_obj(o, {"center": "vec2", "size": "vec2", "heading_deg?": "float"}, rel, path)
@@ -1969,6 +2187,39 @@ func _check_obstacle(o: Dictionary, rel: String, path: String, seen: Dictionary)
 					ok = false
 			if ok and not _is_convex(points):
 				_err(rel, path + ".points", "polygon must be convex")
+
+
+func _check_lane(l: Dictionary, rel: String, path: String, seen: Dictionary) -> void:
+	_check_obj(l, {"id": "str", "name": "str", "width_m": "pos", "points": "arr"}, rel, path)
+	if l.get("id") is String:
+		if seen.has(l["id"]):
+			_err(rel, path + ".id", "duplicate lane id '%s'" % l["id"])
+		seen[l["id"]] = true
+	var points: Variant = l.get("points")
+	if points is Array:
+		if (points as Array).size() < 2:
+			_err(rel, path + ".points", "a lane needs at least 2 [x, z] points, got %d" % (points as Array).size())
+		for i in (points as Array).size():
+			if not _is_vec2(points[i]):
+				_err(rel, "%s.points[%d]" % [path, i], "expected [x, z] (two numbers), got %s" % _describe(points[i]))
+
+
+func _check_objective(ob: Dictionary, rel: String, path: String, seen: Dictionary, has_bounds: bool, lo: Vector2,
+		hi: Vector2) -> void:
+	_check_obj(ob, {"id": "str", "kind": "enum:" + _OBJECTIVE_KINDS, "pos": "vec2", "radius_m": "pos", "label": "str",
+			"heal_frac_s?": "nonneg"}, rel, path)
+	if ob.get("id") is String:
+		if seen.has(ob["id"]):
+			_err(rel, path + ".id", "duplicate objective id '%s'" % ob["id"])
+		seen[ob["id"]] = true
+	if not ob.has("team"):
+		_err(rel, path + ".team", "missing required key (0, 1 or null)")
+	elif ob["team"] != null and not (_is_num(ob["team"]) and [0.0, 1.0].has(float(ob["team"]))):
+		_err(rel, path + ".team", "must be 0, 1 or null, got %s" % _describe(ob["team"]))
+	if ob.has("heal_frac_s") and ob.get("kind") != "repair":
+		_err(rel, path + ".heal_frac_s", "only a repair objective heals (kind is '%s')" % str(ob.get("kind")))
+	if has_bounds and _is_vec2(ob.get("pos")) and not _in_bounds(ob["pos"], lo, hi):
+		_err(rel, path + ".pos", "objective is outside the map bounds")
 
 
 func _is_vec2(v: Variant) -> bool:

@@ -1,0 +1,220 @@
+class_name MapView
+extends Node3D
+## The greybox terrain of a map beyond the plain obstacles of [WorldView]: ground decals (roads, fields, village, woods floor,
+## fords, the bridge deck), the lane road strips with their names, water, cliffs, houses, walls, hedges, bridge rails, trees (one
+## MultiMesh), structures (the `assets/models/structures` glbs fitted to the obstacle footprint) and the objective rings
+## ([ObjectiveView]). Static pieces are merged into a few meshes ([MeshBatch]). Heights come from the sim (`ObstacleDef.height_m`),
+## colours and model paths from `data/view/world.json` `map`. Rules: none; it only draws what the [MapDef] says.
+
+var _cfg: Dictionary = {}
+var _map: MapDef = null
+
+
+## True when [param look] is drawn here (a look with an entry in `map.looks`, `map.structures`, or `tree`); an obstacle with
+## another look (or none) stays with the plain [WorldView] prism.
+static func handles(look: String, map_cfg: Dictionary) -> bool:
+	if look == "":
+		return false
+	return look == "tree" or (map_cfg["looks"] as Dictionary).has(look) or (map_cfg["structures"] as Dictionary).has(look)
+
+
+## Draws [param map] with [param map_cfg] (= `world.json` `map`).
+func build(map: MapDef, map_cfg: Dictionary) -> void:
+	_map = map
+	_cfg = map_cfg
+	var flat := MeshBatch.new()      # decals, water, lanes: lit, no shadow
+	var solid := MeshBatch.new()     # prisms: lit, cast shadows
+	_build_ground(flat)
+	_build_water(flat)
+	_build_lanes(flat)
+	var trees: Array[ObstacleDef] = []
+	for ob in map.obstacles:
+		if not handles(ob.look, _cfg):
+			continue
+		if ob.look == "tree":
+			trees.append(ob)
+		elif (_cfg["structures"] as Dictionary).has(ob.look):
+			_place_structure(ob, solid)
+		else:
+			_add_prism(ob, solid)
+	_add_mesh(flat, false, "Ground")
+	_add_mesh(solid, true, "Solid")
+	_build_trees(trees)
+	var objectives := ObjectiveView.new()
+	objectives.name = "Objectives"
+	add_child(objectives)
+	objectives.build(map, _cfg)
+
+
+func _add_mesh(batch: MeshBatch, shadows: bool, node_name: String) -> void:
+	var mesh := batch.build()
+	if mesh == null:
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = mesh
+	var mat := ViewUtil.lit(Color.WHITE)
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true   # the data colours are sRGB like every other colour in data/view
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+# --- ground, water, lanes ------------------------------------------------------------------------------------------
+
+func _build_ground(flat: MeshBatch) -> void:
+	var looks: Dictionary = _cfg["ground_looks"]
+	var order: Array[ObstacleDef] = _map.ground.duplicate()
+	order.sort_custom(func(a: ObstacleDef, b: ObstacleDef) -> bool:   # low layers first: the later one is drawn above
+		return _ground_y(a.look) < _ground_y(b.look))
+	for g in order:
+		if not looks.has(g.look):
+			continue
+		flat.add_flat_polygon(g.poly.points, _ground_y(g.look), ViewUtil.color(looks[g.look]["color"]))
+
+
+func _ground_y(look: String) -> float:
+	var looks: Dictionary = _cfg["ground_looks"]
+	return float(looks[look]["y_m"]) if looks.has(look) else 0.0
+
+
+func _build_water(flat: MeshBatch) -> void:
+	var w: Dictionary = _cfg["water"]
+	for ob in _map.water:
+		flat.add_flat_polygon(ob.poly.points, float(w["y_m"]), ViewUtil.color(w["color"]))
+
+
+func _build_lanes(flat: MeshBatch) -> void:
+	var lane_cfg: Dictionary = _cfg["lane"]
+	var col := ViewUtil.color(lane_cfg["color"])
+	for lane in _map.lanes:
+		var edges := MapMath.strip_outline(lane.points, lane.width_m * 0.5, float(lane_cfg["miter_limit"]))
+		flat.add_flat_strip(edges[0], edges[1], float(lane_cfg["y_m"]), col)
+		_add_lane_names(lane, lane_cfg["name"])
+
+
+## The lane's name lying on the road near both ends (reads along the road, never upside down).
+func _add_lane_names(lane: LaneDef, name_cfg: Dictionary) -> void:
+	var total := MapMath.polyline_length(lane.points)
+	for frac: float in [float(name_cfg["at_frac"]), 1.0 - float(name_cfg["at_frac"])]:
+		var at := MapMath.along(lane.points, total * frac)
+		var l := Label3D.new()
+		l.name = "Name_%s_%d" % [lane.id, int(frac * 100.0)]
+		l.text = lane.name
+		l.font_size = int(name_cfg["font_size"])
+		l.pixel_size = float(name_cfg["pixel_size"])
+		l.modulate = ViewUtil.color(name_cfg["color"])
+		l.outline_size = 0
+		l.shaded = false
+		l.double_sided = false
+		l.rotation = Vector3(-PI * 0.5, MapMath.flat_text_yaw(at["dir"]), 0.0)
+		l.position = ViewUtil.v3(at["pos"], float(name_cfg["y_m"]))
+		add_child(l)
+
+
+# --- obstacles -----------------------------------------------------------------------------------------------------
+
+## Team colour of the objective (hq / depot / ...) whose ring contains [param p], nearest first; `Color(0, 0, 0, 0)` = none.
+func _team_colour_at(p: Vector2) -> Color:
+	var best := INF
+	var out := Color(0.0, 0.0, 0.0, 0.0)
+	for o in _map.objectives:
+		var d := o.pos.distance_to(p)
+		if o.team >= 0 and d <= o.radius_m and d < best:
+			best = d
+			out = ViewUtil.color(_cfg["objective"]["team_colors"][str(o.team)])
+	return out
+
+
+func _add_prism(ob: ObstacleDef, solid: MeshBatch) -> void:
+	var look: Dictionary = _cfg["looks"][ob.look]   # every look of `looks` and `structures` has a colour entry (validated)
+	var wall := ViewUtil.color(look["wall"])
+	var roof := ViewUtil.color(look["roof"])
+	if bool(look.get("team_roof", false)):
+		var team := _team_colour_at(ob.poly.centroid)
+		if team.a > 0.0:
+			roof = roof.lerp(Color(team.r, team.g, team.b, 1.0), float(_cfg["objective"]["roof_team_mix"]))
+	solid.add_prism(ob.poly, 0.0, ob.height_m, wall, roof)
+
+
+func _place_structure(ob: ObstacleDef, solid: MeshBatch) -> void:
+	var s: Dictionary = _cfg["structures"][ob.look]
+	var path := String(s["model"])
+	var scene: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
+	if scene == null or ob.poly.points.size() != 4:
+		push_warning("MapView: cannot place %s with %s; drawing a prism" % [ob.id, path])
+		_add_prism(ob, solid)
+		return
+	var fp: Array = s["footprint_m"]
+	var centre := (_map.bounds_min + _map.bounds_max) * 0.5
+	var fit := MapMath.structure_fit(ob.poly.points, Vector2(float(fp[0]), float(fp[1])), centre)
+	var k := float(fit["scale"])
+	var model_h := float(s["height_m"])
+	if model_h > 0.0 and ob.height_m > 0.0:   # a model never grows taller than the sim's height of the obstacle
+		k = minf(k, ob.height_m * float(_cfg["structure_height_slack"]) / model_h)
+	var node := scene.instantiate() as Node3D
+	node.name = ob.id
+	node.position = ViewUtil.v3(ob.poly.centroid)
+	node.rotation.y = ViewUtil.yaw_of(float(fit["heading"]))
+	node.scale = Vector3(k, k, k)
+	add_child(node)
+
+
+# --- trees ---------------------------------------------------------------------------------------------------------
+
+## One trunk cylinder and one cone canopy per tree obstacle, as two MultiMeshes (position / size from the footprint).
+func _build_trees(trees: Array[ObstacleDef]) -> void:
+	if trees.is_empty():
+		return
+	var t: Dictionary = _cfg["tree"]
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 1.0
+	trunk_mesh.bottom_radius = 1.0
+	trunk_mesh.height = 1.0
+	trunk_mesh.radial_segments = int(t["trunk_segments"])
+	trunk_mesh.rings = 1
+	var canopy_mesh := CylinderMesh.new()
+	canopy_mesh.top_radius = 0.0
+	canopy_mesh.bottom_radius = 1.0
+	canopy_mesh.height = 1.0
+	canopy_mesh.radial_segments = int(t["canopy_segments"])
+	canopy_mesh.rings = 1
+	var trunk_mm := _tree_multimesh(trunk_mesh, trees.size())
+	var canopy_mm := _tree_multimesh(canopy_mesh, trees.size())
+	var canopy_colors: Array = t["canopy_colors"]
+	for i in trees.size():
+		var ob := trees[i]
+		var fc := MapMath.footprint_circle(ob.poly)
+		var c: Vector2 = fc["centre"]
+		var h01 := MapMath.hash01(ob.id)
+		var size_k := 1.0 + (h01 - 0.5) * 2.0 * float(t["size_var"])
+		var total_h := ob.height_m * size_k
+		var trunk_h := total_h * float(t["trunk_frac"])
+		var trunk_r := float(t["trunk_radius_m"])
+		var canopy_h := total_h - trunk_h * 0.5
+		var canopy_r := float(fc["radius"]) * float(t["canopy_radius_mult"]) * size_k
+		trunk_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(trunk_r, trunk_h, trunk_r)),
+			Vector3(c.x, trunk_h * 0.5, c.y)))
+		trunk_mm.set_instance_color(i, ViewUtil.color(t["trunk_color"]))
+		canopy_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(canopy_r, canopy_h, canopy_r)),
+			Vector3(c.x, trunk_h * 0.5 + canopy_h * 0.5, c.y)))
+		canopy_mm.set_instance_color(i, ViewUtil.color(canopy_colors[int(h01 * 1000.0) % canopy_colors.size()]))
+	for pair: Array in [["Trunks", trunk_mm], ["Canopies", canopy_mm]]:
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = pair[0]
+		mmi.multimesh = pair[1]
+		var mat := ViewUtil.lit(Color.WHITE)
+		mat.vertex_color_use_as_albedo = true
+		mat.vertex_color_is_srgb = true
+		mmi.material_override = mat
+		add_child(mmi)
+
+
+func _tree_multimesh(mesh: Mesh, count: int) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = count
+	return mm

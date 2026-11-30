@@ -14,6 +14,12 @@ var zoom: float = 0.5
 ## Camera distance of the last follow update (m), for views that size things in screen pixels.
 var distance: float = 0.0
 
+## The follow camera's focus stays within [member bounds_min] .. [member bounds_max] grown by [member bounds_margin_m] (the map);
+## a negative margin = no limit (the duel arena). See [method set_bounds].
+var bounds_min: Vector2 = Vector2.ZERO
+var bounds_max: Vector2 = Vector2.ZERO
+var bounds_margin_m: float = -1.0
+
 var _cfg: Dictionary
 var _fx_shake: Dictionary
 var _offset: Vector2 = Vector2.ZERO
@@ -37,6 +43,14 @@ func setup(cfg: Dictionary, shake_cfg: Dictionary) -> void:
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT   # always the vertical fov: the world rectangle fits by distance, not by fov
 	zoom = float((cfg["follow"] as Dictionary)["zoom_default"])
 	reset()
+
+
+## Limits the follow camera's focus to the map bounds + [param margin_m] metres (negative = no limit). Only the look-ahead can move
+## the focus out of the map, the own tank is always inside it, so the clamp never pushes the own tank off the screen.
+func set_bounds(map_min: Vector2, map_max: Vector2, margin_m: float) -> void:
+	bounds_min = map_min
+	bounds_max = map_max
+	bounds_margin_m = margin_m
 
 
 ## Forgets smoothing state (new match).
@@ -113,7 +127,7 @@ func update(delta: float, own_pos: Vector2, cursor_ndc: Vector2, precise: bool, 
 		var r := CameraMath.smooth_damp(_offset, target, _offset_vel, float(f["offset_smooth_time_s"]), delta)
 		_offset = CameraMath.limit_offset(own_pos, r[0], focus_h, pitch, dist, v_fov, aspect, margin)
 		_offset_vel = r[1]
-		var focus := own_pos + _offset
+		var focus := MapMath.clamp_focus(own_pos + _offset, bounds_min, bounds_max, bounds_margin_m)
 		look3 = Vector3(focus.x, focus_h, focus.y)
 		pos3 = CameraMath.follow_position(look3, pitch, dist)
 		camera.fov = v_fov

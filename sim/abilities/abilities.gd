@@ -292,7 +292,7 @@ static func step_statuses(state: MatchState, rules: SimRules, events: Array[SimE
 
 
 ## Healing of this tick: each living tank takes the strongest of the Repair Aura of an ally (self included) in range with a
-## clear line and its own Field Repairs (out of combat); whole points move into hp, no overheal, `tank_healed` at most once a
+## clear line, its own Field Repairs (out of combat) and a map repair yard it stands in (`repair` objective, any team); whole points move into hp, no overheal, `tank_healed` at most once a
 ## second per tank (the amounts summed; flushed when the healing stops).
 static func _heal(state: MatchState, rules: SimRules, events: Array[SimEvent]) -> void:
 	var ar := state.ability_rules
@@ -316,6 +316,11 @@ static func _heal(state: MatchState, rules: SimRules, events: Array[SimEvent]) -
 		if r.def.regen_frac_s > rate and state.tick - r.last_combat_tick >= ar.field_repairs_delay_ticks:
 			rate = r.def.regen_frac_s
 			source = "field_repairs"
+		# Repair yard (map objective): any living tank inside the radius, the first strongest yard in map order wins
+		for obj in state.map.objectives:
+			if obj.kind == &"repair" and obj.heal_frac_s > rate and obj.pos.distance_to(r.pos) <= obj.radius_m:
+				rate = obj.heal_frac_s
+				source = "repair_yard"
 		var healed := 0
 		if rate > 0.0 and r.hp < r.max_hp:
 			r.heal_accum += rate * float(r.max_hp) * rules.dt

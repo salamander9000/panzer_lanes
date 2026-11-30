@@ -56,6 +56,79 @@
       1.0
     ]
   },
+  "map": {
+    "note": "Greybox look of the maps beyond plain obstacles (game/view/map_view.gd, objective_view.gd). Heights come from the sim (obstacle height_m), never from here; a look without an entry in looks / structures falls back to the plain obstacle prism. ground_looks = flat decals (y_m above the ground plane; later layers draw above). water = the flat water surface. lane = the road strip along each lane (miter_limit x half width caps sharp corners) and its name lying on the road at_frac / 1-at_frac of the way (pixel_size = metres per font pixel). looks = wall / roof colour per obstacle look; team_roof tints the roof with the colour of the objective ring the building stands in (mix = objective.roof_team_mix). structures = glb placed at the obstacle footprint: footprint_m / height_m = the model's placement footprint and height (design/specs/art_style.md structures); the model is scaled to the footprint but never taller than height_m x structure_height_slack of the obstacle, and turns to face the map centre. tree = trunk cylinder + cone canopy (MultiMesh) sized from the obstacle footprint (canopy radius = mean corner radius x canopy_radius_mult, canopy_frac of the height_m is cone, size_var = +-fraction by id hash). objective = ring of radius_m (ring_width_m wide) + faint fill in team_colors (key 0 / 1 / neutral), labels keep their screen size (fixed size: pixel_size relative to the 1080 px canvas); kinds.<kind>: prefix, font_size, label_height_m, label_alpha, alpha_mul (subtle spawn / bunker rings). All values estimated, greybox.",
+    "ground_looks": {
+      "field": {"color": [0.46, 0.48, 0.25, 1.0], "y_m": 0.02},
+      "village": {"color": [0.5, 0.46, 0.38, 1.0], "y_m": 0.025},
+      "woods_floor": {"color": [0.2, 0.3, 0.16, 1.0], "y_m": 0.025},
+      "mud": {"color": [0.34, 0.27, 0.19, 1.0], "y_m": 0.03},
+      "road": {"color": [0.5, 0.45, 0.36, 1.0], "y_m": 0.035},
+      "ford": {"color": [0.46, 0.66, 0.8, 1.0], "y_m": 0.05},
+      "bridge": {"color": [0.45, 0.34, 0.22, 1.0], "y_m": 0.06}
+    },
+    "water": {"color": [0.17, 0.4, 0.62, 1.0], "y_m": 0.04},
+    "lane": {
+      "color": [0.52, 0.47, 0.38, 1.0],
+      "y_m": 0.045,
+      "miter_limit": 2.0,
+      "name": {"font_size": 64, "pixel_size": 0.06, "color": [0.9, 0.86, 0.72, 0.55], "at_frac": 0.12, "y_m": 0.08}
+    },
+    "looks": {
+      "house": {"wall": [0.74, 0.68, 0.58, 1.0], "roof": [0.55, 0.22, 0.16, 1.0]},
+      "barn": {"wall": [0.52, 0.36, 0.24, 1.0], "roof": [0.36, 0.28, 0.22, 1.0]},
+      "ruin": {"wall": [0.45, 0.42, 0.4, 1.0], "roof": [0.36, 0.34, 0.32, 1.0]},
+      "wall": {"wall": [0.58, 0.55, 0.5, 1.0], "roof": [0.66, 0.63, 0.58, 1.0]},
+      "hedge": {"wall": [0.2, 0.37, 0.15, 1.0], "roof": [0.26, 0.45, 0.19, 1.0]},
+      "rock": {"wall": [0.43, 0.41, 0.38, 1.0], "roof": [0.52, 0.5, 0.46, 1.0]},
+      "bridge_rail": {"wall": [0.22, 0.17, 0.12, 1.0], "roof": [0.3, 0.24, 0.17, 1.0]},
+      "hq": {"wall": [0.5, 0.52, 0.55, 1.0], "roof": [0.35, 0.37, 0.4, 1.0], "team_roof": true},
+      "depot": {"wall": [0.62, 0.57, 0.42, 1.0], "roof": [0.42, 0.38, 0.3, 1.0], "team_roof": true},
+      "supply": {"wall": [0.4, 0.45, 0.3, 1.0], "roof": [0.3, 0.34, 0.22, 1.0], "team_roof": true},
+      "repair": {"wall": [0.36, 0.5, 0.56, 1.0], "roof": [0.28, 0.4, 0.45, 1.0], "team_roof": true},
+      "observation": {"wall": [0.5, 0.4, 0.28, 1.0], "roof": [0.38, 0.3, 0.2, 1.0], "team_roof": true},
+      "bunker": {"wall": [0.55, 0.55, 0.52, 1.0], "roof": [0.6, 0.6, 0.57, 1.0]},
+      "pillbox": {"wall": [0.55, 0.55, 0.52, 1.0], "roof": [0.6, 0.6, 0.57, 1.0]},
+      "sandbags": {"wall": [0.62, 0.54, 0.36, 1.0], "roof": [0.68, 0.6, 0.4, 1.0]},
+      "tank_traps": {"wall": [0.3, 0.32, 0.33, 1.0], "roof": [0.36, 0.38, 0.4, 1.0]}
+    },
+    "structures": {
+      "bunker": {"model": "res://assets/models/structures/at_gun_bunker.glb", "footprint_m": [6.4, 6.8], "height_m": 2.74},
+      "pillbox": {"model": "res://assets/models/structures/pillbox.glb", "footprint_m": [3.8, 3.34], "height_m": 1.93},
+      "sandbags": {"model": "res://assets/models/structures/sandbag_wall.glb", "footprint_m": [4.24, 0.84], "height_m": 0.9},
+      "tank_traps": {"model": "res://assets/models/structures/tank_traps.glb", "footprint_m": [6.2, 2.1], "height_m": 1.6}
+    },
+    "structure_height_slack": 1.15,
+    "tree": {
+      "trunk_color": [0.3, 0.2, 0.12, 1.0],
+      "canopy_colors": [[0.16, 0.32, 0.13, 1.0], [0.2, 0.37, 0.15, 1.0], [0.13, 0.27, 0.12, 1.0]],
+      "trunk_radius_m": 0.35,
+      "trunk_frac": 0.3,
+      "canopy_radius_mult": 1.3,
+      "size_var": 0.12,
+      "trunk_segments": 6,
+      "canopy_segments": 8
+    },
+    "objective": {
+      "team_colors": {"0": [0.25, 0.55, 1.0, 1.0], "1": [0.95, 0.25, 0.2, 1.0], "neutral": [0.95, 0.78, 0.25, 1.0]},
+      "ring_width_m": 0.8,
+      "ring_alpha": 0.85,
+      "fill_alpha": 0.1,
+      "y_m": 0.09,
+      "segments": 64,
+      "roof_team_mix": 0.65,
+      "label": {"pixel_size": 0.0004, "outline_px": 8, "outline_color": [0.05, 0.05, 0.05, 0.9], "white_mix": 0.45},
+      "kinds": {
+        "hq": {"prefix": "", "font_size": 40, "label_height_m": 10, "label_alpha": 1.0, "alpha_mul": 1.0},
+        "depot": {"prefix": "", "font_size": 32, "label_height_m": 6, "label_alpha": 1.0, "alpha_mul": 1.0},
+        "supply": {"prefix": "", "font_size": 30, "label_height_m": 5, "label_alpha": 1.0, "alpha_mul": 1.0},
+        "repair": {"prefix": "", "font_size": 30, "label_height_m": 6, "label_alpha": 1.0, "alpha_mul": 1.0},
+        "observation": {"prefix": "(o) ", "font_size": 30, "label_height_m": 12, "label_alpha": 1.0, "alpha_mul": 1.0},
+        "bunker": {"prefix": "", "font_size": 22, "label_height_m": 4, "label_alpha": 0.8, "alpha_mul": 0.6},
+        "spawn": {"prefix": "", "font_size": 22, "label_height_m": 2, "label_alpha": 0.6, "alpha_mul": 0.4}
+      }
+    }
+  },
   "tank": {
     "colors": {
       "germany": {

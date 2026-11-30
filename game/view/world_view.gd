@@ -1,7 +1,8 @@
 class_name WorldView
 extends Node3D
 ## Greybox arena built from the sim's [MapDef]: grid ground, a darker outer plane, boundary bars, obstacles extruded
-## from their polygons (`low` ~1 m, `high` ~6 m; heights and colours in `data/view/world.json`).
+## from their polygons (`low` ~1 m, `high` ~6 m; heights and colours in `data/view/world.json`). Obstacles with a `look`
+## (and the ground decals, lanes, water, trees, structures and objectives of the bigger maps) are drawn by [MapView].
 
 
 func build(map: MapDef, cfg: Dictionary) -> void:
@@ -31,7 +32,13 @@ func build(map: MapDef, cfg: Dictionary) -> void:
 	add_child(ground)
 	_build_boundary(map, cfg["boundary"])
 	var o: Dictionary = cfg["obstacles"]
+	var map_view := MapView.new()
+	map_view.name = "MapView"
+	add_child(map_view)
+	map_view.build(map, cfg["map"])
 	for ob in map.obstacles:
+		if MapView.handles(ob.look, cfg["map"]):
+			continue   # drawn by the MapView (merged prisms, trees, structures)
 		var low := not ob.high
 		var h := float(o["low_height_m"]) if low else float(o["high_height_m"])
 		var wall := ViewUtil.color(o["low_color"] if low else o["high_color"])

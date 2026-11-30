@@ -15,7 +15,9 @@ func _init(map: MapDef, p: BotProfile) -> void:
 	var inset := Vector2(p.bounds_inset_m, p.bounds_inset_m)
 	bounds_min = map.bounds_min + inset
 	bounds_max = map.bounds_max - inset
-	for ob in map.obstacles:
+	var blockers: Array[ObstacleDef] = map.obstacles.duplicate()
+	blockers.append_array(map.water)   # tanks cannot cross water either
+	for ob in blockers:
 		_probe.append(BotLos.inflate(ob.poly, p.probe_margin_m))
 		_check.append(BotLos.inflate(ob.poly, p.path_check_m))
 		_corner.append(BotLos.inflate(ob.poly, p.path_clearance_m))

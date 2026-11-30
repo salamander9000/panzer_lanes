@@ -452,6 +452,114 @@ func test_map_start_checks() -> void:
 	_assert_error(errors, [MAP + ": starts: needs at least one scenario"])
 
 
+## Adds every new map key (terrain, look, ground, lanes, objectives) to the fixture map.
+func _full_map(d: Dictionary) -> void:
+	d["obstacles"].append_array([
+		{"id": "river_1", "kind": "box", "terrain": "water", "look": "river", "center": [30, 30], "size": [10, 4]},
+		{"id": "cliff_1", "kind": "poly", "terrain": "cliff", "look": "rock", "height": "high", "height_m": 12,
+			"points": [[30, -30], [40, -30], [40, -20], [30, -20]]},
+		{"id": "pillbox_1", "kind": "box", "look": "pillbox", "height": "low", "center": [-30, 30], "size": [3, 3]},
+	])
+	d["ground"] = [
+		{"id": "road_1", "look": "road", "kind": "box", "center": [0, 20], "size": [4, 30]},
+		{"id": "ford_1", "look": "ford", "kind": "poly", "points": [[0, 0], [5, 0], [5, 5], [0, 5]]},
+	]
+	d["lanes"] = [{"id": "mid", "name": "Middle", "points": [[0, 40], [0, -40]], "width_m": 20}]
+	d["objectives"] = [
+		{"id": "hq_a", "kind": "hq", "team": 0, "pos": [0, 45], "radius_m": 6, "label": "HQ"},
+		{"id": "yard", "kind": "repair", "team": null, "pos": [10, 10], "radius_m": 8, "label": "Yard", "heal_frac_s": 0.02},
+		{"id": "depot_1", "kind": "depot", "team": 1, "pos": [-10, -10], "radius_m": 5, "label": "Depot"},
+	]
+
+
+func _load_full(mutate: Callable) -> PackedStringArray:
+	return _load_mutated(MAP, func(d: Dictionary) -> void:
+		_full_map(d)
+		mutate.call(d))
+
+
+func test_map_with_all_new_keys_is_valid() -> void:
+	assert_eq(_load_full(func(_d: Dictionary) -> void: pass), PackedStringArray())
+
+
+func test_map_water_and_cliff_checks() -> void:
+	var errors := _load_full(func(d: Dictionary) -> void: d["obstacles"][3]["height"] = "high")
+	_assert_error(errors, [MAP + ": obstacles[3].height: water has no height"])
+	errors = _load_full(func(d: Dictionary) -> void: d["obstacles"][3]["height_m"] = 2)
+	_assert_error(errors, [MAP + ": obstacles[3].height_m: water has no height"])
+	errors = _load_full(func(d: Dictionary) -> void: d["obstacles"][4].erase("height_m"))
+	_assert_error(errors, [MAP + ": obstacles[4].height_m: a cliff needs height_m"])
+	errors = _load_full(func(d: Dictionary) -> void: d["obstacles"][4]["height"] = "low")
+	_assert_error(errors, [MAP + ": obstacles[4].height: a cliff must have height"])
+	errors = _load_full(func(d: Dictionary) -> void: d["obstacles"][4].erase("height"))
+	_assert_error(errors, [MAP + ": obstacles[4].height: a cliff must have height"])
+	errors = _load_full(func(d: Dictionary) -> void: d["obstacles"][3]["terrain"] = "lava")
+	_assert_error(errors, [MAP + ": obstacles[3].terrain: 'lava' is not one of obstacle, water, cliff"])
+	errors = _load_full(func(d: Dictionary) -> void: d["obstacles"][5].erase("height"))
+	_assert_error(errors, [MAP + ": obstacles[5].height: missing required key"])
+
+
+func test_map_look_checks() -> void:
+	var errors := _load_full(func(d: Dictionary) -> void: d["obstacles"][5]["look"] = "castle")
+	_assert_error(errors, [MAP + ": obstacles[5].look: 'castle' is not one of house, barn"])
+	errors = _load_full(func(d: Dictionary) -> void: d["ground"][0]["look"] = "river")
+	_assert_error(errors, [MAP + ": ground[0].look: 'river' is not one of road, ford"])
+
+
+func test_map_ground_checks() -> void:
+	var errors := _load_full(func(d: Dictionary) -> void: d["ground"][1]["id"] = "road_1")
+	_assert_error(errors, [MAP + ": ground[1].id: duplicate ground id 'road_1'"])
+	errors = _load_full(func(d: Dictionary) -> void: d["ground"][0]["size"] = [0, 5])
+	_assert_error(errors, [MAP + ": ground[0].size: width and depth must be > 0"])
+	errors = _load_full(func(d: Dictionary) -> void: d["ground"][1]["points"] = [[0, 0], [10, 0], [2, 2], [0, 10]])
+	_assert_error(errors, [MAP + ": ground[1].points: polygon must be convex"])
+	errors = _load_full(func(d: Dictionary) -> void: d["ground"][0]["kind"] = "circle")
+	_assert_error(errors, [MAP + ": ground[0].kind: 'circle' is not one of box, poly"])
+
+
+func test_map_lane_checks() -> void:
+	var errors := _load_full(func(d: Dictionary) -> void: d["lanes"][0]["points"] = [[0, 0]])
+	_assert_error(errors, [MAP + ": lanes[0].points: a lane needs at least 2"])
+	errors = _load_full(func(d: Dictionary) -> void: d["lanes"][0]["width_m"] = 0)
+	_assert_error(errors, [MAP + ": lanes[0].width_m: must be > 0"])
+	errors = _load_full(func(d: Dictionary) -> void: d["lanes"].append(d["lanes"][0].duplicate()))
+	_assert_error(errors, [MAP + ": lanes[1].id: duplicate lane id 'mid'"])
+	errors = _load_full(func(d: Dictionary) -> void: d["lanes"][0]["points"] = [[0, 0], [1]])
+	_assert_error(errors, [MAP + ": lanes[0].points[1]: expected [x, z]"])
+	errors = _load_full(func(d: Dictionary) -> void: d["lanes"][0].erase("name"))
+	_assert_error(errors, [MAP + ": lanes[0].name: missing required key"])
+
+
+func test_map_objective_checks() -> void:
+	var errors := _load_full(func(d: Dictionary) -> void: d["objectives"][0]["kind"] = "castle")
+	_assert_error(errors, [MAP + ": objectives[0].kind: 'castle' is not one of hq, depot"])
+	errors = _load_full(func(d: Dictionary) -> void: d["objectives"][0]["team"] = 2)
+	_assert_error(errors, [MAP + ": objectives[0].team: must be 0, 1 or null"])
+	errors = _load_full(func(d: Dictionary) -> void: d["objectives"][0].erase("team"))
+	_assert_error(errors, [MAP + ": objectives[0].team: missing required key"])
+	errors = _load_full(func(d: Dictionary) -> void: d["objectives"][2]["heal_frac_s"] = 0.01)
+	_assert_error(errors, [MAP + ": objectives[2].heal_frac_s: only a repair objective heals"])
+	errors = _load_full(func(d: Dictionary) -> void: d["objectives"][1]["heal_frac_s"] = -0.01)
+	_assert_error(errors, [MAP + ": objectives[1].heal_frac_s: must be >= 0"])
+	errors = _load_full(func(d: Dictionary) -> void: d["objectives"][1]["radius_m"] = 0)
+	_assert_error(errors, [MAP + ": objectives[1].radius_m: must be > 0"])
+	errors = _load_full(func(d: Dictionary) -> void: d["objectives"][1]["pos"] = [51, 0])
+	_assert_error(errors, [MAP + ": objectives[1].pos: objective is outside the map bounds"])
+	errors = _load_full(func(d: Dictionary) -> void: d["objectives"][1]["pos"] = [50, -50])
+	assert_eq(errors, PackedStringArray(), "exactly on the bounds edge is inside")
+	errors = _load_full(func(d: Dictionary) -> void: d["objectives"][2]["id"] = "hq_a")
+	_assert_error(errors, [MAP + ": objectives[2].id: duplicate objective id 'hq_a'"])
+	errors = _load_full(func(d: Dictionary) -> void: d["objectives"][0].erase("label"))
+	_assert_error(errors, [MAP + ": objectives[0].label: missing required key"])
+
+
+func test_map_starts_must_be_inside_bounds() -> void:
+	var errors := _load_mutated(MAP, func(d: Dictionary) -> void: d["starts"]["headon"][0]["pos"] = [0, 50.5])
+	_assert_error(errors, [MAP + ": starts.headon[0].pos: start position is outside the map bounds"])
+	errors = _load_mutated(MAP, func(d: Dictionary) -> void: d["starts"]["headon"][0]["pos"] = [0, 50])
+	assert_eq(errors, PackedStringArray(), "on the edge is inside")
+
+
 # --- rules ----------------------------------------------------------------------------------------------------
 
 func test_sim_rules_checks() -> void:
@@ -593,6 +701,7 @@ func _fixture_duel() -> Dictionary:
 	d["default_target_tank"] = "test_sherman"
 	d["default_start"] = "headon"
 	d["default_loadouts"] = {"test_pz": {"gun": "test_gun_b", "kit": "test_skirt"}}
+	d["maps"] = [{"id": "test_arena", "label": "Test arena", "default_start": "headon"}]
 	return d
 
 
@@ -1783,3 +1892,61 @@ func test_duel_default_loadouts_are_checked_against_the_tank_upgrades() -> void:
 	_assert_error(_load_with_view("duel", d), ["default_loadouts.test_sherman", "gun 'test_gun_a'"])
 	d.erase("default_loadouts")
 	assert_eq(_load_with_view("duel", d), PackedStringArray(), "optional")
+
+
+# --- view data: map choices, minimap, the map look of world.json ---------------------------------------------------
+
+func test_duel_map_choices_are_checked() -> void:
+	var d := _fixture_duel()
+	d["maps"] = [{"id": "nowhere", "label": "X", "default_start": "headon"}]
+	_assert_error(_load_with_view("duel", d), ["view/duel.json", "maps[0].id", "unknown map id 'nowhere'"])
+	d["maps"] = [{"id": "test_arena", "label": "X", "default_start": "nope"}]
+	_assert_error(_load_with_view("duel", d), ["maps[0].default_start", "no start 'nope'"])
+	d["maps"] = [{"id": "test_arena", "label": "X", "default_start": "headon"}, {"id": "test_arena", "label": "Y", "default_start": "headon"}]
+	_assert_error(_load_with_view("duel", d), ["maps[1].id", "duplicate map"])
+	d["maps"] = [{"id": "test_arena", "label": "X", "default_start": "headon", "camera_margin_m": -3}]
+	_assert_error(_load_with_view("duel", d), ["maps[0].camera_margin_m"])
+	d["maps"] = ["test_arena"]
+	_assert_error(_load_with_view("duel", d), ["maps[0]", "expected an object"])
+	d["maps"] = []
+	assert_eq(_load_with_view("duel", d), PackedStringArray(), "no list = no Map option")
+	d["maps"] = [{"id": "test_arena", "label": "X", "default_start": "headon"}]
+	d["default_opponent"] = "none"
+	assert_eq(_load_with_view("duel", d), PackedStringArray(), "none is a valid default opponent")
+
+
+func test_minimap_and_controls_keys_are_checked() -> void:
+	assert_eq(_load_with_view("minimap", _real_view("minimap")), PackedStringArray(), "the real minimap.json")
+	var m := _real_view("minimap")
+	m["corner"] = "middle"
+	_assert_error(_load_with_view("minimap", m), ["view/minimap.json", "corner", "top_left"])
+	m = _real_view("minimap")
+	m.erase("max_px")
+	_assert_error(_load_with_view("minimap", m), ["view/minimap.json", "max_px", "missing required key"])
+	m = _real_view("minimap")
+	m["team_colors"].erase("neutral")
+	_assert_error(_load_with_view("minimap", m), ["team_colors.neutral", "missing required key"])
+	var c := _real_view("controls")
+	c.erase("minimap_key")
+	_assert_error(_load_with_view("controls", c), ["view/controls.json", "minimap_key", "missing required key"])
+
+
+func test_world_map_look_is_checked() -> void:
+	var w := _real_view("world")
+	w["map"]["looks"].erase("house")
+	_assert_error(_load_with_view("world", w), ["view/world.json", "map.looks.house", "expected an object"])
+	w = _real_view("world")
+	w["map"]["ground_looks"]["road"]["color"] = [2, 0, 0]
+	_assert_error(_load_with_view("world", w), ["map.ground_looks.road.color", "colour"])
+	w = _real_view("world")
+	w["map"]["structures"]["pillbox"]["model"] = "res://assets/models/structures/nope.glb"
+	_assert_error(_load_with_view("world", w), ["map.structures.pillbox.model", "not found"])
+	w = _real_view("world")
+	w["map"]["objective"]["kinds"]["hq"]["prefix"] = 3
+	_assert_error(_load_with_view("world", w), ["map.objective.kinds.hq.prefix", "string"])
+	w = _real_view("world")
+	w["map"]["tree"]["canopy_colors"] = []
+	_assert_error(_load_with_view("world", w), ["map.tree.canopy_colors", "at least one"])
+	w = _real_view("world")
+	w["map"].erase("water")
+	_assert_error(_load_with_view("world", w), ["view/world.json", "map.water", "missing required key"])
