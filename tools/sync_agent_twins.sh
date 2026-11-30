@@ -62,8 +62,9 @@ if kind == "gpt" and name == "orchestrator":
 	old = ("- Use the normal agents by default. Only use the `gpt-` twins (`gpt-coder`, `gpt-tester`, ...; same rules, "
 		"cheaper) when your brief explicitly asks for them.")
 	new = ("- You are the GPT twin: delegate to the `gpt-` twins (`gpt-coder`, `gpt-tester`, `gpt-reviewer`, "
-		"`gpt-playtester`, `gpt-historian`, `gpt-balancer`, `gpt-artist`) unless the brief says to use the Claude ones; `explore` "
-		"stays as is. The `gpt-` agents follow the same rules as their twins.")
+		"`gpt-playtester`, `gpt-historian`, `gpt-balancer`, `gpt-modeller`, `gpt-critic`, `gpt-artist`) unless the brief says "
+		"to use the Claude ones; `explore` stays as is and `critic-expert` has no GPT twin. The `gpt-` agents follow the "
+		"same rules as their twins.")
 	if old not in body:
 		sys.exit(f"{src}: delegation line not found; update tools/sync_agent_twins.sh")
 	body = body.replace(old, new)

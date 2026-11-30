@@ -44,5 +44,12 @@ The method gets its own agents ([WORKFLOW, Team](../process/WORKFLOW.md#team)):
   for routine checks, `critic-expert` for tanks before David's approval. David picked the models; they are the
   `model:` lines in `.opencode/agents/`. `gpt-modeller` and `gpt-critic` share one model, so a model built by the
   GPT twin is better judged by a Claude critic.
+- **Designed parts** (David: "we will definitely need to invent some stuff sometimes; small, like howitzers on
+  some tanks that did not have it, or maybe a little different turret, nothing big"). "No invented shapes" is about
+  real vehicles: their proportions come from the drawing. Where the roster has a fit or conversion that never existed
+  ([ROSTER_PROPOSAL](../ROSTER_PROPOSAL.md) "fictional fit" / "fictional conversion") or a paper project, the modeller
+  designs that part: small, built from real pieces where they exist (the real gun on the real host), plausible for
+  the nation and year, readable against its base at the game camera, and listed as designed in the spec and the
+  model README. The critic judges such a part on plausibility and fit, not on a missing drawing.
 - Not tested yet: whether a newer model builds better tanks than the current one. Before changing the modeller's
   model, give both the same brief and tank and let a critic judge blind.

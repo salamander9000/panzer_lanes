@@ -11,6 +11,10 @@ texture; simple decals (crosses, stars, numbers); light weathering via vertex co
 that reads from ~40 m above: hatches, cupola, mantlet, muzzle brake, road wheels, track guards, Schürzen, tools as
 simple blocks. No rivets, no tiny bolts.
 
+Real vehicles keep their real shapes. Fits and conversions the game invents (a gun a tank never carried, a changed
+turret) are designed small and plausible, from real pieces where they exist
+([ADR 0017](../decisions/0017-reference-driven-tank-models.md), "Designed parts").
+
 The first two finished tanks (Pz IV H, M4 Sherman 75) set the **quality bar**; David approves renders
 (`design/models/<id>/`), then every other tank is built to the same bar by the same builder.
 

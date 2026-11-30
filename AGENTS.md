@@ -30,7 +30,7 @@ some CC0 / CC BY assets, not its code.
 | `tools/` | Scripts: validate data, run tests, batches, screenshots, Godot launcher, worktrees, doc link check, agent twin sync. |
 | `assets/` | Art and sound (binaries in Git LFS, `.gitattributes`); every build script in `assets/source/<category>/` (the tank builder lives there). |
 | `addons/gut/` | GUT test framework (vendored, don't edit). |
-| `.opencode/agents/` | Subagent prompts. Edit the Claude original, then `tools/sync_agent_twins.sh` regenerates the `gpt-*` twins. |
+| `.opencode/agents/` | Subagent prompts. Edit the Claude original, then `tools/sync_agent_twins.sh` regenerates the `gpt-*` twins and `critic-expert`. |
 | `design/GDD.md` | The game as currently decided (decision table linking the ADRs). |
 | `design/STATUS.md`, `ROADMAP.md` | Where things stand; phases and backlog. |
 | `design/APPROVALS.md`, `QUESTIONS.md`, `IDEAS.md`, `BUGS.md` | David's sign-offs; open questions; idea inbox; known bugs. |
@@ -61,13 +61,15 @@ some CC0 / CC BY assets, not its code.
   brief is unclear in a way that matters or a choice would change how the game plays or looks
   ([WORKFLOW](design/process/WORKFLOW.md#who-decides-what)).
 - New models: David approves renders of the first "finished" tanks before the style is rolled out ([ADR 0010](design/decisions/0010-stylised-low-poly-own-builder.md)).
+  Real vehicles follow their drawings; fits and conversions the game invents are designed small and plausible
+  ([ADR 0017](design/decisions/0017-reference-driven-tank-models.md)).
 
 ## Team (short)
 
 The main session (Opus) is the **architect**: owns GDD / ROADMAP / ADRs / specs, talks to David, briefs
 `orchestrator` subagents ([BRIEF_TEMPLATE](design/process/BRIEF_TEMPLATE.md)). Orchestrators delegate to `coder`,
-`tester`, `reviewer`, `playtester`, `historian`, `balancer`, `artist` and commit their own work; no other subagent
-commits. `gpt-*` twins only when explicitly asked. The architect never calls the godot / blender / imagegen /
+`tester`, `reviewer`, `playtester`, `historian`, `balancer`, `modeller` (every 3D model), `critic` / `critic-expert`
+(fresh look review of a model) and `artist` (other art), and commit their own work; no other subagent commits. `gpt-*` twins only when explicitly asked. The architect never calls the godot / blender / imagegen /
 playwright MCPs itself (their images belong in subagents). Details: [WORKFLOW](design/process/WORKFLOW.md#team).
 
 ## Commands
@@ -93,7 +95,7 @@ godot --headless --path . --import    # refresh import cache / class list after 
 ## Tools and MCP servers (`opencode.json`)
 
 Shared with hotf on this machine; each server is visible only to the agents that need it: `godot` for `playtester`
-and `artist`; `blender`, `imagegen`, `playwright` for `artist`. How the art tools work: `/data/hotf/tools/ART_TOOLS.md`. GPU: agents may use the GPU (renders, image generation, real-desktop runs, batches) at any time, even while David plays (David, 2026-11-30); stop tools when done. Xvfb `:99` (user service
+`modeller` and `artist`; `blender` and `playwright` for `modeller` and `artist`; `imagegen` for `artist`. How the art tools work: `/data/hotf/tools/ART_TOOLS.md`. GPU: agents may use the GPU (renders, image generation, real-desktop runs, batches) at any time, even while David plays (David, 2026-11-30); stop tools when done. Xvfb `:99` (user service
 `hotf-xvfb`) is shared with hotf: at most two Godot playtests at once across both projects. The godot MCP runs
 without launch / run_script confirmation prompts (`GODOT_MCP_DISABLE_ELICITATION`, David 2026-11-29: agents may
 run the MCPs without asking).

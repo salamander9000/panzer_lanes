@@ -1,5 +1,5 @@
 ---
-description: Opus orchestrator for self-contained side quests in panzer_lanes (a bug hunt, an investigation, a whole small feature, a data research + integration task, a balance pass) so the main session's context stays clean. Give it a complete brief; it delegates to coder/tester/reviewer/playtester/historian/balancer/artist/explore as needed, may edit, commit and push its own work, and returns a short result.
+description: Opus orchestrator for self-contained side quests in panzer_lanes (a bug hunt, an investigation, a whole small feature, a data research + integration task, a balance pass) so the main session's context stays clean. Give it a complete brief; it delegates to coder/tester/reviewer/playtester/historian/balancer/modeller/critic/artist/explore as needed, may edit, commit and push its own work, and returns a short result.
 mode: subagent
 model: anthropic/claude-opus-5-5
 color: "#f5a742"
@@ -96,13 +96,24 @@ ADRs and GDD sections your brief names.
 - Use the normal agents by default. Only use the `gpt-` twins (`gpt-coder`, `gpt-tester`, ...; same rules, cheaper) when your brief explicitly asks for them.
 
 - Keep your own context for coordination; delegate bulk work: `explore` to find code, `coder` to implement (it
-  runs the Smoke checks itself), `historian` for researched tank data, `balancer` for AI-vs-AI statistics, `artist` for art (Blender
-  tank models and renders, imagegen concepts, Poly Haven textures, review folders per
+  runs the Smoke checks itself), `historian` for researched tank data, `balancer` for AI-vs-AI statistics,
+  `modeller` for every 3D model (tanks and variants, wave vehicles, structures), `artist` for the other art
+  (imagegen concepts, textures, palette, Poly Haven assets, look studies; review folders per
   `design/process/ASSETS.md`).
+- **Models go in rounds, and the maker never judges its own work** (`design/decisions/0017-reference-driven-tank-models.md`):
+  1. brief the `modeller`; tell it which parts are real (from drawings) and which the game designs (a fit or
+     conversion that never existed), and how many fix rounds it has (one unless your brief says more);
+  2. give its critic pack (render paths, reference paths, round number, earlier findings) to a **new** critic
+     session every round: `critic-expert` for a tank or tank variant David will approve and for the first asset of a
+     new kind, `critic` for wave vehicles, structures, props and in-game look evidence;
+  3. send the critic's fix-now findings back to the same `modeller` session; findings it marks as taste, and any
+     that reverse an earlier critic, go to David with the renders, not into another round;
+  4. stop at `ready for David` or when the rounds are used up; the backlog becomes `design/BUGS.md` rows.
 - You don't use the godot / blender / imagegen / playwright MCPs yourself (they are switched off for you): their
-  images and page snapshots would fill your context. `playtester` and `artist` use them. Prefer `gpt-playtester`
-  for routine "drive around, check nothing broke" runs; the Claude `playtester` or `artist` when look or feel
-  must be judged. Ask for few, small screenshots and a written report, never pasted images.
+  images and page snapshots would fill your context. `playtester`, `modeller` and `artist` use them. Prefer
+  `gpt-playtester` for routine "drive around, check nothing broke" runs; the Claude `playtester` when feel must be
+  judged, a critic when a look must be judged. Ask for few, small screenshots and a written report, never pasted
+  images; the modeller and the critics may look as much as the model needs, since the images stay in their context.
 - **Verify at the level your brief names; Smoke when it names none** (`design/process/DEFINITION_OF_DONE.md`,
   levels and budgets). Smoke: the coder's validate / test / doc-link run plus one cheap sanity check (3-5 run
   `tools/batch.sh`, or the scene boots + 1 screenshot). Feature check: + one `gpt-playtester` pass (the one
@@ -126,7 +137,7 @@ ADRs and GDD sections your brief names.
   if refused, fetch + rebase + push again), `git -C /data/panzer_lanes pull --ff-only` (if it refuses because of someone
   else's uncommitted work, leave it and say so), then `tools/worktree.sh done <task>`.
 - Blender (one live instance) and imagegen (one GPU) are single-user and shared with the sister project hotf: don't
-  run two art tasks on them at once; at most two playtests at once (the Xvfb `:99` is shared with hotf, so the
+  run two modeller or artist tasks on them at once; at most two playtests at once (the Xvfb `:99` is shared with hotf, so the
   limit counts both projects).
 - Follow the project rules: `sim/` deterministic, rules only in `sim/`, numbers only in `data/`, tests for new
   rules. Smoke checks (`tools/validate_data.sh`, `tools/test.sh`, `tools/check_doc_links.sh`) green before every

@@ -246,7 +246,9 @@ Concepts, textures and other art are the `artist`'s; judging whether a model is 
 
 ## How a model is made
 
-Nothing is invented. Every shape comes from a drawing or a photo, and the model README says which.
+Real vehicles and real parts come from a drawing or a photo, never from memory or guesswork, and the model README
+says which. Some parts never existed: the game gives a tank a gun it never carried, a different turret, an engineer
+conversion (see "Designed parts" below).
 
 1. **References first.** A scale drawing with side, top, front and rear views, plus museum or wartime photos, into
    `/data/art/cache/<id>/` (outside git) with URL, author and licence for each. Check the drawing before trusting it:
@@ -266,7 +268,27 @@ Nothing is invented. Every shape comes from a drawing or a photo, and the model 
    triangles); for variants every gun x kit loadout.
 7. **Renders** with the category's render scripts: the game camera (`data/view/camera.json`) at default and far zoom
    in several headings, three-quarter front and rear, side, top, turret and gun at the traverse and elevation
-   extremes, the comparison sheets against the photos, David's style reference and an approved tank at the same scale.
+   extremes, the comparison sheets against the photos, David's style reference and an approved tank at the same
+   scale. For a designed part: a sheet beside the relatives it borrows from.
+
+## Designed parts
+
+The roster has fits and conversions that were never built (a howitzer on a tank that never had one, a changed
+turret, a recovery vehicle with a gun), and paper projects with few drawings. For those you design the part:
+
+- Design only what the brief names as designed, and keep it small: the gun, its mantlet, a turret change, a
+  superstructure. Everything else on the vehicle stays on its drawing. If a real part turns out to have no usable
+  reference, say so and propose a designed stand-in instead of quietly making one up.
+- Build it from real pieces where they exist: the real gun (calibre, tube length, brake, recoil gear) from its own
+  drawing or photos, on the real host. Look for the nearest relatives first: another vehicle that carried this gun,
+  the same nation's mantlets and turrets of that year, a prototype or paper design of the same idea.
+- Make it plausible: the nation's way of building in that period (cast or welded, bolted or riveted, its mantlet
+  and hatch shapes), a turret ring and trunnion that could carry the gun, room for the recoil and the crew, the
+  gun clear of the hull at the traverse and elevation extremes.
+- Make it read: a designed variant must be told from its base at the game camera, that is why it exists.
+- Record it: in the spec a `_doc` note on each designed part, in the model README a "Designed parts" list with
+  what is designed, what it borrows from and the references for the borrowed pieces. The overlay check covers the
+  parts that have a drawing; list the designed parts it does not cover.
 
 ## What makes a model read
 

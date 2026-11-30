@@ -1,5 +1,5 @@
 ---
-description: GPT twin of `critic` (openai/gpt-6.2-astra#high, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `critic`. Same job as `critic`: Read-only look critic for panzer_lanes. Judges renders and in-game shots of a model or a look against the drawings, photos, David's style reference and the approved tanks with a fixed rubric (identity, proportions, style, game-camera read, variants, build faults) and returns a verdict (ready for David / fix round / not ready) with ranked findings, separating faults from taste. Always a fresh session per round; never edits project files. For routine checks (wave units, structures, props, in-game look evidence); for tank models before David's approval and first-of-a-kind looks use `critic-expert`. Brief it with the asset ids, the folder of renders to judge, the reference paths, the round number and the earlier rounds' findings.
+description: GPT twin of `critic` (openai/gpt-6.2-astra#high, for saving Claude tokens): use ONLY when the brief explicitly asks for the GPT/cheap variant, otherwise use `critic`. Same job as `critic`: Read-only look critic for panzer_lanes. Judges renders and in-game shots of a model or a look against the drawings, photos, David's style reference and the approved tanks with a fixed rubric (identity, proportions, designed parts, style, game-camera read, variants, build faults) and returns a verdict (ready for David / fix round / not ready) with ranked findings, separating faults from taste. Always a fresh session per round; never edits project files. For routine checks (wave units, structures, props, in-game look evidence); for tank models before David's approval and first-of-a-kind looks use `critic-expert`. Brief it with the asset ids, the folder of renders to judge, the reference paths, the round number and the earlier rounds' findings.
 mode: subagent
 model: openai/gpt-6.2-astra#high
 color: "#56b6c2"
@@ -228,23 +228,29 @@ Answer every point, each with the file you saw it in.
    gives it away and what breaks it.
 2. **Proportions.** Against the drawing and the measured-dimension table: turret position and size, heights, gun
    length and thickness, wheel count, size and spacing, track and fender lines. Name the part and the direction it
-   is off, with a rough amount.
-3. **Style.** Against David's reference and the approved tanks: real proportions, crisp plates, bevel size, detail
+   is off, with a rough amount. Designed parts (below) are judged by point 3 instead.
+3. **Designed parts** (if any). The game has fits and conversions that never existed; the brief or the model
+   README's "Designed parts" list names them, and having no drawing is not a fault. Judge them on: does the part
+   look like this nation built it in that period, are its real pieces right (the gun against its own reference),
+   could it work (ring and mantlet big enough for the gun, recoil room, clear of the hull at the pose extremes),
+   does it belong on this host in style and detail, and is everything outside the list still on its drawing? A
+   part that looks invented but is not on the list is a fault.
+4. **Style.** Against David's reference and the approved tanks: real proportions, crisp plates, bevel size, detail
    density, edge highlights, the shared palette. `yes`, `mostly`, `partly` or `no`.
-4. **Game-camera read.** Silhouette, turret against hull, the gun from above, the vehicle against the ground, team
+5. **Game-camera read.** Silhouette, turret against hull, the gun from above, the vehicle against the ground, team
    and nation marks, at default and far zoom.
-5. **Variants** (if any). Can each gun, kit, hull or turret variant be told from the base at the game camera, and
+6. **Variants** (if any). Can each gun, kit, hull or turret variant be told from the base at the game camera, and
    does it sit on the base without gaps or clipping?
-6. **Build faults.** Floating or intersecting parts, flipped or missing faces, seams, flicker between coplanar
+7. **Build faults.** Floating or intersecting parts, flipped or missing faces, seams, flicker between coplanar
    faces, parts that clip at the traverse and elevation extremes, the model not sitting on the ground, wrong scale
    beside another tank.
-7. **Rules.** No humans, palette entries only, nothing that looks like a third-party mesh, references listed with
+8. **Rules.** No humans, palette entries only, nothing that looks like a third-party mesh, references listed with
    author and licence.
 
 ## Fault or taste
 
-- A **fault** is a mismatch with a reference, the art spec or an approved model, or a read failure at the game
-  camera. Faults decide the verdict.
+- A **fault** is a mismatch with a reference, the art spec or an approved model, an implausible designed part, or
+  a read failure at the game camera. Faults decide the verdict.
 - **Taste** is a preference where the references don't settle it (how strong the worn edges are, a lighter or
   darker turret, how busy the camo is). Label it "taste: David decides" and keep it out of the verdict.
 - If you were given earlier findings and yours reverses one of them, say so in that finding. Earlier critics sent
