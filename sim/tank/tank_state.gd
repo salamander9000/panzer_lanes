@@ -153,9 +153,9 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_int(last_combat_tick)
 	crew.hash_into(ctx)
 	# match mode only (both stay at their defaults otherwise, so duel / sandbox hashes are unchanged)
-	if killed_by_unit >= 0:
+	if killed_by_unit >= 0 or respawn_tick >= 0:
+		ctx.put_bool(true)
 		ctx.put_int(killed_by_unit)
-	if respawn_tick >= 0:
 		ctx.put_int(respawn_tick)
 
 

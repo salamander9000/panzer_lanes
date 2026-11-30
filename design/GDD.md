@@ -47,6 +47,7 @@ progression.
 | 32 | Readable damage curve (100/90/80/70 %, chip 10 %), HE always >= 30 %, no hull-down | [0032](decisions/0032-readable-damage-curve-no-hull-down.md) |
 | 29 | Maps by team size: lanes_01 (5v5), front_01 (8v8-10v10, 3 lanes + supply / repair / observation objectives) | [0029](decisions/0029-maps-by-team-size.md) |
 | 31 | Map file carries terrain (water blocks tanks only, cliffs block everything), lanes and objectives; repair yards heal; maps are generated point-symmetric (`tools/maps/`) | [0031](decisions/0031-map-terrain-objectives-schema.md) |
+| 34 | Match units in the sim: waves (kinematic, team-sight brain), bunkers / HQ as their map obstacle, HQ gated by its depot, respawn at the HQ | [0034](decisions/0034-match-units-in-the-sim.md) |
 | 26 | Roster: chassis families per tier with configurations; Germany vs US/UK; prototypes to ~1955 at tiers 4-5 | [0026](decisions/0026-roster-families-configurations.md) |
 | 33 | Magazine guns: hold to fire a clip at a fixed interval, then a magazine reload; a partly used clip is kept | [0033](decisions/0033-magazine-guns.md) |
 

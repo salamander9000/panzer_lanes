@@ -25,6 +25,8 @@ var progress_event_ticks: int = 1
 var bunker_max_m: float = 0.0
 var hq_needs_depot: bool = true
 var respawn_s: Array[float] = []
+## Radius (m) of the first respawn ring round a spawn point (tanks beyond the map's `hq` start entries).
+var respawn_ring_m: float = 0.0
 var wave_wreck_ticks: int = 0
 var think_ticks: int = 1
 var follow_gap_m: float = 0.0
@@ -65,6 +67,7 @@ static func from_dict(d: Dictionary, tick_hz: int) -> MatchRules:
 	r.hq_needs_depot = bool(d["hq_needs_depot"])
 	for s: Variant in d["respawn_s"]:
 		r.respawn_s.append(float(s))
+	r.respawn_ring_m = float(d["respawn_ring_m"])
 	r.wave_wreck_ticks = roundi(float(d["wave_wreck_s"]) * hz)
 	var b: Dictionary = d["brain"]
 	r.think_ticks = maxi(roundi(float(b["think_s"]) * hz), 1)
@@ -101,7 +104,8 @@ func structure_def_id(kind: String, label: String) -> String:
 ## composition (entries with `every_n_waves` only on every n-th wave: 1-based wave number divisible by n), plus the growth
 ## extras of the growth slot.
 func wave_slots(wave: int, spawn_tick: int) -> Array[String]:
-	var extra := mini(int(floorf(float(spawn_tick) / float(growth_every_ticks))) * growth_add_per_lane, growth_max_add)
+	@warning_ignore("integer_division")
+	var extra := mini(spawn_tick / growth_every_ticks * growth_add_per_lane, growth_max_add)
 	var out: Array[String] = []
 	for e in composition:
 		var n: int = e["every_n_waves"]

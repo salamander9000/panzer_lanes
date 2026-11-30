@@ -22,8 +22,6 @@
   "estimated": [
     "hp",
     "armour",
-    "speed_mps",
-    "turn_dps",
     "sight_m",
     "shape",
     "weapon"

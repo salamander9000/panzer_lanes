@@ -112,12 +112,12 @@ static func _pick(state: MatchState, u: UnitState, views: Dictionary) -> void:
 static func _move_all(state: MatchState, rules: SimRules) -> void:
 	# the unit ahead of a vehicle is the active friendly vehicle of its lane released before it (the previous id): the follow gap
 	# means nobody overtakes, so id order is path order
-	var ahead: Dictionary = {}   # team * 1000 + lane -> the last vehicle of that lane seen in id order
+	var ahead: Dictionary = {}   # lane * 2 + team -> the last vehicle of that lane seen in id order
 	var gap := state.match_rules.follow_gap_m
 	for u in state.units:
 		if not u.is_active() or u.is_structure():
 			continue
-		var key := u.team * 1000 + u.lane
+		var key := u.lane * 2 + u.team
 		var front: UnitState = ahead.get(key)
 		ahead[key] = u
 		u.prev_pos = u.pos

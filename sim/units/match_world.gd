@@ -37,6 +37,16 @@ static func check(db: DataDB, map_id: String, teams_with_seats: Array[int]) -> P
 			out.append("match mode: structure objective '%s' has no obstacle with the same id" % e["id"])
 	if (m.get("lanes", []) as Array).is_empty():
 		out.append("match mode: map '%s' has no lanes" % map_id)
+	# team 0 walks a lane from its first point: that end must be team 0's side (nearer its HQ than team 1's)
+	var hq_pos: Dictionary = {}
+	for e: Dictionary in m.get("objectives", []):
+		if str(e["kind"]) == "hq" and e["team"] != null and not hq_pos.has(int(e["team"])):
+			hq_pos[int(e["team"])] = Vector2(float(e["pos"][0]), float(e["pos"][1]))
+	if hq_pos.has(0) and hq_pos.has(1):
+		for l: Dictionary in m.get("lanes", []):
+			var first := Vector2(float(l["points"][0][0]), float(l["points"][0][1]))
+			if first.distance_to(hq_pos[0]) >= first.distance_to(hq_pos[1]):
+				out.append("match mode: lane '%s' starts nearer team 1's HQ than team 0's (team 0 walks lanes from their first point)" % l["id"])
 	for team in [0, 1]:
 		if not hq_teams.has(team):
 			out.append("match mode: map '%s' has no hq objective for team %d" % [map_id, team])

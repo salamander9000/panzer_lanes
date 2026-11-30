@@ -76,6 +76,9 @@ static func visible_enemies(state: MatchState, viewer_id: int) -> Array[int]:
 static func team_visible_enemies(state: MatchState, team: int) -> Array[int]:
 	var out: Array[int] = []
 	var viewers := unit_viewers(state, team)   # match mode: wave units and structures see too (empty otherwise)
+	var high: Array[ConvexPoly] = []
+	if not viewers.is_empty():
+		high = high_polys(state)
 	for t in state.tanks:
 		if t.team == team or not t.alive:
 			continue
@@ -84,9 +87,10 @@ static func team_visible_enemies(state: MatchState, team: int) -> Array[int]:
 			if v.team == team and v.alive and can_see(state, v.id, t.id):
 				seen = true
 				break
-		if not seen:
+		if not seen and not viewers.is_empty():
+			var wrecks := _wrecks_without(state, t.id)   # the list does not depend on the viewer
 			for v in viewers:
-				if unit_sees_tank(state, v, t):
+				if _unit_sees_tank(state, v, t, high, wrecks):
 					seen = true
 					break
 		if seen:
@@ -241,16 +245,26 @@ static func unit_sees_point(state: MatchState, v: UnitState, point: Vector2, hig
 
 ## True when the unit / structure [param v] sees tank [param t] (alive): the ambush cap applies.
 static func unit_sees_tank(state: MatchState, v: UnitState, t: TankState) -> bool:
+	return _unit_sees_tank(state, v, t, high_polys(state), _wrecks_without(state, t.id))
+
+
+## The wrecks except those of tank [param tank_id] (its own wreck does not hide it).
+static func _wrecks_without(state: MatchState, tank_id: int) -> Array[WreckState]:
+	var wrecks: Array[WreckState] = []
+	for w in state.wrecks:
+		if w.tank_id != tank_id:
+			wrecks.append(w)
+	return wrecks
+
+
+static func _unit_sees_tank(state: MatchState, v: UnitState, t: TankState, high: Array[ConvexPoly],
+		wrecks: Array[WreckState]) -> bool:
 	var r := v.def.sight_m
 	if state.ability_rules != null and Abilities.is_ambushed(t):
 		r = minf(r, state.ability_rules.ambush_sight_cap_m)
 	if v.pos.distance_to(t.pos) > r:
 		return false
-	var wrecks: Array[WreckState] = []
-	for w in state.wrecks:
-		if w.tank_id != t.id:
-			wrecks.append(w)
-	return _line_seen(state, v.pos, v.own_poly, t.pos, t.hull_obb().corners(), null, high_polys(state), wrecks)
+	return _line_seen(state, v.pos, v.own_poly, t.pos, t.hull_obb().corners(), null, high, wrecks)
 
 
 ## True when the unit / structure [param v] sees the unit / structure [param u] (a vehicle by centre or hull corner, a structure

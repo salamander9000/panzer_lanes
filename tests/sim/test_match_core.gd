@@ -221,6 +221,32 @@ func test_unit_walks_the_lane_in_the_expected_time() -> void:
 	assert_almost_eq(u.path_s, 245.0, def.speed_mps / 30.0 + 0.01)
 
 
+func test_a_tank_is_pushed_out_of_a_wave_vehicle() -> void:
+	var m := _match([[0, "pz4h"], [1, "m4_75"]], 1, false)
+	SimTestUtil.place(m, 1, Vector2(0, 140), 180.0)
+	SimTestUtil.place(m, 0, Vector2(-40, 0.5), 90.0)
+	var truck := _on_lane(m, "opel_blitz", 1, -40.0)
+	truck.def.speed_mps = 0.0
+	var events := _run(m, 3)
+	assert_false(Collision.sat(m.state.tanks[0].hull_obb().to_poly(), truck.hull_obb().to_poly())["hit"], "pushed clear")
+	assert_gt(m.state.tanks[0].pos.distance_to(Vector2(-40, 0.5)), 0.5, "the tank moved")
+	assert_eq(truck.pos, Vector2(-40, 0), "the vehicle did not")
+	var hits := _of(events, &"collision").filter(func(e: SimEvent) -> bool: return e.data["obstacle"] == "unit_%d" % truck.id)
+	assert_eq(hits.size(), 1)
+
+
+func test_no_wave_from_a_dead_hq() -> void:
+	var m := _match()
+	_structure(m, "hq_e").alive = false
+	m.state.tick = m.state.match_rules.first_wave_ticks
+	var events: Array[SimEvent] = []
+	Waves.step(m.state, m.rules, events)
+	var waves := _of(events, &"wave_spawned")
+	assert_eq(waves.size(), 2, "only team 0's two lanes")
+	assert_eq(waves[0].data["team"], 0)
+	assert_eq(m.state.next_wave, [1, 0] as Array[int])
+
+
 func test_unit_follows_the_path_round_a_corner() -> void:
 	var m := _match()
 	var def: UnitDef = m.state.unit_defs["sdkfz222"]
@@ -675,6 +701,7 @@ func test_hq_is_immune_until_a_depot_is_lost_then_destroyed_ends_the_match() -> 
 	var ended := _of(events, &"match_ended")
 	assert_eq(ended.size(), 1)
 	assert_eq(ended[0].data["winner"], 0)
+	assert_false(ended[0].data["draw"])
 	assert_eq(m.state.winner, 0)
 	var tick := m.state.tick
 	var hash_before := m.state_hash()
@@ -683,6 +710,96 @@ func test_hq_is_immune_until_a_depot_is_lost_then_destroyed_ends_the_match() -> 
 	assert_eq(m.state.tick, tick, "the tick is frozen")
 	assert_eq(m.state_hash(), hash_before)
 	assert_eq(m.step({0: TankCommand.make(1.0)}).size(), 0)
+
+
+func test_both_hqs_destroyed_in_one_tick_is_a_draw() -> void:
+	var m := _match()
+	m.state.depots[0].owner = 1   # both gates open
+	m.state.depots[1].owner = 0
+	var west := _structure(m, "hq_w")
+	var east := _structure(m, "hq_e")
+	west.hp = 10
+	east.hp = 10
+	# tank 0 -> east HQ and tank 1 -> west HQ, both at 300 m/s from 30 m: the same tick
+	for spec: Array in [[0, Vector2(230, 0), Vector2(1, 0)], [1, Vector2(-230, 0), Vector2(-1, 0)]]:
+		var shell := ShellState.make(int(spec[0]), spec[1], 2.0, spec[2], 300.0)
+		shell.id = m.state.next_shell_id
+		m.state.next_shell_id += 1
+		m.state.shells.append(shell)
+	var events := _run(m, 6)
+	assert_eq(_of(events, &"hq_destroyed").size(), 2)
+	var ended := _of(events, &"match_ended")
+	assert_eq(ended.size(), 1, "decided once, after the shell phase")
+	assert_eq(ended[0].data["winner"], -1)
+	assert_true(ended[0].data["draw"])
+	assert_eq(m.state.winner, MatchState.DRAW)
+	assert_eq(ended[0].tick, _of(events, &"hq_destroyed")[0].tick)
+	assert_eq(_run(m, 10).size(), 0, "frozen")
+	# one HQ only: the other team wins, no draw
+	var m2 := _match()
+	m2.state.depots[1].owner = 0
+	_structure(m2, "hq_e").hp = 10
+	_hq_shot(m2)
+	var e2 := _of(_run(m2, 6), &"match_ended")
+	assert_eq(e2.size(), 1)
+	assert_false(e2[0].data["draw"])
+	assert_eq(m2.state.winner, 0)
+
+
+func test_two_shells_one_structure_in_the_same_tick() -> void:
+	var m := _match()
+	var b := _structure(m, "pillbox_depot_e")
+	b.hp = 10
+	for y in [-35.5, -34.5]:
+		var shell := ShellState.make(0, Vector2(105, y), 1.0, Vector2(1, 0), m.defs[0].gun.shell_speed_mps)
+		shell.id = m.state.next_shell_id
+		m.state.next_shell_id += 1
+		m.state.shells.append(shell)
+	var events := _run(m, 6)
+	var hits := _of(events, &"shell_hit")
+	assert_eq(hits.size(), 2, "both shells hit the structure that was alive when the phase began")
+	assert_eq(_of(events, &"shell_expired").size(), 0)
+	assert_eq(_of(events, &"unit_destroyed").size(), 1, "destroyed once")
+	assert_eq(b.hp, 0, "hp clamps at 0")
+	assert_false(b.alive)
+	# in a later tick a shell just stops on the rubble
+	var late := ShellState.make(0, Vector2(105, -35), 1.0, Vector2(1, 0), m.defs[0].gun.shell_speed_mps)
+	late.id = m.state.next_shell_id
+	m.state.next_shell_id += 1
+	m.state.shells.append(late)
+	events = _run(m, 6)
+	assert_eq(_of(events, &"shell_hit").size(), 0)
+	assert_eq(_of(events, &"shell_expired").size(), 1)
+
+
+func test_tank_and_unit_kill_each_other_in_the_same_tick() -> void:
+	var m := _match([[0, "pz4h"], [1, "m4_75"]], 1, false)
+	SimTestUtil.place(m, 1, Vector2(0, 140), 180.0)
+	SimTestUtil.place(m, 0, Vector2(-40, 0), 90.0)
+	var at := _at(m, "sdkfz251_22", 1, Vector2(0, 0), 270.0)
+	at.reload_left_s = 999.0
+	at.def.speed_mps = 0.0
+	at.hp = 5
+	m.state.tanks[0].hp = 5
+	var a := ShellState.make(0, Vector2(-30, 0), 1.0, Vector2(1, 0), 300.0)   # the tank's shell -> the unit's front
+	var b := ShellState.make(-1, Vector2(-12, 0), 1.0, Vector2(-1, 0), 300.0)  # the unit's shell -> the tank's front
+	b.owner_unit = at.id
+	b.owner_team = 1
+	b.gun = at.def.gun
+	for s in [a, b]:
+		s.id = m.state.next_shell_id
+		m.state.next_shell_id += 1
+		m.state.shells.append(s)
+	var events := _run(m, 4)
+	var tank_dead := _of(events, &"tank_destroyed")
+	var unit_dead := _of(events, &"unit_destroyed")
+	assert_eq(tank_dead.size(), 1)
+	assert_eq(unit_dead.size(), 1)
+	assert_eq(tank_dead[0].tick, unit_dead[0].tick, "the same tick")
+	assert_eq(tank_dead[0].data["by_unit"], at.id)
+	assert_eq(unit_dead[0].data["killer_tank"], 0)
+	assert_false(m.state.tanks[0].alive)
+	assert_false(at.alive)
 
 
 func test_hq_gate_off_by_data() -> void:
@@ -734,6 +851,23 @@ func test_respawn_after_the_tier_time_keeps_crew_and_loadout() -> void:
 	assert_eq(t.reload_left_s, 0.0, "loaded")
 	assert_eq(m.state.wrecks.size(), 1, "the wreck stays")
 	assert_eq(t.statuses.size(), 0)
+
+
+func test_two_tanks_respawning_together_do_not_overlap() -> void:
+	var m := _match()
+	m.state.tanks[1].team = 0   # both seats on team 0 (lanes_01 has one start per team)
+	for t in m.state.tanks:
+		t.alive = false
+		t.hp = 0
+	_run(m, 1)   # the respawn clock starts
+	assert_eq(m.state.tanks[0].respawn_tick, m.state.tanks[1].respawn_tick, "the same tick")
+	_run(m, 800)
+	var a := m.state.tanks[0]
+	var b := m.state.tanks[1]
+	assert_true(a.alive and b.alive)
+	assert_ne(a.pos, b.pos)
+	assert_false(Collision.sat(a.hull_obb().to_poly(), b.hull_obb().to_poly())["hit"], "no overlap")
+	assert_eq(a.pos.distance_to(b.pos), m.state.match_rules.respawn_ring_m, "the second one on the first ring")
 
 
 func test_respawn_time_by_tier_and_two_wrecks_of_one_tank() -> void:

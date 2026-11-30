@@ -5,8 +5,8 @@ extends RefCounted
 
 ## [param u] took its last hp: it is destroyed. [param killer_tank] / [param killer_unit] are the tank / unit whose shell did
 ## it (-1 = none). Emits `unit_destroyed {unit, def, kind, team, structure, lane, wave, killer_tank, killer_unit, pos}`; a
-## destroyed HQ also emits `hq_destroyed {unit, team, killer_tank, killer_unit}` and, the first time, `match_ended {winner}`
-## and sets [member MatchState.winner] (two HQs destroyed in one tick: the first in shell order wins). A destroyed wave vehicle
+## destroyed HQ also emits `hq_destroyed {unit, team, killer_tank, killer_unit}`; the winner is decided after the whole shell
+## phase by [method decide_winner]. A destroyed wave vehicle
 ## stays as a wreck (no hit box, no collision) for `wave_wreck_s`, a structure stays for good (its obstacle is the rubble).
 static func destroy(state: MatchState, u: UnitState, killer_tank: int, killer_unit: int, point: Vector2,
 		events: Array[SimEvent]) -> void:
@@ -26,6 +26,21 @@ static func destroy(state: MatchState, u: UnitState, killer_tank: int, killer_un
 	if u.def.kind == UnitDef.KIND_HQ:
 		events.append(SimEvent.new(state.tick, &"hq_destroyed", {"unit": u.id, "team": u.team,
 				"killer_tank": killer_tank, "killer_unit": killer_unit}))
-		if state.winner < 0:
-			state.winner = 1 - u.team
-			events.append(SimEvent.new(state.tick, &"match_ended", {"winner": state.winner, "reason": "hq_destroyed"}))
+
+
+## Decides the match after the shell phase (step 6 of [method Match.step]): a destroyed HQ loses for its team and the other team
+## wins; **both HQs destroyed in the same tick is a draw**. Sets [member MatchState.winner] (`0` / `1`, or [constant
+## MatchState.DRAW]) and emits `match_ended {winner, draw, reason}` once (`winner` -1 and `draw` true for a draw).
+static func decide_winner(state: MatchState, events: Array[SimEvent]) -> void:
+	if not state.match_mode or state.winner >= 0:
+		return
+	var dead: Array[int] = []
+	for u in state.units:
+		if u.def.kind == UnitDef.KIND_HQ and not u.alive and not dead.has(u.team):
+			dead.append(u.team)
+	if dead.is_empty():
+		return
+	var draw := dead.size() > 1
+	state.winner = MatchState.DRAW if draw else 1 - dead[0]
+	events.append(SimEvent.new(state.tick, &"match_ended", {"winner": -1 if draw else state.winner, "draw": draw,
+			"reason": "hq_destroyed"}))

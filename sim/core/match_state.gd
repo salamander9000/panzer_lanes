@@ -36,8 +36,11 @@ var units: Array[UnitState] = []
 var next_unit_id: int = 0
 ## The map's depots in objective order.
 var depots: Array[DepotState] = []
-## Winning team once an HQ is destroyed, -1 while the match runs; [method Match.step] does nothing after that.
+## -1 while the match runs, else the winning team (0 / 1) once an HQ is destroyed, or [constant DRAW] when both HQs were destroyed
+## in the same tick. [method Match.step] does nothing once it is >= 0 (check it when looping to a tick).
 var winner: int = -1
+## `winner` value of a draw (both HQs destroyed in the same tick).
+const DRAW: int = 2
 ## Side per team (`germany` / `allies`): the side of the team's first seat, else the data default.
 var team_sides: Array[String] = ["", ""]
 ## Per team: the number of the next wave to spawn (= waves spawned so far).

@@ -62,7 +62,7 @@ func _init() -> void:
 			counts[String(e.type)] = int(counts.get(String(e.type), 0)) + 1
 			if print_events and not (e.type in [&"shell_hit", &"unit_shot", &"shell_expired", &"capture_progress"]):
 				print(JSON.stringify(e.to_dict()))
-		if m.state.winner >= 0:
+		if m.state.winner >= 0:   # a finished match no longer steps (no events, the tick stays): stop looping
 			break
 	var ms := maxi(Time.get_ticks_msec() - start, 1)
 	var keys: Array = counts.keys()
@@ -77,5 +77,5 @@ func _init() -> void:
 	for u in m.state.units:
 		if u.alive and not u.is_structure():
 			alive += 1
-	print("  units now %d (alive vehicles %d), winner %d, hash %d" % [m.state.units.size(), alive, m.state.winner, m.state_hash()])
+	print("  units now %d (alive vehicles %d), winner %d (%d = draw), hash %d" % [m.state.units.size(), alive, m.state.winner, MatchState.DRAW, m.state_hash()])
 	quit(0)

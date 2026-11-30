@@ -67,10 +67,15 @@ static func step_all(state: MatchState, rules: SimRules, events: Array[SimEvent]
 			results.append(r)
 	state.shells = keep
 	var killed: Array[TankState] = []
+	# structures destroyed before this phase do not take hits; one destroyed in it still does (all hits of a tick are simultaneous)
+	var dead_structures: Dictionary = {}
+	for u in state.units:
+		if u.is_structure() and not u.alive:
+			dead_structures[u.id] = true
 	for r in results:
 		var shell: ShellState = r["shell"]
 		if r["kind"] == "expire":
-			if not _structure_hit(shell, state, rules, events, r):
+			if not _structure_hit(shell, state, rules, events, r, dead_structures):
 				_expire(shell, state, events, r)
 		elif r["kind"] == "smoke":
 			_expire(shell, state, events, r)   # `shell_expired` reason `smoke`, then the cloud
@@ -449,14 +454,16 @@ static func _damage_unit(shell: ShellState, u: UnitState, state: MatchState, rul
 
 
 ## A shell that expired on a map obstacle: when the obstacle is a living enemy structure, the structure takes the hit (square
-## impact on its flat plate) and no `shell_expired` follows. Returns true when the hit was applied. A HQ behind a closed gate
+## impact on its flat plate) and no `shell_expired` follows. A structure that was alive when the shell phase began takes every hit of
+## the tick (hp clamps at 0, one `unit_destroyed`); only one destroyed in an earlier tick just stops the shell. [param dead_at_start]:
+## ids of the structures destroyed before this phase. Returns true when the hit was applied. A HQ behind a closed gate
 ## ([method Depots.hq_damageable]) takes nothing: `hq_immune` is sent and the shell expires as usual (false).
 static func _structure_hit(shell: ShellState, state: MatchState, rules: SimRules, events: Array[SimEvent],
-		r: Dictionary) -> bool:
+		r: Dictionary, dead_at_start: Dictionary) -> bool:
 	if r["reason"] != "obstacle" or not state.match_mode:
 		return false
 	var u := state.structure_of_obstacle(str(r["obstacle"]))
-	if u == null or not u.alive or u.team == shooter_team(shell, state):
+	if u == null or dead_at_start.has(u.id) or u.team == shooter_team(shell, state):
 		return false
 	var p: Vector2 = r["point"]
 	if u.def.kind == UnitDef.KIND_HQ and not Depots.hq_damageable(state, u.team):

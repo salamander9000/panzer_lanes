@@ -9,7 +9,9 @@ extends RefCounted
 const ITERATIONS: int = 4
 ## A pushed tank ends this far (metres) clear of what it hit, so it does not re-touch it by float noise.
 const PUSH_SKIN: float = 1.0e-4
-## Wave vehicles farther than the two bound radii plus this (m) from a tank are not tested against it in a tick.
+## Wave vehicles farther than the two bound radii plus this (m) from a tank are not tested against it in a tick. It must exceed
+## the most a tank can be pushed or moved within one tick (top speed x dt, about 0.4 m, plus the push-outs of the
+## [constant ITERATIONS] passes, each well under a metre); 4 m leaves a wide margin.
 const UNIT_NEAR_MARGIN_M: float = 4.0
 
 

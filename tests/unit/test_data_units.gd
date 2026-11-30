@@ -29,6 +29,10 @@ func _write(dir: String, rel: String, d: Dictionary) -> void:
 
 ## Copies the needed data; [param mutate] gets the file dictionaries by relative path before they are written.
 func _check(mutate: Callable = Callable()) -> PackedStringArray:
+	return _load(mutate).errors()
+
+
+func _load(mutate: Callable = Callable()) -> DataDB:
 	var dir := "user://data_units_%d" % _dirs.size()
 	_dirs.append(dir)
 	var files: Dictionary = {}
@@ -41,7 +45,8 @@ func _check(mutate: Callable = Callable()) -> PackedStringArray:
 	for rel: String in files:
 		_write(dir, rel, files[rel])
 	var db := DataDB.new()
-	return db.load_dir(dir)
+	db.load_dir(dir)
+	return db
 
 
 func _has(errors: PackedStringArray, fragment: String) -> bool:
@@ -126,3 +131,20 @@ func test_a_structure_objective_needs_its_obstacle() -> void:
 				obstacles.remove_at(i)
 				break)
 	assert_true(_has(errors, "objectives.pillbox_depot_w"), str(errors))
+
+
+func test_a_structure_fires_all_round() -> void:
+	var errors := _check(func(f: Dictionary) -> void:
+		((f["units/pillbox.json"] as Dictionary)["weapon"] as Dictionary)["arc_deg"] = 90)
+	assert_true(_has(errors, "units/pillbox.json: weapon.arc_deg"), str(errors))
+
+
+func test_lanes_must_start_on_team_0s_side() -> void:
+	var ok := _load()
+	assert_eq(MatchWorld.check(ok, "lanes_01", [0, 1] as Array[int]), PackedStringArray())
+	var bad := _load(func(f: Dictionary) -> void:
+		var lane: Dictionary = (f["maps/lanes_01.json"] as Dictionary)["lanes"][0]
+		(lane["points"] as Array).reverse())
+	var errors := MatchWorld.check(bad, "lanes_01", [0, 1] as Array[int])
+	assert_eq(errors.size(), 1, str(errors))
+	assert_true(_has(errors, "lane 'lane_main' starts nearer team 1's HQ"), str(errors))

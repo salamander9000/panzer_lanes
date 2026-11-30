@@ -306,6 +306,8 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 		UnitFire.step(state, rules, events)
 	# 6
 	Shells.step_all(state, rules, events)
+	if state.match_mode:
+		Units.decide_winner(state, events)   # an HQ destroyed this phase: winner, or a draw when both fell
 	# 6b
 	Abilities.step_statuses(state, rules, events)
 	for id in Crew.step(state, events):   # level-ups, offers, pick timeouts (a timed-out pick changes the def too)
