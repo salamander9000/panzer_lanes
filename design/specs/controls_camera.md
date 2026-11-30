@@ -309,7 +309,7 @@ drive loops per tank run all the time: equal-power crossfade by speed (`drive_fu
 `pitch_min..pitch_max` by speed, enemies `enemy_offset_db` quieter. Gains from `audio.json` (= assets/audio/README).
 
 **Pause menu** (Esc, the sim stops stepping): Resume, Restart, control scheme A/B, camera follow / third person, "Reverse steering
-inverted (restarts the duel)" (sets `MatchSetup.reverse_steer_inverted_override` to 1 / 0 and restarts at once; it shows the
+inverted (restarts)" (sets `MatchSetup.reverse_steer_inverted_override` to 1 / 0 and restarts at once; it shows the
 data value until touched), bot difficulty (disabled: "coming with the bot"), Back to start panel, Quit, and the match seed in small text at the bottom. Scheme, camera and reverse
 settings persist over restarts (R, menu, start panel). Every match start (`Duel._start_match`) re-enables the player
 controller, hides the menus and resets the HUD banner and the mouse mode (a pause switches the controller off; tested for
@@ -317,7 +317,7 @@ Restart, the reverse toggle, back to panel + Start, Esc-Esc and R after a pause)
 (`UiTheme`, `hud.json menu`). The tank lists are ordered allies then germany, each by id, labelled "<name> [<id>]".
 
 **Tank sandbox panel (roadmap 2.5, view side).** The start panel (your tank / opponent tank columns, then Start and Opponent) and
-the pause menu (second column to the right, "Apply loadouts and restart the duel") share one [`SandboxPanel`](../../game/ui/sandbox_panel.gd):
+the pause menu (second column to the right, "Apply loadouts and restart") share one [`SandboxPanel`](../../game/ui/sandbox_panel.gd):
 two [`LoadoutPanel`](../../game/ui/loadout_panel.gd) columns (player, opponent) and three switches (abilities on, bot uses abilities,
 pen spread +-N %). Each column: tank (every tank with a data file, allies then germany; `pz4h` / `tiger1` have the implicit `stock`
 configuration), configuration (name, role, E ability; `planned` ones greyed and not selectable), gun (the configuration's `guns`

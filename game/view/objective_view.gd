@@ -3,8 +3,8 @@ extends Node3D
 ## The objectives of a [MapDef] on the ground: a ring at `radius_m` in the team colour (blue 0, red 1, gold neutral) with a faint
 ## fill, and a billboard label with an icon-ish prefix that keeps its size on screen so it reads from the far zoom. Spawn and
 ## bunker rings are subtler. Colours, ring width, label sizes per kind: `data/view/world.json` `map.objective`. View only.
-## Depot rings are their own meshes: in match mode [method set_depot] gives one the colour of its current owner and a capture
-## progress arc in the colour of the capturing team.
+## Depot and bunker / pillbox rings are their own meshes: in match mode [method set_depot] gives one the colour of its current owner
+## (a bunker follows its team; a depot also gets a capture progress arc in the colour of the capturing team).
 
 var _cfg: Dictionary = {}
 var _depots: Dictionary = {}   # objective id -> {obj, kind, node, label}
@@ -24,7 +24,7 @@ func build(map: MapDef, map_cfg: Dictionary) -> void:
 		var kind: Dictionary = kinds[String(o.kind)]
 		var col := ViewUtil.color(colors[str(o.team) if o.team >= 0 else "neutral"])
 		var label := _add_label(o, kind, _label_cfg, _label_color(col), float(cfg["label_north_frac"]))
-		if o.kind == &"depot":
+		if o.kind == &"depot" or o.kind == &"bunker":   # these change hands in a match: their ring and label are their own
 			var node := MeshInstance3D.new()
 			node.name = "Ring_" + o.id
 			node.material_override = _ring_material()
@@ -44,8 +44,8 @@ func build(map: MapDef, map_cfg: Dictionary) -> void:
 		add_child(mi)
 
 
-## Colour of the depot [param id]'s ring and label: [param owner_color] (the team that holds it), plus a progress arc of
-## [param progress] (0..1 of a turn, from north clockwise) in [param capture_color] inside the ring. False when [param id] is no depot.
+## Colour of the depot or bunker [param id]'s ring and label: [param owner_color] (the team that holds it), plus a progress arc of
+## [param progress] (0..1 of a turn, from north clockwise) in [param capture_color] inside the ring. False when [param id] is neither.
 func set_depot(id: String, owner_color: Color, capture_color: Color, progress: float) -> bool:
 	if not _depots.has(id):
 		return false

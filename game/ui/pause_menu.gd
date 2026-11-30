@@ -1,8 +1,8 @@
 class_name PauseMenu
 extends PanelContainer
 ## Esc menu of the duel: Resume, Restart, control scheme, camera, reverse steering, opponent (still target or a bot
-## level; changing it restarts the duel), back to the start panel, quit. With sandbox settings ([method setup]) the tank
-## sandbox ([SandboxPanel]) sits to the right and "Apply" restarts the duel with the chosen loadouts, crews and switches.
+## level; changing it restarts), back to the start panel, quit. With sandbox settings ([method setup]) the tank
+## sandbox ([SandboxPanel]) sits to the right and "Apply" restarts with the chosen loadouts, crews and switches.
 ## Emits signals; the duel applies them.
 
 signal resume_requested
@@ -13,7 +13,7 @@ signal reverse_inverted_changed(on: bool)
 ## The spread preview mode picked (a [SpreadPreview] mode text; view only, no restart).
 signal spread_preview_changed(mode: String)
 signal opponent_changed(opponent: String)
-## "Apply": restart the duel with the (already updated) sandbox settings.
+## "Apply": restart with the (already updated) sandbox settings.
 signal apply_requested
 signal back_requested
 signal quit_requested
@@ -53,7 +53,7 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 		_sandbox = SandboxPanel.new()
 		_sandbox.setup(db, settings, float(menu_cfg["column_w_px"]), int(menu_cfg["font_px"]), menu_cfg)
 		side_box.add_child(_sandbox)
-		side_box.add_child(_button("Apply loadouts and restart the duel", func() -> void: apply_requested.emit()))
+		side_box.add_child(_button("Apply loadouts and restart", func() -> void: apply_requested.emit()))
 		row.add_child(VSeparator.new())
 		row.add_child(side_box)
 	var title := Label.new()
@@ -62,7 +62,7 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	box.add_child(_button("Resume", func() -> void: resume_requested.emit()))
-	box.add_child(_button("Restart duel (R)", func() -> void: restart_requested.emit()))
+	box.add_child(_button("Restart (R)", func() -> void: restart_requested.emit()))
 	_scheme.add_item("Controls A: W/S drive, A/D turn")
 	_scheme.add_item("Controls B: screen-relative WASD")
 	_scheme.item_selected.connect(func(i: int) -> void: scheme_changed.emit(i))
@@ -71,14 +71,14 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	_camera.add_item("Camera: third person")
 	_camera.item_selected.connect(func(i: int) -> void: camera_changed.emit(i))
 	box.add_child(_camera)
-	_reverse.text = "Reverse steering inverted (restarts the duel)"
+	_reverse.text = "Reverse steering inverted (restarts)"
 	_reverse.toggled.connect(func(on: bool) -> void: reverse_inverted_changed.emit(on))
 	box.add_child(_reverse)
 	_spread.item_selected.connect(func(i: int) -> void: spread_preview_changed.emit(_spread_modes[i]))
 	box.add_child(_spread)
 	Opponent.fill(_opponent, Opponent.STILL)
 	for i in Opponent.IDS.size():
-		_opponent.set_item_text(i, "Opponent: %s (restarts the duel)" % Opponent.LABELS[i])
+		_opponent.set_item_text(i, "Opponent: %s (restarts)" % Opponent.LABELS[i])
 	_opponent.item_selected.connect(func(i: int) -> void: opponent_changed.emit(Opponent.IDS[i]))
 	box.add_child(_opponent)
 	box.add_child(_button("Back to start panel", func() -> void: back_requested.emit()))

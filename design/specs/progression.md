@@ -504,7 +504,7 @@ match clock `m:ss`, "Next wave m:ss" (from `match.json` `first_wave_s` / `wave_i
 and enemy HQ bar right, one icon per depot (west to east, owner colour, capture arc in the capturer's colour, label = id suffix W / E); "Respawn in N s" in the screen centre
 while the own tank is dead (`respawn_tick`); HP bars over damaged wave vehicles and structures (own always, enemies when seen); team squares on far-zoom vehicles; kill feed lines for
 the player's kills and every structure; `hq_immune` of the player's shell -> toast "HQ immune: an enemy depot must fall first" (at most every 2 s). Destroyed structures:
-a glb shows its `Wreck` mesh, the HQ prism sinks to 20 % and darkens; a depot's bunker takes the new owner's colour on `captured`. Minimap: depots in owner colour with the
+a glb shows its `Wreck` mesh, the HQ prism sinks to 20 % and darkens; a depot's bunker takes the new owner's colour on `captured` (marker, ring and label; bunker / pillbox rings are their own meshes like the depot rings, and the minimap square follows the team). Minimap: depots in owner colour with the
 capture arc, own units, enemies seen, destroyed structures greyed. End: `match_ended` -> the duel HUD's banner YOU WIN / YOU LOSE (winner vs the player's team), DRAW when both HQs
 fell in the same tick (`draw` true or no winner); the duel LOST / WON rule is off in match mode (`tank_destroyed` only feeds the kill feed). R restarts, Esc opens the menu.
 

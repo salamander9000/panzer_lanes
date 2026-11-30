@@ -197,10 +197,11 @@ func _draw_match() -> void:
 	var unit_px := float(_cfg["unit_px"])
 	for u in state.units:
 		if u.is_structure():
-			if not u.alive:
+			if not u.alive or u.def.kind != UnitDef.KIND_HQ:   # a bunker follows its team (a depot's bunker changes hands)
 				var at := to_px(u.pos)
 				var b := float(_cfg["bunker_px"]) if u.def.kind != UnitDef.KIND_HQ else r
-				_dynamic.draw_rect(Rect2(at - Vector2(b, b) * 0.5, Vector2(b, b)), ViewUtil.color(_cfg["destroyed_color"]))
+				var col := _team_color(u.team) if u.alive else ViewUtil.color(_cfg["destroyed_color"])
+				_dynamic.draw_rect(Rect2(at - Vector2(b, b) * 0.5, Vector2(b, b)), col)
 			continue
 		if not u.is_active() or not _sight.unit_shown(u):
 			continue

@@ -252,7 +252,7 @@ func test_map_view_draws_front_01_in_few_meshes() -> void:
 	assert_gt(structures, 0)
 	var own_meshes := 0   # match structures (the HQ prism) and depot rings are their own meshes, so a match can change them
 	for o in map.objectives:
-		if o.kind == &"hq" or o.kind == &"depot":
+		if o.kind == &"hq" or o.kind == &"depot" or o.kind == &"bunker":
 			own_meshes += 1
 	assert_lt(_count_meshes(wv), 12 + structures * 3 + 8 + own_meshes, "merged: a handful of meshes, not one per obstacle (%d)" % _count_meshes(wv))
 

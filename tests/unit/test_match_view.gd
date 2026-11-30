@@ -228,7 +228,8 @@ func test_structures_get_a_destroyed_look_and_a_team_colour() -> void:
 	var marker := mv.structure_node("pillbox_depot_w").find_child("TeamMarker", true, false) as MeshInstance3D
 	assert_eq((marker.get_surface_override_material(0) as StandardMaterial3D).albedo_color, red)
 	assert_true(mv.objectives.set_depot("depot_w", red, Color.WHITE, 0.5), "a depot ring takes the owner's colour")
-	assert_false(mv.objectives.set_depot("hq_w", red, Color.WHITE, 0.5), "only depots")
+	assert_true(mv.objectives.set_depot("pillbox_depot_w", red, red, 0.0), "a bunker / pillbox ring follows its team too")
+	assert_false(mv.objectives.set_depot("hq_w", red, Color.WHITE, 0.5), "only depots and bunkers")
 
 
 # --- tank view respawn ---------------------------------------------------------------------------------------------------

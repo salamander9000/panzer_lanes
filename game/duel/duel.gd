@@ -810,6 +810,8 @@ func _on_match_event(e: SimEvent) -> void:
 			var b := _match.state.unit(int(e.data.get("bunker", -1)))
 			if b != null and _map_view != null:
 				_map_view.set_structure_team(b.objective_id, _team_colour(b.team))
+				if _map_view.objectives != null:   # its ring and label follow the new team
+					_map_view.objectives.set_depot(b.objective_id, _team_colour(b.team), _team_colour(b.team), 0.0)
 
 
 ## The colour of [param team] on the map (`world.json` `map.objective.team_colors`).
