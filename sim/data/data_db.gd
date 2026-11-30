@@ -1250,10 +1250,11 @@ var _ai: Dictionary = {}
 var _view: Dictionary = {}
 var _abilities: Dictionary = {}   # abilities.json (roadmap 2.4)
 var _crew: Dictionary = {}   # crew.json
+var _units: Dictionary = {}   # unit id -> units/<id>.json (match core)
 
 
 ## Loads and validates everything under [param path] (e.g. "res://data"): `rules/*.json`, `tanks/<side>/*.json`,
-## `guns/*.json`, `kits/*.json`, `engines/*.json`, `rosters/<side>.json`, `maps/*.json`, `ai/*.json`, `view/*.json`. Replaces what was loaded before. Returns the errors, each formatted
+## `guns/*.json`, `kits/*.json`, `engines/*.json`, `units/*.json`, `rosters/<side>.json`, `maps/*.json`, `ai/*.json`, `view/*.json`. Replaces what was loaded before. Returns the errors, each formatted
 ## "<file relative to path>: <key path>: <problem>"; an empty array means the data is valid. Missing or empty
 ## tanks / guns / kits / engines / rosters / maps / ai / view folders are valid; `rules/sim.json` and `rules/armour.json` are required.
 func load_dir(path: String) -> PackedStringArray:
@@ -1272,7 +1273,9 @@ func load_dir(path: String) -> PackedStringArray:
 	_load_ai(root)
 	_load_view(root)
 	_load_ability_files(root)
+	_load_units(root)
 	_check_references()
+	_check_match_references()
 	return _errors
 
 
@@ -1337,6 +1340,20 @@ func crew() -> Dictionary:
 
 
 ## True when the data dir has an `abilities.json`.
+## Unit definition `units/<id>.json` (read-only), or an empty dictionary (match core).
+func unit(id: String) -> Dictionary:
+	return _units.get(id, {})
+
+
+func has_unit(id: String) -> bool:
+	return _units.has(id)
+
+
+## Unit ids, sorted.
+func unit_ids() -> PackedStringArray:
+	return _sorted_keys(_units)
+
+
 func has_abilities() -> bool:
 	return not _abilities.is_empty()
 
@@ -1446,6 +1463,7 @@ func _clear() -> void:
 	_view = {}
 	_abilities = {}
 	_crew = {}
+	_units = {}
 
 
 func _load_rules(root: String) -> void:
@@ -1463,6 +1481,9 @@ func _load_rules(root: String) -> void:
 			"armour":
 				_check_obj(d, _ARMOUR_RULES_SCHEMA, rel, "")
 				_check_armour_rules(d, rel)
+			"match":
+				_check_obj(d, _MATCH_RULES_SCHEMA, rel, "")
+				_check_match_rules(d, rel)
 		_rules[name] = _freeze(d)
 	for required in ["sim", "armour"]:
 		if not _rules.has(required) and not FileAccess.file_exists("%s/rules/%s.json" % [root, required]):
@@ -3197,3 +3218,214 @@ func _check_ai_builds(d: Dictionary, rel: String, skills: Dictionary) -> void:
 				_err(rel, "%s[%d]" % [path, i], "unknown skill id %s" % _describe(sid))
 			elif not skills.is_empty() and not bool((skills[sid] as Dictionary).get("implemented", true)):
 				_err(rel, "%s[%d]" % [path, i], "skill '%s' is not implemented yet" % sid)
+
+
+# --- match core: units/*.json and rules/match.json (kept together, additive) --------------------------------------------
+
+const UNIT_KINDS: String = "armoured_car|halftrack|at_halftrack|truck|bunker|hq"
+const _UNIT_STRUCTURE_KINDS: Array[String] = ["bunker", "hq"]
+const _UNIT_GUN_SCHEMA: Dictionary = {
+	"name": "str",
+	"caliber_mm": "int+",
+	"reload_s": "pos",
+	"shell_speed_mps": "pos",
+	"max_range_m": "pos",
+	"damage": "int+",
+	"dispersion": {"base_deg": "nonneg", "moving_add_deg": "nonneg", "turret_turn_add_deg": "nonneg", "recovery_s": "nonneg"},
+	"ammo": {"ap": {"damage_mult": "pos"}},
+	"default_ammo?": "enum:ap",
+	"gravity_mult?": "pos",
+	"max_elevation_deg?": "float",
+	"min_elevation_deg?": "float",
+}
+const _UNIT_SCHEMA: Dictionary = {
+	"name": "str",
+	"kind": "enum:" + UNIT_KINDS,
+	"side?": "enum:germany|allies",
+	"hp": "int+",
+	"armour": {"front": "pos", "side": "pos", "rear": "pos", "roof": "pos"},
+	"shape": {"length_m": "pos", "width_m": "pos", "height_m": "pos"},
+	"speed_mps?": "pos",
+	"turn_dps?": "pos",
+	"sight_m": "pos",
+	"weapon?": {
+		"gun": _UNIT_GUN_SCHEMA,
+		"muzzle_height_m": "pos",
+		"muzzle_offset_m": "nonneg",
+		"arc_deg": "pos",
+		"traverse_dps": "pos",
+		"deploy_s?": "nonneg",
+	},
+	"historical?": {},
+}
+const _MATCH_RULES_SCHEMA: Dictionary = {
+	"first_wave_s": "nonneg",
+	"wave_interval_s": "pos",
+	"release_spacing_s": "pos",
+	"composition": "arr",
+	"wave_growth": {"slot": "str", "every_s": "pos", "add_per_lane": "int0", "max_add": "int0"},
+	"sides": {"germany": "obj", "allies": "obj"},
+	"default_sides": "strs",
+	"structures": {"hq": "str", "bunker": "str", "labels?": "obj"},
+	"capture_s": "pos",
+	"capture_decay_per_s": "nonneg",
+	"depot_heal_per_s": "nonneg",
+	"progress_event_s": "pos",
+	"bunker_max_m": "pos",
+	"hq_needs_depot": "bool",
+	"respawn_s": "arr",
+	"wave_wreck_s": "nonneg",
+	"brain": {"think_s": "pos", "follow_gap_m": "nonneg", "aim_tolerance_deg": "nonneg"},
+}
+const _MATCH_SLOTS: Array[String] = ["armoured_car", "halftrack", "at_halftrack", "truck"]
+
+
+func _load_units(root: String) -> void:
+	for file in _json_files(root + "/units"):
+		var rel := "units/" + file
+		var d := _read_file(root, rel)
+		if d.is_empty():
+			continue
+		var id := file.get_basename()
+		_check_header(d, rel, id)
+		_check_obj(d, _UNIT_SCHEMA, rel, "")
+		_check_unit(d, rel)
+		_units[id] = _freeze(d)
+
+
+## Cross-key checks of one `units/<id>.json`: a wave vehicle needs `side`, `speed_mps` and `turn_dps`; a structure has none of
+## them; the weapon's `ap` ammo needs a penetration table; a truck has no weapon; an AT half-track a deploy time.
+func _check_unit(d: Dictionary, rel: String) -> void:
+	var kind: Variant = d.get("kind")
+	if not (kind is String):
+		return
+	var structure := _UNIT_STRUCTURE_KINDS.has(kind)
+	for key in ["side", "speed_mps", "turn_dps"]:
+		if structure and d.has(key):
+			_err(rel, key, "a structure (%s) has no %s" % [kind, key])
+		elif not structure and not d.has(key):
+			_err(rel, key, "missing required key (a wave vehicle needs it)")
+	if kind == "truck" and d.has("weapon"):
+		_err(rel, "weapon", "a truck is unarmed")
+	if kind == "at_halftrack" and not (d.get("weapon") is Dictionary and float((d["weapon"] as Dictionary).get("deploy_s", 0.0)) > 0.0):
+		_err(rel, "weapon.deploy_s", "an AT half-track needs a weapon with deploy_s > 0")
+	var weapon: Variant = d.get("weapon")
+	if weapon is Dictionary and (weapon as Dictionary).get("gun") is Dictionary:
+		var gun: Dictionary = (weapon as Dictionary)["gun"]
+		var ap: Variant = (gun.get("ammo", {}) as Dictionary).get("ap")
+		if ap is Dictionary:
+			_check_pen_table((ap as Dictionary).get("pen_mm"), rel, "weapon.gun.ammo.ap.pen_mm")
+		_check_unit_arc(weapon as Dictionary, rel)
+
+
+func _check_unit_arc(w: Dictionary, rel: String) -> void:
+	if _is_num(w.get("arc_deg")) and float(w["arc_deg"]) > 360.0:
+		_err(rel, "weapon.arc_deg", "at most 360, got %s" % str(w["arc_deg"]))
+
+
+## Cross-key checks of `rules/match.json`: composition entries, side tables, respawn list.
+func _check_match_rules(d: Dictionary, rel: String) -> void:
+	var comp: Variant = d.get("composition")
+	if comp is Array:
+		for i in (comp as Array).size():
+			var e: Variant = comp[i]
+			var path := "composition[%d]" % i
+			if not (e is Dictionary):
+				_err(rel, path, "expected an object {slot, count, every_n_waves?}, got %s" % _describe(e))
+				continue
+			_check_obj(e, {"slot": "enum:" + "|".join(_MATCH_SLOTS), "count": "int+", "every_n_waves?": "int+"}, rel, path)
+	var growth: Variant = d.get("wave_growth")
+	if growth is Dictionary and (growth as Dictionary).get("slot") is String and not _MATCH_SLOTS.has(growth["slot"]):
+		_err(rel, "wave_growth.slot", "'%s' is not one of %s" % [growth["slot"], ", ".join(_MATCH_SLOTS)])
+	var sides: Variant = d.get("sides")
+	if sides is Dictionary:
+		for side: String in sides:
+			if side != "germany" and side != "allies":
+				continue
+			var table: Variant = sides[side]
+			if not (table is Dictionary):
+				continue
+			for slot in _MATCH_SLOTS:
+				if not (table as Dictionary).has(slot):
+					_err(rel, "sides.%s.%s" % [side, slot], "missing required key (a unit def id)")
+				elif not ((table as Dictionary)[slot] is String):
+					_err(rel, "sides.%s.%s" % [side, slot], "expected a unit id string")
+	var ds: Variant = d.get("default_sides")
+	if ds is Array:
+		if (ds as Array).size() != 2:
+			_err(rel, "default_sides", "expected two sides (team 0, team 1)")
+		for i in (ds as Array).size():
+			if not (ds[i] is String) or (sides is Dictionary and not (sides as Dictionary).has(ds[i])):
+				_err(rel, "default_sides[%d]" % i, "unknown side %s" % _describe(ds[i]))
+	var rs: Variant = d.get("respawn_s")
+	if rs is Array:
+		var prev := 0.0
+		if (rs as Array).size() < 6:
+			_err(rel, "respawn_s", "needs an entry for every tier 0..5")
+		for i in (rs as Array).size():
+			if not _is_num(rs[i]) or float(rs[i]) <= 0.0:
+				_err(rel, "respawn_s[%d]" % i, "must be a number > 0, got %s" % _describe(rs[i]))
+			elif float(rs[i]) < prev:
+				_err(rel, "respawn_s[%d]" % i, "must not be below the previous tier")
+			else:
+				prev = float(rs[i])
+	var st: Variant = d.get("structures")
+	if st is Dictionary and (st as Dictionary).get("labels") is Dictionary:
+		for label: String in (st as Dictionary)["labels"]:
+			if not ((st as Dictionary)["labels"][label] is String):
+				_err(rel, "structures.labels." + label, "expected a unit id string")
+
+
+## References between `rules/match.json`, `units/` and the maps: every unit id it names exists with the right kind and side, and every
+## `hq` / `bunker` objective it maps to a structure has a map obstacle of the same id (the structure's hit box).
+func _check_match_references() -> void:
+	if not _rules.has("match"):
+		return
+	var m: Dictionary = _rules["match"]
+	var rel := "rules/match.json"
+	if m.get("sides") is Dictionary:
+		for side: String in m["sides"]:
+			var table: Variant = m["sides"][side]
+			if not (table is Dictionary):
+				continue
+			for slot: String in table:
+				var uid: Variant = table[slot]
+				if not (uid is String):
+					continue
+				if not _units.has(uid):
+					_err(rel, "sides.%s.%s" % [side, slot], "unknown unit id '%s' (no units/%s.json)" % [uid, uid])
+					continue
+				var u: Dictionary = _units[uid]
+				if str(u.get("side", "")) != side:
+					_err(rel, "sides.%s.%s" % [side, slot], "unit '%s' belongs to side '%s'" % [uid, str(u.get("side", ""))])
+				if str(u.get("kind", "")) != slot:
+					_err(rel, "sides.%s.%s" % [side, slot], "unit '%s' has kind '%s', the slot needs '%s'" % [uid, str(u.get("kind", "")), slot])
+	var st: Variant = m.get("structures")
+	if st is Dictionary:
+		var named: Array[Array] = []   # [path, unit id, required kind]
+		for kind in ["hq", "bunker"]:
+			named.append(["structures." + kind, (st as Dictionary).get(kind), kind])
+		if (st as Dictionary).get("labels") is Dictionary:
+			for label: String in (st as Dictionary)["labels"]:
+				named.append(["structures.labels." + label, (st as Dictionary)["labels"][label], "bunker"])
+		for entry in named:
+			var uid: Variant = entry[1]
+			if not (uid is String):
+				continue
+			if not _units.has(uid):
+				_err(rel, str(entry[0]), "unknown unit id '%s' (no units/%s.json)" % [uid, uid])
+			elif str((_units[uid] as Dictionary).get("kind", "")) != str(entry[2]):
+				_err(rel, str(entry[0]), "unit '%s' has kind '%s', needs '%s'" % [uid, str((_units[uid] as Dictionary).get("kind", "")), entry[2]])
+		for map_id: String in _maps:
+			var obstacle_ids: Dictionary = {}
+			for o: Variant in (_maps[map_id] as Dictionary).get("obstacles", []):
+				if o is Dictionary and (o as Dictionary).get("id") is String:
+					obstacle_ids[o["id"]] = true
+			for e: Variant in (_maps[map_id] as Dictionary).get("objectives", []):
+				if not (e is Dictionary) or (e as Dictionary).get("id") == null:
+					continue
+				var kind := str(e.get("kind", ""))
+				var labels: Dictionary = (st as Dictionary).get("labels", {})
+				var mapped := (kind == "hq" or kind == "bunker") and (st as Dictionary).has(kind) or labels.has(str(e.get("label", "")))
+				if mapped and e.get("team") != null and not obstacle_ids.has(e["id"]):
+					_err("maps/%s.json" % map_id, "objectives." + str(e["id"]), "structure objective has no obstacle with the same id (its hit box in match mode)")

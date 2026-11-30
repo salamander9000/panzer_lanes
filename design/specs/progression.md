@@ -405,3 +405,77 @@ Built for a look and a drive; the match loop (waves, capture, gold, HQ damage) i
   rings and labels in team colour, minimap (M) with enemies only when seen, camera focus kept inside the map
   (`data/view/world.json` `map`, `minimap.json`, `duel.json` `maps`). `--map=`, `--fps-log`.
 
+
+### Match core (3.1-3.3, sim)
+
+Code: `sim/units/` (`unit_def.gd`, `unit_state.gd`, `depot_state.gd`, `match_rules.gd`, `lane_path.gd`, `match_world.gd`, `waves.gd`, `unit_fire.gd`,
+`depots.gd`, `respawn.gd`, `units.gd`), `sim/ai/wave_brain.gd`, and additions to `match.gd` / `match_state.gd` / `match_setup.gd`, `shells.gd`, `shell_state.gd`,
+`collision.gd`, `vision.gd`, `vision_shape.gd`, `abilities.gd` (depot heal), `tank_state.gd` / `tank_def.gd`, `data_db.gd`. Data: `data/units/*.json`
+(8 wave vehicles + `at_bunker`, `pillbox`, `hq`) and `data/rules/match.json` ([schema](../../data/README.md#unitsidjson-and-rulesmatchjson-match-core)).
+Tests `tests/sim/test_match_core.gd` (35), `tests/unit/test_data_units.gd` (6). Headless smoke: `tools/match_smoke.sh [--map lanes_01] [--minutes 3]
+[--seed 1] [--tanks 0|1|2] [--print-events]` (idle tanks, waves fight each other; prints event counts, depots, winner, state hash).
+
+**Switch.** `MatchSetup.match_rules = true` (default false). With it off nothing changes: no new state is hashed (`TankState`, `ShellState` and `MatchState` add
+their new fields to the hash only when set / in match mode; the pinned golden hashes are untouched). `Match.check_setup` reports an error when the map has no
+lanes / HQ / spawn / depot for a team, a structure objective has no obstacle of the same id, or `rules/match.json` is missing (`duel_arena` is no match map).
+
+**State** (`MatchState`, all hashed in match mode): `match_mode`, `units: Array[UnitState]` (ascending id; structures 0..n-1 in map objective order, wave vehicles after),
+`next_unit_id`, `depots: Array[DepotState]`, `winner` (-1 running), `team_sides`, `next_wave[team]`; helpers `unit(id)` (binary search, null when gone),
+`structure_of_obstacle(obstacle_id)`, `hq_of(team)`, `depot(id)`. Not state: `match_rules` (`MatchRules`), `unit_defs`, `lane_paths[team][lane]` (`LanePath`).
+- `UnitState`: `id`, `team`, `def` (`UnitDef`), `def_id`, `pos`, `heading`, `prev_pos` / `prev_heading` (interpolate), `speed`, `gun_yaw`, `hp`, `max_hp`, `alive`,
+  `released` (false while a spawned unit waits for its release tick: not on the map, not hit, not seen, not drawn), `lane` / `wave` (-1 for a structure), `path_s`,
+  `reload_left_s`, `deploy_left_s`, `target_kind` (`""` / `unit` / `tank`) + `target_id`, `killed_by_tank` / `killed_by_unit`, `death_tick`, `objective_id` (structures: the map
+  objective id = the obstacle id), `is_active()` (alive and released), `is_structure()`, `hull_obb()`, `footprint()`, `muzzle()`. A structure stands at its obstacle's centre
+  (the HQ obstacle's centre is 6 m from its objective point). The view reads `def.kind` (`armoured_car`, `halftrack`, `at_halftrack`, `truck`, `bunker`, `hq`), `def_id` (= the model name), `def.length_m` / `width_m` / `height_m`.
+- `DepotState`: `id`, `pos`, `radius_m`, `map_team`, `owner`, `progress` (0..1, of the owner's enemy), `report_state` (`idle` / `capturing` / `contested` / `decaying`), `bunker_unit`.
+- `TankState` gains `respawn_tick` (-1 alive) and `killed_by_unit`; `TankDef.tier`; `ShellState` gains `owner_unit` (-1 for a tank's shell), `owner_team`, `gun`, `ignore_obstacle`.
+
+**Tick order additions** ([architecture](architecture.md#match-core-sim-31-33) has the full order): 0 respawns; 1c waves spawn / release; 2b wave brain (targets, movement); collision with
+wave vehicles; 5b unit weapons; 6 shells (unit and structure hits); 6b heal gets the `depot` source; 6c depots (capture), respawn clock; 7 `unit_removed`.
+After `state.winner >= 0`, `Match.step` returns `[]` at once: no events, no tick change, no hash change (the match is frozen; `match_ended` came in the tick the HQ died).
+
+**Waves.** From `first_wave_s` every `wave_interval_s` each team whose HQ lives spawns one wave per map lane (`wave_spawned`); per lane the `composition` of `match.json` (armoured car, 2 half-tracks,
+AT half-track on every 3rd wave, truck), plus `wave_growth` extras (+1 half-track per lane every 5 min, at most +3). The units are made at once and released one by one every `release_spacing_s` (slot by slot,
+lanes interleaved; `unit_spawned`). A team's side = the side of its first seat's tank, else `default_sides`. Unit ids in the data are the model names. Dead vehicles
+stay as non-colliding, un-hittable wrecks for `wave_wreck_s` (8 s) and are then removed (`unit_removed`); structures stay (rubble = their obstacle).
+
+**Wave brain** ([`WaveBrain`](../../sim/ai/wave_brain.gd)): on every `think_s` (0.4 s) tick an armed unit picks from what its team sees (`Vision.team_visible_units` / `team_visible_enemies`) and can reach
+(range to the near side, inside the weapon arc): enemy vehicles, then bunkers, then the HQ (only while damageable), then tanks; nearest, then lowest id. A unit with a target stands still (AT half-tracks count `deploy_s` down; it restarts when they move);
+without one it walks its lane at its speed, `follow_gap_m` behind the unit released before it on the lane, and stays at the end of the path. Trucks never stop for a target. `UnitFire`: traverse within the arc, fire when loaded, deployed, aimed within `aim_tolerance_deg` and in range;
+two rng draws per shot (yaw, elevation, within the gun's dispersion), a normal `ShellState` (`owner` -1, `owner_unit`).
+
+**Shells and armour.** Tank and unit shells hit a vehicle's one box (0..height, faces by its heading, `roof` from above) with `Armour.resolve` on its flat plate (slope 0), same pen / damage spread draws. A shell stopped by an obstacle
+that is a living enemy structure damages the structure instead (plate `front` of the unit def, square impact, so the front multiplier 0.8 applies; HE / HEAT per `Armour.resolve`). Unit shells skip units and tanks of their team and the obstacle they were fired from;
+tank shells skip the units of their team (they still hit friendly tanks, as before). Crew XP, assists and gold for wave units are not paid (economy task).
+
+**Depots / HQ.** Rules in [`Depots`](../../sim/units/depots.gd): capture by tanks of the owner's enemy, paused when both are inside, decay `capture_decay_per_s`; at 1.0 the depot flips (`captured`) and its living bunker changes team (HQ bunkers never do);
+`capture_progress` on a state change and every `progress_event_s` while capturing / decaying. The owner's tanks inside the ring heal `depot_heal_per_s` of max hp per second (`tank_healed.source` `depot`).
+`hq_needs_depot`: an HQ takes damage only while an enemy holds a depot the map gives its team; else `hq_immune`. A destroyed HQ ends the match (`match_ended`, `winner`; two HQs in one tick: the first in shell order wins).
+Depot bunker = the nearest free bunker of the same team within `bunker_max_m` (60 m): `pillbox_depot_w` for `depot_w`.
+
+**Respawn** ([`Respawn`](../../sim/units/respawn.gd)): `respawn_s[tier]` = 8 / 11 / 15 / 19 / 22 / 25 s (estimated). At the spawn objective of its team (else the HQ), facing the map centre, full hp, same def / loadout / crew, statuses, cooldowns, bloom, buffers reset, gun loaded. Several wrecks of one tank id work (each expires on its own).
+
+**Sight.** Units and structures are viewers with `sight_m` (line from the centre; a structure's own obstacle, and the obstacle of a structure target, never block): `Vision.unit_viewers(state, team)` (positions + `def.sight_m` for fog holes), `unit_sees_point` / `unit_sees_tank` /
+`unit_sees_unit` / `tank_sees_unit` / `team_sees_unit` / `team_visible_units(state, team)`; `team_visible_enemies` and `team_sees_point` now include unit viewers; `VisionShape.team_shapes` appends one polygon per active unit viewer (`unit_shape(state, unit)`); `ShotPreview.view_state` carries the team's units and the enemy units it sees.
+
+**Events** (ints, floats, strings, arrays; `unit` = unit id, `tank` = tank id):
+| Event | Payload |
+|---|---|
+| `wave_spawned` | `team, lane` (index), `lane_id`, `wave` (0-based), `units` (ids) |
+| `unit_spawned` | `unit, def, kind, team, lane, wave, pos` (released: now on the map) |
+| `unit_shot` | `unit, shell, pos, dir, ammo, hit_height, aim_height, elevation_deg, reachable, clamped, target_kind, target` |
+| `shell_hit` (new keys) | `unit` = the unit hit (else absent), `target` -1 for a unit / structure hit, `part` `hull` / `structure`; `owner` -1 and `owner_unit` for a unit shooter (tank hits by a unit carry `owner_unit` too) |
+| `unit_destroyed` | `unit, def, kind, team, structure, lane, wave, killer_tank` (-1), `killer_unit` (-1), `pos` |
+| `unit_removed` | `unit` (wreck time over) |
+| `tank_destroyed` | + `by_unit` when a unit killed the tank (then `by` is -1) |
+| `capture_progress` | `depot, owner, team` (the capturing team), `progress, state, tanks` |
+| `captured` | `depot, team` (new owner), `previous, tanks, bunker` (unit id or -1) |
+| `hq_immune` | `unit, team, shell, owner, owner_unit, point` (the shell also gets its `shell_expired`) |
+| `hq_destroyed`, `match_ended` | `unit, team, killer_tank, killer_unit`; `winner, reason` |
+| `respawn` | `tank, pos, heading, hp, tier` |
+| `collision` | a tank against a wave vehicle: `kind` `obstacle`, `obstacle` `unit_<id>` |
+A structure hit by a shell gives `shell_hit` (no `shell_expired`); a friendly or immune hit gives `shell_expired` on the obstacle.
+
+**Decisions taken (for an ADR)**: units are kinematic along the lane polyline (no acceleration), no collision between units, tanks are pushed out of living vehicles; structures hit through their map obstacle at one flat plate each; a dead vehicle is a ghost wreck (no hitbox) for 8 s; no friendly fire on own units (tank shells fly through own units, still hit own tanks);
+the brain thinks every 0.4 s; depot bunker follows the depot; waves use the same composition for both sides; the follow gap rule is predecessor-only (nobody overtakes). Calibration (estimated): MG damage 4 so chips round to 0 on any tank; bunker 700 hp / 80 mm (9 hits of a pen-92 gun), pillbox 500 / 60, HQ 3000 / 60 (38 hits).
+**Open**: later-war unit bands by time ("waves get later-war units"), wave units' crew XP / gold (economy), whether a tank shell should hit friendly tanks in match mode, the draw rule when two HQs die in one tick, call-in / support structures, `front_01` (6 depots, 3 lanes) runs but is not tuned.

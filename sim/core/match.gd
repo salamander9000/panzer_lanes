@@ -75,6 +75,8 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 		for skill: String in seat_ranks:
 			tank.crew.ranks[skill] = int(seat_ranks[skill])
 		state.tanks.append(tank)
+	if setup.match_rules:
+		MatchWorld.setup(state, db, rules)
 
 
 ## The def cache key of a seat: tank, loadout (configuration, gun, kit, engine), penetration multiplier and crew ranks (seats that match share one def).
@@ -125,6 +127,12 @@ static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 		if typeof(team) != TYPE_INT or (team != 0 and team != 1):
 			out.append("seat team must be the integer 0 or 1, got %s" % str(team))
 		out.append_array(_check_seat_crew(db, seat))
+	if setup.match_rules:
+		var teams: Array[int] = []
+		for seat in setup.seats:
+			if typeof(seat["team"]) == TYPE_INT and not teams.has(int(seat["team"])):
+				teams.append(int(seat["team"]))
+		out.append_array(MatchWorld.check(db, setup.map_id, teams))
 	if not out.is_empty():
 		return out
 	var starts: Dictionary = db.map(setup.map_id)["starts"]
@@ -207,24 +215,32 @@ static func _nth_start(entries: Array, team: int, k: int) -> Dictionary:
 ## 1. store `prev_*` (interpolation), apply commands (clamp throttle / steer);
 ## 1b. ability requests by tank id (validated, `ability_refused` or activated; [Abilities]), then the derived
 ##    [AbilityMods] of every tank; crew picks (`crew_pick`, [method Crew.pick]; the picked tank's def is composed again);
-## 2. movement of every living tank (by id);
+## 0. (match mode) tanks whose `respawn_tick` is reached respawn ([Respawn]); after `state.winner` is set this function returns at
+##    once: no events, no tick;
+## 1c. (match mode) waves spawn and release ([Waves]);
+## 2. movement of every living tank (by id); 2b. (match mode) the wave brain picks targets and the vehicles walk ([WaveBrain]);
 ## 3. collision: tank vs obstacle / wreck / bounds, then tank pairs i < j, [constant Collision.ITERATIONS] passes;
 ## 4. turret traverse (hull carry first);
 ## 5. reload, dispersion bloom, fire (by id; two rng draws per shot: yaw error, then elevation error; the shell starts
 ##    at the muzzle, elevated through the aimed point of [ShellAim], see [Gun.update]); Sprint stops the shot, a prepared
 ##    shot / ambush are consumed / broken after it ([method Abilities.on_shot]);
+## 5b. (match mode) weapons of wave units and structures fire ([UnitFire]);
 ## 6. every shell in id order (new ones too) sweeps its 3D tick segment: hits, damage at once (Brace scales partials; plus
 ##    the spread draws of the armour rules, when on), blinding by a Vision Port Shot, kills clear statuses and create wrecks;
 ## 6b. statuses ([method Abilities.step_statuses]): Observe / Ambush break on movement, healing (Repair Aura, Field Repairs),
 ##    expiry and Ambush arming -> active, smoke expiry; then the crew step ([method Crew.step]: XP -> levels, offers, pick
 ##    timeouts) and the mods are recomputed;
-## 7. wrecks past their lifetime are removed (`wreck_expired`);
+## 6c. (match mode) depots ([Depots]), the respawn clock of tanks destroyed this tick;
+## 7. wrecks past their lifetime are removed (`wreck_expired`), destroyed wave vehicles past `wave_wreck_s` (`unit_removed`);
 ## 8. `tick += 1`. Events carry the tick they happened in.
 func step(commands: Dictionary = {}) -> Array[SimEvent]:
 	var events: Array[SimEvent] = []
-	if not errors.is_empty():
+	if not errors.is_empty() or state.winner >= 0:
 		return events
 	var fire_cmd: Array[bool] = []
+	# 0 (match mode): tanks whose respawn time has come stand at their spawn again
+	if state.match_mode:
+		Respawn.step(state, events)
 	# 1
 	for t in state.tanks:
 		t.prev_pos = t.pos
@@ -253,10 +269,16 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 			if Crew.pick(state, t, (ability_cmd as TankCommand).crew_pick, events):
 				_recompose(t)
 	Abilities.refresh_mods(state)
+	# 1c (match mode): waves spawn and leave the spawn
+	if state.match_mode:
+		Waves.step(state, rules, events)
 	# 2
 	for t in state.tanks:
 		if t.alive:
 			Movement.step(t, rules)
+	# 2b (match mode): wave brain: targets, then the vehicles walk their lanes
+	if state.match_mode:
+		WaveBrain.step(state, rules)
 	# 3
 	Collision.resolve_all(state, rules, events)
 	# 4, 5
@@ -279,6 +301,9 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 				"prep": shell.prep,
 			}))
 			Abilities.on_shot(state, t, shell, events)
+	# 5b (match mode): weapons of wave units and structures
+	if state.match_mode:
+		UnitFire.step(state, rules, events)
 	# 6
 	Shells.step_all(state, rules, events)
 	# 6b
@@ -286,6 +311,10 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 	for id in Crew.step(state, events):   # level-ups, offers, pick timeouts (a timed-out pick changes the def too)
 		_recompose(state.tanks[id])
 	Abilities.refresh_mods(state)
+	# 6c (match mode): depot capture, the respawn clock of tanks destroyed this tick
+	if state.match_mode:
+		Depots.step(state, rules, events)
+		Respawn.schedule(state, rules)
 	# 7
 	var kept: Array[WreckState] = []
 	for w in state.wrecks:
@@ -294,11 +323,24 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 		else:
 			kept.append(w)
 	state.wrecks = kept
+	if state.match_mode:
+		_expire_unit_wrecks(events)
 	# 8
 	state.tick += 1
 	if keep_log:
 		event_log.append_array(events)
 	return events
+
+
+## Match mode: destroyed wave vehicles past `wave_wreck_s` leave [member MatchState.units] (`unit_removed {unit}`); structures stay.
+func _expire_unit_wrecks(events: Array[SimEvent]) -> void:
+	var kept: Array[UnitState] = []
+	for u in state.units:
+		if not u.alive and not u.is_structure() and state.tick - u.death_tick >= state.match_rules.wave_wreck_ticks:
+			events.append(SimEvent.new(state.tick, &"unit_removed", {"unit": u.id}))
+		else:
+			kept.append(u)
+	state.units = kept
 
 
 ## Hash over every state field (tick, rng, tanks, shells, wrecks, contacts), for determinism tests and desync checks.

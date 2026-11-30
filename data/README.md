@@ -18,6 +18,7 @@ All numbers of the game live here as JSON, loaded by `sim/data/data_db.gd` (`Dat
 | `maps/<id>.json` | obstacles, spawns, lanes, depots, HQs |
 | `kits/<id>.json`, `engines/<id>.json` | armour kits and engines a tank can buy ([schemas](#kitsidjson)) |
 | `rosters/<side>.json` | tier -> families (built tank ids, planned families with planned configurations) ([schema](#rosterssidejson)) |
+| `units/<id>.json`, `rules/match.json` | wave vehicles and structures, and the match-mode rules (waves, depots, HQ gate, respawn; [schema](#unitsidjson-and-rulesmatchjson-match-core)) |
 | `modules.json`, `items.json`, `call_ins.json`, `waves.json`, `economy.json` | Phase 2-3 |
 
 ## Rules
@@ -274,6 +275,25 @@ planned ones need `id`, `name`, `role` and cannot be stock. Kits: `model` types.
 the loadout rules above. Rosters: the file name is a side; tiers 0..5 each exactly once; a built family is a tank of that
 side with the roster tier (no `configurations`); a planned family id is not an existing tank, has a nation that fits the
 side, and its configurations have unique ids, roles, labels and E; no family id twice in a roster.
+
+### `units/<id>.json` and `rules/match.json` (match core)
+
+Used only when a match is set up with `MatchSetup.match_rules` ([progression as built](../design/specs/progression.md#match-core-31-33-sim)). All values `estimated`.
+
+`units/<id>.json` (one per wave vehicle and per structure kind; the id is the file name; the ids named in `rules/match.json` must exist):
+
+| Key | Type | Meaning |
+|---|---|---|
+| `name`, `kind` (req) | str, enum | `armoured_car`, `halftrack`, `at_halftrack`, `truck` (wave vehicles) or `bunker`, `hq` (structures) |
+| `side` | `germany` / `allies` | wave vehicles only (required there, forbidden on structures); must match the `sides` table of `rules/match.json` |
+| `hp` | int >= 1 | |
+| `armour` | `{front, side, rear, roof}` mm, each > 0 | flat plates, no slope (the same `Armour.resolve`; a structure uses `front` for every hit) |
+| `shape` | `{length_m, width_m, height_m}` | the hit box of a vehicle (a structure is hit through the map obstacle of the same id: its `shape` is informational) |
+| `speed_mps`, `turn_dps` | > 0 | wave vehicles only (required there) |
+| `sight_m` | > 0 | sight range; the unit is a viewer of its team ([Vision](../design/specs/architecture.md#match-core-sim-31-33)) |
+| `weapon` (opt) | object | `gun`: a gun-file-like block (`name`, `caliber_mm`, `reload_s`, `shell_speed_mps`, `max_range_m`, `damage`, `dispersion`, `ammo.ap.{pen_mm, damage_mult}`; `GunDef.from_dict` types it); `muzzle_height_m`, `muzzle_offset_m` (ahead of the centre), `arc_deg` (total arc round the hull heading, 360 = all round), `traverse_dps`, `deploy_s` (standing still before it may fire; an `at_halftrack` needs > 0). A truck has no weapon, nor has the HQ |
+
+`rules/match.json` keys: `first_wave_s`, `wave_interval_s`, `release_spacing_s`; `composition` (list of `{slot, count, every_n_waves?}` per lane, slots are the vehicle kinds, in release order); `wave_growth` (`{slot, every_s, add_per_lane, max_add}`); `sides` (side -> slot -> unit id; `germany` and `allies`, all four slots); `default_sides` (team 0, team 1; used when a team has no seat); `structures` (`hq`, `bunker`: unit ids by objective kind, `labels`: unit id by objective label, e.g. `Pillbox`); `capture_s`, `capture_decay_per_s` (progress per second), `depot_heal_per_s` (fraction of max hp per second), `progress_event_s`, `bunker_max_m`; `hq_needs_depot`; `respawn_s` (seconds by tank tier 0..5, non-decreasing); `wave_wreck_s`; `brain` (`think_s`, `follow_gap_m`, `aim_tolerance_deg`). Validator: the key types, unit ids that exist with the right `kind` / `side`, a structure objective (`hq`, `bunker` with a team) without a map obstacle of the same id.
 
 ### `ai/difficulty.json`
 

@@ -5,6 +5,8 @@ extends RefCounted
 
 var id: String = ""
 var side: String = ""
+## Tier of the tank (data `tier`, 0..5; 0 when the data has none): the respawn time of match mode follows it.
+var tier: int = 0
 var max_hp: int = 1
 var max_fwd_mps: float = 1.0
 var max_rev_mps: float = 1.0
@@ -94,6 +96,7 @@ static func from_dicts(tank_id: String, t: Dictionary, g: GunDef, rules: SimRule
 	var d := TankDef.new()
 	d.id = tank_id
 	d.side = t["side"]
+	d.tier = int(t.get("tier", 0))
 	d.role = str(t.get("role", ""))
 	d.max_hp = int(t["hp"])
 	var m: Dictionary = t["mobility"]

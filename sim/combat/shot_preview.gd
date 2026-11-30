@@ -27,6 +27,11 @@ static func view_state(state: MatchState, team: int, seen_enemy_ids: Array[int])
 	for t in state.tanks:
 		if t.team == team or seen_enemy_ids.has(t.id):
 			v.tanks.append(t)
+	if not state.units.is_empty():   # match mode: the team's own units and the enemy units it sees
+		var seen := Vision.team_visible_units(state, team)
+		for u in state.units:
+			if u.team == team or seen.has(u.id):
+				v.units.append(u)
 	return v
 
 

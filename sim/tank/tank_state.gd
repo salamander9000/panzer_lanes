@@ -26,6 +26,10 @@ var mag_left: int = 0
 var alive: bool = true
 ## Id of the tank that destroyed this one, -1 while alive.
 var killed_by: int = -1
+## Id of the wave unit / structure that destroyed this tank (match mode), -1 = none (then `killed_by` is the tank).
+var killed_by_unit: int = -1
+## Match mode: tick at which a destroyed tank respawns at its team's spawn, -1 while alive (or outside match mode).
+var respawn_tick: int = -1
 ## Dispersion added by movement and turret turning, radians (decays over the gun's `recovery_s`).
 var bloom_rad: float = 0.0
 ## State at the start of the last tick (view interpolation).
@@ -148,6 +152,11 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_string(heal_report_source)
 	ctx.put_int(last_combat_tick)
 	crew.hash_into(ctx)
+	# match mode only (both stay at their defaults otherwise, so duel / sandbox hashes are unchanged)
+	if killed_by_unit >= 0:
+		ctx.put_int(killed_by_unit)
+	if respawn_tick >= 0:
+		ctx.put_int(respawn_tick)
 
 
 ## String -> int dictionary in sorted key order.

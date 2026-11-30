@@ -1,0 +1,39 @@
+{
+  "id": "match",
+  "source": "estimated",
+  "note": "Match rules of the Phase 3 match core (design/specs/progression.md 'Death and respawn', 'Waves', 'Depots and HQ'; sim/units/match_rules.gd). Only used when a match is set up with match_rules on. All values are first guesses, clean round numbers, tuned by feel and batches. composition: units per lane per wave by slot, in release order (the slot -> unit id comes from sides); every_n_waves = only every n-th wave (the 3rd, 6th, ...). wave_growth: +add_per_lane of that slot per lane every every_s seconds of match time, at most max_add. The side of a team is the side of its first seat's tank, else default_sides[team]. structures: objective kind -> unit def (labels override by objective label). depot: capture progress per second is 1 / capture_s, decay per second without a capturer is capture_decay_per_s, heal_frac_s is the fraction of max hp per second an owner tank heals inside the ring, a capture_progress event is sent every progress_event_s while it changes, bunker_max_m is how far from a depot its bunker may stand. hq_needs_depot: an HQ can only be damaged while an enemy holds one of its side's depots. respawn_s: seconds by tank tier 0..5. wave_wreck_s: how long a destroyed wave unit stays before it is removed. brain: wave brain think interval, the follow gap (centre to centre, m) behind the unit ahead, and how well the weapon must point at the target before it fires.",
+  "estimated": ["first_wave_s", "wave_interval_s", "release_spacing_s", "composition", "wave_growth", "capture_s", "capture_decay_per_s", "depot_heal_per_s", "progress_event_s", "bunker_max_m", "respawn_s", "wave_wreck_s", "brain"],
+  "first_wave_s": 30,
+  "wave_interval_s": 30,
+  "release_spacing_s": 1,
+  "composition": [
+    {"slot": "armoured_car", "count": 1},
+    {"slot": "halftrack", "count": 2},
+    {"slot": "at_halftrack", "count": 1, "every_n_waves": 3},
+    {"slot": "truck", "count": 1}
+  ],
+  "wave_growth": {"slot": "halftrack", "every_s": 300, "add_per_lane": 1, "max_add": 3},
+  "sides": {
+    "germany": {"armoured_car": "sdkfz222", "halftrack": "sdkfz251_1", "at_halftrack": "sdkfz251_22", "truck": "opel_blitz"},
+    "allies": {"armoured_car": "m8_greyhound", "halftrack": "m3_halftrack", "at_halftrack": "t48_gmc", "truck": "gmc_cckw"}
+  },
+  "default_sides": ["germany", "allies"],
+  "structures": {
+    "hq": "hq",
+    "bunker": "at_bunker",
+    "labels": {"Pillbox": "pillbox"}
+  },
+  "capture_s": 10,
+  "capture_decay_per_s": 0.05,
+  "depot_heal_per_s": 0.03,
+  "progress_event_s": 0.5,
+  "bunker_max_m": 60,
+  "hq_needs_depot": true,
+  "respawn_s": [8, 11, 15, 19, 22, 25],
+  "wave_wreck_s": 8,
+  "brain": {
+    "think_s": 0.4,
+    "follow_gap_m": 12,
+    "aim_tolerance_deg": 3
+  }
+}

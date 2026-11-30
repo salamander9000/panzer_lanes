@@ -1,0 +1,128 @@
+extends GutTest
+## Validator checks of `units/*.json` and `rules/match.json` (match core), on a small data dir copied to user:// (the rules, the units
+## and lanes_01 from res://data) and broken one key at a time.
+
+var _dirs: Array[String] = []
+
+
+func after_each() -> void:
+	for d in _dirs:
+		for sub in ["rules", "units", "maps"]:
+			var path := "%s/%s" % [d, sub]
+			for f in DirAccess.get_files_at(path):
+				DirAccess.remove_absolute("%s/%s" % [path, f])
+			DirAccess.remove_absolute(path)
+		DirAccess.remove_absolute(d)
+	_dirs.clear()
+
+
+func _read(path: String) -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+
+func _write(dir: String, rel: String, d: Dictionary) -> void:
+	DirAccess.make_dir_recursive_absolute((dir + "/" + rel).get_base_dir())
+	var f := FileAccess.open(dir + "/" + rel, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d, "  ", false))
+	f.close()
+
+
+## Copies the needed data; [param mutate] gets the file dictionaries by relative path before they are written.
+func _check(mutate: Callable = Callable()) -> PackedStringArray:
+	var dir := "user://data_units_%d" % _dirs.size()
+	_dirs.append(dir)
+	var files: Dictionary = {}
+	for rel in ["rules/sim.json", "rules/armour.json", "rules/match.json", "maps/lanes_01.json"]:
+		files[rel] = _read("res://data/" + rel)
+	for f in DirAccess.get_files_at("res://data/units"):
+		files["units/" + f] = _read("res://data/units/" + f)
+	if mutate.is_valid():
+		mutate.call(files)
+	for rel: String in files:
+		_write(dir, rel, files[rel])
+	var db := DataDB.new()
+	return db.load_dir(dir)
+
+
+func _has(errors: PackedStringArray, fragment: String) -> bool:
+	for e in errors:
+		if e.contains(fragment):
+			return true
+	return false
+
+
+func test_the_real_files_validate_and_load_typed() -> void:
+	assert_eq(_check(), PackedStringArray())
+	var db := DataDB.new()
+	assert_eq(db.load_dir("res://data"), PackedStringArray())
+	assert_eq(db.unit_ids().size(), 11)
+	assert_true(db.has_unit("sdkfz251_22"))
+	assert_eq(db.unit("nope"), {})
+	var rules := SimRules.from_dicts(db.rules("sim"), db.rules("armour"))
+	var mr := MatchRules.from_dict(db.rules("match"), rules.tick_hz)
+	assert_eq(mr.unit_ids().size(), 11)
+	for id in mr.unit_ids():
+		var def := UnitDef.from_dict(id, db.unit(id), rules)
+		assert_eq(def.id, id)
+		assert_gt(def.max_hp, 0)
+		assert_eq(def.is_structure(), def.kind == UnitDef.KIND_BUNKER or def.kind == UnitDef.KIND_HQ)
+		if def.kind == UnitDef.KIND_TRUCK or def.kind == UnitDef.KIND_HQ:
+			assert_null(def.gun, "%s is unarmed" % id)
+		else:
+			assert_not_null(def.gun, "%s is armed" % id)
+	var at := UnitDef.from_dict("sdkfz251_22", db.unit("sdkfz251_22"), rules)
+	assert_gt(at.deploy_s, 0.0)
+	assert_lt(at.arc_rad, PI)
+	assert_eq(UnitDef.from_dict("sdkfz222", db.unit("sdkfz222"), rules).arc_rad, TAU, "all-round")
+	assert_eq(mr.structure_def_id("bunker", "Pillbox"), "pillbox")
+	assert_eq(mr.structure_def_id("bunker", "AT bunker"), "at_bunker")
+	assert_eq(mr.structure_def_id("depot", "Depot"), "")
+
+
+func test_a_wave_vehicle_needs_side_speed_and_turn() -> void:
+	var errors := _check(func(f: Dictionary) -> void:
+		(f["units/sdkfz222.json"] as Dictionary).erase("side")
+		(f["units/sdkfz222.json"] as Dictionary).erase("speed_mps"))
+	assert_true(_has(errors, "units/sdkfz222.json: side"), str(errors))
+	assert_true(_has(errors, "units/sdkfz222.json: speed_mps"), str(errors))
+
+
+func test_a_structure_has_no_speed_and_a_truck_no_weapon() -> void:
+	var errors := _check(func(f: Dictionary) -> void:
+		(f["units/hq.json"] as Dictionary)["speed_mps"] = 3
+		(f["units/opel_blitz.json"] as Dictionary)["weapon"] = (f["units/sdkfz222.json"] as Dictionary)["weapon"])
+	assert_true(_has(errors, "units/hq.json: speed_mps"), str(errors))
+	assert_true(_has(errors, "units/opel_blitz.json: weapon: a truck is unarmed"), str(errors))
+
+
+func test_an_at_halftrack_needs_a_deploy_time_and_a_pen_table() -> void:
+	var errors := _check(func(f: Dictionary) -> void:
+		((f["units/t48_gmc.json"] as Dictionary)["weapon"] as Dictionary)["deploy_s"] = 0
+		(((f["units/sdkfz222.json"] as Dictionary)["weapon"] as Dictionary)["gun"] as Dictionary)["ammo"]["ap"]["pen_mm"] = {"10": 20})
+	assert_true(_has(errors, "units/t48_gmc.json: weapon.deploy_s"), str(errors))
+	assert_true(_has(errors, "units/sdkfz222.json: weapon.gun.ammo.ap.pen_mm"), str(errors))
+
+
+func test_match_rules_references_and_ranges() -> void:
+	var errors := _check(func(f: Dictionary) -> void:
+		var m: Dictionary = f["rules/match.json"]
+		m["sides"]["germany"]["truck"] = "gmc_cckw"
+		m["sides"]["allies"]["halftrack"] = "nonexistent"
+		m["structures"]["hq"] = "pillbox"
+		m["respawn_s"] = [8, 11, 7, 19, 22, 25]
+		m["default_sides"] = ["germany"])
+	assert_true(_has(errors, "sides.germany.truck"), str(errors))
+	assert_true(_has(errors, "sides.allies.halftrack: unknown unit id 'nonexistent'"), str(errors))
+	assert_true(_has(errors, "structures.hq"), str(errors))
+	assert_true(_has(errors, "respawn_s[2]"), str(errors))
+	assert_true(_has(errors, "default_sides"), str(errors))
+
+
+func test_a_structure_objective_needs_its_obstacle() -> void:
+	var errors := _check(func(f: Dictionary) -> void:
+		var obstacles: Array = (f["maps/lanes_01.json"] as Dictionary)["obstacles"]
+		for i in obstacles.size():
+			if obstacles[i]["id"] == "pillbox_depot_w":
+				obstacles.remove_at(i)
+				break)
+	assert_true(_has(errors, "objectives.pillbox_depot_w"), str(errors))

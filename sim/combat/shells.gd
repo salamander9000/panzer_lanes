@@ -26,6 +26,15 @@ extends RefCounted
 ## the ground, an obstacle / wreck or a tank it ends with `shell_expired` reason `smoke` and [method Abilities.land_smoke_shell]
 ## forms the cloud at that point; at the range cap or the map bounds it just expires.
 ##
+## **Match mode** (units, `MatchState.units`): a wave vehicle is hit like a tank with one box (0 .. its height, faces front /
+## side / rear by its heading, `roof` from above; flat plates, no slope, the same [method Armour.resolve]); a **structure**
+## is hit through its map obstacle (the obstacle of the same id stops the shell, then the structure takes the hit at
+## the flat plate with a square impact; a HQ only while its gate is open, [method Depots.hq_damageable]: otherwise `hq_immune`
+## and the shell just expires on the obstacle). Shells of a unit (`ShellState.owner_unit`, `owner` -1) spare the units and tanks of
+## their team and the obstacle they were fired from; shells of a tank spare the units of the tank's team (a tank shell still hits
+## friendly tanks, as before). Events: `shell_hit` with `unit` instead of a tank `target` (`target` -1), `owner_unit` for a
+## unit shooter, `tank_destroyed.by_unit`, `unit_destroyed`, `hq_immune`, `hq_destroyed`, `match_ended`.
+##
 ## **Simultaneous resolution.** All shells of a tick are first swept against the state at the start of the shell
 ## phase (alive tanks, wrecks as they were; hit points are not touched). Then the results are applied in shell id
 ## order: every hit counts, even on a tank another shell of this tick already took to 0 (hp clamps at 0); the kill
@@ -61,10 +70,13 @@ static func step_all(state: MatchState, rules: SimRules, events: Array[SimEvent]
 	for r in results:
 		var shell: ShellState = r["shell"]
 		if r["kind"] == "expire":
-			_expire(shell, state, events, r)
+			if not _structure_hit(shell, state, rules, events, r):
+				_expire(shell, state, events, r)
 		elif r["kind"] == "smoke":
 			_expire(shell, state, events, r)   # `shell_expired` reason `smoke`, then the cloud
 			Abilities.land_smoke_shell(state, shell, r["point"], events)
+		elif r["kind"] == "unit":
+			_apply_unit_hit(shell, state, rules, events, r)
 		else:
 			var target := _apply_hit(shell, state, rules, events, r)
 			if target != null:
@@ -73,7 +85,8 @@ static func step_all(state: MatchState, rules: SimRules, events: Array[SimEvent]
 	for t in killed:
 		state.wrecks.append(WreckState.from_tank(t, expires))
 		# kill and assist XP after the whole phase: every damager of this tick counts, whatever the shell order
-		Crew.on_kill(state, state.tanks[t.killed_by], t, events)
+		if t.killed_by >= 0:
+			Crew.on_kill(state, state.tanks[t.killed_by], t, events)
 
 
 ## The time slice of tick number [param ticks] of a flight with horizontal speed [param hspeed] and range cap
@@ -89,8 +102,7 @@ static func segment_times(hspeed: float, max_range_m: float, ticks: int, dt: flo
 ## obstacle, point (Vector2), height}` or `{kind: "hit", shell, target, part, face, h, point (Vector3), distance}`.
 ## Updates the flight (position, ticks, over flags). Reads tanks and wrecks only.
 static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> Dictionary:
-	var shooter := state.tanks[shell.owner]
-	var gun := shooter.def.gun
+	var gun: GunDef = shell.gun if shell.gun != null else state.tanks[shell.owner].def.gun
 	var seg := segment_times(shell.speed, gun.max_range_m, shell.ticks, rules.dt)
 	var t0 := float(shell.ticks) * rules.dt
 	var a := Ballistics.point_at(shell.origin, shell.origin_h, shell.dir, shell.speed, shell.vz, shell.gravity, t0)
@@ -98,7 +110,8 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 			t0 + float(seg["dt"]))
 	shell.prev_pos = Vector2(a.x, a.z)
 	shell.prev_height = a.y
-	var r := sweep(state, shell.owner, a, b, shell.over_ids)
+	var r := sweep(state, shell.owner, a, b, shell.over_ids, shell.owner_team if shell.owner_unit >= 0 else -1,
+			shell.ignore_obstacle)
 	for o: Dictionary in r["overs"]:
 		if float(o["t"]) < (float(r["t"]) if r["kind"] != "" else INF) and not shell.over_ids.has(int(o["id"])):
 			shell.over_ids.append(int(o["id"]))
@@ -112,7 +125,15 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 				return {"kind": "smoke", "shell": shell, "reason": "smoke", "obstacle": r["id"],
 					"point": Vector2(p.x, p.z), "height": p.y}
 			return {"kind": "expire", "shell": shell, "reason": r["kind"], "obstacle": r["id"],
-				"point": Vector2(p.x, p.z), "height": p.y}
+				"point": Vector2(p.x, p.z), "height": p.y,
+				"distance": travelled0 + float(r["t"]) * shell.speed * float(seg["dt"])}
+		"unit":
+			if shell.smoke != "":   # lands on a wave vehicle: no damage, the cloud forms at the hit point
+				var up: Vector3 = r["point"]
+				return {"kind": "smoke", "shell": shell, "reason": "smoke", "obstacle": "",
+					"point": Vector2(up.x, up.z), "height": up.y}
+			return {"kind": "unit", "shell": shell, "unit": r["unit"], "face": r["face"], "h": r["h"], "point": r["point"],
+				"distance": travelled0 + float(r["t"]) * shell.speed * float(seg["dt"])}
 		"tank":
 			if shell.smoke != "":   # lands on the tank: no damage, the cloud forms at the hit point
 				var tp: Vector3 = r["point"]
@@ -135,15 +156,21 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 ## `a -> b` (points `Vector3(x, height, z)`) hits first, see the class comment for the rules and the tie order.
 ## [param over_skip]: ids of tanks already counted as passed over (not reported again). [param state] null tests the
 ## ground only. Returns `{kind, t, id, point, tank, part, face, h, overs, over_obstacle}`:
-## - `kind`: `""` nothing hit, `obstacle`, `tank`, `ground`, `bounds`; `t` 0..1 along the segment
+## [param unit_team] >= 0 marks a unit's shell (owner -1): it spares units and tanks of that team; for a tank shell the
+## units of the owner's team are spared (match mode; with no units nothing changes). [param ignore_obstacle]: an obstacle id
+## the shell flies through (the structure it was fired from).
+## - `kind`: `""` nothing hit, `obstacle`, `tank`, `unit` (a wave vehicle; `unit` = its id, with `face`, `h`), `ground`, `bounds`; `t` 0..1 along the segment
 ##   (meaningless for `""`), `point` the hit point (Vector3);
 ## - `id`: the obstacle or wreck id (`""` otherwise); `tank`, `part`, `face`, `h` for a tank hit (`h` the impact angle,
 ##   see [method Armour.box_hit]);
 ## - `overs`: tanks whose footprint the segment crossed without entering a box, `[{id, t}]` (t = footprint entry; the
 ##   caller keeps those before the hit); `over_obstacle`: the segment crossed an obstacle or wreck footprint above it
 ##   before the hit point.
-static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_skip: Array[int]) -> Dictionary:
+static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_skip: Array[int],
+		unit_team: int = -1, ignore_obstacle: String = "") -> Dictionary:
 	var best_t := INF
+	var best_unit := -1
+	var my_team := unit_team
 	var best_kind := ""
 	var best_id := ""
 	var best_tank := -1
@@ -161,6 +188,8 @@ static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_sk
 		for ob in state.map.obstacles:
 			if not ob.high:
 				continue   # low obstacles block movement only (ADR 0032)
+			if ignore_obstacle != "" and ob.id == ignore_obstacle:
+				continue
 			var p := ob.poly
 			if p.max_pt.x < seg_min.x or p.min_pt.x > seg_max.x or p.max_pt.y < seg_min.y or p.min_pt.y > seg_max.y:
 				continue
@@ -191,7 +220,11 @@ static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_sk
 				best_kind = "obstacle"
 				best_id = w.id
 		for tank in state.tanks:
-			if tank.id == owner or not tank.alive:
+			if tank.id == owner:
+				if unit_team < 0:
+					my_team = tank.team
+				continue
+			if not tank.alive or (unit_team >= 0 and tank.team == unit_team):
 				continue
 			if Sweep.point_segment_distance(tank.pos, a2, b2) > tank.def.bound_radius_m:
 				continue
@@ -214,6 +247,22 @@ static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_sk
 				f2 = Armour.face_hit(tank.turret_obb(), a2, b2)
 			if f2["hit"]:
 				overs.append({"id": tank.id, "t": f2["t"]})
+	if state != null:
+		for u in state.units:
+			if not u.is_active() or u.is_structure() or (my_team >= 0 and u.team == my_team):
+				continue   # structures are hit through their obstacle
+			if Sweep.point_segment_distance(u.pos, a2, b2) > u.def.bound_radius_m:
+				continue
+			var uh := unit_hit(u, a, b)
+			if not uh.is_empty() and float(uh["t"]) < best_t:
+				best_t = uh["t"]
+				best_kind = "unit"
+				best_unit = u.id
+				best_face = uh["face"]
+				best_h = uh["h"]
+				best_point = uh["point"]
+				best_id = ""
+				best_tank = -1
 	if b.y <= 0.0:
 		var t_g := 0.0 if a.y <= 0.0 else a.y / (a.y - b.y)
 		if t_g < best_t:
@@ -232,8 +281,8 @@ static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_sk
 			over_obstacle = true
 	var out := {"kind": best_kind, "t": best_t if best_kind != "" else 1.0, "id": best_id, "tank": best_tank,
 		"part": best_part, "face": best_face, "h": best_h, "overs": overs, "over_obstacle": over_obstacle,
-		"point": best_point}
-	if best_kind != "tank":
+		"point": best_point, "unit": best_unit}
+	if best_kind != "tank" and best_kind != "unit":
 		out["point"] = a.lerp(b, out["t"])
 	return out
 
@@ -270,6 +319,15 @@ static func tank_hit(tank: TankState, a: Vector3, b: Vector3) -> Dictionary:
 	return {"t": hit["t"], "part": part, "face": hit["face"], "h": hit["h"], "point": hit["point"]}
 
 
+## What the 3D segment `a -> b` hits of the wave vehicle [param u] (one box, 0 .. its height): `{}` or `{t, face, h, point}`
+## (see [method Armour.box_hit]).
+static func unit_hit(u: UnitState, a: Vector3, b: Vector3) -> Dictionary:
+	var hit := Armour.box_hit(u.hull_obb(), 0.0, u.def.height_m, a, b)
+	if not hit["hit"]:
+		return {}
+	return {"t": hit["t"], "face": hit["face"], "h": hit["h"], "point": hit["point"]}
+
+
 static func _expire(shell: ShellState, state: MatchState, events: Array[SimEvent], r: Dictionary) -> void:
 	events.append(SimEvent.new(state.tick, &"shell_expired", {
 		"shell": shell.id, "owner": shell.owner, "reason": r["reason"], "obstacle": r["obstacle"],
@@ -281,11 +339,12 @@ static func _expire(shell: ShellState, state: MatchState, events: Array[SimEvent
 ## Applies one hit; returns the target when this hit took it from alive to 0 hp (kill credit), else null.
 static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, events: Array[SimEvent],
 		r: Dictionary) -> TankState:
-	var shooter := state.tanks[shell.owner]
+	var by_unit := shell.owner_unit >= 0
+	var shooter: TankState = null if by_unit else state.tanks[shell.owner]
 	var target := state.tanks[r["target"]]
 	var part: String = r["part"]
 	var face: String = r["face"]
-	var gun := shooter.def.gun
+	var gun: GunDef = shell.gun if by_unit else shooter.def.gun
 	var ar := rules.armour
 	var pen := gun.pen_at(r["distance"], shell.ammo)
 	if ar.pen_spread_frac > 0.0:
@@ -300,25 +359,110 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 	var hp_before := target.hp
 	target.hp = maxi(target.hp - damage, 0)
 	var p: Vector3 = r["point"]
-	events.append(SimEvent.new(state.tick, &"shell_hit", {
+	var hit_data := {
 		"shell": shell.id, "owner": shell.owner, "target": target.id, "part": part, "face": face,
 		"impact_deg": rad_to_deg(r["h"]), "theta_deg": rad_to_deg(res["theta"]),
 		"effective_mm": res["effective_mm"], "pen": pen, "distance": r["distance"], "r": res["r"],
 		"result": res["result"], "damage": damage, "hp": target.hp, "point": SimEvent.vec(Vector2(p.x, p.z)),
 		"hit_height": p.y, "over": shell.over_ids.size(), "over_obstacle": shell.over_obstacle,
 		"ammo": shell.ammo,
-	}))
-	# abilities / crew: combat timers, ambush break, Vision Port Shot blinding; damage XP (the HP actually removed)
-	Abilities.after_hit(state, shooter, target, shell, str(res["result"]), face, damage, target.hp > 0, events)
-	# every hit of the phase lands on a tank that was alive at its start, so the assist record is order-independent
-	Crew.on_damage(state, shooter, target, damage, hp_before - target.hp, events)
+	}
+	if by_unit:
+		hit_data["owner_unit"] = shell.owner_unit
+	events.append(SimEvent.new(state.tick, &"shell_hit", hit_data))
+	if by_unit:
+		# a unit shooter has no crew, combat timer or prepared shot: only the target's side of the bookkeeping
+		target.last_combat_tick = state.tick
+		if damage > 0 and Abilities.has_status(target, Abilities.STATUS_AMBUSH):
+			Abilities.end_status(state, target, Abilities.STATUS_AMBUSH, "damaged", events)
+	else:
+		# abilities / crew: combat timers, ambush break, Vision Port Shot blinding; damage XP (the HP actually removed)
+		Abilities.after_hit(state, shooter, target, shell, str(res["result"]), face, damage, target.hp > 0, events)
+		# every hit of the phase lands on a tank that was alive at its start, so the assist record is order-independent
+		Crew.on_damage(state, shooter, target, damage, hp_before - target.hp, events)
 	if not was_alive or target.hp > 0:
 		return null
 	target.alive = false
 	target.speed = 0.0
 	target.killed_by = shell.owner
-	events.append(SimEvent.new(state.tick, &"tank_destroyed", {
-		"tank": target.id, "by": shell.owner, "point": SimEvent.vec(Vector2(p.x, p.z)),
-	}))
+	target.killed_by_unit = shell.owner_unit
+	var kill_data := {"tank": target.id, "by": shell.owner, "point": SimEvent.vec(Vector2(p.x, p.z))}
+	if by_unit:
+		kill_data["by_unit"] = shell.owner_unit
+	events.append(SimEvent.new(state.tick, &"tank_destroyed", kill_data))
 	Abilities.on_death(state, target, events)
 	return target
+
+
+## The team of the shooter of [param shell] (tank or unit).
+static func shooter_team(shell: ShellState, state: MatchState) -> int:
+	return shell.owner_team if shell.owner_unit >= 0 else state.tanks[shell.owner].team
+
+
+## The gun of the shooter of [param shell] (tank or unit).
+static func shooter_gun(shell: ShellState, state: MatchState) -> GunDef:
+	return shell.gun if shell.gun != null else state.tanks[shell.owner].def.gun
+
+
+## One hit on a wave vehicle (a unit hit of the sweep). Same armour resolution as a tank (flat plates, no slope), the same
+## pen / damage spread draws. A kill goes to [method Units.destroy].
+static func _apply_unit_hit(shell: ShellState, state: MatchState, rules: SimRules, events: Array[SimEvent],
+		r: Dictionary) -> void:
+	var u := state.unit(int(r["unit"]))
+	if u == null:
+		return
+	_damage_unit(shell, u, state, rules, events, str(r["face"]), float(r["h"]), r["point"], float(r["distance"]), "hull")
+
+
+## Damage of [param shell] to the unit or structure [param u] on [param face] at the impact angle [param h_rad]
+## (the shared body of vehicle and structure hits); emits `shell_hit` and, on the killing hit, `unit_destroyed` (and for an HQ
+## `hq_destroyed` + `match_ended`).
+static func _damage_unit(shell: ShellState, u: UnitState, state: MatchState, rules: SimRules, events: Array[SimEvent],
+		face: String, h_rad: float, point: Vector3, distance: float, part: String) -> void:
+	var ar := rules.armour
+	var gun := shooter_gun(shell, state)
+	var pen := gun.pen_at(distance, shell.ammo)
+	if ar.pen_spread_frac > 0.0:
+		pen *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.pen_spread_frac
+	var base_damage := gun.base_damage(shell.ammo)
+	if ar.damage_spread_frac > 0.0:
+		base_damage *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.damage_spread_frac
+	var res := Armour.resolve(pen, u.def.plate_mm(face), 0.0, h_rad, base_damage, ar, face, shell.ammo)
+	var damage := int(res["damage"])
+	var was_alive := u.hp > 0
+	u.hp = maxi(u.hp - damage, 0)
+	var hit_data := {
+		"shell": shell.id, "owner": shell.owner, "target": -1, "unit": u.id, "part": part, "face": face,
+		"impact_deg": rad_to_deg(h_rad), "theta_deg": rad_to_deg(res["theta"]),
+		"effective_mm": res["effective_mm"], "pen": pen, "distance": distance, "r": res["r"],
+		"result": res["result"], "damage": damage, "hp": u.hp, "point": SimEvent.vec(Vector2(point.x, point.z)),
+		"hit_height": point.y, "over": shell.over_ids.size(), "over_obstacle": shell.over_obstacle,
+		"ammo": shell.ammo,
+	}
+	if shell.owner_unit >= 0:
+		hit_data["owner_unit"] = shell.owner_unit
+	events.append(SimEvent.new(state.tick, &"shell_hit", hit_data))
+	if shell.owner >= 0:
+		state.tanks[shell.owner].last_combat_tick = state.tick
+	if was_alive and u.hp == 0:
+		Units.destroy(state, u, shell.owner, shell.owner_unit, Vector2(point.x, point.z), events)
+
+
+## A shell that expired on a map obstacle: when the obstacle is a living enemy structure, the structure takes the hit (square
+## impact on its flat plate) and no `shell_expired` follows. Returns true when the hit was applied. A HQ behind a closed gate
+## ([method Depots.hq_damageable]) takes nothing: `hq_immune` is sent and the shell expires as usual (false).
+static func _structure_hit(shell: ShellState, state: MatchState, rules: SimRules, events: Array[SimEvent],
+		r: Dictionary) -> bool:
+	if r["reason"] != "obstacle" or not state.match_mode:
+		return false
+	var u := state.structure_of_obstacle(str(r["obstacle"]))
+	if u == null or not u.alive or u.team == shooter_team(shell, state):
+		return false
+	var p: Vector2 = r["point"]
+	if u.def.kind == UnitDef.KIND_HQ and not Depots.hq_damageable(state, u.team):
+		events.append(SimEvent.new(state.tick, &"hq_immune", {"unit": u.id, "team": u.team, "shell": shell.id,
+				"owner": shell.owner, "owner_unit": shell.owner_unit, "point": SimEvent.vec(p)}))
+		return false
+	_damage_unit(shell, u, state, rules, events, "front", 0.0, Vector3(p.x, float(r["height"]), p.y),
+			float(r["distance"]), "structure")
+	return true

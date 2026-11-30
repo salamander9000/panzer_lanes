@@ -48,6 +48,14 @@ var prep: String = ""
 ## Ability id of a **smoke shell** (`smoke_shell`, a utility round; see `Abilities`), `""` = a normal shell. It does no
 ## damage: where it lands (ground, obstacle, a tank) it forms the ability's smoke cloud instead ([method Shells.step_all]).
 var smoke: String = ""
+## Match mode: id of the wave unit / structure that fired this shell (then `owner` is -1: no tank), -1 = a tank's shell.
+var owner_unit: int = -1
+## Team of a unit shooter (only meaningful when `owner_unit >= 0`): its shell spares units and tanks of that team.
+var owner_team: int = -1
+## The unit shooter's gun (not state: the unit def's gun, so the flight does not look the shooter up); null for a tank shell.
+var gun: GunDef = null
+## Id of a map obstacle this shell flies through unhurt: the structure it was fired from ("" = none).
+var ignore_obstacle: String = ""
 
 
 ## A shell made by hand (tests, tools): horizontal speed [param p_speed], launch speed [param p_vz] up, gravity
@@ -96,3 +104,7 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_int(over_ids.size())
 	for i in over_ids:
 		ctx.put_int(i)
+	if owner_unit >= 0:   # unit shells only: tank shells hash as before
+		ctx.put_int(owner_unit)
+		ctx.put_int(owner_team)
+		ctx.put_string(ignore_obstacle)

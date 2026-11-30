@@ -1,0 +1,108 @@
+class_name MatchWorld
+extends RefCounted
+## Builds the match-mode world of a [MatchState] once at the start: rules, unit defs, team sides, lane paths, the structure
+## units of the map's `bunker` / `hq` objectives and the depots. Pure; nothing random.
+
+
+## Problems that make match mode impossible on [param map] with [param db] (empty = fine): `rules/match.json` missing, a
+## structure objective without a map obstacle of the same id, a team without an HQ / spawn, no lanes, or (with `hq_needs_depot`)
+## a team whose HQ could never be damaged because the map gives it no depot.
+static func check(db: DataDB, map_id: String, teams_with_seats: Array[int]) -> PackedStringArray:
+	var out := PackedStringArray()
+	if not db.has_rules("match"):
+		out.append("match mode needs data/rules/match.json")
+		return out
+	var m: Dictionary = db.map(map_id)
+	var mr_d: Dictionary = db.rules("match")
+	var structures: Dictionary = mr_d["structures"]
+	var obstacles: Dictionary = {}
+	for o: Dictionary in m["obstacles"]:
+		obstacles[o["id"]] = true
+	var hq_teams: Dictionary = {}
+	var spawn_teams: Dictionary = {}
+	var depot_teams: Dictionary = {}
+	for e: Dictionary in m.get("objectives", []):
+		var kind := str(e["kind"])
+		var team: Variant = e["team"]
+		if team == null:
+			continue
+		if kind == "hq":
+			hq_teams[int(team)] = true
+		elif kind == "depot":
+			depot_teams[int(team)] = true
+		elif kind == "spawn":
+			spawn_teams[int(team)] = true
+		if (kind == "hq" or kind == "bunker") and (structures.has(kind) or (structures.get("labels", {}) as Dictionary).has(e["label"])) \
+				and not obstacles.has(e["id"]):
+			out.append("match mode: structure objective '%s' has no obstacle with the same id" % e["id"])
+	if (m.get("lanes", []) as Array).is_empty():
+		out.append("match mode: map '%s' has no lanes" % map_id)
+	for team in [0, 1]:
+		if not hq_teams.has(team):
+			out.append("match mode: map '%s' has no hq objective for team %d" % [map_id, team])
+		if teams_with_seats.has(team) and not spawn_teams.has(team) and not hq_teams.has(team):
+			out.append("match mode: map '%s' has no spawn objective for team %d" % [map_id, team])
+		if bool(mr_d["hq_needs_depot"]) and not depot_teams.has(team):
+			out.append("match mode: team %d has no depot on map '%s': its HQ could never be damaged (hq_needs_depot)" % [team, map_id])
+	return out
+
+
+## Fills [param state] (tanks already placed) for match mode.
+static func setup(state: MatchState, db: DataDB, rules: SimRules) -> void:
+	state.match_mode = true
+	var mr := MatchRules.from_dict(db.rules("match"), rules.tick_hz)
+	state.match_rules = mr
+	for id in mr.unit_ids():
+		state.unit_defs[id] = UnitDef.from_dict(id, db.unit(id), rules)
+	for team in 2:
+		var side := mr.default_sides[team]
+		for t in state.tanks:
+			if t.team == team:
+				side = t.def.side
+				break
+		state.team_sides[team] = side
+		var paths: Array = []
+		for lane in state.map.lanes:
+			paths.append(LanePath.from_lane(lane, team == 1))
+		state.lane_paths.append(paths)
+	var obstacle_polys: Dictionary = {}
+	for ob in state.map.obstacles:
+		obstacle_polys[ob.id] = ob.poly
+	var bunkers: Array[UnitState] = []
+	for obj in state.map.objectives:
+		if obj.kind != &"hq" and obj.kind != &"bunker":
+			continue
+		var def_id := mr.structure_def_id(String(obj.kind), obj.label)
+		if def_id == "" or obj.team < 0:
+			continue
+		var poly: ConvexPoly = obstacle_polys[obj.id]
+		var u := UnitState.make_structure(state.next_unit_id, obj.team, state.unit_defs[def_id], poly.centroid, obj.id, poly)
+		state.next_unit_id += 1
+		state.units.append(u)
+		state.register_structure(u)
+		if obj.kind == &"bunker":
+			bunkers.append(u)
+	var taken: Dictionary = {}
+	for obj in state.map.objectives:
+		if obj.kind != &"depot" or obj.team < 0:
+			continue
+		var d := DepotState.new()
+		d.id = obj.id
+		d.pos = obj.pos
+		d.radius_m = obj.radius_m
+		d.map_team = obj.team
+		d.owner = obj.team
+		# its bunker: the nearest free bunker of the same team within bunker_max_m (HQ bunkers are too far away)
+		var best: UnitState = null
+		var best_d := mr.bunker_max_m
+		for b in bunkers:
+			if b.team != obj.team or taken.has(b.id):
+				continue
+			var dist := b.pos.distance_to(obj.pos)
+			if dist <= best_d and (best == null or dist < best_d):
+				best = b
+				best_d = dist
+		if best != null:
+			d.bunker_unit = best.id
+			taken[best.id] = true
+		state.depots.append(d)

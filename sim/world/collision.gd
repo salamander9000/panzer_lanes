@@ -1,6 +1,7 @@
 class_name Collision
 extends RefCounted
-## Tank collisions: SAT push-out of hull boxes against obstacles, water, wrecks, other tanks and the map bounds
+## Tank collisions: SAT push-out of hull boxes against obstacles, water, wrecks, wave vehicles (match mode; obstacle id `unit_<id>`),
+## other tanks and the map bounds
 ## (design/specs/architecture.md "World and coordinates"). Deterministic: tanks by id, pairs i < j, obstacles in
 ## map order, then water in map order, then wrecks in creation order.
 
@@ -8,6 +9,8 @@ extends RefCounted
 const ITERATIONS: int = 4
 ## A pushed tank ends this far (metres) clear of what it hit, so it does not re-touch it by float noise.
 const PUSH_SKIN: float = 1.0e-4
+## Wave vehicles farther than the two bound radii plus this (m) from a tank are not tested against it in a tick.
+const UNIT_NEAR_MARGIN_M: float = 4.0
 
 
 ## Separating-axis test of two convex polygons. Returns `{hit: false}` or `{hit: true, normal, depth, point}`:
@@ -64,6 +67,26 @@ static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEve
 	var map := state.map
 	var hulls: Array[ConvexPoly] = []
 	hulls.resize(tanks.size())
+	# match mode: wave vehicles are immovable boxes for tanks (they do not move during the solve; structures are map obstacles).
+	# Only the units that can touch a tank this tick are tested (a push moves a tank well under UNIT_NEAR_MARGIN_M); their
+	# polygons are built on demand.
+	var unit_polys: Dictionary = {}   # unit index -> ConvexPoly
+	var unit_ids: Dictionary = {}     # unit index -> "unit_<id>"
+	var near_units: Array = []
+	near_units.resize(tanks.size())
+	for t in tanks:
+		var list: Array[int] = []
+		if t.alive:
+			for k in state.units.size():
+				var u := state.units[k]
+				if not u.is_active() or u.is_structure():
+					continue
+				if t.pos.distance_to(u.pos) <= t.def.bound_radius_m + u.def.bound_radius_m + UNIT_NEAR_MARGIN_M:
+					list.append(k)
+					if not unit_polys.has(k):
+						unit_polys[k] = u.hull_obb().to_poly()
+						unit_ids[k] = "unit_%d" % u.id
+		near_units[t.id] = list
 	for _iter in ITERATIONS:
 		var moved := false
 		for t in tanks:
@@ -79,6 +102,9 @@ static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEve
 					moved = true
 			for w in state.wrecks:
 				if _tank_vs_poly(t, hulls, w.poly, w.id, state, rules, previous, now, events):
+					moved = true
+			for k: int in near_units[t.id]:
+				if _tank_vs_poly(t, hulls, unit_polys[k], unit_ids[k], state, rules, previous, now, events):
 					moved = true
 			if _tank_vs_bounds(t, hulls, state, rules, previous, now, events):
 				moved = true

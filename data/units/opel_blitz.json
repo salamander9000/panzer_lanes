@@ -1,0 +1,36 @@
+{
+  "id": "opel_blitz",
+  "source": "estimated",
+  "name": "Opel Blitz 3 t truck",
+  "kind": "truck",
+  "side": "germany",
+  "hp": 120,
+  "armour": {
+    "front": 3,
+    "side": 3,
+    "rear": 3,
+    "roof": 3
+  },
+  "shape": {
+    "length_m": 6.0,
+    "width_m": 2.2,
+    "height_m": 2.4
+  },
+  "speed_mps": 7,
+  "turn_dps": 90,
+  "sight_m": 70,
+  "historical": {
+    "armour_mm": "none",
+    "speed_kmh": 80
+  },
+  "estimated": [
+    "hp",
+    "armour",
+    "speed_mps",
+    "turn_dps",
+    "sight_m",
+    "shape",
+    "weapon"
+  ],
+  "note": "Unarmed supply truck; destroying it pays gold (economy task)."
+}

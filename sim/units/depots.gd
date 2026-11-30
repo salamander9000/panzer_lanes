@@ -1,0 +1,83 @@
+class_name Depots
+extends RefCounted
+## Depot capture, depot healing and the HQ gate of match mode (design/specs/progression.md "Depots and HQ"). Stateless
+## rules over [member MatchState.depots].
+##
+## **Capture** (tanks only): the living tanks of the team that does *not* own the depot, standing inside `radius_m` (hull centre,
+## `<=`), raise `progress` by `dt / capture_s` per tick while no living tank of the owner stands inside; with both present it is
+## paused; with none it falls by `capture_decay_per_s * dt` (to 0). At 1.0 the depot changes owner (`captured`), progress back to 0,
+## and its bunker, if still alive, joins the new owner. `capture_progress` is sent when the state changes (capturing /
+## contested / decaying / idle) and every `progress_event_s` while it is capturing or decaying.
+
+## Progress at or above this counts as complete (float noise from adding `dt / capture_s` 300 times).
+const DONE_EPS: float = 1.0e-9
+
+
+## One tick of every depot (map objective order), after the shell phase; events appended.
+static func step(state: MatchState, rules: SimRules, events: Array[SimEvent]) -> void:
+	var mr := state.match_rules
+	for d in state.depots:
+		var capturers: Array[int] = []
+		var owner_present := false
+		for t in state.tanks:
+			if not t.alive or t.pos.distance_to(d.pos) > d.radius_m:
+				continue
+			if t.team == d.owner:
+				owner_present = true
+			else:
+				capturers.append(t.id)
+		var st := DepotState.STATE_IDLE
+		if not capturers.is_empty() and not owner_present:
+			d.progress = minf(d.progress + rules.dt / mr.capture_s, 1.0)
+			st = DepotState.STATE_CAPTURING
+		elif not capturers.is_empty():
+			st = DepotState.STATE_CONTESTED
+		elif d.progress > 0.0:
+			d.progress = maxf(d.progress - mr.capture_decay_per_s * rules.dt, 0.0)
+			st = DepotState.STATE_DECAYING if d.progress > 0.0 else DepotState.STATE_IDLE
+		if d.progress >= 1.0 - DONE_EPS:
+			_flip(state, d, capturers, events)
+			continue
+		var moving := st == DepotState.STATE_CAPTURING or st == DepotState.STATE_DECAYING
+		if st != d.report_state or (moving and state.tick - d.report_tick >= mr.progress_event_ticks):
+			d.report_state = st
+			d.report_tick = state.tick
+			events.append(SimEvent.new(state.tick, &"capture_progress", {"depot": d.id, "owner": d.owner,
+					"team": 1 - d.owner, "progress": d.progress, "state": st, "tanks": capturers}))
+
+
+static func _flip(state: MatchState, d: DepotState, by: Array[int], events: Array[SimEvent]) -> void:
+	var previous := d.owner
+	d.owner = 1 - previous
+	d.progress = 0.0
+	d.report_state = DepotState.STATE_IDLE
+	d.report_tick = state.tick
+	var bunker_id := -1
+	var b := state.unit(d.bunker_unit) if d.bunker_unit >= 0 else null
+	if b != null and b.alive:
+		b.team = d.owner
+		b.target_kind = UnitState.NO_TARGET
+		b.target_id = -1
+		bunker_id = b.id
+	events.append(SimEvent.new(state.tick, &"captured", {"depot": d.id, "team": d.owner, "previous": previous,
+			"tanks": by, "bunker": bunker_id}))
+
+
+## Heal rate (fraction of max hp per second) a living tank gets from a depot: `depot_heal_per_s` inside the ring of a depot its
+## team owns, else 0 ([method Abilities._heal] takes it as the `depot` source next to the repair yard).
+static func heal_rate(state: MatchState, t: TankState) -> float:
+	for d in state.depots:
+		if d.owner == t.team and t.pos.distance_to(d.pos) <= d.radius_m:
+			return state.match_rules.depot_heal_per_s
+	return 0.0
+
+
+## True when the HQ of [param hq_team] can take damage: always when `hq_needs_depot` is off, else only while the enemy holds
+## at least one depot that the map gives to [param hq_team].
+static func hq_damageable(state: MatchState, hq_team: int) -> bool:
+	if state.match_rules == null or not state.match_rules.hq_needs_depot:
+		return true
+	for d in state.depots:
+		if d.map_team == hq_team and d.owner != hq_team:
+			return true
+	return false

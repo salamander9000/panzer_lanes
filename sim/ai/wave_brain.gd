@@ -1,0 +1,140 @@
+class_name WaveBrain
+extends RefCounted
+## The brain of wave vehicles and armed structures (design/specs/progression.md "Waves"). Pure and deterministic: it reads the
+## whole state but only **targets what the unit's team sees** ([method Vision.team_visible_units], [method
+## Vision.team_visible_enemies]), and it makes no random draw.
+##
+## Every `think_s` (a whole number of ticks, all units on the same ticks) an armed unit picks its target from what its team
+## sees and can reach: in the weapon's range (`max_range_m`, measured to the target's near side) and inside its arc (hull heading
+## +- half the arc). Priority: enemy wave vehicles, then bunkers, then the HQ (only while it can be damaged,
+## [method Depots.hq_damageable]), then enemy tanks; within a class the nearest (centre to centre), then the lowest id. A target
+## that died is dropped at once. **Movement** (vehicles only, kinematic along the lane path): a unit with a target stands still
+## (and counts its `deploy_s` down, which restarts when it moves again); otherwise it walks the lane at its speed, keeping
+## `follow_gap_m` (path distance) behind the active friendly vehicle of its lane released just before it (the one ahead; nobody
+## overtakes, so id order is path order), and stops at the end of the
+## path, where it fights what it sees (the enemy bunkers and HQ). The heading follows the path at the unit's turn rate. Trucks
+## have no weapon: they never stop for a target.
+##
+## Step 2b of [method Match.step] (after tank movement); firing is [UnitFire], step 5b.
+
+
+## One tick: targets, then movement of every active vehicle (unit id order).
+static func step(state: MatchState, rules: SimRules) -> void:
+	var think := state.tick % state.match_rules.think_ticks == 0
+	var views: Dictionary = {}   # team -> {units: ids, tanks: ids}, computed once per thinking tick and team
+	for u in state.units:
+		if not u.is_active() or u.def.gun == null:
+			continue
+		if u.target_id >= 0 and target_of(state, u).is_empty():
+			u.target_kind = UnitState.NO_TARGET
+			u.target_id = -1
+		if think:
+			_pick(state, u, views)
+	_move_all(state, rules)
+
+
+## Where unit [param u]'s target is: `{}` when it has none (or it is gone), else `{pos, radius, height, kind, id}`: `radius` the
+## half of its smaller footprint side (range is measured to the near side), `height` its hit-box height (aim height =
+## `aim_hull_frac` x height).
+static func target_of(state: MatchState, u: UnitState) -> Dictionary:
+	if u.target_id < 0:
+		return {}
+	if u.target_kind == "tank":
+		if u.target_id >= state.tanks.size():
+			return {}
+		var t := state.tanks[u.target_id]
+		if not t.alive:
+			return {}
+		return {"kind": "tank", "id": t.id, "pos": t.pos, "radius": 0.5 * minf(t.def.hull_length_m, t.def.hull_width_m),
+			"height": t.def.hull_height_m}
+	var v := state.unit(u.target_id)
+	if v == null or not v.is_active():
+		return {}
+	return {"kind": "unit", "id": v.id, "pos": v.pos, "radius": 0.5 * minf(v.def.length_m, v.def.width_m),
+		"height": v.def.height_m}
+
+
+## True when [param u]'s weapon can engage a target at [param tpos] (near side [param tradius] m closer): in range and inside the
+## arc round the hull heading.
+static func engageable(u: UnitState, tpos: Vector2, tradius: float) -> bool:
+	var gun := u.def.gun
+	if u.pos.distance_to(tpos) - tradius > gun.max_range_m:
+		return false
+	if u.def.arc_rad < TAU - 1.0e-6:
+		var bearing := SimMath.heading_of(tpos - u.pos)
+		if absf(SimMath.angle_diff(u.heading, bearing)) > u.def.arc_rad * 0.5:
+			return false
+	return true
+
+
+static func _pick(state: MatchState, u: UnitState, views: Dictionary) -> void:
+	if not views.has(u.team):
+		views[u.team] = {"units": Vision.team_visible_units(state, u.team), "tanks": Vision.team_visible_enemies(state, u.team)}
+	var view: Dictionary = views[u.team]
+	var best_prio := 99
+	var best_dist := INF
+	var best_kind := UnitState.NO_TARGET
+	var best_id := -1
+	for id: int in view["units"]:
+		var v := state.unit(id)
+		if v == null or not v.is_active():
+			continue
+		var prio := 0
+		if v.def.kind == UnitDef.KIND_BUNKER:
+			prio = 1
+		elif v.def.kind == UnitDef.KIND_HQ:
+			if not Depots.hq_damageable(state, v.team):
+				continue
+			prio = 2
+		if prio > best_prio or not engageable(u, v.pos, 0.5 * minf(v.def.length_m, v.def.width_m)):
+			continue
+		var d := u.pos.distance_to(v.pos)
+		if prio < best_prio or d < best_dist:
+			best_prio = prio
+			best_dist = d
+			best_kind = "unit"
+			best_id = v.id
+	if best_prio > 2:
+		for id: int in view["tanks"]:
+			var t := state.tanks[id]
+			if not engageable(u, t.pos, 0.5 * minf(t.def.hull_length_m, t.def.hull_width_m)):
+				continue
+			var d := u.pos.distance_to(t.pos)
+			if d < best_dist or best_id < 0:
+				best_prio = 3
+				best_dist = d
+				best_kind = "tank"
+				best_id = t.id
+	u.target_kind = best_kind
+	u.target_id = best_id
+
+
+static func _move_all(state: MatchState, rules: SimRules) -> void:
+	# the unit ahead of a vehicle is the active friendly vehicle of its lane released before it (the previous id): the follow gap
+	# means nobody overtakes, so id order is path order
+	var ahead: Dictionary = {}   # team * 1000 + lane -> the last vehicle of that lane seen in id order
+	var gap := state.match_rules.follow_gap_m
+	for u in state.units:
+		if not u.is_active() or u.is_structure():
+			continue
+		var key := u.team * 1000 + u.lane
+		var front: UnitState = ahead.get(key)
+		ahead[key] = u
+		u.prev_pos = u.pos
+		u.prev_heading = u.heading
+		var def := u.def
+		var path: LanePath = state.lane_paths[u.team][u.lane]
+		var stop := def.gun != null and u.target_id >= 0
+		if def.deploy_s > 0.0:
+			u.deploy_left_s = maxf(u.deploy_left_s - rules.dt, 0.0) if stop else def.deploy_s
+		var step_m := 0.0
+		if not stop and u.path_s < path.length:
+			step_m = def.speed_mps * rules.dt
+			if front != null:
+				step_m = minf(step_m, maxf(front.path_s - u.path_s - gap, 0.0))
+			u.path_s = minf(u.path_s + step_m, path.length)
+			u.pos = path.pos_at(u.path_s)
+		u.speed = step_m / rules.dt
+		var want := SimMath.heading_of(path.dir_at(u.path_s))
+		var turn := def.turn_rad_s * rules.dt
+		u.heading = SimMath.wrap_angle(u.heading + clampf(SimMath.angle_diff(u.heading, want), -turn, turn))

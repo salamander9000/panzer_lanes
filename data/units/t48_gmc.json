@@ -1,0 +1,69 @@
+{
+  "id": "t48_gmc",
+  "source": "estimated",
+  "name": "T48 GMC (57 mm)",
+  "kind": "at_halftrack",
+  "side": "allies",
+  "hp": 120,
+  "armour": {
+    "front": 10,
+    "side": 6,
+    "rear": 6,
+    "roof": 3
+  },
+  "shape": {
+    "length_m": 6.0,
+    "width_m": 2.2,
+    "height_m": 2.3
+  },
+  "speed_mps": 7,
+  "turn_dps": 80,
+  "sight_m": 90,
+  "weapon": {
+    "gun": {
+      "name": "57 mm Gun M1",
+      "caliber_mm": 57,
+      "reload_s": 3.0,
+      "shell_speed_mps": 230,
+      "max_range_m": 100,
+      "damage": 80,
+      "dispersion": {
+        "base_deg": 0.5,
+        "moving_add_deg": 2.0,
+        "turret_turn_add_deg": 0,
+        "recovery_s": 1.0
+      },
+      "ammo": {
+        "ap": {
+          "pen_mm": {
+            "0": 90,
+            "50": 82,
+            "100": 74
+          },
+          "damage_mult": 1.0
+        }
+      },
+      "default_ammo": "ap"
+    },
+    "muzzle_height_m": 2.0,
+    "muzzle_offset_m": 2.0,
+    "arc_deg": 40,
+    "traverse_dps": 20,
+    "deploy_s": 3.0
+  },
+  "historical": {
+    "armour_mm": "6-10",
+    "gun": "57 mm M1 (British 6-pdr) on an M3 half-track, T48 / Soviet lend-lease SU-57",
+    "speed_kmh": 72
+  },
+  "estimated": [
+    "hp",
+    "armour",
+    "speed_mps",
+    "turn_dps",
+    "sight_m",
+    "shape",
+    "weapon"
+  ],
+  "note": "Fragile, narrow arc, deploy before firing: see sdkfz251_22."
+}

@@ -310,3 +310,15 @@ Rules and numbers: [crew_abilities as built](crew_abilities.md#as-built).
   and `team_sees_point` honour observe, blinded, ambush and smoke. The view and the bots read `visible_enemies_for`.
 - **`Match.step` order** now: 1 commands, **1b ability requests, crew picks + mods**, 2 movement, 3 collision, 4 turret, 5 reload / fire,
   6 shells (damage / kill XP), **6b statuses (breaks, healing, expiry, smoke) + crew step (levels, offers, pick timeouts)**, 7 wrecks, 8 tick (see the doc comment of `Match.step`).
+
+### Match core (sim, 3.1-3.3)
+
+Rules, data and events: [progression as built](progression.md#match-core-31-33-sim). What changed in the architecture:
+- **`MatchSetup.match_rules`** (default false) switches match mode; `MatchState` gains `units`, `depots`, `winner`, `team_sides`, `next_wave`, `next_unit_id` (own id space for wave vehicles and structures); all of it is hashed only in match mode, and
+  `TankState.respawn_tick` / `killed_by_unit`, `ShellState.owner_unit` / `owner_team` / `ignore_obstacle` only when set, so duel / sandbox hashes are unchanged.
+- **`Match.step` order** with match mode: 0 respawn; 1 commands; 1b abilities / crew; **1c waves ([`Waves`](../../sim/units/waves.gd))**; 2 tank movement; **2b wave brain ([`WaveBrain`](../../sim/ai/wave_brain.gd))**; 3 collision (also against wave vehicles);
+  4 turret; 5 tank fire; **5b unit weapons ([`UnitFire`](../../sim/units/unit_fire.gd))**; 6 shells (units and structures are hit targets, [`Units.destroy`](../../sim/units/units.gd)); 6b statuses and healing (depot source); **6c depots ([`Depots`](../../sim/units/depots.gd)), respawn clock**; 7 wrecks, removal of dead wave vehicles; 8 tick.
+  After `winner` is set `step` returns `[]` and changes nothing.
+- **Shells** know their shooter kind: `ShellState.owner` is the tank id or -1, `owner_unit` the unit id; `Shells.sweep(state, owner, a, b, over_skip, unit_team := -1, ignore_obstacle := "")` also returns `{kind: "unit", unit, face, h}`.
+- **`Vision`** gains units / structures as viewers and targets (see progression); `VisionShape.team_shapes` includes them; with no units every function returns what it did before.
+- **`DataDB`** gains `unit(id)`, `has_unit`, `unit_ids()` and validates `units/*.json` and `rules/match.json` (+ references to the maps).

@@ -27,6 +27,29 @@ var ability_rules: AbilityRules = null
 ## Typed `data/crew.json` (not state, not hashed). Null in a hand-built state: no crew XP, offers or picks.
 var crew_rules: CrewRules = null
 
+# --- match mode (Phase 3 match core, `MatchSetup.match_rules`): all of this is empty / unset otherwise and then not hashed ---
+## True in match mode: waves, structures, depots, respawn, win condition.
+var match_mode: bool = false
+## Wave vehicles and structures (bunkers, pillboxes, HQs) in ascending id order; structures first (ids 0..), then the
+## waves as they are spawned. Destroyed wave units leave the array after `wave_wreck_s`; structures stay.
+var units: Array[UnitState] = []
+var next_unit_id: int = 0
+## The map's depots in objective order.
+var depots: Array[DepotState] = []
+## Winning team once an HQ is destroyed, -1 while the match runs; [method Match.step] does nothing after that.
+var winner: int = -1
+## Side per team (`germany` / `allies`): the side of the team's first seat, else the data default.
+var team_sides: Array[String] = ["", ""]
+## Per team: the number of the next wave to spawn (= waves spawned so far).
+var next_wave: Array[int] = [0, 0]
+## Typed `data/rules/match.json` and the unit defs by id (not state, not hashed; null / empty outside match mode).
+var match_rules: MatchRules = null
+var unit_defs: Dictionary = {}
+## Walkable lane paths `[team][lane]` ([LanePath]; not state).
+var lane_paths: Array = []
+## Structure obstacle id -> unit id (not state).
+var _structure_ids: Dictionary = {}
+
 
 func hash_into(ctx: HashCtx) -> void:
 	ctx.put_int(tick)
@@ -52,3 +75,60 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_int(contacts.size())
 	for c in contacts:
 		ctx.put_string(c)
+	if match_mode:
+		ctx.put_int(winner)
+		ctx.put_int(next_unit_id)
+		ctx.put_string(team_sides[0])
+		ctx.put_string(team_sides[1])
+		ctx.put_int(next_wave[0])
+		ctx.put_int(next_wave[1])
+		ctx.put_int(units.size())
+		for u in units:
+			u.hash_into(ctx)
+		ctx.put_int(depots.size())
+		for d in depots:
+			d.hash_into(ctx)
+
+
+## The unit with [param unit_id] (binary search over the sorted array), null when there is none (removed or never made).
+func unit(unit_id: int) -> UnitState:
+	var lo := 0
+	var hi := units.size() - 1
+	while lo <= hi:
+		var mid := (lo + hi) >> 1
+		var u := units[mid]
+		if u.id == unit_id:
+			return u
+		if u.id < unit_id:
+			lo = mid + 1
+		else:
+			hi = mid - 1
+	return null
+
+
+## The structure whose objective / obstacle id is [param obstacle_id] (null when the obstacle is no structure).
+func structure_of_obstacle(obstacle_id: String) -> UnitState:
+	if not _structure_ids.has(obstacle_id):
+		return null
+	return unit(int(_structure_ids[obstacle_id]))
+
+
+## Registers [param u] (a structure) under its obstacle id; the setup calls it.
+func register_structure(u: UnitState) -> void:
+	_structure_ids[u.objective_id] = u.id
+
+
+## The HQ unit of [param team], null when the map has none.
+func hq_of(team: int) -> UnitState:
+	for u in units:
+		if u.team == team and u.def.kind == UnitDef.KIND_HQ:
+			return u
+	return null
+
+
+## The depot with objective id [param depot_id], null when there is none.
+func depot(depot_id: String) -> DepotState:
+	for d in depots:
+		if d.id == depot_id:
+			return d
+	return null

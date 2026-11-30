@@ -17,6 +17,11 @@ var reverse_steer_inverted_override: int = -1
 var abilities_enabled: bool = true
 ## True: crews earn XP from combat and level up (matches); false: levels only change through [method set_seat_crew].
 var crew_xp: bool = false
+## True: match mode (Phase 3 match core): the map's `bunker` / `hq` objectives become structure units, waves spawn on its lanes, depots
+## can be captured, the HQ can be destroyed (and ends the match), destroyed tanks respawn. Default false: every other mode
+## (duel, sandbox, free roam) behaves and hashes exactly as before. Needs `data/rules/match.json` and a map with lanes, HQs,
+## depots and spawns (`lanes_01`, `front_01`).
+var match_rules: bool = false
 
 
 ## Adds a seat; its tank id in the match is the number of seats added before it. [param loadout] = `{configuration?, gun?,
