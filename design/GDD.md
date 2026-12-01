@@ -51,6 +51,7 @@ progression.
 | 26 | Roster: chassis families per tier with configurations; Germany vs US/UK; prototypes to ~1955 at tiers 4-5 | [0026](decisions/0026-roster-families-configurations.md) |
 | 40 | Stat items (flat and percent bonuses, recipes, 6 shared slots, caps); proposed, David reviews | [0040](decisions/0040-stat-items-and-recipes.md) |
 | 42 | Match pacing: respawn grows with match time, stronger waves while you hold the enemy depot, HQ heals like a fountain | [0042](decisions/0042-match-pacing-respawn-super-waves-fountain.md) |
+| 43 | Small fights first: skirmish 2v2 / 3v3 without waves, the fight fits the screen (range presets), manual aim stays; the match loop is parked until the fight is fun at team size | [0043](decisions/0043-small-fights-first-fight-fits-the-screen.md) |
 | 33 | Magazine guns: hold to fire a clip at a fixed interval, then a magazine reload; a partly used clip is kept | [0033](decisions/0033-magazine-guns.md) |
 
 ## The player's tank

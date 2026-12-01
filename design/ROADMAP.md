@@ -66,7 +66,22 @@ Note (2026-11-30, damage-curve, [ADR 0032](decisions/0032-readable-damage-curve-
 
 **Exit**: every gun, kit and ability feels distinct and fun in the duel; arcing over cover works and reads.
 
-## Phase 3: match loop vs AI
+## Phase 2b: fights at team size (current, [ADR 0043](decisions/0043-small-fights-first-fight-fits-the-screen.md))
+
+David played the first 5v5 (2026-12-01) and found it bad; Phase 3 is parked until a small team fight is fun. One step per
+play check.
+
+| # | Item | State |
+|---|------|-------|
+| 2b.1 | 60 fps in a full match (profile, fix sim / bot / view cost) | doing (perf-60fps) |
+| 2b.2 | Skirmish mode 2v2 / 3v3 without waves on a small map; engagement-range presets so the fight fits the screen; wrecks do not stop shells, waves cannot push tanks, no trucks | doing (skirmish) |
+| 2b.3 | Readability: threat cue, always-on info plates, third-person camera check (1.8) | doing (fight-readability) |
+| 2b.4 | David plays 2v2, then 3v3 | todo |
+| 2b.5 | One small wave; then gold and shop; then bigger teams (each with a play check) | todo |
+
+**Exit**: David wants to replay a 3v3 skirmish; he knows what to shoot and what to angle.
+
+## Phase 3: match loop vs AI (parked 2026-12-01, see Phase 2b)
 
 Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance.md).
 

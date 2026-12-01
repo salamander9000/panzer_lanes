@@ -35,6 +35,21 @@ The history of each task is in git (`git log`) and in the specs' "As built" sect
 
 Machine: agents may use the GPU at full power any time (David 2026-12-01: nothing else runs on that PC).
 
+**Direction change (David 2026-12-01, [ADR 0043](decisions/0043-small-fights-first-fight-fits-the-screen.md)):** David played the 5v5
+and found it bad: ~15 fps, no idea what is going on, fights too far away to aim, no idea what to angle or shoot. The match loop is
+**parked**. We go back to small fights and grow one step per play check: **2v2 without waves -> 3v3 without waves -> one small wave ->
+gold and shop**. Manual aiming stays; the engagement range is scaled so the fight fits the screen.
+
+Running now:
+- **perf-60fps** (`pl-perf-60fps`): profile and fix the frame rate (sim + bots on one core); 60 fps in a full match is required.
+- **skirmish** (`pl-skirmish`): Mode Skirmish 2v2 / 3v3 without waves on a small map, range presets (short / medium / long), tank
+  wrecks no longer stop shells, waves cannot push tanks, trucks out of the waves.
+- **fight-readability** (`pl-fight-readability`): threat cue on the own hull, always-on info plates, third-person camera check.
+
+On hold until the fight is fun at team size: HUD build (A27 / A28), stat items (ADR 0040), texture rollout to the other tanks,
+balance pass, tier 3+ content.
+
+History of the match-loop and content round (all on main):
 
 **Phase 2 done for now, Phase 3 + tier 0-2 content under way** (David 2026-11-30: "feels much better now"; the
 pending approvals A2-A16 are approved for now). No balancing until all tier 0-2 tanks are in and the first match
@@ -96,13 +111,9 @@ Running (one orchestrator each, own worktree):
 
 ## Likely next tasks (architect's view)
 
-0. **match-items** right after match-bots: stat items + recipes ([ADR 0040](decisions/0040-stat-items-and-recipes.md), proposed; David reviews it first in a separate session).
-
-1. **Match loop** in order: match-core (done) -> match-economy (done) -> match-bots (done) -> David plays a match on lanes_01 (A24) -> match stall levers (match-pacing done, A26) -> David plays a 5v5 that ends.
-2. **Tier 0-2 models**: T0 -> T1 -> T2 done (2026-12-01, A21-A23 pending); then the support builds (3.5) with the engineer /
-   M32 / Scorpion configurations.
-3. **Balance pass** once all tier 0-2 tanks are in and a match runs: duels within each tier, elite vs next tier, match
-   pacing (incl. B058 leftovers, B100).
+1. David plays the **2v2 skirmish** (short range first), then 3v3; his feedback decides the next step.
+2. One small wave, then gold and shop, each as its own step with a play check ([ADR 0043](decisions/0043-small-fights-first-fight-fits-the-screen.md)).
+3. On hold: HUD build, stat items, texture rollout, balance pass, support builds, tier 3+.
 
 ## Not ours / leave alone
 
