@@ -282,6 +282,38 @@ mantlet); `stuart_variants.glb` `Gun_m6_37`, `Gun_m2hb_twin` (designed twin .50,
 (`team_plate_size_m`) because both turret roofs are small. Checks: `check_variants.gd -- <id> --proposal
 res://assets/source/tanks/specs/<id>_variants.json`, `check_weathering.gd`.
 
+### Tier 1 models (2026-12-01)
+
+Pz III Ausf. L (`pz3`, [design/models/pz3](../models/pz3/README.md)), StuG III Ausf. G (`stug3`,
+[design/models/stug3](../models/stug3/README.md)), Matilda II Mk III/IV (`matilda2`,
+[design/models/matilda2](../models/matilda2/README.md)) and Crusader III (`crusader`,
+[design/models/crusader](../models/crusader/README.md)): same method, node contract, palette, edge highlights and
+realism opt-in (`paint.weathering`) as pz4g / m4_75; all four drawn in the game (`data/view/models.json`).
+
+- **Builders**: `pz3_common.py` (self-contained German builder, imports `build_tank.py` only) + `specs/pz3_chassis.json`
+  (lower hull, fenders, running gear) shared by `build_pz3.py` and `build_stug3.py`; `uk_common.py` (British builder:
+  `uk:` paint names, edge-wear rules, the Allied star `mark`) + `specs/uk_scheme.json` shared by `build_matilda2.py`
+  and `build_crusader.py`. No thin-part edge wear (`edge_wear: false`, parts under 5 cm), exhausts `exhaust_rust`.
+- **British scheme** (orchestrator's choice, a question for David in A22): plain **SCC 2 Service Colour Brown**, one place
+  to change (`specs/uk_scheme.json`, palette cells `uk_scc2` 26, `_dark` 27, `_worn` 28, `_light` 29), gun tubes in
+  `uk_scc2_light` so short guns read over the brown hull, white **Allied star** marks (glacis / skirts / turret sides,
+  a flat deck star on the Crusader). German tanks: the pz4g scheme.
+- **Casemate** ([ADR 0037](../decisions/0037-casemate-model-gun-mount-as-turret.md)): the StuG superstructure is `Hull`,
+  `Turret` is the gun mount on the real pivot (0.11 m right of the centre line), `Gun_` variants carry their mantlets;
+  `check_variants.gd` casemate mode measures the muzzle from the hull centre.
+- **Variants** (ADR 0025): `pz3_variants.glb` `Gun_kwk39_l60` (with the L's spaced mantlet plate), `Gun_kwk37_l24` (Ausf. N
+  mantlet), `Kit_schuerzen_hull`, `Kit_schuerzen_turret`; `stug3_variants.glb` `Gun_kwk40_l48` (box mantlet),
+  `Gun_kwk37_l24` (designed early-style mount, game fit), `Gun_stuh42_105`, `Kit_schuerzen_hull`;
+  `matilda2_variants.glb` `Gun_qf2_40`, `Gun_qf3in_how`; `crusader_variants.glb` `Gun_qf6_57`, `Gun_qf3in_how`
+  (designed gun swap in the Mk III turret with a designed cast mantlet, game fit). No `Turret_` / `Hull_` variants.
+- **Game-camera exceptions**: gun tubes thickened where the real ones vanish (Matilda 2-pdr +40 %, both 3-inch CS tubes
+  ~2x, StuH 42 sleeve), value steps on short guns (light sleeve / dark muzzle) so variants read apart.
+- **Triangles** (base / range with kits): pz3 12,276 (14,352 with Schürzen), stug3 11,052 (L/24 10.7k .. L/48 +
+  Schürzen 12.1k), matilda2 11,204 (CS 11,184), crusader 11,348 (CS 11,406).
+- **Data**: geometry follows the drawings; `data/tanks` `shape` / barrel lengths differ (estimates, B108) and
+  `check_variants.gd` fails on today's data only on ring / barrel; the measured values are in each README
+  ("measured vs data") and pass with `--data` / `--proposal`. Follow-up rows in BUGS.
+
 ### Structures (2026-11-30)
 
 First world-art set, brought forward at David's request: AT gun bunker (depot / HQ defence and support emplacement),

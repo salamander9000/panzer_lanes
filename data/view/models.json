@@ -38,6 +38,11 @@
       "scene": "res://assets/models/tanks/stug3.glb",
       "offset_m": [0.0, 0.0, 0.0],
       "team_plate_position_m": [-0.11, 0.75, 0.88]
+    },
+    "crusader": {
+      "scene": "res://assets/models/tanks/crusader.glb",
+      "offset_m": [0.0, 0.0, 0.0],
+      "team_plate_position_m": [0.0, 0.54, -0.1]
     }
   },
   "shimmer": {

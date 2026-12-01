@@ -198,7 +198,7 @@ inner ring and the two rubber tyres with the guide-horn gap between them.
 ## Paint and readability
 
 - **British scheme from `specs/uk_scheme.json`** (shared with the matilda2): plain SCC 2 Service Colour Brown,
-  `uk:dark` hatches / periscopes / searchlight / hood flap, tubes in `uk:light`, edge wear on the bevels (15 % broken),
+  `uk:dark` hatches / periscopes / searchlight / hood flap, tubes in `uk:light` (the 6-pdr; the CS tube is `uk:dark` since round 2), edge wear on the bevels (15 % broken),
   Allied white stars. No palette change.
 - Vertex-colour value steps as the matilda2: dark ring band and turret collar, turret walls x0.86 vs roof, hull sides
   x0.84 vs tops, roof / deck x0.9, engine deck a further x0.9, running gear x0.8; dark lower hull side between the
@@ -257,6 +257,10 @@ Gun ids are mapped once in `specs/crusader.json` `gun_ids` (`base` -> `qf6_57`, 
 
 Data / game follow-up (as B019 / the matilda2): over the rear arc (turret beyond ~140 deg) depression should stop at
 about -4 deg for the 6-pdr and -1 deg for the CS (data: -10 for both guns). Model not changed.
+Front arc (critic-expert round 2, surface-sampled sweep; this vertex-only tool misses mid-tube contacts): both guns dip
+into the driver's hood with the turret 5-35 deg right: 6-pdr from -7..-9 deg (4.7 cm at -10), CS from -4..-5 deg
+(9.6 cm at -10); the CS also grazes the bin ridge at +-60-90 deg from -6..-9. Not drawn today (the view never
+depresses the gun); the 6 deg wreck droop shows 2-3 cm with the CS. Same data follow-up as the rear arc.
 
 ## Known gaps (round 1)
 
@@ -306,6 +310,11 @@ Review renders and sheets: `/data/art/work/panzer_lanes/models_t1/crusader/tools
   front 0.6 / 7.5, rear 0.6 / 5.7 cm; check_variants data 2 FAIL (ring / barrel only), measured 2 / 2 ok;
   check_weathering ok; two builds byte-identical; 11,348 / 11,406 triangles. Review sheets 40-43 in the review folder.
   Next: critic-expert (final round).
+- **Round 2 critic-expert** (final, `/data/art/work/panzer_lanes/models_t1/crusader/critic_round2.md`): **ready for
+  David** (base: identity yes, style mostly; CS: identity yes as "Crusader III with a howitzer", plausible designed
+  mantlet, clear of roof and plate through -10..+35 deg). No fix-now. New: front-arc hood contact (above). Decision for
+  David: one look for the 3-inch howitzer on both British tanks (Matilda CS pale fat tube vs Crusader CS dark tube);
+  swell 0.30 m reads big in close-up. Backlog rows filed in design/BUGS.md.
 
 ## Backlog (proposed `design/BUGS.md` rows, after round 2)
 

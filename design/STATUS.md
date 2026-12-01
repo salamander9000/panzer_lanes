@@ -45,6 +45,7 @@ Running (one orchestrator each, own worktree):
   (bots that shop with the same commands), then David plays a full match.
 - **model-realism done** (2026-12-01, 5.1, A19 pending): pz4g / m4_75 truer shapes (B053 / B054 fixed) and a shared tank surface shader with a baked weathering mask; new tank builders opt in with `paint.weathering` ([art_style](specs/art_style.md#realism-pass-2026-12-01)).
 - **models-t0 done** (2026-12-01, 3.6 art, A21 pending): Pz II Ausf. F and M5A1 Stuart models with their designed gun variants, in the game; data `shape` / barrel lengths to correct from the drawings (B129). Next: T1, then T2 models.
+- **models-t1 done** (2026-12-01, 3.6 art, A22 pending): Pz III Ausf. L (L/60, N L/24, Schürzen), StuG III Ausf. G (L/48, designed L/24 fit, StuH 42, Schürzen; casemate = gun mount as `Turret`, [ADR 0037](decisions/0037-casemate-model-gun-mount-as-turret.md)), Matilda II (2-pdr, 3-inch CS) and Crusader III (6-pdr, designed CS gun swap) in a plain SCC 2 British scheme, in the game; data `shape` / barrel lengths to correct from the drawings (B134). Next: T2 models.
 
 ## What exists (on main)
 
