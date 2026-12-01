@@ -15,6 +15,8 @@ var lanes: Array[LaneDef] = []
 var objectives: Array[ObjectiveDef] = []
 ## Scenario name -> Array of `{"team": int, "pos": Vector2, "heading": float (rad)}` in file order.
 var starts: Dictionary = {}
+## Seats per team the map is made for (`team_size`, default 5): the shop's caps table is chosen by it.
+var team_size: int = 5
 
 
 ## [param rules] gives the default heights of obstacles without `height_m`.
@@ -25,6 +27,7 @@ static func from_dict(map_id: String, d: Dictionary, rules: SimRules) -> MapDef:
 	var hi: Array = d["bounds"]["max"]
 	m.bounds_min = Vector2(float(lo[0]), float(lo[1]))
 	m.bounds_max = Vector2(float(hi[0]), float(hi[1]))
+	m.team_size = int(d.get("team_size", 5))
 	for o: Dictionary in d["obstacles"]:
 		var ob := _shape_from(o)
 		ob.terrain = StringName(o.get("terrain", "obstacle"))

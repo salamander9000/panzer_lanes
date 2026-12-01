@@ -264,6 +264,7 @@ const _MAP_SCHEMA: Dictionary = {
 	"ground?": "arr",     # view-only decals, checked separately
 	"lanes?": "arr",
 	"objectives?": "arr",
+	"team_size?": "int+",   # seats per team the map is made for (the shop's caps table is chosen by it)
 }
 
 const _TERRAINS: Array[String] = ["obstacle", "water", "cliff"]
@@ -1275,6 +1276,8 @@ var _view: Dictionary = {}
 var _abilities: Dictionary = {}   # abilities.json (roadmap 2.4)
 var _crew: Dictionary = {}   # crew.json
 var _units: Dictionary = {}   # unit id -> units/<id>.json (match core)
+var _economy: Dictionary = {}   # economy.json (match economy, ADR 0035)
+var _items: Dictionary = {}   # items.json
 
 
 ## Loads and validates everything under [param path] (e.g. "res://data"): `rules/*.json`, `tanks/<side>/*.json`,
@@ -1298,6 +1301,7 @@ func load_dir(path: String) -> PackedStringArray:
 	_load_view(root)
 	_load_ability_files(root)
 	_load_units(root)
+	_load_economy_files(root)
 	_check_references()
 	_check_match_references()
 	return _errors
@@ -1386,6 +1390,21 @@ func has_abilities() -> bool:
 ## True when the data dir has a `crew.json`.
 func has_crew() -> bool:
 	return not _crew.is_empty()
+
+
+## `economy.json` (read-only; gold, shop and team caps of match mode, ADR 0035), or an empty dictionary. See [EconomyRules].
+func economy() -> Dictionary:
+	return _economy
+
+
+## `items.json` (read-only; the inventory items of match mode), or an empty dictionary. See [EconomyRules].
+func items() -> Dictionary:
+	return _items
+
+
+## True when the data dir has both `economy.json` and `items.json` (match mode then runs with an economy).
+func has_economy() -> bool:
+	return not _economy.is_empty() and not _items.is_empty()
 
 
 ## View data file `view/<name>.json` (read-only; "camera", "controls", "hud", "effects", "audio", "world", "duel"),
@@ -1489,6 +1508,8 @@ func _clear() -> void:
 	_abilities = {}
 	_crew = {}
 	_units = {}
+	_economy = {}
+	_items = {}
 
 
 func _load_rules(root: String) -> void:
@@ -3466,3 +3487,163 @@ func _check_match_references() -> void:
 				var mapped := (kind == "hq" or kind == "bunker") and (st as Dictionary).has(kind) or labels.has(str(e.get("label", "")))
 				if mapped and e.get("team") != null and not obstacle_ids.has(e["id"]):
 					_err("maps/%s.json" % map_id, "objectives." + str(e["id"]), "structure objective has no obstacle with the same id (its hit box in match mode)")
+
+
+# --- match economy: economy.json and items.json (ADR 0035) ----------------------------------------------------------------
+
+const ITEM_KINDS: String = "repair_kit|binoculars"
+const _ECONOMY_SCHEMA: Dictionary = {
+	"start_gold": "int0",
+	"shop_radius_m": "pos",
+	"tier_unlock_min": "arr",
+	"wave_share_radius_m": "pos",
+	"wave_gold": "obj",
+	"bounty_base": "int0",
+	"bounty_worth_mult": "nonneg",
+	"assist_window_s": "nonneg",
+	"assist_share": "frac",
+	"depot_income": "int0",
+	"depot_tick_s": "pos",
+	"passive": {"tick_s": "pos", "base": "int0", "add": "int0", "add_every_s": "pos", "max": "int0"},
+	"caps": "arr",
+	"free_below_tier": "obj",
+}
+const _ITEMS_SCHEMA: Dictionary = {
+	"slots": "int+",
+	"sell_frac": "frac",
+	"items": "obj",
+}
+const _ITEM_SCHEMA: Dictionary = {
+	"kind": "enum:" + ITEM_KINDS,
+	"name": "str",
+	"line": "str",
+	"price": "int0",
+	"max_stack": "int+",
+	"passive?": "bool",
+	"consumable?": "bool",
+}
+const _ITEM_KIND_SCHEMAS: Dictionary = {
+	"repair_kit": {"heal_frac": "pos", "duration_s": "pos", "cooldown_s": "nonneg"},
+	"binoculars": {"still_delay_s": "nonneg", "sight_add_m": "pos", "still_speed_mps": "pos"},
+}
+
+
+func _load_economy_files(root: String) -> void:
+	for name in ["economy", "items"]:
+		var rel: String = name + ".json"
+		if not FileAccess.file_exists("%s/%s" % [root, rel]):
+			continue
+		var d := _read_file(root, rel)
+		if d.is_empty():
+			continue
+		_check_header(d, rel, name)
+		if name == "economy":
+			_check_obj(d, _ECONOMY_SCHEMA, rel, "")
+			_check_economy_file(d, rel)
+			_economy = _freeze(d)
+		else:
+			_check_obj(d, _ITEMS_SCHEMA, rel, "")
+			_check_items_file(d, rel)
+			_items = _freeze(d)
+
+
+## Cross-key checks of `economy.json`: the unlock list (6 tiers, non-decreasing from 0), `wave_gold` (every unit kind, whole gold),
+## `free_below_tier` (known roles, tiers 0..6), and the caps tables (ascending unique `max_team_size`, known roles, limits >= 1).
+func _check_economy_file(d: Dictionary, rel: String) -> void:
+	var unlock: Variant = d.get("tier_unlock_min")
+	if unlock is Array:
+		if (unlock as Array).size() != ROSTER_TIER_MAX - ROSTER_TIER_MIN + 1:
+			_err(rel, "tier_unlock_min", "needs one entry per tier 0..%d" % ROSTER_TIER_MAX)
+		var prev := 0.0
+		for i in (unlock as Array).size():
+			var v: Variant = unlock[i]
+			if not _is_num(v) or float(v) < 0.0:
+				_err(rel, "tier_unlock_min[%d]" % i, "must be a number >= 0, got %s" % _describe(v))
+			elif float(v) < prev:
+				_err(rel, "tier_unlock_min[%d]" % i, "must not be below the previous tier")
+			else:
+				prev = float(v)
+		if (unlock as Array).size() > 0 and _is_num(unlock[0]) and float(unlock[0]) != 0.0:
+			_err(rel, "tier_unlock_min[0]", "tier 0 must be available from minute 0")
+	var gold: Variant = d.get("wave_gold")
+	if gold is Dictionary:
+		var kinds := UNIT_KINDS.split("|")
+		for kind in kinds:
+			if not (gold as Dictionary).has(kind):
+				_err(rel, "wave_gold." + kind, "missing required key (gold for this unit kind)")
+		for kind: String in gold:
+			if not kinds.has(kind):
+				_err(rel, "wave_gold." + kind, "'%s' is not a unit kind (one of %s)" % [kind, ", ".join(kinds)])
+			else:
+				_check_value(gold[kind], "int0", rel, "wave_gold." + kind)
+	var free: Variant = d.get("free_below_tier")
+	if free is Dictionary:
+		for role: String in free:
+			if not ROSTER_ROLES.has(role):
+				_err(rel, "free_below_tier." + role, "unknown role (one of %s)" % ", ".join(ROSTER_ROLES))
+			else:
+				_check_value(free[role], "int0", rel, "free_below_tier." + role)
+	var caps: Variant = d.get("caps")
+	if caps is Array:
+		if (caps as Array).is_empty():
+			_err(rel, "caps", "needs at least one table")
+		var prev_size := 0
+		for i in (caps as Array).size():
+			var path := "caps[%d]" % i
+			var table: Variant = caps[i]
+			if not (table is Dictionary):
+				_err(rel, path, "expected an object {max_team_size, limits, tier_limits}, got %s" % _describe(table))
+				continue
+			_check_obj(table, {"max_team_size": "int+", "limits": "arr", "tier_limits": "arr"}, rel, path)
+			if _is_num(table.get("max_team_size")):
+				var size := int(table["max_team_size"])
+				if size <= prev_size:
+					_err(rel, path + ".max_team_size", "tables must be in ascending order of max_team_size, without repeats")
+				prev_size = size
+			if table.get("limits") is Array:
+				for j in (table["limits"] as Array).size():
+					var lim: Variant = table["limits"][j]
+					var lpath := "%s.limits[%d]" % [path, j]
+					if not (lim is Dictionary):
+						_err(rel, lpath, "expected an object {roles, max}, got %s" % _describe(lim))
+						continue
+					_check_obj(lim, {"roles": "strs", "max": "int+"}, rel, lpath)
+					if lim.get("roles") is Array:
+						if (lim["roles"] as Array).is_empty():
+							_err(rel, lpath + ".roles", "needs at least one role")
+						for role: Variant in lim["roles"]:
+							if not (role is String) or not ROSTER_ROLES.has(role):
+								_err(rel, lpath + ".roles", "unknown role %s (one of %s)" % [_describe(role), ", ".join(ROSTER_ROLES)])
+			if table.get("tier_limits") is Array:
+				for j in (table["tier_limits"] as Array).size():
+					var tl: Variant = table["tier_limits"][j]
+					var tpath := "%s.tier_limits[%d]" % [path, j]
+					if not (tl is Dictionary):
+						_err(rel, tpath, "expected an object {min_tier, max}, got %s" % _describe(tl))
+						continue
+					_check_obj(tl, {"min_tier": "int0", "max": "int+"}, rel, tpath)
+					if _is_num(tl.get("min_tier")) and int(tl["min_tier"]) > ROSTER_TIER_MAX:
+						_err(rel, tpath + ".min_tier", "must be at most %d" % ROSTER_TIER_MAX)
+
+
+## Cross-key checks of `items.json`: every item's common keys and the keys of its `kind`; a passive item cannot be consumable.
+func _check_items_file(d: Dictionary, rel: String) -> void:
+	var items: Variant = d.get("items")
+	if not (items is Dictionary):
+		return
+	if (items as Dictionary).is_empty():
+		_err(rel, "items", "needs at least one item")
+	for id: String in items:
+		var path := "items." + id
+		var it: Variant = items[id]
+		if not _is_snake_id(id):
+			_err(rel, path, "item ids are lowercase snake case")
+		if not (it is Dictionary):
+			_err(rel, path, "expected an object, got %s" % _describe(it))
+			continue
+		_check_obj(it, _ITEM_SCHEMA, rel, path)
+		var kind: Variant = it.get("kind")
+		if kind is String and _ITEM_KIND_SCHEMAS.has(kind):
+			_check_obj(it, _ITEM_KIND_SCHEMAS[kind], rel, path)
+		if it.get("passive") is bool and it.get("consumable") is bool and bool(it["passive"]) and bool(it["consumable"]):
+			_err(rel, path, "a passive item cannot be consumable (it is never used)")

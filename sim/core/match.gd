@@ -59,7 +59,7 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 	var used: Dictionary = {}   # team -> number of seats placed
 	for i in setup.seats.size():
 		var seat: Dictionary = setup.seats[i]
-		_seats.append(seat)
+		_seats.append(seat.duplicate(true))   # the shop changes a seat's tank and loadout: not the setup's dictionary
 		var def_key := Match.def_key(seat)
 		if not tank_defs.has(def_key):
 			tank_defs[def_key] = _compose_seat(seat, seat.get("crew_ranks", {}))
@@ -77,6 +77,9 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 		state.tanks.append(tank)
 	if setup.match_rules:
 		MatchWorld.setup(state, db, rules)
+		var economy := EconomyRules.from_db(db, rules.tick_hz)
+		if economy != null:
+			Economy.setup_tanks(state, economy)
 
 
 ## The def cache key of a seat: tank, loadout (configuration, gun, kit, engine), penetration multiplier and crew ranks (seats that match share one def).
@@ -92,6 +95,23 @@ func _recompose(t: TankState) -> void:
 	var def := _compose_seat(_seats[t.id], t.crew.ranks)
 	defs[t.id] = def
 	t.def = def
+
+
+## The shop changed tank [param t]: its seat gets the family [param tank_id] with [param loadout], the def is composed again (crew
+## ranks kept), hp: full when [param full_hp], else the same fraction of the new max hp (at least 1). Sends `equipped {tank, tank_id,
+## loadout, hp, max_hp}`.
+func _equip(t: TankState, tank_id: String, loadout: Dictionary, full_hp: bool, events: Array[SimEvent]) -> void:
+	var frac := float(t.hp) / float(maxi(t.max_hp, 1))
+	_seats[t.id]["tank_id"] = tank_id
+	_seats[t.id]["loadout"] = loadout.duplicate()
+	_recompose(t)
+	t.tank_id = tank_id
+	t.max_hp = t.def.max_hp
+	t.hp = t.max_hp if full_hp else clampi(roundi(frac * float(t.max_hp)), 1, t.max_hp)
+	t.mag_left = t.def.gun.mag_rounds if t.def.gun != null else 0
+	t.reload_left_s = 0.0
+	events.append(SimEvent.new(state.tick, &"equipped", {"tank": t.id, "tank_id": tank_id, "loadout": t.def.loadout.duplicate(),
+			"hp": t.hp, "max_hp": t.max_hp}))
 
 
 ## Composes the def of [param seat] (tank, loadout, pen multiplier) with the crew [param ranks] (skill id -> rank).
@@ -215,6 +235,8 @@ static func _nth_start(entries: Array, team: int, k: int) -> Dictionary:
 ## 1. store `prev_*` (interpolation), apply commands (clamp throttle / steer);
 ## 1b. ability requests by tank id (validated, `ability_refused` or activated; [Abilities]), then the derived
 ##    [AbilityMods] of every tank; crew picks (`crew_pick`, [method Crew.pick]; the picked tank's def is composed again);
+##    (match mode with an economy) shop requests by tank id ([Shop.execute]; `bought` / `equipped` / `shop_refused`, the def is composed
+##    again), then `use_item` ([Items.use]);
 ## 0. (match mode) tanks whose `respawn_tick` is reached respawn ([Respawn]); after `state.winner` is set this function returns at
 ##    once: no events, no tick;
 ## 1c. (match mode) waves spawn and release ([Waves]);
@@ -230,7 +252,7 @@ static func _nth_start(entries: Array, team: int, k: int) -> Dictionary:
 ## 6b. statuses ([method Abilities.step_statuses]): Observe / Ambush break on movement, healing (Repair Aura, Field Repairs),
 ##    expiry and Ambush arming -> active, smoke expiry; then the crew step ([method Crew.step]: XP -> levels, offers, pick
 ##    timeouts) and the mods are recomputed;
-## 6c. (match mode) depots ([Depots]), the respawn clock of tanks destroyed this tick;
+## 6c. (match mode) income (depot pay, passive gold; [Economy]), depots ([Depots]), the respawn clock of tanks destroyed this tick;
 ## 7. wrecks past their lifetime are removed (`wreck_expired`), destroyed wave vehicles past `wave_wreck_s` (`unit_removed`);
 ## 8. `tick += 1`. Events carry the tick they happened in.
 func step(commands: Dictionary = {}) -> Array[SimEvent]:
@@ -268,6 +290,18 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 		if ability_cmd is TankCommand and (ability_cmd as TankCommand).crew_pick != "":
 			if Crew.pick(state, t, (ability_cmd as TankCommand).crew_pick, events):
 				_recompose(t)
+	if state.economy != null:   # 1b (match mode): shop requests, then item use, by tank id
+		for t in state.tanks:
+			var shop_cmd: Variant = commands.get(t.id)
+			if not (shop_cmd is TankCommand):
+				continue
+			var sc: TankCommand = shop_cmd
+			if sc.shop_action != "":
+				var res := Shop.execute(state, _db, t, sc.shop_action, sc.shop_kind, sc.shop_id, sc.shop_slot, events)
+				if not res.is_empty():
+					_equip(t, str(res["tank_id"]), res["loadout"], bool(res["full_hp"]), events)
+			if sc.use_item >= 0:
+				Items.use(state, t, sc.use_item, events)
 	Abilities.refresh_mods(state)
 	# 1c (match mode): waves spawn and leave the spawn
 	if state.match_mode:
@@ -305,16 +339,20 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 	if state.match_mode:
 		UnitFire.step(state, rules, events)
 	# 6
+	var shell_events_from := events.size()
 	Shells.step_all(state, rules, events)
 	if state.match_mode:
 		Units.decide_winner(state, events)   # an HQ destroyed this phase: winner, or a draw when both fell
+		Economy.after_shell_phase(state, events, shell_events_from)   # wave gold, bounty, assists (after the whole phase)
 	# 6b
 	Abilities.step_statuses(state, rules, events)
+	Items.step(state, events)   # repair kit heal / end, binoculars still timer (match mode)
 	for id in Crew.step(state, events):   # level-ups, offers, pick timeouts (a timed-out pick changes the def too)
 		_recompose(state.tanks[id])
 	Abilities.refresh_mods(state)
 	# 6c (match mode): depot capture, the respawn clock of tanks destroyed this tick
 	if state.match_mode:
+		Economy.step_income(state, events)
 		Depots.step(state, rules, events)
 		Respawn.schedule(state, rules)
 	# 7

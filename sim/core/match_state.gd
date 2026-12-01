@@ -48,6 +48,9 @@ var next_wave: Array[int] = [0, 0]
 ## Typed `data/rules/match.json` and the unit defs by id (not state, not hashed; null / empty outside match mode).
 var match_rules: MatchRules = null
 var unit_defs: Dictionary = {}
+## Typed `data/economy.json` + `items.json` (not state, not hashed): gold, shop, caps, items. Null outside match mode and when
+## the data dir has no economy files; then no tank has an `econ`.
+var economy: EconomyRules = null
 ## Walkable lane paths `[team][lane]` ([LanePath]; not state).
 var lane_paths: Array = []
 ## Structure obstacle id -> unit id (not state).

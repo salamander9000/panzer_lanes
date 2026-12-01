@@ -137,9 +137,9 @@ static func team_sees_point(state: MatchState, team: int, point: Vector2) -> boo
 	return false
 
 
-## The viewer's own sight range (m): `vision_m` + Observe, capped by the blind range while blinded.
+## The viewer's own sight range (m): `vision_m` + binoculars ([method Items.sight_bonus]) + Observe, capped by the blind range while blinded.
 static func own_range(state: MatchState, viewer: TankState) -> float:
-	var r := viewer.def.vision_m
+	var r := viewer.def.vision_m + Items.sight_bonus(viewer)   # binoculars (match mode)
 	var ar := state.ability_rules
 	if ar == null:
 		return r

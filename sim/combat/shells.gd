@@ -375,6 +375,7 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 	if by_unit:
 		hit_data["owner_unit"] = shell.owner_unit
 	events.append(SimEvent.new(state.tick, &"shell_hit", hit_data))
+	Economy.on_hit(state, shooter, target, damage, events)   # match mode: assist record, a running repair kit stops
 	if by_unit:
 		# a unit shooter has no crew, combat timer or prepared shot: only the target's side of the bookkeeping
 		target.last_combat_tick = state.tick

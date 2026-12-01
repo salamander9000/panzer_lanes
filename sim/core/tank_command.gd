@@ -12,7 +12,7 @@ var steer: float = 0.0
 var aim_point: Vector2 = Vector2.ZERO
 ## Fire if loaded.
 var fire: bool = false
-## Inventory slot (Phase 2+, ignored now); -1 = none.
+## Inventory slot 0..3 to use this tick (match mode: [Items]; refusals send `item_refused`); -1 = none.
 var use_item: int = -1
 ## Target for call-ins / mines (Phase 3, ignored now).
 var item_target: Vector2 = Vector2.ZERO
@@ -23,6 +23,17 @@ var ability: String = ""
 var ability_target: Vector2 = Vector2.ZERO
 ## Crew skill id picked from the tank's open level-up offer (`""` = none).
 var crew_pick: String = ""
+## Shop request (match mode, at the own HQ; [Shop]): `""` = none, else one of `buy_tank`, `switch_tank`, `buy_upgrade`, `equip_config`,
+## `equip_gun`, `equip_kit`, `equip_engine`, `buy_item`, `sell_item`. Handled once per command in tick order; the sim answers
+## with `bought` / `equipped` or `shop_refused {reason}`.
+var shop_action: String = ""
+## `buy_upgrade` only: `configuration`, `gun`, `kit` or `engine`.
+var shop_kind: String = ""
+## What the action names: the family (`buy_tank`, `switch_tank`), the configuration / gun / kit / engine id, or the item id; `""` = no kit
+## for `equip_kit`.
+var shop_id: String = ""
+## `sell_item`: the inventory slot (0..3) to sell; -1 = none.
+var shop_slot: int = -1
 
 
 ## Shorthand for tests and bots.

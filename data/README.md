@@ -19,7 +19,8 @@ All numbers of the game live here as JSON, loaded by `sim/data/data_db.gd` (`Dat
 | `kits/<id>.json`, `engines/<id>.json` | armour kits and engines a tank can buy ([schemas](#kitsidjson)) |
 | `rosters/<side>.json` | tier -> families (built tank ids, planned families with planned configurations) ([schema](#rosterssidejson)) |
 | `units/<id>.json`, `rules/match.json` | wave vehicles and structures, and the match-mode rules (waves, depots, HQ gate, respawn; [schema](#unitsidjson-and-rulesmatchjson-match-core)) |
-| `modules.json`, `items.json`, `call_ins.json`, `waves.json`, `economy.json` | Phase 2-3 |
+| `economy.json`, `items.json` | match economy: gold, shop, team caps, inventory items ([schema](#economyjson-and-itemsjson-match-economy), ADR 0035) |
+| `modules.json`, `call_ins.json`, `waves.json` | Phase 2-3 |
 
 ## Rules
 
@@ -237,6 +238,7 @@ USSR roster for now), checked by `nation` for planned families and by the tank's
 | Key | Type | Meaning |
 |---|---|---|
 | `name`, `bounds` (req) | str, `{"min": [x, z], "max": [x, z]}` | playable area; edges block tanks, shells leaving it vanish |
+| `team_size` (opt) | int >= 1 | seats per team the map is made for (`lanes_01` 5, `front_01` 10); the shop's team caps table is the first of `economy.json` `caps` whose `max_team_size` is at least this (default 5). `tools/maps/gen_maps.py` writes it |
 | `obstacles` (req) | array | `{"id", "kind": "box", "height": "low"/"high", "height_m", "center": [x, z], "size": [w, d], "heading_deg"}` (`height_m`, float > 0, optional: the obstacle's height in metres, [ADR 0020](../design/decisions/0020-ballistic-shells-heat.md); default by class from `rules/sim.json ballistics.obstacle_height_default_m`: low 1.0, high 6.0. Both classes block tanks; a shell hits an obstacle when it is lower than `height_m` inside the footprint (strictly: exactly at the height clears it). `duel_arena`: houses 6, barns 7, hedges 1.2, walls 1.0, estimated). For a box, `w` across = the box's right axis, `d` along its forward axis; at heading 0 `w` runs east-west, `d` north-south; the heading turns clockwise like a tank's) or `{"id", "kind": "poly", "height", "height_m", "points": [[x, z], ...]}` (convex, any winding; the sim normalises it) |
 | `starts` (req) | object | scenario name (`headon`, `flank`, ...) -> array of `{"team": 0/1, "pos": [x, z], "heading_deg"}`, one per seat |
 | obstacle `terrain` (opt) | `obstacle` (default) / `cliff` / `water` | `cliff`: `height` must be `"high"` and `height_m` is required (> 0, we use 12); loaded into the obstacles like a high one, so it blocks tanks, shells and sight. `water`: `height` and `height_m` must be absent; it blocks **tank movement only** (never shells, sight or bot cover; bots steer round it) and is loaded into `MapDef.water`. Fords and bridges are gaps between water pieces |
@@ -294,6 +296,35 @@ Used only when a match is set up with `MatchSetup.match_rules` ([progression as 
 | `weapon` (opt) | object | `gun`: a gun-file-like block (`name`, `caliber_mm`, `reload_s`, `shell_speed_mps`, `max_range_m`, `damage`, `dispersion`, `ammo.ap.{pen_mm, damage_mult}`; `GunDef.from_dict` types it); `muzzle_height_m`, `muzzle_offset_m` (ahead of the centre), `arc_deg` (total arc round the hull heading, 360 = all round), `traverse_dps`, `deploy_s` (standing still before it may fire; an `at_halftrack` needs > 0). A truck has no weapon, nor has the HQ |
 
 `rules/match.json` keys: `first_wave_s`, `wave_interval_s`, `release_spacing_s`; `composition` (list of `{slot, count, every_n_waves?}` per lane, slots are the vehicle kinds, in release order); `wave_growth` (`{slot, every_s, add_per_lane, max_add}`); `sides` (side -> slot -> unit id; `germany` and `allies`, all four slots); `default_sides` (team 0, team 1; used when a team has no seat); `structures` (`hq`, `bunker`: unit ids by objective kind, `labels`: unit id by objective label, e.g. `Pillbox`); `capture_s`, `capture_decay_per_s` (progress per second), `depot_heal_per_s` (fraction of max hp per second), `progress_event_s`, `bunker_max_m`; `hq_needs_depot`; `respawn_s` (seconds by tank tier 0..5, non-decreasing), `respawn_ring_m` (respawn offset ring radius, m); `wave_wreck_s`; `brain` (`think_s`, `follow_gap_m`, `aim_tolerance_deg`, `fan_slots` (lane columns, >= 1), `fan_spacing_m` (column distance), `stop_range_frac` (0..1: a unit with a target walks on until it is within this fraction of its weapon range)). Validator: the key types, unit ids that exist with the right `kind` / `side`, a structure objective (`hq`, `bunker` with a team) without a map obstacle of the same id; a structure's weapon must have `arc_deg` 360. Match setup (`MatchWorld.check`) also refuses a map whose lane starts nearer team 1's HQ than team 0's.
+
+### `economy.json` and `items.json` (match economy)
+
+Used only in match mode ([ADR 0035](../design/decisions/0035-match-economy-and-shop.md); sim: `sim/economy/`, typed by `EconomyRules`).
+Optional files: a data dir without them runs match mode with no economy. Both are `estimated`, every numeric key is listed in `estimated`, the
+`note` explains each key.
+
+`economy.json`:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `start_gold` | int >= 0 | gold of every tank at tick 0 |
+| `shop_radius_m` | float > 0 | a living tank this close (m) to its own team's `hq` objective point can use the shop (`<=`) |
+| `tier_unlock_min` | 6 numbers, non-decreasing, first 0 | match minute at which tier 0..5 can be bought |
+| `wave_share_radius_m` | float > 0 | an enemy wave unit / structure destroyed pays its gold, split (rounded down) among the living tanks of the killing side within this distance of where it died |
+| `wave_gold` | object | gold by unit `kind` (`armoured_car`, `halftrack`, `at_halftrack`, `truck`, `bunker`, `hq`; all six required, ints >= 0; a pillbox is kind `bunker`) |
+| `bounty_base`, `bounty_worth_mult` | int >= 0, float >= 0 | a destroyed tank is worth `bounty_base + bounty_worth_mult * worth` (rounded), worth = price of its active family + the prices of every upgrade owned in that family |
+| `assist_window_s`, `assist_share` | float >= 0, 0..1 | enemy tanks that damaged the victim within the window (inclusive) split `assist_share` of the bounty (rounded down); the killer keeps the whole bounty |
+| `depot_income`, `depot_tick_s` | int >= 0, float > 0 | every `depot_tick_s` each depot pays `depot_income` to every tank (dead ones too) of its owner |
+| `passive` | `{tick_s, base, add, add_every_s, max}` | every `tick_s` every tank gets `min(max, base + add * floor(time / add_every_s))` gold, silently |
+| `caps` | array of `{max_team_size, limits, tier_limits}` | ascending `max_team_size`; `limits`: `[{roles: [role, ...], max}]` (roles from `light`/`medium`/`heavy`/`td`/`support`, a group counts the tanks whose active configuration role is in it), `tier_limits`: `[{min_tier, max}]` (at most `max` tanks of that tier or higher). The buyer's own current tank is not counted; dead team tanks are |
+| `free_below_tier` | object role -> int | a tank of that role below that tier is neither counted nor checked (`light` / `medium` below tier 2) |
+
+`items.json`: `slots` (int >= 1, inventory slots), `sell_frac` (0..1, an item sells for `floor(price * sell_frac)` each) and `items`, id (snake case)
+-> `{kind, name, line, price, max_stack, passive?, consumable?, ...}`: `kind` `repair_kit` (+ `heal_frac` > 0, `duration_s` > 0, `cooldown_s` >= 0: heals that
+share of max hp evenly over the duration, cancelled by damage, one item used up per use when `consumable`) or `binoculars` (+ `still_delay_s` >= 0,
+`sight_add_m` > 0, `still_speed_mps` > 0: after standing still that long, +sight until the tank moves; `passive: true` items cannot be used and cannot be
+`consumable`); `line` is the one-line description the shop shows. Validator: key types and ranges, six unlock entries in order from minute 0, every
+unit kind in `wave_gold` and no other key, known roles in `caps` / `free_below_tier`, ascending caps tables, the per-kind item keys, `team_size` >= 1.
 
 ### `ai/difficulty.json`
 

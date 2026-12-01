@@ -245,8 +245,9 @@ def mirror_shape(d):
 
 
 class MapBuilder:
-	def __init__(self, map_id, name, bmin, bmax, note):
+	def __init__(self, map_id, name, bmin, bmax, note, team_size=5):
 		self.id, self.name, self.note = map_id, name, note
+		self.team_size = team_size  # seats per team the map is made for (the shop caps table is chosen by it)
 		self.bounds = (list(bmin), list(bmax))
 		self.items = []  # Item, authored + twins in authoring order
 		self.lanes = []
@@ -389,7 +390,7 @@ class MapBuilder:
 	def result(self):
 		return {
 			"id": self.id, "name": self.name, "bounds": {"min": self.bounds[0], "max": self.bounds[1]},
-			"lanes": self.lanes,
+			"team_size": self.team_size, "lanes": self.lanes,
 			"ground": [i.d for i in self.items_of("ground")],
 			"obstacles": [i.d for i in self.items_of("obstacle")],
 			"objectives": [i.d for i in self.items_of("objective")],
@@ -406,7 +407,7 @@ class MapBuilder:
 def serialise(m):
 	"""Pretty, stable JSON: one obstacle / lane / objective / start per line (like duel_arena.json)."""
 	out = ["{", '  "id": %s,' % json.dumps(m["id"]), '  "name": %s,' % json.dumps(m["name"], ensure_ascii=False),
-		'  "bounds": %s,' % line(m["bounds"])]
+		'  "bounds": %s,' % line(m["bounds"]), '  "team_size": %d,' % m["team_size"]]
 	for key in ("lanes", "ground", "obstacles", "objectives"):
 		if not m[key]:
 			out.append('  "%s": [],' % key)
@@ -658,7 +659,7 @@ FRONT_NOTE = (
 
 
 def build_front_01():
-	b = MapBuilder("front_01", "Front 01 (8v8-10v10, greybox)", (-450, -300), (450, 300), FRONT_NOTE)
+	b = MapBuilder("front_01", "Front 01 (8v8-10v10, greybox)", (-450, -300), (450, 300), FRONT_NOTE, team_size=10)
 
 	# lanes (authored whole)
 	b.lane("lane_north", "North road", [(-380, 0), (-300, -200), (300, -200), (380, 0)])

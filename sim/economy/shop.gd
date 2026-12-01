@@ -1,0 +1,659 @@
+class_name Shop
+extends RefCounted
+## The HQ shop of match mode (ADR 0035, design/specs/progression.md "Buying tanks", "Upgrades inside a tank", "Shop"). Stateless
+## rules over [member TankState.econ]; numbers from the tank / roster data and [EconomyRules]. The same API serves the game's panel
+## (greyed buttons with the sim's own reason) and the coming match bots: **ask [method check] first, then send the command**.
+##
+## **Commands** (`TankCommand.shop_action` / `shop_kind` / `shop_id` / `shop_slot`, one per tank per tick, handled in step 1b of
+## [method Match.step] by tank id after the abilities; [method execute] does the work, [Match] swaps the tank's def):
+## - `buy_tank` (`shop_id` = family): the stock configuration and gun, no kit / engine, **full hp**; the old family stays owned.
+## - `switch_tank` (`shop_id` = an owned family): restores that family's last loadout, keeps the hp fraction.
+## - `buy_upgrade` (`shop_kind` `configuration` / `gun` / `kit` / `engine`, `shop_id` of the active family; a configuration comes
+##   with its stock gun): equips at once, keeps the hp fraction.
+## - `equip_config`, `equip_gun`, `equip_kit` (`shop_id` "" = no kit), `equip_engine` (extra: lets an engine dropped by a configuration
+##   that excludes it come back): owned things, free.
+## - `buy_item` (`shop_id` = item id; the first stack with room, else the first empty slot) / `sell_item` (`shop_slot`; the **whole
+##   stack** sells for `floor(price * sell_frac)` per item).
+## Every action needs match mode, a living tank within `shop_radius_m` of its own team's HQ objective point.
+##
+## **Reasons** ([method check], `shop_refused`; "" = allowed), in the order they are tested: `not_match`, `dead`, `out_of_range`,
+## `unknown` (no such action / kind / thing / slot, a kit or engine the configuration excludes), `wrong_side` (a family of the other
+## side), `planned` (not built yet), `owned` (already owned, or already the equipped one), `not_owned`, `tier_locked`, `gold`, `cap`
+## (team composition), `requires` (the gun / engine it builds on is not owned), `slots_full`, `empty_slot`.
+## **Events**: `bought {tank, action, kind, id, price, gold}` (`price` is negative for a sale; `slot` and `count` too then) on every
+## success, then `equipped {tank, tank_id, loadout, hp, max_hp}` when the tank's def changed (sent by [Match]); `shop_refused {tank,
+## action, kind, id, reason}`.
+## **Team caps**: the table of `economy.json` for the map's `team_size`; the buyer's own current tank is not counted (it is being
+## replaced), dead tanks of the team are; a light / medium tank below its `free_below_tier` is neither counted nor checked.
+
+const ACTIONS: Array[String] = ["buy_tank", "switch_tank", "buy_upgrade", "equip_config", "equip_gun", "equip_kit",
+		"equip_engine", "buy_item", "sell_item"]
+const KINDS: Array[String] = ["configuration", "gun", "kit", "engine"]
+## The roles of the tank grid, in column order.
+const ROLES: Array[String] = ["light", "medium", "heavy", "td", "support"]
+
+
+# --- prices (pure lookups in a tank file) ---------------------------------------------------------------------
+
+## Price of the configuration [param config_id] in tank data [param data] (0 when unknown).
+static func config_price(data: Dictionary, config_id: String) -> int:
+	return int(TankConfigs.get_config(data, config_id).get("price", 0))
+
+
+## Price of gun [param gun_id] in configuration [param config_id] (0 when unknown or stock).
+static func gun_price(data: Dictionary, config_id: String, gun_id: String) -> int:
+	return int(_gun_entry(data, config_id, gun_id).get("price", 0))
+
+
+## Price of kit [param kit_id] in the family's `upgrades.kits` (0 when unknown).
+static func kit_price(data: Dictionary, kit_id: String) -> int:
+	return int(_family_entry(data, "kit", kit_id).get("price", 0))
+
+
+## Price of engine [param engine_id] in the family's `upgrades.engines` (0 when unknown).
+static func engine_price(data: Dictionary, engine_id: String) -> int:
+	return int(_family_entry(data, "engine", engine_id).get("price", 0))
+
+
+static func _gun_entry(data: Dictionary, config_id: String, gun_id: String) -> Dictionary:
+	var cfg := TankConfigs.get_config(data, config_id)
+	if cfg.get("guns") is Array:
+		for e: Variant in cfg["guns"]:
+			if e is Dictionary and str(e.get("gun", "")) == gun_id:
+				return e
+	return {}
+
+
+## The `upgrades.kits` / `engines` entry ([param key] `kit` or `engine`) of [param id], {} if none.
+static func _family_entry(data: Dictionary, key: String, id: String) -> Dictionary:
+	var up: Variant = data.get("upgrades")
+	if up is Dictionary and (up as Dictionary).get(key + "s") is Array:
+		for e: Variant in (up as Dictionary)[key + "s"]:
+			if e is Dictionary and str(e.get(key, "")) == id:
+				return e
+	return {}
+
+
+static func _excluded(cfg: Dictionary, key: String, id: String) -> bool:
+	return cfg.get("exclude_%ss" % key) is Array and (cfg["exclude_%ss" % key] as Array).has(id)
+
+
+# --- range and caps -------------------------------------------------------------------------------------------
+
+## Distance (m) from [param t] to its own team's HQ objective point (INF when the map has none).
+static func hq_distance(state: MatchState, t: TankState) -> float:
+	for o in state.map.objectives_of_kind(&"hq"):
+		if o.team == t.team:
+			return t.pos.distance_to(o.pos)
+	return INF
+
+
+## True when [param t] is within `shop_radius_m` of its HQ (the shop opens; alive or not, see [method check]).
+static func in_range(state: MatchState, t: TankState) -> bool:
+	return state.economy != null and hq_distance(state, t) <= state.economy.shop_radius_m
+
+
+## True when a tank of [param role] and [param tier] (a configuration to be equipped) fits the team caps of [param t]'s team: the
+## other tanks of the team (not [param t] itself) are counted, see the class comment.
+static func cap_ok(state: MatchState, t: TankState, role: String, tier: int) -> bool:
+	var r := state.economy
+	if r == null:
+		return true
+	role = EconomyRules.norm_role(role)
+	if _is_free(r, role, tier):
+		return true
+	var table := r.caps_for(state.map.team_size)
+	for lim: Dictionary in table["limits"]:
+		if (lim["roles"] as Array).has(role) and _count_roles(state, r, t.team, lim["roles"], t.id) + 1 > int(lim["max"]):
+			return false
+	for tl: Dictionary in table["tier_limits"]:
+		if tier >= int(tl["min_tier"]) and _count_tier(state, r, t.team, int(tl["min_tier"]), t.id) + 1 > int(tl["max"]):
+			return false
+	return true
+
+
+## The cap lines of [param t]'s team for the panel: `[{roles: [..], max, used}]` then `[{min_tier, max, used}]` (all tanks of the team
+## counted, own tank included; free tanks not).
+static func cap_status(state: MatchState, t: TankState) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var r := state.economy
+	if r == null:
+		return out
+	var table := r.caps_for(state.map.team_size)
+	for lim: Dictionary in table["limits"]:
+		out.append({"roles": (lim["roles"] as Array).duplicate(), "max": int(lim["max"]),
+				"used": _count_roles(state, r, t.team, lim["roles"], -1)})
+	for tl: Dictionary in table["tier_limits"]:
+		out.append({"min_tier": int(tl["min_tier"]), "max": int(tl["max"]),
+				"used": _count_tier(state, r, t.team, int(tl["min_tier"]), -1)})
+	return out
+
+
+static func _is_free(r: EconomyRules, role: String, tier: int) -> bool:
+	return r.free_below_tier.has(role) and tier < int(r.free_below_tier[role])
+
+
+static func _count_roles(state: MatchState, r: EconomyRules, team: int, roles: Array, skip_id: int) -> int:
+	var n := 0
+	for o in state.tanks:
+		if o.team != team or o.id == skip_id:
+			continue
+		var role := EconomyRules.norm_role(o.def.role)
+		if roles.has(role) and not _is_free(r, role, o.def.tier):
+			n += 1
+	return n
+
+
+static func _count_tier(state: MatchState, r: EconomyRules, team: int, min_tier: int, skip_id: int) -> int:
+	var n := 0
+	for o in state.tanks:
+		if o.team == team and o.id != skip_id and o.def.tier >= min_tier \
+				and not _is_free(r, EconomyRules.norm_role(o.def.role), o.def.tier):
+			n += 1
+	return n
+
+
+# --- roster lookups -------------------------------------------------------------------------------------------
+
+## The roster entry of [param family] on [param side]: `{entry: Dictionary, tier: int}`, {} when the side's roster does not list it.
+static func roster_find(db: DataDB, side: String, family: String) -> Dictionary:
+	if not db.has_roster(side):
+		return {}
+	for t: Dictionary in db.roster(side)["tiers"]:
+		for f: Dictionary in t["families"]:
+			if str(f["id"]) == family:
+				return {"entry": f, "tier": int(t["tier"])}
+	return {}
+
+
+## Role of the stock configuration of the built family [param data] (normalised: `scout` = `light`).
+static func stock_role(data: Dictionary) -> String:
+	return EconomyRules.norm_role(str(TankConfigs.get_config(data, TankConfigs.stock_id(data)).get("role", data.get("role", ""))))
+
+
+# --- the one rule check ----------------------------------------------------------------------------------------
+
+## Why tank [param t] cannot do this shop action now ("" = it can; reasons in the class comment). Pure: no side effects, the same
+## result [method execute] acts on. [param kind] is only used by `buy_upgrade`; [param slot] by `sell_item`; [param id] is what
+## the action names (family, configuration, gun, kit, engine or item id).
+static func check(state: MatchState, db: DataDB, t: TankState, action: String, kind: String, id: String, slot: int = -1) -> String:
+	var r := state.economy
+	if r == null or t.econ == null:
+		return "not_match"
+	if not t.alive:
+		return "dead"
+	if hq_distance(state, t) > r.shop_radius_m:
+		return "out_of_range"
+	match action:
+		"buy_tank":
+			return _check_buy_tank(state, db, t, id)
+		"switch_tank":
+			return _check_switch_tank(state, db, t, id)
+		"buy_upgrade":
+			return _check_buy_upgrade(state, db, t, kind, id)
+		"equip_config":
+			return _check_equip_config(state, db, t, id)
+		"equip_gun":
+			return _check_equip_gun(state, db, t, id)
+		"equip_kit":
+			return _check_equip_kit(state, db, t, id)
+		"equip_engine":
+			return _check_equip_engine(state, db, t, id)
+		"buy_item":
+			return _check_buy_item(state, t, id)
+		"sell_item":
+			return _check_sell_item(state, t, slot)
+	return "unknown"
+
+
+## Gold the action costs: the price for a buy, 0 for a switch / equip, **minus** the refund for `sell_item`, 0 when it is not valid.
+static func price(state: MatchState, db: DataDB, t: TankState, action: String, kind: String, id: String, slot: int = -1) -> int:
+	var r := state.economy
+	if r == null:
+		return 0
+	match action:
+		"buy_tank":
+			return int(db.tank(id).get("price", 0)) if db.has_tank(id) else 0
+		"buy_upgrade":
+			var data := db.tank(t.tank_id)
+			match kind:
+				"configuration":
+					return config_price(data, id)
+				"gun":
+					return gun_price(data, str(t.def.loadout["configuration"]), id)
+				"kit":
+					return kit_price(data, id)
+				"engine":
+					return engine_price(data, id)
+		"buy_item":
+			var it := r.item(id)
+			return it.price if it != null else 0
+		"sell_item":
+			if t.econ != null and slot >= 0 and slot < t.econ.slot_item.size() and t.econ.slot_item[slot] != "":
+				return -sale_value(r, t.econ.slot_item[slot]) * t.econ.slot_count[slot]
+	return 0
+
+
+## Refund for one item of [param item_id]: `floor(price * sell_frac)`.
+static func sale_value(r: EconomyRules, item_id: String) -> int:
+	var it := r.item(item_id)
+	return int(floorf(float(it.price) * r.sell_frac)) if it != null else 0
+
+
+static func _check_buy_tank(state: MatchState, db: DataDB, t: TankState, family: String) -> String:
+	var r := state.economy
+	var side := state.team_sides[t.team]
+	var info := roster_find(db, side, family)
+	if info.is_empty():
+		for other in DataDB.SIDES:
+			if other != side and not roster_find(db, other, family).is_empty():
+				return "wrong_side"
+		return "unknown"
+	if bool((info["entry"] as Dictionary).get("planned", false)) or not db.has_tank(family):
+		return "planned"
+	if t.econ.owns_family(family):
+		return "owned"
+	var data := db.tank(family)
+	if not Economy.tier_unlocked(state, int(data["tier"])):
+		return "tier_locked"
+	if t.econ.gold < int(data.get("price", 0)):
+		return "gold"
+	if not cap_ok(state, t, stock_role(data), int(data["tier"])):
+		return "cap"
+	return ""
+
+
+static func _check_switch_tank(state: MatchState, db: DataDB, t: TankState, family: String) -> String:
+	var fam := t.econ.family(family)
+	if fam == null:
+		return "not_owned"
+	if family == t.tank_id:
+		return "owned"
+	var data := db.tank(family)
+	var role := str(TankConfigs.get_config(data, str(fam.last["configuration"])).get("role", ""))
+	if not cap_ok(state, t, role, int(data["tier"])):
+		return "cap"
+	return ""
+
+
+static func _active_config(db: DataDB, t: TankState) -> Dictionary:
+	return TankConfigs.get_config(db.tank(t.tank_id), str(t.def.loadout["configuration"]))
+
+
+static func _check_buy_upgrade(state: MatchState, db: DataDB, t: TankState, kind: String, id: String) -> String:
+	var data := db.tank(t.tank_id)
+	var fam := t.econ.family(t.tank_id)
+	var active := _active_config(db, t)
+	var gold := t.econ.gold
+	match kind:
+		"configuration":
+			var cfg := TankConfigs.get_config(data, id)
+			if cfg.is_empty():
+				return "unknown"
+			if TankConfigs.is_planned(cfg):
+				return "planned"
+			if fam.has_config(id):
+				return "owned"
+			if gold < int(cfg.get("price", 0)):
+				return "gold"
+			if not cap_ok(state, t, str(cfg.get("role", "")), int(data["tier"])):
+				return "cap"
+			return ""
+		"gun":
+			var entry := _gun_entry(data, str(t.def.loadout["configuration"]), id)
+			if entry.is_empty():
+				return "unknown"
+			var cfg_id := str(active.get("id", ""))
+			if fam.has_gun(cfg_id, id):
+				return "owned"
+			if entry.get("requires") is String and not fam.has_gun(cfg_id, str(entry["requires"])):
+				return "requires"
+			if gold < int(entry.get("price", 0)):
+				return "gold"
+			return ""
+		"kit", "engine":
+			var entry := _family_entry(data, kind, id)
+			if entry.is_empty() or _excluded(active, kind, id):
+				return "unknown"
+			if (fam.has_kit(id) if kind == "kit" else fam.has_engine(id)):
+				return "owned"
+			if kind == "engine" and entry.get("requires") is String and not fam.has_engine(str(entry["requires"])):
+				return "requires"
+			if gold < int(entry.get("price", 0)):
+				return "gold"
+			return ""
+	return "unknown"
+
+
+static func _check_equip_config(state: MatchState, db: DataDB, t: TankState, id: String) -> String:
+	var data := db.tank(t.tank_id)
+	var cfg := TankConfigs.get_config(data, id)
+	if cfg.is_empty():
+		return "unknown"
+	if TankConfigs.is_planned(cfg):
+		return "planned"
+	if not t.econ.family(t.tank_id).has_config(id):
+		return "not_owned"
+	if id == str(t.def.loadout["configuration"]):
+		return "owned"
+	if not cap_ok(state, t, str(cfg.get("role", "")), int(data["tier"])):
+		return "cap"
+	return ""
+
+
+static func _check_equip_gun(_state: MatchState, db: DataDB, t: TankState, id: String) -> String:
+	var cfg_id := str(t.def.loadout["configuration"])
+	if _gun_entry(db.tank(t.tank_id), cfg_id, id).is_empty():
+		return "unknown"
+	if not t.econ.family(t.tank_id).has_gun(cfg_id, id):
+		return "not_owned"
+	if id == str(t.def.loadout["gun"]):
+		return "owned"
+	return ""
+
+
+static func _check_equip_kit(_state: MatchState, db: DataDB, t: TankState, id: String) -> String:
+	if id == "":
+		return "owned" if str(t.def.loadout["kit"]) == "" else ""
+	if _family_entry(db.tank(t.tank_id), "kit", id).is_empty() or _excluded(_active_config(db, t), "kit", id):
+		return "unknown"
+	if not t.econ.family(t.tank_id).has_kit(id):
+		return "not_owned"
+	if id == str(t.def.loadout["kit"]):
+		return "owned"
+	return ""
+
+
+static func _check_equip_engine(_state: MatchState, db: DataDB, t: TankState, id: String) -> String:
+	if id == "":
+		return "unknown"
+	if _family_entry(db.tank(t.tank_id), "engine", id).is_empty() or _excluded(_active_config(db, t), "engine", id):
+		return "unknown"
+	if not t.econ.family(t.tank_id).has_engine(id):
+		return "not_owned"
+	if id == str(t.def.loadout["engine"]):
+		return "owned"
+	return ""
+
+
+static func _check_buy_item(state: MatchState, t: TankState, id: String) -> String:
+	var it := state.economy.item(id)
+	if it == null:
+		return "unknown"
+	if t.econ.gold < it.price:
+		return "gold"
+	if t.econ.slot_for(id, it.max_stack) < 0:
+		return "slots_full"
+	return ""
+
+
+static func _check_sell_item(_state: MatchState, t: TankState, slot: int) -> String:
+	if slot < 0 or slot >= t.econ.slot_item.size():
+		return "unknown"
+	if t.econ.slot_item[slot] == "":
+		return "empty_slot"
+	return ""
+
+
+# --- doing it --------------------------------------------------------------------------------------------------
+
+## Handles one shop command of [param t]: [method check]; on a refusal sends `shop_refused` and returns {}; else pays, records what
+## is owned, sends `bought` and returns what [Match] must do with the tank: `{tank_id, loadout, full_hp}` when its def changes (the
+## new family / loadout and whether it starts at full hp), {} otherwise (items, or a refusal). Does not touch the tank's def.
+static func execute(state: MatchState, db: DataDB, t: TankState, action: String, kind: String, id: String, slot: int,
+		events: Array[SimEvent]) -> Dictionary:
+	var reason := check(state, db, t, action, kind, id, slot)
+	if reason != "":
+		events.append(SimEvent.new(state.tick, &"shop_refused", {"tank": t.id, "action": action, "kind": kind, "id": id,
+				"reason": reason}))
+		return {}
+	var e := t.econ
+	var cost := price(state, db, t, action, kind, id, slot)
+	var bought := {"tank": t.id, "action": action, "kind": kind, "id": id}
+	var out: Dictionary = {}
+	var cur: Dictionary = t.def.loadout.duplicate()
+	var fam := e.family(t.tank_id)
+	var data := db.tank(t.tank_id)
+	match action:
+		"buy_tank":
+			fam.last = cur.duplicate()
+			var nd := db.tank(id)
+			var stock := TankConfigs.stock_id(nd)
+			var nf := OwnedFamily.new()
+			nf.add_config(stock)
+			nf.add_gun(stock, TankConfigs.stock_gun_id(nd, stock))
+			nf.last = {"configuration": stock, "gun": TankConfigs.stock_gun_id(nd, stock), "kit": "", "engine": ""}
+			e.owned[id] = nf
+			out = {"tank_id": id, "loadout": nf.last.duplicate(), "full_hp": true}
+		"switch_tank":
+			fam.last = cur.duplicate()
+			out = {"tank_id": id, "loadout": (e.family(id).last as Dictionary).duplicate(), "full_hp": false}
+		"buy_upgrade":
+			match kind:
+				"configuration":
+					fam.add_config(id)
+					var stock_gun := TankConfigs.stock_gun_id(data, id)
+					fam.add_gun(id, stock_gun)
+					out = _with_config(data, cur, id, stock_gun)
+				"gun":
+					fam.add_gun(str(cur["configuration"]), id)
+					cur["gun"] = id
+					out = {"tank_id": t.tank_id, "loadout": cur, "full_hp": false}
+				"kit":
+					fam.add_kit(id)
+					cur["kit"] = id
+					out = {"tank_id": t.tank_id, "loadout": cur, "full_hp": false}
+				"engine":
+					fam.add_engine(id)
+					cur["engine"] = id
+					out = {"tank_id": t.tank_id, "loadout": cur, "full_hp": false}
+		"equip_config":
+			out = _with_config(data, cur, id, TankConfigs.stock_gun_id(data, id))
+		"equip_gun":
+			cur["gun"] = id
+			out = {"tank_id": t.tank_id, "loadout": cur, "full_hp": false}
+		"equip_kit":
+			cur["kit"] = id
+			out = {"tank_id": t.tank_id, "loadout": cur, "full_hp": false}
+		"equip_engine":
+			cur["engine"] = id
+			out = {"tank_id": t.tank_id, "loadout": cur, "full_hp": false}
+		"buy_item":
+			var it := state.economy.item(id)
+			var s := e.slot_for(id, it.max_stack)
+			e.slot_item[s] = id
+			e.slot_count[s] += 1
+			bought["slot"] = s
+		"sell_item":
+			bought["id"] = e.slot_item[slot]
+			bought["slot"] = slot
+			bought["count"] = e.slot_count[slot]
+			e.slot_item[slot] = ""
+			e.slot_count[slot] = 0
+	e.gold -= cost
+	bought["price"] = cost
+	bought["gold"] = e.gold
+	events.append(SimEvent.new(state.tick, &"bought", bought))
+	if not out.is_empty() and action != "buy_tank" and action != "switch_tank":
+		fam.last = (out["loadout"] as Dictionary).duplicate()
+	return out
+
+
+## [param cur] with configuration [param config_id] and [param gun_id]; a kit / engine the configuration excludes is dropped.
+static func _with_config(data: Dictionary, cur: Dictionary, config_id: String, gun_id: String) -> Dictionary:
+	var cfg := TankConfigs.get_config(data, config_id)
+	cur["configuration"] = config_id
+	cur["gun"] = gun_id
+	for key: String in ["kit", "engine"]:
+		if _excluded(cfg, key, str(cur[key])):
+			cur[key] = ""
+	return {"tank_id": str(data["id"]), "loadout": cur, "full_hp": false}
+
+
+# --- offers for the panel ---------------------------------------------------------------------------------------
+
+## The tank offers of [param t]'s side, every roster family in tier then roster order: `{family, name, tier, role, roles, price,
+## built, planned, owned, active, action, reason, unlock_in_s}`. `role` is the stock configuration's (planned: its first configuration's),
+## `roles` every configuration's (built ones only for a built family, planned entries too as `planned_roles`); `price` -1 for a planned
+## family; `action` is what a click sends (`buy_tank`, or `switch_tank` for an owned family) and `reason` its [method check]
+## result; `unlock_in_s` seconds until its tier unlocks (0 = open).
+static func tank_offers(state: MatchState, db: DataDB, t: TankState) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if state.economy == null or t.econ == null:
+		return out
+	var side := state.team_sides[t.team]
+	if not db.has_roster(side):
+		return out
+	for tier_entry: Dictionary in db.roster(side)["tiers"]:
+		var tier := int(tier_entry["tier"])
+		for f: Dictionary in tier_entry["families"]:
+			var id := str(f["id"])
+			var planned := bool(f.get("planned", false)) or not db.has_tank(id)
+			var owned := t.econ.owns_family(id)
+			var action := "switch_tank" if owned else "buy_tank"
+			var roles: Array[String] = []
+			var planned_roles: Array[String] = []
+			var role := ""
+			var name := str(f.get("name", id))
+			var price := -1
+			if planned:
+				for c: Dictionary in f.get("configurations", []):
+					planned_roles.append(EconomyRules.norm_role(str(c.get("role", ""))))
+				role = planned_roles[0] if not planned_roles.is_empty() else ""
+			else:
+				var data := db.tank(id)
+				name = str(data.get("name", id))
+				price = int(data.get("price", 0))
+				role = stock_role(data)
+				for c: Dictionary in TankConfigs.list(data):
+					var cr := EconomyRules.norm_role(str(c.get("role", "")))
+					if TankConfigs.is_planned(c):
+						planned_roles.append(cr)
+					elif not roles.has(cr):
+						roles.append(cr)
+			out.append({"family": id, "name": name, "tier": tier, "role": role, "roles": roles, "planned_roles": planned_roles,
+					"price": price, "built": not planned, "planned": planned, "owned": owned, "active": id == t.tank_id,
+					"action": action, "reason": check(state, db, t, action, "", id, -1),
+					"unlock_in_s": Economy.tier_unlock_in_s(state, tier)})
+	return out
+
+
+## The tank grid: 6 rows (tier 0..5), each a dictionary role -> `Array` of [method tank_offers] entries (every role of [constant ROLES]
+## is a key; a planned family with no role sits under "").
+static func tank_grid(state: MatchState, db: DataDB, t: TankState) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for tier in 6:
+		var row: Dictionary = {}
+		for role in ROLES:
+			row[role] = []
+		rows.append(row)
+	for o in tank_offers(state, db, t):
+		var row := rows[int(o["tier"])]
+		var key := str(o["role"])
+		if not row.has(key):
+			row[key] = []
+		(row[key] as Array).append(o)
+	return rows
+
+
+## The upgrades of [param t]'s active family: `{family, name, configuration, configurations, guns, kits, engines}`. Every entry is
+## `{kind, id, name, price, owned, equipped, planned, requires, action, reason}`: `action` is what a click sends (`buy_upgrade`, or
+## the free `equip_*` for an owned one), `reason` its [method check] result (an equipped one says `owned`). `guns` are those of the
+## active configuration, `kits` start with the "no kit" entry (`id` ""), kits and engines the configuration excludes are not listed,
+## a configuration carries its `role`.
+static func upgrade_offers(state: MatchState, db: DataDB, t: TankState) -> Dictionary:
+	var out := {"family": t.tank_id, "name": "", "configuration": "", "configurations": [], "guns": [], "kits": [], "engines": []}
+	if state.economy == null or t.econ == null or not db.has_tank(t.tank_id):
+		return out
+	var data := db.tank(t.tank_id)
+	var fam := t.econ.family(t.tank_id)
+	var lo: Dictionary = t.def.loadout
+	var cfg_id := str(lo["configuration"])
+	var active := TankConfigs.get_config(data, cfg_id)
+	out["name"] = str(data.get("name", t.tank_id))
+	out["configuration"] = cfg_id
+	for c: Dictionary in TankConfigs.list(data):
+		var id := str(c["id"])
+		var owned := fam.has_config(id)
+		var entry := _offer("configuration", id, str(c.get("name", id)), int(c.get("price", 0)), owned, id == cfg_id,
+				TankConfigs.is_planned(c), "", "equip_config" if owned else "buy_upgrade")
+		entry["role"] = EconomyRules.norm_role(str(c.get("role", "")))
+		entry["reason"] = check(state, db, t, str(entry["action"]), "configuration", id, -1)
+		(out["configurations"] as Array).append(entry)
+	for e: Dictionary in active.get("guns", []):
+		var id := str(e["gun"])
+		var owned := fam.has_gun(cfg_id, id)
+		var gun_name := str(db.gun(id).get("name", id))
+		var entry := _offer("gun", id, gun_name, int(e.get("price", 0)), owned, id == str(lo["gun"]), false,
+				str(e["requires"]) if e.get("requires") is String else "", "equip_gun" if owned else "buy_upgrade")
+		entry["reason"] = check(state, db, t, str(entry["action"]), "gun", id, -1)
+		(out["guns"] as Array).append(entry)
+	var none := _offer("kit", "", "No kit", 0, true, str(lo["kit"]) == "", false, "", "equip_kit")
+	none["reason"] = check(state, db, t, "equip_kit", "kit", "", -1)
+	(out["kits"] as Array).append(none)
+	for key: String in ["kit", "engine"]:
+		var list: Array = []
+		var up: Variant = data.get("upgrades")
+		if up is Dictionary and (up as Dictionary).get(key + "s") is Array:
+			list = (up as Dictionary)[key + "s"]
+		for e: Dictionary in list:
+			var id := str(e[key])
+			if _excluded(active, key, id):
+				continue
+			var owned := fam.has_kit(id) if key == "kit" else fam.has_engine(id)
+			var db_entry: Dictionary = db.kit(id) if key == "kit" else db.engine(id)
+			var action := "buy_upgrade"
+			if owned:
+				action = "equip_" + key
+			var entry := _offer(key, id, str(db_entry.get("name", id)), int(e.get("price", 0)), owned, id == str(lo[key]), false,
+					str(e["requires"]) if e.get("requires") is String else "", action)
+			entry["reason"] = check(state, db, t, action, key, id, -1)
+			(out[key + "s"] as Array).append(entry)
+	return out
+
+
+static func _offer(kind: String, id: String, name: String, price: int, owned: bool, equipped: bool, planned: bool,
+		requires: String, action: String) -> Dictionary:
+	return {"kind": kind, "id": id, "name": name, "price": price, "owned": owned, "equipped": equipped, "planned": planned,
+			"requires": requires, "action": action, "reason": ""}
+
+
+## The items for sale: `{id, name, line, kind, price, max_stack, passive, carried, reason}` for every item of `items.json` (sorted by
+## id); `carried` = how many the tank has, `reason` = [method check] of `buy_item`.
+static func item_offers(state: MatchState, db: DataDB, t: TankState) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var r := state.economy
+	if r == null or t.econ == null:
+		return out
+	for id in r.item_ids:
+		var it := r.item(id)
+		var carried := 0
+		for i in t.econ.slot_item.size():
+			if t.econ.slot_item[i] == id:
+				carried += t.econ.slot_count[i]
+		out.append({"id": id, "name": it.name, "line": it.line, "kind": it.kind, "price": it.price, "max_stack": it.max_stack,
+				"passive": it.passive, "carried": carried, "reason": check(state, db, t, "buy_item", "", id, -1)})
+	return out
+
+
+## The inventory of [param t]: one entry per slot `{slot, item, count, name, kind, passive, sell_value (the whole stack),
+## cooldown_left_s, active (a repair kit running / binoculars on)}`; an empty slot has `item` "".
+static func inventory(state: MatchState, t: TankState) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var r := state.economy
+	if r == null or t.econ == null:
+		return out
+	for i in t.econ.slot_item.size():
+		var id := t.econ.slot_item[i]
+		var it := r.item(id) if id != "" else null
+		var entry := {"slot": i, "item": id, "count": t.econ.slot_count[i], "name": "", "kind": "", "passive": false,
+				"sell_value": 0, "cooldown_left_s": 0.0, "active": false}
+		if it != null:
+			entry["name"] = it.name
+			entry["kind"] = it.kind
+			entry["passive"] = it.passive
+			entry["sell_value"] = sale_value(r, id) * t.econ.slot_count[i]
+			entry["cooldown_left_s"] = Items.cooldown_left_s(state, t, id)
+			entry["active"] = t.econ.repair_active() if it.kind == ItemDef.KIND_REPAIR_KIT else t.econ.bino_on
+		out.append(entry)
+	return out

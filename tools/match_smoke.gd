@@ -1,7 +1,12 @@
 extends SceneTree
 ## Headless smoke run of match mode (no bots, no tanks or idle tanks): waves fight each other, structures shoot.
-## Run via tools/match_smoke.sh [--map lanes_01] [--minutes 3] [--seed 1] [--tanks 0|1|2] [--print-events]
+## Run via tools/match_smoke.sh [--map lanes_01] [--minutes 3] [--seed 1] [--tanks 0|1|2] [--print-events] [--report N]
+## [--gold-curve] [--park mid]
 ## Prints waves spawned, units destroyed, depot owners, the winner, the state hash and the speed.
+## `--gold-curve`: per tank, the gold earned so far by reason (wave / bounty / assist / depot / passive) at every whole minute, from the
+## `gold` events (passive = what the gold total shows beyond them; nothing is bought here).
+## `--park mid`: tank 0 drives to the middle of its team's main lane (the first lane) and sits there (back to it after a respawn);
+## the other tanks idle at their HQ.
 
 
 func _init() -> void:
@@ -11,6 +16,8 @@ func _init() -> void:
 	var tanks := 0
 	var print_events := false
 	var report_min := 0.0
+	var gold_curve := false
+	var park_mid := false
 	var args := OS.get_cmdline_user_args()
 	var i := 0
 	while i < args.size():
@@ -32,6 +39,15 @@ func _init() -> void:
 			"--report":
 				i += 1
 				report_min = float(args[i])
+			"--gold-curve":
+				gold_curve = true
+			"--park":
+				i += 1
+				park_mid = args[i] == "mid"
+				if args[i] != "mid":
+					printerr("--park takes: mid")
+					quit(1)
+					return
 		i += 1
 	var db := DataDB.new()
 	var errors := db.load_dir("res://data")
@@ -64,10 +80,28 @@ func _init() -> void:
 	var report_ticks := int(report_min * 60.0 * float(m.rules.tick_hz))
 	var spawned := 0
 	var destroyed := 0
+	var earned: Array[Dictionary] = []   # per tank: reason -> gold earned (events)
+	for _t in m.state.tanks:
+		earned.append({})
+	var minute_ticks := 60 * m.rules.tick_hz
+	if gold_curve:
+		print("-- gold earned (cumulative) by minute; passive = the rest of the total")
+		_print_curve(m, earned, 0)
 	for _n in ticks:
 		if report_ticks > 0 and m.state.tick > 0 and m.state.tick % report_ticks == 0:
 			_report(m)
-		for e in m.step({}):
+		var commands: Dictionary = {}
+		if park_mid and tanks >= 1:
+			commands[0] = _park_command(m, m.state.tanks[0])
+		var step_events := m.step(commands)
+		if gold_curve:
+			for e in step_events:
+				if e.type == &"gold":
+					var d: Dictionary = earned[int(e.data["tank"])]
+					d[e.data["reason"]] = int(d.get(e.data["reason"], 0)) + int(e.data["amount"])
+			if m.state.tick % minute_ticks == 0:
+				_print_curve(m, earned, m.state.tick / minute_ticks)
+		for e in step_events:
 			if e.type == &"unit_spawned":
 				spawned += 1
 			elif e.type == &"unit_destroyed" and not e.data["structure"]:
@@ -129,3 +163,31 @@ func _report(m: Match) -> void:
 	for k: String in keys:
 		var r: Dictionary = rows[k]
 		print("   %s: %d alive, %d with a target, x %.0f .. %.0f" % [k, r["n"], r["target"], r["x_min"], r["x_max"]])
+
+
+## Steering of the `--park mid` tank: turn towards the middle of its team's first lane, drive when roughly pointing there, stop within 4 m.
+func _park_command(m: Match, t: TankState) -> TankCommand:
+	var path: LanePath = m.state.lane_paths[t.team][0]
+	var target := path.pos_at(path.length * 0.5)
+	var to := target - t.pos
+	var c := TankCommand.new()
+	c.aim_point = target
+	if not t.alive or to.length() < 4.0:
+		return c
+	var diff := SimMath.angle_diff(t.heading, SimMath.heading_of(to))
+	c.steer = clampf(diff * 2.0, -1.0, 1.0)
+	c.throttle = 1.0 if absf(diff) < 0.5 else 0.0
+	return c
+
+
+## `--gold-curve` row: the cumulative gold earned per reason of every tank at [param minute].
+func _print_curve(m: Match, earned: Array[Dictionary], minute: int) -> void:
+	for t in m.state.tanks:
+		var d: Dictionary = earned[t.id]
+		var evented := 0
+		for k: String in d:
+			evented += int(d[k])
+		var passive := t.econ.gold - m.state.economy.start_gold - evented
+		print("min %2d tank %d: wave %5d bounty %4d assist %4d depot %4d passive %5d | total %6d | gold %6d%s" % [minute, t.id,
+				int(d.get("wave", 0)), int(d.get("bounty", 0)), int(d.get("assist", 0)), int(d.get("depot", 0)), passive,
+				evented + passive, t.econ.gold, "" if t.alive else " (dead)"])

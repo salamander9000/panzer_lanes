@@ -2,6 +2,7 @@
   "id": "front_01",
   "name": "Front 01 (8v8-10v10, greybox)",
   "bounds": {"min": [-450, -300], "max": [450, 300]},
+  "team_size": 10,
   "lanes": [
     {"id": "lane_north", "name": "North road", "points": [[-380, 0], [-300, -200], [300, -200], [380, 0]], "width_m": 12},
     {"id": "lane_centre", "name": "Centre bridge", "points": [[-380, 0], [380, 0]], "width_m": 12},

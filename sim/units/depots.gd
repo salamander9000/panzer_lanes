@@ -61,6 +61,8 @@ static func _flip(state: MatchState, d: DepotState, by: Array[int], events: Arra
 		bunker_id = b.id
 	events.append(SimEvent.new(state.tick, &"captured", {"depot": d.id, "team": d.owner, "previous": previous,
 			"tanks": by, "bunker": bunker_id}))
+	for id in by:   # crew XP for the capturing tanks inside the ring (only with `crew_xp`)
+		Crew.add_xp(state, state.tanks[id], Crew.KIND_DEPOT_CAPTURE, events)
 
 
 ## Heal rate (fraction of max hp per second) a living tank gets from a depot: `depot_heal_per_s` inside the ring of a depot its

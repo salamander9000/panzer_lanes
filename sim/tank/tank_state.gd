@@ -65,6 +65,9 @@ var last_combat_tick: int = NO_COMBAT
 var crew: CrewState = CrewState.new()
 ## Derived from the statuses at the start of each tick; not state, not hashed ([AbilityMods]).
 var mods: AbilityMods = AbilityMods.new()
+## Match economy (gold, owned tanks and upgrades, inventory, item statuses); null outside match mode (and then not hashed).
+## Survives death and respawn.
+var econ: TankEconomy = null
 
 
 static func spawn(p_id: int, p_team: int, p_def: TankDef, p_pos: Vector2, p_heading: float) -> TankState:
@@ -157,6 +160,8 @@ func hash_into(ctx: HashCtx) -> void:
 		ctx.put_bool(true)
 		ctx.put_int(killed_by_unit)
 		ctx.put_int(respawn_tick)
+	if econ != null:
+		econ.hash_into(ctx)
 
 
 ## String -> int dictionary in sorted key order.

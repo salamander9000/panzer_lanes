@@ -1,0 +1,143 @@
+class_name EconomyTestUtil
+extends RefCounted
+## Helpers of the match economy tests (test_economy, test_shop, test_items): matches on the real `lanes_01` data, tanks / units
+## placed by hand, and a copy of the data dir that a test can edit. Call [method cleanup] in `after_each`.
+##
+## lanes_01: 600 x 300 m, lane_main along z = 0 (team 0 walks east), HQ objectives at (-+260, 0), the `hq` start (-245, 0) / (245, 0).
+## Heading 0 faces -z (north), 90 faces +x.
+
+static var _dirs: Array[String] = []
+static var _counter: int = 0
+
+
+static func cleanup() -> void:
+	for d in _dirs:
+		SimTestUtil._remove_recursive(d)
+	_dirs.clear()
+
+
+static func load_db() -> DataDB:
+	var db := DataDB.new()
+	var errors := db.load_dir("res://data")
+	assert(errors.is_empty(), "res://data must validate: %s" % str(errors))
+	return db
+
+
+## A copy of `res://data` in user:// that [param mutate] (Callable(files: Dictionary rel path -> parsed JSON)) may edit before it is
+## written and loaded; the loaded db has to validate.
+static func edited_db(mutate: Callable) -> DataDB:
+	_counter += 1
+	var dir := "user://pl_econ_test_%d" % _counter
+	SimTestUtil._remove_recursive(dir)
+	_dirs.append(dir)
+	var files: Dictionary = {}
+	_collect("res://data", "", files)
+	mutate.call(files)
+	for rel: String in files:
+		_write(dir + "/" + rel, files[rel])
+	var db := DataDB.new()
+	var errors := db.load_dir(dir)
+	assert(errors.is_empty(), "edited data invalid: %s" % str(errors))
+	return db
+
+
+static func _write(path: String, d: Dictionary) -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d, "  ", false))   # keys keep their order (pen tables are ordered)
+	f.close()
+
+
+static func _collect(root: String, rel: String, out: Dictionary) -> void:
+	var here := root + ("/" + rel if rel != "" else "")
+	for f in DirAccess.get_files_at(here):
+		if f.ends_with(".json"):
+			out[(rel + "/" if rel != "" else "") + f] = JSON.parse_string(FileAccess.get_file_as_string(here + "/" + f))
+	for d in DirAccess.get_directories_at(here):
+		_collect(root, (rel + "/" if rel != "" else "") + d, out)
+
+
+## A match mode match on `lanes_01` (`hq` start): [param seats] = `[[team, tank id, loadout?], ...]`, structures hold their fire (no
+## noise from the bunkers), no tanks moved. [param crew_xp] turns crew XP on.
+static func new_match(db: DataDB, seats: Array = [[0, "pz2"], [1, "stuart"]], seed: int = 1, crew_xp: bool = false,
+		map_id: String = "lanes_01") -> Match:
+	var s := MatchSetup.new()
+	s.map_id = map_id
+	s.start = "hq"
+	s.match_rules = true
+	s.crew_xp = crew_xp
+	for seat: Array in seats:
+		s.add_seat(int(seat[0]), str(seat[1]), seat[2] if seat.size() > 2 else {})
+	var m := Match.new(db, s, seed)
+	assert(m.errors.is_empty(), "match setup: %s" % str(m.errors))
+	for u in m.state.units:
+		u.reload_left_s = 1.0e9
+	return m
+
+
+## Adds a tank to a built match (the maps have one `hq` start per team, so team games are made by hand): composes its def like
+## [Match] does and gives it its economy. Returns the new tank (its id = the old tank count).
+static func add_tank(m: Match, team: int, tank_id: String, pos: Vector2, loadout: Dictionary = {}) -> TankState:
+	var id := m.state.tanks.size()
+	var seat := {"team": team, "tank_id": tank_id, "loadout": loadout.duplicate(), "pen_mult": 1.0}
+	m._seats.append(seat)
+	var def := m._compose_seat(seat, {})
+	m.defs.append(def)
+	var t := TankState.spawn(id, team, def, pos, 0.0)
+	m.state.tanks.append(t)
+	Economy.setup_tank(m.state, t)
+	return t
+
+
+## A released wave vehicle / structure-free unit of [param def_id] for [param team] at [param pos] (stands where put; the wave brain
+## may move it when stepped).
+static func add_unit(m: Match, def_id: String, team: int, pos: Vector2) -> UnitState:
+	var def: UnitDef = m.state.unit_defs[def_id]
+	var u := UnitState.make_vehicle(m.state.next_unit_id, team, def, pos, deg_to_rad(90.0 if team == 0 else 270.0), 0, 0, 0, 0)
+	u.released = true
+	u.path_s = pos.x + 245.0 if team == 0 else 245.0 - pos.x   # lane 0 runs along z = 0 from x = -245 to 245
+	m.state.next_unit_id += 1
+	m.state.units.append(u)
+	return u
+
+
+static func run(m: Match, ticks: int, commands: Dictionary = {}) -> Array[SimEvent]:
+	var out: Array[SimEvent] = []
+	for i in ticks:
+		out.append_array(m.step(commands))
+	return out
+
+
+## One tick with one command on tank [param id].
+static func step_cmd(m: Match, id: int, cmd: TankCommand) -> Array[SimEvent]:
+	return m.step({id: cmd})
+
+
+static func shop_cmd(action: String, kind: String = "", id: String = "", slot: int = -1) -> TankCommand:
+	var c := TankCommand.new()
+	c.shop_action = action
+	c.shop_kind = kind
+	c.shop_id = id
+	c.shop_slot = slot
+	return c
+
+
+static func item_cmd(slot: int) -> TankCommand:
+	var c := TankCommand.new()
+	c.use_item = slot
+	return c
+
+
+## Sets the match clock to [param minutes] without stepping (for queries; stepping from there would spawn the missed waves).
+static func set_minute(m: Match, minutes: float) -> void:
+	m.state.tick = int(minutes * 60.0 * float(m.rules.tick_hz))
+
+
+## Opens every tier now (the unlock times are tested on their own).
+static func unlock_all(m: Match) -> void:
+	for i in m.state.economy.tier_unlock_ticks.size():
+		m.state.economy.tier_unlock_ticks[i] = 0
+
+
+static func of(events: Array[SimEvent], type: StringName) -> Array[SimEvent]:
+	return SimTestUtil.of_type(events, type)
