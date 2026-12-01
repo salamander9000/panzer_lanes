@@ -22,8 +22,14 @@ var default_aim_height_m: float = 0.0
 var vertical_dispersion_mult: float = 0.0
 ## Below this |speed| (m/s) a tank counts as standing and turns at the standing rate.
 var standing_speed_mps: float = 0.0
-## Sight range (m) of a tank whose data sets no `vision_m` (ADR 0016).
+## Sight range (m) of a tank whose data sets no `vision_m` (ADR 0016), already scaled by [member range_scale].
 var vision_default_m: float = 0.0
+## The engagement-range factor of the match (ADR 0043, [RangePresets]): 1.0 = the data as written (`long`). Sight (`vision_default_m`, a
+## tank's own `vision_m`) and every gun's `max_range_m` are multiplied by it when the defs are built.
+var range_scale: float = 1.0
+## Factor on the gravity of the arcing guns (`arcing` in the gun data) of the match: 1 / range_scale ^ `arc_gravity_exp` of `rules/ranges.json`, so
+## that the lob keeps its shape in proportion to the shorter range and still clears a 2.5 m wall at short range ([GunDef.from_dict]).
+var arc_gravity_mult: float = 1.0
 ## Ballistics (ADR 0020): gravity (m/s^2, scaled per gun by `gravity_mult`), default obstacle heights (m) of `low` /
 ## `high` obstacles without a `height_m`, elevation limits (rad) of a gun without its own.
 var gravity_mps2: float = 0.0
@@ -37,8 +43,12 @@ var path_margin_m: float = 0.0
 var armour: ArmourRules = null
 
 
-static func from_dicts(sim: Dictionary, armour_rules: Dictionary) -> SimRules:
+## [param p_range_scale] = [method RangePresets.scale_of] of the match's range preset (1.0 = `long`, the data as written).
+## [param p_arc_gravity_mult] = [method RangePresets.arc_gravity_mult_of].
+static func from_dicts(sim: Dictionary, armour_rules: Dictionary, p_range_scale: float = 1.0, p_arc_gravity_mult: float = 1.0) -> SimRules:
 	var r := SimRules.new()
+	r.range_scale = p_range_scale
+	r.arc_gravity_mult = p_arc_gravity_mult
 	r.tick_hz = int(sim["tick_hz"])
 	r.dt = 1.0 / float(r.tick_hz)
 	var col: Dictionary = sim["collision"]
@@ -62,7 +72,7 @@ static func from_dicts(sim: Dictionary, armour_rules: Dictionary) -> SimRules:
 	r.default_max_elevation_rad = deg_to_rad(float(bal["default_max_elevation_deg"]))
 	r.path_margin_m = float(bal["path_margin_m"])
 	r.standing_speed_mps = float(sim["movement"]["standing_speed_mps"])
-	r.vision_default_m = float(sim["vision"]["default_m"])
+	r.vision_default_m = float(sim["vision"]["default_m"]) * p_range_scale
 	r.armour = ArmourRules.from_dict(armour_rules)
 	return r
 

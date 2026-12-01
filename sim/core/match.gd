@@ -42,8 +42,8 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 	errors = Match.check_setup(db, setup)
 	if not errors.is_empty():
 		return
-	rules = SimRules.from_dicts(db.rules("sim"), db.rules("armour"))
-	state.ability_rules = AbilityRules.from_db(db, rules.tick_hz)
+	rules = SimRules.from_dicts(db.rules("sim"), db.rules("armour"), RangePresets.scale_of(db, setup.range_preset), RangePresets.arc_gravity_mult_of(db, setup.range_preset))   # ADR 0043: sight, gun range and lobs follow the preset
+	state.ability_rules = AbilityRules.from_db(db, rules.tick_hz, rules.range_scale)
 	state.crew_rules = CrewRules.from_db(db, rules.tick_hz)
 	state.abilities_enabled = setup.abilities_enabled
 	state.crew_xp = setup.crew_xp or (setup.match_rules and not setup.skirmish)   # a match always earns crew XP (ADR 0036); a skirmish follows the setup
@@ -135,7 +135,7 @@ func _compose_seat(seat: Dictionary, ranks: Dictionary) -> TankDef:
 
 ## Problems with [param setup] against [param db] (empty = fine): unknown map, tank or start scenario, no seats, a seat
 ## team that is not the integer 0 or 1, an invalid seat loadout ([method TankDef.check_loadout]), a pen multiplier
-## that is not positive, a reverse-steering override outside -1..1,
+## that is not positive, an unknown range preset, a reverse-steering override outside -1..1,
 ## or fewer start entries in the scenario than seats of a team.
 static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 	var out := PackedStringArray()
@@ -144,6 +144,8 @@ static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 		return out
 	if setup.seats.is_empty():
 		out.append("no seats")
+	if not RangePresets.has(db, setup.range_preset):
+		out.append("unknown range preset '%s' (%s)" % [setup.range_preset, ", ".join(RangePresets.ids(db))])
 	if setup.reverse_steer_inverted_override < -1 or setup.reverse_steer_inverted_override > 1:
 		out.append("reverse_steer_inverted_override must be -1, 0 or 1, got %d" % setup.reverse_steer_inverted_override)
 	for seat in setup.seats:

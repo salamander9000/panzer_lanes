@@ -30,8 +30,10 @@ var smoke_inside_sight_m: float = 6.0
 var field_repairs_delay_ticks: int = 240
 
 
-## Builds the rules from [param db] (which may lack the ability files) for a sim running at [param p_tick_hz].
-static func from_db(db: DataDB, p_tick_hz: int) -> AbilityRules:
+## Builds the rules from [param db] (which may lack the ability files) for a sim running at [param p_tick_hz]. [param range_scale] is the
+## match's engagement-range factor ([RangePresets], ADR 0043): the distances listed in `rules/ranges.json` `ability_scaled` (Observe's sight
+## bonus, the Smoke Shell's range, the blind and ambush sight ranges) are multiplied by it; 1.0 = the data as written.
+static func from_db(db: DataDB, p_tick_hz: int, range_scale: float = 1.0) -> AbilityRules:
 	var r := AbilityRules.new()
 	r.tick_hz = p_tick_hz
 	var d := db.abilities()
@@ -47,6 +49,19 @@ static func from_db(db: DataDB, p_tick_hz: int) -> AbilityRules:
 	r.recovery_floor = float(d["recovery_mult_floor"])
 	r.table = d["abilities"]
 	var st: Dictionary = d["statuses"]
+	if range_scale != 1.0:
+		var scaled: Dictionary = db.rules("ranges").get("ability_scaled", {})
+		var table: Dictionary = (d["abilities"] as Dictionary).duplicate(true)
+		var params: Dictionary = scaled.get("params", {})
+		for id: String in params:
+			if table.has(id):
+				(table[id] as Dictionary)["params"] = RangePresets.scaled_copy(table[id]["params"], params[id], range_scale)
+		r.table = table
+		st = (st as Dictionary).duplicate(true)
+		var status_keys: Dictionary = scaled.get("statuses", {})
+		for id: String in status_keys:
+			if st.has(id):
+				st[id] = RangePresets.scaled_copy(st[id], status_keys[id], range_scale)
 	r.blind_ticks = r.ticks(float(st["blinded"]["duration_s"]))
 	r.blind_sight_m = float(st["blinded"]["blind_sight_m"])
 	r.blind_immunity_ticks = r.ticks(float(st["blinded"]["immunity_s"]))

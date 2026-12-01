@@ -8,7 +8,8 @@ extends RefCounted
 ## `level_a` / `level_b` (`easy|normal|hard`; **a** plays germany in the even runs), `minutes` (time-out), `swap` (true: odd runs swap the sides
 ## of the two groups, the map is point-symmetric but the tank pools are not), `abilities` (bots use Q / E, default true).
 ##
-## Result keys: `run, seed, map, teams, tier, swapped, sides [side of team 0, 1], levels, tanks [tank id per seat], outcome` (`win` / `draw` /
+## Option `range`: the engagement-range preset (`short` / `medium` / `long`; absent = the skirmish default of `rules/ranges.json`, `short`).
+## Result keys: `run, seed, map, range, teams, tier, swapped, sides [side of team 0, 1], levels, tanks [tank id per seat], outcome` (`win` / `draw` /
 ## `timeout`), `winner_team` (-1 none), `winner_side`, `end_reason` (`kill_score` / `timeout`), `score [kills of team 0, team 1]`, `target`,
 ## `length_s`, `ticks`, `deaths` (per seat), `kills` (per seat), `shots` (per seat), `stuck` (per seat), `errors` (bot data problems, all seats).
 
@@ -55,7 +56,14 @@ static func _setup(db: DataDB, opts: Dictionary, swapped: bool, run_seed: int) -
 	var setup := SkirmishSeats.make_setup(db, str(opts.get("map", DEFAULT_MAP_ID)), int(opts.get("per_team", DEFAULT_PER_TEAM)), sides, "",
 			int(opts.get("tier", DEFAULT_TIER)), run_seed)
 	setup.abilities_enabled = bool(opts.get("abilities", true))
+	setup.range_preset = range_of(db, opts)
 	return setup
+
+
+## The range preset of the options (`range`; absent or "" = the skirmish default of `rules/ranges.json`).
+static func range_of(db: DataDB, opts: Dictionary) -> String:
+	var r := str(opts.get("range", ""))
+	return r if r != "" else RangePresets.default_for(db, "skirmish")
 
 
 ## Runs skirmish number [param run_index] (0-based, global: seed and swap follow it) and returns its result dictionary (see the class doc).
@@ -110,7 +118,7 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 	var sides := _sides(swapped)
 	var winner := state.winner if state.winner >= 0 and state.winner < 2 else -1
 	return {
-		"run": run_index, "seed": run_seed, "map": state.map.id, "teams": "%dv%d" % [int(opts.get("per_team", DEFAULT_PER_TEAM)),
+		"run": run_index, "seed": run_seed, "map": state.map.id, "range": setup.range_preset, "teams": "%dv%d" % [int(opts.get("per_team", DEFAULT_PER_TEAM)),
 		int(opts.get("per_team", DEFAULT_PER_TEAM))], "tier": int(opts.get("tier", DEFAULT_TIER)), "swapped": swapped, "sides": sides,
 		"levels": levels, "tanks": tanks, "outcome": outcome, "winner_team": winner, "winner_side": sides[winner] if winner >= 0 else "",
 		"end_reason": end_reason, "score": [state.kills[0], state.kills[1]], "target": state.kill_target,
@@ -128,8 +136,8 @@ static func line(r: Dictionary) -> String:
 static func progress(r: Dictionary) -> String:
 	var what := "time-out" if r["outcome"] == "timeout" else ("draw" if r["outcome"] == "draw" else
 		"team %d (%s) won" % [int(r["winner_team"]), r["winner_side"]])
-	return "run %d (seed %d, %s tier %d): %s %d:%d (to %d) by %s in %.1f s, stuck %d, errors %d" % [int(r["run"]), int(r["seed"]), r["teams"],
-		int(r["tier"]), what, int(r["score"][0]), int(r["score"][1]), int(r["target"]), r["end_reason"], float(r["length_s"]),
+	return "run %d (seed %d, %s tier %d, %s range): %s %d:%d (to %d) by %s in %.1f s, stuck %d, errors %d" % [int(r["run"]), int(r["seed"]), r["teams"],
+		int(r["tier"]), r.get("range", "long"), what, int(r["score"][0]), int(r["score"][1]), int(r["target"]), r["end_reason"], float(r["length_s"]),
 		_sum(r["stuck"]), int(r["errors"])]
 
 

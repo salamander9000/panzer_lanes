@@ -1,0 +1,30 @@
+{
+  "id": "ranges",
+  "source": "estimated",
+  "estimated": ["arc_gravity_exp", "presets", "defaults", "ai_scaled", "ability_scaled"],
+  "note": "Engagement-range presets (ADR 0043, the core experiment of the skirmish: 'the fight fits the screen'; supersedes the fixed 100 m of ADR 0016 while it runs). `MatchSetup.range_preset` names one; one scale factor = reach_m / reference_reach_m is applied at match build (sim/core/range_presets.gd) to: the sight range of every tank (rules/sim.json vision.default_m and a tank's own vision_m), every gun's max_range_m (so the ratio gun range : sight of today, 110 : 100, is kept; penetration tables stay keyed by game metres and are not scaled), and the declared distance keys below. `long` is today's data: the factor is exactly 1, nothing changes (hashes, batches). reference_reach_m = the gun range the data was written for (110 m). arc_gravity_exp (estimated): the gravity of the arcing guns (gun data `arcing`: the L/24 and the howitzers; their `gravity_mult` stays as written) is multiplied by factor ^ -arc_gravity_exp, i.e. by 1 / factor at 1.0 (2.4 at short): with the data gravity a lob that reaches 45 m flies at ~8 deg and 3 m high and cannot clear the 2.5 m walls of skirmish_01; at 1 / factor it has the shape of the 110 m lob in proportion (25 deg at the end of its range) and clears a 2.5 m wall from ~25-30 m on (the L/24, limited to +20 deg, from ~30 m). 0 = no change. presets: id -> {label (the start panel's Range option), reach_m (the gun range the preset gives a 110 m gun, ESTIMATED: short ~45 m so that the whole sight circle fits the default zoom, medium ~70 m, long = today), camera_fit (the follow camera's default zoom rectangle is derived from the sight, view/camera.json follow.default_from_sight; false = the fixed zoom_rects_m of the camera data, as before)}. defaults: the preset each mode starts with (start panel Mode, --mode=; --range= wins). ai_scaled: the bot distances scaled by the factor (ai/difficulty.json levels.* and brain.*, brain.arc_classes.*, ai/abilities.json rules.*): the fight bands (engage_range_m, fire_range_m, arc stand_m / range_lo_m / range_hi_m), the flank circle, the cover search / seek distances, the retreat distances, the idle aim distance, and the ability rule distances. NOT scaled (movement, steering, geometry: they do not depend on how far a gun reaches): arrive_m, probe_*, path_*, waypoint_reach_m, bounds_inset_m, stuck_*, unstick_*, cover_gap_m, cover_cache_m, search_reach_m, unblock_*, hold_arrive_m, soft_range_m and spread_m of ai/skirmish.json. ability_scaled: the ability numbers scaled by the factor: params of an ability (observe sight_add_m, smoke_shell range_m, also capped by the gun's range) and the status numbers of abilities.json statuses (blinded.blind_sight_m, ambushed.sight_cap_m). Smoke cloud radii and the Repair Aura radius stay (a tank does not shrink).",
+  "reference_reach_m": 110,
+  "arc_gravity_exp": 1.0,
+  "presets": {
+    "short": {"label": "Short (45 m)", "reach_m": 45, "camera_fit": true},
+    "medium": {"label": "Medium (70 m)", "reach_m": 70, "camera_fit": true},
+    "long": {"label": "Long (110 m)", "reach_m": 110, "camera_fit": false}
+  },
+  "defaults": {"duel": "long", "match": "long", "skirmish": "short"},
+  "ai_scaled": {
+    "levels": ["engage_range_m", "fire_range_m"],
+    "brain": ["flank_radius_m", "cover_search_m", "cover_seek_m", "retreat_safe_m", "retreat_step_m", "idle_aim_m"],
+    "arc_classes": ["stand_m", "range_lo_m", "range_hi_m"],
+    "abilities": {
+      "precision_shot": ["min_range_m"],
+      "sprint": ["min_goal_m"],
+      "smoke_screen": ["min_goal_m"],
+      "smoke_dischargers": ["min_goal_m"],
+      "fighting_withdrawal": ["min_goal_m"]
+    }
+  },
+  "ability_scaled": {
+    "params": {"observe": ["sight_add_m"], "smoke_shell": ["range_m"]},
+    "statuses": {"blinded": ["blind_sight_m"], "ambushed": ["sight_cap_m"]}
+  }
+}

@@ -381,6 +381,7 @@ const _VIEW_CAMERA_SCHEMA: Dictionary = {
 		"far_m": "pos",
 		"focus_height_m": "nonneg",
 		"zoom_rects_m": {"close": "vec2", "default": "vec2", "far": "vec2"},   # ordered, positive: _check_camera
+		"default_from_sight?": {"fit_frac": "pos", "margin_m": "nonneg", "far_mult": "pos", "close_max_frac": "pos"},   # ADR 0043: CameraMath.rects_from_sight; far_mult >= 1, close_max_frac <= 1: _check_camera
 		"zoom_default": "frac",
 		"zoom_step": "pos",
 		"zoom_smooth_time_s": "nonneg",
@@ -1499,6 +1500,7 @@ func load_dir(path: String) -> PackedStringArray:
 	_load_economy_files(root)
 	_check_references()
 	_check_match_references()
+	_check_ranges_references()
 	return _errors
 
 
@@ -1728,6 +1730,9 @@ func _load_rules(root: String) -> void:
 			"skirmish":
 				_check_obj(d, _SKIRMISH_RULES_SCHEMA, rel, "")
 				_check_skirmish_rules(d, rel)
+			"ranges":
+				_check_obj(d, _RANGES_RULES_SCHEMA, rel, "")
+				_check_ranges_rules(d, rel)
 		_rules[name] = _freeze(d)
 	for required in ["sim", "armour"]:
 		if not _rules.has(required) and not FileAccess.file_exists("%s/rules/%s.json" % [root, required]):
@@ -2149,6 +2154,12 @@ func _check_camera(d: Dictionary, rel: String) -> void:
 	for i in 2:
 		if sizes[i].x > sizes[i + 1].x or sizes[i].y > sizes[i + 1].y:
 			_err(rel, "follow.zoom_rects_m", "%s must not be larger than %s (close <= default <= far)" % [names[i], names[i + 1]])
+	var dfs: Variant = (follow as Dictionary).get("default_from_sight")
+	if dfs is Dictionary:
+		if _is_num(dfs.get("far_mult")) and float(dfs["far_mult"]) < 1.0:
+			_err(rel, "follow.default_from_sight.far_mult", "must be at least 1 (far is not smaller than the default rectangle)")
+		if _is_num(dfs.get("close_max_frac")) and float(dfs["close_max_frac"]) > 1.0:
+			_err(rel, "follow.default_from_sight.close_max_frac", "must be at most 1 (close is not larger than the default rectangle)")
 	var vision: Variant = (_rules.get("sim", {}) as Dictionary).get("vision")
 	if vision is Dictionary and _is_num(vision.get("default_m")):
 		var need := 2.0 * float(vision["default_m"])
@@ -3844,6 +3855,15 @@ const _SKIRMISH_RULES_SCHEMA: Dictionary = {
 	"respawn_ring_m": "nonneg",
 	"kill_score": "obj",
 }
+const _RANGES_RULES_SCHEMA: Dictionary = {
+	"reference_reach_m": "pos",
+	"arc_gravity_exp": "nonneg",
+	"presets": "obj",   # id -> {label, reach_m, camera_fit}: _check_ranges_rules
+	"defaults": "obj",   # mode -> preset id
+	"ai_scaled": {"levels": "strs", "brain": "strs", "arc_classes": "strs", "abilities": "obj"},   # key names: _check_ranges_references
+	"ability_scaled": {"params": "obj", "statuses": "obj"},   # ability id / status id -> key names: _check_ranges_references
+}
+const _RANGE_MODES: Array[String] = ["duel", "match", "skirmish"]
 const _AI_SKIRMISH_SCHEMA: Dictionary = {
 	"brain": {"focus_lowest": "bool", "spread_m": "nonneg", "soft_range_m": "nonneg", "soft_margin_m": "nonneg", "soft_s": "pos",
 		"view_s": "pos", "view_jump_m": "pos"},
@@ -3907,6 +3927,91 @@ func _check_skirmish_rules(d: Dictionary, rel: String) -> void:
 		if not key.is_valid_int() or key.to_int() < 1:
 			_err(rel, "kill_score." + key, "the key must be a team size (a whole number >= 1)")
 		_check_value(ks[key], "int+", rel, "kill_score." + key)
+
+
+## `rules/ranges.json` (ADR 0043): the presets have a label, a reach and the camera flag, `long` is there and its reach is the reference reach
+## (so it is today's data, factor exactly 1), every reach is above 0 and not above the reference, `defaults` names a preset for each mode.
+func _check_ranges_rules(d: Dictionary, rel: String) -> void:
+	var presets: Variant = d.get("presets")
+	if not (presets is Dictionary):
+		return
+	var p: Dictionary = presets
+	for id: String in p:
+		if not (p[id] is Dictionary):
+			_err(rel, "presets." + id, "expected an object {label, reach_m, camera_fit}, got %s" % _describe(p[id]))
+			continue
+		_check_obj(p[id], {"label": "str", "reach_m": "pos", "camera_fit": "bool"}, rel, "presets." + id)
+		if _is_num(p[id].get("reach_m")) and _is_num(d.get("reference_reach_m")) and float(p[id]["reach_m"]) > float(d["reference_reach_m"]):
+			_err(rel, "presets.%s.reach_m" % id, "must not be above reference_reach_m (%s)" % str(d["reference_reach_m"]))
+	if not p.has("long"):
+		_err(rel, "presets", "needs a 'long' preset (today's data: reach_m = reference_reach_m)")
+	elif p["long"] is Dictionary and _is_num(p["long"].get("reach_m")) and _is_num(d.get("reference_reach_m")) \
+			and float(p["long"]["reach_m"]) != float(d["reference_reach_m"]):
+		_err(rel, "presets.long.reach_m", "must equal reference_reach_m (%s): long is the data as written" % str(d["reference_reach_m"]))
+	var defaults: Variant = d.get("defaults")
+	if defaults is Dictionary:
+		for mode: String in _RANGE_MODES:
+			if not (defaults as Dictionary).has(mode):
+				_err(rel, "defaults." + mode, "missing (a preset id for every mode)")
+		for mode: String in defaults:
+			if not _RANGE_MODES.has(mode):
+				_err(rel, "defaults." + mode, "unknown mode (duel, match, skirmish)")
+			elif not (defaults[mode] is String) or not p.has(defaults[mode]):
+				_err(rel, "defaults." + mode, "'%s' is not a preset id" % str(defaults[mode]))
+
+
+## Cross-file check of `rules/ranges.json`: every key it scales exists as a number in the file it scales (ai/difficulty.json levels and brain,
+## its arc classes, ai/abilities.json rules, abilities.json params and statuses).
+func _check_ranges_references() -> void:
+	if not _rules.has("ranges"):
+		return
+	var rel := "rules/ranges.json"
+	var scaled: Dictionary = (_rules["ranges"] as Dictionary).get("ai_scaled", {})
+	var diff: Dictionary = _ai.get("difficulty", {})
+	if not diff.is_empty():
+		var brain: Dictionary = diff.get("brain", {})
+		for k: Variant in scaled.get("brain", []):
+			if not _is_num(brain.get(k)):
+				_err(rel, "ai_scaled.brain", "'%s' is not a number key of ai/difficulty.json brain" % str(k))
+		for lv: String in diff.get("levels", {}):
+			for k: Variant in scaled.get("levels", []):
+				if not _is_num(diff["levels"][lv].get(k)):
+					_err(rel, "ai_scaled.levels", "'%s' is not a number key of ai/difficulty.json levels.%s" % [str(k), lv])
+		for cls: String in brain.get("arc_classes", {}):
+			for k: Variant in scaled.get("arc_classes", []):
+				if not _is_num(brain["arc_classes"][cls].get(k)):
+					_err(rel, "ai_scaled.arc_classes", "'%s' is not a number key of ai/difficulty.json brain.arc_classes.%s" % [str(k), cls])
+	var ai_ab: Dictionary = (_ai.get("abilities", {}) as Dictionary).get("rules", {})
+	var ab_scaled: Dictionary = scaled.get("abilities", {})
+	for id: String in ab_scaled:
+		if not ai_ab.is_empty() and not ai_ab.has(id):
+			_err(rel, "ai_scaled.abilities." + id, "no such rule in ai/abilities.json")
+			continue
+		if ab_scaled[id] is Array:
+			for k: Variant in ab_scaled[id]:
+				if not _is_num((ai_ab.get(id, {}) as Dictionary).get(k)) and not ai_ab.is_empty():
+					_err(rel, "ai_scaled.abilities." + id, "'%s' is not a number key of that rule" % str(k))
+		else:
+			_err(rel, "ai_scaled.abilities." + id, "expected a list of key names")
+	var ab_file: Dictionary = _abilities
+	var ab_params: Dictionary = (_rules["ranges"] as Dictionary).get("ability_scaled", {}).get("params", {})
+	for id: String in ab_params:
+		var entry: Variant = (ab_file.get("abilities", {}) as Dictionary).get(id)
+		if not ab_file.is_empty() and not (entry is Dictionary):
+			_err(rel, "ability_scaled.params." + id, "no such ability in abilities.json")
+		elif entry is Dictionary and ab_params[id] is Array:
+			for k: Variant in ab_params[id]:
+				if not _is_num((entry["params"] as Dictionary).get(k)):
+					_err(rel, "ability_scaled.params." + id, "'%s' is not a number param of the ability" % str(k))
+	var ab_status: Dictionary = (_rules["ranges"] as Dictionary).get("ability_scaled", {}).get("statuses", {})
+	for id: String in ab_status:
+		var st: Variant = (ab_file.get("statuses", {}) as Dictionary).get(id)
+		if not ab_file.is_empty() and not (st is Dictionary):
+			_err(rel, "ability_scaled.statuses." + id, "no such status in abilities.json")
+		elif st is Dictionary and ab_status[id] is Array:
+			for k: Variant in ab_status[id]:
+				if not _is_num((st as Dictionary).get(k)):
+					_err(rel, "ability_scaled.statuses." + id, "'%s' is not a number key of the status" % str(k))
 
 
 func _check_match_rules(d: Dictionary, rel: String) -> void:

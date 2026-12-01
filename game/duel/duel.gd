@@ -13,7 +13,7 @@ extends Node3D
 ##
 ## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
 ## [--map=duel_arena|front_01|lanes_01|lanes_02|skirmish_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
-## [--mode=duel|match|skirmish] [--teams=1v1|2v2|3v3|5v5] [--tier=0|1|2] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
+## [--mode=duel|match|skirmish] [--teams=1v1|2v2|3v3|5v5] [--tier=0|1|2] [--range=short|medium|long] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
 ## [--info-plates=full|compact|off] [--threat-cue=on|off] [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
 ## **The sandbox (roadmap 2.5):** one [SandboxSettings] ([member settings]) per session holds both seats' tank, loadout and crew and the
 ## switches (abilities, bot abilities, XP, pen spread). It starts from `duel.json` / `sandbox.json` ([method SandboxSettings.defaults]), the
@@ -42,6 +42,10 @@ extends Node3D
 ## the player (seat 0, his own tank and loadout) + bot allies vs bots that drive stock tanks of the chosen Tier (`--tier=N`, the Tier option of the panel;
 ## role-mixed, picked from the seed, [MatchTeams.make_skirmish_setup]). Tanks respawn after a fixed time; the first team to the kill score wins
 ## (`match_ended`, the HUD banner YOU WIN / YOU LOSE, R restarts); the top of the screen shows the score ([SkirmishHud]).
+## **Engagement range (ADR 0043):** the start panel's Range option (Duel and Skirmish) or `--range=short|medium|long` ([member _range]) sets `MatchSetup.range_preset`:
+## sight, every gun's range, the bots' distances and the ability distances scale in the sim (`rules/ranges.json`, [RangePresets]); Skirmish starts with
+## `short`, every other mode with `long` (today's numbers; `--range=` wins over the mode's default). The follow camera's default zoom follows the sight of
+## the presets with `camera_fit` ([method CameraRig.set_sight]). A restart (R, the pause menu's Apply) keeps the preset.
 ## **Teams (B127):** Mode Match has a Teams option (`duel.json` `teams`, default `5v5`; `--teams=1v1|3v3|5v5`): the player is seat 0 on team 0, seat 1 is
 ## the opponent pick on the other side, the other seats take their side's tier 0 tanks ([MatchTeams], [MatchSeats]); every seat but the player's is a
 ## [MatchBotController] at the Opponent's level (`still`: idle tanks; `none`: a one-seat match, Teams ignored). 1v1 uses a match bot too.
@@ -74,6 +78,8 @@ var _maps: Array[Dictionary] = []   # MapMath.map_choices of duel.json
 var _opponent: String = "normal"
 var _teams: String = "5v5"        # Mode Match: Teams (`NvN`, MatchTeams); 1v1 = one seat per team
 var _skirmish: bool = false       # Mode: Skirmish (start panel / --mode=skirmish): MatchSetup.skirmish, no lanes match
+var _range: String = RangePresets.DEFAULT   # the engagement-range preset of the next match (start panel Range option, --range=)
+var _range_arg: String = ""       # --range= given: it is the start panel's entry in every mode
 var _tier: int = 2                # Mode Skirmish: the tier of the bots' tanks (`duel.json` `skirmish.default_tier`, --tier=N)
 var _map_arg: bool = false        # --map= given: it wins over the map a mode picks
 var _teams_arg: bool = false      # --teams= given: it wins over the default of the mode
@@ -196,6 +202,8 @@ func _ready() -> void:
 	var skirmish_cfg: Dictionary = duel_cfg.get("skirmish", {})
 	_tier = int(skirmish_cfg.get("default_tier", _tier))
 	var autostart := _parse_args()
+	if _range_arg == "":   # the preset follows the final mode (--mode= came with the other arguments)
+		_range = RangePresets.default_for(_db, "skirmish" if _skirmish else ("match" if _match_mode else "duel"))
 	if _skirmish and not skirmish_cfg.is_empty():   # the Mode picks its map and Teams default unless the command line named them
 		if not _map_arg:
 			_map_id = String(skirmish_cfg["map"])
@@ -213,6 +221,7 @@ func _ready() -> void:
 	_start_panel.match_start = String(duel_cfg["match_start"])   # the Teams sizes a map can host (its HQ places per team)
 	_start_panel.skirmish_cfg = skirmish_cfg
 	_start_panel.skirmish_tier = _tier
+	_start_panel.range_override = _range_arg
 	_start_panel.setup(_db, map_def.start_names(), settings.player.tank_id, settings.bot.tank_id, _start_name, _opponent,
 		_cfg["hud"]["menu"], settings, _cfg["controls"]["abilities"], _maps, _map_id,
 		"skirmish" if _skirmish else ("match" if _match_mode else "duel"), _cfg["duel"].get("teams", []), _teams)
@@ -297,6 +306,12 @@ func _parse_args() -> bool:
 				_skirmish = arg.substr(7) == "skirmish"
 			else:
 				_cli_problems.append("unknown mode '%s' (duel, match or skirmish)" % arg.substr(7))
+		elif arg.begins_with("--range="):
+			if RangePresets.has(_db, arg.substr(8)):
+				_range_arg = arg.substr(8)
+				_range = _range_arg
+			else:
+				_cli_problems.append("unknown range '%s' (%s)" % [arg.substr(8), " / ".join(RangePresets.ids(_db))])
 		elif arg.begins_with("--tier="):
 			if arg.substr(7).is_valid_int() and int(arg.substr(7)) >= 0 and int(arg.substr(7)) <= 5:
 				_tier = int(arg.substr(7))
@@ -443,6 +458,7 @@ func _on_start_requested(player_tank: String, target_tank: String, start: String
 	_skirmish = _start_panel.selected_mode() == "skirmish"
 	_teams = _start_panel.selected_teams()
 	_tier = _start_panel.selected_tier()
+	_range = _start_panel.selected_range()
 	_start_match()
 
 
@@ -470,6 +486,7 @@ func _make_setup(p_seed: int = 0) -> MatchSetup:
 				setup.start = String(duel_cfg["match_start"])
 		settings.apply_to_setup(setup, int(duel_cfg["player_team"]), int(duel_cfg["target_team"]))
 	setup.reverse_steer_inverted_override = _reverse_override
+	setup.range_preset = _range
 	if Opponent.is_none(_opponent):
 		setup.seats.resize(1)   # opponent `none`: a one-seat match, nobody on the other side
 	return setup
@@ -511,6 +528,7 @@ func _start_match() -> void:
 	_minimap.setup(_cfg["minimap"], _match.state.map)
 	_minimap.bind(_match, _player_id, _sight)
 	_minimap.visible = true
+	_cam.set_sight(_match.state.tanks[_player_id].def.vision_m, RangePresets.camera_fit(_db, _range))   # the default zoom follows the sight (ADR 0043)
 	_cam.reset()
 	_tp_yaw = _match.state.tanks[_player_id].turret_yaw
 	_accumulator = 0.0

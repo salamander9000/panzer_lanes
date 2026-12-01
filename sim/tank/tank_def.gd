@@ -135,7 +135,7 @@ static func from_dicts(tank_id: String, t: Dictionary, g: GunDef, rules: SimRule
 	d.barrel_length_m = g.barrel_length_m if g.barrel_length_m > 0.0 else float(t["shape"]["muzzle"]["barrel_length_m"])
 	d.muzzle_height_m = float(t["shape"]["muzzle"]["height_m"])
 	d.gun = g
-	d.vision_m = float(t.get("vision_m", rules.vision_default_m))
+	d.vision_m = float(t["vision_m"]) * rules.range_scale if t.has("vision_m") else rules.vision_default_m
 	var armour: Dictionary = t["armour"]
 	for face: String in ["front", "side", "rear"]:
 		d.plates[face] = Vector2(float(armour[face]["mm"]), deg_to_rad(float(armour[face]["slope_deg"])))

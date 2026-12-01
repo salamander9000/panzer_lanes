@@ -87,6 +87,25 @@ in a small start panel), restart key R. Launch: `tools/play.sh res://game/duel/d
   (reason `kill_score`), R restarts. No gold counter, item bar, shop, clock, wave line or HQ bars (nothing to show: no economy, waves or structures).
   Tests `tests/unit/test_skirmish_view.gd`.
 
+### Engagement range: the Range option and the default zoom that follows the sight (ADR 0043)
+
+- **Range option**: the start panel's **Range** (Short 45 m / Medium 70 m / Long 110 m; `rules/ranges.json`) in Duel and Skirmish (hidden in Match, which keeps Long);
+  `--range=short|medium|long` wins over the mode's default and is the start entry of every mode. Skirmish starts with Short, every other mode with Long
+  (`ranges.json` `defaults`); a pick is kept per mode while the panel is open. `Duel._range` goes into `MatchSetup.range_preset`; a restart (R, the pause menu's Apply)
+  keeps it. Sight ring, fog (`FogView`), minimap and sight view read `vision_m` / the sim's sight, so they follow the preset without code
+  (the ring is drawn at `def.vision_m`, the fog from `VisionShape`).
+- **Zoom follows the sight** (`camera.json` `follow.default_from_sight`, `CameraMath.rects_from_sight`, `CameraRig.set_sight(sight_m, fit)` called at every match start with the
+  own tank's `vision_m` and the preset's `camera_fit`): for **Short and Medium** the three rectangles come from the sight instead of `zoom_rects_m`. Default = the ratio of
+  `zoom_rects_m.default` (1.477) and a height of `2 x (sight x fit_frac + margin_m)`: `fit_frac` 1 = the whole sight circle is on a 16:9 screen at the default zoom
+  (the screen is tight on the rectangle, so every point of the circle is inside it), `margin_m` 5 covers the 45 m gun reach (sight 40.9 m); far = `far_mult` (1.5) x
+  default (wheel-out shows the circle and a good margin more; the whole 180 x 120 m skirmish map fits at Short); close = `zoom_rects_m.close` unless that is more than
+  `close_max_frac` (0.5) of the default. **Long keeps the fixed `zoom_rects_m`** (130 x 88 default, 310 x 210 far; the 200 m sight circle did not fit the default zoom
+  before either: look-ahead and the wheel show it). Wheel, look-ahead and map clamp work as before.
+- **Hull size** (6 m hull along east-west at the screen centre, 2560 x 1440, default zoom, from the camera math, `tests/unit/test_camera_sight.gd`): Long 94 px (130 x 88 m),
+  **Short 90 px** (135.6 x 91.8 m), Medium 61 px (202.8 x 137.3 m). The goal of ~130 px does not hold with the whole sight circle on screen: it needs `fit_frac` 0.65 on Short
+  (a view of 64 m north-south: the enemies at the far side of the sight circle are then off screen at the default zoom), or a short reach of ~30 m (sight 27 m) with
+  `fit_frac` 1. ADR 0043 (everything that can shoot you is on screen) wins; the numbers are data for the play check.
+
 ### Target-practice duel (roadmap 1.5)
 
 Launch: `tools/play.sh res://game/duel/duel.tscn` (it is also the project's main scene now). A start panel picks your

@@ -55,7 +55,7 @@ static func from_dict(gun_id: String, d: Dictionary, rules: SimRules) -> GunDef:
 		g.mag_rounds = int(d["magazine"]["rounds"])
 		g.mag_interval_s = float(d["magazine"]["interval_s"])
 	g.shell_speed_mps = float(d["shell_speed_mps"])
-	g.max_range_m = float(d["max_range_m"])
+	g.max_range_m = float(d["max_range_m"]) * rules.range_scale   # ADR 0043: the match's range preset (1.0 = the data)
 	g.damage = float(d["damage"])
 	var disp: Dictionary = d["dispersion"]
 	g.base_disp_rad = deg_to_rad(float(disp["base_deg"]))
@@ -65,6 +65,8 @@ static func from_dict(gun_id: String, d: Dictionary, rules: SimRules) -> GunDef:
 	g.default_ammo = str(d.get("default_ammo", "ap"))
 	g.arcing = bool(d.get("arcing", false))
 	g.gravity_mult = float(d.get("gravity_mult", 1.0))
+	if g.arcing:
+		g.gravity_mult *= rules.arc_gravity_mult   # ADR 0043: a lob at a shorter reach is steeper (1.0 = the data)
 	g.barrel_length_m = float(d.get("barrel_length_m", -1.0))
 	g.min_elevation_rad = deg_to_rad(float(d["min_elevation_deg"])) if d.has("min_elevation_deg") \
 			else rules.default_min_elevation_rad

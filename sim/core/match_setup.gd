@@ -26,6 +26,10 @@ var match_rules: bool = false
 ## or gold (so no shop, items or tier-ups), a fixed respawn time at the map's `hq` start places and a kill score as the win condition.
 ## Needs `match_rules` too ([SkirmishSeats] sets both); crew XP follows [member crew_xp] like in the duel. Default false.
 var skirmish: bool = false
+## Engagement-range preset (ADR 0043, `data/rules/ranges.json`): `short` / `medium` / `long`. It scales every tank's sight, every gun's range, the
+## bots' distances and the ability distances at match build ([RangePresets]). `long` = the data as written (every other mode).
+## [method Match.check_setup] refuses an unknown preset.
+var range_preset: String = RangePresets.DEFAULT
 
 
 ## Adds a seat; its tank id in the match is the number of seats added before it. [param loadout] = `{configuration?, gun?,

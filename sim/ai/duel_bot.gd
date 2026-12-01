@@ -163,12 +163,13 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String) -> void:
 	if not m.errors.is_empty() or p_seat_id < 0 or p_seat_id >= m.state.tanks.size():
 		errors.append("match has errors or seat %d does not exist" % p_seat_id)
 		return
-	profile = BotProfile.from_dict(db.ai("difficulty"), p_level, m.rules.tick_hz)
+	var scaled_keys: Dictionary = db.rules("ranges").get("ai_scaled", {})   # ADR 0043: the bands follow the match's range preset
+	profile = BotProfile.from_dict(db.ai("difficulty"), p_level, m.rules.tick_hz, m.rules.range_scale, scaled_keys)
 	if not profile.valid:
 		errors.append_array(profile.errors)
 		return
 	_rng.seed = m.seed_value * 1000003 + p_seat_id * 7919 + 104729
-	_abilities = BotAbilities.new(db.ai("abilities").get("rules", {}))
+	_abilities = BotAbilities.new(RangePresets.scale_ability_rules(db, db.ai("abilities").get("rules", {}), m.rules.range_scale))
 	_builds = db.ai("builds").get("builds", {})
 	var me := m.state.tanks[p_seat_id]
 	_nav = BotNav.new(m.state.map, profile)

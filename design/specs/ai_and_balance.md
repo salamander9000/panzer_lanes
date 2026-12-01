@@ -571,6 +571,21 @@ sets on its `DuelBot` (all existed for the match brain; two tiny ones are new: `
   side, draws, time-outs, mean / longest length, kills per run.
 - Tests `tests/sim/test_skirmish.gd` (target pick, spread offsets, search points, a whole 2v2 ends by kill score and repeats), `tests/unit/test_skirmish_view.gd`.
 
+### Engagement-range presets in the bots (ADR 0043, `rules/ranges.json` `ai_scaled`)
+
+`DuelBot` builds its [`BotProfile`](../../sim/ai/bot_profile.gd) with the match's `range_scale` k and the key lists of `ranges.json` `ai_scaled` (`m.rules.range_scale`, 1.0 = unchanged;
+SkirmishBot and MatchBot inherit it through their duel brain). **Scaled by k** (distances tied to how far the guns and the sight reach): per level `engage_range_m`, `fire_range_m`;
+`brain.flank_radius_m`, `cover_search_m`, `cover_seek_m`, `retreat_safe_m`, `retreat_step_m`, `idle_aim_m`; each arc class's `stand_m`, `range_lo_m`, `range_hi_m`; the ability rules
+`precision_shot.min_range_m` and the `min_goal_m` of sprint / smoke_screen / smoke_dischargers / fighting_withdrawal (`RangePresets.scale_ability_rules`, `BotAbilities`). At short the
+normal bot stands off at 22.5 m and fires from 36.8 m (gun 45, sight 40.9). **Not scaled** (movement, steering and geometry): `arrive_m`, `waypoint_reach_m`, `probe_*`, `path_*`,
+`bounds_inset_m`, `stuck_*`, `unstick_*`, `cover_gap_m`, `cover_cache_m`, `search_reach_m`, `unblock_*`, `hold_arrive_m`, `cover_*` fractions / multipliers, every `*_frac` / `*_mult`;
+`ai/skirmish.json` `spread_m` (8 m) and `soft_range_m` (30 m): allies keep their distance whatever the range. `ai/match.json` (lane brain) is not scaled (a lane match is `long`). The validator
+checks that every listed key is a number of the file it scales. Tests `tests/sim/test_range_presets.gd`.
+- **Skirmish batch** (`--range short|medium|long`, default short; also `duel` / `match`): `tools/batch.sh skirmish --teams 2v2 --runs 4 --seed 1 --tier 2`, 10 min cap, kill target 6:
+  **short** 1 time-out (2:2), wins in 183 / 237 / 166 s, mean 297 s, 1.7 kills per minute, stuck 16; **long** (same seeds) 1 time-out (4:5), wins in 321 / 369 / 279 s, mean 392 s,
+  1.3 kills per minute, stuck 26; **medium** (2 runs) 1 win in 346 s, 1 time-out (3:1), 0.9 kills per minute, stuck 12. The bots fight at short (more kills per minute and fewer stuck events than at long; the one time-out is the seed-1 line-up
+  luchs / churchill / brummbaer / m24, which timed out at long too); bot errors 0. Behaviour only, not a balance result.
+
 ### Match batch (3.8 tool half, `tools/match_batch.gd`)
 
 ```bash

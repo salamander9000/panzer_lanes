@@ -149,3 +149,59 @@ func test_the_end_banner_of_a_kill_score_win_and_loss() -> void:
 	hud = duel._hud
 	hud.on_step([SimEvent.new(5, &"match_ended", {"winner": 1, "draw": false, "reason": "kill_score", "kills": [2, 6], "target": 6})])
 	assert_eq(hud.end_banner_text(), "YOU LOSE")
+
+
+# --- engagement range (ADR 0043; rules/ranges.json) ---------------------------------------------------------------
+
+func test_the_start_panel_has_a_range_option_that_follows_the_mode_default() -> void:
+	var panel := _panel()
+	assert_eq(panel._range.item_count, 3, "Short, Medium, Long")
+	assert_eq(panel.selected_range(), "long", "Duel starts with long")
+	assert_true(panel._range.visible)
+	_pick_mode(panel, "skirmish")
+	assert_eq(panel.selected_range(), "short", "Skirmish starts with short")
+	assert_true(panel._range.visible)
+	panel._range.select(1)
+	panel._range.item_selected.emit(1)
+	assert_eq(panel.selected_range(), "medium")
+	_pick_mode(panel, "duel")
+	assert_eq(panel.selected_range(), "long", "back in Duel: its own entry")
+	_pick_mode(panel, "skirmish")
+	assert_eq(panel.selected_range(), "medium", "a pick in a mode is kept for that mode")
+	_pick_mode(panel, "match")
+	assert_false(panel._range.visible, "a lane match keeps long: no option")
+	assert_eq(panel.selected_range(), "long")
+
+
+func test_a_range_argument_is_the_start_entry_of_every_mode() -> void:
+	var duel_cfg: Dictionary = _db.view("duel")
+	var panel: StartPanel = autofree(StartPanel.new())
+	panel.match_start = String(duel_cfg["match_start"])
+	panel.skirmish_cfg = duel_cfg["skirmish"]
+	panel.range_override = "medium"
+	panel.setup(_db, PackedStringArray(["headon"]), "pz4g", "m4_75", "headon", "normal", _db.view("hud")["menu"], null, {},
+		MapMath.map_choices(duel_cfg, "duel_arena", "headon"), "duel_arena", "duel", duel_cfg["teams"], "5v5")
+	add_child(panel)
+	assert_eq(panel.selected_range(), "medium")
+	_pick_mode(panel, "skirmish")
+	assert_eq(panel.selected_range(), "medium")
+
+
+func test_the_duel_builds_its_setup_with_the_range_and_a_skirmish_starts_short() -> void:
+	var duel := _fresh_duel()
+	await get_tree().process_frame
+	var panel: StartPanel = duel._start_panel
+	_pick_mode(panel, "skirmish")
+	panel._opponent.select(Opponent.index_of("normal"))
+	duel._on_start_requested("pz4g", "m4_75", "hq", "normal")
+	assert_eq(duel._range, "short")
+	assert_eq(duel._match.rules.range_scale, 45.0 / 110.0)
+	assert_almost_eq(duel._match.state.tanks[0].def.vision_m, 100.0 * 45.0 / 110.0, 1e-9)
+	var def_rect: Vector2 = duel._cam.rect_at(float(_db.view("camera")["follow"]["zoom_default"]))
+	assert_gte(def_rect.y, 2.0 * duel._match.state.tanks[0].def.vision_m, "the default zoom holds the sight circle")
+	duel._back_to_start()
+	_pick_mode(panel, "duel")
+	duel._on_start_requested("pz4g", "m4_75", "headon", "normal")
+	assert_eq(duel._range, "long")
+	assert_eq(duel._match.rules.range_scale, 1.0)
+	assert_eq(duel._cam.rect_at(float(_db.view("camera")["follow"]["zoom_default"])), Vector2(_db.view("camera")["follow"]["zoom_rects_m"]["default"][0], _db.view("camera")["follow"]["zoom_rects_m"]["default"][1]), "long: the data rectangle")

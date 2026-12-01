@@ -125,7 +125,10 @@ var arc_classes: Array[Dictionary] = []
 ## Builds the profile of [param level_name] (`easy` / `normal` / `hard`) from the loaded `ai/difficulty.json`
 ## dictionary ([code]db.ai("difficulty")[/code]); [param tick_hz] turns seconds into ticks. On a missing file, level or
 ## key (also a partial dictionary) `valid` stays false and `errors` names what is missing.
-static func from_dict(d: Dictionary, level_name: String, tick_hz: int) -> BotProfile:
+## [param range_scale] / [param scaled_keys]: the match's engagement-range factor ([RangePresets], ADR 0043) and `rules/ranges.json`
+## `ai_scaled` (`{levels: [...], brain: [...], arc_classes: [...]}`): the listed distances (fight bands, flank / cover / retreat distances,
+## idle aim, arc class bands) are multiplied by the factor after the profile is read; 1.0 = the data as written.
+static func from_dict(d: Dictionary, level_name: String, tick_hz: int, range_scale: float = 1.0, scaled_keys: Dictionary = {}) -> BotProfile:
 	var p := BotProfile.new()
 	p.level = level_name
 	if d.is_empty():
@@ -233,8 +236,25 @@ static func from_dict(d: Dictionary, level_name: String, tick_hz: int) -> BotPro
 	p.he_min_fire_dmg_frac = p._num(b, "he_min_fire_dmg_frac", "brain")
 	p.arc_gun_speed_mps = p._num(b, "arc_gun_speed_mps", "brain")
 	p._load_arc_classes(b.get("arc_classes"))
+	if range_scale != 1.0:
+		p._scale_distances(range_scale, scaled_keys)
 	p.valid = p.errors.is_empty()
 	return p
+
+
+## Multiplies the distance fields named in [param keys] (`ranges.json` `ai_scaled`: `levels` and `brain` key names, `arc_classes` key names)
+## by [param scale]; the key names are the data keys, which are also the field names.
+func _scale_distances(scale: float, keys: Dictionary) -> void:
+	for group: String in ["levels", "brain"]:
+		for k: Variant in keys.get(group, []):
+			if (k as String) in self:
+				set(k as String, float(get(k as String)) * scale)
+			else:
+				errors.append("ranges.json ai_scaled.%s: '%s' is not a profile distance" % [group, k])
+	for c in arc_classes:
+		for k: Variant in keys.get("arc_classes", []):
+			if (c as Dictionary).has(k):
+				c[k] = float(c[k]) * scale
 
 
 

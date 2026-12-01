@@ -51,6 +51,19 @@ static func zoom_rect(u: float, mid: float, close: Vector2, default_rect: Vector
 	return Vector2(a.x * pow(b.x / a.x, t), a.y * pow(b.y / a.y, t))
 
 
+## The three zoom rectangles when the default one follows the sight ([param sight_m], ADR 0043; `camera.json` `follow.default_from_sight` =
+## [param rule]): the default rectangle has the ratio of [param default_rect] and is as tall as the sight circle times `fit_frac` plus
+## `margin_m` on both sides (`fit_frac` 1 = the whole circle is on screen at the default zoom, on a 16:9 screen, which the rectangle fits
+## tightly), the far one is `far_mult` times it, the close one stays [param close] unless that is more than `close_max_frac` of the default
+## (then it is that share). Returns `{close, default, far}` (Vector2, east-west x north-south metres).
+static func rects_from_sight(close: Vector2, default_rect: Vector2, sight_m: float, rule: Dictionary) -> Dictionary:
+	var h := 2.0 * (sight_m * float(rule["fit_frac"]) + float(rule["margin_m"]))
+	var def := Vector2(h * default_rect.x / default_rect.y, h)
+	var cap := def * float(rule["close_max_frac"])
+	var c := Vector2(minf(close.x, cap.x), minf(close.y, cap.y))
+	return {"close": c, "default": def, "far": def * float(rule["far_mult"])}
+
+
 ## Linear interpolation between three keys at the zoom positions 0, [param mid] and 1 (e.g. the look-ahead scale).
 static func zoom_keyed(u: float, mid: float, close: float, default_value: float, far: float) -> float:
 	var k := clampf(u, 0.0, 1.0)

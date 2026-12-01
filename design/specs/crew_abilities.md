@@ -195,6 +195,14 @@ What the player sees, all read from the sim (no rule in `game/`): details, files
 - **Sandbox defaults** (`data/view/sandbox.json`): abilities on, bot abilities on, crew XP off, crew level 1; the duel's CLI and the loadout panel (start panel and pause menu, `SandboxSettings`; see [controls_camera](controls_camera.md#as-built)) change them, the crew level per seat and the skill ranks (capped at level - 1, the `check_setup` rule) in the panel.
 - **Tests**: `tests/unit/test_ability_hud.gd`, `test_data_db.gd` (view schemas).
 
+### Engagement-range presets (ADR 0043)
+
+`AbilityRules.from_db(db, hz, range_scale)` multiplies the distances listed in `rules/ranges.json` `ability_scaled` by the match's range factor (1.0 for `long`): the params
+`observe.sight_add_m` (25 -> 10 m at short) and `smoke_shell.range_m` (70 -> 29 m; the gun's own range caps it as before), and the statuses `blinded.blind_sight_m` (20 -> 8 m) and
+`ambushed.sight_cap_m` (60 -> 25 m). **Not scaled**: smoke cloud radii (`smoke_screen` 12 m, `smoke_dischargers` 9 m, `smoke_shell` 10 m), `repair_aura.radius_m` 18 m, `smoke.inside_sight_m`
+(6 m): a tank and a cloud do not shrink. The bots' ability rules scale with the bands (`ai/abilities.json` `precision_shot.min_range_m`, the `min_goal_m` keys). The ability info cards still show the
+unscaled data numbers (view only). Tests `tests/sim/test_range_presets.gd`.
+
 ### Smoke Shell (content-data-t0-2)
 
 `smoke_shell` (E, params `range_m` 70, `radius_m` 10, `form_s` 0.5, `duration_s` 6, cooldown 32, no lock group) is built.

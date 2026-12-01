@@ -123,6 +123,8 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 	}
 	if opts.has("map"):
 		out["map"] = str(opts["map"])
+	if opts.has("range"):
+		out["range"] = str(opts["range"])
 	if opts.has("pen_spread"):
 		out["pen_spread"] = float(opts["pen_spread"])
 	if opts.has("damage_spread"):
@@ -363,6 +365,7 @@ static func _setup(db: DataDB, opts: Dictionary, swapped: bool) -> MatchSetup:
 	var setup := MatchSetup.new()
 	setup.map_id = str(opts.get("map", DEFAULT_MAP_ID))
 	setup.start = str(opts.get("start", "headon"))
+	setup.range_preset = str(opts.get("range", RangePresets.DEFAULT))
 	var a := str(opts["a"])
 	var b := str(opts["b"])
 	var la: Dictionary = opts.get("loadout_a", {})

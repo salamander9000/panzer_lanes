@@ -7,7 +7,8 @@ const USAGE := """usage:
   tools/batch.sh duel --a <tank> --b <tank> [--runs N=200] [--seed N=1] [--map ID=duel_arena] [--start NAME|random=headon]
         [--level easy|normal|hard=normal] [--level-a L] [--level-b L] [--max-s N=180] [--swap on|off=on]
         [--loadout-a configuration=ID,gun=ID,kit=ID,engine=ID] [--loadout-b ...] [--pen-mult-b F] [--pen-spread F] [--damage-spread F]
-        [--abilities on|off=off] [--crew-level N=1] [--crew-xp on|off=off] [--out path] [--print-lines]
+        [--abilities on|off=off] [--crew-level N=1] [--crew-xp on|off=off] [--range short|medium|long=long] [--out path] [--print-lines]
+        (--range: the engagement-range preset (ADR 0043, data/rules/ranges.json); match takes it too, default long.)
         (--map / --start: a map id of data/maps/ and one of its start names, e.g. `--map front_01 --start bridge_duel`;
          `random` = the match rng picks one of the map's starts per run.)
         (abilities on: the sim allows Q / E and the bots use them per data/ai/abilities.json; E unlocks at crew level 3.
@@ -25,13 +26,15 @@ const USAGE := """usage:
          --jobs N (at most the number of cores) runs N headless Godot processes, one run each at a time, and merges the lines in run order (same file as
          --jobs 1). --first-run K starts at run K (run indices K .. K+runs-1, seed S+index; --quiet = no progress / summary).)
   tools/batch.sh skirmish [--runs N=10] [--seed N=1] [--map ID=skirmish_01] [--teams NvN=2v2] [--tier 0..5=2] [--level easy|normal|hard=normal]
-        [--level-a L] [--level-b L] [--minutes M=10 (SkirmishBatch.DEFAULT_MINUTES)] [--swap on|off=on] [--abilities on|off=on] [--out path] [--print-lines]
+        [--level-a L] [--level-b L] [--minutes M=10 (SkirmishBatch.DEFAULT_MINUTES)] [--swap on|off=on] [--abilities on|off=on] [--range short|medium|long (default: short, rules/ranges.json)] [--out path] [--print-lines]
         (ADR 0043: every seat is a SkirmishBot, role-mixed stock tanks of the tier from each side's roster, picked from the run's seed; no waves, no
          gold; the first team to the kill score of data/rules/skirmish.json wins, respawn after a fixed time. Run i uses seed S+i; with --swap on the
          odd runs swap the sides of the two groups (a = germany in the even runs). One progress line per run (winner, score, length, stuck, bot
          errors), JSON lines in out/batch/<stamp>_skirmish_<map>_<teams>.jsonl, then the summary.)
   tools/batch.sh match-summary <file.jsonl...> [--out summary.json]      (the summary of existing match lines)"""
 
+## The engagement-range presets (data/rules/ranges.json, ADR 0043); an unknown id is refused by the setup check as well.
+const RANGE_IDS: Array = ["short", "medium", "long"]
 ## mode -> option -> allowed values ("int" = integer >= 0, "id" = lowercase id, "bots" = NvN, else a list)
 const OPTIONS := {
 	"duel": {
@@ -41,17 +44,18 @@ const OPTIONS := {
 		"max-s": "pos", "swap": ["on", "off"], "out": "path", "print-lines": "flag",
 		"loadout-a": "loadout", "loadout-b": "loadout", "pen-mult-b": "posfloat", "pen-spread": "frac",
 		"damage-spread": "frac", "abilities": ["on", "off"], "crew-level": "pos", "crew-xp": ["on", "off"],
+		"range": RANGE_IDS,
 	},
 	"match": {
 		"runs": "int", "seed": "int", "roster": ["mirror", "sides"], "mirror-side": ["germany", "allies"], "bots": "bots",
 		"map": "id", "level": ["easy", "normal", "hard"], "level-a": ["easy", "normal", "hard"],
 		"level-b": ["easy", "normal", "hard"], "minutes": "posfloat", "swap": ["on", "off"], "abilities": ["on", "off"],
-		"jobs": "pos", "first-run": "int", "out": "path", "print-lines": "flag", "quiet": "flag",
+		"jobs": "pos", "first-run": "int", "out": "path", "print-lines": "flag", "quiet": "flag", "range": RANGE_IDS,
 	},
 	"skirmish": {
 		"runs": "int", "seed": "int", "map": "id", "teams": "bots", "tier": "tier", "level": ["easy", "normal", "hard"],
 		"level-a": ["easy", "normal", "hard"], "level-b": ["easy", "normal", "hard"], "minutes": "posfloat", "swap": ["on", "off"],
-		"abilities": ["on", "off"], "out": "path", "print-lines": "flag",
+		"abilities": ["on", "off"], "out": "path", "print-lines": "flag", "range": RANGE_IDS,
 	},
 	"match-summary": {"out": "path"},
 }
@@ -106,6 +110,8 @@ static func duel_options(o: Dictionary) -> Dictionary:
 	}
 	if o.has("map"):
 		opts["map"] = o["map"]
+	if o.has("range"):
+		opts["range"] = o["range"]
 	if o.has("abilities"):
 		opts["abilities"] = o["abilities"] == "on"
 	if o.has("crew-level"):
@@ -163,7 +169,7 @@ static func skirmish_options(o: Dictionary) -> Dictionary:
 		"seed": int(o.get("seed", "1")), "map": o.get("map", SkirmishBatch.DEFAULT_MAP_ID), "tier": int(o.get("tier", str(SkirmishBatch.DEFAULT_TIER))),
 		"level_a": o.get("level-a", o.get("level", "normal")), "level_b": o.get("level-b", o.get("level", "normal")),
 		"minutes": float(o.get("minutes", str(SkirmishBatch.DEFAULT_MINUTES))), "swap": o.get("swap", "on") == "on",
-		"abilities": o.get("abilities", "on") == "on",
+		"abilities": o.get("abilities", "on") == "on", "range": o.get("range", ""),   # "" = the data's default of the mode (rules/ranges.json)
 	}
 
 
@@ -222,7 +228,7 @@ static func match_options(o: Dictionary) -> Dictionary:
 		"roster": o.get("roster", "sides"), "mirror_side": o.get("mirror-side", "germany"),
 		"level_a": o.get("level-a", o.get("level", "normal")), "level_b": o.get("level-b", o.get("level", "normal")),
 		"minutes": float(o.get("minutes", str(MatchBatch.DEFAULT_MINUTES))), "swap": o.get("swap", "on") == "on",
-		"abilities": o.get("abilities", "on") == "on",
+		"abilities": o.get("abilities", "on") == "on", "range": o.get("range", "long"),
 	}
 
 

@@ -2077,3 +2077,57 @@ func test_configuration_armour_and_hp_are_checked() -> void:
 	_assert_error(errors, [FAMILY + ": configurations[2].hp"])
 	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 2)["hp"] = 12.5)
 	_assert_error(errors, [FAMILY + ": configurations[2].hp"])
+
+
+# --- rules/ranges.json (ADR 0043) -----------------------------------------------------------------------------
+
+func _ranges() -> Dictionary:
+	return {"id": "ranges", "source": "estimated", "reference_reach_m": 110, "arc_gravity_exp": 1.0,
+		"presets": {"short": {"label": "Short", "reach_m": 45, "camera_fit": true}, "long": {"label": "Long", "reach_m": 110, "camera_fit": false}},
+		"defaults": {"duel": "long", "match": "long", "skirmish": "short"},
+		"ai_scaled": {"levels": ["engage_range_m"], "brain": ["flank_radius_m"], "arc_classes": ["stand_m"], "abilities": {}},
+		"ability_scaled": {"params": {}, "statuses": {}}}
+
+
+func _load_ranges(mutate: Callable) -> PackedStringArray:
+	var dir := _copy_fixture()
+	var d := _ranges()
+	mutate.call(d)
+	_write(dir, "rules/ranges.json", d)
+	return DataDB.new().load_dir(dir)
+
+
+func test_ranges_rules_valid_and_the_real_data_loads() -> void:
+	var errors := _load_ranges(func(_d: Dictionary) -> void: pass)
+	assert_eq(errors, PackedStringArray(), "a valid ranges file in the fixture (its ai_scaled keys exist in the fixture's difficulty.json)")
+	var db := DataDB.new()
+	assert_eq(db.load_dir("res://data"), PackedStringArray())
+	assert_eq(RangePresets.ids(db), ["short", "medium", "long"] as Array[String])
+
+
+func test_ranges_rules_problems_are_reported() -> void:
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"].erase("long")), ["rules/ranges.json: presets", "'long'"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["long"]["reach_m"] = 100), ["presets.long.reach_m", "reference_reach_m"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["short"]["reach_m"] = 200), ["presets.short.reach_m", "above"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["short"].erase("label")), ["presets.short.label", "missing"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["defaults"]["skirmish"] = "huge"), ["defaults.skirmish", "huge"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["defaults"].erase("duel")), ["defaults.duel", "missing"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["ai_scaled"]["brain"] = ["no_such_key_m"]), ["ai_scaled.brain", "no_such_key_m"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["ai_scaled"]["levels"] = ["no_such_key_m"]), ["ai_scaled.levels", "no_such_key_m"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["ai_scaled"]["arc_classes"] = ["nope"]), ["ai_scaled.arc_classes", "nope"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["ability_scaled"]["params"] = {"no_such_ability": ["range_m"]}), ["ability_scaled.params.no_such_ability", "no such ability"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["arc_gravity_exp"] = -1), ["arc_gravity_exp"])
+
+
+func test_camera_default_from_sight_is_checked() -> void:
+	var dir := "res://data/view/camera.json"
+	var base: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir))
+	var broken: Dictionary = base.duplicate(true)
+	broken["follow"]["default_from_sight"]["far_mult"] = 0.5
+	_assert_error(_load_with_view("camera", broken), ["default_from_sight.far_mult", "at least 1"])
+	broken = base.duplicate(true)
+	broken["follow"]["default_from_sight"]["close_max_frac"] = 1.5
+	_assert_error(_load_with_view("camera", broken), ["default_from_sight.close_max_frac"])
+	broken = base.duplicate(true)
+	broken["follow"]["default_from_sight"].erase("margin_m")
+	_assert_error(_load_with_view("camera", broken), ["default_from_sight.margin_m", "missing"])

@@ -21,6 +21,7 @@ var bounds_max: Vector2 = Vector2.ZERO
 var bounds_margin_m: float = -1.0
 
 var _cfg: Dictionary
+var _rects: Dictionary = {}   # {close, default, far} derived from the sight ([method set_sight]); empty = the data rectangles
 var _fx_shake: Dictionary
 var _offset: Vector2 = Vector2.ZERO
 var _offset_vel: Vector2 = Vector2.ZERO
@@ -53,6 +54,18 @@ func set_bounds(map_min: Vector2, map_max: Vector2, margin_m: float) -> void:
 	bounds_margin_m = margin_m
 
 
+## The follow camera's default zoom follows the sight (ADR 0043, `camera.json` `follow.default_from_sight`): [param sight_m] is the own
+## tank's sight range, [param fit] false (or a camera.json without the rule) = the fixed `zoom_rects_m` of the data. Call it at every
+## match start, before [method reset].
+func set_sight(sight_m: float, fit: bool) -> void:
+	_rects = {}
+	var f: Dictionary = _cfg["follow"]
+	if not fit or not f.has("default_from_sight"):
+		return
+	var r: Dictionary = f["zoom_rects_m"]
+	_rects = CameraMath.rects_from_sight(_vec(r["close"]), _vec(r["default"]), sight_m, f["default_from_sight"])
+
+
 ## Forgets smoothing state (new match).
 func reset() -> void:
 	_offset = Vector2.ZERO
@@ -77,8 +90,10 @@ func add_zoom_steps(steps: int) -> void:
 ## smoothed current zoom).
 func rect_at(u: float = -1.0) -> Vector2:
 	var f: Dictionary = _cfg["follow"]
-	var r: Dictionary = f["zoom_rects_m"]
 	var k := _zoom_now if u < 0.0 else u
+	if not _rects.is_empty():
+		return CameraMath.zoom_rect(k, float(f["zoom_default"]), _rects["close"], _rects["default"], _rects["far"])
+	var r: Dictionary = f["zoom_rects_m"]
 	return CameraMath.zoom_rect(k, float(f["zoom_default"]), _vec(r["close"]), _vec(r["default"]), _vec(r["far"]))
 
 
