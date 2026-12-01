@@ -84,3 +84,9 @@ static func stack_levels(angles: Array[float], sep_rad: float) -> Array[int]:
 			l += 1
 		levels.append(l)
 	return levels
+
+
+## True when the screen angle [param angle] (rad) is within [param clear_rad] of [param forward] (the hull's forward direction on the
+## screen, where the forward marker stands): the arrowhead is then pushed outward so the two never overprint.
+static func near_forward(angle: float, forward: float, clear_rad: float) -> bool:
+	return absf(wrapf(angle - forward, -PI, PI)) <= clear_rad

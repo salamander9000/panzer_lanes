@@ -452,7 +452,7 @@
     "duration_s": 1.8
   },
   "info_plates": {
-    "note": "Always-on info plates over every drawn tank except your own (game/ui/info_plates.gd content + layout, info_plates_layer.gd drawing; ADR 0043, concept design/concepts/hud_redesign_ww2_2026-12-01). Pixels at the 1920x1080 base (the 1440p mockup x 0.75). default_mode = full | compact | off at the start (pause menu 'Info plates', CLI --info-plates=). Full plate: top line in the team colour (tank_marker ally / enemy colour), name (short_names by tank id, else the data name cut to name_max_chars) tinted with the name_tag colour, the gun's pen at ref_pen_range_m and damage per shot (per round for a magazine gun), HP as grey segments (one per hp_per_segment HP, one per big_hp_per_segment above big_hp_threshold max HP) with the HP number, and the armour F / S / R in mm (effective square-on, the numbers of the ALT cards). An ENEMY's armour numbers are coloured by what your gun does to that face (stat_cards.verdict_colors: green pen, yellow partial, red = no pen, which also gets a strike-through): judged at the distance rounded to distance_band_m (band_hysteresis_m keeps it from flickering at a band edge). Compact plate: segments + HP number only. The content is rebuilt update_hz times a second and cached; every frame only the positions are projected. Crowding: follow camera at zoom >= far_zoom (third person: tanks farther than third_person_compact_m) draw compact plates; the aimed tank (the one the aim line is on, else the nearest to the reticle within aimed_radius_px) always has the full plate, drawn on top with a white border; a plate that would cover your own tank (own_clear_pad_px) flips below its tank; of two overlapping plates the one farther from the reticle collapses to compact, then moves up (down for a flipped one) by stack_gap_px steps; a plate under the cursor / reticle fades to cursor_fade_alpha. While the ALT cards show, the plates are hidden. The plates replace the enemy HP bar and the bot name tags over the tanks; blinded_lift_px lifts the BLINDED tag above the plate.",
+    "note": "Always-on info plates over every drawn tank except your own (game/ui/info_plates.gd content + layout, info_plates_layer.gd drawing; ADR 0043, concept design/concepts/hud_redesign_ww2_2026-12-01). Pixels at the 1920x1080 base (the 1440p mockup x 0.75). default_mode = full | compact | off at the start (pause menu 'Info plates', CLI --info-plates=). Full plate: top line in the team colour (tank_marker ally / enemy colour), name (short_names by tank id, else the data name cut to name_max_chars) tinted with the name_tag colour, the gun's pen at ref_pen_range_m and damage per shot (per round for a magazine gun), HP as grey segments (one per hp_per_segment HP, one per big_hp_per_segment above big_hp_threshold max HP) with the HP number, and the armour F / S / R in mm (effective square-on, the numbers of the ALT cards). An ENEMY's armour numbers are coloured by what your gun does to that face (stat_cards.verdict_colors: green pen, yellow partial, red = no pen, which also gets a strike-through): judged at the distance rounded to distance_band_m (band_hysteresis_m keeps it from flickering at a band edge). Compact plate: segments + HP number only. The content is rebuilt update_hz times a second and cached; every frame only the positions are projected. Crowding: follow camera at zoom >= far_zoom (third person: tanks farther than third_person_compact_m) draw compact plates; the aimed tank (the one the aim line is on, else the nearest to the reticle within aimed_radius_px) always has the full plate, drawn on top with a white border; a plate that would cover your own tank (own_clear_pad_px) flips below its tank; of two overlapping plates the one farther from the reticle collapses to compact, then moves up (down for a flipped one) by stack_gap_px steps; a plate under the cursor / reticle fades to cursor_fade_alpha. While the ALT cards show, the plates are hidden. The plates replace the enemy HP bar and the bot name tags over the tanks; blinded_lift_px lifts the BLINDED tag above the plate. Floating hit text (CHIP, PARTIAL, PEN ...) that would print over a plate moves sideways beside it, hit_text_gap_px from the plate.",
     "default_mode": "full",
     "update_hz": 10,
     "far_zoom": 0.7,
@@ -472,6 +472,7 @@
     "cursor_fade_pad_px": 8,
     "own_clear_pad_px": 4,
     "blinded_lift_px": 50,
+    "hit_text_gap_px": 8,
     "pad_px": 5,
     "row_gap_px": 2,
     "top_line_px": 2,
@@ -517,7 +518,7 @@
     }
   },
   "threat_cue": {
-    "note": "Threat cue around your own hull (game/ui/threat_cue.gd evaluation, threat_cue_layer.gd drawing; ADR 0043): a chevron pointing at every enemy you SEE whose gun bears on you now: you are within its gun's range, its gun points at you (the angle between its gun direction and the line to you is within bearing_tol_deg plus the angular half-size of your hull at that distance, your bound radius) and one shell flight from its muzzle toward you is not stopped by a house or wreck (ShotPreview, one ray each; wave units are ignored). Colour = what its gun would do to the face of your hull it would hit from where it stands, with the default ammo (Armour.expected_per_face, the same query as the armour outline): colors.pen red, colors.partial yellow, colors.none grey (chip or ricochet: it cannot hurt that face). Only visible enemies are used (fair view, ADR 0016). The chevron sits on a ring around the hull, radius = your hull's half size on screen + ring_margin_px kept within ring_min_px .. ring_max_px; two chevrons closer than stack_deg move outward by stack_step_px. Evaluated update_hz times a second and cached, per frame only the direction on screen is projected. default_on = at the start (pause menu 'Threat cue', CLI --threat-cue=on|off).",
+    "note": "Threat cue around your own hull (game/ui/threat_cue.gd evaluation, threat_cue_layer.gd drawing; ADR 0043): a chevron pointing at every enemy you SEE whose gun bears on you now: you are within its gun's range, its gun points at you (the angle between its gun direction and the line to you is within bearing_tol_deg plus the angular half-size of your hull at that distance, your bound radius) and one shell flight from its muzzle toward you is not stopped by a house or wreck (ShotPreview, one ray each; wave units are ignored). Fill = what its gun would do to the face of your hull it would hit from where it stands, with the default ammo (Armour.expected_per_face, the same query as the armour outline): colors.pen red, colors.partial yellow, colors.none dark with a light outline (colors.none_outline; chip or ricochet: it cannot hurt that face, drawn hollow so it never reads as the white forward marker). The other two have the dark colors.outline. An arrowhead within forward_clear_deg (screen angle) of the hull's forward direction moves forward_push_px outward, clear of the forward marker ahead of the nose. Only visible enemies are used (fair view, ADR 0016). The chevron sits on a ring around the hull, radius = your hull's half size on screen + ring_margin_px kept within ring_min_px .. ring_max_px; two chevrons closer than stack_deg move outward by stack_step_px. Evaluated update_hz times a second and cached, per frame only the direction on screen is projected. default_on = at the start (pause menu 'Threat cue', CLI --threat-cue=on|off).",
     "default_on": true,
     "update_hz": 10,
     "bearing_tol_deg": 3,
@@ -526,13 +527,16 @@
     "ring_max_px": 190,
     "size_px": 30,
     "width_px": 40,
-    "outline_px": 2,
+    "outline_px": 3,
+    "forward_clear_deg": 30,
+    "forward_push_px": 60,
     "stack_deg": 14,
     "stack_step_px": 22,
     "colors": {
       "pen": [1, 0.2, 0.15, 0.95],
       "partial": [1, 0.88, 0.15, 0.95],
-      "none": [0.72, 0.74, 0.76, 0.8],
+      "none": [0.14, 0.15, 0.17, 0.92],
+      "none_outline": [0.85, 0.87, 0.9, 0.95],
       "outline": [0, 0, 0, 0.85]
     }
   },

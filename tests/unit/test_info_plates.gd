@@ -284,3 +284,31 @@ func test_plates_that_do_not_overlap_are_left_alone() -> void:
 	var out := _layout([_entry(1, Vector2(200, 300), 10.0), _entry(2, Vector2(700, 300), 20.0)])
 	assert_true(out[0]["full"] and out[1]["full"])
 	assert_eq(out[1]["rect"], Rect2(650, 250, 100, 50))
+
+
+# --- floating hit text stays off the plates --------------------------------------------------------------------------------------
+
+func test_hit_text_over_a_plate_moves_beside_it() -> void:
+	var plate := Rect2(450, 250, 100, 50)
+	var text := Rect2(480, 270, 60, 16)   # printed on the plate
+	var out := InfoPlates.clear_of(text, [plate], 1000.0, 8.0)
+	assert_eq(out.position.x, 558.0, "right of the plate, the gap apart")
+	assert_eq(out.position.y, 270.0, "same height")
+	assert_eq(out.size, text.size)
+	assert_false(out.intersects(plate))
+
+
+func test_hit_text_goes_left_when_the_right_side_is_off_screen_and_stays_when_clear() -> void:
+	var plate := Rect2(450, 250, 100, 50)
+	var out := InfoPlates.clear_of(Rect2(480, 270, 60, 16), [plate], 600.0, 8.0)
+	assert_eq(out.position.x, 382.0, "left of the plate: 450 - 8 - 60")
+	var clear := Rect2(700, 270, 60, 16)
+	assert_eq(InfoPlates.clear_of(clear, [plate], 1000.0, 8.0), clear, "no overlap: untouched")
+	assert_eq(InfoPlates.clear_of(clear, [] as Array[Rect2], 1000.0, 8.0), clear, "no plates")
+
+
+func test_hit_text_moving_off_one_plate_does_not_land_on_the_next() -> void:
+	var a := Rect2(450, 250, 100, 50)
+	var b := Rect2(560, 250, 100, 50)
+	var out := InfoPlates.clear_of(Rect2(480, 270, 60, 16), [a, b], 1000.0, 8.0)
+	assert_false(out.intersects(a) or out.intersects(b))

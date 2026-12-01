@@ -26,6 +26,7 @@ var _views: Array[TankView] = []
 var _sight: SightView = null
 var _plates: Dictionary = {}     # tank id -> {content, key, full_size, compact_size, name_w, gun_w, hp_w, arm: [[label_w, num_w]]}
 var _acc: float = 0.0
+var _rects: Array[Rect2] = []    # the plates drawn in the last frame (the HUD keeps its floating hit text off them)
 var _aimed: int = -1             # the aimed plate's tank id of the last layout (-1 = none)
 var _font: Font = ThemeDB.fallback_font
 var _col: Dictionary = {}        # parsed colours (once)
@@ -195,11 +196,18 @@ func _below_offset(t: TankState, third: bool) -> float:
 	return maxf(b.y - a.y, 0.0)
 
 
+## The screen boxes of the plates of the last drawn frame.
+func plate_rects() -> Array[Rect2]:
+	return _rects
+
+
 func _draw() -> void:
 	var list := placed()
+	_rects.clear()
 	for k in range(list.size() - 1, -1, -1):   # back to front: the aimed plate is drawn last, on top
 		var p: Dictionary = list[k]
 		var rect: Rect2 = p["rect"]
+		_rects.append(rect)
 		var alpha := 1.0
 		var pad := float(_cfg["cursor_fade_pad_px"])
 		if (reticle != Vector2.INF and rect.grow(pad).has_point(reticle)) or (cursor != Vector2.INF and rect.grow(pad).has_point(cursor)):

@@ -1013,8 +1013,14 @@ func _draw_hit_markers() -> void:
 		var outline := int(hm["outline_px"])
 		# the text (result word and numbers) is wider than a fixed box: centre it by its measured width
 		var text := String(m["text"])
-		var tw := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(hm["font_size"])).x
-		_text(at + Vector2(-tw * 0.5, 0.0), text, int(hm["font_size"]), col, HORIZONTAL_ALIGNMENT_LEFT, -1.0, outline, outline_col)
+		var fs := int(hm["font_size"])
+		var tw := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs).x
+		var pos := at + Vector2(-tw * 0.5, 0.0)
+		if _plates.visible:   # beside an info plate, not printed over it
+			var box := InfoPlates.clear_of(Rect2(pos.x, pos.y - float(fs), tw, float(fs) * 1.25), _plates.plate_rects(), _view_size().x,
+					float((_cfg["info_plates"] as Dictionary)["hit_text_gap_px"]))
+			pos.x = box.position.x
+		_text(pos, text, fs, col, HORIZONTAL_ALIGNMENT_LEFT, -1.0, outline, outline_col)
 
 
 func _draw_kill_feed() -> void:

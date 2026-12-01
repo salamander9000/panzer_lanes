@@ -487,15 +487,15 @@ View only (`game/ui/`, numbers `hud.json` `info_plates` / `threat_cue`, schema i
   the same anchor; keeping both overprinted). The plates **replace** the enemy HP bar and the bot name tags (`plates_mode` `full` /
   `compact`); `off` brings them back. The BLINDED tag lifts by `blinded_lift_px` above the plate.
 - **Cost**: content is rebuilt at `update_hz` (10) and cached with the measured widths (a plate re-measures only when its `key`
-  changes); per frame only two projections per tank, the layout and `draw_string` of cached strings. Measured on the dev box, 5v5:
+  changes); per frame only two projections per tank, the layout and `draw_string` of cached strings. Floating hit text (CHIP / PARTIAL / PEN) that would print over a plate moves sideways beside it (`InfoPlates.clear_of`, `hit_text_gap_px`; right of the plate, left at the screen edge); it keeps its height and animation. Measured on the dev box, 5v5:
   content rebuild 0.7 ms (10 Hz), per-frame placement 0.2 ms.
 - **Threat cue** ([`ThreatCue`](../../game/ui/threat_cue.gd) rules, pure; [`ThreatCueLayer`](../../game/ui/threat_cue_layer.gd) drawing).
-  A chevron on a ring around the own hull points at every **visible** enemy whose gun bears on you: you are within its range, its
+  A solid arrowhead (not the forward marker's thin chevron) on a ring around the own hull points at every **visible** enemy whose gun bears on you: you are within its range, its
   gun yaw (`turret_yaw`, a casemate's gun too) points at you within `bearing_tol_deg` (3) plus the angular half-size of your hull
   (bound radius) at that distance, and one `ShotPreview.preview` flight from its muzzle to you is not stopped by a house or wreck
   (one ray, culled map, cheap angle test first). Colour = `Armour.expected_per_face` of its gun (default ammo) on your hull from where it
-  stands, the visible face most square to it: red pen, yellow partial, grey cannot hurt. Evaluated at 10 Hz and cached; the screen
-  direction is projected per frame (`CameraRig.screen_angle`); chevrons closer than 14 deg move outward. Not built: the faint marker for
+  stands, the visible face most square to it: red pen, yellow partial, **dark with a light outline (hollow) = cannot hurt**; pen / partial have a thick dark outline. An arrowhead within `forward_clear_deg` (30) of the hull's forward direction on the screen moves `forward_push_px` (60) outward, clear of the forward marker ahead of the nose (playtest: the grey chevron read as the white marker). Evaluated at 10 Hz and cached; the screen
+  direction is projected per frame (`CameraRig.screen_angle`); arrowheads closer than 14 deg move outward. Not built: the faint marker for
   enemies in range that do not yet bear on you (clutter), the soft highlight of the exposed face on the armour outline.
 - **Settings**: pause menu "Info plates: full / compact / off" and "Threat cue" switch; CLI `--info-plates=full|compact|off`,
   `--threat-cue=on|off` (defaults `info_plates.default_mode`, `threat_cue.default_on`). Kept across matches in the session.
@@ -503,4 +503,4 @@ View only (`game/ui/`, numbers `hud.json` `info_plates` / `threat_cue`, schema i
   follow, plates, threat cue, fog / sight, minimap, pause / resume and the respawn (`_cam.reset()`, yaw from the new turret) work in a
   3v3 lanes_01 match and the duel. Fixed: an enemy behind the camera had no edge arrow and a hit from behind no hit arc (their
   points cannot be projected); both now point the way they lie on the camera's axes (`CameraRig.screen_angle`). Feels off, not
-  changed: enemies behind you are only an edge arrow at the bottom of the screen; the own tank fills a third of the screen so the threat chevrons sit at the ring clamp (`ring_max_px`).
+  changed: the camera clips into nearby ally vehicles (B182); enemies behind you are only an edge arrow at the bottom of the screen; the own tank fills a third of the screen so the threat chevrons sit at the ring clamp (`ring_max_px`).

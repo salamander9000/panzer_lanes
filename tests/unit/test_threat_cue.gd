@@ -188,3 +188,25 @@ func test_the_cli_values_of_the_threat_cue_setting() -> void:
 	assert_false(Duel.parse_on_off("OFF", true))
 	assert_true(Duel.parse_on_off("maybe", true), "an unknown value keeps the current setting")
 	assert_true(bool(_cfg["default_on"]), "the default is on")
+
+
+# --- clear of the forward marker -------------------------------------------------------------------------------------------
+
+func test_an_arrowhead_near_the_hulls_forward_direction_is_pushed_out() -> void:
+	var clear := deg_to_rad(float(_cfg["forward_clear_deg"]))
+	assert_true(ThreatCue.near_forward(-PI * 0.5, -PI * 0.5, clear), "straight ahead")
+	assert_true(ThreatCue.near_forward(-PI * 0.5 + clear, -PI * 0.5, clear), "exactly at the limit")
+	assert_false(ThreatCue.near_forward(-PI * 0.5 + clear + 0.02, -PI * 0.5, clear), "just past it")
+	assert_true(ThreatCue.near_forward(PI - 0.1, -PI + 0.1, clear), "across the wrap-around")
+	assert_false(ThreatCue.near_forward(PI * 0.5, -PI * 0.5, clear), "behind the hull")
+
+
+func test_the_cannot_hurt_arrowhead_is_dark_and_outlined_unlike_the_white_forward_marker() -> void:
+	var c: Dictionary = _cfg["colors"]
+	var db := DataDB.new()
+	db.load_dir("res://data")
+	var marker := ViewUtil.color(db.view("hud")["forward_marker"]["color"])
+	var none := ViewUtil.color(c["none"])
+	assert_lt(none.v, 0.3, "dark fill")
+	assert_gt(marker.v - none.v, 0.6, "far from the white marker")
+	assert_gt(ViewUtil.color(c["none_outline"]).v, 0.7, "light outline: reads hollow")

@@ -25,7 +25,7 @@ func setup(hud_cfg: Dictionary) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	var c: Dictionary = _cfg["colors"]
-	for k: String in ["pen", "partial", "none", "outline"]:
+	for k: String in ["pen", "partial", "none", "none_outline", "outline"]:
 		_col[k] = ViewUtil.color(c[k])
 
 
@@ -81,14 +81,21 @@ func _draw() -> void:
 	for th in _threats:
 		_angles.append(_cam.screen_angle(g, _views[int(th["id"])].hull_root.global_position))
 	var levels := ThreatCue.stack_levels(_angles, deg_to_rad(float(_cfg["stack_deg"])))
+	var fwd := SimMath.dir(own.heading)
+	var fwd_angle := _cam.screen_angle(g, g + Vector3(fwd.x, 0.0, fwd.y) * 10.0)
+	var clear := deg_to_rad(float(_cfg["forward_clear_deg"]))
 	var size_px := float(_cfg["size_px"])
 	var half_w := float(_cfg["width_px"]) * 0.5
-	var outline: Color = _col["outline"]
+	var outline_w := float(_cfg["outline_px"])
 	for i in _threats.size():
 		var dir := Vector2.from_angle(_angles[i])
 		var side := Vector2(-dir.y, dir.x)
-		var base := centre + dir * (r0 + float(levels[i]) * float(_cfg["stack_step_px"]))
-		var pts := PackedVector2Array([base + dir * size_px, base + side * half_w, base + dir * size_px * 0.35, base - side * half_w])
-		draw_colored_polygon(pts, _col[str(_threats[i]["verdict"])])
+		var r := r0 + float(levels[i]) * float(_cfg["stack_step_px"])
+		if ThreatCue.near_forward(_angles[i], fwd_angle, clear):
+			r += float(_cfg["forward_push_px"])   # clear of the forward marker ahead of the nose
+		var base := centre + dir * r
+		var pts := PackedVector2Array([base + dir * size_px, base + side * half_w, base - side * half_w])
+		var verdict := str(_threats[i]["verdict"])
+		draw_colored_polygon(pts, _col[verdict])
 		pts.append(pts[0])
-		draw_polyline(pts, outline, float(_cfg["outline_px"]), true)
+		draw_polyline(pts, _col["none_outline"] if verdict == ThreatCue.NONE else _col["outline"], outline_w, true)

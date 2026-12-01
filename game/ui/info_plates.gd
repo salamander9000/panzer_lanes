@@ -198,3 +198,21 @@ static func _blocker(r: Rect2, placed: Array[Rect2], gap: float) -> int:
 		if g.intersects(placed[i].grow(gap * 0.5)):
 			return i
 	return -1
+
+
+## [param box] (a floating hit text) moved sideways off every rect of [param plates] it overlaps: to the right of the plate, or to its left when
+## the right side would leave [param view_w]; [param gap] pixels from the plate. The text stays at its height, so it rises beside the plate
+## instead of printing over it.
+static func clear_of(box: Rect2, plates: Array[Rect2], view_w: float, gap: float) -> Rect2:
+	for _pass in 3:   # moving off one plate can land on the next one
+		var moved := false
+		for r in plates:
+			if box.intersects(r.grow(gap * 0.5)):
+				if r.end.x + gap + box.size.x <= view_w:
+					box.position.x = r.end.x + gap
+				else:
+					box.position.x = r.position.x - gap - box.size.x
+				moved = true
+		if not moved:
+			break
+	return box
