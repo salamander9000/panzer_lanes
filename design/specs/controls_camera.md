@@ -80,7 +80,8 @@ in a small start panel), restart key R. Launch: `tools/play.sh res://game/duel/d
   **Tier** (0 / 1 / 2, default 2 = the tier of the default player tank pz4g; the tier of the bots' tanks). The Start option is fixed to the map's `hq`
   start, the player's tank list is the whole sandbox list, the opponent tank pick is not used (bots take role-mixed stock tanks of the Tier; the Opponent
   option is their level, `still` = idle tanks, `none` = the free-roam duel). The player's loadout and crew are the sandbox's; his allies get his crew, the
-  other team the opponent seat's.
+  other team the opponent seat's. The option row (Map, Mode, Teams, Start, Tier, Range, Opponent) is a wrapping flow: each label stays with its
+  option and a row breaks when the panel is too narrow (Skirmish shows seven options; a single row was wider than a 1920 px window), checked at 1920 x 1080 and 1280 x 720.
 - **Command line**: `--mode=skirmish [--teams=1v1|2v2|3v3|5v5] [--tier=0..5] [--map=ID] [--start=NAME] [--opponent=...]` (the Mode picks `skirmish_01`
   and 2v2 unless `--map=` / `--teams=` name others).
 - **HUD**: "Kills 4 : 2" (own team first, `SkirmishHud`) at the top centre; the respawn line; the usual end banner YOU WIN / YOU LOSE / draw on `match_ended`

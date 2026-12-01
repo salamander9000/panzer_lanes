@@ -305,7 +305,7 @@ func test_arcing_guns_clear_the_2_5_m_wall_at_short_range() -> void:
 
 func test_arcs_still_clear_walls_at_medium_range() -> void:
 	for c: Array in _LOBBERS:
-		for d in [45.0, 50.0]:   # (a barn stands at x -54..-46: longer shots would start inside it)
+		for d in [45.0, 48.0]:   # (a barn stands at x -44..-40: longer shots would start inside it)
 			var pred := _lob("medium", c[0], c[1], c[2], d)
 			assert_ne(pred["end_kind"], "obstacle", "%s medium %s m clears the wall (%s %s %s)" % [c[1], d, pred["end_id"], pred["landing_point"], pred["elevation_deg"]])
 

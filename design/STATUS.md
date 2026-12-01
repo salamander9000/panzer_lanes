@@ -42,8 +42,6 @@ gold and shop**. Manual aiming stays; the engagement range is scaled so the figh
 
 Running now:
 - **perf-60fps** (`pl-perf-60fps`): profile and fix the frame rate (sim + bots on one core); 60 fps in a full match is required.
-- **skirmish** (`pl-skirmish`): Mode Skirmish 2v2 / 3v3 without waves on a small map, range presets (short / medium / long), tank
-  wrecks no longer stop shells, waves cannot push tanks, trucks out of the waves.
 - **hud-themes** (`pl-hud-themes`): HUD themes E (map table / radio) + F (faction skins), switchable in the settings, on the regrouped
   layout ([ADR 0044](decisions/0044-hud-themes-map-table-and-faction.md)); step 1 on main (theme system `HudSkin` + `data/view/hud_themes.json`,
   fonts, own textures, skin on menus / fonts, Esc-menu "HUD theme" saved in `user://settings.cfg`); layout step after skirmish and fight-readability land.
@@ -52,6 +50,7 @@ On hold until the fight is fun at team size: stat items (ADR 0040), texture roll
 balance pass, tier 3+ content.
 
 Done in this round (on main):
+- **skirmish done** (2026-12-01, 2b.2, A31 pending): Mode Skirmish (1v1 / 2v2 / 3v3 / 5v5, Tier 0-2 bot tanks) on the new small map `skirmish_01` without waves, gold or shop, 5 s respawn, first to 6 / 9 kills; engagement-range presets short 45 / medium 70 / long (today) scale sight, guns, abilities and bot bands, the default zoom fits the sight circle; tank wrecks pass shells, wave vehicles cannot push a tank, no trucks in waves. 3v3 short holds 60 fps on the real GPU. Open: spawn camping (B193), tier-2 line-ups favour the Allies (B187) ([controls_camera as built](specs/controls_camera.md#as-built), [progression](specs/progression.md)).
 - **lanes-02 done** (2026-12-01, ADR 0029 amendment, A30 pending): new 5v5 greybox map `lanes_02` with two parallel lanes (WC3 *Battleships* style) forking out of each HQ, a 60 m cliff ridge with two 20 m gaps at x = ±80, one depot per lane per half; the Mode Match default (lanes_01 kept, still the tests / batch default). Waves and bots run on both lanes (12 min smoke); the lanes_02 vs lanes_01 bot batch was stopped on David's word (B185). Review `review/lanes_02_2026-12-01/`.
 - **fight-readability done** (2026-12-01, 2b.3 / 1.8, A29 pending): always-on info plates over every visible tank (HP in 100-HP segments, F / S / R coloured by your pen at the current 25 m band, PEN / DMG; compact at far zoom, aimed enemy full, overlap collapse), threat cue arrowheads around the own hull for visible enemy guns that bear on you (red pens / yellow partial / grey can't hurt), Esc settings + `--info-plates` / `--threat-cue`; third person (F2) works in a 3v3 (edge arrows / hit arcs behind the camera fixed). No measurable fps cost on the real GPU ([controls_camera as built](specs/controls_camera.md#as-built)).
 
@@ -111,6 +110,7 @@ Running (one orchestrator each, own worktree):
 - **A18** (pending): match core on lanes_01 (Mode Match): waves, depot capture, bunkers, HQ, respawn. A2-A16 approved for now (2026-11-30).
 - **A24** (pending): play a 5v5 match on lanes_01 with bots; questions: the match stall levers, HQ heal.
 - **A28** (pending): pick the HUD WW2 theme (C / D / E / F) and the info-plate options, mockups in `review/hud_mockups_ww2_2026-12-01/` (A27 round 1: changes, continues there).
+- **A31** (pending): play the 2v2 skirmish (Mode Skirmish, short range), then 3v3 and medium; question: default zoom size.
 - **A30** (pending): play lanes_02 (parallel lanes), questions on gaps, width, bots using gaps, front_01.
 - **A20** (pending): match economy and HQ shop on lanes_01, with questions (refunds vs owned tanks, gold pacing).
 - **Open questions:** [QUESTIONS](QUESTIONS.md) Q1 asymmetry, Q3 fog / spotting (fog now exists as a view of the sight

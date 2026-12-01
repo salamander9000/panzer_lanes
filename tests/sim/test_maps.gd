@@ -311,6 +311,35 @@ func test_skirmish_01_seats_five_a_side_and_a_duel() -> void:
 	assert_false(Match.new(_db, over, 1).errors.is_empty(), "six seats do not fit five places")
 
 
+func test_skirmish_01_every_place_drives_25_m_straight_ahead_without_a_jam() -> void:
+	# skirmish_01 spawn clearance (playtest 2026-12-01: a house stood right in front of the spawn): holding W from any place of
+	# either start scenario reaches 25 m along the heading, hull against nothing.
+	var tank := "m4_75"
+	for start in ["hq", "headon"]:
+		var places: Array = _db.map("skirmish_01")["starts"][start]
+		for e: Dictionary in places:
+			var s := MatchSetup.new()
+			s.map_id = "skirmish_01"
+			s.start = start
+			s.add_seat(0, tank)
+			s.add_seat(1, tank)
+			var m := Match.new(_db, s, 1)
+			assert_eq(m.errors, PackedStringArray(), "skirmish_01 / %s loads" % start)
+			var t := m.state.tanks[0]
+			var pos := Vector2(e["pos"][0], e["pos"][1])
+			var heading := float(e["heading_deg"])
+			SimTestUtil.place(m, 0, pos, heading)
+			SimTestUtil.place(m, 1, Vector2(0, 55), 0.0)   # the other tank far off the drive
+			var fwd := Vector2(sin(deg_to_rad(heading)), -cos(deg_to_rad(heading)))
+			var driven := 0.0
+			for i in 30 * 12:
+				m.step({0: TankCommand.make(1.0, 0.0, pos + fwd * 100.0)})
+				driven = (t.pos - pos).dot(fwd)
+				if driven >= 25.0:
+					break
+			assert_gte(driven, 25.0, "%s place %s: 25 m straight ahead (drove %.1f m)" % [start, str(pos), driven])
+
+
 func _centre(o: Dictionary) -> Vector2:
 	if o["kind"] == "box":
 		return Vector2(o["center"][0], o["center"][1])

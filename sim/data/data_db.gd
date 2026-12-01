@@ -3869,7 +3869,7 @@ const _RANGES_RULES_SCHEMA: Dictionary = {
 const _RANGE_MODES: Array[String] = ["duel", "match", "skirmish"]
 const _AI_SKIRMISH_SCHEMA: Dictionary = {
 	"brain": {"focus_lowest": "bool", "spread_m": "nonneg", "soft_range_m": "nonneg", "soft_margin_m": "nonneg", "soft_s": "pos",
-		"view_s": "pos", "view_jump_m": "pos"},
+		"view_s": "pos", "view_jump_m": "pos", "spawn_keepout_m": "nonneg"},
 }
 
 

@@ -442,7 +442,7 @@ def same_poly(a, b, tol=0.15):
 	return True
 
 
-def run_checks(bld, extra_corridors=(), hull=(3.0, 6.0), min_gap=None, min_place_gap=None):
+def run_checks(bld, extra_corridors=(), hull=(3.0, 6.0), min_gap=None, min_place_gap=None, min_drive=None):
 	"""Return a list of problem strings (empty = all good)."""
 	m = bld.result()
 	errs = []
@@ -648,6 +648,21 @@ def run_checks(bld, extra_corridors=(), hull=(3.0, 6.0), min_gap=None, min_place
 					if d < min_place_gap - 1e-6:
 						errs.append("start %s: places %d / %d only %.1f m apart (need >= %.1f)" % (name, i, j, d,
 							min_place_gap))
+
+	# open maps: from every start place a straight drive along its heading is free of obstacles (low walls too) for min_drive metres,
+	# in a corridor 4 m wide (a tank holding W after the spawn does not jam)
+	if min_drive is not None:
+		for name, seats in m["starts"].items():
+			for s in seats:
+				h = math.radians(s["heading_deg"])
+				reach = min_drive + hull[1] / 2.0   # the tank's nose is half a hull length ahead of the place
+				c = (s["pos"][0] + math.sin(h) * reach / 2.0, s["pos"][1] - math.cos(h) * reach / 2.0)
+				lane = box_poly(c, (4.0, reach), s["heading_deg"])
+				for o, po in polys:
+					if poly_overlap(lane, po):
+						errs.append("start %s team %d at %s: %s blocks the straight drive (need >= %.0f m clear)" % (
+							name, s["team"], tuple(s["pos"]), o["id"], min_drive))
+						break
 
 	# canyon corridors
 	by = {o["id"]: o for o in obs}
@@ -881,12 +896,13 @@ def build_skirmish_01():
 	b.box("house_w3", "house", -16, -16, 9, 8, -10, "high", 6.0)
 	b.box("house_w4", "house", -14, 44, 12, 8, 0, "high", 6.0)
 	b.box("house_w5", "house", -70, 42, 14, 8, 0, "high", 6.0)
-	b.poly("barn_w", "barn", [(-54, -7), (-46, -7), (-46, 7), (-54, 7)], "high", 4.0)
+	# the barn stands 28 m from the spawn place (its nose 25 m: a tank holding W after the spawn drives 25 m free, check min_drive)
+	b.poly("barn_w", "barn", [(-44, -7), (-40, -7), (-40, 7), (-44, 7)], "high", 4.0)
 
 	# low walls (movement only)
 	b.box("wall_w1", "wall", -58, -22, 1.2, 10, 0, "low", 1.0)
 	b.box("wall_w2", "wall", -58, 22, 1.2, 10, 0, "low", 1.0)
-	b.box("wall_w3", "wall", -30, -2, 8, 1.2, 0, "low", 1.0)
+	b.box("wall_w3", "wall", -26, 0, 8, 1.2, 0, "low", 1.0)
 	b.box("wall_w4", "wall", -21, 20, 1.2, 9, 0, "low", 1.0)
 	b.box("wall_w5", "wall", -6, 28, 8, 1.2, 0, "low", 1.0)
 	b.box("wall_w6", "wall", -66, -42, 12, 1.2, 0, "low", 1.0)
@@ -1002,7 +1018,7 @@ def build_lanes_02():
 
 BUILDERS = {"front_01": build_front_01, "lanes_01": build_lanes_01, "lanes_02": build_lanes_02,
 	"skirmish_01": build_skirmish_01}
-CHECK_ARGS = {"skirmish_01": {"min_gap": 10.0, "min_place_gap": 8.0}}
+CHECK_ARGS = {"skirmish_01": {"min_gap": 10.0, "min_place_gap": 8.0, "min_drive": 25.0}}
 
 
 def main():

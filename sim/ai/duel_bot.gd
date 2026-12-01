@@ -21,6 +21,9 @@ const FLANK := &"flank"
 const COVER := &"cover"
 const RETREAT := &"retreat"
 const SEARCH := &"search"
+## Metres beyond the keepout radius a point moved out of the zone is put, and the most circles of neighbouring places one point is pushed out of.
+const KEEPOUT_EDGE_M := 1.0
+const KEEPOUT_PASSES := 6
 ## Closes in on an enemy that does not engage (2.6).
 const PUSH := &"push"
 
@@ -75,6 +78,10 @@ var goal_side_m: float = 0.0
 ## Match brain hook (default null = off): per-tick scratch of what the team sees, shared by the bots of one match ([BotViewCache]);
 ## the same answers as [method Vision.visible_enemies_for] / [method ShotPreview.view_state], computed once per tick and team.
 var view_cache: BotViewCache = null
+## Skirmish brain hook (default empty = off): the zone the bot does not search toward or park in, circles of [member keepout_m] round these
+## centres (the enemy spawn places); see [method set_keepout].
+var keepout_centers: Array[Vector2] = []
+var keepout_m: float = 0.0
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _nav: BotNav = null
@@ -286,6 +293,38 @@ func kick(tick: int) -> void:
 func set_soft_obstacles(positions: PackedVector2Array, radii: PackedFloat32Array) -> void:
 	_nav.soft_pos = positions
 	_nav.soft_r = radii
+
+
+## Skirmish brain hook: no search goal lies within [param radius_m] of any of [param centers] (the enemy spawn places). The search points built at
+## the start move to the edge of the zone on the side of the map centre, and a search goal that would fall inside it ([method _search_think]: the
+## last place an enemy was seen, a point reached from inside the zone) moves out of it, so a bot with no target leaves the zone and does not sit
+## in it. A visible enemy is still shot at wherever the bot stands, and the fight goals (stand-off, cover, flank, push) are not touched.
+func set_keepout(centers: Array[Vector2], radius_m: float) -> void:
+	keepout_centers = centers
+	keepout_m = radius_m
+	for i in _search_points.size():
+		var c := _nearest_keepout_centre(_search_points[i])
+		if c.is_finite() and _search_points[i].distance_to(c) < 1.0:   # a point on the spawn place itself: out toward the map centre
+			_search_points[i] = c + _toward_mid(c) * (keepout_m + KEEPOUT_EDGE_M)
+		_search_points[i] = keepout_clear(_search_points[i])
+
+
+## [param p] moved out of the keepout zone: radially from the centre of the circle it is in (toward the map centre when it lies on the
+## centre, or when the radial point would be outside the map), repeated while it lands in the circle of a neighbouring place.
+func keepout_clear(p: Vector2) -> Vector2:
+	if keepout_m <= 0.0:
+		return p
+	for _pass in KEEPOUT_PASSES:
+		var c := _nearest_keepout_centre(p)
+		if not c.is_finite():
+			break
+		var d := p - c
+		var dir := d.normalized() if d.length() >= 1.0 else _toward_mid(c)
+		var out := c + dir * (keepout_m + KEEPOUT_EDGE_M)
+		if _nav.clamp_to_bounds(out) != out:
+			out = c + _toward_mid(c) * (keepout_m + KEEPOUT_EDGE_M)
+		p = out
+	return p
 
 
 ## Match brain hook: the search starts at point [param index] of the search points (modulo their count), so that the bots of a team look
@@ -614,7 +653,7 @@ func _search_think(me: TankState) -> void:
 		if me.pos.distance_to(goal) <= profile.search_reach_m:
 			_search_idx = (_search_idx + 1) % _search_points.size()
 			goal = _search_points[_search_idx]
-	_driver.set_goal(me, goal)
+	_driver.set_goal(me, keepout_clear(goal))
 
 
 func _retreat_goal(m: Match, me: TankState) -> void:
@@ -1081,6 +1120,23 @@ func _creep(me: TankState, drive: Vector2) -> Vector2:
 	if me.mods.steady_speed_frac > 0.0:
 		drive.x = clampf(drive.x, -me.mods.steady_speed_frac, me.mods.steady_speed_frac)
 	return drive
+
+
+## The keepout centre whose circle [param p] is in (the one it is deepest in), else [constant Vector2.INF].
+func _nearest_keepout_centre(p: Vector2) -> Vector2:
+	var best := Vector2.INF
+	var best_d := keepout_m
+	for c in keepout_centers:
+		var d := p.distance_to(c)
+		if d < best_d:
+			best_d = d
+			best = c
+	return best
+
+
+func _toward_mid(c: Vector2) -> Vector2:
+	var to_mid := (_map.bounds_min + _map.bounds_max) * 0.5 - c
+	return to_mid.normalized() if to_mid.length() > 0.01 else Vector2.RIGHT
 
 
 func _build_search_points(m: Match, me: TankState) -> void:

@@ -221,7 +221,7 @@ func test_the_higher_count_wins_when_both_teams_reach_the_score_in_one_tick() ->
 	m.state.kills[0] = 1   # team 0 needs one more, team 1 needs two: both fall short alone ...
 	m.state.kills[1] = 1
 	for i in 4:
-		SimTestUtil.place(m, i, Vector2(-40 if i % 2 == 0 else 40, 10.0 - 20.0 * float(i / 2)), 90.0 if i % 2 == 0 else 270.0)
+		SimTestUtil.place(m, i, Vector2(-36 if i % 2 == 0 else 36, 10.0 - 20.0 * float(i / 2)), 90.0 if i % 2 == 0 else 270.0)
 	_shoot(m, 0, 1)   # team 0 kills tank 1 ...
 	_shoot(m, 2, 3)   # ... and tank 3: two kills in one tick (3 : 1)
 	_shoot(m, 1, 0)   # team 1 kills tank 0 in the same tick: 2 for them
@@ -267,7 +267,7 @@ func test_a_destroyed_tank_respawns_after_the_fixed_time_on_its_hq_start_place()
 	m.state.kill_target = 99
 	m.state.tick = 30 * 60 * 20   # twenty minutes into the match: a lane match would add its growth here
 	for i in 4:
-		SimTestUtil.place(m, i, Vector2(-40 if i % 2 == 0 else 40, 10.0 - 20.0 * float(i / 2)), 90.0 if i % 2 == 0 else 270.0)
+		SimTestUtil.place(m, i, Vector2(-36 if i % 2 == 0 else 36, 10.0 - 20.0 * float(i / 2)), 90.0 if i % 2 == 0 else 270.0)
 	_shoot(m, 1, 2)   # team 1 kills tank 2: the second tank of team 0, place 1 of the team's `hq` start (-72, -12)
 	var died := _until_kill(m)
 	var death_tick := int(SimTestUtil.of_type(died, &"tank_destroyed")[0].tick)
@@ -433,6 +433,86 @@ func test_a_bot_with_no_enemy_in_sight_moves_instead_of_idling() -> void:
 	var start := m.state.tanks[1].pos
 	_step_bots(m, bots, 30 * 8)
 	assert_gt(m.state.tanks[1].pos.distance_to(start), 8.0, "it searched (or fought) rather than stood")
+
+
+## The places team 0 spawns on in `skirmish_01` (the keepout zone of the bots of team 1).
+func _team0_places() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for e: Dictionary in _db.map("skirmish_01")["starts"]["hq"]:
+		if int(e["team"]) == 0:
+			out.append(Vector2(e["pos"][0], e["pos"][1]))
+	return out
+
+
+func _in_keepout(p: Vector2, places: Array[Vector2], radius: float) -> bool:
+	for c in places:
+		if p.distance_to(c) < radius - 0.01:
+			return true
+	return false
+
+
+func test_the_keepout_radius_is_in_the_data_and_the_bot_gets_the_enemy_places() -> void:
+	var m := _skirmish(2, 1, 1)
+	var bots := _bots(m)
+	var radius: float = float(_db.ai("skirmish")["brain"]["spawn_keepout_m"])
+	assert_gt(radius, 0.0, "spawn_keepout_m is set")
+	assert_eq(bots[1].duel.keepout_m, radius, "the bot reads it")
+	assert_eq(bots[1].duel.keepout_centers.size(), 5, "team 1's bot keeps out of the five places of team 0")
+	assert_eq(bots[0].duel.keepout_centers[0].x, 72.0, "and team 0's of the east places")
+
+
+func test_a_bot_with_nobody_in_sight_never_picks_a_goal_in_the_enemy_spawn_zone() -> void:
+	var m := _skirmish(3, 1, 1)
+	m.state.kill_target = 99
+	var places := _team0_places()
+	var radius: float = float(_db.ai("skirmish")["brain"]["spawn_keepout_m"])
+	var bots := _bots(m)
+	for seat in [1, 3, 5]:   # the team 1 tanks of the 3v3
+		var d := bots[seat].duel
+		for p: Vector2 in d._search_points:
+			assert_false(_in_keepout(p, places, radius), "seat %d: search point %s is outside the zone" % [seat, str(p)])
+	# the goals as they are set while it drives (every think) stay out too, from several starting spots
+	for spot: Vector2 in [Vector2(70, 0), Vector2(40, 10), Vector2(0, 0), Vector2(60, -30)]:
+		var m2 := _skirmish(2, 1, 1)
+		m2.state.kill_target = 99
+		var b2 := _bots(m2)
+		SimTestUtil.place(m2, 1, spot, 270.0)
+		SimTestUtil.place(m2, 0, Vector2(-80, 50), 90.0)
+		SimTestUtil.place(m2, 2, Vector2(-80, -50), 90.0)
+		for i in 30 * 40:
+			var cmds := {}
+			for b in b2:
+				cmds[b.seat_id] = b.command_for_tick(m2)
+			m2.step(cmds)
+			if i % 15 == 0 and b2[1].duel.last_behaviour == DuelBot.SEARCH and not m2.state.tanks[1].pos.is_equal_approx(Vector2.ZERO):
+				assert_false(_in_keepout(b2[1].duel._driver.goal(), places, radius), "from %s: the goal %s is outside the zone" % [str(spot), str(b2[1].duel._driver.goal())])
+
+
+func test_a_bot_in_the_enemy_spawn_zone_with_no_target_leaves_it() -> void:
+	var places := _team0_places()
+	var radius: float = float(_db.ai("skirmish")["brain"]["spawn_keepout_m"])
+	for spot: Vector2 in [Vector2(-60, 0), Vector2(-72, 0), Vector2(-76, 9)]:
+		var m := _skirmish(1, 1, 1)
+		m.state.kill_target = 99
+		var bots := _bots(m)
+		# team 1's bot parked in the middle of team 0's spawn zone, its enemy dead (nobody to shoot or chase)
+		SimTestUtil.place(m, 1, spot, 90.0)
+		m.state.tanks[0].alive = false
+		m.state.tanks[0].respawn_tick = 1 << 30   # it stays dead: nobody to shoot or chase
+		_step_bots(m, bots, 30 * 30)
+		assert_false(_in_keepout(m.state.tanks[1].pos, places, radius), "from %s it drove out of the zone (now %s)" % [str(spot), str(m.state.tanks[1].pos)])
+		assert_eq(bots[1].duel.last_behaviour, DuelBot.SEARCH, "and it is searching")
+
+
+func test_a_bot_still_shoots_a_visible_enemy_standing_in_the_zone() -> void:
+	var m := _skirmish(1, 1, 1, "pz3")
+	m.state.kill_target = 99
+	var bots := _bots(m)
+	SimTestUtil.place(m, 0, Vector2(-72, 0), 90.0)   # the player on its own spawn place
+	SimTestUtil.place(m, 1, Vector2(-50, 0), 270.0)   # the bot 22 m away, in the zone, enemy in sight
+	_step_bots(m, bots, 60)
+	assert_eq(bots[1].duel.target_id, 0, "the visible enemy is its target")
+	assert_true(bots[1].duel.visible_enemies().has(0), "it sees it")
 
 
 func test_a_whole_2v2_ends_by_kill_score_and_repeats_with_the_same_seed() -> void:

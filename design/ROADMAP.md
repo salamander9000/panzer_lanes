@@ -74,7 +74,7 @@ play check.
 | # | Item | State |
 |---|------|-------|
 | 2b.1 | 60 fps in a full match (profile, fix sim / bot / view cost) | doing (perf-60fps) |
-| 2b.2 | Skirmish mode 2v2 / 3v3 without waves on a small map; engagement-range presets so the fight fits the screen; wrecks do not stop shells, waves cannot push tanks, no trucks | doing (skirmish) |
+| 2b.2 | Skirmish mode 2v2 / 3v3 without waves on a small map; engagement-range presets so the fight fits the screen; wrecks do not stop shells, waves cannot push tanks, no trucks | done 2026-12-01 (A31 pending) |
 | 2b.3 | Readability: threat cue, always-on info plates, third-person camera check (1.8) | done, waits on David (A29) |
 | 2b.4 | David plays 2v2, then 3v3 | todo |
 | 2b.5 | One small wave; then gold and shop; then bigger teams (each with a play check) | todo |

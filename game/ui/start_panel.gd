@@ -81,8 +81,10 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 	box.add_child(title)
 	_sandbox.setup(db, settings, float(menu_cfg["column_w_px"]), int(menu_cfg["font_px"]), menu_cfg)
 	box.add_child(_sandbox)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	var row := HFlowContainer.new()   # the option row wraps when the panel is narrower than all options side by side (Skirmish shows seven)
+	row.add_theme_constant_override("h_separation", 12)
+	row.add_theme_constant_override("v_separation", 6)
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
 	box.add_child(row)
 	for i in start_names.size():
 		_start.add_item(start_names[i])
@@ -162,10 +164,14 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 			_mode.select(maxi(_mode_index(default_mode), 0))
 		var l := _teams_label if pair[1] == _teams else (_tier_label if pair[1] == _tier else (_range_label if pair[1] == _range else Label.new()))
 		l.text = pair[0]
-		row.add_child(l)
+		var cell := HBoxContainer.new()   # label and option wrap together
+		cell.add_theme_constant_override("separation", 12)
+		row.add_child(cell)
+		cell.add_child(l)
 		var o: OptionButton = pair[1]
 		o.custom_minimum_size = Vector2(220, 0)
-		row.add_child(o)
+		cell.add_child(o)
+		o.visibility_changed.connect(func() -> void: cell.visible = o.visible)   # a hidden option takes its label and its gap with it
 	_teams_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_teams_note.add_theme_font_size_override("font_size", 14)
 	box.add_child(_teams_note)

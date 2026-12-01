@@ -26,6 +26,6 @@ obstacle inside an objective ring (the objective's own building and decor except
 corridor at least 18 m wide. Trees are culled (not failed) when they violate the lane (10 m), obstacle (6 m) or
 objective-ring clearances; the count is printed.
 
-`skirmish_01` (180 x 120 m, no lanes / objectives, [ADR 0043](../../design/decisions/0043-small-fights-first-fight-fits-the-screen.md)) has two extra checks: every gap between two obstacles is at least 10 m and the start places of a scenario are at least 8 m apart (`CHECK_ARGS` in `gen_maps.py`).
+`skirmish_01` (180 x 120 m, no lanes / objectives, [ADR 0043](../../design/decisions/0043-small-fights-first-fight-fits-the-screen.md)) has three extra checks (`CHECK_ARGS` in `gen_maps.py`): every gap between two obstacles is at least 10 m, the start places of a scenario are at least 8 m apart, and from every start place a straight drive along its heading is free of any obstacle (low walls too) for 25 m, in a corridor 4 m wide (`min_drive`: the barn stands 28 m from the place, nose 25 m; playtest 2026-12-01: a house in front of the spawn jammed a tank holding W).
 
 All values in the maps are `estimated` ([layout rationale](../../design/specs/README.md)).

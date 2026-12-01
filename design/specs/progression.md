@@ -668,6 +668,7 @@ The first step of "small fights first": 2v2 / 3v3 with bots on the small map `sk
   seat's crew for the other. HUD: `SkirmishHud` "Kills 4 : 2" (own team first, `hud.json` `skirmish`) at the top centre, the respawn line of `MatchHud`, the
   usual end banner (YOU WIN / YOU LOSE / draw), R restarts; `MatchHud` skips its clock, wave line, HQ bars and depots; no gold counter, item bar or shop
   (no economy). Opponent `none` in Skirmish is refused with the on-screen start error "Skirmish needs bots" (no silent duel).
+- **Map fix (2026-12-01)**: on `skirmish_01` the barn that stood 18 m in front of the spawn is now 4 m deep at x -44..-40 (28 m from the place; `wall_w3` moved to (-26, 0)), so every start place has 25 m of straight drive (a `gen_maps.py` check and a drive test in `tests/sim/test_maps.gd`).
 - **Bots** ([ai_and_balance](ai_and_balance.md#skirmish-bots-adr-0043-simaiskirmish_botgd-dataaiskirmishjson)). **Batch**: `tools/batch.sh skirmish`.
 - Tests `tests/sim/test_skirmish.gd`, `tests/unit/test_skirmish_view.gd`. Not built: a time limit (a stalemate never ends; the batch has `--minutes`), a score for
   structures or waves (none exist here), team-kill rules (no friendly fire, ADR 0034).

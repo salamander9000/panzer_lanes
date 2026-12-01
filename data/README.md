@@ -259,7 +259,7 @@ USSR roster for now), checked by `nation` for planned families and by the tank's
 | `lanes` (opt) | array | `{"id", "name", "points": [[x, z], ...] (>= 2), "width_m"}`: a lane's centre line and width, for the renderer and the bots |
 | `objectives` (opt) | array | `{"id", "kind": "hq"/"depot"/"supply"/"repair"/"observation"/"bunker"/"spawn", "team": 0/1/null (neutral), "pos": [x, z], "radius_m", "label", "heal_frac_s"}`. Only `repair` has a rule so far: a living tank of any team inside `radius_m` heals `heal_frac_s` x max hp per second (`heal_frac_s` >= 0, optional, `repair` only; the strongest heal source wins, `tank_healed` source `repair_yard`). The others are markers for the game layer (observation post: visual only; no capture, no gold yet) |
 
-`skirmish_01` (generated, 180 x 120 m, 27 obstacles, no lanes / objectives; the small map of the skirmish mode, [ADR 0043](../design/decisions/0043-small-fights-first-fight-fits-the-screen.md)) is point-symmetric about the origin: houses and a barn (high), low walls, and two 2.5 m high walls (`wall_mid`, `wall_hi_*`) an arcing shell clears. Its `hq` start has five places per team (west x -72..-80 / east x 72..80, 144 m apart, facing the enemy; the n-th tank of a team starts and respawns on the n-th place), `headon` one tank per team. Layout and checks: [tools/maps](../tools/maps/README.md).
+`skirmish_01` (generated, 180 x 120 m, 27 obstacles, no lanes / objectives; the small map of the skirmish mode, [ADR 0043](../design/decisions/0043-small-fights-first-fight-fits-the-screen.md)) is point-symmetric about the origin: houses and a barn (high; the barn is 4 m deep at x -44..-40 so that every start place has 25 m of free straight drive, a generator check), low walls, and two 2.5 m high walls (`wall_mid`, `wall_hi_*`) an arcing shell clears. Its `hq` start has five places per team (west x -72..-80 / east x 72..80, 144 m apart, facing the enemy; the n-th tank of a team starts and respawns on the n-th place), `headon` one tank per team. Layout and checks: [tools/maps](../tools/maps/README.md).
 
 `duel_arena` is point-symmetric about the origin (every obstacle has a twin at `(-x, -z)`, a `_m` suffix or `wall_sw2` / `barn_n`) and its `headon` starts mirror each other, so neither seat has better cover or lines; tested in `tests/sim/test_duel_arena.gd`. The `flank` start is deliberately not symmetric.
 
@@ -485,7 +485,8 @@ Used only when a match is set up with `MatchSetup.skirmish` ([progression as bui
 
 `ai/skirmish.json` (`SkirmishBot`, [spec](../design/specs/ai_and_balance.md#skirmish-bots-adr-0043-simaiskirmish_botgd-dataaiskirmishjson)) `brain`: `focus_lowest`
 (bool, shoot the lowest-hp enemy tank in fire range), `spread_m` (sideways stand-off offset per team place), `soft_range_m` / `soft_margin_m` / `soft_s` (allied tanks
-and wrecks as moving obstacles the steering goes round), `view_s` / `view_jump_m` (how long the team's picture of the enemy is reused, and the move that drops it).
+and wrecks as moving obstacles the steering goes round), `view_s` / `view_jump_m` (how long the team's picture of the enemy is reused, and the move that drops it),
+`spawn_keepout_m` (metres round the places the enemy team spawns on where the bots neither search nor park; a visible enemy is still shot at, not scaled with the Range preset).
 The skirmish view keys: `view/duel.json` `skirmish` (`map`, `start`, `default_teams`, `default_tier`, `tiers`) and `default_mode` `skirmish`; `view/hud.json`
 `skirmish` (`top_px`, `font_size`, `color`, `text` = the score line "Kills %d : %d", own team first). `view/duel.json` `teams` now has `2v2` (shared by Match and Skirmish).
 

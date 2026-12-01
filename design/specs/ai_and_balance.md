@@ -559,6 +559,13 @@ sets on its `DuelBot` (all existed for the match brain; two tiny ones are new: `
   spot; allied tanks and wrecks within `soft_range_m` are circles the steering rays go round (`set_soft_obstacles`, refreshed every `soft_s`).
 - **Search.** No enemy seen: the duel brain walks its search points (the enemy `hq` start places, then the map centre and quarter points); each bot starts at the
   point of its team place, so the team fans out; after a respawn the bot thinks at once (`wake`).
+- **Spawn keepout** (`spawn_keepout_m` 35 m, estimated, not scaled with the range preset like `spread_m`; playtest 2026-12-01: bots drove to the enemy spawn and sat 8-16 m from
+  it, killing the respawning player in seconds; spawn invulnerability is a design choice and not made). `DuelBot.set_keepout(centres, radius)` with the places the enemy team spawns
+  on (its `hq` start): the search points built at the start move to the edge of the zone on the map-centre side (radius + 1 m), and `_search_think` runs every search goal through
+  `keepout_clear` (the goal "last place the enemy was seen" too; a goal inside a circle is pushed radially out of it, toward the map centre when it lies on the centre or the push would leave the map).
+  So a bot with no target never heads for a point in the zone and one standing in it drives out. Not restricted: shooting a visible enemy from anywhere, and the fight goals (stand-off point,
+  cover, flank, push, retreat), i.e. a bot may still chase a respawned player into the zone. Tests: no search point or search goal in the zone, a bot in the zone with no target leaves it,
+  a visible enemy in the zone is still the target.
 - **Cover and reload** are the duel brain's as before (hide behind a house to reload / when hurt, retreat); allies never block the line of fire (ADR 0034:
   shells pass allied tanks), so no extra line-of-fire check against allies is needed or made.
 - **First batch (2026-12-01, `tools/batch.sh skirmish --teams 2v2 --runs 4 --seed 1`, tier 2, `normal`, 10 minute cap, with the first guess of 10 / 15 / 20 kills):** 1 of 4 ended
@@ -579,7 +586,7 @@ SkirmishBot and MatchBot inherit it through their duel brain). **Scaled by k** (
 `precision_shot.min_range_m` and the `min_goal_m` of sprint / smoke_screen / smoke_dischargers / fighting_withdrawal (`RangePresets.scale_ability_rules`, `BotAbilities`). At short the
 normal bot stands off at 22.5 m and fires from 36.8 m (gun 45, sight 45; the bands follow the gun reach `range_scale`, not the sight factor). **Not scaled** (movement, steering and geometry): `arrive_m`, `waypoint_reach_m`, `probe_*`, `path_*`,
 `bounds_inset_m`, `stuck_*`, `unstick_*`, `cover_gap_m`, `cover_cache_m`, `search_reach_m`, `unblock_*`, `hold_arrive_m`, `cover_*` fractions / multipliers, every `*_frac` / `*_mult`;
-`ai/skirmish.json` `spread_m` (8 m) and `soft_range_m` (30 m): allies keep their distance whatever the range. `ai/match.json` (lane brain) is not scaled: a lane match is always `long` (`Match.check_setup` refuses another preset; `tools/batch.sh match` has no `--range`). The validator
+`ai/skirmish.json` `spread_m` (8 m), `soft_range_m` (30 m) and `spawn_keepout_m` (35 m): allies keep their distance and the spawn zone stays 35 m whatever the range. `ai/match.json` (lane brain) is not scaled: a lane match is always `long` (`Match.check_setup` refuses another preset; `tools/batch.sh match` has no `--range`). The validator
 checks that every listed key is a number of the file it scales. Tests `tests/sim/test_range_presets.gd`.
 - **Skirmish batch** (`--range short|medium|long`, default short; the duel batch takes it too, the match batch does not: it is always long): `tools/batch.sh skirmish --teams 2v2 --runs 4 --seed 1 --tier 2`, 10 min cap, kill target 6:
   **short** 1 time-out (2:2), wins in 183 / 237 / 166 s, mean 297 s, 1.7 kills per minute, stuck 16; **long** (same seeds) 1 time-out (4:5), wins in 321 / 369 / 279 s, mean 392 s,

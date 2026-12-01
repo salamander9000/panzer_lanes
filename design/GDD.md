@@ -114,7 +114,7 @@ Artillery barrage, airstrike run, AT-plane overwatch. Allies have more and bette
   switch lanes (`lanes_02`, like the WC3 mod *Battleships*; [ADR 0029](decisions/0029-maps-by-team-size.md) amendment
   2026-12-01; `lanes_01` with its crossing road and field route is kept to compare), a capturable **depot** per lane
   side (heals, team income, later shop and respawn point), an **HQ** with defences at each end.
-- **AI waves** of vehicles (armoured cars, MG and AT gun half-tracks, supply trucks, later light tanks) spawn on a
+- **AI waves** of vehicles (armoured cars, MG and AT gun half-tracks, later light tanks; supply trucks out of the waves for now, [ADR 0043](decisions/0043-small-fights-first-fight-fits-the-screen.md)) spawn on a
   timer and grow over time; while a team holds the enemy's depot on a lane, its waves there are stronger
   ([ADR 0042](decisions/0042-match-pacing-respawn-super-waves-fountain.md)).
 - Win by destroying the enemy HQ. Prototype ~15-20 min; target ~40 min.

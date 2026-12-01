@@ -2,7 +2,7 @@ class_name SkirmishBot
 extends RefCounted
 ## Skirmish brain (ADR 0043; design/specs/ai_and_balance.md "Skirmish bots"): plays one seat of a skirmish (2v2, 3v3, ... on a small map, no
 ## lanes, no waves, no shop). It is the [DuelBot] with the minimum team behaviour on top, nothing else: the duel brain runs the whole fight
-## (targeting, gunnery, angling, going behind cover to reload, retreat, abilities, crew picks) and this class sets four hooks of it:
+## (targeting, gunnery, angling, going behind cover to reload, retreat, abilities, crew picks) and this class sets five hooks of it:
 ## - **target**: the enemy tank the team sees ([BotViewCache]; what a player sees, ADR 0016) with the **lowest hp** in fire range, ties the
 ##   nearest, then the lowest id (`DuelBot.focus_lowest_hp`); no enemy in sight in range: the nearest one it has seen;
 ## - **spread**: the stand-off point at the target is moved sideways by an offset per team place ([method LanePath.slot_offset] times
@@ -10,6 +10,9 @@ extends RefCounted
 ##   rays go round (`DuelBot.set_soft_obstacles`);
 ## - **search**: with no enemy seen it walks the duel brain's search points (the enemy spawn places, then the map centre and its quarter
 ##   points), each bot starting at its own point (`DuelBot.set_search_index`), so the team fans out instead of idling or marching in file;
+## - **keepout**: it neither searches toward nor parks within `spawn_keepout_m` of the places the enemy team spawns on (a bot that sat 8-16 m
+##   from them killed the respawning player in seconds): the search points move to the edge of that zone on the map-centre side, a bot in the
+##   zone with no target drives out ([method DuelBot.set_keepout]); a visible enemy is still shot at wherever the bot stands;
 ## - **respawn**: a tank that stood up again thinks at once.
 ## Friendly fire does not exist (ADR 0034): a shell passes allied tanks, so an ally on the line never blocks the shot and needs no check.
 ##
@@ -78,6 +81,13 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String, p_use_abilitie
 	duel.goal_side_m = LanePath.slot_offset(slot, float(b["spread_m"]))
 	duel.view_cache = _cache
 	duel.set_search_index(slot)
+	var zones: Array[Vector2] = []   # the places the enemy team spawns and respawns on
+	var starts: Variant = state.map.starts.get(state.start_name)
+	if starts is Array:
+		for e: Dictionary in starts:
+			if int(e["team"]) != _team:
+				zones.append(e["pos"])
+	duel.set_keepout(zones, float(b["spawn_keepout_m"]))
 
 
 ## The command for the coming tick; call once per tick before `Match.step`.
