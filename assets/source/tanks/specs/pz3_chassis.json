@@ -116,6 +116,7 @@
   {
    "name": "tow_bracket",
    "type": "obox",
+   "edge_wear": false,
    "c": [
     0.8,
     2.4,
@@ -160,7 +161,7 @@
     -2.47,
     0.95
    ],
-   "paint": "rust",
+   "paint": "exhaust_rust",
    "bevel": 0.02,
    "_doc": "two silencer boxes across the lower rear plate (rear view z 0.70-0.95)"
   },
@@ -177,7 +178,7 @@
     -2.47,
     0.95
    ],
-   "paint": "rust",
+   "paint": "exhaust_rust",
    "bevel": 0.02
   },
   {

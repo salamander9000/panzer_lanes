@@ -186,6 +186,7 @@
     },
     {
      "name": "skirt_rail",
+     "edge_wear": false,
      "type": "obox",
      "c": [
       1.615,
@@ -202,6 +203,7 @@
     },
     {
      "name": "skirt_hanger",
+     "edge_wear": false,
      "type": "obox",
      "c": [
       1.648,
@@ -233,6 +235,7 @@
     },
     {
      "name": "skirt_hanger",
+     "edge_wear": false,
      "type": "obox",
      "c": [
       1.648,
@@ -264,6 +267,7 @@
     },
     {
      "name": "skirt_hanger",
+     "edge_wear": false,
      "type": "obox",
      "c": [
       1.648,
@@ -295,6 +299,7 @@
     },
     {
      "name": "skirt_hanger",
+     "edge_wear": false,
      "type": "obox",
      "c": [
       1.648,

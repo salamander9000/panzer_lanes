@@ -245,7 +245,9 @@ deterministic in every build (canonical convex hulls, sorted and bevelled box ed
 can `include` other specs: `pz3_chassis.json` (lower hull, fenders, chassis details, torsion-bar running gear:
 `arms`, `bump_stops`, `dampers`, rollers on brackets, toothed sprocket, spoked idler) is shared with the StuG III;
 a spec without `turret` parents the gun to the hull. Variants: `--variants specs/pz3_variants.json` writes
-`Gun_<gun id>` + `Muzzle_<gun id>` per configuration. Details: [design/models/pz3](../../../design/models/pz3/README.md).
+`Gun_<gun id>` + `Muzzle_<gun id>` per configuration and `Kit_<model part>` (hull coordinates; part types `skirt_plate`,
+`wall` with `inner_paint`). Realism recipe: `paint.weathering` (kits weather as their attach node), part key
+`edge_wear: false` for thin plates and fittings. Details: [design/models/pz3](../../../design/models/pz3/README.md).
 
 ```bash
 blender -b --factory-startup -P assets/source/tanks/build_pz3.py -- --spec assets/source/tanks/specs/pz3.json --out assets/models/tanks/pz3.glb

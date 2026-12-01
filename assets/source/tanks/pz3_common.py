@@ -24,6 +24,8 @@ Differences from build_pz4g.py:
   dampers, rollers on brackets, toothed sprocket rings with a dished hub, spoked idler.
 - Guns may carry their own mantlet (`parts`), elevating with the tube; `trunnion_y` per gun.
 - Kits (`Kit_<model part>`) with part types `skirt_plate` (optional `x_per_y` plan angle) and `wall` (`inner_paint`).
+- Realism recipe (art_style "Realism pass"): opt-in `paint.weathering` (mask baked by build_tank.finalize; kits
+  weather like their attach node), part key `edge_wear: false` for thin plates / fittings, bevels with normals updated.
 """
 import argparse
 import json
@@ -284,6 +286,11 @@ def build_part(node, p):
 	if p.get("bevel"):
 		node.bevel(faces, p["bevel"], p.get("bevel_segs", 1))
 	new = [f for f in bm.faces if f not in before]
+	if p.get("edge_wear", True) is False:  # thin plates / fittings: bevel faces keep the paint (no pale rim, reads as tape)
+		lay = node.edge_layer()
+		for f in new:
+			if f.is_valid:
+				f[lay] = 0
 	rep = p.get("repeat")
 	if rep:
 		step = Vector(rep["step"])
@@ -830,6 +837,7 @@ def build_variants(args):
 		# hull coordinates throughout (like the base Turret parts); a Turret kit's origin is the ring, so the node sits
 		# at the identity in the Turret frame and turns with it
 		nd = bt.Node(nm, origin=ring if tur else (0, 0, 0), camo_shift=spec.get("turret_camo_shift", 0.0) if tur else 0.0)
+		nd.weather_as = k["attach"]  # weathering factor of the node the kit attaches to (build_tank.weather_factor)
 		for p in k["parts"]:
 			build_part(nd, p)
 		mk = k.get("markings", {})

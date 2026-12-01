@@ -1,10 +1,11 @@
 # pz3
 - Date: 2026-12-01
-- Made by: modeller (Modeller A) for models-t1, rounds 1-2
+- Made by: modeller (Modeller A) for models-t1, rounds 1-3
 - What: Pz.Kpfw. III Ausf. L (1942, 5 cm KwK 39 L/60, no Schürzen), reference-driven model with the blueprint-plane
   method: `assets/models/tanks/pz3.glb`, variants `assets/models/tanks/pz3_variants.glb` (L/60, Ausf. N L/24, Schürzen kit)
 - Source / licence: own work; references linked only, never committed
-- Status: round 2 done (critic round 1: ready for David, no fix-now); final critic-expert round next
+- Status: round 3 (final) done: critic-expert round 2 found short_75 and the Schürzen kit ready for David and the base
+  ready after two small fixes (F1 spaced mantlet plate, F2 deck grille), both done here; pending David
 
 **For David** (local only, not in git): `/data/panzer_lanes/review/models_t1_2026-12-01/10_pz3_vs_photos.png`
 (model beside the Bovington L / N photos), `11_pz3_game_view.png` (game camera default and far, 4 headings, pz4g at
@@ -26,7 +27,8 @@ the same scale), `12_pz3_variants.png` (L/60 vs L/24, with / without Schürzen),
 the L); the L differences come from the Bovington Ausf. L photos (the running "7" K1615 and the museum shots):
 
 - 20 mm spaced plate across the superstructure front (MG ball and driver's visor in their cut-outs);
-- L/60 gun with the internal curved mantlet and the 20 mm spaced mantlet plate (box shape, front face leaning forward);
+- L/60 gun with the internal curved mantlet (~0.95 m) and the full-width 20 mm spaced mantlet plate (1.28 m) on two side
+  brackets, the gun cradle box poking through it (round 3; manual photo D 652/52, Bovington L frame);
 - two rows of spare track links on the lower nose, longer front mudguard flaps (fender tip 2.72 instead of the J drawing's 2.60);
 - kept from the drawing (the L had them early in production, Bovington L too): hull side escape hatches, turret side
   hatches (two-piece doors), rear stowage bin ("Rommelkiste"), spare road wheels on the left fender.
@@ -97,7 +99,7 @@ about ±2 cm on the drawing; "est." = inferred; "photo" = from the Bovington pho
 | Cupola | centre on the turret axis y -0.34, Ø 0.75, top 2.50 |
 | Rear bin | y -0.60 to -1.40, 0.96 wide, rounded rear, z 1.73 to 2.17 -> 2.08 |
 | Gun axis / trunnion | z 1.88 (side and front view) / y 0.78 (est.) |
-| L/60 gun (photo) | protrudes 2.39 from the turret front: spaced mantlet box front y 1.27, collar 1.20-1.33 Ø 0.25, sleeve 1.33-1.66 Ø 0.19, tube to the **muzzle y 3.30** (0.89 ahead of the nose; published overhang 0.85) |
+| L/60 gun (photo) | protrudes 2.39 from the turret front: spaced plate y 1.255-1.29 (1.28 wide, z 1.76-2.12), cradle box 0.50 wide, collar 1.20-1.33 Ø 0.25, sleeve 1.33-1.66 Ø 0.19, tube to the **muzzle y 3.30** (0.89 ahead of the nose; published overhang 0.85) |
 | L/24 gun (Ausf. N photo, wardrawings) | protrudes 1.24: mantlet to 1.13, collar 1.13-1.26, sleeve block 1.26-1.52 Ø 0.25, tube 1.52-1.91 Ø 0.15, thin end to the **muzzle y 2.15** |
 
 ## Method as applied
@@ -173,39 +175,45 @@ geometry, so no per-tank override is needed.
 
 `godot --headless --path . --import`, then `check_variants.gd -- pz3`:
 
-- round 2, with `data/tanks/germany/pz3.json`: 4 combinations, 4 failures, only from the data (ring 1.65 / pivot 0.0
+- rounds 2 and 3, with `data/tanks/germany/pz3.json`: 4 combinations, 4 failures, only from the data (ring 1.65 / pivot 0.0
   vs the model's 1.62 / 0.10 in all four; L/60 barrel 3.6 vs 3.20); the kit parts are found and attached;
-- round 2, with the measured values (`--data /data/art/work/panzer_lanes/models_t1/pz3/pz3_measured.json --proposal
+- rounds 2 and 3, with the measured values (`--data /data/art/work/panzer_lanes/models_t1/pz3/pz3_measured.json --proposal
   .../pz3_proposal.json`): **4 combinations, 0 failures** (gun_50 / short_75 x no kits / pz3_schuerzen; muzzle 3.200
   and 2.050).
 
 Node contract: `Hull` > `Turret` (1.62 / ring y 0.10) > `Gun` (trunnion y 0.78, z 1.88) > `Muzzle`; `TrackL/R`,
 `WheelsL/R` under `Hull`; shared materials through `pz3.glb.import` / `pz3_variants.glb.import` (pz4g mapping).
-Determinism: two builds of `pz3.glb` and `pz3_variants.glb` are byte-identical (sha256 checked, rounds 1 and 2).
+Determinism: two builds of `pz3.glb` and `pz3_variants.glb` are byte-identical (sha256 checked, rounds 1, 2 and 3).
 
 ## Triangles
 
-| Node | Round 1 | Round 2 |
-|---|---|---|
-| Hull | 2,356 | 2,500 (second row of nose links) |
-| Turret | 1,296 | 1,296 |
-| Gun (L/60 + mantlet + spaced plate) | 528 | 528 |
-| TrackL / TrackR | 1,560 each | 1,560 each |
-| WheelsL / WheelsR | 2,504 each | 2,400 each (rollers 8 sides, 6-sided arm hubs, 5-sided sprocket holes) |
-| **Total (base, gun_50)** | **12,308** | **12,244** |
+| Node | Round 1 | Round 2 | Round 3 |
+|---|---|---|---|
+| Hull | 2,356 | 2,500 (second row of nose links) | 2,488 (deck grille removed) |
+| Turret | 1,296 | 1,296 | 1,296 |
+| Gun (L/60 + mantlet + spaced plate) | 528 | 528 | 572 (full-width plate, cradle box, brackets) |
+| TrackL / TrackR | 1,560 each | 1,560 each | 1,560 each |
+| WheelsL / WheelsR | 2,504 each | 2,400 each | 2,400 each |
+| **Total (base, gun_50)** | **12,308** | **12,244** | **12,276** |
 
-Parts in `pz3_variants.glb`: `Gun_kwk39_l60` 528, `Gun_kwk37_l24` 544, `Kit_schuerzen_hull` 1,324,
+Parts in `pz3_variants.glb` (round 3): `Gun_kwk39_l60` 572, `Gun_kwk37_l24` 544, `Kit_schuerzen_hull` 1,324,
 `Kit_schuerzen_turret` 752. Loadouts (Godot count, `check_variants.gd`):
 
 | Gun | no kits | + pz3_schuerzen |
 |---|---|---|
-| L/60 (gun_50, base) | 12,244 | 14,320 |
-| L/24 (short_75) | 12,260 | 14,336 |
+| L/60 (gun_50, base) | 12,276 | 14,352 |
+| L/24 (short_75) | 12,248 | 14,324 |
 
 ## Paint and readability
 
 pz4g scheme: `dunkelgelb` base, `ger_late_patches` on the hull, `ger_late_turret` on turret and gun (shift 1.9 m),
-running gear in fixed colours (no camo), edge wear on. Vertex shade: dark band at the turret base (x0.40 up to
+running gear in fixed colours (no camo), edge wear on (off on thin plates and fittings: spaced plates, visors, tow
+brackets, ring splash strip, skirt rail and hangers: part key `edge_wear: false`). Realism pass (round 3, art_style
+"Realism pass", ADR 0035): `paint.weathering: {}` bakes the dust / mud mask into COLOR_0 alpha with the palette
+defaults (kits weather like their attach node); mufflers in `exhaust_rust`; the link track texture and the shared
+`tank_surface` shader come with the shared materials. `check_weathering.gd -- pz3 res://assets/models/tanks/pz3_variants.glb`:
+every mesh has vertex alpha; mean alpha Hull 0.66, Turret 0.89, Gun 0.95, tracks 0.36, wheels 0.37, hull skirts 0.75,
+turret skirt 0.86 (pz4g: 0.77 / 0.89 / 0.95 / 0.36 / 0.37; the Pz III hull is lower, so more of it sits in the mud band). Vertex shade: dark band at the turret base (x0.40 up to
 0.18 m), gun and mantlet x0.74, hull roof / deck x0.82 against the turret roof. Markings: Balkenkreuz on the hull
 sides (y -0.30) and the rear plate, "634" on the turret side plates ahead of the hatches (as the Bovington "7"; round 2:
 the right one sits on the side plate, it was on the cheek plate and clipped).
@@ -256,17 +264,30 @@ including spec's keys win. A StuG spec includes the same file, adds its casemate
 (the builder then parents the Gun to the Hull; coded, not yet exercised) and adds its guns to `guns` / `gun_ids`. The builder is
 `pz3_common.py` (`build_wheels_torsion`, part types, determinism, data checks, variants); `build_pz3.py` only calls it.
 
-## Known gaps
+## Known gaps and backlog (proposed BUGS rows)
 
-- Gun depression over the rear deck: at -10 deg and 180 deg traverse the L/60 (and the L/24's muzzle) dips into the
-  engine deck near the hull rear (like B019 on the Pz IV, `r2/var/*_cam_dep180.png`); a rear depression limit belongs
-  in data / sim.
-- Front spare wheels at the L photo position (y 0.80), not the J drawing's (0.30).
-- Nose links read like a grille at the game camera (as on the pz4g), now two rows.
-- Ring position estimated (±5 cm); the turret roof is 4-9 cm wider than the front view's reading (25 deg sides).
-- The L/24 is short and hard to see at the default zoom when the gun points at the camera (heading 140): a HUD or
-  turret-roof mark would tell the configurations apart there, not geometry (critic V1).
-- Base markings show in slivers over the skirt tops from high angles (see the kit).
+- `art | S3 |` short_75 vs gun_50 near identical at heading 140 (gun toward the camera): a HUD / roof mark answers it,
+  not geometry (critic rounds 1 and 2, V1).
+- `art | S4 |` + Schürzen: the L/60 at -10 deg cuts up to ~8 cm into the hull skirt top between ~36 and 57 deg traverse
+  per side (clear at 90); and at 180 deg / -10 deg both guns dip into the engine deck (like B019): one
+  depression-by-traverse limit in data / sim.
+- `art | S4 |` + Schürzen: the base turret "634" and hull crosses show over the skirt tops from high angles (B055
+  class: a kit cannot hide base markings).
+- `art | S4 |` antenna on the engine deck at (0.85, -1.70), ~1 m behind the real mount on the right superstructure side
+  (moved so the turret skirt cannot cut it); 1 px at the game camera.
+- `art | S4 |` L/60 muzzle y 3.30 may be 5-10 cm short (drawing L/42 + 0.90 and the published 6.28 m give 3.36-3.45;
+  the Bovington photo ~3.3); settle with the data barrel_length_m (3.6, too long; B108).
+- `art | S4 |` turret Schürzen rear is five flat facets (real: rolled), 8-10 cm higher than view B (kept to clear the
+  hull skirts).
+- `art | S4 |` far zoom: the L/60 is a ~1 px line (inherent at ~31 px, as pz4g).
+- Front spare wheels at the L photo position (y 0.80), not the J drawing's (0.30); ring position estimated (±5 cm).
+
+## Taste for David
+
+- Turret side hatches paler than the turret (light squares from the game camera).
+- Schürzen camo blobs large and high-contrast (as on the pz4g skirts).
+- Turret numerals thin and blocky beside the photo's "7".
+- Camo on the hull sides large and high-contrast; edge lines on fender / superstructure plates a little pale close up.
 
 ## Rebuild
 
@@ -280,7 +301,8 @@ godot --headless --path . --script res://assets/source/tanks/check_variants.gd -
 ```
 
 Review tools (work dir, not in git): `/data/art/work/panzer_lanes/models_t1/pz3/tools/` (`gen_spec.py`, `build.sh`,
-`render_ortho.py`, `overlay.py`, `game_sheet.py`, `sheets.py`); round files in `.../pz3/r1/`, `.../pz3/r2/`.
+`render_ortho.py`, `overlay.py`, `game_sheet.py`, `sheets.py`); round files in `.../pz3/r1/`, `r2/`, `r3/` (round 3 renders use the weathering preview: `tools/render_variants_wx.py`,
+`game_sheet.py`).
 
 ## Critique log
 
@@ -296,3 +318,14 @@ Review tools (work dir, not in git): `/data/art/work/panzer_lanes/models_t1/pz3/
   from the cheek to the side plate (the stray glyph was its clipped "6"); base numbers lowered to 1.85; second row of
   nose links with the retaining bar between; antenna moved back; wheels trimmed (base 12,308 -> 12,244). Left: L
   mantlet drum size, far-zoom gun line, rear-deck gun dip (data / sim), V1 (HUD / mark), the taste items.
+- **Round 2 critic** (critic-expert, `/data/art/work/panzer_lanes/models_t1/pz3/critic_round2.md`): short_75 and the
+  Schürzen kit **ready for David**; base L/60 identity yes as a Pz III, mostly as an Ausf. L, style yes; small fix
+  round: **F1** the L spaced mantlet plate was half width and a solid block (real: a thin plate across the whole turret
+  front on brackets, cradle block through it); **F2** an invented intake grille in the middle of the engine deck.
+  Backlog and taste as listed above.
+- **Round 3** (modeller, final): F1 done: curved mantlet 0.80 -> 0.95 m, a 1.28 x 0.36 m, 3.5 cm spaced plate 0.165 m
+  ahead of it on two side brackets (gap open from above), the cradle box (0.50 m) through it, MG and sight holes as dark
+  cells, bottom 1.76 and the roof splash strip lowered to 1.67 so it clears at -10 deg (checked at -10 / +20,
+  `r3/var/mant_all.png`). F2 done: grille removed (no substitute: the side intake boxes are not modelled). Realism
+  recipe: `paint.weathering`, `edge_wear: false` on thin parts, mufflers `exhaust_rust`, kits weather as their attach
+  node; check_weathering green; check_variants 4 / 4 with the measured values; deterministic. Base 12,276 triangles.
