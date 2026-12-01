@@ -52,7 +52,7 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BOTH
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 4)
 	box.custom_minimum_size = Vector2(380, 0)
 	_safe = HudFrame.layout()["pause"]
 	_dim.color = ViewUtil.color(menu_cfg["dim_color"])
@@ -246,7 +246,7 @@ func _section(box: VBoxContainer, title: String) -> void:
 	l.add_theme_font_override("font", HudSkin.shared().font("label"))
 	l.add_theme_font_size_override("font_size", 13)
 	l.modulate = Color(1, 1, 1, 0.65)
-	l.custom_minimum_size = Vector2(0, 22)
+	l.custom_minimum_size = Vector2(0, 18)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	box.add_child(l)
 
@@ -254,6 +254,6 @@ func _section(box: VBoxContainer, title: String) -> void:
 func _button(text: String, on_press: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(0, 36)
+	b.custom_minimum_size = Vector2(0, 32)
 	b.pressed.connect(on_press)
 	return b

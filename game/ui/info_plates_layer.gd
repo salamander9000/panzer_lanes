@@ -251,8 +251,8 @@ func _draw() -> void:
 		var pad := float(_cfg["cursor_fade_pad_px"])
 		if (reticle != Vector2.INF and rect.grow(pad).has_point(reticle)) or (cursor != Vector2.INF and rect.grow(pad).has_point(cursor)):
 			alpha = float(_cfg["cursor_fade_alpha"])
+		_draw_notch(rect, p.get("anchor", Vector2.INF), bool(p["flipped"]), alpha)   # first: the plate covers its root, the text is never crossed
 		_draw_plate(_plates[p["id"]], rect, bool(p["full"]), int(p["id"]) == _aimed, alpha)
-		_draw_notch(rect, p.get("anchor", Vector2.INF), bool(p["flipped"]), alpha)
 
 
 ## The skin's `number_field` nine-patch under a plate, at [param alpha] (one scratch copy of the style, tinted per call).
@@ -279,9 +279,10 @@ func _draw_notch(rect: Rect2, anchor: Vector2, flipped: bool, alpha: float) -> v
 	col.a = minf(col.a * 0.97, 0.97 * alpha)
 	var edge_y := rect.position.y if flipped else rect.end.y
 	var dir := -1.0 if flipped else 1.0
-	var tri := PackedVector2Array([Vector2(x - n, edge_y - dir * 0.5), Vector2(x + n, edge_y - dir * 0.5), Vector2(x, edge_y + dir * n)])
+	var tri := PackedVector2Array([Vector2(x - n, edge_y - dir * 3.0), Vector2(x + n, edge_y - dir * 3.0), Vector2(x, edge_y + dir * n)])
 	draw_colored_polygon(tri, col)
-	draw_polyline(PackedVector2Array([tri[0], tri[2], tri[1]]), _fade(_skin.color("line"), alpha * 0.8), 1.0, true)
+	var edge := PackedVector2Array([Vector2(x - n + n * 3.0 / (n + 3.0), edge_y), Vector2(x, edge_y + dir * n), Vector2(x + n - n * 3.0 / (n + 3.0), edge_y)])
+	draw_polyline(edge, _fade(_skin.color("line"), alpha * 0.8), 1.0, true)
 
 
 func _fade(c: Color, alpha: float) -> Color:

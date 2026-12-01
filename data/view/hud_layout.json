@@ -5,7 +5,7 @@
   "refresh_hz": 10,
   "frame": {"aspect": [16, 9], "margin_px": 24},
   "cluster": {
-    "baseline_px": 24, "pad_px": 14, "header_px": 22, "row_px": 64, "section_gap_px": 18, "crew_line_px": 2, "emblem_px": 44, "emblem_gap_px": 10, "label_size": 13, "items_label": "ITEMS", "hp_tag": "HP",
+    "baseline_px": 24, "pad_px": 14, "header_px": 22, "row_px": 64, "section_gap_px": 18, "crew_line_px": 2, "emblem_px": 36, "emblem_gap_px": 10, "label_size": 13, "items_label": "ITEMS", "hp_tag": "HP",
     "on_text": "ON", "passive_text": "PASSIVE",
     "hp": {"width_px": 340, "height_px": 44, "inset_px": 2, "low_frac": 0.3, "num_size": 30, "tag_size": 14, "shell_size": 15},
     "ability": {"slot_px": 64, "gap_px": 10, "name_size": 12, "time_size": 26, "lock_size": 15, "glyph_frac": 0.3, "glyph_line_px": 2.5, "shade_alpha": 0.62, "dim_alpha": 0.5, "ready_line_px": 2, "active_line_px": 3},

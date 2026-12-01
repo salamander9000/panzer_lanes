@@ -312,3 +312,17 @@ func test_faction_body_lines_are_trimmed_so_menus_are_not_taller_than_the_map_ta
 	skin.load_data(HudSkin.read_data())
 	skin.force_theme("faction_allied")
 	assert_lt(skin.font("body").spacing_top, 0, "Oswald's tall lines are trimmed")
+
+
+func test_the_reticle_keepout_covers_the_ring_and_the_prediction_text_and_is_empty_without_a_reticle() -> void:
+	var duel := await _duel()
+	var hud: Hud = duel._hud
+	duel._render(0.0, 0.0)
+	hud._aim_text_w = 120.0
+	hud._range_w = 40.0
+	var keep := hud.reticle_keepout()
+	assert_true(keep.has_area())
+	assert_true(keep.has_point(hud._reticle_screen), "the cross")
+	assert_true(keep.has_point(hud._reticle_screen + Vector2(float(_db.view("hud")["reticle"]["text_dx_px"]) + 100.0, 0.0)), "the result text")
+	hud.menu_open = true
+	assert_false(hud.reticle_keepout().has_area(), "no reticle while a menu is open")

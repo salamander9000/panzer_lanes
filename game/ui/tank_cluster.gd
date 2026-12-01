@@ -103,7 +103,7 @@ func panel_rect() -> Rect2:
 
 ## The cluster's geometry for [param slots] item slots, local to the panel's top-left: `{size, hp, q, e, items: Array[Rect2], crew_line,
 ## head_y}` from `hud_layout.json` `cluster` ([param cfg]). Q / E sit between the HP bar and the items and never overlap them.
-static func compute_layout(cfg: Dictionary, slots: int) -> Dictionary:
+static func compute_layout(cfg: Dictionary, slots: int, emblem: bool = false) -> Dictionary:
 	var pad := float(cfg["pad_px"])
 	var hdr := float(cfg["header_px"])
 	var row := float(cfg["row_px"])
@@ -112,7 +112,9 @@ static func compute_layout(cfg: Dictionary, slots: int) -> Dictionary:
 	var it: Dictionary = cfg["items"]
 	var gap := float(cfg["section_gap_px"])
 	var y := pad + hdr
-	var hp_r := Rect2(pad, y + (row - float(hp["height_px"])) * 0.5, float(hp["width_px"]), float(hp["height_px"]))
+	var ex := (float(cfg["emblem_px"]) + float(cfg["emblem_gap_px"])) if emblem else 0.0   # a small plate at the left end of the panel
+	var emblem_r := Rect2(pad, y + row - float(cfg["emblem_px"]), float(cfg["emblem_px"]), float(cfg["emblem_px"])) if emblem else Rect2()
+	var hp_r := Rect2(pad + ex, y + (row - float(hp["height_px"])) * 0.5, float(hp["width_px"]), float(hp["height_px"]))
 	var s := float(ab["slot_px"])
 	var q := Rect2(hp_r.end.x + gap, y + row - s, s, s)
 	var e := Rect2(q.end.x + float(ab["gap_px"]), q.position.y, s, s)
@@ -122,7 +124,7 @@ static func compute_layout(cfg: Dictionary, slots: int) -> Dictionary:
 	for i in slots:
 		items.append(Rect2(x0 + float(i) * (isz + float(it["gap_px"])), y + row - isz, isz, isz))
 	var right := (items[items.size() - 1].end.x if slots > 0 else e.end.x) + pad
-	return {"size": Vector2(right, y + row + pad), "hp": hp_r, "q": q, "e": e, "items": items,
+	return {"size": Vector2(right, y + row + pad), "emblem": emblem_r, "hp": hp_r, "q": q, "e": e, "items": items,
 			"crew_line": Rect2(0.0, 0.0, right, float(cfg["crew_line_px"])), "head_y": pad + hdr * 0.7}
 
 
@@ -144,7 +146,7 @@ static func slot_at(pos: Vector2, items: Array[Rect2]) -> int:
 func _relayout() -> void:
 	if _cfg.is_empty():
 		return
-	_lay = compute_layout(_cfg, _slots)
+	_lay = compute_layout(_cfg, _slots, str(skin.decor("emblem")) != "none")
 	var sz: Vector2 = _lay["size"]
 	_panel_pos = Vector2(frame.position.x + (frame.size.x - sz.x) * 0.5, frame.end.y - float(_cfg["baseline_px"]) - sz.y).round()
 	_fill = skin.icon_style()["fill"]
@@ -216,6 +218,7 @@ func _poll() -> void:
 		_totals[i] = left / frac if frac > 0.001 else 0.0
 		_center_text[i] = _slot_center_text(info)
 		_fit_name(i, str(info.get("name", "")))
+	_unify_names()
 	_inv = Shop.inventory(state, own) if own.econ != null else ([] as Array[Dictionary])
 	_inv_total.resize(_inv.size())
 	_repair_slot = -1
@@ -258,6 +261,22 @@ func _fit_name(i: int, name_text: String) -> void:
 		while fs > 9 and text_w("numbers", _names[i], fs) > room:
 			fs -= 1
 	_name_size[i] = fs
+
+
+## One size (and one font) for both ability names: the smaller of the two fits, and a wide-stencil name sends both to the condensed font.
+func _unify_names() -> void:
+	var ab: Dictionary = _cfg["ability"]
+	if _name_role[0] != _name_role[1]:
+		var room := float(ab["slot_px"]) + float(ab["gap_px"]) - 2.0
+		for i in 2:
+			_name_role[i] = "numbers"
+			var fs := int(ab["name_size"])
+			while fs > 9 and text_w("numbers", _names[i], fs) > room:
+				fs -= 1
+			_name_size[i] = fs
+	var sz := mini(_name_size[0], _name_size[1])
+	_name_size[0] = sz
+	_name_size[1] = sz
 
 
 ## The text in the middle of a Q / E tile for its state (seconds left, "Lv 3", why it is blocked, OFF ...).
@@ -325,15 +344,15 @@ func _draw() -> void:
 		_draw_status_row()
 
 
-## The faction emblem left of the panel, on the baseline: a plain Balkenkreuz on a black block (German) or a star on a round white plate
+## The faction emblem on a small plate at the left end of the panel (inside it): a plain Balkenkreuz on a black block (German) or a star on a round white plate
 ## (Allied); nothing in the map-table theme. Our own vector shapes, no art.
 func _draw_emblem(c: CanvasItem) -> void:
 	var kind := str(skin.decor("emblem"))
-	if kind == "none" or _lay.is_empty():
+	if kind == "none" or _lay.is_empty() or not (_lay["emblem"] as Rect2).has_area():
 		return
-	var e := float(_cfg["emblem_px"])
-	var sz: Vector2 = _lay["size"]
-	var r := Rect2(_panel_pos + Vector2(-e - float(_cfg["emblem_gap_px"]), sz.y - e), Vector2(e, e))
+	var r: Rect2 = (_lay["emblem"] as Rect2)
+	r.position += _panel_pos
+	var e := r.size.x
 	var ctr := r.get_center()
 	if kind == "balkenkreuz":
 		c.draw_style_box(skin.panel("number_field"), r)

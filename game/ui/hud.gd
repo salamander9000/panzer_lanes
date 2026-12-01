@@ -57,6 +57,7 @@ var _range_text: String = ""
 var _range_w: float = 0.0
 var _respawn_secs: int = -1       # the respawn seconds the slot's status line shows (-1 = none)
 var _own_ring: PackedVector2Array = PackedVector2Array()
+var _drawn: Array[Rect2] = []      # the marker boxes placed this frame (a later marker stacks above an earlier one)
 var _avoid: Array[Rect2] = []      # the boxes the hit markers keep off this frame
 var _edge_labels: Dictionary = {}  # enemy id -> {m: int, text: String}: the edge arrow distance texts
 var _clear_text: String = ""       # the second line "clear 80 %" while part of the cone is obstructed
@@ -762,7 +763,7 @@ func _draw_reticle(own: TankState) -> void:
 			_range_text = "%d m" % m
 			_range_w = _font.get_string_size(_range_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(r["range_text_size"])).x
 		_text(Vector2(x, y), _range_text, int(r["range_text_size"]), skin.color("text"))
-	_cards.keepout = Rect2(reticle_at - Vector2(40.0, 40.0), Vector2(86.0 + float(r["text_dx_px"]) + _aim_text_w + _range_w + float(r["text_gap_px"]), 80.0))
+	_cards.keepout = reticle_keepout()
 	if spread_mode == "line" and _clear_text != "":
 		_text(Vector2(reticle_at.x + float(r["text_dx_px"]), y + float(sc["clear_text_size"]) + 4.0), _clear_text, int(sc["clear_text_size"]),
 				skin.color("text_dim"))
@@ -1123,6 +1124,16 @@ func _draw_own_ring(own: TankState) -> void:
 	draw_polyline(_own_ring, col, float(c["width_px"]), true)
 
 
+## The box round the reticle: its cross and ring, and the prediction and range text to the right of it. The ALT cards and the floating hit
+## markers keep out of it (an empty rect while there is no reticle).
+func reticle_keepout() -> Rect2:
+	if _match == null or _cam == null or menu_open or not _match.state.tanks[_own_id].alive:
+		return Rect2()
+	var r: Dictionary = _cfg["reticle"]
+	var rr: float = float((_cfg["reload_ring"] as Dictionary)["radius_px"]) + 8.0
+	return Rect2(_reticle_screen - Vector2(rr, rr), Vector2(rr + 6.0 + float(r["text_dx_px"]) + _aim_text_w + _range_w + float(r["text_gap_px"]), rr * 2.0))
+
+
 ## Fills [member _own_ring] with the screen points of the own-tank ring; false while a point is behind the camera.
 func _fill_own_ring(own: TankState) -> bool:
 	var c: Dictionary = _cfg["own_marker"]
@@ -1155,6 +1166,10 @@ func _draw_hit_markers() -> void:
 	var clear := float(hm["clear_px"])
 	var plate := Color(0.04, 0.045, 0.04, float(hm["plate_alpha"]))
 	_collect_avoid()
+	var keep := reticle_keepout()
+	if keep.has_area():
+		_avoid.append(keep)
+	_drawn.clear()
 	for m in _markers:
 		if _cards.visible and int(m["tank"]) >= 0:
 			continue
@@ -1167,6 +1182,15 @@ func _draw_hit_markers() -> void:
 		var tw: float = float(m["tw"]) + tick_w + tick_gap
 		var box := Rect2(at.x - tw * 0.5, at.y - float(fs), tw, float(fs) * 1.25)
 		box = InfoPlates.clear_of(box, _avoid, _view_size().x, clear)
+		for _pass in 4:   # markers that land on each other stack upward instead
+			var moved := false
+			for other in _drawn:
+				if box.intersects(other):
+					box.position.y = other.position.y - box.size.y - pad * 2.0 - 2.0
+					moved = true
+			if not moved:
+				break
+		_drawn.append(box)
 		var pos := Vector2(box.position.x, box.position.y + float(fs))
 		draw_rect(Rect2(box.position - Vector2(pad, pad * 0.5), box.size + Vector2(pad * 2.0, pad)), faded_color(plate, a))
 		var tick_col: Color = m["color"]

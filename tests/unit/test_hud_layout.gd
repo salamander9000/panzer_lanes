@@ -480,3 +480,29 @@ func test_only_the_themes_that_want_them_have_knobs_a_dial_scale_and_an_emblem()
 	assert_false(bool(skin.decor("knobs")))
 	skin.force_theme("faction_allied")
 	assert_eq(str(skin.decor("emblem")), "star")
+
+
+# --- touch-up after the final re-shoot ------------------------------------------------------------------------------------------------
+
+func test_the_emblem_sits_inside_the_cluster_panel_and_never_overlaps_the_hp_bar() -> void:
+	for n in [0, 4, 6]:
+		var lay := TankCluster.compute_layout(_layout["cluster"], n, true)
+		var panel := Rect2(Vector2.ZERO, lay["size"])
+		var emblem: Rect2 = lay["emblem"]
+		assert_true(panel.encloses(emblem), "%d slots: the emblem is inside the panel" % n)
+		assert_false(emblem.intersects(lay["hp"]), "%d slots: clear of the HP bar" % n)
+	assert_false((TankCluster.compute_layout(_layout["cluster"], 4)["emblem"] as Rect2).has_area(), "no emblem plate without an emblem")
+	assert_gt((TankCluster.compute_layout(_layout["cluster"], 4, true)["size"] as Vector2).x, (TankCluster.compute_layout(_layout["cluster"], 4)["size"] as Vector2).x)
+
+
+func test_both_ability_names_use_one_size_and_one_font() -> void:
+	var skin := _skin()
+	skin.force_theme("faction_german")
+	var c := TankCluster.new()
+	c.setup(_db.view("hud"), {"Q": "Q", "E": "E"}, ["1"], _layout, skin)
+	c._fit_name(0, "Smoke Screen")
+	c._fit_name(1, "Vision Port Shot")
+	c._unify_names()
+	assert_eq(c._name_size[0], c._name_size[1], "one size")
+	assert_eq(c._name_role[0], c._name_role[1], "one font")
+	c.free()
