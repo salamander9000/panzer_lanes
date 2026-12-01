@@ -6,11 +6,13 @@ extends SceneTree
 ## each of its `guns` x each kit of the family's `upgrades.kits` on / off, ADR 0028; Hull_ / Turret_ variants when the
 ## variants glb has them) the way the view ([VariantAssembly]) does: Hull.mesh from Hull_<variant>, Turret.mesh from
 ## Turret_<configuration model.turret>, Gun mesh + transform from
-## Gun_<gun>, Muzzle transform from Muzzle_<gun>, Kit_<model part> nodes (extras `for` matching the hull / turret
+## the gun part, Muzzle transform from Muzzle_<gun>, Kit_<model part> nodes (extras `for` matching the hull / turret
 ## variant) added under their `attach` node. Per combination: node contract (names, parents), Turret origin on the
 ## data ring, ring-to-muzzle vs the data barrel length (2 cm; the configuration's `shape.muzzle.barrel_length_m`, else
 ## data/guns/<gun>.json `barrel_length_m`, else the tank's `shape.muzzle`, as the sim composes it), triangle count. One line per
 ## combination; exit code 1 on any failure.
+## The gun part is the node posed for the turret variant in use (`Gun_<gun>_<turret variant>`: extras `slot` gun,
+## `variant` the gun id, `turret` that variant), else `Gun_<gun>` (same lookup as [VariantAssembly]).
 ## Hull / turret variants: the base ones are the Hull_ / Turret_ nodes with extras `base` (no variant nodes: "base").
 ## A kit selects a hull variant through its data `model.hull`. `--proposal <json>`: the file's `data_proposal`
 ## ({"guns": {id: {key: value}}, "kits": {id: {...}}}) is merged over the data in memory, to check the data changes
@@ -22,7 +24,10 @@ extends SceneTree
 ## Casemates (data `turret.casemate` true or no `shape.turret`, e.g. stug3): the Turret node is the gun mount, so there
 ## is no ring to check (its origin, the traverse pivot, is printed instead), and the muzzle is measured forward from
 ## the HULL CENTRE (the sim puts a casemate's muzzle barrel_length_m straight ahead of the hull centre), with its
-## height and lateral offset printed.
+## height and lateral offset printed. A configuration with `"casemate": true` in a turreted family (pz4g jagdpanzer_iv /
+## brummbaer) is checked this way for that configuration only, against the same barrel precedence as
+## above. A configuration whose `model.hull` / `model.turret` name parts the glb does not have yet,
+## or a casemate one with no `model.hull` of its own (it still draws the greybox), is SKIPped (model pending), not failed.
 
 const TOL := 0.02
 var failures := 0
@@ -79,10 +84,11 @@ func _initialize() -> void:
 		if TankConfigs.is_planned(c):
 			continue
 		var cm: Dictionary = c.get("model", {}) if c.get("model") is Dictionary else {}
-		var cmz: Variant = (c.get("shape", {}) as Dictionary).get("muzzle") if c.get("shape") is Dictionary else null
+		var cshape: Dictionary = c.get("shape", {}) if c.get("shape") is Dictionary else {}
+		var cmuz: Dictionary = cshape.get("muzzle", {}) if cshape.get("muzzle") is Dictionary else {}
 		configs.append([String(c["id"]), TankConfigs.gun_ids(c), str(cm.get("turret", "")) if cm.get("turret") is String else "",
-			str(cm.get("hull", "")) if cm.get("hull") is String else "",
-			float((cmz as Dictionary).get("barrel_length_m", -1.0)) if cmz is Dictionary else -1.0])
+			str(cm.get("hull", "")) if cm.get("hull") is String else "", c.get("casemate") is bool and bool(c["casemate"]),
+			float(cmuz["barrel_length_m"]) if cmuz.get("barrel_length_m") is float or cmuz.get("barrel_length_m") is int else -1.0])
 	var kits: Array = []  # [kit id, model parts, kit model block]
 	for kid in TankConfigs.family_ids(data, "kit"):
 		var kd := _with_proposal("kits", kid, _json("res://data/kits/%s.json" % kid))
@@ -100,16 +106,36 @@ func _initialize() -> void:
 	for cfg in configs:
 		var tvar: String = cfg[2] if cfg[2] != "" else base_turret
 		var chull: String = cfg[3] if cfg[3] != "" else base_hull
+		var cfg_casemate: bool = casemate or cfg[4]   # the tank is a casemate, or this configuration is (a turreted family's TD)
+		if cfg[4] and not casemate and cfg[3] == "":
+			print("SKIP  %-34s casemate configuration with no model.hull of its own (greybox, model pending)" % cfg[0])
+			skipped += 1
+			continue
+		if cfg[3] != "" and cfg[3] != base_hull and not parts.has("Hull_" + cfg[3]):
+			print("SKIP  %-34s no Hull_%s in the variants glb (model pending)" % [cfg[0], cfg[3]])
+			skipped += 1
+			continue
+		if cfg_casemate and not casemate:
+			print("CHECK %s: configuration %s is a casemate (Turret = gun mount, no ring check; muzzle measured from the hull centre)" % [tank_id, cfg[0]])
 		for gun in cfg[1]:
-			if not parts.has("Gun_" + gun) and not parts.has("Turret_" + tvar) and tvar != base_turret:
+			var gun_name := _gun_part(parts, gun, tvar)
+			if gun_name == "" and not parts.has("Turret_" + tvar) and tvar != base_turret:
 				# the configuration's gun and turret have no model at all yet: a gap in the art, not a contract failure
 				print("SKIP  %-34s no Gun_%s and no Turret_%s in the variants glb (model pending)" % [cfg[0] + " " + gun, gun, tvar])
 				skipped += 1
 				continue
-			if not parts.has("Gun_" + gun):
-				_fail("%s: no Gun_%s in the variants glb" % [cfg[0], gun])
+			if gun_name == "":
+				if tvar != base_turret and not parts.has("Turret_" + tvar):
+					print("SKIP  %-34s no Turret_%s in the variants glb (model pending)" % [cfg[0] + " " + gun, tvar])
+					skipped += 1
+				else:
+					_fail("%s: no Gun_%s in the variants glb" % [cfg[0], gun])
 				continue
-			var gun_node: Node3D = parts["Gun_" + gun]
+			if tvar != base_turret and not parts.has("Turret_" + tvar):
+				print("SKIP  %-34s no Turret_%s in the variants glb (model pending)" % [cfg[0] + " " + gun, tvar])
+				skipped += 1
+				continue
+			var gun_node: Node3D = parts[gun_name]
 			var gturret := String(_extras(gun_node).get("turret", "base"))
 			for mask in range(1 << kits.size()):
 				var on: Array = []
@@ -124,10 +150,10 @@ func _initialize() -> void:
 							turret_var = String(kits[i][2]["turret"])
 				var tank: Node3D = base_scene.instantiate()
 				var label := "%s/%s %s" % [cfg[0], gun, "+".join(on.map(func(k): return k[0])) if not on.is_empty() else "no kits"]
-				var errs := _assemble(tank, parts, gun, turret_var, hvar, on)
+				var errs := _assemble(tank, parts, gun, gun_name, turret_var, hvar, on)
 				if gturret != turret_var:
-					errs.append("Gun_%s is posed for turret '%s', the loadout uses '%s'" % [gun, gturret, turret_var])
-				errs.append_array(_contract(tank, ring_y, pivot, gun, casemate))
+					errs.append("%s is posed for turret '%s', the loadout uses '%s'" % [gun_name, gturret, turret_var])
+				errs.append_array(_contract(tank, ring_y, pivot, gun, cfg_casemate))
 				var tris := _tris(tank)
 				var mz: Node3D = tank.get_node_or_null("Hull/Turret/Gun/Muzzle")
 				var gn: Node3D = tank.get_node_or_null("Hull/Turret/Gun")
@@ -137,15 +163,15 @@ func _initialize() -> void:
 				if mz and gn:
 					var local := gn.transform * mz.position  # muzzle in the Turret frame (origin = ring pivot)
 					dist = -local.z  # forward (glTF -Z) from the ring pivot, gun at rest
-					if casemate and tn:
+					if cfg_casemate and tn:
 						var hl := tn.transform * local  # muzzle in the Hull frame (origin = hull centre on the ground)
 						dist = -hl.z  # forward from the hull centre
 						extra = "  casemate muzzle: height %.3f, lateral %+.3f (right +), pivot (x %+.3f, h %.3f, fwd %.3f)" % [hl.y, hl.x, tn.position.x, tn.position.y, -tn.position.z]
 				var gd := _with_proposal("guns", gun, _json("res://data/guns/%s.json" % gun))
 				# the sim's precedence (TankDef.compose, B105 / B136): configuration shape.muzzle > gun file > tank shape.muzzle
-				var want: float = cfg[4] if cfg[4] > 0.0 else gd.get("barrel_length_m", float(data["shape"]["muzzle"]["barrel_length_m"]))
+				var want: float = cfg[5] if cfg[5] > 0.0 else gd.get("barrel_length_m", float(data["shape"]["muzzle"]["barrel_length_m"]))
 				if absf(dist - want) > TOL:
-					errs.append("muzzle %.3f m from the %s, data barrel_length_m %.3f" % [dist, "hull centre" if casemate else "ring", want])
+					errs.append("muzzle %.3f m from the %s, data barrel_length_m %.3f" % [dist, "hull centre" if cfg_casemate else "ring", want])
 				var status := "ok" if errs.is_empty() else "FAIL " + "; ".join(errs)
 				if not errs.is_empty():
 					failures += 1
@@ -157,7 +183,7 @@ func _initialize() -> void:
 	quit(1 if failures > 0 or lines == 0 else 0)
 
 
-func _assemble(tank: Node3D, parts: Dictionary, gun: String, tvar: String, hvar: String, on: Array) -> Array:
+func _assemble(tank: Node3D, parts: Dictionary, gun: String, gun_name: String, tvar: String, hvar: String, on: Array) -> Array:
 	var errs: Array = []
 	var hull: MeshInstance3D = tank.get_node_or_null("Hull")
 	var tur: MeshInstance3D = tank.get_node_or_null("Hull/Turret")
@@ -176,12 +202,12 @@ func _assemble(tank: Node3D, parts: Dictionary, gun: String, tvar: String, hvar:
 		tur.transform = parts["Turret_" + tvar].transform
 	elif tvar != "base":
 		errs.append("no Turret_%s" % tvar)
-	var gv: MeshInstance3D = parts["Gun_" + gun]
+	var gv: MeshInstance3D = parts[gun_name]
 	g.mesh = gv.mesh
 	g.transform = gv.transform
 	var mv: Node3D = gv.get_node_or_null("Muzzle_" + gun)
 	if mv == null:
-		errs.append("Gun_%s has no Muzzle_%s" % [gun, gun])
+		errs.append("%s has no Muzzle_%s" % [gun_name, gun])
 	else:
 		mz.transform = mv.transform
 	for k in on:
@@ -225,6 +251,20 @@ func _contract(tank: Node3D, ring_y: float, pivot: float, gun: String, casemate 
 		if absf(tur.position.y - ring_y) > TOL or absf(-tur.position.z - pivot) > TOL:
 			errs.append("Turret origin (%.3f, %.3f) not on the data ring (h %.3f, pivot %.3f)" % [tur.position.y, -tur.position.z, ring_y, pivot])
 	return errs
+
+
+## The gun part of [param gun] for turret variant [param tvar]: `Gun_<gun>_<variant>` style node posed for it, else
+## `Gun_<gun>`, "" when neither exists (the lookup of [VariantAssembly]).
+func _gun_part(parts: Dictionary, gun: String, tvar: String) -> String:
+	var names: Array = parts.keys()
+	names.sort()
+	for n in names:
+		if n == "Gun_" + gun:
+			continue
+		var ex := _extras(parts[n])
+		if String(ex.get("slot", "")) == "gun" and String(ex.get("variant", "")) == gun and String(ex.get("turret", "base")) == tvar:
+			return n
+	return "Gun_" + gun if parts.has("Gun_" + gun) else ""
 
 
 func _base_variant(parts: Dictionary, prefix: String) -> String:

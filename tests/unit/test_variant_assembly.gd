@@ -56,6 +56,81 @@ func test_parts_are_read_once_with_their_extras() -> void:
 	assert_eq(VariantAssembly.load_parts("res://assets/models/tanks/none_variants.glb"), {}, "a missing scene: no parts")
 
 
+# --- a gun posed for a turret variant (Gun_<gun>_<turret variant>) ----------------------------------------------
+
+## A synthetic base model (Hull > Turret > Gun > Muzzle) and parts: `Gun_g` for the base turret, `Gun_g_cas` posed for
+## the turret `cas`, the turrets themselves.
+func _synthetic_root() -> Node3D:
+	var root := Node3D.new()
+	root.name = "syn"
+	var hull := MeshInstance3D.new()
+	hull.name = "Hull"
+	root.add_child(hull)
+	var tur := MeshInstance3D.new()
+	tur.name = "Turret"
+	hull.add_child(tur)
+	var gun := MeshInstance3D.new()
+	gun.name = "Gun"
+	tur.add_child(gun)
+	var mz := Node3D.new()
+	mz.name = "Muzzle"
+	gun.add_child(mz)
+	return root
+
+
+func _synthetic_parts() -> Dictionary:
+	return {
+		"Turret_base": {"extras": {"slot": "turret", "variant": "base", "base": true}, "mesh": BoxMesh.new(), "transform": Transform3D.IDENTITY},
+		"Turret_cas": {"extras": {"slot": "turret", "variant": "cas"}, "mesh": BoxMesh.new(), "transform": Transform3D(Basis.IDENTITY, Vector3(0.0, 1.0, 0.5))},
+		"Gun_g": {"extras": {"slot": "gun", "variant": "g", "turret": "base"}, "mesh": SphereMesh.new(),
+			"transform": Transform3D(Basis.IDENTITY, Vector3(0.0, 0.1, 0.0)), "muzzle": Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -3.0))},
+		"Gun_g_cas": {"extras": {"slot": "gun", "variant": "g", "turret": "cas"}, "mesh": CylinderMesh.new(),
+			"transform": Transform3D(Basis.IDENTITY, Vector3(0.2, 0.3, -0.4)), "muzzle": Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -4.5))},
+	}
+
+
+func _assemble_syn(parts: Dictionary, turret: String) -> Array:
+	var root := _synthetic_root()
+	var rep := VariantAssembly.assemble(root, parts, {"gun": "g", "turret": turret, "kit_parts": [], "barrel_length_m": 3.0, "muzzle_height_m": 1.0})
+	return [root, rep]
+
+
+func test_gun_posed_for_the_turret_variant_is_taken_first() -> void:
+	var parts := _synthetic_parts()
+	var r := _assemble_syn(parts, "cas")
+	var root: Node3D = autofree(r[0])
+	var gun := root.find_child("Gun", true, false) as MeshInstance3D
+	var mz := root.find_child("Muzzle", true, false) as Node3D
+	assert_same(gun.mesh, parts["Gun_g_cas"]["mesh"])
+	assert_eq(gun.transform, parts["Gun_g_cas"]["transform"])
+	assert_eq(mz.transform, parts["Gun_g_cas"]["muzzle"])
+	assert_eq(r[1]["turret"], "cas")
+	assert_true(r[1]["gun_exact"])
+
+
+func test_base_turret_takes_the_plain_gun_part() -> void:
+	var parts := _synthetic_parts()
+	for turret in ["", "base"]:
+		var root: Node3D = autofree(_assemble_syn(parts, turret)[0])
+		var gun := root.find_child("Gun", true, false) as MeshInstance3D
+		assert_same(gun.mesh, parts["Gun_g"]["mesh"], "turret '%s'" % turret)
+		assert_eq(gun.transform, parts["Gun_g"]["transform"])
+		assert_eq((root.find_child("Muzzle", true, false) as Node3D).transform, parts["Gun_g"]["muzzle"])
+
+
+func test_without_a_gun_posed_for_the_turret_the_plain_gun_is_the_fallback() -> void:
+	var parts := _synthetic_parts()
+	parts.erase("Gun_g_cas")
+	var r := _assemble_syn(parts, "cas")
+	var root: Node3D = autofree(r[0])
+	var gun := root.find_child("Gun", true, false) as MeshInstance3D
+	assert_same(gun.mesh, parts["Gun_g"]["mesh"], "Gun_<gun id> as before")
+	assert_eq((root.find_child("Muzzle", true, false) as Node3D).transform, parts["Gun_g"]["muzzle"])
+	assert_true(r[1]["gun_exact"])
+	assert_eq(VariantAssembly._gun_part(parts, "g", "cas"), "Gun_g")
+	assert_eq(VariantAssembly._gun_part(parts, "x", "cas"), "", "no part at all: the closest-barrel path")
+
+
 # --- the muzzle ------------------------------------------------------------------------------------------------
 
 ## Every built family x configuration x gun x kit: the drawn Muzzle node is where the sim starts the shell (turret

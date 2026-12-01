@@ -5,7 +5,9 @@ extends RefCounted
 ## `model_turret`, `model_parts`), the parts and their extras (`slot`, `variant`, `attach`, `for`, `turret`, `base`) from
 ## the variants glb. Same recipe as `assets/source/tanks/check_variants.gd`:
 ## - `Hull.mesh` <- `Hull_<model_hull>`, `Turret.mesh` + transform <- `Turret_<model_turret>`;
-## - `Gun` mesh + transform <- `Gun_<gun id>`, `Muzzle` transform <- its `Muzzle_<gun id>`;
+## - `Gun` mesh + transform <- the gun part, `Muzzle` transform <- its `Muzzle_<gun id>`. The gun part is the one posed
+##   for the turret variant in use, a top-level node `Gun_<gun id>_<turret variant>` (extras `slot` gun, `variant` the
+##   gun id, `turret` the turret variant; e.g. the Jagdpanzer IV's mount), else `Gun_<gun id>`;
 ## - every `model_parts` entry: the `Kit_*` node with `variant` = the part and `for` = the hull (attach `Hull`) or turret
 ##   (attach `Turret`) variant in use, added as a mesh under its attach node.
 ## A loadout whose gun has no model (a Pz IV with the 105): the closest barrel of the tank's guns is drawn and the
@@ -107,8 +109,9 @@ static func assemble(root: Node3D, parts: Dictionary, spec: Dictionary) -> Dicti
 	report["turret"] = tvar
 	# gun and muzzle
 	var gun_id := str(spec.get("gun", ""))
-	if parts.has("Gun_" + gun_id):
-		var gp: Dictionary = parts["Gun_" + gun_id]
+	var gun_part := _gun_part(parts, gun_id, tvar)
+	if gun_part != "":
+		var gp: Dictionary = parts[gun_part]
 		gun.mesh = gp["mesh"]
 		gun.transform = gp["transform"]
 		if gp.has("muzzle"):
@@ -154,6 +157,21 @@ static func _base_variant(parts: Dictionary, prefix: String) -> String:
 		if n.begins_with(prefix) and bool((parts[n]["extras"] as Dictionary).get("base", false)):
 			return str((parts[n]["extras"] as Dictionary).get("variant", "base"))
 	return "base"
+
+
+## Name of the gun part for [param gun_id] on the turret variant [param tvar]: a `Gun_<gun id>_<turret variant>` style node
+## (extras `slot` gun, `variant` = the gun id, `turret` = [param tvar]) when there is one, else `Gun_<gun id>`, "" when the
+## variants scene has neither.
+static func _gun_part(parts: Dictionary, gun_id: String, tvar: String) -> String:
+	var names: Array = parts.keys()
+	names.sort()
+	for n: String in names:
+		if n == "Gun_" + gun_id:
+			continue
+		var ex: Dictionary = parts[n]["extras"]
+		if str(ex.get("slot", "")) == "gun" and str(ex.get("variant", "")) == gun_id and str(ex.get("turret", "base")) == tvar:
+			return n
+	return "Gun_" + gun_id if parts.has("Gun_" + gun_id) else ""
 
 
 ## Name of the `Kit_*` node of model part [param part] that fits the hull / turret variant in use, "" when none.

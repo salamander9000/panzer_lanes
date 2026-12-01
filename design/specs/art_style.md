@@ -200,7 +200,10 @@ Pz IV G guns / kits and M4 T23 / 105 / M4A2 / side plates, pending David (A7): [
   `Gun_m3_75` / `Gun_m1a1_76` / `Gun_m4_105` (+ muzzles; the gun shield / mantlet elevates as on the base),
   `Kit_side_plates` (for m4a1), `Kit_side_plates_m4a2`, `Kit_track_links_m4a2`. The ring does not move on any variant.
 - **Assembly** (the view, later task): instance the base; `Hull.mesh` <- `Hull_<model.hull>`, `Turret.mesh` <-
-  `Turret_<model.turret>`, `Gun` mesh + transform <- `Gun_<gun id>`, `Muzzle` transform <- `Muzzle_<gun id>`; add the
+  `Turret_<model.turret>`, `Gun` mesh + transform <- `Gun_<gun id>`, `Muzzle` transform <- `Muzzle_<gun id>`
+  (a gun posed for a non-base turret variant, e.g. the Jagdpanzer IV's mount, is the top-level node
+  `Gun_<gun id>_<turret variant>` with extras `slot` gun, `variant` the gun id, `turret` that variant and its own
+  `Muzzle_<gun id>`; it is taken first when the turret variant in use matches, else `Gun_<gun id>`); add the
   `Kit_<part>` of each fitted kit's `model_parts` whose `for` matches, under `attach`. `assets/source/tanks/check_variants.gd`
   (`godot --headless --path . --script res://assets/source/tanks/check_variants.gd -- <id> [--proposal <spec>]`) does
   that for every gun x kit loadout and checks the contract, the ring, muzzle vs data `barrel_length_m` (2 cm) and
