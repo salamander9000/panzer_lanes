@@ -1,0 +1,69 @@
+{
+ "_doc": "m24_variants.glb (ADR 0025): the base parts as `Hull_m24`, `Turret_m24`, `Gun_m3_75` (extras base); the M24 has one gun (gun_75) and no kits today. data_proposal: the measured shape (B108 / B146) and the stock configuration's barrel (B105 precedence).",
+ "hulls": {
+  "m24": "base"
+ },
+ "turrets": {
+  "m24": "base"
+ },
+ "guns": {
+  "m3_75": "base"
+ },
+ "gun_turret": {
+  "m3_75": "m24"
+ },
+ "data_proposal": {
+  "_doc": "Not applied to data/ (the orchestrator decides). Model-measured values; check_variants.gd -- m24 --proposal res://assets/source/tanks/specs/m24_variants.json applies `tank` over the data file in memory.",
+  "tank": {
+   "shape": {
+    "hull": {
+     "length_m": 5.08,
+     "width_m": 3.02,
+     "height_m": 1.52,
+     "front_inset_from_m": 0.99,
+     "front_top_inset_m": 0.95,
+     "rear_inset_from_m": 0.0,
+     "rear_top_inset_m": 0.0
+    },
+    "turret": {
+     "length_m": 2.66,
+     "width_m": 1.97,
+     "height_m": 0.755,
+     "pivot_offset_m": 0.2,
+     "box_offset_m": -0.23,
+     "ring_height_m": 1.52
+    },
+    "muzzle": {
+     "barrel_length_m": 2.85,
+     "height_m": 1.854
+    }
+   },
+   "configurations": [
+    {
+     "id": "gun_75",
+     "name": "75 mm Gun M6",
+     "role": "light",
+     "price": 0,
+     "stock": true,
+     "abilities": {
+      "E": "stabilizer"
+     },
+     "guns": [
+      {
+       "gun": "m3_75",
+       "price": 0,
+       "stock": true,
+       "requires": null
+      }
+     ],
+     "note": "Uses the existing data/guns/m3_75.json: the 75 mm Gun M6 (M64 mount) has the same ballistics as the Sherman's M3 (same L/40 tube, lighter recoil system; M61 APC, 619 m/s, FM 17-12 table), so no new gun file. Muzzle: 2.85 m ring to muzzle on this configuration (the drawing-built model, design/models/m24/README.md: 3.05 m ahead of the hull centre = Hunnicutt's 2.515 + 0.533), over the shared gun file's 2.80 (the Sherman's). The gun's elevation limits are the file's (-10 / +25); the real M64 mount is +15 / -10.",
+     "shape": {
+      "muzzle": {
+       "barrel_length_m": 2.85
+      }
+     }
+    }
+   ]
+  }
+ }
+}

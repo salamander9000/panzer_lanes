@@ -424,7 +424,7 @@ func test_configuration_barrel_beats_the_gun_file_barrel() -> void:
 	var rules := SimRules.from_dicts(real.rules("sim"), real.rules("armour"))
 	assert_eq(TankDef.compose(real, "pz4g", {"configuration": "long_75"}, rules).barrel_length_m, 4.12, "Pz IV: the gun file")
 	assert_eq(TankDef.compose(real, "stug3", {"configuration": "long_75"}, rules).barrel_length_m, 3.99, "StuG: its configuration")
-	assert_eq(TankDef.compose(real, "pz4g", {"configuration": "jagdpanzer_iv"}, rules).barrel_length_m, 3.97,
+	assert_eq(TankDef.compose(real, "pz4g", {"configuration": "jagdpanzer_iv"}, rules).barrel_length_m, 4.36,
 		"Jagdpanzer IV: its configuration (drawing-measured, models-t2)")
 	assert_eq(TankDef.compose(real, "pz2", {}, rules).barrel_length_m, 1.58, "pz2 gun_20 over the shared kwk38_l55_20's 2.2")
 	assert_eq(TankDef.compose(real, "luchs", {}, rules).barrel_length_m, 2.2, "luchs keeps the shared gun file's")

@@ -17,23 +17,25 @@
   },
   "shape": {
     "hull": {
-      "length_m": 5.03,
-      "width_m": 2.9,
-      "height_m": 1.45,
-      "front_inset_from_m": 0.65,
-      "front_top_inset_m": 1.2
+      "length_m": 5.08,
+      "width_m": 3.02,
+      "height_m": 1.52,
+      "front_inset_from_m": 0.99,
+      "front_top_inset_m": 0.95,
+      "rear_inset_from_m": 0.0,
+      "rear_top_inset_m": 0.0
     },
     "turret": {
-      "length_m": 2.7,
-      "width_m": 2.1,
-      "height_m": 0.98,
+      "length_m": 2.66,
+      "width_m": 1.97,
+      "height_m": 0.755,
       "pivot_offset_m": 0.2,
-      "box_offset_m": -0.1,
-      "ring_height_m": 1.45
+      "box_offset_m": -0.23,
+      "ring_height_m": 1.52
     },
     "muzzle": {
-      "barrel_length_m": 2.8,
-      "height_m": 1.85
+      "barrel_length_m": 2.85,
+      "height_m": 1.854
     }
   },
   "turret": {
@@ -60,7 +62,12 @@
           "requires": null
         }
       ],
-      "note": "Uses the existing data/guns/m3_75.json: the 75 mm Gun M6 (M64 mount) has the same ballistics as the Sherman's M3 (same L/40 tube, lighter recoil system; M61 APC, 619 m/s, FM 17-12 table), so no new gun file. The gun's barrel_length_m 2.80 (ring to muzzle, from the Sherman) is matched by moving the M24 turret pivot to +0.2 m (muzzle 3.0 m ahead of the hull centre = 2.515 m hull half-length + 0.53 m real overhang). The gun's elevation limits are the file's (-10 / +25); the real M64 mount is +15 / -10."
+      "note": "Uses the existing data/guns/m3_75.json: the 75 mm Gun M6 (M64 mount) has the same ballistics as the Sherman's M3 (same L/40 tube, lighter recoil system; M61 APC, 619 m/s, FM 17-12 table), so no new gun file. Muzzle: 2.85 m ring to muzzle on this configuration (the drawing-built model, design/models/m24/README.md: 3.05 m ahead of the hull centre = Hunnicutt's 2.515 + 0.533), over the shared gun file's 2.80 (the Sherman's). The gun's elevation limits are the file's (-10 / +25); the real M64 mount is +15 / -10.",
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 2.85
+        }
+      }
     }
   ],
   "armour": {
@@ -180,12 +187,9 @@
     "mobility.turn_dps",
     "mobility.turn_dps_moving",
     "turret.traverse_dps",
-    "shape.hull",
-    "shape.turret",
-    "shape.muzzle",
     "historical.hull_roof_height",
     "historical.model_dims_m",
     "armour"
   ],
-  "note": "Tier 2 light (family m24), USA: takes the Allied scout slot. One configuration, gun_75, with the existing m3_75 (same ballistics as the M6; see the configuration note). E stabilizer. No kits / engines (nothing with a real basis in the sources checked). Researched: armour, weight, engine, speed, traverse, elevation, dimensions. Game values are first guesses: 13.5 m/s = 48.6 km/h vs 56 real (lights cap near 14.5), hp 480 (T2 light), traverse 50 vs 24 real, hit boxes estimated from the published numbers (no drawing measured): hull 5.03 x 2.9 x 1.45 m, front leans back from 0.65 m, top 1.2 m behind the nose (the 60 deg glacis is a long low slope), turret 2.7 x 2.1 x 0.98 m on a 1.45 m ring, pivot +0.2 m, box -0.1 m, muzzle 2.8 m at 1.85 m (fire height)."
+  "note": "Tier 2 light (family m24), USA: takes the Allied scout slot. One configuration, gun_75, with the existing m3_75 (same ballistics as the M6; see the configuration note). E stabilizer. No kits / engines (nothing with a real basis in the sources checked). Researched: armour, weight, engine, speed, traverse, elevation, dimensions. Game values are first guesses: 13.5 m/s = 48.6 km/h vs 56 real (lights cap near 14.5), hp 480 (T2 light), traverse 50 vs 24 real, hit boxes estimated from the published numbers (no drawing measured): hull 5.03 x 2.9 x 1.45 m, front leans back from 0.65 m, top 1.2 m behind the nose (the 60 deg glacis is a long low slope), turret 2.7 x 2.1 x 0.98 m on a 1.45 m ring, pivot +0.2 m, box -0.1 m, muzzle 2.8 m at 1.85 m (fire height). Shape measured on the drawing-built model (models-t2, design/models/m24/README.md): hull 5.08 x 3.02 x 1.52, glacis from 0.99 m to 0.95 m in at the top, rear without a slope (the mufflers fill the deck corners), ring 1.52 at +0.20, turret 2.66 x 1.97 x 0.755."
 }

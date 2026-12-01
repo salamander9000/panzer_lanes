@@ -335,13 +335,17 @@ Same method, node contract, palette and realism opt-in as tiers 0-1 (models-t2 t
   The Jagdpanzer IV's L/48 is `Gun_kwk40_l48_jagdpanzer_iv` (posed for its mount). The mounts list
   `no_kit_parts: ["schuerzen_turret"]`, the Jagdpanzer IV hull `["front_plates"]`; the Schürzen / track-link / nose-plate
   kits have `Kit_*` parts `for` the new hulls.
-- **Look choices** (questions in the APPROVALS row): Jagdpanzer IV mid-1944 (no muzzle brake, cast Saukopf, no Zimmerit,
-  gun 0.19 m right); Brummbär series IV (MG ball, driver's periscope hood, no Zimmerit, gun 0.18 m right); M10 late
+- **Look choices** (questions in the APPROVALS row): Jagdpanzer IV mid-1944 (double-baffle muzzle brake as every reference
+  shows, cast Saukopf in a raised collar, no Zimmerit, gun 0.19 m right); Brummbär series IV (MG ball, driver's periscope hood, no Zimmerit, gun 0.18 m right); M10 late
   (duckbill counterweight, open turret with a dark well, pale ready rounds, no AA MG). Per-configuration team plates in
   `models.json` (casemate roofs, the M10's front roof plate).
-- **Game-camera exceptions**: the Jagdpanzer IV L/48 tube ~12 % thicker and plain darkened dunkelgelb; the M10's M7 tube
+- **Game-camera exceptions**: the Jagdpanzer IV L/48 tube ~12 % thicker and plain darkened dunkelgelb, the brake helps the far-zoom read; the M10's M7 tube
   dark (a round-2 critic suggests olive x0.92 instead, open for David).
-- **Triangles** (bare / with kits): Jagdpanzer IV 10,984 / 12,784, Brummbär 11,300 / 13,352, M10 13,048.
+- **Triangles** (bare / with kits): Jagdpanzer IV 11,286 / 13,086, Brummbär 11,300 / 13,352, M10 13,048, M24 12,448.
+- **M24 Chaffee** (`m24`, [design/models/m24](../models/m24/README.md)): own builder `build_m24.py` (on the Stuart's helpers,
+  torsion-bar running gear with 5 dual road wheels), welded hull, cast M64 shield, 75 mm M6 without a brake (tube 25-50 %
+  thicker than real so it reads as a 75), .50 on the turret post, no sandshields; m4_75 olive drab, stars on the turret
+  sides and deck. Small team plate (0.4 x 0.3) on the turret rear left. 12,448 tris.
 - **Data**: `shape` (incl. the ADR 0030 front / rear insets) and the configuration muzzle fitted to the measured models
   (values in each README).
 

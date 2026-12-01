@@ -50,6 +50,12 @@
       "scene": "res://assets/models/tanks/crusader.glb",
       "offset_m": [0.0, 0.0, 0.0],
       "team_plate_position_m": [0.0, 0.54, -0.1]
+    },
+    "m24": {
+      "scene": "res://assets/models/tanks/m24.glb",
+      "offset_m": [0.0, 0.0, 0.0],
+      "team_plate_position_m": [-0.25, 0.77, 0.92],
+      "team_plate_size_m": [0.4, 0.3]
     }
   },
   "shimmer": {

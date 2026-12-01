@@ -3803,41 +3803,103 @@
     },
     {
      "name": "jp_mantlet_collar",
-     "type": "obox",
-     "c": [
-      0.11,
-      1.6562,
-      1.5834
-     ],
-     "size": [
-      1.0,
-      0.06,
-      0.62
-     ],
-     "rot": [
-      51.3402,
-      0,
-      0
+     "type": "convex",
+     "points": [
+      [
+       -0.2,
+       1.9875,
+       1.2672
+      ],
+      [
+       -0.2,
+       2.025,
+       1.314
+      ],
+      [
+       0.62,
+       1.9875,
+       1.2672
+      ],
+      [
+       0.62,
+       2.025,
+       1.314
+      ],
+      [
+       0.72,
+       1.8875,
+       1.3472
+      ],
+      [
+       0.72,
+       1.925,
+       1.394
+      ],
+      [
+       0.72,
+       1.3188,
+       1.8022
+      ],
+      [
+       0.72,
+       1.3562,
+       1.849
+      ],
+      [
+       0.62,
+       1.2438,
+       1.8622
+      ],
+      [
+       0.62,
+       1.2812,
+       1.909
+      ],
+      [
+       -0.2,
+       1.2438,
+       1.8622
+      ],
+      [
+       -0.2,
+       1.2812,
+       1.909
+      ],
+      [
+       -0.3,
+       1.3188,
+       1.8022
+      ],
+      [
+       -0.3,
+       1.3562,
+       1.849
+      ],
+      [
+       -0.3,
+       1.8875,
+       1.3472
+      ],
+      [
+       -0.3,
+       1.925,
+       1.394
+      ]
      ],
      "paint": "base",
-     "bevel": 0.015,
-     "bevel_skip": [
-      0,
-      -0.6246950475544243,
-      -0.7808688094430303
-     ],
-     "_doc": "real: cast collar round the gun opening, fixed to the front plate (top view U outline x -0.39..0.61)"
+     "bevel": 0.012,
+     "_doc": "real: cast collar of the gun mount, fixed on the front plate round the Saukopf base: 1.02 x 0.60 m in the front view (Bradford front view x -0.28..0.74, roof edge to the plate foot; Saumur pic-1), chamfered corners, 5 cm proud"
     },
     {
      "name": "jp_driver_visor",
      "type": "obox",
      "c": [
-      -0.5,
+      -0.535,
       1.8,
       1.4812
      ],
      "size": [
-      0.5,
+      0.46,
       0.08,
       0.2
      ],
@@ -3859,12 +3921,12 @@
      "name": "jp_driver_slit",
      "type": "obox",
      "c": [
-      -0.61,
+      -0.64,
       1.8137,
       1.524
      ],
      "size": [
-      0.15,
+      0.14,
       0.012,
       0.035
      ],
@@ -3879,12 +3941,12 @@
      "name": "jp_driver_slit",
      "type": "obox",
      "c": [
-      -0.39,
+      -0.43,
       1.8137,
       1.524
      ],
      "size": [
-      0.15,
+      0.14,
       0.012,
       0.035
      ],
@@ -3900,8 +3962,8 @@
      "type": "lathe",
      "p0": [
       0.86,
-      1.5813,
-      1.5922
+      1.5438,
+      1.6222
      ],
      "dir": [
       0.0,
@@ -3911,33 +3973,33 @@
      "segs": 12,
      "profile": [
       [
-       0.12,
+       0.15,
        0.0
       ],
       [
-       0.12,
-       0.035
+       0.15,
+       0.03
       ],
       [
-       0.09,
-       0.06
+       0.105,
+       0.07
       ],
       [
        0.05,
-       0.07
+       0.095
       ]
      ],
      "paints": "base",
      "cap1": "base",
-     "_doc": "real: armoured cover of the MG port, upper corner of the front plate (Bradford front view ovals at x +-0.88, z 1.56; Saumur)"
+     "_doc": "real: closed conical cover of the MG port, upper corner of the front plate (Bradford front view: two closed covers at x +-0.88, z 1.56; Saumur: conical cover). Round 3: \u00d8 0.30, no MG stub (both closed)"
     },
     {
      "name": "jp_mg_port",
      "type": "lathe",
      "p0": [
       -0.86,
-      1.5813,
-      1.5922
+      1.5438,
+      1.6222
      ],
      "dir": [
       0.0,
@@ -3947,43 +4009,25 @@
      "segs": 12,
      "profile": [
       [
-       0.12,
+       0.15,
        0.0
       ],
       [
-       0.12,
-       0.035
+       0.15,
+       0.03
       ],
       [
-       0.09,
-       0.06
+       0.105,
+       0.07
       ],
       [
        0.05,
-       0.07
+       0.095
       ]
      ],
      "paints": "base",
      "cap1": "base",
-     "_doc": "real: armoured cover of the MG port, upper corner of the front plate (Bradford front view ovals at x +-0.88, z 1.56; Saumur)"
-    },
-    {
-     "name": "jp_mg_stub",
-     "type": "cyl",
-     "p0": [
-      -0.86,
-      1.625,
-      1.6469
-     ],
-     "p1": [
-      -0.86,
-      1.6875,
-      1.7249
-     ],
-     "r": 0.022,
-     "segs": 6,
-     "paint": "steel_dark",
-     "_doc": "MG 42 muzzle stub in the left port (the right port is closed)"
+     "_doc": "real: closed conical cover of the MG port, upper corner of the front plate (Bradford front view: two closed covers at x +-0.88, z 1.56; Saumur: conical cover). Round 3: \u00d8 0.30, no MG stub (both closed)"
     },
     {
      "name": "jp_toolbox_r",
@@ -6372,7 +6416,35 @@
       ]
      ],
      "paint": "base",
-     "bevel": 0.02
+     "_doc": "round 3: no bevel: a round casting; the bevel strips on its 30-deg facet edges drew pale dashes on the dome"
+    },
+    {
+     "name": "snout_ring",
+     "type": "lathe",
+     "p0": [
+      0.19,
+      2.47,
+      1.45
+     ],
+     "dir": [
+      0,
+      1,
+      0
+     ],
+     "segs": 16,
+     "profile": [
+      [
+       0.125,
+       0.0
+      ],
+      [
+       0.125,
+       0.09
+      ]
+     ],
+     "paints": "olivgruen",
+     "cap1": "olivgruen",
+     "_doc": "round 3: the snout ring is part of the casting, painted in the dome's camo green (olivgruen: the dome's patch there; box-projected camo put a pale tan band on the ring)"
     }
    ]
   },
@@ -6450,7 +6522,7 @@
  },
  "mount_guns": {
   "Gun_kwk40_l48_jagdpanzer_iv": {
-   "_doc": "7.5 cm PaK 39 L/48 tube (same tube as the KwK 40 L/48) without muzzle brake (mid / late production, Saumur photo): tube radii as the pz4g L/48 (+15 % for the game camera), thread protector ring at the muzzle. Round 2 (critic: a hairline at far zoom): tube +12 % toward the muzzle (drawn \u00d8 0.15-0.165; real ~0.11 at the ring) and a value step: plain dunkelgelb (no camo) shaded x0.45 (linear; about x0.70 in sRGB) = a darker tube against the hull (art_style game-camera exceptions). Muzzle 3.97 m ahead of the hull centre (Bradford tube end 3.93 + ring; with the early brake 4.36)",
+   "_doc": "7.5 cm PaK 39 L/48 tube (same tube as the KwK 40 L/48) with the early double-baffle muzzle brake (round 3: every reference held shows it: Saumur, Munster, Thun, Bundesarchiv, Bradford), the pz4g L/48 brake family (collar + two chambers, two side ports each), shifted to the drawn muzzle; tube radii as the pz4g L/48 (+15 % for the game camera). Round 2 (critic: a hairline at far zoom): tube +12 % toward the muzzle (drawn \u00d8 0.15-0.165; real ~0.11 at the ring) and a value step: plain dunkelgelb (no camo) shaded x0.45 (linear; about x0.70 in sRGB) = a darker tube against the hull (art_style game-camera exceptions). Muzzle 4.36 m ahead of the hull centre (Bradford 4.36, wardrawings 4.38; without the brake it would be 3.97)",
    "gun": "kwk40_l48",
    "turret": "jagdpanzer_iv",
    "trunnion": [
@@ -6460,21 +6532,13 @@
    ],
    "segs": 16,
    "check": {
-    "hull_centre_to_muzzle": 3.97,
+    "hull_centre_to_muzzle": 4.36,
     "gun_axis_z": 1.45
    },
    "paints": "base_plain",
    "profile": [
     [
-     2.25,
-     0.125
-    ],
-    [
-     2.56,
-     0.125
-    ],
-    [
-     2.58,
+     2.3,
      0.1
     ],
     [
@@ -6490,17 +6554,143 @@
      0.082
     ],
     [
-     3.9,
+     3.86,
      0.075
     ],
     [
-     3.905,
+     3.86,
      0.088
     ],
     [
-     3.97,
+     4.03,
      0.088
+    ],
+    [
+     4.04,
+     0.105
+    ],
+    [
+     4.055,
+     0.12
+    ],
+    [
+     4.155,
+     0.12
+    ],
+    [
+     4.17,
+     0.105
+    ],
+    [
+     4.18,
+     0.088
+    ],
+    [
+     4.215,
+     0.088
+    ],
+    [
+     4.225,
+     0.105
+    ],
+    [
+     4.24,
+     0.12
+    ],
+    [
+     4.34,
+     0.12
+    ],
+    [
+     4.355,
+     0.105
+    ],
+    [
+     4.36,
+     0.092
     ]
+   ],
+   "parts": [
+    {
+     "name": "brake_port",
+     "type": "obox",
+     "c": [
+      0.069,
+      4.105,
+      1.45
+     ],
+     "size": [
+      0.004,
+      0.072,
+      0.09
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "grille"
+    },
+    {
+     "name": "brake_port",
+     "type": "obox",
+     "c": [
+      0.069,
+      4.29,
+      1.45
+     ],
+     "size": [
+      0.004,
+      0.072,
+      0.09
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "grille"
+    },
+    {
+     "name": "brake_port",
+     "type": "obox",
+     "c": [
+      0.311,
+      4.105,
+      1.45
+     ],
+     "size": [
+      0.004,
+      0.072,
+      0.09
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "grille"
+    },
+    {
+     "name": "brake_port",
+     "type": "obox",
+     "c": [
+      0.311,
+      4.29,
+      1.45
+     ],
+     "size": [
+      0.004,
+      0.072,
+      0.09
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "grille"
+    }
    ]
   },
   "Gun_stuh43_150": {
@@ -6653,6 +6843,10 @@
        "requires": null
       }
      ],
+     "model": {
+      "hull": "jagdpanzer_iv",
+      "turret": "jagdpanzer_iv"
+     },
      "casemate": true,
      "gun_arc_deg": 12,
      "shape": {
@@ -6666,7 +6860,7 @@
        "rear_top_inset_m": 2.0
       },
       "muzzle": {
-       "barrel_length_m": 3.97,
+       "barrel_length_m": 4.36,
        "height_m": 1.45
       }
      },
@@ -6685,7 +6879,7 @@
       },
       "roof_mm": 20
      },
-     "note": "Historical: Jagdpanzer IV / Sd.Kfz. 162 with the 7.5 cm PaK 39 L/48 (Dec 1943 - Nov 1944, the L/70 IV/70 is not this fit; the PaK 39 has the same ballistics as the KwK 40 L/48, so data/guns/kwk40_l48.json is reused). Casemate, no turret box, gun arc 12 deg each side (12 left / 10 right in sources). Game armour = the real front: superstructure 60 @ 50, upper hull 60 @ 45, lower hull 50 @ 45-55 (Achtung Panzer, Panzernet; later production 80 mm, not used), sides superstructure 30 @ 30 / hull 30 @ 0 -> 30 @ 15, rear 20 @ 35 / 20 @ 11 -> 20 @ 20, roof 20. Hit box measured off the published dimensions (estimated): hull 6.85 x 2.88, superstructure roof 1.75 (the 1.85 m overall includes the commander's cupola), front leans from 0.5 m up to 1.45 m behind the nose at the roof (two sloped plates), gun axis ~1.25 m. The muzzle: real tip ~5.0 m from the hull centre (hull nose 3.43 + 1.59 m overhang: 8.44 m with gun); because the gun's barrel_length_m (4.12, from the KwK 40 file) overrides the configuration's shape.muzzle, the sim currently puts the tip at 4.12 m, ~0.9 m short (the 5.0 is recorded here for when the order changes). hp stays the family's 600 (no hp key). E smoke_dischargers: the proposal's suggestion (the Jagdpanzer IV carried Nebelkerzen racks, not a launcher; a game choice). No model yet (needs a new casemate model, ADR 0026).",
+     "note": "Historical: Jagdpanzer IV / Sd.Kfz. 162 with the 7.5 cm PaK 39 L/48 (Dec 1943 - Nov 1944, the L/70 IV/70 is not this fit; the PaK 39 has the same ballistics as the KwK 40 L/48, so data/guns/kwk40_l48.json is reused). Casemate, no turret box, gun arc 12 deg each side (12 left / 10 right in sources). Game armour = the real front: superstructure 60 @ 50, upper hull 60 @ 45, lower hull 50 @ 45-55 (Achtung Panzer, Panzernet; later production 80 mm, not used), sides superstructure 30 @ 30 / hull 30 @ 0 -> 30 @ 15, rear 20 @ 35 / 20 @ 11 -> 20 @ 20, roof 20. Hit box measured off the published dimensions (estimated): hull 6.85 x 2.88, superstructure roof 1.75 (the 1.85 m overall includes the commander's cupola), front leans from 0.5 m up to 1.45 m behind the nose at the roof (two sloped plates), gun axis ~1.25 m. The muzzle: the earlier 5.0 m estimate (8.44 m with gun) was replaced by the drawing-measured 3.97 m (see the model note at the end; the configuration's shape.muzzle beats the gun file, B105). hp stays the family's 600 (no hp key). E smoke_dischargers: the proposal's suggestion (the Jagdpanzer IV carried Nebelkerzen racks, not a launcher; a game choice). Model (models-t2, ADR 0038): Hull_jagdpanzer_iv / Turret_jagdpanzer_iv (gun mount 0.19 m right of the centre line, not simulated) / Gun_kwk40_l48_jagdpanzer_iv in pz4g_variants.glb; shape measured on the drawing-built model (design/models/jagdpanzer_iv/README.md): hull 6.0 x 2.88 x 1.87 (the published 6.85 m is the length with the gun), muzzle 3.97 m ahead of the hull centre at 1.45 m (replaces the 5.0 estimate).",
      "refs": [
       "Achtung Panzer! 'Jagdpanzer IV' (achtungpanzer.com, via web.archive.org): armour mm/angle superstructure front 60/50, upper hull 60/45, lower hull 50/45, sides 30/30 and 30/0, rear 20/35 and 20/11, top 20, mantlet 80 Saukopf; 24-25 t, 6.85 x 3.17 (with skirts) x 1.85 m, 79 rounds, 40 km/h",
       "wardrawings.be 'Jagdpanzer IV' (via web search snippet): lower hull 50 mm / 35 deg, upper hull 60 / 45, superstructure 60 / 40 (angles from the horizontal)",
@@ -6696,7 +6890,6 @@
      ],
      "estimated": [
       "price",
-      "shape",
       "gun_arc_deg",
       "armour (blend)",
       "abilities.E"
@@ -6757,10 +6950,6 @@
        }
       },
       "armour_note": "lower hull front 50 mm @ 45-55; later production 80 mm superstructure front (not used); gun mantlet 80 mm cast Saukopf on late vehicles; road wheels: 8 per side (4 bogie pairs) dia 0.47, 3-4 return rollers, track 400 mm (Pz IV running gear)"
-     },
-     "model": {
-      "hull": "jagdpanzer_iv",
-      "turret": "jagdpanzer_iv"
      }
     },
     {
@@ -6780,6 +6969,10 @@
        "requires": null
       }
      ],
+     "model": {
+      "hull": "brummbaer",
+      "turret": "brummbaer"
+     },
      "casemate": true,
      "gun_arc_deg": 10,
      "hp": 750,
@@ -6818,7 +7011,7 @@
       "accel_mult": 0.85,
       "turn_mult": 0.9
      },
-     "note": "Historical vehicle: Sturmpanzer IV Brummb\u00e4r (Sd.Kfz. 166, 306 built Apr 1943 - Mar 1945), 15 cm StuH 43 L/12 in a casemate on the Pz IV G/H chassis; heavy is a game role (ADR 0026). hp 750 = +25 % on the family's 600; mobility x0.9 speed, x0.85 accel, x0.9 turn (28.2 t on the 23.6-25 t chassis, 'overloaded, prone to breakdowns', Wikipedia; real road speed 35-40 km/h). Armour: casemate front 100 mm @ 40 deg (Tank Encyclopedia; hull front 80 mm or 50+30, 40 mm @ 12 for the hull plate in another source), casemate sides 50 mm @ 15, hull sides 30, casemate rear 30, hull rear 20, roof 20 (+10 engine deck 10): game set 100 @ 40 front, side 40 @ 10 (casemate 50 / hull 30 blend), rear 25 @ 10, roof 20. Hit box (estimated, no drawing measured): hull 5.93 x 2.88 (Sch\u00fcrzen not included: use the pz4_schuerzen kit), superstructure roof 2.35 (the 2.52 m overall includes the commander's cupola / hatch), front leans from 1.05 m up to 1.7 m behind the nose at the roof (the driver's block juts out ahead of the steep 100 mm plate), gun axis 1.8 m, tip ~2.6 m from the hull centre (a 1.8 m tube in a ball mount). Gun arc 10 each side: not found, estimated. No model yet.",
+     "note": "Historical vehicle: Sturmpanzer IV Brummb\u00e4r (Sd.Kfz. 166, 306 built Apr 1943 - Mar 1945), 15 cm StuH 43 L/12 in a casemate on the Pz IV G/H chassis; heavy is a game role (ADR 0026). hp 750 = +25 % on the family's 600; mobility x0.9 speed, x0.85 accel, x0.9 turn (28.2 t on the 23.6-25 t chassis, 'overloaded, prone to breakdowns', Wikipedia; real road speed 35-40 km/h). Armour: casemate front 100 mm @ 40 deg (Tank Encyclopedia; hull front 80 mm or 50+30, 40 mm @ 12 for the hull plate in another source), casemate sides 50 mm @ 15, hull sides 30, casemate rear 30, hull rear 20, roof 20 (+10 engine deck 10): game set 100 @ 40 front, side 40 @ 10 (casemate 50 / hull 30 blend), rear 25 @ 10, roof 20. Hit box (estimated, no drawing measured): hull 5.93 x 2.88 (Sch\u00fcrzen not included: use the pz4_schuerzen kit), superstructure roof 2.35 (the 2.52 m overall includes the commander's cupola / hatch), front leans from 1.05 m up to 1.7 m behind the nose at the roof (the driver's block juts out ahead of the steep 100 mm plate), gun axis 1.8 m, tip ~2.6 m from the hull centre (a 1.8 m tube in a ball mount). Gun arc 10 each side: not found, estimated. Model (models-t2, ADR 0038): Hull_brummbaer / Turret_brummbaer (ball mount 0.18 m right of the centre line) / Gun_stuh43_150 in pz4g_variants.glb; shape measured on the drawing-built model (design/models/brummbaer/README.md): hull 6.0 x 2.88, casemate roof 2.58 m (drawing; replaces the 2.35 estimate), single 39 deg front plate, muzzle 2.42 m ahead of the hull centre at 2.03 m.",
      "refs": [
       "Wikipedia 'Brummb\u00e4r' (en): 5.93 x 2.88 x 2.52 m, 28.2 t, crew 5, front 100 mm, 15 cm StuH 43 L/12 with 38 rounds, HL 120 TRM 300 PS, 40 km/h road / 24 off-road, 306 built, overloaded chassis",
       "Tank Encyclopedia 'Sturmpanzer IV Ausf.IV' (tanks-encyclopedia.com): 100 mm at 40 deg front, 40 mm / 12 deg front hull, 50 mm / 15 deg casemate sides, 30 mm hull sides, 30 mm / 25 / 0 deg casemate rear, 20 mm / 10 deg hull rear, top / bottom 10",
@@ -6831,7 +7024,6 @@
       "price",
       "hp",
       "mobility",
-      "shape",
       "gun_arc_deg",
       "armour (blend)",
       "abilities.E"
@@ -6885,10 +7077,6 @@
        }
       },
       "armour_note": "the superstructure front slope is quoted 'at 40 deg' (Tank Encyclopedia, Wikipedia-derived); measured from vertical assumed. Running gear as the Pz IV (8 road wheels per side, 400 mm track); the first two road wheels were steel-rimmed internally sprung on later vehicles; Sch\u00fcrzen fitted on all vehicles"
-     },
-     "model": {
-      "hull": "brummbaer",
-      "turret": "brummbaer"
      }
     }
    ]

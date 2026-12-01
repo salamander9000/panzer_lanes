@@ -6,7 +6,7 @@
   `Gun_kwk40_l48_jagdpanzer_iv`, kits `Kit_schuerzen_hull_jagdpanzer_iv`, `Kit_track_links_jagdpanzer_iv` in
   `assets/models/tanks/pz4g_variants.glb`; running gear and tracks are the base pz4g nodes
 - Source / licence: own work; references linked only, never committed
-- Status: round 2 (fix round) done; critic round 1: ready for David
+- Status: round 3 (touch-up) done; critic-expert round 2: ready for David with fixes (done here)
 
 ## Look at these first (model only; no third-party image in git)
 
@@ -15,15 +15,17 @@
    pz4g | stug3 | jagdpanzer_iv | brummbaer at the same scale (hull 74-86 px at default zoom); `game_view_kits.png`:
    jagdpanzer_iv bare / with kits, brummbaer bare / with kits.
 3. `poses.png`: gun mount at the arc and elevation extremes (+12 / +15, -12 / -8, +12 / -8, -12 / +15).
-4. `ortho_side.png`, `ortho_top.png`, `ortho_front.png` (the version over the drawing is in the critic pack / review).
+4. `closeup_mantlet.png` (Saukopf in its collar, snout ring), `closeup_brake.png` (round 3).
+5. `ortho_side.png`, `ortho_top.png`, `ortho_front.png` (the version over the drawing is in the critic pack / review).
 
 ## Chosen variant and why
 
-**Mid production 1944, the Saumur vehicle's standard**: PaK 39 L/48 **without muzzle brake** (deleted from about May
-1944; Saumur has none, the earlier Munster and Thun vehicles still carry it), the cast **"Saukopf" mantlet** (the
-mantlet of all production vehicles), the pointed two-plate nose, 60 mm front, **no Zimmerit** (as our Pz IV G), no
-spare-link rack on the nose (the Munster vehicle's rack is the `track_links` kit). The drawing (Bradford) shows the
-early brake; it was left off and the muzzle moved back to the tube end (see Measured).
+**1944 production as the Saumur vehicle**: PaK 39 L/48 **with the double-baffle muzzle brake** (round 3: every
+reference held shows it: Saumur, Munster, Thun, the Bundesarchiv photo and both drawings; rounds 1-2 left it off on a
+wrong reading of the Saumur photo, see the critique log), the cast **"Saukopf" mantlet** in its fixed collar, the
+pointed two-plate nose, 60 mm front, **no Zimmerit** (as our Pz IV G; Saumur has none), no spare-link rack on the nose
+(the Munster vehicle's rack is the `track_links` kit). The brake was deleted on later production (from about May 1944,
+from memory: no brake-less photo in the cache), so the brake-less gun is not modelled.
 
 The real gun sits **0.19 m right of the centre line** (front view 0.19, top view 0.195): modelled real, the mount
 pivot is at x +0.19 (the sim's muzzle stays on the centre line).
@@ -48,7 +50,7 @@ front, rear) from <https://onwar.com/wwii/tanks/germany/ge010jagdpanzer4p.html>;
 
 **Photos** (`photos/`, Wikimedia Commons, licences in `SOURCES.tsv`):
 
-- Saumur (no brake, no Zimmerit; the chosen standard): `Sdkfz_162_Jagdpanzer_IV_Mus_e_des_Blind_s_France_pic-1..4.JPG`
+- Saumur (brake, no Zimmerit; the chosen standard): `Sdkfz_162_Jagdpanzer_IV_Mus_e_des_Blind_s_France_pic-1..4.JPG`
   (Alf van Beem, CC0), `Jagdpanzer_IV_Saumur.JPG` (Matthias Holländer, CC0).
 - Munster (Zimmerit, brake, nose link rack, Schürzen): `Jagdpanzer_IV_27337123669_.jpg`, `_39076252842_`,
   `_39076257292_` (Triple-green, CC BY-SA 2.0), `Panzermuseum_Munster_2010_0445/0449/0452.JPG` (Banznerfahrer,
@@ -75,13 +77,15 @@ accuracy about ±3 cm (the drawing's lines are 2-3 px); "est." = inferred.
 | Gun axis / lateral | z 1.45 (side 1.45, front 1.44), x +0.19 |
 | Gun mount pivot (`Turret`) | (0.19, 1.66, 1.45): 11 cm behind the front plate on the gun axis (est.); trunnion = pivot |
 | Saukopf | back on the plate (ellipse 0.84 x 0.60), top 1.86 at y 1.8-2.0, widest 0.86 at y 1.95, blunt snout Ø 0.27 at y 2.49 (round 2: rounder, shorter dome as the Saumur casting; drawn widest 0.72, snout 2.53) |
-| Front plate details | driver's visor block 0.50 x 0.20 (8 cm proud, two ports) at x -0.50, z 1.45; MG port covers Ø 0.24 in both upper corners x ±0.86, z 1.60, MG 42 stub in the left one (Bradford front view x ±0.88, z 1.56; Saumur) |
-| Muzzle | **y 3.97** without brake (Bradford tube end 3.93 + thread ring); with the early brake 4.36 (Bradford) / 4.38 (wardrawings) |
+| Mount collar | fixed cast collar round the Saukopf base on the front plate: x -0.30..0.72, roof edge (z 1.87) to the plate foot (1.275), 1.02 x 0.60 in the front view, chamfered corners, 5 cm proud (round 3; Bradford front view x -0.28..0.74, Saumur pic-1) |
+| Front plate details | driver's visor block 0.46 x 0.20 (8 cm proud, two ports) at x -0.535, z 1.45; two **closed** conical MG port covers Ø 0.30 in the upper corners x ±0.86, z 1.63 (Bradford front view: two closed covers at x ±0.88, z 1.56; Saumur: conical cover). Round 3: no MG stub |
+| Muzzle brake | pz4g L/48 family: collar Ø 0.176 y 3.86-4.03, two chambers Ø 0.24 (4.04-4.17, 4.22-4.36), two side ports per chamber |
+| Muzzle | **y 4.36** with the brake (Bradford 4.36, wardrawings 4.38); the tube end without it would be 3.97 |
 | Spare wheels | two, upright at the rear deck end, x ±0.60, y -2.45..-2.62, centre z 1.74 (side / rear views) |
 | Hatches | commander's (rect.) left rear x -0.53 y -0.30, loader's round x 0.66 y -0.20, sight cover over the gun y 0.86 (top view) |
 
 Hull length: 6.01 m from the nose point (3.05) to the rear fender (-2.96). **The data's 6.85 m is the length with
-the gun** (no brake: 3.97 + 2.96 = 6.93; with brake 7.35).
+the gun** (with the brake 4.36 + 2.96 = 7.32; Bradford 7.35).
 
 ## Team plate (for `data/view/models.json` `configurations.jagdpanzer_iv`)
 
@@ -103,7 +107,7 @@ res://assets/source/tanks/specs/pz4g_variants.json`); `data/` is not changed.
 | shape.hull.height_m | 1.75 | **1.87** | roof; hatches + 4-6 cm |
 | shape.hull.front_inset_from_m / front_top_inset_m | 0.5 / 1.45 | **0.74 / 1.25** | lean from the nose point to y 1.75 at the roof (covers the Saukopf top) |
 | shape.hull.rear_inset_from_m / rear_top_inset_m | - | **1.55 / 2.0** | engine deck falling from the casemate |
-| shape.muzzle.barrel_length_m (hull centre to muzzle) | 5.0 | **3.97** | no brake (with brake 4.36) |
+| shape.muzzle.barrel_length_m (hull centre to muzzle) | 3.97 (round 2 value) | **4.36** | round 3: with the brake |
 | shape.muzzle.height_m | 1.25 | **1.45** | |
 | muzzle lateral offset | 0 | +0.19 right | not in the sim |
 
@@ -120,14 +124,16 @@ Kit `pz4_schuerzen` on this hull: width over the plates 3.17 (Achtung Panzer 3.1
 
 ## Designed parts
 
-None; everything follows the drawings and photos. Not covered by the overlay: the deleted muzzle brake (photos:
-Saumur), the Schürzen kit (photos: Munster; the drawing shows the rails only).
+None; everything follows the drawings and photos (round 3: the muzzle brake is real and drawn; it is no longer left
+off). Not covered by the overlay: the Schürzen kit (photos: Munster; the drawing shows the rails only). Game-camera
+exceptions (not designed parts): tube +12 % thicker and a darker plain paint; the snout ring painted in the dome's
+camo green (olivgruen).
 
 ## Overlay (silhouette edge -> nearest drawn line, cm)
 
 | View | p50 | p95 | max | Where it is off |
 |---|---|---|---|---|
-| side | 0.7 | 5.9 | 13.2 | drawn muzzle brake (left off), the drawn front mudguard and stowage, Saukopf underside |
+| side | 0.7 | 5.9 | 13.2 | the drawn front mudguard and stowage, Saukopf underside (round 3 adds the drawn brake: overlay figures are round 2's) |
 | top | 2.0 | 11.2 | 12.6 | drawn Schürzen rails outside the fenders, nose link rack, spare-wheel brackets |
 | front | 0.7 | 5.3 | 8.6 | rails / hangers, rack |
 | rear | 0.0 | 5.3 | 7.3 | rails, spare wheel tyres |
@@ -139,21 +145,22 @@ Antenna left out. Overlays: critic pack `11_*`.
 Round 2, with the coder's muzzle rule (`Muzzle_<variant>` or the gun part's single `Muzzle_*` child: Godot imports the
 second `Muzzle_kwk40_l48` as `Muzzle_kwk40_l482`) and `no_kit_parts`:
 
-- `check_variants.gd -- pz4g` (data as is): 8 combinations, 0 failures; `jagdpanzer_iv` SKIPped (no `model.hull` yet).
-- `--proposal res://assets/source/tanks/specs/pz4g_variants.json`: **16 combinations, 0 failures**; jagdpanzer_iv
-  muzzle 3.970 (data 3.970), height 1.450, lateral +0.190, pivot (0.19, h 1.45, fwd 1.66); kit loadouts "ok (none by
+- Round 3, `check_variants.gd -- pz4g` (data as committed in d69e1d2, barrel 3.97): 16 combinations, **4 failures,
+  all the jagdpanzer_iv muzzle only** (model 4.360 vs data 3.970: the brake, data change pending); everything else ok.
+- `--proposal res://assets/source/tanks/specs/pz4g_variants.json` (barrel 4.36): **16 combinations, 0 failures**;
+  jagdpanzer_iv muzzle 4.360, height 1.450, lateral +0.190, pivot (0.19, h 1.45, fwd 1.66); kit loadouts "ok (none by
   design: pz4_front_plates/front_plates, pz4_schuerzen/schuerzen_turret)".
-- `check_weathering.gd -- pz4g_variants`: Hull_jagdpanzer_iv alpha mean 0.76, Turret 0.87, Gun 0.89, skirts 0.76.
+- `check_weathering.gd -- pz4g_variants`: Hull_jagdpanzer_iv alpha mean 0.77, Turret 0.86, Gun 0.90, skirts 0.76.
 
 ## Triangles
 
-| Node | Round 1 | Round 2 |
-|---|---|---|
-| Hull_jagdpanzer_iv | 2,152 | 2,652 (visor block, MG ports, fender stowage, lifting eyes) |
-| Turret_jagdpanzer_iv (Saukopf) | 188 | 228 |
-| Gun_kwk40_l48_jagdpanzer_iv | 284 | 284 |
-| Kit_schuerzen_hull_jagdpanzer_iv / Kit_track_links_jagdpanzer_iv | 1,376 / 424 | same |
-| **Loadout (Godot count)** | **10,444** (12,244 with both kits) | **10,984**; + links 11,408; + Schürzen 12,360; both **12,784** |
+| Node | Round 1 | Round 2 | Round 3 |
+|---|---|---|---|
+| Hull_jagdpanzer_iv | 2,152 | 2,652 (visor block, MG ports, fender stowage, lifting eyes) | 2,688 (collar plate, conical covers, no stub) |
+| Turret_jagdpanzer_iv (Saukopf) | 188 | 228 | 158 (no bevel on the round casting, + snout ring) |
+| Gun_kwk40_l48_jagdpanzer_iv | 284 | 284 | 620 (muzzle brake) |
+| Kit_schuerzen_hull_jagdpanzer_iv / Kit_track_links_jagdpanzer_iv | 1,376 / 424 | same | same |
+| **Loadout (Godot count)** | **10,444** (12,244 with both kits) | **10,984**; both kits **12,784** | **11,286**; + links 11,710; + Schürzen 12,662; both **13,086** |
 
 ## Paint and readability
 
@@ -187,7 +194,13 @@ not rebuilt (byte-identical: sha256 c1a3076e...). Review tools: `/data/art/work/
 ## Open points
 
 - Data: `model` + measured `shape` (table above); the team plate (above).
-- Not modelled: Zimmerit, muzzle brake (early vehicles), MG 42 ports / close-defence weapon, tools on the casemate.
+- Not modelled: Zimmerit, the brake-less late gun, the MG 42 in its port / close-defence weapon, tools on the casemate.
+- Saukopf shape (critic-expert round 2, for David): the real casting is two-stage, a rounded-box pot against the plate
+  and a ~0.4 m cone to the barrel; the model's dome is the rounder round-2 "egg", ~10 cm wider / 9 cm taller than drawn
+  (it reads well as a green ball at the game camera). Kept as is in round 3 on request.
+- The Saukopf is on `Turret` and does not elevate; at +15 / -8 deg the tube leaves the dome off-centre (the game never
+  elevates; the wreck droop moves the tube root ~9 cm in the Ø 0.27 snout).
+- Snout ring paint is the fixed swatch olivgruen (the dome's camo patch there); a palette / camo change would need a look.
 - The engine deck reading (sloping from 1.80) follows the Bradford side line and the Thun photo; the published plans
   of the Pz IV H deck sit at 1.67-1.73: worth a second drawing.
 
@@ -205,3 +218,12 @@ not rebuilt (byte-identical: sha256 c1a3076e...). Review tools: `/data/art/work/
   muzzle and plain dunkelgelb x0.45 (value step); extras `no_kit_parts` on the hull / mount; team plate proposal. Base
   pz4g.glb unchanged; check_variants 16 / 0 with the proposal. Left: the S4 backlog rows (roof relief, link rack
   value, rear "face"), Zimmerit / brake not modelled.
+- **Round 2 critic-expert** (`/data/art/work/panzer_lanes/models_t2/critic_round2.md`): **ready for David with
+  fixes**. Reversed round 1 on the brake (the Saumur vehicle has one; every reference does) and on the Saukopf
+  direction (a pot + cone, not an egg: a question for David). Fixes: README brake claim, the collar swallowed by the
+  dome (pale bevel dashes), the MG stub in the wrong port pointing up.
+- **Round 3** (modeller, touch-up, last round): muzzle brake added (pz4g L/48 family, muzzle 4.36, data value to
+  change); a raised chamfered mount collar 1.02 x 0.60 (front view) round the Saukopf base, 5 cm proud; no bevel on
+  the round Saukopf (its facet-edge bevels drew the pale dashes); both MG port covers closed and conical (Ø 0.30), no
+  stub; snout ring moved to the casting and painted its camo green; visor block narrowed / moved 3.5 cm left to clear
+  the collar. Saukopf shape unchanged. pz4g.glb byte-identical; only the Jagdpanzer nodes changed in the variants glb.
