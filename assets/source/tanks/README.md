@@ -267,6 +267,23 @@ blender -b --factory-startup -P assets/source/tanks/build_m24.py -- --spec asset
     --variants assets/source/tanks/specs/m24_variants.json --out assets/models/tanks/m24_variants.glb
 ```
 
+**Luchs** (`build_luchs.py`, `specs/luchs.json`, `specs/luchs_variants.json`; [design/models/luchs](../../../design/models/luchs/README.md)):
+same method and part types (imports `build_pz4g.py` and `build_pz2.py`, both unchanged), plus the VK 13.03 running gear
+(`build_wheels_luchs`: five road wheels per side interleaved in two rows, `road_wheels.rows` in / out with `x` per row and
+the inner row's long hub caps, torsion-bar arms, spoked sprocket with one toothed ring and spoked idler (`spokes`,
+`hub_profile`, `bolts`), no return rollers: `return_rollers.yz` empty, the top run is the straight sprocket -> idler line
+with `sag`), the part key `edge_wear: false`, and a variants build: `turrets` {variant: "base" | {`parts` (a full designed
+part list) or `drop` / `add`, `numbers`}}, `guns` (own `trunnion_y`, `gun_dx`, `axis_z`; posed in `gun_turret`'s turret;
+barrel by the sim's precedence on the data with the proposal applied), `kits` (`attach`, `for`, `variant`; hull
+coordinates, a Turret kit's node origin is the ring). `TURRETBOX` / `HULLBOX` / `HITBOX` lines give the hit-box numbers
+for the `data_proposal`. The spec is written by `/data/art/work/panzer_lanes/models_t2/luchs/tools/make_spec.py` (scratch).
+
+```bash
+blender -b --factory-startup -P assets/source/tanks/build_luchs.py -- --spec assets/source/tanks/specs/luchs.json --out assets/models/tanks/luchs.glb
+blender -b --factory-startup -P assets/source/tanks/build_luchs.py -- --spec assets/source/tanks/specs/luchs.json \
+    --variants assets/source/tanks/specs/luchs_variants.json --out assets/models/tanks/luchs_variants.glb
+```
+
 ## Pz III family (`build_pz3.py` -> `pz3_common.py`, `specs/pz3_chassis.json`, `specs/pz3.json`)
 
 Same reference-driven method and part types as the Pz IV G, in a self-contained module (`pz3_common.py`, imports only

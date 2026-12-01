@@ -325,7 +325,7 @@ realism opt-in (`paint.weathering`) as pz4g / m4_75; all four drawn in the game 
 
 ### Tier 2 models (2026-12-01)
 
-Same method, node contract, palette and realism opt-in as tiers 0-1 (models-t2 task).
+All six tier 2 vehicles are drawn in the game (lineup: review `models_t2_2026-12-01/01_lineup_t2.png`). Same method, node contract, palette and realism opt-in as tiers 0-1 (models-t2 task).
 
 - **Conversions as family variants** ([ADR 0038](../decisions/0038-conversion-models-as-family-variants.md)):
   Jagdpanzer IV ([design/models/jagdpanzer_iv](../models/jagdpanzer_iv/README.md)) and Brummbär
@@ -341,7 +341,7 @@ Same method, node contract, palette and realism opt-in as tiers 0-1 (models-t2 t
   `models.json` (casemate roofs, the M10's front roof plate).
 - **Game-camera exceptions**: the Jagdpanzer IV L/48 tube ~12 % thicker and plain darkened dunkelgelb, the brake helps the far-zoom read; the M10's M7 tube
   dark (a round-2 critic suggests olive x0.92 instead, open for David).
-- **Triangles** (bare / with kits): Jagdpanzer IV 11,286 / 13,086, Brummbär 11,300 / 13,352, M10 13,048, M24 12,448, Churchill 12,114.
+- **Triangles** (bare / with kits): Jagdpanzer IV 11,286 / 13,086, Brummbär 11,300 / 13,352, M10 13,048, M24 12,448, Churchill 12,114, Luchs 11,276 / 11,668.
 - **M24 Chaffee** (`m24`, [design/models/m24](../models/m24/README.md)): own builder `build_m24.py` (on the Stuart's helpers,
   torsion-bar running gear with 5 dual road wheels), welded hull, cast M64 shield, 75 mm M6 without a brake (tube 25-50 %
   thicker than real so it reads as a 75), .50 on the turret post, no sandshields; m4_75 olive drab, stars on the turret
@@ -351,6 +351,11 @@ Same method, node contract, palette and realism opt-in as tiers 0-1 (models-t2 t
   proud of the track), the VII's composite turret with rounded corners and a flared base; `Gun_qf75` (dark tube, brake in
   `uk_scc2_light`: a light tube vanished on this hull) and `Gun_qf95_how` (tube +45 % / collar +40 % over drawn, same
   recess, bore 5 cm lower as drawn). British SCC 2 scheme with stars (family choice). 12,114 tris.
+- **Luchs** (`luchs`, [design/models/luchs](../models/luchs/README.md)): own builder `build_luchs.py` (on the pz4g /
+  pz2 builders), interleaved running gear, the real 2 cm turret; the **designed** 5 cm fit `Turret_l_50` after the
+  Daimler-Benz VK 16.02 Leopard / Puma turret (sloped hexagonal, cast Saukopf with a chin, double-baffle brake; tube
+  r 0.065 so it reads thicker than the 2 cm), `Gun_kwk39_l60` posed for it; kit `luchs_front_plate` has a hull and a
+  turret part (`front_plates`, `front_plates_turret`). pz4g scheme. 11,276 (2 cm) / 11,668 (5 cm) tris.
 - **Data**: `shape` (incl. the ADR 0030 front / rear insets) and the configuration muzzle fitted to the measured models
   (values in each README).
 

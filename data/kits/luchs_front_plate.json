@@ -8,7 +8,8 @@
   "speed_mult": 0.97,
   "accel_mult": 0.95,
   "model_parts": [
-    "front_plates"
+    "front_plates",
+    "front_plates_turret"
   ],
   "source": "estimated",
   "refs": [

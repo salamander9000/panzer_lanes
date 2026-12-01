@@ -17,23 +17,25 @@
   },
   "shape": {
     "hull": {
-      "length_m": 4.63,
-      "width_m": 2.48,
-      "height_m": 1.4,
-      "front_inset_from_m": 0.7,
-      "front_top_inset_m": 0.7
+      "length_m": 4.64,
+      "width_m": 2.5,
+      "height_m": 1.55,
+      "front_inset_from_m": 0.85,
+      "front_top_inset_m": 0.95,
+      "rear_inset_from_m": 0.0,
+      "rear_top_inset_m": 0.0
     },
     "turret": {
-      "length_m": 1.95,
-      "width_m": 1.65,
-      "height_m": 0.62,
-      "pivot_offset_m": -0.25,
-      "box_offset_m": -0.05,
-      "ring_height_m": 1.4
+      "length_m": 1.6,
+      "width_m": 1.78,
+      "height_m": 0.53,
+      "pivot_offset_m": 0.05,
+      "box_offset_m": -0.01,
+      "ring_height_m": 1.55
     },
     "muzzle": {
       "barrel_length_m": 2.2,
-      "height_m": 1.62
+      "height_m": 1.75
     }
   },
   "turret": {
@@ -87,21 +89,25 @@
           "requires": null
         }
       ],
+      "model": {
+        "turret": "l_50"
+      },
       "labels": [
         "game_fit"
       ],
       "shape": {
         "turret": {
-          "length_m": 2.4,
-          "width_m": 1.95,
-          "height_m": 0.65,
-          "box_offset_m": -0.2
+          "length_m": 2.05,
+          "width_m": 1.84,
+          "height_m": 0.58,
+          "box_offset_m": -0.045
         },
         "muzzle": {
-          "height_m": 1.72
+          "height_m": 1.84,
+          "barrel_length_m": 3.35
         }
       },
-      "note": "Proposed fit, not built: in April 1943 it was decided to produce the Luchs with the 5 cm KwK 39 L/60 from vehicle no. 101 (the original order of 800 was to include 700 as Luchs 5 cm; Panzerspähwagen II (5 cm) VK 13.03), in a new Daimler-Benz turret with the hull hatches moved forward. No 5 cm vehicle was completed, so the turret box and gun height here are game estimates (bigger box than the 20 mm turret, which the 5 cm gun did not fit). E fighting_withdrawal: the proposal's suggestion."
+      "note": "Proposed fit, not built: in April 1943 it was decided to produce the Luchs with the 5 cm KwK 39 L/60 from vehicle no. 101 (the original order of 800 was to include 700 as Luchs 5 cm; Panzerspähwagen II (5 cm) VK 13.03), in a new Daimler-Benz turret with the hull hatches moved forward. No 5 cm vehicle was completed, so the turret box and gun height here are game estimates (bigger box than the 20 mm turret, which the 5 cm gun did not fit). E fighting_withdrawal: the proposal's suggestion. Model (models-t2, design/models/luchs/README.md): a designed `Turret_l_50` after the Daimler-Benz VK 16.02 Leopard / Puma turret (sloped hexagonal, cast Saukopf, double-baffle brake); box and muzzle measured on it."
     }
   ],
   "armour": {
@@ -218,17 +224,12 @@
     "price",
     "mobility",
     "turret.traverse_dps",
-    "shape.hull.height_m",
-    "shape.hull.front_inset_from_m",
-    "shape.hull.front_top_inset_m",
-    "shape.turret",
-    "shape.muzzle",
     "historical.offroad_speed_kmh",
     "historical.turret_traverse_dps",
     "historical.model_dims_m",
     "armour",
     "configurations[gun_50].price",
-    "configurations[gun_50].shape"
+    "configurations[gun_50].shape (designed turret)"
   ],
-  "note": "Luchs (Pz II Ausf. L, VK 13.03) at tier 2, a distinct chassis (the proposal, design/ROSTER_PROPOSAL.md T2). 50 mm fit checked (Wikipedia 'Luchs (tank)', valka.cz): the 5 cm KwK 39 L/60 was decided for production in April 1943 (700 of the 800 ordered), needing a new Daimler-Benz turret; mass production never started and no 5 cm vehicle was completed; hence label game_fit. Researched: weight, dimensions, engine, speed, armour 30 / 20 / 20 / 13, ammunition, wheel diameter. Estimated: hull roof (the 2.21 m includes the commander's hatch), turret box, front lean (three-piece beak, ~0.7 m behind the nose at the roof), gun heights. Game values: hp 480 (T2 light low end), speed 14.5 m/s (60 km/h = 16.7, capped at the 14.5 light cap), turn rates, traverse 50, price 1500 (T2 family price), no balancing. Armour (ADR 0023): front 30 @ 17, side 20 @ 5, rear 20 @ 10, roof 13. Kit: luchs_front_plate (the 20 mm plates some units bolted on). No Schürzen or engine line (no basis). Note: the gun's barrel_length_m overrides the tank's (data/README composition), so the Luchs carries the 20 mm gun file's 2.2 m and the 5 cm file's 3.6 m from its pivot -0.25 (tip ~1.0 m past the 4.63 m hull's nose: oversized, game fit)."
+  "note": "Luchs (Pz II Ausf. L, VK 13.03) at tier 2, a distinct chassis (the proposal, design/ROSTER_PROPOSAL.md T2). 50 mm fit checked (Wikipedia 'Luchs (tank)', valka.cz): the 5 cm KwK 39 L/60 was decided for production in April 1943 (700 of the 800 ordered), needing a new Daimler-Benz turret; mass production never started and no 5 cm vehicle was completed; hence label game_fit. Researched: weight, dimensions, engine, speed, armour 30 / 20 / 20 / 13, ammunition, wheel diameter. Estimated: hull roof (the 2.21 m includes the commander's hatch), turret box, front lean (three-piece beak, ~0.7 m behind the nose at the roof), gun heights. Game values: hp 480 (T2 light low end), speed 14.5 m/s (60 km/h = 16.7, capped at the 14.5 light cap), turn rates, traverse 50, price 1500 (T2 family price), no balancing. Armour (ADR 0023): front 30 @ 17, side 20 @ 5, rear 20 @ 10, roof 13. Kit: luchs_front_plate (the 20 mm plates some units bolted on). No Schürzen or engine line (no basis). Note: the gun's barrel_length_m overrides the tank's (data/README composition), so the Luchs carries the 20 mm gun file's 2.2 m and the 5 cm file's 3.6 m from its pivot -0.25 (tip ~1.0 m past the 4.63 m hull's nose: oversized, game fit). Shape measured on the drawing-built model (models-t2, design/models/luchs/README.md): hull 4.64 x 2.50 x 1.55, front inset from 0.85 / 0.95 at the top, no rear slope, ring 1.55 at +0.05, turret 1.60 x 1.78 x 0.53, gun axis 1.75."
 }

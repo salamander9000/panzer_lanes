@@ -49,7 +49,7 @@ Running (one orchestrator each, own worktree):
 - **model-realism done** (2026-12-01, 5.1, A19 pending): pz4g / m4_75 truer shapes (B053 / B054 fixed) and a shared tank surface shader with a baked weathering mask; new tank builders opt in with `paint.weathering` ([art_style](specs/art_style.md#realism-pass-2026-12-01)).
 - **models-t0 done** (2026-12-01, 3.6 art, A21 pending): Pz II Ausf. F and M5A1 Stuart models with their designed gun variants, in the game; data `shape` / barrel lengths to correct from the drawings (B129). Next: T1, then T2 models.
 - **models-t1 done** (2026-12-01, 3.6 art, A22 pending): Pz III Ausf. L (L/60, N L/24, Schürzen), StuG III Ausf. G (L/48, designed L/24 fit, StuH 42, Schürzen; casemate = gun mount as `Turret`, [ADR 0037](decisions/0037-casemate-model-gun-mount-as-turret.md)), Matilda II (2-pdr, 3-inch CS) and Crusader III (6-pdr, designed CS gun swap) in a plain SCC 2 British scheme, in the game; data `shape` / barrel lengths corrected from the drawings by **tank-data-fit** (2026-12-01): tier 0-1 hit boxes, rings and muzzles follow the models (`check_variants.gd` passes for all six), a configuration's barrel beats the shared gun file's (B105), Pz II 37 mm shows its mantlet; F4 evidence in `review/tank_data_fit_2026-12-01/`. Next: T2 models.
-- **models-t2 running** (2026-12-01, 3.6 art, A23 pending): Jagdpanzer IV, Brummbär and M10 done as conversion parts in the family variants glbs ([ADR 0038](decisions/0038-conversion-models-as-family-variants.md)), M24 Chaffee and Churchill VII / VIII on their own builders; in game, hit boxes fitted; Luchs next.
+- **models-t2 done** (2026-12-01, 3.6 art, A23 pending): Jagdpanzer IV, Brummbär and M10 done as conversion parts in the family variants glbs ([ADR 0038](decisions/0038-conversion-models-as-family-variants.md)), M24 Chaffee, Churchill VII / VIII and Luchs (designed 5 cm turret) on their own builders; all in game, hit boxes fitted; tier 0-2 has no greybox left except the planned support configurations.
 
 - **wreck-vision done** (2026-12-01, polish 2.x / 3.x, David): wrecks no longer block sight or cast fog shadows (still block movement and low shells); the wreck smoke is a short faint wisp that stops after 6 s (structures too); closer camera zoom (close 45 x 30.5 m, a 6 m hull ~265 px at 1440p). Evidence `review/wreck_vision_2026-12-01/` (info).
 
@@ -79,7 +79,7 @@ Running (one orchestrator each, own worktree):
 0. **match-items** right after match-bots: stat items + recipes ([ADR 0040](decisions/0040-stat-items-and-recipes.md), proposed; David reviews it first in a separate session).
 
 1. **Match loop** in order: match-core (done) -> match-economy (done) -> match-bots -> David plays a match on lanes_01.
-2. **Tier 0-2 models**: T0 -> T1 -> T2 (one Blender at a time); then the support builds (3.5) with the engineer /
+2. **Tier 0-2 models**: T0 -> T1 -> T2 done (2026-12-01, A21-A23 pending); then the support builds (3.5) with the engineer /
    M32 / Scorpion configurations.
 3. **Balance pass** once all tier 0-2 tanks are in and a match runs: duels within each tier, elite vs next tier, match
    pacing (incl. B058 leftovers, B100).
