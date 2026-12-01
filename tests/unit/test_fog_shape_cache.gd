@@ -91,6 +91,28 @@ func test_invalidate_makes_everything_due_within_the_budget() -> void:
 	assert_eq(c.select(vs, 2, 0.5), [(3 if not due.has(3) else (2 if not due.has(2) else 1))] as Array[int], "the one left over comes next update")
 
 
+func test_pending_while_the_budget_left_shapes_over() -> void:
+	var c := FogShapeCache.new()
+	var vs: Array[FogShapeCache.Viewer] = [_v(0, 0, 0, 100.0, true), _v(1, 5, 0), _v(2, 9, 0), _v(3, 12, 0)]
+	assert_true(c.pending(vs, 0.5), "nothing cast yet: every viewer is missing a shape")
+	for k in c.select(vs, 2, 0.5):
+		c.store(_square(vs[k].pos), vs[k])
+	assert_true(c.pending(vs, 0.5), "the budget left a viewer without a shape (the picture itself did not change)")
+	for k in c.select(vs, 2, 0.5):
+		c.store(_square(vs[k].pos), vs[k])
+	assert_false(c.pending(vs, 0.5), "all cast, nothing moved: nothing pending")
+	c.invalidate()
+	assert_true(c.pending(vs, 0.5), "a smoke change made every shape due")
+	for i in 3:
+		for k in c.select(vs, 1, 0.5):
+			c.store(_square(vs[k].pos), vs[k])
+	assert_false(c.pending(vs, 0.5), "drained after a few updates")
+	var moved: Array[FogShapeCache.Viewer] = [_v(0, 0, 0, 100.0, true), _v(1, 5.4, 0), _v(2, 9, 0), _v(3, 12, 0)]
+	assert_false(c.pending(moved, 0.5), "0.4 m < min_move_m")
+	moved[1] = _v(1, 5.5, 0)
+	assert_true(c.pending(moved, 0.5), "exactly min_move_m is due")
+
+
 func test_lit_blockers_equal_the_sims_on_a_real_match() -> void:
 	var db := DataDB.new()
 	assert_eq(db.load_dir("res://data"), PackedStringArray())

@@ -284,6 +284,7 @@ const _VIEW_DUEL_SCHEMA: Dictionary = {
 	"target_team": "int",
 	"demo_gap_m": "pos",
 	"max_fps": "int",
+	"max_sim_ms_per_frame": "nonneg",   # StepBudget: time budget of the catch-up ticks of a frame (0 = no time limit)
 	"default_loadouts?": "obj",   # tank id -> {gun?, kit?, engine?}: checked in _check_view_references
 	"sandbox_pen_spread_frac?": "frac",   # the sandbox pen spread switch's value (SandboxSettings)
 	"sandbox_readout_range_m?": "nonneg",   # the loadout panel reads the penetration numbers at this distance
@@ -335,6 +336,9 @@ const _VIEW_FOG_SCHEMA: Dictionary = {
 	"margin_m": "nonneg",
 	"update_hz": "pos",
 	"circle_segments": "int+",
+	"refine_tol_m": "pos",   # a ray is added where the outline is farther than this from the chord (FogView)
+	"shape_budget": "int+",   # other viewers whose sight polygon is recast per mask update (FogShapeCache)
+	"min_move_m": "nonneg",   # a viewer must have moved this far since its shape was cast to be recast
 	"lit_grow_m": "nonneg",
 	"hide_sight_ring": "bool",
 }
@@ -455,6 +459,23 @@ const _VIEW_CONTROLS_SCHEMA: Dictionary = {
 	},
 	"abilities": {"keys": {"Q": "str", "E": "str"}, "pick_keys": "strs"},
 	"minimap_key": "str",   # OS key name (physical-key independent): toggles the minimap
+	"fps_key": "str",   # OS key name: toggles the fps readout (PerfOverlay)
+}
+
+## `perf.json`: the fps readout (PerfOverlay).
+const _VIEW_PERF_SCHEMA: Dictionary = {
+	"overlay": {
+		"x_px": "float",
+		"y_px": "float",
+		"font_size": "int+",
+		"color": "color",
+		"outline_color": "color",
+		"outline_px": "nonneg",
+		"window_s": "pos",
+		"low_percent": "pos",
+		"update_hz": "pos",
+		"max_frame_s": "pos",   # a frame longer than this (a pause, a hitch) is not recorded
+	},
 }
 
 ## Icon shapes `AbilityIcons` can draw (`hud.json` `ability_ui.icons.<ability id>.shape`).
@@ -1868,6 +1889,8 @@ func _load_view(root: String) -> void:
 				_check_ability_ui(d, rel)
 			"fog":
 				_check_obj(d, _VIEW_FOG_SCHEMA, rel, "")
+			"perf":
+				_check_obj(d, _VIEW_PERF_SCHEMA, rel, "")
 			"sandbox":
 				_check_obj(d, _VIEW_SANDBOX_SCHEMA, rel, "")
 			"hud_themes":

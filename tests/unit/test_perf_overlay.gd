@@ -26,3 +26,38 @@ func test_text() -> void:
 	assert_eq(PerfOverlay.text_for(f, 4.14, 1.0), "45 fps  1% low 30  sim 4.1 ms")
 	assert_eq(PerfOverlay.text_for(PackedFloat32Array(), 0.0), "-- fps")
 
+
+
+func _overlay() -> PerfOverlay:
+	var o: PerfOverlay = autofree(PerfOverlay.new())
+	var db := DataDB.new()
+	assert_eq(db.load_dir("res://data"), PackedStringArray())
+	o.setup(db.view("perf")["overlay"])
+	o.set_on(true)
+	return o
+
+
+func test_a_pause_is_not_recorded_as_a_frame() -> void:
+	var o := _overlay()
+	var t := 1_000_000
+	for i in 10:
+		o.note_frame_at(t, 1.0)
+		t += 16_000
+	assert_eq(o.frames_ms().size(), 9, "the first call only starts the clock")
+	t += 30_000_000   # a 30 s pause
+	o.note_frame_at(t, 1.0)
+	assert_eq(o.frames_ms().size(), 9, "the frame after the pause is ignored")
+	t += 16_000
+	o.note_frame_at(t, 1.0)
+	assert_eq(o.frames_ms().size(), 1, "the next frame counts again (the ones before the pause are older than the window)")
+	assert_almost_eq(PerfOverlay.low_fps(o.frames_ms(), 1.0), 62.5, 0.01, "no 30 s frame in the 1 % low")
+
+
+func test_frames_older_than_the_window_are_dropped() -> void:
+	var o := _overlay()
+	var t := 7_200_000_000   # two hours into the session: times are relative, no precision loss
+	for i in 400:   # 400 frames of 20 ms = 8 s > window_s
+		o.note_frame_at(t, 1.0)
+		t += 20_000
+	var window_s := float(o._cfg["window_s"])
+	assert_almost_eq(float(o.frames_ms().size()) * 0.02, window_s, 0.05, "about window_s of frames kept")

@@ -6,7 +6,8 @@ extends Label
 
 var _cfg: Dictionary = {}
 var _frames_ms: PackedFloat32Array = PackedFloat32Array()   # ring of the last `window_s` seconds of frame times
-var _times_s: PackedFloat32Array = PackedFloat32Array()
+var _times_s: PackedFloat64Array = PackedFloat64Array()   # when each frame ended, seconds since the overlay was switched on (float64: no precision loss over hours)
+var _start_us: int = 0
 var _last_us: int = 0
 var _since_text_s: float = 0.0
 var _sim_ms_sum: float = 0.0
@@ -21,8 +22,13 @@ func setup(cfg: Dictionary) -> void:
 	position = Vector2(float(cfg["x_px"]), float(cfg["y_px"]))
 	add_theme_font_size_override(&"font_size", int(cfg["font_size"]))
 	add_theme_color_override(&"font_color", ViewUtil.color(cfg["color"]))
-	add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.9))
-	add_theme_constant_override(&"outline_size", 4)
+	add_theme_color_override(&"font_outline_color", ViewUtil.color(cfg["outline_color"]))
+	add_theme_constant_override(&"outline_size", int(cfg["outline_px"]))
+
+
+## The frame times (ms) kept for the last `window_s` seconds.
+func frames_ms() -> PackedFloat32Array:
+	return _frames_ms
 
 
 ## Shows or hides it (the history starts fresh when it appears).
@@ -31,6 +37,7 @@ func set_on(on: bool) -> void:
 	_frames_ms.clear()
 	_times_s.clear()
 	_last_us = 0
+	_start_us = 0
 	_since_text_s = 1.0e9
 	_sim_ms_sum = 0.0
 	_sim_n = 0
@@ -38,22 +45,30 @@ func set_on(on: bool) -> void:
 
 ## One rendered frame: [param sim_ms] is what its sim ticks took. Nothing happens while the overlay is hidden.
 func note_frame(sim_ms: float) -> void:
+	note_frame_at(Time.get_ticks_usec(), sim_ms)
+
+
+## [method note_frame] with the clock reading [param now] (microseconds) given (tests).
+func note_frame_at(now: int, sim_ms: float) -> void:
 	if not visible:
 		return
-	var now := Time.get_ticks_usec()
+	if _start_us == 0:
+		_start_us = now
 	if _last_us > 0:
 		var dt := float(now - _last_us) / 1000.0
-		_frames_ms.append(dt)
-		_times_s.append(float(now) / 1.0e6)
-		_sim_ms_sum += sim_ms
-		_sim_n += 1
-		var horizon := float(now) / 1.0e6 - float(_cfg["window_s"])
-		var drop := 0
-		while drop < _times_s.size() and _times_s[drop] < horizon:
-			drop += 1
-		if drop > 0:
-			_frames_ms = _frames_ms.slice(drop)
-			_times_s = _times_s.slice(drop)
+		if dt <= float(_cfg["max_frame_s"]) * 1000.0:   # a pause or a hitch longer than that is not a frame of the game
+			_frames_ms.append(dt)
+			var t_s := float(now - _start_us) / 1.0e6
+			_times_s.append(t_s)
+			_sim_ms_sum += sim_ms
+			_sim_n += 1
+			var horizon := t_s - float(_cfg["window_s"])
+			var drop := 0
+			while drop < _times_s.size() and _times_s[drop] < horizon:
+				drop += 1
+			if drop > 0:
+				_frames_ms = _frames_ms.slice(drop)
+				_times_s = _times_s.slice(drop)
 	_last_us = now
 	_since_text_s += float(_frames_ms[_frames_ms.size() - 1]) / 1000.0 if not _frames_ms.is_empty() else 0.0
 	if _since_text_s >= 1.0 / float(_cfg["update_hz"]):

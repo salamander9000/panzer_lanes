@@ -133,8 +133,10 @@ func update(delta: float) -> void:
 	if _since_s < 1.0 / float(_cfg["update_hz"]):
 		return
 	var sig := _signature_of(_match.state)
-	if sig == _signature:
-		return
+	if sig == _signature:   # nothing moved: still go on while shapes are due that the budget left over (smoke change, new viewers)
+		var sources_unused: Dictionary = {}
+		if not _cache.pending(_viewers_of(_match.state, sources_unused), float(_cfg["min_move_m"])):
+			return
 	_signature = sig
 	_since_s = 0.0
 	var smokes := _smoke_signature(_match.state)
@@ -142,6 +144,21 @@ func update(delta: float) -> void:
 		_smoke_sig = smokes
 		_cache.invalidate()
 	refresh(false)
+
+
+## The sight viewers of the player's team now (its living tanks, then its wave units and structures in match mode);
+## [param sources] gets key -> TankState / UnitState.
+func _viewers_of(state: MatchState, sources: Dictionary) -> Array[FogShapeCache.Viewer]:
+	var team := state.tanks[_viewer_id].team
+	var viewers: Array[FogShapeCache.Viewer] = []
+	for t in state.tanks:
+		if t.team == team and t.alive:
+			viewers.append(FogShapeCache.Viewer.make(t.id, t.pos, t.pivot(), Vision.own_range(state, t), t.id == _viewer_id))
+			sources[t.id] = t
+	for u in Vision.unit_viewers(state, team):   # match mode: the team's wave vehicles and structures
+		viewers.append(FogShapeCache.Viewer.make(FogShapeCache.UNIT_KEY + u.id, u.pos, u.pos, u.def.sight_m))
+		sources[FogShapeCache.UNIT_KEY + u.id] = u
+	return viewers
 
 
 ## Redraws the mask now from the sim state (also the first frame, where every shape is computed). Later updates recompute only the shapes of
@@ -153,16 +170,8 @@ func refresh(full: bool = true) -> void:
 	var state := _match.state
 	var segs := int(_cfg["circle_segments"])
 	var tol := float(_cfg["refine_tol_m"])
-	var team := state.tanks[_viewer_id].team
-	var viewers: Array[FogShapeCache.Viewer] = []
 	var sources: Dictionary = {}   # key -> TankState / UnitState
-	for t in state.tanks:
-		if t.team == team and t.alive:
-			viewers.append(FogShapeCache.Viewer.make(t.id, t.pos, t.pivot(), Vision.own_range(state, t), t.id == _viewer_id))
-			sources[t.id] = t
-	for u in Vision.unit_viewers(state, team):   # match mode: the team's wave vehicles and structures
-		viewers.append(FogShapeCache.Viewer.make(FogShapeCache.UNIT_KEY + u.id, u.pos, u.pos, u.def.sight_m))
-		sources[FogShapeCache.UNIT_KEY + u.id] = u
+	var viewers := _viewers_of(state, sources)
 	var live: Array[int] = []
 	for v in viewers:
 		live.append(v.key)

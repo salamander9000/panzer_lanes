@@ -98,6 +98,12 @@ func select(viewers: Array[Viewer], budget: int, min_move_m: float) -> Array[int
 	return out
 
 
+## True while [method select] would still hand out a shape (a dirty entry, a viewer without a shape or with another range, one drifted at least
+## [param min_move_m] or the own tank moved): [FogView] keeps updating then even when nothing moved, since [method select] casts at most the budget at a time.
+func pending(viewers: Array[Viewer], min_move_m: float) -> bool:
+	return not select(viewers, 1, min_move_m).is_empty()
+
+
 ## How far (m) [param v] is from where [param e] was computed: the larger of its centre's and its pivot's movement.
 static func drift(e: Entry, v: Viewer) -> float:
 	return maxf(e.pos.distance_to(v.pos), e.pivot.distance_to(v.pivot))
