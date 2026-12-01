@@ -1790,6 +1790,11 @@ func test_models_json_is_checked() -> void:
 	_assert_error(_load_with_view("models", d), ["models.test_pz.team_plate_size_m", "two numbers"])
 	d["models"]["test_pz"]["team_plate_size_m"] = [0.7, 0.0]
 	_assert_error(_load_with_view("models", d), ["models.test_pz.team_plate_size_m", "above 0"])
+	d = _fixture_models()
+	d["models"]["test_pz"]["camo"] = true
+	assert_eq(_load_with_view("models", d), PackedStringArray(), "optional camo flag accepted")
+	d["models"]["test_pz"]["camo"] = "yes"
+	_assert_error(_load_with_view("models", d), ["models.test_pz.camo", "true or false"])
 
 
 func test_models_json_per_configuration_team_plate_is_checked() -> void:

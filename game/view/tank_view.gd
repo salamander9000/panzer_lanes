@@ -7,7 +7,9 @@ extends Node3D
 ## `tank`: the greybox is the hit box picture. Both have a team marker plate on the ground. [method update] places it from
 ## the interpolated sim state; a model also moves (track scroll, gun recoil, hull pitch and bob, wreck pose, see
 ## [TankMotion]). The model is the base glb plus the parts of the loadout in `<id>_variants.glb` ([VariantAssembly]: gun,
-## turret, hull, kit meshes from the [TankDef]). No rules: it only draws.
+## turret, hull, kit meshes from the [TankDef]). A tank with baked textures has `<id>_body` materials (tank_baked.gdshader); its
+## `models.json` entry may set `"camo": true` for the camouflage twin (`<id>_body_camo.tres`, [method ViewUtil.camo_variant]).
+## No rules: it only draws.
 
 ## Hull frame (position and heading of the tank); children: the body (model) or hull boxes (greybox), the turret root.
 var hull_root: Node3D = Node3D.new()
@@ -261,7 +263,10 @@ func _build_model(marker_col: Color) -> bool:
 	var extras: Variant = (nodes["Hull"] as Node3D).get_meta("extras", {})
 	if extras is Dictionary and (extras as Dictionary).has("track_link_pitch_m"):
 		_link_pitch_m = float(extras["track_link_pitch_m"])
-	# one copy per shared material (tank_palette) and per track side (tank_track): scrolling and wreck tint are per tank
+	# one copy per shared material (tank_palette, <id>_body) and per track side (tank_track): scrolling and wreck tint are per tank.
+	# A baked body material (<id>_body.tres) becomes its camouflage twin (<id>_body_camo.tres) when the entry has `"camo": true` or
+	# the environment variable PL_TANK_CAMO=1 is set (screenshots).
+	var camo := bool(entry.get("camo", false)) or OS.get_environment("PL_TANK_CAMO") == "1"
 	var copies: Dictionary = {}
 	_track_mats.resize(2)
 	_collect_meshes(root)
@@ -275,6 +280,8 @@ func _build_model(marker_col: Color) -> bool:
 			var src := mi.get_active_material(s)
 			if not (src is StandardMaterial3D or src is ShaderMaterial):
 				continue
+			if camo:
+				src = ViewUtil.camo_variant(src)
 			var copy: Material
 			if side_idx >= 0:
 				copy = src.duplicate() as Material

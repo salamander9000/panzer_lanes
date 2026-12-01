@@ -1858,7 +1858,7 @@ func _check_ability_ui(d: Dictionary, rel: String) -> void:
 			_check_obj(icons[id], {"shape": "enum:" + "|".join(_ICON_SHAPES), "color": "color"}, rel, path)
 
 
-## Extra models check: every `models.<tank id>` entry has a `res://` scene path and a three-number `offset_m`.
+## Extra models check: every `models.<tank id>` entry has a `res://` scene path and a three-number `offset_m`; optional `camo` (bool: draw the camouflage material twin).
 ## (That the tank id exists is checked in [method _check_view_references].)
 func _check_models(d: Dictionary, rel: String) -> void:
 	_check_model_table(d, "models", rel)
@@ -1875,7 +1875,7 @@ func _check_model_table(d: Dictionary, key: String, rel: String) -> void:
 		if not (entry is Dictionary):
 			_err(rel, path, "expected an object, got %s" % _describe(entry))
 			continue
-		_check_obj(entry, {"scene": "str", "offset_m": "vec3", "team_plate_position_m?": "vec3", "team_plate_size_m?": "vec2"},
+		_check_obj(entry, {"scene": "str", "offset_m": "vec3", "team_plate_position_m?": "vec3", "team_plate_size_m?": "vec2", "camo?": "bool"},
 				rel, path)
 		var plate_size: Variant = (entry as Dictionary).get("team_plate_size_m")
 		if _is_vec2(plate_size) and (float(plate_size[0]) <= 0.0 or float(plate_size[1]) <= 0.0):

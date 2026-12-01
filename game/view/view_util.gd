@@ -55,6 +55,18 @@ static func set_scroll_v(mat: Material, v: float) -> void:
 		(mat as StandardMaterial3D).uv1_offset = Vector3(0.0, v, 0.0)
 
 
+## The camouflage twin of a baked body material: `<id>_body.tres` -> `<id>_body_camo.tres` next to it (the same shader, the
+## camouflage albedo). [param mat] itself when it is not a body material or has no twin.
+static func camo_variant(mat: Material) -> Material:
+	var path := mat.resource_path
+	if not path.ends_with("_body.tres"):
+		return mat
+	var twin := path.trim_suffix(".tres") + "_camo.tres"
+	if not ResourceLoader.exists(twin):
+		return mat
+	return load(twin) as Material
+
+
 ## Box mesh instance of [param size] with [param mat].
 static func box(size: Vector3, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

@@ -1,0 +1,31 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/textures/tanks/tank_baked.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/tanks/pz4g/pz4g_albedo_camo.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/textures/tanks/pz4g/pz4g_normal.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/textures/tanks/pz4g/pz4g_orm.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/tanks/tank_detail.png" id="5"]
+
+[resource]
+resource_name = "pz4g_body_camo"
+shader = ExtResource("1")
+shader_parameter/albedo_map = ExtResource("2")
+shader_parameter/normal_map = ExtResource("3")
+shader_parameter/orm_map = ExtResource("4")
+shader_parameter/albedo_tint = Color(1, 1, 1, 1)
+shader_parameter/uv_offset = Vector2(0, 0)
+shader_parameter/roughness = 1.0
+shader_parameter/metallic = 1.0
+shader_parameter/specular = 0.5
+shader_parameter/normal_strength = 1.0
+shader_parameter/ao_strength = 1.0
+shader_parameter/ao_light_affect = 0.25
+shader_parameter/ao_albedo = 0.0
+shader_parameter/detail_texture = ExtResource("5")
+shader_parameter/detail_strength = 1.0
+shader_parameter/detail_scale_m = 0.5
+shader_parameter/detail_albedo = 0.05
+shader_parameter/detail_roughness = 0.08
+shader_parameter/detail_normal = 0.25
+shader_parameter/detail_fade_near_m = 12.0
+shader_parameter/detail_fade_far_m = 40.0

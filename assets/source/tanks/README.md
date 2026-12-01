@@ -27,6 +27,8 @@ Options: `--detail high|low` (default high), `--shading soft|crisp|faceted` (def
 | `build_tank.py` | the builder |
 | `render_views.py` | approval renders: game camera (from `data/view/camera.json`), close-ups, side view with the real-dimension outline, wireframe, turret/gun extreme poses; `--weathering preview` mixes towards dust / mud by the vertex alpha |
 | `check_weathering.gd` | headless Godot: vertex colour alpha (weathering mask) per mesh of imported glbs |
+| `texture_bake.py`, `bake/` | texture bake post-process (atlas, albedo / normal / ORM, camo option), see [Texture bake](#texture-bake) |
+| `bake_look.py` | Cycles look check of a baked tank (close-ups, game camera at ~100 / ~200 px hull) |
 | `palette.json` | the one shared palette: swatches, camo patterns, track texture |
 | `specs/<id>.json` | one spec per tank |
 
@@ -348,6 +350,62 @@ blender -b --factory-startup -P assets/source/tanks/build_crusader.py -- --spec 
 blender -b --factory-startup -P assets/source/tanks/build_crusader.py -- --spec assets/source/tanks/specs/crusader.json \
     --variants assets/source/tanks/specs/crusader_variants.json --out assets/models/tanks/crusader_variants.glb
 ```
+
+## Texture bake
+
+(2026-12-01, look pending David.) A post-process on the builder's glbs (any builder: tanks now, wave units later) that replaces the flat palette look
+with one painted, weathered texture set per model ([ADR 0010 amendment 2026-12-01](../../../design/decisions/0010-stylised-low-poly-own-builder.md)).
+It never edits a builder or a spec. Rollout to another tank = run its builder, then the bake (+ an optional
+`bake/<id>.json`).
+
+```bash
+blender -b --factory-startup -P assets/source/tanks/build_<id>.py -- ...          # as before (writes the unbaked glbs)
+blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank <id> [--size 2048] [--device CUDA|OPTIX|CPU] [--reuse-bake] [--no-export]
+blender -b --factory-startup -P assets/source/tanks/bake_look.py -- --tank <id> --out /data/art/work/panzer_lanes/tank_texture/renders \
+    [--albedo albedo|albedo_camo] [--views close,rear,game100,game200] [--variant Turret=Turret_t23,Gun=Gun_m1a1_76]
+```
+
+Bake time (GTX 1080 Ti, CUDA, 2048 px): pz4g 3.7 min, m4_75 4.7 min (Cycles ~2.5-3.6 min, composite ~1 min);
+`--reuse-bake` (composite + export only, for look tuning) ~1-1.5 min. CPU works too (pz4g ~5.5 min on 8 threads).
+
+- **Input / idempotency**: when `assets/models/tanks/<id>.glb` / `<id>_variants.glb` are unbaked (no `<id>_body`
+  material: the builder just ran), they are copied to `/data/art/work/panzer_lanes/tank_texture/<id>/input/` and baked;
+  when they are already baked, that copy is the input. Two runs give byte-identical PNGs and glbs (checked, GPU).
+  A fresh checkout without the copy: rerun the builder first (the script says so).
+- **Unwrap**: glbs imported with merged vertices, both files together; meshes identical to another (the variants'
+  copies of base parts: `Gun_kwk40_l48`, `Hull_m4a1`, `Turret_m34a1`, `Gun_m3_75`) share its islands. Smart UV
+  Project (66 deg), islands averaged to one texel density, then scaled by `unwrap.density` (running gear 0.55) and
+  `down_facing` (undersides 0.35), packed with rotation, 4 px gaps, inside 0..1 (Blender 5.3's `FRACTION` margin
+  collapses islands, so `ADD` is used and the result rescaled). pz4g ~3000 islands, 132 px/m (7.6 mm/px); m4_75
+  (2 hulls, 3 turrets) ~4000 islands, 101 px/m. Most islands are the builder's many separate small parts.
+- **Cycles passes** (fixed seed, emission bakes, margin 0, per-pixel coverage pass): palette UV (-> which swatch /
+  camo cell each texel is), vertex colour RGB (builder shading) and alpha (weather mask), world position and normal,
+  object index, AO (1.1 m; per **configuration**: variant parts are baked with the base parts they replace hidden and
+  their own turret / gun / hull shown), cavity AO (9 cm, local). Caches: `<work>/<id>/bake_<size>/*.npy`.
+- **Sharp edges** from the mesh (dihedral > 28 deg, convex / concave), sampled every 6 mm per object; texel distance
+  to them = the edge mask (wear 1-4.5 cm wide).
+- **Composite** (numpy, seeded value noise in world space; all numbers in `bake/defaults.json`, per tank overrides in
+  `bake/<id>.json`): period tones per swatch (`paint.tones`; the palette camo re-toned per tone) x vertex shading,
+  panel and mottle variation, sun fade on tops; edge wear (lighter worn paint, broken in long stretches) and chips
+  (primer / steel, slightly metallic and dented); cavity grime; vertical grime / rust streaks; exhaust soot around
+  `exhaust_rust` / `rust` texels; a dirt film growing toward the ground; dust (up-facing, corners, the builder mask)
+  and mud / splashes low down (wet at the very bottom); baked AO and cavity multiplied into the albedo. Markings
+  (white / black / red cells) get about half the weathering. Normal map from a height field (cast grain where
+  `cast` says, faint plate grain, weld beads in inside corners, chip dents, mud relief), differentiated in UV space,
+  so it is tangent space for the atlas UV (OpenGL, Y+).
+- **Camo option** (`camo_option`, -> `<id>_albedo_camo.png`): `spray3` = ridged-noise bands of two colours over the
+  base (pz4g: Olivgruen bands, thin Rotbraun lines), `patches` = hard-ish blobs (m4_75: US 1944 black over OD).
+  Running gear excluded (`paint.camo_exclude_nodes`).
+- **Output**: `assets/textures/tanks/<id>/<id>_albedo.png`, `_albedo_camo.png` (sRGB, contain paint + vertex shading
+  + weather + AO: the game material must not multiply vertex colour or palette again), `_normal.png`, `_orm.png`
+  (R AO incl. cavity, G roughness, B metallic), 2048 px. Body meshes (material not `tank_track`): TEXCOORD_0 = atlas,
+  TEXCOORD_1 = palette UV, COLOR_0 kept, material `<id>_body` with a 512 px preview albedo embedded. Tracks, node
+  names, hierarchy, extras, transforms and `Muzzle*` empties unchanged (`check_variants.gd` gives the same result as on the
+  builder output). 1024 px: no visible difference at the game camera (100-200 px hull), softer chips close up.
+- **Debug**: `BAKE_DEBUG_MASKS=1` writes every mask as PNG to `<work>/<id>/masks/`; `UNWRAP_ONLY=1` stops after the
+  unwrap (island count, density).
+- **Not done yet**: markings stay the builder's bitmap geometry (stair-stepped crosses / numbers close up); no CC0
+  texture is used yet (all procedural), hidden faces (hull floor, turret underside) still take atlas space.
 
 ## Not built yet (for the next tanks)
 

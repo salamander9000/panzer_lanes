@@ -1,0 +1,48 @@
+{
+	"_doc": "M4A1 (75) + variants (M4A2 welded hull, T23 / 105 turrets). Default albedo = plain olive drab; camo option = US 1944 black-over-OD patches (FM 5-20 style, hard-ish edges).",
+	"id": "m4_75",
+	"camo_option": {
+		"kind": "patches",
+		"colours": {
+			"a": [
+				24,
+				24,
+				22
+			]
+		},
+		"a": {
+			"scale": 1.3,
+			"threshold": [
+				0.515,
+				0.53
+			],
+			"warp": 0.6,
+			"seed": 5
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"cast": [
+		{
+			"nodes": [
+				"Turret",
+				"Turret_m34a1",
+				"Turret_t23",
+				"Turret_m4_105",
+				"Gun_m4_105"
+			]
+		},
+		{
+			"nodes": [
+				"Hull",
+				"Hull_m4a1"
+			],
+			"z_min": 1.05
+		}
+	]
+}

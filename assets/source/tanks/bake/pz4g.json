@@ -1,0 +1,52 @@
+{
+	"_doc": "Pz IV G late (spec: dunkelgelb + ger_late_patches camo from the palette). Default albedo = the spec's paint (palette patches, re-toned); camo option = soft sprayed three-tone (Dunkelgelb, Olivgruen bands, thin Rotbraun lines) in world space.",
+	"id": "pz4g",
+	"camo_option": {
+		"kind": "spray3",
+		"colours": {
+			"base": "dunkelgelb",
+			"a": "olivgruen",
+			"b": "rotbraun"
+		},
+		"a": {
+			"scale": 1.6,
+			"threshold": [
+				0.9,
+				0.94
+			],
+			"warp": 0.5,
+			"seed": 11
+		},
+		"b": {
+			"scale": 1.4,
+			"threshold": [
+				0.935,
+				0.96
+			],
+			"warp": 0.5,
+			"seed": 23
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"edge_wear": {
+		"chip_colour": [
+			74,
+			52,
+			40
+		]
+	},
+	"cast": [
+		{
+			"nodes": [
+				"Turret"
+			],
+			"front_m": 0.24
+		}
+	]
+}
