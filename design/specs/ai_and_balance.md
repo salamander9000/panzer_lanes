@@ -125,7 +125,7 @@ tools/batch.sh duel --a <tank> --b <tank> [--runs 200] [--seed 1] [--start heado
 - Run i uses seed `S + i`, map `duel_arena`. `--swap on` (default): odd runs put tank b in seat 0, because the map's
   starts are not symmetric; metrics are per tank plus a "seat 0 wins" line. A run ends on a kill (`kill`, both dead
   the same tick = `mutual`) or at `--max-s` (`timeout`, draw, `ttk_s` null). Exit 1 on bad usage (incl. `--runs 0`,
-  unknown tank / level), `match` mode exits 2 (Phase 2).
+  unknown tank / level). *(`match` mode: [Match batch](#match-batch-38-tool-half-toolsmatch_batchgd), since match-bots.)*
 - Output `out/batch/<YYYYmmdd-HHMMSS>_duel_<a>_<b>.jsonl` (or `--out`), one line per run, sorted keys, 3-decimal
   floats, no timing fields: `run, seed, start, tank_a, tank_b, level_a, level_b, seat_of_a, winner (a|b|draw),
   end_reason, ttk_s, a: {...}, b: {...}`; per tank: `shots, hits, kills, results {pen, partial, chip, ricochet},
@@ -545,3 +545,37 @@ var cmd: TankCommand = bot.command_for_tick(match)          # once per tick befo
   respawn x3 one HQ fell. The bot side cannot beat that with equal bots; the levers that would: respawn time growing with the match time or with a team's recent deaths,
   fewer / weaker HQ bunkers or a smaller HQ (hp 3000 is about 40 hits while a bunker kills a tank in 5), the HQ in range of a shell from the depot ring, an HQ gate that
   does not need the depot to be held for minutes (the depot flips back in 20-120 s). The 5v2 controlled push still ends the match (HQ down at 14:25).
+
+### Match batch (3.8 tool half, `tools/match_batch.gd`)
+
+```bash
+tools/batch.sh match [--runs 20] [--seed 1] [--map lanes_01] [--bots 5v5] [--level normal] [--level-a L] [--level-b L] [--minutes 30]
+    [--roster sides|mirror] [--mirror-side germany] [--swap on|off] [--abilities on|off] [--jobs N] [--first-run K] [--out path] [--print-lines] [--quiet]
+tools/batch.sh match-summary <files...> [--out summary.json]
+```
+
+- Every seat is a `MatchBot` (`MatchSeats.make_setup`: tier 0 stock tanks, seats interleave the teams); run i uses seed S + i; `--swap on` puts the sides
+  on the other teams in odd runs (`--level-a` / `--level-b` follow the side: a = germany; in mirror the group on team 0 in even runs); `--minutes` is the
+  time-out (default `MatchBatch.DEFAULT_MINUTES` 30); the loop stops when `state.winner >= 0`. Bad usage exits 1.
+- One JSON line per run (sorted keys, 3-decimal floats, no timing) in `out/batch/<stamp>_match_<map>_<bots>.jsonl` plus `<name>.summary.json` (the
+  summary; `perf` with wall time only there); the summary is built from the re-read lines, so serial, `--jobs` and `match-summary` agree byte for byte.
+  `--jobs N` (capped at the processor count) runs N headless Godot processes, one run each, merged in run order; a failed job's output is lost.
+- Line keys: `outcome` / `winner_team` / `winner_side` / `end_reason` / `length_s`, `hq_hp_by_min` (per team), `hq_destroyed_s`, `captures`,
+  `depot_hold_s` (counts the starting ownership of home depots), `gold_lead_8min`; per seat `team, side, role, lane, earned_by_min` (cumulative, = gold +
+  spent - start gold), `gold_reasons` incl. passive, `tanks_bought`, `tier_up_s`, `upgrades`, `items`, kills / deaths / assists, damage, `mode_shares`,
+  `stuck`, `shop_sent`, `shop_refused`; per team kills / deaths by family, `ttk_s` (first damaging hit of a life to its death), `waves_alive_by_min`,
+  wave units destroyed / lost, gold by reason.
+- Summary: win rate per team / side / group, draws, time-outs, end reasons, length and first capture / HQ kill quantiles, gold earned at 5 / 10 / 15 min
+  per role, tier-up medians per team / side, buys per role / family, kills and deaths per family, TTK, waves alive per minute, mode shares per role,
+  stuck, `shop_refused`, snowball table (lead at minute 8 in % of the trailing team's gold), ticks per wall second.
+- Tests `tests/unit/test_match_batch.gd` (option parsing, keys, determinism, `--jobs 2` = `--jobs 1`, mode shares sum to 1). The duel batch is unchanged.
+
+**Sanity batch (2026-12-01, before the playtest fixes and the siege round; `--runs 12 --seed 1 --level normal --minutes 25 --jobs 6`, nothing tuned):**
+12 of 12 time-outs, no HQ kill (both HQs at 3000 in 11 runs, 2997 in one); first depot capture median 129 s (110-759 s, 9 runs); tier-ups (first tank
+of that tier bought, median) Germany T1 211 s / T2 465 s, Allies T1 237 s / T2 473 s (T1 reached by 97 of 120 seats, T2 by 102); gold earned per seat
+(median) 1608 / 4030 / 7115 at 5 / 10 / 15 min; TTK median 25.1 s (p25 13.1, p75 71.0); waves alive (mean) Allies 13.8 / 17.6 / 22.7 / 29.8 at 5 / 10 / 15 / 20 min vs
+Germany 9.7 / 9.8 / 10.2 / 17.8; kills Allies > Germany in 10 of 12 runs; mode shares about fight 45 %, capture 15-21 %, advance 12 %, dead 8-13 %, recall + heal
+~11 %, assault 0-1 %; stuck 993 in 12 runs, `shop_refused` 0, bot errors 0; 329 ticks per wall second over 6 processes (~55-80 per process). Two scratch
+experiments (data changed in a copy only, 8 runs each): `hq_needs_depot` false -> 8 / 8 time-outs, 0 HQ damage; `respawn_s` x3 -> 1 HQ kill (24:52).
+The siege / late push round (above) did not change it either. The stall is open for the architect / David (B159).
+
