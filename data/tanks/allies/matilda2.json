@@ -19,21 +19,21 @@
     "hull": {
       "length_m": 5.61,
       "width_m": 2.59,
-      "height_m": 1.85,
+      "height_m": 1.52,
       "front_inset_from_m": 1.2,
       "front_top_inset_m": 0.25
     },
     "turret": {
-      "length_m": 1.95,
-      "width_m": 1.85,
-      "height_m": 0.66,
-      "pivot_offset_m": 0.2,
-      "box_offset_m": 0.1,
-      "ring_height_m": 1.85
+      "length_m": 1.85,
+      "width_m": 1.71,
+      "height_m": 0.725,
+      "pivot_offset_m": 0.17,
+      "box_offset_m": 0.07,
+      "ring_height_m": 1.52
     },
     "muzzle": {
-      "barrel_length_m": 2.7,
-      "height_m": 2.1
+      "barrel_length_m": 2.37,
+      "height_m": 1.88
     }
   },
   "turret": {
@@ -81,8 +81,8 @@
       ],
       "shape": {
         "muzzle": {
-          "barrel_length_m": 2.0,
-          "height_m": 2.1
+          "barrel_length_m": 2.335,
+          "height_m": 1.88
         }
       },
       "note": "Historical: Matilda II Mk IV CS (HQ-level close-support tanks, Australians in the Pacific), 3-inch howitzer instead of the 2-pdr; its main round was smoke (E smoke_shell). Hull, armour and turret box are the family's; only the muzzle (short howitzer tube) is overridden."
@@ -211,13 +211,12 @@
     "mobility.turn_dps",
     "mobility.turn_dps_moving",
     "turret.traverse_dps",
-    "shape.hull",
-    "shape.turret",
-    "shape.muzzle",
+    "shape.hull.front_inset_from_m",
+    "shape.hull.front_top_inset_m",
     "configurations[1].price",
     "historical.hull_roof_height",
     "historical.model_dims_m",
     "armour"
   ],
-  "note": "Tier 1 heavy (family matilda2), UK. 2-pdr (stock, E steady_advance) and the 3-inch CS (E smoke_shell, whose ability data come later), Scorpion stays planned. Early heavy asymmetry (no German heavy at T1) is intentional (proposal). No kits / engines (the side skirt is part of the real hull sides). Researched: armour, weight, engine, speeds, elevation, dimensions, guns. Game values are first guesses: 7.5 m/s = 27 km/h vs 24 real, hp 650 (heavy +30 % of the T1 500), traverse 35, hit boxes estimated from the published length / width / height (no drawing measured): hull 5.61 x 2.59 x 1.85 m, front leans back from 1.2 m (0.25 m at the top: the vertical 78 mm front plate), dome turret 1.95 x 1.85 x 0.66 m on a 1.85 m ring, pivot +0.2 m, box +0.1 m, muzzle 2.7 m at 2.1 m (2.0 m for the CS howitzer)."
+  "note": "Tier 1 heavy (family matilda2), UK. 2-pdr (stock, E steady_advance) and the 3-inch CS (E smoke_shell, whose ability data come later), Scorpion stays planned. Early heavy asymmetry (no German heavy at T1) is intentional (proposal). No kits / engines (the side skirt is part of the real hull sides). Researched: armour, weight, engine, speeds, elevation, dimensions, guns. Game values are first guesses: 7.5 m/s = 27 km/h vs 24 real, hp 650 (heavy +30 % of the T1 500), traverse 35, hit boxes estimated from the published length / width / height (no drawing measured): hull 5.61 x 2.59 x 1.85 m, front leans back from 1.2 m (0.25 m at the top: the vertical 78 mm front plate), dome turret 1.95 x 1.85 x 0.66 m on a 1.85 m ring, pivot +0.2 m, box +0.1 m, muzzle 2.7 m at 2.1 m (2.0 m for the CS howitzer). Shape fit 2026-12-01 (B108 / B129 / B134): hull, turret box, ring and muzzle measured on the drawing-built model (design/models/matilda2/README.md); the hull's sloped-end insets are carried over (estimated). Barrel lengths (ring to muzzle) are per configuration where the gun file is shared, else in shape.muzzle."
 }

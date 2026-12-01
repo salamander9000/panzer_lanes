@@ -10,7 +10,6 @@
   "gravity_mult": 2.5,
   "max_elevation_deg": 20,
   "min_elevation_deg": -6,
-  "barrel_length_m": 3.1,
   "default_ammo": "he",
   "dispersion": {
     "base_deg": 0.7,
@@ -59,7 +58,6 @@
     "max_range_m",
     "damage",
     "gravity_mult",
-    "barrel_length_m",
     "ammo.he.pen_mm_flat",
     "ammo.he.damage_mult",
     "dispersion.base_deg",

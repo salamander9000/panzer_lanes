@@ -17,23 +17,23 @@
   },
   "shape": {
     "hull": {
-      "length_m": 4.81,
-      "width_m": 2.28,
-      "height_m": 1.3,
+      "length_m": 4.72,
+      "width_m": 2.2,
+      "height_m": 1.37,
       "front_inset_from_m": 0.8,
       "front_top_inset_m": 0.55
     },
     "turret": {
-      "length_m": 1.75,
-      "width_m": 1.55,
-      "height_m": 0.62,
-      "pivot_offset_m": -0.1,
-      "box_offset_m": -0.05,
-      "ring_height_m": 1.3
+      "length_m": 1.91,
+      "width_m": 1.27,
+      "height_m": 0.51,
+      "pivot_offset_m": 0.22,
+      "box_offset_m": -0.215,
+      "ring_height_m": 1.37
     },
     "muzzle": {
-      "barrel_length_m": 2.2,
-      "height_m": 1.58
+      "barrel_length_m": 1.58,
+      "height_m": 1.62
     }
   },
   "turret": {
@@ -60,7 +60,12 @@
           "requires": null
         }
       ],
-      "note": "Historical: the Pz II's own 2 cm KwK 30 L/55 (the game gun file also stands for the KwK 38, see data/guns/kwk38_l55_20.json). 10-round magazine, magazine gun in the game. E observe: the proposal's suggestion (a recon tank sees further while it stands still)."
+      "note": "Historical: the Pz II's own 2 cm KwK 30 L/55 (the game gun file also stands for the KwK 38, see data/guns/kwk38_l55_20.json). 10-round magazine, magazine gun in the game. E observe: the proposal's suggestion (a recon tank sees further while it stands still).",
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 1.58
+        }
+      }
     },
     {
       "id": "gun_37",
@@ -82,7 +87,15 @@
       "labels": [
         "fictional"
       ],
-      "note": "Fictional: no Panzer II ever carried the 3.7 cm KwK 36 (it needs the Pz III's larger turret ring; the real up-gun experiments mounted the 5 cm PaK 38 in an open superstructure, Pz.Sfl 1c / Ausf. G). Uses the Pz II turret box unchanged: the gun is 20 cm longer than the 20 mm (barrel from the pivot 2.3 m)."
+      "note": "Fictional: no Panzer II ever carried the 3.7 cm KwK 36 (it needs the Pz III's larger turret ring; the real up-gun experiments mounted the 5 cm PaK 38 in an open superstructure, Pz.Sfl 1c / Ausf. G). Uses the Pz II turret box unchanged with its own designed mantlet (model turret f_37); the barrel is 0.50 m longer than the 20 mm (ring to muzzle 2.08 m, measured on the model).",
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 2.08
+        }
+      },
+      "model": {
+        "turret": "f_37"
+      }
     }
   ],
   "armour": {
@@ -214,11 +227,8 @@
     "mobility.turn_dps",
     "mobility.turn_dps_moving",
     "turret.traverse_dps",
-    "shape.hull.height_m",
     "shape.hull.front_inset_from_m",
     "shape.hull.front_top_inset_m",
-    "shape.turret",
-    "shape.muzzle",
     "historical.offroad_speed_kmh",
     "historical.turret_traverse_dps",
     "historical.turret_geometry_m",
@@ -227,5 +237,5 @@
     "configurations[gun_37].price",
     "configurations[gun_20].abilities.E"
   ],
-  "note": "Panzer II Ausf. F, the tier 0 starter light of Germany (ADR 0026 tiers 0-2 round; Q Sprint by role). Researched (Jentz via secondary sources): armour thicknesses, weight, hull length / width / overall height, engine, speed, ammunition, track. Estimated: hull and turret box heights (the overall 2.15 m includes the cupola; hull roof 1.30, turret box 0.62 above the ring), turret box, front lean (the nose plate rises vertically to ~0.8 m, the glacis then leans back to the superstructure front ~0.55 m behind the nose at roof level), gun height, wheel dimensions, turret ring. No scale drawing was measured for this tank (the Ausf. c/A/B/C wardrawings.be sheets are the nearest, angles only). Game values (hp 400 = T0, speed 12.0 m/s for 40 km/h with the light-class boost, accel, turn, traverse x3 real, price 0 = the starter) are first guesses, no balancing. Armour (ADR 0023): one set; front 35 @ 10 = the hull nose, side 15 @ 5, rear 15 @ 10, roof 10. No kits or engines: no historical basis worth a shop line (the Ausf. F had no appliqué or Schürzen programme; the HL 62 TRM was never up-rated). Config gun_37 is fictional (see its note). magazine: the 20 mm autocannon uses the new gun key (data/guns/kwk38_l55_20.json)."
+  "note": "Panzer II Ausf. F, the tier 0 starter light of Germany (ADR 0026 tiers 0-2 round; Q Sprint by role). Researched (Jentz via secondary sources): armour thicknesses, weight, hull length / width / overall height, engine, speed, ammunition, track. Estimated: hull and turret box heights (the overall 2.15 m includes the cupola; hull roof 1.30, turret box 0.62 above the ring), turret box, front lean (the nose plate rises vertically to ~0.8 m, the glacis then leans back to the superstructure front ~0.55 m behind the nose at roof level), gun height, wheel dimensions, turret ring. No scale drawing was measured for this tank (the Ausf. c/A/B/C wardrawings.be sheets are the nearest, angles only). Game values (hp 400 = T0, speed 12.0 m/s for 40 km/h with the light-class boost, accel, turn, traverse x3 real, price 0 = the starter) are first guesses, no balancing. Armour (ADR 0023): one set; front 35 @ 10 = the hull nose, side 15 @ 5, rear 15 @ 10, roof 10. No kits or engines: no historical basis worth a shop line (the Ausf. F had no appliqué or Schürzen programme; the HL 62 TRM was never up-rated). Config gun_37 is fictional (see its note). magazine: the 20 mm autocannon uses the new gun key (data/guns/kwk38_l55_20.json). Shape fit 2026-12-01 (B108 / B129 / B134): hull, turret box, ring and muzzle measured on the drawing-built model (design/models/pz2/README.md); the hull's sloped-end insets are carried over (estimated). Barrel lengths (ring to muzzle) are per configuration where the gun file is shared, else in shape.muzzle."
 }

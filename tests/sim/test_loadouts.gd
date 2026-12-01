@@ -412,6 +412,24 @@ func test_a_tank_without_configurations_has_the_implicit_stock_configuration() -
 	assert_eq(m.errors, PackedStringArray())
 
 
+func test_configuration_barrel_beats_the_gun_file_barrel() -> void:
+	# B105: precedence configuration shape.muzzle.barrel_length_m > gun file barrel_length_m > tank shape.muzzle
+	var d := TankDef.compose(_db, "test_family", {"configuration": "heavy_turret", "gun": "test_gun_heat"}, _rules)
+	assert_eq(d.barrel_length_m, 3.4, "the configuration's 3.4 beats test_gun_heat's own 1.8")
+	var g := TankDef.compose(_db, "test_pz", {"gun": "test_gun_heat"}, _rules)
+	assert_eq(g.barrel_length_m, 1.8, "no configuration barrel: the gun file's beats the tank's 3.0")
+	# the real data: one gun file (kwk40_l48, 4.12) on three mounts
+	var real := DataDB.new()
+	assert_eq(real.load_dir("res://data"), PackedStringArray())
+	var rules := SimRules.from_dicts(real.rules("sim"), real.rules("armour"))
+	assert_eq(TankDef.compose(real, "pz4g", {"configuration": "long_75"}, rules).barrel_length_m, 4.12, "Pz IV: the gun file")
+	assert_eq(TankDef.compose(real, "stug3", {"configuration": "long_75"}, rules).barrel_length_m, 3.99, "StuG: its configuration")
+	assert_eq(TankDef.compose(real, "pz4g", {"configuration": "jagdpanzer_iv"}, rules).barrel_length_m, 5.0,
+		"Jagdpanzer IV: its configuration")
+	assert_eq(TankDef.compose(real, "pz2", {}, rules).barrel_length_m, 1.58, "pz2 gun_20 over the shared kwk38_l55_20's 2.2")
+	assert_eq(TankDef.compose(real, "luchs", {}, rules).barrel_length_m, 2.2, "luchs keeps the shared gun file's")
+
+
 func test_configuration_shape_override_changes_the_hit_boxes() -> void:
 	var d := TankDef.compose(_db, "test_family", {"configuration": "heavy_turret"}, _rules)
 	assert_eq(d.turret_length_m, 3.0)

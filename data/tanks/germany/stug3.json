@@ -18,14 +18,16 @@
   "shape": {
     "hull": {
       "length_m": 5.4,
-      "width_m": 2.95,
-      "height_m": 1.95,
-      "front_inset_from_m": 0.95,
-      "front_top_inset_m": 0.55
+      "width_m": 2.9,
+      "height_m": 1.98,
+      "front_inset_from_m": 1.0,
+      "front_top_inset_m": 1.1,
+      "rear_inset_from_m": 1.6,
+      "rear_top_inset_m": 1.95
     },
     "muzzle": {
       "barrel_length_m": 2.05,
-      "height_m": 1.55
+      "height_m": 1.58
     }
   },
   "turret": {
@@ -90,7 +92,12 @@
           "requires": null
         }
       ],
-      "note": "Historical: the Ausf. G's StuK 40 L/48 (same tube as the KwK 40 L/48, same ballistics; data/guns/kwk40_l48.json reused, real elevation here -6 / +20 against the gun file's -10 / +20). E smoke_dischargers: the proposal's suggestion (the G carried no smoke dischargers; the NbK 39 fits are the Pz III / IV's, so this is a game choice)."
+      "note": "Historical: the Ausf. G's StuK 40 L/48 (same tube as the KwK 40 L/48, same ballistics; data/guns/kwk40_l48.json reused, real elevation here -6 / +20 against the gun file's -10 / +20). E smoke_dischargers: the proposal's suggestion (the G carried no smoke dischargers; the NbK 39 fits are the Pz III / IV's, so this is a game choice).",
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 3.99
+        }
+      }
     },
     {
       "id": "stuh_42",
@@ -109,7 +116,12 @@
           "requires": null
         }
       ],
-      "note": "Historical: StuH 42 (Sd.Kfz. 142/2), 1299 built Mar 1943 - Apr 1945 on the StuG III G chassis, 36 rounds. E demo_shot: the proposal's suggestion."
+      "note": "Historical: StuH 42 (Sd.Kfz. 142/2), 1299 built Mar 1943 - Apr 1945 on the StuG III G chassis, 36 rounds. E demo_shot: the proposal's suggestion.",
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 3.35
+        }
+      }
     }
   ],
   "armour": {
@@ -229,10 +241,6 @@
     "price",
     "mobility",
     "turret.traverse_dps",
-    "shape.hull.height_m",
-    "shape.hull.front_inset_from_m",
-    "shape.hull.front_top_inset_m",
-    "shape.muzzle.height_m",
     "historical.offroad_speed_kmh",
     "historical.model_dims_m",
     "armour",
@@ -240,5 +248,5 @@
     "configurations[stuh_42].price",
     "upgrades"
   ],
-  "note": "StuG III Ausf. G on the Pz III hull, tier 1 casemate TD (ADR 0026). Stock = short_75 (the cheapest line, per the brief); long_75 is the real Ausf. G gun (StuK 40 L/48, same tube and ballistics as the KwK 40 L/48: data/guns/kwk40_l48.json is reused); stuh_42 = the StuH 42 on the G chassis (historical, from March 1943). The short 75 (StuK 37 L/24, same ballistics as the KwK 37) is a game fit on this chassis: it was the gun of the Ausf. A-E; the G carried the L/48 only (label game_fit). Researched: weight 23.9 t, 5.40 m hull / 6.77 m with gun (1.37 m overhang), 2.95 m wide (3.41 with Schürzen), 2.16 m high (cupola), crew 4, ammunition 54 (75 mm) and 36 (105 mm), traverse 10 each side, elevation -6 / +20, armour: hull front 50+30 or 80 @ 69 deg from horizontal (21 from vertical), superstructure front 80 @ ~80 (10), superstructure sides 30 @ 79 (11), hull sides 30, rear 50 (hull) / 30 (superstructure), roof 11-17, floor 16 (wardrawings.be data sheet, Wikipedia, War Thunder wiki). Estimated: casemate roof height 1.95 m (2.16 includes the cupola), front lean (nose plate to ~0.95 m, casemate front ~0.35 m behind the nose, so the hit volume leans 0.55 m at the roof), gun axis 1.55 m (wardrawings 'fire height'). Game values (hp 500 = T1, speed 10.5 m/s for 40 km/h, turn, price 1000, casemate arc 10) are first guesses. Armour (ADR 0023): front 80 @ 14 (hull nose 80 @ 21, casemate 80 @ 10), side 30 @ 6, rear 40 @ 10 (hull 50, casemate 30), roof 16. turret.traverse_dps is unused (casemate), set to the hull turn rate as the brief says. Barrel lengths come from the gun files measured from the hull centre: kwk40_l48 4.12 (real tip 4.07 = 2.70 + 1.37: ok), kwk37_l24 2.05 (the real short StuK 37 tip is ~2.0 m from the hull centre, derived as the L/48's 4.07 minus the 2.07 m shorter tube: ok), stuh42_105 3.1 (estimated). The Pz III short-75 caveat does not apply here."
+  "note": "StuG III Ausf. G on the Pz III hull, tier 1 casemate TD (ADR 0026). Stock = short_75 (the cheapest line, per the brief); long_75 is the real Ausf. G gun (StuK 40 L/48, same tube and ballistics as the KwK 40 L/48: data/guns/kwk40_l48.json is reused); stuh_42 = the StuH 42 on the G chassis (historical, from March 1943). The short 75 (StuK 37 L/24, same ballistics as the KwK 37) is a game fit on this chassis: it was the gun of the Ausf. A-E; the G carried the L/48 only (label game_fit). Researched: weight 23.9 t, 5.40 m hull / 6.77 m with gun (1.37 m overhang), 2.95 m wide (3.41 with Schürzen), 2.16 m high (cupola), crew 4, ammunition 54 (75 mm) and 36 (105 mm), traverse 10 each side, elevation -6 / +20, armour: hull front 50+30 or 80 @ 69 deg from horizontal (21 from vertical), superstructure front 80 @ ~80 (10), superstructure sides 30 @ 79 (11), hull sides 30, rear 50 (hull) / 30 (superstructure), roof 11-17, floor 16 (wardrawings.be data sheet, Wikipedia, War Thunder wiki). Estimated: casemate roof height 1.95 m (2.16 includes the cupola), front lean (nose plate to ~0.95 m, casemate front ~0.35 m behind the nose, so the hit volume leans 0.55 m at the roof), gun axis 1.55 m (wardrawings 'fire height'). Game values (hp 500 = T1, speed 10.5 m/s for 40 km/h, turn, price 1000, casemate arc 10) are first guesses. Armour (ADR 0023): front 80 @ 14 (hull nose 80 @ 21, casemate 80 @ 10), side 30 @ 6, rear 40 @ 10 (hull 50, casemate 30), roof 16. turret.traverse_dps is unused (casemate), set to the hull turn rate as the brief says. Barrel lengths come from the gun files measured from the hull centre: kwk40_l48 4.12 (real tip 4.07 = 2.70 + 1.37: ok), kwk37_l24 2.05 (the real short StuK 37 tip is ~2.0 m from the hull centre, derived as the L/48's 4.07 minus the 2.07 m shorter tube: ok), stuh42_105 3.1 (estimated). The Pz III short-75 caveat does not apply here. Shape fit 2026-12-01 (B108 / B134): hull 5.40 x 2.90 x 1.98, front / rear sloped ends and the muzzle height measured on the drawing-built model (design/models/stug3/README.md); the gun mount's barrel from the hull centre is per configuration (long_75 3.99, stuh_42 3.35; the shared kwk40_l48 file keeps the Pz IV's 4.12)."
 }

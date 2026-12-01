@@ -18,22 +18,22 @@
   "shape": {
     "hull": {
       "length_m": 5.98,
-      "width_m": 2.6,
-      "height_m": 1.55,
+      "width_m": 2.75,
+      "height_m": 1.47,
       "front_inset_from_m": 0.75,
       "front_top_inset_m": 0.5
     },
     "turret": {
-      "length_m": 2.4,
-      "width_m": 1.95,
-      "height_m": 0.79,
-      "pivot_offset_m": 0.25,
-      "box_offset_m": -0.1,
-      "ring_height_m": 1.45
+      "length_m": 2.47,
+      "width_m": 2.12,
+      "height_m": 0.525,
+      "pivot_offset_m": 0.3,
+      "box_offset_m": -0.23,
+      "ring_height_m": 1.48
     },
     "muzzle": {
-      "barrel_length_m": 2.9,
-      "height_m": 1.75
+      "barrel_length_m": 2.6,
+      "height_m": 1.67
     }
   },
   "turret": {
@@ -93,8 +93,8 @@
       ],
       "shape": {
         "muzzle": {
-          "barrel_length_m": 2.1,
-          "height_m": 1.75
+          "barrel_length_m": 2.12,
+          "height_m": 1.67
         }
       },
       "note": "Historical: the 3-inch howitzer CS was the Crusader I CS / II CS (2-pdr turret, 40 / 49 mm armour, 4-5 crew); here it sits on the Crusader III chassis and armour set as a game fit (ADR 0023: one armour set, one hull). Same chassis, so the shape is the family's; only the muzzle (short howitzer tube) is overridden. E quick_lay as in the proposal."
@@ -219,9 +219,8 @@
     "mobility.turn_dps",
     "mobility.turn_dps_moving",
     "turret.traverse_dps",
-    "shape.hull",
-    "shape.turret",
-    "shape.muzzle",
+    "shape.hull.front_inset_from_m",
+    "shape.hull.front_top_inset_m",
     "configurations[1].price",
     "upgrades.engines[0].price",
     "historical.hull_roof_height",
@@ -229,5 +228,5 @@
     "historical.model_dims_m",
     "armour"
   ],
-  "note": "Tier 1 medium (family crusader), UK. Crusader III (6-pdr) stock; the 3-inch CS (Crusader I / II CS in reality) is a game-fit configuration on the same chassis. One engine upgrade with a real basis (crusader_governor_open: the desert crews opened the engine governors, up to 40 mph). No armour kits (none documented that fits the game kit schema: the Crusader's extra plates around the ammunition racks and the Mk II / III armour are in the base set). Researched: weight, crew, engine, speeds, dimensions, armour (Mk II figures, Mk III hull values not confirmed), gun data. Game values are first guesses: 12.5 m/s = 45 km/h vs 43 real (the tune rule: real road km/h / 3.6, tuned), hp 500, traverse 50, hit boxes estimated from the published length / width / height (no drawing measured): hull 5.98 x 2.6 x 1.55 m, front leans back from 0.75 m, top 0.5 m behind the nose (30 deg glacis); turret 2.4 x 1.95 x 0.79 m on a 1.45 m ring, pivot +0.25 m, box -0.1 m; muzzle 2.9 m at 1.75 m (6-pdr; 2.1 m for the CS howitzer)."
+  "note": "Tier 1 medium (family crusader), UK. Crusader III (6-pdr) stock; the 3-inch CS (Crusader I / II CS in reality) is a game-fit configuration on the same chassis. One engine upgrade with a real basis (crusader_governor_open: the desert crews opened the engine governors, up to 40 mph). No armour kits (none documented that fits the game kit schema: the Crusader's extra plates around the ammunition racks and the Mk II / III armour are in the base set). Researched: weight, crew, engine, speeds, dimensions, armour (Mk II figures, Mk III hull values not confirmed), gun data. Game values are first guesses: 12.5 m/s = 45 km/h vs 43 real (the tune rule: real road km/h / 3.6, tuned), hp 500, traverse 50, hit boxes estimated from the published length / width / height (no drawing measured): hull 5.98 x 2.6 x 1.55 m, front leans back from 0.75 m, top 0.5 m behind the nose (30 deg glacis); turret 2.4 x 1.95 x 0.79 m on a 1.45 m ring, pivot +0.25 m, box -0.1 m; muzzle 2.9 m at 1.75 m (6-pdr; 2.1 m for the CS howitzer). Shape fit 2026-12-01 (B108 / B129 / B134): hull, turret box, ring and muzzle measured on the drawing-built model (design/models/crusader/README.md); the hull's sloped-end insets are carried over (estimated). Barrel lengths (ring to muzzle) are per configuration where the gun file is shared, else in shape.muzzle."
 }

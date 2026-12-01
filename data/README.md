@@ -174,7 +174,7 @@ rules (price, `requires`) are not checked by the setup.
 
 **Composition** (`TankDef.compose`, pure, numbers only from data), in this order: family data -> configuration (`shape`
 overrides per block; `casemate` sets the turret casemate and `gun_arc_deg` and drops the turret box; `hp` replaces the hp, `armour`
-replaces the plates, then `armour_add` onto the plates / roof; `mobility` multipliers) -> gun (`barrel_length_m`, `shape_override`) -> kit (`shape_override`, `armour_add`,
+replaces the plates, then `armour_add` onto the plates / roof; `mobility` multipliers) -> gun (`barrel_length_m` unless the configuration set one, `shape_override`) -> kit (`shape_override`, `armour_add`,
 `speed_mult`, `accel_mult`) -> engine. The def carries `role`, `ability_e`, `model_hull`, `model_turret` and
 `loadout["configuration"]` (`stock` for the implicit one); the configuration id is part of the state hash.
 
@@ -195,7 +195,7 @@ replaces the plates, then `armour_add` onto the plates / roof; `mobility` multip
 | `shape_override` | object | ([ADR 0024](../design/decisions/0024-upgrades-change-the-model.md)) `{hull?: {...}, turret?: {...}}`: keys of the tank's `shape.hull` (`length_m`, `width_m`, `height_m` and the four sloped-end keys) / `shape.turret` (the keys above) replaced while this gun is fitted (a heavier turret, say); applied before the kit's `shape_override`; a turret override on a casemate is ignored |
 | `min_elevation_deg`, `max_elevation_deg` | float | gun elevation limits (each strictly inside -90 .. 90: at 90 the horizontal speed is 0; the effective min, the gun's or the default, is not above the effective max; absent: `rules/sim.json ballistics.default_*_elevation_deg`). The gun elevates to the low-arc solution through the aimed point, limited to these |
 | `magazine` | object | ([ADR 0033](../design/decisions/0033-magazine-guns.md)) `{rounds, interval_s}`: `rounds` int >= 2, `interval_s` > 0 and below `reload_s`. The gun is a **magazine gun**: holding fire shoots a round every `interval_s` until the clip is empty, then `reload_s` is the **magazine reload**; a part-used clip is kept (no manual reload). `damage` and `ammo.*.pen_mm` are per round. Put the real rate of fire and clip size under `historical` |
-| `barrel_length_m` | float > 0 | overrides the tank's `shape.muzzle.barrel_length_m` while this gun is fitted |
+| `barrel_length_m` | float > 0 | overrides the tank's `shape.muzzle.barrel_length_m` while this gun is fitted, **unless the configuration sets its own `shape.muzzle.barrel_length_m`** (precedence configuration > gun file > tank, B105). Give a gun file a barrel only when it fits every mount that relies on it (kwk40_l48 4.12 = the Pz IV; the StuG and Jagdpanzer IV mounts set theirs in the configuration); a single-mount gun leaves it to the tank file |
 | `historical` | object | `pen_mm_by_m` (real metres), `plate` (e.g. `"30 deg from vertical"`), `range_scale`, `vertical_conversion` (how the game table was derived), real `reload_s` / `muzzle_velocity_mps` |
 
 ### `kits/<id>.json`

@@ -9,7 +9,6 @@
   "arcing": false,
   "max_elevation_deg": 20,
   "min_elevation_deg": -15,
-  "barrel_length_m": 2.7,
   "default_ammo": "ap",
   "dispersion": {
     "base_deg": 0.4,
@@ -66,7 +65,6 @@
     "shell_speed_mps",
     "max_range_m",
     "damage",
-    "barrel_length_m",
     "dispersion.base_deg",
     "dispersion.moving_add_deg",
     "dispersion.turret_turn_add_deg",

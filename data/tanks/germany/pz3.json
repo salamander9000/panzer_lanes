@@ -17,23 +17,23 @@
   },
   "shape": {
     "hull": {
-      "length_m": 5.56,
-      "width_m": 2.95,
-      "height_m": 1.65,
+      "length_m": 5.52,
+      "width_m": 2.9,
+      "height_m": 1.62,
       "front_inset_from_m": 0.85,
       "front_top_inset_m": 1.0
     },
     "turret": {
-      "length_m": 2.3,
-      "width_m": 2.05,
-      "height_m": 0.55,
-      "pivot_offset_m": 0.0,
-      "box_offset_m": -0.12,
-      "ring_height_m": 1.65
+      "length_m": 2.37,
+      "width_m": 1.86,
+      "height_m": 0.57,
+      "pivot_offset_m": 0.1,
+      "box_offset_m": -0.315,
+      "ring_height_m": 1.62
     },
     "muzzle": {
-      "barrel_length_m": 3.6,
-      "height_m": 1.9
+      "barrel_length_m": 3.2,
+      "height_m": 1.88
     }
   },
   "turret": {
@@ -75,7 +75,12 @@
           "requires": null
         }
       ],
-      "note": "Historical: Ausf. J (1942) with the L/60 and the Ausf. L (the J with the 20 mm spaced front plates). E vision_port_shot: the proposal's suggestion (Zeiss optics, the Pz III's three-man turret)."
+      "note": "Historical: Ausf. J (1942) with the L/60 and the Ausf. L (the J with the 20 mm spaced front plates). E vision_port_shot: the proposal's suggestion (Zeiss optics, the Pz III's three-man turret).",
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 3.2
+        }
+      }
     },
     {
       "id": "short_75",
@@ -236,11 +241,8 @@
     "price",
     "mobility",
     "turret.traverse_dps",
-    "shape.hull.height_m",
     "shape.hull.front_inset_from_m",
     "shape.hull.front_top_inset_m",
-    "shape.turret",
-    "shape.muzzle",
     "historical.offroad_speed_kmh",
     "historical.turret_traverse_dps",
     "historical.turret_geometry_m",
@@ -250,5 +252,5 @@
     "configurations[short_75].price",
     "upgrades"
   ],
-  "note": "Panzer III, tier 1 medium (ADR 0026 tiers 0-2 round). Variant: Ausf. L (the J/L/M hull with 50 mm + 20 mm spaced front, KwK 39 L/60), gun_50 stock; short_75 is the Ausf. N fit (N was built on L / M hulls and reworked tanks with the same armour, 7.5 cm KwK 37 L/24; 614-700 built). Researched: armour (Wikipedia, wardrawings.be angles from the Ausf. N sheet: hull 50 @ 69 deg from horizontal = 21 deg from vertical, superstructure 50+20 @ 81 deg = 9, turret 57+20 @ 75 deg = 15), weight (22.5 t Panzernet; 22.7 / 21.3 in other sources), dimensions (hull 5.56 incl. the Ausf. J figure, 6.41 m with the L/60 gun, 2.95 wide, 2.50 over the cupola), engine, speed. Estimated: hull roof height 1.65 m (the 2.50 m includes the cupola), turret box (ring 1.52 m, box 2.3 x 2.05 x 0.55), front lean (nose plate vertical-ish to 0.85 m, the superstructure front ~1.0 m behind the nose at roof level), gun axis 1.9 m, wheel sizes. No scale drawing was measured (wardrawings.be pages could not be retrieved, only their search snippets). Game values (hp 500 = T1, speed 11.0 m/s for 40 km/h, turn, traverse x ~3, prices) are first guesses, no balancing. Armour (ADR 0023): one set: front 60 @ 15 = 50 mm plate plus the 20 mm spaced plate counted as +10, side 30 @ 5, rear 45 @ 10 (hull rear 50, turret 30, weighted to the hull), roof 12 (hull 16-18, turret 10). Kits: Schürzen (Ausf. L/M, 1943) and the engine tune; no front kit (the 20 mm plate is in the base). The planned engineer conversion stays planned. Barrel lengths: the guns' barrel_length_m override the tank's: 3.6 from the pivot for the 5 cm (real tip 3.63: ok), but the short 75 (kwk37_l24) has 2.05 from the pivot while the real Ausf. N tip is about the hull nose (~2.9), ~0.85 m short (existing gun file, not changed)."
+  "note": "Panzer III, tier 1 medium (ADR 0026 tiers 0-2 round). Variant: Ausf. L (the J/L/M hull with 50 mm + 20 mm spaced front, KwK 39 L/60), gun_50 stock; short_75 is the Ausf. N fit (N was built on L / M hulls and reworked tanks with the same armour, 7.5 cm KwK 37 L/24; 614-700 built). Researched: armour (Wikipedia, wardrawings.be angles from the Ausf. N sheet: hull 50 @ 69 deg from horizontal = 21 deg from vertical, superstructure 50+20 @ 81 deg = 9, turret 57+20 @ 75 deg = 15), weight (22.5 t Panzernet; 22.7 / 21.3 in other sources), dimensions (hull 5.56 incl. the Ausf. J figure, 6.41 m with the L/60 gun, 2.95 wide, 2.50 over the cupola), engine, speed. Estimated: hull roof height 1.65 m (the 2.50 m includes the cupola), turret box (ring 1.52 m, box 2.3 x 2.05 x 0.55), front lean (nose plate vertical-ish to 0.85 m, the superstructure front ~1.0 m behind the nose at roof level), gun axis 1.9 m, wheel sizes. No scale drawing was measured (wardrawings.be pages could not be retrieved, only their search snippets). Game values (hp 500 = T1, speed 11.0 m/s for 40 km/h, turn, traverse x ~3, prices) are first guesses, no balancing. Armour (ADR 0023): one set: front 60 @ 15 = 50 mm plate plus the 20 mm spaced plate counted as +10, side 30 @ 5, rear 45 @ 10 (hull rear 50, turret 30, weighted to the hull), roof 12 (hull 16-18, turret 10). Kits: Schürzen (Ausf. L/M, 1943) and the engine tune; no front kit (the 20 mm plate is in the base). The planned engineer conversion stays planned. Barrel lengths: the guns' barrel_length_m override the tank's: 3.6 from the pivot for the 5 cm (real tip 3.63: ok), but the short 75 (kwk37_l24) has 2.05 from the pivot while the real Ausf. N tip is about the hull nose (~2.9), ~0.85 m short (existing gun file, not changed). Shape fit 2026-12-01 (B108 / B129 / B134): hull, turret box, ring and muzzle measured on the drawing-built model (design/models/pz3/README.md); the hull's sloped-end insets are carried over (estimated). Barrel lengths (ring to muzzle) are per configuration where the gun file is shared, else in shape.muzzle."
 }

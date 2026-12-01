@@ -534,3 +534,20 @@ class), `test_data_db.gd`.
 - **Bots**: a bot with a magazine gun keeps `fire` true mid-burst while its gates hold (aim, range, line, result gate), so the burst goes
   out at the gun's rate; `shots_commanded` counts a round when it is due. A casemate bot's hull angle is limited to half the gun arc.
 - Tests: `tests/sim/test_magazine_guns.gd`, `tests/sim/test_bot_content.gd`.
+
+### Tier 0-1 data fit to the models (tank-data-fit, 2026-12-01, B105 / B108 / B129 / B134 / B136)
+
+The `shape` of pz2, stuart, pz3, stug3, matilda2 and crusader now follows the drawing-built models (values in
+`design/models/<id>/README.md`): hull box, turret box (size, `box_offset_m`), ring (`pivot_offset_m`,
+`ring_height_m`), muzzle height and ring-to-muzzle per configuration; stug3 also its measured front / rear sloped ends
+(ADR 0030; the other five keep their estimated insets, B146); `pz3_schuerzen`'s turret box 2.43 x 2.55 @ -0.39. Pz II
+`gun_37` shows its designed mantlet (`model.turret` `f_37`). `check_variants.gd` passes all six against the data with
+no overrides. No balance values changed; smaller boxes (Pz II / Stuart turrets, the Matilda hull 0.33 m lower) make
+those tanks a little harder to hit.
+
+**Barrel length precedence (B105)**: the configuration's `shape.muzzle.barrel_length_m` > the gun file's
+`barrel_length_m` > the tank's `shape.muzzle.barrel_length_m` (`TankDef.compose`). A gun file keeps a barrel only when
+it is right for the mounts that use it (kwk40_l48 4.12 = Pz IV; StuG `long_75` 3.99 and Jagdpanzer IV 5.0 in their
+configurations); single-mount guns (kwk36_l45_37, m6_37, m2hb_twin, qf2_40, qf6_57, stuh42_105) no longer carry one, the
+tank file does. Test: `test_loadouts.gd` `test_configuration_barrel_beats_the_gun_file_barrel`. Gun elevation is still
+per gun file (B145).

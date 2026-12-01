@@ -8,7 +8,8 @@ extends SceneTree
 ## Turret_<configuration model.turret>, Gun mesh + transform from
 ## Gun_<gun>, Muzzle transform from Muzzle_<gun>, Kit_<model part> nodes (extras `for` matching the hull / turret
 ## variant) added under their `attach` node. Per combination: node contract (names, parents), Turret origin on the
-## data ring, ring-to-muzzle vs data/guns/<gun>.json barrel_length_m (2 cm), triangle count. One line per
+## data ring, ring-to-muzzle vs the data barrel length (2 cm; the configuration's `shape.muzzle.barrel_length_m`, else
+## data/guns/<gun>.json `barrel_length_m`, else the tank's `shape.muzzle`, as the sim composes it), triangle count. One line per
 ## combination; exit code 1 on any failure.
 ## Hull / turret variants: the base ones are the Hull_ / Turret_ nodes with extras `base` (no variant nodes: "base").
 ## A kit selects a hull variant through its data `model.hull`. `--proposal <json>`: the file's `data_proposal`
@@ -73,13 +74,15 @@ func _initialize() -> void:
 	if casemate:
 		print("CHECK %s: casemate (Turret = gun mount, no ring check; muzzle measured from the hull centre)" % tank_id)
 
-	var configs: Array = []  # built configurations: [id, guns, turret variant ("" = base), hull variant ("" = base)]
+	var configs: Array = []  # built configurations: [id, guns, turret variant ("" = base), hull variant ("" = base), own barrel (-1 = none)]
 	for c: Dictionary in TankConfigs.list(data):
 		if TankConfigs.is_planned(c):
 			continue
 		var cm: Dictionary = c.get("model", {}) if c.get("model") is Dictionary else {}
+		var cmz: Variant = (c.get("shape", {}) as Dictionary).get("muzzle") if c.get("shape") is Dictionary else null
 		configs.append([String(c["id"]), TankConfigs.gun_ids(c), str(cm.get("turret", "")) if cm.get("turret") is String else "",
-			str(cm.get("hull", "")) if cm.get("hull") is String else ""])
+			str(cm.get("hull", "")) if cm.get("hull") is String else "",
+			float((cmz as Dictionary).get("barrel_length_m", -1.0)) if cmz is Dictionary else -1.0])
 	var kits: Array = []  # [kit id, model parts, kit model block]
 	for kid in TankConfigs.family_ids(data, "kit"):
 		var kd := _with_proposal("kits", kid, _json("res://data/kits/%s.json" % kid))
@@ -139,7 +142,8 @@ func _initialize() -> void:
 						dist = -hl.z  # forward from the hull centre
 						extra = "  casemate muzzle: height %.3f, lateral %+.3f (right +), pivot (x %+.3f, h %.3f, fwd %.3f)" % [hl.y, hl.x, tn.position.x, tn.position.y, -tn.position.z]
 				var gd := _with_proposal("guns", gun, _json("res://data/guns/%s.json" % gun))
-				var want: float = gd.get("barrel_length_m", float(data["shape"]["muzzle"]["barrel_length_m"]))
+				# the sim's precedence (TankDef.compose, B105 / B136): configuration shape.muzzle > gun file > tank shape.muzzle
+				var want: float = cfg[4] if cfg[4] > 0.0 else gd.get("barrel_length_m", float(data["shape"]["muzzle"]["barrel_length_m"]))
 				if absf(dist - want) > TOL:
 					errs.append("muzzle %.3f m from the %s, data barrel_length_m %.3f" % [dist, "hull centre" if casemate else "ring", want])
 				var status := "ok" if errs.is_empty() else "FAIL " + "; ".join(errs)

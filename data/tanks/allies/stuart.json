@@ -17,23 +17,23 @@
   },
   "shape": {
     "hull": {
-      "length_m": 4.5,
+      "length_m": 4.2,
       "width_m": 2.24,
-      "height_m": 1.52,
+      "height_m": 1.72,
       "front_inset_from_m": 0.75,
       "front_top_inset_m": 0.85
     },
     "turret": {
-      "length_m": 2.4,
-      "width_m": 1.9,
-      "height_m": 0.8,
-      "pivot_offset_m": 0.1,
-      "box_offset_m": -0.25,
-      "ring_height_m": 1.52
+      "length_m": 1.78,
+      "width_m": 1.44,
+      "height_m": 0.64,
+      "pivot_offset_m": 0.03,
+      "box_offset_m": 0.1,
+      "ring_height_m": 1.72
     },
     "muzzle": {
-      "barrel_length_m": 2.2,
-      "height_m": 1.97
+      "barrel_length_m": 2.15,
+      "height_m": 1.966
     }
   },
   "turret": {
@@ -84,8 +84,8 @@
       ],
       "shape": {
         "muzzle": {
-          "barrel_length_m": 1.7,
-          "height_m": 1.97
+          "barrel_length_m": 1.97,
+          "height_m": 1.966
         }
       },
       "note": "FICTIONAL fit (no Stuart had a turret with two .50 M2HB). Magazine gun: 14 rounds at 0.13 s, 11 damage and 24 / 19 / 13 mm pen per round (m2hb_twin), reload 4.5 s. Against the other starters' game armour it beats thin side / rear plates (Panzer II 15-20 mm, the Stuart's own 25 mm side only on partial damage) and not 30+ mm fronts: the side-and-rear flanker the proposal asks for. Same hull, armour and turret box as the 37 mm Stuart; price 250 (cheap T0 option, estimated)."
@@ -218,13 +218,12 @@
     "mobility.turn_dps",
     "mobility.turn_dps_moving",
     "turret.traverse_dps",
-    "shape.hull",
-    "shape.turret",
-    "shape.muzzle",
+    "shape.hull.front_inset_from_m",
+    "shape.hull.front_top_inset_m",
     "configurations[1].price",
     "historical.hull_roof_height",
     "historical.model_dims_m",
     "armour"
   ],
-  "note": "Tier 0 light starter, Allies (usa). M5A1 chosen over the M3A1 (see historical.variant_choice). Family (ADR 0026, 0028): configurations gun_37 (37 mm M6, stock, E stabilizer) and the fictional twin_50 (turreted twin .50 M2HB, magazine gun, E stabilizer). No kits / engines: nothing with a real basis on a T0 starter. Researched: armour, weight, engine, speeds, traverse, elevation, dimensions, guns' real data (data/guns/m6_37.json, m2hb_twin.json). Game values (hp 400, mobility, traverse 55 vs real 24, price, armour blend, hit boxes) are first guesses, estimated, no balancing: 14.0 m/s = 50 km/h vs 58 real (the cap for lights is about 14.5). Hit boxes (estimated from the published length / width / height; no drawing measured): hull 4.5 x 2.24 x 1.52 m, front leans back from 0.75 m, top 0.85 m behind the nose (42 deg glacis); turret 2.4 x 1.9 x 0.8 m on a 1.52 m ring, pivot +0.1 m, box -0.25 m (rear bustle); muzzle 2.2 m ring-to-muzzle at 1.97 m (fire height 77.4 in)."
+  "note": "Tier 0 light starter, Allies (usa). M5A1 chosen over the M3A1 (see historical.variant_choice). Family (ADR 0026, 0028): configurations gun_37 (37 mm M6, stock, E stabilizer) and the fictional twin_50 (turreted twin .50 M2HB, magazine gun, E stabilizer). No kits / engines: nothing with a real basis on a T0 starter. Researched: armour, weight, engine, speeds, traverse, elevation, dimensions, guns' real data (data/guns/m6_37.json, m2hb_twin.json). Game values (hp 400, mobility, traverse 55 vs real 24, price, armour blend, hit boxes) are first guesses, estimated, no balancing: 14.0 m/s = 50 km/h vs 58 real (the cap for lights is about 14.5). Hit boxes (estimated from the published length / width / height; no drawing measured): hull 4.5 x 2.24 x 1.52 m, front leans back from 0.75 m, top 0.85 m behind the nose (42 deg glacis); turret 2.4 x 1.9 x 0.8 m on a 1.52 m ring, pivot +0.1 m, box -0.25 m (rear bustle); muzzle 2.2 m ring-to-muzzle at 1.97 m (fire height 77.4 in). Shape fit 2026-12-01 (B108 / B129 / B134): hull, turret box, ring and muzzle measured on the drawing-built model (design/models/stuart/README.md); the hull's sloped-end insets are carried over (estimated). Barrel lengths (ring to muzzle) are per configuration where the gun file is shared, else in shape.muzzle."
 }

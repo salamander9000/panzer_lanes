@@ -174,7 +174,9 @@ static func check_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> P
 ##   roof; `mobility` multiplies the top speeds (`speed_mult`, forward and reverse), `accel_mult`, both turn rates (`turn_mult`) and the turret traverse
 ##   (`traverse_mult`); `role`, `abilities.E` and `model` are carried as [member role], [member ability_e],
 ##   [member model_hull], [member model_turret] (the kit's `model` and `model_parts` follow below);
-## - gun: the loadout gun, else the configuration's stock gun; its `barrel_length_m` replaces the muzzle barrel length;
+## - gun: the loadout gun, else the configuration's stock gun; its `barrel_length_m` replaces the tank's muzzle barrel
+##   length, **unless the configuration sets `shape.muzzle.barrel_length_m`**, which wins (B105: one gun file serves
+##   several mounts; precedence configuration > gun file > tank `shape.muzzle`);
 ## - kit: `armour_add` (`front` / `side` mm; the validator refuses other faces, ADR 0023) is added to the tank's plates, `speed_mult` scales the top
 ##   speeds (forward and reverse), `accel_mult` the acceleration;
 ## - engine: `speed_mult` (top speeds), `accel_mult`, `turn_mult` (both turn rates);
@@ -205,6 +207,10 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 				for key: String in ov[block]:
 					(shape[block] as Dictionary)[key] = ov[block][key]
 	var d := TankDef.from_dicts(tank_id, t, g, rules)
+	var cfg_muzzle: Variant = (cfg.get("shape", {}) as Dictionary).get("muzzle")
+	if cfg_muzzle is Dictionary and (cfg_muzzle as Dictionary).has("barrel_length_m"):
+		# B105: the mount's own barrel beats the shared gun file's (kwk40_l48: Pz IV 4.12, StuG 3.99, Jagdpanzer IV 5.0)
+		d.barrel_length_m = float(cfg_muzzle["barrel_length_m"])
 	d.loadout = {"configuration": config_id, "gun": gun_id, "kit": kit_id, "engine": engine_id}
 	d.role = str(cfg.get("role", t.get("role", "")))
 	var ar := ability_rules if ability_rules != null else AbilityRules.from_db(db, rules.tick_hz)
