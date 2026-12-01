@@ -42,8 +42,9 @@ static func _edge_distance(shapes: Array[PackedVector2Array], p: Vector2) -> flo
 
 ## Counts the grid points (step [param step] m over +-[param half] m) where the shape and the rule disagree farther than TOL
 ## from every shape edge; returns {bad, checked, inside}.
-func _agreement(m: Match, team: int, half: float = 110.0, step: float = 2.5) -> Dictionary:
-	var shapes := VisionShape.team_shapes(m.state, team)
+func _agreement(m: Match, team: int, half: float = 110.0, step: float = 2.5, segs: int = VisionShape.DEFAULT_CIRCLE_SAMPLES,
+		refine_tol: float = VisionShape.REFINE_TOL_M) -> Dictionary:
+	var shapes := VisionShape.team_shapes(m.state, team, segs, refine_tol)
 	var bad := 0
 	var checked := 0
 	var inside := 0
@@ -109,6 +110,26 @@ func test_house_casts_a_shadow_that_matches_the_rule() -> void:
 	var r := _agreement(m, 0)
 	assert_eq(r["bad"], 0, "grid vs rule with a house: %s" % str(r))
 	assert_gt(r["inside"], 2000, "the shape is not empty")
+
+
+## The coarse setting the fog view uses (`fog.json`: 32 rays round the circle, 0.5 m refinement): fewer points (the cast is a third cheaper),
+## the rule still agrees except within TOL of an edge.
+func test_coarse_rays_still_match_the_rule_within_the_tolerance() -> void:
+	var m := _match([["house", "high", Vector2(10, -30), 10.0, 6.0, 15.0], ["h2", "high", Vector2(-35, 20), 8.0, 8.0, -20.0]])
+	var fine := VisionShape.team_shapes(m.state, 0)
+	var coarse := VisionShape.team_shapes(m.state, 0, 32, 0.5)
+	assert_eq(coarse.size(), fine.size())
+	var pts_fine := 0
+	var pts_coarse := 0
+	for i in fine.size():
+		pts_fine += fine[i].size()
+		pts_coarse += coarse[i].size()
+	assert_lt(pts_coarse, pts_fine, "fewer points")
+	var r := _agreement(m, 0, 110.0, 2.5, 32, 0.5)
+	assert_eq(r["bad"], 0, "grid vs rule, coarse rays: %s" % str(r))
+	assert_gt(r["inside"], 2000)
+	assert_eq(VisionShape.viewer_shape(m.state, m.state.tanks[0], 32, true, 0.5), VisionShape.viewer_shape(m.state, m.state.tanks[0], 32, false, 0.5),
+		"pruning is still exact with a loose tolerance")
 
 
 func test_low_obstacle_casts_no_shadow() -> void:

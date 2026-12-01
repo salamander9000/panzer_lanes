@@ -43,26 +43,29 @@ const SPAN_MARGIN: float = 1.0e-3
 ## The sight polygon of one tank (empty when it is dead or sees nothing): points in increasing ray angle around its turret
 ## pivot. [param circle_samples] rays are cast evenly round the circle; more are added at obstacle corners and where the outline
 ## jumps. Each ray is only tested against the blockers whose angular span contains it; [param prune] = false tests every blocker
-## (the same result, slower: for the tests).
-static func viewer_shape(state: MatchState, viewer: TankState, circle_samples: int = DEFAULT_CIRCLE_SAMPLES, prune: bool = true) -> PackedVector2Array:
+## (the same result, slower: for the tests). [param refine_tol_m]: a ray is added between two others where the outline is farther than this
+## from their chord (default [constant REFINE_TOL_M]; a view that blurs the edge over metres may use more and cast fewer rays).
+static func viewer_shape(state: MatchState, viewer: TankState, circle_samples: int = DEFAULT_CIRCLE_SAMPLES, prune: bool = true,
+		refine_tol_m: float = REFINE_TOL_M) -> PackedVector2Array:
 	if viewer == null or not viewer.alive:
 		return PackedVector2Array()
-	return _shape_at(state, viewer.pos, viewer.pivot(), Vision.own_range(state, viewer), null, circle_samples, prune)
+	return _shape_at(state, viewer.pos, viewer.pivot(), Vision.own_range(state, viewer), null, circle_samples, prune, refine_tol_m)
 
 
 ## The sight polygon of a wave unit or structure (match mode; empty when it is not active or has no sight): its `sight_m` circle
 ## cut by the shadows seen from its centre, exactly the rule of [method Vision.unit_sees_point] (a structure's own obstacle casts
 ## no shadow). [param circle_samples] and [param prune] as in [method viewer_shape].
-static func unit_shape(state: MatchState, unit: UnitState, circle_samples: int = DEFAULT_CIRCLE_SAMPLES, prune: bool = true) -> PackedVector2Array:
+static func unit_shape(state: MatchState, unit: UnitState, circle_samples: int = DEFAULT_CIRCLE_SAMPLES, prune: bool = true,
+		refine_tol_m: float = REFINE_TOL_M) -> PackedVector2Array:
 	if unit == null or not unit.is_active():
 		return PackedVector2Array()
-	return _shape_at(state, unit.pos, unit.pos, unit.def.sight_m, unit.own_poly, circle_samples, prune)
+	return _shape_at(state, unit.pos, unit.pos, unit.def.sight_m, unit.own_poly, circle_samples, prune, refine_tol_m)
 
 
 ## The shape of a sight circle of [param r] m round [param centre], looking from [param pivot]; [param skip] is a polygon that
 ## casts no shadow (a structure's own obstacle).
 static func _shape_at(state: MatchState, centre: Vector2, pivot: Vector2, r: float, skip: ConvexPoly, circle_samples: int,
-		prune: bool) -> PackedVector2Array:
+		prune: bool, refine_tol_m: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	if r <= 0.0:
 		return out
@@ -70,6 +73,7 @@ static func _shape_at(state: MatchState, centre: Vector2, pivot: Vector2, r: flo
 	ctx.centre = centre
 	ctx.range_m = r
 	ctx.pivot = pivot
+	ctx.refine_tol_m = refine_tol_m
 	var reach := r + 1.0
 	for poly in Vision.high_polys(state):
 		if poly != skip and _near(poly, centre, reach):
@@ -120,16 +124,17 @@ static func _shape_at(state: MatchState, centre: Vector2, pivot: Vector2, r: flo
 
 ## The shapes of [param team]: one per living tank of the team, in tank id order, then (match mode) one per active wave unit /
 ## structure with sight, in unit id order. Empty polygons are left out.
-static func team_shapes(state: MatchState, team: int, circle_samples: int = DEFAULT_CIRCLE_SAMPLES) -> Array[PackedVector2Array]:
+static func team_shapes(state: MatchState, team: int, circle_samples: int = DEFAULT_CIRCLE_SAMPLES,
+		refine_tol_m: float = REFINE_TOL_M) -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = []
 	for t in state.tanks:
 		if t.team != team or not t.alive:
 			continue
-		var s := viewer_shape(state, t, circle_samples)
+		var s := viewer_shape(state, t, circle_samples, true, refine_tol_m)
 		if s.size() >= 3:
 			out.append(s)
 	for u in Vision.unit_viewers(state, team):   # match mode: wave units and structures, after the tanks, in id order
-		var us := unit_shape(state, u, circle_samples)
+		var us := unit_shape(state, u, circle_samples, true, refine_tol_m)
 		if us.size() >= 3:
 			out.append(us)
 	return out
@@ -137,10 +142,11 @@ static func team_shapes(state: MatchState, team: int, circle_samples: int = DEFA
 
 ## The shapes the *player of tank [param viewer_id]* sees by: his team's, drawn under [method personal_mask]. A dead viewer
 ## gets the whole team (spectating), like [method Vision.visible_enemies_for].
-static func personal_shapes(state: MatchState, viewer_id: int, circle_samples: int = DEFAULT_CIRCLE_SAMPLES) -> Array[PackedVector2Array]:
+static func personal_shapes(state: MatchState, viewer_id: int, circle_samples: int = DEFAULT_CIRCLE_SAMPLES,
+		refine_tol_m: float = REFINE_TOL_M) -> Array[PackedVector2Array]:
 	if viewer_id < 0 or viewer_id >= state.tanks.size():
 		return []
-	return team_shapes(state, state.tanks[viewer_id].team, circle_samples)
+	return team_shapes(state, state.tanks[viewer_id].team, circle_samples, refine_tol_m)
 
 
 ## The circle that masks the personal picture as `(x, y, radius)`: a blinded living viewer sees only within `blinded.blind_sight_m`
@@ -206,6 +212,7 @@ class _Ctx:
 	var blockers: Array[ConvexPoly] = []
 	var smokes: Array[SmokeArea] = []
 	var inside_m: float = 0.0
+	var refine_tol_m: float = REFINE_TOL_M
 
 
 ## How far (m) a point on the ray from the pivot at [param angle] is still seen: the circle, the nearest blocker, smoke.
@@ -283,7 +290,7 @@ static func _refine(ctx: _Ctx, pts: PackedVector2Array, blockers: Array, a0: flo
 		return
 	var am := 0.5 * (a0 + a1)
 	var q := _point(ctx, am, _ray(ctx, _wrap(am), blockers))
-	if q.distance_to(0.5 * (p0 + p1)) <= REFINE_TOL_M:
+	if q.distance_to(0.5 * (p0 + p1)) <= ctx.refine_tol_m:
 		return
 	_refine(ctx, pts, blockers, a0, p0, am, q, depth + 1)
 	pts.append(q)

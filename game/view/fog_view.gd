@@ -152,6 +152,7 @@ func refresh(full: bool = true) -> void:
 	var t0 := Time.get_ticks_usec()
 	var state := _match.state
 	var segs := int(_cfg["circle_segments"])
+	var tol := float(_cfg["refine_tol_m"])
 	var team := state.tanks[_viewer_id].team
 	var viewers: Array[FogShapeCache.Viewer] = []
 	var sources: Dictionary = {}   # key -> TankState / UnitState
@@ -176,7 +177,7 @@ func refresh(full: bool = true) -> void:
 	for k in due:
 		var v: FogShapeCache.Viewer = by_key[k]
 		var src: Object = sources[k]
-		var shape := VisionShape.viewer_shape(state, src as TankState, segs) if k < FogShapeCache.UNIT_KEY else VisionShape.unit_shape(state, src as UnitState, segs)
+		var shape := VisionShape.viewer_shape(state, src as TankState, segs, true, tol) if k < FogShapeCache.UNIT_KEY else VisionShape.unit_shape(state, src as UnitState, segs, true, tol)
 		_cache.store(shape, v)
 		shapes_cast += 1
 		var node := _poly_for(k)

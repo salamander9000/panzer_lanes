@@ -473,7 +473,7 @@ Shots: `review/2026-11-30_feedback_view/` (numbered). Tests: `tests/unit/test_fe
 - **Fog of war** ([ADR 0016](../decisions/0016-fair-view-vision-range.md) amendment; `data/view/fog.json`, CLI `--fog=on|off`, default
   on). `VisionShape` (`sim/world/vision_shape.gd`, pure, deterministic) builds per living allied tank its sight circle
   (`Vision.own_range`, around the hull centre) cut by shadows behind `high` obstacles (not wrecks, David 2026-12-01) seen from the turret pivot (rays
-  to blocker corners +- epsilon plus `circle_segments` round the circle, rays tested only against blockers in their angular
+  to blocker corners +- epsilon plus `circle_segments` round the circle (the fog view casts 32 with `refine_tol_m` 0.5: a cast 0.9 -> 0.57 ms, outline within 0.2 m of the fine one), rays tested only against blockers in their angular
   span); it agrees with `Vision.team_sees_point` on test grids except within 0.5 m of an edge. Smoke is cut approximately (no
   hull-corner lines); the ambush cap does not apply (it is about targets, not ground). `FogView` fills the shapes into a
   world-aligned SubViewport mask (`mask_px_per_m` 3), blurs it once per update into a second viewport (`edge_soft_m`), redrawn
