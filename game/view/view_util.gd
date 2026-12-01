@@ -37,6 +37,24 @@ static func lit(c: Color) -> StandardMaterial3D:
 	return m
 
 
+## Sets the tint of a model material: `albedo_tint` on the shared tank [ShaderMaterial] (tank_surface.gdshader),
+## `albedo_color` on a [StandardMaterial3D].
+static func set_tint(mat: Material, tint: Color) -> void:
+	if mat is ShaderMaterial:
+		(mat as ShaderMaterial).set_shader_parameter("albedo_tint", tint)
+	elif mat is StandardMaterial3D:
+		(mat as StandardMaterial3D).albedo_color = tint
+
+
+## Sets the texture scroll (V only) of a model material: `uv_offset` on the tank [ShaderMaterial], `uv1_offset` on a
+## [StandardMaterial3D].
+static func set_scroll_v(mat: Material, v: float) -> void:
+	if mat is ShaderMaterial:
+		(mat as ShaderMaterial).set_shader_parameter("uv_offset", Vector2(0.0, v))
+	elif mat is StandardMaterial3D:
+		(mat as StandardMaterial3D).uv1_offset = Vector3(0.0, v, 0.0)
+
+
 ## Box mesh instance of [param size] with [param mat].
 static func box(size: Vector3, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

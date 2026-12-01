@@ -1,9 +1,61 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="ShaderMaterial" format=3]
 
-[ext_resource type="Texture2D" path="res://assets/textures/tanks/track.png" id="1"]
+[ext_resource type="Shader" path="res://assets/textures/tanks/tank_surface.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/tanks/track.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/textures/tanks/tank_detail.png" id="3"]
 
 [resource]
 resource_name = "tank_track"
-vertex_color_use_as_albedo = true
-albedo_texture = ExtResource("1")
-roughness = 0.9
+shader = ExtResource("1")
+shader_parameter/albedo_texture = ExtResource("2")
+shader_parameter/albedo_tint = Color(1, 1, 1, 1)
+shader_parameter/uv_offset = Vector2(0, 0)
+shader_parameter/roughness = 0.9
+shader_parameter/metallic = 0.0
+shader_parameter/specular = 0.5
+shader_parameter/realism = 1.0
+shader_parameter/detail_texture = ExtResource("3")
+shader_parameter/grain_scale_m = 1.0
+shader_parameter/macro_scale_m = 2.6
+shader_parameter/streak_stretch = 3.0
+shader_parameter/breakup_grain_mix = 0.45
+shader_parameter/triplanar_sharpness = 4.0
+shader_parameter/grain_albedo = 0.03
+shader_parameter/grain_roughness = 0.06
+shader_parameter/grain_normal = 0.3
+shader_parameter/mottle_albedo = 0.015
+shader_parameter/mottle_roughness = 0.06
+shader_parameter/detail_fade_near_m = 25.0
+shader_parameter/detail_fade_far_m = 70.0
+shader_parameter/cast_curvature_min = 0.5
+shader_parameter/cast_curvature_max = 2.0
+shader_parameter/edge_curvature_min = 8.0
+shader_parameter/edge_curvature_max = 20.0
+shader_parameter/cast_grain_boost = 0.4
+shader_parameter/edge_gloss = 0.12
+shader_parameter/ground_y = 0.0
+shader_parameter/mud_height_m = 0.8
+shader_parameter/mud_blend_m = 0.45
+shader_parameter/dust_auto = 0.0
+shader_parameter/mud_auto = 0.1
+shader_parameter/dust_color = Color(0.6, 0.48, 0.32, 1)
+shader_parameter/dust_opacity = 0.3
+shader_parameter/dust_roughness = 0.95
+shader_parameter/dust_top_start_m = 1.0
+shader_parameter/dust_top_end_m = 2.0
+shader_parameter/dust_top_cut = 0.45
+shader_parameter/weather_max_lift = 1.2
+shader_parameter/decal_lum_lo = 0.65
+shader_parameter/decal_lum_hi = 0.75
+shader_parameter/mud_color = Color(0.27, 0.22, 0.17, 1)
+shader_parameter/mud_opacity = 0.7
+shader_parameter/mud_roughness = 0.62
+shader_parameter/weather_breakup = 0.65
+shader_parameter/weather_softness = 0.35
+shader_parameter/tread_mode = 1.0
+shader_parameter/tread_detail_scale = Vector2(0.5, 0.18)
+shader_parameter/tread_sheen_lo = 0.25
+shader_parameter/tread_sheen_hi = 0.5
+shader_parameter/tread_sheen_gloss = 0.3
+shader_parameter/tread_sheen_metal = 0.35
+shader_parameter/tread_grime = 0.18

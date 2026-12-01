@@ -201,8 +201,8 @@ def build_part(node, p):
 	bm = node.bm
 	before = set(bm.faces)
 	faces = build_one(node, p)
-	if p.get("bevel"):
-		faces = node.bevel(faces, p["bevel"], p.get("bevel_segs", 1))
+	if p.get("bevel"):  # bevel_skip [x, y, z]: no bevel on the edges of the face looking that way (against a plate)
+		faces = node.bevel(faces, p["bevel"], p.get("bevel_segs", 1), skip_dir=p.get("bevel_skip"))
 	new = [f for f in bm.faces if f not in before]
 	rep = p.get("repeat")
 	if rep:
@@ -381,7 +381,8 @@ def build_wheels(nodes, rg, side):
 	paints = rw["paints"]
 	ho = rw.get("holes")
 	for y in rw["y"]:
-		lathe_x(wn, [tuple(p) for p in rw["profile"]], xo, side, y, rw["z"], rw["segs"], paints, rw.get("hub_paint", "base"), "base")
+		lathe_x(wn, [tuple(p) for p in rw["profile"]], xo, side, y, rw["z"], rw["segs"], paints, rw.get("hub_paint", "base"),
+				rw.get("inner_cap", "base"))  # inner_cap null: no cap on the hull side (never seen)
 		if ho:
 			xh = side * (wc + rw["width"] / 2 - ho["a"])
 			m0 = bt.frame((xh, y, rw["z"]), (0, 1, 0), (0, 0, side), (side, 0, 0))
@@ -407,7 +408,8 @@ def build_wheels(nodes, rg, side):
 			cyl(wn, a, b, bg["arm_r"], 6, "base")
 	rr = rg["return_rollers"]
 	for y, z in rr["yz"]:
-		lathe_x(wn, [tuple(p) for p in rr["profile"]], side * (wc + rr["width"] / 2), side, y, z, rr["segs"], rr["paints"], "base", "base")
+		lathe_x(wn, [tuple(p) for p in rr["profile"]], side * (wc + rr["width"] / 2), side, y, z, rr["segs"], rr["paints"], "base",
+				rr.get("inner_cap", "base"))
 		obox(wn, (side * (rg["hull_x"] + 0.06), y, z), (0.12, 0.08, 0.08), (0, 0, 0), "base")
 	# sprocket: two toothed rings + dished hub with dark lightening holes
 	sp = rg["sprocket"]
@@ -497,17 +499,21 @@ def _convex_canonical(self, pts, paint="base", dissolve_deg=0.5):
 	return out
 
 
-def _bevel_sorted(self, faces, w, segs=1, angle=30.0):
+def _bevel_sorted(self, faces, w, segs=1, angle=30.0, skip_dir=None):
 	"""bt.Node.bevel with the edges handed to bmesh in a fixed order (B047), and with the face normals updated
 	first: Node.loft does not compute normals, so in build_tank.py's version calc_face_angle reads 0 for obox / box
-	parts and their `bevel` is silently skipped (the base pz4g.glb is built that way and stays so)."""
+	parts and their `bevel` is silently skipped (B053; fixed for build_pz4g.py by deterministic())."""
 	if w <= 0 or not faces:
 		return faces
 	self.bm.normal_update()
 	edges = set()
+	hidden = set()
+	if skip_dir is not None:  # the face that lies against another part: its edges stay sharp (never seen)
+		sd = Vector(skip_dir).normalized()
+		hidden = {e for f in faces if f.normal.dot(sd) > 0.7 for e in f.edges}
 	for f in faces:
 		for e in f.edges:
-			if e.is_manifold and e.calc_face_angle(0.0) > math.radians(angle):
+			if e.is_manifold and e not in hidden and e.calc_face_angle(0.0) > math.radians(angle):
 				edges.add(e)
 	if not edges:
 		return faces
@@ -534,8 +540,8 @@ def canonical_order(bm):
 
 
 def deterministic():
-	"""Patch the shared Node for this build process only (the base pz4g.glb build keeps build_tank.py's
-	methods, so its output is unchanged)."""
+	"""Patch the shared Node for this build process only (base and variants builds since 2026-11-30, model-realism:
+	B047 byte-identical rebuilds, B053 box / obox parts bevelled in the base too)."""
 	bt.Node.convex = _convex_canonical
 	bt.Node.bevel = _bevel_sorted
 
@@ -578,12 +584,15 @@ def build_gun(name, g, trun, muzzle_y, problems):
 
 
 def vertex_shade(ob, ao):
-	"""Value multiplier along a node-local axis (readability from the game camera)."""
+	"""Value multiplier along a node-local axis (readability from the game camera), or with `center` [x, y, z] by
+	the distance from that point (k0 within z0 metres, k1 beyond z1: e.g. soot round the exhaust)."""
 	me = ob.data
 	col = me.color_attributes["Col"]
+	cen = Vector(ao["center"]) if "center" in ao else None
 	for poly in me.polygons:
 		for li in poly.loop_indices:
-			z = me.vertices[me.loops[li].vertex_index].co["xyz".index(ao.get("axis", "z"))]
+			co = me.vertices[me.loops[li].vertex_index].co
+			z = (co - cen).length if cen is not None else co["xyz".index(ao.get("axis", "z"))]
 			t = min(max((z - ao["z0"]) / (ao["z1"] - ao["z0"]), 0.0), 1.0)
 			k = ao["k0"] + (ao["k1"] - ao["k0"]) * t * t * (3 - 2 * t)
 			c = col.data[li].color
@@ -625,7 +634,7 @@ def build_variants(args, spec, pal, mats, ring, trun, problems):
 	  sits at the identity in its attach frame. Camo: the attach node's pattern (spec node_camo), turret shift for
 	  Turret kits.
 	- `vertex_shade`: as the spec's, by node name; every Gun_* also gets the spec's rules for "Gun".
-	The base glb is not built here; this process sorts its meshes (B047 fixes) so two builds are byte-identical."""
+	The base glb is not built here; both builds sort their meshes (B047 fixes) so two builds are byte-identical."""
 	deterministic()
 	vs = bt.load_json(args.variants)
 	nodes, meta = {}, {}
@@ -647,6 +656,7 @@ def build_variants(args, spec, pal, mats, ring, trun, problems):
 		tur = k["attach"] == "Turret"
 		nm = "Kit_" + part
 		nd = bt.Node(nm, world=ring if tur else (0, 0, 0), camo_shift=spec.get("turret_camo_shift", 0.0) if tur else 0.0)
+		nd.weather_as = k["attach"]  # weathering factor of the node the kit attaches to
 		for p in k["parts"]:
 			build_part(nd, p)
 		mk = k.get("markings", {})
@@ -749,6 +759,7 @@ def main():
 	problems = []
 	for k in ("ring_y", "ring_z", "gun_axis_z", "muzzle_y"):
 		check(k, bp[k], dv[k], problems)
+	deterministic()  # B047 (sorted bevels / canonical hulls / sorted meshes) and B053 (normals before the bevel)
 	if args.variants:
 		return build_variants(args, spec, pal, mats, ring, trun, problems)
 
@@ -782,6 +793,7 @@ def main():
 
 	obs = {}
 	for nm, nd in nodes.items():
+		canonical_order(nd.bm)
 		pc = dict(spec["paint"])
 		if nm in spec.get("node_camo", {}):  # e.g. a smaller, softer pattern on the turret so it separates from the hull
 			pc["camo"] = spec["node_camo"][nm]

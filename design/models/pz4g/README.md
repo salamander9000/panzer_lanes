@@ -1,9 +1,10 @@
 # pz4g
-- Date: 2026-11-29 (polish 2026-11-30)
+- Date: 2026-11-29 (polish 2026-11-30, model-realism rounds 1-2 2026-11-30 / 12-01)
 - Made by: artist for tank-model-g
 - What: Pz IV Ausf. G late (L/48, no Schuerzen), reference-driven model built with the blueprint-plane method: `assets/models/tanks/pz4g.glb`
 - Source / licence: own work; references linked only, never committed
-- Status: pending David (A4 changes done 2026-11-30: flat turret front, edge highlights, plate-separating light)
+- Status: pending David (A4 changes done 2026-11-30: flat turret front, edge highlights, plate-separating light);
+  model-realism round 2 (2026-12-01) waits for a fresh critic, see [Model realism](#model-realism-2026-11-30)
 
 **For David** (polish, 2026-11-30; side-by-side sheets, local only, not in git):
 `/data/panzer_lanes/review/2026-11-30_pz4g_polish/01_before_after.png` (look at this first: before vs after, 3/4 front / rear, game camera default and far),
@@ -165,14 +166,20 @@ WheelsR under Hull mat res://assets/textures/tanks/tank_palette.tres
 
 ## Triangles
 
-| Node | Round 1 | Round 2 | Round 3 | Final | Polish |
-|---|---|---|---|---|---|
-| Hull | 2,228 | 2,346 | 2,186 | 2,182 | 2,182 |
-| Turret | 1,094 | 1,130 | 1,202 | 1,110 | 1,166 |
-| Gun | 476 | 684 | 524 | 524 | 684 |
-| TrackL / TrackR | 1,556 each | 2,178 each | 1,614 each | 1,614 each | 1,614 each |
-| WheelsL / WheelsR | 3,912 each | 6,008 each | 2,400 each | 2,400 each | 2,400 each |
-| **Total** | **14,734** | **20,532** | **11,940** | **11,844** | **12,060** |
+| Node | Round 1 | Round 2 | Round 3 | Final | Polish | Realism r1 | Realism r2 |
+|---|---|---|---|---|---|---|---|
+| Hull | 2,228 | 2,346 | 2,186 | 2,182 | 2,182 | 2,998 | 2,884 |
+| Turret | 1,094 | 1,130 | 1,202 | 1,110 | 1,166 | 1,486 | 1,398 |
+| Gun | 476 | 684 | 524 | 524 | 684 | 684 | 684 |
+| TrackL / TrackR | 1,556 each | 2,178 each | 1,614 each | 1,614 each | 1,614 each | 1,614 each | 1,614 each |
+| WheelsL / WheelsR | 3,912 each | 6,008 each | 2,400 each | 2,400 each | 2,400 each | 2,296 each | 2,296 each |
+| **Total** | **14,734** | **20,532** | **11,940** | **11,844** | **12,060** | **12,988** | **12,786** |
+
+Realism r1: B053 bevels on every `box` / `obox` part +704 (hull +448, turret +256), spare wheels and rack +262,
+brake cowls +40, fender hinges +32, rounder mantlet +64; minus the never-seen inner caps of the road wheels and
+return rollers (-104 per side). Realism r2: pyramid bolts dropped (-228), unbevelled faces that lie against a
+plate (`bevel_skip`, about -190), fender equipment and deck crate +~230 (round-0 right-fender tools that the drawing
+does not show removed).
 
 Polish: turret +56 (convex-hull shell with the flat front plate and cheeks, loader's port), gun +160 (16 sides
 instead of 12: the muzzle brake no longer reads square close up).
@@ -228,17 +235,21 @@ strength = Godot ambient energy with the sky colours as the background. SSAO is 
 ## Known gaps
 
 - Track link blocks and guide horns are fixed geometry while the track texture scrolls (accepted, round 1); the track
-  texture is still the generic 32 px one.
-- Not modelled: spare road wheels on the left superstructure side (drawn on the sheet), Notek light, Zimmerit, tools
-  detail; bolts are small pyramids that only read close up.
+  texture is the generic 64 px link tile since realism r1 (shared with the M4).
+- Not modelled: Notek light (no photo or drawing of its place on this G in the cache; the drawing's right front fender
+  item is unidentified), Zimmerit, tools detail beyond blocks; bolts are small pyramids that only read close up.
+- Weathering is only a mask in the vertex alpha; the look depends on the Godot tank shader (the Blender preview mixes
+  60 % towards flat dust / mud colours and is only a hint).
 - Camo is box-projected: small seams where a bevel switches between side and top projection (the edge-wear twin uses
   the same projection, so the light edge lines follow the patches).
 - Edge highlights only exist where the spec asks for a bevel: lathes (cupola, wheels, barrel, muzzle brake) and
   unbevelled small parts have none; at the game camera the line is sub-pixel, the plane lighting does most of the work.
+- Antenna on the hull roof right rear sits inside the sweep of the turret Schuerzen kit (the real H moved it to the
+  rear deck); needs a Hull variant or a kit-dependent antenna position.
 - Turret side vision port on the gunner's side only (late-G practice; the Kubinka photo shows the other side).
 - At 200 m the turret separates mainly through light and shadow (the recommended in-game light) and the dark ring
   band; under the current flat game light it stays weak.
-- 12.1k triangles (above the 10k aim).
+- 13.0k triangles (above the 10k aim; realism r1 +0.9k, mostly the B053 bevels).
 
 ## Rebuild
 
@@ -252,6 +263,54 @@ The build rewrites the shared `assets/textures/tanks/palette.png` / `track.png` 
 Review renders and sheets: scripts in `/data/art/work/panzer_lanes/pz4g/tools/` (`round2_renders.py`, `render_ortho.py`,
 `overlay.py`, `sheets_r4.py`, `check_glb.gd`) and, for the polish, `/data/art/work/panzer_lanes/pz4g/polish/tools/`
 (`edit_spec.py`, `renders.py`, `sheets_polish.py`, `bp_overlay.py`); work dir, not in git.
+
+## Model realism (2026-11-30)
+
+David (2026-11-30): pz4g and m4_75 a little more realistic, more real textures; they stay the style bar for the tier
+0-2 models. Round 1 (modeller, model-realism); scripts and renders in `/data/art/work/panzer_lanes/model_realism/pz4g/`
+(`tools/edit_spec_r1.py` applies the spec changes; `round1/sheets/01-05` are the sheets with references, local only).
+
+All changes are real parts from the drawing or the photos; nothing designed.
+
+| Change | Source | Reads at the game camera |
+|---|---|---|
+| B053: every `box` / `obox` with a `bevel` is now bevelled in the base build too (appliqué, visors, hatches, tool box, tow brackets, mantlet ...), so they get the worn edge line | builder fix | sub-pixel; close-ups crisper |
+| Two spare road wheels (twin wheels, the running-gear profile) in a rack on the left fender against the superstructure: centres y +0.150 / -0.327, h 1.52; rack outer plate h 1.29-1.43, end brackets at y +0.415 / -0.613 | blueprint side + top view (wheels 0.20 wide over x -1.27..-1.47; outer face kept at x -1.44 = the fender edge / data box, 2.6 cm in) | yes, a dark bump on the left side |
+| Brake cooling-air cowls on both glacis brake hatches (teardrop 0.24 x 0.17, 7.5 cm high at the rear, centre x +-0.637, y 2.19) | blueprint top view, Kubinka '432' | 1-2 px |
+| Front fender flap hinge (both sides, y 2.80) | Kubinka '432' | no |
+| Mantlet plate edges rounder (bevel 0.05, 2 segments) like the cast-edged outer mantlet; size and position unchanged (drawing) | photos (B039: "thin flush strip") | a lighter top edge |
+| Weathering mask (`paint.weathering`, palette defaults) in the vertex alpha: mud low down, dust on upward faces, under the fenders; turret 0.9, gun 0.5, tracks 0.75, wheels 0.85 | builder feature, see [tank builder](../../../assets/source/tanks/README.md#weathering-mask-paintweathering-opt-in) | via the Godot shader |
+| Track texture: 64 px link tile (gap and pin, worn grouser bar, recesses, centre guide, dirt) | builder feature | the track reads as links close up |
+| Hidden inner caps of road wheels / return rollers dropped (budget) | - | no |
+| Variants: turret Schuerzen a step darker overall (vertex shade 0.7 at the low edge, 0.86 above; was 0.8 / 1.0), so it is no longer the brightest ring from above (B055) | - | yes |
+
+**Round 2** (2026-12-01, after the round-1 critic, `critic_round1.md` in the work dir):
+
+| Change | Source | Reads at the game camera |
+|---|---|---|
+| Fender equipment, right: jack with lever and foot under the cross (y 0.50-1.48), starting crank (y 1.74-2.04), tow cable with its eye on the front fender (y 1.84-2.62), a small box at the fender front (y 2.66-2.78, unidentified on the drawing, kept a plain box), wooden antenna trough on the superstructure side / deck edge (y +0.60..-1.34). Left: jack ahead of the superstructure (x -1.12, y 1.90-2.13), wooden jack block (x -1.29..-1.44, y 1.72-2.04), shovel on the rear fender (head at y -0.8) beside the tow cable. The round-0 right shovel, crowbar and tool box and the left jack position were not on the drawing (removed / moved) | blueprint top view; Kubinka '432' (jack, trough); Munster | yes: dark / light streaks along both fenders |
+| Low wooden crate on the rear engine deck (0.60 x 0.36 x 0.17 m); kept low so it clears the turret bin and the turret Schuerzen over the full traverse | wartime photo `tormentor_g.jpg` (a taller crate; not on the drawing: the side overlay counts it, p50 0.6 -> 1.1 cm) | yes, a brown block on the deck |
+| Muffler and exhaust pipes in `exhaust_rust` (sooted, desaturated) and a soot vertex shade round the exhaust (x0.72 within 0.3 m, fading out at 0.95 m: muffler, rear plate, rear deck edge) | critic: "untouched orange-brown tin can" | rear views |
+| Weathering defaults rebalanced (mask = how much the shader weathers): roofs / deck / fenders ~0.3, turret roof <= 0.2 (Turret 0.6), tyres / tracks 0.6-0.7 (tracks floor 0.55 all round), lower hull / nose / glacis foot / fender undersides 0.4-0.5 (`mud_high`, `under`), markings 0.35 (`paint_min`), exhaust 0.25; preview now mixes 100 % of the mask | critic round 1 | via the shader |
+| Pyramid bolts removed (base and front-plates kit); no bevel on the faces that lie against a plate | critic round 1 (budget, "stray x marks") | no |
+
+Clearance (script `tools/clearance.py`, all-on turret Schuerzen over 360 deg in 2 deg steps): spare wheels / rack
+to the skirt 5.3 cm (wheel top h 1.747, skirt bottom 1.80); hull + hull Schuerzen to the turret skirt 0.5 cm at the
+closest (crew hatch hinge, front); the deck crate clears. **The base antenna (hull roof right rear) is inside the
+turret skirt's sweep** (0 cm at 268 deg): an old conflict of the kit, not of this pass (see open points).
+
+Not changed (looked at, kept): hull, turret shell, cupola, gun, running gear and tools already sit on the drawing
+(tool positions checked on the top view); the Notek has no reference in the cache (not added).
+
+Checks round 2: CHECK lines all ok; overlay side p50 1.1 / p95 6.7 cm (deck crate, from a photo), top 2.2 / 7.3,
+front 1.1 / 6.7, rear 1.7 / 7.8; base and variants byte-identical between builds; `check_variants.gd` 8 / 0
+failures; `check_weathering.gd`: hull alpha mean 0.77, tracks 0.36, wheels 0.37, turret 0.89; hull x -1.44..1.44.
+
+Checks round 1: CHECK lines unchanged (all ok); overlay side p50 0.6 / p95 6.1 cm, top 2.2 / 7.3, front 1.1 / 6.7, rear
+1.7 / 7.8 (unchanged: the new parts sit inside the silhouettes; the spare wheels and cowls match the drawn ones on the
+side / top overlays); two builds byte-identical (base and variants); `check_variants.gd -- pz4g` 8 combinations, 0
+failures; `check_weathering.gd`: COLOR_0 arrives in Godot as RGBA with the mask (hull alpha mean 0.83, wheels 0.55,
+turret 0.94; m4_75.glb all 1.0). Hull mesh x -1.44..1.44 (inside the data width 2.88).
 
 ## Variants (upgrade guns and kits, ADR 0025)
 
@@ -271,9 +330,8 @@ blender -b --factory-startup -P assets/source/tanks/render_variants.py -- --id p
     --combos "L/24=kwk37_l24;all-on=kwk40_l48+track_links+front_plates+schuerzen_hull+schuerzen_turret" --views game,front34
 ```
 
-The variants build sorts its meshes (the B047 fixes, ported locally and switched on only with `--variants`), so two
-builds are byte-identical; the base build path is unchanged (rebuilds have the same content as the committed
-`pz4g.glb`: same triangles, positions, UVs and colours per node; bytes still vary as B047 says).
+Both builds sort their meshes (the B047 fixes; the base build too since realism r1), so two builds are
+byte-identical, and both bevel `box` / `obox` parts (B053).
 
 **Nodes** (all top level; extras on each):
 
@@ -295,9 +353,11 @@ hull skirts 1,612, turret skirt 804):
 
 | Gun | no kits | + front kit | + Schuerzen | all-on |
 |---|---|---|---|---|
-| L/24 | 11,628 | 12,676 | 14,044 | 15,092 |
-| L/43 | 11,972 | 13,020 | 14,388 | 15,436 |
-| L/48 (base) | 12,060 | 13,108 | 14,476 | 15,524 |
+| L/24 | 12,354 | 13,346 | 14,770 | 15,762 |
+| L/43 | 12,698 | 13,690 | 15,114 | 16,106 |
+| L/48 (base) | 12,786 | 13,778 | 15,202 | 16,194 |
+
+(Realism r2 base; front kit without its pyramid bolts: plates 132.)
 
 **Hit box** (data terms, measured on the kit meshes): Schuerzen: `shape.hull.width_m` 2.88 -> **3.33** (plates;
 3.36 over the hanger straps); turret over the skirt 2.54 wide (2.60 with hinges), 3.03 long (1.14 ahead of the ring to 1.89
@@ -392,3 +452,15 @@ base markings would need a Hull_ / Turret_ variant (not worth it).
   Remaining: (1) adopt the in-game light (game/ task, B036); (2) camo busy at the far zoom; (3) mantlet a thin, nearly
   flush strip (raise it 3-4 cm, wider); (4) turret corner cheeks read as triangles at 3/4; (5) edge lines invisible at
   game zoom (brighten turret top edges only, if David wants them in game). (2)-(5) filed as B039.
+- **Model realism round 1** (modeller, 2026-11-30): B053 bevels in the base build, spare road wheels and rack on the
+  left fender, glacis brake cowls, fender flap hinges, rounder mantlet edges, weathering mask in the vertex alpha,
+  64 px link track texture, darker turret Schuerzen (B055). 12,988 triangles. Waits for a fresh critic; see
+  [Model realism](#model-realism-2026-11-30).
+- **Model realism round 1 critic** (fresh session, `/data/art/work/panzer_lanes/model_realism/pz4g/critic_round1.md`):
+  fix round (light). Identity, proportions, style yes; game camera mostly: the realism step barely shows at 100 px.
+  Fix now: weathering balance (60 % preview washed out the camo and the turret / hull contrast; markings stuck on;
+  muffler a new orange tin), fender equipment from the drawing, fund it by dropping the pyramid bolts and hidden
+  bevels, script-check the turret Schuerzen against the spare-wheel rack. Taste for David: soft vs hard camo edges,
+  dusty vs clean, dark vs muddy tyres.
+- **Model realism round 2** (modeller, 2026-12-01): all of the fix-now list (see [Model realism](#model-realism-2026-11-30));
+  12,786 triangles. Notek left out (David via the orchestrator). Waits for a fresh critic.

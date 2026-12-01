@@ -25,7 +25,8 @@ Options: `--detail high|low` (default high), `--shading soft|crisp|faceted` (def
 | File | What |
 |---|---|
 | `build_tank.py` | the builder |
-| `render_views.py` | approval renders: game camera (from `data/view/camera.json`), close-ups, side view with the real-dimension outline, wireframe, turret/gun extreme poses |
+| `render_views.py` | approval renders: game camera (from `data/view/camera.json`), close-ups, side view with the real-dimension outline, wireframe, turret/gun extreme poses; `--weathering preview` mixes towards dust / mud by the vertex alpha |
+| `check_weathering.gd` | headless Godot: vertex colour alpha (weathering mask) per mesh of imported glbs |
 | `palette.json` | the one shared palette: swatches, camo patterns, track texture |
 | `specs/<id>.json` | one spec per tank |
 
@@ -65,6 +66,45 @@ albedo (`vertex_color_use_as_albedo = true` in those materials; Godot's glTF imp
   paint). Result: a thin lighter line along every bevelled edge, on every tank built with either builder, with no
   spec key (`paint.edge_wear: false` turns it off). Only new cells were added, so older glbs keep their UVs.
 - Nations and teams differ by palette entries; a spec only names entries.
+- Track texture (`track_texture` -> `track.png`): `kind: links` (since 2026-11-30, 64 x 64 px, one link per tile)
+  draws a generic link: dark gap with the pin and light end connectors, a raised grouser bar (bright worn leading
+  edge, shadow behind), two dark recesses either side of the darker centre guide, darker link edges, tileable dirt
+  noise and a mud tint (`weather_mud`) that collects in the gaps and recesses. Every band is a fraction of the tile
+  (`*_v` along the belt, `*_u` across, `*_k` value multipliers), so the size can change without new numbers; one
+  shared texture for steel and rubber-block tracks. Without `kind` the old 32 px bar tile is drawn. The UV
+  convention (U across, V = belt length / link pitch) is unchanged.
+
+## Weathering mask (`paint.weathering`, opt-in)
+
+A dust / mud mask baked into the vertex colour **alpha** by `finalize`: `alpha = 1 - mask` (1 = clean). The mask
+says how much the Godot tank shader (`assets/textures/tanks/tank_surface.gdshader`, `weather_mask = 1 - COLOR.a`)
+weathers; the shader maps it to dust above / mud low down and sets the final strength. The RGB grime is unchanged;
+without the key alpha stays 1.0, so every model that does not ask for it is unchanged.
+`render_views.py --weathering preview` shows a Blender approximation: the albedo mixed by the mask (100 %) towards
+the `weather_mud` swatch low down and `weather_dust` higher up.
+
+- Spec: `"paint": {"weathering": {}}` (or `true`) uses the defaults in `palette.json` `weathering`; any key given in
+  the spec overrides that default (dicts such as `nodes`, `node_min`, `paint_min`, `breakup` merge key by key);
+  `false` / absent = off.
+- Targets of the defaults (2026-12-01, pz4g critic round 1): roofs / deck / fenders ~0.3, turret roof <= 0.2,
+  tyres / tracks 0.6-0.7, lower hull / nose / bottom of the glacis / fender undersides 0.4-0.5, markings 0.3-0.4.
+- Mask (world metres, z up, rest pose; `build_tank.weather_mask`):
+  `dust` everywhere; plus the larger of two mud bands, `mud` x (1 - smoothstep(`mud_z`[0], `mud_z`[1], z)) (tyres,
+  tracks, running gear) and `mud_high` [amount, z full, z zero] (lower hull, nose, bottom of the glacis); plus
+  `dust_up` x smoothstep(`up_nz`[0], `up_nz`[1], normal.z) x (1 - smoothstep(`up_z`, z)) (fenders, deck, roofs);
+  plus `under` x smoothstep(0.3, 0.8, -normal.z) x (1 - smoothstep(`under_z`, z)) (fender undersides, sponson
+  floors). Then max(sum x node factor, floor), x (1 - `breakup.amount` + 2 `breakup.amount` x noise) (two octaves
+  of integer-hash value noise, `breakup.cell` m, `breakup.seed`: deterministic), clamped to [0, `max`].
+- Node factor `nodes`: exact node name, then `Node.weather_as` (variants kits: their attach node), then the name
+  before the first `_` (`Gun_kwk40_l48` -> `Gun`, `Hull_m4a1` -> `Hull`), then `default`. Defaults: Turret 0.6,
+  Gun 0.5, rest 1.0.
+- Floor = max(`node_min`[node] (same lookup; default TrackL / TrackR 0.55: muddy all round, also the top run),
+  `paint_min`[paint] (default black / white / marking_red 0.35: markings take part of the weathering instead of
+  looking stuck on; `exhaust_rust` 0.25)).
+- Swatches `weather_dust` (index 90), `weather_mud` (91) are the colours (`dust_swatch` / `mud_swatch`);
+  `exhaust_rust` (92) is a sooted, desaturated exhaust paint.
+- Check that the alpha arrives in Godot: `godot --headless --path . --script
+  res://assets/source/tanks/check_weathering.gd -- pz4g pz4g_variants` (alpha min / mean / max per mesh).
 
 ## Spec keys (`specs/<id>.json`)
 
@@ -150,8 +190,13 @@ marked extras `base`, so they equal the nodes of `m4_75.glb`; guns may set their
 model part in `variant` and the hull / turret variant they fit in `for`. `check_variants.gd -- m4_75 --proposal
 res://assets/source/tanks/specs/m4_75_variants.json` applies the spec's `data_proposal` in memory (data the model
 needs but `data/` does not have yet). Details: [design/models/m4_75](../../../design/models/m4_75/README.md#variants-upgrade-guns-and-kits-adr-0025).
-Note: `bt.Node.loft` leaves face normals unset, so `bevel` on `obox` / `box` parts is skipped in the base build
-(calc_face_angle reads 0); the variants build updates normals first, so kit boxes are bevelled.
+Note: `bt.Node.loft` leaves face normals unset, so `bt.Node.bevel` finds no edges on `obox` / `box` parts.
+`build_pz4g.py` patches it for both its builds since 2026-11-30 (`deterministic()`: normals first, sorted edges,
+canonical convex hulls, sorted meshes), so base and variants are bevelled alike (B053) and byte-identical between
+builds (B047). `build_tank.py`'s own parametric path keeps the old behaviour. Road wheels and return rollers take
+`inner_cap` (`null` = no cap on the hull side, never seen). Any bevelled part may name `bevel_skip` [x, y, z]: the
+edges of the face looking that way (lying against a plate or the fender) stay unbevelled. `vertex_shade` entries
+with `center` [x, y, z] shade by the distance from that point (k0 within z0 m, k1 beyond z1: soot round an exhaust).
 
 ## Not built yet (for the next tanks)
 

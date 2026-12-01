@@ -271,6 +271,6 @@ func test_wreck_tints_the_kit_parts_and_turret_swap_too() -> void:
 	v.update(t, 1.0, 0.1)
 	var tint := ViewUtil.color(_db.view("models")["wreck"]["tint"])
 	for m in v._mats:
-		assert_eq(m.albedo_color, tint)
+		assert_eq((m as ShaderMaterial).get_shader_parameter("albedo_tint"), tint)
 	var kit_mesh := (v.assembly()["kits"][0] as MeshInstance3D)
-	assert_eq((kit_mesh.get_surface_override_material(0) as StandardMaterial3D).albedo_color, tint, "kit plates are tinted")
+	assert_eq((kit_mesh.get_surface_override_material(0) as ShaderMaterial).get_shader_parameter("albedo_tint"), tint, "kit plates are tinted")

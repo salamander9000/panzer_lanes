@@ -13,7 +13,7 @@ static func side_speeds(speed: float, turn_rate: float, half_track_m: float) -> 
 	return Vector2(speed + turn_rate * half_track_m, speed - turn_rate * half_track_m)
 
 
-## Change of the track material's `uv1_offset.y` for a track that moved [param side_dist_m] metres forward (negative =
+## Change of the track material's scroll (`uv_offset.y`) for a track that moved [param side_dist_m] metres forward (negative =
 ## backwards). One texture tile is one track link ([param link_pitch_m]); the glb's V grows in the direction the belt
 ## moves when the tank drives forward, so the pattern has to move toward +V on the ground run: the offset shrinks.
 static func scroll_delta(side_dist_m: float, link_pitch_m: float) -> float:

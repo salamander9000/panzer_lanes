@@ -29,7 +29,10 @@
     "rubber_light": {"index": 22, "srgb": [76, 74, 70], "_note": "road wheel tyres a step lighter than `rubber` so the M4's dark running gear separates (m4_75); `rubber` stays for pz4g"},
     "olive_drab_worn": {"index": 20, "srgb": [122, 115, 80], "_note": "worn edge on the rounded castings (m4_75 hull shoulders, hoods, turret roof rim, gun shield, wheel rims): between olive_drab and its pale edge_wear twin"},
     "team_blue": {"index": 24, "srgb": [60, 110, 200], "_note": "reserved: team / selection accents"},
-    "team_red": {"index": 25, "srgb": [200, 60, 50], "_note": "reserved: team / selection accents"}
+    "team_red": {"index": 25, "srgb": [200, 60, 50], "_note": "reserved: team / selection accents"},
+    "weather_dust": {"index": 90, "srgb": [184, 168, 138], "_note": "dry dust (weathering mask colour; also used by render_views.py's preview)"},
+    "weather_mud": {"index": 91, "srgb": [98, 82, 62], "_note": "dried mud (weathering mask colour low down; also the mud tint in track.png)"},
+    "exhaust_rust": {"index": 92, "srgb": [84, 70, 62], "_note": "sooted, heat-faded exhaust / muffler (desaturated dark rust)"}
   },
   "camo_patterns": {
     "ger_late_bands": {
@@ -76,8 +79,31 @@
     "mix": 0.34
   },
   "track_texture": {
-    "size_px": [32, 32],
+    "size_px": [64, 64],
     "base": "track_steel",
-    "_note": "track.png: one link per tile (V), U across the track width; wraps (repeat)"
+    "_note": "track.png: one link per tile (V), U across the track width; wraps (repeat). kind 'links' (2026-11-30): generic link tile for steel and rubber-block tracks; all bands are fractions of the tile (v along the belt, u across); k = value multiplier of the base colour. Without 'kind' the old 32 px bar tile is drawn.",
+    "kind": "links",
+    "gap_v": [0.0, 0.14], "gap_k": 0.25,
+    "pin_w": 0.04, "pin_k": 0.45, "pin_end_k": 1.1, "end_u": 0.08,
+    "edge_u": [0.08, 0.12], "edge_k": 0.65,
+    "grouser_v": [0.22, 0.48], "grouser_highlight_v": 0.08, "grouser_top_k": 1.6, "grouser_k": 1.25,
+    "shadow_v": 0.08, "shadow_k": 0.55,
+    "recess_u": [[0.18, 0.34], [0.66, 0.82]], "recess_v": [0.62, 0.88], "recess_k": 0.4,
+    "guide_u": [0.44, 0.56], "guide_k": 0.6,
+    "seed": 11, "dirt_dark": 0.18, "mud_amount": 0.45, "mud": "weather_mud"
+  },
+  "weathering": {
+    "_doc": "Defaults of the opt-in weathering mask (spec key paint.weathering: {} / true = these, or a dict overriding single keys; dicts merge key by key). build_tank.finalize writes alpha = 1 - mask into the vertex colour COLOR_0 (RGB grime unchanged; alpha 1 = clean). The mask says how much the Godot tank shader weathers (it maps it to dust above / mud low down); targets: roofs / deck / fenders ~0.3, turret roof <= 0.2, tyres / tracks 0.6-0.7, lower hull / nose / fender undersides 0.4-0.5, markings 0.3-0.4. mask = max((dust + max(mud * (1 - smoothstep(mud_z, z)), mud_high[0] * (1 - smoothstep(mud_high[1], mud_high[2], z))) + dust_up * smoothstep(up_nz, normal.z) * (1 - smoothstep(up_z, z)) + under * smoothstep(0.3, 0.8, -normal.z) * (1 - smoothstep(under_z, z))) * node factor, floor) * breakup, clamped to [0, max]. z = world height (m) in the rest pose; breakup = 1 - amount + 2 * amount * hash value noise (cell m, seed; deterministic). nodes: factor per node name (exact name, then a kit's attach node, then the prefix before '_', then default); floor = max(node_min[node], paint_min[paint]). Colours: swatches weather_dust / weather_mud.",
+    "dust": 0.05,
+    "mud": 0.68, "mud_z": [0.45, 0.8],
+    "mud_high": [0.45, 0.8, 1.3],
+    "dust_up": 0.26, "up_nz": [0.35, 0.95], "up_z": [2.2, 3.0],
+    "under": 0.45, "under_z": [1.3, 1.8],
+    "breakup": {"amount": 0.35, "cell": 0.4, "seed": 7},
+    "max": 0.8,
+    "nodes": {"Turret": 0.6, "Gun": 0.5, "default": 1.0},
+    "node_min": {"TrackL": 0.55, "TrackR": 0.55},
+    "paint_min": {"black": 0.35, "white": 0.35, "marking_red": 0.35, "exhaust_rust": 0.25},
+    "dust_swatch": "weather_dust", "mud_swatch": "weather_mud"
   }
 }

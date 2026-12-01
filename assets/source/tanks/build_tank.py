@@ -196,6 +196,8 @@ class Palette:
 		return c0[..., None] * base + c1[..., None] * k1 + c2[..., None] * k2
 
 	def track_image(self):
+		if self.cfg["track_texture"].get("kind") == "links":
+			return self._track_links(self.cfg["track_texture"])
 		tw, th = self.cfg["track_texture"]["size_px"]
 		base = self.srgb(self.cfg["track_texture"]["base"])
 		img = np.tile(base, (th, tw, 1))
@@ -204,6 +206,71 @@ class Palette:
 		img[17:27, 13:19] *= 0.7     # guide horn
 		img[:, 0:2] *= 0.8           # link edges
 		img[:, tw - 2:tw] *= 0.8
+		return np.clip(img, 0.0, 1.0)
+
+	@staticmethod
+	def _periodic_noise(w, h, cw, ch, seed):
+		"""Tileable value noise (h x w, [0, 1]) on a cw x ch lattice that wraps at the image borders."""
+		rng = np.random.default_rng(seed)
+		lat = rng.uniform(0.0, 1.0, (ch, cw))
+		y = (np.arange(h) + 0.5) / h * ch
+		x = (np.arange(w) + 0.5) / w * cw
+		y0, x0 = np.floor(y).astype(int), np.floor(x).astype(int)
+		fy, fx = y - y0, x - x0
+		fy, fx = fy * fy * (3 - 2 * fy), fx * fx * (3 - 2 * fx)
+		a = lat[y0[:, None] % ch, x0[None, :] % cw]
+		b = lat[y0[:, None] % ch, (x0[None, :] + 1) % cw]
+		c = lat[(y0[:, None] + 1) % ch, x0[None, :] % cw]
+		d = lat[(y0[:, None] + 1) % ch, (x0[None, :] + 1) % cw]
+		top = a + (b - a) * fx[None, :]
+		bot = c + (d - c) * fx[None, :]
+		return top + (bot - top) * fy[:, None]
+
+	def _track_links(self, t):
+		"""Generic link tile (one link per tile, rows = V along the belt, columns = U across the track): dark gap
+		with the pin, link plate with a raised grouser bar (worn bright top edge, shadow behind), two dark
+		recesses either side of the centre guide, darker edge connectors, tileable dirt. Works for steel and
+		rubber-block tracks alike (one shared track.png). Fractions of the tile in palette.json track_texture."""
+		w, h = t["size_px"]
+		base = self.srgb(t["base"])
+		v = (np.arange(h) + 0.5) / h
+		u = (np.arange(w) + 0.5) / w
+		V, U = np.meshgrid(v, u, indexing="ij")
+		k = np.ones((h, w))
+
+		def band(x, a, b):
+			return (x >= a) & (x < b)
+		g0, g1 = t["gap_v"]
+		gap = band(V, g0, g1)
+		k[gap] *= t["gap_k"]
+		pv = (g0 + g1) / 2
+		pin = band(V, pv - t["pin_w"] / 2, pv + t["pin_w"] / 2)
+		ends = (U < t["end_u"]) | (U > 1.0 - t["end_u"])
+		k[pin & ends] = t["pin_end_k"]          # pin ends / end connectors at the edges
+		k[pin & ~ends] = t["pin_k"]             # the pin itself, seen through the gap
+		e0, e1 = t["edge_u"]
+		k[~gap & (band(U, e0, e1) | band(1.0 - U, e0, e1))] *= t["edge_k"]
+		gr0, gr1 = t["grouser_v"]
+		hl = t["grouser_highlight_v"]
+		k[band(V, gr0, gr0 + hl) & ~ends] *= t["grouser_top_k"]       # worn leading edge of the bar
+		k[band(V, gr0 + hl, gr1) & ~ends] *= t["grouser_k"]
+		k[band(V, gr1, gr1 + t["shadow_v"]) & ~ends] *= t["shadow_k"]  # shadow behind the bar
+		for u0, u1 in t["recess_u"]:
+			r = band(U, u0, u1) & band(V, *t["recess_v"])
+			k[r] *= t["recess_k"]
+		c0, c1 = t["guide_u"]
+		k[band(U, c0, c1) & ~gap] *= t["guide_k"]
+		# dirt: tileable noise darkening, plus a mud tint that collects in gaps and recesses
+		n1 = self._periodic_noise(w, h, 8, 8, t["seed"])
+		n2 = self._periodic_noise(w, h, 21, 21, t["seed"] + 1)
+		n = 0.6 * n1 + 0.4 * n2
+		k *= 1.0 - t["dirt_dark"] + 2 * t["dirt_dark"] * n
+		img = base[None, None, :] * k[..., None]
+		low = np.clip((1.0 - k) * 1.6, 0.0, 1.0)  # recesses / gaps hold more dirt than worn tops
+		mud = np.clip(t["mud_amount"] * (0.4 + 0.6 * low) * (0.5 + n), 0.0, 1.0)
+		mud[k > 1.25] *= 0.3
+		mc = self.srgb(t["mud"])
+		img = img * (1 - mud[..., None]) + mc[None, None, :] * (0.55 + 0.45 * n[..., None]) * mud[..., None]
 		return np.clip(img, 0.0, 1.0)
 
 
@@ -1085,6 +1152,115 @@ def edge_faces(node, pal):
 	return out
 
 
+def _hash01(ix, iy, iz, seed):
+	"""Integer lattice hash -> [0, 1) (deterministic on every platform: plain 32-bit integer maths)."""
+	h = (ix * 73856093) ^ (iy * 19349663) ^ (iz * 83492791) ^ (seed * 2654435761)
+	h &= 0xFFFFFFFF
+	h ^= h >> 13
+	h = (h * 1274126177) & 0xFFFFFFFF
+	h ^= h >> 16
+	return h / 4294967296.0
+
+
+def value_noise(p, cell, seed):
+	"""Smooth 3D value noise in [0, 1] of world point p (metres) on a lattice of `cell` metres."""
+	x, y, z = p[0] / cell, p[1] / cell, p[2] / cell
+	ix, iy, iz = math.floor(x), math.floor(y), math.floor(z)
+	fx, fy, fz = x - ix, y - iy, z - iz
+	sx, sy, sz = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy), fz * fz * (3 - 2 * fz)
+	acc = 0.0
+	for dx in (0, 1):
+		wx = sx if dx else 1.0 - sx
+		for dy in (0, 1):
+			wy = sy if dy else 1.0 - sy
+			for dz in (0, 1):
+				wz = sz if dz else 1.0 - sz
+				acc += wx * wy * wz * _hash01(ix + dx, iy + dy, iz + dz, seed)
+	return acc
+
+
+def _sstep(a, b, x):
+	if b == a:
+		return 1.0 if x >= b else 0.0
+	t = min(max((x - a) / (b - a), 0.0), 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
+
+def weathering_cfg(pal, paint_cfg):
+	"""Merged weathering settings: palette.json `weathering` defaults, overridden by the spec's paint.weathering
+	(a dict, or true for the defaults). None = off (vertex colour alpha stays 1.0)."""
+	w = paint_cfg.get("weathering")
+	if w is None or w is False:  # an empty dict (e.g. only a _doc key, dropped by resolve) = the defaults
+		return None
+	cfg = {k: v for k, v in pal.cfg.get("weathering", {}).items() if not k.startswith("_")}
+	if isinstance(w, dict):
+		for k, v in w.items():
+			if k.startswith("_"):
+				continue
+			if isinstance(v, dict) and isinstance(cfg.get(k), dict):
+				cfg[k] = dict(cfg[k], **v)
+			else:
+				cfg[k] = v
+	return cfg
+
+
+def weather_factor(node, cfg):
+	"""Per-node mask factor: exact node name, then node.weather_as (e.g. a kit's attach node), then the name
+	before the first '_' (Gun_kwk40_l48 -> Gun, Hull_m4a1 -> Hull), then `nodes.default` (1.0)."""
+	nodes = cfg.get("nodes", {})
+	for k in (node.name, getattr(node, "weather_as", None), node.name.split("_")[0]):
+		if k and k in nodes:
+			return float(nodes[k])
+	return float(nodes.get("default", 1.0))
+
+
+def weather_floor(node, cfg, paint):
+	"""Minimum mask of a face: node_min[node name] (e.g. the tracks are muddy all round) and paint_min[paint name]
+	(markings take part of the weathering instead of looking stuck on; a sooted exhaust)."""
+	nm = cfg.get("node_min", {})
+	f = 0.0
+	for k in (node.name, getattr(node, "weather_as", None), node.name.split("_")[0]):
+		if k and k in nm:
+			f = float(nm[k])
+			break
+	return max(f, float(cfg.get("paint_min", {}).get(paint, 0.0)))
+
+
+def weather_mask(cfg, p, nz, factor, floor=0.0):
+	"""Dust / mud mask in [0, 1] (1 = fully weathered) at world point p (metres, z up) on a face whose world normal
+	has z component nz. The mask says how much the shader weathers; it maps it to dust above / mud low down.
+	  base:   `dust` everywhere
+	  mud:    max of two height bands: `mud` below mud_z[0] fading to 0 at mud_z[1] (tyres, tracks, running
+	          gear) and `mud_high` [amount, z_full, z_zero] (lower hull, nose, bottom of the glacis)
+	  up:     `dust_up` on upward faces (nz from up_nz[0] to up_nz[1]), fading out between up_z[0] and up_z[1]
+	          (fenders, deck, roofs; the turret roof less, through its node factor)
+	  under:  `under` on downward faces (nz below -0.3) lower than under_z (fender undersides, sponson floors)
+	  then:   max(sum * node factor, floor) (weather_floor), x breakup (1 - amount + 2 amount noise, two octaves
+	          of integer-hash value noise, `breakup.cell` m), clamped to [0, `max`]."""
+	z = p[2]
+	m = cfg.get("dust", 0.0)
+	mz = cfg.get("mud_z", [0.45, 1.1])
+	mud = cfg.get("mud", 0.0) * (1.0 - _sstep(mz[0], mz[1], z))
+	mh = cfg.get("mud_high")
+	if mh:
+		mud = max(mud, mh[0] * (1.0 - _sstep(mh[1], mh[2], z)))
+	m += mud
+	un = cfg.get("up_nz", [0.35, 0.95])
+	uz = cfg.get("up_z", [1.9, 2.6])
+	m += cfg.get("dust_up", 0.0) * _sstep(un[0], un[1], nz) * (1.0 - _sstep(uz[0], uz[1], z))
+	dz = cfg.get("under_z", [0.9, 1.6])
+	m += cfg.get("under", 0.0) * _sstep(0.3, 0.8, -nz) * (1.0 - _sstep(dz[0], dz[1], z))
+	m = max(m * factor, floor)
+	b = cfg.get("breakup", {})
+	a = b.get("amount", 0.0)
+	if a > 0:
+		c = b.get("cell", 0.4)
+		s_ = b.get("seed", 7)
+		n = 0.65 * value_noise(p, c, s_) + 0.35 * value_noise(p, c * 0.37, s_ + 1)
+		m *= 1.0 - a + 2.0 * a * n
+	return min(max(m, 0.0), cfg.get("max", 1.0))
+
+
 def finalize(node, pal, paint_cfg, shading, mats):
 	bm = node.bm
 	bm.normal_update()
@@ -1112,16 +1288,26 @@ def finalize(node, pal, paint_cfg, shading, mats):
 				uv = pal.swatch_uv(sw, edge)
 				for loop in f.loops:
 					loop[node.uv].uv = uv
+	face_paint = {f: PAINTS[f.material_index] for f in bm.faces}
 	for f in bm.faces:
 		f.material_index = 0
 	# grime: darker low down (vertex colour, multiplied into the albedo)
+	# weathering (opt-in, paint.weathering): dust / mud mask in the vertex colour ALPHA, alpha = 1 - mask
+	# (1 = clean); the Godot tank shader mixes dust / mud by it. Without the key alpha stays 1.0.
+	wc = weathering_cfg(pal, paint_cfg)
+	wf = weather_factor(node, wc) if wc else 0.0
 	col = bm.loops.layers.float_color.new("Col")
 	for f in bm.faces:
+		nz = f.normal.z
+		fl = weather_floor(node, wc, face_paint[f]) if wc else 0.0
 		for loop in f.loops:
 			z = loop.vert.co.z + node.world.z
 			g = 1.0 - 0.32 * min(max((1.3 - z) / 1.05, 0.0), 1.0)
 			g *= node.grime
-			loop[col] = (g, g, g, 1.0)
+			a = 1.0
+			if wc:
+				a = 1.0 - weather_mask(wc, loop.vert.co + node.world, nz, wf, fl)
+			loop[col] = (g, g, g, a)
 	if node.origin.length > 0:
 		bmesh.ops.translate(bm, verts=bm.verts, vec=-node.origin)
 	me = bpy.data.meshes.new(node.name)

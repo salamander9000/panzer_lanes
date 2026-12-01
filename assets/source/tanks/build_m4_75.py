@@ -13,6 +13,8 @@ imported from build_pz4g.py; this module adds what the Sherman needs:
 - `loft_rings` sections for the cast hull (rounded shoulders), `convex` for the cast turret.
 - Part key `edge_paint`: the part's convex bevel faces take that swatch instead of the pale edge-wear twin (soft
   worn edges on rounded castings); track end connectors (`running_gear.track.end_connector`); lathe bogie parts.
+- Part key `edge_wear: false`: no worn edge on the part's bevels (thin frames, collars); spec key `bevel_normals`
+  (normals updated before bevelling, B053) and part key `bevel_skip` (as build_pz4g.py).
 - Deterministic export: canonical convex hulls, sorted bevel edges, sorted verts / faces before finalize.
 
 Axes, node contract, palette, edge wear, grime, materials, track UVs and export are shared with build_tank.py:
@@ -90,15 +92,21 @@ def convex_canonical(self, pts, paint="base", dissolve_deg=0.5):
 	return out
 
 
-def bevel_sorted(self, faces, w, segs=1, angle=30.0):
+def bevel_sorted(self, faces, w, segs=1, angle=30.0, skip_dir=None):
 	"""bt.Node.bevel with the edges handed to bmesh in a fixed order (build_tank.py collects them in a set, whose
 	order follows memory addresses and changed the output vertex order between runs). Same result otherwise."""
 	if w <= 0 or not faces:
 		return faces
+	if BEVEL_NORMALS[0]:  # spec bevel_normals: obox / box / lathe faces have no normals yet (B053)
+		self.bm.normal_update()
 	edges = set()
+	hidden = set()
+	if skip_dir is not None:  # part key bevel_skip (as build_pz4g.py): the face lying against another part keeps sharp edges
+		sd = Vector(skip_dir).normalized()
+		hidden = {e for f in faces if f.normal.dot(sd) > 0.7 for e in f.edges}
 	for f in faces:
 		for e in f.edges:
-			if e.is_manifold and e.calc_face_angle(0.0) > math.radians(angle):
+			if e.is_manifold and e not in hidden and e.calc_face_angle(0.0) > math.radians(angle):
 				edges.add(e)
 	if not edges:
 		return faces
@@ -126,6 +134,8 @@ def canonical_order(bm):
 	bm.faces.index_update()
 
 
+BEVEL_NORMALS = [False]  # spec bevel_normals (set in main)
+
 bt.Node.convex = convex_canonical  # this build process only; build_tank.py itself is unchanged
 bt.Node.bevel = bevel_sorted
 
@@ -142,13 +152,16 @@ def build_part(node, p):
 	  rounded edge). Band metric = n.z / |(n.axis, n.z)| with |n.axis| > 0.2 (axis x: side-to-roof shoulders,
 	  axis y with `sign`: deck-to-rear edge), or `z` (face centre height range, e.g. a turret roof rim)."""
 	brk = p.get("edge_break", EDGE_BREAK[0])
-	if not p.get("edge_paint") and not p.get("worn_bands") and not brk:
+	if not p.get("edge_paint") and not p.get("worn_bands") and not brk and p.get("edge_wear", True):
 		return pz.build_part(node, p)
 	before = set(node.bm.faces)
 	pz.build_part(node, p)
 	lay = node.edge_layer()
 	lim = math.radians(5.0)
 	new = [f for f in node.bm.faces if f not in before]
+	if p.get("edge_wear", True) is False:  # thin frames / collars: bevel faces keep the paint (no pale rim, reads as tape)
+		for f in new:
+			f[lay] = 0
 	if p.get("edge_paint"):
 		for f in new:
 			if not f[lay]:
@@ -283,7 +296,9 @@ def build_wheels_vvss(nodes, rg, side):
 			b = Vector((side * bg["arm_x"], yw, rw["z"]))
 			d = b - a
 			ang = math.degrees(math.atan2(d.z, d.y))
-			pz.obox(wn, (a + b) / 2, (bg["arm_w"], d.length + bg["arm_h"], bg["arm_h"]), (ang, 0, 0), "base")
+			f = pz.obox(wn, (a + b) / 2, (bg["arm_w"], d.length + bg["arm_h"], bg["arm_h"]), (ang, 0, 0), "base")
+			if bg.get("arm_bevel"):
+				wn.bevel(f, bg["arm_bevel"])
 	rr = rg["return_rollers"]
 	for y, z in rr["yz"]:
 		pz.lathe_x(wn, [tuple(p) for p in rr["profile"]], side * (wc + rr["width"] / 2), side, y, z, rr["segs"], rr["paints"],
@@ -505,12 +520,21 @@ def finalize_nodes(nodes, spec, pal, mats, role=None):
 	"""Sorted, finalized objects; spec vertex_shade rules applied by node name (`role` maps a node name to the
 	base node whose rules it takes, e.g. Hull_m4a2 -> Hull)."""
 	obs = {}
+	wscale = spec["paint"].get("weather_paint_scale", {}) if spec["paint"].get("weathering") is not None else {}
 	for nm, nd in nodes.items():
 		canonical_order(nd.bm)
 		pc = dict(spec["paint"])
 		if nm in spec.get("node_camo", {}):
 			pc["camo"] = spec["node_camo"][nm]
+		scaled = [(f.index, wscale[bt.PAINTS[f.material_index]]) for f in nd.bm.faces if bt.PAINTS[f.material_index] in wscale]
 		obs[nm] = bt.finalize(nd, pal, pc, spec.get("shading", "soft"), mats)
+		if scaled:  # paint.weather_paint_scale: e.g. the stars take only light weathering (mask x k)
+			me = obs[nm].data
+			col = me.color_attributes["Col"]
+			for fi, k in scaled:
+				for li in me.polygons[fi].loop_indices:
+					c = col.data[li].color
+					col.data[li].color = (c[0], c[1], c[2], 1.0 - (1.0 - c[3]) * k)
 	for ao in spec.get("vertex_shade", []):  # value contrast for readability (node-local axis)
 		for nm, ob in obs.items():
 			if (role or {}).get(nm, nm) == ao["node"]:
@@ -691,6 +715,7 @@ def main():
 		pz.check(k, bp[k], dv[k], problems)
 
 	EDGE_BREAK[0] = spec["paint"].get("edge_break", 0.0)
+	BEVEL_NORMALS[0] = bool(spec.get("bevel_normals"))
 	if args.variants:
 		return build_variants(args, spec, pal, mats, dv, ring, trun, muzzle_y, problems)
 	nodes, pitch = build_nodes(spec, dv, ring, trun, muzzle_y, problems)

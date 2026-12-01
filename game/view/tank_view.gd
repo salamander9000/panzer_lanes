@@ -41,8 +41,8 @@ var _assembly: Dictionary = {}                     # report of [method VariantAs
 var _models_cfg: Dictionary = {}
 var _motion: Dictionary = {}
 var _meshes: Array[MeshInstance3D] = []
-var _mats: Array[StandardMaterial3D] = []         # the per-tank copies of the shared model materials
-var _track_mats: Array[StandardMaterial3D] = []   # [left, right]: scrolled
+var _mats: Array[Material] = []         # the per-tank copies of the shared model materials
+var _track_mats: Array[Material] = []   # [left, right]: scrolled
 var _mdl_turret: Node3D = null
 var _mdl_gun: Node3D = null
 var _mdl_muzzle: Node3D = null
@@ -272,17 +272,17 @@ func _build_model(marker_col: Color) -> bool:
 		elif mi == nodes["TrackR"]:
 			side_idx = 1
 		for s in mi.mesh.get_surface_count():
-			var src := mi.get_active_material(s) as StandardMaterial3D
-			if src == null:
+			var src := mi.get_active_material(s)
+			if not (src is StandardMaterial3D or src is ShaderMaterial):
 				continue
-			var copy: StandardMaterial3D
+			var copy: Material
 			if side_idx >= 0:
-				copy = src.duplicate() as StandardMaterial3D
+				copy = src.duplicate() as Material
 				_track_mats[side_idx] = copy
 			else:
 				if not copies.has(src):
 					copies[src] = src.duplicate()
-				copy = copies[src]
+				copy = copies[src] as Material
 			mi.set_surface_override_material(s, copy)
 			if not _mats.has(copy):
 				_mats.append(copy)
@@ -460,7 +460,7 @@ func _update_model(pos: Vector2, heading: float, rel_yaw: float, delta: float) -
 			var d: float = sides[i]
 			if d != 0.0:
 				_scroll[i] = fposmod(_scroll[i] + TankMotion.scroll_delta(d, _link_pitch_m), 1.0)
-				(_track_mats[i] as StandardMaterial3D).uv1_offset = Vector3(0.0, _scroll[i], 0.0)
+				ViewUtil.set_scroll_v(_track_mats[i], _scroll[i])
 				for w: Node3D in _wheels[i]:
 					w.rotation.x += TankMotion.wheel_angle_delta(d, float(_motion["wheel_radius_m"]))
 		var speed := fwd_m / delta
@@ -489,7 +489,7 @@ func _set_dead() -> void:
 		var w: Dictionary = _models_cfg["wreck"]
 		var tint := ViewUtil.color(w["tint"])
 		for m in _mats:
-			m.albedo_color = tint
+			ViewUtil.set_tint(m, tint)
 		if _top_plate != null:
 			_top_plate.visible = false
 		var o: Array = w["turret_offset_m"]

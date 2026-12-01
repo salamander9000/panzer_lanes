@@ -515,39 +515,6 @@
      "bevel": 0.012
     },
     {
-     "name": "nose_plate_bolts",
-     "type": "studs",
-     "normal": [
-      0,
-      0.9797,
-      -0.2004
-     ],
-     "size": 0.055,
-     "height": 0.028,
-     "points": [
-      [
-       -0.62,
-       2.766,
-       0.607
-      ],
-      [
-       0.62,
-       2.766,
-       0.607
-      ],
-      [
-       -0.62,
-       2.8314,
-       0.927
-      ],
-      [
-       0.62,
-       2.8314,
-       0.927
-      ]
-     ]
-    },
-    {
      "name": "driver_cheek_left",
      "_doc": "bolted plate left of the driver visor",
      "type": "obox",
@@ -588,69 +555,6 @@
       0
      ],
      "bevel": 0.016
-    },
-    {
-     "name": "driver_cheek_bolts",
-     "type": "studs",
-     "normal": [
-      0,
-      0.9806,
-      0.1961
-     ],
-     "size": 0.055,
-     "height": 0.028,
-     "points": [
-      [
-       -1.1,
-       1.981,
-       1.3906
-      ],
-      [
-       -0.89,
-       1.981,
-       1.3906
-      ],
-      [
-       -0.68,
-       1.981,
-       1.3906
-      ],
-      [
-       0.85,
-       1.981,
-       1.3906
-      ],
-      [
-       1.11,
-       1.981,
-       1.3906
-      ],
-      [
-       -1.1,
-       1.923,
-       1.6806
-      ],
-      [
-       -0.89,
-       1.923,
-       1.6806
-      ],
-      [
-       -0.68,
-       1.923,
-       1.6806
-      ],
-      [
-       0.85,
-       1.923,
-       1.6806
-      ],
-      [
-       1.11,
-       1.923,
-       1.6806
-      ]
-     ]
     }
    ]
   },
@@ -1583,12 +1487,12 @@
  },
  "vertex_shade": [
   {
-   "_doc": "turret skirt: darker low edge like the turret base band",
+   "_doc": "turret skirt: darker low edge like the turret base band, and a step darker overall so it is no longer the brightest ring seen from above (B055, model-realism 2026-11-30)",
    "node": "Kit_schuerzen_turret",
    "z0": 0.06,
    "z1": 0.3,
-   "k0": 0.8,
-   "k1": 1.0
+   "k0": 0.7,
+   "k1": 0.86
   }
  ]
 }

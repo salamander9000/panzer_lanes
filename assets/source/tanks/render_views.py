@@ -45,6 +45,9 @@ def args_():
 	p.add_argument("--data", default=None)
 	p.add_argument("--yaw", type=float, default=-35.0, help="hull heading for the game view, deg (+ = turn left)")
 	p.add_argument("--turret", type=float, default=15.0)
+	p.add_argument("--weathering", default="off", choices=["off", "preview"],
+				   help="preview: mix the albedo towards dust / mud by the vertex colour alpha (paint.weathering mask), "
+						"a hint of what the Godot tank shader does")
 	p.add_argument("--light", default="ingame", choices=["ingame", "game"],
 				   help="game views: recommended in-game light (INGAME) or the current data/view/world.json light")
 	return p.parse_args(argv)
@@ -96,8 +99,14 @@ def import_tank():
 		nt = mat.node_tree
 		bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
 		tex = next((n for n in nt.nodes if n.type == "TEX_IMAGE"), None)
-		if not bsdf or not tex or any(n.type in ("ATTRIBUTE", "VERTEX_COLOR") for n in nt.nodes):
-			continue  # the glTF importer already multiplies COLOR_0 in
+		if not bsdf or not tex:
+			continue
+		att = next((n for n in nt.nodes if n.type in ("ATTRIBUTE", "VERTEX_COLOR")), None)
+		if att:  # the glTF importer already multiplies COLOR_0 in
+			if getattr(A, "weathering", "off") == "preview":
+				src = next(l.from_node for l in nt.links if l.to_node == bsdf and l.to_socket.name == "Base Color")
+				weathering_preview(nt, att, src, bsdf)
+			continue
 		for l in list(nt.links):
 			if l.to_node == bsdf and l.to_socket.name == "Base Color":
 				nt.links.remove(l)
@@ -110,7 +119,50 @@ def import_tank():
 		nt.links.new(tex.outputs["Color"], mix.inputs[6])
 		nt.links.new(ca.outputs["Color"], mix.inputs[7])
 		nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+		if getattr(A, "weathering", "off") == "preview":
+			weathering_preview(nt, ca, mix, bsdf)
 	return obs
+
+
+# Weathering preview (render_views.py --weathering preview): the albedo mixed towards dust (high) / mud (low) by
+# mask = 1 - vertex alpha times PREVIEW_STRENGTH (1.0: the preview mix equals the mask); colours = palette swatches weather_dust / weather_mud.
+PREVIEW_STRENGTH = 1.0
+
+
+def weathering_preview(nt, ca, src, bsdf):
+	"""ca: the colour attribute node (its Alpha = 1 - mask); src: the node feeding Base Color (albedo x grime)."""
+	src_out = next(o for o in src.outputs if o.is_linked and any(l.to_node == bsdf for l in o.links))
+	pal = json.load(open(rp("assets/source/tanks/palette.json")))
+	sw = pal["swatches"]
+	wcfg = pal.get("weathering", {})
+	dust = srgb_to_lin([c / 255 for c in sw[wcfg.get("dust_swatch", "weather_dust")]["srgb"]]) + [1]
+	mud = srgb_to_lin([c / 255 for c in sw[wcfg.get("mud_swatch", "weather_mud")]["srgb"]]) + [1]
+	geo = nt.nodes.new("ShaderNodeNewGeometry")
+	sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+	nt.links.new(geo.outputs["Position"], sep.inputs[0])
+	rng = nt.nodes.new("ShaderNodeMapRange")
+	rng.inputs["From Min"].default_value = 0.4
+	rng.inputs["From Max"].default_value = 1.3
+	nt.links.new(sep.outputs["Z"], rng.inputs["Value"])
+	col = nt.nodes.new("ShaderNodeMix")
+	col.data_type = "RGBA"
+	col.inputs[6].default_value = mud
+	col.inputs[7].default_value = dust
+	nt.links.new(rng.outputs["Result"], col.inputs["Factor"])
+	inv = nt.nodes.new("ShaderNodeMath")
+	inv.operation = "SUBTRACT"
+	inv.inputs[0].default_value = 1.0
+	nt.links.new(ca.outputs["Alpha"], inv.inputs[1])
+	k = nt.nodes.new("ShaderNodeMath")
+	k.operation = "MULTIPLY"
+	k.inputs[1].default_value = PREVIEW_STRENGTH
+	nt.links.new(inv.outputs[0], k.inputs[0])
+	out = nt.nodes.new("ShaderNodeMix")
+	out.data_type = "RGBA"
+	nt.links.new(k.outputs[0], out.inputs["Factor"])
+	nt.links.new(src_out, out.inputs[6])
+	nt.links.new(col.outputs[2], out.inputs[7])
+	nt.links.new(out.outputs[2], bsdf.inputs["Base Color"])
 
 
 # Recommended in-game light (Godot 4.7 Forward+), see design/models/pz4g/README.md "Lighting". Godot DirectionalLight3D

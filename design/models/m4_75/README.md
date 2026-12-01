@@ -3,13 +3,76 @@
 - Made by: artist for m4-model
 - What: M4A1 (75) Sherman, Pressed Steel Car mid production (Aug 1943), reference-driven model built with the blueprint-plane method: `assets/models/tanks/m4_75.glb`
 - Source / licence: own work; references linked only, never committed
-- Status: pending David
+- Status: pending David; realism pass round 2 (2026-12-01, modeller for model-realism) waiting for a critic
 
 **For David** (side-by-side sheets, local only, not in git): look at
 `/data/panzer_lanes/review/2026-11-30_m4_75_model/01_compare_photos.png` first (model next to the museum photos), then
 `02_compare_style_pz4g.png` (next to your style reference and the pz4g), `03_blueprint_overlay.png`,
 `04_game_view_default.png`, `05_game_view_far.png`, `06_closeup_front34.png`, `07_closeup_rear34.png` in the same folder.
 Earlier rounds: `/data/art/work/panzer_lanes/m4_75/round1/` ... `round4/`.
+
+## Realism pass (round 1, 2026-11-30)
+
+David: "a little bit more realistic". Same silhouette, style, palette, node contract and data box; parts follow the
+drawing / photos (nothing designed). Spec generator now `/data/art/work/panzer_lanes/model_realism/m4_75/tools/make_spec.py`
+(+ `make_variants_spec.py`); round renders and before / after sheets in `/data/art/work/panzer_lanes/model_realism/m4_75/round1/`.
+
+- **B054 fixed**: spare links, travel-lock base and clamp use `rot` -35.8 deg (flat on the 54 deg glacis; they stood
+  ~72 deg off it). The links are T48 links now (steel body, rubber block, end connectors) and moved to x -0.55 between
+  the left hood and the siren (at x -0.86 they ran through the lifting eye and the headlight guard). `Hull_m4a1`
+  follows (built from the same spec).
+- **Bevels that were never built** (B053 on this model): spec key `bevel_normals` updates face normals before each
+  bevel, so the `obox` / `box` / `lathe` parts get the bevel they name (appliqué, splash guard, doors, hatches,
+  ventilator, bogie brackets...). Small fittings that don't read stay unbevelled (`NO_BEVEL` in the generator); faces
+  lying on the hull keep sharp edges (`bevel_skip`, as in build_pz4g.py).
+- **Quick Fix appliqué**: a real raised step (48 mm plate, outer face 3.3 cm proud), 9 mm bevel with the worn edge,
+  a dark fillet weld round it; the turret cheek patch the same way (HAVOC shows the plate edge as a step).
+- **Turret base**: the dark ring disc on the hull roof is r 0.96 (was 1.12, the "black halo" from above), the ring
+  collar r 0.89 sits inside the casting outline: only a narrow shadow line shows (La Roche pic01: no guard ring).
+- **M34A1 gun shield**: 1.0 m wide (was 0.92), side edges rounded in plan (r 0.11) on the drawn side profile; a cast
+  collar round the gun at the face (r 0.128) and a sleeve to the tube; coax port with its rim; the telescope opening is
+  round (HAVOC), not a slot.
+- **Road wheels**: 0.30 m wide (was 0.34), dished disc between a proud hub and the rim lip, dark `rubber` tyres (were
+  `rubber_light`), return-roller tyres dark too; bogie arms 7 x 11 cm (were 8 x 12).
+- **Engine deck after the photos** (Sherman Minutia early M4A1 / M4 deck photos and PSC page, below): the slatted
+  "intake grille" was wrong for this deck: it is the solid **armoured air intake cover** inside the U splash guard
+  (centre fitting, two locking handles); the full-width rear grille was wrong too: the doors run back to a fixed rear
+  plate (seam line) with **cast air scoops** over the grouser-compartment grilles at the rear corners; one standard
+  **hinge** per door at its front edge, locking bolts at the rear corners; lifting **loops** (round bar) instead of
+  blocks on the glacis corners (La Roche pic01) and the rear deck; the rear fuel-cap pair went (the scoops sit there).
+- **Hull sides**: bolt row on the sand-shield strip (La Roche pic09). Nothing else added: the real M4A1 sides are bare.
+- **Antenna pot**: cast pot (flange, tapered body) with an insulator cap; no rod (as before).
+- **Weathering** (shared, `paint.weathering`): opted in, moderate (`mud` 0.45, wheels factor 0.5 so the dark tyres keep
+  their contrast); alpha arrives in Godot (`check_weathering.gd`). Preview sheets 18 / 19 in the round folder.
+- **Variants**: `Hull_m4a2` keeps its approved parts (the generator copies them from the pre-pass base spec) except
+  the narrower turret-base shadow disc; `Turret_m4_105` follows the base turret parts (collar, antenna pot); the 105's
+  M52 shield keeps its width further forward (B056: blunter from above). Side kit unchanged (standing it off would
+  widen the hit box, see open questions in the report).
+
+Not changed: hull / turret shells, glacis, running-gear layout, tracks, gun tube, stars, worn-edge recipe
+(the edge-highlight question stays David's), data. Hull width over the appliqué 2.69 m (x +1.349 / -1.355 incl. the
+left cable eye; was +1.345): the data box (2.62) was already 4 cm short of the Quick Fix plates.
+
+### Round 2 (critic fix round, 2026-12-01)
+
+Critic round 1 (`/data/art/work/panzer_lanes/model_realism/m4_75/critic_r1/critic_round1.md`): mesh ready; fix the
+weathering strength, the pale rims on thin parts, the small-part bevels, the gun-shield side outline and the deck star.
+Renders: `/data/art/work/panzer_lanes/model_realism/m4_75/round2/`.
+
+- **Weathering** on the shared `palette.json` defaults (re-read before the build; the pz4g's strength). Mean mask
+  M4 / pz4g: hull tops 0.28 / 0.28, turret tops 0.10 / 0.14, lower hull 0.33 / 0.39, tracks 0.64 / 0.64; only M4
+  overrides: running gear factor 0.65 (tyre contrast; pz4g 1.0) and the stars light (`paint_min.white` 0.08 and the
+  module key `paint.weather_paint_scale` {white: 0.4}: the stars' mask x 0.4).
+- **No pale rims on thin parts**: part key `edge_wear: false` (U splash guard, door, nose flange, gun shield, rotor
+  ears, cheek patch; M4A2 / T23 / 105 hatch rings, ventilators, frames); small fittings unbevelled again (hatch rings,
+  ventilator, gun collar, splash guard, intake cover, hinges, travel-lock base, spare links, bogie spring housing).
+- **Gun shield / ears**: plan corner r 0.145 (was 0.11) and the profile drawn in toward the side face (its height
+  -25 % at the side), the rotor-shield ears are rounded castings (r 0.05 corners) instead of 7 x 12 x 36 cm boxes:
+  the side outline reads as a rounded mantlet blending into the turret front (HAVOC).
+- **Engine deck**: the deck photos show **one** engine door (no centre seam) with two hinges and two handle slots
+  near its rear corners: built so; the star (0.70 m, was 0.82) sits on the door clear of the hinges and the rear seam.
+- Checked: T23 + 76 mm at -12 deg clears the M4A2 glacis links and the M4A1 glacis fittings (round2 sheets 21 / 22);
+  rear heading at the game camera (20).
 
 ## Look at these first (model only; the repo is public, so no third-party image is embedded)
 
@@ -43,8 +106,9 @@ port; Hunnicutt via afvdatabase). Modelled:
   that elevates with the gun in front of the fixed rotor shield with cheek ears; 75 mm M3 plain tube, muzzle level
   with the nose (0 overhang).
 - Rear: bulbous cast rear plate / exhaust deflector, air cleaners on the lower rear corners, lower rear doors, pintle,
-  tow eyes, tail lights with guards, sledgehammer; deck with the armoured intake grille and U splash guard, engine
-  doors, rear grille, fuel caps, lifting rings, shovel, axe, mattock and crowbar in clamps.
+  tow eyes, tail lights with guards, sledgehammer; deck with the armoured air intake cover inside the U splash guard,
+  hinged engine doors, fixed rear plate with cast air scoops at the corners, fuel caps, lifting loops, shovel, axe,
+  mattock and crowbar in clamps (realism pass; the earlier slatted grilles were not this deck).
 - Lustreless Olive Drab No. 9 (approximate), white stars on the hull sides, turret sides and the engine doors (air
   recognition; the turret roof is too crowded by the hatch and periscopes). No tactical number.
 
@@ -83,6 +147,10 @@ one scale either the length (+5 %) or the heights (-6 %) would be off, so each v
 - 3/4 front left: `fortlewis_side.jpg`, Articseahorse, CC BY-SA 4.0, <https://commons.wikimedia.org/wiki/File:M4A1_Sherman_at_Fort_Lewis_Military_Museum_side_view.jpg>
 - Left side (early M4A1, wide angle, bogies): `bovington_michael_left.jpg`, Morio, CC BY-SA 4.0, <https://commons.wikimedia.org/wiki/File:M4A1_Sherman_(T74195)_left_2017_Bovington.jpg>
 - 3/4 front: `ste_mere_jebulon.jpg`, Jebulon, CC0, <https://commons.wikimedia.org/wiki/File:M4A1_Sherman_Sainte-M%C3%A8re_Eglise.jpg>
+- Engine deck (realism pass, `photos/minutia/`, `sources.txt`): Sherman Minutia "Sherman engine decks", early M4A1
+  and early M4 deck photos, <http://the.shadock.free.fr/sherman_minutia/engine_deck/engine_decks.html>, and the
+  PSC M4A1 page (air intake cover, cast air scoops, door hinges; photos 16 / 19 / 22),
+  <http://the.shadock.free.fr/sherman_minutia/manufacturer/m4a1psc/m4a1_psc.html>; author / licence: unknown, check.
 - Historian's further list (not downloaded): JBLM 3/4 front, Sherman 30158756 side, MVTF DSC_0895 / 0900 / 0905 /
   0906 / 0917 (CC BY-SA 2.0), IF 42227 (CC0).
 
@@ -129,7 +197,7 @@ accuracy about ±3 cm.
 ## Blueprint vs data
 
 The data file carries the measured values (shape keys updated, items dropped from `estimated`, drawing and spec sheet
-in `refs`); the build checks them every time:
+in `refs`); the build checks them every time (unchanged by the realism pass):
 
 ```
 CHECK ring_y         blueprint/model 0.000 data 0.000 diff +0.000 ok
@@ -167,20 +235,25 @@ WheelsR under Hull mat res://assets/textures/tanks/tank_palette.tres
 
 ## Triangles
 
-| Node | Round 1 | Round 2 | Round 3 | Round 4 | Final (round 5) |
-|---|---|---|---|---|---|
-| Hull | 2,698 | 2,902 | 2,984 | 3,564 | 3,730 |
-| Turret | 1,156 | 1,202 | 1,150 | 1,214 | 1,222 |
-| Gun | 444 | 444 | 444 | 444 | 512 |
-| TrackL / TrackR | 1,396 each | 1,616 each | 1,568 each | 1,568 each | 1,520 each |
-| WheelsL / WheelsR | 2,688 each | 2,836 each | 2,816 each | 2,908 each | 2,676 each |
-| **Total** | **12,466** | **13,452** | **13,346** | **14,174** | **13,856** |
+| Node | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Realism 1 | Realism 2 |
+|---|---|---|---|---|---|---|---|
+| Hull | 2,698 | 2,902 | 2,984 | 3,564 | 3,730 | 4,542 | 4,008 |
+| Turret | 1,156 | 1,202 | 1,150 | 1,214 | 1,222 | 1,466 | 1,358 |
+| Gun | 444 | 444 | 444 | 444 | 512 | 650 | 590 |
+| TrackL / TrackR | 1,396 each | 1,616 each | 1,568 each | 1,568 each | 1,520 each | 1,520 each | 1,520 each |
+| WheelsL / WheelsR | 2,688 each | 2,836 each | 2,816 each | 2,908 each | 2,676 each | 2,748 each | 2,652 each |
+| **Total** | **12,466** | **13,452** | **13,346** | **14,174** | **13,856** | **15,194** | **14,300** |
+
+Realism 2: small-fitting bevels off again, fewer strip bolts / loop and scoop segments; loadouts 14,300 (base) to
+16,832 (T23, M4A2, both kits). Realism 1: +1.3k, about two thirds from bevels the spec always named but the build skipped (B053), the rest from the
+deck parts, links, loops, bolts and the rounder gun shield; the hidden collar cap, scoop bevels and small-fitting
+bevels were cut to stay near 15k.
 
 ## Paint and readability
 
 - `olive_drab` (80, 76, 49) in `palette.json` (index 3; OD No. 9 approximated, lifted a little for the ground
   contrast). New cells, none used by pz4g: `wood_dark` (tool handles), `olive_drab_worn` (122, 115, 80: worn edges on
-  the castings), `olive_drab_dark` (hatch lids, periscope housings, hinges), `rubber_light` (tyres).
+  the castings), `olive_drab_dark` (hatch lids, periscope housings, hinges), `rubber_light` (tyres until the realism pass; now `rubber`).
 - **Edge highlights**: narrow bevels on the plates and fittings (hoods' periscopes, gun / rotor shield, ears, hatches,
   fenders, appliqué, rear plate, nose flange, bogies, deck parts) take the shared pale edge-wear twin; the rounded
   castings get `olive_drab_worn` along the shoulder crests, the deck-to-rear edge and the turret's lower rim
@@ -189,7 +262,7 @@ WheelsR under Hull mat res://assets/textures/tanks/tank_palette.tres
   like the pz4g's camo-broken edges rather than pinstripes.
 - **Value contrast** (vertex colour): dark collar at the turret base (x0.38 up to the casting's rim), a worn rim line
   just above it, turret walls x0.88 against a full-value roof, hull sides x0.86 against the tops, hull roof x0.9 below
-  the turret roof, running gear x0.84, gun x0.92; dark ring disc r 1.12 on the hull roof.
+  the turret roof, running gear x0.84, gun x0.92; dark ring disc r 1.12 on the hull roof (r 0.96 since the realism pass).
 - Stars are real geometry (10-triangle fans, split once on the curved castings and projected onto them): 0.35 m on the
   hull sides, 0.40 m on the turret sides, 0.82 m flat on the engine doors.
 
@@ -202,7 +275,7 @@ SSAO), not yet applied in Godot (B036).
 
 ## Known gaps
 
-- No antenna (the 0.5 m stub of round 4 was dropped in round 5; the cast pot stays). The thin rod next to the gun at
+- No antenna rod (the 0.5 m stub of round 4 was dropped in round 5; the cast pot stays, reshaped in the realism pass). The thin rod next to the gun at
   heading 2 in the game views is the gun's own shadow.
 - Track: rubber blocks with centre guides and outer end connectors (outer face and top only); no chevron shape;
   static geometry while the texture scrolls (like pz4g). Only the outer sprocket plate is modelled.
@@ -213,16 +286,17 @@ SSAO), not yet applied in Godot (B036).
 - The recommended in-game light is a Blender approximation; Olive drab on the greybox green ground stays a
   low-contrast pairing by nature (shape, shadow, the dark ring band and the white stars carry it).
 
-Leftovers from the round 5 critic (design/BUGS.md B046, B049; builder determinism B047, data B048):
+Leftovers from the round 5 critic (design/BUGS.md B046, B049; builder determinism B047, data B048), after the
+realism pass:
 
-- (major) Edge highlights read as cream dashes / tape: wanted thinner, continuous, less saturated (lighter olive, not
-  cream) strips fading out along the glacis edge, sponson shoulder, deck rim and turret roof edge.
-- (major) Hull sides and deck sparse against pz4g: appliqué plates want a real raised step with a highlighted rim;
-  more stowed tools / track tools, deck lifting rings, grille detail; the engine deck reads as a big flat area.
-- Dark collar round the turret base reads as a black halo from above: narrower, an olive guard with a narrow shadow
-  line.
-- (minor) M34A1 gun shield small / boxy: wider, rounder face, deeper collar, sight slot.
-- (minor) Road wheels read as thick grey drums: thinner, darker tyres, clearer dished hubs, crisper bogie arms.
+- (major, open) Edge highlights on the hull crests read as cream dashes: not touched (David's question below); the
+  pale rims the pass had added on thin parts are off again (round 2).
+- (major, partly) Hull sides and deck sparse: appliqué step, deck cover / hinges / scoops / loops, strip bolts done;
+  no extra stowage was added because the photos of this variant show bare sides and no deck stowage beyond the
+  pioneer tools (adding more would be invented).
+- (done) Black halo round the turret base; (done) M34A1 shield wider and rounder with a collar (round telescope
+  port per HAVOC instead of a slot); (done) road wheels thinner / darker / dished, slimmer arms (still wide drums seen
+  from above: the real VVSS wheel is 9 in wide).
 - Game camera: low ground contrast far out (no camo; only the stars carry it); the gun is a thin stick from above at
   heading 1.
 - Not wired into the game yet: the glb is not referenced by `data/view/models.json` (later game-side task).
@@ -249,7 +323,8 @@ uses instead of `gun`. Its data file (`data`) supplies the barrel length and axi
 `Muzzle` empty follow. Fixed turret parts (rotor shield and its ears, the turret shell) stay in `turret`; a different
 mantlet that doesn't elevate belongs there. Armour kits would be extra parts in `hull` / `turret`.
 
-Review renders and sheets: `/data/art/work/panzer_lanes/m4_75/tools/` (`make_spec.py`, `views.py`, `grid.py`,
+Since the realism pass the spec generators, render / sheet scripts and per-part triangle counter (`part_tris.py`)
+are in `/data/art/work/panzer_lanes/model_realism/m4_75/tools/` (work dir, not in git). Earlier review renders and sheets: `/data/art/work/panzer_lanes/m4_75/tools/` (`make_spec.py`, `views.py`, `grid.py`,
 `render_ortho.py`, `overlay.py`, `renders.py`, `sheets.py`, `repo_images.py`, `check_glb.gd`); work dir, not in git.
 
 ## Variants (upgrade guns and kits, ADR 0025)
@@ -259,7 +334,7 @@ Review renders and sheets: `/data/art/work/panzer_lanes/m4_75/tools/` (`make_spe
   ([ADR 0025](../../decisions/0025-model-variants-parts-glb.md), [ADR 0024](../../decisions/0024-upgrades-change-the-model.md));
   spec `assets/source/tanks/specs/m4_75_variants.json` (written by the scratch generator
   `/data/art/work/panzer_lanes/model_variants/m4/tools/make_variants_spec.py`)
-- Status: pending David
+- Status: pending David; realism pass round 2 (2026-12-01, modeller for model-realism) waiting for a critic
 - For David: `/data/panzer_lanes/review/2026-11-30_model_variants/02_m4_variants.png` (game camera + close-ups), then
   `03_m4a2_vs_photo.png` (M4A2 hull vs photos and the drawing overlay) and `04_t23_vs_photo.png`; model-only copies
   here: `variants_game_view.png`, `variants_closeup.png`
@@ -361,8 +436,8 @@ brake (drawn) vs the mid-1944 plain tube.
 the M4A1's 2 right / 1 left layout (the historian estimated 2 per side, +-0.15 m). The M4A2's large-hatch hood
 casting at the glacis top is a straight splash strip.
 
-**Base glacis fittings (found while checking, base not changed)**: in `m4_75.json` the spare links, the travel-lock
-base and the travel-lock clamp use `rot` [+35.8, 0, 0] on a glacis that falls forward, so their thin axis is ~72 deg
+**Base glacis fittings (found while checking; fixed by the realism pass, B054)**: in `m4_75.json` the spare links, the travel-lock
+base and the travel-lock clamp used `rot` [+35.8, 0, 0] on a glacis that falls forward, so their thin axis is ~72 deg
 off the glacis normal: the two spare links stand off the 54 deg plate like fins and the clamp / base blocks sit
 twisted (section renders: `/data/art/work/panzer_lanes/model_variants/m4/base_glacis_side.png`). The sign should be
 negative (the M4A2 parts use -GL_DEG). `Hull_m4a1` is a base copy and carries the same tilt.
@@ -409,6 +484,13 @@ negative (the M4A2 parts use -GL_DEG). `Hull_m4a1` is a base copy and carries th
   +5 %; antenna dropped; gun built by a swappable `build_gun()` / `gun_ref`. **Critic**: reads as M4A1 (75)
   **yes** (second round in a row); pz4g style / quality "mostly" (shapes and bevels at the pz4g standard, less surface
   interest). Ranked leftovers in Known gaps. Rounds stopped here (5 rounds; remaining points are polish).
+- **Realism pass round 1** (modeller, 2026-11-30): see "Realism pass" above (B054, bevels, appliqué step, turret
+  base, gun shield, wheels, deck after the photos, weathering opt-in, 105 shield). **Critic**: mesh ready, identity /
+  proportions yes, style / game read / variants mostly; fix: weathering too strong vs pz4g, pale rims on thin parts
+  as tape, small-part bevels (15.2k), boxy shield side outline, deck star over the seam; larger depression render.
+- **Realism pass round 2** (modeller, 2026-12-01): all five fixed (see "Round 2"), one-door deck per the photos,
+  14,300 tris. Left: the cream dashes on the hull crests (David's question), B049 (thin gun from above), B056 (105
+  outline, side kit as scoped); shader look (dust colour, streaks) is the artist's. Critic: pending.
 - **Edge-highlight oscillation (question for David)**: R1 pale lines too strong ("painted trim") -> R2 soft twin, none
   visible -> R3 continuous worn bands read as pinstripes -> R4 / R5 broken bevels too sparse, then "cream dashes /
   tape". The critics disagree on the target; David's eye decides how strong and how continuous the worn edges on an

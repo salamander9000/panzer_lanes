@@ -118,6 +118,10 @@ func test_listed_tanks_build_the_model_and_others_stay_greybox() -> void:
 		assert_eq((g[0] as TankView).muzzle_world(), Vector3.INF)
 
 
+func _scroll_v(m: ShaderMaterial) -> float:
+	return (m.get_shader_parameter("uv_offset") as Vector2).y
+
+
 func test_model_tracks_scroll_per_side_and_wreck_stops_them() -> void:
 	var r := _view("pz4g")
 	var v: TankView = r[0]
@@ -125,36 +129,36 @@ func test_model_tracks_scroll_per_side_and_wreck_stops_them() -> void:
 	t.pos = Vector2.ZERO
 	t.prev_pos = Vector2.ZERO
 	v.update(t, 1.0, 0.0)   # first frame: only places
-	var left: StandardMaterial3D = v._track_mats[0]
-	var right: StandardMaterial3D = v._track_mats[1]
+	var left: ShaderMaterial = v._track_mats[0] as ShaderMaterial
+	var right: ShaderMaterial = v._track_mats[1] as ShaderMaterial
 	assert_ne(left, right, "a material per side")
 	assert_ne(left, load("res://assets/textures/tanks/tank_track.tres"), "copies, not the shared resource")
 	# drive north 0.5 m in one frame
 	t.pos = Vector2(0.0, -0.5)
 	t.prev_pos = t.pos
 	v.update(t, 1.0, 1.0 / 60.0)
-	assert_almost_eq(left.uv1_offset.y, fposmod(TankMotion.scroll_delta(0.5, v._link_pitch_m), 1.0), 1e-5, "forward: offset shrinks (wrapped to 0..1)")
-	assert_almost_eq(left.uv1_offset.y, right.uv1_offset.y, 1e-6, "straight: both sides equal")
-	assert_ne(left.uv1_offset.y, 0.0)
+	assert_almost_eq(_scroll_v(left), fposmod(TankMotion.scroll_delta(0.5, v._link_pitch_m), 1.0), 1e-5, "forward: offset shrinks (wrapped to 0..1)")
+	assert_almost_eq(_scroll_v(left), _scroll_v(right), 1e-6, "straight: both sides equal")
+	assert_ne(_scroll_v(left), 0.0)
 	# pivot on the spot (clockwise): the sides scroll in opposite directions
-	var l0 := left.uv1_offset.y
-	var r0 := right.uv1_offset.y
+	var l0 := _scroll_v(left)
+	var r0 := _scroll_v(right)
 	t.heading = 0.1
 	t.prev_heading = 0.1
 	v.update(t, 1.0, 1.0 / 60.0)
-	var dl := fposmod(left.uv1_offset.y - l0 + 0.5, 1.0) - 0.5
-	var dr := fposmod(right.uv1_offset.y - r0 + 0.5, 1.0) - 0.5
+	var dl := fposmod(_scroll_v(left) - l0 + 0.5, 1.0) - 0.5
+	var dr := fposmod(_scroll_v(right) - r0 + 0.5, 1.0) - 0.5
 	assert_lt(dl * dr, 0.0, "pivot turn: opposite directions")
 	assert_lt(dl, 0.0, "clockwise: the left track goes forward")
 	# the wreck: tint, no more scrolling
 	t.alive = false
 	t.pos = Vector2(0.0, -3.0)
 	v.update(t, 1.0, 1.0 / 60.0)
-	var frozen := left.uv1_offset.y
+	var frozen := _scroll_v(left)
 	t.pos = Vector2(0.0, -5.0)
 	v.update(t, 1.0, 1.0 / 60.0)
-	assert_eq(left.uv1_offset.y, frozen, "a wreck's tracks stand still")
-	assert_lt(left.albedo_color.r, 0.5, "charred")
+	assert_eq(_scroll_v(left), frozen, "a wreck's tracks stand still")
+	assert_lt((left.get_shader_parameter("albedo_tint") as Color).r, 0.5, "charred")
 	assert_false(v._top_plate.visible, "no team plate on the wreck")
 
 

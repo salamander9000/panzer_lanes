@@ -16,6 +16,9 @@
  "paint": {
   "base": "dunkelgelb",
   "camo": "ger_late_patches",
+  "weathering": {
+   "_doc": "dust / mud mask in the vertex colour alpha with the palette.json weathering defaults (build_tank.weather_mask); keys here would override single defaults."
+  },
   "markings": {
    "crosses": [
     {
@@ -183,6 +186,19 @@
    "z1": 1.72,
    "k0": 1.0,
    "k1": 0.8
+  },
+  {
+   "_doc": "soot round the exhaust: rear plate, muffler and the rear deck edge darker (critic round 1)",
+   "node": "Hull",
+   "center": [
+    0.1,
+    -2.62,
+    1.12
+   ],
+   "z0": 0.3,
+   "z1": 0.95,
+   "k0": 0.72,
+   "k1": 1.0
   }
  ],
  "hull": [
@@ -328,6 +344,25 @@
    ]
   },
   {
+   "name": "fender_hinge",
+   "_doc": "real: hinge line of the front fender flap (Kubinka '432' photo)",
+   "type": "cyl",
+   "p0": [
+    0.95,
+    2.8,
+    1.31
+   ],
+   "p1": [
+    1.42,
+    2.8,
+    1.31
+   ],
+   "r": 0.016,
+   "segs": 5,
+   "paint": "base",
+   "mirror": true
+  },
+  {
    "name": "applique_driver",
    "type": "obox",
    "c": [
@@ -346,7 +381,12 @@
     0
    ],
    "paint": "base",
-   "bevel": 0.01
+   "bevel": 0.01,
+   "bevel_skip": [
+    0,
+    -1,
+    0
+   ]
   },
   {
    "name": "applique_nose",
@@ -367,7 +407,12 @@
     0
    ],
    "paint": "base",
-   "bevel": 0.01
+   "bevel": 0.01,
+   "bevel_skip": [
+    0,
+    -1,
+    0
+   ]
   },
   {
    "name": "driver_visor",
@@ -388,7 +433,12 @@
     0
    ],
    "paint": "base",
-   "bevel": 0.012
+   "bevel": 0.012,
+   "bevel_skip": [
+    0,
+    -1,
+    0
+   ]
   },
   {
    "name": "driver_visor_slit",
@@ -507,7 +557,12 @@
     0.1
    ],
    "mirror": true,
-   "bevel": 0.008
+   "bevel": 0.008,
+   "bevel_skip": [
+    -1,
+    0,
+    0
+   ]
   },
   {
    "name": "side_visor_slit",
@@ -545,7 +600,12 @@
    ],
    "paint": "base",
    "mirror": true,
-   "bevel": 0.014
+   "bevel": 0.014,
+   "bevel_skip": [
+    0,
+    0,
+    -1
+   ]
   },
   {
    "name": "brake_hatch_hinge",
@@ -565,6 +625,94 @@
    "mirror": true
   },
   {
+   "name": "brake_cowl",
+   "_doc": "real: brake cooling-air cowl on each glacis brake hatch (blueprint top view, Kubinka '432')",
+   "type": "convex",
+   "points": [
+    [
+     0.722,
+     2.0871,
+     1.3346
+    ],
+    [
+     0.552,
+     2.0871,
+     1.3346
+    ],
+    [
+     0.717,
+     2.1702,
+     1.3001
+    ],
+    [
+     0.557,
+     2.1702,
+     1.3001
+    ],
+    [
+     0.697,
+     2.244,
+     1.2693
+    ],
+    [
+     0.577,
+     2.244,
+     1.2693
+    ],
+    [
+     0.669,
+     2.2902,
+     1.2502
+    ],
+    [
+     0.605,
+     2.2902,
+     1.2502
+    ],
+    [
+     0.637,
+     2.3105,
+     1.2417
+    ],
+    [
+     0.699,
+     2.1185,
+     1.4049
+    ],
+    [
+     0.575,
+     2.1185,
+     1.4049
+    ],
+    [
+     0.685,
+     2.1878,
+     1.3685
+    ],
+    [
+     0.589,
+     2.1878,
+     1.3685
+    ],
+    [
+     0.667,
+     2.2528,
+     1.3166
+    ],
+    [
+     0.607,
+     2.2528,
+     1.3166
+    ],
+    [
+     0.637,
+     2.2933,
+     1.2705
+    ]
+   ],
+   "mirror": true
+  },
+  {
    "name": "crew_hatch",
    "type": "obox",
    "c": [
@@ -578,7 +726,12 @@
     0.04
    ],
    "mirror": true,
-   "bevel": 0.01
+   "bevel": 0.01,
+   "bevel_skip": [
+    0,
+    0,
+    -1
+   ]
   },
   {
    "name": "crew_hatch_hinge",
@@ -693,7 +846,12 @@
    ],
    "paint": "base",
    "mirror": true,
-   "bevel": 0.01
+   "bevel": 0.01,
+   "bevel_skip": [
+    0,
+    -1,
+    0
+   ]
   },
   {
    "name": "tow_shackle",
@@ -760,343 +918,6 @@
    "paints": "base",
    "cap0": "base",
    "cap1": "glass"
-  },
-  {
-   "name": "applique_bolts",
-   "type": "studs",
-   "normal": [
-    0,
-    0.9806,
-    0.1961
-   ],
-   "size": 0.05,
-   "height": 0.026,
-   "points": [
-    [
-     -0.99,
-     1.8544,
-     1.6409
-    ],
-    [
-     -0.66,
-     1.8544,
-     1.6409
-    ],
-    [
-     -0.33,
-     1.8544,
-     1.6409
-    ],
-    [
-     0.0,
-     1.8544,
-     1.6409
-    ],
-    [
-     0.33,
-     1.8544,
-     1.6409
-    ],
-    [
-     0.66,
-     1.8544,
-     1.6409
-    ],
-    [
-     0.99,
-     1.8544,
-     1.6409
-    ],
-    [
-     -0.99,
-     1.8984,
-     1.4209
-    ],
-    [
-     -0.66,
-     1.8984,
-     1.4209
-    ],
-    [
-     0.0,
-     1.8984,
-     1.4209
-    ],
-    [
-     0.33,
-     1.8984,
-     1.4209
-    ],
-    [
-     0.66,
-     1.8984,
-     1.4209
-    ],
-    [
-     0.99,
-     1.8984,
-     1.4209
-    ]
-   ]
-  },
-  {
-   "name": "nose_bolts",
-   "type": "studs",
-   "normal": [
-    0,
-    0.9797,
-    -0.2004
-   ],
-   "size": 0.05,
-   "height": 0.026,
-   "points": [
-    [
-     -0.8,
-     2.7992,
-     0.944
-    ],
-    [
-     -0.5333,
-     2.7992,
-     0.944
-    ],
-    [
-     -0.2666,
-     2.7992,
-     0.944
-    ],
-    [
-     0.0001,
-     2.7992,
-     0.944
-    ],
-    [
-     0.2668,
-     2.7992,
-     0.944
-    ],
-    [
-     0.5335,
-     2.7992,
-     0.944
-    ],
-    [
-     0.8002,
-     2.7992,
-     0.944
-    ],
-    [
-     -0.8,
-     2.7296,
-     0.604
-    ],
-    [
-     -0.5333,
-     2.7296,
-     0.604
-    ],
-    [
-     -0.2666,
-     2.7296,
-     0.604
-    ],
-    [
-     0.0001,
-     2.7296,
-     0.604
-    ],
-    [
-     0.2668,
-     2.7296,
-     0.604
-    ],
-    [
-     0.5335,
-     2.7296,
-     0.604
-    ],
-    [
-     0.8002,
-     2.7296,
-     0.604
-    ]
-   ]
-  },
-  {
-   "name": "roof_edge_bolts",
-   "type": "studs",
-   "normal": [
-    0,
-    0,
-    1
-   ],
-   "size": 0.04,
-   "height": 0.02,
-   "points": [
-    [
-     -1.11,
-     0.8,
-     1.746
-    ],
-    [
-     -1.11,
-     0.55,
-     1.746
-    ],
-    [
-     -1.11,
-     0.3,
-     1.746
-    ],
-    [
-     -1.11,
-     0.05,
-     1.746
-    ],
-    [
-     -1.11,
-     -0.2,
-     1.746
-    ],
-    [
-     -1.11,
-     -0.45,
-     1.746
-    ],
-    [
-     -1.11,
-     -0.7,
-     1.746
-    ],
-    [
-     -1.11,
-     -0.92,
-     1.746
-    ],
-    [
-     1.11,
-     0.8,
-     1.746
-    ],
-    [
-     1.11,
-     0.55,
-     1.746
-    ],
-    [
-     1.11,
-     0.3,
-     1.746
-    ],
-    [
-     1.11,
-     0.05,
-     1.746
-    ],
-    [
-     1.11,
-     -0.2,
-     1.746
-    ],
-    [
-     1.11,
-     -0.45,
-     1.746
-    ],
-    [
-     1.11,
-     -0.7,
-     1.746
-    ],
-    [
-     1.11,
-     -0.92,
-     1.746
-    ]
-   ]
-  },
-  {
-   "name": "deck_edge_bolts",
-   "type": "studs",
-   "normal": [
-    0,
-    0,
-    1
-   ],
-   "size": 0.04,
-   "height": 0.02,
-   "points": [
-    [
-     -0.9,
-     -1.05,
-     1.7272
-    ],
-    [
-     -0.9,
-     -1.25,
-     1.715
-    ],
-    [
-     -0.9,
-     -1.45,
-     1.6989
-    ],
-    [
-     -0.9,
-     -1.65,
-     1.6814
-    ],
-    [
-     -0.9,
-     -1.85,
-     1.6639
-    ],
-    [
-     -0.9,
-     -2.05,
-     1.6464
-    ],
-    [
-     -0.9,
-     -2.25,
-     1.6247
-    ],
-    [
-     0.9,
-     -1.05,
-     1.7272
-    ],
-    [
-     0.9,
-     -1.25,
-     1.715
-    ],
-    [
-     0.9,
-     -1.45,
-     1.6989
-    ],
-    [
-     0.9,
-     -1.65,
-     1.6814
-    ],
-    [
-     0.9,
-     -1.85,
-     1.6639
-    ],
-    [
-     0.9,
-     -2.05,
-     1.6464
-    ],
-    [
-     0.9,
-     -2.25,
-     1.6247
-    ]
-   ]
   },
   {
    "name": "antenna_base",
@@ -1202,7 +1023,12 @@
    ],
    "paint": "base",
    "mirror": true,
-   "bevel": 0.01
+   "bevel": 0.01,
+   "bevel_skip": [
+    0,
+    0,
+    -1
+   ]
   },
   {
    "name": "engine_hatch_hinge",
@@ -1300,9 +1126,10 @@
      1.14
     ]
    ],
-   "paints": "rust",
-   "cap0": "rust",
-   "cap1": "rust"
+   "paints": "exhaust_rust",
+   "cap0": "exhaust_rust",
+   "cap1": "exhaust_rust",
+   "paint": "exhaust_rust"
   },
   {
    "name": "muffler_strap",
@@ -1342,7 +1169,7 @@
    ],
    "r": 0.04,
    "segs": 6,
-   "paint": "rust"
+   "paint": "exhaust_rust"
   },
   {
    "name": "aux_muffler",
@@ -1359,7 +1186,7 @@
    ],
    "r": 0.06,
    "segs": 8,
-   "paint": "rust"
+   "paint": "exhaust_rust"
   },
   {
    "name": "idler_adjuster",
@@ -1392,20 +1219,286 @@
    "mirror": true
   },
   {
-   "name": "jack",
+   "name": "jack_r",
+   "_doc": "real: jack on the right fender below the cross (Kubinka '432'; drawing top view: body y 0.45-1.20 x 1.33-1.40)",
+   "type": "box",
+   "min": [
+    1.24,
+    0.5,
+    1.295
+   ],
+   "max": [
+    1.4,
+    1.06,
+    1.47
+   ],
+   "paint": "steel_dark",
+   "bevel": 0.012,
+   "bevel_skip": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "name": "jack_r_arm",
+   "_doc": "real: jack lever / foot arm (Kubinka '432'; drawing handle y 1.17-1.50)",
+   "type": "box",
+   "min": [
+    1.29,
+    1.06,
+    1.295
+   ],
+   "max": [
+    1.36,
+    1.38,
+    1.35
+   ],
+   "paint": "steel_dark"
+  },
+  {
+   "name": "jack_r_foot",
+   "_doc": "real: jack foot plate (Kubinka '432')",
+   "type": "box",
+   "min": [
+    1.25,
+    1.36,
+    1.295
+   ],
+   "max": [
+    1.41,
+    1.48,
+    1.42
+   ],
+   "paint": "steel_dark"
+  },
+  {
+   "name": "crank_r",
+   "_doc": "real: starting crank / tool on the right front fender (drawing top view y 1.72-2.06, x 1.28-1.36)",
    "type": "cyl",
    "p0": [
-    -1.33,
-    1.58,
-    1.37
+    1.32,
+    1.74,
+    1.322
    ],
    "p1": [
-    -1.33,
-    2.02,
-    1.37
+    1.32,
+    2.04,
+    1.322
+   ],
+   "r": 0.022,
+   "segs": 5,
+   "paint": "metal_worn"
+  },
+  {
+   "name": "crank_r_grip",
+   "_doc": "real: crank grip",
+   "type": "cyl",
+   "p0": [
+    1.27,
+    2.04,
+    1.322
+   ],
+   "p1": [
+    1.39,
+    2.04,
+    1.322
+   ],
+   "r": 0.025,
+   "segs": 5,
+   "paint": "wood"
+  },
+  {
+   "name": "tow_cable_r",
+   "_doc": "real: tow cable on the right front fender with its eye at the front (drawing top view y 1.85-2.6, x 1.25)",
+   "type": "cyl",
+   "p0": [
+    1.235,
+    1.84,
+    1.318
+   ],
+   "p1": [
+    1.235,
+    2.5,
+    1.318
+   ],
+   "r": 0.022,
+   "segs": 5,
+   "paint": "steel_dark",
+   "caps": false
+  },
+  {
+   "name": "tow_cable_r_eye",
+   "_doc": "real: cable eye (drawing top view)",
+   "type": "lathe",
+   "p0": [
+    1.235,
+    2.56,
+    1.31
+   ],
+   "dir": [
+    0,
+    0,
+    1
+   ],
+   "segs": 6,
+   "profile": [
+    [
+     0.06,
+     0.0
+    ],
+    [
+     0.06,
+     0.03
+    ],
+    [
+     0.03,
+     0.03
+    ],
+    [
+     0.03,
+     0.0
+    ]
+   ],
+   "paints": "steel_dark",
+   "cap0": "steel_dark"
+  },
+  {
+   "name": "fender_item_r",
+   "_doc": "real: small box at the right front fender end (drawing top view y 2.66-2.78, x 1.29-1.40; unidentified, drawn as a box)",
+   "type": "box",
+   "min": [
+    1.29,
+    2.66,
+    1.295
+   ],
+   "max": [
+    1.4,
+    2.78,
+    1.39
+   ],
+   "bevel": 0.008,
+   "bevel_skip": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "name": "antenna_trough",
+   "_doc": "real: wooden antenna trough on the right superstructure side and engine deck edge (drawing top view y +0.6..-1.34 at x 1.13-1.22; Kubinka '432')",
+   "type": "box",
+   "min": [
+    1.18,
+    -1.34,
+    1.55
+   ],
+   "max": [
+    1.27,
+    0.6,
+    1.67
+   ],
+   "bevel": 0.008,
+   "bevel_skip": [
+    -1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "jack_l",
+   "_doc": "real: jack on the left front fender (drawing top view: cylinder y 1.75-2.10 at x -1.04..-1.20; kept ahead of the superstructure front)",
+   "type": "cyl",
+   "p0": [
+    -1.12,
+    1.9,
+    1.365
+   ],
+   "p1": [
+    -1.12,
+    2.13,
+    1.365
    ],
    "r": 0.065,
    "segs": 8
+  },
+  {
+   "name": "jack_block_l",
+   "_doc": "real: wooden jack block in its clamps (drawing top view y 1.72-2.04, x -1.29..-1.46)",
+   "type": "box",
+   "min": [
+    -1.44,
+    1.72,
+    1.295
+   ],
+   "max": [
+    -1.29,
+    2.04,
+    1.4
+   ],
+   "paint": "wood_dark",
+   "bevel": 0.01,
+   "bevel_skip": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "name": "shovel_l_handle",
+   "_doc": "real: shovel on the left rear fender (drawing top view: tool with its head at y -0.9, x -1.22..-1.33)",
+   "type": "cyl",
+   "p0": [
+    -1.27,
+    -1.02,
+    1.32
+   ],
+   "p1": [
+    -1.27,
+    -2.15,
+    1.32
+   ],
+   "r": 0.02,
+   "segs": 5,
+   "paint": "wood"
+  },
+  {
+   "name": "shovel_l_blade",
+   "_doc": "real: shovel blade",
+   "type": "box",
+   "min": [
+    -1.34,
+    -1.02,
+    1.295
+   ],
+   "max": [
+    -1.2,
+    -0.8,
+    1.32
+   ],
+   "paint": "metal_worn"
+  },
+  {
+   "name": "deck_crate",
+   "_doc": "real: wooden stowage crate on the rear engine deck (wartime photo tormentor_g.jpg: a crate behind the turret bin; kept low: its top stays under the turret bin and the turret Schuerzen kit (h 1.79 / 1.80) over the full traverse)",
+   "type": "box",
+   "min": [
+    -0.3,
+    -2.34,
+    1.6
+   ],
+   "max": [
+    0.3,
+    -1.98,
+    1.77
+   ],
+   "paint": "wood",
+   "bevel": 0.012,
+   "bevel_skip": [
+    0,
+    0,
+    -1
+   ]
   },
   {
    "name": "tow_cable",
@@ -1433,68 +1526,101 @@
    }
   },
   {
-   "name": "shovel_handle",
-   "type": "cyl",
+   "name": "spare_wheel",
+   "_doc": "real: two spare road wheels (twin wheels, same profile as the running gear) in a rack on the left fender against the superstructure (blueprint side + top view)",
+   "type": "lathe",
    "p0": [
-    1.32,
-    0.4,
-    1.32
+    -1.405,
+    0.15,
+    1.52
    ],
-   "p1": [
-    1.32,
-    1.25,
-    1.32
+   "dir": [
+    1,
+    0,
+    0
    ],
-   "r": 0.02,
-   "segs": 5,
-   "paint": "wood"
+   "segs": 12,
+   "profile": [
+    [
+     0.07,
+     -0.035
+    ],
+    [
+     0.165,
+     0.006
+    ],
+    [
+     0.2,
+     -0.004
+    ],
+    [
+     0.235,
+     0.016
+    ],
+    [
+     0.235,
+     0.17
+    ]
+   ],
+   "paints": [
+    "base_plain",
+    "base_plain",
+    "rubber",
+    "rubber"
+   ],
+   "cap0": "steel_dark",
+   "repeat": {
+    "count": 2,
+    "step": [
+     0,
+     -0.477,
+     0
+    ]
+   }
   },
   {
-   "name": "shovel_blade",
-   "type": "obox",
-   "c": [
-    1.32,
-    1.4,
-    1.31
-   ],
-   "size": [
-    0.22,
-    0.3,
-    0.02
-   ],
-   "paint": "metal_worn"
-  },
-  {
-   "name": "crowbar",
-   "type": "cyl",
-   "p0": [
-    1.38,
-    -1.0,
-    1.32
-   ],
-   "p1": [
-    1.38,
-    -2.2,
-    1.32
-   ],
-   "r": 0.016,
-   "segs": 5,
-   "paint": "metal_worn"
-  },
-  {
-   "name": "tool_box",
+   "name": "spare_wheel_rack",
+   "_doc": "real: outer plate of the spare wheel rack (side view h 1.29-1.43)",
    "type": "box",
    "min": [
-    1.21,
-    -0.75,
+    -1.44,
+    -0.623,
     1.295
    ],
    "max": [
-    1.42,
-    -0.2,
-    1.47
+    -1.42,
+    0.425,
+    1.43
    ],
-   "bevel": 0.01
+   "bevel": 0.006,
+   "bevel_skip": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "name": "spare_wheel_rack_end",
+   "_doc": "real: rack end brackets (side + top view)",
+   "type": "box",
+   "min": [
+    -1.44,
+    0.405,
+    1.295
+   ],
+   "max": [
+    -1.18,
+    0.425,
+    1.6
+   ],
+   "repeat": {
+    "count": 2,
+    "step": [
+     0,
+     -1.028,
+     0
+    ]
+   }
   },
   {
    "name": "ring_shadow",
@@ -1777,7 +1903,12 @@
     0.81,
     2.22
    ],
-   "bevel": 0.03
+   "bevel": 0.03,
+   "bevel_skip": [
+    0,
+    -1,
+    0
+   ]
   },
   {
    "name": "mantlet_plate",
@@ -1792,7 +1923,13 @@
     0.94,
     2.27
    ],
-   "bevel": 0.04
+   "bevel": 0.05,
+   "bevel_segs": 2,
+   "bevel_skip": [
+    0,
+    -1,
+    0
+   ]
   },
   {
    "name": "coax_ring",
@@ -1860,7 +1997,12 @@
     0,
     0
    ],
-   "bevel": 0.01
+   "bevel": 0.01,
+   "bevel_skip": [
+    0,
+    -1,
+    0
+   ]
   },
   {
    "name": "front_visor_slit",
@@ -2315,7 +2457,12 @@
     0
    ],
    "paint": "base",
-   "bevel": 0.01
+   "bevel": 0.01,
+   "bevel_skip": [
+    0.9063,
+    0,
+    -0.4226
+   ]
   },
   {
    "name": "hatch_rear_door",
@@ -2336,7 +2483,12 @@
     0
    ],
    "paint": "base",
-   "bevel": 0.01
+   "bevel": 0.01,
+   "bevel_skip": [
+    0.9063,
+    0,
+    -0.4226
+   ]
   },
   {
    "name": "hatch_door_port",
@@ -2437,7 +2589,12 @@
     0
    ],
    "paint": "base",
-   "bevel": 0.01
+   "bevel": 0.01,
+   "bevel_skip": [
+    0.9063,
+    0,
+    -0.4226
+   ]
   },
   {
    "name": "side_vision_slit",
@@ -2514,7 +2671,12 @@
     0
    ],
    "paint": "base",
-   "bevel": 0.01
+   "bevel": 0.01,
+   "bevel_skip": [
+    -0.9063,
+    0,
+    -0.4226
+   ]
   },
   {
    "name": "hatch_rear_door",
@@ -2535,7 +2697,12 @@
     0
    ],
    "paint": "base",
-   "bevel": 0.01
+   "bevel": 0.01,
+   "bevel_skip": [
+    -0.9063,
+    0,
+    -0.4226
+   ]
   },
   {
    "name": "hatch_door_port",
@@ -2868,7 +3035,8 @@
     "base",
     "rubber",
     "rubber"
-   ]
+   ],
+   "inner_cap": null
   },
   "bogies": {
    "arm_x": 1.08,
@@ -2993,7 +3161,8 @@
     "base",
     "rubber",
     "rubber"
-   ]
+   ],
+   "inner_cap": null
   },
   "sprocket": {
    "y": 2.451,
