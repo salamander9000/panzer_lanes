@@ -5,7 +5,7 @@
   model with the blueprint-plane method on the Pz III chassis: `assets/models/tanks/stug3.glb`, variants
   `assets/models/tanks/stug3_variants.glb` (L/48, designed L/24 fit, StuH 42, Schürzen kit)
 - Source / licence: own work; references linked only, never committed
-- Status: round 2 done (critic round 1: all four ready for David, no fix-now); final critic-expert round next
+- Status: final (critic round 1 and critic-expert round 2: all four ready for David); touch-up after round 2 done; awaiting David
 
 **For David** (local only, not in git): `/data/panzer_lanes/review/models_t1_2026-12-01/20_stug3_vs_photos.png`
 (model beside the museum / manual photos), `21_stug3_game_view.png` (game camera default and far, 4 headings, beside pz3
@@ -125,7 +125,7 @@ drawn Saukopf and the G mudguard lip):
 
 | View | p50 | p95 | max | Where it is off |
 |---|---|---|---|---|
-| side | 0.4 | 5.8 / 7.2 | 18.8 / 21.5 | box mantlet vs the drawn Saukopf, front mudguard flaps (drawn longer and 6 cm higher), cupola deflector / late roof MG |
+| side | 0.4 | 5.8 / 7.6 | 18.8 / 21.5 | box mantlet vs the drawn Saukopf, front mudguard flaps (drawn longer and 6 cm higher), cupola deflector / late roof MG |
 | top | 1.3 | 8.1 / 9.4 | 12.6 | nose (drawn ~0.2 further forward than the Pz III chassis), mantlet, late rear stowage rack, skirt hangers |
 | front | 0.9 | 3.6 | 7.6 | fenders (drawn 1.29 vs 1.235), mantlet face, late skirt hangers |
 | rear | 0.4 | 4.5 | 10.3 | late stowage rack, spare wheels |
@@ -188,16 +188,16 @@ alpha mean 0.75, Gun 0.92, Turret 0.92, tracks 0.36, wheels 0.37 (pz3: 0.66 / 0.
 
 | Node | Round 1 | Round 2 |
 |---|---|---|
-| Hull | 2,152 | 2,192 (G mudguard) |
+| Hull | 2,152 | 2,192 (G mudguard); 2,212 after the touch-up (Notek stalk) |
 | Turret (gun box) | 44 | 44 |
 | Gun (L/48 + box mantlet) | 876 | 876 |
 | TrackL / TrackR | 1,560 each | 1,560 each |
 | WheelsL / WheelsR | 2,400 each (Pz III chassis) | 2,400 each |
-| **Total (base, long_75)** | **10,992** | **11,032** |
+| **Total (base, long_75)** | **10,992** | **11,032**; **11,052** after the touch-up |
 
-Parts in `stug3_variants.glb` (round 2): `Gun_kwk40_l48` 876, `Gun_kwk37_l24` 518, `Gun_stuh42_105` 620,
-`Kit_schuerzen_hull` 1,092. Loadouts (Godot count, `check_variants.gd`): L/48 11,032 / 12,124 with Schürzen; L/24
-10,674 / 11,766; StuH 42 10,776 / 11,868.
+Parts in `stug3_variants.glb` (final): `Gun_kwk40_l48` 876, `Gun_kwk37_l24` 518, `Gun_stuh42_105` 620,
+`Kit_schuerzen_hull` 1,092. Loadouts (Godot count, `check_variants.gd`): L/48 11,052 / 12,144 with Schürzen; L/24
+10,694 / 11,786; StuH 42 10,796 / 11,888.
 
 ## Paint and readability
 
@@ -229,7 +229,8 @@ like the other tanks' guns.
 
 `stug3_variants.glb`: `Gun_kwk40_l48` (+ `Muzzle_kwk40_l48`, extras base) = the base gun incl. the box mantlet;
 `Gun_kwk37_l24` (+ `Muzzle_kwk37_l24`): designed early mount, slim stubby tube (round 2: radii -15 %, sleeve Ø 0.19,
-tube Ø 0.14); `Gun_stuh42_105` (+ `Muzzle_stuh42_105`): box mantlet, round 2 bolder for the game camera: cradle sleeve
+tube Ø 0.14, on the Ausf. C sheet's values; touch-up: plain dunkelgelb sleeve and collar, dark muzzle ring and bore
+face, the same value step as the StuH 42, dimensions unchanged); `Gun_stuh42_105` (+ `Muzzle_stuh42_105`): box mantlet, round 2 bolder for the game camera: cradle sleeve
 Ø 0.38 to y 2.24, end ring Ø 0.42, tube Ø 0.22, brake a block Ø 0.35 x 0.33 with large dark ports; sleeve, ring and
 brake in plain dunkelgelb (`base_plain`, no camo) as a value step against the camo tube (like the Matilda's light gun
 tubes); all on the same trunnion in the base Turret (gun mount) frame. They read apart by length (3.99 / 2.05 / 3.35)
@@ -240,7 +241,7 @@ stub with the brake block (sheet 22, default and far strips).
 y 2.12, z 0.60-1.44, top sloping to 1.93 at y 1.0), two middle columns split at z 1.30, a rear plate (top 1.93 from
 y -1.05 sloping to 1.45 at -2.02); outer face x 1.62 -> 1.66, 20 mm drawn (5 mm real), inner faces plain sand; hung on
 a rail at z 1.85 (y 0.98..-1.58) with hangers, arms from the pannier walls and braces from the fender edge; a cross on
-the third column; camo 1.5x smaller. Reference: the ddb sdkfz142 side / front views (G with skirts).
+the third column; kit `camo_scale` 1.5 (pattern coordinates x1.5, folded back into the slot): on the big flat plates it renders as larger, higher-contrast patches than the hull camo, not smaller (taste for David). Reference: the ddb sdkfz142 side / front views (G with skirts).
 
 Gun ids come from one mapping (`gun_ids` in `specs/stug3.json`).
 
@@ -281,11 +282,28 @@ files in `.../stug3/r1/`.
   measured proposal (4 data-only failures without). Base 11,032 tris. Left for the critic-expert and David: the taste
   items below and the backlog rows.
 
+- **Round 2** (critic-expert, final, 2026-12-01, `/data/art/work/panzer_lanes/models_t1/stug3/critic_round2.md`): **all
+  four ready for David**; round 2's four fixes landed (box mantlet clear of the sleeve, L/48 vs StuH apart at every
+  heading incl. 140 and at far zoom, no step beside the gun box, mudguard lip). The L/24 measures onto the Ausf. C sheet.
+  Found: the Notek floated 14-17 cm over the glacis; the stock `short_75` shows no gun from the rear quarters at the
+  game camera (geometry: 0.45 m of tube behind its own mantlet); StuH sleeve ~25-30 % over the real one (taste); the
+  README's Schürzen camo wording was wrong.
+- **Touch-up** (modeller, 2026-12-01; no further critic round): Notek on a stalk on the left front fender (bottom on
+  the stalk, fender top 1.235); L/24 value step (plain dunkelgelb sleeve and collar, dark muzzle ring / bore face,
+  dimensions unchanged); StuH sleeve left as is; Schürzen camo wording fixed. pz3 / pz3_variants rebuilt to scratch:
+  byte-identical; stug3 deterministic; check_weathering ok; check_variants 4 data-only failures / 0 with the proposal;
+  base 11,052 tris; renders and review files 20-23 refreshed.
+
 ### Taste for David
 
-- Saukopf vs box mantlet as the base (box = early 1943, correct; Saukopf = the museum look).
-- Schürzen camo larger and higher in contrast than the hull's (real skirts did carry bigger stripes, 802 photo).
-- Pale, low-contrast casemate roof at the game camera (same light as pz3 / pz4g: a style-wide matter).
+- **Stock StuG gunless from behind**: `short_75` (the stock, first-seen StuG) shows no gun from the rear quarters at the
+  game camera, a short light stub from the front quarters (a real short StuG would look the same). Accept (aim line),
+  keep the touch-up's value step, or make a longer gun the stock line (roster matter).
+- **StuH 42 sleeve**: Ø 0.38 / ring 0.42 reads very well from above but is ~25-30 % over the real one and a little
+  toy-like in close-up; trimming to ~0.33-0.34 / 0.37 keeps the far-zoom read.
+- **Saukopf vs box mantlet** as the base (box = early 1943, correct; Saukopf = the museum look).
+- **Schürzen camo** larger and higher in contrast than the hull's (real skirts did carry bigger stripes, 802 photo).
+- **Pale, low-contrast casemate roof** at the game camera (same light as pz3 / pz4g: a style-wide matter).
 
 ### Backlog (proposed `design/BUGS.md` rows)
 
@@ -293,5 +311,5 @@ files in `.../stug3/r1/`.
 - `art | S4 | stug3: the two drawings (tank-afv G, ddb sdkfz142) have author / licence "unknown, check": settle the source terms or note "proportions only, not committed" in CREDITS.md before the repo goes public.`
 - `art | S4 | stug3: no nation / team mark from above (crosses on the pannier walls and rear only); wire team_plate_position_m [-0.11, 0.75, 0.88] in data/view/models.json and check it at the game camera.`
 - `art | S4 | stug3: the sim's casemate muzzle is on the centreline; the model's gun is 0.11 m right (shells start 0.11 m left of the drawn muzzle). Fine at the game camera.`
-- `art | S4 | stug3: L/24 still nearly vanishes at heading 140 (gun toward the camera), as pz3's L/24; a HUD / loadout icon tells the configurations apart there.`
+- `art | S3 | stug3 short_75 (stock): no gun visible from the rear quarters at the game camera (headings 35 / 320, default zoom), a short stub from the front quarters; inherent to a 0.45 m tube on a casemate. Touch-up added a value step (plain sleeve, dark muzzle); the HUD aim line carries the rest. David decides (taste list).`
 - `art | S4 | stug3: Saukopf mantlet as a second Gun part (if David wants the museum look), Zimmerit, cupola deflector: not built.`

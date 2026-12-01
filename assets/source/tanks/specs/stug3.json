@@ -308,6 +308,18 @@
      0.072
     ]
    ],
+   "paints": [
+    "base_plain",
+    "base_plain",
+    "base_plain",
+    "base_plain",
+    "base_plain",
+    "base",
+    "base",
+    "steel_dark",
+    "steel_dark"
+   ],
+   "_doc_touchup": "after critic-expert round 2: value step like the StuH 42 (plain dunkelgelb sleeve and collar, dark muzzle ring and bore face), dimensions unchanged (Ausf. C sheet)",
    "_doc_r2": "round 2: kept a slim stub (radii -15 %) so it reads apart from the StuH 42 at far zoom",
    "parts": [
     {
@@ -1368,12 +1380,30 @@
    }
   },
   {
+   "name": "notek_stalk",
+   "type": "cyl",
+   "p0": [
+    -1.12,
+    2.25,
+    1.235
+   ],
+   "p1": [
+    -1.12,
+    2.25,
+    1.31
+   ],
+   "r": 0.022,
+   "segs": 6,
+   "edge_wear": false,
+   "_doc": "touch-up after critic-expert round 2: the Notek stands on a stalk on the left front fender (it floated over the glacis)"
+  },
+  {
    "name": "notek",
    "type": "obox",
    "c": [
-    -0.82,
-    2.1,
-    1.3
+    -1.12,
+    2.25,
+    1.35
    ],
    "size": [
     0.12,
@@ -1381,7 +1411,7 @@
     0.08
    ],
    "edge_wear": false,
-   "_doc": "Notek blackout light on the left front fender"
+   "_doc": "Notek blackout light on the left front fender, bottom on the stalk"
   },
   {
    "name": "front_mudguard_g",
