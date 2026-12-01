@@ -54,9 +54,8 @@ func pick(state: MatchState, me: TankState, cache: BotViewCache, fire_range: flo
 	var best: UnitState = null
 	var best_rank := 1000
 	var best_d := INF
-	for id in cache.units(state, me.team):
-		var u := state.unit(id)
-		if u == null or not u.is_active():
+	for u in cache.unit_objects(state, me.team):
+		if not u.is_active():
 			continue
 		if u.def.kind == UnitDef.KIND_HQ and not Depots.hq_damageable(state, u.team):
 			continue
@@ -97,8 +96,9 @@ func command(m: Match, me: TankState, cmd: TankCommand, cache: BotViewCache, vis
 		var vel := SimMath.dir(u.heading) * u.speed
 		var pred := aim_world
 		for _i in 3:
-			var l := Ballistics.launch(gun, m.rules, me.def.muzzle_height_m, muzzle.distance_to(pred), m.rules.default_aim_height_m)
-			pred = aim_world + vel * (muzzle.distance_to(pred) / float(l["hspeed"]))
+			var d_pred := muzzle.distance_to(pred)
+			var hs := Ballistics.hspeed_of(gun, m.rules, me.def.muzzle_height_m, d_pred, m.rules.default_aim_height_m)
+			pred = aim_world + vel * (muzzle.distance_to(pred) / hs)
 		aim_world = pred
 		dist = pivot.distance_to(aim_world)
 	if tick >= _aim_err_until:

@@ -22,11 +22,11 @@ extends RefCounted
 ## One tick: targets, then movement of every active vehicle (unit id order).
 static func step(state: MatchState, rules: SimRules) -> void:
 	var think := state.tick % state.match_rules.think_ticks == 0
-	var views: Dictionary = {}   # team -> {units: ids, tanks: ids}, computed once per thinking tick and team
+	var views: Dictionary = {}   # team -> {units: the visible units, tanks: ids}, computed once per thinking tick and team
 	for u in state.units:
 		if not u.is_active() or u.def.gun == null:
 			continue
-		if u.target_id >= 0 and target_of(state, u).is_empty():
+		if u.target_id >= 0 and not _target_exists(state, u):
 			u.target_kind = UnitState.NO_TARGET
 			u.target_id = -1
 		if think:
@@ -34,23 +34,36 @@ static func step(state: MatchState, rules: SimRules) -> void:
 	_move_all(state, rules)
 
 
+const _NO_TARGET: Dictionary = {}
+
+
+## True when [param u]'s target still exists (what `not target_of(...).is_empty()` says, without building the dictionary).
+static func _target_exists(state: MatchState, u: UnitState) -> bool:
+	if u.target_id < 0:
+		return false
+	if u.target_kind == "tank":
+		return u.target_id < state.tanks.size() and state.tanks[u.target_id].alive
+	var v := state.unit(u.target_id)
+	return v != null and v.is_active()
+
+
 ## Where unit [param u]'s target is: `{}` when it has none (or it is gone), else `{pos, radius, height, kind, id}`: `radius` the
 ## half of its smaller footprint side (range is measured to the near side), `height` its hit-box height (aim height =
 ## `aim_hull_frac` x height).
 static func target_of(state: MatchState, u: UnitState) -> Dictionary:
 	if u.target_id < 0:
-		return {}
+		return _NO_TARGET
 	if u.target_kind == "tank":
 		if u.target_id >= state.tanks.size():
-			return {}
+			return _NO_TARGET
 		var t := state.tanks[u.target_id]
 		if not t.alive:
-			return {}
+			return _NO_TARGET
 		return {"kind": "tank", "id": t.id, "pos": t.pos, "radius": 0.5 * minf(t.def.hull_length_m, t.def.hull_width_m),
 			"height": t.def.hull_height_m}
 	var v := state.unit(u.target_id)
 	if v == null or not v.is_active():
-		return {}
+		return _NO_TARGET
 	return {"kind": "unit", "id": v.id, "pos": v.pos, "radius": 0.5 * minf(v.def.length_m, v.def.width_m),
 		"height": v.def.height_m}
 
@@ -70,16 +83,18 @@ static func engageable(u: UnitState, tpos: Vector2, tradius: float) -> bool:
 
 static func _pick(state: MatchState, u: UnitState, views: Dictionary) -> void:
 	if not views.has(u.team):
-		views[u.team] = {"units": Vision.team_visible_units(state, u.team), "tanks": Vision.team_visible_enemies(state, u.team)}
+		var seen_units: Array[UnitState] = []   # the visible units that still exist (the state does not change while the brain thinks)
+		for id in Vision.team_visible_units(state, u.team):
+			var seen := state.unit(id)
+			if seen != null and seen.is_active():
+				seen_units.append(seen)
+		views[u.team] = {"units": seen_units, "tanks": Vision.team_visible_enemies(state, u.team)}
 	var view: Dictionary = views[u.team]
 	var best_prio := 99
 	var best_dist := INF
 	var best_kind := UnitState.NO_TARGET
 	var best_id := -1
-	for id: int in view["units"]:
-		var v := state.unit(id)
-		if v == null or not v.is_active():
-			continue
+	for v: UnitState in view["units"]:
 		var prio := 0
 		if v.def.kind == UnitDef.KIND_BUNKER:
 			prio = 1
@@ -112,10 +127,25 @@ static func _pick(state: MatchState, u: UnitState, views: Dictionary) -> void:
 
 ## True when [param u]'s target is within `stop_range_frac` of its weapon range (near side): time to stand and fire.
 static func _close_enough(state: MatchState, u: UnitState) -> bool:
-	var tgt := target_of(state, u)
-	if tgt.is_empty():
+	if u.target_id < 0:
 		return false
-	return u.pos.distance_to(tgt["pos"]) - float(tgt["radius"]) <= u.def.gun.max_range_m * state.match_rules.stop_range_frac
+	var tpos: Vector2
+	var tradius: float
+	if u.target_kind == "tank":
+		if u.target_id >= state.tanks.size():
+			return false
+		var t := state.tanks[u.target_id]
+		if not t.alive:
+			return false
+		tpos = t.pos
+		tradius = 0.5 * minf(t.def.hull_length_m, t.def.hull_width_m)
+	else:
+		var v := state.unit(u.target_id)
+		if v == null or not v.is_active():
+			return false
+		tpos = v.pos
+		tradius = 0.5 * minf(v.def.length_m, v.def.width_m)
+	return u.pos.distance_to(tpos) - tradius <= u.def.gun.max_range_m * state.match_rules.stop_range_frac
 
 
 static func _move_all(state: MatchState, rules: SimRules) -> void:

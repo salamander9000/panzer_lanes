@@ -339,13 +339,18 @@ static func step_statuses(state: MatchState, rules: SimRules, events: Array[SimE
 ## wins: aura, then Field Repairs, then the yard, then the depot, then the fountain.
 static func _heal(state: MatchState, rules: SimRules, events: Array[SimEvent]) -> void:
 	var ar := state.ability_rules
+	var auras: Array[TankState] = []   # the living tanks running a Repair Aura (statuses do not change in here), in id order
+	for a in state.tanks:
+		if a.alive and not a.statuses.is_empty() and has_status(a, "repair_aura"):
+			auras.append(a)
+	var yards := state.map.repair_objectives()
 	for r in state.tanks:
 		if not r.alive:
 			continue
 		var rate := 0.0
 		var source := ""
-		for a in state.tanks:
-			if not a.alive or a.team != r.team or not has_status(a, "repair_aura"):
+		for a in auras:
+			if a.team != r.team:
 				continue
 			var p := ar.params("repair_aura")
 			var frac := float(p["heal_frac_s"])
@@ -360,8 +365,8 @@ static func _heal(state: MatchState, rules: SimRules, events: Array[SimEvent]) -
 			rate = r.def.regen_frac_s
 			source = "field_repairs"
 		# Repair yard (map objective): any living tank inside the radius, the first strongest yard in map order wins
-		for obj in state.map.objectives:
-			if obj.kind == &"repair" and obj.heal_frac_s > rate and obj.pos.distance_to(r.pos) <= obj.radius_m:
+		for obj in yards:
+			if obj.heal_frac_s > rate and obj.pos.distance_to(r.pos) <= obj.radius_m:
 				rate = obj.heal_frac_s
 				source = "repair_yard"
 		if state.match_mode:   # a depot of the tank's team (match mode): `depot_heal_per_s`

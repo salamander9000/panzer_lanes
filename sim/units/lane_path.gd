@@ -36,8 +36,17 @@ func pos_at(s: float) -> Vector2:
 
 ## The point after walking [param s] metres, [param offset] metres to the right of the walking direction (negative = left).
 func pos_offset(s: float, offset: float) -> Vector2:
-	var d := dir_at(s)
-	return pos_at(s) + Vector2(-d.y, d.x) * offset
+	# [method dir_at] and [method pos_at] on one segment lookup (the same operations as calling them)
+	var i := _segment(s)
+	var j := points.size() - 2 if i < 0 else i
+	var d := (points[j + 1] - points[j]).normalized()
+	var at: Vector2
+	if i < 0:
+		at = points[points.size() - 1]
+	else:
+		var seg_len := cum[i + 1] - cum[i]
+		at = points[i] if seg_len <= 0.0 else points[i].lerp(points[i + 1], clampf((s - cum[i]) / seg_len, 0.0, 1.0))
+	return at + Vector2(-d.y, d.x) * offset
 
 
 ## Lateral offset (m) of fan-out column [param slot]: 0, then +spacing, -spacing, +2 spacing, ...

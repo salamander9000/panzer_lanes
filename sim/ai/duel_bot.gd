@@ -82,6 +82,8 @@ var view_cache: BotViewCache = null
 ## centres (the enemy spawn places); see [method set_keepout].
 var keepout_centers: Array[Vector2] = []
 var keepout_m: float = 0.0
+## Scratch state of [method _shot_from] (the two tanks and the map; wrecks never stop a shell), built on first use.
+var _spot_view: MatchState = null
 ## Optional timing hook for the perf tools (see [member Match.profiler]): `profiler.mark(&"d.<part>")` after each part of `command_for_tick`. Null = off.
 var profiler: Object = null
 
@@ -419,20 +421,26 @@ func _observe(m: Match, me: TankState, tick: int) -> void:
 		profiler.mark(&"d.observe_calm")
 	for tr in _tracks:
 		var e := m.state.tanks[tr.enemy_id]
-		var s := BotTrack.Sighting.new()
-		s.tick = tick
+		if not e.alive and not tr.alive:
+			# a known wreck: the sight test below could only set `alive = false` again and the sighting stays invisible
+			tr.record(BotTrack.BLIND)
+			continue
 		# a wreck (or a tank back in the fight) is only news while it is in sight: the bot cannot know otherwise
 		# (a wreck is no living enemy: it is seen by the bot's own sight, which a blinding also shortens)
 		var in_sight := _visible.has(e.id) if e.alive else Vision.can_see(m.state, seat_id, e.id)
 		if in_sight:
 			tr.alive = e.alive
 		if e.alive and in_sight:
+			var s := BotTrack.Sighting.new()
+			s.tick = tick
 			s.visible = true
 			s.pos = e.pos
 			s.heading = e.heading
 			s.turret_yaw = e.turret_yaw
 			s.hp_frac = float(e.hp) / float(e.max_hp)
-		tr.record(s)
+			tr.record(s)
+		else:
+			tr.record(BotTrack.BLIND)   # nothing seen: only `visible == false` is ever read from such a sighting
 
 
 ## The passive-player timer: `_calm_ticks` counts the ticks an enemy was in sight **within the fire range** while nobody shot (an
@@ -842,10 +850,16 @@ func _shot_from(spot: Vector2, heading: float, enemy: TankState) -> Dictionary:
 	g.pos = spot
 	g.heading = heading
 	g.turret_yaw = SimMath.heading_of(enemy.pos - g.pivot())
-	var view := MatchState.new()
+	var view := _spot_view   # one scratch state for all the candidate spots of a search (the preview only reads it)
+	if view == null:
+		view = MatchState.new()
+		view.map = _map
+		_spot_view = view
 	view.tick = _state.tick
 	view.map = _map
-	view.tanks = [g, enemy]
+	view.tanks.clear()
+	view.tanks.append(g)
+	view.tanks.append(enemy)
 	var pv := ShotPreview.preview(view, g, enemy.pos, _rules)
 	var out := {"hits": false, "roof": false, "face": "", "h": 0.0, "reach": float(pv["reach_m"])}
 	if pv["end_kind"] != "tank" or int(pv["end_id"]) != enemy.id:
@@ -1004,10 +1018,11 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 	var v := _target.vel * p.lead_accuracy
 	var pred := aim_world
 	var aim_h := ShellAim.aimed_height(ghost.def, m.rules)
-	var t := _flight_time(me, pred, aim_h, m.rules)
+	var lead_muzzle := me.muzzle()   # (the hull and turret do not move inside this call)
+	var t := _flight_time(me, lead_muzzle, pred, aim_h, m.rules)
 	for _i in 3:
 		pred = aim_world + v * t
-		t = _flight_time(me, pred, aim_h, m.rules)
+		t = _flight_time(me, lead_muzzle, pred, aim_h, m.rules)
 	if tick >= _aim_err_until:
 		_aim_err = _rng.randf_range(-1.0, 1.0) * p.aim_error_rad
 		_aim_err_until = tick + p.aim_error_hold_ticks
@@ -1100,12 +1115,11 @@ func _min_range() -> float:
 	return _engage_range() * profile.min_range_frac
 
 
-## Seconds a shell of [param me]'s gun needs to reach [param target] (a point at the aimed height [param aim_h]): the
+## Seconds a shell of [param me]'s gun fired from [param muzzle] needs to reach [param target] (a point at the aimed height [param aim_h]): the
 ## horizontal distance from the muzzle over the shell's horizontal speed at the elevation [method Ballistics.launch] picks.
-func _flight_time(me: TankState, target: Vector2, aim_h: float, rules: SimRules) -> float:
-	var d := me.muzzle().distance_to(target)
-	var l := Ballistics.launch(me.def.gun, rules, me.def.muzzle_height_m, d, aim_h)
-	return d / float(l["hspeed"])
+func _flight_time(me: TankState, muzzle: Vector2, target: Vector2, aim_h: float, rules: SimRules) -> float:
+	var d := muzzle.distance_to(target)
+	return d / Ballistics.hspeed_of(me.def.gun, rules, me.def.muzzle_height_m, d, aim_h)
 
 
 ## The farthest a bot fires at: the gun's range scaled by `fire_range_frac`, and never beyond the level's `fire_range_m`.

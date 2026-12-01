@@ -80,9 +80,11 @@ func go(me: TankState, keep_front: bool, face_heading: float, arrive_m: float = 
 	var turn := clampf(SimMath.angle_diff(me.heading, turn_to) * _p.steer_gain, -1.0, 1.0)
 	if absf(thr) > _p.whisker_min_throttle:   # turning on the spot does not travel anywhere
 		var reach := _p.probe_len_m + absf(me.speed) * _p.probe_speed_s
-		var fc := _nav.probe(me.pos, SimMath.dir(travel), reach)
-		var fl := _nav.probe(me.pos, SimMath.dir(travel - _p.probe_angle_rad), reach)
-		var fr := _nav.probe(me.pos, SimMath.dir(travel + _p.probe_angle_rad), reach)
+		var fans := _nav.probe3(me.pos, SimMath.dir(travel), SimMath.dir(travel - _p.probe_angle_rad),
+				SimMath.dir(travel + _p.probe_angle_rad), reach)
+		var fc := fans[0]
+		var fl := fans[1]
+		var fr := fans[2]
 		if minf(fc, minf(fl, fr)) < 1.0:
 			var push := fr - fl   # > 0: the right is clearer, turn right
 			if fc < 1.0:

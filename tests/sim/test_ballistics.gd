@@ -118,6 +118,16 @@ func test_launch_adds_the_error_after_the_solution() -> void:
 
 # --- prediction vs. the live shell ---------------------------------------------------------------------------
 
+func test_hspeed_of_is_the_hspeed_of_launch_to_the_bit() -> void:
+	# the bots' lead loop uses the dictionary-free version: every gun, flat and arcing, near, far, out of reach, above and below
+	for gun_id in _db.gun_ids():
+		var gun := GunDef.from_dict(gun_id, _db.gun(gun_id), _rules)
+		for d in [0.0, 0.00005, 0.5, 20.0, 90.0, 250.0, 600.0, 4000.0]:
+			for h in [0.2, 1.0, 3.0, 30.0]:
+				var l := Ballistics.launch(gun, _rules, 1.5, d, h)
+				assert_eq(Ballistics.hspeed_of(gun, _rules, 1.5, d, h), float(l["hspeed"]), "%s d=%s h=%s" % [gun_id, d, h])
+
+
 func _lob_opts(extra_map: Callable = Callable()) -> Dictionary:
 	var opts := {
 		"gun_mut": func(g: Dictionary) -> void:

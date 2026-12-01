@@ -6,7 +6,11 @@ extends RefCounted
 var bounds_min: Vector2 = Vector2.ZERO
 var bounds_max: Vector2 = Vector2.ZERO
 var _probe: Array[ConvexPoly] = []
+## Boxes of `_probe` (min x, min z, max x, max z per polygon): the cheap reject of [method probe3].
+var _probe_bounds: PackedFloat64Array = PackedFloat64Array()
 var _check: Array[ConvexPoly] = []
+## Boxes of `_check` (min x, min z, max x, max z per polygon), the cheap reject of [method point_free].
+var _check_bounds: PackedFloat64Array = PackedFloat64Array()
 var _corner: Array[ConvexPoly] = []
 var _last_corner: Vector2 = Vector2.INF
 ## Match brain hook (empty = off): moving things the probe rays steer round, circles `soft_pos` / `soft_r` (allied tanks, own wave vehicles).
@@ -22,7 +26,17 @@ func _init(map: MapDef, p: BotProfile) -> void:
 	blockers.append_array(map.water)   # tanks cannot cross water either
 	for ob in blockers:
 		_probe.append(BotLos.inflate(ob.poly, p.probe_margin_m))
-		_check.append(BotLos.inflate(ob.poly, p.path_check_m))
+		var inflated := _probe[_probe.size() - 1]
+		_probe_bounds.append(inflated.min_pt.x)
+		_probe_bounds.append(inflated.min_pt.y)
+		_probe_bounds.append(inflated.max_pt.x)
+		_probe_bounds.append(inflated.max_pt.y)
+		var checked := BotLos.inflate(ob.poly, p.path_check_m)
+		_check.append(checked)
+		_check_bounds.append(checked.min_pt.x)
+		_check_bounds.append(checked.min_pt.y)
+		_check_bounds.append(checked.max_pt.x)
+		_check_bounds.append(checked.max_pt.y)
 		_corner.append(BotLos.inflate(ob.poly, p.path_clearance_m))
 
 
@@ -35,8 +49,12 @@ func clamp_to_bounds(p: Vector2) -> Vector2:
 func point_free(p: Vector2) -> bool:
 	if p.x < bounds_min.x or p.x > bounds_max.x or p.y < bounds_min.y or p.y > bounds_max.y:
 		return false
-	for poly in _check:
-		if BotLos.contains(poly, p):
+	for i in _check.size():
+		var o := i * 4   # a point clearly outside the polygon's box is not inside it (1 mm for float rounding)
+		if p.x < _check_bounds[o] - 0.001 or p.x > _check_bounds[o + 2] + 0.001 or p.y < _check_bounds[o + 1] - 0.001 \
+				or p.y > _check_bounds[o + 3] + 0.001:
+			continue
+		if BotLos.contains(_check[i], p):
 			return false
 	return true
 
@@ -92,13 +110,35 @@ func detour(from: Vector2, to: Vector2) -> Vector2:
 ## Clear fraction (0..1) of a probe ray of [param length] from [param from] along [param dir]: where it first meets an
 ## obstacle margin or the inset bounds (when it starts inside them).
 func probe(from: Vector2, dir: Vector2, length: float) -> float:
-	var b := from + dir * length
+	return _probe_ray(from, from + dir * length, _probe)
+
+
+## Three [method probe] rays of the same [param length] from [param from] (the centre one and the two whiskers) as a `PackedFloat64Array` of
+## (centre, left, right): each value is exactly what [method probe] gives; the obstacles near none of the three rays are rejected once.
+func probe3(from: Vector2, dir_c: Vector2, dir_l: Vector2, dir_r: Vector2, length: float) -> PackedFloat64Array:
+	var bc := from + dir_c * length
+	var bl := from + dir_l * length
+	var br := from + dir_r * length
+	var lo_x := minf(from.x, minf(bc.x, minf(bl.x, br.x)))
+	var lo_y := minf(from.y, minf(bc.y, minf(bl.y, br.y)))
+	var hi_x := maxf(from.x, maxf(bc.x, maxf(bl.x, br.x)))
+	var hi_y := maxf(from.y, maxf(bc.y, maxf(bl.y, br.y)))
+	var near: Array[ConvexPoly] = []
+	for i in _probe.size():
+		var o := i * 4   # a polygon outside the box of all three rays is outside the box of each
+		if _probe_bounds[o + 2] < lo_x or _probe_bounds[o] > hi_x or _probe_bounds[o + 3] < lo_y or _probe_bounds[o + 1] > hi_y:
+			continue
+		near.append(_probe[i])
+	return PackedFloat64Array([_probe_ray(from, bc, near), _probe_ray(from, bl, near), _probe_ray(from, br, near)])
+
+
+func _probe_ray(from: Vector2, b: Vector2, polys: Array[ConvexPoly]) -> float:
 	var lo := Vector2(minf(from.x, b.x), minf(from.y, b.y))
 	var hi := Vector2(maxf(from.x, b.x), maxf(from.y, b.y))
 	var best := 1.0
 	for i in soft_pos.size():
 		best = minf(best, _ray_circle(from, b - from, soft_pos[i], soft_r[i]))
-	for poly in _probe:
+	for poly in polys:
 		if poly.max_pt.x < lo.x or poly.min_pt.x > hi.x or poly.max_pt.y < lo.y or poly.min_pt.y > hi.y:
 			continue
 		var r := Sweep.segment_vs_poly(from, b, poly)

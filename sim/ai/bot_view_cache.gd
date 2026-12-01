@@ -29,6 +29,7 @@ var _alive: Array[bool] = []
 var _enemies: Dictionary = {}
 var _units: Dictionary = {}
 var _unit_set: Dictionary = {}
+var _unit_objs: Dictionary = {}
 var _units_tick: Dictionary = {}
 
 
@@ -99,8 +100,20 @@ func units(state: MatchState, team: int) -> Array[int]:
 		for id: int in _units[team]:
 			set[id] = true
 		_unit_set[team] = set
+		var objs: Array[UnitState] = []   # the same units as objects, so a reader needs no id lookup (a removed unit was dead: not active)
+		for id: int in _units[team]:
+			var u := state.unit(id)
+			if u != null:
+				objs.append(u)
+		_unit_objs[team] = objs
 		_units_tick[team] = state.tick
 	return _units[team]
+
+
+## The units of [method units] as objects, same order (a unit that has since left the match is not in the list); shared: do not change it.
+func unit_objects(state: MatchState, team: int) -> Array[UnitState]:
+	units(state, team)
+	return _unit_objs[team]
 
 
 ## True when [param team] sees the enemy unit or structure [param unit_id] in its (cached) picture.

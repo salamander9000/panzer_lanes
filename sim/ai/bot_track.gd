@@ -14,6 +14,9 @@ class Sighting extends RefCounted:
 	var turret_yaw: float = 0.0
 	var hp_frac: float = 1.0
 
+## The sighting of a tick without the enemy in sight, shared by all tracks (never changed; the track only reads its `visible` flag).
+static var BLIND: Sighting = Sighting.new()
+
 var enemy_id: int = 0
 ## False once the enemy tank is destroyed (a wreck is public).
 var alive: bool = true

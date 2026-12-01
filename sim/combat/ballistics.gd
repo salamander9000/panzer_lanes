@@ -88,6 +88,29 @@ static func launch(gun: GunDef, rules: SimRules, muzzle_h: float, aim_dist: floa
 		"vz": gun.shell_speed_mps * sin(el), "g": g, "clamped": sol["clamped"], "reachable": sol["reachable"]}
 
 
+## The horizontal speed of [method launch] without building its dictionaries (the bots' lead loop only needs this): the very same
+## float operations, so `hspeed_of(...) == launch(...)["hspeed"]` to the bit.
+static func hspeed_of(gun: GunDef, rules: SimRules, muzzle_h: float, aim_dist: float, aim_height: float) -> float:
+	var g := rules.gravity_mps2 * gun.gravity_mult
+	var speed := gun.shell_speed_mps
+	var d := aim_dist
+	var dh := aim_height - muzzle_h
+	var v2 := speed * speed
+	var theta := 0.0
+	if d < MIN_AIM_DIST:
+		theta = atan2(dh, MIN_AIM_DIST)
+	elif g <= 0.0:
+		theta = atan2(dh, d)
+	else:
+		var disc := v2 * v2 - g * (g * d * d + 2.0 * dh * v2)
+		if disc >= 0.0:
+			theta = atan((v2 - sqrt(disc)) / (g * d))
+		else:
+			theta = atan(speed / sqrt(maxf(v2 + 2.0 * g * dh, 1.0e-12)))
+	var el := clampf(theta, deg_to_rad(rad_to_deg(gun.min_elevation_rad)), deg_to_rad(rad_to_deg(gun.max_elevation_rad))) + 0.0
+	return speed * cos(el)
+
+
 ## The flight a shot of [param gun] would make (no dispersion): from [param muzzle] (x, z) at [param muzzle_h], along
 ## [param yaw] (radians, [SimMath] heading, as the turret points), with the gun elevated through the aim point at
 ## [param aim_height]; the aim distance is the straight distance from the muzzle to [param aim_point], as [method

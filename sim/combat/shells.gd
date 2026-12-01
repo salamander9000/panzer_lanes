@@ -197,13 +197,15 @@ static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_sk
 	if state != null:
 		var seg_min := Vector2(minf(a2.x, b2.x), minf(a2.y, b2.y))
 		var seg_max := Vector2(maxf(a2.x, b2.x), maxf(a2.y, b2.y))
-		for ob in state.map.obstacles:
-			if not ob.high:
-				continue   # low obstacles block movement only (ADR 0032)
-			if ignore_obstacle != "" and ob.id == ignore_obstacle:
+		var highs := state.map.high_obstacles()   # low obstacles block movement only (ADR 0032): only the high ones, in map order
+		var high_bounds := state.map.high_bounds()
+		for i in highs.size():
+			var o := i * 4   # the box test first: most obstacles are nowhere near the segment
+			if high_bounds[o + 2] < seg_min.x or high_bounds[o] > seg_max.x or high_bounds[o + 3] < seg_min.y or high_bounds[o + 1] > seg_max.y:
 				continue
+			var ob := highs[i]
 			var p := ob.poly
-			if p.max_pt.x < seg_min.x or p.min_pt.x > seg_max.x or p.max_pt.y < seg_min.y or p.min_pt.y > seg_max.y:
+			if ignore_obstacle != "" and ob.id == ignore_obstacle:
 				continue
 			if my_team >= 0:
 				var friendly := state.structure_of_obstacle(ob.id)   # a living friendly structure lets the shell through
@@ -224,7 +226,12 @@ static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_sk
 				continue
 			if not tank.alive or (my_team >= 0 and tank.team == my_team):
 				continue   # a friendly tank is passed through (no friendly fire)
-			if Sweep.point_segment_distance(tank.pos, a2, b2) > tank.def.bound_radius_m:
+			var reach := tank.def.bound_radius_m
+			# the segment lies in its box: a tank farther than the reach from the box is farther from the segment (0.01 m for float rounding)
+			if tank.pos.x < seg_min.x - reach - 0.01 or tank.pos.x > seg_max.x + reach + 0.01 \
+					or tank.pos.y < seg_min.y - reach - 0.01 or tank.pos.y > seg_max.y + reach + 0.01:
+				continue
+			if Sweep.point_segment_distance(tank.pos, a2, b2) > reach:
 				continue
 			var hit := tank_hit(tank, a, b)
 			if not hit.is_empty():
@@ -245,11 +252,18 @@ static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_sk
 				f2 = Armour.face_hit(tank.turret_obb(), a2, b2)
 			if f2["hit"]:
 				overs.append({"id": tank.id, "t": f2["t"]})
-	if state != null:
+	if state != null and not state.units.is_empty():
+		var seg_lo := Vector2(minf(a2.x, b2.x), minf(a2.y, b2.y))
+		var seg_hi := Vector2(maxf(a2.x, b2.x), maxf(a2.y, b2.y))
 		for u in state.units:
+			var reach := u.def.bound_radius_m
+			# as for the tanks: clearly outside the box of the segment grown by the reach = out of reach (the other skips are pure too)
+			if u.pos.x < seg_lo.x - reach - 0.01 or u.pos.x > seg_hi.x + reach + 0.01 \
+					or u.pos.y < seg_lo.y - reach - 0.01 or u.pos.y > seg_hi.y + reach + 0.01:
+				continue
 			if not u.is_active() or u.is_structure() or (my_team >= 0 and u.team == my_team):
 				continue   # structures are hit through their obstacle
-			if Sweep.point_segment_distance(u.pos, a2, b2) > u.def.bound_radius_m:
+			if Sweep.point_segment_distance(u.pos, a2, b2) > reach:
 				continue
 			var uh := unit_hit(u, a, b)
 			if not uh.is_empty() and float(uh["t"]) < best_t:
