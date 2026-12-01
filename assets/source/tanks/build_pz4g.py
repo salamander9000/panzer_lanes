@@ -621,6 +621,70 @@ def export_glb(path):
 
 # ----------------------------------------------------------------------------------------------- variants (ADR 0025)
 
+def build_conversions(vs, spec, nodes, meta, decals, problems):
+	"""Conversions in the family's variants glb (ADR 0038; Jagdpanzer IV / Brummbaer on the Pz IV G), all in hull
+	coordinates. Added 2026-12-01 (models-t2); a variants spec without these keys builds exactly what it did before.
+	- `hulls` {variant: {drop: [base hull part names], add: [parts], markings: {crosses}}}: node `Hull_<variant>` =
+	  the base spec's hull part list minus `drop` plus `add` (the running gear and tracks stay the base nodes), extras
+	  slot hull, variant (+ the block's `extras`, e.g. `no_kit_parts`: kit model parts this variant has no model for by
+	  design); mesh at the Hull frame origin.
+	- `turrets` {variant: {pivot: [x, y, z], parts}}: node `Turret_<variant>` (a casemate's gun mount, ADR 0037), origin
+	  and transform = the pivot; camo continues the hull's (camo_node, default Hull); `extras` as for hulls.
+	- `mount_guns` {node name: gun block + gun (data id), turret (variant), trunnion [x, y, z]}: `Gun_<gun>_<turret>`
+	  posed in that Turret's frame (extras slot gun, variant = gun id, attach Turret, turret), child `Muzzle_<gun>` at the
+	  profile tip; `hull_centre_to_muzzle` (casemate data) printed against `check` when given."""
+	for hv, h in vs.get("hulls", {}).items():
+		if hv.startswith("_"):
+			continue
+		nm = "Hull_" + hv
+		nd = bt.Node(nm)
+		drop = set(h.get("drop", []))
+		missing = drop - {p.get("name") for p in spec["hull"]}
+		if missing:
+			raise SystemExit("ERROR %s drops unknown base hull parts: %s" % (nm, sorted(missing)))
+		for p in spec["hull"]:
+			if p.get("name") not in drop:
+				build_part(nd, p)
+		for p in h.get("add", []):
+			build_part(nd, p)
+		for c in h.get("markings", {}).get("crosses", []):
+			decals.cross(nd, bt.frame(c["c"], c["u"], c["up"], Vector(c["u"]).cross(Vector(c["up"]))), c["size"])
+		nodes[nm] = nd
+		meta[nm] = {"extras": dict({"slot": "hull", "variant": hv}, **h.get("extras", {})), "loc": Vector((0, 0, 0)), "camo_node": "Hull",
+					"shade_node": None}
+		vv = [v.co for v in nd.bm.verts]
+		print("HULL %s x %.3f..%.3f y %.3f..%.3f z max %.3f" % (nm, min(v.x for v in vv), max(v.x for v in vv),
+			min(v.y for v in vv), max(v.y for v in vv), max(v.z for v in vv)))
+	pivots = {}
+	for tv, t in vs.get("turrets", {}).items():
+		if tv.startswith("_"):
+			continue
+		nm = "Turret_" + tv
+		pv = Vector(t["pivot"])
+		pivots[tv] = pv
+		nd = bt.Node(nm, origin=pv)
+		for p in t["parts"]:
+			build_part(nd, p)
+		nodes[nm] = nd
+		meta[nm] = {"extras": dict({"slot": "turret", "variant": tv}, **t.get("extras", {})), "loc": pv, "camo_node": t.get("camo_node", "Hull"),
+					"shade_node": None}
+	for nm, g in vs.get("mount_guns", {}).items():
+		if nm.startswith("_"):
+			continue
+		trun_g = Vector(g["trunnion"])
+		tip = g["profile"][-1][0]
+		nodes[nm] = build_gun(nm, g, trun_g, tip, problems)
+		meta[nm] = {"extras": {"slot": "gun", "variant": g["gun"], "attach": "Turret", "turret": g["turret"]},
+					"loc": trun_g - pivots[g["turret"]], "muzzle": (0.0, tip - trun_g.y, 0.0), "camo_node": g.get("camo_node", "Gun"),
+					"shade_node": "Gun"}
+		ck = g.get("check", {})
+		print("MOUNT %s pivot %s trunnion %s muzzle (x %+.3f, y %.3f, z %.3f)" % (nm, tuple(round(c, 3) for c in pivots[g["turret"]]),
+			tuple(round(c, 3) for c in trun_g), trun_g.x, tip, trun_g.z))
+		for k, v in (("hull_centre_to_muzzle", tip), ("gun_axis_z", trun_g.z)):
+			if k in ck:
+				check("%s %s" % (k, g["turret"]), v, ck[k], problems)
+
+
 def build_variants(args, spec, pal, mats, ring, trun, problems):
 	"""<id>_variants.glb: every swappable part as a top-level node with glTF extras (ADR 0025).
 
@@ -665,8 +729,9 @@ def build_variants(args, spec, pal, mats, ring, trun, problems):
 		for c in mk.get("numbers", []):
 			d.number(nd, bt.frame(c["c"], c["u"], c["up"], Vector(c["u"]).cross(Vector(c["up"]))), c)
 		nodes[nm] = nd
-		meta[nm] = {"extras": {"slot": "kit", "variant": part, "attach": k["attach"], "for": k.get("for", "base")},
+		meta[nm] = {"extras": {"slot": "kit", "variant": k.get("variant", part), "attach": k["attach"], "for": k.get("for", "base")},
 					"loc": Vector((0, 0, 0)), "camo_node": k["attach"], "shade_node": None, "camo_scale": k.get("camo_scale")}
+	build_conversions(vs, spec, nodes, meta, d, problems)
 	if problems:
 		msg = "spec and data disagree by more than %.0f cm: %s" % (TOL * 100, ", ".join(problems))
 		if args.strict:
@@ -728,6 +793,34 @@ def build_variants(args, spec, pal, mats, ring, trun, problems):
 		bpy.ops.wm.save_as_mainfile(filepath=args.blend)
 	if args.out:
 		export_glb(args.out)
+		if vs.get("mount_guns"):
+			glb_strip_dup_suffix(args.out)
+
+
+def glb_strip_dup_suffix(path):
+	"""Blender keeps object names unique, so a second `Muzzle_<gun>` (a gun posed for a conversion's mount, ADR 0038)
+	exports as `Muzzle_<gun>.001`; the view looks the muzzle up by its plain name under its own gun node. Rename those
+	glTF nodes back (glTF names need not be unique) and re-pack the GLB (deterministic)."""
+	import re
+	import struct
+	out = bt.repo_path(path)
+	b = open(out, "rb").read()
+	jl = struct.unpack("<I", b[12:16])[0]
+	j = json.loads(b[20:20 + jl])
+	rest = b[20 + jl:]
+	n = 0
+	for nd in j.get("nodes", []):
+		m = re.match(r"^(Muzzle_.+)\.\d{3}$", nd.get("name", ""))
+		if m:
+			nd["name"] = m.group(1)
+			n += 1
+	if not n:
+		return
+	js = json.dumps(j, separators=(",", ":")).encode()
+	js += b" " * ((4 - len(js) % 4) % 4)
+	body = struct.pack("<I", len(js)) + b"JSON" + js + rest
+	open(out, "wb").write(b[:8] + struct.pack("<I", 12 + len(body)) + body)
+	print("RENAMED %d duplicate muzzle node name(s) in %s" % (n, out))
 
 
 # ----------------------------------------------------------------------------------------------- main

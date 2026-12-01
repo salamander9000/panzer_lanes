@@ -9,7 +9,11 @@ extends RefCounted
 ##   for the turret variant in use, a top-level node `Gun_<gun id>_<turret variant>` (extras `slot` gun, `variant` the
 ##   gun id, `turret` the turret variant; e.g. the Jagdpanzer IV's mount), else `Gun_<gun id>`;
 ## - every `model_parts` entry: the `Kit_*` node with `variant` = the part and `for` = the hull (attach `Hull`) or turret
-##   (attach `Turret`) variant in use, added as a mesh under its attach node.
+##   (attach `Turret`) variant in use, added as a mesh under its attach node. A `Hull_<v>` / `Turret_<v>` part with extras
+##   `no_kit_parts: [<part>, ...]` deliberately has no model for those parts (a casemate has no turret skirt): nothing is
+##   added and no note is logged; the data (the kit stays buyable, its armour counts) is not touched.
+## - a gun part's muzzle is its child `Muzzle_<extras variant>`, else its only child named `Muzzle_*` (the glTF importer
+##   makes node names unique, so a second gun of the same id gets `Muzzle_<gun id>2`).
 ## A loadout whose gun has no model (a Pz IV with the 105): the closest barrel of the tank's guns is drawn and the
 ## `Muzzle` node is put on the **sim's** muzzle point, so flash and tracers still start where the shell does.
 
@@ -45,13 +49,40 @@ static func load_parts(path: String) -> Dictionary:
 				"transform": mi.transform,
 			}
 			var variant := str((part["extras"] as Dictionary).get("variant", ""))
-			var mz := mi.get_node_or_null("Muzzle_" + variant) as Node3D
+			var mz := find_muzzle(mi, variant)
 			if mz != null:
 				part["muzzle"] = mz.transform
 			parts[String(mi.name)] = part
 		scene.free()
 	_parts_cache[path] = parts
 	return parts
+
+
+## The muzzle node of gun part [param gun_part]: the child `Muzzle_<variant>` when there is one, else its only child whose
+## name starts with `Muzzle_` (the importer renames a second `Muzzle_<gun id>` to `Muzzle_<gun id>2`); null when there is
+## none or the choice is ambiguous.
+static func find_muzzle(gun_part: Node, variant: String) -> Node3D:
+	var exact := gun_part.get_node_or_null("Muzzle_" + variant) as Node3D
+	if exact != null:
+		return exact
+	var found: Node3D = null
+	for c in gun_part.get_children():
+		if c is Node3D and String(c.name).begins_with("Muzzle_"):
+			if found != null:
+				return null
+			found = c as Node3D
+	return found
+
+
+## True when the hull / turret part [param part] lists [param kit_part] in its extras `no_kit_parts`: that variant has no
+## model for it by design.
+static func no_kit_part(part: Dictionary, kit_part: String) -> bool:
+	var listed: Variant = (part.get("extras", {}) as Dictionary).get("no_kit_parts", [])
+	if listed is Array or listed is PackedStringArray:
+		for p: Variant in listed:
+			if str(p) == kit_part:
+				return true
+	return false
 
 
 ## What the def needs from the parts: `gun`, `hull`, `turret` (variant names, "" = the base one), `kit_parts`,
@@ -130,6 +161,8 @@ static func assemble(root: Node3D, parts: Dictionary, spec: Dictionary) -> Dicti
 		mz.transform = Transform3D(Basis.IDENTITY, gun.transform.affine_inverse() * in_turret)
 	# kits
 	for kit_part: Variant in spec.get("kit_parts", []):
+		if no_kit_part(parts.get("Hull_" + hvar, {}), str(kit_part)) or no_kit_part(parts.get("Turret_" + tvar, {}), str(kit_part)):
+			continue   # this hull / turret variant deliberately has no model for the part
 		var node_name := _find_kit(parts, str(kit_part), hvar, tvar)
 		if node_name == "":
 			_note(report, "%s: no Kit_ model for part '%s' on hull %s / turret %s" % [tank_id, str(kit_part), hvar, tvar])

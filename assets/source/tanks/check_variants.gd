@@ -13,6 +13,10 @@ extends SceneTree
 ## combination; exit code 1 on any failure.
 ## The gun part is the node posed for the turret variant in use (`Gun_<gun>_<turret variant>`: extras `slot` gun,
 ## `variant` the gun id, `turret` that variant), else `Gun_<gun>` (same lookup as [VariantAssembly]).
+## A gun part's muzzle is its child `Muzzle_<extras variant>`, else its only `Muzzle_*` child (the importer renames a
+## second `Muzzle_<gun id>` to `Muzzle_<gun id>2`; [method VariantAssembly.find_muzzle]). A `Hull_<v>` / `Turret_<v>` part
+## with extras `no_kit_parts: [<part>, ...]` has no model for those kit parts by design (a casemate: no turret skirt): not
+## a failure, the combo line says "none by design: <parts>".
 ## Hull / turret variants: the base ones are the Hull_ / Turret_ nodes with extras `base` (no variant nodes: "base").
 ## A kit selects a hull variant through its data `model.hull`. `--proposal <json>`: the file's `data_proposal`
 ## ({"guns": {id: {key: value}}, "kits": {id: {...}}}) is merged over the data in memory, to check the data changes
@@ -186,6 +190,8 @@ func _initialize() -> void:
 				if absf(dist - want) > TOL:
 					errs.append("muzzle %.3f m from the %s, data barrel_length_m %.3f" % [dist, "hull centre" if cfg_casemate else "ring", want])
 				var status := "ok" if errs.is_empty() else "FAIL " + "; ".join(errs)
+				if not none_by_design.is_empty():
+					status += "  (none by design: %s)" % ", ".join(none_by_design)
 				if not errs.is_empty():
 					failures += 1
 				print("COMBO %-40s hull %-5s turret %-5s tris %6d  muzzle %.3f (data %.3f)  %s%s" % [label, hvar, turret_var, tris, dist, want, status, extra])
@@ -196,8 +202,23 @@ func _initialize() -> void:
 	quit(1 if failures > 0 or lines == 0 else 0)
 
 
+var none_by_design: Array = []   # kit parts the loadout's hull / turret variant has no model for by design (per _assemble)
+
+
+func _no_kit_part(parts: Dictionary, part_name: String, kit_part: String) -> bool:
+	if not parts.has(part_name):
+		return false
+	var listed: Variant = _extras(parts[part_name]).get("no_kit_parts", [])
+	if listed is Array or listed is PackedStringArray:
+		for p in listed:
+			if String(p) == kit_part:
+				return true
+	return false
+
+
 func _assemble(tank: Node3D, parts: Dictionary, gun: String, gun_name: String, tvar: String, hvar: String, on: Array) -> Array:
 	var errs: Array = []
+	none_by_design = []
 	var hull: MeshInstance3D = tank.get_node_or_null("Hull")
 	var tur: MeshInstance3D = tank.get_node_or_null("Hull/Turret")
 	var g: MeshInstance3D = tank.get_node_or_null("Hull/Turret/Gun")
@@ -218,7 +239,7 @@ func _assemble(tank: Node3D, parts: Dictionary, gun: String, gun_name: String, t
 	var gv: MeshInstance3D = parts[gun_name]
 	g.mesh = gv.mesh
 	g.transform = gv.transform
-	var mv: Node3D = gv.get_node_or_null("Muzzle_" + gun)
+	var mv: Node3D = VariantAssembly.find_muzzle(gv, String(_extras(gv).get("variant", gun)))
 	if mv == null:
 		errs.append("%s has no Muzzle_%s" % [gun_name, gun])
 	else:
@@ -226,6 +247,9 @@ func _assemble(tank: Node3D, parts: Dictionary, gun: String, gun_name: String, t
 	for k in on:
 		for mp in k[1]:
 			var found := false
+			if _no_kit_part(parts, "Hull_" + hvar, String(mp)) or _no_kit_part(parts, "Turret_" + tvar, String(mp)):
+				none_by_design.append("%s/%s" % [k[0], mp])
+				continue
 			for name in parts:
 				var ex := _extras(parts[name])
 				if String(ex.get("slot", "")) != "kit" or String(ex.get("variant", "")) != String(mp):

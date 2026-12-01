@@ -158,19 +158,25 @@
           "requires": null
         }
       ],
+      "model": {
+        "hull": "jagdpanzer_iv",
+        "turret": "jagdpanzer_iv"
+      },
       "casemate": true,
       "gun_arc_deg": 12,
       "shape": {
         "hull": {
-          "length_m": 6.85,
+          "length_m": 6.0,
           "width_m": 2.88,
-          "height_m": 1.75,
-          "front_inset_from_m": 0.5,
-          "front_top_inset_m": 1.45
+          "height_m": 1.87,
+          "front_inset_from_m": 0.74,
+          "front_top_inset_m": 1.25,
+          "rear_inset_from_m": 1.55,
+          "rear_top_inset_m": 2.0
         },
         "muzzle": {
-          "barrel_length_m": 5.0,
-          "height_m": 1.25
+          "barrel_length_m": 3.97,
+          "height_m": 1.45
         }
       },
       "armour": {
@@ -188,7 +194,7 @@
         },
         "roof_mm": 20
       },
-      "note": "Historical: Jagdpanzer IV / Sd.Kfz. 162 with the 7.5 cm PaK 39 L/48 (Dec 1943 - Nov 1944, the L/70 IV/70 is not this fit; the PaK 39 has the same ballistics as the KwK 40 L/48, so data/guns/kwk40_l48.json is reused). Casemate, no turret box, gun arc 12 deg each side (12 left / 10 right in sources). Game armour = the real front: superstructure 60 @ 50, upper hull 60 @ 45, lower hull 50 @ 45-55 (Achtung Panzer, Panzernet; later production 80 mm, not used), sides superstructure 30 @ 30 / hull 30 @ 0 -> 30 @ 15, rear 20 @ 35 / 20 @ 11 -> 20 @ 20, roof 20. Hit box measured off the published dimensions (estimated): hull 6.85 x 2.88, superstructure roof 1.75 (the 1.85 m overall includes the commander's cupola), front leans from 0.5 m up to 1.45 m behind the nose at the roof (two sloped plates), gun axis ~1.25 m. The muzzle: real tip ~5.0 m from the hull centre (hull nose 3.43 + 1.59 m overhang: 8.44 m with gun); because the gun's barrel_length_m (4.12, from the KwK 40 file) overrides the configuration's shape.muzzle, the sim currently puts the tip at 4.12 m, ~0.9 m short (the 5.0 is recorded here for when the order changes). hp stays the family's 600 (no hp key). E smoke_dischargers: the proposal's suggestion (the Jagdpanzer IV carried Nebelkerzen racks, not a launcher; a game choice). No model yet (needs a new casemate model, ADR 0026).",
+      "note": "Historical: Jagdpanzer IV / Sd.Kfz. 162 with the 7.5 cm PaK 39 L/48 (Dec 1943 - Nov 1944, the L/70 IV/70 is not this fit; the PaK 39 has the same ballistics as the KwK 40 L/48, so data/guns/kwk40_l48.json is reused). Casemate, no turret box, gun arc 12 deg each side (12 left / 10 right in sources). Game armour = the real front: superstructure 60 @ 50, upper hull 60 @ 45, lower hull 50 @ 45-55 (Achtung Panzer, Panzernet; later production 80 mm, not used), sides superstructure 30 @ 30 / hull 30 @ 0 -> 30 @ 15, rear 20 @ 35 / 20 @ 11 -> 20 @ 20, roof 20. Hit box measured off the published dimensions (estimated): hull 6.85 x 2.88, superstructure roof 1.75 (the 1.85 m overall includes the commander's cupola), front leans from 0.5 m up to 1.45 m behind the nose at the roof (two sloped plates), gun axis ~1.25 m. The muzzle: the earlier 5.0 m estimate (8.44 m with gun) was replaced by the drawing-measured 3.97 m (see the model note at the end; the configuration's shape.muzzle beats the gun file, B105). hp stays the family's 600 (no hp key). E smoke_dischargers: the proposal's suggestion (the Jagdpanzer IV carried Nebelkerzen racks, not a launcher; a game choice). Model (models-t2, ADR 0038): Hull_jagdpanzer_iv / Turret_jagdpanzer_iv (gun mount 0.19 m right of the centre line, not simulated) / Gun_kwk40_l48_jagdpanzer_iv in pz4g_variants.glb; shape measured on the drawing-built model (design/models/jagdpanzer_iv/README.md): hull 6.0 x 2.88 x 1.87 (the published 6.85 m is the length with the gun), muzzle 3.97 m ahead of the hull centre at 1.45 m (replaces the 5.0 estimate).",
       "refs": [
         "Achtung Panzer! 'Jagdpanzer IV' (achtungpanzer.com, via web.archive.org): armour mm/angle superstructure front 60/50, upper hull 60/45, lower hull 50/45, sides 30/30 and 30/0, rear 20/35 and 20/11, top 20, mantlet 80 Saukopf; 24-25 t, 6.85 x 3.17 (with skirts) x 1.85 m, 79 rounds, 40 km/h",
         "wardrawings.be 'Jagdpanzer IV' (via web search snippet): lower hull 50 mm / 35 deg, upper hull 60 / 45, superstructure 60 / 40 (angles from the horizontal)",
@@ -199,7 +205,6 @@
       ],
       "estimated": [
         "price",
-        "shape",
         "gun_arc_deg",
         "armour (blend)",
         "abilities.E"
@@ -279,20 +284,26 @@
           "requires": null
         }
       ],
+      "model": {
+        "hull": "brummbaer",
+        "turret": "brummbaer"
+      },
       "casemate": true,
       "gun_arc_deg": 10,
       "hp": 750,
       "shape": {
         "hull": {
-          "length_m": 5.93,
+          "length_m": 6.0,
           "width_m": 2.88,
-          "height_m": 2.35,
-          "front_inset_from_m": 1.05,
-          "front_top_inset_m": 1.7
+          "height_m": 2.58,
+          "front_inset_from_m": 1.0,
+          "front_top_inset_m": 2.13,
+          "rear_inset_from_m": 1.75,
+          "rear_top_inset_m": 2.18
         },
         "muzzle": {
-          "barrel_length_m": 2.6,
-          "height_m": 1.8
+          "barrel_length_m": 2.42,
+          "height_m": 2.03
         }
       },
       "armour": {
@@ -315,7 +326,7 @@
         "accel_mult": 0.85,
         "turn_mult": 0.9
       },
-      "note": "Historical vehicle: Sturmpanzer IV Brummbär (Sd.Kfz. 166, 306 built Apr 1943 - Mar 1945), 15 cm StuH 43 L/12 in a casemate on the Pz IV G/H chassis; heavy is a game role (ADR 0026). hp 750 = +25 % on the family's 600; mobility x0.9 speed, x0.85 accel, x0.9 turn (28.2 t on the 23.6-25 t chassis, 'overloaded, prone to breakdowns', Wikipedia; real road speed 35-40 km/h). Armour: casemate front 100 mm @ 40 deg (Tank Encyclopedia; hull front 80 mm or 50+30, 40 mm @ 12 for the hull plate in another source), casemate sides 50 mm @ 15, hull sides 30, casemate rear 30, hull rear 20, roof 20 (+10 engine deck 10): game set 100 @ 40 front, side 40 @ 10 (casemate 50 / hull 30 blend), rear 25 @ 10, roof 20. Hit box (estimated, no drawing measured): hull 5.93 x 2.88 (Schürzen not included: use the pz4_schuerzen kit), superstructure roof 2.35 (the 2.52 m overall includes the commander's cupola / hatch), front leans from 1.05 m up to 1.7 m behind the nose at the roof (the driver's block juts out ahead of the steep 100 mm plate), gun axis 1.8 m, tip ~2.6 m from the hull centre (a 1.8 m tube in a ball mount). Gun arc 10 each side: not found, estimated. No model yet.",
+      "note": "Historical vehicle: Sturmpanzer IV Brummbär (Sd.Kfz. 166, 306 built Apr 1943 - Mar 1945), 15 cm StuH 43 L/12 in a casemate on the Pz IV G/H chassis; heavy is a game role (ADR 0026). hp 750 = +25 % on the family's 600; mobility x0.9 speed, x0.85 accel, x0.9 turn (28.2 t on the 23.6-25 t chassis, 'overloaded, prone to breakdowns', Wikipedia; real road speed 35-40 km/h). Armour: casemate front 100 mm @ 40 deg (Tank Encyclopedia; hull front 80 mm or 50+30, 40 mm @ 12 for the hull plate in another source), casemate sides 50 mm @ 15, hull sides 30, casemate rear 30, hull rear 20, roof 20 (+10 engine deck 10): game set 100 @ 40 front, side 40 @ 10 (casemate 50 / hull 30 blend), rear 25 @ 10, roof 20. Hit box (estimated, no drawing measured): hull 5.93 x 2.88 (Schürzen not included: use the pz4_schuerzen kit), superstructure roof 2.35 (the 2.52 m overall includes the commander's cupola / hatch), front leans from 1.05 m up to 1.7 m behind the nose at the roof (the driver's block juts out ahead of the steep 100 mm plate), gun axis 1.8 m, tip ~2.6 m from the hull centre (a 1.8 m tube in a ball mount). Gun arc 10 each side: not found, estimated. Model (models-t2, ADR 0038): Hull_brummbaer / Turret_brummbaer (ball mount 0.18 m right of the centre line) / Gun_stuh43_150 in pz4g_variants.glb; shape measured on the drawing-built model (design/models/brummbaer/README.md): hull 6.0 x 2.88, casemate roof 2.58 m (drawing; replaces the 2.35 estimate), single 39 deg front plate, muzzle 2.42 m ahead of the hull centre at 2.03 m.",
       "refs": [
         "Wikipedia 'Brummbär' (en): 5.93 x 2.88 x 2.52 m, 28.2 t, crew 5, front 100 mm, 15 cm StuH 43 L/12 with 38 rounds, HL 120 TRM 300 PS, 40 km/h road / 24 off-road, 306 built, overloaded chassis",
         "Tank Encyclopedia 'Sturmpanzer IV Ausf.IV' (tanks-encyclopedia.com): 100 mm at 40 deg front, 40 mm / 12 deg front hull, 50 mm / 15 deg casemate sides, 30 mm hull sides, 30 mm / 25 / 0 deg casemate rear, 20 mm / 10 deg hull rear, top / bottom 10",
@@ -328,7 +339,6 @@
         "price",
         "hp",
         "mobility",
-        "shape",
         "gun_arc_deg",
         "armour (blend)",
         "abilities.E"

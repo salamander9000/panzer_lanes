@@ -163,6 +163,22 @@ def build_part(node, p):
 	if p.get("edge_wear", True) is False:  # thin frames / collars: bevel faces keep the paint (no pale rim, reads as tape)
 		for f in new:
 			f[lay] = 0
+	if p.get("inner_paint"):  # open-topped turret (M10): faces looking into the shell take the darker interior paint
+		ic = Vector((p.get("inner_center", (0.0, 0.0))[0], p.get("inner_center", (0.0, 0.0))[1]))
+		zmax = p.get("inner_z_max", 99.0)
+		for f in new:
+			if not f.is_valid:
+				continue
+			f.normal_update()
+			c, n = f.calc_center_median(), f.normal
+			if c.z >= zmax:
+				continue
+			if n.z > 0.9:  # floor
+				f.material_index = bt.pid(p.get("inner_floor_paint", p["inner_paint"]))
+				f[lay] = 0
+			elif n.x * (c.x - ic.x) + n.y * (c.y - ic.y) < 0:  # wall or ramp facing the turret's inside
+				f.material_index = bt.pid(p["inner_paint"])
+				f[lay] = 0
 	if p.get("edge_paint"):
 		for f in new:
 			if not f[lay]:
@@ -626,28 +642,37 @@ def build_variants(args, spec, pal, mats, dv, ring, trun, muzzle_y, problems):
 		meta[nm] = {"extras": {"slot": "hull", "variant": v, "attach": "Hull", "kit": h.get("kit", "")}, "loc": Vector((0, 0, 0))}
 		if h.get("ring_pos"):
 			meta[nm]["extras"]["ring_pos"] = h["ring_pos"]
+	t_ring = {}  # turret variant -> its own ring centre (turret key `ring` [x, y, z], e.g. the M10; default the base ring)
 	for v, t in vs["turrets"].items():
 		if t == "base" or v.startswith("_"):
 			continue
 		nm = "Turret_" + v
-		nd = bt.Node(nm, origin=ring)
+		if t.get("ring"):
+			t_ring[v] = Vector(t["ring"])
+		nd = bt.Node(nm, origin=t_ring.get(v, ring))
 		for p in t["parts"]:
 			build_part(nd, p)
 		markings({"Turret": nd}, t.get("markings", {}))
 		nodes[nm], role[nm] = nd, "Turret"
-		meta[nm] = {"extras": {"slot": "turret", "variant": v, "attach": "Hull", "gun": ",".join(g for g, tv in gt.items() if tv == v)}, "loc": ring.copy()}
+		meta[nm] = {"extras": {"slot": "turret", "variant": v, "attach": "Hull", "gun": ",".join(g for g, tv in gt.items() if tv == v)}, "loc": t_ring.get(v, ring).copy()}
+	gprop = vs.get("data_proposal", {}).get("guns", {})
 	for gid, g in vs["guns"].items():
 		if g == "base" or gid.startswith("_"):
 			continue
 		gd = bt.load_json(os.path.join("data", "guns", gid + ".json"))
-		my = ring.y + gd["barrel_length_m"]
-		tr = Vector((ring.x, g.get("trunnion_y", spec["trunnion_y"]), dv["gun_axis_z"]))
-		print("GUN %s barrel_length_m %.3f muzzle_y %.3f tip %.3f trunnion_y %.3f" % (gid, gd["barrel_length_m"], my, g["profile"][-1][0], tr.y))
+		gring = t_ring.get(gt.get(gid, btu), ring)  # the ring of the turret the gun sits in
+		# gun keys `axis_z` (own gun axis height) and data_proposal.guns.<id>.barrel_length_m: only for guns whose
+		# turret has its own `ring` (M10); the other guns keep the base axis and the data file's length (output unchanged)
+		own = gring is not ring
+		blen = gprop.get(gid, {}).get("barrel_length_m", gd["barrel_length_m"]) if own else gd["barrel_length_m"]
+		my = gring.y + blen
+		tr = Vector((gring.x, g.get("trunnion_y", spec["trunnion_y"]), g.get("axis_z", dv["gun_axis_z"]) if own else dv["gun_axis_z"]))
+		print("GUN %s barrel_length_m %.3f muzzle_y %.3f tip %.3f trunnion_y %.3f axis_z %.3f" % (gid, blen, my, g["profile"][-1][0], tr.y, tr.z))
 		nm = "Gun_" + gid
 		nd = build_gun(g, tr, my, problems)
 		nd.name = nm
 		nodes[nm], role[nm] = nd, "Gun"
-		meta[nm] = {"extras": {"slot": "gun", "variant": gid, "attach": "Turret", "turret": gt.get(gid, btu)}, "loc": tr - ring,
+		meta[nm] = {"extras": {"slot": "gun", "variant": gid, "attach": "Turret", "turret": gt.get(gid, btu)}, "loc": tr - gring,
 					"muzzle": (0.0, my - tr.y, 0.0)}
 	for k, kit in vs["kits"].items():
 		if k.startswith("_"):

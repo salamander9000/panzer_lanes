@@ -131,6 +131,60 @@ func test_without_a_gun_posed_for_the_turret_the_plain_gun_is_the_fallback() -> 
 	assert_eq(VariantAssembly._gun_part(parts, "x", "cas"), "", "no part at all: the closest-barrel path")
 
 
+## The importer renames a second `Muzzle_<gun id>` to `Muzzle_<gun id>2`: the muzzle is found by its extras variant, else
+## as the only `Muzzle_*` child.
+func test_muzzle_is_found_by_name_or_as_the_only_muzzle_child() -> void:
+	var gun: MeshInstance3D = autofree(MeshInstance3D.new())
+	var other := Node3D.new()
+	other.name = "Sight"
+	gun.add_child(other)
+	assert_null(VariantAssembly.find_muzzle(gun, "g"), "no muzzle child")
+	var renamed := Node3D.new()
+	renamed.name = "Muzzle_g2"
+	renamed.position = Vector3(0.0, 0.0, -4.0)
+	gun.add_child(renamed)
+	assert_same(VariantAssembly.find_muzzle(gun, "g"), renamed, "the only Muzzle_* child")
+	var exact := Node3D.new()
+	exact.name = "Muzzle_g"
+	gun.add_child(exact)
+	assert_same(VariantAssembly.find_muzzle(gun, "g"), exact, "the exact name wins")
+	assert_null(VariantAssembly.find_muzzle(gun, "x"), "two Muzzle_* children and no exact one: ambiguous")
+
+
+## A kit part a hull / turret variant lists in `no_kit_parts` is skipped without a note; other parts are added as usual.
+func test_no_kit_parts_variant_adds_nothing_and_logs_nothing() -> void:
+	var parts := _synthetic_parts()
+	parts["Hull_cas"] = {"extras": {"slot": "hull", "variant": "cas", "no_kit_parts": ["front"]}, "mesh": BoxMesh.new(), "transform": Transform3D.IDENTITY}
+	parts["Turret_cas"]["extras"]["no_kit_parts"] = ["skirt_t"]
+	parts["Kit_skirt_cas"] = {"extras": {"slot": "kit", "variant": "skirt", "attach": "Hull", "for": "cas"}, "mesh": BoxMesh.new(), "transform": Transform3D.IDENTITY}
+	var spec := {"gun": "g", "hull": "cas", "turret": "cas", "kit_parts": ["front", "skirt_t", "skirt"], "barrel_length_m": 3.0, "muzzle_height_m": 1.0}
+	var root: Node3D = autofree(_synthetic_root())
+	var rep := VariantAssembly.assemble(root, parts, spec)
+	assert_eq((rep["notes"] as Array).size(), 0, "front (hull) and skirt_t (turret) are none by design")
+	assert_eq((rep["kits"] as Array).size(), 1, "only the skirt has a model")
+	assert_eq(String((rep["kits"][0] as Node).name), "Kit_skirt_cas")
+	# the same parts on a variant that does not list them: missing models are noted
+	var spec2 := spec.duplicate()
+	spec2["hull"] = ""
+	spec2["turret"] = ""
+	var root2: Node3D = autofree(_synthetic_root())
+	var rep2 := VariantAssembly.assemble(root2, parts, spec2)
+	assert_eq((rep2["notes"] as Array).size(), 3, "front, skirt_t and skirt have no Kit_ on the base variants")
+	assert_eq((rep2["kits"] as Array).size(), 0)
+
+
+func test_no_kit_parts_of_the_base_variant_count() -> void:
+	var parts := _synthetic_parts()
+	parts["Hull_b"] = {"extras": {"slot": "hull", "variant": "b", "base": true, "no_kit_parts": ["plates"]}, "mesh": BoxMesh.new(), "transform": Transform3D.IDENTITY}
+	var root: Node3D = autofree(_synthetic_root())
+	var rep := VariantAssembly.assemble(root, parts, {"gun": "g", "kit_parts": ["plates"], "barrel_length_m": 3.0, "muzzle_height_m": 1.0})
+	assert_eq(rep["hull"], "b")
+	assert_eq((rep["notes"] as Array).size(), 0, "the base hull lists the part")
+	assert_true(VariantAssembly.no_kit_part(parts["Hull_b"], "plates"))
+	assert_false(VariantAssembly.no_kit_part(parts["Hull_b"], "other"))
+	assert_false(VariantAssembly.no_kit_part({}, "plates"), "a missing part lists nothing")
+
+
 # --- the muzzle ------------------------------------------------------------------------------------------------
 
 ## Every built family x configuration x gun x kit: the drawn Muzzle node is where the sim starts the shell (turret
@@ -165,8 +219,9 @@ func test_drawn_muzzle_is_the_sim_muzzle_for_every_loadout() -> void:
 					assert_lt(absf(e.z), TOL_M, "%s: forward error %.3f" % [label, e.z])
 					assert_lt(absf(e.y), TOL_M, "%s: height error %.3f" % [label, e.y])
 					assert_lt(absf(e.x), TOL_M + ring_x, "%s: sideways error %.3f (ring offset %.3f)" % [label, e.x, ring_x])
-					# turned hull, turret across it: the same, rotated
-					var r2 := _view_of(def, Vector2(7.0, -11.0), 0.7, PI * 0.5)
+					# turned hull, turret across it: the same, rotated (a casemate's gun stays on the hull axis: its mount
+					# yaws about its own pivot while the sim swings the muzzle about the hull centre, ADR 0037)
+					var r2 := _view_of(def, Vector2(7.0, -11.0), 0.7, 0.0 if def.casemate else PI * 0.5)
 					var e2 := _muzzle_error(r2[0], r2[1])
 					assert_lt(Vector2(e2.x, e2.z).length(), TOL_M + ring_x * 1.01 + 0.005, "%s turned: error %s" % [label, str(e2)])
 					assert_lt(absf(e2.y), TOL_M, "%s turned: height" % label)
@@ -176,7 +231,7 @@ func test_drawn_muzzle_is_the_sim_muzzle_for_every_loadout() -> void:
 						fallbacks.append(label)
 	gut.p("muzzle: %d loadouts, largest error beyond the ring offset %.1f mm; parts missing (fallback, muzzle on the sim point): %s" % [
 		_combos, _max_err * 1000.0, str(fallbacks)])
-	assert_eq(_combos, 18, "pz4g 3 guns + m4_75 3 guns, each with no kit and 2 kits")
+	assert_eq(_combos, 27, "pz4g 5 configurations (L/24, L/48, 105, Jagdpanzer IV, Brummbaer) + m4_75 4 (75, 76, 105, M10), each with no kit and 2 kits")
 	assert_eq(fallbacks.size(), 3, "only the pz4g howitzer has no gun / turret model (x3 kits)")
 
 

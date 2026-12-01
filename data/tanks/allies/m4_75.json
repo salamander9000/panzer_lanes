@@ -158,22 +158,26 @@
           "requires": null
         }
       ],
+      "model": {
+        "hull": "m10",
+        "turret": "m10"
+      },
       "shape": {
         "hull": {
-          "length_m": 5.97,
-          "width_m": 3.05,
-          "height_m": 1.8,
-          "front_inset_from_m": 0.85,
-          "front_top_inset_m": 1.3,
-          "rear_inset_from_m": 0.8,
-          "rear_top_inset_m": 0.7
+          "length_m": 5.95,
+          "width_m": 2.96,
+          "height_m": 1.79,
+          "front_inset_from_m": 1.29,
+          "front_top_inset_m": 1.345,
+          "rear_inset_from_m": 1.29,
+          "rear_top_inset_m": 0.375
         },
         "turret": {
-          "length_m": 2.9,
-          "width_m": 2.4,
+          "length_m": 3.46,
+          "width_m": 2.2,
           "height_m": 0.77,
           "pivot_offset_m": 0.0,
-          "box_offset_m": -0.45,
+          "box_offset_m": -0.13,
           "ring_height_m": 1.8
         },
         "muzzle": {
@@ -216,7 +220,6 @@
       "estimated": [
         "price",
         "hp",
-        "shape",
         "armour",
         "mobility.speed_mult",
         "mobility.traverse_mult",
@@ -304,7 +307,7 @@
           "turret": "five-sided open-topped turret with a triangular cast gun shield at the front and (from Dec 1942) triangular lead counterweights at the rear (later 'duckbill'); hit box 2.9 x 2.4 x 0.77 m on a 1.8 m ring, centre 0.45 m behind the ring; sloped upper hull (glacis 55 deg from vertical, sides and rear 38 deg)"
         }
       },
-      "note": "Tier 2 conversion (ADR 0026 amendment 2026-11-30): the M10 is now built on the Sherman chassis family. Own hull shape (5.97 x 3.05 x 1.8 m with its 55 deg glacis: front leans back from 0.85 m, 1.3 m at the top, and the 38 deg upper rear plate: 0.8 m / 0.7 m), own open turret box (2.9 x 2.4 x 0.77 m on a 1.8 m ring, 0.45 m behind the ring centre), own armour set (the `armour` configuration key replaces the family's), the 3-inch M7 (m7_3in) with the muzzle 3.84 m from the pivot at 2.11 m. Open top = only the low roof_mm 8 (no special rule). Mobility: speed_mult 1.1 (48 km/h dash vs 39: real faster, estimated; 12.65 m/s), traverse_mult 0.4 (hand-cranked, 80 s per turn; 20 deg/s). hp not overridden (600: same chassis weight class; the M10 is as heavy as the M4A1, the thin armour is the cost). Price 700 (a conversion, estimated). The Sherman kits (appliqué patches, M4A2 front hull) and the R975 tune do not apply (excluded: the M10 has its own hull and a diesel). E fighting_withdrawal as proposed. m32, jumbo, firefly, m36 stay planned."
+      "note": "Tier 2 conversion (ADR 0026 amendment 2026-11-30): the M10 is now built on the Sherman chassis family. Own hull shape (5.97 x 3.05 x 1.8 m with its 55 deg glacis: front leans back from 0.85 m, 1.3 m at the top, and the 38 deg upper rear plate: 0.8 m / 0.7 m), own open turret box (2.9 x 2.4 x 0.77 m on a 1.8 m ring, 0.45 m behind the ring centre), own armour set (the `armour` configuration key replaces the family's), the 3-inch M7 (m7_3in) with the muzzle 3.84 m from the pivot at 2.11 m. Open top = only the low roof_mm 8 (no special rule). Mobility: speed_mult 1.1 (48 km/h dash vs 39: real faster, estimated; 12.65 m/s), traverse_mult 0.4 (hand-cranked, 80 s per turn; 20 deg/s). hp not overridden (600: same chassis weight class; the M10 is as heavy as the M4A1, the thin armour is the cost). Price 700 (a conversion, estimated). The Sherman kits (appliqué patches, M4A2 front hull) and the R975 tune do not apply (excluded: the M10 has its own hull and a diesel). E fighting_withdrawal as proposed. m32, jumbo, firefly, m36 stay planned. Model (models-t2, ADR 0038): Hull_m10 / Turret_m10 / Gun_m7_3in in m4_75_variants.glb; shape measured on the drawing-built model (design/models/m10/README.md): hull 5.95 x 2.96 x 1.79 (the drawing's width, published 3.05), glacis from 1.29 m to 1.345 m at the top, rear plate 1.29 / 0.375, turret box 3.46 x 2.2 x 0.77 incl. the duckbill counterweight, centre 0.13 m behind the ring."
     },
     {
       "id": "m32",

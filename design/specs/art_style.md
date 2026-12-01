@@ -205,7 +205,11 @@ Pz IV G guns / kits and M4 T23 / 105 / M4A2 / side plates, pending David (A7): [
   `Turret_<model.turret>`, `Gun` mesh + transform <- `Gun_<gun id>`, `Muzzle` transform <- `Muzzle_<gun id>`
   (a gun posed for a non-base turret variant, e.g. the Jagdpanzer IV's mount, is the top-level node
   `Gun_<gun id>_<turret variant>` with extras `slot` gun, `variant` the gun id, `turret` that variant and its own
-  `Muzzle_<gun id>`; it is taken first when the turret variant in use matches, else `Gun_<gun id>`); add the
+  `Muzzle_<gun id>`; it is taken first when the turret variant in use matches, else `Gun_<gun id>`; the muzzle is the
+  child `Muzzle_<extras variant>`, else the gun part's only `Muzzle_*` child, since the glTF importer renames a second
+  `Muzzle_<gun id>` to `Muzzle_<gun id>2`; a `Hull_<v>` / `Turret_<v>` part with extras `no_kit_parts: [<part>, ...]` has no
+  model for those kit parts by design (a casemate has no turret skirt): the assembly adds nothing and logs no note, and
+  `check_variants.gd` prints "none by design" instead of failing); add the
   `Kit_<part>` of each fitted kit's `model_parts` whose `for` matches, under `attach`. `assets/source/tanks/check_variants.gd`
   (`godot --headless --path . --script res://assets/source/tanks/check_variants.gd -- <id> [--proposal <spec>]`) does
   that for every gun x kit loadout and checks the contract, the ring, muzzle vs data `barrel_length_m` (2 cm) and
@@ -318,6 +322,28 @@ realism opt-in (`paint.weathering`) as pz4g / m4_75; all four drawn in the game 
 - **Data**: geometry follows the drawings; `data/tanks` `shape` / barrel lengths differ (estimates, B108) and
   `check_variants.gd` fails on today's data only on ring / barrel; the measured values are in each README
   ("measured vs data") and pass with `--data` / `--proposal`. Follow-up rows in BUGS.
+
+### Tier 2 models (2026-12-01)
+
+Same method, node contract, palette and realism opt-in as tiers 0-1 (models-t2 task).
+
+- **Conversions as family variants** ([ADR 0038](../decisions/0038-conversion-models-as-family-variants.md)):
+  Jagdpanzer IV ([design/models/jagdpanzer_iv](../models/jagdpanzer_iv/README.md)) and Brummbär
+  ([design/models/brummbaer](../models/brummbaer/README.md)) are `Hull_` / `Turret_` (gun mount, ADR 0037) / gun parts in
+  `pz4g_variants.glb`, the M10 ([design/models/m10](../models/m10/README.md)) in `m4_75_variants.glb`; the base glbs are
+  unchanged and the running gear / tracks are the family's. The configuration's data `model` {hull, turret} selects them.
+  The Jagdpanzer IV's L/48 is `Gun_kwk40_l48_jagdpanzer_iv` (posed for its mount). The mounts list
+  `no_kit_parts: ["schuerzen_turret"]`, the Jagdpanzer IV hull `["front_plates"]`; the Schürzen / track-link / nose-plate
+  kits have `Kit_*` parts `for` the new hulls.
+- **Look choices** (questions in the APPROVALS row): Jagdpanzer IV mid-1944 (no muzzle brake, cast Saukopf, no Zimmerit,
+  gun 0.19 m right); Brummbär series IV (MG ball, driver's periscope hood, no Zimmerit, gun 0.18 m right); M10 late
+  (duckbill counterweight, open turret with a dark well, pale ready rounds, no AA MG). Per-configuration team plates in
+  `models.json` (casemate roofs, the M10's front roof plate).
+- **Game-camera exceptions**: the Jagdpanzer IV L/48 tube ~12 % thicker and plain darkened dunkelgelb; the M10's M7 tube
+  dark (a round-2 critic suggests olive x0.92 instead, open for David).
+- **Triangles** (bare / with kits): Jagdpanzer IV 10,984 / 12,784, Brummbär 11,300 / 13,352, M10 13,048.
+- **Data**: `shape` (incl. the ADR 0030 front / rear insets) and the configuration muzzle fitted to the measured models
+  (values in each README).
 
 ### Structures (2026-11-30)
 

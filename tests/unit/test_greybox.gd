@@ -174,14 +174,19 @@ func test_a_modelled_tank_with_a_greybox_configuration_has_no_model() -> void:
 	assert_eq(_boxes(v.turret_root).size(), 0)
 
 
-func test_real_conversions_use_the_greybox_when_they_are_built() -> void:
-	# whatever of the Pz IV / Sherman conversions the data has built must not show the base model
+func test_real_conversions_draw_their_own_parts_or_the_greybox() -> void:
+	# a Pz IV / Sherman conversion never shows the base model: with its own `model.hull` (ADR 0038) it draws the family
+	# glb with its Hull_ / Turret_ parts, without one the greybox
 	for pair: Array in [["pz4g", "jagdpanzer_iv"], ["pz4g", "brummbaer"], ["m4_75", "m10"]]:
 		var cfg := TankConfigs.get_config(_db.tank(pair[0]), pair[1])
 		if cfg.is_empty() or TankConfigs.is_planned(cfg):
 			continue
+		var own_hull: bool = cfg.get("model") is Dictionary and (cfg["model"] as Dictionary).get("hull") is String
 		var r := _view(_db, pair[0], {"configuration": pair[1]}, true)
-		assert_false((r[0] as TankView).has_model(), "%s / %s is a greybox" % pair)
+		if own_hull:
+			assert_true((r[0] as TankView).has_model(), "%s / %s draws its conversion parts" % pair)
+		else:
+			assert_false((r[0] as TankView).has_model(), "%s / %s is a greybox" % pair)
 	var base := _view(_db, "pz4g", {}, true)
 	assert_true((base[0] as TankView).has_model(), "the base Pz IV keeps its model")
 

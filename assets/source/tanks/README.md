@@ -183,6 +183,14 @@ face leaning between `x_out` at `z_lean`, `thickness`) and `wall` (open plan pol
 `thickness`). `check_variants.gd` (headless Godot, `-- <id>`) assembles every gun x kit loadout from the data file and
 checks the node contract, ring, muzzle distance and triangles; `render_variants.py` renders loadouts (game camera,
 3/4, ortho, poses, silhouettes for blueprint overlays). Details: [design/models/pz4g](../../../design/models/pz4g/README.md#variants-upgrade-guns-and-kits-adr-0025).
+**Conversions** ([ADR 0038](../../../design/decisions/0038-conversion-models-as-family-variants.md), 2026-12-01,
+Jagdpanzer IV and Brummbär): the pz4g variants spec may add `hulls` (`Hull_<config>` = the base spec's hull parts
+minus `drop` plus `add`, with `markings`), `turrets` (`Turret_<config>`, the casemate gun mount, origin and transform =
+`pivot`, hull camo) and `mount_guns` (`Gun_<gun>[_<turret>]` posed in that mount: `gun`, `turret`, `trunnion`, gun
+block, `check` {hull_centre_to_muzzle, gun_axis_z} printed as CHECK lines); kits may name their model part in
+`variant` and the hull variant in `for`. A spec without these keys builds the same glb as before. Godot's importer
+makes node names unique scene-wide, so a second `Muzzle_<gun>` imports as `Muzzle_<gun>2`. Details:
+[design/models/jagdpanzer_iv](../../../design/models/jagdpanzer_iv/README.md), [brummbaer](../../../design/models/brummbaer/README.md).
 The M4 (`build_m4_75.py --variants specs/m4_75_variants.json --out assets/models/tanks/m4_75_variants.glb`) adds hull and
 turret variants: `Hull_<variant>` (mesh in the Hull frame, extras `kit`), `Turret_<variant>` (origin on the ring, extras
 `gun`), the base ones (`Hull_m4a1`, `Turret_m34a1`, `Gun_m3_75`) built by the base build steps in the same process and
@@ -190,6 +198,13 @@ marked extras `base`, so they equal the nodes of `m4_75.glb`; guns may set their
 model part in `variant` and the hull / turret variant they fit in `for`. `check_variants.gd -- m4_75 --proposal
 res://assets/source/tanks/specs/m4_75_variants.json` applies the spec's `data_proposal` in memory (data the model
 needs but `data/` does not have yet). Details: [design/models/m4_75](../../../design/models/m4_75/README.md#variants-upgrade-guns-and-kits-adr-0025).
+Conversions in the family (ADR 0038; the M10, [design/models/m10](../../../design/models/m10/README.md)): a turret
+variant may name its own `ring` [x, y, z] (the node's origin and pose; the M10's ring is h 1.80, the base 1.92), and a
+gun sitting in such a turret takes its own `axis_z` and `data_proposal.guns.<id>.barrel_length_m` (other guns keep the
+base axis and the data length, so their output is unchanged). Part key `inner_paint` (+ `inner_floor_paint`,
+`inner_center` [x, y], `inner_z_max`): the faces of a closed shell that look into it (walls / ramps towards
+`inner_center`, floors facing up, below `inner_z_max`) take that paint: the M10's open turret is one `loft_rings` shell
+(inner floor, inner walls, rim, outer walls) with a dark interior.
 Note: `bt.Node.loft` leaves face normals unset, so `bt.Node.bevel` finds no edges on `obox` / `box` parts.
 `build_pz4g.py` patches it for both its builds since 2026-11-30 (`deterministic()`: normals first, sorted edges,
 canonical convex hulls, sorted meshes), so base and variants are bevelled alike (B053) and byte-identical between
@@ -234,6 +249,23 @@ point of the part marked `roof`. The spec is written by `/data/art/work/panzer_l
 blender -b --factory-startup -P assets/source/tanks/build_stuart.py -- --spec assets/source/tanks/specs/stuart.json --out assets/models/tanks/stuart.glb
 blender -b --factory-startup -P assets/source/tanks/build_stuart.py -- --spec assets/source/tanks/specs/stuart.json \
     --variants assets/source/tanks/specs/stuart_variants.json --out assets/models/tanks/stuart_variants.glb
+```
+
+**M24 Chaffee** (`build_m24.py`, `specs/m24.json`, `specs/m24_variants.json`; [design/models/m24](../../../design/models/m24/README.md)):
+imports `build_stuart.py` (part types, track loop and end connectors, star decals, gun, finalize, export, deterministic
+order, `data_fallback` + CHECK lines) and adds only the torsion-bar running gear (`build_wheels_m24`): dual road wheels
+(`road_wheels.discs`, each a lathe from its outer face), trailing arms with the pivot housing and bump stop as
+wheel-relative `suspension.parts` (`lathe_x` / `obox`, given for the right side), shock absorbers on the wheels listed in
+`shock_on`, dual return rollers on brackets, a two-ring 13-tooth sprocket with hub and final-drive housing, a dual idler
+on its arm with the link to the last wheel arm. The muzzle CHECK uses the sim's barrel precedence (stock configuration
+`shape.muzzle` > gun file > tank shape). The spec is written by `/data/art/work/panzer_lanes/models_t2/m24/tools/make_spec.py`
+(scratch); `m24_variants.glb` holds the base parts (one gun today) and the `data_proposal`.
+
+```bash
+blender -b --factory-startup -P assets/source/tanks/build_m24.py -- --spec assets/source/tanks/specs/m24.json --out assets/models/tanks/m24.glb
+blender -b --factory-startup -P assets/source/tanks/build_m24.py -- --spec assets/source/tanks/specs/m24.json \
+    --variants assets/source/tanks/specs/m24_variants.json --out assets/models/tanks/m24_variants.glb
+```
 
 ## Pz III family (`build_pz3.py` -> `pz3_common.py`, `specs/pz3_chassis.json`, `specs/pz3.json`)
 

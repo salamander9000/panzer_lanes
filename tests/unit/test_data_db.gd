@@ -1704,10 +1704,12 @@ func test_duel_sandbox_keys_are_checked() -> void:
 	_assert_error(_load_with_view("duel", _fixture_duel().merged({"sandbox_readout_range_m": -1}, true)), ["sandbox_readout_range_m"])
 
 
-## The real models.json with the pz4g entry renamed to the fixture's `test_pz`, so tank ids resolve.
+## The real models.json with the pz4g entry (without its per-configuration block) renamed to the fixture's `test_pz`, so tank ids resolve.
 func _fixture_models() -> Dictionary:
 	var d := _real_view("models")
-	d["models"] = {"test_pz": (d["models"] as Dictionary)["pz4g"]}
+	var entry: Dictionary = ((d["models"] as Dictionary)["pz4g"] as Dictionary).duplicate(true)
+	entry.erase("configurations")   # the real configuration ids (jagdpanzer_iv, ...) are not the fixture's
+	d["models"] = {"test_pz": entry}
 	d["units"] = {}   # the fixture has no wave units (the real ids are checked against data/units)
 	return d
 

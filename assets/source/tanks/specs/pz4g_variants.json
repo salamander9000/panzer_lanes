@@ -1559,6 +1559,1951 @@
      }
     ]
    }
+  },
+  "schuerzen_hull_jagdpanzer_iv": {
+   "attach": "Hull",
+   "variant": "schuerzen_hull",
+   "for": "jagdpanzer_iv",
+   "camo_scale": 1.5,
+   "_doc": "real: Jagdpanzer IV Schuerzen (no cross: the casemate cross, high on the side, stays visible above the plates) (5 mm plates on a rail on brackets from the casemate side; Munster photo, wardrawings model photo): five plates per side from y 2.30 to -2.48, top 1.62, width over the skirts 3.17 (Achtung Panzer). Kit pz4_schuerzen, model part schuerzen_hull for hull jagdpanzer_iv",
+   "parts": [
+    {
+     "name": "skirt_plate_1",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       2.3,
+       0.8
+      ],
+      [
+       2.3,
+       1.4
+      ],
+      [
+       2.08,
+       1.62
+      ],
+      [
+       1.344,
+       1.62
+      ],
+      [
+       1.344,
+       0.555
+      ],
+      [
+       2.05,
+       0.62
+      ]
+     ],
+     "x_out": [
+      1.525,
+      1.585
+     ],
+     "z_lean": [
+      0.55,
+      1.62
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_plate_2",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       1.316,
+       0.55
+      ],
+      [
+       1.316,
+       1.62
+      ],
+      [
+       0.374,
+       1.62
+      ],
+      [
+       0.374,
+       0.55
+      ]
+     ],
+     "x_out": [
+      1.525,
+      1.585
+     ],
+     "z_lean": [
+      0.55,
+      1.62
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_plate_3",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       0.346,
+       0.55
+      ],
+      [
+       0.346,
+       1.62
+      ],
+      [
+       -0.596,
+       1.62
+      ],
+      [
+       -0.596,
+       0.55
+      ]
+     ],
+     "x_out": [
+      1.525,
+      1.585
+     ],
+     "z_lean": [
+      0.55,
+      1.62
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_plate_4",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       -0.624,
+       0.55
+      ],
+      [
+       -0.624,
+       1.62
+      ],
+      [
+       -1.566,
+       1.62
+      ],
+      [
+       -1.566,
+       0.55
+      ]
+     ],
+     "x_out": [
+      1.525,
+      1.585
+     ],
+     "z_lean": [
+      0.55,
+      1.62
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_plate_5",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       -1.594,
+       0.535
+      ],
+      [
+       -1.594,
+       1.62
+      ],
+      [
+       -2.48,
+       1.56
+      ],
+      [
+       -2.48,
+       0.7
+      ]
+     ],
+     "x_out": [
+      1.525,
+      1.585
+     ],
+     "z_lean": [
+      0.55,
+      1.62
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_rail",
+     "type": "obox",
+     "c": [
+      1.54,
+      -0.09,
+      1.56
+     ],
+     "size": [
+      0.04,
+      4.68,
+      0.04
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.56,
+      1.82,
+      1.642
+     ],
+     "size": [
+      0.15,
+      0.065,
+      0.035
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.56,
+      0.85,
+      1.642
+     ],
+     "size": [
+      0.15,
+      0.065,
+      0.035
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.56,
+      -0.12,
+      1.642
+     ],
+     "size": [
+      0.15,
+      0.065,
+      0.035
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.56,
+      -1.1,
+      1.642
+     ],
+     "size": [
+      0.15,
+      0.065,
+      0.035
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.56,
+      -2.03,
+      1.642
+     ],
+     "size": [
+      0.15,
+      0.065,
+      0.035
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      1.294,
+      1.85,
+      1.55
+     ],
+     "p1": [
+      1.525,
+      1.85,
+      1.57
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.43,
+      1.85,
+      1.3
+     ],
+     "p1": [
+      1.525,
+      1.85,
+      1.54
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      1.294,
+      0.85,
+      1.55
+     ],
+     "p1": [
+      1.525,
+      0.85,
+      1.57
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.43,
+      0.85,
+      1.3
+     ],
+     "p1": [
+      1.525,
+      0.85,
+      1.54
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      1.294,
+      -0.12,
+      1.55
+     ],
+     "p1": [
+      1.525,
+      -0.12,
+      1.57
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.43,
+      -0.12,
+      1.3
+     ],
+     "p1": [
+      1.525,
+      -0.12,
+      1.54
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      1.294,
+      -1.1,
+      1.55
+     ],
+     "p1": [
+      1.525,
+      -1.1,
+      1.57
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.43,
+      -1.1,
+      1.3
+     ],
+     "p1": [
+      1.525,
+      -1.1,
+      1.54
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      1.294,
+      -2.05,
+      1.55
+     ],
+     "p1": [
+      1.525,
+      -2.05,
+      1.57
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.43,
+      -2.05,
+      1.3
+     ],
+     "p1": [
+      1.525,
+      -2.05,
+      1.54
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "paint": "base",
+     "mirror": true
+    }
+   ],
+   "markings": {}
+  },
+  "schuerzen_hull_brummbaer": {
+   "attach": "Hull",
+   "variant": "schuerzen_hull",
+   "for": "brummbaer",
+   "camo_scale": 1.5,
+   "_doc": "real: Brummbaer Schuerzen (no cross: the casemate side cross stays visible above the plates) (all vehicles): five plates per side, Bradford side view divisions y 2.37 / 1.40 / 0.44 / -0.48 / -1.51 / -2.41, top 1.83; hung on a rail with arms from the casemate side. Kit pz4_schuerzen, model part schuerzen_hull for hull brummbaer",
+   "parts": [
+    {
+     "name": "skirt_plate_1",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       2.62,
+       1.1
+      ],
+      [
+       2.62,
+       1.36
+      ],
+      [
+       2.37,
+       1.83
+      ],
+      [
+       1.414,
+       1.83
+      ],
+      [
+       1.414,
+       0.555
+      ],
+      [
+       2.15,
+       0.738
+      ]
+     ],
+     "x_out": [
+      1.55,
+      1.665
+     ],
+     "z_lean": [
+      0.55,
+      1.83
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_plate_2",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       1.386,
+       0.55
+      ],
+      [
+       1.386,
+       1.83
+      ],
+      [
+       0.454,
+       1.83
+      ],
+      [
+       0.454,
+       0.55
+      ]
+     ],
+     "x_out": [
+      1.55,
+      1.665
+     ],
+     "z_lean": [
+      0.55,
+      1.83
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_plate_3",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       0.426,
+       0.55
+      ],
+      [
+       0.426,
+       1.83
+      ],
+      [
+       -0.466,
+       1.83
+      ],
+      [
+       -0.466,
+       0.55
+      ]
+     ],
+     "x_out": [
+      1.55,
+      1.665
+     ],
+     "z_lean": [
+      0.55,
+      1.83
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_plate_4",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       -0.494,
+       0.55
+      ],
+      [
+       -0.494,
+       1.83
+      ],
+      [
+       -1.496,
+       1.83
+      ],
+      [
+       -1.496,
+       0.55
+      ]
+     ],
+     "x_out": [
+      1.55,
+      1.665
+     ],
+     "z_lean": [
+      0.55,
+      1.83
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_plate_5",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       -1.524,
+       0.535
+      ],
+      [
+       -1.524,
+       1.83
+      ],
+      [
+       -2.41,
+       1.76
+      ],
+      [
+       -2.41,
+       0.713
+      ]
+     ],
+     "x_out": [
+      1.55,
+      1.665
+     ],
+     "z_lean": [
+      0.55,
+      1.83
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_rail",
+     "type": "obox",
+     "c": [
+      1.565,
+      0.105,
+      1.77
+     ],
+     "size": [
+      0.04,
+      4.93,
+      0.04
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.6125,
+      1.88,
+      1.852
+     ],
+     "size": [
+      0.205,
+      0.065,
+      0.035
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.6125,
+      0.92,
+      1.852
+     ],
+     "size": [
+      0.205,
+      0.065,
+      0.035
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.6125,
+      -0.02,
+      1.852
+     ],
+     "size": [
+      0.205,
+      0.065,
+      0.035
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.6125,
+      -0.98,
+      1.852
+     ],
+     "size": [
+      0.205,
+      0.065,
+      0.035
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.6125,
+      -1.95,
+      1.852
+     ],
+     "size": [
+      0.205,
+      0.065,
+      0.035
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      1.3237,
+      2.05,
+      1.76
+     ],
+     "p1": [
+      1.55,
+      2.05,
+      1.78
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.43,
+      2.05,
+      1.3
+     ],
+     "p1": [
+      1.55,
+      2.05,
+      1.75
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      1.3237,
+      0.92,
+      1.76
+     ],
+     "p1": [
+      1.55,
+      0.92,
+      1.78
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.43,
+      0.92,
+      1.3
+     ],
+     "p1": [
+      1.55,
+      0.92,
+      1.75
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      1.3237,
+      -0.02,
+      1.76
+     ],
+     "p1": [
+      1.55,
+      -0.02,
+      1.78
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.43,
+      -0.02,
+      1.3
+     ],
+     "p1": [
+      1.55,
+      -0.02,
+      1.75
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      1.3237,
+      -0.98,
+      1.76
+     ],
+     "p1": [
+      1.55,
+      -0.98,
+      1.78
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.43,
+      -0.98,
+      1.3
+     ],
+     "p1": [
+      1.55,
+      -0.98,
+      1.75
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      1.3237,
+      -1.95,
+      1.76
+     ],
+     "p1": [
+      1.55,
+      -1.95,
+      1.78
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "paint": "base",
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.43,
+      -1.95,
+      1.3
+     ],
+     "p1": [
+      1.55,
+      -1.95,
+      1.75
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "paint": "base",
+     "mirror": true
+    }
+   ],
+   "markings": {}
+  },
+  "track_links_jagdpanzer_iv": {
+   "attach": "Hull",
+   "variant": "track_links",
+   "for": "jagdpanzer_iv",
+   "_doc": "real: a rack of 13 spare links across the upper nose plate (Munster Jagdpanzer IV, Bradford front / top views)",
+   "parts": [
+    {
+     "name": "nose_link",
+     "type": "obox",
+     "c": [
+      -0.84,
+      2.5658,
+      1.0236
+     ],
+     "size": [
+      0.115,
+      0.05,
+      0.36
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "nose_link_horn",
+     "type": "obox",
+     "c": [
+      -0.84,
+      2.5839,
+      1.0593
+     ],
+     "size": [
+      0.035,
+      0.05,
+      0.09
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "rust"
+    },
+    {
+     "name": "nose_link",
+     "type": "obox",
+     "c": [
+      -0.7,
+      2.5658,
+      1.0236
+     ],
+     "size": [
+      0.115,
+      0.05,
+      0.36
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "nose_link_horn",
+     "type": "obox",
+     "c": [
+      -0.7,
+      2.5839,
+      1.0593
+     ],
+     "size": [
+      0.035,
+      0.05,
+      0.09
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "rust"
+    },
+    {
+     "name": "nose_link",
+     "type": "obox",
+     "c": [
+      -0.56,
+      2.5658,
+      1.0236
+     ],
+     "size": [
+      0.115,
+      0.05,
+      0.36
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "nose_link_horn",
+     "type": "obox",
+     "c": [
+      -0.56,
+      2.5839,
+      1.0593
+     ],
+     "size": [
+      0.035,
+      0.05,
+      0.09
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "rust"
+    },
+    {
+     "name": "nose_link",
+     "type": "obox",
+     "c": [
+      -0.42,
+      2.5658,
+      1.0236
+     ],
+     "size": [
+      0.115,
+      0.05,
+      0.36
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "nose_link_horn",
+     "type": "obox",
+     "c": [
+      -0.42,
+      2.5839,
+      1.0593
+     ],
+     "size": [
+      0.035,
+      0.05,
+      0.09
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "rust"
+    },
+    {
+     "name": "nose_link",
+     "type": "obox",
+     "c": [
+      -0.28,
+      2.5658,
+      1.0236
+     ],
+     "size": [
+      0.115,
+      0.05,
+      0.36
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "nose_link_horn",
+     "type": "obox",
+     "c": [
+      -0.28,
+      2.5839,
+      1.0593
+     ],
+     "size": [
+      0.035,
+      0.05,
+      0.09
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "rust"
+    },
+    {
+     "name": "nose_link",
+     "type": "obox",
+     "c": [
+      -0.14,
+      2.5658,
+      1.0236
+     ],
+     "size": [
+      0.115,
+      0.05,
+      0.36
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "nose_link_horn",
+     "type": "obox",
+     "c": [
+      -0.14,
+      2.5839,
+      1.0593
+     ],
+     "size": [
+      0.035,
+      0.05,
+      0.09
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "rust"
+    },
+    {
+     "name": "nose_link",
+     "type": "obox",
+     "c": [
+      0.0,
+      2.5658,
+      1.0236
+     ],
+     "size": [
+      0.115,
+      0.05,
+      0.36
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "nose_link_horn",
+     "type": "obox",
+     "c": [
+      0.0,
+      2.5839,
+      1.0593
+     ],
+     "size": [
+      0.035,
+      0.05,
+      0.09
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "rust"
+    },
+    {
+     "name": "nose_link",
+     "type": "obox",
+     "c": [
+      0.14,
+      2.5658,
+      1.0236
+     ],
+     "size": [
+      0.115,
+      0.05,
+      0.36
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "nose_link_horn",
+     "type": "obox",
+     "c": [
+      0.14,
+      2.5839,
+      1.0593
+     ],
+     "size": [
+      0.035,
+      0.05,
+      0.09
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "rust"
+    },
+    {
+     "name": "nose_link",
+     "type": "obox",
+     "c": [
+      0.28,
+      2.5658,
+      1.0236
+     ],
+     "size": [
+      0.115,
+      0.05,
+      0.36
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "nose_link_horn",
+     "type": "obox",
+     "c": [
+      0.28,
+      2.5839,
+      1.0593
+     ],
+     "size": [
+      0.035,
+      0.05,
+      0.09
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "rust"
+    },
+    {
+     "name": "nose_link",
+     "type": "obox",
+     "c": [
+      0.42,
+      2.5658,
+      1.0236
+     ],
+     "size": [
+      0.115,
+      0.05,
+      0.36
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "nose_link_horn",
+     "type": "obox",
+     "c": [
+      0.42,
+      2.5839,
+      1.0593
+     ],
+     "size": [
+      0.035,
+      0.05,
+      0.09
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "rust"
+    },
+    {
+     "name": "nose_link",
+     "type": "obox",
+     "c": [
+      0.56,
+      2.5658,
+      1.0236
+     ],
+     "size": [
+      0.115,
+      0.05,
+      0.36
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "nose_link_horn",
+     "type": "obox",
+     "c": [
+      0.56,
+      2.5839,
+      1.0593
+     ],
+     "size": [
+      0.035,
+      0.05,
+      0.09
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "rust"
+    },
+    {
+     "name": "nose_link",
+     "type": "obox",
+     "c": [
+      0.7,
+      2.5658,
+      1.0236
+     ],
+     "size": [
+      0.115,
+      0.05,
+      0.36
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "nose_link_horn",
+     "type": "obox",
+     "c": [
+      0.7,
+      2.5839,
+      1.0593
+     ],
+     "size": [
+      0.035,
+      0.05,
+      0.09
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "rust"
+    },
+    {
+     "name": "nose_link",
+     "type": "obox",
+     "c": [
+      0.84,
+      2.5658,
+      1.0236
+     ],
+     "size": [
+      0.115,
+      0.05,
+      0.36
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "nose_link_horn",
+     "type": "obox",
+     "c": [
+      0.84,
+      2.5839,
+      1.0593
+     ],
+     "size": [
+      0.035,
+      0.05,
+      0.09
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "rust"
+    },
+    {
+     "name": "nose_link_bar",
+     "type": "obox",
+     "c": [
+      0.0,
+      2.7645,
+      0.9289
+     ],
+     "size": [
+      1.86,
+      0.035,
+      0.045
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008
+    },
+    {
+     "name": "nose_link_bar",
+     "type": "obox",
+     "c": [
+      0.0,
+      2.3628,
+      1.1317
+     ],
+     "size": [
+      1.86,
+      0.035,
+      0.045
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008
+    },
+    {
+     "name": "nose_link_rack_end",
+     "type": "obox",
+     "c": [
+      -0.95,
+      2.5681,
+      1.0281
+     ],
+     "size": [
+      0.04,
+      0.06,
+      0.52
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "base"
+    },
+    {
+     "name": "nose_link_rack_end",
+     "type": "obox",
+     "c": [
+      0.95,
+      2.5681,
+      1.0281
+     ],
+     "size": [
+      0.04,
+      0.06,
+      0.52
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "base"
+    }
+   ]
+  },
+  "track_links_brummbaer": {
+   "attach": "Hull",
+   "_doc": "the pz4g track_links kit (glacis and nose rows) without the three driver-plate links (no driver plate on the Brummbaer)",
+   "parts": [
+    {
+     "name": "glacis_links_outer",
+     "type": "obox",
+     "c": [
+      0.7,
+      2.5846,
+      1.1083
+     ],
+     "size": [
+      0.115,
+      0.36,
+      0.05
+     ],
+     "rot": [
+      -22.5741,
+      0,
+      0
+     ],
+     "paint": "steel_dark",
+     "repeat": {
+      "count": 2,
+      "step": [
+       0.14,
+       0,
+       0
+      ]
+     },
+     "mirror": true
+    },
+    {
+     "name": "glacis_links_outer_horn",
+     "type": "obox",
+     "c": [
+      0.7,
+      2.5913,
+      1.1245
+     ],
+     "size": [
+      0.035,
+      0.09,
+      0.085
+     ],
+     "rot": [
+      -22.5741,
+      0,
+      0
+     ],
+     "paint": "rust",
+     "repeat": {
+      "count": 2,
+      "step": [
+       0.14,
+       0,
+       0
+      ]
+     },
+     "mirror": true
+    },
+    {
+     "name": "glacis_links_bar",
+     "_doc": "encloses the base bar (1.4 m) so no faces are coplanar",
+     "type": "obox",
+     "c": [
+      0.0,
+      2.4892,
+      1.175
+     ],
+     "size": [
+      1.8,
+      0.05,
+      0.106
+     ],
+     "rot": [
+      -22.5741,
+      0,
+      0
+     ],
+     "paint": "base"
+    },
+    {
+     "name": "glacis_links_upper",
+     "type": "obox",
+     "c": [
+      -0.42,
+      2.1788,
+      1.3312
+     ],
+     "size": [
+      0.115,
+      0.36,
+      0.05
+     ],
+     "rot": [
+      -22.5741,
+      0,
+      0
+     ],
+     "paint": "steel_dark",
+     "repeat": {
+      "count": 7,
+      "step": [
+       0.14,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "name": "glacis_links_upper_outer",
+     "type": "obox",
+     "c": [
+      0.8,
+      2.1788,
+      1.3312
+     ],
+     "size": [
+      0.115,
+      0.36,
+      0.05
+     ],
+     "rot": [
+      -22.5741,
+      0,
+      0
+     ],
+     "paint": "steel_dark",
+     "mirror": true,
+     "_doc": "outer links of the upper row: a gap over each brake cowl (one link left out, the end link moved in 4 cm)"
+    },
+    {
+     "name": "glacis_links_upper_horn",
+     "type": "obox",
+     "c": [
+      -0.42,
+      2.1855,
+      1.3473
+     ],
+     "size": [
+      0.035,
+      0.09,
+      0.085
+     ],
+     "rot": [
+      -22.5741,
+      0,
+      0
+     ],
+     "paint": "rust",
+     "repeat": {
+      "count": 7,
+      "step": [
+       0.14,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "name": "glacis_links_upper_horn_outer",
+     "type": "obox",
+     "c": [
+      0.8,
+      2.1855,
+      1.3473
+     ],
+     "size": [
+      0.035,
+      0.09,
+      0.085
+     ],
+     "rot": [
+      -22.5741,
+      0,
+      0
+     ],
+     "paint": "rust",
+     "mirror": true,
+     "_doc": "outer links of the upper row: a gap over each brake cowl (one link left out, the end link moved in 4 cm)"
+    },
+    {
+     "name": "glacis_links_upper_bar",
+     "type": "obox",
+     "c": [
+      0.0,
+      2.0741,
+      1.418
+     ],
+     "size": [
+      1.82,
+      0.035,
+      0.045
+     ],
+     "rot": [
+      -22.5741,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008
+    },
+    {
+     "name": "glacis_links_upper_bar",
+     "type": "obox",
+     "c": [
+      0.0,
+      2.3142,
+      1.3182
+     ],
+     "size": [
+      1.82,
+      0.035,
+      0.045
+     ],
+     "rot": [
+      -22.5741,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008
+    },
+    {
+     "name": "nose_links",
+     "type": "obox",
+     "c": [
+      -0.49,
+      2.8232,
+      0.762
+     ],
+     "size": [
+      0.115,
+      0.05,
+      0.36
+     ],
+     "rot": [
+      -11.5601,
+      0,
+      0
+     ],
+     "paint": "steel_dark",
+     "repeat": {
+      "count": 8,
+      "step": [
+       0.14,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "name": "nose_links_horn",
+     "type": "obox",
+     "c": [
+      -0.49,
+      2.8403,
+      0.7585
+     ],
+     "size": [
+      0.035,
+      0.085,
+      0.09
+     ],
+     "rot": [
+      -11.5601,
+      0,
+      0
+     ],
+     "paint": "rust",
+     "repeat": {
+      "count": 8,
+      "step": [
+       0.14,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "name": "nose_links_bar",
+     "type": "obox",
+     "c": [
+      0.0,
+      2.8904,
+      0.941
+     ],
+     "size": [
+      1.16,
+      0.04,
+      0.045
+     ],
+     "rot": [
+      -11.5601,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008
+    }
+   ],
+   "variant": "track_links",
+   "for": "brummbaer"
+  },
+  "front_plates_brummbaer": {
+   "attach": "Hull",
+   "_doc": "the pz4g front_plates kit's nose plate only (the cheek plates belong on the Pz IV driver plate, which the casemate replaces)",
+   "parts": [
+    {
+     "name": "nose_plate",
+     "_doc": "second bolted plate over the base nose appliqu\u00e9, between the tow brackets",
+     "type": "obox",
+     "c": [
+      0.0,
+      2.7815,
+      0.7705
+     ],
+     "size": [
+      1.34,
+      0.035,
+      0.4
+     ],
+     "rot": [
+      -11.5601,
+      0,
+      0
+     ],
+     "bevel": 0.012
+    }
+   ],
+   "variant": "front_plates",
+   "for": "brummbaer"
   }
  },
  "vertex_shade": [
@@ -1569,6 +3514,3384 @@
    "z1": 0.3,
    "k0": 0.7,
    "k1": 0.86
+  },
+  {
+   "_doc": "Jagdpanzer IV: lower hull, nose and engine deck a step darker than the casemate (the low block reads on its own)",
+   "node": "Hull_jagdpanzer_iv",
+   "z0": 1.35,
+   "z1": 1.8,
+   "k0": 0.86,
+   "k1": 1.0
+  },
+  {
+   "_doc": "soot round the exhaust (as pz4g)",
+   "node": "Hull_jagdpanzer_iv",
+   "center": [
+    0.1,
+    -2.62,
+    1.12
+   ],
+   "z0": 0.3,
+   "z1": 0.95,
+   "k0": 0.72,
+   "k1": 1.0
+  },
+  {
+   "_doc": "Saukopf mantlet a step darker than the casemate front (gun mount separates from the plate)",
+   "node": "Turret_jagdpanzer_iv",
+   "z0": -9,
+   "z1": 9,
+   "k0": 0.84,
+   "k1": 0.84
+  },
+  {
+   "_doc": "round 2: JgPz tube value step (with the spec's Gun x0.72: x0.45 total on plain dunkelgelb; vertex colour multiplies in linear space, so about x0.70 in sRGB), so the gun line reads against the hull at far zoom",
+   "node": "Gun_kwk40_l48_jagdpanzer_iv",
+   "z0": -9,
+   "z1": 9,
+   "k0": 0.625,
+   "k1": 0.625
+  },
+  {
+   "_doc": "Brummbaer: hull and deck a step darker than the tall casemate",
+   "node": "Hull_brummbaer",
+   "z0": 1.55,
+   "z1": 2.1,
+   "k0": 0.86,
+   "k1": 1.0
+  },
+  {
+   "_doc": "soot round the exhaust (as pz4g)",
+   "node": "Hull_brummbaer",
+   "center": [
+    0.1,
+    -2.62,
+    1.12
+   ],
+   "z0": 0.3,
+   "z1": 0.95,
+   "k0": 0.72,
+   "k1": 1.0
+  },
+  {
+   "_doc": "ball mount darker (dark ring round the gun from above)",
+   "node": "Turret_brummbaer",
+   "z0": -9,
+   "z1": 9,
+   "k0": 0.78,
+   "k1": 0.78
   }
- ]
+ ],
+ "_doc_conversions": "Conversions (ADR 0038, models-t2 2026-12-01): `hulls` Hull_<configuration> = base hull parts minus `drop` plus `add`; `turrets` Turret_<configuration> = the casemate gun mount (ADR 0037, origin = pivot); `mount_guns` Gun_<gun>[_<turret>] posed for that mount; kits with `variant` (model part) and `for` (hull variant). Generated by /data/art/work/panzer_lanes/models_t2/pz4conv/tools/gen_conv.py from the measurements in design/models/jagdpanzer_iv and design/models/brummbaer.",
+ "hulls": {
+  "jagdpanzer_iv": {
+   "_doc": "Jagdpanzer IV Sd.Kfz. 162, mid production 1944 (Saumur standard): 7.5 cm PaK 39 L/48 without muzzle brake in the cast 'Saukopf' mantlet, pointed nose, no Zimmerit, no front link rack (Kit_track_links_jagdpanzer_iv). Base hull parts minus `drop` plus `add`; running gear and tracks are the base nodes. References and measurements: design/models/jagdpanzer_iv/README.md",
+   "drop": [
+    "lower_hull",
+    "superstructure",
+    "engine_deck",
+    "applique_driver",
+    "applique_nose",
+    "driver_visor",
+    "driver_visor_slit",
+    "mg_ball_ring",
+    "mg_ball",
+    "mg_barrel",
+    "side_visor",
+    "side_visor_slit",
+    "brake_hatch",
+    "brake_hatch_hinge",
+    "brake_cowl",
+    "crew_hatch",
+    "crew_hatch_hinge",
+    "spare_links",
+    "spare_link_horn",
+    "spare_links_bar",
+    "tow_bracket",
+    "tow_shackle",
+    "antenna_base",
+    "antenna",
+    "deck_grille",
+    "deck_grille_slat",
+    "engine_hatch",
+    "engine_hatch_hinge",
+    "deck_louvre",
+    "deck_louvre_slat",
+    "jack_r",
+    "jack_r_arm",
+    "jack_r_foot",
+    "antenna_trough",
+    "shovel_l_handle",
+    "shovel_l_blade",
+    "deck_crate",
+    "tow_cable",
+    "spare_wheel",
+    "spare_wheel_rack",
+    "spare_wheel_rack_end",
+    "ring_shadow",
+    "jack_block_l"
+   ],
+   "add": [
+    {
+     "name": "jp_lower_hull",
+     "_doc": "real: Jagdpanzer IV lower hull with the pointed two-plate nose (Bradford side / top, wardrawings profile, Saumur photos): lower plate belly -> point, upper plate point -> casemate front plate",
+     "type": "prism_x",
+     "x": [
+      -0.92,
+      0.92
+     ],
+     "bevel": 0.025,
+     "profile_yz": [
+      [
+       2.5,
+       0.4
+      ],
+      [
+       3.05,
+       0.74
+      ],
+      [
+       2.0,
+       1.27
+      ],
+      [
+       1.9,
+       1.31
+      ],
+      [
+       -2.46,
+       1.31
+      ],
+      [
+       -2.42,
+       0.52
+      ],
+      [
+       -2.28,
+       0.4
+      ]
+     ]
+    },
+    {
+     "name": "jp_nose_wings",
+     "_doc": "real: the upper nose plate runs out over the front fenders to the casemate cheeks (top view: plate edge y 2.00 to |x| 1.10)",
+     "type": "prism_x",
+     "x": [
+      0.92,
+      1.1
+     ],
+     "mirror": true,
+     "bevel": 0.012,
+     "profile_yz": [
+      [
+       2.62,
+       1.06
+      ],
+      [
+       2.0,
+       1.27
+      ],
+      [
+       1.8,
+       1.31
+      ],
+      [
+       2.62,
+       1.31
+      ]
+     ]
+    },
+    {
+     "name": "jp_casemate",
+     "type": "convex",
+     "points": [
+      [
+       0.8,
+       1.25,
+       1.87
+      ],
+      [
+       1.13,
+       1.0,
+       1.87
+      ],
+      [
+       1.13,
+       -0.77,
+       1.87
+      ],
+      [
+       1.1,
+       2.0,
+       1.27
+      ],
+      [
+       1.44,
+       1.67,
+       1.3
+      ],
+      [
+       1.44,
+       -0.92,
+       1.3
+      ],
+      [
+       -0.8,
+       1.25,
+       1.87
+      ],
+      [
+       -1.13,
+       1.0,
+       1.87
+      ],
+      [
+       -1.13,
+       -0.77,
+       1.87
+      ],
+      [
+       -1.1,
+       2.0,
+       1.27
+      ],
+      [
+       -1.44,
+       1.67,
+       1.3
+      ],
+      [
+       -1.44,
+       -0.92,
+       1.3
+      ]
+     ],
+     "paint": "base",
+     "bevel": 0.03,
+     "_doc": "real: casemate (Bradford 1:35 4-view, top view plan + front view widths): front plate 60 mm @ ~50 deg y 2.00 / z 1.27 -> roof front y 1.25, chamfered roof corners to (1.00, 1.13), side plates @ 30 deg from 1.44 at z 1.30 to 1.13 at the roof 1.87, rear y -0.77 (roof) / -0.92 (base)"
+    },
+    {
+     "name": "jp_engine_deck",
+     "_doc": "real: engine compartment behind the casemate, sides sloped like the casemate, deck top falling from 1.80 to 1.68 at the rear (Bradford side and rear views, Thun side photo)",
+     "type": "loft_y",
+     "half_width": 1.28,
+     "top_half_width": 1.0,
+     "bottom_z": 1.31,
+     "bevel": 0.03,
+     "stations": [
+      [
+       -0.86,
+       1.8,
+       1.4
+      ],
+      [
+       -2.2,
+       1.68,
+       1.36
+      ],
+      [
+       -2.36,
+       1.64,
+       1.34
+      ],
+      [
+       -2.46,
+       1.36,
+       1.33
+      ]
+     ]
+    },
+    {
+     "name": "jp_mantlet_collar",
+     "type": "obox",
+     "c": [
+      0.11,
+      1.6562,
+      1.5834
+     ],
+     "size": [
+      1.0,
+      0.06,
+      0.62
+     ],
+     "rot": [
+      51.3402,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.015,
+     "bevel_skip": [
+      0,
+      -0.6246950475544243,
+      -0.7808688094430303
+     ],
+     "_doc": "real: cast collar round the gun opening, fixed to the front plate (top view U outline x -0.39..0.61)"
+    },
+    {
+     "name": "jp_driver_visor",
+     "type": "obox",
+     "c": [
+      -0.5,
+      1.8,
+      1.4812
+     ],
+     "size": [
+      0.5,
+      0.08,
+      0.2
+     ],
+     "rot": [
+      51.3402,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.015,
+     "bevel_skip": [
+      0,
+      -0.6246950475544243,
+      -0.7808688094430303
+     ],
+     "_doc": "real: driver's visor block with two vision ports, left of the mantlet (Saumur photo; Bradford front view x -0.32..-0.68, z 1.44)"
+    },
+    {
+     "name": "jp_driver_slit",
+     "type": "obox",
+     "c": [
+      -0.61,
+      1.8137,
+      1.524
+     ],
+     "size": [
+      0.15,
+      0.012,
+      0.035
+     ],
+     "rot": [
+      51.3402,
+      0,
+      0
+     ],
+     "paint": "glass"
+    },
+    {
+     "name": "jp_driver_slit",
+     "type": "obox",
+     "c": [
+      -0.39,
+      1.8137,
+      1.524
+     ],
+     "size": [
+      0.15,
+      0.012,
+      0.035
+     ],
+     "rot": [
+      51.3402,
+      0,
+      0
+     ],
+     "paint": "glass"
+    },
+    {
+     "name": "jp_mg_port",
+     "type": "lathe",
+     "p0": [
+      0.86,
+      1.5813,
+      1.5922
+     ],
+     "dir": [
+      0.0,
+      0.6247,
+      0.7809
+     ],
+     "segs": 12,
+     "profile": [
+      [
+       0.12,
+       0.0
+      ],
+      [
+       0.12,
+       0.035
+      ],
+      [
+       0.09,
+       0.06
+      ],
+      [
+       0.05,
+       0.07
+      ]
+     ],
+     "paints": "base",
+     "cap1": "base",
+     "_doc": "real: armoured cover of the MG port, upper corner of the front plate (Bradford front view ovals at x +-0.88, z 1.56; Saumur)"
+    },
+    {
+     "name": "jp_mg_port",
+     "type": "lathe",
+     "p0": [
+      -0.86,
+      1.5813,
+      1.5922
+     ],
+     "dir": [
+      0.0,
+      0.6247,
+      0.7809
+     ],
+     "segs": 12,
+     "profile": [
+      [
+       0.12,
+       0.0
+      ],
+      [
+       0.12,
+       0.035
+      ],
+      [
+       0.09,
+       0.06
+      ],
+      [
+       0.05,
+       0.07
+      ]
+     ],
+     "paints": "base",
+     "cap1": "base",
+     "_doc": "real: armoured cover of the MG port, upper corner of the front plate (Bradford front view ovals at x +-0.88, z 1.56; Saumur)"
+    },
+    {
+     "name": "jp_mg_stub",
+     "type": "cyl",
+     "p0": [
+      -0.86,
+      1.625,
+      1.6469
+     ],
+     "p1": [
+      -0.86,
+      1.6875,
+      1.7249
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "paint": "steel_dark",
+     "_doc": "MG 42 muzzle stub in the left port (the right port is closed)"
+    },
+    {
+     "name": "jp_toolbox_r",
+     "type": "box",
+     "min": [
+      1.26,
+      2.28,
+      1.295
+     ],
+     "max": [
+      1.42,
+      2.66,
+      1.44
+     ],
+     "paint": "base",
+     "bevel": 0.01,
+     "bevel_skip": [
+      0,
+      0,
+      -1
+     ],
+     "_doc": "tool box on the right front fender (Bradford top view)"
+    },
+    {
+     "name": "jp_jack_rear_l",
+     "type": "cyl",
+     "p0": [
+      -1.36,
+      -1.55,
+      1.36
+     ],
+     "p1": [
+      -1.36,
+      -1.95,
+      1.36
+     ],
+     "r": 0.06,
+     "segs": 8,
+     "paint": "steel_dark",
+     "_doc": "jack on the left rear fender beside the engine compartment"
+    },
+    {
+     "name": "jp_jack_block_rear_r",
+     "type": "box",
+     "min": [
+      1.3,
+      -1.55,
+      1.295
+     ],
+     "max": [
+      1.43,
+      -1.9,
+      1.4
+     ],
+     "paint": "wood_dark",
+     "bevel": 0.008,
+     "bevel_skip": [
+      0,
+      0,
+      -1
+     ],
+     "_doc": "wooden jack block on the right rear fender"
+    },
+    {
+     "name": "jp_lifting_eye",
+     "type": "obox",
+     "c": [
+      1.06,
+      0.62,
+      1.915
+     ],
+     "size": [
+      0.05,
+      0.16,
+      0.09
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008,
+     "_doc": "lifting eye at the roof edge (Bradford top view)"
+    },
+    {
+     "name": "jp_lifting_eye_hole",
+     "type": "obox",
+     "c": [
+      1.06,
+      0.62,
+      1.925
+     ],
+     "size": [
+      0.056,
+      0.07,
+      0.035
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "grille"
+    },
+    {
+     "name": "jp_lifting_eye",
+     "type": "obox",
+     "c": [
+      1.06,
+      -0.5,
+      1.915
+     ],
+     "size": [
+      0.05,
+      0.16,
+      0.09
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008,
+     "_doc": "lifting eye at the roof edge (Bradford top view)"
+    },
+    {
+     "name": "jp_lifting_eye_hole",
+     "type": "obox",
+     "c": [
+      1.06,
+      -0.5,
+      1.925
+     ],
+     "size": [
+      0.056,
+      0.07,
+      0.035
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "grille"
+    },
+    {
+     "name": "jp_lifting_eye",
+     "type": "obox",
+     "c": [
+      -1.06,
+      0.62,
+      1.915
+     ],
+     "size": [
+      0.05,
+      0.16,
+      0.09
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008,
+     "_doc": "lifting eye at the roof edge (Bradford top view)"
+    },
+    {
+     "name": "jp_lifting_eye_hole",
+     "type": "obox",
+     "c": [
+      -1.06,
+      0.62,
+      1.925
+     ],
+     "size": [
+      0.056,
+      0.07,
+      0.035
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "grille"
+    },
+    {
+     "name": "jp_lifting_eye",
+     "type": "obox",
+     "c": [
+      -1.06,
+      -0.5,
+      1.915
+     ],
+     "size": [
+      0.05,
+      0.16,
+      0.09
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008,
+     "_doc": "lifting eye at the roof edge (Bradford top view)"
+    },
+    {
+     "name": "jp_lifting_eye_hole",
+     "type": "obox",
+     "c": [
+      -1.06,
+      -0.5,
+      1.925
+     ],
+     "size": [
+      0.056,
+      0.07,
+      0.035
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "grille"
+    },
+    {
+     "name": "jp_brake_hatch",
+     "type": "obox",
+     "c": [
+      0.6,
+      2.6841,
+      0.9471
+     ],
+     "size": [
+      0.38,
+      0.04,
+      0.3
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.01,
+     "_doc": "real: final drive access hatch on the upper nose plate (Bradford top view)"
+    },
+    {
+     "name": "jp_brake_vent",
+     "type": "lathe",
+     "p0": [
+      0.72,
+      2.1751,
+      1.1816
+     ],
+     "dir": [
+      0.0,
+      0.4506,
+      0.8927
+     ],
+     "segs": 10,
+     "profile": [
+      [
+       0.11,
+       0.0
+      ],
+      [
+       0.11,
+       0.035
+      ],
+      [
+       0.07,
+       0.07
+      ]
+     ],
+     "paints": "base",
+     "cap1": "base",
+     "_doc": "real: domed brake cooling vent at the top of the nose plate (Saumur photo, Bradford top)"
+    },
+    {
+     "name": "jp_tow_bracket",
+     "type": "obox",
+     "c": [
+      0.72,
+      2.8,
+      0.6
+     ],
+     "size": [
+      0.1,
+      0.2,
+      0.1
+     ],
+     "rot": [
+      -58.2764,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.01
+    },
+    {
+     "name": "jp_tow_shackle",
+     "type": "cyl",
+     "p0": [
+      0.67,
+      2.86,
+      0.55
+     ],
+     "p1": [
+      0.77,
+      2.86,
+      0.55
+     ],
+     "r": 0.05,
+     "segs": 8,
+     "paint": "steel_dark"
+    },
+    {
+     "name": "jp_brake_hatch",
+     "type": "obox",
+     "c": [
+      -0.6,
+      2.6841,
+      0.9471
+     ],
+     "size": [
+      0.38,
+      0.04,
+      0.3
+     ],
+     "rot": [
+      63.2171,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.01,
+     "_doc": "real: final drive access hatch on the upper nose plate (Bradford top view)"
+    },
+    {
+     "name": "jp_brake_vent",
+     "type": "lathe",
+     "p0": [
+      -0.72,
+      2.1751,
+      1.1816
+     ],
+     "dir": [
+      0.0,
+      0.4506,
+      0.8927
+     ],
+     "segs": 10,
+     "profile": [
+      [
+       0.11,
+       0.0
+      ],
+      [
+       0.11,
+       0.035
+      ],
+      [
+       0.07,
+       0.07
+      ]
+     ],
+     "paints": "base",
+     "cap1": "base",
+     "_doc": "real: domed brake cooling vent at the top of the nose plate (Saumur photo, Bradford top)"
+    },
+    {
+     "name": "jp_tow_bracket",
+     "type": "obox",
+     "c": [
+      -0.72,
+      2.8,
+      0.6
+     ],
+     "size": [
+      0.1,
+      0.2,
+      0.1
+     ],
+     "rot": [
+      -58.2764,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.01
+    },
+    {
+     "name": "jp_tow_shackle",
+     "type": "cyl",
+     "p0": [
+      -0.67,
+      2.86,
+      0.55
+     ],
+     "p1": [
+      -0.77,
+      2.86,
+      0.55
+     ],
+     "r": 0.05,
+     "segs": 8,
+     "paint": "steel_dark"
+    },
+    {
+     "name": "jp_cdr_hatch",
+     "type": "obox",
+     "c": [
+      -0.53,
+      -0.3,
+      1.89
+     ],
+     "size": [
+      0.5,
+      0.56,
+      0.04
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.01,
+     "bevel_skip": [
+      0,
+      0,
+      -1
+     ],
+     "_doc": "real: commander's hatch, left rear of the roof (Bradford top view y -0.01..-0.61, x -0.25..-0.82)"
+    },
+    {
+     "name": "jp_cdr_periscope",
+     "type": "obox",
+     "c": [
+      -0.53,
+      -0.05,
+      1.93
+     ],
+     "size": [
+      0.16,
+      0.1,
+      0.1
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008
+    },
+    {
+     "name": "jp_loader_hatch",
+     "type": "cyl",
+     "p0": [
+      0.66,
+      -0.2,
+      1.87
+     ],
+     "p1": [
+      0.66,
+      -0.2,
+      1.91
+     ],
+     "r": 0.26,
+     "segs": 14,
+     "paint": "base",
+     "_doc": "real: loader's round hatch, right (Bradford top view)"
+    },
+    {
+     "name": "jp_hatch_hinge",
+     "type": "obox",
+     "c": [
+      0.66,
+      0.08,
+      1.915
+     ],
+     "size": [
+      0.3,
+      0.05,
+      0.05
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base"
+    },
+    {
+     "name": "jp_sight_cover",
+     "type": "obox",
+     "c": [
+      0.19,
+      0.86,
+      1.92
+     ],
+     "size": [
+      0.24,
+      0.34,
+      0.1
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.012,
+     "bevel_skip": [
+      0,
+      0,
+      -1
+     ],
+     "_doc": "real: gunner's sight opening cover over the gun (Bradford top / side: raised box at the roof front)"
+    },
+    {
+     "name": "jp_periscope",
+     "type": "obox",
+     "c": [
+      -0.1,
+      0.62,
+      1.91
+     ],
+     "size": [
+      0.14,
+      0.12,
+      0.08
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008
+    },
+    {
+     "name": "jp_roof_fan",
+     "type": "cyl",
+     "p0": [
+      0.2,
+      -0.62,
+      1.87
+     ],
+     "p1": [
+      0.2,
+      -0.62,
+      1.92
+     ],
+     "r": 0.13,
+     "segs": 10,
+     "paint": "base"
+    },
+    {
+     "name": "jp_deck_grille",
+     "type": "obox",
+     "c": [
+      0.52,
+      -1.42,
+      1.7549
+     ],
+     "size": [
+      0.62,
+      0.62,
+      0.02
+     ],
+     "rot": [
+      5.1173,
+      0,
+      0
+     ],
+     "paint": "grille"
+    },
+    {
+     "name": "jp_deck_slat",
+     "type": "obox",
+     "c": [
+      0.52,
+      -1.18,
+      1.7963
+     ],
+     "size": [
+      0.64,
+      0.035,
+      0.035
+     ],
+     "rot": [
+      5.1173,
+      0,
+      0
+     ],
+     "paint": "base"
+    },
+    {
+     "name": "jp_deck_slat",
+     "type": "obox",
+     "c": [
+      0.52,
+      -1.34,
+      1.782
+     ],
+     "size": [
+      0.64,
+      0.035,
+      0.035
+     ],
+     "rot": [
+      5.1173,
+      0,
+      0
+     ],
+     "paint": "base"
+    },
+    {
+     "name": "jp_deck_slat",
+     "type": "obox",
+     "c": [
+      0.52,
+      -1.5,
+      1.7677
+     ],
+     "size": [
+      0.64,
+      0.035,
+      0.035
+     ],
+     "rot": [
+      5.1173,
+      0,
+      0
+     ],
+     "paint": "base"
+    },
+    {
+     "name": "jp_deck_slat",
+     "type": "obox",
+     "c": [
+      0.52,
+      -1.66,
+      1.7534
+     ],
+     "size": [
+      0.64,
+      0.035,
+      0.035
+     ],
+     "rot": [
+      5.1173,
+      0,
+      0
+     ],
+     "paint": "base"
+    },
+    {
+     "name": "jp_engine_hatch",
+     "type": "obox",
+     "c": [
+      0.43,
+      -2.0,
+      1.7129
+     ],
+     "size": [
+      0.66,
+      0.38,
+      0.03
+     ],
+     "rot": [
+      5.1173,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.01,
+     "bevel_skip": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "name": "jp_deck_grille",
+     "type": "obox",
+     "c": [
+      -0.52,
+      -1.42,
+      1.7549
+     ],
+     "size": [
+      0.62,
+      0.62,
+      0.02
+     ],
+     "rot": [
+      5.1173,
+      0,
+      0
+     ],
+     "paint": "grille"
+    },
+    {
+     "name": "jp_deck_slat",
+     "type": "obox",
+     "c": [
+      -0.52,
+      -1.18,
+      1.7963
+     ],
+     "size": [
+      0.64,
+      0.035,
+      0.035
+     ],
+     "rot": [
+      5.1173,
+      0,
+      0
+     ],
+     "paint": "base"
+    },
+    {
+     "name": "jp_deck_slat",
+     "type": "obox",
+     "c": [
+      -0.52,
+      -1.34,
+      1.782
+     ],
+     "size": [
+      0.64,
+      0.035,
+      0.035
+     ],
+     "rot": [
+      5.1173,
+      0,
+      0
+     ],
+     "paint": "base"
+    },
+    {
+     "name": "jp_deck_slat",
+     "type": "obox",
+     "c": [
+      -0.52,
+      -1.5,
+      1.7677
+     ],
+     "size": [
+      0.64,
+      0.035,
+      0.035
+     ],
+     "rot": [
+      5.1173,
+      0,
+      0
+     ],
+     "paint": "base"
+    },
+    {
+     "name": "jp_deck_slat",
+     "type": "obox",
+     "c": [
+      -0.52,
+      -1.66,
+      1.7534
+     ],
+     "size": [
+      0.64,
+      0.035,
+      0.035
+     ],
+     "rot": [
+      5.1173,
+      0,
+      0
+     ],
+     "paint": "base"
+    },
+    {
+     "name": "jp_engine_hatch",
+     "type": "obox",
+     "c": [
+      -0.43,
+      -2.0,
+      1.7129
+     ],
+     "size": [
+      0.66,
+      0.38,
+      0.03
+     ],
+     "rot": [
+      5.1173,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.01,
+     "bevel_skip": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "name": "jp_spare_wheel",
+     "type": "lathe",
+     "p0": [
+      0.6,
+      -2.62,
+      1.74
+     ],
+     "dir": [
+      0,
+      1,
+      0
+     ],
+     "segs": 12,
+     "profile": [
+      [
+       0.07,
+       -0.035
+      ],
+      [
+       0.165,
+       0.006
+      ],
+      [
+       0.2,
+       -0.004
+      ],
+      [
+       0.235,
+       0.016
+      ],
+      [
+       0.235,
+       0.17
+      ]
+     ],
+     "paints": [
+      "base_plain",
+      "base_plain",
+      "rubber",
+      "rubber"
+     ],
+     "cap0": "steel_dark",
+     "_doc": "real: two spare road wheels upright on brackets at the rear of the engine deck (Bradford side x -2.3..-2.6, rear view centres x +-0.61, h 1.67-1.75)"
+    },
+    {
+     "name": "jp_spare_bracket",
+     "type": "box",
+     "min": [
+      0.56,
+      -2.5,
+      1.36
+     ],
+     "max": [
+      0.64,
+      -2.4,
+      1.62
+     ],
+     "paint": "base"
+    },
+    {
+     "name": "jp_spare_wheel",
+     "type": "lathe",
+     "p0": [
+      -0.6,
+      -2.62,
+      1.74
+     ],
+     "dir": [
+      0,
+      1,
+      0
+     ],
+     "segs": 12,
+     "profile": [
+      [
+       0.07,
+       -0.035
+      ],
+      [
+       0.165,
+       0.006
+      ],
+      [
+       0.2,
+       -0.004
+      ],
+      [
+       0.235,
+       0.016
+      ],
+      [
+       0.235,
+       0.17
+      ]
+     ],
+     "paints": [
+      "base_plain",
+      "base_plain",
+      "rubber",
+      "rubber"
+     ],
+     "cap0": "steel_dark",
+     "_doc": "real: two spare road wheels upright on brackets at the rear of the engine deck (Bradford side x -2.3..-2.6, rear view centres x +-0.61, h 1.67-1.75)"
+    },
+    {
+     "name": "jp_spare_bracket",
+     "type": "box",
+     "min": [
+      -0.64,
+      -2.5,
+      1.36
+     ],
+     "max": [
+      -0.56,
+      -2.4,
+      1.62
+     ],
+     "paint": "base"
+    },
+    {
+     "name": "jp_antenna_base",
+     "type": "cyl",
+     "p0": [
+      1.0,
+      -0.98,
+      1.7893
+     ],
+     "p1": [
+      1.0,
+      -0.98,
+      1.9093
+     ],
+     "r": 0.04,
+     "segs": 8,
+     "paint": "base"
+    },
+    {
+     "name": "jp_antenna",
+     "type": "cyl",
+     "p0": [
+      1.0,
+      -0.98,
+      1.9093
+     ],
+     "p1": [
+      1.0,
+      -0.98,
+      3.3093
+     ],
+     "r": 0.007,
+     "segs": 4,
+     "paint": "steel_dark",
+     "r1": 0.0035
+    }
+   ],
+   "markings": {
+    "crosses": [
+     {
+      "c": [
+       1.2285,
+       0.25,
+       1.7
+      ],
+      "u": [
+       0,
+       1,
+       0
+      ],
+      "up": [
+       -0.4778,
+       0.0,
+       0.8785
+      ],
+      "size": 0.3
+     },
+     {
+      "c": [
+       -1.2285,
+       0.25,
+       1.7
+      ],
+      "u": [
+       0,
+       -1,
+       0
+      ],
+      "up": [
+       0.4778,
+       0,
+       0.8785
+      ],
+      "size": 0.3
+     },
+     {
+      "c": [
+       -0.66,
+       -2.442,
+       0.78
+      ],
+      "u": [
+       1,
+       0,
+       0
+      ],
+      "up": [
+       0,
+       0,
+       1
+      ],
+      "size": 0.3
+     }
+    ]
+   },
+   "extras": {
+    "no_kit_parts": [
+     "front_plates"
+    ]
+   }
+  },
+  "brummbaer": {
+   "_doc": "Sturmpanzer IV (Sd.Kfz. 166) 'Brummbaer', series IV (Jun 1944 - Mar 1945): lower series IV casemate, Kugelblende MG 34 upper left, driver's periscope hood, StuG III cupola, redesigned gun collar; without Zimmerit (as built after Sep 1944, like our Pz IV G). Pz IV chassis kept (glacis, nose, spare links, engine deck). References and measurements: design/models/brummbaer/README.md",
+   "drop": [
+    "superstructure",
+    "applique_driver",
+    "driver_visor",
+    "driver_visor_slit",
+    "mg_ball_ring",
+    "mg_ball",
+    "mg_barrel",
+    "side_visor",
+    "side_visor_slit",
+    "crew_hatch",
+    "crew_hatch_hinge",
+    "antenna_base",
+    "antenna",
+    "jack_r",
+    "jack_r_arm",
+    "jack_r_foot",
+    "antenna_trough",
+    "jack_l",
+    "jack_block_l",
+    "crank_r",
+    "crank_r_grip",
+    "tow_cable_r",
+    "tow_cable_r_eye",
+    "fender_item_r",
+    "shovel_l_handle",
+    "shovel_l_blade",
+    "deck_crate",
+    "spare_wheel",
+    "spare_wheel_rack",
+    "spare_wheel_rack_end",
+    "ring_shadow"
+   ],
+   "add": [
+    {
+     "name": "br_casemate",
+     "type": "convex",
+     "points": [
+      [
+       1.44,
+       1.87,
+       1.31
+      ],
+      [
+       1.14,
+       0.83,
+       2.58
+      ],
+      [
+       1.14,
+       -0.78,
+       2.58
+      ],
+      [
+       1.44,
+       -1.05,
+       1.31
+      ],
+      [
+       -1.44,
+       1.87,
+       1.31
+      ],
+      [
+       -1.14,
+       0.83,
+       2.58
+      ],
+      [
+       -1.14,
+       -0.78,
+       2.58
+      ],
+      [
+       -1.44,
+       -1.05,
+       1.31
+      ]
+     ],
+     "paint": "base",
+     "bevel": 0.035,
+     "_doc": "real: Sturmpanzer IV series IV casemate (Bradford 'final version' 4-view): 100 mm front plate @ 39 deg from the hull at y 1.87 to the roof at y 0.83, sides @ 15 deg from 1.44 (fender level 1.31) to 1.14 at the roof 2.58, rear wall @ 12 deg y -1.05 -> -0.78"
+    },
+    {
+     "name": "br_gun_collar",
+     "type": "lathe",
+     "p0": [
+      0.18,
+      1.3115,
+      1.992
+     ],
+     "dir": [
+      0.0,
+      0.7737,
+      0.6336
+     ],
+     "segs": 20,
+     "profile": [
+      [
+       0.58,
+       -0.02
+      ],
+      [
+       0.58,
+       0.04
+      ],
+      [
+       0.54,
+       0.06
+      ],
+      [
+       0.44,
+       0.07
+      ],
+      [
+       0.41,
+       0.12
+      ],
+      [
+       0.33,
+       0.14
+      ]
+     ],
+     "paints": "base_plain",
+     "cap1": "base_plain",
+     "_doc": "real: the redesigned series IV gun collar on the front plate (Bradford front view outer ring R 0.58, raised inner ring R 0.40); round 2: plain dunkelgelb (the box camo drew bullseye bands on the rings)"
+    },
+    {
+     "name": "br_mg_block",
+     "type": "convex",
+     "points": [
+      [
+       -0.52,
+       1.3309,
+       1.921
+      ],
+      [
+       -0.52,
+       0.8723,
+       2.481
+      ],
+      [
+       -0.52,
+       1.36,
+       1.94
+      ],
+      [
+       -0.52,
+       1.24,
+       2.5
+      ],
+      [
+       -1.06,
+       1.3309,
+       1.921
+      ],
+      [
+       -1.06,
+       0.8723,
+       2.481
+      ],
+      [
+       -1.06,
+       1.36,
+       1.94
+      ],
+      [
+       -1.06,
+       1.24,
+       2.5
+      ]
+     ],
+     "paint": "base",
+     "bevel": 0.02,
+     "_doc": "real: series IV Kugelblende block for the MG 34, upper left of the front plate (Bradford front view x -0.50..-1.30, z 1.89-2.54; Saumur / Munster photos)"
+    },
+    {
+     "name": "br_mg_ball",
+     "type": "lathe",
+     "p0": [
+      -0.79,
+      1.29,
+      2.24
+     ],
+     "dir": [
+      0,
+      1,
+      0
+     ],
+     "segs": 12,
+     "profile": [
+      [
+       0.1,
+       0.0
+      ],
+      [
+       0.13,
+       0.03
+      ],
+      [
+       0.13,
+       0.06
+      ],
+      [
+       0.09,
+       0.1
+      ]
+     ],
+     "paints": "base",
+     "cap1": "base"
+    },
+    {
+     "name": "br_mg_barrel",
+     "type": "cyl",
+     "p0": [
+      -0.79,
+      1.39,
+      2.24
+     ],
+     "p1": [
+      -0.79,
+      1.52,
+      2.24
+     ],
+     "r": 0.018,
+     "segs": 6,
+     "paint": "steel_dark"
+    },
+    {
+     "name": "br_driver_hood",
+     "type": "convex",
+     "points": [
+      [
+       -0.765,
+       1.97,
+       1.31
+      ],
+      [
+       -0.765,
+       1.83,
+       1.31
+      ],
+      [
+       -0.135,
+       1.97,
+       1.31
+      ],
+      [
+       -0.135,
+       1.83,
+       1.31
+      ],
+      [
+       -0.69,
+       1.93,
+       1.72
+      ],
+      [
+       -0.69,
+       1.4943,
+       1.72
+      ],
+      [
+       -0.21,
+       1.93,
+       1.72
+      ],
+      [
+       -0.21,
+       1.4943,
+       1.72
+      ]
+     ],
+     "paint": "base",
+     "bevel": 0.02,
+     "_doc": "real: series IV driver's hood with periscopes on the lower front plate, left (Bradford front view x -0.13..-0.77, z 1.31-1.71; top view to y 1.93)"
+    },
+    {
+     "name": "br_driver_periscope",
+     "type": "obox",
+     "c": [
+      -0.45,
+      1.86,
+      1.745
+     ],
+     "size": [
+      0.2,
+      0.1,
+      0.06
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base"
+    },
+    {
+     "name": "br_driver_periscope_glass",
+     "type": "obox",
+     "c": [
+      -0.45,
+      1.915,
+      1.745
+     ],
+     "size": [
+      0.16,
+      0.006,
+      0.025
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "glass"
+    },
+    {
+     "name": "br_mudguard",
+     "type": "convex",
+     "points": [
+      [
+       0.97,
+       2.52,
+       1.33
+      ],
+      [
+       1.47,
+       2.52,
+       1.33
+      ],
+      [
+       0.97,
+       3.0,
+       1.33
+      ],
+      [
+       1.47,
+       3.0,
+       1.33
+      ],
+      [
+       0.97,
+       3.0,
+       0.98
+      ],
+      [
+       1.47,
+       3.0,
+       0.98
+      ],
+      [
+       0.97,
+       2.9,
+       1.1
+      ],
+      [
+       1.47,
+       2.9,
+       1.1
+      ]
+     ],
+     "paint": "base",
+     "bevel": 0.012,
+     "_doc": "real: late front mudguard on each front fender (Bradford top / front views; Saumur photo)"
+    },
+    {
+     "name": "br_mudguard",
+     "type": "convex",
+     "points": [
+      [
+       -0.97,
+       2.52,
+       1.33
+      ],
+      [
+       -1.47,
+       2.52,
+       1.33
+      ],
+      [
+       -0.97,
+       3.0,
+       1.33
+      ],
+      [
+       -1.47,
+       3.0,
+       1.33
+      ],
+      [
+       -0.97,
+       3.0,
+       0.98
+      ],
+      [
+       -1.47,
+       3.0,
+       0.98
+      ],
+      [
+       -0.97,
+       2.9,
+       1.1
+      ],
+      [
+       -1.47,
+       2.9,
+       1.1
+      ]
+     ],
+     "paint": "base",
+     "bevel": 0.012,
+     "_doc": "real: late front mudguard on each front fender (Bradford top / front views; Saumur photo)"
+    },
+    {
+     "name": "br_fender_box",
+     "type": "box",
+     "min": [
+      1.06,
+      1.92,
+      1.3
+     ],
+     "max": [
+      1.42,
+      2.44,
+      1.5
+     ],
+     "paint": "base",
+     "bevel": 0.012,
+     "bevel_skip": [
+      0,
+      0,
+      -1
+     ],
+     "_doc": "real: stowage box on the right front fender (Bradford top view)"
+    },
+    {
+     "name": "br_cupola",
+     "type": "lathe",
+     "p0": [
+      -0.52,
+      -0.43,
+      2.58
+     ],
+     "dir": [
+      0,
+      0,
+      1
+     ],
+     "segs": 16,
+     "profile": [
+      [
+       0.37,
+       0.0
+      ],
+      [
+       0.37,
+       0.07
+      ],
+      [
+       0.33,
+       0.11
+      ],
+      [
+       0.27,
+       0.12
+      ]
+     ],
+     "paints": "base",
+     "cap1": "base",
+     "_doc": "real: StuG III G-type commander's cupola (series IV), left rear of the roof (Bradford top view centre y -0.43, x -0.52)"
+    },
+    {
+     "name": "br_cupola_block",
+     "type": "obox",
+     "c": [
+      -0.2227,
+      -0.2868,
+      2.655
+     ],
+     "size": [
+      0.09,
+      0.06,
+      0.06
+     ],
+     "rot": [
+      0,
+      0,
+      115.7143
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "br_cupola_block",
+     "type": "obox",
+     "c": [
+      -0.4466,
+      -0.1083,
+      2.655
+     ],
+     "size": [
+      0.09,
+      0.06,
+      0.06
+     ],
+     "rot": [
+      0,
+      0,
+      167.1429
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "br_cupola_block",
+     "type": "obox",
+     "c": [
+      -0.7258,
+      -0.172,
+      2.655
+     ],
+     "size": [
+      0.09,
+      0.06,
+      0.06
+     ],
+     "rot": [
+      0,
+      0,
+      218.5714
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "br_cupola_block",
+     "type": "obox",
+     "c": [
+      -0.85,
+      -0.43,
+      2.655
+     ],
+     "size": [
+      0.09,
+      0.06,
+      0.06
+     ],
+     "rot": [
+      0,
+      0,
+      270.0
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "br_cupola_block",
+     "type": "obox",
+     "c": [
+      -0.7258,
+      -0.688,
+      2.655
+     ],
+     "size": [
+      0.09,
+      0.06,
+      0.06
+     ],
+     "rot": [
+      0,
+      0,
+      321.4286
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "br_cupola_block",
+     "type": "obox",
+     "c": [
+      -0.4466,
+      -0.7517,
+      2.655
+     ],
+     "size": [
+      0.09,
+      0.06,
+      0.06
+     ],
+     "rot": [
+      0,
+      0,
+      372.8571
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "br_cupola_block",
+     "type": "obox",
+     "c": [
+      -0.2227,
+      -0.5732,
+      2.655
+     ],
+     "size": [
+      0.09,
+      0.06,
+      0.06
+     ],
+     "rot": [
+      0,
+      0,
+      424.2857
+     ],
+     "paint": "steel_dark"
+    },
+    {
+     "name": "br_cupola_hatch",
+     "type": "cyl",
+     "p0": [
+      -0.52,
+      -0.43,
+      2.69
+     ],
+     "p1": [
+      -0.52,
+      -0.43,
+      2.72
+     ],
+     "r": 0.25,
+     "segs": 14,
+     "paint": "base"
+    },
+    {
+     "name": "br_roof_cover",
+     "type": "obox",
+     "c": [
+      0.92,
+      -0.45,
+      2.6
+     ],
+     "size": [
+      0.27,
+      0.27,
+      0.04
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008,
+     "bevel_skip": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "name": "br_roof_cover",
+     "type": "obox",
+     "c": [
+      0.14,
+      -0.45,
+      2.6
+     ],
+     "size": [
+      0.27,
+      0.27,
+      0.04
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.008,
+     "bevel_skip": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "name": "br_roof_fan",
+     "type": "cyl",
+     "p0": [
+      0.76,
+      0.49,
+      2.58
+     ],
+     "p1": [
+      0.76,
+      0.49,
+      2.63
+     ],
+     "r": 0.15,
+     "segs": 12,
+     "paint": "base"
+    },
+    {
+     "name": "br_loader_hatch",
+     "type": "obox",
+     "c": [
+      -0.45,
+      0.47,
+      2.6
+     ],
+     "size": [
+      0.62,
+      0.42,
+      0.04
+     ],
+     "rot": [
+      0,
+      0,
+      28
+     ],
+     "paint": "base",
+     "bevel": 0.01,
+     "bevel_skip": [
+      0,
+      0,
+      -1
+     ],
+     "_doc": "real: loader's hatch, angled on the roof front left (Bradford top view)"
+    },
+    {
+     "name": "br_pistol_port",
+     "type": "lathe",
+     "p0": [
+      1.2198,
+      0.8,
+      2.2
+     ],
+     "dir": [
+      0.9732,
+      0,
+      0.2299
+     ],
+     "segs": 10,
+     "profile": [
+      [
+       0.085,
+       0.0
+      ],
+      [
+       0.085,
+       0.035
+      ],
+      [
+       0.06,
+       0.045
+      ]
+     ],
+     "paints": "base",
+     "cap1": "base"
+    },
+    {
+     "name": "br_pistol_port",
+     "type": "lathe",
+     "p0": [
+      -1.2198,
+      0.8,
+      2.2
+     ],
+     "dir": [
+      -0.9732,
+      0,
+      0.2299
+     ],
+     "segs": 10,
+     "profile": [
+      [
+       0.085,
+       0.0
+      ],
+      [
+       0.085,
+       0.035
+      ],
+      [
+       0.06,
+       0.045
+      ]
+     ],
+     "paints": "base",
+     "cap1": "base"
+    },
+    {
+     "name": "br_pistol_port",
+     "type": "lathe",
+     "p0": [
+      1.208,
+      -0.45,
+      2.25
+     ],
+     "dir": [
+      0.9732,
+      0,
+      0.2299
+     ],
+     "segs": 10,
+     "profile": [
+      [
+       0.085,
+       0.0
+      ],
+      [
+       0.085,
+       0.035
+      ],
+      [
+       0.06,
+       0.045
+      ]
+     ],
+     "paints": "base",
+     "cap1": "base"
+    },
+    {
+     "name": "br_pistol_port",
+     "type": "lathe",
+     "p0": [
+      -1.208,
+      -0.45,
+      2.25
+     ],
+     "dir": [
+      -0.9732,
+      0,
+      0.2299
+     ],
+     "segs": 10,
+     "profile": [
+      [
+       0.085,
+       0.0
+      ],
+      [
+       0.085,
+       0.035
+      ],
+      [
+       0.06,
+       0.045
+      ]
+     ],
+     "paints": "base",
+     "cap1": "base"
+    },
+    {
+     "name": "br_rear_door",
+     "type": "obox",
+     "c": [
+      0.25,
+      -0.9016,
+      2.1042
+     ],
+     "size": [
+      0.8,
+      0.04,
+      0.62
+     ],
+     "rot": [
+      167.9977,
+      0,
+      0
+     ],
+     "paint": "base",
+     "bevel": 0.01,
+     "_doc": "real: two-leaf door in the casemate rear wall (Bradford rear view)"
+    },
+    {
+     "name": "br_antenna_base",
+     "type": "cyl",
+     "p0": [
+      1.05,
+      -1.2,
+      1.7
+     ],
+     "p1": [
+      1.05,
+      -1.2,
+      1.82
+     ],
+     "r": 0.04,
+     "segs": 8,
+     "paint": "base"
+    },
+    {
+     "name": "br_antenna",
+     "type": "cyl",
+     "p0": [
+      1.05,
+      -1.2,
+      1.82
+     ],
+     "p1": [
+      1.05,
+      -1.2,
+      3.22
+     ],
+     "r": 0.007,
+     "segs": 4,
+     "paint": "steel_dark",
+     "r1": 0.0035
+    }
+   ],
+   "markings": {
+    "crosses": [
+     {
+      "c": [
+       1.2547,
+       0.05,
+       2.12
+      ],
+      "u": [
+       0,
+       1,
+       0
+      ],
+      "up": [
+       -0.2299,
+       0.0,
+       0.9732
+      ],
+      "size": 0.4
+     },
+     {
+      "c": [
+       -1.2547,
+       0.05,
+       2.12
+      ],
+      "u": [
+       0,
+       -1,
+       0
+      ],
+      "up": [
+       0.2299,
+       0,
+       0.9732
+      ],
+      "size": 0.4
+     },
+     {
+      "c": [
+       -0.66,
+       -2.442,
+       0.78
+      ],
+      "u": [
+       1,
+       0,
+       0
+      ],
+      "up": [
+       0,
+       0,
+       1
+      ],
+      "size": 0.3
+     }
+    ]
+   }
+  }
+ },
+ "turrets": {
+  "jagdpanzer_iv": {
+   "_doc": "Gun mount (ADR 0037): the cast 'Saukopf' mantlet, which traverses with the gun (pivot at the gun axis just behind the front plate, 0.19 m right of the centre line, as built). Top 1.86 at y 1.8-2.0 (Bradford side), widest 0.86 at y 1.95 (round 2: rounder, fatter dome as the Saumur casting; top view 0.72), blunt snout 0.27 at y 2.49 (side / top 2.53)",
+   "pivot": [
+    0.19,
+    1.66,
+    1.45
+   ],
+   "extras": {
+    "no_kit_parts": [
+     "schuerzen_turret"
+    ]
+   },
+   "parts": [
+    {
+     "name": "saukopf",
+     "type": "convex",
+     "points": [
+      [
+       0.5957,
+       1.4904,
+       1.6376
+      ],
+      [
+       0.487,
+       1.3223,
+       1.7721
+      ],
+      [
+       0.2987,
+       1.2253,
+       1.8498
+      ],
+      [
+       0.0813,
+       1.2253,
+       1.8498
+      ],
+      [
+       -0.107,
+       1.3223,
+       1.7721
+      ],
+      [
+       -0.2157,
+       1.4904,
+       1.6376
+      ],
+      [
+       -0.2157,
+       1.6846,
+       1.4824
+      ],
+      [
+       -0.107,
+       1.8527,
+       1.3479
+      ],
+      [
+       0.0813,
+       1.9497,
+       1.2702
+      ],
+      [
+       0.2987,
+       1.9497,
+       1.2702
+      ],
+      [
+       0.487,
+       1.8527,
+       1.3479
+      ],
+      [
+       0.5957,
+       1.6846,
+       1.4824
+      ],
+      [
+       0.6053,
+       1.95,
+       1.6302
+      ],
+      [
+       0.4941,
+       1.95,
+       1.7692
+      ],
+      [
+       0.3013,
+       1.95,
+       1.8494
+      ],
+      [
+       0.0787,
+       1.95,
+       1.8494
+      ],
+      [
+       -0.1141,
+       1.95,
+       1.7692
+      ],
+      [
+       -0.2253,
+       1.95,
+       1.6302
+      ],
+      [
+       -0.2253,
+       1.95,
+       1.4698
+      ],
+      [
+       -0.1141,
+       1.95,
+       1.3308
+      ],
+      [
+       0.0787,
+       1.95,
+       1.2506
+      ],
+      [
+       0.3013,
+       1.95,
+       1.2506
+      ],
+      [
+       0.4941,
+       1.95,
+       1.3308
+      ],
+      [
+       0.6053,
+       1.95,
+       1.4698
+      ],
+      [
+       0.5474,
+       2.15,
+       1.5999
+      ],
+      [
+       0.4516,
+       2.15,
+       1.7209
+      ],
+      [
+       0.2858,
+       2.15,
+       1.7908
+      ],
+      [
+       0.0942,
+       2.15,
+       1.7908
+      ],
+      [
+       -0.0716,
+       2.15,
+       1.7209
+      ],
+      [
+       -0.1674,
+       2.15,
+       1.5999
+      ],
+      [
+       -0.1674,
+       2.15,
+       1.4601
+      ],
+      [
+       -0.0716,
+       2.15,
+       1.3391
+      ],
+      [
+       0.0942,
+       2.15,
+       1.2692
+      ],
+      [
+       0.2858,
+       2.15,
+       1.2692
+      ],
+      [
+       0.4516,
+       2.15,
+       1.3391
+      ],
+      [
+       0.5474,
+       2.15,
+       1.4601
+      ],
+      [
+       0.4508,
+       2.31,
+       1.5544
+      ],
+      [
+       0.3809,
+       2.31,
+       1.6485
+      ],
+      [
+       0.2599,
+       2.31,
+       1.7028
+      ],
+      [
+       0.1201,
+       2.31,
+       1.7028
+      ],
+      [
+       -0.0009,
+       2.31,
+       1.6485
+      ],
+      [
+       -0.0708,
+       2.31,
+       1.5544
+      ],
+      [
+       -0.0708,
+       2.31,
+       1.4456
+      ],
+      [
+       -0.0009,
+       2.31,
+       1.3515
+      ],
+      [
+       0.1201,
+       2.31,
+       1.2972
+      ],
+      [
+       0.2599,
+       2.31,
+       1.2972
+      ],
+      [
+       0.3809,
+       2.31,
+       1.3515
+      ],
+      [
+       0.4508,
+       2.31,
+       1.4456
+      ],
+      [
+       0.3542,
+       2.43,
+       1.5038
+      ],
+      [
+       0.3102,
+       2.43,
+       1.5711
+      ],
+      [
+       0.234,
+       2.43,
+       1.6099
+      ],
+      [
+       0.146,
+       2.43,
+       1.6099
+      ],
+      [
+       0.0698,
+       2.43,
+       1.5711
+      ],
+      [
+       0.0258,
+       2.43,
+       1.5038
+      ],
+      [
+       0.0258,
+       2.43,
+       1.4262
+      ],
+      [
+       0.0698,
+       2.43,
+       1.3589
+      ],
+      [
+       0.146,
+       2.43,
+       1.3201
+      ],
+      [
+       0.234,
+       2.43,
+       1.3201
+      ],
+      [
+       0.3102,
+       2.43,
+       1.3589
+      ],
+      [
+       0.3542,
+       2.43,
+       1.4262
+      ],
+      [
+       0.3204,
+       2.49,
+       1.4824
+      ],
+      [
+       0.2855,
+       2.49,
+       1.5384
+      ],
+      [
+       0.2249,
+       2.49,
+       1.5707
+      ],
+      [
+       0.1551,
+       2.49,
+       1.5707
+      ],
+      [
+       0.0945,
+       2.49,
+       1.5384
+      ],
+      [
+       0.0596,
+       2.49,
+       1.4824
+      ],
+      [
+       0.0596,
+       2.49,
+       1.4176
+      ],
+      [
+       0.0945,
+       2.49,
+       1.3616
+      ],
+      [
+       0.1551,
+       2.49,
+       1.3293
+      ],
+      [
+       0.2249,
+       2.49,
+       1.3293
+      ],
+      [
+       0.2855,
+       2.49,
+       1.3616
+      ],
+      [
+       0.3204,
+       2.49,
+       1.4176
+      ]
+     ],
+     "paint": "base",
+     "bevel": 0.02
+    }
+   ]
+  },
+  "brummbaer": {
+   "_doc": "Gun mount (ADR 0037): the ball (Kugelblende) of the StuH 43, centre 6 cm ahead of the front plate on the gun axis (z 2.03, 0.18 m right: Bradford front view 0.20, top view 0.16); a sphere, so it looks the same at every yaw",
+   "pivot": [
+    0.18,
+    1.3579,
+    2.03
+   ],
+   "extras": {
+    "no_kit_parts": [
+     "schuerzen_turret"
+    ]
+   },
+   "parts": [
+    {
+     "name": "ball",
+     "type": "lathe",
+     "p0": [
+      0.18,
+      1.3579,
+      2.03
+     ],
+     "dir": [
+      0,
+      1,
+      0
+     ],
+     "segs": 16,
+     "profile": [
+      [
+       0.06,
+       -0.295
+      ],
+      [
+       0.15,
+       -0.26
+      ],
+      [
+       0.225,
+       -0.195
+      ],
+      [
+       0.275,
+       -0.11
+      ],
+      [
+       0.295,
+       0.0
+      ],
+      [
+       0.275,
+       0.11
+      ],
+      [
+       0.225,
+       0.195
+      ],
+      [
+       0.15,
+       0.26
+      ],
+      [
+       0.08,
+       0.29
+      ]
+     ],
+     "paints": "base",
+     "cap0": "base",
+     "cap1": "base"
+    }
+   ]
+  }
+ },
+ "mount_guns": {
+  "Gun_kwk40_l48_jagdpanzer_iv": {
+   "_doc": "7.5 cm PaK 39 L/48 tube (same tube as the KwK 40 L/48) without muzzle brake (mid / late production, Saumur photo): tube radii as the pz4g L/48 (+15 % for the game camera), thread protector ring at the muzzle. Round 2 (critic: a hairline at far zoom): tube +12 % toward the muzzle (drawn \u00d8 0.15-0.165; real ~0.11 at the ring) and a value step: plain dunkelgelb (no camo) shaded x0.45 (linear; about x0.70 in sRGB) = a darker tube against the hull (art_style game-camera exceptions). Muzzle 3.97 m ahead of the hull centre (Bradford tube end 3.93 + ring; with the early brake 4.36)",
+   "gun": "kwk40_l48",
+   "turret": "jagdpanzer_iv",
+   "trunnion": [
+    0.19,
+    1.66,
+    1.45
+   ],
+   "segs": 16,
+   "check": {
+    "hull_centre_to_muzzle": 3.97,
+    "gun_axis_z": 1.45
+   },
+   "paints": "base_plain",
+   "profile": [
+    [
+     2.25,
+     0.125
+    ],
+    [
+     2.56,
+     0.125
+    ],
+    [
+     2.58,
+     0.1
+    ],
+    [
+     2.7,
+     0.094
+    ],
+    [
+     2.72,
+     0.084
+    ],
+    [
+     3.2,
+     0.082
+    ],
+    [
+     3.9,
+     0.075
+    ],
+    [
+     3.905,
+     0.088
+    ],
+    [
+     3.97,
+     0.088
+    ]
+   ]
+  },
+  "Gun_stuh43_150": {
+   "_doc": "15 cm StuH 43 L/12 (series IV: StuH 43/1): conical root out of the ball, cylindrical tube \u00d8 0.34 (lip 0.37) with a lipped muzzle (Saumur / Munster photos; Bradford side / top: sleeve \u00d8 0.37-0.38, muzzle 2.38-2.50 ahead of the hull centre). Real size (Bradford side 0.32 / top 0.37; no exaggeration needed: twice the L/48 tube)",
+   "gun": "stuh43_150",
+   "turret": "brummbaer",
+   "trunnion": [
+    0.18,
+    1.3579,
+    2.03
+   ],
+   "segs": 16,
+   "check": {
+    "hull_centre_to_muzzle": 2.42,
+    "gun_axis_z": 2.03
+   },
+   "profile": [
+    [
+     1.3579,
+     0.15
+    ],
+    [
+     1.5579,
+     0.215
+    ],
+    [
+     1.6079,
+     0.25
+    ],
+    [
+     1.6679000000000002,
+     0.245
+    ],
+    [
+     1.9179000000000002,
+     0.172
+    ],
+    [
+     2.33,
+     0.17
+    ],
+    [
+     2.34,
+     0.185
+    ],
+    [
+     2.42,
+     0.185
+    ]
+   ]
+  }
+ },
+ "data_proposal": {
+  "_doc": "Measured on the conversion models (drawings: design/models/jagdpanzer_iv, design/models/brummbaer); applied in memory by check_variants.gd -- pz4g --proposal res://assets/source/tanks/specs/pz4g_variants.json. Changes against data/tanks/germany/pz4g.json: jagdpanzer_iv / brummbaer get `model` {hull, turret} and the measured `shape` (see the READMEs' data tables); the other configurations are copied unchanged.",
+  "tank": {
+   "configurations": [
+    {
+     "id": "short_75",
+     "name": "Short 75 mm (L/24)",
+     "role": "medium",
+     "price": 0,
+     "stock": true,
+     "abilities": {
+      "E": "quick_lay"
+     },
+     "guns": [
+      {
+       "gun": "kwk37_l24",
+       "price": 0,
+       "stock": true,
+       "requires": null
+      }
+     ],
+     "labels": [
+      "game_fit"
+     ],
+     "note": "The short 75 is historical on the Ausf. F / F1; on the late G chassis it is a game fit. E quick_lay: the proposal's suggestion."
+    },
+    {
+     "id": "long_75",
+     "name": "Long 75 mm (L/48)",
+     "role": "medium",
+     "price": 400,
+     "stock": false,
+     "abilities": {
+      "E": "vision_port_shot"
+     },
+     "guns": [
+      {
+       "gun": "kwk40_l48",
+       "price": 0,
+       "stock": true,
+       "requires": null
+      }
+     ],
+     "note": "David 2026-11-30 (sandbox feedback): the long 75 is the L/48 only; the L/43 is out of the configuration (data/guns/kwk40_l43.json stays as an unused data file, the art spec still lists its variant). The configuration keeps its price 400 (no balancing): the L/48 is now reached for 400 instead of 400 + 600. E vision_port_shot: E = vision_port_shot: Zeiss TZF 5b/5f sights are the textbook 'good optics' case; the NbK 39 turret smoke dischargers of early G were dropped in 1943 (and smoke_screen is already the medium role's Q)."
+    },
+    {
+     "id": "howitzer_105",
+     "name": "10.5 cm howitzer (game fit)",
+     "role": "medium",
+     "price": 500,
+     "stock": false,
+     "abilities": {
+      "E": "demo_shot"
+     },
+     "guns": [
+      {
+       "gun": "kwk_105_pz4",
+       "price": 0,
+       "stock": true,
+       "requires": null
+      }
+     ],
+     "model": {
+      "turret": "pz4_105"
+     },
+     "labels": [
+      "game_fit"
+     ],
+     "note": "Game fit (no production Pz IV carried a 10.5 cm gun). art: no pz4_105 turret model yet, the view keeps the base turret."
+    },
+    {
+     "id": "engineer",
+     "name": "Engineer (game conversion)",
+     "role": "support",
+     "planned": true,
+     "abilities": {
+      "E": "rapid_construction"
+     },
+     "labels": [
+      "game_fit"
+     ],
+     "note": "Game conversion of the Pz IV chassis; how it fights is open (ADR 0026)."
+    },
+    {
+     "id": "jagdpanzer_iv",
+     "name": "Jagdpanzer IV (long 75 mm)",
+     "role": "td",
+     "price": 700,
+     "stock": false,
+     "abilities": {
+      "E": "smoke_dischargers"
+     },
+     "guns": [
+      {
+       "gun": "kwk40_l48",
+       "price": 0,
+       "stock": true,
+       "requires": null
+      }
+     ],
+     "casemate": true,
+     "gun_arc_deg": 12,
+     "shape": {
+      "hull": {
+       "length_m": 6.0,
+       "width_m": 2.88,
+       "height_m": 1.87,
+       "front_inset_from_m": 0.74,
+       "front_top_inset_m": 1.25,
+       "rear_inset_from_m": 1.55,
+       "rear_top_inset_m": 2.0
+      },
+      "muzzle": {
+       "barrel_length_m": 3.97,
+       "height_m": 1.45
+      }
+     },
+     "armour": {
+      "front": {
+       "mm": 60,
+       "slope_deg": 50
+      },
+      "side": {
+       "mm": 30,
+       "slope_deg": 15
+      },
+      "rear": {
+       "mm": 20,
+       "slope_deg": 20
+      },
+      "roof_mm": 20
+     },
+     "note": "Historical: Jagdpanzer IV / Sd.Kfz. 162 with the 7.5 cm PaK 39 L/48 (Dec 1943 - Nov 1944, the L/70 IV/70 is not this fit; the PaK 39 has the same ballistics as the KwK 40 L/48, so data/guns/kwk40_l48.json is reused). Casemate, no turret box, gun arc 12 deg each side (12 left / 10 right in sources). Game armour = the real front: superstructure 60 @ 50, upper hull 60 @ 45, lower hull 50 @ 45-55 (Achtung Panzer, Panzernet; later production 80 mm, not used), sides superstructure 30 @ 30 / hull 30 @ 0 -> 30 @ 15, rear 20 @ 35 / 20 @ 11 -> 20 @ 20, roof 20. Hit box measured off the published dimensions (estimated): hull 6.85 x 2.88, superstructure roof 1.75 (the 1.85 m overall includes the commander's cupola), front leans from 0.5 m up to 1.45 m behind the nose at the roof (two sloped plates), gun axis ~1.25 m. The muzzle: real tip ~5.0 m from the hull centre (hull nose 3.43 + 1.59 m overhang: 8.44 m with gun); because the gun's barrel_length_m (4.12, from the KwK 40 file) overrides the configuration's shape.muzzle, the sim currently puts the tip at 4.12 m, ~0.9 m short (the 5.0 is recorded here for when the order changes). hp stays the family's 600 (no hp key). E smoke_dischargers: the proposal's suggestion (the Jagdpanzer IV carried Nebelkerzen racks, not a launcher; a game choice). No model yet (needs a new casemate model, ADR 0026).",
+     "refs": [
+      "Achtung Panzer! 'Jagdpanzer IV' (achtungpanzer.com, via web.archive.org): armour mm/angle superstructure front 60/50, upper hull 60/45, lower hull 50/45, sides 30/30 and 30/0, rear 20/35 and 20/11, top 20, mantlet 80 Saukopf; 24-25 t, 6.85 x 3.17 (with skirts) x 1.85 m, 79 rounds, 40 km/h",
+      "wardrawings.be 'Jagdpanzer IV' (via web search snippet): lower hull 50 mm / 35 deg, upper hull 60 / 45, superstructure 60 / 40 (angles from the horizontal)",
+      "panzernet.net 'Jagdpanzer IV': superstructure front 60 mm @ 50 deg, upper hull plate 60 @ 45, lower 50 @ 55, sides 30-40 @ 30, roof 20, rear 30",
+      "Wikipedia 'Jagdpanzer IV' (en): based on the Ausf. H chassis, 8.5 m with the L/70, 3.17 m wide with skirts, 1.85 m, 4 crew; Pak 39 L/48 first production variant (Jan - Nov 1944)",
+      "germanwarmachine.com 'Jagdpanzer IV': gun mount traverse 12 deg left / 10 right, elevation -8 / +10, 79 rounds; War Thunder wiki: -8 / +15 deg, +/-12 deg",
+      "wehrmacht-history.com 'Jagdpanzer IV': 6.85 m, 79 rounds, 25 t"
+     ],
+     "estimated": [
+      "price",
+      "shape",
+      "gun_arc_deg",
+      "armour (blend)",
+      "abilities.E"
+     ],
+     "historical": {
+      "variant": "Jagdpanzer IV Sd.Kfz. 162, 7.5 cm PaK 39 L/48, Dec 1943 - Nov 1944 (about 769 built)",
+      "weight_t": 24.0,
+      "weight_t_note": "24-25 t (Achtung Panzer); 25.8 t is the IV/70(V) with the L/70",
+      "crew": 4,
+      "max_speed_kmh": 40,
+      "max_speed_kmh_note": "road, Achtung Panzer / wehrmacht-history.com; Wikipedia 35 km/h (IV/70); cross-country 18 km/h; nose-heavy 'Guderian-Ente'",
+      "gun_elevation_deg": [
+       -8,
+       15
+      ],
+      "gun_traverse_deg": "12 left / 10 right",
+      "ammo_stowage": 79,
+      "mg_ammo_stowage": 1200,
+      "dimensions_m": {
+       "hull_length": 6.85,
+       "length_gun_forward": 8.44,
+       "width_over_tracks": 2.88,
+       "width_with_skirts": 3.17,
+       "height_overall": 1.85,
+       "superstructure_roof_height": "1.75 (estimated)",
+       "gun_axis_height": "1.25 (estimated)"
+      },
+      "armour": {
+       "hull": {
+        "front": {
+         "mm": 60,
+         "slope_deg": 45
+        },
+        "side": {
+         "mm": 30,
+         "slope_deg": 0
+        },
+        "rear": {
+         "mm": 20,
+         "slope_deg": 11
+        },
+        "roof_mm": 10
+       },
+       "superstructure": {
+        "front": {
+         "mm": 60,
+         "slope_deg": 50
+        },
+        "side": {
+         "mm": 30,
+         "slope_deg": 30
+        },
+        "rear": {
+         "mm": 20,
+         "slope_deg": 35
+        },
+        "roof_mm": 20
+       }
+      },
+      "armour_note": "lower hull front 50 mm @ 45-55; later production 80 mm superstructure front (not used); gun mantlet 80 mm cast Saukopf on late vehicles; road wheels: 8 per side (4 bogie pairs) dia 0.47, 3-4 return rollers, track 400 mm (Pz IV running gear)"
+     },
+     "model": {
+      "hull": "jagdpanzer_iv",
+      "turret": "jagdpanzer_iv"
+     }
+    },
+    {
+     "id": "brummbaer",
+     "name": "Brummb\u00e4r (15 cm)",
+     "role": "heavy",
+     "price": 800,
+     "stock": false,
+     "abilities": {
+      "E": "demo_shot"
+     },
+     "guns": [
+      {
+       "gun": "stuh43_150",
+       "price": 0,
+       "stock": true,
+       "requires": null
+      }
+     ],
+     "casemate": true,
+     "gun_arc_deg": 10,
+     "hp": 750,
+     "shape": {
+      "hull": {
+       "length_m": 6.0,
+       "width_m": 2.88,
+       "height_m": 2.58,
+       "front_inset_from_m": 1.0,
+       "front_top_inset_m": 2.13,
+       "rear_inset_from_m": 1.75,
+       "rear_top_inset_m": 2.18
+      },
+      "muzzle": {
+       "barrel_length_m": 2.42,
+       "height_m": 2.03
+      }
+     },
+     "armour": {
+      "front": {
+       "mm": 100,
+       "slope_deg": 40
+      },
+      "side": {
+       "mm": 40,
+       "slope_deg": 10
+      },
+      "rear": {
+       "mm": 25,
+       "slope_deg": 10
+      },
+      "roof_mm": 20
+     },
+     "mobility": {
+      "speed_mult": 0.9,
+      "accel_mult": 0.85,
+      "turn_mult": 0.9
+     },
+     "note": "Historical vehicle: Sturmpanzer IV Brummb\u00e4r (Sd.Kfz. 166, 306 built Apr 1943 - Mar 1945), 15 cm StuH 43 L/12 in a casemate on the Pz IV G/H chassis; heavy is a game role (ADR 0026). hp 750 = +25 % on the family's 600; mobility x0.9 speed, x0.85 accel, x0.9 turn (28.2 t on the 23.6-25 t chassis, 'overloaded, prone to breakdowns', Wikipedia; real road speed 35-40 km/h). Armour: casemate front 100 mm @ 40 deg (Tank Encyclopedia; hull front 80 mm or 50+30, 40 mm @ 12 for the hull plate in another source), casemate sides 50 mm @ 15, hull sides 30, casemate rear 30, hull rear 20, roof 20 (+10 engine deck 10): game set 100 @ 40 front, side 40 @ 10 (casemate 50 / hull 30 blend), rear 25 @ 10, roof 20. Hit box (estimated, no drawing measured): hull 5.93 x 2.88 (Sch\u00fcrzen not included: use the pz4_schuerzen kit), superstructure roof 2.35 (the 2.52 m overall includes the commander's cupola / hatch), front leans from 1.05 m up to 1.7 m behind the nose at the roof (the driver's block juts out ahead of the steep 100 mm plate), gun axis 1.8 m, tip ~2.6 m from the hull centre (a 1.8 m tube in a ball mount). Gun arc 10 each side: not found, estimated. No model yet.",
+     "refs": [
+      "Wikipedia 'Brummb\u00e4r' (en): 5.93 x 2.88 x 2.52 m, 28.2 t, crew 5, front 100 mm, 15 cm StuH 43 L/12 with 38 rounds, HL 120 TRM 300 PS, 40 km/h road / 24 off-road, 306 built, overloaded chassis",
+      "Tank Encyclopedia 'Sturmpanzer IV Ausf.IV' (tanks-encyclopedia.com): 100 mm at 40 deg front, 40 mm / 12 deg front hull, 50 mm / 15 deg casemate sides, 30 mm hull sides, 30 mm / 25 / 0 deg casemate rear, 20 mm / 10 deg hull rear, top / bottom 10",
+      "historyofwar.org 'Sturmpanzer IV / Brummb\u00e4r': superstructure 100 / 50 / 30 / 20+10, hull 80 / 30 / 20 / 10",
+      "valka.cz 'Sturmgesch\u00fctz IV f\u00fcr 15 cm Sturmhaubitze 43' (Jentz-based): hull front 50+30 (80 from 6/1943), lower front 30+30, sides 30, rear 20; superstructure front 100, sides 50, rear 30, roof 20",
+      "panzernet.net 'Brummb\u00e4r': hull front 100 / 80, sides 30, rear 20; fighting compartment 100 / 50 / 30; 35 km/h, 130 km cross-country",
+      "wehrmacht-history.com 'Sturmpanzer IV Brummb\u00e4r': 38 rounds, 2 x MG 34 with 600 rounds"
+     ],
+     "estimated": [
+      "price",
+      "hp",
+      "mobility",
+      "shape",
+      "gun_arc_deg",
+      "armour (blend)",
+      "abilities.E"
+     ],
+     "historical": {
+      "variant": "Sturmpanzer IV (Sd.Kfz. 166), series I-IV, 15 cm StuH 43 L/12 (the StuH 43/1 from series III is 800 kg lighter)",
+      "weight_t": 28.2,
+      "crew": 5,
+      "crew_note": "driver, commander, gunner, two loaders",
+      "max_speed_kmh": 40,
+      "max_speed_kmh_note": "Wikipedia / historyofwar 40 road, 24 off-road; Panzernet 35",
+      "ammo_stowage": 38,
+      "mg_ammo_stowage": 600,
+      "dimensions_m": {
+       "hull_length": 5.93,
+       "width_over_tracks": 2.88,
+       "height_overall": 2.52,
+       "superstructure_roof_height": "2.35 (estimated)",
+       "gun_axis_height": "1.8 (estimated)"
+      },
+      "armour": {
+       "hull": {
+        "front": {
+         "mm": 80,
+         "slope_deg": 12
+        },
+        "side": {
+         "mm": 30,
+         "slope_deg": 0
+        },
+        "rear": {
+         "mm": 20,
+         "slope_deg": 10
+        },
+        "roof_mm": 10
+       },
+       "superstructure": {
+        "front": {
+         "mm": 100,
+         "slope_deg": 40
+        },
+        "side": {
+         "mm": 50,
+         "slope_deg": 15
+        },
+        "rear": {
+         "mm": 30,
+         "slope_deg": 12
+        },
+        "roof_mm": 20
+       }
+      },
+      "armour_note": "the superstructure front slope is quoted 'at 40 deg' (Tank Encyclopedia, Wikipedia-derived); measured from vertical assumed. Running gear as the Pz IV (8 road wheels per side, 400 mm track); the first two road wheels were steel-rimmed internally sprung on later vehicles; Sch\u00fcrzen fitted on all vehicles"
+     },
+     "model": {
+      "hull": "brummbaer",
+      "turret": "brummbaer"
+     }
+    }
+   ]
+  }
+ }
 }

@@ -5,12 +5,19 @@
   "models": {
     "pz4g": {
       "scene": "res://assets/models/tanks/pz4g.glb",
-      "offset_m": [0.0, 0.0, 0.0]
+      "offset_m": [0.0, 0.0, 0.0],
+      "configurations": {
+        "jagdpanzer_iv": {"team_plate_position_m": [-0.19, 0.44, 1.36], "team_plate_size_m": [0.6, 0.45]},
+        "brummbaer": {"team_plate_position_m": [0.07, 0.57, 1.31], "team_plate_size_m": [0.6, 0.45]}
+      }
     },
     "m4_75": {
       "scene": "res://assets/models/tanks/m4_75.glb",
       "offset_m": [0.0, 0.0, 0.0],
-      "team_plate_position_m": [0.0, 0.79, -0.1]
+      "team_plate_position_m": [0.0, 0.79, -0.1],
+      "configurations": {
+        "m10": {"team_plate_position_m": [0.0, 0.79, -0.28], "team_plate_size_m": [0.7, 0.45]}
+      }
     },
     "pz2": {
       "scene": "res://assets/models/tanks/pz2.glb",
