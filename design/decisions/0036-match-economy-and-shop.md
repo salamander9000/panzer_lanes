@@ -50,3 +50,7 @@ map, and what the shop commands look like for players and bots alike.
 - Owning everything makes late matches flexible (switch roles at the HQ within caps); if that feels too strong,
   David can bring the refund back (questions in APPROVALS).
 - The gold curve is reported by `tools/match_smoke.sh --gold-curve`; tuning waits for match bots and batches.
+
+## Amendment (2026-12-01, David)
+Ownership instead of refunds stays for now. Whether upgrades inside a tank should also need XP earned in that tank
+(play a new tank before you can max it) is parked until David has played a 5v5 with bots ([QUESTIONS](../QUESTIONS.md) Q4).

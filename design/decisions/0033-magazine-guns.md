@@ -32,3 +32,6 @@ then a long wait. The sim had only "one shot per reload".
   ring shows the magazine reload and "n/N" rounds left.
 - The bots hold the trigger while the usual fire gates hold and stop when they fail (aim, no pen / ricochet).
 - Balance numbers (rounds, interval, damage per round, reload) are first guesses until the balance pass.
+
+## Amendment (2026-12-01, David)
+Kept as built: a partly used clip is kept and the magazine reloads only when empty ("leave it as is, fine for now").

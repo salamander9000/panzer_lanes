@@ -35,3 +35,7 @@ changing the duel / sandbox (and its pinned hashes) and so that gold and match b
   picks a winner.
 - Later-war wave units by time band and friendly fire on units are open; see
   [progression As built](../specs/progression.md#as-built).
+
+## Amendment (2026-12-01, David): no friendly fire
+No friendly fire anywhere: shells pass through every friendly tank, wave unit and structure (they still hit
+enemies, walls, houses and the ground). Closes B112. Bots no longer need an ally-in-the-line check.

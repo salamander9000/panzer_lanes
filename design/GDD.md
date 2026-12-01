@@ -57,7 +57,7 @@ progression.
   strafing, no gears. Heavier tanks turn and accelerate slower. [controls_camera](specs/controls_camera.md)
 - **Turret**: follows the mouse at the tank's traverse speed; casemate tank destroyers have a limited gun arc and aim
   with the hull.
-- **Gun**: left click fires a visible shell that follows a real arc: fast guns fly flat, slow HEAT guns lob over cover and can hit roofs ([ADR 0020](decisions/0020-ballistic-shells-heat.md)); reload per gun; better guns are upgrades. Autocannons and MGs (Pz II / Luchs 20 mm, Stuart twin .50) fire from a magazine: hold to fire a clip of fast, low-damage rounds, then a long magazine reload ([ADR 0033](decisions/0033-magazine-guns.md)).
+- **Gun**: left click fires a visible shell that follows a real arc: fast guns fly flat, slow HEAT guns lob over cover and can hit roofs ([ADR 0020](decisions/0020-ballistic-shells-heat.md)); reload per gun; better guns are upgrades. No friendly fire: shells pass through your own tanks, waves and structures ([ADR 0034 amendment](decisions/0034-match-units-in-the-sim.md#amendment-2026-12-01-david-no-friendly-fire)). Autocannons and MGs (Pz II / Luchs 20 mm, Stuart twin .50) fire from a magazine: hold to fire a clip of fast, low-damage rounds, then a long magazine reload ([ADR 0033](decisions/0033-magazine-guns.md)).
 - **Armour**: one set per tank, front / side / rear plus roof, used for hull and turret alike ([ADR 0023](decisions/0023-one-armour-set-per-tank.md)). Angling raises effective armour; too much
   angle shows the side. Your hull outline shows how strong you are toward each visible enemy.
   [tank_combat](specs/tank_combat.md)
