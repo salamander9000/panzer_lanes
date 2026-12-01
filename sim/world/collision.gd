@@ -22,6 +22,11 @@ const PUSH_SKIN: float = 1.0e-4
 const UNIT_NEAR_MARGIN_M: float = 4.0
 ## Passes of the unit push-out per tick (a push along one tank's axis can leave a small overlap with a second tank).
 const UNIT_YIELD_PASSES: int = 2
+## The obstacles a tank can touch in a tick are looked up once per tank within this margin (m) of its hull box; a tank pushed farther than
+## [constant NEAR_SLACK_M] from where the list was made gets the full scan for the rest of its turn. The hull is rigid, so its box moves
+## by exactly the push: a box that did not meet the grown box then cannot meet the moved hull. Purely a speed-up, the pushes are the same.
+const NEAR_MARGIN_M: float = 3.0
+const NEAR_SLACK_M: float = 2.9
 
 
 ## Separating-axis test of two convex polygons. Returns `{hit: false}` or `{hit: true, normal, depth, point}`:
@@ -78,29 +83,62 @@ static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEve
 	var map := state.map
 	var hulls: Array[ConvexPoly] = []
 	hulls.resize(tanks.size())
-	for _iter in ITERATIONS:
+	var obstacles := map.obstacles
+	var obstacle_bounds := map.obstacle_bounds()
+	var waters := map.water
+	var water_bounds := map.water_bounds()
+	var near_base: Array[Vector2] = []   # per tank: where its near lists were made
+	near_base.resize(tanks.size())
+	var near_obstacles: Array[PackedInt32Array] = []
+	near_obstacles.resize(tanks.size())
+	var near_water: Array[PackedInt32Array] = []
+	near_water.resize(tanks.size())
+	for iter in ITERATIONS:
 		var moved := false
-		for t in tanks:
-			hulls[t.id] = t.hull_obb().to_poly() if t.alive else null
+		if iter == 0:   # a hull only changes when its tank is pushed, and every push rebuilds it: later passes reuse the polygons
+			for t in tanks:
+				hulls[t.id] = t.hull_obb().to_poly() if t.alive else null
 		for t in tanks:
 			if not t.alive:
 				continue
-			for ob in map.obstacles:
-				if _tank_vs_poly(t, hulls, ob.poly, ob.id, state, rules, previous, now, events):
-					moved = true
-			for wa in map.water:   # tanks cannot cross water (shells and sight do)
-				if _tank_vs_poly(t, hulls, wa.poly, wa.id, state, rules, previous, now, events):
-					moved = true
+			var hull := hulls[t.id]
+			if iter == 0 or absf(t.pos.x - near_base[t.id].x) > NEAR_SLACK_M or absf(t.pos.y - near_base[t.id].y) > NEAR_SLACK_M:
+				# the obstacles near the hull (grown by the margin), valid while the tank stays within NEAR_SLACK_M of where they were found
+				near_base[t.id] = t.pos
+				near_obstacles[t.id] = _near_boxes(obstacle_bounds, hull)
+				near_water[t.id] = _near_boxes(water_bounds, hull)
+			if _tank_vs_list(t, hulls, obstacles, obstacle_bounds, near_obstacles[t.id], near_base[t.id], state, rules, previous, now, events):
+				moved = true
+			hull = hulls[t.id]
+			if absf(t.pos.x - near_base[t.id].x) > NEAR_SLACK_M or absf(t.pos.y - near_base[t.id].y) > NEAR_SLACK_M:
+				near_base[t.id] = t.pos   # the obstacles pushed it out of the range of the lists: make them again
+				near_obstacles[t.id] = _near_boxes(obstacle_bounds, hull)
+				near_water[t.id] = _near_boxes(water_bounds, hull)
+			if _tank_vs_list(t, hulls, waters, water_bounds, near_water[t.id], near_base[t.id], state, rules, previous, now, events):   # no crossing water (shells and sight do)
+				moved = true
+			hull = hulls[t.id]
 			for w in state.wrecks:
-				if _tank_vs_poly(t, hulls, w.poly, w.id, state, rules, previous, now, events):
+				var wp := w.poly
+				if wp.max_pt.x < hull.min_pt.x or hull.max_pt.x < wp.min_pt.x \
+						or wp.max_pt.y < hull.min_pt.y or hull.max_pt.y < wp.min_pt.y:
+					continue
+				if _tank_vs_poly(t, hulls, wp, w.id, state, rules, previous, now, events):
 					moved = true
+					hull = hulls[t.id]
 			if _tank_vs_bounds(t, hulls, state, rules, previous, now, events):
 				moved = true
-		for i in tanks.size():
+		var n_tanks := tanks.size()
+		for i in n_tanks:
 			if not tanks[i].alive:
 				continue
-			for j in range(i + 1, tanks.size()):
-				if tanks[j].alive and _tank_vs_tank(tanks[i], tanks[j], hulls, state, rules, previous, now, events):
+			for j in range(i + 1, n_tanks):
+				if not tanks[j].alive:
+					continue
+				var ha := hulls[i]   # box reject inline (the hulls change when a pair is pushed, so read them fresh)
+				var hb := hulls[j]
+				if ha.max_pt.x < hb.min_pt.x or hb.max_pt.x < ha.min_pt.x or ha.max_pt.y < hb.min_pt.y or hb.max_pt.y < ha.min_pt.y:
+					continue
+				if _tank_vs_tank(tanks[i], tanks[j], hulls, state, rules, previous, now, events):
 					moved = true
 		if not moved:
 			break
@@ -185,6 +223,48 @@ static func unit_blocked_by_tank(state: MatchState, u: UnitState, pos: Vector2, 
 		if sat(poly, t.hull_obb().to_poly())["hit"]:
 			return true
 	return false
+
+
+## The indices (ascending) of the boxes in [param bounds] (4 numbers per box) that meet [param hull]'s box grown by [constant NEAR_MARGIN_M].
+static func _near_boxes(bounds: PackedFloat64Array, hull: ConvexPoly) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var lo_x := hull.min_pt.x - NEAR_MARGIN_M
+	var lo_y := hull.min_pt.y - NEAR_MARGIN_M
+	var hi_x := hull.max_pt.x + NEAR_MARGIN_M
+	var hi_y := hull.max_pt.y + NEAR_MARGIN_M
+	for i in bounds.size() >> 2:
+		var o := i * 4
+		if bounds[o + 2] < lo_x or bounds[o] > hi_x or bounds[o + 3] < lo_y or bounds[o + 1] > hi_y:
+			continue
+		out.append(i)
+	return out
+
+
+## Tank [param t] against the obstacles of [param list] (in order) whose index is in [param near] (made at [param base], see
+## [constant NEAR_MARGIN_M]); true when it was pushed. Leaving the slack mid-way finishes the list with every remaining index.
+static func _tank_vs_list(t: TankState, hulls: Array[ConvexPoly], list: Array[ObstacleDef], bounds: PackedFloat64Array,
+		near: PackedInt32Array, base: Vector2, state: MatchState, rules: SimRules, previous: Dictionary, now: Dictionary,
+		events: Array[SimEvent]) -> bool:
+	var moved := false
+	var full := false
+	var k := 0
+	var n := near.size()
+	var hull := hulls[t.id]
+	while k < n:
+		var i := k if full else near[k]
+		k += 1
+		var o := i * 4   # the box test of `sat` inline: most pairs are far apart
+		if bounds[o + 2] < hull.min_pt.x or hull.max_pt.x < bounds[o] or bounds[o + 3] < hull.min_pt.y or hull.max_pt.y < bounds[o + 1]:
+			continue
+		var ob := list[i]
+		if _tank_vs_poly(t, hulls, ob.poly, ob.id, state, rules, previous, now, events):
+			moved = true
+			hull = hulls[t.id]
+			if not full and (absf(t.pos.x - base.x) > NEAR_SLACK_M or absf(t.pos.y - base.y) > NEAR_SLACK_M):
+				full = true   # pushed out of the guaranteed range: every obstacle after this one gets the box test
+				k = i + 1
+				n = list.size()
+	return moved
 
 
 ## True the first time this contact is seen in the tick.

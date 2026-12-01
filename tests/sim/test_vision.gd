@@ -251,3 +251,63 @@ func test_different_vision_ranges_stay_asymmetric() -> void:
 	var m := _pair(120.0, opts, [[0, "t_med"], [1, "t_heavy"]])
 	assert_true(Vision.can_see(m.state, 1, 0))
 	assert_false(Vision.can_see(m.state, 0, 1), "by design: the shorter-sighted tank does not see it")
+
+
+# --- the box prefilter of the line tests gives what the plain ten-line test gives --------------------------------------
+
+## The sight rule written out without any prefilter: range, then the ten lines in order against every high polygon of the map.
+func _plain_can_see(state: MatchState, viewer_id: int, target_id: int) -> bool:
+	var me := state.tanks[viewer_id]
+	var e := state.tanks[target_id]
+	if not me.alive or me.pos.distance_to(e.pos) > Vision.sight_range(state, me, e):
+		return false
+	var high: Array[ConvexPoly] = []
+	for ob in state.map.obstacles:
+		if ob.high:
+			high.append(ob.poly)
+	var lo := me if me.id < e.id else e
+	var hi := e if me.id < e.id else me
+	var none: Array[WreckState] = []
+	if not Vision.segment_blocked(lo.pivot(), hi.pivot(), high, none):
+		return true
+	if not Vision.segment_blocked(lo.pos, hi.pos, high, none):
+		return true
+	for c in hi.hull_obb().corners():
+		if not Vision.segment_blocked(lo.pivot(), c, high, none):
+			return true
+	for c in lo.hull_obb().corners():
+		if not Vision.segment_blocked(c, hi.pivot(), high, none):
+			return true
+	return false
+
+
+func test_can_see_and_the_team_view_equal_the_plain_test_among_many_obstacles() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var obstacles: Array = []
+	for i in 30:
+		obstacles.append(["ob%d" % i, "high" if i % 4 != 0 else "low", Vector2(rng.randf_range(-45, 45), rng.randf_range(-45, 45)),
+				rng.randf_range(1, 10), rng.randf_range(1, 10)])
+	var m := SimTestUtil.new_match(_opts(obstacles, true), [[0, "t_med"], [0, "t_med"], [1, "t_med"], [1, "t_med"]])
+	var seen_some := false
+	var hidden_some := false
+	for trial in 60:
+		for id in 4:
+			SimTestUtil.place(m, id, Vector2(rng.randf_range(-48, 48), rng.randf_range(-48, 48)), rng.randf_range(0, 360))
+		var expected_team: Array[Array] = [[], []]
+		for a in 4:
+			for b in 4:
+				if m.state.tanks[a].team == m.state.tanks[b].team:
+					continue
+				var plain := _plain_can_see(m.state, a, b)
+				assert_eq(Vision.can_see(m.state, a, b), plain, "trial %d: %d sees %d" % [trial, a, b])
+				seen_some = seen_some or plain
+				hidden_some = hidden_some or (not plain and m.state.tanks[a].pos.distance_to(m.state.tanks[b].pos) < 100.0)
+				if plain and not (expected_team[m.state.tanks[a].team] as Array).has(b):
+					(expected_team[m.state.tanks[a].team] as Array).append(b)
+		for team in 2:
+			var ids: Array = expected_team[team]
+			ids.sort()
+			var got := Vision.team_visible_enemies(m.state, team)
+			assert_eq(Array(got), ids, "trial %d team %d" % [trial, team])
+	assert_true(seen_some and hidden_some, "the trials contain both seen and blocked pairs")

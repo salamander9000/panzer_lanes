@@ -148,3 +148,115 @@ func test_collision_resolution_is_deterministic() -> void:
 			m.step({0: TankCommand.make(1.0, 0.2), 1: TankCommand.make(1.0, -0.1)})
 		hashes.append(m.state_hash())
 	assert_eq(hashes[0], hashes[1])
+
+
+# --- the box / near-list rejects of resolve_all give exactly what the plain scan gives --------------------------------
+
+## The plain algorithm (every tank against every obstacle, water and wreck of the map in order, then bounds, then pairs; 4 passes), written
+## without any reject, to compare `Collision.resolve_all` with. Returns the contact keys.
+func _reference_resolve(state: MatchState, rules: SimRules) -> Array[String]:
+	var now: Dictionary = {}
+	var tanks := state.tanks
+	for _iter in Collision.ITERATIONS:
+		var moved := false
+		for t in tanks:
+			if not t.alive:
+				continue
+			var lists: Array = [state.map.obstacles, state.map.water, state.wrecks]
+			for list: Array in lists:
+				for ob in list:
+					var r := Collision.sat(t.hull_obb().to_poly(), ob.poly)
+					if not r["hit"]:
+						continue
+					t.pos += (r["normal"] as Vector2) * (float(r["depth"]) + Collision.PUSH_SKIN)
+					var key := "o:%d:%s" % [t.id, ob.id]
+					if not now.has(key):
+						now[key] = true
+						t.speed *= rules.speed_keep_mult
+					moved = true
+			var poly := t.hull_obb().to_poly()
+			var push := Vector2.ZERO
+			if poly.min_pt.x < state.map.bounds_min.x:
+				push.x = state.map.bounds_min.x - poly.min_pt.x
+			elif poly.max_pt.x > state.map.bounds_max.x:
+				push.x = state.map.bounds_max.x - poly.max_pt.x
+			if poly.min_pt.y < state.map.bounds_min.y:
+				push.y = state.map.bounds_min.y - poly.min_pt.y
+			elif poly.max_pt.y > state.map.bounds_max.y:
+				push.y = state.map.bounds_max.y - poly.max_pt.y
+			if push != Vector2.ZERO:
+				t.pos += push + push.sign() * Collision.PUSH_SKIN
+				var bkey := "b:%d" % t.id
+				if not now.has(bkey):
+					now[bkey] = true
+					t.speed *= rules.speed_keep_mult
+				moved = true
+		for i in tanks.size():
+			for j in range(i + 1, tanks.size()):
+				var r2 := Collision.sat(tanks[i].hull_obb().to_poly(), tanks[j].hull_obb().to_poly())
+				if not r2["hit"]:
+					continue
+				var a := tanks[i]
+				var b := tanks[j]
+				var share_a := rules.push_share(a.def.mass_class)
+				var share_b := rules.push_share(b.def.mass_class)
+				var frac_a := 0.5 if share_a + share_b <= 0.0 else share_a / (share_a + share_b)
+				var push2 := (r2["normal"] as Vector2) * (float(r2["depth"]) + Collision.PUSH_SKIN)
+				a.pos += push2 * frac_a
+				b.pos -= push2 * (1.0 - frac_a)
+				var tkey := "t:%d:%d" % [a.id, b.id]
+				if not now.has(tkey):
+					now[tkey] = true
+					a.speed *= rules.tank_speed_keep_mult
+					b.speed *= rules.tank_speed_keep_mult
+				moved = true
+		if not moved:
+			break
+	var keys: Array[String] = []
+	for key: String in now:
+		keys.append(key)
+	keys.sort()
+	return keys
+
+
+func test_resolve_all_equals_the_plain_scan_on_a_crowded_map() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var obstacles: Array = []
+	for i in 40:   # boxes up to 18 m (a push from deep inside is several metres), some of them water, scattered over 90 x 90 m
+		var o := SimTestUtil.box("ob%d" % i, "high" if i % 3 != 0 else "low", Vector2(rng.randf_range(-45, 45), rng.randf_range(-45, 45)),
+				rng.randf_range(2, 18), rng.randf_range(2, 18), rng.randf_range(0, 90))
+		if i % 7 == 0:
+			o["terrain"] = "water"
+			o.erase("height")
+		obstacles.append(o)
+	var m := SimTestUtil.new_match(_map_with(obstacles))
+	var rules := m.rules
+	var w := WreckState.from_tank(m.state.tanks[0], -1)
+	w.id = "wreck_9"
+	for trial in 80:
+		w.poly = Obb.make(Vector2(rng.randf_range(-40, 40), rng.randf_range(-40, 40)), rng.randf_range(0, 6.0), 6.0, 3.0).to_poly()
+		var wrecks: Array[WreckState] = []
+		if trial % 2 == 0:
+			wrecks.append(w)
+		m.state.wrecks = wrecks
+		for id in 2:   # near the bounds now and then
+			var spread := 98.0 if trial % 5 == 0 else 50.0
+			SimTestUtil.place(m, id, Vector2(rng.randf_range(-spread, spread), rng.randf_range(-spread, spread)), rng.randf_range(0, 360))
+			m.state.tanks[id].speed = 4.0
+		m.state.contacts = [] as Array[String]
+		var before: Array[Dictionary] = []
+		for t in m.state.tanks:
+			before.append({"pos": t.pos, "speed": t.speed})
+		var ref_keys := _reference_resolve(m.state, rules)
+		var ref_pos: Array[Vector2] = [m.state.tanks[0].pos, m.state.tanks[1].pos]
+		var ref_speed: Array[float] = [m.state.tanks[0].speed, m.state.tanks[1].speed]
+		for id in 2:
+			m.state.tanks[id].pos = before[id]["pos"]
+			m.state.tanks[id].speed = before[id]["speed"]
+		var events: Array[SimEvent] = []
+		Collision.resolve_all(m.state, rules, events)
+		for id in 2:
+			assert_eq(m.state.tanks[id].pos, ref_pos[id], "trial %d tank %d position" % [trial, id])
+			assert_eq(m.state.tanks[id].speed, ref_speed[id], "trial %d tank %d speed" % [trial, id])
+		assert_eq(m.state.contacts, ref_keys, "trial %d contacts" % trial)

@@ -17,6 +17,19 @@ var objectives: Array[ObjectiveDef] = []
 var starts: Dictionary = {}
 ## Seats per team the map is made for (`team_size`, default 5): the shop's caps table is chosen by it.
 var team_size: int = 5
+## Lazy caches of [method obstacle_bounds], [method water_bounds] and [method high_polys] (the lists never change after the map is built; the cached
+## size catches a test that adds one).
+var _obstacle_bounds: PackedFloat64Array = PackedFloat64Array()
+var _obstacle_bounds_n: int = -1
+var _water_bounds: PackedFloat64Array = PackedFloat64Array()
+var _water_bounds_n: int = -1
+var _high_polys: Array[ConvexPoly] = []
+var _high_polys_n: int = -1
+var _high_obstacles: Array[ObstacleDef] = []
+var _high_bounds: PackedFloat64Array = PackedFloat64Array()
+var _high_obstacles_n: int = -1
+var _repair_objectives: Array[ObjectiveDef] = []
+var _repair_objectives_n: int = -1
 
 
 ## [param rules] gives the default heights of obstacles without `height_m`.
@@ -78,6 +91,76 @@ static func from_dict(map_id: String, d: Dictionary, rules: SimRules) -> MapDef:
 			})
 		m.starts[scenario] = seats
 	return m
+
+
+## Axis-aligned bounds of [member obstacles] as a flat array `[min_x, min_z, max_x, max_z]` per obstacle (collision's cheap reject; cached).
+func obstacle_bounds() -> PackedFloat64Array:
+	if _obstacle_bounds_n != obstacles.size():
+		_obstacle_bounds = MapDef._bounds_of(obstacles)
+		_obstacle_bounds_n = obstacles.size()
+	return _obstacle_bounds
+
+
+## The same for [member water].
+func water_bounds() -> PackedFloat64Array:
+	if _water_bounds_n != water.size():
+		_water_bounds = MapDef._bounds_of(water)
+		_water_bounds_n = water.size()
+	return _water_bounds
+
+
+## The polygons of the `high` obstacles in map order (what blocks sight; cached, read-only for callers).
+func high_polys() -> Array[ConvexPoly]:
+	if _high_polys_n != obstacles.size():
+		var out: Array[ConvexPoly] = []
+		for ob in obstacles:
+			if ob.high:
+				out.append(ob.poly)
+		_high_polys = out
+		_high_polys_n = obstacles.size()
+	return _high_polys
+
+
+## The `high` obstacles in map order (what stops shells and sight; cached, read-only for callers) and their boxes, laid out like
+## [method obstacle_bounds].
+func high_obstacles() -> Array[ObstacleDef]:
+	_sync_high()
+	return _high_obstacles
+
+
+func high_bounds() -> PackedFloat64Array:
+	_sync_high()
+	return _high_bounds
+
+
+func _sync_high() -> void:
+	if _high_obstacles_n == obstacles.size():
+		return
+	var list: Array[ObstacleDef] = []
+	for ob in obstacles:
+		if ob.high:
+			list.append(ob)
+	_high_obstacles = list
+	_high_bounds = MapDef._bounds_of(list)
+	_high_obstacles_n = obstacles.size()
+
+
+## The `repair` objectives (repair yards) in file order (cached, read-only for callers).
+func repair_objectives() -> Array[ObjectiveDef]:
+	if _repair_objectives_n != objectives.size():
+		_repair_objectives = objectives_of_kind(&"repair")
+		_repair_objectives_n = objectives.size()
+	return _repair_objectives
+
+
+static func _bounds_of(list: Array[ObstacleDef]) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	for ob in list:
+		out.append(ob.poly.min_pt.x)
+		out.append(ob.poly.min_pt.y)
+		out.append(ob.poly.max_pt.x)
+		out.append(ob.poly.max_pt.y)
+	return out
 
 
 ## Scenario names, sorted.

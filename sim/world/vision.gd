@@ -37,20 +37,53 @@ static func can_see(state: MatchState, viewer_id: int, target_id: int) -> bool:
 		return false
 	if me.pos.distance_to(e.pos) > sight_range(state, me, e):
 		return false
+	return _lines_clear(state, me, e)
+
+
+## The line part of [method can_see] (range already checked): the same segments in the same order, always from the lower id's point to the
+## higher id's.
+static func _lines_clear(state: MatchState, me: TankState, e: TankState) -> bool:
 	var high := high_polys(state)
 	# the line test does not depend on who looks: the same segments, always drawn from the lower id's point to the higher
 	# id's, so that with equal ranges "A sees B" is exactly "B sees A"
 	var lo := me if me.id < e.id else e
 	var hi := e if me.id < e.id else me
-	if not _blocked(state, lo.pivot(), hi.pivot(), high):
+	var lo_pivot := lo.pivot()
+	var hi_pivot := hi.pivot()
+	var hi_corners := hi.hull_obb().corners()
+	var lo_corners := lo.hull_obb().corners()
+	# every line ends inside the box of the two hulls and pivots: only the obstacles whose box meets it can block one
+	var lo_x := minf(lo_pivot.x, hi_pivot.x)
+	var lo_y := minf(lo_pivot.y, hi_pivot.y)
+	var hi_x := maxf(lo_pivot.x, hi_pivot.x)
+	var hi_y := maxf(lo_pivot.y, hi_pivot.y)
+	lo_x = minf(lo_x, minf(lo.pos.x, hi.pos.x))
+	lo_y = minf(lo_y, minf(lo.pos.y, hi.pos.y))
+	hi_x = maxf(hi_x, maxf(lo.pos.x, hi.pos.x))
+	hi_y = maxf(hi_y, maxf(lo.pos.y, hi.pos.y))
+	for c in hi_corners:
+		lo_x = minf(lo_x, c.x)
+		lo_y = minf(lo_y, c.y)
+		hi_x = maxf(hi_x, c.x)
+		hi_y = maxf(hi_y, c.y)
+	for c in lo_corners:
+		lo_x = minf(lo_x, c.x)
+		lo_y = minf(lo_y, c.y)
+		hi_x = maxf(hi_x, c.x)
+		hi_y = maxf(hi_y, c.y)
+	var near: Array[ConvexPoly] = []
+	for p in high:
+		if not (p.max_pt.x < lo_x or p.min_pt.x > hi_x or p.max_pt.y < lo_y or p.min_pt.y > hi_y):
+			near.append(p)
+	if not _blocked(state, lo_pivot, hi_pivot, near):
 		return true
-	if not _blocked(state, lo.pos, hi.pos, high):
+	if not _blocked(state, lo.pos, hi.pos, near):
 		return true
-	for c in hi.hull_obb().corners():
-		if not _blocked(state, lo.pivot(), c, high):
+	for c in hi_corners:
+		if not _blocked(state, lo_pivot, c, near):
 			return true
-	for c in lo.hull_obb().corners():
-		if not _blocked(state, c, hi.pivot(), high):
+	for c in lo_corners:
+		if not _blocked(state, c, hi_pivot, near):
 			return true
 	return false
 
@@ -75,17 +108,50 @@ static func team_visible_enemies(state: MatchState, team: int) -> Array[int]:
 	var high: Array[ConvexPoly] = []
 	if not viewers.is_empty():
 		high = high_polys(state)
+	var own: Array[TankState] = []   # the team's living tanks and their sight ranges (the same for every target)
+	var own_ranges := PackedFloat64Array()
+	for v in state.tanks:
+		if v.team == team and v.alive:
+			own.append(v)
+			own_ranges.append(own_range(state, v))
+	var viewer_xyr := PackedFloat64Array()   # centre and sight_m of each viewing unit, flat
+	for v in viewers:
+		viewer_xyr.append(v.pos.x)
+		viewer_xyr.append(v.pos.y)
+		viewer_xyr.append(v.def.sight_m)
+	var ar := state.ability_rules
 	for t in state.tanks:
 		if t.team == team or not t.alive:
 			continue
+		var cap := INF   # a target in active ambush is seen only within the cap ([method sight_range])
+		if ar != null and Abilities.is_ambushed(t):
+			cap = ar.ambush_sight_cap_m
 		var seen := false
-		for v in state.tanks:
-			if v.team == team and v.alive and can_see(state, v.id, t.id):
+		for k in own.size():
+			var v := own[k]
+			if v.pos.distance_to(t.pos) > minf(own_ranges[k], cap):
+				continue
+			if _lines_clear(state, v, t):
 				seen = true
 				break
 		if not seen and not viewers.is_empty():
-			for v in viewers:
-				if _unit_sees_tank(state, v, t, high):
+			var corners := PackedVector2Array()   # the target's hull corners, made when a unit is in range ([method _unit_sees_tank])
+			var have_corners := false
+			for k in viewers.size():
+				var o := k * 3
+				var r := viewer_xyr[o + 2]
+				if r > cap:
+					r = cap
+				# |dx| <= distance: a unit clearly outside the box of its range is out of range (0.01 m covers float rounding)
+				if absf(viewer_xyr[o] - t.pos.x) > r + 0.01 or absf(viewer_xyr[o + 1] - t.pos.y) > r + 0.01:
+					continue
+				var v := viewers[k]
+				if v.pos.distance_to(t.pos) > r:
+					continue
+				if not have_corners:
+					corners = t.hull_obb().corners()
+					have_corners = true
+				if _line_seen(state, v.pos, v.own_poly, t.pos, corners, null, high):
 					seen = true
 					break
 		if seen:
@@ -186,13 +252,9 @@ const _NO_WRECKS: Array[WreckState] = []
 
 ## The `high` obstacle polygons of the state's map, in map order.
 static func high_polys(state: MatchState) -> Array[ConvexPoly]:
-	var out: Array[ConvexPoly] = []
 	if state.map == null:
-		return out
-	for ob in state.map.obstacles:
-		if ob.high:
-			out.append(ob.poly)
-	return out
+		return []
+	return state.map.high_polys()   # cached on the map: callers must not change the array
 
 
 ## True when the segment `a -> b` crosses any of [param polys] or a wreck hull of [param wrecks]. Sight passes no wrecks and neither
@@ -293,26 +355,48 @@ static func team_visible_units(state: MatchState, team: int) -> Array[int]:
 		return out
 	var viewers := unit_viewers(state, team)
 	var tanks: Array[TankState] = []
+	var tank_ranges := PackedFloat64Array()   # own_range of each viewing tank (the same for every unit)
 	for v in state.tanks:
 		if v.team == team and v.alive:
 			tanks.append(v)
+			tank_ranges.append(own_range(state, v))
+	var viewer_xyr := PackedFloat64Array()   # centre and sight_m of each viewing unit, flat
+	for v in viewers:
+		viewer_xyr.append(v.pos.x)
+		viewer_xyr.append(v.pos.y)
+		viewer_xyr.append(v.def.sight_m)
 	var high := high_polys(state)
 	for u in state.units:
 		if not u.is_active() or u.team == team:
 			continue
-		var corners := _corners_of(u)
+		var corners := PackedVector2Array()   # built when a viewer is in range
+		var have_corners := false
 		var seen := false
-		for v in tanks:
-			if v.pos.distance_to(u.pos) <= own_range(state, v) \
-					and _line_seen(state, v.pivot(), null, u.pos, corners, u.own_poly, high):
-				seen = true
-				break
-		if not seen:
-			for v in viewers:
-				if v.pos.distance_to(u.pos) <= v.def.sight_m \
-						and _line_seen(state, v.pos, v.own_poly, u.pos, corners, u.own_poly, high):
+		var upos := u.pos
+		for k in tanks.size():
+			var v := tanks[k]
+			if v.pos.distance_to(upos) <= tank_ranges[k]:
+				if not have_corners:
+					corners = _corners_of(u)
+					have_corners = true
+				if _line_seen(state, v.pivot(), null, upos, corners, u.own_poly, high):
 					seen = true
 					break
+		if not seen:
+			for k in viewers.size():
+				var o := k * 3
+				var r := viewer_xyr[o + 2]
+				# |dx| <= distance: a viewer clearly outside the box of its range is out of range (0.01 m covers float rounding)
+				if absf(viewer_xyr[o] - upos.x) > r + 0.01 or absf(viewer_xyr[o + 1] - upos.y) > r + 0.01:
+					continue
+				var v := viewers[k]
+				if v.pos.distance_to(upos) <= v.def.sight_m:
+					if not have_corners:
+						corners = _corners_of(u)
+						have_corners = true
+					if _line_seen(state, v.pos, v.own_poly, upos, corners, u.own_poly, high):
+						seen = true
+						break
 		if seen:
 			out.append(u.id)
 	return out
