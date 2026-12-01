@@ -65,7 +65,15 @@
   "starts": {
     "hq": [
       {"team": 0, "pos": [-245, 0], "heading_deg": 90},
-      {"team": 1, "pos": [245, 0], "heading_deg": 270}
+      {"team": 0, "pos": [-245, -9], "heading_deg": 90},
+      {"team": 0, "pos": [-245, 9], "heading_deg": 90},
+      {"team": 0, "pos": [-236, -5], "heading_deg": 90},
+      {"team": 0, "pos": [-236, 5], "heading_deg": 90},
+      {"team": 1, "pos": [245, 0], "heading_deg": 270},
+      {"team": 1, "pos": [245, 9], "heading_deg": 270},
+      {"team": 1, "pos": [245, -9], "heading_deg": 270},
+      {"team": 1, "pos": [236, 5], "heading_deg": 270},
+      {"team": 1, "pos": [236, -5], "heading_deg": 270}
     ],
     "free_roam": [
       {"team": 0, "pos": [-100, 0], "heading_deg": 90},

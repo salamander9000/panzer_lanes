@@ -820,8 +820,11 @@ def build_lanes_01():
 	b.box("ridge_w", "rock", -110, -62, 50, 8, 0, "high", 10.0, terrain="cliff")
 	b.box("wall_escape_w", "wall", -75, -118, 14, 1.2, 0, "low", 1.0)
 
-	b.start("hq", 0, -245, 0, 90)
-	b.start("hq", 1, 245, 0, 270)
+	# five places per team for 5v5 (B127, match-bots): the n-th tank of a team starts / respawns on the n-th place
+	for x, z in ((-245, 0), (-245, -9), (-245, 9), (-236, -5), (-236, 5)):
+		b.start("hq", 0, x, z, 90)
+	for x, z in ((-245, 0), (-245, -9), (-245, 9), (-236, -5), (-236, 5)):
+		b.start("hq", 1, -x, -z, 270)
 	b.start("free_roam", 0, -100, 0, 90)
 	b.start("free_roam", 1, 245, 0, 270)
 	b.start("mid_duel", 0, -35, 0, 90)
