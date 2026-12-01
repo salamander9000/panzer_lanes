@@ -150,7 +150,56 @@ def node_key(name, table):
 
 # ------------------------------------------------------------------------------------------------ unwrap
 
-def unwrap(uniq, cfg):
+def strip_decals(ob, defs, pj, mark_names):
+	"""Delete the builder's marking decal faces (palette cells named in paint.markings, lying in a marking's plane and
+	extent) and return the indices of the faces left in the marking regions (they get more texels)."""
+	sp, size = pj["swatch_px"], pj["size"]
+	per_row = size // sp
+	off = pj["edge_wear"]["swatch_index_offset"]
+	idx_names = {}
+	for nm, s_ in pj["swatches"].items():
+		if nm in mark_names:
+			idx_names[s_["index"]] = nm
+			idx_names[s_["index"] + off] = nm
+	mw = ob.matrix_world
+	bm = bmesh.new()
+	bm.from_mesh(ob.data)
+	uvl = bm.loops.layers.uv[0]
+	regs = []
+	for m in defs:
+		c, u, up = (np.asarray(m[k], dtype=np.float64) for k in ("c", "u", "up"))
+		n = np.cross(u, up)
+		ext = (m.get("size") or m.get("height", 0.2) * (len(m.get("text", "")) * 0.9 + 0.4)) * 0.75 + 0.06
+		regs.append((c, u, up, n, ext, 0.06 if m["kind"] == "star" else 0.03))
+
+	def region(f):
+		p = np.asarray(mw @ f.calc_center_median(), dtype=np.float64)
+		fn = np.asarray((mw.to_3x3() @ f.normal).normalized(), dtype=np.float64)
+		for c, u, up, n, ext, dzmax in regs:
+			r = p - c
+			if abs(r @ u) < ext and abs(r @ up) < ext and abs(r @ n) < dzmax and fn @ n > 0.6:
+				return True
+		return False
+	dead = []
+	for f in bm.faces:
+		uv = sum((l[uvl].uv for l in f.loops), start=f.loops[0][uvl].uv * 0) / len(f.loops)
+		row = int((1.0 - uv.y) * size)
+		if row >= pj["swatch_rows"] * sp:
+			continue
+		i = (row // sp) * per_row + int(uv.x * size) // sp
+		if i in idx_names and region(f):
+			dead.append(f)
+	if dead:
+		bmesh.ops.delete(bm, geom=dead, context="FACES")
+	bm.faces.index_update()
+	keep = {f.index for f in bm.faces if region(f)}
+	bm.to_mesh(ob.data)
+	bm.free()
+	log("decals: %s -%d faces, %d faces in marking regions" % (ob.name, len(dead), len(keep)))
+	return keep
+
+
+def unwrap(uniq, cfg, mark_faces=None):
 	uc = cfg["unwrap"]
 	bpy.ops.object.select_all(action="DESELECT")
 	for ob in uniq:
@@ -183,6 +232,9 @@ def unwrap(uniq, cfg):
 			area = sum(f.calc_area() for f in isl)
 			nz = sum(f.normal.z * f.calc_area() for f in isl) / max(area, 1e-9)
 			s = f_node * (uc["down_facing"] if nz < -0.35 else 1.0)
+			mf = (mark_faces or {}).get(ob.name)
+			if mf and area < uc["marking_island_max_m2"] and any(f.index in mf for f in isl):
+				s *= uc["marking_density"]  # small marked faces (turret bin, plates) get finer texels
 			if area < 1e-5:  # degenerate (zero-area) faces: average_islands_scale can blow them up to the whole tile
 				s = 0.0
 			if s == 1.0:
@@ -700,6 +752,32 @@ def push_pull(img, mask):
 	return out
 
 
+def soften_boundaries(img, cov, pid, radius):
+	"""Antialias hard paint boundaries (tyre / disc, hub, swatch edges): texels within `radius` px of a texel with
+	another paint id (same island: both covered) take a box blur of the covered neighbourhood. Markings (-2) untouched."""
+	edge = np.zeros(pid.shape, dtype=bool)
+	for dy, dx in ((0, 1), (1, 0)):
+		a, b = pid, np.roll(pid, (-dy, -dx), (0, 1))
+		ca, cb = cov, np.roll(cov, (-dy, -dx), (0, 1))
+		e = (a != b) & ca & cb & (a >= 0) & (b >= 0)
+		edge |= e | np.roll(e, (dy, dx), (0, 1))
+	for _ in range(max(0, radius - 1)):
+		edge = edge | np.roll(edge, 1, 0) | np.roll(edge, -1, 0) | np.roll(edge, 1, 1) | np.roll(edge, -1, 1)
+	edge &= cov & (pid >= 0)
+	w = cov.astype(np.float32)
+	acc = np.zeros_like(img)
+	wacc = np.zeros_like(w)
+	r = radius
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			acc += np.roll(img * w[..., None], (dy, dx), (0, 1))
+			wacc += np.roll(w, (dy, dx), (0, 1))
+	blur = acc / np.maximum(wacc, 1e-6)[..., None]
+	out = img.copy()
+	out[edge] = blur[edge]
+	return out
+
+
 def save_png(arr, path):
 	"""arr: (H,W,3) values 0..1 as they go into the file (no colour conversion), Blender row order."""
 	h, w = arr.shape[:2]
@@ -801,6 +879,12 @@ def composite(P, cfg, density, oid_names, out_dir):
 	g = lambda k: P[k].reshape(SIZE * SIZE, -1)[I] if P[k].ndim == 3 else P[k].ravel()[I]
 	puv, vcol, valpha, pos, nrm = g("puv"), g("vcol"), g("valpha"), g("pos"), g("nrm")
 	ao, cav = g("ao"), g("cav")
+	# round 3: floor the baked occlusion. Deep pockets (lower hull behind the running gear, under fenders) bake to ~0,
+	# and the game adds SSAO + the ORM AO on top: without a floor they went black on screen (pz4g, critic round 2).
+	# Tight contact AO stays (it is the low end that is lifted, not the gradient near fittings).
+	af = cfg["ao"]
+	ao_f = af["floor"] + (1.0 - af["floor"]) * ao
+	cav_f = af["cavity_floor"] + (1.0 - af["cavity_floor"]) * cav
 	oid = np.round(g("oid")).astype(np.int64)
 	nrm = nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-6)
 	z = pos[:, 2]
@@ -1049,7 +1133,7 @@ def composite(P, cfg, density, oid_names, out_dir):
 	rough = rough * (1 - mud * wc["mud_opacity"]) + mr * mud * wc["mud_opacity"]
 	rough = rough * (1 - rstreak * 0.5) + sc["rust_rough"] * rstreak * 0.5
 	metal *= (1 - mud) * (1 - dust * 0.8)
-	ao_c = ao * (1 - cfg["ao"]["orm_cavity"] * (1 - cav))
+	ao_c = af["orm_floor"] + (1.0 - af["orm_floor"]) * ao * (1 - cfg["ao"]["orm_cavity"] * (1 - cav))
 	orm = np.stack([np.clip(ao_c, 0, 1), np.clip(rough, 0.05, 1), np.clip(metal, 0, 1)], 1)
 
 	# ---- height -> tangent-space normal
@@ -1076,6 +1160,11 @@ def composite(P, cfg, density, oid_names, out_dir):
 	nm_ /= np.linalg.norm(nm_, axis=-1, keepdims=True)
 	NRM = push_pull(nm_ * 0.5 + 0.5, cov)
 
+	# paint id image for the boundary antialiasing (swatch names + camo region; markings excluded, they have their own AA)
+	uniq_names, pid = np.unique(name, return_inverse=True)
+	PID = np.full(SIZE * SIZE, -1, dtype=np.int32)
+	PID[I] = np.where(mark_a > 0.01, -2, pid)
+	PID = PID.reshape(SIZE, SIZE)
 	# ---- albedo layers
 	res = {}
 	for key, base in albedos.items():
@@ -1094,7 +1183,7 @@ def composite(P, cfg, density, oid_names, out_dir):
 		sm = streak * gc["streak_amount"] * mk
 		a = a * (1 - sm[:, None]) + gcol * sm[:, None]
 		# CC0 grunge: dark streaky dirt on side faces, fine specks everywhere (multiply)
-		g2 = np.clip(sstep(dc["streaks"]["lo"], dc["streaks"]["hi"], streaks2) * dc["streaks"]["amount"] * (0.35 + 0.65 * vertical), 0, 1) * mk
+		g2 = np.clip(sstep(dc["streaks"]["lo"], dc["streaks"]["hi"], streaks2) * dc["streaks"]["amount"] * (dc["streaks"].get("top", 0.35) + (1 - dc["streaks"].get("top", 0.35)) * vertical), 0, 1) * mk
 		a = a * (1 - g2[:, None]) + a * lin(gc["colour"]) / 0.12 * 0.5 * g2[:, None]
 		sp_ = np.clip(sstep(dc["specks"]["lo"], dc["specks"]["hi"], specks) * dc["specks"]["amount"], 0, 1) * mk
 		a = a * (1 - sp_[:, None]) + lin(gc["colour"]) * sp_[:, None]
@@ -1116,11 +1205,13 @@ def composite(P, cfg, density, oid_names, out_dir):
 		mm = mud * wc["mud_opacity"] * mk
 		a = a * (1 - mm[:, None]) + mcol * (0.8 + 0.4 * nw[:, None]) * mm[:, None]
 		# baked AO into the albedo (Steel-Division-like contact shadows; the ORM AO only darkens ambient light)
-		aof = (1 - cfg["ao"]["albedo"] * (1 - ao)) * (1 - cfg["ao"]["cavity_albedo"] * (1 - cav))
+		aof = (1 - cfg["ao"]["albedo"] * (1 - ao_f)) * (1 - cfg["ao"]["cavity_albedo"] * (1 - cav_f))
 		a = a * aof[:, None]
 		A_ = np.zeros((SIZE * SIZE, 3), dtype=np.float32)
 		A_[I] = to_srgb(a)
-		res[key] = push_pull(A_.reshape(SIZE, SIZE, 3), cov)
+		A_ = A_.reshape(SIZE, SIZE, 3)
+		A_ = soften_boundaries(A_, cov, PID, cfg["aa_px"])
+		res[key] = push_pull(A_, cov)
 	ORM = np.zeros((SIZE * SIZE, 3), dtype=np.float32)
 	ORM[I] = orm
 	ORM = push_pull(ORM.reshape(SIZE, SIZE, 3), cov)
@@ -1223,22 +1314,6 @@ def main():
 	spec_path = rp("assets/source/tanks/specs/%s.json" % TANK)
 	CFG.setdefault("base_swatch", json.load(open(spec_path))["paint"]["base"] if os.path.exists(spec_path) else "")
 
-	# duplicates (variants' copies of base parts) share the islands of the first one
-	sig = {}
-	uniq, dup = [], {}
-	for ob in sorted(body, key=lambda o: (o not in files["base"][1], o.name)):
-		s = mesh_signature(ob)
-		if s in sig:
-			dup[ob] = sig[s]
-		else:
-			sig[s] = ob
-			uniq.append(ob)
-	log("body meshes %d, unique %d, duplicates %s" % (len(body), len(uniq), {d.name: s.name for d, s in dup.items()}))
-
-	islands, density = unwrap(uniq, CFG)
-	for d, s in dup.items():
-		copy_atlas(s, d)
-
 	# bake placement: variant parts sit under their attach node; configurations swap them in for the AO
 	base_obs = {o.name: o for o in files["base"][1]}
 	restore = {}
@@ -1263,6 +1338,38 @@ def main():
 		bpy.context.view_layer.update()
 	if "Gun" in base_obs and "Gun_kwk40_l48" in parts:
 		log("placement check Gun vs Gun_kwk40_l48: %.5f" % (base_obs["Gun"].matrix_world.translation - parts["Gun_kwk40_l48"].matrix_world.translation).length)
+	# the builder's bitmap / mesh decals (markings) are deleted: the bake paints the markings into the albedo
+	pj_ = json.load(open(rp("assets/source/tanks/palette.json")))
+	mdefs = marking_defs(base_obs, parts)
+	groups = {}
+	for ob in body:
+		groups.setdefault(mesh_signature(ob), []).append(ob)
+	by_obj = {}
+	for m in mdefs:
+		by_obj.setdefault(m["obj"], []).append(m)
+	mark_faces = {}
+	for g in groups.values():
+		defs = [m for ob in g for m in by_obj.get(ob.name, [])]
+		if not defs:
+			continue
+		for ob in g:
+			mark_faces[ob.name] = strip_decals(ob, defs, pj_, CFG["paint"]["markings"])
+	# duplicates (variants' copies of base parts) share the islands of the first one
+	sig = {}
+	uniq, dup = [], {}
+	for ob in sorted(body, key=lambda o: (o not in files["base"][1], o.name)):
+		s = mesh_signature(ob)
+		if s in sig:
+			dup[ob] = sig[s]
+		else:
+			sig[s] = ob
+			uniq.append(ob)
+	log("body meshes %d, unique %d, duplicates %s" % (len(body), len(uniq), {d.name: s.name for d, s in dup.items()}))
+
+	islands, density = unwrap(uniq, CFG, mark_faces)
+	for d, s in dup.items():
+		copy_atlas(s, d)
+
 	bake_obs = [o for o in uniq]
 	tracks = [o for o in meshes if o not in body]
 	base_set = [o for o in files["base"][1] if o.type == "MESH"]

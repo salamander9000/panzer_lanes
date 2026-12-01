@@ -44,5 +44,19 @@
 			],
 			"z_min": 1.05
 		}
-	]
+	],
+	"edge_wear": {
+		"_doc": "round 3: welded M10 / M4A2 edges: thin (<= 1.5 cm), broken, worn olive instead of cream",
+		"edge_width": [
+			0.004,
+			0.015
+		],
+		"worn_toward": [
+			125,
+			118,
+			90
+		],
+		"worn_lift": 1.15,
+		"worn_mix": 0.35
+	}
 }

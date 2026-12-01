@@ -12,7 +12,9 @@
 			"Kit_track_links": 0.6,
 			"default": 1.0
 		},
-		"down_facing": 0.35
+		"down_facing": 0.35,
+		"marking_density": 2.0,
+		"marking_island_max_m2": 0.6
 	},
 	"bake": {
 		"_doc": "Cycles bake samples per pass (fixed seed); ao_distance / cavity_distance in m. Default device CUDA; CPU gives the same maps up to a few 1/255.",
@@ -30,14 +32,14 @@
 				106
 			],
 			"olivgruen": [
-				60,
-				80,
-				38
+				96,
+				108,
+				60
 			],
 			"rotbraun": [
-				110,
-				52,
-				34
+				134,
+				78,
+				52
 			],
 			"olive_drab": [
 				82,
@@ -112,14 +114,18 @@
 		},
 		"_remap": "palette names mapped before painting: the builder's worn bands / edge paint go back to the plain paint (the bake does its own edge wear)",
 		"camo_sharpen": [
-			0.4,
-			0.6
+			0.3,
+			0.7
 		]
 	},
 	"ao": {
-		"albedo": 0.85,
-		"cavity_albedo": 0.6,
-		"orm_cavity": 0.6
+		"albedo": 0.7,
+		"cavity_albedo": 0.5,
+		"orm_cavity": 0.3,
+		"floor": 0.5,
+		"cavity_floor": 0.4,
+		"orm_floor": 0.6,
+		"_floor": "round 3: baked AO / cavity are remapped to floor..1 before they darken the albedo, ORM.r = orm_floor..1 (the game adds SSAO on top)"
 	},
 	"grime": {
 		"_doc": "dirt in cavities / corners and vertical streaks",
@@ -128,8 +134,8 @@
 			42,
 			34
 		],
-		"cavity": 0.5,
-		"streak_amount": 0.5,
+		"cavity": 0.35,
+		"streak_amount": 0.3,
 		"streak_scale": [
 			0.11,
 			0.11,
@@ -188,7 +194,7 @@
 			60,
 			52
 		],
-		"flat_chips": 0.8,
+		"flat_chips": 0.3,
 		"flat_chip_scale": 0.03,
 		"flat_chip_threshold": [
 			0.8,
@@ -217,16 +223,16 @@
 		"dust_all": 0.05,
 		"dust_scale": 0.35,
 		"mud_colour": [
-			112,
-			96,
-			74
+			140,
+			122,
+			92
 		],
 		"mud_wet_colour": [
-			62,
-			52,
-			40
+			104,
+			90,
+			68
 		],
-		"mud_opacity": 0.9,
+		"mud_opacity": 0.4,
 		"mud_z": [
 			0.5,
 			1.35
@@ -252,14 +258,15 @@
 		"node_mud": {
 			"Wheels": 0.55
 		},
-		"_open_cap": "dust amount on open panels is capped here (x dust_opacity ~ 15 % on screen); recesses / corners add their own"
+		"_open_cap": "dust amount on open panels is capped here (x dust_opacity ~ 15 % on screen); recesses / corners add their own",
+		"_mud": "round 3: the low band is light warm dust / dried mud (<= 40 %), not dark mud"
 	},
 	"surface": {
 		"_doc": "roughness / metallic per layer; height (m) for the normal map.",
-		"paint_rough": 0.74,
+		"paint_rough": 0.8,
 		"worn_rough": 0.42,
 		"chip_rough": 0.38,
-		"chip_metal": 0.6,
+		"chip_metal": 0.35,
 		"dust_rough": 0.92,
 		"mud_rough": 0.82,
 		"mud_wet_rough": 0.55,
@@ -289,7 +296,7 @@
 		"glass_rough": 0.2,
 		"cast_height": 0.0007,
 		"cast_scale": 0.014,
-		"plate_height": 0.00012,
+		"plate_height": 6e-05,
 		"weld_height": 0.0022,
 		"weld_exclude_nodes": [
 			"WheelsL",
@@ -316,7 +323,7 @@
 			0.5,
 			1.7
 		],
-		"darken_low": 0.35
+		"darken_low": 0.0
 	},
 	"marking_weather": 0.35,
 	"detail": {
@@ -326,19 +333,22 @@
 			"scale_m": 0.9,
 			"lo": 0.1,
 			"hi": 0.4,
-			"amount": 0.25
+			"amount": 0.15
 		},
 		"streaks": {
 			"file": "grunge_streaks.png",
 			"scale_m": 1.4,
 			"lo": 0.1,
 			"hi": 0.24,
-			"amount": 0.4
+			"amount": 0.25,
+			"top": 0.1
 		},
 		"rust": {
 			"file": "rust_colour.png",
 			"scale_m": 0.7
 		}
 	},
-	"_marking_weather": "markings (painted crosses, numbers, stars) take this fraction of the weathering"
+	"_marking_weather": "markings (painted crosses, numbers, stars) take this fraction of the weathering",
+	"aa_px": 1,
+	"_aa_px": "round 3: paint boundaries (tyre / disc, hub, swatches) are antialiased over ~3 texels"
 }

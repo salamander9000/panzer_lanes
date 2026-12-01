@@ -420,6 +420,14 @@ In-game look shots (real GPU, the game light and sky, the real `TankView` with v
   are placed under that turret part; a conversion hull bakes its AO with its own superstructure (`Turret_<variant>`) and
   gun, kits `for` a conversion with that hull and superstructure. Zero-area islands are collapsed before packing (one
   degenerate M10 face pair had blown up to the whole tile). One 2048 atlas per family: pz4g 78 px/m, m4_75 80 px/m.
+- **Round 3 (critic round 2)**: the builder's marking decal faces (palette cells in `paint.markings` lying in a
+  marking's plane) are deleted from the meshes, so only the painted markings show; small islands in a marking region
+  get `unwrap.marking_density` (2x) texels. Baked occlusion is floored before it darkens the albedo (`ao.floor`,
+  `cavity_floor`) and ORM.r = `orm_floor`..1: deep pockets (lower hull behind the running gear) baked to ~0 and, with
+  the game's SSAO on top, went black on the light Dunkelgelb tank (the olive M4 hid it). The low band is light dried
+  mud at <= 40 % (`mud_colour`, `mud_opacity`); grime streaks stay on side faces (`detail.streaks.top`); paint
+  boundaries (tyre / disc, hubs) are antialiased over ~3 texels (`aa_px`). m4_75 edge wear thinner and olive
+  (`bake/m4_75.json`). Triangle counts drop by the deleted decals.
 - **Camo option** (`camo_option`, -> `<id>_albedo_camo.png`): `spray3` = ridged-noise bands of two colours over the
   base (pz4g: Olivgruen bands, thin Rotbraun lines), `patches` = hard-ish blobs (m4_75: US 1944 black over OD).
   Running gear excluded (`paint.camo_exclude_nodes`).
