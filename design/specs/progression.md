@@ -118,7 +118,7 @@ sidegrades, kit, engine); **Items**.
 
 ## Inventory items
 
-Generic, 4 slots, keys 1-4 (`data/items.json`):
+Generic, 4 slots, keys 1-4 (`data/items.json`); to become 6 shared slots with stat items and recipes ([ADR 0040](../decisions/0040-stat-items-and-recipes.md), proposed):
 - **Repair kit**: heals over a few seconds, cancelled when hit.
 - **Binoculars**: +sight while standing still, after a short delay.
 - **Mines** (later).

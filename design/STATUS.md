@@ -33,6 +33,9 @@ The history of each task is in git (`git log`) and in the specs' "As built" sect
 
 ## Current phase
 
+Machine: agents may use the GPU at full power any time (David 2026-12-01: nothing else runs on that PC).
+
+
 **Phase 2 done for now, Phase 3 + tier 0-2 content under way** (David 2026-11-30: "feels much better now"; the
 pending approvals A2-A16 are approved for now). No balancing until all tier 0-2 tanks are in and the first match
 runs ([ADR 0026 amendment](decisions/0026-roster-families-configurations.md#amendment-2026-11-30-david-tiers-0-2-content-round)).
@@ -69,6 +72,8 @@ Running (one orchestrator each, own worktree):
   rule).
 
 ## Likely next tasks (architect's view)
+
+0. **match-items** right after match-bots: stat items + recipes ([ADR 0040](decisions/0040-stat-items-and-recipes.md), proposed; David reviews it first in a separate session).
 
 1. **Match loop** in order: match-core (done) -> match-economy (done) -> match-bots -> David plays a match on lanes_01.
 2. **Tier 0-2 models**: T0 -> T1 -> T2 (one Blender at a time); then the support builds (3.5) with the engineer /

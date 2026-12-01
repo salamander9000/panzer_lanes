@@ -49,6 +49,7 @@ progression.
 | 31 | Map file carries terrain (water blocks tanks only, cliffs block everything), lanes and objectives; repair yards heal; maps are generated point-symmetric (`tools/maps/`) | [0031](decisions/0031-map-terrain-objectives-schema.md) |
 | 34 | Match units in the sim: waves (kinematic, team-sight brain), bunkers / HQ as their map obstacle, HQ gated by its depot, respawn at the HQ | [0034](decisions/0034-match-units-in-the-sim.md) |
 | 26 | Roster: chassis families per tier with configurations; Germany vs US/UK; prototypes to ~1955 at tiers 4-5 | [0026](decisions/0026-roster-families-configurations.md) |
+| 40 | Stat items (flat and percent bonuses, recipes, 6 shared slots, caps); proposed, David reviews | [0040](decisions/0040-stat-items-and-recipes.md) |
 | 33 | Magazine guns: hold to fire a clip at a fixed interval, then a magazine reload; a partly used clip is kept | [0033](decisions/0033-magazine-guns.md) |
 
 ## The player's tank
@@ -94,7 +95,7 @@ ambush) and E for the tank (e.g. the vision-port shot that blinds the target) ([
   XP** comes separately, from fighting.
 - **Bounty** of a tank grows with what it is worth (tank + upgrades), so killing the rich player pays for a comeback.
 - **Spend** at your HQ: a **new tank** (any unlocked tier, caps permitting), **upgrades** for the current tank (guns,
-  armour kit, engine), **inventory items** (generic, 4 slots). Earlier tanks and their upgrades stay yours: switch back at the HQ
+  armour kit, engine), **inventory items** (6 shared slots: stat items with flat or percent bonuses that combine into bigger items, plus consumables; [ADR 0040](decisions/0040-stat-items-and-recipes.md), proposed). Earlier tanks and their upgrades stay yours: switch back at the HQ
   for free, no refunds ([ADR 0036](decisions/0036-match-economy-and-shop.md)); the crew carries over.
 - Death: respawn at the HQ after a timer; you keep tank, upgrades, crew and items.
 
