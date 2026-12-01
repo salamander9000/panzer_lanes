@@ -1,0 +1,15 @@
+{
+  "id": "perf",
+  "source": "estimated",
+  "note": "Frame cost knobs (view only, task perf-60fps; target 60 fps with 1 % low >= 50 in a 5v5 match). overlay: the fps readout the `controls.json` `fps_key` (F5) toggles, small, top left: fps, the 1 % low (the slowest low_percent % of the frames of the last window_s seconds, as the mean of their fps) and the sim ms per frame; the text is rebuilt update_hz times a second."
+  ,
+  "overlay": {
+    "x_px": 8,
+    "y_px": 0,
+    "font_size": 13,
+    "color": [0.85, 1.0, 0.85, 1.0],
+    "window_s": 5.0,
+    "low_percent": 1.0,
+    "update_hz": 4
+  }
+}

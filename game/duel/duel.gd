@@ -9,7 +9,9 @@ extends Node3D
 ## `command_for(match, id)` on each (id order) and passes the non-null answers to `Match.step`. Seat 0 is a
 ## [PlayerController]; seat 1 is the opponent chosen in the start panel / pause menu ([Opponent]): an
 ## [IdleController] (still target) or a [BotController] (`easy` / `normal` / `hard`), created fresh for every match
-## in [method _make_controllers]. F3 toggles the bot debug overlay in the HUD, F4 the hit box overlay ([HitboxOverlay]).
+## in [method _make_controllers]. F3 toggles the bot debug overlay in the HUD, F4 the hit box overlay ([HitboxOverlay]), F5 the fps readout ([PerfOverlay], `controls.json` `fps_key`; `--fps-overlay` starts with it on).
+## **Frame budget (task perf-60fps):** a frame runs the ticks it owes only while they fit `duel.json` `max_sim_ms_per_frame` (and `max_steps_per_frame`), the first
+## due tick always, the rest of the owed time is dropped ([StepBudget]): overload gives slow motion, not a frozen spiral.
 ##
 ## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
 ## [--map=duel_arena|front_01|lanes_01|lanes_02|skirmish_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
@@ -116,6 +118,9 @@ var _fog_arg: int = -1     # --fog=on|off: 1 / 0, -1 = the data's `enabled`
 var _fps_log: bool = "--fps-log" in OS.get_cmdline_user_args()   # prints fps and the fog update cost once a second
 ## Perf tool hook (see the header): an object with `frame_begin(delta, tick)`, `mark(name)`, `frame_end(steps)`; null in the game.
 var perf_probe: Object = null
+var _fps_overlay: PerfOverlay = PerfOverlay.new()   # F5 (`controls.json` `fps_key`): fps, 1 % low, sim ms per frame
+## Milliseconds the last frame's sim ticks took (the fps overlay shows it).
+var sim_ms_frame: float = 0.0
 var _perf_autoplay: bool = "--perf-autoplay" in OS.get_cmdline_user_args()   # seat 0 is a match bot too (perf runs)
 var _fps_acc: float = 0.0
 var _units: UnitViews = null          # match mode: the wave vehicles
@@ -160,7 +165,7 @@ func _ready() -> void:
 	if not errors.is_empty():
 		_show_error("Data problems:\n" + "\n".join(errors))
 		return
-	for n in ["duel", "camera", "controls", "world", "hud", "effects", "audio", "models", "sandbox", "fog", "minimap"]:
+	for n in ["duel", "camera", "controls", "world", "hud", "effects", "audio", "models", "sandbox", "fog", "minimap", "perf"]:
 		if not _db.has_view(n):
 			_show_error("data/view/%s.json is missing" % n)
 			return
@@ -172,6 +177,7 @@ func _ready() -> void:
 	add_child(_cam)
 	_cam.setup(_cfg["camera"], _cfg["effects"]["shake"])
 	add_child(_ui)
+	_fps_overlay.setup(_cfg["perf"]["overlay"])
 	_hud.setup(_db, _cfg["hud"], _cfg["world"]["tank"], _cfg["controls"]["abilities"]["keys"], _cfg["controls"]["item_keys"])
 	_hud.crew_card_clicked.connect(func(i: int) -> void: _player.queue_pick(i))
 	_hud.item_slot_clicked.connect(func(slot: int) -> void: _player.queue_item(slot))
@@ -244,6 +250,9 @@ func _ready() -> void:
 	_pause_menu.back_requested.connect(_back_to_start)
 	_pause_menu.quit_requested.connect(func() -> void: get_tree().quit())
 	_ui.add_child(_pause_menu)
+	_ui.add_child(_fps_overlay)   # last: over the start panel and the menus
+	if "--fps-overlay" in OS.get_cmdline_user_args():
+		_fps_overlay.set_on(true)
 	if autostart:
 		_start_match()
 	else:
@@ -831,6 +840,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
 			and (event as InputEventKey).keycode == OS.find_keycode_from_string(String(_cfg["controls"]["minimap_key"])):
 		_minimap.toggle()
+	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
+			and (event as InputEventKey).keycode == OS.find_keycode_from_string(String(_cfg["controls"]["fps_key"])):
+		_fps_overlay.set_on(not _fps_overlay.visible)
 	elif event.is_action_pressed(&"restart"):
 		_restart()
 	elif event.is_action_pressed(&"toggle_scheme"):
@@ -919,13 +931,19 @@ func _process(delta: float) -> void:
 		perf_probe.frame_begin(delta, _match.state.tick)
 	_accumulator += delta
 	var max_steps := int(_cfg["duel"]["max_steps_per_frame"])
+	var budget_us := int(float(_cfg["duel"]["max_sim_ms_per_frame"]) * 1000.0)
 	var steps := 0
-	while _accumulator >= _tick_dt and steps < max_steps:
+	var sim_start := Time.get_ticks_usec()
+	var last_step_us := 0
+	while StepBudget.may_step(_accumulator, _tick_dt, steps, max_steps, Time.get_ticks_usec() - sim_start, last_step_us, budget_us):
+		var step_start := Time.get_ticks_usec()
 		_step_once()
+		last_step_us = Time.get_ticks_usec() - step_start
 		_accumulator -= _tick_dt
 		steps += 1
-	if steps >= max_steps and _accumulator >= _tick_dt:
-		_accumulator = fposmod(_accumulator, _tick_dt)   # spiral guard: drop the time we could not simulate
+	_accumulator = StepBudget.leftover(_accumulator, _tick_dt)   # spiral guard: drop the time we could not simulate (slow motion, not a freeze)
+	sim_ms_frame = float(Time.get_ticks_usec() - sim_start) / 1000.0
+	_fps_overlay.note_frame(sim_ms_frame)
 	_pm(&"s.accum")
 	_render(clampf(_accumulator * _tick_hz, 0.0, 1.0), delta)
 	if perf_probe != null:

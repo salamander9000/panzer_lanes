@@ -46,7 +46,10 @@ func test_duel_scene_starts_steps_and_pauses() -> void:
 	assert_eq(duel._match.state.tick, tick, "paused: no stepping")
 	duel._resume()
 	duel._process(5.0)
-	assert_eq(duel._match.state.tick, tick + int(duel._cfg["duel"]["max_steps_per_frame"]), "spiral guard: capped per frame")
+	var ran: int = duel._match.state.tick - tick
+	assert_between(ran, 1, int(duel._cfg["duel"]["max_steps_per_frame"]), "spiral guard: capped per frame (and by the sim time budget)")
+	duel._process(1.0 / 30.0)
+	assert_true(duel._match.state.tick - tick - ran <= 1, "the owed time was dropped: the next frame runs one tick, not the backlog")
 	duel._set_scheme(PlayerController.Scheme.B)
 	duel._set_camera_mode(CameraRig.Mode.THIRD_PERSON)
 	duel._process(1.0 / 30.0)

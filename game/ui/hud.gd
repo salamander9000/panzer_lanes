@@ -83,6 +83,15 @@ var _feed: EventFeed = EventFeed.new()
 var _alt: AltPanel = AltPanel.new()
 var _crew_panel: CrewPanel = CrewPanel.new()
 var _blind: BlindOverlay = BlindOverlay.new()
+var _pv_key: Array = []            # the inputs of the cached aim line answer (_draw_aim_line)
+var _pv_seen: Array[int] = []
+var _pv: Dictionary = {}
+var _pv_pred: Dictionary = {}
+var _team_view_cache: MatchState = null   # see _team_view
+var _team_view_tick: int = -1
+var _team_view_match: Match = null
+var _team_view_team: int = -1
+var _team_view_seen: Array[int] = []
 var _cards: StatCardsLayer = StatCardsLayer.new()
 var _plates: InfoPlatesLayer = InfoPlatesLayer.new()
 var _threat: ThreatCueLayer = ThreatCueLayer.new()
@@ -517,9 +526,21 @@ func aim_preview() -> Dictionary:
 ## The team's [ShotPreview.view_state] with only the obstacles near rays of [param own] up to [param cone_rad] off its turret (the
 ## result of a preview on it equals the full map's, [PreviewCull]).
 func _preview_view(own: TankState, cone_rad: float) -> MatchState:
-	var view := ShotPreview.view_state(_match.state, own.team, _sight.seen)
-	return _cull.view_for(view, own.muzzle(), own.turret_yaw, cone_rad, own.def.gun.max_range_m, _ctrl.aim_point,
+	return _cull.view_for(_team_view(own), own.muzzle(), own.turret_yaw, cone_rad, own.def.gun.max_range_m, _ctrl.aim_point,
 			_match.rules.aim_snap_m + 1.0)
+
+
+## The team's [ShotPreview.view_state] for this sim tick: what it holds (which enemies and units the team sees) only changes with a tick, but the
+## HUD asks for it two or three times a frame and it runs a unit sight query each time, so it is made once per tick (and per [member SightView.seen] answer).
+func _team_view(own: TankState) -> MatchState:
+	if _team_view_cache == null or _team_view_tick != _match.state.tick or _team_view_match != _match or _team_view_team != own.team \
+			or not is_same(_team_view_seen, _sight.seen):
+		_team_view_cache = ShotPreview.view_state(_match.state, own.team, _sight.seen)
+		_team_view_tick = _match.state.tick
+		_team_view_match = _match
+		_team_view_team = own.team
+		_team_view_seen = _sight.seen   # SightView.refresh makes a new array: a refresh in the same tick (tests) is seen too
+	return _team_view_cache
 
 
 ## Screen points of the world points [param pts] (index range [param from] .. [param to] inclusive), shifted by
@@ -542,13 +563,19 @@ func _screen_run(pts: Array[Vector3], from: int, to: int, shift: Vector3) -> Pac
 ## reticle. The spread circle of the gun's present dispersion goes at the aim point. View only: the path, the block rule, the
 ## armour result and the dispersion cones are all the sim's ([ShotPreview], [Armour], [Gun], [Ballistics]).
 func _draw_aim_line(own: TankState) -> void:
-	var view := _preview_view(own, 0.0)
-	var pv := ShotPreview.preview(view, own, _ctrl.aim_point, _match.rules)
+	var pv_key: Array = [_match, _match.state.tick, own.id, own.pos, own.turret_yaw, own.def, _ctrl.aim_point]
+	if pv_key != _pv_key or not is_same(_pv_seen, _sight.seen):   # the sim and the aim point are the same as last frame: so is the answer
+		_pv_key = pv_key
+		_pv_seen = _sight.seen
+		var view := _preview_view(own, 0.0)
+		_pv = ShotPreview.preview(view, own, _ctrl.aim_point, _match.rules)
+		_pv_pred = ShotPreview.predict_hit(view, own, _pv, _match.rules)
+	var pv := _pv
 	var c: Dictionary = _cfg["aim_line"]
 	var sc: Dictionary = _cfg["spread_preview"]
 	_aim_target = int(pv["target"])
 	_spread = _spread_sample(own, pv)
-	var pred := ShotPreview.predict_hit(view, own, pv, _match.rules)
+	var pred := _pv_pred
 	var col := SpreadPreview.result_color(pred, _match.rules.armour.curve_r_min(), sc["result_colors"])
 	var texts: Dictionary = sc["texts"]
 	var key := _aim_key_of(pred)

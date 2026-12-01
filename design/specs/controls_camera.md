@@ -132,7 +132,7 @@ heights in `world.json`), one `TankView` per tank, `FxView`, `DuelAudio` and the
 `World` node.
 
 **Fixed step.** `_process(delta)` adds the real delta to an accumulator and calls `Match.step` while it holds a tick
-(`rules/sim.json tick_hz`), at most `duel.max_steps_per_frame` (5) per frame (the rest is dropped). Rendering
+(`rules/sim.json tick_hz`), at most `duel.max_steps_per_frame` (5) per frame and only while the ticks fit `duel.max_sim_ms_per_frame` (10 ms; the first due tick always runs; `StepBudget`); the rest is dropped (an overloaded machine plays in slow motion instead of spiralling). F5 shows the fps readout (`PerfOverlay`: fps, 1 % low of the last 5 s, sim ms per frame; `controls.json fps_key`, `perf.json`). Rendering
 interpolates `prev_pos/prev_heading/prev_turret_yaw` -> current with `alpha = accumulator * tick_hz` (`lerp_angle`).
 Shell tracers are the game's own nodes keyed by shell id: a shell that ended this tick is drawn flying on to its event
 `point` for its last tick, so it visibly arrives.
@@ -477,7 +477,7 @@ Shots: `review/2026-11-30_feedback_view/` (numbered). Tests: `tests/unit/test_fe
   span); it agrees with `Vision.team_sees_point` on test grids except within 0.5 m of an edge. Smoke is cut approximately (no
   hull-corner lines); the ambush cap does not apply (it is about targets, not ground). `FogView` fills the shapes into a
   world-aligned SubViewport mask (`mask_px_per_m` 3), blurs it once per update into a second viewport (`edge_soft_m`), redrawn
-  only when a tank moved, a wreck / smoke changed or the blind state changed, at most `update_hz` (20); a full-screen shader
+  only when a tank moved, a wreck / smoke changed or the blind state changed, at most `update_hz` (20), and each update casts only the own tank plus the `shape_budget` (3) other viewers that moved farthest since their shape was cast (`FogShapeCache`; the others are drawn shifted by their movement, edge error mean 0.25 m / p99 1.5 m against the 2.5 m soft edge, measured on a 5v5 bot match); a full-screen shader
   rebuilds each pixel's world position from depth and darkens it (`strength` 0.65), so houses and wrecks outside sight dim too;
   the HUD stays undimmed. Lit house / wreck footprints are grown by `lit_grow_m` so their own walls are not dimmed. Blinded: the
   team shapes under a `blind_sight_m` circle (the personal view); dead: the team union. The **sight ring is hidden** while the

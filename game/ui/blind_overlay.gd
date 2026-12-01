@@ -7,6 +7,7 @@ extends Control
 ## personal view ([Vision.visible_enemies_for]).
 
 var _cfg: Dictionary = {}
+var _drew_on: bool = false   # the overlay was drawn last frame
 var _hud_cfg: Dictionary = {}
 var _match: Match = null
 var _own_id: int = 0
@@ -36,8 +37,12 @@ func unbind() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _match != null:
+	if _match == null:
+		return
+	var on := is_showing()
+	if on or _drew_on:   # not blinded: nothing to draw (one redraw after the blindness ends clears it)
 		queue_redraw()
+	_drew_on = on
 
 
 ## True while the overlay is drawn (the own tank is alive and blinded); for tests.
