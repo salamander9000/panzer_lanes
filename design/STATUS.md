@@ -44,13 +44,15 @@ Running now:
 - **perf-60fps** (`pl-perf-60fps`): profile and fix the frame rate (sim + bots on one core); 60 fps in a full match is required.
 - **skirmish** (`pl-skirmish`): Mode Skirmish 2v2 / 3v3 without waves on a small map, range presets (short / medium / long), tank
   wrecks no longer stop shells, waves cannot push tanks, trucks out of the waves.
-- **fight-readability** (`pl-fight-readability`): threat cue on the own hull, always-on info plates, third-person camera check.
 - **hud-themes** (`pl-hud-themes`): HUD themes E (map table / radio) + F (faction skins), switchable in the settings, on the regrouped
   layout ([ADR 0044](decisions/0044-hud-themes-map-table-and-faction.md)); step 1 on main (theme system `HudSkin` + `data/view/hud_themes.json`,
   fonts, own textures, skin on menus / fonts, Esc-menu "HUD theme" saved in `user://settings.cfg`); layout step after skirmish and fight-readability land.
 
 On hold until the fight is fun at team size: stat items (ADR 0040), texture rollout to the other tanks,
 balance pass, tier 3+ content.
+
+Done in this round (on main):
+- **fight-readability done** (2026-12-01, 2b.3 / 1.8, A29 pending): always-on info plates over every visible tank (HP in 100-HP segments, F / S / R coloured by your pen at the current 25 m band, PEN / DMG; compact at far zoom, aimed enemy full, overlap collapse), threat cue arrowheads around the own hull for visible enemy guns that bear on you (red pens / yellow partial / grey can't hurt), Esc settings + `--info-plates` / `--threat-cue`; third person (F2) works in a 3v3 (edge arrows / hit arcs behind the camera fixed). No measurable fps cost on the real GPU ([controls_camera as built](specs/controls_camera.md#as-built)).
 
 History of the match-loop and content round (all on main):
 

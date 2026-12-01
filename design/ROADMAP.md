@@ -26,7 +26,7 @@ Spec: [tank_combat](specs/tank_combat.md), [controls_camera](specs/controls_came
 | 1.5 | Duel arena (data map), greybox view, camera, controls (scheme A + test scheme B), HUD, hit feedback, armour outline | done (target practice 2026-11-28; bot duel 2026-11-29) |
 | 1.6 | Duel bot (engage / angle / flank / cover / retreat), difficulty levels | done |
 | 1.7 | `tools/batch.sh duel` with metrics; first 200-run batch | done ([results](reviews/2026-11-28_first_duel_batch/README.md)) |
-| 1.8 | Camera test: third person once; David picks control scheme | todo |
+| 1.8 | Camera test: third person once; David picks control scheme | done, waits on David (third person checked in a 3v3 team fight, fight-readability 2026-12-01; A29) |
 
 **Exit**: David vs bot is fun with boxes; angling visibly matters; driving "down the screen" isn't confusing.
 
@@ -75,7 +75,7 @@ play check.
 |---|------|-------|
 | 2b.1 | 60 fps in a full match (profile, fix sim / bot / view cost) | doing (perf-60fps) |
 | 2b.2 | Skirmish mode 2v2 / 3v3 without waves on a small map; engagement-range presets so the fight fits the screen; wrecks do not stop shells, waves cannot push tanks, no trucks | doing (skirmish) |
-| 2b.3 | Readability: threat cue, always-on info plates, third-person camera check (1.8) | doing (fight-readability) |
+| 2b.3 | Readability: threat cue, always-on info plates, third-person camera check (1.8) | done, waits on David (A29) |
 | 2b.4 | David plays 2v2, then 3v3 | todo |
 | 2b.5 | One small wave; then gold and shop; then bigger teams (each with a play check) | todo |
 

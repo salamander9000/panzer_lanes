@@ -7,6 +7,7 @@ Existing folder paths stay unchanged.
 
 | Folder | What | Approval |
 |---|---|---|
+| `fight_readability_2026-12-01/` | Info plates and threat cue in a lanes_01 3v3: plates at default zoom (01, open first), far zoom compact (02), threat cue red from behind (03) / grey with the front turned (04, before the fix round made the arrowheads distinct), third person F2 in the fight (05) and after respawn (06) | A29 pending |
 | `match_pacing_2026-12-01/` | Match pacing (ADR 0042), 5v5 lanes_01 playtest: HQ fountain ring (01, open first), minimap SUPER lane + gold-outlined super units (02, depot owner forced for the shot), gold rings under super units in 3D (03), grown respawn timer at 11:13 (04), healing in the fountain (05) | A26 pending |
 | `hud_mockups_ww2_2026-12-01/` | HUD round 2, four WW2 themes on the round-1 layout at 3440x1440: overview 2x2 (01, open first), C tank interior (02), D field manual (03), E map table / radio (04), F faction skin German / Allied (05, 05a / 05b), HQ shop D / C (06 / 07), always-on tank info plates incl. coloured vs plain and a crowd case (08), close-ups (09-12); questions in the folder README | A28 pending: pick a theme |
 | `match_bots_2026-12-01/` | 5v5 match with bots on lanes_01 (playtest, Allies): allies leaving the HQ with "Bot N · role" tags (01), a fight at 5:00 with F3 bot labels and kill feed (02; the pile of hit texts is a fast-forward artefact), the HQ shop with tier timers (03), 7:59 as a Crusader with the minimap, both teams on both lanes (04, open first) | A24 pending |
