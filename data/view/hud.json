@@ -577,7 +577,7 @@
   },
   "match": {
     "note": "Match mode HUD (game/ui/match_hud.gd; the top strip itself is game/ui/top_strip.gd, data/view/hud_layout.json): the respawn countdown, small HP bars over damaged wave units and structures, far-zoom unit squares, a gold ring under super wave units (super.*; ADR 0042) and a toast when the own side's super wave starts / ends on a lane. Pixels at 1920x1080.",
-    "respawn": {"y_frac": 0.42, "font_size": 36, "color": [1, 0.9, 0.5, 1.0], "text": "Respawn in %d s"},
+    "respawn": {"text": "Respawn in %d s"},
     "unit_bar": {"width_px": 46, "height_px": 5, "structure_width_px": 90, "structure_height_px": 8, "above_m": 0.8, "bg": [0, 0, 0, 0.6], "fill_friendly": [0.3, 0.65, 1.0, 1.0], "fill_enemy": [0.95, 0.3, 0.22, 1.0]},
     "unit_marker": {"min_px": 34, "size_px": 9, "outline_px": 2, "outline_color": [0, 0, 0, 0.85], "friendly_color": [0.3, 0.6, 1.0, 1.0], "enemy_color": [1, 0.25, 0.2, 1.0]},
     "super": {"ring_color": [1.0, 0.82, 0.2, 0.95], "ring_px": 2, "ring_min_px": 7, "ring_m": 3.2, "text": "Super wave on %s", "end_text": "Super wave over on %s"},
@@ -585,13 +585,6 @@
     "win_text": "YOU WIN",
     "lose_text": "YOU LOSE",
     "draw_text": "DRAW"
-  },
-  "skirmish": {
-    "note": "Skirmish HUD (game/ui/skirmish_hud.gd, ADR 0043): the kill score at the top centre, own team first (text: own kills, enemy kills). Pixels at 1920x1080.",
-    "top_px": 14,
-    "font_size": 30,
-    "color": [1, 1, 1, 1.0],
-    "text": "Kills %d : %d"
   },
   "economy": {
     "note": "Match economy HUD texts and popup rules (game/ui/economy_hud.gd; sizes and place: data/view/hud_layout.json economy). gold: the bounty and tank line formats. popup: wave gold floats up from where the unit died (world_*), bounty / assist / depot gold is a short line next to the gold counter (line_s); popups of one reason within merge_radius_m and merge_ticks are summed (depots paying the same tick, a wave kill shared). tier_notice: the message when a tier unlocks. shop_hint: the 'B: Shop' line while the own living tank is inside the shop radius. texts: sim shop / item refusal reasons -> words (an empty text shows no message).",

@@ -19,7 +19,7 @@
     "height_px": 66, "pad_px": 10, "dial_top_px": 10, "knob_r_px": 14, "knob_gap_px": 12, "dial_w_px": 156, "side_w_px": 270, "gap_px": 12,
     "label_size": 14, "hp_size": 18, "bar_h_px": 6, "clock_size": 27, "sub_size": 12,
     "own_labels": {"german": "GERMAN HQ", "allied": "ALLIED HQ"}, "enemy_label": "ENEMY HQ", "dead_color": [0.3, 0.3, 0.3, 1.0],
-    "wave_text": "Next wave %s", "wave_over_text": "No more waves",
+    "wave_text": "Next wave %s", "skirmish_sub": "Kills to %d · %s", "wave_over_text": "No more waves",
     "depot": {"gap_px": 8, "size_px": 28, "spacing_px": 42, "label_size": 16, "arc_px": 3}
   },
   "message": {

@@ -102,14 +102,15 @@ func test_a_skirmish_started_from_the_panel_has_four_tanks_no_economy_and_the_sc
 		assert_eq((duel.controllers[id] as MatchBotController).bot.errors, PackedStringArray())
 	for id in range(1, 4):
 		assert_eq(int(_db.tank(st.tanks[id].tank_id)["tier"]), 2, "seat %d is a tier 2 tank" % id)
-	assert_true(duel._skirmish_hud.visible, "the score label")
+	var strip: TopStrip = duel._match_hud.strip()
+	assert_true(strip.visible, "the score in the top strip")
 	assert_false(duel._econ_hud.visible, "no gold counter")
-	assert_false(duel._items.visible, "no item bar")
+	assert_eq((duel._hud.cluster()._lay["items"] as Array).size(), 0, "no item slots in the cluster")
 	for i in 60:
 		duel._process(1.0 / 30.0)
 	assert_eq(st.tick, 60)
 	duel._back_to_start()
-	assert_false(duel._skirmish_hud.visible)
+	assert_false(strip.visible)
 
 
 func test_skirmish_tier_and_teams_from_the_command_line_values() -> void:
@@ -134,10 +135,57 @@ func test_skirmish_tier_and_teams_from_the_command_line_values() -> void:
 	assert_string_contains(duel._error_label.text, "Skirmish needs bots")
 
 
-func test_the_score_text_puts_the_own_team_first() -> void:
-	assert_eq(SkirmishHud.score_text("Kills %d : %d", 4, 2), "Kills 4 : 2")
-	var fmt := str((_db.view("hud")["skirmish"] as Dictionary)["text"])
-	assert_eq(SkirmishHud.score_text(fmt, 0, 0), "Kills 0 : 0")
+func test_the_strip_shows_the_kill_score_own_team_first_the_target_and_no_hq_bars() -> void:
+	var duel := _fresh_duel()
+	await get_tree().process_frame
+	duel._skirmish = true
+	duel._teams = "2v2"
+	duel._map_id = "skirmish_01"
+	duel._opponent = "still"
+	duel._start_match()
+	var strip: TopStrip = duel._match_hud.strip()
+	var st: MatchState = duel._match.state
+	st.kills[0] = 4
+	st.kills[1] = 2
+	strip._poll()
+	assert_eq(strip._score, Vector2i(4, 2), "the own team first")
+	assert_eq(strip._target, st.kill_target, "and the kills the first team needs")
+	assert_false(strip._hq_mode(), "a skirmish strip has no HQ bars and no depot row")
+	var lay := TopStrip.compute_layout(_db.view("hud_layout")["strip"], Rect2(0, 0, 1920, 1080), 24.0, false)
+	assert_eq((strip._lay["panel"] as Rect2).size, (lay["panel"] as Rect2).size, "just the dial panel")
+	st.tanks[1].team = 1 - st.tanks[1].team   # the own seat is team 0 here; with the teams swapped the score would swap too
+	strip._own_team = 1
+	strip._poll()
+	assert_eq(strip._score, Vector2i(2, 4))
+
+
+func test_the_respawn_countdown_is_the_message_slots_status_line() -> void:
+	var duel := _fresh_duel()
+	await get_tree().process_frame
+	duel._skirmish = true
+	duel._teams = "2v2"
+	duel._map_id = "skirmish_01"
+	duel._opponent = "still"
+	duel._start_match()
+	var own: TankState = duel._match.state.tanks[0]
+	var slot: MessageSlot = duel._hud.message_slot()
+	duel._hud._update_respawn()
+	slot._poll()
+	assert_eq(slot._text, "", "alive: nothing")
+	own.alive = false
+	own.respawn_tick = duel._match.state.tick + 4 * 30
+	duel._hud._update_respawn()
+	slot._poll()
+	assert_eq(slot._text, "RESPAWN IN 4 S")
+	assert_eq(slot.queue().count(), 0, "a status line, not a queued message")
+	slot.push("Camera: follow")
+	slot._poll()
+	assert_eq(slot._text, "CAMERA: FOLLOW", "a queued message goes first")
+	own.alive = true
+	duel._hud._update_respawn()
+	slot.clear()
+	slot._poll()
+	assert_eq(slot._text, "")
 
 
 func test_the_end_banner_of_a_kill_score_win_and_loss() -> void:

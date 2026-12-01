@@ -41,7 +41,7 @@ extends Node3D
 ## shop or items (`rules/skirmish.json`), on the skirmish map (`duel.json` `skirmish.map`, `--map=` wins; start `hq`), Teams `NvN` (`--teams=`, default 2v2),
 ## the player (seat 0, his own tank and loadout) + bot allies vs bots that drive stock tanks of the chosen Tier (`--tier=N`, the Tier option of the panel;
 ## role-mixed, picked from the seed, [MatchTeams.make_skirmish_setup]). Tanks respawn after a fixed time; the first team to the kill score wins
-## (`match_ended`, the HUD banner YOU WIN / YOU LOSE, R restarts); the top of the screen shows the score ([SkirmishHud]).
+## (`match_ended`, the HUD banner YOU WIN / YOU LOSE, R restarts); the top strip shows the score ([TopStrip]: kills, the target, the clock).
 ## **Engagement range (ADR 0043):** the start panel's Range option (Duel and Skirmish) or `--range=short|medium|long` ([member _range]) sets `MatchSetup.range_preset`:
 ## sight, every gun's range, the bots' distances and the ability distances scale in the sim (`rules/ranges.json`, [RangePresets]); Skirmish starts with
 ## `short`, every other mode with `long` (today's numbers; `--range=` wins over the mode's default in the modes that show the option, Duel and Skirmish; a lane match is always `long`). The follow camera's default zoom follows the sight of
@@ -131,7 +131,6 @@ var _outline_on: bool = false
 var _cam: CameraRig = CameraRig.new()
 var _hud: Hud = Hud.new()
 var _match_hud: MatchHud = MatchHud.new()
-var _skirmish_hud: SkirmishHud = SkirmishHud.new()   # Mode Skirmish: the kill score at the top
 var _minimap: Minimap = Minimap.new()
 var _start_panel: StartPanel = StartPanel.new()
 var _pause_menu: PauseMenu = PauseMenu.new()
@@ -174,8 +173,6 @@ func _ready() -> void:
 	_match_hud.setup(_cfg["hud"], _cfg["world"]["map"]["objective"]["team_colors"])
 	_match_hud.toast_requested.connect(_hud.show_toast)
 	_ui.add_child(_match_hud)   # over the HUD: its respawn line and HQ bars; the end banner is the HUD's
-	_skirmish_hud.setup(_cfg["hud"])
-	_ui.add_child(_skirmish_hud)
 	_econ_hud.setup(_db, _cfg["hud"], str(_cfg["controls"]["shop_key"]))
 	_econ_hud.toast_requested.connect(_hud.show_toast)
 	_ui.add_child(_econ_hud)
@@ -520,7 +517,6 @@ func _start_match() -> void:
 	_make_controllers()
 	_hud.bind(_match, _player_id, _cam, _player, _views, _sight)
 	_match_hud.bind(_match, _player_id, _cam, _sight, _units)
-	_skirmish_hud.bind(_match, _player_id)
 	_econ_hud.bind(_match, _player_id, _cam)
 	_shop.bind(_match, _player_id)
 	var choice := MapMath.choice_of(_maps, _match.state.map.id)
@@ -705,7 +701,6 @@ func _back_to_start() -> void:
 	_teardown_match()
 	_hud.unbind()
 	_match_hud.unbind()
-	_skirmish_hud.unbind()
 	_econ_hud.unbind()
 	_shop.unbind()
 	_hud.bot = null

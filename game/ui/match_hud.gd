@@ -1,7 +1,7 @@
 class_name MatchHud
 extends Control
 ## The match mode parts of the HUD (`data/view/hud.json` `match`): the top strip (clock, next wave, both HQ bars, depot markers, the
-## score: a child [TopStrip] with the skin, laid out by `hud_layout.json`), the respawn countdown while the own tank is dead, small HP
+## score: a child [TopStrip] with the skin, laid out by `hud_layout.json`), small HP
 ## bars over damaged wave vehicles and structures (only what the team sees), far-zoom team squares for the wave vehicles and a ring under
 ## super wave units. Those world overlays follow the camera, so they are redrawn every frame while a match runs (the strip is not). The `hq_immune` hint of the player's own shells is asked of the duel's HUD as a toast
 ## ([signal toast_requested]). The match end banner is the duel HUD's ([Hud]). Reads the sim state and events only.
@@ -90,8 +90,8 @@ func on_step(events: Array[SimEvent]) -> void:
 
 
 func _process(_delta: float) -> void:
-	if visible and _match != null and _match.state.match_mode:   # the world overlays follow the camera
-		queue_redraw()
+	if visible and _match != null and _match.state.match_mode and not (_match.state.match_rules != null and _match.state.match_rules.skirmish):
+		queue_redraw()   # the world overlays follow the camera (a skirmish has none)
 
 
 # --- pure helpers (tests) -------------------------------------------------------------------------------------------
@@ -118,7 +118,7 @@ static func next_wave_tick(state: MatchState, team: int) -> int:
 	return state.match_rules.first_wave_ticks + state.next_wave[team] * state.match_rules.wave_interval_ticks
 
 
-## The respawn line for [param seconds] left with [param fmt] ("Respawn in %d s").
+## The respawn line for [param seconds] left with [param fmt] ("Respawn in %d s"); the [Hud] shows it as the message slot's status line.
 static func respawn_text(fmt: String, seconds: int) -> String:
 	return fmt % seconds
 
@@ -142,23 +142,11 @@ func _text(pos: Vector2, text: String, font_size: int, color: Color, align: Hori
 func _draw() -> void:
 	if _match == null or not _match.state.match_mode:
 		return
-	if _match.state.match_rules != null and _match.state.match_rules.skirmish:   # no waves, structures or depots: the respawn line and the score ([SkirmishHud])
-		_draw_respawn()
+	if _match.state.match_rules != null and _match.state.match_rules.skirmish:   # no waves, structures or depots: nothing in the world to mark
 		return
 	_draw_super_rings()
 	_draw_unit_markers()
 	_draw_unit_bars()
-	_draw_respawn()
-
-
-func _draw_respawn() -> void:
-	var own := _match.state.tanks[_own_id]
-	if own.alive or own.respawn_tick < 0:
-		return
-	var c: Dictionary = _cfg["respawn"]
-	var secs := seconds_until(own.respawn_tick, _match.state.tick, float(_match.rules.tick_hz))
-	HudText.centered(self, _font, _hud_cfg, size.x * 0.5, size.y * float(c["y_frac"]), respawn_text(str(c["text"]), secs),
-		int(c["font_size"]), ViewUtil.color(c["color"]))
 
 
 ## Where unit [param u] is drawn (ground, sim plane): its view's node, else its state position.

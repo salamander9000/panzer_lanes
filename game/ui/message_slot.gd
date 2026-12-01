@@ -10,6 +10,7 @@ var _cfg: Dictionary = {}
 var _text: String = ""
 var _kind: String = ""
 var _w: float = 0.0
+var _status: String = ""
 
 
 func setup(layout: Dictionary = {}, p_skin: HudSkin = null) -> void:
@@ -23,9 +24,16 @@ func push(text: String, kind: String = "info") -> void:
 	_q.push(text.to_upper(), kind)
 
 
+## A standing status line (the respawn countdown): shown, in the warning style, whenever no queued message is; [param text] "" clears it. It updates
+## in place (it never queues), so a countdown does not stack messages.
+func set_status(text: String) -> void:
+	_status = text.to_upper()
+
+
 ## Drops everything (a new match).
 func clear() -> void:
 	_q.clear()
+	_status = ""
 	_text = ""
 
 
@@ -41,6 +49,13 @@ func _advance(delta: float) -> void:
 func _poll() -> void:
 	var cur := _q.current()
 	if cur.is_empty():
+		if _status != "":
+			if _status != _text:
+				_text = _status
+				_w = text_w("accent", _text, int(_cfg["size"]))
+			_kind = "warning"
+			modulate.a = 1.0
+			return
 		_text = ""
 		modulate.a = 0.0
 		return

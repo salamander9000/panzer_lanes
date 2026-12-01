@@ -10,6 +10,8 @@ var _cfg: Dictionary = {}
 var _match: Match = null
 var _own_id: int = 0
 var _score: Vector2i = Vector2i(-1, -1)
+var _skirmish: bool = false   # a skirmish (ADR 0043): the dial shows the kill score (and its target, the clock); no HQ bars, no depots
+var _target: int = 0
 var _lay: Dictionary = {}
 # caches
 var _clock: String = ""
@@ -38,6 +40,7 @@ func bind(p_match: Match, own_id: int) -> void:
 	_match = p_match
 	_own_id = own_id
 	_own_team = p_match.state.tanks[own_id].team
+	_skirmish = p_match.state.match_rules != null and p_match.state.match_rules.skirmish
 	_refresh_visible()
 	_relayout_all()
 	_poll()
@@ -46,6 +49,7 @@ func bind(p_match: Match, own_id: int) -> void:
 func unbind() -> void:
 	_match = null
 	_score = Vector2i(-1, -1)
+	_skirmish = false
 	visible = false
 
 
@@ -65,9 +69,14 @@ func has_score() -> bool:
 	return _score.x >= 0
 
 
+## The lane match's strip (HQ bars, depots): a match without the skirmish rules.
+func _hq_mode() -> bool:
+	return _match != null and _match.state.match_mode and not _skirmish
+
+
 func _refresh_visible() -> void:
 	var was := visible
-	visible = _match != null and (_match.state.match_mode or has_score())
+	visible = _match != null and (_hq_mode() or _skirmish or has_score())
 	if visible != was:
 		_relayout_all()
 
@@ -97,7 +106,7 @@ static func compute_layout(cfg: Dictionary, frame: Rect2, margin: float, match_m
 func _relayout() -> void:
 	if _cfg.is_empty():
 		return
-	var match_mode := _match != null and _match.state.match_mode
+	var match_mode := _hq_mode()
 	_lay = compute_layout(_cfg, frame, float(layout_data["frame"]["margin_px"]), match_mode, bool(skin.decor("knobs")))
 
 
@@ -107,7 +116,10 @@ func _poll() -> void:
 	var state := _match.state
 	var hz := float(_match.rules.tick_hz)
 	_clock = MatchHud.clock_text(state.tick, hz)
-	if state.match_mode:
+	if _skirmish:   # the kill score, own team first, and the kills the first team needs (read from the sim, no duel wiring)
+		_score = Vector2i(state.kills[_own_team], state.kills[1 - _own_team])
+		_target = state.kill_target
+	elif state.match_mode:
 		var wave_tick := MatchHud.next_wave_tick(state, _own_team)
 		_wave = str(_cfg["wave_over_text"]) if wave_tick < 0 else str(_cfg["wave_text"]) % MatchHud.clock_text(
 				MatchHud.seconds_until(wave_tick, state.tick, hz) * int(hz), hz)
@@ -132,7 +144,7 @@ func _poll() -> void:
 
 
 func _signature() -> int:
-	return hash([_clock, _wave, _own_hp, _own_max, _en_hp, _en_max, _depots, _score, _own_alive, _en_alive, visible])
+	return hash([_clock, _wave, _own_hp, _own_max, _en_hp, _en_max, _depots, _score, _target, _own_alive, _en_alive, visible])
 
 
 func _draw_static(c: CanvasItem) -> void:
@@ -176,19 +188,19 @@ func _draw() -> void:
 		return
 	var dial: Rect2 = _lay["dial"]
 	var dc := skin.color("dial_text")
-	var match_mode := _match.state.match_mode
+	var match_mode := _hq_mode()
 	var big := _clock
 	var sub := _wave if match_mode else ""
 	if has_score():
 		big = "%d : %d" % [_score.x, _score.y]
-		sub = _clock
+		sub = str(_cfg["skirmish_sub"]) % [_target, _clock] if _skirmish else _clock
 	var cs := int(_cfg["clock_size"])
 	var ss := int(_cfg["sub_size"])
 	var scale_h := 11.0 if bool(skin.decor("dial_scale")) else 4.0   # the tick scale takes the top of the window
 	var base_y := dial.position.y + scale_h + float(cs) * 0.78 + (0.0 if sub != "" else (dial.size.y - scale_h - float(cs)) * 0.5)
 	put(self, "numbers", Vector2(dial.position.x, base_y), big, cs, dc, HORIZONTAL_ALIGNMENT_CENTER, dial.size.x)
 	if sub != "":
-		put(self, "label", Vector2(dial.position.x, dial.end.y - 4.0), sub.to_upper(), ss, faded(dc, 0.85), HORIZONTAL_ALIGNMENT_CENTER, dial.size.x)
+		put(self, "label", Vector2(dial.position.x, dial.end.y - 6.0), sub.to_upper(), ss, faded(dc, 0.85), HORIZONTAL_ALIGNMENT_CENTER, dial.size.x)
 	if match_mode and _has_hqs:
 		var labels: Dictionary = _cfg["own_labels"]
 		_draw_hq(_lay["left"], str(labels[skin.side]), _own_hp, _own_max, _own_fr, _own_alive, true)

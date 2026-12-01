@@ -665,7 +665,7 @@ The first step of "small fights first": 2v2 / 3v3 with bots on the small map `sk
 - **Game**: start panel Mode `Skirmish` (data `duel.json` `skirmish`: `map` `skirmish_01`, `start` `hq`, `default_teams` `2v2`, `default_tier` 2 = the tier of the default
   player tank, `tiers`) with Teams (1v1 / 2v2 / 3v3 / 5v5, each mode starts with its own default) and Tier; `--mode=skirmish [--teams=NvN] [--tier=N]`
   ([controls_camera](controls_camera.md#skirmish-adr-0043)). `MatchTeams.make_skirmish_setup`: the player's loadout, his crew for his team and the opponent
-  seat's crew for the other. HUD: `SkirmishHud` "Kills 4 : 2" (own team first, `hud.json` `skirmish`) at the top centre, the respawn line of `MatchHud`, the
+  seat's crew for the other. HUD: the kill score in the themed top strip (`TopStrip`, own team first, `hud_layout.json` `strip.skirmish_sub`), the respawn line in the message slot, the
   usual end banner (YOU WIN / YOU LOSE / draw), R restarts; `MatchHud` skips its clock, wave line, HQ bars and depots; no gold counter, item bar or shop
   (no economy). Opponent `none` in Skirmish is refused with the on-screen start error "Skirmish needs bots" (no silent duel).
 - **Map fix (2026-12-01)**: on `skirmish_01` the barn that stood 18 m in front of the spawn is now 4 m deep at x -44..-40 (28 m from the place; `wall_w3` moved to (-26, 0)), so every start place has 25 m of straight drive (a `gen_maps.py` check and a drive test in `tests/sim/test_maps.gd`).

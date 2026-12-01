@@ -55,6 +55,7 @@ var _aim_text_w: float = 0.0
 var _range_m: int = -1             # the range shown at the reticle, rounded, and its text and width (rebuilt on a change)
 var _range_text: String = ""
 var _range_w: float = 0.0
+var _respawn_secs: int = -1       # the respawn seconds the slot's status line shows (-1 = none)
 var _own_ring: PackedVector2Array = PackedVector2Array()
 var _avoid: Array[Rect2] = []      # the boxes the hit markers keep off this frame
 var _edge_labels: Dictionary = {}  # enemy id -> {m: int, text: String}: the edge arrow distance texts
@@ -335,19 +336,24 @@ func _ink(team: int, tank_id: int = -1) -> Color:
 	return skin.color("own_ink" if tank_id == _own_id else "ally_ink")
 
 
+## The short name of [param t] for the event feed (the info plate's name: "Churchill VII", not "Infantry Tank Mk IV Churchill VII (A22F)").
+func _feed_name(t: TankState) -> String:
+	return InfoPlates.short_name(t.tank_id, _name_of(t), _cfg["info_plates"])
+
+
 func _on_tank_destroyed(d: Dictionary) -> void:
 	var victim := _match.state.tanks[int(d["tank"])]
 	var by := int(d["by"])   # -1 when a wave unit / structure killed it (`by_unit`)
 	var killer_name := ""
 	var killer_col := Color.WHITE
 	if by >= 0:
-		killer_name = _name_of(_match.state.tanks[by])
+		killer_name = _feed_name(_match.state.tanks[by])
 		killer_col = _ink(_match.state.tanks[by].team, by)
 	else:
 		var ku := _match.state.unit(int(d.get("by_unit", -1)))
 		killer_name = ku.def.name if ku != null else "?"
 		killer_col = _ink(ku.team) if ku != null else HudSkin.shared().color("text_dim")
-	_feed.model().add_kill(killer_name, killer_col, _name_of(victim), _ink(victim.team, victim.id), HudSkin.shared().color("slip_text"), victim.id)
+	_feed.model().add_kill(killer_name, killer_col, _feed_name(victim), _ink(victim.team, victim.id), HudSkin.shared().color("slip_text"), victim.id)
 	if _match.state.match_mode:
 		return   # a match goes on after a death (respawn) and ends with an HQ: `match_ended`
 	if int(d["tank"]) == _own_id:
@@ -412,6 +418,7 @@ func _process(delta: float) -> void:
 	_blind.visible = active and _match != null
 	_crew_panel.visible = active and not menu_open and _match != null
 	_slot.visible = active
+	_update_respawn()
 	_feed.visible = active and _match != null
 	_alt.set_shown(stats_wanted())
 	if _alt.visible:
@@ -433,6 +440,19 @@ func _process(delta: float) -> void:
 		if float(_edge_flash[id]) <= 0.0:
 			_edge_flash.erase(id)
 	queue_redraw()   # the reticle, the aim line, the markers and the arrows follow the camera: every frame while a match runs
+
+
+## The respawn countdown of the dead own tank in a match, as the message slot's standing status line; the text is rebuilt only when the
+## whole seconds change.
+func _update_respawn() -> void:
+	var secs := -1
+	if active and _match != null and _match.state.match_mode:
+		var own := _match.state.tanks[_own_id]
+		if not own.alive and own.respawn_tick >= 0:
+			secs = MatchHud.seconds_until(own.respawn_tick, _match.state.tick, float(_match.rules.tick_hz))
+	if secs != _respawn_secs:
+		_respawn_secs = secs
+		_slot.set_status("" if secs < 0 else MatchHud.respawn_text(str((_cfg["match"] as Dictionary)["respawn"]["text"]), secs))
 
 
 ## Counts the `ttl` of every entry of [param list] down by [param delta] and drops the expired ones, in place (no allocation).

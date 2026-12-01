@@ -399,7 +399,7 @@ const _VIEW_HUD_LAYOUT_SCHEMA: Dictionary = {
 	"strip": {
 		"height_px": "pos", "pad_px": "nonneg", "dial_top_px": "nonneg", "knob_r_px": "nonneg", "knob_gap_px": "nonneg", "dial_w_px": "pos", "side_w_px": "pos", "gap_px": "nonneg", "label_size": "int+",
 		"hp_size": "int+", "bar_h_px": "pos", "clock_size": "int+", "sub_size": "int+", "own_labels": "obj", "enemy_label": "str",
-		"dead_color": "color", "wave_text": "str", "wave_over_text": "str",
+		"dead_color": "color", "skirmish_sub": "str", "wave_text": "str", "wave_over_text": "str",
 		"depot": {"gap_px": "nonneg", "size_px": "pos", "spacing_px": "pos", "label_size": "int+", "arc_px": "pos"},
 	},
 	"message": {"top_px": "nonneg", "size": "int+", "pad_x_px": "nonneg", "pad_y_px": "nonneg", "min_w_px": "nonneg", "max_queue": "int+",
@@ -864,13 +864,12 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 	},
 	"match": {
 		"hq_immune_text": "str", "win_text": "str", "lose_text": "str", "draw_text": "str",
-		"respawn": {"y_frac": "frac", "font_size": "pos", "color": "color", "text": "str"},
+		"respawn": {"text": "str"},
 		"unit_bar": {"width_px": "pos", "height_px": "pos", "structure_width_px": "pos", "structure_height_px": "pos", "above_m": "nonneg",
 			"bg": "color", "fill_friendly": "color", "fill_enemy": "color"},
 		"unit_marker": {"min_px": "pos", "size_px": "pos", "outline_px": "nonneg", "outline_color": "color", "friendly_color": "color",
 			"enemy_color": "color"},
 	},
-	"skirmish": {"top_px": "nonneg", "font_size": "pos", "color": "color", "text": "str"},
 	"end_banner": {
 		"y_frac": "frac",
 		"font_size": "pos",

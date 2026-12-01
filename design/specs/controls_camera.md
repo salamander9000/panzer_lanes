@@ -84,7 +84,7 @@ in a small start panel), restart key R. Launch: `tools/play.sh res://game/duel/d
   option and a row breaks when the panel is too narrow (Skirmish shows seven options; a single row was wider than a 1920 px window), checked at 1920 x 1080 and 1280 x 720.
 - **Command line**: `--mode=skirmish [--teams=1v1|2v2|3v3|5v5] [--tier=0..5] [--map=ID] [--start=NAME] [--opponent=...]` (the Mode picks `skirmish_01`
   and 2v2 unless `--map=` / `--teams=` name others).
-- **HUD**: "Kills 4 : 2" (own team first, `SkirmishHud`) at the top centre; the respawn line; the usual end banner YOU WIN / YOU LOSE / draw on `match_ended`
+- **HUD**: the kill score (own team first) and "KILLS TO 9 · 2:15" in the themed top strip (`TopStrip`, ADR 0044); the respawn countdown as the message slot status line; the usual end banner YOU WIN / YOU LOSE / draw on `match_ended`
   (reason `kill_score`), R restarts. No gold counter, item bar, shop, clock, wave line or HQ bars (nothing to show: no economy, waves or structures).
   Tests `tests/unit/test_skirmish_view.gd`.
 
