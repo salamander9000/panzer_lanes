@@ -16,8 +16,6 @@ enum End { NONE, WON, LOST }
 var end_state: End = End.NONE
 ## Match mode: the match ended without a winner (both HQs fell in the same tick); the banner says DRAW.
 var match_draw: bool = false
-## Unused since step 2b (the controls line left the HUD; the keys are listed in the pause menu). The duel's assignment goes in part 2.
-var indicator_text: String = ""
 ## False while the start panel is up (nothing is drawn then).
 var active: bool = false
 ## True while the start panel or the pause menu is open: the reticle and the end banner are not drawn (the system
@@ -414,6 +412,8 @@ func _process(delta: float) -> void:
 	_slot.visible = active
 	_feed.visible = active and _match != null
 	_alt.set_shown(stats_wanted())
+	if _alt.visible:
+		_alt.set_right_limit(_feed.left_x())
 	_cards.visible = stats_wanted()
 	if _cards.visible:
 		_cards.set_enemy_ids(enemy_bar_ids())

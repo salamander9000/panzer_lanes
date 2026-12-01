@@ -99,6 +99,19 @@ func test_the_edge_arrow_distance_text_is_cached_per_metre() -> void:
 	assert_eq(hud._edge_label(1, 85), "85 m")
 
 
+func test_the_duel_sends_every_toast_to_the_slot_and_places_the_feed_above_the_minimap() -> void:
+	var duel := await _duel()
+	var slot_q: MessageQueue = duel._hud.message_slot().queue()
+	duel._econ_hud.toast_requested.emit("Shop: go back to your HQ")
+	duel._match_hud.toast_requested.emit("HQ is immune")
+	assert_eq(slot_q.count(), 2, "the economy and the match HUD toast into the one slot")
+	var mm: Rect2 = duel._minimap.canvas_rect()
+	assert_eq(duel._hud.event_feed().bottom_y(), mm.position.y - float(HudFrame.layout()["feed"]["gap_px"]), "the feed ends above the minimap")
+	assert_eq(duel._hud.alt_panel()._bottom_y, duel._hud.event_feed().bottom_y())
+	duel._set_scheme(PlayerController.Scheme.B)
+	assert_true(slot_q.count() >= 3, "a scheme change is a message too")
+
+
 func test_the_feed_and_the_alt_panel_sit_above_the_minimap_rect() -> void:
 	var duel := await _duel()
 	var hud: Hud = duel._hud

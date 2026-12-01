@@ -630,15 +630,6 @@
       "item_ended": {"hit": "Repair interrupted", "swap": "Repair interrupted"}
     }
   },
-  "item_bar": {
-    "note": "Inventory bar (game/ui/item_bar.gd): 4 slots (keys controls.json item_keys; a click uses the slot), right of the E ability icon: dx_px from the screen centre to the first slot's left edge, bottom_px from the bottom. Cooldown = a shade that drains with the seconds left, a running repair kit = a ring that empties over its duration, binoculars carry a passive tag and 'ON' while their bonus is active.",
-    "slot_px": 64, "gap_px": 8, "dx_px": 300, "bottom_px": 36,
-    "bg": [0, 0, 0, 0.6], "border": [0.55, 0.6, 0.5, 0.9], "border_px": 2, "empty_alpha": 0.45,
-    "key_size": 14, "name_size": 13, "count_size": 17, "time_size": 20, "tag_size": 12,
-    "text_color": [1, 1, 1, 1], "ready_color": [0.45, 0.95, 0.5, 0.9], "cooldown_shade": [0, 0, 0, 0.6], "cooldown_color": [1.0, 0.75, 0.2, 0.95],
-    "active_color": [0.4, 0.85, 1.0, 1.0], "key_color": [0.85, 0.85, 0.8, 1.0], "ring_px": 4, "ring_segments": 32,
-    "passive_text": "passive", "on_text": "ON"
-  },
   "shop": {
     "note": "HQ shop panel (game/ui/shop_panel.gd; B opens it inside the shop radius, Esc / B / leaving the radius closes it). Pixels at 1920x1080; the panel is centred, so a wider window only adds margin. Tabs: Tanks (tier x role grid), Upgrades (the active family), Items. State colours: active = the tank you drive / the equipped upgrade, owned = yours and free to switch to, buyable = affordable and allowed, locked = the sim's reason (greyed, in words), planned = not built. reasons: sim reason -> text; gold / tier_locked / requires have a placeholder.",
     "width_px": 1300, "height_px": 760, "y_frac": 0.46, "pad_px": 18,

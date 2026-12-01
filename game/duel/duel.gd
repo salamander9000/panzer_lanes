@@ -49,7 +49,7 @@ extends Node3D
 ## **Teams (B127):** Mode Match has a Teams option (`duel.json` `teams`, default `5v5`; `--teams=1v1|3v3|5v5`): the player is seat 0 on team 0, seat 1 is
 ## the opponent pick on the other side, the other seats take their side's tier 0 tanks ([MatchTeams], [MatchSeats]); every seat but the player's is a
 ## [MatchBotController] at the Opponent's level (`still`: idle tanks; `none`: a one-seat match, Teams ignored). 1v1 uses a match bot too.
-## **Economy (ADR 0036):** in match mode the HUD adds the gold counter ([EconomyHud]), the item bar ([ItemBar], keys 1-4) and the HQ shop ([ShopPanel],
+## **Economy (ADR 0036):** in match mode the HUD adds the gold counter ([EconomyHud]), the item slots of the tank cluster ([TankCluster], keys 1-6) and the HQ shop ([ShopPanel],
 ## B inside the shop radius; Esc or B or leaving the radius or dying closes it; the mouse does not fire while it is open, WASD still drives). Clicks
 ## and keys become one shop action / item use in the next tick's [TankCommand] ([PlayerController.queue_shop], `queue_item`). `equipped` (a bought
 ## tank or gun) sets the tank's [TankView] up again. `--tank=<family>` starts the player in that family's stock configuration (match autostart),
@@ -118,7 +118,6 @@ var _wrecks_root: Node3D = null       # match mode: the wrecks of tanks that sto
 var _parked: Dictionary = {}          # tank id -> Array[Node3D]: those wrecks, oldest first (each expires on its own)
 var _depot_seen: Dictionary = {}      # depot id -> [owner, progress] last given to the ObjectiveView
 var _econ_hud: EconomyHud = EconomyHud.new()   # match mode: gold counter, popups, shop hint, tier notice
-var _items: ItemBar = ItemBar.new()            # match mode: the 4 inventory slots
 var _shop: ShopPanel = ShopPanel.new()         # match mode: the HQ shop (B)
 var _tank_arg: String = ""                     # --tank=: the player's family in stock configuration
 var _open_shop_arg: int = -1                   # --open-shop[=tab]: open the shop after the start (screenshots)
@@ -168,8 +167,9 @@ func _ready() -> void:
 	add_child(_cam)
 	_cam.setup(_cfg["camera"], _cfg["effects"]["shake"])
 	add_child(_ui)
-	_hud.setup(_db, _cfg["hud"], _cfg["world"]["tank"], _cfg["controls"]["abilities"]["keys"])
+	_hud.setup(_db, _cfg["hud"], _cfg["world"]["tank"], _cfg["controls"]["abilities"]["keys"], _cfg["controls"]["item_keys"])
 	_hud.crew_card_clicked.connect(func(i: int) -> void: _player.queue_pick(i))
+	_hud.item_slot_clicked.connect(func(slot: int) -> void: _player.queue_item(slot))
 	_ui.add_child(_hud)
 	_match_hud.setup(_cfg["hud"], _cfg["world"]["map"]["objective"]["team_colors"])
 	_match_hud.toast_requested.connect(_hud.show_toast)
@@ -179,10 +179,8 @@ func _ready() -> void:
 	_econ_hud.setup(_db, _cfg["hud"], str(_cfg["controls"]["shop_key"]))
 	_econ_hud.toast_requested.connect(_hud.show_toast)
 	_ui.add_child(_econ_hud)
-	_items.setup(_cfg["hud"], _cfg["controls"]["item_keys"])
-	_items.slot_clicked.connect(func(slot: int) -> void: _player.queue_item(slot))
-	_ui.add_child(_items)
 	_minimap.visible = false
+	_minimap.placed.connect(_hud.place_above_minimap)
 	_ui.add_child(_minimap)   # before the start panel and the pause menu: they draw over it
 	_shop.setup(_db, _cfg["hud"])
 	_shop.action_requested.connect(func(action: String, kind: String, id: String, slot: int) -> void:
@@ -524,12 +522,12 @@ func _start_match() -> void:
 	_match_hud.bind(_match, _player_id, _cam, _sight, _units)
 	_skirmish_hud.bind(_match, _player_id)
 	_econ_hud.bind(_match, _player_id, _cam)
-	_items.bind(_match, _player_id)
 	_shop.bind(_match, _player_id)
 	var choice := MapMath.choice_of(_maps, _match.state.map.id)
 	_cam.set_bounds(_match.state.map.bounds_min, _match.state.map.bounds_max, float(choice.get("camera_margin_m", -1.0)))
 	_minimap.setup(_cfg["minimap"], _match.state.map)
 	_minimap.bind(_match, _player_id, _sight)
+	_hud.place_above_minimap(_minimap.canvas_rect())   # the event feed and the Alt panel sit above the minimap
 	_minimap.visible = true
 	_cam.set_sight(_match.state.tanks[_player_id].def.vision_m, RangePresets.camera_fit(_db, _range))   # the default zoom follows the sight (ADR 0043)
 	_cam.reset()
@@ -543,7 +541,6 @@ func _start_match() -> void:
 	_phase = Phase.PLAYING
 	_apply_mouse_mode()
 	get_viewport().warp_mouse(get_viewport().get_visible_rect().size * 0.5)
-	_refresh_indicator()
 	for i in _fast_forward:
 		_step_once()
 	_fast_forward = 0
@@ -710,7 +707,6 @@ func _back_to_start() -> void:
 	_match_hud.unbind()
 	_skirmish_hud.unbind()
 	_econ_hud.unbind()
-	_items.unbind()
 	_shop.unbind()
 	_hud.bot = null
 	_hud.match_bots = {}
@@ -753,7 +749,6 @@ func _resume() -> void:
 
 func _set_scheme(s: PlayerController.Scheme) -> void:
 	_player.scheme = s
-	_refresh_indicator()
 	_hud.show_toast("Controls A: W/S drive, A/D turn" if s == PlayerController.Scheme.A else "Controls B: screen-relative WASD")
 
 
@@ -762,7 +757,6 @@ func _set_camera_mode(m: CameraRig.Mode) -> void:
 	if _match != null:
 		_tp_yaw = _match.state.tanks[_player_id].turret_yaw
 	_apply_mouse_mode()
-	_refresh_indicator()
 	_hud.show_toast("Camera: follow" if m == CameraRig.Mode.FOLLOW else "Camera: third person")
 
 
@@ -801,16 +795,6 @@ func _apply_mouse_mode() -> void:
 		_cursor_dot = CursorMode.make_image(_cfg["hud"]["cursor"])
 	CursorMode.apply(_cfg["hud"]["cursor"], playing, third_person, _cursor_dot)
 	_hud.os_cursor_dot = CursorMode.uses_custom_image(CursorMode.mode_of(_cfg["hud"]["cursor"]), playing, third_person)
-
-
-func _refresh_indicator() -> void:
-	if _match == null:
-		return
-	_hud.indicator_text = "Controls %s | %s | reverse steering %s | Esc menu  F1 scheme  F2 camera  F3 bot debug  %s hit boxes  R restart" % [
-		"A" if _player.scheme == PlayerController.Scheme.A else "B",
-		"follow camera" if _cam.mode == CameraRig.Mode.FOLLOW else "third person",
-		"inverted" if _match.defs[_player_id].reverse_steer_inverted else "normal",
-		String(_cfg["hud"]["hitbox_overlay"]["key"])]
 
 
 # --- input ------------------------------------------------------------------------------------------------------

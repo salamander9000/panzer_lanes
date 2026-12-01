@@ -1,5 +1,5 @@
 extends GutTest
-## The view half of the match economy and shop (game/): the pure helpers ([ShopModel], [MatchPick], [ItemBar] layout), the player's queued
+## The view half of the match economy and shop (game/): the pure helpers ([ShopModel], [MatchPick]), the player's queued
 ## shop / item commands, the start panel's tier 0 pick in Mode Match, and the duel scene driving the shop (open, buy, the tank view set up
 ## again after `equipped`, keys). The rules are tested in tests/sim/ (shop, economy, items).
 
@@ -259,26 +259,23 @@ func test_queues_are_capped() -> void:
 	assert_eq(sent, PlayerController.MAX_QUEUED_ACTIONS)
 
 
-# --- the item bar ------------------------------------------------------------------------------------------------------------
+# --- the item slots of the tank cluster ----------------------------------------------------------------------------------------
 
-func test_item_bar_slot_layout() -> void:
-	var cfg: Dictionary = _hud["item_bar"]
-	var s := float(cfg["slot_px"])
-	var g := float(cfg["gap_px"])
-	assert_eq(ItemBar.slot_rect(0, cfg), Rect2(0, 0, s, s))
-	assert_eq(ItemBar.slot_rect(2, cfg).position.x, 2.0 * (s + g))
-	assert_eq(ItemBar.slot_at(Vector2(s * 0.5, s * 0.5), 4, cfg), 0)
-	assert_eq(ItemBar.slot_at(Vector2(s + g * 0.5, 5), 4, cfg), -1, "the gap between two slots is no slot")
-	assert_eq(ItemBar.slot_at(Vector2(3.0 * (s + g) + 1.0, 1.0), 4, cfg), 3)
-	assert_eq(ItemBar.slot_at(Vector2(4.0 * (s + g) + 1.0, 1.0), 4, cfg), -1, "past the last slot")
-	assert_eq(ItemBar.slot_at(Vector2(5, s + 1.0), 4, cfg), -1, "below the bar")
-
-
-func test_cooldown_fraction() -> void:
-	assert_eq(ItemBar.cooldown_left_frac(7.5, 15.0), 0.5)
-	assert_eq(ItemBar.cooldown_left_frac(0.0, 15.0), 0.0)
-	assert_eq(ItemBar.cooldown_left_frac(20.0, 15.0), 1.0, "clamped")
-	assert_eq(ItemBar.cooldown_left_frac(3.0, 0.0), 0.0, "an item without cooldown")
+func test_a_click_on_a_cluster_item_slot_queues_that_item_use() -> void:
+	var duel := _fresh_duel()
+	_start_match(duel)
+	var cluster: TankCluster = duel._hud.cluster()
+	var slots: Array[Rect2] = cluster._lay["items"]
+	assert_eq(slots.size(), 4, "the match gives four inventory slots")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = cluster.panel_rect().position + slots[2].get_center()
+	cluster._gui_input(click)
+	assert_eq(duel._player._item_queue, [2], "slot 3 was queued for the next command")
+	click.position = cluster.panel_rect().position + (cluster._lay["q"] as Rect2).get_center()
+	cluster._gui_input(click)
+	assert_eq(duel._player._item_queue, [2], "a click on a Q / E tile uses no item")
 
 
 # --- the duel scene --------------------------------------------------------------------------------------------------------

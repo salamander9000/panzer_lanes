@@ -12,6 +12,7 @@ var _own_id: int = 0
 var _shown: bool = false
 var _skills: Array[String] = []
 var _bottom_y: float = -1.0
+var _right_limit: float = INF
 var _hits: Array[Dictionary] = []   # cached lines() of the log
 
 
@@ -68,6 +69,14 @@ func set_bottom_y(y: float) -> void:
 	invalidate()
 
 
+## The x the panel's right edge may not pass (the left of the event feed's widest line, [method EventFeed.left_x]); the panel sits
+## `alt.gap_px` left of it. `INF` = the default place (a feed of `alt.feed_w_px`).
+func set_right_limit(x: float) -> void:
+	if not is_equal_approx(x, _right_limit):
+		_right_limit = x
+		invalidate()
+
+
 ## "Fast Loader  2/3" per skill the crew of [param t] has a rank in, in the crew data's order. Pure.
 static func crew_lines(state: MatchState, t: TankState) -> Array[String]:
 	var out: Array[String] = []
@@ -107,6 +116,8 @@ func _draw() -> void:
 	var w := float(_cfg["width_px"])
 	var feed_w := float(_cfg["feed_w_px"])
 	var right := frame.end.x - float(layout_data["frame"]["margin_px"]) - feed_w - float(_cfg["gap_px"])
+	if _right_limit != INF:
+		right = _right_limit - float(_cfg["gap_px"])
 	var bottom := _bottom_y if _bottom_y >= 0.0 else frame.end.y - float(layout_data["cluster"]["baseline_px"]) - float(layout_data["feed"]["default_minimap_h_px"]) - float(layout_data["feed"]["gap_px"])
 	var r := Rect2(right - w, bottom - h, w, h)
 	box(self, "panel_dark", r)

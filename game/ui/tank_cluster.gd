@@ -2,8 +2,8 @@ class_name TankCluster
 extends HudPart
 ## The tank cluster at the bottom centre of the HUD frame (ADR 0044, round-1 layout 2): ONE panel on one baseline with
 ## `HP bar (big number inside) + shell kind | Q E | items 1-6`, the crew level + XP as a 2 px line along its top edge, the
-## status icon row (and the ambush label) above it and the refusal flash text above its slot. Replaces [AbilityBar], [ItemBar]
-## and the HP bar the [Hud] draws (step 2b removes those). Same key-badge rule everywhere: the key in a small plate on the tile's
+## status icon row (and the ambush label) above it and the refusal flash text above its slot. Replaces the old ability bar, the
+## item bar and the HP bar the [Hud] drew. Same key-badge rule everywhere: the key in a small plate on the tile's
 ## top-left corner. Colours: ready / cooldown are neutral (white outline / grey drain), HP green / low red, warnings amber.
 ##
 ## The sim is read at `refresh_hz` into caches ([method _poll]); the dynamic layer redraws when what is shown changed, and every

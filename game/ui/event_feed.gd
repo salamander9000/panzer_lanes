@@ -40,6 +40,16 @@ func clear() -> void:
 	_m.clear()
 
 
+## The x (canvas px) the widest line's plate starts at as of the last poll; the frame's right margin edge while the feed is empty. The
+## [AltPanel] keeps left of it, so a long kill line is never hidden behind it.
+func left_x() -> float:
+	var right := frame.end.x - float(layout_data["frame"]["margin_px"])
+	var w := 0.0
+	for x in _widths:
+		w = maxf(w, x)
+	return right - (w + float(_cfg["pad_x_px"]) * 2.0 if w > 0.0 else 0.0)
+
+
 func _advance(delta: float) -> void:
 	_m.advance(delta)
 

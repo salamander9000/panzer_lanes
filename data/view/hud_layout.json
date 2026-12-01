@@ -28,5 +28,5 @@
   },
   "economy": {"panel_w_px": 330, "panel_h_px": 98, "pad_px": 14, "gold_size": 40, "gain_size": 18, "label_size": 14, "hint_size": 18, "hint_from_bottom_px": 196},
   "feed": {"max_lines": 4, "gold_format": "  +%d gold", "duration_s": 7.0, "fade_s": 1.5, "size": 15, "line_px": 26, "pad_x_px": 10, "gap_px": 10, "default_minimap_h_px": 200},
-  "alt": {"width_px": 440, "feed_w_px": 380, "gap_px": 12, "pad_px": 12, "title_size": 13, "size": 15, "line_px": 22, "max_skill_lines": 8, "title_hits": "HIT LOG", "title_crew": "CREW SKILLS", "none_text": "none yet"}
+  "alt": {"width_px": 520, "feed_w_px": 380, "gap_px": 12, "pad_px": 12, "title_size": 13, "size": 15, "line_px": 22, "max_skill_lines": 8, "title_hits": "HIT LOG", "title_crew": "CREW SKILLS", "none_text": "none yet"}
 }
