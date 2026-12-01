@@ -48,7 +48,7 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BOTH
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 6)
 	box.custom_minimum_size = Vector2(380, 0)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
@@ -75,6 +75,7 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	box.add_child(title)
 	box.add_child(_button("Resume", func() -> void: resume_requested.emit()))
 	box.add_child(_button("Restart (R)", func() -> void: restart_requested.emit()))
+	_section(box, "Controls and camera")
 	_scheme.add_item("Controls A: W/S drive, A/D turn")
 	_scheme.add_item("Controls B: screen-relative WASD")
 	_scheme.item_selected.connect(func(i: int) -> void: scheme_changed.emit(i))
@@ -86,6 +87,7 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	_reverse.text = "Reverse steering inverted (restarts)"
 	_reverse.toggled.connect(func(on: bool) -> void: reverse_inverted_changed.emit(on))
 	box.add_child(_reverse)
+	_section(box, "Aim and readability")
 	_spread.item_selected.connect(func(i: int) -> void: spread_preview_changed.emit(_spread_modes[i]))
 	box.add_child(_spread)
 	for m in InfoPlates.MODES:
@@ -95,16 +97,28 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	_threat.text = "Threat cue on the own tank"
 	_threat.toggled.connect(func(on: bool) -> void: threat_cue_changed.emit(on))
 	box.add_child(_threat)
+	_section(box, "Opponent")
 	Opponent.fill(_opponent, Opponent.STILL)
 	for i in Opponent.IDS.size():
 		_opponent.set_item_text(i, "Opponent: %s (restarts)" % Opponent.LABELS[i])
 	_opponent.item_selected.connect(func(i: int) -> void: opponent_changed.emit(Opponent.IDS[i]))
 	box.add_child(_opponent)
+	_section(box, "HUD")
 	_fill_hud_options()
 	box.add_child(_hud_theme)
 	box.add_child(_hud_width)
+	_section(box, "")
 	box.add_child(_button("Back to start panel", func() -> void: back_requested.emit()))
 	box.add_child(_button("Quit", func() -> void: quit_requested.emit()))
+	for line: String in menu_cfg["help_lines"]:   # the keys the old bottom-left controls line used to show
+		var help := Label.new()
+		help.text = line
+		help.add_theme_font_size_override("font_size", int(menu_cfg["seed_font_size"]))
+		help.modulate = Color(1, 1, 1, 0.7)
+		help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		help.custom_minimum_size = Vector2(380, 0)
+		box.add_child(help)
 	_seed_label.add_theme_font_size_override("font_size", int(menu_cfg["seed_font_size"]))
 	_seed_label.add_theme_color_override("font_color", ViewUtil.color(menu_cfg["seed_color"]))
 	_seed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -144,15 +158,14 @@ func sync(scheme_index: int, camera_index: int, reverse_inverted: bool, match_se
 		_sandbox.refresh()
 
 
-## The two HUD skin choices (theme, width); picking one switches the shared skin live and saves it. The width has no effect
-## before the new HUD layout exists, so its entries say so.
+## The two HUD skin choices (theme, width); picking one switches the shared skin live and saves it.
 func _fill_hud_options() -> void:
 	var skin := HudSkin.shared()
 	for c: Dictionary in skin.choices():
 		_hud_theme.add_item("HUD theme: %s" % c["label"])
 		_hud_theme_ids.append(str(c["id"]))
 	for c: Dictionary in skin.width_choices():
-		_hud_width.add_item("HUD width: %s (new layout)" % c["label"])
+		_hud_width.add_item("HUD width: %s" % c["label"])
 		_hud_width_ids.append(str(c["id"]))
 	_hud_theme.select(maxi(_hud_theme_ids.find(skin.choice), 0))
 	_hud_width.select(maxi(_hud_width_ids.find(skin.width), 0))
@@ -168,6 +181,18 @@ func _set_hud(theme_choice: String, width_choice: String) -> void:
 	us.theme = skin.choice
 	us.width = skin.width
 	us.save_to()
+
+
+## A small dim section heading (label font) with a little air above; an empty [param title] is just the air.
+func _section(box: VBoxContainer, title: String) -> void:
+	var l := Label.new()
+	l.text = title.to_upper()
+	l.add_theme_font_override("font", HudSkin.shared().font("label"))
+	l.add_theme_font_size_override("font_size", 13)
+	l.modulate = Color(1, 1, 1, 0.65)
+	l.custom_minimum_size = Vector2(0, 22)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	box.add_child(l)
 
 
 func _button(text: String, on_press: Callable) -> Button:

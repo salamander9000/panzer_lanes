@@ -258,10 +258,10 @@ func test_no_ammo_and_moving_texts_name_the_ability() -> void:
 	assert_eq(AbilityInfo.refusal_text(m.state, t, "Q", "moving", 0, _texts()), "Must stand still")
 
 
-func test_the_bar_flashes_the_refusal_of_the_own_tank_only() -> void:
+func test_the_cluster_flashes_the_refusal_of_the_own_tank_only() -> void:
 	var m := _match(1)
-	var bar := AbilityBar.new()
-	bar.setup(_db.view("hud"), {"Q": "Q", "E": "E"})
+	var bar := TankCluster.new()
+	bar.setup(_db.view("hud"), {"Q": "Q", "E": "E"}, ["1", "2", "3", "4"])
 	bar.bind(m, 0)
 	var c := TankCommand.make()
 	c.ability = "E"

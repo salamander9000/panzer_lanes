@@ -29,6 +29,8 @@ var _layout: Dictionary = {}
 var _acc: float = 0.0
 var _drawn_tick: int = -1
 var _canvas: Vector2 = Vector2(1920.0, 1080.0)
+## The box was (re)placed: setup, a skin / width change or a resize. The duel puts the HUD's event feed above [param rect] ([method Hud.place_above_minimap]).
+signal placed(rect: Rect2)
 ## Dynamic layer redraws so far (a test hook: an unchanged tick must not raise it).
 var dynamic_redraws: int = 0
 
@@ -70,6 +72,7 @@ func _apply_skin() -> void:
 	_static.size = box
 	_dynamic.size = box
 	_place_in_frame(box)
+	placed.emit(Rect2(position, size))
 	_static.queue_redraw()
 	_drawn_tick = -1
 	_dynamic.queue_redraw()

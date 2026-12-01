@@ -20,7 +20,6 @@ func setup(hud_cfg: Dictionary, layout: Dictionary = {}, p_skin: HudSkin = null)
 	setup_part(layout, p_skin)
 	_cfg = layout_data["alt"]
 	_log.setup(hud_cfg)
-	_log.visible = false   # only the model: this panel draws the lines (the log ages them itself)
 	add_child(_log)
 	visible = false
 

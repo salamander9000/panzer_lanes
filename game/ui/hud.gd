@@ -1,9 +1,11 @@
 class_name Hud
 extends Control
-## The duel HUD, drawn in one pass: own HP bar and ammo, reticle with range indicator, reload ring around the cursor,
-## enemy HP bars over the tanks, hit markers at impact points, kill feed, scheme / camera indicator, toasts, end banner. Abilities,
-## statuses, the crew line, the level-up cards and the blinded overlay are helper controls it owns ([AbilityBar], [CrewPanel],
-## [BlindOverlay]); here: the BLINDED tag over a blinded enemy. The info plates ([InfoPlatesLayer]) and the threat cue ([ThreatCueLayer], around
+## The duel HUD: the world-anchored things drawn in one pass (reticle with the predicted result and range, the reload arc around the
+## reticle with magazine pips, enemy HP bars and name tags when the plates are off, hit markers at impact points, edge arrows, hit
+## directions, the end banner) plus the regrouped HUD parts it owns and exposes (ADR 0044): the tank cluster ([TankCluster]: HP, Q / E,
+## items, crew line, statuses), the one message slot ([MessageSlot], every toast goes there), the event feed ([EventFeed]: kills, with
+## gold) and the Alt panel ([AltPanel]: hit log and crew skills); also the level-up cards ([CrewPanel]) and the blinded overlay
+## ([BlindOverlay]); here: the BLINDED tag over a blinded enemy. The info plates ([InfoPlatesLayer]) and the threat cue ([ThreatCueLayer], around
 ## the own hull) are two more helper layers (ADR 0043; settings [member plates_mode], [member threat_cue_on]).
 ## Fair view (ADR 0016): enemy bars, team markers and edge arrows only for enemies the team sees ([SightView]); team
 ## markers keep tanks readable when zoomed out; a hit from an unseen shooter shows a direction arc. An optional debug
@@ -14,7 +16,7 @@ enum End { NONE, WON, LOST }
 var end_state: End = End.NONE
 ## Match mode: the match ended without a winner (both HQs fell in the same tick); the banner says DRAW.
 var match_draw: bool = false
-## Bottom-left status line, set by the duel: "Controls A | follow camera | reverse steering normal | Esc menu ...".
+## Unused since step 2b (the controls line left the HUD; the keys are listed in the pause menu). The duel's assignment goes in part 2.
 var indicator_text: String = ""
 ## False while the start panel is up (nothing is drawn then).
 var active: bool = false
@@ -50,6 +52,12 @@ var _spread_at_ms: int = 0         # ... and when (wall clock; view only)
 var _spread_key: Array = []        # what _spread was sampled for: tick, aim point, turret, bloom
 var _aim_text: String = ""         # the number of the predicted result at the reticle (mode line), "" = none
 var _aim_text_color: Color = Color.WHITE
+var _aim_key: Vector3i = Vector3i(-1, 0, 0)   # what _aim_text was built for (result index, percent, damage): rebuilt only on a change
+var _aim_text_w: float = 0.0
+var _range_m: int = -1             # the range shown at the reticle, rounded, and its text and width (rebuilt on a change)
+var _range_text: String = ""
+var _range_w: float = 0.0
+var _edge_labels: Dictionary = {}  # enemy id -> {m: int, text: String}: the edge arrow distance texts
 var _clear_text: String = ""       # the second line "clear 80 %" while part of the cone is obstructed
 var _cfg: Dictionary
 var _tank_cfg: Dictionary
@@ -66,14 +74,13 @@ var _shell_dirs: Dictionary = {}   # shell id -> flight direction (sim plane), f
 var _hit_dirs: Array = []          # {dir: Vector2 (towards where the shell came from), ttl}
 var _edge_flash: Dictionary = {}   # enemy tank id -> seconds of off-screen shot flash left
 var _markers: Array = []
-var _feed: Array = []
-var _toast: String = ""
-var _toast_left: float = 0.0
 var _font: Font = ThemeDB.fallback_font
-var _bar: AbilityBar = AbilityBar.new()
+var _cluster: TankCluster = TankCluster.new()
+var _slot: MessageSlot = MessageSlot.new()
+var _feed: EventFeed = EventFeed.new()
+var _alt: AltPanel = AltPanel.new()
 var _crew_panel: CrewPanel = CrewPanel.new()
 var _blind: BlindOverlay = BlindOverlay.new()
-var _log: HitLog = HitLog.new()
 var _cards: StatCardsLayer = StatCardsLayer.new()
 var _plates: InfoPlatesLayer = InfoPlatesLayer.new()
 var _threat: ThreatCueLayer = ThreatCueLayer.new()
@@ -81,11 +88,14 @@ var _aim_target: int = -1          # the intended target of the aim line of the 
 
 ## A card of the level-up panel was clicked (0-based); the duel turns it into the pick command.
 signal crew_card_clicked(index: int)
+## An item slot of the tank cluster was clicked (0-based); the duel turns it into `queue_item`.
+signal item_slot_clicked(slot: int)
 
 
 ## [param tank_cfg] = `world.json` `tank` (hit heights); [param ability_keys] = `controls.json` `abilities.keys` (the key names on the
-## ability icons).
-func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary, ability_keys: Dictionary = {"Q": "Q", "E": "E"}) -> void:
+## ability tiles); [param item_keys] = `controls.json` `item_keys` (the keys on the item slots).
+func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary, ability_keys: Dictionary = {"Q": "Q", "E": "E"},
+		item_keys: Array = ["1", "2", "3", "4", "5", "6"]) -> void:
 	_db = db
 	_cfg = hud_cfg
 	_tank_cfg = tank_cfg
@@ -96,13 +106,18 @@ func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary, ability_keys: 
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_blind.setup(hud_cfg)
 	add_child(_blind)   # behind this control's own drawing (show_behind_parent)
-	_bar.setup(hud_cfg, ability_keys)
-	add_child(_bar)
+	_cluster.setup(hud_cfg, ability_keys, item_keys)
+	_cluster.slot_clicked.connect(func(i: int) -> void: item_slot_clicked.emit(i))
+	add_child(_cluster)
 	_crew_panel.setup(hud_cfg)
 	_crew_panel.card_picked.connect(func(i: int) -> void: crew_card_clicked.emit(i))
 	add_child(_crew_panel)
-	_log.setup(hud_cfg)
-	add_child(_log)
+	_feed.setup()
+	add_child(_feed)
+	_alt.setup(hud_cfg)
+	add_child(_alt)
+	_slot.setup()
+	add_child(_slot)
 	_cards.setup(hud_cfg, db)
 	_cards.show_behind_parent = true   # drawn before the HUD's own _draw: the hit markers and the aim line stay readable over a card
 	add_child(_cards)
@@ -132,13 +147,14 @@ func bind(match: Match, own_id: int, cam: CameraRig, ctrl: PlayerController, vie
 	_views = views
 	_markers.clear()
 	_feed.clear()
+	_slot.clear()
 	end_state = End.NONE
 	match_draw = false
 	active = true
-	_bar.bind(match, own_id)
+	_cluster.bind(match, own_id)
+	_alt.bind(match, own_id)
 	_crew_panel.bind(match, own_id)
 	_blind.bind(match, own_id)
-	_log.clear()
 	_cards.bind(match, own_id, cam, views, sight, ctrl)
 	_plates.bind(match, own_id, cam, views, sight)
 	_threat.bind(match, own_id, cam, views, sight, _cull)
@@ -149,13 +165,14 @@ func bind(match: Match, own_id: int, cam: CameraRig, ctrl: PlayerController, vie
 func unbind() -> void:
 	active = false
 	_reset_spread_cache()
-	_bar.unbind()
+	_cluster.unbind()
+	_alt.unbind()
+	_feed.clear()
 	_crew_panel.unbind()
 	_blind.unbind()
 	_cards.unbind()
 	_plates.unbind()
 	_threat.unbind()
-	_log.clear()
 	match_bots = {}
 
 
@@ -165,18 +182,41 @@ func _reset_spread_cache() -> void:
 	_spread_key = []
 	_spread_at_ms = 0
 	_aim_text = ""
+	_aim_key = Vector3i(-1, 0, 0)
 	_clear_text = ""
 
 
-func show_toast(text: String) -> void:
-	_toast = text
-	_toast_left = float(_cfg["toast_s"])
+## Queues [param text] in the one message slot ([MessageSlot]) of [param kind] (`info`, `warning`, `banner`).
+func show_toast(text: String, kind: String = "info") -> void:
+	_slot.push(text, kind)
+
+
+## The tank cluster, the message slot, the event feed and the Alt panel (parts of the regrouped HUD this control owns).
+func cluster() -> TankCluster:
+	return _cluster
+
+
+func message_slot() -> MessageSlot:
+	return _slot
+
+
+func event_feed() -> EventFeed:
+	return _feed
+
+
+func alt_panel() -> AltPanel:
+	return _alt
+
+
+## Puts the event feed and the Alt panel above the minimap's box ([param minimap_rect] in canvas px; [method Minimap.canvas_rect]).
+func place_above_minimap(minimap_rect: Rect2) -> void:
+	_feed.set_bottom_y(minimap_rect.position.y - float(HudFrame.layout()["feed"]["gap_px"]))
+	_alt.set_bottom_y(_feed.bottom_y())
 
 
 ## Hit markers, kill feed, toasts and the ability flashes from this step's events.
 func on_step(events: Array[SimEvent]) -> void:
-	var hm: Dictionary = _cfg["hit_marker"]
-	_bar.on_step(events)
+	_cluster.on_step(events)
 	for e in events:
 		match e.type:
 			&"crew_skill_picked":
@@ -252,12 +292,13 @@ func _on_shell_hit(d: Dictionary) -> void:
 		if Vector2(other["world"].x, other["world"].z).distance_to(p) <= float(hm["stack_radius_m"]):
 			slot += 1
 	var mcolor := ViewUtil.color(hm["generic_color"] if generic else hm["colors"][result])
+	var mtext: String = hm["generic_text"] if generic else HitFeedback.marker_text(d, hm)
 	_markers.append({
-		"world": at, "text": hm["generic_text"] if generic else HitFeedback.marker_text(d, hm),
+		"world": at, "text": mtext, "tw": _font.get_string_size(mtext, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(hm["font_size"])).x,
 		"color": mcolor,
 		"ttl": float(hm["duration_s"]), "damage": 0 if generic else int(d["damage"]), "slot": slot,
 	})
-	_log.add(HitFeedback.log_line(d, _log_name_of_shooter(owner_id, owner_unit), target_name, hm, _cfg["hit_log"], generic), mcolor)
+	_alt.add_hit(HitFeedback.log_line(d, _log_name_of_shooter(owner_id, owner_unit), target_name, hm, _cfg["hit_log"], generic), mcolor)
 
 
 ## The team of the shooter of a shell: tank [param owner_id], else wave unit [param owner_unit] (-1 when neither is known).
@@ -285,16 +326,28 @@ func _log_name_of_shooter(owner_id: int, owner_unit: int) -> String:
 	return u.def.name
 
 
+## The name colour of a side in the event feed (on the light slip of the map-table theme too): the own tank and its team `own_ink`, allies
+## `ally_ink`, the enemy `enemy_ink`. [param tank_id] -1 for a wave unit or structure (a team colour only).
+func _ink(team: int, tank_id: int = -1) -> Color:
+	var skin := HudSkin.shared()
+	if team != _match.state.tanks[_own_id].team:
+		return skin.color("enemy_ink")
+	return skin.color("own_ink" if tank_id == _own_id else "ally_ink")
+
+
 func _on_tank_destroyed(d: Dictionary) -> void:
 	var victim := _match.state.tanks[int(d["tank"])]
 	var by := int(d["by"])   # -1 when a wave unit / structure killed it (`by_unit`)
 	var killer_name := ""
+	var killer_col := Color.WHITE
 	if by >= 0:
 		killer_name = _name_of(_match.state.tanks[by])
+		killer_col = _ink(_match.state.tanks[by].team, by)
 	else:
 		var ku := _match.state.unit(int(d.get("by_unit", -1)))
 		killer_name = ku.def.name if ku != null else "?"
-	_add_feed("%s destroyed %s" % [killer_name, _name_of(victim)], victim.id)
+		killer_col = _ink(ku.team) if ku != null else HudSkin.shared().color("text_dim")
+	_feed.model().add_kill(killer_name, killer_col, _name_of(victim), _ink(victim.team, victim.id), HudSkin.shared().color("slip_text"), victim.id)
 	if _match.state.match_mode:
 		return   # a match goes on after a death (respawn) and ends with an HQ: `match_ended`
 	if int(d["tank"]) == _own_id:
@@ -303,7 +356,7 @@ func _on_tank_destroyed(d: Dictionary) -> void:
 		end_state = End.WON
 
 
-## A wave vehicle or structure destroyed: a kill feed line for the team's own tank's kills and for every structure.
+## A wave vehicle or structure destroyed: a feed line for the team's own tank's kills and for every structure.
 func _on_unit_destroyed(d: Dictionary) -> void:
 	var killer := int(d.get("killer_tank", -1))
 	var structure := bool(d.get("structure", false))
@@ -312,24 +365,16 @@ func _on_unit_destroyed(d: Dictionary) -> void:
 	var u := _match.state.unit(int(d["unit"]))
 	var what := u.def.name if u != null else String(d.get("def", "unit"))
 	var by := _name_of(_match.state.tanks[killer]) if killer >= 0 else ("Wave" if int(d.get("killer_unit", -1)) >= 0 else "?")
-	_add_feed("%s destroyed %s" % [by, what])
+	var skin := HudSkin.shared()
+	var by_col := _ink(_match.state.tanks[killer].team, killer) if killer >= 0 else skin.color("text_dim")
+	_feed.model().add_kill(by, by_col, what, _ink(u.team) if u != null else skin.color("text_dim"), skin.color("slip_text"))
 
 
-## `bounty {killer, victim, amount}` (match economy): the kill feed line of that victim gets the bounty, "(+110 gold)", when a tank killed it.
+## `bounty {killer, victim, amount}` (match economy): the feed line of that victim gets the gold, "+110 gold", when a tank killed it.
 func _on_bounty(d: Dictionary) -> void:
 	if int(d["killer"]) < 0:
 		return
-	for i in range(_feed.size() - 1, -1, -1):
-		if int(_feed[i].get("victim", -1)) == int(d["victim"]):
-			_feed[i]["text"] = str(_feed[i]["text"]) + str((_cfg["kill_feed"] as Dictionary)["bounty_format"]) % int(d["amount"])
-			_feed[i]["victim"] = -1
-			return
-
-
-func _add_feed(text: String, victim: int = -1) -> void:
-	_feed.append({"text": text, "victim": victim, "ttl": float((_cfg["kill_feed"] as Dictionary)["duration_s"])})
-	if _feed.size() > int((_cfg["kill_feed"] as Dictionary)["max_entries"]):
-		_feed.pop_front()
+	_feed.model().append_to_victim(int(d["victim"]), str(HudFrame.layout()["feed"]["gold_format"]) % int(d["amount"]), HudSkin.shared().color("gold_ink"))
 
 
 ## The name of tank [param id] in the hit log: "You" for the own tank, "?" for an enemy the team does not see (a hit from an unseen
@@ -364,10 +409,11 @@ func stats_wanted() -> bool:
 
 
 func _process(delta: float) -> void:
-	_bar.visible = active and _match != null
-	_crew_panel.visible = active and not menu_open and _match != null
 	_blind.visible = active and _match != null
-	_log.visible = active and _match != null
+	_crew_panel.visible = active and not menu_open and _match != null
+	_slot.visible = active
+	_feed.visible = active and _match != null
+	_alt.set_shown(stats_wanted())
 	_cards.visible = stats_wanted()
 	if _cards.visible:
 		_cards.set_enemy_ids(enemy_bar_ids())
@@ -378,21 +424,23 @@ func _process(delta: float) -> void:
 	_plates.cursor = _cursor_screen if not menu_open else Vector2.INF
 	_plates.aim_target = _aim_target
 	_threat.visible = fighting and threat_cue_on and not menu_open
-	_toast_left = maxf(_toast_left - delta, 0.0)
-	for m in _markers:
-		m["ttl"] = float(m["ttl"]) - delta
-	_markers = _markers.filter(func(m: Dictionary) -> bool: return float(m["ttl"]) > 0.0)
-	for h in _hit_dirs:
-		h["ttl"] = float(h["ttl"]) - delta
-	_hit_dirs = _hit_dirs.filter(func(h: Dictionary) -> bool: return float(h["ttl"]) > 0.0)
+	_age_in_place(_markers, delta)
+	_age_in_place(_hit_dirs, delta)
 	for id: int in _edge_flash.keys():
 		_edge_flash[id] = float(_edge_flash[id]) - delta
 		if float(_edge_flash[id]) <= 0.0:
 			_edge_flash.erase(id)
-	for f in _feed:
-		f["ttl"] = float(f["ttl"]) - delta
-	_feed = _feed.filter(func(f: Dictionary) -> bool: return float(f["ttl"]) > 0.0)
-	queue_redraw()
+	queue_redraw()   # the reticle, the aim line, the markers and the arrows follow the camera: every frame while a match runs
+
+
+## Counts the `ttl` of every entry of [param list] down by [param delta] and drops the expired ones, in place (no allocation).
+static func _age_in_place(list: Array, delta: float) -> void:
+	var i := list.size() - 1
+	while i >= 0:
+		list[i]["ttl"] = float(list[i]["ttl"]) - delta
+		if float(list[i]["ttl"]) <= 0.0:
+			list.remove_at(i)
+		i -= 1
 
 
 func _draw() -> void:
@@ -412,29 +460,12 @@ func _draw() -> void:
 	if own.alive and not menu_open:
 		_draw_aim_line(own)
 		_draw_reticle(own)
-	_draw_hp_bar(own)
-	_draw_kill_feed()
-	_draw_indicator()
 	if bot_debug:
 		_draw_bot_debug()
-	_draw_toast_and_banner()
+	_draw_banner()
 
 
 # --- pieces ---------------------------------------------------------------------------------------------------
-
-func _draw_hp_bar(own: TankState) -> void:
-	var c: Dictionary = _cfg["hp_bar"]
-	var w := float(c["width_px"])
-	var h := float(c["height_px"])
-	var x := (size.x - w) * 0.5
-	var y := size.y - float(c["bottom_px"]) - h
-	draw_rect(Rect2(x - 2, y - 2, w + 4, h + 4), ViewUtil.color(c["bg"]))
-	var frac := clampf(float(own.hp) / float(own.max_hp), 0.0, 1.0)
-	var col := ViewUtil.color(c["fill_low"] if frac <= float(c["low_frac"]) else c["fill"])
-	draw_rect(Rect2(x, y, w * frac, h), col)
-	_text(Vector2(x, y + h - 5), "HP %d / %d      %s" % [own.hp, own.max_hp, ammo_label(own).to_upper()], int(_cfg["font_size"]),
-		ViewUtil.color(c["text_color"]), HORIZONTAL_ALIGNMENT_CENTER, w)
-
 
 ## The ammo kind the next shell of [param own] is: a prepared shot's ammo (HVAP -> `apcr`) or the gun's own `default_ammo` (B059: right
 ## from the start, `heat` for the L/24; the sim has no ammo choice). Reads the sim only.
@@ -493,7 +524,11 @@ func _draw_aim_line(own: TankState) -> void:
 	var pred := ShotPreview.predict_hit(view, own, pv, _match.rules)
 	var col := SpreadPreview.result_color(pred, _match.rules.armour.curve_r_min(), sc["result_colors"])
 	var texts: Dictionary = sc["texts"]
-	_aim_text = SpreadPreview.result_text(pred, texts)
+	var key := _aim_key_of(pred)
+	if key != _aim_key:   # the text is rebuilt only when the result, the percent or the damage changed
+		_aim_key = key
+		_aim_text = SpreadPreview.result_text(pred, texts)
+		_aim_text_w = _font.get_string_size(_aim_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(sc["text_size"])).x
 	_aim_text_color = col
 	var partial: bool = String(_spread["status"]) == "partial"
 	_clear_text = str(texts["clear"]) % SpreadPreview.percent(float(_spread["clear_share"])) if partial else ""
@@ -544,6 +579,16 @@ func _draw_aim_line(own: TankState) -> void:
 					_clear_text, int(sc["clear_text_size"]), ViewUtil.color(sc["obstruction_color"]),
 					HORIZONTAL_ALIGNMENT_CENTER, w)
 	_draw_spread(own, pv)
+
+
+const _RESULTS: Array[String] = ["pen", "partial", "chip", "ricochet"]
+
+
+## What the number text of [param pred] depends on: (result index or -1 without a hit, percent, damage).
+func _aim_key_of(pred: Dictionary) -> Vector3i:
+	if not bool(pred.get("hit", false)):
+		return Vector3i(-1, 0, 0)
+	return Vector3i(_RESULTS.find(str(pred["result"])), roundi(float(pred["r"]) * 100.0), int(pred["damage"]))
 
 
 ## The mark of a partly obstructed cone: a dashed segment of the obstruction colour (over a dark rim) on the line around where
@@ -654,6 +699,7 @@ func _locate_cursor(own: TankState) -> void:
 func _draw_reticle(own: TankState) -> void:
 	var r: Dictionary = _cfg["reticle"]
 	var gun := own.def.gun
+	var skin := HudSkin.shared()
 	var third_person := _cam.mode == CameraRig.Mode.THIRD_PERSON
 	var mouse := _cursor_screen
 	var reticle_at := _reticle_screen
@@ -670,37 +716,61 @@ func _draw_reticle(own: TankState) -> void:
 	var cl := float(r["cross_len_px"])
 	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		draw_line(reticle_at + d * gap, reticle_at + d * (gap + cl), col, lw)
+	if not third_person and not os_cursor_dot and reticle_at.distance_to(mouse) > 3.0:
+		draw_circle(mouse, float(r["cursor_dot_px"]), col)
+	# one line to the right of the reticle: the predicted result (the only coloured text here) and the range in neutral text
+	var sc: Dictionary = _cfg["spread_preview"]
+	var x := reticle_at.x + float(r["text_dx_px"])
+	var y := reticle_at.y + float(r["text_dy_px"])
+	if spread_mode == "line" and _aim_text != "":
+		_text(Vector2(x, y), _aim_text, int(sc["text_size"]), _aim_text_color)
+		x += _aim_text_w + float(r["text_gap_px"])
 	if not third_person:
-		_text(reticle_at + Vector2(float(r["range_text_dx_px"]), float(r["range_text_dy_px"])), "%d m" % roundi(dist),
-			int(r["range_text_size"]), col)
-		if not os_cursor_dot and reticle_at.distance_to(mouse) > 3.0:
-			draw_circle(mouse, float(r["cursor_dot_px"]), col)
-	if spread_mode == "line":
-		var sc: Dictionary = _cfg["spread_preview"]
-		var w := float(sc["text_w_px"])   # centred above the reticle (the ellipse spreads sideways)
-		if _aim_text != "":
-			_text(reticle_at + Vector2(-w * 0.5, float(sc["text_dy_px"])), _aim_text, int(sc["text_size"]), _aim_text_color,
-				HORIZONTAL_ALIGNMENT_CENTER, w)
-		if _clear_text != "":
-			_text(reticle_at + Vector2(-w * 0.5, float(sc["clear_dy_px"])), _clear_text, int(sc["clear_text_size"]),
-				ViewUtil.color(sc["obstruction_color"]), HORIZONTAL_ALIGNMENT_CENTER, w)
-	# reload ring around the cursor
+		var m := roundi(dist)
+		if m != _range_m:
+			_range_m = m
+			_range_text = "%d m" % m
+			_range_w = _font.get_string_size(_range_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(r["range_text_size"])).x
+		_text(Vector2(x, y), _range_text, int(r["range_text_size"]), skin.color("text"))
+	if spread_mode == "line" and _clear_text != "":
+		_text(Vector2(reticle_at.x + float(r["text_dx_px"]), y + float(sc["clear_text_size"]) + 4.0), _clear_text, int(sc["clear_text_size"]),
+				skin.color("text_dim"))
+	_draw_reload(own, reticle_at, skin)
+
+
+## The reload as an arc around the reticle (a neutral white sweep, a faint full ring when ready), and for a magazine gun (ADR 0033) one pip per
+## round under it: the arc is the magazine reload only (full while rounds are left).
+func _draw_reload(own: TankState, at: Vector2, skin: HudSkin) -> void:
+	var gun := own.def.gun
 	var rr: Dictionary = _cfg["reload_ring"]
 	var frac := 1.0 - clampf(own.reload_left_s / gun.reload_s, 0.0, 1.0)
 	if gun.is_magazine():
-		# magazine gun (ADR 0033): the ring is the magazine reload only (full while rounds are left: the pause between two
-		# rounds of a burst does not animate it); the rounds left show beside it
 		frac = frac if own.mag_reloading() else 1.0
-		_text(mouse + Vector2(float(rr["radius_px"]) + float(rr["width_px"]) + 4.0, float(rr["radius_px"]) * 0.4),
-			"%d/%d" % [own.mag_left, gun.mag_rounds], int(r["range_text_size"]),
-			ViewUtil.color(rr["loading_color"] if own.mag_reloading() else rr["ready_color"]))
 	var rad := float(rr["radius_px"])
 	var width := float(rr["width_px"])
-	draw_arc(mouse, rad, 0.0, TAU, 48, ViewUtil.color(rr["bg_color"]), width, true)
+	var text := skin.color("text")
+	draw_arc(at, rad, 0.0, TAU, 48, ViewUtil.color(rr["bg_color"]), width + 1.0, true)
 	if frac >= 1.0:
-		draw_arc(mouse, rad, 0.0, TAU, 48, ViewUtil.color(rr["ready_color"]), width, true)
+		draw_arc(at, rad, 0.0, TAU, 48, faded_color(text, float(rr["ready_alpha"])), width, true)
 	else:
-		draw_arc(mouse, rad, -PI * 0.5, -PI * 0.5 + TAU * frac, 48, ViewUtil.color(rr["loading_color"]), width, true)
+		draw_arc(at, rad, -PI * 0.5, -PI * 0.5 + TAU * frac, 48, text, width, true)
+	if gun.is_magazine():
+		var n := gun.mag_rounds
+		var pr := float(rr["pip_px"])
+		var step := pr * 2.0 + float(rr["pip_gap_px"])
+		var x0 := at.x - step * float(n - 1) * 0.5
+		var py := at.y + rad + float(rr["pips_dy_px"])
+		for i in n:
+			var c := Vector2(x0 + step * float(i), py)
+			if i < own.mag_left:
+				draw_circle(c, pr + 1.0, ViewUtil.color(rr["bg_color"]))
+				draw_circle(c, pr, text)
+			else:
+				draw_arc(c, pr, 0.0, TAU, 12, faded_color(text, 0.6), 1.5, true)
+
+
+static func faded_color(c: Color, a: float) -> Color:
+	return Color(c.r, c.g, c.b, c.a * a)
 
 
 ## Ids of the enemy tanks that get a name and HP bar: the living enemies the team sees and that are on screen (ADR 0016,
@@ -948,12 +1018,21 @@ func _draw_edge_arrows() -> void:
 		draw_colored_polygon(pts, col)
 		draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), oc, 3.0, true)
 		if bool(c["show_distance"]):
-			var label := "%d m" % roundi(float(a["dist"]))
+			var label := _edge_label(int(a["id"]), roundi(float(a["dist"])))
 			var fs := int(c["font_size"])
 			var half_w := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs).x * 0.5
 			# the label sits inside the screen next to the arrow: below it on a top edge, beside it on a side edge
 			var centre := pos - dir * (sz * 0.5) - Vector2(dir.x * (half_w + 8.0), dir.y * (float(fs) + 6.0))
 			_text(centre + Vector2(-100.0, float(fs) * 0.35), label, fs, col, HORIZONTAL_ALIGNMENT_CENTER, 200.0)
+
+
+## The "N m" text of the edge arrow of enemy [param id]: rebuilt only when the rounded distance changed.
+func _edge_label(id: int, metres: int) -> String:
+	var e: Dictionary = _edge_labels.get(id, {})
+	if e.is_empty() or int(e["m"]) != metres:
+		e = {"m": metres, "text": "%d m" % metres}
+		_edge_labels[id] = e
+	return e["text"]
 
 
 ## Hit-direction arcs `[{angle, alpha, centre}]`: screen angle (rad) around the own tank towards where an unseen
@@ -997,44 +1076,39 @@ func _draw_hit_directions() -> void:
 		draw_colored_polygon(PackedVector2Array([base + dir * a, base + side * a * 0.6, base - side * a * 0.6]), col)
 
 
+## Hit markers at the impact: neutral condensed caps (the result word and numbers) with a small tick in the result colour, short and fast.
 func _draw_hit_markers() -> void:
 	var hm: Dictionary = _cfg["hit_marker"]
 	var total := float(hm["duration_s"])
+	var text_col := HudSkin.shared().color("text")
+	var fs := int(hm["font_size"])
+	var tick_w := float(hm["tick_px"])
+	var tick_gap := float(hm["tick_gap_px"])
+	var outline := int(hm["outline_px"])
+	var outline_base := ViewUtil.color(hm["outline_color"])
+	var plates_on := _plates.visible
 	for m in _markers:
 		var s := _cam.screen_of(m["world"])
 		if s == Vector2.INF:
 			continue
 		var k := 1.0 - float(m["ttl"]) / total
-		var col: Color = m["color"]
-		col.a = 1.0 - k * k
+		var a := 1.0 - k * k
 		var at := s + Vector2(0.0, -float(hm["rise_px"]) * k - float(hm["stack_step_px"]) * float(m["slot"]))
-		var outline_col := ViewUtil.color(hm["outline_color"])
-		outline_col.a *= col.a
-		var outline := int(hm["outline_px"])
-		# the text (result word and numbers) is wider than a fixed box: centre it by its measured width
-		var text := String(m["text"])
-		var fs := int(hm["font_size"])
-		var tw := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs).x
+		var outline_col := outline_base
+		outline_col.a *= a
+		# the tick and the text are centred together by the text's width measured when the hit happened
+		var tw: float = float(m["tw"]) + tick_w + tick_gap
 		var pos := at + Vector2(-tw * 0.5, 0.0)
-		if _plates.visible:   # beside an info plate, not printed over it
+		if plates_on:   # beside an info plate, not printed over it
 			var box := InfoPlates.clear_of(Rect2(pos.x, pos.y - float(fs), tw, float(fs) * 1.25), _plates.plate_rects(), _view_size().x,
 					float((_cfg["info_plates"] as Dictionary)["hit_text_gap_px"]))
 			pos.x = box.position.x
-		_text(pos, text, fs, col, HORIZONTAL_ALIGNMENT_LEFT, -1.0, outline, outline_col)
-
-
-func _draw_kill_feed() -> void:
-	var c: Dictionary = _cfg["kill_feed"]
-	var y := float(c["top_px"]) + float(c["font_size"])
-	for f in _feed:
-		_text(Vector2(0.0, y), String(f["text"]), int(c["font_size"]), Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT,
-			size.x - float(c["right_px"]))
-		y += float(c["line_px"])
-
-
-func _draw_indicator() -> void:
-	var c: Dictionary = _cfg["indicator"]
-	_text(Vector2(float(c["left_px"]), size.y - float(c["bottom_px"])), indicator_text, int(c["font_size"]), ViewUtil.color(c["color"]))
+		var tick_col: Color = m["color"]
+		tick_col.a = a
+		draw_rect(Rect2(pos.x - 1.0, pos.y - float(fs) * 0.82 - 1.0, tick_w + 2.0, float(fs) * 0.9 + 2.0), outline_col)
+		draw_rect(Rect2(pos.x, pos.y - float(fs) * 0.82, tick_w, float(fs) * 0.9), tick_col)
+		_text(Vector2(pos.x + tick_w + tick_gap, pos.y), String(m["text"]), fs, faded_color(text_col, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+				outline, outline_col)
 
 
 func _draw_bot_debug() -> void:
@@ -1113,10 +1187,7 @@ func debug_labels() -> Array[Dictionary]:
 	return out
 
 
-func _draw_toast_and_banner() -> void:
-	if _toast_left > 0.0:
-		var col := Color(1, 1, 1, clampf(_toast_left, 0.0, 1.0))
-		_text(Vector2(0.0, size.y * 0.2), _toast, int(_cfg["font_size"]) + 8, col, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+func _draw_banner() -> void:
 	if end_state != End.NONE and not menu_open:
 		var b: Dictionary = _cfg["end_banner"]
 		var won := end_state == End.WON

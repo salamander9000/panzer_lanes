@@ -104,7 +104,7 @@ func test_hud_marker_and_log_for_a_seen_hit_and_a_blind_hit() -> void:
 	var ev := SimEvent.new(1, &"shell_hit", _hit("partial", 54, 0.62))
 	hud.on_step([ev] as Array[SimEvent])   # the enemy is 120 m away: unseen, our own shot -> generic
 	assert_eq(hud._markers[0]["text"], _hm()["generic_text"], "blind hit: only 'HIT'")
-	var generic_lines: Array[Dictionary] = hud._log.lines()
+	var generic_lines: Array[Dictionary] = hud._alt.hit_log().lines()
 	assert_eq(generic_lines[0]["text"], "You -> ?   HIT", "and the log does not name the enemy either")
 	duel._match.state.tanks[1].pos = Vector2(0, 0)
 	duel._match.state.tanks[1].prev_pos = Vector2(0, 0)
@@ -112,7 +112,7 @@ func test_hud_marker_and_log_for_a_seen_hit_and_a_blind_hit() -> void:
 	hud._markers.clear()
 	hud.on_step([ev] as Array[SimEvent])
 	assert_eq(hud._markers[0]["text"], "PARTIAL 62 % · 54")
-	var lines: Array[Dictionary] = hud._log.lines()
+	var lines: Array[Dictionary] = hud._alt.hit_log().lines()
 	assert_eq(lines.size(), 2)
 	assert_true(String(lines[1]["text"]).begins_with("You -> "), "own hit")
 	assert_true(String(lines[1]["text"]).ends_with("hull front   PARTIAL 62 % · 54"), String(lines[1]["text"]))
@@ -128,7 +128,7 @@ func test_log_line_of_a_hit_taken_names_the_shooter_you() -> void:
 	d["owner"] = 1
 	d["target"] = 0
 	hud.on_step([SimEvent.new(1, &"shell_hit", d)] as Array[SimEvent])
-	var text: String = hud._log.lines()[0]["text"]
+	var text: String = hud._alt.hit_log().lines()[0]["text"]
 	assert_true(text.ends_with("-> You   hull front   PEN 120"), text)
 
 

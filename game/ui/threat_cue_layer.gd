@@ -1,7 +1,8 @@
 class_name ThreatCueLayer
 extends Control
 ## Draws the threat cue ([ThreatCue]) around the own hull: one chevron per visible enemy gun that bears on you, pointing at that enemy and
-## coloured by what its gun would do to the face it hits (red pen, yellow partial, grey cannot hurt). A child of [Hud] that fills it and
+## coloured by what its gun would do to the face it hits (red pen, yellow partial: `hud.json` `threat_cue.colors`; dark with a light outline =
+## cannot hurt: the skin's `ink` and `text_dim`, the outline is the skin's halo). A child of [Hud] that fills it and
 ## ignores the mouse. The threats are evaluated `update_hz` times a second and cached; every frame only the screen direction of each
 ## is projected. Style: `hud.json` `threat_cue`.
 
@@ -14,6 +15,7 @@ var _sight: SightView = null
 var _cull: PreviewCull = null
 var _threats: Array[Dictionary] = []
 var _acc: float = 0.0
+var _skin: HudSkin = null
 var _col: Dictionary = {}
 var _angles: Array[float] = []
 
@@ -24,9 +26,29 @@ func setup(hud_cfg: Dictionary) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	visible = false
+	_skin = HudSkin.shared()
+	_build_colors()
+	_skin.changed.connect(_build_colors)
+
+
+func _exit_tree() -> void:
+	if _skin != null and _skin.changed.is_connected(_build_colors):
+		_skin.changed.disconnect(_build_colors)
+
+
+func _enter_tree() -> void:
+	if _skin != null and not _skin.changed.is_connected(_build_colors):
+		_skin.changed.connect(_build_colors)
+
+
+## The pen / partial colours of the data and the skin's neutral ones (rebuilt on a theme switch).
+func _build_colors() -> void:
 	var c: Dictionary = _cfg["colors"]
-	for k: String in ["pen", "partial", "none", "none_outline", "outline"]:
-		_col[k] = ViewUtil.color(c[k])
+	_col["pen"] = ViewUtil.color(c["pen"])
+	_col["partial"] = ViewUtil.color(c["partial"])
+	_col["none"] = Color(_skin.color("ink"), 0.92)
+	_col["none_outline"] = _skin.color("text_dim")
+	_col["outline"] = _skin.halo_color
 
 
 ## [param cull] = the HUD's [PreviewCull] of the match's map (the flights only see the obstacles near them).

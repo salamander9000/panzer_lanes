@@ -1,39 +1,8 @@
 {
   "id": "hud",
   "source": "estimated",
-  "note": "HUD sizes in pixels at the 1920x1080 base (the canvas stretches with the window), colours r,g,b,a 0..1. outline = the armour outline around the own tank (one ring on the hull, ADR 0023; green = ricochet / chip, yellow = partial, red = pen; faces pointing away from the enemy use hidden). aim_line = the predicted shell path from the muzzle (ShotPreview, only what the team sees): color up to the aim point, beyond_alpha x alpha past it, blocked_color when a wall / house / wreck / ally stops it short (X at that point), a ring (landing_radius_px) where it comes down or hits. spread_circle = the gun's current dispersion at the aim point: an ellipse on the ground, half-width = distance x tan(yaw cone) across the line of fire, half-length = distance x tan(elevation cone) along it (the height error at the target drawn as depth); grows while moving / turning the turret, shrinks when still; min_semi_axis_m keeps it visible at the smallest cone. ability_ui = the Q / E icons next to the HP bar (circles of icon_px: ring = cooldown left / running time left, seconds in the middle, lock level, key, name), the status icon row above the HP bar, the crew level / XP line on its top edge, the refusal flash text (texts.<reason>, {s} {level} {name} placeholders) and the ambush label; icons.<ability id> = {shape, color} (every ability of abilities.json should have one, a missing one draws a grey block; tests check the real data). blind_overlay = the dimmed screen with a cracked-periscope vignette and the BLINDED label while the own tank is blinded. blinded_tag = the tag over a blinded enemy. crew_panel = the level-up pick cards (y_frac = top of the cards as a fraction of the screen height, kept in the top third so they do not cover the own tank). ability_ui.blocked_* = the look of an ability that is off cooldown but the sim refuses (blocked_texts.<reason> in the circle); flash_outline_* / flash_plate_* = the dark outline and backing plate of the refusal flash text. menu.column_w_px / font_px = the sandbox panel column width and font size in the start panel and the pause menu.",
+  "note": "HUD sizes in pixels at the 1920x1080 base (the canvas stretches with the window), colours r,g,b,a 0..1. outline = the armour outline around the own tank (one ring on the hull, ADR 0023; green = ricochet / chip, yellow = partial, red = pen; faces pointing away from the enemy use hidden). aim_line = the predicted shell path from the muzzle (ShotPreview, only what the team sees): color up to the aim point, beyond_alpha x alpha past it, blocked_color when a wall / house / wreck / ally stops it short (X at that point), a ring (landing_radius_px) where it comes down or hits. spread_circle = the gun's current dispersion at the aim point: an ellipse on the ground, half-width = distance x tan(yaw cone) across the line of fire, half-length = distance x tan(elevation cone) along it (the height error at the target drawn as depth); grows while moving / turning the turret, shrinks when still; min_semi_axis_m keeps it visible at the smallest cone. ability_ui = the TEXTS and glyphs of the tank cluster (sizes and places are data/view/hud_layout.json): texts / blocked_texts = the refusal flash text and the short reason on a tile (texts.<reason>, {s} {level} {name} placeholders), locked_format / disabled_text / unavailable_text / empty_text the tile texts, flash_s how long the refusal flash runs, crew = the crew line formats, ambush_label = the ambush line formats; icons.<ability id> = {shape} (every ability of abilities.json should have one, a missing one draws a block; tests check the real data). blind_overlay = the dimmed screen with a cracked-periscope vignette and the BLINDED label while the own tank is blinded. blinded_tag = the tag over a blinded enemy. crew_panel = the level-up pick cards (y_frac = top of the cards as a fraction of the screen height, kept in the top third so they do not cover the own tank). menu.column_w_px / font_px = the sandbox panel column width and font size in the start panel and the pause menu. Step 2b (ADR 0044): reticle.text_* = the one line right of the reticle (the predicted result, the only coloured text, then the range); reload_ring = the reload arc around the reticle (ready_alpha of the faint full ring, pip_* the magazine round pips under it); hit_marker = neutral condensed text with a small result-coloured tick (tick_px), short and fast.",
   "font_size": 18,
-  "toast_s": 2.0,
-  "hp_bar": {
-    "width_px": 380,
-    "height_px": 24,
-    "bottom_px": 44,
-    "bg": [
-      0,
-      0,
-      0,
-      0.55
-    ],
-    "fill": [
-      0.3,
-      0.75,
-      0.3,
-      1.0
-    ],
-    "fill_low": [
-      0.85,
-      0.25,
-      0.2,
-      1.0
-    ],
-    "low_frac": 0.3,
-    "text_color": [
-      1,
-      1,
-      1,
-      1.0
-    ]
-  },
   "reticle": {
     "ring_radius_px": 10,
     "line_px": 1.5,
@@ -52,9 +21,10 @@
       0.95
     ],
     "range_text_size": 13,
-    "range_text_dx_px": 20,
-    "range_text_dy_px": 22,
-    "cursor_dot_px": 2
+    "cursor_dot_px": 2,
+    "text_dx_px": 20,
+    "text_dy_px": 5,
+    "text_gap_px": 12
   },
   "aim_line": {
     "color": [0.95, 0.95, 0.7, 0.85],
@@ -108,10 +78,8 @@
       "clear": "clear %d %%"
     },
     "text_size": 15,
-    "text_dy_px": -18,
     "text_w_px": 160,
     "clear_text_size": 12,
-    "clear_dy_px": -34,
     "band_text_size": 12,
     "band_text_dy_px": -12
   },
@@ -124,7 +92,7 @@
     "outline_color": [0, 0, 0, 0.8]
   },
   "reload_ring": {
-    "radius_px": 16,
+    "radius_px": 17,
     "width_px": 2,
     "bg_color": [
       0,
@@ -132,18 +100,10 @@
       0,
       0.35
     ],
-    "loading_color": [
-      1,
-      0.75,
-      0.2,
-      0.95
-    ],
-    "ready_color": [
-      0.4,
-      1,
-      0.4,
-      0.7
-    ]
+    "ready_alpha": 0.45,
+    "pip_px": 2.5,
+    "pip_gap_px": 3,
+    "pips_dy_px": 9
   },
   "enemy_bar": {
     "width_px": 96,
@@ -167,10 +127,10 @@
     "fade_min_alpha": 0.12
   },
   "hit_marker": {
-    "duration_s": 1.2,
-    "rise_px": 46,
+    "duration_s": 0.9,
+    "rise_px": 28,
     "note": "Marker at the impact: the result word (texts) plus, with show_numbers, the number line of the result's template: {name} the word, {damage} the damage dealt, {pct} the sim's r in percent (r = penetration / effective armour of the plate hit at that angle; a partial is 'pct' % of the penetration needed), {pen} penetration mm, {eff} effective armour mm. Own hits on an unseen enemy stay the generic text without numbers.",
-    "font_size": 24,
+    "font_size": 18,
     "show_numbers": true,
     "templates": {
       "pen": "{name} {damage}",
@@ -218,9 +178,11 @@
       1.0
     ],
     "lift_m": 0.5,
-    "stack_step_px": 44,
+    "stack_step_px": 24,
     "stack_radius_m": 4,
-    "outline_px": 6,
+    "outline_px": 4,
+    "tick_px": 4,
+    "tick_gap_px": 4,
     "outline_color": [
       0,
       0,
@@ -228,25 +190,12 @@
       0.95
     ]
   },
-  "kill_feed": {
-    "bounty_format": "  (+%d gold)",
-    "max_entries": 5,
-    "duration_s": 7,
-    "font_size": 17,
-    "right_px": 24,
-    "top_px": 24,
-    "line_px": 26
-  },
   "hit_log": {
-    "note": "The last hits dealt and taken as lines at the right side under the kill feed (the feed ends at about top_px 24 + 5 x 26 = 154, the log starts at 190). line = template with {from} {to} {part} {face} {result} ({result} = the hit marker text); generic_line = an own hit on an unseen enemy (no part, face or numbers). enabled false hides the log. Lines fade over the last fade_s of duration_s; the colour is the result's hit_marker colour.",
+    "note": "The last hits dealt and taken as lines of the Alt panel (game/ui/alt_panel.gd; HitLog is its model). line = template with {from} {to} {part} {face} {result} ({result} = the hit marker text); generic_line = an own hit on an unseen enemy (no part, face or numbers). enabled false hides the log. Lines fade over the last fade_s of duration_s; the colour is the result's hit_marker colour.",
     "enabled": true,
     "max_lines": 5,
     "duration_s": 9,
     "fade_s": 2.5,
-    "font_size": 16,
-    "line_px": 22,
-    "right_px": 24,
-    "top_px": 190,
     "you_text": "You",
     "unseen_text": "?",
     "line": "{from} -> {to}   {part} {face}   {result}",
@@ -293,17 +242,6 @@
     "color": [1, 1, 1, 0.85],
     "outline_color": [0.05, 0.06, 0.08, 0.8],
     "outline_extra_m": 0.12
-  },
-  "indicator": {
-    "font_size": 15,
-    "left_px": 18,
-    "bottom_px": 16,
-    "color": [
-      1,
-      1,
-      1,
-      0.75
-    ]
   },
   "name_tag": {
     "note": "Name tags over the bot tanks of a match (game/ui/hud.gd): `text` % seat id, then `role_text` % role when the bot has one, in the ally or enemy colour. Allies always (alive, on screen), enemies only while the team sees them, drawn above their HP bar and name. above_m = metres above the turret top for an ally; enemy_lift_px = pixels the tag sits above an enemy's name, width_px = the width the text is centred in. The own tank is not tagged. Pixels at 1920x1080.",
@@ -477,7 +415,6 @@
     "pad_px": 5,
     "row_gap_px": 2,
     "top_line_px": 2,
-    "border_px": 1,
     "aimed_border_px": 2,
     "name_size": 12,
     "num_size": 13,
@@ -491,13 +428,7 @@
     "strike_px": 1.5,
     "shell_px": 7,
     "colors": {
-      "bg": [0.03, 0.04, 0.05, 0.8],
-      "border": [1, 1, 1, 0.3],
-      "aimed_border": [1, 1, 1, 0.95],
-      "text": [0.95, 0.95, 0.95, 1.0],
-      "dim": [0.7, 0.72, 0.75, 1.0],
-      "seg_on": [0.82, 0.84, 0.86, 1.0],
-      "seg_off": [0.28, 0.3, 0.33, 1.0]
+      "aimed_border": [1, 1, 1, 0.95]
     },
     "short_names": {
       "churchill": "Churchill VII",
@@ -535,57 +466,12 @@
     "stack_step_px": 22,
     "colors": {
       "pen": [1, 0.2, 0.15, 0.95],
-      "partial": [1, 0.88, 0.15, 0.95],
-      "none": [0.14, 0.15, 0.17, 0.92],
-      "none_outline": [0.85, 0.87, 0.9, 0.95],
-      "outline": [0, 0, 0, 0.85]
+      "partial": [1, 0.88, 0.15, 0.95]
     }
   },
   "menu": {
-    "panel_bg": [
-      0.1,
-      0.11,
-      0.1,
-      0.96
-    ],
-    "button_bg": [
-      0.2,
-      0.22,
-      0.2,
-      1
-    ],
-    "button_hover": [
-      0.3,
-      0.33,
-      0.28,
-      1
-    ],
-    "button_pressed": [
-      0.14,
-      0.16,
-      0.14,
-      1
-    ],
-    "button_border": [
-      0.62,
-      0.66,
-      0.55,
-      1
-    ],
     "border_px": 2,
     "corner_px": 4,
-    "font_color": [
-      0.95,
-      0.95,
-      0.9,
-      1
-    ],
-    "disabled_font_color": [
-      0.55,
-      0.55,
-      0.5,
-      1
-    ],
     "column_w_px": 500,
     "font_px": 14,
     "seed_font_size": 13,
@@ -594,7 +480,8 @@
       0.7,
       0.65,
       0.8
-    ]
+    ],
+    "help_lines": ["Keys:  Alt stats  |  B shop (at your HQ)  |  M minimap  |  1-6 items  |  Q / E abilities", "F1 controls scheme  |  F2 camera  |  F3 bot debug  |  F4 hit boxes  |  R restart  |  Esc this menu"]
   },
   "text_outline_px": 4,
   "text_outline_color": [
@@ -604,85 +491,23 @@
     0.85
   ],
   "ability_ui": {
-    "gap_px": 18,
-    "icon_px": 64,
-    "icon_gap_px": 22,
-    "ring_px": 5,
-    "bg": [0, 0, 0, 0.6],
-    "key_font_size": 16,
-    "name_font_size": 15,
-    "time_font_size": 22,
-    "lock_font_size": 18,
-    "key_color": [1, 1, 1, 1],
-    "name_gap_px": 6,
-    "ready_ring_color": [0.45, 0.95, 0.5, 0.9],
-    "cooldown_ring_color": [1, 0.75, 0.2, 0.95],
-    "cooldown_bg_ring_color": [0, 0, 0, 0.4],
-    "active_ring_color": [0.4, 0.85, 1, 1],
-    "cooldown_shade": [0, 0, 0, 0.55],
-    "locked_shade": [0, 0, 0, 0.7],
-    "locked_ring_color": [0.5, 0.5, 0.5, 0.8],
-    "disabled_shade": [0.1, 0.1, 0.1, 0.75],
-    "dim_alpha": 0.45,
-    "text_color": [1, 1, 1, 1],
-    "locked_text_color": [0.8, 0.8, 0.8, 1],
     "locked_format": "Lv %d",
     "disabled_text": "OFF",
     "unavailable_text": "N/A",
     "empty_text": "-",
     "flash_s": 1.6,
-    "flash_font_size": 22,
-    "flash_color": [1, 0.5, 0.35, 1],
-    "flash_rise_px": 14,
-    "flash_gap_px": 12,
-    "flash_ring_extra_px": 1.0,
-    "flash_outline_px": 6,
-    "flash_outline_color": [0, 0, 0, 0.95],
-    "flash_plate_color": [0.05, 0.05, 0.07, 0.7],
-    "flash_plate_pad_px": 8,
-    "glyph_line_px": 3.0,
-    "status_glyph_line_px": 2.5,
-    "ring_segments": 40,
-    "status_ring_segments": 32,
-    "pie_segments": 48,
-    "key_badge_color": [0, 0, 0, 0.8],
-    "key_badge_radius_frac": 0.7,
-    "blocked_shade": [0.12, 0.08, 0.02, 0.7],
-    "blocked_ring_color": [0.95, 0.6, 0.2, 0.9],
-    "blocked_text_color": [1, 0.85, 0.6, 1],
-    "blocked_font_size": 12,
     "blocked_texts": {
       "moving": "Stand still",
       "prepared": "Shot set",
       "no_ammo": "No ammo",
       "dead": ""
     },
-    "status_row": {
-      "icon_px": 38,
-      "gap_px": 8,
-      "above_px": 18,
-      "ring_px": 3,
-      "font_size": 14,
-      "charges_font_size": 14,
-      "ring_color": [0.4, 0.85, 1, 1],
-      "bg": [0, 0, 0, 0.6]
-    },
     "crew": {
-      "font_size": 17,
-      "gap_px": 4,
-      "color": [0.95, 0.95, 0.8, 1],
-      "xp_bar_height_px": 7,
-      "xp_bg": [0, 0, 0, 0.55],
-      "xp_fill": [0.55, 0.75, 1, 1],
       "max_text": "MAX",
       "level_format": "Crew Lv %d",
       "xp_format": "%d / %d XP"
     },
     "ambush_label": {
-      "font_size": 26,
-      "above_px": 30,
-      "armed_color": [0.5, 1, 0.55, 1],
-      "arming_color": [0.95, 0.9, 0.4, 1],
       "arming_format": "AMBUSH (arming %s s)",
       "active_format": "AMBUSH %s s"
     },
@@ -699,26 +524,26 @@
       "dead": ""
     },
     "icons": {
-      "sprint": {"shape": "chevron", "color": [0.95, 0.8, 0.25]},
-      "smoke_screen": {"shape": "cloud", "color": [0.8, 0.82, 0.85]},
-      "brace": {"shape": "shield", "color": [0.55, 0.75, 0.95]},
-      "ambush": {"shape": "eye", "color": [0.45, 0.85, 0.5]},
-      "repair_aura": {"shape": "cross", "color": [0.4, 0.9, 0.55]},
-      "observe": {"shape": "eye", "color": [0.7, 0.85, 1.0]},
-      "stabilizer": {"shape": "gyro", "color": [0.8, 0.75, 1.0]},
-      "moving_fire": {"shape": "bullet", "color": [0.8, 0.75, 1.0]},
-      "quick_lay": {"shape": "target", "color": [1.0, 0.7, 0.4]},
-      "vision_port_shot": {"shape": "eye", "color": [1.0, 0.55, 0.55]},
-      "precision_shot": {"shape": "target", "color": [1.0, 0.85, 0.4]},
-      "hvap": {"shape": "bullet", "color": [1.0, 0.6, 0.25]},
-      "demolition_shot": {"shape": "block", "color": [0.9, 0.6, 0.4]},
-      "smoke_dischargers": {"shape": "cloud", "color": [0.75, 0.8, 0.7]},
-      "fighting_withdrawal": {"shape": "back", "color": [0.95, 0.8, 0.25]},
-      "steady_advance": {"shape": "chevron", "color": [0.6, 0.85, 0.95]},
-      "smoke_shell": {"shape": "cloud", "color": [0.7, 0.7, 0.8]},
-      "rapid_construction": {"shape": "block", "color": [0.7, 0.7, 0.7]},
-      "recovery_assist": {"shape": "cross", "color": [0.7, 0.7, 0.7]},
-      "secondary_gun": {"shape": "bullet", "color": [0.7, 0.7, 0.7]}
+      "sprint": {"shape": "chevron"},
+      "smoke_screen": {"shape": "cloud"},
+      "brace": {"shape": "shield"},
+      "ambush": {"shape": "eye"},
+      "repair_aura": {"shape": "cross"},
+      "observe": {"shape": "eye"},
+      "stabilizer": {"shape": "gyro"},
+      "moving_fire": {"shape": "bullet"},
+      "quick_lay": {"shape": "target"},
+      "vision_port_shot": {"shape": "eye"},
+      "precision_shot": {"shape": "target"},
+      "hvap": {"shape": "bullet"},
+      "demolition_shot": {"shape": "block"},
+      "smoke_dischargers": {"shape": "cloud"},
+      "fighting_withdrawal": {"shape": "back"},
+      "steady_advance": {"shape": "chevron"},
+      "smoke_shell": {"shape": "cloud"},
+      "rapid_construction": {"shape": "block"},
+      "recovery_assist": {"shape": "cross"},
+      "secondary_gun": {"shape": "bullet"}
     }
   },
   "blinded_tag": {"text": "BLINDED", "font_size": 20, "color": [1, 0.6, 0.25, 1], "offset_px": 44, "show_time": true},
@@ -775,16 +600,7 @@
     "hint": "Keys 1-3 or click; the first card is taken when the time runs out"
   },
   "match": {
-    "note": "Match mode HUD (game/ui/match_hud.gd): clock and next-wave line at the top centre, both HQ bars beside them (own left, enemy right), a depot icon per depot under the clock (owner colour, capture arc in the capturer's colour), the respawn countdown, small HP bars over damaged wave units and structures, far-zoom unit squares, a gold ring under super wave units (super.*; ADR 0042) and a toast when the own side's super wave starts / ends on a lane. Pixels at 1920x1080.",
-    "top_px": 14,
-    "clock_size": 30,
-    "clock_color": [1, 1, 1, 1.0],
-    "wave_size": 16,
-    "wave_color": [0.85, 0.85, 0.8, 1.0],
-    "wave_text": "Next wave %s",
-    "wave_over_text": "No more waves",
-    "hq_bar": {"width_px": 260, "height_px": 16, "gap_px": 96, "bg": [0, 0, 0, 0.6], "own_color": [0.3, 0.6, 1.0, 1.0], "enemy_color": [0.95, 0.28, 0.22, 1.0], "dead_color": [0.3, 0.3, 0.3, 1.0], "text_size": 14, "own_label": "HQ", "enemy_label": "ENEMY HQ"},
-    "depot": {"top_px": 76, "radius_px": 12, "spacing_px": 54, "arc_px": 4, "label_size": 13, "outline_color": [0, 0, 0, 0.85], "outline_px": 2},
+    "note": "Match mode HUD (game/ui/match_hud.gd; the top strip itself is game/ui/top_strip.gd, data/view/hud_layout.json): the respawn countdown, small HP bars over damaged wave units and structures, far-zoom unit squares, a gold ring under super wave units (super.*; ADR 0042) and a toast when the own side's super wave starts / ends on a lane. Pixels at 1920x1080.",
     "respawn": {"y_frac": 0.42, "font_size": 36, "color": [1, 0.9, 0.5, 1.0], "text": "Respawn in %d s"},
     "unit_bar": {"width_px": 46, "height_px": 5, "structure_width_px": 90, "structure_height_px": 8, "above_m": 0.8, "bg": [0, 0, 0, 0.6], "fill_friendly": [0.3, 0.65, 1.0, 1.0], "fill_enemy": [0.95, 0.3, 0.22, 1.0]},
     "unit_marker": {"min_px": 34, "size_px": 9, "outline_px": 2, "outline_color": [0, 0, 0, 0.85], "friendly_color": [0.3, 0.6, 1.0, 1.0], "enemy_color": [1, 0.25, 0.2, 1.0]},
@@ -802,18 +618,11 @@
     "text": "Kills %d : %d"
   },
   "economy": {
-    "note": "Match economy HUD (game/ui/economy_hud.gd), pixels at 1920x1080 (the canvas stretches). gold: top-left counter, the bounty on your tank under it, then the tank line (name, tier, role). popup: wave gold floats up from where the unit died (world_*), bounty / assist / depot gold is a short line under the tank line (line_*); popups of one reason within merge_radius_m and merge_ticks are summed (depots paying the same tick, a wave kill shared). tier_notice: a banner when a tier unlocks. shop_hint: the 'B: Shop' line while the own living tank is inside the shop radius. texts: sim shop / item refusal reasons -> words (an empty text shows no toast).",
-    "gold": {"left_px": 18, "top_px": 14, "font_size": 30, "color": [1.0, 0.85, 0.3, 1.0], "text": "Gold %d", "bounty_size": 16, "bounty_color": [0.95, 0.7, 0.55, 1.0], "bounty_text": "Bounty on you: %d", "tank_size": 17, "tank_color": [0.9, 0.92, 0.85, 1.0], "tank_text": "%s  T%d  %s", "line_gap_px": 6},
-    "popup": {
-      "world_size": 17, "world_rise_px": 38, "world_s": 1.5, "world_above_m": 2.0, "world_color": [1.0, 0.9, 0.4, 1.0],
-      "line_size": 19, "line_s": 2.6, "line_step_px": 24, "line_max": 4, "lines_top_px": 112, "line_rise_px": 6,
-      "merge_radius_m": 8, "merge_ticks": 3,
-      "world_reasons": ["wave"],
-      "texts": {"wave": "+%d", "bounty": "+%d bounty", "assist": "+%d assist", "depot": "+%d depot"},
-      "colors": {"wave": [1.0, 0.9, 0.4, 1.0], "bounty": [1.0, 0.75, 0.2, 1.0], "assist": [0.9, 0.85, 0.5, 1.0], "depot": [0.6, 0.9, 0.55, 1.0]}
-    },
-    "tier_notice": {"text": "Tier %d unlocked", "font_size": 32, "color": [0.5, 0.9, 1.0, 1.0], "y_frac": 0.28, "duration_s": 4.0},
-    "shop_hint": {"text": "%s: Shop", "font_size": 24, "color": [0.55, 1.0, 0.6, 1.0], "y_frac": 0.72},
+    "note": "Match economy HUD texts and popup rules (game/ui/economy_hud.gd; sizes and place: data/view/hud_layout.json economy). gold: the bounty and tank line formats. popup: wave gold floats up from where the unit died (world_*), bounty / assist / depot gold is a short line next to the gold counter (line_s); popups of one reason within merge_radius_m and merge_ticks are summed (depots paying the same tick, a wave kill shared). tier_notice: the message when a tier unlocks. shop_hint: the 'B: Shop' line while the own living tank is inside the shop radius. texts: sim shop / item refusal reasons -> words (an empty text shows no message).",
+    "gold": {"bounty_text": "Bounty on you: %d", "tank_text": "%s  T%d  %s"},
+    "popup": {"world_size": 17, "world_rise_px": 38, "world_s": 1.5, "world_above_m": 2.0, "line_s": 2.6, "merge_radius_m": 8, "merge_ticks": 3, "world_reasons": ["wave"], "texts": {"wave": "+%d", "bounty": "+%d bounty", "assist": "+%d assist", "depot": "+%d depot"}},
+    "tier_notice": {"text": "Tier %d unlocked"},
+    "shop_hint": {"text": "%s: Shop"},
     "texts": {
       "shop_out_of_range": "Shop: go back to your HQ",
       "shop_refused": {"not_match": "No shop here", "dead": "Shop: you are dead", "out_of_range": "Shop: go back to your HQ", "unknown": "Not available", "wrong_side": "Not your side's tank", "planned": "Not built yet", "owned": "Already owned", "not_owned": "You do not own that yet", "tier_locked": "That tier is still locked", "gold": "Not enough gold", "cap": "Team is full in that role", "requires": "Buy the earlier upgrade first", "slots_full": "Inventory is full", "empty_slot": "That slot is empty"},

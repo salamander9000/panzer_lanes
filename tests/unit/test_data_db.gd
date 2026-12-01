@@ -1571,18 +1571,20 @@ func test_sandbox_and_ability_view_data_are_checked() -> void:
 	_assert_error(_view_mut("controls", func(d: Dictionary) -> void: d["abilities"]["pick_keys"] = [1, 2]),
 			["abilities.pick_keys", "strings"])
 	# hud: ability_ui, blind overlay, crew panel
-	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"].erase("icon_px")), ["view/hud.json", "ability_ui.icon_px", "missing"])
-	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"]["status_row"]["ring_color"] = [2, 0, 0]),
-			["ability_ui.status_row.ring_color", "colour"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"].erase("flash_s")), ["view/hud.json", "ability_ui.flash_s", "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"]["crew"].erase("level_format")),
+			["ability_ui.crew.level_format", "missing"])
 	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"]["icons"]["sprint"]["shape"] = "banana"),
 			["ability_ui.icons.sprint.shape", "banana"])
-	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"]["icons"]["sprint"].erase("color")),
-			["ability_ui.icons.sprint.color", "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"]["icons"]["sprint"].erase("shape")),
+			["ability_ui.icons.sprint.shape", "missing"])
 	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"]["texts"]["locked"] = 5), ["ability_ui.texts.locked", "string"])
 	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"]["blocked_texts"]["moving"] = 5),
 			["ability_ui.blocked_texts.moving", "string"])
-	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"].erase("ring_segments")), ["ability_ui.ring_segments", "missing"])
-	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"]["pie_segments"] = 0), ["ability_ui.pie_segments"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["ability_ui"]["flash_s"] = 0), ["ability_ui.flash_s", "> 0"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["hit_marker"].erase("tick_px")), ["hit_marker.tick_px", "missing"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["reload_ring"]["ready_alpha"] = 2), ["reload_ring.ready_alpha", "between 0 and 1"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["menu"].erase("help_lines")), ["menu.help_lines", "missing"])
 	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["menu"].erase("column_w_px")), ["menu.column_w_px", "missing"])
 	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d.erase("blind_overlay")), ["view/hud.json", "blind_overlay", "missing"])
 	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["blind_overlay"]["vignette_inner"] = 1.5), ["blind_overlay.vignette_inner", "between 0 and 1"])

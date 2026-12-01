@@ -36,6 +36,7 @@ var _totals: Array[float] = [0.0, 0.0]     # cooldown / active length in s of Q 
 var _center_text: Array[String] = ["", ""]
 var _names: Array[String] = ["", ""]
 var _name_size: Array[int] = [12, 12]
+var _name_role: Array[String] = ["label", "label"]
 var _inv: Array[Dictionary] = []
 var _inv_total: Array[float] = []
 var _status: Array[Dictionary] = []
@@ -241,14 +242,21 @@ func _poll() -> void:
 		_ambush_text = (str(a["arming_format" if amb["phase"] == "arming" else "active_format"]) % AbilityInfo.seconds_text(float(amb["left_s"]))).to_upper()
 
 
-## The ability name over tile [param i], in capitals, at a size that fits the tile plus the gap (wide stencil fonts shrink).
+## The ability name over tile [param i], in capitals, in the label font at a size that fits the tile plus the gap; a name still too wide
+## (a wide stencil font) goes to the condensed numbers font.
 func _fit_name(i: int, name_text: String) -> void:
 	_names[i] = name_text.to_upper()
 	var ab: Dictionary = _cfg["ability"]
 	var room := float(ab["slot_px"]) + float(ab["gap_px"]) - 2.0
 	var fs := int(ab["name_size"])
-	while fs > 8 and text_w("label", _names[i], fs) > room:
+	_name_role[i] = "label"
+	while fs > 10 and text_w("label", _names[i], fs) > room:
 		fs -= 1
+	if text_w("label", _names[i], fs) > room:
+		_name_role[i] = "numbers"
+		fs = int(ab["name_size"])
+		while fs > 9 and text_w("numbers", _names[i], fs) > room:
+			fs -= 1
 	_name_size[i] = fs
 
 
@@ -326,7 +334,7 @@ func _draw_header() -> void:
 	if _alive:
 		for i in 2:
 			var r: Rect2 = _lay["q" if i == 0 else "e"]
-			put(self, "label", Vector2(r.position.x - 5.0, hy), _names[i], _name_size[i], skin.color("text_dim"),
+			put(self, _name_role[i], Vector2(r.position.x - 5.0, hy), _names[i], _name_size[i], skin.color("text_dim"),
 					HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 10.0)
 		if _slots > 0:
 			var items: Array[Rect2] = _lay["items"]

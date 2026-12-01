@@ -400,7 +400,8 @@ func test_bounty_is_added_to_the_kill_feed_line() -> void:
 	var hud: Hud = duel._hud
 	hud._on_tank_destroyed({"tank": 1, "by": 0})
 	hud._on_bounty({"killer": 0, "victim": 1, "amount": 110, "assists": []})
-	assert_true(str(hud._feed[hud._feed.size() - 1]["text"]).ends_with("(+110 gold)"))
+	var feed := hud.event_feed().model()
+	assert_true(feed.text_of(feed.count() - 1).ends_with("+110 gold"), feed.text_of(feed.count() - 1))
 	hud._on_tank_destroyed({"tank": 1, "by": -1})
 	hud._on_bounty({"killer": -1, "victim": 1, "amount": 110, "assists": []})
-	assert_false(str(hud._feed[hud._feed.size() - 1]["text"]).contains("gold"), "a wave kill pays no bounty to a tank")
+	assert_false(feed.text_of(feed.count() - 1).contains("gold"), "a wave kill pays no bounty to a tank")

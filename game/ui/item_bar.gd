@@ -1,5 +1,7 @@
 class_name ItemBar
 extends Control
+## INERT since step 2b part 1: the item slots are part of the [TankCluster] now (the [Hud] owns it and emits `item_slot_clicked`). This
+## control stays only so `duel.gd` still compiles until part 2 deletes it, with its layout helpers (tests). It draws nothing.
 ## The inventory bar of match mode (`hud.json` `item_bar`): one square per slot (4), right of the E ability icon at the bottom. Each shows
 ## its key (`controls.json` `item_keys`), the item's name, a stack count, a cooldown shade with the seconds left, a ring that empties while
 ## a repair kit heals, "passive" for binoculars and "ON" while their sight bonus is active. A click on a slot asks to use it
@@ -32,7 +34,7 @@ func bind(p_match: Match, own_id: int) -> void:
 	_own_id = own_id
 	var own := p_match.state.tanks[own_id]
 	var n := own.econ.slot_item.size() if own.econ != null else 0
-	visible = n > 0
+	visible = false   # inert: the cluster draws the slots (see the class comment)
 	var s := float(_cfg["slot_px"])
 	var w := s * n + float(_cfg["gap_px"]) * maxf(n - 1, 0.0)
 	set_anchors_preset(Control.PRESET_CENTER_BOTTOM)

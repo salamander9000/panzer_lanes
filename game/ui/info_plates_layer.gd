@@ -4,7 +4,9 @@ extends Control
 ## ADR 0016), never the own tank. A child of [Hud] that fills it and ignores the mouse; the HUD shows it unless the setting is `off`
 ## or the ALT cards are up (they say the same and more). The plate content is rebuilt `update_hz` times a second and cached (with the
 ## measured sizes, so a plate only re-measures when something on it changed); every frame only the tank positions are projected, the
-## layout is solved and the cached strings drawn. Style and numbers: `hud.json` `info_plates`.
+## layout is solved and the cached strings drawn. Style and numbers: `hud.json` `info_plates`; the look is the HUD skin's (ADR 0044): the
+## `number_field` plate (a dark inset; a black block with a white keyline in the German skin) with a 2 px team line on top and the name in the team tint, the label font for the name and F / S / R, the numbers font
+## for the numbers, neutral HP segments, an enemy's armour number coloured by what your gun does to it (struck through when it cannot).
 
 ## "full" / "compact" (the setting; the HUD does not show this layer for "off").
 var mode: String = "full"
@@ -28,8 +30,11 @@ var _plates: Dictionary = {}     # tank id -> {content, key, full_size, compact_
 var _acc: float = 0.0
 var _rects: Array[Rect2] = []    # the plates drawn in the last frame (the HUD keeps its floating hit text off them)
 var _aimed: int = -1             # the aimed plate's tank id of the last layout (-1 = none)
-var _font: Font = ThemeDB.fallback_font
-var _col: Dictionary = {}        # parsed colours (once)
+var _font: Font = ThemeDB.fallback_font   # the numbers font (the skin's `numbers` role: shared, changes in place)
+var _lab: Font = null            # the label font (name, F / S / R)
+var _skin: HudSkin = null
+var _scratch: StyleBoxTexture = null   # the plate panel drawn at a fading alpha
+var _col: Dictionary = {}        # parsed colours (rebuilt on a skin change)
 var _entries: Array[Dictionary] = []   # reused every frame
 
 
@@ -41,19 +46,42 @@ func setup(hud_cfg: Dictionary, db: DataDB) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	visible = false
-	var c: Dictionary = _cfg["colors"]
-	var vc: Dictionary = (hud_cfg["stat_cards"] as Dictionary)["verdict_colors"]
-	var tm: Dictionary = hud_cfg["tank_marker"]
-	var nt: Dictionary = hud_cfg["name_tag"]
+	_skin = HudSkin.shared()
+	_lab = _skin.font("label")
+	_font = _skin.font("numbers")
+	_build_colors()
+	_skin.changed.connect(_on_skin_changed)
+
+
+func _exit_tree() -> void:
+	if _skin != null and _skin.changed.is_connected(_on_skin_changed):
+		_skin.changed.disconnect(_on_skin_changed)
+
+
+func _enter_tree() -> void:
+	if _skin != null and not _skin.changed.is_connected(_on_skin_changed):
+		_skin.changed.connect(_on_skin_changed)
+
+
+## The colours of the active skin (text, dim, segments, team tints) and the data's verdict scale.
+func _build_colors() -> void:
+	var vc: Dictionary = (_hud_cfg["stat_cards"] as Dictionary)["verdict_colors"]
 	_col = {
-		"bg": ViewUtil.color(c["bg"]), "border": ViewUtil.color(c["border"]), "aimed_border": ViewUtil.color(c["aimed_border"]),
-		"text": ViewUtil.color(c["text"]), "dim": ViewUtil.color(c["dim"]), "seg_on": ViewUtil.color(c["seg_on"]),
-		"seg_off": ViewUtil.color(c["seg_off"]),
+		"aimed_border": ViewUtil.color(_cfg["colors"]["aimed_border"]),
+		"text": _skin.color("text"), "dim": _skin.color("text_dim"), "seg_on": _skin.color("text"),
+		"seg_off": Color(_skin.color("text_faint"), 0.45),
 		StatCards.VERDICT_PEN: ViewUtil.color(vc["pen"]), StatCards.VERDICT_PARTIAL: ViewUtil.color(vc["partial"]),
 		StatCards.VERDICT_NONE: ViewUtil.color(vc["none"]),
-		"line_ally": ViewUtil.color(tm["ally_color"]), "line_enemy": ViewUtil.color(tm["enemy_color"]),
-		"name_ally": ViewUtil.color(nt["ally_color"]), "name_enemy": ViewUtil.color(nt["enemy_color"]),
+		"line_ally": _skin.color("ally"), "line_enemy": _skin.color("enemy"),
+		"name_ally": _skin.color("ally"), "name_enemy": _skin.color("enemy"),
 	}
+
+
+## A theme switch: new colours, and the cached plates are measured again (the fonts changed).
+func _on_skin_changed() -> void:
+	_build_colors()
+	_plates.clear()
+	_acc = 1.0e9
 
 
 func bind(match: Match, own_id: int, cam: CameraRig, views: Array[TankView], sight: SightView) -> void:
@@ -109,14 +137,14 @@ func _measure(c: Dictionary) -> Dictionary:
 	var pad := float(_cfg["pad_px"])
 	var top := float(_cfg["top_line_px"])
 	var sw := float(_cfg["seg_w_px"]) + float(_cfg["seg_gap_px"])
-	var name_w := _w(str(c["name"]), ns)
+	var name_w := _w(str(c["name"]), ns, _lab)
 	var gun_w := _w(str(c["gun_text"]), ns)
 	var hp_w := _w(str(c["hp_text"]), fs)
 	var arm: Array = []
 	var arm_row := 0.0
 	var gap := 7.0
 	for a: Dictionary in c["armour"]:
-		var lw := _w(str(a["label"]), fs - 1)
+		var lw := _w(str(a["label"]), fs - 1, _lab)
 		var nw := _w(str(a["text"]), fs)
 		arm.append([lw, nw])
 		arm_row += lw + 3.0 + nw + gap
@@ -136,8 +164,8 @@ func _measure(c: Dictionary) -> Dictionary:
 		"name_w": name_w, "gun_w": gun_w, "hp_w": hp_w, "compact_hp_w": _w(str(c["hp_text"]), cs), "arm": arm}
 
 
-func _w(text: String, size_px: int) -> float:
-	return _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size_px).x
+func _w(text: String, size_px: int, font: Font = null) -> float:
+	return (font if font != null else _font).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size_px).x
 
 
 ## `[{id, rect, full, flipped}]` of the plates to draw this frame, in priority order (the aimed plate first): the tanks projected,
@@ -215,6 +243,20 @@ func _draw() -> void:
 		_draw_plate(_plates[p["id"]], rect, bool(p["full"]), int(p["id"]) == _aimed, alpha)
 
 
+## The skin's `number_field` nine-patch under a plate, at [param alpha] (one scratch copy of the style, tinted per call).
+func _plate_box(rect: Rect2, alpha: float) -> void:
+	var src := _skin.panel("number_field")
+	if _scratch == null:
+		_scratch = src.duplicate() as StyleBoxTexture
+	_scratch.texture = src.texture
+	_scratch.modulate_color = Color(src.modulate_color.r, src.modulate_color.g, src.modulate_color.b, src.modulate_color.a * alpha)
+	_scratch.texture_margin_left = minf(src.texture_margin_left, rect.size.x * 0.5)
+	_scratch.texture_margin_right = minf(src.texture_margin_right, rect.size.x * 0.5)
+	_scratch.texture_margin_top = minf(src.texture_margin_top, rect.size.y * 0.5)
+	_scratch.texture_margin_bottom = minf(src.texture_margin_bottom, rect.size.y * 0.5)
+	draw_style_box(_scratch, rect)
+
+
 func _fade(c: Color, alpha: float) -> Color:
 	return Color(c.r, c.g, c.b, c.a * alpha)
 
@@ -225,9 +267,10 @@ func _draw_plate(plate: Dictionary, rect: Rect2, full: bool, aimed: bool, alpha:
 	var team_line: Color = _col["line_enemy"] if enemy else _col["line_ally"]
 	var top := float(_cfg["top_line_px"])
 	var pad := float(_cfg["pad_px"])
-	draw_rect(rect, _fade(_col["bg"], alpha))
-	draw_rect(rect, _fade(_col["aimed_border"] if aimed else _col["border"], alpha), false, float(_cfg["aimed_border_px"]) if aimed else float(_cfg["border_px"]))
-	draw_rect(Rect2(rect.position, Vector2(rect.size.x, top)), _fade(team_line, alpha))
+	_plate_box(rect, alpha)
+	if aimed:
+		draw_rect(rect, _fade(_col["aimed_border"], alpha), false, float(_cfg["aimed_border_px"]))
+	draw_rect(Rect2(rect.position + Vector2(1.0, 1.0), Vector2(rect.size.x - 2.0, top)), _fade(team_line, alpha))
 	var total: int = c["seg_total"]
 	var filled: int = c["seg_filled"]
 	if not full:
@@ -250,7 +293,7 @@ func _draw_plate(plate: Dictionary, rect: Rect2, full: bool, aimed: bool, alpha:
 	var y := rect.position.y + top + pad
 	# row 1: the name (team tint) and the gun's pen / damage with a small shell
 	var name_col: Color = _col["name_enemy"] if enemy else _col["name_ally"]
-	draw_string(_font, Vector2(x0, y + float(ns) * 0.85), str(c["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, ns, _fade(name_col, alpha))
+	draw_string(_lab, Vector2(x0, y + float(ns) * 0.85), str(c["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, ns, _fade(name_col, alpha))
 	var gx := x1 - float(plate["gun_w"])
 	draw_string(_font, Vector2(gx, y + float(ns) * 0.85), str(c["gun_text"]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, ns, _fade(_col["dim"], alpha))
 	_shell(gx - 3.0 - float(_cfg["shell_px"]) * 0.5, y + 1.0, _fade(_col["dim"], alpha))
@@ -269,7 +312,7 @@ func _draw_plate(plate: Dictionary, rect: Rect2, full: bool, aimed: bool, alpha:
 		var a: Dictionary = (c["armour"] as Array)[i]
 		var lw: float = arm[i][0]
 		var nw: float = arm[i][1]
-		draw_string(_font, Vector2(x, base), str(a["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs - 1, _fade(_col["dim"], alpha))
+		draw_string(_lab, Vector2(x, base), str(a["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs - 1, _fade(_col["dim"], alpha))
 		x += lw + 3.0
 		var verdict := str(a["verdict"])
 		var ncol: Color = _col["text"] if verdict == "" else _col[verdict]

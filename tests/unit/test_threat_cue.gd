@@ -201,12 +201,15 @@ func test_an_arrowhead_near_the_hulls_forward_direction_is_pushed_out() -> void:
 	assert_false(ThreatCue.near_forward(PI * 0.5, -PI * 0.5, clear), "behind the hull")
 
 
-func test_the_cannot_hurt_arrowhead_is_dark_and_outlined_unlike_the_white_forward_marker() -> void:
-	var c: Dictionary = _cfg["colors"]
+func test_the_cannot_hurt_arrowhead_is_dark_and_outlined_unlike_the_white_forward_marker_in_every_theme() -> void:
 	var db := DataDB.new()
 	db.load_dir("res://data")
 	var marker := ViewUtil.color(db.view("hud")["forward_marker"]["color"])
-	var none := ViewUtil.color(c["none"])
-	assert_lt(none.v, 0.3, "dark fill")
-	assert_gt(marker.v - none.v, 0.6, "far from the white marker")
-	assert_gt(ViewUtil.color(c["none_outline"]).v, 0.7, "light outline: reads hollow")
+	var skin := HudSkin.new()
+	skin.load_data(HudSkin.read_data())
+	for id in ["map_table", "faction_german", "faction_allied"]:
+		skin.force_theme(id)
+		var none := skin.color("ink")
+		assert_lt(none.v, 0.3, "%s: dark fill" % id)
+		assert_gt(marker.v - none.v, 0.6, "%s: far from the white marker" % id)
+		assert_gt(skin.color("text_dim").v, 0.5, "%s: light outline: reads hollow" % id)
