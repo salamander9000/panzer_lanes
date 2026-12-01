@@ -331,3 +331,21 @@ Rules and events: [progression as built](progression.md#economy-and-shop-33--34-
 picks; a changed tank or loadout recomposes the def through `Match._equip`); **6** after `Shells.step_all`: `Economy.after_shell_phase` (wave gold,
 bounty, assists, from that phase's events); **6b** `Items.step` (repair heal, binoculars); **6c** `Economy.step_income` (passive, depot ticks on the
 global clock). `Vision` adds `Items.sight_bonus` to a tank's own sight range.
+
+### Performance (2b.1, perf-60fps, 2026-12-01)
+
+- **Measure:** `tools/perf_match.sh` (header has every option): headless fixed-seed 5v5 on lanes_01, ticks/s overall and per sim minute,
+  mean / p99 / max ms per tick, `--profile` ms per `Match.step` phase and per bot part, CSV in `out/perf/`; `--desktop` runs the real game
+  (`PL_DISPLAY=desktop`, `--perf-autoplay` gives seat 0 a match bot) and prints fps, 1 % low, sim ticks and ms per frame, render, fog and node
+  time per sim minute (`--no-vsync`, `--res`, `--ff N`, `--draw-prof`). Use instruction counts (`perf stat -e instructions:u`) or back-to-back
+  A/B when the machine is shared.
+- **Profiler hooks:** `Match.profiler`, `MatchBot.profiler`, `DuelBot.profiler` (Object, null = off): `mark(&"phase")` between parts; the
+  clock lives in `tools/perf_profiler.gd`, never in `sim/`. Null leaves hashes byte-identical.
+- **Pure sim optimisations (hashes unchanged):** collision box rejects before SAT and per-tank near-obstacle lists; `MapDef` caches
+  `high_polys()` / `high_obstacles()` / `*_bounds()` (keyed on list size: code that changes `MapDef.obstacles` after first use must change
+  its size or build a new map); vision pair prefilters; shell sweep box rejects; dictionary-free lead loop (`Ballistics.hspeed_of`) and wave
+  brain targets; bots skip sight checks on known wrecks, reuse a scratch state for the clear-spot search. 5v5 15 min: 1.7x fewer instructions.
+- **Game loop:** `StepBudget` (`game/duel/step_budget.gd`): a frame runs the due tick, then more only while they fit
+  `duel.json` `max_sim_ms_per_frame`; leftover time is dropped (slow motion under overload, never a spiral). The fog (`FogShapeCache`)
+  re-casts the own tank plus `fog.json` `shape_budget` viewers per update and shifts the others; casts use `fog.json` rays / `refine_tol_m`.
+  F5 (`controls.json` `fps_key`, `--fps-overlay`) shows fps, 1 % low and sim ms per frame (`data/view/perf.json`).

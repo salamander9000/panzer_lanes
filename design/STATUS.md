@@ -45,7 +45,7 @@ gold and shop**. Manual aiming stays; the engagement range is scaled so the figh
 ranges 35-50 m by class), flat penetration, and the match at this scale as a 3v3 with light waves (task `short-range-match`).
 
 Running now:
-- **perf-60fps** (`pl-perf-60fps`): profile and fix the frame rate (sim + bots on one core); 60 fps in a full match is required.
+- **perf-60fps** (`pl-perf-60fps`): profile and fix the frame rate (sim + bots on one core); 60 fps in a full match is required. Landed so far: perf tool, pure sim speed-ups (1.7x), fog cache, catch-up time budget, F5 fps overlay; next: bot think stagger, fog ray count, 3v3 / skirmish / 5v5 measurements.
 
 On hold until the fight is fun at team size: stat items (ADR 0040), texture rollout to the other tanks,
 balance pass, tier 3+ content.
