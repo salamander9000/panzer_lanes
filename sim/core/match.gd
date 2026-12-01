@@ -26,6 +26,9 @@ var event_log: Array[SimEvent] = []
 var seed_value: int = 0
 ## False: [member event_log] is not appended to (long batches); [method step] still returns the events.
 var keep_log: bool = true
+## Optional timing hook for the perf tools (`tools/perf_match.gd`, the desktop probe): when set, [method step] calls `profiler.mark(&"m.<phase>")` at
+## the end of each phase and the object reads the clock; the sim itself never does. Null (the default) = no cost and no effect on the state.
+var profiler: Object = null
 ## What [method _compose_seat] needs to build a seat's def again (crew picks change it): the data, the seats, the
 ## reverse-steering override of the setup.
 var _db: DataDB = null
@@ -284,9 +287,12 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 	if not errors.is_empty() or state.winner >= 0:
 		return events
 	var fire_cmd: Array[bool] = []
+	var pf := profiler   # perf hook (null = off): marks below end a phase
 	# 0 (match mode): tanks whose respawn time has come stand at their spawn again
 	if state.match_mode:
 		Respawn.step(state, events)
+	if pf != null:
+		pf.mark(&"m.respawn")
 	# 1
 	for t in state.tanks:
 		t.prev_pos = t.pos
@@ -304,6 +310,8 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 				t.has_aim = true
 			fire = c.fire
 		fire_cmd.append(fire)
+	if pf != null:
+		pf.mark(&"m.commands")
 	# 1b: ability requests (handled once per command, by tank id, refusals included), then the derived mods
 	for t in state.tanks:
 		var ability_cmd: Variant = commands.get(t.id)
@@ -329,18 +337,28 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 			if sc.use_item >= 0:
 				Items.use(state, t, sc.use_item, events)
 	Abilities.refresh_mods(state)
+	if pf != null:
+		pf.mark(&"m.abilities_shop")
 	# 1c (match mode): waves spawn and leave the spawn
 	if state.match_mode and state.match_rules.waves_on:
 		Waves.step(state, rules, events)
+	if pf != null:
+		pf.mark(&"m.waves_spawn")
 	# 2
 	for t in state.tanks:
 		if t.alive:
 			Movement.step(t, rules)
+	if pf != null:
+		pf.mark(&"m.movement")
 	# 2b (match mode): wave brain: targets, then the vehicles walk their lanes
 	if state.match_mode:
 		WaveBrain.step(state, rules)
+	if pf != null:
+		pf.mark(&"m.wave_brain")
 	# 3
 	Collision.resolve_all(state, rules, events)
+	if pf != null:
+		pf.mark(&"m.collision")
 	# 4, 5
 	var turret_steps: Array[float] = []
 	for t in state.tanks:
@@ -361,28 +379,40 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 				"prep": shell.prep,
 			}))
 			Abilities.on_shot(state, t, shell, events)
+	if pf != null:
+		pf.mark(&"m.turret_gun")
 	# 5b (match mode): weapons of wave units and structures
 	if state.match_mode:
 		UnitFire.step(state, rules, events)
+	if pf != null:
+		pf.mark(&"m.unit_fire")
 	# 6
 	var shell_events_from := events.size()
 	Shells.step_all(state, rules, events)
+	if pf != null:
+		pf.mark(&"m.shells")
 	if state.match_mode:
 		Units.decide_winner(state, events)   # an HQ destroyed this phase: winner, or a draw when both fell
 		if state.match_rules.skirmish:
 			Skirmish.after_shell_phase(state, events, shell_events_from)   # the kill score of this phase: the win
 		Economy.after_shell_phase(state, events, shell_events_from)   # wave gold, bounty, assists (after the whole phase)
+	if pf != null:
+		pf.mark(&"m.economy_winner")
 	# 6b
 	Abilities.step_statuses(state, rules, events)
 	Items.step(state, events)   # repair kit heal / end, binoculars still timer (match mode)
 	for id in Crew.step(state, events):   # level-ups, offers, pick timeouts (a timed-out pick changes the def too)
 		_recompose(state.tanks[id])
 	Abilities.refresh_mods(state)
+	if pf != null:
+		pf.mark(&"m.statuses_items_crew")
 	# 6c (match mode): depot capture, the respawn clock of tanks destroyed this tick
 	if state.match_mode:
 		Economy.step_income(state, events)
 		Depots.step(state, rules, events)
 		Respawn.schedule(state, rules)
+	if pf != null:
+		pf.mark(&"m.income_depots")
 	# 7
 	var kept: Array[WreckState] = []
 	for w in state.wrecks:
@@ -393,10 +423,14 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 	state.wrecks = kept
 	if state.match_mode:
 		_expire_unit_wrecks(events)
+	if pf != null:
+		pf.mark(&"m.wreck_expiry")
 	# 8
 	state.tick += 1
 	if keep_log:
 		event_log.append_array(events)
+	if pf != null:
+		pf.mark(&"m.event_log")
 	return events
 
 

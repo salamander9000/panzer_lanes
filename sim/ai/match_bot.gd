@@ -83,6 +83,13 @@ var goal: Vector2 = Vector2.ZERO
 var items_used: int = 0
 ## Times the stall rule sent it round via the lane path.
 var stalls: int = 0
+## Optional timing hook for the perf tools (see [member Match.profiler]): `profiler.mark(&"b.<part>")` after each part of the think / post
+## step. Null = off, no effect on the behaviour.
+var profiler: Object = null:
+	set(value):
+		profiler = value
+		if duel != null:
+			duel.profiler = value
 
 var _p: MatchProfile = null
 var _cache: BotViewCache = null
@@ -194,10 +201,16 @@ func command_for_tick(m: Match) -> TankCommand:
 	if _was_dead:
 		_on_spawn(state, me)
 	role = shopper.role
+	if profiler != null:
+		profiler.mark(&"b.gap")
 	_cache.sync(state)
+	if profiler != null:
+		profiler.mark(&"b.view_sync")
 	if tick >= _next_think:
 		_next_think = tick + _p.think_ticks
 		_think(m, me, tick)
+		if profiler != null:
+			profiler.mark(&"b.think_decide")
 	var cmd := duel.command_for_tick(m)
 	_post(m, me, cmd, tick)
 	mode_ticks[mode] = int(mode_ticks[mode]) + 1
@@ -327,6 +340,8 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	var hpf := float(me.hp) / float(maxi(me.max_hp, 1))
 	_update_fronts(state)
 	_update_hq_alarm(state, tick)
+	if profiler != null:
+		profiler.mark(&"b.think_fronts")
 	var visible := _cache.enemies_for(state, seat_id)
 	var near_d := INF
 	var near_pos := Vector2.ZERO
@@ -335,9 +350,15 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 		if d < near_d:
 			near_d = d
 			near_pos = state.tanks[id].pos
+	if profiler != null:
+		profiler.mark(&"b.think_vision")
 	_update_push(state, tick)
 	_update_siege(state, me, near_d)
+	if profiler != null:
+		profiler.mark(&"b.think_push_siege")
 	_update_soft_obstacles(state, me)
+	if profiler != null:
+		profiler.mark(&"b.think_soft_obstacles")
 	var fight_m := minf(_p.push_fight_m, _p.fight_m) if _push_open else _p.fight_m
 	if near_d <= fight_m:
 		_last_fight_tick = tick
@@ -345,7 +366,11 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	var in_shop := Shop.in_range(state, me)
 	_now = tick
 	_check_stall(state, me, tick)
+	if profiler != null:
+		profiler.mark(&"b.think_stall")
 	unit_gun.pick(state, me, _cache, duel.fire_range(), m.rules)
+	if profiler != null:
+		profiler.mark(&"b.think_unit_pick")
 	# 1. recall: hurt, go back to heal (it ends by itself; the duel's own retreat is below this fraction)
 	if not _recall_on and hpf < _p.recall_hp_frac and tick >= _recall_block_until:
 		_recall_on = true
@@ -763,6 +788,8 @@ func _post(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 		if not took and duel.override_active() and mode != FIGHT:
 			cmd.aim_point = me.pivot() + SimMath.dir(me.heading) * duel.profile.idle_aim_m   # look where it drives
 			cmd.fire = false
+	if profiler != null:
+		profiler.mark(&"b.post_unit_gun")
 	# the shop: one request per own slot tick (the bots of a team never ask in the same tick, so no race for a cap)
 	if _visit_on and Shop.in_range(state, me) and (tick + slot) % maxi(_team_n, 1) == 0:
 		var act := shopper.next_action(state, me)
@@ -778,6 +805,8 @@ func _post(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 			cmd.shop_kind = act["kind"]
 			cmd.shop_id = act["id"]
 			shop_sent += 1
+	if profiler != null:
+		profiler.mark(&"b.post_shopper")
 	_use_kit(state, me, cmd, visible)
 
 

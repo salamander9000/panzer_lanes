@@ -82,6 +82,8 @@ var view_cache: BotViewCache = null
 ## centres (the enemy spawn places); see [method set_keepout].
 var keepout_centers: Array[Vector2] = []
 var keepout_m: float = 0.0
+## Optional timing hook for the perf tools (see [member Match.profiler]): `profiler.mark(&"d.<part>")` after each part of `command_for_tick`. Null = off.
+var profiler: Object = null
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _nav: BotNav = null
@@ -210,7 +212,10 @@ func command_for_tick(m: Match) -> TankCommand:
 	var tick := m.state.tick
 	if me.def != _bound_def:   # a crew pick recomposed the def: rebind what was built from the old one
 		_bind_def(me)
+	var pf := profiler   # perf hook (null = off)
 	_observe(m, me, tick)
+	if pf != null:
+		pf.mark(&"d.observe")
 	var thought := false
 	if not _started or tick >= _next_think:
 		_started = true
@@ -221,6 +226,8 @@ func command_for_tick(m: Match) -> TankCommand:
 				last_behaviour = _override_label   # e.g. `retreat` while the match brain recalls the tank (Sprint reads it)
 		_next_think = tick + profile.think_interval_ticks
 		thought = true
+	if pf != null:
+		pf.mark(&"d.think")
 	if use_abilities:
 		_fill_picture(me)
 		_abilities.update(m.state, me, _visible, last_behaviour, _fire_range(me.def.gun), _picture)
@@ -232,10 +239,16 @@ func command_for_tick(m: Match) -> TankCommand:
 	if not me.crew.offers.is_empty():
 		cmd.crew_pick = BotBuilds.pick(_builds, me.def.role, me.crew.offers)
 		picks_sent += 1
+	if pf != null:
+		pf.mark(&"d.abilities_crew")
 	_gunnery(m, me, cmd, tick)
+	if pf != null:
+		pf.mark(&"d.gunnery")
 	_line_ticks = _line_ticks + 1 if fire_block == &"line" else 0   # consecutive ticks only: any other outcome starts the count again
 	var drive := _driver.go(me, _override_keep_front, _override_face, _override_arrive_m) if _override_on else _movement(me)
 	drive = _driver.watch(me, tick, drive)
+	if pf != null:
+		pf.mark(&"d.drive")
 	cmd.throttle = drive.x
 	cmd.steer = drive.y
 	behaviour_ticks[last_behaviour] = int(behaviour_ticks[last_behaviour]) + 1
@@ -399,7 +412,11 @@ func damage_at_offset(me: TankState, enemy: TankState, enemy_est: Vector2, offse
 func _observe(m: Match, me: TankState, tick: int) -> void:
 	# what the player of this tank sees (team picture; a blinded tank loses the distant part of it)
 	_visible = view_cache.enemies_for(m.state, seat_id) if view_cache != null else Vision.visible_enemies_for(m.state, seat_id)
+	if profiler != null:
+		profiler.mark(&"d.observe_vision")
 	_track_calm(m, me)
+	if profiler != null:
+		profiler.mark(&"d.observe_calm")
 	for tr in _tracks:
 		var e := m.state.tanks[tr.enemy_id]
 		var s := BotTrack.Sighting.new()
@@ -496,9 +513,13 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	if _target.visible_delayed:
 		_pursued = false
 		_update_aim_choice(m, me, ghost)
+		if profiler != null:
+			profiler.mark(&"d.think_aim_choice")
 		if p.angling_skill > 0.0 and tick >= _next_angle:
 			_next_angle = tick + p.angle_recompute_ticks
 			angle_offset = _pick_angle(me, ghost, _est, m.rules)
+			if profiler != null:
+				profiler.mark(&"d.think_angle")
 	else:
 		angle_offset = 0.0
 		_clear_shot_picture()
@@ -542,7 +563,10 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 			and me.pos.distance_to(_cover_pos) <= p.arrive_m * p.cover_arrive_mult:
 		s_cover = p.cover_reload_score + p.behaviour_hysteresis   # in cover and still reloading: stay until nearly loaded
 	elif (wants_reload or wants_hp) and dist <= p.engage_range_m * p.cover_trigger_range_mult:
-		if _find_cover(m, me, _est, p.cover_seek_m):
+		var found_cover := _find_cover(m, me, _est, p.cover_seek_m)
+		if profiler != null:
+			profiler.mark(&"d.think_cover")
+		if found_cover:
 			s_cover = (p.cover_reload_score if wants_reload else 0.0) + (p.cover_hp_score if wants_hp else 0.0)
 			if cur == COVER:
 				s_cover += p.behaviour_hysteresis
@@ -554,7 +578,10 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 		if _unblock_pos.is_finite() and tick < _unblock_until and me.pos.distance_to(_unblock_pos) > p.arrive_m:
 			sidestep = true
 		elif _line_ticks >= p.line_block_ticks and tick >= _unblock_retry and not bool(_shot_from(me.pos, me.heading, ghost).get("hits", false)):
-			if _find_clear_spot(me, ghost, tick):
+			var found_clear := _find_clear_spot(me, ghost, tick)
+			if profiler != null:
+				profiler.mark(&"d.think_clear_spot")
+			if found_clear:
 				_unblock_until = tick + p.unblock_commit_ticks
 				sidestep = true
 			else:
@@ -987,6 +1014,8 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 	var aim_vec := (pred - pivot).rotated(_aim_err)
 	aim_point = pivot + aim_vec
 	cmd.aim_point = aim_point
+	if profiler != null:
+		profiler.mark(&"d.gun_lead")
 	var seen := _target.visible_delayed and _target.visible_now
 	_lined_up = false
 	if not seen:
@@ -1025,6 +1054,8 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 	var view := view_cache.view_state(m.state, me.team, _visible) if view_cache != null \
 			else ShotPreview.view_state(m.state, me.team, _visible)
 	var path := ShotPreview.preview(view, me, aim_point, m.rules)
+	if profiler != null:
+		profiler.mark(&"d.gun_preview")
 	if path["path_blocked"]:
 		fire_block = &"line"
 		return

@@ -54,6 +54,9 @@ extends Node3D
 ## and keys become one shop action / item use in the next tick's [TankCommand] ([PlayerController.queue_shop], `queue_item`). `equipped` (a bought
 ## tank or gun) sets the tank's [TankView] up again. `--tank=<family>` starts the player in that family's stock configuration (match autostart),
 ## `--open-shop[=0|1|2]` opens the shop (and its tab) after the start (screenshots).
+## **Perf tool hooks (task perf-60fps, `tools/perf_match.sh --desktop`):** `--perf-autoplay` gives seat 0 a [MatchBotController] too (match mode only: the
+## match plays itself, the camera and HUD still follow seat 0); [member perf_probe] (set by `tools/perf_match_game.gd` before the scene enters the tree)
+## gets `frame_begin / mark / frame_end` calls around the sim steps and the render and is the `profiler` of the match and the bots. Nothing else changes.
 ## **Maps:** the start panel's Map option (`duel.json` `maps`) picks the map, `--map=<id>` does the same from the command line (the
 ## `--start=` default is then that map's `default_start`). Opponent `none` builds a one-seat match (nobody to shoot at). The minimap
 ## ([Minimap], key `controls.json` `minimap_key`) and the follow camera's map bounds belong to the map.
@@ -111,6 +114,9 @@ var _ring: SightRing = null
 var _fog: FogView = null   # the fog of war (fog.json): darkens what the team does not see
 var _fog_arg: int = -1     # --fog=on|off: 1 / 0, -1 = the data's `enabled`
 var _fps_log: bool = "--fps-log" in OS.get_cmdline_user_args()   # prints fps and the fog update cost once a second
+## Perf tool hook (see the header): an object with `frame_begin(delta, tick)`, `mark(name)`, `frame_end(steps)`; null in the game.
+var perf_probe: Object = null
+var _perf_autoplay: bool = "--perf-autoplay" in OS.get_cmdline_user_args()   # seat 0 is a match bot too (perf runs)
 var _fps_acc: float = 0.0
 var _units: UnitViews = null          # match mode: the wave vehicles
 var _map_view: MapView = null         # match mode: structures (destroyed look, team colour) and depot rings
@@ -504,6 +510,7 @@ func _start_match() -> void:
 	if _error_label != null:
 		_error_label.text = ""   # an earlier failed start is fixed
 	settings.apply_to_match(_match)   # the pen spread switch
+	_match.profiler = perf_probe
 	_apply_placement()
 	print("duel: %s seed %d (%s vs %s, start %s%s)" % ["skirmish" if _skirmish else ("match mode" if _match_mode else "match"), seed_value, settings.player.tank_id,
 		"none" if _match.state.tanks.size() < 2 else settings.bot.tank_id, _match.state.start_name,
@@ -575,6 +582,15 @@ func _make_controllers() -> void:
 	controllers.clear()
 	controllers[0] = _player
 	_hud.match_bots = {}
+	if _perf_autoplay and _match.state.match_mode:   # perf runs: the match plays itself (the opponent level of the other seats)
+		for seat in _match.state.tanks.size():
+			var c := Opponent.make_match_controller(_opponent if _opponent != Opponent.STILL else "normal", _db, _match, seat, settings.bot_abilities)
+			controllers[seat] = c
+			if c is MatchBotController:
+				_hud.match_bots[seat] = c
+				(c as MatchBotController).bot.profiler = perf_probe
+		_hud.bot = null
+		return
 	if _match.state.tanks.size() < 2:   # opponent `none`: nobody on seat 1
 		_hud.bot = null
 		return
@@ -899,6 +915,8 @@ func _close_shop() -> void:
 func _process(delta: float) -> void:
 	if _phase != Phase.PLAYING or _match == null:
 		return
+	if perf_probe != null:
+		perf_probe.frame_begin(delta, _match.state.tick)
 	_accumulator += delta
 	var max_steps := int(_cfg["duel"]["max_steps_per_frame"])
 	var steps := 0
@@ -908,7 +926,10 @@ func _process(delta: float) -> void:
 		steps += 1
 	if steps >= max_steps and _accumulator >= _tick_dt:
 		_accumulator = fposmod(_accumulator, _tick_dt)   # spiral guard: drop the time we could not simulate
+	_pm(&"s.accum")
 	_render(clampf(_accumulator * _tick_hz, 0.0, 1.0), delta)
+	if perf_probe != null:
+		perf_probe.frame_end(steps)
 	if _fps_log:
 		_fps_acc += delta
 		if _fps_acc >= 1.0:
@@ -933,6 +954,7 @@ func _step_once() -> void:
 		var enemy := _match.state.tanks[1]
 		_player.aim_point = enemy.pos
 		_player.fire_held = true
+	_pm(&"s.accum")
 	var commands: Dictionary = {}
 	var ids: Array = controllers.keys()
 	ids.sort()
@@ -945,6 +967,7 @@ func _step_once() -> void:
 		if c != null:
 			commands[id] = c
 	_apply_scripted_abilities(commands)
+	_pm(&"s.cmds_tail")
 	var events := _match.step(commands)
 	for e in events:
 		if e.type == &"shot_fired":
@@ -953,16 +976,28 @@ func _step_once() -> void:
 			_on_wreck_expired(int(e.data["tank"]))
 		elif _match.state.match_mode:
 			_on_match_event(e)
+	_pm(&"s.event_loop")
 	_sight.refresh(_match.state)   # once per tick: the views read it until the next one
+	_pm(&"s.sight_refresh")
 	_smoke.on_step(events)
 	_fx.on_step(events)
+	_pm(&"s.fx_on_step")
 	_audio.on_step(events)
+	_pm(&"s.audio_on_step")
 	_hud.on_step(events)
+	_pm(&"s.hud_on_step")
 	if _units != null:
 		_units.on_step(events)
 		_match_hud.on_step(events)
 		_econ_hud.on_step(events)
 		_shop_events(events)
+	_pm(&"s.units_hud_on_step")
+
+
+## Perf hook ([member perf_probe]): marks the end of a phase; a no-op in the game.
+func _pm(phase: StringName) -> void:
+	if perf_probe != null:
+		perf_probe.mark(phase)
 
 
 ## The shop panel follows the own tank's purchases and refusals, and closes when the tank left the shop radius or died.
@@ -1106,10 +1141,12 @@ func _render(alpha: float, delta: float) -> void:
 	if shimmer != _shimmer_on:
 		_shimmer_on = shimmer
 		_views[_player_id].set_shimmer(shimmer)
+	_pm(&"r.tank_views")
 	_smoke.update(alpha)
 	if _units != null:
 		_units.update(alpha, delta)
 		_update_depot_view()
+	_pm(&"r.smoke_units")
 	var own_pos := _views[_player_id].render_pos(own, alpha)
 	var vp_size := get_viewport().get_visible_rect().size
 	var mouse := cursor_override if cursor_override != Vector2.INF else get_viewport().get_mouse_position()
@@ -1122,9 +1159,11 @@ func _render(alpha: float, delta: float) -> void:
 		else:
 			cursor_ndc = (mouse - vp_size * 0.5) / (vp_size * 0.5)
 	_cam.update(delta, own_pos, cursor_ndc, _precise_held, _tp_yaw, vp_size)
+	_pm(&"r.camera")
 	for t in _match.state.tanks:
 		_views[t.id].apply_visibility(_sight.tank_shown(t))
 	_hitboxes.update(_match.state.tanks, _views, alpha)
+	_pm(&"r.visibility")
 	# the cursor ray with the camera as it is now: the aim point for the next ticks
 	if _cam.mode == CameraRig.Mode.FOLLOW:
 		_cursor_ground = _cam.ground_under(mouse)
@@ -1141,15 +1180,20 @@ func _render(alpha: float, delta: float) -> void:
 	_update_model_outline(ppm)
 	($Sun as DirectionalLight3D).directional_shadow_max_distance = WorldLight.shadow_range(_cfg["world"]["light"],
 		_cam.distance, _cam.mode == CameraRig.Mode.FOLLOW)
+	_pm(&"r.cursor_outline_light")
 	_fx.render(alpha, ppm)   # after the camera moved: tracers keep a minimum width in screen pixels
+	_pm(&"r.fx")
 	_ring.update(own_pos, own.alive, ppm)
 	_fog.update(delta)
+	_pm(&"r.ring_fog")
 	_forward.update(own.alive, ppm)
 	_audio.update(_views, _sight)
+	_pm(&"r.audio")
 	_outline_acc += delta
 	if _outline_acc >= 1.0 / float(_cfg["hud"]["outline"]["update_hz"]):
 		_outline_acc = 0.0
 		_outline.refresh(_match, own, _sight.seen)
+	_pm(&"r.armour_outline")
 
 
 ## Match mode: each depot ring in the colour of its owner, with the capture progress arc of the capturing team (only redrawn when the owner
