@@ -83,3 +83,31 @@ static func hq_damageable(state: MatchState, hq_team: int) -> bool:
 		if d.map_team == hq_team and d.owner != hq_team:
 			return true
 	return false
+
+
+## Heal rate (fraction of max hp per second) of the HQ fountain (ADR 0042): `fountain.heal_per_s` for a living tank within
+## `radius_m` of its own team's `hq` objective while that team's HQ unit still lives and the tank has not been in combat for
+## `combat_delay_s` (0 = heals in combat too); else 0. Enemies and structures get nothing. [method Abilities._heal] takes it as the
+## `fountain` source next to the depot.
+static func fountain_rate(state: MatchState, t: TankState) -> float:
+	var mr := state.match_rules
+	if mr == null or not mr.fountain_on() or not t.alive:
+		return 0.0
+	if state.tick - t.last_combat_tick < mr.fountain_combat_delay_ticks:
+		return 0.0
+	var centre := fountain_centre(state, t.team)
+	if centre.is_finite() and t.pos.distance_to(centre) <= mr.fountain_radius_m:
+		return mr.fountain_heal_per_s
+	return 0.0
+
+
+## Where the fountain of [param team] is (its `hq` objective point), for the HUD ring; `Vector2.INF` when it is off, the team has
+## no HQ objective or its HQ unit is dead.
+static func fountain_centre(state: MatchState, team: int) -> Vector2:
+	var mr := state.match_rules
+	if mr == null or not mr.fountain_on() or team < 0 or team > 1:
+		return Vector2.INF
+	var hq := state.hq_of(team)
+	if hq == null or not hq.alive:
+		return Vector2.INF
+	return state.hq_points[team]

@@ -77,6 +77,7 @@ static func new_match(db: DataDB, seats: Array = [[0, "pz2"], [1, "stuart"]], se
 	assert(m.errors.is_empty(), "match setup: %s" % str(m.errors))
 	for u in m.state.units:
 		u.reload_left_s = 1.0e9
+	m.state.match_rules.fountain_radius_m = 0.0   # tanks stand at their HQ: the HQ fountain (ADR 0042) would heal them in tests of hp / repair kits
 	return m
 
 

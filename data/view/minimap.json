@@ -1,7 +1,7 @@
 {
   "id": "minimap",
   "source": "estimated",
-  "note": "Minimap (game/ui/minimap.gd, toggled with controls.json minimap_key, shown by default). Pixels at the 1920x1080 canvas, colours r,g,b,a 0..1. corner = top_left | top_right | bottom_left | bottom_right of the screen, margin_px from the edges; the map is drawn north up inside a box whose longer side is max_px (the other side follows the map's aspect), pad_px of background around it. Static layer (bounds, water, cliffs, woods, buildings, lanes, objective icons) is drawn once per match; the dynamic layer (the own tank as an arrow, allies, enemies only while the player's team sees them) every frame. building = houses, barns, depots, HQ and the like; wood = one dot per tree (wood_px wide); bunker_px = side of a bunker / pillbox square, ring_px = objective ring line width, ring_segments / spawn_segments = arc smoothness; lane_px = the lane line width (the lane's real width is far too thin to show). Match mode: unit_px = wave vehicle dot size (own side blue, enemies only while seen); depot_arc_px = width of the capture progress arc around a depot icon (the capturing team's colour); destroyed_color = a destroyed bunker / HQ icon.",
+  "note": "Minimap (game/ui/minimap.gd, toggled with controls.json minimap_key, shown by default). Pixels at the 1920x1080 canvas, colours r,g,b,a 0..1. corner = top_left | top_right | bottom_left | bottom_right of the screen, margin_px from the edges; the map is drawn north up inside a box whose longer side is max_px (the other side follows the map's aspect), pad_px of background around it. Static layer (bounds, water, cliffs, woods, buildings, lanes, objective icons) is drawn once per match; the dynamic layer (the own tank as an arrow, allies, enemies only while the player's team sees them) every frame. building = houses, barns, depots, HQ and the like; wood = one dot per tree (wood_px wide); bunker_px = side of a bunker / pillbox square, ring_px = objective ring line width, ring_segments / spawn_segments = arc smoothness; lane_px = the lane line width (the lane's real width is far too thin to show). Match mode: unit_px = wave vehicle dot size (own side blue, enemies only while seen); depot_arc_px = width of the capture progress arc around a depot icon (the capturing team's colour); destroyed_color = a destroyed bunker / HQ icon. ADR 0042: super_lane_px = width of the highlight on a lane whose next wave of a team is super (team colour, alpha pulsing between super_lane_alpha over super_pulse_s) with a super_text tag; super_unit_px / super_unit_outline(_px) = bigger dot with a gold outline for super wave units; fountain_alpha / fountain_px = the HQ heal circle.",
   "corner": "bottom_right",
   "margin_px": 16,
   "max_px": 300,
@@ -32,5 +32,15 @@
   "spawn_segments": 12,
   "unit_px": 3,
   "depot_arc_px": 2,
-  "destroyed_color": [0.12, 0.12, 0.12, 1.0]
+  "destroyed_color": [0.12, 0.12, 0.12, 1.0],
+  "super_lane_px": 4,
+  "super_lane_alpha": [0.2, 0.55],
+  "super_pulse_s": 1.2,
+  "super_text": "SUPER",
+  "super_text_px": 9,
+  "super_unit_px": 5,
+  "super_unit_outline": [1.0, 0.82, 0.2, 1.0],
+  "super_unit_outline_px": 1,
+  "fountain_alpha": 0.55,
+  "fountain_px": 1
 }

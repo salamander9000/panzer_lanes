@@ -1091,6 +1091,12 @@ func _render(alpha: float, delta: float) -> void:
 func _update_depot_view() -> void:
 	if _map_view == null or _map_view.objectives == null:
 		return
+	for team in 2:   # the HQ fountain rings (ADR 0042): gone with the HQ or with the rule off
+		var centre := Depots.fountain_centre(_match.state, team)
+		var key := "fountain_%d" % team
+		if _depot_seen.get(key, Vector2(-1.0e9, 0.0)) != centre:
+			_depot_seen[key] = centre
+			_map_view.objectives.set_fountain(team, centre, _match.state.match_rules.fountain_radius_m, _team_colour(team))
 	for d in _match.state.depots:
 		var seen: Array = _depot_seen.get(d.id, [-2, -1.0])
 		if int(seen[0]) == d.owner and absf(float(seen[1]) - d.progress) < 0.02 and not (d.progress == 0.0 and float(seen[1]) != 0.0):

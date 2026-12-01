@@ -25,6 +25,23 @@ var progress_event_ticks: int = 1
 var bunker_max_m: float = 0.0
 var hq_needs_depot: bool = true
 var respawn_s: Array[float] = []
+## Respawn growth (ADR 0042): from `respawn_growth_after_s` of match time the respawn delay rises by `respawn_growth_per_min_s` per
+## match minute, at most `respawn_growth_max_add_s` (0 = off, also when the key is absent).
+var respawn_growth_after_s: float = 0.0
+var respawn_growth_per_min_s: float = 0.0
+var respawn_growth_max_add_s: float = 0.0
+## Super waves (ADR 0042, [method Waves.super_lane]): off when `super_lane_reach_m` is 0 (also when the key is absent). A lane is
+## super while the team holds an enemy-side depot within `super_lane_reach_m` of the lane path; its wave then gets the extra slots
+## `super_add` (`{slot, count}` entries, appended to the composition) and its units `super_hp_mult` x hp / `super_damage_mult` x damage.
+var super_lane_reach_m: float = 0.0
+var super_add: Array[Dictionary] = []
+var super_hp_mult: float = 1.0
+var super_damage_mult: float = 1.0
+## HQ fountain (ADR 0042, [method Depots.fountain_rate]): own living tanks within `fountain_radius_m` of their own living HQ heal
+## `fountain_heal_per_s` (fraction of max hp per second) once `fountain_combat_delay_ticks` passed without combat. Off at radius 0.
+var fountain_radius_m: float = 0.0
+var fountain_heal_per_s: float = 0.0
+var fountain_combat_delay_ticks: int = 0
 ## Radius (m) of the first respawn ring round a spawn point (tanks beyond the map's `hq` start entries).
 var respawn_ring_m: float = 0.0
 var wave_wreck_ticks: int = 0
@@ -75,6 +92,23 @@ static func from_dict(d: Dictionary, tick_hz: int) -> MatchRules:
 	for s: Variant in d["respawn_s"]:
 		r.respawn_s.append(float(s))
 	r.respawn_ring_m = float(d["respawn_ring_m"])
+	var rg: Dictionary = d.get("respawn_growth", {})
+	if not rg.is_empty():
+		r.respawn_growth_after_s = float(rg["after_s"])
+		r.respawn_growth_per_min_s = float(rg["per_min_s"])
+		r.respawn_growth_max_add_s = float(rg["max_add_s"])
+	var sw: Dictionary = d.get("super_waves", {})
+	if not sw.is_empty():
+		r.super_lane_reach_m = float(sw["lane_reach_m"])
+		for e: Dictionary in sw["add"]:
+			r.super_add.append({"slot": str(e["slot"]), "count": int(e["count"])})
+		r.super_hp_mult = float(sw["hp_mult"])
+		r.super_damage_mult = float(sw["damage_mult"])
+	var fo: Dictionary = d.get("fountain", {})
+	if not fo.is_empty():
+		r.fountain_radius_m = float(fo["radius_m"])
+		r.fountain_heal_per_s = float(fo["heal_per_s"])
+		r.fountain_combat_delay_ticks = roundi(float(fo["combat_delay_s"]) * hz)
 	r.wave_wreck_ticks = roundi(float(d["wave_wreck_s"]) * hz)
 	var b: Dictionary = d["brain"]
 	r.think_ticks = maxi(roundi(float(b["think_s"]) * hz), 1)
@@ -129,7 +163,26 @@ func wave_slots(wave: int, spawn_tick: int) -> Array[String]:
 	return out
 
 
-## Ticks until a tank of [param tier] respawns (the last entry serves higher tiers).
-func respawn_ticks(tier: int, tick_hz: int) -> int:
+## Extra seconds on a respawn delay at match tick [param tick]: `clamp((match_s - after_s) / 60 * per_min_s, 0, max_add_s)`.
+func respawn_growth_s(tick: int, tick_hz: int) -> float:
+	if respawn_growth_per_min_s <= 0.0 or respawn_growth_max_add_s <= 0.0:
+		return 0.0
+	var match_s := float(tick) / float(tick_hz)
+	return clampf((match_s - respawn_growth_after_s) / 60.0 * respawn_growth_per_min_s, 0.0, respawn_growth_max_add_s)
+
+
+## Ticks until a tank of [param tier] that dies at match tick [param tick] respawns: `respawn_s[tier]` (the last entry serves
+## higher tiers) plus [method respawn_growth_s].
+func respawn_ticks(tier: int, tick_hz: int, tick: int = 0) -> int:
 	var i := clampi(tier, 0, respawn_s.size() - 1)
-	return maxi(roundi(respawn_s[i] * float(tick_hz)), 1)
+	return maxi(roundi((respawn_s[i] + respawn_growth_s(tick, tick_hz)) * float(tick_hz)), 1)
+
+
+## True when super waves are configured.
+func super_on() -> bool:
+	return super_lane_reach_m > 0.0
+
+
+## True when the HQ fountain is configured.
+func fountain_on() -> bool:
+	return fountain_radius_m > 0.0 and fountain_heal_per_s > 0.0

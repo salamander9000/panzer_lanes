@@ -1,6 +1,6 @@
 class_name Minimap
 extends Control
-## Corner minimap (north up) of the match's map: bounds, water, cliffs, woods (dots), buildings, lanes and the objectives as icons
+## Corner minimap (north up) of the match's map (match mode adds: depots, wave units, super lanes and super units, HQ fountain circles): bounds, water, cliffs, woods (dots), buildings, lanes and the objectives as icons
 ## in team colour (static layer, drawn once per match), then the own tank (arrow), allies and enemies only while the player's team
 ## sees them ([SightView.seen]) every frame. View only: it reads the [MapDef], the tank states and the sight cache. Size, corner and
 ## colours: `data/view/minimap.json`; the key that shows / hides it: `controls.json` `minimap_key` (handled by the duel).
@@ -188,6 +188,14 @@ func _draw_match() -> void:
 	var state := _match.state
 	var own_team := state.tanks[_own_id].team
 	var r := float(_cfg["objective_px"])
+	_draw_super_lanes(state)
+	var px_per_m := _map_px.x / maxf(_map.bounds_max.x - _map.bounds_min.x, 0.0001)
+	for team in 2:   # the HQ fountain circle (ADR 0042)
+		var centre := Depots.fountain_centre(state, team)
+		if centre != Vector2.INF:
+			var fc := _team_color(team)
+			_dynamic.draw_arc(to_px(centre), state.match_rules.fountain_radius_m * px_per_m, 0.0, TAU, int(_cfg["ring_segments"]) * 2,
+				Color(fc.r, fc.g, fc.b, float(_cfg["fountain_alpha"])), float(_cfg["fountain_px"]), true)
 	for d in state.depots:
 		var at := to_px(d.pos)
 		_dynamic.draw_circle(at, r, _team_color(d.owner))
@@ -205,5 +213,37 @@ func _draw_match() -> void:
 			continue
 		if not u.is_active() or not _sight.unit_shown(u):
 			continue
-		_dynamic.draw_rect(Rect2(to_px(u.pos) - Vector2(unit_px, unit_px) * 0.5, Vector2(unit_px, unit_px)),
-			ViewUtil.color(_cfg["ally_color"] if u.team == own_team else _cfg["enemy_color"]))
+		var col := ViewUtil.color(_cfg["ally_color"] if u.team == own_team else _cfg["enemy_color"])
+		if u.super_wave:   # a super wave unit: a bigger dot with a gold outline
+			var s := float(_cfg["super_unit_px"])
+			var rect := Rect2(to_px(u.pos) - Vector2(s, s) * 0.5, Vector2(s, s))
+			_dynamic.draw_rect(rect.grow(float(_cfg["super_unit_outline_px"])), ViewUtil.color(_cfg["super_unit_outline"]))
+			_dynamic.draw_rect(rect, col)
+			continue
+		_dynamic.draw_rect(Rect2(to_px(u.pos) - Vector2(unit_px, unit_px) * 0.5, Vector2(unit_px, unit_px)), col)
+
+
+## Lanes whose next wave of a team would be a super wave ([method Waves.super_lane]): the lane line over-drawn in that team's colour,
+## pulsing with the sim clock, and a small "SUPER" tag in the same colour at the lane's middle (the second team's tag one line lower).
+func _draw_super_lanes(state: MatchState) -> void:
+	var alpha: Array = _cfg["super_lane_alpha"]
+	var pulse := 0.5 + 0.5 * sin(TAU * float(state.tick) / (float(_match.rules.tick_hz) * float(_cfg["super_pulse_s"])))
+	var a := lerpf(float(alpha[0]), float(alpha[1]), pulse)
+	var font := ThemeDB.fallback_font
+	var fs := int(_cfg["super_text_px"])
+	for i in _map.lanes.size():
+		var lane := _map.lanes[i]
+		var line := PackedVector2Array()
+		for p in lane.points:
+			line.append(to_px(p))
+		var tags := 0
+		for team in 2:
+			if not Waves.super_lane(state, team, i):
+				continue
+			var col := _team_color(team)
+			_dynamic.draw_polyline(line, Color(col.r, col.g, col.b, a), float(_cfg["super_lane_px"]), true)
+			var mid := to_px(MapMath.along(lane.points, MapMath.polyline_length(lane.points) * 0.5)["pos"])
+			var text_at := mid + Vector2(-font.get_string_size(str(_cfg["super_text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5,
+				-float(_cfg["super_lane_px"]) - 1.0 + float(fs + 1) * float(tags))
+			_dynamic.draw_string(font, text_at, str(_cfg["super_text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col.r, col.g, col.b, 1.0))
+			tags += 1

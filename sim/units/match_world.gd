@@ -78,6 +78,9 @@ static func setup(state: MatchState, db: DataDB, rules: SimRules) -> void:
 	var obstacle_polys: Dictionary = {}
 	for ob in state.map.obstacles:
 		obstacle_polys[ob.id] = ob.poly
+	for obj in state.map.objectives:   # the HQ points (the fountain centres)
+		if obj.kind == &"hq" and obj.team >= 0 and obj.team < 2 and not state.hq_points[obj.team].is_finite():
+			state.hq_points[obj.team] = obj.pos
 	var bunkers: Array[UnitState] = []
 	for obj in state.map.objectives:
 		if obj.kind != &"hq" and obj.kind != &"bunker":

@@ -55,6 +55,10 @@ var economy: EconomyRules = null
 var lane_paths: Array = []
 ## Structure obstacle id -> unit id (not state).
 var _structure_ids: Dictionary = {}
+## Per team: the HQ unit (first registered; null = none) and the point of the team's `hq` objective (`Vector2.INF` = none). Caches of the
+## setup, not state, not hashed: [Depots] reads the fountain centre every tick.
+var _hq_units: Array[UnitState] = [null, null]
+var hq_points: Array[Vector2] = [Vector2.INF, Vector2.INF]
 ## Scratch of the bots (not state, not hashed, read by no rule): the per-tick team-view cache of the match bots ([BotViewCache]).
 var bot_scratch: Dictionary = {}
 
@@ -130,10 +134,14 @@ func structure_of_obstacle(obstacle_id: String) -> UnitState:
 ## Registers [param u] (a structure) under its obstacle id; the setup calls it.
 func register_structure(u: UnitState) -> void:
 	_structure_ids[u.objective_id] = u.id
+	if u.def.kind == UnitDef.KIND_HQ and u.team >= 0 and u.team < 2 and _hq_units[u.team] == null:
+		_hq_units[u.team] = u
 
 
 ## The HQ unit of [param team], null when the map has none.
 func hq_of(team: int) -> UnitState:
+	if team >= 0 and team < 2 and _hq_units[team] != null:
+		return _hq_units[team]
 	for u in units:
 		if u.team == team and u.def.kind == UnitDef.KIND_HQ:
 			return u

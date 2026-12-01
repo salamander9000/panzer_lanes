@@ -499,7 +499,9 @@ var cmd: TankCommand = bot.command_for_tick(match)          # once per tick befo
   enemy unit / tank or the target structure's obstacle: never when it ends on a house, a wreck or rubble. A shell passes through allies (no friendly fire, ADR 0034 amendment, B112 closed): the bots
   fire through an ally in the line, the duel's blocked-path rule (and its line sidestep) only knows houses and wrecks.
 - **Recall and heal**: below `recall_hp_frac` (0.3 / 0.35 / 0.38, above the duel's retreat 0.1 / 0.25 / 0.3) it goes to the nearest depot the team holds (ring heals
-  `depot_heal_per_s`) and holds there until `heal_until_frac`, else to its HQ spot: no heal rule there (not added); it uses a repair kit, shops, waits
+  `depot_heal_per_s`) and holds there until `heal_until_frac`, else to its HQ spot. With the HQ fountain on ([ADR 0042](../decisions/0042-match-pacing-respawn-super-waves-fountain.md), `rules/match.json`
+  `fountain`) and the own HQ alive the HQ heals like a depot: it shops on arrival, holds inside `depot_hold_frac` of the fountain radius until `heal_until_frac` and
+  goes out with no lockout. Without a fountain (key absent or HQ dead) there is no heal rule there: it uses a repair kit, shops, waits
   `hq_wait_s`, goes out and does not recall again for `recall_cooldown_s`. The duel's gunnery keeps firing on the way (override with keep-front).
   A carried repair kit is used below `kit_use_hp_frac` while no enemy tank is in sight.
 - **Shop** (`BotShopper`): on every spawn and recall at the HQ, and on a deliberate trip when the next planned tank is affordable, its tier open and no

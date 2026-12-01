@@ -9,6 +9,7 @@ extends Node3D
 var _cfg: Dictionary = {}
 var _depots: Dictionary = {}   # objective id -> {obj, kind, node, label}
 var _label_cfg: Dictionary = {}
+var _fountains: Dictionary = {}   # team -> MeshInstance3D of its HQ fountain ring
 
 
 ## Draws every objective of [param map] ([param map_cfg] = `world.json` `map`).
@@ -17,6 +18,7 @@ func build(map: MapDef, map_cfg: Dictionary) -> void:
 	var cfg := _cfg
 	_label_cfg = cfg["label"]
 	_depots.clear()
+	_fountains.clear()
 	var overlay := MeshBatch.new()
 	var colors: Dictionary = cfg["team_colors"]
 	var kinds: Dictionary = cfg["kinds"]
@@ -51,6 +53,33 @@ func set_depot(id: String, owner_color: Color, capture_color: Color, progress: f
 		return false
 	_fill_depot(id, owner_color, capture_color, progress)
 	return true
+
+
+## The HQ fountain ring of [param team] (ADR 0042): a dashed ring of [param radius_m] around [param centre] in [param colour], softer than
+## the solid objective rings. [param centre] = `Vector2.INF` (fountain off / HQ dead) hides it.
+func set_fountain(team: int, centre: Vector2, radius_m: float, colour: Color) -> void:
+	var node: MeshInstance3D = _fountains.get(team)
+	if node == null:
+		node = MeshInstance3D.new()
+		node.name = "Fountain_%d" % team
+		node.material_override = _ring_material()
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+		_fountains[team] = node
+	if centre == Vector2.INF or radius_m <= 0.0:
+		node.mesh = null
+		return
+	var f: Dictionary = _cfg["fountain"]
+	var batch := MeshBatch.new()
+	var y := float(f["y_m"])
+	var ring := Color(colour.r, colour.g, colour.b, float(f["ring_alpha"]))
+	batch.add_flat_ring(centre, 0.0, radius_m, y, Color(colour.r, colour.g, colour.b, float(f["fill_alpha"])), int(_cfg["segments"]))
+	var dashes := int(f["dashes"])
+	var slot := TAU / float(dashes)
+	for i in dashes:
+		batch.add_flat_arc(centre, maxf(radius_m - float(f["ring_width_m"]), 0.0), radius_m, y + 0.01, slot * float(i),
+			slot * (float(i) + float(f["dash_frac"])), ring, 3)
+	node.mesh = batch.build()
 
 
 func _ring_material() -> StandardMaterial3D:

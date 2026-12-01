@@ -3618,6 +3618,9 @@ const _MATCH_RULES_SCHEMA: Dictionary = {
 	"hq_needs_depot": "bool",
 	"respawn_s": "arr",
 	"respawn_ring_m": "nonneg",
+	"respawn_growth?": {"after_s": "nonneg", "per_min_s": "nonneg", "max_add_s": "nonneg"},
+	"super_waves?": {"lane_reach_m": "pos", "add": "arr", "hp_mult": "pos", "damage_mult": "pos"},
+	"fountain?": {"radius_m": "pos", "heal_per_s": "pos", "combat_delay_s": "nonneg"},
 	"wave_wreck_s": "nonneg",
 	"brain": {"think_s": "pos", "follow_gap_m": "nonneg", "aim_tolerance_deg": "nonneg", "fan_slots": "int+", "fan_spacing_m": "nonneg", "stop_range_frac": "frac"},
 }
@@ -3680,6 +3683,15 @@ func _check_match_rules(d: Dictionary, rel: String) -> void:
 				_err(rel, path, "expected an object {slot, count, every_n_waves?}, got %s" % _describe(e))
 				continue
 			_check_obj(e, {"slot": "enum:" + "|".join(_MATCH_SLOTS), "count": "int+", "every_n_waves?": "int+"}, rel, path)
+	var sw: Variant = d.get("super_waves")
+	if sw is Dictionary and (sw as Dictionary).get("add") is Array:
+		var add: Array = (sw as Dictionary)["add"]
+		for i in add.size():
+			var path := "super_waves.add[%d]" % i
+			if not (add[i] is Dictionary):
+				_err(rel, path, "expected an object {slot, count}, got %s" % _describe(add[i]))
+				continue
+			_check_obj(add[i], {"slot": "enum:" + "|".join(_MATCH_SLOTS), "count": "int+"}, rel, path)
 	var growth: Variant = d.get("wave_growth")
 	if growth is Dictionary and (growth as Dictionary).get("slot") is String and not _MATCH_SLOTS.has(growth["slot"]):
 		_err(rel, "wave_growth.slot", "'%s' is not one of %s" % [growth["slot"], ", ".join(_MATCH_SLOTS)])

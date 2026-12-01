@@ -30,6 +30,11 @@ var lane: int = -1
 var wave: int = -1
 ## Lane column (fan-out slot, see [member MatchRules.fan_slots]); 0 for a structure.
 var slot: int = 0
+## True for a vehicle of a super wave (ADR 0042, [method Waves.super_lane]): decided when its wave spawned, kept for its life. Its
+## `max_hp` / `hp` are already scaled; `damage_mult` scales what its weapon deals.
+var super_wave: bool = false
+## Factor on the damage this unit's weapon deals (`super_waves.damage_mult` for a super wave vehicle, else 1.0); copied to its shells.
+var damage_mult: float = 1.0
 ## Distance walked along the lane path (from the team's spawn end).
 var path_s: float = 0.0
 var reload_left_s: float = 0.0
@@ -131,6 +136,8 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_int(lane)
 	ctx.put_int(wave)
 	ctx.put_int(slot)
+	ctx.put_bool(super_wave)
+	ctx.put_float(damage_mult)
 	ctx.put_float(path_s)
 	ctx.put_float(reload_left_s)
 	ctx.put_float(deploy_left_s)

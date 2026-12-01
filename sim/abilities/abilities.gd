@@ -333,9 +333,10 @@ static func step_statuses(state: MatchState, rules: SimRules, events: Array[SimE
 
 ## Healing of this tick: each living tank takes the strongest of the Repair Aura of an ally (self included) in range with a
 ## clear line, its own Field Repairs (out of combat), a map repair yard it stands in (`repair` objective, any team) and, in match
-## mode, a depot of its team ([method Depots.heal_rate], source `depot`); whole points move into hp, no overheal, `tank_healed`
-## at most once a second per tank (the amounts summed; flushed when the healing stops). On equal rates the earlier source
-## wins: aura, then Field Repairs, then the yard, then the depot.
+## mode, a depot of its team ([method Depots.heal_rate], source `depot`) and the HQ fountain ([method Depots.fountain_rate], source
+## `fountain`); whole points move into hp, no overheal, `tank_healed` at most once a second per tank (the amounts summed; flushed
+## when the healing stops). On equal rates the earlier source
+## wins: aura, then Field Repairs, then the yard, then the depot, then the fountain.
 static func _heal(state: MatchState, rules: SimRules, events: Array[SimEvent]) -> void:
 	var ar := state.ability_rules
 	for r in state.tanks:
@@ -368,6 +369,10 @@ static func _heal(state: MatchState, rules: SimRules, events: Array[SimEvent]) -
 			if depot_rate > rate:
 				rate = depot_rate
 				source = "depot"
+			var fountain_rate := Depots.fountain_rate(state, r)   # the own HQ (ADR 0042)
+			if fountain_rate > rate:
+				rate = fountain_rate
+				source = "fountain"
 		var healed := 0
 		if rate > 0.0 and r.hp < r.max_hp:
 			r.heal_accum += rate * float(r.max_hp) * rules.dt

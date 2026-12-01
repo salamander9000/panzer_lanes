@@ -19,6 +19,7 @@ var _units: UnitViews = null
 var _font: Font = ThemeDB.fallback_font
 var _hud_cfg: Dictionary = {}
 var _last_immune_tick: int = -1000000
+var _super_lanes: Dictionary = {}   # lane -> whether the own side's last wave there was a super wave (toast on a change)
 
 
 ## [param hud_cfg] = `hud.json`, [param team_colors] = `world.json` `map.objective.team_colors` (keys "0", "1", "neutral").
@@ -39,6 +40,7 @@ func bind(p_match: Match, own_id: int, cam: CameraRig, sight: SightView, units: 
 	_sight = sight
 	_units = units
 	_last_immune_tick = -1000000
+	_super_lanes.clear()
 	visible = p_match.state.match_mode
 	queue_redraw()
 
@@ -54,6 +56,13 @@ func on_step(events: Array[SimEvent]) -> void:
 	if _match == null:
 		return
 	for e in events:
+		if e.type == &"wave_spawned" and int(e.data["team"]) == _match.state.tanks[_own_id].team:
+			var lane := int(e.data["lane"])
+			var sup := bool(e.data.get("super", false))
+			if sup != bool(_super_lanes.get(lane, false)):   # the own side's super wave starts / ends on this lane
+				_super_lanes[lane] = sup
+				var key := "text" if sup else "end_text"
+				toast_requested.emit(str(_cfg["super"][key]) % str(_match.state.map.lanes[lane].name))
 		if e.type == &"hq_immune" and int(e.data["owner"]) == _own_id and _match.state.tick - _last_immune_tick >= 60:
 			_last_immune_tick = _match.state.tick
 			toast_requested.emit(str(_cfg["hq_immune_text"]))
@@ -112,6 +121,7 @@ func _text(pos: Vector2, text: String, font_size: int, color: Color, align: Hori
 func _draw() -> void:
 	if _match == null or not _match.state.match_mode:
 		return
+	_draw_super_rings()
 	_draw_unit_markers()
 	_draw_unit_bars()
 	_draw_top()
@@ -214,6 +224,20 @@ func _draw_unit_bars() -> void:
 		draw_rect(Rect2(s.x - w * 0.5 - 1.0, s.y - 1.0, w + 2.0, h + 2.0), ViewUtil.color(c["bg"]))
 		var col := ViewUtil.color(c["fill_friendly" if u.team == own_team else "fill_enemy"])
 		draw_rect(Rect2(s.x - w * 0.5, s.y, w * clampf(float(u.hp) / float(u.max_hp), 0.0, 1.0), h), col)
+
+
+## A gold ring on the ground around every super wave unit the team sees (ADR 0042); a minimum size so it reads zoomed out.
+func _draw_super_rings() -> void:
+	var c: Dictionary = _cfg["super"]
+	for u in _match.state.units:
+		if not u.super_wave or u.is_structure() or not u.is_active() or not _sight.unit_shown(u):
+			continue
+		var g := _ground_of(u)
+		var s := _cam.screen_of(ViewUtil.v3(g, 0.0))
+		if s == Vector2.INF:
+			continue
+		var r := maxf(_cam.px_per_m(g) * float(c["ring_m"]), float(c["ring_min_px"]))
+		draw_arc(s, r, 0.0, TAU, 24, ViewUtil.color(c["ring_color"]), float(c["ring_px"]), true)
 
 
 ## Team squares over wave vehicles whose hull is shorter than `unit_marker.min_px` on screen (zoomed out).

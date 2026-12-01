@@ -598,6 +598,32 @@ builds NvN setups and a 5v5 bot match hash is pinned, B127; [5v5 seats and the m
 - **Batch**: [`tools/batch.sh match`](ai_and_balance.md#match-batch-38-tool-half-toolsmatch_batchgd); first numbers in
   [ai_and_balance](ai_and_balance.md#match-brain-37-sim).
 
+### Match pacing (ADR 0042, sim + data + bots)
+
+All three levers are optional keys of `data/rules/match.json` (no key = off; the values are estimated, final tuning of 2026-12-01, see its `note`).
+- **Respawn growth** `respawn_growth {after_s 120, per_min_s 2, max_add_s 30}`: delay = `respawn_s[tier]` + `clamp((match_s - after_s) / 60 * per_min_s, 0, max_add_s)`
+  (`MatchRules.respawn_ticks(tier, hz, tick)`; `Respawn.schedule` passes the death tick). Tier 0: 8 s early, 34 s at minute 15; tier 3: 19 s early, 45 s at minute 15; the extra is capped at +30 s from minute 17.
+- **Super waves** `super_waves {lane_reach_m 40, add [halftrack 1, at_halftrack 1], hp_mult 2, damage_mult 1.5}`: `Waves.super_lane(state, team, lane)` is true while
+  the team holds a depot of the enemy's side (`d.map_team == 1 - team and d.owner == team`; a neutral depot does not count) within `lane_reach_m` of that lane's path (on `lanes_01`: lane_main only).
+  `Waves._spawn_wave` decides it per lane at the spawn tick: the `add` slots are appended to that lane's wave (extras release last), every unit gets
+  `UnitState.super_wave = true`, `max_hp` / `hp` x `hp_mult`, `UnitState.damage_mult` = `damage_mult` (copied to `ShellState.damage_mult` when it fires; applied to the
+  gun's base damage in `Shells._apply_hit` / `_damage_unit`). Units already spawned keep it when the depot flips; the next wave after losing the depot is normal.
+  **Order in a tick**: `Waves.step` (1c) runs before `Depots.step` (6c), so a wave that spawns in the very tick a depot flips sees the owner of the end of the tick before (a depot gained in that tick starts super waves with the next wave; one lost in it still gives the wave of that tick the super bonus); pinned by tests.
+  Events: `wave_spawned.super`, `unit_spawned.super`. `LanePath.distance_to(p)` is the lane distance helper. `UnitState` / unit shells hash the new fields.
+- **HQ fountain** `fountain {radius_m 30, heal_per_s 0.08, combat_delay_s 3}`: `Depots.fountain_rate(state, tank)` (source `fountain` in `Abilities._heal`, strongest rate
+  wins as before) for an own living tank within `radius_m` of its own `hq` objective while its HQ unit lives and `state.tick - last_combat_tick >= combat_delay_s`
+  (0 = heals in combat too). Enemies and structures get nothing. `Depots.fountain_centre(state, team)` = the HQ point (`Vector2.INF` when off / HQ dead) and the
+  `MatchRules.fountain_*` fields are for the HUD ring. `MatchState.hq_points` / the HQ unit are cached at setup (not state), so the per-tank rate check is two lookups.
+- **Bots** (`MatchBot._think_recall`): with the fountain on and the own HQ alive the HQ is a heal source like a depot: the bot drives to its spawn spot (or, when the spot lies farther than `depot_hold_frac` of the radius from the HQ, to the point of the ring at that fraction),
+  shops on arrival, holds while it is inside the ring until `heal_until_frac`, then goes out with no `recall_cooldown_s` lockout. The fountain branch only applies
+  when the spawn spot itself lies within the radius; else the old HQ rule (shop, wait `hq_wait_s`, lockout) runs. The depots stay the first choice while the team holds one.
+  **Not built**: "bots value depots more" beyond this recall; the existing depot keepers stay as they were. **Known limitation**: the bots' damage estimate
+  (`bot_unit_gun`, `ShotPreview`) ignores a super unit's `damage_mult` (and the HP of super units), so they may under-rate them.
+- **HUD** (game/ only, keys in `data/view` `minimap.json` / `hud.json` `match.super` / `world.json` `objective.fountain`): a lane that is super for a team (`Waves.super_lane`) is over-drawn on the minimap in that team's colour, pulsing, with a "SUPER" tag; super wave units are bigger gold-outlined dots there and get a gold ground ring in the 3D view (`MatchHud`); a toast when the own side's super wave starts / ends on a lane (from `wave_spawned.super`). Each living HQ with the fountain on gets a dashed team-colour ground ring of `fountain_radius_m` (`ObjectiveView.set_fountain`) and a thin circle on the minimap. No heal-source label: the view shows no `tank_healed` feedback at all yet. The respawn timer reads `TankState.respawn_tick`, so it shows the grown delay.
+- Tests `tests/sim/test_match_pacing.gd`; `EconomyTestUtil.new_match` switches the fountain off (its tests stand at the HQ and count hp). `PINNED_HASH` of
+  `test_match_bot.gd` re-pinned (new hashed fields + fountain; the final tuning did not move the 60 s value). The tests run on a fixed pacing block
+  (`PACING` in the test file), not the shipped numbers; one test reads the shipped keys.
+
 ### Match economy view (3.3 / 3.4, game/)
 
 In Mode Match the player's tank list shows only the tier 0 families of both sides (`MatchPick`, from the rosters, stock configuration, loadout

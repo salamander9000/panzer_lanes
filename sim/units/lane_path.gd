@@ -46,6 +46,20 @@ static func slot_offset(slot: int, spacing_m: float) -> float:
 	return float((slot + 1) / 2) * spacing_m * (1.0 if slot % 2 == 1 else -1.0)
 
 
+## Distance (m) from [param p] to the nearest point of the path polyline.
+func distance_to(p: Vector2) -> float:
+	if points.size() == 1:
+		return points[0].distance_to(p)
+	var best := INF
+	for i in range(points.size() - 1):
+		var a := points[i]
+		var ab := points[i + 1] - a
+		var len2 := ab.length_squared()
+		var t := 0.0 if len2 <= 0.0 else clampf((p - a).dot(ab) / len2, 0.0, 1.0)
+		best = minf(best, (a + ab * t).distance_to(p))
+	return best
+
+
 ## Unit direction of the path at [param s] (the last segment's past the end).
 func dir_at(s: float) -> Vector2:
 	var i := _segment(s)

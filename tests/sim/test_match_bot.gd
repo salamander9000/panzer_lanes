@@ -6,7 +6,11 @@ extends GutTest
 
 ## Pinned state hash of a 5v5 all-bot match (Germany vs Allies, normal, seed 1) after 1800 ticks (60 s), **on the live `res://data`** (B127): a tank,
 ## gun, economy or bot-data edit that changes how the bots play changes it, and the test then needs a re-pin with the reason named.
-const PINNED_HASH: int = 6932551395298510829
+## Re-pinned 2026-12-01 (match pacing levers, ADR 0042): was 6932551395298510829. UnitState now hashes `super_wave` / `damage_mult` (and unit
+## shells `damage_mult`), and the HQ fountain heals the bots near their HQ in the first minute.
+## Checked again with the final ADR 0042 tuning (respawn growth 2 / min, super hp x2, fountain unchanged): the first 60 s are before
+## any of the growth / super wave effects (waves reach the depots later), so the value did not move.
+const PINNED_HASH: int = 1884733412672529048
 
 var _db: DataDB
 ## One shared 60 s all-bot match (the slowest thing here): hash, event log text, positions after 20 s, bots.
@@ -226,6 +230,7 @@ func test_hq_recall_does_not_repeat_at_once() -> void:
 	var bots: Array[MatchBot] = []
 	bots.assign(r["bots"])
 	m.state.depots[0].owner = 1
+	m.state.match_rules.fountain_radius_m = 0.0   # the old HQ without a heal rule (ADR 0042: with the fountain on, test_match_pacing covers it)
 	var t := m.state.tanks[0]
 	t.hp = int(0.3 * t.max_hp)
 	SimTestUtil.place(m, 0, Vector2(-240, 4), 90.0)

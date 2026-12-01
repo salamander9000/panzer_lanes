@@ -412,6 +412,35 @@ func _think_recall(state: MatchState, me: TankState, hpf: float, tick: int, in_s
 				_p.goal_arrive_m, RETREAT if not arrived else &"")
 		goal = spot["pos"]
 		return true
+	# the HQ with its fountain on (ADR 0042) and the heal spot inside its ring: a heal source like a depot: shop on the way, hold
+	# until the heal fraction (no cooldown: healing here works), then go out
+	var fountain := Depots.fountain_centre(state, _team)
+	var spot_pos: Vector2 = spot["pos"]
+	if fountain.is_finite() and spot_pos.distance_to(fountain) <= state.match_rules.fountain_radius_m:
+		if in_shop and _recall_arrive_tick < 0:
+			_recall_arrive_tick = tick
+			if not _visit_on:
+				_visit_on = true
+				_visit_idle = 0
+		if not _visit_on and hpf >= _p.heal_until_frac:
+			_recall_on = false
+			return false
+		var inside := me.pos.distance_to(fountain) <= state.match_rules.fountain_radius_m   # really in the ring: it heals
+		if _visit_on and in_shop:
+			mode = SHOP
+		elif inside:
+			mode = HEAL
+		else:
+			# not in the ring yet: drive to the spot, or to the point of the ring `depot_hold_frac` of the radius from the HQ when the
+			# spot lies farther out (arriving within shop_arrive_m of it then still leaves the tank inside the ring)
+			mode = RECALL
+			var heal_pos := duel.free_spot(fountain + (spot_pos - fountain).limit_length(state.match_rules.fountain_radius_m * _p.depot_hold_frac))
+			duel.set_override(me, heal_pos, face if enemy_close else SimMath.heading_of(heal_pos - me.pos), keep_front, _p.shop_arrive_m, RETREAT)
+			goal = heal_pos
+			return true
+		duel.set_override(me, me.pos, me.heading, false, _p.shop_arrive_m)
+		goal = me.pos
+		return true
 	# the HQ: no heal rule there: use a repair kit, shop, wait a moment, then go out again (and do not come back at once)
 	if in_shop:
 		if _recall_arrive_tick < 0:
@@ -433,7 +462,7 @@ func _think_recall(state: MatchState, me: TankState, hpf: float, tick: int, in_s
 	return true
 
 
-## Where to heal: the nearest depot the team holds (its ring heals), else the HQ spot of this seat.
+## Where to heal: the nearest depot the team holds (its ring heals), else the HQ spot of this seat (the fountain heals there when on).
 func _heal_spot(state: MatchState, me: TankState) -> Dictionary:
 	var best: DepotState = null
 	var best_d := INF

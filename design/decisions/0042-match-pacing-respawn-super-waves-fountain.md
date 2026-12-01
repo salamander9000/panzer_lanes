@@ -30,3 +30,8 @@ Weaker / fewer HQ bunkers or HQ HP; an easier HQ gate than holding the depot; bo
 - Task `match-pacing`: respawn growth, super waves, HQ fountain in the sim + data + HUD (respawn timer already shown;
   a super-wave marker on the lane; fountain ring at the HQ), bots use the fountain on shop trips and value depots.
 - Success check (not balance): a 12-run 5v5 bot batch where most matches end by an HQ kill inside ~15-30 min.
+- As built (match-pacing, 2026-12-01; all estimated, `data/rules/match.json`): respawn `respawn_s[tier]` + 2 s per minute after
+  minute 2, cap +30 s (tier 0: 8 s -> 34 s at min 15); super waves on lanes within 40 m of the held enemy depot (lanes_01: the
+  road) +1 halftrack +1 AT halftrack, hp x2, damage x1.5, decided at the wave's spawn tick; fountain 30 m round the own living HQ,
+  8 %/s, only 3 s after the last combat (orchestrator: so an HQ defence is not immortal; no heal for structures). Batch 12 runs /
+  30 min: 10 / 12 end by HQ kill (median 20:47, 8:00-27:59), 3 of them before 12 min; the Allies won all 10 (B160).
