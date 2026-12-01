@@ -7,6 +7,7 @@ Existing folder paths stay unchanged.
 
 | Folder | What | Approval |
 |---|---|---|
+| `match_pacing_2026-12-01/` | Match pacing (ADR 0042), 5v5 lanes_01 playtest: HQ fountain ring (01, open first), minimap SUPER lane + gold-outlined super units (02, depot owner forced for the shot), gold rings under super units in 3D (03), grown respawn timer at 11:13 (04), healing in the fountain (05) | A26 pending |
 | `match_bots_2026-12-01/` | 5v5 match with bots on lanes_01 (playtest, Allies): allies leaving the HQ with "Bot N · role" tags (01), a fight at 5:00 with F3 bot labels and kill feed (02; the pile of hit texts is a fast-forward artefact), the HQ shop with tier timers (03), 7:59 as a Crusader with the minimap, both teams on both lanes (04, open first) | A24 pending |
 | `models_t2_2026-12-01/` | Tier 2 models: lineup at one scale with the Pz IV G / M4 (01, open first), Jagdpanzer IV (10-14), Brummbär (20-24), M10 (30-35), M24 (40-44), Churchill VII / VIII (50-55), Luchs 2 cm / designed 5 cm (60-65); README inside | A23 |
 | `tank_texture_look_2026-12-01/` | Baked textures for the Pz IV G and M4 (round 3, final; ADR 0039), in game on the real GPU: before / after next to Steel Division (01, open first), game camera default / far (02, 03), close-ups (04, 05), material detail (06), variants incl. Jagdpanzer IV / Brummbär / M10 (07), camo options (08, 09), Dunkelgelb hue (10); 91-93 = the earlier Cycles round. Questions in the folder README | A25 pending |
