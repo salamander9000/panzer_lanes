@@ -38,9 +38,11 @@ pending approvals A2-A16 are approved for now). No balancing until all tier 0-2 
 runs ([ADR 0026 amendment](decisions/0026-roster-families-configurations.md#amendment-2026-11-30-david-tiers-0-2-content-round)).
 
 Running (one orchestrator each, own worktree):
-- **match-core done** (2026-12-01, ROADMAP 3.1 / 3.2 / 3.3 respawn, A18 pending): start panel Mode Match on lanes_01:
-  waves on both lanes, depots, AT bunkers, HQ gated by its depot, YOU WIN / LOSE, respawn. Next: match-economy (gold,
-  shop, caps, items), then match-bots, then David plays a full match.
+- **match-economy done** (2026-12-01, ROADMAP 3.3 / 3.4, A20 pending; built on match-core, A18): in Mode Match you start in a tier 0
+  light tank (Pz II / Stuart) with 250 gold, earn gold from waves near you, kills / assists (bounty), depots and passive income, crew XP
+  from fighting; tiers unlock on the clock (T1 3:00, T2 7:00); B at the HQ opens the shop (tanks grid with caps, upgrades, items:
+  repair kit, binoculars on keys 1-4); owned tanks stay usable ([ADR 0036](decisions/0036-match-economy-and-shop.md)). Next: match-bots
+  (bots that shop with the same commands), then David plays a full match.
 - **model-realism done** (2026-12-01, 5.1, A19 pending): pz4g / m4_75 truer shapes (B053 / B054 fixed) and a shared tank surface shader with a baked weathering mask; new tank builders opt in with `paint.weathering` ([art_style](specs/art_style.md#realism-pass-2026-12-01)).
 - **models-t0** (`pl-models-t0`, 3.6 art): Pz II and Stuart models. Next: T1, then T2 models.
 
@@ -51,7 +53,7 @@ Running (one orchestrator each, own worktree):
 | Design | GDD, 35 ADRs, 8 specs (architecture, tank_combat, controls_camera, ai_and_balance, progression, crew_abilities, call_ins, art_style), proposals in `design/proposals/` (abilities / upgrades, maps) | `design/` |
 | Sim | deterministic 30 Hz command sim. Core rules: ballistic 3D shells (arcs per gun), one armour set per tank, sloped hull hit volume, damage curve 100/90/80/70 % + chip 10 % ([ADR 0032](decisions/0032-readable-damage-curve-no-hull-down.md)), HE floor 30 %, face multiplier by angle, pen spread ±10 %. Also: sight 100 m + fog, abilities / statuses / crew, families and configurations, loadouts, map terrain (water, cliffs, objectives). No hull-down. | `sim/`, [tank_combat as built](specs/tank_combat.md#as-built), [architecture as built](specs/architecture.md#as-built) |
 | Bots | duel bots (easy / normal / hard): cover behind high obstacles by reload fraction, arc lobs, abilities, push vs a passive player, line sidestep. Wave brain (move, stop and shoot, waves > bunkers > HQ > tanks). No match brain yet. | `sim/ai/`, [ai_and_balance as built](specs/ai_and_balance.md#as-built) |
-| Game | the duel / sandbox scene: loadout panel; maps duel_arena, front_01, lanes_01; opponent none / still / bot; Mode Match (lanes_01: waves, depots, bunkers, HQ, respawn, match HUD; [ADR 0034](decisions/0034-match-units-in-the-sim.md)). Fair-view camera with wide zoom, fog, edge arrows. HUD: aim line + spread preview (Line + % / Band, colour = predicted pen result), hit numbers + log, ALT stat cards, Q/E HUD, F3 bot debug, F4 hit boxes, minimap (M). Models per loadout, scene light, audio. | `game/`, `data/view/`, [controls_camera as built](specs/controls_camera.md#as-built) |
+| Game | the duel / sandbox scene: loadout panel; maps duel_arena, front_01, lanes_01; opponent none / still / bot; Mode Match (lanes_01: waves, depots, bunkers, HQ, respawn, match HUD; [ADR 0034](decisions/0034-match-units-in-the-sim.md); gold, bounty, HQ shop, items; [ADR 0036](decisions/0036-match-economy-and-shop.md)). Fair-view camera with wide zoom, fog, edge arrows. HUD: aim line + spread preview (Line + % / Band, colour = predicted pen result), hit numbers + log, ALT stat cards, Q/E HUD, F3 bot debug, F4 hit boxes, minimap (M). Models per loadout, scene light, audio. | `game/`, `data/view/`, [controls_camera as built](specs/controls_camera.md#as-built) |
 | Data | tiers 0-2 built (2026-12-01, first-guess numbers, not balanced): T0 pz2, stuart; T1 pz3, stug3, crusader, matilda2; T2 pz4g (+ Jagdpanzer IV, Brummbär), m4_75 (+ M10), luchs, m24, churchill, each with its configurations; magazine guns (20 mm, twin .50, [ADR 0033](decisions/0033-magazine-guns.md)); plus pz4h and tiger1 (not in the roster); guns, kits, engines, rosters 0-5, abilities (Smoke Shell built), crew, ai, maps, rules. New tanks are greyboxes (exact hit boxes) until their models land | `data/`, [data/README](../data/README.md), [progression as built](specs/progression.md#as-built) |
 | Art | own Blender builders, reference-driven (blueprint planes, fresh critics; [ADR 0017](decisions/0017-reference-driven-tank-models.md)): Pz IV G + M4A1 with upgrade variants (realism pass 2026-12-01: shared surface shader with grain / dust / mud, [ADR 0035](decisions/0035-shared-tank-surface-shader.md), A19 pending), 4 structures, 8 wave vehicles; audio set (CC0 / CC BY) | `assets/`, [art_style as built](specs/art_style.md#as-built) |
 | Tools | validate_data, test (~1000 GUT tests), check_doc_links, worktree, shot, play (Steam entry "Panzer Lanes (dev)"), batch (duel, `--map`, loadouts, abilities, crew), maps generator `tools/maps/gen_maps.py` | `tools/` |
@@ -61,12 +63,13 @@ Running (one orchestrator each, own worktree):
 - **A17** (pending): tier 0-2 tanks as greyboxes in the sandbox, magazine guns, Smoke Shell
   ([APPROVALS](APPROVALS.md)).
 - **A18** (pending): match core on lanes_01 (Mode Match): waves, depot capture, bunkers, HQ, respawn. A2-A16 approved for now (2026-11-30).
+- **A20** (pending): match economy and HQ shop on lanes_01, with questions (refunds vs owned tanks, gold pacing).
 - **Open questions:** [QUESTIONS](QUESTIONS.md) Q1 asymmetry, Q3 fog / spotting (fog now exists as a view of the sight
   rule).
 
 ## Likely next tasks (architect's view)
 
-1. **Match loop** in order: match-core -> match-economy -> match-bots -> David plays a match on lanes_01.
+1. **Match loop** in order: match-core (done) -> match-economy (done) -> match-bots -> David plays a match on lanes_01.
 2. **Tier 0-2 models**: T0 -> T1 -> T2 (one Blender at a time); then the support builds (3.5) with the engineer /
    M32 / Scorpion configurations.
 3. **Balance pass** once all tier 0-2 tanks are in and a match runs: duels within each tier, elite vs next tier, match
