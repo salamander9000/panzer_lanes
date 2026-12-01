@@ -6,6 +6,7 @@
   ADR 0037), `Gun_stuh43_150`, kits `Kit_schuerzen_hull_brummbaer`, `Kit_track_links_brummbaer`,
   `Kit_front_plates_brummbaer` in `assets/models/tanks/pz4g_variants.glb`; running gear and tracks are the base pz4g
   nodes
+- Since 2026-12-01 its own family `brummbaer` ([ADR 0026 amendment 2026-12-01](../../decisions/0026-roster-families-configurations.md#amendment-2026-12-01-david-own-role-conversions-are-their-own-tanks)); `data/view/models.json` draws it from `pz4g.glb` + `pz4g_variants.glb`
 - Source / licence: own work; references linked only, never committed
 - Status: round 2 (fix round) done; critic round 1: ready for David
 

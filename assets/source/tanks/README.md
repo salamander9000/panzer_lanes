@@ -201,7 +201,7 @@ marked extras `base`, so they equal the nodes of `m4_75.glb`; guns may set their
 model part in `variant` and the hull / turret variant they fit in `for`. `check_variants.gd -- m4_75 --proposal
 res://assets/source/tanks/specs/m4_75_variants.json` applies the spec's `data_proposal` in memory (data the model
 needs but `data/` does not have yet). Details: [design/models/m4_75](../../../design/models/m4_75/README.md#variants-upgrade-guns-and-kits-adr-0025).
-Conversions in the family (ADR 0038; the M10, [design/models/m10](../../../design/models/m10/README.md)): a turret
+Conversions in the family (ADR 0038; since 2026-12-01 each one is a tank of its own in the data, `models.json` names the parent's glb as its scene; the M10, [design/models/m10](../../../design/models/m10/README.md)): a turret
 variant may name its own `ring` [x, y, z] (the node's origin and pose; the M10's ring is h 1.80, the base 1.92), and a
 gun sitting in such a turret takes its own `axis_z` and `data_proposal.guns.<id>.barrel_length_m` (other guns keep the
 base axis and the data length, so their output is unchanged). Part key `inner_paint` (+ `inner_floor_paint`,

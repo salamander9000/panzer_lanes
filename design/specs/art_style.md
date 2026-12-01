@@ -331,14 +331,14 @@ All six tier 2 vehicles are drawn in the game (lineup: review `models_t2_2026-12
   Jagdpanzer IV ([design/models/jagdpanzer_iv](../models/jagdpanzer_iv/README.md)) and Brummbär
   ([design/models/brummbaer](../models/brummbaer/README.md)) are `Hull_` / `Turret_` (gun mount, ADR 0037) / gun parts in
   `pz4g_variants.glb`, the M10 ([design/models/m10](../models/m10/README.md)) in `m4_75_variants.glb`; the base glbs are
-  unchanged and the running gear / tracks are the family's. The configuration's data `model` {hull, turret} selects them.
+  unchanged and the running gear / tracks are the family's. The configuration's data `model` {hull, turret} selects them; since 2026-12-01 the three are tank families of their own in the data (`jagdpanzer_iv`, `brummbaer`, `m10`) and their `models.json` entries name the parent's glb as `scene` (the variants glb follows the scene).
   The Jagdpanzer IV's L/48 is `Gun_kwk40_l48_jagdpanzer_iv` (posed for its mount). The mounts list
   `no_kit_parts: ["schuerzen_turret"]`, the Jagdpanzer IV hull `["front_plates"]`; the Schürzen / track-link / nose-plate
   kits have `Kit_*` parts `for` the new hulls.
 - **Look choices** (questions in the APPROVALS row): Jagdpanzer IV mid-1944 (double-baffle muzzle brake as every reference
   shows, cast Saukopf in a raised collar, no Zimmerit, gun 0.19 m right); Brummbär series IV (MG ball, driver's periscope hood, no Zimmerit, gun 0.18 m right); M10 late
-  (duckbill counterweight, open turret with a dark well, pale ready rounds, no AA MG). Per-configuration team plates in
-  `models.json` (casemate roofs, the M10's front roof plate).
+  (duckbill counterweight, open turret with a dark well, pale ready rounds, no AA MG). Team plates per `models.json`
+  entry (casemate roofs, the M10's front roof plate).
 - **Game-camera exceptions**: the Jagdpanzer IV L/48 tube ~12 % thicker and plain darkened dunkelgelb, the brake helps the far-zoom read; the M10's M7 tube
   dark (a round-2 critic suggests olive x0.92 instead, open for David).
 - **Triangles** (bare / with kits): Jagdpanzer IV 11,286 / 13,086, Brummbär 11,300 / 13,352, M10 13,048, M24 12,448, Churchill 12,114, Luchs 11,276 / 11,668.

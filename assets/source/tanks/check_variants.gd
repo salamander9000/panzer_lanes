@@ -2,7 +2,9 @@ extends SceneTree
 ## Contract check of a tank's model variants (ADR 0025), headless:
 ##   godot --headless --path . --import
 ##   godot --headless --path . --script res://assets/source/tanks/check_variants.gd -- <tank id> [--proposal <res:// json>]
-## Loads res://assets/models/tanks/<id>.glb and <id>_variants.glb, assembles every loadout (each built configuration x
+## Loads the scene of the tank (data/view/models.json `models.<id>.scene`, else res://assets/models/tanks/<id>.glb: a conversion that is
+## its own tank, e.g. jagdpanzer_iv / brummbaer -> pz4g.glb or m10 -> m4_75.glb, names the glb of the tank it is built on) and its
+## `<scene name>_variants.glb`, assembles every loadout (each built configuration x
 ## each of its `guns` x each kit of the family's `upgrades.kits` on / off, ADR 0028; Hull_ / Turret_ variants when the
 ## variants glb has them) the way the view ([VariantAssembly]) does: Hull.mesh from Hull_<variant>, Turret.mesh from
 ## Turret_<configuration model.turret>, Gun mesh + transform from
@@ -25,14 +27,14 @@ extends SceneTree
 ## e.g. `-- pz2 --proposal res://assets/source/tanks/specs/pz2_variants.json`.
 ## `--data <path>`: read the tank data from that file instead of data/tanks/*/<id>.json (a provisional file for a
 ## model built before its data lands); a proposal's `tank` block still applies on top.
-## A configuration's own `shape.turret` keys (m4_75 m10: ring_height_m / pivot_offset_m) replace the tank's for its
-## ring check, and the kits in its `exclude_kits` are not combined with it (TankConfigs.loadout_problems).
+## A configuration's own `shape.turret` keys replace the tank's for its ring check, and the kits in its `exclude_kits` are not
+## combined with it (TankConfigs.loadout_problems). (The M10's own turret ring is the tank data of `m10` now.)
 ## Casemates (data `turret.casemate` true or no `shape.turret`, e.g. stug3): the Turret node is the gun mount, so there
 ## is no ring to check (its origin, the traverse pivot, is printed instead), and the muzzle is measured forward from
 ## the HULL CENTRE (the sim puts a casemate's muzzle barrel_length_m straight ahead of the hull centre), with its
-## height and lateral offset printed. A configuration with `"casemate": true` in a turreted family (pz4g jagdpanzer_iv /
-## brummbaer) is checked this way for that configuration only, against the same barrel precedence as
-## above. A configuration whose `model.hull` / `model.turret` name parts the glb does not have yet,
+## height and lateral offset printed. A configuration with `"casemate": true` in a turreted family is checked this way for that
+## configuration only (none ships any more: the Jagdpanzer IV and the Brummbär are casemate tanks of their own, ADR 0026 amendment
+## 2026-12-01), against the same barrel precedence as above. A configuration whose `model.hull` / `model.turret` name parts the glb does not have yet,
 ## or a casemate one with no `model.hull` of its own (it still draws the greybox), is SKIPped (model pending), not failed.
 
 const TOL := 0.02
@@ -68,10 +70,12 @@ func _initialize() -> void:
 		_fail("no data/tanks/*/%s.json" % tank_id)
 		quit(1)
 		return
-	var base_scene: PackedScene = load("res://assets/models/tanks/%s.glb" % tank_id)
-	var var_scene: PackedScene = load("res://assets/models/tanks/%s_variants.glb" % tank_id)
+	var scene_path := _scene_path(tank_id)
+	var variants_path := VariantAssembly.variants_path(scene_path)
+	var base_scene: PackedScene = load(scene_path) as PackedScene if ResourceLoader.exists(scene_path) else null
+	var var_scene: PackedScene = load(variants_path) as PackedScene if ResourceLoader.exists(variants_path) else null
 	if base_scene == null or var_scene == null:
-		_fail("cannot load %s.glb / %s_variants.glb (run godot --import first)" % [tank_id, tank_id])
+		_fail("cannot load %s / %s (run godot --import first)" % [scene_path, variants_path])
 		quit(1)
 		return
 	var variants: Node = var_scene.instantiate()
@@ -200,6 +204,15 @@ func _initialize() -> void:
 	variants.free()
 	print("CHECK %s: %d combinations, %d failures, %d configurations skipped (no model yet)" % [tank_id, lines, failures, skipped])
 	quit(1 if failures > 0 or lines == 0 else 0)
+
+
+## The model scene of [param tank_id]: `models.<id>.scene` of data/view/models.json, else `res://assets/models/tanks/<id>.glb` (a model
+## not listed there yet).
+func _scene_path(tank_id: String) -> String:
+	var models: Dictionary = _json("res://data/view/models.json").get("models", {})
+	if models.get(tank_id) is Dictionary and (models[tank_id] as Dictionary).get("scene") is String:
+		return String((models[tank_id] as Dictionary)["scene"])
+	return "res://assets/models/tanks/%s.glb" % tank_id
 
 
 var none_by_design: Array = []   # kit parts the loadout's hull / turret variant has no model for by design (per _assemble)

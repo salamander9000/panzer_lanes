@@ -194,7 +194,7 @@ func test_drawn_muzzle_is_the_sim_muzzle_for_every_loadout() -> void:
 	_max_err = 0.0
 	_combos = 0
 	var fallbacks: Array[String] = []
-	for tank_id in ["pz4g", "m4_75"]:
+	for tank_id in ["pz4g", "jagdpanzer_iv", "brummbaer", "m4_75", "m10"]:
 		var fam: Dictionary = _db.tank(tank_id)
 		var kits: Array[String] = [""]
 		for k in TankConfigs.family_ids(fam, "kit"):
@@ -231,7 +231,7 @@ func test_drawn_muzzle_is_the_sim_muzzle_for_every_loadout() -> void:
 						fallbacks.append(label)
 	gut.p("muzzle: %d loadouts, largest error beyond the ring offset %.1f mm; parts missing (fallback, muzzle on the sim point): %s" % [
 		_combos, _max_err * 1000.0, str(fallbacks)])
-	assert_eq(_combos, 27, "pz4g 5 configurations (L/24, L/48, 105, Jagdpanzer IV, Brummbaer) + m4_75 4 (75, 76, 105, M10), each with no kit and 2 kits")
+	assert_eq(_combos, 25, "pz4g 3 configurations (L/24, L/48, 105), Jagdpanzer IV, Brummbaer, m4_75 3 (75, 76, 105), each with no kit and 2 kits; the M10 has no kits")
 	assert_eq(fallbacks.size(), 3, "only the pz4g howitzer has no gun / turret model (x3 kits)")
 
 
@@ -304,7 +304,7 @@ func test_the_base_combination_is_the_base_model() -> void:
 
 func test_sherman_is_listed_with_the_other_tank_models() -> void:
 	var models: Dictionary = _db.view("models")["models"]
-	assert_eq(models.keys(), ["pz4g", "m4_75", "pz2", "stuart", "pz3", "matilda2", "stug3", "crusader", "m24", "churchill", "luchs"])
+	assert_eq(models.keys(), ["pz4g", "jagdpanzer_iv", "brummbaer", "m4_75", "m10", "pz2", "stuart", "pz3", "matilda2", "stug3", "crusader", "m24", "churchill", "luchs"])
 	assert_true(TankView.model_listed(_db.view("models"), "m4_75"))
 
 

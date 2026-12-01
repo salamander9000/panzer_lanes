@@ -48,8 +48,11 @@ TD 0, support 0/5, light 5; Allies TD / support 0, light / medium 5.
 ## Buying tanks
 
 Since [ADR 0026](../decisions/0026-roster-families-configurations.md): you buy a **family** (its stock configuration);
-its other configurations (guns, conversions with their own role, model and E) are bought inside it and swapped at
-the HQ for free; conversions cost more; caps check the active configuration's role; owned earlier tanks stay usable.
+its other configurations (gun lines, engineer variants that keep the hull) are bought inside it and swapped at the HQ
+for free; caps check the active configuration's role; owned earlier tanks stay usable. A **conversion with its own role and
+hull is a family of its own** (ADR 0026 amendment 2026-12-01: Jagdpanzer IV, Brummbär, M10 now; M32, M36, Bergepanther and
+the like later): its own tier, price, role cap and configurations, bought with `buy_tank` like any tank; owning the parent
+family does not own it.
 
 - Everyone starts in a **tier 0 light tank** (pick one of the side's tier 0 tanks).
 - At the HQ shop you can buy **any tank of an unlocked tier, in any role**. Skipping tiers is allowed.
@@ -345,17 +348,17 @@ var def := TankDef.compose(db, "pz4g", {"configuration": "long_75", "gun": "kwk4
 | `pz4g` | `short_75` (stock) | medium | 0 | `kwk37_l24` | `quick_lay` | `game_fit` |
 | | `long_75` | medium | 400 | `kwk40_l48` (stock, the only gun; was L/43 stock + L/48 for 600) | `vision_port_shot` | |
 | | `howitzer_105` | medium | 500 | `kwk_105_pz4` | `demo_shot` | turret `pz4_105` (no model yet: the view keeps the base turret), `game_fit` |
-| | `engineer`, `jagdpanzer_iv`, `brummbaer` | support / td / heavy | planned | | `rapid_construction`, `smoke_dischargers`, `demo_shot` | |
+| | `engineer` | support | planned | | `rapid_construction` | the Jagdpanzer IV and the Brummbär are tank families of their own since the split (below) |
 | `m4_75` | `gun_75` (stock) | medium | 0 | `m3_75` | `stabilizer` | |
 | | `gun_76` | medium | 600 | `m1a1_76` | `hvap` (the gun's M93 `ammo.apcr`) | turret `t23`, turret box 2.47 x 2.06 x 0.78, `box_offset_m` -0.01 |
 | | `howitzer_105` | medium | 500 | `m4_105` | `demo_shot` | turret `m4_105`, turret length 2.21, `box_offset_m` 0.06, `game_fit` |
-| | `m10`, `m32`, `jumbo`, `firefly`, `m36` | td / support / heavy / medium / td | planned | | `fighting_withdrawal`, `recovery_assist`, none, none, none | `jumbo` / `firefly` / `m36` `candidate` |
+| | `jumbo`, `firefly` | heavy / medium | planned | | none, none | `candidate`; the M10 is a tank family of its own since the split, M32 / M36 are planned families |
 
 - **B057 data part** (art_style "Upgrade variants"): `m3_75` barrel 2.95 -> 2.80; `m4_front_applique` `model.hull` `m4a2`,
   `model_parts` `["track_links"]`; `m4_side_applique` hull width 2.82; `pz4_schuerzen` hull width 3.33 and turret 2.55 x 3.05,
   `box_offset_m` -0.37 (kit `shape_override`s). The turret variants are configuration `model.turret`, not gun keys.
 - **Rosters** are families per tier (`data/rosters/<side>.json`, from [ROSTER_PROPOSAL](../ROSTER_PROPOSAL.md)): only `pz4g` and
-  `m4_75` are built, the rest planned families with planned configurations; Allies are US / UK only. `tiger1` and `pz4h` are
+  `m4_75` were built at that time (since then the whole tier 0-2 and the three conversions), the rest planned families with planned configurations; Allies are US / UK only. `tiger1` and `pz4h` are
   not in the roster.
 - Not done here: the ability ids are not looked up (`data/abilities.json` is the abilities-crew task); the art check script
   `assets/source/tanks/check_variants.gd` still reads `upgrades.guns` ([BUGS](../BUGS.md) B063).
@@ -373,14 +376,14 @@ var def := TankDef.compose(db, "pz4g", {"configuration": "long_75", "gun": "kwk4
   box spans `ring_height_m` .. + height (none on a casemate), the barrel sits at `muzzle.height_m`; it is the hit box picture.
   **Rule:** a configuration of a modelled family that has no model part of its own (`model.hull` / `model.turret`) and is a
   casemate, overrides `shape.hull`, or overrides `shape.turret` is drawn as the greybox, not the base Pz IV / Sherman glb
-  (`TankView.config_needs_greybox`; Jagdpanzer IV, Brummbaer, M10). `TankView.setup` takes the raw configuration for it.
+  (`TankView.config_needs_greybox`; the conversions had it while they were configurations, they all have their own parts now and are their own tanks). `TankView.setup` takes the raw configuration for it.
 - **ALT cards** (`hud.json stat_cards`): the composed armour / HP (configuration `armour` / `hp` included), a magazine line
   (rounds x damage per round, interval, clip reload) and "Casemate, arc ±N°". The sandbox gun lines show "x N" damage and the
   magazine for a magazine gun.
 
 - **Configuration `armour` / `hp`** (content-data-t0-2, `TankDef._apply_configuration`): a built configuration may set `armour` (a full
-  replacement set, same form as the tank's) and `hp` (replaces the tank's hp); applied before `armour_add`. Conversions
-  (Jagdpanzer IV, Brummbaer, M10) use them with `shape`, `casemate`, `gun_arc_deg`. Tests: `tests/sim/test_loadouts.gd`.
+  replacement set, same form as the tank's) and `hp` (replaces the tank's hp); applied before `armour_add`. The conversions
+  (Jagdpanzer IV, Brummbaer, M10) used them with `shape`, `casemate`, `gun_arc_deg` until the split (2026-12-01); no shipped file does now, the mechanism stays (fixture tests). Tests: `tests/sim/test_loadouts.gd`.
 
 ### Maps (3.1 / 3.1b greybox, 2026-11-30)
 
@@ -523,6 +526,37 @@ line, `shell_expired` of a unit shell takes its team and muzzle height from the 
 **Known gaps.** No wave-unit crew / gold / XP text; the HQ prism has no model; the depot building roof tint is static; the wreck fire of a tank that stood up again is shared per tank id
 (a second death replaces the first fire); no edge arrows for enemy vehicles; the match HUD has no minimap-style key legend.
 
+
+### Tank family split (2026-12-01)
+
+[ADR 0026 amendment](../decisions/0026-roster-families-configurations.md#amendment-2026-12-01-david-own-role-conversions-are-their-own-tanks): the three
+built conversions left their parents and are tank files of their own, stug3 style (one stock configuration at price 0, top-level values = what the old
+configuration composed to; checked by dumping every composed `TankDef` field of every configuration x gun x kit x engine before and after: identical, the
+Brummbär's baked x0.9 / x0.85 / x0.9 mobility differs only in the last float bits).
+
+| Tank (side, tier, role) | Price | Configuration (gun) | E | Model parts (`models.json` scene) | Kits / engine |
+|---|---|---|---|---|---|
+| `jagdpanzer_iv` (germany, 2, td, casemate, arc 12) | 2200 = 1500 + 700 | `long_75` (`kwk40_l48`, muzzle 4.36 m) | `smoke_dischargers` | `Hull_` / `Turret_jagdpanzer_iv` in `pz4g_variants.glb` (`pz4g.glb`) | Pz IV G's: front plates 250, Schürzen 300, tune 250 |
+| `brummbaer` (germany, 2, heavy, casemate, arc 10, hp 750) | 2300 = 1500 + 800 | `howitzer_150` (`stuh43_150`, muzzle 2.42 m) | `demo_shot` | `brummbaer` parts in `pz4g_variants.glb` (`pz4g.glb`) | same as above |
+| `m10` (allies, 2, td, open turret, hp 600) | 2200 = 1500 + 700 | `gun_3in` (`m7_3in`) | `fighting_withdrawal` | `m10` parts in `m4_75_variants.glb` (`m4_75.glb`) | none (the Sherman's did not apply) |
+
+- **Parents** keep only gun configurations (+ `engineer` planned; `jumbo`, `firefly` planned on the Sherman). Rosters: the three at tier 2 (germany: `pz4g`,
+  `luchs`, `jagdpanzer_iv`, `brummbaer`; allies: `m4_75`, `churchill`, `m24`, `m10`); planned families instead of configurations: `m32` (T2 support), `m36` (T3 td),
+  `bergepanther`, `jagdpanther` (T3), `jagdtiger` (T4), `fv4005` (T4, uk).
+- **Shop / ownership**: `buy_tank` (tier gate, gold, the td / heavy cap of the tank's own role); `OwnedFamily` is per tank id, so owning `pz4g` does not own
+  `jagdpanzer_iv`; the old route (buy pz4g, then `buy_upgrade configuration`) is gone. Nothing in `sim/economy/` or the shop UI changed (the grid cell of a role holds a list).
+  Bounty worth is unchanged (family price + upgrades = the same total).
+- **Models**: `TankView` looks the tank id up in `models.json`; the new entries name the parent's glb as `scene` (the variants glb follows the scene), the per-configuration
+  team plates moved to the entries' top level. `VariantAssembly` picks `Hull_<model.hull>` / `Turret_<model.turret>` from the configuration's `model` as before (kits match by
+  hull / turret variant): no missing-part note for any of the three, with or without a kit (`tests/unit/test_greybox.gd`). `check_variants.gd` reads `models.<id>.scene`.
+- **Bots**: `data/ai/builds.json` plans: germany heavy `[pz3, brummbaer]`, td `[stug3, stug3 long_75, jagdpanzer_iv]`; allies td `[crusader, m10]`; a step is reached by
+  owning the family, so the bot `buy_tank`s the conversion (no parent bought on the way). `sim/ai` unchanged.
+- **Command line**: the tank is picked with `--player=ID` / `--target=ID` (sandbox) and `--tank=ID` (match autostart, stock configuration); `--loadout-player=configuration=m10`
+  on the Sherman now fails with "configuration 'm10' is now its own tank (ADR 0026 amendment): pick tank m10 (this tank has the configurations: ...)"
+  (`TankConfigs.loadout_problems(t, loadout, tank_ids)`, used by `TankDef.check_loadout`, the sandbox settings and the validator's `default_loadouts` check).
+- **Kill feed** (B151): the HUD names a tank by its tank file's `name`, so the three show "Jagdpanzer IV", "Brummbär", "M10 tank destroyer"; gun configurations still show the family name.
+- Tests: `tests/sim/test_loadouts.gd` (pinned numbers, parents, hint), `test_shop.gd` (buy as a tank, cap, grid), `test_match_bot.gd` (plan buys the tank), `test_greybox.gd`
+  (assembly), `test_data_db.gd` (a scene naming another tank's glb is valid).
 
 ### Economy and shop (3.3 / 3.4, sim)
 

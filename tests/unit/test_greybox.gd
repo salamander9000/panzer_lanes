@@ -174,21 +174,34 @@ func test_a_modelled_tank_with_a_greybox_configuration_has_no_model() -> void:
 	assert_eq(_boxes(v.turret_root).size(), 0)
 
 
-func test_real_conversions_draw_their_own_parts_or_the_greybox() -> void:
-	# a Pz IV / Sherman conversion never shows the base model: with its own `model.hull` (ADR 0038) it draws the family
-	# glb with its Hull_ / Turret_ parts, without one the greybox
+func test_real_conversions_are_their_own_tanks_drawing_the_parents_glb_parts() -> void:
+	# ADR 0026 amendment 2026-12-01: the Jagdpanzer IV, Brummbär and M10 are tank families of their own. models.json lists them with the
+	# glb of the tank they are built on (the variants glb follows the scene), their configuration's `model.hull` / `model.turret`
+	# select the parts: no note about a missing Hull_ / Turret_ / Gun_ part, with and without a kit
+	var models: Dictionary = _db.view("models")["models"]
+	var cases: Array = [["jagdpanzer_iv", "pz4g", ["", "pz4_front_plates", "pz4_schuerzen"]],
+		["brummbaer", "pz4g", ["", "pz4_front_plates", "pz4_schuerzen"]], ["m10", "m4_75", [""]]]
+	for case: Array in cases:
+		var id: String = case[0]
+		assert_true(models.has(id), "%s has a models.json entry" % id)
+		assert_eq(models[id]["scene"], "res://assets/models/tanks/%s.glb" % case[1], "%s draws the %s glb" % [id, case[1]])
+		assert_eq(VariantAssembly.variants_path(models[id]["scene"]), "res://assets/models/tanks/%s_variants.glb" % case[1])
+		for kit: String in case[2]:
+			var loadout := {"kit": kit} if kit != "" else {}
+			var r := _view(_db, id, loadout, true)
+			var view := r[0] as TankView
+			assert_true(view.has_model(), "%s %s draws the model branch" % [id, kit])
+			var report: Dictionary = view.assembly()
+			assert_eq(report["notes"], [], "%s %s assembles with no missing part" % [id, kit])
+			assert_true(report["gun_exact"] and report["turret_exact"], "%s %s: its own gun and turret parts" % [id, kit])
+			assert_eq(report["hull"], id, "%s: Hull_%s" % [id, id])
+			assert_eq(report["turret"], id)
 	for pair: Array in [["pz4g", "jagdpanzer_iv"], ["pz4g", "brummbaer"], ["m4_75", "m10"]]:
-		var cfg := TankConfigs.get_config(_db.tank(pair[0]), pair[1])
-		if cfg.is_empty() or TankConfigs.is_planned(cfg):
-			continue
-		var own_hull: bool = cfg.get("model") is Dictionary and (cfg["model"] as Dictionary).get("hull") is String
-		var r := _view(_db, pair[0], {"configuration": pair[1]}, true)
-		if own_hull:
-			assert_true((r[0] as TankView).has_model(), "%s / %s draws its conversion parts" % pair)
-		else:
-			assert_false((r[0] as TankView).has_model(), "%s / %s is a greybox" % pair)
+		assert_true(TankConfigs.get_config(_db.tank(pair[0]), pair[1]).is_empty(), "%s left %s" % [pair[1], pair[0]])
+		assert_false((models[pair[0]] as Dictionary).has("configurations"), "the plate overrides moved to the new entries")
 	var base := _view(_db, "pz4g", {}, true)
 	assert_true((base[0] as TankView).has_model(), "the base Pz IV keeps its model")
+	assert_eq((base[0] as TankView).assembly()["hull"], "base")
 
 
 # --- the ALT card lines -------------------------------------------------------------------------------------------------

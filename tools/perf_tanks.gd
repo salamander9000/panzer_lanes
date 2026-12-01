@@ -54,7 +54,7 @@ func _ready() -> void:
 	_build_ground()
 	add_child(_rig)
 	_rig.setup(_cfg["camera"], _cfg["effects"]["shake"])
-	_spawn_tanks(int(args.get("tanks", 10)), String(args.get("ids", "pz4g,m4_75")).split(",", false), spread, args.has("camo"))
+	_spawn_tanks(int(args.get("tanks", 10)), String(args.get("ids", "pz4g,jagdpanzer_iv,brummbaer,m4_75,m10")).split(",", false), spread, args.has("camo"))
 	_spawn_units(int(args.get("units", 4)), String(args.get("units-ids", "sdkfz222,m8_greyhound,m3_halftrack,opel_blitz")).split(",", false), spread)
 	_apply_zoom()
 	var vp := get_viewport().get_viewport_rid()

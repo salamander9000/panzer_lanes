@@ -2,6 +2,7 @@
 - Date: 2026-11-29
 - Made by: artist for m4-model
 - What: M4A1 (75) Sherman, Pressed Steel Car mid production (Aug 1943), reference-driven model built with the blueprint-plane method: `assets/models/tanks/m4_75.glb`
+- Family split (2026-12-01, [ADR 0026 amendment 2026-12-01](../../decisions/0026-roster-families-configurations.md#amendment-2026-12-01-david-own-role-conversions-are-their-own-tanks)): the M10 is now a tank of its own (`data/tanks/allies/m10.json`); its parts stay in `m4_75_variants.glb` and `data/view/models.json` points `m10` at `m4_75.glb`
 - Source / licence: own work; references linked only, never committed
 - Status: pending David; realism pass: critic-expert round 2 "ready for David", build-fault fixes applied (2026-12-01)
 

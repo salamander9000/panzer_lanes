@@ -262,6 +262,37 @@ func test_shop_buys_the_planned_tank_with_gold_and_tier() -> void:
 	assert_gt(bots[0].shop_sent, 0)
 
 
+func test_the_plans_reach_a_conversion_by_buying_the_tank() -> void:
+	# ADR 0026 amendment 2026-12-01: the plan steps `{brummbaer}`, `{jagdpanzer_iv}`, `{m10}` are families of their own: the bot reaches them with
+	# `buy_tank` (no parent family bought on the way, no `buy_upgrade configuration`)
+	var plans: Dictionary = _db.ai("builds")["shop"]["plans"]
+	assert_eq(plans["germany"]["heavy"], [{"family": "pz3"}, {"family": "brummbaer"}])
+	assert_eq((plans["germany"]["td"] as Array).back(), {"family": "jagdpanzer_iv"})
+	assert_eq(plans["allies"]["td"], [{"family": "crusader"}, {"family": "m10"}])
+	var db := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
+		files["ai/match.json"]["roles_by_slot"] = ["heavy", "heavy"])
+	var r := _bots_match(2, 1, db, "normal", false)
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	_quiet(m)
+	EconomyTestUtil.unlock_all(m)
+	m.state.tanks[0].econ.gold = 6000   # germany, slot 0: heavy
+	var bought: Array[String] = []
+	var refused := 0
+	for i in 600:
+		var ev := _tick(m, bots, [0])
+		refused += _of(ev, &"shop_refused").size()
+		for e in _of(ev, &"bought"):
+			bought.append("%s:%s" % [str(e.data["action"]), str(e.data["id"])])
+	assert_eq(refused, 0)
+	assert_eq(m.state.tanks[0].tank_id, "brummbaer", "the heavy plan ends in the Brummbär tank")
+	assert_true(bought.has("buy_tank:brummbaer"), str(bought))
+	assert_false(bought.has("buy_tank:pz4g"), "no Pz IV bought on the way: the conversion is not inside it")
+	assert_eq(m.state.tanks[0].def.role, "heavy")
+	assert_false(m.state.tanks[0].econ.owns_family("pz4g"))
+
+
 func test_no_gold_buys_nothing_and_raises_no_error() -> void:
 	var r := _solo()
 	var m: Match = r["m"]

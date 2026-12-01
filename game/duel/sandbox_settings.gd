@@ -135,7 +135,7 @@ static func set_tank(db: DataDB, seat: Seat, tank_id: String) -> void:
 ## is unchanged when there are any.
 static func set_loadout(db: DataDB, seat: Seat, loadout: Dictionary) -> PackedStringArray:
 	var t := db.tank(seat.tank_id)
-	var problems := TankConfigs.loadout_problems(t, loadout)
+	var problems := TankConfigs.loadout_problems(t, loadout, db.tank_ids())
 	if not problems.is_empty():
 		return problems
 	var config_id := str(loadout.get("configuration", TankConfigs.stock_id(t)))

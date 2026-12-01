@@ -1,0 +1,172 @@
+{
+  "id": "brummbaer",
+  "name": "Brummbär",
+  "side": "germany",
+  "nation": "germany",
+  "role": "heavy",
+  "tier": 2,
+  "hp": 750,
+  "mobility": {
+    "max_fwd_mps": 9.45,
+    "max_rev_mps": 3.78,
+    "accel_mps2": 3.825,
+    "brake_mps2": 7.0,
+    "turn_dps": 49.5,
+    "turn_dps_moving": 40.5,
+    "mass_class": "medium"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 6.0,
+      "width_m": 2.88,
+      "height_m": 2.58,
+      "front_inset_from_m": 1.0,
+      "front_top_inset_m": 2.13,
+      "rear_inset_from_m": 1.75,
+      "rear_top_inset_m": 2.18
+    },
+    "muzzle": {
+      "barrel_length_m": 2.42,
+      "height_m": 2.03
+    }
+  },
+  "turret": {
+    "traverse_dps": 40,
+    "casemate": true,
+    "gun_arc_deg": 10
+  },
+  "gun": "stuh43_150",
+  "price": 2300,
+  "upgrades": {
+    "kits": [
+      {
+        "kit": "pz4_front_plates",
+        "price": 250
+      },
+      {
+        "kit": "pz4_schuerzen",
+        "price": 300
+      }
+    ],
+    "engines": [
+      {
+        "engine": "pz4_hl120_tune",
+        "price": 250,
+        "requires": null
+      }
+    ]
+  },
+  "configurations": [
+    {
+      "id": "howitzer_150",
+      "name": "15 cm StuH 43",
+      "role": "heavy",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "demo_shot"
+      },
+      "guns": [
+        {
+          "gun": "stuh43_150",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "model": {
+        "hull": "brummbaer",
+        "turret": "brummbaer"
+      },
+      "note": "The one built fit: the 15 cm StuH 43 L/12 in the casemate (data/guns/stuh43_150.json). E demo_shot: the proposal's suggestion. The mount's own barrel, 2.42 m from the hull centre, is the configuration's shape.muzzle.barrel_length_m (it beats the gun file's, B105).",
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 2.42
+        }
+      }
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 100,
+      "slope_deg": 40
+    },
+    "side": {
+      "mm": 40,
+      "slope_deg": 10
+    },
+    "rear": {
+      "mm": 25,
+      "slope_deg": 10
+    },
+    "roof_mm": 20
+  },
+  "historical": {
+    "variant": "Sturmpanzer IV (Sd.Kfz. 166), series I-IV, 15 cm StuH 43 L/12 (the StuH 43/1 from series III is 800 kg lighter)",
+    "weight_t": 28.2,
+    "crew": 5,
+    "crew_note": "driver, commander, gunner, two loaders",
+    "max_speed_kmh": 40,
+    "max_speed_kmh_note": "Wikipedia / historyofwar 40 road, 24 off-road; Panzernet 35",
+    "ammo_stowage": 38,
+    "mg_ammo_stowage": 600,
+    "dimensions_m": {
+      "hull_length": 5.93,
+      "width_over_tracks": 2.88,
+      "height_overall": 2.52,
+      "superstructure_roof_height": "2.35 (estimated)",
+      "gun_axis_height": "1.8 (estimated)"
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 80,
+          "slope_deg": 12
+        },
+        "side": {
+          "mm": 30,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 20,
+          "slope_deg": 10
+        },
+        "roof_mm": 10
+      },
+      "superstructure": {
+        "front": {
+          "mm": 100,
+          "slope_deg": 40
+        },
+        "side": {
+          "mm": 50,
+          "slope_deg": 15
+        },
+        "rear": {
+          "mm": 30,
+          "slope_deg": 12
+        },
+        "roof_mm": 20
+      }
+    },
+    "armour_note": "the superstructure front slope is quoted 'at 40 deg' (Tank Encyclopedia, Wikipedia-derived); measured from vertical assumed. Running gear as the Pz IV (8 road wheels per side, 400 mm track); the first two road wheels were steel-rimmed internally sprung on later vehicles; Schürzen fitted on all vehicles"
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia 'Brummbär' (en): 5.93 x 2.88 x 2.52 m, 28.2 t, crew 5, front 100 mm, 15 cm StuH 43 L/12 with 38 rounds, HL 120 TRM 300 PS, 40 km/h road / 24 off-road, 306 built, overloaded chassis",
+    "Tank Encyclopedia 'Sturmpanzer IV Ausf.IV' (tanks-encyclopedia.com): 100 mm at 40 deg front, 40 mm / 12 deg front hull, 50 mm / 15 deg casemate sides, 30 mm hull sides, 30 mm / 25 / 0 deg casemate rear, 20 mm / 10 deg hull rear, top / bottom 10",
+    "historyofwar.org 'Sturmpanzer IV / Brummbär': superstructure 100 / 50 / 30 / 20+10, hull 80 / 30 / 20 / 10",
+    "valka.cz 'Sturmgeschütz IV für 15 cm Sturmhaubitze 43' (Jentz-based): hull front 50+30 (80 from 6/1943), lower front 30+30, sides 30, rear 20; superstructure front 100, sides 50, rear 30, roof 20",
+    "panzernet.net 'Brummbär': hull front 100 / 80, sides 30, rear 20; fighting compartment 100 / 50 / 30; 35 km/h, 130 km cross-country",
+    "wehrmacht-history.com 'Sturmpanzer IV Brummbär': 38 rounds, 2 x MG 34 with 600 rounds"
+  ],
+  "estimated": [
+    "price",
+    "hp",
+    "mobility",
+    "gun_arc_deg",
+    "armour (blend)",
+    "abilities.E"
+  ],
+  "note": "Historical vehicle: Sturmpanzer IV Brummbär (Sd.Kfz. 166, 306 built Apr 1943 - Mar 1945), 15 cm StuH 43 L/12 in a casemate on the Pz IV G/H chassis; heavy is a game role (ADR 0026). hp 750 = +25 % on the Pz IV G's 600; mobility = the Pz IV G's x0.9 speed (9.45 / 3.78 m/s), x0.85 accel (3.825), x0.9 turn (49.5 / 40.5 deg/s) (28.2 t on the 23.6-25 t chassis, 'overloaded, prone to breakdowns', Wikipedia; real road speed 35-40 km/h). Armour: casemate front 100 mm @ 40 deg (Tank Encyclopedia; hull front 80 mm or 50+30, 40 mm @ 12 for the hull plate in another source), casemate sides 50 mm @ 15, hull sides 30, casemate rear 30, hull rear 20, roof 20 (+10 engine deck 10): game set 100 @ 40 front, side 40 @ 10 (casemate 50 / hull 30 blend), rear 25 @ 10, roof 20. Hit box (estimated, no drawing measured): hull 5.93 x 2.88 (Schürzen not included: use the pz4_schuerzen kit), superstructure roof 2.35 (the 2.52 m overall includes the commander's cupola / hatch), front leans from 1.05 m up to 1.7 m behind the nose at the roof (the driver's block juts out ahead of the steep 100 mm plate), gun axis 1.8 m, tip ~2.6 m from the hull centre (a 1.8 m tube in a ball mount). Gun arc 10 each side: not found, estimated. Model (models-t2, ADR 0038): Hull_brummbaer / Turret_brummbaer (ball mount 0.18 m right of the centre line) / Gun_stuh43_150 in pz4g_variants.glb; shape measured on the drawing-built model (design/models/brummbaer/README.md): hull 6.0 x 2.88, casemate roof 2.58 m (drawing; replaces the 2.35 estimate), single 39 deg front plate, muzzle 2.42 m ahead of the hull centre at 2.03 m. Own tank family since the split (ADR 0026 amendment 2026-12-01; it was a configuration of pz4g): tier 2 heavy, price 2300 = the Pz IV G's 1500 + the old conversion price 800 (estimated, no balancing), one configuration howitzer_150 (stock, price 0); the Pz IV G's kits (front plates 250, Schürzen 300) and engine tune (250) stay buyable here at the same prices (the engine's multipliers apply on top of the baked mobility). The model stays in the Pz IV variants glb (models.json brummbaer -> pz4g.glb)."
+}

@@ -159,7 +159,7 @@ static func check_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> P
 	if not db.has_tank(tank_id):
 		out.append("unknown tank '%s'" % tank_id)
 		return out
-	for problem in TankConfigs.loadout_problems(db.tank(tank_id), loadout):
+	for problem in TankConfigs.loadout_problems(db.tank(tank_id), loadout, db.tank_ids()):
 		out.append("tank '%s': %s" % [tank_id, problem])
 	return out
 

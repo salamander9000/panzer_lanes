@@ -2,6 +2,7 @@
 - Date: 2026-11-29 (polish 2026-11-30, model-realism rounds 1-2 2026-11-30 / 12-01)
 - Made by: artist for tank-model-g
 - What: Pz IV Ausf. G late (L/48, no Schuerzen), reference-driven model built with the blueprint-plane method: `assets/models/tanks/pz4g.glb`
+- Family split (2026-12-01, [ADR 0026 amendment 2026-12-01](../../decisions/0026-roster-families-configurations.md#amendment-2026-12-01-david-own-role-conversions-are-their-own-tanks)): the Jagdpanzer IV and Brummbär are now tanks of their own (`data/tanks/germany/jagdpanzer_iv.json`, `brummbaer.json`); their parts stay in `pz4g_variants.glb` and `data/view/models.json` points both ids at `pz4g.glb`
 - Source / licence: own work; references linked only, never committed
 - Status: pending David (A4 changes done 2026-11-30: flat turret front, edge highlights, plate-separating light);
   model-realism round 2 (2026-12-01) waits for a fresh critic, see [Model realism](#model-realism-2026-11-30)

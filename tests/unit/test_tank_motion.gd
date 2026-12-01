@@ -88,7 +88,7 @@ func _view(tank_id: String) -> Array:
 
 func test_models_json_maps_only_the_listed_tanks_and_the_scenes_exist() -> void:
 	var models: Dictionary = _db.view("models")["models"]
-	assert_eq(models.keys(), ["pz4g", "m4_75", "pz2", "stuart", "pz3", "matilda2", "stug3", "crusader", "m24", "churchill", "luchs"], "explicit mapping: only the built models (pz4h.glb was rejected)")
+	assert_eq(models.keys(), ["pz4g", "jagdpanzer_iv", "brummbaer", "m4_75", "m10", "pz2", "stuart", "pz3", "matilda2", "stug3", "crusader", "m24", "churchill", "luchs"], "explicit mapping: only the built models (pz4h.glb was rejected)")
 	for id: String in models:
 		assert_true(_db.tank_ids("germany").has(id) or _db.tank_ids("allies").has(id), "%s is a tank" % id)
 		assert_true(ResourceLoader.exists(String(models[id]["scene"])), "%s scene exists" % id)
@@ -131,6 +131,19 @@ func test_pz2_and_stuart_build_their_models_with_their_own_team_plate() -> void:
 
 
 ## The team plate of a configuration listed under the model entry's `configurations` is its own; the others keep the model's.
+func test_the_split_conversions_keep_their_own_team_plates() -> void:
+	# the plates that were per-configuration blocks of pz4g / m4_75 are the top-level keys of the conversions' own entries now
+	var want := {"jagdpanzer_iv": [Vector3(-0.19, 0.44, 1.36), 0.6, 0.45], "brummbaer": [Vector3(0.07, 0.57, 1.31), 0.6, 0.45],
+		"m10": [Vector3(0.0, 0.79, -0.28), 0.7, 0.45]}
+	for id: String in want:
+		var r := _view(id)
+		var v: TankView = r[0]
+		assert_true(v.has_model(), id)
+		assert_eq(v._top_plate.position, want[id][0], "%s plate position" % id)
+		assert_almost_eq((v._top_plate.mesh as BoxMesh).size.x, float(want[id][1]), 1e-4, "%s plate width" % id)
+		assert_almost_eq((v._top_plate.mesh as BoxMesh).size.z, float(want[id][2]), 1e-4, "%s plate length" % id)
+
+
 func test_team_plate_of_a_configuration_overrides_the_models() -> void:
 	var rules := SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"))
 	var cfg: Dictionary = (_db.view("models") as Dictionary).duplicate(true)

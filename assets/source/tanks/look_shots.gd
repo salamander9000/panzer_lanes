@@ -36,7 +36,7 @@ func _ready() -> void:
 	_build_environment()
 	_build_ground()
 	if _args.has("list"):
-		for id in ["pz4g", "m4_75"]:
+		for id in ["pz4g", "jagdpanzer_iv", "brummbaer", "m4_75", "m10"]:
 			var combos := _combos(id)
 			for i in combos.size():
 				print("COMBO %s:%d %s" % [id, i, combos[i]])

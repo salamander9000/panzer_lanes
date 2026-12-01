@@ -265,13 +265,22 @@ func test_kit_front_or_side_changes_the_face_mm_and_the_speed() -> void:
 
 
 func test_a_configuration_that_excludes_the_kit_drops_it() -> void:
-	var m := _match([[0, "pz2"], [1, "m4_75", {"kit": "m4_side_applique", "engine": "m4_r975_tune"}]])
+	# no shipped configuration excludes a kit any more (the M10, which did, is its own tank): the rule is data-driven, so a copy of the
+	# data where the Sherman's 76 mm configuration excludes the side kit and the engine tune stands in
+	var saved := _db
+	_db = EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
+		var cfg: Dictionary = ((files["tanks/allies/m4_75.json"] as Dictionary)["configurations"] as Array)[1]
+		assert(cfg["id"] == "gun_76")
+		cfg["exclude_kits"] = ["m4_side_applique"]
+		cfg["exclude_engines"] = ["m4_r975_tune"])
+	var m := EconomyTestUtil.new_match(_db, [[0, "pz2"], [1, "m4_75", {"kit": "m4_side_applique", "engine": "m4_r975_tune"}]])
+	EconomyTestUtil.unlock_all(m)
 	var t := m.state.tanks[1]
 	t.econ.gold = 5000
 	assert_eq(t.def.loadout["kit"], "m4_side_applique")
-	_ok(m, "buy_upgrade", "configuration", "m10", -1, 1)
-	assert_eq(t.def.loadout["configuration"], "m10")
-	assert_eq(t.def.loadout["kit"], "", "the M10 cannot carry the kit")
+	_ok(m, "buy_upgrade", "configuration", "gun_76", -1, 1)
+	assert_eq(t.def.loadout["configuration"], "gun_76")
+	assert_eq(t.def.loadout["kit"], "", "the configuration cannot carry the kit")
 	assert_eq(t.def.loadout["engine"], "", "nor the engine")
 	assert_true(t.econ.family("m4_75").has_kit("m4_side_applique"), "but it stays owned")
 	assert_eq(Shop.check(m.state, _db, t, "equip_kit", "", "m4_side_applique", -1), "unknown", "excluded by the configuration")
@@ -280,6 +289,7 @@ func test_a_configuration_that_excludes_the_kit_drops_it() -> void:
 	_ok(m, "equip_kit", "", "m4_side_applique", -1, 1)
 	_ok(m, "equip_engine", "", "m4_r975_tune", -1, 1)
 	assert_eq(t.def.loadout["engine"], "m4_r975_tune")
+	_db = saved
 
 
 # --- items ---------------------------------------------------------------------------------------------------------
@@ -417,14 +427,96 @@ func test_switching_and_equipping_check_the_cap_of_the_target_role() -> void:
 
 
 func test_equipping_a_configuration_checks_the_cap_of_its_role() -> void:
+	# no shipped configuration changes its role any more (the Jagdpanzer IV, which did, is its own tank): a copy of the data where the
+	# Pz IV's 10.5 cm configuration is a TD stands in
+	var saved := _db
+	_db = EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
+		var cfg: Dictionary = ((files["tanks/germany/pz4g.json"] as Dictionary)["configurations"] as Array)[2]
+		assert(cfg["id"] == "howitzer_105")
+		cfg["role"] = "td")
+	var m := EconomyTestUtil.new_match(_db, [[0, "pz2"], [1, "stuart"]])
+	EconomyTestUtil.unlock_all(m)
+	var t := m.state.tanks[0]
+	t.econ.gold = 99999
+	_ok(m, "buy_tank", "", "pz4g")
+	_ok(m, "buy_upgrade", "configuration", "howitzer_105")
+	_ok(m, "equip_config", "", "short_75")
+	EconomyTestUtil.add_tank(m, 0, "stug3", Vector2(-200, 100))
+	_refused(m, "equip_config", "", "howitzer_105", "cap")
+	_db = saved
+
+
+func test_a_conversion_is_bought_as_a_tank_with_the_cap_of_its_own_role() -> void:
+	# ADR 0026 amendment 2026-12-01: the Jagdpanzer IV is its own family (buy_tank, its own price, tier gate, role cap); owning the
+	# Pz IV G does not own it
 	var m := _match([[0, "pz2"], [1, "stuart"]])
 	var t := m.state.tanks[0]
 	t.econ.gold = 99999
 	_ok(m, "buy_tank", "", "pz4g")
-	_ok(m, "buy_upgrade", "configuration", "jagdpanzer_iv")
-	_ok(m, "equip_config", "", "short_75")
-	EconomyTestUtil.add_tank(m, 0, "stug3", Vector2(-200, 100))
-	_refused(m, "equip_config", "", "jagdpanzer_iv", "cap")
+	assert_false(t.econ.owns_family("jagdpanzer_iv"), "the Pz IV G does not bring it")
+	assert_eq(Shop.price(m.state, _db, t, "buy_tank", "", "jagdpanzer_iv"), 2200, "the Pz IV's 1500 + the old conversion price 700")
+	assert_eq(Shop.price(m.state, _db, t, "buy_tank", "", "brummbaer"), 2300)
+	_refused(m, "buy_upgrade", "configuration", "jagdpanzer_iv", "unknown", -1, 0)   # no longer a configuration of the Pz IV G
+	var gold := t.econ.gold
+	var events := _ok(m, "buy_tank", "", "jagdpanzer_iv")
+	assert_eq(events[0].data["action"], "buy_tank")
+	assert_eq(events[0].data["price"], 2200)
+	assert_eq(t.tank_id, "jagdpanzer_iv")
+	assert_eq(t.econ.gold, gold - 2200)
+	assert_eq(t.def.role, "td")
+	assert_eq(t.hp, t.max_hp, "a new tank starts at full hp")
+	assert_true(t.econ.owns_family("jagdpanzer_iv") and t.econ.owns_family("pz4g"))
+	_ok(m, "switch_tank", "", "pz4g")
+	# the TD cap (1 per team of 5) counts the Jagdpanzer IV like any TD
+	var mate := EconomyTestUtil.add_tank(m, 0, "stug3", Vector2(-200, 100))
+	_refused(m, "switch_tank", "", "jagdpanzer_iv", "cap")
+	mate.alive = false
+	_refused(m, "switch_tank", "", "jagdpanzer_iv", "cap")   # dead tanks of the team still count
+	# a fresh buyer: refused `cap` with a TD on the team, `gold` one short of the price, then bought
+	var m2 := _match([[0, "pz2"], [1, "stuart"]])
+	var t2 := m2.state.tanks[0]
+	t2.econ.gold = 99999
+	EconomyTestUtil.add_tank(m2, 0, "stug3", Vector2(-200, 100))
+	_refused(m2, "buy_tank", "", "jagdpanzer_iv", "cap")
+	_refused(m2, "buy_tank", "", "m10", "wrong_side")
+	var m3 := _match([[0, "pz2"], [1, "stuart"]])
+	m3.state.tanks[0].econ.gold = 2199
+	_refused(m3, "buy_tank", "", "jagdpanzer_iv", "gold")
+	m3.state.tanks[0].econ.gold = 2200
+	_ok(m3, "buy_tank", "", "jagdpanzer_iv")
+	assert_eq(m3.state.tanks[0].econ.gold, 0)
+
+
+func test_a_conversion_is_listed_at_tier_2_in_the_tank_grid() -> void:
+	var m := EconomyTestUtil.new_match(_db)
+	var t := m.state.tanks[0]
+	var by_id: Dictionary = {}
+	for o in Shop.tank_offers(m.state, _db, t):
+		by_id[o["family"]] = o
+	for id: String in ["jagdpanzer_iv", "brummbaer"]:
+		assert_true(by_id[id]["built"] and by_id[id]["tier"] == 2, id)
+	assert_eq([by_id["jagdpanzer_iv"]["role"], by_id["brummbaer"]["role"]], ["td", "heavy"])
+	assert_eq([by_id["jagdpanzer_iv"]["price"], by_id["brummbaer"]["price"]], [2200, 2300])
+	assert_eq(by_id["jagdpanzer_iv"]["action"], "buy_tank")
+	for id: String in ["bergepanther", "jagdpanther", "jagdtiger"]:
+		assert_true(by_id[id]["planned"], id)
+	assert_eq(by_id["jagdtiger"]["tier"], 4)
+	var grid := Shop.tank_grid(m.state, _db, t)
+	var row2 := grid[2]
+	var ids_td: Array[String] = []
+	for o: Dictionary in row2["td"]:
+		ids_td.append(str(o["family"]))
+	assert_eq(ids_td, ["jagdpanzer_iv"], "tier 2 Germany TD cell")
+	var ids_heavy: Array[String] = []
+	for o: Dictionary in row2["heavy"]:
+		ids_heavy.append(str(o["family"]))
+	assert_eq(ids_heavy, ["brummbaer"])
+	var allies := EconomyTestUtil.new_match(_db, [[0, "stuart"], [1, "pz2"]])
+	var grid_a := Shop.tank_grid(allies.state, _db, allies.state.tanks[0])
+	var td_a: Array[String] = []
+	for o: Dictionary in grid_a[2]["td"]:
+		td_a.append(str(o["family"]))
+	assert_eq(td_a, ["m10"], "tier 2 Allies TD cell")
 
 
 # --- the query API -------------------------------------------------------------------------------------------------
@@ -451,7 +543,7 @@ func test_offers_list_everything_with_the_sims_reasons() -> void:
 	assert_true(by_id["panther"]["planned"])
 	assert_eq(by_id["panther"]["price"], -1)
 	assert_eq(by_id["stug3"]["role"], "td")
-	assert_true((by_id["pz4g"]["roles"] as Array).has("td") and (by_id["pz4g"]["roles"] as Array).has("heavy"), "all configuration roles")
+	assert_eq(by_id["pz4g"]["roles"], ["medium"], "the Pz IV family is all medium now; its TD and heavy conversions are tanks of their own")
 	assert_true((by_id["pz4g"]["planned_roles"] as Array).has("support"))
 	var grid := Shop.tank_grid(m.state, _db, t)
 	assert_eq(grid.size(), 6)
@@ -484,7 +576,8 @@ func test_upgrade_item_and_inventory_offers() -> void:
 	assert_eq(by_cfg["howitzer_105"]["reason"], "gold")
 	assert_eq(by_cfg["engineer"]["reason"], "planned")
 	assert_true(by_cfg["engineer"]["planned"])
-	assert_eq(by_cfg["jagdpanzer_iv"]["role"], "td")
+	assert_eq(by_cfg["long_75"]["role"], "medium")
+	assert_false(by_cfg.has("jagdpanzer_iv"), "no conversion configurations in the Pz IV family")
 	var guns: Array = up["guns"]
 	assert_eq(guns.size(), 1)
 	assert_eq(guns[0]["id"], "kwk40_l48")
@@ -602,10 +695,11 @@ func test_equip_config_restores_the_last_gun_used_in_that_configuration() -> voi
 	m.step({0: EconomyTestUtil.shop_cmd("equip_config", "", "long_75")})
 	assert_eq(t.def.gun.id, "kwk40_l48", "and it follows the last equip_gun")
 	# a config bought now comes with its stock gun, and remembers it
-	m.step({0: EconomyTestUtil.shop_cmd("buy_upgrade", "configuration", "jagdpanzer_iv")})
+	m.step({0: EconomyTestUtil.shop_cmd("buy_upgrade", "configuration", "howitzer_105")})
 	var jp := t.def.gun.id
+	assert_eq(jp, "kwk_105_pz4")
 	m.step({0: EconomyTestUtil.shop_cmd("equip_config", "", "short_75")})
-	m.step({0: EconomyTestUtil.shop_cmd("equip_config", "", "jagdpanzer_iv")})
+	m.step({0: EconomyTestUtil.shop_cmd("equip_config", "", "howitzer_105")})
 	assert_eq(t.def.gun.id, jp)
 
 
@@ -661,9 +755,9 @@ func test_a_swap_that_changes_the_max_hp_cancels_a_running_repair_kit() -> void:
 	var events := m.step({0: EconomyTestUtil.item_cmd(0)})
 	assert_true(t.econ.repair_active())
 	assert_eq(EconomyTestUtil.of(events, &"item_used").size(), 1)
-	# the Brummbaer configuration has its own max hp: the heal total was computed on the old one
+	# the Brummbaer tank has its own max hp (750): the heal total was computed on the old one
 	var old_max := t.max_hp
-	events = _ok(m, "buy_upgrade", "configuration", "brummbaer")
+	events = _ok(m, "buy_tank", "", "brummbaer")
 	assert_ne(t.max_hp, old_max)
 	var ended := EconomyTestUtil.of(events, &"item_ended")
 	assert_eq(ended.size(), 1)

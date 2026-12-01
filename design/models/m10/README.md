@@ -5,6 +5,7 @@
   `Hull_m10`, `Turret_m10`, `Gun_m7_3in` (+ `Muzzle_m7_3in`) in `assets/models/tanks/m4_75_variants.glb`
   ([ADR 0038](../../decisions/0038-conversion-models-as-family-variants.md)); configuration `m10` of
   `data/tanks/allies/m4_75.json`
+- Since 2026-12-01 its own family `m10` ([ADR 0026 amendment 2026-12-01](../../decisions/0026-roster-families-configurations.md#amendment-2026-12-01-david-own-role-conversions-are-their-own-tanks)); `data/view/models.json` draws it from `m4_75.glb` + `m4_75_variants.glb`
 - Source / licence: own work; references linked only, never committed
 - Status: round 1 for the critic; pending David
 

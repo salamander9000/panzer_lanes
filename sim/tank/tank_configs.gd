@@ -102,8 +102,11 @@ static func family_ids(t: Dictionary, key: String) -> PackedStringArray:
 ##   `upgrades.guns`, else its own `gun`);
 ## - `kit` / `engine` must be in the family's `upgrades` lists and not in the configuration's `exclude_kits` /
 ##   `exclude_engines`.
+## - [param tank_ids] (optional: the ids of every tank): an unknown configuration whose id is a tank gets the hint that it is a
+##   tank of its own now (ADR 0026 amendment 2026-12-01: the Jagdpanzer IV, Brummbär and M10 left their parent families), so an old
+##   `configuration=m10` on the Sherman says "pick tank m10".
 ## The shop rules (`requires`, price) are not checked: they are the shop's, not the setup's.
-static func loadout_problems(t: Dictionary, loadout: Dictionary) -> PackedStringArray:
+static func loadout_problems(t: Dictionary, loadout: Dictionary, tank_ids: PackedStringArray = PackedStringArray()) -> PackedStringArray:
 	var out := PackedStringArray()
 	for key: Variant in loadout:
 		if not (key is String) or not LOADOUT_KEYS.has(key):
@@ -127,7 +130,11 @@ static func loadout_problems(t: Dictionary, loadout: Dictionary) -> PackedString
 			var names := PackedStringArray()
 			for c: Dictionary in list(t):
 				names.append(str(c.get("id", "")))
-			out.append("configuration '%s' does not exist (the tank has: %s)" % [config_id, ", ".join(names)])
+			if tank_ids.has(config_id):
+				out.append("configuration '%s' is now its own tank (ADR 0026 amendment): pick tank %s (this tank has the configurations: %s)" % [
+					config_id, config_id, ", ".join(names)])
+			else:
+				out.append("configuration '%s' does not exist (the tank has: %s)" % [config_id, ", ".join(names)])
 		elif is_planned(cfg):
 			out.append("configuration '%s' is planned, not built yet" % config_id)
 			cfg = {}

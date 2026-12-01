@@ -424,8 +424,9 @@ func test_configuration_barrel_beats_the_gun_file_barrel() -> void:
 	var rules := SimRules.from_dicts(real.rules("sim"), real.rules("armour"))
 	assert_eq(TankDef.compose(real, "pz4g", {"configuration": "long_75"}, rules).barrel_length_m, 4.12, "Pz IV: the gun file")
 	assert_eq(TankDef.compose(real, "stug3", {"configuration": "long_75"}, rules).barrel_length_m, 3.99, "StuG: its configuration")
-	assert_eq(TankDef.compose(real, "pz4g", {"configuration": "jagdpanzer_iv"}, rules).barrel_length_m, 4.36,
+	assert_eq(TankDef.compose(real, "jagdpanzer_iv", {}, rules).barrel_length_m, 4.36,
 		"Jagdpanzer IV: its configuration (drawing-measured, models-t2)")
+	assert_eq(TankDef.compose(real, "brummbaer", {}, rules).barrel_length_m, 2.42, "Brummbär: its configuration, not the gun file's 2.6")
 	assert_eq(TankDef.compose(real, "pz2", {}, rules).barrel_length_m, 1.58, "pz2 gun_20 over the shared kwk38_l55_20's 2.2")
 	assert_eq(TankDef.compose(real, "luchs", {}, rules).barrel_length_m, 2.2, "luchs keeps the shared gun file's")
 
@@ -674,8 +675,9 @@ func test_real_tier_2_configurations_and_b057_boxes() -> void:
 	assert_eq(float(TankConfigs.get_config(real.tank("pz4g"), "long_75")["price"]), 400.0, "the configuration price is unchanged")
 	# a planned configuration is not usable, and the old gun-only loadouts fail on the other configuration
 	assert_false(TankDef.check_loadout(real, "pz4g", {"configuration": "engineer"}).is_empty(), "engineer stays planned")
-	assert_eq(TankDef.check_loadout(real, "pz4g", {"configuration": "jagdpanzer_iv"}), PackedStringArray(), "the Jagdpanzer IV is built")
-	var jagd := TankDef.compose(real, "pz4g", {"configuration": "jagdpanzer_iv"}, rules)
+	assert_false(TankDef.check_loadout(real, "pz4g", {"configuration": "jagdpanzer_iv"}).is_empty(), "the Jagdpanzer IV left the Pz IV family")
+	assert_eq(TankDef.check_loadout(real, "jagdpanzer_iv", {"configuration": "long_75"}), PackedStringArray(), "the Jagdpanzer IV is built")
+	var jagd := TankDef.compose(real, "jagdpanzer_iv", {"configuration": "long_75"}, rules)
 	assert_true(jagd.casemate)
 	assert_false(jagd.has_turret)
 	assert_eq(jagd.role, "td")
@@ -683,6 +685,98 @@ func test_real_tier_2_configurations_and_b057_boxes() -> void:
 	assert_false(TankDef.check_loadout(real, "pz4g", {"gun": "kwk40_l48"}).is_empty(), "the L/48 is in long_75, not in the stock short_75")
 	assert_eq(TankDef.check_loadout(real, "pz4g", {"configuration": "long_75", "gun": "kwk40_l48", "kit": "pz4_schuerzen"}), PackedStringArray())
 	assert_eq(TankConfigs.list(real.tank("tiger1")).size(), 1, "Phase 1 tanks keep one implicit configuration")
+
+
+func test_tank_family_split_conversions_compose_with_their_pinned_numbers() -> void:
+	# ADR 0026 amendment 2026-12-01: Jagdpanzer IV, Brummbär and M10 are tank families of their own; the numbers are the ones the
+	# conversion configurations of pz4g / m4_75 composed to (checked against the old composition when they were split out)
+	var real := DataDB.new()
+	assert_eq(real.load_dir("res://data"), PackedStringArray())
+	var rules := SimRules.from_dicts(real.rules("sim"), real.rules("armour"))
+	var jagd := TankDef.compose(real, "jagdpanzer_iv", {}, rules)
+	assert_eq(jagd.loadout["configuration"], "long_75", "the one configuration is the stock one")
+	assert_eq([jagd.role, jagd.tier, jagd.max_hp, jagd.gun.id, jagd.ability_e, jagd.ability_q], ["td", 2, 600, "kwk40_l48", "smoke_dischargers", "ambush"])
+	assert_true(jagd.casemate)
+	assert_false(jagd.has_turret)
+	assert_almost_eq(rad_to_deg(jagd.gun_arc_rad), 12.0, 1e-9)
+	assert_eq(jagd.plates["front"], Vector2(60.0, deg_to_rad(50.0)))
+	assert_eq(jagd.max_fwd_mps, 10.5, "the Pz IV G's mobility")
+	assert_eq([jagd.model_hull, jagd.model_turret], ["jagdpanzer_iv", "jagdpanzer_iv"])
+	var brum := TankDef.compose(real, "brummbaer", {}, rules)
+	assert_eq(brum.loadout["configuration"], "howitzer_150")
+	assert_eq([brum.role, brum.tier, brum.max_hp, brum.gun.id, brum.ability_e, brum.ability_q], ["heavy", 2, 750, "stuh43_150", "demolition_shot", "brace"])
+	assert_true(brum.casemate)
+	assert_almost_eq(rad_to_deg(brum.gun_arc_rad), 10.0, 1e-9)
+	assert_eq(brum.plates["front"], Vector2(100.0, deg_to_rad(40.0)))
+	assert_almost_eq(brum.max_fwd_mps, 10.5 * 0.9, 1e-9, "x0.9 speed baked into the data")
+	assert_almost_eq(brum.max_rev_mps, 4.2 * 0.9, 1e-9)
+	assert_almost_eq(brum.accel_mps2, 4.5 * 0.85, 1e-9, "x0.85 accel")
+	assert_almost_eq(rad_to_deg(brum.turn_rad_s), 55.0 * 0.9, 1e-9, "x0.9 turn")
+	var m10 := TankDef.compose(real, "m10", {}, rules)
+	assert_eq(m10.loadout["configuration"], "gun_3in")
+	assert_eq([m10.role, m10.tier, m10.max_hp, m10.gun.id, m10.ability_e, m10.ability_q], ["td", 2, 600, "m7_3in", "fighting_withdrawal", "ambush"])
+	assert_false(m10.casemate, "an open turret, not a casemate")
+	assert_true(m10.has_turret)
+	assert_eq(m10.plates["front"], Vector2(40.0, deg_to_rad(55.0)))
+	assert_almost_eq(m10.max_fwd_mps, 11.5 * 1.1, 1e-9, "x1.1 speed baked into the data")
+	assert_almost_eq(rad_to_deg(m10.traverse_rad_s), 20.0, 1e-9, "x0.4 traverse baked into the data")
+	assert_eq(m10.hull_width_m, 2.96)
+	# prices: the old parent price + the old conversion price
+	assert_eq([int(real.tank("jagdpanzer_iv")["price"]), int(real.tank("brummbaer")["price"]), int(real.tank("m10")["price"])], [2200, 2300, 2200])
+	# kits / engine: the two Pz IV conversions keep the Pz IV G's list, the M10 has none (the Sherman's did not apply)
+	for id in ["jagdpanzer_iv", "brummbaer"]:
+		assert_eq(TankConfigs.family_ids(real.tank(id), "kit"), PackedStringArray(["pz4_front_plates", "pz4_schuerzen"]), id)
+		assert_eq(TankConfigs.family_ids(real.tank(id), "engine"), PackedStringArray(["pz4_hl120_tune"]), id)
+		assert_eq(Shop.kit_price(real.tank(id), "pz4_front_plates"), 250)
+		assert_eq(Shop.kit_price(real.tank(id), "pz4_schuerzen"), 300)
+		assert_eq(Shop.engine_price(real.tank(id), "pz4_hl120_tune"), 250)
+	assert_true(TankConfigs.family_ids(real.tank("m10"), "kit").is_empty())
+	assert_true(TankConfigs.family_ids(real.tank("m10"), "engine").is_empty())
+	assert_false(TankDef.check_loadout(real, "m10", {"kit": "m4_front_applique"}).is_empty(), "no Sherman kit on the M10")
+	assert_eq(TankDef.check_loadout(real, "jagdpanzer_iv", {"kit": "pz4_schuerzen", "engine": "pz4_hl120_tune"}), PackedStringArray())
+
+
+func test_parent_families_keep_only_their_own_configurations() -> void:
+	var real := DataDB.new()
+	assert_eq(real.load_dir("res://data"), PackedStringArray())
+	var pz4: Array[String] = []
+	for c: Dictionary in TankConfigs.list(real.tank("pz4g")):
+		pz4.append(str(c["id"]))
+	assert_eq(pz4, ["short_75", "long_75", "howitzer_105", "engineer"], "the conversions are tanks of their own now")
+	var sherman: Array[String] = []
+	for c: Dictionary in TankConfigs.list(real.tank("m4_75")):
+		sherman.append(str(c["id"]))
+	assert_eq(sherman, ["gun_75", "gun_76", "howitzer_105", "jumbo", "firefly"], "M10 left, M32 / M36 are planned roster families")
+	# the rosters list the three at tier 2 as built families
+	for pair: Array in [["germany", "jagdpanzer_iv"], ["germany", "brummbaer"], ["allies", "m10"]]:
+		var info := Shop.roster_find(real, pair[0], pair[1])
+		assert_eq(int(info["tier"]), 2, "%s is a tier 2 family" % pair[1])
+		assert_false((info["entry"] as Dictionary).has("planned"), "built")
+	# the planned conversions are planned families, not configurations of a parent
+	for pair: Array in [["germany", "bergepanther", 3], ["germany", "jagdpanther", 3], ["germany", "jagdtiger", 4], ["allies", "m32", 2],
+			["allies", "m36", 3], ["allies", "fv4005", 4]]:
+		var info := Shop.roster_find(real, pair[0], pair[1])
+		assert_eq(int(info["tier"]), int(pair[2]), "%s tier" % pair[1])
+		assert_true(bool((info["entry"] as Dictionary).get("planned", false)), "%s is planned" % pair[1])
+		assert_false(real.has_tank(pair[1]))
+	for pair: Array in [["germany", "panther"], ["germany", "tiger2"], ["allies", "centurion"]]:
+		for c: Dictionary in Shop.roster_find(real, pair[0], pair[1])["entry"]["configurations"]:
+			assert_false(["bergepanther", "jagdpanther", "jagdtiger", "fv4005"].has(str(c["id"])), "%s/%s moved out" % [pair[1], c["id"]])
+
+
+func test_an_old_conversion_configuration_id_gets_the_own_tank_hint() -> void:
+	var real := DataDB.new()
+	assert_eq(real.load_dir("res://data"), PackedStringArray())
+	var p := TankDef.check_loadout(real, "m4_75", {"configuration": "m10"})
+	assert_eq(p.size(), 1)
+	assert_true(p[0].contains("configuration 'm10' is now its own tank (ADR 0026 amendment): pick tank m10"), p[0])
+	assert_true(TankDef.check_loadout(real, "pz4g", {"configuration": "brummbaer"})[0].contains("pick tank brummbaer"))
+	assert_true(TankDef.check_loadout(real, "pz4g", {"configuration": "jagdpanzer_iv"})[0].contains("pick tank jagdpanzer_iv"))
+	var plain := TankDef.check_loadout(real, "m4_75", {"configuration": "no_such_one"})
+	assert_true(plain[0].contains("does not exist"), "an id that is no tank keeps the plain message")
+	assert_false(plain[0].contains("own tank"))
+	# without the tank list (the pure helper's default) the plain message
+	assert_true(TankConfigs.loadout_problems(real.tank("m4_75"), {"configuration": "m10"})[0].contains("does not exist"))
 
 
 func test_real_rosters_list_families_and_the_allies_have_no_ussr() -> void:

@@ -1,5 +1,12 @@
 # Roster, abilities and team vision proposal
 
+> **Note (2026-12-01):** conversions with their own role and hull are now **their own families** (own tank, price and
+> configurations), not configurations of the chassis family: Jagdpanzer IV, Brummbär, M10 (built), M32, M36,
+> Bergepanther, Jagdpanther, Jagdtiger, FV4005 (planned)
+> ([ADR 0026 amendment 2026-12-01](decisions/0026-roster-families-configurations.md#amendment-2026-12-01-david-own-role-conversions-are-their-own-tanks)).
+> Engineer variants that keep the hull stay configurations. The tables below still show the older grouping;
+> [data/rosters](../data/rosters/germany.json) is the current list.
+
 **Date:** 2026-11-29  
 **Status:** **Adopted as the first-step draft roster** (David, 2026-11-30; [ADR 0026](decisions/0026-roster-families-configurations.md)):
 US/UK only for now, prototypes up to ~1955 at tiers 4-5 (labelled), families bought per tier with configurations

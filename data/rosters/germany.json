@@ -5,7 +5,7 @@
     "design/ROSTER_PROPOSAL.md",
     "design/decisions/0026-roster-families-configurations.md"
   ],
-  "note": "families -> configurations; built: pz2 (T0), pz3 and stug3 (T1), pz4g and luchs (T2), the rest planned (the Pz III / Pz IV engineer conversions stay planned inside their tank files); tiger1.json and pz4h.json stay as Phase 1 data files but are not in the roster; the old historian draft grid (incl. USSR) was replaced (ADR 0026). Configuration ids, E abilities (suggested, from the proposal's vocabulary) and labels are drafts; no E = open.",
+  "note": "families -> configurations; built: pz2 (T0), pz3 and stug3 (T1), pz4g, luchs, jagdpanzer_iv and brummbaer (T2), the rest planned (the Pz III / Pz IV engineer conversions stay planned inside their tank files); a conversion with its own role and hull is its own family (jagdpanzer_iv, brummbaer; planned: bergepanther, jagdpanther, jagdtiger), ADR 0026 amendment 2026-12-01; tiger1.json and pz4h.json stay as Phase 1 data files but are not in the roster; the old historian draft grid (incl. USSR) was replaced (ADR 0026). Configuration ids, E abilities (suggested, from the proposal's vocabulary) and labels are drafts; no E = open.",
   "tiers": [
     {
       "tier": 0,
@@ -39,6 +39,14 @@
         {
           "id": "luchs",
           "note": "Luchs family: configurations in data/tanks/germany/luchs.json (distinct VK 13.03 chassis, not a refitted Panzer II)."
+        },
+        {
+          "id": "jagdpanzer_iv",
+          "note": "Jagdpanzer IV casemate TD (tier 2): its own family on the Pz IV chassis, configuration long_75 in data/tanks/germany/jagdpanzer_iv.json (model parts in the Pz IV variants glb)."
+        },
+        {
+          "id": "brummbaer",
+          "note": "Brummbär 15 cm assault gun (tier 2 heavy): its own family on the Pz IV chassis, configuration howitzer_150 in data/tanks/germany/brummbaer.json (model parts in the Pz IV variants glb)."
         }
       ]
     },
@@ -69,26 +77,6 @@
               "labels": [
                 "game_fit"
               ]
-            },
-            {
-              "id": "bergepanther",
-              "name": "Bergepanther recovery vehicle",
-              "role": "support",
-              "abilities": {
-                "E": "recovery_assist"
-              },
-              "labels": [
-                "fictional"
-              ],
-              "note": "Cannon fit fictional if needed."
-            },
-            {
-              "id": "jagdpanther",
-              "name": "Jagdpanther, 88 mm",
-              "role": "td",
-              "abilities": {
-                "E": "fighting_withdrawal"
-              }
             }
           ]
         },
@@ -117,6 +105,42 @@
             }
           ],
           "note": "Becomes this family when built; data/tanks/germany/tiger1.json is the Phase 1 tank, not in the roster."
+        },
+        {
+          "id": "bergepanther",
+          "name": "Bergepanther",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "recovery",
+              "name": "Bergepanther recovery vehicle",
+              "role": "support",
+              "abilities": {
+                "E": "recovery_assist"
+              },
+              "labels": [
+                "fictional"
+              ],
+              "note": "Cannon fit fictional if needed."
+            }
+          ]
+        },
+        {
+          "id": "jagdpanther",
+          "name": "Jagdpanther",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_88",
+              "name": "Jagdpanther, 88 mm",
+              "role": "td",
+              "abilities": {
+                "E": "fighting_withdrawal"
+              }
+            }
+          ]
         }
       ]
     },
@@ -180,14 +204,6 @@
               ]
             },
             {
-              "id": "jagdtiger",
-              "name": "Jagdtiger, 128 mm",
-              "role": "td",
-              "abilities": {
-                "E": "precision_shot"
-              }
-            },
-            {
               "id": "engineer",
               "name": "Engineer (fictional conversion)",
               "role": "support",
@@ -228,6 +244,22 @@
                 "prototype",
                 "fictional"
               ]
+            }
+          ]
+        },
+        {
+          "id": "jagdtiger",
+          "name": "Jagdtiger",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_128",
+              "name": "Jagdtiger, 128 mm",
+              "role": "td",
+              "abilities": {
+                "E": "precision_shot"
+              }
             }
           ]
         }

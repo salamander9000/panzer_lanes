@@ -1704,11 +1704,11 @@ func test_duel_sandbox_keys_are_checked() -> void:
 	_assert_error(_load_with_view("duel", _fixture_duel().merged({"sandbox_readout_range_m": -1}, true)), ["sandbox_readout_range_m"])
 
 
-## The real models.json with the pz4g entry (without its per-configuration block) renamed to the fixture's `test_pz`, so tank ids resolve.
+## The real models.json with the pz4g entry (without a per-configuration block, if it ever gets one) renamed to the fixture's `test_pz`, so tank ids resolve.
 func _fixture_models() -> Dictionary:
 	var d := _real_view("models")
 	var entry: Dictionary = ((d["models"] as Dictionary)["pz4g"] as Dictionary).duplicate(true)
-	entry.erase("configurations")   # the real configuration ids (jagdpanzer_iv, ...) are not the fixture's
+	entry.erase("configurations")   # real configuration ids are not the fixture's
 	d["models"] = {"test_pz": entry}
 	d["units"] = {}   # the fixture has no wave units (the real ids are checked against data/units)
 	return d
@@ -1728,6 +1728,12 @@ func test_models_json_is_checked() -> void:
 	d = _fixture_models()
 	d["models"]["test_pz"].erase("scene")
 	_assert_error(_load_with_view("models", d), ["models.test_pz.scene", "missing"])
+	# an entry may name another tank's glb (a conversion that is its own tank family keeps the parent's model, ADR 0038); the variants
+	# glb follows the scene, not the tank id
+	d = _fixture_models()
+	d["models"]["test_pz"]["scene"] = "res://assets/models/tanks/some_other_tank.glb"
+	assert_eq(_load_with_view("models", d), PackedStringArray(), "another tank's scene is fine")
+	assert_eq(VariantAssembly.variants_path(d["models"]["test_pz"]["scene"]), "res://assets/models/tanks/some_other_tank_variants.glb")
 	d = _fixture_models()
 	d["models"]["test_pz"]["offset_m"] = [0, 0]
 	_assert_error(_load_with_view("models", d), ["models.test_pz.offset_m", "three numbers"])

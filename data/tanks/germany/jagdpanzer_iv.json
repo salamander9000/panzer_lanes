@@ -1,0 +1,177 @@
+{
+  "id": "jagdpanzer_iv",
+  "name": "Jagdpanzer IV",
+  "side": "germany",
+  "nation": "germany",
+  "role": "td",
+  "tier": 2,
+  "hp": 600,
+  "mobility": {
+    "max_fwd_mps": 10.5,
+    "max_rev_mps": 4.2,
+    "accel_mps2": 4.5,
+    "brake_mps2": 7.0,
+    "turn_dps": 55,
+    "turn_dps_moving": 45,
+    "mass_class": "medium"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 6.0,
+      "width_m": 2.88,
+      "height_m": 1.87,
+      "front_inset_from_m": 0.74,
+      "front_top_inset_m": 1.25,
+      "rear_inset_from_m": 1.55,
+      "rear_top_inset_m": 2.0
+    },
+    "muzzle": {
+      "barrel_length_m": 4.36,
+      "height_m": 1.45
+    }
+  },
+  "turret": {
+    "traverse_dps": 40,
+    "casemate": true,
+    "gun_arc_deg": 12
+  },
+  "gun": "kwk40_l48",
+  "price": 2200,
+  "upgrades": {
+    "kits": [
+      {
+        "kit": "pz4_front_plates",
+        "price": 250
+      },
+      {
+        "kit": "pz4_schuerzen",
+        "price": 300
+      }
+    ],
+    "engines": [
+      {
+        "engine": "pz4_hl120_tune",
+        "price": 250,
+        "requires": null
+      }
+    ]
+  },
+  "configurations": [
+    {
+      "id": "long_75",
+      "name": "Long 75 mm (PaK 39 L/48)",
+      "role": "td",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "smoke_dischargers"
+      },
+      "guns": [
+        {
+          "gun": "kwk40_l48",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "model": {
+        "hull": "jagdpanzer_iv",
+        "turret": "jagdpanzer_iv"
+      },
+      "note": "The one built fit: the 7.5 cm PaK 39 L/48 (same ballistics as the KwK 40 L/48, so data/guns/kwk40_l48.json is reused; the mount's own barrel, 4.36 m, is the configuration's shape.muzzle.barrel_length_m: it beats the gun file's 4.12 m, B105). E smoke_dischargers: the proposal's suggestion (the Jagdpanzer IV carried Nebelkerzen racks, not a launcher; a game choice).",
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 4.36
+        }
+      }
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 60,
+      "slope_deg": 50
+    },
+    "side": {
+      "mm": 30,
+      "slope_deg": 15
+    },
+    "rear": {
+      "mm": 20,
+      "slope_deg": 20
+    },
+    "roof_mm": 20
+  },
+  "historical": {
+    "variant": "Jagdpanzer IV Sd.Kfz. 162, 7.5 cm PaK 39 L/48, Dec 1943 - Nov 1944 (about 769 built)",
+    "weight_t": 24.0,
+    "weight_t_note": "24-25 t (Achtung Panzer); 25.8 t is the IV/70(V) with the L/70",
+    "crew": 4,
+    "max_speed_kmh": 40,
+    "max_speed_kmh_note": "road, Achtung Panzer / wehrmacht-history.com; Wikipedia 35 km/h (IV/70); cross-country 18 km/h; nose-heavy 'Guderian-Ente'",
+    "gun_elevation_deg": [
+      -8,
+      15
+    ],
+    "gun_traverse_deg": "12 left / 10 right",
+    "ammo_stowage": 79,
+    "mg_ammo_stowage": 1200,
+    "dimensions_m": {
+      "hull_length": 6.85,
+      "length_gun_forward": 8.44,
+      "width_over_tracks": 2.88,
+      "width_with_skirts": 3.17,
+      "height_overall": 1.85,
+      "superstructure_roof_height": "1.75 (estimated)",
+      "gun_axis_height": "1.25 (estimated)"
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 60,
+          "slope_deg": 45
+        },
+        "side": {
+          "mm": 30,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 20,
+          "slope_deg": 11
+        },
+        "roof_mm": 10
+      },
+      "superstructure": {
+        "front": {
+          "mm": 60,
+          "slope_deg": 50
+        },
+        "side": {
+          "mm": 30,
+          "slope_deg": 30
+        },
+        "rear": {
+          "mm": 20,
+          "slope_deg": 35
+        },
+        "roof_mm": 20
+      }
+    },
+    "armour_note": "lower hull front 50 mm @ 45-55; later production 80 mm superstructure front (not used); gun mantlet 80 mm cast Saukopf on late vehicles; road wheels: 8 per side (4 bogie pairs) dia 0.47, 3-4 return rollers, track 400 mm (Pz IV running gear)"
+  },
+  "source": "historical",
+  "refs": [
+    "Achtung Panzer! 'Jagdpanzer IV' (achtungpanzer.com, via web.archive.org): armour mm/angle superstructure front 60/50, upper hull 60/45, lower hull 50/45, sides 30/30 and 30/0, rear 20/35 and 20/11, top 20, mantlet 80 Saukopf; 24-25 t, 6.85 x 3.17 (with skirts) x 1.85 m, 79 rounds, 40 km/h",
+    "wardrawings.be 'Jagdpanzer IV' (via web search snippet): lower hull 50 mm / 35 deg, upper hull 60 / 45, superstructure 60 / 40 (angles from the horizontal)",
+    "panzernet.net 'Jagdpanzer IV': superstructure front 60 mm @ 50 deg, upper hull plate 60 @ 45, lower 50 @ 55, sides 30-40 @ 30, roof 20, rear 30",
+    "Wikipedia 'Jagdpanzer IV' (en): based on the Ausf. H chassis, 8.5 m with the L/70, 3.17 m wide with skirts, 1.85 m, 4 crew; Pak 39 L/48 first production variant (Jan - Nov 1944)",
+    "germanwarmachine.com 'Jagdpanzer IV': gun mount traverse 12 deg left / 10 right, elevation -8 / +10, 79 rounds; War Thunder wiki: -8 / +15 deg, +/-12 deg",
+    "wehrmacht-history.com 'Jagdpanzer IV': 6.85 m, 79 rounds, 25 t"
+  ],
+  "estimated": [
+    "price",
+    "gun_arc_deg",
+    "armour (blend)",
+    "abilities.E"
+  ],
+  "note": "Historical: Jagdpanzer IV / Sd.Kfz. 162 with the 7.5 cm PaK 39 L/48 (Dec 1943 - Nov 1944, the L/70 IV/70 is not this fit; the PaK 39 has the same ballistics as the KwK 40 L/48, so data/guns/kwk40_l48.json is reused). Casemate, no turret box, gun arc 12 deg each side (12 left / 10 right in sources). Game armour = the real front: superstructure 60 @ 50, upper hull 60 @ 45, lower hull 50 @ 45-55 (Achtung Panzer, Panzernet; later production 80 mm, not used), sides superstructure 30 @ 30 / hull 30 @ 0 -> 30 @ 15, rear 20 @ 35 / 20 @ 11 -> 20 @ 20, roof 20. Hit box measured off the published dimensions (estimated): hull 6.85 x 2.88, superstructure roof 1.75 (the 1.85 m overall includes the commander's cupola), front leans from 0.5 m up to 1.45 m behind the nose at the roof (two sloped plates), gun axis ~1.25 m. The muzzle: the earlier 5.0 m estimate (8.44 m with gun) was replaced by the drawing-measured 4.36 m (see the model note at the end; the tank's own shape.muzzle beats the gun file's 4.12 m through the configuration rule, B105). hp 600, mobility and kit / engine list as the Pz IV G it is built on. E smoke_dischargers: the proposal's suggestion (the Jagdpanzer IV carried Nebelkerzen racks, not a launcher; a game choice). Model (models-t2, ADR 0038): Hull_jagdpanzer_iv / Turret_jagdpanzer_iv (gun mount 0.19 m right of the centre line, not simulated) / Gun_kwk40_l48_jagdpanzer_iv in pz4g_variants.glb; shape measured on the drawing-built model (design/models/jagdpanzer_iv/README.md): hull 6.0 x 2.88 x 1.87 (the published 6.85 m is the length with the gun), muzzle 4.36 m ahead of the hull centre at 1.45 m with the double-baffle muzzle brake every reference shows (replaces the 5.0 estimate). Own tank family since the split (ADR 0026 amendment 2026-12-01; it was a configuration of pz4g): tier 2 TD, price 2200 = the Pz IV G's 1500 + the old conversion price 700 (estimated, no balancing), one configuration long_75 (stock, price 0); the Pz IV G's kits (front plates 250, Schürzen 300) and engine tune (250) stay buyable here at the same prices. The model stays in the Pz IV variants glb (models.json jagdpanzer_iv -> pz4g.glb)."
+}

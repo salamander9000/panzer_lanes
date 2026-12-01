@@ -2119,7 +2119,7 @@ func _check_view_references() -> void:
 ## Problems of a loadout `{configuration?, gun?, kit?, engine?}` of tank [param tank_id] (a loaded tank): see
 ## [method TankConfigs.loadout_problems].
 func _loadout_problems(tank_id: String, loadout: Dictionary) -> PackedStringArray:
-	return TankConfigs.loadout_problems(_tanks[tank_id], loadout)
+	return TankConfigs.loadout_problems(_tanks[tank_id], loadout, PackedStringArray(_tanks.keys()))
 
 
 # --- schema checks ---------------------------------------------------------------------------------------------

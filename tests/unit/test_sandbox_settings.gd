@@ -251,6 +251,13 @@ func test_loadout_arg_follows_the_command_line_rule() -> void:
 	assert_false(problems.is_empty())
 	assert_eq(seat.loadout(), before)
 	assert_false(SandboxSettings.set_loadout_arg(_db, seat, {"configuration": "firefly"}).is_empty())
+	# the old conversion configuration ids are tanks of their own now: the problem says so (ADR 0026 amendment 2026-12-01)
+	SandboxSettings.set_tank(_db, seat, "m4_75")
+	var moved := SandboxSettings.set_loadout_arg(_db, seat, {"configuration": "m10"})
+	assert_eq(moved.size(), 1)
+	assert_true(moved[0].contains("configuration 'm10' is now its own tank (ADR 0026 amendment): pick tank m10"), moved[0])
+	SandboxSettings.set_tank(_db, seat, "m10")
+	assert_eq(seat.configuration, "gun_3in", "picking the tank gives its stock configuration")
 
 
 # --- crew -----------------------------------------------------------------------------------------------------------
