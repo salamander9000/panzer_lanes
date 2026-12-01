@@ -300,7 +300,7 @@ func _build_model(marker_col: Color) -> bool:
 	# a small team plate on the turret roof (the ground plate sits under the model and mostly hides at the game camera)
 	var tp: Dictionary = _models_cfg["team_plate"]
 	if bool(tp["top_enabled"]):
-		var sz: Array = tp["size_m"]
+		var sz: Array = entry.get("team_plate_size_m", tp["size_m"])
 		var pos: Array = entry.get("team_plate_position_m", tp["position_m"])
 		var plate := ViewUtil.box(Vector3(float(sz[0]), float(tp["height_m"]), float(sz[1])), ViewUtil.unshaded(marker_col))
 		plate.position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))

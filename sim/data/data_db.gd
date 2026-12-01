@@ -1036,7 +1036,7 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 }
 
 const _VIEW_MODELS_SCHEMA: Dictionary = {
-	"models": "obj",   # tank id -> {scene, offset_m, team_plate_position_m?}: _check_models
+	"models": "obj",   # tank id -> {scene, offset_m, team_plate_position_m?, team_plate_size_m?}: _check_models
 	"units": "obj",    # wave vehicle id -> {scene, offset_m}: _check_models
 	"unit_view": {
 		"recoil_m": "nonneg", "recoil_back_s": "pos", "recoil_return_s": "pos", "track_scroll": "bool", "link_pitch_m": "pos",
@@ -1774,7 +1774,11 @@ func _check_model_table(d: Dictionary, key: String, rel: String) -> void:
 		if not (entry is Dictionary):
 			_err(rel, path, "expected an object, got %s" % _describe(entry))
 			continue
-		_check_obj(entry, {"scene": "str", "offset_m": "vec3", "team_plate_position_m?": "vec3"}, rel, path)
+		_check_obj(entry, {"scene": "str", "offset_m": "vec3", "team_plate_position_m?": "vec3", "team_plate_size_m?": "vec2"},
+				rel, path)
+		var plate_size: Variant = (entry as Dictionary).get("team_plate_size_m")
+		if _is_vec2(plate_size) and (float(plate_size[0]) <= 0.0 or float(plate_size[1]) <= 0.0):
+			_err(rel, path + ".team_plate_size_m", "both sides must be above 0, got %s" % _describe(plate_size))
 		var scene: Variant = (entry as Dictionary).get("scene")
 		if scene is String and not (scene as String).begins_with("res://"):
 			_err(rel, path + ".scene", "must be a res:// path, got '%s'" % scene)

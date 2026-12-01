@@ -88,7 +88,7 @@ func _view(tank_id: String) -> Array:
 
 func test_models_json_maps_only_the_listed_tanks_and_the_scenes_exist() -> void:
 	var models: Dictionary = _db.view("models")["models"]
-	assert_eq(models.keys(), ["pz4g", "m4_75"], "explicit mapping: only the built models (pz4h.glb was rejected)")
+	assert_eq(models.keys(), ["pz4g", "m4_75", "pz2", "stuart"], "explicit mapping: only the built models (pz4h.glb was rejected)")
 	for id: String in models:
 		assert_true(_db.tank_ids("germany").has(id) or _db.tank_ids("allies").has(id), "%s is a tank" % id)
 		assert_true(ResourceLoader.exists(String(models[id]["scene"])), "%s scene exists" % id)
@@ -116,6 +116,18 @@ func test_listed_tanks_build_the_model_and_others_stay_greybox() -> void:
 		var g := _view(id)
 		assert_false((g[0] as TankView).has_model(), "%s keeps the greybox" % id)
 		assert_eq((g[0] as TankView).muzzle_world(), Vector3.INF)
+
+
+func test_pz2_and_stuart_build_their_models_with_their_own_team_plate() -> void:
+	for pair: Array in [["pz2", Vector3(0.70, 0.03, 0.50)], ["stuart", Vector3(0.50, 0.03, 0.35)]]:
+		var v: TankView = _view(pair[0])[0]
+		assert_true(v.has_model(), "%s is listed" % pair[0])
+		for n in ["Hull", "Turret", "Gun", "Muzzle", "TrackL", "TrackR"]:
+			assert_not_null(v.body.find_child(n, true, false), "%s %s" % [pair[0], n])
+		assert_not_null(v._top_plate, "%s roof plate" % pair[0])
+		var sz: Vector3 = ((v._top_plate as MeshInstance3D).mesh as BoxMesh).size
+		assert_almost_eq(sz.x, (pair[1] as Vector3).x, 1e-4, "%s plate width (team_plate_size_m)" % pair[0])
+		assert_almost_eq(sz.z, (pair[1] as Vector3).z, 1e-4, "%s plate length" % pair[0])
 
 
 func _scroll_v(m: ShaderMaterial) -> float:

@@ -1781,6 +1781,13 @@ func test_models_json_is_checked() -> void:
 	assert_eq(_load_with_view("models", d), PackedStringArray(), "optional plate position accepted")
 	d["models"]["test_pz"]["team_plate_position_m"] = [0.0, 0.8]
 	_assert_error(_load_with_view("models", d), ["models.test_pz.team_plate_position_m", "three numbers"])
+	d = _fixture_models()
+	d["models"]["test_pz"]["team_plate_size_m"] = [0.7, 0.5]
+	assert_eq(_load_with_view("models", d), PackedStringArray(), "optional plate size accepted")
+	d["models"]["test_pz"]["team_plate_size_m"] = [0.7]
+	_assert_error(_load_with_view("models", d), ["models.test_pz.team_plate_size_m", "two numbers"])
+	d["models"]["test_pz"]["team_plate_size_m"] = [0.7, 0.0]
+	_assert_error(_load_with_view("models", d), ["models.test_pz.team_plate_size_m", "above 0"])
 
 
 func test_real_models_json_loads_clean_with_the_real_tanks() -> void:
