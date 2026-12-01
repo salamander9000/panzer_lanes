@@ -407,6 +407,15 @@ In-game look shots (real GPU, the game light and sky, the real `TankView` with v
   stair steps don't show. Markings take `marking_weather` (0.35) of the weathering. Normal map from a height field (cast grain where
   `cast` says, faint plate grain, weld beads in inside corners, chip dents, mud relief), differentiated in UV space,
   so it is tangent space for the atlas UV (OpenGL, Y+).
+- **Round 2 (critic round 1)**: the builder's edge-wear twins (pale swatch / camo twin cells) and `paint.remap`
+  names (`olive_drab_worn` and other worn bands) are painted as their base paint, so only the bake's own thin, broken edge wear
+  remains; palette camo is re-toned to pure tones with a sharpened edge (`camo_sharpen`, feather ~5 cm); paint
+  graded more saturated than the swatch (`grade.saturation` 1.2: the game ambient greys it); open-panel dust capped
+  (`weather.open_cap`, ~15 % on screen), dust kept in recesses / corners / low parts; tyres (`rubber*`) dark with at
+  most 30 % dust / mud, wheels less mud (`node_mud`); exhaust texels painted rust, soot around them but little on the
+  muffler; turret digits as plain sans strokes with an outline that follows the glyph, markings only on faces
+  within ~21 deg of the marking plane (no squeezed copies on chamfers). Wheels now get full texel density. Check the
+  on-screen colour with `python3 assets/source/tanks/measure_screen.py <frame.png>` (game camera, `--clean`).
 - **Camo option** (`camo_option`, -> `<id>_albedo_camo.png`): `spray3` = ridged-noise bands of two colours over the
   base (pz4g: Olivgruen bands, thin Rotbraun lines), `patches` = hard-ish blobs (m4_75: US 1944 black over OD).
   Running gear excluded (`paint.camo_exclude_nodes`).

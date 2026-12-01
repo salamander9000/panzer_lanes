@@ -576,22 +576,36 @@ def marking_sdf(m, x, y):
 			inside ^= cr
 		d = np.where(inside, -d, d)
 		return d, d + 1e3  # no outline
-	# number: 7-segment stroke digits, cell = height / 14, stroke 2 cells (rounded), outline 1 cell
-	cell = m["height"] / 14.0
-	widths = [2 if ch == "1" else 8 for ch in m["text"]]
-	total = sum(widths) + 3 * (len(widths) - 1)
+	# number: plain stencil-like sans digits as rounded strokes (centre lines in a 0.55 x 1 box), outline follows the glyph
+	h = m["height"]
+	sw = DIGIT_STROKE * h
 	d = np.full(len(x), 1e3, dtype=np.float32)
-	x0 = -total / 2.0
-	for ch, w in zip(m["text"], widths):
-		for sg in SEG[ch]:
-			(ax, ay), (bx, by) = SEG_LINES[sg]
-			if ch == "1":
-				ax, bx = ax - 6, bx - 6
-			a = ((x0 + ax) * cell, (ay - 7) * cell)
-			b = ((x0 + bx) * cell, (by - 7) * cell)
-			d = np.minimum(d, _seg_dist(x, y, a, b) - cell)
-		x0 += w + 3
-	return d, d - cell
+	n = len(m["text"])
+	pitch = DIGIT_PITCH * h
+	x0 = -((n - 1) * pitch + 0.55 * h) / 2.0
+	for i, ch in enumerate(m["text"]):
+		for line in DIGITS[ch]:
+			for a, b in zip(line[:-1], line[1:]):
+				pa = (x0 + i * pitch + a[0] * h, (a[1] - 0.5) * h)
+				pb = (x0 + i * pitch + b[0] * h, (b[1] - 0.5) * h)
+				d = np.minimum(d, _seg_dist(x, y, pa, pb) - sw)
+	return d, d - DIGIT_OUTLINE * h
+
+
+DIGIT_STROKE, DIGIT_OUTLINE, DIGIT_PITCH = 0.08, 0.045, 0.78
+DIGITS = {
+	"0": [[(0, .15), (0, .85), (.1, 1), (.45, 1), (.55, .85), (.55, .15), (.45, 0), (.1, 0), (0, .15)]],
+	"1": [[(.12, .78), (.36, 1), (.36, 0)]],
+	"2": [[(0, .82), (.1, 1), (.45, 1), (.55, .85), (.55, .62), (0, 0), (.55, 0)]],
+	"3": [[(0, 1), (.55, 1), (.22, .6), (.42, .58), (.55, .42), (.55, .15), (.45, 0), (.1, 0), (0, .12)]],
+	"4": [[(.42, 0), (.42, 1), (0, .32), (.55, .32)]],
+	"5": [[(.53, 1), (.05, 1), (0, .56), (.4, .6), (.55, .45), (.55, .15), (.45, 0), (.1, 0), (0, .12)]],
+	"6": [[(.48, 1), (.14, .74), (0, .42), (0, .15), (.1, 0), (.45, 0), (.55, .15), (.55, .4), (.45, .55), (.1, .55), (0, .42)]],
+	"7": [[(0, 1), (.55, 1), (.16, 0)]],
+	"8": [[(.12, .55), (0, .42), (0, .13), (.1, 0), (.45, 0), (.55, .13), (.55, .42), (.43, .55), (.12, .55),
+		   (.03, .66), (.03, .9), (.12, 1), (.43, 1), (.52, .9), (.52, .66), (.43, .55)]],
+	"9": [[(.07, 0), (.41, .26), (.55, .58), (.55, .85), (.45, 1), (.1, 1), (0, .85), (0, .6), (.1, .45), (.45, .45), (.55, .58)]],
+}
 
 
 def detail_sample(img, pos, nrm, scale_m, vertical=False):
@@ -716,10 +730,31 @@ def classify(puv, pj, ppx):
 	lut = np.array(names, dtype="U40")
 	col = lin(ppx[vb, u] * 255.0)
 	# camo region: bilinear (the palette's camo slots are ~4 cm per pixel; nearest gives stair-stepped patch edges)
+	# edge-wear twins (round 2): the builder's pale bevel strips are dropped, the bake does its own edge wear.
+	# swatch twins -> the base swatch colour; camo twins (half-size copies in the slot-3 area) -> the same spot of the
+	# full-size slot
+	for nm, s_ in pj["swatches"].items():
+		t = idx == s_["index"] + off
+		if t.any() and worn[s_["index"] + off]:
+			col[t] = lin(s_["srgb"])
 	cr = idx == 4096
 	if cr.any():
-		x = puv[cr, 0] * size - 0.5
-		y = puv[cr, 1] * size - 0.5
+		ew = pj["edge_wear"]
+		uu = puv[cr, 0] * size
+		vt = (1.0 - puv[cr, 1]) * size  # rows from the top
+		tx0, ty0 = ew["camo_origin_px"]
+		tw, th = ew["camo_slot_px"]
+		k = ew["camo_slots_per_row"]
+		sw_, sh_ = pj["camo_slot_px"]
+		ox, oy = pj["camo_slots_origin_px"]
+		twin = (uu >= tx0) & (uu < tx0 + k * tw) & (vt >= ty0) & (vt < ty0 + 2 * th)
+		slot = ((uu - tx0) // tw).astype(np.int64) + k * ((vt - ty0) // th).astype(np.int64)
+		per_row = size // sw_
+		lx, ly = (uu - tx0) % tw * (sw_ / tw), (vt - ty0) % th * (sh_ / th)
+		nu = np.where(twin, ox + (slot % per_row) * sw_ + lx, uu)
+		nv = np.where(twin, oy + (slot // per_row) * sh_ + ly, vt)
+		x = nu - 0.5
+		y = (size - nv) - 0.5
 		x0 = np.clip(np.floor(x).astype(np.int64), 0, size - 2)
 		y0 = np.clip(np.floor(y).astype(np.int64), 0, size - 2)
 		fx = np.clip(x - x0, 0, 1)[:, None]
@@ -752,6 +787,8 @@ def composite(P, cfg, density, oid_names, out_dir):
 	# ---- paint colour
 	base_name = cfg.get("base_swatch")
 	camo_region = name == ""
+	for a_, b_ in pc.get("remap", {}).items():  # e.g. olive_drab_worn (the builder's worn bands) -> olive_drab
+		name[name == a_] = b_
 	paint = pal_col.copy()
 	for nm, srgb in pc["tones"].items():
 		if nm not in pj["swatches"]:
@@ -769,7 +806,11 @@ def composite(P, cfg, density, oid_names, out_dir):
 		d = ((pcol[:, None, :] - src[None]) ** 2).sum(-1)
 		w = np.exp(-d / 0.002)
 		w /= w.sum(1, keepdims=True)
-		paint[camo_region] = pcol * (w[..., None] * (dst / np.maximum(src, 1e-4))[None]).sum(1)
+		# sharpen the palette's soft, low-res patch edges (feather ~5 cm instead of 15-20) and paint the pure tones
+		cs = pc.get("camo_sharpen", [0.35, 0.65])
+		w = sstep(cs[0], cs[1], w) + 1e-4
+		w /= w.sum(1, keepdims=True)
+		paint[camo_region] = (w[..., None] * dst[None]).sum(1)
 	is_base = camo_region | (name == base_name)
 	camo_ok = is_base & ~np.isin(node, pc["camo_exclude_nodes"])
 
@@ -795,7 +836,7 @@ def composite(P, cfg, density, oid_names, out_dir):
 		sel = np.nonzero((oid == oi) & (np.abs(pos - c).max(1) < ext + 0.1))[0]
 		rel = pos[sel] - c
 		x, y, dz = rel @ u, rel @ up, rel @ n
-		sel2 = (np.abs(x) < ext) & (np.abs(y) < ext) & (np.abs(dz) < 0.045) & ((nrm[sel] @ n) > 0.5)
+		sel2 = (np.abs(x) < ext) & (np.abs(y) < ext) & (np.abs(dz) < 0.045) & ((nrm[sel] @ n) > (0.6 if m["kind"] == "star" else 0.93))
 		sel, x, y = sel[sel2], x[sel2], y[sel2]
 		if len(sel) == 0:
 			continue
@@ -915,6 +956,7 @@ def composite(P, cfg, density, oid_names, out_dir):
 			dmin = np.minimum(dmin, d)
 		s = (1 - sstep(0.0, rc["soot_radius"], dmin)) * (0.5 + 0.5 * fbm(pn, 0.12, 41, 3))
 		soot[near] = s * rc["soot_amount"]
+		soot[ex] *= rc.get("soot_on_exhaust", 0.25)  # the muffler itself stays mostly rust
 		rstreak = np.maximum(rstreak, soot * 0.8 * vertical)
 	# dust / mud
 	mask = (1.0 - valpha) * wc["mask_weight"]
@@ -924,12 +966,19 @@ def composite(P, cfg, density, oid_names, out_dir):
 	splash = sp * (1 - sstep(0.6, wc["splash_z"], z)) * wc["splash_amount"] * (0.5 + 0.5 * vertical)
 	mud = np.maximum(mud, splash)
 	mud = np.maximum(mud, mask * mud_h)
+	for nd_, f_ in wc.get("node_mud", {}).items():
+		mud[np.char.startswith(node, nd_)] *= f_
 	cornerdust = (1.0 - ao) * up
 	tz = wc["top_cut_z"]
 	topcut = 1.0 - tz[2] * sstep(tz[0], tz[1], z)
-	dust = (wc["dust_all"] + wc["dust_up"] * up + wc["dust_corner"] * cornerdust * 2.0) * (0.35 + 1.3 * contrast(nw, 1.8))
-	dust = np.clip(np.maximum(dust * topcut, mask * (1 - mud_h)), 0, 1)
+	brk = 0.35 + 1.3 * contrast(nw, 1.8)
+	# open panels: a thin, capped dust (round 2: <= ~15 % on screen); recesses and corners keep theirs
+	dust_open = np.minimum((wc["dust_all"] + wc["dust_up"] * up) * brk * topcut + mask * (1 - mud_h) * wc["mask_dust"], wc["open_cap"])
+	dust = np.clip(dust_open + wc["dust_corner"] * cornerdust * 2.0 * brk + (1 - cav) * up * wc["dust_cavity"], 0, 1)
 	dust = dust * (1 - mud)
+	rub = np.isin(name, sc["rubber_names"])
+	mud[rub] = np.minimum(mud[rub], wc["rubber_max"])
+	dust[rub] = np.minimum(dust[rub], wc["rubber_max"])
 	mk = np.where(markings, cfg["marking_weather"], 1.0)
 	# CC0 detail layers (assets/textures/tanks/detail/): fine grime specks everywhere, streaky grunge on side faces
 	dc = cfg["detail"]
@@ -1022,6 +1071,8 @@ def composite(P, cfg, density, oid_names, out_dir):
 		a = a * (1 - g2[:, None]) + a * lin(gc["colour"]) / 0.12 * 0.5 * g2[:, None]
 		sp_ = np.clip(sstep(dc["specks"]["lo"], dc["specks"]["hi"], specks) * dc["specks"]["amount"], 0, 1) * mk
 		a = a * (1 - sp_[:, None]) + lin(gc["colour"]) * sp_[:, None]
+		exm = np.isin(name, rc["exhaust_names"])
+		a[exm] = a[exm] * 0.25 + rust_tex[exm] * rc["exhaust_rust_k"] * vcol[exm, :3] * 0.75
 		rm = np.clip(rstreak * rc["streak_amount"], 0, 1) * mk
 		rcol = lin(rc["colour"]) * 0.5 + rust_tex * 0.5
 		a = a * (1 - rm[:, None]) + rcol * rm[:, None]

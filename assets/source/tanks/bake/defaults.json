@@ -7,8 +7,8 @@
 		"_doc": "Smart UV Project per unique mesh (meshes identical to another one, e.g. the variants' base copies, share its islands), islands scaled to one texel density, then scaled by `density` (node name, then prefix before '_' or a trailing L/R, then default) and `down_facing` (islands whose area-weighted normal z < -0.35: undersides), packed with rotation.",
 		"angle_limit_deg": 66.0,
 		"density": {
-			"WheelsL": 0.55,
-			"WheelsR": 0.55,
+			"WheelsL": 1.0,
+			"WheelsR": 1.0,
 			"Kit_track_links": 0.6,
 			"default": 1.0
 		},
@@ -25,29 +25,29 @@
 		"_doc": "tones: sRGB per palette swatch name, replaces the palette colour (period tones under the game light); grade: applied to every paint colour before weathering (saturation x, value x).",
 		"tones": {
 			"dunkelgelb": [
-				184,
-				160,
-				108
+				200,
+				172,
+				106
 			],
 			"olivgruen": [
-				66,
-				76,
-				44
-			],
-			"rotbraun": [
-				92,
-				54,
+				60,
+				80,
 				38
 			],
+			"rotbraun": [
+				110,
+				52,
+				34
+			],
 			"olive_drab": [
-				76,
-				73,
-				48
+				82,
+				82,
+				34
 			],
 			"olive_drab_dark": [
-				56,
-				54,
-				37
+				58,
+				58,
+				26
 			],
 			"olive_drab_worn": [
 				100,
@@ -63,11 +63,26 @@
 				26,
 				26,
 				25
+			],
+			"rubber": [
+				50,
+				48,
+				45
+			],
+			"rubber_light": [
+				56,
+				54,
+				50
+			],
+			"exhaust_rust": [
+				110,
+				60,
+				38
 			]
 		},
 		"grade": {
-			"saturation": 0.85,
-			"value": 0.86
+			"saturation": 1.2,
+			"value": 1.0
 		},
 		"camo_exclude_nodes": [
 			"WheelsL",
@@ -79,7 +94,7 @@
 			"amount": 0.14
 		},
 		"sun_fade": {
-			"amount": 0.06,
+			"amount": 0.03,
 			"toward": [
 				205,
 				196,
@@ -90,6 +105,15 @@
 			"white",
 			"black",
 			"marking_red"
+		],
+		"remap": {
+			"olive_drab_worn": "olive_drab",
+			"uk_scc2_worn": "uk_scc2"
+		},
+		"_remap": "palette names mapped before painting: the builder's worn bands / edge paint go back to the plain paint (the bake does its own edge wear)",
+		"camo_sharpen": [
+			0.4,
+			0.6
 		]
 	},
 	"ao": {
@@ -104,7 +128,7 @@
 			42,
 			34
 		],
-		"cavity": 0.85,
+		"cavity": 0.5,
 		"streak_amount": 0.5,
 		"streak_scale": [
 			0.11,
@@ -136,8 +160,10 @@
 			28,
 			26
 		],
-		"soot_radius": 0.45,
-		"soot_amount": 0.75
+		"soot_radius": 0.65,
+		"soot_amount": 0.75,
+		"soot_on_exhaust": 0.25,
+		"exhaust_rust_k": 0.9
 	},
 	"edge_wear": {
 		"_doc": "edge mask (Bevel normal difference, convex by the cavity AO) broken by fine noise: worn = lighter paint, chips = primer / bare steel.",
@@ -185,10 +211,10 @@
 			150,
 			118
 		],
-		"dust_opacity": 0.5,
-		"dust_up": 0.38,
+		"dust_opacity": 0.55,
+		"dust_up": 0.2,
 		"dust_corner": 0.45,
-		"dust_all": 0.03,
+		"dust_all": 0.05,
 		"dust_scale": 0.35,
 		"mud_colour": [
 			112,
@@ -218,15 +244,23 @@
 			1.9,
 			2.6,
 			0.45
-		]
+		],
+		"open_cap": 0.28,
+		"mask_dust": 0.5,
+		"dust_cavity": 0.5,
+		"rubber_max": 0.3,
+		"node_mud": {
+			"Wheels": 0.55
+		},
+		"_open_cap": "dust amount on open panels is capped here (x dust_opacity ~ 15 % on screen); recesses / corners add their own"
 	},
 	"surface": {
 		"_doc": "roughness / metallic per layer; height (m) for the normal map.",
 		"paint_rough": 0.74,
-		"worn_rough": 0.55,
-		"chip_rough": 0.42,
-		"chip_metal": 0.55,
-		"dust_rough": 0.95,
+		"worn_rough": 0.42,
+		"chip_rough": 0.38,
+		"chip_metal": 0.6,
+		"dust_rough": 0.92,
 		"mud_rough": 0.82,
 		"mud_wet_rough": 0.55,
 		"rust_rough": 0.9,
@@ -276,8 +310,8 @@
 			132,
 			104
 		],
-		"base": 0.25,
-		"low": 0.6,
+		"base": 0.06,
+		"low": 0.5,
 		"z": [
 			0.5,
 			1.7
@@ -292,14 +326,14 @@
 			"scale_m": 0.9,
 			"lo": 0.1,
 			"hi": 0.4,
-			"amount": 0.5
+			"amount": 0.25
 		},
 		"streaks": {
 			"file": "grunge_streaks.png",
 			"scale_m": 1.4,
 			"lo": 0.1,
 			"hi": 0.24,
-			"amount": 0.55
+			"amount": 0.4
 		},
 		"rust": {
 			"file": "rust_colour.png",
