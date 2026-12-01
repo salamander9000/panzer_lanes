@@ -1,32 +1,26 @@
 class_name UiTheme
 extends RefCounted
-## Theme of the start panel and the pause menu: framed, filled buttons and option buttons so they read on any
-## background. Colours and sizes: `data/view/hud.json` `menu`.
+## Theme of the start panel, the pause menu and the shop: the shared HUD skin ([HudSkin], ADR 0044): textured framed
+## panels, buttons and option buttons with the theme's fonts and colours. Everything returned here shares the skin's objects,
+## so a theme switch restyles live menus. `menu_cfg` = `hud.json` `menu` is kept for the signature and the flat card boxes.
 
 
-## [param menu_cfg] = `hud.json` `menu`.
-static func build(menu_cfg: Dictionary) -> Theme:
-	var theme := Theme.new()
-	var states := {
-		"normal": menu_cfg["button_bg"], "hover": menu_cfg["button_hover"], "pressed": menu_cfg["button_pressed"],
-		"focus": menu_cfg["button_hover"], "disabled": menu_cfg["button_pressed"],
-	}
-	for type_name in ["Button", "OptionButton", "CheckButton"]:
-		for state: String in states:
-			theme.set_stylebox(state, type_name, box(menu_cfg, ViewUtil.color(states[state]), state == "focus"))
-		theme.set_color("font_color", type_name, ViewUtil.color(menu_cfg["font_color"]))
-		theme.set_color("font_hover_color", type_name, ViewUtil.color(menu_cfg["font_color"]))
-		theme.set_color("font_pressed_color", type_name, ViewUtil.color(menu_cfg["font_color"]))
-		theme.set_color("font_focus_color", type_name, ViewUtil.color(menu_cfg["font_color"]))
-		theme.set_color("font_disabled_color", type_name, ViewUtil.color(menu_cfg["disabled_font_color"]))
-	return theme
+## A [Theme] for a menu (skin fonts, textured buttons, colours that follow a switch).
+static func build(_menu_cfg: Dictionary) -> Theme:
+	return HudSkin.shared().make_theme()
 
 
-## Flat box with the menu's border and corner radius; [param bright] draws a lighter border (focus).
+## The skin's menu / dialog backdrop (a shared nine-patch; do not edit it).
+static func panel_box(_menu_cfg: Dictionary) -> StyleBox:
+	return HudSkin.shared().panel("menu_bg")
+
+
+## Flat box with the menu's border and corner radius, for cards whose fill carries a meaning (the shop's states): the border
+## colour is the skin's line colour at the time of the call; [param bright] draws a lighter border (focus).
 static func box(menu_cfg: Dictionary, fill: Color, bright: bool = false) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = fill
-	var border := ViewUtil.color(menu_cfg["button_border"])
+	var border := HudSkin.shared().color("line")
 	sb.border_color = border.lightened(0.35) if bright else border
 	sb.set_border_width_all(int(menu_cfg["border_px"]))
 	sb.set_corner_radius_all(int(menu_cfg["corner_px"]))

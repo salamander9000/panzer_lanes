@@ -49,7 +49,7 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 		if default_target != settings.bot.tank_id:
 			SandboxSettings.set_tank(db, settings.bot, default_target)
 	theme = UiTheme.build(menu_cfg)
-	add_theme_stylebox_override("panel", UiTheme.box(menu_cfg, ViewUtil.color(menu_cfg["panel_bg"])))
+	add_theme_stylebox_override("panel", UiTheme.panel_box(menu_cfg))
 	set_anchors_preset(Control.PRESET_CENTER)
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BOTH

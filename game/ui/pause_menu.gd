@@ -3,7 +3,8 @@ extends PanelContainer
 ## Esc menu of the duel: Resume, Restart, control scheme, camera, reverse steering, opponent (still target or a bot
 ## level; changing it restarts), back to the start panel, quit. With sandbox settings ([method setup]) the tank
 ## sandbox ([SandboxPanel]) sits to the right and "Apply" restarts with the chosen loadouts, crews and switches.
-## Emits signals; the duel applies them.
+## Emits signals; the duel applies them. The HUD theme and width are the exception: they act on the shared [HudSkin] directly
+## (live, no restart) and are saved ([UserSettings]).
 
 signal resume_requested
 signal restart_requested
@@ -24,6 +25,10 @@ var _reverse: CheckButton = CheckButton.new()
 var _spread: OptionButton = OptionButton.new()
 var _spread_modes: Array[String] = []   # the mode text of each entry of _spread
 var _opponent: OptionButton = OptionButton.new()
+var _hud_theme: OptionButton = OptionButton.new()
+var _hud_theme_ids: Array[String] = []
+var _hud_width: OptionButton = OptionButton.new()
+var _hud_width_ids: Array[String] = []
 var _seed_label: Label = Label.new()
 var _sandbox: SandboxPanel = null
 
@@ -32,7 +37,7 @@ var _sandbox: SandboxPanel = null
 ## settings are edited in place; [signal apply_requested] tells the duel to use them).
 func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = null) -> void:
 	theme = UiTheme.build(menu_cfg)
-	add_theme_stylebox_override("panel", UiTheme.box(menu_cfg, ViewUtil.color(menu_cfg["panel_bg"])))
+	add_theme_stylebox_override("panel", UiTheme.panel_box(menu_cfg))
 	set_anchors_preset(Control.PRESET_CENTER)
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -59,6 +64,7 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	var title := Label.new()
 	title.text = "PAUSED"
 	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_font_override("font", HudSkin.shared().font("label"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	box.add_child(_button("Resume", func() -> void: resume_requested.emit()))
@@ -81,6 +87,9 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 		_opponent.set_item_text(i, "Opponent: %s (restarts)" % Opponent.LABELS[i])
 	_opponent.item_selected.connect(func(i: int) -> void: opponent_changed.emit(Opponent.IDS[i]))
 	box.add_child(_opponent)
+	_fill_hud_options()
+	box.add_child(_hud_theme)
+	box.add_child(_hud_width)
 	box.add_child(_button("Back to start panel", func() -> void: back_requested.emit()))
 	box.add_child(_button("Quit", func() -> void: quit_requested.emit()))
 	_seed_label.add_theme_font_size_override("font_size", int(menu_cfg["seed_font_size"]))
@@ -110,8 +119,36 @@ func sync(scheme_index: int, camera_index: int, reverse_inverted: bool, match_se
 	_scheme.select(scheme_index)
 	_camera.select(camera_index)
 	_reverse.set_pressed_no_signal(reverse_inverted)
+	_hud_theme.select(maxi(_hud_theme_ids.find(HudSkin.shared().choice), 0))
+	_hud_width.select(maxi(_hud_width_ids.find(HudSkin.shared().width), 0))
 	if _sandbox != null:
 		_sandbox.refresh()
+
+
+## The two HUD skin choices (theme, width); picking one switches the shared skin live and saves it. The width has no effect
+## before the new HUD layout exists, so its entries say so.
+func _fill_hud_options() -> void:
+	var skin := HudSkin.shared()
+	for c: Dictionary in skin.choices():
+		_hud_theme.add_item("HUD theme: %s" % c["label"])
+		_hud_theme_ids.append(str(c["id"]))
+	for c: Dictionary in skin.width_choices():
+		_hud_width.add_item("HUD width: %s (new layout)" % c["label"])
+		_hud_width_ids.append(str(c["id"]))
+	_hud_theme.select(maxi(_hud_theme_ids.find(skin.choice), 0))
+	_hud_width.select(maxi(_hud_width_ids.find(skin.width), 0))
+	_hud_theme.item_selected.connect(func(i: int) -> void: _set_hud(_hud_theme_ids[i], skin.width))
+	_hud_width.item_selected.connect(func(i: int) -> void: _set_hud(skin.choice, _hud_width_ids[i]))
+
+
+func _set_hud(theme_choice: String, width_choice: String) -> void:
+	var skin := HudSkin.shared()
+	skin.set_choice(theme_choice)
+	skin.set_width(width_choice)
+	var us := UserSettings.new()
+	us.theme = skin.choice
+	us.width = skin.width
+	us.save_to()
 
 
 func _button(text: String, on_press: Callable) -> Button:

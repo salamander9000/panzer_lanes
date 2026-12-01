@@ -347,6 +347,32 @@ const _VIEW_SANDBOX_SCHEMA: Dictionary = {
 	"pen_spread?": "bool",   # the sandbox pen spread switch starts on / off (default on)
 }
 
+## HUD themes (`view/hud_themes.json`, ADR 0044): the font roles, colour names and panel names every theme must define.
+const HUD_THEME_ROLES: PackedStringArray = ["body", "numbers", "label", "accent", "marker"]
+const HUD_THEME_COLORS: PackedStringArray = ["own", "ally", "enemy", "gold", "pen", "partial_high", "partial_low", "chip", "ricochet",
+		"none", "warning", "text", "text_dim", "text_faint", "ink", "line", "halo"]
+const HUD_THEME_PANELS: PackedStringArray = ["menu_bg", "panel", "panel_dark", "slip", "counter", "number_field", "map", "button",
+		"button_hover", "button_pressed", "button_disabled"]
+const _HUD_THEMES_SCHEMA: Dictionary = {
+	"default": "str",
+	"options": "arr",
+	"faction_by_side": "obj",
+	"default_side": "str",
+	"width_default": "str",
+	"width_options": "arr",
+	"fallback_font_role": "enum:body|numbers|label|accent|marker",
+	"themes": "obj",
+}
+const _HUD_THEME_SCHEMA: Dictionary = {
+	"label": "str",
+	"fonts": "obj",
+	"colors": "obj",
+	"halo_px": "nonneg",
+	"panels": "obj",
+	"icon_style": {"look": "enum:ink|stencil", "fill": "color", "stroke": "color", "stroke_px": "nonneg"},
+	"number_field": {"panel": "str", "font": "enum:body|numbers|label|accent|marker", "size": "int+", "color": "color"},
+}
+
 const _VIEW_CAMERA_SCHEMA: Dictionary = {
 	"follow": {
 		"pitch_deg": "pos",
@@ -1782,6 +1808,9 @@ func _load_view(root: String) -> void:
 				_check_obj(d, _VIEW_FOG_SCHEMA, rel, "")
 			"sandbox":
 				_check_obj(d, _VIEW_SANDBOX_SCHEMA, rel, "")
+			"hud_themes":
+				_check_obj(d, _HUD_THEMES_SCHEMA, rel, "")
+				_check_hud_themes(d, rel)
 			"effects":
 				_check_obj(d, _VIEW_EFFECTS_SCHEMA, rel, "")
 			"audio":
@@ -1790,6 +1819,114 @@ func _load_view(root: String) -> void:
 				_check_obj(d, _VIEW_MODELS_SCHEMA, rel, "")
 				_check_models(d, rel)
 		_view[name] = _freeze(d)
+
+
+## `hud_themes.json`: the option ids, the faction-by-side map and the width options are consistent, and every theme has
+## every font role (existing font file), colour, panel (existing texture or a flat colour, 4 margins, 4 content margins,
+## modulate) and a number field that names one of its own panels.
+func _check_hud_themes(d: Dictionary, rel: String) -> void:
+	var themes: Variant = d.get("themes")
+	var needed: Array[String] = []
+	var option_ids: Array[String] = []
+	for o: Variant in d.get("options", []):
+		if o is Dictionary:
+			_check_obj(o, {"id": "str", "label": "str"}, rel, "options")
+			option_ids.append(str(o.get("id")))
+	if option_ids.is_empty():
+		_err(rel, "options", "needs at least one {id, label} entry")
+	if d.get("default") is String and not option_ids.has(d["default"]):
+		_err(rel, "default", "'%s' is not one of the options (%s)" % [d["default"], ", ".join(option_ids)])
+	var by_side: Variant = d.get("faction_by_side")
+	if by_side is Dictionary:
+		for side: String in ["german", "allied"]:
+			if not (by_side as Dictionary).has(side):
+				_err(rel, "faction_by_side." + side, "missing required key (theme id of that side)")
+		for side: String in by_side:
+			needed.append(str(by_side[side]))
+		if d.get("default_side") is String and not (by_side as Dictionary).has(d["default_side"]):
+			_err(rel, "default_side", "'%s' is not a key of faction_by_side" % d["default_side"])
+	var width_ids: Array[String] = []
+	for o: Variant in d.get("width_options", []):
+		if o is Dictionary:
+			_check_obj(o, {"id": "str", "label": "str"}, rel, "width_options")
+			width_ids.append(str(o.get("id")))
+	if d.get("width_default") is String and not width_ids.has(d["width_default"]):
+		_err(rel, "width_default", "'%s' is not one of width_options (%s)" % [d["width_default"], ", ".join(width_ids)])
+	for id in option_ids:
+		if id != "faction":
+			needed.append(id)   # an option that is not the side-resolved one names a theme itself
+	if not (themes is Dictionary):
+		return
+	for id in needed:
+		if not (themes as Dictionary).has(id):
+			_err(rel, "themes." + id, "missing required theme (named by options / faction_by_side)")
+	for id: String in themes:
+		var t: Variant = themes[id]
+		var tp := "themes." + id
+		if not (t is Dictionary):
+			_err(rel, tp, "expected an object, got %s" % _describe(t))
+			continue
+		_check_obj(t, _HUD_THEME_SCHEMA, rel, tp)
+		_check_hud_theme_tables(t, rel, tp)
+
+
+func _check_hud_theme_tables(t: Dictionary, rel: String, tp: String) -> void:
+	var fonts: Variant = t.get("fonts")
+	if fonts is Dictionary:
+		for role in HUD_THEME_ROLES:
+			var f: Variant = (fonts as Dictionary).get(role)
+			if not (f is Dictionary):
+				_err(rel, "%s.fonts.%s" % [tp, role], "missing required font role (object {file, weight?, spacing_px?})")
+				continue
+			_check_obj(f, {"file": "str", "weight?": "pos", "spacing_px?": "nonneg"}, rel, "%s.fonts.%s" % [tp, role])
+			_check_res_file(f.get("file"), rel, "%s.fonts.%s.file" % [tp, role])
+	var colors: Variant = t.get("colors")
+	if colors is Dictionary:
+		for name in HUD_THEME_COLORS:
+			if not (colors as Dictionary).has(name):
+				_err(rel, "%s.colors.%s" % [tp, name], "missing required colour")
+			else:
+				_check_value(colors[name], "color", rel, "%s.colors.%s" % [tp, name])
+	var panels: Variant = t.get("panels")
+	if panels is Dictionary:
+		for name in HUD_THEME_PANELS:
+			var pp := "%s.panels.%s" % [tp, name]
+			var p: Variant = (panels as Dictionary).get(name)
+			if not (p is Dictionary):
+				_err(rel, pp, "missing required panel (object {texture | color, margins, content_margins, modulate})")
+				continue
+			_check_obj(p, {"margins": "arr", "content_margins": "arr", "modulate": "color", "texture?": "str", "color?": "color",
+					"axis?": "arr"}, rel, pp)
+			if not p.has("texture") and not p.has("color"):
+				_err(rel, pp, "needs a texture (nine-patch png) or a flat color")
+			if p.has("texture"):
+				_check_res_file(p["texture"], rel, pp + ".texture")
+			for key: String in ["margins", "content_margins"]:
+				var m: Variant = p.get(key)
+				if m is Array:
+					var ok := (m as Array).size() == 4
+					for v: Variant in m:
+						ok = ok and _is_num(v) and float(v) >= 0.0
+					if not ok:
+						_err(rel, "%s.%s" % [pp, key], "expected four numbers >= 0 [left, top, right, bottom], got %s" % _describe(m))
+			var axis: Variant = p.get("axis")
+			if axis is Array:
+				var ok := (axis as Array).size() == 2
+				for v: Variant in axis:
+					ok = ok and ["stretch", "tile", "tile_fit"].has(v)
+				if not ok:
+					_err(rel, pp + ".axis", "expected [horizontal, vertical] of stretch|tile|tile_fit, got %s" % _describe(axis))
+		var nf: Variant = t.get("number_field")
+		if nf is Dictionary and nf.get("panel") is String and not (panels as Dictionary).has(nf["panel"]):
+			_err(rel, tp + ".number_field.panel", "'%s' is not a panel of this theme" % nf["panel"])
+
+
+## A `res://` path must name an existing file (checked on disk, so a fresh clone without an import run passes).
+func _check_res_file(v: Variant, rel: String, path: String) -> void:
+	if not (v is String) or not (v as String).begins_with("res://"):
+		_err(rel, path, "expected a res:// file path, got %s" % _describe(v))
+	elif not FileAccess.file_exists(v):
+		_err(rel, path, "file '%s' not found" % v)
 
 
 ## `world.json` `map`: every ground look, prism look, structure and objective kind has its entry (the per-look tables are

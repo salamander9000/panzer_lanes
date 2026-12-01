@@ -108,6 +108,7 @@ func bind(match: Match, own_id: int, cam: CameraRig, ctrl: PlayerController, vie
 	_hit_dirs.clear()
 	_edge_flash.clear()
 	_own_id = own_id
+	HudSkin.shared().set_side_of(match.state.tanks[own_id].def.side)   # the faction skin follows the side you play
 	_cam = cam
 	_ctrl = ctrl
 	_views = views

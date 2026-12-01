@@ -54,7 +54,7 @@ func setup(db: DataDB, hud_cfg: Dictionary) -> void:
 			sb.border_color = ViewUtil.color(c["border"])
 			set[style] = sb
 		_boxes[state] = set
-	add_theme_stylebox_override("panel", UiTheme.box(_menu, ViewUtil.color(_colors["panel_bg"])))
+	add_theme_stylebox_override("panel", UiTheme.panel_box(_menu))
 	var w := float(_cfg["width_px"])
 	var h := float(_cfg["height_px"])
 	anchor_left = 0.5

@@ -46,7 +46,8 @@ Running now:
   wrecks no longer stop shells, waves cannot push tanks, trucks out of the waves.
 - **fight-readability** (`pl-fight-readability`): threat cue on the own hull, always-on info plates, third-person camera check.
 - **hud-themes** (`pl-hud-themes`): HUD themes E (map table / radio) + F (faction skins), switchable in the settings, on the regrouped
-  layout ([ADR 0044](decisions/0044-hud-themes-map-table-and-faction.md)); layout step after skirmish and fight-readability land.
+  layout ([ADR 0044](decisions/0044-hud-themes-map-table-and-faction.md)); step 1 on main (theme system `HudSkin` + `data/view/hud_themes.json`,
+  fonts, own textures, skin on menus / fonts, Esc-menu "HUD theme" saved in `user://settings.cfg`); layout step after skirmish and fight-readability land.
 
 On hold until the fight is fun at team size: stat items (ADR 0040), texture rollout to the other tanks,
 balance pass, tier 3+ content.
