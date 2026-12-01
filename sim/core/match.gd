@@ -46,7 +46,7 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 	state.ability_rules = AbilityRules.from_db(db, rules.tick_hz)
 	state.crew_rules = CrewRules.from_db(db, rules.tick_hz)
 	state.abilities_enabled = setup.abilities_enabled
-	state.crew_xp = setup.crew_xp or setup.match_rules   # a match always earns crew XP (ADR 0036)
+	state.crew_xp = setup.crew_xp or (setup.match_rules and not setup.skirmish)   # a match always earns crew XP (ADR 0036); a skirmish follows the setup
 	state.map = MapDef.from_dict(setup.map_id, db.map(setup.map_id), rules)
 	var tank_defs: Dictionary = {}
 	var scenario := setup.start
@@ -76,8 +76,8 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 			tank.crew.ranks[skill] = int(seat_ranks[skill])
 		state.tanks.append(tank)
 	if setup.match_rules:
-		MatchWorld.setup(state, db, rules)
-		var economy := EconomyRules.from_db(db, rules.tick_hz)
+		MatchWorld.setup(state, db, rules, setup.skirmish)
+		var economy := EconomyRules.from_db(db, rules.tick_hz) if state.match_rules.economy_on else null   # a skirmish has no gold
 		if economy != null:
 			Economy.setup_tanks(state, economy)
 
@@ -162,7 +162,11 @@ static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 		for seat in setup.seats:
 			if typeof(seat["team"]) == TYPE_INT and not teams.has(int(seat["team"])):
 				teams.append(int(seat["team"]))
-		out.append_array(MatchWorld.check(db, setup.map_id, teams))
+		var per_team: Array[int] = [0, 0]
+		for seat in setup.seats:
+			if typeof(seat["team"]) == TYPE_INT and (seat["team"] == 0 or seat["team"] == 1):
+				per_team[int(seat["team"])] += 1
+		out.append_array(MatchWorld.check(db, setup.map_id, teams, setup.skirmish, per_team))
 	if not out.is_empty():
 		return out
 	var starts: Dictionary = db.map(setup.map_id)["starts"]
@@ -251,7 +255,7 @@ static func _nth_start(entries: Array, team: int, k: int) -> Dictionary:
 ##    two tanks of a team asking for the last free slot of a team cap on the same tick win it on alternating ticks (deterministic);
 ## 0. (match mode) tanks whose `respawn_tick` is reached respawn ([Respawn]); after `state.winner` is set this function returns at
 ##    once: no events, no tick;
-## 1c. (match mode) waves spawn and release ([Waves]);
+## 1c. (match mode, not in a skirmish) waves spawn and release ([Waves]);
 ## 2. movement of every living tank (by id); 2b. (match mode) the wave brain picks targets and the vehicles walk ([WaveBrain]);
 ## 3. collision: tank vs obstacle / wreck / bounds, then tank pairs i < j, [constant Collision.ITERATIONS] passes;
 ## 4. turret traverse (hull carry first);
@@ -264,6 +268,7 @@ static func _nth_start(entries: Array, team: int, k: int) -> Dictionary:
 ## 6b. statuses ([method Abilities.step_statuses]): Observe / Ambush break on movement, healing (Repair Aura, Field Repairs),
 ##    expiry and Ambush arming -> active, smoke expiry; then the crew step ([method Crew.step]: XP -> levels, offers, pick
 ##    timeouts) and the mods are recomputed;
+## 6b'. (skirmish, ADR 0043) the kill score of the shell phase decides the match ([Skirmish], `match_ended` reason `kill_score`; right after the shell phase);
 ## 6c. (match mode) income (depot pay, passive gold; [Economy]), depots ([Depots]), the respawn clock of tanks destroyed this tick;
 ## 7. wrecks past their lifetime are removed (`wreck_expired`), destroyed wave vehicles past `wave_wreck_s` (`unit_removed`);
 ## 8. `tick += 1`. Events carry the tick they happened in.
@@ -318,7 +323,7 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 				Items.use(state, t, sc.use_item, events)
 	Abilities.refresh_mods(state)
 	# 1c (match mode): waves spawn and leave the spawn
-	if state.match_mode:
+	if state.match_mode and state.match_rules.waves_on:
 		Waves.step(state, rules, events)
 	# 2
 	for t in state.tanks:
@@ -357,6 +362,8 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 	Shells.step_all(state, rules, events)
 	if state.match_mode:
 		Units.decide_winner(state, events)   # an HQ destroyed this phase: winner, or a draw when both fell
+		if state.match_rules.skirmish:
+			Skirmish.after_shell_phase(state, events, shell_events_from)   # the kill score of this phase: the win
 		Economy.after_shell_phase(state, events, shell_events_from)   # wave gold, bounty, assists (after the whole phase)
 	# 6b
 	Abilities.step_statuses(state, rules, events)

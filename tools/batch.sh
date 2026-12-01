@@ -10,6 +10,9 @@
 #        [--crew-xp on|off]    crews earn XP, level up and pick skills in the fight (default off)
 #     Run i uses seed S+i; with --swap on (default) odd runs seat tank b in seat 0 (the map is not symmetric).
 #     JSON lines go to out/batch/<timestamp>_duel_<a>_<b>.jsonl (or --out); the summary table goes to stdout.
+#   tools/batch.sh skirmish [--runs 10] [--seed 1] [--teams 2v2] [--tier 2] [--map skirmish_01] [--level normal] [--minutes 10] [--swap on|off]
+#        [--abilities on|off] [--out file.jsonl] [--print-lines]     (ADR 0043: SkirmishBot on every seat, role-mixed tanks of the tier; one line per run:
+#        winner, kill score, length, stuck, errors; the first team to the kill score of data/rules/skirmish.json wins)
 #   tools/batch.sh match [--runs 20] [--seed 1] [--map lanes_01] [--bots 5v5] [--level normal] [--level-a L] [--level-b L]
 #        [--minutes 30] [--roster sides|mirror] [--mirror-side germany|allies] [--swap on|off] [--abilities on|off]
 #        [--jobs N] [--first-run K] [--out file.jsonl] [--print-lines] [--quiet]

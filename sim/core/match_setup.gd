@@ -22,6 +22,10 @@ var crew_xp: bool = false
 ## (duel, sandbox, free roam) behaves and hashes exactly as before. Needs `data/rules/match.json` and a map with lanes, HQs,
 ## depots and spawns (`lanes_01`, `front_01`).
 var match_rules: bool = false
+## True: skirmish (ADR 0043): the match core with the rules of `data/rules/skirmish.json` instead of `match.json`: no waves, structures, depots
+## or gold (so no shop, items or tier-ups), a fixed respawn time at the map's `hq` start places and a kill score as the win condition.
+## Needs `match_rules` too ([SkirmishSeats] sets both); crew XP follows [member crew_xp] like in the duel. Default false.
+var skirmish: bool = false
 
 
 ## Adds a seat; its tank id in the match is the number of seats added before it. [param loadout] = `{configuration?, gun?,

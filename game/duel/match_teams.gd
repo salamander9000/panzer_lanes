@@ -64,6 +64,27 @@ static func make_setup(db: DataDB, settings: SandboxSettings, map_id: String, st
 	return setup
 
 
+## The [MatchSetup] of a skirmish (ADR 0043, Mode Skirmish) with [param per_team_count] tanks per team on [param map_id]: seat 0 = the player's
+## tank (loadout and crew of [member SandboxSettings.player]), every other seat a stock tank of [param tier] from its side's roster
+## ([SkirmishSeats]: role-mixed, picked from [param p_seed]). The player's side is team 0, the other side team 1; the crew of the player's
+## team (his allies) is the player's, the other team's the opponent seat's of the settings. No gold, waves or shop; abilities and crew XP
+## as the sandbox switches say.
+static func make_skirmish_setup(db: DataDB, settings: SandboxSettings, map_id: String, start: String, per_team_count: int, tier: int,
+		p_seed: int) -> MatchSetup:
+	var own := MatchPick.side_of(db, settings.player.tank_id)
+	if own == "":
+		own = SIDES[0]
+	var sides: Array[String] = [own, SIDES[1] if own == SIDES[0] else SIDES[0]]
+	var setup := SkirmishSeats.make_setup(db, map_id, per_team_count, sides, settings.player.tank_id, tier, p_seed, start)
+	setup.seats[0]["loadout"] = settings.player.loadout()
+	for i in setup.seats.size():
+		var seat: SandboxSettings.Seat = settings.player if int(setup.seats[i]["team"]) == 0 else settings.bot
+		setup.set_seat_crew(i, seat.level, seat.ranks)
+	setup.abilities_enabled = settings.abilities_enabled
+	setup.crew_xp = settings.crew_xp
+	return setup
+
+
 ## The name tag over a bot tank: "Bot 3 · heavy" (`hud.json` `name_tag`: `text` with the seat number, `role_text` appended with the role
 ## when the bot has one).
 static func tag_text(tag_cfg: Dictionary, seat_id: int, role: String) -> String:

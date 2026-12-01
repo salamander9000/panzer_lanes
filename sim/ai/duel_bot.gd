@@ -287,6 +287,18 @@ func set_soft_obstacles(positions: PackedVector2Array, radii: PackedFloat32Array
 	_nav.soft_r = radii
 
 
+## Match brain hook: the search starts at point [param index] of the search points (modulo their count), so that the bots of a team look
+## at different places first.
+func set_search_index(index: int) -> void:
+	if not _search_points.is_empty():
+		_search_idx = index % _search_points.size()
+
+
+## Match brain hook: think at [param tick] (a tank that stood up again does not wait out the rest of its think interval).
+func wake(tick: int) -> void:
+	_next_think = tick
+
+
 ## True while [method set_override] is in force.
 func override_active() -> bool:
 	return _override_on

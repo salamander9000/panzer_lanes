@@ -1,0 +1,151 @@
+extends GutTest
+## The game side of the skirmish (ADR 0043): the start panel's Mode / Teams / Tier, the duel scene's mode and command line values, the score
+## label and the end banner. The rules are tested in tests/sim/test_skirmish.gd.
+
+var _db: DataDB
+
+
+func before_all() -> void:
+	_db = DataDB.new()
+	assert_eq(_db.load_dir("res://data"), PackedStringArray())
+
+
+func _fresh_duel() -> Node:
+	var duel: Node = autofree(load("res://game/duel/duel.tscn").instantiate())
+	add_child(duel)
+	return duel
+
+
+func _panel(default_mode: String = "duel") -> StartPanel:
+	var panel: StartPanel = autofree(StartPanel.new())
+	var duel_cfg: Dictionary = _db.view("duel")
+	panel.match_start = String(duel_cfg["match_start"])
+	panel.skirmish_cfg = duel_cfg["skirmish"]
+	panel.skirmish_tier = int(duel_cfg["skirmish"]["default_tier"])
+	var maps := MapMath.map_choices(duel_cfg, "duel_arena", "headon")
+	panel.setup(_db, PackedStringArray(["headon"]), "pz4g", "m4_75", "headon", "normal", _db.view("hud")["menu"], null, {}, maps, "duel_arena",
+		default_mode, duel_cfg["teams"], "5v5")
+	add_child(panel)
+	return panel
+
+
+func _pick_mode(panel: StartPanel, mode: String) -> void:
+	for i in panel._mode.item_count:
+		if panel._mode.get_item_metadata(i) == mode:
+			panel._mode.select(i)
+			panel._mode.item_selected.emit(i)
+
+
+func test_the_data_names_the_skirmish_map_start_teams_and_tiers() -> void:
+	var sk: Dictionary = _db.view("duel")["skirmish"]
+	assert_true(_db.has_map(str(sk["map"])))
+	assert_true((_db.map(str(sk["map"]))["starts"] as Dictionary).has(str(sk["start"])), "the map has the start the skirmish uses")
+	assert_true(MatchTeams.is_known(_db.view("duel"), str(sk["default_teams"])))
+	assert_eq(str(sk["default_teams"]), "2v2")
+	assert_eq((sk["tiers"] as Array).size(), 3, "tiers 0, 1, 2")
+
+
+func test_the_start_panel_offers_skirmish_with_teams_2v2_and_the_tier_option() -> void:
+	var panel := _panel()
+	assert_eq(panel._mode.item_count, 3, "Duel, Match, Skirmish")
+	assert_false(panel._tier.visible, "no Tier in Duel")
+	_pick_mode(panel, "skirmish")
+	assert_eq(panel.selected_mode(), "skirmish")
+	assert_eq(panel.selected_map(), "skirmish_01", "the Mode moves the Map to the skirmish map")
+	assert_true(panel._teams.visible and panel._tier.visible and panel._tier_label.visible)
+	assert_eq(panel.selected_teams(), "2v2", "2v2 is the skirmish default (the Match default is 5v5)")
+	assert_eq(panel.selected_tier(), 2)
+	assert_true(panel._start.disabled, "the start is the map's `hq` start")
+	panel._tier.select(0)
+	assert_eq(panel.selected_tier(), 0)
+	_pick_mode(panel, "match")
+	assert_eq(panel.selected_teams(), "5v5", "each mode starts with its own Teams default")
+	assert_false(panel._tier.visible, "Tier is a skirmish option")
+	_pick_mode(panel, "duel")
+	assert_false(panel._teams.visible)
+
+
+func test_skirmish_is_offered_only_on_a_map_with_hq_places_for_both_teams() -> void:
+	var panel := _panel()
+	assert_false(panel.map_supports_skirmish("duel_arena"))
+	assert_true(panel.map_supports_skirmish("skirmish_01"))
+	assert_true(panel.map_supports_skirmish("lanes_01"), "a map with an `hq` start hosts one without lanes being used")
+	assert_eq(panel.max_per_team("skirmish_01"), 5, "5 `hq` places per team: every Teams size fits")
+
+
+func test_the_panel_can_start_in_skirmish() -> void:
+	var panel := _panel("skirmish")
+	assert_eq(panel.selected_mode(), "skirmish")
+	assert_eq(panel.selected_map(), "skirmish_01")
+	assert_eq(panel.selected_teams(), "2v2")
+
+
+func test_a_skirmish_started_from_the_panel_has_four_tanks_no_economy_and_the_score_label() -> void:
+	var duel := _fresh_duel()
+	await get_tree().process_frame
+	var panel: StartPanel = duel._start_panel
+	_pick_mode(panel, "skirmish")
+	panel._opponent.select(Opponent.index_of("normal"))
+	duel._on_start_requested("pz4g", "m4_75", "hq", "normal")
+	assert_not_null(duel._match)
+	assert_eq(duel._match.errors, PackedStringArray())
+	var st: MatchState = duel._match.state
+	assert_true(duel._skirmish and not duel._match_mode)
+	assert_eq(st.map.id, "skirmish_01")
+	assert_eq(st.tanks.size(), 4, "2v2")
+	assert_true(st.match_rules.skirmish)
+	assert_null(st.economy)
+	assert_eq(st.tanks[0].tank_id, "pz4g", "seat 0 is the player's pick")
+	for id in range(1, 4):
+		assert_true(duel.controllers[id] is MatchBotController, "seat %d is a bot" % id)
+		assert_not_null((duel.controllers[id] as MatchBotController).bot.skirmish, "playing the skirmish brain")
+		assert_eq((duel.controllers[id] as MatchBotController).bot.errors, PackedStringArray())
+	for id in range(1, 4):
+		assert_eq(int(_db.tank(st.tanks[id].tank_id)["tier"]), 2, "seat %d is a tier 2 tank" % id)
+	assert_true(duel._skirmish_hud.visible, "the score label")
+	assert_false(duel._econ_hud.visible, "no gold counter")
+	assert_false(duel._items.visible, "no item bar")
+	for i in 60:
+		duel._process(1.0 / 30.0)
+	assert_eq(st.tick, 60)
+	duel._back_to_start()
+	assert_false(duel._skirmish_hud.visible)
+
+
+func test_skirmish_tier_and_teams_from_the_command_line_values() -> void:
+	var duel := _fresh_duel()
+	await get_tree().process_frame
+	duel._skirmish = true
+	duel._tier = 0
+	duel._teams = "3v3"
+	duel._map_id = "skirmish_01"
+	duel._opponent = "normal"
+	var setup: MatchSetup = duel._make_setup(5)
+	assert_true(setup.skirmish and setup.match_rules)
+	assert_eq(setup.start, "hq", "the skirmish start of duel.json")
+	assert_eq(setup.seats.size(), 6)
+	for i in range(1, 6):
+		assert_eq(int(_db.tank(str(setup.seats[i]["tank_id"]))["tier"]), 0)
+	duel._opponent = "none"
+	assert_false((duel._make_setup(5) as MatchSetup).skirmish, "nobody to fight: the free-roam duel")
+
+
+func test_the_score_text_puts_the_own_team_first() -> void:
+	assert_eq(SkirmishHud.score_text("Kills %d : %d", 4, 2), "Kills 4 : 2")
+	var fmt := str((_db.view("hud")["skirmish"] as Dictionary)["text"])
+	assert_eq(SkirmishHud.score_text(fmt, 0, 0), "Kills 0 : 0")
+
+
+func test_the_end_banner_of_a_kill_score_win_and_loss() -> void:
+	var duel := _fresh_duel()
+	await get_tree().process_frame
+	duel._skirmish = true
+	duel._map_id = "skirmish_01"
+	duel._start_match()
+	var hud: Hud = duel._hud
+	hud.on_step([SimEvent.new(5, &"match_ended", {"winner": 0, "draw": false, "reason": "kill_score", "kills": [6, 2], "target": 6})])
+	assert_eq(hud.end_banner_text(), "YOU WIN")
+	duel._start_match()
+	hud = duel._hud
+	hud.on_step([SimEvent.new(5, &"match_ended", {"winner": 1, "draw": false, "reason": "kill_score", "kills": [2, 6], "target": 6})])
+	assert_eq(hud.end_banner_text(), "YOU LOSE")

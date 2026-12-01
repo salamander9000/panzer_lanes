@@ -24,6 +24,12 @@ const USAGE := """usage:
          out/batch/<stamp>_match_<map>_<bots>.jsonl plus <same name>.summary.json (the summary also goes to stdout).
          --jobs N (at most the number of cores) runs N headless Godot processes, one run each at a time, and merges the lines in run order (same file as
          --jobs 1). --first-run K starts at run K (run indices K .. K+runs-1, seed S+index; --quiet = no progress / summary).)
+  tools/batch.sh skirmish [--runs N=10] [--seed N=1] [--map ID=skirmish_01] [--teams NvN=2v2] [--tier 0..5=2] [--level easy|normal|hard=normal]
+        [--level-a L] [--level-b L] [--minutes M=10 (SkirmishBatch.DEFAULT_MINUTES)] [--swap on|off=on] [--abilities on|off=on] [--out path] [--print-lines]
+        (ADR 0043: every seat is a SkirmishBot, role-mixed stock tanks of the tier from each side's roster, picked from the run's seed; no waves, no
+         gold; the first team to the kill score of data/rules/skirmish.json wins, respawn after a fixed time. Run i uses seed S+i; with --swap on the
+         odd runs swap the sides of the two groups (a = germany in the even runs). One progress line per run (winner, score, length, stuck, bot
+         errors), JSON lines in out/batch/<stamp>_skirmish_<map>_<teams>.jsonl, then the summary.)
   tools/batch.sh match-summary <file.jsonl...> [--out summary.json]      (the summary of existing match lines)"""
 
 ## mode -> option -> allowed values ("int" = integer >= 0, "id" = lowercase id, "bots" = NvN, else a list)
@@ -42,9 +48,14 @@ const OPTIONS := {
 		"level-b": ["easy", "normal", "hard"], "minutes": "posfloat", "swap": ["on", "off"], "abilities": ["on", "off"],
 		"jobs": "pos", "first-run": "int", "out": "path", "print-lines": "flag", "quiet": "flag",
 	},
+	"skirmish": {
+		"runs": "int", "seed": "int", "map": "id", "teams": "bots", "tier": "tier", "level": ["easy", "normal", "hard"],
+		"level-a": ["easy", "normal", "hard"], "level-b": ["easy", "normal", "hard"], "minutes": "posfloat", "swap": ["on", "off"],
+		"abilities": ["on", "off"], "out": "path", "print-lines": "flag",
+	},
 	"match-summary": {"out": "path"},
 }
-const REQUIRED := {"duel": ["a", "b"], "match": [], "match-summary": []}
+const REQUIRED := {"duel": ["a", "b"], "match": [], "skirmish": [], "match-summary": []}
 const MATCH_MAX_PER_TEAM := 10
 
 
@@ -60,6 +71,8 @@ func _init() -> void:
 		quit(_duel(parsed["opts"]))
 	elif parsed["mode"] == "match":
 		quit(_match(parsed["opts"]))
+	elif parsed["mode"] == "skirmish":
+		quit(_skirmish(parsed["opts"]))
 	else:
 		quit(_match_summary(parsed["files"], parsed["opts"]))
 
@@ -139,6 +152,64 @@ func _run_duels(db: DataDB, o: Dictionary, opts: Dictionary, runs: int) -> int:
 	print("")
 	print("perf: wall %.2f s, simulated %.0f s (%d ticks), %.0f ticks per wall second" % [
 		wall, float(sim_ticks) / float(tick_hz), sim_ticks, float(sim_ticks) / maxf(wall, 0.001)])
+	print("lines: " + path)
+	return 0
+
+
+## The [SkirmishBatch] options of parsed skirmish options ([method parse] `opts`).
+static func skirmish_options(o: Dictionary) -> Dictionary:
+	return {
+		"per_team": int(str(o.get("teams", "%dv%d" % [SkirmishBatch.DEFAULT_PER_TEAM, SkirmishBatch.DEFAULT_PER_TEAM])).split("v")[0]),
+		"seed": int(o.get("seed", "1")), "map": o.get("map", SkirmishBatch.DEFAULT_MAP_ID), "tier": int(o.get("tier", str(SkirmishBatch.DEFAULT_TIER))),
+		"level_a": o.get("level-a", o.get("level", "normal")), "level_b": o.get("level-b", o.get("level", "normal")),
+		"minutes": float(o.get("minutes", str(SkirmishBatch.DEFAULT_MINUTES))), "swap": o.get("swap", "on") == "on",
+		"abilities": o.get("abilities", "on") == "on",
+	}
+
+
+## Runs the skirmish batch; returns the exit code (0 ok, 1 bad usage / data problems).
+func _skirmish(o: Dictionary) -> int:
+	var opts := skirmish_options(o)
+	var runs := int(o.get("runs", "10"))
+	if runs < 1:
+		printerr("batch: --runs must be at least 1")
+		return 1
+	var db := DataDB.new()
+	var errs := db.load_dir("res://data")
+	if errs.is_empty():
+		errs = SkirmishBatch.check(db, opts)
+	if not errs.is_empty():
+		for e in errs:
+			printerr("batch: " + e)
+		return 1
+	var path := str(o.get("out", ""))
+	if path.is_empty():
+		var stamp := Time.get_datetime_string_from_system().replace("-", "").replace(":", "").replace("T", "-")
+		path = "out/batch/%s_skirmish_%s_%s.jsonl" % [stamp, opts["map"], o.get("teams", "2v2")]
+	if path.is_relative_path():
+		path = ProjectSettings.globalize_path("res://").path_join(path)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		printerr("batch: cannot write %s (error %d)" % [path, FileAccess.get_open_error()])
+		return 1
+	var results: Array[Dictionary] = []
+	var t0 := Time.get_ticks_usec()
+	var ticks := 0
+	for i in runs:
+		var r := SkirmishBatch.run_one(db, opts, i)
+		results.append(r)
+		ticks += int(r["ticks"])
+		file.store_line(SkirmishBatch.line(r))
+		print(SkirmishBatch.line(r) if o.has("print-lines") else SkirmishBatch.progress(r))
+	file.close()
+	var wall := float(Time.get_ticks_usec() - t0) / 1.0e6
+	print("")
+	for line in SkirmishBatch.summary_lines(results):
+		print(line)
+	print("")
+	print("perf: wall %.2f s, simulated %.0f s (%d ticks), %d ticks per wall second" % [wall, float(ticks) / float(db.rules("sim")["tick_hz"]),
+		ticks, roundi(float(ticks) / maxf(wall, 0.001))])
 	print("lines: " + path)
 	return 0
 
@@ -346,10 +417,10 @@ static func parse_lines(lines: PackedStringArray) -> Array[Dictionary]:
 ## Returns {mode, opts, files} or {error}.
 static func parse(args: PackedStringArray) -> Dictionary:
 	if args.is_empty():
-		return {"error": "missing mode (duel, match or match-summary)"}
+		return {"error": "missing mode (duel, match, skirmish or match-summary)"}
 	var mode := args[0]
 	if not OPTIONS.has(mode):
-		return {"error": "unknown mode '%s' (duel, match or match-summary)" % mode}
+		return {"error": "unknown mode '%s' (duel, match, skirmish or match-summary)" % mode}
 	var allowed: Dictionary = OPTIONS[mode]
 	var opts := {}
 	var files: Array[String] = []
@@ -387,6 +458,9 @@ static func parse(args: PackedStringArray) -> Dictionary:
 		elif spec == "posfloat":
 			if not value.is_valid_float() or value.to_float() <= 0.0:
 				return {"error": "%s must be a number above 0, got '%s'" % [arg, value]}
+		elif spec == "tier":
+			if not value.is_valid_int() or value.to_int() < 0 or value.to_int() > 5:
+				return {"error": "%s must be a tier 0 to 5, got '%s'" % [arg, value]}
 		elif spec == "frac":
 			if not value.is_valid_float() or value.to_float() < 0.0 or value.to_float() > 1.0:
 				return {"error": "%s must be a number from 0 to 1, got '%s'" % [arg, value]}

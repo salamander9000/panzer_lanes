@@ -288,7 +288,7 @@ const _VIEW_DUEL_SCHEMA: Dictionary = {
 	"sandbox_pen_spread_frac?": "frac",   # the sandbox pen spread switch's value (SandboxSettings)
 	"sandbox_readout_range_m?": "nonneg",   # the loadout panel reads the penetration numbers at this distance
 	"maps?": "arr",   # start panel map choices {id, label, default_start, camera_margin_m?}: _check_view_references
-	"default_mode": "enum:duel|match",   # start panel Mode / --mode= default
+	"default_mode": "enum:duel|match|skirmish",   # start panel Mode / --mode= default
 	"match_start": "str",                # the start scenario of a match (checked against the map in the duel scene)
 }
 
@@ -863,6 +863,7 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"unit_marker": {"min_px": "pos", "size_px": "pos", "outline_px": "nonneg", "outline_color": "color", "friendly_color": "color",
 			"enemy_color": "color"},
 	},
+	"skirmish": {"top_px": "nonneg", "font_size": "pos", "color": "color", "text": "str"},
 	"indicator": {
 		"font_size": "pos",
 		"left_px": "nonneg",
@@ -1724,6 +1725,9 @@ func _load_rules(root: String) -> void:
 			"match":
 				_check_obj(d, _MATCH_RULES_SCHEMA, rel, "")
 				_check_match_rules(d, rel)
+			"skirmish":
+				_check_obj(d, _SKIRMISH_RULES_SCHEMA, rel, "")
+				_check_skirmish_rules(d, rel)
 		_rules[name] = _freeze(d)
 	for required in ["sim", "armour"]:
 		if not _rules.has(required) and not FileAccess.file_exists("%s/rules/%s.json" % [root, required]):
@@ -1846,6 +1850,8 @@ func _load_ai(root: String) -> void:
 		elif name == "match":
 			_check_obj(d, _AI_MATCH_SCHEMA, rel, "")
 			_check_ai_match(d, rel)
+		elif name == "skirmish":
+			_check_obj(d, _AI_SKIRMISH_SCHEMA, rel, "")
 		_ai[name] = _freeze(d)
 
 
@@ -3832,6 +3838,16 @@ const _MATCH_RULES_SCHEMA: Dictionary = {
 	"brain": {"think_s": "pos", "follow_gap_m": "nonneg", "aim_tolerance_deg": "nonneg", "fan_slots": "int+", "fan_spacing_m": "nonneg", "stop_range_frac": "frac"},
 }
 const _MATCH_SLOTS: Array[String] = ["armoured_car", "halftrack", "at_halftrack", "truck"]
+const _SKIRMISH_RULES_SCHEMA: Dictionary = {
+	"features": {"waves": "bool", "structures": "bool", "depots": "bool", "economy": "bool"},
+	"respawn_s": "pos",
+	"respawn_ring_m": "nonneg",
+	"kill_score": "obj",
+}
+const _AI_SKIRMISH_SCHEMA: Dictionary = {
+	"brain": {"focus_lowest": "bool", "spread_m": "nonneg", "soft_range_m": "nonneg", "soft_margin_m": "nonneg", "soft_s": "pos",
+		"view_s": "pos", "view_jump_m": "pos"},
+}
 
 
 func _load_units(root: String) -> void:
@@ -3880,6 +3896,19 @@ func _check_unit_arc(w: Dictionary, rel: String) -> void:
 
 
 ## Cross-key checks of `rules/match.json`: composition entries, side tables, respawn list.
+## `rules/skirmish.json`: `kill_score` maps a team size (whole number >= 1, as a string key) to the kills to win (whole number >= 1), at least one entry.
+func _check_skirmish_rules(d: Dictionary, rel: String) -> void:
+	var ks: Variant = d.get("kill_score")
+	if not (ks is Dictionary):
+		return
+	if (ks as Dictionary).is_empty():
+		_err(rel, "kill_score", "needs at least one entry (team size -> kills)")
+	for key: String in ks:
+		if not key.is_valid_int() or key.to_int() < 1:
+			_err(rel, "kill_score." + key, "the key must be a team size (a whole number >= 1)")
+		_check_value(ks[key], "int+", rel, "kill_score." + key)
+
+
 func _check_match_rules(d: Dictionary, rel: String) -> void:
 	var comp: Variant = d.get("composition")
 	if comp is Array:

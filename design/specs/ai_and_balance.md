@@ -548,6 +548,29 @@ var cmd: TankCommand = bot.command_for_tick(match)          # once per tick befo
   fewer / weaker HQ bunkers or a smaller HQ (hp 3000 is about 40 hits while a bunker kills a tank in 5), the HQ in range of a shell from the depot ring, an HQ gate that
   does not need the depot to be held for minutes (the depot flips back in 20-120 s). The 5v2 controlled push still ends the match (HQ down at 14:25).
 
+### Skirmish bots (ADR 0043, `sim/ai/skirmish_bot.gd`, `data/ai/skirmish.json`)
+
+[`SkirmishBot`](../../sim/ai/skirmish_bot.gd) is the duel brain plus the minimum team behaviour, no lanes, waves or shop. `MatchBot` hands a seat to it when the
+match is a skirmish (`MatchBot.skirmish`, role / mode for the name tags and F3), so the game's `MatchBotController` and the HUD need nothing new. The hooks it
+sets on its `DuelBot` (all existed for the match brain; two tiny ones are new: `set_search_index`, `wake`):
+- **Target: lowest hp first.** `focus_lowest_hp`: among the enemy tanks the **team** sees (`BotViewCache`, what a player sees) within fire range, the one with the
+  fewest hp (hp fraction of the sighting x max hp), ties the nearer, then the lower id; none in range: the nearest one seen. Tested with two visible enemies.
+- **Spread.** The stand-off point at the target moves sideways by `LanePath.slot_offset(place in team) x spread_m` (`goal_side_m`), so allies do not choose the same
+  spot; allied tanks and wrecks within `soft_range_m` are circles the steering rays go round (`set_soft_obstacles`, refreshed every `soft_s`).
+- **Search.** No enemy seen: the duel brain walks its search points (the enemy `hq` start places, then the map centre and quarter points); each bot starts at the
+  point of its team place, so the team fans out; after a respawn the bot thinks at once (`wake`).
+- **Cover and reload** are the duel brain's as before (hide behind a house to reload / when hurt, retreat); allies never block the line of fire (ADR 0034:
+  shells pass allied tanks), so no extra line-of-fire check against allies is needed or made.
+- **First batch (2026-12-01, `tools/batch.sh skirmish --teams 2v2 --runs 4 --seed 1`, tier 2, `normal`, 10 minute cap, with the first guess of 10 / 15 / 20 kills):** 1 of 4 ended
+  by kill score (549 s), 3 timed out at 600 s with 6 / 9 / 12 kills: about 1.1 kills per minute for four bots, which is the duel's rate (a duel takes
+  ~90 s per kill) times two pairs. Bots spend 33-60 % of the time behind cover (reload / hp), the rest engage, flank or search. That is why the shipped
+  `kill_score` is 3 / 6 / 9 / 15 (estimated): about 5 min for a 2v2 of bots; the human player in the middle is expected to be faster. Stuck 5-15 per run. With the shipped 3 / 6 / 9 / 15 (same seeds): 2v2 3 of 4 ended by kill score (279-369 s), run 0 timed out at 4:5 (a stalemate: both teams in cover); one 3v3 ended 7:9 at 312 s. Open: a time limit or a bot that pushes a passive enemy harder.
+- **Batch** `tools/batch.sh skirmish [--runs 10] [--seed 1] [--map skirmish_01] [--teams 2v2] [--tier 2] [--level normal] [--minutes 10] [--swap on|off] [--abilities on|off] [--out path] [--print-lines]`
+  ([`SkirmishBatch`](../../tools/skirmish_batch.gd), every seat a `SkirmishBot`, tier picks from the run's seed, odd runs swap the sides): one line per run
+  (winner, score, target, length, stuck, bot errors), JSON lines in `out/batch/<stamp>_skirmish_<map>_<teams>.jsonl` (per seat: tank, kills, deaths, shots, stuck), then wins by
+  side, draws, time-outs, mean / longest length, kills per run.
+- Tests `tests/sim/test_skirmish.gd` (target pick, spread offsets, search points, a whole 2v2 ends by kill score and repeats), `tests/unit/test_skirmish_view.gd`.
+
 ### Match batch (3.8 tool half, `tools/match_batch.gd`)
 
 ```bash

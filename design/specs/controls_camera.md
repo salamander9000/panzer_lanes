@@ -73,6 +73,20 @@ in a small start panel), restart key R. Launch: `tools/play.sh res://game/duel/d
   Allied bots get `world.json` `tank.ally_marker_color` (light cyan) on their ground plate instead of the enemy red (B179).
   `FxView._remove_unit_fx` no longer errors on a wreck-smoke holder that already freed itself (log spam in David's 5v5).
 
+### Skirmish (ADR 0043)
+
+- **Start panel**: Mode `Skirmish` beside Duel and Match (`duel.json` `skirmish`; offered on a map whose `hq` start has places for both teams). Choosing it
+  moves the Map to `skirmish_01` and shows **Teams** (1v1 / 2v2 / 3v3 / 5v5; each mode starts with its own default: 2v2 for Skirmish, `default_teams` for Match) and
+  **Tier** (0 / 1 / 2, default 2 = the tier of the default player tank pz4g; the tier of the bots' tanks). The Start option is fixed to the map's `hq`
+  start, the player's tank list is the whole sandbox list, the opponent tank pick is not used (bots take role-mixed stock tanks of the Tier; the Opponent
+  option is their level, `still` = idle tanks, `none` = the free-roam duel). The player's loadout and crew are the sandbox's; his allies get his crew, the
+  other team the opponent seat's.
+- **Command line**: `--mode=skirmish [--teams=1v1|2v2|3v3|5v5] [--tier=0..5] [--map=ID] [--start=NAME] [--opponent=...]` (the Mode picks `skirmish_01`
+  and 2v2 unless `--map=` / `--teams=` name others).
+- **HUD**: "Kills 4 : 2" (own team first, `SkirmishHud`) at the top centre; the respawn line; the usual end banner YOU WIN / YOU LOSE / draw on `match_ended`
+  (reason `kill_score`), R restarts. No gold counter, item bar, shop, clock, wave line or HQ bars (nothing to show: no economy, waves or structures).
+  Tests `tests/unit/test_skirmish_view.gd`.
+
 ### Target-practice duel (roadmap 1.5)
 
 Launch: `tools/play.sh res://game/duel/duel.tscn` (it is also the project's main scene now). A start panel picks your

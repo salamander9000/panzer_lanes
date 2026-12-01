@@ -121,6 +121,9 @@ func _text(pos: Vector2, text: String, font_size: int, color: Color, align: Hori
 func _draw() -> void:
 	if _match == null or not _match.state.match_mode:
 		return
+	if _match.state.match_rules != null and _match.state.match_rules.skirmish:   # no waves, structures or depots: the respawn line and the score ([SkirmishHud])
+		_draw_respawn()
+		return
 	_draw_super_rings()
 	_draw_unit_markers()
 	_draw_unit_bars()

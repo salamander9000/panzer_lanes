@@ -13,7 +13,7 @@ extends Node3D
 ##
 ## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
 ## [--map=duel_arena|front_01|lanes_01|lanes_02|skirmish_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
-## [--mode=duel|match] [--teams=1v1|3v3|5v5] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
+## [--mode=duel|match|skirmish] [--teams=1v1|2v2|3v3|5v5] [--tier=0|1|2] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
 ## [--info-plates=full|compact|off] [--threat-cue=on|off] [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
 ## **The sandbox (roadmap 2.5):** one [SandboxSettings] ([member settings]) per session holds both seats' tank, loadout and crew and the
 ## switches (abilities, bot abilities, XP, pen spread). It starts from `duel.json` / `sandbox.json` ([method SandboxSettings.defaults]), the
@@ -37,6 +37,11 @@ extends Node3D
 ## structures and depot colours ([MapView], [ObjectiveView]). A match starts at the HQs (`duel.json` `match_start`; `--start=` wins) with the
 ## chosen opponent on team 1 (its tank respawns too). The duel rules are off: a death is no LOSS, the banner comes with `match_ended`.
 ## `tools/shot.sh` / `godot --path . -- --autostart --mode=match --map=lanes_01 --ff=900 --opponent=none` shows a match after 30 s.
+## **Skirmish (ADR 0043):** the start panel's Mode `Skirmish` or `--mode=skirmish` ([member _skirmish]): the match core without waves, structures, gold,
+## shop or items (`rules/skirmish.json`), on the skirmish map (`duel.json` `skirmish.map`, `--map=` wins; start `hq`), Teams `NvN` (`--teams=`, default 2v2),
+## the player (seat 0, his own tank and loadout) + bot allies vs bots that drive stock tanks of the chosen Tier (`--tier=N`, the Tier option of the panel;
+## role-mixed, picked from the seed, [MatchTeams.make_skirmish_setup]). Tanks respawn after a fixed time; the first team to the kill score wins
+## (`match_ended`, the HUD banner YOU WIN / YOU LOSE, R restarts); the top of the screen shows the score ([SkirmishHud]).
 ## **Teams (B127):** Mode Match has a Teams option (`duel.json` `teams`, default `5v5`; `--teams=1v1|3v3|5v5`): the player is seat 0 on team 0, seat 1 is
 ## the opponent pick on the other side, the other seats take their side's tier 0 tanks ([MatchTeams], [MatchSeats]); every seat but the player's is a
 ## [MatchBotController] at the Opponent's level (`still`: idle tanks; `none`: a one-seat match, Teams ignored). 1v1 uses a match bot too.
@@ -68,6 +73,10 @@ var _map_id: String = ""
 var _maps: Array[Dictionary] = []   # MapMath.map_choices of duel.json
 var _opponent: String = "normal"
 var _teams: String = "5v5"        # Mode Match: Teams (`NvN`, MatchTeams); 1v1 = one seat per team
+var _skirmish: bool = false       # Mode: Skirmish (start panel / --mode=skirmish): MatchSetup.skirmish, no lanes match
+var _tier: int = 2                # Mode Skirmish: the tier of the bots' tanks (`duel.json` `skirmish.default_tier`, --tier=N)
+var _map_arg: bool = false        # --map= given: it wins over the map a mode picks
+var _teams_arg: bool = false      # --teams= given: it wins over the default of the mode
 var _match_mode: bool = false     # Mode: Match (start panel / --mode=match); the next match gets MatchSetup.match_rules
 var _place_arg: Dictionary = {}   # tank id -> Vector3(x, z, heading_deg) from --player-at / --target-at
 var _seed_arg: int = -1
@@ -117,6 +126,7 @@ var _outline_on: bool = false
 var _cam: CameraRig = CameraRig.new()
 var _hud: Hud = Hud.new()
 var _match_hud: MatchHud = MatchHud.new()
+var _skirmish_hud: SkirmishHud = SkirmishHud.new()   # Mode Skirmish: the kill score at the top
 var _minimap: Minimap = Minimap.new()
 var _start_panel: StartPanel = StartPanel.new()
 var _pause_menu: PauseMenu = PauseMenu.new()
@@ -158,6 +168,8 @@ func _ready() -> void:
 	_match_hud.setup(_cfg["hud"], _cfg["world"]["map"]["objective"]["team_colors"])
 	_match_hud.toast_requested.connect(_hud.show_toast)
 	_ui.add_child(_match_hud)   # over the HUD: its respawn line and HQ bars; the end banner is the HUD's
+	_skirmish_hud.setup(_cfg["hud"])
+	_ui.add_child(_skirmish_hud)
 	_econ_hud.setup(_db, _cfg["hud"], str(_cfg["controls"]["shop_key"]))
 	_econ_hud.toast_requested.connect(_hud.show_toast)
 	_ui.add_child(_econ_hud)
@@ -179,8 +191,16 @@ func _ready() -> void:
 	_maps = MapMath.map_choices(duel_cfg, _map_id, _start_name)
 	_opponent = String(duel_cfg["default_opponent"])
 	_match_mode = String(duel_cfg["default_mode"]) == "match"
+	_skirmish = String(duel_cfg["default_mode"]) == "skirmish"
 	_teams = String(duel_cfg.get("default_teams", "5v5"))
+	var skirmish_cfg: Dictionary = duel_cfg.get("skirmish", {})
+	_tier = int(skirmish_cfg.get("default_tier", _tier))
 	var autostart := _parse_args()
+	if _skirmish and not skirmish_cfg.is_empty():   # the Mode picks its map and Teams default unless the command line named them
+		if not _map_arg:
+			_map_id = String(skirmish_cfg["map"])
+		if not _teams_arg:
+			_teams = String(skirmish_cfg["default_teams"])
 	if not _db.has_map(_map_id):
 		_cli_problems.append("unknown map '%s'" % _map_id)
 	elif not _start_arg:
@@ -191,9 +211,11 @@ func _ready() -> void:
 	_sim_rules = SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"))   # once: the start panel's map and every later use
 	var map_def := MapDef.from_dict(_map_id, _db.map(_map_id), _sim_rules)
 	_start_panel.match_start = String(duel_cfg["match_start"])   # the Teams sizes a map can host (its HQ places per team)
+	_start_panel.skirmish_cfg = skirmish_cfg
+	_start_panel.skirmish_tier = _tier
 	_start_panel.setup(_db, map_def.start_names(), settings.player.tank_id, settings.bot.tank_id, _start_name, _opponent,
 		_cfg["hud"]["menu"], settings, _cfg["controls"]["abilities"], _maps, _map_id,
-		"match" if _match_mode else "duel", _cfg["duel"].get("teams", []), _teams)
+		"skirmish" if _skirmish else ("match" if _match_mode else "duel"), _cfg["duel"].get("teams", []), _teams)
 	_start_panel.start_requested.connect(_on_start_requested)
 	_ui.add_child(_start_panel)
 	_pause_menu.setup(_cfg["hud"]["menu"], _db, settings)
@@ -266,13 +288,20 @@ func _parse_args() -> bool:
 		elif arg.begins_with("--teams="):
 			if MatchTeams.is_known(_cfg["duel"], arg.substr(8)):
 				_teams = arg.substr(8)
+				_teams_arg = true
 			else:
 				_cli_problems.append("unknown teams '%s' (%s)" % [arg.substr(8), " / ".join(MatchTeams.ids(_cfg["duel"]))])
 		elif arg.begins_with("--mode="):
-			if arg.substr(7) in ["duel", "match"]:
+			if arg.substr(7) in ["duel", "match", "skirmish"]:
 				_match_mode = arg.substr(7) == "match"
+				_skirmish = arg.substr(7) == "skirmish"
 			else:
-				_cli_problems.append("unknown mode '%s' (duel or match)" % arg.substr(7))
+				_cli_problems.append("unknown mode '%s' (duel, match or skirmish)" % arg.substr(7))
+		elif arg.begins_with("--tier="):
+			if arg.substr(7).is_valid_int() and int(arg.substr(7)) >= 0 and int(arg.substr(7)) <= 5:
+				_tier = int(arg.substr(7))
+			else:
+				_cli_problems.append("unknown tier '%s' (0 to 5)" % arg.substr(7))
 		elif arg.begins_with("--loadout-player="):
 			loadout_player_arg = _parse_loadout(arg.substr(17))
 		elif arg.begins_with("--loadout-target="):
@@ -331,6 +360,7 @@ func _parse_args() -> bool:
 			_start_arg = true
 		elif arg.begins_with("--map="):
 			_map_id = arg.substr(6)
+			_map_arg = true
 		elif arg.begins_with("--seed="):
 			_seed_arg = int(arg.substr(7))
 		elif arg.begins_with("--scheme="):
@@ -410,16 +440,22 @@ func _on_start_requested(player_tank: String, target_tank: String, start: String
 	if _start_panel.selected_map() != "":
 		_map_id = _start_panel.selected_map()
 	_match_mode = _start_panel.selected_mode() == "match"
+	_skirmish = _start_panel.selected_mode() == "skirmish"
 	_teams = _start_panel.selected_teams()
+	_tier = _start_panel.selected_tier()
 	_start_match()
 
 
 ## The [MatchSetup] of the next match: the duel's map and start, the reverse-steering override and the sandbox [member settings]
 ## (seats with loadouts and crews, abilities, crew XP). The one place the match setup is built.
-func _make_setup() -> MatchSetup:
+func _make_setup(p_seed: int = 0) -> MatchSetup:
 	var duel_cfg: Dictionary = _cfg["duel"]
 	var setup: MatchSetup = null
-	if _match_mode and not Opponent.is_none(_opponent):
+	if _skirmish and not Opponent.is_none(_opponent):
+		# a skirmish: the player + his allies against the other side, stock tanks of the chosen tier, on the `hq` start places
+		var sk_start := _start_name if _start_arg else String((duel_cfg.get("skirmish", {}) as Dictionary).get("start", "hq"))
+		setup = MatchTeams.make_skirmish_setup(_db, settings, _map_id, sk_start, MatchTeams.per_team(_teams), _tier, p_seed)
+	elif _match_mode and not Opponent.is_none(_opponent):
 		# seats of the chosen Teams: the player + his allies against the other side (1v1: the two picks)
 		var start_name := _start_name if _start_arg else String(duel_cfg["match_start"])   # a match starts at the HQs
 		setup = MatchTeams.make_setup(_db, settings, _map_id, start_name, MatchTeams.per_team(_teams),
@@ -443,8 +479,8 @@ func _start_match() -> void:
 	_teardown_match()
 	if _match_mode:
 		MatchPick.fix_opponent(_db, settings)   # a match needs two sides
-	var setup := _make_setup()
 	var seed_value := _seed_arg if _seed_arg >= 0 else int(Time.get_ticks_usec() & 0x7fffffff)
+	var setup := _make_setup(seed_value)
 	_match = Match.new(_db, setup, seed_value)
 	if not _match.errors.is_empty():
 		_show_error("Match setup failed: " + ", ".join(_match.errors))
@@ -454,7 +490,7 @@ func _start_match() -> void:
 		_error_label.text = ""   # an earlier failed start is fixed
 	settings.apply_to_match(_match)   # the pen spread switch
 	_apply_placement()
-	print("duel: %s seed %d (%s vs %s, start %s%s)" % ["match mode" if _match_mode else "match", seed_value, settings.player.tank_id,
+	print("duel: %s seed %d (%s vs %s, start %s%s)" % ["skirmish" if _skirmish else ("match mode" if _match_mode else "match"), seed_value, settings.player.tank_id,
 		"none" if _match.state.tanks.size() < 2 else settings.bot.tank_id, _match.state.start_name,
 		", %d tanks" % _match.state.tanks.size() if _match.state.tanks.size() > 2 else ""])
 	_player_id = 0
@@ -466,6 +502,7 @@ func _start_match() -> void:
 	_make_controllers()
 	_hud.bind(_match, _player_id, _cam, _player, _views, _sight)
 	_match_hud.bind(_match, _player_id, _cam, _sight, _units)
+	_skirmish_hud.bind(_match, _player_id)
 	_econ_hud.bind(_match, _player_id, _cam)
 	_items.bind(_match, _player_id)
 	_shop.bind(_match, _player_id)
@@ -650,6 +687,7 @@ func _back_to_start() -> void:
 	_teardown_match()
 	_hud.unbind()
 	_match_hud.unbind()
+	_skirmish_hud.unbind()
 	_econ_hud.unbind()
 	_items.unbind()
 	_shop.unbind()

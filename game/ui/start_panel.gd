@@ -16,14 +16,23 @@ var _maps: Array[Dictionary] = []   # [method MapMath.map_choices]
 var _map: OptionButton = OptionButton.new()
 var _start: OptionButton = OptionButton.new()
 var _opponent: OptionButton = OptionButton.new()
-var _mode: OptionButton = OptionButton.new()   # Duel | Match (match mode, the Phase 3 match core)
-var _teams: OptionButton = OptionButton.new()   # Mode Match: 1v1 | 3v3 | 5v5 (`duel.json` `teams`), shown for Match only
+var _mode: OptionButton = OptionButton.new()   # Duel | Match (match mode, the Phase 3 match core) | Skirmish (ADR 0043)
+var _teams: OptionButton = OptionButton.new()   # Modes Match and Skirmish: 1v1 | 2v2 | 3v3 | 5v5 (`duel.json` `teams`), shown for those only
+var _tier: OptionButton = OptionButton.new()    # Mode Skirmish: the tier of the bots' tanks (`duel.json` `skirmish.tiers`)
+var _tier_label: Label = Label.new()
+var _wanted_match_teams: int = -1   # the Teams entry each of the two modes starts with (their defaults), and the Mode the panel is in
+var _wanted_skirmish_teams: int = -1
+var _last_mode: String = "duel"
 var _teams_label: Label = Label.new()
 var _wanted_teams: int = -1   # the Teams entry last picked (or the default): it comes back on a map that fits it
 var _teams_note: Label = Label.new()   # why some Teams sizes are greyed on the chosen map ("front_01: 1 HQ place per team")
 ## The map start a match uses (`duel.json` `match_start`, set before [method setup]); its places per team cap the Teams sizes
 ## ("" = no cap).
 var match_start: String = ""
+## `duel.json` `skirmish` (set before [method setup]): `map` (the Map the Mode picks), `start` (the start scenario whose places cap the Teams sizes),
+## `default_teams`, `tiers` {id, label}; empty = no Skirmish mode. [member skirmish_tier] pre-selects the Tier.
+var skirmish_cfg: Dictionary = {}
+var skirmish_tier: int = 2
 var _saved_player: SandboxSettings.Seat = null   # the player's duel seat while Mode Match shows the tier 0 pick (restored on Duel)
 
 
@@ -84,9 +93,18 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 	_mode.set_item_metadata(0, "duel")
 	_mode.add_item("Match")
 	_mode.set_item_metadata(1, "match")
+	if not skirmish_cfg.is_empty():
+		_mode.add_item("Skirmish")
+		_mode.set_item_metadata(2, "skirmish")
 	_mode.item_selected.connect(func(i: int) -> void:
-		if i == 1:
+		var mode := String(_mode.get_item_metadata(i))
+		if mode != _last_mode:   # each mode starts with its own Teams default
+			_wanted_teams = _wanted_skirmish_teams if mode == "skirmish" else _wanted_match_teams
+			_last_mode = mode
+		if mode == "match":
 			_pick_match_map()
+		elif mode == "skirmish":
+			_pick_skirmish_map()
 		_sync_mode())
 	pairs.push_front(["Mode", _mode])
 	for i in teams_choices.size():
@@ -94,8 +112,22 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 		_teams.set_item_metadata(i, str((teams_choices[i] as Dictionary)["id"]))
 		if str((teams_choices[i] as Dictionary)["id"]) == default_teams:
 			_teams.select(i)
-	_wanted_teams = _teams.selected
+	_wanted_match_teams = _teams.selected
+	_wanted_skirmish_teams = _teams.selected
+	for i in _teams.item_count:   # the Skirmish default (`duel.json` `skirmish.default_teams`)
+		if String(_teams.get_item_metadata(i)) == String(skirmish_cfg.get("default_teams", "")):
+			_wanted_skirmish_teams = i
+	_wanted_teams = _wanted_skirmish_teams if default_mode == "skirmish" else _wanted_match_teams
+	_last_mode = default_mode
 	_teams.item_selected.connect(func(i: int) -> void: _wanted_teams = i)
+	var tiers: Array = skirmish_cfg.get("tiers", [])
+	for i in tiers.size():
+		_tier.add_item(str((tiers[i] as Dictionary)["label"]))
+		_tier.set_item_metadata(i, int((tiers[i] as Dictionary)["id"]))
+		if int((tiers[i] as Dictionary)["id"]) == skirmish_tier:
+			_tier.select(i)
+	if _tier.item_count > 0:
+		pairs.insert(2, ["Tier", _tier])
 	if _teams.item_count > 0:
 		pairs.insert(1, ["Teams", _teams])
 	if not _maps.is_empty():
@@ -109,8 +141,8 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 		pairs.push_front(["Map", _map])
 	for pair: Array in pairs:
 		if pair[1] == _mode:
-			_mode.select(1 if default_mode == "match" else 0)
-		var l := _teams_label if pair[1] == _teams else Label.new()
+			_mode.select(maxi(_mode_index(default_mode), 0))
+		var l := _teams_label if pair[1] == _teams else (_tier_label if pair[1] == _tier else Label.new())
 		l.text = pair[0]
 		row.add_child(l)
 		var o: OptionButton = pair[1]
@@ -121,14 +153,15 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 	box.add_child(_teams_note)
 	var help := Label.new()
 	var keys: Dictionary = abilities_cfg.get("keys", {"Q": "Q", "E": "E"})
-	_sandbox.changed.connect(func() -> void:   # a match needs two sides: the opponent follows the player's pick
+	_sandbox.changed.connect(func() -> void:   # a match needs two sides: the opponent follows the player's pick (a skirmish picks its bots' tanks itself)
 		if selected_mode() == "match" and MatchPick.fix_opponent(_db, settings) != "":
 			_sandbox.refresh())
 	var picks: Array = abilities_cfg.get("pick_keys", ["1", "2", "3"])
 	help.text = ("W/S drive, A/D turn (F1: screen-relative scheme)   Mouse aims   LMB fire   RMB look further   Wheel zoom\n" \
 			+ "%s / %s abilities   %s-%s pick a crew skill on level-up   F2 third person   F3 bot debug   F4 hit boxes   R restart   Esc menu\n" \
 			% [keys["Q"], keys["E"], picks[0], picks[picks.size() - 1]]) \
-			+ "Match mode: you start in a tier 0 tank, B opens the shop at your HQ, keys 1-4 use items; Teams: you + bot allies vs bots"
+			+ "Match mode: you start in a tier 0 tank, B opens the shop at your HQ, keys 1-4 use items; Teams: you + bot allies vs bots\n" \
+			+ "Skirmish: no waves, no gold; you + bot allies vs bots in tanks of the chosen Tier (the opponent tank pick is not used); first team to the kill score wins"
 	help.add_theme_font_size_override("font_size", 14)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(help)
@@ -141,6 +174,8 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 	box.add_child(go)
 	if selected_mode() == "match":
 		_pick_match_map(false)   # a given map that hosts a match stays (the Teams size is capped instead)
+	elif selected_mode() == "skirmish" and not map_supports_skirmish(selected_map()):
+		_pick_skirmish_map()
 	_sync_mode()
 	go.grab_focus.call_deferred()
 
@@ -149,7 +184,20 @@ func _selected_opponent() -> String:
 	return String(_opponent.get_item_metadata(_opponent.selected))
 
 
-## The chosen Teams id (`1v1`, `3v3`, `5v5`; "" without a Teams option). Only used in Mode Match.
+## The chosen Tier (the tier of the bots' tanks in Mode Skirmish; `skirmish_tier` without a Tier option).
+func selected_tier() -> int:
+	return skirmish_tier if _tier.item_count == 0 else int(_tier.get_item_metadata(maxi(_tier.selected, 0)))
+
+
+## The index of Mode [param mode] in the Mode option (-1 when it is not offered).
+func _mode_index(mode: String) -> int:
+	for i in _mode.item_count:
+		if String(_mode.get_item_metadata(i)) == mode:
+			return i
+	return -1
+
+
+## The chosen Teams id (`1v1`, `2v2`, `3v3`, `5v5`; "" without a Teams option). Only used in Modes Match and Skirmish.
 func selected_teams() -> String:
 	return "" if _teams.item_count == 0 else String(_teams.get_item_metadata(maxi(_teams.selected, 0)))
 
@@ -158,7 +206,7 @@ func selected_teams() -> String:
 ## than the map's [member match_start] has places for that team are greyed (with the reason below the row) and a greyed choice
 ## falls back to the largest size that fits, so Start never fails on a map too small for it.
 func _sync_teams() -> void:
-	var match_on := selected_mode() == "match"
+	var match_on := selected_mode() == "match" or selected_mode() == "skirmish"   # (both use the Teams option)
 	_teams_label.visible = match_on
 	_teams.visible = match_on
 	_teams.disabled = Opponent.is_none(_selected_opponent())
@@ -182,9 +230,10 @@ func _sync_teams() -> void:
 ## The seats per team the map [param map_id] can host in a match: the fewest places any team has in its [member match_start] start
 ## (-1 = no cap known: no [member match_start], or the map lacks that start).
 func max_per_team(map_id: String) -> int:
-	if match_start == "" or _db == null or not _db.has_map(map_id):
+	var start := String(skirmish_cfg.get("start", match_start)) if _last_mode == "skirmish" else match_start   # the start whose places the mode uses
+	if start == "" or _db == null or not _db.has_map(map_id):
 		return -1
-	var places: Variant = (_db.map(map_id).get("starts", {}) as Dictionary).get(match_start, null)
+	var places: Variant = (_db.map(map_id).get("starts", {}) as Dictionary).get(start, null)
 	if not (places is Array):
 		return -1
 	var per_team: Dictionary = {}
@@ -215,11 +264,55 @@ func map_supports_match(map_id: String) -> bool:
 func _sync_mode() -> void:
 	var can := map_supports_match(selected_map() if not _maps.is_empty() else "") and max_per_team(selected_map()) != 0
 	_mode.set_item_disabled(1, not can and _first_match_map() < 0)   # Match stays offered while some map can host it
-	if not can and _mode.selected == 1:
+	if not can and selected_mode() == "match":
 		_mode.select(0)
-	_start.disabled = selected_mode() == "match"
+	if _mode.item_count > 2:   # Skirmish needs `hq` start places for both teams (no lanes, HQs or depots)
+		var sk_ok := map_supports_skirmish(selected_map() if not _maps.is_empty() else "")
+		_mode.set_item_disabled(2, not sk_ok and _first_skirmish_map() < 0)
+		if not sk_ok and selected_mode() == "skirmish":
+			_mode.select(0)
+	_last_mode = selected_mode()
+	_start.disabled = selected_mode() == "match" or selected_mode() == "skirmish"
+	_tier_label.visible = selected_mode() == "skirmish"
+	_tier.visible = selected_mode() == "skirmish"
 	_sync_teams()
 	_sync_match_pick(selected_mode() == "match")
+
+
+## True when [param map_id] has places for both teams in the Skirmish start (`skirmish_cfg.start`, the tanks start and respawn there).
+func map_supports_skirmish(map_id: String) -> bool:
+	if skirmish_cfg.is_empty() or _db == null or not _db.has_map(map_id):
+		return false
+	var places: Variant = (_db.map(map_id).get("starts", {}) as Dictionary).get(String(skirmish_cfg["start"]), null)
+	if not (places is Array):
+		return false
+	var teams: Dictionary = {}
+	for p: Variant in places:
+		if p is Dictionary:
+			teams[int((p as Dictionary).get("team", -1))] = true
+	return teams.has(0) and teams.has(1)
+
+
+## Choosing Skirmish moves the Map to the skirmish map of `duel.json` (the Map can be changed afterwards), else to the first map that can host one.
+func _pick_skirmish_map() -> void:
+	var want := String(skirmish_cfg.get("map", ""))
+	for i in _maps.size():
+		if String(_maps[i]["id"]) == want and map_supports_skirmish(want):
+			_map.select(i)
+			_fill_starts(_db.map(want), String(_maps[i]["default_start"]))
+			return
+	var i := _first_skirmish_map()
+	if i >= 0 and not map_supports_skirmish(selected_map()):
+		_map.select(i)
+		_fill_starts(_db.map(String(_maps[i]["id"])), String(_maps[i]["default_start"]))
+
+
+## The index in the Map list of the first map that can host a skirmish (-1 = none).
+func _first_skirmish_map() -> int:
+	for i in _maps.size():
+		if map_supports_skirmish(String(_maps[i]["id"])):
+			return i
+	return -1
 
 
 ## Choosing Match on a map that cannot host it (or, with [param by_teams], not the wanted Teams size) moves the Map to the first one

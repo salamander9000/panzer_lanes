@@ -55,6 +55,47 @@ var fan_spacing_m: float = 0.0
 ## (it fires on the way), so the column behind it closes up and can shoot too.
 var stop_range_frac: float = 1.0
 var aim_tolerance_rad: float = 0.0
+## Skirmish (ADR 0043, `data/rules/skirmish.json`, [method from_skirmish]): `skirmish` true = the kill-score win, and the layers below
+## are switched by the file's `features`. In a lane match they are all on (the defaults) and nothing changes.
+var skirmish: bool = false
+var waves_on: bool = true
+var structures_on: bool = true
+var depots_on: bool = true
+var economy_on: bool = true
+## Seats of the larger team -> kills the first team needs (sorted keys through [method kills_to_win]).
+var kill_score: Dictionary = {}
+
+
+## The rules of a skirmish from `rules/skirmish.json` [param d]: the match core's respawn with one fixed delay for every tier, the feature
+## switches, the kill score table. Everything the lane match needs and a skirmish does not (waves, structures, depots, brain) stays at its
+## default; nothing reads it while the switches are off.
+static func from_skirmish(d: Dictionary, tick_hz: int) -> MatchRules:
+	var r := MatchRules.new()
+	r.skirmish = true
+	var f: Dictionary = d["features"]
+	r.waves_on = bool(f["waves"])
+	r.structures_on = bool(f["structures"])
+	r.depots_on = bool(f["depots"])
+	r.economy_on = bool(f["economy"])
+	r.respawn_s.append(float(d["respawn_s"]))
+	r.respawn_ring_m = float(d["respawn_ring_m"])
+	for k: String in d["kill_score"]:
+		r.kill_score[int(k)] = int(d["kill_score"][k])
+	return r
+
+
+## Kills the first team needs to win a skirmish with [param per_team] seats in the larger team: the entry of `kill_score` for that size,
+## else the entry of the largest smaller size, else the smallest entry.
+func kills_to_win(per_team: int) -> int:
+	var sizes: Array = kill_score.keys()
+	sizes.sort()
+	if sizes.is_empty():
+		return 1
+	var pick: int = sizes[0]
+	for s: int in sizes:
+		if s <= per_team:
+			pick = s
+	return int(kill_score[pick])
 
 
 static func from_dict(d: Dictionary, tick_hz: int) -> MatchRules:

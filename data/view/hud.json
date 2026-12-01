@@ -793,6 +793,13 @@
     "lose_text": "YOU LOSE",
     "draw_text": "DRAW"
   },
+  "skirmish": {
+    "note": "Skirmish HUD (game/ui/skirmish_hud.gd, ADR 0043): the kill score at the top centre, own team first (text: own kills, enemy kills). Pixels at 1920x1080.",
+    "top_px": 14,
+    "font_size": 30,
+    "color": [1, 1, 1, 1.0],
+    "text": "Kills %d : %d"
+  },
   "economy": {
     "note": "Match economy HUD (game/ui/economy_hud.gd), pixels at 1920x1080 (the canvas stretches). gold: top-left counter, the bounty on your tank under it, then the tank line (name, tier, role). popup: wave gold floats up from where the unit died (world_*), bounty / assist / depot gold is a short line under the tank line (line_*); popups of one reason within merge_radius_m and merge_ticks are summed (depots paying the same tick, a wave kill shared). tier_notice: a banner when a tier unlocks. shop_hint: the 'B: Shop' line while the own living tank is inside the shop radius. texts: sim shop / item refusal reasons -> words (an empty text shows no toast).",
     "gold": {"left_px": 18, "top_px": 14, "font_size": 30, "color": [1.0, 0.85, 0.3, 1.0], "text": "Gold %d", "bounty_size": 16, "bounty_color": [0.95, 0.7, 0.55, 1.0], "bounty_text": "Bounty on you: %d", "tank_size": 17, "tank_color": [0.9, 0.92, 0.85, 1.0], "tank_text": "%s  T%d  %s", "line_gap_px": 6},

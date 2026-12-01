@@ -7,8 +7,10 @@ extends RefCounted
 ## Problems that make match mode impossible on [param map] with [param db] (empty = fine): `rules/match.json` missing, a
 ## structure objective without a map obstacle of the same id, a team without an HQ / spawn, no lanes, or (with `hq_needs_depot`)
 ## a team whose HQ could never be damaged because the map gives it no depot.
-static func check(db: DataDB, map_id: String, teams_with_seats: Array[int]) -> PackedStringArray:
+static func check(db: DataDB, map_id: String, teams_with_seats: Array[int], skirmish: bool = false, seats_per_team: Array[int] = []) -> PackedStringArray:
 	var out := PackedStringArray()
+	if skirmish:
+		return _check_skirmish(db, map_id, seats_per_team)
 	if not db.has_rules("match"):
 		out.append("match mode needs data/rules/match.json")
 		return out
@@ -57,9 +59,50 @@ static func check(db: DataDB, map_id: String, teams_with_seats: Array[int]) -> P
 	return out
 
 
+## Problems that make a skirmish impossible on [param map_id]: `rules/skirmish.json` missing, or a team whose seats (`seats_per_team[team]`)
+## have fewer places in the map's `hq` start than seats (the tanks respawn there, [method Respawn.spawn_point]). Lanes, HQs and depots are
+## not needed while the file's features are off; a feature that is on needs what the lane match needs (not supported: the check says so).
+static func _check_skirmish(db: DataDB, map_id: String, seats_per_team: Array[int]) -> PackedStringArray:
+	var out := PackedStringArray()
+	if not db.has_rules("skirmish"):
+		out.append("skirmish mode needs data/rules/skirmish.json")
+		return out
+	var features: Dictionary = db.rules("skirmish")["features"]
+	for k: String in features:
+		if bool(features[k]):
+			out.append("skirmish mode: feature '%s' is on, but only the lane match runs it (use match mode)" % k)
+	var places: Dictionary = {}
+	for e: Dictionary in (db.map(map_id)["starts"] as Dictionary).get("hq", []):
+		places[int(e["team"])] = int(places.get(int(e["team"]), 0)) + 1
+	for team in seats_per_team.size():
+		if seats_per_team[team] > int(places.get(team, 0)):
+			out.append("skirmish mode: map '%s' has %d `hq` start places for team %d, %d seats (tanks respawn there)" % [
+					map_id, int(places.get(team, 0)), team, seats_per_team[team]])
+	return out
+
+
 ## Fills [param state] (tanks already placed) for match mode.
-static func setup(state: MatchState, db: DataDB, rules: SimRules) -> void:
+## A [param skirmish] gets the rules of `rules/skirmish.json` and nothing else: no lane paths, structures or depots (ADR 0043).
+static func setup(state: MatchState, db: DataDB, rules: SimRules, skirmish: bool = false) -> void:
 	state.match_mode = true
+	if skirmish:
+		state.match_rules = MatchRules.from_skirmish(db.rules("skirmish"), rules.tick_hz)
+		for team in 2:
+			var side := ""
+			for t in state.tanks:
+				if t.team == team:
+					side = t.def.side
+					break
+			state.team_sides[team] = side
+		var most := 1
+		for team in 2:
+			var n := 0
+			for t in state.tanks:
+				if t.team == team:
+					n += 1
+			most = maxi(most, n)
+		state.kill_target = state.match_rules.kills_to_win(most)
+		return
 	var mr := MatchRules.from_dict(db.rules("match"), rules.tick_hz)
 	state.match_rules = mr
 	for id in mr.unit_ids():

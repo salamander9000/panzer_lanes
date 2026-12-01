@@ -49,11 +49,12 @@ func test_per_team_reads_the_id() -> void:
 	assert_eq(MatchTeams.per_team("3v5"), 1, "unequal teams are not a Teams id")
 
 
-func test_the_data_offers_1v1_3v3_5v5_with_5v5_default() -> void:
+func test_the_data_offers_1v1_2v2_3v3_5v5_with_5v5_default() -> void:
 	var cfg: Dictionary = _db.view("duel")
-	assert_eq(MatchTeams.ids(cfg), PackedStringArray(["1v1", "3v3", "5v5"]))
+	assert_eq(MatchTeams.ids(cfg), PackedStringArray(["1v1", "2v2", "3v3", "5v5"]))
 	assert_eq(cfg["default_teams"], "5v5")
 	assert_true(MatchTeams.is_known(cfg, "3v3"))
+	assert_true(MatchTeams.is_known(cfg, "2v2"))
 	assert_false(MatchTeams.is_known(cfg, "4v4"))
 
 
@@ -147,7 +148,9 @@ func test_start_panel_shows_teams_for_match_only() -> void:
 	assert_false(panel._teams.visible or panel._teams_label.visible, "hidden in Duel")
 	panel._mode.select(1)
 	panel._mode.item_selected.emit(1)
-	panel._teams.select(1)
+	for i in panel._teams.item_count:
+		if panel._teams.get_item_metadata(i) == "3v3":
+			panel._teams.select(i)
 	assert_eq(panel.selected_teams(), "3v3")
 
 

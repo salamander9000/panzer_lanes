@@ -641,6 +641,37 @@ builds NvN setups and a 5v5 bot match hash is pinned, B127; [5v5 seats and the m
 - **Batch**: [`tools/batch.sh match`](ai_and_balance.md#match-batch-38-tool-half-toolsmatch_batchgd); first numbers in
   [ai_and_balance](ai_and_balance.md#match-brain-37-sim).
 
+### Skirmish (ADR 0043, sim + data + game)
+
+The first step of "small fights first": 2v2 / 3v3 with bots on the small map `skirmish_01`, no waves, no gold, no shop.
+- **Switches, not a new code path.** `MatchSetup.skirmish` (with `match_rules`) makes `Match` run the match core with the rules of
+  [`data/rules/skirmish.json`](../../data/rules/skirmish.json) ([`MatchRules.from_skirmish`](../../sim/units/match_rules.gd)): `features {waves, structures, depots,
+  economy}` (all `false`: `Waves.step` is not called, `MatchWorld.setup` builds no lane paths / structure units / depots, no `EconomyRules` so no `econ`, shop,
+  items, tier clock or tier-ups), `respawn_s` (one fixed number, seconds, any tier, no growth; the match still runs `Respawn.step` / `schedule`),
+  `respawn_ring_m`, `kill_score {team size -> kills}` (estimated: 1v1 3, 2v2 6, 3v3 9, 5v5 15; a size without an entry takes the next smaller one).
+  `MatchWorld.check` takes the map without lanes / HQs / depots (it needs `rules/skirmish.json` and as many `hq` start places per team as seats, since
+  the tanks respawn there; a feature switched on is refused, only the lane match runs those). `crew_xp` follows the setup (sandbox switch), not the
+  match default. The lane match is untouched (`waves_on` etc. default true; its hash did not move).
+- **Kill score** ([`Skirmish.after_shell_phase`](../../sim/units/skirmish.gd), called after the shell phase): each `tank_destroyed` with a killer tank of
+  the other team counts one for the killer's team in `MatchState.kills` (hashed only in a skirmish; unit kills, team kills and killer-less deaths count
+  for nobody). After the whole phase the first team at `kill_target` (`kills_to_win(seats of the larger team)`, set at setup) wins; both at the score in one
+  tick: the higher count wins, equal = draw. `match_ended {winner, draw, reason: "kill_score", kills [t0, t1], target}`, `state.winner` set, `Match.step`
+  then returns nothing and the tick stops (as for an HQ win). Two tanks that kill each other in one tick both count.
+- **Seats** ([`SkirmishSeats`](../../sim/units/skirmish_seats.gd)): seats interleave the teams as in [`MatchSeats`](#5v5-seats-and-match-batch-match-bots-2026-12-01);
+  seat 0 = the player's tank (team 0 is his side); every other seat takes a **stock tank of the chosen tier** from its side's roster: the built families of
+  that tier are shuffled by a stream seeded from the match seed and the team, families with a role not yet seen come first (role-mixed as far as the tier
+  has roles), the player's family leads his team's list, and the seats take the list round robin. Deterministic in the seed. Tier 0 has one family per side
+  (pz2 / stuart), tiers 1 and 2 two and four.
+- **Game**: start panel Mode `Skirmish` (data `duel.json` `skirmish`: `map` `skirmish_01`, `start` `hq`, `default_teams` `2v2`, `default_tier` 2 = the tier of the default
+  player tank, `tiers`) with Teams (1v1 / 2v2 / 3v3 / 5v5, each mode starts with its own default) and Tier; `--mode=skirmish [--teams=NvN] [--tier=N]`
+  ([controls_camera](controls_camera.md#skirmish-adr-0043)). `MatchTeams.make_skirmish_setup`: the player's loadout, his crew for his team and the opponent
+  seat's crew for the other. HUD: `SkirmishHud` "Kills 4 : 2" (own team first, `hud.json` `skirmish`) at the top centre, the respawn line of `MatchHud`, the
+  usual end banner (YOU WIN / YOU LOSE / draw), R restarts; `MatchHud` skips its clock, wave line, HQ bars and depots; no gold counter, item bar or shop
+  (no economy). The opponent `none` still gives the free-roam duel.
+- **Bots** ([ai_and_balance](ai_and_balance.md#skirmish-bots-adr-0043-simaiskirmish_botgd-dataaiskirmishjson)). **Batch**: `tools/batch.sh skirmish`.
+- Tests `tests/sim/test_skirmish.gd`, `tests/unit/test_skirmish_view.gd`. Not built: a time limit (a stalemate never ends; the batch has `--minutes`), a score for
+  structures or waves (none exist here), team-kill rules (no friendly fire, ADR 0034).
+
 ### Match pacing (ADR 0042, sim + data + bots)
 
 All three levers are optional keys of `data/rules/match.json` (no key = off; the values are estimated, final tuning of 2026-12-01, see its `note`).

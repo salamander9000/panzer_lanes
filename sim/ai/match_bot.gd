@@ -63,6 +63,8 @@ var mode_ticks: Dictionary = {}
 var shop_sent: int = 0
 ## The duel brain that runs the tank fight.
 var duel: DuelBot = null
+## Set in a skirmish (`state.match_rules.skirmish`): the skirmish brain plays the seat and everything below stays unused.
+var skirmish: SkirmishBot = null
 ## The unit gunnery (wave vehicles and structures).
 var unit_gun: BotUnitGun = null
 ## The buying plan.
@@ -128,6 +130,13 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String, p_use_abilities: bool = true) -> void:
 	seat_id = p_seat_id
+	if m.state.match_rules != null and m.state.match_rules.skirmish:   # ADR 0043: no lanes, waves or shop: the skirmish brain plays the seat
+		skirmish = SkirmishBot.new(db, m, p_seat_id, p_level, p_use_abilities)
+		duel = skirmish.duel
+		errors = skirmish.errors
+		role = skirmish.role
+		lane = -1
+		return
 	duel = DuelBot.new(db, m, p_seat_id, p_level)
 	duel.use_abilities = p_use_abilities
 	errors = duel.errors
@@ -170,6 +179,10 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String, p_use_abilitie
 func command_for_tick(m: Match) -> TankCommand:
 	if not errors.is_empty():
 		return TankCommand.new()
+	if skirmish != null:
+		var skirmish_cmd := skirmish.command_for_tick(m)
+		mode = skirmish.mode
+		return skirmish_cmd
 	var state := m.state
 	var me := state.tanks[seat_id]
 	var tick := state.tick

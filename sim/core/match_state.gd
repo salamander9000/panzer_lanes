@@ -41,6 +41,10 @@ var depots: Array[DepotState] = []
 var winner: int = -1
 ## `winner` value of a draw (both HQs destroyed in the same tick).
 const DRAW: int = 2
+## Skirmish (ADR 0043, `match_rules.skirmish`): tank kills per team so far, and the kills the first team needs ([method MatchRules.kills_to_win]).
+## Only hashed in a skirmish.
+var kills: Array[int] = [0, 0]
+var kill_target: int = 0
 ## Side per team (`germany` / `allies`): the side of the team's first seat, else the data default.
 var team_sides: Array[String] = ["", ""]
 ## Per team: the number of the next wave to spawn (= waves spawned so far).
@@ -100,6 +104,9 @@ func hash_into(ctx: HashCtx) -> void:
 		ctx.put_int(depots.size())
 		for d in depots:
 			d.hash_into(ctx)
+		if match_rules != null and match_rules.skirmish:
+			ctx.put_int(kills[0])
+			ctx.put_int(kills[1])
 
 
 ## The unit with [param unit_id] (binary search over the sorted array), null when there is none (removed or never made).
