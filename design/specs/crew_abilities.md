@@ -197,9 +197,10 @@ What the player sees, all read from the sim (no rule in `game/`): details, files
 
 ### Engagement-range presets (ADR 0043)
 
-`AbilityRules.from_db(db, hz, range_scale)` multiplies the distances listed in `rules/ranges.json` `ability_scaled` by the match's range factor (1.0 for `long`): the params
-`observe.sight_add_m` (25 -> 10 m at short) and `smoke_shell.range_m` (70 -> 29 m; the gun's own range caps it as before), and the statuses `blinded.blind_sight_m` (20 -> 8 m) and
-`ambushed.sight_cap_m` (60 -> 25 m). **Not scaled**: smoke cloud radii (`smoke_screen` 12 m, `smoke_dischargers` 9 m, `smoke_shell` 10 m), `repair_aura.radius_m` 18 m, `smoke.inside_sight_m`
+`AbilityRules.from_db(db, hz, range_scale, sight_scale)` multiplies the distances listed in `rules/ranges.json` `ability_scaled` by the match's range factor and those of `sight_scaled`
+by its sight factor (both 1.0 for `long`): `smoke_shell.range_m` (70 -> 29 m at short; the gun's own range caps it as before) by the range factor, and the sight-type numbers by the sight
+factor (short 0.45): the param `observe.sight_add_m` (25 -> 11.25 m) and the statuses `blinded.blind_sight_m` (20 -> 9 m) and `ambushed.sight_cap_m` (60 -> 27 m). The crew skill **Eagle Eye**
+(`sight_add_m` 4 / 8 / 12 m) is scaled by the sight factor too (`TankDef.apply_crew`: rank 3 is +5.4 m at short, +8.4 m at medium) and so is the binoculars item (30 m -> 13.5 m at short). **Not scaled**: smoke cloud radii (`smoke_screen` 12 m, `smoke_dischargers` 9 m, `smoke_shell` 10 m), `repair_aura.radius_m` 18 m, `smoke.inside_sight_m`
 (6 m): a tank and a cloud do not shrink. The bots' ability rules scale with the bands (`ai/abilities.json` `precision_shot.min_range_m`, the `min_goal_m` keys). The ability info cards still show the
 unscaled data numbers (view only). Tests `tests/sim/test_range_presets.gd`.
 

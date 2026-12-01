@@ -15,8 +15,8 @@ const SEED_TEAM: int = 7919
 
 
 ## A skirmish [MatchSetup] on [param map_id] with [param per_team] tanks per team. [param sides] = `[side of team 0, side of team 1]`;
-## [param player_tank] is seat 0's tank id ("" = a bot plays seat 0 too, as in the batch: it takes a tank of the tier like the others); [param tier] the tier of every other seat's tank (0..5); [param p_seed] the match seed (the
-## pick stream). [param start] is the map's start scenario (`hq`: the places the tanks respawn at). No loadouts and no crew: the caller
+## [param player_tank] is seat 0's tank id ("" = a bot plays seat 0 too, as in the batch: it takes a tank of the tier like the others);
+## [param tier] the tier of every other seat's tank (0..5); [param p_seed] the match seed (the pick stream). [param start] is the map's start scenario (`hq`: the places the tanks respawn at). No loadouts and no crew: the caller
 ## sets the player's ([method MatchSetup.add_seat] data) and the crew.
 static func make_setup(db: DataDB, map_id: String, per_team: int, sides: Array, player_tank: String, tier: int, p_seed: int,
 		start: String = "hq") -> MatchSetup:
@@ -42,7 +42,7 @@ static func make_setup(db: DataDB, map_id: String, per_team: int, sides: Array, 
 			var tank_id := ""
 			if seat == 0 and player_tank != "":
 				tank_id = player_tank
-			elif not (lists[team] as PackedStringArray).is_empty():
+			elif not lists[team].is_empty():
 				var l: PackedStringArray = lists[team]
 				tank_id = l[cursors[team] % l.size()]
 				cursors[team] += 1

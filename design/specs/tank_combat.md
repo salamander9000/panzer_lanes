@@ -555,19 +555,23 @@ per gun file (B145).
 
 ### Engagement-range presets (ADR 0043, `rules/ranges.json`, `sim/core/range_presets.gd`)
 
-- **One factor per preset**: `k = reach_m / reference_reach_m` (short 45 / 110 = 0.409, medium 70 / 110 = 0.636, long 1.0 exactly). `MatchSetup.range_preset` (default
-  `long`; `Match.check_setup` refuses an unknown id) gives `SimRules.range_scale` = k. It scales, at match build: **sight** (`vision_default_m` and a tank's own `vision_m`,
-  `TankDef.from_dicts`), **every gun's `max_range_m`** (`GunDef.from_dict`; so the ratio gun range : sight of ADR 0016, 110 : 100, stays in every preset; no gun reaches past the
-  preset's `reach_m`), **ability distances** (`AbilityRules.from_db(db, hz, k)`: Observe's `sight_add_m`, the Smoke Shell's `range_m` (also capped by the gun), the blind and ambush sight ranges;
-  smoke radii and the Repair Aura radius stay). Penetration tables stay keyed by game metres (a shot at 45 m pens as a shot at 45 m before). The sim reads no preset
-  elsewhere; units' guns (`GunDef`) follow it too (a lane match is always `long`). `long` multiplies by 1.0: duels, batches and all pinned hashes did not move.
+- **Two factors per preset**: `range_scale = reach_m / reference_reach_m` (short 45 / 110 = 0.409, medium 70 / 110 = 0.636, long 1.0 exactly) and `sight_scale = sight_m /
+  reference_sight_m` (short 45 / 100 = 0.45, medium 70 / 100 = 0.70, long 1.0 exactly). `MatchSetup.range_preset` (default `long`; `Match.check_setup` refuses an unknown id, and any
+  but `long` in the lane match, whose bots and wave units are not scaled) gives `SimRules.range_scale` and `SimRules.sight_scale`. **Gun range <= sight** (ADR 0016) holds in
+  every preset: at short and medium the preset's `sight_m` equals its `reach_m` (the longest gun, 110 m in the data, reaches exactly as far as its tank sees; a validator rule says
+  `sight_m` is not below `reach_m` there); only `long`, today's data, keeps its 110 m guns and 100 m sight. `sight_scale` scales: **sight** (`vision_default_m` and a tank's own `vision_m`,
+  `TankDef.from_dicts`), the crew skill **Eagle Eye** (`sight_add_m` x `sight_scale`, `TankDef.apply_crew`: +12 m at rank 3 is +5.4 m at short; with it the sight may pass the gun reach,
+  never fall below it), the **binoculars** bonus (`ItemDef.from_dict`, `EconomyRules.from_db(db, hz, sight_scale)`), and the sight-type ability numbers (`ranges.json` `sight_scaled`:
+  Observe's `sight_add_m`, `blinded.blind_sight_m`, `ambushed.sight_cap_m`). `range_scale` scales **every gun's `max_range_m`** (`GunDef.from_dict`; no gun reaches past the preset's
+  `reach_m`), the Smoke Shell's `range_m` (`ability_scaled`, also capped by the gun), the arc gravity and the bots' bands. Smoke radii and the Repair Aura radius stay. Penetration tables
+  stay keyed by game metres (a shot at 45 m pens as a shot at 45 m before). The sim reads no preset elsewhere. `long` multiplies by 1.0: duels, batches and all pinned hashes did not move.
 - **Arcing guns** (data `arcing`: the L/24 75 and the 105 / 95 / 3-inch / 150 howitzers) get their gravity multiplied by `k ^ -arc_gravity_exp` = 1 / k (2.4 at short, 1.57 at medium;
   `SimRules.arc_gravity_mult`, `GunDef.from_dict`) because with the data gravity a lob that reaches 45 m flies at ~8 deg and peaks ~3 m: it hits the 2.5 m `wall_mid` 9 m
   before its target from every distance (checked first, `Ballistics.predict` on `skirmish_01`). With 1 / k the lob keeps the shape of the 110 m lob in proportion (the 105 needs
   25 deg at 44 m, within its +35 limit; the L/24's +20 limit caps its reach at ~k x 110 m, still reaching 44 m). Result (`tests/sim/test_range_presets.gd`): at **short** the L/24
   clears a 2.5 m wall 9 m in front of its target from 30 m on, the howitzers from 25 m on, all up to 44 m; at medium from ~45 m (the L/24 from 45 m). Closer than ~15-20 m a lob cannot clear
   a wall (nor could it at long range: the arc is too flat for a close target); the bots' arc classes are scaled the same way (stand 45 / 48 m -> 18-20 m).
-- Tests: `tests/sim/test_range_presets.gd` (factors, sight, gun range ratio for every gun in every preset, long identical to the unscaled defs, abilities, arcs over the wall).
+- Tests: `tests/sim/test_range_presets.gd` (factors, sight, `gun max_range <= sight` for every gun and tank on short and medium also with Eagle Eye rank 3, long identical to the unscaled defs, a short match then a long one from the same DataDB leaves no trace, Eagle Eye / binoculars / ability scaling, the lane match refuses a non-long preset, arcs over the wall).
 
 ### No friendly fire (ADR 0034 amendment, David 2026-12-01, closes B112)
 

@@ -255,7 +255,8 @@ func _scale_distances(scale: float, keys: Dictionary) -> void:
 		for k: Variant in keys.get("arc_classes", []):
 			if (c as Dictionary).has(k):
 				c[k] = float(c[k]) * scale
-
+			else:
+				errors.append("ranges.json ai_scaled.arc_classes: '%s' is not a key of brain.arc_classes.%s" % [k, c["id"]])
 
 
 func _load_arc_classes(v: Variant) -> void:

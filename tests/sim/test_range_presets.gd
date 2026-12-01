@@ -22,8 +22,14 @@ func _match(preset: String, per_team: int = 1) -> Match:
 	return m
 
 
+func _match_setup(preset: String, per_team: int) -> MatchSetup:
+	var setup := SkirmishSeats.make_setup(_db, "skirmish_01", per_team, ["germany", "allies"], "pz4g", 2, 1)
+	setup.range_preset = preset
+	return setup
+
+
 func _rules(preset: String) -> SimRules:
-	return SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"), RangePresets.scale_of(_db, preset), RangePresets.arc_gravity_mult_of(_db, preset))
+	return SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"), RangePresets.scale_of(_db, preset), RangePresets.arc_gravity_mult_of(_db, preset), RangePresets.sight_scale_of(_db, preset))
 
 
 # --- the data and the factor ---------------------------------------------------------------------------------------
@@ -34,6 +40,10 @@ func test_presets_and_factors() -> void:
 	assert_almost_eq(RangePresets.scale_of(_db, "short"), 45.0 / 110.0, 1e-12)
 	assert_almost_eq(RangePresets.scale_of(_db, "medium"), 70.0 / 110.0, 1e-12)
 	assert_eq(RangePresets.scale_of(_db, "nonsense"), 1.0)
+	assert_eq(RangePresets.sight_scale_of(_db, "long"), 1.0, "long: the sight of the data too")
+	assert_almost_eq(RangePresets.sight_scale_of(_db, "short"), 0.45, 1e-12)
+	assert_almost_eq(RangePresets.sight_scale_of(_db, "medium"), 0.70, 1e-12)
+	assert_eq(RangePresets.sight_scale_of(_db, "nonsense"), 1.0)
 	assert_true(RangePresets.has(_db, "long"))
 	assert_false(RangePresets.has(_db, "nonsense"))
 	assert_eq(RangePresets.default_for(_db, "skirmish"), "short")
@@ -57,6 +67,7 @@ func test_long_is_identical_to_the_unscaled_defs() -> void:
 	var m := _match("long")
 	var base := SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"))
 	assert_eq(m.rules.range_scale, 1.0)
+	assert_eq(m.rules.sight_scale, 1.0)
 	assert_eq(m.rules.vision_default_m, base.vision_default_m)
 	for t in m.state.tanks:
 		assert_eq(t.def.vision_m, 100.0)
@@ -76,28 +87,93 @@ func test_long_is_identical_to_the_unscaled_defs() -> void:
 func test_sight_and_gun_range_scale_with_the_preset() -> void:
 	for preset in ["short", "medium"]:
 		var k := RangePresets.scale_of(_db, preset)
+		var ks := RangePresets.sight_scale_of(_db, preset)
 		var m := _match(preset, 2)
-		assert_almost_eq(m.rules.vision_default_m, 100.0 * k, 1e-9)
+		assert_almost_eq(m.rules.vision_default_m, 100.0 * ks, 1e-9)
 		for t in m.state.tanks:
 			var plain := GunDef.from_dict(t.def.gun.id, _db.gun(t.def.gun.id), SimRules.from_dicts(_db.rules("sim"), _db.rules("armour")))
-			assert_almost_eq(t.def.vision_m, 100.0 * k, 1e-9, "%s sight %s" % [preset, t.tank_id])
+			assert_almost_eq(t.def.vision_m, 100.0 * ks, 1e-9, "%s sight %s" % [preset, t.tank_id])
 			assert_almost_eq(t.def.gun.max_range_m, plain.max_range_m * k, 1e-9, "%s gun range %s" % [preset, t.def.gun.id])
 
 
-func test_gun_range_keeps_its_ratio_to_sight_in_every_preset_for_every_gun() -> void:
-	# today the gun reaches 110 m, the sight 100 m (ADR 0016: "about the sight"); every preset keeps that ratio (guns below 110 stay below)
-	var base := SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"))
-	for preset in RangePresets.ids(_db):
+func test_no_gun_reaches_past_the_sight_on_short_and_medium_even_with_eagle_eye() -> void:
+	# ADR 0016: a gun does not outreach the sight of its tank (long keeps today's 110 m guns and 100 m sight: not asserted there)
+	var crew3 := {"eagle_eye": 3}
+	for preset in ["short", "medium"]:
 		var rules := _rules(preset)
 		for gun_id in _db.gun_ids():
 			var g := GunDef.from_dict(gun_id, _db.gun(gun_id), rules)
-			var g0 := GunDef.from_dict(gun_id, _db.gun(gun_id), base)
-			assert_almost_eq(g.max_range_m / rules.vision_default_m, g0.max_range_m / base.vision_default_m, 1e-9, "%s %s: the ratio of today" % [preset, gun_id])
-			assert_lte(g.max_range_m, RangePresets.presets(_db)[preset]["reach_m"] + 1e-9, "%s %s: no gun reaches past the preset" % [preset, gun_id])
+			assert_lte(g.max_range_m, rules.vision_default_m + 1e-9, "%s %s: gun range <= the default sight" % [preset, gun_id])
+			assert_lte(g.max_range_m, RangePresets.presets(_db)[preset]["reach_m"] + 1e-9, "%s %s: and not past the preset's reach" % [preset, gun_id])
+		for tank_id in _db.tank_ids():
+			for ranks: Dictionary in [{}, crew3]:
+				var def := TankDef.compose(_db, tank_id, {}, rules, 1.0, ranks)
+				assert_lte(def.gun.max_range_m, def.vision_m + 1e-9, "%s %s %s: gun range <= sight" % [preset, tank_id, ranks])
+
+
+func test_eagle_eye_scales_with_the_sight_factor() -> void:
+	var long_def := TankDef.compose(_db, "pz4g", {}, _rules("long"), 1.0, {"eagle_eye": 3})
+	var short_def := TankDef.compose(_db, "pz4g", {}, _rules("short"), 1.0, {"eagle_eye": 3})
+	assert_eq(long_def.vision_m, 112.0, "long: +12 m as written")
+	assert_almost_eq(short_def.vision_m, 45.0 + 12.0 * 0.45, 1e-9, "short: the bonus is scaled like the sight")
+
+
+func test_binoculars_bonus_scales_with_the_sight_factor() -> void:
+	var items: Dictionary = _db.items()["items"]
+	var base := float(items["binoculars"]["sight_add_m"])
+	assert_eq(ItemDef.from_dict("binoculars", items["binoculars"], 30).sight_add_m, base)
+	assert_almost_eq(ItemDef.from_dict("binoculars", items["binoculars"], 30, 0.45).sight_add_m, base * 0.45, 1e-9)
+	var r := EconomyRules.from_db(_db, 30, 0.45)
+	assert_almost_eq(r.item("binoculars").sight_add_m, base * 0.45, 1e-9)
+	assert_eq(EconomyRules.from_db(_db, 30).item("binoculars").sight_add_m, base)
+
+
+func test_a_short_match_leaves_no_trace_in_the_next_long_one() -> void:
+	# one DataDB, a short match then a long one: the long defs and the bot profile are the data again (no scaled copy leaked into the db)
+	var short_m := _match("short", 2)
+	assert_almost_eq(short_m.state.tanks[0].def.gun.max_range_m, 110.0 * 45.0 / 110.0, 1e-9)
+	var bot_s := DuelBot.new(_db, short_m, 1, "normal")
+	assert_almost_eq(bot_s.profile.engage_range_m, 55.0 * 45.0 / 110.0, 1e-9)
+	var long_m := _match("long", 2)
+	var fresh := DataDB.new()
+	assert_eq(fresh.load_dir("res://data"), PackedStringArray())
+	var fresh_m := Match.new(fresh, _match_setup("long", 2), 1)
+	for i in long_m.state.tanks.size():
+		assert_eq(long_m.state.tanks[i].def.gun.max_range_m, fresh_m.state.tanks[i].def.gun.max_range_m, "seat %d gun range" % i)
+		assert_eq(long_m.state.tanks[i].def.vision_m, fresh_m.state.tanks[i].def.vision_m, "seat %d sight" % i)
+		assert_eq(long_m.state.tanks[i].def.vision_m, 100.0)
+	assert_eq(long_m.state.ability_rules.blind_sight_m, fresh_m.state.ability_rules.blind_sight_m)
+	assert_eq(long_m.state.ability_rules.params("observe"), fresh_m.state.ability_rules.params("observe"))
+	assert_eq(DuelBot.new(_db, long_m, 1, "normal").profile.engage_range_m, 55.0)
+	assert_eq(float(_db.ai("difficulty")["levels"]["normal"]["engage_range_m"]), 55.0, "the data of the db is untouched")
+	assert_eq(float(_db.abilities()["statuses"]["blinded"]["blind_sight_m"]), fresh.abilities()["statuses"]["blinded"]["blind_sight_m"])
+
+
+func test_the_lane_match_takes_only_long() -> void:
+	var s := MatchSetup.new()
+	s.map_id = "lanes_01"
+	s.start = "hq"
+	s.match_rules = true
+	s.add_seat(0, "pz4h")
+	s.add_seat(1, "m4_75")
+	assert_eq(Match.check_setup(_db, s), PackedStringArray(), "long: fine")
+	s.range_preset = "short"
+	var errs := Match.check_setup(_db, s)
+	assert_eq(errs.size(), 1)
+	assert_string_contains(errs[0], "lane match has only the 'long' range preset")
+	assert_gt(Match.new(_db, s, 1).errors.size(), 0, "the match is refused")
+
+
+func test_a_skirmish_setup_needs_match_rules() -> void:
+	var s := SkirmishSeats.make_setup(_db, "skirmish_01", 1, ["germany", "allies"], "pz4g", 2, 1)
+	s.match_rules = false
+	var errs := Match.check_setup(_db, s)
+	assert_eq(errs.size(), 1)
+	assert_string_contains(errs[0], "skirmish needs match_rules")
 
 
 func test_own_tank_vision_is_scaled_too() -> void:
-	var rules := SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"), 0.5)
+	var rules := SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"), 0.9, 1.0, 0.5)   # the sight factor scales the sight, not the reach one
 	var t: Dictionary = _db.tank("pz4g").duplicate(true)
 	t["vision_m"] = 80
 	var gun := GunDef.from_dict("kwk40_l48", _db.gun("kwk40_l48"), rules)
@@ -108,7 +184,7 @@ func test_own_tank_vision_is_scaled_too() -> void:
 
 func test_vision_range_in_the_sim_follows_the_preset() -> void:
 	var m := _match("short")
-	var sight := 100.0 * 45.0 / 110.0   # 40.9 m
+	var sight := 45.0   # the short sight (the gun reaches 45 m too)
 	SimTestUtil.place(m, 0, Vector2(-30, 40), 90.0)
 	SimTestUtil.place(m, 1, Vector2(-30 + sight + 1.0, 40), 270.0)
 	assert_false(Vision.can_see(m.state, 0, 1), "1 m beyond the short sight: not seen (100 m away it would be, in the long preset)")
@@ -125,12 +201,13 @@ func test_vision_range_in_the_sim_follows_the_preset() -> void:
 
 func test_ability_distances_scale() -> void:
 	var k := RangePresets.scale_of(_db, "short")
-	var ar := AbilityRules.from_db(_db, 30, k)
+	var ks := RangePresets.sight_scale_of(_db, "short")
+	var ar := AbilityRules.from_db(_db, 30, k, ks)
 	var ar0 := AbilityRules.from_db(_db, 30)
-	assert_almost_eq(float(ar.params("observe")["sight_add_m"]), float(ar0.params("observe")["sight_add_m"]) * k, 1e-9)
-	assert_almost_eq(float(ar.params("smoke_shell")["range_m"]), float(ar0.params("smoke_shell")["range_m"]) * k, 1e-9)
-	assert_almost_eq(ar.blind_sight_m, ar0.blind_sight_m * k, 1e-9)
-	assert_almost_eq(ar.ambush_sight_cap_m, ar0.ambush_sight_cap_m * k, 1e-9)
+	assert_almost_eq(float(ar.params("observe")["sight_add_m"]), float(ar0.params("observe")["sight_add_m"]) * ks, 1e-9, "sight-type: by the sight factor")
+	assert_almost_eq(float(ar.params("smoke_shell")["range_m"]), float(ar0.params("smoke_shell")["range_m"]) * k, 1e-9, "range-type: by the reach factor")
+	assert_almost_eq(ar.blind_sight_m, ar0.blind_sight_m * ks, 1e-9)
+	assert_almost_eq(ar.ambush_sight_cap_m, ar0.ambush_sight_cap_m * ks, 1e-9)
 	assert_eq(ar.params("smoke_screen")["radius_m"], ar0.params("smoke_screen")["radius_m"], "a cloud keeps its size")
 	assert_eq(ar.params("repair_aura")["radius_m"], ar0.params("repair_aura")["radius_m"], "so does the repair aura")
 	assert_eq(float(ar0.params("observe")["sight_add_m"]), 25.0, "the data itself is untouched (the copy was scaled)")

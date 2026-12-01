@@ -18,7 +18,7 @@ func before_all() -> void:
 
 
 func _sight(preset: String) -> float:
-	return float(_db.rules("sim")["vision"]["default_m"]) * RangePresets.scale_of(_db, preset)
+	return float(_db.rules("sim")["vision"]["default_m"]) * RangePresets.sight_scale_of(_db, preset)
 
 
 func _data_rects() -> Dictionary:
@@ -95,7 +95,8 @@ func test_the_rig_uses_the_data_rectangles_for_long_and_the_sight_for_the_others
 func test_the_fit_rule_data_is_sane() -> void:
 	var rule: Dictionary = _f["default_from_sight"]
 	assert_eq(float(rule["fit_frac"]), 1.0, "the whole sight circle by default")
-	assert_gte(float(rule["margin_m"]) + _sight("short"), 45.0, "short: sight + margin covers the 45 m gun reach")
+	for preset in ["short", "medium"]:
+		assert_gte(_sight(preset), float(RangePresets.presets(_db)[preset]["reach_m"]), "%s: the sight circle on screen already holds the gun reach" % preset)
 
 
 ## The hull size at the default zoom per preset on 2560 x 1440 (reported to the architect; the experiment's known tension, ADR 0043).
@@ -118,5 +119,5 @@ func test_hull_pixels_per_preset() -> void:
 			lo = mid
 		else:
 			hi = mid
-	print("fit_frac for 130 px on short (margin 5 m): %.3f" % lo)
+	print("fit_frac for 130 px on short (margin 2 m): %.3f" % lo)
 	assert_lt(lo, 0.8, "130 px needs a view that cuts into the sight circle")

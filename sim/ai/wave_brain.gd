@@ -14,7 +14,7 @@ extends RefCounted
 ## overtakes in a column, so id order is path order), and stops at the end of the
 ## path, where it fights what it sees (the enemy bunkers and HQ). The heading follows the path at the unit's turn rate. Trucks
 ## have no weapon: they never stop for a target (none are in the waves for now, ADR 0043). **A vehicle yields to tanks**: it waits
-## rather than step into a tank's hull ([method Collision.unit_blocked_by_tank]), and [Collision] pushes it out when a tank drives onto it.
+## rather than step into a tank's hull ([method Collision.unit_blocked_by_tank]), and [Collision] pushes it out when a tank drives onto it; a pushed unit is `displaced` and walks back to its path at its speed ([method _return_to_path]).
 ##
 ## Step 2b of [method Match.step] (after tank movement); firing is [UnitFire], step 5b.
 
@@ -139,7 +139,11 @@ static func _move_all(state: MatchState, rules: SimRules) -> void:
 		var step_m := 0.0
 		var new_pos := u.pos
 		var new_heading := u.heading
-		if not stop and u.path_s < path.length:
+		var was_displaced := u.displaced
+		if was_displaced:   # a tank pushed it off its path: it walks back at its speed, path_s stays (a standing unit stays where it is)
+			if not stop:
+				step_m = _return_to_path(state, u, rules, path)
+		elif not stop and u.path_s < path.length:
 			step_m = def.speed_mps * rules.dt
 			if front != null:
 				step_m = minf(step_m, maxf(front.path_s - u.path_s - gap, 0.0))
@@ -154,6 +158,49 @@ static func _move_all(state: MatchState, rules: SimRules) -> void:
 				else:
 					u.path_s = next_s
 		u.speed = step_m / rules.dt
-		if step_m > 0.0:
+		if step_m > 0.0 and not was_displaced:
 			u.pos = new_pos
 			u.heading = new_heading
+
+
+## One tick of a displaced vehicle ([member UnitState.displaced]) walking back to its path position: [param u] moves at most `speed_mps x dt`
+## straight towards it (heading turning to the path's), or slides along one axis when that step would enter an obstacle, water or the map
+## edge ([method Collision.unit_hull_clear]); it waits while the step would enter a tank's hull; when every step is blocked by the terrain it
+## jumps back to the path position (the one rare jump, never into a tank). Returns the distance moved (m); clears `displaced` on arrival.
+static func _return_to_path(state: MatchState, u: UnitState, rules: SimRules, path: LanePath) -> float:
+	var base := path.pos_offset(u.path_s, LanePath.slot_offset(u.slot, state.match_rules.fan_spacing_m))
+	var want := SimMath.heading_of(path.dir_at(u.path_s))
+	var turn := u.def.turn_rad_s * rules.dt
+	var heading := SimMath.wrap_angle(u.heading + clampf(SimMath.angle_diff(u.heading, want), -turn, turn))
+	var to := base - u.pos
+	var dist := to.length()
+	var step := minf(u.def.speed_mps * rules.dt, dist)
+	if step <= 0.0 and dist > 0.0:
+		return 0.0   # a unit that cannot move (speed 0) stays where it was put
+	var d := to if dist <= step else to / dist * step
+	var candidates: Array[Vector2] = [u.pos + d]
+	if dist > step:   # (a slide along an axis the step does not move on is no move)
+		if absf(d.x) > 1.0e-9:
+			candidates.append(u.pos + Vector2(d.x, 0.0))
+		if absf(d.y) > 1.0e-9:
+			candidates.append(u.pos + Vector2(0.0, d.y))
+	for i in candidates.size():
+		var cand := candidates[i]
+		if Collision.unit_blocked_by_tank(state, u, cand, heading):
+			if i == 0:
+				return 0.0   # a tank is in the way: wait
+			continue
+		if Collision.unit_hull_clear(state, Obb.make(cand, heading, u.def.length_m, u.def.width_m).to_poly()):
+			return _settle(u, cand, heading, base)
+	# blocked by the terrain on every side: back to the path position, unless a tank stands there
+	if dist > step and not Collision.unit_blocked_by_tank(state, u, base, heading):
+		return _settle(u, base, heading, base)
+	return 0.0
+
+
+static func _settle(u: UnitState, pos: Vector2, heading: float, base: Vector2) -> float:
+	var moved := u.pos.distance_to(pos)
+	u.pos = pos
+	u.heading = heading
+	u.displaced = pos != base
+	return moved

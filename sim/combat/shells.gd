@@ -106,7 +106,7 @@ static func segment_times(hspeed: float, max_range_m: float, ticks: int, dt: flo
 
 ## Sweeps one shell for one tick; returns an empty dictionary while it flies on, else `{kind: "expire", shell, reason,
 ## obstacle, point (Vector2), height}` or `{kind: "hit", shell, target, part, face, h, point (Vector3), distance}`.
-## Updates the flight (position, ticks, over flags). Reads tanks and wrecks only.
+## Updates the flight (position, ticks, over flags). Reads the obstacles, the alive tanks and the wave units; never the wrecks (ADR 0043).
 static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> Dictionary:
 	var gun: GunDef = shell.gun if shell.gun != null else state.tanks[shell.owner].def.gun
 	var seg := segment_times(shell.speed, gun.max_range_m, shell.ticks, rules.dt)

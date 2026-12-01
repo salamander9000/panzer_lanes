@@ -37,6 +37,10 @@ var super_wave: bool = false
 var damage_mult: float = 1.0
 ## Distance walked along the lane path (from the team's spawn end).
 var path_s: float = 0.0
+## True while a tank pushed this vehicle off its path position (ADR 0043, [method Collision._units_yield]): it stays where it was put and
+## [WaveBrain] walks it back at its speed, without advancing `path_s`. Derived from `pos` and `path_s` (hashed only while true, so the
+## state hash of a match where no tank ever pushed a unit is unchanged).
+var displaced: bool = false
 var reload_left_s: float = 0.0
 ## Seconds of standing still still needed before the weapon may fire (counts down while stopped, reset when moving).
 var deploy_left_s: float = 0.0
@@ -139,6 +143,8 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_bool(super_wave)
 	ctx.put_float(damage_mult)
 	ctx.put_float(path_s)
+	if displaced:
+		ctx.put_bool(true)
 	ctx.put_float(reload_left_s)
 	ctx.put_float(deploy_left_s)
 	ctx.put_string(target_kind)

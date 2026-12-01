@@ -647,6 +647,7 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"tag_drop_mult?": "nonneg",
 		"match_text?": "str",
 		"tag_text?": "str",
+		"tag_text_skirmish?": "str",
 	},
 	"name_tag?": {
 		"enabled": "bool",
@@ -3850,18 +3851,20 @@ const _MATCH_RULES_SCHEMA: Dictionary = {
 }
 const _MATCH_SLOTS: Array[String] = ["armoured_car", "halftrack", "at_halftrack", "truck"]
 const _SKIRMISH_RULES_SCHEMA: Dictionary = {
-	"features": {"waves": "bool", "structures": "bool", "depots": "bool", "economy": "bool"},
+	"features": {"waves": "bool", "economy": "bool"},
 	"respawn_s": "pos",
 	"respawn_ring_m": "nonneg",
 	"kill_score": "obj",
 }
 const _RANGES_RULES_SCHEMA: Dictionary = {
 	"reference_reach_m": "pos",
+	"reference_sight_m": "pos",
 	"arc_gravity_exp": "nonneg",
 	"presets": "obj",   # id -> {label, reach_m, camera_fit}: _check_ranges_rules
 	"defaults": "obj",   # mode -> preset id
 	"ai_scaled": {"levels": "strs", "brain": "strs", "arc_classes": "strs", "abilities": "obj"},   # key names: _check_ranges_references
 	"ability_scaled": {"params": "obj", "statuses": "obj"},   # ability id / status id -> key names: _check_ranges_references
+	"sight_scaled": {"params": "obj", "statuses": "obj"},   # the same, scaled by sight_scale
 }
 const _RANGE_MODES: Array[String] = ["duel", "match", "skirmish"]
 const _AI_SKIRMISH_SCHEMA: Dictionary = {
@@ -3915,7 +3918,6 @@ func _check_unit_arc(w: Dictionary, rel: String) -> void:
 		_err(rel, "weapon.arc_deg", "at most 360, got %s" % str(w["arc_deg"]))
 
 
-## Cross-key checks of `rules/match.json`: composition entries, side tables, respawn list.
 ## `rules/skirmish.json`: `kill_score` maps a team size (whole number >= 1, as a string key) to the kills to win (whole number >= 1), at least one entry.
 func _check_skirmish_rules(d: Dictionary, rel: String) -> void:
 	var ks: Variant = d.get("kill_score")
@@ -3929,8 +3931,9 @@ func _check_skirmish_rules(d: Dictionary, rel: String) -> void:
 		_check_value(ks[key], "int+", rel, "kill_score." + key)
 
 
-## `rules/ranges.json` (ADR 0043): the presets have a label, a reach and the camera flag, `long` is there and its reach is the reference reach
-## (so it is today's data, factor exactly 1), every reach is above 0 and not above the reference, `defaults` names a preset for each mode.
+## `rules/ranges.json` (ADR 0043): the presets have a label, a reach, a sight and the camera flag, `long` is there and its reach and sight are
+## the references (so it is today's data, both factors exactly 1), every reach and sight is above 0 and not above its reference, a preset
+## other than `long` has a sight not below its reach (no gun outreaches the sight, ADR 0016), `defaults` names a preset for each mode.
 func _check_ranges_rules(d: Dictionary, rel: String) -> void:
 	var presets: Variant = d.get("presets")
 	if not (presets is Dictionary):
@@ -3938,9 +3941,13 @@ func _check_ranges_rules(d: Dictionary, rel: String) -> void:
 	var p: Dictionary = presets
 	for id: String in p:
 		if not (p[id] is Dictionary):
-			_err(rel, "presets." + id, "expected an object {label, reach_m, camera_fit}, got %s" % _describe(p[id]))
+			_err(rel, "presets." + id, "expected an object {label, reach_m, sight_m, camera_fit}, got %s" % _describe(p[id]))
 			continue
-		_check_obj(p[id], {"label": "str", "reach_m": "pos", "camera_fit": "bool"}, rel, "presets." + id)
+		_check_obj(p[id], {"label": "str", "reach_m": "pos", "sight_m": "pos", "camera_fit": "bool"}, rel, "presets." + id)
+		if _is_num(p[id].get("sight_m")) and _is_num(d.get("reference_sight_m")) and float(p[id]["sight_m"]) > float(d["reference_sight_m"]):
+			_err(rel, "presets.%s.sight_m" % id, "must not be above reference_sight_m (%s)" % str(d["reference_sight_m"]))
+		if id != "long" and _is_num(p[id].get("sight_m")) and _is_num(p[id].get("reach_m")) and float(p[id]["sight_m"]) < float(p[id]["reach_m"]):
+			_err(rel, "presets.%s.sight_m" % id, "must not be below reach_m (%s): no gun reaches past the sight (ADR 0016)" % str(p[id]["reach_m"]))
 		if _is_num(p[id].get("reach_m")) and _is_num(d.get("reference_reach_m")) and float(p[id]["reach_m"]) > float(d["reference_reach_m"]):
 			_err(rel, "presets.%s.reach_m" % id, "must not be above reference_reach_m (%s)" % str(d["reference_reach_m"]))
 	if not p.has("long"):
@@ -3948,6 +3955,9 @@ func _check_ranges_rules(d: Dictionary, rel: String) -> void:
 	elif p["long"] is Dictionary and _is_num(p["long"].get("reach_m")) and _is_num(d.get("reference_reach_m")) \
 			and float(p["long"]["reach_m"]) != float(d["reference_reach_m"]):
 		_err(rel, "presets.long.reach_m", "must equal reference_reach_m (%s): long is the data as written" % str(d["reference_reach_m"]))
+	if p.get("long") is Dictionary and _is_num(p["long"].get("sight_m")) and _is_num(d.get("reference_sight_m")) \
+			and float(p["long"]["sight_m"]) != float(d["reference_sight_m"]):
+		_err(rel, "presets.long.sight_m", "must equal reference_sight_m (%s): long is the data as written" % str(d["reference_sight_m"]))
 	var defaults: Variant = d.get("defaults")
 	if defaults is Dictionary:
 		for mode: String in _RANGE_MODES:
@@ -3994,26 +4004,28 @@ func _check_ranges_references() -> void:
 		else:
 			_err(rel, "ai_scaled.abilities." + id, "expected a list of key names")
 	var ab_file: Dictionary = _abilities
-	var ab_params: Dictionary = (_rules["ranges"] as Dictionary).get("ability_scaled", {}).get("params", {})
-	for id: String in ab_params:
-		var entry: Variant = (ab_file.get("abilities", {}) as Dictionary).get(id)
-		if not ab_file.is_empty() and not (entry is Dictionary):
-			_err(rel, "ability_scaled.params." + id, "no such ability in abilities.json")
-		elif entry is Dictionary and ab_params[id] is Array:
-			for k: Variant in ab_params[id]:
-				if not _is_num((entry["params"] as Dictionary).get(k)):
-					_err(rel, "ability_scaled.params." + id, "'%s' is not a number param of the ability" % str(k))
-	var ab_status: Dictionary = (_rules["ranges"] as Dictionary).get("ability_scaled", {}).get("statuses", {})
-	for id: String in ab_status:
-		var st: Variant = (ab_file.get("statuses", {}) as Dictionary).get(id)
-		if not ab_file.is_empty() and not (st is Dictionary):
-			_err(rel, "ability_scaled.statuses." + id, "no such status in abilities.json")
-		elif st is Dictionary and ab_status[id] is Array:
-			for k: Variant in ab_status[id]:
-				if not _is_num((st as Dictionary).get(k)):
-					_err(rel, "ability_scaled.statuses." + id, "'%s' is not a number key of the status" % str(k))
+	for block: String in ["ability_scaled", "sight_scaled"]:
+		var ab_params: Dictionary = (_rules["ranges"] as Dictionary).get(block, {}).get("params", {})
+		for id: String in ab_params:
+			var entry: Variant = (ab_file.get("abilities", {}) as Dictionary).get(id)
+			if not ab_file.is_empty() and not (entry is Dictionary):
+				_err(rel, "%s.params.%s" % [block, id], "no such ability in abilities.json")
+			elif entry is Dictionary and ab_params[id] is Array:
+				for k: Variant in ab_params[id]:
+					if not _is_num((entry["params"] as Dictionary).get(k)):
+						_err(rel, "%s.params.%s" % [block, id], "'%s' is not a number param of the ability" % str(k))
+		var ab_status: Dictionary = (_rules["ranges"] as Dictionary).get(block, {}).get("statuses", {})
+		for id: String in ab_status:
+			var st: Variant = (ab_file.get("statuses", {}) as Dictionary).get(id)
+			if not ab_file.is_empty() and not (st is Dictionary):
+				_err(rel, "%s.statuses.%s" % [block, id], "no such status in abilities.json")
+			elif st is Dictionary and ab_status[id] is Array:
+				for k: Variant in ab_status[id]:
+					if not _is_num((st as Dictionary).get(k)):
+						_err(rel, "%s.statuses.%s" % [block, id], "'%s' is not a number key of the status" % str(k))
 
 
+## Cross-key checks of `rules/match.json`: composition entries, side tables, respawn list.
 func _check_match_rules(d: Dictionary, rel: String) -> void:
 	var comp: Variant = d.get("composition")
 	if comp is Array:

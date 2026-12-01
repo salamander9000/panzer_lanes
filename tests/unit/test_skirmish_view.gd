@@ -127,7 +127,11 @@ func test_skirmish_tier_and_teams_from_the_command_line_values() -> void:
 	for i in range(1, 6):
 		assert_eq(int(_db.tank(str(setup.seats[i]["tank_id"]))["tier"]), 0)
 	duel._opponent = "none"
-	assert_false((duel._make_setup(5) as MatchSetup).skirmish, "nobody to fight: the free-roam duel")
+	assert_true((duel._make_setup(5) as MatchSetup).skirmish, "never a silent duel")
+	duel._start_match()
+	assert_null(duel._match, "a skirmish without bots does not start")
+	assert_push_error("Skirmish needs bots")
+	assert_string_contains(duel._error_label.text, "Skirmish needs bots")
 
 
 func test_the_score_text_puts_the_own_team_first() -> void:
@@ -173,7 +177,7 @@ func test_the_start_panel_has_a_range_option_that_follows_the_mode_default() -> 
 	assert_eq(panel.selected_range(), "long")
 
 
-func test_a_range_argument_is_the_start_entry_of_every_mode() -> void:
+func test_a_range_argument_is_the_start_entry_of_duel_and_skirmish_not_of_a_lane_match() -> void:
 	var duel_cfg: Dictionary = _db.view("duel")
 	var panel: StartPanel = autofree(StartPanel.new())
 	panel.match_start = String(duel_cfg["match_start"])
@@ -185,6 +189,8 @@ func test_a_range_argument_is_the_start_entry_of_every_mode() -> void:
 	assert_eq(panel.selected_range(), "medium")
 	_pick_mode(panel, "skirmish")
 	assert_eq(panel.selected_range(), "medium")
+	_pick_mode(panel, "match")
+	assert_eq(panel.selected_range(), "long", "a lane match has no Range option: --range= does not reach it")
 
 
 func test_the_duel_builds_its_setup_with_the_range_and_a_skirmish_starts_short() -> void:
@@ -196,7 +202,8 @@ func test_the_duel_builds_its_setup_with_the_range_and_a_skirmish_starts_short()
 	duel._on_start_requested("pz4g", "m4_75", "hq", "normal")
 	assert_eq(duel._range, "short")
 	assert_eq(duel._match.rules.range_scale, 45.0 / 110.0)
-	assert_almost_eq(duel._match.state.tanks[0].def.vision_m, 100.0 * 45.0 / 110.0, 1e-9)
+	assert_almost_eq(duel._match.state.tanks[0].def.vision_m, 45.0, 1e-9, "short: the sight is the gun reach")
+	assert_lte(duel._match.state.tanks[0].def.gun.max_range_m, duel._match.state.tanks[0].def.vision_m + 1e-9)
 	var def_rect: Vector2 = duel._cam.rect_at(float(_db.view("camera")["follow"]["zoom_default"]))
 	assert_gte(def_rect.y, 2.0 * duel._match.state.tanks[0].def.vision_m, "the default zoom holds the sight circle")
 	duel._back_to_start()

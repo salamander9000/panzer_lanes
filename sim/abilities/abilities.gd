@@ -162,7 +162,7 @@ static func request(state: MatchState, t: TankState, slot: String, target: Vecto
 ## [param target] (the aim point of the command) limited to the ability's `range_m` and the gun's `max_range_m` (a short-range
 ## gun still forms its cloud). It is a [ShellState] with `smoke` set: no
 ## damage, no rng draw, and it does not touch the gun's reload (the ability has its own cooldown); where it lands the cloud forms
-## ([method land_smoke_shell]). A shell that comes down short on a tank, wreck or obstacle in its path forms the cloud there.
+## ([method land_smoke_shell]). A shell that comes down short on a tank, wave unit or obstacle in its path forms the cloud there (it flies through a wreck, ADR 0043).
 static func _launch_smoke_shell(state: MatchState, t: TankState, id: String, p: Dictionary, target: Vector2,
 		rules: SimRules) -> void:
 	var muzzle := t.muzzle()

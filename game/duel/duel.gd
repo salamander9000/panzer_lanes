@@ -44,7 +44,7 @@ extends Node3D
 ## (`match_ended`, the HUD banner YOU WIN / YOU LOSE, R restarts); the top of the screen shows the score ([SkirmishHud]).
 ## **Engagement range (ADR 0043):** the start panel's Range option (Duel and Skirmish) or `--range=short|medium|long` ([member _range]) sets `MatchSetup.range_preset`:
 ## sight, every gun's range, the bots' distances and the ability distances scale in the sim (`rules/ranges.json`, [RangePresets]); Skirmish starts with
-## `short`, every other mode with `long` (today's numbers; `--range=` wins over the mode's default). The follow camera's default zoom follows the sight of
+## `short`, every other mode with `long` (today's numbers; `--range=` wins over the mode's default in the modes that show the option, Duel and Skirmish; a lane match is always `long`). The follow camera's default zoom follows the sight of
 ## the presets with `camera_fit` ([method CameraRig.set_sight]). A restart (R, the pause menu's Apply) keeps the preset.
 ## **Teams (B127):** Mode Match has a Teams option (`duel.json` `teams`, default `5v5`; `--teams=1v1|3v3|5v5`): the player is seat 0 on team 0, seat 1 is
 ## the opponent pick on the other side, the other seats take their side's tier 0 tanks ([MatchTeams], [MatchSeats]); every seat but the player's is a
@@ -202,7 +202,7 @@ func _ready() -> void:
 	var skirmish_cfg: Dictionary = duel_cfg.get("skirmish", {})
 	_tier = int(skirmish_cfg.get("default_tier", _tier))
 	var autostart := _parse_args()
-	if _range_arg == "":   # the preset follows the final mode (--mode= came with the other arguments)
+	if _range_arg == "" or _match_mode:   # the preset follows the final mode (--mode= came with the other arguments); a lane match has no Range option: `--range=` does not apply
 		_range = RangePresets.default_for(_db, "skirmish" if _skirmish else ("match" if _match_mode else "duel"))
 	if _skirmish and not skirmish_cfg.is_empty():   # the Mode picks its map and Teams default unless the command line named them
 		if not _map_arg:
@@ -467,7 +467,7 @@ func _on_start_requested(player_tank: String, target_tank: String, start: String
 func _make_setup(p_seed: int = 0) -> MatchSetup:
 	var duel_cfg: Dictionary = _cfg["duel"]
 	var setup: MatchSetup = null
-	if _skirmish and not Opponent.is_none(_opponent):
+	if _skirmish:
 		# a skirmish: the player + his allies against the other side, stock tanks of the chosen tier, on the `hq` start places
 		var sk_start := _start_name if _start_arg else String((duel_cfg.get("skirmish", {}) as Dictionary).get("start", "hq"))
 		setup = MatchTeams.make_skirmish_setup(_db, settings, _map_id, sk_start, MatchTeams.per_team(_teams), _tier, p_seed)
@@ -494,6 +494,9 @@ func _make_setup(p_seed: int = 0) -> MatchSetup:
 
 func _start_match() -> void:
 	_teardown_match()
+	if _skirmish and Opponent.is_none(_opponent):
+		_show_error("Skirmish needs bots: pick an Opponent other than none")   # no silent duel (the sandbox's none is a duel setting)
+		return
 	if _match_mode:
 		MatchPick.fix_opponent(_db, settings)   # a match needs two sides
 	var seed_value := _seed_arg if _seed_arg >= 0 else int(Time.get_ticks_usec() & 0x7fffffff)

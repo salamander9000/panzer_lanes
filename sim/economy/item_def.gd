@@ -27,7 +27,8 @@ var sight_add_m: float = 0.0
 var still_speed_mps: float = 0.0
 
 
-static func from_dict(item_id: String, d: Dictionary, tick_hz: int) -> ItemDef:
+## [param sight_scale]: the match's sight factor ([member SimRules.sight_scale]), applied to the binoculars' `sight_add_m`.
+static func from_dict(item_id: String, d: Dictionary, tick_hz: int, sight_scale: float = 1.0) -> ItemDef:
 	var it := ItemDef.new()
 	var hz := float(tick_hz)
 	it.id = item_id
@@ -44,6 +45,6 @@ static func from_dict(item_id: String, d: Dictionary, tick_hz: int) -> ItemDef:
 		it.cooldown_ticks = roundi(float(d["cooldown_s"]) * hz)
 	elif it.kind == KIND_BINOCULARS:
 		it.still_delay_ticks = roundi(float(d["still_delay_s"]) * hz)
-		it.sight_add_m = float(d["sight_add_m"])
+		it.sight_add_m = float(d["sight_add_m"]) * sight_scale
 		it.still_speed_mps = float(d["still_speed_mps"])
 	return it

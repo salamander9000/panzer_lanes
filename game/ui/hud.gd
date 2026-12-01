@@ -478,7 +478,7 @@ func _screen_run(pts: Array[Vector3], from: int, to: int, shift: Vector3) -> Pac
 ## The predicted path from the muzzle (`hud.json` `aim_line`, `spread_preview`): coloured by the predicted armour result on the
 ## tank it ends on ([method SpreadPreview.result_color] of [method ShotPreview.predict_hit]; white when it hits no visible
 ## enemy), normal up to the aim point and fainter beyond it, ending in a landing ring (where the shell comes down or hits) or,
-## when a house, wreck or ally stops it short of the aim point, a red X. A partly obstructed cone (some of the sampled
+## when a house stops it short of the aim point (a wreck or an ally does not, ADR 0043), a red X. A partly obstructed cone (some of the sampled
 ## rays are blocked) adds a ring mark where the nearest blocked ray ends and a dashed segment of the obstruction colour on
 ## the line. Mode `band` adds the band under the line and puts the number at its far end; mode `line` leaves the number to the
 ## reticle. The spread circle of the gun's present dispersion goes at the aim point. View only: the path, the block rule, the
@@ -1095,6 +1095,7 @@ func debug_labels() -> Array[Dictionary]:
 	var c: Dictionary = _cfg["bot_debug"]
 	var own_team := _match.state.tanks[_own_id].team
 	var shown_enemies := enemy_bar_ids()
+	var skirmish := _match.state.match_rules != null and _match.state.match_rules.skirmish
 	for id: int in match_bots:
 		var t := _match.state.tanks[id]
 		if not t.alive or not _on_screen(t):
@@ -1104,8 +1105,11 @@ func debug_labels() -> Array[Dictionary]:
 		var mb := (match_bots[id] as MatchBotController)
 		var s := _cam.screen_of(ViewUtil.v3(_tank_ground(id), 0.0))   # under the tank: the name tag stays readable above it
 		if s != Vector2.INF:
-			out.append({"id": id, "screen": s, "text": str(c["tag_text"]) % [id, mb.bot.role if mb.bot.role != "" else "-", mb.bot.lane,
-				String(mb.bot.mode)]})
+			var role: String = mb.bot.role if mb.bot.role != "" else "-"
+			if skirmish:   # a skirmish bot has no lane (it is "L-1" in the lane tag)
+				out.append({"id": id, "screen": s, "text": str(c["tag_text_skirmish"]) % [id, role, String(mb.bot.mode)]})
+			else:
+				out.append({"id": id, "screen": s, "text": str(c["tag_text"]) % [id, role, mb.bot.lane, String(mb.bot.mode)]})
 	return out
 
 

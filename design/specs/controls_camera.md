@@ -90,20 +90,20 @@ in a small start panel), restart key R. Launch: `tools/play.sh res://game/duel/d
 ### Engagement range: the Range option and the default zoom that follows the sight (ADR 0043)
 
 - **Range option**: the start panel's **Range** (Short 45 m / Medium 70 m / Long 110 m; `rules/ranges.json`) in Duel and Skirmish (hidden in Match, which keeps Long);
-  `--range=short|medium|long` wins over the mode's default and is the start entry of every mode. Skirmish starts with Short, every other mode with Long
+  `--range=short|medium|long` wins over the mode's default and is the start entry of Duel and Skirmish (a lane match ignores it: always Long). Skirmish starts with Short, every other mode with Long
   (`ranges.json` `defaults`); a pick is kept per mode while the panel is open. `Duel._range` goes into `MatchSetup.range_preset`; a restart (R, the pause menu's Apply)
   keeps it. Sight ring, fog (`FogView`), minimap and sight view read `vision_m` / the sim's sight, so they follow the preset without code
   (the ring is drawn at `def.vision_m`, the fog from `VisionShape`).
 - **Zoom follows the sight** (`camera.json` `follow.default_from_sight`, `CameraMath.rects_from_sight`, `CameraRig.set_sight(sight_m, fit)` called at every match start with the
   own tank's `vision_m` and the preset's `camera_fit`): for **Short and Medium** the three rectangles come from the sight instead of `zoom_rects_m`. Default = the ratio of
   `zoom_rects_m.default` (1.477) and a height of `2 x (sight x fit_frac + margin_m)`: `fit_frac` 1 = the whole sight circle is on a 16:9 screen at the default zoom
-  (the screen is tight on the rectangle, so every point of the circle is inside it), `margin_m` 5 covers the 45 m gun reach (sight 40.9 m); far = `far_mult` (1.5) x
+  (the screen is tight on the rectangle, so every point of the circle is inside it), `margin_m` 2 is a little air round it (the sight circle already holds the gun reach: sight 45 / 70 m = gun reach on Short / Medium, `rules/ranges.json`); far = `far_mult` (1.5) x
   default (wheel-out shows the circle and a good margin more; the whole 180 x 120 m skirmish map fits at Short); close = `zoom_rects_m.close` unless that is more than
   `close_max_frac` (0.5) of the default. **Long keeps the fixed `zoom_rects_m`** (130 x 88 default, 310 x 210 far; the 200 m sight circle did not fit the default zoom
   before either: look-ahead and the wheel show it). Wheel, look-ahead and map clamp work as before.
 - **Hull size** (6 m hull along east-west at the screen centre, 2560 x 1440, default zoom, from the camera math, `tests/unit/test_camera_sight.gd`): Long 94 px (130 x 88 m),
-  **Short 90 px** (135.6 x 91.8 m), Medium 61 px (202.8 x 137.3 m). The goal of ~130 px does not hold with the whole sight circle on screen: it needs `fit_frac` 0.65 on Short
-  (a view of 64 m north-south: the enemies at the far side of the sight circle are then off screen at the default zoom), or a short reach of ~30 m (sight 27 m) with
+  **Short 88 px** (138.9 x 94.0 m), Medium 58 px (212.7 x 144.0 m) (`margin_m` 2, sight = gun reach). The goal of ~130 px does not hold with the whole sight circle on screen: it needs `fit_frac` 0.66 on Short
+  (a view of ~62 m north-south: the enemies at the far side of the sight circle are then off screen at the default zoom), or a short reach of ~30 m (sight 27 m) with
   `fit_frac` 1. ADR 0043 (everything that can shoot you is on screen) wins; the numbers are data for the play check.
 
 ### Target-practice duel (roadmap 1.5)
@@ -364,7 +364,7 @@ the pause menu (second column to the right, "Apply loadouts and restart") share 
 two [`LoadoutPanel`](../../game/ui/loadout_panel.gd) columns (player, opponent) and three switches (abilities on, bot uses abilities,
 pen spread +-N %). Each column: tank (every tank with a data file, allies then germany; `pz4h` / `tiger1` have the implicit `stock`
 configuration), configuration (name, role, E ability; `planned` ones greyed and not selectable), gun (the configuration's `guns`
-line, each option shows pen at `duel.json sandbox_readout_range_m`, damage, reload, shell speed, flat / arcs x gravity), kit (none or
+line, each option shows pen at `duel.json sandbox_readout_range_m` (100 m: read from the unscaled data, whatever the Range option says; at Short / Medium the gun reaches only 45 / 70 m, so the readout number is one no shot there can have: view only, known), damage, reload, shell speed, flat / arcs x gravity), kit (none or
 the family's, minus the configuration's exclusions; option shows armour added and speed / accel mult), engine (speed / accel / turn
 mult), crew level (SpinBox 1..`crew.json max_level`) and a rank SpinBox per implemented skill (max rank 3, the maximum shrinks
 with the points left; the tooltip is the skill's data line), and a readout of the composed tank (role, HP, speed, face armour with the

@@ -296,10 +296,8 @@ static func _sides(opts: Dictionary, swapped: bool) -> Array[String]:
 
 
 static func _setup(db: DataDB, opts: Dictionary, swapped: bool) -> MatchSetup:
-	var setup := MatchSeats.make_setup(db, str(opts.get("map", DEFAULT_MAP_ID)), int(opts.get("per_team", DEFAULT_PER_TEAM)),
+	return MatchSeats.make_setup(db, str(opts.get("map", DEFAULT_MAP_ID)), int(opts.get("per_team", DEFAULT_PER_TEAM)),
 		_sides(opts, swapped), {}, "hq")
-	setup.range_preset = str(opts.get("range", RangePresets.DEFAULT))
-	return setup
 
 
 static func _new_seat() -> Dictionary:

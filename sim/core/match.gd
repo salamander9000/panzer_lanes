@@ -42,8 +42,8 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 	errors = Match.check_setup(db, setup)
 	if not errors.is_empty():
 		return
-	rules = SimRules.from_dicts(db.rules("sim"), db.rules("armour"), RangePresets.scale_of(db, setup.range_preset), RangePresets.arc_gravity_mult_of(db, setup.range_preset))   # ADR 0043: sight, gun range and lobs follow the preset
-	state.ability_rules = AbilityRules.from_db(db, rules.tick_hz, rules.range_scale)
+	rules = SimRules.from_dicts(db.rules("sim"), db.rules("armour"), RangePresets.scale_of(db, setup.range_preset), RangePresets.arc_gravity_mult_of(db, setup.range_preset), RangePresets.sight_scale_of(db, setup.range_preset))   # ADR 0043: sight, gun range and lobs follow the preset
+	state.ability_rules = AbilityRules.from_db(db, rules.tick_hz, rules.range_scale, rules.sight_scale)
 	state.crew_rules = CrewRules.from_db(db, rules.tick_hz)
 	state.abilities_enabled = setup.abilities_enabled
 	state.crew_xp = setup.crew_xp or (setup.match_rules and not setup.skirmish)   # a match always earns crew XP (ADR 0036); a skirmish follows the setup
@@ -77,7 +77,7 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 		state.tanks.append(tank)
 	if setup.match_rules:
 		MatchWorld.setup(state, db, rules, setup.skirmish)
-		var economy := EconomyRules.from_db(db, rules.tick_hz) if state.match_rules.economy_on else null   # a skirmish has no gold
+		var economy := EconomyRules.from_db(db, rules.tick_hz, rules.sight_scale) if state.match_rules.economy_on else null   # a skirmish has no gold
 		if economy != null:
 			Economy.setup_tanks(state, economy)
 
@@ -135,7 +135,8 @@ func _compose_seat(seat: Dictionary, ranks: Dictionary) -> TankDef:
 
 ## Problems with [param setup] against [param db] (empty = fine): unknown map, tank or start scenario, no seats, a seat
 ## team that is not the integer 0 or 1, an invalid seat loadout ([method TankDef.check_loadout]), a pen multiplier
-## that is not positive, an unknown range preset, a reverse-steering override outside -1..1,
+## that is not positive, an unknown range preset (or any but `long` in the lane match: its bots and wave units are not scaled), a skirmish without
+## `match_rules`, a reverse-steering override outside -1..1,
 ## or fewer start entries in the scenario than seats of a team.
 static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 	var out := PackedStringArray()
@@ -159,6 +160,10 @@ static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 		if typeof(team) != TYPE_INT or (team != 0 and team != 1):
 			out.append("seat team must be the integer 0 or 1, got %s" % str(team))
 		out.append_array(_check_seat_crew(db, seat))
+	if setup.skirmish and not setup.match_rules:
+		out.append("skirmish needs match_rules (a skirmish is the match core with the rules of rules/skirmish.json)")
+	if setup.match_rules and not setup.skirmish and setup.range_preset != RangePresets.DEFAULT:
+		out.append("the lane match has only the '%s' range preset (its bots and wave units are not scaled), got '%s'" % [RangePresets.DEFAULT, setup.range_preset])
 	if setup.match_rules:
 		var teams: Array[int] = []
 		for seat in setup.seats:

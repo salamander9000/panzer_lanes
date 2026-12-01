@@ -2082,11 +2082,12 @@ func test_configuration_armour_and_hp_are_checked() -> void:
 # --- rules/ranges.json (ADR 0043) -----------------------------------------------------------------------------
 
 func _ranges() -> Dictionary:
-	return {"id": "ranges", "source": "estimated", "reference_reach_m": 110, "arc_gravity_exp": 1.0,
-		"presets": {"short": {"label": "Short", "reach_m": 45, "camera_fit": true}, "long": {"label": "Long", "reach_m": 110, "camera_fit": false}},
+	return {"id": "ranges", "source": "estimated", "reference_reach_m": 110, "reference_sight_m": 100, "arc_gravity_exp": 1.0,
+		"presets": {"short": {"label": "Short", "reach_m": 45, "sight_m": 45, "camera_fit": true},
+			"long": {"label": "Long", "reach_m": 110, "sight_m": 100, "camera_fit": false}},
 		"defaults": {"duel": "long", "match": "long", "skirmish": "short"},
 		"ai_scaled": {"levels": ["engage_range_m"], "brain": ["flank_radius_m"], "arc_classes": ["stand_m"], "abilities": {}},
-		"ability_scaled": {"params": {}, "statuses": {}}}
+		"ability_scaled": {"params": {}, "statuses": {}}, "sight_scaled": {"params": {}, "statuses": {}}}
 
 
 func _load_ranges(mutate: Callable) -> PackedStringArray:
@@ -2117,6 +2118,11 @@ func test_ranges_rules_problems_are_reported() -> void:
 	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["ai_scaled"]["arc_classes"] = ["nope"]), ["ai_scaled.arc_classes", "nope"])
 	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["ability_scaled"]["params"] = {"no_such_ability": ["range_m"]}), ["ability_scaled.params.no_such_ability", "no such ability"])
 	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["arc_gravity_exp"] = -1), ["arc_gravity_exp"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["long"]["sight_m"] = 90), ["presets.long.sight_m", "reference_sight_m"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["short"]["sight_m"] = 40), ["presets.short.sight_m", "below reach_m"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["short"]["sight_m"] = 150), ["presets.short.sight_m", "above"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["short"].erase("sight_m")), ["presets.short.sight_m", "missing"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["sight_scaled"]["statuses"] = {"no_such_status": ["x"]}), ["sight_scaled.statuses.no_such_status", "no such status"])
 
 
 func test_camera_default_from_sight_is_checked() -> void:

@@ -1,9 +1,11 @@
 class_name RangePresets
 extends RefCounted
-## Engagement-range presets (ADR 0043; `data/rules/ranges.json`): one scale factor per preset, `reach_m / reference_reach_m`, applied once at
-## match build to the sight of every tank ([member SimRules.range_scale]), every gun's `max_range_m` ([GunDef.from_dict]), the status and
-## ability distances ([AbilityRules.from_db]) and the bots' distance keys ([BotProfile.from_dict], [method scale_ability_rules]).
-## `long` is the data as written (the factor is exactly 1.0 and nothing is touched), so existing modes keep their numbers and hashes.
+## Engagement-range presets (ADR 0043; `data/rules/ranges.json`): two scale factors per preset, applied once at match build.
+## [method scale_of] = `reach_m / reference_reach_m` ([member SimRules.range_scale]): every gun's `max_range_m` ([GunDef.from_dict]), the smoke shell range
+## ([AbilityRules.from_db]), the bots' distance keys ([BotProfile.from_dict], [method scale_ability_rules]), the arc gravity.
+## [method sight_scale_of] = `sight_m / reference_sight_m` ([member SimRules.sight_scale]): the sight of every tank, Eagle Eye, the binoculars, the
+## sight-type ability numbers. On short and medium the sight is not below the gun reach (a 110 m gun shoots as far as it sees, ADR 0016).
+## `long` is the data as written (both factors exactly 1.0 and nothing is touched), so existing modes keep their numbers and hashes.
 ## A data dir without `rules/ranges.json` has only `long`.
 
 ## The preset a [MatchSetup] has by default.
@@ -23,7 +25,7 @@ static func ids(db: DataDB) -> Array[String]:
 	return out
 
 
-## The `presets` block (id -> `{label, reach_m, camera_fit}`), empty without the file.
+## The `presets` block (id -> `{label, reach_m, sight_m, camera_fit}`), empty without the file.
 static func presets(db: DataDB) -> Dictionary:
 	return db.rules("ranges").get("presets", {})
 
@@ -34,6 +36,14 @@ static func scale_of(db: DataDB, preset: String) -> float:
 	if preset == DEFAULT or not presets(db).has(preset):
 		return 1.0
 	return float(presets(db)[preset]["reach_m"]) / float(d["reference_reach_m"])
+
+
+## The sight factor of [param preset]: `sight_m / reference_sight_m` (exactly 1.0 for `long` and for an unknown preset).
+static func sight_scale_of(db: DataDB, preset: String) -> float:
+	var d := db.rules("ranges")
+	if preset == DEFAULT or not presets(db).has(preset):
+		return 1.0
+	return float(presets(db)[preset]["sight_m"]) / float(d["reference_sight_m"])
 
 
 ## The factor on the gravity of the arcing guns at [param preset]: `1 / scale ^ arc_gravity_exp` (`ranges.json`; exactly 1.0 for `long`). At a

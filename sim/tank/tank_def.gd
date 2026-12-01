@@ -135,7 +135,7 @@ static func from_dicts(tank_id: String, t: Dictionary, g: GunDef, rules: SimRule
 	d.barrel_length_m = g.barrel_length_m if g.barrel_length_m > 0.0 else float(t["shape"]["muzzle"]["barrel_length_m"])
 	d.muzzle_height_m = float(t["shape"]["muzzle"]["height_m"])
 	d.gun = g
-	d.vision_m = float(t["vision_m"]) * rules.range_scale if t.has("vision_m") else rules.vision_default_m
+	d.vision_m = float(t["vision_m"]) * rules.sight_scale if t.has("vision_m") else rules.vision_default_m
 	var armour: Dictionary = t["armour"]
 	for face: String in ["front", "side", "rear"]:
 		d.plates[face] = Vector2(float(armour[face]["mm"]), deg_to_rad(float(armour[face]["slope_deg"])))
@@ -213,7 +213,7 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 		d.barrel_length_m = float(cfg_muzzle["barrel_length_m"])
 	d.loadout = {"configuration": config_id, "gun": gun_id, "kit": kit_id, "engine": engine_id}
 	d.role = str(cfg.get("role", t.get("role", "")))
-	var ar := ability_rules if ability_rules != null else AbilityRules.from_db(db, rules.tick_hz)
+	var ar := ability_rules if ability_rules != null else AbilityRules.from_db(db, rules.tick_hz, rules.range_scale, rules.sight_scale)
 	d.ability_q = ar.q_for_role(d.role)
 	d.ability_e = ar.e_for_config(cfg, t)
 	var model: Variant = cfg.get("model")
@@ -250,7 +250,7 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 		d.accel_mps2 *= float(eng["accel_mult"])
 		d.turn_rad_s *= float(eng["turn_mult"])
 		d.turn_moving_rad_s *= float(eng["turn_mult"])
-	apply_crew(d, db, crew_ranks)
+	apply_crew(d, db, crew_ranks, rules.sight_scale)
 	return d
 
 
@@ -295,11 +295,11 @@ static func _apply_configuration(t: Dictionary, cfg: Dictionary) -> void:
 ## Applies the crew skills [param ranks] (skill id -> rank, validated by the caller) of `crew.json` to [param d]; each rank
 ## value is the *total* at that rank (not compounding). Several skills on one stat multiply (mults) or add. Stats:
 ## `reload_mult` (gun reload), `base_disp_mult` (gun base dispersion), `speed_mult` (forward and reverse top speed),
-## `turn_mult` (both hull turn rates), `sight_add_m` (`vision_m`), `regen_frac_s`, `prep_add_s` (per ability id of the skill's
+## `turn_mult` (both hull turn rates), `sight_add_m` (`vision_m`, times [param sight_scale] of the range preset), `regen_frac_s`, `prep_add_s` (per ability id of the skill's
 ## `abilities`), and `recovery_mult` / `moving_disp_mult`, which go to [member crew_recovery_mult] / [member crew_moving_disp_mult]
 ## (Snap Lay and Smooth Driving join the strongest-of rules of the abilities, so they are not baked into the gun).
 ## Skills without ranks, unknown or not implemented ones change nothing.
-static func apply_crew(d: TankDef, db: DataDB, ranks: Dictionary) -> void:
+static func apply_crew(d: TankDef, db: DataDB, ranks: Dictionary, sight_scale: float = 1.0) -> void:
 	if ranks.is_empty():
 		return
 	var skills: Dictionary = db.crew().get("skills", {})
@@ -331,7 +331,7 @@ static func apply_crew(d: TankDef, db: DataDB, ranks: Dictionary) -> void:
 					d.turn_rad_s *= v
 					d.turn_moving_rad_s *= v
 				"sight_add_m":
-					d.vision_m += v
+					d.vision_m += v * sight_scale
 				"regen_frac_s":
 					d.regen_frac_s += v
 				"prep_add_s":

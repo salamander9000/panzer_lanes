@@ -8,7 +8,7 @@ const USAGE := """usage:
         [--level easy|normal|hard=normal] [--level-a L] [--level-b L] [--max-s N=180] [--swap on|off=on]
         [--loadout-a configuration=ID,gun=ID,kit=ID,engine=ID] [--loadout-b ...] [--pen-mult-b F] [--pen-spread F] [--damage-spread F]
         [--abilities on|off=off] [--crew-level N=1] [--crew-xp on|off=off] [--range short|medium|long=long] [--out path] [--print-lines]
-        (--range: the engagement-range preset (ADR 0043, data/rules/ranges.json); match takes it too, default long.)
+        (--range: the engagement-range preset (ADR 0043, data/rules/ranges.json: short / medium / long); the lane match is always long and has no --range.)
         (--map / --start: a map id of data/maps/ and one of its start names, e.g. `--map front_01 --start bridge_duel`;
          `random` = the match rng picks one of the map's starts per run.)
         (abilities on: the sim allows Q / E and the bots use them per data/ai/abilities.json; E unlocks at crew level 3.
@@ -33,8 +33,7 @@ const USAGE := """usage:
          errors), JSON lines in out/batch/<stamp>_skirmish_<map>_<teams>.jsonl, then the summary.)
   tools/batch.sh match-summary <file.jsonl...> [--out summary.json]      (the summary of existing match lines)"""
 
-## The engagement-range presets (data/rules/ranges.json, ADR 0043); an unknown id is refused by the setup check as well.
-const RANGE_IDS: Array = ["short", "medium", "long"]
+## `--range` takes an id; which ids exist is data (data/rules/ranges.json, ADR 0043: `RangePresets.ids`), the setup check refuses an unknown one.
 ## mode -> option -> allowed values ("int" = integer >= 0, "id" = lowercase id, "bots" = NvN, else a list)
 const OPTIONS := {
 	"duel": {
@@ -44,18 +43,18 @@ const OPTIONS := {
 		"max-s": "pos", "swap": ["on", "off"], "out": "path", "print-lines": "flag",
 		"loadout-a": "loadout", "loadout-b": "loadout", "pen-mult-b": "posfloat", "pen-spread": "frac",
 		"damage-spread": "frac", "abilities": ["on", "off"], "crew-level": "pos", "crew-xp": ["on", "off"],
-		"range": RANGE_IDS,
+		"range": "id",
 	},
 	"match": {
 		"runs": "int", "seed": "int", "roster": ["mirror", "sides"], "mirror-side": ["germany", "allies"], "bots": "bots",
 		"map": "id", "level": ["easy", "normal", "hard"], "level-a": ["easy", "normal", "hard"],
 		"level-b": ["easy", "normal", "hard"], "minutes": "posfloat", "swap": ["on", "off"], "abilities": ["on", "off"],
-		"jobs": "pos", "first-run": "int", "out": "path", "print-lines": "flag", "quiet": "flag", "range": RANGE_IDS,
+		"jobs": "pos", "first-run": "int", "out": "path", "print-lines": "flag", "quiet": "flag",
 	},
 	"skirmish": {
 		"runs": "int", "seed": "int", "map": "id", "teams": "bots", "tier": "tier", "level": ["easy", "normal", "hard"],
 		"level-a": ["easy", "normal", "hard"], "level-b": ["easy", "normal", "hard"], "minutes": "posfloat", "swap": ["on", "off"],
-		"abilities": ["on", "off"], "out": "path", "print-lines": "flag", "range": RANGE_IDS,
+		"abilities": ["on", "off"], "out": "path", "print-lines": "flag", "range": "id",
 	},
 	"match-summary": {"out": "path"},
 }
@@ -228,7 +227,7 @@ static func match_options(o: Dictionary) -> Dictionary:
 		"roster": o.get("roster", "sides"), "mirror_side": o.get("mirror-side", "germany"),
 		"level_a": o.get("level-a", o.get("level", "normal")), "level_b": o.get("level-b", o.get("level", "normal")),
 		"minutes": float(o.get("minutes", str(MatchBatch.DEFAULT_MINUTES))), "swap": o.get("swap", "on") == "on",
-		"abilities": o.get("abilities", "on") == "on", "range": o.get("range", "long"),
+		"abilities": o.get("abilities", "on") == "on",
 	}
 
 

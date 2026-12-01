@@ -40,8 +40,9 @@ var db: DataDB = null
 var tick_hz: int = 30
 
 
-## Builds the rules from [param db]; null when it has no `economy.json` / `items.json`.
-static func from_db(p_db: DataDB, p_tick_hz: int) -> EconomyRules:
+## Builds the rules from [param db]; null when it has no `economy.json` / `items.json`. [param sight_scale]: the match's sight factor
+## ([member SimRules.sight_scale]) for the sight bonus of the binoculars.
+static func from_db(p_db: DataDB, p_tick_hz: int, sight_scale: float = 1.0) -> EconomyRules:
 	if not p_db.has_economy():
 		return null
 	var d := p_db.economy()
@@ -89,7 +90,7 @@ static func from_db(p_db: DataDB, p_tick_hz: int) -> EconomyRules:
 	var ids: Array = (it["items"] as Dictionary).keys()
 	ids.sort()
 	for id: String in ids:
-		r.items[id] = ItemDef.from_dict(id, it["items"][id], p_tick_hz)
+		r.items[id] = ItemDef.from_dict(id, it["items"][id], p_tick_hz, sight_scale)
 		r.item_ids.append(id)
 	return r
 

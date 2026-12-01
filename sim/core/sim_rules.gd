@@ -22,11 +22,15 @@ var default_aim_height_m: float = 0.0
 var vertical_dispersion_mult: float = 0.0
 ## Below this |speed| (m/s) a tank counts as standing and turns at the standing rate.
 var standing_speed_mps: float = 0.0
-## Sight range (m) of a tank whose data sets no `vision_m` (ADR 0016), already scaled by [member range_scale].
+## Sight range (m) of a tank whose data sets no `vision_m` (ADR 0016), already scaled by [member sight_scale].
 var vision_default_m: float = 0.0
-## The engagement-range factor of the match (ADR 0043, [RangePresets]): 1.0 = the data as written (`long`). Sight (`vision_default_m`, a
-## tank's own `vision_m`) and every gun's `max_range_m` are multiplied by it when the defs are built.
+## The engagement-range factor of the match (ADR 0043, [RangePresets]): 1.0 = the data as written (`long`). Every gun's `max_range_m`,
+## the bots' distances, the smoke shell range and the arc gravity follow it when the defs are built; the sight has [member sight_scale].
 var range_scale: float = 1.0
+## The sight factor of the match (`sight_m / reference_sight_m` of the preset, [method RangePresets.sight_scale_of]): 1.0 = the data (`long`). Scales
+## `vision_default_m`, a tank's own `vision_m`, the crew skill Eagle Eye, the binoculars bonus and the sight-type ability numbers; the gun range
+## and the bots' distances follow [member range_scale]. On short and medium the sight is not below the longest gun reach (ADR 0016).
+var sight_scale: float = 1.0
 ## Factor on the gravity of the arcing guns (`arcing` in the gun data) of the match: 1 / range_scale ^ `arc_gravity_exp` of `rules/ranges.json`, so
 ## that the lob keeps its shape in proportion to the shorter range and still clears a 2.5 m wall at short range ([GunDef.from_dict]).
 var arc_gravity_mult: float = 1.0
@@ -44,10 +48,12 @@ var armour: ArmourRules = null
 
 
 ## [param p_range_scale] = [method RangePresets.scale_of] of the match's range preset (1.0 = `long`, the data as written).
-## [param p_arc_gravity_mult] = [method RangePresets.arc_gravity_mult_of].
-static func from_dicts(sim: Dictionary, armour_rules: Dictionary, p_range_scale: float = 1.0, p_arc_gravity_mult: float = 1.0) -> SimRules:
+## [param p_arc_gravity_mult] = [method RangePresets.arc_gravity_mult_of]. [param p_sight_scale] = [method RangePresets.sight_scale_of].
+static func from_dicts(sim: Dictionary, armour_rules: Dictionary, p_range_scale: float = 1.0, p_arc_gravity_mult: float = 1.0,
+		p_sight_scale: float = 1.0) -> SimRules:
 	var r := SimRules.new()
 	r.range_scale = p_range_scale
+	r.sight_scale = p_sight_scale
 	r.arc_gravity_mult = p_arc_gravity_mult
 	r.tick_hz = int(sim["tick_hz"])
 	r.dt = 1.0 / float(r.tick_hz)
@@ -72,7 +78,7 @@ static func from_dicts(sim: Dictionary, armour_rules: Dictionary, p_range_scale:
 	r.default_max_elevation_rad = deg_to_rad(float(bal["default_max_elevation_deg"]))
 	r.path_margin_m = float(bal["path_margin_m"])
 	r.standing_speed_mps = float(sim["movement"]["standing_speed_mps"])
-	r.vision_default_m = float(sim["vision"]["default_m"]) * p_range_scale
+	r.vision_default_m = float(sim["vision"]["default_m"]) * p_sight_scale
 	r.armour = ArmourRules.from_dict(armour_rules)
 	return r
 

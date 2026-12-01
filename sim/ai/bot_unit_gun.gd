@@ -3,7 +3,7 @@ extends RefCounted
 ## Gunnery of a match bot against what is not a tank: enemy wave vehicles and structures (bunkers, pillboxes, the HQ). The duel brain
 ## shoots tanks; this one picks a unit target from what the team sees ([BotViewCache.units]), aims with the command fields a player uses
 ## (`aim_point`, `fire`) and fires only when the gun is loaded, the turret is on the aim point and [ShotPreview] (the team's view) says the
-## shell path ends on a target and not on a house or a wreck (a shell passes through allies: no friendly fire, ADR 0034 amendment).
+## shell path ends on a target and not on a house (a shell passes through allies and wrecks: no friendly fire, ADR 0034 amendment; wrecks block movement only, ADR 0043).
 ##
 ## Target order: `unit_priority` of `ai/match.json` (kinds, e.g. AT half-tracks first, bunkers after the vehicles, the HQ last and only while
 ## [method Depots.hq_damageable]), then the nearest, then the lower id; a unit is a candidate when its near side is within the bot's fire
@@ -147,7 +147,7 @@ func command(m: Match, me: TankState, cmd: TankCommand, cache: BotViewCache, vis
 
 
 ## True when the predicted shell path ends on something worth hitting: the target, another enemy wave vehicle, an enemy tank, or the
-## target structure's obstacle; never on a house, a wreck, the rubble of a structure or the ground short of it.
+## target structure's obstacle; never on a house, the rubble of a structure or the ground short of it.
 func _path_ok(pv: Dictionary, u: UnitState, state: MatchState, me: TankState) -> bool:
 	match String(pv["end_kind"]):
 		"unit":

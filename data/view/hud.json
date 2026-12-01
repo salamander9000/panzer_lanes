@@ -346,7 +346,8 @@
     "tag_width_px": 200,
     "tag_drop_mult": 2.4,
     "match_text": "match bots (%s): %d seats, %d with errors",
-    "tag_text": "#%d %s L%d %s"
+    "tag_text": "#%d %s L%d %s",
+    "tag_text_skirmish": "#%d %s %s"
   },
   "hitbox_overlay": {
     "note": "F4 debug overlay (off by default, bound as the toggle_hitboxes input action; key is the label shown in the help text): the sim's hull box and turret box as wireframes over every drawn tank, a small cross (half-length cross_m) at the turret pivot and at the muzzle. Colours r,g,b,a 0..1; the lines ignore depth.",

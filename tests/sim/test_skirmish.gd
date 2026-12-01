@@ -65,12 +65,10 @@ func test_the_shipped_rules_switch_every_lane_match_layer_off() -> void:
 	var r := MatchRules.from_skirmish(_db.rules("skirmish"), 30)
 	assert_true(r.skirmish)
 	assert_false(r.waves_on)
-	assert_false(r.structures_on)
-	assert_false(r.depots_on)
 	assert_false(r.economy_on)
 	var lane := MatchRules.from_dict(_db.rules("match"), 30)
 	assert_false(lane.skirmish, "the lane match is no skirmish")
-	assert_true(lane.waves_on and lane.structures_on and lane.depots_on and lane.economy_on, "and keeps every layer on")
+	assert_true(lane.waves_on and lane.economy_on, "and keeps every layer on")
 
 
 func test_the_respawn_delay_is_one_fixed_number_for_every_tier_and_every_match_time() -> void:

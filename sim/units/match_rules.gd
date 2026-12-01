@@ -56,11 +56,9 @@ var fan_spacing_m: float = 0.0
 var stop_range_frac: float = 1.0
 var aim_tolerance_rad: float = 0.0
 ## Skirmish (ADR 0043, `data/rules/skirmish.json`, [method from_skirmish]): `skirmish` true = the kill-score win, and the layers below
-## are switched by the file's `features`. In a lane match they are all on (the defaults) and nothing changes.
+## are switched by the file's `features` (a skirmish has no structures or depots at all: [method MatchWorld.setup] builds none). In a lane match they are all on (the defaults) and nothing changes.
 var skirmish: bool = false
 var waves_on: bool = true
-var structures_on: bool = true
-var depots_on: bool = true
 var economy_on: bool = true
 ## Seats of the larger team -> kills the first team needs (sorted keys through [method kills_to_win]).
 var kill_score: Dictionary = {}
@@ -74,8 +72,6 @@ static func from_skirmish(d: Dictionary, tick_hz: int) -> MatchRules:
 	r.skirmish = true
 	var f: Dictionary = d["features"]
 	r.waves_on = bool(f["waves"])
-	r.structures_on = bool(f["structures"])
-	r.depots_on = bool(f["depots"])
 	r.economy_on = bool(f["economy"])
 	r.respawn_s.append(float(d["respawn_s"]))
 	r.respawn_ring_m = float(d["respawn_ring_m"])

@@ -278,10 +278,10 @@ bot aim followed (next section).
   an L/24 lob (110 m/s) needs a visibly bigger lead (test: 2x the 300 m/s gun at 90 m, and equal to speed x time of flight).
   The bot still commands a flat aim point (the lead point); the sim elevates the gun.
 - **Blocked-path rule** (replaces the 2D "line clear of high obstacles" check): before firing the bot asks `ShotPreview.preview` with
-  the world its team sees (`Vision.team_visible_enemies`; obstacles, wrecks, allies and seen enemies, never a hidden tank; allies and own structures do not stop a path) for the path
+  the world its team sees (`Vision.team_visible_enemies`; obstacles, allies and seen enemies, never a hidden tank; wrecks, allies and own structures do not stop a path) for the path
   the shell would fly now (present turret yaw, commanded aim point). `fire_block` `line`: an obstacle (also a low one: a 1 m wall
-  stops a flat shot that is too low, a lob clears it), a wreck ends the path more than `ballistics.path_margin_m` before
-  the aim distance (an ally does not: no friendly fire since 2026-12-01, ADR 0034 amendment); `short`: the shell comes down short (aim point beyond the gun's elevation limit or range). Both hold fire.
+  stops a flat shot that is too low, a lob clears it); a wreck and an ally do not (a wreck blocks movement only since ADR 0043, no
+  friendly fire since 2026-12-01, ADR 0034 amendment); the path ends more than `ballistics.path_margin_m` before the aim distance only on an obstacle; `short`: the shell comes down short (aim point beyond the gun's elevation limit or range). Both hold fire.
   Lobbing over houses at a spotted target is still task 2.6 (a seen target has a clear sight line, so it never needs it yet).
 - Tests: `tests/sim/test_shot_preview.gd` (a lobbing bot over a 1 m wall lands on / next to the target; a flat gun does not fire into a 5 m
   low-class wall; a lobbing bot does not fire into a 30 m wall; out-of-reach target; lead).
@@ -497,7 +497,7 @@ var cmd: TankCommand = bot.command_for_tick(match)          # once per tick befo
   fire range (the HQ only while it can be damaged); aim point = the unit's centre with the flight-time lead (a player's shot at a unit is aimed at
   `default_aim_height_m`, `ShellAim` snaps to tanks only); fires when loaded, the turret is on it, the bloom is low and `ShotPreview` (team view) ends on an
   enemy unit / tank or the target structure's obstacle: never when it ends on a house or rubble (a wreck stops no shell, ADR 0043). A shell passes through allies (no friendly fire, ADR 0034 amendment, B112 closed): the bots
-  fire through an ally in the line, the duel's blocked-path rule (and its line sidestep) only knows houses and wrecks.
+  fire through an ally in the line, the duel's blocked-path rule (and its line sidestep) only knows houses (wrecks only for the drive line).
 - **Recall and heal**: below `recall_hp_frac` (0.3 / 0.35 / 0.38, above the duel's retreat 0.1 / 0.25 / 0.3) it goes to the nearest depot the team holds (ring heals
   `depot_heal_per_s`) and holds there until `heal_until_frac`, else to its HQ spot. With the HQ fountain on ([ADR 0042](../decisions/0042-match-pacing-respawn-super-waves-fountain.md), `rules/match.json`
   `fountain`) and the own HQ alive the HQ heals like a depot: it shops on arrival, holds inside `depot_hold_frac` of the fountain radius until `heal_until_frac` and
@@ -577,11 +577,11 @@ sets on its `DuelBot` (all existed for the match brain; two tiny ones are new: `
 SkirmishBot and MatchBot inherit it through their duel brain). **Scaled by k** (distances tied to how far the guns and the sight reach): per level `engage_range_m`, `fire_range_m`;
 `brain.flank_radius_m`, `cover_search_m`, `cover_seek_m`, `retreat_safe_m`, `retreat_step_m`, `idle_aim_m`; each arc class's `stand_m`, `range_lo_m`, `range_hi_m`; the ability rules
 `precision_shot.min_range_m` and the `min_goal_m` of sprint / smoke_screen / smoke_dischargers / fighting_withdrawal (`RangePresets.scale_ability_rules`, `BotAbilities`). At short the
-normal bot stands off at 22.5 m and fires from 36.8 m (gun 45, sight 40.9). **Not scaled** (movement, steering and geometry): `arrive_m`, `waypoint_reach_m`, `probe_*`, `path_*`,
+normal bot stands off at 22.5 m and fires from 36.8 m (gun 45, sight 45; the bands follow the gun reach `range_scale`, not the sight factor). **Not scaled** (movement, steering and geometry): `arrive_m`, `waypoint_reach_m`, `probe_*`, `path_*`,
 `bounds_inset_m`, `stuck_*`, `unstick_*`, `cover_gap_m`, `cover_cache_m`, `search_reach_m`, `unblock_*`, `hold_arrive_m`, `cover_*` fractions / multipliers, every `*_frac` / `*_mult`;
-`ai/skirmish.json` `spread_m` (8 m) and `soft_range_m` (30 m): allies keep their distance whatever the range. `ai/match.json` (lane brain) is not scaled (a lane match is `long`). The validator
+`ai/skirmish.json` `spread_m` (8 m) and `soft_range_m` (30 m): allies keep their distance whatever the range. `ai/match.json` (lane brain) is not scaled: a lane match is always `long` (`Match.check_setup` refuses another preset; `tools/batch.sh match` has no `--range`). The validator
 checks that every listed key is a number of the file it scales. Tests `tests/sim/test_range_presets.gd`.
-- **Skirmish batch** (`--range short|medium|long`, default short; also `duel` / `match`): `tools/batch.sh skirmish --teams 2v2 --runs 4 --seed 1 --tier 2`, 10 min cap, kill target 6:
+- **Skirmish batch** (`--range short|medium|long`, default short; the duel batch takes it too, the match batch does not: it is always long): `tools/batch.sh skirmish --teams 2v2 --runs 4 --seed 1 --tier 2`, 10 min cap, kill target 6:
   **short** 1 time-out (2:2), wins in 183 / 237 / 166 s, mean 297 s, 1.7 kills per minute, stuck 16; **long** (same seeds) 1 time-out (4:5), wins in 321 / 369 / 279 s, mean 392 s,
   1.3 kills per minute, stuck 26; **medium** (2 runs) 1 win in 346 s, 1 time-out (3:1), 0.9 kills per minute, stuck 12. The bots fight at short (more kills per minute and fewer stuck events than at long; the one time-out is the seed-1 line-up
   luchs / churchill / brummbaer / m24, which timed out at long too); bot errors 0. Behaviour only, not a balance result.
