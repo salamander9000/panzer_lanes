@@ -297,12 +297,15 @@ func _draw_static(c: CanvasItem) -> void:
 		return
 	c.draw_set_transform(_panel_pos, 0.0, Vector2.ONE)
 	box(c, "panel", Rect2(Vector2.ZERO, _lay["size"]))
-	box(c, "number_field", _lay["hp"])
+	var hp: Rect2 = _lay["hp"]   # the HP track: a flat dark field with a 1 px dark inset, no black outline
+	c.draw_rect(hp, faded(skin.color("ink"), 0.62))
+	c.draw_rect(hp, faded(skin.color("ink"), 0.9), false, 1.0)
 	box(c, "counter", _lay["q"])
 	box(c, "counter", _lay["e"])
 	for r: Rect2 in _lay["items"]:
-		box(c, "number_field", r)
+		box(c, "slot", r)   # a wooden counter (map table) or a black block (faction)
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_emblem(c)
 
 
 func _draw() -> void:
@@ -320,6 +323,36 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _alive:
 		_draw_status_row()
+
+
+## The faction emblem left of the panel, on the baseline: a plain Balkenkreuz on a black block (German) or a star on a round white plate
+## (Allied); nothing in the map-table theme. Our own vector shapes, no art.
+func _draw_emblem(c: CanvasItem) -> void:
+	var kind := str(skin.decor("emblem"))
+	if kind == "none" or _lay.is_empty():
+		return
+	var e := float(_cfg["emblem_px"])
+	var sz: Vector2 = _lay["size"]
+	var r := Rect2(_panel_pos + Vector2(-e - float(_cfg["emblem_gap_px"]), sz.y - e), Vector2(e, e))
+	var ctr := r.get_center()
+	if kind == "balkenkreuz":
+		c.draw_style_box(skin.panel("number_field"), r)
+		var arm := e * 0.36   # half length of an arm
+		var w := e * 0.17     # arm width
+		var white := Color(0.93, 0.93, 0.89, 1.0)
+		c.draw_rect(Rect2(ctr.x - arm, ctr.y - w * 0.5, arm * 2.0, w), white)
+		c.draw_rect(Rect2(ctr.x - w * 0.5, ctr.y - arm, w, arm * 2.0), white)
+		c.draw_rect(Rect2(ctr.x - arm + 2.0, ctr.y - w * 0.5 + 2.0, arm * 2.0 - 4.0, w - 4.0), Color(0.07, 0.07, 0.07))
+		c.draw_rect(Rect2(ctr.x - w * 0.5 + 2.0, ctr.y - arm + 2.0, w - 4.0, arm * 2.0 - 4.0), Color(0.07, 0.07, 0.07))
+		c.draw_rect(Rect2(ctr.x - w * 0.5 + 2.0, ctr.y - w * 0.5 + 2.0, w - 4.0, w - 4.0), Color(0.07, 0.07, 0.07))
+	else:
+		c.draw_style_box(skin.panel("key_badge"), r)
+		var pts := PackedVector2Array()
+		for i in 10:   # a five-point star: outer and inner points alternating, point up
+			var a := -PI * 0.5 + PI * float(i) / 5.0
+			var rad := e * 0.36 if i % 2 == 0 else e * 0.15
+			pts.append(ctr + Vector2.from_angle(a) * rad)
+		c.draw_colored_polygon(pts, Color(0.1, 0.1, 0.063))
 
 
 func _draw_header() -> void:
@@ -346,13 +379,13 @@ func _draw_hp() -> void:
 	var r: Rect2 = _lay["hp"]
 	var inset := float(hp["inset_px"])
 	var frac := clampf(float(_hp) / float(_max_hp), 0.0, 1.0)
-	var col := ViewUtil.color(hp["fill_low"] if frac <= float(hp["low_frac"]) else hp["fill"])
+	var col := skin.color("hp_fill_low" if frac <= float(hp["low_frac"]) else "hp_fill")   # muted olive; the pen scale's green is not used for health
 	var inner := r.grow(-inset)
 	draw_rect(Rect2(inner.position, Vector2(inner.size.x * frac, inner.size.y)), col)
 	put(self, "label", Vector2(inner.position.x + 8.0, inner.position.y + inner.size.y * 0.5 + float(hp["tag_size"]) * 0.35),
 			str(_cfg["hp_tag"]), int(hp["tag_size"]), skin.color("text"))
 	put_halo(self, "numbers", Vector2(inner.position.x, inner.position.y + inner.size.y * 0.5 + float(hp["num_size"]) * 0.36),
-			"%d / %d" % [_hp, _max_hp], int(hp["num_size"]), skin.color("text"), HORIZONTAL_ALIGNMENT_CENTER, inner.size.x, 3)
+			"%d / %d" % [_hp, _max_hp], int(hp["num_size"]), skin.color("text"), HORIZONTAL_ALIGNMENT_CENTER, inner.size.x, 2)
 
 
 func _badge(r: Rect2, text: String) -> void:

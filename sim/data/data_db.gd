@@ -351,9 +351,9 @@ const _VIEW_SANDBOX_SCHEMA: Dictionary = {
 const HUD_THEME_ROLES: PackedStringArray = ["body", "numbers", "label", "accent", "marker"]
 const HUD_THEME_COLORS: PackedStringArray = ["own", "ally", "enemy", "gold", "pen", "partial_high", "partial_low", "chip", "ricochet",
 		"none", "warning", "text", "text_dim", "text_faint", "ink", "line", "halo", "slip_text", "badge_text", "dial_text", "own_ink",
-		"ally_ink", "enemy_ink", "gold_ink"]
+		"ally_ink", "enemy_ink", "gold_ink", "hp_fill", "hp_fill_low", "hq_own", "hq_enemy", "depot_own", "depot_enemy", "depot_neutral"]
 const HUD_THEME_PANELS: PackedStringArray = ["menu_bg", "panel", "panel_dark", "slip", "counter", "number_field", "map", "button",
-		"button_hover", "button_pressed", "button_disabled", "dial", "key_badge", "map_frame", "feed"]
+		"button_hover", "button_pressed", "button_disabled", "dial", "key_badge", "map_frame", "feed", "slot"]
 const _HUD_THEMES_SCHEMA: Dictionary = {
 	"default": "str",
 	"options": "arr",
@@ -369,6 +369,7 @@ const _HUD_THEME_SCHEMA: Dictionary = {
 	"fonts": "obj",
 	"colors": "obj",
 	"halo_px": "nonneg",
+	"decor": {"knobs": "bool", "dial_scale": "bool", "emblem": "enum:none|balkenkreuz|star"},
 	"panels": "obj",
 	"minimap": {"ground": "color", "water": "color", "cliff": "color", "building": "color", "wall": "color", "wood": "color",
 			"lane": "color", "border": "color"},
@@ -382,8 +383,8 @@ const _VIEW_HUD_LAYOUT_SCHEMA: Dictionary = {
 	"frame": {"aspect": "vec2", "margin_px": "nonneg"},
 	"cluster": {
 		"baseline_px": "nonneg", "pad_px": "nonneg", "header_px": "nonneg", "row_px": "pos", "section_gap_px": "nonneg",
-		"crew_line_px": "nonneg", "label_size": "int+", "items_label": "str", "hp_tag": "str", "on_text": "str", "passive_text": "str",
-		"hp": {"width_px": "pos", "height_px": "pos", "inset_px": "nonneg", "fill": "color", "fill_low": "color", "low_frac": "frac",
+		"crew_line_px": "nonneg", "emblem_px": "pos", "emblem_gap_px": "nonneg", "label_size": "int+", "items_label": "str", "hp_tag": "str", "on_text": "str", "passive_text": "str",
+		"hp": {"width_px": "pos", "height_px": "pos", "inset_px": "nonneg", "low_frac": "frac",
 				"num_size": "int+", "tag_size": "int+", "shell_size": "int+"},
 		"ability": {"slot_px": "pos", "gap_px": "nonneg", "name_size": "int+", "time_size": "int+", "lock_size": "int+", "glyph_frac": "pos",
 				"glyph_line_px": "pos", "shade_alpha": "frac", "dim_alpha": "frac", "ready_line_px": "nonneg", "active_line_px": "nonneg"},
@@ -396,15 +397,16 @@ const _VIEW_HUD_LAYOUT_SCHEMA: Dictionary = {
 		"flash": {"size": "int+", "above_px": "nonneg", "rise_px": "nonneg"},
 	},
 	"strip": {
-		"height_px": "pos", "pad_px": "nonneg", "dial_w_px": "pos", "side_w_px": "pos", "gap_px": "nonneg", "label_size": "int+",
+		"height_px": "pos", "pad_px": "nonneg", "dial_top_px": "nonneg", "knob_r_px": "nonneg", "knob_gap_px": "nonneg", "dial_w_px": "pos", "side_w_px": "pos", "gap_px": "nonneg", "label_size": "int+",
 		"hp_size": "int+", "bar_h_px": "pos", "clock_size": "int+", "sub_size": "int+", "own_labels": "obj", "enemy_label": "str",
 		"dead_color": "color", "wave_text": "str", "wave_over_text": "str",
 		"depot": {"gap_px": "nonneg", "size_px": "pos", "spacing_px": "pos", "label_size": "int+", "arc_px": "pos"},
 	},
 	"message": {"top_px": "nonneg", "size": "int+", "pad_x_px": "nonneg", "pad_y_px": "nonneg", "min_w_px": "nonneg", "max_queue": "int+",
 			"min_s": "nonneg", "fade_s": "nonneg", "durations": "obj"},
-	"economy": {"panel_w_px": "pos", "panel_h_px": "pos", "pad_px": "nonneg", "gold_size": "int+", "gain_size": "int+", "label_size": "int+",
+	"economy": {"panel_w_px": "pos", "panel_h_px": "pos", "pad_px": "nonneg", "gold_size": "int+", "gain_size": "int+", "label_size": "int+", "tank_size": "int+",
 			"hint_size": "int+", "hint_from_bottom_px": "nonneg"},
+	"pause": {"safe_px": "nonneg", "side_safe_px": "nonneg"},
 	"feed": {"max_lines": "int+", "gold_format": "str", "duration_s": "pos", "fade_s": "nonneg", "size": "int+", "line_px": "pos", "pad_x_px": "nonneg",
 			"gap_px": "nonneg", "default_minimap_h_px": "nonneg"},
 	"alt": {"width_px": "pos", "feed_w_px": "pos", "gap_px": "nonneg", "pad_px": "nonneg", "title_size": "int+", "size": "int+", "line_px": "pos",
@@ -722,6 +724,8 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"compact_seg_h_px": "pos",
 		"strike_px": "nonneg",
 		"shell_px": "pos",
+		"min_text_px": "int+",
+		"notch_px": "nonneg",
 		"colors": {
 			"aimed_border": "color",
 		},
@@ -784,12 +788,6 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 			"chip": "str",
 			"ricochet": "str",
 		},
-		"colors": {
-			"pen": "color",
-			"partial": "color",
-			"chip": "color",
-			"ricochet": "color",
-		},
 		"texts": {
 			"pen": "str",
 			"partial": "str",
@@ -805,6 +803,9 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"outline_color": "color",
 		"tick_px": "pos",
 		"tick_gap_px": "nonneg",
+		"plate_alpha": "frac",
+		"plate_pad_px": "nonneg",
+		"clear_px": "nonneg",
 	},
 	"hit_log": {
 		"enabled": "bool",
@@ -816,6 +817,7 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"line": "str",
 		"generic_line": "str",
 	},
+	"own_marker": {"pad_m": "nonneg", "width_px": "pos", "segments": "int+", "alpha": "frac"},
 	"stat_cards": {
 		"offset_px": "nonneg",
 		"gap_px": "nonneg",
@@ -896,6 +898,7 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"font_px": "pos",
 		"seed_font_size": "nonneg",
 		"seed_color": "color",
+		"dim_color": "color",
 		"help_lines": "strs",
 	},
 	"tank_marker": {
@@ -1940,7 +1943,7 @@ func _check_hud_theme_tables(t: Dictionary, rel: String, tp: String) -> void:
 			if not (f is Dictionary):
 				_err(rel, "%s.fonts.%s" % [tp, role], "missing required font role (object {file, weight?, spacing_px?})")
 				continue
-			_check_obj(f, {"file": "str", "weight?": "pos", "spacing_px?": "nonneg"}, rel, "%s.fonts.%s" % [tp, role])
+			_check_obj(f, {"file": "str", "weight?": "pos", "spacing_px?": "nonneg", "line_trim_px?": "nonneg"}, rel, "%s.fonts.%s" % [tp, role])
 			_check_res_file(f.get("file"), rel, "%s.fonts.%s.file" % [tp, role])
 	var colors: Variant = t.get("colors")
 	if colors is Dictionary:

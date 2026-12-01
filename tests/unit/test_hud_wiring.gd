@@ -191,3 +191,124 @@ func _collect(n: Node, out: Array[String]) -> void:
 		out.append((n as Button).text)
 	for c in n.get_children():
 		_collect(c, out)
+
+
+# --- fix round 1 (critic): colour calm, cards above the world, markers, plates, own tank, pause ---------------------------------------
+
+func test_health_and_hq_colours_are_muted_and_never_the_pen_scale_green() -> void:
+	var skin := HudSkin.new()
+	skin.load_data(HudSkin.read_data())
+	for id in ["map_table", "faction_german", "faction_allied"]:
+		skin.force_theme(id)
+		var hp := skin.color("hp_fill")
+		var pen := skin.color("pen")
+		assert_lt(hp.s, 0.62, "%s: the HP fill is desaturated (the old one was 0.6+ lime)" % id)
+		assert_lt(hp.s, pen.s, "%s: calmer than the pen green" % id)
+		assert_gt(absf(hp.h - pen.h) * 360.0 + absf(hp.s - pen.s) * 100.0, 15.0, "%s: clearly different from the pen green" % id)
+		for k in ["hq_own", "hq_enemy", "depot_own", "depot_enemy"]:
+			assert_lt(skin.color(k).s, 0.62, "%s %s is muted" % [id, k])
+			assert_lt(skin.color(k).v, 0.86, "%s %s is not a full-brightness tile" % [id, k])
+
+
+func test_hit_marker_ticks_use_the_pen_scale_never_amber() -> void:
+	var skin := HudSkin.shared()
+	assert_false(_db.view("hud")["hit_marker"].has("colors"), "the old amber / orange marker colours are gone")
+	for result: String in ["pen", "partial", "chip", "ricochet"]:
+		var c: Color = skin.color(Hud._RESULT_COLOR[result])
+		assert_ne(c, skin.color("warning"), "%s is not the warning amber" % result)
+	assert_eq(skin.color(Hud._RESULT_COLOR["pen"]), skin.color("pen"))
+	assert_eq(float(_db.view("hud")["hit_marker"]["clear_px"]), 20.0, "keeps 20 px off the bars and plates")
+
+
+func test_the_reload_arc_is_about_twice_the_old_size_and_magazine_pips_are_discs() -> void:
+	var rr: Dictionary = _db.view("hud")["reload_ring"]
+	assert_gte(float(rr["radius_px"]), 30.0, "was 17 px")
+	assert_gte(float(rr["width_px"]), 3.0)
+	assert_gte(float(rr["pip_px"]), 3.0, "a pip is a visible disc, not a speck")
+
+
+func test_cards_draw_after_the_hud_and_a_card_on_the_aim_line_is_detected() -> void:
+	var duel := await _duel()
+	var hud: Hud = duel._hud
+	assert_false(hud._cards.show_behind_parent, "the ALT cards are above the aim line, the bars and the markers")
+	assert_true(StatCardsLayer.segment_hits_rect(Vector2(0, 50), Vector2(200, 50), Rect2(80, 30, 40, 40)), "a line through a card")
+	assert_true(StatCardsLayer.segment_hits_rect(Vector2(100, 50), Vector2(300, 50), Rect2(80, 30, 40, 40)), "an end inside")
+	assert_false(StatCardsLayer.segment_hits_rect(Vector2(0, 10), Vector2(200, 10), Rect2(80, 30, 40, 40)), "a line above it")
+	assert_false(StatCardsLayer.segment_hits_rect(Vector2(0, 90), Vector2(60, 90), Rect2(80, 30, 40, 40)), "a short line before it")
+	var bounds := Rect2(0, 0, 400, 300)
+	var card := Rect2(180, 100, 80, 40)   # a vertical aim line at x = 200 runs through it
+	var moved := StatCardsLayer.clear_of_segment(card, Vector2(200, 300), Vector2(200, 0), 14.0, bounds)
+	assert_false(StatCardsLayer.segment_hits_rect(Vector2(200, 300), Vector2(200, 0), moved), "slid clear of the line")
+	assert_eq(moved.position.y, card.position.y, "sideways only")
+	assert_eq(StatCardsLayer.clear_of_segment(card, Vector2(50, 300), Vector2(50, 0), 14.0, bounds), card, "a card that clears it stays")
+	var tight := Rect2(0, 0, 100, 40)   # no room on either side inside the bounds: unchanged, no endless search
+	assert_eq(StatCardsLayer.clear_of_segment(tight, Vector2(50, 100), Vector2(50, 0), 14.0, Rect2(0, 0, 100, 300)), tight)
+
+
+func test_a_plate_text_never_goes_below_the_floor_and_the_plate_sits_just_above_its_tank() -> void:
+	var cfg: Dictionary = _db.view("hud")["info_plates"]
+	assert_gte(int(cfg["min_text_px"]), 10)
+	for k: String in ["name_size", "num_size", "compact_num_size"]:
+		assert_gte(maxi(int(cfg[k]), int(cfg["min_text_px"])), 10, k)
+	assert_true(float(cfg["gap_px"]) >= 6.0 and float(cfg["gap_px"]) <= 8.0, "a 6-8 px gap above its own tank")
+	assert_gt(float(cfg["notch_px"]), 0.0, "a pointer notch")
+
+
+func test_the_own_tank_has_a_ring_in_the_own_colour() -> void:
+	var duel := await _duel()
+	var hud: Hud = duel._hud
+	duel._render(0.0, 0.0)
+	assert_true(hud._fill_own_ring(duel._match.state.tanks[0]))
+	var n := int(_db.view("hud")["own_marker"]["segments"])
+	assert_eq(hud._own_ring.size(), n + 1, "a closed ring of the data's segments, one reused array")
+	assert_ne(hud._own_ring[0], Vector2.ZERO)
+
+
+func test_the_economy_line_reads_name_tier_role() -> void:
+	var duel := await _duel()
+	var own: TankState = duel._match.state.tanks[0]
+	var gold: Dictionary = _db.view("hud")["economy"]["gold"]
+	var line := EconomyHud.tank_line(_db, own, str(gold["tank_text"]), gold["strip_prefixes"])
+	assert_false(line.contains("Light Tank"), line)
+	assert_true(line.contains("Tier %d" % own.def.tier), line)
+	assert_true(line.ends_with(own.def.role), line)
+	assert_eq(EconomyHud.tank_line(_db, own, "%s T%d %s"), "%s T%d %s" % [str(_db.tank(own.tank_id)["name"]), own.def.tier, own.def.role],
+			"without prefixes the old behaviour")
+
+
+func test_pause_menu_dims_the_hud_and_stays_inside_the_safe_frame() -> void:
+	var layer := CanvasLayer.new()
+	add_child_autofree(layer)
+	var below := ColorRect.new()
+	layer.add_child(below)
+	var menu := PauseMenu.new()
+	layer.add_child(menu)
+	menu.setup(_db.view("hud")["menu"])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var kids := layer.get_children()
+	var mi := kids.find(menu)
+	assert_gt(mi, 1, "the dimmer was added")
+	assert_true(kids[mi - 1] is ColorRect and kids[mi - 1] != below, "a dimmer sits right before the menu: over the HUD layers, under the menu")
+	menu.visible = true
+	await get_tree().process_frame
+	assert_true((kids[mi - 1] as Control).visible, "dim while the menu is open")
+	menu.visible = false
+	await get_tree().process_frame
+	assert_false((kids[mi - 1] as Control).visible)
+	var safe: Dictionary = HudFrame.layout()["pause"]
+	var vp := menu.get_viewport_rect().size
+	menu.visible = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_lte(menu.size.y, vp.y - 2.0 * float(safe["safe_px"]) + 1.0, "the panel is capped to the viewport minus the safe bands (scrolls beyond)")
+
+
+func test_faction_body_lines_are_trimmed_so_menus_are_not_taller_than_the_map_table() -> void:
+	var th: Dictionary = HudSkin.read_data()["themes"]
+	for id: String in ["faction_german", "faction_allied"]:
+		assert_gt(float(th[id]["fonts"]["body"]["line_trim_px"]), 0.0, id)
+	var skin := HudSkin.new()
+	skin.load_data(HudSkin.read_data())
+	skin.force_theme("faction_allied")
+	assert_lt(skin.font("body").spacing_top, 0, "Oswald's tall lines are trimmed")

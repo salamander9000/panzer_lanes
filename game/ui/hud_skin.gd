@@ -195,6 +195,11 @@ func icon_style() -> Dictionary:
 			"stroke_px": int(st["stroke_px"])}
 
 
+## A decoration switch of the active theme (`decor` in `hud_themes.json`): `knobs` / `dial_scale` (bool), `emblem` (String).
+func decor(name: String) -> Variant:
+	return _theme()["decor"][name]
+
+
 ## Label of the active theme ("Map table / radio", ...).
 func theme_label() -> String:
 	return str(_theme()["label"])
@@ -273,6 +278,9 @@ func _apply_font(fv: FontVariation, spec: Dictionary) -> void:
 		fv.base_font = base
 	fv.variation_opentype = {_WGHT_TAG: float(spec["weight"])} if spec.has("weight") else {}
 	fv.spacing_glyph = int(float(spec.get("spacing_px", 0.0)))
+	var trim := int(float(spec.get("line_trim_px", 0.0)))   # Oswald's lines are 47 % taller than the typewriter's: menus would grow
+	fv.spacing_top = -trim
+	fv.spacing_bottom = -trim
 
 
 func _apply_panel(sb: StyleBoxTexture, spec: Dictionary) -> void:

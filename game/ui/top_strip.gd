@@ -74,7 +74,7 @@ func _refresh_visible() -> void:
 
 ## The strip's rectangles in canvas px for a frame: `{panel, dial, left, right, depot_y}` (`left` / `right` = the HQ blocks). Without a
 ## match (`match_mode` false) the panel is just the dial window. Pure.
-static func compute_layout(cfg: Dictionary, frame: Rect2, margin: float, match_mode: bool) -> Dictionary:
+static func compute_layout(cfg: Dictionary, frame: Rect2, margin: float, match_mode: bool, knobs: bool = false) -> Dictionary:
 	var pad := float(cfg["pad_px"])
 	var h := float(cfg["height_px"])
 	var dial_w := float(cfg["dial_w_px"])
@@ -83,19 +83,22 @@ static func compute_layout(cfg: Dictionary, frame: Rect2, margin: float, match_m
 	var top := frame.position.y + margin
 	var cx := frame.position.x + frame.size.x * 0.5
 	var inner_h := h - pad * 2.0
-	var total_w := (dial_w + (side_w + gap) * 2.0 if match_mode else dial_w) + pad * 2.0
+	var knob_w := (float(cfg["knob_r_px"]) * 2.0 + float(cfg["knob_gap_px"])) if knobs and match_mode else 0.0   # a radio knob at each end
+	var total_w := (dial_w + (side_w + gap) * 2.0 if match_mode else dial_w) + pad * 2.0 + knob_w * 2.0
 	var panel := Rect2(cx - total_w * 0.5, top, total_w, h)
-	var dial := Rect2(cx - dial_w * 0.5, top + pad * 0.5, dial_w, h - pad)
+	var dial_top := float(cfg["dial_top_px"])   # the dial window starts below the panel's top decoration (the German stencil bar)
+	var dial := Rect2(cx - dial_w * 0.5, top + dial_top, dial_w, h - dial_top - pad * 0.5)
 	var left := Rect2(dial.position.x - gap - side_w, top + pad, side_w, inner_h)
 	var right := Rect2(dial.end.x + gap, top + pad, side_w, inner_h)
-	return {"panel": panel, "dial": dial, "left": left, "right": right, "depot_y": top + h + float((cfg["depot"] as Dictionary)["gap_px"])}
+	return {"panel": panel, "dial": dial, "left": left, "right": right, "knob_l": Vector2(panel.position.x + knob_w * 0.5 + pad * 0.5, top + h * 0.5),
+			"knob_r": Vector2(panel.end.x - knob_w * 0.5 - pad * 0.5, top + h * 0.5), "knobs": knob_w > 0.0, "depot_y": top + h + float((cfg["depot"] as Dictionary)["gap_px"])}
 
 
 func _relayout() -> void:
 	if _cfg.is_empty():
 		return
 	var match_mode := _match != null and _match.state.match_mode
-	_lay = compute_layout(_cfg, frame, float(layout_data["frame"]["margin_px"]), match_mode)
+	_lay = compute_layout(_cfg, frame, float(layout_data["frame"]["margin_px"]), match_mode, bool(skin.decor("knobs")))
 
 
 func _poll() -> void:
@@ -137,12 +140,35 @@ func _draw_static(c: CanvasItem) -> void:
 		return
 	box(c, "panel", _lay["panel"])
 	box(c, "dial", _lay["dial"])
+	if bool(skin.decor("dial_scale")):   # a real dial face: a scale of ticks along the top of the window and a needle
+		var d: Rect2 = _lay["dial"]
+		var ink := skin.color("dial_text")
+		var x0 := d.position.x + 8.0
+		var x1 := d.end.x - 8.0
+		var n := 24
+		for i in n + 1:
+			var x := lerpf(x0, x1, float(i) / float(n))
+			c.draw_line(Vector2(x, d.position.y + 2.0), Vector2(x, d.position.y + (7.0 if i % 4 == 0 else 5.0)), faded(ink, 0.55), 1.0)
+		c.draw_line(Vector2(lerpf(x0, x1, 0.66), d.position.y + 2.0), Vector2(lerpf(x0, x1, 0.66), d.position.y + 9.0), Color(0.62, 0.18, 0.12), 1.5)
+	if bool(_lay["knobs"]):   # radio knobs: a dark body, a bright rim and a pointer
+		for k: String in ["knob_l", "knob_r"]:
+			_knob(c, _lay[k], float(_cfg["knob_r_px"]), 0.9 if k == "knob_l" else -0.7)
+
+
+## A radio knob at [param at]: dark body, a light rim and a pointer at [param angle] (rad from straight up).
+func _knob(c: CanvasItem, at: Vector2, r: float, angle: float) -> void:
+	c.draw_circle(at + Vector2(1.0, 2.0), r, Color(0, 0, 0, 0.45))
+	c.draw_circle(at, r, faded(skin.color("ink"), 0.95))
+	c.draw_arc(at, r - 1.0, 0.0, TAU, 28, faded(skin.color("line"), 0.8), 1.5, true)
+	c.draw_arc(at, r - 4.0, PI * 1.05, PI * 1.55, 10, faded(skin.color("text"), 0.35), 1.5, true)   # a highlight
+	var dir := Vector2(sin(angle), -cos(angle))
+	c.draw_line(at + dir * r * 0.25, at + dir * (r - 3.0), skin.color("text"), 2.0)
 
 
 func _team_color(team: int) -> Color:
 	if team < 0 or team > 1:
-		return skin.color("text_dim")   # a neutral depot
-	return skin.color("own" if team == _own_team else "enemy")
+		return skin.color("depot_neutral")   # a neutral depot
+	return skin.color("depot_own" if team == _own_team else "depot_enemy")
 
 
 func _draw() -> void:
@@ -158,10 +184,11 @@ func _draw() -> void:
 		sub = _clock
 	var cs := int(_cfg["clock_size"])
 	var ss := int(_cfg["sub_size"])
-	put(self, "numbers", Vector2(dial.position.x, dial.position.y + dial.size.y * 0.5 + (4.0 if sub != "" else float(cs) * 0.35)), big, cs, dc,
-			HORIZONTAL_ALIGNMENT_CENTER, dial.size.x)
+	var scale_h := 11.0 if bool(skin.decor("dial_scale")) else 4.0   # the tick scale takes the top of the window
+	var base_y := dial.position.y + scale_h + float(cs) * 0.78 + (0.0 if sub != "" else (dial.size.y - scale_h - float(cs)) * 0.5)
+	put(self, "numbers", Vector2(dial.position.x, base_y), big, cs, dc, HORIZONTAL_ALIGNMENT_CENTER, dial.size.x)
 	if sub != "":
-		put(self, "label", Vector2(dial.position.x, dial.end.y - 6.0), sub.to_upper(), ss, faded(dc, 0.85), HORIZONTAL_ALIGNMENT_CENTER, dial.size.x)
+		put(self, "label", Vector2(dial.position.x, dial.end.y - 4.0), sub.to_upper(), ss, faded(dc, 0.85), HORIZONTAL_ALIGNMENT_CENTER, dial.size.x)
 	if match_mode and _has_hqs:
 		var labels: Dictionary = _cfg["own_labels"]
 		_draw_hq(_lay["left"], str(labels[skin.side]), _own_hp, _own_max, _own_fr, _own_alive, true)
@@ -171,12 +198,12 @@ func _draw() -> void:
 
 
 func _draw_hq(r: Rect2, label: String, hp: int, max_hp: int, frac: float, alive: bool, own: bool) -> void:
-	var col := skin.color("own" if own else "enemy") if alive else ViewUtil.color(_cfg["dead_color"])
+	var col := skin.color("hq_own" if own else "hq_enemy") if alive else ViewUtil.color(_cfg["dead_color"])
 	var ls := int(_cfg["label_size"])
 	var ns := int(_cfg["hp_size"])
 	var bar_h := float(_cfg["bar_h_px"])
 	var base_y := r.position.y + r.size.y - bar_h - 6.0
-	var lc := skin.color("own" if own else "enemy")
+	var lc := skin.color("hq_own" if own else "hq_enemy")
 	put(self, "label", Vector2(r.position.x, base_y), label, ls, lc, HORIZONTAL_ALIGNMENT_LEFT, r.size.x)
 	put(self, "numbers", Vector2(r.position.x, base_y), "%d / %d" % [hp, max_hp], ns, skin.color("text"), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
 	var track := Rect2(r.position.x, r.end.y - bar_h, r.size.x, bar_h)

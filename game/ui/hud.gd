@@ -55,6 +55,8 @@ var _aim_text_w: float = 0.0
 var _range_m: int = -1             # the range shown at the reticle, rounded, and its text and width (rebuilt on a change)
 var _range_text: String = ""
 var _range_w: float = 0.0
+var _own_ring: PackedVector2Array = PackedVector2Array()
+var _avoid: Array[Rect2] = []      # the boxes the hit markers keep off this frame
 var _edge_labels: Dictionary = {}  # enemy id -> {m: int, text: String}: the edge arrow distance texts
 var _clear_text: String = ""       # the second line "clear 80 %" while part of the cone is obstructed
 var _cfg: Dictionary
@@ -117,7 +119,7 @@ func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary, ability_keys: 
 	_slot.setup()
 	add_child(_slot)
 	_cards.setup(hud_cfg, db)
-	_cards.show_behind_parent = true   # drawn before the HUD's own _draw: the hit markers and the aim line stay readable over a card
+	# the cards are children, so they draw after (over) the HUD's own _draw: the aim line, the bars and the hit markers never cross a card
 	add_child(_cards)
 	_plates.setup(hud_cfg, db)
 	_plates.show_behind_parent = true
@@ -289,11 +291,11 @@ func _on_shell_hit(d: Dictionary) -> void:
 	for other: Dictionary in _markers:
 		if Vector2(other["world"].x, other["world"].z).distance_to(p) <= float(hm["stack_radius_m"]):
 			slot += 1
-	var mcolor := ViewUtil.color(hm["generic_color"] if generic else hm["colors"][result])
+	var mcolor := ViewUtil.color(hm["generic_color"]) if generic else HudSkin.shared().color(_RESULT_COLOR[result])   # the pen scale, never amber
 	var mtext: String = hm["generic_text"] if generic else HitFeedback.marker_text(d, hm)
 	_markers.append({
 		"world": at, "text": mtext, "tw": _font.get_string_size(mtext, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(hm["font_size"])).x,
-		"color": mcolor,
+		"color": mcolor, "tank": target_id,
 		"ttl": float(hm["duration_s"]), "damage": 0 if generic else int(d["damage"]), "slot": slot,
 	})
 	_alt.add_hit(HitFeedback.log_line(d, _log_name_of_shooter(owner_id, owner_unit), target_name, hm, _cfg["hit_log"], generic), mcolor)
@@ -449,7 +451,11 @@ func _draw() -> void:
 	var own := _match.state.tanks[_own_id]
 	_locate_cursor(own)
 	_draw_tank_markers()
-	if plates_mode == "off":   # the info plates carry the HP and the name (and the bot's role is on the F3 overlay)
+	if own.alive:
+		_draw_own_ring(own)
+	_cards.aim_a = Vector2.INF
+	_cards.keepout = Rect2()
+	if plates_mode == "off" and not _cards.visible:   # the info plates carry the HP and the name (and the bot's role is on the F3 overlay)
 		_draw_enemy_bars(own)
 		_draw_name_tags()
 	_draw_blinded_tags()
@@ -550,6 +556,8 @@ func _draw_aim_line(own: TankState) -> void:
 	var near := _screen_run(path, 0, split, shift)
 	if near.size() >= 2:
 		draw_polyline(near, col, width, true)
+		_cards.aim_a = near[0]   # the ALT cards keep off this line
+		_cards.aim_b = near[near.size() - 1]
 	if not blocked:
 		var far := _screen_run(path, split, path.size() - 1, shift)
 		if far.size() >= 2:
@@ -582,6 +590,8 @@ func _draw_aim_line(own: TankState) -> void:
 
 
 const _RESULTS: Array[String] = ["pen", "partial", "chip", "ricochet"]
+## The skin colour of a shell result: the pen scale (green pen, yellow partial, grey chip, pale blue ricochet).
+const _RESULT_COLOR: Dictionary = {"pen": "pen", "partial": "partial_high", "chip": "chip", "ricochet": "ricochet"}
 
 
 ## What the number text of [param pred] depends on: (result index or -1 without a hit, percent, damage).
@@ -732,14 +742,16 @@ func _draw_reticle(own: TankState) -> void:
 			_range_text = "%d m" % m
 			_range_w = _font.get_string_size(_range_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(r["range_text_size"])).x
 		_text(Vector2(x, y), _range_text, int(r["range_text_size"]), skin.color("text"))
+	_cards.keepout = Rect2(reticle_at - Vector2(40.0, 40.0), Vector2(86.0 + float(r["text_dx_px"]) + _aim_text_w + _range_w + float(r["text_gap_px"]), 80.0))
 	if spread_mode == "line" and _clear_text != "":
 		_text(Vector2(reticle_at.x + float(r["text_dx_px"]), y + float(sc["clear_text_size"]) + 4.0), _clear_text, int(sc["clear_text_size"]),
 				skin.color("text_dim"))
 	_draw_reload(own, reticle_at, skin)
 
 
-## The reload as an arc around the reticle (a neutral white sweep, a faint full ring when ready), and for a magazine gun (ADR 0033) one pip per
-## round under it: the arc is the magazine reload only (full while rounds are left).
+## The reload as a clear arc around the reticle (about twice the old size, 4 px wide on a dark underlay, so it cannot be mistaken for the
+## spread ellipse): a white sweep while loading, a faint full ring when ready; a magazine gun (ADR 0033) has one pip per round under it
+## (a dark-rimmed white disc per round left, a hollow ring per round fired); the arc is the magazine reload only (full while rounds are left).
 func _draw_reload(own: TankState, at: Vector2, skin: HudSkin) -> void:
 	var gun := own.def.gun
 	var rr: Dictionary = _cfg["reload_ring"]
@@ -749,24 +761,27 @@ func _draw_reload(own: TankState, at: Vector2, skin: HudSkin) -> void:
 	var rad := float(rr["radius_px"])
 	var width := float(rr["width_px"])
 	var text := skin.color("text")
-	draw_arc(at, rad, 0.0, TAU, 48, ViewUtil.color(rr["bg_color"]), width + 1.0, true)
+	var dark := ViewUtil.color(rr["bg_color"])
+	draw_arc(at, rad, 0.0, TAU, 64, dark, width + 3.0, true)
 	if frac >= 1.0:
-		draw_arc(at, rad, 0.0, TAU, 48, faded_color(text, float(rr["ready_alpha"])), width, true)
+		draw_arc(at, rad, 0.0, TAU, 64, faded_color(text, float(rr["ready_alpha"])), width, true)
 	else:
-		draw_arc(at, rad, -PI * 0.5, -PI * 0.5 + TAU * frac, 48, text, width, true)
+		draw_arc(at, rad, 0.0, TAU, 64, faded_color(text, 0.2), width, true)
+		draw_arc(at, rad, -PI * 0.5, -PI * 0.5 + TAU * frac, 64, text, width, true)
 	if gun.is_magazine():
 		var n := gun.mag_rounds
 		var pr := float(rr["pip_px"])
 		var step := pr * 2.0 + float(rr["pip_gap_px"])
 		var x0 := at.x - step * float(n - 1) * 0.5
-		var py := at.y + rad + float(rr["pips_dy_px"])
+		var py := at.y + rad + width * 0.5 + float(rr["pips_dy_px"])
 		for i in n:
 			var c := Vector2(x0 + step * float(i), py)
+			draw_circle(c, pr + 1.5, dark)
 			if i < own.mag_left:
-				draw_circle(c, pr + 1.0, ViewUtil.color(rr["bg_color"]))
 				draw_circle(c, pr, text)
-			else:
-				draw_arc(c, pr, 0.0, TAU, 12, faded_color(text, 0.6), 1.5, true)
+			else:   # a fired round: a hollow ring
+				draw_circle(c, pr - 0.5, Color(0, 0, 0, 0.55))
+				draw_arc(c, pr - 0.5, 0.0, TAU, 12, faded_color(text, 0.75), 1.5, true)
 
 
 static func faded_color(c: Color, a: float) -> Color:
@@ -1076,39 +1091,94 @@ func _draw_hit_directions() -> void:
 		draw_colored_polygon(PackedVector2Array([base + dir * a, base + side * a * 0.6, base - side * a * 0.6]), col)
 
 
-## Hit markers at the impact: neutral condensed caps (the result word and numbers) with a small tick in the result colour, short and fast.
+## A ring on the ground round the own hull in the own-team colour (skin `own`): the same in every theme, so the own tank reads among allies
+## and half-tracks (`hud.json` `own_marker`). The point array is reused, nothing is allocated per frame.
+func _draw_own_ring(own: TankState) -> void:
+	if not _fill_own_ring(own):
+		return
+	var c: Dictionary = _cfg["own_marker"]
+	var col := HudSkin.shared().color("own")
+	col.a = float(c["alpha"])
+	draw_polyline(_own_ring, Color(0, 0, 0, 0.45), float(c["width_px"]) + 2.0, true)
+	draw_polyline(_own_ring, col, float(c["width_px"]), true)
+
+
+## Fills [member _own_ring] with the screen points of the own-tank ring; false while a point is behind the camera.
+func _fill_own_ring(own: TankState) -> bool:
+	var c: Dictionary = _cfg["own_marker"]
+	var n := int(c["segments"])
+	if _own_ring.size() != n + 1:
+		_own_ring.resize(n + 1)
+	var g := _tank_ground(_own_id)
+	var r := own.def.bound_radius_m + float(c["pad_m"])
+	for i in n + 1:
+		var a := TAU * float(i) / float(n)
+		var s := _cam.screen_of(ViewUtil.v3(g + Vector2(cos(a), sin(a)) * r, 0.0))
+		if s == Vector2.INF:
+			return false
+		_own_ring[i] = s
+	return true
+
+
+## Hit markers at the impact: condensed caps (the result word and numbers) on a small dark plate, with a tick in the pen-scale colour (never
+## amber), short and fast. They keep `clear_px` off the enemy HP bars and info plates, and a target whose ALT card is open has none.
 func _draw_hit_markers() -> void:
+	if _markers.is_empty():
+		return
 	var hm: Dictionary = _cfg["hit_marker"]
 	var total := float(hm["duration_s"])
 	var text_col := HudSkin.shared().color("text")
 	var fs := int(hm["font_size"])
 	var tick_w := float(hm["tick_px"])
 	var tick_gap := float(hm["tick_gap_px"])
-	var outline := int(hm["outline_px"])
-	var outline_base := ViewUtil.color(hm["outline_color"])
-	var plates_on := _plates.visible
+	var pad := float(hm["plate_pad_px"])
+	var clear := float(hm["clear_px"])
+	var plate := Color(0.04, 0.045, 0.04, float(hm["plate_alpha"]))
+	_collect_avoid()
 	for m in _markers:
+		if _cards.visible and int(m["tank"]) >= 0:
+			continue
 		var s := _cam.screen_of(m["world"])
 		if s == Vector2.INF:
 			continue
 		var k := 1.0 - float(m["ttl"]) / total
 		var a := 1.0 - k * k
 		var at := s + Vector2(0.0, -float(hm["rise_px"]) * k - float(hm["stack_step_px"]) * float(m["slot"]))
-		var outline_col := outline_base
-		outline_col.a *= a
-		# the tick and the text are centred together by the text's width measured when the hit happened
 		var tw: float = float(m["tw"]) + tick_w + tick_gap
-		var pos := at + Vector2(-tw * 0.5, 0.0)
-		if plates_on:   # beside an info plate, not printed over it
-			var box := InfoPlates.clear_of(Rect2(pos.x, pos.y - float(fs), tw, float(fs) * 1.25), _plates.plate_rects(), _view_size().x,
-					float((_cfg["info_plates"] as Dictionary)["hit_text_gap_px"]))
-			pos.x = box.position.x
+		var box := Rect2(at.x - tw * 0.5, at.y - float(fs), tw, float(fs) * 1.25)
+		box = InfoPlates.clear_of(box, _avoid, _view_size().x, clear)
+		var pos := Vector2(box.position.x, box.position.y + float(fs))
+		draw_rect(Rect2(box.position - Vector2(pad, pad * 0.5), box.size + Vector2(pad * 2.0, pad)), faded_color(plate, a))
 		var tick_col: Color = m["color"]
 		tick_col.a = a
-		draw_rect(Rect2(pos.x - 1.0, pos.y - float(fs) * 0.82 - 1.0, tick_w + 2.0, float(fs) * 0.9 + 2.0), outline_col)
 		draw_rect(Rect2(pos.x, pos.y - float(fs) * 0.82, tick_w, float(fs) * 0.9), tick_col)
-		_text(Vector2(pos.x + tick_w + tick_gap, pos.y), String(m["text"]), fs, faded_color(text_col, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0,
-				outline, outline_col)
+		_text(Vector2(pos.x + tick_w + tick_gap, pos.y), String(m["text"]), fs, faded_color(text_col, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 2,
+				Color(0, 0, 0, 0.8 * a))
+
+
+## The screen boxes a hit marker keeps clear of this frame ([member _avoid]): the info plates, and the HP bars over damaged wave units and
+## (plates off) over enemy tanks. Only built while a marker is up.
+func _collect_avoid() -> void:
+	_avoid.clear()
+	if _plates.visible:
+		_avoid.append_array(_plates.plate_rects())
+	var ub: Dictionary = (_cfg["match"] as Dictionary).get("unit_bar", {})
+	if _match.state.match_mode and not ub.is_empty():
+		for u in _match.state.units:
+			if not u.is_active() or u.hp >= u.max_hp or not _sight.unit_shown(u):
+				continue
+			var sp := _cam.screen_of(ViewUtil.v3(u.pos, u.def.height_m + float(ub["above_m"])))
+			if sp == Vector2.INF:
+				continue
+			var w := float(ub["structure_width_px" if u.is_structure() else "width_px"])
+			var h := float(ub["structure_height_px" if u.is_structure() else "height_px"])
+			_avoid.append(Rect2(sp.x - w * 0.5, sp.y, w, h))
+	if plates_mode == "off":
+		var eb: Dictionary = _cfg["enemy_bar"]
+		for id in enemy_bar_ids():
+			var sp := _cam.screen_of(_tank_top(_match.state.tanks[id], float(eb["above_m"])))
+			if sp != Vector2.INF:
+				_avoid.append(Rect2(sp.x - float(eb["width_px"]) * 0.5, sp.y - 14.0, float(eb["width_px"]), float(eb["height_px"]) + 14.0))
 
 
 func _draw_bot_debug() -> void:

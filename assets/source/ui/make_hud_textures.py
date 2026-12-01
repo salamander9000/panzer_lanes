@@ -156,6 +156,8 @@ def main():
     img[10:h - 10, 10:w - 10] = field
     save(img, "map_table", "wood_frame.png")
 
+    # a wooden counter token for the item slots
+    save(plate(crop(mat["wood"], 48, 48) * 0.78, radius=3, bevel=2), "map_table", "wood_counter.png")
     save(plate(crop(mat["paper"], 96, 96), radius=1, bevel=1, outline=1, outline_rgb=(29, 26, 18)), "map_table", "map_paper.png")
     save(plate(crop(mat["radio"], 96, 96), radius=3), "map_table", "radio_panel.png")
     slip = plate(crop(mat["slip"], 96, 64), radius=1, bevel=1, outline=1, outline_rgb=(40, 32, 20))

@@ -131,9 +131,9 @@ func refresh() -> void:
 
 ## The cached plate of [param c]: its content with the text widths and the two plate sizes (full, compact).
 func _measure(c: Dictionary) -> Dictionary:
-	var ns := int(_cfg["name_size"])
-	var fs := int(_cfg["num_size"])
-	var cs := int(_cfg["compact_num_size"])
+	var ns := _px("name_size")
+	var fs := _px("num_size")
+	var cs := _px("compact_num_size")
 	var pad := float(_cfg["pad_px"])
 	var top := float(_cfg["top_line_px"])
 	var sw := float(_cfg["seg_w_px"]) + float(_cfg["seg_gap_px"])
@@ -144,7 +144,7 @@ func _measure(c: Dictionary) -> Dictionary:
 	var arm_row := 0.0
 	var gap := 7.0
 	for a: Dictionary in c["armour"]:
-		var lw := _w(str(a["label"]), fs - 1, _lab)
+		var lw := _w(str(a["label"]), maxi(fs - 1, _px("num_size") - 1), _lab)
 		var nw := _w(str(a["text"]), fs)
 		arm.append([lw, nw])
 		arm_row += lw + 3.0 + nw + gap
@@ -162,6 +162,11 @@ func _measure(c: Dictionary) -> Dictionary:
 	var compact_h := top + cp * 2.0 + float(cs + 1)
 	return {"content": c, "key": c["key"], "full_size": Vector2(full_w, full_h), "compact_size": Vector2(compact_w, compact_h),
 		"name_w": name_w, "gun_w": gun_w, "hp_w": hp_w, "compact_hp_w": _w(str(c["hp_text"]), cs), "arm": arm}
+
+
+## A text size of the plates from `hud.json` `info_plates`, never below `min_text_px` (the figures stay readable at 1080p).
+func _px(key: String) -> int:
+	return maxi(int(_cfg[key]), int(_cfg["min_text_px"]))
 
 
 func _w(text: String, size_px: int, font: Font = null) -> float:
@@ -211,7 +216,13 @@ func placed() -> Array[Dictionary]:
 			"full_size": p["full_size"], "compact_size": p["compact_size"], "want_full": not compact, "aimed": ids[i] == _aimed,
 			"dist": screens[i].distance_to(reticle) if reticle != Vector2.INF else 0.0})
 	var own_rect: Rect2 = own_rect_provider.call() if own_rect_provider.is_valid() else Rect2()
-	return InfoPlates.layout(_entries, Rect2(Vector2.ZERO, vp), own_rect, _cfg)
+	var placed_list := InfoPlates.layout(_entries, Rect2(Vector2.ZERO, vp), own_rect, _cfg)
+	for p in placed_list:   # where its own tank is: the notch points there (presentation only)
+		for e in _entries:
+			if e["id"] == p["id"]:
+				p["anchor"] = (e["below"] as Vector2) if bool(p["flipped"]) else (e["top"] as Vector2) + Vector2(0.0, gap)
+				break
+	return placed_list
 
 
 ## Pixels from a tank's ground point (screen) to the bottom of its hull on screen (a plate flipped below the tank sits under that).
@@ -241,6 +252,7 @@ func _draw() -> void:
 		if (reticle != Vector2.INF and rect.grow(pad).has_point(reticle)) or (cursor != Vector2.INF and rect.grow(pad).has_point(cursor)):
 			alpha = float(_cfg["cursor_fade_alpha"])
 		_draw_plate(_plates[p["id"]], rect, bool(p["full"]), int(p["id"]) == _aimed, alpha)
+		_draw_notch(rect, p.get("anchor", Vector2.INF), bool(p["flipped"]), alpha)
 
 
 ## The skin's `number_field` nine-patch under a plate, at [param alpha] (one scratch copy of the style, tinted per call).
@@ -255,6 +267,21 @@ func _plate_box(rect: Rect2, alpha: float) -> void:
 	_scratch.texture_margin_top = minf(src.texture_margin_top, rect.size.y * 0.5)
 	_scratch.texture_margin_bottom = minf(src.texture_margin_bottom, rect.size.y * 0.5)
 	draw_style_box(_scratch, rect)
+
+
+## A small pointer on the plate's edge towards its own tank, so a plate between two tanks says which one it belongs to.
+func _draw_notch(rect: Rect2, anchor: Vector2, flipped: bool, alpha: float) -> void:
+	var n := float(_cfg["notch_px"])
+	if n <= 0.0 or anchor == Vector2.INF:
+		return
+	var x := clampf(anchor.x, rect.position.x + n + 4.0, rect.end.x - n - 4.0)
+	var col := _fade(_skin.color("ink"), alpha)
+	col.a = minf(col.a * 0.97, 0.97 * alpha)
+	var edge_y := rect.position.y if flipped else rect.end.y
+	var dir := -1.0 if flipped else 1.0
+	var tri := PackedVector2Array([Vector2(x - n, edge_y - dir * 0.5), Vector2(x + n, edge_y - dir * 0.5), Vector2(x, edge_y + dir * n)])
+	draw_colored_polygon(tri, col)
+	draw_polyline(PackedVector2Array([tri[0], tri[2], tri[1]]), _fade(_skin.color("line"), alpha * 0.8), 1.0, true)
 
 
 func _fade(c: Color, alpha: float) -> Color:
@@ -275,7 +302,7 @@ func _draw_plate(plate: Dictionary, rect: Rect2, full: bool, aimed: bool, alpha:
 	var filled: int = c["seg_filled"]
 	if not full:
 		var cp := maxf(pad - 1.0, 2.0)
-		var cs := int(_cfg["compact_num_size"])
+		var cs := _px("compact_num_size")
 		var sw := float(_cfg["compact_seg_w_px"])
 		var sh := float(_cfg["compact_seg_h_px"])
 		var gap := float(_cfg["seg_gap_px"])
@@ -285,8 +312,8 @@ func _draw_plate(plate: Dictionary, rect: Rect2, full: bool, aimed: bool, alpha:
 		var hx := x + float(total) * (sw + gap) - gap + 5.0
 		draw_string(_font, Vector2(hx, y + float(cs) * 0.85), str(c["hp_text"]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, cs, _fade(_col["text"], alpha))
 		return
-	var ns := int(_cfg["name_size"])
-	var fs := int(_cfg["num_size"])
+	var ns := _px("name_size")
+	var fs := _px("num_size")
 	var rg := float(_cfg["row_gap_px"])
 	var x0 := rect.position.x + pad
 	var x1 := rect.end.x - pad
@@ -312,7 +339,7 @@ func _draw_plate(plate: Dictionary, rect: Rect2, full: bool, aimed: bool, alpha:
 		var a: Dictionary = (c["armour"] as Array)[i]
 		var lw: float = arm[i][0]
 		var nw: float = arm[i][1]
-		draw_string(_lab, Vector2(x, base), str(a["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs - 1, _fade(_col["dim"], alpha))
+		draw_string(_lab, Vector2(x, base), str(a["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, maxi(fs - 1, int(_cfg["min_text_px"])), _fade(_col["dim"], alpha))
 		x += lw + 3.0
 		var verdict := str(a["verdict"])
 		var ncol: Color = _col["text"] if verdict == "" else _col[verdict]

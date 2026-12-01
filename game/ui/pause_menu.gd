@@ -37,6 +37,10 @@ var _hud_width: OptionButton = OptionButton.new()
 var _hud_width_ids: Array[String] = []
 var _seed_label: Label = Label.new()
 var _sandbox: SandboxPanel = null
+var _dim: ColorRect = ColorRect.new()          # dims everything under the menu (a sibling just before it in the UI layer)
+var _scroll: ScrollContainer = ScrollContainer.new()
+var _content: MarginContainer = MarginContainer.new()
+var _safe: Dictionary = {}
 
 
 ## [param menu_cfg] = `hud.json` `menu` (theme). With [param db] and [param settings] the sandbox section is added (the
@@ -50,10 +54,18 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	box.custom_minimum_size = Vector2(380, 0)
-	var margin := MarginContainer.new()
+	_safe = HudFrame.layout()["pause"]
+	_dim.color = ViewUtil.color(menu_cfg["dim_color"])
+	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dim.visible = false
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	add_child(_scroll)
+	var margin := _content
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 22)
-	add_child(margin)
+	_scroll.add_child(margin)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 22)
 	margin.add_child(row)
@@ -123,6 +135,50 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	_seed_label.add_theme_color_override("font_color", ViewUtil.color(menu_cfg["seed_color"]))
 	_seed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_seed_label)
+
+
+func _enter_tree() -> void:
+	# the dimmer is a sibling right before the menu: over the HUD, the plates and the minimap, under the menu itself
+	if _dim.get_parent() == null and get_parent() != null:
+		get_parent().add_child.call_deferred(_dim)
+		get_parent().move_child.call_deferred(_dim, get_index())
+		_on_visibility.call_deferred()
+	if not visibility_changed.is_connected(_on_visibility):
+		visibility_changed.connect(_on_visibility)
+	HudSkin.shared().changed.connect(_fit_deferred, CONNECT_REFERENCE_COUNTED)
+	get_viewport().size_changed.connect(_fit_deferred, CONNECT_REFERENCE_COUNTED)
+
+
+func _exit_tree() -> void:
+	if HudSkin.shared().changed.is_connected(_fit_deferred):
+		HudSkin.shared().changed.disconnect(_fit_deferred)
+	if get_viewport() != null and get_viewport().size_changed.is_connected(_fit_deferred):
+		get_viewport().size_changed.disconnect(_fit_deferred)
+	if is_instance_valid(_dim):
+		_dim.queue_free()
+
+
+func _on_visibility() -> void:
+	_dim.visible = visible
+	if visible:
+		_fit_deferred()
+
+
+func _fit_deferred() -> void:
+	_fit.call_deferred()
+
+
+## Keeps the panel inside the safe frame: at most the viewport height minus `pause.safe_px` above and below (clear of the economy panel and the
+## tank cluster), and the width minus `pause.side_safe_px` on both sides; what does not fit scrolls.
+func _fit() -> void:
+	if not is_inside_tree() or _safe.is_empty():
+		return
+	var vp := get_viewport_rect().size
+	var need := _content.get_combined_minimum_size()
+	var frame := HudFrame.rect_for(vp, HudSkin.shared().width, HudFrame.aspect_of(HudFrame.layout()))
+	var chrome := get_theme_stylebox("panel").get_minimum_size()   # the frame's own margins add to the scroll area
+	var cap := Vector2(frame.size.x - 2.0 * float(_safe["side_safe_px"]), vp.y - 2.0 * float(_safe["safe_px"])) - chrome
+	_scroll.custom_minimum_size = Vector2(minf(need.x, cap.x), minf(need.y, cap.y))
 
 
 ## Fills the spread preview choice from `hud.json` `spread_preview.presets` (entries `{mode, label}`).

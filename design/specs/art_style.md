@@ -464,6 +464,25 @@ its barrel at native size. Both truck markers and the 251/22 barrel now read. Re
 checks and wreck/canvas/M8 polish are [B095-B096](../BUGS.md). No further geometry round; moving-wave,
 terrain-clutter and opposing-heading evidence await integration.
 
+### UI style (HUD themes, 2026-12-01)
+
+[ADR 0044](../decisions/0044-hud-themes-map-table-and-faction.md): the HUD and menus are a skin over one layout
+([controls_camera as built](controls_camera.md#adr-0044-hud-themes-and-the-regrouped-layout-2026-12-01)), chosen in the Esc
+menu. No rounded "cartoon" boxes: textured period panels, condensed type, numbers in dark number fields, text over the world
+with a dark halo or plate.
+
+- **Map table (E)**: walnut frame, calm crackle-paint radio panel with a backlit cream dial for the clock, map paper with
+  grease-pencil marks for the minimap, telegram slips for the feed and messages, tin / wooden counters for Q / E and depots.
+- **Faction (F)**, by the side you play: German panzer grey with white stencil bars and black number blocks; Allied olive
+  drab planks with crate-stencil brackets.
+- **Fonts** (all in `assets/fonts/<family>/` with their licence): Oswald (numbers, all themes, OFL), Special Elite (E type,
+  Apache 2.0), Permanent Marker (E grease pencil, Apache 2.0), Allerta Stencil (German labels, OFL), Stardos Stencil (Allied
+  labels, OFL).
+- **Textures**: our own, `assets/source/ui/make_hud_textures.py` (deterministic numpy noise) -> `assets/ui/<theme>/`, small
+  nine-patches with the bevel / border baked in. Nothing from other games.
+- **Colour rule**: team blue / red only for teams (darker `*_ink` on paper), gold only for gold, the pen result scale only
+  for armour results, amber only for warnings; ready / cooldown neutral.
+
 ## Reuse from hotf
 
 Allowed: hotf's CC0 Poly Haven textures and CC0 / CC BY sounds with their credit lines (copy them into

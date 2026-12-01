@@ -448,3 +448,35 @@ func test_hit_log_redraws_only_when_a_line_or_a_fade_step_changed() -> void:
 	log.advance(100.0)
 	assert_eq(log.count(), 0, "expired lines are dropped in place")
 	log.free()
+
+
+# --- fix round 1: strip decor, cluster emblem -----------------------------------------------------------------------------------------
+
+func test_the_dial_window_starts_below_the_panel_decoration_in_every_theme() -> void:
+	var cfg: Dictionary = _layout["strip"]
+	var lay := TopStrip.compute_layout(cfg, Rect2(0, 0, 1920, 1080), 24.0, true)
+	var panel: Rect2 = lay["panel"]
+	assert_gte((lay["dial"] as Rect2).position.y - panel.position.y, 9.0, "clear of the German stencil bar (y 4-8)")
+	assert_true(panel.encloses(lay["dial"]))
+
+
+func test_radio_knobs_widen_the_strip_panel_and_stay_inside_it() -> void:
+	var plain := TopStrip.compute_layout(_layout["strip"], Rect2(0, 0, 1920, 1080), 24.0, true, false)
+	var knobs := TopStrip.compute_layout(_layout["strip"], Rect2(0, 0, 1920, 1080), 24.0, true, true)
+	assert_gt((knobs["panel"] as Rect2).size.x, (plain["panel"] as Rect2).size.x)
+	assert_true((knobs["panel"] as Rect2).has_point(knobs["knob_l"]))
+	assert_true((knobs["panel"] as Rect2).has_point(knobs["knob_r"]))
+	assert_false((knobs["left"] as Rect2).has_point(knobs["knob_l"]), "a knob does not sit on the HQ block")
+
+
+func test_only_the_themes_that_want_them_have_knobs_a_dial_scale_and_an_emblem() -> void:
+	var skin := _skin()
+	skin.force_theme("map_table")
+	assert_true(bool(skin.decor("knobs")))
+	assert_true(bool(skin.decor("dial_scale")))
+	assert_eq(str(skin.decor("emblem")), "none")
+	skin.force_theme("faction_german")
+	assert_eq(str(skin.decor("emblem")), "balkenkreuz")
+	assert_false(bool(skin.decor("knobs")))
+	skin.force_theme("faction_allied")
+	assert_eq(str(skin.decor("emblem")), "star")

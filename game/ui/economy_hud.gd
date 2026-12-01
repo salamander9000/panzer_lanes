@@ -134,7 +134,7 @@ func _poll() -> void:
 		return
 	_gold = own.econ.gold
 	_bounty_text = (str(_cfg["gold"]["bounty_text"]) % Economy.bounty_of(state, own)).to_upper()
-	_tank_text = tank_line(_db, own, str(_cfg["gold"]["tank_text"]))
+	_tank_text = tank_line(_db, own, str(_cfg["gold"]["tank_text"]), _cfg["gold"]["strip_prefixes"])
 	_hint_on = own.alive and Shop.in_range(state, own)
 	var c: Dictionary = _cfg["popup"]
 	_gain_text = ""
@@ -173,7 +173,8 @@ func _draw() -> void:
 		put(self, "numbers", Vector2(nx + text_w("numbers", num, gs) + 12.0, y - 4.0), _gain_text, int(_lcfg["gain_size"]),
 				faded(gold, float(_gain_alpha) / 5.0))
 	put(self, "label", Vector2(x, y + float(ls) + 10.0), _bounty_text, ls, skin.color("text_dim"))
-	put(self, "body", Vector2(x, y + float(ls) * 2.0 + 14.0), _tank_text, ls, skin.color("text_dim"), HORIZONTAL_ALIGNMENT_LEFT, _panel.size.x - pad * 2.0)
+	put(self, "numbers", Vector2(x, y + float(ls) * 2.0 + 16.0), _tank_text, int(_lcfg["tank_size"]), faded(skin.color("text"), 0.85),
+			HORIZONTAL_ALIGNMENT_LEFT, _panel.size.x - pad * 2.0)
 	_draw_world_popups()
 	if _hint_on:
 		var h: Dictionary = _cfg["shop_hint"]
@@ -187,8 +188,12 @@ func _draw() -> void:
 
 
 ## "Pz III  T1  medium": the name of the family, its tier and the role of the active configuration (from the composed def).
-static func tank_line(db: DataDB, t: TankState, format: String) -> String:
+static func tank_line(db: DataDB, t: TankState, format: String, strip_prefixes: Array = []) -> String:
 	var name := str(db.tank(t.tank_id).get("name", t.tank_id)) if db != null and db.has_tank(t.tank_id) else t.tank_id
+	for prefix: String in strip_prefixes:   # "Light Tank M5A1 Stuart" -> "M5A1 Stuart"
+		if name.begins_with(prefix):
+			name = name.substr(prefix.length())
+			break
 	return format % [name, t.def.tier, t.def.role]
 
 

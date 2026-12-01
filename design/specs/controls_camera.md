@@ -48,7 +48,7 @@ sight range, never the screen size.
 - Ultrawide (3440x1440, David's screen) and 16:9 / 16:10 must all see the same rectangle; no horizontal-FOV clamp (built, see As built).
 - **Third person (test only)**: behind the turret, ~8 m back, 3 m up; mouse yaw turns the turret. Compare once.
 
-## HUD (Phase 1)
+## HUD (Phase 1; superseded by [ADR 0044 as built](#adr-0044-hud-themes-and-the-regrouped-layout-2026-12-01))
 
 - Bottom centre: HP bar, reload ring around the cursor (fills while loading), ammo type.
 - Armour outline on the own tank ([tank_combat](tank_combat.md#feedback-game)).
@@ -538,3 +538,52 @@ View only (`game/ui/`, numbers `hud.json` `info_plates` / `threat_cue`, schema i
   3v3 lanes_01 match and the duel. Fixed: an enemy behind the camera had no edge arrow and a hit from behind no hit arc (their
   points cannot be projected); both now point the way they lie on the camera's axes (`CameraRig.screen_angle`). Feels off, not
   changed: the camera clips into nearby ally vehicles (B182); enemies behind you are only an edge arrow at the bottom of the screen; the own tank fills a third of the screen so the threat chevrons sit at the ring clamp (`ring_max_px`).
+
+### ADR 0044: HUD themes and the regrouped layout (2026-12-01)
+
+View only (`game/ui/`); numbers in `data/view/hud_themes.json` (skins), `data/view/hud_layout.json` (layout) and `hud.json`
+(world layer), schema in `DataDB`. Tests: `tests/unit/test_hud_skin.gd`, `test_hud_layout.gd`, `test_hud_wiring.gd`.
+Target look: `review/hud_mockups_ww2_2026-12-01/` (A28), [design note](../concepts/hud_redesign_ww2_2026-12-01/README.md),
+layout from [round 1](../concepts/hud_redesign_2026-12-01/README.md#2-layout-proposal-shared-by-a-and-b).
+
+- **Themes** ([`HudSkin`](../../game/ui/hud_skin.gd), one shared instance, created by the autoload `HudSkinBoot` before any UI
+  node): `map_table` (E: walnut frame, crackle-paint radio panel with a backlit clock dial, map paper, telegram slips, tin
+  counters, grease-pencil marks; Oswald numbers, Special Elite type, Permanent Marker), `faction_german` (panzer grey, white
+  stencil bars, black number blocks; Allerta Stencil labels) and `faction_allied` (olive drab planks, crate-stencil
+  brackets; Stardos Stencil labels). A theme = font roles (`body`, `numbers`, `label`, `accent`, `marker`), colours with one
+  meaning each (team own / ally / enemy and their `*_ink` variants for light paper, gold, the pen result scale equal to
+  `hud.json` in every theme, warning amber, text, halo), panel styles (StyleBoxTexture nine-patches, borders baked into the
+  PNGs), icon style, number field and minimap colours. Fonts and textures: [CREDITS](../../CREDITS.md); textures are our own
+  (`assets/source/ui/make_hud_textures.py`, deterministic numpy noise, ≤ 132 px).
+- **Live switch**: one `FontVariation` per role (`ThemeDB.fallback_font` = the `numbers` role) and one StyleBox per panel are
+  mutated in place, so every control follows without a restart; HUD parts redraw once on `HudSkin.changed`.
+- **Settings** ([`UserSettings`](../../game/ui/user_settings.gd), `user://settings.cfg`, the first persisted settings; the other
+  Esc options stay per session): pause menu section HUD, "HUD theme: Map table / Faction" (`hud/theme`; Faction resolves to
+  `faction_german` / `faction_allied` by the side of the own tank at `Hud.bind`, allied before a match) and "HUD width: 16:9
+  frame / screen edges" (`hud/width`). `PL_HUD_THEME=map_table|faction_german|faction_allied` forces a theme for screenshots
+  without saving.
+- **Layout** ([`HudFrame`](../../game/ui/hud_frame.gd)): corner panels sit in a centred 16:9 band (2560 px wide in the ~2580 px
+  canvas of a 3440x1440 screen, the canvas of a 16:9 screen is the band) or at the screen edges.
+  - Bottom centre, [`TankCluster`](../../game/ui/tank_cluster.gd): one panel on one baseline, HP bar with the number inside and
+    the shell kind, Q / E tiles (key badge top left, cooldown sweep, ready neutral white), item slots 1-4 (room for 6, ADR 0040;
+    click or keys), crew level + XP as a 2 px line along the top edge, status icons and the ambush / refusal text above.
+  - Top centre, [`TopStrip`](../../game/ui/top_strip.gd) (in `MatchHud`): own HQ bar | clock dial + next wave | enemy HQ bar,
+    depot counters under it; `set_score` for a score. Under it ONE [`MessageSlot`](../../game/ui/message_slot.gd): every
+    toast (`Hud.show_toast`, match / economy notices, refusals) is queued there, kinds info / warning / banner.
+  - Top left: economy panel (gold, bounty, own tank), only in modes with gold.
+  - Bottom right: minimap in the skin's frame on the cluster baseline, ONE [`EventFeed`](../../game/ui/event_feed.gd) above it
+    (kills in team ink, own kills with gold, 4 lines).
+  - Reticle: the reload as an arc around the reticle, one pip per round for magazine guns; the predicted result
+    (`PEN 118 % · 96`) is the only coloured text there, range beside it in neutral. Hit markers: 18 px condensed caps in
+    neutral with a result-coloured tick, shorter.
+  - Alt only: [`AltPanel`](../../game/ui/alt_panel.gd) (hit log + crew skills) beside the feed, kept left of the widest feed
+    line; the ALT stat cards as before. The developer controls line is gone; the keys are listed in the pause menu
+    (`hud.json` `menu.help_lines`).
+  - Info plates and threat cue (ADR 0043 rules unchanged) in the skin: number-field plate, 2 px team line, label font, neutral HP
+    segments; the threat cue keeps red / yellow (pen / partial) and uses the skin's ink and halo for "cannot hurt".
+- **Cost**: the new parts ([`HudPart`](../../game/ui/hud_part.gd)) draw static panels on resize / skin change only, poll at
+  `refresh_hz` (10) and redraw only when a shown value changed (animations only while active); the world layer in `hud.gd`
+  caches its strings. Real GPU, lanes_01 5v5: render GPU 3.10 vs 3.16 ms, CPU 0.59 vs 0.59 ms, fps within run-to-run noise
+  (the fog mask update dominates the frame).
+- Pause menu: sections Controls and camera / Aim and readability / Opponent / HUD, keys list at the bottom. Start panel,
+  pause menu and shop get the skin through [`UiTheme`](../../game/ui/ui_theme.gd); the shop's layout rework waits (ADR 0044).

@@ -22,7 +22,7 @@
     ],
     "range_text_size": 13,
     "cursor_dot_px": 2,
-    "text_dx_px": 20,
+    "text_dx_px": 46,
     "text_dy_px": 5,
     "text_gap_px": 12
   },
@@ -92,18 +92,13 @@
     "outline_color": [0, 0, 0, 0.8]
   },
   "reload_ring": {
-    "radius_px": 17,
-    "width_px": 2,
-    "bg_color": [
-      0,
-      0,
-      0,
-      0.35
-    ],
-    "ready_alpha": 0.45,
-    "pip_px": 2.5,
-    "pip_gap_px": 3,
-    "pips_dy_px": 9
+    "radius_px": 34,
+    "width_px": 4,
+    "bg_color": [0, 0, 0, 0.5],
+    "ready_alpha": 0.55,
+    "pip_px": 4,
+    "pip_gap_px": 5,
+    "pips_dy_px": 13
   },
   "enemy_bar": {
     "width_px": 96,
@@ -138,32 +133,6 @@
       "chip": "{name} · {damage}",
       "ricochet": "{name}"
     },
-    "colors": {
-      "pen": [
-        1,
-        0.55,
-        0.1,
-        1.0
-      ],
-      "partial": [
-        1,
-        0.9,
-        0.2,
-        1.0
-      ],
-      "chip": [
-        0.62,
-        0.82,
-        1.0,
-        1.0
-      ],
-      "ricochet": [
-        1,
-        1,
-        1,
-        1.0
-      ]
-    },
     "texts": {
       "pen": "PEN",
       "partial": "PARTIAL",
@@ -183,6 +152,9 @@
     "outline_px": 4,
     "tick_px": 4,
     "tick_gap_px": 4,
+    "plate_alpha": 0.72,
+    "plate_pad_px": 4,
+    "clear_px": 20,
     "outline_color": [
       0,
       0,
@@ -361,6 +333,7 @@
     "ally_color": [0.3, 0.55, 0.95, 1.0],
     "enemy_color": [1, 0.25, 0.2, 1.0]
   },
+  "own_marker": {"note": "The own tank on the ground (Hud._draw_own_ring): a ring in the own-team colour (skin `own`) round the hull, the same in every theme, so the tank reads among allies and half-tracks. pad_m = metres beyond the hull radius.", "pad_m": 0.8, "width_px": 3, "segments": 40, "alpha": 0.9},
   "sight_ring": {
     "note": "Subtle ring on the ground at the own tank's sight range (vision_m). width_m is the ring's width in metres; it never gets thinner than min_px on screen.",
     "color": [1, 1, 1, 0.22],
@@ -403,8 +376,8 @@
     "big_hp_threshold": 800,
     "big_hp_per_segment": 200,
     "name_max_chars": 12,
-    "above_m": 3.4,
-    "gap_px": 6,
+    "above_m": 0.3,
+    "gap_px": 7,
     "stack_gap_px": 3,
     "aimed_radius_px": 80,
     "cursor_fade_alpha": 0.4,
@@ -416,9 +389,9 @@
     "row_gap_px": 2,
     "top_line_px": 2,
     "aimed_border_px": 2,
-    "name_size": 12,
-    "num_size": 13,
-    "compact_num_size": 12,
+    "name_size": 13,
+    "num_size": 14,
+    "compact_num_size": 13,
     "min_width_px": 96,
     "seg_w_px": 8,
     "seg_h_px": 5,
@@ -427,6 +400,8 @@
     "compact_seg_h_px": 5,
     "strike_px": 1.5,
     "shell_px": 7,
+    "min_text_px": 10,
+    "notch_px": 6,
     "colors": {
       "aimed_border": [1, 1, 1, 0.95]
     },
@@ -481,6 +456,7 @@
       0.65,
       0.8
     ],
+    "dim_color": [0, 0, 0, 0.5],
     "help_lines": ["Keys:  Alt stats  |  B shop (at your HQ)  |  M minimap  |  1-6 items  |  Q / E abilities", "F1 controls scheme  |  F2 camera  |  F3 bot debug  |  F4 hit boxes  |  R restart  |  Esc this menu"]
   },
   "text_outline_px": 4,
@@ -619,7 +595,7 @@
   },
   "economy": {
     "note": "Match economy HUD texts and popup rules (game/ui/economy_hud.gd; sizes and place: data/view/hud_layout.json economy). gold: the bounty and tank line formats. popup: wave gold floats up from where the unit died (world_*), bounty / assist / depot gold is a short line next to the gold counter (line_s); popups of one reason within merge_radius_m and merge_ticks are summed (depots paying the same tick, a wave kill shared). tier_notice: the message when a tier unlocks. shop_hint: the 'B: Shop' line while the own living tank is inside the shop radius. texts: sim shop / item refusal reasons -> words (an empty text shows no message).",
-    "gold": {"bounty_text": "Bounty on you: %d", "tank_text": "%s  T%d  %s"},
+    "gold": {"bounty_text": "Bounty on you: %d", "tank_text": "%s \u00b7 Tier %d \u00b7 %s", "strip_prefixes": ["Light Tank ", "Medium Tank ", "Heavy Tank ", "Cruiser Tank ", "Infantry Tank ", "Tank Destroyer "]},
     "popup": {"world_size": 17, "world_rise_px": 38, "world_s": 1.5, "world_above_m": 2.0, "line_s": 2.6, "merge_radius_m": 8, "merge_ticks": 3, "world_reasons": ["wave"], "texts": {"wave": "+%d", "bounty": "+%d bounty", "assist": "+%d assist", "depot": "+%d depot"}},
     "tier_notice": {"text": "Tier %d unlocked"},
     "shop_hint": {"text": "%s: Shop"},
