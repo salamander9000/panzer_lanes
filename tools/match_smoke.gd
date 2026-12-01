@@ -7,6 +7,10 @@ extends SceneTree
 ## `gold` events (passive = what the gold total shows beyond them; nothing is bought here).
 ## `--park mid`: tank 0 drives to the middle of its team's main lane (the first lane) and sits there (back to it after a respawn);
 ## the other tanks idle at their HQ.
+## `--bots NvN` (e.g. 5v5): every seat is a [MatchBot] (Germany vs Allies, `--sides a,b` to change), `--level easy|normal|hard`,
+## `--minutes M` (the match ends earlier when an HQ falls). Prints the result and per seat: role, lane, tanks bought (minute), mode
+## shares, kills / deaths, gold, `shop_refused`, stuck events, ticks per second; `--timeline` also prints the captures, bought tanks and
+## HQ events as they happen.
 
 
 func _init() -> void:
@@ -18,6 +22,10 @@ func _init() -> void:
 	var report_min := 0.0
 	var gold_curve := false
 	var park_mid := false
+	var bots := ""
+	var level := "normal"
+	var sides: Array = ["germany", "allies"]
+	var timeline := false
 	var args := OS.get_cmdline_user_args()
 	var i := 0
 	while i < args.size():
@@ -41,6 +49,17 @@ func _init() -> void:
 				report_min = float(args[i])
 			"--gold-curve":
 				gold_curve = true
+			"--bots":
+				i += 1
+				bots = args[i]
+			"--level":
+				i += 1
+				level = args[i]   # one level, or `a,b`: team 0 plays a, team 1 plays b
+			"--sides":
+				i += 1
+				sides = Array(args[i].split(","))
+			"--timeline":
+				timeline = true
 			"--park":
 				i += 1
 				park_mid = args[i] == "mid"
@@ -54,6 +73,9 @@ func _init() -> void:
 	if not errors.is_empty():
 		printerr("data problems: ", errors)
 		quit(1)
+		return
+	if bots != "":
+		_run_bots(db, map_id, bots, level, sides, minutes, seed_value, timeline)
 		return
 	var setup := MatchSetup.new()
 	setup.map_id = map_id
@@ -191,3 +213,112 @@ func _print_curve(m: Match, earned: Array[Dictionary], minute: int) -> void:
 		print("min %2d tank %d: wave %5d bounty %4d assist %4d depot %4d passive %5d | total %6d | gold %6d%s" % [minute, t.id,
 				int(d.get("wave", 0)), int(d.get("bounty", 0)), int(d.get("assist", 0)), int(d.get("depot", 0)), passive,
 				evented + passive, t.econ.gold, "" if t.alive else " (dead)"])
+
+
+## `--bots NvN`: an all-bot match, then the report (see the header).
+func _run_bots(db: DataDB, map_id: String, bots: String, level: String, sides: Array, minutes: float, seed_value: int, timeline: bool) -> void:
+	var parts := bots.split("v")
+	if parts.size() != 2 or int(parts[0]) < 1 or int(parts[0]) != int(parts[1]):
+		printerr("--bots takes NvN with equal sizes, e.g. 5v5")
+		quit(1)
+		return
+	var n := int(parts[0])
+	var setup := MatchSeats.make_setup(db, map_id, n, sides)
+	var m := Match.new(db, setup, seed_value, false)
+	if not m.errors.is_empty():
+		printerr("setup problems: ", m.errors)
+		quit(1)
+		return
+	var brains: Array[MatchBot] = []
+	for seat in m.state.tanks.size():
+		var lv := level.split(",")
+		var b := MatchBot.new(db, m, seat, lv[seat % 2] if lv.size() > 1 else lv[0])
+		if not b.errors.is_empty():
+			printerr("bot %d: %s" % [seat, b.errors])
+			quit(1)
+			return
+		brains.append(b)
+	var hz := m.rules.tick_hz
+	var ticks := int(minutes * 60.0 * float(hz))
+	var kills: Array[int] = []
+	var deaths: Array[int] = []
+	var refused: Array[int] = []
+	var bought: Array[Array] = []
+	for _s in brains.size():
+		kills.append(0)
+		deaths.append(0)
+		refused.append(0)
+		bought.append([])
+	var captured: Array[String] = []
+	var end_reason := "time"
+	var start := Time.get_ticks_msec()
+	for _n in ticks:
+		var commands: Dictionary = {}
+		for b in brains:
+			commands[b.seat_id] = b.command_for_tick(m)
+		for e in m.step(commands):
+			match e.type:
+				&"tank_destroyed":
+					deaths[int(e.data["tank"])] += 1
+					if int(e.data["by"]) >= 0:
+						kills[int(e.data["by"])] += 1
+				&"shop_refused":
+					refused[int(e.data["tank"])] += 1
+					print("  [%s] shop_refused %s" % [_clock(e.tick, hz), JSON.stringify(e.to_dict())])
+				&"bought":
+					if str(e.data["action"]) in ["buy_tank", "buy_upgrade"] and str(e.data["kind"]) != "engine":
+						bought[int(e.data["tank"])].append("%s %s%s" % [_clock(e.tick, hz), str(e.data["id"]), "" if str(e.data["action"]) == "buy_tank" else "*"])
+						if timeline:
+							print("  [%s] seat %d bought %s %s" % [_clock(e.tick, hz), int(e.data["tank"]), e.data["action"], e.data["id"]])
+				&"captured":
+					captured.append("%s %s -> team %d" % [_clock(e.tick, hz), e.data["depot"], int(e.data["team"])])
+					if timeline:
+						print("  [%s] captured %s by team %d" % [_clock(e.tick, hz), e.data["depot"], int(e.data["team"])])
+				&"hq_destroyed", &"match_ended":
+					print("  [%s] %s %s" % [_clock(e.tick, hz), e.type, JSON.stringify(e.data)])
+		if m.state.winner >= 0:
+			end_reason = "hq"
+			break
+	var ms := maxi(Time.get_ticks_msec() - start, 1)
+	print("map %s seed %d level %s %s: %d ticks (%.1f min sim) in %d ms (%.0f ticks/s)" % [map_id, seed_value, level, bots,
+			m.state.tick, float(m.state.tick) / float(hz) / 60.0, ms, float(m.state.tick) * 1000.0 / float(ms)])
+	print("  winner %d (2 = draw, -1 = none) by %s at %s, hash %d" % [m.state.winner, end_reason, _clock(m.state.tick, hz), m.state_hash()])
+	for c in captured:
+		print("  captured %s" % c)
+	print("  HQ hp: team 0 %d / %d, team 1 %d / %d; depots: %s" % [m.state.hq_of(0).hp, m.state.hq_of(0).max_hp, m.state.hq_of(1).hp,
+			m.state.hq_of(1).max_hp, ", ".join(m.state.depots.map(func(d: DepotState) -> String: return "%s owner %d" % [d.id, d.owner]))])
+	var stuck_total := 0
+	var refused_total := 0
+	for b in brains:
+		var t := m.state.tanks[b.seat_id]
+		var shares := PackedStringArray()
+		var total := 0.0
+		for k: StringName in b.mode_ticks:
+			total += float(b.mode_ticks[k])
+		for k: StringName in b.mode_ticks:
+			if int(b.mode_ticks[k]) > 0:
+				shares.append("%s %d%%" % [k, roundi(100.0 * float(b.mode_ticks[k]) / maxf(total, 1.0))])
+		stuck_total += b.stuck_events()
+		refused_total += refused[b.seat_id]
+		print("  seat %d team %d %s/%s lane %d now %s (%s): kills %d deaths %d gold %d refused %d stuck %d recalls %d trips %d stalls %d | %s | bought: %s" % [
+				b.seat_id, t.team, b.target_role, b.role, b.lane, t.tank_id, t.def.loadout.get("configuration", ""), kills[b.seat_id],
+				deaths[b.seat_id], t.econ.gold, refused[b.seat_id], b.stuck_events(), b.recalls, b.trips, b.stalls, ", ".join(shares),
+				", ".join(bought[b.seat_id])])
+	print("  stuck events %d, shop_refused %d" % [stuck_total, refused_total])
+	var at: Dictionary = {}   # stuck spots rounded to 10 m cells, all seats: where the bots get stuck
+	for b in brains:
+		for p in b.duel.stuck_positions():
+			var key := "(%d, %d)" % [roundi(p.x / 10.0) * 10, roundi(p.y / 10.0) * 10]
+			at[key] = int(at.get(key, 0)) + 1
+	var cells: Array = at.keys()
+	cells.sort_custom(func(a: String, b: String) -> bool: return int(at[a]) > int(at[b]))
+	var shown := PackedStringArray()
+	for c: String in cells.slice(0, 8):
+		shown.append("%s x%d" % [c, int(at[c])])
+	print("  stuck spots: %s" % ", ".join(shown))
+	quit(0)
+
+
+func _clock(tick: int, hz: int) -> String:
+	var s := tick / hz
+	return "%d:%02d" % [s / 60, s % 60]

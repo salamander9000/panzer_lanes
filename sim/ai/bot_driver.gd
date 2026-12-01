@@ -131,6 +131,16 @@ func watch(me: TankState, tick: int, cmd: Vector2) -> Vector2:
 	return cmd
 
 
+## Starts the back-off of the stuck detector now (for a hull the detector missed: wedged against a corner while its throttle stays under
+## `stuck_driven_throttle`, so it never counts as "driven"): reverse or forward opposite to the last drive, with a random turn, for `unstick_ticks`.
+func kick(tick: int) -> void:
+	_unstick_until = tick + _p.unstick_ticks
+	_unstick = Vector2(-_last_sign, 1.0 if _rng.randf() < 0.5 else -1.0)
+	_win_tick = tick
+	_win_pos = Vector2.INF
+	_win_driven = 0
+
+
 ## 1 when the goal is within `align_full_deg` of the travel direction, falling (linearly in the cosine) to 0 at
 ## `align_zero_deg`.
 func _align(err: float) -> float:

@@ -55,6 +55,8 @@ var economy: EconomyRules = null
 var lane_paths: Array = []
 ## Structure obstacle id -> unit id (not state).
 var _structure_ids: Dictionary = {}
+## Scratch of the bots (not state, not hashed, read by no rule): the per-tick team-view cache of the match bots ([BotViewCache]).
+var bot_scratch: Dictionary = {}
 
 
 func hash_into(ctx: HashCtx) -> void:

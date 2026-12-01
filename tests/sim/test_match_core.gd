@@ -929,7 +929,17 @@ func test_respawn_after_the_tier_time_keeps_crew_and_loadout() -> void:
 
 func test_two_tanks_respawning_together_do_not_overlap() -> void:
 	var m := _match()
-	m.state.tanks[1].team = 0   # both seats on team 0 (lanes_01 has one start per team)
+	m.state.tanks[1].team = 0   # both seats on team 0
+	# lanes_01 has five `hq` places per team (B127), which the second tank would take: keep one, so that the ring case is the one covered
+	var kept: Array = []
+	var seen_team0 := false
+	for e: Dictionary in m.state.map.starts["hq"]:
+		if int(e["team"]) == 0:
+			if seen_team0:
+				continue
+			seen_team0 = true
+		kept.append(e)
+	m.state.map.starts["hq"] = kept
 	for t in m.state.tanks:
 		t.alive = false
 		t.hp = 0

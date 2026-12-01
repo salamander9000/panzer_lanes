@@ -12,7 +12,8 @@ All numbers of the game live here as JSON, loaded by `sim/data/data_db.gd` (`Dat
 | `tanks/<side>/<id>.json` | one tank, or one chassis **family** with its `configurations` ([schema](#families-and-configurations)): role, tier, side, nation, mobility, shapes, armour, gun id, kits, engines, price |
 | `guns/<id>.json` | reload, shell speed, damage, penetration table, ammo, dispersion |
 | `ai/difficulty.json` | bot profiles ([schema](#aidifficultyjson)) |
-| `ai/abilities.json`, `ai/builds.json` | when bots use abilities; their crew skill preference per role ([schema](#abilitiesjson-crewjson-aiabilitiesjson-aibuildsjson)) |
+| `ai/abilities.json`, `ai/builds.json` | when bots use abilities; their crew skill preference per role and the match bots' shop plan ([schema](#abilitiesjson-crewjson-aiabilitiesjson-aibuildsjson)) |
+| `ai/match.json` | the match brain of the bots: roles, lanes, distances, times ([schema](#aimatchjson)) |
 | `abilities.json`, `crew.json` | the Q / E ability table with statuses, crew levels, XP and skills (roadmap 2.4; [schema](#abilitiesjson-crewjson-aiabilitiesjson-aibuildsjson)) |
 | `view/<name>.json` | feel and look numbers of the game layer (camera, controls, HUD, effects, audio, greybox look); the sim never reads them |
 | `maps/<id>.json` | obstacles, spawns, lanes, depots, HQs |
@@ -449,6 +450,26 @@ blinded or immune. Unknown ability ids are errors.
 
 **`ai/builds.json`** (id `builds`): `builds.<role>` = ordered list of implemented crew skill ids, one per roster role (all five
 required); the bot takes the offered skill that comes first, else the first offer.
+
+**`ai/builds.json` `shop`** (roadmap 3.7, optional for the loader, required by the match bots; [BotShopper](../sim/ai/bot_shopper.gd)):
+`plans.<side>.<role>` = ordered steps `{family, config?}` (a built, non-`planned` family of that side's roster, and a built configuration
+of it; the validator rejects unknown / planned ones; interim steps of another role stand in until the role exists at that tier, e.g.
+Germany heavy = `pz3` then `pz4g` + `brummbaer`); `fallback_roles.<role>` = roles tried in order when the next step is refused for `cap`
+(the bot remembers the one it took); `upgrades.<role>` = order of `engine` / `kit_front` / `kit_side` for the active tank (one kit);
+`items` = item ids it keeps one of (`repair_kit`).
+
+### `ai/match.json`
+
+The match brain ([MatchBot](../sim/ai/match_bot.gd), [spec](../design/specs/ai_and_balance.md#match-brain-37-sim)); behaviour only, every number
+`estimated`. Top level: `roles_by_slot` (role of the n-th tank of a team; the human is seat 0 = slot 0 of team 0), `lane_by_role` (role ->
+lane indices for the 1st, 2nd, ... bot of that role, modulo the map's lane count), `front_offset_m` (role -> metres its lane goal lies ahead
+of its own wave front, negative = behind), `unit_priority` (unit kinds in shooting order), `depot_keeper_slots` (team slots that keep standing in the ring of a held enemy-side depot), `think_s`, `levels.<easy|normal|hard>`
+(`recall_hp_frac` above the duel's `retreat_hp_frac`, `heal_until_frac`, `fight_m`, `focus_lowest` 0 / 1) and `brain` (the shared keys:
+`lane_lateral_m`, `lane_stagger_m`, `rally_s_m`, `front_rank`, `lead_early_m` / `lead_late_m` / `lead_after_s`, `hold_back_m`, `front_decay_mps`,
+`goal_arrive_m`, `fight_linger_s`, `unit_min_m`, `struct_stand_m`, `capture_gate_m`, `push_min_alive`, `push_advantage`, `push_commit_s`, `push_join_m`, `push_fight_m`, `stall_s`, `via_s`, `via_step_m`, `capture_ring_frac`, `recall_cooldown_s`, `hq_wait_s`,
+`kit_use_hp_frac`, `defend_depot_progress`, `defend_range_m`, `defend_hq_window_s`, `hq_guard_m`, `shop_trip_gap_s`, `shop_trip_window_s`, `shop_save_window_s`,
+`shop_kit_min_tier`, `shop_idle_slots`, `aim_error_scale`); the file's `note` explains each. The validator checks the types, that roles /
+lane lists / unit kinds are valid, `heal_until_frac` above `recall_hp_frac`, and `recall_hp_frac` above the level's `retreat_hp_frac`.
 
 ### `view/*.json`
 

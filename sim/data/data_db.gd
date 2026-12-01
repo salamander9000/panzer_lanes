@@ -1257,6 +1257,62 @@ const _AI_ARC_CLASS: Dictionary = {
 	"range_hi_m": "pos",
 }
 
+## `ai/match.json` (the match brain, roadmap 3.7): the fixed keys; the role / lane / kind tables are checked by `_check_ai_match`.
+const _AI_MATCH_LEVEL: Dictionary = {
+	"recall_hp_frac": "frac",
+	"heal_until_frac": "frac",
+	"fight_m": "pos",
+	"focus_lowest": "enum_int:0|1",
+}
+const _AI_MATCH_BRAIN: Dictionary = {
+	"lane_lateral_m": "nonneg",
+	"lane_stagger_m": "nonneg",
+	"rally_s_m": "nonneg",
+	"front_rank": "int+",
+	"lead_early_m": "float",
+	"lead_late_m": "float",
+	"lead_after_s": "nonneg",
+	"hold_back_m": "nonneg",
+	"front_decay_mps": "nonneg",
+	"goal_arrive_m": "pos",
+	"fight_linger_s": "nonneg",
+	"unit_min_m": "nonneg",
+	"struct_stand_m": "pos",
+	"capture_gate_m": "nonneg",
+	"push_min_alive": "int0",
+	"push_advantage": "int0",
+	"push_commit_s": "nonneg",
+	"push_join_m": "pos",
+	"push_fight_m": "pos",
+	"stall_s": "pos",
+	"via_s": "pos",
+	"via_step_m": "pos",
+	"capture_ring_frac": "frac",
+	"recall_cooldown_s": "nonneg",
+	"hq_wait_s": "nonneg",
+	"kit_use_hp_frac": "frac",
+	"defend_depot_progress": "frac",
+	"defend_range_m": "pos",
+	"defend_hq_window_s": "nonneg",
+	"hq_guard_m": "nonneg",
+	"shop_trip_gap_s": "nonneg",
+	"shop_trip_window_s": "pos",
+	"shop_save_window_s": "nonneg",
+	"shop_kit_min_tier": "int0",
+	"shop_idle_slots": "int+",
+	"aim_error_scale": "nonneg",
+}
+const _AI_MATCH_SCHEMA: Dictionary = {
+	"roles_by_slot": "strs",
+	"lane_by_role": "obj",
+	"front_offset_m": "obj",
+	"unit_priority": "strs",
+	"depot_keeper_slots": "arr",
+	"think_s": "pos",
+	"levels": {"easy": _AI_MATCH_LEVEL, "normal": _AI_MATCH_LEVEL, "hard": _AI_MATCH_LEVEL},
+	"brain": _AI_MATCH_BRAIN,
+}
+
 const _AI_DIFFICULTY_SCHEMA: Dictionary = {
 	"brain": _AI_BRAIN,
 	"levels": {"easy": _AI_LEVEL, "normal": _AI_LEVEL, "hard": _AI_LEVEL},
@@ -1650,6 +1706,9 @@ func _load_ai(root: String) -> void:
 		if name == "difficulty":
 			_check_obj(d, _AI_DIFFICULTY_SCHEMA, rel, "")
 			_check_ai_difficulty(d, rel)
+		elif name == "match":
+			_check_obj(d, _AI_MATCH_SCHEMA, rel, "")
+			_check_ai_match(d, rel)
 		_ai[name] = _freeze(d)
 
 
@@ -3247,6 +3306,8 @@ func _check_ability_references() -> void:
 		_check_ai_abilities(_ai["abilities"], "ai/abilities.json", table)
 	if _ai.has("builds"):
 		_check_ai_builds(_ai["builds"], "ai/builds.json", skills)
+	if _ai.has("match") and _ai.has("difficulty"):
+		_check_ai_match_levels(_ai["match"], _ai["difficulty"])
 
 
 ## `ai/abilities.json`: `rules` of ability id -> `{when, <condition params>}`; ids known (when abilities.json is
@@ -3298,6 +3359,167 @@ func _check_ai_builds(d: Dictionary, rel: String, skills: Dictionary) -> void:
 				_err(rel, "%s[%d]" % [path, i], "unknown skill id %s" % _describe(sid))
 			elif not skills.is_empty() and not bool((skills[sid] as Dictionary).get("implemented", true)):
 				_err(rel, "%s[%d]" % [path, i], "skill '%s' is not implemented yet" % sid)
+	if d.has("shop"):
+		_check_ai_shop(d["shop"], rel)
+
+
+## `ai/builds.json` `shop` (the match bots' buying plan): `plans.<side>.<role>` = steps `{family, config?}` naming built, non-planned
+## families of that side's roster and built configurations; `fallback_roles` / `upgrades` keyed by roles; `upgrades` kinds `engine`,
+## `kit_front`, `kit_side`; `items` = item ids of `items.json`.
+func _check_ai_shop(shop: Variant, rel: String) -> void:
+	if not (shop is Dictionary):
+		_err(rel, "shop", "expected an object, got %s" % _describe(shop))
+		return
+	var s: Dictionary = shop
+	var plans: Variant = s.get("plans")
+	if not (plans is Dictionary):
+		_err(rel, "shop.plans", "missing or not an object")
+	else:
+		for side: String in plans:
+			var sp := "shop.plans." + side
+			if not SIDES.has(side):
+				_err(rel, sp, "unknown side (one of %s)" % ", ".join(SIDES))
+				continue
+			if not (plans[side] is Dictionary):
+				_err(rel, sp, "expected an object of role -> steps, got %s" % _describe(plans[side]))
+				continue
+			for role: String in plans[side]:
+				_check_ai_plan(plans[side][role], rel, "%s.%s" % [sp, role], side, role)
+	for key in ["fallback_roles", "upgrades"]:
+		var table: Variant = s.get(key)
+		if not (table is Dictionary):
+			_err(rel, "shop." + key, "missing or not an object")
+			continue
+		for role: String in table:
+			var path := "shop.%s.%s" % [key, role]
+			if not ROSTER_ROLES.has(role):
+				_err(rel, path, "unknown role (one of %s)" % ", ".join(ROSTER_ROLES))
+			var list: Variant = table[role]
+			if not (list is Array):
+				_err(rel, path, "expected an array, got %s" % _describe(list))
+				continue
+			for i in (list as Array).size():
+				var ok := false
+				if key == "fallback_roles":
+					ok = ROSTER_ROLES.has(list[i]) and list[i] != role
+				else:
+					ok = ["engine", "kit_front", "kit_side"].has(list[i])
+				if not ok:
+					_err(rel, "%s[%d]" % [path, i], "unknown %s %s" % ["role (not itself)" if key == "fallback_roles" else "upgrade kind (engine, kit_front, kit_side)", _describe(list[i])])
+	var items: Variant = s.get("items")
+	if not (items is Array):
+		_err(rel, "shop.items", "missing or not an array of item ids")
+	elif _items.get("items") is Dictionary:
+		for i in (items as Array).size():
+			if not (items[i] is String) or not (_items["items"] as Dictionary).has(items[i]):
+				_err(rel, "shop.items[%d]" % i, "unknown item id %s (not in items.json)" % _describe(items[i]))
+
+
+func _check_ai_plan(steps: Variant, rel: String, path: String, side: String, role: String) -> void:
+	if not ROSTER_ROLES.has(role):
+		_err(rel, path, "unknown role (one of %s)" % ", ".join(ROSTER_ROLES))
+	if not (steps is Array) or (steps as Array).is_empty():
+		_err(rel, path, "expected a non-empty array of {family, config?} steps, got %s" % _describe(steps))
+		return
+	for i in (steps as Array).size():
+		var sp := "%s[%d]" % [path, i]
+		var step: Variant = steps[i]
+		if not (step is Dictionary) or not ((step as Dictionary).get("family") is String):
+			_err(rel, sp, "expected {family, config?}, got %s" % _describe(step))
+			continue
+		var fam: String = step["family"]
+		for key: String in step:
+			if key != "family" and key != "config":
+				_err(rel, "%s.%s" % [sp, key], "unknown key (family, config)")
+		var entry := _roster_entry(side, fam)
+		if entry.is_empty():
+			_err(rel, sp + ".family", "'%s' is not in the %s roster" % [fam, side])
+			continue
+		if bool(entry.get("planned", false)) or not _tanks.has(fam):
+			_err(rel, sp + ".family", "'%s' is planned (not built yet): a plan may only use built families" % fam)
+			continue
+		if step.has("config"):
+			var cfg := TankConfigs.get_config(_tanks[fam], str(step["config"]))
+			if cfg.is_empty():
+				_err(rel, sp + ".config", "'%s' is no configuration of %s" % [str(step["config"]), fam])
+			elif TankConfigs.is_planned(cfg):
+				_err(rel, sp + ".config", "'%s' of %s is planned (not built yet)" % [str(step["config"]), fam])
+
+
+## The roster entry of [param family] on [param side] ({} when the side's roster does not list it).
+func _roster_entry(side: String, family: String) -> Dictionary:
+	var r: Variant = _rosters.get(side)
+	if not (r is Dictionary):
+		return {}
+	for t: Variant in (r as Dictionary).get("tiers", []):
+		for f: Variant in (t as Dictionary).get("families", []):
+			if f is Dictionary and str((f as Dictionary).get("id", "")) == family:
+				return f
+	return {}
+
+
+## `ai/match.json` cross-key checks: the role, lane and unit-kind tables.
+func _check_ai_match(d: Dictionary, rel: String) -> void:
+	var by_slot: Variant = d.get("roles_by_slot")
+	if by_slot is Array:
+		if (by_slot as Array).is_empty():
+			_err(rel, "roles_by_slot", "must not be empty")
+		for i in (by_slot as Array).size():
+			if not ROSTER_ROLES.has(by_slot[i]):
+				_err(rel, "roles_by_slot[%d]" % i, "unknown role %s (one of %s)" % [_describe(by_slot[i]), ", ".join(ROSTER_ROLES)])
+	var lanes: Variant = d.get("lane_by_role")
+	if lanes is Dictionary:
+		for role in ROSTER_ROLES:
+			if not (lanes as Dictionary).has(role):
+				_err(rel, "lane_by_role." + role, "missing role")
+		for role: String in lanes:
+			var path := "lane_by_role." + role
+			if not ROSTER_ROLES.has(role):
+				_err(rel, path, "unknown role (one of %s)" % ", ".join(ROSTER_ROLES))
+			var list: Variant = lanes[role]
+			if not (list is Array) or (list as Array).is_empty():
+				_err(rel, path, "expected a non-empty array of lane indices, got %s" % _describe(list))
+				continue
+			for i in (list as Array).size():
+				if not _is_num(list[i]) or float(list[i]) < 0.0 or float(list[i]) != floorf(float(list[i])):
+					_err(rel, "%s[%d]" % [path, i], "expected a lane index (whole number >= 0), got %s" % _describe(list[i]))
+	var offsets: Variant = d.get("front_offset_m")
+	if offsets is Dictionary:
+		for role in ROSTER_ROLES:
+			if not (offsets as Dictionary).has(role):
+				_err(rel, "front_offset_m." + role, "missing role")
+		for role: String in offsets:
+			if not ROSTER_ROLES.has(role):
+				_err(rel, "front_offset_m." + role, "unknown role (one of %s)" % ", ".join(ROSTER_ROLES))
+			elif not _is_num(offsets[role]):
+				_err(rel, "front_offset_m." + role, "expected a number, got %s" % _describe(offsets[role]))
+	var kinds: Variant = d.get("unit_priority")
+	if kinds is Array:
+		var valid := UNIT_KINDS.split("|")
+		for i in (kinds as Array).size():
+			if not valid.has(kinds[i]):
+				_err(rel, "unit_priority[%d]" % i, "unknown unit kind %s (one of %s)" % [_describe(kinds[i]), ", ".join(valid)])
+	var levels: Variant = d.get("levels")
+	if levels is Dictionary:
+		for lv: String in levels:
+			var l: Variant = levels[lv]
+			if l is Dictionary and _is_num(l.get("recall_hp_frac")) and _is_num(l.get("heal_until_frac")) \
+					and float(l["heal_until_frac"]) <= float(l["recall_hp_frac"]):
+				_err(rel, "levels.%s.heal_until_frac" % lv, "must be above recall_hp_frac (the bot would leave the heal spot at once)")
+
+
+## `ai/match.json` against `ai/difficulty.json`: a level's `recall_hp_frac` lies above the duel's `retreat_hp_frac`.
+func _check_ai_match_levels(match_d: Dictionary, difficulty: Dictionary) -> void:
+	var levels: Variant = match_d.get("levels")
+	var dl: Variant = difficulty.get("levels")
+	if not (levels is Dictionary) or not (dl is Dictionary):
+		return
+	for lv: String in levels:
+		var l: Variant = levels[lv]
+		var dd: Variant = (dl as Dictionary).get(lv)
+		if l is Dictionary and dd is Dictionary and _is_num(l.get("recall_hp_frac")) and _is_num(dd.get("retreat_hp_frac")) \
+				and float(l["recall_hp_frac"]) <= float(dd["retreat_hp_frac"]):
+			_err("ai/match.json", "levels.%s.recall_hp_frac" % lv, "must be above the duel's retreat_hp_frac (%s)" % str(dd["retreat_hp_frac"]))
 
 
 # --- match core: units/*.json and rules/match.json (kept together, additive) --------------------------------------------

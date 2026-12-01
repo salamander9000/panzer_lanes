@@ -180,13 +180,17 @@ static func stock_role(data: Dictionary) -> String:
 ## Why tank [param t] cannot do this shop action now ("" = it can; reasons in the class comment). Pure: no side effects, the same
 ## result [method execute] acts on. [param kind] is only used by `buy_upgrade`; [param slot] by `sell_item`; [param id] is what
 ## the action names (family, configuration, gun, kit, engine or item id).
-static func check(state: MatchState, db: DataDB, t: TankState, action: String, kind: String, id: String, slot: int = -1) -> String:
+##
+## With [param remote] the range is not tested: "could it buy this if it stood at its HQ" (the match bots plan a shop trip with it; the
+## sim's own handling of a command never uses it).
+static func check(state: MatchState, db: DataDB, t: TankState, action: String, kind: String, id: String, slot: int = -1,
+		remote: bool = false) -> String:
 	var r := state.economy
 	if r == null or t.econ == null:
 		return "not_match"
 	if not t.alive:
 		return "dead"
-	if hq_distance(state, t) > r.shop_radius_m:
+	if not remote and hq_distance(state, t) > r.shop_radius_m:
 		return "out_of_range"
 	match action:
 		"buy_tank":

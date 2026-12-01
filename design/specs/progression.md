@@ -204,6 +204,7 @@ can be attacked once one of its side's depots is lost; no forward respawn at fir
 - **Depots and targets**: capture and contest depots; focus the lowest-HP visible enemy.
 - **Fairness**: the same sight, commands, caps and shop rules as players. The duel brain still runs the tank
   fight; arcing guns aim through the shared ballistic helper.
+- **Built (3.7)**: [Match brain as built](ai_and_balance.md#match-brain-37-sim) (`MatchBot`, `data/ai/match.json`, `builds.json` `shop`).
 
 ## Sim additions
 

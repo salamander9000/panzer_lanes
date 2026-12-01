@@ -66,6 +66,12 @@ var use_abilities: bool = false
 var abilities_sent: Dictionary = {"Q": 0, "E": 0}
 ## Crew picks sent.
 var picks_sent: int = 0
+## Match brain hook (default off, the duel is unchanged): the target is the lowest-hp enemy tank in sight within fire range
+## ([method _lowest_hp_track]), else the nearest one as before.
+var focus_lowest_hp: bool = false
+## Match brain hook (default null = off): per-tick scratch of what the team sees, shared by the bots of one match ([BotViewCache]);
+## the same answers as [method Vision.visible_enemies_for] / [method ShotPreview.view_state], computed once per tick and team.
+var view_cache: BotViewCache = null
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _nav: BotNav = null
@@ -138,6 +144,13 @@ var _started: bool = false
 var _visible: Array[int] = []
 var _abilities: BotAbilities = null
 var _builds: Dictionary = {}
+## Match brain hook (see [method set_override]): the hull drives where the match brain says, the duel's gunnery keeps running.
+var _override_on: bool = false
+var _override_face: float = 0.0
+var _override_keep_front: bool = false
+var _override_arrive_m: float = -1.0
+var _override_label: StringName = &""
+var _override_goal: Vector2 = Vector2.ZERO
 
 
 ## [param p_level] is `easy`, `normal` or `hard` (`data/ai/difficulty.json`). With data problems `errors` is not empty
@@ -191,6 +204,10 @@ func command_for_tick(m: Match) -> TankCommand:
 	if not _started or tick >= _next_think:
 		_started = true
 		_think(m, me, tick)
+		if _override_on:
+			_driver.set_goal(me, _override_goal)   # the think above planned its own goal: the match brain's goal wins
+			if _override_label != &"":
+				last_behaviour = _override_label   # e.g. `retreat` while the match brain recalls the tank (Sprint reads it)
 		_next_think = tick + profile.think_interval_ticks
 		thought = true
 	if use_abilities:
@@ -206,7 +223,7 @@ func command_for_tick(m: Match) -> TankCommand:
 		picks_sent += 1
 	_gunnery(m, me, cmd, tick)
 	_line_ticks = _line_ticks + 1 if fire_block == &"line" else 0   # consecutive ticks only: any other outcome starts the count again
-	var drive := _movement(me)
+	var drive := _driver.go(me, _override_keep_front, _override_face, _override_arrive_m) if _override_on else _movement(me)
 	drive = _driver.watch(me, tick, drive)
 	cmd.throttle = drive.x
 	cmd.steer = drive.y
@@ -232,6 +249,71 @@ func stuck_positions() -> Array[Vector2]:
 	return _driver.stuck_positions if _driver != null else ([] as Array[Vector2])
 
 
+## Match brain hook: from now on the hull drives to [param goal] (planned from [param me] with the usual detours; call again when the
+## goal moves) instead of by the fight behaviours, while the thinking, the targeting, the gunnery, the abilities and the crew picks run
+## as ever. [param face_heading] is the heading it faces on arrival (and while reversing with [param keep_front]), [param arrive_m] the
+## arrival distance (0 or less = `arrive_m` of the profile). A [param label] of `retreat` makes the behaviour reported to the abilities
+## (Sprint and friends) `retreat`; any other label is ignored.
+func set_override(me: TankState, goal: Vector2, face_heading: float, keep_front: bool, arrive_m: float = -1.0,
+		label: StringName = &"") -> void:
+	_override_on = true
+	_override_face = face_heading
+	_override_keep_front = keep_front
+	_override_arrive_m = arrive_m
+	_override_label = label if label == RETREAT else &""
+	_override_goal = goal
+	_driver.set_goal(me, goal)
+
+
+## Ends [method set_override]: the fight behaviours drive again.
+func clear_override() -> void:
+	_override_on = false
+	_override_label = &""
+
+
+## Backs the hull off now (the stuck detector's own manoeuvre), for a hull wedged at a corner that the detector did not catch.
+func kick(tick: int) -> void:
+	if _driver != null:
+		_driver.kick(tick)
+
+
+## True while [method set_override] is in force.
+func override_active() -> bool:
+	return _override_on
+
+
+## The enemy tank ids this bot's player sees now (read in the last `command_for_tick`).
+func visible_enemies() -> Array[int]:
+	return _visible
+
+
+## True when the bot's target tank is in sight (both the delayed and the present view) and within its fire range: the gunnery is
+## about that tank (a match brain leaves the aim to it).
+func has_tank_in_range() -> bool:
+	return _target != null and _target.alive and _target.last_seen != null and _target.visible_delayed and _target.visible_now \
+			and _dist <= _fire_range(_bound_def.gun)
+
+
+## [param p] when a hull can stand there (inside the bounds, clear of every obstacle margin), else the nearest such spot on rings of
+## [param step_m] up to [param max_m] (8 directions each; in a fixed order), else [param p]. For the match brain's goals.
+func free_spot(p: Vector2, max_m: float = 16.0, step_m: float = 4.0) -> Vector2:
+	if _nav.point_free(p):
+		return p
+	var r := step_m
+	while r <= max_m + 1.0e-6:
+		for k in 8:
+			var q := p + Vector2.from_angle(TAU * float(k) / 8.0) * r
+			if _nav.point_free(q):
+				return q
+		r += step_m
+	return p
+
+
+## The farthest the bot fires at now ([method _fire_range] of its gun).
+func fire_range() -> float:
+	return _fire_range(_bound_def.gun) if _bound_def != null else 0.0
+
+
 ## Hull offset (rad) the bot would pick against [param enemy] at [param enemy_est] for the given [param me]: the one
 ## with the lowest worst-case damage from the enemy gun within `max_angle`, blended by `angling_skill`. For tests.
 func best_angle_offset(me: TankState, enemy: TankState, enemy_est: Vector2, rules: SimRules) -> float:
@@ -254,7 +336,7 @@ func damage_at_offset(me: TankState, enemy: TankState, enemy_est: Vector2, offse
 
 func _observe(m: Match, me: TankState, tick: int) -> void:
 	# what the player of this tank sees (team picture; a blinded tank loses the distant part of it)
-	_visible = Vision.visible_enemies_for(m.state, seat_id)
+	_visible = view_cache.enemies_for(m.state, seat_id) if view_cache != null else Vision.visible_enemies_for(m.state, seat_id)
 	_track_calm(m, me)
 	for tr in _tracks:
 		var e := m.state.tanks[tr.enemy_id]
@@ -334,6 +416,10 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 			if d < best_d:
 				best_d = d
 				_target = tr
+	if focus_lowest_hp:
+		var weakest := _lowest_hp_track(me)
+		if weakest != null:
+			_target = weakest
 	target_id = _target.enemy_id if _target != null else -1
 	if _target == null:
 		_clear_shot_picture()
@@ -459,6 +545,27 @@ func _clear_shot_picture() -> void:
 	_lob = {}
 	_shot_eval = {}
 	_apcr_result = ""
+
+
+## The track of the enemy tank in sight (as the brain knows it, `reaction_ticks` late) within fire range with the fewest hp left (the hp
+## fraction of the sighting times its max hp; ties: nearer, then lower id); null when none is in sight in range ([member focus_lowest_hp]).
+func _lowest_hp_track(me: TankState) -> BotTrack:
+	var best: BotTrack = null
+	var best_hp := INF
+	var best_d := INF
+	var reach := _fire_range(me.def.gun)
+	for tr in _tracks:
+		if not tr.alive or tr.last_seen == null or not tr.visible_delayed:
+			continue
+		var d := me.pos.distance_to(tr.last_seen.pos)
+		if d > reach:
+			continue
+		var hp := tr.last_seen.hp_frac * float(tr.def.max_hp)
+		if hp < best_hp - 1.0e-6 or (absf(hp - best_hp) <= 1.0e-6 and d < best_d):
+			best = tr
+			best_hp = hp
+			best_d = d
+	return best
 
 
 func _search_think(me: TankState) -> void:
@@ -854,7 +961,8 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 	var muzzle := me.muzzle()
 	# the path the shell would fly now (gun elevation through the aimed point, ADR 0020), as far as the bot's team sees
 	# the world: a house, wreck or ally on the way, or an aim point the gun cannot reach, is no shot
-	var view := ShotPreview.view_state(m.state, me.team, _visible)
+	var view := view_cache.view_state(m.state, me.team, _visible) if view_cache != null \
+			else ShotPreview.view_state(m.state, me.team, _visible)
 	var path := ShotPreview.preview(view, me, aim_point, m.rules)
 	if path["path_blocked"]:
 		fire_block = &"line"

@@ -1,0 +1,572 @@
+extends GutTest
+## The match brain (roadmap 3.7; sim/ai/match_bot.gd, bot_shopper.gd, bot_unit_gun.gd, bot_view_cache.gd, data/ai/match.json, ai/builds.json
+## "shop"): determinism and a pinned match-mode hash, roles and lanes, leaving the HQ, recall and heal, the shop plan and the caps, target
+## choice, the ally-in-the-line rule, unit gunnery, respawn, the validator. Real data on lanes_01 (600 x 300 m, lane 0 = the road along
+## z = 0, team 0 west); the pinned hash is of the live data (like the other match tests, a data edit that changes the bots' play re-pins it).
+
+## Pinned state hash of a 5v5 all-bot match (Germany vs Allies, normal, seed 1) after 1800 ticks (60 s) on the live data (B127).
+const PINNED_HASH: int = -2498970818536917520
+
+var _db: DataDB
+## One shared 60 s all-bot match (the slowest thing here): hash, event log text, positions after 20 s, bots.
+var _run: Dictionary = {}
+
+
+func before_all() -> void:
+	_db = EconomyTestUtil.load_db()
+
+
+func after_each() -> void:
+	EconomyTestUtil.cleanup()
+	SimTestUtil.cleanup()
+
+
+# --- helpers -----------------------------------------------------------------------------------------------------
+
+## An NvN match with every seat a [MatchBot] (returned as `{m, bots}`).
+func _bots_match(per_team: int, seed: int, db: DataDB = null, level: String = "normal", keep_log: bool = true) -> Dictionary:
+	var d := db if db != null else _db
+	var setup := MatchSeats.make_setup(d, "lanes_01", per_team, ["germany", "allies"])
+	var m := Match.new(d, setup, seed, keep_log)
+	assert_eq(m.errors, PackedStringArray(), "match setup")
+	var bots: Array[MatchBot] = []
+	for seat in m.state.tanks.size():
+		var b := MatchBot.new(d, m, seat, level)
+		assert_eq(b.errors, PackedStringArray(), "bot %d" % seat)
+		bots.append(b)
+	return {"m": m, "bots": bots}
+
+
+func _tick(m: Match, bots: Array[MatchBot], only: Array[int] = []) -> Array[SimEvent]:
+	var cmds: Dictionary = {}
+	for b in bots:
+		if only.is_empty() or only.has(b.seat_id):
+			cmds[b.seat_id] = b.command_for_tick(m)
+	return m.step(cmds)
+
+
+func _run_ticks(m: Match, bots: Array[MatchBot], ticks: int, only: Array[int] = []) -> Array[SimEvent]:
+	var out: Array[SimEvent] = []
+	for i in ticks:
+		out.append_array(_tick(m, bots, only))
+	return out
+
+
+func _log_text(m: Match) -> String:
+	var parts := PackedStringArray()
+	for e in m.event_log:
+		parts.append(JSON.stringify(e.to_dict()))
+	return "\n".join(parts)
+
+
+func _shared_run() -> Dictionary:
+	if not _run.is_empty():
+		return _run
+	var r := _bots_match(5, 1)
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	var at20: Array[Vector2] = []
+	var starts: Array[Vector2] = []
+	for t in m.state.tanks:
+		starts.append(t.pos)
+	for i in 1800:
+		_tick(m, bots)
+		if i == 599:
+			for t in m.state.tanks:
+				at20.append(t.pos)
+	_run = {"m": m, "bots": bots, "hash": m.state_hash(), "log": _log_text(m), "at20": at20, "starts": starts}
+	return _run
+
+
+func _of(events: Array[SimEvent], type: StringName) -> Array[SimEvent]:
+	return SimTestUtil.of_type(events, type)
+
+
+## A quiet released wave vehicle on lane 0 (its gun does not fire: tests are about the tank).
+func _unit(m: Match, def_id: String, team: int, pos: Vector2) -> UnitState:
+	var u := EconomyTestUtil.add_unit(m, def_id, team, pos)
+	u.reload_left_s = 1.0e9
+	return u
+
+
+## Clears the wave out of the way and silences the structures: tests place their own things.
+func _quiet(m: Match) -> void:
+	for u in m.state.units:
+		u.reload_left_s = 1.0e9
+
+
+# --- determinism, pinned hash, leaving the HQ ----------------------------------------------------------------------
+
+func test_all_bot_match_is_deterministic() -> void:
+	var a := _shared_run()
+	var r := _bots_match(5, 1)
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	_run_ticks(m, bots, 1800)
+	assert_eq(m.state_hash(), a["hash"], "same seed: same state hash")
+	assert_eq(_log_text(m), a["log"], "same seed: same event log")
+	var other := _bots_match(5, 2)
+	var m2: Match = other["m"]
+	var bots2: Array[MatchBot] = []
+	bots2.assign(other["bots"])
+	_run_ticks(m2, bots2, 1800)
+	assert_ne(m2.state_hash(), a["hash"], "another seed differs")
+
+
+func test_pinned_match_hash() -> void:
+	# live data, not the fixture dir: a match needs units, economy, rules/match.json and the lanes map, which the fixtures do not carry
+	assert_eq(int(_shared_run()["hash"]), PINNED_HASH, "5v5 normal seed 1, 1800 ticks (re-pin after a data / bot change that moves it)")
+
+
+func test_bots_leave_the_hq_and_reach_their_lanes() -> void:
+	var run := _shared_run()
+	var m: Match = run["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(run["bots"])
+	for b in bots:
+		var t := m.state.tanks[b.seat_id]
+		var at20: Vector2 = (run["at20"] as Array)[b.seat_id]
+		var moved := at20.distance_to((run["starts"] as Array)[b.seat_id])
+		assert_gt(moved, 15.0, "seat %d left its HQ spot within 20 s (moved %.0f m)" % [b.seat_id, moved])
+		assert_true(t.econ.gold >= 0, "gold sane")
+		assert_gt(int(b.mode_ticks[MatchBot.ADVANCE]) + int(b.mode_ticks[MatchBot.FIGHT]), 600, "seat %d advanced or fought" % b.seat_id)
+	# the lane goal of a team 0 bot lies on its lane path (z ~ 0 on the road)
+	var road: MatchBot = bots[0]
+	assert_eq(road.lane, 0)
+	assert_lt(absf(road.goal.y), 40.0, "the road bot's goal is near the road")
+
+
+func test_lane_split_by_role() -> void:
+	var r := _bots_match(5, 1)
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	# seats interleave: team 0 = 0, 2, 4, 6, 8; slot order medium, heavy, td, medium, light; two mediums spread over both lanes
+	var roles: Array[String] = ["medium", "heavy", "td", "medium", "light"]
+	var lanes: Array[int] = [0, 0, 0, 1, 1]
+	for team in 2:
+		for slot in 5:
+			var b := bots[slot * 2 + team]
+			assert_eq(b.target_role, roles[slot], "team %d slot %d role" % [team, slot])
+			assert_eq(b.lane, lanes[slot], "team %d slot %d lane" % [team, slot])
+	assert_ne(bots[0].goal, Vector2.ZERO)
+	# the road bots do not share one spot: lateral offsets differ
+	var offs: Array[float] = []
+	for s in [0, 2, 4]:
+		offs.append(bots[s]._lateral)
+	assert_eq(offs.size(), 3)
+	assert_ne(offs[0], offs[1])
+	assert_ne(offs[1], offs[2])
+
+
+func test_view_cache_matches_vision() -> void:
+	var run := _shared_run()
+	var m: Match = run["m"]
+	var cache := BotViewCache.of(m.state)
+	cache.sync(m.state)
+	for seat in m.state.tanks.size():
+		assert_eq(cache.enemies_for(m.state, seat), Vision.visible_enemies_for(m.state, seat), "seat %d" % seat)
+	for team in 2:
+		assert_eq(cache.units(m.state, team), Vision.team_visible_units(m.state, team), "units of team %d" % team)
+
+
+# --- recall and heal ----------------------------------------------------------------------------------------------
+
+func _solo(seed: int = 1, per_team: int = 2) -> Dictionary:
+	var r := _bots_match(per_team, seed)
+	_quiet(r["m"])
+	for b: MatchBot in r["bots"]:   # a spawn is a shop visit: these tests place the tanks by hand and are not about it
+		b._was_dead = false
+		b._visit_on = false
+	return r
+
+
+func test_recall_below_the_fraction_goes_to_the_own_depot_then_heals() -> void:
+	var r := _solo()
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	var b := bots[0]
+	var t := m.state.tanks[0]
+	SimTestUtil.place(m, 0, Vector2(-60, 12), 90.0)
+	t.hp = int(0.3 * t.max_hp)
+	_run_ticks(m, bots, 20, [0])
+	assert_eq(b.mode, MatchBot.RECALL, "hurt below the recall fraction: recall")
+	assert_lt(b.goal.distance_to(Vector2(-130, 0)), 25.0, "the goal is the own depot (it holds depot_w)")
+	assert_true(b.recalling())
+	# inside the ring: it holds and heals until the heal fraction
+	SimTestUtil.place(m, 0, Vector2(-128, 4), 270.0)
+	_run_ticks(m, bots, 20, [0])
+	assert_eq(b.mode, MatchBot.HEAL, "in the ring: heal")
+	t.hp = int(0.95 * t.max_hp)
+	_run_ticks(m, bots, 20, [0])
+	assert_ne(b.mode, MatchBot.HEAL, "healed: goes out again")
+	assert_false(b.recalling())
+
+
+func test_recall_goes_to_the_hq_when_the_depot_is_lost() -> void:
+	var r := _solo()
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	m.state.depots[0].owner = 1   # depot_w is the enemy's now
+	var t := m.state.tanks[0]
+	SimTestUtil.place(m, 0, Vector2(-60, 12), 90.0)
+	t.hp = int(0.3 * t.max_hp)
+	_run_ticks(m, bots, 20, [0])
+	assert_eq(bots[0].mode, MatchBot.RECALL)
+	assert_lt(bots[0].goal.distance_to(Vector2(-245, 0)), 40.0, "no depot to heal at: back to the HQ (spawn spot)")
+
+
+func test_hq_recall_does_not_repeat_at_once() -> void:
+	var r := _solo()
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	m.state.depots[0].owner = 1
+	var t := m.state.tanks[0]
+	t.hp = int(0.3 * t.max_hp)
+	SimTestUtil.place(m, 0, Vector2(-240, 4), 90.0)
+	bots[0]._on_spawn(m.state, t)
+	bots[0]._recall_on = true
+	_run_ticks(m, bots, 600, [0])   # the HQ has no heal rule: it shops, waits `hq_wait_s`, goes out, and does not come back for the cooldown
+	assert_false(bots[0].recalling(), "the HQ recall ended (no heal rule there)")
+	assert_ne(bots[0].mode, MatchBot.HEAL)
+	assert_eq(bots[0].recalls, 0 + (1 if bots[0].recalls > 0 else 0), "no second recall started")
+
+
+# --- shopping ----------------------------------------------------------------------------------------------------
+
+func test_shop_buys_the_planned_tank_with_gold_and_tier() -> void:
+	var r := _solo()
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	EconomyTestUtil.unlock_all(m)
+	m.state.tanks[0].econ.gold = 1000
+	bots[0]._visit_on = true   # the spawn visit
+	var events := _run_ticks(m, bots, 60, [0])
+	var bought := _of(events, &"bought")
+	assert_false(bought.is_empty(), "it bought something")
+	assert_eq(str(bought[0].data["action"]), "buy_tank")
+	assert_eq(str(bought[0].data["id"]), "pz3", "the first medium step of the German plan")
+	assert_eq(m.state.tanks[0].tank_id, "pz3")
+	assert_true(_of(events, &"shop_refused").is_empty(), "no refused request")
+	assert_gt(bots[0].shop_sent, 0)
+
+
+func test_no_gold_buys_nothing_and_raises_no_error() -> void:
+	var r := _solo()
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	EconomyTestUtil.unlock_all(m)
+	for t in m.state.tanks:
+		t.econ.gold = 0
+	var events := _run_ticks(m, bots, 90, [0, 2])
+	assert_true(_of(events, &"bought").is_empty(), "nothing bought with 0 gold")
+	assert_true(_of(events, &"shop_refused").is_empty(), "and nothing refused")
+	assert_eq(bots[0].shop_sent, 0)
+
+
+func test_a_whole_rich_match_start_has_no_refused_shop_requests_and_keeps_the_caps() -> void:
+	var r := _bots_match(5, 3, null, "normal", false)
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	_quiet(m)
+	EconomyTestUtil.unlock_all(m)
+	for t in m.state.tanks:
+		t.econ.gold = 6000
+	var refused := 0
+	var bought := 0
+	for i in 900:
+		var ev := _tick(m, bots)
+		refused += _of(ev, &"shop_refused").size()
+		bought += _of(ev, &"bought").size()
+	assert_eq(refused, 0, "the bots send only what Shop.check accepts")
+	assert_gt(bought, 10, "they bought several things")
+	for team in 2:
+		var heavy := 0
+		var td := 0
+		for t in m.state.tanks:
+			if t.team != team:
+				continue
+			var role := EconomyRules.norm_role(t.def.role)
+			heavy += 1 if role == "heavy" else 0
+			td += 1 if role == "td" else 0
+		assert_lte(heavy, 1, "team %d: at most one heavy" % team)
+		assert_lte(td, 1, "team %d: at most one TD" % team)
+
+
+func test_two_bots_wanting_the_one_heavy_slot_one_falls_back() -> void:
+	var db := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
+		files["ai/match.json"]["roles_by_slot"] = ["heavy", "heavy"])
+	var r := _bots_match(2, 1, db, "normal", false)
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	_quiet(m)
+	EconomyTestUtil.unlock_all(m)
+	m.state.tanks[0].econ.gold = 9000
+	m.state.tanks[2].econ.gold = 9000
+	var refused := 0
+	for i in 900:
+		refused += _of(_tick(m, bots, [0, 2]), &"shop_refused").size()
+	assert_eq(refused, 0, "no refused request even in the race")
+	var heavy := 0
+	for id in [0, 2]:
+		heavy += 1 if EconomyRules.norm_role(m.state.tanks[id].def.role) == "heavy" else 0
+	assert_eq(heavy, 1, "exactly one of them got the heavy slot")
+	var fell_back := 0
+	for id in [0, 2]:
+		fell_back += 1 if bots[id].shopper.role != "heavy" else 0
+	assert_eq(fell_back, 1, "the other remembers a fallback role")
+
+
+func test_shop_trip_when_gold_reaches_the_next_tank() -> void:
+	var r := _solo()
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	_run_ticks(m, bots, 5, [0])
+	var t := m.state.tanks[0]
+	SimTestUtil.place(m, 0, Vector2(-100, 0), 90.0)
+	EconomyTestUtil.unlock_all(m)
+	t.econ.gold = 1200
+	bots[0]._visit_on = false
+	_run_ticks(m, bots, 30, [0])
+	assert_eq(bots[0].mode, MatchBot.SHOP, "gold, tier open, no enemy in sight: heads for the HQ")
+	assert_eq(bots[0].trips, 1)
+	assert_true(bots[0].visiting())
+
+
+func test_an_hq_dying_while_a_bot_shops_freezes_the_match_without_a_crash() -> void:
+	var r := _solo()
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	_run_ticks(m, bots, 10, [0, 1])
+	bots[0]._visit_on = true
+	var hq := m.state.hq_of(1)
+	hq.hp = 0
+	hq.alive = false
+	var events: Array[SimEvent] = []
+	Units.decide_winner(m.state, events)
+	assert_eq(m.state.winner, 0, "team 0 won")
+	var tick := m.state.tick
+	for i in 30:
+		var ev := _tick(m, bots, [0, 1])
+		assert_true(ev.is_empty(), "a finished match returns no events")
+	assert_eq(m.state.tick, tick, "frozen")
+
+
+# --- targets and the line of fire --------------------------------------------------------------------------------
+
+func _open_duel(m: Match, from: Vector2, to: Vector2) -> bool:
+	return Vision.segment_blocked(from, to, Vision.high_polys(m.state), m.state.wrecks) == false
+
+
+func test_focus_the_lowest_hp_enemy_tank_in_range() -> void:
+	var r := _solo()
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	SimTestUtil.place(m, 0, Vector2(-60, 0), 90.0)
+	SimTestUtil.place(m, 1, Vector2(-30, -8), 270.0)   # nearer, healthy
+	SimTestUtil.place(m, 3, Vector2(-5, 8), 270.0)     # farther, hurt
+	SimTestUtil.place(m, 2, Vector2(-100, 140), 90.0)
+	m.state.tanks[3].hp = int(0.25 * m.state.tanks[3].max_hp)
+	# freeze the enemies (no commands) and let the bot look for 60 ticks
+	_run_ticks(m, bots, 60, [0])
+	assert_true(bots[0].duel.visible_enemies().has(3) and bots[0].duel.visible_enemies().has(1), "it sees both")
+	assert_eq(bots[0].duel.target_id, 3, "the weakest in range, not the nearest")
+	# with focus off (the duel's rule) the nearest is the target
+	bots[0].duel.focus_lowest_hp = false
+	_run_ticks(m, bots, 30, [0])
+	assert_eq(bots[0].duel.target_id, 1, "nearest first when focus is off")
+
+
+func test_no_shot_through_an_ally_tank_at_a_tank_or_a_unit() -> void:
+	var r := _solo()
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	# (the bot stands on its lane's rally spot, so it holds there) an ally (tank 2, team 0) stands right in front of the muzzle on the line to the enemy tank 1
+	SimTestUtil.place(m, 0, Vector2(-185, 0), 90.0)
+	SimTestUtil.place(m, 2, Vector2(-167, 0), 90.0)
+	SimTestUtil.place(m, 1, Vector2(-135, 0), 270.0)
+	SimTestUtil.place(m, 3, Vector2(0, 140), 270.0)
+	var blocked_seen := false
+	var ally_hits := 0
+	var shots_while_blocked := 0
+	for i in 150:
+		var was_blocked := bots[0].duel.fire_block == &"line"
+		var ev := _tick(m, bots, [0])
+		blocked_seen = blocked_seen or was_blocked
+		for e in _of(ev, &"shell_hit"):
+			ally_hits += 1 if int(e.data.get("target", -1)) == 2 else 0
+		if was_blocked:
+			shots_while_blocked += _of(ev, &"shot_fired").size()
+	assert_true(blocked_seen, "the blocked-path rule held the fire (`line`)")
+	assert_eq(shots_while_blocked, 0, "no shot while the ally is in the line")
+	assert_eq(ally_hits, 0, "and the ally was never hit (the duel's sidestep found a clear spot first)")
+	SimTestUtil.place(m, 0, Vector2(-185, 0), 90.0)
+	SimTestUtil.place(m, 2, Vector2(-167, 0), 90.0)
+	# the same for a wave vehicle behind the ally
+	SimTestUtil.place(m, 1, Vector2(0, 140), 270.0)
+	var u := _unit(m, "m8_greyhound", 1, Vector2(-135, 0))
+	_run_ticks(m, bots, 5, [0])
+	var unit_shots := _of(_run_ticks(m, bots, 60, [0]), &"shot_fired").size()   # (the vehicle walks toward the ally: a short look)
+	assert_eq(unit_shots, 0, "no shot at the unit with an ally in the line")
+	assert_eq(bots[0].unit_gun.fire_block, &"line")
+	# control: the ally steps aside, the same unit is shot at
+	SimTestUtil.place(m, 2, Vector2(-185, 30), 90.0)
+	var after := _of(_run_ticks(m, bots, 200, [0]), &"shot_fired").size()
+	assert_gt(after, 0, "the line is clear: it fires (%s)" % str(u.hp))
+
+
+func test_unit_gunnery_fires_at_a_wave_vehicle_in_sight_and_range() -> void:
+	var r := _solo()
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	SimTestUtil.place(m, 0, Vector2(-80, 0), 90.0)
+	for id in [1, 2, 3]:
+		SimTestUtil.place(m, id, Vector2(0, 140), 270.0)
+	var u := _unit(m, "sdkfz251_1", 1, Vector2(-30, 0))
+	var hp0 := u.hp
+	var events := _run_ticks(m, bots, 240, [0])
+	assert_gt(_of(events, &"shot_fired").size(), 0, "fired at the half-track")
+	assert_lt(u.hp, hp0, "and hit it")
+	assert_eq(bots[0].unit_gun.target_id, u.id)
+	assert_true(bots[0].mode == MatchBot.UNITS or bots[0].mode == MatchBot.ADVANCE)
+
+
+func test_unit_gunnery_never_fires_at_a_unit_out_of_range() -> void:
+	var r := _solo()
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	SimTestUtil.place(m, 0, Vector2(-140, 0), 90.0)
+	for id in [1, 2, 3]:
+		SimTestUtil.place(m, id, Vector2(0, 140), 270.0)
+	var u := _unit(m, "sdkfz251_1", 1, Vector2(40, 0))
+	u.speed = 0.0
+	var shots := _of(_run_ticks(m, bots, 90, [0]), &"shot_fired").size()
+	assert_eq(shots, 0, "180 m away: nothing to shoot")
+	assert_eq(bots[0].unit_gun.target_id, -1)
+
+
+# --- objectives --------------------------------------------------------------------------------------------------
+
+func test_a_team_that_holds_the_enemy_depot_with_the_enemy_gone_destroys_the_hq() -> void:
+	var r := _bots_match(3, 1, null, "normal", false)
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	var team1: Array[int] = []
+	for t in m.state.tanks:
+		if t.team == 0:   # the Germans are gone for good (no respawn)
+			t.alive = false
+			t.hp = 0
+			t.respawn_tick = 1000000000
+		else:
+			team1.append(t.id)
+	m.state.depots[0].owner = 1   # depot_w is the Allies'
+	for u in m.state.units:
+		if u.team == 0 and u.def.kind == UnitDef.KIND_BUNKER:
+			u.alive = false
+			u.hp = 0
+		elif u.team == 0 and u.def.kind == UnitDef.KIND_HQ:
+			u.hp = 400
+	for id in team1:
+		SimTestUtil.place(m, id, Vector2(-120, -8.0 + 8.0 * float(id % 3)), 270.0)
+	var ended := false
+	for i in 7200:
+		var cmds: Dictionary = {}
+		for b in bots:
+			if team1.has(b.seat_id):
+				cmds[b.seat_id] = b.command_for_tick(m)
+		for e in m.step(cmds):
+			ended = ended or e.type == &"match_ended"
+		if m.state.winner >= 0:
+			break
+	assert_true(ended, "the HQ fell within 4 minutes")
+	assert_eq(m.state.winner, 1, "the Allies won")
+
+
+# --- respawn -----------------------------------------------------------------------------------------------------
+
+func test_all_bots_dead_at_once_respawn_and_go_out_again() -> void:
+	var r := _bots_match(2, 1, null, "normal", false)
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	_quiet(m)
+	_run_ticks(m, bots, 120)
+	for t in m.state.tanks:
+		t.hp = 0
+		t.alive = false
+		t.respawn_tick = m.state.tick + 90
+	_run_ticks(m, bots, 10)
+	for b in bots:
+		assert_eq(b.mode, MatchBot.DEAD)
+	_run_ticks(m, bots, 90 + 400)
+	for b in bots:
+		var t := m.state.tanks[b.seat_id]
+		assert_true(t.alive, "respawned")
+		assert_ne(b.mode, MatchBot.DEAD)
+		assert_gt(b.visits, 0, "looked at the shop first")
+		var spawn := Respawn.spawn_point(m.state, t, m.state.match_rules.respawn_ring_m)
+		assert_gt(t.pos.distance_to(spawn), 8.0, "seat %d went out again" % b.seat_id)
+
+
+# --- the data and the validator ----------------------------------------------------------------------------------
+
+func test_the_validator_rejects_bad_shop_plans_and_match_keys() -> void:
+	var bad_family := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
+		files["ai/builds.json"]["shop"]["plans"]["germany"]["medium"] = [{"family": "no_such_tank"}])
+	assert_true(_has(bad_family["errors"], "not in the germany roster"), str(bad_family["errors"]))
+	var planned_family := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
+		files["ai/builds.json"]["shop"]["plans"]["germany"]["medium"] = [{"family": "panther"}])
+	assert_true(_has(planned_family["errors"], "planned"), str(planned_family["errors"]))
+	var planned_config := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
+		files["ai/builds.json"]["shop"]["plans"]["germany"]["medium"] = [{"family": "pz4g", "config": "engineer"}])
+	assert_true(_has(planned_config["errors"], "is planned"), str(planned_config["errors"]))
+	var unknown_config := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
+		files["ai/builds.json"]["shop"]["plans"]["allies"]["medium"] = [{"family": "m4_75", "config": "nope"}])
+	assert_true(_has(unknown_config["errors"], "no configuration"), str(unknown_config["errors"]))
+	var bad_recall := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
+		files["ai/match.json"]["levels"]["normal"]["recall_hp_frac"] = 0.1)
+	assert_true(_has(bad_recall["errors"], "retreat_hp_frac"), str(bad_recall["errors"]))
+	var bad_role := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
+		files["ai/match.json"]["roles_by_slot"] = ["medium", "pilot"])
+	assert_true(_has(bad_role["errors"], "unknown role"), str(bad_role["errors"]))
+	var bad_kind := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
+		files["ai/match.json"]["unit_priority"] = ["truck", "tank"])
+	assert_true(_has(bad_kind["errors"], "unknown unit kind"), str(bad_kind["errors"]))
+	var live := EconomyTestUtil.edited_load(func(_files: Dictionary) -> void: pass)
+	assert_eq(live["errors"], PackedStringArray(), "the live data validates")
+
+
+func _has(errors: PackedStringArray, needle: String) -> bool:
+	for e in errors:
+		if e.contains(needle):
+			return true
+	return false
+
+
+func test_bot_without_a_match_has_errors_not_crashes() -> void:
+	var s := MatchSetup.new()
+	s.map_id = "duel_arena"
+	s.start = "headon"
+	s.add_seat(0, "pz4h")
+	s.add_seat(1, "m4_75")
+	var m := Match.new(_db, s, 1)
+	var b := MatchBot.new(_db, m, 0, "normal")
+	assert_false(b.errors.is_empty(), "no match mode: errors")
+	assert_not_null(b.command_for_tick(m), "neutral command")
+	var bad := MatchBot.new(_db, _bots_match(1, 1)["m"], 0, "godlike")
+	assert_false(bad.errors.is_empty(), "bad level")

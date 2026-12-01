@@ -1,6 +1,6 @@
 # AI and balance tests
 
-- Status: built for the duel (Phase 1, roadmap 1.6-1.7); draft for matches (Phase 2-3)
+- Status: built for the duel (Phase 1, roadmap 1.6-1.7); the match brain is built (roadmap 3.7, [Match brain as built](#match-brain-37-sim)), its tuning is open
 - Decisions: [ADR 0011](../decisions/0011-vs-ai-first-lan-later.md), [0002](../decisions/0002-deterministic-command-sim.md)
 
 ## Bot rules
@@ -456,3 +456,62 @@ Behaviour only, no balancing. Code: `sim/ai/duel_bot.gd`, `bot_los.gd` (`low_lin
   pen 228.3 (51 % of hits) / partial 60.3 (49 %), roof hits 6; Pz IV pen 98.3 / partial 68.0; behaviour M4 engage 11 flank 1 cover 55
   retreat 17 search 15 %, Pz IV 26 / 4 / 23 / 12 / 35 %. Bots spend 40-55 % in cover and the long-75 duel swung to the M4: balance work
   for 2.6 / David, not this task.
+
+
+### Match brain (3.7, sim)
+
+Code `sim/ai/match_bot.gd` (`MatchBot`), `match_profile.gd`, `bot_shopper.gd`, `bot_unit_gun.gd`, `bot_view_cache.gd`, hooks in `duel_bot.gd`
+(opt-in, default off: the duel is byte-identical, checked with `tools/batch.sh duel --runs 3 --seed 7` before / after, also with
+`--abilities on --crew-level 5 --map lanes_01 --start mid_duel`); `Shop.check(..., remote)` (range not tested); `MatchState.bot_scratch`.
+Data `data/ai/match.json` ([keys](../../data/README.md#aimatchjson)) and `data/ai/builds.json` `shop`. Tests `tests/sim/test_match_bot.gd`.
+Smoke tool: `tools/match_smoke.sh --bots 5v5 [--level normal] [--minutes 25] [--seed N] [--timeline]`. Seats come from `MatchSeats.make_setup`.
+
+```gdscript
+var bot := MatchBot.new(db, match, seat_id, "normal", true)   # level, use_abilities; errors -> bot.errors, neutral commands
+var cmd: TankCommand = bot.command_for_tick(match)          # once per tick before match.step
+```
+
+- **Fair play (ADR 0016)**: its own tank, what its team sees (`BotViewCache`: `Vision.team_visible_enemies` / `team_visible_units` once per tick and
+  team, the tank picture at most 2 ticks old and the unit picture at most 6), public state (clock, depot owners / progress / report state, structure hp and alive, both HQ bars,
+  alive counts = the kill feed, its own wave units), its own gold and the shop queries. No hidden positions, no enemy gold; `Shop.check` is asked
+  before every request, so the bots never send a refused one.
+- **Roles and lanes**: slot = place in the team; `roles_by_slot` (medium, heavy, td, medium, light), `lane_by_role` (the n-th bot of a role takes the n-th
+  lane of the list: road medium + heavy + TD, field medium + light). Lane offsets (`lane_lateral_m`) follow the sides of the spawn places so the paths
+  do not cross, `lane_stagger_m` stands each further bot farther back. The role grows through the shop plan (below); the lane stays.
+- **Modes** (`mode`, `mode_ticks`): `advance` (goal = its lane at the wave front: the `front_rank`-th most advanced armed own vehicle + the role's
+  `front_offset_m`, the lead capped by `lead_early_m` until `lead_after_s`; no vehicle: the last front held back, decaying), `units` (the same with a
+  wave vehicle or structure in fire range; backs off inside `unit_min_m`), `fight` (an enemy tank seen within `fight_m` hands the movement to the duel
+  brain for `fight_linger_s` more), `capture` (the enemy depot: the wave front within `capture_gate_m` of it, or its bunker down, or the push is
+  on), `assault` (nearest enemy HQ bunker, then the HQ, while `Depots.hq_damageable`; stand-off `struct_stand_m`), `defend` (an own depot with progress /
+  capturing / contested within `defend_range_m`, or the own HQ lost hp in the last `defend_hq_window_s`: every bot; also the depot keepers), `recall`
+  / `heal` (below), `shop`, `dead`.
+- **Push**: with at least `push_min_alive` own tanks alive and `push_advantage` more alive than the enemy (kill feed), for `push_commit_s` from then,
+  the team does not wait for the wave front, and only an enemy tank within `push_fight_m` takes the movement from it. `depot_keeper_slots` stay in the
+  ring of an enemy-side depot the team holds (contested ground: it cannot be retaken), the rest go on to the bunkers and the HQ.
+- **Duel hooks** (`DuelBot`, all default off): `set_override(me, goal, face, keep_front, arrive_m, label)` / `clear_override()` (the hull drives where the
+  match brain says; targeting, gunnery, abilities, crew picks and the stuck detector keep running; label `retreat` is what Sprint reads),
+  `focus_lowest_hp` (target = the lowest-hp enemy in sight within fire range, else the nearest), `view_cache`, plus the read-only
+  `visible_enemies()`, `has_tank_in_range()`, `fire_range()`, `free_spot()`.
+- **Unit gunnery** (`BotUnitGun`, only while the duel has no tank in range): target by `unit_priority` then distance among what the team sees within
+  fire range (the HQ only while it can be damaged); aim point = the unit's centre with the flight-time lead (a player's shot at a unit is aimed at
+  `default_aim_height_m`, `ShellAim` snaps to tanks only); fires when loaded, the turret is on it, the bloom is low and `ShotPreview` (team view) ends on an
+  enemy unit / tank or the target structure's obstacle: **never when it ends on an allied tank**, a house or a wreck. The duel's own blocked-path rule does
+  the same for tank targets (its line sidestep then moves it to a clear spot).
+- **Recall and heal**: below `recall_hp_frac` (0.3 / 0.35 / 0.38, above the duel's retreat 0.1 / 0.25 / 0.3) it goes to the nearest depot the team holds (ring heals
+  `depot_heal_per_s`) and holds there until `heal_until_frac`, else to its HQ spot: no heal rule there (not added); it uses a repair kit, shops, waits
+  `hq_wait_s`, goes out and does not recall again for `recall_cooldown_s`. The duel's gunnery keeps firing on the way (override with keep-front).
+  A carried repair kit is used below `kit_use_hp_frac` while no enemy tank is in sight.
+- **Shop** (`BotShopper`): on every spawn and recall at the HQ, and on a deliberate trip when the next planned tank is affordable, its tier open and no
+  enemy within the fight radius (`shop_trip_gap_s` apart, only in the bot's own `shop_trip_window_s` time window so the team never goes shopping at once, never while the team pushes or holds an enemy-side depot; a trip is dropped when it stops being possible). One request per own team slot tick, so two bots
+  of a team never race for a cap. Plan = `builds.json shop.plans.<side>.<role>` steps `{family, config?}`: the highest step it can buy now, else wait for
+  the lowest; a `cap` refusal tries `fallback_roles` and remembers the role; then upgrades by `upgrades.<role>` and one repair kit (once a tier >= 1 tank
+  is owned) under the saving rule (`shop_save_window_s`: keep the next tank's price from that long before its tier unlocks). 0 gold buys nothing.
+- **Stall rule**: not 4 m in `stall_s` with a far goal: via the lane path for `via_s` (the duel's one-obstacle detour has dead ends, e.g. the wall and house
+  east of depot_e).
+- **Results (2026-12-01, normal, 5v5, 25 min, seeds 1-4, nothing tuned)**: no match ended: **no HQ fell** (both HQs at 3000 / 3000 at the end of every
+  run), 0-2 depot captures per run (Allies take depot_w early, the Germans retake it within 20-60 s), 0 `shop_refused`, 10 bots x ~40-50 stuck events. Both
+  teams spend 40-50 % of their time in `fight` at the centre, 10-15 % dead, ~10 % recalling / healing, ~5 % shopping; so on average only 2-3 of 5 tanks are
+  at the front. With everything built bought by about 14 min each bot sits on 8-13 k gold (tier 3+ is planned only). Hard vs easy (kills 54 : 43, 36 : 64) does
+  not end it either. A controlled run (the Germans dead for good, depot_w held by 3 Allied bots) does destroy the HQ in about 6 min (`test_a_team_that_holds...`).
+  Reasons seen: the home advantage (respawn 8-15 s next to the HQ, two AT bunkers and the pillbox), a central choke where both teams and the waves meet
+  (the field lane crosses the road at the centre), equal bots on both sides, and nothing to spend gold on. Left to design / the next task: see the STATUS note.
