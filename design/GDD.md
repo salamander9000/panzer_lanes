@@ -52,6 +52,8 @@ progression.
 | 40 | Stat items (flat and percent bonuses, recipes, 6 shared slots, caps); proposed, David reviews | [0040](decisions/0040-stat-items-and-recipes.md) |
 | 42 | Match pacing: respawn grows with match time, stronger waves while you hold the enemy depot, HQ heals like a fountain | [0042](decisions/0042-match-pacing-respawn-super-waves-fountain.md) |
 | 43 | Small fights first: skirmish 2v2 / 3v3 without waves, the fight fits the screen (range presets), manual aim stays; the match loop is parked until the fight is fun at team size | [0043](decisions/0043-small-fights-first-fight-fits-the-screen.md) |
+| 44 | HUD themes: map table / radio and faction skins, switchable in the settings | [0044](decisions/0044-hud-themes-map-table-and-faction.md) |
+| 45 | Short range is the game's scale: sight ~50 m, gun ranges 35-50 m by class, flat penetration per gun | [0045](decisions/0045-short-range-is-the-game-scale-flat-penetration.md) |
 | 33 | Magazine guns: hold to fire a clip at a fixed interval, then a magazine reload; a partly used clip is kept | [0033](decisions/0033-magazine-guns.md) |
 
 ## The player's tank

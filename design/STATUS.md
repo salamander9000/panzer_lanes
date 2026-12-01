@@ -40,6 +40,10 @@ and found it bad: ~15 fps, no idea what is going on, fights too far away to aim,
 **parked**. We go back to small fights and grow one step per play check: **2v2 without waves -> 3v3 without waves -> one small wave ->
 gold and shop**. Manual aiming stays; the engagement range is scaled so the fight fits the screen.
 
+**2026-12-01 evening:** David played the skirmish: "short range skirmish is actually promising". Next
+([ADR 0045](decisions/0045-short-range-is-the-game-scale-flat-penetration.md)): short range becomes the game's scale (sight ~50 m, gun
+ranges 35-50 m by class), flat penetration, and the match at this scale as a 3v3 with light waves (task `short-range-match`).
+
 Running now:
 - **perf-60fps** (`pl-perf-60fps`): profile and fix the frame rate (sim + bots on one core); 60 fps in a full match is required.
 - **hud-themes** (`pl-hud-themes`): HUD themes E (map table / radio) + F (faction skins), switchable in the settings, on the regrouped
