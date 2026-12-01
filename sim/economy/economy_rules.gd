@@ -1,6 +1,6 @@
 class_name EconomyRules
 extends RefCounted
-## Typed `data/economy.json` + `data/items.json` (seconds -> ticks), built once per match in match mode (ADR 0035). Not state,
+## Typed `data/economy.json` + `data/items.json` (seconds -> ticks), built once per match in match mode (ADR 0036). Not state,
 ## not hashed. See the files' `note` for every key. [member MatchState.economy] holds it; null = no economy (duel, sandbox, or
 ## a data dir without the two files).
 

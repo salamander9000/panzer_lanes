@@ -1,5 +1,5 @@
 extends GutTest
-## Inventory items (ADR 0035; sim/economy/items.gd): the repair kit (heal over time, cancelled by damage, cooldown, refusals) and the
+## Inventory items (ADR 0036; sim/economy/items.gd): the repair kit (heal over time, cancelled by damage, cooldown, refusals) and the
 ## binoculars (still delay, sight bonus through the real Vision). Real data on lanes_01; tank 0 = Germany pz2 at its HQ.
 
 var _db: DataDB

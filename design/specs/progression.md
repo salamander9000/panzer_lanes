@@ -57,7 +57,7 @@ the HQ for free; conversions cost more; caps check the active configuration's ro
   - its own default gun, no kit, standard engine;
   - full HP, at the HQ.
 - Earlier tanks and their upgrades stay owned; you switch back at the HQ for free, so there is no refund (the old 60 %
-  `upgrade_refund` was dropped, [ADR 0035](../decisions/0035-match-economy-and-shop.md)). The crew carries over ([crew_abilities](crew_abilities.md)).
+  `upgrade_refund` was dropped, [ADR 0036](../decisions/0036-match-economy-and-shop.md)). The crew carries over ([crew_abilities](crew_abilities.md)).
 - **Team composition caps** (`data/economy.json` `caps`, by team size): first guess per 5 players 1 heavy, 1 TD,
   2 medium, 1 light-or-support; tier 5 at most 1 per team; light and medium uncapped at tier 0-1. A tank over the cap
   is greyed out with the reason. Caps count tanks currently owned, including dead players waiting to respawn.
@@ -76,7 +76,7 @@ Each tank's data lists its upgrade options (`upgrades` in `data/tanks/...`). The
 - **Armour kit**, one slot, pick **front** or **side**:
   - front: bolted plates, spare track links, sandbags; adds mm to the front faces;
   - side: Schürzen, side plates; adds mm to the side faces, and later more vs HE/HEAT.
-  - Each adds weight: -speed / -acceleration (data). Swap at the HQ for free (both kits stay owned, ADR 0035).
+  - Each adds weight: -speed / -acceleration (data). Swap at the HQ for free (both kits stay owned, ADR 0036).
 - **Engine**: one or two levels: +speed, +acceleration, a small +turn rate.
 - **Visible on the model** ([ADR 0024](../decisions/0024-upgrades-change-the-model.md)): the gun barrel, and where history did it a
   whole **turret variant** (e.g. M4 76 mm -> T23 turret). Kit parts (Schürzen, plates, sandbags) are visible, or a
@@ -525,7 +525,7 @@ line, `shell_expired` of a unit shell takes its team and muzzle height from the 
 
 ### Economy and shop (3.3 / 3.4, sim)
 
-Decisions: [ADR 0035](../decisions/0035-match-economy-and-shop.md). Code `sim/economy/` (`economy_rules.gd`, `item_def.gd`, `owned_family.gd`,
+Decisions: [ADR 0036](../decisions/0036-match-economy-and-shop.md). Code `sim/economy/` (`economy_rules.gd`, `item_def.gd`, `owned_family.gd`,
 `tank_economy.gd`, `economy.gd`, `shop.gd`, `items.gd`), hooks in `match.gd`, `shells.gd` (`Economy.on_hit`), `units.gd` / `depots.gd` (crew XP),
 `vision.gd` (binoculars). Data `data/economy.json`, `data/items.json`, map `team_size` ([schema](../../data/README.md)). Tests
 `tests/sim/test_economy.gd`, `test_shop.gd`, `test_items.gd`, `tests/unit/test_data_economy.gd`. Tick order: [architecture](architecture.md#match-economy-sim-33--34).

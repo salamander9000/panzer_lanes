@@ -1,6 +1,6 @@
 class_name Items
 extends RefCounted
-## Inventory items of match mode (ADR 0035, design/specs/progression.md "Inventory items", `data/items.json`). Stateless; the
+## Inventory items of match mode (ADR 0036, design/specs/progression.md "Inventory items", `data/items.json`). Stateless; the
 ## state is [member TankEconomy.slot_item] / `slot_count` / the item statuses, the numbers are [ItemDef]. A tank without an economy
 ## (duel, sandbox) uses no items.
 ##

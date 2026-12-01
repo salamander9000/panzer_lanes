@@ -37,7 +37,7 @@ extends Node3D
 ## structures and depot colours ([MapView], [ObjectiveView]). A match starts at the HQs (`duel.json` `match_start`; `--start=` wins) with the
 ## chosen opponent on team 1 (its tank respawns too). The duel rules are off: a death is no LOSS, the banner comes with `match_ended`.
 ## `tools/shot.sh` / `godot --path . -- --autostart --mode=match --map=lanes_01 --ff=900 --opponent=none` shows a match after 30 s.
-## **Economy (ADR 0035):** in match mode the HUD adds the gold counter ([EconomyHud]), the item bar ([ItemBar], keys 1-4) and the HQ shop ([ShopPanel],
+## **Economy (ADR 0036):** in match mode the HUD adds the gold counter ([EconomyHud]), the item bar ([ItemBar], keys 1-4) and the HQ shop ([ShopPanel],
 ## B inside the shop radius; Esc or B or leaving the radius or dying closes it; the mouse does not fire while it is open, WASD still drives). Clicks
 ## and keys become one shop action / item use in the next tick's [TankCommand] ([PlayerController.queue_shop], `queue_item`). `equipped` (a bought
 ## tank or gun) sets the tank's [TankView] up again. `--tank=<family>` starts the player in that family's stock configuration (match autostart),

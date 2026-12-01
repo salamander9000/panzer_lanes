@@ -19,7 +19,7 @@ All numbers of the game live here as JSON, loaded by `sim/data/data_db.gd` (`Dat
 | `kits/<id>.json`, `engines/<id>.json` | armour kits and engines a tank can buy ([schemas](#kitsidjson)) |
 | `rosters/<side>.json` | tier -> families (built tank ids, planned families with planned configurations) ([schema](#rosterssidejson)) |
 | `units/<id>.json`, `rules/match.json` | wave vehicles and structures, and the match-mode rules (waves, depots, HQ gate, respawn; [schema](#unitsidjson-and-rulesmatchjson-match-core)) |
-| `economy.json`, `items.json` | match economy: gold, shop, team caps, inventory items ([schema](#economyjson-and-itemsjson-match-economy), ADR 0035) |
+| `economy.json`, `items.json` | match economy: gold, shop, team caps, inventory items ([schema](#economyjson-and-itemsjson-match-economy), ADR 0036) |
 | `modules.json`, `call_ins.json`, `waves.json` | Phase 2-3 |
 
 ## Rules
@@ -299,7 +299,7 @@ Used only when a match is set up with `MatchSetup.match_rules` ([progression as 
 
 ### `economy.json` and `items.json` (match economy)
 
-Used only in match mode ([ADR 0035](../design/decisions/0035-match-economy-and-shop.md); sim: `sim/economy/`, typed by `EconomyRules`).
+Used only in match mode ([ADR 0036](../design/decisions/0036-match-economy-and-shop.md); sim: `sim/economy/`, typed by `EconomyRules`).
 Optional files: a data dir without them runs match mode with no economy. Both are `estimated`, every numeric key is listed in `estimated`, the
 `note` explains each key.
 

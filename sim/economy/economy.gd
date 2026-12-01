@@ -1,6 +1,6 @@
 class_name Economy
 extends RefCounted
-## Gold of match mode (ADR 0035, design/specs/progression.md "Gold"): sources, bounty and the clock queries. Stateless; the
+## Gold of match mode (ADR 0036, design/specs/progression.md "Gold"): sources, bounty and the clock queries. Stateless; the
 ## state is [member TankState.econ] ([TankEconomy], whole gold per tank), the numbers are `data/economy.json` ([EconomyRules]).
 ## Everything here is a no-op while [member MatchState.economy] is null (duel, sandbox).
 ##

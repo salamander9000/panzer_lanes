@@ -1,6 +1,6 @@
 class_name MatchPick
 extends RefCounted
-## The start panel's tank pick in Mode Match (ADR 0035): you start in a tier 0 family in its stock configuration and buy the rest at the
+## The start panel's tank pick in Mode Match (ADR 0036): you start in a tier 0 family in its stock configuration and buy the rest at the
 ## HQ, so the player's tank list shows only the tier 0 families of both sides (read from the rosters through [RosterPicker]; the pick
 ## decides your side). Pure list helpers, no nodes and no rules; the shop itself is the sim's.
 

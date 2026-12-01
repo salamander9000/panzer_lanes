@@ -1,4 +1,4 @@
-# 0035. Match economy and shop: gold, ownership, shop commands, items
+# 0036. Match economy and shop: gold, ownership, shop commands, items
 - Status: Accepted (first slice; numbers are first guesses, David may overrule any rule below, see APPROVALS)
 - Date: 2026-12-01
 - Decided by: orchestrator (task `match-economy`, roadmap 3.3 / 3.4)

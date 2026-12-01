@@ -1,7 +1,7 @@
 class_name OwnedFamily
 extends RefCounted
 ## What one tank (seat) owns inside one chassis family: configurations, guns, kits, engines, and the loadout it used last
-## (ADR 0035: owned things stay usable and swap for free at the HQ; there is no refund). Gun ids are scoped by configuration
+## (ADR 0036: owned things stay usable and swap for free at the HQ; there is no refund). Gun ids are scoped by configuration
 ## (`"<configuration>/<gun>"`, see [method gun_key]): the same gun can sit in two configurations.
 
 var configs: Array[String] = []

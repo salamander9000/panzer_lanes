@@ -1276,7 +1276,7 @@ var _view: Dictionary = {}
 var _abilities: Dictionary = {}   # abilities.json (roadmap 2.4)
 var _crew: Dictionary = {}   # crew.json
 var _units: Dictionary = {}   # unit id -> units/<id>.json (match core)
-var _economy: Dictionary = {}   # economy.json (match economy, ADR 0035)
+var _economy: Dictionary = {}   # economy.json (match economy, ADR 0036)
 var _items: Dictionary = {}   # items.json
 
 
@@ -1392,7 +1392,7 @@ func has_crew() -> bool:
 	return not _crew.is_empty()
 
 
-## `economy.json` (read-only; gold, shop and team caps of match mode, ADR 0035), or an empty dictionary. See [EconomyRules].
+## `economy.json` (read-only; gold, shop and team caps of match mode, ADR 0036), or an empty dictionary. See [EconomyRules].
 func economy() -> Dictionary:
 	return _economy
 
@@ -3489,7 +3489,7 @@ func _check_match_references() -> void:
 					_err("maps/%s.json" % map_id, "objectives." + str(e["id"]), "structure objective has no obstacle with the same id (its hit box in match mode)")
 
 
-# --- match economy: economy.json and items.json (ADR 0035) ----------------------------------------------------------------
+# --- match economy: economy.json and items.json (ADR 0036) ----------------------------------------------------------------
 
 const ITEM_KINDS: String = "repair_kit|binoculars"
 const _ECONOMY_SCHEMA: Dictionary = {

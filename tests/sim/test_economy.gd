@@ -1,5 +1,5 @@
 extends GutTest
-## Match economy, the gold half (ADR 0035; sim/economy/economy.gd): start state, wave gold split, bounty and assists, depot pay,
+## Match economy, the gold half (ADR 0036; sim/economy/economy.gd): start state, wave gold split, bounty and assists, depot pay,
 ## passive growth, survival over respawn, crew XP hooks, determinism. Real data on lanes_01; team 0 = Germany (pz2), team 1 = Allies (stuart).
 
 var _db: DataDB

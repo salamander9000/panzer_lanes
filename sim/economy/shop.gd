@@ -1,6 +1,6 @@
 class_name Shop
 extends RefCounted
-## The HQ shop of match mode (ADR 0035, design/specs/progression.md "Buying tanks", "Upgrades inside a tank", "Shop"). Stateless
+## The HQ shop of match mode (ADR 0036, design/specs/progression.md "Buying tanks", "Upgrades inside a tank", "Shop"). Stateless
 ## rules over [member TankState.econ]; numbers from the tank / roster data and [EconomyRules]. The same API serves the game's panel
 ## (greyed buttons with the sim's own reason) and the coming match bots: **ask [method check] first, then send the command**.
 ##

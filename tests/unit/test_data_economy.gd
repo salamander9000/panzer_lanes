@@ -1,5 +1,5 @@
 extends GutTest
-## Validator checks of `economy.json`, `items.json` and the map `team_size` (ADR 0035), on a small data dir copied to user:// and
+## Validator checks of `economy.json`, `items.json` and the map `team_size` (ADR 0036), on a small data dir copied to user:// and
 ## broken one key at a time; and the typed [EconomyRules] built from the real files.
 
 var _dirs: Array[String] = []

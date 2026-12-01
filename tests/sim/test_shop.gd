@@ -1,5 +1,5 @@
 extends GutTest
-## The HQ shop (ADR 0035; sim/economy/shop.gd): every refusal reason, buying a tank (skipping a tier), switching back, configurations,
+## The HQ shop (ADR 0036; sim/economy/shop.gd): every refusal reason, buying a tank (skipping a tier), switching back, configurations,
 ## guns, kits, engines, items, the team caps, the pure query API against the command outcome. Real data on lanes_01; tank 0 =
 ## Germany (pz2, tier 0, at its HQ), tank 1 = Allies (stuart).
 
