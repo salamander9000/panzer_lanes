@@ -7,6 +7,7 @@ Existing folder paths stay unchanged.
 
 | Folder | What | Approval |
 |---|---|---|
+| `model_realism_2026-11-30/` | Pz IV G + M4 realism pass: before / after both tanks, close and game camera (01); Pz IV vs photos (02), game camera default / far (03), materials close (04); M4 vs photos (05), game camera incl. rear (06), materials close (07); variants after (08); shared surface layer off vs on: close (10), front (11), game camera default (12) and far (13). Critic-expert: ready for David (both) | A19 pending |
 | `match_core_2026-12-01/` | Match core on lanes_01 (Mode Match): HUD with clock / next wave / HQ bars / depots and the first wave (01), waves fighting mid-lane (02), "HQ immune" while bunkers hit you (03), enemy depot taken (04; its pillbox ring was still red, fixed after the shot), respawn countdown next to the wreck (05); playtest logs in `logs/` | A18 pending |
 | `tanks_t0_t2_greybox_2026-11-30/` | Tier 0-2 tanks as greyboxes: start panel with every T0-T2 family and greyed "later" items (01, 02), Pz II 20 mm magazine ring + ALT card (03), StuG III casemate arc + hit boxes (04), Matilda CS Smoke Shell cloud (05) | A17 |
 | `audio_trial_2026-11-30/` | Free Prunus tank pack and Minetest CC0 mortar-shot alternatives versus the current audio. Open `01_listen.html`; opt-in trial instructions included. Originals/default preserved; no perceptual improvement claimed. | Audio audition; pending David |

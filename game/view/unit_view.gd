@@ -22,7 +22,7 @@ var _muzzle: Node3D = null
 var _marker: MeshInstance3D = null
 var _wreck: Node3D = null
 var _box_mat: StandardMaterial3D = null
-var _track_mats: Array[StandardMaterial3D] = []
+var _track_mats: Array[Material] = []   # shared tank_track (ShaderMaterial, ADR 0035) or a StandardMaterial3D
 var _link_pitch_m: float = 0.12
 var _scroll: float = 0.0
 var _gun_rest: Vector3 = Vector3.ZERO
@@ -102,10 +102,10 @@ func _build_model(u: UnitState, marker_col: Color) -> bool:
 		_gun_rest = _gun.position
 	if _marker != null and _marker.mesh != null:   # duplicate before tinting: the glb's material is shared by every unit
 		for s in _marker.mesh.get_surface_count():
-			var src := _marker.get_active_material(s) as StandardMaterial3D
-			if src != null:
-				var copy := src.duplicate() as StandardMaterial3D
-				copy.albedo_color = marker_col
+			var src := _marker.get_active_material(s)
+			if src is ShaderMaterial or src is StandardMaterial3D:
+				var copy := src.duplicate() as Material
+				ViewUtil.set_tint(copy, marker_col)
 				_marker.set_surface_override_material(s, copy)
 	var extras: Variant = body.get_meta("extras", {})
 	_link_pitch_m = float(_unit_cfg["link_pitch_m"])
@@ -116,9 +116,9 @@ func _build_model(u: UnitState, marker_col: Color) -> bool:
 			var track := root.find_child(n, true, false) as MeshInstance3D
 			if track == null or track.mesh == null:
 				continue
-			var src := track.get_active_material(0) as StandardMaterial3D
-			if src != null:
-				var copy := src.duplicate() as StandardMaterial3D
+			var src := track.get_active_material(0)
+			if src is ShaderMaterial or src is StandardMaterial3D:
+				var copy := src.duplicate() as Material
 				track.set_surface_override_material(0, copy)
 				_track_mats.append(copy)
 	return true
@@ -145,7 +145,7 @@ func update(u: UnitState, alpha: float, delta: float = 0.0) -> void:
 	if delta > 0.0 and _have_last and not _track_mats.is_empty():
 		_scroll = fposmod(_scroll + TankMotion.scroll_delta((pos - _last_pos).dot(SimMath.dir(heading)), _link_pitch_m), 1.0)
 		for m in _track_mats:
-			m.uv1_offset = Vector3(0.0, _scroll, 0.0)
+			ViewUtil.set_scroll_v(m, _scroll)
 	_last_pos = pos
 	_have_last = true
 
