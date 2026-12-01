@@ -8,7 +8,10 @@ build_tank.py for palette, edge wear, grime, materials, track UVs and export). W
 - Deterministic mesh order (the B047 fixes, the same as build_m4_75.py's, copied so the British builders do not
   depend on another tank's module): canonical convex hulls, bevel edges in a fixed order with the face normals
   updated first (so obox / box bevels apply, B053), verts / faces sorted by geometry before finalize.
-- `build_part`: build_pz4g part types plus the worn-edge keys of build_m4_75 (`edge_paint`, `edge_break`).
+- `build_part`: build_pz4g part types plus the worn-edge keys of build_m4_75 (`edge_paint`, `edge_break`) and the
+  realism recipe's thin-part rule (no edge wear under 5 cm, `edge_wear: false`).
+- Weathering (realism recipe, ADR 0035): opt-in `paint.weathering` in the spec, baked by build_tank.finalize into
+  COLOR_0 alpha for every node (base and variants; Gun_* weather as "Gun"); exhausts / silencers in `exhaust_rust`.
 - A track loop from an explicit circle list (`running_gear.loop_circles`: idler, jockey, road wheels, sprocket,
   skid points), so a track with skids and wheels of several sizes can use build_pz4g's track builder.
 - Data checks that work before a data file exists ("CHECK skipped") and print measured vs data.
@@ -86,15 +89,20 @@ def convex_canonical(self, pts, paint="base", dissolve_deg=0.5):
 	return out
 
 
-def bevel_sorted(self, faces, w, segs=1, angle=30.0):
-	"""bt.Node.bevel with normals updated first (box / obox bevels apply) and edges in a fixed order (B047)."""
+def bevel_sorted(self, faces, w, segs=1, angle=30.0, skip_dir=None):
+	"""bt.Node.bevel with normals updated first (box / obox bevels apply) and edges in a fixed order (B047);
+	`skip_dir` (part key `bevel_skip`, as build_pz4g.py): edges of the faces looking that way stay sharp."""
 	if w <= 0 or not faces:
 		return faces
 	self.bm.normal_update()
 	edges = set()
+	hidden = set()
+	if skip_dir is not None:
+		sd = Vector(skip_dir).normalized()
+		hidden = {e for f in faces if f.normal.dot(sd) > 0.7 for e in f.edges}
 	for f in faces:
 		for e in f.edges:
-			if e.is_manifold and e.calc_face_angle(0.0) > math.radians(angle):
+			if e.is_manifold and e not in hidden and e.calc_face_angle(0.0) > math.radians(angle):
 				edges.add(e)
 	if not edges:
 		return faces
@@ -130,17 +138,51 @@ def deterministic():
 EDGE_BREAK = [0.0]
 
 
+THIN = 0.05  # realism recipe (art_style "Realism pass"): no edge wear on parts thinner than ~5 cm
+
+
+def part_min_dim(p):
+	"""Smallest extent of a spec part (m), for the thin-part rule; None when unknown."""
+	t = p["type"]
+	if t == "obox":
+		return min(p["size"])
+	if t == "box":
+		return min(b - a for a, b in zip(p["min"], p["max"]))
+	if t == "strip_x":
+		return min(p["thickness"], abs(p["x"][1] - p["x"][0]))
+	if t == "cyl":
+		return 2 * max(p["r"], p.get("r1") or 0.0)
+	if t in ("prism_x",):
+		ys = [y for y, z in p["profile_yz"]]
+		zs = [z for y, z in p["profile_yz"]]
+		return min(abs(p["x"][1] - p["x"][0]), max(ys) - min(ys), max(zs) - min(zs))
+	if t == "convex":
+		pts = p["points"]
+		return min(max(q[i] for q in pts) - min(q[i] for q in pts) for i in range(3))
+	return None
+
+
 def build_part(node, p):
-	"""pz.build_part plus `edge_paint` (bevel faces of the part take that swatch instead of the pale twin) and
-	`edge_break` (default spec paint.edge_break: a fixed pseudo-random share of bevel faces keeps the paint)."""
+	"""pz.build_part plus the British worn-edge and realism keys:
+	- `edge_paint`: the part's convex bevel faces take that swatch instead of the pale edge-wear twin (castings);
+	- `edge_break` (default spec paint.edge_break): a fixed pseudo-random share of bevel faces keeps the paint;
+	- `edge_wear: false`, or automatically any part thinner than THIN (5 cm) unless `edge_wear: true`: its bevel faces
+	  keep the paint (thin plates / fittings with a pale rim read as tape; realism recipe)."""
 	brk = p.get("edge_break", EDGE_BREAK[0])
-	if not p.get("edge_paint") and not brk:
+	md = part_min_dim(p)
+	no_wear = p.get("edge_wear") is False or (p.get("edge_wear") is not True and md is not None and md < THIN)
+	if not p.get("edge_paint") and not brk and not no_wear:
 		return pz.build_part(node, p)
 	before = set(node.bm.faces)
 	pz.build_part(node, p)
 	lay = node.edge_layer()
 	lim = math.radians(5.0)
 	new = [f for f in node.bm.faces if f not in before]
+	if no_wear:
+		for f in new:
+			if f.is_valid:
+				f[lay] = 0
+		return
 	if p.get("edge_paint"):
 		for f in new:
 			if not f[lay]:

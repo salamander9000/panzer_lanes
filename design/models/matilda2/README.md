@@ -187,7 +187,7 @@ to the shared materials. Two builds are byte-identical (base and variants).
 | Gun (2-pdr, base) / Gun_qf3in_how | 404 / 356 | 404 / 384 | 404 / 384 |
 | TrackL / TrackR | 1,128 each | 1,128 each | 1,128 each |
 | WheelsL / WheelsR | 1,064 each | 1,064 each | 1,064 each |
-| **Total** 2-pdr (gun_40) / 3-inch CS (cs_3in) | **10,776** / **10,728** | **11,084** / **11,064** | **11,204** / **11,184** |
+| **Total** 2-pdr (gun_40) / 3-inch CS (cs_3in) | **10,776** / **10,728** | **11,084** / **11,064** | **11,204** / **11,184** (unchanged by the realism pass) |
 
 The skirts hide most of the running gear: wheels are 2-ring lathes (only the lower rims show), no bogies, no return
 rollers; the budget goes to the skirt pieces (openings, bevels), louvres and the turret.
@@ -208,6 +208,22 @@ rollers; the budget goes to the skirt pieces (openings, bevels), louvres and the
   gun reads as a light line over the brown glacis at every heading and at far zoom (round 1's dark x0.52 gun merged
   with the turret shadow). Gun length unchanged.
 - Nation read: hue (SCC 2 brown vs pz4g dunkelgelb camo vs m4_75 olive drab) plus the Allied white stars.
+
+**Realism pass** (2026-12-01, [art_style "Realism pass"](../../specs/art_style.md), [ADR 0035](../../decisions/0035-shared-tank-surface-shader.md)):
+- Opted in: `paint.weathering` (dust / mud mask baked into COLOR_0 alpha by `build_tank.finalize`, base and variants;
+  `Gun_*` weather as `Gun`). One override of the palette defaults: the high mud band ends at 1.05 m instead of 1.3 m,
+  because the Matilda's armoured skirts reach 1.2 m and would otherwise be mud-tinted almost to the top, which turned
+  the SCC 2 brown into the grey-tan of the dust at the game camera. `check_weathering.gd`: Hull alpha mean 0.63 (mask
+  0.37), Turret 0.90, Gun 0.94, tracks 0.35, wheels 0.38 (pz4g: Hull 0.77, Turret 0.89, tracks 0.36).
+- Exhaust pipes and the two lower silencers in `exhaust_rust` (palette 92).
+- Thin-part rule in `uk_common.build_part` (inherited by the Crusader): no edge wear on parts thinner than 5 cm
+  (skirt lugs, ledge, spare links, hatches, periscopes, coax, aerial ...) or with `edge_wear: false`; bevels keep
+  their normals updated first (B053 was already handled); `bevel_skip` supported.
+- Link track texture and the shared `tank_surface.gdshader` come through the `.glb.import` material mapping.
+- Game camera with the Blender weathering preview (`render_views.py --weathering preview`, a hint only; the game
+  shader caps dust lower): the dusty SCC 2 still reads apart from the dunkelgelb pz4g (darker, uniform, no camo);
+  against the m4_75 olive drab the hue gap is smaller (warm grey-brown vs grey-olive) and the stars are shared, so
+  the turret / hull shape carries that pair.
 - Edge highlights: the shared edge-wear twins on bevelled plates, `uk_scc2_worn` on the castings, 15 % broken.
 
 ## Variants (ADR 0025)
@@ -293,6 +309,11 @@ Review renders and sheets: `/data/art/work/panzer_lanes/models_t1/matilda2/tools
   README: auxiliary fuel tank. check_variants: data 2 FAIL (ring / barrel only, as before), measured 2 / 2 ok; two
   builds byte-identical; 11,204 / 11,184 triangles; overlay unchanged (side 0.9 / 11.4, top 2.3 / 17.5, front
   0.6 / 4.4, rear 1.2 / 6.1 cm).
+
+- **Realism pass** (modeller, after the rebase onto model-realism; no critic round): weathering opted in (base and
+  variants, high mud band to 1.05 m), exhausts / silencers in `exhaust_rust`, no edge wear under 5 cm; renders and
+  review sheets 30-33 redone with the weathering preview. check_weathering ok; check_variants data 2 FAIL (ring /
+  barrel only), measured 2 / 2 ok; two builds byte-identical; triangles unchanged.
 
 ## Taste for David
 

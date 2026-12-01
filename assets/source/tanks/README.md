@@ -265,7 +265,8 @@ hulls, sorted and normal-updated bevels so box bevels apply, sorted verts / face
 track loop from an explicit circle list (`running_gear.loop_circles`: idler, jockey, road wheels of several sizes,
 sprocket, skid points of a top run without return rollers) and CHECK lines measured vs data (`CHECK skipped` without a
 data file). The drawing wins: ring, gun axis, trunnion and muzzle come from the spec's `blueprint`. Gun ids come from
-one `gun_ids` mapping (role -> data gun id). Details: [design/models/matilda2](../../../design/models/matilda2/README.md).
+one `gun_ids` mapping (role -> data gun id). Realism recipe: opt-in `paint.weathering`, no edge wear on parts under
+5 cm (`uk_common.build_part`, or `edge_wear: false`), exhausts in `exhaust_rust`. Details: [design/models/matilda2](../../../design/models/matilda2/README.md).
 
 ```bash
 blender -b --factory-startup -P assets/source/tanks/build_matilda2.py -- --spec assets/source/tanks/specs/matilda2.json --out assets/models/tanks/matilda2.glb

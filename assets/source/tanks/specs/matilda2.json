@@ -24,6 +24,14 @@
   "base": "scheme",
   "camo": "scheme",
   "edge_break": 0.15,
+  "weathering": {
+   "_doc": "realism recipe (art_style Realism pass, ADR 0035): dust / mud mask in COLOR_0 alpha with the palette.json weathering defaults; one override: the high mud band ends lower (1.05 m instead of 1.3) because the Matilda's armoured skirts reach 1.2 m and would otherwise be mud-coloured almost to the top, which turns the SCC 2 brown into the grey-tan of the dust at the game camera",
+   "mud_high": [
+    0.45,
+    0.55,
+    1.05
+   ]
+  },
   "markings": {
    "_doc": "Allied white star (orchestrator decision round 2, question for David: British tanks carried it in 1944; matches the m4_75's Allied read). Style and on / off from uk_scheme.json `mark`; geometry as build_m4_75.py's star_mesh (10-triangle fan, projected onto the surface)",
    "stars": [
@@ -1749,7 +1757,7 @@
    ],
    "r": 0.06,
    "segs": 8,
-   "paint": "uk:dark",
+   "paint": "exhaust_rust",
    "mirror": true
   },
   {
@@ -1768,7 +1776,7 @@
    ],
    "r": 0.06,
    "segs": 8,
-   "paint": "uk:dark",
+   "paint": "exhaust_rust",
    "mirror": true
   },
   {
@@ -1787,7 +1795,7 @@
    ],
    "r": 0.06,
    "segs": 8,
-   "paint": "uk:dark",
+   "paint": "exhaust_rust",
    "mirror": true
   },
   {
@@ -1806,7 +1814,7 @@
    ],
    "r": 0.06,
    "segs": 8,
-   "paint": "uk:dark",
+   "paint": "exhaust_rust",
    "mirror": true
   },
   {
@@ -1825,7 +1833,7 @@
    ],
    "r": 0.06,
    "segs": 8,
-   "paint": "uk:dark",
+   "paint": "exhaust_rust",
    "mirror": true
   },
   {
@@ -1844,7 +1852,7 @@
    ],
    "r": 0.06,
    "segs": 8,
-   "paint": "uk:dark",
+   "paint": "exhaust_rust",
    "mirror": true
   },
   {
@@ -1862,7 +1870,7 @@
    ],
    "r": 0.088,
    "segs": 12,
-   "paint": "uk:dark"
+   "paint": "exhaust_rust"
   },
   {
    "name": "lower_silencer",
@@ -1879,7 +1887,7 @@
    ],
    "r": 0.088,
    "segs": 12,
-   "paint": "uk:dark"
+   "paint": "exhaust_rust"
   },
   {
    "name": "silencer_strap",
