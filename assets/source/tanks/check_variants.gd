@@ -18,6 +18,10 @@ extends SceneTree
 ## e.g. `-- pz2 --proposal res://assets/source/tanks/specs/pz2_variants.json`.
 ## `--data <path>`: read the tank data from that file instead of data/tanks/*/<id>.json (a provisional file for a
 ## model built before its data lands); a proposal's `tank` block still applies on top.
+## Casemates (data `turret.casemate` true or no `shape.turret`, e.g. stug3): the Turret node is the gun mount, so there
+## is no ring to check (its origin, the traverse pivot, is printed instead), and the muzzle is measured forward from
+## the HULL CENTRE (the sim puts a casemate's muzzle barrel_length_m straight ahead of the hull centre), with its
+## height and lateral offset printed.
 
 const TOL := 0.02
 var failures := 0
@@ -63,8 +67,11 @@ func _initialize() -> void:
 	for c in variants.get_children():
 		parts[String(c.name)] = c
 	var shape: Dictionary = data["shape"]
-	var ring_y: float = shape["turret"]["ring_height_m"]
-	var pivot: float = shape["turret"]["pivot_offset_m"]
+	var casemate: bool = not shape.has("turret") or (data.get("turret", {}) is Dictionary and bool(data.get("turret", {}).get("casemate", false)))
+	var ring_y: float = 0.0 if casemate else float(shape["turret"]["ring_height_m"])
+	var pivot: float = 0.0 if casemate else float(shape["turret"]["pivot_offset_m"])
+	if casemate:
+		print("CHECK %s: casemate (Turret = gun mount, no ring check; muzzle measured from the hull centre)" % tank_id)
 
 	var configs: Array = []  # built configurations: [id, guns, turret variant ("" = base), hull variant ("" = base)]
 	for c: Dictionary in TankConfigs.list(data):
@@ -117,22 +124,28 @@ func _initialize() -> void:
 				var errs := _assemble(tank, parts, gun, turret_var, hvar, on)
 				if gturret != turret_var:
 					errs.append("Gun_%s is posed for turret '%s', the loadout uses '%s'" % [gun, gturret, turret_var])
-				errs.append_array(_contract(tank, ring_y, pivot, gun))
+				errs.append_array(_contract(tank, ring_y, pivot, gun, casemate))
 				var tris := _tris(tank)
 				var mz: Node3D = tank.get_node_or_null("Hull/Turret/Gun/Muzzle")
 				var gn: Node3D = tank.get_node_or_null("Hull/Turret/Gun")
+				var tn: Node3D = tank.get_node_or_null("Hull/Turret")
 				var dist := 0.0
+				var extra := ""
 				if mz and gn:
 					var local := gn.transform * mz.position  # muzzle in the Turret frame (origin = ring pivot)
 					dist = -local.z  # forward (glTF -Z) from the ring pivot, gun at rest
+					if casemate and tn:
+						var hl := tn.transform * local  # muzzle in the Hull frame (origin = hull centre on the ground)
+						dist = -hl.z  # forward from the hull centre
+						extra = "  casemate muzzle: height %.3f, lateral %+.3f (right +), pivot (x %+.3f, h %.3f, fwd %.3f)" % [hl.y, hl.x, tn.position.x, tn.position.y, -tn.position.z]
 				var gd := _with_proposal("guns", gun, _json("res://data/guns/%s.json" % gun))
 				var want: float = gd.get("barrel_length_m", float(data["shape"]["muzzle"]["barrel_length_m"]))
 				if absf(dist - want) > TOL:
-					errs.append("muzzle %.3f m from the ring, data barrel_length_m %.3f" % [dist, want])
+					errs.append("muzzle %.3f m from the %s, data barrel_length_m %.3f" % [dist, "hull centre" if casemate else "ring", want])
 				var status := "ok" if errs.is_empty() else "FAIL " + "; ".join(errs)
 				if not errs.is_empty():
 					failures += 1
-				print("COMBO %-40s hull %-5s turret %-5s tris %6d  muzzle %.3f (data %.3f)  %s" % [label, hvar, turret_var, tris, dist, want, status])
+				print("COMBO %-40s hull %-5s turret %-5s tris %6d  muzzle %.3f (data %.3f)  %s%s" % [label, hvar, turret_var, tris, dist, want, status, extra])
 				lines += 1
 				tank.free()
 	variants.free()
@@ -190,7 +203,7 @@ func _assemble(tank: Node3D, parts: Dictionary, gun: String, tvar: String, hvar:
 	return errs
 
 
-func _contract(tank: Node3D, ring_y: float, pivot: float, gun: String) -> Array:
+func _contract(tank: Node3D, ring_y: float, pivot: float, gun: String, casemate := false) -> Array:
 	var errs: Array = []
 	var want := {"Hull": tank, "Hull/Turret": "Hull", "Hull/Turret/Gun": "Hull/Turret", "Hull/Turret/Gun/Muzzle": "Hull/Turret/Gun",
 		"Hull/TrackL": "Hull", "Hull/TrackR": "Hull", "Hull/WheelsL": "Hull", "Hull/WheelsR": "Hull"}
@@ -204,7 +217,7 @@ func _contract(tank: Node3D, ring_y: float, pivot: float, gun: String) -> Array:
 		if n.get_parent() != expected:
 			errs.append("%s has the wrong parent" % path)
 	var tur: Node3D = tank.get_node_or_null("Hull/Turret")
-	if tur:
+	if tur and not casemate:
 		if absf(tur.position.y - ring_y) > TOL or absf(-tur.position.z - pivot) > TOL:
 			errs.append("Turret origin (%.3f, %.3f) not on the data ring (h %.3f, pivot %.3f)" % [tur.position.y, -tur.position.z, ring_y, pivot])
 	return errs

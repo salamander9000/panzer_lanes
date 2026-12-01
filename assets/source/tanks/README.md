@@ -255,6 +255,21 @@ blender -b --factory-startup -P assets/source/tanks/build_pz3.py -- --spec asset
     --variants assets/source/tanks/specs/pz3_variants.json --out assets/models/tanks/pz3_variants.glb
 ```
 
+## StuG III G (`build_stug3.py` -> `pz3_common.py`, `specs/stug3.json`, casemate)
+
+The first casemate: `specs/stug3.json` includes `specs/pz3_chassis.json` and adds the G superstructure as `hull` parts;
+`turret` holds the **gun mount** (Turret origin on the gun traverse pivot, `ring_x` = the gun's lateral offset,
+`blueprint.ring_y` / `ring_z` = the pivot); each gun block carries its own mantlet. `build_stug3.py` runs `pz3_common`
+unchanged and swaps in the casemate data checks for its process only (no ring; muzzle measured from the hull centre:
+`hull_centre_to_muzzle`, `barrel <gun id>`). `check_variants.gd` treats a tank whose data has `turret.casemate` (or no
+`shape.turret`) the same way. Details: [design/models/stug3](../../../design/models/stug3/README.md).
+
+```bash
+blender -b --factory-startup -P assets/source/tanks/build_stug3.py -- --spec assets/source/tanks/specs/stug3.json --out assets/models/tanks/stug3.glb
+blender -b --factory-startup -P assets/source/tanks/build_stug3.py -- --spec assets/source/tanks/specs/stug3.json \
+    --variants assets/source/tanks/specs/stug3_variants.json --out assets/models/tanks/stug3_variants.glb
+```
+
 ## British tanks (`build_matilda2.py` + `uk_common.py`, `specs/uk_scheme.json`)
 
 Matilda II (and the Crusader next) use the same part types as the Pz IV G (imported from `build_pz4g.py`) plus

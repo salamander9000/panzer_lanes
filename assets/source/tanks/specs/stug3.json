@@ -1,0 +1,1611 @@
+{
+ "_doc": "StuG III Ausf. G (Sd.Kfz. 142/1), early 1943 production: 7.5 cm StuK 40 L/48 in the box mantlet (Kastenblende), widened G superstructure with panniers, commander's cupola, loader's MG shield, 50+30 mm bolted front, no Schuerzen (kit stug3_schuerzen). Reference-driven (ADR 0017): coordinates measured on the tank-afv.com late G 1:35 4-view (223 px/m) and the drawingdatabase sdkfz142 G (box mantlet, 221.5 px/m), photos for the box mantlet; method and table in design/models/stug3/README.md. Casemate convention: Hull = whole casemate, Turret = gun mount (origin on the traverse pivot, 0.11 right of the centreline), Gun = trunnion + mantlet. Written by the scratch helper gen_spec.py (work dir), the JSON is the source.",
+ "id": "stug3",
+ "data": "data/tanks/germany/stug3.json",
+ "palette": "assets/source/tanks/palette.json",
+ "shading": "soft",
+ "include": [
+  "assets/source/tanks/specs/pz3_chassis.json"
+ ],
+ "casemate": true,
+ "blueprint": {
+  "ring_y": 1.2,
+  "ring_z": 1.245,
+  "gun_axis_z": 1.58,
+  "muzzle_y": 3.99,
+  "hull_length": 5.37,
+  "hull_width": 2.9,
+  "hull_height": 1.98,
+  "_note": "casemate: ring_y / ring_z = the gun traverse pivot (vertical axis under the trunnion y 1.20, est.; height = hull top 1.245, free on a vertical axis), ring_x = lateral gun offset 0.11 right; muzzle_y measured from the hull centre (drawings 3.98-3.99); hull_length 5.37 = model extent, G mudguard lip 2.745 to the rear tow coupling -2.62; width over the fenders 2.90; height = casemate roof 1.98 (pannier top 1.905, cupola 2.17, MG shield 2.33)."
+ },
+ "ring_x": 0.11,
+ "trunnion_y": 1.2,
+ "gun_ids": {
+  "long_75": "kwk40_l48",
+  "short_75": "kwk37_l24",
+  "stuh_42": "stuh42_105",
+  "_doc": "configuration -> data gun id (the one mapping; rename here and rebuild)"
+ },
+ "base_gun": "long_75",
+ "guns": {
+  "long_75": {
+   "_doc": "7.5 cm StuK 40 L/48 with the box mantlet (Kastenblende, early G 1943; ddb sdkfz142 side / top / front views, Zadorozhny early G photo): recoil-gear sleeve dia 0.29 from the box face (y 1.56) to 2.10, bolted collar 2.10-2.17, tube, double-baffle brake; muzzle y 3.99 (both drawings; published overhang 1.37 would give 4.09). Tube radii +15 % (pz4g). Gun axis 0.11 right of the centreline.",
+   "trunnion_y": 1.2,
+   "segs": 16,
+   "profile": [
+    [
+     1.25,
+     0.13
+    ],
+    [
+     1.61,
+     0.13
+    ],
+    [
+     1.61,
+     0.145
+    ],
+    [
+     2.1,
+     0.145
+    ],
+    [
+     2.1,
+     0.16
+    ],
+    [
+     2.17,
+     0.16
+    ],
+    [
+     2.17,
+     0.085
+    ],
+    [
+     2.25,
+     0.08
+    ],
+    [
+     3.4700000000000006,
+     0.068
+    ],
+    [
+     3.49,
+     0.064
+    ],
+    [
+     3.49,
+     0.078
+    ],
+    [
+     3.66,
+     0.078
+    ],
+    [
+     3.67,
+     0.098
+    ],
+    [
+     3.685,
+     0.115
+    ],
+    [
+     3.785,
+     0.115
+    ],
+    [
+     3.8,
+     0.098
+    ],
+    [
+     3.81,
+     0.08
+    ],
+    [
+     3.845,
+     0.08
+    ],
+    [
+     3.855,
+     0.098
+    ],
+    [
+     3.87,
+     0.115
+    ],
+    [
+     3.97,
+     0.115
+    ],
+    [
+     3.985,
+     0.098
+    ],
+    [
+     3.99,
+     0.085
+    ]
+   ],
+   "parts": [
+    {
+     "name": "box_mantlet",
+     "type": "convex",
+     "mirror_points": true,
+     "mirror_x": 0.11,
+     "bevel": 0.018,
+     "points": [
+      [
+       0.43,
+       1.6,
+       2.0
+      ],
+      [
+       0.27,
+       1.64,
+       1.4
+      ],
+      [
+       0.43,
+       1.18,
+       2.0
+      ],
+      [
+       0.27,
+       1.32,
+       1.4
+      ],
+      [
+       0.43,
+       1.57,
+       2.025
+      ]
+     ],
+     "_doc": "Kastenblende (early G): front face trapezoid (ddb sdkfz142 front view 0.56 wide at z 1.96 / 0.27 at z 1.42), box top flat to y 1.18 (side view), bolted plates; round 2: 4 cm prouder at the face, top and cheeks (0.64 / 0.32 wide, top 2.00, face y 1.64) toward the real early-G wedge (Zadorozhny photo, critic round 1)"
+    },
+    {
+     "name": "mantlet_bolt",
+     "type": "cyl",
+     "p0": [
+      -0.12,
+      1.6047,
+      1.93
+     ],
+     "p1": [
+      -0.12,
+      1.6297,
+      1.93
+     ],
+     "r": 0.025,
+     "segs": 6,
+     "edge_wear": false
+    },
+    {
+     "name": "mantlet_bolt",
+     "type": "cyl",
+     "p0": [
+      0.34,
+      1.6047,
+      1.93
+     ],
+     "p1": [
+      0.34,
+      1.6297,
+      1.93
+     ],
+     "r": 0.025,
+     "segs": 6,
+     "edge_wear": false
+    },
+    {
+     "name": "brake_port",
+     "type": "obox",
+     "c": [
+      -0.0035,
+      3.735,
+      1.58
+     ],
+     "size": [
+      0.004,
+      0.072,
+      0.085
+     ],
+     "paint": "grille",
+     "edge_wear": false
+    },
+    {
+     "name": "brake_port",
+     "type": "obox",
+     "c": [
+      0.2235,
+      3.735,
+      1.58
+     ],
+     "size": [
+      0.004,
+      0.072,
+      0.085
+     ],
+     "paint": "grille",
+     "edge_wear": false
+    },
+    {
+     "name": "brake_port",
+     "type": "obox",
+     "c": [
+      -0.0035,
+      3.92,
+      1.58
+     ],
+     "size": [
+      0.004,
+      0.072,
+      0.085
+     ],
+     "paint": "grille",
+     "edge_wear": false
+    },
+    {
+     "name": "brake_port",
+     "type": "obox",
+     "c": [
+      0.2235,
+      3.92,
+      1.58
+     ],
+     "size": [
+      0.004,
+      0.072,
+      0.085
+     ],
+     "paint": "grille",
+     "edge_wear": false
+    }
+   ]
+  },
+  "short_75": {
+   "_doc": "DESIGNED PART (game fit): 7.5 cm StuK 37 L/24 in the early StuG gun mount (Ausf. A-E style) on the G casemate. Borrowed: the early mount's front (tank-afv Ausf. C 4-view, ddb stug3dch1 Ausf. B/C sheet, IWM / Bovington Ausf. D photos: a box-shaped mantlet with chamfered corners and a ring-faced gun port, 0.56 wide), the StuK 37 tube as drawn on the Ausf. C (thick sleeve 0.25 m, collar, thinner end; protrudes 0.5 m; no brake); sized to the G's gun opening (same trunnion, axis 1.58, offset 0.11 right). Muzzle y 2.05 = data barrel_length_m (Ausf. C drawing 2.03). Radii +15 %.",
+   "trunnion_y": 1.2,
+   "segs": 16,
+   "profile": [
+    [
+     1.25,
+     0.09
+    ],
+    [
+     1.66,
+     0.09
+    ],
+    [
+     1.66,
+     0.096
+    ],
+    [
+     1.84,
+     0.093
+    ],
+    [
+     1.84,
+     0.1
+    ],
+    [
+     1.87,
+     0.1
+    ],
+    [
+     1.87,
+     0.068
+    ],
+    [
+     2.03,
+     0.066
+    ],
+    [
+     2.03,
+     0.072
+    ],
+    [
+     2.05,
+     0.072
+    ]
+   ],
+   "_doc_r2": "round 2: kept a slim stub (radii -15 %) so it reads apart from the StuH 42 at far zoom",
+   "parts": [
+    {
+     "name": "early_mantlet",
+     "type": "convex",
+     "mirror_points": true,
+     "mirror_x": 0.11,
+     "bevel": 0.03,
+     "_doc": "early StuG mantlet: box 0.50 wide, 0.44 high, front face y 1.60, chamfered corners (front views Ausf. C)",
+     "points": [
+      [
+       0.36,
+       1.6,
+       1.48
+      ],
+      [
+       0.36,
+       1.6,
+       1.74
+      ],
+      [
+       0.3,
+       1.6,
+       1.8
+      ],
+      [
+       0.3,
+       1.6,
+       1.4
+      ],
+      [
+       0.36,
+       1.22,
+       1.44
+      ],
+      [
+       0.36,
+       1.22,
+       1.8
+      ],
+      [
+       0.3,
+       1.22,
+       1.86
+      ],
+      [
+       0.3,
+       1.22,
+       1.38
+      ]
+     ]
+    },
+    {
+     "name": "port_ring",
+     "type": "lathe",
+     "p0": [
+      0.11,
+      1.6,
+      1.58
+     ],
+     "dir": [
+      0,
+      1,
+      0
+     ],
+     "segs": 16,
+     "profile": [
+      [
+       0.17,
+       0.0
+      ],
+      [
+       0.17,
+       0.03
+      ],
+      [
+       0.14,
+       0.04
+      ],
+      [
+       0.14,
+       0.06
+      ]
+     ],
+     "paints": "base",
+     "cap1": "base",
+     "_doc": "ring-faced gun port (the concentric rings of the early mount)"
+    }
+   ]
+  },
+  "stuh_42": {
+   "_doc": "10.5 cm StuH 42 L/28 (real, on the G chassis from March 1943) with its box mantlet and the early muzzle brake (D. 2002 manual photo 1943; the brake was deleted on later production): mantlet box as the StuG's, cradle sleeve to y 2.24 with an end ring, thick tube, double-baffle brake. Muzzle y 3.35 (overall 6.14 m published vs the L/48's 6.77; the L/28 tube 2.94 m vs 3.6 m) - data says 3.1 (estimated): proposal 3.35. Round 2 (critic round 1, game-camera exception like the thicker tubes): sleeve dia 0.38, end ring 0.42, tube 0.22, brake a clear block dia 0.35 x 0.33 long; sleeve, ring and brake in plain dunkelgelb (no camo) so they stand out as a value step against the camo tube and read apart from the slim L/24 at far zoom and head-on.",
+   "trunnion_y": 1.2,
+   "segs": 16,
+   "profile": [
+    [
+     1.25,
+     0.15
+    ],
+    [
+     1.61,
+     0.15
+    ],
+    [
+     1.61,
+     0.19
+    ],
+    [
+     2.24,
+     0.19
+    ],
+    [
+     2.24,
+     0.21
+    ],
+    [
+     2.33,
+     0.21
+    ],
+    [
+     2.33,
+     0.11
+    ],
+    [
+     2.42,
+     0.108
+    ],
+    [
+     3.02,
+     0.105
+    ],
+    [
+     3.02,
+     0.175
+    ],
+    [
+     3.16,
+     0.175
+    ],
+    [
+     3.16,
+     0.135
+    ],
+    [
+     3.2,
+     0.135
+    ],
+    [
+     3.2,
+     0.175
+    ],
+    [
+     3.35,
+     0.175
+    ]
+   ],
+   "paints": [
+    "base_plain",
+    "base_plain",
+    "base_plain",
+    "base_plain",
+    "base_plain",
+    "base_plain",
+    "base",
+    "base",
+    "base_plain",
+    "base_plain",
+    "base_plain",
+    "base_plain",
+    "base_plain",
+    "base_plain"
+   ],
+   "parts": [
+    {
+     "name": "box_mantlet",
+     "type": "convex",
+     "mirror_points": true,
+     "mirror_x": 0.11,
+     "bevel": 0.018,
+     "points": [
+      [
+       0.43,
+       1.6,
+       2.0
+      ],
+      [
+       0.27,
+       1.64,
+       1.4
+      ],
+      [
+       0.43,
+       1.18,
+       2.0
+      ],
+      [
+       0.27,
+       1.32,
+       1.4
+      ],
+      [
+       0.43,
+       1.57,
+       2.025
+      ]
+     ],
+     "_doc": "Kastenblende (early G): front face trapezoid (ddb sdkfz142 front view 0.56 wide at z 1.96 / 0.27 at z 1.42), box top flat to y 1.18 (side view), bolted plates; round 2: 4 cm prouder at the face, top and cheeks (0.64 / 0.32 wide, top 2.00, face y 1.64) toward the real early-G wedge (Zadorozhny photo, critic round 1)"
+    },
+    {
+     "name": "mantlet_bolt",
+     "type": "cyl",
+     "p0": [
+      -0.12,
+      1.6047,
+      1.93
+     ],
+     "p1": [
+      -0.12,
+      1.6297,
+      1.93
+     ],
+     "r": 0.025,
+     "segs": 6,
+     "edge_wear": false
+    },
+    {
+     "name": "mantlet_bolt",
+     "type": "cyl",
+     "p0": [
+      0.34,
+      1.6047,
+      1.93
+     ],
+     "p1": [
+      0.34,
+      1.6297,
+      1.93
+     ],
+     "r": 0.025,
+     "segs": 6,
+     "edge_wear": false
+    },
+    {
+     "name": "brake_port",
+     "type": "obox",
+     "c": [
+      -0.0635,
+      3.09,
+      1.58
+     ],
+     "size": [
+      0.004,
+      0.09,
+      0.13
+     ],
+     "paint": "grille",
+     "edge_wear": false
+    },
+    {
+     "name": "brake_port",
+     "type": "obox",
+     "c": [
+      0.2835,
+      3.09,
+      1.58
+     ],
+     "size": [
+      0.004,
+      0.09,
+      0.13
+     ],
+     "paint": "grille",
+     "edge_wear": false
+    },
+    {
+     "name": "brake_port",
+     "type": "obox",
+     "c": [
+      -0.0635,
+      3.275,
+      1.58
+     ],
+     "size": [
+      0.004,
+      0.09,
+      0.13
+     ],
+     "paint": "grille",
+     "edge_wear": false
+    },
+    {
+     "name": "brake_port",
+     "type": "obox",
+     "c": [
+      0.2835,
+      3.275,
+      1.58
+     ],
+     "size": [
+      0.004,
+      0.09,
+      0.13
+     ],
+     "paint": "grille",
+     "edge_wear": false
+    }
+   ]
+  }
+ },
+ "paint": {
+  "base": "dunkelgelb",
+  "camo": "ger_late_patches",
+  "weathering": {
+   "_doc": "dust / mud mask in the vertex colour alpha with the palette.json weathering defaults (art_style Realism pass)"
+  },
+  "markings": {
+   "crosses": [
+    {
+     "c": [
+      1.202,
+      -0.1,
+      1.66
+     ],
+     "u": [
+      0,
+      1,
+      0
+     ],
+     "up": [
+      -0.1673,
+      0.0,
+      0.9859
+     ],
+     "size": 0.34
+    },
+    {
+     "c": [
+      -1.202,
+      -0.1,
+      1.66
+     ],
+     "u": [
+      0,
+      -1,
+      0
+     ],
+     "up": [
+      0.1673,
+      0,
+      0.9859
+     ],
+     "size": 0.34
+    },
+    {
+     "c": [
+      -0.45,
+      -2.522,
+      1.12
+     ],
+     "u": [
+      1,
+      0,
+      0
+     ],
+     "up": [
+      0,
+      0,
+      1
+     ],
+     "size": 0.2
+    }
+   ]
+  }
+ },
+ "turret_camo_shift": 1.9,
+ "node_camo": {
+  "Gun": "ger_late_turret",
+  "WheelsL": null,
+  "WheelsR": null
+ },
+ "vertex_shade": [
+  {
+   "_doc": "gun and mantlet a step darker than the casemate (the gun reads from above)",
+   "node": "Gun",
+   "z0": -9,
+   "z1": 9,
+   "k0": 0.8,
+   "k1": 0.8
+  },
+  {
+   "_doc": "engine deck and lower hull a step darker than the casemate roof (casemate reads as its own block)",
+   "node": "Hull",
+   "z0": 1.62,
+   "z1": 1.85,
+   "k0": 0.86,
+   "k1": 1.0
+  }
+ ],
+ "hull": [
+  {
+   "name": "casemate",
+   "type": "prism_x",
+   "x": [
+    -0.97,
+    0.97
+   ],
+   "bevel": 0.025,
+   "_doc": "superstructure body (x +-0.97) side profile: 80 mm front plate 10 deg on the glacis top (1.64 -> 1.57, z 1.245 -> 1.64), flat ledge to 1.43, steep roof-front plate 54 deg to the roof 1.90 at y 1.17, roof to the rear wall y -0.72, down to the engine deck",
+   "profile_yz": [
+    [
+     1.64,
+     1.245
+    ],
+    [
+     1.57,
+     1.64
+    ],
+    [
+     1.43,
+     1.64
+    ],
+    [
+     1.14,
+     1.98
+    ],
+    [
+     -0.72,
+     1.98
+    ],
+    [
+     -0.75,
+     1.62
+    ],
+    [
+     -0.78,
+     1.6
+    ],
+    [
+     -2.43,
+     1.6
+    ],
+    [
+     -2.515,
+     1.245
+    ]
+   ]
+  },
+  {
+   "name": "pannier",
+   "type": "convex",
+   "mirror": true,
+   "bevel": 0.02,
+   "_doc": "G widened superstructure: pannier over the fender, floor 1.42, outer wall 11.6 deg (x 1.245 -> 1.15 at its top edge 1.905, front view), top bevelled up to the roof 1.98 at the body side, front plate leaning back 45 deg (side view edge 1.33/1.42 -> 0.84/1.90), rear flush with the casemate rear wall",
+   "points": [
+    [
+     0.95,
+     1.45,
+     1.42
+    ],
+    [
+     1.245,
+     1.33,
+     1.42
+    ],
+    [
+     1.245,
+     -0.72,
+     1.42
+    ],
+    [
+     0.95,
+     -0.72,
+     1.42
+    ],
+    [
+     0.95,
+     0.96,
+     1.98
+    ],
+    [
+     1.15,
+     0.84,
+     1.905
+    ],
+    [
+     1.15,
+     -0.72,
+     1.905
+    ],
+    [
+     0.95,
+     -0.72,
+     1.98
+    ]
+   ]
+  },
+  {
+   "name": "pannier_underside_bracket",
+   "type": "box",
+   "min": [
+    0.95,
+    1.05,
+    1.245
+   ],
+   "max": [
+    1.06,
+    1.15,
+    1.42
+   ],
+   "mirror": true,
+   "_doc": "pannier floor support on the hull side"
+  },
+  {
+   "name": "driver_visor",
+   "type": "obox",
+   "c": [
+    -0.6,
+    1.6409,
+    1.4979
+   ],
+   "size": [
+    0.36,
+    0.09,
+    0.15
+   ],
+   "rot": [
+    10.049,
+    0,
+    0
+   ],
+   "bevel": 0.012,
+   "_doc": "Fahrersehklappe 80 on the driver's front plate, tank's left (front view x -0.36..-0.86, z 1.40-1.57)"
+  },
+  {
+   "name": "driver_visor_slit",
+   "type": "obox",
+   "c": [
+    -0.6,
+    1.6854,
+    1.5161
+   ],
+   "size": [
+    0.24,
+    0.012,
+    0.025
+   ],
+   "rot": [
+    10.049,
+    0,
+    0
+   ],
+   "paint": "glass"
+  },
+  {
+   "name": "front_bolts",
+   "type": "cyl",
+   "p0": [
+    -0.88,
+    1.5771,
+    1.6
+   ],
+   "p1": [
+    -0.88,
+    1.6017,
+    1.6044
+   ],
+   "r": 0.022,
+   "segs": 6,
+   "edge_wear": false,
+   "repeat": {
+    "count": 5,
+    "step": [
+     0.165,
+     0,
+     0
+    ]
+   },
+   "_doc": "bolts of the 30 mm appliqu\u00e9 (early G, Zadorozhny photo)"
+  },
+  {
+   "name": "front_bolts_r",
+   "type": "cyl",
+   "p0": [
+    0.48,
+    1.5771,
+    1.6
+   ],
+   "p1": [
+    0.48,
+    1.6017,
+    1.6044
+   ],
+   "r": 0.022,
+   "segs": 6,
+   "edge_wear": false,
+   "repeat": {
+    "count": 3,
+    "step": [
+     0.2,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "name": "lift_hook",
+   "type": "obox",
+   "c": [
+    0.92,
+    1.6243,
+    1.5052
+   ],
+   "size": [
+    0.03,
+    0.05,
+    0.1
+   ],
+   "mirror": true,
+   "edge_wear": false
+  },
+  {
+   "name": "roof_vent",
+   "type": "cyl",
+   "p0": [
+    -0.2,
+    -0.45,
+    1.98
+   ],
+   "p1": [
+    -0.2,
+    -0.45,
+    2.05
+   ],
+   "r": 0.1,
+   "segs": 10,
+   "_doc": "fighting compartment fan cover"
+  },
+  {
+   "name": "gunner_periscope_hatch",
+   "type": "box",
+   "min": [
+    -0.42,
+    0.62,
+    1.98
+   ],
+   "max": [
+    -0.1,
+    0.98,
+    2.01
+   ],
+   "bevel": 0.008,
+   "_doc": "gunner's sight hatch (two-piece flap ahead of the cupola, top view y 0.6-1.0)"
+  },
+  {
+   "name": "gunner_sight",
+   "type": "obox",
+   "c": [
+    -0.26,
+    0.86,
+    2.04
+   ],
+   "size": [
+    0.08,
+    0.1,
+    0.07
+   ],
+   "paint": "steel_dark",
+   "edge_wear": false
+  },
+  {
+   "name": "cupola",
+   "type": "lathe",
+   "p0": [
+    -0.67,
+    -0.13,
+    1.96
+   ],
+   "dir": [
+    0,
+    0,
+    1
+   ],
+   "segs": 16,
+   "profile": [
+    [
+     0.33,
+     0.0
+    ],
+    [
+     0.33,
+     0.07
+    ],
+    [
+     0.31,
+     0.08
+    ],
+    [
+     0.31,
+     0.2
+    ],
+    [
+     0.27,
+     0.21
+    ]
+   ],
+   "paints": "base",
+   "cap1": "base",
+   "_doc": "commander's cupola (G, from Dec 1942): ring dia 0.66 on the left rear of the roof (top view centre x -0.67, y -0.13), seven periscopes, top 2.10 (side view)"
+  },
+  {
+   "name": "cupola_hatch",
+   "type": "cyl",
+   "p0": [
+    -0.67,
+    -0.13,
+    2.17
+   ],
+   "p1": [
+    -0.67,
+    -0.13,
+    2.21
+   ],
+   "r": 0.22,
+   "segs": 14
+  },
+  {
+   "name": "cupola_hatch_split",
+   "type": "obox",
+   "c": [
+    -0.67,
+    -0.13,
+    2.212
+   ],
+   "size": [
+    0.44,
+    0.015,
+    0.006
+   ],
+   "paint": "grille",
+   "edge_wear": false
+  },
+  {
+   "name": "loader_hatch",
+   "type": "box",
+   "min": [
+    0.38,
+    -0.55,
+    1.98
+   ],
+   "max": [
+    0.9,
+    -0.02,
+    2.015
+   ],
+   "bevel": 0.01,
+   "_doc": "loader's two-piece hatch, right rear of the roof (top view)"
+  },
+  {
+   "name": "loader_hatch_split",
+   "type": "obox",
+   "c": [
+    0.64,
+    -0.285,
+    2.017
+   ],
+   "size": [
+    0.52,
+    0.012,
+    0.006
+   ],
+   "paint": "grille",
+   "edge_wear": false
+  },
+  {
+   "name": "mg_shield",
+   "type": "obox",
+   "c": [
+    0.64,
+    0.02,
+    2.15
+   ],
+   "size": [
+    0.52,
+    0.025,
+    0.36
+   ],
+   "rot": [
+    -8,
+    0,
+    0
+   ],
+   "bevel": 0.006,
+   "edge_wear": false,
+   "_doc": "loader's MG shield (G, Dec 1942): plate standing on the front half of the loader's hatch (front view x 0.41-0.87, top 2.32)"
+  },
+  {
+   "name": "mg_shield_slot",
+   "type": "obox",
+   "c": [
+    0.64,
+    0.04,
+    2.19
+   ],
+   "size": [
+    0.06,
+    0.03,
+    0.09
+   ],
+   "paint": "grille",
+   "edge_wear": false
+  },
+  {
+   "name": "mg34",
+   "type": "cyl",
+   "p0": [
+    0.64,
+    -0.12,
+    2.18
+   ],
+   "p1": [
+    0.64,
+    0.62,
+    2.18
+   ],
+   "r": 0.022,
+   "segs": 6,
+   "paint": "steel_dark",
+   "edge_wear": false,
+   "_doc": "MG 34 on the shield mount (barrel jacket)"
+  },
+  {
+   "name": "mg34_body",
+   "type": "box",
+   "min": [
+    0.61,
+    -0.3,
+    2.15
+   ],
+   "max": [
+    0.67,
+    0.02,
+    2.22
+   ],
+   "paint": "steel_dark",
+   "edge_wear": false
+  },
+  {
+   "name": "antenna_base",
+   "type": "cyl",
+   "p0": [
+    1.06,
+    -0.62,
+    1.88
+   ],
+   "p1": [
+    1.06,
+    -0.62,
+    2.03
+   ],
+   "r": 0.04,
+   "segs": 8
+  },
+  {
+   "name": "antenna",
+   "type": "cyl",
+   "p0": [
+    1.06,
+    -0.62,
+    2.03
+   ],
+   "p1": [
+    1.06,
+    -0.62,
+    3.43
+   ],
+   "r": 0.007,
+   "r1": 0.0035,
+   "segs": 4,
+   "paint": "steel_dark",
+   "edge_wear": false
+  },
+  {
+   "name": "deck_hatch",
+   "type": "box",
+   "min": [
+    0.1,
+    -1.72,
+    1.6
+   ],
+   "max": [
+    0.84,
+    -0.88,
+    1.63
+   ],
+   "mirror": true,
+   "bevel": 0.008,
+   "_doc": "engine deck: two large hatches (top view y -0.85..-1.74, x 0.09..0.90)"
+  },
+  {
+   "name": "deck_hatch_hinge",
+   "type": "cyl",
+   "p0": [
+    0.16,
+    -0.86,
+    1.63
+   ],
+   "p1": [
+    0.78,
+    -0.86,
+    1.63
+   ],
+   "r": 0.018,
+   "segs": 5,
+   "mirror": true,
+   "edge_wear": false
+  },
+  {
+   "name": "deck_grille",
+   "type": "box",
+   "min": [
+    0.86,
+    -1.78,
+    1.595
+   ],
+   "max": [
+    0.955,
+    -0.8,
+    1.612
+   ],
+   "paint": "grille",
+   "mirror": true,
+   "_doc": "side air intake grilles along the deck edges (top view mesh x 0.85-1.05)"
+  },
+  {
+   "name": "spare_wheel",
+   "type": "lathe",
+   "p0": [
+    0.62,
+    -2.2,
+    1.6
+   ],
+   "dir": [
+    0,
+    0,
+    1
+   ],
+   "segs": 14,
+   "mirror": true,
+   "profile": [
+    [
+     0.262,
+     0.0
+    ],
+    [
+     0.262,
+     0.09
+    ],
+    [
+     0.215,
+     0.1
+    ]
+   ],
+   "paints": [
+    "rubber",
+    "rubber"
+   ],
+   "cap1": "base",
+   "_doc": "two spare road wheels lying on the rear deck (top views of both G sheets)"
+  },
+  {
+   "name": "rear_louvre",
+   "type": "obox",
+   "c": [
+    0.55,
+    -2.5,
+    1.46
+   ],
+   "size": [
+    0.62,
+    0.03,
+    0.08
+   ],
+   "paint": "grille",
+   "mirror": true,
+   "edge_wear": false
+  },
+  {
+   "name": "rear_louvre_hood",
+   "type": "obox",
+   "c": [
+    0.55,
+    -2.52,
+    1.515
+   ],
+   "size": [
+    0.66,
+    0.06,
+    0.025
+   ],
+   "mirror": true,
+   "edge_wear": false
+  },
+  {
+   "name": "jack",
+   "type": "cyl",
+   "p0": [
+    -1.22,
+    -1.0,
+    1.31
+   ],
+   "p1": [
+    -1.22,
+    -1.55,
+    1.31
+   ],
+   "r": 0.065,
+   "segs": 8
+  },
+  {
+   "name": "tool_box",
+   "type": "box",
+   "min": [
+    1.08,
+    -1.9,
+    1.245
+   ],
+   "max": [
+    1.42,
+    -1.2,
+    1.4
+   ],
+   "bevel": 0.012
+  },
+  {
+   "name": "tow_cable",
+   "type": "cyl",
+   "p0": [
+    -1.3,
+    -0.9,
+    1.27
+   ],
+   "p1": [
+    -1.3,
+    -2.3,
+    1.27
+   ],
+   "r": 0.022,
+   "segs": 5,
+   "paint": "steel_dark",
+   "edge_wear": false,
+   "repeat": {
+    "count": 2,
+    "step": [
+     0.07,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "name": "notek",
+   "type": "obox",
+   "c": [
+    -0.82,
+    2.1,
+    1.3
+   ],
+   "size": [
+    0.12,
+    0.1,
+    0.08
+   ],
+   "edge_wear": false,
+   "_doc": "Notek blackout light on the left front fender"
+  },
+  {
+   "name": "front_mudguard_g",
+   "type": "strip_x",
+   "x": [
+    0.955,
+    1.45
+   ],
+   "thickness": 0.025,
+   "mirror": true,
+   "edge_wear": false,
+   "_doc": "G front mudguard: the fender runs flat to y 2.64 (late-G sheet side view: top line 1.28 to 2.62), then a down-turned lip to 2.745 / 1.02 (Zadorozhny and 802 photos), over the Pz III chassis flap",
+   "polyline_yz": [
+    [
+     2.4,
+     1.25
+    ],
+    [
+     2.64,
+     1.25
+    ],
+    [
+     2.745,
+     1.02
+    ]
+   ]
+  },
+  {
+   "name": "front_fender_hinge",
+   "type": "cyl",
+   "p0": [
+    0.98,
+    2.43,
+    1.24
+   ],
+   "p1": [
+    1.44,
+    2.43,
+    1.24
+   ],
+   "r": 0.02,
+   "segs": 5,
+   "mirror": true,
+   "edge_wear": false
+  },
+  {
+   "name": "cupola_periscope",
+   "type": "obox",
+   "c": [
+    -0.67,
+    0.182,
+    2.1
+   ],
+   "size": [
+    0.02,
+    0.13,
+    0.05
+   ],
+   "rot": [
+    0,
+    0,
+    90.0
+   ],
+   "paint": "glass",
+   "edge_wear": false
+  },
+  {
+   "name": "cupola_periscope",
+   "type": "obox",
+   "c": [
+    -0.9139,
+    0.0645,
+    2.1
+   ],
+   "size": [
+    0.02,
+    0.13,
+    0.05
+   ],
+   "rot": [
+    0,
+    0,
+    141.43
+   ],
+   "paint": "glass",
+   "edge_wear": false
+  },
+  {
+   "name": "cupola_periscope",
+   "type": "obox",
+   "c": [
+    -0.9742,
+    -0.1994,
+    2.1
+   ],
+   "size": [
+    0.02,
+    0.13,
+    0.05
+   ],
+   "rot": [
+    0,
+    0,
+    192.86
+   ],
+   "paint": "glass",
+   "edge_wear": false
+  },
+  {
+   "name": "cupola_periscope",
+   "type": "obox",
+   "c": [
+    -0.8054,
+    -0.4111,
+    2.1
+   ],
+   "size": [
+    0.02,
+    0.13,
+    0.05
+   ],
+   "rot": [
+    0,
+    0,
+    244.29
+   ],
+   "paint": "glass",
+   "edge_wear": false
+  },
+  {
+   "name": "cupola_periscope",
+   "type": "obox",
+   "c": [
+    -0.5346,
+    -0.4111,
+    2.1
+   ],
+   "size": [
+    0.02,
+    0.13,
+    0.05
+   ],
+   "rot": [
+    0,
+    0,
+    295.71
+   ],
+   "paint": "glass",
+   "edge_wear": false
+  },
+  {
+   "name": "cupola_periscope",
+   "type": "obox",
+   "c": [
+    -0.3658,
+    -0.1994,
+    2.1
+   ],
+   "size": [
+    0.02,
+    0.13,
+    0.05
+   ],
+   "rot": [
+    0,
+    0,
+    347.14
+   ],
+   "paint": "glass",
+   "edge_wear": false
+  },
+  {
+   "name": "cupola_periscope",
+   "type": "obox",
+   "c": [
+    -0.4261,
+    0.0645,
+    2.1
+   ],
+   "size": [
+    0.02,
+    0.13,
+    0.05
+   ],
+   "rot": [
+    0,
+    0,
+    398.57
+   ],
+   "paint": "glass",
+   "edge_wear": false
+  }
+ ],
+ "turret": [
+  {
+   "name": "gun_box",
+   "type": "convex",
+   "mirror_points": true,
+   "mirror_x": 0.11,
+   "bevel": 0.015,
+   "_doc": "casemate convention: the Turret node is the gun mount (origin on the traverse pivot). The fixed-looking gun box around the mantlet opening (photos: the frame round the Kastenblende on the steep roof-front plate) traverses with the gun, so the opening stays closed at +-10 deg (no daylight); the mantlet box (in the Gun) sits in front of it",
+   "points": [
+    [
+     0.54,
+     1.44,
+     1.63
+    ],
+    [
+     0.54,
+     1.4,
+     1.95
+    ],
+    [
+     0.54,
+     1.16,
+     1.97
+    ],
+    [
+     0.54,
+     1.16,
+     1.63
+    ]
+   ],
+   "_doc_r2": "round 2: 0.86 wide (was 0.72): its sides stay over the steep roof-front plate at +-10 deg, so no step shows beside it"
+  }
+ ]
+}
