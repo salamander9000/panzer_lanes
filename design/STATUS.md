@@ -63,6 +63,7 @@ Running (one orchestrator each, own worktree):
 - **models-t1 done** (2026-12-01, 3.6 art, A22 pending): Pz III Ausf. L (L/60, N L/24, Schürzen), StuG III Ausf. G (L/48, designed L/24 fit, StuH 42, Schürzen; casemate = gun mount as `Turret`, [ADR 0037](decisions/0037-casemate-model-gun-mount-as-turret.md)), Matilda II (2-pdr, 3-inch CS) and Crusader III (6-pdr, designed CS gun swap) in a plain SCC 2 British scheme, in the game; data `shape` / barrel lengths corrected from the drawings by **tank-data-fit** (2026-12-01): tier 0-1 hit boxes, rings and muzzles follow the models (`check_variants.gd` passes for all six), a configuration's barrel beats the shared gun file's (B105), Pz II 37 mm shows its mantlet; F4 evidence in `review/tank_data_fit_2026-12-01/`. Next: T2 models.
 - **models-t2 done** (2026-12-01, 3.6 art, A23 pending): Jagdpanzer IV, Brummbär and M10 done as conversion parts in the family variants glbs ([ADR 0038](decisions/0038-conversion-models-as-family-variants.md)), M24 Chaffee, Churchill VII / VIII and Luchs (designed 5 cm turret) on their own builders; all in game, hit boxes fitted; tier 0-2 has no greybox left except the planned support configurations.
 
+- **hud-mockups done** (2026-12-01, polish for Phase 2-3, A27 pending): HUD + HQ shop redesign mockups in two directions (A clean military, B WW2 period) over real 5v5 shots; same info, regrouped (bottom tank cluster, top match strip, hit log / crew on Alt, 16:9 frame on ultrawide); [design note](concepts/hud_redesign_2026-12-01/README.md). Next: David picks a direction, then a build task.
 - **wreck-vision done** (2026-12-01, polish 2.x / 3.x, David): wrecks no longer block sight or cast fog shadows (still block movement and low shells); the wreck smoke is a short faint wisp that stops after 6 s (structures too); closer camera zoom (close 45 x 30.5 m, a 6 m hull ~265 px at 1440p). Evidence `review/wreck_vision_2026-12-01/` (info).
 
 ## What exists (on main)
@@ -83,6 +84,7 @@ Running (one orchestrator each, own worktree):
   ([APPROVALS](APPROVALS.md)).
 - **A18** (pending): match core on lanes_01 (Mode Match): waves, depot capture, bunkers, HQ, respawn. A2-A16 approved for now (2026-11-30).
 - **A24** (pending): play a 5v5 match on lanes_01 with bots; questions: the match stall levers, HQ heal.
+- **A27** (pending): pick the HUD direction (A clean military / B WW2 period), mockups in `review/hud_mockups_2026-12-01/`.
 - **A20** (pending): match economy and HQ shop on lanes_01, with questions (refunds vs owned tanks, gold pacing).
 - **Open questions:** [QUESTIONS](QUESTIONS.md) Q1 asymmetry, Q3 fog / spotting (fog now exists as a view of the sight
   rule).
