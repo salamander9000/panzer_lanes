@@ -114,6 +114,11 @@ var _now: int = 0
 var _strong: bool = false
 var _push_open: bool = false
 var _push_until: int = -1
+var _own_alive: int = 0
+var _enemy_alive: int = 0
+## Think ticks (as match ticks) with no enemy tank seen within `siege_scan_m`; and whether the siege is on (see [method _update_siege]).
+var _clear_ticks: int = 0
+var _siege_on: bool = false
 var _depot_info: Dictionary = {}
 var _hq_pos: Vector2 = Vector2.ZERO
 var _enemy_hq_pos: Vector2 = Vector2.ZERO
@@ -318,6 +323,7 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 			near_d = d
 			near_pos = state.tanks[id].pos
 	_update_push(state, tick)
+	_update_siege(state, me, near_d)
 	_update_soft_obstacles(state, me)
 	var fight_m := minf(_p.push_fight_m, _p.fight_m) if _push_open else _p.fight_m
 	if near_d <= fight_m:
@@ -561,7 +567,10 @@ func _update_push(state: MatchState, tick: int) -> void:
 			else:
 				enemy_alive += 1
 	_strong = own_alive >= _p.push_min_alive
-	if _strong and own_alive >= enemy_alive + _p.push_advantage:
+	_own_alive = own_alive
+	_enemy_alive = enemy_alive
+	var advantage := _p.push_advantage if tick < _p.late_push_after_ticks else _p.late_push_advantage   # late: a smaller lead is enough
+	if _strong and own_alive >= enemy_alive + advantage:
 		_push_until = tick + _p.push_commit_ticks
 	_push_open = tick < _push_until
 	if _push_open:   # a straggler far from its team mates does not join the push yet
@@ -573,6 +582,27 @@ func _update_push(state: MatchState, tick: int) -> void:
 				n += 1
 		if n > 0 and state.tanks[seat_id].pos.distance_to(sum / float(n)) > _p.push_join_m:
 			_push_open = false
+
+
+## The siege: a bot whose team has seen no enemy tank within `siege_scan_m` of it for `siege_clear_s`, whose team is not behind in living tanks
+## (the kill feed makes both counts public) and which has an ally within `siege_group_m` (so that they do not feed one by one) goes past
+## the wave front to the objectives (the enemy depot, then the bunkers and the HQ), as in a push. It stays on until an enemy tank comes
+## within the fight radius (the duel takes over, the clear time starts again), the group falls apart or the team falls behind.
+func _update_siege(state: MatchState, me: TankState, near_d: float) -> void:
+	if near_d > _p.siege_scan_m:
+		_clear_ticks += _p.think_ticks
+	else:
+		_clear_ticks = 0
+	var allies := 0
+	for t in state.tanks:
+		if t.alive and t.team == _team and t.id != seat_id and t.pos.distance_to(me.pos) <= _p.siege_group_m:
+			allies += 1
+	var fit := state.tick >= _p.siege_after_ticks and _strong and _own_alive >= _enemy_alive and allies >= _p.siege_group_min
+	if not fit or near_d <= _p.fight_m:
+		_siege_on = false
+		return
+	if _clear_ticks >= _p.siege_clear_ticks:
+		_siege_on = true
 
 
 ## A deliberate shop trip may start only in the bot's own time window (so a team never goes shopping all at once, whoever is alive or
@@ -618,7 +648,7 @@ func _ring_spot(d: DepotState, dpath: LanePath, s: float) -> Vector2:
 ## else attack the enemy bunkers and the HQ while it can be damaged; `{}` when neither is on.
 func _objective_goal(state: MatchState, me: TankState) -> Dictionary:
 	var strong := _strong
-	var push := _push_open
+	var push := _push_open or _siege_on
 	var best: DepotState = null
 	var best_d := INF
 	for d in state.depots:

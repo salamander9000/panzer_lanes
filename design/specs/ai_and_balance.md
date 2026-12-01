@@ -513,6 +513,11 @@ var cmd: TankCommand = bot.command_for_tick(match)          # once per tick befo
 - **Structures** (`struct_min_dmg_frac`): a bunker or pillbox is only a target (and the assault only goes for the HQ guard bunkers) when one hit of the bot's gun
   does at least that share of its base damage to the plate (`Armour.resolve`, front plate, square impact); a Pz II / Luchs / Matilda 40 mm only chips an 80 mm
   plate and goes for the HQ (60 mm) instead. Before this fix a won push (5 Allies against 2 Germans, depot held from 0:37) did 150 damage to the HQ in 11 minutes.
+- **Siege and late push (built, off by default)**: `_update_siege` lets a bot whose team has seen no enemy tank within `siege_scan_m` for `siege_clear_s`, whose
+  team is not behind in living tanks and which has `siege_group_min` allies within `siege_group_m` go past the wave front to the objectives as in a push (the
+  enemy depot, then the bunkers it can hurt and the HQ; field-lane bots take part because the objectives are lane-independent); an enemy tank in the fight radius
+  ends it. `late_push_after_s` / `late_push_advantage` lower the push lead late in a match. Both ship neutral (`siege_after_s` 100000, late advantage = the normal
+  one) because the batches below show no gain; set `siege_after_s` (e.g. 120) to try them. Test: `test_the_siege_goes_past_the_front_when_the_lane_is_clear_and_an_ally_is_near`.
 - **Stall rule**: not 4 m in `stall_s` with a far goal: via the lane path for `via_s` (the duel's one-obstacle detour has dead ends, e.g. the wall and house
   east of depot_e).
 - **Results (2026-12-01, normal, 5v5, 25 min, seeds 1-4, nothing tuned, after no friendly fire and the stuck / push fixes)**: no match ended: no HQ fell
@@ -523,3 +528,20 @@ var cmd: TankCommand = bot.command_for_tick(match)          # once per tick befo
   has the HQ at 2804 after 18:30. Reasons seen for the stall: the home advantage (respawn 8-15 s next to the HQ, two AT bunkers, 80 mm plates that
   a Stuart / Crusader only partly hurts), a central choke where both teams and the waves meet, equal bots, no gold sink (8-13 k unspent), and the
   Allied waves / tanks being stronger. Design levers (respawn, HQ / bunker numbers, gold sink, HQ heal) are the architect's.
+- **Siege round (2026-12, `tools/batch.sh match --runs 8 --seed 1 --minutes 25 --jobs 8`, normal)**: eight 25-minute matches per variant, none ended and no HQ fell
+  (HQ hp 3000 / 3000 in every run of every variant, 2997 once in the baseline), 0 `shop_refused`:
+
+  | Variant | Depot captures (8 runs) | assault / capture / fight / dead share | stuck |
+  |---|---|---|---|
+  | baseline (before) | 24 | 1.5 / 13.7 / 43.8 / 9.9 % | 691 |
+  | siege from the start + late push 1 | 17 | 1.0 / 22.1 / 42.8 / 11.0 % | 681 |
+  | + `push_advantage` 1, commit 60 s, `push_fight_m` 25 | 13 | 0.5 / 33.3 / 29.8 / 13.1 % | 1115 |
+  | siege from 2 min + late push 1 | 9 | 0.3 / 22.1 / 40.4 / 10.6 % | 719 |
+
+  More pushing only moves bots from `fight` into `capture` and the grave (dead 13 %), it does not break the stalemate. Why (seed 1 traced): the Allies took depot_w at
+  0:53 and held it for 300 s with the HQ open and did **zero** damage to it, because the five Germans camp at x -150 .. -190 between the depot and their HQ, in range
+  of the two AT bunkers (110 m against the tanks' 90 m), each respawn 8-15 s away, so an attack is a 5v5 into bunkers; a won teamfight is over before the winners
+  arrive (respawn 8-15 s + 25 s from the HQ to the centre). With `hq_needs_depot` false (HQ open all match) the architect's scratch batch also had 0 HQ damage, and with
+  respawn x3 one HQ fell. The bot side cannot beat that with equal bots; the levers that would: respawn time growing with the match time or with a team's recent deaths,
+  fewer / weaker HQ bunkers or a smaller HQ (hp 3000 is about 40 hits while a bunker kills a tank in 5), the HQ in range of a shell from the depot ring, an HQ gate that
+  does not need the depot to be held for minutes (the depot flips back in 20-120 s). The 5v2 controlled push still ends the match (HQ down at 14:25).

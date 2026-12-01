@@ -525,6 +525,42 @@ func test_bots_beside_an_idle_human_seat_still_go_shopping_when_their_team_pushe
 	assert_false(bought_at.has(0), "the human's tank bought nothing")
 
 
+func test_the_siege_goes_past_the_front_when_the_lane_is_clear_and_an_ally_is_near() -> void:
+	var r := _bots_match(3, 1, null, "normal", false)
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	_quiet(m)
+	for b in bots:
+		b._was_dead = false
+		b._visit_on = false
+		b._p.siege_after_ticks = 0   # (the opening is no rush in the data: siege_after_s)
+	for id in [1, 3, 5]:   # the enemy is far away (the corner of the map), nothing seen
+		SimTestUtil.place(m, id, Vector2(250.0 + 5.0 * id, 140), 270.0)
+	SimTestUtil.place(m, 0, Vector2(-100, -10), 90.0)
+	SimTestUtil.place(m, 2, Vector2(-90, 10), 90.0)
+	SimTestUtil.place(m, 4, Vector2(-250, 100), 90.0)   # the third German is far from the first two
+	var team: Array[int] = [0, 2, 4]
+	var start := m.state.tick
+	# before the clear time has run out nothing happens; the wave front is not near the enemy depot, so the bot would only advance
+	_run_ticks(m, bots, 60, team)
+	assert_false(bots[0]._siege_on, "not yet: the lane has been clear for 2 s only")
+	assert_eq(bots[0].mode, MatchBot.ADVANCE)
+	_run_ticks(m, bots, 150, team)
+	assert_true(bots[0]._siege_on, "clear for the siege time with an ally near: the siege is on")
+	assert_eq(bots[0].mode, MatchBot.CAPTURE, "it goes for the enemy depot past the wave front")
+	assert_lt(bots[0].goal.distance_to(Vector2(130, 0)), 30.0)
+	# the third, with no ally within the group distance, stays with its lane
+	assert_true(bots[2]._siege_on, "its ally goes with it")
+	assert_false(bots[4]._siege_on, "a bot alone (no ally within the group distance) does not go in")
+	# an enemy tank within the fight radius ends it (the duel takes over)
+	SimTestUtil.place(m, 1, Vector2(-50, -10), 270.0)
+	_run_ticks(m, bots, 20, team)
+	assert_false(bots[0]._siege_on)
+	assert_eq(bots[0].mode, MatchBot.FIGHT)
+	assert_gt(m.state.tick, start)
+
+
 func test_the_assault_goes_for_the_nearest_hq_bunker_then_the_hq_and_leaves_a_bunker_a_gun_only_chips() -> void:
 	var setup := MatchSeats.make_setup(_db, "lanes_01", 3, ["germany", "allies"], {1: "m4_75"})   # seat 1: a 75 mm that hurts an 80 mm plate
 	var m := Match.new(_db, setup, 1, false)
