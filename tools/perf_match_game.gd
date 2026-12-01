@@ -10,6 +10,8 @@ extends Node
 ## `--ab` (A/B switches while the match runs): every `--ab-s=10` seconds the state steps through 0 all on, 1 HUD off (the whole `_ui` layer hidden
 ## and its processing disabled), 2 fog off (`FogView` stops updating and its quad is hidden), 3 both off; the table at the end compares the
 ## means per state (what the HUD / the fog cost the frame as a whole, including the GPU and the canvas work no mark covers).
+## `--draw-prof`: times every CanvasItem's `_draw` (the `draw` signal fires right before it, so a node is charged from its signal to the next node's;
+## the last one up to frame_pre_draw) and prints the biggest per node at the end (mean ms per frame and per call).
 ## Mark name prefixes: `s.` the duel's step_once parts, `r.` the duel's `_render` parts, `m.` Match.step phases, `b.` / `d.` bot parts.
 ## A frame (`dt` = the real time from one process_frame to the next; Godot's own `delta` is smoothed / quantised to the refresh rate and not used) splits into: `duel` (the duel's `_process`: sim + render prep, marked), `nodes` (every other node's
 ## `_process` after it: HUD, minimap, ...; from the duel's end to RenderingServer.frame_pre_draw), `submit` (frame_pre_draw to frame_post_draw: the
@@ -56,6 +58,12 @@ var _stop_reason: String = ""
 var _first_tick_seen: int = -1
 var _load_start: String = ""
 var _ab: bool = false
+var _draw_prof: bool = false
+var _draw_us: Dictionary = {}              # node label -> microseconds of its `draw` signal to the next one (the node's own `_draw` and what follows it)
+var _draw_calls: Dictionary = {}
+var _draw_last: String = ""
+var _draw_last_us: int = 0
+var _draw_frames: int = 0
 var _ab_s: float = 10.0
 var _ab_state: int = 0
 var _ab_rows: Array[Dictionary] = [{}, {}, {}, {}]   # state -> col -> Array of floats
@@ -71,6 +79,7 @@ func _ready() -> void:
 	_screenshot = a.has("screenshot")
 	_label = String(a.get("label", ""))
 	_ab = a.has("ab")
+	_draw_prof = a.has("draw-prof")
 	_ab_s = float(a.get("ab-s", 10.0))
 	_tick_goal = int(_minutes * 60.0 * 30.0)   # the sim runs at 30 Hz (data/rules/sim.json tick_hz)
 	_duel = DUEL_SCENE.instantiate()
@@ -84,7 +93,9 @@ func _ready() -> void:
 	get_tree().process_frame.connect(func() -> void:
 		_prev_frame_start_us = _frame_start_us
 		_frame_start_us = Time.get_ticks_usec())
-	RenderingServer.frame_pre_draw.connect(func() -> void: _pre_draw_us = Time.get_ticks_usec())
+	RenderingServer.frame_pre_draw.connect(func() -> void:
+		_pre_draw_us = Time.get_ticks_usec()
+		_draw_close())
 	RenderingServer.frame_post_draw.connect(_on_post_draw)
 	_wall_start_us = Time.get_ticks_usec()
 	_load_start = _loadavg()
@@ -193,6 +204,10 @@ func _on_post_draw() -> void:
 			render_us += us
 	if _ab:
 		_ab_step()
+	if _draw_prof:
+		_draw_frames += 1
+		if _draw_frames % 30 == 1:
+			_draw_scan(get_tree().root)
 	var dt_ms := delta_s * 1000.0
 	var duel_ms := float(pend["duel_us"]) / 1000.0
 	var submit_ms := float(post_us - _pre_draw_us) / 1000.0
@@ -227,6 +242,33 @@ func _on_post_draw() -> void:
 	if _stop_reason != "":
 		_done = true
 		_finish()
+
+
+## Connects the `draw` signal of every CanvasItem under [param n] not yet watched.
+func _draw_scan(n: Node) -> void:
+	if n is CanvasItem and not n.has_meta(&"perf_draw"):
+		n.set_meta(&"perf_draw", true)
+		var label := "%s (%s)" % [String(n.get_path()).trim_prefix("/root/").right(60), (n.get_script() as Script).resource_path.get_file() if n.get_script() != null else n.get_class()]
+		(n as CanvasItem).draw.connect(_draw_open.bind(label))
+	for c in n.get_children():
+		_draw_scan(c)
+
+
+func _draw_open(label: String) -> void:
+	var now := Time.get_ticks_usec()
+	_draw_close(now)
+	_draw_last = label
+	_draw_last_us = now
+
+
+func _draw_close(now: int = -1) -> void:
+	if _draw_last == "":
+		return
+	if now < 0:
+		now = Time.get_ticks_usec()
+	_draw_us[_draw_last] = int(_draw_us.get(_draw_last, 0)) + now - _draw_last_us
+	_draw_calls[_draw_last] = int(_draw_calls.get(_draw_last, 0)) + 1
+	_draw_last = ""
 
 
 ## `--ab`: sets the A/B state from the wall clock (see the header).
@@ -330,6 +372,14 @@ func _finish() -> void:
 		print("   dt %6.1f  tick %5d steps %d | duel %5.1f nodes %5.1f submit %5.1f wait %5.1f | %s" % [w["dt"], w["tick"], w["steps"], w["duel"], w["nodes"],
 				w["submit"], w["wait"], w["top"]])
 	_print_phases()
+	if _draw_prof:
+		var names: Array = _draw_us.keys()
+		names.sort_custom(func(x: String, y: String) -> bool: return int(_draw_us[x]) > int(_draw_us[y]))
+		print("-- _draw per canvas item (draw signal to the next one): mean ms per frame over %d frames, calls, ms per call" % _draw_frames)
+		for k in mini(30, names.size()):
+			var us := float(int(_draw_us[names[k]]))
+			var calls := int(_draw_calls[names[k]])
+			print("   %7.3f ms/frame  %6d calls %7.3f ms/call  %s" % [us / 1000.0 / float(maxi(_draw_frames, 1)), calls, us / 1000.0 / float(maxi(calls, 1)), names[k]])
 	if _csv_path == "":
 		_csv_path = "res://out/perf/desktop_%dm%s.csv" % [int(_minutes), "_novsync" if _no_vsync else ""]
 	_write_csv(_csv_path)

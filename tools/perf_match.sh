@@ -40,7 +40,7 @@ while [[ $# -gt 0 ]]; do
 		--map) map="$2"; shift 2 ;;
 		--level) level="$2"; shift 2 ;;
 		--warmup|--max-wall|--csv|--label|--ab-s) probe+=("$1=$2"); shift 2 ;;
-		--no-vsync|--screenshot|--ab) probe+=("$1"); shift ;;
+		--no-vsync|--screenshot|--ab|--draw-prof) probe+=("$1"); shift ;;
 		--fullscreen) mode_arg="--fullscreen"; shift ;;
 		--no-autoplay) duel=(); shift ;;
 		*) echo "perf_match.sh --desktop: unknown option $1" >&2; exit 2 ;;
