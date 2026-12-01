@@ -50,6 +50,7 @@ progression.
 | 34 | Match units in the sim: waves (kinematic, team-sight brain), bunkers / HQ as their map obstacle, HQ gated by its depot, respawn at the HQ | [0034](decisions/0034-match-units-in-the-sim.md) |
 | 26 | Roster: chassis families per tier with configurations; Germany vs US/UK; prototypes to ~1955 at tiers 4-5 | [0026](decisions/0026-roster-families-configurations.md) |
 | 40 | Stat items (flat and percent bonuses, recipes, 6 shared slots, caps); proposed, David reviews | [0040](decisions/0040-stat-items-and-recipes.md) |
+| 42 | Match pacing: respawn grows with match time, stronger waves while you hold the enemy depot, HQ heals like a fountain | [0042](decisions/0042-match-pacing-respawn-super-waves-fountain.md) |
 | 33 | Magazine guns: hold to fire a clip at a fixed interval, then a magazine reload; a partly used clip is kept | [0033](decisions/0033-magazine-guns.md) |
 
 ## The player's tank
@@ -97,7 +98,7 @@ ambush) and E for the tank (e.g. the vision-port shot that blinds the target) ([
 - **Spend** at your HQ: a **new tank** (any unlocked tier, caps permitting), **upgrades** for the current tank (guns,
   armour kit, engine), **inventory items** (6 shared slots: stat items with flat or percent bonuses that combine into bigger items, plus consumables; [ADR 0040](decisions/0040-stat-items-and-recipes.md), proposed). Earlier tanks and their upgrades stay yours: switch back at the HQ
   for free, no refunds ([ADR 0036](decisions/0036-match-economy-and-shop.md)); the crew carries over.
-- Death: respawn at the HQ after a timer; you keep tank, upgrades, crew and items.
+- Death: respawn at the HQ after a timer that grows with the match clock; you keep tank, upgrades, crew and items. Your HQ heals you like a fountain ([ADR 0042](decisions/0042-match-pacing-respawn-super-waves-fountain.md)).
 
 ## Call-ins
 
@@ -111,7 +112,8 @@ Artillery barrage, airstrike run, AT-plane overwatch. Allies have more and bette
 - Small team map: a main lane and a flank route per side (later 2-3 lanes), a capturable **depot** per lane side
   (heals, team income, later shop and respawn point), an **HQ** with defences at each end.
 - **AI waves** of vehicles (armoured cars, MG and AT gun half-tracks, supply trucks, later light tanks) spawn on a
-  timer and grow over time.
+  timer and grow over time; while a team holds the enemy's depot on a lane, its waves there are stronger
+  ([ADR 0042](decisions/0042-match-pacing-respawn-super-waves-fountain.md)).
 - Win by destroying the enemy HQ. Prototype ~15-20 min; target ~40 min.
 
 ## Sides
