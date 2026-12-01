@@ -1790,6 +1790,24 @@ func test_models_json_is_checked() -> void:
 	_assert_error(_load_with_view("models", d), ["models.test_pz.team_plate_size_m", "above 0"])
 
 
+func test_models_json_per_configuration_team_plate_is_checked() -> void:
+	var d := _fixture_models()
+	d["models"]["test_pz"]["configurations"] = {"stock": {"team_plate_position_m": [0.0, 0.9, 0.2], "team_plate_size_m": [0.6, 0.4]}}
+	assert_eq(_load_with_view("models", d), PackedStringArray(), "a configuration of the tank, both keys optional")
+	d["models"]["test_pz"]["configurations"] = {"stock": {}}
+	assert_eq(_load_with_view("models", d), PackedStringArray(), "an empty override is allowed")
+	d["models"]["test_pz"]["configurations"] = {"nope": {"team_plate_size_m": [0.6, 0.4]}}
+	_assert_error(_load_with_view("models", d), ["models.test_pz.configurations.nope", "no configuration 'nope'"])
+	d["models"]["test_pz"]["configurations"] = {"stock": {"team_plate_position_m": [0.0, 0.9]}}
+	_assert_error(_load_with_view("models", d), ["configurations.stock.team_plate_position_m", "three numbers"])
+	d["models"]["test_pz"]["configurations"] = {"stock": {"team_plate_size_m": [0.6, 0.0]}}
+	_assert_error(_load_with_view("models", d), ["configurations.stock.team_plate_size_m", "above 0"])
+	d["models"]["test_pz"]["configurations"] = {"stock": "plate"}
+	_assert_error(_load_with_view("models", d), ["configurations.stock", "expected an object"])
+	d["models"]["test_pz"]["configurations"] = []
+	_assert_error(_load_with_view("models", d), ["models.test_pz.configurations", "expected an object"])
+
+
 func test_real_models_json_loads_clean_with_the_real_tanks() -> void:
 	var db := DataDB.new()
 	assert_eq(db.load_dir("res://data"), PackedStringArray())

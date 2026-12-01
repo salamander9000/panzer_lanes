@@ -21,6 +21,8 @@ extends SceneTree
 ## e.g. `-- pz2 --proposal res://assets/source/tanks/specs/pz2_variants.json`.
 ## `--data <path>`: read the tank data from that file instead of data/tanks/*/<id>.json (a provisional file for a
 ## model built before its data lands); a proposal's `tank` block still applies on top.
+## A configuration's own `shape.turret` keys (m4_75 m10: ring_height_m / pivot_offset_m) replace the tank's for its
+## ring check, and the kits in its `exclude_kits` are not combined with it (TankConfigs.loadout_problems).
 ## Casemates (data `turret.casemate` true or no `shape.turret`, e.g. stug3): the Turret node is the gun mount, so there
 ## is no ring to check (its origin, the traverse pivot, is printed instead), and the muzzle is measured forward from
 ## the HULL CENTRE (the sim puts a casemate's muzzle barrel_length_m straight ahead of the hull centre), with its
@@ -79,7 +81,7 @@ func _initialize() -> void:
 	if casemate:
 		print("CHECK %s: casemate (Turret = gun mount, no ring check; muzzle measured from the hull centre)" % tank_id)
 
-	var configs: Array = []  # built configurations: [id, guns, turret variant ("" = base), hull variant ("" = base), own barrel (-1 = none)]
+	var configs: Array = []  # built configurations: [id, guns, turret variant ("" = base), hull variant ("" = base), casemate, own barrel (-1 = none), own shape.turret keys, exclude_kits]
 	for c: Dictionary in TankConfigs.list(data):
 		if TankConfigs.is_planned(c):
 			continue
@@ -88,7 +90,9 @@ func _initialize() -> void:
 		var cmuz: Dictionary = cshape.get("muzzle", {}) if cshape.get("muzzle") is Dictionary else {}
 		configs.append([String(c["id"]), TankConfigs.gun_ids(c), str(cm.get("turret", "")) if cm.get("turret") is String else "",
 			str(cm.get("hull", "")) if cm.get("hull") is String else "", c.get("casemate") is bool and bool(c["casemate"]),
-			float(cmuz["barrel_length_m"]) if cmuz.get("barrel_length_m") is float or cmuz.get("barrel_length_m") is int else -1.0])
+			float(cmuz["barrel_length_m"]) if cmuz.get("barrel_length_m") is float or cmuz.get("barrel_length_m") is int else -1.0,
+			cshape.get("turret", {}) if cshape.get("turret") is Dictionary else {},   # [6] the configuration's own shape.turret keys
+			Array(c.get("exclude_kits", [])) if c.get("exclude_kits") is Array else []])   # [7] kits it cannot use
 	var kits: Array = []  # [kit id, model parts, kit model block]
 	for kid in TankConfigs.family_ids(data, "kit"):
 		var kd := _with_proposal("kits", kid, _json("res://data/kits/%s.json" % kid))
@@ -106,6 +110,9 @@ func _initialize() -> void:
 	for cfg in configs:
 		var tvar: String = cfg[2] if cfg[2] != "" else base_turret
 		var chull: String = cfg[3] if cfg[3] != "" else base_hull
+		# the configuration's shape.turret keys replace the tank's one by one (TankDef.compose): its own ring height / pivot
+		var cfg_ring_y: float = float(cfg[6].get("ring_height_m", ring_y)) if not casemate else ring_y
+		var cfg_pivot: float = float(cfg[6].get("pivot_offset_m", pivot)) if not casemate else pivot
 		var cfg_casemate: bool = casemate or cfg[4]   # the tank is a casemate, or this configuration is (a turreted family's TD)
 		if cfg[4] and not casemate and cfg[3] == "":
 			print("SKIP  %-34s casemate configuration with no model.hull of its own (greybox, model pending)" % cfg[0])
@@ -138,6 +145,12 @@ func _initialize() -> void:
 			var gun_node: Node3D = parts[gun_name]
 			var gturret := String(_extras(gun_node).get("turret", "base"))
 			for mask in range(1 << kits.size()):
+				var excluded := false
+				for i in kits.size():
+					if mask & (1 << i) and cfg[7].has(kits[i][0]):
+						excluded = true   # the configuration's exclude_kits: not a loadout of the game
+				if excluded:
+					continue
 				var on: Array = []
 				var hvar := chull
 				var turret_var := tvar
@@ -153,7 +166,7 @@ func _initialize() -> void:
 				var errs := _assemble(tank, parts, gun, gun_name, turret_var, hvar, on)
 				if gturret != turret_var:
 					errs.append("%s is posed for turret '%s', the loadout uses '%s'" % [gun_name, gturret, turret_var])
-				errs.append_array(_contract(tank, ring_y, pivot, gun, cfg_casemate))
+				errs.append_array(_contract(tank, cfg_ring_y, cfg_pivot, gun, cfg_casemate))
 				var tris := _tris(tank)
 				var mz: Node3D = tank.get_node_or_null("Hull/Turret/Gun/Muzzle")
 				var gn: Node3D = tank.get_node_or_null("Hull/Turret/Gun")

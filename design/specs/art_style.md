@@ -138,7 +138,9 @@ The pz4g model and the recommended light are in the duel (`game/view/tank_view.g
   `body` node under `hull_root`; `turret_root` stays a ground-level frame at the pivot (the armour outline hangs on it)
   and the model's own `Turret` node gets the same yaw. The greybox's ground team plate stays under the model, plus a
   small plate on the turret roof (`team_plate`); a `models.<id>` entry may override its position and size with
-  `team_plate_position_m` / `team_plate_size_m`. The HUD far-zoom squares are unchanged.
+  `team_plate_position_m` / `team_plate_size_m`, and a per-configuration `configurations: {<config id>: {team_plate_position_m?,
+  team_plate_size_m?}}` block replaces those two for that configuration only (the view reads the id from
+  `TankDef.loadout.configuration`; e.g. a plate over an open turret's crew well). The HUD far-zoom squares are unchanged.
 - **Nodes used**: `Turret` (yaw), `Gun` (recoil along local +Z), `Muzzle` (world position for the muzzle flash and
   smoke via `FxView.muzzle_provider`; greybox tanks keep the sim's point), `TrackL` / `TrackR` (UV scroll on a
   per-tank copy of `tank_track.tres`), `Hull` extras `track_link_pitch_m` (one texture tile per link). The palette

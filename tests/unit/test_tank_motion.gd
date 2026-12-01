@@ -130,6 +130,37 @@ func test_pz2_and_stuart_build_their_models_with_their_own_team_plate() -> void:
 		assert_almost_eq(sz.z, (pair[1] as Vector3).z, 1e-4, "%s plate length" % pair[0])
 
 
+## The team plate of a configuration listed under the model entry's `configurations` is its own; the others keep the model's.
+func test_team_plate_of_a_configuration_overrides_the_models() -> void:
+	var rules := SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"))
+	var cfg: Dictionary = (_db.view("models") as Dictionary).duplicate(true)
+	var entry: Dictionary = cfg["models"]["m4_75"]
+	entry["configurations"] = {"gun_76": {"team_plate_position_m": [0.1, 0.95, 0.3], "team_plate_size_m": [0.9, 0.6]}}
+	var seen: Dictionary = {}
+	for config_id in ["gun_76", "gun_75"]:
+		var def := TankDef.compose(_db, "m4_75", {"configuration": config_id}, rules)
+		var v: TankView = autofree(TankView.new())
+		add_child(v)
+		v.setup(def, _db.view("world")["tank"], def.side, true, 75.0, cfg)
+		assert_true(v.has_model(), config_id)
+		seen[config_id] = v._top_plate
+	var own: MeshInstance3D = seen["gun_76"]
+	assert_eq(own.position, Vector3(0.1, 0.95, 0.3), "the configuration's position")
+	assert_almost_eq((own.mesh as BoxMesh).size.x, 0.9, 1e-4)
+	assert_almost_eq((own.mesh as BoxMesh).size.z, 0.6, 1e-4)
+	var other: MeshInstance3D = seen["gun_75"]
+	assert_eq(other.position, Vector3(0.0, 0.79, -0.1), "another configuration keeps the model's position")
+	assert_ne((other.mesh as BoxMesh).size.x, 0.9, "and the default size")
+	# one key only: the other falls back to the model's / the default
+	entry["configurations"] = {"gun_76": {"team_plate_size_m": [0.9, 0.6]}}
+	var def2 := TankDef.compose(_db, "m4_75", {"configuration": "gun_76"}, rules)
+	var v2: TankView = autofree(TankView.new())
+	add_child(v2)
+	v2.setup(def2, _db.view("world")["tank"], def2.side, true, 75.0, cfg)
+	assert_eq((v2._top_plate as MeshInstance3D).position, Vector3(0.0, 0.79, -0.1), "position from the model entry")
+	assert_almost_eq(((v2._top_plate as MeshInstance3D).mesh as BoxMesh).size.x, 0.9, 1e-4)
+
+
 func _scroll_v(m: ShaderMaterial) -> float:
 	return (m.get_shader_parameter("uv_offset") as Vector2).y
 

@@ -1037,7 +1037,7 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 }
 
 const _VIEW_MODELS_SCHEMA: Dictionary = {
-	"models": "obj",   # tank id -> {scene, offset_m, team_plate_position_m?, team_plate_size_m?}: _check_models
+	"models": "obj",   # tank id -> {scene, offset_m, team_plate_position_m?, team_plate_size_m?, configurations?}: _check_models
 	"units": "obj",    # wave vehicle id -> {scene, offset_m}: _check_models
 	"unit_view": {
 		"recoil_m": "nonneg", "recoil_back_s": "pos", "recoil_return_s": "pos", "track_scroll": "bool", "link_pitch_m": "pos",
@@ -1780,6 +1780,20 @@ func _check_model_table(d: Dictionary, key: String, rel: String) -> void:
 		var plate_size: Variant = (entry as Dictionary).get("team_plate_size_m")
 		if _is_vec2(plate_size) and (float(plate_size[0]) <= 0.0 or float(plate_size[1]) <= 0.0):
 			_err(rel, path + ".team_plate_size_m", "both sides must be above 0, got %s" % _describe(plate_size))
+		var per_config: Variant = (entry as Dictionary).get("configurations")
+		if per_config != null and not (per_config is Dictionary):
+			_err(rel, path + ".configurations", "expected an object (configuration id -> plate), got %s" % _describe(per_config))
+		elif per_config is Dictionary:
+			for config_id: String in per_config:
+				var cpath := "%s.configurations.%s" % [path, config_id]
+				var plate: Variant = per_config[config_id]
+				if not (plate is Dictionary):
+					_err(rel, cpath, "expected an object, got %s" % _describe(plate))
+					continue
+				_check_obj(plate, {"team_plate_position_m?": "vec3", "team_plate_size_m?": "vec2"}, rel, cpath)
+				var csize: Variant = (plate as Dictionary).get("team_plate_size_m")
+				if _is_vec2(csize) and (float(csize[0]) <= 0.0 or float(csize[1]) <= 0.0):
+					_err(rel, cpath + ".team_plate_size_m", "both sides must be above 0, got %s" % _describe(csize))
 		var scene: Variant = (entry as Dictionary).get("scene")
 		if scene is String and not (scene as String).begins_with("res://"):
 			_err(rel, path + ".scene", "must be a res:// path, got '%s'" % scene)
@@ -1977,6 +1991,12 @@ func _check_view_references() -> void:
 		for id: String in models["models"]:
 			if not _tanks.has(id):
 				_err("view/models.json", "models." + id, "unknown tank id '%s'" % id)
+				continue
+			var per_config: Variant = (models["models"][id] as Dictionary).get("configurations") if models["models"][id] is Dictionary else null
+			if per_config is Dictionary:
+				for config_id: String in per_config:
+					if TankConfigs.get_config(_tanks[id], config_id).is_empty():
+						_err("view/models.json", "models.%s.configurations.%s" % [id, config_id], "tank '%s' has no configuration '%s'" % [id, config_id])
 	if models is Dictionary and (models.get("units") is Dictionary):
 		for id: String in models["units"]:
 			if not has_unit(id):

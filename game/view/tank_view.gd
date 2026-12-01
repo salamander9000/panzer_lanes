@@ -302,6 +302,13 @@ func _build_model(marker_col: Color) -> bool:
 	if bool(tp["top_enabled"]):
 		var sz: Array = entry.get("team_plate_size_m", tp["size_m"])
 		var pos: Array = entry.get("team_plate_position_m", tp["position_m"])
+		# a configuration of its own (an open turret: the plate over the crew well) overrides the model's two keys
+		var per_config: Variant = (entry as Dictionary).get("configurations")
+		if per_config is Dictionary:
+			var own: Variant = (per_config as Dictionary).get(str(_def.loadout.get("configuration", "")))
+			if own is Dictionary:
+				sz = (own as Dictionary).get("team_plate_size_m", sz)
+				pos = (own as Dictionary).get("team_plate_position_m", pos)
 		var plate := ViewUtil.box(Vector3(float(sz[0]), float(tp["height_m"]), float(sz[1])), ViewUtil.unshaded(marker_col))
 		plate.position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
 		plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
