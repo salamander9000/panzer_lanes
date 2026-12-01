@@ -7,6 +7,7 @@ Existing folder paths stay unchanged.
 
 | Folder | What | Approval |
 |---|---|---|
+| `hud_themes_2026-12-01/` | HUD themes E map table / F faction (German, Allied) built in the game at 3440x1440: 3v3 skirmish combat per theme (01 open first, 02, 03), Alt held (04), Esc HUD settings (05), vs the mockups (06), start panel (07), 1080p (08), screen-edges width (09), E in a lanes match (10); questions in the folder README | A32 pending |
 | `lanes_02_2026-12-01/` | lanes_02, the 5v5 map with two parallel lanes split by a cliff ridge with two gaps: schematic (01, open first), both lane forks in game (02, 03), a gap (04) | A30 pending |
 | `skirmish_2026-12-01/` | Skirmish 2v2 / 3v3 (ADR 0043): map layout skirmish_01 (00, before the spawn-clearance fix), start panel with Skirmish options (01, before the wrap fix), 2v2 short at default zoom (02, open first), YOU LOSE banner (03), 3v3 short contact with pen feedback (04), aim line passing a wreck (05) | A31 pending |
 | `fight_readability_2026-12-01/` | Info plates and threat cue in a lanes_01 3v3: plates at default zoom (01, open first), far zoom compact (02), threat cue red from behind (03) / grey with the front turned (04, before the fix round made the arrowheads distinct), third person F2 in the fight (05) and after respawn (06) | A29 pending |
