@@ -463,3 +463,44 @@ Shots: `review/2026-11-30_feedback_view/` (numbered). Tests: `tests/unit/test_fe
   obstacles, cliffs, wrecks and allies do. `game/audio` and `game/view/fx_view.gd` lost the `low_cover` expiry reason.
   (`PreviewCull` still lists low obstacles in its cut map; harmless, the sweep skips them.)
 
+
+### ADR 0043: fight readability - info plates, threat cue, third person (2026-12-01)
+
+View only (`game/ui/`, numbers `hud.json` `info_plates` / `threat_cue`, schema in `DataDB`); no sim rule changed. Tests:
+`tests/unit/test_info_plates.gd`, `test_threat_cue.gd`, `test_readability_hud.gd`.
+
+- **Info plates** ([`InfoPlates`](../../game/ui/info_plates.gd) content and layout, pure; [`InfoPlatesLayer`](../../game/ui/info_plates_layer.gd)
+  drawing, a child of the HUD behind its own drawing). Every living ally and every enemy in `SightView.seen` (fair view, ADR 0016),
+  never the own tank, gets a plate over it. **Full**: 2 px top line in the team colour (`tank_marker` ally blue / enemy red), short
+  name (`short_names` by tank id, else the data name cut to 12 characters) tinted with the `name_tag` colour, the tank's own gun's
+  pen at `ref_pen_range_m` (100 m, `GunDef.pen_at`) / damage per shot (per round for a magazine gun), HP as grey segments (one per
+  100 HP; one per 200 above 800 max HP) with the HP number, and armour `F / S / R` in mm (the effective square-on numbers of the
+  ALT cards, the same `Armour.expected` call). An **enemy's** armour numbers are green / yellow / red = your gun pens / partial /
+  does not pen (chip or ricochet) at the **distance rounded to 25 m bands** (`distance_band_m`, with `band_hysteresis_m` so an enemy
+  at a band edge does not flicker); no pen also gets a strike-through. Allies' armour is plain. **Compact**: segments + HP number.
+  Sizes are the 1440p mockup x ~0.75 (name 12, numbers 13 px at the 1080 base; plate ~100 x 50, compact ~65 x 17).
+- **Crowding** (`InfoPlates.layout`, pure): follow camera at zoom >= `far_zoom` (0.7) and mode `compact` draw compact plates (third
+  person: tanks farther than 45 m); the **aimed enemy** (the aim line's intended target, else the enemy nearest the reticle within
+  80 px) is always full, placed first, on top with a white border; a plate that would cover the own tank flips below its tank; of
+  two overlapping plates the one farther from the reticle collapses to compact, then moves up (a flipped one down); a plate under
+  the cursor / reticle fades to 40 %. **While the ALT cards show, the plates are hidden** (the cards carry the same and more, over
+  the same anchor; keeping both overprinted). The plates **replace** the enemy HP bar and the bot name tags (`plates_mode` `full` /
+  `compact`); `off` brings them back. The BLINDED tag lifts by `blinded_lift_px` above the plate.
+- **Cost**: content is rebuilt at `update_hz` (10) and cached with the measured widths (a plate re-measures only when its `key`
+  changes); per frame only two projections per tank, the layout and `draw_string` of cached strings. Measured on the dev box, 5v5:
+  content rebuild 0.7 ms (10 Hz), per-frame placement 0.2 ms.
+- **Threat cue** ([`ThreatCue`](../../game/ui/threat_cue.gd) rules, pure; [`ThreatCueLayer`](../../game/ui/threat_cue_layer.gd) drawing).
+  A chevron on a ring around the own hull points at every **visible** enemy whose gun bears on you: you are within its range, its
+  gun yaw (`turret_yaw`, a casemate's gun too) points at you within `bearing_tol_deg` (3) plus the angular half-size of your hull
+  (bound radius) at that distance, and one `ShotPreview.preview` flight from its muzzle to you is not stopped by a house or wreck
+  (one ray, culled map, cheap angle test first). Colour = `Armour.expected_per_face` of its gun (default ammo) on your hull from where it
+  stands, the visible face most square to it: red pen, yellow partial, grey cannot hurt. Evaluated at 10 Hz and cached; the screen
+  direction is projected per frame (`CameraRig.screen_angle`); chevrons closer than 14 deg move outward. Not built: the faint marker for
+  enemies in range that do not yet bear on you (clutter), the soft highlight of the exposed face on the armour outline.
+- **Settings**: pause menu "Info plates: full / compact / off" and "Threat cue" switch; CLI `--info-plates=full|compact|off`,
+  `--threat-cue=on|off` (defaults `info_plates.default_mode`, `threat_cue.default_on`). Kept across matches in the session.
+- **Third person (F2, `--camera=third`)**: aiming (mouse yaw, aim point 90 m ahead along it), reticle at the screen centre, turret
+  follow, plates, threat cue, fog / sight, minimap, pause / resume and the respawn (`_cam.reset()`, yaw from the new turret) work in a
+  3v3 lanes_01 match and the duel. Fixed: an enemy behind the camera had no edge arrow and a hit from behind no hit arc (their
+  points cannot be projected); both now point the way they lie on the camera's axes (`CameraRig.screen_angle`). Feels off, not
+  changed: enemies behind you are only an edge arrow at the bottom of the screen; the own tank fills a third of the screen so the threat chevrons sit at the ring clamp (`ring_max_px`).

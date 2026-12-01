@@ -167,3 +167,21 @@ func px_per_m(at: Vector2) -> float:
 	if a == Vector2.INF or b == Vector2.INF:
 		return 0.0
 	return a.distance_to(b)
+
+
+## Screen angle (rad: 0 = right, +PI/2 = down) of the ground direction from world point [param from] towards [param to]: the projection of
+## a point 10 m along it, or, when that point cannot be projected (behind the third-person camera), the direction on the camera's own axes
+## (forward = up the screen). For markers around the own tank (hit arcs, threat cue, edge arrows) that must also point at what is behind.
+func screen_angle(from: Vector3, to: Vector3) -> float:
+	var d := Vector3(to.x - from.x, 0.0, to.z - from.z)
+	if d.length() < 1.0e-4:
+		return -PI * 0.5
+	d = d.normalized()
+	var centre := screen_of(from)
+	var toward := screen_of(from + d * 10.0)
+	if centre != Vector2.INF and toward != Vector2.INF and toward.distance_to(centre) > 1.0e-3:
+		return (toward - centre).angle()
+	var b := camera.global_transform.basis
+	var fwd := Vector3(-b.z.x, 0.0, -b.z.z).normalized()
+	var right := Vector3(b.x.x, 0.0, b.x.z).normalized()
+	return Vector2(d.dot(right), -d.dot(fwd)).angle()

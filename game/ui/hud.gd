@@ -3,7 +3,8 @@ extends Control
 ## The duel HUD, drawn in one pass: own HP bar and ammo, reticle with range indicator, reload ring around the cursor,
 ## enemy HP bars over the tanks, hit markers at impact points, kill feed, scheme / camera indicator, toasts, end banner. Abilities,
 ## statuses, the crew line, the level-up cards and the blinded overlay are helper controls it owns ([AbilityBar], [CrewPanel],
-## [BlindOverlay]); here: the BLINDED tag over a blinded enemy.
+## [BlindOverlay]); here: the BLINDED tag over a blinded enemy. The info plates ([InfoPlatesLayer]) and the threat cue ([ThreatCueLayer], around
+## the own hull) are two more helper layers (ADR 0043; settings [member plates_mode], [member threat_cue_on]).
 ## Fair view (ADR 0016): enemy bars, team markers and edge arrows only for enemies the team sees ([SightView]); team
 ## markers keep tanks readable when zoomed out; a hit from an unseen shooter shows a direction arc. An optional debug
 ## overlay shows what the bot is doing (F3). Reads sim state and events only. Sizes and colours: `data/view/hud.json`.
@@ -37,6 +38,11 @@ var spread_mode: String = "line"
 ## Screen position the HUD uses instead of the mouse for the cursor / reload ring (`Vector2.INF` = the real mouse): the duel
 ## sets it for screenshots (`--aim-at`).
 var cursor_override: Vector2 = Vector2.INF
+## The "Info plates" setting ([InfoPlates.MODES]: `full`, `compact`, `off`; `hud.json` `info_plates.default_mode` at start, the pause menu and
+## `--info-plates=` set it). On, the plates replace the enemy HP bars and the bot name tags over the tanks.
+var plates_mode: String = "full"
+## The "Threat cue" setting (`hud.json` `threat_cue.default_on` at start, the pause menu and `--threat-cue=` set it).
+var threat_cue_on: bool = true
 
 var _cull: PreviewCull = null     # the obstacles near the shot preview's rays (a big map has hundreds)
 var _spread: Dictionary = {}       # the last SpreadPreview.sample of the frame ({} while there is no aim line)
@@ -69,6 +75,9 @@ var _crew_panel: CrewPanel = CrewPanel.new()
 var _blind: BlindOverlay = BlindOverlay.new()
 var _log: HitLog = HitLog.new()
 var _cards: StatCardsLayer = StatCardsLayer.new()
+var _plates: InfoPlatesLayer = InfoPlatesLayer.new()
+var _threat: ThreatCueLayer = ThreatCueLayer.new()
+var _aim_target: int = -1          # the intended target of the aim line of the last frame (-1 = none): the plates' aimed tank
 
 ## A card of the level-up panel was clicked (0-based); the duel turns it into the pick command.
 signal crew_card_clicked(index: int)
@@ -81,6 +90,8 @@ func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary, ability_keys: 
 	_cfg = hud_cfg
 	_tank_cfg = tank_cfg
 	spread_mode = String((hud_cfg["spread_preview"] as Dictionary)["mode"])
+	plates_mode = String((hud_cfg["info_plates"] as Dictionary)["default_mode"])
+	threat_cue_on = bool((hud_cfg["threat_cue"] as Dictionary)["default_on"])
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_blind.setup(hud_cfg)
@@ -95,6 +106,13 @@ func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary, ability_keys: 
 	_cards.setup(hud_cfg, db)
 	_cards.show_behind_parent = true   # drawn before the HUD's own _draw: the hit markers and the aim line stay readable over a card
 	add_child(_cards)
+	_plates.setup(hud_cfg, db)
+	_plates.show_behind_parent = true
+	_plates.own_rect_provider = _own_screen_rect
+	add_child(_plates)
+	_threat.setup(hud_cfg)
+	_threat.show_behind_parent = true
+	add_child(_threat)
 
 
 ## Binds the HUD to a new match.
@@ -122,6 +140,9 @@ func bind(match: Match, own_id: int, cam: CameraRig, ctrl: PlayerController, vie
 	_blind.bind(match, own_id)
 	_log.clear()
 	_cards.bind(match, own_id, cam, views, sight, ctrl)
+	_plates.bind(match, own_id, cam, views, sight)
+	_threat.bind(match, own_id, cam, views, sight, _cull)
+	_aim_target = -1
 
 
 ## Hides the match parts (back to the start panel).
@@ -132,6 +153,8 @@ func unbind() -> void:
 	_crew_panel.unbind()
 	_blind.unbind()
 	_cards.unbind()
+	_plates.unbind()
+	_threat.unbind()
 	_log.clear()
 	match_bots = {}
 
@@ -348,6 +371,13 @@ func _process(delta: float) -> void:
 	_cards.visible = stats_wanted()
 	if _cards.visible:
 		_cards.set_enemy_ids(enemy_bar_ids())
+	var fighting := active and _match != null
+	_plates.visible = fighting and plates_mode != "off" and not _cards.visible
+	_plates.mode = plates_mode
+	_plates.reticle = _reticle_screen if not menu_open else Vector2.INF
+	_plates.cursor = _cursor_screen if not menu_open else Vector2.INF
+	_plates.aim_target = _aim_target
+	_threat.visible = fighting and threat_cue_on and not menu_open
 	_toast_left = maxf(_toast_left - delta, 0.0)
 	for m in _markers:
 		m["ttl"] = float(m["ttl"]) - delta
@@ -371,12 +401,14 @@ func _draw() -> void:
 	var own := _match.state.tanks[_own_id]
 	_locate_cursor(own)
 	_draw_tank_markers()
-	_draw_enemy_bars(own)
-	_draw_name_tags()
+	if plates_mode == "off":   # the info plates carry the HP and the name (and the bot's role is on the F3 overlay)
+		_draw_enemy_bars(own)
+		_draw_name_tags()
 	_draw_blinded_tags()
 	_draw_edge_arrows()
 	_draw_hit_directions()
 	_draw_hit_markers()
+	_aim_target = -1
 	if own.alive and not menu_open:
 		_draw_aim_line(own)
 		_draw_reticle(own)
@@ -456,6 +488,7 @@ func _draw_aim_line(own: TankState) -> void:
 	var pv := ShotPreview.preview(view, own, _ctrl.aim_point, _match.rules)
 	var c: Dictionary = _cfg["aim_line"]
 	var sc: Dictionary = _cfg["spread_preview"]
+	_aim_target = int(pv["target"])
 	_spread = _spread_sample(own, pv)
 	var pred := ShotPreview.predict_hit(view, own, pv, _match.rules)
 	var col := SpreadPreview.result_color(pred, _match.rules.armour.curve_r_min(), sc["result_colors"])
@@ -692,6 +725,13 @@ func _on_screen(t: TankState) -> bool:
 	return hull_screen_rect(t).intersects(Rect2(Vector2.ZERO, _view_size()))
 
 
+## The own tank's screen box (empty `Rect2()` when it is dead or behind the camera): what an info plate must not cover.
+func _own_screen_rect() -> Rect2:
+	if _match == null or _cam == null or not _match.state.tanks[_own_id].alive:
+		return Rect2()
+	return hull_screen_rect(_match.state.tanks[_own_id])
+
+
 ## The screen box of the hull of [param t] at its drawn position (empty `Rect2()` when it is behind the camera).
 func hull_screen_rect(t: TankState) -> Rect2:
 	var g := _tank_ground(t.id)
@@ -797,7 +837,8 @@ func blinded_tags() -> Array[Dictionary]:
 			continue
 		var s := _cam.screen_of(_tank_top(t, float(bar["above_m"])))
 		if s != Vector2.INF:
-			out.append({"id": id, "screen": s + Vector2(0.0, -float(tag["offset_px"])), "left_s": info["left_s"]})
+			var lift := float((_cfg["info_plates"] as Dictionary)["blinded_lift_px"]) if plates_mode != "off" else 0.0   # above the plate
+			out.append({"id": id, "screen": s + Vector2(0.0, -float(tag["offset_px"]) - lift), "left_s": info["left_s"]})
 	return out
 
 
@@ -881,9 +922,11 @@ func edge_arrows() -> Array[Dictionary]:
 		if not t.alive:
 			continue
 		var s := _cam.screen_of(ViewUtil.v3(_tank_ground(id), 0.0))
-		if s == Vector2.INF or _on_screen(t):
+		if s != Vector2.INF and _on_screen(t):
 			continue
 		var v := s - centre
+		if s == Vector2.INF:   # behind the third-person camera: the arrow points the way it is on the camera's axes
+			v = Vector2.from_angle(_cam.screen_angle(ViewUtil.v3(_tank_ground(_own_id), 0.0), ViewUtil.v3(_tank_ground(id), 0.0)))
 		var k := minf(half.x / maxf(absf(v.x), 1.0e-6), half.y / maxf(absf(v.y), 1.0e-6))
 		out.append({"id": id, "pos": centre + v * k, "dir": v.normalized(),
 			"dist": own.pos.distance_to(t.pos), "flash": _edge_flash.has(id)})
@@ -926,9 +969,14 @@ func hit_indicators() -> Array[Dictionary]:
 	var total := float((_cfg["hit_direction"] as Dictionary)["duration_s"])
 	for h in _hit_dirs:
 		var toward := _cam.screen_of(ViewUtil.v3(own_ground + (h["dir"] as Vector2) * 10.0, 0.0))
-		if toward == Vector2.INF or toward.distance_to(centre) < 1.0e-3:
+		var angle: float
+		if toward == Vector2.INF:   # a shell from behind the third-person camera
+			angle = _cam.screen_angle(ViewUtil.v3(own_ground, 0.0), ViewUtil.v3(own_ground + (h["dir"] as Vector2) * 10.0, 0.0))
+		elif toward.distance_to(centre) < 1.0e-3:
 			continue
-		out.append({"angle": (toward - centre).angle(), "alpha": clampf(float(h["ttl"]) / total, 0.0, 1.0), "centre": centre})
+		else:
+			angle = (toward - centre).angle()
+		out.append({"angle": angle, "alpha": clampf(float(h["ttl"]) / total, 0.0, 1.0), "centre": centre})
 	return out
 
 

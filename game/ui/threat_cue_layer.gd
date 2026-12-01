@@ -1,0 +1,94 @@
+class_name ThreatCueLayer
+extends Control
+## Draws the threat cue ([ThreatCue]) around the own hull: one chevron per visible enemy gun that bears on you, pointing at that enemy and
+## coloured by what its gun would do to the face it hits (red pen, yellow partial, grey cannot hurt). A child of [Hud] that fills it and
+## ignores the mouse. The threats are evaluated `update_hz` times a second and cached; every frame only the screen direction of each
+## is projected. Style: `hud.json` `threat_cue`.
+
+var _cfg: Dictionary = {}
+var _match: Match = null
+var _own_id: int = 0
+var _cam: CameraRig = null
+var _views: Array[TankView] = []
+var _sight: SightView = null
+var _cull: PreviewCull = null
+var _threats: Array[Dictionary] = []
+var _acc: float = 0.0
+var _col: Dictionary = {}
+var _angles: Array[float] = []
+
+
+## [param hud_cfg] = the whole `hud.json`.
+func setup(hud_cfg: Dictionary) -> void:
+	_cfg = hud_cfg["threat_cue"]
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	visible = false
+	var c: Dictionary = _cfg["colors"]
+	for k: String in ["pen", "partial", "none", "outline"]:
+		_col[k] = ViewUtil.color(c[k])
+
+
+## [param cull] = the HUD's [PreviewCull] of the match's map (the flights only see the obstacles near them).
+func bind(match: Match, own_id: int, cam: CameraRig, views: Array[TankView], sight: SightView, cull: PreviewCull) -> void:
+	_match = match
+	_own_id = own_id
+	_cam = cam
+	_views = views
+	_sight = sight
+	_cull = cull
+	_threats = []
+	_acc = 1.0e9
+
+
+func unbind() -> void:
+	_match = null
+	_views = []
+	_sight = null
+	_cull = null
+	_threats = []
+	visible = false
+
+
+## The threats of the last evaluation (`[{id, verdict, face, dist}]`).
+func threats() -> Array[Dictionary]:
+	return _threats
+
+
+func _process(delta: float) -> void:
+	if not visible or _match == null:
+		return
+	_acc += delta
+	if _acc >= 1.0 / float(_cfg["update_hz"]):
+		_acc = 0.0
+		_threats = ThreatCue.evaluate(_match, _match.state.tanks[_own_id], _sight.seen, _cull, _cfg)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if _match == null or _cam == null or _threats.is_empty():
+		return
+	var own := _match.state.tanks[_own_id]
+	if not own.alive:
+		return
+	var g := _views[_own_id].hull_root.global_position
+	var centre := _cam.screen_of(g)
+	if centre == Vector2.INF:
+		return
+	var r0 := clampf(own.def.bound_radius_m * _cam.px_per_m(Vector2(g.x, g.z)) + float(_cfg["ring_margin_px"]),
+			float(_cfg["ring_min_px"]), float(_cfg["ring_max_px"]))
+	_angles.clear()
+	for th in _threats:
+		_angles.append(_cam.screen_angle(g, _views[int(th["id"])].hull_root.global_position))
+	var levels := ThreatCue.stack_levels(_angles, deg_to_rad(float(_cfg["stack_deg"])))
+	var size_px := float(_cfg["size_px"])
+	var half_w := float(_cfg["width_px"]) * 0.5
+	var outline: Color = _col["outline"]
+	for i in _threats.size():
+		var dir := Vector2.from_angle(_angles[i])
+		var side := Vector2(-dir.y, dir.x)
+		var base := centre + dir * (r0 + float(levels[i]) * float(_cfg["stack_step_px"]))
+		var pts := PackedVector2Array([base + dir * size_px, base + side * half_w, base + dir * size_px * 0.35, base - side * half_w])
+		draw_colored_polygon(pts, _col[str(_threats[i]["verdict"])])
+		pts.append(pts[0])
+		draw_polyline(pts, outline, float(_cfg["outline_px"]), true)

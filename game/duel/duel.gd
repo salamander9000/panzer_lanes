@@ -14,7 +14,7 @@ extends Node3D
 ## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
 ## [--map=duel_arena|front_01|lanes_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
 ## [--mode=duel|match] [--teams=1v1|3v3|5v5] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
-## [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
+## [--info-plates=full|compact|off] [--threat-cue=on|off] [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
 ## **The sandbox (roadmap 2.5):** one [SandboxSettings] ([member settings]) per session holds both seats' tank, loadout and crew and the
 ## switches (abilities, bot abilities, XP, pen spread). It starts from `duel.json` / `sandbox.json` ([method SandboxSettings.defaults]), the
 ## command line below edits it, the start panel and the pause menu edit it through the [SandboxPanel], and every match start turns it into
@@ -206,6 +206,8 @@ func _ready() -> void:
 	_pause_menu.reverse_inverted_changed.connect(_on_reverse_changed)
 	_pause_menu.set_spread_presets(_cfg["hud"]["spread_preview"]["presets"])
 	_pause_menu.spread_preview_changed.connect(_on_spread_preview_changed)
+	_pause_menu.info_plates_changed.connect(func(mode: String) -> void: _hud.plates_mode = mode)
+	_pause_menu.threat_cue_changed.connect(func(on: bool) -> void: _hud.threat_cue_on = on)
 	_pause_menu.opponent_changed.connect(_on_opponent_changed)
 	_pause_menu.back_requested.connect(_back_to_start)
 	_pause_menu.quit_requested.connect(func() -> void: get_tree().quit())
@@ -284,6 +286,13 @@ func _parse_args() -> bool:
 				_hud.spread_mode = arg.substr(17).to_lower()
 			else:
 				_cli_problems.append("unknown spread preview mode '%s'" % arg.substr(17))
+		elif arg.begins_with("--info-plates="):
+			if InfoPlates.is_mode(arg.substr(14)):
+				_hud.plates_mode = arg.substr(14).to_lower()
+			else:
+				_cli_problems.append("unknown info plates mode '%s' (full / compact / off)" % arg.substr(14))
+		elif arg.begins_with("--threat-cue="):
+			_hud.threat_cue_on = parse_on_off(arg.substr(13), _hud.threat_cue_on)
 		elif arg.begins_with("--bloom-deg="):
 			_bloom_arg_deg = float(arg.substr(12))
 		elif arg.begins_with("--aim-at="):
@@ -668,6 +677,7 @@ func _pause() -> void:
 	_pause_menu.sync(int(_player.scheme), int(_cam.mode), _match.defs[_player_id].reverse_steer_inverted,
 		_match.seed_value, _opponent)
 	_pause_menu.sync_spread(_hud.spread_mode)
+	_pause_menu.sync_readability(_hud.plates_mode, _hud.threat_cue_on)
 	_pause_menu.visible = true
 	_player.enabled = false
 	_apply_mouse_mode()

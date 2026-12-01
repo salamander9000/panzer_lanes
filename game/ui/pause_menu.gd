@@ -13,6 +13,10 @@ signal camera_changed(index: int)
 signal reverse_inverted_changed(on: bool)
 ## The spread preview mode picked (a [SpreadPreview] mode text; view only, no restart).
 signal spread_preview_changed(mode: String)
+## The info plates mode picked (an [InfoPlates] mode; view only, no restart).
+signal info_plates_changed(mode: String)
+## The threat cue switched (view only).
+signal threat_cue_changed(on: bool)
 signal opponent_changed(opponent: String)
 ## "Apply": restart with the (already updated) sandbox settings.
 signal apply_requested
@@ -24,6 +28,8 @@ var _camera: OptionButton = OptionButton.new()
 var _reverse: CheckButton = CheckButton.new()
 var _spread: OptionButton = OptionButton.new()
 var _spread_modes: Array[String] = []   # the mode text of each entry of _spread
+var _plates: OptionButton = OptionButton.new()
+var _threat: CheckButton = CheckButton.new()
 var _opponent: OptionButton = OptionButton.new()
 var _hud_theme: OptionButton = OptionButton.new()
 var _hud_theme_ids: Array[String] = []
@@ -82,6 +88,13 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	box.add_child(_reverse)
 	_spread.item_selected.connect(func(i: int) -> void: spread_preview_changed.emit(_spread_modes[i]))
 	box.add_child(_spread)
+	for m in InfoPlates.MODES:
+		_plates.add_item("Info plates: %s" % m)
+	_plates.item_selected.connect(func(i: int) -> void: info_plates_changed.emit(InfoPlates.MODES[i]))
+	box.add_child(_plates)
+	_threat.text = "Threat cue on the own tank"
+	_threat.toggled.connect(func(on: bool) -> void: threat_cue_changed.emit(on))
+	box.add_child(_threat)
 	Opponent.fill(_opponent, Opponent.STILL)
 	for i in Opponent.IDS.size():
 		_opponent.set_item_text(i, "Opponent: %s (restarts)" % Opponent.LABELS[i])
@@ -110,6 +123,12 @@ func set_spread_presets(presets: Array) -> void:
 ## Shows the spread preview [param mode] in its choice (no signal); a mode that is not one of the presets selects none.
 func sync_spread(mode: String) -> void:
 	_spread.select(_spread_modes.find(mode))
+
+
+## Shows the info plates mode and the threat cue switch in their controls (no signal).
+func sync_readability(plates_mode: String, threat_cue_on: bool) -> void:
+	_plates.select(maxi(InfoPlates.MODES.find(plates_mode), 0))
+	_threat.set_pressed_no_signal(threat_cue_on)
 
 
 ## Shows the current settings in the controls (without emitting their signals), the opponent id and the match seed.
