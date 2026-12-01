@@ -198,6 +198,40 @@ builds (B047). `build_tank.py`'s own parametric path keeps the old behaviour. Ro
 edges of the face looking that way (lying against a plate or the fender) stay unbevelled. `vertex_shade` entries
 with `center` [x, y, z] shade by the distance from that point (k0 within z0 m, k1 beyond z1: soot round an exhaust).
 
+**Pz II Ausf. F** (`build_pz2.py`, `specs/pz2.json`, `specs/pz2_variants.json`; [design/models/pz2](../../../design/models/pz2/README.md)):
+same method and part types (imports `build_pz4g.py`), plus the Pz II running gear (`running_gear.suspension`: swing arm,
+quarter-elliptic leaf spring and bracket per wheel relative to the wheel centre; sprocket `disc_profile` + one toothed
+ring + `bolts`; idler `kind` disc or spoked). Deterministic for both builds. Variants: `Turret_<variant>` (base one
+marked `base`; others = the base part list minus `drop` plus `add`) and `Gun_<gun id>`. The variants spec's
+`data_proposal.tank` keys are applied over the tank data file in memory (stand-in while the file is missing), gun
+lengths from `data_proposal.guns` first; `check_variants.gd -- pz2 --proposal res://assets/source/tanks/specs/pz2_variants.json`
+applies the same (`tank` replaces those keys of the data file).
+
+```bash
+blender -b --factory-startup -P assets/source/tanks/build_pz2.py -- --spec assets/source/tanks/specs/pz2.json --out assets/models/tanks/pz2.glb
+blender -b --factory-startup -P assets/source/tanks/build_pz2.py -- --spec assets/source/tanks/specs/pz2.json \
+    --variants assets/source/tanks/specs/pz2_variants.json --out assets/models/tanks/pz2_variants.glb
+```
+
+**M5A1 Stuart** (`build_stuart.py`, `specs/stuart.json`, `specs/stuart_variants.json`; [design/models/stuart](../../../design/models/stuart/README.md)):
+same method and part types, but **self-contained**: it imports only `build_tank.py` (the primitives, part types, track
+loop and data checks of `build_pz4g.py` and the worn-edge keys, stars, gun, finalize, export and deterministic-order
+helpers of `build_m4_75.py` are copied in, @ 782809f, because both modules are being changed by another task). Adds the
+M3/M5 running gear (`build_wheels_stuart`: single tyred road wheels in VVSS bogies, return rollers on hull brackets,
+13-tooth sprocket with a pressed star hub (`star_ribs`), spoked trailing idler with `rim`, `spokes`, `arm`,
+`spring_housing`), the optional track `horn`, guns without a single tube (`profile: null` + `tip_y`, the twin .50),
+and `data_fallback` in the spec (shape values used with a WARN while `data/tanks/allies/stuart.json` is missing). Base
+boxes are bevelled with their normals updated (the B053 fix, from the start). The hull roof CHECK reads the first
+point of the part marked `roof`. The spec is written by `/data/art/work/panzer_lanes/stuart/tools/make_spec.py`
+(scratch); the variants spec's `data_proposal` (`guns`, `tank` = shape + configurations) is what
+`check_variants.gd -- stuart --proposal res://assets/source/tanks/specs/stuart_variants.json` applies.
+
+```bash
+blender -b --factory-startup -P assets/source/tanks/build_stuart.py -- --spec assets/source/tanks/specs/stuart.json --out assets/models/tanks/stuart.glb
+blender -b --factory-startup -P assets/source/tanks/build_stuart.py -- --spec assets/source/tanks/specs/stuart.json \
+    --variants assets/source/tanks/specs/stuart_variants.json --out assets/models/tanks/stuart_variants.glb
+```
+
 ## Not built yet (for the next tanks)
 
 - M4 Sherman: turret shape `cast_round` (loft of rounded sections), VVSS bogies (bogie style with volute springs and

@@ -1,0 +1,534 @@
+{
+ "_doc": "stuart_variants.glb (ADR 0025): guns only; turret and hull unchanged (the twin .50 shield fits the M44 opening).",
+ "hulls": {
+  "m5a1": "base"
+ },
+ "turrets": {
+  "m5a1": "base"
+ },
+ "guns": {
+  "m6_37": "base",
+  "m2hb_twin": {
+   "segs": 10,
+   "trunnion_y": 0.8,
+   "designed": true,
+   "_doc": "DESIGNED (fictional fit, ROSTER_PROPOSAL): twin .50 Browning M2HB in a reworked M5A1 gun shield. Real pieces: M2HB barrels and flash hiders, side-fed chests (M45 Maxson / M33 twin mount); turret unchanged (Gun_ node only). Muzzle node on the centreline between the two tips.",
+   "profile": null,
+   "tip_y": 2.0,
+   "_tip": "no single tube: the builder checks tip_y (barrel tips) against data barrel_length_m",
+   "parts": [
+    {
+     "name": "twin_shield",
+     "type": "convex",
+     "bevel": 0.012,
+     "designed": true,
+     "_doc": "DESIGNED: wider, flatter cast shield for two M2HB in the M44's place (same trunnion and opening in the turret front plate); rounded like the M44, width from the M33 twin mount",
+     "points": [
+      [
+       0.31,
+       0.74,
+       2.086
+      ],
+      [
+       0.302,
+       0.74,
+       2.116
+      ],
+      [
+       0.28,
+       0.74,
+       2.138
+      ],
+      [
+       0.25,
+       0.74,
+       2.146
+      ],
+      [
+       -0.31,
+       0.74,
+       2.086
+      ],
+      [
+       -0.302,
+       0.74,
+       2.116
+      ],
+      [
+       -0.28,
+       0.74,
+       2.138
+      ],
+      [
+       -0.25,
+       0.74,
+       2.146
+      ],
+      [
+       -0.31,
+       0.74,
+       1.826
+      ],
+      [
+       -0.302,
+       0.74,
+       1.796
+      ],
+      [
+       -0.28,
+       0.74,
+       1.774
+      ],
+      [
+       -0.25,
+       0.74,
+       1.766
+      ],
+      [
+       0.31,
+       0.74,
+       1.826
+      ],
+      [
+       0.302,
+       0.74,
+       1.796
+      ],
+      [
+       0.28,
+       0.74,
+       1.774
+      ],
+      [
+       0.25,
+       0.74,
+       1.766
+      ],
+      [
+       0.31,
+       0.92,
+       2.066
+      ],
+      [
+       0.3006,
+       0.92,
+       2.101
+      ],
+      [
+       0.275,
+       0.92,
+       2.1266
+      ],
+      [
+       0.24,
+       0.92,
+       2.136
+      ],
+      [
+       -0.31,
+       0.92,
+       2.066
+      ],
+      [
+       -0.3006,
+       0.92,
+       2.101
+      ],
+      [
+       -0.275,
+       0.92,
+       2.1266
+      ],
+      [
+       -0.24,
+       0.92,
+       2.136
+      ],
+      [
+       -0.31,
+       0.92,
+       1.846
+      ],
+      [
+       -0.3006,
+       0.92,
+       1.811
+      ],
+      [
+       -0.275,
+       0.92,
+       1.7854
+      ],
+      [
+       -0.24,
+       0.92,
+       1.776
+      ],
+      [
+       0.31,
+       0.92,
+       1.846
+      ],
+      [
+       0.3006,
+       0.92,
+       1.811
+      ],
+      [
+       0.275,
+       0.92,
+       1.7854
+      ],
+      [
+       0.24,
+       0.92,
+       1.776
+      ],
+      [
+       0.29,
+       0.99,
+       2.056
+      ],
+      [
+       0.282,
+       0.99,
+       2.086
+      ],
+      [
+       0.26,
+       0.99,
+       2.108
+      ],
+      [
+       0.23,
+       0.99,
+       2.116
+      ],
+      [
+       -0.29,
+       0.99,
+       2.056
+      ],
+      [
+       -0.282,
+       0.99,
+       2.086
+      ],
+      [
+       -0.26,
+       0.99,
+       2.108
+      ],
+      [
+       -0.23,
+       0.99,
+       2.116
+      ],
+      [
+       -0.29,
+       0.99,
+       1.856
+      ],
+      [
+       -0.282,
+       0.99,
+       1.826
+      ],
+      [
+       -0.26,
+       0.99,
+       1.804
+      ],
+      [
+       -0.23,
+       0.99,
+       1.796
+      ],
+      [
+       0.29,
+       0.99,
+       1.856
+      ],
+      [
+       0.282,
+       0.99,
+       1.826
+      ],
+      [
+       0.26,
+       0.99,
+       1.804
+      ],
+      [
+       0.23,
+       0.99,
+       1.796
+      ]
+     ]
+    },
+    {
+     "name": "barrel_sleeve",
+     "type": "cyl",
+     "p0": [
+      0.175,
+      0.98,
+      1.966
+     ],
+     "p1": [
+      0.175,
+      1.16,
+      1.966
+     ],
+     "r": 0.05,
+     "segs": 10,
+     "designed": true
+    },
+    {
+     "name": "barrel",
+     "type": "cyl",
+     "p0": [
+      0.175,
+      1.16,
+      1.966
+     ],
+     "p1": [
+      0.175,
+      1.9,
+      1.966
+     ],
+     "r": 0.031,
+     "segs": 8,
+     "paint": "steel_dark",
+     "_doc": "M2HB heavy barrel 45 in (r 0.022 real, +40 % for the game camera)"
+    },
+    {
+     "name": "flash_hider",
+     "type": "cyl",
+     "p0": [
+      0.175,
+      1.9,
+      1.966
+     ],
+     "p1": [
+      0.175,
+      2.0,
+      1.966
+     ],
+     "r": 0.034,
+     "r1": 0.046,
+     "segs": 8,
+     "paint": "track_steel",
+     "_doc": "cone flash hider, one value step lighter than the tube (M45 / M16 halftrack M2HB): a visible blob at each tip"
+    },
+    {
+     "name": "ammo_chest",
+     "type": "obox",
+     "c": [
+      0.37,
+      0.82,
+      1.93
+     ],
+     "size": [
+      0.1,
+      0.24,
+      0.18
+     ],
+     "bevel": 0.008,
+     "designed": true,
+     "_doc": "DESIGNED: side-fed ammo chests on the shield flanks (M45 Maxson pattern), inside the turret silhouette from above"
+    },
+    {
+     "name": "feed_chute",
+     "type": "obox",
+     "c": [
+      0.3,
+      0.8,
+      2.01
+     ],
+     "size": [
+      0.06,
+      0.1,
+      0.05
+     ],
+     "paint": "steel_dark",
+     "designed": true
+    },
+    {
+     "name": "barrel_sleeve",
+     "type": "cyl",
+     "p0": [
+      -0.175,
+      0.98,
+      1.966
+     ],
+     "p1": [
+      -0.175,
+      1.16,
+      1.966
+     ],
+     "r": 0.05,
+     "segs": 10,
+     "designed": true
+    },
+    {
+     "name": "barrel",
+     "type": "cyl",
+     "p0": [
+      -0.175,
+      1.16,
+      1.966
+     ],
+     "p1": [
+      -0.175,
+      1.9,
+      1.966
+     ],
+     "r": 0.031,
+     "segs": 8,
+     "paint": "steel_dark",
+     "_doc": "M2HB heavy barrel 45 in (r 0.022 real, +40 % for the game camera)"
+    },
+    {
+     "name": "flash_hider",
+     "type": "cyl",
+     "p0": [
+      -0.175,
+      1.9,
+      1.966
+     ],
+     "p1": [
+      -0.175,
+      2.0,
+      1.966
+     ],
+     "r": 0.034,
+     "r1": 0.046,
+     "segs": 8,
+     "paint": "track_steel",
+     "_doc": "cone flash hider, one value step lighter than the tube (M45 / M16 halftrack M2HB): a visible blob at each tip"
+    },
+    {
+     "name": "ammo_chest",
+     "type": "obox",
+     "c": [
+      -0.37,
+      0.82,
+      1.93
+     ],
+     "size": [
+      0.1,
+      0.24,
+      0.18
+     ],
+     "bevel": 0.008,
+     "designed": true,
+     "_doc": "DESIGNED: side-fed ammo chests on the shield flanks (M45 Maxson pattern), inside the turret silhouette from above"
+    },
+    {
+     "name": "feed_chute",
+     "type": "obox",
+     "c": [
+      -0.3,
+      0.8,
+      2.01
+     ],
+     "size": [
+      0.06,
+      0.1,
+      0.05
+     ],
+     "paint": "steel_dark",
+     "designed": true
+    }
+   ]
+  }
+ },
+ "gun_turret": {
+  "m6_37": "m5a1",
+  "m2hb_twin": "m5a1"
+ },
+ "kits": {},
+ "data_proposal": {
+  "_doc": "Not applied to data/ (the orchestrator / data task decides). Model-measured values: guns.<id>.barrel_length_m (ring to muzzle; origin/main data estimates: m6_37 2.2, m2hb_twin 1.7), tank = keys that replace the tank file's (check_variants.gd --proposal; stand-in while the worktree has no data/tanks/allies/stuart.json): the measured shape and origin/main's configurations",
+  "guns": {
+   "m6_37": {
+    "barrel_length_m": 2.15
+   },
+   "m2hb_twin": {
+    "barrel_length_m": 1.97
+   }
+  },
+  "tank": {
+   "shape": {
+    "hull": {
+     "length_m": 4.2,
+     "width_m": 2.24,
+     "height_m": 1.72,
+     "front_inset_from_m": 0.75,
+     "front_top_inset_m": 0.85
+    },
+    "turret": {
+     "length_m": 1.78,
+     "width_m": 1.44,
+     "height_m": 0.64,
+     "pivot_offset_m": 0.03,
+     "box_offset_m": 0.1,
+     "ring_height_m": 1.72
+    },
+    "muzzle": {
+     "barrel_length_m": 2.15,
+     "height_m": 1.966
+    }
+   },
+   "configurations": [
+    {
+     "id": "gun_37",
+     "name": "37 mm Gun M6",
+     "role": "light",
+     "price": 0,
+     "stock": true,
+     "abilities": {
+      "E": "stabilizer"
+     },
+     "guns": [
+      {
+       "gun": "m6_37",
+       "price": 0,
+       "stock": true,
+       "requires": null
+      }
+     ],
+     "note": "Stock Stuart. E stabilizer has a real basis: the M5A1 turret had the Westinghouse gyro-stabilizer (elevation only) and the Stuart was meant to fire on the move."
+    },
+    {
+     "id": "twin_50",
+     "name": "Turreted twin .50 Browning M2HB",
+     "role": "light",
+     "price": 250,
+     "stock": false,
+     "abilities": {
+      "E": "stabilizer"
+     },
+     "guns": [
+      {
+       "gun": "m2hb_twin",
+       "price": 0,
+       "stock": true,
+       "requires": null
+      }
+     ],
+     "labels": [
+      "fictional"
+     ],
+     "shape": {
+      "muzzle": {
+       "barrel_length_m": 1.7,
+       "height_m": 1.97
+      }
+     },
+     "note": "FICTIONAL fit (no Stuart had a turret with two .50 M2HB). Magazine gun: 14 rounds at 0.13 s, 11 damage and 24 / 19 / 13 mm pen per round (m2hb_twin), reload 4.5 s. Against the other starters' game armour it beats thin side / rear plates (Panzer II 15-20 mm, the Stuart's own 25 mm side only on partial damage) and not 30+ mm fronts: the side-and-rear flanker the proposal asks for. Same hull, armour and turret box as the 37 mm Stuart; price 250 (cheap T0 option, estimated)."
+    }
+   ]
+  }
+ }
+}

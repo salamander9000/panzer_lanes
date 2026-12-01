@@ -13,7 +13,9 @@ extends SceneTree
 ## Hull / turret variants: the base ones are the Hull_ / Turret_ nodes with extras `base` (no variant nodes: "base").
 ## A kit selects a hull variant through its data `model.hull`. `--proposal <json>`: the file's `data_proposal`
 ## ({"guns": {id: {key: value}}, "kits": {id: {...}}}) is merged over the data in memory, to check the data changes
-## a model needs before they are made (data/ itself is never written).
+## a model needs before they are made (data/ itself is never written). A `tank` block in the proposal replaces those
+## top-level keys of the tank file (e.g. `shape`, `configurations`), or stands in for a tank file that does not exist yet,
+## e.g. `-- pz2 --proposal res://assets/source/tanks/specs/pz2_variants.json`.
 
 const TOL := 0.02
 var failures := 0
@@ -33,6 +35,12 @@ func _initialize() -> void:
 		proposal = pf.get("data_proposal", {})
 		print("CHECK %s: data proposal from %s applied in memory: %s" % [tank_id, args[pi + 1], JSON.stringify(proposal)])
 	var data := _tank_data(tank_id)
+	if proposal.get("tank") is Dictionary:
+		# the proposal's `tank` keys replace the data file's (e.g. the model-measured shape); a stand-in without a file
+		if data.is_empty():
+			print("CHECK %s: no data/tanks/*/%s.json, using the proposal's data_proposal.tank as a stand-in" % [tank_id, tank_id])
+		for k in proposal["tank"]:
+			data[k] = proposal["tank"][k]
 	if data.is_empty():
 		_fail("no data/tanks/*/%s.json" % tank_id)
 		quit(1)
