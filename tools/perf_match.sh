@@ -10,13 +10,14 @@
 #       to out/perf/ (git-ignored). Details: tools/perf_match.gd header.
 #
 #   tools/perf_match.sh --desktop [--minutes 15] [--seed 1] [--bots 5v5] [--map lanes_01] [--res 2560x1440] [--no-vsync] [--fullscreen]
-#                       [--no-autoplay] [--warmup S] [--screenshot] [--ab [--ab-s 10]] [--csv res://out/perf/x.csv] [--label TEXT]
+#                       [--no-autoplay] [--ff TICKS] [--warmup S] [--screenshot] [--ab [--ab-s 10]] [--csv res://out/perf/x.csv] [--label TEXT]
 #       The real game on the real desktop / GPU (PL_DISPLAY=desktop is set for you; X11 through Xwayland like tools/play.sh): duel scene in
 #       match mode, seat 0 driven by a match bot (`--perf-autoplay` of duel.gd) so the match plays itself, runs N sim minutes at 1x speed
 #       (15 min = 15 real minutes or more when slow) and quits. Prints per sim minute: fps (avg, 1 % low), sim ticks per frame, ms per frame of
 #       sim (bot commands / Match.step / views / sight) and of _render, the other nodes (HUD ...), draw submit and the wait for the display, draw calls, render CPU / GPU ms, objects; writes a CSV
 #       to out/perf/. Window 2560x1440 by default (--res WxH; the virtual monitor is 3440x1440: use --res 3440x1440 for it). `--no-vsync`
 #       disables V-Sync and the fps cap. `--ab`: alternates HUD / fog on and off every 10 s and compares the frame cost per state. See tools/perf_match_game.gd.
+#       `--ff N`: step N sim ticks before the first frame (late-game checks without waiting: `--ff 18000 --minutes 11` measures minute 10 only).
 #       The machine is shared: other agents' tests and playtests run at the same time (load average is printed at start and end); when it is busy
 #       the numbers are inflated: `sudo renice -n -12` on the godot threads (all of /proc/PID/task/*) helps, or measure when it is quiet.
 set -euo pipefail
@@ -43,6 +44,7 @@ while [[ $# -gt 0 ]]; do
 		--no-vsync|--screenshot|--ab|--draw-prof) probe+=("$1"); shift ;;
 		--fullscreen) mode_arg="--fullscreen"; shift ;;
 		--no-autoplay) duel=(); shift ;;
+		--ff) duel+=("--ff=$2"); shift 2 ;;
 		*) echo "perf_match.sh --desktop: unknown option $1" >&2; exit 2 ;;
 	esac
 done
