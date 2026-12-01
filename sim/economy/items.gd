@@ -10,11 +10,13 @@ extends RefCounted
 ## - **repair_kit**: one is used up (when `consumable`), the tank heals `heal_frac` of its max hp evenly over `duration_s` (whole
 ##   HP: the total is rounded, the share of tick k is `floor(total * k / n) - floor(total * (k - 1) / n)`, never past max hp),
 ##   `tank_healed {tank, amount, hp, source: repair_kit}` at most once a second and when it ends; **taking damage > 0 or dying
-##   cancels it** (`item_ended {tank, item, reason: hit}`), and it ends by itself with reason `done`. The item's cooldown starts at
+##   cancels it** (`item_ended {tank, item, reason: hit}`), a shop swap that changes the max hp cancels it too (reason `swap`),
+##   and it ends by itself with reason `done`. The item's cooldown starts at
 ##   use. Refused at full hp, while it is running, or on cooldown.
 ## - **binoculars** (passive): while carried and the tank stands still (|speed| below `still_speed_mps`, the turret may turn) for
 ##   `still_delay_s`, its sight grows by `sight_add_m` ([method sight_bonus], read by [method Vision.own_range]) until it moves or
-##   dies; `binoculars {tank, on}` on each change. Using its slot is refused `passive`.
+##   dies or the binoculars are sold ([method on_binoculars_removed]); `binoculars {tank, on}` on each change. Using its slot is
+##   refused `passive`. A passive item is carried at most once (buying it again is refused `owned`).
 
 
 ## Why tank [param t] cannot use slot [param slot] now, "" = it can.
@@ -86,6 +88,26 @@ static func use(state: MatchState, t: TankState, slot: int, events: Array[SimEve
 static func on_damage(state: MatchState, t: TankState, events: Array[SimEvent]) -> void:
 	if t.econ != null and t.econ.repair_active():
 		_end_repair(state, t, "hit", events)
+
+
+## Ends a running repair kit of [param t] for [param reason] (`item_ended`; `swap` = a def swap changed the max hp). No-op when none runs.
+static func cancel_repair(state: MatchState, t: TankState, reason: String, events: Array[SimEvent]) -> void:
+	if t.econ != null and t.econ.repair_active():
+		_end_repair(state, t, reason, events)
+
+
+## The binoculars of [param t] are gone (sold): the bonus ends at once (`binoculars {tank, on: false}` when it was on), unless the
+## tank still carries binoculars in another slot.
+static func on_binoculars_removed(state: MatchState, t: TankState, events: Array[SimEvent]) -> void:
+	var e := t.econ
+	if e == null or e.carries_kind(state.economy, ItemDef.KIND_BINOCULARS):
+		return
+	var was_on := e.bino_on
+	e.bino_on = false
+	e.bino_add_m = 0.0
+	e.still_ticks = 0
+	if was_on:
+		events.append(SimEvent.new(state.tick, &"binoculars", {"tank": t.id, "on": false}))
 
 
 ## Item statuses of this tick (step 6b, after the shell phase): the repair kit heals its share and ends, the binoculars count the

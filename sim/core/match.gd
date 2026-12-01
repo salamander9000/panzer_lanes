@@ -46,7 +46,7 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 	state.ability_rules = AbilityRules.from_db(db, rules.tick_hz)
 	state.crew_rules = CrewRules.from_db(db, rules.tick_hz)
 	state.abilities_enabled = setup.abilities_enabled
-	state.crew_xp = setup.crew_xp
+	state.crew_xp = setup.crew_xp or setup.match_rules   # a match always earns crew XP (ADR 0035)
 	state.map = MapDef.from_dict(setup.map_id, db.map(setup.map_id), rules)
 	var tank_defs: Dictionary = {}
 	var scenario := setup.start
@@ -99,17 +99,27 @@ func _recompose(t: TankState) -> void:
 
 ## The shop changed tank [param t]: its seat gets the family [param tank_id] with [param loadout], the def is composed again (crew
 ## ranks kept), hp: full when [param full_hp], else the same fraction of the new max hp (at least 1). Sends `equipped {tank, tank_id,
-## loadout, hp, max_hp}`.
+## loadout, hp, max_hp}`. The gun comes loaded (full magazine) only when the family or the gun changed; any other swap (kit, engine,
+## a configuration with the same gun) keeps the reload state (a magazine is clamped to the new size), so swapping is no free reload.
+## A swap that changes the max hp cancels a running repair kit (`item_ended` reason `swap`).
 func _equip(t: TankState, tank_id: String, loadout: Dictionary, full_hp: bool, events: Array[SimEvent]) -> void:
 	var frac := float(t.hp) / float(maxi(t.max_hp, 1))
+	var old_gun_id: String = t.def.gun.id if t.def.gun != null else ""
+	var old_family := t.tank_id
 	_seats[t.id]["tank_id"] = tank_id
 	_seats[t.id]["loadout"] = loadout.duplicate()
 	_recompose(t)
+	if t.def.max_hp != t.max_hp:
+		Items.cancel_repair(state, t, "swap", events)   # (before hp changes: the report of the healed part uses it)
 	t.tank_id = tank_id
 	t.max_hp = t.def.max_hp
 	t.hp = t.max_hp if full_hp else clampi(roundi(frac * float(t.max_hp)), 1, t.max_hp)
-	t.mag_left = t.def.gun.mag_rounds if t.def.gun != null else 0
-	t.reload_left_s = 0.0
+	var new_gun_id: String = t.def.gun.id if t.def.gun != null else ""
+	if tank_id != old_family or new_gun_id != old_gun_id:
+		t.mag_left = t.def.gun.mag_rounds if t.def.gun != null else 0
+		t.reload_left_s = 0.0
+	elif t.def.gun != null:
+		t.mag_left = mini(t.mag_left, t.def.gun.mag_rounds)
 	events.append(SimEvent.new(state.tick, &"equipped", {"tank": t.id, "tank_id": tank_id, "loadout": t.def.loadout.duplicate(),
 			"hp": t.hp, "max_hp": t.max_hp}))
 
@@ -235,8 +245,10 @@ static func _nth_start(entries: Array, team: int, k: int) -> Dictionary:
 ## 1. store `prev_*` (interpolation), apply commands (clamp throttle / steer);
 ## 1b. ability requests by tank id (validated, `ability_refused` or activated; [Abilities]), then the derived
 ##    [AbilityMods] of every tank; crew picks (`crew_pick`, [method Crew.pick]; the picked tank's def is composed again);
-##    (match mode with an economy) shop requests by tank id ([Shop.execute]; `bought` / `equipped` / `shop_refused`, the def is composed
-##    again), then `use_item` ([Items.use]);
+##    (match mode with an economy) shop requests ([Shop.execute]; `bought` / `equipped` / `shop_refused`, the def is composed
+##    again), then `use_item` ([Items.use]), one tank after the other in an order **rotated by the tick**: the first tank is
+##    `tick % tank_count`, then ascending ids with a wrap. The requests of one tick are therefore not decided by tank id alone:
+##    two tanks of a team asking for the last free slot of a team cap on the same tick win it on alternating ticks (deterministic);
 ## 0. (match mode) tanks whose `respawn_tick` is reached respawn ([Respawn]); after `state.winner` is set this function returns at
 ##    once: no events, no tick;
 ## 1c. (match mode) waves spawn and release ([Waves]);
@@ -290,8 +302,10 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 		if ability_cmd is TankCommand and (ability_cmd as TankCommand).crew_pick != "":
 			if Crew.pick(state, t, (ability_cmd as TankCommand).crew_pick, events):
 				_recompose(t)
-	if state.economy != null:   # 1b (match mode): shop requests, then item use, by tank id
-		for t in state.tanks:
+	if state.economy != null:   # 1b (match mode): shop requests, then item use, rotated by tick (see the step docs)
+		var n_tanks := state.tanks.size()
+		for k in n_tanks:
+			var t := state.tanks[(state.tick + k) % n_tanks]
 			var shop_cmd: Variant = commands.get(t.id)
 			if not (shop_cmd is TankCommand):
 				continue

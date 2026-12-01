@@ -312,8 +312,8 @@ Optional files: a data dir without them runs match mode with no economy. Both ar
 | `tier_unlock_min` | 6 numbers, non-decreasing, first 0 | match minute at which tier 0..5 can be bought |
 | `wave_share_radius_m` | float > 0 | an enemy wave unit / structure destroyed pays its gold, split (rounded down) among the living tanks of the killing side within this distance of where it died |
 | `wave_gold` | object | gold by unit `kind` (`armoured_car`, `halftrack`, `at_halftrack`, `truck`, `bunker`, `hq`; all six required, ints >= 0; a pillbox is kind `bunker`) |
-| `bounty_base`, `bounty_worth_mult` | int >= 0, float >= 0 | a destroyed tank is worth `bounty_base + bounty_worth_mult * worth` (rounded), worth = price of its active family + the prices of every upgrade owned in that family |
-| `assist_window_s`, `assist_share` | float >= 0, 0..1 | enemy tanks that damaged the victim within the window (inclusive) split `assist_share` of the bounty (rounded down); the killer keeps the whole bounty |
+| `bounty_base`, `bounty_worth_mult` | int >= 0, float >= 0 | a destroyed tank is worth `bounty_base + bounty_worth_mult * worth` (rounded; computed in integers with `roundi(mult * 1000)` per-mille), worth = price of its active family + the prices of every upgrade owned in that family |
+| `assist_window_s`, `assist_share` | float >= 0, 0..1 | enemy tanks that damaged the victim within the window (inclusive) split `assist_share` of the bounty (per-mille, rounded down); the killer keeps the whole bounty |
 | `depot_income`, `depot_tick_s` | int >= 0, float > 0 | every `depot_tick_s` each depot pays `depot_income` to every tank (dead ones too) of its owner |
 | `passive` | `{tick_s, base, add, add_every_s, max}` | every `tick_s` every tank gets `min(max, base + add * floor(time / add_every_s))` gold, silently |
 | `caps` | array of `{max_team_size, limits, tier_limits}` | ascending `max_team_size`; `limits`: `[{roles: [role, ...], max}]` (roles from `light`/`medium`/`heavy`/`td`/`support`, a group counts the tanks whose active configuration role is in it), `tier_limits`: `[{min_tier, max}]` (at most `max` tanks of that tier or higher). The buyer's own current tank is not counted; dead team tanks are |
@@ -322,8 +322,8 @@ Optional files: a data dir without them runs match mode with no economy. Both ar
 `items.json`: `slots` (int >= 1, inventory slots), `sell_frac` (0..1, an item sells for `floor(price * sell_frac)` each) and `items`, id (snake case)
 -> `{kind, name, line, price, max_stack, passive?, consumable?, ...}`: `kind` `repair_kit` (+ `heal_frac` > 0, `duration_s` > 0, `cooldown_s` >= 0: heals that
 share of max hp evenly over the duration, cancelled by damage, one item used up per use when `consumable`) or `binoculars` (+ `still_delay_s` >= 0,
-`sight_add_m` > 0, `still_speed_mps` > 0: after standing still that long, +sight until the tank moves; `passive: true` items cannot be used and cannot be
-`consumable`); `line` is the one-line description the shop shows. Validator: key types and ranges, six unlock entries in order from minute 0, every
+`sight_add_m` > 0, `still_speed_mps` > 0: after standing still that long, +sight until the tank moves; `passive: true` items cannot be used, cannot be
+`consumable` and are carried at most once; an item of kind `binoculars` must be `passive: true`); `line` is the one-line description the shop shows. Validator: key types and ranges, six unlock entries in order from minute 0, every
 unit kind in `wave_gold` and no other key, known roles in `caps` / `free_below_tier`, ascending caps tables, the per-kind item keys, `team_size` >= 1.
 
 ### `ai/difficulty.json`

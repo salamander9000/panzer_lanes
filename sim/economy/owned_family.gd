@@ -10,6 +10,8 @@ var kits: Array[String] = []
 var engines: Array[String] = []
 ## `{configuration, gun, kit, engine}` of the last time this family was left (or bought): what a switch back restores.
 var last: Dictionary = {"configuration": "", "gun": "", "kit": "", "engine": ""}
+## Configuration id -> the gun id last equipped in it (what [code]equip_config[/code] brings back).
+var config_gun: Dictionary = {}
 
 
 ## The key of gun [param gun] of configuration [param config] in [member guns].
@@ -54,7 +56,24 @@ func add_engine(id: String) -> void:
 		engines.append(id)
 
 
+## Notes that [param gun] is the gun in use in [param config] now.
+func remember_gun(config: String, gun: String) -> void:
+	config_gun[config] = gun
+
+
+## The gun to equip with configuration [param config]: the last one used in it when it is still owned, else [param stock_gun].
+func gun_for_config(config: String, stock_gun: String) -> String:
+	var g := str(config_gun.get(config, ""))
+	return g if g != "" and has_gun(config, g) else stock_gun
+
+
 func hash_into(ctx: HashCtx) -> void:
+	var cfgs: Array = config_gun.keys()
+	cfgs.sort()
+	ctx.put_int(cfgs.size())
+	for c: String in cfgs:
+		ctx.put_string(c)
+		ctx.put_string(str(config_gun[c]))
 	for list: Array[String] in [configs, guns, kits, engines]:
 		ctx.put_int(list.size())
 		for id in list:

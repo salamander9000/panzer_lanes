@@ -26,6 +26,13 @@ static func load_db() -> DataDB:
 ## A copy of `res://data` in user:// that [param mutate] (Callable(files: Dictionary rel path -> parsed JSON)) may edit before it is
 ## written and loaded; the loaded db has to validate.
 static func edited_db(mutate: Callable) -> DataDB:
+	var r := edited_load(mutate)
+	assert((r["errors"] as PackedStringArray).is_empty(), "edited data invalid: %s" % str(r["errors"]))
+	return r["db"]
+
+
+## Like [method edited_db] but returns `{db, errors}` and does not insist that the data validates (validator tests).
+static func edited_load(mutate: Callable) -> Dictionary:
 	_counter += 1
 	var dir := "user://pl_econ_test_%d" % _counter
 	SimTestUtil._remove_recursive(dir)
@@ -36,9 +43,7 @@ static func edited_db(mutate: Callable) -> DataDB:
 	for rel: String in files:
 		_write(dir + "/" + rel, files[rel])
 	var db := DataDB.new()
-	var errors := db.load_dir(dir)
-	assert(errors.is_empty(), "edited data invalid: %s" % str(errors))
-	return db
+	return {"db": db, "errors": db.load_dir(dir)}
 
 
 static func _write(path: String, d: Dictionary) -> void:

@@ -57,6 +57,11 @@ func slot_for(item_id: String, max_stack: int) -> int:
 	return -1
 
 
+## True when a slot holds the item [param item_id].
+func carries_item(item_id: String) -> bool:
+	return slot_item.has(item_id)
+
+
 ## True when a slot holds the item of kind [param kind] (looked up by [param rules]).
 func carries_kind(rules: EconomyRules, kind: String) -> bool:
 	for id in slot_item:

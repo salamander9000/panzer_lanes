@@ -263,6 +263,77 @@ func test_a_real_kill_pays_the_bounty_and_assist_end_to_end() -> void:
 	assert_eq(EconomyTestUtil.of(events, &"bounty").size(), 1)
 
 
+## Two tanks (a, b) shoot each other's rear on the same tick, both at 1 hp; tanks 2 / 3 (one per team) have damaged them. Returns
+## the gold of every tank afterwards and the events. [param swap]: tank 0 stands where tank 1 would (the shell ids swap).
+func _mutual_kill(swap: bool) -> Dictionary:
+	var m := _match([[0, "pz2"], [1, "pz2"]])
+	var helper_a := EconomyTestUtil.add_tank(m, 0, "pz2", Vector2(-250, 100))
+	var helper_b := EconomyTestUtil.add_tank(m, 1, "pz2", Vector2(250, 100))
+	var north := Vector2(0, -20)
+	var south := Vector2(0, 20)
+	var first := m.state.tanks[0]
+	var second := m.state.tanks[1]
+	# hulls face away from each other, turrets at each other: rear hits
+	SimTestUtil.place(m, 0, south if not swap else north, 180.0 if not swap else 0.0)
+	SimTestUtil.place(m, 1, north if not swap else south, 0.0 if not swap else 180.0)
+	first.turret_yaw = 0.0 if not swap else PI
+	first.prev_turret_yaw = first.turret_yaw
+	second.turret_yaw = PI if not swap else 0.0
+	second.prev_turret_yaw = second.turret_yaw
+	first.hp = 1
+	second.hp = 1
+	m.state.tick = 600
+	first.econ.damagers = {helper_b.id: 595}
+	second.econ.damagers = {helper_a.id: 595}
+	var events := m.step({
+		0: TankCommand.make(0.0, 0.0, second.pos, true),
+		1: TankCommand.make(0.0, 0.0, first.pos, true),
+	})
+	for i in 25:
+		events.append_array(m.step({}))
+	return {"events": events, "gold": m.state.tanks.map(func(t: TankState) -> int: return t.econ.gold)}
+
+
+func test_a_same_tick_mutual_kill_pays_both_bounties_and_assists_whatever_the_shell_order() -> void:
+	var a := _mutual_kill(false)
+	var events: Array[SimEvent] = a["events"]
+	assert_eq(EconomyTestUtil.of(events, &"tank_destroyed").size(), 2, "both tanks died")
+	var bounty := EconomyTestUtil.of(events, &"bounty")
+	assert_eq(bounty.size(), 2)
+	assert_eq(_golds(events, "bounty"), {0: 100, 1: 100}, "each killer gets the other's bounty (a free pz2: the base only)")
+	assert_eq(_golds(events, "assist"), {2: 50, 3: 50}, "and each victim's assistant half of it")
+	var swapped := _mutual_kill(true)
+	var events_b: Array[SimEvent] = swapped["events"]
+	assert_eq(_golds(events_b, "bounty"), {0: 100, 1: 100})
+	assert_eq(_golds(events_b, "assist"), {2: 50, 3: 50})
+	assert_eq(a["gold"], swapped["gold"], "the payout does not depend on which shell was applied first")
+	assert_eq(a["gold"][0], a["gold"][1], "the two sides end equal")
+
+
+## Both tank_destroyed events of one shell phase, in [param order], paid with the damage records set: the gold of every tank.
+func _mutual_events(order: Array) -> Array:
+	var m := _match([[0, "pz4g"], [1, "pz2"]])
+	EconomyTestUtil.add_tank(m, 0, "pz2", Vector2(0, 0))   # tank 2 assists against tank 1
+	EconomyTestUtil.add_tank(m, 1, "pz2", Vector2(0, 0))   # tank 3 assists against tank 0
+	m.state.tick = 1000
+	m.state.tanks[0].econ.damagers = {1: 999, 3: 990}
+	m.state.tanks[1].econ.damagers = {0: 999, 2: 990}
+	var events: Array[SimEvent] = []
+	for victim: int in order:
+		m.state.tanks[victim].alive = false
+		events.append(SimEvent.new(1000, &"tank_destroyed", {"tank": victim, "by": 1 - victim, "point": [0.0, 0.0]}))
+	Economy.after_shell_phase(m.state, events, 0)
+	return m.state.tanks.map(func(t: TankState) -> int: return t.econ.gold)
+
+
+func test_the_bounties_of_two_kills_in_one_phase_do_not_depend_on_the_event_order() -> void:
+	var one := _mutual_events([0, 1])
+	var two := _mutual_events([1, 0])
+	assert_eq(one, two)
+	# tank 1 (pz2, free): bounty 100 to tank 0, assist 50 to tank 2; tank 0 (pz4g, 1500): 250 to tank 1, 125 to tank 3
+	assert_eq(one, [250 + 100, 250 + 250, 250 + 50, 250 + 125])
+
+
 # --- depots and passive income -------------------------------------------------------------------------------------
 
 func test_depots_pay_every_depot_tick_to_every_tank_of_the_owner_dead_ones_too() -> void:
@@ -352,8 +423,8 @@ func test_tier_unlocks_follow_the_match_clock() -> void:
 
 # --- crew XP -------------------------------------------------------------------------------------------------------
 
-func test_the_killer_of_a_wave_unit_gets_wave_kill_xp_only_with_crew_xp() -> void:
-	var m := _match([[0, "pz2"], [1, "stuart"]], true)
+func test_the_killer_of_a_wave_unit_gets_wave_kill_xp() -> void:
+	var m := _match([[0, "pz2"], [1, "stuart"]])
 	var u := EconomyTestUtil.add_unit(m, "m3_halftrack", 1, Vector2(0, 0))
 	var events := _kill_unit(m, u, 0)
 	var xp := EconomyTestUtil.of(events, &"crew_xp")
@@ -361,9 +432,6 @@ func test_the_killer_of_a_wave_unit_gets_wave_kill_xp_only_with_crew_xp() -> voi
 	assert_eq(xp[0].data["tank"], 0)
 	assert_eq(xp[0].data["reason"], "wave_kill")
 	assert_eq(xp[0].data["amount"], 5.0)
-	var off := _match()
-	var u2 := EconomyTestUtil.add_unit(off, "m3_halftrack", 1, Vector2(0, 0))
-	assert_eq(EconomyTestUtil.of(_kill_unit(off, u2, 0), &"crew_xp").size(), 0, "crew_xp off: no XP")
 	var u3 := EconomyTestUtil.add_unit(m, "m3_halftrack", 1, Vector2(0, 0))
 	assert_eq(EconomyTestUtil.of(_kill_unit(m, u3, -1), &"crew_xp").size(), 0, "a unit kill by a unit: nobody")
 
@@ -385,6 +453,22 @@ func test_capturing_tanks_in_the_ring_get_depot_capture_xp() -> void:
 			who.append(int(e.data["tank"]))
 			assert_eq(e.data["amount"], 40.0)
 	assert_eq(who, [0, buddy.id], "both tanks in the ring, in id order; the tank outside gets none")
+
+
+func test_a_match_always_earns_crew_xp_and_a_duel_keeps_its_setup_flag() -> void:
+	var m := _match([[0, "pz2"], [1, "stuart"]], false)   # the setup's crew_xp is off
+	assert_true(m.state.crew_xp, "match_rules switches crew XP on")
+	var plain := SimTestUtil.new_match()
+	assert_false(plain.state.crew_xp, "a duel without crew_xp: off")
+	var s := MatchSetup.new()
+	s.map_id = "duel_arena"
+	s.start = "headon"
+	s.crew_xp = true
+	s.add_seat(0, "pz4h")
+	s.add_seat(1, "m4_75")
+	assert_true(Match.new(_db, s, 1).state.crew_xp, "a duel with crew_xp: on")
+	s.crew_xp = false
+	assert_false(Match.new(_db, s, 1).state.crew_xp)
 
 
 # --- determinism ---------------------------------------------------------------------------------------------------

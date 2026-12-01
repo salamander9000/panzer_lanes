@@ -267,3 +267,18 @@ func test_a_tank_without_binoculars_never_gets_the_bonus() -> void:
 	EconomyTestUtil.run(m, 120)
 	assert_false(m.state.tanks[0].econ.bino_on)
 	assert_eq(Items.sight_bonus(m.state.tanks[0]), 0.0)
+
+
+# --- validator ------------------------------------------------------------------------------------------------------
+
+func test_the_validator_wants_binoculars_to_be_passive() -> void:
+	var broken := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
+		(files["items.json"]["items"]["binoculars"] as Dictionary)["passive"] = false)
+	var errors: PackedStringArray = broken["errors"]
+	assert_eq(errors.size(), 1, str(errors))
+	assert_true(errors[0].contains("binoculars must be passive"), errors[0])
+	var missing := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
+		(files["items.json"]["items"]["binoculars"] as Dictionary).erase("passive"))
+	assert_eq((missing["errors"] as PackedStringArray).size(), 1)
+	var fine := EconomyTestUtil.edited_load(func(_files: Dictionary) -> void: pass)
+	assert_eq((fine["errors"] as PackedStringArray).size(), 0)

@@ -322,3 +322,12 @@ Rules, data and events: [progression as built](progression.md#match-core-31-33-s
 - **Shells** know their shooter kind: `ShellState.owner` is the tank id or -1, `owner_unit` the unit id; `Shells.sweep(state, owner, a, b, over_skip, unit_team := -1, ignore_obstacle := "")` also returns `{kind: "unit", unit, face, h}`.
 - **`Vision`** gains units / structures as viewers and targets (see progression); `VisionShape.team_shapes` includes them; with no units every function returns what it did before.
 - **`DataDB`** gains `unit(id)`, `has_unit`, `unit_ids()` and validates `units/*.json` and `rules/match.json` (+ references to the maps).
+
+### Match economy (sim, 3.3 / 3.4)
+
+Rules and events: [progression as built](progression.md#economy-and-shop-33--34-sim). Code `sim/economy/`; `TankState.econ` (`TankEconomy`) and
+`MatchState.economy` (`EconomyRules`) exist and are hashed only in match mode with `data/economy.json` present. `TankCommand` gains `shop_action`,
+`shop_kind`, `shop_id`, `shop_slot` (`use_item` is now used). Step additions: **1b** shop action then item use per tank (by id, after abilities / crew
+picks; a changed tank or loadout recomposes the def through `Match._equip`); **6** after `Shells.step_all`: `Economy.after_shell_phase` (wave gold,
+bounty, assists, from that phase's events); **6b** `Items.step` (repair heal, binoculars); **6c** `Economy.step_income` (passive, depot ticks on the
+global clock). `Vision` adds `Items.sight_bonus` to a tank's own sight range.

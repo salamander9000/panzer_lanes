@@ -10,15 +10,19 @@ extends RefCounted
 ## - `switch_tank` (`shop_id` = an owned family): restores that family's last loadout, keeps the hp fraction.
 ## - `buy_upgrade` (`shop_kind` `configuration` / `gun` / `kit` / `engine`, `shop_id` of the active family; a configuration comes
 ##   with its stock gun): equips at once, keeps the hp fraction.
-## - `equip_config`, `equip_gun`, `equip_kit` (`shop_id` "" = no kit), `equip_engine` (extra: lets an engine dropped by a configuration
-##   that excludes it come back): owned things, free.
-## - `buy_item` (`shop_id` = item id; the first stack with room, else the first empty slot) / `sell_item` (`shop_slot`; the **whole
-##   stack** sells for `floor(price * sell_frac)` per item).
+## - `equip_config` (comes with the last gun used in that configuration when it is owned, else the stock gun), `equip_gun`,
+##   `equip_kit` (`shop_id` "" = no kit), `equip_engine` (`shop_id` "" = the stock engine; extra: lets an engine dropped by a
+##   configuration that excludes it come back): owned things, free.
+## - `buy_item` (`shop_id` = item id; the first stack with room, else the first empty slot; a passive item already carried is
+##   refused `owned`) / `sell_item` (`shop_slot`; the **whole stack** sells for `floor(price * sell_frac)` per item; selling the
+##   binoculars switches their bonus off at once, [method Items.on_binoculars_removed]).
+## One tank at a time, in the tick-rotated order of [method Match.step] (so two tanks asking for the last slot of a team cap on the
+## same tick do not always favour the lower id).
 ## Every action needs match mode, a living tank within `shop_radius_m` of its own team's HQ objective point.
 ##
 ## **Reasons** ([method check], `shop_refused`; "" = allowed), in the order they are tested: `not_match`, `dead`, `out_of_range`,
 ## `unknown` (no such action / kind / thing / slot, a kit or engine the configuration excludes), `wrong_side` (a family of the other
-## side), `planned` (not built yet), `owned` (already owned, or already the equipped one), `not_owned`, `tier_locked`, `gold`, `cap`
+## side), `planned` (not built yet), `owned` (already owned, already the equipped one, or a passive item already carried), `not_owned`, `tier_locked`, `gold`, `cap`
 ## (team composition), `requires` (the gun / engine it builds on is not owned), `slots_full`, `empty_slot`.
 ## **Events**: `bought {tank, action, kind, id, price, gold}` (`price` is negative for a sale; `slot` and `count` too then) on every
 ## success, then `equipped {tank, tank_id, loadout, hp, max_hp}` when the tank's def changed (sent by [Match]); `shop_refused {tank,
@@ -254,11 +258,12 @@ static func _check_buy_tank(state: MatchState, db: DataDB, t: TankState, family:
 	if t.econ.owns_family(family):
 		return "owned"
 	var data := db.tank(family)
-	if not Economy.tier_unlocked(state, int(data["tier"])):
+	var tier := int(info["tier"])   # the roster's tier (the validator makes it equal the tank file's)
+	if not Economy.tier_unlocked(state, tier):
 		return "tier_locked"
 	if t.econ.gold < int(data.get("price", 0)):
 		return "gold"
-	if not cap_ok(state, t, stock_role(data), int(data["tier"])):
+	if not cap_ok(state, t, stock_role(data), tier):
 		return "cap"
 	return ""
 
@@ -366,7 +371,7 @@ static func _check_equip_kit(_state: MatchState, db: DataDB, t: TankState, id: S
 
 static func _check_equip_engine(_state: MatchState, db: DataDB, t: TankState, id: String) -> String:
 	if id == "":
-		return "unknown"
+		return "owned" if str(t.def.loadout["engine"]) == "" else ""
 	if _family_entry(db.tank(t.tank_id), "engine", id).is_empty() or _excluded(_active_config(db, t), "engine", id):
 		return "unknown"
 	if not t.econ.family(t.tank_id).has_engine(id):
@@ -380,6 +385,8 @@ static func _check_buy_item(state: MatchState, t: TankState, id: String) -> Stri
 	var it := state.economy.item(id)
 	if it == null:
 		return "unknown"
+	if it.passive and t.econ.carries_item(id):
+		return "owned"
 	if t.econ.gold < it.price:
 		return "gold"
 	if t.econ.slot_for(id, it.max_stack) < 0:
@@ -411,9 +418,11 @@ static func execute(state: MatchState, db: DataDB, t: TankState, action: String,
 	var cost := price(state, db, t, action, kind, id, slot)
 	var bought := {"tank": t.id, "action": action, "kind": kind, "id": id}
 	var out: Dictionary = {}
+	var sold_binoculars := false
 	var cur: Dictionary = t.def.loadout.duplicate()
 	var fam := e.family(t.tank_id)
 	var data := db.tank(t.tank_id)
+	fam.remember_gun(str(cur["configuration"]), str(cur["gun"]))
 	match action:
 		"buy_tank":
 			fam.last = cur.duplicate()
@@ -423,6 +432,7 @@ static func execute(state: MatchState, db: DataDB, t: TankState, action: String,
 			nf.add_config(stock)
 			nf.add_gun(stock, TankConfigs.stock_gun_id(nd, stock))
 			nf.last = {"configuration": stock, "gun": TankConfigs.stock_gun_id(nd, stock), "kit": "", "engine": ""}
+			nf.remember_gun(stock, TankConfigs.stock_gun_id(nd, stock))
 			e.owned[id] = nf
 			out = {"tank_id": id, "loadout": nf.last.duplicate(), "full_hp": true}
 		"switch_tank":
@@ -448,7 +458,7 @@ static func execute(state: MatchState, db: DataDB, t: TankState, action: String,
 					cur["engine"] = id
 					out = {"tank_id": t.tank_id, "loadout": cur, "full_hp": false}
 		"equip_config":
-			out = _with_config(data, cur, id, TankConfigs.stock_gun_id(data, id))
+			out = _with_config(data, cur, id, fam.gun_for_config(id, TankConfigs.stock_gun_id(data, id)))
 		"equip_gun":
 			cur["gun"] = id
 			out = {"tank_id": t.tank_id, "loadout": cur, "full_hp": false}
@@ -470,12 +480,17 @@ static func execute(state: MatchState, db: DataDB, t: TankState, action: String,
 			bought["count"] = e.slot_count[slot]
 			e.slot_item[slot] = ""
 			e.slot_count[slot] = 0
+			if state.economy.item(str(bought["id"])).kind == ItemDef.KIND_BINOCULARS:
+				sold_binoculars = true
 	e.gold -= cost
 	bought["price"] = cost
 	bought["gold"] = e.gold
 	events.append(SimEvent.new(state.tick, &"bought", bought))
 	if not out.is_empty() and action != "buy_tank" and action != "switch_tank":
 		fam.last = (out["loadout"] as Dictionary).duplicate()
+		fam.remember_gun(str(fam.last["configuration"]), str(fam.last["gun"]))
+	if sold_binoculars:
+		Items.on_binoculars_removed(state, t, events)
 	return out
 
 

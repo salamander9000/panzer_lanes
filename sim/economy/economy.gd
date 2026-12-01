@@ -48,15 +48,17 @@ static func setup_tank(state: MatchState, t: TankState) -> void:
 	if str(lo["engine"]) != "":
 		fam.add_engine(str(lo["engine"]))
 	fam.last = lo.duplicate()
+	fam.remember_gun(stock, TankConfigs.stock_gun_id(data, stock))
+	fam.remember_gun(str(lo["configuration"]), str(lo["gun"]))
 	e.owned[t.tank_id] = fam
 	t.econ = e
 
 
 # --- queries ----------------------------------------------------------------------------------------------------
 
-## The match clock in seconds (`state.tick` / tick rate).
+## The match clock in seconds (`state.tick` / the rules' tick rate); 0 without an economy.
 static func time_s(state: MatchState) -> float:
-	return float(state.tick) / float(state.economy.tick_hz) if state.economy != null else float(state.tick) / 30.0
+	return float(state.tick) / float(state.economy.tick_hz) if state.economy != null else 0.0
 
 
 ## True when tier [param tier] (0..5) can be bought now (`tier_unlock_min` on the match clock).
@@ -98,11 +100,12 @@ static func worth_of(state: MatchState, t: TankState) -> int:
 
 
 ## The bounty of tank [param t] if it were destroyed now: `bounty_base + bounty_worth_mult * worth` ([method worth_of]), rounded to
-## whole gold. 0 without an economy.
+## whole gold; computed in integers with the per-mille of the multiplier (`(worth * permille + 500) / 1000`). 0 without an economy.
+@warning_ignore("integer_division")
 static func bounty_of(state: MatchState, t: TankState) -> int:
 	if state.economy == null or t.econ == null:
 		return 0
-	return state.economy.bounty_base + roundi(state.economy.bounty_worth_mult * float(worth_of(state, t)))
+	return state.economy.bounty_base + (worth_of(state, t) * state.economy.bounty_worth_permille + 500) / 1000
 
 
 ## Passive gold per payment at the current match time (what each tank gets every `passive.tick_s` seconds).
@@ -189,7 +192,7 @@ static func _pay_bounty(state: MatchState, e: SimEvent, events: Array[SimEvent])
 	if by >= 0:
 		pay(state, state.tanks[by], amount, "bounty", pos, events)
 	if not assists.is_empty():
-		var share := int(floorf(float(amount) * r.assist_share)) / assists.size()
+		var share := (amount * r.assist_share_permille / 1000) / assists.size()
 		for id in assists:
 			pay(state, state.tanks[id], share, "assist", pos, events)
 

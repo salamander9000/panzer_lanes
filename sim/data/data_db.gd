@@ -3645,5 +3645,7 @@ func _check_items_file(d: Dictionary, rel: String) -> void:
 		var kind: Variant = it.get("kind")
 		if kind is String and _ITEM_KIND_SCHEMAS.has(kind):
 			_check_obj(it, _ITEM_KIND_SCHEMAS[kind], rel, path)
+		if kind == "binoculars" and not (it.get("passive") is bool and bool(it["passive"])):
+			_err(rel, path + ".passive", "an item of kind binoculars must be passive: true (it works while carried and has no use)")
 		if it.get("passive") is bool and it.get("consumable") is bool and bool(it["passive"]) and bool(it["consumable"]):
 			_err(rel, path, "a passive item cannot be consumable (it is never used)")

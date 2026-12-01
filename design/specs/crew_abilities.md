@@ -144,7 +144,9 @@ Code: `sim/crew/crew.gd` (static rules), `crew_rules.gd` (typed `crew.json`, `Ma
   lands on a victim another shell took to 0 earlier in the same tick, and kill / assist XP is paid after the whole phase
   (`Shells.step_all`), so assists do not depend on the shell-id order; damage XP is for the HP actually removed.
   `Crew.add_xp(state, tank, kind, events, scale)` is the one entry (`damage` / `kill` / `assist` / `wave_kill` / `depot_capture`):
-  the wave and depot hooks exist, nothing calls them yet. Each award sends `crew_xp {tank, amount, reason, xp, level}`.
+  in match mode (match-economy, [ADR 0035](../decisions/0035-match-economy-and-shop.md)) `wave_kill` goes to the tank that
+  destroyed a wave vehicle or structure (`Units`), `depot_capture` to the capturing team's living tanks inside the ring when it
+  flips (`Depots`); the game turns `crew_xp` on in match mode. Each award sends `crew_xp {tank, amount, reason, xp, level}`.
 - **Levels**: `Crew.step` (6b, tanks in id order) raises the level while `xp >= xp_to_next[level-1]`, the rest carries over; at
   `max_level` the XP is dropped and no more is earned. The level (so the E unlock) rises at once; the offer follows.
 - **Offers**: `offer_count` ids drawn without replacement from the sorted implemented skills below max rank, `randi_range` on

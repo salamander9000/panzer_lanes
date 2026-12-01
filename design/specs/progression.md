@@ -56,7 +56,8 @@ the HQ for free; conversions cost more; caps check the active configuration's ro
 - A new tank starts **stock**:
   - its own default gun, no kit, standard engine;
   - full HP, at the HQ.
-- The old tank's upgrades are refunded at `upgrade_refund` (60 %). The crew carries over ([crew_abilities](crew_abilities.md)).
+- Earlier tanks and their upgrades stay owned; you switch back at the HQ for free, so there is no refund (the old 60 %
+  `upgrade_refund` was dropped, [ADR 0035](../decisions/0035-match-economy-and-shop.md)). The crew carries over ([crew_abilities](crew_abilities.md)).
 - **Team composition caps** (`data/economy.json` `caps`, by team size): first guess per 5 players 1 heavy, 1 TD,
   2 medium, 1 light-or-support; tier 5 at most 1 per team; light and medium uncapped at tier 0-1. A tank over the cap
   is greyed out with the reason. Caps count tanks currently owned, including dead players waiting to respawn.
@@ -75,7 +76,7 @@ Each tank's data lists its upgrade options (`upgrades` in `data/tanks/...`). The
 - **Armour kit**, one slot, pick **front** or **side**:
   - front: bolted plates, spare track links, sandbags; adds mm to the front faces;
   - side: Schürzen, side plates; adds mm to the side faces, and later more vs HE/HEAT.
-  - Each adds weight: -speed / -acceleration (data). Swap at the HQ (the other kit is refunded).
+  - Each adds weight: -speed / -acceleration (data). Swap at the HQ for free (both kits stay owned, ADR 0035).
 - **Engine**: one or two levels: +speed, +acceleration, a small +turn rate.
 - **Visible on the model** ([ADR 0024](../decisions/0024-upgrades-change-the-model.md)): the gun barrel, and where history did it a
   whole **turret variant** (e.g. M4 76 mm -> T23 turret). Kit parts (Schürzen, plates, sandbags) are visible, or a
@@ -97,7 +98,7 @@ All values in `data/economy.json`.
   - tanks that dealt damage within `assist_window_s` (15 s) share `assist_share` (50 % of the bounty).
   - Bounty = `bounty_base + bounty_worth_mult * worth`, where worth = tank price + upgrades owned.
 - **Depots**: each held depot pays every tank of the holding team `depot_income` every `depot_tick_s`.
-- **Passive**: `passive_per_s`, rising slowly with the clock.
+- **Passive**: the `passive` block: whole gold every `tick_s`, rising by steps with the clock, capped.
 - **Pacing target** (prototype, 15-20 min): tier 1 soon after it unlocks; a gun upgrade or a tier 2 tank by ~10 min.
   Batches report the gold curve per player.
 
@@ -520,3 +521,62 @@ line, `shell_expired` of a unit shell takes its team and muzzle height from the 
 
 **Known gaps.** No wave-unit crew / gold / XP text; the HQ prism has no model; the depot building roof tint is static; the wreck fire of a tank that stood up again is shared per tank id
 (a second death replaces the first fire); no edge arrows for enemy vehicles; the match HUD has no minimap-style key legend.
+
+
+### Economy and shop (3.3 / 3.4, sim)
+
+Decisions: [ADR 0035](../decisions/0035-match-economy-and-shop.md). Code `sim/economy/` (`economy_rules.gd`, `item_def.gd`, `owned_family.gd`,
+`tank_economy.gd`, `economy.gd`, `shop.gd`, `items.gd`), hooks in `match.gd`, `shells.gd` (`Economy.on_hit`), `units.gd` / `depots.gd` (crew XP),
+`vision.gd` (binoculars). Data `data/economy.json`, `data/items.json`, map `team_size` ([schema](../../data/README.md)). Tests
+`tests/sim/test_economy.gd`, `test_shop.gd`, `test_items.gd`, `tests/unit/test_data_economy.gd`. Tick order: [architecture](architecture.md#match-economy-sim-33--34).
+
+- **Only in match mode** with `data/economy.json` present; the duel and its pinned hashes are unchanged. Gold is an int per tank
+  (`tank.econ.gold`), survives death; start `start_gold`.
+- **Gold**: a destroyed enemy wave vehicle / structure pays `wave_gold[kind]` (a pillbox is kind `bunker`, the HQ 0), split (floor) among
+  the living tanks of the other team within `wave_share_radius_m` of it, paid after the shell phase. Bounty = round(`bounty_base` +
+  `bounty_worth_mult` x worth), worth = active family price + every upgrade owned in it; the killer gets all of it, the other enemies that
+  damaged the victim within `assist_window_s` split floor(bounty x `assist_share`) (floor each); a wave unit's kill pays only the assists
+  (`bounty.killer` -1); team kills pay nothing. Passive and depot income tick on the global clock (passive every `passive.tick_s`,
+  depots every `depot_tick_s`) to every tank of the team, dead ones too.
+- **Ownership**: `econ.owned[family]` (`OwnedFamily`: `configs`, `guns`, `kits`, `engines`, `last` loadout); the setup tank and loadout
+  are owned at tick 0. No refunds.
+- **Shop commands** (`TankCommand.shop_action` / `shop_kind` / `shop_id` / `shop_slot`, one per tick): `buy_tank` (side roster, built,
+  tier unlocked by `tier_unlock_min`, gold, cap; stock, full hp), `switch_tank` (owned family, its last loadout), `buy_upgrade` kind
+  `configuration` / `gun` / `kit` / `engine` (buying equips it), `equip_config` / `equip_gun` / `equip_kit` (`""` = none) /
+  `equip_engine` (free, owned), `buy_item` (free slot or stack below `max_stack`), `sell_item` (the whole stack, floor(price x `sell_frac`) each).
+  All need match mode, a living tank, within `shop_radius_m` of the own HQ objective. Refusal reasons, checked in this order: `not_match`, `dead`,
+  `out_of_range`, `unknown`, `wrong_side`, `planned`, `owned` (also already equipped), `not_owned`, `tier_locked`, `gold`, `cap`, `requires`,
+  `slots_full`, `empty_slot`. Swaps keep the hp fraction (at least 1 hp); the new def has a loaded gun and full magazine; cooldowns and
+  statuses carry over; the gun is reloaded / the magazine refilled only when the family or gun changes (no free reload by
+  toggling a kit), `equip_config` restores the configuration's last owned gun (`OwnedFamily.config_gun`), a swap that changes max hp
+  ends a running repair kit (`item_ended` reason `swap`). Shop requests and item use of one tick run in tank order rotated by the
+  tick (start at `tick % tanks`), so a race for the last capped slot does not always favour the lower id. A carried passive item
+  (binoculars) cannot be bought again (`owned`). Match mode always earns crew XP (`crew_xp` forced on). **Caps**: the table whose `max_team_size` fits the map's `team_size` (lanes_01 5, front_01 10); counts the active
+  configuration role of the other tanks of the team (dead too); light / medium below `free_below_tier` are neither counted nor checked.
+- **Queries** (pure, for the panel and match bots): `Shop.check` (the same reason), `Shop.price`, `Shop.tank_offers` / `tank_grid`,
+  `Shop.upgrade_offers`, `Shop.item_offers`, `Shop.inventory`, `Shop.cap_ok` / `cap_status`, `Shop.in_range`; `Economy.bounty_of`,
+  `worth_of`, `tier_unlocked`, `tier_unlock_in_s`; `Items.check`, `Items.cooldown_left_s`, `Items.sight_bonus`.
+- **Items** (`use_item` = slot): repair kit heals `heal_frac` of max hp in whole hp spread over `duration_s` (`tank_healed` source
+  `repair_kit`), refused at full hp, on cooldown or while running; damage or death ends it (`item_ended` reason `hit`). Binoculars are
+  passive: below `still_speed_mps` for `still_delay_s` (turning on the spot counts as still) the tank's own sight gets `sight_add_m` until it
+  moves; using its slot is refused `passive`.
+- **Crew XP**: [crew_abilities](crew_abilities.md) (wave kill, depot capture).
+
+| Event | Payload |
+|---|---|
+| `gold` | `tank, amount, reason` (`wave` / `bounty` / `assist` / `depot`), `gold` (new total), `pos`; passive is silent |
+| `bounty` | `killer` (-1 for a unit), `victim, amount, assists` |
+| `bought` | `tank, action, kind, id, price, gold` (a sale: negative price, `slot`, `count`; equips / switches price 0) |
+| `equipped` | `tank, tank_id, loadout, hp, max_hp` |
+| `shop_refused` | `tank, action, kind, id, reason` |
+| `item_used` / `item_refused` / `item_ended` | `tank, slot, item` / `tank, slot, reason` / `tank, item, reason` (`hit` / `done`) |
+| `binoculars` | `tank, on` |
+
+**Gold curve** (`tools/match_smoke.sh --minutes 15 --tanks 2 --gold-curve [--park mid]`, seed 1, no tank kills, nothing bought): idle at the HQ
+168 / 708 / 1128 / 2088 / 3588 gold earned at 1 / 4 / 6 / 10 / 15 min (passive 1498 + depots 590 by 10 min); parked at the main lane's middle
+(died twice to waves) 168 / 1498 / 2818 / 4878 / 9048 (wave share 2790 by 10 min). The mid lane earns about twice the idle player: the pacing
+target (a tier 2 tank by ~10 min) is reached by both, the mid player much earlier (tier 1 affordable at ~3-4 min). Not tuned (match bots and
+batches first).
+
+**Not yet**: only one seat per team fits today's map start lists (economy tests add teammates by hand); no pinned match-mode hash; the tier 5
+cap is tested with an overridden tier.

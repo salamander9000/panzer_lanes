@@ -13,8 +13,12 @@ var wave_share_radius_m: float = 0.0
 var wave_gold: Dictionary = {}
 var bounty_base: int = 0
 var bounty_worth_mult: float = 0.0
+## [member bounty_worth_mult] in whole per-mille (the bounty is computed in integers).
+var bounty_worth_permille: int = 0
 var assist_window_ticks: int = 0
 var assist_share: float = 0.0
+## [member assist_share] in whole per-mille.
+var assist_share_permille: int = 0
 var depot_income: int = 0
 var depot_tick_ticks: int = 1
 var passive_tick_ticks: int = 1
@@ -54,8 +58,10 @@ static func from_db(p_db: DataDB, p_tick_hz: int) -> EconomyRules:
 		r.wave_gold[kind] = int(d["wave_gold"][kind])
 	r.bounty_base = int(d["bounty_base"])
 	r.bounty_worth_mult = float(d["bounty_worth_mult"])
+	r.bounty_worth_permille = roundi(r.bounty_worth_mult * 1000.0)
 	r.assist_window_ticks = roundi(float(d["assist_window_s"]) * hz)
 	r.assist_share = float(d["assist_share"])
+	r.assist_share_permille = roundi(r.assist_share * 1000.0)
 	r.depot_income = int(d["depot_income"])
 	r.depot_tick_ticks = maxi(roundi(float(d["depot_tick_s"]) * hz), 1)
 	var p: Dictionary = d["passive"]

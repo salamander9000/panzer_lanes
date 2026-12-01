@@ -94,8 +94,8 @@ ambush) and E for the tank (e.g. the vision-port shot that blinds the target) ([
   XP** comes separately, from fighting.
 - **Bounty** of a tank grows with what it is worth (tank + upgrades), so killing the rich player pays for a comeback.
 - **Spend** at your HQ: a **new tank** (any unlocked tier, caps permitting), **upgrades** for the current tank (guns,
-  armour kit, engine), **inventory items** (generic, 4 slots). Upgrades of a replaced tank are partly refunded; the
-  crew carries over.
+  armour kit, engine), **inventory items** (generic, 4 slots). Earlier tanks and their upgrades stay yours: switch back at the HQ
+  for free, no refunds ([ADR 0035](decisions/0035-match-economy-and-shop.md)); the crew carries over.
 - Death: respawn at the HQ after a timer; you keep tank, upgrades, crew and items.
 
 ## Call-ins
