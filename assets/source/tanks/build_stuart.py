@@ -5,7 +5,7 @@
     blender -b --factory-startup -P assets/source/tanks/build_stuart.py -- --spec assets/source/tanks/specs/stuart.json \
         --variants assets/source/tanks/specs/stuart_variants.json --out assets/models/tanks/stuart_variants.glb
 
-Round 2 (2026-12-01): builds stuart.glb (9,958 tris) and stuart_variants.glb, byte-identical between builds.
+Round 2 + realism opt-in (2026-12-01): builds stuart.glb (9,810 tris) and stuart_variants.glb, byte-identical between builds.
 
 Same method as build_m4_75.py (David's blueprint-plane method, design/models/stuart/README.md). Part types, the
 track loop and the data checks are copies of build_pz4g.py's, the worn-edge keys, star decals, the swappable gun,
@@ -16,6 +16,8 @@ task); the module depends only on build_tank.py. This module adds what the Stuar
   front 13-tooth sprocket with a pressed star hub, a big spoked trailing idler on the ground with its arm and
   volute spring housing (`build_wheels_stuart`).
 - Welded hull and turret as convex plate groups (`convex` parts); the hull roof check reads the parts marked `roof`.
+- Part key `edge_wear: false` and paint keys `weathering` / `weather_paint_scale` as build_m4_75.py (realism pass,
+  ADR 0035; the weathering mask itself is build_tank.finalize).
 - Base parts are bevelled with their normals updated (B053: the m4 / pz4g base builds skip box bevels; this is a new
   model, so it starts with the fixed behaviour). The hull roof CHECK reads the first point of the part marked `roof`.
 - A gun block may have no single tube (`profile: null` + `tip_y`), e.g. the designed twin .50 (two barrels as parts).
@@ -523,13 +525,16 @@ def build_part(node, p):
 	  rounded edge). Band metric = n.z / |(n.axis, n.z)| with |n.axis| > 0.2 (axis x: side-to-roof shoulders,
 	  axis y with `sign`: deck-to-rear edge), or `z` (face centre height range, e.g. a turret roof rim)."""
 	brk = p.get("edge_break", EDGE_BREAK[0])
-	if not p.get("edge_paint") and not p.get("worn_bands") and not brk:
+	if not p.get("edge_paint") and not p.get("worn_bands") and not brk and p.get("edge_wear", True):
 		return build_part_plain(node, p)
 	before = set(node.bm.faces)
 	build_part_plain(node, p)
 	lay = node.edge_layer()
 	lim = math.radians(5.0)
 	new = [f for f in node.bm.faces if f not in before]
+	if p.get("edge_wear", True) is False:  # thin plates / small fittings: bevel faces keep the paint (realism pass)
+		for f in new:
+			f[lay] = 0
 	if p.get("edge_paint"):
 		for f in new:
 			if not f[lay]:
@@ -771,12 +776,21 @@ def finalize_nodes(nodes, spec, pal, mats, role=None):
 	"""Sorted, finalized objects; spec vertex_shade rules applied by node name (`role` maps a node name to the
 	base node whose rules it takes, e.g. Hull_m4a2 -> Hull)."""
 	obs = {}
+	wscale = spec["paint"].get("weather_paint_scale", {}) if spec["paint"].get("weathering") is not None else {}
 	for nm, nd in nodes.items():
 		canonical_order(nd.bm)
 		pc = dict(spec["paint"])
 		if nm in spec.get("node_camo", {}):
 			pc["camo"] = spec["node_camo"][nm]
+		scaled = [(f.index, wscale[bt.PAINTS[f.material_index]]) for f in nd.bm.faces if bt.PAINTS[f.material_index] in wscale]
 		obs[nm] = bt.finalize(nd, pal, pc, spec.get("shading", "soft"), mats)
+		if scaled:  # paint.weather_paint_scale (as build_m4_75.py): e.g. the stars take only light weathering (mask x k)
+			me = obs[nm].data
+			col = me.color_attributes["Col"]
+			for fi, k in scaled:
+				for li in me.polygons[fi].loop_indices:
+					c = col.data[li].color
+					col.data[li].color = (c[0], c[1], c[2], 1.0 - (1.0 - c[3]) * k)
 	for ao in spec.get("vertex_shade", []):  # value contrast for readability (node-local axis)
 		for nm, ob in obs.items():
 			if (role or {}).get(nm, nm) == ao["node"]:
@@ -820,7 +834,9 @@ bt.Node.bevel = _bevel_sorted  # base and variants: normals updated before bevel
 # ----------------------------------------------------------------------------------------------- data
 
 def load_data(spec):
-	"""The tank's data file, or the spec's `data_fallback` (WARN) while the data task has not written it."""
+	"""The tank's data file (for the CHECK lines), or the spec's `data_fallback` (WARN) while it does not exist. The
+	geometry itself follows the drawing: ring, gun axis and muzzle come from `data_fallback` (= the measured values,
+	the data proposal), as build_pz2.py applies its proposal over the data file."""
 	path = bt.repo_path(spec["data"])
 	if os.path.exists(path):
 		return bt.load_json(spec["data"])
@@ -828,12 +844,17 @@ def load_data(spec):
 	return spec["data_fallback"]
 
 
-def gun_barrel_length(gid, fallback):
+def gun_barrel_length(gid, proposal):
+	"""Ring-to-muzzle of a variant gun: the variants spec's data_proposal (measured / designed) first, the gun's data
+	file otherwise; a CHECK line compares the two."""
 	p = os.path.join("data", "guns", gid + ".json")
-	if os.path.exists(bt.repo_path(p)):
-		return bt.load_json(p)["barrel_length_m"]
-	print("WARN %s missing: barrel length from the variants spec's data_proposal" % p)
-	return fallback
+	data_v = bt.load_json(p)["barrel_length_m"] if os.path.exists(bt.repo_path(p)) else None
+	if proposal is None:
+		return data_v
+	if data_v is not None:
+		print("CHECK %-14s blueprint/model %.3f data %.3f diff %+.3f %s" % ("barrel_" + gid, proposal, data_v, proposal - data_v,
+																		 "WARN" if abs(proposal - data_v) > TOL else "ok"))
+	return proposal
 
 
 # ----------------------------------------------------------------------------------------------- gun
@@ -1016,7 +1037,7 @@ def build_variants(args, spec, pal, mats, dv, ring, trun, muzzle_y, problems):
 			continue
 		bl = gun_barrel_length(gid, prop.get("guns", {}).get(gid, {}).get("barrel_length_m"))
 		my = ring.y + bl
-		tr = Vector((ring.x, g.get("trunnion_y", spec["trunnion_y"]), dv["gun_axis_z"]))
+		tr = Vector((ring.x, g.get("trunnion_y", spec["trunnion_y"]), trun.z))
 		tip = g["profile"][-1][0] if g.get("profile") else g["tip_y"]
 		print("GUN %s barrel_length_m %.3f muzzle_y %.3f tip %.3f trunnion_y %.3f" % (gid, bl, my, tip, tr.y))
 		nm = "Gun_" + gid
@@ -1068,11 +1089,12 @@ def main():
 	trk_img = bt.save_png(pal.track_image(), "tank_track", os.path.join(bt.TEX_DIR, "track.png"))
 	mats = {"tank_palette": bt.make_material("tank_palette", pal_img, False),
 			"tank_track": bt.make_material("tank_track", trk_img, True)}
-	dv = data_values(spec, data)
+	dv = data_values(spec, data)  # the data file: CHECK lines only
+	mv = data_values(spec, spec["data_fallback"])  # the model's own (measured) values: geometry
 	bp = spec["blueprint"]
-	ring = Vector((spec["ring_x"], dv["ring_y"], dv["ring_z"]))
-	trun = Vector((spec["ring_x"], spec["trunnion_y"], dv["gun_axis_z"]))
-	muzzle_y = dv["muzzle_y"]
+	ring = Vector((spec["ring_x"], mv["ring_y"], mv["ring_z"]))
+	trun = Vector((spec["ring_x"], spec["trunnion_y"], mv["gun_axis_z"]))
+	muzzle_y = mv["muzzle_y"]
 	problems = []
 	for k in ("ring_y", "ring_z", "gun_axis_z", "muzzle_y"):
 		check(k, bp[k], dv[k], problems)

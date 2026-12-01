@@ -1,6 +1,6 @@
 # stuart
 - Date: 2026-12-01
-- Made by: modeller for models-t0 (round 2: critic fix round done, critic / David pending)
+- Made by: modeller for models-t0 (round 2 + touch-ups and realism opt-in; critic-expert R2: ready for David)
 - What: M5A1 Stuart (late production), reference-driven model built with the blueprint-plane method:
   `assets/models/tanks/stuart.glb` (37 mm M6) + `stuart_variants.glb` (`Hull_m5a1`, `Turret_m5a1`, `Gun_m6_37`,
   `Gun_m2hb_twin`)
@@ -10,7 +10,7 @@
 **For David** (side-by-side sheets with the photos and the drawing, local only, not in git):
 `/data/panzer_lanes/review/models_t0_2026-11-30/stuart_01_compare_photos.png` first, then `stuart_02` ... `stuart_09`,
 `stuart_lineup.png` and the tier-0 lineup `01_lineup_with_pz4g_m4.png` in the same folder. Round renders:
-`/data/art/work/panzer_lanes/stuart/r1f/` (round 1), `r2/` (round 2).
+`/data/art/work/panzer_lanes/stuart/r1f/` (round 1), `r2/` (round 2), `r3/` (touch-ups, realism opt-in).
 
 ## Look at these first (model only; the repo is public, so no third-party image is embedded)
 
@@ -19,8 +19,9 @@
    in-game light, native crops and 2x.
 3. `closeup_front34.png`, `closeup_rear34.png`, `closeup_side.png`, `closeup_top.png` (approval light).
 4. `variants.png`: 37 mm vs the designed twin .50 (3/4, side, mantlet, game camera 2x).
-5. `poses.png` (turret / gun extremes), `lineup.png` (with m4_75 and pz4g at the same scale), `blueprint_ortho.png`
-   (orthographic views at the drawing scale; the overlay on the drawing is review-only).
+5. `poses.png` (turret / gun extremes), `lineup.png` (base 37 mm, with m4_75 and pz4g at the same scale, ~1 m apart),
+   `blueprint_ortho.png` (orthographic views at the drawing scale; the overlay on the drawing is review-only),
+   `weathering_preview.png` (Blender approximation of the baked dust / mud mask).
 
 ## Variant
 
@@ -142,15 +143,21 @@ mudguards (photos). Not covered by the drawing at all: the twin .50 (designed).
 shape plus origin/main's configurations):
 
 ```
-COMBO gun_37/m6_37 no kits      hull m5a1  turret m5a1  tris   9958  muzzle 2.150 (data 2.150)  ok
-COMBO twin_50/m2hb_twin no kits hull m5a1  turret m5a1  tris   9922  muzzle 1.970 (data 1.970)  ok
+COMBO gun_37/m6_37 no kits      hull m5a1  turret m5a1  tris   9810  muzzle 2.150 (data 2.150)  ok
+COMBO twin_50/m2hb_twin no kits hull m5a1  turret m5a1  tris   9774  muzzle 1.970 (data 1.970)  ok
 CHECK stuart: 2 combinations, 0 failures
 ```
 
-Build CHECK lines (data fallback = the measured values while the data file is missing): ring_y, ring_z, gun_axis_z,
-muzzle_y, hull_roof_z, turret_height all ok. Against origin/main's data estimates they would warn on ring_y (+0.03 vs
-+0.10), ring_z / hull roof (1.72 vs 1.52), turret height (0.64 vs 0.8) and muzzle (2.18 vs 2.30 from the hull centre):
-see the dims table. Two builds of each glb are byte-identical (sha256).
+Without `--proposal` (data/tanks/allies/stuart.json and data/guns/m6_37.json / m2hb_twin.json exist since the rebase)
+both combinations fail on the data estimates, a data follow-up: Turret origin (h 1.72, y +0.03) not on the data ring
+(h 1.52, pivot +0.10); muzzle 2.150 m from the ring vs data `barrel_length_m` 2.2 (m6_37) and 1.970 vs 1.7 (m2hb_twin).
+`check_weathering.gd -- stuart res://assets/models/tanks/stuart_variants.glb`: every mesh has vertex colours with the
+mask in alpha (mean mask: hull 0.25, turret 0.08, gun 0.05, tracks 0.67, wheels 0.47).
+
+The geometry follows the drawing (`data_fallback` = the measured values = the proposal); the build's CHECK lines now
+compare it with the data file and WARN on ring_y (+0.03 vs +0.10), ring_z / hull roof (1.72 vs 1.52), turret height
+(0.64 vs 0.8), muzzle (2.18 vs 2.30 from the hull centre) and the twin .50 barrel (1.97 vs 1.7); gun axis ok (1.966
+vs 1.97). Two builds of each glb are byte-identical (sha256).
 
 ## Triangles
 
@@ -162,12 +169,19 @@ see the dims table. Two builds of each glb are byte-identical (sha256).
 | Gun_m2hb_twin (designed) | 452 | 476 |
 | TrackL / TrackR | 960 each | 960 each |
 | WheelsL / WheelsR | 2,016 each | 2,064 each |
-| **Total (base)** | **9,270** | **9,958** (twin .50 loadout 9,922) |
+| **Total (base)** | **9,270** | **9,958** (twin .50 loadout 9,922); after the touch-ups and the bevel rule **9,810** (twin 9,774; hull 2,438) |
 
 Round 2 paid for the added parts by trimming segments where the game camera cannot see them (driver hatches 14 -> 10,
 final drives 14 -> 10, return rollers 8 -> 6, headlights 10 -> 8).
 
 ## Paint and readability
+
+**Realism pass (ADR 0035)**: opted in as m4_75: `paint.weathering` on the palette.json defaults with the m4's overrides
+(running gear factor 0.65, white floor 0.08), `weather_paint_scale` white 0.4 (stars take 40 % of the mask), the shared
+`tank_surface` shader through the same import mapping as m4_75 (identical `.glb.import` settings), the 64 px/link track
+texture (shared). Bevel rule: normals before every bevel (since round 1), `edge_wear: false` on parts thinner than
+~5 cm (mudguards and their lip, deck grille frames, engine doors, lower rear doors, cable eyes, tow clevises, AA shield
+plates), no bevel on fittings under 8 cm.
 
 Olive drab (`olive_drab`, as m4_75) with the shared edge wear (`edge_break` 0.15), value shading by face slope (tops
 lighter than sides), dark turret base band, running gear x0.84, gun x0.92. Stars: hull sides (engine compartment),
@@ -221,6 +235,14 @@ tyres (`rubber`) and a raised dark hub cap.
   clamps, tow cable with eyes and clips along the left side, crowbar and jack on the right sponson; headlights moved
   to posts at the mudguard / glacis corners with bar guards and dark lenses; backlog items done too: darker tyres and
   a raised hub cap on the road wheels, AA shield in two plates with a bend. 9,958 tris. Barrels not lengthened.
+
+- **Touch-ups after critic-expert round 2** (`/data/art/work/panzer_lanes/critic/stuart_r2/critic_round2.md`, verdict
+  ready for David): lineup sheets re-rendered with the base 37 mm and ~1 m gaps (`lineup.png`, `stuart_lineup.png`);
+  crowbar moved under the hull-side star (z 1.29) in `steel_dark`; axe head `steel_dark`; shovel blade narrower with a
+  tapered, rounded point in `steel_dark`. Realism opt-in (above). Not done: the mudguard roll-down (a reversal, to David).
+
+- **Final tier-0 lineup** (2026-12-01): `01_lineup_with_pz4g_m4.png` re-rendered with the final pz2 / stuart and pz4g /
+  m4_75, base guns, ~1 m apart (3/4 approval light, game camera in-game light).
 
 ## Team plate (proposal for `data/view/models.json`)
 

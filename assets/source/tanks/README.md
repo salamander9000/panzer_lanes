@@ -201,7 +201,8 @@ with `center` [x, y, z] shade by the distance from that point (k0 within z0 m, k
 **Pz II Ausf. F** (`build_pz2.py`, `specs/pz2.json`, `specs/pz2_variants.json`; [design/models/pz2](../../../design/models/pz2/README.md)):
 same method and part types (imports `build_pz4g.py`), plus the Pz II running gear (`running_gear.suspension`: swing arm,
 quarter-elliptic leaf spring and bracket per wheel relative to the wheel centre; sprocket `disc_profile` + one toothed
-ring + `bolts`; idler `kind` disc or spoked). Deterministic for both builds. Variants: `Turret_<variant>` (base one
+ring + `bolts`; idler `kind` disc or spoked). Deterministic for both builds. Realism pass: opted in like pz4g
+(`paint.weathering` with the palette defaults). Variants: `Turret_<variant>` (base one
 marked `base`; others = the base part list minus `drop` plus `add`) and `Gun_<gun id>`. The variants spec's
 `data_proposal.tank` keys are applied over the tank data file in memory (stand-in while the file is missing), gun
 lengths from `data_proposal.guns` first; `check_variants.gd -- pz2 --proposal res://assets/source/tanks/specs/pz2_variants.json`
@@ -220,7 +221,10 @@ helpers of `build_m4_75.py` are copied in, @ 782809f, because both modules are b
 M3/M5 running gear (`build_wheels_stuart`: single tyred road wheels in VVSS bogies, return rollers on hull brackets,
 13-tooth sprocket with a pressed star hub (`star_ribs`), spoked trailing idler with `rim`, `spokes`, `arm`,
 `spring_housing`), the optional track `horn`, guns without a single tube (`profile: null` + `tip_y`, the twin .50),
-and `data_fallback` in the spec (shape values used with a WARN while `data/tanks/allies/stuart.json` is missing). Base
+and `data_fallback` in the spec: the measured shape the geometry follows (ring, gun axis, muzzle; the data file only
+feeds the CHECK lines, as build_pz2.py applies its proposal), variant gun lengths from the variants spec's
+`data_proposal.guns` first. Realism pass as m4_75: `paint.weathering`, `paint.weather_paint_scale`, part key
+`edge_wear: false`. Base
 boxes are bevelled with their normals updated (the B053 fix, from the start). The hull roof CHECK reads the first
 point of the part marked `roof`. The spec is written by `/data/art/work/panzer_lanes/stuart/tools/make_spec.py`
 (scratch); the variants spec's `data_proposal` (`guns`, `tank` = shape + configurations) is what

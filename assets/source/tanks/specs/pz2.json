@@ -18,6 +18,9 @@
  "paint": {
   "base": "dunkelgelb",
   "camo": "ger_late_patches",
+  "weathering": {
+   "_doc": "dust / mud mask in the vertex colour alpha with the palette.json weathering defaults (build_tank.weather_mask), as pz4g (realism pass, art_style 'Realism pass'); keys here would override single defaults."
+  },
   "markings": {
    "crosses": [
     {

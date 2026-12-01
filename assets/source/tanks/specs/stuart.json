@@ -41,6 +41,20 @@
   "base": "olive_drab",
   "camo": null,
   "edge_break": 0.15,
+  "weathering": {
+   "_doc": "realism pass (ADR 0035): palette.json defaults, overrides as m4_75: running gear factor 0.65 so the dark tyres keep their contrast; stars with a low floor",
+   "nodes": {
+    "WheelsL": 0.65,
+    "WheelsR": 0.65
+   },
+   "paint_min": {
+    "white": 0.08
+   }
+  },
+  "weather_paint_scale": {
+   "white": 0.4
+  },
+  "_weather_paint_scale": "stars take 40 % of the mask (as m4_75)",
   "markings": {
    "stars": [
     {
@@ -473,7 +487,8 @@
      2.23,
      1.205
     ]
-   ]
+   ],
+   "edge_wear": false
   },
   {
    "name": "fender_lip",
@@ -513,7 +528,8 @@
    ],
    "mirror": true,
    "bevel": 0.003,
-   "_doc": "turned-down outer edge of the mudguard"
+   "_doc": "turned-down outer edge of the mudguard",
+   "edge_wear": false
   },
   {
    "name": "driver_hatch",
@@ -907,7 +923,8 @@
    ],
    "mirror": true,
    "bevel": 0.008,
-   "_doc": "towing clevis on each shackle (front view, Hothead)"
+   "_doc": "towing clevis on each shackle (front view, Hothead)",
+   "edge_wear": false
   },
   {
    "name": "shovel_handle",
@@ -928,18 +945,81 @@
   },
   {
    "name": "shovel_blade",
-   "type": "obox",
-   "c": [
-    -0.98,
-    2.07,
-    1.271
-   ],
-   "size": [
-    0.2,
-    0.22,
-    0.025
-   ],
-   "bevel": 0.006
+   "type": "convex",
+   "paint": "steel_dark",
+   "_doc": "narrow blade tapering to a rounded point",
+   "points": [
+    [
+     -1.05,
+     1.98,
+     1.259
+    ],
+    [
+     -1.05,
+     1.98,
+     1.281
+    ],
+    [
+     -0.91,
+     1.98,
+     1.259
+    ],
+    [
+     -0.91,
+     1.98,
+     1.281
+    ],
+    [
+     -0.91,
+     2.08,
+     1.259
+    ],
+    [
+     -0.91,
+     2.08,
+     1.281
+    ],
+    [
+     -1.05,
+     2.08,
+     1.259
+    ],
+    [
+     -1.05,
+     2.08,
+     1.281
+    ],
+    [
+     -0.935,
+     2.15,
+     1.259
+    ],
+    [
+     -0.935,
+     2.15,
+     1.281
+    ],
+    [
+     -1.025,
+     2.15,
+     1.259
+    ],
+    [
+     -1.025,
+     2.15,
+     1.281
+    ],
+    [
+     -0.98,
+     2.18,
+     1.259
+    ],
+    [
+     -0.98,
+     2.18,
+     1.281
+    ]
+   ]
   },
   {
    "name": "axe_handle",
@@ -971,8 +1051,7 @@
     0.06,
     0.035
    ],
-   "paint": "metal_worn",
-   "bevel": 0.005
+   "paint": "steel_dark"
   },
   {
    "name": "tool_clamp",
@@ -1022,7 +1101,8 @@
     0.08
    ],
    "paint": "steel_dark",
-   "bevel": 0.008
+   "bevel": 0.008,
+   "edge_wear": false
   },
   {
    "name": "side_cable_eye",
@@ -1038,7 +1118,8 @@
     0.08
    ],
    "paint": "steel_dark",
-   "bevel": 0.008
+   "bevel": 0.008,
+   "edge_wear": false
   },
   {
    "name": "side_cable_clip",
@@ -1060,8 +1141,7 @@
      -0.95,
      0
     ]
-   },
-   "bevel": 0.006
+   }
   },
   {
    "name": "crowbar",
@@ -1069,16 +1149,17 @@
    "p0": [
     1.1400000000000001,
     -0.55,
-    1.36
+    1.29
    ],
    "p1": [
     1.1400000000000001,
     -1.8,
-    1.36
+    1.29
    ],
    "r": 0.015,
    "segs": 6,
-   "paint": "metal_worn"
+   "paint": "steel_dark",
+   "_doc": "below the hull-side star (star bottom z ~1.33)"
   },
   {
    "name": "jack",
@@ -1178,7 +1259,8 @@
      -0.22,
      0
     ]
-   }
+   },
+   "edge_wear": false
   },
   {
    "name": "deck_grille",
@@ -1239,7 +1321,8 @@
      -0.22,
      0
     ]
-   }
+   },
+   "edge_wear": false
   },
   {
    "name": "engine_door",
@@ -1255,7 +1338,8 @@
     0.012
    ],
    "mirror": true,
-   "bevel": 0.004
+   "bevel": 0.004,
+   "edge_wear": false
   },
   {
    "name": "fuel_cap",
@@ -1306,7 +1390,8 @@
     0
    ],
    "bevel": 0.005,
-   "_doc": "bolted access doors on the lower rear plate (Hothead rear photo)"
+   "_doc": "bolted access doors on the lower rear plate (Hothead rear photo)",
+   "edge_wear": false
   },
   {
    "name": "rear_lower_grille",
@@ -1712,7 +1797,8 @@
      -0.3,
      1.98
     ]
-   ]
+   ],
+   "edge_wear": false
   },
   {
    "name": "aa_shield_rear",
@@ -1750,7 +1836,8 @@
      -0.3,
      1.98
     ]
-   ]
+   ],
+   "edge_wear": false
   },
   {
    "name": "aa_shield_strut",

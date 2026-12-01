@@ -16,7 +16,10 @@
 1. `compare_photos.png`: the Bovington Ausf. F photo angles (front right, rear right); with the photos:
    `.../models_t0_2026-11-30/pz2_01_compare_photos.png`.
 2. `game_view_default.png`: follow camera pitch 55 deg, fov 40, 103 m (same camera as pz4g: a 5.92 m hull ~100 px at
-   2560x1440); the Pz II is 79-91 px long. `game_view_far.png`: 155 m, 52-61 px.
+   2560x1440); the Pz II is 79-91 px long. `game_view_far.png`: 155 m, 52-61 px. Since the realism opt-in both are
+   Godot captures with the shared tank surface shader and the duel light
+   (`/data/art/work/panzer_lanes/pz2/tools/capture_game.gd`); the close-ups and `variants.png` are Blender renders with
+   the weathering preview (`render_views.py --weathering preview`, a hint of the shader only).
 3. `closeup_front34.png`, `closeup_rear34.png`, `closeup_side.png`, `closeup_top.png` (approval light).
 4. `blueprint_overlay.png`: orthographic side / top / front / rear of the model with dimension lines (model only: the
    drawings' licences are unknown, so the version over the drawing with the silhouette distances is only in the review
@@ -203,6 +206,21 @@ superstructure sides and on the left half of the rear plate under the muffler (c
 r 0.10, tube r 0.08 -> 0.072. At the default game camera both are >= 2 px wide; the 20 mm ends at the hull nose
 (the real gun has no overhang), the 37 mm 0.5 m further, past the nose.
 
+## Realism pass (opt-in, 2026-12-01)
+
+Opted in like pz4g ([art_style "Realism pass"](../../specs/art_style.md#realism-pass-2026-12-01)): `paint.weathering`
+with the palette defaults (dust / mud mask in the vertex alpha); the `.glb.import` files already map `tank_palette` /
+`tank_track` to the shared ShaderMaterials on `tank_surface.gdshader` (same settings as pz4g's); the 64 px link track
+texture and the B053 bevel rule (normals before the bevel) come from the shared builder (`build_pz2.py` used
+`deterministic()` from the start). No shape or paint changes. `check_weathering.gd`: Hull alpha min / mean / max
+0.20 / 0.66 / 0.96, tracks 0.34, wheels 0.34-0.35, turret 0.86, gun 0.94 (pz4g: hull 0.77, tracks 0.36, wheels 0.37,
+turret 0.89). The hull is muddier than pz4g's because the whole Pz II hull side sits in the default `mud_high` band
+(up to 1.3 m, tuned on the 1.74 m Pz IV): in the Blender preview the camo on the hull sides and the dark tyres wash out
+to tan; in Godot (`/data/art/work/panzer_lanes/pz2/r4/gclose/`) the camo and the darker tyres still read. A per-tank
+`paint.weathering` override (e.g. `mud_high` [0.45, 0.6, 1.0]) is the lever if David finds it too dirty; not changed.
+Recipe points not applied (no look changes this step): small studs remain on the sprocket / idler hubs and the 37 mm
+gun plate, flat port marks on the visors; `edge_wear: false` on thin parts is an m4 module key, not in this builder.
+
 ## Known gaps (round 1)
 
 - Turret bin: on both F drawings, not on the Bovington tank (the photo comparison shows the difference).
@@ -250,3 +268,9 @@ Review renders and sheets: `/data/art/work/panzer_lanes/pz2/tools/` (`renders.py
   y up from the ring, z = -forward): on the bin lid `team_plate_position_m` [0.0, 0.49, 0.90], `size_m` [0.70, 0.50]
   (flat 0.80 x 0.59 top, clear of the cupola), or on the front roof between the cupola and the front edge [0.0, 0.53,
   -0.25], `size_m` [0.36, 0.30] (between the signal port and the vent). 9,972 triangles.
+- **Realism opt-in** (modeller, after the rebase on model-realism): `paint.weathering` (palette defaults) as pz4g; import
+  / material settings already as pz4g's; rebuilt (base and variants byte-identical between two builds), 9,972 triangles
+  (unchanged); game views re-captured in Godot with the surface shader, close-ups and variants re-rendered with the
+  weathering preview. Checks: `check_weathering.gd -- pz2` ok; `check_variants.gd -- pz2 --proposal ...` 2 / 0 failures;
+  without the proposal 2 / 2 failures (the data mismatch: ring 1.30 @ -0.10 vs the model's 1.37 @ +0.22, barrel 2.2 / 2.3
+  vs 1.58 / 2.08, gun_37 without `model.turret` f_37).
