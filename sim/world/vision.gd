@@ -197,24 +197,22 @@ static func high_polys(state: MatchState) -> Array[ConvexPoly]:
 
 ## True when the segment `a -> b` crosses any of [param polys] or a wreck hull of [param wrecks].
 static func segment_blocked(a: Vector2, b: Vector2, polys: Array[ConvexPoly], wrecks: Array[WreckState]) -> bool:
-	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y))
-	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y))
-	for p in polys:
-		if _box_miss(p, lo, hi):
+	var lo_x := minf(a.x, b.x)
+	var lo_y := minf(a.y, b.y)
+	var hi_x := maxf(a.x, b.x)
+	var hi_y := maxf(a.y, b.y)
+	for p in polys:   # the box test is inline: this runs for every pair of the wave brain's sight checks
+		if p.max_pt.x < lo_x or p.min_pt.x > hi_x or p.max_pt.y < lo_y or p.min_pt.y > hi_y:
 			continue
 		if Sweep.segment_vs_poly(a, b, p)["hit"]:
 			return true
 	for w in wrecks:
 		var p := w.poly
-		if _box_miss(p, lo, hi):
+		if p.max_pt.x < lo_x or p.min_pt.x > hi_x or p.max_pt.y < lo_y or p.min_pt.y > hi_y:
 			continue
 		if Sweep.segment_vs_poly(a, b, p)["hit"]:
 			return true
 	return false
-
-
-static func _box_miss(p: ConvexPoly, lo: Vector2, hi: Vector2) -> bool:
-	return p.max_pt.x < lo.x or p.min_pt.x > hi.x or p.max_pt.y < lo.y or p.min_pt.y > hi.y
 
 
 # --- wave units and structures (match mode): viewers and targets ----------------------------------------------------
@@ -352,16 +350,19 @@ static func _blocked_skip(state: MatchState, a: Vector2, b: Vector2, polys: Arra
 		skip_a: ConvexPoly, skip_b: ConvexPoly) -> bool:
 	if skip_a == null and skip_b == null:
 		return _blocked(state, a, b, polys, wrecks)
-	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y))
-	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y))
+	var lo_x := minf(a.x, b.x)
+	var lo_y := minf(a.y, b.y)
+	var hi_x := maxf(a.x, b.x)
+	var hi_y := maxf(a.y, b.y)
 	for p in polys:
-		if p == skip_a or p == skip_b or _box_miss(p, lo, hi):
+		if p == skip_a or p == skip_b or p.max_pt.x < lo_x or p.min_pt.x > hi_x or p.max_pt.y < lo_y or p.min_pt.y > hi_y:
 			continue
 		if Sweep.segment_vs_poly(a, b, p)["hit"]:
 			return true
 	for w in wrecks:
-		if _box_miss(w.poly, lo, hi):
+		var p := w.poly
+		if p.max_pt.x < lo_x or p.min_pt.x > hi_x or p.max_pt.y < lo_y or p.min_pt.y > hi_y:
 			continue
-		if Sweep.segment_vs_poly(a, b, w.poly)["hit"]:
+		if Sweep.segment_vs_poly(a, b, p)["hit"]:
 			return true
 	return smoke_blocked(state, a, b)

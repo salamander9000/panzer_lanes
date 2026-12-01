@@ -10,6 +10,7 @@ func _init() -> void:
 	var seed_value := 1
 	var tanks := 0
 	var print_events := false
+	var report_min := 0.0
 	var args := OS.get_cmdline_user_args()
 	var i := 0
 	while i < args.size():
@@ -28,6 +29,9 @@ func _init() -> void:
 				tanks = int(args[i])
 			"--print-events":
 				print_events = true
+			"--report":
+				i += 1
+				report_min = float(args[i])
 		i += 1
 	var db := DataDB.new()
 	var errors := db.load_dir("res://data")
@@ -57,14 +61,25 @@ func _init() -> void:
 	var counts: Dictionary = {}
 	var start := Time.get_ticks_msec()
 	var ticks := int(minutes * 60.0 * float(m.rules.tick_hz))
+	var report_ticks := int(report_min * 60.0 * float(m.rules.tick_hz))
+	var spawned := 0
+	var destroyed := 0
 	for _n in ticks:
+		if report_ticks > 0 and m.state.tick > 0 and m.state.tick % report_ticks == 0:
+			_report(m)
 		for e in m.step({}):
+			if e.type == &"unit_spawned":
+				spawned += 1
+			elif e.type == &"unit_destroyed" and not e.data["structure"]:
+				destroyed += 1
 			counts[String(e.type)] = int(counts.get(String(e.type), 0)) + 1
 			if print_events and not (e.type in [&"shell_hit", &"unit_shot", &"shell_expired", &"capture_progress"]):
 				print(JSON.stringify(e.to_dict()))
 		if m.state.winner >= 0:   # a finished match no longer steps (no events, the tick stays): stop looping
 			break
 	var ms := maxi(Time.get_ticks_msec() - start, 1)
+	if report_ticks > 0 and m.state.tick % report_ticks == 0:
+		_report(m)
 	var keys: Array = counts.keys()
 	keys.sort()
 	print("map %s seed %d: %d ticks (%.1f s sim) in %d ms (%.0f ticks/s)" % [map_id, seed_value, m.state.tick,
@@ -77,5 +92,40 @@ func _init() -> void:
 	for u in m.state.units:
 		if u.alive and not u.is_structure():
 			alive += 1
+	print("  vehicles spawned %d, destroyed %d" % [spawned, destroyed])
 	print("  units now %d (alive vehicles %d), winner %d (%d = draw), hash %d" % [m.state.units.size(), alive, m.state.winner, MatchState.DRAW, m.state_hash()])
 	quit(0)
+
+
+## `--report N`: every N sim minutes the living wave vehicles per team / lane: count, how many stand (have a target), the path range.
+func _report(m: Match) -> void:
+	var rows: Dictionary = {}
+	var by_def: Dictionary = {}
+	var alive := 0
+	var front := [0.0, 0.0]
+	var fighting := [0, 0]
+	for u in m.state.units:
+		if u.is_structure() or not u.is_active():
+			continue
+		alive += 1
+		if u.target_id >= 0:
+			front[u.team] += u.pos.x
+			fighting[u.team] += 1
+		by_def[u.def_id] = int(by_def.get(u.def_id, 0)) + 1
+		var key := "t%d lane%d" % [u.team, u.lane]
+		if not rows.has(key):
+			rows[key] = {"n": 0, "target": 0, "idle_end": 0, "x_min": INF, "x_max": -INF}
+		var r: Dictionary = rows[key]
+		r["n"] += 1
+		if u.target_id >= 0:
+			r["target"] += 1
+		r["x_min"] = minf(r["x_min"], u.pos.x)
+		r["x_max"] = maxf(r["x_max"], u.pos.x)
+	var keys: Array = rows.keys()
+	keys.sort()
+	print("-- %.1f min: %d vehicles alive %s; fighting: team 0 %d (mean x %.0f), team 1 %d (mean x %.0f)" % [
+			float(m.state.tick) / float(m.rules.tick_hz) / 60.0, alive, by_def, fighting[0],
+			front[0] / maxf(float(fighting[0]), 1.0), fighting[1], front[1] / maxf(float(fighting[1]), 1.0)])
+	for k: String in keys:
+		var r: Dictionary = rows[k]
+		print("   %s: %d alive, %d with a target, x %.0f .. %.0f" % [k, r["n"], r["target"], r["x_min"], r["x_max"]])

@@ -28,6 +28,8 @@ var release_tick: int = 0
 ## Lane index in [member MapDef.lanes] (-1 for a structure) and the wave number (0-based, -1 for a structure).
 var lane: int = -1
 var wave: int = -1
+## Lane column (fan-out slot, see [member MatchRules.fan_slots]); 0 for a structure.
+var slot: int = 0
 ## Distance walked along the lane path (from the team's spawn end).
 var path_s: float = 0.0
 var reload_left_s: float = 0.0
@@ -48,7 +50,7 @@ var own_poly: ConvexPoly = null
 
 ## A wave vehicle of [param p_team] about to leave [param p_pos] heading [param p_heading] at [param p_release_tick].
 static func make_vehicle(p_id: int, p_team: int, p_def: UnitDef, p_pos: Vector2, p_heading: float, p_lane: int,
-		p_wave: int, p_release_tick: int) -> UnitState:
+		p_wave: int, p_release_tick: int, p_slot: int = 0) -> UnitState:
 	var u := UnitState.new()
 	u.id = p_id
 	u.team = p_team
@@ -66,6 +68,7 @@ static func make_vehicle(p_id: int, p_team: int, p_def: UnitDef, p_pos: Vector2,
 	u.deploy_left_s = p_def.deploy_s
 	u.lane = p_lane
 	u.wave = p_wave
+	u.slot = p_slot
 	return u
 
 
@@ -127,6 +130,7 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_int(release_tick)
 	ctx.put_int(lane)
 	ctx.put_int(wave)
+	ctx.put_int(slot)
 	ctx.put_float(path_s)
 	ctx.put_float(reload_left_s)
 	ctx.put_float(deploy_left_s)

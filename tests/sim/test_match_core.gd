@@ -47,12 +47,14 @@ func _of(events: Array[SimEvent], type: StringName) -> Array[SimEvent]:
 	return SimTestUtil.of_type(events, type)
 
 
-## A released wave vehicle on lane 0 (the road) at world x, facing along its walk direction.
-func _on_lane(m: Match, def_id: String, team: int, x: float) -> UnitState:
+## A released wave vehicle on lane 0 (the road) at world x, facing along its walk direction, in fan-out column [param slot].
+func _on_lane(m: Match, def_id: String, team: int, x: float, slot: int = 0) -> UnitState:
 	var def: UnitDef = m.state.unit_defs[def_id]
 	var s := x + 245.0 if team == 0 else 245.0 - x
-	var u := UnitState.make_vehicle(m.state.next_unit_id, team, def, Vector2(x, 0.0), deg_to_rad(90.0 if team == 0 else 270.0),
-			0, 0, 0)
+	var path: LanePath = m.state.lane_paths[team][0]
+	var u := UnitState.make_vehicle(m.state.next_unit_id, team, def,
+			path.pos_offset(s, LanePath.slot_offset(slot, m.state.match_rules.fan_spacing_m)),
+			deg_to_rad(90.0 if team == 0 else 270.0), 0, 0, 0, slot)
 	u.released = true
 	u.path_s = s
 	m.state.next_unit_id += 1
@@ -286,6 +288,78 @@ func test_units_are_released_at_the_spawn_and_stack_up_behind_each_other() -> vo
 	assert_true(by_lane.has("prev"))
 
 
+func test_wave_units_fan_out_into_lane_columns() -> void:
+	var m := _match()
+	_run(m, 1000)   # wave 0 spawned at tick 900; its first units of lane 0 are released by now
+	var lane0: Array[UnitState] = []
+	for u in m.state.units:
+		if not u.is_structure() and u.team == 0 and u.lane == 0 and u.wave == 0:
+			lane0.append(u)
+	assert_eq(lane0.size(), 4)
+	var slots: Array[int] = []
+	for u in lane0:
+		slots.append(u.slot)
+	assert_eq(slots, [0, 1, 2, 0] as Array[int], "slot = place in the wave modulo fan_slots")
+	assert_eq(LanePath.slot_offset(0, 4.0), 0.0)
+	assert_eq(LanePath.slot_offset(1, 4.0), 4.0)
+	assert_eq(LanePath.slot_offset(2, 4.0), -4.0)
+	assert_eq(LanePath.slot_offset(3, 4.0), 8.0)
+	# on the road (z = 0) heading east, the right-hand side is +z: column 1 walks 4 m south, column 2 4 m north of the line
+	for u in lane0:
+		if u.released and u.path_s > 0.0 and u.path_s < 100.0:
+			assert_almost_eq(u.pos.y, LanePath.slot_offset(u.slot, 4.0), 0.001, "unit %d in column %d" % [u.id, u.slot])
+
+
+func test_a_stopped_leader_blocks_only_its_own_column() -> void:
+	var m := _match()
+	var leader := _on_lane(m, "opel_blitz", 0, -200.0, 0)
+	leader.def.speed_mps = 0.0   # a parked leader (this match's own def)
+	var beside := _on_lane(m, "sdkfz222", 0, -230.0, 1)
+	var behind := _on_lane(m, "m3_halftrack", 0, -230.0, 0)   # same column as the leader, a half-track def of the other side: fine
+	_run(m, 300)
+	assert_gt(beside.pos.x, leader.pos.x + 20.0, "the other column drives past")
+	assert_lte(behind.path_s, leader.path_s - m.state.match_rules.follow_gap_m + 0.001, "the same column queues behind")
+
+
+func test_a_unit_walks_on_until_the_target_is_inside_the_stop_range() -> void:
+	var m := _match()
+	var mg := _on_lane(m, "sdkfz251_1", 0, -75.0)
+	var truck := _on_lane(m, "opel_blitz", 1, 0.0)
+	truck.def.speed_mps = 0.0
+	var mr := m.state.match_rules
+	var range_m := mg.def.gun.max_range_m
+	var radius := 0.5 * minf(truck.def.length_m, truck.def.width_m)
+	m.step({})
+	assert_eq(mg.target_id, truck.id, "targeted at 75 m, in range 80 m")
+	assert_gt(mg.speed, 0.0, "but still walking: 75 m is outside the stop range")
+	var fired_moving := _of(_run(m, 40), &"unit_shot").filter(func(e: SimEvent) -> bool: return e.data["unit"] == mg.id)
+	assert_gt(fired_moving.size(), 0, "it fires on the way")
+	_run(m, 200)
+	assert_eq(mg.speed, 0.0)
+	var d := mg.pos.distance_to(truck.pos) - radius
+	assert_lte(d, range_m * mr.stop_range_frac + 0.001, "stopped inside the stop range")
+	assert_gt(d, range_m * mr.stop_range_frac - mg.def.speed_mps / 30.0 - 0.001, "and just inside it")
+
+
+func test_waves_without_tanks_do_not_pile_up() -> void:
+	var m := _match()
+	var spawned := 0
+	var destroyed := 0
+	for i in 10800:   # 6 minutes (it was 100+ living vehicles before the fix: columns queued behind a leader out of range)
+		for e in m.step({}):
+			if e.type == &"unit_spawned":
+				spawned += 1
+			elif e.type == &"unit_destroyed" and not e.data["structure"]:
+				destroyed += 1
+	var alive := 0
+	for u in m.state.units:
+		if u.is_active() and not u.is_structure():
+			alive += 1
+	assert_gt(spawned, 150)
+	assert_lte(alive, 40, "a bounded number of living vehicles")
+	assert_gte(destroyed, spawned - 45, "the waves destroy each other")
+
+
 # --- wave brain: targets -----------------------------------------------------------------------------------------------
 
 func test_target_priority_units_then_bunkers_then_hq_then_tanks() -> void:
@@ -302,16 +376,16 @@ func test_target_priority_units_then_bunkers_then_hq_then_tanks() -> void:
 	m.step({})   # a thinking tick (tick 0)
 	assert_eq([shooter.target_kind, shooter.target_id], ["unit", truck.id], "a wave unit first, though a bunker is nearer")
 	Units.destroy(m.state, truck, -1, -1, truck.pos, [] as Array[SimEvent])
-	_run(m, 12)
+	_run(m, 15)
 	assert_eq([shooter.target_kind, shooter.target_id], ["unit", bunker.id], "then the nearest bunker, before the tank")
 	Units.destroy(m.state, bunker, -1, -1, bunker.pos, [] as Array[SimEvent])
-	_run(m, 12)
+	_run(m, 15)
 	assert_eq(shooter.target_id, bunker2.id, "the other bunker")
 	Units.destroy(m.state, bunker2, -1, -1, bunker2.pos, [] as Array[SimEvent])
-	_run(m, 12)
+	_run(m, 15)
 	assert_eq([shooter.target_kind, shooter.target_id], ["tank", enemy_tank.id], "the HQ is immune (its depot is held): the tank")
 	m.state.depots[1].owner = 0   # team 0 holds depot_e: the east HQ can be damaged
-	_run(m, 12)
+	_run(m, 15)
 	assert_eq([shooter.target_kind, shooter.target_id], ["unit", hq.id], "a damageable HQ before tanks")
 
 
@@ -326,11 +400,11 @@ func test_a_unit_only_targets_what_its_team_sees() -> void:
 	far.pos = Vector2(25, 0)   # 85 m: seen, but beyond the MG's 80 m range
 	far.prev_pos = far.pos
 	far.path_s = 245.0 - 25.0
-	_run(m, 12)
+	_run(m, 15)
 	assert_eq(shooter.target_id, -1, "seen but out of the MG range (80 m)")
 	far.pos = Vector2(10, 0)
 	far.path_s = 235.0
-	_run(m, 12)
+	_run(m, 15)
 	assert_eq(shooter.target_id, far.id, "seen and in range")
 
 
@@ -354,7 +428,7 @@ func test_a_blocked_view_hides_the_target() -> void:
 func test_at_halftrack_deploys_before_it_fires() -> void:
 	var m := _match()
 	var at := _on_lane(m, "sdkfz251_22", 0, -60.0)
-	var truck := _on_lane(m, "opel_blitz", 1, 0.0)   # 60 m ahead on the road
+	var truck := _on_lane(m, "opel_blitz", 1, -30.0)   # 30 m ahead on the road: inside the stop range
 	truck.def.speed_mps = 0.0
 	var events := _run(m, 150)
 	var shots := _of(events, &"unit_shot").filter(func(e: SimEvent) -> bool: return e.data["unit"] == at.id)
@@ -373,7 +447,7 @@ func test_at_halftrack_has_a_narrow_arc() -> void:
 	m.step({})
 	assert_eq(at.target_id, -1, "a target outside the arc is not engaged")
 	var ahead := _at(m, "sdkfz251_1", 1, Vector2(-10, 0), 270.0)
-	_run(m, 12)
+	_run(m, 15)
 	assert_eq(at.target_id, ahead.id)
 	assert_not_null(side)
 
@@ -557,7 +631,7 @@ func test_unit_faces_and_the_armour_boundary() -> void:
 	down.id = m.state.next_shell_id
 	m.state.next_shell_id += 1
 	m.state.shells.append(down)
-	var hit_roof := _of(_run(m, 12), &"shell_hit")
+	var hit_roof := _of(_run(m, 15), &"shell_hit")
 	assert_eq(hit_roof.size(), 1)
 	assert_eq(hit_roof[0].data["face"], "roof")
 	# armour exactly at penetration: a pen of 60 mm against the pillbox's 60 mm plate is a full pen, 59.99 is a partial

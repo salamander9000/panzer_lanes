@@ -25,7 +25,7 @@ changing the duel / sandbox (and its pinned hashes) and so that gold and match b
   shells (owner -1, `owner_unit` set), so armour and damage are the tanks' code. Dead vehicles are ghosts for a few
   seconds, then removed (no wrecks). Units never hit their own team.
 - **Wave brain** (`sim/ai/wave_brain.gd`) targets only what its team sees: waves > bunkers > HQ (when damageable) >
-  tanks, nearest then lowest id; it thinks every 0.4 s. Units are viewers for their team's vision and fog.
+  tanks, nearest then lowest id; it thinks every 0.5 s. Units are viewers for their team's vision and fog.
 - **Respawn** reuses the tank's `TankState` (same id, def, crew) at its team's spawn after `respawn_s[tier]`; the
   old wreck stays a separate `WreckState`.
 

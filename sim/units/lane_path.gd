@@ -34,6 +34,18 @@ func pos_at(s: float) -> Vector2:
 	return points[i].lerp(points[i + 1], clampf((s - cum[i]) / seg_len, 0.0, 1.0))
 
 
+## The point after walking [param s] metres, [param offset] metres to the right of the walking direction (negative = left).
+func pos_offset(s: float, offset: float) -> Vector2:
+	var d := dir_at(s)
+	return pos_at(s) + Vector2(-d.y, d.x) * offset
+
+
+## Lateral offset (m) of fan-out column [param slot]: 0, then +spacing, -spacing, +2 spacing, ...
+@warning_ignore("integer_division")
+static func slot_offset(slot: int, spacing_m: float) -> float:
+	return float((slot + 1) / 2) * spacing_m * (1.0 if slot % 2 == 1 else -1.0)
+
+
 ## Unit direction of the path at [param s] (the last segment's past the end).
 func dir_at(s: float) -> Vector2:
 	var i := _segment(s)

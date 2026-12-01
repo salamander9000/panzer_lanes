@@ -40,8 +40,10 @@ static func _spawn_wave(state: MatchState, team: int, events: Array[SimEvent]) -
 			var def: UnitDef = state.unit_defs[side_units[slots[k]]]
 			var path: LanePath = state.lane_paths[team][lane]
 			var release := state.tick + (k * lanes + lane) * mr.release_spacing_ticks
-			var u := UnitState.make_vehicle(state.next_unit_id, team, def, path.pos_at(0.0),
-					SimMath.heading_of(path.dir_at(0.0)), lane, wave, release)
+			var slot := k % mr.fan_slots
+			var u := UnitState.make_vehicle(state.next_unit_id, team, def,
+					path.pos_offset(0.0, LanePath.slot_offset(slot, mr.fan_spacing_m)),
+					SimMath.heading_of(path.dir_at(0.0)), lane, wave, release, slot)
 			state.next_unit_id += 1
 			state.units.append(u)
 			(ids[lane] as Array).append(u.id)

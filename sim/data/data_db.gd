@@ -3310,7 +3310,7 @@ const _MATCH_RULES_SCHEMA: Dictionary = {
 	"respawn_s": "arr",
 	"respawn_ring_m": "nonneg",
 	"wave_wreck_s": "nonneg",
-	"brain": {"think_s": "pos", "follow_gap_m": "nonneg", "aim_tolerance_deg": "nonneg"},
+	"brain": {"think_s": "pos", "follow_gap_m": "nonneg", "aim_tolerance_deg": "nonneg", "fan_slots": "int+", "fan_spacing_m": "nonneg", "stop_range_frac": "frac"},
 }
 const _MATCH_SLOTS: Array[String] = ["armoured_car", "halftrack", "at_halftrack", "truck"]
 

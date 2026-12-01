@@ -30,6 +30,13 @@ var respawn_ring_m: float = 0.0
 var wave_wreck_ticks: int = 0
 var think_ticks: int = 1
 var follow_gap_m: float = 0.0
+## Lane columns side by side: a wave's units take slot k % fan_slots, slot 0 on the lane line, then alternately right / left,
+## fan_spacing_m apart (a lane is 12 m wide). Each column keeps its own follow gap, so a stopped leader blocks only its column.
+var fan_slots: int = 1
+var fan_spacing_m: float = 0.0
+## A unit with a target keeps walking until the target's near side is within this fraction of its weapon's `max_range_m`
+## (it fires on the way), so the column behind it closes up and can shoot too.
+var stop_range_frac: float = 1.0
 var aim_tolerance_rad: float = 0.0
 
 
@@ -72,6 +79,9 @@ static func from_dict(d: Dictionary, tick_hz: int) -> MatchRules:
 	var b: Dictionary = d["brain"]
 	r.think_ticks = maxi(roundi(float(b["think_s"]) * hz), 1)
 	r.follow_gap_m = float(b["follow_gap_m"])
+	r.fan_slots = int(b["fan_slots"])
+	r.fan_spacing_m = float(b["fan_spacing_m"])
+	r.stop_range_frac = float(b["stop_range_frac"])
 	r.aim_tolerance_rad = deg_to_rad(float(b["aim_tolerance_deg"]))
 	return r
 

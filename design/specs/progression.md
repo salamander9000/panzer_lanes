@@ -412,7 +412,7 @@ Code: `sim/units/` (`unit_def.gd`, `unit_state.gd`, `depot_state.gd`, `match_rul
 `depots.gd`, `respawn.gd`, `units.gd`), `sim/ai/wave_brain.gd`, and additions to `match.gd` / `match_state.gd` / `match_setup.gd`, `shells.gd`, `shell_state.gd`,
 `collision.gd`, `vision.gd`, `vision_shape.gd`, `abilities.gd` (depot heal), `tank_state.gd` / `tank_def.gd`, `data_db.gd`. Data: `data/units/*.json`
 (8 wave vehicles + `at_bunker`, `pillbox`, `hq`) and `data/rules/match.json` ([schema](../../data/README.md#unitsidjson-and-rulesmatchjson-match-core)).
-Tests `tests/sim/test_match_core.gd` (41), `tests/unit/test_data_units.gd` (8). Headless smoke: `tools/match_smoke.sh [--map lanes_01] [--minutes 3]
+Tests `tests/sim/test_match_core.gd` (45), `tests/unit/test_data_units.gd` (8). Headless smoke: `tools/match_smoke.sh [--map lanes_01] [--minutes 3]
 [--seed 1] [--tanks 0|1|2] [--print-events]` (idle tanks, waves fight each other; prints event counts, depots, winner, state hash).
 
 **Switch.** `MatchSetup.match_rules = true` (default false). With it off nothing changes: no new state is hashed (`TankState`, `ShellState` and `MatchState` add
@@ -439,9 +439,9 @@ AT half-track on every 3rd wave, truck), plus `wave_growth` extras (+1 half-trac
 lanes interleaved; `unit_spawned`). A team's side = the side of its first seat's tank, else `default_sides`. Unit ids in the data are the model names. Dead vehicles
 stay as non-colliding, un-hittable wrecks for `wave_wreck_s` (8 s) and are then removed (`unit_removed`); structures stay (rubble = their obstacle).
 
-**Wave brain** ([`WaveBrain`](../../sim/ai/wave_brain.gd)): on every `think_s` (0.4 s) tick an armed unit picks from what its team sees (`Vision.team_visible_units` / `team_visible_enemies`) and can reach
-(range to the near side, inside the weapon arc): enemy vehicles, then bunkers, then the HQ (only while damageable), then tanks; nearest, then lowest id. A unit with a target stands still (AT half-tracks count `deploy_s` down; it restarts when they move);
-without one it walks its lane at its speed, `follow_gap_m` behind the unit released before it on the lane, and stays at the end of the path. Trucks never stop for a target. `UnitFire`: traverse within the arc, fire when loaded, deployed, aimed within `aim_tolerance_deg` and in range;
+**Wave brain** ([`WaveBrain`](../../sim/ai/wave_brain.gd)): on every `think_s` (0.5 s) tick an armed unit picks from what its team sees (`Vision.team_visible_units` / `team_visible_enemies`) and can reach
+(range to the near side, inside the weapon arc): enemy vehicles, then bunkers, then the HQ (only while damageable), then tanks; nearest, then lowest id. A unit with a target walks on until the target's near side is within `stop_range_frac` (0.5) of its weapon's range, firing on the way, then stands still (AT half-tracks count `deploy_s` down; it restarts when they move);
+without a target it walks its lane at its speed. A wave's units take lane columns side by side (`fan_slots` 3: slot = place in the wave mod 3, on the lane line, then +4 m, -4 m: `fan_spacing_m`), and each column keeps `follow_gap_m` behind the unit released before it in the same column, so a stopped leader blocks only its own column. A unit stays at the end of the path. Trucks never stop for a target. `UnitFire`: traverse within the arc, fire when loaded, deployed, aimed within `aim_tolerance_deg` and in range;
 two rng draws per shot (yaw, elevation, within the gun's dispersion), a normal `ShellState` (`owner` -1, `owner_unit`).
 
 **Shells and armour.** Tank and unit shells hit a vehicle's one box (0..height, faces by its heading, `roof` from above) with `Armour.resolve` on its flat plate (slope 0), same pen / damage spread draws. A shell stopped by an obstacle
@@ -477,7 +477,9 @@ Depot bunker = the nearest free bunker of the same team within `bunker_max_m` (6
 | `collision` | a tank against a wave vehicle: `kind` `obstacle`, `obstacle` `unit_<id>` |
 A structure hit by a shell gives `shell_hit` (no `shell_expired`); a friendly or immune hit gives `shell_expired` on the obstacle. All hits of a tick are simultaneous: a structure alive when the shell phase began takes every shell of that tick (hp clamps at 0, one `unit_destroyed`); only one destroyed in an earlier tick just stops the shell.
 
-**Decisions**: [ADR 0033](../decisions/0033-match-units-in-the-sim.md). Calibration (estimated): MG damage 4 so chips round to 0 on any tank; bunker 700 hp / 80 mm (9 hits of a pen-92 gun), pillbox 500 / 60, HQ 3000 / 60 (38 hits). Units are kinematic (no acceleration), a dead vehicle is a ghost for 8 s, the brain thinks every 0.4 s, no friendly fire on own units (tank shells fly through own units, still hit own tanks).
+**Pile-up fix (wavefix).** Before it, a leader stopped at its weapon's maximum range blocked the whole lane behind it (12 m gaps, out of range and often out of sight), so the columns could not shoot: 3 min 49 vehicles alive, 6 min 106, 12 min 265, 15 min 363 (no tanks, seed 1; 257 of 620 destroyed, 216 ticks/s). Now columns plus the stop range: 3 / 6 / 9 / 12 / 15 min = 21 / 22 / 24 / 31 / 33 alive (seeds 1-3: at most 34), 587-593 of 620 destroyed. The fronts still swing about 100-150 m round the centre as one side wins a wave and the next arrives. `tools/match_smoke.sh --report N` prints the living vehicles per team and lane, who is fighting and the mean x of each side.
+
+**Decisions**: [ADR 0033](../decisions/0033-match-units-in-the-sim.md). Calibration (estimated): MG damage 4 so chips round to 0 on any tank; bunker 700 hp / 80 mm (9 hits of a pen-92 gun), pillbox 500 / 60, HQ 3000 / 60 (38 hits). Units are kinematic (no acceleration), a dead vehicle is a ghost for 8 s, the brain thinks every 0.5 s, no friendly fire on own units (tank shells fly through own units, still hit own tanks).
 **Open**: later-war unit bands by time ("waves get later-war units"), wave units' crew XP / gold (economy), whether a tank shell should hit friendly tanks in match mode, call-in / support structures, `front_01` (6 depots, 3 lanes) runs but is not tuned.
 
 

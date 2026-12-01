@@ -10,8 +10,8 @@ extends RefCounted
 ## [method Depots.hq_damageable]), then enemy tanks; within a class the nearest (centre to centre), then the lowest id. A target
 ## that died is dropped at once. **Movement** (vehicles only, kinematic along the lane path): a unit with a target stands still
 ## (and counts its `deploy_s` down, which restarts when it moves again); otherwise it walks the lane at its speed, keeping
-## `follow_gap_m` (path distance) behind the active friendly vehicle of its lane released just before it (the one ahead; nobody
-## overtakes, so id order is path order), and stops at the end of the
+## `follow_gap_m` (path distance) behind the active friendly vehicle of its lane column (fan-out slot) released just before it (the one ahead; nobody
+## overtakes in a column, so id order is path order), and stops at the end of the
 ## path, where it fights what it sees (the enemy bunkers and HQ). The heading follows the path at the unit's turn rate. Trucks
 ## have no weapon: they never stop for a target.
 ##
@@ -109,22 +109,30 @@ static func _pick(state: MatchState, u: UnitState, views: Dictionary) -> void:
 	u.target_id = best_id
 
 
+## True when [param u]'s target is within `stop_range_frac` of its weapon range (near side): time to stand and fire.
+static func _close_enough(state: MatchState, u: UnitState) -> bool:
+	var tgt := target_of(state, u)
+	if tgt.is_empty():
+		return false
+	return u.pos.distance_to(tgt["pos"]) - float(tgt["radius"]) <= u.def.gun.max_range_m * state.match_rules.stop_range_frac
+
+
 static func _move_all(state: MatchState, rules: SimRules) -> void:
 	# the unit ahead of a vehicle is the active friendly vehicle of its lane released before it (the previous id): the follow gap
 	# means nobody overtakes, so id order is path order
-	var ahead: Dictionary = {}   # lane * 2 + team -> the last vehicle of that lane seen in id order
+	var ahead: Dictionary = {}   # (lane * 2 + team) * fan_slots + slot -> the last vehicle of that lane seen in id order
 	var gap := state.match_rules.follow_gap_m
 	for u in state.units:
 		if not u.is_active() or u.is_structure():
 			continue
-		var key := u.lane * 2 + u.team
+		var key := (u.lane * 2 + u.team) * state.match_rules.fan_slots + u.slot
 		var front: UnitState = ahead.get(key)
 		ahead[key] = u
 		u.prev_pos = u.pos
 		u.prev_heading = u.heading
 		var def := u.def
 		var path: LanePath = state.lane_paths[u.team][u.lane]
-		var stop := def.gun != null and u.target_id >= 0
+		var stop := def.gun != null and u.target_id >= 0 and _close_enough(state, u)
 		if def.deploy_s > 0.0:
 			u.deploy_left_s = maxf(u.deploy_left_s - rules.dt, 0.0) if stop else def.deploy_s
 		var step_m := 0.0
@@ -133,8 +141,9 @@ static func _move_all(state: MatchState, rules: SimRules) -> void:
 			if front != null:
 				step_m = minf(step_m, maxf(front.path_s - u.path_s - gap, 0.0))
 			u.path_s = minf(u.path_s + step_m, path.length)
-			u.pos = path.pos_at(u.path_s)
 		u.speed = step_m / rules.dt
-		var want := SimMath.heading_of(path.dir_at(u.path_s))
-		var turn := def.turn_rad_s * rules.dt
-		u.heading = SimMath.wrap_angle(u.heading + clampf(SimMath.angle_diff(u.heading, want), -turn, turn))
+		if step_m > 0.0:   # a standing unit keeps its place and heading (the path lookups are the cost of this loop)
+			u.pos = path.pos_offset(u.path_s, LanePath.slot_offset(u.slot, state.match_rules.fan_spacing_m))
+			var want := SimMath.heading_of(path.dir_at(u.path_s))
+			var turn := def.turn_rad_s * rules.dt
+			u.heading = SimMath.wrap_angle(u.heading + clampf(SimMath.angle_diff(u.heading, want), -turn, turn))

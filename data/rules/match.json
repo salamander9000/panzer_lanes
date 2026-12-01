@@ -1,7 +1,7 @@
 {
   "id": "match",
   "source": "estimated",
-  "note": "Match rules of the Phase 3 match core (design/specs/progression.md 'Death and respawn', 'Waves', 'Depots and HQ'; sim/units/match_rules.gd). Only used when a match is set up with match_rules on. All values are first guesses, clean round numbers, tuned by feel and batches. composition: units per lane per wave by slot, in release order (the slot -> unit id comes from sides); every_n_waves = only every n-th wave (the 3rd, 6th, ...). wave_growth: +add_per_lane of that slot per lane every every_s seconds of match time, at most max_add. The side of a team is the side of its first seat's tank, else default_sides[team]. structures: objective kind -> unit def (labels override by objective label). depot: capture progress per second is 1 / capture_s, decay per second without a capturer is capture_decay_per_s, heal_frac_s is the fraction of max hp per second an owner tank heals inside the ring, a capture_progress event is sent every progress_event_s while it changes, bunker_max_m is how far from a depot its bunker may stand. hq_needs_depot: an HQ can only be damaged while an enemy holds one of its side's depots. respawn_s: seconds by tank tier 0..5. respawn_ring_m: a team's tanks respawn by seat order (the n-th of the team): at the n-th entry of the map's `hq` start list for that team when it has one, else on rings of this radius (m) round its spawn, six places per ring. wave_wreck_s: how long a destroyed wave unit stays before it is removed. brain: wave brain think interval, the follow gap (centre to centre, m) behind the unit ahead, and how well the weapon must point at the target before it fires.",
+  "note": "Match rules of the Phase 3 match core (design/specs/progression.md 'Death and respawn', 'Waves', 'Depots and HQ'; sim/units/match_rules.gd). Only used when a match is set up with match_rules on. All values are first guesses, clean round numbers, tuned by feel and batches. composition: units per lane per wave by slot, in release order (the slot -> unit id comes from sides); every_n_waves = only every n-th wave (the 3rd, 6th, ...). wave_growth: +add_per_lane of that slot per lane every every_s seconds of match time, at most max_add. The side of a team is the side of its first seat's tank, else default_sides[team]. structures: objective kind -> unit def (labels override by objective label). depot: capture progress per second is 1 / capture_s, decay per second without a capturer is capture_decay_per_s, heal_frac_s is the fraction of max hp per second an owner tank heals inside the ring, a capture_progress event is sent every progress_event_s while it changes, bunker_max_m is how far from a depot its bunker may stand. hq_needs_depot: an HQ can only be damaged while an enemy holds one of its side's depots. respawn_s: seconds by tank tier 0..5. respawn_ring_m: a team's tanks respawn by seat order (the n-th of the team): at the n-th entry of the map's `hq` start list for that team when it has one, else on rings of this radius (m) round its spawn, six places per ring. wave_wreck_s: how long a destroyed wave unit stays before it is removed. brain: wave brain think interval, the follow gap (path distance, m) behind the unit ahead in its lane column, fan_slots / fan_spacing_m (lane columns of a wave, m apart), stop_range_frac (a unit with a target walks on until it is within this fraction of its weapon range), and how well the weapon must point at the target before it fires.",
   "estimated": ["first_wave_s", "wave_interval_s", "release_spacing_s", "composition", "wave_growth", "capture_s", "capture_decay_per_s", "depot_heal_per_s", "progress_event_s", "bunker_max_m", "respawn_s", "respawn_ring_m", "wave_wreck_s", "brain"],
   "first_wave_s": 30,
   "wave_interval_s": 30,
@@ -33,8 +33,11 @@
   "respawn_ring_m": 8,
   "wave_wreck_s": 8,
   "brain": {
-    "think_s": 0.4,
+    "think_s": 0.5,
     "follow_gap_m": 12,
+    "fan_slots": 3,
+    "fan_spacing_m": 4,
+    "stop_range_frac": 0.5,
     "aim_tolerance_deg": 3
   }
 }
