@@ -180,9 +180,11 @@ def unwrap(uniq, cfg):
 		uvl = bm.loops.layers.uv["atlas"]
 		for isl in bmesh_utils.bmesh_linked_uv_islands(bm, uvl):
 			islands += 1
-			area = sum(f.calc_area() for f in isl) or 1.0
-			nz = sum(f.normal.z * f.calc_area() for f in isl) / area
+			area = sum(f.calc_area() for f in isl)
+			nz = sum(f.normal.z * f.calc_area() for f in isl) / max(area, 1e-9)
 			s = f_node * (uc["down_facing"] if nz < -0.35 else 1.0)
+			if area < 1e-5:  # degenerate (zero-area) faces: average_islands_scale can blow them up to the whole tile
+				s = 0.0
 			if s == 1.0:
 				continue
 			loops = [l for f in isl for l in f.loops]
@@ -250,6 +252,31 @@ def unwrap(uniq, cfg):
 		used.append(float(a2.sum()))
 	d = float(np.median(dens))
 	log("unwrap: %d islands, density %.0f px/m (%.1f mm/px), full-weight meshes use %.0f %% of the atlas" % (islands, d, 1000.0 / d, 100 * sum(used)))
+	if os.environ.get("UNWRAP_DEBUG"):
+		for ob in uniq:
+			me = ob.data
+			uv = np.empty(len(me.loops) * 2, dtype=np.float32); me.uv_layers["atlas"].data.foreach_get("uv", uv)
+			uv = uv.reshape(-1, 2)
+			ls = np.empty(len(me.polygons), dtype=np.int32); me.polygons.foreach_get("loop_start", ls)
+			lt = np.empty(len(me.polygons), dtype=np.int32); me.polygons.foreach_get("loop_total", lt)
+			ar = np.empty(len(me.polygons), dtype=np.float32); me.polygons.foreach_get("area", ar)
+			nxt = np.arange(len(me.loops))
+			for s0, t in zip(ls, lt):
+				nxt[s0:s0 + t] = np.roll(np.arange(s0, s0 + t), -1)
+			a2 = 0.5 * np.abs(np.add.reduceat(uv[:, 0] * uv[nxt, 1] - uv[nxt, 0] * uv[:, 1], ls))
+			log("UVDBG %-28s faces %5d area3d %7.2f uvarea %.4f maxface_uv %.5f bbox %s" % (ob.name, len(ar), ar.sum(), a2.sum(), a2.max(), np.round(np.ptp(uv, 0), 3)))
+	if os.environ.get("UNWRAP_DEBUG"):
+		big = []
+		for ob in uniq:
+			bm = bmesh.new(); bm.from_mesh(ob.data); uvl = bm.loops.layers.uv["atlas"]
+			for isl in bmesh_utils.bmesh_linked_uv_islands(bm, uvl):
+				uvs = np.array([tuple(l[uvl].uv) for f in isl for l in f.loops])
+				ext_ = np.ptp(uvs, 0)
+				big.append((float(ext_.max()), ob.name, len(isl), float(sum(f.calc_area() for f in isl))))
+			bm.free()
+		big.sort(reverse=True)
+		for b_ in big[:8]:
+			log("ISLAND bbox %.4f %s faces %d area3d %.3f" % b_)
 	if os.environ.get("UNWRAP_ONLY"):
 		raise SystemExit(0)
 	return islands, d
@@ -1216,14 +1243,24 @@ def main():
 	base_obs = {o.name: o for o in files["base"][1]}
 	restore = {}
 	parts = {o.name: o for o in files.get("variants", (None, []))[1]}
-	for nm, ob in parts.items():
+	def attach_node(ob):
+		"""The node a part hangs under: guns posed for a turret variant (extras turret, ADR 0038 `Gun_<gun>_<turret>`)
+		under that variant's turret part, everything else under the base node named by `attach`."""
+		a = ob.get("attach", "Hull")
+		tv = str(ob.get("turret", "base"))
+		if a == "Turret" and ob.get("slot") == "gun" and tv != "base" and "Turret_" + tv in parts \
+				and not parts["Turret_" + tv].get("base"):
+			return parts["Turret_" + tv]
+		return base_obs.get(a)
+	# hulls / turrets / kits first, guns after (they may hang under a placed turret part)
+	for nm, ob in sorted(parts.items(), key=lambda kv: (kv[1].get("slot") == "gun", kv[0])):
 		if ob.parent is not None:
 			continue
 		restore[ob] = (ob.parent, ob.matrix_parent_inverse.copy(), ob.matrix_basis.copy())
-		att = base_obs.get(ob.get("attach", "Hull"))
+		att = attach_node(ob)
 		if att is not None:
 			ob.matrix_world = att.matrix_world @ ob.matrix_basis
-	bpy.context.view_layer.update()
+		bpy.context.view_layer.update()
 	if "Gun" in base_obs and "Gun_kwk40_l48" in parts:
 		log("placement check Gun vs Gun_kwk40_l48: %.5f" % (base_obs["Gun"].matrix_world.translation - parts["Gun_kwk40_l48"].matrix_world.translation).length)
 	bake_obs = [o for o in uniq]
@@ -1241,21 +1278,33 @@ def main():
 				vis.remove(base_obs[base_name])
 			if new is not None and new not in vis:
 				vis.append(new)
+		var = str(ob.get("variant", ""))
 		if slot == "hull":
 			swap("Hull", ob)
+			if "Turret_" + var in parts and not parts["Turret_" + var].get("base"):  # conversion: its own superstructure
+				swap("Turret", parts["Turret_" + var])
+				swap("Gun", next((p for p in parts.values() if p.get("slot") == "gun" and str(p.get("turret")) == var), None))
 		elif slot == "turret":
 			swap("Turret", ob)
-			swap("Gun", parts.get("Gun_" + str(ob.get("gun", ""))))
+			g_ = parts.get("Gun_" + str(ob.get("gun", ""))) or next((p for p in parts.values() if p.get("slot") == "gun" and str(p.get("turret")) == var), None)
+			swap("Gun", g_)
+			if "Hull_" + var in parts and not parts["Hull_" + var].get("base"):
+				swap("Hull", parts["Hull_" + var])
 		elif slot == "gun":
 			swap("Gun", ob)
 			tv = str(ob.get("turret", "base"))
 			if tv != "base" and "Turret_" + tv in parts and not parts["Turret_" + tv].get("base"):
 				swap("Turret", parts["Turret_" + tv])
+				if "Hull_" + tv in parts:
+					swap("Hull", parts["Hull_" + tv])
 		else:
 			vis.append(ob)
 			fv = str(ob.get("for", "base"))
 			if fv != "base" and "Hull_" + fv in parts and not parts["Hull_" + fv].get("base"):
 				swap("Hull", parts["Hull_" + fv])
+				if "Turret_" + fv in parts:
+					swap("Turret", parts["Turret_" + fv])
+					swap("Gun", next((p for p in parts.values() if p.get("slot") == "gun" and str(p.get("turret")) == fv), None))
 		configs.append(([ob], vis + [o for o in tracks if o not in vis]))
 	for i, ob in enumerate(bake_obs):
 		ob.pass_index = i

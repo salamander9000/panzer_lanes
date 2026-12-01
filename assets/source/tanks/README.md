@@ -416,6 +416,10 @@ In-game look shots (real GPU, the game light and sky, the real `TankView` with v
   muffler; turret digits as plain sans strokes with an outline that follows the glyph, markings only on faces
   within ~21 deg of the marking plane (no squeezed copies on chamfers). Wheels now get full texel density. Check the
   on-screen colour with `python3 assets/source/tanks/measure_screen.py <frame.png>` (game camera, `--clean`).
+- **Conversions (ADR 0038, 2026-12-01)**: guns posed for a turret variant (`Gun_<gun>_<turret>`, extras `turret`)
+  are placed under that turret part; a conversion hull bakes its AO with its own superstructure (`Turret_<variant>`) and
+  gun, kits `for` a conversion with that hull and superstructure. Zero-area islands are collapsed before packing (one
+  degenerate M10 face pair had blown up to the whole tile). One 2048 atlas per family: pz4g 78 px/m, m4_75 80 px/m.
 - **Camo option** (`camo_option`, -> `<id>_albedo_camo.png`): `spray3` = ridged-noise bands of two colours over the
   base (pz4g: Olivgruen bands, thin Rotbraun lines), `patches` = hard-ish blobs (m4_75: US 1944 black over OD).
   Running gear excluded (`paint.camo_exclude_nodes`).
@@ -425,7 +429,7 @@ In-game look shots (real GPU, the game light and sky, the real `TankView` with v
   TEXCOORD_1 = palette UV, COLOR_0 kept, material `<id>_body` with a 512 px preview albedo embedded. Tracks, node
   names, hierarchy, extras, transforms and `Muzzle*` empties unchanged (`check_variants.gd` gives the same result as on the
   builder output). 1024 px: no visible difference at the game camera (100-200 px hull), softer chips close up.
-- **Debug**: `BAKE_DEBUG_MASKS=1` writes every mask as PNG to `<work>/<id>/masks/`; `UNWRAP_ONLY=1` stops after the
+- **Debug**: `BAKE_DEBUG_MASKS=1` writes every mask as PNG to `<work>/<id>/masks/`; `UNWRAP_DEBUG=1` logs UV area per mesh and the largest islands; `UNWRAP_ONLY=1` stops after the
   unwrap (island count, density).
 - **Not done yet**: hidden faces (hull floor, turret underside) still take atlas space; the decal geometry could be
   dropped from the builders once every tank is baked.
