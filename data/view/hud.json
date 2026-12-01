@@ -305,6 +305,17 @@
       0.75
     ]
   },
+  "name_tag": {
+    "note": "Name tags over the bot tanks of a match (game/ui/hud.gd): `text` % seat id, then `role_text` % role when the bot has one, in the ally or enemy colour. Allies always (alive, on screen), enemies only while the team sees them, drawn above their HP bar and name. above_m = metres above the turret top for an ally; enemy_lift_px = pixels the tag sits above an enemy's name. The own tank is not tagged. Pixels at 1920x1080.",
+    "enabled": true,
+    "font_size": 14,
+    "above_m": 3.4,
+    "enemy_lift_px": 24,
+    "text": "Bot %d",
+    "role_text": " \u00b7 %s",
+    "ally_color": [0.6, 0.82, 1.0, 1.0],
+    "enemy_color": [1.0, 0.55, 0.5, 1.0]
+  },
   "bot_debug": {
     "font_size": 16,
     "left_px": 18,
@@ -329,7 +340,10 @@
       0.1,
       0.95
     ],
-    "marker_font_size": 13
+    "marker_font_size": 13,
+    "tag_font_size": 13,
+    "match_text": "match bots (%s): %d seats, %d with errors",
+    "tag_text": "#%d %s L%d %s"
   },
   "hitbox_overlay": {
     "note": "F4 debug overlay (off by default, bound as the toggle_hitboxes input action; key is the label shown in the help text): the sim's hull box and turret box as wireframes over every drawn tank, a small cross (half-length cross_m) at the turret pivot and at the muzzle. Colours r,g,b,a 0..1; the lines ignore depth.",

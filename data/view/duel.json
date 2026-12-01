@@ -1,7 +1,7 @@
 {
   "id": "duel",
   "source": "estimated",
-  "note": "Duel scene driver and defaults (view only). max_steps_per_frame caps catch-up ticks per rendered frame so a slow frame cannot spiral; the leftover time is dropped. demo_gap_m: with --demo the player drives toward the target until this close (screenshots and playtests). default_opponent: who plays seat 1 (none = nobody, a one-seat match | still | easy | normal | hard). maps: the start panel Map choices (and --map=<id>): id, label, default_start (the Start option pre-selected), camera_margin_m (the follow camera focus stays within the map bounds + this many metres; absent = no limit, the duel arena keeps its old camera). max_fps: Engine.max_fps, 0 = not capped (V-Sync follows the display refresh). default_loadouts: tank id -> loadout {configuration, gun, kit, engine} the duel scene gives a seat of that tank (ADR 0019, 0026; pz4g starts with its stock short_75 / L/24, the duel keeps the long_75 configuration with the L/48 of before; m4_75: configuration gun_75 with its M3). sandbox_pen_spread_frac (estimated, David's idea 'random spread', IDEAS.md): the pen spread the sandbox switch applies to match.rules.armour.pen_spread_frac when on (+-10 %; off keeps the rules/armour.json value). sandbox_readout_range_m: the distance (m) the loadout panel's penetration numbers are read at. default_mode: duel | match (the start panel's Mode and the --mode= default); match_start: the start scenario a match uses (the map's `hq` start; --start= still wins).",
+  "note": "Duel scene driver and defaults (view only). max_steps_per_frame caps catch-up ticks per rendered frame so a slow frame cannot spiral; the leftover time is dropped. demo_gap_m: with --demo the player drives toward the target until this close (screenshots and playtests). default_opponent: who plays seat 1 (none = nobody, a one-seat match | still | easy | normal | hard). maps: the start panel Map choices (and --map=<id>): id, label, default_start (the Start option pre-selected), camera_margin_m (the follow camera focus stays within the map bounds + this many metres; absent = no limit, the duel arena keeps its old camera). max_fps: Engine.max_fps, 0 = not capped (V-Sync follows the display refresh). default_loadouts: tank id -> loadout {configuration, gun, kit, engine} the duel scene gives a seat of that tank (ADR 0019, 0026; pz4g starts with its stock short_75 / L/24, the duel keeps the long_75 configuration with the L/48 of before; m4_75: configuration gun_75 with its M3). sandbox_pen_spread_frac (estimated, David's idea 'random spread', IDEAS.md): the pen spread the sandbox switch applies to match.rules.armour.pen_spread_frac when on (+-10 %; off keeps the rules/armour.json value). sandbox_readout_range_m: the distance (m) the loadout panel's penetration numbers are read at. default_mode: duel | match (the start panel's Mode and the --mode= default); match_start: the start scenario a match uses (the map's `hq` start; --start= still wins). teams / default_teams (match mode, B127): the start panel's Teams option (shown for Mode Match; id `NvN`, the player + N-1 bot allies vs N bots; `1v1` is the one-seat-per-team match as before, with a match bot as the opponent) and its default (--teams=NvN).",
   "max_steps_per_frame": 5,
   "default_map": "duel_arena",
   "default_player_tank": "pz4g",
@@ -21,5 +21,11 @@
   ],
   "default_loadouts": {"pz4g": {"configuration": "long_75", "gun": "kwk40_l48"}, "m4_75": {"configuration": "gun_75"}},
   "default_mode": "duel",
-  "match_start": "hq"
+  "match_start": "hq",
+  "default_teams": "5v5",
+  "teams": [
+    {"id": "1v1", "label": "1 v 1"},
+    {"id": "3v3", "label": "3 v 3 (you + 2 bots vs 3 bots)"},
+    {"id": "5v5", "label": "5 v 5 (you + 4 bots vs 5 bots)"}
+  ]
 }

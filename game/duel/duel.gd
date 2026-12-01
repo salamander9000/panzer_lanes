@@ -13,7 +13,7 @@ extends Node3D
 ##
 ## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
 ## [--map=duel_arena|front_01|lanes_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
-## [--mode=duel|match] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
+## [--mode=duel|match] [--teams=1v1|3v3|5v5] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
 ## [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
 ## **The sandbox (roadmap 2.5):** one [SandboxSettings] ([member settings]) per session holds both seats' tank, loadout and crew and the
 ## switches (abilities, bot abilities, XP, pen spread). It starts from `duel.json` / `sandbox.json` ([method SandboxSettings.defaults]), the
@@ -37,6 +37,9 @@ extends Node3D
 ## structures and depot colours ([MapView], [ObjectiveView]). A match starts at the HQs (`duel.json` `match_start`; `--start=` wins) with the
 ## chosen opponent on team 1 (its tank respawns too). The duel rules are off: a death is no LOSS, the banner comes with `match_ended`.
 ## `tools/shot.sh` / `godot --path . -- --autostart --mode=match --map=lanes_01 --ff=900 --opponent=none` shows a match after 30 s.
+## **Teams (B127):** Mode Match has a Teams option (`duel.json` `teams`, default `5v5`; `--teams=1v1|3v3|5v5`): the player is seat 0 on team 0, seat 1 is
+## the opponent pick on the other side, the other seats take their side's tier 0 tanks ([MatchTeams], [MatchSeats]); every seat but the player's is a
+## [MatchBotController] at the Opponent's level (`still`: idle tanks; `none`: a one-seat match, Teams ignored). 1v1 uses a match bot too.
 ## **Economy (ADR 0036):** in match mode the HUD adds the gold counter ([EconomyHud]), the item bar ([ItemBar], keys 1-4) and the HQ shop ([ShopPanel],
 ## B inside the shop radius; Esc or B or leaving the radius or dying closes it; the mouse does not fire while it is open, WASD still drives). Clicks
 ## and keys become one shop action / item use in the next tick's [TankCommand] ([PlayerController.queue_shop], `queue_item`). `equipped` (a bought
@@ -64,6 +67,7 @@ var _start_arg: bool = false      # --start= given: it wins over the map's defau
 var _map_id: String = ""
 var _maps: Array[Dictionary] = []   # MapMath.map_choices of duel.json
 var _opponent: String = "normal"
+var _teams: String = "5v5"        # Mode Match: Teams (`NvN`, MatchTeams); 1v1 = one seat per team
 var _match_mode: bool = false     # Mode: Match (start panel / --mode=match); the next match gets MatchSetup.match_rules
 var _place_arg: Dictionary = {}   # tank id -> Vector3(x, z, heading_deg) from --player-at / --target-at
 var _seed_arg: int = -1
@@ -175,6 +179,7 @@ func _ready() -> void:
 	_maps = MapMath.map_choices(duel_cfg, _map_id, _start_name)
 	_opponent = String(duel_cfg["default_opponent"])
 	_match_mode = String(duel_cfg["default_mode"]) == "match"
+	_teams = String(duel_cfg.get("default_teams", "5v5"))
 	var autostart := _parse_args()
 	if not _db.has_map(_map_id):
 		_cli_problems.append("unknown map '%s'" % _map_id)
@@ -187,7 +192,7 @@ func _ready() -> void:
 	var map_def := MapDef.from_dict(_map_id, _db.map(_map_id), _sim_rules)
 	_start_panel.setup(_db, map_def.start_names(), settings.player.tank_id, settings.bot.tank_id, _start_name, _opponent,
 		_cfg["hud"]["menu"], settings, _cfg["controls"]["abilities"], _maps, _map_id,
-		"match" if _match_mode else "duel")
+		"match" if _match_mode else "duel", _cfg["duel"].get("teams", []), _teams)
 	_start_panel.start_requested.connect(_on_start_requested)
 	_ui.add_child(_start_panel)
 	_pause_menu.setup(_cfg["hud"]["menu"], _db, settings)
@@ -241,6 +246,11 @@ func _parse_args() -> bool:
 			_hud.stats_forced = true   # the ALT stats cards stay on (screenshots)
 		elif arg.begins_with("--opponent="):
 			_opponent = arg.substr(11)
+		elif arg.begins_with("--teams="):
+			if MatchTeams.is_known(_cfg["duel"], arg.substr(8)):
+				_teams = arg.substr(8)
+			else:
+				_cli_problems.append("unknown teams '%s' (%s)" % [arg.substr(8), " / ".join(MatchTeams.ids(_cfg["duel"]))])
 		elif arg.begins_with("--mode="):
 			if arg.substr(7) in ["duel", "match"]:
 				_match_mode = arg.substr(7) == "match"
@@ -376,6 +386,7 @@ func _on_start_requested(player_tank: String, target_tank: String, start: String
 	if _start_panel.selected_map() != "":
 		_map_id = _start_panel.selected_map()
 	_match_mode = _start_panel.selected_mode() == "match"
+	_teams = _start_panel.selected_teams()
 	_start_match()
 
 
@@ -383,15 +394,21 @@ func _on_start_requested(player_tank: String, target_tank: String, start: String
 ## (seats with loadouts and crews, abilities, crew XP). The one place the match setup is built.
 func _make_setup() -> MatchSetup:
 	var duel_cfg: Dictionary = _cfg["duel"]
-	var setup := MatchSetup.new()
-	setup.map_id = _map_id
-	setup.start = _start_name
-	if _match_mode:
-		setup.match_rules = true
-		if not _start_arg:
-			setup.start = String(duel_cfg["match_start"])   # a match starts at the HQs
+	var setup: MatchSetup = null
+	if _match_mode and not Opponent.is_none(_opponent):
+		# seats of the chosen Teams: the player + his allies against the other side (1v1: the two picks)
+		var start_name := _start_name if _start_arg else String(duel_cfg["match_start"])   # a match starts at the HQs
+		setup = MatchTeams.make_setup(_db, settings, _map_id, start_name, MatchTeams.per_team(_teams))
+	else:
+		setup = MatchSetup.new()
+		setup.map_id = _map_id
+		setup.start = _start_name
+		if _match_mode:
+			setup.match_rules = true
+			if not _start_arg:
+				setup.start = String(duel_cfg["match_start"])
+		settings.apply_to_setup(setup, int(duel_cfg["player_team"]), int(duel_cfg["target_team"]))
 	setup.reverse_steer_inverted_override = _reverse_override
-	settings.apply_to_setup(setup, int(duel_cfg["player_team"]), int(duel_cfg["target_team"]))
 	if Opponent.is_none(_opponent):
 		setup.seats.resize(1)   # opponent `none`: a one-seat match, nobody on the other side
 	return setup
@@ -410,8 +427,9 @@ func _start_match() -> void:
 		return
 	settings.apply_to_match(_match)   # the pen spread switch
 	_apply_placement()
-	print("duel: %s seed %d (%s vs %s, start %s)" % ["match mode" if _match_mode else "match", seed_value, settings.player.tank_id,
-		"none" if _match.state.tanks.size() < 2 else settings.bot.tank_id, _match.state.start_name])
+	print("duel: %s seed %d (%s vs %s, start %s%s)" % ["match mode" if _match_mode else "match", seed_value, settings.player.tank_id,
+		"none" if _match.state.tanks.size() < 2 else settings.bot.tank_id, _match.state.start_name,
+		", %d tanks" % _match.state.tanks.size() if _match.state.tanks.size() > 2 else ""])
 	_player_id = 0
 	_start_panel.visible = false
 	_pause_menu.visible = false
@@ -473,12 +491,22 @@ func _apply_placement() -> void:
 			t.prev_turret_yaw = t.heading
 
 
-## One controller per seat: the player on seat 0, the chosen [Opponent] (fresh, for the new [Match]) on seat 1.
+## One controller per seat: the player on seat 0, the chosen [Opponent] (fresh, for the new [Match]) on seat 1. In match mode every other seat
+## is a [MatchBotController] at the Opponent's level too (`still` = idle tanks), the HUD gets them for the F3 overlay and the name tags.
 func _make_controllers() -> void:
 	controllers.clear()
 	controllers[0] = _player
+	_hud.match_bots = {}
 	if _match.state.tanks.size() < 2:   # opponent `none`: nobody on seat 1
 		_hud.bot = null
+		return
+	if _match.state.match_mode:
+		_hud.bot = null
+		for seat in range(1, _match.state.tanks.size()):
+			var c := Opponent.make_match_controller(_opponent, _db, _match, seat, settings.bot_abilities)
+			controllers[seat] = c
+			if c is MatchBotController:
+				_hud.match_bots[seat] = c
 		return
 	controllers[1] = Opponent.make_controller(_opponent, _db, _match, 1, settings.bot_abilities)
 	_hud.bot = controllers[1] as BotController
@@ -598,6 +626,7 @@ func _back_to_start() -> void:
 	_items.unbind()
 	_shop.unbind()
 	_hud.bot = null
+	_hud.match_bots = {}
 	_minimap.unbind()
 	_minimap.visible = false
 	_pause_menu.visible = false

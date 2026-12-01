@@ -29,6 +29,14 @@ static func make_controller(id: String, db: DataDB, match: Match, seat_id: int, 
 	return BotController.new(db, match, seat_id, id, use_abilities)
 
 
+## The controller for seat [param seat_id] of a match-mode game ([param match] has `match_rules`): an [IdleController] for `still` (and `none`),
+## else a [MatchBotController] at that level, also as the 1v1 opponent (it replaces the duel brain there).
+static func make_match_controller(id: String, db: DataDB, match: Match, seat_id: int, use_abilities: bool = true) -> SeatController:
+	if id == STILL or id == NONE or not IDS.has(id):
+		return IdleController.new()
+	return MatchBotController.new(db, match, seat_id, id, use_abilities)
+
+
 ## Fills [param o] with the choices and selects [param selected_id].
 static func fill(o: OptionButton, selected_id: String) -> void:
 	for i in IDS.size():

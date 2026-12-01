@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Headless AI-vs-AI batches (design/specs/ai_and_balance.md#batch-tool). `duel` works (roadmap 1.7), `match` is Phase 2.
+# Headless AI-vs-AI batches (design/specs/ai_and_balance.md#batch-tool). `duel` (roadmap 1.7) and `match` (roadmap 3.8, tool half) work.
 #   tools/batch.sh duel --a pz4h --b m4_75 [--runs 200] [--seed 1] [--start headon|flank|random] [--level normal]
 #        [--level-a L] [--level-b L] [--max-s 180] [--swap on|off] [--out file.jsonl] [--print-lines]
 #        [--loadout-a gun=ID,kit=ID,engine=ID] [--loadout-b ...]   (any subset; none = stock gun, no kit / engine; ADR 0019)
@@ -10,8 +10,16 @@
 #        [--crew-xp on|off]    crews earn XP, level up and pick skills in the fight (default off)
 #     Run i uses seed S+i; with --swap on (default) odd runs seat tank b in seat 0 (the map is not symmetric).
 #     JSON lines go to out/batch/<timestamp>_duel_<a>_<b>.jsonl (or --out); the summary table goes to stdout.
-#   tools/batch.sh match [--runs 20] [--seed 1] [--roster mirror|sides] [--bots 3v3]
-# Exit codes: 0 done, 1 bad usage or data problems, 2 valid request but not implemented yet (match).
+#   tools/batch.sh match [--runs 20] [--seed 1] [--map lanes_01] [--bots 5v5] [--level normal] [--level-a L] [--level-b L]
+#        [--minutes 30] [--roster sides|mirror] [--mirror-side germany|allies] [--swap on|off] [--abilities on|off]
+#        [--jobs N] [--first-run K] [--out file.jsonl] [--print-lines] [--quiet]
+#     Every seat is a MatchBot (tier 0 stock tanks of its side, seats interleave the teams). Run i uses seed S+i; --swap on (default)
+#     swaps which team plays which side in odd runs. --minutes is the time-out (a match ends when an HQ falls). One JSON line per run goes to
+#     out/batch/<timestamp>_match_<map>_<bots>.jsonl plus <same name>.summary.json; the summary is printed too.
+#     PARALLEL: --jobs N starts N headless Godot processes (one run each, the next run takes a free slot) and merges the lines in run
+#     order, so the file equals the --jobs 1 file. Or by hand: --first-run K --runs M --out part.jsonl per process, then
+#     tools/batch.sh match-summary part1.jsonl part2.jsonl ...  (summary of existing lines, merged in the order given).
+# Exit codes: 0 done, 1 bad usage or data problems (unknown option, --runs 0, bad --bots, a map without match support).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-$(command -v godot || echo /data/godot/Godot_v4.7.2-stable_linux.x86_64)}"

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Headless AI-vs-AI batch tool (design/specs/ai_and_balance.md#batch-tool). Run via tools/batch.sh.
-## `duel` runs bot-vs-bot duels ([DuelBatch]); `match` is not implemented yet (roadmap Phase 2, exits 2).
+## `duel` runs bot-vs-bot duels ([DuelBatch]); `match` runs bot-vs-bot NvN matches ([MatchBatch], ROADMAP 3.8 tool half);
+## `match-summary <files...>` rebuilds the match summary from `.jsonl` files (merging parallel pieces by hand).
 
 const USAGE := """usage:
   tools/batch.sh duel --a <tank> --b <tank> [--runs N=200] [--seed N=1] [--map ID=duel_arena] [--start NAME|random=headon]
@@ -13,7 +14,17 @@ const USAGE := """usage:
          crew-level N: both crews start at level N with N-1 skill picks from data/ai/builds.json (1..10).
          crew-xp on: crews earn XP in the fight, level up and the bots pick skills. Any of the three adds the ability / crew
          lines to the summary and keys to the JSON lines; none = the old output.)
-  tools/batch.sh match [--runs N] [--seed N] [--roster mirror|sides] [--bots 3v3]"""
+  tools/batch.sh match [--runs N=20] [--seed N=1] [--map ID=lanes_01] [--bots NvN=5v5] [--level easy|normal|hard=normal]
+        [--level-a L] [--level-b L] [--minutes M=30] [--roster sides|mirror=sides] [--mirror-side germany|allies=germany]
+        [--swap on|off=on] [--abilities on|off=on] [--jobs N=1] [--first-run K=0] [--out path] [--print-lines] [--quiet]
+        (every seat is a MatchBot; seats interleave the teams, tier 0 stock tanks of the team's side. Run i uses seed S+i.
+         --roster sides: team 0 = germany vs team 1 = allies; with --swap on the odd runs swap which team plays which side.
+         a = germany (sides) / the group that plays team 0 in the even runs (mirror); --level-a / --level-b are per side a / b.
+         --minutes is the time-out; a match normally ends when an HQ falls. One JSON line per run in
+         out/batch/<stamp>_match_<map>_<bots>.jsonl plus <same name>.summary.json (the summary also goes to stdout).
+         --jobs N runs N headless Godot processes, one run each at a time, and merges the lines in run order (same file as
+         --jobs 1). --first-run K starts at run K (run indices K .. K+runs-1, seed S+index; --quiet = no progress / summary).)
+  tools/batch.sh match-summary <file.jsonl...> [--out summary.json]      (the summary of existing match lines)"""
 
 ## mode -> option -> allowed values ("int" = integer >= 0, "id" = lowercase id, "bots" = NvN, else a list)
 const OPTIONS := {
@@ -26,10 +37,15 @@ const OPTIONS := {
 		"damage-spread": "frac", "abilities": ["on", "off"], "crew-level": "pos", "crew-xp": ["on", "off"],
 	},
 	"match": {
-		"runs": "int", "seed": "int", "roster": ["mirror", "sides"], "bots": "bots",
+		"runs": "int", "seed": "int", "roster": ["mirror", "sides"], "mirror-side": ["germany", "allies"], "bots": "bots",
+		"map": "id", "level": ["easy", "normal", "hard"], "level-a": ["easy", "normal", "hard"],
+		"level-b": ["easy", "normal", "hard"], "minutes": "posfloat", "swap": ["on", "off"], "abilities": ["on", "off"],
+		"jobs": "pos", "first-run": "int", "out": "path", "print-lines": "flag", "quiet": "flag",
 	},
+	"match-summary": {"out": "path"},
 }
-const REQUIRED := {"duel": ["a", "b"], "match": []}
+const REQUIRED := {"duel": ["a", "b"], "match": [], "match-summary": []}
+const MATCH_MAX_PER_TEAM := 10
 
 
 func _init() -> void:
@@ -42,9 +58,10 @@ func _init() -> void:
 		return
 	if parsed["mode"] == "duel":
 		quit(_duel(parsed["opts"]))
-		return
-	print("batch %s %s: not implemented yet (roadmap Phase 2)" % [parsed["mode"], JSON.stringify(parsed["opts"])])
-	quit(2)
+	elif parsed["mode"] == "match":
+		quit(_match(parsed["opts"]))
+	else:
+		quit(_match_summary(parsed["files"], parsed["opts"]))
 
 
 ## Runs the duel batch; returns the exit code (0 ok, 1 bad usage / data problems).
@@ -126,19 +143,223 @@ func _run_duels(db: DataDB, o: Dictionary, opts: Dictionary, runs: int) -> int:
 	return 0
 
 
-## Returns {mode, opts} or {error}.
+## The [MatchBatch] options of parsed match options ([method parse] `opts`).
+static func match_options(o: Dictionary) -> Dictionary:
+	var per_team := int(str(o.get("bots", "5v5")).split("v")[0])
+	return {
+		"per_team": per_team, "seed": int(o.get("seed", "1")), "map": o.get("map", MatchBatch.DEFAULT_MAP_ID),
+		"roster": o.get("roster", "sides"), "mirror_side": o.get("mirror-side", "germany"),
+		"level_a": o.get("level-a", o.get("level", "normal")), "level_b": o.get("level-b", o.get("level", "normal")),
+		"minutes": float(o.get("minutes", "30")), "swap": o.get("swap", "on") == "on",
+		"abilities": o.get("abilities", "on") == "on",
+	}
+
+
+## Runs the match batch; returns the exit code (0 ok, 1 bad usage / data problems / a failed job).
+func _match(o: Dictionary) -> int:
+	var opts := match_options(o)
+	var runs := int(o.get("runs", "20"))
+	if runs < 1:
+		printerr("batch: --runs must be at least 1")
+		return 1
+	var db := DataDB.new()
+	var errs := db.load_dir("res://data")
+	if errs.is_empty():
+		errs = MatchBatch.check(db, opts)
+	if not errs.is_empty():
+		for e in errs:
+			printerr("batch: " + e)
+		return 1
+	var path := str(o.get("out", ""))
+	if path.is_empty():
+		var stamp := Time.get_datetime_string_from_system().replace("-", "").replace(":", "").replace("T", "-")
+		path = "out/batch/%s_match_%s_%s.jsonl" % [stamp, opts["map"], o.get("bots", "5v5")]
+	if path.is_relative_path():
+		path = ProjectSettings.globalize_path("res://").path_join(path)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var first_run := int(o.get("first-run", "0"))
+	var jobs := mini(int(o.get("jobs", "1")), runs)
+	var quiet := o.has("quiet")
+	var t0 := Time.get_ticks_usec()
+	var lines := PackedStringArray()
+	if jobs > 1:
+		var got := _match_jobs(o, path, first_run, runs, jobs)
+		if got.is_empty():
+			return 1
+		lines = got
+	else:
+		for i in runs:
+			var text := MatchBatch.line(MatchBatch.run_one(db, opts, first_run + i))
+			lines.append(text)
+			if o.has("print-lines"):
+				print(text)
+			elif not quiet:
+				print(_progress(text, i + 1, runs))
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		printerr("batch: cannot write %s (error %d)" % [path, FileAccess.get_open_error()])
+		return 1
+	for text in lines:
+		file.store_line(text)
+	file.close()
+	if quiet:
+		return 0
+	return _match_report(lines, path, float(Time.get_ticks_usec() - t0) / 1.0e6, int(db.rules("sim")["tick_hz"]))
+
+
+## Runs the global runs [param first_run] .. +[param runs]-1 in up to [param jobs] headless Godot processes, one run per process (a
+## free slot takes the next run, so long matches do not leave processes idle). Returns the lines in run order, empty when a run failed.
+func _match_jobs(o: Dictionary, path: String, first_run: int, runs: int, jobs: int) -> PackedStringArray:
+	var passthrough: Array[String] = ["match"]
+	for key: String in o:
+		if key in ["runs", "first-run", "out", "jobs", "print-lines", "quiet"]:
+			continue
+		passthrough.append("--" + key)
+		passthrough.append(str(o[key]))
+	var project := ProjectSettings.globalize_path("res://")
+	var parts: Dictionary = {}   # run index -> part file
+	var running: Dictionary = {}   # pid -> run index
+	var next := first_run
+	var done := 0
+	var failed := false
+	while (next < first_run + runs and not failed) or not running.is_empty():
+		while running.size() < jobs and next < first_run + runs and not failed:
+			var part := "%s.part%d" % [path, next]
+			var args: Array[String] = ["--headless", "--quiet", "--path", project, "--script", "res://tools/batch.gd", "--"]
+			args.append_array(passthrough)
+			args.append_array(["--first-run", str(next), "--runs", "1", "--out", part, "--quiet"])
+			var pid := OS.create_process(OS.get_executable_path(), PackedStringArray(args))
+			if pid < 0:
+				printerr("batch: cannot start a Godot process")
+				failed = true
+				break
+			parts[next] = part
+			running[pid] = next
+			next += 1
+		OS.delay_msec(250)
+		for pid: int in running.keys():
+			if OS.is_process_running(pid):
+				continue
+			var index: int = running[pid]
+			running.erase(pid)
+			done += 1
+			var text := FileAccess.get_file_as_string(parts[index]).strip_edges()
+			if text.is_empty():
+				printerr("batch: run %d produced no line (see the job's output with --jobs 1 --first-run %d --runs 1)" % [index, index])
+				failed = true
+			elif not o.has("print-lines"):
+				print(_progress(text, done, runs))
+			else:
+				print(text)
+	var lines := PackedStringArray()
+	if not failed:
+		for index in range(first_run, first_run + runs):
+			lines.append(FileAccess.get_file_as_string(parts[index]).strip_edges())
+	for index: int in parts:
+		DirAccess.remove_absolute(parts[index])
+	return PackedStringArray() if failed else lines
+
+
+## One progress line for a run line (`run 3 (4/20): team 1 (allies) won hq_destroyed at 812.3 s`).
+static func _progress(text: String, done: int, total: int) -> String:
+	var r: Variant = JSON.parse_string(text)
+	if not r is Dictionary:
+		return "run %d/%d" % [done, total]
+	var d: Dictionary = r
+	var what := "time-out" if d["outcome"] == "timeout" else ("draw" if d["outcome"] == "draw" else
+		"team %d (%s) won" % [int(d["winner_team"]), d["winner_side"]])
+	return "run %d (%d/%d): %s, %s, %.1f s" % [int(d["run"]), done, total, what, d["end_reason"], float(d["length_s"])]
+
+
+## Summary of [param lines] (JSON lines of [MatchBatch.run_one]) on stdout and in `<path without .jsonl>.summary.json` (plus perf there).
+func _match_report(lines: PackedStringArray, path: String, wall: float, tick_hz: int) -> int:
+	var runs := parse_lines(lines)
+	var summary := MatchBatch.summarise(runs)
+	var perf := {"wall_s": snappedf(wall, 0.01), "ticks": int(summary["ticks"]),
+		"ticks_per_wall_s": roundi(float(summary["ticks"]) / maxf(wall, 0.001)), "tick_hz": tick_hz}
+	summary["perf"] = perf
+	print("")
+	for line in MatchBatch.summary_lines(summary):
+		print(line)
+	print("")
+	print("perf: wall %.2f s, simulated %.0f s (%d ticks), %d ticks per wall second" % [
+		wall, float(perf["ticks"]) / float(tick_hz), perf["ticks"], perf["ticks_per_wall_s"]])
+	var summary_path := path.get_basename() + ".summary.json"
+	var file := FileAccess.open(summary_path, FileAccess.WRITE)
+	if file == null:
+		printerr("batch: cannot write %s (error %d)" % [summary_path, FileAccess.get_open_error()])
+		return 1
+	file.store_string(JSON.stringify(summary, "  ", true) + "\n")
+	file.close()
+	print("lines: " + path)
+	print("summary: " + summary_path)
+	return 0
+
+
+## `match-summary`: the summary of the lines of [param files].
+func _match_summary(files: Array, o: Dictionary) -> int:
+	var lines := PackedStringArray()
+	for f: String in files:
+		if not FileAccess.file_exists(f):
+			printerr("batch: no such file %s" % f)
+			return 1
+		for text in FileAccess.get_file_as_string(f).split("\n", false):
+			lines.append(text)
+	if lines.is_empty():
+		printerr("batch: no lines in the files")
+		return 1
+	var runs := parse_lines(lines)
+	if runs.size() != lines.size():
+		printerr("batch: %d of %d lines are not match run lines" % [lines.size() - runs.size(), lines.size()])
+		return 1
+	var summary := MatchBatch.summarise(runs)
+	print("")
+	for line in MatchBatch.summary_lines(summary):
+		print(line)
+	var summary_path := str(o.get("out", ""))
+	if summary_path.is_empty():
+		summary_path = str(files[0]).get_basename() + (".merged" if files.size() > 1 else "") + ".summary.json"
+	var file := FileAccess.open(summary_path, FileAccess.WRITE)
+	if file == null:
+		printerr("batch: cannot write %s" % summary_path)
+		return 1
+	file.store_string(JSON.stringify(summary, "  ", true) + "\n")
+	file.close()
+	print("")
+	print("summary: %s (%d runs)" % [summary_path, runs.size()])
+	return 0
+
+
+## The run dictionaries of JSON [param lines] (anything that is not a JSON object is skipped).
+static func parse_lines(lines: PackedStringArray) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for text in lines:
+		if not text.strip_edges().begins_with("{"):
+			continue
+		var r: Variant = JSON.parse_string(text)
+		if r is Dictionary and (r as Dictionary).has("seats"):
+			out.append(r)
+	return out
+
+
+## Returns {mode, opts, files} or {error}.
 static func parse(args: PackedStringArray) -> Dictionary:
 	if args.is_empty():
-		return {"error": "missing mode (duel or match)"}
+		return {"error": "missing mode (duel, match or match-summary)"}
 	var mode := args[0]
 	if not OPTIONS.has(mode):
-		return {"error": "unknown mode '%s' (duel or match)" % mode}
+		return {"error": "unknown mode '%s' (duel, match or match-summary)" % mode}
 	var allowed: Dictionary = OPTIONS[mode]
 	var opts := {}
+	var files: Array[String] = []
 	var i := 1
 	while i < args.size():
 		var arg := args[i]
 		if not arg.begins_with("--"):
+			if mode == "match-summary":
+				files.append(arg)
+				i += 1
+				continue
 			return {"error": "unexpected argument '%s'" % arg}
 		var key := arg.substr(2)
 		if not allowed.has(key):
@@ -182,6 +403,8 @@ static func parse(args: PackedStringArray) -> Dictionary:
 			var parts := value.split("v")
 			if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
 				return {"error": "%s must look like 3v3, got '%s'" % [arg, value]}
+			if parts[0].to_int() != parts[1].to_int() or parts[0].to_int() < 1 or parts[0].to_int() > MATCH_MAX_PER_TEAM:
+				return {"error": "%s must be NvN with the same N on both sides, 1 to %d, got '%s'" % [arg, MATCH_MAX_PER_TEAM, value]}
 		if opts.has(key):
 			return {"error": "option %s given twice" % arg}
 		opts[key] = value
@@ -189,7 +412,9 @@ static func parse(args: PackedStringArray) -> Dictionary:
 	for key: String in REQUIRED[mode]:
 		if not opts.has(key):
 			return {"error": "%s needs --%s" % [mode, key]}
-	return {"mode": mode, "opts": opts}
+	if mode == "match-summary" and files.is_empty():
+		return {"error": "match-summary needs at least one .jsonl file"}
+	return {"mode": mode, "opts": opts, "files": files}
 
 
 ## `configuration=a,gun=b,kit=c,engine=d` -> `{configuration, gun, kit, engine}` (only the keys given); "" -> {}. Use [method _loadout_error] first.

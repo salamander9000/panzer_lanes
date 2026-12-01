@@ -17,6 +17,8 @@ var _map: OptionButton = OptionButton.new()
 var _start: OptionButton = OptionButton.new()
 var _opponent: OptionButton = OptionButton.new()
 var _mode: OptionButton = OptionButton.new()   # Duel | Match (match mode, the Phase 3 match core)
+var _teams: OptionButton = OptionButton.new()   # Mode Match: 1v1 | 3v3 | 5v5 (`duel.json` `teams`), shown for Match only
+var _teams_label: Label = Label.new()
 var _saved_player: SandboxSettings.Seat = null   # the player's duel seat while Mode Match shows the tier 0 pick (restored on Duel)
 
 
@@ -26,10 +28,12 @@ var _saved_player: SandboxSettings.Seat = null   # the player's duel seat while 
 ## [param abilities_cfg] = `controls.json` `abilities` (the key names in the help text; empty = Q / E and 1-3).
 ## [param map_choices] = [method MapMath.map_choices] (empty = no Map option, [param start_names] stay), [param default_map] pre-selects one.
 ## [param default_mode] `duel` / `match` pre-selects the Mode (a map without lanes, HQs and depots cannot be played as a match: the entry is
-## disabled and the Start option is fixed to the map's HQ start while Match is chosen).
+## disabled and the Start option is fixed to the map's HQ start while Match is chosen). [param teams_choices] = `duel.json` `teams` (`{id, label}`; the
+## Teams option of Mode Match, hidden in Duel and greyed with Opponent `none`), [param default_teams] pre-selects one.
 func setup(db: DataDB, start_names: PackedStringArray, default_player: String, default_target: String,
 		default_start: String, default_opponent: String, menu_cfg: Dictionary, shared_settings: SandboxSettings = null,
-		abilities_cfg: Dictionary = {}, map_choices: Array[Dictionary] = [], default_map: String = "", default_mode: String = "duel") -> void:
+		abilities_cfg: Dictionary = {}, map_choices: Array[Dictionary] = [], default_map: String = "", default_mode: String = "duel",
+		teams_choices: Array = [], default_teams: String = "") -> void:
 	_db = db
 	_maps = map_choices
 	settings = shared_settings
@@ -66,7 +70,9 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 		if start_names[i] == default_start:
 			_start.select(i)
 	Opponent.fill(_opponent, default_opponent)
-	_opponent.item_selected.connect(func(_i: int) -> void: _sandbox.set_opponent_enabled(not Opponent.is_none(_selected_opponent())))
+	_opponent.item_selected.connect(func(_i: int) -> void:
+		_sandbox.set_opponent_enabled(not Opponent.is_none(_selected_opponent()))
+		_sync_teams())
 	_sandbox.set_opponent_enabled(not Opponent.is_none(default_opponent))
 	var pairs: Array = [["Start", _start], ["Opponent", _opponent]]
 	_mode.add_item("Duel")
@@ -75,6 +81,13 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 	_mode.set_item_metadata(1, "match")
 	_mode.item_selected.connect(func(_i: int) -> void: _sync_mode())
 	pairs.push_front(["Mode", _mode])
+	for i in teams_choices.size():
+		_teams.add_item(str((teams_choices[i] as Dictionary)["label"]))
+		_teams.set_item_metadata(i, str((teams_choices[i] as Dictionary)["id"]))
+		if str((teams_choices[i] as Dictionary)["id"]) == default_teams:
+			_teams.select(i)
+	if _teams.item_count > 0:
+		pairs.insert(1, ["Teams", _teams])
 	if not _maps.is_empty():
 		for i in _maps.size():
 			_map.add_item(String(_maps[i]["label"]))
@@ -87,7 +100,7 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 	for pair: Array in pairs:
 		if pair[1] == _mode:
 			_mode.select(1 if default_mode == "match" else 0)
-		var l := Label.new()
+		var l := _teams_label if pair[1] == _teams else Label.new()
 		l.text = pair[0]
 		row.add_child(l)
 		var o: OptionButton = pair[1]
@@ -102,7 +115,7 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 	help.text = ("W/S drive, A/D turn (F1: screen-relative scheme)   Mouse aims   LMB fire   RMB look further   Wheel zoom\n" \
 			+ "%s / %s abilities   %s-%s pick a crew skill on level-up   F2 third person   F3 bot debug   F4 hit boxes   R restart   Esc menu\n" \
 			% [keys["Q"], keys["E"], picks[0], picks[picks.size() - 1]]) \
-			+ "Match mode: you start in a tier 0 tank, B opens the shop at your HQ, keys 1-4 use items"
+			+ "Match mode: you start in a tier 0 tank, B opens the shop at your HQ, keys 1-4 use items; Teams: you + bot allies vs bots"
 	help.add_theme_font_size_override("font_size", 14)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(help)
@@ -119,6 +132,19 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 
 func _selected_opponent() -> String:
 	return String(_opponent.get_item_metadata(_opponent.selected))
+
+
+## The chosen Teams id (`1v1`, `3v3`, `5v5`; "" without a Teams option). Only used in Mode Match.
+func selected_teams() -> String:
+	return "" if _teams.item_count == 0 else String(_teams.get_item_metadata(maxi(_teams.selected, 0)))
+
+
+## Teams is shown for Mode Match only, and greyed while the Opponent is `none` (a one-seat match).
+func _sync_teams() -> void:
+	var match_on := selected_mode() == "match"
+	_teams_label.visible = match_on
+	_teams.visible = match_on
+	_teams.disabled = Opponent.is_none(_selected_opponent())
 
 
 ## `duel` or `match`: the chosen Mode (`match` only while the chosen map supports it).
@@ -139,6 +165,7 @@ func _sync_mode() -> void:
 	if not can and _mode.selected == 1:
 		_mode.select(0)
 	_start.disabled = selected_mode() == "match"
+	_sync_teams()
 	_sync_match_pick(selected_mode() == "match")
 
 
