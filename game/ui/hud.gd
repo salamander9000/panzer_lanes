@@ -535,7 +535,7 @@ func _preview_view(own: TankState, cone_rad: float) -> MatchState:
 func _team_view(own: TankState) -> MatchState:
 	if _team_view_cache == null or _team_view_tick != _match.state.tick or _team_view_match != _match or _team_view_team != own.team \
 			or not is_same(_team_view_seen, _sight.seen):
-		_team_view_cache = ShotPreview.view_state(_match.state, own.team, _sight.seen)
+		_team_view_cache = _sight.preview_view(_match.state)   # the same as ShotPreview.view_state, from the sight answers of this tick
 		_team_view_tick = _match.state.tick
 		_team_view_match = _match
 		_team_view_team = own.team
