@@ -1,6 +1,6 @@
 # tools/maps: map generator and top-down render
 
-`data/maps/front_01.json` and `data/maps/lanes_01.json` are **generated**. Edit `gen_maps.py` and regenerate; do not
+`data/maps/front_01.json`, `lanes_01.json` and `skirmish_01.json` are **generated**. Edit `gen_maps.py` and regenerate; do not
 edit the JSON by hand (`duel_arena.json` is hand-written and stays that way). Schema: [data/README.md](../../data/README.md#mapsidjson).
 
 | Script | What |
@@ -9,7 +9,7 @@ edit the JSON by hand (`duel_arena.json` is hand-written and stays that way). Sc
 | `render_map.py` | Pillow. Reads a map JSON and renders a labelled top-down PNG: ground areas, lanes as road strips, water, cliffs, houses / barns, trees, hedges / walls, structures in distinct colours, objective rings with radius and label in team colour (blue team 0, red team 1, gold neutral), starts as arrows with the scenario name, 50 m grid, 100 m scale bar. |
 
 ```bash
-python3 tools/maps/gen_maps.py                      # writes data/maps/front_01.json and lanes_01.json
+python3 tools/maps/gen_maps.py                      # writes data/maps/front_01.json, lanes_01.json and skirmish_01.json
 python3 tools/maps/gen_maps.py --out /tmp/x --only front_01
 python3 tools/maps/render_map.py data/maps/front_01.json /tmp/front_01.png   # 2 px/m (lanes_01: 3 px/m)
 tools/validate_data.sh                              # then the usual validator / tests
@@ -25,5 +25,7 @@ only at fords / the bridge; every start hull (6 x 3 m) at least 0.5 m clear of o
 obstacle inside an objective ring (the objective's own building and decor excepted); trees at least 9 m apart; canyon
 corridor at least 18 m wide. Trees are culled (not failed) when they violate the lane (10 m), obstacle (6 m) or
 objective-ring clearances; the count is printed.
+
+`skirmish_01` (180 x 120 m, no lanes / objectives, [ADR 0043](../../design/decisions/0043-small-fights-first-fight-fits-the-screen.md)) has two extra checks: every gap between two obstacles is at least 10 m and the start places of a scenario are at least 8 m apart (`CHECK_ARGS` in `gen_maps.py`).
 
 All values in the maps are `estimated` ([layout rationale](../../design/specs/README.md)).

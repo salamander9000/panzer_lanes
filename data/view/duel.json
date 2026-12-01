@@ -17,7 +17,8 @@
   "maps": [
     {"id": "duel_arena", "label": "Duel arena (250 x 250 m)", "default_start": "headon"},
     {"id": "front_01", "label": "Front 01 (900 x 600 m)", "default_start": "hq", "camera_margin_m": 40},
-    {"id": "lanes_01", "label": "Lanes 01 (600 x 300 m)", "default_start": "hq", "camera_margin_m": 40}
+    {"id": "lanes_01", "label": "Lanes 01 (600 x 300 m)", "default_start": "hq", "camera_margin_m": 40},
+    {"id": "skirmish_01", "label": "Skirmish 01 (180 x 120 m)", "default_start": "headon", "camera_margin_m": 20}
   ],
   "default_loadouts": {"pz4g": {"configuration": "long_75", "gun": "kwk40_l48"}, "m4_75": {"configuration": "gun_75"}},
   "default_mode": "duel",

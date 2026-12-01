@@ -1,5 +1,5 @@
 extends GutTest
-## The generated maps (data/maps/front_01.json, lanes_01.json; tools/maps/gen_maps.py) on the real data: every map and
+## The generated maps (data/maps/front_01.json, lanes_01.json, skirmish_01.json; tools/maps/gen_maps.py) on the real data: every map and
 ## start scenario loads, and one tank can drive every lane (both directions on some), the west / east canyon and the
 ## river crossings with a simple pure-pursuit follower, arriving in time and never getting stuck. The follower lives
 ## here (it is a test tool, not a bot).
@@ -124,6 +124,84 @@ func test_front_01_river_blocks_off_the_crossings() -> void:
 	for i in 600:
 		m.step({0: TankCommand.make(1.0, 0.0, Vector2(100, -100))})
 	assert_lt(m.state.tanks[0].pos.x, 0.0, "the river stops a tank off the fords and the bridge")
+
+
+# --- skirmish_01 -----------------------------------------------------------------------------------------------
+
+func test_skirmish_01_is_point_symmetric() -> void:
+	var m: Dictionary = _db.map("skirmish_01")
+	var by_centre: Dictionary = {}
+	for o: Dictionary in m["obstacles"]:
+		var c := _centre(o)
+		by_centre["%d,%d" % [roundi(c.x * 10.0), roundi(c.y * 10.0)]] = o
+	assert_gte((m["obstacles"] as Array).size(), 20, "cover enough for several flanking routes")
+	for o: Dictionary in m["obstacles"]:
+		var c := _centre(o)
+		var twin: Variant = by_centre.get("%d,%d" % [roundi(-c.x * 10.0), roundi(-c.y * 10.0)], null)
+		assert_not_null(twin, "%s has a twin at (-x, -z)" % o["id"])
+		if twin != null:
+			assert_eq(str((twin as Dictionary)["height"]), str(o["height"]), "%s: same height class" % o["id"])
+			assert_eq(float((twin as Dictionary).get("height_m", 0.0)), float(o.get("height_m", 0.0)), "%s: same height" % o["id"])
+
+
+func test_skirmish_01_places_for_five_a_side() -> void:
+	var m: Dictionary = _db.map("skirmish_01")
+	var b: Dictionary = m["bounds"]
+	assert_eq(Vector2(b["max"][0] - b["min"][0], b["max"][1] - b["min"][1]), Vector2(180, 120), "180 x 120 m")
+	for scenario in ["hq", "headon"]:
+		assert_true((m["starts"] as Dictionary).has(scenario), "start %s" % scenario)
+	var places: Array = [[], []]
+	for e: Dictionary in m["starts"]["hq"]:
+		places[int(e["team"])].append(Vector2(e["pos"][0], e["pos"][1]))
+	assert_eq(places[0].size(), 5, "five places for team 0")
+	assert_eq(places[1].size(), 5, "five places for team 1")
+	for team in [0, 1]:
+		for i in 5:
+			assert_true((places[team][i].x < 0.0) == (team == 0), "team %d starts on its own side" % team)
+			assert_eq(places[1 - team][i], -places[team][i], "place %d mirrors the enemy's" % i)
+			for j in range(i + 1, 5):
+				assert_gte(places[team][i].distance_to(places[team][j]), 8.0, "places %d / %d at least 8 m apart" % [i, j])
+	var gap: float = places[1][0].distance_to(places[0][0])
+	assert_between(gap, 140.0, 150.0, "the first places are 140-150 m apart")
+
+
+func test_skirmish_01_has_a_high_wall_an_arcing_shell_clears() -> void:
+	var low_high := 0
+	for o: Dictionary in (_db.map("skirmish_01")["obstacles"] as Array):
+		if str(o["height"]) == "high" and float(o["height_m"]) <= 3.0 and _centre(o).length() < 10.0:
+			low_high += 1
+	assert_gte(low_high, 1, "a 2-3 m high wall stands in the middle")
+
+
+func test_skirmish_01_seats_five_a_side_and_a_duel() -> void:
+	for start in ["hq", "headon"]:
+		var s := MatchSetup.new()
+		s.map_id = "skirmish_01"
+		s.start = start
+		for i in (5 if start == "hq" else 1):
+			s.add_seat(0, "pz4g")
+			s.add_seat(1, "m4_75")
+		var m := Match.new(_db, s, 1)
+		assert_eq(m.errors, PackedStringArray(), "skirmish_01 / %s seats the teams" % start)
+		if m.errors.is_empty():
+			assert_gt(m.state.tanks[0].pos.distance_to(m.state.tanks[1].pos), 120.0, "%s: the teams start apart" % start)
+	# one more than the places: refused
+	var over := MatchSetup.new()
+	over.map_id = "skirmish_01"
+	over.start = "hq"
+	for i in 6:
+		over.add_seat(0, "pz4g")
+	over.add_seat(1, "m4_75")
+	assert_false(Match.new(_db, over, 1).errors.is_empty(), "six seats do not fit five places")
+
+
+func _centre(o: Dictionary) -> Vector2:
+	if o["kind"] == "box":
+		return Vector2(o["center"][0], o["center"][1])
+	var sum := Vector2.ZERO
+	for p: Array in o["points"]:
+		sum += Vector2(p[0], p[1])
+	return sum / float((o["points"] as Array).size())
 
 
 # --- helpers ---------------------------------------------------------------------------------------------------
