@@ -9,6 +9,8 @@ var _cfg: Dictionary = {}
 var _hud_cfg: Dictionary = {}
 var _lines: Array = []   # of {text, color, ttl}
 var _font: Font = ThemeDB.fallback_font
+var _acc: float = 0.0
+var _sig: int = 0
 
 
 ## [param hud_cfg] = the whole `hud.json` (the text outline is shared), `hit_log` is read from it.
@@ -42,11 +44,41 @@ func lines() -> Array[Dictionary]:
 	return out
 
 
-func _process(delta: float) -> void:
+## Ages the lines by [param delta] seconds and drops the expired ones (in place; no allocation).
+func advance(delta: float) -> void:
+	var i := 0
+	while i < _lines.size():
+		_lines[i]["ttl"] = float(_lines[i]["ttl"]) - delta
+		if float(_lines[i]["ttl"]) <= 0.0:
+			_lines.remove_at(i)
+		else:
+			i += 1
+
+
+## The number of lines now (a test hook).
+func count() -> int:
+	return _lines.size()
+
+
+## A hash of what is shown: the lines and their alpha in steps of a fifth. The control redraws only when it changes.
+func signature() -> int:
+	var parts: Array = [_lines.size()]
+	var fade := maxf(float(_cfg["fade_s"]), 0.001)
 	for l in _lines:
-		l["ttl"] = float(l["ttl"]) - delta
-	_lines = _lines.filter(func(l: Dictionary) -> bool: return float(l["ttl"]) > 0.0)
-	queue_redraw()
+		parts.append(l["text"])
+		parts.append(roundi(clampf(float(l["ttl"]) / fade, 0.0, 1.0) * 5.0))
+	return hash(parts)
+
+
+func _process(delta: float) -> void:
+	advance(delta)
+	_acc += delta
+	if _acc >= 0.1:   # read at 10 Hz; a fade step or a new line changes the signature
+		_acc = 0.0
+		var s := signature()
+		if s != _sig:
+			_sig = s
+			queue_redraw()
 
 
 func _draw() -> void:

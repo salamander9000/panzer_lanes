@@ -384,11 +384,14 @@ func test_tier_unlock_notice_comes_with_the_clock() -> void:
 	var duel := _fresh_duel()
 	_start_match(duel)
 	var hud: EconomyHud = duel._econ_hud
-	assert_eq(hud._notice, "", "tier 0 is open from the start: no banner")
+	var toasts: Array[String] = []
+	hud.toast_requested.connect(func(t: String) -> void: toasts.append(t))
+	hud.on_step([] as Array[SimEvent])
+	assert_eq(toasts, [] as Array[String], "tier 0 is open from the start: no notice")
 	var m: Match = duel._match
 	m.state.tick = m.state.economy.tier_unlock_ticks[1]
 	hud.on_step([] as Array[SimEvent])
-	assert_eq(hud._notice, "Tier 1 unlocked")
+	assert_eq(toasts, ["Tier 1 unlocked"] as Array[String], "a tier unlocking is a message (the one message slot)")
 
 
 func test_bounty_is_added_to_the_kill_feed_line() -> void:

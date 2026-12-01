@@ -15,6 +15,7 @@ var _keys: Array = ["1", "2", "3", "4"]
 var _match: Match = null
 var _own_id: int = 0
 var _font: Font = ThemeDB.fallback_font
+var _acc: float = 0.0
 
 
 ## [param hud_cfg] = `hud.json`; [param key_labels] = `controls.json` `item_keys` (the key shown on each slot).
@@ -84,8 +85,10 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 
 
-func _process(_delta: float) -> void:
-	if visible:
+func _process(delta: float) -> void:
+	_acc += delta
+	if visible and _acc >= 0.1:   # 10 Hz, not every frame (replaced by [TankCluster] in step 2b)
+		_acc = 0.0
 		queue_redraw()
 
 

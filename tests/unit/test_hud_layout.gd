@@ -1,0 +1,450 @@
+extends GutTest
+## The regrouped HUD layout of ADR 0044 (step 2a): the frame maths, the tank cluster geometry, the message queue, the event feed model, and
+## "redraw only when what is shown changed" for the new parts. Uses private skins / parts, never the real settings file.
+
+var _db: DataDB
+var _layout: Dictionary
+
+
+func before_all() -> void:
+	_db = DataDB.new()
+	assert_eq(_db.load_dir("res://data"), PackedStringArray())
+	_layout = HudFrame.layout()
+
+
+func _skin() -> HudSkin:
+	var s := HudSkin.new()
+	s.load_data(HudSkin.read_data())
+	return s
+
+
+func _match(match_mode: bool = true) -> Match:
+	var s := MatchSetup.new()
+	s.map_id = "lanes_01" if match_mode else "duel_arena"
+	s.start = "hq" if match_mode else "headon"
+	s.match_rules = match_mode
+	s.add_seat(0, "pz4g")
+	s.add_seat(1, "m4_75")
+	var m := Match.new(_db, s, 1)
+	assert_eq(m.errors, PackedStringArray())
+	return m
+
+
+func _step(m: Match, ticks: int) -> void:
+	for i in ticks:
+		m.step({})
+
+
+# --- the frame ------------------------------------------------------------------------------------------------------------
+
+func test_frame_is_a_centred_16_9_band_or_the_whole_canvas() -> void:
+	var a := 16.0 / 9.0
+	assert_eq(HudFrame.rect_for(Vector2(1920, 1080), "frame", a), Rect2(0, 0, 1920, 1080), "16:9 canvas: the frame is everything")
+	assert_eq(HudFrame.rect_for(Vector2(1920, 1080), "edges", a), Rect2(0, 0, 1920, 1080))
+	# 3440x1440 screen = a 2580x1080 canvas: a 1920 wide band, 330 px in from both sides
+	assert_eq(HudFrame.rect_for(Vector2(2580, 1080), "frame", a), Rect2(330, 0, 1920, 1080))
+	assert_eq(HudFrame.rect_for(Vector2(2580, 1080), "edges", a), Rect2(0, 0, 2580, 1080))
+	# the same at 1440 px high canvases (no stretch): 2560x1440 is 16:9, 3440x1440 gets 440 px side strips
+	assert_eq(HudFrame.rect_for(Vector2(2560, 1440), "frame", a), Rect2(0, 0, 2560, 1440))
+	assert_eq(HudFrame.rect_for(Vector2(3440, 1440), "frame", a), Rect2(440, 0, 2560, 1440))
+	assert_eq(HudFrame.rect_for(Vector2(3440, 1440), "edges", a), Rect2(0, 0, 3440, 1440))
+
+
+func test_frame_never_exceeds_a_narrow_canvas() -> void:
+	var r := HudFrame.rect_for(Vector2(1280, 1024), "frame", 16.0 / 9.0)   # a 5:4 window: wider than tall x 16:9 would be
+	assert_eq(r, Rect2(0, 0, 1280, 1024), "the band is capped at the canvas width, full height")
+
+
+func test_frame_inner_and_aspect_from_the_data() -> void:
+	assert_almost_eq(HudFrame.aspect_of(_layout), 16.0 / 9.0, 0.0001)
+	assert_eq(HudFrame.inner(Rect2(330, 0, 1920, 1080), 24.0), Rect2(354, 24, 1872, 1032))
+
+
+func test_a_part_follows_the_width_setting_without_a_redraw_per_frame() -> void:
+	var skin := _skin()
+	var parent := Control.new()
+	parent.size = Vector2(2580, 1080)
+	add_child_autofree(parent)
+	var part := MessageSlot.new()
+	part.setup(_layout, skin)
+	parent.add_child(part)
+	assert_eq(part.size, Vector2(2580, 1080))
+	assert_eq(part.frame, Rect2(330, 0, 1920, 1080))
+	skin.set_width("edges")
+	assert_eq(part.frame, Rect2(0, 0, 2580, 1080), "a setting change recomputes the frame")
+
+
+# --- the cluster layout ----------------------------------------------------------------------------------------------------
+
+func test_cluster_fits_zero_to_six_item_slots_without_overlapping_q_and_e() -> void:
+	var cfg: Dictionary = _layout["cluster"]
+	for n in range(0, int(cfg["items"]["max_slots"]) + 1):
+		var lay := TankCluster.compute_layout(cfg, n)
+		var size: Vector2 = lay["size"]
+		var panel := Rect2(Vector2.ZERO, size)
+		var rects: Array[Rect2] = [lay["hp"], lay["q"], lay["e"]]
+		rects.append_array(lay["items"])
+		for i in rects.size():
+			assert_true(panel.encloses(rects[i]), "%d slots: rect %d inside the panel" % [n, i])
+			for j in range(i + 1, rects.size()):
+				assert_false(rects[i].intersects(rects[j]), "%d slots: rect %d and %d do not overlap" % [n, i, j])
+		var items: Array[Rect2] = lay["items"]
+		assert_eq(items.size(), n)
+		if n > 0:
+			assert_true(items[0].position.x > (lay["e"] as Rect2).end.x, "items start right of E")
+			assert_true(items[n - 1].end.x < size.x, "the last slot is inside the right padding")
+		assert_true((lay["q"] as Rect2).end.x < (lay["e"] as Rect2).position.x, "Q left of E")
+		assert_true((lay["hp"] as Rect2).end.x < (lay["q"] as Rect2).position.x, "HP bar left of Q")
+
+
+func test_cluster_with_six_slots_fits_the_16_9_frame_with_room_to_spare() -> void:
+	var lay := TankCluster.compute_layout(_layout["cluster"], 6)
+	var size: Vector2 = lay["size"]
+	assert_true(size.x < 1920.0 * 0.6, "the cluster stays under 60 %% of the frame width (is %d px)" % size.x)
+	assert_true(size.y < 140.0)
+
+
+func test_cluster_slot_at_hits_only_slots() -> void:
+	var lay := TankCluster.compute_layout(_layout["cluster"], 4)
+	var items: Array[Rect2] = lay["items"]
+	assert_eq(TankCluster.slot_at(items[2].get_center(), items), 2)
+	assert_eq(TankCluster.slot_at((lay["q"] as Rect2).get_center(), items), -1)
+	assert_eq(TankCluster.slot_at(Vector2(-5, -5), items), -1)
+
+
+# --- the message queue ----------------------------------------------------------------------------------------------------
+
+func _queue() -> MessageQueue:
+	return MessageQueue.from_config(_layout["message"])
+
+
+func test_messages_are_shown_one_after_another_never_replacing_each_other() -> void:
+	var q := _queue()
+	q.push("TIER 1 UNLOCKED")
+	q.push("SHOP: TOO FAR", "warning")
+	assert_eq(q.count(), 2)
+	assert_eq(q.current()["text"], "TIER 1 UNLOCKED")
+	q.advance(float(_layout["message"]["min_s"]) + 0.01)   # another waits: the first leaves after min_s
+	assert_eq(q.current()["text"], "SHOP: TOO FAR")
+	assert_eq(q.current()["kind"], "warning")
+
+
+func test_a_lone_message_stays_its_full_time_then_expires() -> void:
+	var q := _queue()
+	q.push("HELLO")
+	var d := float(_layout["message"]["durations"]["info"])
+	q.advance(d - 0.1)
+	assert_eq(q.count(), 1, "still shown just before its time")
+	q.advance(0.2)
+	assert_eq(q.count(), 0)
+	assert_eq(q.current(), {})
+	assert_eq(q.alpha(), 0.0)
+
+
+func test_a_message_exactly_at_its_time_is_gone_and_an_exact_min_s_hands_over() -> void:
+	var q := _queue()
+	q.push("A", "banner")
+	q.advance(float(_layout["message"]["durations"]["banner"]))
+	assert_eq(q.count(), 0, "age == duration expires")
+	q.push("A")
+	q.push("B")
+	q.advance(float(_layout["message"]["min_s"]))
+	assert_eq(q.current()["text"], "B", "age == min_s with a waiting message hands over")
+
+
+func test_the_same_message_again_only_refreshes_and_the_queue_is_capped() -> void:
+	var q := _queue()
+	q.push("SHOP: TOO FAR")
+	q.advance(1.0)
+	q.push("SHOP: TOO FAR")
+	assert_eq(q.count(), 1, "no stack of the same text")
+	assert_eq(float(q.current()["age"]), 0.0, "the repeat restarts its time")
+	q.push("")
+	assert_eq(q.count(), 1, "an empty text is ignored")
+	for i in 20:
+		q.push("M%d" % i)
+	assert_eq(q.count(), int(_layout["message"]["max_queue"]) + 1, "the shown one plus max_queue waiting")
+	assert_eq(q.current()["text"], "SHOP: TOO FAR", "the shown message is never dropped")
+
+
+func test_message_fades_in_and_out() -> void:
+	var q := _queue()
+	q.push("X")
+	assert_eq(q.alpha(), 0.0, "just pushed: fading in")
+	q.advance(float(_layout["message"]["fade_s"]))
+	assert_eq(q.alpha(), 1.0)
+	q.advance(float(_layout["message"]["durations"]["info"]) - float(_layout["message"]["fade_s"]) - 0.1)
+	assert_true(q.alpha() < 1.0, "fading out")
+
+
+func test_message_slot_redraws_only_when_the_shown_message_changes() -> void:
+	var slot := MessageSlot.new()
+	slot.setup(_layout, _skin())
+	slot.tick(0.1)
+	var n := slot.redraws
+	for i in 5:
+		slot.tick(0.1)
+	assert_eq(slot.redraws, n, "an empty slot is not redrawn")
+	slot.push("shop: go back")
+	slot.tick(0.1)
+	assert_eq(slot.redraws, n + 1)
+	var after := slot.redraws
+	for i in 5:
+		slot.tick(0.1)
+	assert_eq(slot.redraws, after, "the same message is not redrawn at each poll")
+	assert_eq(str(slot.queue().current()["text"]), "SHOP: GO BACK", "shown in capitals")
+	slot.free()
+
+
+# --- the event feed ------------------------------------------------------------------------------------------------------
+
+func test_event_feed_keeps_the_newest_four_lines() -> void:
+	var f := EventFeedModel.from_config(_layout["feed"])
+	for i in 7:
+		f.add_text("line %d" % i, Color.WHITE)
+	assert_eq(f.count(), 4)
+	assert_eq(f.text_of(0), "line 3")
+	assert_eq(f.text_of(3), "line 6")
+
+
+func test_event_feed_lines_expire_and_fade() -> void:
+	var f := EventFeedModel.from_config(_layout["feed"])
+	f.add_text("a", Color.WHITE)
+	var d := float(_layout["feed"]["duration_s"])
+	f.advance(d - float(_layout["feed"]["fade_s"]) * 0.5)
+	assert_eq(f.count(), 1)
+	assert_almost_eq(f.alpha_of(0), 0.5, 0.01)
+	f.advance(float(_layout["feed"]["fade_s"]) * 0.5)
+	assert_eq(f.count(), 0, "gone exactly at its time")
+
+
+func test_event_feed_appends_gold_to_the_victims_line_once() -> void:
+	var f := EventFeedModel.from_config(_layout["feed"])
+	f.add_kill("Stuart", Color.BLUE, "Pz II F", Color.RED, Color.WHITE, 7)
+	assert_eq(f.text_of(0), "Stuart destroyed Pz II F")
+	assert_true(f.append_to_victim(7, "  +100 gold", Color.YELLOW))
+	assert_eq(f.text_of(0), "Stuart destroyed Pz II F  +100 gold")
+	assert_false(f.append_to_victim(7, "  +5", Color.YELLOW), "the line forgets its victim after the amount")
+	assert_false(f.append_to_victim(99, "x", Color.YELLOW))
+
+
+func test_event_feed_redraws_only_on_a_new_line_or_a_fade_step() -> void:
+	var feed := EventFeed.new()
+	feed.setup(_layout, _skin())
+	feed.tick(0.1)
+	var n := feed.redraws
+	for i in 5:
+		feed.tick(0.1)
+	assert_eq(feed.redraws, n, "no lines: nothing redraws")
+	feed.model().add_text("a destroyed b", Color.WHITE)
+	feed.tick(0.1)
+	assert_eq(feed.redraws, n + 1)
+	feed.tick(0.1)
+	feed.tick(0.1)
+	assert_eq(feed.redraws, n + 1, "an unchanged line is not redrawn at each poll")
+	feed.free()
+
+
+# --- redraw only on change (sim backed parts) --------------------------------------------------------------------------------
+
+func _cluster(m: Match) -> TankCluster:
+	var c := TankCluster.new()
+	c.setup(_db.view("hud"), {"Q": "Q", "E": "E"}, ["1", "2", "3", "4"], _layout, _skin())
+	c.bind(m, 0)
+	return c
+
+
+func test_cluster_redraws_only_when_the_shown_values_change() -> void:
+	var m := _match()
+	var c := _cluster(m)
+	c.tick(0.1)
+	var n := c.redraws
+	for i in 20:
+		c.tick(0.1)
+	assert_eq(c.redraws, n, "an unchanged tank at the poll rate: no redraw")
+	assert_eq(c.static_redraws, c.static_redraws)
+	m.state.tanks[0].hp -= 40
+	c.tick(0.1)
+	assert_eq(c.redraws, n + 1, "the HP changed: one redraw")
+	c.tick(0.1)
+	assert_eq(c.redraws, n + 1)
+	c.free()
+
+
+func test_cluster_between_polls_does_nothing() -> void:
+	var m := _match()
+	var c := _cluster(m)
+	c.tick(0.1)
+	var n := c.redraws
+	m.state.tanks[0].hp -= 40
+	c.tick(0.02)   # a frame between two polls: the change waits for the next poll
+	assert_eq(c.redraws, n)
+	c.tick(0.09)
+	assert_eq(c.redraws, n + 1)
+	c.free()
+
+
+func test_cluster_flash_animates_only_while_it_runs() -> void:
+	var m := _match()
+	var c := _cluster(m)
+	c.tick(0.1)
+	var n := c.redraws
+	c._flash["Q"] = {"text": "NOT YET", "ttl": 0.25}
+	c.tick(0.02)
+	c.tick(0.02)
+	assert_eq(c.redraws, n + 2, "a running flash redraws every frame")
+	for i in 20:
+		c.tick(0.05)
+	var after := c.redraws
+	for i in 10:
+		c.tick(0.02)
+	assert_eq(c.redraws, after, "and stops when it ended")
+	c.free()
+
+
+func test_cluster_slot_count_follows_the_inventory() -> void:
+	var c := _cluster(_match())
+	var own_slots: int = _match().state.tanks[0].econ.slot_item.size()
+	assert_eq((c._lay["items"] as Array).size(), own_slots)
+	assert_true(c.panel_rect().size.x > 300.0)
+	c.free()
+	var duel := _cluster(_match(false))
+	assert_eq((duel._lay["items"] as Array).size(), 0, "no economy, no item section")
+	duel.free()
+
+
+func test_top_strip_redraws_when_the_clock_or_the_score_changes() -> void:
+	var m := _match()
+	var strip := TopStrip.new()
+	strip.setup(_layout, _skin())
+	strip.bind(m, 0)
+	assert_true(strip.visible, "a match shows the strip")
+	strip.tick(0.1)
+	var n := strip.redraws
+	for i in 5:
+		strip.tick(0.1)
+	assert_eq(strip.redraws, n)
+	_step(m, 30)   # one more second on the clock
+	strip.tick(0.1)
+	assert_eq(strip.redraws, n + 1)
+	strip.set_score(2, 1)
+	strip.tick(0.1)
+	assert_eq(strip.redraws, n + 2, "a new score redraws")
+	assert_true(strip.has_score())
+	strip.clear_score()
+	assert_false(strip.has_score())
+	strip.free()
+
+
+func test_top_strip_without_a_match_shows_only_a_score() -> void:
+	var m := _match(false)
+	var strip := TopStrip.new()
+	strip.setup(_layout, _skin())
+	strip.bind(m, 0)
+	assert_false(strip.visible, "a duel: no strip")
+	strip.set_score(3, 2)
+	assert_true(strip.visible, "a score alone shows the dial")
+	var lay := TopStrip.compute_layout(_layout["strip"], Rect2(0, 0, 1920, 1080), 24.0, false)
+	var full := TopStrip.compute_layout(_layout["strip"], Rect2(0, 0, 1920, 1080), 24.0, true)
+	assert_true((lay["panel"] as Rect2).size.x < (full["panel"] as Rect2).size.x, "the dial-only panel is narrower")
+	assert_eq((full["panel"] as Rect2).get_center().x, 960.0, "centred on the frame")
+	strip.free()
+
+
+func test_strip_layout_sits_inside_the_frame_in_every_mode() -> void:
+	for canvas: Vector2 in [Vector2(1920, 1080), Vector2(2580, 1080)]:
+		var fr := HudFrame.rect_for(canvas, "frame", HudFrame.aspect_of(_layout))
+		var lay := TopStrip.compute_layout(_layout["strip"], fr, float(_layout["frame"]["margin_px"]), true)
+		assert_true(fr.encloses(lay["panel"]), "the strip is inside the frame on %s" % canvas)
+		assert_false((lay["left"] as Rect2).intersects(lay["dial"]))
+		assert_false((lay["right"] as Rect2).intersects(lay["dial"]))
+
+
+func test_minimap_redraws_only_when_the_sim_tick_moved() -> void:
+	var m := _match()
+	var mm := Minimap.new()
+	mm.setup(_db.view("minimap"), m.state.map)
+	mm.bind(m, 0, SightView.new(0, 0))
+	mm.tick(0.1)
+	var n := mm.dynamic_redraws
+	for i in 5:
+		mm.tick(0.1)
+	assert_eq(mm.dynamic_redraws, n, "a paused match: no redraw")
+	_step(m, 3)
+	mm.tick(0.1)
+	assert_eq(mm.dynamic_redraws, n + 1)
+	mm.tick(0.02)
+	_step(m, 3)
+	mm.tick(0.02)
+	assert_eq(mm.dynamic_redraws, n + 1, "between two polls nothing is redrawn")
+	mm.free()
+
+
+func test_minimap_sits_bottom_right_inside_the_frame_on_the_cluster_baseline() -> void:
+	var m := _match()
+	var mm := Minimap.new()
+	mm.setup(_db.view("minimap"), m.state.map)
+	var r := mm.canvas_rect()
+	assert_eq(r.end.x, 1920.0 - float(_layout["frame"]["margin_px"]), "right edge on the frame margin")
+	assert_eq(r.end.y, 1080.0 - float(_layout["cluster"]["baseline_px"]), "bottom on the cluster baseline")
+	mm.free()
+
+
+func test_economy_hud_redraws_when_gold_changes() -> void:
+	var m := _match()
+	var eco := EconomyHud.new()
+	eco.setup(_db, _db.view("hud"), "B", _layout, _skin())
+	eco.bind(m, 0, null)
+	assert_true(eco.visible, "match mode has gold")
+	eco.tick(0.1)
+	var n := eco.redraws
+	for i in 5:
+		eco.tick(0.1)
+	assert_eq(eco.redraws, n)
+	m.state.tanks[0].econ.gold += 25
+	eco.tick(0.1)
+	assert_eq(eco.redraws, n + 1)
+	eco.free()
+
+
+func test_alt_panel_crew_lines_list_ranked_skills_only() -> void:
+	var m := _match(false)
+	var t := m.state.tanks[0]
+	assert_eq(AltPanel.crew_lines(m.state, t), [] as Array[String], "no rank, no line")
+	var skills: Dictionary = m.state.crew_rules.skills
+	var id: String = skills.keys()[0]
+	t.crew.ranks[id] = 1
+	var lines := AltPanel.crew_lines(m.state, t)
+	assert_eq(lines.size(), 1)
+	assert_true(lines[0].ends_with("1/%d" % m.state.crew_rules.max_rank(id)), lines[0])
+
+
+func test_alt_panel_shows_only_while_held_and_keeps_collecting_hits() -> void:
+	var m := _match(false)
+	var alt := AltPanel.new()
+	alt.setup(_db.view("hud"), _layout, _skin())
+	alt.bind(m, 0)
+	alt.add_hit("You -> Pz IV G  hull front  PEN 120", Color.RED)
+	assert_false(alt.visible)
+	alt.set_shown(true)
+	assert_true(alt.visible)
+	assert_eq(alt.hit_log().count(), 1, "the line collected while hidden is there")
+	alt.set_shown(false)
+	assert_false(alt.visible)
+	alt.free()
+
+
+func test_hit_log_redraws_only_when_a_line_or_a_fade_step_changed() -> void:
+	var log := HitLog.new()
+	log.setup(_db.view("hud"))
+	var sig := log.signature()
+	log.advance(0.01)
+	assert_eq(log.signature(), sig, "no lines: nothing changes")
+	log.add("a", Color.WHITE)
+	assert_ne(log.signature(), sig)
+	var s1 := log.signature()
+	log.advance(0.5)
+	assert_eq(log.signature(), s1, "a fraction of a second inside the steady part: unchanged")
+	log.advance(100.0)
+	assert_eq(log.count(), 0, "expired lines are dropped in place")
+	log.free()

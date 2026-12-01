@@ -13,6 +13,7 @@ var _own_id: int = 0
 var _font: Font = ThemeDB.fallback_font
 var _key_labels: Dictionary = {"Q": "Q", "E": "E"}
 var _flash: Dictionary = {}   # slot -> {text, ttl}
+var _acc: float = 0.0
 
 
 ## [param hud_cfg] = `hud.json`; [param key_labels] = slot -> the key shown on the icon (`controls.json` `abilities.keys`).
@@ -60,7 +61,9 @@ func _process(delta: float) -> void:
 		_flash[slot]["ttl"] = float(_flash[slot]["ttl"]) - delta
 		if float(_flash[slot]["ttl"]) <= 0.0:
 			_flash.erase(slot)
-	if _match != null:
+	_acc += delta
+	if _match != null and _acc >= 0.1:   # 10 Hz, not every frame (replaced by [TankCluster] in step 2b)
+		_acc = 0.0
 		queue_redraw()
 
 

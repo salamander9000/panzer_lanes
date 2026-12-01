@@ -1,0 +1,32 @@
+{
+  "id": "hud_layout",
+  "source": "estimated",
+  "note": "The regrouped HUD layout of ADR 0044 (round-1 layout section 2) in pixels at the 1920x1080 base (the canvas stretches; aspect expand). Everything sits in the HUD frame: frame.aspect = the centred band the corner panels use (hud/width = frame; edges = the whole canvas), margin_px = distance of a corner panel from the frame edge. refresh_hz = how often a HUD part reads the sim (a part redraws only when what it shows changed, plus every frame while a cooldown drain or fade runs). cluster = the one bottom-centre panel: baseline_px above the frame bottom; hp bar + shell kind | Q E | items (max_slots, ADR 0040), crew_line_px = the crew XP line on its top edge, status_row = the effect icons above it. strip = the top-centre bar (side blocks = HQ labels, hp and bar; dial = clock window; depot = the marker row under the strip). message = the one message slot under the strip (top_px from the frame top; a message stays durations[kind] s, or min_s when others wait; max_queue waiting). economy = the top-left panel. feed = the event feed (max_lines, default_minimap_h_px = where it ends when the duel does not tell it). alt = the Alt panel (hit log + crew skills) beside the feed.",
+  "refresh_hz": 10,
+  "frame": {"aspect": [16, 9], "margin_px": 24},
+  "cluster": {
+    "baseline_px": 24, "pad_px": 14, "header_px": 22, "row_px": 64, "section_gap_px": 18, "crew_line_px": 2, "label_size": 13, "items_label": "ITEMS", "hp_tag": "HP",
+    "on_text": "ON", "passive_text": "PASSIVE",
+    "hp": {"width_px": 340, "height_px": 44, "inset_px": 3, "fill": [0.3, 0.75, 0.3, 1.0], "fill_low": [0.85, 0.25, 0.2, 1.0], "low_frac": 0.3, "num_size": 30, "tag_size": 14, "shell_size": 15},
+    "ability": {"slot_px": 64, "gap_px": 10, "name_size": 12, "time_size": 26, "lock_size": 15, "glyph_frac": 0.3, "glyph_line_px": 2.5, "shade_alpha": 0.62, "dim_alpha": 0.5, "ready_line_px": 2, "active_line_px": 3},
+    "items": {"slot_px": 56, "gap_px": 6, "max_slots": 6, "name_size": 11, "count_size": 15, "time_size": 20, "tag_size": 11, "shade_alpha": 0.62, "ready_line_px": 1.5, "active_line_px": 3, "ring_px": 3, "ring_segments": 32},
+    "badge": {"size_px": 18, "text_size": 13, "dx_px": -4, "dy_px": -4},
+    "status_row": {"icon_px": 34, "gap_px": 8, "above_px": 10, "font_size": 13, "ring_px": 3, "glyph_frac": 0.55},
+    "ambush": {"size": 16, "above_px": 8},
+    "flash": {"size": 16, "above_px": 78, "rise_px": 14}
+  },
+  "strip": {
+    "height_px": 60, "pad_px": 10, "dial_w_px": 156, "side_w_px": 270, "gap_px": 12,
+    "label_size": 14, "hp_size": 18, "bar_h_px": 6, "clock_size": 30, "sub_size": 12,
+    "own_labels": {"german": "GERMAN HQ", "allied": "ALLIED HQ"}, "enemy_label": "ENEMY HQ", "dead_color": [0.3, 0.3, 0.3, 1.0],
+    "wave_text": "Next wave %s", "wave_over_text": "No more waves",
+    "depot": {"gap_px": 8, "size_px": 28, "spacing_px": 42, "label_size": 16, "arc_px": 3}
+  },
+  "message": {
+    "top_px": 132, "size": 18, "pad_x_px": 18, "pad_y_px": 6, "min_w_px": 220,
+    "max_queue": 6, "min_s": 1.2, "fade_s": 0.4, "durations": {"info": 2.5, "warning": 3.0, "banner": 4.0}
+  },
+  "economy": {"panel_w_px": 330, "panel_h_px": 98, "pad_px": 14, "gold_size": 40, "gain_size": 18, "label_size": 14, "hint_size": 18, "hint_from_bottom_px": 196},
+  "feed": {"max_lines": 4, "duration_s": 7.0, "fade_s": 1.5, "size": 15, "line_px": 26, "pad_x_px": 10, "gap_px": 10, "default_minimap_h_px": 200},
+  "alt": {"width_px": 440, "feed_w_px": 380, "gap_px": 12, "pad_px": 12, "title_size": 13, "size": 15, "line_px": 22, "max_skill_lines": 8, "title_hits": "HIT LOG", "title_crew": "CREW SKILLS", "none_text": "none yet"}
+}

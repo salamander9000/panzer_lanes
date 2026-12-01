@@ -38,9 +38,11 @@ var _data: Dictionary = {}
 var _fonts: Dictionary = {}       # role -> FontVariation (one instance each, mutated on a switch)
 var _boxes: Dictionary = {}       # panel name -> StyleBoxTexture (same)
 var _colors: Dictionary = {}      # colour name -> Color of the active theme
+var _minimap: Dictionary = {}     # minimap colour name -> Color of the active theme
 var _focus_box: StyleBoxFlat = StyleBoxFlat.new()   # focus ring of buttons (border only)
 var _res_cache: Dictionary = {}   # path -> loaded Font / Texture2D
 var _flat: Texture2D = null       # 1 x 1 white texture behind flat-colour panels
+var _forced: bool = false         # force_theme() pinned the side (a tool / screenshot): a match does not change it
 var _themes: Array = []           # WeakRef of every Theme from make_theme (their colours follow a switch)
 
 
@@ -110,6 +112,8 @@ func set_choice(id: String) -> bool:
 func set_side(new_side: String) -> bool:
 	if not (_data.get("faction_by_side", {}) as Dictionary).has(new_side):
 		return false
+	if _forced:
+		return true
 	if new_side != side:
 		side = new_side
 		if choice == "faction":
@@ -135,6 +139,7 @@ func set_width(id: String) -> bool:
 ## Forces a resolved theme id for tools and screenshots (not saved): `map_table`, or `faction_german` / `faction_allied`
 ## (choice faction plus that side). Empty or unknown ids do nothing.
 func force_theme(id: String) -> void:
+	_forced = false
 	if id == "map_table":
 		set_choice("map_table")
 	else:
@@ -142,6 +147,7 @@ func force_theme(id: String) -> void:
 			if _data["faction_by_side"][s] == id:
 				set_side(s)
 				set_choice("faction")
+				_forced = true
 
 
 ## The theme id [member choice] and [member side] resolve to.
@@ -164,6 +170,11 @@ func color(name: String) -> Color:
 ## The shared nine-patch style of panel [param name] (`menu_bg`, `panel`, `slip`, `button` ...); the same object for the whole run.
 func panel(name: String) -> StyleBoxTexture:
 	return _boxes[name] as StyleBoxTexture
+
+
+## A minimap colour of the active theme (`minimap` in `hud_themes.json`: ground, water, ...); alpha -1 when the theme has none.
+func minimap_color(name: String) -> Color:
+	return _minimap.get(name, Color(0, 0, 0, -1))
 
 
 ## Border-only focus ring for buttons (shared; its colour follows the theme).
@@ -237,6 +248,9 @@ func _apply() -> void:
 	_colors.clear()
 	for name: String in t["colors"]:
 		_colors[name] = ViewUtil.color(t["colors"][name])
+	_minimap.clear()
+	for name: String in t["minimap"]:
+		_minimap[name] = ViewUtil.color(t["minimap"][name])
 	halo_px = int(t["halo_px"])
 	halo_color = _colors["halo"]
 	for name: String in t["panels"]:

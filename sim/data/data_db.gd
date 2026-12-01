@@ -350,9 +350,10 @@ const _VIEW_SANDBOX_SCHEMA: Dictionary = {
 ## HUD themes (`view/hud_themes.json`, ADR 0044): the font roles, colour names and panel names every theme must define.
 const HUD_THEME_ROLES: PackedStringArray = ["body", "numbers", "label", "accent", "marker"]
 const HUD_THEME_COLORS: PackedStringArray = ["own", "ally", "enemy", "gold", "pen", "partial_high", "partial_low", "chip", "ricochet",
-		"none", "warning", "text", "text_dim", "text_faint", "ink", "line", "halo"]
+		"none", "warning", "text", "text_dim", "text_faint", "ink", "line", "halo", "slip_text", "badge_text", "dial_text", "own_ink",
+		"ally_ink", "enemy_ink", "gold_ink"]
 const HUD_THEME_PANELS: PackedStringArray = ["menu_bg", "panel", "panel_dark", "slip", "counter", "number_field", "map", "button",
-		"button_hover", "button_pressed", "button_disabled"]
+		"button_hover", "button_pressed", "button_disabled", "dial", "key_badge", "map_frame", "feed"]
 const _HUD_THEMES_SCHEMA: Dictionary = {
 	"default": "str",
 	"options": "arr",
@@ -369,8 +370,45 @@ const _HUD_THEME_SCHEMA: Dictionary = {
 	"colors": "obj",
 	"halo_px": "nonneg",
 	"panels": "obj",
+	"minimap": {"ground": "color", "water": "color", "cliff": "color", "building": "color", "wall": "color", "wood": "color",
+			"lane": "color", "border": "color"},
 	"icon_style": {"look": "enum:ink|stencil", "fill": "color", "stroke": "color", "stroke_px": "nonneg"},
 	"number_field": {"panel": "str", "font": "enum:body|numbers|label|accent|marker", "size": "int+", "color": "color"},
+}
+
+## HUD layout (`view/hud_layout.json`, ADR 0044): the numbers of the regrouped HUD, every key the game/ui parts read.
+const _VIEW_HUD_LAYOUT_SCHEMA: Dictionary = {
+	"refresh_hz": "pos",
+	"frame": {"aspect": "vec2", "margin_px": "nonneg"},
+	"cluster": {
+		"baseline_px": "nonneg", "pad_px": "nonneg", "header_px": "nonneg", "row_px": "pos", "section_gap_px": "nonneg",
+		"crew_line_px": "nonneg", "label_size": "int+", "items_label": "str", "hp_tag": "str", "on_text": "str", "passive_text": "str",
+		"hp": {"width_px": "pos", "height_px": "pos", "inset_px": "nonneg", "fill": "color", "fill_low": "color", "low_frac": "frac",
+				"num_size": "int+", "tag_size": "int+", "shell_size": "int+"},
+		"ability": {"slot_px": "pos", "gap_px": "nonneg", "name_size": "int+", "time_size": "int+", "lock_size": "int+", "glyph_frac": "pos",
+				"glyph_line_px": "pos", "shade_alpha": "frac", "dim_alpha": "frac", "ready_line_px": "nonneg", "active_line_px": "nonneg"},
+		"items": {"slot_px": "pos", "gap_px": "nonneg", "max_slots": "int+", "name_size": "int+", "count_size": "int+", "time_size": "int+",
+				"tag_size": "int+", "shade_alpha": "frac", "ready_line_px": "nonneg", "active_line_px": "nonneg", "ring_px": "pos",
+				"ring_segments": "int+"},
+		"badge": {"size_px": "pos", "text_size": "int+", "dx_px": "float", "dy_px": "float"},
+		"status_row": {"icon_px": "pos", "gap_px": "nonneg", "above_px": "nonneg", "font_size": "int+", "ring_px": "pos", "glyph_frac": "pos"},
+		"ambush": {"size": "int+", "above_px": "nonneg"},
+		"flash": {"size": "int+", "above_px": "nonneg", "rise_px": "nonneg"},
+	},
+	"strip": {
+		"height_px": "pos", "pad_px": "nonneg", "dial_w_px": "pos", "side_w_px": "pos", "gap_px": "nonneg", "label_size": "int+",
+		"hp_size": "int+", "bar_h_px": "pos", "clock_size": "int+", "sub_size": "int+", "own_labels": "obj", "enemy_label": "str",
+		"dead_color": "color", "wave_text": "str", "wave_over_text": "str",
+		"depot": {"gap_px": "nonneg", "size_px": "pos", "spacing_px": "pos", "label_size": "int+", "arc_px": "pos"},
+	},
+	"message": {"top_px": "nonneg", "size": "int+", "pad_x_px": "nonneg", "pad_y_px": "nonneg", "min_w_px": "nonneg", "max_queue": "int+",
+			"min_s": "nonneg", "fade_s": "nonneg", "durations": "obj"},
+	"economy": {"panel_w_px": "pos", "panel_h_px": "pos", "pad_px": "nonneg", "gold_size": "int+", "gain_size": "int+", "label_size": "int+",
+			"hint_size": "int+", "hint_from_bottom_px": "nonneg"},
+	"feed": {"max_lines": "int+", "duration_s": "pos", "fade_s": "nonneg", "size": "int+", "line_px": "pos", "pad_x_px": "nonneg",
+			"gap_px": "nonneg", "default_minimap_h_px": "nonneg"},
+	"alt": {"width_px": "pos", "feed_w_px": "pos", "gap_px": "nonneg", "pad_px": "nonneg", "title_size": "int+", "size": "int+", "line_px": "pos",
+			"max_skill_lines": "int+", "title_hits": "str", "title_crew": "str", "none_text": "str"},
 }
 
 const _VIEW_CAMERA_SCHEMA: Dictionary = {
@@ -1893,6 +1931,9 @@ func _load_view(root: String) -> void:
 			"hud_themes":
 				_check_obj(d, _HUD_THEMES_SCHEMA, rel, "")
 				_check_hud_themes(d, rel)
+			"hud_layout":
+				_check_obj(d, _VIEW_HUD_LAYOUT_SCHEMA, rel, "")
+				_check_hud_layout(d, rel)
 			"effects":
 				_check_obj(d, _VIEW_EFFECTS_SCHEMA, rel, "")
 			"audio":
@@ -2009,6 +2050,28 @@ func _check_res_file(v: Variant, rel: String, path: String) -> void:
 		_err(rel, path, "expected a res:// file path, got %s" % _describe(v))
 	elif not FileAccess.file_exists(v):
 		_err(rel, path, "file '%s' not found" % v)
+
+
+## `hud_layout.json`: `frame.aspect` is two numbers above 0, the message durations cover `info` / `warning` / `banner` and every
+## own HQ label side exists, the sizes of the cluster add up (all item slots fit next to Q / E inside the panel: checked in the
+## tests of `TankCluster`, here only that the numbers are positive).
+func _check_hud_layout(d: Dictionary, rel: String) -> void:
+	var frame: Variant = d.get("frame")
+	if frame is Dictionary and _is_vec2(frame.get("aspect")):
+		var a: Array = frame["aspect"]
+		if float(a[0]) <= 0.0 or float(a[1]) <= 0.0:
+			_err(rel, "frame.aspect", "both numbers must be above 0, got %s" % _describe(a))
+	var msg: Variant = d.get("message")
+	if msg is Dictionary and msg.get("durations") is Dictionary:
+		for kind: String in ["info", "warning", "banner"]:
+			var v: Variant = msg["durations"].get(kind)
+			if not _is_num(v) or float(v) <= 0.0:
+				_err(rel, "message.durations." + kind, "expected seconds above 0, got %s" % _describe(v))
+	var strip: Variant = d.get("strip")
+	if strip is Dictionary and strip.get("own_labels") is Dictionary:
+		for side: String in ["german", "allied"]:
+			if typeof(strip["own_labels"].get(side)) != TYPE_STRING:
+				_err(rel, "strip.own_labels." + side, "expected a string")
 
 
 ## `world.json` `map`: every ground look, prism look, structure and objective kind has its entry (the per-look tables are

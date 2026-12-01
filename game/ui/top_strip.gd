@@ -1,0 +1,211 @@
+class_name TopStrip
+extends HudPart
+## The one strip at the top centre of the HUD frame (ADR 0044): `own HQ bar | clock + next wave | enemy HQ bar` on one panel
+## (the radio set of the map-table theme; a grey / drab plate with a black number block in the faction themes), the depot markers
+## in a row under it (team colour, capture arc, letter). Without a match (a duel) only a score dial shows, and only when a score
+## was set: [method set_score] / [method clear_score] (the skirmish score of ADR 0043: your team first). Layout: `hud_layout.json`
+## `strip`. Reads the sim at `refresh_hz` ([MatchHud] helpers for the clock texts); redraws when a shown value changed.
+
+var _cfg: Dictionary = {}
+var _match: Match = null
+var _own_id: int = 0
+var _score: Vector2i = Vector2i(-1, -1)
+var _lay: Dictionary = {}
+# caches
+var _clock: String = ""
+var _wave: String = ""
+var _own_hp: int = 0
+var _own_max: int = 1
+var _own_fr: float = 0.0
+var _own_alive: bool = false
+var _en_hp: int = 0
+var _en_max: int = 1
+var _en_fr: float = 0.0
+var _en_alive: bool = false
+var _has_hqs: bool = false
+var _depots: Array[Dictionary] = []   # {label, owner (team or -1), progress, capturer}
+var _own_team: int = 0
+
+
+func setup(layout: Dictionary = {}, p_skin: HudSkin = null) -> void:
+	setup_part(layout, p_skin)
+	_cfg = layout_data["strip"]
+	visible = false
+
+
+## Binds to a new match (the strip shows for a match mode state, or once a score is set).
+func bind(p_match: Match, own_id: int) -> void:
+	_match = p_match
+	_own_id = own_id
+	_own_team = p_match.state.tanks[own_id].team
+	_refresh_visible()
+	_relayout_all()
+	_poll()
+
+
+func unbind() -> void:
+	_match = null
+	_score = Vector2i(-1, -1)
+	visible = false
+
+
+## Shows the score of two sides (yours first) in the dial, e.g. the skirmish score.
+func set_score(mine: int, theirs: int) -> void:
+	_score = Vector2i(mine, theirs)
+	_refresh_visible()
+
+
+## Hides the score again.
+func clear_score() -> void:
+	_score = Vector2i(-1, -1)
+	_refresh_visible()
+
+
+func has_score() -> bool:
+	return _score.x >= 0
+
+
+func _refresh_visible() -> void:
+	var was := visible
+	visible = _match != null and (_match.state.match_mode or has_score())
+	if visible != was:
+		_relayout_all()
+
+
+## The strip's rectangles in canvas px for a frame: `{panel, dial, left, right, depot_y}` (`left` / `right` = the HQ blocks). Without a
+## match (`match_mode` false) the panel is just the dial window. Pure.
+static func compute_layout(cfg: Dictionary, frame: Rect2, margin: float, match_mode: bool) -> Dictionary:
+	var pad := float(cfg["pad_px"])
+	var h := float(cfg["height_px"])
+	var dial_w := float(cfg["dial_w_px"])
+	var side_w := float(cfg["side_w_px"])
+	var gap := float(cfg["gap_px"])
+	var top := frame.position.y + margin
+	var cx := frame.position.x + frame.size.x * 0.5
+	var inner_h := h - pad * 2.0
+	var total_w := (dial_w + (side_w + gap) * 2.0 if match_mode else dial_w) + pad * 2.0
+	var panel := Rect2(cx - total_w * 0.5, top, total_w, h)
+	var dial := Rect2(cx - dial_w * 0.5, top + pad * 0.5, dial_w, h - pad)
+	var left := Rect2(dial.position.x - gap - side_w, top + pad, side_w, inner_h)
+	var right := Rect2(dial.end.x + gap, top + pad, side_w, inner_h)
+	return {"panel": panel, "dial": dial, "left": left, "right": right, "depot_y": top + h + float((cfg["depot"] as Dictionary)["gap_px"])}
+
+
+func _relayout() -> void:
+	if _cfg.is_empty():
+		return
+	var match_mode := _match != null and _match.state.match_mode
+	_lay = compute_layout(_cfg, frame, float(layout_data["frame"]["margin_px"]), match_mode)
+
+
+func _poll() -> void:
+	if _match == null:
+		return
+	var state := _match.state
+	var hz := float(_match.rules.tick_hz)
+	_clock = MatchHud.clock_text(state.tick, hz)
+	if state.match_mode:
+		var wave_tick := MatchHud.next_wave_tick(state, _own_team)
+		_wave = str(_cfg["wave_over_text"]) if wave_tick < 0 else str(_cfg["wave_text"]) % MatchHud.clock_text(
+				MatchHud.seconds_until(wave_tick, state.tick, hz) * int(hz), hz)
+		var own_hq := state.hq_of(_own_team)
+		var en_hq := state.hq_of(1 - _own_team)
+		_has_hqs = own_hq != null and en_hq != null
+		if own_hq != null:
+			_own_hp = own_hq.hp
+			_own_max = maxi(own_hq.max_hp, 1)
+			_own_alive = own_hq.alive
+			_own_fr = clampf(float(own_hq.hp) / float(_own_max), 0.0, 1.0)
+		if en_hq != null:
+			_en_hp = en_hq.hp
+			_en_max = maxi(en_hq.max_hp, 1)
+			_en_alive = en_hq.alive
+			_en_fr = clampf(float(en_hq.hp) / float(_en_max), 0.0, 1.0)
+		_depots.clear()
+		var ordered: Array[DepotState] = state.depots.duplicate()
+		ordered.sort_custom(func(a: DepotState, b: DepotState) -> bool: return a.pos.x < b.pos.x)
+		for d in ordered:
+			_depots.append({"label": MatchHud.depot_label(d.id), "owner": d.owner, "progress": roundf(d.progress * 50.0) / 50.0})
+
+
+func _signature() -> int:
+	return hash([_clock, _wave, _own_hp, _own_max, _en_hp, _en_max, _depots, _score, _own_alive, _en_alive, visible])
+
+
+func _draw_static(c: CanvasItem) -> void:
+	if _lay.is_empty() or not visible:
+		return
+	box(c, "panel", _lay["panel"])
+	box(c, "dial", _lay["dial"])
+
+
+func _team_color(team: int) -> Color:
+	if team < 0 or team > 1:
+		return skin.color("text_dim")   # a neutral depot
+	return skin.color("own" if team == _own_team else "enemy")
+
+
+func _draw() -> void:
+	if _lay.is_empty() or _match == null or not visible:
+		return
+	var dial: Rect2 = _lay["dial"]
+	var dc := skin.color("dial_text")
+	var match_mode := _match.state.match_mode
+	var big := _clock
+	var sub := _wave if match_mode else ""
+	if has_score():
+		big = "%d : %d" % [_score.x, _score.y]
+		sub = _clock
+	var cs := int(_cfg["clock_size"])
+	var ss := int(_cfg["sub_size"])
+	put(self, "numbers", Vector2(dial.position.x, dial.position.y + dial.size.y * 0.5 + (4.0 if sub != "" else float(cs) * 0.35)), big, cs, dc,
+			HORIZONTAL_ALIGNMENT_CENTER, dial.size.x)
+	if sub != "":
+		put(self, "label", Vector2(dial.position.x, dial.end.y - 6.0), sub.to_upper(), ss, faded(dc, 0.85), HORIZONTAL_ALIGNMENT_CENTER, dial.size.x)
+	if match_mode and _has_hqs:
+		var labels: Dictionary = _cfg["own_labels"]
+		_draw_hq(_lay["left"], str(labels[skin.side]), _own_hp, _own_max, _own_fr, _own_alive, true)
+		_draw_hq(_lay["right"], str(_cfg["enemy_label"]), _en_hp, _en_max, _en_fr, _en_alive, false)
+	if match_mode:
+		_draw_depots()
+
+
+func _draw_hq(r: Rect2, label: String, hp: int, max_hp: int, frac: float, alive: bool, own: bool) -> void:
+	var col := skin.color("own" if own else "enemy") if alive else ViewUtil.color(_cfg["dead_color"])
+	var ls := int(_cfg["label_size"])
+	var ns := int(_cfg["hp_size"])
+	var bar_h := float(_cfg["bar_h_px"])
+	var base_y := r.position.y + r.size.y - bar_h - 6.0
+	var lc := skin.color("own" if own else "enemy")
+	put(self, "label", Vector2(r.position.x, base_y), label, ls, lc, HORIZONTAL_ALIGNMENT_LEFT, r.size.x)
+	put(self, "numbers", Vector2(r.position.x, base_y), "%d / %d" % [hp, max_hp], ns, skin.color("text"), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
+	var track := Rect2(r.position.x, r.end.y - bar_h, r.size.x, bar_h)
+	draw_rect(track, faded(skin.color("ink"), 0.7))
+	var fill := Rect2(track.position, Vector2(track.size.x * frac, bar_h))
+	if not own:   # both bars drain away from the clock
+		fill.position.x = track.end.x - fill.size.x
+	draw_rect(fill, col)
+
+
+func _draw_depots() -> void:
+	var n := _depots.size()
+	if n == 0:
+		return
+	var cfg: Dictionary = _cfg["depot"]
+	var s := float(cfg["size_px"])
+	var spacing := float(cfg["spacing_px"])
+	var cx := frame.position.x + frame.size.x * 0.5
+	var x0 := cx - spacing * float(n - 1) * 0.5
+	var y: float = _lay["depot_y"]
+	var ls := int(cfg["label_size"])
+	for i in n:
+		var d := _depots[i]
+		var r := Rect2(x0 + spacing * float(i) - s * 0.5, y, s, s)
+		box(self, "key_badge", r.grow(2.0))
+		var owner := int(d["owner"])
+		draw_rect(r.grow(-3.0), _team_color(owner))
+		if float(d["progress"]) > 0.0:   # the capturer's arc around the marker, clockwise from the top
+			draw_arc(r.get_center(), s * 0.5 + 4.0, -PI * 0.5, -PI * 0.5 + TAU * float(d["progress"]), 32,
+					_team_color(1 - owner), float(cfg["arc_px"]), true)
+		put_halo(self, "numbers", Vector2(r.position.x, r.get_center().y + float(ls) * 0.36), str(d["label"]), ls, Color.WHITE,
+				HORIZONTAL_ALIGNMENT_CENTER, s, 2)

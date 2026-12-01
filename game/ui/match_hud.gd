@@ -1,9 +1,9 @@
 class_name MatchHud
 extends Control
-## The match mode parts of the HUD (`data/view/hud.json` `match`): the match clock and the next-wave countdown at the top centre, both HQ
-## bars beside them (own left, enemy right), one icon per depot (owner colour, a capture arc in the capturing team's colour), the
-## respawn countdown while the own tank is dead, small HP bars over damaged wave vehicles and structures (only what the team sees) and
-## far-zoom team squares for the wave vehicles. The `hq_immune` hint of the player's own shells is asked of the duel's HUD as a toast
+## The match mode parts of the HUD (`data/view/hud.json` `match`): the top strip (clock, next wave, both HQ bars, depot markers, the
+## score: a child [TopStrip] with the skin, laid out by `hud_layout.json`), the respawn countdown while the own tank is dead, small HP
+## bars over damaged wave vehicles and structures (only what the team sees), far-zoom team squares for the wave vehicles and a ring under
+## super wave units. Those world overlays follow the camera, so they are redrawn every frame while a match runs (the strip is not). The `hq_immune` hint of the player's own shells is asked of the duel's HUD as a toast
 ## ([signal toast_requested]). The match end banner is the duel HUD's ([Hud]). Reads the sim state and events only.
 
 ## A short message for the player (the duel passes it to [method Hud.show_toast]).
@@ -19,6 +19,7 @@ var _units: UnitViews = null
 var _font: Font = ThemeDB.fallback_font
 var _hud_cfg: Dictionary = {}
 var _last_immune_tick: int = -1000000
+var _strip: TopStrip = TopStrip.new()
 var _super_lanes: Dictionary = {}   # lane -> whether the own side's last wave there was a super wave (toast on a change)
 
 
@@ -29,7 +30,25 @@ func setup(hud_cfg: Dictionary, team_colors: Dictionary) -> void:
 	_team_colors = team_colors
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_strip.setup()
+	add_child(_strip)
 	visible = false
+
+
+## Shows the score of two sides (yours first) in the top strip's dial (the skirmish score); the strip then shows without a match mode.
+func set_score(mine: int, theirs: int) -> void:
+	_strip.set_score(mine, theirs)
+	visible = true
+
+
+## Hides the score again.
+func clear_score() -> void:
+	_strip.clear_score()
+
+
+## The top strip (tests, and the duel when it wants to place the message slot under it).
+func strip() -> TopStrip:
+	return _strip
 
 
 ## Binds to a new match; shown only in match mode.
@@ -41,6 +60,7 @@ func bind(p_match: Match, own_id: int, cam: CameraRig, sight: SightView, units: 
 	_units = units
 	_last_immune_tick = -1000000
 	_super_lanes.clear()
+	_strip.bind(p_match, own_id)
 	visible = p_match.state.match_mode
 	queue_redraw()
 
@@ -48,6 +68,7 @@ func bind(p_match: Match, own_id: int, cam: CameraRig, sight: SightView, units: 
 ## Back to the start panel.
 func unbind() -> void:
 	_match = null
+	_strip.unbind()
 	visible = false
 
 
@@ -69,7 +90,7 @@ func on_step(events: Array[SimEvent]) -> void:
 
 
 func _process(_delta: float) -> void:
-	if visible:
+	if visible and _match != null and _match.state.match_mode:   # the world overlays follow the camera
 		queue_redraw()
 
 
@@ -127,68 +148,7 @@ func _draw() -> void:
 	_draw_super_rings()
 	_draw_unit_markers()
 	_draw_unit_bars()
-	_draw_top()
 	_draw_respawn()
-
-
-func _draw_top() -> void:
-	var state := _match.state
-	var hz := float(_match.rules.tick_hz)
-	var cx := size.x * 0.5
-	var top := float(_cfg["top_px"])
-	var clock_size := int(_cfg["clock_size"])
-	HudText.centered(self, _font, _hud_cfg, cx, top + clock_size, clock_text(state.tick, hz), clock_size, ViewUtil.color(_cfg["clock_color"]))
-	var own_team := state.tanks[_own_id].team
-	var wave_tick := next_wave_tick(state, own_team)
-	var wave_line := str(_cfg["wave_over_text"]) if wave_tick < 0 else str(_cfg["wave_text"]) % clock_text(
-		seconds_until(wave_tick, state.tick, hz) * int(hz), hz)
-	var wave_size := int(_cfg["wave_size"])
-	HudText.centered(self, _font, _hud_cfg, cx, top + clock_size + wave_size + 4.0, wave_line, wave_size, ViewUtil.color(_cfg["wave_color"]))
-	var bar: Dictionary = _cfg["hq_bar"]
-	var w := float(bar["width_px"])
-	var gap := float(bar["gap_px"])
-	_draw_hq_bar(state.hq_of(own_team), Rect2(cx - gap - w, top, w, float(bar["height_px"])), true)
-	_draw_hq_bar(state.hq_of(1 - own_team), Rect2(cx + gap, top, w, float(bar["height_px"])), false)
-	_draw_depots(cx)
-
-
-func _draw_hq_bar(hq: UnitState, r: Rect2, own: bool) -> void:
-	var bar: Dictionary = _cfg["hq_bar"]
-	draw_rect(r.grow(2.0), ViewUtil.color(bar["bg"]))
-	var label := str(bar["own_label" if own else "enemy_label"])
-	if hq == null:
-		_text(Vector2(r.position.x, r.end.y - 3.0), label + " -", int(bar["text_size"]), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-		return
-	var frac := clampf(float(hq.hp) / float(maxi(hq.max_hp, 1)), 0.0, 1.0)
-	var col := ViewUtil.color(bar["dead_color"] if not hq.alive else bar["own_color" if own else "enemy_color"])
-	var fill := Rect2(r.position, Vector2(r.size.x * frac, r.size.y))
-	if not own:   # the enemy bar drains towards its far edge, so both bars drain away from the clock
-		fill.position.x = r.end.x - fill.size.x
-	draw_rect(fill, col)
-	_text(Vector2(r.position.x, r.end.y - 3.0), "%s %d / %d" % [label, hq.hp, hq.max_hp], int(bar["text_size"]), Color.WHITE,
-		HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-
-
-func _draw_depots(cx: float) -> void:
-	var state := _match.state
-	if state.depots.is_empty():
-		return
-	var cfg: Dictionary = _cfg["depot"]
-	var ordered: Array[DepotState] = state.depots.duplicate()
-	ordered.sort_custom(func(a: DepotState, b: DepotState) -> bool: return a.pos.x < b.pos.x)
-	var spacing := float(cfg["spacing_px"])
-	var r := float(cfg["radius_px"])
-	var x0 := cx - spacing * float(ordered.size() - 1) * 0.5
-	var y := float(cfg["top_px"]) + r
-	for i in ordered.size():
-		var d := ordered[i]
-		var at := Vector2(x0 + spacing * float(i), y)
-		draw_circle(at, r + float(cfg["outline_px"]), ViewUtil.color(cfg["outline_color"]))
-		draw_circle(at, r, _team_color(d.owner))
-		if d.progress > 0.0:   # the capturer's arc from the top, clockwise
-			draw_arc(at, r + float(cfg["arc_px"]) * 0.5 + float(cfg["outline_px"]), -PI * 0.5, -PI * 0.5 + TAU * d.progress, 32,
-				_team_color(1 - d.owner), float(cfg["arc_px"]), true)
-		HudText.centered(self, _font, _hud_cfg, at.x, at.y + r + float(cfg["label_size"]) + 6.0, depot_label(d.id), int(cfg["label_size"]), Color.WHITE)
 
 
 func _draw_respawn() -> void:

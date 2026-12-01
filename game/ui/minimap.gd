@@ -4,6 +4,9 @@ extends Control
 ## in team colour (static layer, drawn once per match), then the own tank (arrow), allies and enemies only while the player's team
 ## sees them ([SightView.seen]) every frame. View only: it reads the [MapDef], the tank states and the sight cache. Size, corner and
 ## colours: `data/view/minimap.json`; the key that shows / hides it: `controls.json` `minimap_key` (handled by the duel).
+## HUD skin (ADR 0044): it sits in the skin's `map_frame` panel (map paper in a wooden frame / a dark plate) at the bottom right of
+## the HUD frame ([HudFrame]) on the tank cluster's baseline; ground / water / lane ... colours of the active theme override
+## `minimap.json` (`hud_themes.json` `minimap`). The dynamic layer is redrawn at `refresh_hz` and only when the sim tick moved.
 
 ## Icon shape proportions (fractions of `objective_px`): shapes, not user-facing sizes, so they stay here.
 const _DIAMOND := 1.2     # supply: half-diagonal
@@ -20,30 +23,78 @@ var _sight: SightView = null
 var _map_px: Vector2 = Vector2.ZERO   # the map's box inside the padding
 var _pad: float = 0.0
 var _static: Control = Control.new()    # the drawn-once layer
-var _dynamic: Control = Control.new()   # the tanks, redrawn every frame (a later child draws above the static one)
+var _dynamic: Control = Control.new()   # the tanks, redrawn when the sim tick moved (a later child draws above the static one)
+var _skin: HudSkin = null
+var _layout: Dictionary = {}
+var _acc: float = 0.0
+var _drawn_tick: int = -1
+var _canvas: Vector2 = Vector2(1920.0, 1080.0)
+## Dynamic layer redraws so far (a test hook: an unchanged tick must not raise it).
+var dynamic_redraws: int = 0
 
 
 ## Sets the minimap up for [param map] ([param cfg] = `minimap.json`); shown until [method toggle].
 func setup(cfg: Dictionary, map: MapDef) -> void:
 	_cfg = cfg
 	_map = map
+	_skin = HudSkin.shared()
+	_layout = HudFrame.layout()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pad = float(cfg["pad_px"])
 	_map_px = MapMath.minimap_size(map.bounds_max - map.bounds_min, float(cfg["max_px"]))
-	var box := _map_px + Vector2(_pad, _pad) * 2.0
-	custom_minimum_size = box
-	size = box
-	_place(String(cfg["corner"]), float(cfg["margin_px"]), box)
 	_static.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_static.size = box
 	_dynamic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dynamic.size = box
 	if _static.get_parent() == null:
 		add_child(_static)
 		add_child(_dynamic)
 		_static.draw.connect(_draw_static)
 		_dynamic.draw.connect(_draw_dynamic)
+		_skin.changed.connect(_apply_skin)
+	_apply_skin()
+
+
+## The box in canvas px (where the duel puts the event feed above).
+func canvas_rect() -> Rect2:
+	return Rect2(position, size)
+
+
+## Padding, size and place from the skin's map frame and the HUD frame; the static layer is redrawn. Runs at setup, on a skin / width
+## change and on a viewport resize, never per frame.
+func _apply_skin() -> void:
+	if _map == null:
+		return
+	var frame_style := _skin.panel("map_frame")
+	_pad = maxf(float(_cfg["pad_px"]), frame_style.content_margin_left)
+	var box := _map_px + Vector2(_pad, _pad) * 2.0
+	custom_minimum_size = box
+	size = box
+	_static.size = box
+	_dynamic.size = box
+	_place_in_frame(box)
 	_static.queue_redraw()
+	_drawn_tick = -1
+	_dynamic.queue_redraw()
+
+
+## Bottom right of the HUD frame: `margin_px` from the right edge, `baseline_px` above the bottom (the cluster's).
+func _place_in_frame(box: Vector2) -> void:
+	var vp := get_viewport_rect().size if is_inside_tree() else Vector2.ZERO
+	_canvas = vp if vp.x > 1.0 else Vector2(1920.0, 1080.0)
+	var frame := HudFrame.rect_for(_canvas, _skin.width, HudFrame.aspect_of(_layout))
+	var m := float(_layout["frame"]["margin_px"])
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	position = Vector2(frame.end.x - m - box.x, frame.end.y - float((_layout["cluster"] as Dictionary)["baseline_px"]) - box.y).round()
+
+
+func _enter_tree() -> void:
+	if get_viewport() != null and not get_viewport().size_changed.is_connected(_apply_skin):
+		get_viewport().size_changed.connect(_apply_skin)
+
+
+func _exit_tree() -> void:
+	if _skin != null and _skin.changed.is_connected(_apply_skin):
+		_skin.changed.disconnect(_apply_skin)
+	if get_viewport() != null and get_viewport().size_changed.is_connected(_apply_skin):
+		get_viewport().size_changed.disconnect(_apply_skin)
 
 
 ## Binds the running match: [param own_id] = the player's tank, [param sight] = what the team sees.
@@ -66,24 +117,28 @@ func toggle() -> void:
 	visible = not visible
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if visible:
+		tick(delta)
+
+
+## At `refresh_hz`: redraws the dynamic layer when the sim tick moved since the last redraw (a paused or finished match draws nothing new).
+func tick(delta: float) -> void:
+	_acc += delta
+	if _acc < 1.0 / maxf(float(_layout["refresh_hz"]), 1.0):
+		return
+	_acc = 0.0
+	var t := _match.state.tick if _match != null else -2
+	if t != _drawn_tick:
+		_drawn_tick = t
+		dynamic_redraws += 1
 		_dynamic.queue_redraw()
 
 
-func _place(corner: String, margin: float, box: Vector2) -> void:
-	var right := corner.ends_with("right")
-	var bottom := corner.begins_with("bottom")
-	anchor_left = 1.0 if right else 0.0
-	anchor_right = anchor_left
-	anchor_top = 1.0 if bottom else 0.0
-	anchor_bottom = anchor_top
-	offset_left = -margin - box.x if right else margin
-	offset_right = offset_left + box.x
-	offset_top = -margin - box.y if bottom else margin
-	offset_bottom = offset_top + box.y
-	grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END
-	grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
+## A minimap colour: the active theme's override when it has one, else `minimap.json`.
+func _col(key: String) -> Color:
+	var themed := _skin.minimap_color(key)
+	return themed if themed.a >= 0.0 else ViewUtil.color(_cfg[key])
 
 
 ## World (x, z) -> pixel inside this control.
@@ -104,31 +159,31 @@ func _poly_px(poly: ConvexPoly) -> PackedVector2Array:
 
 func _draw_static() -> void:
 	var c := _static
-	c.draw_rect(Rect2(Vector2.ZERO, size), ViewUtil.color(_cfg["background"]))
-	c.draw_rect(Rect2(Vector2(_pad, _pad), _map_px), ViewUtil.color(_cfg["ground"]))
+	c.draw_style_box(_skin.panel("map_frame"), Rect2(Vector2.ZERO, size))
+	c.draw_rect(Rect2(Vector2(_pad, _pad), _map_px), _col("ground"))
 	for ob in _map.water:
-		c.draw_colored_polygon(_poly_px(ob.poly), ViewUtil.color(_cfg["water"]))
+		c.draw_colored_polygon(_poly_px(ob.poly), _col("water"))
 	var wood_px := float(_cfg["wood_px"])
 	for ob in _map.obstacles:
 		if ob.look == "tree":
 			var at := to_px(ob.poly.centroid)
-			c.draw_rect(Rect2(at - Vector2(wood_px, wood_px) * 0.5, Vector2(wood_px, wood_px)), ViewUtil.color(_cfg["wood"]))
+			c.draw_rect(Rect2(at - Vector2(wood_px, wood_px) * 0.5, Vector2(wood_px, wood_px)), _col("wood"))
 		elif ob.terrain == &"cliff":
-			c.draw_colored_polygon(_poly_px(ob.poly), ViewUtil.color(_cfg["cliff"]))
+			c.draw_colored_polygon(_poly_px(ob.poly), _col("cliff"))
 		elif ob.high:
-			c.draw_colored_polygon(_poly_px(ob.poly), ViewUtil.color(_cfg["building"]))
+			c.draw_colored_polygon(_poly_px(ob.poly), _col("building"))
 		elif ob.look == "wall":
-			c.draw_colored_polygon(_poly_px(ob.poly), ViewUtil.color(_cfg["wall"]))
+			c.draw_colored_polygon(_poly_px(ob.poly), _col("wall"))
 	for lane in _map.lanes:
 		var line := PackedVector2Array()
 		for p in lane.points:
 			line.append(to_px(p))
-		c.draw_polyline(line, ViewUtil.color(_cfg["lane"]), float(_cfg["lane_px"]), true)
+		c.draw_polyline(line, _col("lane"), float(_cfg["lane_px"]), true)
 	var span := _map.bounds_max - _map.bounds_min
 	var px_per_m := _map_px.x / maxf(span.x, 0.0001)
 	for o in _map.objectives:
 		_draw_objective(c, o, px_per_m)
-	c.draw_rect(Rect2(Vector2(_pad, _pad), _map_px), ViewUtil.color(_cfg["border"]), false, float(_cfg["border_px"]))
+	c.draw_rect(Rect2(Vector2(_pad, _pad), _map_px), _col("border"), false, float(_cfg["border_px"]))
 
 
 func _draw_objective(c: Control, o: ObjectiveDef, px_per_m: float) -> void:

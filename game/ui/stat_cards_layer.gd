@@ -136,14 +136,11 @@ func card_size(card: Dictionary) -> Vector2:
 
 
 func _draw() -> void:
-	var border := ViewUtil.color(_cfg["border_color"])
-	var bg := ViewUtil.color(_cfg["bg_color"])
 	var pad := float(_cfg["pad_px"])
 	for p in placed():
 		var r: Rect2 = p["rect"]
 		var card: Dictionary = p["card"]
-		draw_rect(r, bg)
-		draw_rect(r, border, false, float(_cfg["border_px"]))
+		draw_style_box(HudSkin.shared().panel("panel_dark"), r)
 		var y := r.position.y + pad
 		for row: Array in rows(card):
 			var rh := 0.0

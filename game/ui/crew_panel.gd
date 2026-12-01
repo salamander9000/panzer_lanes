@@ -14,6 +14,8 @@ var _match: Match = null
 var _own_id: int = 0
 var _font: Font = ThemeDB.fallback_font
 var _cards: Array[Dictionary] = []
+var _acc: float = 0.0
+var _was_open: bool = false
 
 
 func setup(hud_cfg: Dictionary) -> void:
@@ -78,12 +80,17 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _match == null:
 		return
-	var own := _match.state.tanks[_own_id]
-	_cards = AbilityInfo.offer_cards(_match.state, own) if own.alive else ([] as Array[Dictionary])
-	queue_redraw()
+	_acc += delta
+	if _acc >= 0.1:   # the offer is read at 10 Hz, not every frame
+		_acc = 0.0
+		var own := _match.state.tanks[_own_id]
+		_cards = AbilityInfo.offer_cards(_match.state, own) if own.alive else ([] as Array[Dictionary])
+	if not _cards.is_empty() or _was_open:   # redraw while open (the timer bar runs), and once more when it closed
+		_was_open = not _cards.is_empty()
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -93,15 +100,13 @@ func _draw() -> void:
 	var rects := card_rects(_cards.size(), size, _cfg)
 	var pad := float(_cfg["pad_px"])
 	var mouse := get_local_mouse_position()
-	var border := float(_cfg["border_px"])
 	var title := str(_cfg["title_format"]) % own.crew.level
 	HudText.centered(self, _font, _hud_cfg, size.x * 0.5, rects[0].position.y - 16.0, title, int(_cfg["title_font_size"]),
 			ViewUtil.color(_cfg["title_color"]))
 	for i in rects.size():
 		var rc := rects[i]
 		var card := _cards[i]
-		draw_rect(rc, ViewUtil.color(_cfg["hover_bg"] if rc.has_point(mouse) else _cfg["bg"]))
-		draw_rect(rc, ViewUtil.color(_cfg["border"]), false, border)
+		draw_style_box(HudSkin.shared().panel("panel" if rc.has_point(mouse) else "panel_dark"), rc)
 		var kfs := int(_cfg["key_font_size"])
 		HudText.draw(self, _font, _hud_cfg, rc.position + Vector2(pad, pad + float(kfs)), str(i + 1), kfs, ViewUtil.color(_cfg["border"]))
 		var nfs := int(_cfg["name_font_size"])

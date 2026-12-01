@@ -172,6 +172,19 @@ def main():
     save(plate(crop(mat["radio"], 64, 48) * 2.0, radius=3), "map_table", "button.png")
     save(plate(crop(mat["radio"], 64, 48) * 1.5, radius=3, inset=True), "map_table", "button_pressed.png")
 
+    # step 2a (HUD layout): the clock dial window (backlit paper), a small key plate, the minimap's wooden map frame
+    dial = crop(mat["paper"], 64, 40) * np.array([1.03, 0.97, 0.80])[None, None, :]
+    yy, xx = np.mgrid[0:40, 0:64]
+    glow = np.clip(1.0 - np.sqrt(((xx - 32) / 40.0) ** 2 + ((yy - 20) / 26.0) ** 2), 0, 1)   # lit from the middle, darker at the rim
+    dial = dial * (0.78 + 0.28 * glow[..., None])
+    save(inner_shadow(plate(dial, radius=2, bevel=1, inset=True), 5, 0.35), "map_table", "dial.png")
+    save(plate(crop(mat["tin"], 24, 24) * 1.05, radius=3, bevel=1), "map_table", "key_badge.png")
+    w = h = 96
+    mf = plate(crop(mat["wood"], w, h) * 0.85, radius=2, bevel=1)
+    field = inner_shadow(plate(crop(mat["paper"], w - 24, h - 24), radius=0, bevel=1, inset=True, outline_rgb=(29, 26, 18)), 4, 0.25)
+    mf[12:h - 12, 12:w - 12] = field
+    save(mf, "map_table", "map_frame.png")
+
     # ---------------- faction: German (panzer grey, white stencil bar, black number block) ----------------
     w, h = 124, 64
     pan = plate(crop(mat["grey"], w, h), radius=0, bevel=1)
@@ -191,6 +204,11 @@ def main():
     nb[3:-3, 3, :3] = nb[3:-3, -4, :3] = (233, 232, 223)
     nb[4, 4:-4, :3] = nb[-5, 4:-4, :3] = (150, 150, 145)
     save(nb, "faction_german", "number_block.png")
+
+    kb = plate(flat(24, 24, (17, 17, 17))[..., :3].astype(float), radius=0, bevel=0)
+    kb[2, 2:-2, :3] = kb[-3, 2:-2, :3] = (233, 232, 223)
+    kb[2:-2, 2, :3] = kb[2:-2, -3, :3] = (233, 232, 223)
+    save(kb, "faction_german", "key_badge.png")
 
     # ---------------- faction: Allied (olive drab planks, crate stencil brackets, dark number field) ----------------
     w, h = 128, 80
@@ -215,6 +233,8 @@ def main():
     save(plate(crop(mat["olive_drab"], 64, 48) * 1.3, radius=0, inset=True), "faction_allied", "button_pressed.png")
     nf = inner_shadow(plate(flat(48, 48, (10, 10, 10))[..., :3].astype(float), radius=0, bevel=1, inset=True), 6, 0.5)
     save(nf, "faction_allied", "number_field.png")
+    save(plate(flat(24, 24, (239, 234, 219))[..., :3].astype(float), radius=12, bevel=0, outline=1, outline_rgb=(26, 26, 16)),
+         "faction_allied", "key_badge.png")   # a round cream plate (star-plate stand-in)
     print("hud textures ok ->", ROOT)
 
 
