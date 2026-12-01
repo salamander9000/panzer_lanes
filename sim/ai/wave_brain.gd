@@ -18,6 +18,9 @@ extends RefCounted
 ##
 ## Step 2b of [method Match.step] (after tank movement); firing is [UnitFire], step 5b.
 
+## Shared answer of [method target_of] for a unit without a target (never changed by callers).
+const _NO_TARGET: Dictionary = {}
+
 
 ## One tick: targets, then movement of every active vehicle (unit id order).
 static func step(state: MatchState, rules: SimRules) -> void:
@@ -32,9 +35,6 @@ static func step(state: MatchState, rules: SimRules) -> void:
 		if think:
 			_pick(state, u, views)
 	_move_all(state, rules)
-
-
-const _NO_TARGET: Dictionary = {}
 
 
 ## True when [param u]'s target still exists (what `not target_of(...).is_empty()` says, without building the dictionary).

@@ -14,8 +14,16 @@ class Sighting extends RefCounted:
 	var turret_yaw: float = 0.0
 	var hp_frac: float = 1.0
 
-## The sighting of a tick without the enemy in sight, shared by all tracks (never changed; the track only reads its `visible` flag).
-static var BLIND: Sighting = Sighting.new()
+static var _blind_sighting: Sighting = null
+
+
+## The sighting of a tick without the enemy in sight: one instance shared by all tracks (callers must not change it; a track only reads its
+## `visible` flag), so a blind tick allocates nothing.
+static func blind() -> Sighting:
+	if _blind_sighting == null:
+		_blind_sighting = Sighting.new()
+	return _blind_sighting
+
 
 var enemy_id: int = 0
 ## False once the enemy tank is destroyed (a wreck is public).

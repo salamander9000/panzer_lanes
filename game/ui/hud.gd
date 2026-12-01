@@ -563,7 +563,9 @@ func _screen_run(pts: Array[Vector3], from: int, to: int, shift: Vector3) -> Pac
 ## reticle. The spread circle of the gun's present dispersion goes at the aim point. View only: the path, the block rule, the
 ## armour result and the dispersion cones are all the sim's ([ShotPreview], [Armour], [Gun], [Ballistics]).
 func _draw_aim_line(own: TankState) -> void:
-	var pv_key: Array = [_match, _match.state.tick, own.id, own.pos, own.turret_yaw, own.def, _ctrl.aim_point]
+	# Everything the tank state feeds in (pos, turret_yaw, ...) changes only on a sim tick, so the tick covers it. Rules toggled while paused (the
+	# sandbox switches) therefore show on the next tick.
+	var pv_key: Array = [_match, _match.state.tick, own.id, own.def, _ctrl.aim_point]
 	if pv_key != _pv_key or not is_same(_pv_seen, _sight.seen):   # the sim and the aim point are the same as last frame: so is the answer
 		_pv_key = pv_key
 		_pv_seen = _sight.seen

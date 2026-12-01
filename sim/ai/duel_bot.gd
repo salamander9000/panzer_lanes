@@ -427,7 +427,7 @@ func _observe(m: Match, me: TankState, tick: int) -> void:
 		var e := m.state.tanks[tr.enemy_id]
 		if not e.alive and not tr.alive:
 			# a known wreck: the sight test below could only set `alive = false` again and the sighting stays invisible
-			tr.record(BotTrack.BLIND)
+			tr.record(BotTrack.blind())
 			continue
 		# a wreck (or a tank back in the fight) is only news while it is in sight: the bot cannot know otherwise
 		# (a wreck is no living enemy: it is seen by the bot's own sight, which a blinding also shortens)
@@ -444,7 +444,7 @@ func _observe(m: Match, me: TankState, tick: int) -> void:
 			s.hp_frac = float(e.hp) / float(e.max_hp)
 			tr.record(s)
 		else:
-			tr.record(BotTrack.BLIND)   # nothing seen: only `visible == false` is ever read from such a sighting
+			tr.record(BotTrack.blind())   # nothing seen: only `visible == false` is ever read from such a sighting
 
 
 ## The passive-player timer: `_calm_ticks` counts the ticks an enemy was in sight **within the fire range** while nobody shot (an
@@ -860,7 +860,6 @@ func _shot_from(spot: Vector2, heading: float, enemy: TankState) -> Dictionary:
 		view.map = _map
 		_spot_view = view
 	view.tick = _state.tick
-	view.map = _map
 	view.tanks.clear()
 	view.tanks.append(g)
 	view.tanks.append(enemy)

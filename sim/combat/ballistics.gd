@@ -49,25 +49,37 @@ static func solve_elevation(speed: float, g: float, muzzle: Vector3, target: Vec
 	return solve_elevation_flat(speed, g, d, dh, min_deg, max_deg)
 
 
+## The unclamped elevation (radians) of [method solve_elevation_flat] and [method hspeed_of]: the one place this maths lives (floats only, no
+## allocation: the bots call it in a loop). When no trajectory reaches the point ([method _reaches] is false) it is the angle of the farthest
+## throw towards that height difference.
+static func _solve_theta(speed: float, g: float, d: float, dh: float) -> float:
+	if d < MIN_AIM_DIST:
+		return atan2(dh, MIN_AIM_DIST)
+	if g <= 0.0:
+		return atan2(dh, d)   # no gravity: the straight line
+	var v2 := speed * speed
+	var disc := _disc(v2, g, d, dh)
+	if disc >= 0.0:
+		return atan((v2 - sqrt(disc)) / (g * d))
+	return atan(speed / sqrt(maxf(v2 + 2.0 * g * dh, 1.0e-12)))
+
+
+## Whether some trajectory reaches the point (before the gun's limits): the straight line / a point under [constant MIN_AIM_DIST] always, else
+## the discriminant of [method _solve_theta] is not negative.
+static func _reaches(speed: float, g: float, d: float, dh: float) -> bool:
+	return d < MIN_AIM_DIST or g <= 0.0 or _disc(speed * speed, g, d, dh) >= 0.0
+
+
+static func _disc(v2: float, g: float, d: float, dh: float) -> float:
+	return v2 * v2 - g * (g * d * d + 2.0 * dh * v2)
+
+
 ## [method solve_elevation] with the horizontal distance [param d] and height difference [param dh] given directly.
 static func solve_elevation_flat(speed: float, g: float, d: float, dh: float, min_deg: float, max_deg: float) -> Dictionary:
 	var lo := deg_to_rad(min_deg)
 	var hi := deg_to_rad(max_deg)
-	var v2 := speed * speed
-	var theta := 0.0
-	var exists := true
-	if d < MIN_AIM_DIST:
-		theta = atan2(dh, MIN_AIM_DIST)
-	elif g <= 0.0:
-		theta = atan2(dh, d)   # no gravity: the straight line
-	else:
-		var disc := v2 * v2 - g * (g * d * d + 2.0 * dh * v2)
-		if disc >= 0.0:
-			theta = atan((v2 - sqrt(disc)) / (g * d))
-		else:
-			exists = false
-			# no trajectory reaches the point: throw as far as possible towards that height difference
-			theta = atan(speed / sqrt(maxf(v2 + 2.0 * g * dh, 1.0e-12)))
+	var theta := _solve_theta(speed, g, d, dh)
+	var exists := _reaches(speed, g, d, dh)
 	var clamped_theta := clampf(theta, lo, hi)
 	var is_clamped := clamped_theta != theta
 	return {"elevation_deg": rad_to_deg(clamped_theta), "elevation_rad": clamped_theta, "clamped": is_clamped,
@@ -93,21 +105,8 @@ static func launch(gun: GunDef, rules: SimRules, muzzle_h: float, aim_dist: floa
 static func hspeed_of(gun: GunDef, rules: SimRules, muzzle_h: float, aim_dist: float, aim_height: float) -> float:
 	var g := rules.gravity_mps2 * gun.gravity_mult
 	var speed := gun.shell_speed_mps
-	var d := aim_dist
-	var dh := aim_height - muzzle_h
-	var v2 := speed * speed
-	var theta := 0.0
-	if d < MIN_AIM_DIST:
-		theta = atan2(dh, MIN_AIM_DIST)
-	elif g <= 0.0:
-		theta = atan2(dh, d)
-	else:
-		var disc := v2 * v2 - g * (g * d * d + 2.0 * dh * v2)
-		if disc >= 0.0:
-			theta = atan((v2 - sqrt(disc)) / (g * d))
-		else:
-			theta = atan(speed / sqrt(maxf(v2 + 2.0 * g * dh, 1.0e-12)))
-	var el := clampf(theta, deg_to_rad(rad_to_deg(gun.min_elevation_rad)), deg_to_rad(rad_to_deg(gun.max_elevation_rad))) + 0.0
+	var theta := _solve_theta(speed, g, aim_dist, aim_height - muzzle_h)
+	var el := clampf(theta, deg_to_rad(rad_to_deg(gun.min_elevation_rad)), deg_to_rad(rad_to_deg(gun.max_elevation_rad)))
 	return speed * cos(el)
 
 

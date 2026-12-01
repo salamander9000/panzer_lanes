@@ -106,8 +106,7 @@ func preview_view(state: MatchState) -> MatchState:
 	var v := MatchState.new()
 	v.tick = state.tick
 	v.map = state.map
-	v.wrecks = state.wrecks
-	v.copy_structure_index(state)
+	v.copy_structure_index(state)   # no wrecks: a shell never reads them (ADR 0043), as ShotPreview.view_state
 	for t in state.tanks:
 		if t.team == team or _seen_set.has(seen, t.id):
 			v.tanks.append(t)
