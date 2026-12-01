@@ -21,12 +21,12 @@ settings at this scale so he can test with waves ("creeps"), with their vision a
   matchups barely move. The +-10 % pen spread and the damage curve ([ADR 0032](0032-readable-damage-curve-no-hull-down.md)) stay.
 - **Match at this scale** for David's next test: wave units, bunkers and the HQ get sight and weapon ranges at the
   same scale (never beyond a tank's sight); every match distance follows (fountain, depot capture, gold share radius,
-  super-wave rule, bot distances). The test runs as **3v3 with light waves** (fewer units, longer interval) on a
-  smaller lane map; a Waves option (off / light / normal) lets him compare.
+  super-wave rule, bot distances). The test runs as **3v3 with light waves** (fewer units, longer interval) on the
+  existing lanes_01 (no new map: David, 2026-12-01); a Waves option (off / light / normal) lets him compare.
 
 ## Alternatives
 Keep pen falloff inside 50 m (differences of a few mm that nobody can read); keep one range for every gun (no gun
-identity); keep 600 m maps at 50 m ranges (long drives, "spawn a wave and wait").
+identity). A smaller lane map for this scale was the architect's addition and was withdrawn (David did not ask for it).
 
 ## Consequences
 - Pinned hashes, bot fight bands and batch baselines move; the balance pass (later) starts from this scale.
