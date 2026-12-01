@@ -219,8 +219,12 @@ func command_for_tick(m: Match) -> TankCommand:
 	if pf != null:
 		pf.mark(&"d.observe")
 	var thought := false
-	if not _started or tick >= _next_think:
+	if not _started:
 		_started = true
+		# the think phase of this seat: with `brain.think_stagger` the first think waits `seat_id mod think_interval_ticks` ticks, so the bots of a
+		# match do not all think (cover / clear-spot search, hull angle, shot evaluation) on the same tick; the interval itself is unchanged
+		_next_think = tick + (seat_id % profile.think_interval_ticks if profile.think_stagger else 0)
+	if tick >= _next_think:
 		_think(m, me, tick)
 		if _override_on:
 			_driver.set_goal(me, _override_goal)   # the think above planned its own goal: the match brain's goal wins

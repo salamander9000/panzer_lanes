@@ -11,7 +11,9 @@ extends GutTest
 ## Checked again with the final ADR 0042 tuning (respawn growth 2 / min, super hp x2, fountain unchanged): the first 60 s are before
 ## any of the growth / super wave effects (waves reach the depots later), so the value did not move.
 ## Re-pinned 2026-12-01 (ADR 0043 fixes: wrecks pass shells, units can't push tanks, no trucks): was 1884733412672529048.
-const PINNED_HASH: int = -5581797463829114953
+## Re-pinned 2026-12-01 (think phase stagger per seat, perf-60fps): was -5581797463829114953 (that value is still what the same match gives with
+## `brain.think_stagger` off, see test_think_stagger_off_is_the_old_behaviour).
+const PINNED_HASH: int = 6678003092133268730
 
 var _db: DataDB
 ## One shared 60 s all-bot match (the slowest thing here): hash, event log text, positions after 20 s, bots.
@@ -124,6 +126,44 @@ func test_all_bot_match_is_deterministic() -> void:
 func test_pinned_match_hash() -> void:
 	# live data, not the fixture dir: a match needs units, economy, rules/match.json and the lanes map, which the fixtures do not carry
 	assert_eq(int(_shared_run()["hash"]), PINNED_HASH, "5v5 normal seed 1, 1800 ticks (re-pin after a data / bot change that moves it)")
+
+
+## The stagger-off hash of the same match (the value PINNED_HASH had before the stagger was added).
+const PRE_STAGGER_HASH: int = -5581797463829114953
+
+
+func test_think_stagger_spreads_the_first_think_by_seat() -> void:
+	var r := _bots_match(5, 1)
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	_tick(m, bots)
+	var interval: int = (bots[0].duel.profile as BotProfile).think_interval_ticks
+	assert_gt(interval, 1, "normal thinks every few ticks")
+	assert_true((bots[0].duel.profile as BotProfile).think_stagger, "live data: stagger on")
+	var phases := {}
+	for b in bots:
+		var offset := b.seat_id % interval   # offset 0 thinks on the first tick, and its next think is a full interval later
+		assert_eq(b.duel._next_think, m.state.tick - 1 + (offset if offset > 0 else interval), "seat %d first think waits seat mod interval" % b.seat_id)
+		phases[b.duel._next_think] = true
+	assert_gt(phases.size(), 1, "the seats do not all think on the same first tick")
+	assert_eq(phases.size(), mini(bots.size(), interval), "the phases cover the interval")
+
+
+func test_think_stagger_off_is_the_old_behaviour() -> void:
+	var off := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
+		files["ai/difficulty.json"]["brain"]["think_stagger"] = false)
+	var r := _bots_match(5, 1, off)
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	_tick(m, bots)
+	for b in bots:
+		assert_false((b.duel.profile as BotProfile).think_stagger)
+		assert_eq(b.duel._next_think, m.state.tick - 1 + (b.duel.profile as BotProfile).think_interval_ticks, "seat %d thinks on the first tick" % b.seat_id)
+	_run_ticks(m, bots, 1799)
+	assert_eq(m.state_hash(), PRE_STAGGER_HASH, "stagger off = the match as before the stagger")
+	assert_ne(m.state_hash(), PINNED_HASH, "and the stagger changes the match")
 
 
 func test_bots_leave_the_hq_and_reach_their_lanes() -> void:

@@ -1265,6 +1265,7 @@ const _AI_LEVEL: Dictionary = {
 }
 
 const _AI_BRAIN: Dictionary = {
+	"think_stagger?": "bool",
 	"velocity_ema": "frac",
 	"extrapolate_max_s": "nonneg",
 	"aim_error_hold_ticks": "int+",

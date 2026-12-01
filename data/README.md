@@ -367,6 +367,7 @@ required, all numbers `estimated` first guesses: `levels.easy|normal|hard` (what
 
 | `brain` key | Type | Meaning |
 |---|---|---|
+| `think_stagger` | bool, optional (absent = false) | perf (2b.1): the first think of seat n waits `n mod think_interval_ticks` ticks, so the bots of a match do not all think on the same tick; the interval is unchanged |
 | `velocity_ema` | float 0..1 | smoothing of the enemy velocity estimate from consecutive sightings |
 | `extrapolate_max_s` | float >= 0 | how long a lost enemy's last velocity is carried forward |
 | `aim_error_hold_ticks` | int >= 1 | how long one aim error draw lasts |

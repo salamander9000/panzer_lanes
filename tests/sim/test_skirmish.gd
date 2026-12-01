@@ -418,11 +418,12 @@ func test_the_bots_of_a_team_stand_off_to_different_sides_and_search_different_p
 			offsets[b.duel.goal_side_m] = true
 	assert_eq(offsets.size(), 3, "three bots of a team, three stand-off offsets")
 	assert_true(bots[0].duel.focus_lowest_hp, "lowest hp first is on")
+	var team_bots: Array = bots.filter(func(b: SkirmishBot) -> bool: return m.state.tanks[b.seat_id].team == 1)
+	# every bot has thought once (`brain.think_stagger` spreads the first think over one think interval by seat)
+	_step_bots(m, team_bots, (team_bots[0] as SkirmishBot).duel.profile.think_interval_ticks)
 	var goals: Dictionary = {}
-	for b in bots:
-		if m.state.tanks[b.seat_id].team == 1:
-			_step_bots(m, [b], 1)
-			goals[b.duel._driver.goal()] = true
+	for b: SkirmishBot in team_bots:
+		goals[b.duel._driver.goal()] = true
 	assert_gt(goals.size(), 1, "with nobody in sight they head for different search points")
 
 

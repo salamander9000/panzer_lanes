@@ -30,6 +30,8 @@ var cover_reload_frac: float = 0.0
 var passive_push_ticks: int = 0
 
 # shared brain
+## Optional key `brain.think_stagger` (absent = false): the first think of seat n waits `n mod think_interval_ticks` ticks (a perf spread, same interval).
+var think_stagger: bool = false
 var velocity_ema: float = 0.0
 var extrapolate_max_s: float = 0.0
 var aim_error_hold_ticks: int = 1
@@ -163,6 +165,7 @@ static func from_dict(d: Dictionary, level_name: String, tick_hz: int, range_sca
 	p.velocity_ema = p._num(b, "velocity_ema", "brain")
 	p.extrapolate_max_s = p._num(b, "extrapolate_max_s", "brain")
 	p.aim_error_hold_ticks = maxi(1, int(p._num(b, "aim_error_hold_ticks", "brain")))
+	p.think_stagger = bool(b.get("think_stagger", false))
 	p.angle_samples = maxi(1, int(p._num(b, "angle_samples", "brain")))
 	p.angle_recompute_ticks = maxi(1, int(p._num(b, "angle_recompute_ticks", "brain")))
 	p.angle_min_gain_frac = p._num(b, "angle_min_gain_frac", "brain")
