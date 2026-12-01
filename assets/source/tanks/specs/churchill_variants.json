@@ -1,0 +1,236 @@
+{
+ "_doc": "Churchill variants (ADR 0025): one Gun_<gun id> per gun of the tank (ids from churchill.json gun_ids), each with its own mantlet block and coax (they elevate with the gun); same VII turret for both (the VIII used the VII turret and hull: no Turret_ / Hull_ nodes; the data configuration cs_95 has no model.turret). A gun block may name its own `axis_z` (the 95 mm sits 5 cm lower). No Kit_ parts: the data has no kits for this family. Built by build_churchill.py --variants.",
+ "guns": {
+  "base": "base",
+  "cs": {
+   "_doc": "Ordnance QF 95 mm tank howitzer (Churchill VIII; drawing the-blueprints 75088 side / front views aligned on the turret front face): fat plain tube (drawn d 0.15) 0.65 m out of the mantlet to the muzzle counterweight collar y 1.80..2.16 (drawn d 0.195); muzzle y 2.16 -> ring-to-muzzle 2.05 (data cs_95 2.5 est.); gun axis 1.97 (the VIII sheet draws the howitzer 5-9 cm lower in the recess than the 75). Game-camera exceptions (tier 1 rule, as the matilda2 / crusader CS): tube r 0.109 (+45 %) and collar r 0.137 (+40 %; round 2, critic: r 0.16 in steel_dark read as a grey can wider than the recess), both `uk:dark`, with a wide dark bore: a short fat dark stub ending 1 m ahead of the turret vs the long dark 75 with its pale brake between the horns",
+   "segs": 14,
+   "paints": [
+    "uk:base",
+    "uk:base",
+    "uk:dark",
+    "uk:dark",
+    "uk:dark",
+    "uk:dark",
+    "uk:dark"
+   ],
+   "cap1": "grille",
+   "axis_z": 1.97,
+   "profile": [
+    [
+     1.05,
+     0.12
+    ],
+    [
+     1.27,
+     0.12
+    ],
+    [
+     1.27,
+     0.109
+    ],
+    [
+     1.8,
+     0.109
+    ],
+    [
+     1.8,
+     0.137
+    ],
+    [
+     2.14,
+     0.137
+    ],
+    [
+     2.16,
+     0.125
+    ],
+    [
+     2.16,
+     0.08
+    ]
+   ],
+   "parts": [
+    {
+     "name": "inner_mantlet_95",
+     "_doc": "the VIII's mantlet block (VIII drawing: deeper block round the howitzer, front view boss d 0.21 round the tube, lower in the same recess); elevates with the gun",
+     "type": "prism_x",
+     "x": [
+      -0.3,
+      0.12
+     ],
+     "profile_yz": [
+      [
+       1.05,
+       1.8188
+      ],
+      [
+       1.1511,
+       1.8241
+      ],
+      [
+       1.1831,
+       1.8671
+      ],
+      [
+       1.2032,
+       1.9168
+      ],
+      [
+       1.21,
+       1.97
+      ],
+      [
+       1.2032,
+       2.0232
+      ],
+      [
+       1.1831,
+       2.0729
+      ],
+      [
+       1.1511,
+       2.1159
+      ],
+      [
+       1.05,
+       2.1212
+      ]
+     ],
+     "bevel": 0.012,
+     "edge_paint": "uk:worn"
+    },
+    {
+     "name": "gun_boss",
+     "type": "cyl",
+     "p0": [
+      0,
+      1.2,
+      1.97
+     ],
+     "p1": [
+      0,
+      1.27,
+      1.97
+     ],
+     "r": 0.15,
+     "segs": 14,
+     "paint": "uk:base"
+    },
+    {
+     "name": "coax_boss",
+     "type": "obox",
+     "c": [
+      -0.22,
+      1.21,
+      2.03
+     ],
+     "size": [
+      0.1,
+      0.06,
+      0.1
+     ],
+     "paint": "uk:dark",
+     "bevel": 0.008
+    },
+    {
+     "name": "coax_besa",
+     "_doc": "7.92 mm Besa coax, left of the gun (front view block x -0.05..-0.30; Bovington photo)",
+     "type": "cyl",
+     "p0": [
+      -0.22,
+      1.24,
+      2.03
+     ],
+     "p1": [
+      -0.22,
+      1.3599999999999999,
+      2.03
+     ],
+     "r": 0.017,
+     "segs": 6,
+     "paint": "steel_dark"
+    }
+   ]
+  }
+ },
+ "data_proposal": {
+  "_doc": "Not applied to data/ (the orchestrator decides). Model-measured values (the-blueprints 71996 at 250 px/m; VIII gun from 75088; numbers from the build's MEASURED / CHECK lines); check_variants.gd -- churchill --proposal res://assets/source/tanks/specs/churchill_variants.json applies `guns` and `tank` over the data in memory. hull: 7.44 (mud-flap face .. tow fittings) x 2.80 (over the panniers; the side air intakes add 0.30 a side over y -0.60..-2.05 = 3.40, published 3.25 with them) x 1.66 (roof; guards 1.67); front end vertical (mud flaps / guard fronts y 3.72 from z 0.8) to 1.30, the guard's rounded top front leaning back to 0.45 at the roof (model inset 0.07 at 1.3, 0.14 at 1.4, 0.27 at 1.5, 0.32 at 1.6, 0.65 at the guard top 1.655); rear vertical (rear guards / tow eyes -3.53..-3.72) to 1.5, then the rear guards' rounding and the sloping rear deck: 0.48 at 1.6, 0.6 at the roof. turret: 2.74 long (mantlet bulge 1.19 .. rear bin -1.55), 1.88 wide (shell with its base skirt 1.81 + the tube on the left-rear chamfer), roof 0.79 above the ring (cupola 0.87), ring y +0.11 (midpoint of the turret base) at 1.66 (hull roof), box centre 0.29 behind the ring. muzzle: 75 mm 2.97 from the ring at 2.02; 95 mm 2.05 at 1.97 (cs_95 configuration).",
+  "guns": {
+   "qf75": {
+    "barrel_length_m": 2.97
+   }
+  },
+  "tank": {
+   "shape": {
+    "hull": {
+     "length_m": 7.44,
+     "width_m": 2.8,
+     "height_m": 1.66,
+     "front_inset_from_m": 1.3,
+     "front_top_inset_m": 0.45,
+     "rear_inset_from_m": 1.5,
+     "rear_top_inset_m": 0.6
+    },
+    "turret": {
+     "length_m": 2.74,
+     "width_m": 1.88,
+     "height_m": 0.79,
+     "pivot_offset_m": 0.11,
+     "box_offset_m": -0.29,
+     "ring_height_m": 1.66
+    },
+    "muzzle": {
+     "barrel_length_m": 2.97,
+     "height_m": 2.02
+    }
+   },
+   "configurations": [
+    {
+     "id": "gun_75",
+     "name": "75 mm (VII)",
+     "role": "heavy",
+     "price": 0,
+     "stock": true,
+     "abilities": {
+      "E": "steady_advance"
+     },
+     "guns": [
+      {
+       "gun": "qf75",
+       "price": 0,
+       "stock": true,
+       "requires": null
+      }
+     ],
+     "note": "Churchill VII, QF 75 mm: the 6-pdr bored out for the US 75 mm ammunition (same ballistics as the Sherman's M3)."
+    },
+    {
+     "id": "cs_95",
+     "name": "95 mm CS (VIII)",
+     "role": "heavy",
+     "price": 500,
+     "stock": false,
+     "abilities": {
+      "E": "smoke_shell"
+     },
+     "guns": [
+      {
+       "gun": "qf95_how",
+       "price": 0,
+       "stock": true,
+       "requires": null
+      }
+     ],
+     "shape": {
+      "muzzle": {
+       "barrel_length_m": 2.05,
+       "height_m": 1.97
+      }
+     },
+     "note": "Churchill VIII: the VII hull and turret with the QF 95 mm tank howitzer (close support, smoke and HE). Hull, armour and turret box are the VII's (the VIII differs in the turret mantlet / sight only); only the muzzle (shorter tube) is overridden."
+    }
+   ]
+  }
+ }
+}

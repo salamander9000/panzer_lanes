@@ -56,6 +56,12 @@
       "offset_m": [0.0, 0.0, 0.0],
       "team_plate_position_m": [-0.25, 0.77, 0.92],
       "team_plate_size_m": [0.4, 0.3]
+    },
+    "churchill": {
+      "scene": "res://assets/models/tanks/churchill.glb",
+      "offset_m": [0.0, 0.0, 0.0],
+      "team_plate_position_m": [-0.05, 0.80, -0.15],
+      "team_plate_size_m": [0.6, 0.4]
     }
   },
   "shimmer": {

@@ -9,7 +9,7 @@
   "arcing": false,
   "max_elevation_deg": 20,
   "min_elevation_deg": -12,
-  "barrel_length_m": 3.3,
+  "barrel_length_m": 2.97,
   "default_ammo": "ap",
   "dispersion": {
     "base_deg": 0.4,
@@ -61,7 +61,6 @@
     "shell_speed_mps",
     "max_range_m",
     "damage",
-    "barrel_length_m",
     "max_elevation_deg",
     "min_elevation_deg",
     "dispersion.base_deg",
@@ -73,5 +72,5 @@
     "historical.reload_s",
     "historical.pen_mm_by_m"
   ],
-  "note": "Stock gun of the Churchill VII (family churchill, configuration gun_75). Same ammunition as the Sherman's 75 mm M3, so same ballistics: game table, speed, damage and dispersion copied from data/guns/m3_75.json (not a separate research result; this file exists because the gun is on a British hull with its own barrel length and reload, per the brief). Reload 3.8 s (slightly slower than the M3's 3.5: heavier turret crew, real rate unknown). barrel_length_m 3.3 = ring-to-muzzle on the Churchill VII (hull nose 3.72 m ahead of the hull centre, pivot +0.3): estimated."
+  "note": "Stock gun of the Churchill VII (family churchill, configuration gun_75). Same ammunition as the Sherman's 75 mm M3, so same ballistics: game table, speed, damage and dispersion copied from data/guns/m3_75.json (not a separate research result; this file exists because the gun is on a British hull with its own barrel length and reload, per the brief). Reload 3.8 s (slightly slower than the M3's 3.5: heavier turret crew, real rate unknown). barrel_length_m 2.97 = ring-to-muzzle on the Churchill VII, measured on the drawing-built model (models-t2; the earlier estimate was 3.3)."
 }
