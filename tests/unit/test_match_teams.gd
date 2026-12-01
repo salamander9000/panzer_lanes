@@ -235,3 +235,73 @@ func test_teams_default_comes_from_the_data() -> void:
 	await get_tree().process_frame
 	assert_true(MatchTeams.is_known(duel._cfg["duel"], "3v3"))
 	assert_eq(duel._teams, "5v5", "the data default")
+
+
+# --- maps too small for a Teams size, errors on screen, ally markers (start-fixes) -------------------------------------
+
+func test_start_panel_caps_teams_by_the_maps_hq_places() -> void:
+	var panel: StartPanel = autofree(StartPanel.new())
+	panel.match_start = String(_db.view("duel")["match_start"])
+	var maps := MapMath.map_choices(_db.view("duel"), "front_01", "hq")
+	panel.setup(_db, PackedStringArray(["hq"]), "pz2", "stuart", "hq", "normal", _db.view("hud")["menu"], null, {}, maps, "front_01", "match",
+		_db.view("duel")["teams"], "5v5")
+	add_child(panel)
+	assert_eq(panel.max_per_team("lanes_01"), 5)
+	assert_eq(panel.max_per_team("front_01"), 1)
+	assert_eq(panel.selected_map(), "front_01")
+	assert_eq(panel.selected_teams(), "1v1", "front_01 has one HQ place per team: 5v5 falls back to 1v1")
+	assert_true(panel._teams_note.visible and panel._teams_note.text.begins_with("front_01: match not ready yet"), panel._teams_note.text)
+	for i in panel._teams.item_count:
+		assert_eq(panel._teams.is_item_disabled(i), String(panel._teams.get_item_metadata(i)) != "1v1")
+	for i in maps.size():
+		if maps[i]["id"] == "lanes_01":
+			panel._map.select(i)
+			panel._map.item_selected.emit(i)
+	assert_false(panel._teams_note.visible, "lanes_01 hosts every size")
+	assert_eq(panel.selected_teams(), "5v5", "the wanted 5v5 comes back on lanes_01")
+	for i in panel._teams.item_count:
+		assert_false(panel._teams.is_item_disabled(i))
+
+
+func test_a_failed_start_shows_its_error_on_screen() -> void:
+	var duel := _fresh_duel()
+	await get_tree().process_frame
+	duel._show_error("Match setup failed: test")
+	assert_push_error("Match setup failed: test")
+	assert_not_null(duel._error_label)
+	assert_true(duel._error_label.is_visible_in_tree())
+	assert_eq(duel._error_label.text, "Match setup failed: test")
+	assert_true((duel._error_label.get_parent() as CanvasLayer).layer > (duel._ui as CanvasLayer).layer, "over the start panel")
+
+
+func test_ally_bots_get_the_ally_marker_colour() -> void:
+	assert_eq(TankView.marker_color_key(true, false), "player_marker_color")
+	assert_eq(TankView.marker_color_key(false, true), "ally_marker_color")
+	assert_eq(TankView.marker_color_key(false, false), "enemy_marker_color")
+	var duel := _fresh_duel()
+	await get_tree().process_frame
+	_start(duel, "5v5", "normal")
+	assert_not_null(duel._match)
+	var cfg: Dictionary = _db.view("world")["tank"]
+	var own_team: int = duel._match.state.tanks[0].team
+	for t: TankState in duel._match.state.tanks:
+		var want := "player_marker_color" if t.id == 0 else ("ally_marker_color" if t.team == own_team else "enemy_marker_color")
+		var mat := (duel._views[t.id]._marker as MeshInstance3D).material_override as StandardMaterial3D
+		assert_eq(mat.albedo_color, ViewUtil.color(cfg[want]), "tank %d gets %s" % [t.id, want])
+
+
+func test_choosing_match_on_the_duel_arena_moves_to_a_map_that_seats_5v5() -> void:
+	var panel: StartPanel = autofree(StartPanel.new())
+	panel.match_start = String(_db.view("duel")["match_start"])
+	var maps := MapMath.map_choices(_db.view("duel"), "duel_arena", "headon")
+	panel.setup(_db, PackedStringArray(["headon"]), "pz2", "stuart", "headon", "normal", _db.view("hud")["menu"], null, {}, maps,
+		"duel_arena", "duel", _db.view("duel")["teams"], "5v5")
+	add_child(panel)
+	assert_eq(panel.selected_map(), "duel_arena")
+	assert_false(panel._mode.is_item_disabled(1), "Match is offered: some map hosts it")
+	panel._mode.select(1)
+	panel._mode.item_selected.emit(1)
+	assert_eq(panel.selected_mode(), "match")
+	assert_eq(panel.selected_map(), "lanes_01", "front_01 seats only 1v1: the first map for 5v5")
+	assert_eq(panel.selected_teams(), "5v5")
+	assert_eq(panel._start.get_item_text(panel._start.selected), "hq")

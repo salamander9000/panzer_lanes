@@ -65,13 +65,21 @@ var _pitch: float = 0.0
 var _bob_phase: float = 0.0
 
 
-## [param tank_cfg] = `world.json` `tank`; [param side] = `germany` / `allies`; [param is_player] picks the marker colour;
+## [param tank_cfg] = `world.json` `tank`; [param side] = `germany` / `allies`; [param is_player] / [param is_ally] pick the marker colour
+## (player, ally = same team, else enemy; B179);
 ## [param caliber_mm] sizes the greybox barrel; [param models_cfg] = `models.json` (empty: always the greybox);
 ## [param config] = the raw configuration of the loadout (`TankConfigs.get_config`; empty for none): a configuration whose
 ## shape differs from the base model's and that brings no model part of its own is drawn as the greybox, see
 ## [method config_needs_greybox].
+## The `world.json` `tank` key of the ground marker colour: the player's, an ally's (same team) or an enemy's.
+static func marker_color_key(is_player: bool, is_ally: bool) -> String:
+	if is_player:
+		return "player_marker_color"
+	return "ally_marker_color" if is_ally else "enemy_marker_color"
+
+
 func setup(def: TankDef, tank_cfg: Dictionary, side: String, is_player: bool, caliber_mm: float,
-		models_cfg: Dictionary = {}, config: Dictionary = {}) -> void:
+		models_cfg: Dictionary = {}, config: Dictionary = {}, is_ally: bool = false) -> void:
 	_reset()
 	_def = def
 	_cfg = tank_cfg
@@ -83,7 +91,7 @@ func setup(def: TankDef, tank_cfg: Dictionary, side: String, is_player: bool, ca
 	turret_root.position = Vector3(0.0, 0.0, -def.pivot_offset_m)
 	# team marker plate on the ground (both branches)
 	var pad := float(tank_cfg["marker_pad_m"])
-	var marker_col := ViewUtil.color(tank_cfg["player_marker_color" if is_player else "enemy_marker_color"])
+	var marker_col := ViewUtil.color(tank_cfg[marker_color_key(is_player, is_ally)])
 	var marker := ViewUtil.box(Vector3(def.hull_width_m + pad * 2.0, float(tank_cfg["marker_height_m"]),
 		def.hull_length_m + pad * 2.0), ViewUtil.unshaded(marker_col))
 	marker.position.y = float(tank_cfg["marker_height_m"]) * 0.5

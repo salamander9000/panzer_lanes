@@ -393,9 +393,9 @@ func _on_unit_destroyed(d: Dictionary) -> void:
 
 
 func _remove_unit_fx(id: int) -> void:
-	var n: Node3D = _unit_fx.get(id)
-	if n != null and is_instance_valid(n):
-		n.queue_free()
+	var n: Variant = _unit_fx.get(id)   # untyped: the holder may have freed itself already (a typed assign of a freed instance errors)
+	if is_instance_valid(n):
+		(n as Node).queue_free()
 	_unit_fx.erase(id)
 
 

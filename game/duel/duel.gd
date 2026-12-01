@@ -190,6 +190,7 @@ func _ready() -> void:
 		return
 	_sim_rules = SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"))   # once: the start panel's map and every later use
 	var map_def := MapDef.from_dict(_map_id, _db.map(_map_id), _sim_rules)
+	_start_panel.match_start = String(duel_cfg["match_start"])   # the Teams sizes a map can host (its HQ places per team)
 	_start_panel.setup(_db, map_def.start_names(), settings.player.tank_id, settings.bot.tank_id, _start_name, _opponent,
 		_cfg["hud"]["menu"], settings, _cfg["controls"]["abilities"], _maps, _map_id,
 		"match" if _match_mode else "duel", _cfg["duel"].get("teams", []), _teams)
@@ -215,11 +216,25 @@ func _ready() -> void:
 		_show_start_panel()
 
 
+## Logs [param text] and shows it on screen on its own canvas layer over the start panel and the HUD (one label, replaced by the
+## next error), so a failed start is never silent.
 func _show_error(text: String) -> void:
 	push_error(text)
-	_error_label = Label.new()
+	if _error_label == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 100
+		add_child(layer)
+		_error_label = Label.new()
+		_error_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		_error_label.offset_top = 12.0
+		_error_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_error_label.add_theme_font_size_override("font_size", 22)
+		_error_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
+		_error_label.add_theme_color_override("font_outline_color", Color.BLACK)
+		_error_label.add_theme_constant_override("outline_size", 6)
+		layer.add_child(_error_label)
 	_error_label.text = text
-	add_child(_error_label)
 
 
 func _apply_light() -> void:
@@ -426,6 +441,8 @@ func _start_match() -> void:
 		_show_error("Match setup failed: " + ", ".join(_match.errors))
 		_match = null
 		return
+	if _error_label != null:
+		_error_label.text = ""   # an earlier failed start is fixed
 	settings.apply_to_match(_match)   # the pen spread switch
 	_apply_placement()
 	print("duel: %s seed %d (%s vs %s, start %s%s)" % ["match mode" if _match_mode else "match", seed_value, settings.player.tank_id,
@@ -583,7 +600,8 @@ func _build_world() -> void:
 ## Sets [param view] up for the tank [param t] as it is now: its composed def (model or greybox, the barrel of its gun) and its configuration.
 func _setup_tank_view(view: TankView, t: TankState) -> void:
 	view.setup(t.def, _cfg["world"]["tank"], t.def.side, t.id == _player_id, float(_db.gun(t.def.gun.id)["caliber_mm"]), _cfg["models"],
-		TankConfigs.get_config(_db.tank(t.tank_id), str(t.def.loadout["configuration"])))
+		TankConfigs.get_config(_db.tank(t.tank_id), str(t.def.loadout["configuration"])),
+		t.id != _player_id and t.team == _match.state.tanks[_player_id].team)
 	if _outline_on:
 		view.set_outline(_outline_mat)
 

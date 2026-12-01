@@ -63,6 +63,16 @@ in a small start panel), restart key R. Launch: `tools/play.sh res://game/duel/d
 
 ## As built
 
+- **Start fixes (2026-12-01).** The start panel greys every Teams size a map cannot seat (more seats per team than the map's
+  `duel.json` `match_start` start has places for that team; `StartPanel.max_per_team`) and falls back to the largest that fits, with a
+  note under the row ("front_01: match not ready yet for bigger teams (1 HQ start place per team)"); the size you picked comes back on
+  a map that fits it. Mode Match is offered whenever some map hosts a match: choosing it on a map that cannot host it or the wanted
+  Teams size (the default duel_arena) moves the Map to the first that can (lanes_01 for 5v5), so the no-argument Steam start reaches a
+  5v5 with Mode -> Match -> Start. Any `_show_error` (data, command line, match setup) is now
+  shown as red text on its own canvas layer over the start panel and HUD, not only in the log, and cleared by the next good start.
+  Allied bots get `world.json` `tank.ally_marker_color` (light cyan) on their ground plate instead of the enemy red (B179).
+  `FxView._remove_unit_fx` no longer errors on a wreck-smoke holder that already freed itself (log spam in David's 5v5).
+
 ### Target-practice duel (roadmap 1.5)
 
 Launch: `tools/play.sh res://game/duel/duel.tscn` (it is also the project's main scene now). A start panel picks your

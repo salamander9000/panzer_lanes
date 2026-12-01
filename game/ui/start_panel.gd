@@ -19,6 +19,11 @@ var _opponent: OptionButton = OptionButton.new()
 var _mode: OptionButton = OptionButton.new()   # Duel | Match (match mode, the Phase 3 match core)
 var _teams: OptionButton = OptionButton.new()   # Mode Match: 1v1 | 3v3 | 5v5 (`duel.json` `teams`), shown for Match only
 var _teams_label: Label = Label.new()
+var _wanted_teams: int = -1   # the Teams entry last picked (or the default): it comes back on a map that fits it
+var _teams_note: Label = Label.new()   # why some Teams sizes are greyed on the chosen map ("front_01: 1 HQ place per team")
+## The map start a match uses (`duel.json` `match_start`, set before [method setup]); its places per team cap the Teams sizes
+## ("" = no cap).
+var match_start: String = ""
 var _saved_player: SandboxSettings.Seat = null   # the player's duel seat while Mode Match shows the tier 0 pick (restored on Duel)
 
 
@@ -79,13 +84,18 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 	_mode.set_item_metadata(0, "duel")
 	_mode.add_item("Match")
 	_mode.set_item_metadata(1, "match")
-	_mode.item_selected.connect(func(_i: int) -> void: _sync_mode())
+	_mode.item_selected.connect(func(i: int) -> void:
+		if i == 1:
+			_pick_match_map()
+		_sync_mode())
 	pairs.push_front(["Mode", _mode])
 	for i in teams_choices.size():
 		_teams.add_item(str((teams_choices[i] as Dictionary)["label"]))
 		_teams.set_item_metadata(i, str((teams_choices[i] as Dictionary)["id"]))
 		if str((teams_choices[i] as Dictionary)["id"]) == default_teams:
 			_teams.select(i)
+	_wanted_teams = _teams.selected
+	_teams.item_selected.connect(func(i: int) -> void: _wanted_teams = i)
 	if _teams.item_count > 0:
 		pairs.insert(1, ["Teams", _teams])
 	if not _maps.is_empty():
@@ -106,6 +116,9 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 		var o: OptionButton = pair[1]
 		o.custom_minimum_size = Vector2(220, 0)
 		row.add_child(o)
+	_teams_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_teams_note.add_theme_font_size_override("font_size", 14)
+	box.add_child(_teams_note)
 	var help := Label.new()
 	var keys: Dictionary = abilities_cfg.get("keys", {"Q": "Q", "E": "E"})
 	_sandbox.changed.connect(func() -> void:   # a match needs two sides: the opponent follows the player's pick
@@ -126,6 +139,8 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 		start_requested.emit(settings.player.tank_id, settings.bot.tank_id, _start.get_item_text(_start.selected),
 			_selected_opponent()))
 	box.add_child(go)
+	if selected_mode() == "match":
+		_pick_match_map(false)   # a given map that hosts a match stays (the Teams size is capped instead)
 	_sync_mode()
 	go.grab_focus.call_deferred()
 
@@ -139,12 +154,50 @@ func selected_teams() -> String:
 	return "" if _teams.item_count == 0 else String(_teams.get_item_metadata(maxi(_teams.selected, 0)))
 
 
-## Teams is shown for Mode Match only, and greyed while the Opponent is `none` (a one-seat match).
+## Teams is shown for Mode Match only, and greyed while the Opponent is `none` (a one-seat match). Sizes with more seats per team
+## than the map's [member match_start] has places for that team are greyed (with the reason below the row) and a greyed choice
+## falls back to the largest size that fits, so Start never fails on a map too small for it.
 func _sync_teams() -> void:
 	var match_on := selected_mode() == "match"
 	_teams_label.visible = match_on
 	_teams.visible = match_on
 	_teams.disabled = Opponent.is_none(_selected_opponent())
+	var cap := max_per_team(selected_map())
+	var best := -1
+	for i in _teams.item_count:
+		var fits := cap < 0 or MatchTeams.per_team(String(_teams.get_item_metadata(i))) <= cap
+		_teams.set_item_disabled(i, not fits)
+		if fits:
+			best = i
+	if _wanted_teams >= 0 and _wanted_teams < _teams.item_count and not _teams.is_item_disabled(_wanted_teams):
+		_teams.select(_wanted_teams)
+	elif _teams.item_count > 0 and _teams.is_item_disabled(maxi(_teams.selected, 0)) and best >= 0:
+		_teams.select(best)
+	var too_big := cap >= 0 and best < _teams.item_count - 1
+	_teams_note.visible = match_on and too_big
+	_teams_note.text = "%s: match not ready yet for bigger teams (%d HQ start place%s per team)" \
+			% [selected_map(), cap, "" if cap == 1 else "s"] if too_big else ""
+
+
+## The seats per team the map [param map_id] can host in a match: the fewest places any team has in its [member match_start] start
+## (-1 = no cap known: no [member match_start], or the map lacks that start).
+func max_per_team(map_id: String) -> int:
+	if match_start == "" or _db == null or not _db.has_map(map_id):
+		return -1
+	var places: Variant = (_db.map(map_id).get("starts", {}) as Dictionary).get(match_start, null)
+	if not (places is Array):
+		return -1
+	var per_team: Dictionary = {}
+	for p: Variant in places:
+		if p is Dictionary:
+			var team := int((p as Dictionary).get("team", -1))
+			per_team[team] = int(per_team.get(team, 0)) + 1
+	if per_team.size() < 2:
+		return 0   # a match needs places for both teams
+	var low := 1 << 30
+	for team: int in per_team:
+		low = mini(low, int(per_team[team]))
+	return low
 
 
 ## `duel` or `match`: the chosen Mode (`match` only while the chosen map supports it).
@@ -160,13 +213,40 @@ func map_supports_match(map_id: String) -> bool:
 ## Disables Match for a map that cannot run it (falling back to Duel) and fixes the Start option while Match is chosen (a match
 ## always starts at the HQs).
 func _sync_mode() -> void:
-	var can := map_supports_match(selected_map() if not _maps.is_empty() else "")
-	_mode.set_item_disabled(1, not can)
+	var can := map_supports_match(selected_map() if not _maps.is_empty() else "") and max_per_team(selected_map()) != 0
+	_mode.set_item_disabled(1, not can and _first_match_map() < 0)   # Match stays offered while some map can host it
 	if not can and _mode.selected == 1:
 		_mode.select(0)
 	_start.disabled = selected_mode() == "match"
 	_sync_teams()
 	_sync_match_pick(selected_mode() == "match")
+
+
+## Choosing Match on a map that cannot host it (or, with [param by_teams], not the wanted Teams size) moves the Map to the first one
+## that can.
+func _pick_match_map(by_teams: bool = true) -> void:
+	var cur := selected_map()
+	var want := 1
+	if by_teams and _wanted_teams >= 0 and _wanted_teams < _teams.item_count:
+		want = MatchTeams.per_team(String(_teams.get_item_metadata(_wanted_teams)))
+	if cur == "" or (map_supports_match(cur) and (max_per_team(cur) < 0 or max_per_team(cur) >= want)):
+		return
+	var i := _first_match_map(want)
+	if i < 0:
+		i = _first_match_map()
+	if i >= 0:
+		_map.select(i)
+		_fill_starts(_db.map(String(_maps[i]["id"])), String(_maps[i]["default_start"]))
+
+
+## The index in the Map list of the first map that hosts a match with [param per_team] seats per team (-1 = none).
+func _first_match_map(per_team: int = 1) -> int:
+	for i in _maps.size():
+		var id := String(_maps[i]["id"])
+		var cap := max_per_team(id)
+		if map_supports_match(id) and cap != 0 and (cap < 0 or cap >= per_team):
+			return i
+	return -1
 
 
 ## Mode Match: the player's list shows only the tier 0 families in their stock configuration (the pick decides the side), the opponent

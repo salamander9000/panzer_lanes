@@ -106,7 +106,7 @@ func test_start_panel_offers_match_only_for_a_map_that_runs_it() -> void:
 	map_button.select(map_idx)
 	map_button.item_selected.emit(map_idx)
 	assert_eq(panel.selected_mode(), "duel", "a map without lanes falls back to Duel")
-	assert_true((panel._mode as OptionButton).is_item_disabled(1), "and Match is greyed out")
+	assert_false((panel._mode as OptionButton).is_item_disabled(1), "Match stays offered: choosing it moves to a map that hosts it")
 	assert_false(panel._start.disabled, "the Start option is free again")
 
 
