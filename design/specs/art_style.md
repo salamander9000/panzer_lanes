@@ -130,15 +130,15 @@ The pz4g model and the recommended light are in the duel (`game/view/tank_view.g
 `world.json` `light` ([data/README](../../data/README.md#viewjson)); this lists what the code does.
 
 - **Which tanks get a model**: the explicit list `data/view/models.json` `models.<tank id>.scene` (+ `offset_m`, zero:
-  the glb lines up with the sim's hull frame and pivot, `Turret` sits at `-pivot_offset_m` as in the data). `pz4g` and
-  `m4_75` (2026-11-30) are listed; "a glb exists" is not the rule (pz4h.glb exists and was rejected). Every other tank keeps the greybox.
+  the glb lines up with the sim's hull frame and pivot, `Turret` sits at `-pivot_offset_m` as in the data). `pz4g`,
+  `m4_75` (2026-11-30), `pz2` and `stuart` (2026-12-01) are listed; "a glb exists" is not the rule (pz4h.glb exists and was rejected). Every other tank keeps the greybox.
   The duel's default player tank is `pz4g` (`duel.json`); pz4h stays selectable.
 - **One class**: `TankView` keeps its API (`hull_root`, `turret_root`, `update`, `apply_visibility`, `hit_height`,
   `render_pos`, `expired`; new `update(..., delta)`, `fire()`, `muzzle_world()`, `set_outline()`). The model sits on a
   `body` node under `hull_root`; `turret_root` stays a ground-level frame at the pivot (the armour outline hangs on it)
   and the model's own `Turret` node gets the same yaw. The greybox's ground team plate stays under the model, plus a
   small plate on the turret roof (`team_plate`); a `models.<id>` entry may override its position and size with
-  `team_plate_position_m` / `team_plate_size_m`. `pz2` and `stuart` are listed too. The HUD far-zoom squares are unchanged.
+  `team_plate_position_m` / `team_plate_size_m`. The HUD far-zoom squares are unchanged.
 - **Nodes used**: `Turret` (yaw), `Gun` (recoil along local +Z), `Muzzle` (world position for the muzzle flash and
   smoke via `FxView.muzzle_provider`; greybox tanks keep the sim's point), `TrackL` / `TrackR` (UV scroll on a
   per-tank copy of `tank_track.tres`), `Hull` extras `track_link_pitch_m` (one texture tile per link). The palette
@@ -268,6 +268,19 @@ tests `tests/unit/test_variant_assembly.gd`.
 
 The data schema needs a way to override `shape` per gun / kit (ADR 0024; e.g. `shape_override` on the gun / kit:
 for a gun the turret box, for a kit the hull / turret widths), decided by the wiring task.
+
+### Tier 0 models (2026-12-01)
+
+Pz II Ausf. F (`pz2`, [design/models/pz2](../models/pz2/README.md)) and M5A1 Stuart (`stuart`,
+[design/models/stuart](../models/stuart/README.md)): same method, node contract, palette and realism opt-in
+(`paint.weathering`) as pz4g / m4_75; `build_pz2.py` imports `build_pz4g.py`, `build_stuart.py` is self-contained
+(imports only `build_tank.py`). Geometry follows the measured drawings; the data file is only compared (the specs'
+`data_proposal` holds the measured `shape` / barrel lengths until the data is corrected, B129). Variants (ADR 0025):
+`pz2_variants.glb` `Gun_kwk38_l55_20`, `Gun_kwk36_l45_37` (designed fit), `Turret_f`, `Turret_f_37` (designed
+mantlet); `stuart_variants.glb` `Gun_m6_37`, `Gun_m2hb_twin` (designed twin .50, no turret change), `Hull_m5a1`,
+`Turret_m5a1`. Tris: pz2 9,972 (37 mm 10,048), stuart 9,810 (twin 9,774). Per-model roof plates
+(`team_plate_size_m`) because both turret roofs are small. Checks: `check_variants.gd -- <id> --proposal
+res://assets/source/tanks/specs/<id>_variants.json`, `check_weathering.gd`.
 
 ### Structures (2026-11-30)
 
