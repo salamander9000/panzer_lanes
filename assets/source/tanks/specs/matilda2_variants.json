@@ -1,0 +1,176 @@
+{
+ "_doc": "Matilda II variants (ADR 0025): one Gun_<gun id> per gun of the tank (ids from matilda2.json gun_ids), each with its own inner mantlet block, coax and sight (they elevate with the gun); same turret for both (no Turret_ / Hull_ nodes). Built by build_matilda2.py --variants.",
+ "guns": {
+  "base": "base",
+  "cs": {
+   "_doc": "QF 3-inch howitzer (CS): plain fat tube with a muzzle swell and a wide dark bore; same inner mantlet and coax as the 2-pdr (Kubinka Mk III CS photos, CS drawing 74991: tube y 1.10 .. 2.505, axis 1.878). Game-camera exceptions (round 2): tube ~2x the drawn diameter (r 0.10 vs 0.052), swell r 0.122 in `uk:dark`, dark bore, so the muzzle end reads dark where the 2-pdr's reads pale; tube `uk:light` like the 2-pdr",
+   "segs": 14,
+   "paints": [
+    "uk:base",
+    "uk:base",
+    "uk:light",
+    "uk:dark",
+    "uk:dark",
+    "uk:dark"
+   ],
+   "cap1": "grille",
+   "profile": [
+    [
+     1.15,
+     0.125
+    ],
+    [
+     1.27,
+     0.125
+    ],
+    [
+     1.27,
+     0.1
+    ],
+    [
+     2.36,
+     0.1
+    ],
+    [
+     2.4,
+     0.122
+    ],
+    [
+     2.505,
+     0.122
+    ],
+    [
+     2.505,
+     0.05
+    ]
+   ],
+   "parts": [
+    {
+     "name": "mantlet",
+     "_doc": "inner mantlet block, curved about the trunnion; elevates with the gun (photos: Borden, Kubinka)",
+     "type": "prism_x",
+     "x": [
+      -0.355,
+      0.355
+     ],
+     "profile_yz": [
+      [
+       0.84,
+       2.11
+      ],
+      [
+       0.98,
+       2.1
+      ],
+      [
+       1.07,
+       2.05
+      ],
+      [
+       1.12,
+       1.98
+      ],
+      [
+       1.14,
+       1.9
+      ],
+      [
+       1.13,
+       1.82
+      ],
+      [
+       1.08,
+       1.75
+      ],
+      [
+       0.99,
+       1.715
+      ],
+      [
+       0.84,
+       1.71
+      ]
+     ],
+     "bevel": 0.015,
+     "edge_paint": "uk:worn"
+    },
+    {
+     "name": "gun_boss",
+     "type": "cyl",
+     "p0": [
+      0,
+      1.1,
+      1.88
+     ],
+     "p1": [
+      0,
+      1.2,
+      1.88
+     ],
+     "r": 0.1,
+     "segs": 14
+    },
+    {
+     "name": "sight_aperture",
+     "type": "obox",
+     "c": [
+      0.22,
+      1.125,
+      1.96
+     ],
+     "size": [
+      0.07,
+      0.04,
+      0.06
+     ],
+     "paint": "grille"
+    },
+    {
+     "name": "coax_boss",
+     "type": "cyl",
+     "p0": [
+      -0.24,
+      1.09,
+      1.86
+     ],
+     "p1": [
+      -0.24,
+      1.17,
+      1.86
+     ],
+     "r": 0.036,
+     "segs": 8
+    },
+    {
+     "name": "coax_besa",
+     "_doc": "7.92 mm Besa coax, left of the gun (front view)",
+     "type": "cyl",
+     "p0": [
+      -0.24,
+      1.17,
+      1.86
+     ],
+     "p1": [
+      -0.24,
+      1.33,
+      1.86
+     ],
+     "r": 0.018,
+     "segs": 6,
+     "paint": "steel_dark"
+    }
+   ]
+  }
+ },
+ "data_proposal": {
+  "_doc": "measured ring-to-muzzle (drawing) for check_variants.gd --proposal; data has 2.7 / none",
+  "guns": {
+   "qf2_40": {
+    "barrel_length_m": 2.37
+   },
+   "qf3in_how": {
+    "barrel_length_m": 2.335
+   }
+  }
+ }
+}

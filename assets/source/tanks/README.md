@@ -234,6 +234,41 @@ point of the part marked `roof`. The spec is written by `/data/art/work/panzer_l
 blender -b --factory-startup -P assets/source/tanks/build_stuart.py -- --spec assets/source/tanks/specs/stuart.json --out assets/models/tanks/stuart.glb
 blender -b --factory-startup -P assets/source/tanks/build_stuart.py -- --spec assets/source/tanks/specs/stuart.json \
     --variants assets/source/tanks/specs/stuart_variants.json --out assets/models/tanks/stuart_variants.glb
+
+## Pz III family (`build_pz3.py` -> `pz3_common.py`, `specs/pz3_chassis.json`, `specs/pz3.json`)
+
+Same reference-driven method and part types as the Pz IV G, in a self-contained module (`pz3_common.py`, imports only
+`build_tank.py`): geometry follows the spec's `blueprint` block (the drawing wins; the data file is compared, CHECK /
+WARN, `CHECK skipped` without a data file), gun ids come from one `gun_ids` mapping (configuration -> data gun id),
+`guns` holds one gun block per configuration (each may carry its own mantlet in `parts` and its own `trunnion_y`),
+deterministic in every build (canonical convex hulls, sorted and bevelled box edges, sorted verts / faces). Specs
+can `include` other specs: `pz3_chassis.json` (lower hull, fenders, chassis details, torsion-bar running gear:
+`arms`, `bump_stops`, `dampers`, rollers on brackets, toothed sprocket, spoked idler) is shared with the StuG III;
+a spec without `turret` parents the gun to the hull. Variants: `--variants specs/pz3_variants.json` writes
+`Gun_<gun id>` + `Muzzle_<gun id>` per configuration. Details: [design/models/pz3](../../../design/models/pz3/README.md).
+
+```bash
+blender -b --factory-startup -P assets/source/tanks/build_pz3.py -- --spec assets/source/tanks/specs/pz3.json --out assets/models/tanks/pz3.glb
+blender -b --factory-startup -P assets/source/tanks/build_pz3.py -- --spec assets/source/tanks/specs/pz3.json \
+    --variants assets/source/tanks/specs/pz3_variants.json --out assets/models/tanks/pz3_variants.glb
+```
+
+## British tanks (`build_matilda2.py` + `uk_common.py`, `specs/uk_scheme.json`)
+
+Matilda II (and the Crusader next) use the same part types as the Pz IV G (imported from `build_pz4g.py`) plus
+`uk_common.py`: the British paint scheme and nation mark in one file (`specs/uk_scheme.json`; spec paint names
+`uk:base` / `uk:dark` / `uk:worn` / `uk:light`, paint base / camo `scheme`: today SCC 2 brown, plain; `mark`: the Allied
+white star, placed by the spec's `paint.markings.stars` and projected onto the surface like the m4_75's), the B047 determinism fixes (canonical convex
+hulls, sorted and normal-updated bevels so box bevels apply, sorted verts / faces), `edge_paint` / `edge_break`, a
+track loop from an explicit circle list (`running_gear.loop_circles`: idler, jockey, road wheels of several sizes,
+sprocket, skid points of a top run without return rollers) and CHECK lines measured vs data (`CHECK skipped` without a
+data file). The drawing wins: ring, gun axis, trunnion and muzzle come from the spec's `blueprint`. Gun ids come from
+one `gun_ids` mapping (role -> data gun id). Details: [design/models/matilda2](../../../design/models/matilda2/README.md).
+
+```bash
+blender -b --factory-startup -P assets/source/tanks/build_matilda2.py -- --spec assets/source/tanks/specs/matilda2.json --out assets/models/tanks/matilda2.glb
+blender -b --factory-startup -P assets/source/tanks/build_matilda2.py -- --spec assets/source/tanks/specs/matilda2.json \
+    --variants assets/source/tanks/specs/matilda2_variants.json --out assets/models/tanks/matilda2_variants.glb
 ```
 
 ## Not built yet (for the next tanks)

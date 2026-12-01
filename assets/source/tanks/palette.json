@@ -32,7 +32,11 @@
     "team_red": {"index": 25, "srgb": [200, 60, 50], "_note": "reserved: team / selection accents"},
     "weather_dust": {"index": 90, "srgb": [184, 168, 138], "_note": "dry dust (weathering mask colour; also used by render_views.py's preview)"},
     "weather_mud": {"index": 91, "srgb": [98, 82, 62], "_note": "dried mud (weathering mask colour low down; also the mud tint in track.png)"},
-    "exhaust_rust": {"index": 92, "srgb": [84, 70, 62], "_note": "sooted, heat-faded exhaust / muffler (desaturated dark rust)"}
+    "exhaust_rust": {"index": 92, "srgb": [84, 70, 62], "_note": "sooted, heat-faded exhaust / muffler (desaturated dark rust)"},
+    "uk_scc2": {"index": 26, "srgb": [100, 80, 58], "_note": "British SCC 2 Service Colour Brown (BS 987C No. 2 'khaki brown', UK basic colour 1941-44), plain; approximate, lifted a little like olive_drab; base of the British tanks (matilda2, crusader) through specs/uk_scheme.json"},
+    "uk_scc2_dark": {"index": 27, "srgb": [70, 56, 41], "_note": "SCC 2 a step darker: hatch lids, vision blocks' housings, hinges (British tanks)"},
+    "uk_scc2_worn": {"index": 28, "srgb": [132, 110, 82], "_note": "worn edge on the cast parts of British tanks (matilda2 nose, turret, skirt caps): between uk_scc2 and its pale edge_wear twin"},
+    "uk_scc2_light": {"index": 29, "srgb": [158, 136, 102], "_note": "dusty / worn SCC 2 for gun tubes of British tanks: a game-camera exception so the short gun reads as a line over the brown glacis (matilda2 round 2)"}
   },
   "camo_patterns": {
     "ger_late_bands": {

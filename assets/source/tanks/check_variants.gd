@@ -16,6 +16,8 @@ extends SceneTree
 ## a model needs before they are made (data/ itself is never written). A `tank` block in the proposal replaces those
 ## top-level keys of the tank file (e.g. `shape`, `configurations`), or stands in for a tank file that does not exist yet,
 ## e.g. `-- pz2 --proposal res://assets/source/tanks/specs/pz2_variants.json`.
+## `--data <path>`: read the tank data from that file instead of data/tanks/*/<id>.json (a provisional file for a
+## model built before its data lands); a proposal's `tank` block still applies on top.
 
 const TOL := 0.02
 var failures := 0
@@ -35,6 +37,11 @@ func _initialize() -> void:
 		proposal = pf.get("data_proposal", {})
 		print("CHECK %s: data proposal from %s applied in memory: %s" % [tank_id, args[pi + 1], JSON.stringify(proposal)])
 	var data := _tank_data(tank_id)
+	var di := args.find("--data")
+	if di >= 0 and di + 1 < args.size():
+		# a provisional tank data file (absolute or res:// path) for a model whose data/tanks file has not landed yet
+		data = _json(args[di + 1])
+		print("CHECK %s: tank data from %s (provisional, not data/tanks)" % [tank_id, args[di + 1]])
 	if proposal.get("tank") is Dictionary:
 		# the proposal's `tank` keys replace the data file's (e.g. the model-measured shape); a stand-in without a file
 		if data.is_empty():

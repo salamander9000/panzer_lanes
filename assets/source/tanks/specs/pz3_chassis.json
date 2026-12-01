@@ -1,0 +1,477 @@
+{
+ "_doc": "Pz III J/L chassis shared by pz3 and stug3: lower hull, fenders, chassis details, running gear. Measured on the drawingdatabase Pz III J 4-view (design/models/pz3/README.md). Blender axes, metres, origin = hull centre on the ground.",
+ "hull": [
+  {
+   "name": "lower_hull",
+   "type": "prism_x",
+   "x": [
+    -0.955,
+    0.955
+   ],
+   "bevel": 0.025,
+   "_doc": "side profile on the drawing: belly 0.39, lower nose plate 21 deg (0.47 -> 1.00 at y 2.41), glacis with the brake hatches (19 deg from horizontal) up to the superstructure front at y 1.66, top = fender line 1.245, rear plates",
+   "profile_yz": [
+    [
+     -2.3,
+     0.39
+    ],
+    [
+     2.05,
+     0.39
+    ],
+    [
+     2.2,
+     0.47
+    ],
+    [
+     2.41,
+     1.0
+    ],
+    [
+     1.66,
+     1.245
+    ],
+    [
+     -2.515,
+     1.245
+    ],
+    [
+     -2.52,
+     1.0
+    ],
+    [
+     -2.42,
+     0.47
+    ]
+   ]
+  },
+  {
+   "name": "fender",
+   "type": "strip_x",
+   "x": [
+    0.955,
+    1.45
+   ],
+   "thickness": 0.03,
+   "mirror": true,
+   "_doc": "track guard 1.235, front flap down to the fender tip y 2.72 (L photos: longer than the J drawing's 2.60), rear flap to -2.60",
+   "polyline_yz": [
+    [
+     2.72,
+     0.985
+    ],
+    [
+     2.43,
+     1.235
+    ],
+    [
+     -2.46,
+     1.235
+    ],
+    [
+     -2.6,
+     1.02
+    ]
+   ]
+  },
+  {
+   "name": "brake_hatch",
+   "type": "obox",
+   "_doc": "two brake access hatches on the glacis",
+   "c": [
+    0.45,
+    2.0406,
+    1.1396
+   ],
+   "size": [
+    0.56,
+    0.42,
+    0.035
+   ],
+   "rot": [
+    -18.09,
+    -0.0,
+    0.0
+   ],
+   "mirror": true,
+   "bevel": 0.012
+  },
+  {
+   "name": "brake_hatch_hinge",
+   "type": "cyl",
+   "p0": [
+    0.22,
+    1.8,
+    1.235
+   ],
+   "p1": [
+    0.68,
+    1.8,
+    1.235
+   ],
+   "r": 0.022,
+   "segs": 5,
+   "mirror": true
+  },
+  {
+   "name": "tow_bracket",
+   "type": "obox",
+   "c": [
+    0.8,
+    2.4,
+    0.9
+   ],
+   "size": [
+    0.1,
+    0.2,
+    0.16
+   ],
+   "mirror": true,
+   "bevel": 0.01
+  },
+  {
+   "name": "tow_shackle",
+   "type": "cyl",
+   "p0": [
+    0.75,
+    2.52,
+    0.9
+   ],
+   "p1": [
+    0.85,
+    2.52,
+    0.9
+   ],
+   "r": 0.055,
+   "segs": 8,
+   "paint": "steel_dark",
+   "mirror": true
+  },
+  {
+   "name": "muffler",
+   "type": "box",
+   "min": [
+    -0.66,
+    -2.6,
+    0.7
+   ],
+   "max": [
+    -0.08,
+    -2.47,
+    0.95
+   ],
+   "paint": "rust",
+   "bevel": 0.02,
+   "_doc": "two silencer boxes across the lower rear plate (rear view z 0.70-0.95)"
+  },
+  {
+   "name": "muffler_r",
+   "type": "box",
+   "min": [
+    0.06,
+    -2.6,
+    0.7
+   ],
+   "max": [
+    0.64,
+    -2.47,
+    0.95
+   ],
+   "paint": "rust",
+   "bevel": 0.02
+  },
+  {
+   "name": "tow_coupling",
+   "type": "cyl",
+   "p0": [
+    0.0,
+    -2.45,
+    0.66
+   ],
+   "p1": [
+    0.0,
+    -2.62,
+    0.66
+   ],
+   "r": 0.08,
+   "segs": 8,
+   "paint": "steel_dark"
+  },
+  {
+   "name": "rear_tow",
+   "type": "obox",
+   "c": [
+    0.8,
+    -2.5,
+    0.6
+   ],
+   "size": [
+    0.1,
+    0.12,
+    0.18
+   ],
+   "mirror": true
+  },
+  {
+   "name": "idler_adjuster",
+   "type": "box",
+   "min": [
+    0.82,
+    -2.5,
+    0.86
+   ],
+   "max": [
+    0.955,
+    -2.25,
+    1.1
+   ],
+   "mirror": true
+  }
+ ],
+ "running_gear": {
+  "_doc": "Pz III Ausf. J/L torsion-bar running gear (drawing: 6 rubber-tyred road wheels 0.525 m on 0.571 pitch, 3 return rollers, front sprocket 21 teeth, rear spoked idler, 0.40 m Kgs 61/400/120 track). Shared with the StuG III (include specs/pz3_chassis.json).",
+  "hull_x": 0.955,
+  "wheel_x": 1.23,
+  "track": {
+   "x": [
+    1.03,
+    1.43
+   ],
+   "thickness": 0.04,
+   "link_pitch": 0.12,
+   "points": 64,
+   "sag": 0.02,
+   "faces": [
+    0,
+    1,
+    2
+   ],
+   "grouser": {
+    "len": 0.08,
+    "h": [
+     0.03,
+     0.017
+    ],
+    "inset": 0.0,
+    "skip_inner_cap": true
+   },
+   "horn": {
+    "x": [
+     1.23
+    ],
+    "w": 0.05,
+    "len": 0.07,
+    "h": 0.08,
+    "min_up": 0.3
+   }
+  },
+  "road_wheels": {
+   "r": 0.262,
+   "z": 0.317,
+   "width": 0.24,
+   "segs": 12,
+   "hub_paint": "steel_dark",
+   "y": [
+    1.33,
+    0.762,
+    0.19,
+    -0.383,
+    -0.954,
+    -1.525
+   ],
+   "holes": {
+    "n": 8,
+    "rc": 0.14,
+    "r": 0.027,
+    "a": -0.015,
+    "sides": 4
+   },
+   "profile": [
+    [
+     0.075,
+     -0.035
+    ],
+    [
+     0.18,
+     0.004
+    ],
+    [
+     0.215,
+     -0.002
+    ],
+    [
+     0.262,
+     0.018
+    ],
+    [
+     0.262,
+     0.24
+    ]
+   ],
+   "paints": [
+    "base",
+    "base",
+    "rubber",
+    "rubber"
+   ]
+  },
+  "arms": {
+   "x": 1.035,
+   "dy": 0.3,
+   "pivot_z": 0.42,
+   "w": 0.07,
+   "h": 0.08,
+   "hub_r": 0.075
+  },
+  "bump_stops": [
+   {
+    "x": 1.0,
+    "z": 0.62,
+    "size": [
+     0.1,
+     0.09,
+     0.12
+    ],
+    "y": [
+     1.47,
+     0.902,
+     0.33,
+     -0.243,
+     -0.814,
+     -1.385
+    ]
+   }
+  ],
+  "dampers": [
+   {
+    "x": 1.0,
+    "y": 1.56,
+    "z": [
+     0.5,
+     1.0
+    ],
+    "r": 0.04,
+    "boot": 0.22
+   },
+   {
+    "x": 1.0,
+    "y": -1.3,
+    "z": [
+     0.5,
+     1.0
+    ],
+    "r": 0.04,
+    "boot": 0.22
+   }
+  ],
+  "return_rollers": {
+   "r": 0.145,
+   "width": 0.2,
+   "segs": 8,
+   "bracket_dx": 0.12,
+   "yz": [
+    [
+     1.205,
+     0.93
+    ],
+    [
+     -0.07,
+     0.93
+    ],
+    [
+     -1.08,
+     0.93
+    ]
+   ],
+   "profile": [
+    [
+     0.05,
+     -0.03
+    ],
+    [
+     0.11,
+     0.0
+    ],
+    [
+     0.145,
+     0.02
+    ],
+    [
+     0.145,
+     0.2
+    ]
+   ],
+   "paints": [
+    "base",
+    "rubber",
+    "rubber"
+   ]
+  },
+  "sprocket": {
+   "y": 2.2,
+   "z": 0.7,
+   "r": 0.405,
+   "root_r": 0.35,
+   "inner_r": 0.28,
+   "track_r": 0.37,
+   "teeth": 21,
+   "ring_dx": [
+    0.09,
+    -0.09
+   ],
+   "ring_w": 0.045,
+   "hub_out": 0.14,
+   "segs": 12,
+   "hub_profile": [
+    [
+     0.08,
+     -0.03
+    ],
+    [
+     0.1,
+     0.0
+    ],
+    [
+     0.3,
+     0.03
+    ],
+    [
+     0.3,
+     0.1
+    ]
+   ],
+   "holes": 8,
+   "hole_rc": 0.195,
+   "hole_r": 0.05,
+   "hole_depth": 0.011,
+   "hole_sides": 5,
+   "drive": {
+    "x": [
+     0.955,
+     1.08
+    ],
+    "r": 0.17,
+    "segs": 10
+   }
+  },
+  "idler": {
+   "y": -2.19,
+   "z": 0.77,
+   "r": 0.31,
+   "inner_r": 0.27,
+   "track_r": 0.31,
+   "segs": 14,
+   "ring_dx": [
+    0.08,
+    -0.08
+   ],
+   "ring_w": 0.04,
+   "spokes": 8,
+   "spoke_r": 0.025,
+   "spoke_segs": 4,
+   "hub_r": 0.09,
+   "hub_out": 0.1,
+   "hub_segs": 10
+  }
+ }
+}

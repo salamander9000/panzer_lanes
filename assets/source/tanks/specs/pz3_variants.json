@@ -1,0 +1,799 @@
+{
+ "_doc": "pz3_variants.glb (ADR 0025): one Gun_<gun id> per configuration gun, each with its own mantlet (Ausf. L mantlet + spaced plate / Ausf. N mantlet); same turret and hull for both (the N was built on L / M hulls). Blocks live in specs/pz3.json `guns`. Kits: data kit pz3_schuerzen -> model parts schuerzen_hull (Hull) and schuerzen_turret (Turret).",
+ "guns": {
+  "gun_50": "base",
+  "short_75": "spec"
+ },
+ "kits": {
+  "schuerzen_hull": {
+   "attach": "Hull",
+   "camo_scale": 1.5,
+   "parts": [
+    {
+     "name": "skirt_plate_front",
+     "type": "skirt_plate",
+     "_doc": "front plate bent in towards the nose (sheet 1 view B: top 1.60 -> 1.47, bottom 0.73 -> 0.82 to clear the sprocket)",
+     "poly_yz": [
+      [
+       1.91,
+       0.73
+      ],
+      [
+       1.91,
+       1.6
+      ],
+      [
+       2.39,
+       1.47
+      ],
+      [
+       2.39,
+       0.82
+      ]
+     ],
+     "x_out": [
+      1.62,
+      1.66
+     ],
+     "z_lean": [
+      0.54,
+      1.6
+     ],
+     "x_per_y": [
+      -0.3,
+      1.91
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_plate_2",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       1.89,
+       0.54
+      ],
+      [
+       1.89,
+       1.6
+      ],
+      [
+       0.945,
+       1.6
+      ],
+      [
+       0.945,
+       0.54
+      ]
+     ],
+     "x_out": [
+      1.62,
+      1.66
+     ],
+     "z_lean": [
+      0.54,
+      1.6
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_plate_3",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       0.925,
+       0.54
+      ],
+      [
+       0.925,
+       1.6
+      ],
+      [
+       -0.045,
+       1.6
+      ],
+      [
+       -0.045,
+       0.54
+      ]
+     ],
+     "x_out": [
+      1.62,
+      1.66
+     ],
+     "z_lean": [
+      0.54,
+      1.6
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_plate_4",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       -0.065,
+       0.54
+      ],
+      [
+       -0.065,
+       1.6
+      ],
+      [
+       -1.05,
+       1.6
+      ],
+      [
+       -1.05,
+       0.54
+      ]
+     ],
+     "x_out": [
+      1.62,
+      1.66
+     ],
+     "z_lean": [
+      0.54,
+      1.6
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_plate_5",
+     "type": "skirt_plate",
+     "poly_yz": [
+      [
+       -1.07,
+       0.54
+      ],
+      [
+       -1.07,
+       1.6
+      ],
+      [
+       -2.02,
+       1.6
+      ],
+      [
+       -2.02,
+       0.54
+      ]
+     ],
+     "x_out": [
+      1.62,
+      1.66
+     ],
+     "z_lean": [
+      0.54,
+      1.6
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "mirror": true,
+     "bevel": 0.007
+    },
+    {
+     "name": "skirt_rail",
+     "type": "obox",
+     "c": [
+      1.615,
+      -0.06,
+      1.575
+     ],
+     "size": [
+      0.04,
+      4.0,
+      0.04
+     ],
+     "mirror": true,
+     "bevel": 0.006
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.648,
+      1.42,
+      1.615
+     ],
+     "size": [
+      0.09,
+      0.06,
+      0.03
+     ],
+     "mirror": true,
+     "bevel": 0.005
+    },
+    {
+     "name": "skirt_hanger_lip",
+     "type": "obox",
+     "c": [
+      1.675,
+      1.42,
+      1.565
+     ],
+     "size": [
+      0.012,
+      0.06,
+      0.11
+     ],
+     "mirror": true
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.648,
+      0.43,
+      1.615
+     ],
+     "size": [
+      0.09,
+      0.06,
+      0.03
+     ],
+     "mirror": true,
+     "bevel": 0.005
+    },
+    {
+     "name": "skirt_hanger_lip",
+     "type": "obox",
+     "c": [
+      1.675,
+      0.43,
+      1.565
+     ],
+     "size": [
+      0.012,
+      0.06,
+      0.11
+     ],
+     "mirror": true
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.648,
+      -0.56,
+      1.615
+     ],
+     "size": [
+      0.09,
+      0.06,
+      0.03
+     ],
+     "mirror": true,
+     "bevel": 0.005
+    },
+    {
+     "name": "skirt_hanger_lip",
+     "type": "obox",
+     "c": [
+      1.675,
+      -0.56,
+      1.565
+     ],
+     "size": [
+      0.012,
+      0.06,
+      0.11
+     ],
+     "mirror": true
+    },
+    {
+     "name": "skirt_hanger",
+     "type": "obox",
+     "c": [
+      1.648,
+      -1.545,
+      1.615
+     ],
+     "size": [
+      0.09,
+      0.06,
+      0.03
+     ],
+     "mirror": true,
+     "bevel": 0.005
+    },
+    {
+     "name": "skirt_hanger_lip",
+     "type": "obox",
+     "c": [
+      1.675,
+      -1.545,
+      1.565
+     ],
+     "size": [
+      0.012,
+      0.06,
+      0.11
+     ],
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      0.94,
+      1.62,
+      1.55
+     ],
+     "p1": [
+      1.6,
+      1.62,
+      1.575
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.44,
+      1.62,
+      1.25
+     ],
+     "p1": [
+      1.6,
+      1.62,
+      1.56
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      0.94,
+      0.44,
+      1.55
+     ],
+     "p1": [
+      1.6,
+      0.44,
+      1.575
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.44,
+      0.44,
+      1.25
+     ],
+     "p1": [
+      1.6,
+      0.44,
+      1.56
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      0.94,
+      -0.55,
+      1.55
+     ],
+     "p1": [
+      1.6,
+      -0.55,
+      1.575
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.44,
+      -0.55,
+      1.25
+     ],
+     "p1": [
+      1.6,
+      -0.55,
+      1.56
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "mirror": true
+    },
+    {
+     "name": "skirt_arm",
+     "type": "cyl",
+     "p0": [
+      0.94,
+      -1.75,
+      1.55
+     ],
+     "p1": [
+      1.6,
+      -1.75,
+      1.575
+     ],
+     "r": 0.022,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "skirt_brace",
+     "type": "cyl",
+     "p0": [
+      1.44,
+      -1.75,
+      1.25
+     ],
+     "p1": [
+      1.6,
+      -1.75,
+      1.56
+     ],
+     "r": 0.016,
+     "segs": 5,
+     "mirror": true
+    }
+   ],
+   "_doc": "Pz III L/M/N hull Schuerzen (sheet 1 view B, Ausf. N with skirts; wardrawings N profile): a bent front plate and four ~1 m plates per side, z 0.54-1.60, hung on a rail on arms from the superstructure side, ~0.18 outside the fenders; width over the plates 3.32",
+   "markings": {
+    "crosses": [
+     {
+      "c": [
+       1.6459,
+       -0.56,
+       1.12
+      ],
+      "u": [
+       0,
+       1,
+       0
+      ],
+      "up": [
+       0.0377,
+       0,
+       1
+      ],
+      "size": 0.34
+     },
+     {
+      "c": [
+       -1.6459,
+       -0.56,
+       1.12
+      ],
+      "u": [
+       0,
+       -1,
+       0
+      ],
+      "up": [
+       -0.0377,
+       0,
+       1
+      ],
+      "size": 0.34
+     }
+    ]
+   }
+  },
+  "schuerzen_turret": {
+   "attach": "Turret",
+   "camo_scale": 1.3,
+   "parts": [
+    {
+     "name": "turret_skirt",
+     "type": "wall",
+     "points_xy": [
+      [
+       -1.1,
+       0.98
+      ],
+      [
+       -1.18,
+       0.72
+      ],
+      [
+       -1.18,
+       -0.72
+      ],
+      [
+       -0.92,
+       -1.3
+      ],
+      [
+       -0.55,
+       -1.53
+      ],
+      [
+       0.0,
+       -1.555
+      ],
+      [
+       0.55,
+       -1.53
+      ],
+      [
+       0.92,
+       -1.3
+      ],
+      [
+       1.18,
+       -0.72
+      ],
+      [
+       1.18,
+       0.72
+      ],
+      [
+       1.1,
+       0.98
+      ]
+     ],
+     "z": [
+      1.74,
+      2.17
+     ],
+     "thickness": 0.02,
+     "inner_paint": "base_plain",
+     "centre_xy": [
+      0.0,
+      -0.3
+     ],
+     "bevel": 0.006,
+     "_doc": "8 mm turret Schuerzen (sheet 1 view B: z 1.74-2.17, front edge y 0.98, rear 0.08 behind the bin; ~0.25 off the turret sides)"
+    },
+    {
+     "name": "door_gap",
+     "type": "obox",
+     "c": [
+      1.191,
+      0.2,
+      1.955
+     ],
+     "size": [
+      0.006,
+      0.014,
+      0.41
+     ],
+     "paint": "grille",
+     "mirror": true
+    },
+    {
+     "name": "door_gap",
+     "type": "obox",
+     "c": [
+      1.191,
+      -0.21,
+      1.955
+     ],
+     "size": [
+      0.006,
+      0.014,
+      0.41
+     ],
+     "paint": "grille",
+     "mirror": true
+    },
+    {
+     "name": "door_gap",
+     "type": "obox",
+     "c": [
+      1.191,
+      -0.62,
+      1.955
+     ],
+     "size": [
+      0.006,
+      0.014,
+      0.41
+     ],
+     "paint": "grille",
+     "mirror": true
+    },
+    {
+     "name": "door_hinge",
+     "type": "cyl",
+     "p0": [
+      1.198,
+      0.19,
+      1.8
+     ],
+     "p1": [
+      1.198,
+      0.19,
+      1.87
+     ],
+     "r": 0.017,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "door_hinge",
+     "type": "cyl",
+     "p0": [
+      1.198,
+      0.19,
+      2.08
+     ],
+     "p1": [
+      1.198,
+      0.19,
+      2.15
+     ],
+     "r": 0.017,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "door_hinge",
+     "type": "cyl",
+     "p0": [
+      1.198,
+      -0.61,
+      1.8
+     ],
+     "p1": [
+      1.198,
+      -0.61,
+      1.87
+     ],
+     "r": 0.017,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "door_hinge",
+     "type": "cyl",
+     "p0": [
+      1.198,
+      -0.61,
+      2.08
+     ],
+     "p1": [
+      1.198,
+      -0.61,
+      2.15
+     ],
+     "r": 0.017,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "skirt_support",
+     "type": "cyl",
+     "p0": [
+      0.79,
+      0.45,
+      1.96
+     ],
+     "p1": [
+      1.17,
+      0.45,
+      1.97
+     ],
+     "r": 0.018,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "skirt_support",
+     "type": "cyl",
+     "p0": [
+      0.47,
+      -0.95,
+      1.96
+     ],
+     "p1": [
+      1.07,
+      -0.95,
+      1.97
+     ],
+     "r": 0.018,
+     "segs": 6,
+     "mirror": true
+    },
+    {
+     "name": "skirt_support",
+     "type": "cyl",
+     "p0": [
+      0.3,
+      -1.33,
+      1.96
+     ],
+     "p1": [
+      0.3,
+      -1.53,
+      1.97
+     ],
+     "r": 0.018,
+     "segs": 6,
+     "mirror": true
+    }
+   ],
+   "_doc": "turret skirt, hull coordinates (node origin on the ring, turns with the turret); clear of both mantlets (they are inside x +-0.42) and of the hull skirts (bottom 1.74 over their top 1.60)",
+   "markings": {
+    "numbers": [
+     {
+      "c": [
+       1.194,
+       0.47,
+       1.955
+      ],
+      "u": [
+       0,
+       1,
+       0
+      ],
+      "up": [
+       0,
+       0,
+       1
+      ],
+      "text": "634",
+      "fill": "black",
+      "outline": "white",
+      "height": 0.2
+     },
+     {
+      "c": [
+       -1.194,
+       0.47,
+       1.955
+      ],
+      "u": [
+       0,
+       -1,
+       0
+      ],
+      "up": [
+       0,
+       0,
+       1
+      ],
+      "text": "634",
+      "fill": "black",
+      "outline": "white",
+      "height": 0.2
+     }
+    ]
+   }
+  }
+ },
+ "vertex_shade": [
+  {
+   "_doc": "turret skirt: darker low edge like the turret base band (local z above the ring)",
+   "node": "Kit_schuerzen_turret",
+   "z0": 0.1,
+   "z1": 0.35,
+   "k0": 0.8,
+   "k1": 1.0
+  }
+ ]
+}

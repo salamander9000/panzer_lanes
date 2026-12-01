@@ -1,0 +1,15 @@
+{
+  "_doc": "The ONE place that sets the British paint scheme for every British tank (matilda2, crusader). Specs paint parts with the names below prefixed 'uk:' (\"uk:base\", \"uk:dark\", \"uk:worn\", \"uk:light\"); uk_common.py replaces them with these palette swatches before building, and the spec's paint.base / paint.camo come from here too. Today: SCC 2 Service Colour Brown, plain (UK basic colour 1941-44; decision models-t1, 2026-12-01). To switch (David may pick Caunter / Light Stone desert or SCC 15 olive drab): add the swatches (and a camo pattern for Caunter) to palette.json, change the names here, rebuild both tanks.",
+  "scheme": "scc2_plain",
+  "base": "uk_scc2",
+  "dark": "uk_scc2_dark",
+  "worn": "uk_scc2_worn",
+  "camo": null,
+  "light": "uk_scc2_light",
+  "mark": {
+    "_doc": "nation mark of every British tank (Allied white star, 1944 practice; orchestrator decision 2026-12-01, question for David). null = no marks. Positions and sizes are in each tank's spec (paint.markings.stars).",
+    "kind": "allied_star",
+    "paint": "white",
+    "lift": 0.004
+  }
+}

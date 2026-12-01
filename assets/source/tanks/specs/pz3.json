@@ -1,0 +1,1974 @@
+{
+ "_doc": "Pz.Kpfw. III Ausf. L (1942, 5 cm KwK 39 L/60, early L with hull escape hatches, 20 mm spaced plates on the superstructure front and the mantlet, rear stowage bin, no Schuerzen). Reference-driven (ADR 0017): coordinates measured on the drawingdatabase Pz III J 4-view (316.7 px/m) and the Bovington L / N photos; method and table in design/models/pz3/README.md. Written by the scratch helper gen_spec.py (work dir), the JSON is the source.",
+ "id": "pz3",
+ "data": "data/tanks/germany/pz3.json",
+ "palette": "assets/source/tanks/palette.json",
+ "shading": "soft",
+ "include": [
+  "assets/source/tanks/specs/pz3_chassis.json"
+ ],
+ "blueprint": {
+  "ring_y": 0.1,
+  "ring_z": 1.62,
+  "gun_axis_z": 1.88,
+  "muzzle_y": 3.3,
+  "hull_length": 5.52,
+  "hull_width": 2.9,
+  "hull_height": 1.62,
+  "turret_box": {
+   "length": 2.37,
+   "width": 1.86,
+   "height": 0.57,
+   "offset": -0.315
+  },
+  "_note": "measured (README table). ring_y: turret base y -0.77..0.97 with the 1.52 m ring centred under it (est. +-5 cm); muzzle: L/60 protrudes 2.39 m from the turret front (Bovington photo); hull_length 5.52 = front fender tip 2.72 to the smoke rack -2.80 (fender to fender 5.32); width over the fenders 2.90 (tracks 2.86); turret_box = shell + bin (front plate 0.97 to bin -1.40; mantlet + spaced plate reach 1.27)."
+ },
+ "ring_x": 0.0,
+ "trunnion_y": 0.78,
+ "gun_ids": {
+  "gun_50": "kwk39_l60",
+  "short_75": "kwk37_l24",
+  "_doc": "configuration -> data gun id (the one mapping; rename here and rebuild)"
+ },
+ "base_gun": "gun_50",
+ "guns": {
+  "gun_50": {
+   "_doc": "5 cm KwK 39 L/60 (Ausf. L, Bovington L side photo scaled on the road-wheel pitch: tube 1.64 m, recoil sleeve 0.33 m dia 0.185, collar 0.13 m dia 0.25; protrudes 2.39 m from the turret front plate; muzzle 0.89 m ahead of the hull nose, published overhang 0.85). Tube radius +12 % for the game camera. Internal curved mantlet (r 0.19, 0.80 wide) with the 20 mm spaced plate box (Vorpanzer, front face leaning forward).",
+   "trunnion_y": 0.78,
+   "segs": 14,
+   "profile": [
+    [
+     0.7,
+     0.1
+    ],
+    [
+     1.2,
+     0.1
+    ],
+    [
+     1.2,
+     0.125
+    ],
+    [
+     1.33,
+     0.125
+    ],
+    [
+     1.33,
+     0.095
+    ],
+    [
+     1.66,
+     0.095
+    ],
+    [
+     1.68,
+     0.058
+    ],
+    [
+     1.72,
+     0.052
+    ],
+    [
+     3.22,
+     0.049
+    ],
+    [
+     3.23,
+     0.057
+    ],
+    [
+     3.3,
+     0.057
+    ]
+   ],
+   "parts": [
+    {
+     "name": "mantlet",
+     "type": "cyl",
+     "p0": [
+      -0.4,
+      0.9,
+      1.88
+     ],
+     "p1": [
+      0.4,
+      0.9,
+      1.88
+     ],
+     "r": 0.19,
+     "segs": 12,
+     "bevel": 0.015
+    },
+    {
+     "name": "spaced_mantlet_plate",
+     "type": "convex",
+     "mirror_points": true,
+     "bevel": 0.012,
+     "points": [
+      [
+       0.32,
+       1.27,
+       2.1
+      ],
+      [
+       0.32,
+       1.19,
+       1.66
+      ],
+      [
+       0.32,
+       1.0,
+       2.1
+      ],
+      [
+       0.32,
+       1.0,
+       1.66
+      ]
+     ]
+    },
+    {
+     "name": "coax_port",
+     "type": "cyl",
+     "p0": [
+      0.21,
+      1.24,
+      1.9
+     ],
+     "p1": [
+      0.21,
+      1.3,
+      1.9
+     ],
+     "r": 0.03,
+     "segs": 8
+    },
+    {
+     "name": "coax_hole",
+     "type": "cyl",
+     "p0": [
+      0.21,
+      1.3,
+      1.9
+     ],
+     "p1": [
+      0.21,
+      1.305,
+      1.9
+     ],
+     "r": 0.016,
+     "segs": 6,
+     "paint": "grille"
+    }
+   ]
+  },
+  "short_75": {
+   "_doc": "7.5 cm KwK 37 L/24 of the Ausf. N (Bovington N photos 'geograph 6647219' and '54434391788', wardrawings N profile): protrudes 1.24 m from the turret front plate: curved mantlet r 0.22 (0.84 wide) with a top deflector, collar 0.13 m, sleeve block 0.26 m dia 0.25, tube 0.39 m, thin end 0.24 m; no brake. Muzzle = ring + 2.05 = data barrel_length_m. Radii +15 % like the pz4g L/24.",
+   "trunnion_y": 0.78,
+   "segs": 14,
+   "profile": [
+    [
+     0.7,
+     0.11
+    ],
+    [
+     1.13,
+     0.11
+    ],
+    [
+     1.13,
+     0.1
+    ],
+    [
+     1.26,
+     0.1
+    ],
+    [
+     1.26,
+     0.128
+    ],
+    [
+     1.52,
+     0.128
+    ],
+    [
+     1.52,
+     0.086
+    ],
+    [
+     1.9,
+     0.083
+    ],
+    [
+     1.91,
+     0.064
+    ],
+    [
+     2.15,
+     0.062
+    ]
+   ],
+   "parts": [
+    {
+     "name": "mantlet",
+     "type": "cyl",
+     "p0": [
+      -0.42,
+      0.9,
+      1.88
+     ],
+     "p1": [
+      0.42,
+      0.9,
+      1.88
+     ],
+     "r": 0.22,
+     "segs": 12,
+     "bevel": 0.02
+    },
+    {
+     "name": "deflector",
+     "type": "obox",
+     "c": [
+      0.0,
+      0.98,
+      2.115
+     ],
+     "size": [
+      0.84,
+      0.24,
+      0.03
+     ],
+     "rot": [
+      -28,
+      0,
+      0
+     ],
+     "bevel": 0.008
+    },
+    {
+     "name": "sleeve_ring",
+     "type": "cyl",
+     "p0": [
+      0.0,
+      1.5,
+      1.88
+     ],
+     "p1": [
+      0.0,
+      1.525,
+      1.88
+     ],
+     "r": 0.135,
+     "segs": 14
+    },
+    {
+     "name": "coax_port",
+     "type": "cyl",
+     "p0": [
+      0.22,
+      1.05,
+      1.93
+     ],
+     "p1": [
+      0.22,
+      1.13,
+      1.93
+     ],
+     "r": 0.032,
+     "segs": 8
+    },
+    {
+     "name": "coax_hole",
+     "type": "cyl",
+     "p0": [
+      0.22,
+      1.13,
+      1.93
+     ],
+     "p1": [
+      0.22,
+      1.135,
+      1.93
+     ],
+     "r": 0.016,
+     "segs": 6,
+     "paint": "grille"
+    }
+   ]
+  }
+ },
+ "paint": {
+  "base": "dunkelgelb",
+  "camo": "ger_late_patches",
+  "markings": {
+   "crosses": [
+    {
+     "c": [
+      -0.944,
+      -0.3,
+      1.44
+     ],
+     "u": [
+      0,
+      -1,
+      0
+     ],
+     "up": [
+      0,
+      0,
+      1
+     ],
+     "size": 0.3
+    },
+    {
+     "c": [
+      0.944,
+      -0.3,
+      1.44
+     ],
+     "u": [
+      0,
+      1,
+      0
+     ],
+     "up": [
+      0,
+      0,
+      1
+     ],
+     "size": 0.3
+    },
+    {
+     "c": [
+      -0.45,
+      -2.522,
+      1.12
+     ],
+     "u": [
+      1,
+      0,
+      0
+     ],
+     "up": [
+      0,
+      0,
+      1
+     ],
+     "size": 0.2
+    }
+   ],
+   "numbers": [
+    {
+     "c": [
+      0.8287,
+      0.453,
+      1.8517
+     ],
+     "u": [
+      0,
+      1,
+      0
+     ],
+     "up": [
+      -0.4226,
+      0.0,
+      0.9063
+     ],
+     "text": "634",
+     "fill": "black",
+     "outline": "white",
+     "height": 0.2,
+     "node": "Turret"
+    },
+    {
+     "c": [
+      -0.8287,
+      0.453,
+      1.8517
+     ],
+     "u": [
+      0,
+      -1,
+      0
+     ],
+     "up": [
+      0.4226,
+      0.0,
+      0.9063
+     ],
+     "text": "634",
+     "fill": "black",
+     "outline": "white",
+     "height": 0.2,
+     "node": "Turret"
+    }
+   ]
+  }
+ },
+ "turret_camo_shift": 1.9,
+ "node_camo": {
+  "Turret": "ger_late_turret",
+  "Gun": "ger_late_turret",
+  "WheelsL": null,
+  "WheelsR": null
+ },
+ "vertex_shade": [
+  {
+   "_doc": "dark band at the turret base (local z above the ring)",
+   "node": "Turret",
+   "z0": 0.0,
+   "z1": 0.18,
+   "k0": 0.4,
+   "k1": 1.0
+  },
+  {
+   "_doc": "gun and mantlet darker than the hull",
+   "node": "Gun",
+   "z0": -9,
+   "z1": 9,
+   "k0": 0.74,
+   "k1": 0.74
+  },
+  {
+   "_doc": "hull roof / deck darker than the turret roof",
+   "node": "Hull",
+   "z0": 1.5,
+   "z1": 1.64,
+   "k0": 1.0,
+   "k1": 0.82
+  }
+ ],
+ "hull": [
+  {
+   "name": "superstructure",
+   "type": "prism_x",
+   "x": [
+    -0.94,
+    0.94
+   ],
+   "bevel": 0.03,
+   "_doc": "front plate 9 deg (1.66 -> 1.604), roof 1.62 to the engine deck (y -0.77), deck 1.60, rear upper plate to -2.515",
+   "profile_yz": [
+    [
+     1.66,
+     1.245
+    ],
+    [
+     1.604,
+     1.6
+    ],
+    [
+     1.57,
+     1.62
+    ],
+    [
+     -0.77,
+     1.62
+    ],
+    [
+     -0.8,
+     1.6
+    ],
+    [
+     -2.43,
+     1.6
+    ],
+    [
+     -2.515,
+     1.245
+    ]
+   ]
+  },
+  {
+   "name": "spaced_plate",
+   "type": "obox",
+   "c": [
+    0.0,
+    1.7456,
+    1.4455
+   ],
+   "size": [
+    1.9,
+    0.03,
+    0.36
+   ],
+   "rot": [
+    9,
+    0,
+    0
+   ],
+   "bevel": 0.008,
+   "_doc": "Ausf. L: 20 mm spaced plate across the superstructure front (Bovington L photos)"
+  },
+  {
+   "name": "spaced_plate_brace",
+   "type": "obox",
+   "c": [
+    -0.85,
+    1.6913,
+    1.5919
+   ],
+   "size": [
+    0.04,
+    0.1,
+    0.04
+   ],
+   "repeat": {
+    "count": 3,
+    "step": [
+     0.85,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "name": "driver_visor",
+   "type": "obox",
+   "c": [
+    -0.45,
+    1.795,
+    1.4778
+   ],
+   "size": [
+    0.34,
+    0.08,
+    0.16
+   ],
+   "rot": [
+    9,
+    0,
+    0
+   ],
+   "bevel": 0.012,
+   "_doc": "Fahrersehklappe 50 in its cut-out (tank's left)"
+  },
+  {
+   "name": "driver_visor_slit",
+   "type": "obox",
+   "c": [
+    -0.45,
+    1.8365,
+    1.5044
+   ],
+   "size": [
+    0.2,
+    0.01,
+    0.025
+   ],
+   "rot": [
+    9,
+    0,
+    0
+   ],
+   "paint": "glass"
+  },
+  {
+   "name": "mg_ball_ring",
+   "type": "lathe",
+   "p0": [
+    0.48,
+    1.7556,
+    1.44
+   ],
+   "dir": [
+    0,
+    1,
+    0
+   ],
+   "segs": 12,
+   "profile": [
+    [
+     0.13,
+     0.0
+    ],
+    [
+     0.13,
+     0.03
+    ],
+    [
+     0.1,
+     0.045
+    ]
+   ],
+   "paints": "base",
+   "cap1": "base",
+   "_doc": "Kugelblende 50 (tank's right)"
+  },
+  {
+   "name": "mg_ball",
+   "type": "lathe",
+   "p0": [
+    0.48,
+    1.7956,
+    1.44
+   ],
+   "dir": [
+    0,
+    1,
+    0
+   ],
+   "segs": 10,
+   "profile": [
+    [
+     0.085,
+     0.0
+    ],
+    [
+     0.085,
+     0.03
+    ],
+    [
+     0.05,
+     0.07
+    ]
+   ],
+   "paints": "base",
+   "cap1": "base"
+  },
+  {
+   "name": "mg_barrel",
+   "type": "cyl",
+   "p0": [
+    0.48,
+    1.8656,
+    1.44
+   ],
+   "p1": [
+    0.48,
+    2.0656,
+    1.44
+   ],
+   "r": 0.016,
+   "segs": 6,
+   "paint": "steel_dark"
+  },
+  {
+   "name": "side_visor",
+   "type": "obox",
+   "c": [
+    0.955,
+    1.05,
+    1.43
+   ],
+   "size": [
+    0.03,
+    0.34,
+    0.17
+   ],
+   "mirror": true,
+   "bevel": 0.008
+  },
+  {
+   "name": "side_visor_slit",
+   "type": "obox",
+   "c": [
+    0.972,
+    1.05,
+    1.45
+   ],
+   "size": [
+    0.006,
+    0.2,
+    0.022
+   ],
+   "paint": "glass",
+   "mirror": true
+  },
+  {
+   "name": "escape_hatch",
+   "type": "obox",
+   "c": [
+    0.97,
+    0.205,
+    0.7
+   ],
+   "size": [
+    0.03,
+    0.46,
+    0.32
+   ],
+   "mirror": true,
+   "bevel": 0.01,
+   "_doc": "hull side escape hatch between road wheels 2 and 3 (drawing, Bovington L)"
+  },
+  {
+   "name": "escape_hatch_hinge",
+   "type": "cyl",
+   "p0": [
+    0.99,
+    0.44,
+    0.58
+   ],
+   "p1": [
+    0.99,
+    0.44,
+    0.82
+   ],
+   "r": 0.022,
+   "segs": 6,
+   "mirror": true
+  },
+  {
+   "name": "headlight_post",
+   "type": "cyl",
+   "p0": [
+    0.82,
+    2.1,
+    1.1
+   ],
+   "p1": [
+    0.82,
+    2.1,
+    1.27
+   ],
+   "r": 0.03,
+   "segs": 6,
+   "mirror": true
+  },
+  {
+   "name": "headlight",
+   "type": "lathe",
+   "p0": [
+    0.82,
+    2.04,
+    1.31
+   ],
+   "dir": [
+    0,
+    1,
+    0
+   ],
+   "segs": 10,
+   "profile": [
+    [
+     0.06,
+     0.0
+    ],
+    [
+     0.08,
+     0.05
+    ],
+    [
+     0.08,
+     0.1
+    ]
+   ],
+   "paints": "base",
+   "cap0": "base",
+   "cap1": "glass",
+   "mirror": true
+  },
+  {
+   "name": "nose_links",
+   "type": "obox",
+   "_doc": "Ausf. L / Bovington: two rows of spare track links on the lower nose plate, retaining bar between",
+   "c": [
+    -0.63,
+    2.3751,
+    0.8576
+   ],
+   "size": [
+    0.1,
+    0.035,
+    0.25
+   ],
+   "rot": [
+    -21.615,
+    0,
+    0
+   ],
+   "paint": "steel_dark",
+   "repeat": {
+    "count": 12,
+    "step": [
+     0.1145,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "name": "nose_links_low",
+   "type": "obox",
+   "c": [
+    -0.63,
+    2.2721,
+    0.5976
+   ],
+   "size": [
+    0.1,
+    0.035,
+    0.24
+   ],
+   "rot": [
+    -21.615,
+    0,
+    0
+   ],
+   "paint": "steel_dark",
+   "repeat": {
+    "count": 12,
+    "step": [
+     0.1145,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "name": "nose_links_bar",
+   "type": "obox",
+   "c": [
+    0.0,
+    2.3468,
+    0.7184
+   ],
+   "size": [
+    1.36,
+    0.03,
+    0.045
+   ],
+   "rot": [
+    -21.615,
+    0,
+    0
+   ],
+   "paint": "base"
+  },
+  {
+   "name": "deck_hatch",
+   "type": "obox",
+   "c": [
+    0.43,
+    -1.2,
+    1.615
+   ],
+   "size": [
+    0.56,
+    0.7,
+    0.03
+   ],
+   "mirror": true,
+   "bevel": 0.008,
+   "_doc": "engine deck: two large hatches over the engine, two smaller rear ones (top view)"
+  },
+  {
+   "name": "deck_hatch_hinge",
+   "type": "cyl",
+   "p0": [
+    0.18,
+    -0.88,
+    1.635
+   ],
+   "p1": [
+    0.68,
+    -0.88,
+    1.635
+   ],
+   "r": 0.018,
+   "segs": 5,
+   "mirror": true
+  },
+  {
+   "name": "deck_hatch_rear",
+   "type": "obox",
+   "c": [
+    0.47,
+    -2.13,
+    1.615
+   ],
+   "size": [
+    0.42,
+    0.36,
+    0.03
+   ],
+   "mirror": true,
+   "bevel": 0.008
+  },
+  {
+   "name": "deck_intake",
+   "type": "obox",
+   "c": [
+    0.0,
+    -1.7,
+    1.61
+   ],
+   "size": [
+    0.3,
+    0.55,
+    0.02
+   ],
+   "paint": "grille"
+  },
+  {
+   "name": "rear_louvre",
+   "type": "obox",
+   "c": [
+    0.55,
+    -2.5,
+    1.46
+   ],
+   "size": [
+    0.62,
+    0.03,
+    0.08
+   ],
+   "paint": "grille",
+   "mirror": true,
+   "_doc": "two air outlet slots under the deck edge (rear view z 1.40-1.50)"
+  },
+  {
+   "name": "rear_louvre_hood",
+   "type": "obox",
+   "c": [
+    0.55,
+    -2.52,
+    1.515
+   ],
+   "size": [
+    0.66,
+    0.06,
+    0.025
+   ],
+   "mirror": true
+  },
+  {
+   "name": "smoke_rack",
+   "type": "box",
+   "min": [
+    0.15,
+    -2.8,
+    1.08
+   ],
+   "max": [
+    0.62,
+    -2.505,
+    1.33
+   ],
+   "bevel": 0.015,
+   "_doc": "smoke candle rack on the rear plate (side view: sticks out to -2.85, rear view x 0.15-0.65)"
+  },
+  {
+   "name": "spare_wheel_f",
+   "type": "lathe",
+   "p0": [
+    -1.2,
+    0.8,
+    1.33
+   ],
+   "dir": [
+    0,
+    0,
+    1
+   ],
+   "segs": 14,
+   "repeat": {
+    "count": 2,
+    "step": [
+     0,
+     0,
+     0.14
+    ]
+   },
+   "profile": [
+    [
+     0.262,
+     0.0
+    ],
+    [
+     0.262,
+     0.09
+    ],
+    [
+     0.215,
+     0.1
+    ]
+   ],
+   "paints": [
+    "rubber",
+    "rubber"
+   ],
+   "cap1": "base",
+   "_doc": "two spare road wheels lying on the left front fender (drawing, Bovington L)"
+  },
+  {
+   "name": "spare_wheel_r",
+   "type": "lathe",
+   "p0": [
+    -1.2,
+    -2.18,
+    1.33
+   ],
+   "dir": [
+    0,
+    0,
+    1
+   ],
+   "segs": 14,
+   "repeat": {
+    "count": 2,
+    "step": [
+     0,
+     0,
+     0.14
+    ]
+   },
+   "profile": [
+    [
+     0.262,
+     0.0
+    ],
+    [
+     0.262,
+     0.09
+    ],
+    [
+     0.215,
+     0.1
+    ]
+   ],
+   "paints": [
+    "rubber",
+    "rubber"
+   ],
+   "cap1": "base"
+  },
+  {
+   "name": "spare_wheel_bolt",
+   "type": "cyl",
+   "p0": [
+    -1.2,
+    0.8,
+    1.235
+   ],
+   "p1": [
+    -1.2,
+    0.8,
+    1.6
+   ],
+   "r": 0.06,
+   "segs": 6,
+   "paint": "steel_dark",
+   "repeat": {
+    "count": 2,
+    "step": [
+     0,
+     -2.98,
+     0
+    ]
+   }
+  },
+  {
+   "name": "jack",
+   "type": "cyl",
+   "p0": [
+    1.2,
+    1.55,
+    1.31
+   ],
+   "p1": [
+    1.2,
+    2.0,
+    1.31
+   ],
+   "r": 0.06,
+   "segs": 8
+  },
+  {
+   "name": "tool_box",
+   "type": "box",
+   "min": [
+    1.05,
+    -0.45,
+    1.235
+   ],
+   "max": [
+    1.4,
+    0.35,
+    1.42
+   ],
+   "bevel": 0.012
+  },
+  {
+   "name": "tow_cable",
+   "type": "cyl",
+   "p0": [
+    1.25,
+    -0.7,
+    1.27
+   ],
+   "p1": [
+    1.25,
+    -2.3,
+    1.27
+   ],
+   "r": 0.022,
+   "segs": 5,
+   "paint": "steel_dark",
+   "repeat": {
+    "count": 2,
+    "step": [
+     0.07,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "name": "crowbar",
+   "type": "cyl",
+   "p0": [
+    -1.4,
+    -0.4,
+    1.26
+   ],
+   "p1": [
+    -1.4,
+    -1.8,
+    1.26
+   ],
+   "r": 0.016,
+   "segs": 5,
+   "paint": "metal_worn"
+  },
+  {
+   "name": "antenna_base",
+   "type": "cyl",
+   "p0": [
+    0.85,
+    -1.7,
+    1.6
+   ],
+   "p1": [
+    0.85,
+    -1.7,
+    1.72
+   ],
+   "r": 0.04,
+   "segs": 8
+  },
+  {
+   "name": "antenna",
+   "type": "cyl",
+   "p0": [
+    0.85,
+    -1.7,
+    1.72
+   ],
+   "p1": [
+    0.85,
+    -1.7,
+    3.12
+   ],
+   "r": 0.007,
+   "r1": 0.0035,
+   "segs": 4,
+   "paint": "steel_dark"
+  },
+  {
+   "name": "ring_guard",
+   "type": "wall",
+   "points_xy": [
+    [
+     -0.93,
+     0.98
+    ],
+    [
+     -0.22,
+     1.41
+    ],
+    [
+     0.22,
+     1.41
+    ],
+    [
+     0.93,
+     0.98
+    ]
+   ],
+   "z": [
+    1.62,
+    1.69
+   ],
+   "thickness": 0.03,
+   "_doc": "bullet splash strip round the turret front on the hull roof (top view)"
+  }
+ ],
+ "turret": [
+  {
+   "name": "shell",
+   "type": "convex",
+   "mirror_points": true,
+   "bevel": 0.022,
+   "_doc": "Pz III turret (top / front / side views): plan hexagon-plus base at z 1.625 (front plate 1.60 wide at y 0.97, cheeks to 1.86 wide, sides converge from y 0.20 to the rear corners, rear plate y -0.77), plates 12 deg (front), 25 deg (cheeks / sides), 15-20 deg (rear); roof 2.19, front roof plate down to 2.12. Points for the right side, mirrored.",
+   "points": [
+    [
+     0.8,
+     0.97,
+     1.625
+    ],
+    [
+     0.5,
+     -0.77,
+     1.625
+    ],
+    [
+     0.7,
+     -0.64,
+     1.625
+    ],
+    [
+     0.93,
+     0.2,
+     1.625
+    ],
+    [
+     0.93,
+     0.66,
+     1.625
+    ],
+    [
+     0.5938,
+     0.8648,
+     2.12
+    ],
+    [
+     0.3556,
+     -0.6186,
+     2.19
+    ],
+    [
+     0.4494,
+     -0.5576,
+     2.19
+    ],
+    [
+     0.6665,
+     0.2354,
+     2.19
+    ],
+    [
+     0.6665,
+     0.607,
+     2.19
+    ]
+   ]
+  },
+  {
+   "name": "bin",
+   "type": "convex",
+   "mirror_points": true,
+   "bevel": 0.03,
+   "points": [
+    [
+     0.48,
+     -0.6,
+     1.73
+    ],
+    [
+     0.48,
+     -0.6,
+     2.17
+    ],
+    [
+     0.48,
+     -1.0,
+     1.73
+    ],
+    [
+     0.48,
+     -1.0,
+     2.125
+    ],
+    [
+     0.4157,
+     -1.2,
+     1.73
+    ],
+    [
+     0.4157,
+     -1.2,
+     2.1025
+    ],
+    [
+     0.24,
+     -1.3464,
+     1.73
+    ],
+    [
+     0.24,
+     -1.3464,
+     2.086
+    ],
+    [
+     0.0,
+     -1.4,
+     1.73
+    ],
+    [
+     0.0,
+     -1.4,
+     2.08
+    ]
+   ],
+   "_doc": "rear stowage bin (top view: 0.96 wide, rounded rear to y -1.40; side view: bottom 1.73, top 2.17 -> 2.08)"
+  },
+  {
+   "name": "bin_lid_line",
+   "type": "obox",
+   "c": [
+    0.0,
+    -1.0,
+    2.135
+   ],
+   "size": [
+    0.98,
+    0.012,
+    0.012
+   ],
+   "paint": "grille"
+  },
+  {
+   "name": "bin_latch",
+   "type": "obox",
+   "c": [
+    -0.25,
+    -1.345,
+    2.0
+   ],
+   "size": [
+    0.06,
+    0.03,
+    0.07
+   ],
+   "repeat": {
+    "count": 2,
+    "step": [
+     0.5,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "name": "cupola",
+   "type": "lathe",
+   "p0": [
+    0.0,
+    -0.34,
+    2.15
+   ],
+   "dir": [
+    0,
+    0,
+    1
+   ],
+   "segs": 18,
+   "profile": [
+    [
+     0.375,
+     0.0
+    ],
+    [
+     0.375,
+     0.12
+    ],
+    [
+     0.345,
+     0.135
+    ],
+    [
+     0.345,
+     0.25
+    ],
+    [
+     0.31,
+     0.265
+    ],
+    [
+     0.31,
+     0.3
+    ]
+   ],
+   "paints": "base",
+   "cap1": "base",
+   "_doc": "commander's cupola centred on the turret axis at y -0.34 (top view), dia 0.75, top 2.50 (front view)"
+  },
+  {
+   "name": "cupola_hatch",
+   "type": "cyl",
+   "p0": [
+    0.0,
+    -0.34,
+    2.45
+   ],
+   "p1": [
+    0.0,
+    -0.34,
+    2.49
+   ],
+   "r": 0.25,
+   "segs": 16
+  },
+  {
+   "name": "cupola_hatch_split",
+   "type": "obox",
+   "c": [
+    0.0,
+    -0.34,
+    2.492
+   ],
+   "size": [
+    0.5,
+    0.015,
+    0.006
+   ],
+   "paint": "grille"
+  },
+  {
+   "name": "cupola_block",
+   "type": "obox",
+   "c": [
+    0.0,
+    0.01,
+    2.33
+   ],
+   "size": [
+    0.03,
+    0.15,
+    0.06
+   ],
+   "rot": [
+    0,
+    0,
+    90.0
+   ],
+   "paint": "glass"
+  },
+  {
+   "name": "cupola_block",
+   "type": "obox",
+   "c": [
+    -0.3329,
+    -0.2318,
+    2.33
+   ],
+   "size": [
+    0.03,
+    0.15,
+    0.06
+   ],
+   "rot": [
+    0,
+    0,
+    162.0
+   ],
+   "paint": "glass"
+  },
+  {
+   "name": "cupola_block",
+   "type": "obox",
+   "c": [
+    -0.2057,
+    -0.6232,
+    2.33
+   ],
+   "size": [
+    0.03,
+    0.15,
+    0.06
+   ],
+   "rot": [
+    0,
+    0,
+    234.0
+   ],
+   "paint": "glass"
+  },
+  {
+   "name": "cupola_block",
+   "type": "obox",
+   "c": [
+    0.2057,
+    -0.6232,
+    2.33
+   ],
+   "size": [
+    0.03,
+    0.15,
+    0.06
+   ],
+   "rot": [
+    0,
+    0,
+    306.0
+   ],
+   "paint": "glass"
+  },
+  {
+   "name": "cupola_block",
+   "type": "obox",
+   "c": [
+    0.3329,
+    -0.2318,
+    2.33
+   ],
+   "size": [
+    0.03,
+    0.15,
+    0.06
+   ],
+   "rot": [
+    0,
+    0,
+    378.0
+   ],
+   "paint": "glass"
+  },
+  {
+   "name": "hatch_rear_door",
+   "type": "obox",
+   "c": [
+    0.6596,
+    -0.3039,
+    1.9368
+   ],
+   "size": [
+    0.28,
+    0.032,
+    0.4
+   ],
+   "rot": [
+    155.0,
+    -0.0,
+    74.687
+   ],
+   "bevel": 0.01
+  },
+  {
+   "name": "hatch_port",
+   "type": "obox",
+   "c": [
+    0.6474,
+    -0.3005,
+    2.0161
+   ],
+   "size": [
+    0.12,
+    0.014,
+    0.045
+   ],
+   "rot": [
+    155.0,
+    -0.0,
+    74.687
+   ],
+   "paint": "glass"
+  },
+  {
+   "name": "hatch_front_door",
+   "type": "obox",
+   "c": [
+    0.7355,
+    -0.0267,
+    1.9368
+   ],
+   "size": [
+    0.28,
+    0.032,
+    0.4
+   ],
+   "rot": [
+    155.0,
+    -0.0,
+    74.687
+   ],
+   "bevel": 0.01
+  },
+  {
+   "name": "hatch_port",
+   "type": "obox",
+   "c": [
+    0.7233,
+    -0.0233,
+    2.0161
+   ],
+   "size": [
+    0.12,
+    0.014,
+    0.045
+   ],
+   "rot": [
+    155.0,
+    -0.0,
+    74.687
+   ],
+   "paint": "glass"
+  },
+  {
+   "name": "hatch_hinge",
+   "type": "obox",
+   "c": [
+    0.6238,
+    -0.4656,
+    1.9406
+   ],
+   "size": [
+    0.04,
+    0.05,
+    0.34
+   ],
+   "rot": [
+    155.0,
+    -0.0,
+    74.687
+   ]
+  },
+  {
+   "name": "hatch_hinge",
+   "type": "obox",
+   "c": [
+    0.7825,
+    0.114,
+    1.9406
+   ],
+   "size": [
+    0.04,
+    0.05,
+    0.34
+   ],
+   "rot": [
+    155.0,
+    -0.0,
+    74.687
+   ]
+  },
+  {
+   "name": "hatch_frame",
+   "type": "obox",
+   "c": [
+    0.6804,
+    -0.1832,
+    1.9313
+   ],
+   "size": [
+    0.66,
+    0.008,
+    0.46
+   ],
+   "rot": [
+    155.0,
+    -0.0,
+    74.687
+   ],
+   "paint": "grille"
+  },
+  {
+   "name": "front_visor",
+   "type": "obox",
+   "c": [
+    0.464,
+    0.9473,
+    1.8762
+   ],
+   "size": [
+    0.15,
+    0.06,
+    0.17
+   ],
+   "rot": [
+    168.0,
+    -0.0,
+    180.0
+   ],
+   "bevel": 0.01
+  },
+  {
+   "name": "front_visor_slit",
+   "type": "obox",
+   "c": [
+    0.464,
+    0.9743,
+    1.9029
+   ],
+   "size": [
+    0.1,
+    0.006,
+    0.02
+   ],
+   "rot": [
+    168.0,
+    -0.0,
+    180.0
+   ],
+   "paint": "glass"
+  },
+  {
+   "name": "pistol_port",
+   "type": "cyl",
+   "p0": [
+    0.5545,
+    -0.6351,
+    1.8834
+   ],
+   "p1": [
+    0.5699,
+    -0.6587,
+    1.8937
+   ],
+   "r": 0.05,
+   "segs": 8
+  },
+  {
+   "name": "hatch_front_door",
+   "type": "obox",
+   "c": [
+    -0.7355,
+    -0.0267,
+    1.9368
+   ],
+   "size": [
+    0.28,
+    0.032,
+    0.4
+   ],
+   "rot": [
+    155.0,
+    -0.0,
+    -74.687
+   ],
+   "bevel": 0.01
+  },
+  {
+   "name": "hatch_port",
+   "type": "obox",
+   "c": [
+    -0.7233,
+    -0.0233,
+    2.0161
+   ],
+   "size": [
+    0.12,
+    0.014,
+    0.045
+   ],
+   "rot": [
+    155.0,
+    -0.0,
+    -74.687
+   ],
+   "paint": "glass"
+  },
+  {
+   "name": "hatch_rear_door",
+   "type": "obox",
+   "c": [
+    -0.6596,
+    -0.3039,
+    1.9368
+   ],
+   "size": [
+    0.28,
+    0.032,
+    0.4
+   ],
+   "rot": [
+    155.0,
+    -0.0,
+    -74.687
+   ],
+   "bevel": 0.01
+  },
+  {
+   "name": "hatch_port",
+   "type": "obox",
+   "c": [
+    -0.6474,
+    -0.3005,
+    2.0161
+   ],
+   "size": [
+    0.12,
+    0.014,
+    0.045
+   ],
+   "rot": [
+    155.0,
+    -0.0,
+    -74.687
+   ],
+   "paint": "glass"
+  },
+  {
+   "name": "hatch_hinge",
+   "type": "obox",
+   "c": [
+    -0.7756,
+    0.0888,
+    1.9406
+   ],
+   "size": [
+    0.04,
+    0.05,
+    0.34
+   ],
+   "rot": [
+    155.0,
+    -0.0,
+    -74.687
+   ]
+  },
+  {
+   "name": "hatch_hinge",
+   "type": "obox",
+   "c": [
+    -0.6169,
+    -0.4908,
+    1.9406
+   ],
+   "size": [
+    0.04,
+    0.05,
+    0.34
+   ],
+   "rot": [
+    155.0,
+    -0.0,
+    -74.687
+   ]
+  },
+  {
+   "name": "hatch_frame",
+   "type": "obox",
+   "c": [
+    -0.6804,
+    -0.1832,
+    1.9313
+   ],
+   "size": [
+    0.66,
+    0.008,
+    0.46
+   ],
+   "rot": [
+    155.0,
+    -0.0,
+    -74.687
+   ],
+   "paint": "grille"
+  },
+  {
+   "name": "front_visor",
+   "type": "obox",
+   "c": [
+    -0.464,
+    0.9473,
+    1.8762
+   ],
+   "size": [
+    0.15,
+    0.06,
+    0.17
+   ],
+   "rot": [
+    168.0,
+    -0.0,
+    180.0
+   ],
+   "bevel": 0.01
+  },
+  {
+   "name": "front_visor_slit",
+   "type": "obox",
+   "c": [
+    -0.464,
+    0.9743,
+    1.9029
+   ],
+   "size": [
+    0.1,
+    0.006,
+    0.02
+   ],
+   "rot": [
+    168.0,
+    -0.0,
+    180.0
+   ],
+   "paint": "glass"
+  },
+  {
+   "name": "pistol_port",
+   "type": "cyl",
+   "p0": [
+    -0.5545,
+    -0.6351,
+    1.8834
+   ],
+   "p1": [
+    -0.5699,
+    -0.6587,
+    1.8937
+   ],
+   "r": 0.05,
+   "segs": 8
+  },
+  {
+   "name": "roof_vent",
+   "type": "cyl",
+   "p0": [
+    0.3,
+    0.45,
+    2.15
+   ],
+   "p1": [
+    0.3,
+    0.45,
+    2.24
+   ],
+   "r": 0.11,
+   "segs": 10
+  },
+  {
+   "name": "signal_port",
+   "type": "cyl",
+   "p0": [
+    -0.3,
+    0.4,
+    2.15
+   ],
+   "p1": [
+    -0.3,
+    0.4,
+    2.21
+   ],
+   "r": 0.065,
+   "segs": 8
+  },
+  {
+   "name": "lift_hook",
+   "type": "obox",
+   "c": [
+    0.5,
+    0.62,
+    2.17
+   ],
+   "size": [
+    0.05,
+    0.08,
+    0.06
+   ],
+   "repeat": {
+    "count": 2,
+    "step": [
+     -1.0,
+     0,
+     0
+    ]
+   }
+  }
+ ]
+}
