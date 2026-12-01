@@ -37,7 +37,7 @@ const FACE_PROBE_EXTEND: float = 0.5
 ## than any map.
 const COVER_RAY_M: float = 200.0
 ## Why the bot is not firing right now (`ok` when it asks to fire): `no_target`, `hidden`, `reload`, `no_fire` (an ability bars firing, Sprint), `range`, `aim`,
-## `bloom`, `line` (the predicted shell path is blocked: obstacle, wreck or ally before the aim point, [ShotPreview]), `short` (the gun cannot reach the aim point), `result` (ricochet / pointless chip).
+## `bloom`, `line` (the predicted shell path is blocked: a house or wreck before the aim point, [ShotPreview]; allies never block, ADR 0034 amendment), `short` (the gun cannot reach the aim point), `result` (ricochet / pointless chip).
 var fire_block: StringName = &"no_target"
 ## Behaviour chosen at the last think: `engage`, `flank`, `cover`, `push`, `retreat` or `search`.
 var last_behaviour: StringName = SEARCH
@@ -69,6 +69,9 @@ var picks_sent: int = 0
 ## Match brain hook (default off, the duel is unchanged): the target is the lowest-hp enemy tank in sight within fire range
 ## ([method _lowest_hp_track]), else the nearest one as before.
 var focus_lowest_hp: bool = false
+## Match brain hook (default 0 = off, the duel is unchanged): metres the engage goal (the stand-off point on the line to the enemy) is moved
+## to the side of that line, so that several allies do not pick the very same spot and block each other.
+var goal_side_m: float = 0.0
 ## Match brain hook (default null = off): per-tick scratch of what the team sees, shared by the bots of one match ([BotViewCache]);
 ## the same answers as [method Vision.visible_enemies_for] / [method ShotPreview.view_state], computed once per tick and team.
 var view_cache: BotViewCache = null
@@ -275,6 +278,13 @@ func clear_override() -> void:
 func kick(tick: int) -> void:
 	if _driver != null:
 		_driver.kick(tick)
+
+
+## Match brain hook: moving things (allied tanks, own wave vehicles: circles of [param radii] round [param positions]) the probe rays of the
+## steering go round, so that the bots do not drive into them. Empty arrays switch it off (the default; the duel is unchanged).
+func set_soft_obstacles(positions: PackedVector2Array, radii: PackedFloat32Array) -> void:
+	_nav.soft_pos = positions
+	_nav.soft_r = radii
 
 
 ## True while [method set_override] is in force.
@@ -521,7 +531,7 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	match next:
 		ENGAGE:
 			var back := (me.pos - _est).normalized()
-			_driver.set_goal(me, _est + back * _engage_range() * p.approach_stop_frac)
+			_driver.set_goal(me, _est + back * _engage_range() * p.approach_stop_frac + Vector2(-back.y, back.x) * goal_side_m)
 		FLANK:
 			_driver.set_goal(me, _unblock_pos if _unblock_pos.is_finite() else _flank_point(me, ghost))
 		PUSH:
@@ -960,7 +970,7 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 		return
 	var muzzle := me.muzzle()
 	# the path the shell would fly now (gun elevation through the aimed point, ADR 0020), as far as the bot's team sees
-	# the world: a house, wreck or ally on the way, or an aim point the gun cannot reach, is no shot
+	# the world: a house or wreck on the way, or an aim point the gun cannot reach, is no shot
 	var view := view_cache.view_state(m.state, me.team, _visible) if view_cache != null \
 			else ShotPreview.view_state(m.state, me.team, _visible)
 	var path := ShotPreview.preview(view, me, aim_point, m.rules)

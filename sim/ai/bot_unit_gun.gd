@@ -3,8 +3,7 @@ extends RefCounted
 ## Gunnery of a match bot against what is not a tank: enemy wave vehicles and structures (bunkers, pillboxes, the HQ). The duel brain
 ## shoots tanks; this one picks a unit target from what the team sees ([BotViewCache.units]), aims with the command fields a player uses
 ## (`aim_point`, `fire`) and fires only when the gun is loaded, the turret is on the aim point and [ShotPreview] (the team's view) says the
-## shell path ends on a target and not on a house, a wreck or an **ally tank** (friendly fire stays on, B112: the bots just do not shoot
-## through allies).
+## shell path ends on a target and not on a house or a wreck (a shell passes through allies: no friendly fire, ADR 0034 amendment).
 ##
 ## Target order: `unit_priority` of `ai/match.json` (kinds, e.g. AT half-tracks first, bunkers after the vehicles, the HQ last and only while
 ## [method Depots.hq_damageable]), then the nearest, then the lower id; a unit is a candidate when its near side is within the bot's fire
@@ -34,8 +33,24 @@ func _init(profile: BotProfile, match_profile: MatchProfile, rng: RandomNumberGe
 	_rng = rng
 
 
-## Picks the target (call on think ticks): the best candidate of the team's picture within [param fire_range] m, or none.
-func pick(state: MatchState, me: TankState, cache: BotViewCache, fire_range: float) -> void:
+## Damage one hit of [param me]'s gun would do to the structure [param u] from [param dist] m (the front plate, a square impact: how the sim
+## resolves a structure hit, [method Shells._structure_hit]); the same `Armour.resolve` the shell uses, no spread.
+func structure_hit_damage(me: TankState, u: UnitState, dist: float, rules: SimRules) -> float:
+	var gun := me.def.gun
+	var ammo := gun.default_ammo
+	var res := Armour.resolve(gun.pen_at(dist, ammo), u.def.plate_mm("front"), 0.0, 0.0, gun.base_damage(ammo), rules.armour, "front", ammo)
+	return float(res["damage"])
+
+
+## True when a hit of [param me]'s gun on the structure [param u] does at least `struct_min_dmg_frac` of the gun's base damage: a gun that only
+## chips a bunker's plate leaves it alone (and goes for the HQ, which has a thinner one).
+func hurts(me: TankState, u: UnitState, dist: float, rules: SimRules) -> bool:
+	return structure_hit_damage(me, u, dist, rules) >= _mp.struct_min_dmg_frac * me.def.gun.base_damage(me.def.gun.default_ammo)
+
+
+## Picks the target (call on think ticks): the best candidate of the team's picture within [param fire_range] m, or none. A bunker or
+## pillbox the bot's gun cannot hurt ([method hurts]) is no candidate.
+func pick(state: MatchState, me: TankState, cache: BotViewCache, fire_range: float, rules: SimRules) -> void:
 	var best: UnitState = null
 	var best_rank := 1000
 	var best_d := INF
@@ -47,6 +62,8 @@ func pick(state: MatchState, me: TankState, cache: BotViewCache, fire_range: flo
 			continue
 		var d := me.pos.distance_to(u.pos)
 		if d - 0.5 * minf(u.def.length_m, u.def.width_m) > fire_range:
+			continue
+		if u.def.kind == UnitDef.KIND_BUNKER and not hurts(me, u, d, rules):
 			continue
 		var rank := _mp.unit_priority.find(String(u.def.kind))
 		if rank < 0:
@@ -62,8 +79,8 @@ func pick(state: MatchState, me: TankState, cache: BotViewCache, fire_range: flo
 ## Aims and (when it may) fires at the target on the command [param cmd]; returns true when the target decided `aim_point`. Call every
 ## tick after [method pick]; [param visible] is the enemy tank ids the bot's player sees (for the shot preview).
 func command(m: Match, me: TankState, cmd: TankCommand, cache: BotViewCache, visible: Array[int], fire_range: float) -> bool:
-	if target != null and not target.is_active():
-		target = null
+	if target != null and (not target.is_active() or not cache.sees_unit(m.state, me.team, target.id)):
+		target = null   # no tracking of what the team no longer sees
 		target_id = -1
 	if target == null:
 		fire_block = &"no_target"
@@ -130,7 +147,7 @@ func command(m: Match, me: TankState, cmd: TankCommand, cache: BotViewCache, vis
 
 
 ## True when the predicted shell path ends on something worth hitting: the target, another enemy wave vehicle, an enemy tank, or the
-## target structure's obstacle; never on an allied tank, a house, a wreck or the ground short of it.
+## target structure's obstacle; never on a house, a wreck, the rubble of a structure or the ground short of it.
 func _path_ok(pv: Dictionary, u: UnitState, state: MatchState, me: TankState) -> bool:
 	match String(pv["end_kind"]):
 		"unit":

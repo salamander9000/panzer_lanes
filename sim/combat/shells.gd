@@ -31,8 +31,10 @@ extends RefCounted
 ## is hit through its map obstacle (the obstacle of the same id stops the shell, then the structure takes the hit at
 ## the flat plate with a square impact; a HQ only while its gate is open, [method Depots.hq_damageable]: otherwise `hq_immune`
 ## and the shell just expires on the obstacle). Shells of a unit (`ShellState.owner_unit`, `owner` -1) spare the units and tanks of
-## their team and the obstacle they were fired from; shells of a tank spare the units of the tank's team (a tank shell still hits
-## friendly tanks, as before). Events: `shell_hit` with `unit` instead of a tank `target` (`target` -1), `owner_unit` for a
+## their team and the obstacle they were fired from. **No friendly fire** (ADR 0034 amendment, David 2026-12-01): a shell passes through
+## every friendly tank, wave vehicle and living structure (its obstacle too: own bunkers, pillboxes and HQ do not stop own shells); it
+## still hits enemies, walls, houses, wrecks and the ground. The rubble of a destroyed structure (its obstacle, still on the map) stops every
+## shell as before, own ones too. Events: `shell_hit` with `unit` instead of a tank `target` (`target` -1), `owner_unit` for a
 ## unit shooter, `tank_destroyed.by_unit`, `unit_destroyed`, `hq_immune`, `hq_destroyed`, `match_ended`.
 ##
 ## **Simultaneous resolution.** All shells of a tick are first swept against the state at the start of the shell
@@ -161,9 +163,10 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 ## `a -> b` (points `Vector3(x, height, z)`) hits first, see the class comment for the rules and the tie order.
 ## [param over_skip]: ids of tanks already counted as passed over (not reported again). [param state] null tests the
 ## ground only. Returns `{kind, t, id, point, tank, part, face, h, overs, over_obstacle}`:
-## [param unit_team] >= 0 marks a unit's shell (owner -1): it spares units and tanks of that team; for a tank shell the
-## units of the owner's team are spared (match mode; with no units nothing changes). [param ignore_obstacle]: an obstacle id
-## the shell flies through (the structure it was fired from).
+## [param unit_team] >= 0 marks a unit's shell (owner -1): it spares the units, tanks and living structures of that team; a tank
+## shell (the shooter [param owner], found in `state.tanks` by id) spares those of its owner's team (no friendly fire, ADR 0034
+## amendment; a duel has no allies, so nothing changes there). [param ignore_obstacle]: an obstacle id the shell flies through (the
+## structure it was fired from).
 ## - `kind`: `""` nothing hit, `obstacle`, `tank`, `unit` (a wave vehicle; `unit` = its id, with `face`, `h`), `ground`, `bounds`; `t` 0..1 along the segment
 ##   (meaningless for `""`), `point` the hit point (Vector3);
 ## - `id`: the obstacle or wreck id (`""` otherwise); `tank`, `part`, `face`, `h` for a tank hit (`h` the impact angle,
@@ -175,7 +178,12 @@ static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_sk
 		unit_team: int = -1, ignore_obstacle: String = "") -> Dictionary:
 	var best_t := INF
 	var best_unit := -1
-	var my_team := unit_team
+	var my_team := unit_team   # the shooter's team: its tanks, wave vehicles and living structures are passed through
+	if my_team < 0 and state != null:
+		for t in state.tanks:   # (the tanks of a preview view are not indexed by id)
+			if t.id == owner:
+				my_team = t.team
+				break
 	var best_kind := ""
 	var best_id := ""
 	var best_tank := -1
@@ -198,6 +206,10 @@ static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_sk
 			var p := ob.poly
 			if p.max_pt.x < seg_min.x or p.min_pt.x > seg_max.x or p.max_pt.y < seg_min.y or p.min_pt.y > seg_max.y:
 				continue
+			if my_team >= 0:
+				var friendly := state.structure_of_obstacle(ob.id)   # a living friendly structure lets the shell through
+				if friendly != null and friendly.alive and friendly.team == my_team:
+					continue
 			var r := Sweep.segment_vs_poly(a2, b2, p)
 			if not r["hit"]:
 				continue
@@ -226,11 +238,9 @@ static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_sk
 				best_id = w.id
 		for tank in state.tanks:
 			if tank.id == owner:
-				if unit_team < 0:
-					my_team = tank.team
 				continue
-			if not tank.alive or (unit_team >= 0 and tank.team == unit_team):
-				continue
+			if not tank.alive or (my_team >= 0 and tank.team == my_team):
+				continue   # a friendly tank is passed through (no friendly fire)
 			if Sweep.point_segment_distance(tank.pos, a2, b2) > tank.def.bound_radius_m:
 				continue
 			var hit := tank_hit(tank, a, b)

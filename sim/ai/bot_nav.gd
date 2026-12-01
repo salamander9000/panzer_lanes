@@ -9,6 +9,9 @@ var _probe: Array[ConvexPoly] = []
 var _check: Array[ConvexPoly] = []
 var _corner: Array[ConvexPoly] = []
 var _last_corner: Vector2 = Vector2.INF
+## Match brain hook (empty = off): moving things the probe rays steer round, circles `soft_pos` / `soft_r` (allied tanks, own wave vehicles).
+var soft_pos: PackedVector2Array = PackedVector2Array()
+var soft_r: PackedFloat32Array = PackedFloat32Array()
 
 
 func _init(map: MapDef, p: BotProfile) -> void:
@@ -93,6 +96,8 @@ func probe(from: Vector2, dir: Vector2, length: float) -> float:
 	var lo := Vector2(minf(from.x, b.x), minf(from.y, b.y))
 	var hi := Vector2(maxf(from.x, b.x), maxf(from.y, b.y))
 	var best := 1.0
+	for i in soft_pos.size():
+		best = minf(best, _ray_circle(from, b - from, soft_pos[i], soft_r[i]))
 	for poly in _probe:
 		if poly.max_pt.x < lo.x or poly.min_pt.x > hi.x or poly.max_pt.y < lo.y or poly.min_pt.y > hi.y:
 			continue
@@ -104,3 +109,21 @@ func probe(from: Vector2, dir: Vector2, length: float) -> float:
 		if te >= 0.0:
 			best = minf(best, te)
 	return best
+
+
+## Fraction (0..1, 1 = clear) of the segment `from -> from + d` before it enters the circle (`c`, `r`); 1 when it misses or starts inside
+## (a tank already touching an ally is the stuck detector's business, the probe must not freeze it).
+static func _ray_circle(from: Vector2, d: Vector2, c: Vector2, r: float) -> float:
+	var f := from - c
+	var a := d.dot(d)
+	if a <= 0.0:
+		return 1.0
+	var bq := 2.0 * f.dot(d)
+	var cq := f.dot(f) - r * r
+	if cq <= 0.0:
+		return 1.0
+	var disc := bq * bq - 4.0 * a * cq
+	if disc < 0.0:
+		return 1.0
+	var t := (-bq - sqrt(disc)) / (2.0 * a)
+	return t if t >= 0.0 and t <= 1.0 else 1.0

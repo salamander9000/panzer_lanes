@@ -278,10 +278,10 @@ bot aim followed (next section).
   an L/24 lob (110 m/s) needs a visibly bigger lead (test: 2x the 300 m/s gun at 90 m, and equal to speed x time of flight).
   The bot still commands a flat aim point (the lead point); the sim elevates the gun.
 - **Blocked-path rule** (replaces the 2D "line clear of high obstacles" check): before firing the bot asks `ShotPreview.preview` with
-  the world its team sees (`Vision.team_visible_enemies`; obstacles, wrecks, allies and seen enemies, never a hidden tank) for the path
+  the world its team sees (`Vision.team_visible_enemies`; obstacles, wrecks, allies and seen enemies, never a hidden tank; allies and own structures do not stop a path) for the path
   the shell would fly now (present turret yaw, commanded aim point). `fire_block` `line`: an obstacle (also a low one: a 1 m wall
-  stops a flat shot that is too low, a lob clears it), a wreck or an ally ends the path more than `ballistics.path_margin_m` before
-  the aim distance; `short`: the shell comes down short (aim point beyond the gun's elevation limit or range). Both hold fire.
+  stops a flat shot that is too low, a lob clears it), a wreck ends the path more than `ballistics.path_margin_m` before
+  the aim distance (an ally does not: no friendly fire since 2026-12-01, ADR 0034 amendment); `short`: the shell comes down short (aim point beyond the gun's elevation limit or range). Both hold fire.
   Lobbing over houses at a spotted target is still task 2.6 (a seen target has a clear sight line, so it never needs it yet).
 - Tests: `tests/sim/test_shot_preview.gd` (a lobbing bot over a 1 m wall lands on / next to the target; a flat gun does not fire into a 5 m
   low-class wall; a lobbing bot does not fire into a 30 m wall; out-of-reach target; lead).
@@ -476,8 +476,9 @@ var cmd: TankCommand = bot.command_for_tick(match)          # once per tick befo
   alive counts = the kill feed, its own wave units), its own gold and the shop queries. No hidden positions, no enemy gold; `Shop.check` is asked
   before every request, so the bots never send a refused one.
 - **Roles and lanes**: slot = place in the team; `roles_by_slot` (medium, heavy, td, medium, light), `lane_by_role` (the n-th bot of a role takes the n-th
-  lane of the list: road medium + heavy + TD, field medium + light). Lane offsets (`lane_lateral_m`) follow the sides of the spawn places so the paths
-  do not cross, `lane_stagger_m` stands each further bot farther back. The role grows through the shop plan (below); the lane stays.
+  lane of the list: road medium + heavy + TD, field medium + light). Lane offsets (`lane_lateral_m`: +w, -w, +2w, ...; never the centre line where the wave columns walk) follow the sides of the spawn places so the paths
+  do not cross, `lane_stagger_m` stands each further bot farther back; a healing bot stands in the ring at its lateral offset, and the stand-off point of an
+  engagement is moved sideways by `engage_side_frac` x its offset (`DuelBot.goal_side_m`), so allies do not pick the same spot. The role grows through the shop plan (below); the lane stays.
 - **Modes** (`mode`, `mode_ticks`): `advance` (goal = its lane at the wave front: the `front_rank`-th most advanced armed own vehicle + the role's
   `front_offset_m`, the lead capped by `lead_early_m` until `lead_after_s`; no vehicle: the last front held back, decaying), `units` (the same with a
   wave vehicle or structure in fire range; backs off inside `unit_min_m`), `fight` (an enemy tank seen within `fight_m` hands the movement to the duel
@@ -495,8 +496,8 @@ var cmd: TankCommand = bot.command_for_tick(match)          # once per tick befo
 - **Unit gunnery** (`BotUnitGun`, only while the duel has no tank in range): target by `unit_priority` then distance among what the team sees within
   fire range (the HQ only while it can be damaged); aim point = the unit's centre with the flight-time lead (a player's shot at a unit is aimed at
   `default_aim_height_m`, `ShellAim` snaps to tanks only); fires when loaded, the turret is on it, the bloom is low and `ShotPreview` (team view) ends on an
-  enemy unit / tank or the target structure's obstacle: **never when it ends on an allied tank**, a house or a wreck. The duel's own blocked-path rule does
-  the same for tank targets (its line sidestep then moves it to a clear spot).
+  enemy unit / tank or the target structure's obstacle: never when it ends on a house, a wreck or rubble. A shell passes through allies (no friendly fire, ADR 0034 amendment, B112 closed): the bots
+  fire through an ally in the line, the duel's blocked-path rule (and its line sidestep) only knows houses and wrecks.
 - **Recall and heal**: below `recall_hp_frac` (0.3 / 0.35 / 0.38, above the duel's retreat 0.1 / 0.25 / 0.3) it goes to the nearest depot the team holds (ring heals
   `depot_heal_per_s`) and holds there until `heal_until_frac`, else to its HQ spot: no heal rule there (not added); it uses a repair kit, shops, waits
   `hq_wait_s`, goes out and does not recall again for `recall_cooldown_s`. The duel's gunnery keeps firing on the way (override with keep-front).
@@ -506,12 +507,19 @@ var cmd: TankCommand = bot.command_for_tick(match)          # once per tick befo
   of a team never race for a cap. Plan = `builds.json shop.plans.<side>.<role>` steps `{family, config?}`: the highest step it can buy now, else wait for
   the lowest; a `cap` refusal tries `fallback_roles` and remembers the role; then upgrades by `upgrades.<role>` and one repair kit (once a tier >= 1 tank
   is owned) under the saving rule (`shop_save_window_s`: keep the next tank's price from that long before its tier unlocks). 0 gold buys nothing.
+- **Soft obstacles** (`DuelBot.set_soft_obstacles` -> `BotNav.soft_pos` / `soft_r`, default empty = off): allied tanks, own wave vehicles and wrecks within
+  `soft_range_m` are circles the steering probe rays go round. This took the stuck events from about 400-480 to 80-90 per 25-minute 5v5 run (most were a
+  bot driving into an own wave vehicle or an ally on the road).
+- **Structures** (`struct_min_dmg_frac`): a bunker or pillbox is only a target (and the assault only goes for the HQ guard bunkers) when one hit of the bot's gun
+  does at least that share of its base damage to the plate (`Armour.resolve`, front plate, square impact); a Pz II / Luchs / Matilda 40 mm only chips an 80 mm
+  plate and goes for the HQ (60 mm) instead. Before this fix a won push (5 Allies against 2 Germans, depot held from 0:37) did 150 damage to the HQ in 11 minutes.
 - **Stall rule**: not 4 m in `stall_s` with a far goal: via the lane path for `via_s` (the duel's one-obstacle detour has dead ends, e.g. the wall and house
   east of depot_e).
-- **Results (2026-12-01, normal, 5v5, 25 min, seeds 1-4, nothing tuned)**: no match ended: **no HQ fell** (both HQs at 3000 / 3000 at the end of every
-  run), 0-2 depot captures per run (Allies take depot_w early, the Germans retake it within 20-60 s), 0 `shop_refused`, 10 bots x ~40-50 stuck events. Both
-  teams spend 40-50 % of their time in `fight` at the centre, 10-15 % dead, ~10 % recalling / healing, ~5 % shopping; so on average only 2-3 of 5 tanks are
-  at the front. With everything built bought by about 14 min each bot sits on 8-13 k gold (tier 3+ is planned only). Hard vs easy (kills 54 : 43, 36 : 64) does
-  not end it either. A controlled run (the Germans dead for good, depot_w held by 3 Allied bots) does destroy the HQ in about 6 min (`test_a_team_that_holds...`).
-  Reasons seen: the home advantage (respawn 8-15 s next to the HQ, two AT bunkers and the pillbox), a central choke where both teams and the waves meet
-  (the field lane crosses the road at the centre), equal bots on both sides, and nothing to spend gold on. Left to design / the next task: see the STATUS note.
+- **Results (2026-12-01, normal, 5v5, 25 min, seeds 1-4, nothing tuned, after no friendly fire and the stuck / push fixes)**: no match ended: no HQ fell
+  (HQ hp at the end 3000 / 3000 in all four, 2997 in one), 0-3 depot captures per run (Allies take depot_w at 2-3.5 min, the Germans retake it within
+  20-120 s), 0 `shop_refused`, stuck events 80-88 per run (was 375-479). The Allies win the kill exchange in every seed (55-68 kills against 42-54).
+  Both teams spend 40-50 % of their time in `fight` at the centre, ~10 % dead, ~10 % recalling / healing. The controlled won push (3 of 5 Germans dead for
+  good, depot_w held from 0:37) now ends: HQ down at 14:25 (seed 1; before the HQ-first rule it did about 125 damage to the HQ in 13 min), seed 2
+  has the HQ at 2804 after 18:30. Reasons seen for the stall: the home advantage (respawn 8-15 s next to the HQ, two AT bunkers, 80 mm plates that
+  a Stuart / Crusader only partly hurts), a central choke where both teams and the waves meet, equal bots, no gold sink (8-13 k unspent), and the
+  Allied waves / tanks being stronger. Design levers (respawn, HQ / bunker numbers, gold sink, HQ heal) are the architect's.

@@ -114,6 +114,12 @@ func unit(unit_id: int) -> UnitState:
 	return null
 
 
+## Takes over the structure index of [param other] (a preview view of a state has its units but not the index, which the shell sweep
+## reads to let a friendly structure's obstacle through).
+func copy_structure_index(other: MatchState) -> void:
+	_structure_ids = other._structure_ids
+
+
 ## The structure whose objective / obstacle id is [param obstacle_id] (null when the obstacle is no structure).
 func structure_of_obstacle(obstacle_id: String) -> UnitState:
 	if not _structure_ids.has(obstacle_id):

@@ -41,15 +41,17 @@ static func sides_of(db: DataDB, settings: SandboxSettings) -> Array[String]:
 
 ## The [MatchSetup] of a `NvN` match on [param map_id]: seats interleave the teams, seat 0 = the player's tank (loadout and crew of
 ## [member SandboxSettings.player]), seat 1 = the opponent pick of [member SandboxSettings.bot] (on the other side), every other seat the
-## stock tier 0 tanks of its side in roster order. [param per_team] 1 gives the two picks only (the 1v1 match). Match rules and crew XP are on.
-static func make_setup(db: DataDB, settings: SandboxSettings, map_id: String, start: String, per_team_count: int) -> MatchSetup:
+## stock tier 0 tanks of its side in roster order. [param per_team_count] 1 gives the two picks only (the 1v1 match, on [param player_team] / [param bot_team]; an NvN match always has the player
+## on team 0). Match rules and crew XP are on.
+static func make_setup(db: DataDB, settings: SandboxSettings, map_id: String, start: String, per_team_count: int,
+		player_team: int = 0, bot_team: int = 1) -> MatchSetup:
 	var setup: MatchSetup = null
 	if per_team_count <= 1:
 		setup = MatchSetup.new()
 		setup.map_id = map_id
 		setup.start = start
 		setup.match_rules = true
-		settings.apply_to_setup(setup)
+		settings.apply_to_setup(setup, player_team, bot_team)   # `duel.json` player_team / target_team, like the duel path
 		return setup
 	setup = MatchSeats.make_setup(db, map_id, per_team_count, sides_of(db, settings),
 		{0: settings.player.tank_id, 1: settings.bot.tank_id}, start)

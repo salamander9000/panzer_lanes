@@ -33,8 +33,6 @@ var _items: Array = []
 var _save_cost: int = 0
 var _save_tier: int = -1
 var _last_trip_tick: int = -1000000
-## True while a query asks "could it be bought at the HQ" (the shop range is not tested).
-var _remote: bool = false
 
 
 func _init(db: DataDB, profile: MatchProfile, side: String, p_role: String) -> void:
@@ -111,8 +109,9 @@ func _roles_to_try() -> Array[String]:
 ## The action that moves the tank toward the plan; `{}` when it has to wait, the plan is done or every role is capped.
 ## [param remote]: ignore the shop range (a trip is planned) and remember nothing.
 func _tank_action(state: MatchState, me: TankState, remote: bool) -> Dictionary:
-	_save_cost = 0
-	_save_tier = -1
+	if not remote:
+		_save_cost = 0
+		_save_tier = -1
 	var capped_first := false
 	for r in _roles_to_try():
 		var plan: Array = _plans.get(r, [])
@@ -153,7 +152,7 @@ func _next_for_role(state: MatchState, me: TankState, plan: Array, remote: bool)
 	if not first_wait.is_empty():
 		if first_reason == "cap":
 			return {"status": "cap"}
-		if first_reason == "gold" or first_reason == "tier_locked":
+		if not remote and (first_reason == "gold" or first_reason == "tier_locked"):
 			var a: Dictionary = first_wait["action"]
 			var info := Shop.roster_find(_db, _side, str((first_wait["step"] as Dictionary)["family"]))
 			_save_cost = Shop.price(state, _db, me, a["action"], a["kind"], a["id"])
@@ -194,7 +193,7 @@ func _upgrade_action(state: MatchState, me: TankState) -> Dictionary:
 		var cand := _upgrade_candidate(me, data, str(kind))
 		if cand.is_empty():
 			continue
-		var reason := Shop.check(state, _db, me, cand["action"], cand["kind"], cand["id"], -1, _remote)
+		var reason := Shop.check(state, _db, me, cand["action"], cand["kind"], cand["id"])
 		if reason == "gold":
 			return {}   # saving up for the next upgrade of the order
 		if reason != "":

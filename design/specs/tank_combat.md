@@ -137,7 +137,7 @@ low walls block movement only). The table below is the original Phase 1 rule.
 - **Armour outline**: around the player's hull (one ring: one armour set per tank, ADR 0023), each face coloured by how it fares
   against the strongest visible enemy gun at its current distance (green = bounce/chip, yellow = partial, red = pen). This is
   the in-game angling tutor.
-- **Aim line and spread circle**: the predicted shell path from the muzzle (red and an X when a wall / house / wreck / ally stops
+- **Aim line and spread circle**: the predicted shell path from the muzzle (red and an X when a wall / house / wreck stops
   it short, a ring where it lands) and the gun's current dispersion at the aim point; only what the team sees counts. See
   [As built 2.2 part 2](#reticle-aim-line-spread-circle-and-bot-arc-aiming-22-ballistics-part-2).
 - Screen shake on own shots and hits taken, scaled by gun size.
@@ -472,7 +472,7 @@ Numbers: `rules/sim.json ballistics.path_margin_m` (1.5 m, estimated), `data/vie
   distance), `Ballistics.launch`, then `Ballistics.fly` along the present turret yaw from the muzzle. Extra keys beyond `fly`:
   `elevation_deg`, `clamped`, `reachable`, `aim_distance_m`, `aim_height_m`, `hull_down`, `target`, `reach_m` (muzzle to path end),
   `aim_index` (first path point at or beyond the aim distance, -1 when the path ended before it), `path_blocked`, `blocker`
-  (`obstacle` / `low_cover` / `ally`), `lands_short`. **Blocked** = a `low` / `high` obstacle, a wreck or an ally tank ends the
+  (`obstacle` / `low_cover`), `lands_short`. **Blocked** = a `low` / `high` obstacle or a wreck ends the
   path more than `path_margin_m` before the aim distance; **lands short** = it comes down (ground / range / bounds) more than the
   margin before it. A visible enemy on the path is no block (it is what the shell hits).
 - **Fair view**: an enemy the team does not see is absent from the view state: it does not stop the path, is not the intended
@@ -553,3 +553,21 @@ it is right for the mounts that use it (kwk40_l48 4.12 = Pz IV; StuG `long_75` 3
 configurations); single-mount guns (kwk36_l45_37, m6_37, m2hb_twin, qf2_40, qf6_57, stuh42_105) no longer carry one, the
 tank file does. Test: `test_loadouts.gd` `test_configuration_barrel_beats_the_gun_file_barrel`. Gun elevation is still
 per gun file (B145).
+
+### No friendly fire (ADR 0034 amendment, David 2026-12-01, closes B112)
+
+- **Rule** (`Shells.sweep`, every mode): a shell passes through every **friendly tank, wave vehicle and living structure** of the shooter's team
+  (a structure's obstacle too: own bunkers, pillboxes and the own HQ box do not stop own shells); it still hits enemy tanks, wave vehicles and
+  structures, houses, wrecks (every wreck, own ones included) and the ground. The shooter's team is `ShellState`'s owner tank's team (found by
+  id, so a preview view whose tank list is not indexed by id works too) or `unit_team` for a unit's shell (which spares its own tanks, vehicles
+  and structures as before). A captured depot bunker follows its new owner (`UnitState.team`). The **rubble** of a destroyed structure keeps
+  today's behaviour: its obstacle stays on the map and stops every shell, own ones included (it is no longer a structure that is alive, so it is
+  not "friendly").
+- **Where**: `Shells.sweep` (the one segment test of the live shell and of `Ballistics.fly`), so `ShotPreview` / the HUD aim line / the bots'
+  blocked-path rule follow it without a second implementation; `ShotPreview.view_state` and `BotViewCache.view_state` carry the structure index
+  (`MatchState.copy_structure_index`) so that a preview view knows which obstacles are structures. `ShotPreview` has no `ally` blocker any more.
+  `Shells._apply_hit` and `Economy.on_hit` still handle a team hit safely (nothing reaches them now).
+- **Duel / sandbox** have no allies: the duel batch is byte-identical (`tools/batch.sh duel --runs 3 --seed 7`, also with `--abilities on
+  --crew-level 5 --map lanes_01 --start mid_duel`). The bots no longer hold fire for an ally in the line.
+- Tests: `tests/sim/test_no_friendly_fire.gd` (own tank / vehicle / structure / HQ box / captured bunker passed, enemies still hit, rubble, house,
+  ground, unit shells, the preview view), `test_shot_preview.gd`, `test_shot_predict.gd`, `test_match_core.gd`, `test_match_bot.gd` updated.

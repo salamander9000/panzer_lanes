@@ -230,7 +230,7 @@ func test_nothing_obstacle_ground_and_ally_are_no_hit() -> void:
 	var view := ShotPreview.view_state(m.state, 0, _seen)
 	var pv := ShotPreview.preview(view, m.state.tanks[0], Vector2(0, -20), m.rules)
 	assert_eq(ShotPreview.predict_hit(view, m.state.tanks[0], pv, m.rules), {"hit": false}, "the ground / range end")
-	# an ally in the line of fire
+	# an ally in the line of fire is passed through (no friendly fire): the path ends on the enemy behind it
 	var opts := {"map_mut": func(d: Dictionary) -> void:
 		d["starts"]["a"].append({"team": 0, "pos": [-50, 50], "heading_deg": 0})}
 	var three := SimTestUtil.new_match(opts, [[0, "t_med"], [1, "t_med"], [0, "t_med"]])
@@ -240,8 +240,9 @@ func test_nothing_obstacle_ground_and_ally_are_no_hit() -> void:
 	var v3 := ShotPreview.view_state(three.state, 0, _seen)
 	var pv3 := ShotPreview.preview(v3, three.state.tanks[0], Vector2(0, -20), three.rules)
 	assert_eq(pv3["end_kind"], "tank")
-	assert_true(pv3["path_blocked"], "the ally stops it")
-	assert_eq(ShotPreview.predict_hit(v3, three.state.tanks[0], pv3, three.rules), {"hit": false})
+	assert_eq(pv3["end_id"], "1", "through the ally into the enemy")
+	assert_false(pv3["path_blocked"], "an ally does not stop it")
+	assert_true(ShotPreview.predict_hit(v3, three.state.tanks[0], pv3, three.rules)["hit"])
 
 
 # --- parity with the live shell ---------------------------------------------------------------------------------------------

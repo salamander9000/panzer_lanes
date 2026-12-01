@@ -1,7 +1,9 @@
 class_name MatchProfile
 extends RefCounted
 ## One difficulty level of `data/ai/match.json` merged with its shared `brain` block, as typed fields (seconds -> ticks). Keys:
-## data/README.md "ai/match.json". No defaults live here: a missing file / level leaves `valid` false and the bot stays inert.
+## data/README.md "ai/match.json". No defaults live here: a missing file / level / top-level key leaves `valid` false and the bot stays
+## inert. The keys inside `levels` and `brain` are **not** checked here: [DataDB] validates them when it loads the file (its schema is the
+## contract), so build this only from `db.ai("match")`; a hand-made dictionary without them fails on the first read.
 
 var valid: bool = false
 var level: String = ""
@@ -19,6 +21,7 @@ var think_ticks: int = 1
 var recall_hp_frac: float = 0.0
 var heal_until_frac: float = 0.0
 var fight_m: float = 0.0
+## Shoot the lowest-hp enemy tank in range (else the nearest).
 var focus_lowest: bool = false
 
 # shared brain
@@ -58,6 +61,23 @@ var shop_save_window_s: float = 0.0
 var shop_kit_min_tier: int = 0
 var shop_idle_slots: int = 1
 var aim_error_scale: float = 0.0
+var shop_arrive_m: float = 0.0
+var depot_hold_frac: float = 0.0
+var engage_side_frac: float = 0.0
+var struct_min_dmg_frac: float = 0.0
+var soft_range_m: float = 0.0
+var soft_margin_m: float = 0.0
+var hq_guard_radius_m: float = 0.0
+var unit_backoff_m: float = 0.0
+var ring_stagger_frac: float = 0.0
+var stall_move_m: float = 0.0
+var stall_sample_m: float = 1.0
+var stall_goal_margin_m: float = 0.0
+var stall_on_road_m: float = 0.0
+var stall_spawn_m: float = 0.0
+var view_enemy_ticks: int = 1
+var view_unit_ticks: int = 1
+var view_jump_m: float = 0.0
 
 
 ## The profile of [param level] from [param d] (`db.ai("match")`), [param tick_hz] turns seconds into ticks. Invalid (with `errors`) when
@@ -93,7 +113,7 @@ static func from_dict(d: Dictionary, p_level: String, tick_hz: int) -> MatchProf
 	p.recall_hp_frac = float(lv["recall_hp_frac"])
 	p.heal_until_frac = float(lv["heal_until_frac"])
 	p.fight_m = float(lv["fight_m"])
-	p.focus_lowest = float(lv["focus_lowest"]) > 0.5
+	p.focus_lowest = bool(lv["focus_lowest"])
 	p.lane_lateral_m = float(b["lane_lateral_m"])
 	p.lane_stagger_m = float(b["lane_stagger_m"])
 	p.rally_s_m = float(b["rally_s_m"])
@@ -130,6 +150,23 @@ static func from_dict(d: Dictionary, p_level: String, tick_hz: int) -> MatchProf
 	p.shop_kit_min_tier = int(b["shop_kit_min_tier"])
 	p.shop_idle_slots = maxi(int(b["shop_idle_slots"]), 1)
 	p.aim_error_scale = float(b["aim_error_scale"])
+	p.shop_arrive_m = float(b["shop_arrive_m"])
+	p.depot_hold_frac = float(b["depot_hold_frac"])
+	p.engage_side_frac = float(b["engage_side_frac"])
+	p.struct_min_dmg_frac = float(b["struct_min_dmg_frac"])
+	p.soft_range_m = float(b["soft_range_m"])
+	p.soft_margin_m = float(b["soft_margin_m"])
+	p.hq_guard_radius_m = float(b["hq_guard_radius_m"])
+	p.unit_backoff_m = float(b["unit_backoff_m"])
+	p.ring_stagger_frac = float(b["ring_stagger_frac"])
+	p.stall_move_m = float(b["stall_move_m"])
+	p.stall_sample_m = maxf(float(b["stall_sample_m"]), 0.1)
+	p.stall_goal_margin_m = float(b["stall_goal_margin_m"])
+	p.stall_on_road_m = float(b["stall_on_road_m"])
+	p.stall_spawn_m = float(b["stall_spawn_m"])
+	p.view_enemy_ticks = maxi(int(b["view_enemy_ticks"]), 1)
+	p.view_unit_ticks = maxi(int(b["view_unit_ticks"]), 1)
+	p.view_jump_m = float(b["view_jump_m"])
 	p.valid = true
 	return p
 

@@ -15,14 +15,14 @@ const USAGE := """usage:
          crew-xp on: crews earn XP in the fight, level up and the bots pick skills. Any of the three adds the ability / crew
          lines to the summary and keys to the JSON lines; none = the old output.)
   tools/batch.sh match [--runs N=20] [--seed N=1] [--map ID=lanes_01] [--bots NvN=5v5] [--level easy|normal|hard=normal]
-        [--level-a L] [--level-b L] [--minutes M=30] [--roster sides|mirror=sides] [--mirror-side germany|allies=germany]
+        [--level-a L] [--level-b L] [--minutes M=30 (MatchBatch.DEFAULT_MINUTES)] [--roster sides|mirror=sides] [--mirror-side germany|allies=germany]
         [--swap on|off=on] [--abilities on|off=on] [--jobs N=1] [--first-run K=0] [--out path] [--print-lines] [--quiet]
         (every seat is a MatchBot; seats interleave the teams, tier 0 stock tanks of the team's side. Run i uses seed S+i.
          --roster sides: team 0 = germany vs team 1 = allies; with --swap on the odd runs swap which team plays which side.
          a = germany (sides) / the group that plays team 0 in the even runs (mirror); --level-a / --level-b are per side a / b.
          --minutes is the time-out; a match normally ends when an HQ falls. One JSON line per run in
          out/batch/<stamp>_match_<map>_<bots>.jsonl plus <same name>.summary.json (the summary also goes to stdout).
-         --jobs N runs N headless Godot processes, one run each at a time, and merges the lines in run order (same file as
+         --jobs N (at most the number of cores) runs N headless Godot processes, one run each at a time, and merges the lines in run order (same file as
          --jobs 1). --first-run K starts at run K (run indices K .. K+runs-1, seed S+index; --quiet = no progress / summary).)
   tools/batch.sh match-summary <file.jsonl...> [--out summary.json]      (the summary of existing match lines)"""
 
@@ -150,7 +150,7 @@ static func match_options(o: Dictionary) -> Dictionary:
 		"per_team": per_team, "seed": int(o.get("seed", "1")), "map": o.get("map", MatchBatch.DEFAULT_MAP_ID),
 		"roster": o.get("roster", "sides"), "mirror_side": o.get("mirror-side", "germany"),
 		"level_a": o.get("level-a", o.get("level", "normal")), "level_b": o.get("level-b", o.get("level", "normal")),
-		"minutes": float(o.get("minutes", "30")), "swap": o.get("swap", "on") == "on",
+		"minutes": float(o.get("minutes", str(MatchBatch.DEFAULT_MINUTES))), "swap": o.get("swap", "on") == "on",
 		"abilities": o.get("abilities", "on") == "on",
 	}
 
@@ -178,7 +178,7 @@ func _match(o: Dictionary) -> int:
 		path = ProjectSettings.globalize_path("res://").path_join(path)
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var first_run := int(o.get("first-run", "0"))
-	var jobs := mini(int(o.get("jobs", "1")), runs)
+	var jobs := maxi(mini(mini(int(o.get("jobs", "1")), runs), OS.get_processor_count()), 1)   # never more processes than cores
 	var quiet := o.has("quiet")
 	var t0 := Time.get_ticks_usec()
 	var lines := PackedStringArray()
@@ -208,7 +208,8 @@ func _match(o: Dictionary) -> int:
 
 
 ## Runs the global runs [param first_run] .. +[param runs]-1 in up to [param jobs] headless Godot processes, one run per process (a
-## free slot takes the next run, so long matches do not leave processes idle). Returns the lines in run order, empty when a run failed.
+## free slot takes the next run, so long matches do not leave processes idle). Returns the lines in run order, empty when a run failed;
+## **a failed job's own output is lost** (it runs headless with `--quiet`; rerun it with `--jobs 1 --first-run K --runs 1` to see it).
 func _match_jobs(o: Dictionary, path: String, first_run: int, runs: int, jobs: int) -> PackedStringArray:
 	var passthrough: Array[String] = ["match"]
 	for key: String in o:

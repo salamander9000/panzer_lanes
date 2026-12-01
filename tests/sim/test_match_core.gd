@@ -567,7 +567,7 @@ func test_structure_is_hit_through_its_obstacle() -> void:
 	assert_eq(hits[0].data["damage"], 80, "100 damage x the 0.8 front multiplier, flat plate")
 	assert_eq(b.hp, b.max_hp - 80)
 	assert_eq(_of(events, &"shell_expired").size(), 0, "the structure took the hit")
-	# a friendly shell just stops on it
+	# a friendly shell passes through it (no friendly fire, ADR 0034 amendment) and ends on whatever lies behind
 	var own := _structure(m, "pillbox_depot_w")
 	var s2 := ShellState.make(0, Vector2(-150, 35), 1.0, Vector2(1, 0), m.defs[0].gun.shell_speed_mps)
 	s2.id = 1
@@ -575,8 +575,9 @@ func test_structure_is_hit_through_its_obstacle() -> void:
 	m.state.shells.append(s2)
 	events = _run(m, 6)
 	assert_eq(own.hp, own.max_hp, "no damage to its own team's structure")
-	assert_eq(_of(events, &"shell_expired").size(), 1)
-	assert_eq(_of(events, &"shell_expired")[0].data["obstacle"], "pillbox_depot_w")
+	assert_eq(_of(events, &"shell_hit").size(), 0)
+	for e in _of(events, &"shell_expired"):
+		assert_ne(e.data["obstacle"], "pillbox_depot_w", "the own pillbox does not stop it")
 
 
 func test_destroyed_structure_stops_shooting_and_stays_rubble() -> void:

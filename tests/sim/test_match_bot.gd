@@ -4,8 +4,9 @@ extends GutTest
 ## choice, the ally-in-the-line rule, unit gunnery, respawn, the validator. Real data on lanes_01 (600 x 300 m, lane 0 = the road along
 ## z = 0, team 0 west); the pinned hash is of the live data (like the other match tests, a data edit that changes the bots' play re-pins it).
 
-## Pinned state hash of a 5v5 all-bot match (Germany vs Allies, normal, seed 1) after 1800 ticks (60 s) on the live data (B127).
-const PINNED_HASH: int = -2498970818536917520
+## Pinned state hash of a 5v5 all-bot match (Germany vs Allies, normal, seed 1) after 1800 ticks (60 s), **on the live `res://data`** (B127): a tank,
+## gun, economy or bot-data edit that changes how the bots play changes it, and the test then needs a re-pin with the reason named.
+const PINNED_HASH: int = 6932551395298510829
 
 var _db: DataDB
 ## One shared 60 s all-bot match (the slowest thing here): hash, event log text, positions after 20 s, bots.
@@ -388,7 +389,8 @@ func test_focus_the_lowest_hp_enemy_tank_in_range() -> void:
 	assert_eq(bots[0].duel.target_id, 1, "nearest first when focus is off")
 
 
-func test_no_shot_through_an_ally_tank_at_a_tank_or_a_unit() -> void:
+func test_an_ally_in_the_line_no_longer_holds_the_fire_at_a_tank_or_a_unit() -> void:
+	# no friendly fire (ADR 0034 amendment): the shells pass through the ally, so the bots fire through it
 	var r := _solo()
 	var m: Match = r["m"]
 	var bots: Array[MatchBot] = []
@@ -398,33 +400,30 @@ func test_no_shot_through_an_ally_tank_at_a_tank_or_a_unit() -> void:
 	SimTestUtil.place(m, 2, Vector2(-167, 0), 90.0)
 	SimTestUtil.place(m, 1, Vector2(-135, 0), 270.0)
 	SimTestUtil.place(m, 3, Vector2(0, 140), 270.0)
-	var blocked_seen := false
+	var shots := 0
 	var ally_hits := 0
-	var shots_while_blocked := 0
+	var enemy_hits := 0
 	for i in 150:
-		var was_blocked := bots[0].duel.fire_block == &"line"
 		var ev := _tick(m, bots, [0])
-		blocked_seen = blocked_seen or was_blocked
+		shots += _of(ev, &"shot_fired").size()
 		for e in _of(ev, &"shell_hit"):
 			ally_hits += 1 if int(e.data.get("target", -1)) == 2 else 0
-		if was_blocked:
-			shots_while_blocked += _of(ev, &"shot_fired").size()
-	assert_true(blocked_seen, "the blocked-path rule held the fire (`line`)")
-	assert_eq(shots_while_blocked, 0, "no shot while the ally is in the line")
-	assert_eq(ally_hits, 0, "and the ally was never hit (the duel's sidestep found a clear spot first)")
+			enemy_hits += 1 if int(e.data.get("target", -1)) == 1 else 0
+	assert_gt(shots, 0, "it fires through the ally")
+	assert_eq(ally_hits, 0, "the ally is never hit")
+	assert_gt(enemy_hits, 0, "the enemy tank behind it is")
+	assert_ne(bots[0].duel.fire_block, &"line", "the ally is no blocker")
+	# the same for a wave vehicle behind the ally
 	SimTestUtil.place(m, 0, Vector2(-185, 0), 90.0)
 	SimTestUtil.place(m, 2, Vector2(-167, 0), 90.0)
-	# the same for a wave vehicle behind the ally
 	SimTestUtil.place(m, 1, Vector2(0, 140), 270.0)
 	var u := _unit(m, "m8_greyhound", 1, Vector2(-135, 0))
+	var hp0 := u.hp
 	_run_ticks(m, bots, 5, [0])
-	var unit_shots := _of(_run_ticks(m, bots, 60, [0]), &"shot_fired").size()   # (the vehicle walks toward the ally: a short look)
-	assert_eq(unit_shots, 0, "no shot at the unit with an ally in the line")
-	assert_eq(bots[0].unit_gun.fire_block, &"line")
-	# control: the ally steps aside, the same unit is shot at
-	SimTestUtil.place(m, 2, Vector2(-185, 30), 90.0)
-	var after := _of(_run_ticks(m, bots, 200, [0]), &"shot_fired").size()
-	assert_gt(after, 0, "the line is clear: it fires (%s)" % str(u.hp))
+	var unit_shots := _of(_run_ticks(m, bots, 200, [0]), &"shot_fired").size()
+	assert_gt(unit_shots, 0, "it fires at the unit through the ally")
+	assert_lt(u.hp, hp0, "and hits it")
+	assert_eq(m.state.tanks[2].hp, m.state.tanks[2].max_hp, "the ally took nothing")
 
 
 func test_unit_gunnery_fires_at_a_wave_vehicle_in_sight_and_range() -> void:
@@ -495,6 +494,87 @@ func test_a_team_that_holds_the_enemy_depot_with_the_enemy_gone_destroys_the_hq(
 			break
 	assert_true(ended, "the HQ fell within 4 minutes")
 	assert_eq(m.state.winner, 1, "the Allies won")
+
+
+func test_the_assault_goes_for_the_nearest_hq_bunker_then_the_hq_and_leaves_a_bunker_a_gun_only_chips() -> void:
+	var setup := MatchSeats.make_setup(_db, "lanes_01", 3, ["germany", "allies"], {1: "m4_75"})   # seat 1: a 75 mm that hurts an 80 mm plate
+	var m := Match.new(_db, setup, 1, false)
+	_quiet(m)
+	var bots: Array[MatchBot] = []
+	for seat in m.state.tanks.size():
+		bots.append(MatchBot.new(_db, m, seat, "normal"))
+	var b: MatchBot = bots[1]   # team 1 (Allies): the enemy is team 0 with its HQ at (-266, 0)
+	var me := m.state.tanks[1]
+	SimTestUtil.place(m, 1, Vector2(-170, -30), 270.0)   # nearer the north bunker (-224, -22) than the south one (-232, 27)
+	assert_true(b.unit_gun.hurts(me, m.state.structure_of_obstacle("bunker_hq_w_n"), 70.0, m.rules), "an M4 75 mm hurts an AT bunker")
+	var first := b._assault_target(m.state, me)
+	assert_eq(first.objective_id, "bunker_hq_w_n", "the nearest HQ bunker first (not the depot pillbox, which is no HQ guard)")
+	m.state.structure_of_obstacle("bunker_hq_w_n").alive = false
+	var second := b._assault_target(m.state, me)
+	assert_eq(second.objective_id, "bunker_hq_w_s", "then the other one")
+	m.state.structure_of_obstacle("bunker_hq_w_s").alive = false
+	var third := b._assault_target(m.state, me)
+	assert_eq(third.def.kind, UnitDef.KIND_HQ, "then the HQ")
+	# with the enemy depot ours (the HQ can be damaged) and nothing in the way, the objective is an assault on it, standing off on the centre side
+	m.state.depots[0].owner = 1
+	for t in [0, 2, 4]:
+		m.state.tanks[t].alive = false
+	b._update_push(m.state, m.state.tick)
+	var obj := b._objective_goal(m.state, me)
+	assert_eq(obj["mode"], MatchBot.ASSAULT)
+	var stand: Vector2 = obj["pos"]
+	assert_almost_eq(stand.distance_to(third.pos), 70.0, 1.0, "struct_stand_m from the target")
+	assert_gt(stand.x, third.pos.x, "on the centre side of the HQ")
+	# a Pz II (20 mm) only chips an 80 mm plate: it leaves the living bunkers alone and shoots the HQ (team 0's enemy HQ is the east one)
+	var small: MatchBot = bots[0]
+	var pz2 := m.state.tanks[0]
+	pz2.alive = true
+	SimTestUtil.place(m, 0, Vector2(170, 25), 90.0)
+	var east_bunker := m.state.structure_of_obstacle("bunker_hq_e_s")
+	assert_false(small.unit_gun.hurts(pz2, east_bunker, 70.0, m.rules), "a 20 mm only chips it")
+	assert_eq(small._assault_target(m.state, pz2).def.kind, UnitDef.KIND_HQ, "the HQ then")
+
+
+func test_a_standing_bot_with_a_far_goal_goes_round_via_the_lane_and_is_kicked() -> void:
+	var r := _solo()
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	var b: MatchBot = bots[0]
+	var me := m.state.tanks[0]
+	SimTestUtil.place(m, 0, Vector2(-60, 25), 90.0)   # off the road, far from the spawn spot
+	b.goal = Vector2(100, 25)
+	b.mode = MatchBot.ADVANCE
+	var tick := m.state.tick
+	b._check_stall(m.state, me, tick)   # the first look only remembers where it stands
+	assert_eq(b.stalls, 0)
+	b._check_stall(m.state, me, tick + b._p.stall_ticks + 1)
+	assert_eq(b.stalls, 1, "not moved for stall_s with a far goal: the rule fires")
+	assert_gt(b._via_until, tick + b._p.stall_ticks)
+	var on_road := b.lane_path().pos_at(0.0)
+	var best := INF
+	var s := 0.0
+	while s <= b.lane_path().length:
+		best = minf(best, b.lane_path().pos_at(s).distance_to(b._via_goal))
+		s += 5.0
+	assert_lt(best, 1.0, "the via point lies on the lane path (%s)" % str(on_road))
+	m.state.tick = tick + b._p.stall_ticks + 1
+	var cmd := b.duel.command_for_tick(m)
+	assert_eq(absf(cmd.throttle), 1.0, "the kick: the stuck detector's back-off manoeuvre")
+	assert_eq(absf(cmd.steer), 1.0)
+	# near the spawn spot, or at a goal it waits at on purpose, the rule stays quiet
+	SimTestUtil.place(m, 0, Vector2(-240, 0), 90.0)
+	b._via_until = -1
+	b._stall_pos = me.pos
+	b._stall_tick = 0
+	b.goal = Vector2(100, 0)
+	b._check_stall(m.state, me, 100000)
+	assert_eq(b.stalls, 1, "no stall rule at the HQ exit")
+	SimTestUtil.place(m, 0, Vector2(-60, 25), 90.0)
+	b._stall_pos = me.pos
+	b.goal = me.pos + Vector2(2, 0)
+	b._check_stall(m.state, me, 100000)
+	assert_eq(b.stalls, 1, "a goal it has reached is no stall")
 
 
 # --- respawn -----------------------------------------------------------------------------------------------------

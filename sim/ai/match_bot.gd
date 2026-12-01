@@ -41,25 +41,7 @@ const DEAD := &"dead"
 ## `DuelBot.RETREAT`: the behaviour label a recall reports to the abilities.
 const RETREAT := &"retreat"
 
-## Distance (m) from the shop spot at which a tank on its way to the HQ counts as arrived for the heal-wait / visit: the shop range
-## itself decides ([method Shop.in_range]); this only keeps the arrival on the inside of it.
-const SHOP_ARRIVE_M: float = 6.0
-## A recall to a depot holds inside this share of the depot's radius.
-const DEPOT_HOLD_FRAC: float = 0.7
-## Where a bot waiting at an own depot to heal stands inside the ring: this share of the radius, spread round it by team slot.
-const DEPOT_SPOT_FRAC: float = 0.35
-## The enemy structures the assault considers as the HQ's guard: bunkers within this distance (m) of the enemy HQ.
-const HQ_GUARD_RADIUS_M: float = 90.0
-## Seed offsets (distinct primes) of the unit gunnery's stream.
-## A bot that moved less than this (m) since the last look counts as standing still; the lane path is sampled every `STALL_SAMPLE_M` m for
-## the nearest point; a goal within `arrive + STALL_GOAL_MARGIN_M` is not a stall (it waits there on purpose).
-const STALL_MOVE_M: float = 4.0
-const STALL_SAMPLE_M: float = 5.0
-const STALL_GOAL_MARGIN_M: float = 6.0
-## Within this distance (m) of the lane path a bot counts as on the road.
-const STALL_ON_ROAD_M: float = 8.0
-## No stall rule this close (m) to the bot's own spawn spot: five tanks leave the HQ together.
-const STALL_SPAWN_M: float = 40.0
+## Seed offsets (distinct primes) of the unit gunnery's stream: structural (any odd mix does), the numbers carry no meaning.
 const SEED_MUL: int = 1000003
 const SEED_SEAT: int = 7919
 const SEED_ADD: int = 8191
@@ -91,7 +73,7 @@ var slot: int = 0
 var recalls: int = 0
 var trips: int = 0
 var visits: int = 0
-## Tick of the last think and the goal it set (for tests and the debug overlay).
+## The goal the last think set (for tests and the debug overlay).
 var goal: Vector2 = Vector2.ZERO
 ## Item uses commanded (repair kits).
 var items_used: int = 0
@@ -100,6 +82,7 @@ var stalls: int = 0
 
 var _p: MatchProfile = null
 var _cache: BotViewCache = null
+var _rules: SimRules = null
 var _team: int = 0
 var _enemy: int = 1
 var _path: LanePath = null
@@ -144,9 +127,10 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String, p_use_abilitie
 	if not errors.is_empty():
 		return
 	var state := m.state
-	if not state.match_mode or state.economy == null or state.lane_paths.is_empty():
+	if not state.match_mode or state.economy == null or state.lane_paths.is_empty() or (state.lane_paths[state.tanks[p_seat_id].team] as Array).is_empty():
 		errors.append("match bots need a match-mode match with an economy and lanes")
 		return
+	_rules = m.rules
 	_p = MatchProfile.from_dict(db.ai("match"), p_level, m.rules.tick_hz)
 	if not _p.valid:
 		errors.append_array(_p.errors)
@@ -155,6 +139,7 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String, p_use_abilitie
 	_team = me.team
 	_enemy = 1 - _team
 	_cache = BotViewCache.of(state)
+	_cache.configure(_p.view_enemy_ticks, _p.view_unit_ticks, _p.view_jump_m)
 	_assign_role_and_lane(state, me)
 	shopper = BotShopper.new(db, _p, state.team_sides[_team], role)
 	errors.append_array(shopper.errors)
@@ -163,6 +148,7 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String, p_use_abilitie
 	_rng.seed = m.seed_value * SEED_MUL + p_seat_id * SEED_SEAT + SEED_ADD
 	unit_gun = BotUnitGun.new(duel.profile, _p, _rng)
 	duel.focus_lowest_hp = _p.focus_lowest
+	duel.goal_side_m = _lateral * _p.engage_side_frac
 	duel.view_cache = _cache
 	_path = state.lane_paths[_team][lane]
 	_last_front = _p.rally_s_m + _p.hold_back_m
@@ -221,7 +207,8 @@ func recalling() -> bool:
 # --- setup ---------------------------------------------------------------------------------------------------------
 
 ## Slot, target role, lane and lateral place: the role of the bot's place in the team; its lane is the n-th entry of its role's lane
-## list, n = how many bots before it in the team have the same role. On a lane the bots take the lateral offsets 0, +w, -w, +2w, ...
+## list, n = how many bots before it in the team have the same role. On a lane the bots take the lateral offsets +w, -w, +2w, -2w, ... (not 0:
+## the wave columns walk the centre line)
 ## (`lane_lateral_m`) in the order of the sides of their spawn places (so the paths from the HQ do not cross), and stand `lane_stagger_m`
 ## farther back each in the order of their seats.
 func _assign_role_and_lane(state: MatchState, me: TankState) -> void:
@@ -252,7 +239,7 @@ func _assign_role_and_lane(state: MatchState, me: TankState) -> void:
 	var list: Array = members[lane]
 	var offsets: Array[float] = []
 	for k in list.size():
-		offsets.append(LanePath.slot_offset(k, _p.lane_lateral_m))
+		offsets.append(LanePath.slot_offset(k + 1, _p.lane_lateral_m))   # never the centre line: that is where the wave columns walk
 	offsets.sort()
 	list.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) < float(b[1]) or (float(a[1]) == float(b[1]) and int(a[0]) < int(b[0])))
 	for k in list.size():
@@ -286,7 +273,7 @@ func _find_places(state: MatchState, me: TankState) -> void:
 					best_d = dd
 					best_lane = l
 					best_s = s
-				s += 5.0
+				s += _p.stall_sample_m
 		_depot_info[d.id] = {"lane": best_lane, "s": best_s, "dist": best_d}
 	_front.resize(state.lane_paths[_team].size())
 	_front.fill(-1.0)
@@ -329,6 +316,7 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 			near_d = d
 			near_pos = state.tanks[id].pos
 	_update_push(state, tick)
+	_update_soft_obstacles(state, me)
 	var fight_m := minf(_p.push_fight_m, _p.fight_m) if _push_open else _p.fight_m
 	if near_d <= fight_m:
 		_last_fight_tick = tick
@@ -336,7 +324,7 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	var in_shop := Shop.in_range(state, me)
 	_now = tick
 	_check_stall(state, me, tick)
-	unit_gun.pick(state, me, _cache, duel.fire_range())
+	unit_gun.pick(state, me, _cache, duel.fire_range(), m.rules)
 	# 1. recall: hurt, go back to heal (it ends by itself; the duel's own retreat is below this fraction)
 	if not _recall_on and hpf < _p.recall_hp_frac and tick >= _recall_block_until:
 		_recall_on = true
@@ -347,7 +335,7 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	# 2. a shop visit at the HQ (spawn, recall, planned trip)
 	if _visit_on and in_shop and near_d > fight_m:
 		mode = SHOP
-		duel.set_override(me, me.pos, me.heading, false, SHOP_ARRIVE_M)
+		duel.set_override(me, me.pos, me.heading, false, _p.shop_arrive_m)
 		goal = me.pos
 		return
 	# 3. a tank fight: the duel brain drives (not on a shop trip: that goes on, the guns keep firing)
@@ -368,7 +356,7 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 			trips += 1
 		mode = SHOP
 		var enemy_close := near_d <= fight_m
-		_drive_to(me, _spawn_pos, SHOP_ARRIVE_M, SimMath.heading_of(near_pos - me.pos) if enemy_close else SimMath.heading_of(_path.dir_at(0.0)),
+		_drive_to(me, _spawn_pos, _p.shop_arrive_m, SimMath.heading_of(near_pos - me.pos) if enemy_close else SimMath.heading_of(_path.dir_at(0.0)),
 				enemy_close)
 		return
 	# 5. defend the own depot / HQ
@@ -393,7 +381,7 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	if ut != null:
 		mode = UNITS
 		if me.pos.distance_to(ut.pos) < _p.unit_min_m:
-			pos = me.pos + (me.pos - ut.pos).normalized() * _p.goal_arrive_m * 4.0
+			pos = me.pos + (me.pos - ut.pos).normalized() * _p.unit_backoff_m
 			keep_front = true
 		face = SimMath.heading_of(ut.pos - me.pos)
 	_drive_to(me, pos, _p.goal_arrive_m, face, keep_front)
@@ -409,7 +397,7 @@ func _think_recall(state: MatchState, me: TankState, hpf: float, tick: int, in_s
 		if hpf >= _p.heal_until_frac:
 			_recall_on = false
 			return false
-		var arrived := me.pos.distance_to(spot["centre"]) <= float(spot["radius"]) * DEPOT_HOLD_FRAC
+		var arrived := me.pos.distance_to(spot["centre"]) <= float(spot["radius"]) * _p.depot_hold_frac
 		mode = HEAL if arrived else RECALL
 		duel.set_override(me, spot["pos"], face if arrived else SimMath.heading_of(spot["pos"] - me.pos), keep_front,
 				_p.goal_arrive_m, RETREAT if not arrived else &"")
@@ -427,11 +415,11 @@ func _think_recall(state: MatchState, me: TankState, hpf: float, tick: int, in_s
 			_recall_block_until = tick + _p.recall_cooldown_ticks
 			return false
 		mode = SHOP if _visit_on else HEAL
-		duel.set_override(me, me.pos, me.heading, false, SHOP_ARRIVE_M)
+		duel.set_override(me, me.pos, me.heading, false, _p.shop_arrive_m)
 		goal = me.pos
 		return true
 	mode = RECALL
-	duel.set_override(me, spot["pos"], face, keep_front, SHOP_ARRIVE_M, RETREAT)
+	duel.set_override(me, spot["pos"], face, keep_front, _p.shop_arrive_m, RETREAT)
 	goal = spot["pos"]
 	return true
 
@@ -449,8 +437,9 @@ func _heal_spot(state: MatchState, me: TankState) -> Dictionary:
 			best = d
 	if best == null:
 		return {"kind": "hq", "pos": _spawn_pos, "centre": _hq_pos, "radius": 0.0}
-	var spot := best.pos + Vector2.from_angle(TAU * float(slot) / float(maxi(_team_n, 1))) * best.radius_m * DEPOT_SPOT_FRAC
-	return {"kind": "depot", "pos": duel.free_spot(spot), "centre": best.pos, "radius": best.radius_m}
+	var info: Dictionary = _depot_info[best.id]
+	var dpath: LanePath = state.lane_paths[_team][int(info["lane"])]
+	return {"kind": "depot", "pos": duel.free_spot(_ring_spot(best, dpath, float(info["s"]))), "centre": best.pos, "radius": best.radius_m}
 
 
 ## Sets the duel's override to drive to [param pos] (a free spot near it), facing [param face] on arrival.
@@ -462,15 +451,15 @@ func _drive_to(me: TankState, pos: Vector2, arrive_m: float, face: float, keep_f
 ## A bot that has not moved 4 m in `stall_s` while its last goal was far drives to a point of the lane path first (`via_s` seconds): the
 ## road is clear (the waves walk it) where the duel's one-obstacle detour is caught behind a wall.
 func _check_stall(state: MatchState, me: TankState, tick: int) -> void:
-	if not _stall_pos.is_finite() or me.pos.distance_to(_stall_pos) > STALL_MOVE_M:
+	if not _stall_pos.is_finite() or me.pos.distance_to(_stall_pos) > _p.stall_move_m:
 		_stall_pos = me.pos
 		_stall_tick = tick
 		return
-	if tick - _stall_tick < _p.stall_ticks or tick < _via_until or me.pos.distance_to(goal) <= _p.goal_arrive_m + STALL_GOAL_MARGIN_M:
+	if tick - _stall_tick < _p.stall_ticks or tick < _via_until or me.pos.distance_to(goal) <= _p.goal_arrive_m + _p.stall_goal_margin_m:
 		return
 	if mode == FIGHT or mode == DEAD or mode == HEAL or (mode == SHOP and Shop.in_range(state, me)):
 		return
-	if me.pos.distance_to(_spawn_pos) < STALL_SPAWN_M:   # the crowd at the HQ exit sorts itself out (the stuck detector backs off)
+	if me.pos.distance_to(_spawn_pos) < _p.stall_spawn_m:   # the crowd at the HQ exit sorts itself out (the stuck detector backs off)
 		return
 	var best_s := 0.0
 	var best_d := INF
@@ -480,7 +469,7 @@ func _check_stall(state: MatchState, me: TankState, tick: int) -> void:
 		if d < best_d:
 			best_d = d
 			best_s = s
-		s += STALL_SAMPLE_M
+		s += _p.stall_sample_m
 	var goal_s := 0.0
 	var goal_d := INF
 	s = 0.0
@@ -489,10 +478,10 @@ func _check_stall(state: MatchState, me: TankState, tick: int) -> void:
 		if d < goal_d:
 			goal_d = d
 			goal_s = s
-		s += STALL_SAMPLE_M
+		s += _p.stall_sample_m
 	var step := signf(goal_s - best_s) * _p.via_step_m
 	# off the road: onto it first; on it: along it toward the goal
-	_via_goal = _path.pos_at(best_s if best_d > STALL_ON_ROAD_M else clampf(best_s + step, 0.0, _path.length))
+	_via_goal = _path.pos_at(best_s if best_d > _p.stall_on_road_m else clampf(best_s + step, 0.0, _path.length))
 	duel.kick(tick)
 	_via_until = tick + _p.via_ticks
 	_stall_tick = tick
@@ -534,6 +523,27 @@ func _lane_goal(state: MatchState, me: TankState, tick: int) -> Dictionary:
 		s = _last_front - _p.hold_back_m
 	s = clampf(s - _stagger, _p.rally_s_m, maxf(_path.length - _p.struct_stand_m, _p.rally_s_m))
 	return {"s": s, "pos": _path.pos_offset(s, _lateral)}
+
+
+## Allied tanks, own wave vehicles and wrecks near the bot as obstacles for the steering rays (they are everywhere on the road and
+## the hulls collide: the cause of most stuck events was a bot driving into one).
+func _update_soft_obstacles(state: MatchState, me: TankState) -> void:
+	var pos := PackedVector2Array()
+	var rad := PackedFloat32Array()
+	var reach := _p.soft_range_m
+	for t in state.tanks:
+		if t.alive and t.team == _team and t.id != seat_id and t.pos.distance_to(me.pos) <= reach:
+			pos.append(t.pos)
+			rad.append(t.def.bound_radius_m + _p.soft_margin_m)
+	for u in state.units:
+		if u.team == _team and u.is_active() and not u.is_structure() and u.pos.distance_to(me.pos) <= reach:
+			pos.append(u.pos)
+			rad.append(u.def.bound_radius_m + _p.soft_margin_m)
+	for w in state.wrecks:   # a wreck blocks the hulls too and is not in the duel's map knowledge
+		if w.center.distance_to(me.pos) <= reach:
+			pos.append(w.center)
+			rad.append(0.5 * Vector2(w.length_m, w.width_m).length() + _p.soft_margin_m)
+	duel.set_soft_obstacles(pos, rad)
 
 
 ## The team's push state: `_strong` (at least `push_min_alive` of its tanks live) and `_push_open` (the team had `push_advantage` more tanks alive
@@ -605,7 +615,7 @@ func _defend_goal(state: MatchState, me: TankState, tick: int) -> Dictionary:
 ## A place inside the ring of [param d], spread across the lane by this bot's lateral offset.
 func _ring_spot(d: DepotState, dpath: LanePath, s: float) -> Vector2:
 	var cap := d.radius_m * _p.capture_ring_frac
-	return dpath.pos_offset(s - _stagger * 0.75, clampf(_lateral, -cap, cap))
+	return dpath.pos_offset(s - _stagger * _p.ring_stagger_frac, clampf(_lateral, -cap, cap))
 
 
 ## `{mode, pos, face}` of the objective to work on: capture an enemy depot (the team's wave front is up at it, or its bunker is down),
@@ -654,16 +664,18 @@ func _objective_goal(state: MatchState, me: TankState) -> Dictionary:
 	return {"mode": ASSAULT, "pos": stand, "face": SimMath.heading_of(target.pos - stand)}
 
 
-## The enemy structure to attack: a living bunker near the enemy HQ first (nearest to the bot), else the HQ.
+## The enemy structure to attack: a living bunker near the enemy HQ first (nearest to the bot) when the bot's gun can hurt it, else the HQ.
 func _assault_target(state: MatchState, me: TankState) -> UnitState:
 	var best: UnitState = null
 	var best_d := INF
 	for u in state.units:
 		if u.team != _enemy or not u.is_structure() or not u.alive:
 			continue
-		if u.def.kind != UnitDef.KIND_BUNKER or u.pos.distance_to(_enemy_hq_pos) > HQ_GUARD_RADIUS_M:
+		if u.def.kind != UnitDef.KIND_BUNKER or u.pos.distance_to(_enemy_hq_pos) > _p.hq_guard_radius_m:
 			continue
 		var d := me.pos.distance_to(u.pos)
+		if not unit_gun.hurts(me, u, _p.struct_stand_m, _rules):
+			continue   # the gun only chips its plate: leave it, the HQ (thinner plate) is what ends the match
 		if d < best_d:
 			best_d = d
 			best = u

@@ -73,6 +73,16 @@ func test_5v5_setup_seats_and_sides() -> void:
 	assert_eq(Match.check_setup(_db, setup), PackedStringArray(), "the match can be built")
 
 
+func test_the_1v1_setup_uses_the_duel_config_teams() -> void:
+	var setup := MatchTeams.make_setup(_db, _settings("pz2", "stuart"), "lanes_01", "hq", 1, 1, 0)
+	assert_eq(setup.seats.size(), 2)
+	assert_eq(setup.seats[0]["team"], 1, "the player is on the configured team (duel.json player_team)")
+	assert_eq(setup.seats[1]["team"], 0, "the opponent on target_team")
+	var default := MatchTeams.make_setup(_db, _settings("pz2", "stuart"), "lanes_01", "hq", 1)
+	assert_eq(default.seats[0]["team"], 0)
+	assert_eq(default.seats[1]["team"], 1)
+
+
 func test_the_player_picks_the_side() -> void:
 	var setup := MatchTeams.make_setup(_db, _settings("stuart", "pz2"), "lanes_01", "hq", 5)
 	assert_eq(MatchPick.side_of(_db, setup.seats[0]["tank_id"]), "allies")

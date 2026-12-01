@@ -34,7 +34,10 @@ const SNOWBALL_MIN := 8
 const EARNED_MINUTES: Array[int] = [5, 10, 15]
 ## Lead buckets of the snowball table (lead in % of what the trailing team earned): lower edges.
 const LEAD_EDGES: Array[float] = [0.0, 5.0, 10.0, 20.0]
-const MODES: Array[String] = ["advance", "fight", "units", "capture", "defend", "recall", "heal", "shop", "dead"]
+## Every mode a [MatchBot] reports (`mode_shares` sum to 1 over them).
+const MODES: Array[String] = ["advance", "fight", "units", "capture", "assault", "defend", "recall", "heal", "shop", "dead"]
+## Match length cap (minutes) when `--minutes` is not given: the one source (`tools/batch.gd` reads it too).
+const DEFAULT_MINUTES := 30.0
 
 
 ## Problems with the options against [param db] (unknown map / level, a map without match support, too many seats); empty = fine.
@@ -79,7 +82,7 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 	var state := m.state
 	var tick_hz := m.rules.tick_hz
 	var minute_ticks := 60 * tick_hz
-	var max_ticks := roundi(float(opts.get("minutes", 30.0)) * float(minute_ticks))
+	var max_ticks := roundi(float(opts.get("minutes", DEFAULT_MINUTES)) * float(minute_ticks))
 	var n := state.tanks.size()
 	var bots: Array[MatchBot] = []
 	for seat in n:
@@ -213,7 +216,7 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 	var out := {
 		"run": run_index, "seed": run_seed, "map": str(opts.get("map", DEFAULT_MAP_ID)), "bots": "%dv%d" % [per_team, per_team],
 		"roster": str(opts.get("roster", "sides")), "swapped": swapped, "a_team": a_team, "sides": sides, "levels": levels,
-		"abilities": use_abilities, "minutes": float(opts.get("minutes", 30.0)),
+		"abilities": use_abilities, "minutes": float(opts.get("minutes", DEFAULT_MINUTES)),
 		"outcome": outcome, "winner_team": winner_team, "winner_side": sides[winner_team] if winner_team >= 0 else "",
 		"end_reason": end_reason, "length_s": _r3(float(state.tick) / float(tick_hz)), "ticks": state.tick,
 		"hq_hp_by_min": hq_hp_by_min, "hq_destroyed_s": hq_destroyed_s, "captures": captures,

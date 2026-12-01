@@ -398,7 +398,8 @@ func _make_setup() -> MatchSetup:
 	if _match_mode and not Opponent.is_none(_opponent):
 		# seats of the chosen Teams: the player + his allies against the other side (1v1: the two picks)
 		var start_name := _start_name if _start_arg else String(duel_cfg["match_start"])   # a match starts at the HQs
-		setup = MatchTeams.make_setup(_db, settings, _map_id, start_name, MatchTeams.per_team(_teams))
+		setup = MatchTeams.make_setup(_db, settings, _map_id, start_name, MatchTeams.per_team(_teams),
+				int(duel_cfg["player_team"]), int(duel_cfg["target_team"]))
 	else:
 		setup = MatchSetup.new()
 		setup.map_id = _map_id

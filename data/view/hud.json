@@ -306,11 +306,12 @@
     ]
   },
   "name_tag": {
-    "note": "Name tags over the bot tanks of a match (game/ui/hud.gd): `text` % seat id, then `role_text` % role when the bot has one, in the ally or enemy colour. Allies always (alive, on screen), enemies only while the team sees them, drawn above their HP bar and name. above_m = metres above the turret top for an ally; enemy_lift_px = pixels the tag sits above an enemy's name. The own tank is not tagged. Pixels at 1920x1080.",
+    "note": "Name tags over the bot tanks of a match (game/ui/hud.gd): `text` % seat id, then `role_text` % role when the bot has one, in the ally or enemy colour. Allies always (alive, on screen), enemies only while the team sees them, drawn above their HP bar and name. above_m = metres above the turret top for an ally; enemy_lift_px = pixels the tag sits above an enemy's name, width_px = the width the text is centred in. The own tank is not tagged. Pixels at 1920x1080.",
     "enabled": true,
     "font_size": 14,
     "above_m": 3.4,
     "enemy_lift_px": 24,
+    "width_px": 200,
     "text": "Bot %d",
     "role_text": " \u00b7 %s",
     "ally_color": [0.6, 0.82, 1.0, 1.0],
@@ -342,6 +343,8 @@
     ],
     "marker_font_size": 13,
     "tag_font_size": 13,
+    "tag_width_px": 200,
+    "tag_drop_mult": 2.4,
     "match_text": "match bots (%s): %d seats, %d with errors",
     "tag_text": "#%d %s L%d %s"
   },

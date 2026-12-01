@@ -763,10 +763,13 @@ func name_tags() -> Array[Dictionary]:
 
 
 func _draw_name_tags() -> void:
-	var size_px := int((_cfg["name_tag"] as Dictionary)["font_size"]) if _cfg.has("name_tag") else 14
+	if not _cfg.has("name_tag"):
+		return
+	var c: Dictionary = _cfg["name_tag"]
+	var width := float(c["width_px"])
 	for tag in name_tags():
 		var at: Vector2 = tag["screen"]
-		_text(Vector2(at.x - 100.0, at.y), str(tag["text"]), size_px, tag["color"], HORIZONTAL_ALIGNMENT_CENTER, 200.0)
+		_text(Vector2(at.x - width * 0.5, at.y), str(tag["text"]), int(c["font_size"]), tag["color"], HORIZONTAL_ALIGNMENT_CENTER, width)
 
 
 # --- tank anchors -------------------------------------------------------------------------------------------------
@@ -1027,8 +1030,10 @@ func _draw_match_bot_debug(c: Dictionary, pos: Vector2, color: Color) -> void:
 		var mb := (match_bots[id] as MatchBotController)
 		var s := _cam.screen_of(ViewUtil.v3(_tank_ground(id), 0.0))   # under the tank: the name tag stays readable above it
 		if s != Vector2.INF:
-			_text(s + Vector2(-100.0, float(c["tag_font_size"]) * 2.4), str(c["tag_text"]) % [id, mb.bot.role if mb.bot.role != "" else "-",
-				mb.bot.lane, String(mb.bot.mode)], int(c["tag_font_size"]), color, HORIZONTAL_ALIGNMENT_CENTER, 200.0)
+			var width := float(c["tag_width_px"])
+			_text(s + Vector2(-width * 0.5, float(c["tag_font_size"]) * float(c["tag_drop_mult"])), str(c["tag_text"]) % [id,
+				mb.bot.role if mb.bot.role != "" else "-", mb.bot.lane, String(mb.bot.mode)], int(c["tag_font_size"]), color,
+				HORIZONTAL_ALIGNMENT_CENTER, width)
 
 
 func _draw_toast_and_banner() -> void:

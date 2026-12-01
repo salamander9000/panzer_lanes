@@ -167,7 +167,7 @@ func test_a_tank_the_team_does_not_see_is_absent() -> void:
 	assert_eq(hidden["path"], same["path"], "deterministic")
 
 
-func test_an_ally_in_the_way_blocks_and_an_enemy_does_not() -> void:
+func test_an_ally_in_the_way_does_not_block() -> void:
 	var opts := {"map_mut": func(d: Dictionary) -> void:
 		d["starts"]["a"].append({"team": 0, "pos": [20, 50], "heading_deg": 0})}
 	var m := SimTestUtil.new_match(opts, [[0, "t_med"], [1, "t_med"], [0, "t_med"]])
@@ -175,8 +175,10 @@ func test_an_ally_in_the_way_blocks_and_an_enemy_does_not() -> void:
 	SimTestUtil.place(m, 2, Vector2(0, 40), 0.0)
 	SimTestUtil.place(m, 1, Vector2(0, -10), 180.0)
 	var p := ShotPreview.preview(ShotPreview.view_state(m.state, 0, [1]), m.state.tanks[0], Vector2(0, -10), m.rules)
-	assert_true(p["path_blocked"], "tank 2 (an ally) stands in the line of fire")
-	assert_eq(p["blocker"], "ally")
+	assert_false(p["path_blocked"], "tank 2 (an ally) stands in the line of fire: a shell passes through it (ADR 0034 amendment)")
+	assert_eq(p["blocker"], "")
+	assert_eq(p["end_kind"], "tank")
+	assert_eq(p["end_id"], "1", "the path ends on the enemy behind the ally")
 
 
 func test_out_of_reach_aim_lands_short() -> void:

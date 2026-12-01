@@ -81,6 +81,42 @@ func test_check_refuses_bad_options() -> void:
 
 # --- one run ------------------------------------------------------------------------------------------------------
 
+func test_mode_shares_cover_every_mode_and_sum_to_one() -> void:
+	var r := MatchBatch.run_one(_db, _opts(), 0)
+	for seat: Dictionary in r["seats"]:
+		var total := 0.0
+		for mode: String in seat["mode_shares"]:
+			assert_true(MatchBatch.MODES.has(mode), "known mode %s" % mode)
+			total += float(seat["mode_shares"][mode])
+		assert_almost_eq(total, 1.0, 0.01, "the mode shares add up to 1")
+	# every mode a bot can report is in the list (a new mode would silently drop out of the shares otherwise)
+	var m := EconomyTestUtil.new_match(_db, [[0, "pz2"], [1, "stuart"]])
+	var bot := MatchBot.new(_db, m, 0, "normal")
+	for mode: StringName in bot.mode_ticks:
+		assert_true(MatchBatch.MODES.has(String(mode)), "MODES has %s" % mode)
+	assert_true(MatchBatch.MODES.has("assault"))
+
+
+func test_jobs_2_gives_the_same_lines_as_jobs_1() -> void:
+	var dir := ProjectSettings.globalize_path("user://pl_jobs_test")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var outs: Array[String] = []
+	for jobs in [1, 2]:
+		var out := "%s/jobs%d.jsonl" % [dir, jobs]
+		var output: Array = []
+		var code := OS.execute(OS.get_executable_path(), PackedStringArray(["--headless", "--quiet", "--path",
+				ProjectSettings.globalize_path("res://"), "--script", "res://tools/batch.gd", "--", "match", "--bots", "2v2", "--runs", "2",
+				"--seed", "5", "--minutes", "0.2", "--jobs", str(jobs), "--out", out, "--quiet"]), output, true)
+		assert_eq(code, 0, "batch --jobs %d exits 0" % jobs)
+		outs.append(FileAccess.get_file_as_string(out))
+	assert_false((outs[0] as String).is_empty())
+	assert_eq(outs[1], outs[0], "--jobs 2 merges to the same lines as --jobs 1")
+	assert_eq((outs[0] as String).strip_edges().split("\n").size(), 2)
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + f)
+	DirAccess.remove_absolute(dir)
+
+
 func test_run_line_has_the_keys_and_is_consistent() -> void:
 	var r := MatchBatch.run_one(_db, _opts(), 0)
 	for key: String in ["run", "seed", "map", "bots", "roster", "swapped", "a_team", "sides", "levels", "abilities", "minutes", "outcome",
