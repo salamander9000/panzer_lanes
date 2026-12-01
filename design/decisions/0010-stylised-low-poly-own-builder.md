@@ -24,3 +24,11 @@ simple code; consistency is the real problem.
 
 ## Consequences
 - Adding or changing a tank = edit a spec and rebuild, same quality every time; no CC BY credit burden.
+
+## Amendment (2026-12-01, David): textured, weathered, realistic colours
+After the realism pass (A19): "more detail is fine, but just plain colour on top of it does not sell 'tank'". The
+look moves from flat palette colours toward **painted, weathered textures and realistic colours**, at roughly the level
+of *Steel Division* (not War Thunder): baked ambient occlusion, edge wear / chipping, dust and mud, rust and grime
+streaks, period paint tones (optionally camouflage), markings, normal detail for welds / castings. Shapes stay ours,
+from the builder; the textures come from our own bake step plus CC0 materials. Proved first on the Pz IV G and M4
+(look study, David approves), then rolled out to every tank and wave unit. Performance must allow a 5v5 match.

@@ -38,7 +38,7 @@ game is; the ADRs say *why* and who decided.
 | [0007](0007-roles-tiers-modules-inventory.md) | Roles x tiers; tier up + modules + inventory; progression resets each match | Accepted (partly superseded by 0019) | David |
 | [0008](0008-call-ins.md) | Call-ins: artillery, airstrike, AT-plane overwatch | Accepted | David |
 | [0009](0009-sides-allies-vs-germany.md) | Allies (US, UK, USSR) vs Germany, late war; asymmetry model open | Accepted (asymmetry model open) | David |
-| [0010](0010-stylised-low-poly-own-builder.md) | Stylised low-poly (not too low) from our own Blender builder; no humans | Accepted | David + architect |
+| [0010](0010-stylised-low-poly-own-builder.md) | Stylised low-poly (not too low) from our own Blender builder; no humans (amended 2026-12-01: textured, weathered, realistic colours) | Accepted | David + architect |
 | [0011](0011-vs-ai-first-lan-later.md) | Player vs AI first, AI-vs-AI batches for balance, LAN later | Accepted | David |
 | [0012](0012-match-length.md) | Match length target ~40 min | Accepted | David |
 | [0013](0013-lean-process-public-repo.md) | Lean process: worktree per task, verification levels; public repo licence rules | Accepted | architect |
