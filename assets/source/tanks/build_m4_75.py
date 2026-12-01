@@ -150,7 +150,8 @@ def build_part(node, p):
 	  edges are broken like the pz4g's instead of continuous pinstripes;
 	- `worn_bands` (broken by the same share, `break` per band): faces of the part whose normal lies in a band take `paint` (a worn line along the crest of a
 	  rounded edge). Band metric = n.z / |(n.axis, n.z)| with |n.axis| > 0.2 (axis x: side-to-roof shoulders,
-	  axis y with `sign`: deck-to-rear edge), or `z` (face centre height range, e.g. a turret roof rim)."""
+	  axis y with `sign`: deck-to-rear edge), or `z` (face centre height range, e.g. a turret roof rim); optional
+	  `x_max` / `z_min` (face centre limits) end a band on a clean face column / row."""
 	brk = p.get("edge_break", EDGE_BREAK[0])
 	if not p.get("edge_paint") and not p.get("worn_bands") and not brk and p.get("edge_wear", True):
 		return pz.build_part(node, p)
@@ -187,6 +188,8 @@ def build_part(node, p):
 			c = f.calc_center_median()
 			h = math.sin(round(c.x, 4) * 39.346 + round(c.y, 4) * 11.135 + round(c.z, 4) * 83.155) * 43758.5453
 			if h - math.floor(h) < bb:  # broken like the bevel edges
+				continue
+			if abs(c.x) > band.get("x_max", 99.0) or c.z < band.get("z_min", -99.0):  # end the band on a clean face column / row
 				continue
 			if band.get("axis") == "z":
 				ok = lo <= c.z <= hi and (band.get("any_normal") or n.z > 0.2)

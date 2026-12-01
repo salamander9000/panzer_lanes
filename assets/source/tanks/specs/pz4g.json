@@ -1407,16 +1407,16 @@
   },
   {
    "name": "jack_l",
-   "_doc": "real: jack on the left front fender (drawing top view: cylinder y 1.75-2.10 at x -1.04..-1.20; kept ahead of the superstructure front)",
+   "_doc": "real: jack on the left front fender (drawing top view: cylinder y 1.75-2.10 at x -1.04..-1.20; kept ahead of the superstructure front and of the front-plates kit cheek plate)",
    "type": "cyl",
    "p0": [
     -1.12,
-    1.9,
+    2.0,
     1.365
    ],
    "p1": [
     -1.12,
-    2.13,
+    2.23,
     1.365
    ],
    "r": 0.065,
@@ -1428,12 +1428,12 @@
    "type": "box",
    "min": [
     -1.44,
-    1.72,
+    1.69,
     1.295
    ],
    "max": [
     -1.29,
-    2.04,
+    2.01,
     1.4
    ],
    "paint": "wood_dark",

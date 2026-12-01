@@ -236,20 +236,25 @@ strength = Godot ambient energy with the sky colours as the background. SSAO is 
 
 - Track link blocks and guide horns are fixed geometry while the track texture scrolls (accepted, round 1); the track
   texture is the generic 64 px link tile since realism r1 (shared with the M4).
-- Not modelled: Notek light (no photo or drawing of its place on this G in the cache; the drawing's right front fender
-  item is unidentified), Zimmerit, tools detail beyond blocks; bolts are small pyramids that only read close up.
+- Not modelled: Notek light (left out, David 2026-12-01; the drawing's right front fender item is drawn as a plain
+  box), Zimmerit, tool detail beyond blocks, bolts (the pyramid bolts were dropped in realism r2).
 - Weathering is only a mask in the vertex alpha; the look depends on the Godot tank shader (the Blender preview mixes
-  60 % towards flat dust / mud colours and is only a hint).
+  the mask 1:1 towards flat dust / mud colours and is only a hint).
 - Camo is box-projected: small seams where a bevel switches between side and top projection (the edge-wear twin uses
   the same projection, so the light edge lines follow the patches).
 - Edge highlights only exist where the spec asks for a bevel: lathes (cupola, wheels, barrel, muzzle brake) and
   unbevelled small parts have none; at the game camera the line is sub-pixel, the plane lighting does most of the work.
 - Antenna on the hull roof right rear sits inside the sweep of the turret Schuerzen kit (the real H moved it to the
-  rear deck); needs a Hull variant or a kit-dependent antenna position.
+  rear deck) and, pre-existing, also inside the bare turret's bin sweep (traverse about 32-83 deg) and the gun's
+  (233-242 deg); the real one folded into its trough. Needs a Hull variant / kit-dependent antenna position, or a
+  folding antenna in the view.
+- Deck crate (realism r2) is cut by the barrel at -10 deg depression over the rear (traverse 173-191 deg); not seen
+  today (the view never depresses the gun), would show with a wreck's gun droop (joins B019).
+- Hull Schuerzen kit: the right hanger arms rest 3 cm into the antenna trough (left as is, reads as resting on it).
 - Turret side vision port on the gunner's side only (late-G practice; the Kubinka photo shows the other side).
 - At 200 m the turret separates mainly through light and shadow (the recommended in-game light) and the dark ring
   band; under the current flat game light it stays weak.
-- 13.0k triangles (above the 10k aim; realism r1 +0.9k, mostly the B053 bevels).
+- 12.8k triangles (12,786; above the 10k aim; realism r1 +0.9k for the B053 bevels, r2 -0.2k).
 
 ## Rebuild
 
@@ -353,11 +358,12 @@ hull skirts 1,612, turret skirt 804):
 
 | Gun | no kits | + front kit | + Schuerzen | all-on |
 |---|---|---|---|---|
-| L/24 | 12,354 | 13,346 | 14,770 | 15,762 |
-| L/43 | 12,698 | 13,690 | 15,114 | 16,106 |
-| L/48 (base) | 12,786 | 13,778 | 15,202 | 16,194 |
+| L/24 | 12,354 | 13,250 | 14,770 | 15,666 |
+| L/43 | 12,698 | 13,594 | 15,114 | 16,010 |
+| L/48 (base) | 12,786 | 13,682 | 15,202 | 16,098 |
 
-(Realism r2 base; front kit without its pyramid bolts: plates 132.)
+(Realism r2 base; front kit = links 764 (upper row 9 links, gaps over the brake cowls) + plates 132 without the
+pyramid bolts.)
 
 **Hit box** (data terms, measured on the kit meshes): Schuerzen: `shape.hull.width_m` 2.88 -> **3.33** (plates;
 3.36 over the hanger straps); turret over the skirt 2.54 wide (2.60 with hinges), 3.03 long (1.14 ahead of the ring to 1.89
@@ -464,3 +470,11 @@ base markings would need a Hull_ / Turret_ variant (not worth it).
   dusty vs clean, dark vs muddy tyres.
 - **Model realism round 2** (modeller, 2026-12-01): all of the fix-now list (see [Model realism](#model-realism-2026-11-30));
   12,786 triangles. Notek left out (David via the orchestrator). Waits for a fresh critic.
+- **Model realism round 2 critic** (critic-expert, `critic_round2.md`): ready for David. Fixed before the commit
+  (no further round): the hull Schuerzen hanger arm / brace on the left moved into the V between the spare wheels
+  (y -0.09, brace on the rack plate's top edge; the right one stays at y +0.05); the upper link row of the track-links
+  kit leaves a gap over each brake cowl (links at 0, +-0.14, +-0.28, +-0.42, +-0.80; 13 -> 9 links); left jack block
+  3 cm back, left jack 10 cm forward (3 cm still met the front-plates cheek plate). `critic_r2/overlap.py ... kits`:
+  none of these left; what remains is the same plate-on-plate contact the approved kits had plus the antenna trough
+  under the right hanger arms and the antenna in the turret skirt's sweep (known gaps). The shader grain finding
+  (fix now 3) is for the shader, not the model.

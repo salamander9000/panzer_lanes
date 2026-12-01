@@ -5891,22 +5891,56 @@
     },
     {
      "name": "turret_lifting_eye",
-     "type": "obox",
-     "c": [
-      0.82,
-      -0.55,
-      2.42
+     "_doc": "turret lifting ring: proud round-bar loop on the rear side wall",
+     "type": "cyl",
+     "p0": [
+      0.8,
+      -0.49,
+      2.4
      ],
-     "size": [
-      0.04,
-      0.1,
-      0.08
+     "p1": [
+      0.95,
+      -0.505,
+      2.41
      ],
-     "rot": [
-      0,
-      0,
-      20
+     "r": 0.016,
+     "segs": 4,
+     "caps": false,
+     "mirror": true
+    },
+    {
+     "name": "turret_lifting_eye",
+     "type": "cyl",
+     "p0": [
+      0.95,
+      -0.505,
+      2.41
      ],
+     "p1": [
+      0.95,
+      -0.595,
+      2.41
+     ],
+     "r": 0.016,
+     "segs": 4,
+     "mirror": true
+    },
+    {
+     "name": "turret_lifting_eye",
+     "type": "cyl",
+     "p0": [
+      0.95,
+      -0.595,
+      2.41
+     ],
+     "p1": [
+      0.8,
+      -0.61,
+      2.4
+     ],
+     "r": 0.016,
+     "segs": 4,
+     "caps": false,
      "mirror": true
     },
     {
@@ -6314,7 +6348,9 @@
       ],
       "size": 0.4,
       "node": "Turret",
-      "sub": 1
+      "sub": 1,
+      "lift": 0.008,
+      "_doc": "lift 8 mm: at 4 mm the faceted shell poked through the projected star (two pinholes)"
      },
      {
       "c": [
@@ -6334,7 +6370,8 @@
       ],
       "size": 0.4,
       "node": "Turret",
-      "sub": 1
+      "sub": 1,
+      "lift": 0.008
      }
     ]
    }

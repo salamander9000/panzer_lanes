@@ -87,6 +87,12 @@ uniform float edge_curvature_min = 8.0;
 uniform float edge_curvature_max = 20.0;
 /// Extra grain and mottle on cast surfaces (multiplier added to 1).
 uniform float cast_grain_boost = 0.8;
+/// Extra detail-normal strength on cast surfaces (multiplier added to 1): flat plates keep a faint grain_normal,
+/// cast turrets / mantlets get the pitted look (critic pz4g round 2: strong normals read as stucco on flat sheet).
+uniform float cast_normal_boost = 1.3;
+/// No cast boost above this curvature band (rad per metre): barrels and other thin cylinders are not cast.
+uniform float cast_curvature_cut_lo = 4.0;
+uniform float cast_curvature_cut_hi = 6.0;
 /// Roughness taken off worn edges (bevels).
 uniform float edge_gloss = 0.12;
 
@@ -118,6 +124,9 @@ uniform float decal_lum_hi = 0.75;
 uniform vec4 mud_color : source_color = vec4(0.27, 0.22, 0.17, 1.0);
 uniform float mud_opacity = 0.6;
 uniform float mud_roughness = 0.62;
+/// Mud thins on bevelled edges (wheel-hub rims, plate edges near the ground: rubbed clean), as a fraction of the mud.
+/// Uses the curvature edge estimate, so it fades with camera distance like the other edge effects.
+uniform float mud_edge_clear = 0.5;
 /// Noise breakup of the coverage (0 = smooth gradient, 1 = all patches) and the softness of the patch edges.
 uniform float weather_breakup = 0.65;
 uniform float weather_softness = 0.22;
@@ -135,6 +144,14 @@ uniform float tread_sheen_gloss = 0.3;
 uniform float tread_sheen_metal = 0.35;
 /// Grime along the belt: +- fraction of the value from the macro noise.
 uniform float tread_grime = 0.18;
+/// Mud on the track keeps the link pattern (critic m4 round 2): the mud colour is scaled by the track texture's
+/// luminance over tread_mud_lum_ref (linear; ~ the texture median) by tread_mud_detail (0 = flat mud, 1 = full),
+/// and dark texels (link gaps, linear luminance below tread_mud_gap_lo..hi) lose tread_mud_gap_clear of the mud.
+uniform float tread_mud_lum_ref = 0.07;
+uniform float tread_mud_detail = 0.8;
+uniform float tread_mud_gap_lo = 0.02;
+uniform float tread_mud_gap_hi = 0.06;
+uniform float tread_mud_gap_clear = 0.4;
 
 varying float weather_mask;
 varying vec3 obj_pos;
@@ -198,7 +215,8 @@ void fragment() {
 		float dp = max(length(fwidth(world_pos)), 1e-4);
 		float curv = dn / dp;
 		float edge = smoothstep(edge_curvature_min, edge_curvature_max, curv) * near;
-		float cast = smoothstep(cast_curvature_min, cast_curvature_max, curv) * (1.0 - edge) * near;
+		float cast = smoothstep(cast_curvature_min, cast_curvature_max, curv)
+				* (1.0 - smoothstep(cast_curvature_cut_lo, cast_curvature_cut_hi, curv)) * (1.0 - edge) * near;
 		float amp = 1.0 + cast_grain_boost * cast;
 
 		float paint_lum = dot(base, vec3(0.2126, 0.7152, 0.0722));
@@ -228,7 +246,13 @@ void fragment() {
 		float dust = smoothstep(n, n + weather_softness, dust_amt * (1.0 + weather_softness));
 		float mud = smoothstep(n, n + weather_softness, mud_amt * (1.0 + weather_softness));
 		dust *= dust_opacity * realism * (1.0 - decal);
-		mud *= mud_opacity * realism;
+		mud *= mud_opacity * realism * (1.0 - mud_edge_clear * edge);
+		vec3 mud_rgb = mud_color.rgb * (0.85 + 0.3 * grain);
+		if (tread) {
+			float tl = dot(tex, vec3(0.2126, 0.7152, 0.0722));
+			mud *= 1.0 - tread_mud_gap_clear * (1.0 - smoothstep(tread_mud_gap_lo, tread_mud_gap_hi, tl));
+			mud_rgb *= mix(1.0, tl / max(tread_mud_lum_ref, 1e-4), tread_mud_detail);
+		}
 		vec3 dusted = mix(base, dust_color.rgb, dust);
 		float lift = dot(dusted, vec3(0.2126, 0.7152, 0.0722)) / max(paint_lum, 1e-4);
 		if (lift > weather_max_lift && paint_lum < dot(dust_color.rgb, vec3(0.2126, 0.7152, 0.0722))) {
@@ -236,12 +260,12 @@ void fragment() {
 		}
 		base = dusted;
 		rough = mix(rough, dust_roughness, dust);
-		base = mix(base, mud_color.rgb * (0.85 + 0.3 * grain), mud);
+		base = mix(base, mud_rgb, mud);
 		rough = mix(rough, mud_roughness, mud);
 		metal *= 1.0 - max(dust, mud);
 
 		if (!tread) {
-			vec3 n2 = tri_normal(obj_pos, n_obj, w, grain_scale_m, grain_normal * realism * near * (1.0 - 0.6 * max(dust, mud)) * amp);
+			vec3 n2 = tri_normal(obj_pos, n_obj, w, grain_scale_m, grain_normal * realism * near * (1.0 - 0.6 * max(dust, mud)) * (1.0 + cast_normal_boost * cast));
 			vec3 dn_obj = n2 - n_obj;
 			NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * dn_obj, 0.0)).xyz);
 		}

@@ -3,7 +3,7 @@
 - Made by: artist for m4-model
 - What: M4A1 (75) Sherman, Pressed Steel Car mid production (Aug 1943), reference-driven model built with the blueprint-plane method: `assets/models/tanks/m4_75.glb`
 - Source / licence: own work; references linked only, never committed
-- Status: pending David; realism pass round 2 (2026-12-01, modeller for model-realism) waiting for a critic
+- Status: pending David; realism pass: critic-expert round 2 "ready for David", build-fault fixes applied (2026-12-01)
 
 **For David** (side-by-side sheets, local only, not in git): look at
 `/data/panzer_lanes/review/2026-11-30_m4_75_model/01_compare_photos.png` first (model next to the museum photos), then
@@ -73,6 +73,22 @@ Renders: `/data/art/work/panzer_lanes/model_realism/m4_75/round2/`.
   near its rear corners: built so; the star (0.70 m, was 0.82) sits on the door clear of the hinges and the rear seam.
 - Checked: T23 + 76 mm at -12 deg clears the M4A2 glacis links and the M4A1 glacis fittings (round2 sheets 21 / 22);
   rear heading at the game camera (20).
+
+### Build faults after critic-expert round 2 (2026-12-01)
+
+Critic-expert round 2 (`/data/art/work/panzer_lanes/model_realism/m4_75/critic_r2/critic_round2.md`): ready for
+David; three cheap build faults fixed without a further critic round: the turret-side stars lift 8 mm (the faceted
+shell poked through at 4 mm: two pinholes each); `turret_lifting_eye` is a proud round-bar loop on the rear side
+wall (was a half-sunk box reading as a dark dent); the deck-to-rear worn band ends on the face column at |x| 0.97
+(band key `x_max`), so it no longer runs down the rounded lower rear corners as a saw-tooth. 14,332 triangles.
+Renders `/data/art/work/panzer_lanes/model_realism/m4_75/r3/`.
+
+## Designed parts
+
+None on the base: every part follows the drawing or a photo (References). In the variants, the **T23** (76 mm) and
+**M4(105)** turrets on the small-hatch cast M4A1 hull are **game combinations of real parts**: each turret, gun and
+mount is real and built from its own references (Variants below), but the M4A1(76)W used a different 47 deg cast hull
+and the 105 came on welded hulls; the shop lets any configuration sit on this hull. Nothing on them is invented.
 
 ## Look at these first (model only; the repo is public, so no third-party image is embedded)
 
@@ -235,17 +251,17 @@ WheelsR under Hull mat res://assets/textures/tanks/tank_palette.tres
 
 ## Triangles
 
-| Node | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Realism 1 | Realism 2 |
-|---|---|---|---|---|---|---|---|
-| Hull | 2,698 | 2,902 | 2,984 | 3,564 | 3,730 | 4,542 | 4,008 |
-| Turret | 1,156 | 1,202 | 1,150 | 1,214 | 1,222 | 1,466 | 1,358 |
-| Gun | 444 | 444 | 444 | 444 | 512 | 650 | 590 |
-| TrackL / TrackR | 1,396 each | 1,616 each | 1,568 each | 1,568 each | 1,520 each | 1,520 each | 1,520 each |
-| WheelsL / WheelsR | 2,688 each | 2,836 each | 2,816 each | 2,908 each | 2,676 each | 2,748 each | 2,652 each |
-| **Total** | **12,466** | **13,452** | **13,346** | **14,174** | **13,856** | **15,194** | **14,300** |
+| Node | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Realism 1 | Realism 2 | Final |
+|---|---|---|---|---|---|---|---|---|
+| Hull | 2,698 | 2,902 | 2,984 | 3,564 | 3,730 | 4,542 | 4,008 | 4,008 |
+| Turret | 1,156 | 1,202 | 1,150 | 1,214 | 1,222 | 1,466 | 1,358 | 1,390 |
+| Gun | 444 | 444 | 444 | 444 | 512 | 650 | 590 | 590 |
+| TrackL / TrackR | 1,396 each | 1,616 each | 1,568 each | 1,568 each | 1,520 each | 1,520 each | 1,520 each | 1,520 each |
+| WheelsL / WheelsR | 2,688 each | 2,836 each | 2,816 each | 2,908 each | 2,676 each | 2,748 each | 2,652 each | 2,652 each |
+| **Total** | **12,466** | **13,452** | **13,346** | **14,174** | **13,856** | **15,194** | **14,300** | **14,332** |
 
-Realism 2: small-fitting bevels off again, fewer strip bolts / loop and scoop segments; loadouts 14,300 (base) to
-16,832 (T23, M4A2, both kits). Realism 1: +1.3k, about two thirds from bevels the spec always named but the build skipped (B053), the rest from the
+Final: turret lifting loops (+32); loadouts 14,332 (base) to 16,832 (T23, M4A2, both kits). Realism 2: small-fitting
+bevels off again, fewer strip bolts / loop and scoop segments. Realism 1: +1.3k, about two thirds from bevels the spec always named but the build skipped (B053), the rest from the
 deck parts, links, loops, bolts and the rounder gun shield; the hidden collar cap, scoop bevels and small-fitting
 bevels were cut to stay near 15k.
 
@@ -271,7 +287,8 @@ bevels were cut to stay near 15k.
 Same as the pz4g ([pz4g Lighting](../pz4g/README.md#lighting)): approval renders with `render_views.py` `APPROVAL`
 (Cycles, AgX, key sun 3.6 W/m2 turned 22 deg away from the visible tank end, sky fill 0.42); game views with the
 recommended in-game light `INGAME` (DirectionalLight3D (-48, -75, 0), energy 1.6, shadows, sky ambient 0.6, AgX,
-SSAO), not yet applied in Godot (B036).
+SSAO). That light is in the game: `data/view/world.json` `light`, applied by `game/view/world_light.gd` (see
+[art_style "In game"](../../specs/art_style.md#in-game-2026-11-30)).
 
 ## Known gaps
 
@@ -299,7 +316,7 @@ realism pass:
   from above: the real VVSS wheel is 9 in wide).
 - Game camera: low ground contrast far out (no camo; only the stars carry it); the gun is a thin stick from above at
   heading 1.
-- Not wired into the game yet: the glb is not referenced by `data/view/models.json` (later game-side task).
+- In the game: `data/view/models.json` lists `m4_75` (base glb + `m4_75_variants.glb` assembled per loadout by the view).
 
 ## Rebuild
 
@@ -334,7 +351,7 @@ are in `/data/art/work/panzer_lanes/model_realism/m4_75/tools/` (work dir, not i
   ([ADR 0025](../../decisions/0025-model-variants-parts-glb.md), [ADR 0024](../../decisions/0024-upgrades-change-the-model.md));
   spec `assets/source/tanks/specs/m4_75_variants.json` (written by the scratch generator
   `/data/art/work/panzer_lanes/model_variants/m4/tools/make_variants_spec.py`)
-- Status: pending David; realism pass round 2 (2026-12-01, modeller for model-realism) waiting for a critic
+- Status: pending David; realism pass: critic-expert round 2 "ready for David", build-fault fixes applied (2026-12-01)
 - For David: `/data/panzer_lanes/review/2026-11-30_model_variants/02_m4_variants.png` (game camera + close-ups), then
   `03_m4a2_vs_photo.png` (M4A2 hull vs photos and the drawing overlay) and `04_t23_vs_photo.png`; model-only copies
   here: `variants_game_view.png`, `variants_closeup.png`
@@ -490,7 +507,9 @@ negative (the M4A2 parts use -GL_DEG). `Hull_m4a1` is a base copy and carries th
   as tape, small-part bevels (15.2k), boxy shield side outline, deck star over the seam; larger depression render.
 - **Realism pass round 2** (modeller, 2026-12-01): all five fixed (see "Round 2"), one-door deck per the photos,
   14,300 tris. Left: the cream dashes on the hull crests (David's question), B049 (thin gun from above), B056 (105
-  outline, side kit as scoped); shader look (dust colour, streaks) is the artist's. Critic: pending.
+  outline, side kit as scoped); shader look (dust colour, streaks) is the artist's. **Critic-expert**: ready for
+  David; three cheap build faults (star pinholes, sunk turret lifting eye, saw-tooth band end) fixed after it without
+  a further round ("Build faults after critic-expert round 2"), 14,332 tris.
 - **Edge-highlight oscillation (question for David)**: R1 pale lines too strong ("painted trim") -> R2 soft twin, none
   visible -> R3 continuous worn bands read as pinstripes -> R4 / R5 broken bevels too sparse, then "cream dashes /
   tape". The critics disagree on the target; David's eye decides how strong and how continuous the worn edges on an

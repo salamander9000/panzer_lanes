@@ -377,3 +377,36 @@ terrain-clutter and opposing-heading evidence await integration.
 
 Allowed: hotf's CC0 Poly Haven textures and CC0 / CC BY sounds with their credit lines (copy them into
 `CREDITS.md`). Not: hotf's Sketchfab tank models (different style), anything from `/data/art/archive/`.
+
+### Realism pass (2026-12-01)
+
+pz4g and m4_75 one step more real, same family (ROADMAP 5.1, pending David: [pz4g](../models/pz4g/README.md),
+[m4_75](../models/m4_75/README.md), [ADR 0035](../decisions/0035-shared-tank-surface-shader.md)). The recipe every new
+tank copies:
+
+- **Shared surface shader**: `tank_palette.tres` / `tank_track.tres` are ShaderMaterials on
+  `assets/textures/tanks/tank_surface.gdshader` (contract `albedo_texture`, `albedo_tint`, `uv_offset`, `roughness`,
+  `metallic`, `specular`; set per tank through `ViewUtil.set_tint` / `set_scroll_v`). On top of palette x vertex RGB:
+  object-space triplanar steel grain (1.0 m tiles, +-3 % value) and mottle (2.6 m, +-1.5 %, stretched 3x on side faces
+  into streaks) from `tank_detail.png` (512 px, CC0 ambientCG Metal029 grain + own noise; built by
+  `assets/source/textures/build_tank_detail.py`); cast grain from curvature (0.5-2 rad/m, none above ~6 rad/m so
+  barrels stay smooth); glossier bevels; warm tan dust (max 30 %, thinning above 1 m to ~15 % on tops) and wet mud
+  (below 0.8 m, 0.68) from the baked mask; decal-bright cells (stars, numbers) stay clean; detail normals fade out by
+  70 m, so the game camera sees value / colour only. On the track the detail follows the scroll and the link gaps stay
+  dark under mud. All values are uniforms in the two `.tres`; `realism = 0` is the old flat look.
+- **Weathering mask** (`build_tank.py` `finalize`, opt-in `paint.weathering` in the spec, defaults in `palette.json`
+  `weathering`): vertex alpha = 1 - mask (alpha 1 = clean, the default for every model without the key). Terms: low
+  mud band (`mud`, `mud_z`, `mud_high`), dust on upward faces (`dust_up`, `up_z`), under-faces (`under`), base `dust`,
+  hash breakup, per-node factors (`nodes`, `node_min`), per-paint floors (`paint_min`). Targets: tops ~0.3, turret roof
+  <= 0.2, tracks / tyres 0.6-0.7, lower hull 0.4-0.5, markings ~0.35. Check in Godot with
+  `assets/source/tanks/check_weathering.gd`; Blender preview `render_views.py --weathering preview` (a hint only).
+- **Track texture**: `palette.json` `track_texture.kind: "links"`, 64 px per link (gap + pin, end connectors, raised
+  bar with a worn edge, recesses, centre guide, dirt); shared by steel and rubber-block tracks.
+- **Bevels on boxes**: the per-tank modules must update normals before bevelling (pz4g B053 / m4 had the same skip);
+  `bevel_skip` (pz4g) / no bevel on small fittings; no edge wear on parts under ~5 cm (`edge_wear: false`, m4 module)
+  so thin rims don't read as tape; no pyramid bolts.
+- **Shapes**: only real parts from the drawing / photos that read at the game camera (fender tools as 3-6 px blocks,
+  spare wheels, deck items, cast-shield rounding); check kit clearance with a sweep script.
+- **Palette** (additive): `weather_dust` 90, `weather_mud` 91, `exhaust_rust` 92.
+- **Budget**: pz4g 12,786 tris (was 12,060), m4_75 14,332 (was 13,856); +1 texture 512 px RGBA8 (~1.4 MB with mips),
+  same draw calls (two shared materials); ~9 extra texture reads per tank pixel.
