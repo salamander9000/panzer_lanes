@@ -15,6 +15,7 @@
 #        winner, kill score, length, stuck, errors; the first team to the kill score of data/rules/skirmish.json wins)
 #   tools/batch.sh match [--runs 20] [--seed 1] [--map lanes_01] [--bots 5v5] [--level normal] [--level-a L] [--level-b L]
 #        [--minutes 30] [--roster sides|mirror] [--mirror-side germany|allies] [--swap on|off] [--abilities on|off]
+#        [--waves off|light|normal] [--range short|medium|long]   (ADR 0045: the Waves option of the match, default normal here; the range preset, default short)
 #        [--jobs N] [--first-run K] [--out file.jsonl] [--print-lines] [--quiet]
 #     Every seat is a MatchBot (tier 0 stock tanks of its side, seats interleave the teams). Run i uses seed S+i; --swap on (default)
 #     swaps which team plays which side in odd runs. --minutes is the time-out (a match ends when an HQ falls). One JSON line per run goes to

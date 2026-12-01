@@ -287,9 +287,10 @@ const _VIEW_DUEL_SCHEMA: Dictionary = {
 	"max_sim_ms_per_frame": "nonneg",   # StepBudget: time budget of the catch-up ticks of a frame (0 = no time limit)
 	"default_loadouts?": "obj",   # tank id -> {gun?, kit?, engine?}: checked in _check_view_references
 	"sandbox_pen_spread_frac?": "frac",   # the sandbox pen spread switch's value (SandboxSettings)
-	"sandbox_readout_range_m?": "nonneg",   # the loadout panel reads the penetration numbers at this distance
 	"maps?": "arr",   # start panel map choices {id, label, default_start, camera_margin_m?}: _check_view_references
 	"default_mode": "enum:duel|match|skirmish",   # start panel Mode / --mode= default
+	"default_waves?": "str",             # ADR 0045: the Waves option's default (an id of `waves`); cross-checked with rules/match.json in _check_view_references
+	"waves?": "arr",                     # the start panel Waves choices {id, label}
 	"match_start": "str",                # the start scenario of a match (checked against the map in the duel scene)
 }
 
@@ -714,9 +715,6 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"update_hz": "pos",
 		"far_zoom": "frac",
 		"third_person_compact_m": "pos",
-		"distance_band_m": "pos",
-		"band_hysteresis_m": "nonneg",
-		"ref_pen_range_m": "nonneg",
 		"hp_per_segment": "int+",
 		"big_hp_threshold": "int+",
 		"big_hp_per_segment": "int+",
@@ -868,7 +866,6 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 			"rear": "str",
 		},
 		"gun_template": "str",
-		"gun_template_no_range": "str",
 		"magazine_template": "str",
 		"casemate_template": "str",
 	},
@@ -2332,6 +2329,21 @@ func _check_view_references() -> void:
 			var starts: Variant = _maps[map_id].get("starts")
 			if starts is Dictionary and not (starts as Dictionary).has(start):
 				_err("view/duel.json", "default_start", "map '%s' has no start '%s'" % [map_id, start])
+		var wave_ids: Array[String] = MatchRules.wave_profile_ids(_rules["match"]) if _rules.has("match") else ([] as Array[String])
+		var waves: Variant = duel.get("waves")
+		if waves is Array and not wave_ids.is_empty():
+			var seen_ids: Array[String] = []
+			for i in (waves as Array).size():
+				var w: Variant = waves[i]
+				if not (w is Dictionary) or not ((w as Dictionary).get("id") is String) or not ((w as Dictionary).get("label") is String):
+					_err("view/duel.json", "waves[%d]" % i, "expected an object {id, label}, got %s" % _describe(w))
+				elif not wave_ids.has(w["id"]):
+					_err("view/duel.json", "waves[%d].id" % i, "'%s' is not a waves profile of rules/match.json (%s)" % [w["id"], ", ".join(wave_ids)])
+				else:
+					seen_ids.append(w["id"])
+			var dw: Variant = duel.get("default_waves")
+			if dw is String and not seen_ids.has(dw):
+				_err("view/duel.json", "default_waves", "'%s' is not one of the waves choices" % dw)
 		var choices: Variant = duel.get("maps")
 		if choices is Array:
 			var listed: Dictionary = {}
@@ -3860,6 +3872,7 @@ const _MATCH_RULES_SCHEMA: Dictionary = {
 	"release_spacing_s": "pos",
 	"composition": "arr",
 	"wave_growth": {"slot": "str", "every_s": "pos", "add_per_lane": "int0", "max_add": "int0"},
+	"wave_profiles?": "obj",   # ADR 0045: id -> the top-level keys it replaces (the Waves option); checked in _check_match_rules
 	"sides": {"germany": "obj", "allies": "obj"},
 	"default_sides": "strs",
 	"structures": {"hq": "str", "bunker": "str", "labels?": "obj"},
@@ -4069,29 +4082,23 @@ func _check_ranges_references() -> void:
 						_err(rel, "%s.statuses.%s" % [block, id], "'%s' is not a number key of the status" % str(k))
 
 
-## Cross-key checks of `rules/match.json`: composition entries, side tables, respawn list.
+## Cross-key checks of `rules/match.json`: composition entries, side tables, respawn list, the waves profiles (ADR 0045).
 func _check_match_rules(d: Dictionary, rel: String) -> void:
-	var comp: Variant = d.get("composition")
-	if comp is Array:
-		for i in (comp as Array).size():
-			var e: Variant = comp[i]
-			var path := "composition[%d]" % i
-			if not (e is Dictionary):
-				_err(rel, path, "expected an object {slot, count, every_n_waves?}, got %s" % _describe(e))
+	_check_wave_block(d, rel, "")
+	var profiles: Variant = d.get("wave_profiles")
+	if profiles is Dictionary:
+		for id: String in profiles:
+			var path := "wave_profiles." + id
+			if id == "off" or id == "normal":
+				_err(rel, path, "'off' and 'normal' are built in (normal = the top-level keys, off = no waves)")
+			var pr: Variant = profiles[id]
+			if not (pr is Dictionary):
+				_err(rel, path, "expected an object (the keys it replaces), got %s" % _describe(pr))
 				continue
-			_check_obj(e, {"slot": "enum:" + "|".join(_MATCH_SLOTS), "count": "int+", "every_n_waves?": "int+"}, rel, path)
-	var sw: Variant = d.get("super_waves")
-	if sw is Dictionary and (sw as Dictionary).get("add") is Array:
-		var add: Array = (sw as Dictionary)["add"]
-		for i in add.size():
-			var path := "super_waves.add[%d]" % i
-			if not (add[i] is Dictionary):
-				_err(rel, path, "expected an object {slot, count}, got %s" % _describe(add[i]))
-				continue
-			_check_obj(add[i], {"slot": "enum:" + "|".join(_MATCH_SLOTS), "count": "int+"}, rel, path)
-	var growth: Variant = d.get("wave_growth")
-	if growth is Dictionary and (growth as Dictionary).get("slot") is String and not _MATCH_SLOTS.has(growth["slot"]):
-		_err(rel, "wave_growth.slot", "'%s' is not one of %s" % [growth["slot"], ", ".join(_MATCH_SLOTS)])
+			_check_obj(pr, {"first_wave_s?": "nonneg", "wave_interval_s?": "pos", "release_spacing_s?": "pos", "composition?": "arr",
+				"wave_growth?": {"slot": "str", "every_s": "pos", "add_per_lane": "int0", "max_add": "int0"},
+				"super_waves?": {"lane_reach_m?": "pos", "add?": "arr", "hp_mult?": "pos", "damage_mult?": "pos"}}, rel, path)
+			_check_wave_block(pr, rel, path + ".")
 	var sides: Variant = d.get("sides")
 	if sides is Dictionary:
 		for side: String in sides:
@@ -4129,6 +4136,32 @@ func _check_match_rules(d: Dictionary, rel: String) -> void:
 		for label: String in (st as Dictionary)["labels"]:
 			if not ((st as Dictionary)["labels"][label] is String):
 				_err(rel, "structures.labels." + label, "expected a unit id string")
+
+
+## The composition, super wave and growth entries of [param d] (the file, or one of its waves profiles at [param prefix]).
+func _check_wave_block(d: Dictionary, rel: String, prefix: String) -> void:
+	var comp: Variant = d.get("composition")
+	if comp is Array:
+		for i in (comp as Array).size():
+			var e: Variant = comp[i]
+			var path := prefix + "composition[%d]" % i
+			if not (e is Dictionary):
+				_err(rel, path, "expected an object {slot, count, every_n_waves?}, got %s" % _describe(e))
+				continue
+			_check_obj(e, {"slot": "enum:" + "|".join(_MATCH_SLOTS), "count": "int+", "every_n_waves?": "int+"}, rel, path)
+	var sw: Variant = d.get("super_waves")
+	if sw is Dictionary and (sw as Dictionary).get("add") is Array:
+		var add: Array = (sw as Dictionary)["add"]
+		for i in add.size():
+			var path := prefix + "super_waves.add[%d]" % i
+			if not (add[i] is Dictionary):
+				_err(rel, path, "expected an object {slot, count}, got %s" % _describe(add[i]))
+				continue
+			_check_obj(add[i], {"slot": "enum:" + "|".join(_MATCH_SLOTS), "count": "int+"}, rel, path)
+	var growth: Variant = d.get("wave_growth")
+	if growth is Dictionary and (growth as Dictionary).get("slot") is String and not _MATCH_SLOTS.has(growth["slot"]):
+		_err(rel, prefix + "wave_growth.slot", "'%s' is not one of %s" % [growth["slot"], ", ".join(_MATCH_SLOTS)])
+
 
 
 ## References between `rules/match.json`, `units/` and the maps: every unit id it names exists with the right kind and side, and every

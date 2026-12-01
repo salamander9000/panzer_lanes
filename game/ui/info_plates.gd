@@ -5,7 +5,7 @@ extends RefCounted
 ## the sight rule of [StatCards]: allies always, an enemy only while the team sees it (the layer filters by [SightView]); this file
 ## only turns one tank into numbers and places the boxes. Every number is the sim's own: the armour numbers and verdicts are
 ## [method Armour.expected] with your gun (the same call as the ALT cards, [method StatCards.card_for]), the pen is
-## [method GunDef.pen_at], the damage [method GunDef.base_damage]. Style and numbers: `hud.json` `info_plates`.
+## [method GunDef.pen_of] (flat, ADR 0045), the damage [method GunDef.base_damage]. Style and numbers: `hud.json` `info_plates`.
 
 ## The values of the "Info plates" setting.
 const MODES: Array[String] = ["full", "compact", "off"]
@@ -41,44 +41,31 @@ static func short_name(tank_id: String, full_name: String, cfg: Dictionary) -> S
 	return full_name if full_name.length() <= n else full_name.substr(0, maxi(n - 1, 1)) + "…"
 
 
-## The distance the armour verdicts are judged at: [param distance_m] rounded to a multiple of [param band_m], so a colour only changes when
-## the enemy crosses a band edge. [param prev_m] = the answer of the last call for this tank (negative = none): it is kept while
-## the distance stays within half a band plus [param hyst_m] of it, so an enemy hovering at an edge does not flicker.
-static func band_distance(distance_m: float, band_m: float, prev_m: float, hyst_m: float) -> float:
-	if prev_m >= 0.0 and absf(distance_m - prev_m) <= band_m * 0.5 + hyst_m:
-		return prev_m
-	return roundf(distance_m / band_m) * band_m
-
-
 ## The plate of [param t] for the player [param own_id], or `{}` when it gets none (the own tank, a dead tank). Does not check the sight rule
 ## (the caller passes allies and the enemies [SightView] has). Returns `{id, enemy, name, hp, max_hp, seg_total, seg_filled, hp_text,
-## armour: [{label, text, verdict}], gun_text, band_m, key}`:
+## armour: [{label, text, verdict}], gun_text, key}`:
 ## - `armour` the three faces, `text` the effective armour square-on in mm; `verdict` (`pen` / `partial` / `none`, [StatCards]) only
-##   for an enemy, for your current gun (own tank's own prepared shot included) at [param prev_band_m] re-quantised
-##   ([method band_distance]); `""` for an ally;
-## - `gun_text` "pen / damage": the tank's own gun's pen at `ref_pen_range_m` and its damage per shot (per round for a magazine gun);
-## - `band_m` the distance the verdicts were judged at (-1 for an ally), to be passed back as [param prev_band_m];
+##   for an enemy, for your current gun (own tank's own prepared shot included; penetration is flat, so the distance does not matter);
+##   `""` for an ally;
+## - `gun_text` "pen / damage": the tank's own gun's flat pen and its damage per shot (per round for a magazine gun);
 ## - `key` changes whenever anything a plate shows changes (the layer re-measures a plate only then).
-static func content(match: Match, own_id: int, t: TankState, db: DataDB, hud_cfg: Dictionary, prev_band_m: float = -1.0) -> Dictionary:
+static func content(match: Match, own_id: int, t: TankState, db: DataDB, hud_cfg: Dictionary) -> Dictionary:
 	if t.id == own_id or not t.alive:
 		return {}
 	var cfg: Dictionary = hud_cfg["info_plates"]
 	var own := match.state.tanks[own_id]
 	var enemy := t.team != own.team
-	var band := -1.0
-	if enemy:
-		band = band_distance(own.pos.distance_to(t.pos), float(cfg["distance_band_m"]), prev_band_m, float(cfg["band_hysteresis_m"]))
 	var labels: Dictionary = (hud_cfg["stat_cards"] as Dictionary)["face_labels"]
 	var armour: Array[Dictionary] = []
 	for face in StatCards.FACES:
-		# the plate square-on (h = 0), the same call as the ALT cards; the distance only matters for the verdict
-		var e := Armour.expected(own.def.gun, maxf(band, 0.0), t.def, face, 0.0, match.rules.armour, own.mods.prep_ammo)
+		# the plate square-on (h = 0), the same call as the ALT cards
+		var e := Armour.expected(own.def.gun, 0.0, t.def, face, 0.0, match.rules.armour, own.mods.prep_ammo)
 		var verdict := ""
 		if enemy:
 			verdict = StatCards.VERDICT_PEN if e["result"] == "pen" else (StatCards.VERDICT_PARTIAL if e["result"] == "partial" else StatCards.VERDICT_NONE)
 		armour.append({"label": str(labels[face]), "text": str(roundi(float(e["effective_mm"]))), "verdict": verdict})
 	var gun := t.def.gun
-	var pen := roundi(gun.pen_at(float(cfg["ref_pen_range_m"]), gun.default_ammo))
+	var pen := roundi(gun.pen_of(gun.default_ammo))
 	var dmg := roundi(gun.base_damage(gun.default_ammo))
 	var seg := segments(t.hp, t.max_hp, cfg)
 	var name := short_name(t.tank_id, str(db.tank(t.tank_id).get("name", t.tank_id)), cfg)
@@ -87,7 +74,7 @@ static func content(match: Match, own_id: int, t: TankState, db: DataDB, hud_cfg
 	for a in armour:
 		key += "|%s%s" % [a["text"], a["verdict"]]
 	return {"id": t.id, "enemy": enemy, "name": name, "hp": t.hp, "max_hp": t.max_hp, "seg_total": seg.x, "seg_filled": seg.y,
-		"hp_text": str(t.hp), "armour": armour, "gun_text": gun_text, "band_m": band, "key": key}
+		"hp_text": str(t.hp), "armour": armour, "gun_text": gun_text, "key": key}
 
 
 # --- which size, which tank is aimed ----------------------------------------------------------------------------------

@@ -194,7 +194,7 @@ func test_enemy_card_colours_each_face_by_what_your_gun_does_at_this_distance() 
 	assert_true(c["enemy"])
 	assert_eq(_verdicts(c), ["pen", "pen", "pen"] as Array[String])
 	assert_eq([c["armour"][0]["mm"], c["armour"][1]["mm"], c["armour"][2]["mm"]], [100, 50, 20], "square-on, no slope")
-	assert_almost_eq(float(c["pen_mm"]), 125.0, 0.01, "its gun's pen at this distance to us")
+	assert_almost_eq(float(c["pen_mm"]), 125.0, 0.01, "its gun's flat pen")
 	assert_eq(c["damage"], 100)
 	p = _pair(130.0, 0.0, false, 85.0)   # pen 85 mm: partial on the front (r 0.85), pen on the side
 	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
@@ -258,24 +258,18 @@ func test_dead_tanks_get_no_card() -> void:
 	assert_true(StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"]).is_empty())
 
 
-func test_own_card_has_no_verdict_and_its_pen_is_at_the_aim_point() -> void:
+func test_own_card_has_no_verdict_and_its_pen_is_the_flat_one() -> void:
 	var p := _pair(50.0, 0.0, false, 100.0)
 	var m: Match = p["match"]
-	var pivot := m.state.tanks[0].pivot()
-	var c := StatCards.card_for(m, 0, 0, p["db"], p["sight"], pivot + Vector2(0, -100))
+	var c := StatCards.card_for(m, 0, 0, p["db"], p["sight"])
 	assert_true(c["own"])
 	assert_eq(_verdicts(c), ["", "", ""] as Array[String], "no colouring on your own plates")
-	assert_almost_eq(float(c["distance_m"]), 100.0, 0.01)
-	assert_almost_eq(float(c["pen_mm"]), 100.0, 0.01, "pen at the aim distance")
+	assert_almost_eq(float(c["pen_mm"]), 100.0, 0.01, "the gun's flat pen, no aim point needed (ADR 0045)")
+	assert_false(c.has("distance_m"), "no distance on a card: the pen does not depend on it")
 	assert_eq(c["hp"], 600)
-	c = StatCards.card_for(m, 0, 0, p["db"], p["sight"], pivot + Vector2(0, -900))
-	assert_almost_eq(float(c["distance_m"]), 100.0, 0.01, "an aim beyond the range counts at the range (100 m in the fixture)")
-	assert_almost_eq(float(c["pen_mm"]), 100.0, 0.01, "the pen is flat: the same at the range")
-	c = StatCards.card_for(m, 0, 0, p["db"], p["sight"])
-	assert_eq(c["pen_mm"], -1.0, "no aim point: no pen")
 
 
-func test_an_ally_card_has_no_verdict_but_shows_its_own_gun_at_our_distance() -> void:
+func test_an_ally_card_has_no_verdict_but_shows_its_own_gun() -> void:
 	var p := _pair(50.0, 0.0, true)
 	var m: Match = p["match"]
 	SimTestUtil.place(m, 1, Vector2(20, 0), 0.0)
@@ -283,7 +277,7 @@ func test_an_ally_card_has_no_verdict_but_shows_its_own_gun_at_our_distance() ->
 	assert_false(c.is_empty())
 	assert_false(c["enemy"])
 	assert_eq(_verdicts(c), ["", "", ""] as Array[String])
-	assert_almost_eq(float(c["distance_m"]), 20.0, 0.01)
+	assert_almost_eq(float(c["pen_mm"]), 140.0, 0.01, "its own gun's flat pen")
 
 
 func test_real_tank_card_names_the_tank_configuration_and_kit() -> void:
@@ -328,7 +322,7 @@ func test_card_rows_colour_the_armour_values_by_verdict() -> void:
 	layer.setup(hud_cfg, _db)
 	var vc: Dictionary = hud_cfg["stat_cards"]["verdict_colors"]
 	var card := {"own": false, "enemy": true, "title": "T", "loadout_line": "", "hp": 5, "max_hp": 10, "gun_name": "G",
-		"pen_mm": 90.0, "damage": 40, "distance_m": 55.0,
+		"pen_mm": 90.0, "damage": 40,
 		"armour": [{"face": "front", "mm": 100, "verdict": "none"}, {"face": "side", "mm": 50, "verdict": "partial"},
 			{"face": "rear", "mm": 20, "verdict": "pen"}]}
 	var rows := layer.rows(card)
@@ -338,7 +332,7 @@ func test_card_rows_colour_the_armour_values_by_verdict() -> void:
 	assert_eq(armour_row[2]["color"], ViewUtil.color(vc["partial"]))
 	assert_eq(armour_row[3]["color"], ViewUtil.color(vc["pen"]))
 	assert_string_contains(armour_row[1]["text"], "100")
-	assert_eq(rows[2][0]["text"], "G: pen 90 mm @ 55 m · dmg 40")
+	assert_eq(rows[2][0]["text"], "G: pen 90 mm · dmg 40")
 	assert_eq(rows[0][1]["text"], "   HP 5 / 10")
 	assert_gt(layer.card_size(card).x, float(hud_cfg["stat_cards"]["min_width_px"]) - 1.0)
 
@@ -400,8 +394,8 @@ func test_another_tanks_prepared_ammo_does_not_change_its_card() -> void:
 	assert_eq(after["pen_mm"], before["pen_mm"], "the enemy's pen is its default ammo's")
 	assert_eq(after["damage"], before["damage"])
 	m.state.tanks[0].mods.prep_ammo = "apcr"   # your own prepared shot does count (own gun fires it)
-	var own := StatCards.card_for(m, 0, 0, p["db"], p["sight"], m.state.tanks[0].pivot() + Vector2(0, -50))
-	assert_eq(own["pen_mm"], m.state.tanks[0].def.gun.pen_at(50.0, "apcr"))
+	var own := StatCards.card_for(m, 0, 0, p["db"], p["sight"])
+	assert_eq(own["pen_mm"], m.state.tanks[0].def.gun.pen_of("apcr"))
 
 
 func test_hud_drops_the_spread_sample_cache_on_bind_and_unbind() -> void:

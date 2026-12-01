@@ -182,6 +182,12 @@ func _fit() -> void:
 
 
 ## Fills the spread preview choice from `hud.json` `spread_preview.presets` (entries `{mode, label}`).
+## The match's range preset for the loadout readouts (ranges and sights, ADR 0045).
+func set_range_preset(preset: String) -> void:
+	if _sandbox != null:
+		_sandbox.set_range_preset(preset)
+
+
 func set_spread_presets(presets: Array) -> void:
 	_spread.clear()
 	_spread_modes.clear()

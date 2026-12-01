@@ -83,7 +83,8 @@ static func _check_skirmish(db: DataDB, map_id: String, seats_per_team: Array[in
 
 ## Fills [param state] (tanks already placed) for match mode.
 ## A [param skirmish] gets the rules of `rules/skirmish.json` and nothing else: no lane paths, structures or depots (ADR 0043).
-static func setup(state: MatchState, db: DataDB, rules: SimRules, skirmish: bool = false) -> void:
+## [param waves]: the waves profile of a lane match (`MatchSetup.waves`, ADR 0045).
+static func setup(state: MatchState, db: DataDB, rules: SimRules, skirmish: bool = false, waves: String = "normal") -> void:
 	state.match_mode = true
 	if skirmish:
 		state.match_rules = MatchRules.from_skirmish(db.rules("skirmish"), rules.tick_hz)
@@ -103,7 +104,7 @@ static func setup(state: MatchState, db: DataDB, rules: SimRules, skirmish: bool
 			most = maxi(most, n)
 		state.kill_target = state.match_rules.kills_to_win(most)
 		return
-	var mr := MatchRules.from_dict(db.rules("match"), rules.tick_hz)
+	var mr := MatchRules.from_dict(db.rules("match"), rules.tick_hz, waves)
 	state.match_rules = mr
 	for id in mr.unit_ids():
 		state.unit_defs[id] = UnitDef.from_dict(id, db.unit(id), rules)

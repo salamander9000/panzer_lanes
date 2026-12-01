@@ -198,8 +198,7 @@
     },
     "armour_label": "Armour",
     "face_labels": {"front": "F", "side": "S", "rear": "R"},
-    "gun_template": "{gun}: pen {pen} mm @ {dist} m · dmg {damage}",
-    "gun_template_no_range": "{gun}: dmg {damage}",
+    "gun_template": "{gun}: pen {pen} mm · dmg {damage}",
     "magazine_template": "Magazine {rounds} × {damage} dmg · every {interval} s · clip reload {reload} s",
     "casemate_template": "Casemate, arc ±{arc}°"
   },
@@ -364,14 +363,11 @@
     "duration_s": 1.8
   },
   "info_plates": {
-    "note": "Always-on info plates over every drawn tank except your own (game/ui/info_plates.gd content + layout, info_plates_layer.gd drawing; ADR 0043, concept design/concepts/hud_redesign_ww2_2026-12-01). Pixels at the 1920x1080 base (the 1440p mockup x 0.75). default_mode = full | compact | off at the start (pause menu 'Info plates', CLI --info-plates=). Full plate: top line in the team colour (tank_marker ally / enemy colour), name (short_names by tank id, else the data name cut to name_max_chars) tinted with the name_tag colour, the gun's pen at ref_pen_range_m and damage per shot (per round for a magazine gun), HP as grey segments (one per hp_per_segment HP, one per big_hp_per_segment above big_hp_threshold max HP) with the HP number, and the armour F / S / R in mm (effective square-on, the numbers of the ALT cards). An ENEMY's armour numbers are coloured by what your gun does to that face (stat_cards.verdict_colors: green pen, yellow partial, red = no pen, which also gets a strike-through): judged at the distance rounded to distance_band_m (band_hysteresis_m keeps it from flickering at a band edge). Compact plate: segments + HP number only. The content is rebuilt update_hz times a second and cached; every frame only the positions are projected. Crowding: follow camera at zoom >= far_zoom (third person: tanks farther than third_person_compact_m) draw compact plates; the aimed tank (the one the aim line is on, else the nearest to the reticle within aimed_radius_px) always has the full plate, drawn on top with a white border; a plate that would cover your own tank (own_clear_pad_px) flips below its tank; of two overlapping plates the one farther from the reticle collapses to compact, then moves up (down for a flipped one) by stack_gap_px steps; a plate under the cursor / reticle fades to cursor_fade_alpha. While the ALT cards show, the plates are hidden. The plates replace the enemy HP bar and the bot name tags over the tanks; blinded_lift_px lifts the BLINDED tag above the plate. Floating hit text (CHIP, PARTIAL, PEN ...) that would print over a plate moves sideways beside it, hit_text_gap_px from the plate.",
+    "note": "Always-on info plates over every drawn tank except your own (game/ui/info_plates.gd content + layout, info_plates_layer.gd drawing; ADR 0043, concept design/concepts/hud_redesign_ww2_2026-12-01). Pixels at the 1920x1080 base (the 1440p mockup x 0.75). default_mode = full | compact | off at the start (pause menu 'Info plates', CLI --info-plates=). Full plate: top line in the team colour (tank_marker ally / enemy colour), name (short_names by tank id, else the data name cut to name_max_chars) tinted with the name_tag colour, the gun's flat pen and damage per shot (per round for a magazine gun), HP as grey segments (one per hp_per_segment HP, one per big_hp_per_segment above big_hp_threshold max HP) with the HP number, and the armour F / S / R in mm (effective square-on, the numbers of the ALT cards). An ENEMY's armour numbers are coloured by what your gun does to that face (stat_cards.verdict_colors: green pen, yellow partial, red = no pen, which also gets a strike-through). Penetration is flat (ADR 0045), so the colours do not change with the distance. Compact plate: segments + HP number only. The content is rebuilt update_hz times a second and cached; every frame only the positions are projected. Crowding: follow camera at zoom >= far_zoom (third person: tanks farther than third_person_compact_m) draw compact plates; the aimed tank (the one the aim line is on, else the nearest to the reticle within aimed_radius_px) always has the full plate, drawn on top with a white border; a plate that would cover your own tank (own_clear_pad_px) flips below its tank; of two overlapping plates the one farther from the reticle collapses to compact, then moves up (down for a flipped one) by stack_gap_px steps; a plate under the cursor / reticle fades to cursor_fade_alpha. While the ALT cards show, the plates are hidden. The plates replace the enemy HP bar and the bot name tags over the tanks; blinded_lift_px lifts the BLINDED tag above the plate. Floating hit text (CHIP, PARTIAL, PEN ...) that would print over a plate moves sideways beside it, hit_text_gap_px from the plate.",
     "default_mode": "full",
     "update_hz": 10,
     "far_zoom": 0.7,
     "third_person_compact_m": 45,
-    "distance_band_m": 25,
-    "band_hysteresis_m": 4,
-    "ref_pen_range_m": 100,
     "hp_per_segment": 100,
     "big_hp_threshold": 800,
     "big_hp_per_segment": 200,

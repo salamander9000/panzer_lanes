@@ -25,6 +25,11 @@ var _range_label: Label = Label.new()
 var _range_wanted: Dictionary = {}   # mode -> the Range entry it shows (its data default, `--range=`, or the last pick in that mode)
 ## `--range=` of the command line (a preset id): it is the start entry of every mode; "" = each mode's default (`rules/ranges.json` `defaults`).
 var range_override: String = ""
+## `duel.json` `waves` (`{id, label}`, set before [method setup]) and the entry to pre-select: the Waves option of Mode Match (ADR 0045; `--waves=`); empty = no option.
+var waves_choices: Array = []
+var default_waves: String = ""
+var _waves: OptionButton = OptionButton.new()   # Mode Match: off | light | normal (`MatchSetup.waves`)
+var _waves_label: Label = Label.new()
 var _wanted_match_teams: int = -1   # the Teams entry each of the two modes starts with (their defaults), and the Mode the panel is in
 var _wanted_skirmish_teams: int = -1
 var _last_mode: String = "duel"
@@ -110,6 +115,7 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 			_last_mode = mode
 			if _range.item_count > 0:
 				_range.select(int(_range_wanted.get(mode, 0)))
+				_sandbox.set_range_preset(selected_range())
 		if mode == "match":
 			_pick_match_map()
 		elif mode == "skirmish":
@@ -146,8 +152,18 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 			var want := range_override if range_override in range_ids else RangePresets.default_for(db, mode)
 			_range_wanted[mode] = maxi(range_ids.find(want), 0)
 		_range.select(int(_range_wanted[default_mode]))
-		_range.item_selected.connect(func(i: int) -> void: _range_wanted[selected_mode()] = i)
+		_sandbox.set_range_preset(selected_range())
+		_range.item_selected.connect(func(i: int) -> void:
+			_range_wanted[selected_mode()] = i
+			_sandbox.set_range_preset(selected_range()))
 		pairs.insert(3 if _tier.item_count > 0 else 2, ["Range", _range])
+	for i in waves_choices.size():
+		_waves.add_item(str((waves_choices[i] as Dictionary)["label"]))
+		_waves.set_item_metadata(i, str((waves_choices[i] as Dictionary)["id"]))
+		if str((waves_choices[i] as Dictionary)["id"]) == default_waves:
+			_waves.select(i)
+	if _waves.item_count > 0:
+		pairs.append(["Waves", _waves])
 	if _teams.item_count > 0:
 		pairs.insert(1, ["Teams", _teams])
 	if not _maps.is_empty():
@@ -162,7 +178,7 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 	for pair: Array in pairs:
 		if pair[1] == _mode:
 			_mode.select(maxi(_mode_index(default_mode), 0))
-		var l := _teams_label if pair[1] == _teams else (_tier_label if pair[1] == _tier else (_range_label if pair[1] == _range else Label.new()))
+		var l := _teams_label if pair[1] == _teams else (_tier_label if pair[1] == _tier else (_range_label if pair[1] == _range else (_waves_label if pair[1] == _waves else Label.new())))
 		l.text = pair[0]
 		var cell := HBoxContainer.new()   # label and option wrap together
 		cell.add_theme_constant_override("separation", 12)
@@ -197,7 +213,7 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 			_selected_opponent()))
 	box.add_child(go)
 	if selected_mode() == "match":
-		_pick_match_map(false)   # a given map that hosts a match stays (the Teams size is capped instead)
+		_pick_match_map(not map_supports_match(selected_map()))   # a given map that hosts a match stays (the Teams size is capped instead); else the first map for the default Teams (lanes_01, 3v3)
 	elif selected_mode() == "skirmish" and not map_supports_skirmish(selected_map()):
 		_pick_skirmish_map()
 	_sync_mode()
@@ -216,6 +232,11 @@ func selected_tier() -> int:
 ## The chosen Range preset id (`short` / `medium` / `long`; "short" without a Range option, i.e. without `rules/ranges.json`).
 func selected_range() -> String:
 	return RangePresets.DEFAULT if _range.item_count == 0 else String(_range.get_item_metadata(maxi(_range.selected, 0)))
+
+
+## The chosen Waves id (`off`, `light`, `normal`; "" without a Waves option). Only used in Mode Match.
+func selected_waves() -> String:
+	return "" if _waves.item_count == 0 else String(_waves.get_item_metadata(maxi(_waves.selected, 0)))
 
 
 ## The index of Mode [param mode] in the Mode option (-1 when it is not offered).
@@ -304,6 +325,8 @@ func _sync_mode() -> void:
 	_start.disabled = selected_mode() == "match" or selected_mode() == "skirmish"
 	_tier_label.visible = selected_mode() == "skirmish"
 	_tier.visible = selected_mode() == "skirmish"
+	_waves_label.visible = selected_mode() == "match"   # the waves of a lane match only
+	_waves.visible = selected_mode() == "match"
 	_range_label.visible = true   # every mode has the Range option (ADR 0045: the lane match too)
 	_range.visible = true
 	_sync_teams()

@@ -8,12 +8,14 @@ extends RefCounted
 ## Options (dictionary): `map` (default `lanes_01`), `per_team` (N of NvN, default 5), `roster` (`sides`: germany vs allies; `mirror`: both
 ## teams the same side, `mirror_side` germany by default), `seed` (run i uses `seed + i`), `level_a` / `level_b` (`easy|normal|hard`; **a** = the
 ## first side of the roster, germany in `sides`; in `mirror` a is the group that plays team 0 in the even runs), `minutes` (time-out), `swap`
-## (true: odd runs put group a on team 1 and group b on team 0, because the map is not symmetric), `abilities` (bots use Q / E, default true).
+## (true: odd runs put group a on team 1 and group b on team 0, because the map is not symmetric), `abilities` (bots use Q / E, default true),
+## `waves` (`normal` | `light` | `off`, ADR 0045; default `normal`), `range` (the range preset, default `short`).
 ##
 ## Result keys (all about one run; sorted by the JSON writer): `run, seed, map, bots, roster, swapped, a_team, sides [side of team 0, 1],
 ## levels [level of team 0, 1], abilities, minutes, outcome` (`win` / `draw` = both HQs fell in the same tick / `timeout`), `winner_team`
 ## (-1 none), `winner_side`, `end_reason` (`hq_destroyed` / `timeout`), `length_s`, `ticks`, `hq_hp_by_min` (per team, HP at every whole minute),
-## `hq_destroyed_s` (per team, null = stood), `captures` (`[[s, depot, team], ...]`), `first_capture_s`, `depot_hold_s` (per team, summed over depots),
+## `waves` / `range` (the options, ADR 0045), `first_shot_s` (the first shot of any tank), `first_tank_hit_s` (the first hit of a tank on an enemy tank), `first_unit_hit_s`
+## (the first hit of a tank on a wave vehicle; all null = none), `hq_destroyed_s` (per team, null = stood), `captures` (`[[s, depot, team], ...]`), `first_capture_s`, `depot_hold_s` (per team, summed over depots),
 ## `gold_lead_8min` (team 0's gold earned minus team 1's at minute 8, null when the match ended before), `seats` and `teams` (see below).
 ## Per seat (index = seat = tank id): `team, side, role, lane, tank_start, tank_end, tier_end, crew_level, earned_by_min` (gold earned so far at every
 ## whole minute: gold now + gold spent so far - start gold; passive income is silent, so earned = total beyond the `gold` events), `earned_end,
@@ -104,6 +106,9 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 	for d in state.depots:
 		depot_owner[d.id] = [d.owner, 0]
 	var hold_ticks: Array[int] = [0, 0]
+	var first_shot_tick := -1        # first contact (ADR 0045): the first shot of any tank, the first hit of a tank on an enemy tank, on a wave vehicle
+	var first_tank_hit_tick := -1
+	var first_unit_hit_tick := -1
 	var end_reason := "timeout"
 	var outcome := "timeout"
 
@@ -118,6 +123,8 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 			match e.type:
 				&"shot_fired":
 					_bump(seats[int(d["tank"])], "shots")
+					if first_shot_tick < 0:
+						first_shot_tick = e.tick
 				&"shell_hit":
 					var owner := int(d["owner"])
 					var target := int(d["target"])
@@ -126,10 +133,15 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 						if damage > 0 and first_hit[target] < 0:
 							first_hit[target] = e.tick
 						if owner >= 0 and state.tanks[owner].team != state.tanks[target].team:
+							if first_tank_hit_tick < 0:
+								first_tank_hit_tick = e.tick
 							_bump(seats[owner], "hits")
 							seats[owner]["damage_dealt"] = int(seats[owner]["damage_dealt"]) + damage
 					elif owner >= 0:
 						seats[owner]["damage_units"] = int(seats[owner]["damage_units"]) + damage
+						var hit_unit := state.unit(int(d.get("unit", -1)))
+						if first_unit_hit_tick < 0 and hit_unit != null and not hit_unit.is_structure():
+							first_unit_hit_tick = e.tick
 				&"tank_destroyed":
 					var victim := int(d["tank"])
 					var by := int(d["by"])
@@ -221,6 +233,10 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		"end_reason": end_reason, "length_s": _r3(float(state.tick) / float(tick_hz)), "ticks": state.tick,
 		"hq_hp_by_min": hq_hp_by_min, "hq_destroyed_s": hq_destroyed_s, "captures": captures,
 		"first_capture_s": captures[0][0] if not captures.is_empty() else null,
+		"waves": str(opts.get("waves", "normal")), "range": str(opts.get("range", RangePresets.DEFAULT)),
+		"first_shot_s": _r3(float(first_shot_tick) / float(tick_hz)) if first_shot_tick >= 0 else null,
+		"first_tank_hit_s": _r3(float(first_tank_hit_tick) / float(tick_hz)) if first_tank_hit_tick >= 0 else null,
+		"first_unit_hit_s": _r3(float(first_unit_hit_tick) / float(tick_hz)) if first_unit_hit_tick >= 0 else null,
 		"depot_hold_s": [_r3(float(hold_ticks[0]) / float(tick_hz)), _r3(float(hold_ticks[1]) / float(tick_hz))],
 	}
 	var team_earned: Array[int] = [0, 0]
@@ -296,8 +312,11 @@ static func _sides(opts: Dictionary, swapped: bool) -> Array[String]:
 
 
 static func _setup(db: DataDB, opts: Dictionary, swapped: bool) -> MatchSetup:
-	return MatchSeats.make_setup(db, str(opts.get("map", DEFAULT_MAP_ID)), int(opts.get("per_team", DEFAULT_PER_TEAM)),
+	var setup := MatchSeats.make_setup(db, str(opts.get("map", DEFAULT_MAP_ID)), int(opts.get("per_team", DEFAULT_PER_TEAM)),
 		_sides(opts, swapped), {}, "hq")
+	setup.waves = str(opts.get("waves", "normal"))   # ADR 0045: off | light | normal (`--waves`)
+	setup.range_preset = str(opts.get("range", RangePresets.DEFAULT))
+	return setup
 
 
 static func _new_seat() -> Dictionary:
@@ -363,6 +382,9 @@ static func summarise(runs: Array[Dictionary]) -> Dictionary:
 	var reasons := {}
 	var lengths: Array[float] = []
 	var first_caps: Array[float] = []
+	var first_shots: Array[float] = []
+	var first_tank_hits: Array[float] = []
+	var first_unit_hits: Array[float] = []
 	var hq_kills: Array[float] = []
 	var hold := [0.0, 0.0]
 	var earned_at := {}      # minute -> role -> Array[float]
@@ -409,6 +431,12 @@ static func summarise(runs: Array[Dictionary]) -> Dictionary:
 		lengths.append(float(r.get("length_s", 0.0)))
 		if r.get("first_capture_s") != null:
 			first_caps.append(float(r["first_capture_s"]))
+		if r.get("first_shot_s") != null:
+			first_shots.append(float(r["first_shot_s"]))
+		if r.get("first_tank_hit_s") != null:
+			first_tank_hits.append(float(r["first_tank_hit_s"]))
+		if r.get("first_unit_hit_s") != null:
+			first_unit_hits.append(float(r["first_unit_hit_s"]))
 		for kill_s: Variant in r.get("hq_destroyed_s", [null, null]):
 			if kill_s != null:
 				hq_kills.append(float(kill_s))
@@ -511,6 +539,11 @@ static func summarise(runs: Array[Dictionary]) -> Dictionary:
 	out["end_reasons"] = reasons
 	out["length_s"] = stats(lengths)
 	out["first_capture_s"] = stats(first_caps)
+	out["first_shot_s"] = stats(first_shots)
+	out["first_tank_hit_s"] = stats(first_tank_hits)
+	out["first_unit_hit_s"] = stats(first_unit_hits)
+	out["waves"] = str(first.get("waves", "normal"))
+	out["range"] = str(first.get("range", RangePresets.DEFAULT))
 	out["hq_kill_s"] = stats(hq_kills)
 	out["depot_hold_s_mean"] = [_r3(float(hold[0]) / float(n)), _r3(float(hold[1]) / float(n))]
 	var earned_out := {}
@@ -604,6 +637,8 @@ static func summary_lines(s: Dictionary) -> PackedStringArray:
 		", ".join(sides) if not sides.is_empty() else "-", w["by_group"]["a"], w["by_group"]["b"], decided])
 	out.append("end reasons: " + _kv(s["end_reasons"]))
 	out.append("match length s: " + _stat_text(s["length_s"]))
+	out.append("first contact s (waves %s, range %s): first shot of a tank %s; first tank hit on an enemy tank %s; first tank hit on a wave vehicle %s" % [
+		str(s.get("waves", "normal")), str(s.get("range", "short")), _stat_text(s["first_shot_s"]), _stat_text(s["first_tank_hit_s"]), _stat_text(s["first_unit_hit_s"])])
 	out.append("first depot capture s: " + _stat_text(s["first_capture_s"]) + "; HQ kill s: " + _stat_text(s["hq_kill_s"])
 		+ "; depot holding s per run: team 0 %.0f, team 1 %.0f" % [float(s["depot_hold_s_mean"][0]), float(s["depot_hold_s_mean"][1])])
 	out.append("")

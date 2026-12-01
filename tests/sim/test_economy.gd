@@ -108,9 +108,10 @@ func test_wave_gold_radius_edge_and_nobody_near() -> void:
 	var m := _match()
 	m.state.tanks[0].pos = Vector2(0, 0)
 	m.state.tanks[1].pos = Vector2(250, 100)
-	var u := EconomyTestUtil.add_unit(m, "m8_greyhound", 1, Vector2(120, 0))   # exactly 120 m away
+	var radius := float(_db.economy()["wave_share_radius_m"])   # 60 m (ADR 0045)
+	var u := EconomyTestUtil.add_unit(m, "m8_greyhound", 1, Vector2(radius, 0))   # exactly at the radius
 	assert_eq(_golds(_kill_unit(m, u, 0), "wave"), {0: 30}, "exactly at the radius is in")
-	var far := EconomyTestUtil.add_unit(m, "m8_greyhound", 1, Vector2(120.01, 0))
+	var far := EconomyTestUtil.add_unit(m, "m8_greyhound", 1, Vector2(radius + 0.01, 0))
 	var events := _kill_unit(m, far, -1)
 	assert_eq(_golds(events, "wave"), {}, "just outside: nobody paid")
 	assert_eq(m.state.tanks[0].econ.gold, 280)

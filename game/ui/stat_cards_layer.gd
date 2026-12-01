@@ -66,11 +66,10 @@ func placed() -> Array[Dictionary]:
 	if _match == null or _cam == null or _sight == null:
 		return out
 	var above := float((_hud_cfg["enemy_bar"] as Dictionary)["above_m"])
-	var aim := _ctrl.aim_point if _ctrl != null else Vector2.INF
 	var cards: Array[Dictionary] = []
 	var anchors: Array[Vector2] = []
 	var sizes: Array[Vector2] = []
-	for card in StatCards.cards(_match, _own_id, _db, _sight, aim):
+	for card in StatCards.cards(_match, _own_id, _db, _sight):
 		var id: int = card["id"]
 		if bool(card["enemy"]) and not _enemy_ids.has(id):
 			continue
@@ -144,12 +143,8 @@ func rows(card: Dictionary) -> Array:
 		var col := text_col if str(a["verdict"]) == "" else ViewUtil.color(vc[str(a["verdict"])])
 		arm.append({"text": "%s %d  " % [str(labels[a["face"]]), int(a["mm"])], "color": col, "size": int(_cfg["font_size"])})
 	out.append(arm)
-	var gun_text := ""
-	if float(card["pen_mm"]) >= 0.0:
-		gun_text = str(_cfg["gun_template"]).replace("{pen}", str(roundi(float(card["pen_mm"])))) \
-			.replace("{gun}", str(card["gun_name"])).replace("{dist}", str(roundi(float(card["distance_m"])))).replace("{damage}", str(int(card["damage"])))
-	else:
-		gun_text = str(_cfg["gun_template_no_range"]).replace("{gun}", str(card["gun_name"])).replace("{damage}", str(int(card["damage"])))
+	var gun_text := str(_cfg["gun_template"]).replace("{pen}", str(roundi(float(card["pen_mm"])))) \
+		.replace("{gun}", str(card["gun_name"])).replace("{damage}", str(int(card["damage"])))
 	out.append([{"text": gun_text, "color": text_col, "size": int(_cfg["font_size"])}])
 	var mag: Dictionary = card.get("magazine", {})
 	if not mag.is_empty():   # a magazine gun: rounds x damage per round, the gap between rounds, the clip's reload

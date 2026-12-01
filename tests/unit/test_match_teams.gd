@@ -49,10 +49,11 @@ func test_per_team_reads_the_id() -> void:
 	assert_eq(MatchTeams.per_team("3v5"), 1, "unequal teams are not a Teams id")
 
 
-func test_the_data_offers_1v1_2v2_3v3_5v5_with_5v5_default() -> void:
+func test_the_data_offers_1v1_2v2_3v3_5v5_with_3v3_default() -> void:
 	var cfg: Dictionary = _db.view("duel")
 	assert_eq(MatchTeams.ids(cfg), PackedStringArray(["1v1", "2v2", "3v3", "5v5"]))
-	assert_eq(cfg["default_teams"], "5v5")
+	assert_eq(cfg["default_teams"], "3v3", "the match default (ADR 0045)")
+	assert_eq(cfg["default_waves"], "light", "and its waves")
 	assert_true(MatchTeams.is_known(cfg, "3v3"))
 	assert_true(MatchTeams.is_known(cfg, "2v2"))
 	assert_false(MatchTeams.is_known(cfg, "4v4"))
@@ -237,7 +238,8 @@ func test_teams_default_comes_from_the_data() -> void:
 	var duel := _fresh_duel()
 	await get_tree().process_frame
 	assert_true(MatchTeams.is_known(duel._cfg["duel"], "3v3"))
-	assert_eq(duel._teams, "5v5", "the data default")
+	assert_eq(duel._teams, "3v3", "the data default")
+	assert_eq(duel._waves, "light", "the waves default")
 
 
 # --- maps too small for a Teams size, errors on screen, ally markers (start-fixes) -------------------------------------
@@ -305,7 +307,7 @@ func test_choosing_match_on_the_duel_arena_moves_to_a_map_that_seats_5v5() -> vo
 	panel._mode.select(1)
 	panel._mode.item_selected.emit(1)
 	assert_eq(panel.selected_mode(), "match")
-	assert_eq(panel.selected_map(), "lanes_02", "front_01 seats only 1v1: the first map for 5v5 is lanes_02 (the parallel-lanes default, ADR 0029)")
+	assert_eq(panel.selected_map(), "lanes_01", "front_01 seats only 1v1: the first map for 5v5 is lanes_01 (the match map, listed first, ADR 0045)")
 	assert_true(panel.map_supports_match("lanes_01"), "lanes_01 stays selectable for a match")
 	assert_eq(panel.selected_teams(), "5v5")
 	assert_eq(panel._start.get_item_text(panel._start.selected), "hq")

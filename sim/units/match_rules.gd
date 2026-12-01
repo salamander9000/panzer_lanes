@@ -59,6 +59,8 @@ var aim_tolerance_rad: float = 0.0
 ## are switched by the file's `features` (a skirmish has no structures or depots at all: [method MatchWorld.setup] builds none). In a lane match they are all on (the defaults) and nothing changes.
 var skirmish: bool = false
 var waves_on: bool = true
+## The waves profile of the match (ADR 0045: `off`, `normal` or an id of `wave_profiles`); `waves_on` is false for `off`.
+var waves_profile: String = "normal"
 var economy_on: bool = true
 ## Seats of the larger team -> kills the first team needs (sorted keys through [method kills_to_win]).
 var kill_score: Dictionary = {}
@@ -94,8 +96,31 @@ func kills_to_win(per_team: int) -> int:
 	return int(kill_score[pick])
 
 
-static func from_dict(d: Dictionary, tick_hz: int) -> MatchRules:
+## The waves profile ids a match can take (ADR 0045): `off` (no waves), `normal` (the top-level keys of `rules/match.json`) and every id of its `wave_profiles`.
+static func wave_profile_ids(d: Dictionary) -> Array[String]:
+	var out: Array[String] = ["off", "normal"]
+	for id: String in d.get("wave_profiles", {}):
+		if not out.has(id):
+			out.append(id)
+	return out
+
+
+## The rules of [param d] (`rules/match.json`) with the waves profile [param waves] (ADR 0045): `normal` = the file as written, `off` = no
+## waves (the lane match without a stream of vehicles), any other id = the file with the keys of `wave_profiles[waves]` replacing the top-level
+## ones (`super_waves`: only the keys the profile names). An unknown id is treated as `normal` ([method Match.check_setup] refuses it first).
+static func from_dict(d: Dictionary, tick_hz: int, waves: String = "normal") -> MatchRules:
 	var r := MatchRules.new()
+	r.waves_profile = waves
+	r.waves_on = waves != "off"
+	var profile: Dictionary = (d.get("wave_profiles", {}) as Dictionary).get(waves, {})
+	if not profile.is_empty():
+		d = d.duplicate(true)
+		for k: String in profile:
+			if k == "super_waves" and d.has("super_waves"):
+				for sk: String in profile[k]:
+					d["super_waves"][sk] = profile[k][sk]
+			else:
+				d[k] = profile[k]
 	var hz := float(tick_hz)
 	r.first_wave_ticks = roundi(float(d["first_wave_s"]) * hz)
 	r.wave_interval_ticks = maxi(roundi(float(d["wave_interval_s"]) * hz), 1)

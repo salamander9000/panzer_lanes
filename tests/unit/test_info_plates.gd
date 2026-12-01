@@ -36,9 +36,9 @@ func _match(tank_mut: Callable = Callable(), seats: Array = [[0, "t_med"], [1, "
 	return Match.new(db, setup, 1)
 
 
-func _plate(m: Match, id: int, hud_cfg: Dictionary = {}, prev_band: float = -1.0) -> Dictionary:
+func _plate(m: Match, id: int, hud_cfg: Dictionary = {}) -> Dictionary:
 	var db := SimTestUtil.new_db()
-	return InfoPlates.content(m, 0, m.state.tanks[id], db, _hud if hud_cfg.is_empty() else hud_cfg, prev_band)
+	return InfoPlates.content(m, 0, m.state.tanks[id], db, _hud if hud_cfg.is_empty() else hud_cfg)
 
 
 # --- HP segments ----------------------------------------------------------------------------------------------------------
@@ -59,7 +59,7 @@ func test_above_800_max_hp_one_segment_per_200() -> void:
 	assert_eq(InfoPlates.segments(730, 1000, _cfg), Vector2i(5, 4))
 
 
-# --- names, the distance band -----------------------------------------------------------------------------------------------
+# --- names -----------------------------------------------------------------------------------------------
 
 func test_short_name_from_the_table_else_cut() -> void:
 	assert_eq(InfoPlates.short_name("tiger1", "Tiger I", _cfg), "Tiger I")
@@ -76,17 +76,6 @@ func test_every_tank_of_the_data_has_a_short_name_that_fits() -> void:
 		assert_lte(str(_cfg["short_names"][id]).length(), 14, id)
 
 
-func test_distance_band_rounds_to_the_band_and_keeps_it_inside_the_hysteresis() -> void:
-	assert_eq(InfoPlates.band_distance(49.0, 25.0, -1.0, 4.0), 50.0)
-	assert_eq(InfoPlates.band_distance(62.0, 25.0, -1.0, 4.0), 50.0, "62 m is still the 50 m band")
-	assert_eq(InfoPlates.band_distance(63.0, 25.0, -1.0, 4.0), 75.0)
-	# an enemy hovering at the 62.5 m edge does not flip the band while it stays within half a band + hysteresis of the old one
-	assert_eq(InfoPlates.band_distance(65.0, 25.0, 50.0, 4.0), 50.0, "kept: 15 m from 50 <= 12.5 + 4")
-	assert_eq(InfoPlates.band_distance(66.5, 25.0, 50.0, 4.0), 50.0, "exactly at the limit (16.5 m from 50) is still kept")
-	assert_eq(InfoPlates.band_distance(66.6, 25.0, 50.0, 4.0), 75.0, "past it: the next band")
-	assert_eq(InfoPlates.band_distance(0.0, 25.0, -1.0, 4.0), 0.0)
-
-
 # --- content ---------------------------------------------------------------------------------------------------------------
 
 ## Enemy plates front 400 / side 150 / rear 20 mm: the gun's flat pen is 140 mm (ADR 0045) -> front no pen, side partial, rear pen.
@@ -99,11 +88,10 @@ func _verdict_match() -> Match:
 	return m
 
 
-func test_an_enemy_plate_colours_each_face_by_your_gun_at_the_band_distance() -> void:
+func test_an_enemy_plate_colours_each_face_by_your_gun() -> void:
 	var m := _verdict_match()
 	var c := _plate(m, 1)
 	assert_true(c["enemy"])
-	assert_eq(c["band_m"], 50.0)
 	var a: Array = c["armour"]
 	assert_eq([a[0]["label"], a[1]["label"], a[2]["label"]], ["F", "S", "R"])
 	assert_eq([a[0]["text"], a[1]["text"], a[2]["text"]], ["400", "150", "20"], "the plate square-on, in mm")
@@ -115,22 +103,21 @@ func test_an_enemy_plate_colours_each_face_by_your_gun_at_the_band_distance() ->
 func test_the_plate_numbers_are_the_alt_cards_numbers() -> void:
 	var m := _verdict_match()
 	var c := _plate(m, 1)
-	var card := StatCards.card_for(m, 0, 1, SimTestUtil.new_db(), _seen([1]), Vector2.INF)
+	var card := StatCards.card_for(m, 0, 1, SimTestUtil.new_db(), _seen([1]))
 	for i in 3:
 		assert_eq(c["armour"][i]["text"], str(card["armour"][i]["mm"]), "the same effective armour as the ALT card")
-	assert_eq(c["armour"][2]["verdict"], card["armour"][2]["verdict"], "the same verdict (the card judges at 50 m too)")
+	assert_eq(c["armour"][2]["verdict"], card["armour"][2]["verdict"], "the same verdict")
 
 
 func test_an_ally_plate_has_no_verdicts() -> void:
 	var m := _match(Callable(), [[0, "t_med"], [0, "t_med"], [1, "t_med"]], true)
 	var c := _plate(m, 1)
 	assert_false(c["enemy"])
-	assert_eq(c["band_m"], -1.0)
 	for a: Dictionary in c["armour"]:
 		assert_eq(a["verdict"], "", "allies stay plain")
 
 
-func test_pen_and_damage_of_the_tanks_own_gun_at_the_reference_range() -> void:
+func test_pen_and_damage_of_the_tanks_own_gun() -> void:
 	var m := _verdict_match()
 	var c := _plate(m, 1)
 	assert_eq(c["gun_text"], "140 / 100", "g_test: flat pen 140 mm, damage 100")
@@ -152,16 +139,15 @@ func test_the_key_changes_only_when_the_plate_changes() -> void:
 	m.state.tanks[1].hp -= 10
 	var k2 := str(_plate(m, 1)["key"])
 	assert_ne(k2, k1, "HP changed")
-	SimTestUtil.place(m, 1, Vector2(0, -20), 180.0)   # 70 m: band 75, front still no pen but the band moved
-	assert_eq(_plate(m, 1)["band_m"], 75.0)
+	SimTestUtil.place(m, 1, Vector2(0, -20), 180.0)
+	assert_eq(str(_plate(m, 1)["key"]), k2, "the distance is not on the plate (flat pen): moving does not change it")
 
 
-func test_an_enemy_plate_follows_the_distance_band() -> void:
+func test_an_enemy_plate_verdicts_do_not_depend_on_the_distance() -> void:
 	var m := _verdict_match()
-	# flat pen 140 mm (ADR 0045): the band moves with the distance, the verdicts do not: the side 150 mm stays a partial at 150 m
+	# flat pen 140 mm (ADR 0045): the side 150 mm is a partial at 150 m as it is at 50 m
 	SimTestUtil.place(m, 1, Vector2(0, -100), 180.0)   # 150 m
 	var c := _plate(m, 1)
-	assert_eq(c["band_m"], 150.0)
 	assert_eq(c["armour"][1]["verdict"], StatCards.VERDICT_PARTIAL)
 	assert_eq(c["armour"][2]["verdict"], StatCards.VERDICT_PEN)
 

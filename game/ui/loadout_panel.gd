@@ -21,7 +21,10 @@ var _engine: OptionButton = OptionButton.new()
 var _level: SpinBox = SpinBox.new()
 var _points: Label = Label.new()
 var _skills: Dictionary = {}   # skill id -> SpinBox
+var _skill_labels: Dictionary = {}   # skill id -> Label (its tooltip carries the sight numbers of the preset)
 var _readout: Label = Label.new()
+## The engagement-range preset (ADR 0045) the readouts show their ranges and sights for; set by the owner ([SandboxPanel]), refresh() applies it.
+var range_preset: String = RangePresets.DEFAULT
 var _busy: bool = false   # refresh() is filling the controls: their signals are ignored
 var _only_tanks: PackedStringArray = PackedStringArray()   # Mode Match: the tank list shows only these families, the loadout is fixed
 
@@ -89,7 +92,8 @@ func setup(db: DataDB, title: String, seat: SandboxSettings.Seat, width: float, 
 	for id in SandboxSettings.skill_ids(db):
 		var sl := Label.new()
 		sl.text = String((db.crew()["skills"][id] as Dictionary).get("name", id))
-		sl.tooltip_text = SandboxSettings.skill_line(db, id)
+		sl.tooltip_text = SandboxSettings.skill_line(db, id, range_preset)
+		_skill_labels[id] = sl
 		sl.mouse_filter = Control.MOUSE_FILTER_PASS
 		sl.add_theme_font_size_override("font_size", font_size)
 		skill_grid.add_child(sl)
@@ -146,7 +150,7 @@ func refresh() -> void:
 		var c: Dictionary = cfg_by_id[id]
 		return [RosterPicker.config_text(_db, c), SandboxSettings.ability_line(_db, c["e"]), not c["selectable"]])
 	_fill(_gun, ch["guns"], _seat.gun, func(id: String) -> Array:
-		return [SandboxSettings.gun_line(_db, id, true), "", false])
+		return [SandboxSettings.gun_line(_db, id, true, range_preset), "", false])
 	var kit_ids := PackedStringArray([""])
 	kit_ids.append_array(ch["kits"])
 	_fill(_kit, kit_ids, _seat.kit, func(id: String) -> Array:
@@ -161,7 +165,9 @@ func refresh() -> void:
 		sp.max_value = mini(SandboxSettings.max_rank(_db, id), int(_seat.ranks.get(id, 0)) + maxi(SandboxSettings.points_left(_seat), 0))
 		sp.set_value_no_signal(int(_seat.ranks.get(id, 0)))
 	_points.text = "%d skill point(s) left" % SandboxSettings.points_left(_seat)
-	_readout.text = SandboxSettings.tank_readout(_db, _seat)
+	_readout.text = SandboxSettings.tank_readout(_db, _seat, range_preset)
+	for id: String in _skill_labels:
+		(_skill_labels[id] as Label).tooltip_text = SandboxSettings.skill_line(_db, id, range_preset)
 	_busy = false
 
 

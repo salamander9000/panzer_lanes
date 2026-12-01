@@ -428,6 +428,22 @@ func test_tank_readout_shows_the_composed_tank() -> void:
 	assert_string_contains(text, str(_db.kit("pz4_schuerzen")["name"]))
 
 
+func test_readouts_show_the_ranges_and_sights_of_the_preset() -> void:
+	var d := _db.gun("kwk40_l43")
+	var short := SandboxSettings.gun_line(_db, "kwk40_l43")
+	assert_string_contains(short, "range %d m" % int(d["max_range_m"]), "short: the data range")
+	var long_line := SandboxSettings.gun_line(_db, "kwk40_l43", false, "long")
+	assert_string_contains(long_line, "range %d m" % int(float(d["max_range_m"]) * 2.0), "long: the scaled range")
+	assert_string_contains(long_line, "pen %d mm" % int(d["ammo"]["ap"]["pen_mm"]), "the pen does not scale")
+	var seat := _seat("pz4g")
+	assert_string_contains(SandboxSettings.tank_readout(_db, seat), "Sight 50 m")
+	assert_string_contains(SandboxSettings.tank_readout(_db, seat, "long"), "Sight 100 m")
+	assert_eq(SandboxSettings.skill_line(_db, "eagle_eye"), SandboxSettings.skill_line(_db, "eagle_eye", "short"))
+	assert_string_contains(SandboxSettings.skill_line(_db, "eagle_eye"), "sight +2 / 4 / 6 m")
+	assert_string_contains(SandboxSettings.skill_line(_db, "eagle_eye", "long"), "sight +4 / 8 / 12 m")
+	assert_string_contains(SandboxSettings.skill_pick_line(_db, "eagle_eye", 3, "long"), "sight +12 m")
+
+
 func test_num_formatting() -> void:
 	assert_eq(SandboxSettings.num(76.0), "76")
 	assert_eq(SandboxSettings.num(3.5), "3.5")

@@ -30,7 +30,6 @@ func after_each() -> void:
 ## A 1v1 match with the structures quiet and the tanks parked at (0, -140) / (0, 140).
 func _match(seed: int = 1) -> Match:
 	var s := MatchSetup.new()
-	s.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	s.map_id = "lanes_01"
 	s.start = "hq"
 	s.match_rules = true
@@ -297,7 +296,7 @@ func test_a_super_unit_hits_harder_by_damage_mult() -> void:
 		var m := _match()
 		SimTestUtil.place(m, 1, Vector2(-40, 0), 270.0)   # shows its rear to the AT half-track (see test_match_core)
 		m.state.tanks[1].hp = m.state.tanks[1].max_hp
-		var at := EconomyTestUtil.add_unit(m, "sdkfz251_22", 0, Vector2(-100, 0))
+		var at := EconomyTestUtil.add_unit(m, "sdkfz251_22", 0, Vector2(-70, 0))
 		at.heading = deg_to_rad(90.0)
 		at.gun_yaw = at.heading
 		at.damage_mult = mult
@@ -320,7 +319,7 @@ func test_a_super_unit_hits_a_wave_unit_harder_too() -> void:
 		var target := EconomyTestUtil.add_unit(m, "gmc_cckw", 1, Vector2(-40, 0))   # an allied truck, standing still
 		target.def.speed_mps = 0.0
 		target.reload_left_s = 1.0e9
-		var at := EconomyTestUtil.add_unit(m, "sdkfz251_22", 0, Vector2(-100, 0))
+		var at := EconomyTestUtil.add_unit(m, "sdkfz251_22", 0, Vector2(-70, 0))
 		at.heading = deg_to_rad(90.0)
 		at.gun_yaw = at.heading
 		at.damage_mult = mult
@@ -544,7 +543,6 @@ func test_the_validator_checks_the_pacing_keys() -> void:
 
 func test_a_hurt_bot_recalls_to_the_hq_fountain_heals_there_and_has_no_lockout() -> void:
 	var setup := MatchSeats.make_setup(_db, "lanes_01", 2, ["germany", "allies"])
-	setup.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	var m := Match.new(_db, setup, 1)
 	assert_eq(m.errors, PackedStringArray(), "match setup")
 	m.state.match_rules = MatchRules.from_dict(_rules_dict(), 30)
@@ -576,7 +574,6 @@ func test_a_hurt_bot_recalls_to_the_hq_fountain_heals_there_and_has_no_lockout()
 ## `{recalled, healing, bot, tank, ticks}`.
 func _hq_recall(seat: int, mutate: Callable = Callable()) -> Dictionary:
 	var setup := MatchSeats.make_setup(_db, "lanes_01", 5, ["germany", "allies"])
-	setup.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	var m := Match.new(_db, setup, 1)
 	m.state.match_rules = MatchRules.from_dict(_rules_dict(), 30)
 	if mutate.is_valid():

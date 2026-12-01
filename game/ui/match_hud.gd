@@ -110,7 +110,7 @@ static func seconds_until(target_tick: int, tick: int, hz: float) -> int:
 ## The tick the next wave of [param team] spawns at (`first_wave_s` + waves spawned x `wave_interval_s` of `rules/match.json`, as
 ## the sim's wave rule counts it), or -1 when the team's HQ is gone or there is no match state.
 static func next_wave_tick(state: MatchState, team: int) -> int:
-	if not state.match_mode or state.match_rules == null:
+	if not state.match_mode or state.match_rules == null or not state.match_rules.waves_on:   # no waves (ADR 0045): no countdown
 		return -1
 	var hq := state.hq_of(team)
 	if hq == null or not hq.alive:

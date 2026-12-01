@@ -30,6 +30,10 @@ var skirmish: bool = false
 ## (tanks, wave units, bunkers), the bots' distances and the ability distances at match build ([RangePresets]). `short` = the data as written (the game scale, every mode).
 ## [method Match.check_setup] refuses an unknown preset.
 var range_preset: String = RangePresets.DEFAULT
+## The waves of a lane match (ADR 0045, `data/rules/match.json`): `normal` (the waves of the file, the default), `off` (no waves: tanks, depots,
+## bunkers and the HQ only) or an id of its `wave_profiles` (`light`: a few vehicles per lane, a long interval). Not used by the duel or a skirmish.
+## [method Match.check_setup] refuses an unknown profile.
+var waves: String = "normal"
 
 
 ## Adds a seat; its tank id in the match is the number of seats added before it. [param loadout] = `{configuration?, gun?,

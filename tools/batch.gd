@@ -8,7 +8,7 @@ const USAGE := """usage:
         [--level easy|normal|hard=normal] [--level-a L] [--level-b L] [--max-s N=180] [--swap on|off=on]
         [--loadout-a configuration=ID,gun=ID,kit=ID,engine=ID] [--loadout-b ...] [--pen-mult-b F] [--pen-spread F] [--damage-spread F]
         [--abilities on|off=off] [--crew-level N=1] [--crew-xp on|off=off] [--range short|medium|long=short] [--out path] [--print-lines]
-        (--range: the engagement-range preset (ADR 0043, 0045, data/rules/ranges.json: short = the data / game scale / medium / long); the lane match batch has no --range yet and runs at short.)
+        (--range: the engagement-range preset (ADR 0043, 0045, data/rules/ranges.json: short = the data / game scale / medium / long); the lane match batch takes it too.)
         (--map / --start: a map id of data/maps/ and one of its start names, e.g. `--map front_01 --start bridge_duel`;
          `random` = the match rng picks one of the map's starts per run.)
         (abilities on: the sim allows Q / E and the bots use them per data/ai/abilities.json; E unlocks at crew level 3.
@@ -17,7 +17,7 @@ const USAGE := """usage:
          lines to the summary and keys to the JSON lines; none = the old output.)
   tools/batch.sh match [--runs N=20] [--seed N=1] [--map ID=lanes_01] [--bots NvN=5v5] [--level easy|normal|hard=normal]
         [--level-a L] [--level-b L] [--minutes M=30 (MatchBatch.DEFAULT_MINUTES)] [--roster sides|mirror=sides] [--mirror-side germany|allies=germany]
-        [--swap on|off=on] [--abilities on|off=on] [--jobs N=1] [--first-run K=0] [--out path] [--print-lines] [--quiet]
+        [--swap on|off=on] [--abilities on|off=on] [--waves off|light|normal=normal] [--range short|medium|long=short] [--jobs N=1] [--first-run K=0] [--out path] [--print-lines] [--quiet]
         (every seat is a MatchBot; seats interleave the teams, tier 0 stock tanks of the team's side. Run i uses seed S+i.
          --roster sides: team 0 = germany vs team 1 = allies; with --swap on the odd runs swap which team plays which side.
          a = germany (sides) / the group that plays team 0 in the even runs (mirror); --level-a / --level-b are per side a / b.
@@ -49,7 +49,7 @@ const OPTIONS := {
 		"runs": "int", "seed": "int", "roster": ["mirror", "sides"], "mirror-side": ["germany", "allies"], "bots": "bots",
 		"map": "id", "level": ["easy", "normal", "hard"], "level-a": ["easy", "normal", "hard"],
 		"level-b": ["easy", "normal", "hard"], "minutes": "posfloat", "swap": ["on", "off"], "abilities": ["on", "off"],
-		"jobs": "pos", "first-run": "int", "out": "path", "print-lines": "flag", "quiet": "flag",
+		"waves": "id", "range": "id", "jobs": "pos", "first-run": "int", "out": "path", "print-lines": "flag", "quiet": "flag",
 	},
 	"skirmish": {
 		"runs": "int", "seed": "int", "map": "id", "teams": "bots", "tier": "tier", "level": ["easy", "normal", "hard"],
@@ -227,7 +227,7 @@ static func match_options(o: Dictionary) -> Dictionary:
 		"roster": o.get("roster", "sides"), "mirror_side": o.get("mirror-side", "germany"),
 		"level_a": o.get("level-a", o.get("level", "normal")), "level_b": o.get("level-b", o.get("level", "normal")),
 		"minutes": float(o.get("minutes", str(MatchBatch.DEFAULT_MINUTES))), "swap": o.get("swap", "on") == "on",
-		"abilities": o.get("abilities", "on") == "on",
+		"abilities": o.get("abilities", "on") == "on", "waves": o.get("waves", "normal"), "range": o.get("range", RangePresets.DEFAULT),
 	}
 
 

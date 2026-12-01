@@ -1700,11 +1700,9 @@ func test_duel_default_opponent_is_checked() -> void:
 func test_duel_sandbox_keys_are_checked() -> void:
 	var d := _fixture_duel()
 	d["sandbox_pen_spread_frac"] = 0.1
-	d["sandbox_readout_range_m"] = 100
 	assert_eq(_load_with_view("duel", d), PackedStringArray())
 	_assert_error(_load_with_view("duel", _fixture_duel().merged({"sandbox_pen_spread_frac": 1.5}, true)), ["sandbox_pen_spread_frac"])
 	_assert_error(_load_with_view("duel", _fixture_duel().merged({"sandbox_pen_spread_frac": "ten"}, true)), ["sandbox_pen_spread_frac"])
-	_assert_error(_load_with_view("duel", _fixture_duel().merged({"sandbox_readout_range_m": -1}, true)), ["sandbox_readout_range_m"])
 
 
 ## The real models.json with the pz4g entry (without a per-configuration block, if it ever gets one) renamed to the fixture's `test_pz`, so tank ids resolve.

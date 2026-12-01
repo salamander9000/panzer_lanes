@@ -19,7 +19,6 @@ func after_each() -> void:
 
 func _match(seats: Array = [[0, "pz4h"], [1, "m4_75"]], seed: int = 1, park: bool = true, quiet: bool = true) -> Match:
 	var s := MatchSetup.new()
-	s.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	s.map_id = "lanes_01"
 	s.start = "hq"
 	s.match_rules = true
@@ -86,7 +85,6 @@ func _tick_of_first(events: Array[SimEvent], type: StringName) -> int:
 
 func test_off_by_default_nothing_added() -> void:
 	var s := MatchSetup.new()
-	s.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	s.map_id = "lanes_01"
 	s.start = "hq"
 	s.add_seat(0, "pz4h")
@@ -137,7 +135,6 @@ func test_default_side_without_a_seat_and_allied_seat() -> void:
 
 func test_match_mode_needs_a_valid_map() -> void:
 	var s := MatchSetup.new()
-	s.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	s.map_id = "duel_arena"
 	s.start = "headon"
 	s.match_rules = true
@@ -360,15 +357,17 @@ func test_a_stopped_leader_blocks_only_its_own_column() -> void:
 
 func test_a_unit_walks_on_until_the_target_is_inside_the_stop_range() -> void:
 	var m := _match()
-	var mg := _on_lane(m, "sdkfz251_1", 0, -62.0)   # (long preset: the MG half-track reaches 70 m)
+	var mg := _on_lane(m, "sdkfz251_1", 0, -30.0)   # (the MG half-track reaches 35 m, stops at 24.5 m: ADR 0045)
 	var truck := _on_lane(m, "opel_blitz", 1, 0.0)
 	truck.def.speed_mps = 0.0
+	truck.hp = 1000000   # the MG would kill it in a few seconds and walk on
+	truck.max_hp = 1000000
 	var mr := m.state.match_rules
 	var range_m := mg.def.gun.max_range_m
 	var radius := 0.5 * minf(truck.def.length_m, truck.def.width_m)
 	m.step({})
-	assert_eq(mg.target_id, truck.id, "targeted at 62 m, in range 70 m")
-	assert_gt(mg.speed, 0.0, "but still walking: 62 m is outside the stop range")
+	assert_eq(mg.target_id, truck.id, "targeted at 30 m, in range 35 m")
+	assert_gt(mg.speed, 0.0, "but still walking: 30 m is outside the stop range")
 	var fired_moving := _of(_run(m, 40), &"unit_shot").filter(func(e: SimEvent) -> bool: return e.data["unit"] == mg.id)
 	assert_gt(fired_moving.size(), 0, "it fires on the way")
 	_run(m, 200)
@@ -422,25 +421,29 @@ func test_target_priority_units_then_bunkers_then_hq_then_tanks() -> void:
 	_run(m, 15)
 	assert_eq([shooter.target_kind, shooter.target_id], ["tank", enemy_tank.id], "the HQ is immune (its depot is held): the tank")
 	m.state.depots[1].owner = 0   # team 0 holds depot_e: the east HQ can be damaged
+	shooter.pos = Vector2(236, 0)   # (the MG reaches 35 m: the half-track steps up to the HQ, on its lane)
+	shooter.prev_pos = shooter.pos
+	shooter.path_s = 245.0 + 236.0
 	_run(m, 15)
 	assert_eq([shooter.target_kind, shooter.target_id], ["unit", hq.id], "a damageable HQ before tanks")
 
 
 func test_a_unit_only_targets_what_its_team_sees() -> void:
 	var m := _match()
-	# an enemy truck 80 m away behind the cliff-free road, but the shooter's sight is 90: seen; at 95 m: not seen
+	# an enemy truck beyond the shooter's sight 45 m: not seen; at 40 m: seen but beyond the MG's 35 m range; at 30 m: targeted
 	var shooter := _at(m, "sdkfz251_1", 0, Vector2(-60, 0), 90.0)
-	var far := _at(m, "opel_blitz", 1, Vector2(40, 0), 270.0)   # 100 m
+	var far := _at(m, "opel_blitz", 1, Vector2(-10, 0), 270.0)   # 50 m
 	far.def.speed_mps = 0.0   # a parked truck (this match's own def)
 	m.step({})
-	assert_eq(shooter.target_id, -1, "100 m is beyond its sight 90 m (and its gun range)")
-	far.pos = Vector2(25, 0)   # 85 m: seen, but beyond the MG's 80 m range
+	assert_eq(shooter.target_id, -1, "50 m is beyond its sight 45 m (and its gun range)")
+	far.pos = Vector2(-20, 0)   # 40 m: seen, but beyond the MG's 35 m range
 	far.prev_pos = far.pos
-	far.path_s = 245.0 - 25.0
+	far.path_s = 245.0 + 20.0
 	_run(m, 15)
-	assert_eq(shooter.target_id, -1, "seen but out of the MG range (80 m)")
-	far.pos = Vector2(10, 0)
-	far.path_s = 235.0
+	assert_eq(shooter.target_id, -1, "seen but out of the MG range (35 m)")
+	far.pos = Vector2(-30, 0)
+	far.prev_pos = far.pos
+	far.path_s = 245.0 + 30.0
 	_run(m, 15)
 	assert_eq(shooter.target_id, far.id, "seen and in range")
 
@@ -448,15 +451,15 @@ func test_a_unit_only_targets_what_its_team_sees() -> void:
 func test_a_blocked_view_hides_the_target() -> void:
 	var m := _match()
 	# house_w4 stands at (-48, -25) 14 x 14, the road is clear: put the viewer and the target on the two sides of it
-	var shooter := _at(m, "sdkfz222", 0, Vector2(-70, -25), 90.0)   # 22 m from the house centre
-	var target := _at(m, "opel_blitz", 1, Vector2(-26, -25), 270.0)
+	var shooter := _at(m, "sdkfz222", 0, Vector2(-62, -25), 90.0)   # 14 m from the house centre
+	var target := _at(m, "opel_blitz", 1, Vector2(-34, -25), 270.0)
 	target.def.speed_mps = 0.0
 	shooter.def.speed_mps = 0.0
 	assert_false(Vision.team_sees_unit(m.state, 0, target), "the house blocks the line")
 	m.step({})
 	assert_eq(shooter.target_id, -1, "so the brain has no target")
-	target.pos = Vector2(-26, 15)
-	shooter.pos = Vector2(-70, -25)   # (a unit is put back on its lane path by every step)
+	target.pos = Vector2(-45, 8)
+	shooter.pos = Vector2(-62, -25)   # (a unit is put back on its lane path by every step)
 	assert_true(Vision.team_sees_unit(m.state, 0, target), "clear line again (the unit is the viewer)")
 
 
@@ -465,7 +468,7 @@ func test_a_blocked_view_hides_the_target() -> void:
 func test_at_halftrack_deploys_before_it_fires() -> void:
 	var m := _match()
 	var at := _on_lane(m, "sdkfz251_22", 0, -60.0)
-	var truck := _on_lane(m, "opel_blitz", 1, -30.0)   # 30 m ahead on the road: inside the stop range
+	var truck := _on_lane(m, "opel_blitz", 1, -35.0)   # 25 m ahead on the road: inside the stop range (0.7 x 40 m)
 	truck.def.speed_mps = 0.0
 	var events := _run(m, 150)
 	var shots := _of(events, &"unit_shot").filter(func(e: SimEvent) -> bool: return e.data["unit"] == at.id)
@@ -483,7 +486,7 @@ func test_at_halftrack_has_a_narrow_arc() -> void:
 	var side := _at(m, "sdkfz251_1", 1, Vector2(-60, 40), 270.0)   # due south of it: outside the 40 deg arc
 	m.step({})
 	assert_eq(at.target_id, -1, "a target outside the arc is not engaged")
-	var ahead := _at(m, "sdkfz251_1", 1, Vector2(-10, 0), 270.0)
+	var ahead := _at(m, "sdkfz251_1", 1, Vector2(-30, 0), 270.0)
 	_run(m, 15)
 	assert_eq(at.target_id, ahead.id)
 	assert_not_null(side)
@@ -493,7 +496,7 @@ func test_mg_does_nothing_to_tank_armour_but_kills_a_truck() -> void:
 	var m := _match([[0, "pz4h"], [1, "m4_75"]], 1, false)
 	SimTestUtil.place(m, 0, Vector2(0, -140), 0.0)
 	SimTestUtil.place(m, 1, Vector2(-40, 0), 90.0)
-	var mg := _at(m, "sdkfz251_1", 0, Vector2(-100, 0), 90.0)
+	var mg := _at(m, "sdkfz251_1", 0, Vector2(-70, 0), 90.0)
 	var events := _run(m, 150)
 	var hits := _of(events, &"shell_hit").filter(func(e: SimEvent) -> bool: return e.data["target"] == 1)
 	assert_gt(hits.size(), 5, "the MG shells hit the tank")
@@ -520,7 +523,7 @@ func test_unit_gun_kills_a_tank_with_a_unit_killer_event() -> void:
 	SimTestUtil.place(m, 0, Vector2(0, -140), 0.0)
 	SimTestUtil.place(m, 1, Vector2(-40, 0), 270.0)   # shows its rear to the east... it faces west, the gun is at its back
 	m.state.tanks[1].hp = 20
-	var at := _at(m, "sdkfz251_22", 0, Vector2(-100, 0), 90.0)
+	var at := _at(m, "sdkfz251_22", 0, Vector2(-70, 0), 90.0)
 	var events := _run(m, 200)
 	var kills := _of(events, &"tank_destroyed")
 	assert_eq(kills.size(), 1)
@@ -622,9 +625,9 @@ func test_destroyed_structure_stops_shooting_and_stays_rubble() -> void:
 	SimTestUtil.place(m, 0, Vector2(0, -140), 0.0)
 	SimTestUtil.place(m, 1, Vector2(0, 140), 180.0)
 	var b := _structure(m, "pillbox_depot_e")
-	var victim := _at(m, "m3_halftrack", 0, Vector2(160, -35), 90.0)
+	var victim := _at(m, "m3_halftrack", 0, Vector2(150, -35), 90.0)   # (put back on the lane at (150, 0): 40 m from the pillbox, in its 45 m)
 	victim.reload_left_s = 999.0
-	var events := _run(m, 40)
+	var events := _run(m, 120)   # (the pillbox turns about 110 deg first)
 	assert_gt(_of(events, &"unit_shot").size(), 0, "the pillbox shoots the half-track")
 	var ev: Array[SimEvent] = []
 	Units.destroy(m.state, b, 0, -1, b.pos, ev)
@@ -1035,8 +1038,8 @@ func test_units_are_viewers_for_their_team() -> void:
 	# an enemy tank only a wave unit sees (our tank is parked far away)
 	SimTestUtil.place(m, 1, Vector2(-30, 0), 270.0)
 	assert_eq(Vision.team_visible_enemies(m.state, 0), [] as Array[int], "no viewer near it")
-	var scout := _at(m, "sdkfz222", 0, Vector2(-80, 0), 90.0)
-	assert_eq(Vision.team_visible_enemies(m.state, 0), [1] as Array[int], "the armoured car sees it (50 m, sight 100 m)")
+	var scout := _at(m, "sdkfz222", 0, Vector2(-60, 0), 90.0)
+	assert_eq(Vision.team_visible_enemies(m.state, 0), [1] as Array[int], "the armoured car sees it (30 m, sight 45 m)")
 	assert_true(Vision.team_sees_point(m.state, 0, Vector2(-30, 0)))
 	assert_false(Vision.team_sees_point(m.state, 0, Vector2(100, 0)))
 	assert_eq(Vision.unit_viewers(m.state, 0).size(), 5, "the scout, the HQ and the three bunkers of team 0")
@@ -1047,15 +1050,15 @@ func test_units_are_viewers_for_their_team() -> void:
 
 func test_team_visible_units_and_structures() -> void:
 	var m := _match()
-	SimTestUtil.place(m, 0, Vector2(150, 0), 90.0)   # team 0's tank 110 m from the east pillbox (130, -35): sight 100 / hq 266
+	SimTestUtil.place(m, 0, Vector2(150, 0), 90.0)   # team 0's tank 40 m from the east pillbox (130, -35): sight 50 / hq 266
 	var seen := Vision.team_visible_units(m.state, 0)
 	var pillbox := _structure(m, "pillbox_depot_e")
-	assert_true(seen.has(pillbox.id), "the pillbox (35 m away, its own obstacle does not hide it)")
+	assert_true(seen.has(pillbox.id), "the pillbox (40 m away, its own obstacle does not hide it)")
 	assert_false(seen.has(_structure(m, "hq_w").id), "own structures are not listed")
 	assert_false(seen.has(_structure(m, "hq_e").id), "the HQ is 116 m away: out of the tank's sight")
-	SimTestUtil.place(m, 0, Vector2(190, 0), 90.0)
+	SimTestUtil.place(m, 0, Vector2(225, 0), 90.0)
 	seen = Vision.team_visible_units(m.state, 0)
-	assert_true(seen.has(_structure(m, "hq_e").id), "HQ at 76 m")
+	assert_true(seen.has(_structure(m, "hq_e").id), "HQ at 41 m")
 
 
 func test_fog_shapes_include_unit_viewers() -> void:
@@ -1119,7 +1122,6 @@ func test_determinism_of_a_three_minute_match() -> void:
 
 func test_match_mode_hash_differs_from_duel_and_off_mode_is_untouched() -> void:
 	var s := MatchSetup.new()
-	s.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	s.map_id = "lanes_01"
 	s.start = "hq"
 	s.add_seat(0, "pz4h")

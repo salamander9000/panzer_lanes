@@ -15,7 +15,7 @@ extends Node3D
 ##
 ## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
 ## [--map=duel_arena|front_01|lanes_01|lanes_02|skirmish_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
-## [--mode=duel|match|skirmish] [--teams=1v1|2v2|3v3|5v5] [--tier=0|1|2] [--range=short|medium|long] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
+## [--mode=duel|match|skirmish] [--teams=1v1|2v2|3v3|5v5] [--waves=off|light|normal] [--tier=0|1|2] [--range=short|medium|long] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
 ## [--info-plates=full|compact|off] [--threat-cue=on|off] [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
 ## **The sandbox (roadmap 2.5):** one [SandboxSettings] ([member settings]) per session holds both seats' tank, loadout and crew and the
 ## switches (abilities, bot abilities, XP, pen spread). It starts from `duel.json` / `sandbox.json` ([method SandboxSettings.defaults]), the
@@ -48,7 +48,10 @@ extends Node3D
 ## sight, every gun's range, the bots' distances and the ability distances scale in the sim (`rules/ranges.json`, [RangePresets]); every mode starts with
 ## `short` (the data's game scale, 50 m sight; `--range=` wins over the mode's default in every mode; medium / long are for comparison). The follow camera's default zoom follows the sight of
 ## the presets with `camera_fit` ([method CameraRig.set_sight]). A restart (R, the pause menu's Apply) keeps the preset.
-## **Teams (B127):** Mode Match has a Teams option (`duel.json` `teams`, default `5v5`; `--teams=1v1|3v3|5v5`): the player is seat 0 on team 0, seat 1 is
+## **Waves (ADR 0045):** Mode Match has a Waves option (`duel.json` `waves`, default `light`; `--waves=off|light|normal`, [member _waves]) = `MatchSetup.waves`: `off` = no waves
+## (tanks, depots, bunkers and the HQ only), `light` = a few vehicles per lane every 50 s, `normal` = the full stream (`rules/match.json` `wave_profiles`). The match defaults
+## are Teams 3v3, Map lanes_01, Waves light, Range short.
+## **Teams (B127):** Mode Match has a Teams option (`duel.json` `teams`, default `3v3`; `--teams=1v1|3v3|5v5`): the player is seat 0 on team 0, seat 1 is
 ## the opponent pick on the other side, the other seats take their side's tier 0 tanks ([MatchTeams], [MatchSeats]); every seat but the player's is a
 ## [MatchBotController] at the Opponent's level (`still`: idle tanks; `none`: a one-seat match, Teams ignored). 1v1 uses a match bot too.
 ## **Economy (ADR 0036):** in match mode the HUD adds the gold counter ([EconomyHud]), the item slots of the tank cluster ([TankCluster], keys 1-6) and the HQ shop ([ShopPanel],
@@ -81,7 +84,9 @@ var _start_arg: bool = false      # --start= given: it wins over the map's defau
 var _map_id: String = ""
 var _maps: Array[Dictionary] = []   # MapMath.map_choices of duel.json
 var _opponent: String = "normal"
-var _teams: String = "5v5"        # Mode Match: Teams (`NvN`, MatchTeams); 1v1 = one seat per team
+var _teams: String = "3v3"        # Mode Match: Teams (`NvN`, MatchTeams); 1v1 = one seat per team
+var _waves: String = "normal"     # Mode Match: the waves profile of the next match (start panel Waves option, --waves=, `duel.json` `default_waves`)
+var _waves_arg: String = ""       # --waves= given: it is the start panel's entry
 var _skirmish: bool = false       # Mode: Skirmish (start panel / --mode=skirmish): MatchSetup.skirmish, no lanes match
 var _range: String = RangePresets.DEFAULT   # the engagement-range preset of the next match (start panel Range option, --range=)
 var _range_arg: String = ""       # --range= given: it is the start panel's entry in every mode
@@ -205,7 +210,8 @@ func _ready() -> void:
 	_opponent = String(duel_cfg["default_opponent"])
 	_match_mode = String(duel_cfg["default_mode"]) == "match"
 	_skirmish = String(duel_cfg["default_mode"]) == "skirmish"
-	_teams = String(duel_cfg.get("default_teams", "5v5"))
+	_teams = String(duel_cfg.get("default_teams", "3v3"))
+	_waves = String(duel_cfg.get("default_waves", "normal"))
 	var skirmish_cfg: Dictionary = duel_cfg.get("skirmish", {})
 	_tier = int(skirmish_cfg.get("default_tier", _tier))
 	var autostart := _parse_args()
@@ -229,6 +235,8 @@ func _ready() -> void:
 	_start_panel.skirmish_cfg = skirmish_cfg
 	_start_panel.skirmish_tier = _tier
 	_start_panel.range_override = _range_arg
+	_start_panel.waves_choices = duel_cfg.get("waves", [])
+	_start_panel.default_waves = _waves_arg if _waves_arg != "" else _waves
 	_start_panel.setup(_db, map_def.start_names(), settings.player.tank_id, settings.bot.tank_id, _start_name, _opponent,
 		_cfg["hud"]["menu"], settings, _cfg["controls"]["abilities"], _maps, _map_id,
 		"skirmish" if _skirmish else ("match" if _match_mode else "duel"), _cfg["duel"].get("teams", []), _teams)
@@ -316,6 +324,12 @@ func _parse_args() -> bool:
 				_skirmish = arg.substr(7) == "skirmish"
 			else:
 				_cli_problems.append("unknown mode '%s' (duel, match or skirmish)" % arg.substr(7))
+		elif arg.begins_with("--waves="):
+			if MatchRules.wave_profile_ids(_db.rules("match")).has(arg.substr(8)):
+				_waves_arg = arg.substr(8)
+				_waves = _waves_arg
+			else:
+				_cli_problems.append("unknown waves '%s' (%s)" % [arg.substr(8), " / ".join(MatchRules.wave_profile_ids(_db.rules("match")))])
 		elif arg.begins_with("--range="):
 			if RangePresets.has(_db, arg.substr(8)):
 				_range_arg = arg.substr(8)
@@ -469,6 +483,7 @@ func _on_start_requested(player_tank: String, target_tank: String, start: String
 	_teams = _start_panel.selected_teams()
 	_tier = _start_panel.selected_tier()
 	_range = _start_panel.selected_range()
+	_waves = _start_panel.selected_waves()
 	_start_match()
 
 
@@ -497,6 +512,7 @@ func _make_setup(p_seed: int = 0) -> MatchSetup:
 		settings.apply_to_setup(setup, int(duel_cfg["player_team"]), int(duel_cfg["target_team"]))
 	setup.reverse_steer_inverted_override = _reverse_override
 	setup.range_preset = _range
+	setup.waves = _waves
 	if Opponent.is_none(_opponent):
 		setup.seats.resize(1)   # opponent `none`: a one-seat match, nobody on the other side
 	return setup
@@ -752,6 +768,7 @@ func _pause() -> void:
 	_pause_menu.sync(int(_player.scheme), int(_cam.mode), _match.defs[_player_id].reverse_steer_inverted,
 		_match.seed_value, _opponent)
 	_pause_menu.sync_spread(_hud.spread_mode)
+	_pause_menu.set_range_preset(_range)
 	_pause_menu.sync_readability(_hud.plates_mode, _hud.threat_cue_on)
 	_pause_menu.visible = true
 	_player.enabled = false

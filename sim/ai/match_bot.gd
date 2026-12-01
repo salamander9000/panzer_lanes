@@ -711,11 +711,12 @@ func _ring_spot(d: DepotState, dpath: LanePath, s: float) -> Vector2:
 	return dpath.pos_offset(s - _stagger * _p.ring_stagger_frac, clampf(_lateral, -cap, cap))
 
 
-## `{mode, pos, face}` of the objective to work on: capture an enemy depot (the team's wave front is up at it, or its bunker is down),
+## `{mode, pos, face}` of the objective to work on: capture an enemy depot (the team's wave front is up at it, or its bunker is down; with no waves, at once),
 ## else attack the enemy bunkers and the HQ while it can be damaged; `{}` when neither is on.
 func _objective_goal(state: MatchState, me: TankState) -> Dictionary:
 	var strong := _strong
 	var push := _push_open or _siege_on
+	var no_waves := not state.match_rules.waves_on   # ADR 0045: no wave front to wait for, a strong team goes for the depot at once
 	var best: DepotState = null
 	var best_d := INF
 	for d in state.depots:
@@ -724,7 +725,7 @@ func _objective_goal(state: MatchState, me: TankState) -> Dictionary:
 		var info: Dictionary = _depot_info[d.id]
 		var inside := me.pos.distance_to(d.pos) <= d.radius_m
 		var front := _front[int(info["lane"])]
-		var gate := push or (strong and front >= float(info["s"]) - _p.capture_gate_m)
+		var gate := push or (strong and (no_waves or front >= float(info["s"]) - _p.capture_gate_m))
 		if not gate:
 			var b := state.unit(d.bunker_unit) if d.bunker_unit >= 0 else null
 			gate = b != null and (not b.alive or b.team == _team)

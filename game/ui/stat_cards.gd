@@ -4,10 +4,10 @@ extends RefCounted
 ## does to it. Which tanks get a card is the sight rule (an enemy only while [SightView] has it; never a hidden one); every number
 ## comes from the sim's own functions: the plates from [method TankDef.plate] through [method Armour.expected] (effective
 ## armour **square-on**: the shell flies at right angles to the face horizontally, `h = 0`, so only the plate's slope counts), the
-## penetration from [method GunDef.pen_at], the result colours from the same [method Armour.expected] the armour outline uses.
+## penetration from [method GunDef.pen_of] (one flat number, ADR 0045: it does not depend on the distance), the result colours from the same [method Armour.expected] the armour outline uses.
 ## Layout and drawing: [StatCardsLayer]. Style: `hud.json` `stat_cards`.
 
-## Verdict of one face of an enemy against your gun: `pen` (a clean penetration at this distance), `partial`, `none` (chip or
+## Verdict of one face of an enemy against your gun: `pen` (a clean penetration), `partial`, `none` (chip or
 ## ricochet: no penetration); `""` for the own tank and allies (no verdict).
 const VERDICT_PEN: String = "pen"
 const VERDICT_PARTIAL: String = "partial"
@@ -18,18 +18,16 @@ const FACES: Array[String] = ["front", "side", "rear"]
 
 ## The card of tank [param tank_id], or `{}` when it gets none: a dead tank, or an enemy [param sight] does not see.
 ## Otherwise `{id, own, enemy, title, loadout_line, hp, max_hp, armour: [{face, mm, verdict}], gun_name, pen_mm, damage,
-## distance_m, magazine, casemate_arc_deg}`:
+## magazine, casemate_arc_deg}`:
 ## - `title` the tank's name, `loadout_line` "configuration · kit · engine" names (the configuration left out when it only repeats the
 ##   tank's name, kit / engine when none; `""` for a plain stock tank), `gun_name` the composed gun's name;
 ## - `armour` the three faces, `mm` the effective armour square-on (rounded), `verdict` the result of **your** gun (the own tank's
-##   [param own_id], its default ammo or the prepared shot) at the current distance against that face, only for an enemy;
+##   [param own_id], its default ammo or the prepared shot) against that face, only for an enemy (penetration is flat, ADR 0045: no distance);
 ## - `armour` and `hp` are the **composed** ones (the configuration's own armour set and HP included, ADR 0023 / 0028);
 ## - `magazine` `{rounds, interval_s, reload_s}` for a magazine gun (`damage` is then per round; ADR 0033), `{}` for any other gun;
 ##   `casemate_arc_deg` the half arc each side of a casemate (no turret), -1 for a turreted tank;
-## - `pen_mm` / `damage` the tank's own gun at `distance_m`: for another tank the distance to your tank; for your own card the distance to
-##   [param aim_point] (clamped to the gun's range), `pen_mm` -1 and `distance_m` -1 while there is no aim point.
-static func card_for(match: Match, own_id: int, tank_id: int, db: DataDB, sight: SightView,
-		aim_point: Vector2 = Vector2.INF) -> Dictionary:
+## - `pen_mm` / `damage` the tank's own gun, its default ammo (the prepared shot on your own card): the flat pen and the damage per shot.
+static func card_for(match: Match, own_id: int, tank_id: int, db: DataDB, sight: SightView) -> Dictionary:
 	var state := match.state
 	var own := state.tanks[own_id]
 	var t := state.tanks[tank_id]
@@ -39,17 +37,11 @@ static func card_for(match: Match, own_id: int, tank_id: int, db: DataDB, sight:
 	var enemy := t.team != own.team
 	if enemy and not (sight != null and sight.seen.has(tank_id)):
 		return {}
-	var distance := -1.0
-	if is_own:
-		if aim_point != Vector2.INF:
-			distance = minf(own.pivot().distance_to(aim_point), t.def.gun.max_range_m)
-	else:
-		distance = own.pos.distance_to(t.pos)
 	var my_ammo: String = own.mods.prep_ammo
 	var armour: Array[Dictionary] = []
 	for face in FACES:
-		# the plate square-on (h = 0); the distance only matters for the verdict
-		var e := Armour.expected(own.def.gun, maxf(distance, 0.0), t.def, face, 0.0, match.rules.armour, my_ammo)
+		# the plate square-on (h = 0)
+		var e := Armour.expected(own.def.gun, 0.0, t.def, face, 0.0, match.rules.armour, my_ammo)
 		var verdict := ""
 		if enemy:
 			verdict = VERDICT_PEN if e["result"] == "pen" else (VERDICT_PARTIAL if e["result"] == "partial" else VERDICT_NONE)
@@ -60,8 +52,7 @@ static func card_for(match: Match, own_id: int, tank_id: int, db: DataDB, sight:
 	return {
 		"id": tank_id, "own": is_own, "enemy": enemy, "title": str(db.tank(t.tank_id).get("name", t.tank_id)), "loadout_line": loadout_line(db, t),
 		"hp": t.hp, "max_hp": t.max_hp, "armour": armour, "gun_name": str(db.gun(gun.id).get("name", gun.id)),
-		"pen_mm": gun.pen_at(distance, kind) if distance >= 0.0 else -1.0, "damage": roundi(gun.base_damage(kind)),
-		"distance_m": distance,
+		"pen_mm": gun.pen_of(kind), "damage": roundi(gun.base_damage(kind)),
 		"magazine": magazine_of(gun), "casemate_arc_deg": rad_to_deg(t.def.gun_arc_rad) if t.def.casemate else -1.0,
 	}
 
@@ -74,10 +65,10 @@ static func magazine_of(gun: GunDef) -> Dictionary:
 
 
 ## Cards of every tank that gets one, in tank-id order: the own tank, living allies, enemies in [param sight] (a hidden enemy never).
-static func cards(match: Match, own_id: int, db: DataDB, sight: SightView, aim_point: Vector2 = Vector2.INF) -> Array[Dictionary]:
+static func cards(match: Match, own_id: int, db: DataDB, sight: SightView) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for t in match.state.tanks:
-		var c := card_for(match, own_id, t.id, db, sight, aim_point)
+		var c := card_for(match, own_id, t.id, db, sight)
 		if not c.is_empty():
 			out.append(c)
 	return out

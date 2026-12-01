@@ -22,6 +22,8 @@ func _panel(default_mode: String = "duel") -> StartPanel:
 	panel.match_start = String(duel_cfg["match_start"])
 	panel.skirmish_cfg = duel_cfg["skirmish"]
 	panel.skirmish_tier = int(duel_cfg["skirmish"]["default_tier"])
+	panel.waves_choices = duel_cfg["waves"]
+	panel.default_waves = String(duel_cfg["default_waves"])
 	var maps := MapMath.map_choices(duel_cfg, "duel_arena", "headon")
 	panel.setup(_db, PackedStringArray(["headon"]), "pz4g", "m4_75", "headon", "normal", _db.view("hud")["menu"], null, {}, maps, "duel_arena",
 		default_mode, duel_cfg["teams"], "5v5")
@@ -261,3 +263,36 @@ func test_the_duel_builds_its_setup_with_the_range_and_every_mode_starts_short()
 	assert_eq(duel._range, "long")
 	assert_eq(duel._match.rules.range_scale, 2.0)
 	assert_eq(duel._cam.rect_at(float(_db.view("camera")["follow"]["zoom_default"])), Vector2(_db.view("camera")["follow"]["zoom_rects_m"]["default"][0], _db.view("camera")["follow"]["zoom_rects_m"]["default"][1]), "long: the data rectangle")
+
+
+# --- the Waves option of Mode Match (ADR 0045) ----------------------------------------------------------------------------
+
+func test_the_waves_option_is_a_match_option_that_starts_light() -> void:
+	var panel := _panel()
+	assert_eq(panel._waves.item_count, 3, "Off, Light, Normal")
+	assert_false(panel._waves.visible, "not in Duel")
+	_pick_mode(panel, "skirmish")
+	assert_false(panel._waves.visible, "a skirmish has no waves")
+	_pick_mode(panel, "match")
+	assert_true(panel._waves.visible)
+	assert_eq(panel.selected_waves(), "light", "the match default (duel.json default_waves)")
+	assert_eq(panel.selected_map(), "lanes_01", "the match map comes first in the list (ADR 0045)")
+	for i in panel._waves.item_count:
+		assert_true(MatchRules.wave_profile_ids(_db.rules("match")).has(String(panel._waves.get_item_metadata(i))), "the entries are profiles of the data")
+
+
+func test_the_duel_takes_the_waves_from_the_panel_and_the_match_defaults() -> void:
+	var duel := _fresh_duel()
+	await get_tree().process_frame
+	assert_eq(duel._waves, "light", "duel.json default_waves")
+	assert_eq(duel._teams, "3v3")
+	var panel: StartPanel = duel._start_panel
+	_pick_mode(panel, "match")
+	assert_eq(panel.selected_waves(), "light")
+	for i in panel._waves.item_count:
+		if panel._waves.get_item_metadata(i) == "off":
+			panel._waves.select(i)
+	duel._on_start_requested("pz4g", "m4_75", "hq", "normal")
+	assert_eq(duel._waves, "off")
+	assert_eq(duel._match.state.match_rules.waves_profile, "off")
+	assert_eq(duel._match.rules.range_scale, 1.0, "range short by default")

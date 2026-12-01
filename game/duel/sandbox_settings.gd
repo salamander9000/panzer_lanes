@@ -334,38 +334,37 @@ static func num(v: float) -> String:
 	return str(int(roundf(v))) if is_equal_approx(v, roundf(v)) else String.num(v, 2)
 
 
-## "7.5 cm KwK 40 L/43: pen 95 mm, dmg 100, reload 4 s, 235 m/s, flat" (pen of its default ammo at `view/duel.json
-## sandbox_readout_range_m`, an apcr table appended; "arcs x3" = gravity multiplier of an arcing gun, ADR 0027).
-static func gun_line(db: DataDB, gun_id: String, short: bool = false) -> String:
+## "7.5 cm KwK 40 L/43: pen 110 mm, dmg 100, reload 4 s, 235 m/s, flat, range 50 m" (the flat pen of its default ammo, ADR 0045, APCR
+## appended; the range is the preset's, [param preset]; "arcs x3" = gravity multiplier of an arcing gun, ADR 0027).
+static func gun_line(db: DataDB, gun_id: String, short: bool = false, preset: String = RangePresets.DEFAULT) -> String:
 	if not db.has_gun(gun_id):
 		return gun_id
 	var d := db.gun(gun_id)
-	return "%s: %s" % [d.get("name", gun_id), gun_numbers(db, gun_id, short)]
+	return "%s: %s" % [d.get("name", gun_id), gun_numbers(db, gun_id, short, preset)]
+
+
+## The rules a readout composes tanks and guns with: the engagement-range preset [param preset] (range, sight and arc gravity as in a match, ADR 0045).
+static func readout_rules(db: DataDB, preset: String = RangePresets.DEFAULT) -> SimRules:
+	return SimRules.from_dicts(db.rules("sim"), db.rules("armour"), RangePresets.scale_of(db, preset), RangePresets.arc_gravity_mult_of(db, preset),
+		RangePresets.sight_scale_of(db, preset))
 
 
 ## The numbers part of [method gun_line]; [param short] (for option texts, which must not clip) keeps only pen and damage.
-static func gun_numbers(db: DataDB, gun_id: String, short: bool = false) -> String:
-	var rules := SimRules.from_dicts(db.rules("sim"), db.rules("armour"))
+static func gun_numbers(db: DataDB, gun_id: String, short: bool = false, preset: String = RangePresets.DEFAULT) -> String:
 	var d := db.gun(gun_id)
-	var g := GunDef.from_dict(gun_id, d, rules)
-	var range_m := readout_range_m(db)
+	var g := GunDef.from_dict(gun_id, d, readout_rules(db, preset))
 	var per_round := " x%d" % g.mag_rounds if g.mag_rounds > 0 else ""   # a magazine gun: damage is per round (ADR 0033)
 	if short:
-		return "pen %s, dmg %s%s" % [num(g.pen_at(range_m, g.default_ammo)), num(g.base_damage(g.default_ammo)), per_round]
+		return "pen %s, dmg %s%s" % [num(g.pen_of(g.default_ammo)), num(g.base_damage(g.default_ammo)), per_round]
 	var reload_text := "reload %s s" % num(g.reload_s)
 	if g.mag_rounds > 0:
 		reload_text = "%d rounds every %s s, clip reload %s s" % [g.mag_rounds, num(g.mag_interval_s), num(g.reload_s)]
-	var text := "pen %s mm, dmg %s%s, %s, %s m/s, %s" % [
-		num(g.pen_at(range_m, g.default_ammo)), num(g.base_damage(g.default_ammo)), per_round, reload_text,
-		num(g.shell_speed_mps), ("arcs x%s" % num(g.gravity_mult)) if g.arcing else "flat"]
+	var text := "pen %s mm, dmg %s%s, %s, %s m/s, %s, range %s m" % [
+		num(g.pen_of(g.default_ammo)), num(g.base_damage(g.default_ammo)), per_round, reload_text,
+		num(g.shell_speed_mps), ("arcs x%s" % num(g.gravity_mult)) if g.arcing else "flat", num(g.max_range_m)]
 	if g.ammo.has("apcr"):
-		text += ", APCR %s mm" % num(g.pen_at(range_m, "apcr"))
+		text += ", APCR %s mm" % num(g.pen_of("apcr"))
 	return text
-
-
-## Range (m) the pen of the readouts is read at (`view/duel.json sandbox_readout_range_m`, else the first table entry, 0).
-static func readout_range_m(db: DataDB) -> float:
-	return float(db.view("duel").get("sandbox_readout_range_m", 0.0)) if db.has_view("duel") else 0.0
 
 
 ## "Front plates: +10 mm front, speed x0.97, accel x0.95".
@@ -429,7 +428,7 @@ static func ability_name(db: DataDB, ability_id: String) -> String:
 
 
 ## One line for a skill from `crew.json`: "Fast Loader (loader): reload x0.96 / 0.92 / 0.88".
-static func skill_line(db: DataDB, skill_id: String) -> String:
+static func skill_line(db: DataDB, skill_id: String, preset: String = RangePresets.DEFAULT) -> String:
 	var skills: Dictionary = db.crew().get("skills", {})
 	if not skills.has(skill_id):
 		return skill_id
@@ -439,13 +438,13 @@ static func skill_line(db: DataDB, skill_id: String) -> String:
 	for key: String in ranks:
 		var vals := PackedStringArray()
 		for v: Variant in ranks[key]:
-			vals.append(num(float(v)))
+			vals.append(num(float(v) * _sight_factor(key, db, preset)))
 		parts.append(_effect_text(key, " / ".join(vals)))
 	return "%s (%s): %s" % [s.get("name", skill_id), s.get("member", "?"), ", ".join(parts)]
 
 
 ## The same for the rank the seat has picked: "Fast Loader 2: reload x0.92".
-static func skill_pick_line(db: DataDB, skill_id: String, rank: int) -> String:
+static func skill_pick_line(db: DataDB, skill_id: String, rank: int, preset: String = RangePresets.DEFAULT) -> String:
 	var skills: Dictionary = db.crew().get("skills", {})
 	if not skills.has(skill_id) or rank <= 0:
 		return ""
@@ -454,8 +453,13 @@ static func skill_pick_line(db: DataDB, skill_id: String, rank: int) -> String:
 	var ranks: Dictionary = s.get("ranks", {})
 	for key: String in ranks:
 		var arr: Array = ranks[key]
-		parts.append(_effect_text(key, num(float(arr[clampi(rank, 1, arr.size()) - 1]))))
+		parts.append(_effect_text(key, num(float(arr[clampi(rank, 1, arr.size()) - 1]) * _sight_factor(key, db, preset))))
 	return "%s %d: %s" % [s.get("name", skill_id), rank, ", ".join(parts)]
+
+
+## The sight factor of the preset for the crew effect [param key] (`sight_add_m` is a sight number, [member RangePresets.sight_scale_of]); 1 for the others.
+static func _sight_factor(key: String, db: DataDB, preset: String) -> float:
+	return RangePresets.sight_scale_of(db, preset) if key == "sight_add_m" else 1.0
 
 
 ## A crew.json effect key and its value text as a short phrase (display only): `reload_mult` + "0.96" -> "reload x0.96",
@@ -469,11 +473,11 @@ static func _effect_text(key: String, values: String) -> String:
 	return "%s %s" % [key.replace("_", " "), values]
 
 
-## Composed-tank readout of [param seat]: role, HP, speed, face armour (kit included), the gun line, Q and E with their
-## unlock levels, the crew's picks. Composed by [method TankDef.compose] with the crew ranks, so it shows exactly what
-## the match builds.
-static func tank_readout(db: DataDB, seat: Seat) -> String:
-	var rules := SimRules.from_dicts(db.rules("sim"), db.rules("armour"))
+## Composed-tank readout of [param seat]: role, HP, speed, face armour (kit included), the gun line, the sight, Q and E with their
+## unlock levels, the crew's picks. Composed by [method TankDef.compose] with the crew ranks under the range preset [param preset], so it
+## shows exactly what the match builds (gun range and sight included).
+static func tank_readout(db: DataDB, seat: Seat, preset: String = RangePresets.DEFAULT) -> String:
+	var rules := readout_rules(db, preset)
 	var def := TankDef.compose(db, seat.tank_id, seat.loadout(), rules, 1.0, seat.ranks)
 	var unlock: Dictionary = db.abilities().get("unlock_level", {})
 	var lines := PackedStringArray()
@@ -484,14 +488,15 @@ static func tank_readout(db: DataDB, seat: Seat) -> String:
 		if def.plates.has(face):
 			faces.append("%s %s" % [face, num((def.plates[face] as Vector2).x)])
 	lines.append("armour mm: %s, roof %s" % [", ".join(faces), num(def.roof_mm)])
-	lines.append("Gun: " + gun_line(db, seat.gun))
+	lines.append("Gun: " + gun_line(db, seat.gun, false, preset))
+	lines.append("Sight %s m, gun range %s m" % [num(def.vision_m), num(def.gun.max_range_m)])
 	lines.append("Kit: " + kit_line(db, seat.kit))
 	lines.append("Engine: " + engine_line(db, seat.engine))
 	lines.append("Q (from crew level %d): %s" % [int(unlock.get("Q", 1)), ability_line(db, def.ability_q) if def.ability_q != "" else "none"])
 	lines.append("E (from crew level %d): %s" % [int(unlock.get("E", 1)), ability_line(db, def.ability_e) if def.ability_e != "" else "none"])
 	var picks := PackedStringArray()
 	for id in skill_ids(db):
-		var line := skill_pick_line(db, id, int(seat.ranks.get(id, 0)))
+		var line := skill_pick_line(db, id, int(seat.ranks.get(id, 0)), preset)
 		if line != "":
 			picks.append(line)
 	if not picks.is_empty():

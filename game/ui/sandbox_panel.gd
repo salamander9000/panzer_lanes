@@ -58,6 +58,16 @@ func set_player_only_tanks(tank_ids: PackedStringArray) -> void:
 	refresh()
 
 
+## The engagement-range preset (ADR 0045) the readouts show gun ranges and sights for (the start panel's Range option, the match's preset in the pause menu).
+func set_range_preset(preset: String) -> void:
+	if _player.range_preset == preset and _bot.range_preset == preset:
+		return
+	_player.range_preset = preset
+	_bot.range_preset = preset
+	if _settings != null:
+		refresh()
+
+
 ## Shows the current settings in every control (after the settings were changed from outside).
 func refresh() -> void:
 	_player.refresh()

@@ -13,7 +13,8 @@ extends GutTest
 ## Re-pinned 2026-12-01 (ADR 0043 fixes: wrecks pass shells, units can't push tanks, no trucks): was 1884733412672529048.
 ## Re-pinned 2026-12-01 (think phase stagger per seat, perf-60fps): was -5581797463829114953.
 ## Re-pinned 2026-12-01 (ADR 0045: game scale data, flat pen; the test runs the lane match at the `long` preset): was 6678003092133268730 (stagger off: -5581797463829114953 -> -5607789632230987775).
-const PINNED_HASH: int = -4813500587664042227
+## Re-pinned 2026-12-02 (ADR 0045 match scale: the lane match runs at the default `short` preset, the bot / unit / economy distances of the match at the 50 m scale): was -4813500587664042227.
+const PINNED_HASH: int = 888667602893829077
 
 var _db: DataDB
 ## One shared 60 s all-bot match (the slowest thing here): hash, event log text, positions after 20 s, bots.
@@ -35,7 +36,6 @@ func after_each() -> void:
 func _bots_match(per_team: int, seed: int, db: DataDB = null, level: String = "normal", keep_log: bool = true) -> Dictionary:
 	var d := db if db != null else _db
 	var setup := MatchSeats.make_setup(d, "lanes_01", per_team, ["germany", "allies"])
-	setup.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	var m := Match.new(d, setup, seed, keep_log)
 	assert_eq(m.errors, PackedStringArray(), "match setup")
 	var bots: Array[MatchBot] = []
@@ -130,7 +130,7 @@ func test_pinned_match_hash() -> void:
 
 
 ## The stagger-off hash of the same match (the value PINNED_HASH had before the stagger was added).
-const PRE_STAGGER_HASH: int = -5607789632230987775  # ADR 0045 re-pin: was -5581797463829114953
+const PRE_STAGGER_HASH: int = 1192445951986364458  # ADR 0045 match scale re-pin (was -5607789632230987775 at the `long` preset)
 
 
 func test_think_stagger_spreads_the_first_think_by_seat() -> void:
@@ -453,8 +453,8 @@ func test_focus_the_lowest_hp_enemy_tank_in_range() -> void:
 	var bots: Array[MatchBot] = []
 	bots.assign(r["bots"])
 	SimTestUtil.place(m, 0, Vector2(-60, 0), 90.0)
-	SimTestUtil.place(m, 1, Vector2(-30, -8), 270.0)   # nearer, healthy
-	SimTestUtil.place(m, 3, Vector2(-5, 8), 270.0)     # farther, hurt
+	SimTestUtil.place(m, 1, Vector2(-40, -8), 270.0)   # nearer, healthy
+	SimTestUtil.place(m, 3, Vector2(-25, 8), 270.0)    # farther, hurt (36 m: inside the 50 m sight and the guns' range)
 	SimTestUtil.place(m, 2, Vector2(-100, 140), 90.0)
 	m.state.tanks[3].hp = int(0.25 * m.state.tanks[3].max_hp)
 	# freeze the enemies (no commands) and let the bot look for 60 ticks
@@ -475,8 +475,8 @@ func test_an_ally_in_the_line_no_longer_holds_the_fire_at_a_tank_or_a_unit() -> 
 	bots.assign(r["bots"])
 	# (the bot stands on its lane's rally spot, so it holds there) an ally (tank 2, team 0) stands right in front of the muzzle on the line to the enemy tank 1
 	SimTestUtil.place(m, 0, Vector2(-185, 0), 90.0)
-	SimTestUtil.place(m, 2, Vector2(-167, 0), 90.0)
-	SimTestUtil.place(m, 1, Vector2(-135, 0), 270.0)
+	SimTestUtil.place(m, 2, Vector2(-170, 0), 90.0)
+	SimTestUtil.place(m, 1, Vector2(-152, 0), 270.0)   # 33 m from the bot (the guns reach 35-50 m, ADR 0045)
 	SimTestUtil.place(m, 3, Vector2(0, 140), 270.0)
 	var shots := 0
 	var ally_hits := 0
@@ -493,9 +493,9 @@ func test_an_ally_in_the_line_no_longer_holds_the_fire_at_a_tank_or_a_unit() -> 
 	assert_ne(bots[0].duel.fire_block, &"line", "the ally is no blocker")
 	# the same for a wave vehicle behind the ally
 	SimTestUtil.place(m, 0, Vector2(-185, 0), 90.0)
-	SimTestUtil.place(m, 2, Vector2(-167, 0), 90.0)
+	SimTestUtil.place(m, 2, Vector2(-170, 0), 90.0)
 	SimTestUtil.place(m, 1, Vector2(0, 140), 270.0)
-	var u := _unit(m, "m8_greyhound", 1, Vector2(-135, 0))
+	var u := _unit(m, "m8_greyhound", 1, Vector2(-152, 0))
 	var hp0 := u.hp
 	_run_ticks(m, bots, 5, [0])
 	var unit_shots := _of(_run_ticks(m, bots, 200, [0]), &"shot_fired").size()
@@ -512,9 +512,11 @@ func test_unit_gunnery_fires_at_a_wave_vehicle_in_sight_and_range() -> void:
 	SimTestUtil.place(m, 0, Vector2(-80, 0), 90.0)
 	for id in [1, 2, 3]:
 		SimTestUtil.place(m, id, Vector2(0, 140), 270.0)
-	var u := _unit(m, "sdkfz251_1", 1, Vector2(-30, 0))
+	var u := _unit(m, "sdkfz251_1", 1, Vector2(-55, 0))
+	u.max_hp = 1000000   # (25 m: the bot would kill it within the run)
+	u.hp = u.max_hp
 	var hp0 := u.hp
-	var events := _run_ticks(m, bots, 240, [0])
+	var events := _run_ticks(m, bots, 90, [0])
 	assert_gt(_of(events, &"shot_fired").size(), 0, "fired at the half-track")
 	assert_lt(u.hp, hp0, "and hit it")
 	assert_eq(bots[0].unit_gun.target_id, u.id)
@@ -578,7 +580,6 @@ func test_bots_beside_an_idle_human_seat_still_go_shopping_when_their_team_pushe
 	# playtest: the player stood idle at the HQ, his team counted him alive, kept "pushing" and holding the enemy depot, and the bots of that team
 	# (no shop trips then) sat on 2000+ gold at tier 0; now a trip only needs its own window and no enemy close
 	var setup := MatchSeats.make_setup(_db, "lanes_01", 3, ["allies", "germany"])
-	setup.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	var m := Match.new(_db, setup, 1, false)
 	_quiet(m)
 	var bots: Array[MatchBot] = []
@@ -594,13 +595,15 @@ func test_bots_beside_an_idle_human_seat_still_go_shopping_when_their_team_pushe
 		m.state.tanks[id].hp = 0
 		m.state.tanks[id].respawn_tick = 1000000000
 	var bought_at: Dictionary = {}
-	for i in unlock + 150 * m.rules.tick_hz:
+	for i in unlock + 230 * m.rules.tick_hz:
+		if i % 600 == 0:
+			print("DBG ", i / 30, " ", bots.map(func(b: MatchBot) -> String: return "%d:%s%s %s hp%d g%d" % [b.seat_id, str(b.mode), "" if m.state.tanks[b.seat_id].alive else "x", m.state.tanks[b.seat_id].pos.snapped(Vector2(1,1)), m.state.tanks[b.seat_id].hp, m.state.tanks[b.seat_id].econ.gold]))
 		for e in _tick(m, bots):
 			if e.type == &"bought" and e.data["action"] == "buy_tank" and not bought_at.has(int(e.data["tank"])):
 				bought_at[int(e.data["tank"])] = m.state.tick
 	for seat in [2, 4]:   # the human's team: heavy (matilda2) and TD (crusader)
 		assert_true(bought_at.has(seat), "seat %d (beside the idle human) bought its tier 1 tank" % seat)
-		assert_lt(int(bought_at.get(seat, 1 << 30)), unlock + 150 * m.rules.tick_hz)
+		assert_lt(int(bought_at.get(seat, 1 << 30)), unlock + 230 * m.rules.tick_hz)
 	assert_false(bought_at.has(0), "the human's tank bought nothing")
 
 
@@ -633,7 +636,7 @@ func test_the_siege_goes_past_the_front_when_the_lane_is_clear_and_an_ally_is_ne
 	assert_true(bots[2]._siege_on, "its ally goes with it")
 	assert_false(bots[4]._siege_on, "a bot alone (no ally within the group distance) does not go in")
 	# an enemy tank within the fight radius ends it (the duel takes over)
-	SimTestUtil.place(m, 1, Vector2(-50, -10), 270.0)
+	SimTestUtil.place(m, 1, m.state.tanks[0].pos + Vector2(25, 0), 270.0)   # 25 m ahead of it: inside the fight radius
 	_run_ticks(m, bots, 20, team)
 	assert_false(bots[0]._siege_on)
 	assert_eq(bots[0].mode, MatchBot.FIGHT)
@@ -642,7 +645,6 @@ func test_the_siege_goes_past_the_front_when_the_lane_is_clear_and_an_ally_is_ne
 
 func test_the_assault_goes_for_the_nearest_hq_bunker_then_the_hq_and_leaves_a_bunker_a_gun_only_chips() -> void:
 	var setup := MatchSeats.make_setup(_db, "lanes_01", 3, ["germany", "allies"], {1: "m4_75"})   # seat 1: a 75 mm that hurts an 80 mm plate
-	setup.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	var m := Match.new(_db, setup, 1, false)
 	_quiet(m)
 	var bots: Array[MatchBot] = []
@@ -668,7 +670,7 @@ func test_the_assault_goes_for_the_nearest_hq_bunker_then_the_hq_and_leaves_a_bu
 	var obj := b._objective_goal(m.state, me)
 	assert_eq(obj["mode"], MatchBot.ASSAULT)
 	var stand: Vector2 = obj["pos"]
-	assert_almost_eq(stand.distance_to(third.pos), 70.0, 1.0, "struct_stand_m from the target")
+	assert_almost_eq(stand.distance_to(third.pos), 32.0, 1.0, "struct_stand_m from the target")
 	assert_gt(stand.x, third.pos.x, "on the centre side of the HQ")
 	# a Pz II (20 mm) only chips an 80 mm plate: it leaves the living bunkers alone and shoots the HQ (team 0's enemy HQ is the east one)
 	var small: MatchBot = bots[0]
@@ -785,7 +787,6 @@ func _has(errors: PackedStringArray, needle: String) -> bool:
 
 func test_bot_without_a_match_has_errors_not_crashes() -> void:
 	var s := MatchSetup.new()
-	s.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	s.map_id = "duel_arena"
 	s.start = "headon"
 	s.add_seat(0, "pz4h")

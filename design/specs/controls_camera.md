@@ -88,6 +88,14 @@ in a small start panel), restart key R. Launch: `tools/play.sh res://game/duel/d
   (reason `kill_score`), R restarts. No gold counter, item bar, shop, clock, wave line or HQ bars (nothing to show: no economy, waves or structures).
   Tests `tests/unit/test_skirmish_view.gd`.
 
+### Waves option and the match defaults (ADR 0045)
+
+- **Waves** (Mode Match only; `MatchSetup.waves`): **Off (no waves)** / **Light (a few vehicles)** / **Normal** (`duel.json` `waves` `{id, label}`, `default_waves` `light`; the ids are the
+  profiles of `rules/match.json`, [progression](progression.md#the-match-at-the-game-scale-adr-0045-task-short-range-match-step-2)); `--waves=off|light|normal` wins as the start entry ([`Duel._waves`](../../game/duel/duel.gd), `StartPanel.selected_waves()`).
+  The top strip shows "No more waves" with Off (no countdown). A restart keeps it.
+- **Match defaults**: Teams **3v3** (`duel.json` `default_teams`), Map **lanes_01** (first in `duel.json` `maps`; lanes_02 stays selectable), Waves **light**, Range **short** (every mode).
+  The Range option is shown in Mode Match too (it was hidden while the match had only `long`).
+
 ### Engagement range: the Range option and the default zoom that follows the sight (ADR 0043)
 
 - **Range option**: the start panel's **Range** (Short 50 m / Medium 70 m / Long 100 m; `rules/ranges.json`) in every mode (Duel, Skirmish and Match; ADR 0045);
@@ -367,7 +375,7 @@ the pause menu (second column to the right, "Apply loadouts and restart") share 
 two [`LoadoutPanel`](../../game/ui/loadout_panel.gd) columns (player, opponent) and three switches (abilities on, bot uses abilities,
 pen spread +-N %). Each column: tank (every tank with a data file, allies then germany; `pz4h` / `tiger1` have the implicit `stock`
 configuration), configuration (name, role, E ability; `planned` ones greyed and not selectable), gun (the configuration's `guns`
-line, each option shows pen at `duel.json sandbox_readout_range_m` (100 m: read from the unscaled data, whatever the Range option says; at Short / Medium the gun reaches only 45 / 70 m, so the readout number is one no shot there can have: view only, known), damage, reload, shell speed, flat / arcs x gravity), kit (none or
+line, each option shows the **flat pen** of its default ammo (ADR 0045: one number, no distance; B190 closed: the readout takes the Range option's preset, so a long gun's `range` line and the Eagle Eye `sight +n m` tooltip show the preset's values; the start panel's Range pick and the pause menu's match preset reach the columns through `SandboxPanel.set_range_preset`), damage, reload, shell speed, flat / arcs x gravity), kit (none or
 the family's, minus the configuration's exclusions; option shows armour added and speed / accel mult), engine (speed / accel / turn
 mult), crew level (SpinBox 1..`crew.json max_level`) and a rank SpinBox per implemented skill (max rank 3, the maximum shrinks
 with the points left; the tooltip is the skill's data line), and a readout of the composed tank (role, HP, speed, face armour with the
@@ -441,9 +449,9 @@ Shots: `review/2026-11-30_feedback_view/` (numbered). Tests: `tests/unit/test_fe
 - **ALT stat cards** (`StatCards`, `StatCardsLayer`, input action `show_stats` = Alt, CLI `--show-stats` keeps them on;
   `hud.json stat_cards`): over every drawn tank (own, allies, seen enemies on screen; never a hidden one): name + HP, the
   configuration / kit / engine line, armour front / side / rear as effective mm square-on (`Armour.expected(...).effective_mm`
-  at h = 0), the tank's gun with its pen at the distance to you (own card: to the aim point) and damage. On an enemy card each
-  face is green (your gun pens) / yellow (partial) / red (chip or ricochet) from `Armour.expected` with your gun at the current
-  distance. Pen and damage use the gun's `default_ammo` for every tank but your own (no leak of a prepared shot). Overlapping
+  at h = 0), the tank's gun with its flat pen (`GunDef.pen_of`, ADR 0045: one number, "G: pen 88 mm · dmg 100", no distance, no aim point) and damage. On an enemy card each
+  face is green (your gun pens) / yellow (partial) / red (chip or ricochet) from `Armour.expected` with your gun (no distance
+  term). Pen and damage use the gun's `default_ammo` for every tank but your own (no leak of a prepared shot). Overlapping
   cards stack upward (`StatCards.separate`); the cards draw behind the hit markers and the aim line.
 - **Reticle and reload ring** smaller (`reticle` ring 10 px, line 1.5, cross 5, range text 13 px; `reload_ring` radius 16, width
   2; cursor dot 2 px), at the 1080p base: readable at 1920x1080 and 3440x1440 (`04a`, `04b`).
@@ -509,11 +517,10 @@ View only (`game/ui/`, numbers `hud.json` `info_plates` / `threat_cue`, schema i
   drawing, a child of the HUD behind its own drawing). Every living ally and every enemy in `SightView.seen` (fair view, ADR 0016),
   never the own tank, gets a plate over it. **Full**: 2 px top line in the team colour (`tank_marker` ally blue / enemy red), short
   name (`short_names` by tank id, else the data name cut to 12 characters) tinted with the `name_tag` colour, the tank's own gun's
-  pen at `ref_pen_range_m` (100 m, `GunDef.pen_at`) / damage per shot (per round for a magazine gun), HP as grey segments (one per
+  flat pen (`GunDef.pen_of`, ADR 0045) / damage per shot (per round for a magazine gun), HP as grey segments (one per
   100 HP; one per 200 above 800 max HP) with the HP number, and armour `F / S / R` in mm (the effective square-on numbers of the
   ALT cards, the same `Armour.expected` call). An **enemy's** armour numbers are green / yellow / red = your gun pens / partial /
-  does not pen (chip or ricochet) at the **distance rounded to 25 m bands** (`distance_band_m`, with `band_hysteresis_m` so an enemy
-  at a band edge does not flicker); no pen also gets a strike-through. Allies' armour is plain. **Compact**: segments + HP number.
+  does not pen (chip or ricochet); the verdict does not depend on the distance (flat pen: the distance band and `ref_pen_range_m` keys are gone); no pen also gets a strike-through. Allies' armour is plain. **Compact**: segments + HP number.
   Sizes are the 1440p mockup x ~0.75 (name 12, numbers 13 px at the 1080 base; plate ~100 x 50, compact ~65 x 17).
 - **Crowding** (`InfoPlates.layout`, pure): follow camera at zoom >= `far_zoom` (0.7) and mode `compact` draw compact plates (third
   person: tanks farther than 45 m); the **aimed enemy** (the aim line's intended target, else the enemy nearest the reticle within

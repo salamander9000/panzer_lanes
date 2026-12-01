@@ -588,11 +588,30 @@ the ability rules `precision_shot.min_range_m` 25 and the `min_goal_m` 8 / 7 / 7
 [`BotProfile`](../../sim/ai/bot_profile.gd) with the match's `range_scale` k and the key lists of `ranges.json` `ai_scaled`; k = 1.0 at `short` (nothing multiplied), 1.4 at medium, 2.0 at long
 (SkirmishBot and MatchBot inherit it through their duel brain). The sight-type numbers use `sight_mult` (`sight_scaled`, Eagle Eye 2 / 4 / 6 m, binoculars 15 m, Observe 12 m). **Not scaled** (movement, steering and geometry): `arrive_m`, `waypoint_reach_m`, `probe_*`, `path_*`,
 `bounds_inset_m`, `stuck_*`, `unstick_*`, `cover_gap_m`, `cover_cache_m`, `search_reach_m`, `unblock_*`, `hold_arrive_m`, `cover_*` fractions / multipliers, every `*_frac` / `*_mult`;
-`ai/skirmish.json` `spread_m` (8 m), `soft_range_m` (30 m) and `spawn_keepout_m` (35 m) (nothing in `ai/skirmish.json` is a range-dependent distance: no change). `ai/match.json` (lane brain) is **not scaled and still at the old
-scale** (`fight_m` 70-100, `struct_stand_m` 70, `capture_gate_m`, `push_*`, `siege_*`, `defend_range_m`, `shop_trip_clear_m`, `hq_guard_*`, ...): step 2 of the task `short-range-match` rewrites it; the lane match
-accepts every preset now (ADR 0045) but its bots only behave sensibly after step 2. **Pen by range is gone from the bots**: penetration is flat (ADR 0045), so `Armour.expected_vs_tank` (the fire gate, flank scoring,
+`ai/skirmish.json` `spread_m` (8 m), `soft_range_m` (30 m) and `spawn_keepout_m` (35 m) (nothing in `ai/skirmish.json` is a range-dependent distance: no change). `ai/match.json` (lane brain) is **not scaled by the presets** (it is written at the game scale; the lane match accepts every preset since ADR 0045 but under medium / long its distances stay): see "Match bots at the game scale" below. **Pen by range is gone from the bots**: penetration is flat (ADR 0045), so `Armour.expected_vs_tank` (the fire gate, flank scoring,
 angling model) has no distance term; no bot code chose a stand-off range or a closing-in move for penetration (the bands were always about the gun's reach), nothing to remove. The validator
 checks that every listed key is a number of the file it scales. Tests `tests/sim/test_range_presets.gd`.
+### Match bots at the game scale (ADR 0045, task short-range-match step 2)
+
+`ai/match.json` is rewritten for the 50 m world (the per-key table, old -> new -> why, is in [progression](progression.md#the-match-at-the-game-scale-adr-0045-task-short-range-match-step-2)): `fight_m` 27 / 41 / 41 (= the duel's `fire_range_m`),
+`struct_stand_m` 32 (inside every gun's range, 35-50 m), `capture_gate_m` 30, `push_join_m` 40, `push_fight_m` 18, `shop_trip_clear_m` 25, `hold_back_m` 18, `lead_late_m` 14, `unit_min_m` 14 / `unit_backoff_m` 7, `siege_*` 58 / 36, `front_offset_m` x ~0.45;
+map-geometry keys (`rally_s_m`, `defend_range_m`, `hq_guard_*`, `stall_*`, `soft_range_m`) stay. **New rule (waves off):** with `MatchRules.waves_on` false there is no wave front, so a strong team's capture gate is open (`MatchBot._objective_goal`: `strong and (no_waves or front >= s - capture_gate_m)`); nothing else about the push / siege changed. No bot code reasons about the Waves profile otherwise.
+Tests: `tests/sim/test_match_bot.gd` (scale-dependent positions moved to the 50 m world; `PINNED_HASH` re-pinned, ADR 0045 match scale), `tests/sim/test_waves_option.gd` (the bots with and without waves).
+
+**Open: the match does not reliably end at this scale** (batch `tools/batch.sh match --map lanes_01 --bots 3v3 --runs 6 --seed 1 --minutes 25 --jobs 3`, normal bots, nothing tuned beyond the table above):
+
+| Waves | HQ kills in 25 min | first depot capture (runs) | notes |
+|---|---|---|---|
+| normal 3v3 | 3 / 6 (894-1425 s) | 143 s median (5 of 6) | the old 5v5 normal at the 110 m scale: 10 / 12, median 21 min |
+| light 3v3 | 0 / 6 | 484 s (2 of 6) | the two small streams stop head to head at the centre (0.7 x their range), the front never reaches the enemy depot gate |
+| off 3v3 | 0 / 6 | 581 s (6 of 6) | the team captures but dies in the depot fights: a tank lives 60-90 s, respawns in 8-25 s and is back at the depot in ~13 s (HQ 130 m away), so no assault reaches the HQ bunkers |
+| normal 5v5 | 0 / 6 | 157 s (2 of 6) | |
+
+Quick experiments (data only, 6 runs each, light 3v3, reverted): `push_min_alive` 3 -> 2 (the count assumes 5v5: all three must live for a 3v3 push) 0 / 6; `siege_after_s` 100000 -> 300: 0 / 6 (captures later, 927-1374 s).
+Options for the architect (nothing of this is built): (1) a time gate: after N s without a capture a strong team opens the capture gate even with waves (the waves-off rule, by the clock); (2) team-size scaling of `push_min_alive` / `push_advantage` (2 of 3, lead 1 for 3v3);
+(3) a quicker respawn growth at this scale (`respawn_growth.after_s` 120 -> 60, `per_min_s` 2 -> 4) or a longer first respawn, since the way from the HQ to the depot is only 13 s; (4) light waves with one more vehicle per lane or `stop_range_frac` 0.5 so the streams push past the centre; (5) leave it to David's play: the bots are the weak link, a human pushes.
+First contact (spawn to the first tank shot): 63.1 s with waves (light or normal), 19.1 s with none; lanes_02: 69.3 s.
+
 - **Skirmish batch** (`--range short|medium|long`, default short; the duel batch takes it too, default short since ADR 0045; the match batch has no `--range` yet and runs at short): `tools/batch.sh skirmish --teams 2v2 --runs 4 --seed 1 --tier 2`, 10 min cap, kill target 6:
   **short** 1 time-out (2:2), wins in 183 / 237 / 166 s, mean 297 s, 1.7 kills per minute, stuck 16; **long** (same seeds) 1 time-out (4:5), wins in 321 / 369 / 279 s, mean 392 s,
   1.3 kills per minute, stuck 26; **medium** (2 runs) 1 win in 346 s, 1 time-out (3:1), 0.9 kills per minute, stuck 12. The bots fight at short (more kills per minute and fewer stuck events than at long; the one time-out is the seed-1 line-up

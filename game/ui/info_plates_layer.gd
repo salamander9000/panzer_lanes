@@ -122,7 +122,7 @@ func refresh() -> void:
 			_plates.erase(t.id)
 			continue
 		var old: Dictionary = _plates.get(t.id, {})
-		var c := InfoPlates.content(_match, _own_id, t, _db, _hud_cfg, float(old["content"]["band_m"]) if not old.is_empty() else -1.0)
+		var c := InfoPlates.content(_match, _own_id, t, _db, _hud_cfg)
 		if not old.is_empty() and str(old["key"]) == str(c["key"]):
 			old["content"] = c
 			continue

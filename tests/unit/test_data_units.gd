@@ -123,6 +123,23 @@ func test_match_rules_references_and_ranges() -> void:
 	assert_true(_has(errors, "default_sides"), str(errors))
 
 
+func test_wave_profiles_are_checked_like_the_top_level_waves() -> void:
+	var errors := _check(func(f: Dictionary) -> void:
+		var wp: Dictionary = (f["rules/match.json"] as Dictionary)["wave_profiles"]
+		wp["normal"] = {"wave_interval_s": 30}
+		wp["light"]["composition"][0]["slot"] = "tank"
+		wp["light"]["wave_interval_s"] = 0
+		wp["light"]["super_waves"]["add"][0]["slot"] = "nope"
+		wp["light"]["wave_growth"]["slot"] = "nope"
+		wp["bad"] = 5)
+	assert_true(_has(errors, "wave_profiles.normal"), str(errors))
+	assert_true(_has(errors, "wave_profiles.light.composition[0].slot"), str(errors))
+	assert_true(_has(errors, "wave_profiles.light.wave_interval_s"), str(errors))
+	assert_true(_has(errors, "wave_profiles.light.super_waves.add[0].slot"), str(errors))
+	assert_true(_has(errors, "wave_profiles.light.wave_growth.slot"), str(errors))
+	assert_true(_has(errors, "wave_profiles.bad"), str(errors))
+
+
 func test_a_structure_objective_needs_its_obstacle() -> void:
 	var errors := _check(func(f: Dictionary) -> void:
 		var obstacles: Array = (f["maps/lanes_01.json"] as Dictionary)["obstacles"]
