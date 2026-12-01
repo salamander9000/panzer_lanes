@@ -25,13 +25,21 @@ var _vp: SubViewport = null
 var _blur_vp: SubViewport = null
 var _blur_pending: bool = false
 var _polys: Node2D = null
-var _pool: Array[Polygon2D] = []
+var _pool: Array[Polygon2D] = []             # free viewer polygon nodes
+var _polys_by_key: Dictionary = {}           # viewer key -> its Polygon2D
+var _lit_pool: Array[Polygon2D] = []         # the lit blockers' polygons
+var _lit: Array[ConvexPoly] = []
+var _lit_dirty: bool = true
+var _cache: FogShapeCache = FogShapeCache.new()
+var _smoke_sig: Array = []
 var _signature: Array = []
 var _since_s: float = 1.0e9
 ## Milliseconds the last mask update took (shapes + polygons), for `--fps-log`.
 var last_update_ms: float = 0.0
 ## Mask updates since the match started.
 var updates: int = 0
+## Sight shapes cast (VisionShape) since the match started: with the cache fewer than viewers x updates.
+var shapes_cast: int = 0
 
 
 ## True when [param cfg] (`fog.json`) turns the fog on.
@@ -102,6 +110,9 @@ func setup(p_match: Match, viewer_id: int, cfg: Dictionary, override: int = -1) 
 	_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_quad)
 	_signature = []
+	shapes_cast = 0
+	_smoke_sig = []
+	_cache = FogShapeCache.new()
 	_since_s = 1.0e9
 	updates = 0
 
@@ -126,27 +137,69 @@ func update(delta: float) -> void:
 		return
 	_signature = sig
 	_since_s = 0.0
-	refresh()
+	var smokes := _smoke_signature(_match.state)
+	if smokes != _smoke_sig:   # a cloud formed, grew or ended: every shape is cast again (as the budget allows)
+		_smoke_sig = smokes
+		_cache.invalidate()
+	refresh(false)
 
 
-## Redraws the mask now from the sim state (also the first frame).
-func refresh() -> void:
+## Redraws the mask now from the sim state (also the first frame, where every shape is computed). Later updates recompute only the shapes of
+## [FogShapeCache] that are due and shift the others (see there), and touch the polygons that changed.
+func refresh(full: bool = true) -> void:
 	if not _active or _match == null:
 		return
 	var t0 := Time.get_ticks_usec()
 	var state := _match.state
-	var shapes := VisionShape.personal_shapes(state, _viewer_id, int(_cfg["circle_segments"]))
-	var lit := VisionShape.lit_blockers(state, shapes)
-	var grow := float(_cfg["lit_grow_m"])
-	var used := 0
-	for s in shapes:
-		_poly(used).polygon = s
-		used += 1
-	for b in lit:
-		_poly(used).polygon = VisionShape.grow(b, grow)
-		used += 1
-	for i in range(used, _pool.size()):
-		_pool[i].visible = false
+	var segs := int(_cfg["circle_segments"])
+	var team := state.tanks[_viewer_id].team
+	var viewers: Array[FogShapeCache.Viewer] = []
+	var sources: Dictionary = {}   # key -> TankState / UnitState
+	for t in state.tanks:
+		if t.team == team and t.alive:
+			viewers.append(FogShapeCache.Viewer.make(t.id, t.pos, t.pivot(), Vision.own_range(state, t), t.id == _viewer_id))
+			sources[t.id] = t
+	for u in Vision.unit_viewers(state, team):   # match mode: the team's wave vehicles and structures
+		viewers.append(FogShapeCache.Viewer.make(FogShapeCache.UNIT_KEY + u.id, u.pos, u.pos, u.def.sight_m))
+		sources[FogShapeCache.UNIT_KEY + u.id] = u
+	var live: Array[int] = []
+	for v in viewers:
+		live.append(v.key)
+	var changed := false
+	for k in _cache.prune(live):
+		_poly_free(k)
+		changed = true
+	var due := _cache.select(viewers, 1000000 if full else int(_cfg["shape_budget"]), 0.0 if full else float(_cfg["min_move_m"]))
+	var by_key: Dictionary = {}
+	for v in viewers:
+		by_key[v.key] = v
+	for k in due:
+		var v: FogShapeCache.Viewer = by_key[k]
+		var src: Object = sources[k]
+		var shape := VisionShape.viewer_shape(state, src as TankState, segs) if k < FogShapeCache.UNIT_KEY else VisionShape.unit_shape(state, src as UnitState, segs)
+		_cache.store(shape, v)
+		shapes_cast += 1
+		var node := _poly_for(k)
+		node.polygon = shape
+		node.visible = shape.size() >= 3
+		changed = true
+	for v in viewers:   # everything else is the last shape, moved with its viewer
+		if not due.has(v.key):
+			_poly_for(v.key).position = _cache.shift_of(v.key, v.pos)
+		else:
+			_poly_for(v.key).position = Vector2.ZERO
+	if changed or _lit_dirty:
+		var lit := _cache.lit_blockers(Vision.high_polys(state), viewers)
+		if lit != _lit:
+			_lit = lit
+			var grow := float(_cfg["lit_grow_m"])
+			for i in lit.size():
+				var n := _lit_poly(i)
+				n.polygon = VisionShape.grow(lit[i], grow)
+				n.visible = true
+			for i in range(lit.size(), _lit_pool.size()):
+				_lit_pool[i].visible = false
+		_lit_dirty = false
 	_mat.set_shader_parameter("blind", VisionShape.personal_mask(state, _viewer_id))
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_blur_pending = true
@@ -154,14 +207,34 @@ func refresh() -> void:
 	last_update_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 
 
-func _poly(i: int) -> Polygon2D:
-	while _pool.size() <= i:
+## The polygon node of viewer [param key] (made on first use).
+func _poly_for(key: int) -> Polygon2D:
+	var p: Polygon2D = _polys_by_key.get(key)
+	if p == null:
+		p = _pool.pop_back() if not _pool.is_empty() else null
+		if p == null:
+			p = Polygon2D.new()
+			p.color = Color.WHITE
+			_polys.add_child(p)
+		_polys_by_key[key] = p
+	return p
+
+
+func _poly_free(key: int) -> void:
+	var p: Polygon2D = _polys_by_key.get(key)
+	if p != null:
+		p.visible = false
+		_polys_by_key.erase(key)
+		_pool.append(p)
+
+
+func _lit_poly(i: int) -> Polygon2D:
+	while _lit_pool.size() <= i:
 		var p := Polygon2D.new()
 		p.color = Color.WHITE
 		_polys.add_child(p)
-		_pool.append(p)
-	_pool[i].visible = true
-	return _pool[i]
+		_lit_pool.append(p)
+	return _lit_pool[i]
 
 
 ## What the picture depends on: where the viewer's team's living tanks stand and where their turret pivot is (to 5 cm), who is alive, the team's wave units (match mode), the
@@ -180,6 +253,15 @@ func _signature_of(state: MatchState) -> Array:
 		if u.team == team and u.is_active():
 			sig.append(u.id)
 			sig.append(u.pos.snapped(Vector2(0.05, 0.05)))
+	for sm in state.smokes:
+		sig.append(sm.blocks_at(state.tick))
+		sig.append(sm.radius_m)
+	return sig
+
+
+## The smokes that cut the shapes: which block now and how big (a change makes every cached shape due).
+func _smoke_signature(state: MatchState) -> Array:
+	var sig: Array = []
 	for sm in state.smokes:
 		sig.append(sm.blocks_at(state.tick))
 		sig.append(sm.radius_m)

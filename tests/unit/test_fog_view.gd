@@ -69,6 +69,30 @@ func test_mask_is_redrawn_only_when_the_picture_changed() -> void:
 	assert_eq(fog.updates, n + 2, "a move under 5 cm is not a change")
 
 
+func test_update_casts_only_the_own_tank_and_the_budget_not_every_viewer() -> void:
+	var duel := await _duel()
+	var fog: FogView = duel._fog
+	var team: Array[TankState] = []
+	for t in duel._match.state.tanks:
+		if t.team == duel._match.state.tanks[0].team and t.alive:
+			team.append(t)
+	var first := fog.shapes_cast
+	assert_eq(first, team.size() + Vision.unit_viewers(duel._match.state, 0).size(), "the first mask casts every viewer")
+	var before_polygon := (fog._polys_by_key[0] as Polygon2D).polygon
+	var own: TankState = duel._match.state.tanks[0]
+	own.pos += Vector2(0.3, 0)
+	fog.update(1.0)
+	assert_eq(fog.shapes_cast, first + 1, "only the moved own tank is cast again")
+	assert_ne((fog._polys_by_key[0] as Polygon2D).polygon, before_polygon)
+	for t in team:
+		t.pos += Vector2(0.2, 0)   # under min_move_m: the others' shapes are only shifted
+	fog.update(1.0)
+	assert_eq(fog.shapes_cast, first + 2, "only the own tank again (a 0.2 m shift is below min_move_m)")
+	if team.size() > 1:
+		var other: Polygon2D = fog._polys_by_key[team[1].id]
+		assert_almost_eq(other.position.x, 0.2, 0.001, "its polygon moved with it")
+
+
 func test_blinded_player_passes_the_blind_circle_to_the_shader() -> void:
 	var duel := await _duel()
 	var fog: FogView = duel._fog

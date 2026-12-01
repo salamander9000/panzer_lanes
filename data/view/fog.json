@@ -1,7 +1,7 @@
 {
   "id": "fog",
   "source": "estimated",
-  "note": "Fog of war (ADR 0016 amendment, David 2026-11-30): what the player's team cannot see is drawn darker. The shape comes from the sim (VisionShape: sight circles cut by shadows behind high obstacles and wrecks); the view rasterises it into a world-aligned mask texture and a full-screen shader dims everything whose ground position is outside the mask (houses and wrecks too). enabled: false draws nothing (--fog=on|off overrides). strength: opacity of the fog colour where nothing is seen (0..1). color: the fog colour (rgb). edge_soft_m: width of the soft edge in metres (the mask is blurred over this radius). mask_px_per_m / margin_m: resolution of the mask texture and how far it reaches past the map bounds (outside the mask is fully fogged). update_hz: most mask updates per second (the mask is only redrawn when a tank moved or turned, a wreck or smoke appeared, or the blind status changed). circle_segments: rays cast evenly round each sight circle (corners of obstacles add more). lit_grow_m: house and wreck footprints lit by the team's sight are drawn this much bigger in the mask so their walls are not dimmed at the edge. hide_sight_ring: with the fog drawn the sight ring (hud.json sight_ring) is hidden, the fog edge shows the same range.",
+  "note": "Fog of war (ADR 0016 amendment, David 2026-11-30): what the player's team cannot see is drawn darker. The shape comes from the sim (VisionShape: sight circles cut by shadows behind high obstacles and wrecks); the view rasterises it into a world-aligned mask texture and a full-screen shader dims everything whose ground position is outside the mask (houses and wrecks too). enabled: false draws nothing (--fog=on|off overrides). strength: opacity of the fog colour where nothing is seen (0..1). color: the fog colour (rgb). edge_soft_m: width of the soft edge in metres (the mask is blurred over this radius). mask_px_per_m / margin_m: resolution of the mask texture and how far it reaches past the map bounds (outside the mask is fully fogged). update_hz: most mask updates per second (the mask is only redrawn when a tank moved or turned, a wreck or smoke appeared, or the blind status changed). circle_segments: rays cast evenly round each sight circle (corners of obstacles add more). shape_budget / min_move_m (estimated, task perf-60fps): casting one sight polygon costs 1-2 ms and a 5v5 match has 10-20 viewers, so a mask update recomputes the player's own tank (when it moved) plus at most shape_budget other viewers, the ones that moved farthest since their shape was cast (and at least min_move_m); every other viewer's last shape is drawn moved along with it (the circle is exact, the shadows behind obstacles are off by at most the distance it moved since: well inside the soft edge). A new viewer or a changed sight range comes first; a smoke change makes every shape due again. A large budget = the old behaviour, every viewer cast on every update (FogShapeCache). lit_grow_m: house and wreck footprints lit by the team's sight are drawn this much bigger in the mask so their walls are not dimmed at the edge. hide_sight_ring: with the fog drawn the sight ring (hud.json sight_ring) is hidden, the fog edge shows the same range.",
   "enabled": true,
   "strength": 0.65,
   "color": [0.02, 0.03, 0.07],
@@ -10,6 +10,8 @@
   "margin_m": 12.0,
   "update_hz": 20,
   "circle_segments": 96,
+  "shape_budget": 3,
+  "min_move_m": 0.5,
   "lit_grow_m": 0.5,
   "hide_sight_ring": true
 }
