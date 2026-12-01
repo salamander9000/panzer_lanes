@@ -54,7 +54,7 @@ game is; the ADRs say *why* and who decided.
 | [0023](0023-one-armour-set-per-tank.md) | One armour set per tank (front, side, rear, roof) for hull and turret alike | Accepted | David + architect |
 | [0024](0024-upgrades-change-the-model.md) | Upgrades can change the model: hull variants (kits), turret variants (guns), matching hit boxes | Accepted | David + architect |
 | [0025](0025-model-variants-parts-glb.md) | Model variants ship as `<id>_variants.glb` (swappable `Gun_` / `Turret_` / `Hull_` / `Kit_` nodes) next to the unchanged base glb | Accepted | orchestrator |
-| [0026](0026-roster-families-configurations.md) | Roster direction: chassis families per tier with configurations, shared Q / E per configuration, US/UK, prototypes to ~1955 at tiers 4-5, personal blindness, call-in direction | Accepted (first step) | David + architect |
+| [0026](0026-roster-families-configurations.md) | Roster direction: chassis families per tier with configurations, shared Q / E per configuration, US/UK, prototypes to ~1955 at tiers 4-5, personal blindness, call-in direction (amended 2026-12-01: own-role conversions are separate tanks) | Accepted (first step) | David + architect |
 | [0027](0027-arc-gravity-per-gun.md) | Arcade gravity 20 m/s² plus a per-gun `gravity_mult` for arcing guns (L/24 3.5, 105 3.0), B042 targets | Accepted | orchestrator |
 | [0028](0028-configurations-inside-the-tank-file.md) | Configurations live inside the tank (family) file; loadout = configuration + gun + kit + engine; rosters list families | Accepted | orchestrator |
 | [0029](0029-maps-by-team-size.md) | Maps by team size: lanes_01 (5v5) and front_01 (8v8-10v10, 3 lanes, supply / repair / observation objectives, no forward respawn) | Accepted (first step) | David + architect |

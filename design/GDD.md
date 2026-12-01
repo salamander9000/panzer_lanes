@@ -69,8 +69,8 @@ progression.
 
 Tiers 0-5 from 1940 to 1945, with labelled prototypes up to ~1955 at tiers 4-5 ([ADR 0019](decisions/0019-progression-tiers-upgrades-caps.md),
 [ADR 0026](decisions/0026-roster-families-configurations.md); draft lineups: [ROSTER_PROPOSAL](ROSTER_PROPOSAL.md)). You buy a
-**chassis family** per tier and its **configurations** inside it (guns; conversions such as the Jagdpanzer IV or M10
-with their own role):
+**chassis family** per tier and its **configurations** inside it (mainly guns). Conversions with their own role, such as
+the StuG III, Jagdpanzer IV, Brummbär or M10, are tanks of their own ([ADR 0026 amendment](decisions/0026-roster-families-configurations.md#amendment-2026-12-01-david-own-role-conversions-are-their-own-tanks)):
 - Everyone starts in a tier 0 light tank (Pz II or M3 Stuart).
 - At the HQ you buy **any tank of an unlocked tier, in any role**, and you may skip tiers.
 - Team caps per role keep the mix sane (per 5 players about 1 heavy, 1 TD, 2 medium, 1 light or support; tier 5 at

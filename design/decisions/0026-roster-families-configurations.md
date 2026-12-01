@@ -79,3 +79,12 @@ The AT wave unit is a gun half-track (251/22, T48 GMC), not a towed gun.
 - **Left out of this round:** the support configurations (Pz III / Pz IV engineer, Matilda Scorpion, M32) until
   support builds exist (ROADMAP 3.5); the T40/M9 candidate; the Sherman extras (Jumbo, Firefly, M36).
 - **Open tops** (M10) get no special rule, only a low roof armour value.
+
+## Amendment (2026-12-01, David): own-role conversions are their own tanks
+Reverses "one chassis family, one tier, including its TD and recovery derivatives". Every conversion with its own
+role and hull is a **separate family** (own tank in the shop, own price, own gun line and configurations): Jagdpanzer
+IV, Brummbär, M10 now (StuG III already is); later M36 Jackson (tier 3, with the tier 3 content), M32, Bergepanther and
+other recovery / TD conversions. Engineer variants that keep the tank's hull (Pz III / Pz IV engineer) stay
+configurations inside their family. Models stay as built ([ADR 0038](0038-conversion-models-as-family-variants.md):
+parts in the parent's variants glb); only data, rosters, shop and bots change. Tiers stay as in the roster unless the
+split task finds a reason.
