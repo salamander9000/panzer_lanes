@@ -67,7 +67,7 @@
 		},
 		"grade": {
 			"saturation": 0.85,
-			"value": 0.92
+			"value": 0.86
 		},
 		"camo_exclude_nodes": [
 			"WheelsL",
@@ -93,7 +93,7 @@
 		]
 	},
 	"ao": {
-		"albedo": 0.8,
+		"albedo": 0.85,
 		"cavity_albedo": 0.6,
 		"orm_cavity": 0.6
 	},
@@ -154,15 +154,15 @@
 		],
 		"worn_mix": 0.5,
 		"chip_threshold": [
-			0.68,
-			0.76
+			0.5,
+			0.58
 		],
 		"chip_colour": [
 			70,
 			60,
 			52
 		],
-		"flat_chips": 0.5,
+		"flat_chips": 0.8,
 		"flat_chip_scale": 0.03,
 		"flat_chip_threshold": [
 			0.8,
@@ -277,11 +277,34 @@
 			104
 		],
 		"base": 0.25,
-		"low": 0.5,
+		"low": 0.6,
 		"z": [
 			0.5,
 			1.7
 		],
-		"darken_low": 0.22
-	}
+		"darken_low": 0.35
+	},
+	"marking_weather": 0.35,
+	"detail": {
+		"_doc": "CC0 tiling detail (assets/textures/tanks/detail/, made from ambientCG, see CREDITS.md): triplanar in world space; lo / hi = mask levels mapped to 0..1, amount = opacity",
+		"specks": {
+			"file": "grunge_specks.png",
+			"scale_m": 0.9,
+			"lo": 0.1,
+			"hi": 0.4,
+			"amount": 0.5
+		},
+		"streaks": {
+			"file": "grunge_streaks.png",
+			"scale_m": 1.4,
+			"lo": 0.1,
+			"hi": 0.24,
+			"amount": 0.55
+		},
+		"rust": {
+			"file": "rust_colour.png",
+			"scale_m": 0.7
+		}
+	},
+	"_marking_weather": "markings (painted crosses, numbers, stars) take this fraction of the weathering"
 }

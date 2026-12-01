@@ -7,7 +7,10 @@
 #   normal:  compress/normal_map 1 (the importer treats it as a normal map: BC5 / RG, Z rebuilt in the shader), channel_pack 1,
 #            process/normal_map_invert_y off (the bake is OpenGL, Y+, what Godot wants)
 #   orm:     compress/high_quality on (BC7: R AO, G roughness, B metallic stay clean), channel_pack 1 (linear data, no sRGB)
-# Existing .import files are rewritten (uid and path lines are dropped; Godot assigns them on the import). Check afterwards with
+# An existing .import file keeps everything before its params section (the remap block with the uid the .tres files refer to,
+# and the deps block); only the params are rewritten. A new one gets a minimal header (Godot assigns uid and path on the
+# import). Not for assets/textures/tanks/detail/*.png: those are inputs of the Blender bake only, the game never loads them.
+# Check afterwards with
 #   godot --headless --path . --script res://assets/source/tanks/check_textures.gd -- <id>
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,16 +24,14 @@ for id in "$@"; do
     hq=true; nmap=0; pack=0
     [[ "$kind" == normal ]] && { hq=false; nmap=1; pack=1; }
     [[ "$kind" == orm ]] && pack=1
-    cat > "$png.import" <<EOF
-[remap]
-
-importer="texture"
-type="CompressedTexture2D"
-
-[deps]
-
-source_file="res://$png"
-
+    if [[ -f "$png.import" ]]; then
+      header="$(sed '/^\[params\]/,$d' "$png.import")"   # [remap] (uid!) and [deps] stay as they are
+    else
+      header="$(printf '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[deps]\n\nsource_file="res://%s"' "$png")"
+    fi
+    {
+      printf '%s\n\n' "$header"
+      cat <<EOF
 [params]
 
 compress/mode=2
@@ -57,6 +58,8 @@ process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
 EOF
+    } > "$png.import.tmp"
+    mv "$png.import.tmp" "$png.import"
     echo "wrote $png.import"
   done
 done

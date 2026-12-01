@@ -495,6 +495,142 @@ def contrast(n, k=1.6):
 	return np.clip((n - 0.5) * k + 0.5, 0.0, 1.0)
 
 
+# ------------------------------------------------------------------------------------------------ markings
+
+SEG = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc",
+	   "8": "abcdefg", "9": "abcdfg"}
+# stroke centre lines of a 8 x 14 cell digit (stroke 2 cells, same layout as build_tank.TankBuilder.number), x right, y up
+SEG_LINES = {"a": ((1, 13), (7, 13)), "d": ((1, 1), (7, 1)), "g": ((1, 7), (7, 7)), "f": ((1, 7), (1, 13)),
+			 "e": ((1, 1), (1, 7)), "b": ((7, 7), (7, 13)), "c": ((7, 1), (7, 7))}
+
+
+def marking_defs(base_obs, parts):
+	"""Markings of the spec (paint.markings) and the variants spec (hulls / turrets / kits .markings), in bake world
+	space, each with the object it is painted on."""
+	from mathutils import Vector
+	out = []
+
+	def add(lst, kind, obj, mat):
+		for m in lst:
+			d = dict(m)
+			d["kind"] = kind
+			d["obj"] = obj
+			d["c"] = tuple(mat @ Vector(m["c"]))
+			d["u"] = tuple((mat.to_3x3() @ Vector(m["u"])).normalized())
+			d["up"] = tuple((mat.to_3x3() @ Vector(m["up"])).normalized())
+			out.append(d)
+
+	def add_all(mk, default_obj, mat, node_map=None):
+		for kind, key, dflt in (("cross", "crosses", "Hull"), ("number", "numbers", "Turret"), ("star", "stars", "Hull")):
+			for m in mk.get(key, []):
+				obj = default_obj or (node_map or {}).get(m.get("node", dflt), m.get("node", dflt))
+				add([m], kind, obj, mat)
+	I4 = Matrix.Identity(4)
+	sp = rp("assets/source/tanks/specs/%s.json" % TANK)
+	if os.path.exists(sp):
+		add_all(json.load(open(sp))["paint"].get("markings", {}), None, I4)
+	vp = rp("assets/source/tanks/specs/%s_variants.json" % TANK)
+	if os.path.exists(vp):
+		vs = json.load(open(vp))
+		for v, h in vs.get("hulls", {}).items():
+			if isinstance(h, dict):
+				add_all(h.get("markings", {}), "Hull_" + v, I4)
+		for v, t in vs.get("turrets", {}).items():
+			if isinstance(t, dict):
+				add_all(t.get("markings", {}), "Turret_" + v, I4)
+		for k, kit in vs.get("kits", {}).items():
+			att = base_obs.get(kit.get("attach", "Hull"))
+			mat = att.matrix_world.copy() if att is not None else I4
+			add_all(kit.get("markings", {}), "Kit_" + k, mat)
+	return out
+
+
+def _seg_dist(x, y, a, b):
+	ax, ay = a
+	bx, by = b
+	dx, dy = bx - ax, by - ay
+	t = np.clip(((x - ax) * dx + (y - ay) * dy) / max(dx * dx + dy * dy, 1e-9), 0, 1)
+	return np.hypot(x - ax - t * dx, y - ay - t * dy)
+
+
+def marking_sdf(m, x, y):
+	"""Signed distances (m) in the marking frame: (fill, outline) shapes; < 0 inside. x along u, y along up."""
+	if m["kind"] == "cross":  # Balkenkreuz as built: 13-cell cross, 5-cell arms, 1-cell outline, size = 15 cells
+		cell = m["size"] / 15.0
+		def box(hx, hy):
+			qx, qy = np.abs(x) - hx, np.abs(y) - hy
+			return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0)
+		d = np.minimum(box(6.5 * cell, 2.5 * cell), box(2.5 * cell, 6.5 * cell))
+		return d, d - cell
+	if m["kind"] == "star":  # five-point star, circumradius size / 2
+		R = m["size"] / 2.0
+		ri = R * 0.382
+		pts = [((R if k % 2 == 0 else ri) * math.cos(math.pi / 2 + k * math.pi / 5),
+				(R if k % 2 == 0 else ri) * math.sin(math.pi / 2 + k * math.pi / 5)) for k in range(10)]
+		d = np.full(len(x), 1e3, dtype=np.float32)
+		inside = np.zeros(len(x), dtype=bool)
+		for i in range(10):
+			a, b = pts[i], pts[(i + 1) % 10]
+			d = np.minimum(d, _seg_dist(x, y, a, b))
+			cr = ((a[1] > y) != (b[1] > y)) & (x < a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1] + 1e-12))
+			inside ^= cr
+		d = np.where(inside, -d, d)
+		return d, d + 1e3  # no outline
+	# number: 7-segment stroke digits, cell = height / 14, stroke 2 cells (rounded), outline 1 cell
+	cell = m["height"] / 14.0
+	widths = [2 if ch == "1" else 8 for ch in m["text"]]
+	total = sum(widths) + 3 * (len(widths) - 1)
+	d = np.full(len(x), 1e3, dtype=np.float32)
+	x0 = -total / 2.0
+	for ch, w in zip(m["text"], widths):
+		for sg in SEG[ch]:
+			(ax, ay), (bx, by) = SEG_LINES[sg]
+			if ch == "1":
+				ax, bx = ax - 6, bx - 6
+			a = ((x0 + ax) * cell, (ay - 7) * cell)
+			b = ((x0 + bx) * cell, (by - 7) * cell)
+			d = np.minimum(d, _seg_dist(x, y, a, b) - cell)
+		x0 += w + 3
+	return d, d - cell
+
+
+def detail_sample(img, pos, nrm, scale_m, vertical=False):
+	"""Triplanar bilinear sample of a tiling grey detail image (H, W) at world positions; vertical=True keeps the image's
+	vertical axis along world z on side faces (streaks run down)."""
+	h, w = img.shape[:2]
+
+	def samp(u, v):
+		x = (u / scale_m) * w
+		y = (v / scale_m) * h
+		x0 = np.floor(x).astype(np.int64)
+		y0 = np.floor(y).astype(np.int64)
+		fx = (x - x0)[:, None] if img.ndim == 3 else (x - x0)
+		fy = (y - y0)[:, None] if img.ndim == 3 else (y - y0)
+		x0 %= w; y0 %= h
+		x1 = (x0 + 1) % w; y1 = (y0 + 1) % h
+		return (img[y0, x0] * (1 - fx) * (1 - fy) + img[y0, x1] * fx * (1 - fy) + img[y1, x0] * (1 - fx) * fy + img[y1, x1] * fx * fy)
+	an = np.abs(nrm) ** 4
+	an /= an.sum(1, keepdims=True)
+	sx = samp(pos[:, 1], -pos[:, 2])
+	sy = samp(pos[:, 0] + 0.37, -pos[:, 2])
+	sz = samp(pos[:, 0], pos[:, 1])
+	if img.ndim == 3:
+		return sx * an[:, 0:1] + sy * an[:, 1:2] + sz * an[:, 2:3]
+	return sx * an[:, 0] + sy * an[:, 1] + sz * an[:, 2]
+
+
+def load_detail(name):
+	path = rp(os.path.join("assets/textures/tanks/detail", name))
+	img = bpy.data.images.load(path)
+	img.colorspace_settings.name = "Non-Color"
+	w, h = img.size
+	px = np.empty(w * h * 4, dtype=np.float32)
+	img.pixels.foreach_get(px)
+	bpy.data.images.remove(img)
+	px = px.reshape(h, w, 4)[::-1]  # row 0 = top, like the file
+	return px[..., :3] if px[..., :3].std(axis=2).mean() > 0.01 else px[..., 0]
+
+
 # ------------------------------------------------------------------------------------------------ fill / save
 
 def push_pull(img, mask):
@@ -642,6 +778,59 @@ def composite(P, cfg, density, oid_names, out_dir):
 		lum = c @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 		return (lum[:, None] + (c - lum[:, None]) * gr["saturation"]) * gr["value"]
 	markings = np.isin(name, pc["markings"])
+	# painted markings (crisp, from the spec) replace the builder's bitmap-geometry decals: decal texels in a marking's
+	# region take the paint of the surface under them, then the marking is drawn over both by its signed distance
+	mark_a = np.zeros(N, dtype=np.float32)
+	mark_c = np.zeros((N, 3), dtype=np.float32)
+	px_m = 1.0 / density
+	tones = pc["tones"]
+	mcol = lambda nm: lin(tones.get(nm, pj["swatches"][nm]["srgb"]))
+	for m in P.get("markings", []):
+		if m["obj"] not in oid_names:
+			continue
+		oi = oid_names.index(m["obj"])
+		c, u, up = (np.asarray(m[k], dtype=np.float32) for k in ("c", "u", "up"))
+		n = np.cross(u, up)
+		ext = (m.get("size") or m.get("height", 0.2) * (len(m.get("text", "")) * 0.9 + 0.4)) * 0.75 + 0.06
+		sel = np.nonzero((oid == oi) & (np.abs(pos - c).max(1) < ext + 0.1))[0]
+		rel = pos[sel] - c
+		x, y, dz = rel @ u, rel @ up, rel @ n
+		sel2 = (np.abs(x) < ext) & (np.abs(y) < ext) & (np.abs(dz) < 0.045) & ((nrm[sel] @ n) > 0.5)
+		sel, x, y = sel[sel2], x[sel2], y[sel2]
+		if len(sel) == 0:
+			continue
+		dec = markings[sel]
+		if dec.any() and (~dec).any():
+			from mathutils import kdtree
+			base_i = sel[~dec]
+			kd = kdtree.KDTree(len(base_i))
+			for j, q in enumerate(pos[base_i] - n * 0.0):
+				kd.insert(q, j)
+			kd.balance()
+			for t in sel[dec]:
+				_, j, _ = kd.find(pos[t] - n * 0.006)
+				paint[t] = paint[base_i[j]]
+				camo_region[t] = camo_region[base_i[j]]
+				name[t] = name[base_i[j]]
+		d_fill, d_line = marking_sdf(m, x, y)
+		a_fill = np.clip(0.5 - d_fill / px_m, 0, 1)
+		a_line = np.clip(0.5 - d_line / px_m, 0, 1)
+		if m["kind"] == "star":
+			col_f, col_l = mcol(m.get("paint", "white")), None
+		elif m["kind"] == "cross":
+			col_f, col_l = mcol("black"), mcol("white")
+		else:
+			col_f, col_l = mcol(m.get("fill", "black")), mcol(m.get("outline", "white"))
+		if col_l is not None:
+			a_l = np.clip(a_line - a_fill, 0, 1)
+			mark_c[sel] = mark_c[sel] * (1 - a_line[:, None]) + col_l * a_l[:, None] + col_f * a_fill[:, None]
+			mark_a[sel] = np.maximum(mark_a[sel], a_line)
+		else:
+			mark_c[sel] = mark_c[sel] * (1 - a_fill[:, None]) + col_f * a_fill[:, None]
+			mark_a[sel] = np.maximum(mark_a[sel], a_fill)
+	markings = np.isin(name, pc["markings"]) | (mark_a > 0.5)
+	is_base = camo_region | (name == base_name)
+	camo_ok = is_base & ~np.isin(node, pc["camo_exclude_nodes"])
 
 	# per-node world shift for the camo / noise (turret pattern not continuous with the hull)
 	def shifted(shift_cfg):
@@ -675,7 +864,9 @@ def composite(P, cfg, density, oid_names, out_dir):
 			out = out * (1 - m[:, None]) + c[None] * m[:, None]
 		return out
 
-	albedos = {"albedo": grade(paint), "albedo_camo": grade(camo_paint(paint, cfg["camo_option"]))}
+	def with_marks(c):
+		return c * (1 - mark_a[:, None]) + mark_c * mark_a[:, None]
+	albedos = {"albedo": grade(with_marks(paint)), "albedo_camo": grade(with_marks(camo_paint(paint, cfg["camo_option"])))}
 
 	# ---- masks shared by both albedos
 	nw = fbm(pos, wc["dust_scale"], 3, 4)  # weather breakup
@@ -739,7 +930,12 @@ def composite(P, cfg, density, oid_names, out_dir):
 	dust = (wc["dust_all"] + wc["dust_up"] * up + wc["dust_corner"] * cornerdust * 2.0) * (0.35 + 1.3 * contrast(nw, 1.8))
 	dust = np.clip(np.maximum(dust * topcut, mask * (1 - mud_h)), 0, 1)
 	dust = dust * (1 - mud)
-	mk = np.where(markings, 0.55, 1.0)
+	mk = np.where(markings, cfg["marking_weather"], 1.0)
+	# CC0 detail layers (assets/textures/tanks/detail/): fine grime specks everywhere, streaky grunge on side faces
+	dc = cfg["detail"]
+	specks = detail_sample(load_detail(dc["specks"]["file"]), pos, nrm, dc["specks"]["scale_m"])
+	streaks2 = detail_sample(load_detail(dc["streaks"]["file"]), pos, nrm, dc["streaks"]["scale_m"])
+	rust_tex = lin(detail_sample(load_detail(dc["rust"]["file"]), pos, nrm, dc["rust"]["scale_m"]) * 255.0)
 	filmn = fbm(pos, 1.0, 71, 4, aniso=(0.25, 0.25, 0.9))
 	cast = np.zeros(N, dtype=np.float32)
 	for c in cfg["cast"]:
@@ -821,8 +1017,14 @@ def composite(P, cfg, density, oid_names, out_dir):
 		a = a * (1 - gm[:, None]) + gcol * gm[:, None]
 		sm = streak * gc["streak_amount"] * mk
 		a = a * (1 - sm[:, None]) + gcol * sm[:, None]
+		# CC0 grunge: dark streaky dirt on side faces, fine specks everywhere (multiply)
+		g2 = np.clip(sstep(dc["streaks"]["lo"], dc["streaks"]["hi"], streaks2) * dc["streaks"]["amount"] * (0.35 + 0.65 * vertical), 0, 1) * mk
+		a = a * (1 - g2[:, None]) + a * lin(gc["colour"]) / 0.12 * 0.5 * g2[:, None]
+		sp_ = np.clip(sstep(dc["specks"]["lo"], dc["specks"]["hi"], specks) * dc["specks"]["amount"], 0, 1) * mk
+		a = a * (1 - sp_[:, None]) + lin(gc["colour"]) * sp_[:, None]
 		rm = np.clip(rstreak * rc["streak_amount"], 0, 1) * mk
-		a = a * (1 - rm[:, None]) + lin(rc["colour"]) * rm[:, None]
+		rcol = lin(rc["colour"]) * 0.5 + rust_tex * 0.5
+		a = a * (1 - rm[:, None]) + rcol * rm[:, None]
 		a = a * (1 - soot[:, None]) + lin(rc["soot_colour"]) * soot[:, None]
 		# dirt film: brownish haze growing toward the ground, broken by streaky noise; overall value drop low down
 		fc = cfg["film"]
@@ -1021,6 +1223,8 @@ def main():
 
 	te = time.time()
 	P["edge_pts"] = edge_points(bake_obs, CFG)
+	P["markings"] = marking_defs(base_obs, parts)
+	log("markings: %d (%s)" % (len(P["markings"]), ", ".join(sorted({m["obj"] for m in P["markings"]}))))
 	log("edge points %d (%.1fs)" % (sum(len(v[0]) for v in P["edge_pts"].values()), time.time() - te))
 	out_dir = rp(os.path.join(A.textures, TANK))
 	res, paths = composite(P, CFG, density, oid_names, out_dir)

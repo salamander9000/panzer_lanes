@@ -29,6 +29,7 @@ Options: `--detail high|low` (default high), `--shading soft|crisp|faceted` (def
 | `check_weathering.gd` | headless Godot: vertex colour alpha (weathering mask) per mesh of imported glbs |
 | `texture_bake.py`, `bake/` | texture bake post-process (atlas, albedo / normal / ORM, camo option), see [Texture bake](#texture-bake) |
 | `bake_look.py` | Cycles look check of a baked tank (close-ups, game camera at ~100 / ~200 px hull) |
+| `look_shots.gd` / `.tscn` | in-game look screenshots (game light, real TankView, variants, camo, light test option) |
 | `palette.json` | the one shared palette: swatches, camo patterns, track texture |
 | `specs/<id>.json` | one spec per tank |
 
@@ -365,8 +366,14 @@ blender -b --factory-startup -P assets/source/tanks/bake_look.py -- --tank <id> 
     [--albedo albedo|albedo_camo] [--views close,rear,game100,game200] [--variant Turret=Turret_t23,Gun=Gun_m1a1_76]
 ```
 
-Bake time (GTX 1080 Ti, CUDA, 2048 px): pz4g 3.7 min, m4_75 4.7 min (Cycles ~2.5-3.6 min, composite ~1 min);
-`--reuse-bake` (composite + export only, for look tuning) ~1-1.5 min. CPU works too (pz4g ~5.5 min on 8 threads).
+Bake time (GTX 1080 Ti, CUDA, 2048 px): pz4g ~5 min, m4_75 ~6 min (Cycles ~2.5-3.6 min, composite ~2-3 min);
+`--reuse-bake` (composite + export only, for look tuning) ~2-3 min. CPU works too. After a bake: `tools/tank_texture_imports.sh <id>`
+and `godot --headless --path . --import`.
+
+In-game look shots (real GPU, the game light and sky, the real `TankView` with variants; camo with `PL_TANK_CAMO=1`):
+`PL_DISPLAY=desktop tools/godot.sh --path . --resolution 1920x1080 --windowed res://assets/source/tanks/look_shots.tscn --
+--tanks=pz4g:1,m4_75:0 --view=close|game|far --out=/abs/out.png [--clean] [--eye=x,y,z --target=x,y,z] [--light=sun_energy=2.1;ambient_energy=0.42]`
+(`--list` prints the loadout indices; `--light` tests a light without touching `world.json`).
 
 - **Input / idempotency**: when `assets/models/tanks/<id>.glb` / `<id>_variants.glb` are unbaked (no `<id>_body`
   material: the builder just ran), they are copied to `/data/art/work/panzer_lanes/tank_texture/<id>/input/` and baked;
@@ -389,8 +396,15 @@ Bake time (GTX 1080 Ti, CUDA, 2048 px): pz4g 3.7 min, m4_75 4.7 min (Cycles ~2.5
   panel and mottle variation, sun fade on tops; edge wear (lighter worn paint, broken in long stretches) and chips
   (primer / steel, slightly metallic and dented); cavity grime; vertical grime / rust streaks; exhaust soot around
   `exhaust_rust` / `rust` texels; a dirt film growing toward the ground; dust (up-facing, corners, the builder mask)
-  and mud / splashes low down (wet at the very bottom); baked AO and cavity multiplied into the albedo. Markings
-  (white / black / red cells) get about half the weathering. Normal map from a height field (cast grain where
+  and mud / splashes low down (wet at the very bottom); CC0 grunge from `assets/textures/tanks/detail/` (`detail`:
+  fine grime specks everywhere, vertical streaky dirt on side faces, rust colour variation; ambientCG, see `CREDITS.md`),
+  sampled triplanar in world space; baked AO and cavity multiplied into the albedo.
+- **Markings painted into the albedo** (round 1): the spec's `paint.markings` (crosses, numbers, stars) and the
+  variants spec's `hulls` / `turrets` / `kits` `.markings` (kit coordinates in their attach node's frame) are drawn by
+  signed distance at the texel size (anti-aliased, crisp at any zoom): Balkenkreuz black with a white outline in the
+  builder's proportions, turret numbers as rounded 7-segment strokes with an outline, five-point stars. The builder's
+  bitmap decal geometry stays in the mesh but its texels are repainted with the surface paint under them, so the
+  stair steps don't show. Markings take `marking_weather` (0.35) of the weathering. Normal map from a height field (cast grain where
   `cast` says, faint plate grain, weld beads in inside corners, chip dents, mud relief), differentiated in UV space,
   so it is tangent space for the atlas UV (OpenGL, Y+).
 - **Camo option** (`camo_option`, -> `<id>_albedo_camo.png`): `spray3` = ridged-noise bands of two colours over the
@@ -404,8 +418,8 @@ Bake time (GTX 1080 Ti, CUDA, 2048 px): pz4g 3.7 min, m4_75 4.7 min (Cycles ~2.5
   builder output). 1024 px: no visible difference at the game camera (100-200 px hull), softer chips close up.
 - **Debug**: `BAKE_DEBUG_MASKS=1` writes every mask as PNG to `<work>/<id>/masks/`; `UNWRAP_ONLY=1` stops after the
   unwrap (island count, density).
-- **Not done yet**: markings stay the builder's bitmap geometry (stair-stepped crosses / numbers close up); no CC0
-  texture is used yet (all procedural), hidden faces (hull floor, turret underside) still take atlas space.
+- **Not done yet**: hidden faces (hull floor, turret underside) still take atlas space; the decal geometry could be
+  dropped from the builders once every tank is baked.
 
 ## Not built yet (for the next tanks)
 
