@@ -90,7 +90,7 @@ var cmd: TankCommand = bot.command_for_tick(match)     # once per tick, BEFORE m
   stuck escapes. Both bots compute from the same pre-step state.
 - **Perception** (ADR 0016): an enemy is seen only through `Vision.can_see` ([architecture](architecture.md#sight-adr-0016)):
   within the tank's `vision_m` (100 m) and in line of sight from the pivot to the enemy's pivot, centre or a box corner,
-  blocked by `high` obstacles and wrecks only (low walls never block sight). Sightings go into a ring buffer; the brain acts on the one
+  blocked by `high` obstacles only (low walls and, since David 2026-12-01, wrecks never block sight). Sightings go into a ring buffer; the brain acts on the one
   from `reaction_ticks` ago; velocity from consecutive sightings; out of sight only "last seen" remains. It learns an
   enemy died only when it sees the wreck. Own state fully (incl. reload, bloom); enemy defs (tank type) are public.
 - **Behaviours** (scored every `think_interval_ticks`, steered every tick): engage (front to the threat; heading search

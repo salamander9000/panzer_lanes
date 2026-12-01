@@ -124,14 +124,15 @@ func test_several_houses_and_an_offset_viewer_match_the_rule() -> void:
 	assert_eq(r["bad"], 0, "grid vs rule, four houses: %s" % str(r))
 
 
-func test_wreck_casts_a_shadow() -> void:
+func test_a_wreck_casts_no_shadow() -> void:
 	var m := _match()
 	SimTestUtil.place(m, 1, Vector2(0, -30), 0.0)
 	_kill_with_wreck(m, 1)
 	var shapes := VisionShape.team_shapes(m.state, 0)
 	assert_true(_inside(shapes, Vector2(0, -20)), "in front of the wreck")
-	assert_false(_inside(shapes, Vector2(0, -40)), "in its shadow")
-	assert_false(Vision.team_sees_point(m.state, 0, Vector2(0, -40)), "the rule agrees")
+	assert_true(_inside(shapes, Vector2(0, -40)), "behind it too: wrecks cast no shadow (David 2026-12-01)")
+	assert_true(Vision.team_sees_point(m.state, 0, Vector2(0, -40)), "the rule agrees")
+	assert_eq(VisionShape.lit_blockers(m.state, shapes).size(), 0, "a wreck is no blocker")
 	assert_eq(_agreement(m, 0)["bad"], 0)
 
 

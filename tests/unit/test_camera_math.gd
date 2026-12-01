@@ -84,7 +84,7 @@ func test_zoom_rect_keys_and_log_interpolation() -> void:
 	assert_gte(far.x, 200.0, "far is at least 200 m across, east-west")
 	assert_gte(far.y, 200.0, "and north-south: the whole 200 m sight circle fits")
 	var half := _rect_at(mid * 0.5)
-	assert_almost_eq(half.x, sqrt(close.x * def.x), 1e-6, "geometric middle")
+	assert_almost_eq(half.x, sqrt(close.x * def.x), 1e-4, "geometric middle (float32 Vector2)")
 	var last := _rect_at(0.0)
 	for i in range(1, 21):
 		var r := _rect_at(float(i) / 20.0)
@@ -112,7 +112,7 @@ func test_tanks_are_readable_at_the_default_and_close_zoom() -> void:
 	var def := _rect_at(float(_f()["zoom_default"]))
 	assert_between(_hull_px(def, Vector2(2560, 1440), 6.0), 80.0, 120.0, "default, 1440p: a 6 m hull is 80-120 px")
 	assert_between(_hull_px(def, Vector2(3440, 1440), 6.0), 80.0, 120.0, "default, ultrawide 1440p")
-	assert_between(_hull_px(_rect_at(0.0), Vector2(2560, 1440), 6.0), 130.0, 170.0, "close, 1440p: ~150 px")
+	assert_between(_hull_px(_rect_at(0.0), Vector2(2560, 1440), 6.0), 250.0, 300.0, "close, 1440p: ~265 px (David 2026-12-01)")
 	for sc: Vector2 in [Vector2(1920, 1080), Vector2(1920, 1200), Vector2(1440, 1080)]:
 		assert_gte(_hull_px(def, sc, 6.0), 50.0, "default zoom stays readable (>= 50 px at 1080p-class) on %s" % sc)
 

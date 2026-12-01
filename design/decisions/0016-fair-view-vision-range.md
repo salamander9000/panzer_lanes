@@ -11,7 +11,7 @@ condition that a bigger or wider screen gives no advantage.
 
 ## Decision
 - **Sight is a sim rule.** Every tank has a sight range (`vision_m`, tank data with a default in `rules/sim.json`,
-  first guess 100 m; scouts more later), and `high` obstacles and wrecks block line of sight. Enemies outside sight
+  first guess 100 m; scouts more later), and `high` obstacles and wrecks block line of sight (amended David 2026-12-01: wrecks no longer block sight; they still block movement and low shells). Enemies outside sight
   are not drawn and cannot be targeted by bots. The player can still fire blind; shells fly to the gun's max range.
   Later fog of war / spotting ([QUESTIONS](../QUESTIONS.md) Q3) builds on this rule.
 - **Gun range no longer than sight.** `max_range_m` is about the sight range (first guess 100-110 m). Bots

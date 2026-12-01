@@ -5,7 +5,7 @@ extends RefCounted
 ## identical arrays. The view only draws these; it decides nothing.
 ##
 ## **One shape per living allied tank**: its sight circle (radius [method Vision.own_range], centred on the hull centre) cut by
-## the line-of-sight shadows behind `high` obstacles and wrecks, seen from the turret pivot: exactly the rule of
+## the line-of-sight shadows behind `high` obstacles (wrecks cast none, David 2026-12-01), seen from the turret pivot: exactly the rule of
 ## [method Vision.team_sees_point] (range from the hull centre, line from the pivot). A point is inside a shape when that
 ## rule says the team sees it, except within about [constant TOLERANCE_M] of a shape's edge (the polygon is inscribed in the
 ## circle and its shadow edges are as exact as the ray angles, [constant ANGLE_EPS]). The inside of a blocker is not seen
@@ -74,9 +74,6 @@ static func _shape_at(state: MatchState, centre: Vector2, pivot: Vector2, r: flo
 	for poly in Vision.high_polys(state):
 		if poly != skip and _near(poly, centre, reach):
 			ctx.blockers.append(poly)
-	for w in state.wrecks:
-		if _near(w.poly, centre, reach):
-			ctx.blockers.append(w.poly)
 	ctx.inside_m = state.ability_rules.smoke_inside_sight_m if state.ability_rules != null else 0.0
 	for sm in state.smokes:
 		if sm.blocks_at(state.tick) and sm.pos.distance_to(centre) <= reach + sm.radius_m:
@@ -167,17 +164,14 @@ static func personal_contains(shapes: Array[PackedVector2Array], mask: Vector3, 
 	return false
 
 
-## The `high` obstacles and wrecks whose face the [param shapes] light: a polygon whose corner, nudged `nudge_m` outward, is
+## The `high` obstacles whose face the [param shapes] light: a polygon whose corner, nudged `nudge_m` outward, is
 ## inside a shape. The sight rule does not see *inside* a blocker, so a view that draws the lit blockers (house roofs, walls) as
-## seen adds these (grown a little with [method grow]). Sorted: obstacles in map order, then wrecks.
+## seen adds these (grown a little with [method grow]). Sorted in map order. Wrecks block no sight, so they are not blockers.
 static func lit_blockers(state: MatchState, shapes: Array[PackedVector2Array], nudge_m: float = 0.3) -> Array[ConvexPoly]:
 	var out: Array[ConvexPoly] = []
 	if shapes.is_empty():
 		return out
-	var all: Array[ConvexPoly] = Vision.high_polys(state)
-	for w in state.wrecks:
-		all.append(w.poly)
-	for poly in all:
+	for poly in Vision.high_polys(state):
 		var lit := false
 		for v in poly.points:
 			var dir := v - poly.centroid

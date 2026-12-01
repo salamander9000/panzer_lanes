@@ -1,14 +1,14 @@
 class_name FogView
 extends Node3D
 ## Fog of war (ADR 0016 amendment): what the player's team cannot see is drawn darker. Drawing only: the shape is the sim's
-## ([VisionShape]: sight circles cut by shadows behind high obstacles, wrecks and smoke), `data/view/fog.json` says how it looks.
+## ([VisionShape]: sight circles cut by shadows behind high obstacles and smoke; wrecks cast none), `data/view/fog.json` says how it looks.
 ##
 ## How: the shapes are filled white into a world-aligned mask (a SubViewport of [Polygon2D]s, `mask_px_per_m`, updated only when
-## the picture changed and at most `update_hz` times a second: a tank moved or turned, a wreck or smoke appeared, the blind
+## the picture changed and at most `update_hz` times a second: a tank moved or turned, smoke appeared, the blind
 ## status changed). A full-screen quad ([code]fog.gdshader[/code]) rebuilds each pixel's world position from the depth buffer and
 ## darkens it where the mask is dark, with a soft edge (the mask is blurred once per update into a second SubViewport,
 ## [code]fog_blur.gdshader[/code], so the screen pass reads one tap), so houses and wrecks outside sight are dimmed too. The `high` obstacles
-## and wrecks the shapes light are filled into the mask a little grown (a house's inside is "not seen" by the sight rule, but
+## the shapes light are filled into the mask a little grown (a house's inside is "not seen" by the sight rule, but
 ## a house you look at is not dimmed). The HUD is a CanvasLayer and stays undimmed. A blinded player gets the team's shapes
 ## under a circle mask ([method VisionShape.personal_mask]). No per-pixel polygon work: the GPU samples a texture.
 
@@ -164,10 +164,10 @@ func _poly(i: int) -> Polygon2D:
 	return _pool[i]
 
 
-## What the picture depends on: where the viewer's team's living tanks stand and where their turret pivot is (to 5 cm), who is alive, the team's wave units (match mode), the wrecks and
+## What the picture depends on: where the viewer's team's living tanks stand and where their turret pivot is (to 5 cm), who is alive, the team's wave units (match mode), the
 ## formed smokes, the viewer's blind state and the sight range (Observe).
 func _signature_of(state: MatchState) -> Array:
-	var sig: Array = [state.wrecks.size(), state.smokes.size(), VisionShape.personal_mask(state, _viewer_id)]
+	var sig: Array = [state.smokes.size(), VisionShape.personal_mask(state, _viewer_id)]
 	var team := state.tanks[_viewer_id].team
 	for t in state.tanks:
 		if t.team == team:

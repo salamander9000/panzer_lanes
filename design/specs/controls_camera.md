@@ -35,7 +35,7 @@ sight range, never the screen size.
   aspect ratio, resolution and zoom (fit, not fill). Extra screen area, such as the ultrawide sides, shows terrain
   and allies; enemies outside sight are never drawn. **Default zoom**: a 16:9 screen with full look-ahead sees out
   to the sight range (~100 m) toward the cursor, with tanks readable (~80-120 px long at 1440p).
-- **Wide zoom**: the wheel zooms smoothly from close (tanks ~150 px) out to a rectangle of at least 200 m across.
+- **Wide zoom**: the wheel zooms smoothly from close (tanks ~265 px at 1440p) out to a rectangle of at least 200 m across.
   Far out, tanks keep a minimum on-screen size with team-coloured markers, and tracers and hit markers stay
   visible. Look-ahead shrinks as you zoom out.
 - Sight: a subtle ring on the ground at the sight range around the own tank, so "out of sight" is visible.
@@ -160,15 +160,15 @@ projection (`ground_ndc`), tested to be tight on one axis for 3440x1440, 2560x14
 bound by the rectangle's depth (same camera, so the same vertical view, plus terrain at the sides), a narrower one by its width.
 There is **no horizontal-fov clamp** (`max_h_fov_deg`, `KEEP_WIDTH` are gone, also for the third-person camera). **Zoom** is a
 position 0..1 (`zoom` on the rig, wheel steps of `zoom_step` 0.1, smoothed with `zoom_smooth_time_s`) between three rectangles
-(`zoom_rects_m`): close 85 x 57 m at 0, default 130 x 88 m at `zoom_default` 0.5, far 310 x 210 m at 1 (log interpolation of both
+(`zoom_rects_m`): close 45 x 30.5 m at 0 (was 85 x 57; David 2026-12-01: "zoom in a little closer to see your model"), default 130 x 88 m at `zoom_default` 0.5, far 310 x 210 m at 1 (log interpolation of both
 sides); far is >= 200 m across so the whole 200 m sight circle fits around the tank; a rectangle is about 1.48:1 because the
 ground trapezoid then fills a 16:9 screen on both axes. Numbers (6 m hull along east-west, centre of the screen): default 94 px
-at 2560x1440 (and 3440x1440), 71 px at 1920x1080, 56 px at 1440x1080 (4:3), 50 px at 1280x1024; close 145 px at 1440p; far 40 px
+at 2560x1440 (and 3440x1440), 71 px at 1920x1080, 56 px at 1440x1080 (4:3), 50 px at 1280x1024; close ~265 px at 1440p; far 40 px
 at 1440p (the HUD adds team markers there). The same rectangle fits on every screen; RMB no longer zooms (the old slight zoom
 conflicted with seeing further), it only blends the look-ahead.
 `offset` = look-ahead from the cursor's **screen** position: the offset from the screen centre normalised to -1..1 per axis
 times `lookahead_x_m` (20) / `lookahead_z_m` (30) (RMB blends to `precise_lookahead_*` 45 / 45 over `precise_blend_time_s`), all
-times `lookahead_scale` at the zoom (keys close 0.8 / default 1 / far 0.1, so far out the own tank stays near the centre). It
+times `lookahead_scale` at the zoom (keys close 0.5 (was 0.8, David 2026-12-01, so the own tank is not pushed to the edge zoomed right in) / default 1 / far 0.1, so far out the own tank stays near the centre). It
 deliberately does not use the ground point under the cursor, which moves with the camera and made a feedback loop. The target
 offset is then limited by `CameraMath.limit_offset` so the own tank stays at least `safe_margin` (0.12 of the half screen) inside
 the screen for any cursor, zoom and aspect (bisection on the offset scale; tested for the four aspects at five zooms), and
@@ -428,7 +428,7 @@ Shots: `review/2026-11-30_feedback_view/` (numbered). Tests: `tests/unit/test_fe
   Screenshot hooks: `--aim-at=x,z`, `--bloom-deg=N`.
 - **Fog of war** ([ADR 0016](../decisions/0016-fair-view-vision-range.md) amendment; `data/view/fog.json`, CLI `--fog=on|off`, default
   on). `VisionShape` (`sim/world/vision_shape.gd`, pure, deterministic) builds per living allied tank its sight circle
-  (`Vision.own_range`, around the hull centre) cut by shadows behind `high` obstacles and wrecks seen from the turret pivot (rays
+  (`Vision.own_range`, around the hull centre) cut by shadows behind `high` obstacles (not wrecks, David 2026-12-01) seen from the turret pivot (rays
   to blocker corners +- epsilon plus `circle_segments` round the circle, rays tested only against blockers in their angular
   span); it agrees with `Vision.team_sees_point` on test grids except within 0.5 m of an edge. Smoke is cut approximately (no
   hull-corner lines); the ambush cap does not apply (it is about targets, not ground). `FogView` fills the shapes into a

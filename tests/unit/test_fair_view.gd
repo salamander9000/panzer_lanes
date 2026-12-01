@@ -486,3 +486,28 @@ func test_edge_arrow_is_big_enough_to_notice() -> void:
 	assert_gte(float(c["size_px"]), 40.0, "arrow at least ~40 px at the 1080p base")
 	assert_gte(int(c["font_size"]), 16, "distance text at least 16 px")
 	assert_gte(float(c["margin_px"]), float(c["size_px"]), "inset enough that the whole arrow stays on screen")
+
+
+func test_wreck_smoke_stops_after_smoke_s_and_a_structures_burn_frees_itself() -> void:
+	# David 2026-12-01: a wreck must not hide what is behind it; structures never get `unit_removed`
+	var duel := await _duel()
+	var fx: FxView = duel._fx
+	var s: Dictionary = _db.view("effects")["wreck_smoke"]
+	var tank_fx := fx._wreck_smoke_at(Vector3.ZERO)
+	var unit_fx := fx._wreck_smoke_at(Vector3(10, 0, 0), true)
+	var smoke := tank_fx.get_node("smoke") as CPUParticles3D
+	var fire := tank_fx.get_node("fire") as CPUParticles3D
+	assert_true(smoke.emitting and fire.emitting)
+	assert_lte(float(s["speed_mps"]) * float(s["lifetime_s"]), 3.0, "a short wisp, not a column")
+	assert_lte(ViewUtil.color(s["color"]).a, 0.4, "and faint")
+	fx._process(float(s["smoke_s"]) - 0.1)
+	assert_true(smoke.emitting, "still smoking just before smoke_s")
+	fx._process(0.2)
+	assert_false(smoke.emitting, "the smoke stops")
+	assert_true(fire.emitting, "a tank wreck keeps its small fire until it is removed")
+	assert_false((unit_fx.get_node("fire") as CPUParticles3D).emitting, "a structure's fire stops too")
+	fx._process(float(s["lifetime_s"]) + float(s["fire_lifetime_s"]) + 5.0)
+	await get_tree().process_frame
+	assert_false(is_instance_valid(unit_fx), "and the structure's holder is freed")
+	assert_true(is_instance_valid(tank_fx), "the tank wreck's holder goes with the wreck")
+	tank_fx.queue_free()

@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## A living viewer sees a target tank when the target's hull centre is within the viewer's `vision_m`
 ## ([member TankDef.vision_m], `<=`, so a target at exactly the range is seen) of the viewer's hull centre, and one of
-## these lines crosses no `high` obstacle and no wreck (the target's own wreck does not hide it): pivot to pivot, hull
+## these lines crosses no `high` obstacle (wrecks never block sight, David 2026-12-01): pivot to pivot, hull
 ## centre to hull centre, the lower id's pivot to a hull corner of the higher id, the higher id's pivot to a hull corner
 ## of the lower id. The line test is the same whoever looks, so with equal `vision_m` sight is symmetric (A sees B
 ## exactly when B sees A); with different `vision_m` only the range part differs. `low` obstacles never block sight.
@@ -38,23 +38,19 @@ static func can_see(state: MatchState, viewer_id: int, target_id: int) -> bool:
 	if me.pos.distance_to(e.pos) > sight_range(state, me, e):
 		return false
 	var high := high_polys(state)
-	var wrecks: Array[WreckState] = []
-	for w in state.wrecks:
-		if w.tank_id != e.id and w.tank_id != me.id:
-			wrecks.append(w)
 	# the line test does not depend on who looks: the same segments, always drawn from the lower id's point to the higher
 	# id's, so that with equal ranges "A sees B" is exactly "B sees A"
 	var lo := me if me.id < e.id else e
 	var hi := e if me.id < e.id else me
-	if not _blocked(state, lo.pivot(), hi.pivot(), high, wrecks):
+	if not _blocked(state, lo.pivot(), hi.pivot(), high):
 		return true
-	if not _blocked(state, lo.pos, hi.pos, high, wrecks):
+	if not _blocked(state, lo.pos, hi.pos, high):
 		return true
 	for c in hi.hull_obb().corners():
-		if not _blocked(state, lo.pivot(), c, high, wrecks):
+		if not _blocked(state, lo.pivot(), c, high):
 			return true
 	for c in lo.hull_obb().corners():
-		if not _blocked(state, c, hi.pivot(), high, wrecks):
+		if not _blocked(state, c, hi.pivot(), high):
 			return true
 	return false
 
@@ -88,9 +84,8 @@ static func team_visible_enemies(state: MatchState, team: int) -> Array[int]:
 				seen = true
 				break
 		if not seen and not viewers.is_empty():
-			var wrecks := _wrecks_without(state, t.id)   # the list does not depend on the viewer
 			for v in viewers:
-				if _unit_sees_tank(state, v, t, high, wrecks):
+				if _unit_sees_tank(state, v, t, high):
 					seen = true
 					break
 		if seen:
@@ -119,7 +114,7 @@ static func visible_enemies_for(state: MatchState, viewer_id: int) -> Array[int]
 
 
 ## True when a living tank of [param team] has [param point] within its sight range (from its hull centre, `<=`; Observe
-## adds, blinded caps) and a clear line from its turret pivot (no `high` obstacle, wreck or smoke), or an active wave unit /
+## adds, blinded caps) and a clear line from its turret pivot (no `high` obstacle or smoke), or an active wave unit /
 ## structure of the team has it within its `sight_m` with a clear line from its centre ([method unit_sees_point]). For things that
 ## are not tanks, e.g. a shell.
 static func team_sees_point(state: MatchState, team: int, point: Vector2) -> bool:
@@ -129,7 +124,7 @@ static func team_sees_point(state: MatchState, team: int, point: Vector2) -> boo
 			continue
 		if v.pos.distance_to(point) > own_range(state, v):
 			continue
-		if not _blocked(state, v.pivot(), point, high, state.wrecks):
+		if not _blocked(state, v.pivot(), point, high):
 			return true
 	for v in unit_viewers(state, team):
 		if unit_sees_point(state, v, point, high):
@@ -174,14 +169,19 @@ static func smoke_blocked(state: MatchState, a: Vector2, b: Vector2) -> bool:
 	return false
 
 
-## True when the line between the turret pivots of [param a] and [param b] is clear of `high` obstacles, wrecks and smoke
+## True when the line between the turret pivots of [param a] and [param b] is clear of `high` obstacles and smoke
 ## (Repair Aura's line of sight).
 static func line_clear(state: MatchState, a: TankState, b: TankState) -> bool:
-	return not _blocked(state, a.pivot(), b.pivot(), high_polys(state), state.wrecks)
+	return not _blocked(state, a.pivot(), b.pivot(), high_polys(state))
 
 
-static func _blocked(state: MatchState, a: Vector2, b: Vector2, polys: Array[ConvexPoly], wrecks: Array[WreckState]) -> bool:
-	return segment_blocked(a, b, polys, wrecks) or smoke_blocked(state, a, b)
+## The sight line test: `high` obstacles and smoke; wrecks never block sight (David 2026-12-01: a wreck still blocks movement
+## and low shells, [Shells], but must not hide what is behind it).
+static func _blocked(state: MatchState, a: Vector2, b: Vector2, polys: Array[ConvexPoly]) -> bool:
+	return segment_blocked(a, b, polys, _NO_WRECKS) or smoke_blocked(state, a, b)
+
+
+const _NO_WRECKS: Array[WreckState] = []
 
 
 ## The `high` obstacle polygons of the state's map, in map order.
@@ -195,7 +195,8 @@ static func high_polys(state: MatchState) -> Array[ConvexPoly]:
 	return out
 
 
-## True when the segment `a -> b` crosses any of [param polys] or a wreck hull of [param wrecks].
+## True when the segment `a -> b` crosses any of [param polys] or a wreck hull of [param wrecks]. Sight passes no wrecks; bots
+## use the wrecks for shot and path lines (a wreck stops a low shell).
 static func segment_blocked(a: Vector2, b: Vector2, polys: Array[ConvexPoly], wrecks: Array[WreckState]) -> bool:
 	var lo_x := minf(a.x, b.x)
 	var lo_y := minf(a.y, b.y)
@@ -218,7 +219,7 @@ static func segment_blocked(a: Vector2, b: Vector2, polys: Array[ConvexPoly], wr
 # --- wave units and structures (match mode): viewers and targets ----------------------------------------------------
 # A unit / structure sees like a tank, with its own `sight_m` and the line from its centre: the target's centre within the
 # range (`<=`), and a line to the target's centre (or, for a vehicle or tank target, to one of its hull corners) that crosses no
-# `high` obstacle, wreck or smoke. A structure's own obstacle never blocks its sight, nor does the obstacle of a structure
+# `high` obstacle or smoke (wrecks never block sight). A structure's own obstacle never blocks its sight, nor does the obstacle of a structure
 # target. A tank in active ambush is only seen within `ambushed.sight_cap_m`. With no units nothing here is reached.
 
 
@@ -238,31 +239,21 @@ static func unit_sees_point(state: MatchState, v: UnitState, point: Vector2, hig
 	if v.pos.distance_to(point) > v.def.sight_m:
 		return false
 	var polys := high if not high.is_empty() else high_polys(state)
-	return not _blocked_skip(state, v.pos, point, polys, state.wrecks, v.own_poly, null)
+	return not _blocked_skip(state, v.pos, point, polys, v.own_poly, null)
 
 
 ## True when the unit / structure [param v] sees tank [param t] (alive): the ambush cap applies.
 static func unit_sees_tank(state: MatchState, v: UnitState, t: TankState) -> bool:
-	return _unit_sees_tank(state, v, t, high_polys(state), _wrecks_without(state, t.id))
+	return _unit_sees_tank(state, v, t, high_polys(state))
 
 
-## The wrecks except those of tank [param tank_id] (its own wreck does not hide it).
-static func _wrecks_without(state: MatchState, tank_id: int) -> Array[WreckState]:
-	var wrecks: Array[WreckState] = []
-	for w in state.wrecks:
-		if w.tank_id != tank_id:
-			wrecks.append(w)
-	return wrecks
-
-
-static func _unit_sees_tank(state: MatchState, v: UnitState, t: TankState, high: Array[ConvexPoly],
-		wrecks: Array[WreckState]) -> bool:
+static func _unit_sees_tank(state: MatchState, v: UnitState, t: TankState, high: Array[ConvexPoly]) -> bool:
 	var r := v.def.sight_m
 	if state.ability_rules != null and Abilities.is_ambushed(t):
 		r = minf(r, state.ability_rules.ambush_sight_cap_m)
 	if v.pos.distance_to(t.pos) > r:
 		return false
-	return _line_seen(state, v.pos, v.own_poly, t.pos, t.hull_obb().corners(), null, high, wrecks)
+	return _line_seen(state, v.pos, v.own_poly, t.pos, t.hull_obb().corners(), null, high)
 
 
 ## True when the unit / structure [param v] sees the unit / structure [param u] (a vehicle by centre or hull corner, a structure
@@ -270,14 +261,14 @@ static func _unit_sees_tank(state: MatchState, v: UnitState, t: TankState, high:
 static func unit_sees_unit(state: MatchState, v: UnitState, u: UnitState) -> bool:
 	if v.pos.distance_to(u.pos) > v.def.sight_m:
 		return false
-	return _line_seen(state, v.pos, v.own_poly, u.pos, _corners_of(u), u.own_poly, high_polys(state), state.wrecks)
+	return _line_seen(state, v.pos, v.own_poly, u.pos, _corners_of(u), u.own_poly, high_polys(state))
 
 
 ## True when tank [param v] (alive) sees the unit / structure [param u] (its own sight range, line from its turret pivot).
 static func tank_sees_unit(state: MatchState, v: TankState, u: UnitState) -> bool:
 	if not v.alive or v.pos.distance_to(u.pos) > own_range(state, v):
 		return false
-	return _line_seen(state, v.pivot(), null, u.pos, _corners_of(u), u.own_poly, high_polys(state), state.wrecks)
+	return _line_seen(state, v.pivot(), null, u.pos, _corners_of(u), u.own_poly, high_polys(state))
 
 
 ## True when [param team] sees the active unit / structure [param u] of another team: one of its living tanks or one of its
@@ -313,13 +304,13 @@ static func team_visible_units(state: MatchState, team: int) -> Array[int]:
 		var seen := false
 		for v in tanks:
 			if v.pos.distance_to(u.pos) <= own_range(state, v) \
-					and _line_seen(state, v.pivot(), null, u.pos, corners, u.own_poly, high, state.wrecks):
+					and _line_seen(state, v.pivot(), null, u.pos, corners, u.own_poly, high):
 				seen = true
 				break
 		if not seen:
 			for v in viewers:
 				if v.pos.distance_to(u.pos) <= v.def.sight_m \
-						and _line_seen(state, v.pos, v.own_poly, u.pos, corners, u.own_poly, high, state.wrecks):
+						and _line_seen(state, v.pos, v.own_poly, u.pos, corners, u.own_poly, high):
 					seen = true
 					break
 		if seen:
@@ -337,31 +328,25 @@ static func _corners_of(u: UnitState) -> PackedVector2Array:
 ## A clear line `from -> centre`, else `from -> a corner`: [param skip_a] / [param skip_b] are polygons that do not block
 ## (the viewer's and the target's own obstacle).
 static func _line_seen(state: MatchState, from: Vector2, skip_a: ConvexPoly, centre: Vector2, corners: PackedVector2Array,
-		skip_b: ConvexPoly, high: Array[ConvexPoly], wrecks: Array[WreckState]) -> bool:
-	if not _blocked_skip(state, from, centre, high, wrecks, skip_a, skip_b):
+		skip_b: ConvexPoly, high: Array[ConvexPoly]) -> bool:
+	if not _blocked_skip(state, from, centre, high, skip_a, skip_b):
 		return true
 	for c in corners:
-		if not _blocked_skip(state, from, c, high, wrecks, skip_a, skip_b):
+		if not _blocked_skip(state, from, c, high, skip_a, skip_b):
 			return true
 	return false
 
 
-static func _blocked_skip(state: MatchState, a: Vector2, b: Vector2, polys: Array[ConvexPoly], wrecks: Array[WreckState],
+static func _blocked_skip(state: MatchState, a: Vector2, b: Vector2, polys: Array[ConvexPoly],
 		skip_a: ConvexPoly, skip_b: ConvexPoly) -> bool:
 	if skip_a == null and skip_b == null:
-		return _blocked(state, a, b, polys, wrecks)
+		return _blocked(state, a, b, polys)
 	var lo_x := minf(a.x, b.x)
 	var lo_y := minf(a.y, b.y)
 	var hi_x := maxf(a.x, b.x)
 	var hi_y := maxf(a.y, b.y)
 	for p in polys:
 		if p == skip_a or p == skip_b or p.max_pt.x < lo_x or p.min_pt.x > hi_x or p.max_pt.y < lo_y or p.min_pt.y > hi_y:
-			continue
-		if Sweep.segment_vs_poly(a, b, p)["hit"]:
-			return true
-	for w in wrecks:
-		var p := w.poly
-		if p.max_pt.x < lo_x or p.min_pt.x > hi_x or p.max_pt.y < lo_y or p.min_pt.y > hi_y:
 			continue
 		if Sweep.segment_vs_poly(a, b, p)["hit"]:
 			return true

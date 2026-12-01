@@ -126,7 +126,7 @@ low walls block movement only). The table below is the original Phase 1 rule.
   `front`; the roof keeps its bonus always. Values: see [Sandbox feedback](#sandbox-feedback-2026-11-30-face-bonus-by-angle-drop-off-he-sloped-hull-front).
 - **HE** (the 105 mm howitzers, [ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md)): never ricochets, never chips;
   `r >= 1` is a pen, else a partial of `damage * max(curve(r), he_min_mult)` (0.30), then the face multiplier.
-- One HP pool per tank; 0 HP = destroyed (wreck stays as a `high` obstacle for a while, data).
+- One HP pool per tank; 0 HP = destroyed (wreck stays as a `high` obstacle for a while, data: it blocks movement and shells below its height, **not sight**, David 2026-12-01).
 - No crits, ammo racks or module damage in Phase 1. A short **track hit** (slow for 2 s) is a candidate for Phase 3.
 
 ## Feedback (game/)
@@ -308,12 +308,14 @@ API, events and tick order: [architecture as built](architecture.md#sim-core-roa
 - **Sight rule** (`sim/world/vision.gd`, `Vision`): a living tank sees a target tank when the hull centres are at most the
   viewer's `vision_m` apart (`<=`: exactly at the range is seen; tank data `vision_m`, else `rules/sim.json
   vision.default_m` = 100) and a line from the viewer's turret pivot to the target's pivot, hull centre or any hull corner
-  crosses no `high` obstacle and no wreck (the target's own wreck and the viewer's do not count; `low` obstacles never
-  block). Dead viewers see nothing. `team_visible_enemies` is the sorted union over a team, `team_sees_point` the same
+  crosses no `high` obstacle (`low` obstacles never block). **Wrecks never block sight** and cast no fog shadow (as built
+  David 2026-12-01: "when a tank is destroyed, it should not obscure vision"); they still block movement and stop shells below
+  their `height_m`, so they stay cover you can shoot at, and the aim line shows the red X at a wreck in the way. The view's
+  burning-wreck smoke is a short faint wisp that stops after `effects.json wreck_smoke.smoke_s` (structures: smoke and fire). Dead viewers see nothing. `team_visible_enemies` is the sorted union over a team, `team_sees_point` the same
   rule for a point (a shell). Tests: `tests/sim/test_vision.gd`. Bots and the view use only this.
 - **Sight is symmetric**: the line test is the same whoever looks (pivot-pivot, centre-centre, the lower id's pivot to the
   higher id's corners and the higher id's pivot to the lower id's corners, always drawn from the lower id's end), so with
-  equal `vision_m` A sees B exactly when B sees A (fuzz test on `duel_arena` with a wreck). Different `vision_m` (scouts
+  equal `vision_m` A sees B exactly when B sees A (fuzz test on `duel_arena`). Different `vision_m` (scouts
   later) are asymmetric **by design**: only the range part differs.
 - **Ranges**: `max_range_m` 200 -> 110 for `kwk40_l48`, `kwk36_l56`, `m3_75` (`estimated`; pen tables unchanged except the
   M3's +12 % above, the 200 m row is unused). A shell therefore never outlives the sight range by more than 10 m.

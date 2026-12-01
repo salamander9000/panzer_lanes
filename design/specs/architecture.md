@@ -239,7 +239,7 @@ m.state_hash() -> int
 - The bot API is unchanged. A bot does not receive hit events (only the state), so the "hit from an unseen shooter shows
   its direction" fairness hint of the ADR is a view feature (HUD indicator from the `shell_hit` event), not bot input.
 - `VisionShape` (`sim/world/vision_shape.gd`, pure static, read-only) turns the same rule into polygons (sight circles cut
-  by shadows behind `high` obstacles and wrecks) for the fog of war; tested against `Vision.team_sees_point`. No rule
+  by shadows behind `high` obstacles; wrecks cast none, David 2026-12-01) for the fog of war; tested against `Vision.team_sees_point`. No rule
   reads it; only the view draws it ([controls_camera screen feedback](controls_camera.md#screen-feedback-2026-11-30-davids-sandbox-feedback-approvals-a10---a11)).
 
 ### Map terrain and objectives (3.1 greybox, ADR 0031)

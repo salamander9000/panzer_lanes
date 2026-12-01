@@ -1,5 +1,5 @@
 extends GutTest
-## The sight rule (sim/world/vision.gd, ADR 0016): range (`vision_m`, `<=`), high obstacles and wrecks block the line,
+## The sight rule (sim/world/vision.gd, ADR 0016): range (`vision_m`, `<=`), high obstacles block the line (wrecks do not, David 2026-12-01),
 ## low obstacles do not, dead viewers see nothing, the team view is a sorted union. Fixture tanks `t_med` (hull 6 x 3, pivot
 ## +0.5 ahead) on `m_test` with `vision.default_m` 100; heading 0 points to -z.
 
@@ -102,7 +102,7 @@ func test_one_visible_hull_corner_is_enough() -> void:
 	assert_false(Vision.can_see(covered.state, 0, 1), "wall edge past every corner: hidden")
 
 
-func test_a_wreck_blocks_sight_but_a_targets_own_wreck_does_not_hide_it() -> void:
+func test_a_wreck_does_not_block_sight_but_still_blocks_a_shot_line() -> void:
 	var seats := [[0, "t_med"], [1, "t_med"], [1, "t_med"]]
 	var m := SimTestUtil.new_match(_opts([], true), seats)
 	SimTestUtil.place(m, 0, Vector2.ZERO, 0.0)
@@ -110,11 +110,13 @@ func test_a_wreck_blocks_sight_but_a_targets_own_wreck_does_not_hide_it() -> voi
 	SimTestUtil.place(m, 2, Vector2(0, -40), 180.0)
 	assert_true(Vision.can_see(m.state, 0, 1), "nothing in between yet")
 	_kill_with_wreck(m, 2)
-	assert_false(Vision.can_see(m.state, 0, 1), "the wreck of tank 2 is in the way")
-	SimTestUtil.place(m, 2, Vector2(40, -40), 180.0)
-	m.state.wrecks.clear()
-	_kill_with_wreck(m, 2)
-	assert_true(Vision.can_see(m.state, 0, 1), "a wreck off the line does not block")
+	assert_true(Vision.can_see(m.state, 0, 1), "the wreck of tank 2 is in the way but hides nothing")
+	assert_true(Vision.can_see(m.state, 1, 0), "either way")
+	assert_eq(Vision.team_visible_enemies(m.state, 0), [1] as Array[int], "team sight ignores the wreck too")
+	assert_true(Vision.line_clear(m.state, m.state.tanks[0], m.state.tanks[1]), "line_clear (Repair Aura) too")
+	# the wreck is still an obstacle for shots and driving (test_shells: low shells stop at it, tanks collide)
+	assert_true(Vision.segment_blocked(Vector2.ZERO, Vector2(0, -80), [] as Array[ConvexPoly], m.state.wrecks),
+			"the shot line still crosses the wreck")
 	# a dead target is its wreck: seen (it knows nothing hides it), not hidden by itself
 	m.state.wrecks.clear()
 	_kill_with_wreck(m, 1)
@@ -190,10 +192,10 @@ func test_team_sees_point_by_range_and_line() -> void:
 	assert_true(Vision.team_sees_point(house.state, 0, Vector2(0, -60)), "tank 1 (50 m east) has a free line to (0, -60)")
 	house.state.tanks[1].alive = false
 	assert_false(Vision.team_sees_point(house.state, 0, Vector2(0, -60)), "with tank 1 dead only the blocked tank 0 is left")
-	# a wreck blocks points as it blocks tanks
+	# a wreck hides no point
 	var w := _pair(10.0)
 	_kill_with_wreck(w, 1)
-	assert_false(Vision.team_sees_point(w.state, 0, Vector2(0, -50)), "the wreck 10 m ahead hides the point behind it")
+	assert_true(Vision.team_sees_point(w.state, 0, Vector2(0, -50)), "the wreck 10 m ahead hides nothing behind it")
 	assert_true(Vision.team_sees_point(w.state, 0, Vector2(0, -5)), "a point in front of the wreck is seen")
 
 

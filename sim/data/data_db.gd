@@ -998,6 +998,7 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 		"smoke_gravity_mps2": "float",
 		"fire_spread_deg": "nonneg",
 		"fire_gravity_mps2": "float",
+		"smoke_s": "pos",
 		"fire_speed_frac": "nonneg",
 	},
 	"shake": {

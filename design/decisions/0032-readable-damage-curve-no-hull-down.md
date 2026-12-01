@@ -29,7 +29,7 @@ He wants a curve a player can calculate in their head, and HE that always does d
 - **Hull-down is removed.**
   - Low walls and hedges block **movement only**. Shells fly over them as if they weren't there, and sight already ignores them.
   - There is no extra spread, no aiming at the turret and no HULL-DOWN tag.
-  - `high` obstacles (houses, cliffs, wrecks) still block shells and sight.
+  - `high` obstacles (houses, cliffs, wrecks) still block shells and sight (amended David 2026-12-01: wrecks block shells, not sight).
   - The hull is the main target everywhere (ADR 0015); turret hits come only from high shots and arcs.
 
 ## Alternatives

@@ -172,16 +172,18 @@
     "gravity_mps2": 3
   },
   "wreck_smoke": {
-    "count": 30,
-    "lifetime_s": 4.0,
-    "size_m": 1.4,
-    "speed_mps": 3.0,
+    "note": "David 2026-12-01: a wreck must not hide what is behind it. A short, thin, faint wisp (about 2 m over the hull) for smoke_s seconds, then the smoke stops; a tank wreck keeps its small fire until it is removed, a destroyed unit / structure stops smoke and fire after smoke_s.",
+    "count": 8,
+    "lifetime_s": 1.5,
+    "size_m": 0.9,
+    "speed_mps": 1.2,
     "color": [
-      0.12,
-      0.12,
-      0.12,
-      0.7
+      0.3,
+      0.3,
+      0.3,
+      0.3
     ],
+    "smoke_s": 6.0,
     "fire_count": 12,
     "fire_lifetime_s": 0.6,
     "fire_size_m": 0.7,
@@ -191,8 +193,8 @@
       0.1,
       0.9
     ],
-    "smoke_spread_deg": 12,
-    "smoke_gravity_mps2": -0.6,
+    "smoke_spread_deg": 10,
+    "smoke_gravity_mps2": -0.2,
     "fire_spread_deg": 20,
     "fire_gravity_mps2": 0,
     "fire_speed_frac": 0.6

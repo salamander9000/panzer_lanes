@@ -24,6 +24,13 @@ class Timed extends RefCounted:
 	var base_alpha: float = 1.0
 	var shrink: bool = false
 
+## A burning wreck's emitters: after `ttl` s the smoke stops (and the fire too when `all`, a unit / structure), then the
+## holder is freed once the last puffs faded (`all` only; a tank wreck's holder goes with the wreck).
+class Burn extends RefCounted:
+	var holder: Node3D
+	var ttl: float = 0.0
+	var all: bool = false
+
 ## One shell in flight, as drawn.
 class Tracer extends RefCounted:
 	var node: MeshInstance3D
@@ -45,6 +52,7 @@ var _db: DataDB
 var _player_id: int = 0
 var _rng := RandomNumberGenerator.new()
 var _timed: Array[Timed] = []
+var _burns: Array[Burn] = []
 var _tracers: Dictionary = {}       # shell id -> Tracer
 var _shell_dirs: Dictionary = {}    # shell id -> launch dir (for the cosmetic bounce)
 var _wreck_fx: Dictionary = {}      # tank id -> Node3D (burning wreck)
@@ -160,6 +168,7 @@ func clear() -> void:
 		if is_instance_valid(t.node):
 			t.node.queue_free()
 	_timed.clear()
+	_burns.clear()
 	for id: int in _tracers.keys():
 		_free_tracer(id)
 	for id: int in _wreck_fx.keys():
@@ -190,6 +199,31 @@ func _process(delta: float) -> void:
 			t.node.scale = t.node.scale.lerp(Vector3.ONE * float(p["shrink_end_scale"]), k * float(p["shrink_rate"]))
 		keep.append(t)
 	_timed = keep
+	_update_burns(delta)
+
+
+## Stops the wreck smoke after `wreck_smoke.smoke_s` (David 2026-12-01: a wreck must not hide what is behind it).
+func _update_burns(delta: float) -> void:
+	var keep: Array[Burn] = []
+	for b in _burns:
+		if not is_instance_valid(b.holder):
+			continue
+		b.ttl -= delta
+		if b.ttl > 0.0:
+			keep.append(b)
+			continue
+		for c in b.holder.get_children():
+			var p := c as CPUParticles3D
+			if p != null and (b.all or p.name == "smoke"):
+				p.emitting = false
+		if b.all:
+			var s: Dictionary = _fx["wreck_smoke"]
+			var t := Timed.new()
+			t.node = b.holder
+			t.ttl = maxf(float(s["lifetime_s"]), float(s["fire_lifetime_s"])) + float(_fx["particles"]["free_pad_s"])
+			t.total = t.ttl
+			_timed.append(t)
+	_burns = keep
 
 
 # --- events ---------------------------------------------------------------------------------------------------
@@ -355,7 +389,7 @@ func _on_unit_destroyed(d: Dictionary) -> void:
 		_burst(at, Vector3.UP, int(x["explosion_count"]), float(x["explosion_lifetime_s"]), float(x["explosion_size_m"]),
 			float(x["explosion_speed_mps"]), ViewUtil.color(x["explosion_color"]), float(x["spread_deg"]), float(x["gravity_mps2"]))
 	_remove_unit_fx(id)
-	_unit_fx[id] = _wreck_smoke_at(at)
+	_unit_fx[id] = _wreck_smoke_at(at, true)   # structures never get `unit_removed`: the burn stops and frees itself
 
 
 func _remove_unit_fx(id: int) -> void:
@@ -365,19 +399,27 @@ func _remove_unit_fx(id: int) -> void:
 	_unit_fx.erase(id)
 
 
-## The smoke and fire emitters of a wreck at [param at] under one holder node.
-func _wreck_smoke_at(at: Vector3) -> Node3D:
+## The smoke and fire emitters of a wreck at [param at] under one holder node; the smoke stops after `smoke_s` (with
+## [param all] the fire too, and the holder is freed after the last puffs).
+func _wreck_smoke_at(at: Vector3, all: bool = false) -> Node3D:
 	var holder := Node3D.new()
 	holder.position = at
 	add_child(holder)
 	var s: Dictionary = _fx["wreck_smoke"]
 	var smoke := _particles(int(s["count"]), float(s["lifetime_s"]), float(s["size_m"]), float(s["speed_mps"]),
 		ViewUtil.color(s["color"]), Vector3.UP, float(s["smoke_spread_deg"]), float(s["smoke_gravity_mps2"]), false)
+	smoke.name = "smoke"
 	holder.add_child(smoke)
 	var fire := _particles(int(s["fire_count"]), float(s["fire_lifetime_s"]), float(s["fire_size_m"]),
 		float(s["speed_mps"]) * float(s["fire_speed_frac"]), ViewUtil.color(s["fire_color"]), Vector3.UP,
 		float(s["fire_spread_deg"]), float(s["fire_gravity_mps2"]), false)
+	fire.name = "fire"
 	holder.add_child(fire)
+	var b := Burn.new()
+	b.holder = holder
+	b.ttl = float(s["smoke_s"])
+	b.all = all
+	_burns.append(b)
 	return holder
 
 
