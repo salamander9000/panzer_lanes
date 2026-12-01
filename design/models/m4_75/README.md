@@ -473,6 +473,15 @@ negative (the M4A2 parts use -GL_DEG). `Hull_m4a1` is a base copy and carries th
   above, M4A2 rear render, T23 roof tone, traverse / elevation extremes (76 mm over the glacis links) not rendered:
   [BUGS](../../BUGS.md) B056.
 
+## Texture bake (2026-12-01)
+
+Baked albedo / normal / ORM on one 2048² atlas for the family (`assets/textures/tanks/m4_75/`, material `m4_75_body`;
+[ADR 0039](../../decisions/0039-baked-tank-textures.md), recipe in
+[art_style](../../specs/art_style.md#texture-bake-2026-12-01)). Plain olive drab (option: black patches, `m4_75_albedo_camo.png`); the M4A2 / T23 / 105 parts and the M10 conversion share the atlas. The builder's pale edge-wear strips (B046) are painted as base paint; welded hulls (M4A2, M10) get a thin olive worn edge (`bake/m4_75.json`). Critic-expert: 3 rounds (reports in
+`/data/art/work/panzer_lanes/tank_texture/critic_round*.md`). Evidence for David:
+`/data/panzer_lanes/review/tank_texture_look_2026-12-01/` (A24). Rebake: `blender -b --factory-startup -P
+assets/source/tanks/texture_bake.py -- --tank m4_75` after any builder run.
+
 ## Critique log
 
 - **Round 1** (fresh-session critic): reads as a Sherman "mostly"; pz4g style "partly" ("smooth toy vs detailed

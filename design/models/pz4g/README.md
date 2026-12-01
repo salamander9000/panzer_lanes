@@ -417,6 +417,15 @@ base markings would need a Hull_ / Turret_ variant (not worth it).
    collar and double-baffle brake silhouette, no fender lines.
 5. Spotty camo and big markings on plain boxes add noise instead of shape; shape must read before paint.
 
+## Texture bake (2026-12-01)
+
+Baked albedo / normal / ORM on one 2048² atlas for the family (`assets/textures/tanks/pz4g/`, material `pz4g_body`;
+[ADR 0039](../../decisions/0039-baked-tank-textures.md), recipe in
+[art_style](../../specs/art_style.md#texture-bake-2026-12-01)). Dunkelgelb with the spec's Olivgrün / Rotbraun patches (option: spray bands, `pz4g_albedo_camo.png`); the Jagdpanzer IV and Brummbär conversion parts share the atlas. Round 2 found the light paint went near-black in shade (deep-pocket AO + dark mud); the shared defaults now floor AO / cavity and use light dried mud. The builder's pixel-grid number geometry is removed by the bake; "814" is painted. Critic-expert: 3 rounds (reports in
+`/data/art/work/panzer_lanes/tank_texture/critic_round*.md`). Evidence for David:
+`/data/panzer_lanes/review/tank_texture_look_2026-12-01/` (A24). Rebake: `blender -b --factory-startup -P
+assets/source/tanks/texture_bake.py -- --tank pz4g` after any builder run.
+
 ## Critique log
 
 - **Round 1** (fresh-session critic, 2026-11-29): "partly, close to yes" (same family as the Kubinka '432' photo,

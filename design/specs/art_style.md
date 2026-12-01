@@ -501,3 +501,46 @@ tank copies:
 - **Palette** (additive): `weather_dust` 90, `weather_mud` 91, `exhaust_rust` 92.
 - **Budget**: pz4g 12,786 tris (was 12,060), m4_75 14,332 (was 13,856); +1 texture 512 px RGBA8 (~1.4 MB with mips),
   same draw calls (two shared materials); ~9 extra texture reads per tank pixel.
+
+### Texture bake (2026-12-01)
+
+pz4g and m4_75 (with all variants and the Jagdpanzer IV / Brummbär / M10 conversion parts) get painted, weathered
+textures at roughly *Steel Division* level (ROADMAP 5.1 / 5.4, pending David: A24;
+[ADR 0039](../decisions/0039-baked-tank-textures.md), amends [0035](../decisions/0035-shared-tank-surface-shader.md)).
+Commands, keys and the unwrap / composite steps: [Texture bake](../../assets/source/tanks/README.md#texture-bake). The
+rollout recipe for every other tank:
+
+1. Build the tank as before (its builder writes the unbaked `<id>.glb` / `<id>_variants.glb`; builders and specs are
+   not touched by the bake).
+2. Optional `assets/source/tanks/bake/<id>.json` over `bake/defaults.json`: paint tones (`paint` grade / swatch
+   overrides, `paint.remap` for worn-edge twins), camo option, worn-edge width on welded hulls. Markings come from the
+   spec's `paint.markings` (and the variants spec's hull / turret / kit markings); the builder's pixel-grid marking
+   geometry is removed by the bake.
+3. `blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank <id>` (GPU, ~4-8 min), then
+   `tools/tank_texture_imports.sh <id>` and `godot --headless --path . --import`.
+4. Copy `assets/textures/tanks/pz4g/pz4g_body*.tres` to `<id>/<id>_body*.tres` (paths), map `<id>_body` -> the
+   `.tres` in the two glb `.import` files (`_subresources` materials, as pz4g).
+5. Check: `godot --headless --path . --script res://assets/source/tanks/check_textures.gd -- <id>` and
+   `check_variants.gd -- <id>` (same results as before the bake, triangle counts slightly lower); in-game shots with
+   `assets/source/tanks/look_shots.tscn` (game / far / close, real GPU); measure lit and shaded values with
+   `assets/source/tanks/measure_screen.py`.
+
+What the surface is (all in the bake; `bake/defaults.json`):
+
+- **One 2048² atlas per family** (base + variants + conversions, ~76-80 px/m; the game camera needs ~30-40),
+  `<id>_albedo.png` (+ `<id>_albedo_camo.png`), `<id>_normal.png` (OpenGL), `<id>_orm.png` (AO 0.6-1, roughness,
+  metallic). Body meshes: UV = atlas, UV2 = old palette UV, material `<id>_body`; tracks keep `tank_track`.
+- **Paint**: palette x vertex shading, graded 1.2x saturation; Dunkelgelb (200,172,106), Olivgrün (96,108,60),
+  Rotbraun (134,78,52), olive drab (82,82,34), rubber (50,48,45), exhaust rust (110,60,38). On screen (game light,
+  lit plates): pz4g ~(179,162,122) sat 0.32, m4 hue ~51 sat 0.30. Camo edges ~5 cm, antialiased.
+- **Weathering**: baked AO and cavity, floored (0.5 / 0.4) so deep pockets don't go black on light paint; thin broken
+  edge wear and a few chips from a curvature mask; light dried mud (max 40 %) low plus splashes; dust capped ~15 %
+  on open panels, kept in recesses; vertical grime / rust streaks under fittings and the exhaust; slight sun fade;
+  three CC0 ambientCG grime layers (`assets/textures/tanks/detail/`, bake input only, `.gdignore`).
+- **Normal**: weld beads, cast grain (M4 turret, mantlets), chip dents; reads close up only.
+- **Godot**: `tank_baked.gdshader` (albedo / normal / ORM + close-up `tank_detail.png` grain fading 12-40 m; 4 reads),
+  `<id>_body.tres` / `<id>_body_camo.tres`; camouflage per model with `"camo": true` in `data/view/models.json`
+  (`PL_TANK_CAMO=1` forces it for shots). Wreck tint and overlays as before.
+- **Light**: unchanged (a test with sun 2.1 / ambient 0.42 / exposure 0.95 gave no gain; the albedo was the limit).
+- **Budget** (GTX 1080 Ti, 2560x1440, 10 tanks + 4 units, `tools/perf_tanks.sh`): GPU 4.65 ms vs 4.60 before,
+  same draw calls (414 default / 322 far zoom, 7-9 per tank), 16 MB VRAM per family (21 MB with the camo albedo).
