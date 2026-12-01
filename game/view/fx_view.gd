@@ -81,6 +81,11 @@ func setup(match: Match, db: DataDB, fx_cfg: Dictionary, tank_cfg: Dictionary, p
 	_make_trails()
 
 
+## The tank [param t] got another gun (the HQ shop swapped its def): its muzzle flash and smoke follow the new caliber.
+func refresh_tank(t: TankState) -> void:
+	_caliber[t.id] = float(_db.gun(t.def.gun.id)["caliber_mm"])
+
+
 ## Everything of this step: new tracers and effects from [param events], tracer end points from the shell list.
 func on_step(events: Array[SimEvent]) -> void:
 	# tracers that ended in the previous step have finished their last tick

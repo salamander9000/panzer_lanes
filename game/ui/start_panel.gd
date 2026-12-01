@@ -17,6 +17,7 @@ var _map: OptionButton = OptionButton.new()
 var _start: OptionButton = OptionButton.new()
 var _opponent: OptionButton = OptionButton.new()
 var _mode: OptionButton = OptionButton.new()   # Duel | Match (match mode, the Phase 3 match core)
+var _saved_player: SandboxSettings.Seat = null   # the player's duel seat while Mode Match shows the tier 0 pick (restored on Duel)
 
 
 ## [param db] lists the tanks (allies, then germany; each by id); [param start_names] the scenarios of the map; the defaults
@@ -94,10 +95,14 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 		row.add_child(o)
 	var help := Label.new()
 	var keys: Dictionary = abilities_cfg.get("keys", {"Q": "Q", "E": "E"})
+	_sandbox.changed.connect(func() -> void:   # a match needs two sides: the opponent follows the player's pick
+		if selected_mode() == "match" and MatchPick.fix_opponent(_db, settings) != "":
+			_sandbox.refresh())
 	var picks: Array = abilities_cfg.get("pick_keys", ["1", "2", "3"])
-	help.text = "W/S drive, A/D turn (F1: screen-relative scheme)   Mouse aims   LMB fire   RMB look further   Wheel zoom\n" \
-			+ "%s / %s abilities   %s-%s pick a crew skill on level-up   F2 third person   F3 bot debug   F4 hit boxes   R restart   Esc menu" \
-			% [keys["Q"], keys["E"], picks[0], picks[picks.size() - 1]]
+	help.text = ("W/S drive, A/D turn (F1: screen-relative scheme)   Mouse aims   LMB fire   RMB look further   Wheel zoom\n" \
+			+ "%s / %s abilities   %s-%s pick a crew skill on level-up   F2 third person   F3 bot debug   F4 hit boxes   R restart   Esc menu\n" \
+			% [keys["Q"], keys["E"], picks[0], picks[picks.size() - 1]]) \
+			+ "Match mode: you start in a tier 0 tank, B opens the shop at your HQ, keys 1-4 use items"
 	help.add_theme_font_size_override("font_size", 14)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(help)
@@ -134,6 +139,35 @@ func _sync_mode() -> void:
 	if not can and _mode.selected == 1:
 		_mode.select(0)
 	_start.disabled = selected_mode() == "match"
+	_sync_match_pick(selected_mode() == "match")
+
+
+## Mode Match: the player's list shows only the tier 0 families in their stock configuration (the pick decides the side), the opponent
+## moves to the other side when it is on yours; back in Duel the player's earlier tank and loadout come back.
+func _sync_match_pick(on: bool) -> void:
+	if _db == null or settings == null:
+		return
+	var ids := MatchPick.tier0_ids(_db)
+	if on:
+		if _saved_player == null:
+			_saved_player = settings.player.duplicate_seat()
+		if not ids.has(settings.player.tank_id) and not ids.is_empty():
+			MatchPick.set_stock_tank(_db, settings.player, ids[0])
+		else:
+			SandboxSettings.set_loadout(_db, settings.player, {})
+		MatchPick.fix_opponent(_db, settings)
+		_sandbox.set_player_only_tanks(ids)
+	else:
+		_sandbox.set_player_only_tanks(PackedStringArray())
+		if _saved_player != null:
+			var s := settings.player
+			s.tank_id = _saved_player.tank_id
+			s.configuration = _saved_player.configuration
+			s.gun = _saved_player.gun
+			s.kit = _saved_player.kit
+			s.engine = _saved_player.engine
+			_saved_player = null
+			_sandbox.refresh()
 
 
 ## The id of the chosen map ("" without a Map option).

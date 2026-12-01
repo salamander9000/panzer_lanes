@@ -580,3 +580,20 @@ batches first).
 
 **Not yet**: only one seat per team fits today's map start lists (economy tests add teammates by hand); no pinned match-mode hash; the tier 5
 cap is tested with an overridden tier.
+
+### Match economy view (3.3 / 3.4, game/)
+
+In Mode Match the player's tank list shows only the tier 0 families of both sides (`MatchPick`, from the rosters, stock configuration, loadout
+controls greyed); the pick decides your side, and the opponent moves to the other side if it was on yours. The HUD (`EconomyHud`) shows gold,
+the bounty on your tank, the tank line, "+N" popups (wave gold at the unit's position; bounty, assist and depot gold as lines under the
+counter, merged by `ShopModel.add_popup`), "B: Shop" while `Shop.in_range`, a "Tier N unlocked" banner and toasts for `shop_refused`,
+`item_refused` and `item_ended`; the kill feed line gets the bounty. The `ItemBar` has 4 slots (keys `controls.json` `item_keys`, click to use)
+with count, cooldown, repair ring and a binoculars passive / ON tag; while a crew level-up offer is open, 1-3 pick cards and 4 still uses item 4.
+The `ShopPanel` (B in range; Esc, B or X close it; it closes on leaving the range, death or pause) has Tanks (tier x role grid), Upgrades and
+Items tabs, all built from `Shop.tank_grid`, `upgrade_offers`, `item_offers` and `inventory`; the sim's `reason` becomes the greyed button's
+words (`hud.json` `shop.reasons`), no rule lives in the view. While it is open the mouse does not fire, WASD still drives. Requests go through
+`PlayerController.queue_shop` / `queue_item` into the next `TankCommand`, one per tick, FIFO up to 4. On `equipped` the tank's `TankView` is set
+up again (`duel.gd _setup_tank_view`, shared with build and respawn), for the own tank also the outline, forward marker and sight ring; fx /
+audio calibre follow. CLI: `--tank=<family>` (stock configuration), `--open-shop[=tab]`. Numbers and texts: `hud.json` `economy` / `item_bar` /
+`shop`, `controls.json` `shop_key` / `item_keys`. Tests `tests/unit/test_shop_view.gd` (23). Gaps: the new view keys are not in the view schema
+validator; the pause menu's loadout panel stays free in match mode ([BUGS](../BUGS.md)).

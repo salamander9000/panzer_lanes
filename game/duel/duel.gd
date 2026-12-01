@@ -37,6 +37,11 @@ extends Node3D
 ## structures and depot colours ([MapView], [ObjectiveView]). A match starts at the HQs (`duel.json` `match_start`; `--start=` wins) with the
 ## chosen opponent on team 1 (its tank respawns too). The duel rules are off: a death is no LOSS, the banner comes with `match_ended`.
 ## `tools/shot.sh` / `godot --path . -- --autostart --mode=match --map=lanes_01 --ff=900 --opponent=none` shows a match after 30 s.
+## **Economy (ADR 0035):** in match mode the HUD adds the gold counter ([EconomyHud]), the item bar ([ItemBar], keys 1-4) and the HQ shop ([ShopPanel],
+## B inside the shop radius; Esc or B or leaving the radius or dying closes it; the mouse does not fire while it is open, WASD still drives). Clicks
+## and keys become one shop action / item use in the next tick's [TankCommand] ([PlayerController.queue_shop], `queue_item`). `equipped` (a bought
+## tank or gun) sets the tank's [TankView] up again. `--tank=<family>` starts the player in that family's stock configuration (match autostart),
+## `--open-shop[=0|1|2]` opens the shop (and its tab) after the start (screenshots).
 ## **Maps:** the start panel's Map option (`duel.json` `maps`) picks the map, `--map=<id>` does the same from the command line (the
 ## `--start=` default is then that map's `default_start`). Opponent `none` builds a one-seat match (nobody to shoot at). The minimap
 ## ([Minimap], key `controls.json` `minimap_key`) and the follow camera's map bounds belong to the map.
@@ -93,6 +98,11 @@ var _map_view: MapView = null         # match mode: structures (destroyed look, 
 var _wrecks_root: Node3D = null       # match mode: the wrecks of tanks that stood up again (their old hull frames)
 var _parked: Dictionary = {}          # tank id -> Array[Node3D]: those wrecks, oldest first (each expires on its own)
 var _depot_seen: Dictionary = {}      # depot id -> [owner, progress] last given to the ObjectiveView
+var _econ_hud: EconomyHud = EconomyHud.new()   # match mode: gold counter, popups, shop hint, tier notice
+var _items: ItemBar = ItemBar.new()            # match mode: the 4 inventory slots
+var _shop: ShopPanel = ShopPanel.new()         # match mode: the HQ shop (B)
+var _tank_arg: String = ""                     # --tank=: the player's family in stock configuration
+var _open_shop_arg: int = -1                   # --open-shop[=tab]: open the shop after the start (screenshots)
 var _forward: ForwardMarker = null   # the chevron ahead of the own tank's nose, a child of its hull_root
 var _hitboxes: HitboxOverlay = null   # F4: the sim's hit boxes over the drawn tanks (B067)
 var _hitboxes_on: bool = false        # kept across matches
@@ -144,8 +154,19 @@ func _ready() -> void:
 	_match_hud.setup(_cfg["hud"], _cfg["world"]["map"]["objective"]["team_colors"])
 	_match_hud.toast_requested.connect(_hud.show_toast)
 	_ui.add_child(_match_hud)   # over the HUD: its respawn line and HQ bars; the end banner is the HUD's
+	_econ_hud.setup(_db, _cfg["hud"], str(_cfg["controls"]["shop_key"]))
+	_econ_hud.toast_requested.connect(_hud.show_toast)
+	_ui.add_child(_econ_hud)
+	_items.setup(_cfg["hud"], _cfg["controls"]["item_keys"])
+	_items.slot_clicked.connect(func(slot: int) -> void: _player.queue_item(slot))
+	_ui.add_child(_items)
 	_minimap.visible = false
 	_ui.add_child(_minimap)   # before the start panel and the pause menu: they draw over it
+	_shop.setup(_db, _cfg["hud"])
+	_shop.action_requested.connect(func(action: String, kind: String, id: String, slot: int) -> void:
+		_player.queue_shop(action, kind, id, slot))
+	_shop.close_requested.connect(_close_shop)
+	_ui.add_child(_shop)
 	settings = SandboxSettings.defaults(_db)   # duel.json tanks and loadouts, sandbox.json switches and crew level
 	_player.scheme_b_tune = _cfg["controls"]["scheme_b"]
 	var duel_cfg: Dictionary = _cfg["duel"]
@@ -263,6 +284,10 @@ func _parse_args() -> bool:
 				_scripted_abilities.append(s)
 		elif arg.begins_with("--ff="):
 			_fast_forward = int(arg.substr(5))
+		elif arg.begins_with("--tank="):
+			_tank_arg = arg.substr(7)
+		elif arg == "--open-shop" or arg.begins_with("--open-shop="):
+			_open_shop_arg = int(arg.substr(12)) if arg.length() > 12 else 0
 		elif arg.begins_with("--player="):
 			_set_cli_tank(settings.player, arg.substr(9))
 		elif arg.begins_with("--target="):
@@ -285,6 +310,9 @@ func _parse_args() -> bool:
 		if not arg_loadout.is_empty():
 			for problem in SandboxSettings.set_loadout_arg(_db, pair[0], arg_loadout):
 				_cli_problems.append("%s: %s" % [pair[2], problem])
+	if _tank_arg != "":
+		if not MatchPick.set_stock_tank(_db, settings.player, _tank_arg):
+			_cli_problems.append("unknown tank '%s'" % _tank_arg)
 	return autostart
 
 
@@ -371,6 +399,8 @@ func _make_setup() -> MatchSetup:
 
 func _start_match() -> void:
 	_teardown_match()
+	if _match_mode:
+		MatchPick.fix_opponent(_db, settings)   # a match needs two sides
 	var setup := _make_setup()
 	var seed_value := _seed_arg if _seed_arg >= 0 else int(Time.get_ticks_usec() & 0x7fffffff)
 	_match = Match.new(_db, setup, seed_value)
@@ -391,6 +421,9 @@ func _start_match() -> void:
 	_make_controllers()
 	_hud.bind(_match, _player_id, _cam, _player, _views, _sight)
 	_match_hud.bind(_match, _player_id, _cam, _sight, _units)
+	_econ_hud.bind(_match, _player_id, _cam)
+	_items.bind(_match, _player_id)
+	_shop.bind(_match, _player_id)
 	var choice := MapMath.choice_of(_maps, _match.state.map.id)
 	_cam.set_bounds(_match.state.map.bounds_min, _match.state.map.bounds_max, float(choice.get("camera_margin_m", -1.0)))
 	_minimap.setup(_cfg["minimap"], _match.state.map)
@@ -415,6 +448,10 @@ func _start_match() -> void:
 		_match.state.tanks[_player_id].bloom_rad = deg_to_rad(_bloom_arg_deg)
 	_outline.refresh(_match, _match.state.tanks[_player_id], _sight.seen)
 	_render(0.0, 0.0)
+	if _open_shop_arg >= 0:
+		_shop.select_tab(_open_shop_arg)
+		_open_shop()
+		_open_shop_arg = -1
 	if _open_pause:
 		_open_pause = false
 		_pause()
@@ -459,9 +496,7 @@ func _build_world() -> void:
 	for t in _match.state.tanks:
 		var tv := TankView.new()
 		_world_root.add_child(tv)
-		tv.setup(t.def, _cfg["world"]["tank"], t.def.side, t.id == _player_id,
-			float(_db.gun(t.def.gun.id)["caliber_mm"]), _cfg["models"],
-			TankConfigs.get_config(_db.tank(t.tank_id), str(t.def.loadout["configuration"])))
+		_setup_tank_view(tv, t)
 		_views.append(tv)
 	_parked.clear()
 	_depot_seen.clear()
@@ -516,6 +551,14 @@ func _build_world() -> void:
 	_hitboxes.enabled = _hitboxes_on
 
 
+## Sets [param view] up for the tank [param t] as it is now: its composed def (model or greybox, the barrel of its gun) and its configuration.
+func _setup_tank_view(view: TankView, t: TankState) -> void:
+	view.setup(t.def, _cfg["world"]["tank"], t.def.side, t.id == _player_id, float(_db.gun(t.def.gun.id)["caliber_mm"]), _cfg["models"],
+		TankConfigs.get_config(_db.tank(t.tank_id), str(t.def.loadout["configuration"])))
+	if _outline_on:
+		view.set_outline(_outline_mat)
+
+
 func _teardown_match() -> void:
 	if _fx != null:
 		_fx.clear()
@@ -551,6 +594,9 @@ func _back_to_start() -> void:
 	_teardown_match()
 	_hud.unbind()
 	_match_hud.unbind()
+	_econ_hud.unbind()
+	_items.unbind()
+	_shop.unbind()
 	_hud.bot = null
 	_minimap.unbind()
 	_minimap.visible = false
@@ -569,6 +615,7 @@ func _show_start_panel() -> void:
 # --- pause and settings -------------------------------------------------------------------------------------------
 
 func _pause() -> void:
+	_close_shop()
 	_phase = Phase.PAUSED
 	_pause_menu.sync(int(_player.scheme), int(_cam.mode), _match.defs[_player_id].reverse_steer_inverted,
 		_match.seed_value, _opponent)
@@ -632,7 +679,7 @@ func _toggle_hitboxes() -> void:
 func _apply_mouse_mode() -> void:
 	_hud.menu_open = _phase != Phase.PLAYING
 	var third_person := _cam.mode == CameraRig.Mode.THIRD_PERSON
-	var playing := _phase == Phase.PLAYING
+	var playing := _phase == Phase.PLAYING and not _shop.is_open()   # the shop needs a free mouse (third person captures it)
 	if _cursor_dot == null:
 		_cursor_dot = CursorMode.make_image(_cfg["hud"]["cursor"])
 	CursorMode.apply(_cfg["hud"]["cursor"], playing, third_person, _cursor_dot)
@@ -659,7 +706,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if event.is_action_pressed(&"pause"):
-		if _phase == Phase.PLAYING:
+		if _phase == Phase.PLAYING and _shop.is_open():
+			_close_shop()   # Esc closes the shop first
+		elif _phase == Phase.PLAYING:
 			_pause()
 		else:
 			_resume()
@@ -686,7 +735,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cam.add_zoom_steps(-1)
 	elif event.is_action(&"fire"):
 		if event.is_pressed():
-			_player.press_fire()
+			if not _shop.is_open():   # a click in the world while the shop is open does not shoot
+				_player.press_fire()
 		else:
 			_player.release_fire()
 	elif event.is_action(&"aim_precise"):
@@ -696,7 +746,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_tp_yaw = SimMath.wrap_angle(_tp_yaw + deg_to_rad(motion.relative.x * float(_cfg["camera"]["third_person"]["mouse_deg_per_px"])))
 
 
-## Q / E (`controls.json` `abilities.keys`) queue the ability; 1-3 (`pick_keys`) pick a card while a level-up offer is open.
+## Q / E (`controls.json` `abilities.keys`) queue the ability; 1-3 (`pick_keys`) pick a card while a level-up offer is open (the pick wins over
+## the item slot of the same key; key 4 always uses item 4); in match mode `item_keys` use an inventory slot and `shop_key` toggles the shop.
 ## True when the key was used.
 func _handle_ability_key(event: InputEvent) -> bool:
 	var keys: Dictionary = _cfg["controls"]["abilities"]
@@ -709,7 +760,42 @@ func _handle_ability_key(event: InputEvent) -> bool:
 		if i >= 0:
 			_player.queue_pick(i)
 			return true
+	if _match.state.tanks[_player_id].econ != null:
+		var ctl: Dictionary = _cfg["controls"]
+		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
+				and (event as InputEventKey).physical_keycode == OS.find_keycode_from_string(str(ctl["shop_key"])):
+			_toggle_shop()
+			return true
+		var item := PlayerController.pick_index_for(event, ctl["item_keys"])
+		if item >= 0:
+			_player.queue_item(item)
+			return true
 	return false
+
+
+## B: closes the open shop, opens it inside the shop radius of the living own tank, else says where to go.
+func _toggle_shop() -> void:
+	if _shop.is_open():
+		_close_shop()
+	elif not _open_shop():
+		_hud.show_toast(str(_cfg["hud"]["economy"]["texts"]["shop_out_of_range"]))
+
+
+## Opens the shop when the own living tank is in range of its HQ ([Shop.in_range]); false otherwise.
+func _open_shop() -> bool:
+	var own := _match.state.tanks[_player_id]
+	if own.econ == null or not own.alive or not Shop.in_range(_match.state, own):
+		return false
+	_player.release_fire()
+	_shop.open()
+	_apply_mouse_mode()
+	return true
+
+
+func _close_shop() -> void:
+	if _shop.is_open():
+		_shop.close()
+		_apply_mouse_mode()
 
 
 # --- frame ------------------------------------------------------------------------------------------------------
@@ -779,6 +865,19 @@ func _step_once() -> void:
 	if _units != null:
 		_units.on_step(events)
 		_match_hud.on_step(events)
+		_econ_hud.on_step(events)
+		_shop_events(events)
+
+
+## The shop panel follows the own tank's purchases and refusals, and closes when the tank left the shop radius or died.
+func _shop_events(events: Array[SimEvent]) -> void:
+	for e in events:
+		if (e.type == &"bought" or e.type == &"equipped" or e.type == &"shop_refused") and int(e.data["tank"]) == _player_id:
+			_shop.mark_dirty()
+	if _shop.is_open():
+		var own := _match.state.tanks[_player_id]
+		if not own.alive or not Shop.in_range(_match.state, own):
+			_close_shop()
 
 
 ## The wreck of tank [param id] is gone: the oldest wreck left standing (a tank that stood up again leaves its old wrecks parked, oldest
@@ -801,6 +900,8 @@ func _on_match_event(e: SimEvent) -> void:
 			_views[t.id].update(t, 1.0, 0.0)
 		&"respawn":
 			_on_tank_respawn(int(e.data["tank"]))
+		&"equipped":
+			_on_tank_equipped(int(e.data["tank"]))
 		&"unit_destroyed":
 			if bool(e.data["structure"]):
 				var u := _match.state.unit(int(e.data["unit"]))
@@ -833,22 +934,48 @@ func _on_tank_respawn(id: int) -> void:
 	var t := _match.state.tanks[id]
 	var view := _views[id]
 	if id == _player_id:
-		if _outline != null:
-			_outline.hide_all()   # its strips hang on the old hull frame: they stay with the wreck, hidden
-			_outline.queue_free()
-		if _forward != null:
-			_forward.queue_free()
+		_drop_own_parts()
 	var wreck := view.detach_wreck()
 	if wreck != null:
 		_wrecks_root.add_child(wreck)
 		if not _parked.has(id):
 			_parked[id] = []
 		(_parked[id] as Array).append(wreck)
-	view.setup(t.def, _cfg["world"]["tank"], t.def.side, id == _player_id, float(_db.gun(t.def.gun.id)["caliber_mm"]), _cfg["models"])
-	if _outline_on:
-		view.set_outline(_outline_mat)
+	_setup_tank_view(view, t)
 	if id != _player_id:
 		return
+	_make_own_parts(t, view)
+	_cam.reset()   # the camera snaps to the spawn
+	_tp_yaw = t.turret_yaw
+
+
+## The shop gave tank [param id] another tank, configuration or gun (`equipped`): its [TankView] is set up again from the new def (model or
+## greybox, the barrel of its gun), the effects and sound follow the new caliber, and for the own tank the armour outline, forward marker and
+## sight ring are made again (the stat cards, ability bar and HUD tank line read the def every frame).
+func _on_tank_equipped(id: int) -> void:
+	var t := _match.state.tanks[id]
+	var view := _views[id]
+	if id == _player_id:
+		_drop_own_parts()
+	_setup_tank_view(view, t)
+	_fx.refresh_tank(t)
+	_audio.refresh_tank(t)
+	if id == _player_id:
+		_make_own_parts(t, view)
+		_outline.refresh(_match, t, _sight.seen)
+
+
+## The armour outline and forward marker hang on the own hull frame: they go with the old frame (the outline's strips stay hidden on a wreck).
+func _drop_own_parts() -> void:
+	if _outline != null:
+		_outline.hide_all()
+		_outline.queue_free()
+	if _forward != null:
+		_forward.queue_free()
+
+
+## New armour outline, forward marker and sight ring for the own tank [param t] on its freshly set up [param view].
+func _make_own_parts(t: TankState, view: TankView) -> void:
 	_shimmer_on = false
 	_outline = ArmourOutline.new()
 	_world_root.add_child(_outline)
@@ -856,8 +983,7 @@ func _on_tank_respawn(id: int) -> void:
 	_forward = ForwardMarker.new()
 	view.hull_root.add_child(_forward)
 	_forward.setup(_cfg["hud"]["forward_marker"], t.def.hull_length_m)
-	_cam.reset()   # the camera snaps to the spawn
-	_tp_yaw = t.turret_yaw
+	_ring.set_radius(t.def.vision_m)
 
 
 ## `--use-ability`: adds the scripted ability of this tick to the seat's command (a seat without a command, the still target, gets a

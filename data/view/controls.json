@@ -1,7 +1,7 @@
 {
   "id": "controls",
   "source": "estimated",
-  "note": "Input tuning. scheme_b = screen-relative WASD: err = angle between the hull heading and the pressed direction; steer ramps up to full at full_steer_deg (zero inside deadband_deg); throttle is full up to slow_start_deg, falls to min_throttle at stop_deg (the hull pivots on the spot for big angles). minimap_key = the key that shows / hides the minimap (OS key name). abilities.keys = the keys of the two ability slots (OS key names, physical keys; 'Q' = role ability, 'E' = tank ability), pick_keys = the keys of the 1st / 2nd / 3rd card of the crew level-up panel (only while an offer is open).",
+  "note": "Input tuning. scheme_b = screen-relative WASD: err = angle between the hull heading and the pressed direction; steer ramps up to full at full_steer_deg (zero inside deadband_deg); throttle is full up to slow_start_deg, falls to min_throttle at stop_deg (the hull pivots on the spot for big angles). shop_key = the key that opens / closes the HQ shop (match mode, inside the shop radius). item_keys = the keys of the 4 inventory slots (match mode; while a crew level-up offer is open the keys of pick_keys keep picking cards, the slot of the same key is not used). minimap_key = the key that shows / hides the minimap (OS key name). abilities.keys = the keys of the two ability slots (OS key names, physical keys; 'Q' = role ability, 'E' = tank ability), pick_keys = the keys of the 1st / 2nd / 3rd card of the crew level-up panel (only while an offer is open).",
   "scheme_b": {
     "deadband_deg": 4,
     "full_steer_deg": 30,
@@ -13,5 +13,7 @@
     "keys": {"Q": "Q", "E": "E"},
     "pick_keys": ["1", "2", "3"]
   },
-  "minimap_key": "M"
+  "minimap_key": "M",
+  "shop_key": "B",
+  "item_keys": ["1", "2", "3", "4"]
 }

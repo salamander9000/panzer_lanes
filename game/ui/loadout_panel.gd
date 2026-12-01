@@ -23,6 +23,7 @@ var _points: Label = Label.new()
 var _skills: Dictionary = {}   # skill id -> SpinBox
 var _readout: Label = Label.new()
 var _busy: bool = false   # refresh() is filling the controls: their signals are ignored
+var _only_tanks: PackedStringArray = PackedStringArray()   # Mode Match: the tank list shows only these families, the loadout is fixed
 
 
 ## Builds the controls for [param seat] (edited in place); [param title] heads the column, [param width] its minimum
@@ -109,6 +110,13 @@ func setup(db: DataDB, title: String, seat: SandboxSettings.Seat, width: float, 
 	refresh()
 
 
+## Mode Match: the tank list offers only [param tank_ids] (the tier 0 families, [MatchPick]) and the configuration, gun, kit and engine
+## lists are greyed (a match starts in the stock configuration and the shop buys the rest); an empty list lifts the restriction. Call
+## [method refresh] afterwards.
+func set_only_tanks(tank_ids: PackedStringArray) -> void:
+	_only_tanks = tank_ids
+
+
 ## Shows the seat's current choices (call after the seat was changed from outside, e.g. command-line loadouts).
 func refresh() -> void:
 	if _seat == null:
@@ -119,8 +127,12 @@ func refresh() -> void:
 	var fam_ids := PackedStringArray()
 	var fam_by_id: Dictionary = {}
 	for f: Dictionary in RosterPicker.all_families(_db):
+		if not _only_tanks.is_empty() and not _only_tanks.has(str(f["id"])):
+			continue
 		fam_ids.append(f["id"])
 		fam_by_id[f["id"]] = f
+	for o: OptionButton in [_config, _gun, _kit, _engine]:
+		o.disabled = not _only_tanks.is_empty()
 	_fill(_tank, fam_ids, _seat.tank_id, func(id: String) -> Array:
 		var f: Dictionary = fam_by_id[id]
 		return [RosterPicker.family_text(f), str(f["note"]), not bool(f["selectable"])])

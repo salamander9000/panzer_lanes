@@ -19,10 +19,15 @@ var enabled: bool = true
 
 ## Longest queue of ability presses (a press is never lost, but more than this in one tick is a stuck key).
 const MAX_QUEUED_ABILITIES: int = 2
+## Longest queue of item uses / shop actions: one of each goes out per tick, in the order they were asked (two clicks within one tick are
+## both sent, one tick apart).
+const MAX_QUEUED_ACTIONS: int = 4
 
 var _fire_latch: bool = false
 var _ability_queue: Array[String] = []
 var _pick_index: int = -1
+var _item_queue: Array[int] = []
+var _shop_queue: Array[Dictionary] = []
 
 
 ## A click shorter than a tick still fires once (the next command carries it).
@@ -49,10 +54,25 @@ func queue_pick(index: int) -> void:
 		_pick_index = index
 
 
-## Drops the queued ability presses and pick (a new match, a pause).
+## Queues the use of inventory slot [param slot] (0..3) for a following command (`TankCommand.use_item`; the sim refuses an empty slot).
+func queue_item(slot: int) -> void:
+	if enabled and slot >= 0 and _item_queue.size() < MAX_QUEUED_ACTIONS:
+		_item_queue.append(slot)
+
+
+## Queues one shop request for a following command (`shop_action`, `shop_kind`, `shop_id`, `shop_slot`; the sim checks and answers with
+## `bought` / `shop_refused`). One goes out per tick.
+func queue_shop(action: String, kind: String = "", id: String = "", slot: int = -1) -> void:
+	if enabled and action != "" and _shop_queue.size() < MAX_QUEUED_ACTIONS:
+		_shop_queue.append({"action": action, "kind": kind, "id": id, "slot": slot})
+
+
+## Drops the queued ability presses, pick, item uses and shop requests (a new match, a pause).
 func clear_queued() -> void:
 	_ability_queue.clear()
 	_pick_index = -1
+	_item_queue.clear()
+	_shop_queue.clear()
 
 
 ## The slot (`"Q"` / `"E"`) whose key [param event] is a fresh press of (not an echo), or `""`. [param keys] = `controls.json`
@@ -106,4 +126,12 @@ func command_for(match: Match, tank_id: int) -> TankCommand:
 		if _pick_index < tank.crew.offers.size():
 			cmd.crew_pick = tank.crew.offers[_pick_index]
 		_pick_index = -1
+	if not _item_queue.is_empty():
+		cmd.use_item = _item_queue.pop_front()
+	if not _shop_queue.is_empty():
+		var req: Dictionary = _shop_queue.pop_front()
+		cmd.shop_action = str(req["action"])
+		cmd.shop_kind = str(req["kind"])
+		cmd.shop_id = str(req["id"])
+		cmd.shop_slot = int(req["slot"])
 	return cmd

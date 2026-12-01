@@ -169,6 +169,8 @@ func on_step(events: Array[SimEvent]) -> void:
 				_on_shell_hit(e.data)
 			&"tank_destroyed":
 				_on_tank_destroyed(e.data)
+			&"bounty":
+				_on_bounty(e.data)
 			&"unit_destroyed":
 				_on_unit_destroyed(e.data)
 			&"match_ended":
@@ -264,7 +266,7 @@ func _on_tank_destroyed(d: Dictionary) -> void:
 	else:
 		var ku := _match.state.unit(int(d.get("by_unit", -1)))
 		killer_name = ku.def.name if ku != null else "?"
-	_add_feed("%s destroyed %s" % [killer_name, _name_of(victim)])
+	_add_feed("%s destroyed %s" % [killer_name, _name_of(victim)], victim.id)
 	if _match.state.match_mode:
 		return   # a match goes on after a death (respawn) and ends with an HQ: `match_ended`
 	if int(d["tank"]) == _own_id:
@@ -285,8 +287,19 @@ func _on_unit_destroyed(d: Dictionary) -> void:
 	_add_feed("%s destroyed %s" % [by, what])
 
 
-func _add_feed(text: String) -> void:
-	_feed.append({"text": text, "ttl": float((_cfg["kill_feed"] as Dictionary)["duration_s"])})
+## `bounty {killer, victim, amount}` (match economy): the kill feed line of that victim gets the bounty, "(+110 gold)", when a tank killed it.
+func _on_bounty(d: Dictionary) -> void:
+	if int(d["killer"]) < 0:
+		return
+	for i in range(_feed.size() - 1, -1, -1):
+		if int(_feed[i].get("victim", -1)) == int(d["victim"]):
+			_feed[i]["text"] = str(_feed[i]["text"]) + str((_cfg["kill_feed"] as Dictionary)["bounty_format"]) % int(d["amount"])
+			_feed[i]["victim"] = -1
+			return
+
+
+func _add_feed(text: String, victim: int = -1) -> void:
+	_feed.append({"text": text, "victim": victim, "ttl": float((_cfg["kill_feed"] as Dictionary)["duration_s"])})
 	if _feed.size() > int((_cfg["kill_feed"] as Dictionary)["max_entries"]):
 		_feed.pop_front()
 

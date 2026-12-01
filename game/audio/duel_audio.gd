@@ -39,6 +39,11 @@ func setup(match: Match, db: DataDB, audio_cfg: Dictionary, own_id: int, view_se
 		_make_engine(t)
 
 
+## The tank [param t] got another gun (the HQ shop swapped its def): its shots sound by the new caliber.
+func refresh_tank(t: TankState) -> void:
+	_caliber[t.id] = float(_db.gun(t.def.gun.id)["caliber_mm"])
+
+
 func clear() -> void:
 	for id: int in _engines:
 		for k: String in ["idle", "drive"]:

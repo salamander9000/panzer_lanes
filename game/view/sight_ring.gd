@@ -23,6 +23,12 @@ func setup(ring_cfg: Dictionary, radius_m: float) -> void:
 	visible = false
 
 
+## A new sight range (the own tank was swapped at the HQ shop): the ring is drawn again at the next update.
+func set_radius(radius_m: float) -> void:
+	_radius = radius_m
+	_width_built = -1.0
+
+
 ## Places the ring around [param centre] (sim plane); [param px_per_m] (screen pixels per metre at the tank) keeps it at
 ## least `min_px` wide; [param shown] false hides it (own tank dead).
 func update(centre: Vector2, shown: bool, px_per_m: float) -> void:

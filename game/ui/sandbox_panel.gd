@@ -51,6 +51,13 @@ func set_opponent_enabled(on: bool) -> void:
 	_bot_abilities.disabled = not on
 
 
+## Mode Match: the player's tank list shows only [param tank_ids] with a fixed loadout (see [method LoadoutPanel.set_only_tanks]); an empty
+## list is the free sandbox again. The opponent's list stays as it is.
+func set_player_only_tanks(tank_ids: PackedStringArray) -> void:
+	_player.set_only_tanks(tank_ids)
+	refresh()
+
+
 ## Shows the current settings in every control (after the settings were changed from outside).
 func refresh() -> void:
 	_player.refresh()

@@ -229,6 +229,7 @@
     ]
   },
   "kill_feed": {
+    "bounty_format": "  (+%d gold)",
     "max_entries": 5,
     "duration_s": 7,
     "font_size": 17,
@@ -684,5 +685,59 @@
     "win_text": "YOU WIN",
     "lose_text": "YOU LOSE",
     "draw_text": "DRAW"
+  },
+  "economy": {
+    "note": "Match economy HUD (game/ui/economy_hud.gd), pixels at 1920x1080 (the canvas stretches). gold: top-left counter, the bounty on your tank under it, then the tank line (name, tier, role). popup: wave gold floats up from where the unit died (world_*), bounty / assist / depot gold is a short line under the tank line (line_*); popups of one reason within merge_radius_m and merge_ticks are summed (depots paying the same tick, a wave kill shared). tier_notice: a banner when a tier unlocks. shop_hint: the 'B: Shop' line while the own living tank is inside the shop radius. texts: sim shop / item refusal reasons -> words (an empty text shows no toast).",
+    "gold": {"left_px": 18, "top_px": 14, "font_size": 30, "color": [1.0, 0.85, 0.3, 1.0], "text": "Gold %d", "bounty_size": 16, "bounty_color": [0.95, 0.7, 0.55, 1.0], "bounty_text": "Bounty on you: %d", "tank_size": 17, "tank_color": [0.9, 0.92, 0.85, 1.0], "tank_text": "%s  T%d  %s", "line_gap_px": 6},
+    "popup": {
+      "world_size": 17, "world_rise_px": 38, "world_s": 1.5, "world_above_m": 2.0, "world_color": [1.0, 0.9, 0.4, 1.0],
+      "line_size": 19, "line_s": 2.6, "line_step_px": 24, "line_max": 4, "lines_top_px": 112, "line_rise_px": 6,
+      "merge_radius_m": 8, "merge_ticks": 3,
+      "world_reasons": ["wave"],
+      "texts": {"wave": "+%d", "bounty": "+%d bounty", "assist": "+%d assist", "depot": "+%d depot"},
+      "colors": {"wave": [1.0, 0.9, 0.4, 1.0], "bounty": [1.0, 0.75, 0.2, 1.0], "assist": [0.9, 0.85, 0.5, 1.0], "depot": [0.6, 0.9, 0.55, 1.0]}
+    },
+    "tier_notice": {"text": "Tier %d unlocked", "font_size": 32, "color": [0.5, 0.9, 1.0, 1.0], "y_frac": 0.28, "duration_s": 4.0},
+    "shop_hint": {"text": "%s: Shop", "font_size": 24, "color": [0.55, 1.0, 0.6, 1.0], "y_frac": 0.72},
+    "texts": {
+      "shop_out_of_range": "Shop: go back to your HQ",
+      "shop_refused": {"not_match": "No shop here", "dead": "Shop: you are dead", "out_of_range": "Shop: go back to your HQ", "unknown": "Not available", "wrong_side": "Not your side's tank", "planned": "Not built yet", "owned": "Already owned", "not_owned": "You do not own that yet", "tier_locked": "That tier is still locked", "gold": "Not enough gold", "cap": "Team is full in that role", "requires": "Buy the earlier upgrade first", "slots_full": "Inventory is full", "empty_slot": "That slot is empty"},
+      "item_refused": {"not_match": "", "dead": "", "unknown": "", "empty_slot": "", "passive": "Works by itself while carried", "full_hp": "Hull is already at full health", "cooldown": "Item is on cooldown", "running": "Already repairing"},
+      "item_ended": {"hit": "Repair interrupted", "swap": "Repair interrupted"}
+    }
+  },
+  "item_bar": {
+    "note": "Inventory bar (game/ui/item_bar.gd): 4 slots (keys controls.json item_keys; a click uses the slot), right of the E ability icon: dx_px from the screen centre to the first slot's left edge, bottom_px from the bottom. Cooldown = a shade that drains with the seconds left, a running repair kit = a ring that empties over its duration, binoculars carry a passive tag and 'ON' while their bonus is active.",
+    "slot_px": 64, "gap_px": 8, "dx_px": 300, "bottom_px": 36,
+    "bg": [0, 0, 0, 0.6], "border": [0.55, 0.6, 0.5, 0.9], "border_px": 2, "empty_alpha": 0.45,
+    "key_size": 14, "name_size": 13, "count_size": 17, "time_size": 20, "tag_size": 12,
+    "text_color": [1, 1, 1, 1], "ready_color": [0.45, 0.95, 0.5, 0.9], "cooldown_shade": [0, 0, 0, 0.6], "cooldown_color": [1.0, 0.75, 0.2, 0.95],
+    "active_color": [0.4, 0.85, 1.0, 1.0], "key_color": [0.85, 0.85, 0.8, 1.0], "ring_px": 4, "ring_segments": 32,
+    "passive_text": "passive", "on_text": "ON"
+  },
+  "shop": {
+    "note": "HQ shop panel (game/ui/shop_panel.gd; B opens it inside the shop radius, Esc / B / leaving the radius closes it). Pixels at 1920x1080; the panel is centred, so a wider window only adds margin. Tabs: Tanks (tier x role grid), Upgrades (the active family), Items. State colours: active = the tank you drive / the equipped upgrade, owned = yours and free to switch to, buyable = affordable and allowed, locked = the sim's reason (greyed, in words), planned = not built. reasons: sim reason -> text; gold / tier_locked / requires have a placeholder.",
+    "width_px": 1300, "height_px": 760, "y_frac": 0.46, "pad_px": 18,
+    "title": "HQ SHOP", "title_size": 28, "gold_text": "Gold %d", "gold_size": 26, "gold_color": [1.0, 0.85, 0.3, 1.0],
+    "font_size": 17, "small_size": 14, "tier_size": 16, "tab_height_px": 40, "tab_names": ["Tanks", "Upgrades", "Items"],
+    "cell_w_px": 214, "cell_h_px": 54, "cell_gap_px": 6, "tier_col_px": 120, "row_gap_px": 8, "button_h_px": 52, "button_w_px": 300,
+    "role_names": {"light": "Light", "medium": "Medium", "heavy": "Heavy", "td": "Tank destroyer", "support": "Support"},
+    "hint": "Click to buy or switch. Esc or B closes. You can still drive; shooting is off while the shop is open.",
+    "colors": {
+      "panel_bg": [0.08, 0.09, 0.08, 0.96], "tier_color": [0.8, 0.85, 0.7, 1.0], "head_color": [0.7, 0.8, 0.95, 1.0], "dim_color": [0.6, 0.6, 0.55, 1.0],
+      "active": {"bg": [0.2, 0.3, 0.45, 1.0], "hover": [0.2, 0.3, 0.45, 1.0], "border": [0.5, 0.75, 1.0, 1.0], "font": [1, 1, 1, 1]},
+      "owned": {"bg": [0.2, 0.26, 0.2, 1.0], "hover": [0.28, 0.38, 0.28, 1.0], "border": [0.5, 0.7, 0.5, 1.0], "font": [0.95, 0.98, 0.9, 1]},
+      "buyable": {"bg": [0.3, 0.27, 0.12, 1.0], "hover": [0.42, 0.37, 0.14, 1.0], "border": [1.0, 0.85, 0.3, 1.0], "font": [1, 0.97, 0.8, 1]},
+      "locked": {"bg": [0.13, 0.13, 0.13, 1.0], "hover": [0.13, 0.13, 0.13, 1.0], "border": [0.33, 0.33, 0.3, 1.0], "font": [0.58, 0.58, 0.54, 1]},
+      "planned": {"bg": [0.1, 0.1, 0.1, 0.8], "hover": [0.1, 0.1, 0.1, 0.8], "border": [0.25, 0.25, 0.23, 1.0], "font": [0.45, 0.45, 0.42, 1]}
+    },
+    "lines": {"active": "driving", "owned": "owned - switch", "price": "%d gold", "equipped": "equipped", "owned_short": "owned", "free": "free", "none": "-"},
+    "reasons": {
+      "not_match": "n/a", "dead": "you are dead", "out_of_range": "go back to your HQ", "unknown": "n/a", "wrong_side": "other side", "planned": "later",
+      "owned": "owned", "not_owned": "not owned", "tier_locked": "unlocks in %s", "gold": "need %d more", "cap": "role full", "requires": "needs %s",
+      "slots_full": "slots full", "empty_slot": "empty"
+    },
+    "sections": {"configuration": "Configuration (role)", "gun": "Guns of this configuration", "kit": "Kit", "engine": "Engine", "items": "Items for sale", "inventory": "Your inventory (sell at half price)"},
+    "texts": {"no_kit": "No kit", "empty_slot": "slot %d: empty", "slot_line": "[%d] %s x%d", "sell": "Sell %d gold", "buy": "Buy", "no_upgrades": "Nothing to upgrade", "role_format": "%s", "requires_fallback": "the earlier upgrade"}
   }
 }
