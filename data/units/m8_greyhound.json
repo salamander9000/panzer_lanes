@@ -18,14 +18,14 @@
   },
   "speed_mps": 9,
   "turn_dps": 90,
-  "sight_m": 100,
+  "sight_m": 45,
   "weapon": {
     "gun": {
       "name": "37 mm Gun M6",
       "caliber_mm": 37,
       "reload_s": 2.0,
       "shell_speed_mps": 450,
-      "max_range_m": 100,
+      "max_range_m": 40,
       "damage": 40,
       "dispersion": {
         "base_deg": 0.6,
@@ -35,7 +35,8 @@
       },
       "ammo": {
         "ap": {
-          "pen_mm": {
+          "pen_mm": 48,
+          "pen_mm_table_ref": {
             "0": 50,
             "50": 45,
             "100": 38
@@ -65,5 +66,5 @@
     "shape",
     "weapon"
   ],
-  "note": "Wave scout: a 37 mm gun that can hurt a tank's side."
+  "note": "Wave scout: a 37 mm gun that can hurt a tank's side. ADR 0045 (2026-12-01, game scale): sight_m and the weapon's max_range_m at the tank scale (never beyond a tank's sight, 50 m), ammo.*.pen_mm flat (the old table at 25 m; the table stays as pen_mm_table_ref), all estimated."
 }

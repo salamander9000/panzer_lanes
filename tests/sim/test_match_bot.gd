@@ -11,9 +11,9 @@ extends GutTest
 ## Checked again with the final ADR 0042 tuning (respawn growth 2 / min, super hp x2, fountain unchanged): the first 60 s are before
 ## any of the growth / super wave effects (waves reach the depots later), so the value did not move.
 ## Re-pinned 2026-12-01 (ADR 0043 fixes: wrecks pass shells, units can't push tanks, no trucks): was 1884733412672529048.
-## Re-pinned 2026-12-01 (think phase stagger per seat, perf-60fps): was -5581797463829114953 (that value is still what the same match gives with
-## `brain.think_stagger` off, see test_think_stagger_off_is_the_old_behaviour).
-const PINNED_HASH: int = 6678003092133268730
+## Re-pinned 2026-12-01 (think phase stagger per seat, perf-60fps): was -5581797463829114953.
+## Re-pinned 2026-12-01 (ADR 0045: game scale data, flat pen; the test runs the lane match at the `long` preset): was 6678003092133268730 (stagger off: -5581797463829114953 -> -5607789632230987775).
+const PINNED_HASH: int = -4813500587664042227
 
 var _db: DataDB
 ## One shared 60 s all-bot match (the slowest thing here): hash, event log text, positions after 20 s, bots.
@@ -35,6 +35,7 @@ func after_each() -> void:
 func _bots_match(per_team: int, seed: int, db: DataDB = null, level: String = "normal", keep_log: bool = true) -> Dictionary:
 	var d := db if db != null else _db
 	var setup := MatchSeats.make_setup(d, "lanes_01", per_team, ["germany", "allies"])
+	setup.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	var m := Match.new(d, setup, seed, keep_log)
 	assert_eq(m.errors, PackedStringArray(), "match setup")
 	var bots: Array[MatchBot] = []
@@ -129,7 +130,7 @@ func test_pinned_match_hash() -> void:
 
 
 ## The stagger-off hash of the same match (the value PINNED_HASH had before the stagger was added).
-const PRE_STAGGER_HASH: int = -5581797463829114953
+const PRE_STAGGER_HASH: int = -5607789632230987775  # ADR 0045 re-pin: was -5581797463829114953
 
 
 func test_think_stagger_spreads_the_first_think_by_seat() -> void:
@@ -577,6 +578,7 @@ func test_bots_beside_an_idle_human_seat_still_go_shopping_when_their_team_pushe
 	# playtest: the player stood idle at the HQ, his team counted him alive, kept "pushing" and holding the enemy depot, and the bots of that team
 	# (no shop trips then) sat on 2000+ gold at tier 0; now a trip only needs its own window and no enemy close
 	var setup := MatchSeats.make_setup(_db, "lanes_01", 3, ["allies", "germany"])
+	setup.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	var m := Match.new(_db, setup, 1, false)
 	_quiet(m)
 	var bots: Array[MatchBot] = []
@@ -640,6 +642,7 @@ func test_the_siege_goes_past_the_front_when_the_lane_is_clear_and_an_ally_is_ne
 
 func test_the_assault_goes_for_the_nearest_hq_bunker_then_the_hq_and_leaves_a_bunker_a_gun_only_chips() -> void:
 	var setup := MatchSeats.make_setup(_db, "lanes_01", 3, ["germany", "allies"], {1: "m4_75"})   # seat 1: a 75 mm that hurts an 80 mm plate
+	setup.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	var m := Match.new(_db, setup, 1, false)
 	_quiet(m)
 	var bots: Array[MatchBot] = []
@@ -782,6 +785,7 @@ func _has(errors: PackedStringArray, needle: String) -> bool:
 
 func test_bot_without_a_match_has_errors_not_crashes() -> void:
 	var s := MatchSetup.new()
+	s.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	s.map_id = "duel_arena"
 	s.start = "headon"
 	s.add_seat(0, "pz4h")

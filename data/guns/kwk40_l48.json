@@ -4,7 +4,7 @@
   "caliber_mm": 75,
   "reload_s": 3.8,
   "shell_speed_mps": 250,
-  "max_range_m": 110,
+  "max_range_m": 50,
   "damage": 100,
   "barrel_length_m": 4.12,
   "default_ammo": "ap",
@@ -16,7 +16,8 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": {
+      "pen_mm": 117,
+      "pen_mm_table_ref": {
         "0": 122,
         "50": 111,
         "100": 98,
@@ -58,9 +59,10 @@
     "dispersion.turret_turn_add_deg",
     "dispersion.recovery_s",
     "ammo.ap.damage_mult",
-    "historical.reload_s"
+    "historical.reload_s",
+    "ammo.ap.pen_mm"
   ],
-  "note": "Gun of the Panzer IV Ausf. H (also StuG III G, StuG IV). Ammo: PzGr. 39 APCBC-HE 6.8 kg only (Phase 1). Historical pen table is German Krupp-type, vs homogeneous plate at 30 deg from vertical. Muzzle velocity: 790 m/s is the usual value for PzGr. 39 from the L/48 (Wikipedia de, wwiitanks 792); some sources quote 750 m/s (Jentz via Panzer IV Universe, en-Wikipedia) and the 750 m/s source gives slightly different pen (110/97/86/75/64); the 106/96/85/74/64 row is used. Real rate of fire quoted 10-15 rpm (historical.reload_s 5.0 = mid, 4-6 s). Researched: caliber, historical.* and ammo.ap.pen_mm (derived from them). Game values (reload, shell speed, range, damage, dispersion) are first guesses (estimated); max_range_m 110 (was 200) = about the sight range (ADR 0016; vision_m default 100 m), real effective range ~2000 m; the pen table still lists values to 200 m, unused beyond max_range_m.",
+  "note": "Gun of the Panzer IV Ausf. H (also StuG III G, StuG IV). Ammo: PzGr. 39 APCBC-HE 6.8 kg only (Phase 1). Historical pen table is German Krupp-type, vs homogeneous plate at 30 deg from vertical. Muzzle velocity: 790 m/s is the usual value for PzGr. 39 from the L/48 (Wikipedia de, wwiitanks 792); some sources quote 750 m/s (Jentz via Panzer IV Universe, en-Wikipedia) and the 750 m/s source gives slightly different pen (110/97/86/75/64); the 106/96/85/74/64 row is used. Real rate of fire quoted 10-15 rpm (historical.reload_s 5.0 = mid, 4-6 s). Researched: caliber, historical.* and ammo.ap.pen_mm (derived from them). Game values (reload, shell speed, range, damage, dispersion) are first guesses (estimated); max_range_m 110 (was 200) = about the sight range (ADR 0016; vision_m default 100 m), real effective range ~2000 m; the pen table still lists values to 200 m, unused beyond max_range_m. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim).",
   "arcing": false,
   "min_elevation_deg": -10,
   "max_elevation_deg": 20

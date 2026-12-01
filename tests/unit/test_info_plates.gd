@@ -89,7 +89,7 @@ func test_distance_band_rounds_to_the_band_and_keeps_it_inside_the_hysteresis() 
 
 # --- content ---------------------------------------------------------------------------------------------------------------
 
-## Enemy plates front 400 / side 150 / rear 20 mm: at 50 m the gun's pen is 125 mm -> front no pen, side partial, rear pen.
+## Enemy plates front 400 / side 150 / rear 20 mm: the gun's flat pen is 140 mm (ADR 0045) -> front no pen, side partial, rear pen.
 func _verdict_match() -> Match:
 	var m := _match(func(_id: String, d: Dictionary) -> void:
 		d["armour"]["front"] = {"mm": 400, "slope_deg": 0}
@@ -107,7 +107,7 @@ func test_an_enemy_plate_colours_each_face_by_your_gun_at_the_band_distance() ->
 	var a: Array = c["armour"]
 	assert_eq([a[0]["label"], a[1]["label"], a[2]["label"]], ["F", "S", "R"])
 	assert_eq([a[0]["text"], a[1]["text"], a[2]["text"]], ["400", "150", "20"], "the plate square-on, in mm")
-	assert_eq(a[0]["verdict"], StatCards.VERDICT_NONE, "400 mm against 125 mm of pen: no pen (the strike-through)")
+	assert_eq(a[0]["verdict"], StatCards.VERDICT_NONE, "400 mm against 140 mm of pen: no pen (the strike-through)")
 	assert_eq(a[1]["verdict"], StatCards.VERDICT_PARTIAL)
 	assert_eq(a[2]["verdict"], StatCards.VERDICT_PEN)
 
@@ -133,7 +133,7 @@ func test_an_ally_plate_has_no_verdicts() -> void:
 func test_pen_and_damage_of_the_tanks_own_gun_at_the_reference_range() -> void:
 	var m := _verdict_match()
 	var c := _plate(m, 1)
-	assert_eq(c["gun_text"], "100 / 100", "g_test: pen 100 mm at 100 m, damage 100")
+	assert_eq(c["gun_text"], "140 / 100", "g_test: flat pen 140 mm, damage 100")
 	assert_eq(c["hp_text"], "600")
 	assert_eq([c["seg_total"], c["seg_filled"]], [6, 6])
 
@@ -158,11 +158,11 @@ func test_the_key_changes_only_when_the_plate_changes() -> void:
 
 func test_an_enemy_plate_follows_the_distance_band() -> void:
 	var m := _verdict_match()
-	# pen 125 mm at 50 m, 75 mm at 150 m: the rear 20 mm always pens; the side 150 mm is a partial at 50 m and no pen at 150 m
+	# flat pen 140 mm (ADR 0045): the band moves with the distance, the verdicts do not: the side 150 mm stays a partial at 150 m
 	SimTestUtil.place(m, 1, Vector2(0, -100), 180.0)   # 150 m
 	var c := _plate(m, 1)
 	assert_eq(c["band_m"], 150.0)
-	assert_eq(c["armour"][1]["verdict"], StatCards.VERDICT_NONE)
+	assert_eq(c["armour"][1]["verdict"], StatCards.VERDICT_PARTIAL)
 	assert_eq(c["armour"][2]["verdict"], StatCards.VERDICT_PEN)
 
 

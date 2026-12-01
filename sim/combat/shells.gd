@@ -358,7 +358,7 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 	var face: String = r["face"]
 	var gun: GunDef = shell.gun if by_unit else shooter.def.gun
 	var ar := rules.armour
-	var pen := gun.pen_at(r["distance"], shell.ammo)
+	var pen := gun.pen_of(shell.ammo)
 	if ar.pen_spread_frac > 0.0:
 		pen *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.pen_spread_frac
 	var base_damage := gun.base_damage(shell.ammo) * shell.damage_mult   # a super wave vehicle hits harder (1.0 otherwise)
@@ -434,7 +434,7 @@ static func _damage_unit(shell: ShellState, u: UnitState, state: MatchState, rul
 		face: String, h_rad: float, point: Vector3, distance: float, part: String) -> void:
 	var ar := rules.armour
 	var gun := shooter_gun(shell, state)
-	var pen := gun.pen_at(distance, shell.ammo)
+	var pen := gun.pen_of(shell.ammo)
 	if ar.pen_spread_frac > 0.0:
 		pen *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.pen_spread_frac
 	var base_damage := gun.base_damage(shell.ammo) * shell.damage_mult   # a super wave vehicle hits harder (1.0 otherwise)

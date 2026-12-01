@@ -20,12 +20,12 @@
     "binoculars": {
       "kind": "binoculars",
       "name": "Binoculars",
-      "line": "Stand still for 3 s: +30 m sight until you move.",
+      "line": "Stand still for 3 s: +15 m sight until you move.",
       "price": 200,
       "max_stack": 1,
       "passive": true,
       "still_delay_s": 3,
-      "sight_add_m": 30,
+      "sight_add_m": 15,
       "still_speed_mps": 0.1
     }
   }

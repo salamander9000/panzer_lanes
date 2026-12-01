@@ -4,7 +4,7 @@
   "caliber_mm": 75,
   "reload_s": 4.0,
   "shell_speed_mps": 235,
-  "max_range_m": 110,
+  "max_range_m": 50,
   "damage": 100,
   "arcing": false,
   "max_elevation_deg": 20,
@@ -19,7 +19,8 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": {
+      "pen_mm": 110,
+      "pen_mm_table_ref": {
         "0": 115,
         "50": 105,
         "100": 95,
@@ -72,5 +73,5 @@
     "ammo.ap.damage_mult",
     "historical.reload_s"
   ],
-  "note": "Middle of the Pz IV line: same shell as the L/48 with 7 % lower real muzzle velocity, so a little less pen (about 5-10 mm), a slower shell (235 = 250 x 740/790, rounded) and a little more dispersion / reload than the L/48 and clearly better than the L/24 HEAT at range. Game pen table is the conversion rounded to clean 5 mm (see historical.vertical_conversion). barrel_length_m 3.8: L/48 muzzle 4.12 m minus the 0.334 m difference, same brake. Ammo: PzGr 39 APCBC-HE only (PzGr 40 APCR not modelled). Researched: caliber, historical.*, ammo.ap.pen_mm (derived), elevation."
+  "note": "Middle of the Pz IV line: same shell as the L/48 with 7 % lower real muzzle velocity, so a little less pen (about 5-10 mm), a slower shell (235 = 250 x 740/790, rounded) and a little more dispersion / reload than the L/48 and clearly better than the L/24 HEAT at range. Game pen table is the conversion rounded to clean 5 mm (see historical.vertical_conversion). barrel_length_m 3.8: L/48 muzzle 4.12 m minus the 0.334 m difference, same brake. Ammo: PzGr 39 APCBC-HE only (PzGr 40 APCR not modelled). Researched: caliber, historical.*, ammo.ap.pen_mm (derived), elevation. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
 }

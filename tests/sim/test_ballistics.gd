@@ -113,7 +113,7 @@ func test_launch_adds_the_error_after_the_solution() -> void:
 	assert_almost_eq(float(base["vz"]), 250.0 * sin(float(base["elevation_rad"])), 1e-9)
 	assert_eq(float(base["g"]), 20.0, "rules gravity, the gun has no gravity_mult")
 	var arc := GunDef.from_dict("kwk37_l24", _db.gun("kwk37_l24"), _rules)
-	assert_eq(Ballistics.gravity_of(arc, _rules), 70.0, "20 x gravity_mult 3.5")
+	assert_eq(Ballistics.gravity_of(arc, _rules), 172.0, "20 x gravity_mult 8.6 (ADR 0045: baked game scale)")
 
 
 # --- prediction vs. the live shell ---------------------------------------------------------------------------
@@ -309,25 +309,25 @@ func _def(tank_id: String, gun_id: String, configuration: String = "") -> TankDe
 	return TankDef.compose(_db, tank_id, loadout, _rules)
 
 
-func test_arcing_guns_lob_at_least_six_metres_over_90_m_and_reach_their_range() -> void:
+func test_arcing_guns_lob_at_least_three_metres_over_30_m_and_reach_their_range() -> void:
 	for pair: Array in [["pz4g", "kwk37_l24", "short_75"], ["m4_75", "m4_105", "howitzer_105"]]:
 		var def := _def(pair[0], pair[1], pair[2])
 		var gun := def.gun
 		assert_true(gun.arcing, "%s is an arcing gun" % pair[1])
-		var pred := Ballistics.predict(gun, _rules, Vector2.ZERO, def.muzzle_height_m, 0.0, Vector2(0, -90), 0.9)
+		var pred := Ballistics.predict(gun, _rules, Vector2.ZERO, def.muzzle_height_m, 0.0, Vector2(0, -30), 0.9)
 		assert_true(pred["reachable"], pair[1])
-		assert_gte(float(pred["peak_height_m"]), 6.0, "%s: peak at 90 m (%.2f m above the ground)" % [pair[1], pred["peak_height_m"]])
+		assert_gte(float(pred["peak_height_m"]), 3.0, "%s: peak at 30 m (%.2f m above the ground)" % [pair[1], pred["peak_height_m"]])
 		# the path passes the aim point at 0.9 m
 		var path: Array[Vector3] = pred["path"]
 		var found := false
 		for i in range(1, path.size()):
 			var za := -path[i - 1].z
 			var zb := -path[i].z
-			if za <= 90.0 and zb >= 90.0:
-				var f := (90.0 - za) / (zb - za)
+			if za <= 30.0 and zb >= 30.0:
+				var f := (30.0 - za) / (zb - za)
 				assert_almost_eq(lerpf(path[i - 1].y, path[i].y, f), 0.9, 0.05, "%s passes the 0.9 m aim point" % pair[1])
 				found = true
-		assert_true(found, "%s reaches 90 m" % pair[1])
+		assert_true(found, "%s reaches 30 m" % pair[1])
 		# the farthest throw: maximum elevation on flat ground, ground range (no cap) at least max_range_m
 		var el := gun.max_elevation_rad
 		var vh := gun.shell_speed_mps * cos(el)
@@ -364,8 +364,8 @@ func test_flat_guns_peak_less_than_a_metre_over_the_line_of_sight_at_100_m() -> 
 
 func test_real_guns_are_flagged_and_scaled_as_decided() -> void:
 	assert_true(_db.gun("kwk37_l24")["arcing"])
-	assert_eq(_db.gun("kwk37_l24")["gravity_mult"], 3.5)
-	assert_eq(_db.gun("m4_105")["gravity_mult"], 3.0)
+	assert_eq(_db.gun("kwk37_l24")["gravity_mult"], 8.6)   # ADR 0045: the old 3.5 x 110/45
+	assert_eq(_db.gun("m4_105")["gravity_mult"], 7.3)
 	assert_eq(_db.rules("sim")["ballistics"]["gravity_mps2"], 20.0)
 
 

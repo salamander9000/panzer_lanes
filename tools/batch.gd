@@ -7,8 +7,8 @@ const USAGE := """usage:
   tools/batch.sh duel --a <tank> --b <tank> [--runs N=200] [--seed N=1] [--map ID=duel_arena] [--start NAME|random=headon]
         [--level easy|normal|hard=normal] [--level-a L] [--level-b L] [--max-s N=180] [--swap on|off=on]
         [--loadout-a configuration=ID,gun=ID,kit=ID,engine=ID] [--loadout-b ...] [--pen-mult-b F] [--pen-spread F] [--damage-spread F]
-        [--abilities on|off=off] [--crew-level N=1] [--crew-xp on|off=off] [--range short|medium|long=long] [--out path] [--print-lines]
-        (--range: the engagement-range preset (ADR 0043, data/rules/ranges.json: short / medium / long); the lane match is always long and has no --range.)
+        [--abilities on|off=off] [--crew-level N=1] [--crew-xp on|off=off] [--range short|medium|long=short] [--out path] [--print-lines]
+        (--range: the engagement-range preset (ADR 0043, 0045, data/rules/ranges.json: short = the data / game scale / medium / long); the lane match batch has no --range yet and runs at short.)
         (--map / --start: a map id of data/maps/ and one of its start names, e.g. `--map front_01 --start bridge_duel`;
          `random` = the match rng picks one of the map's starts per run.)
         (abilities on: the sim allows Q / E and the bots use them per data/ai/abilities.json; E unlocks at crew level 3.

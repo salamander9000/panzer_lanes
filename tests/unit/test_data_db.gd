@@ -119,7 +119,8 @@ func test_accessors_return_the_data() -> void:
 	assert_eq(db.tank("test_pz")["hp"], 500.0)
 	assert_eq(db.tank("test_sherman")["nation"], "usa")
 	assert_eq(db.gun("test_gun_a")["caliber_mm"], 75.0)
-	assert_eq(db.gun("test_gun_a")["ammo"]["ap"]["pen_mm"]["150"], 60.0)
+	assert_eq(db.gun("test_gun_a")["ammo"]["ap"]["pen_mm"], 95.0)
+	assert_eq(db.gun("test_gun_a")["ammo"]["ap"]["pen_mm_table_ref"]["50"], 90.0, "the old table stays as reference")
 	assert_eq(db.map("test_arena")["bounds"]["max"], [50.0, 50.0])
 	assert_eq(db.rules("sim")["tick_hz"], 30.0)
 	assert_eq(db.rules("armour")["ricochet_deg"], 70.0)
@@ -127,7 +128,7 @@ func test_accessors_return_the_data() -> void:
 	assert_true(db.has_rules("sim"))
 	assert_eq(db.kit("test_skirt")["armour_add"]["side"], 5.0)
 	assert_eq(db.engine("test_engine_b")["turn_mult"], 1.1)
-	assert_eq(db.gun("test_gun_heat")["ammo"]["heat"]["pen_mm_flat"], 110.0)
+	assert_eq(db.gun("test_gun_heat")["ammo"]["heat"]["pen_mm"], 110.0)
 	assert_eq(db.tank("test_pz")["upgrades"]["guns"][0]["gun"], "test_gun_a")
 	assert_eq(db.roster("germany")["tiers"][2]["families"], [{"id": "test_pz"}, {"id": "test_jagd"}])
 	assert_true(db.has_kit("test_plate") and db.has_engine("test_engine_a"))
@@ -358,41 +359,41 @@ func test_zero_roof_armour_is_fine() -> void:
 
 # --- guns -----------------------------------------------------------------------------------------------------
 
-func test_pen_table_must_be_ascending() -> void:
+func test_pen_table_ref_must_be_ascending() -> void:
 	var errors := _load_mutated(GUN_A, func(d: Dictionary) -> void:
-		d["ammo"]["ap"]["pen_mm"] = {"0": 100, "150": 60, "50": 90})
-	_assert_error(errors, [GUN_A + ": ammo.ap.pen_mm[\"50\"]: keys must be strictly ascending"])
+		d["ammo"]["ap"]["pen_mm_table_ref"] = {"0": 100, "150": 60, "50": 90})
+	_assert_error(errors, [GUN_A + ": ammo.ap.pen_mm_table_ref[\"50\"]: keys must be strictly ascending"])
 
 
 func test_pen_table_equal_keys_are_not_ascending() -> void:
 	# JSON parsing keeps the last duplicate, so "50.0" vs "50" is the way to get equal distances
 	var errors := _load_mutated(GUN_A, func(d: Dictionary) -> void:
-		d["ammo"]["ap"]["pen_mm"] = {"0": 100, "50": 90, "50.0": 80})
+		d["ammo"]["ap"]["pen_mm_table_ref"] = {"0": 100, "50": 90, "50.0": 80})
 	_assert_error(errors, ["keys must be strictly ascending"])
 
 
 func test_pen_table_first_key_must_be_zero() -> void:
 	var errors := _load_mutated(GUN_A, func(d: Dictionary) -> void:
-		d["ammo"]["ap"]["pen_mm"] = {"10": 100, "50": 90})
-	_assert_error(errors, [GUN_A + ": ammo.ap.pen_mm: first key must be \"0\", got \"10\""])
+		d["ammo"]["ap"]["pen_mm_table_ref"] = {"10": 100, "50": 90})
+	_assert_error(errors, [GUN_A + ": ammo.ap.pen_mm_table_ref: first key must be \"0\", got \"10\""])
 
 
 func test_pen_table_keys_and_values_must_be_numbers() -> void:
 	var errors := _load_mutated(GUN_A, func(d: Dictionary) -> void:
-		d["ammo"]["ap"]["pen_mm"] = {"0": 100, "far": 90})
-	_assert_error(errors, ["pen_mm[\"far\"]: key is not a number"])
+		d["ammo"]["ap"]["pen_mm_table_ref"] = {"0": 100, "far": 90})
+	_assert_error(errors, ["pen_mm_table_ref[\"far\"]: key is not a number"])
 	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
-		d["ammo"]["ap"]["pen_mm"] = {"0": "lots"})
-	_assert_error(errors, ["pen_mm[\"0\"]: expected a number (mm)"])
+		d["ammo"]["ap"]["pen_mm_table_ref"] = {"0": "lots"})
+	_assert_error(errors, ["pen_mm_table_ref[\"0\"]: expected a number (mm)"])
 	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
-		d["ammo"]["ap"]["pen_mm"] = {})
-	_assert_error(errors, ["ammo.ap.pen_mm: must have at least the entry \"0\""])
+		d["ammo"]["ap"]["pen_mm_table_ref"] = {})
+	_assert_error(errors, ["ammo.ap.pen_mm_table_ref: must have at least the entry \"0\""])
 
 
-func test_pen_table_is_checked_for_he_too() -> void:
+func test_pen_table_ref_is_checked_for_he_too() -> void:
 	var errors := _load_mutated(GUN_A, func(d: Dictionary) -> void:
-		d["ammo"]["he"]["pen_mm"] = {"5": 20})
-	_assert_error(errors, [GUN_A + ": ammo.he.pen_mm: first key must be \"0\""])
+		d["ammo"]["he"]["pen_mm_table_ref"] = {"5": 20})
+	_assert_error(errors, [GUN_A + ": ammo.he.pen_mm_table_ref: first key must be \"0\""])
 
 
 func test_gun_with_he_only_is_not_enough() -> void:
@@ -1227,21 +1228,21 @@ func test_gun_needs_ap_heat_or_he_with_pen_data() -> void:
 	assert_eq(errors, PackedStringArray(), "an he with a pen table is a usable ammo kind (ADR 0020 amendment)")
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void:
 		d["ammo"].erase("heat")
-		d["ammo"]["he"] = {"pen_mm_flat": 50, "damage_mult": 1.0}
+		d["ammo"]["he"] = {"pen_mm": 50, "damage_mult": 1.0}
 		d["default_ammo"] = "he")
-	assert_eq(errors, PackedStringArray(), "flat HE (the howitzers) is valid without a table")
+	assert_eq(errors, PackedStringArray(), "flat HE (the howitzers) is valid")
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void:
 		d["ammo"].erase("heat")
-		d["ammo"]["he"] = {"pen_mm_flat": 0, "damage_mult": 1.0}
+		d["ammo"]["he"] = {"pen_mm": 0, "damage_mult": 1.0}
 		d["default_ammo"] = "he")
-	_assert_error(errors, [GUN_HEAT + ": ammo.he.pen_mm_flat: must be > 0"])
-	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["ammo"]["ap"] = {"pen_mm": {"0": 100}, "damage_mult": 1.0})
+	_assert_error(errors, [GUN_HEAT + ": ammo.he.pen_mm: must be > 0"])
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["ammo"]["ap"] = {"pen_mm": 100, "damage_mult": 1.0})
 	assert_eq(errors, PackedStringArray(), "ap and heat together are fine")
 
 
 func test_default_ammo_must_name_an_ammo_kind() -> void:
 	var errors := _load_mutated(GUN_HEAT, func(d: Dictionary) -> void:
-		d["ammo"]["apcr"] = {"pen_mm": {"0": 100}, "damage_mult": 1.0}
+		d["ammo"]["apcr"] = {"pen_mm": 100, "damage_mult": 1.0}
 		d["default_ammo"] = "apcr")
 	_assert_error(errors, [GUN_HEAT + ": default_ammo: 'apcr' must be ap, heat or he"])
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["default_ammo"] = "ap")
@@ -1252,36 +1253,36 @@ func test_default_ammo_must_name_an_ammo_kind() -> void:
 	_assert_error(errors, [GUN_HEAT + ": default_ammo: required when the gun has no ap ammo"])
 	# (the pen table is cut to one key: JSON.stringify sorts keys as strings, which would scramble "50" and "150")
 	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
-		d["ammo"]["ap"]["pen_mm"] = {"0": 100}
-		d["ammo"]["heat"] = {"pen_mm_flat": 80, "damage_mult": 1.0}
+		d["ammo"]["ap"]["pen_mm"] = 100
+		d["ammo"]["heat"] = {"pen_mm": 80, "damage_mult": 1.0}
 		d["default_ammo"] = "heat")
 	assert_eq(errors, PackedStringArray(), "an ap gun may default to the other kind it has (heat)")
 	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
-		d["ammo"]["ap"]["pen_mm"] = {"0": 100}
+		d["ammo"]["ap"]["pen_mm"] = 100
 		d["default_ammo"] = "he")
 	assert_eq(errors, PackedStringArray(), "an ap gun may default to its he (with pen data)")
 	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
-		d["ammo"]["ap"]["pen_mm"] = {"0": 100}
+		d["ammo"]["ap"]["pen_mm"] = 100
 		d["ammo"]["he"] = {"damage_mult": 0.5}
 		d["default_ammo"] = "he")
-	_assert_error(errors, [GUN_A + ": default_ammo: 'he' needs pen_mm or pen_mm_flat"])
+	_assert_error(errors, [GUN_A + ": default_ammo: 'he' needs pen_mm"])
 	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
-		d["ammo"]["ap"]["pen_mm"] = {"0": 100}
+		d["ammo"]["ap"]["pen_mm"] = 100
 		d["default_ammo"] = "heat")
 	_assert_error(errors, [GUN_A + ": default_ammo: 'heat' is not an ammo kind"])
 	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
-		d["ammo"]["ap"]["pen_mm"] = {"0": 100}
+		d["ammo"]["ap"]["pen_mm"] = 100
 		d.erase("default_ammo"))
 	assert_eq(errors, PackedStringArray(), "default_ammo is optional with ap")
 
 
 func test_heat_pen_is_flat_and_positive() -> void:
-	var errors := _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["ammo"]["heat"]["pen_mm_flat"] = 0)
-	_assert_error(errors, [GUN_HEAT + ": ammo.heat.pen_mm_flat: must be > 0"])
+	var errors := _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["ammo"]["heat"]["pen_mm"] = 0)
+	_assert_error(errors, [GUN_HEAT + ": ammo.heat.pen_mm: must be > 0"])
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["ammo"]["heat"].erase("damage_mult"))
 	_assert_error(errors, [GUN_HEAT + ": ammo.heat.damage_mult: missing required key"])
-	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["ammo"]["heat"].erase("pen_mm_flat"))
-	_assert_error(errors, [GUN_HEAT + ": ammo.heat.pen_mm_flat: missing required key"])
+	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["ammo"]["heat"].erase("pen_mm"))
+	_assert_error(errors, [GUN_HEAT + ": ammo.heat.pen_mm: missing required key"])
 
 
 func test_gun_elevation_and_barrel_keys() -> void:
@@ -2032,7 +2033,7 @@ func test_a_magazine_gun_loads_and_its_keys_are_checked() -> void:
 	assert_false(_has_error(errors, ["magazine"]), "a valid magazine (interval below reload_s 4): %s" % [errors])   # (the re-written pen table keys sort as text: not this test's business)
 	var g := GunDef.from_dict("t", {"reload_s": 4, "shell_speed_mps": 100, "max_range_m": 100, "damage": 10,
 		"dispersion": {"base_deg": 0, "moving_add_deg": 0, "turret_turn_add_deg": 0, "recovery_s": 1},
-		"ammo": {"ap": {"pen_mm": {"0": 10}, "damage_mult": 1.0}}, "magazine": {"rounds": 10, "interval_s": 0.15}},
+		"ammo": {"ap": {"pen_mm": 10, "damage_mult": 1.0}}, "magazine": {"rounds": 10, "interval_s": 0.15}},
 		SimRules.new())
 	assert_true(g.is_magazine())
 	assert_eq(g.mag_rounds, 10)
@@ -2081,13 +2082,13 @@ func test_configuration_armour_and_hp_are_checked() -> void:
 	_assert_error(errors, [FAMILY + ": configurations[2].hp"])
 
 
-# --- rules/ranges.json (ADR 0043) -----------------------------------------------------------------------------
+# --- rules/ranges.json (ADR 0043, 0045) -----------------------------------------------------------------------------
 
 func _ranges() -> Dictionary:
-	return {"id": "ranges", "source": "estimated", "reference_reach_m": 110, "reference_sight_m": 100, "arc_gravity_exp": 1.0,
-		"presets": {"short": {"label": "Short", "reach_m": 45, "sight_m": 45, "camera_fit": true},
-			"long": {"label": "Long", "reach_m": 110, "sight_m": 100, "camera_fit": false}},
-		"defaults": {"duel": "long", "match": "long", "skirmish": "short"},
+	return {"id": "ranges", "source": "estimated", "arc_gravity_exp": 1.0,
+		"presets": {"short": {"label": "Short", "range_mult": 1.0, "sight_mult": 1.0, "camera_fit": true},
+			"long": {"label": "Long", "range_mult": 2.0, "sight_mult": 2.0, "camera_fit": false}},
+		"defaults": {"duel": "short", "match": "short", "skirmish": "short"},
 		"ai_scaled": {"levels": ["engage_range_m"], "brain": ["flank_radius_m"], "arc_classes": ["stand_m"], "abilities": {}},
 		"ability_scaled": {"params": {}, "statuses": {}}, "sight_scaled": {"params": {}, "statuses": {}}}
 
@@ -2109,9 +2110,9 @@ func test_ranges_rules_valid_and_the_real_data_loads() -> void:
 
 
 func test_ranges_rules_problems_are_reported() -> void:
-	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"].erase("long")), ["rules/ranges.json: presets", "'long'"])
-	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["long"]["reach_m"] = 100), ["presets.long.reach_m", "reference_reach_m"])
-	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["short"]["reach_m"] = 200), ["presets.short.reach_m", "above"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"].erase("short")), ["rules/ranges.json: presets", "'short'"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["short"]["range_mult"] = 0.9), ["presets.short.range_mult", "must be 1"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["short"]["sight_mult"] = 1.1), ["presets.short.sight_mult", "must be 1"])
 	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["short"].erase("label")), ["presets.short.label", "missing"])
 	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["defaults"]["skirmish"] = "huge"), ["defaults.skirmish", "huge"])
 	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["defaults"].erase("duel")), ["defaults.duel", "missing"])
@@ -2120,10 +2121,8 @@ func test_ranges_rules_problems_are_reported() -> void:
 	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["ai_scaled"]["arc_classes"] = ["nope"]), ["ai_scaled.arc_classes", "nope"])
 	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["ability_scaled"]["params"] = {"no_such_ability": ["range_m"]}), ["ability_scaled.params.no_such_ability", "no such ability"])
 	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["arc_gravity_exp"] = -1), ["arc_gravity_exp"])
-	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["long"]["sight_m"] = 90), ["presets.long.sight_m", "reference_sight_m"])
-	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["short"]["sight_m"] = 40), ["presets.short.sight_m", "below reach_m"])
-	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["short"]["sight_m"] = 150), ["presets.short.sight_m", "above"])
-	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["short"].erase("sight_m")), ["presets.short.sight_m", "missing"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["long"]["sight_mult"] = 1.5), ["presets.long.range_mult", "must not be above sight_mult"])
+	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["presets"]["short"].erase("sight_mult")), ["presets.short.sight_mult", "missing"])
 	_assert_error(_load_ranges(func(d: Dictionary) -> void: d["sight_scaled"]["statuses"] = {"no_such_status": ["x"]}), ["sight_scaled.statuses.no_such_status", "no such status"])
 
 
@@ -2139,3 +2138,10 @@ func test_camera_default_from_sight_is_checked() -> void:
 	broken = base.duplicate(true)
 	broken["follow"]["default_from_sight"].erase("margin_m")
 	_assert_error(_load_with_view("camera", broken), ["default_from_sight.margin_m", "missing"])
+
+
+func test_gun_range_above_the_sight_is_refused() -> void:
+	var errors := _load_mutated(GUN_A, func(d: Dictionary) -> void: d["max_range_m"] = 101)
+	_assert_error(errors, [GUN_A + ": max_range_m", "above the tank sight"])
+	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void: d["max_range_m"] = 100)
+	assert_eq(errors, PackedStringArray(), "a gun exactly as far as the sight is fine")

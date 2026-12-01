@@ -4,7 +4,7 @@
   "caliber_mm": 40,
   "reload_s": 2.8,
   "shell_speed_mps": 240,
-  "max_range_m": 110,
+  "max_range_m": 45,
   "damage": 60,
   "arcing": false,
   "max_elevation_deg": 20,
@@ -18,7 +18,8 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": {
+      "pen_mm": 58,
+      "pen_mm_table_ref": {
         "0": 61,
         "50": 54,
         "100": 46,
@@ -71,7 +72,8 @@
     "dispersion.recovery_s",
     "ammo.ap.damage_mult",
     "historical.reload_s",
-    "historical.pen_mm_by_m.2000"
+    "historical.pen_mm_by_m.2000",
+    "ammo.ap.pen_mm"
   ],
-  "note": "Stock gun of the Matilda II (family matilda2, configuration gun_40); the same gun is not offered on the Crusader (the Crusader III has the 6-pdr, the CS the 3-inch). Solid AP only. Plain 30 deg conversion (x1.155) of the British table, no balancing: 61 mm at game 0 m, 54 at 50 m, 46 at 100 m. It is a notch below the 37 mm M6 table (67/61/53 vs 61/54/46: the 2-pdr's AP is uncapped solid shot with the lower real figures) and cannot hurt a 60+ mm front. Game damage 60 and 2.8 s reload (small gun, faster than a 75). barrel_length_m 2.7 = ring-to-muzzle on the Matilda II (hull nose 2.8 m ahead of the hull centre, turret pivot +0.2)."
+  "note": "Stock gun of the Matilda II (family matilda2, configuration gun_40); the same gun is not offered on the Crusader (the Crusader III has the 6-pdr, the CS the 3-inch). Solid AP only. Plain 30 deg conversion (x1.155) of the British table, no balancing: 61 mm at game 0 m, 54 at 50 m, 46 at 100 m. It is a notch below the 37 mm M6 table (67/61/53 vs 61/54/46: the 2-pdr's AP is uncapped solid shot with the lower real figures) and cannot hurt a 60+ mm front. Game damage 60 and 2.8 s reload (small gun, faster than a 75). barrel_length_m 2.7 = ring-to-muzzle on the Matilda II (hull nose 2.8 m ahead of the hull centre, turret pivot +0.2). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
 }

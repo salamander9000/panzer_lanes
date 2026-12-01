@@ -18,14 +18,14 @@
   },
   "speed_mps": 7,
   "turn_dps": 80,
-  "sight_m": 90,
+  "sight_m": 45,
   "weapon": {
     "gun": {
       "name": "57 mm Gun M1",
       "caliber_mm": 57,
       "reload_s": 3.0,
       "shell_speed_mps": 230,
-      "max_range_m": 100,
+      "max_range_m": 40,
       "damage": 80,
       "dispersion": {
         "base_deg": 0.5,
@@ -35,7 +35,8 @@
       },
       "ammo": {
         "ap": {
-          "pen_mm": {
+          "pen_mm": 86,
+          "pen_mm_table_ref": {
             "0": 90,
             "50": 82,
             "100": 74
@@ -65,5 +66,5 @@
     "shape",
     "weapon"
   ],
-  "note": "Fragile, narrow arc, deploy before firing: see sdkfz251_22."
+  "note": "Fragile, narrow arc, deploy before firing: see sdkfz251_22. ADR 0045 (2026-12-01, game scale): sight_m and the weapon's max_range_m at the tank scale (never beyond a tank's sight, 50 m), ammo.*.pen_mm flat (the old table at 25 m; the table stays as pen_mm_table_ref), all estimated."
 }

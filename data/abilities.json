@@ -35,7 +35,7 @@
     },
     "observe": {
       "name": "Observe", "slot": "E", "effect": "buff", "implemented": true, "cooldown_s": 24,
-      "params": {"duration_s": 8, "sight_add_m": 25, "needs_stationary": true},
+      "params": {"duration_s": 8, "sight_add_m": 12, "needs_stationary": true},
       "note": "Longer own sight while standing still; ends when the hull moves or turns."
     },
     "stabilizer": {
@@ -90,7 +90,7 @@
     },
     "smoke_shell": {
       "name": "Smoke Shell", "slot": "E", "effect": "smoke_shell", "implemented": true, "cooldown_s": 32,
-      "params": {"range_m": 70, "radius_m": 10, "form_s": 0.5, "duration_s": 6},
+      "params": {"range_m": 32, "radius_m": 10, "form_s": 0.5, "duration_s": 6},
       "note": "Aimed: a smoke round leaves the muzzle along the turret and comes down on the ground at the aim point (at most range_m away, along the gun's normal ballistic arc); where it lands (ground, obstacle, tank) it forms a cloud that blocks sight like Smoke Screen's. No damage, and the gun's reload is untouched. form_s is an estimate (as Smoke Screen's)."
     },
     "rapid_construction": {
@@ -110,8 +110,8 @@
     }
   },
   "statuses": {
-    "blinded": {"duration_s": 3, "blind_sight_m": 20, "immunity_s": 6},
-    "ambushed": {"sight_cap_m": 60},
+    "blinded": {"duration_s": 3, "blind_sight_m": 10, "immunity_s": 6},
+    "ambushed": {"sight_cap_m": 30},
     "smoke": {"inside_sight_m": 6}
   }
 }

@@ -34,6 +34,7 @@ func _duel(opponent: String = "still") -> Node:
 	add_child(duel)
 	await get_tree().process_frame
 	duel._seed_arg = 3
+	duel._start_panel._range.select(2)   # the long preset: the 100 m sight these view tests were written for (the default is 50 m, ADR 0045)
 	duel._on_start_requested("pz4h", "m4_75", "headon", opponent)
 	duel.cursor_override = duel.get_viewport().get_visible_rect().size * 0.5   # no look-ahead: focus = own tank
 	return duel

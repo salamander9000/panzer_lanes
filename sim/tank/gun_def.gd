@@ -1,16 +1,14 @@
 class_name GunDef
 extends RefCounted
 ## Typed `data/guns/<id>.json` (degrees -> radians). A gun fires its `default_ammo`: `ap`, `heat` (the short 75) or `he`
-## (the 105 mm howitzers, ADR 0020 amendment: flat penetration, splash damage on a non-pen, see [method Armour.resolve]);
-## `apcr` data is loaded but has no behaviour yet.
+## (the 105 mm howitzers, ADR 0020 amendment: splash damage on a non-pen, see [method Armour.resolve]);
+## `apcr` data is loaded but has no behaviour yet. Penetration is flat (ADR 0045): one `pen_mm` number per ammo kind,
+## the same at every distance (the old distance tables stay in the data as `pen_mm_table_ref`, unused here).
 
-## One ammo kind: penetration table (game distance in m -> mm, ascending) or a flat penetration (HEAT, HE), and the
-## damage multiplier.
+## One ammo kind: its flat penetration and the damage multiplier.
 class AmmoDef extends RefCounted:
-	var dist: PackedFloat64Array = PackedFloat64Array()
-	var pen: PackedFloat64Array = PackedFloat64Array()
-	## > 0: the penetration at every distance (`heat`, `he`: `pen_mm_flat`).
-	var flat_pen: float = 0.0
+	## Penetration in mm of vertical plate, the same at every distance (data `pen_mm`).
+	var pen: float = 0.0
 	var damage_mult: float = 1.0
 
 var id: String = ""
@@ -76,21 +74,11 @@ static func from_dict(gun_id: String, d: Dictionary, rules: SimRules) -> GunDef:
 	kinds.sort()
 	for kind: String in kinds:
 		var src: Dictionary = d["ammo"][kind]
-		if not src.has("pen_mm") and not src.has("pen_mm_flat"):
+		if not src.has("pen_mm"):
 			continue
 		var a := AmmoDef.new()
 		a.damage_mult = float(src["damage_mult"])
-		if src.has("pen_mm_flat"):
-			a.flat_pen = float(src["pen_mm_flat"])
-			g.ammo[kind] = a
-			continue
-		var pairs: Array = []
-		for key: String in src["pen_mm"]:
-			pairs.append([float(key), float(src["pen_mm"][key])])
-		pairs.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
-		for p: Array in pairs:
-			a.dist.append(p[0])
-			a.pen.append(p[1])
+		a.pen = float(src["pen_mm"])
 		g.ammo[kind] = a
 	return g
 
@@ -105,30 +93,16 @@ func ammo_def(kind: String = "ap") -> AmmoDef:
 	return ammo.get(kind) as AmmoDef
 
 
-## Penetration (mm, vertical plate) after [param distance_m] of flight: linear between table entries, clamped at
-## both ends; flat ammo (HEAT) ignores the distance. Times [member pen_mult]. 0 when the gun has no such ammo.
-func pen_at(distance_m: float, kind: String = "ap") -> float:
+## Penetration (mm, vertical plate) of ammo [param kind]: flat, the same at every distance (ADR 0045), times [member pen_mult]. 0 when the gun
+## has no such ammo.
+func pen_of(kind: String = "ap") -> float:
 	var a := ammo_def(kind)
-	if a == null:
-		return 0.0
-	if a.flat_pen > 0.0:
-		return a.flat_pen * pen_mult
-	if a.dist.is_empty():
-		return 0.0
-	return _table_pen(a, distance_m) * pen_mult
+	return 0.0 if a == null else a.pen * pen_mult
 
 
-func _table_pen(a: AmmoDef, distance_m: float) -> float:
-	var n := a.dist.size()
-	if distance_m <= a.dist[0]:
-		return a.pen[0]
-	if distance_m >= a.dist[n - 1]:
-		return a.pen[n - 1]
-	for i in range(1, n):
-		if distance_m <= a.dist[i]:
-			var f := (distance_m - a.dist[i - 1]) / (a.dist[i] - a.dist[i - 1])
-			return lerpf(a.pen[i - 1], a.pen[i], f)
-	return a.pen[n - 1]
+## Compatibility for callers that still pass a distance: [method pen_of], [param _distance_m] is ignored (penetration does not fall with distance).
+func pen_at(_distance_m: float, kind: String = "ap") -> float:
+	return pen_of(kind)
 
 
 ## Damage of one hit before the armour curve (gun damage x ammo multiplier).

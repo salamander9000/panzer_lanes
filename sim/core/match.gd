@@ -138,7 +138,7 @@ func _compose_seat(seat: Dictionary, ranks: Dictionary) -> TankDef:
 
 ## Problems with [param setup] against [param db] (empty = fine): unknown map, tank or start scenario, no seats, a seat
 ## team that is not the integer 0 or 1, an invalid seat loadout ([method TankDef.check_loadout]), a pen multiplier
-## that is not positive, an unknown range preset (or any but `long` in the lane match: its bots and wave units are not scaled), a skirmish without
+## that is not positive, an unknown range preset, a skirmish without
 ## `match_rules`, a reverse-steering override outside -1..1,
 ## or fewer start entries in the scenario than seats of a team.
 static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
@@ -165,8 +165,6 @@ static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 		out.append_array(_check_seat_crew(db, seat))
 	if setup.skirmish and not setup.match_rules:
 		out.append("skirmish needs match_rules (a skirmish is the match core with the rules of rules/skirmish.json)")
-	if setup.match_rules and not setup.skirmish and setup.range_preset != RangePresets.DEFAULT:
-		out.append("the lane match has only the '%s' range preset (its bots and wave units are not scaled), got '%s'" % [RangePresets.DEFAULT, setup.range_preset])
 	if setup.match_rules:
 		var teams: Array[int] = []
 		for seat in setup.seats:

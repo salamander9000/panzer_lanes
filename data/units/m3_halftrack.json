@@ -18,14 +18,14 @@
   },
   "speed_mps": 7.5,
   "turn_dps": 90,
-  "sight_m": 90,
+  "sight_m": 45,
   "weapon": {
     "gun": {
       "name": "M2 .50 cal (ring mount)",
       "caliber_mm": 13,
       "reload_s": 0.2,
       "shell_speed_mps": 600,
-      "max_range_m": 80,
+      "max_range_m": 35,
       "damage": 4,
       "dispersion": {
         "base_deg": 1.0,
@@ -35,7 +35,8 @@
       },
       "ammo": {
         "ap": {
-          "pen_mm": {
+          "pen_mm": 14,
+          "pen_mm_table_ref": {
             "0": 15,
             "50": 13,
             "100": 12
@@ -65,5 +66,5 @@
     "shape",
     "weapon"
   ],
-  "note": "Open-topped (roof 3 mm). MG damage 4: see sdkfz251_1."
+  "note": "Open-topped (roof 3 mm). MG damage 4: see sdkfz251_1. ADR 0045 (2026-12-01, game scale): sight_m and the weapon's max_range_m at the tank scale (never beyond a tank's sight, 50 m), ammo.*.pen_mm flat (the old table at 25 m; the table stays as pen_mm_table_ref), all estimated."
 }

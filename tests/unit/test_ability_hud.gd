@@ -302,24 +302,24 @@ func test_blind_info_and_the_personal_sight_mask() -> void:
 	var a := m.state.tanks[0]
 	var b := m.state.tanks[1]
 	a.pos = Vector2(0, 0)
-	b.pos = Vector2(0, -60)
+	b.pos = Vector2(0, -40)
 	var team := SightView.new(0)
 	var personal := SightView.new(0, 0)
 	team.refresh(m.state)
 	personal.refresh(m.state)
-	assert_true(team.seen.has(1) and personal.seen.has(1), "60 m: seen by everyone's rule")
+	assert_true(team.seen.has(1) and personal.seen.has(1), "40 m: seen by everyone's rule")
 	a.statuses.append(StatusState.make("blinded", m.state.tick, m.state.tick + 90, 1, "vision_port_shot"))
 	team.refresh(m.state)
 	personal.refresh(m.state)
 	assert_true(Vision.team_visible_enemies(m.state, 0).is_empty(), "(a one-tank team: the blinded tank's own contribution shrinks too)")
-	assert_false(personal.seen.has(1), "blinded: the enemy beyond 20 m is not drawn")
+	assert_false(personal.seen.has(1), "blinded: the enemy beyond 10 m is not drawn")
 	assert_false(personal.tank_shown(b), "so it is hidden")
 	var info := AbilityInfo.blind_info(m.state, a)
 	assert_true(info["on"])
 	assert_almost_eq(float(info["left_s"]), 3.0, 0.05)
-	b.pos = Vector2(0, -15)
+	b.pos = Vector2(0, -8)
 	personal.refresh(m.state)
-	assert_true(personal.seen.has(1), "inside the blind range it stays")
+	assert_true(personal.seen.has(1), "inside the blind range (10 m) it stays")
 	assert_false(AbilityInfo.blind_info(m.state, b)["on"], "the enemy is not blinded")
 
 
@@ -455,6 +455,7 @@ func _duel() -> Node:
 	add_child(duel)
 	await get_tree().process_frame
 	duel._seed_arg = 3
+	duel._start_panel._range.select(2)   # the long preset: the 100 m sight these view tests were written for (the default is 50 m, ADR 0045)
 	duel._on_start_requested("pz4h", "m4_75", "headon", "still")
 	duel.cursor_override = duel.get_viewport().get_visible_rect().size * 0.5
 	return duel
@@ -550,6 +551,7 @@ func test_the_duel_applies_the_switches_and_passes_the_bot_setting() -> void:
 	duel.settings.abilities_enabled = false
 	duel.settings.bot_abilities = false
 	SandboxSettings.set_level(_db, duel.settings.player, 3)
+	duel._start_panel._range.select(2)   # the long preset: the 100 m sight these view tests were written for (the default is 50 m, ADR 0045)
 	duel._on_start_requested("pz4g", "m4_75", "headon", "normal")
 	assert_false(duel._match.state.abilities_enabled)
 	assert_eq(duel._match.state.tanks[0].crew.level, 3)
@@ -571,6 +573,7 @@ func test_keys_in_the_duel_queue_abilities_and_pick_cards() -> void:
 	add_child(duel)
 	await get_tree().process_frame
 	SandboxSettings.set_level(_db, duel.settings.player, 3)
+	duel._start_panel._range.select(2)   # the long preset: the 100 m sight these view tests were written for (the default is 50 m, ADR 0045)
 	duel._on_start_requested("pz4g", "m4_75", "headon", "still")
 	var q := InputEventKey.new()
 	q.physical_keycode = KEY_Q

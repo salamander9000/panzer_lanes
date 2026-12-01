@@ -4,7 +4,7 @@
   "caliber_mm": 37,
   "reload_s": 3.0,
   "shell_speed_mps": 235,
-  "max_range_m": 110,
+  "max_range_m": 45,
   "damage": 58,
   "min_elevation_deg": -10,
   "max_elevation_deg": 25,
@@ -17,7 +17,8 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": {
+      "pen_mm": 36,
+      "pen_mm_table_ref": {
         "0": 39,
         "50": 33,
         "100": 27,
@@ -73,7 +74,8 @@
     "dispersion.turret_turn_add_deg",
     "dispersion.recovery_s",
     "ammo.ap.damage_mult",
-    "historical.reload_s"
+    "historical.reload_s",
+    "ammo.ap.pen_mm"
   ],
-  "note": "Fictional fit for the Panzer II (config gun_37, label fictional): no Panzer II carried it (the 37 mm needs the Pz III's larger ring; the nearest real thing is the 5 cm PaK 38 on the Pz II chassis, Pz.Sfl 1c). The gun itself is real (Pz III Ausf. A-G; the towed twin is the 3.7 cm PaK 36). Game ap = PzGr 18/39 AP 34 / 29 / 23 / 19 mm @30 deg x1.155 -> 39 / 33 / 27 / 22 mm vertical at 0 / 50 / 100 / 150 game m. Game values (reload 3.0 vs real ~4, damage 58, shell speed 235 = 745 m/s x0.316, range, dispersion) are first guesses; range 110 like the main guns. barrel_length_m 2.3 from the pivot, estimated (about 0.1 longer than the 20 mm). Researched: caliber, elevation, PzGr 18 and PzGr 40 pen tables, muzzle velocities."
+  "note": "Fictional fit for the Panzer II (config gun_37, label fictional): no Panzer II carried it (the 37 mm needs the Pz III's larger ring; the nearest real thing is the 5 cm PaK 38 on the Pz II chassis, Pz.Sfl 1c). The gun itself is real (Pz III Ausf. A-G; the towed twin is the 3.7 cm PaK 36). Game ap = PzGr 18/39 AP 34 / 29 / 23 / 19 mm @30 deg x1.155 -> 39 / 33 / 27 / 22 mm vertical at 0 / 50 / 100 / 150 game m. Game values (reload 3.0 vs real ~4, damage 58, shell speed 235 = 745 m/s x0.316, range, dispersion) are first guesses; range 110 like the main guns. barrel_length_m 2.3 from the pivot, estimated (about 0.1 longer than the 20 mm). Researched: caliber, elevation, PzGr 18 and PzGr 40 pen tables, muzzle velocities. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
 }

@@ -19,6 +19,7 @@ func after_each() -> void:
 
 func _match(seats: Array = [[0, "pz4h"], [1, "m4_75"]], seed: int = 1, park: bool = true, quiet: bool = true) -> Match:
 	var s := MatchSetup.new()
+	s.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	s.map_id = "lanes_01"
 	s.start = "hq"
 	s.match_rules = true
@@ -85,6 +86,7 @@ func _tick_of_first(events: Array[SimEvent], type: StringName) -> int:
 
 func test_off_by_default_nothing_added() -> void:
 	var s := MatchSetup.new()
+	s.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	s.map_id = "lanes_01"
 	s.start = "hq"
 	s.add_seat(0, "pz4h")
@@ -135,6 +137,7 @@ func test_default_side_without_a_seat_and_allied_seat() -> void:
 
 func test_match_mode_needs_a_valid_map() -> void:
 	var s := MatchSetup.new()
+	s.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	s.map_id = "duel_arena"
 	s.start = "headon"
 	s.match_rules = true
@@ -357,15 +360,15 @@ func test_a_stopped_leader_blocks_only_its_own_column() -> void:
 
 func test_a_unit_walks_on_until_the_target_is_inside_the_stop_range() -> void:
 	var m := _match()
-	var mg := _on_lane(m, "sdkfz251_1", 0, -75.0)
+	var mg := _on_lane(m, "sdkfz251_1", 0, -62.0)   # (long preset: the MG half-track reaches 70 m)
 	var truck := _on_lane(m, "opel_blitz", 1, 0.0)
 	truck.def.speed_mps = 0.0
 	var mr := m.state.match_rules
 	var range_m := mg.def.gun.max_range_m
 	var radius := 0.5 * minf(truck.def.length_m, truck.def.width_m)
 	m.step({})
-	assert_eq(mg.target_id, truck.id, "targeted at 75 m, in range 80 m")
-	assert_gt(mg.speed, 0.0, "but still walking: 75 m is outside the stop range")
+	assert_eq(mg.target_id, truck.id, "targeted at 62 m, in range 70 m")
+	assert_gt(mg.speed, 0.0, "but still walking: 62 m is outside the stop range")
 	var fired_moving := _of(_run(m, 40), &"unit_shot").filter(func(e: SimEvent) -> bool: return e.data["unit"] == mg.id)
 	assert_gt(fired_moving.size(), 0, "it fires on the way")
 	_run(m, 200)
@@ -673,8 +676,7 @@ func test_unit_faces_and_the_armour_boundary() -> void:
 	var pillbox := _structure(m, "pillbox_depot_e")
 	var ammo := m.defs[0].gun.ammo_def("ap")
 	for pen in [60.0, 59.99]:
-		for i in ammo.pen.size():
-			ammo.pen[i] = pen
+		ammo.pen = pen
 		pillbox.hp = pillbox.max_hp
 		var shell := ShellState.make(0, Vector2(105, -35), 1.0, Vector2(1, 0), m.defs[0].gun.shell_speed_mps)
 		shell.id = m.state.next_shell_id
@@ -1117,6 +1119,7 @@ func test_determinism_of_a_three_minute_match() -> void:
 
 func test_match_mode_hash_differs_from_duel_and_off_mode_is_untouched() -> void:
 	var s := MatchSetup.new()
+	s.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	s.map_id = "lanes_01"
 	s.start = "hq"
 	s.add_seat(0, "pz4h")

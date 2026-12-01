@@ -578,17 +578,22 @@ sets on its `DuelBot` (all existed for the match brain; two tiny ones are new: `
   side, draws, time-outs, mean / longest length, kills per run.
 - Tests `tests/sim/test_skirmish.gd` (target pick, spread offsets, search points, a whole 2v2 ends by kill score and repeats), `tests/unit/test_skirmish_view.gd`.
 
-### Engagement-range presets in the bots (ADR 0043, `rules/ranges.json` `ai_scaled`)
+### Bot distances at the game scale (ADR 0043, 0045, `rules/ranges.json` `ai_scaled`)
 
-`DuelBot` builds its [`BotProfile`](../../sim/ai/bot_profile.gd) with the match's `range_scale` k and the key lists of `ranges.json` `ai_scaled` (`m.rules.range_scale`, 1.0 = unchanged;
-SkirmishBot and MatchBot inherit it through their duel brain). **Scaled by k** (distances tied to how far the guns and the sight reach): per level `engage_range_m`, `fire_range_m`;
-`brain.flank_radius_m`, `cover_search_m`, `cover_seek_m`, `retreat_safe_m`, `retreat_step_m`, `idle_aim_m`; each arc class's `stand_m`, `range_lo_m`, `range_hi_m`; the ability rules
-`precision_shot.min_range_m` and the `min_goal_m` of sprint / smoke_screen / smoke_dischargers / fighting_withdrawal (`RangePresets.scale_ability_rules`, `BotAbilities`). At short the
-normal bot stands off at 22.5 m and fires from 36.8 m (gun 45, sight 45; the bands follow the gun reach `range_scale`, not the sight factor). **Not scaled** (movement, steering and geometry): `arrive_m`, `waypoint_reach_m`, `probe_*`, `path_*`,
+**The bot distances in the data are written at the game scale** (ADR 0045: tank sight 50 m, gun ranges 35-50 m by class): `ai/difficulty.json` and `ai/abilities.json` hold the old values
+x 50/110 (rounded, `estimated`), i.e. what the old `short` preset produced from the 110 m data, so at the default (`short`, factor 1) the bots behave as they did at the old short preset with 50 m
+instead of 45 m: per level `engage_range_m` 24 / 25 / 30 (easy / normal / hard), `fire_range_m` 27 / 41 / 41 (a gun's own `max_range_m x fire_range_frac` caps it: a 35 m MG fires from 33 m);
+`brain.flank_radius_m` 25, `cover_search_m` 18, `cover_seek_m` 9, `retreat_safe_m` 50, `retreat_step_m` 18, `idle_aim_m` 27; arc classes `howitzer` stand / lo / hi 22 / 16 / 28, `lob` 20 / 15 / 26;
+the ability rules `precision_shot.min_range_m` 25 and the `min_goal_m` 8 / 7 / 7 / 8 of sprint / smoke_screen / smoke_dischargers / fighting_withdrawal. `DuelBot` still builds its
+[`BotProfile`](../../sim/ai/bot_profile.gd) with the match's `range_scale` k and the key lists of `ranges.json` `ai_scaled`; k = 1.0 at `short` (nothing multiplied), 1.4 at medium, 2.0 at long
+(SkirmishBot and MatchBot inherit it through their duel brain). The sight-type numbers use `sight_mult` (`sight_scaled`, Eagle Eye 2 / 4 / 6 m, binoculars 15 m, Observe 12 m). **Not scaled** (movement, steering and geometry): `arrive_m`, `waypoint_reach_m`, `probe_*`, `path_*`,
 `bounds_inset_m`, `stuck_*`, `unstick_*`, `cover_gap_m`, `cover_cache_m`, `search_reach_m`, `unblock_*`, `hold_arrive_m`, `cover_*` fractions / multipliers, every `*_frac` / `*_mult`;
-`ai/skirmish.json` `spread_m` (8 m), `soft_range_m` (30 m) and `spawn_keepout_m` (35 m): allies keep their distance and the spawn zone stays 35 m whatever the range. `ai/match.json` (lane brain) is not scaled: a lane match is always `long` (`Match.check_setup` refuses another preset; `tools/batch.sh match` has no `--range`). The validator
+`ai/skirmish.json` `spread_m` (8 m), `soft_range_m` (30 m) and `spawn_keepout_m` (35 m) (nothing in `ai/skirmish.json` is a range-dependent distance: no change). `ai/match.json` (lane brain) is **not scaled and still at the old
+scale** (`fight_m` 70-100, `struct_stand_m` 70, `capture_gate_m`, `push_*`, `siege_*`, `defend_range_m`, `shop_trip_clear_m`, `hq_guard_*`, ...): step 2 of the task `short-range-match` rewrites it; the lane match
+accepts every preset now (ADR 0045) but its bots only behave sensibly after step 2. **Pen by range is gone from the bots**: penetration is flat (ADR 0045), so `Armour.expected_vs_tank` (the fire gate, flank scoring,
+angling model) has no distance term; no bot code chose a stand-off range or a closing-in move for penetration (the bands were always about the gun's reach), nothing to remove. The validator
 checks that every listed key is a number of the file it scales. Tests `tests/sim/test_range_presets.gd`.
-- **Skirmish batch** (`--range short|medium|long`, default short; the duel batch takes it too, the match batch does not: it is always long): `tools/batch.sh skirmish --teams 2v2 --runs 4 --seed 1 --tier 2`, 10 min cap, kill target 6:
+- **Skirmish batch** (`--range short|medium|long`, default short; the duel batch takes it too, default short since ADR 0045; the match batch has no `--range` yet and runs at short): `tools/batch.sh skirmish --teams 2v2 --runs 4 --seed 1 --tier 2`, 10 min cap, kill target 6:
   **short** 1 time-out (2:2), wins in 183 / 237 / 166 s, mean 297 s, 1.7 kills per minute, stuck 16; **long** (same seeds) 1 time-out (4:5), wins in 321 / 369 / 279 s, mean 392 s,
   1.3 kills per minute, stuck 26; **medium** (2 runs) 1 win in 346 s, 1 time-out (3:1), 0.9 kills per minute, stuck 12. The bots fight at short (more kills per minute and fewer stuck events than at long; the one time-out is the seed-1 line-up
   luchs / churchill / brummbaer / m24, which timed out at long too); bot errors 0. Behaviour only, not a balance result.

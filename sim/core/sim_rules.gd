@@ -24,12 +24,12 @@ var vertical_dispersion_mult: float = 0.0
 var standing_speed_mps: float = 0.0
 ## Sight range (m) of a tank whose data sets no `vision_m` (ADR 0016), already scaled by [member sight_scale].
 var vision_default_m: float = 0.0
-## The engagement-range factor of the match (ADR 0043, [RangePresets]): 1.0 = the data as written (`long`). Every gun's `max_range_m`,
+## The engagement-range factor of the match (ADR 0043, 0045, [RangePresets]): 1.0 = the data as written (`short`, the game scale). Every gun's `max_range_m`,
 ## the bots' distances, the smoke shell range and the arc gravity follow it when the defs are built; the sight has [member sight_scale].
 var range_scale: float = 1.0
-## The sight factor of the match (`sight_m / reference_sight_m` of the preset, [method RangePresets.sight_scale_of]): 1.0 = the data (`long`). Scales
-## `vision_default_m`, a tank's own `vision_m`, the crew skill Eagle Eye, the binoculars bonus and the sight-type ability numbers; the gun range
-## and the bots' distances follow [member range_scale]. On short and medium the sight is not below the longest gun reach (ADR 0016).
+## The sight factor of the match (the preset's `sight_mult`, [method RangePresets.sight_scale_of]): 1.0 = the data (`short`). Scales
+## `vision_default_m`, a tank's own `vision_m`, the `sight_m` of wave units and structures, the crew skill Eagle Eye, the binoculars bonus and the
+## sight-type ability numbers; the gun range and the bots' distances follow [member range_scale]. `range_mult` <= `sight_mult` in every preset (ADR 0016).
 var sight_scale: float = 1.0
 ## Factor on the gravity of the arcing guns (`arcing` in the gun data) of the match: 1 / range_scale ^ `arc_gravity_exp` of `rules/ranges.json`, so
 ## that the lob keeps its shape in proportion to the shorter range and still clears a 2.5 m wall at short range ([GunDef.from_dict]).
@@ -47,7 +47,7 @@ var path_margin_m: float = 0.0
 var armour: ArmourRules = null
 
 
-## [param p_range_scale] = [method RangePresets.scale_of] of the match's range preset (1.0 = `long`, the data as written).
+## [param p_range_scale] = [method RangePresets.scale_of] of the match's range preset (1.0 = `short`, the data as written).
 ## [param p_arc_gravity_mult] = [method RangePresets.arc_gravity_mult_of]. [param p_sight_scale] = [method RangePresets.sight_scale_of].
 static func from_dicts(sim: Dictionary, armour_rules: Dictionary, p_range_scale: float = 1.0, p_arc_gravity_mult: float = 1.0,
 		p_sight_scale: float = 1.0) -> SimRules:

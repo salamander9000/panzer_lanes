@@ -90,18 +90,20 @@ in a small start panel), restart key R. Launch: `tools/play.sh res://game/duel/d
 
 ### Engagement range: the Range option and the default zoom that follows the sight (ADR 0043)
 
-- **Range option**: the start panel's **Range** (Short 45 m / Medium 70 m / Long 110 m; `rules/ranges.json`) in Duel and Skirmish (hidden in Match, which keeps Long);
-  `--range=short|medium|long` wins over the mode's default and is the start entry of Duel and Skirmish (a lane match ignores it: always Long). Skirmish starts with Short, every other mode with Long
-  (`ranges.json` `defaults`); a pick is kept per mode while the panel is open. `Duel._range` goes into `MatchSetup.range_preset`; a restart (R, the pause menu's Apply)
+- **Range option**: the start panel's **Range** (Short 50 m / Medium 70 m / Long 100 m; `rules/ranges.json`) in every mode (Duel, Skirmish and Match; ADR 0045);
+  `--range=short|medium|long` wins over the mode's default and is the start entry of every mode. Every mode starts with **Short** (`ranges.json` `defaults`): **the data is written at the
+  short scale** (sight 50 m, gun ranges 35-50 m), `short` = both multipliers 1.0, nothing scaled; `medium` (x1.4 / x1.4) and `long` (x2.0 / x2.0) multiply gun ranges, sights, the bots' distances
+  and the arc gravity over it and are kept for comparison only (what scales: [tank_combat.md](tank_combat.md#engagement-range-presets-adr-0043-0045-rulesrangesjson-simcorerange_presetsgd)).
+  A pick is kept per mode while the panel is open. `Duel._range` goes into `MatchSetup.range_preset`; a restart (R, the pause menu's Apply)
   keeps it. Sight ring, fog (`FogView`), minimap and sight view read `vision_m` / the sim's sight, so they follow the preset without code
   (the ring is drawn at `def.vision_m`, the fog from `VisionShape`).
 - **Zoom follows the sight** (`camera.json` `follow.default_from_sight`, `CameraMath.rects_from_sight`, `CameraRig.set_sight(sight_m, fit)` called at every match start with the
-  own tank's `vision_m` and the preset's `camera_fit`): for **Short and Medium** the three rectangles come from the sight instead of `zoom_rects_m`. Default = the ratio of
+  own tank's `vision_m` and the preset's `camera_fit`): for **Short and Medium** (`camera_fit`) the three rectangles come from the sight instead of `zoom_rects_m`. Default = the ratio of
   `zoom_rects_m.default` (1.477) and a height of `2 x (sight x fit_frac + margin_m)`: `fit_frac` 1 = the whole sight circle is on a 16:9 screen at the default zoom
-  (the screen is tight on the rectangle, so every point of the circle is inside it), `margin_m` 2 is a little air round it (the sight circle already holds the gun reach: sight 45 / 70 m = gun reach on Short / Medium, `rules/ranges.json`); far = `far_mult` (1.5) x
+  (the screen is tight on the rectangle, so every point of the circle is inside it; at the default Short the sight is 50 m, the follow camera shows ~104 x 70 m), `margin_m` 2 is a little air round it (the sight circle already holds the gun reach: sight 50 / 70 m on Short / Medium, `rules/ranges.json`); far = `far_mult` (1.5) x
   default (wheel-out shows the circle and a good margin more; the whole 180 x 120 m skirmish map fits at Short); close = `zoom_rects_m.close` unless that is more than
-  `close_max_frac` (0.5) of the default. **Long keeps the fixed `zoom_rects_m`** (130 x 88 default, 310 x 210 far; the 200 m sight circle did not fit the default zoom
-  before either: look-ahead and the wheel show it). Wheel, look-ahead and map clamp work as before.
+  `close_max_frac` (0.5) of the default. **Long keeps the fixed `zoom_rects_m`** (130 x 88 default, 310 x 210 far; the 200 m sight circle does not fit the default zoom:
+  look-ahead and the wheel show it). Wheel, look-ahead and map clamp work as before.
 - **Hull size** (6 m hull along east-west at the screen centre, 2560 x 1440, default zoom, from the camera math, `tests/unit/test_camera_sight.gd`): Long 94 px (130 x 88 m),
   **Short 88 px** (138.9 x 94.0 m), Medium 58 px (212.7 x 144.0 m) (`margin_m` 2, sight = gun reach). The goal of ~130 px does not hold with the whole sight circle on screen: it needs `fit_frac` 0.66 on Short
   (a view of ~62 m north-south: the enemies at the far side of the sight circle are then off screen at the default zoom), or a short reach of ~30 m (sight 27 m) with

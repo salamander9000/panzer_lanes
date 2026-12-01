@@ -18,6 +18,7 @@ func _duel(opponent: String = "still") -> Node:
 	add_child(duel)
 	await get_tree().process_frame
 	duel._seed_arg = 3
+	duel._start_panel._range.select(2)   # the long preset: the 100 m sight these view tests were written for (the default is 50 m, ADR 0045)
 	duel._on_start_requested("pz4h", "m4_75", "headon", opponent)
 	return duel
 
@@ -339,7 +340,7 @@ func test_sight_view_was_seen_covers_the_last_tick() -> void:
 	var sight := SightView.new(0)
 	sight.refresh(m.state)
 	assert_false(sight.was_seen(1))
-	m.state.tanks[1].pos = Vector2(0, 0)
+	m.state.tanks[1].pos = Vector2(0, 20)   # 40 m from the own start (0, 60): inside the 50 m sight
 	sight.refresh(m.state)
 	assert_true(sight.was_seen(1), "seen now")
 	assert_true(sight.tank_shown(m.state.tanks[1]))

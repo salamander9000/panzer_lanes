@@ -215,7 +215,7 @@ func test_enemy_in_range_behind_a_house_is_never_fired_at() -> void:
 	for reason: StringName in (r[2] as Dictionary):
 		assert_true(reason in [&"no_target", &"hidden"], "fire_block %s while it cannot see" % reason)
 	# it steps out from behind the house (still within 100 m): now it is seen and engaged
-	var r2 := _watch(d, Vector2(0, 60), Vector2(40, -30), 200)
+	var r2 := _watch(d, Vector2(0, 60), Vector2(35, -15), 200)
 	assert_gt(r2[1], 0, "seen past the house's edge")
 	assert_gt(r2[0], 0, "and engaged")
 
@@ -495,7 +495,7 @@ func test_bot_backs_off_with_its_front_to_an_enemy_inside_min_range() -> void:
 func _flank_opts(side_mm: int = 50, my_front_mm: int = 40) -> Dictionary:
 	return {
 		"gun_mut": func(g: Dictionary) -> void:
-			g["ammo"]["ap"]["pen_mm"] = {"0": 80, "100": 70, "200": 60},
+			g["ammo"]["ap"]["pen_mm"] = 75,
 		"tank_mut": func(id: String, t: Dictionary) -> void:
 			if id == "t_heavy":
 				t["armour"]["front"] = {"mm": 100, "slope_deg": 0}
@@ -608,7 +608,7 @@ func test_flank_goes_round_the_enemy_not_straight_past_it() -> void:
 func _angling_opts() -> Dictionary:
 	return {
 		"gun_mut": func(g: Dictionary) -> void:
-			g["ammo"]["ap"]["pen_mm"] = {"0": 100, "100": 100, "200": 100},
+			g["ammo"]["ap"]["pen_mm"] = 100,
 		"tank_mut": func(id: String, t: Dictionary) -> void:
 			t["shape"]["hull"]["length_m"] = 4
 			t["shape"]["hull"]["width_m"] = 4
@@ -648,7 +648,7 @@ func test_angling_skill_scales_the_angle_and_easy_does_not_angle() -> void:
 func test_no_angling_when_no_angle_can_help() -> void:
 	# the gun pens everything however the hull is turned (no ricochet, full damage): turning gains nothing
 	var d := _duel({"gun_mut": func(g: Dictionary) -> void:
-		g["ammo"]["ap"]["pen_mm"] = {"0": 2000, "100": 2000, "200": 2000}})
+		g["ammo"]["ap"]["pen_mm"] = 2000})
 	var m: Match = d[1]
 	var hard := DuelBot.new(d[0], m, 0, "hard")
 	assert_eq(hard.best_angle_offset(m.state.tanks[0], m.state.tanks[1], m.state.tanks[1].pos, m.rules), 0.0)

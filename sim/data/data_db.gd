@@ -153,7 +153,7 @@ const _SHAPE_OVERRIDE: Dictionary = {
 	},
 }
 
-const _AMMO: Dictionary = {"damage_mult": "pos"}   # + pen_mm (checked separately)
+const _AMMO: Dictionary = {"damage_mult": "pos", "pen_mm": "pos", "pen_mm_table_ref?": {}}   # ADR 0045: pen_mm = ONE flat number; pen_mm_table_ref = the old distance table (reference only): _check_pen_table
 
 const _GUN_SCHEMA: Dictionary = {
 	"name": "str",
@@ -171,8 +171,8 @@ const _GUN_SCHEMA: Dictionary = {
 	"ammo": {
 		"ap?": _AMMO,   # at least one of ap / heat / he (with pen data): _check_gun_rules
 		"apcr?": _AMMO,
-		"he?": {"damage_mult": "pos", "splash_radius_m?": "pos", "pen_mm_flat?": "pos"},   # pen_mm table or pen_mm_flat: _check_gun_rules
-		"heat?": {"pen_mm_flat": "pos", "damage_mult": "pos"},
+		"he?": {"damage_mult": "pos", "splash_radius_m?": "pos", "pen_mm": "pos", "pen_mm_table_ref?": {}},
+		"heat?": {"pen_mm": "pos", "damage_mult": "pos", "pen_mm_table_ref?": {}},
 	},
 	"arcing?": "bool",
 	"gravity_mult?": "pos",
@@ -1752,10 +1752,10 @@ func _load_guns(root: String) -> void:
 		_check_obj(d, _GUN_SCHEMA, rel, "")
 		var ammo: Variant = d.get("ammo")
 		if ammo is Dictionary:
-			for kind: String in ["ap", "apcr", "he"]:
+			for kind: String in ["ap", "apcr", "he", "heat"]:
 				var a: Variant = (ammo as Dictionary).get(kind)
-				if a is Dictionary and not (kind == "he" and (a as Dictionary).has("pen_mm_flat")):   # flat HE: no table
-					_check_pen_table((a as Dictionary).get("pen_mm"), rel, "ammo.%s.pen_mm" % kind)
+				if a is Dictionary and (a as Dictionary).has("pen_mm_table_ref"):   # the old table, reference only
+					_check_pen_table((a as Dictionary)["pen_mm_table_ref"], rel, "ammo.%s.pen_mm_table_ref" % kind)
 		_check_gun_rules(d, rel)
 		_guns[id] = _freeze(d)
 
@@ -2502,7 +2502,7 @@ func _describe(v: Variant) -> String:
 			return type_string(typeof(v))
 
 
-## `pen_mm`: object, string keys that are numbers, strictly ascending, first key "0", numeric values > 0.
+## `pen_mm_table_ref` (ADR 0045: the old pen-by-distance table, reference only): object, string keys that are numbers, strictly ascending, first key "0", numeric values > 0.
 func _check_pen_table(table: Variant, file: String, path: String) -> void:
 	if table == null:
 		_err(file, path, "missing required key")
@@ -2759,7 +2759,7 @@ func _is_convex(points: Array) -> bool:
 
 # --- tier data checks: gun extras, tank upgrades, kits, rosters ---------------------------------------------------
 
-## Cross-key checks of a gun: at least one of `ap` / `heat` / `he` (an `he` counts with `pen_mm` or `pen_mm_flat`),
+## Cross-key checks of a gun: at least one of `ap` / `heat` / `he` (every kind has its flat `pen_mm`, ADR 0045),
 ## `default_ammo` is `ap`, `heat` or `he` (the only ammo kinds with behaviour) and an ammo kind of the gun (required
 ## without `ap`), the elevation limits lie strictly inside (-90, 90)
 ## degrees (at 90 the horizontal speed is 0 and the flight never advances) and the effective `min_elevation_deg` (the gun's
@@ -2768,9 +2768,9 @@ func _check_gun_rules(d: Dictionary, rel: String) -> void:
 	var ammo: Variant = d.get("ammo")
 	if ammo is Dictionary:
 		var a: Dictionary = ammo
-		var he_ok := a.get("he") is Dictionary and ((a["he"] as Dictionary).has("pen_mm") or (a["he"] as Dictionary).has("pen_mm_flat"))
+		var he_ok := a.get("he") is Dictionary and (a["he"] as Dictionary).has("pen_mm")
 		if not a.has("ap") and not a.has("heat") and not he_ok:
-			_err(rel, "ammo", "needs at least one of ap / heat / he (an he needs pen_mm or pen_mm_flat: he alone without penetration is not enough)")
+			_err(rel, "ammo", "needs at least one of ap / heat / he (an he needs pen_mm: he alone without penetration is not enough)")
 		var default_ammo: Variant = d.get("default_ammo")
 		if default_ammo is String:
 			if not DEFAULT_AMMO_KINDS.has(default_ammo):
@@ -2778,7 +2778,7 @@ func _check_gun_rules(d: Dictionary, rel: String) -> void:
 			elif not a.has(default_ammo):
 				_err(rel, "default_ammo", "'%s' is not an ammo kind of this gun (ammo has: %s)" % [default_ammo, ", ".join(a.keys())])
 			elif default_ammo == "he" and not he_ok:
-				_err(rel, "default_ammo", "'he' needs pen_mm or pen_mm_flat to be fired")
+				_err(rel, "default_ammo", "'he' needs pen_mm to be fired")
 		elif not d.has("default_ammo") and not a.has("ap"):
 			_err(rel, "default_ammo", "required when the gun has no ap ammo")
 	var mag: Variant = d.get("magazine")
@@ -3885,10 +3885,8 @@ const _SKIRMISH_RULES_SCHEMA: Dictionary = {
 	"kill_score": "obj",
 }
 const _RANGES_RULES_SCHEMA: Dictionary = {
-	"reference_reach_m": "pos",
-	"reference_sight_m": "pos",
 	"arc_gravity_exp": "nonneg",
-	"presets": "obj",   # id -> {label, reach_m, camera_fit}: _check_ranges_rules
+	"presets": "obj",   # id -> {label, range_mult, sight_mult, camera_fit}: _check_ranges_rules
 	"defaults": "obj",   # mode -> preset id
 	"ai_scaled": {"levels": "strs", "brain": "strs", "arc_classes": "strs", "abilities": "obj"},   # key names: _check_ranges_references
 	"ability_scaled": {"params": "obj", "statuses": "obj"},   # ability id / status id -> key names: _check_ranges_references
@@ -3937,7 +3935,10 @@ func _check_unit(d: Dictionary, rel: String) -> void:
 		var gun: Dictionary = (weapon as Dictionary)["gun"]
 		var ap: Variant = (gun.get("ammo", {}) as Dictionary).get("ap")
 		if ap is Dictionary:
-			_check_pen_table((ap as Dictionary).get("pen_mm"), rel, "weapon.gun.ammo.ap.pen_mm")
+			if not _is_num((ap as Dictionary).get("pen_mm")) or float((ap as Dictionary)["pen_mm"]) <= 0.0:
+				_err(rel, "weapon.gun.ammo.ap.pen_mm", "expected one flat number > 0 (ADR 0045)")
+			if (ap as Dictionary).has("pen_mm_table_ref"):
+				_check_pen_table((ap as Dictionary)["pen_mm_table_ref"], rel, "weapon.gun.ammo.ap.pen_mm_table_ref")
 		_check_unit_arc(weapon as Dictionary, rel)
 
 
@@ -3959,9 +3960,9 @@ func _check_skirmish_rules(d: Dictionary, rel: String) -> void:
 		_check_value(ks[key], "int+", rel, "kill_score." + key)
 
 
-## `rules/ranges.json` (ADR 0043): the presets have a label, a reach, a sight and the camera flag, `long` is there and its reach and sight are
-## the references (so it is today's data, both factors exactly 1), every reach and sight is above 0 and not above its reference, a preset
-## other than `long` has a sight not below its reach (no gun outreaches the sight, ADR 0016), `defaults` names a preset for each mode.
+## `rules/ranges.json` (ADR 0043, 0045): the presets have a label, a `range_mult`, a `sight_mult` and the camera flag, `short` is there and both
+## multipliers are exactly 1 (the data is written at the game scale), no preset has a `range_mult` above its `sight_mult` (no gun outreaches
+## the sight, ADR 0016), `defaults` names a preset for each mode.
 func _check_ranges_rules(d: Dictionary, rel: String) -> void:
 	var presets: Variant = d.get("presets")
 	if not (presets is Dictionary):
@@ -3969,23 +3970,17 @@ func _check_ranges_rules(d: Dictionary, rel: String) -> void:
 	var p: Dictionary = presets
 	for id: String in p:
 		if not (p[id] is Dictionary):
-			_err(rel, "presets." + id, "expected an object {label, reach_m, sight_m, camera_fit}, got %s" % _describe(p[id]))
+			_err(rel, "presets." + id, "expected an object {label, range_mult, sight_mult, camera_fit}, got %s" % _describe(p[id]))
 			continue
-		_check_obj(p[id], {"label": "str", "reach_m": "pos", "sight_m": "pos", "camera_fit": "bool"}, rel, "presets." + id)
-		if _is_num(p[id].get("sight_m")) and _is_num(d.get("reference_sight_m")) and float(p[id]["sight_m"]) > float(d["reference_sight_m"]):
-			_err(rel, "presets.%s.sight_m" % id, "must not be above reference_sight_m (%s)" % str(d["reference_sight_m"]))
-		if id != "long" and _is_num(p[id].get("sight_m")) and _is_num(p[id].get("reach_m")) and float(p[id]["sight_m"]) < float(p[id]["reach_m"]):
-			_err(rel, "presets.%s.sight_m" % id, "must not be below reach_m (%s): no gun reaches past the sight (ADR 0016)" % str(p[id]["reach_m"]))
-		if _is_num(p[id].get("reach_m")) and _is_num(d.get("reference_reach_m")) and float(p[id]["reach_m"]) > float(d["reference_reach_m"]):
-			_err(rel, "presets.%s.reach_m" % id, "must not be above reference_reach_m (%s)" % str(d["reference_reach_m"]))
-	if not p.has("long"):
-		_err(rel, "presets", "needs a 'long' preset (today's data: reach_m = reference_reach_m)")
-	elif p["long"] is Dictionary and _is_num(p["long"].get("reach_m")) and _is_num(d.get("reference_reach_m")) \
-			and float(p["long"]["reach_m"]) != float(d["reference_reach_m"]):
-		_err(rel, "presets.long.reach_m", "must equal reference_reach_m (%s): long is the data as written" % str(d["reference_reach_m"]))
-	if p.get("long") is Dictionary and _is_num(p["long"].get("sight_m")) and _is_num(d.get("reference_sight_m")) \
-			and float(p["long"]["sight_m"]) != float(d["reference_sight_m"]):
-		_err(rel, "presets.long.sight_m", "must equal reference_sight_m (%s): long is the data as written" % str(d["reference_sight_m"]))
+		_check_obj(p[id], {"label": "str", "range_mult": "pos", "sight_mult": "pos", "camera_fit": "bool"}, rel, "presets." + id)
+		if _is_num(p[id].get("sight_mult")) and _is_num(p[id].get("range_mult")) and float(p[id]["range_mult"]) > float(p[id]["sight_mult"]):
+			_err(rel, "presets.%s.range_mult" % id, "must not be above sight_mult (%s): no gun reaches past the sight (ADR 0016)" % str(p[id]["sight_mult"]))
+	if not p.has("short"):
+		_err(rel, "presets", "needs a 'short' preset (the data as written: both multipliers 1)")
+	elif p["short"] is Dictionary:
+		for key: String in ["range_mult", "sight_mult"]:
+			if _is_num(p["short"].get(key)) and float(p["short"][key]) != 1.0:
+				_err(rel, "presets.short." + key, "must be 1 (short is the data as written, ADR 0045), got %s" % str(p["short"][key]))
 	var defaults: Variant = d.get("defaults")
 	if defaults is Dictionary:
 		for mode: String in _RANGE_MODES:
@@ -3998,9 +3993,30 @@ func _check_ranges_rules(d: Dictionary, rel: String) -> void:
 				_err(rel, "defaults." + mode, "'%s' is not a preset id" % str(defaults[mode]))
 
 
+## No gun reaches past the sight (ADR 0016, 0045): every gun's `max_range_m` is not above `rules/sim.json vision.default_m` (nor above the `vision_m` of
+## a tank that sets one and fires it), and every wave unit's / structure's weapon range is not above its own `sight_m` nor the default tank sight.
+func _check_gun_ranges_vs_sight() -> void:
+	var vision: Variant = (_rules.get("sim", {}) as Dictionary).get("vision")
+	if not (vision is Dictionary) or not _is_num((vision as Dictionary).get("default_m")):
+		return
+	var sight := float(vision["default_m"])
+	for id: String in _guns:
+		var r: Variant = (_guns[id] as Dictionary).get("max_range_m")
+		if _is_num(r) and float(r) > sight:
+			_err("guns/%s.json" % id, "max_range_m", "%s is above the tank sight rules/sim.json vision.default_m (%s): no gun reaches past the sight (ADR 0016)" % [str(r), str(sight)])
+	for id: String in _units:
+		var u: Dictionary = _units[id]
+		var gun: Variant = (u.get("weapon", {}) as Dictionary).get("gun")
+		if gun is Dictionary and _is_num((gun as Dictionary).get("max_range_m")):
+			var r := float(gun["max_range_m"])
+			if r > sight or (_is_num(u.get("sight_m")) and r > float(u["sight_m"])):
+				_err("units/%s.json" % id, "weapon.gun.max_range_m", "%s is above the unit's sight_m (%s) or the tank sight (%s)" % [str(r), str(u.get("sight_m")), str(sight)])
+
+
 ## Cross-file check of `rules/ranges.json`: every key it scales exists as a number in the file it scales (ai/difficulty.json levels and brain,
 ## its arc classes, ai/abilities.json rules, abilities.json params and statuses).
 func _check_ranges_references() -> void:
+	_check_gun_ranges_vs_sight()
 	if not _rules.has("ranges"):
 		return
 	var rel := "rules/ranges.json"

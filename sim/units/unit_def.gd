@@ -59,7 +59,7 @@ static func from_dict(unit_id: String, d: Dictionary, rules: SimRules) -> UnitDe
 	u.bound_radius_m = 0.5 * Vector2(u.length_m, u.width_m).length()
 	u.speed_mps = float(d.get("speed_mps", 0.0))
 	u.turn_rad_s = deg_to_rad(float(d.get("turn_dps", 0.0)))
-	u.sight_m = float(d["sight_m"])
+	u.sight_m = float(d["sight_m"]) * rules.sight_scale   # ADR 0045: units scale with the preset like tanks (1.0 at short)
 	if d.has("weapon"):
 		var w: Dictionary = d["weapon"]
 		u.gun = GunDef.from_dict(unit_id, w["gun"], rules)

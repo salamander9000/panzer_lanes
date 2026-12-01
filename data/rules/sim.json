@@ -27,6 +27,6 @@
     "standing_speed_mps": 0.05
   },
   "vision": {
-    "default_m": 100
+    "default_m": 50
   }
 }

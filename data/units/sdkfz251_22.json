@@ -18,14 +18,14 @@
   },
   "speed_mps": 7,
   "turn_dps": 80,
-  "sight_m": 90,
+  "sight_m": 45,
   "weapon": {
     "gun": {
       "name": "7.5 cm PaK 40",
       "caliber_mm": 75,
       "reload_s": 4.0,
       "shell_speed_mps": 250,
-      "max_range_m": 100,
+      "max_range_m": 40,
       "damage": 100,
       "dispersion": {
         "base_deg": 0.5,
@@ -35,7 +35,8 @@
       },
       "ammo": {
         "ap": {
-          "pen_mm": {
+          "pen_mm": 110,
+          "pen_mm_table_ref": {
             "0": 115,
             "50": 105,
             "100": 95
@@ -65,5 +66,5 @@
     "shape",
     "weapon"
   ],
-  "note": "Fragile, fixed-ish mount: narrow arc (40 deg total), slow traverse, must stand still deploy_s before it fires."
+  "note": "Fragile, fixed-ish mount: narrow arc (40 deg total), slow traverse, must stand still deploy_s before it fires. ADR 0045 (2026-12-01, game scale): sight_m and the weapon's max_range_m at the tank scale (never beyond a tank's sight, 50 m), ammo.*.pen_mm flat (the old table at 25 m; the table stays as pen_mm_table_ref), all estimated."
 }

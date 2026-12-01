@@ -94,6 +94,7 @@ func _duel() -> Node:
 	add_child(duel)
 	await get_tree().process_frame
 	duel._seed_arg = 3
+	duel._start_panel._range.select(2)   # the long preset: the 100 m sight these view tests were written for (the default is 50 m, ADR 0045)
 	duel._on_start_requested("pz4h", "m4_75", "headon", "still")
 	return duel
 
@@ -148,10 +149,11 @@ func test_stats_cards_follow_the_key_and_the_flag() -> void:
 
 # --- stat cards ---------------------------------------------------------------------------------------------------
 
-## Fixture match: t_med (plates 100 / 50 / 20 mm, slope 0), gun pen 150 / 100 / 50 mm at 0 / 100 / 200 m, sight 400 m; tank 0 at the
+## Fixture match: t_med (plates 100 / 50 / 20 mm, slope 0), gun with the flat pen `pen` mm (ADR 0045), sight 400 m; tank 0 at the
 ## origin (team 0), tank 1 `gap` m ahead (team 1).
-func _pair(gap: float, front_slope_deg: float = 0.0, four_seats: bool = false) -> Dictionary:
+func _pair(gap: float, front_slope_deg: float = 0.0, four_seats: bool = false, pen: float = 140.0) -> Dictionary:
 	var opts := {
+		"gun_mut": func(g: Dictionary) -> void: g["ammo"]["ap"]["pen_mm"] = pen,
 		"sim_mut": func(d: Dictionary) -> void: d["vision"]["default_m"] = 400,
 		"tank_mut": func(_id: String, t: Dictionary) -> void: t["armour"]["front"]["slope_deg"] = front_slope_deg,
 		"map_mut": func(m: Dictionary) -> void:
@@ -187,18 +189,18 @@ func _verdicts(card: Dictionary) -> Array[String]:
 
 
 func test_enemy_card_colours_each_face_by_what_your_gun_does_at_this_distance() -> void:
-	var p := _pair(50.0)   # pen 125 mm: pens the 100 mm front
+	var p := _pair(50.0, 0.0, false, 125.0)   # pen 125 mm: pens the 100 mm front
 	var c := StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_true(c["enemy"])
 	assert_eq(_verdicts(c), ["pen", "pen", "pen"] as Array[String])
 	assert_eq([c["armour"][0]["mm"], c["armour"][1]["mm"], c["armour"][2]["mm"]], [100, 50, 20], "square-on, no slope")
 	assert_almost_eq(float(c["pen_mm"]), 125.0, 0.01, "its gun's pen at this distance to us")
 	assert_eq(c["damage"], 100)
-	p = _pair(130.0)   # pen 85 mm: partial on the front (r 0.85), pen on the side
+	p = _pair(130.0, 0.0, false, 85.0)   # pen 85 mm: partial on the front (r 0.85), pen on the side
 	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(_verdicts(c), ["partial", "pen", "pen"] as Array[String])
 	# pen 55 mm against the front sloped 60 deg (200 mm effective): r 0.275 is below the last curve point (0.7) = no pen, side still pens
-	p = _pair(190.0, 60.0)
+	p = _pair(190.0, 60.0, false, 55.0)
 	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(_verdicts(c), ["none", "pen", "pen"] as Array[String])
 	# every verdict is what the sim's own Armour.expected says for the card's distance and the plate square-on
@@ -213,23 +215,23 @@ func test_enemy_card_colours_each_face_by_what_your_gun_does_at_this_distance() 
 
 
 func test_enemy_card_verdict_at_the_exact_penetration_border() -> void:
-	var p := _pair(100.0)   # pen exactly 100 mm against 100 mm: r = 1 is a pen
+	var p := _pair(100.0, 0.0, false, 100.0)   # pen exactly 100 mm against 100 mm: r = 1 is a pen
 	var c := StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(c["armour"][0]["verdict"], "pen")
-	p = _pair(200.0)   # pen exactly 50 mm (the table's last value) against 100 mm: r = 0.5 is below the real curve's last point 0.7
+	p = _pair(200.0, 0.0, false, 50.0)   # pen exactly 50 mm (the table's last value) against 100 mm: r = 0.5 is below the real curve's last point 0.7
 	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(c["armour"][0]["verdict"], "none")
 	p["match"].rules.armour.damage_curve.assign([[1.0, 1.0], [0.5, 0.2]])   # r = 0.5 is now the last point: still a partial
 	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(c["armour"][0]["verdict"], "partial")
-	p = _pair(200.0, 0.0)
+	p = _pair(200.0, 0.0, false, 50.0)
 	p["match"].rules.armour.damage_curve.assign([[1.0, 1.0], [0.5000001, 0.2]])   # just above: below the curve
 	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(c["armour"][0]["verdict"], "none")
 
 
 func test_card_armour_is_the_effective_value_square_on() -> void:
-	var p := _pair(50.0, 60.0)   # front plate 100 mm sloped 60 deg: 200 mm effective
+	var p := _pair(50.0, 60.0, false, 125.0)   # front plate 100 mm sloped 60 deg: 200 mm effective
 	var c := StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
 	assert_eq(c["armour"][0]["mm"], 200)
 	assert_eq(c["armour"][0]["verdict"], "none", "pen 125 against 200 mm: r 0.625, below the last curve point (0.7)")
@@ -257,7 +259,7 @@ func test_dead_tanks_get_no_card() -> void:
 
 
 func test_own_card_has_no_verdict_and_its_pen_is_at_the_aim_point() -> void:
-	var p := _pair(50.0)
+	var p := _pair(50.0, 0.0, false, 100.0)
 	var m: Match = p["match"]
 	var pivot := m.state.tanks[0].pivot()
 	var c := StatCards.card_for(m, 0, 0, p["db"], p["sight"], pivot + Vector2(0, -100))
@@ -267,7 +269,8 @@ func test_own_card_has_no_verdict_and_its_pen_is_at_the_aim_point() -> void:
 	assert_almost_eq(float(c["pen_mm"]), 100.0, 0.01, "pen at the aim distance")
 	assert_eq(c["hp"], 600)
 	c = StatCards.card_for(m, 0, 0, p["db"], p["sight"], pivot + Vector2(0, -900))
-	assert_almost_eq(float(c["distance_m"]), 200.0, 0.01, "an aim beyond the range counts at the range")
+	assert_almost_eq(float(c["distance_m"]), 100.0, 0.01, "an aim beyond the range counts at the range (100 m in the fixture)")
+	assert_almost_eq(float(c["pen_mm"]), 100.0, 0.01, "the pen is flat: the same at the range")
 	c = StatCards.card_for(m, 0, 0, p["db"], p["sight"])
 	assert_eq(c["pen_mm"], -1.0, "no aim point: no pen")
 
@@ -410,5 +413,6 @@ func test_hud_drops_the_spread_sample_cache_on_bind_and_unbind() -> void:
 	assert_true(hud._spread.is_empty() and hud._spread_key.is_empty(), "unbind clears it")
 	hud._spread = {"status": "clear"}
 	hud._spread_key = [1]
+	duel._start_panel._range.select(2)   # the long preset: the 100 m sight these view tests were written for (the default is 50 m, ADR 0045)
 	duel._on_start_requested("pz4h", "m4_75", "headon", "still")   # a new match binds again
 	assert_true(hud._spread.is_empty() and hud._spread_key.is_empty(), "bind starts clean")

@@ -137,7 +137,7 @@ static func progress(r: Dictionary) -> String:
 	var what := "time-out" if r["outcome"] == "timeout" else ("draw" if r["outcome"] == "draw" else
 		"team %d (%s) won" % [int(r["winner_team"]), r["winner_side"]])
 	return "run %d (seed %d, %s tier %d, %s range): %s %d:%d (to %d) by %s in %.1f s, stuck %d, errors %d" % [int(r["run"]), int(r["seed"]), r["teams"],
-		int(r["tier"]), r.get("range", "long"), what, int(r["score"][0]), int(r["score"][1]), int(r["target"]), r["end_reason"], float(r["length_s"]),
+		int(r["tier"]), r.get("range", RangePresets.DEFAULT), what, int(r["score"][0]), int(r["score"][1]), int(r["target"]), r["end_reason"], float(r["length_s"]),
 		_sum(r["stuck"]), int(r["errors"])]
 
 

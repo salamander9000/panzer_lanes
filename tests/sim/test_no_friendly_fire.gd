@@ -16,7 +16,7 @@ func after_each() -> void:
 
 
 func _match() -> Match:
-	var m := EconomyTestUtil.new_match(_db, [[0, "pz2"], [1, "stuart"]])
+	var m := EconomyTestUtil.new_match(_db, [[0, "m4_75"], [1, "stuart"]])   # (a 45 m flat gun: the 20 mm of the pz2 reaches only 35 m and the stock pz4g lobs 40 m, ADR 0045)
 	SimTestUtil.place(m, 0, Vector2(0, -140), 0.0)   # parked out of the way: every test places what it needs
 	SimTestUtil.place(m, 1, Vector2(0, 140), 180.0)
 	return m
@@ -44,8 +44,8 @@ func test_a_shell_passes_a_friendly_tank_and_hits_the_enemy_behind_it() -> void:
 	var ally := EconomyTestUtil.add_tank(m, 0, "pz2", Vector2(-60, 0))
 	SimTestUtil.place(m, 0, Vector2(-100, 0), 90.0)
 	SimTestUtil.place(m, ally.id, Vector2(-80, 0), 90.0)
-	SimTestUtil.place(m, 1, Vector2(-40, 0), 270.0)
-	var events := _fire(m, Vector2(-40, 0))
+	SimTestUtil.place(m, 1, Vector2(-65, 0), 270.0)
+	var events := _fire(m, Vector2(-65, 0))
 	assert_eq(_hits_on(events, "target", ally.id), 0, "the ally is not hit")
 	assert_gt(_hits_on(events, "target", 1), 0, "the enemy behind it is")
 	assert_eq(ally.hp, ally.max_hp, "the ally took nothing")
@@ -56,8 +56,8 @@ func test_an_enemy_tank_in_the_way_still_stops_the_shell() -> void:
 	var other := EconomyTestUtil.add_tank(m, 1, "stuart", Vector2(-60, 0))
 	SimTestUtil.place(m, 0, Vector2(-100, 0), 90.0)
 	SimTestUtil.place(m, other.id, Vector2(-80, 0), 270.0)
-	SimTestUtil.place(m, 1, Vector2(-40, 0), 270.0)
-	var events := _fire(m, Vector2(-40, 0))
+	SimTestUtil.place(m, 1, Vector2(-65, 0), 270.0)
+	var events := _fire(m, Vector2(-65, 0))
 	assert_gt(_hits_on(events, "target", other.id), 0, "the nearer enemy takes it")
 	assert_eq(_hits_on(events, "target", 1), 0, "the one behind does not")
 
@@ -67,9 +67,9 @@ func test_the_sweep_skips_friendly_tanks_by_the_owner_team_also_in_a_view() -> v
 	var ally := EconomyTestUtil.add_tank(m, 0, "pz2", Vector2(-80, 0))
 	SimTestUtil.place(m, 0, Vector2(-100, 0), 90.0)
 	SimTestUtil.place(m, ally.id, Vector2(-80, 0), 90.0)
-	SimTestUtil.place(m, 1, Vector2(-40, 0), 270.0)
+	SimTestUtil.place(m, 1, Vector2(-65, 0), 270.0)
 	var a := Vector3(-95, 1.2, 0)
-	var b := Vector3(-30, 1.2, 0)
+	var b := Vector3(-55, 1.2, 0)
 	var none: Array[int] = []
 	var r := Shells.sweep(m.state, 0, a, b, none)
 	assert_eq(r["kind"], "tank")
@@ -79,7 +79,7 @@ func test_the_sweep_skips_friendly_tanks_by_the_owner_team_also_in_a_view() -> v
 	var view := ShotPreview.view_state(m.state, 0, seen)
 	var rv := Shells.sweep(view, 0, a, b, none)
 	assert_eq(int(rv["tank"]), 1, "the preview view passes the ally too")
-	var pv := ShotPreview.preview(view, m.state.tanks[0], Vector2(-40, 0), m.rules)
+	var pv := ShotPreview.preview(view, m.state.tanks[0], Vector2(-65, 0), m.rules)
 	assert_eq(pv["end_kind"], "tank")
 	assert_eq(int(pv["end_id"]), 1, "the path ends on the enemy")
 	assert_false(pv["path_blocked"], "an ally blocks nothing")
@@ -90,10 +90,10 @@ func test_the_sweep_skips_friendly_tanks_by_the_owner_team_also_in_a_view() -> v
 func test_a_shell_passes_a_friendly_wave_vehicle() -> void:
 	var m := _match()
 	SimTestUtil.place(m, 0, Vector2(-100, 0), 90.0)
-	SimTestUtil.place(m, 1, Vector2(-40, 0), 270.0)
+	SimTestUtil.place(m, 1, Vector2(-65, 0), 270.0)
 	var own := EconomyTestUtil.add_unit(m, "sdkfz251_1", 0, Vector2(-80, 0))
 	own.reload_left_s = 1.0e9
-	var events := _fire(m, Vector2(-40, 0))
+	var events := _fire(m, Vector2(-65, 0))
 	assert_eq(_hits_on(events, "unit", own.id), 0, "the own half-track is not hit")
 	assert_eq(own.hp, own.max_hp)
 	assert_gt(_hits_on(events, "target", 1), 0, "the enemy tank behind it is")
@@ -113,11 +113,11 @@ func test_a_shell_passes_a_friendly_structure_and_its_obstacle() -> void:
 	var m := _match()
 	# the own AT bunker west of the front at (-224, -22) (team 0): the shooter at (-205, -22) fires west through it at an enemy tank
 	SimTestUtil.place(m, 0, Vector2(-205, -22), 270.0)
-	SimTestUtil.place(m, 1, Vector2(-250, -22), 90.0)
+	SimTestUtil.place(m, 1, Vector2(-245, -22), 90.0)
 	var bunker := m.state.structure_of_obstacle("bunker_hq_w_n")
 	assert_not_null(bunker)
 	assert_eq(bunker.team, 0)
-	var events := _fire(m, Vector2(-250, -22), 60)
+	var events := _fire(m, Vector2(-245, -22), 60)
 	assert_eq(bunker.hp, bunker.max_hp, "the own bunker took nothing")
 	assert_eq(_hits_on(events, "unit", bunker.id), 0)
 	assert_gt(_hits_on(events, "target", 1), 0, "the enemy tank behind it is hit")
@@ -127,8 +127,8 @@ func test_a_shell_passes_a_friendly_structure_and_its_obstacle() -> void:
 func test_a_shell_passes_the_own_hq_box() -> void:
 	var m := _match()
 	SimTestUtil.place(m, 0, Vector2(-240, 0), 270.0)
-	SimTestUtil.place(m, 1, Vector2(-286, 0), 90.0)   # behind the own HQ box at (-266, 0)
-	var events := _fire(m, Vector2(-286, 0), 60)
+	SimTestUtil.place(m, 1, Vector2(-280, 0), 90.0)   # behind the own HQ box at (-266, 0)
+	var events := _fire(m, Vector2(-280, 0), 60)
 	var hq := m.state.hq_of(0)
 	assert_eq(hq.hp, hq.max_hp, "the own HQ took nothing")
 	assert_eq(SimTestUtil.of_type(events, &"hq_immune").size(), 0)
@@ -177,10 +177,10 @@ func test_a_unit_shell_passes_its_own_tanks_and_structures_and_hits_the_enemy() 
 	var m := _match()
 	var ally := EconomyTestUtil.add_tank(m, 0, "pz2", Vector2(-80, 0))
 	SimTestUtil.place(m, ally.id, Vector2(-80, 0), 90.0)
-	SimTestUtil.place(m, 1, Vector2(-40, 0), 270.0)
+	SimTestUtil.place(m, 1, Vector2(-65, 0), 270.0)
 	var none: Array[int] = []
 	var a := Vector3(-100, 1.2, 0)
-	var b := Vector3(-30, 1.2, 0)
+	var b := Vector3(-55, 1.2, 0)
 	var r := Shells.sweep(m.state, -1, a, b, none, 0)   # a team 0 unit's shell
 	assert_eq(r["kind"], "tank")
 	assert_eq(int(r["tank"]), 1, "through its own tank into the enemy")

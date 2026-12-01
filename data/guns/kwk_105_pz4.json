@@ -4,10 +4,10 @@
   "caliber_mm": 105,
   "reload_s": 7.0,
   "shell_speed_mps": 90,
-  "max_range_m": 110,
+  "max_range_m": 40,
   "damage": 200,
   "arcing": true,
-  "gravity_mult": 3.0,
+  "gravity_mult": 7.3,
   "max_elevation_deg": 35,
   "min_elevation_deg": -10,
   "barrel_length_m": 2.85,
@@ -20,7 +20,7 @@
   },
   "ammo": {
     "he": {
-      "pen_mm_flat": 50,
+      "pen_mm": 50,
       "damage_mult": 1.0
     }
   },
@@ -30,7 +30,9 @@
   "source": "game",
   "estimated": [
     "barrel_length_m",
-    "ammo.he.pen_mm_flat"
+    "ammo.he.pen_mm",
+    "max_range_m",
+    "gravity_mult"
   ],
-  "note": "Game fit for the Pz IV 10.5 cm howitzer configuration (ADR 0026, design/ROSTER_PROPOSAL.md): no production Pz IV carried a 10.5 cm gun. All values mirror m4_105 for now (no balancing: reload, speed, range, damage, arcing, gravity_mult, elevation, dispersion, HE flat 50, default_ammo he: the howitzers fire HE, ADR 0020 amendment). barrel_length_m 2.85 is estimated for the art (a short howitzer tube, same as m4_105)."
+  "note": "Game fit for the Pz IV 10.5 cm howitzer configuration (ADR 0026, design/ROSTER_PROPOSAL.md): no production Pz IV carried a 10.5 cm gun. All values mirror m4_105 for now (no balancing: reload, speed, range, damage, arcing, gravity_mult, elevation, dispersion, HE flat 50, default_ammo he: the howitzers fire HE, ADR 0020 amendment). barrel_length_m 2.85 is estimated for the art (a short howitzer tube, same as m4_105). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). gravity_mult baked: the old short-preset lob (x110/45)."
 }

@@ -4,10 +4,10 @@
   "caliber_mm": 105,
   "reload_s": 7.0,
   "shell_speed_mps": 95,
-  "max_range_m": 110,
+  "max_range_m": 40,
   "damage": 200,
   "arcing": true,
-  "gravity_mult": 2.5,
+  "gravity_mult": 6.1,
   "max_elevation_deg": 20,
   "min_elevation_deg": -6,
   "default_ammo": "he",
@@ -19,7 +19,7 @@
   },
   "ammo": {
     "he": {
-      "pen_mm_flat": 50,
+      "pen_mm": 50,
       "damage_mult": 1.0
     }
   },
@@ -58,7 +58,7 @@
     "max_range_m",
     "damage",
     "gravity_mult",
-    "ammo.he.pen_mm_flat",
+    "ammo.he.pen_mm",
     "ammo.he.damage_mult",
     "dispersion.base_deg",
     "dispersion.moving_add_deg",
@@ -66,5 +66,5 @@
     "dispersion.recovery_s",
     "historical.reload_s"
   ],
-  "note": "Gun of the StuG III Ausf. G assault-howitzer configuration stuh_42 (historical, the StuH 42 was built on the G chassis from March 1943). HE-only howitzer in the game, the same pattern as kwk_105_pz4 / m4_105 (damage 200, reload 7.0, dispersion, HE flat 50 estimated; ADR 0032 HE floor): the real HEAT round is not modelled. Differences from the 105 mm gun fits: shell_speed 95 and gravity_mult 2.5 (the real elevation limit is +20 deg, not the game fits' 35: a 90 m/s, gravity_mult 3.0 lob only reaches 87 m at 20 deg; 95 / 2.5 reaches ~116 m at +20, still arcs ~6 m over a 90 m shot, estimated), max_elevation +20 and min -6 are the real limits. barrel_length_m 3.1 from the hull centre (casemate): the L/48's 4.07 m minus the 0.9 m the 2.94 m howitzer tube is shorter by, estimated. Researched: caliber, elevation, traverse, rounds, muzzle velocity, HEAT range of values."
+  "note": "Gun of the StuG III Ausf. G assault-howitzer configuration stuh_42 (historical, the StuH 42 was built on the G chassis from March 1943). HE-only howitzer in the game, the same pattern as kwk_105_pz4 / m4_105 (damage 200, reload 7.0, dispersion, HE flat 50 estimated; ADR 0032 HE floor): the real HEAT round is not modelled. Differences from the 105 mm gun fits: shell_speed 95 and gravity_mult 2.5 (the real elevation limit is +20 deg, not the game fits' 35: a 90 m/s, gravity_mult 3.0 lob only reaches 87 m at 20 deg; 95 / 2.5 reaches ~116 m at +20, still arcs ~6 m over a 90 m shot, estimated), max_elevation +20 and min -6 are the real limits. barrel_length_m 3.1 from the hull centre (casemate): the L/48's 4.07 m minus the 0.9 m the 2.94 m howitzer tube is shorter by, estimated. Researched: caliber, elevation, traverse, rounds, muzzle velocity, HEAT range of values. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). gravity_mult baked: the old short-preset lob (x110/45)."
 }

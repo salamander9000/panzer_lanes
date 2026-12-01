@@ -20,10 +20,10 @@ var _mode: OptionButton = OptionButton.new()   # Duel | Match (match mode, the P
 var _teams: OptionButton = OptionButton.new()   # Modes Match and Skirmish: 1v1 | 2v2 | 3v3 | 5v5 (`duel.json` `teams`), shown for those only
 var _tier: OptionButton = OptionButton.new()    # Mode Skirmish: the tier of the bots' tanks (`duel.json` `skirmish.tiers`)
 var _tier_label: Label = Label.new()
-var _range: OptionButton = OptionButton.new()   # Modes Duel and Skirmish: the engagement-range preset (`rules/ranges.json`, ADR 0043): Short | Medium | Long
+var _range: OptionButton = OptionButton.new()   # every mode: the engagement-range preset (`rules/ranges.json`, ADR 0043, 0045): Short (the game scale) | Medium | Long
 var _range_label: Label = Label.new()
 var _range_wanted: Dictionary = {}   # mode -> the Range entry it shows (its data default, `--range=`, or the last pick in that mode)
-## `--range=` of the command line (a preset id): it is the start entry of the modes that show the Range option (not Match); "" = each mode's default (`rules/ranges.json` `defaults`).
+## `--range=` of the command line (a preset id): it is the start entry of every mode; "" = each mode's default (`rules/ranges.json` `defaults`).
 var range_override: String = ""
 var _wanted_match_teams: int = -1   # the Teams entry each of the two modes starts with (their defaults), and the Mode the panel is in
 var _wanted_skirmish_teams: int = -1
@@ -143,7 +143,7 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 		_range.set_item_metadata(_range.item_count - 1, id)
 	if _range.item_count > 0:
 		for mode in ["duel", "match", "skirmish"]:
-			var want := range_override if mode != "match" and range_override in range_ids else RangePresets.default_for(db, mode)   # a lane match has no Range option (long only)
+			var want := range_override if range_override in range_ids else RangePresets.default_for(db, mode)
 			_range_wanted[mode] = maxi(range_ids.find(want), 0)
 		_range.select(int(_range_wanted[default_mode]))
 		_range.item_selected.connect(func(i: int) -> void: _range_wanted[selected_mode()] = i)
@@ -213,7 +213,7 @@ func selected_tier() -> int:
 	return skirmish_tier if _tier.item_count == 0 else int(_tier.get_item_metadata(maxi(_tier.selected, 0)))
 
 
-## The chosen Range preset id (`short` / `medium` / `long`; "long" without a Range option, i.e. without `rules/ranges.json`).
+## The chosen Range preset id (`short` / `medium` / `long`; "short" without a Range option, i.e. without `rules/ranges.json`).
 func selected_range() -> String:
 	return RangePresets.DEFAULT if _range.item_count == 0 else String(_range.get_item_metadata(maxi(_range.selected, 0)))
 
@@ -304,8 +304,8 @@ func _sync_mode() -> void:
 	_start.disabled = selected_mode() == "match" or selected_mode() == "skirmish"
 	_tier_label.visible = selected_mode() == "skirmish"
 	_tier.visible = selected_mode() == "skirmish"
-	_range_label.visible = selected_mode() != "match"   # (a lane match keeps the long preset)
-	_range.visible = selected_mode() != "match"
+	_range_label.visible = true   # every mode has the Range option (ADR 0045: the lane match too)
+	_range.visible = true
 	_sync_teams()
 	_sync_match_pick(selected_mode() == "match")
 

@@ -122,7 +122,7 @@ func test_part_hit_matches_the_old_rule_for_every_flat_gun() -> void:
 		var m := _match_for(shooter_cfg, target_id)
 		var t0 := m.state.tanks[0]
 		var t1 := m.state.tanks[1]
-		var dist := rng.randf_range(20.0, 110.0)
+		var dist := rng.randf_range(20.0, 38.0)   # inside the shortest of these guns (45 m, ADR 0045)
 		var bearing := rng.randf_range(-PI, PI)
 		var start := Vector2(rng.randf_range(-40.0, 40.0), rng.randf_range(-40.0, 40.0))
 		var target_pos := start + SimMath.dir(bearing) * dist
@@ -199,7 +199,7 @@ func test_the_elevation_error_is_the_old_vertical_spread_for_flat_guns() -> void
 		g.base_disp_rad = deg_to_rad(0.4)
 		var t0 := m.state.tanks[0]
 		var t1 := m.state.tanks[1]
-		var dist := rng.randf_range(20.0, 100.0)
+		var dist := rng.randf_range(15.0, 42.0)   # inside the shortest of these guns (45 m, ADR 0045)
 		_place(t0, Vector2(0, 0), 0.0, 0.0)
 		_place(t1, Vector2(0, -dist), PI, PI)
 		m.state.map.obstacles = []

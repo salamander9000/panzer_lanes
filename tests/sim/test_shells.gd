@@ -27,7 +27,14 @@ func _wall(id: String, height: String, center: Vector2, w: float = 10.0, d: floa
 
 ## Match with the shooter (tank 0) at `shooter` heading north and the target (tank 1) at `target` heading south.
 func _scene(opts: Dictionary, shooter: Vector2, target: Vector2, target_heading: float = 180.0) -> Match:
-	var m := SimTestUtil.new_match(opts)
+	# the shell mechanics are written for a 200 m range (the sight follows the gun in the test data, ADR 0045); a test's own gun_mut wins
+	var prev: Callable = opts.get("gun_mut", Callable())
+	var o := opts.duplicate()
+	o["gun_mut"] = func(g: Dictionary) -> void:
+		g["max_range_m"] = 200
+		if prev.is_valid():
+			prev.call(g)
+	var m := SimTestUtil.new_match(o)
 	SimTestUtil.place(m, 0, shooter, 0.0)
 	SimTestUtil.place(m, 1, target, target_heading)
 	return m
@@ -642,7 +649,7 @@ func test_dead_tank_shell_in_flight_still_hits() -> void:
 
 func _heat_opts(pen: float = 100.0) -> Dictionary:
 	return {"gun_mut": func(g: Dictionary) -> void:
-		g["ammo"] = {"heat": {"pen_mm_flat": pen, "damage_mult": 1.0}}
+		g["ammo"] = {"heat": {"pen_mm": pen, "damage_mult": 1.0}}
 		g["default_ammo"] = "heat"}
 
 
@@ -690,7 +697,7 @@ func test_heat_ricochets_above_its_own_angle() -> void:
 
 func _he_opts(pen: float = 50.0) -> Dictionary:
 	return {"gun_mut": func(g: Dictionary) -> void:
-		g["ammo"] = {"he": {"pen_mm_flat": pen, "damage_mult": 1.0}}
+		g["ammo"] = {"he": {"pen_mm": pen, "damage_mult": 1.0}}
 		g["default_ammo"] = "he"}
 
 

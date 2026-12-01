@@ -336,14 +336,14 @@ func test_gun_line_carries_the_numbers_of_the_gun_file() -> void:
 	var d := _db.gun("kwk40_l43")
 	var line := SandboxSettings.gun_line(_db, "kwk40_l43")
 	assert_string_contains(line, str(d["name"]))
-	assert_string_contains(line, "pen %d mm" % int(d["ammo"]["ap"]["pen_mm"]["100"]), "pen at the readout range, read from the table")
+	assert_string_contains(line, "pen %d mm" % int(d["ammo"]["ap"]["pen_mm"]), "the flat pen (ADR 0045)")
 	assert_string_contains(line, "dmg %d" % int(d["damage"]))
 	assert_string_contains(line, "reload %s s" % SandboxSettings.num(float(d["reload_s"])))
 	assert_string_contains(line, "%d m/s" % int(d["shell_speed_mps"]))
 	assert_string_contains(line, "flat")
 	var short := SandboxSettings.gun_line(_db, "kwk40_l43", true)
 	assert_false(short.contains("mm"), "the short form drops the units")
-	assert_string_contains(short, "pen %d" % int(d["ammo"]["ap"]["pen_mm"]["100"]))
+	assert_string_contains(short, "pen %d" % int(d["ammo"]["ap"]["pen_mm"]))
 	assert_string_contains(short, "dmg %d" % int(d["damage"]))
 	assert_false(short.contains("m/s") or short.contains("reload"), "option text is short enough not to clip: " + short)
 
@@ -360,13 +360,13 @@ func test_arcing_gun_line_shows_the_arc_and_the_he_pen() -> void:
 	var d := _db.gun("m4_105")
 	var line := SandboxSettings.gun_line(_db, "m4_105")
 	assert_string_contains(line, "arcs x%s" % SandboxSettings.num(float(d["gravity_mult"])))
-	assert_string_contains(line, "pen %d mm" % int(d["ammo"]["he"]["pen_mm_flat"]))
+	assert_string_contains(line, "pen %d mm" % int(d["ammo"]["he"]["pen_mm"]))
 	assert_string_contains(line, "dmg %d" % int(d["damage"]))
 
 
 func test_apcr_pen_is_listed_for_guns_with_the_table() -> void:
 	var d := _db.gun("m1a1_76")
-	assert_string_contains(SandboxSettings.gun_line(_db, "m1a1_76"), "APCR %d mm" % int(d["ammo"]["apcr"]["pen_mm"]["100"]))
+	assert_string_contains(SandboxSettings.gun_line(_db, "m1a1_76"), "APCR %d mm" % int(d["ammo"]["apcr"]["pen_mm"]))
 	assert_false(SandboxSettings.gun_line(_db, "m3_75").contains("APCR"))
 
 

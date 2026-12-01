@@ -17,12 +17,12 @@ func after_each() -> void:
 	SimTestUtil.cleanup()
 
 
-## Own front 400 / side 120 / rear 20 mm so the three results differ at 100 m (pen about 100 mm): front no pen, side partial, rear pen.
+## Own front 400 / side 150 / rear 20 mm so the three results differ (flat pen 140 mm): front no pen, side partial, rear pen.
 func _match(obstacles: Array = [], seats: Array = [[0, "t_med"], [1, "t_med"]]) -> Match:
 	return SimTestUtil.new_match({
 		"tank_mut": func(_id: String, d: Dictionary) -> void:
 			d["armour"]["front"] = {"mm": 400, "slope_deg": 0}
-			d["armour"]["side"] = {"mm": 120, "slope_deg": 0},
+			d["armour"]["side"] = {"mm": 150, "slope_deg": 0},
 		"map_mut": func(m: Dictionary) -> void:
 			for o: Dictionary in obstacles:
 				(m["obstacles"] as Array).append(o)
@@ -138,7 +138,7 @@ func test_allies_and_the_dead_are_not_threats() -> void:
 
 func test_the_colour_is_the_verdict_on_the_face_the_shell_hits() -> void:
 	var m := _match()
-	# the enemy is north; own heading 0 = its front faces the enemy: 400 mm against about 100 mm of pen
+	# the enemy is north; own heading 0 = its front faces the enemy: 400 mm against 140 mm of pen
 	_place(m, 100.0, 0.0, 0.0)
 	var th := _eval(m)
 	assert_eq(th[0]["face"], "front")
@@ -147,7 +147,7 @@ func test_the_colour_is_the_verdict_on_the_face_the_shell_hits() -> void:
 	th = _eval(m)
 	assert_eq(th[0]["face"], "rear")
 	assert_eq(th[0]["verdict"], ThreatCue.PEN, "red")
-	_place(m, 100.0, 0.0, 90.0)   # own side to the enemy: 120 mm against about 100 mm: partial
+	_place(m, 100.0, 0.0, 90.0)   # own side to the enemy: 150 mm against 140 mm: partial
 	th = _eval(m)
 	assert_eq(th[0]["face"], "side")
 	assert_eq(th[0]["verdict"], ThreatCue.PARTIAL, "yellow")
@@ -161,10 +161,12 @@ func test_the_face_is_the_one_most_square_to_the_shooter() -> void:
 	assert_eq(ThreatCue.verdict_for(m.state.tanks[1], m.state.tanks[0], m.rules.armour)["face"], "side")
 
 
-func test_a_longer_range_weakens_the_verdict() -> void:
+func test_a_longer_range_does_not_change_the_verdict_flat_pen() -> void:
 	var m := _match()
-	_place(m, 190.0, 0.0, 90.0)   # the side at 190 m: pen about 55 mm against 120 mm: no pen
-	assert_eq(_eval(m)[0]["verdict"], ThreatCue.NONE)
+	_place(m, 30.0, 0.0, 90.0)   # the side (150 mm) against the flat 140 mm of pen (ADR 0045): partial near ...
+	assert_eq(_eval(m)[0]["verdict"], ThreatCue.PARTIAL)
+	_place(m, 90.0, 0.0, 90.0)   # ... and far (inside the 100 m gun range of this fixture)
+	assert_eq(_eval(m)[0]["verdict"], ThreatCue.PARTIAL, "the same: penetration does not fall with the distance")
 
 
 # --- stacking chevrons ---------------------------------------------------------------------------------------------------

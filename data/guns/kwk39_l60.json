@@ -4,7 +4,7 @@
   "caliber_mm": 50,
   "reload_s": 3.0,
   "shell_speed_mps": 265,
-  "max_range_m": 110,
+  "max_range_m": 50,
   "damage": 78,
   "barrel_length_m": 3.6,
   "min_elevation_deg": -10,
@@ -18,7 +18,8 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": {
+      "pen_mm": 74,
+      "pen_mm_table_ref": {
         "0": 80,
         "50": 68,
         "100": 55,
@@ -94,7 +95,8 @@
     "dispersion.recovery_s",
     "ammo.ap.damage_mult",
     "historical.reload_s",
-    "historical.elevation_deg"
+    "historical.elevation_deg",
+    "ammo.ap.pen_mm"
   ],
-  "note": "Gun of the Panzer III Ausf. J/L (gun_50, historical) and the Luchs (gun_50, proposed fit, label game_fit: a 5 cm KwK 39 L/60 in a new Daimler-Benz turret was ordered from April 1943 for Luchs number 101 on, no vehicle was built). Same gun file for both: barrel_length_m 3.6 from the pivot is the Pz III L value (pivot 0.0, nose at 2.78, real overhang 0.85 m past the nose: 2.78 + 0.85 = 3.63); on the Luchs the tip then reaches ~1.3 m past the nose (an oversized fit, fine for a game fit). Ammo: PzGr 39 APCBC as the one game round (69 / 59 / 48 / 37 mm @30 deg x1.155 -> 80 / 68 / 55 / 43 mm vertical at 0 / 50 / 100 / 150 game m); the tungsten PzGr 40 stays in historical. Game values (reload 3.0, damage 78, shell speed 265 = 835 m/s x0.317, range, dispersion) are first guesses. Researched: caliber, pen tables for all four rounds, muzzle velocities, Pz III ammunition."
+  "note": "Gun of the Panzer III Ausf. J/L (gun_50, historical) and the Luchs (gun_50, proposed fit, label game_fit: a 5 cm KwK 39 L/60 in a new Daimler-Benz turret was ordered from April 1943 for Luchs number 101 on, no vehicle was built). Same gun file for both: barrel_length_m 3.6 from the pivot is the Pz III L value (pivot 0.0, nose at 2.78, real overhang 0.85 m past the nose: 2.78 + 0.85 = 3.63); on the Luchs the tip then reaches ~1.3 m past the nose (an oversized fit, fine for a game fit). Ammo: PzGr 39 APCBC as the one game round (69 / 59 / 48 / 37 mm @30 deg x1.155 -> 80 / 68 / 55 / 43 mm vertical at 0 / 50 / 100 / 150 game m); the tungsten PzGr 40 stays in historical. Game values (reload 3.0, damage 78, shell speed 265 = 835 m/s x0.317, range, dispersion) are first guesses. Researched: caliber, pen tables for all four rounds, muzzle velocities, Pz III ammunition. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
 }

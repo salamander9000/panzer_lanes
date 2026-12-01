@@ -96,7 +96,7 @@ func test_the_fit_rule_data_is_sane() -> void:
 	var rule: Dictionary = _f["default_from_sight"]
 	assert_eq(float(rule["fit_frac"]), 1.0, "the whole sight circle by default")
 	for preset in ["short", "medium"]:
-		assert_gte(_sight(preset), float(RangePresets.presets(_db)[preset]["reach_m"]), "%s: the sight circle on screen already holds the gun reach" % preset)
+		assert_gte(_sight(preset), 50.0 * float(RangePresets.presets(_db)[preset]["range_mult"]), "%s: the sight circle on screen already holds the longest gun reach (50 m x range_mult)" % preset)
 
 
 ## The hull size at the default zoom per preset on 2560 x 1440 (reported to the architect; the experiment's known tension, ADR 0043).
@@ -106,7 +106,7 @@ func test_hull_pixels_per_preset() -> void:
 	var medium_px := _hull_px(_rects("medium")["default"])
 	print("hull px at 2560x1440, default zoom: long %.1f (data rect), short %.1f (%s), medium %.1f (%s)" % [data_px, short_px, _rects("short")["default"], medium_px, _rects("medium")["default"]])
 	assert_between(data_px, 90.0, 100.0, "long: today's ~95 px")
-	assert_gt(short_px, 85.0)
+	assert_gt(short_px, 75.0, "short (the game scale, sight 50 m): the hull stays readable at the default zoom")
 	assert_lt(medium_px, short_px, "a wider medium view makes the hull smaller")
 	# which fit_frac gives 130 px on short? (bisection on the rule)
 	var lo := 0.1

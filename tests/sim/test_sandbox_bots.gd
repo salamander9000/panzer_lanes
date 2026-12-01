@@ -28,7 +28,7 @@ static func _lobber(speed: float = 90.0, gravity_mult: float = 3.0, reload_s: fl
 		g["min_elevation_deg"] = -10
 		g["max_elevation_deg"] = 60
 		g["default_ammo"] = "he"
-		g["ammo"]["he"] = {"pen_mm_flat": 50, "damage_mult": 1.0}
+		g["ammo"]["he"] = {"pen_mm": 50, "damage_mult": 1.0}
 
 
 ## `[match, bot]`: the enemy (seat 0, team 0) at [param foe_at], the bot (seat 1, team 1) at [param bot_at]; both with 100000 hp so the
@@ -353,7 +353,7 @@ func test_the_arc_class_comes_from_the_gun_speed() -> void:
 	var db := SimTestUtil.new_db({"ai_mut": _ai()})
 	var p := BotProfile.from_dict(db.ai("difficulty"), "normal", 30)
 	var g := GunDef.from_dict("t", {"reload_s": 5, "shell_speed_mps": 90, "max_range_m": 100, "damage": 100,
-		"dispersion": {"base_deg": 0, "moving_add_deg": 0, "turret_turn_add_deg": 0, "recovery_s": 1}, "ammo": {"ap": {"pen_mm": {"0": 10}, "damage_mult": 1.0}}},
+		"dispersion": {"base_deg": 0, "moving_add_deg": 0, "turret_turn_add_deg": 0, "recovery_s": 1}, "ammo": {"ap": {"pen_mm": 10, "damage_mult": 1.0}}},
 		SimRules.from_dicts(db.rules("sim"), db.rules("armour")))
 	assert_eq(p.arc_class_of(g)["id"], "howitzer")
 	g.shell_speed_mps = 110.0
@@ -504,11 +504,11 @@ func _flank_case(gun_mut: Callable) -> Dictionary:
 
 
 func test_an_ap_bot_flanks_a_front_it_cannot_penetrate_an_he_bot_does_not() -> void:
-	var ap := _flank_case(func(g: Dictionary) -> void: g["ammo"]["ap"]["pen_mm"] = {"0": 80, "100": 70, "200": 60})
+	var ap := _flank_case(func(g: Dictionary) -> void: g["ammo"]["ap"]["pen_mm"] = 75)
 	assert_true(ap.has(DuelBot.FLANK), "control: a partial hit on the front and a penetration from the side: flank")
 	var he := _flank_case(func(g: Dictionary) -> void:
 		g["default_ammo"] = "he"
-		g["ammo"]["he"] = {"pen_mm_flat": 50, "damage_mult": 1.0})
+		g["ammo"]["he"] = {"pen_mm": 50, "damage_mult": 1.0})
 	assert_false(he.has(DuelBot.FLANK), "HE does damage on a non-penetration: judged by its damage, not by the penetration (%s)" % str(he.keys()))
 
 

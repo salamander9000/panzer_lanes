@@ -15,7 +15,7 @@
     "snap_lay": {"member": "gunner", "name": "Snap Lay", "line": "The gun settles 8 % faster after turning or driving.", "ranks": {"recovery_mult": [0.92, 0.84, 0.76]}},
     "smooth_driving": {"member": "driver", "name": "Smooth Driving", "line": "5 % less spread while driving.", "ranks": {"moving_disp_mult": [0.95, 0.90, 0.85]}},
     "mobility": {"member": "driver", "name": "Mobility", "line": "+2 % top speed and +3 % turning per rank.", "ranks": {"speed_mult": [1.02, 1.04, 1.06], "turn_mult": [1.03, 1.06, 1.09]}},
-    "eagle_eye": {"member": "commander", "name": "Eagle Eye", "line": "+4 m sight range per rank.", "ranks": {"sight_add_m": [4, 8, 12]}},
+    "eagle_eye": {"member": "commander", "name": "Eagle Eye", "line": "+2 m sight range per rank.", "ranks": {"sight_add_m": [2, 4, 6]}},
     "field_repairs": {"member": "commander", "name": "Field Repairs", "line": "Slowly repairs the tank when out of combat.", "ranks": {"regen_frac_s": [0.0015, 0.003, 0.0045]}},
     "relay": {"member": "radio", "name": "Relay", "line": "Allies share sight (not built yet).", "implemented": false, "ranks": {"request_delay_add_s": [-0.2, -0.4, -0.6]}},
     "signal_discipline": {"member": "radio", "name": "Signal Discipline", "line": "Shorter radio silence (not built yet).", "implemented": false, "ranks": {"silence_cap_mult": [0.9, 0.8, 0.7]}}

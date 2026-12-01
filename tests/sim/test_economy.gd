@@ -246,12 +246,12 @@ func test_damage_enters_the_record_only_from_an_enemy_tank() -> void:
 func test_a_real_kill_pays_the_bounty_and_assist_end_to_end() -> void:
 	var m := _match([[0, "pz4g"], [1, "stuart"]])
 	var buddy := EconomyTestUtil.add_tank(m, 0, "pz2", Vector2(-200, 100))
-	SimTestUtil.place(m, 0, Vector2(-30, 0), 90.0)
-	SimTestUtil.place(m, 1, Vector2(30, 0), 90.0)   # its rear faces the shooter
+	SimTestUtil.place(m, 0, Vector2(-20, 0), 90.0)
+	SimTestUtil.place(m, 1, Vector2(20, 0), 90.0)   # its rear faces the shooter (40 m: in range)
 	m.state.tanks[1].hp = 1
 	m.state.tick = 100
 	m.state.tanks[1].econ.damagers = {buddy.id: 95}
-	var cmd := TankCommand.make(0.0, 0.0, Vector2(30, 0), true)
+	var cmd := TankCommand.make(0.0, 0.0, Vector2(20, 0), true)
 	var events: Array[SimEvent] = []
 	for i in 150:
 		events.append_array(m.step({0: cmd}))
@@ -269,8 +269,8 @@ func _mutual_kill(swap: bool) -> Dictionary:
 	var m := _match([[0, "pz2"], [1, "pz2"]])
 	var helper_a := EconomyTestUtil.add_tank(m, 0, "pz2", Vector2(-250, 100))
 	var helper_b := EconomyTestUtil.add_tank(m, 1, "pz2", Vector2(250, 100))
-	var north := Vector2(0, -20)
-	var south := Vector2(0, 20)
+	var north := Vector2(0, -15)   # 30 m apart: inside the 20 mm's 35 m (ADR 0045)
+	var south := Vector2(0, 15)
 	var first := m.state.tanks[0]
 	var second := m.state.tanks[1]
 	# hulls face away from each other, turrets at each other: rear hits

@@ -43,13 +43,13 @@ func _predict(m: Match, seen: Array[int] = [1]) -> Dictionary:
 
 func _he(pen: float = 50.0) -> Callable:
 	return func(g: Dictionary) -> void:
-		g["ammo"] = {"he": {"pen_mm_flat": pen, "damage_mult": 1.0}}
+		g["ammo"] = {"he": {"pen_mm": pen, "damage_mult": 1.0}}
 		g["default_ammo"] = "he"
 
 
 func _heat(pen: float = 120.0) -> Callable:
 	return func(g: Dictionary) -> void:
-		g["ammo"] = {"heat": {"pen_mm_flat": pen, "damage_mult": 1.0}}
+		g["ammo"] = {"heat": {"pen_mm": pen, "damage_mult": 1.0}}
 		g["default_ammo"] = "heat"
 
 
@@ -131,7 +131,7 @@ func test_heat_uses_its_own_ricochet_angle() -> void:
 
 func test_a_prepared_shot_uses_its_ammo() -> void:
 	var m := _match(100.0, 0.0, func(g: Dictionary) -> void:
-		g["ammo"]["apcr"] = {"pen_mm": {"0": 300, "100": 250, "200": 200}, "damage_mult": 1.0})
+		g["ammo"]["apcr"] = {"pen_mm": 300, "damage_mult": 1.0})
 	_place(m, 20.0)
 	assert_eq(_predict(m)["ammo"], "ap")
 	m.state.tanks[0].mods.prep_ammo = "apcr"
@@ -197,7 +197,7 @@ func test_predict_matches_armour_resolve_for_every_ammo_and_class() -> void:
 		var gun := shooter.def.gun
 		var ammo := gun.default_ammo
 		var plate := m.state.tanks[1].def.plate(str(p["face"]))
-		var direct := Armour.resolve(gun.pen_at(float(pv["hit_distance_m"]), ammo), plate.x, plate.y, float(pv["hit_h"]),
+		var direct := Armour.resolve(gun.pen_of(ammo), plate.x, plate.y, float(pv["hit_h"]),
 				gun.base_damage(ammo), m.rules.armour, str(p["face"]), ammo)
 		assert_eq(p["result"], direct["result"], "case %s" % str(c))
 		assert_eq(p["damage"], direct["damage"], "case %s" % str(c))
@@ -286,7 +286,7 @@ func test_prediction_equals_the_live_shell() -> void:
 		["square side", 100.0, 0.0, 30.0, 90.0],
 		["rear", 100.0, 0.0, 30.0, 0.0],
 		["angled", 100.0, 30.0, 45.0, 140.0],
-		["far", 100.0, 0.0, 120.0, 180.0],
+		["far", 100.0, 0.0, 95.0, 180.0],
 	]
 	for c: Array in cases:
 		var m := _match(float(c[1]), float(c[2]))

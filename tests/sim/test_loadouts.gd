@@ -310,8 +310,8 @@ func test_pen_mult_scales_the_seats_gun_only() -> void:
 	s.add_seat(1, "test_pz")
 	s.set_seat_pen_mult(1, 1.1)
 	var m := Match.new(_db, s, 1)
-	assert_almost_eq(m.defs[1].gun.pen_at(0.0), 100.0 * 1.1, 1e-9)
-	assert_eq(m.defs[0].gun.pen_at(0.0), 100.0, "seat 0 unchanged (the defs are not shared with a different multiplier)")
+	assert_almost_eq(m.defs[1].gun.pen_at(0.0), 95.0 * 1.1, 1e-9)
+	assert_eq(m.defs[0].gun.pen_at(0.0), 95.0, "seat 0 unchanged (the defs are not shared with a different multiplier)")
 	assert_eq(m.defs[1].gun.damage, m.defs[0].gun.damage)
 	# HEAT scales too
 	var h := TankDef.compose(_db, "test_pz", {"gun": "test_gun_heat"}, _rules, 0.9)

@@ -4,7 +4,7 @@
   "caliber_mm": 76,
   "reload_s": 4.0,
   "shell_speed_mps": 250,
-  "max_range_m": 110,
+  "max_range_m": 50,
   "damage": 100,
   "arcing": false,
   "max_elevation_deg": 30,
@@ -19,7 +19,8 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": {
+      "pen_mm": 108,
+      "pen_mm_table_ref": {
         "0": 110,
         "50": 105,
         "100": 100,
@@ -89,5 +90,5 @@
     "historical.reload_s",
     "historical.pen_mm_by_m"
   ],
-  "note": "Gun of the M10 tank destroyer (tank family m10, data/tanks/allies/m10.json). Ammo: APC M62 as one 'ap' row (M93 HVAP, M79 AP and HE not modelled; E fighting_withdrawal needs no APCR). Game table copied from m1a1_76 (same ammunition): 110 / 105 / 100 / 90 / 85, damage 100, 4.0 s, 250 m/s. Elevation +30 / -10 real. barrel_length_m 3.84 = ring-to-muzzle on the M10: the hull front is 2.985 m ahead of the hull centre (5.97 m hull) plus the 0.856 m gun overhang, ring at the hull centre: estimated."
+  "note": "Gun of the M10 tank destroyer (tank family m10, data/tanks/allies/m10.json). Ammo: APC M62 as one 'ap' row (M93 HVAP, M79 AP and HE not modelled; E fighting_withdrawal needs no APCR). Game table copied from m1a1_76 (same ammunition): 110 / 105 / 100 / 90 / 85, damage 100, 4.0 s, 250 m/s. Elevation +30 / -10 real. barrel_length_m 3.84 = ring-to-muzzle on the M10: the hull front is 2.985 m ahead of the hull centre (5.97 m hull) plus the 0.856 m gun overhang, ring at the hull centre: estimated. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
 }

@@ -18,7 +18,7 @@
   },
   "speed_mps": 7,
   "turn_dps": 90,
-  "sight_m": 70,
+  "sight_m": 40,
   "historical": {
     "armour_mm": "none",
     "speed_kmh": 80
@@ -32,5 +32,5 @@
     "shape",
     "weapon"
   ],
-  "note": "Unarmed supply truck; destroying it pays gold (economy task)."
+  "note": "Unarmed supply truck; destroying it pays gold (economy task). ADR 0045 (2026-12-01, game scale): sight_m and the weapon's max_range_m at the tank scale (never beyond a tank's sight, 50 m), ammo.*.pen_mm flat (the old table at 25 m; the table stays as pen_mm_table_ref), all estimated."
 }

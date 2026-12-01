@@ -6,7 +6,7 @@ extends RefCounted
 ## Test tanks: `t_med` (germany, medium, 600 hp, 10 m/s, accel 5, brake 10, hull 6 x 3, turret 2 x 2 at pivot +0.5,
 ## traverse 45 deg/s = 1.5 deg/tick, one armour set 100 / 50 / 20 mm front / side / rear, roof 10, all slope 0),
 ## `t_heavy` (allies, heavy), `t_case` (germany casemate, arc 10 deg, traverse 30 deg/s). Gun `g_test`: reload 3 s,
-## 300 m/s (10 m per tick), range 200, damage 100, no dispersion, pen 150 / 100 / 50 mm at 0 / 100 / 200 m.
+## 300 m/s (10 m per tick), range 100, damage 100, no dispersion, flat pen 140 mm (ADR 0045: the old table at 20 m).
 ## Map `m_test`: +-100 m, no obstacles, start `a`: team 0 at (0, 50) heading 0, team 1 at (0, -50) heading 180.
 ## `ai/difficulty.json` is the fixed test copy `tests/fixtures/data_valid/ai/difficulty.json` (bot tests must not change
 ## when the live levels in `data/ai/` are retuned; keep the fixture in step with the schema, not with the tuning).
@@ -27,9 +27,9 @@ static func cleanup() -> void:
 static func base_gun() -> Dictionary:
 	return {
 		"id": "g_test", "source": "estimated", "name": "Test gun", "caliber_mm": 75,
-		"reload_s": 3.0, "shell_speed_mps": 300, "max_range_m": 200, "damage": 100,
+		"reload_s": 3.0, "shell_speed_mps": 300, "max_range_m": 100, "damage": 100,
 		"dispersion": {"base_deg": 0, "moving_add_deg": 0, "turret_turn_add_deg": 0, "recovery_s": 1.5},
-		"ammo": {"ap": {"pen_mm": {"0": 150, "100": 100, "200": 50}, "damage_mult": 1.0}},
+		"ammo": {"ap": {"pen_mm": 140, "damage_mult": 1.0}},
 	}
 
 
@@ -106,6 +106,14 @@ static func new_db(opts: Dictionary = {}) -> DataDB:
 	if opts.has("tank_mut"):
 		for id: String in tanks:
 			(opts["tank_mut"] as Callable).call(id, tanks[id])
+	var longest: float = float(gun["max_range_m"])
+	var extra_guns: Dictionary = opts.get("extra_guns", {})
+	for gid: String in extra_guns:
+		var probe: Dictionary = gun.duplicate(true)
+		(extra_guns[gid] as Callable).call(probe)
+		longest = maxf(longest, float(probe["max_range_m"]))
+	if longest > float(sim["vision"]["default_m"]):   # ADR 0045 / 0016: no gun outranges the sight; a test that wants a longer shell range gets the sight too
+		sim["vision"]["default_m"] = longest
 	_write(dir + "/rules/sim.json", sim)
 	_write(dir + "/rules/armour.json", armour)
 	_write(dir + "/ai/difficulty.json", ai)

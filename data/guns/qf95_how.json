@@ -4,10 +4,10 @@
   "caliber_mm": 95,
   "reload_s": 6.5,
   "shell_speed_mps": 95,
-  "max_range_m": 110,
+  "max_range_m": 40,
   "damage": 180,
   "arcing": true,
-  "gravity_mult": 3.0,
+  "gravity_mult": 7.3,
   "max_elevation_deg": 35,
   "min_elevation_deg": -10,
   "default_ammo": "he",
@@ -19,7 +19,7 @@
   },
   "ammo": {
     "he": {
-      "pen_mm_flat": 45,
+      "pen_mm": 45,
       "damage_mult": 1.0
     }
   },
@@ -55,7 +55,7 @@
     "gravity_mult",
     "max_elevation_deg",
     "min_elevation_deg",
-    "ammo.he.pen_mm_flat",
+    "ammo.he.pen_mm",
     "ammo.he.damage_mult",
     "dispersion.base_deg",
     "dispersion.moving_add_deg",
@@ -64,5 +64,5 @@
     "historical.reload_s",
     "historical.ammo_stowage"
   ],
-  "note": "CS gun of the Churchill VIII (config cs_95). HE only. Copies kwk_105_pz4 / m4_105: arcing, gravity_mult 3.0, flat pen 45 (a little below the 105's 50: smaller shell), damage 180 (between the 3-inch's 140 and the 105's 200), 6.5 s reload (7.0 for the 105), 95 m/s (real 330 m/s; 'howitzer' bot class <= 100). The real elevation is +30 / -5; the game uses -10 / +35 like the 105s so the lob reaches max_range_m. No barrel_length_m: the muzzle is set by the Churchill configuration shape.muzzle (2.5 m from the pivot, estimated; the real tube is 2.04 m plus the mantlet)."
+  "note": "CS gun of the Churchill VIII (config cs_95). HE only. Copies kwk_105_pz4 / m4_105: arcing, gravity_mult 3.0, flat pen 45 (a little below the 105's 50: smaller shell), damage 180 (between the 3-inch's 140 and the 105's 200), 6.5 s reload (7.0 for the 105), 95 m/s (real 330 m/s; 'howitzer' bot class <= 100). The real elevation is +30 / -5; the game uses -10 / +35 like the 105s so the lob reaches max_range_m. No barrel_length_m: the muzzle is set by the Churchill configuration shape.muzzle (2.5 m from the pivot, estimated; the real tube is 2.04 m plus the mantlet). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). gravity_mult baked: the old short-preset lob (x110/45)."
 }

@@ -107,11 +107,11 @@ func test_a_real_shell_cancels_the_repair() -> void:
 	t.econ.slot_item[0] = "repair_kit"
 	t.econ.slot_count[0] = 1
 	t.hp = 100
-	SimTestUtil.place(m, 0, Vector2(-30, 0), 90.0)
-	SimTestUtil.place(m, 1, Vector2(30, 0), 270.0)   # its front faces the shooter
+	SimTestUtil.place(m, 0, Vector2(-20, 0), 90.0)
+	SimTestUtil.place(m, 1, Vector2(20, 0), 270.0)   # its front faces the shooter (40 m: inside the gun range, ADR 0045)
 	m.step({1: EconomyTestUtil.item_cmd(0)})
 	assert_true(t.econ.repair_active())
-	var cmd := TankCommand.make(0.0, 0.0, Vector2(30, 0), true)
+	var cmd := TankCommand.make(0.0, 0.0, Vector2(20, 0), true)
 	var events: Array[SimEvent] = []
 	for i in 150:
 		events.append_array(m.step({0: cmd}))
@@ -186,7 +186,7 @@ func _bino_setup() -> Match:
 	var m := _match([["binoculars", 1]])
 	var vision := m.state.tanks[0].def.vision_m
 	SimTestUtil.place(m, 0, Vector2(-90, 0), 90.0)
-	SimTestUtil.place(m, 1, Vector2(-90 + vision + 15.0, 0), 270.0)   # 15 m beyond the normal sight
+	SimTestUtil.place(m, 1, Vector2(-90 + vision + 8.0, 0), 270.0)   # 8 m beyond the normal sight (the bonus is +15 m)
 	return m
 
 
@@ -205,9 +205,9 @@ func test_binoculars_switch_on_after_the_still_delay_and_extend_the_real_sight()
 	var bino := EconomyTestUtil.of(events, &"binoculars")
 	assert_eq(bino.size(), 1)
 	assert_eq(bino[0].data["on"], true)
-	assert_eq(Items.sight_bonus(t), 30.0)
-	assert_eq(Vision.own_range(m.state, t), t.def.vision_m + 30.0)
-	assert_true(Vision.can_see(m.state, 0, 1), "the enemy at +15 m is seen now")
+	assert_eq(Items.sight_bonus(t), 15.0)
+	assert_eq(Vision.own_range(m.state, t), t.def.vision_m + 15.0)
+	assert_true(Vision.can_see(m.state, 0, 1), "the enemy at +8 m is seen now")
 	assert_true(Vision.team_visible_enemies(m.state, 0).has(1), "the team's sight too (fog, spotting)")
 	assert_false(Vision.can_see(m.state, 1, 0), "only the viewer's own range grows")
 

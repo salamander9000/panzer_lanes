@@ -276,7 +276,7 @@ func test_the_bot_reports_what_hvap_would_do_from_the_armour_model() -> void:
 	setup.add_seat(1, "t_heavy")
 	var db := SimTestUtil.new_db({
 		"gun_mut": func(g: Dictionary) -> void:
-			g["ammo"]["apcr"] = {"pen_mm": {"0": 400, "100": 380, "200": 360}, "damage_mult": 1.0},
+			g["ammo"]["apcr"] = {"pen_mm": 400, "damage_mult": 1.0},
 		"tank_mut": func(_id: String, d: Dictionary) -> void:
 			d["armour"]["front"]["mm"] = 200})
 	var m := Match.new(db, setup, 1)

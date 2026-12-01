@@ -316,13 +316,14 @@ static func resolve(pen: float, face_mm: float, slope_rad: float, h_rad: float, 
 
 
 ## What a shot of [param gun] would do at [param distance_m] to [param face] of [param tank] (one armour set for hull and
-## turret, ADR 0023) with impact angle [param h_rad]; same dictionary as [method resolve], face multiplier included.
+## turret, ADR 0023) with impact angle [param h_rad]; same dictionary as [method resolve], face multiplier included. [param distance_m] is
+## unused (penetration is flat, ADR 0045), kept for the callers.
 ## [param ammo] "" = the gun's `default_ammo`. For the HUD and bots.
-static func expected(gun: GunDef, distance_m: float, tank: TankDef, face: String, h_rad: float,
+static func expected(gun: GunDef, _distance_m: float, tank: TankDef, face: String, h_rad: float,
 		rules: ArmourRules, ammo: String = "") -> Dictionary:
 	var kind := gun.default_ammo if ammo == "" else ammo
 	var plate := tank.plate(face)
-	return resolve(gun.pen_at(distance_m, kind), plate.x, plate.y, h_rad, gun.base_damage(kind), rules, face, kind)
+	return resolve(gun.pen_of(kind), plate.x, plate.y, h_rad, gun.base_damage(kind), rules, face, kind)
 
 
 ## What a shot of [param gun] fired from [param shooter_pos] (pass [method TankState.muzzle]: the shell starts there, so the

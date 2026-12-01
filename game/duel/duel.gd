@@ -44,9 +44,9 @@ extends Node3D
 ## the player (seat 0, his own tank and loadout) + bot allies vs bots that drive stock tanks of the chosen Tier (`--tier=N`, the Tier option of the panel;
 ## role-mixed, picked from the seed, [MatchTeams.make_skirmish_setup]). Tanks respawn after a fixed time; the first team to the kill score wins
 ## (`match_ended`, the HUD banner YOU WIN / YOU LOSE, R restarts); the top strip shows the score ([TopStrip]: kills, the target, the clock).
-## **Engagement range (ADR 0043):** the start panel's Range option (Duel and Skirmish) or `--range=short|medium|long` ([member _range]) sets `MatchSetup.range_preset`:
-## sight, every gun's range, the bots' distances and the ability distances scale in the sim (`rules/ranges.json`, [RangePresets]); Skirmish starts with
-## `short`, every other mode with `long` (today's numbers; `--range=` wins over the mode's default in the modes that show the option, Duel and Skirmish; a lane match is always `long`). The follow camera's default zoom follows the sight of
+## **Engagement range (ADR 0043, 0045):** the start panel's Range option (every mode) or `--range=short|medium|long` ([member _range]) sets `MatchSetup.range_preset`:
+## sight, every gun's range, the bots' distances and the ability distances scale in the sim (`rules/ranges.json`, [RangePresets]); every mode starts with
+## `short` (the data's game scale, 50 m sight; `--range=` wins over the mode's default in every mode; medium / long are for comparison). The follow camera's default zoom follows the sight of
 ## the presets with `camera_fit` ([method CameraRig.set_sight]). A restart (R, the pause menu's Apply) keeps the preset.
 ## **Teams (B127):** Mode Match has a Teams option (`duel.json` `teams`, default `5v5`; `--teams=1v1|3v3|5v5`): the player is seat 0 on team 0, seat 1 is
 ## the opponent pick on the other side, the other seats take their side's tier 0 tanks ([MatchTeams], [MatchSeats]); every seat but the player's is a
@@ -209,7 +209,7 @@ func _ready() -> void:
 	var skirmish_cfg: Dictionary = duel_cfg.get("skirmish", {})
 	_tier = int(skirmish_cfg.get("default_tier", _tier))
 	var autostart := _parse_args()
-	if _range_arg == "" or _match_mode:   # the preset follows the final mode (--mode= came with the other arguments); a lane match has no Range option: `--range=` does not apply
+	if _range_arg == "":   # the preset follows the final mode (--mode= came with the other arguments); `--range=` wins in every mode (ADR 0045)
 		_range = RangePresets.default_for(_db, "skirmish" if _skirmish else ("match" if _match_mode else "duel"))
 	if _skirmish and not skirmish_cfg.is_empty():   # the Mode picks its map and Teams default unless the command line named them
 		if not _map_arg:

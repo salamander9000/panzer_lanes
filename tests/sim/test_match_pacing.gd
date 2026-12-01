@@ -30,6 +30,7 @@ func after_each() -> void:
 ## A 1v1 match with the structures quiet and the tanks parked at (0, -140) / (0, 140).
 func _match(seed: int = 1) -> Match:
 	var s := MatchSetup.new()
+	s.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	s.map_id = "lanes_01"
 	s.start = "hq"
 	s.match_rules = true
@@ -543,6 +544,7 @@ func test_the_validator_checks_the_pacing_keys() -> void:
 
 func test_a_hurt_bot_recalls_to_the_hq_fountain_heals_there_and_has_no_lockout() -> void:
 	var setup := MatchSeats.make_setup(_db, "lanes_01", 2, ["germany", "allies"])
+	setup.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	var m := Match.new(_db, setup, 1)
 	assert_eq(m.errors, PackedStringArray(), "match setup")
 	m.state.match_rules = MatchRules.from_dict(_rules_dict(), 30)
@@ -574,6 +576,7 @@ func test_a_hurt_bot_recalls_to_the_hq_fountain_heals_there_and_has_no_lockout()
 ## `{recalled, healing, bot, tank, ticks}`.
 func _hq_recall(seat: int, mutate: Callable = Callable()) -> Dictionary:
 	var setup := MatchSeats.make_setup(_db, "lanes_01", 5, ["germany", "allies"])
+	setup.range_preset = "long"   # lane match at the old 100 m scale until step 2 of ADR 0045
 	var m := Match.new(_db, setup, 1)
 	m.state.match_rules = MatchRules.from_dict(_rules_dict(), 30)
 	if mutate.is_valid():

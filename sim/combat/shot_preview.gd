@@ -120,7 +120,7 @@ static func predict_hit(view: MatchState, shooter: TankState, pv: Dictionary, ru
 	var ammo := mods.prep_ammo if mods.prep_ammo != "" else gun.default_ammo
 	var face: String = pv["hit_face"]
 	var distance: float = pv["hit_distance_m"]
-	var pen := gun.pen_at(distance, ammo)
+	var pen := gun.pen_of(ammo)
 	var plate := target.def.plate(face)
 	var res := Armour.resolve(pen, plate.x, plate.y, float(pv["hit_h"]), gun.base_damage(ammo), rules.armour, face, ammo)
 	return {"hit": true, "target": target.id, "part": pv["hit_part"], "face": face, "h": pv["hit_h"], "distance": distance,

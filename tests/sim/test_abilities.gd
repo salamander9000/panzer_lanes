@@ -209,7 +209,7 @@ func test_hvap_needs_an_apcr_table() -> void:
 
 
 func _apcr_gun(g: Dictionary) -> void:
-	g["ammo"]["apcr"] = {"pen_mm": {"0": 250, "100": 200, "200": 150}, "damage_mult": 1.0}
+	g["ammo"]["apcr"] = {"pen_mm": 250, "damage_mult": 1.0}
 
 
 # --- events and statuses ---------------------------------------------------------------------------------------

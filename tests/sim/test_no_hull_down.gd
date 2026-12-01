@@ -117,7 +117,7 @@ func test_high_obstacles_still_stop_flat_shells_below_their_height() -> void:
 func test_the_arc_checks_ignore_low_walls_and_respect_high_ones() -> void:
 	var lob := func(g: Dictionary) -> void:
 		g["shell_speed_mps"] = 110
-		g["max_range_m"] = 110
+		g["max_range_m"] = 100
 		g["arcing"] = true
 		g["gravity_mult"] = 3.5
 		g["max_elevation_deg"] = 20

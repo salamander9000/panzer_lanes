@@ -4,7 +4,7 @@
   "caliber_mm": 57,
   "reload_s": 3.6,
   "shell_speed_mps": 250,
-  "max_range_m": 110,
+  "max_range_m": 50,
   "damage": 85,
   "arcing": false,
   "max_elevation_deg": 20,
@@ -18,7 +18,8 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": {
+      "pen_mm": 100,
+      "pen_mm_table_ref": {
         "0": 105,
         "50": 94,
         "100": 82,
@@ -97,7 +98,8 @@
     "dispersion.recovery_s",
     "ammo.ap.damage_mult",
     "historical.reload_s",
-    "historical.pen_mm_by_m"
+    "historical.pen_mm_by_m",
+    "ammo.ap.pen_mm"
   ],
-  "note": "Stock gun of the Crusader III (family crusader, configuration gun_57). The brief named the Mk V; the Crusader III really carried the Mk III (L/43), so the historical block is the Mk III (792-853 m/s) and the Mk V figures are in the muzzle_velocity_note. One game ammo: the uncapped / capped AP as a single 'ap' row (APDS, APCR and HE not modelled). The game table is the plain 30 deg conversion (x1.155) of the interpolated row, rounded: 105 / 94 / 82 / 70 / 61 at game 0 / 50 / 100 / 150 / 200 m; no balancing boost. The 75 mm M3 table (92 / 84 / 76 / 69 / 62) carries the balancer's +12 % so the 6-pdr is stronger up close and equal at 150-200 m. Damage 85, reload 3.6 s (real 10-12 rpm, loaded by the commander), a tighter moving spread (British tanks fired on the move with a shoulder-controlled gun; E quick_lay is the Crusader's trait). barrel_length_m 2.9 = ring-to-muzzle on the Crusader III (hull nose 2.99 m ahead of the hull centre, turret pivot +0.25, muzzle about 0.15 m past the nose): estimated."
+  "note": "Stock gun of the Crusader III (family crusader, configuration gun_57). The brief named the Mk V; the Crusader III really carried the Mk III (L/43), so the historical block is the Mk III (792-853 m/s) and the Mk V figures are in the muzzle_velocity_note. One game ammo: the uncapped / capped AP as a single 'ap' row (APDS, APCR and HE not modelled). The game table is the plain 30 deg conversion (x1.155) of the interpolated row, rounded: 105 / 94 / 82 / 70 / 61 at game 0 / 50 / 100 / 150 / 200 m; no balancing boost. The 75 mm M3 table (92 / 84 / 76 / 69 / 62) carries the balancer's +12 % so the 6-pdr is stronger up close and equal at 150-200 m. Damage 85, reload 3.6 s (real 10-12 rpm, loaded by the commander), a tighter moving spread (British tanks fired on the move with a shoulder-controlled gun; E quick_lay is the Crusader's trait). barrel_length_m 2.9 = ring-to-muzzle on the Crusader III (hull nose 2.99 m ahead of the hull centre, turret pivot +0.25, muzzle about 0.15 m past the nose): estimated. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
 }

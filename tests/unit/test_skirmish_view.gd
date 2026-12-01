@@ -205,10 +205,10 @@ func test_the_end_banner_of_a_kill_score_win_and_loss() -> void:
 
 # --- engagement range (ADR 0043; rules/ranges.json) ---------------------------------------------------------------
 
-func test_the_start_panel_has_a_range_option_that_follows_the_mode_default() -> void:
+func test_the_start_panel_has_a_range_option_in_every_mode_that_starts_at_the_game_scale() -> void:
 	var panel := _panel()
 	assert_eq(panel._range.item_count, 3, "Short, Medium, Long")
-	assert_eq(panel.selected_range(), "long", "Duel starts with long")
+	assert_eq(panel.selected_range(), "short", "Duel starts with short (ADR 0045)")
 	assert_true(panel._range.visible)
 	_pick_mode(panel, "skirmish")
 	assert_eq(panel.selected_range(), "short", "Skirmish starts with short")
@@ -217,15 +217,15 @@ func test_the_start_panel_has_a_range_option_that_follows_the_mode_default() -> 
 	panel._range.item_selected.emit(1)
 	assert_eq(panel.selected_range(), "medium")
 	_pick_mode(panel, "duel")
-	assert_eq(panel.selected_range(), "long", "back in Duel: its own entry")
+	assert_eq(panel.selected_range(), "short", "back in Duel: its own entry")
 	_pick_mode(panel, "skirmish")
 	assert_eq(panel.selected_range(), "medium", "a pick in a mode is kept for that mode")
 	_pick_mode(panel, "match")
-	assert_false(panel._range.visible, "a lane match keeps long: no option")
-	assert_eq(panel.selected_range(), "long")
+	assert_true(panel._range.visible, "the lane match has the Range option too (ADR 0045)")
+	assert_eq(panel.selected_range(), "short")
 
 
-func test_a_range_argument_is_the_start_entry_of_duel_and_skirmish_not_of_a_lane_match() -> void:
+func test_a_range_argument_is_the_start_entry_of_every_mode() -> void:
 	var duel_cfg: Dictionary = _db.view("duel")
 	var panel: StartPanel = autofree(StartPanel.new())
 	panel.match_start = String(duel_cfg["match_start"])
@@ -238,10 +238,10 @@ func test_a_range_argument_is_the_start_entry_of_duel_and_skirmish_not_of_a_lane
 	_pick_mode(panel, "skirmish")
 	assert_eq(panel.selected_range(), "medium")
 	_pick_mode(panel, "match")
-	assert_eq(panel.selected_range(), "long", "a lane match has no Range option: --range= does not reach it")
+	assert_eq(panel.selected_range(), "medium", "--range= reaches the lane match too")
 
 
-func test_the_duel_builds_its_setup_with_the_range_and_a_skirmish_starts_short() -> void:
+func test_the_duel_builds_its_setup_with_the_range_and_every_mode_starts_short() -> void:
 	var duel := _fresh_duel()
 	await get_tree().process_frame
 	var panel: StartPanel = duel._start_panel
@@ -249,14 +249,15 @@ func test_the_duel_builds_its_setup_with_the_range_and_a_skirmish_starts_short()
 	panel._opponent.select(Opponent.index_of("normal"))
 	duel._on_start_requested("pz4g", "m4_75", "hq", "normal")
 	assert_eq(duel._range, "short")
-	assert_eq(duel._match.rules.range_scale, 45.0 / 110.0)
-	assert_almost_eq(duel._match.state.tanks[0].def.vision_m, 45.0, 1e-9, "short: the sight is the gun reach")
+	assert_eq(duel._match.rules.range_scale, 1.0, "short: the data as written")
+	assert_almost_eq(duel._match.state.tanks[0].def.vision_m, 50.0, 1e-9, "short: the sight of the game scale")
 	assert_lte(duel._match.state.tanks[0].def.gun.max_range_m, duel._match.state.tanks[0].def.vision_m + 1e-9)
 	var def_rect: Vector2 = duel._cam.rect_at(float(_db.view("camera")["follow"]["zoom_default"]))
 	assert_gte(def_rect.y, 2.0 * duel._match.state.tanks[0].def.vision_m, "the default zoom holds the sight circle")
 	duel._back_to_start()
 	_pick_mode(panel, "duel")
+	panel._range.select(2)
 	duel._on_start_requested("pz4g", "m4_75", "headon", "normal")
 	assert_eq(duel._range, "long")
-	assert_eq(duel._match.rules.range_scale, 1.0)
+	assert_eq(duel._match.rules.range_scale, 2.0)
 	assert_eq(duel._cam.rect_at(float(_db.view("camera")["follow"]["zoom_default"])), Vector2(_db.view("camera")["follow"]["zoom_rects_m"]["default"][0], _db.view("camera")["follow"]["zoom_rects_m"]["default"][1]), "long: the data rectangle")

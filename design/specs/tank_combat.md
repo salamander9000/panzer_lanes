@@ -12,9 +12,9 @@ like a bounce. Easy to learn: no weak-spot memorising, no random instant kills.
 ## Scale (arcade)
 
 Real ranges and shell speeds are too big and fast for this camera. Game scale: tanks at real size (~5-7 m long),
-typical fight 40-70 m, max gun range ~100-110 m, no longer than the sight range (~100 m,
-[ADR 0016](../decisions/0016-fair-view-vision-range.md)), shell speed 150-300 m/s (visible tracer, slight lead needed
-at range). Penetration tables are keyed by **game** distance (see data mapping below).
+typical fight 20-45 m, max gun range 35-50 m by class, no longer than the sight range (50 m,
+[ADR 0016](../decisions/0016-fair-view-vision-range.md), [ADR 0045](../decisions/0045-short-range-is-the-game-scale-flat-penetration.md): the short scale is the
+game's scale), shell speed 150-300 m/s (visible tracer, slight lead needed at range). Penetration is flat (no distance table in play; "Game scale, gun range classes and flat penetration" below).
 
 ## Movement (sim/tank/movement.gd)
 
@@ -32,7 +32,7 @@ Per tank data (`data/tanks/*.json`, `mobility`): `max_fwd_mps`, `max_rev_mps`, `
 
 - Turret yaw turns toward `aim_point` at `traverse_dps` (data); hull rotation carries the turret with it.
 - Casemate tanks: `gun_arc_deg` (e.g. +-12 deg) relative to the hull; outside it the gun stops at the limit.
-- Gun data (`data/guns/*.json`): `reload_s`, `shell_speed_mps`, `damage`, `pen_mm` table by game distance, `ammo`
+- Gun data (`data/guns/*.json`): `reload_s`, `shell_speed_mps`, `damage`, `pen_mm` (one flat number per ammo since ADR 0045; the old by-distance table is `pen_mm_table_ref`), `ammo`
   types (`ap` default; `apcr`: more pen near, falls off faster; `he`: low pen, splash), `dispersion_deg` (small,
   deterministic from the match rng; grows while moving and for a short time after turning the turret fast).
 - Fire when loaded and `fire` is set: spawn a shell at the muzzle (turret pivot + barrel length along turret yaw),
@@ -111,7 +111,7 @@ built in 2.2); the hit boxes still decide the face (a turret hit uses the turret
 **Current rule: [ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md)** (piecewise-linear curve, chip 10 %, HE floor 30 %, no hull-down;
 low walls block movement only). The table below is the original Phase 1 rule.
 
-`r = pen_at_distance / eff` (with ammo modifiers).
+`r = pen / eff` (with ammo modifiers; `pen` is flat since ADR 0045, it was `pen_at_distance`).
 
 | Result | Rule (data `rules/armour.json`) | Damage |
 |---|---|---|
@@ -553,25 +553,37 @@ configurations); single-mount guns (kwk36_l45_37, m6_37, m2hb_twin, qf2_40, qf6_
 tank file does. Test: `test_loadouts.gd` `test_configuration_barrel_beats_the_gun_file_barrel`. Gun elevation is still
 per gun file (B145).
 
-### Engagement-range presets (ADR 0043, `rules/ranges.json`, `sim/core/range_presets.gd`)
+### Game scale, gun range classes and flat penetration (ADR 0045, supersedes the pen-by-distance tables in play)
 
-- **Two factors per preset**: `range_scale = reach_m / reference_reach_m` (short 45 / 110 = 0.409, medium 70 / 110 = 0.636, long 1.0 exactly) and `sight_scale = sight_m /
-  reference_sight_m` (short 45 / 100 = 0.45, medium 70 / 100 = 0.70, long 1.0 exactly). `MatchSetup.range_preset` (default `long`; `Match.check_setup` refuses an unknown id, and any
-  but `long` in the lane match, whose bots and wave units are not scaled) gives `SimRules.range_scale` and `SimRules.sight_scale`. **Gun range <= sight** (ADR 0016) holds in
-  every preset: at short and medium the preset's `sight_m` equals its `reach_m` (the longest gun, 110 m in the data, reaches exactly as far as its tank sees; a validator rule says
-  `sight_m` is not below `reach_m` there); only `long`, today's data, keeps its 110 m guns and 100 m sight. `sight_scale` scales: **sight** (`vision_default_m` and a tank's own `vision_m`,
-  `TankDef.from_dicts`), the crew skill **Eagle Eye** (`sight_add_m` x `sight_scale`, `TankDef.apply_crew`: +12 m at rank 3 is +5.4 m at short; with it the sight may pass the gun reach,
-  never fall below it), the **binoculars** bonus (`ItemDef.from_dict`, `EconomyRules.from_db(db, hz, sight_scale)`), and the sight-type ability numbers (`ranges.json` `sight_scaled`:
-  Observe's `sight_add_m`, `blinded.blind_sight_m`, `ambushed.sight_cap_m`). `range_scale` scales **every gun's `max_range_m`** (`GunDef.from_dict`; no gun reaches past the preset's
-  `reach_m`), the Smoke Shell's `range_m` (`ability_scaled`, also capped by the gun), the arc gravity and the bots' bands. Smoke radii and the Repair Aura radius stay. Penetration tables
-  stay keyed by game metres (a shot at 45 m pens as a shot at 45 m before). The sim reads no preset elsewhere. `long` multiplies by 1.0: duels, batches and all pinned hashes did not move.
-- **Arcing guns** (data `arcing`: the L/24 75 and the 105 / 95 / 3-inch / 150 howitzers) get their gravity multiplied by `k ^ -arc_gravity_exp` = 1 / k (2.4 at short, 1.57 at medium;
-  `SimRules.arc_gravity_mult`, `GunDef.from_dict`) because with the data gravity a lob that reaches 45 m flies at ~8 deg and peaks ~3 m: it hits the 2.5 m `wall_mid` 9 m
-  before its target from every distance (checked first, `Ballistics.predict` on `skirmish_01`). With 1 / k the lob keeps the shape of the 110 m lob in proportion (the 105 needs
-  25 deg at 44 m, within its +35 limit; the L/24's +20 limit caps its reach at ~k x 110 m, still reaching 44 m). Result (`tests/sim/test_range_presets.gd`): at **short** the L/24
-  clears a 2.5 m wall 9 m in front of its target from 30 m on, the howitzers from 25 m on, all up to 44 m; at medium from ~45 m (the L/24 from 45 m). Closer than ~15-20 m a lob cannot clear
-  a wall (nor could it at long range: the arc is too flat for a close target); the bots' arc classes are scaled the same way (stand 45 / 48 m -> 18-20 m).
-- Tests: `tests/sim/test_range_presets.gd` (factors, sight, `gun max_range <= sight` for every gun and tank on short and medium also with Eagle Eye rank 3, long identical to the unscaled defs, a short match then a long one from the same DataDB leaves no trace, Eagle Eye / binoculars / ability scaling, the lane match refuses a non-long preset, arcs over the wall).
+- **Flat penetration**: `ammo.<kind>.pen_mm` is ONE number per gun and ammo (`ap`, `apcr`, `heat`, `he`), the same at every distance (`GunDef.pen_of(kind)`; `pen_at(distance, kind)`
+  stays as a compatible wrapper that ignores the distance). The value is the old table at **25 m** (linear between its 0 and 50 keys, rounded to an integer; `estimated`), so the matchups
+  barely moved (kwk40_l43 110, kwk40_l48 117, kwk36_l56 133, kwk39_l60 74, m1a1_76 108 / APCR 190, m7_3in 108, qf6_57 100, m3_75 / qf75 88, m6_37 64, kwk36_l45_37 36, qf2_40 58,
+  kwk38 35, m2hb_twin 22; HEAT / HE as before: kwk37_l24 100, howitzers 40-60). The old distance table stays in the file as `ammo.<kind>.pen_mm_table_ref` (reference only, the sim never
+  reads it; the validator still checks its shape). The old `pen_mm_flat` key is gone (`pen_mm` is a number for every ammo). Wave units' and bunkers' guns (`units/*.json`
+  `weapon.gun.ammo.ap`) follow the same rule (`UnitDef` builds a `GunDef`). The +-10 % pen spread (`armour.json` `pen_spread_frac`) and the damage curve (ADR 0032) are unchanged. Nothing in
+  `sim/ai` reasoned about pen by range (the bots evaluate the shot through `Armour.expected_vs_tank`, which now has no distance term): nothing to remove.
+- **Gun range by class** (`max_range_m`, all `estimated`, first guesses): long guns **50 m** (kwk40_l43 / l48, m1a1_76, m7_3in, qf6_57, kwk39_l60, kwk36_l56 = the 88, TD guns), standard
+  guns **45 m** (m3_75, qf75, m6_37, kwk36_l45_37, qf2_40), short guns / howitzers **40 m** (kwk37_l24, kwk_105_pz4, m4_105, stuh42_105, stuh43_150, qf95_how, qf3in_how), autocannons and
+  MGs **35 m** (kwk38_l55_20, m2hb_twin). Tank sight is **50 m** (`rules/sim.json vision.default_m`); gun range <= sight (ADR 0016) is a validator rule (`_check_gun_ranges_vs_sight`)
+  and a test. Wave units / structures: sight 45 (trucks 40, bunkers and the HQ 50), weapons 35-50 m (at_bunker 50, pillbox 45, AT half-tracks and the 37 mm car 40, MG half-tracks and the
+  20 mm car 35), never beyond their own sight or a tank's.
+
+### Engagement-range presets (ADR 0043, 0045, `rules/ranges.json`, `sim/core/range_presets.gd`)
+
+- **The data is the game scale.** `short` = both multipliers 1.0: nothing is scaled, it is the default of every mode (duel, skirmish, lane match). `medium` (range x1.4, sight x1.4) and
+  `long` (x2.0 / x2.0) stay selectable for comparison only (start panel Range, `--range=`); `range_mult <= sight_mult` in every preset (validator), so gun range <= sight holds under every
+  preset. Presets carry `{label, range_mult, sight_mult, camera_fit}` (the old `reach_m` / `sight_m` / `reference_*` keys are gone).
+- `MatchSetup.range_preset` (default `short`; `Match.check_setup` refuses an unknown id; the lane match accepts every preset) gives `SimRules.range_scale` (= `range_mult`) and
+  `SimRules.sight_scale` (= `sight_mult`). `sight_scale` scales: **sight** (`vision_default_m`, a tank's own `vision_m` (`TankDef.from_dicts`), a wave unit's / structure's `sight_m`
+  (`UnitDef.from_dict`)), the crew skill **Eagle Eye** (`sight_add_m` x `sight_scale`, `TankDef.apply_crew`; data now 2 / 4 / 6 m per rank), the **binoculars** bonus (15 m,
+  `ItemDef.from_dict`), and the sight-type ability numbers (`ranges.json` `sight_scaled`: Observe's `sight_add_m` 12, `blinded.blind_sight_m` 10, `ambushed.sight_cap_m` 30).
+  `range_scale` scales **every gun's `max_range_m`** (`GunDef.from_dict`, tanks and units), the Smoke Shell's `range_m` (32, `ability_scaled`, also capped by the gun), the arc gravity and the
+  bots' bands (`ai_scaled`). Smoke radii and the Repair Aura radius stay. Penetration is not scaled. The sim reads no preset elsewhere.
+- **Arcing guns** (data `arcing`: the L/24 75 and the 105 / 95 / 3-inch / 150 howitzers) have the old short-preset gravity **baked into the data** (`gravity_mult` = old x 110/45: L/24 8.6, kwk_105 /
+  m4_105 / qf95 / qf3in 7.3, stuh42 6.1, stuh43 5.9), so factor 1 is the lob that cleared a 2.5 m wall from ~25-30 m. Medium / long multiply the gravity by `range_mult ^ -arc_gravity_exp` = 1 / range_mult
+  (`SimRules.arc_gravity_mult`, `GunDef.from_dict`; x0.71 at medium, x0.5 at long). With the 40 m range of the short guns the lob is a little flatter than before (L/24 ~17 deg at its 40 m).
+- Tests: `tests/sim/test_range_presets.gd` (factors, sight, `gun max_range <= sight` for every gun and tank on every preset also with Eagle Eye rank 3, a short match then a long one from the same DataDB leaves no trace,
+  Eagle Eye / binoculars / ability scaling, a lane match accepts the presets, arcs over the wall), `tests/sim/test_flat_pen.gd` (flat pen, class ranges, unit ranges).
 
 ### No friendly fire (ADR 0034 amendment, David 2026-12-01, closes B112)
 

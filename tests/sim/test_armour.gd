@@ -260,31 +260,37 @@ func test_ricochet_uses_slope_in_theta() -> void:
 	assert_eq(r["result"], "ricochet")
 
 
-# --- gun pen table and the HUD query -------------------------------------------------------------------------
+# --- flat gun pen and the HUD query (ADR 0045) --------------------------------------------------------------
 
-func test_pen_at_is_piecewise_linear_and_clamped() -> void:
+func test_pen_is_flat_at_every_distance() -> void:
 	var m := SimTestUtil.new_match()
 	var gun: GunDef = m.defs[0].gun
-	assert_eq(gun.pen_at(0.0), 150.0)
-	assert_eq(gun.pen_at(100.0), 100.0)
-	assert_almost_eq(gun.pen_at(50.0), 125.0, 1e-9)
-	assert_almost_eq(gun.pen_at(150.0), 75.0, 1e-9)
-	assert_eq(gun.pen_at(-5.0), 150.0, "clamped below")
-	assert_eq(gun.pen_at(1000.0), 50.0, "clamped above")
+	assert_eq(gun.pen_of(), 140.0)
+	for d: float in [0.0, 5.0, 50.0, 150.0, 1000.0, -5.0]:
+		assert_eq(gun.pen_at(d), 140.0, "pen_at(%s) is the flat value" % d)
 	assert_eq(gun.pen_at(10.0, "he"), 0.0, "ammo the gun does not have")
+	assert_eq(gun.pen_of("he"), 0.0)
+	gun.pen_mult = 1.1
+	assert_almost_eq(gun.pen_of(), 154.0, 1e-9, "the balance knob still scales it")
 
 
 func test_expected_matches_resolve() -> void:
 	var m := SimTestUtil.new_match()
 	var gun: GunDef = m.defs[0].gun
+	gun.pen_mult = 100.0 / 140.0   # (flat pen, ADR 0045: the knob picks the pen, the distance does not matter)
 	var e := Armour.expected(gun, 100.0, m.defs[1], "front", 0.0, m.rules.armour)
-	assert_eq(e["result"], "pen", "pen 100 vs 100 mm at 100 m, square on")
+	assert_eq(e["result"], "pen", "pen 100 vs 100 mm, square on")
+	assert_eq(Armour.expected(gun, 5.0, m.defs[1], "front", 0.0, m.rules.armour)["result"], "pen", "the same at 5 m")
+	gun.pen_mult = 50.0 / 140.0
 	var e2 := Armour.expected(gun, 200.0, m.defs[1], "front", 0.0, m.rules.armour)
 	assert_eq(e2["result"], "chip", "pen 50 vs 100 mm: r = 0.5, below the last curve point 0.7")
+	gun.pen_mult = 100.0 / 140.0
 	var e2c := Armour.expected(gun, 100.0, m.defs[1], "front", deg_to_rad(20), m.rules.armour)
 	assert_eq(e2c["result"], "partial", "pen 100 vs 100 / cos 20 = 106 mm: r = 0.94")
+	gun.pen_mult = 50.0 / 140.0
 	var e2b := Armour.expected(gun, 200.0, m.defs[1], "front", deg_to_rad(30), m.rules.armour)
 	assert_eq(e2b["result"], "chip", "pen 50 vs 100 / cos 30 = 115 mm: r = 0.43")
+	gun.pen_mult = 1.0
 	var e3 := Armour.expected(gun, 0.0, m.defs[1], "rear", deg_to_rad(60), m.rules.armour)
 	assert_eq(e3["result"], "pen", "rear 20 mm")
 
@@ -509,7 +515,7 @@ func test_expected_for_an_he_gun_gives_the_resolve_number() -> void:
 	var m := SimTestUtil.new_match()
 	var gun: GunDef = m.defs[0].gun
 	var he := GunDef.AmmoDef.new()
-	he.flat_pen = 50.0
+	he.pen = 50.0
 	he.damage_mult = 1.0
 	gun.ammo["he"] = he
 	gun.default_ammo = "he"
