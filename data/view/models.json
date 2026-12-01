@@ -23,6 +23,16 @@
       "offset_m": [0.0, 0.0, 0.0],
       "team_plate_position_m": [-0.10, 0.65, 0.03],
       "team_plate_size_m": [0.50, 0.35]
+    },
+    "pz3": {
+      "scene": "res://assets/models/tanks/pz3.glb",
+      "offset_m": [0.0, 0.0, 0.0],
+      "team_plate_position_m": [0.0, 0.59, -0.22]
+    },
+    "matilda2": {
+      "scene": "res://assets/models/tanks/matilda2.glb",
+      "offset_m": [0.0, 0.0, 0.0],
+      "team_plate_position_m": [0.0, 0.74, -0.4]
     }
   },
   "shimmer": {
