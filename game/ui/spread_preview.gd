@@ -13,7 +13,7 @@ extends RefCounted
 ##
 ## **Sampling**: `yaw_rays` x `vertical_rays` rays on an even grid over the cone (both ends included: `-1 .. +1` times the cone;
 ## the vertical count is made odd so the middle row is the zero elevation error). A ray is blocked by the same rule as the aim line
-## ([method ShotPreview.preview]: a high or low obstacle, a wreck or an ally stops it more than `path_margin_m` short of the aim
+## ([method ShotPreview.preview]: a high or low obstacle or an ally stops it more than `path_margin_m` short of the aim
 ## distance).
 
 ## The names `spread_preview.mode` may take.

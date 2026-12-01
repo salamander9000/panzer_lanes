@@ -496,7 +496,7 @@ var cmd: TankCommand = bot.command_for_tick(match)          # once per tick befo
 - **Unit gunnery** (`BotUnitGun`, only while the duel has no tank in range): target by `unit_priority` then distance among what the team sees within
   fire range (the HQ only while it can be damaged); aim point = the unit's centre with the flight-time lead (a player's shot at a unit is aimed at
   `default_aim_height_m`, `ShellAim` snaps to tanks only); fires when loaded, the turret is on it, the bloom is low and `ShotPreview` (team view) ends on an
-  enemy unit / tank or the target structure's obstacle: never when it ends on a house, a wreck or rubble. A shell passes through allies (no friendly fire, ADR 0034 amendment, B112 closed): the bots
+  enemy unit / tank or the target structure's obstacle: never when it ends on a house or rubble (a wreck stops no shell, ADR 0043). A shell passes through allies (no friendly fire, ADR 0034 amendment, B112 closed): the bots
   fire through an ally in the line, the duel's blocked-path rule (and its line sidestep) only knows houses and wrecks.
 - **Recall and heal**: below `recall_hp_frac` (0.3 / 0.35 / 0.38, above the duel's retreat 0.1 / 0.25 / 0.3) it goes to the nearest depot the team holds (ring heals
   `depot_heal_per_s`) and holds there until `heal_until_frac`, else to its HQ spot. With the HQ fountain on ([ADR 0042](../decisions/0042-match-pacing-respawn-super-waves-fountain.md), `rules/match.json`

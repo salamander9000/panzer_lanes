@@ -261,10 +261,10 @@ Details and numbers: [tank_combat as built 2.2](tank_combat.md#ballistics-heat-o
   `launch(gun, rules, muzzle_h, aim_dist, aim_height, error_rad := 0) -> {elevation_*, hspeed, vz, g, clamped, reachable}`,
   `predict(gun, rules, muzzle: Vector2, muzzle_h, yaw, aim_point: Vector2, aim_height, state := null, owner_id := -1) ->
   {path: Array[Vector3], landing_point, time_of_flight_s, end_kind, end_id, blocked, peak_height_m, over_obstacle,
-  elevation_deg, clamped, reachable}`. With a `MatchState` the prediction is cut by obstacles, wrecks and tanks exactly as a live
+  elevation_deg, clamped, reachable}`. With a `MatchState` the prediction is cut by obstacles and tanks (not wrecks, ADR 0043) exactly as a live
   shell (`Shells.sweep` is shared). World points are `Vector3(x, height, z)`.
 - **`ShotPreview`** (`sim/combat/shot_preview.gd`, static; the HUD aim line and the bots): `view_state(state, team, seen_enemy_ids)
-  -> MatchState` (own tanks + seen enemies + map + wrecks: the world a team knows) and `preview(view, shooter, aim_point, rules) ->`
+  -> MatchState` (own tanks + seen enemies + map: the world a team knows) and `preview(view, shooter, aim_point, rules) ->`
   the `Ballistics.fly` dictionary plus `aim_distance_m`, `aim_height_m`, `target`, `reach_m`, `aim_index`, `path_blocked`,
   `blocker`, `lands_short`; `SimRules.path_margin_m`. **`Gun.cone_rad(t)` / `vertical_cone_rad(t, hull_down, rules)` /
   `dispersion_deg` / `vertical_dispersion_deg`**: the dispersion cone of the next shot (the number `Gun.update` draws with).
@@ -274,7 +274,7 @@ Details and numbers: [tank_combat as built 2.2](tank_combat.md#ballistics-heat-o
   `ShellState.make(...)` builds one by hand. The view draws a tracer from `prev_pos` / `prev_height` to `pos` / `height`.
 - **`SimRules`** gets `gravity_mps2`, `obstacle_height_low_m` / `_high_m`, `default_min/max_elevation_rad`; `ArmourRules`
   `heat_ricochet_rad`, `face_damage_mult`, `pen_spread_frac`, `damage_spread_frac`. `MapDef.from_dict(id, dict, rules)` now needs the
-  rules (default obstacle heights); `ObstacleDef.height_m`, `WreckState.height_m`.
+  rules (default obstacle heights); `ObstacleDef.height_m`.
 - **`MatchSetup.add_seat(team, tank_id, loadout := {})`**, `set_seat_pen_mult(i, f)`; `Match.defs[i]` is the composed `TankDef` of
   seat i (`TankDef.compose`); `TankDef.plate(face)` (one set, roof included), `roof_mm: float`, `loadout`.
 - **Armour API**: `Armour.resolve(pen, mm, slope, h, base_damage, rules, face, ammo_kind := "ap")`,

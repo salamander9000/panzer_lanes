@@ -157,7 +157,7 @@ same combat rules (armour, ballistics, sight):
 - **AT half-track**: Sd.Kfz. 251/22 (PaK 40) / T48 GMC (57 mm), every 3rd wave. Drives with the wave, stops when an
   enemy is in sight and fires; slow traverse, narrow arc, fragile (David 2026-11-30: guns on half-tracks instead of
   towed guns).
-- **Truck**: Opel Blitz / GMC CCKW, unarmed supply vehicle; gives gold when destroyed.
+- **Truck**: Opel Blitz / GMC CCKW, unarmed supply vehicle; gives gold when destroyed. **Out of the waves for now** (ADR 0043: not in `composition`; def, model and slot stay).
 
 Waves grow with the clock (`wave_growth`) and get later-war units in later tiers' time bands. The **wave brain**
 (sim/ai) is simple:
@@ -440,13 +440,13 @@ wave vehicles; 5b unit weapons; 6 shells (unit and structure hits); 6b heal gets
 After `state.winner >= 0`, `Match.step` returns `[]` at once: no events, no tick change, no hash change (the match is frozen; `match_ended` came in the tick the HQ died). **Callers that loop to a tick N must check `state.winner >= 0`** (the tick never reaches N); `tools/match_smoke.gd` does.
 
 **Waves.** From `first_wave_s` every `wave_interval_s` each team whose HQ lives spawns one wave per map lane (`wave_spawned`); per lane the `composition` of `match.json` (armoured car, 2 half-tracks,
-AT half-track on every 3rd wave, truck), plus `wave_growth` extras (+1 half-track per lane every 5 min, at most +3). The units are made at once and released one by one every `release_spacing_s` (slot by slot,
+AT half-track on every 3rd wave; **no truck for now**, ADR 0043: the `truck` slot, `sides` entries and unit defs stay for later), plus `wave_growth` extras (+1 half-track per lane every 5 min, at most +3). The units are made at once and released one by one every `release_spacing_s` (slot by slot,
 lanes interleaved; `unit_spawned`). A team's side = the side of its first seat's tank, else `default_sides`. Unit ids in the data are the model names. Dead vehicles
 stay as non-colliding, un-hittable wrecks for `wave_wreck_s` (8 s) and are then removed (`unit_removed`); structures stay (rubble = their obstacle).
 
 **Wave brain** ([`WaveBrain`](../../sim/ai/wave_brain.gd)): on every `think_s` (0.5 s) tick an armed unit picks from what its team sees (`Vision.team_visible_units` / `team_visible_enemies`) and can reach
 (range to the near side, inside the weapon arc): enemy vehicles, then bunkers, then the HQ (only while damageable), then tanks; nearest, then lowest id. A unit with a target walks on until the target's near side is within `stop_range_frac` (0.5) of its weapon's range, firing on the way, then stands still (AT half-tracks count `deploy_s` down; it restarts when they move);
-without a target it walks its lane at its speed. A wave's units take lane columns side by side (`fan_slots` 3: slot = place in the wave mod 3, on the lane line, then +4 m, -4 m: `fan_spacing_m`), and each column keeps `follow_gap_m` behind the unit released before it in the same column, so a stopped leader blocks only its own column. A unit stays at the end of the path. Trucks never stop for a target. `UnitFire`: traverse within the arc, fire when loaded, deployed, aimed within `aim_tolerance_deg` and in range;
+without a target it walks its lane at its speed. A wave's units take lane columns side by side (`fan_slots` 3: slot = place in the wave mod 3, on the lane line, then +4 m, -4 m: `fan_spacing_m`), and each column keeps `follow_gap_m` behind the unit released before it in the same column, so a stopped leader blocks only its own column. A unit stays at the end of the path. Trucks never stop for a target (none are in the waves). **Vehicles yield to tanks** (ADR 0043): a tank is never moved, slowed or turned by a unit; a vehicle whose next step would overlap a living tank's hull stays where it is (`Collision.unit_blocked_by_tank`, so a column waits behind a tank parked in its lane), and a unit overlapping a tank anyway (the tank drove onto it) is pushed out along the minimum-translation axis by the whole separation (`Collision._units_yield`, after the tank solve, tanks by id then units by id); it snaps back to the lane path when it walks on. `UnitFire`: traverse within the arc, fire when loaded, deployed, aimed within `aim_tolerance_deg` and in range;
 two rng draws per shot (yaw, elevation, within the gun's dispersion), a normal `ShellState` (`owner` -1, `owner_unit`).
 
 **Shells and armour.** Tank and unit shells hit a vehicle's one box (0..height, faces by its heading, `roof` from above) with `Armour.resolve` on its flat plate (slope 0), same pen / damage spread draws. A shell stopped by an obstacle
@@ -479,7 +479,7 @@ Depot bunker = the nearest free bunker of the same team within `bunker_max_m` (6
 | `hq_destroyed` | `unit, team, killer_tank, killer_unit` |
 | `match_ended` | `winner` (0 / 1, -1 for a draw), `draw`, `reason` |
 | `respawn` | `tank, pos, heading, hp, tier` |
-| `collision` | a tank against a wave vehicle: `kind` `obstacle`, `obstacle` `unit_<id>` |
+| `collision` | a tank in contact with a wave vehicle (the unit yields, the tank is unmoved): `kind` `obstacle`, `obstacle` `unit_<id>`, once when the contact begins |
 A structure hit by a shell gives `shell_hit` (no `shell_expired`); a friendly or immune hit gives `shell_expired` on the obstacle. All hits of a tick are simultaneous: a structure alive when the shell phase began takes every shell of that tick (hp clamps at 0, one `unit_destroyed`); only one destroyed in an earlier tick just stops the shell.
 
 **Pile-up fix (wavefix).** Before it, a leader stopped at its weapon's maximum range blocked the whole lane behind it (12 m gaps, out of range and often out of sight), so the columns could not shoot: 3 min 49 vehicles alive, 6 min 106, 12 min 265, 15 min 363 (no tanks, seed 1; 257 of 620 destroyed, 216 ticks/s). Now columns plus the stop range: 3 / 6 / 9 / 12 / 15 min = 21 / 22 / 24 / 31 / 33 alive (seeds 1-3: at most 34), 587-593 of 620 destroyed. The fronts still swing about 100-150 m round the centre as one side wins a wave and the next arrives. `tools/match_smoke.sh --report N` prints the living vehicles per team and lane, who is fighting and the mean x of each side.

@@ -201,7 +201,7 @@ What the player sees, all read from the sim (no rule in `game/`): details, files
 `Abilities._launch_smoke_shell`: a `ShellState` with `smoke` = the ability id leaves the muzzle along the **turret yaw**, elevated by the
 gun's own ballistics ([`Ballistics.launch`](../../sim/combat/ballistics.gd)) to come down on the ground at the distance from the
 muzzle to the command's `ability_target` (the aim point), limited to `range_m` and to the gun's `max_range_m`. `Shells` flies it like any shell and, when it lands on
-the ground, an obstacle / wreck or a tank, ends it with `shell_expired` reason `smoke` and `Abilities.land_smoke_shell` forms the
+the ground, an obstacle or a tank, ends it with `shell_expired` reason `smoke` and `Abilities.land_smoke_shell` forms the
 `SmokeArea` (event `smoke_spawned`, formed after `form_s`) at that point; at the range cap or the map bounds (a shell leaving the map) it just expires. No
 damage, no rng draw, no `shot_fired`, the gun's reload is untouched (usable while reloading). Bot: condition `screening`
 (`data/ai/abilities.json`): an enemy in sight and retreating / hp below `hp_frac`, or hit within `recent_s` with more than

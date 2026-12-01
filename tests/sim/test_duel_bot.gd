@@ -673,7 +673,7 @@ func test_line_crossed_is_a_plain_segment_test() -> void:
 	assert_false(BotLos.line_crossed(Vector2(0, 40), Vector2(0, 5), polys), "ends before it")
 
 
-func test_sight_lines_stop_at_high_obstacles_and_wrecks() -> void:
+func test_drive_lines_stop_at_high_obstacles_and_wrecks() -> void:
 	var high: Array[ConvexPoly] = [Obb.make(Vector2(0, 0), 0.0, 2.0, 20.0).to_poly()]
 	var none: Array[WreckState] = []
 	assert_true(BotLos.segment_blocked(Vector2(0, 40), Vector2(0, -40), high, none))
@@ -683,7 +683,7 @@ func test_sight_lines_stop_at_high_obstacles_and_wrecks() -> void:
 	var wreck := WreckState.from_tank(m.state.tanks[1], -1)
 	var wrecks: Array[WreckState] = [wreck]
 	var no_polys: Array[ConvexPoly] = []
-	assert_true(BotLos.segment_blocked(Vector2(0, 0), Vector2(0, -90), no_polys, wrecks), "a wreck blocks sight")
+	assert_true(BotLos.segment_blocked(Vector2(0, 0), Vector2(0, -90), no_polys, wrecks), "a wreck blocks the drive line (sight and shots pass it, ADR 0043)")
 
 
 func test_detour_goes_around_a_wall() -> void:

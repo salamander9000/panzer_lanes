@@ -75,7 +75,7 @@ point**.
     the target is hull-down).
   - Per tick the shell's 3D segment (x, z, height) is tested in fixed order.
 - **Obstacles and ground**:
-  - Obstacles get `height_m` in map data. Defaults: `low` 1.0 m, `high` 6 m, wrecks the tank's height.
+  - Obstacles get `height_m` in map data. Defaults: `low` 1.0 m, `high` 6 m, (no wreck height: tank wrecks stop no shell, ADR 0043).
   - The shell hits an obstacle when its height inside the footprint is below the obstacle's height.
   - Ground at height 0 ends the shell (HE bursts later).
 - **Tanks**:
@@ -126,7 +126,7 @@ low walls block movement only). The table below is the original Phase 1 rule.
   `front`; the roof keeps its bonus always. Values: see [Sandbox feedback](#sandbox-feedback-2026-11-30-face-bonus-by-angle-drop-off-he-sloped-hull-front).
 - **HE** (the 105 mm howitzers, [ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md)): never ricochets, never chips;
   `r >= 1` is a pen, else a partial of `damage * max(curve(r), he_min_mult)` (0.30), then the face multiplier.
-- One HP pool per tank; 0 HP = destroyed (wreck stays as a `high` obstacle for a while, data: it blocks movement and shells below its height, **not sight**, David 2026-12-01).
+- One HP pool per tank; 0 HP = destroyed (the wreck stays for a while, data: it blocks **movement only**, not sight and not shells; David 2026-12-01, [ADR 0043](../decisions/0043-small-fights-first-fight-fits-the-screen.md) amends [ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md)).
 - No crits, ammo racks or module damage in Phase 1. A short **track hit** (slow for 2 s) is a candidate for Phase 3.
 
 ## Feedback (game/)
@@ -137,7 +137,7 @@ low walls block movement only). The table below is the original Phase 1 rule.
 - **Armour outline**: around the player's hull (one ring: one armour set per tank, ADR 0023), each face coloured by how it fares
   against the strongest visible enemy gun at its current distance (green = bounce/chip, yellow = partial, red = pen). This is
   the in-game angling tutor.
-- **Aim line and spread circle**: the predicted shell path from the muzzle (red and an X when a wall / house / wreck stops
+- **Aim line and spread circle**: the predicted shell path from the muzzle (red and an X when a wall / house stops
   it short, a ring where it lands) and the gun's current dispersion at the aim point; only what the team sees counts. See
   [As built 2.2 part 2](#reticle-aim-line-spread-circle-and-bot-arc-aiming-22-ballistics-part-2).
 - Screen shake on own shots and hits taken, scaled by gun size.
@@ -231,10 +231,11 @@ API, events and tick order: [architecture as built](architecture.md#sim-core-roa
   direction, by `brake` when slowing or reversing; no throttle coasts down by `brake`. Below
   `rules/sim.json movement.standing_speed_mps` the hull turns at `turn_dps`, else `turn_dps_moving`. Reversing with
   `reverse_steer_inverted` (per tank, default `reverse_steer_inverted_default`, currently `false`) flips the steer sign.
-- **Collision**: hull OBB vs obstacles (low and high), wrecks, other hulls and map bounds; SAT push-out, 4 passes.
+- **Collision**: hull OBB vs obstacles (low and high), wrecks (they block movement only, ADR 0043), other hulls and map bounds; SAT push-out, 4 passes.
   Obstacles/bounds: the tank takes all of the push, speed x `speed_keep_mult`; tank vs tank: `mass_push_share`
   normalised per pair, both speeds x `tank_speed_keep_mult`. Speed loss applies every tick a contact persists (sliding
-  along a wall loses speed; untuned). After 4 passes a tank may still overlap slightly.
+  along a wall loses speed; untuned). After 4 passes a tank may still overlap slightly. **Wave vehicles never move a tank** (ADR 0043): they
+  are no part of the tank's solve; the unit is pushed out of the hull instead ([progression](progression.md)).
 - **Turret**: hull rotation carries the turret, then it traverses at most `traverse_dps * dt` the shortest way.
   Turret box centred on the pivot, oriented by `turret_yaw`. Casemates: gun clamped to `+-gun_arc_deg`, pivot = hull
   centre, **no turret box**: all hits are hull hits and `armour.turret` is unused in Phase 1.
@@ -279,15 +280,15 @@ API, events and tick order: [architecture as built](architecture.md#sim-core-roa
   is looked for on the line from the segment start for one segment plus one hull diagonal (or two bound radii when
   the turret sticks out further, `shape.turret.box_offset_m`; clamped to the gun's max range) as soon as a segment touches the hull box (or the turret box itself), so the result never depends on the tick
   phase; hit order uses the hull entry, the hit distance the entry point of the part hit. A shell expires at exactly
-  `max_range_m`, when leaving the bounds, on a high obstacle or wreck, and on every tank hit (ricochets too; the view
-  draws the bounce from the event). Shells ignore their owner's tank and the owner's wreck.
+  `max_range_m`, when leaving the bounds, on a high obstacle, and on every tank hit (ricochets too; the view
+  draws the bounce from the event). Shells ignore their owner's tank; **no wreck stops a shell** (ADR 0043).
 - **Low cover** ([ADR 0014](../decisions/0014-low-cover-and-shell-resolution.md)): a hull hit (hit height at or below
   the hull height) is blocked if the shell
   left a low obstacle at most `shells.low_cover_m` (12 m, inclusive) of flight before the hull entry; event
   `shell_expired` reason `low_cover` at the wall exit point (the hull entry if that lies inside the wall).
 - **Same tick**: all shells resolve against the start-of-phase state, apply in id order; every hit counts (HP clamps
   at 0, hits on a tank already at 0 are still reported), kill credit = owner of the lowest shell id that took HP to 0;
-  wrecks appear after the shell phase (`high`, `wreck_<tank>` ids, reserved in map data), expire after
+  wrecks appear after the shell phase (they block movement only; `wreck_<tank>` ids, reserved in map data), expire after
   `wreck_lifetime_s`.
 - **Faces**: entered side by the slab method (largest entry t); exact corner ties (within 1e-4 m) go to the face whose
   normal is most opposite to the shell (smaller h), then front > side > rear; a segment starting inside the box uses
@@ -309,8 +310,8 @@ API, events and tick order: [architecture as built](architecture.md#sim-core-roa
   viewer's `vision_m` apart (`<=`: exactly at the range is seen; tank data `vision_m`, else `rules/sim.json
   vision.default_m` = 100) and a line from the viewer's turret pivot to the target's pivot, hull centre or any hull corner
   crosses no `high` obstacle (`low` obstacles never block). **Wrecks never block sight** and cast no fog shadow (as built
-  David 2026-12-01: "when a tank is destroyed, it should not obscure vision"); they still block movement and stop shells below
-  their `height_m`, so they stay cover you can shoot at, and the aim line shows the red X at a wreck in the way. The view's
+  David 2026-12-01: "when a tank is destroyed, it should not obscure vision"); they block movement only (ADR 0043: since
+  2026-12-01 shells fly through them too: no cover, and no red X at a wreck). The view's
   burning-wreck smoke is a short faint wisp that stops after `effects.json wreck_smoke.smoke_s` (structures: smoke and fire). Dead viewers see nothing. `team_visible_enemies` is the sorted union over a team, `team_sees_point` the same
   rule for a point (a shell). Tests: `tests/sim/test_vision.gd`. Bots and the view use only this.
 - **Sight is symmetric**: the line test is the same whoever looks (pivot-pivot, centre-centre, the lower id's pivot to the
@@ -354,13 +355,11 @@ Tests: `tests/sim/test_ballistics.gd`, `test_shells.gd`, `test_hull_target.gd`, 
   chords of the flight (a tick tests the segment between two closed-form positions; `Ballistics.predict` takes the same chords), up to about 0.1 m
   off the smooth parabola at steep angles.
 - **What a segment hits** (`Shells.sweep`, also used by `Ballistics.predict`): the nearest entry along the segment; ties go to
-  this fixed order: obstacles (map order), wrecks (list order, not the shooter's), alive tanks (by id, not the shooter), the
-  ground, the bounds.
-  - **Obstacles** (`low` and `high` alike, wrecks as well): hit when the shell is **below `height_m` strictly** (exactly at
+  this fixed order: obstacles (map order), alive tanks (by id, not the shooter), the ground, the bounds (tank wrecks are not in the list, ADR 0043).
+  - **Obstacles** (`high` ones; `low` ones are skipped since the no-hull-down change): hit when the shell is **below `height_m` strictly** (exactly at
     the height clears it; heights compare to within 10 micrometres) at a point inside the footprint, entering from the side or
-    coming down through the top. `shell_expired` reason `obstacle` (a high obstacle or a wreck) or `low_cover` (a low obstacle)
-    at the entry point. A wreck is as high as its tank (hull + turret box, the hull for a casemate).
-  - **Tanks**: hull box 0 .. `hull height_m`; turret box `ring_height_m` .. + turret `height_m` (none for casemates, which are
+    coming down through the top. `shell_expired` reason `obstacle` (a high obstacle) or `low_cover` (a low obstacle)
+    at the entry point.  - **Tanks**: hull box 0 .. `hull height_m`; turret box `ring_height_m` .. + turret `height_m` (none for casemates, which are
     all hull); closed boxes. The first box the segment enters decides the part (a tie: hull). Face by the side entered, from the
     turret's yaw for the turret box: `front` / `side` / `rear` with the **horizontal** angle and the plate slope as before, or
     **`roof`** when it comes down through the top: roof armour `roof_mm`, slope 0, impact angle measured from the vertical (a
@@ -467,17 +466,17 @@ Code: `sim/combat/shot_preview.gd` (`ShotPreview`), `Gun.cone_rad` & co. in `sim
 Numbers: `rules/sim.json ballistics.path_margin_m` (1.5 m, estimated), `data/view/hud.json` `aim_line` / `spread_circle`.
 
 - **`ShotPreview.view_state(state, team, seen_enemy_ids)`** builds the state a team knows: its own tanks, the enemies it sees (ids
-  from `Vision.team_visible_enemies` / `SightView.seen`), the map and the wrecks. **`ShotPreview.preview(view, shooter, aim_point,
+  from `Vision.team_visible_enemies` / `SightView.seen`), the map. **`ShotPreview.preview(view, shooter, aim_point,
   rules)`** does what `Gun.update` does without dispersion: `ShellAim.aim_at` on that state (intended target, aimed height,
   distance), `Ballistics.launch`, then `Ballistics.fly` along the present turret yaw from the muzzle. Extra keys beyond `fly`:
   `elevation_deg`, `clamped`, `reachable`, `aim_distance_m`, `aim_height_m`, `hull_down`, `target`, `reach_m` (muzzle to path end),
   `aim_index` (first path point at or beyond the aim distance, -1 when the path ended before it), `path_blocked`, `blocker`
-  (`obstacle` / `low_cover`), `lands_short`. **Blocked** = a `low` / `high` obstacle or a wreck ends the
+  (`obstacle` / `low_cover`), `lands_short`. **Blocked** = a `low` / `high` obstacle ends the
   path more than `path_margin_m` before the aim distance; **lands short** = it comes down (ground / range / bounds) more than the
   margin before it. A visible enemy on the path is no block (it is what the shell hits).
 - **Fair view**: an enemy the team does not see is absent from the view state: it does not stop the path, is not the intended
   target (no snap: default aimed height) and never changes the line (test: the path is identical with the unseen tank on the line
-  and far away). Obstacles, wrecks, allies and seen enemies count.
+  and far away). Obstacles, allies and seen enemies count; wrecks do not (ADR 0043).
 - **Aim line** (HUD, `aim_line`): the preview path projected from the sim muzzle (`own.muzzle()`, composed barrel length; the model's
   barrel is still the L/48 one), shifted by the tank's interpolation offset so it does not step at 30 Hz. Up to the aim point in
   `color`, past it with `beyond_alpha` (a flat gun's line runs on to its range or the first wall); `blocked_color` and a red X
@@ -517,8 +516,8 @@ class), `test_data_db.gd`.
 - **HE**: no ricochet, no chip; mult = `max(curve(r), he_min_mult)` (0.30); class pen at `r >= 1`, else partial. Removed:
   `he_splash_damage_mult`, `he_armour_factor`, `he_reference_mm`.
 - **No hull-down, no low cover.** `Shells.sweep` skips `low` obstacles, so shells (flat and arcing, live flight and the
-  `Ballistics` / `ShotPreview` paths) fly over low walls and hedges; they block movement only. `high` obstacles, cliffs and wrecks
-  block shells and sight as before. The aimed point is always the intended target's hull centre (no turret switch), the vertical
+  `Ballistics` / `ShotPreview` paths) fly over low walls and hedges; they block movement only. `high` obstacles and cliffs
+  block shells and sight as before (wrecks block neither since ADR 0043). The aimed point is always the intended target's hull centre (no turret switch), the vertical
   spread is `vertical_dispersion_mult` only. Removed: `shells.low_cover_m`, `shells.hull_down_vertical_mult`, `ShellAim.hull_down`,
   the `hull_down` parameters of `ShellAim.hit_chance`, `Gun.vertical_cone_rad`, `Armour.expected_vs_tank` and `ShotPreview`,
   `ShellState.aim_hull_down`, the `hull_down` fields of `shot_fired` / `shell_hit` / `shell_expired`, the `shell_expired` reason
@@ -558,7 +557,7 @@ per gun file (B145).
 
 - **Rule** (`Shells.sweep`, every mode): a shell passes through every **friendly tank, wave vehicle and living structure** of the shooter's team
   (a structure's obstacle too: own bunkers, pillboxes and the own HQ box do not stop own shells); it still hits enemy tanks, wave vehicles and
-  structures, houses, wrecks (every wreck, own ones included) and the ground. The shooter's team is `ShellState`'s owner tank's team (found by
+  structures, houses and the ground (no wreck stops a shell, ADR 0043). The shooter's team is `ShellState`'s owner tank's team (found by
   id, so a preview view whose tank list is not indexed by id works too) or `unit_team` for a unit's shell (which spares its own tanks, vehicles
   and structures as before). A captured depot bunker follows its new owner (`UnitState.team`). The **rubble** of a destroyed structure keeps
   today's behaviour: its obstacle stays on the map and stops every shell, own ones included (it is no longer a structure that is alive, so it is

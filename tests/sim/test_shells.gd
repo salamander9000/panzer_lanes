@@ -451,28 +451,39 @@ func test_kill_destroys_the_tank_and_leaves_a_wreck() -> void:
 	assert_eq(m.state.tanks[1].killed_by, 0)
 	assert_eq(m.state.wrecks.size(), 1)
 	assert_eq(m.state.wrecks[0].id, "wreck_1")
-	assert_almost_eq(m.state.wrecks[0].height_m, 2.2, 1e-6, "the wreck is as high as its tank: hull plus turret")
 
 
-func test_wreck_is_an_obstacle_for_shells_up_to_its_height_and_for_tanks() -> void:
-	var m := _scene({}, Vector2(1.2, 40), Vector2(0, 0))
+func _wreck_opts() -> Dictionary:
+	return {"map_mut": func(d: Dictionary) -> void:
+		d["starts"]["a"].append({"team": 1, "pos": [20, 50], "heading_deg": 0})}
+
+
+func test_a_wreck_stops_no_shell_but_still_blocks_tanks() -> void:
+	# ADR 0043: a tank wreck blocks movement only. Tank 1 dies at (0, 0); the next shell from tank 0 flies through the wreck
+	# (below its old height, aimed right at it) and hits tank 2 standing behind it
+	var m := SimTestUtil.new_match(_wreck_opts(), [[0, "t_med"], [1, "t_med"], [1, "t_med"]])
+	SimTestUtil.place(m, 0, Vector2(1.2, 40), 0.0)
+	SimTestUtil.place(m, 1, Vector2(0, 0), 180.0)
+	SimTestUtil.place(m, 2, Vector2(1.2, -30), 180.0)
 	m.state.tanks[1].hp = 80
 	_shoot(m)
+	assert_false(m.state.tanks[1].alive)
+	assert_eq(m.state.wrecks.size(), 1)
 	m.state.tanks[0].reload_left_s = 0.0
-	# a second shot at the wreck: aimed at its position (no live tank: default aim height 1.2 m, below the wreck's 2.2)
-	var events := _shoot(m, 40)
-	var ex := SimTestUtil.of_type(events, &"shell_expired")
+	var events: Array[SimEvent] = m.step({0: TankCommand.make(0.0, 0.0, Vector2(1.2, -30), true)})
+	events.append_array(_run(m, 30))
+	assert_eq(SimTestUtil.of_type(events, &"shell_expired").size(), 0, "the wreck stops nothing")
+	var hits := SimTestUtil.of_type(events, &"shell_hit")
+	assert_eq(hits.size(), 1)
+	assert_eq(hits[0].data["target"], 2, "the tank behind the wreck is hit")
+	# a shell fired low straight at the wreck carries on too (it used to expire on `wreck_1`)
+	var m1 := _scene({}, Vector2(1.2, 40), Vector2(0, 0))
+	m1.state.tanks[1].hp = 80
+	_shoot(m1)
+	m1.state.tanks[0].reload_left_s = 0.0
+	var ex := SimTestUtil.of_type(_shoot(m1, 40), &"shell_expired")
 	assert_eq(ex.size(), 1)
-	assert_eq(ex[0].data["reason"], "obstacle")
-	assert_eq(ex[0].data["obstacle"], "wreck_1")
-	assert_eq(SimTestUtil.of_type(events, &"shell_hit").size(), 0, "a dead tank cannot be hit again")
-	# above the wreck a shell flies on
-	var over := _scene({}, Vector2(1.2, 40), Vector2(0, 0))
-	over.state.tanks[1].hp = 80
-	_shoot(over)
-	_flat(over, 0, Vector2(1.2, 20), 0.0, 2.4)
-	var oe := _run(over, 20)
-	assert_eq(SimTestUtil.of_type(oe, &"shell_expired")[0].data["reason"], "bounds")
+	assert_ne(ex[0].data["reason"], "obstacle", "no wreck obstacle any more")
 	# a tank driving into it collides
 	var m2 := _scene({}, Vector2(0, 20), Vector2(0, 0))
 	m2.state.tanks[1].hp = 80
@@ -485,6 +496,23 @@ func test_wreck_is_an_obstacle_for_shells_up_to_its_height_and_for_tanks() -> vo
 		col.append_array(SimTestUtil.of_type(m2.step({0: TankCommand.make(1.0)}), &"collision"))
 	assert_eq(col.size(), 1)
 	assert_eq(col[0].data["obstacle"], "wreck_1")
+	assert_gt(m2.state.tanks[0].pos.y, 0.0, "the wreck held the hull back")
+
+
+func test_the_shot_preview_and_the_bot_shot_check_see_a_clear_line_through_a_wreck() -> void:
+	var m := SimTestUtil.new_match(_wreck_opts(), [[0, "t_med"], [1, "t_med"], [1, "t_med"]])
+	SimTestUtil.place(m, 0, Vector2(1.2, 40), 0.0)
+	SimTestUtil.place(m, 1, Vector2(0, 0), 180.0)
+	SimTestUtil.place(m, 2, Vector2(1.2, -30), 180.0)
+	m.state.tanks[1].hp = 80
+	_shoot(m)
+	assert_eq(m.state.wrecks.size(), 1)
+	var view := ShotPreview.view_state(m.state, 0, [2] as Array[int])
+	var pv := ShotPreview.preview(view, m.state.tanks[0], Vector2(1.2, -30), m.rules)
+	assert_false(pv["path_blocked"], "a wreck in the way is no blocker")
+	assert_eq(pv["blocker"], "")
+	assert_eq(pv["end_kind"], "tank")
+	assert_eq(str(pv["end_id"]), "2")
 
 
 func test_wreck_expires_after_its_lifetime() -> void:
@@ -581,8 +609,8 @@ func test_two_shells_on_one_tank_in_the_same_tick_all_count() -> void:
 
 
 func test_a_hit_in_the_same_tick_is_not_blocked_by_a_wreck_made_that_tick() -> void:
-	# shell 0 kills tank 2 on the same tick shell 1 passes through its hull: the second shell still hits tank 2,
-	# it does not stop at a wreck (wrecks appear after the shell phase)
+	# shell 0 kills tank 2 on the same tick shell 1 passes through its hull: the second shell still hits tank 2
+	# (the tank is still alive in that phase, the wreck appears after it)
 	var m := SimTestUtil.new_match(_three_tank_opts(), [[0, "t_med"], [0, "t_med"], [1, "t_med"]])
 	SimTestUtil.place(m, 0, Vector2(1.2, 40), 0.0)
 	SimTestUtil.place(m, 1, Vector2(-1.2, 40), 0.0)

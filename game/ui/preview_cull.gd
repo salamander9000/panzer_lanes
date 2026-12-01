@@ -57,7 +57,7 @@ func near_indices(muzzle: Vector2, yaw: float, cone_rad: float, range_m: float, 
 	return out
 
 
-## [param view] (a [method ShotPreview.view_state]) with its map cut down to [method near_indices]. Tanks and wrecks are the view's.
+## [param view] (a [method ShotPreview.view_state]) with its map cut down to [method near_indices]. Tanks are the view's.
 func view_for(view: MatchState, muzzle: Vector2, yaw: float, cone_rad: float, range_m: float, aim_point: Vector2,
 		margin_m: float) -> MatchState:
 	var cut := MapDef.new()
@@ -69,6 +69,5 @@ func view_for(view: MatchState, muzzle: Vector2, yaw: float, cone_rad: float, ra
 	var v := MatchState.new()
 	v.tick = view.tick
 	v.map = cut
-	v.wrecks = view.wrecks
 	v.tanks = view.tanks
 	return v

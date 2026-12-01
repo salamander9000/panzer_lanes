@@ -156,17 +156,17 @@ func test_wave_schedule_and_composition() -> void:
 	assert_eq(waves[0].tick, 900)
 	assert_eq(waves[0].data["team"], 0)
 	assert_eq(waves[0].data["lane_id"], "lane_main")
-	assert_eq((waves[0].data["units"] as Array).size(), 4, "armoured car + 2 half-tracks + truck")
+	assert_eq((waves[0].data["units"] as Array).size(), 3, "armoured car + 2 half-tracks (no truck, ADR 0043)")
 	assert_eq(waves[1].data["lane_id"], "lane_field")
 	assert_eq(waves[2].data["team"], 1)
 	var kinds: Array[String] = []
 	for id: int in waves[0].data["units"]:
 		kinds.append(m.state.unit(id).def_id)
-	assert_eq(kinds, ["sdkfz222", "sdkfz251_1", "sdkfz251_1", "opel_blitz"] as Array[String], "German side: slot order of the data")
+	assert_eq(kinds, ["sdkfz222", "sdkfz251_1", "sdkfz251_1"] as Array[String], "German side: slot order of the data")
 	var kinds1: Array[String] = []
 	for id: int in waves[2].data["units"]:
 		kinds1.append(m.state.unit(id).def_id)
-	assert_eq(kinds1, ["m8_greyhound", "m3_halftrack", "m3_halftrack", "gmc_cckw"] as Array[String], "Allied side")
+	assert_eq(kinds1, ["m8_greyhound", "m3_halftrack", "m3_halftrack"] as Array[String], "Allied side")
 	# next wave 30 s later, then the third wave carries the AT half-track
 	events = _run(m, 900)
 	assert_eq(_of(events, &"wave_spawned").size(), 4)
@@ -174,19 +174,19 @@ func test_wave_schedule_and_composition() -> void:
 	events = _run(m, 900)
 	var w3 := _of(events, &"wave_spawned")
 	assert_eq(w3[0].data["wave"], 2)
-	assert_eq((w3[0].data["units"] as Array).size(), 5, "every 3rd wave adds an AT half-track")
+	assert_eq((w3[0].data["units"] as Array).size(), 4, "every 3rd wave adds an AT half-track")
 	assert_eq(m.state.unit(int((w3[0].data["units"] as Array)[3])).def_id, "sdkfz251_22")
 	assert_eq(m.state.unit(int((w3[2].data["units"] as Array)[3])).def_id, "t48_gmc")
 
 
 func test_wave_growth_and_every_nth() -> void:
 	var mr := MatchRules.from_dict(_db.rules("match"), 30)
-	assert_eq(mr.wave_slots(0, 900).size(), 4)
-	assert_eq(mr.wave_slots(1, 1800).size(), 4)
-	assert_eq(mr.wave_slots(2, 2700).size(), 5, "3rd wave: AT half-track")
-	assert_eq(mr.wave_slots(5, 5400).size(), 5, "6th wave too")
-	assert_eq(mr.wave_slots(0, 9000 - 1).size(), 4, "growth starts at exactly every_s (300 s = tick 9000)")
-	assert_eq(mr.wave_slots(0, 9000).size(), 5, "+1 half-track per lane every 5 min")
+	assert_eq(mr.wave_slots(0, 900).size(), 3)
+	assert_eq(mr.wave_slots(1, 1800).size(), 3)
+	assert_eq(mr.wave_slots(2, 2700).size(), 4, "3rd wave: AT half-track")
+	assert_eq(mr.wave_slots(5, 5400).size(), 4, "6th wave too")
+	assert_eq(mr.wave_slots(0, 9000 - 1).size(), 3, "growth starts at exactly every_s (300 s = tick 9000)")
+	assert_eq(mr.wave_slots(0, 9000).size(), 4, "+1 half-track per lane every 5 min")
 	assert_eq(mr.wave_slots(0, 9000).count("halftrack"), 3)
 	assert_eq(mr.wave_slots(0, 18000).count("halftrack"), 4)
 	assert_eq(mr.wave_slots(0, 9000 * 20).count("halftrack"), 5, "capped at max_add 3")
@@ -223,18 +223,52 @@ func test_unit_walks_the_lane_in_the_expected_time() -> void:
 	assert_almost_eq(u.path_s, 245.0, def.speed_mps / 30.0 + 0.01)
 
 
-func test_a_tank_is_pushed_out_of_a_wave_vehicle() -> void:
+func test_a_wave_vehicle_is_pushed_out_of_a_tank_and_the_tank_stays_put() -> void:
+	# ADR 0043: a unit never displaces a tank; in a contact the unit takes the whole separation
 	var m := _match([[0, "pz4h"], [1, "m4_75"]], 1, false)
 	SimTestUtil.place(m, 1, Vector2(0, 140), 180.0)
 	SimTestUtil.place(m, 0, Vector2(-40, 0.5), 90.0)
 	var truck := _on_lane(m, "opel_blitz", 1, -40.0)
 	truck.def.speed_mps = 0.0
 	var events := _run(m, 3)
-	assert_false(Collision.sat(m.state.tanks[0].hull_obb().to_poly(), truck.hull_obb().to_poly())["hit"], "pushed clear")
-	assert_gt(m.state.tanks[0].pos.distance_to(Vector2(-40, 0.5)), 0.5, "the tank moved")
-	assert_eq(truck.pos, Vector2(-40, 0), "the vehicle did not")
+	assert_eq(m.state.tanks[0].pos, Vector2(-40, 0.5), "the tank did not move, not by a hair")
+	assert_false(Collision.sat(m.state.tanks[0].hull_obb().to_poly(), truck.hull_obb().to_poly())["hit"], "the unit was pushed clear")
+	assert_gt(truck.pos.distance_to(Vector2(-40, 0)), 0.5, "the vehicle moved")
 	var hits := _of(events, &"collision").filter(func(e: SimEvent) -> bool: return e.data["obstacle"] == "unit_%d" % truck.id)
-	assert_eq(hits.size(), 1)
+	assert_eq(hits.size(), 1, "one contact event")
+
+
+func test_a_wave_vehicle_driving_into_a_parked_tank_waits_and_the_tank_never_moves() -> void:
+	var m := _match([[0, "pz4h"], [1, "m4_75"]], 1, false)
+	SimTestUtil.place(m, 1, Vector2(0, 140), 180.0)
+	SimTestUtil.place(m, 0, Vector2(-40, 0), 90.0)
+	var truck := _on_lane(m, "opel_blitz", 1, -10.0)   # team 1 drives west along the road, towards the tank
+	for i in 300:
+		m.step({})
+		assert_eq(m.state.tanks[0].pos, Vector2(-40, 0), "the tank never moves (tick %d)" % i)
+		assert_false(Collision.sat(m.state.tanks[0].hull_obb().to_poly(), truck.hull_obb().to_poly())["hit"],
+				"the unit is never inside the hull (tick %d)" % i)
+	assert_lt(truck.pos.x, -30.0, "it drove up to the tank")
+	assert_gt(truck.pos.x, -40.0, "and waits in front of it")
+	var stuck_at := truck.path_s
+	_run(m, 30)
+	assert_eq(truck.path_s, stuck_at, "it keeps waiting")
+	m.state.tanks[0].pos = Vector2(-40, 60)   # the tank leaves the lane: the vehicle drives on
+	_run(m, 60)
+	assert_gt(truck.path_s, stuck_at, "and walks on once the way is free")
+
+
+func test_no_wave_contains_a_truck() -> void:
+	# ADR 0043: trucks are out of the waves (their defs and the slot stay); not by composition, nor by growth
+	var m := _match()
+	var r := m.state.match_rules
+	for wave in 12:
+		for tick in [0, 9000, 18000, 36000]:
+			assert_false(r.wave_slots(wave, tick).has("truck"), "wave %d at tick %d" % [wave, tick])
+	var events := _run(m, 900 + 30 * 30 * 2 + 1)   # the first three waves
+	for e in _of(events, &"unit_spawned"):
+		assert_ne(e.data["kind"], "truck")
+	assert_true(m.state.unit_defs.has("opel_blitz"), "the truck def is still loaded")
 
 
 func test_no_wave_from_a_dead_hq() -> void:
@@ -295,11 +329,11 @@ func test_wave_units_fan_out_into_lane_columns() -> void:
 	for u in m.state.units:
 		if not u.is_structure() and u.team == 0 and u.lane == 0 and u.wave == 0:
 			lane0.append(u)
-	assert_eq(lane0.size(), 4)
+	assert_eq(lane0.size(), 3)
 	var slots: Array[int] = []
 	for u in lane0:
 		slots.append(u.slot)
-	assert_eq(slots, [0, 1, 2, 0] as Array[int], "slot = place in the wave modulo fan_slots")
+	assert_eq(slots, [0, 1, 2] as Array[int], "slot = place in the wave modulo fan_slots")
 	assert_eq(LanePath.slot_offset(0, 4.0), 0.0)
 	assert_eq(LanePath.slot_offset(1, 4.0), 4.0)
 	assert_eq(LanePath.slot_offset(2, 4.0), -4.0)

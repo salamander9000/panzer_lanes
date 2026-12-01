@@ -10,7 +10,8 @@ extends GutTest
 ## shells `damage_mult`), and the HQ fountain heals the bots near their HQ in the first minute.
 ## Checked again with the final ADR 0042 tuning (respawn growth 2 / min, super hp x2, fountain unchanged): the first 60 s are before
 ## any of the growth / super wave effects (waves reach the depots later), so the value did not move.
-const PINNED_HASH: int = 1884733412672529048
+## Re-pinned 2026-12-01 (ADR 0043 fixes: wrecks pass shells, units can't push tanks, no trucks): was 1884733412672529048.
+const PINNED_HASH: int = -5581797463829114953
 
 var _db: DataDB
 ## One shared 60 s all-bot match (the slowest thing here): hash, event log text, positions after 20 s, bots.
@@ -402,7 +403,7 @@ func test_an_hq_dying_while_a_bot_shops_freezes_the_match_without_a_crash() -> v
 # --- targets and the line of fire --------------------------------------------------------------------------------
 
 func _open_duel(m: Match, from: Vector2, to: Vector2) -> bool:
-	return Vision.segment_blocked(from, to, Vision.high_polys(m.state), m.state.wrecks) == false
+	return Vision.segment_blocked(from, to, Vision.high_polys(m.state), [] as Array[WreckState]) == false   # wrecks block no shot (ADR 0043)
 
 
 func test_focus_the_lowest_hp_enemy_tank_in_range() -> void:

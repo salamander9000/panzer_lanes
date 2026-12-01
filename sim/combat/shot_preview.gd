@@ -6,24 +6,23 @@ extends RefCounted
 ## shell ([Ballistics.fly]), without dispersion, so the path is the shell's path with a zero error.
 ##
 ## **Fair view**: the preview only knows what the team sees. [method view_state] builds a [MatchState] of the team's own
-## tanks, the enemies the team sees, the map and the wrecks; an enemy the team does not see is absent: it neither
+## tanks, the enemies the team sees, the map; an enemy the team does not see is absent: it neither
 ## blocks the path, nor is it the intended target (so the aimed height is the default one), nor does a path end on it.
 ##
 ## [codeblock]
 ## var view := ShotPreview.view_state(m.state, team, Vision.team_visible_enemies(m.state, team))
 ## var p := ShotPreview.preview(view, tank, aim_point, m.rules)
-## if p["path_blocked"]: ...   # a house or wreck is in the way before the aim point (friendly tanks, units and structures never are)
+## if p["path_blocked"]: ...   # a house is in the way before the aim point (friendly tanks, units and structures never are)
 ## [/codeblock]
 
 
 ## The state a team knows: [param team]'s tanks, the enemies in [param seen_enemy_ids] (ids from [method
-## Vision.team_visible_enemies]), the map and the wrecks. The tanks and wrecks are the live objects (read only); the
+## Vision.team_visible_enemies]), the map. The tanks are the live objects (read only); the
 ## match's own state is not changed.
 static func view_state(state: MatchState, team: int, seen_enemy_ids: Array[int]) -> MatchState:
 	var v := MatchState.new()
 	v.tick = state.tick
 	v.map = state.map
-	v.wrecks = state.wrecks
 	v.copy_structure_index(state)
 	for t in state.tanks:
 		if t.team == team or seen_enemy_ids.has(t.id):
@@ -44,7 +43,7 @@ static func view_state(state: MatchState, team: int, seen_enemy_ids: Array[int])
 ##   ShellAim.aim_at]; `target` the intended tank id or -1);
 ## - `reach_m`: horizontal distance from the muzzle to where the path ends;
 ## - `aim_index`: index in `path` of the first point at or beyond the aim distance, -1 when the path ended before it;
-## - `path_blocked` (not the `blocked` of [method Ballistics.fly], which is any hit): a `high` obstacle, a wreck or a tank of the shooter's team stops the shell more than
+## - `path_blocked` (not the `blocked` of [method Ballistics.fly], which is any hit): a `high` obstacle or a tank of the shooter's team stops the shell more than
 ##   `rules.path_margin_m` short of the aim distance (it would never reach the aim point);
 ## - `lands_short`: the shell comes down (ground, range, bounds) more than the margin short of the aim distance (the aim
 ##   point is out of reach of the gun's elevation or range);
@@ -87,7 +86,7 @@ static func preview(view: MatchState, shooter: TankState, aim_point: Vector2, ru
 ## One shell of [param shooter] with the yaw error [param yaw_err] and the elevation error [param elev_err] (rad), as [method
 ## Gun.update] launches it at the aim point of [param pv] (a [method preview] of the same [param view]) and flown through
 ## [param view]: the same launch as [method preview] plus the errors, along the turret yaw + [param yaw_err]. Returns
-## `{path, end, end_kind, blocked}`; `blocked` is the rule of [method preview] (`path_blocked`: a house or wreck stops it
+## `{path, end, end_kind, blocked}`; `blocked` is the rule of [method preview] (`path_blocked`: a house stops it
 ## more than `path_margin_m` short of the aim distance). The spread preview flies its dispersion samples with it.
 static func ray(view: MatchState, shooter: TankState, pv: Dictionary, rules: SimRules, yaw_err: float,
 		elev_err: float) -> Dictionary:
@@ -130,7 +129,7 @@ static func predict_hit(view: MatchState, shooter: TankState, pv: Dictionary, ru
 
 
 ## The rule of [member preview]'s `blocker` for a flown [param res] ([method Ballistics.fly]): `obstacle` when the flight ended on
-## one (a house, a wreck, the obstacle of an enemy structure or the rubble of any) more than `path_margin_m` short of [param aim_dist],
+## one (a house, the obstacle of an enemy structure or the rubble of any) more than `path_margin_m` short of [param aim_dist],
 ## else `""`. An ally is no blocker: a shell passes through friendly tanks, vehicles and structures (ADR 0034 amendment).
 static func _blocker(_view: MatchState, shooter: TankState, res: Dictionary, aim_dist: float, rules: SimRules) -> String:
 	var end: Vector3 = res["landing_point"]

@@ -175,8 +175,8 @@ static func line_clear(state: MatchState, a: TankState, b: TankState) -> bool:
 	return not _blocked(state, a.pivot(), b.pivot(), high_polys(state))
 
 
-## The sight line test: `high` obstacles and smoke; wrecks never block sight (David 2026-12-01: a wreck still blocks movement
-## and low shells, [Shells], but must not hide what is behind it).
+## The sight line test: `high` obstacles and smoke; wrecks never block sight (David 2026-12-01: a wreck blocks movement only,
+## ADR 0043, and must not hide what is behind it).
 static func _blocked(state: MatchState, a: Vector2, b: Vector2, polys: Array[ConvexPoly]) -> bool:
 	return segment_blocked(a, b, polys, _NO_WRECKS) or smoke_blocked(state, a, b)
 
@@ -195,8 +195,8 @@ static func high_polys(state: MatchState) -> Array[ConvexPoly]:
 	return out
 
 
-## True when the segment `a -> b` crosses any of [param polys] or a wreck hull of [param wrecks]. Sight passes no wrecks; bots
-## use the wrecks for shot and path lines (a wreck stops a low shell).
+## True when the segment `a -> b` crosses any of [param polys] or a wreck hull of [param wrecks]. Sight passes no wrecks and neither
+## do shells (ADR 0043); the bots use the wrecks for their drive lines (a wreck blocks movement).
 static func segment_blocked(a: Vector2, b: Vector2, polys: Array[ConvexPoly], wrecks: Array[WreckState]) -> bool:
 	var lo_x := minf(a.x, b.x)
 	var lo_y := minf(a.y, b.y)

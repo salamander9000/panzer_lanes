@@ -114,7 +114,6 @@ func view_state(state: MatchState, team: int, seen_enemy_ids: Array[int]) -> Mat
 	var v := MatchState.new()
 	v.tick = state.tick
 	v.map = state.map
-	v.wrecks = state.wrecks
 	v.copy_structure_index(state)
 	for t in state.tanks:
 		if t.team == team or seen_enemy_ids.has(t.id):

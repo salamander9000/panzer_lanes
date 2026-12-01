@@ -114,9 +114,9 @@ func test_a_wreck_does_not_block_sight_but_still_blocks_a_shot_line() -> void:
 	assert_true(Vision.can_see(m.state, 1, 0), "either way")
 	assert_eq(Vision.team_visible_enemies(m.state, 0), [1] as Array[int], "team sight ignores the wreck too")
 	assert_true(Vision.line_clear(m.state, m.state.tanks[0], m.state.tanks[1]), "line_clear (Repair Aura) too")
-	# the wreck is still an obstacle for shots and driving (test_shells: low shells stop at it, tanks collide)
+	# the wreck is still an obstacle for driving (test_shells: tanks collide; shells fly through it, ADR 0043)
 	assert_true(Vision.segment_blocked(Vector2.ZERO, Vector2(0, -80), [] as Array[ConvexPoly], m.state.wrecks),
-			"the shot line still crosses the wreck")
+			"the drive line still crosses the wreck")
 	# a dead target is its wreck: seen (it knows nothing hides it), not hidden by itself
 	m.state.wrecks.clear()
 	_kill_with_wreck(m, 1)

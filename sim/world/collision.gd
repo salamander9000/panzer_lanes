@@ -1,16 +1,20 @@
 class_name Collision
 extends RefCounted
-## Tank collisions: SAT push-out of hull boxes against obstacles, water, wrecks, wave vehicles (match mode; obstacle id `unit_<id>`),
-## other tanks and the map bounds
-## (design/specs/architecture.md "World and coordinates"). Deterministic: tanks by id, pairs i < j, obstacles in
+## Tank collisions: SAT push-out of hull boxes against obstacles, water, wrecks (they block movement only, ADR 0043), other tanks
+## and the map bounds (design/specs/architecture.md "World and coordinates"). Deterministic: tanks by id, pairs i < j, obstacles in
 ## map order, then water in map order, then wrecks in creation order.
+##
+## **Wave vehicles yield to tanks** (match mode, ADR 0043): a tank is never moved, slowed or turned by a unit. After the tank
+## passes, every active vehicle that overlaps a tank hull is pushed out of it along the minimum-translation axis (the unit takes
+## the whole separation; tanks by id, then units by id), and [method WaveBrain] does not let a vehicle walk into a tank
+## ([method unit_blocked_by_tank]). The `collision` event (`obstacle` `unit_<id>`) is still emitted when a contact begins.
 
 ## Fixed number of relaxation passes per tick (pushes can push into a second obstacle).
 const ITERATIONS: int = 4
 ## A pushed tank ends this far (metres) clear of what it hit, so it does not re-touch it by float noise.
 const PUSH_SKIN: float = 1.0e-4
 ## Wave vehicles farther than the two bound radii plus this (m) from a tank are not tested against it in a tick. It must exceed
-## the most a tank can be pushed or moved within one tick (top speed x dt, about 0.4 m, plus the push-outs of the
+## the most a tank or vehicle can move within one tick (top speed x dt, about 0.4 m, plus the push-outs of the
 ## [constant ITERATIONS] passes, each well under a metre); 4 m leaves a wide margin.
 const UNIT_NEAR_MARGIN_M: float = 4.0
 
@@ -69,26 +73,6 @@ static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEve
 	var map := state.map
 	var hulls: Array[ConvexPoly] = []
 	hulls.resize(tanks.size())
-	# match mode: wave vehicles are immovable boxes for tanks (they do not move during the solve; structures are map obstacles).
-	# Only the units that can touch a tank this tick are tested (a push moves a tank well under UNIT_NEAR_MARGIN_M); their
-	# polygons are built on demand.
-	var unit_polys: Dictionary = {}   # unit index -> ConvexPoly
-	var unit_ids: Dictionary = {}     # unit index -> "unit_<id>"
-	var near_units: Array = []
-	near_units.resize(tanks.size())
-	for t in tanks:
-		var list: Array[int] = []
-		if t.alive:
-			for k in state.units.size():
-				var u := state.units[k]
-				if not u.is_active() or u.is_structure():
-					continue
-				if t.pos.distance_to(u.pos) <= t.def.bound_radius_m + u.def.bound_radius_m + UNIT_NEAR_MARGIN_M:
-					list.append(k)
-					if not unit_polys.has(k):
-						unit_polys[k] = u.hull_obb().to_poly()
-						unit_ids[k] = "unit_%d" % u.id
-		near_units[t.id] = list
 	for _iter in ITERATIONS:
 		var moved := false
 		for t in tanks:
@@ -105,9 +89,6 @@ static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEve
 			for w in state.wrecks:
 				if _tank_vs_poly(t, hulls, w.poly, w.id, state, rules, previous, now, events):
 					moved = true
-			for k: int in near_units[t.id]:
-				if _tank_vs_poly(t, hulls, unit_polys[k], unit_ids[k], state, rules, previous, now, events):
-					moved = true
 			if _tank_vs_bounds(t, hulls, state, rules, previous, now, events):
 				moved = true
 		for i in tanks.size():
@@ -118,11 +99,52 @@ static func resolve_all(state: MatchState, rules: SimRules, events: Array[SimEve
 					moved = true
 		if not moved:
 			break
+	if not state.units.is_empty():
+		_units_yield(state, previous, now, events)
 	var keys: Array[String] = []
 	for key: String in now:
 		keys.append(key)
 	keys.sort()
 	state.contacts = keys
+
+
+## Match mode: every active wave vehicle that overlaps a living tank's hull is pushed out of it (the unit takes all of the
+## separation, the tank is never touched). Tanks by id, units by id; one `collision` event when a contact begins (key `u:<tank>:<unit>`).
+static func _units_yield(state: MatchState, previous: Dictionary, now: Dictionary, events: Array[SimEvent]) -> void:
+	for t in state.tanks:
+		if not t.alive:
+			continue
+		var tank_poly: ConvexPoly = null
+		for u in state.units:
+			if not u.is_active() or u.is_structure():
+				continue
+			if t.pos.distance_to(u.pos) > t.def.bound_radius_m + u.def.bound_radius_m + UNIT_NEAR_MARGIN_M:
+				continue
+			if tank_poly == null:
+				tank_poly = t.hull_obb().to_poly()
+			var r := sat(u.hull_obb().to_poly(), tank_poly)
+			if not r["hit"]:
+				continue
+			u.pos += (r["normal"] as Vector2) * (float(r["depth"]) + PUSH_SKIN)
+			var key := "u:%d:%d" % [t.id, u.id]
+			if _touch(key, now) and not previous.has(key):
+				events.append(SimEvent.new(state.tick, &"collision", {
+					"a": t.id, "b": -1, "obstacle": "unit_%d" % u.id, "kind": "obstacle", "point": SimEvent.vec(r["point"]),
+				}))
+
+
+## True when vehicle [param u] standing at [param pos] with [param heading] would overlap a living tank's hull: [method WaveBrain]
+## keeps it where it is then (a unit never walks into a tank, ADR 0043).
+static func unit_blocked_by_tank(state: MatchState, u: UnitState, pos: Vector2, heading: float) -> bool:
+	var poly: ConvexPoly = null
+	for t in state.tanks:
+		if not t.alive or t.pos.distance_to(pos) > t.def.bound_radius_m + u.def.bound_radius_m + UNIT_NEAR_MARGIN_M:
+			continue
+		if poly == null:
+			poly = Obb.make(pos, heading, u.def.length_m, u.def.width_m).to_poly()
+		if sat(poly, t.hull_obb().to_poly())["hit"]:
+			return true
+	return false
 
 
 ## True the first time this contact is seen in the tick.

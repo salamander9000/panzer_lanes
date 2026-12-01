@@ -1,6 +1,6 @@
 class_name BotLos
 extends RefCounted
-## Geometry queries for the bots: line of sight and shot lines against high obstacles / wrecks, polygon helpers. Pure,
+## Geometry queries for the bots: line of sight and drive lines against high obstacles / wrecks (wrecks block movement only, never a shot), polygon helpers. Pure,
 ## stateless.
 
 

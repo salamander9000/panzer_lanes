@@ -110,7 +110,7 @@ static func predict(gun: GunDef, rules: SimRules, muzzle: Vector2, muzzle_h: flo
 
 ## Flies a launch (see [method launch]) tick by tick. Returns `{path: Array[Vector3] (one point per tick, the first is
 ## the muzzle, the last the end), landing_point: Vector3 (the end), time_of_flight_s, end_kind, end_id, blocked,
-## peak_height_m, over_obstacle}`. `end_kind`: `ground`, `range`, `bounds`, `obstacle` (a high obstacle or wreck),
+## peak_height_m, over_obstacle}`. `end_kind`: `ground`, `range`, `bounds`, `obstacle` (a high obstacle),
 ## `tank` (`end_id` = the tank id as a string), `unit` (a wave vehicle of match mode, `end_id` its id); `blocked` is true for the last three.
 ## `over_obstacle`: the flight crossed an obstacle's footprint above it before it ended. When the end is a tank: `hit_part`
 ## (`hull` / `turret`), `hit_face` (`front` / `side` / `rear` / `roof`), `hit_h` (the impact angle, rad) and `hit_distance_m` (the

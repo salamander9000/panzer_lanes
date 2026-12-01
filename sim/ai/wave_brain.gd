@@ -13,7 +13,8 @@ extends RefCounted
 ## `follow_gap_m` (path distance) behind the active friendly vehicle of its lane column (fan-out slot) released just before it (the one ahead; nobody
 ## overtakes in a column, so id order is path order), and stops at the end of the
 ## path, where it fights what it sees (the enemy bunkers and HQ). The heading follows the path at the unit's turn rate. Trucks
-## have no weapon: they never stop for a target.
+## have no weapon: they never stop for a target (none are in the waves for now, ADR 0043). **A vehicle yields to tanks**: it waits
+## rather than step into a tank's hull ([method Collision.unit_blocked_by_tank]), and [Collision] pushes it out when a tank drives onto it.
 ##
 ## Step 2b of [method Match.step] (after tank movement); firing is [UnitFire], step 5b.
 
@@ -136,14 +137,23 @@ static func _move_all(state: MatchState, rules: SimRules) -> void:
 		if def.deploy_s > 0.0:
 			u.deploy_left_s = maxf(u.deploy_left_s - rules.dt, 0.0) if stop else def.deploy_s
 		var step_m := 0.0
+		var new_pos := u.pos
+		var new_heading := u.heading
 		if not stop and u.path_s < path.length:
 			step_m = def.speed_mps * rules.dt
 			if front != null:
 				step_m = minf(step_m, maxf(front.path_s - u.path_s - gap, 0.0))
-			u.path_s = minf(u.path_s + step_m, path.length)
+			if step_m > 0.0:   # a standing unit keeps its place and heading (the path lookups are the cost of this loop)
+				var next_s := minf(u.path_s + step_m, path.length)
+				new_pos = path.pos_offset(next_s, LanePath.slot_offset(u.slot, state.match_rules.fan_spacing_m))
+				var want := SimMath.heading_of(path.dir_at(next_s))
+				var turn := def.turn_rad_s * rules.dt
+				new_heading = SimMath.wrap_angle(u.heading + clampf(SimMath.angle_diff(u.heading, want), -turn, turn))
+				if Collision.unit_blocked_by_tank(state, u, new_pos, new_heading):
+					step_m = 0.0   # a unit yields to a tank: it waits instead of walking into the hull (ADR 0043)
+				else:
+					u.path_s = next_s
 		u.speed = step_m / rules.dt
-		if step_m > 0.0:   # a standing unit keeps its place and heading (the path lookups are the cost of this loop)
-			u.pos = path.pos_offset(u.path_s, LanePath.slot_offset(u.slot, state.match_rules.fan_spacing_m))
-			var want := SimMath.heading_of(path.dir_at(u.path_s))
-			var turn := def.turn_rad_s * rules.dt
-			u.heading = SimMath.wrap_angle(u.heading + clampf(SimMath.angle_diff(u.heading, want), -turn, turn))
+		if step_m > 0.0:
+			u.pos = new_pos
+			u.heading = new_heading

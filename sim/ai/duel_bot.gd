@@ -37,7 +37,7 @@ const FACE_PROBE_EXTEND: float = 0.5
 ## than any map.
 const COVER_RAY_M: float = 200.0
 ## Why the bot is not firing right now (`ok` when it asks to fire): `no_target`, `hidden`, `reload`, `no_fire` (an ability bars firing, Sprint), `range`, `aim`,
-## `bloom`, `line` (the predicted shell path is blocked: a house or wreck before the aim point, [ShotPreview]; allies never block, ADR 0034 amendment), `short` (the gun cannot reach the aim point), `result` (ricochet / pointless chip).
+## `bloom`, `line` (the predicted shell path is blocked: a house before the aim point, [ShotPreview]; allies never block, ADR 0034 amendment), `short` (the gun cannot reach the aim point), `result` (ricochet / pointless chip).
 var fire_block: StringName = &"no_target"
 ## Behaviour chosen at the last think: `engage`, `flank`, `cover`, `push`, `retreat` or `search`.
 var last_behaviour: StringName = SEARCH
@@ -723,7 +723,7 @@ func _cover_spots(me: TankState, enemy_pos: Vector2, max_dist: float) -> Array[V
 # --- sidestep out of a blocked line, arcs, push ---------------------------------------------------------------------------------
 
 ## Looks for the nearest spot round the bot (rings of `unblock_step_m` up to `unblock_max_m`, `unblock_angles` directions) where the
-## hull is free, the enemy is still in the fire range, no house or wreck lies on the straight line from the bot to the spot (the
+## hull is free, the enemy is still in the fire range, no house or wreck lies on the straight drive line from the bot to the spot (the
 ## trip is a straight drive, not a detour round the very house that blocks the line; a spot behind a low wall is fine) and the bot's
 ## shot from there ends on the enemy ([method _shot_from]). Sets `_unblock_pos`; false when there is none (`_unblock_pos` is then
 ## INF: the bot stays and the push / flank rules go on). Cached like [method _find_cover] while neither tank moved `cover_cache_m`.
@@ -755,7 +755,7 @@ func _search_clear_spot(me: TankState, enemy: TankState) -> Vector2:
 
 
 ## The shot the bot's gun would fly from [param spot] with the hull on [param heading] and the turret on [param enemy] (the
-## believed enemy tank), as its team sees the world ([ShotPreview.preview] on a state of just the two tanks, the map and the wrecks):
+## believed enemy tank), as its team sees the world ([ShotPreview.preview] on a state of just the two tanks and the map):
 ## `{hits, roof, face, h, reach}`: the shell ends on the enemy, which face it enters (the sim's own [method Shells.tank_hit] on the last
 ## path segment), the impact angle, and the flight distance. A lob over a house that comes down on the enemy is `hits`.
 func _shot_from(spot: Vector2, heading: float, enemy: TankState) -> Dictionary:
@@ -766,7 +766,6 @@ func _shot_from(spot: Vector2, heading: float, enemy: TankState) -> Dictionary:
 	var view := MatchState.new()
 	view.tick = _state.tick
 	view.map = _map
-	view.wrecks = _state.wrecks
 	view.tanks = [g, enemy]
 	var pv := ShotPreview.preview(view, g, enemy.pos, _rules)
 	var out := {"hits": false, "roof": false, "face": "", "h": 0.0, "reach": float(pv["reach_m"])}
@@ -970,7 +969,7 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 		return
 	var muzzle := me.muzzle()
 	# the path the shell would fly now (gun elevation through the aimed point, ADR 0020), as far as the bot's team sees
-	# the world: a house or wreck on the way, or an aim point the gun cannot reach, is no shot
+	# the world: a house on the way, or an aim point the gun cannot reach, is no shot
 	var view := view_cache.view_state(m.state, me.team, _visible) if view_cache != null \
 			else ShotPreview.view_state(m.state, me.team, _visible)
 	var path := ShotPreview.preview(view, me, aim_point, m.rules)

@@ -8,9 +8,9 @@ extends RefCounted
 ## tick is cut where the horizontal distance flown reaches the gun's `max_range_m`.
 ##
 ## **What a segment hits.** The nearest entry along the segment wins; equal entries go to the earlier of this fixed
-## order: obstacles (map order), wrecks (list order, not the shooter's own), alive tanks except the shooter (by id), the
-## ground, the map bounds.
-## - a `high` obstacle (any with a `height_m`) or a wreck is hit when the shell is **below its height**
+## order: obstacles (map order), alive tanks except the shooter (by id), the ground, the map bounds. **A tank wreck is not
+## in the list**: it blocks movement only, a shell flies through it (ADR 0043, amends ADR 0032).
+## - a `high` obstacle (any with a `height_m`) is hit when the shell is **below its height**
 ##   (strictly: exactly at the height clears it, to within [constant Armour.HEIGHT_EPS]) at a point inside its footprint: entering from the side, or coming
 ##   down through its top. A shell above it flies on and remembers it (`ShellState.over_obstacle`). `shell_expired`
 ##   reason `obstacle`. `low` obstacles (walls, hedges) block movement only: shells ignore them entirely (ADR 0032).
@@ -23,7 +23,7 @@ extends RefCounted
 ## - the map bounds: leaving them ends the shell (`bounds`).
 ## Every hit stops the shell (ricochets too). A shell at the end of its range expires (`range`).
 ## A **smoke shell** (`ShellState.smoke`, the Smoke Shell ability) flies like any shell but does no damage: when it lands on
-## the ground, an obstacle / wreck or a tank it ends with `shell_expired` reason `smoke` and [method Abilities.land_smoke_shell]
+## the ground, an obstacle or a tank it ends with `shell_expired` reason `smoke` and [method Abilities.land_smoke_shell]
 ## forms the cloud at that point; at the range cap or the map bounds it just expires.
 ##
 ## **Match mode** (units, `MatchState.units`): a wave vehicle is hit like a tank with one box (0 .. its height, faces front /
@@ -33,20 +33,19 @@ extends RefCounted
 ## and the shell just expires on the obstacle). Shells of a unit (`ShellState.owner_unit`, `owner` -1) spare the units and tanks of
 ## their team and the obstacle they were fired from. **No friendly fire** (ADR 0034 amendment, David 2026-12-01): a shell passes through
 ## every friendly tank, wave vehicle and living structure (its obstacle too: own bunkers, pillboxes and HQ do not stop own shells); it
-## still hits enemies, walls, houses, wrecks and the ground. The rubble of a destroyed structure (its obstacle, still on the map) stops every
+## still hits enemies, walls, houses and the ground. The rubble of a destroyed structure (its obstacle, still on the map) stops every
 ## shell as before, own ones too. Events: `shell_hit` with `unit` instead of a tank `target` (`target` -1), `owner_unit` for a
 ## unit shooter, `tank_destroyed.by_unit`, `unit_destroyed`, `hq_immune`, `hq_destroyed`, `match_ended`.
 ##
 ## **Simultaneous resolution.** All shells of a tick are first swept against the state at the start of the shell
-## phase (alive tanks, wrecks as they were; hit points are not touched). Then the results are applied in shell id
+## phase (alive tanks as they were; hit points are not touched). Then the results are applied in shell id
 ## order: every hit counts, even on a tank another shell of this tick already took to 0 (hp clamps at 0); the kill
 ## credit (`tank_destroyed.by`) goes to the owner of the first shell, in id order, that takes hp to 0; wrecks of the
 ## tanks killed this tick appear after the phase, then kill and assist XP is paid (every enemy that damaged the victim,
 ## also with a later shell of the same tick, gets its assist, so the result does not depend on the shell order; damage XP
 ## is for the HP actually removed). Abilities hook into each hit ([Abilities]): Brace scales the damage of
 ## `partial` hits, ambush breaks on damage, a prepared Vision Port Shot blinds on a pen / partial front hit, a kill clears the
-## target's statuses. A shooter's own wreck is still ignored by its shells: a casemate
-## muzzle can start inside its own hull box, so a shell could otherwise hit the wreck of its owner the next tick.
+## target's statuses.
 ##
 ## **Spread knobs** (`rules/armour.json` `pen_spread_frac`, `damage_spread_frac`; 0 = off, no draw): while applying a
 ## hit, penetration is scaled by `1 + uniform(-f, f)` then the damage base by `1 + uniform(-f, f)`, two draws from the
@@ -169,10 +168,10 @@ static func _advance(shell: ShellState, state: MatchState, rules: SimRules) -> D
 ## structure it was fired from).
 ## - `kind`: `""` nothing hit, `obstacle`, `tank`, `unit` (a wave vehicle; `unit` = its id, with `face`, `h`), `ground`, `bounds`; `t` 0..1 along the segment
 ##   (meaningless for `""`), `point` the hit point (Vector3);
-## - `id`: the obstacle or wreck id (`""` otherwise); `tank`, `part`, `face`, `h` for a tank hit (`h` the impact angle,
+## - `id`: the obstacle id (`""` otherwise); `tank`, `part`, `face`, `h` for a tank hit (`h` the impact angle,
 ##   see [method Armour.box_hit]);
 ## - `overs`: tanks whose footprint the segment crossed without entering a box, `[{id, t}]` (t = footprint entry; the
-##   caller keeps those before the hit); `over_obstacle`: the segment crossed an obstacle or wreck footprint above it
+##   caller keeps those before the hit); `over_obstacle`: the segment crossed an obstacle footprint above it
 ##   before the hit point.
 static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_skip: Array[int],
 		unit_team: int = -1, ignore_obstacle: String = "") -> Dictionary:
@@ -220,22 +219,6 @@ static func sweep(state: MatchState, owner: int, a: Vector3, b: Vector3, over_sk
 				best_t = t
 				best_kind = "obstacle"
 				best_id = ob.id
-		for w in state.wrecks:
-			if w.tank_id == owner:
-				continue
-			var p := w.poly
-			if p.max_pt.x < seg_min.x or p.min_pt.x > seg_max.x or p.max_pt.y < seg_min.y or p.min_pt.y > seg_max.y:
-				continue
-			var r := Sweep.segment_vs_poly(a2, b2, p)
-			if not r["hit"]:
-				continue
-			var t := entry_below(a.y, b.y, w.height_m, r["t_in"], r["t_out"])
-			if t < 0.0:
-				cleared.append(r["t_in"])
-			elif t < best_t:
-				best_t = t
-				best_kind = "obstacle"
-				best_id = w.id
 		for tank in state.tanks:
 			if tank.id == owner:
 				continue
