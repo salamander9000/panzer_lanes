@@ -485,7 +485,7 @@ var cmd: TankCommand = bot.command_for_tick(match)          # once per tick befo
   brain for `fight_linger_s` more), `capture` (the enemy depot: the wave front within `capture_gate_m` of it, or its bunker down, or the push is
   on), `assault` (nearest enemy HQ bunker, then the HQ, while `Depots.hq_damageable`; stand-off `struct_stand_m`), `defend` (an own depot with progress /
   capturing / contested within `defend_range_m`, or the own HQ lost hp in the last `defend_hq_window_s`: every bot; also the depot keepers), `recall`
-  / `heal` (below), `shop`, `dead`.
+  / `heal` (below), `shop` (at the HQ buying), `trip` (on the way to the HQ for a planned purchase: a bot far from its HQ in `shop` was the trip, now labelled), `dead`.
 - **Push**: with at least `push_min_alive` own tanks alive and `push_advantage` more alive than the enemy (kill feed), for `push_commit_s` from then,
   the team does not wait for the wave front, and only an enemy tank within `push_fight_m` takes the movement from it. `depot_keeper_slots` stay in the
   ring of an enemy-side depot the team holds (contested ground: it cannot be retaken), the rest go on to the bunkers and the HQ.
@@ -503,7 +503,7 @@ var cmd: TankCommand = bot.command_for_tick(match)          # once per tick befo
   `hq_wait_s`, goes out and does not recall again for `recall_cooldown_s`. The duel's gunnery keeps firing on the way (override with keep-front).
   A carried repair kit is used below `kit_use_hp_frac` while no enemy tank is in sight.
 - **Shop** (`BotShopper`): on every spawn and recall at the HQ, and on a deliberate trip when the next planned tank is affordable, its tier open and no
-  enemy within the fight radius (`shop_trip_gap_s` apart, only in the bot's own `shop_trip_window_s` time window so the team never goes shopping at once, never while the team pushes or holds an enemy-side depot; a trip is dropped when it stops being possible). One request per own team slot tick, so two bots
+  enemy within the fight radius (`shop_trip_gap_s` apart, only in the bot's own `shop_trip_window_s` time window so the team never goes shopping at once; it starts even in a fight once no enemy tank is within `shop_trip_clear_m`, also during a push (the first version refused trips while the team pushed or held a depot and, with a human seat counted as alive, bots of the player's team stayed at tier 0 with 2000+ gold; the windows already stagger it); a trip is dropped when it stops being possible). One request per own team slot tick, so two bots
   of a team never race for a cap. Plan = `builds.json shop.plans.<side>.<role>` steps `{family, config?}`: the highest step it can buy now, else wait for
   the lowest; a `cap` refusal tries `fallback_roles` and remembers the role; then upgrades by `upgrades.<role>` and one repair kit (once a tier >= 1 tank
   is owned) under the saving rule (`shop_save_window_s`: keep the next tank's price from that long before its tier unlocks). 0 gold buys nothing.

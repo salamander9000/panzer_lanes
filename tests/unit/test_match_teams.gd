@@ -176,6 +176,23 @@ func test_5v5_match_has_ten_tanks_nine_match_bots_and_runs() -> void:
 		var t: TankState = duel._match.state.tanks[int(tag["id"])]
 		assert_true(t.team == 0 or duel._sight.seen.has(t.id), "an enemy is tagged only while seen")
 		assert_true(str(tag["text"]).begins_with("Bot "))
+	# the F3 overlay follows the same rule: an enemy bot's label only while its tank is seen
+	var labels: Array[Dictionary] = duel._hud.debug_labels()
+	for label in labels:
+		var t: TankState = duel._match.state.tanks[int(label["id"])]
+		assert_true(t.team == 0 or duel._sight.seen.has(t.id), "an enemy bot is labelled only while seen")
+	var enemy_unseen := -1
+	for id in range(1, 10):
+		var t: TankState = duel._match.state.tanks[id]
+		if t.team != 0 and t.alive and not duel._sight.seen.has(id):
+			enemy_unseen = id
+			break
+	assert_ne(enemy_unseen, -1, "(some enemy is in the fog at the start)")
+	for label in labels:
+		assert_ne(int(label["id"]), enemy_unseen, "no label for the fogged enemy")
+	duel._sight.seen.append(enemy_unseen)   # seen now: it gets a label as soon as it is on screen
+	var again: Array = duel._hud.debug_labels().map(func(l: Dictionary) -> int: return int(l["id"]))
+	assert_true(again.has(enemy_unseen) or not duel._hud._on_screen(duel._match.state.tanks[enemy_unseen]), "a seen enemy on screen is labelled")
 	duel._back_to_start()
 	assert_true(duel._hud.match_bots.is_empty())
 

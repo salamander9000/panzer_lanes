@@ -1011,8 +1011,9 @@ func _draw_bot_debug() -> void:
 	_text(s + Vector2(r + 4.0, -r), "bot aim", int(c["marker_font_size"]), mc)
 
 
-## F3 in a match with bots: a header line (level, seats, how many have data errors) and a label over every living bot tank on screen: seat,
-## role, lane and what its match brain does now (`hud.json` `bot_debug` `match_text` / `tag_text`).
+## F3 in a match with bots: a header line (level, seats, how many have data errors) and a label over every bot tank the player may see: an ally
+## that is alive and on screen, an enemy only while the player's team sees it ([method debug_labels]): seat, role, lane and what its match
+## brain does now (`hud.json` `bot_debug` `match_text` / `tag_text`).
 func _draw_match_bot_debug(c: Dictionary, pos: Vector2, color: Color) -> void:
 	var errors := 0
 	var level := ""
@@ -1023,17 +1024,34 @@ func _draw_match_bot_debug(c: Dictionary, pos: Vector2, color: Color) -> void:
 			errors += 1
 	_text(pos, str(c["match_text"]) % [level, match_bots.size(), errors], int(c["font_size"]),
 		ViewUtil.color(c["error_color"]) if errors > 0 else color)
+	var width := float(c["tag_width_px"])
+	for label in debug_labels():
+		var at: Vector2 = label["screen"]
+		_text(at + Vector2(-width * 0.5, float(c["tag_font_size"]) * float(c["tag_drop_mult"])), str(label["text"]), int(c["tag_font_size"]),
+			color, HORIZONTAL_ALIGNMENT_CENTER, width)
+
+
+## The F3 labels `[{id, screen, text}]` of the bot tanks: the living allies on screen, and an enemy bot only while the player's team sees it
+## (the same rule as the name tags and the enemy HP bars: the overlay must not show fogged positions or modes). `screen` is under the tank.
+func debug_labels() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _match == null or _cam == null or match_bots.is_empty() or not _cfg.has("bot_debug"):
+		return out
+	var c: Dictionary = _cfg["bot_debug"]
+	var own_team := _match.state.tanks[_own_id].team
+	var shown_enemies := enemy_bar_ids()
 	for id: int in match_bots:
 		var t := _match.state.tanks[id]
 		if not t.alive or not _on_screen(t):
 			continue
+		if t.team != own_team and not shown_enemies.has(id):
+			continue
 		var mb := (match_bots[id] as MatchBotController)
 		var s := _cam.screen_of(ViewUtil.v3(_tank_ground(id), 0.0))   # under the tank: the name tag stays readable above it
 		if s != Vector2.INF:
-			var width := float(c["tag_width_px"])
-			_text(s + Vector2(-width * 0.5, float(c["tag_font_size"]) * float(c["tag_drop_mult"])), str(c["tag_text"]) % [id,
-				mb.bot.role if mb.bot.role != "" else "-", mb.bot.lane, String(mb.bot.mode)], int(c["tag_font_size"]), color,
-				HORIZONTAL_ALIGNMENT_CENTER, width)
+			out.append({"id": id, "screen": s, "text": str(c["tag_text"]) % [id, mb.bot.role if mb.bot.role != "" else "-", mb.bot.lane,
+				String(mb.bot.mode)]})
+	return out
 
 
 func _draw_toast_and_banner() -> void:

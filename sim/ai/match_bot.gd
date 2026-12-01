@@ -22,7 +22,7 @@ extends RefCounted
 ## `units` (the same, with a wave vehicle or structure in fire range), `fight` (an enemy tank in sight within `fight_m`: the duel brain
 ## drives), `capture` (take the enemy depot), `assault` (kill the enemy bunkers and the HQ once it can be damaged), `defend` (an own depot
 ## is being taken, or the own HQ lost hp), `recall` (going back to heal: to an own depot, else the HQ), `heal` (holding at the heal
-## spot), `shop` (at the HQ buying, or on the way for a planned purchase), `dead`. Numbers: `data/ai/match.json`; the shop plan:
+## spot), `shop` (at the HQ buying), `trip` (on the way to the HQ for a planned purchase), `dead`. Numbers: `data/ai/match.json`; the shop plan:
 ## `data/ai/builds.json` "shop" ([BotShopper]).
 ##
 ## Deterministic: no random draw of its own beyond the unit gunnery's aim error ([BotUnitGun], a stream seeded from the match seed and
@@ -37,6 +37,8 @@ const DEFEND := &"defend"
 const RECALL := &"recall"
 const HEAL := &"heal"
 const SHOP := &"shop"
+## On the way to the HQ for a planned purchase (a deliberate shop trip, or a spawn visit before it arrived); `shop` is only at the HQ.
+const TRIP := &"trip"
 const DEAD := &"dead"
 ## `DuelBot.RETREAT`: the behaviour label a recall reports to the abilities.
 const RETREAT := &"retreat"
@@ -53,7 +55,7 @@ var seat_id: int = 0
 var role: String = ""
 ## The lane index it plays on (`MatchState.lane_paths[team][lane]`); fixed at the start by its target role.
 var lane: int = 0
-## What the match brain does now: `advance` | `fight` | `units` | `capture` | `assault` | `defend` | `recall` | `heal` | `shop` | `dead`.
+## What the match brain does now: `advance` | `fight` | `units` | `capture` | `assault` | `defend` | `recall` | `heal` | `shop` | `trip` | `dead`.
 var mode: StringName = ADVANCE
 ## Ticks spent per mode (metrics).
 var mode_ticks: Dictionary = {}
@@ -152,7 +154,7 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String, p_use_abilitie
 	duel.view_cache = _cache
 	_path = state.lane_paths[_team][lane]
 	_last_front = _p.rally_s_m + _p.hold_back_m
-	for k: StringName in [ADVANCE, FIGHT, UNITS, CAPTURE, ASSAULT, DEFEND, RECALL, HEAL, SHOP, DEAD]:
+	for k: StringName in [ADVANCE, FIGHT, UNITS, CAPTURE, ASSAULT, DEFEND, RECALL, HEAL, SHOP, TRIP, DEAD]:
 		mode_ticks[k] = 0
 	_find_places(state, me)
 	goal = me.pos
@@ -338,6 +340,13 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 		duel.set_override(me, me.pos, me.heading, false, _p.shop_arrive_m)
 		goal = me.pos
 		return
+	# 3a. a planned purchase worth a trip (own time window, no enemy tank close): start it, also in the middle of a fight
+	if not _visit_on and not _recall_on and near_d > _p.shop_trip_clear_m and _trip_allowed(tick) and shopper.trip_wanted(state, me):
+		_visit_on = true
+		_trip_on = true
+		_visit_idle = 0
+		shopper.trip_started(tick)
+		trips += 1
 	# 3. a tank fight: the duel brain drives (not on a shop trip: that goes on, the guns keep firing)
 	if fighting and not _trip_on:
 		mode = FIGHT
@@ -347,14 +356,8 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	if _visit_on and _trip_on and not in_shop and not shopper.plan_ready(state, me):
 		_visit_on = false
 		_trip_on = false
-	if _visit_on or (not _recall_on and _trip_allowed(state, tick) and shopper.trip_wanted(state, me)):
-		if not _visit_on:
-			_visit_on = true
-			_trip_on = true
-			_visit_idle = 0
-			shopper.trip_started(tick)
-			trips += 1
-		mode = SHOP
+	if _visit_on:
+		mode = TRIP
 		var enemy_close := near_d <= fight_m
 		_drive_to(me, _spawn_pos, _p.shop_arrive_m, SimMath.heading_of(near_pos - me.pos) if enemy_close else SimMath.heading_of(_path.dir_at(0.0)),
 				enemy_close)
@@ -572,18 +575,11 @@ func _update_push(state: MatchState, tick: int) -> void:
 			_push_open = false
 
 
-## A deliberate shop trip may start only in the bot's own time window (so a team never goes shopping all at once) and not while the team
-## pushes or holds an enemy-side depot.
+## A deliberate shop trip may start only in the bot's own time window (so a team never goes shopping all at once, whoever is alive or
+## pushing: a rule that looked at the team's push or at held depots starved the bots of a team with an idle human of their purchases).
 @warning_ignore("integer_division")
-func _trip_allowed(state: MatchState, tick: int) -> bool:
-	if _push_open:
-		return false
-	if (tick / _p.shop_trip_window_ticks) % maxi(_team_n, 1) != slot:
-		return false
-	for d in state.depots:
-		if d.owner == _team and d.map_team != _team:
-			return false
-	return true
+func _trip_allowed(tick: int) -> bool:
+	return (tick / _p.shop_trip_window_ticks) % maxi(_team_n, 1) == slot
 
 
 func _update_hq_alarm(state: MatchState, tick: int) -> void:

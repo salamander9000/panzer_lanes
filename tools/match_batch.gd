@@ -35,7 +35,7 @@ const EARNED_MINUTES: Array[int] = [5, 10, 15]
 ## Lead buckets of the snowball table (lead in % of what the trailing team earned): lower edges.
 const LEAD_EDGES: Array[float] = [0.0, 5.0, 10.0, 20.0]
 ## Every mode a [MatchBot] reports (`mode_shares` sum to 1 over them).
-const MODES: Array[String] = ["advance", "fight", "units", "capture", "assault", "defend", "recall", "heal", "shop", "dead"]
+const MODES: Array[String] = ["advance", "fight", "units", "capture", "assault", "defend", "recall", "heal", "shop", "trip", "dead"]
 ## Match length cap (minutes) when `--minutes` is not given: the one source (`tools/batch.gd` reads it too).
 const DEFAULT_MINUTES := 30.0
 

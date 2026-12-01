@@ -57,6 +57,7 @@ var defend_hq_window_ticks: int = 0
 var hq_guard_m: float = 0.0
 var shop_trip_gap_ticks: int = 0
 var shop_trip_window_ticks: int = 1
+var shop_trip_clear_m: float = 0.0
 var shop_save_window_s: float = 0.0
 var shop_kit_min_tier: int = 0
 var shop_idle_slots: int = 1
@@ -146,6 +147,7 @@ static func from_dict(d: Dictionary, p_level: String, tick_hz: int) -> MatchProf
 	p.hq_guard_m = float(b["hq_guard_m"])
 	p.shop_trip_gap_ticks = roundi(float(b["shop_trip_gap_s"]) * hz)
 	p.shop_trip_window_ticks = maxi(roundi(float(b["shop_trip_window_s"]) * hz), 1)
+	p.shop_trip_clear_m = float(b["shop_trip_clear_m"])
 	p.shop_save_window_s = float(b["shop_save_window_s"])
 	p.shop_kit_min_tier = int(b["shop_kit_min_tier"])
 	p.shop_idle_slots = maxi(int(b["shop_idle_slots"]), 1)

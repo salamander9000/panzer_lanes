@@ -1313,6 +1313,7 @@ const _AI_MATCH_BRAIN: Dictionary = {
 	"hq_guard_m": "nonneg",
 	"shop_trip_gap_s": "nonneg",
 	"shop_trip_window_s": "pos",
+	"shop_trip_clear_m": "nonneg",
 	"shop_save_window_s": "nonneg",
 	"shop_kit_min_tier": "int0",
 	"shop_idle_slots": "int+",

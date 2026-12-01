@@ -7,6 +7,7 @@ extends SceneTree
 ## `gold` events (passive = what the gold total shows beyond them; nothing is bought here).
 ## `--park mid`: tank 0 drives to the middle of its team's main lane (the first lane) and sits there (back to it after a respawn);
 ## the other tanks idle at their HQ.
+## `--human-idle`: seat 0 has no bot (an idle tank parked at its HQ, like a player who stands still); `--levels`... see `--level`.
 ## `--bots NvN` (e.g. 5v5): every seat is a [MatchBot] (Germany vs Allies, `--sides a,b` to change), `--level easy|normal|hard`,
 ## `--minutes M` (the match ends earlier when an HQ falls). Prints the result and per seat: role, lane, tanks bought (minute), mode
 ## shares, kills / deaths, gold, `shop_refused`, stuck events, ticks per second; `--timeline` also prints the captures, bought tanks and
@@ -26,6 +27,7 @@ func _init() -> void:
 	var level := "normal"
 	var sides: Array = ["germany", "allies"]
 	var timeline := false
+	var human_idle := false
 	var args := OS.get_cmdline_user_args()
 	var i := 0
 	while i < args.size():
@@ -60,6 +62,8 @@ func _init() -> void:
 				sides = Array(args[i].split(","))
 			"--timeline":
 				timeline = true
+			"--human-idle":
+				human_idle = true
 			"--park":
 				i += 1
 				park_mid = args[i] == "mid"
@@ -75,7 +79,7 @@ func _init() -> void:
 		quit(1)
 		return
 	if bots != "":
-		_run_bots(db, map_id, bots, level, sides, minutes, seed_value, timeline)
+		_run_bots(db, map_id, bots, level, sides, minutes, seed_value, timeline, human_idle)
 		return
 	var setup := MatchSetup.new()
 	setup.map_id = map_id
@@ -216,7 +220,8 @@ func _print_curve(m: Match, earned: Array[Dictionary], minute: int) -> void:
 
 
 ## `--bots NvN`: an all-bot match, then the report (see the header).
-func _run_bots(db: DataDB, map_id: String, bots: String, level: String, sides: Array, minutes: float, seed_value: int, timeline: bool) -> void:
+func _run_bots(db: DataDB, map_id: String, bots: String, level: String, sides: Array, minutes: float, seed_value: int, timeline: bool,
+		human_idle: bool = false) -> void:
 	var parts := bots.split("v")
 	if parts.size() != 2 or int(parts[0]) < 1 or int(parts[0]) != int(parts[1]):
 		printerr("--bots takes NvN with equal sizes, e.g. 5v5")
@@ -231,6 +236,8 @@ func _run_bots(db: DataDB, map_id: String, bots: String, level: String, sides: A
 		return
 	var brains: Array[MatchBot] = []
 	for seat in m.state.tanks.size():
+		if human_idle and seat == 0:
+			continue   # no bot: the tank stands at its HQ
 		var lv := level.split(",")
 		var b := MatchBot.new(db, m, seat, lv[seat % 2] if lv.size() > 1 else lv[0])
 		if not b.errors.is_empty():
@@ -244,7 +251,7 @@ func _run_bots(db: DataDB, map_id: String, bots: String, level: String, sides: A
 	var deaths: Array[int] = []
 	var refused: Array[int] = []
 	var bought: Array[Array] = []
-	for _s in brains.size():
+	for _s in m.state.tanks.size():
 		kills.append(0)
 		deaths.append(0)
 		refused.append(0)
