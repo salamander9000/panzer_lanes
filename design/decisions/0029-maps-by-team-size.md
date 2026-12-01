@@ -32,3 +32,15 @@ do". Two proposals with schematics: [map_lanes_01](../proposals/map_lanes_01.md)
 Maps need **cliffs, canyons, ridges**: impassable or sight-blocking terrain that lets tanks move unseen under the fog of
 war and creates real flanking routes. Needs terrain in the sim (impassable / sight-blocking areas, maybe heights);
 shaped with the Phase 3 map work.
+
+## Amendment (2026-12-01, David): parallel lanes, lanes_02
+David asked for **parallel lanes** like the Warcraft III mod *Battleships* (two lanes fought up and down, separated by
+land) instead of lanes_01's road and S-field that cross at mid. New map **`lanes_02`** (600 x 300 m, 5v5, greybox,
+`tools/maps/gen_maps.py` `build_lanes_02`): both lanes fork out of each HQ (a short diagonal, then straight along
+z = -75 / +75) and meet only at the HQs; a 60 m **cliff ridge** (x -200..200, blocks movement and sight) separates
+them, with **two 20 m gaps at x ≈ ±80** to switch lanes and gank; **one depot per lane per half** (x = ±130, four in
+all, each with its pillbox), so super waves run per lane; one HQ AT bunker at each lane mouth of the fork. It is the
+**Mode Match default** (first match map in the start panel list); `lanes_01` stays selectable and remains the map of
+the tests, baselines and `tools/batch.sh match` default; `front_01` is unchanged until David has played lanes_02.
+David chose 2 lanes (not 3), cliffs with gaps (not closed, not forest) and a new map (not replacing lanes_01). Bots
+don't use the gaps yet (a later task). Pending David's play: [APPROVALS](../APPROVALS.md) (A30).

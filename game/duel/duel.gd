@@ -12,7 +12,7 @@ extends Node3D
 ## in [method _make_controllers]. F3 toggles the bot debug overlay in the HUD, F4 the hit box overlay ([HitboxOverlay]).
 ##
 ## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
-## [--map=duel_arena|front_01|lanes_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
+## [--map=duel_arena|front_01|lanes_01|lanes_02|skirmish_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
 ## [--mode=duel|match] [--teams=1v1|3v3|5v5] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
 ## [--info-plates=full|compact|off] [--threat-cue=on|off] [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
 ## **The sandbox (roadmap 2.5):** one [SandboxSettings] ([member settings]) per session holds both seats' tank, loadout and crew and the
@@ -31,7 +31,7 @@ extends Node3D
 ## e.g. a target behind a low wall; the turret follows the heading; not a rule, a placement like `--ff`). `--demo` drives toward the target (until `demo_gap_m`),
 ## aims at it and fires continuously; `--fog=on|off` forces the fog of war ([FogView], `data/view/fog.json`); `--fps-log` prints the frame rate
 ## and the fog's update cost once a second; `--ff=N` steps N ticks before the first frame (screenshots, playtests); `--pause` opens the pause menu at once.
-## **Match mode (Phase 3 match core):** the start panel's Mode option (`Match`, offered for maps with lanes, HQs and depots: `lanes_01`,
+## **Match mode (Phase 3 match core):** the start panel's Mode option (`Match`, offered for maps with lanes, HQs and depots: `lanes_02` (the default a 5v5 moves to), `lanes_01`,
 ## `front_01`) or `--mode=match` sets `MatchSetup.match_rules`: waves, structures, depots, the HQ gate, respawn and the match end run in the
 ## sim; the scene adds the [UnitViews] (wave vehicles), the [MatchHud] (clock, wave countdown, depots, HQ bars, respawn), the destroyed look of
 ## structures and depot colours ([MapView], [ObjectiveView]). A match starts at the HQs (`duel.json` `match_start`; `--start=` wins) with the

@@ -45,7 +45,7 @@ progression.
 | 23 | One armour set per tank (front / side / rear / roof) for hull and turret | [0023](decisions/0023-one-armour-set-per-tank.md) |
 | 24 | Upgrades can change the model (hull variants from kits, turret variants from guns) | [0024](decisions/0024-upgrades-change-the-model.md) |
 | 32 | Readable damage curve (100/90/80/70 %, chip 10 %), HE always >= 30 %, no hull-down | [0032](decisions/0032-readable-damage-curve-no-hull-down.md) |
-| 29 | Maps by team size: lanes_01 (5v5), front_01 (8v8-10v10, 3 lanes + supply / repair / observation objectives) | [0029](decisions/0029-maps-by-team-size.md) |
+| 29 | Maps by team size: lanes_02 (5v5, two parallel lanes split by a cliff ridge with two gaps; the match default) and lanes_01 (5v5, kept to compare), front_01 (8v8-10v10, 3 lanes + supply / repair / observation objectives) | [0029](decisions/0029-maps-by-team-size.md) |
 | 31 | Map file carries terrain (water blocks tanks only, cliffs block everything), lanes and objectives; repair yards heal; maps are generated point-symmetric (`tools/maps/`) | [0031](decisions/0031-map-terrain-objectives-schema.md) |
 | 34 | Match units in the sim: waves (kinematic, team-sight brain), bunkers / HQ as their map obstacle, HQ gated by its depot, respawn at the HQ | [0034](decisions/0034-match-units-in-the-sim.md) |
 | 26 | Roster: chassis families per tier with configurations; Germany vs US/UK; prototypes to ~1955 at tiers 4-5 | [0026](decisions/0026-roster-families-configurations.md) |
@@ -110,8 +110,10 @@ Artillery barrage, airstrike run, AT-plane overwatch. Allies have more and bette
 
 ## The map and match
 
-- Small team map: a main lane and a flank route per side (later 2-3 lanes), a capturable **depot** per lane side
-  (heals, team income, later shop and respawn point), an **HQ** with defences at each end.
+- Small team map (5v5): **two parallel lanes** that fork out of each HQ, split by a cliff ridge with two gaps to
+  switch lanes (`lanes_02`, like the WC3 mod *Battleships*; [ADR 0029](decisions/0029-maps-by-team-size.md) amendment
+  2026-12-01; `lanes_01` with its crossing road and field route is kept to compare), a capturable **depot** per lane
+  side (heals, team income, later shop and respawn point), an **HQ** with defences at each end.
 - **AI waves** of vehicles (armoured cars, MG and AT gun half-tracks, supply trucks, later light tanks) spawn on a
   timer and grow over time; while a team holds the enemy's depot on a lane, its waves there are stronger
   ([ADR 0042](decisions/0042-match-pacing-respawn-super-waves-fountain.md)).

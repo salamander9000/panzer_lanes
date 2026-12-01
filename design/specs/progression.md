@@ -178,7 +178,8 @@ Waves give gold, not bounty.
 
 ## Map (Phase 3)
 
-Maps by team size ([ADR 0029](../decisions/0029-maps-by-team-size.md)): `lanes_01` for 5v5 ([proposal](../proposals/map_lanes_01.md)),
+Maps by team size ([ADR 0029](../decisions/0029-maps-by-team-size.md)): `lanes_02` (two parallel lanes, the match default since 2026-12-01) and
+`lanes_01` for 5v5 ([proposal](../proposals/map_lanes_01.md)),
 `front_01` for 8v8-10v10 with supply / repair / observation objectives ([proposal](../proposals/map_sizes.md)). The HQ
 can be attacked once one of its side's depots is lost; no forward respawn at first.
 
@@ -400,8 +401,16 @@ Built for a look and a drive; the match loop (waves, capture, gold, HQ damage) i
     Starts `hq`, `free_roam`, `bridge_duel`.
   - `lanes_01` 600 x 300 m from the draft: village road + S-field, 2 depots, HQ bunkers, a ridge per half for a hidden
     flank. Starts `hq`, `free_roam`, `mid_duel`.
-  - Medium (11.5 m/s) scripted drives HQ to HQ: front_01 outer lanes 91 s, centre 66 s; lanes_01 road 43 s, S-field 63 s
-    (`tests/sim/test_maps.gd`).
+  - `lanes_02` 600 x 300 m (ADR 0029 amendment 2026-12-01, parallel lanes): `lane_north` / `lane_south` fork out of
+    each HQ (diagonal to z = -75 / +75, then straight) and meet only at the HQs; a 60 m cliff ridge (x -200..200) with
+    two 20 m gaps at x = ±80 (chamfered mouths, sandbags); one depot per lane per half at x = ±130 (4, each with a
+    pillbox), one HQ AT bunker per lane mouth; village cover on team 0's north half, hedges / fields / a copse on its
+    south half (mirrored). Starts `hq` (5 places per team), `free_roam`, `mid_duel` (both on lane_north). The start
+    panel's Mode Match default (first map in `duel.json` `maps` that seats the Teams size); `tools/batch.sh match`
+    and the tests keep `lanes_01` as their default (`--map lanes_02`). Bots split by role as on lanes_01 (lane 0 =
+    north for both teams) and don't use the gaps.
+  - Medium (11.5 m/s) scripted drives HQ to HQ: front_01 outer lanes 91 s, centre 66 s; lanes_01 road 43 s, S-field 63 s;
+    lanes_02 each lane 52 s, a gap lane to lane 13.5 s (`tests/sim/test_maps.gd`).
 - **Effects**: the repair yard heals any living tank inside its ring at `heal_frac_s` (front_01: 2 %/s; a third heal
   source next to Repair Aura and Field Repairs). Depots, HQs, supply and observation are **drawn only** (no capture,
   ownership, gold, spotting or HQ gate yet). No `rough` terrain.

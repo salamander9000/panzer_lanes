@@ -1,5 +1,5 @@
 extends GutTest
-## The generated maps (data/maps/front_01.json, lanes_01.json, skirmish_01.json; tools/maps/gen_maps.py) on the real data: every map and
+## The generated maps (data/maps/front_01.json, lanes_01.json, lanes_02.json, skirmish_01.json; tools/maps/gen_maps.py) on the real data: every map and
 ## start scenario loads, and one tank can drive every lane (both directions on some), the west / east canyon and the
 ## river crossings with a simple pure-pursuit follower, arriving in time and never getting stuck. The follower lives
 ## here (it is a test tool, not a bot).
@@ -97,6 +97,122 @@ func test_lanes_01_drive_lane_field() -> void:
 
 func test_lanes_01_drive_lane_field_reverse() -> void:
 	_drive_lane("lanes_01", "lane_field", true)
+
+
+# --- lanes_02 (parallel lanes, ADR 0029 amendment 2026-12-01) ----------------------------------------------------
+
+func test_lanes_02_passes_match_validation_and_seats_five() -> void:
+	assert_eq(MatchWorld.check(_db, "lanes_02", [0, 1] as Array[int]), PackedStringArray(), "lanes_02 hosts a match")
+	var s := MatchSetup.new()
+	s.map_id = "lanes_02"
+	s.start = "hq"
+	for i in 5:
+		s.add_seat(0, "pz4g")
+		s.add_seat(1, "m4_75")
+	assert_eq(Match.new(_db, s, 1).errors, PackedStringArray(), "lanes_02 / hq seats 5v5")
+
+
+func test_lanes_02_is_point_symmetric() -> void:
+	var m: Dictionary = _db.map("lanes_02")
+	var by_centre: Dictionary = {}
+	for o: Dictionary in m["obstacles"]:
+		var c := _centre(o)
+		by_centre["%d,%d" % [roundi(c.x * 10.0), roundi(c.y * 10.0)]] = o
+	for o: Dictionary in m["obstacles"]:
+		var c := _centre(o)
+		var twin: Variant = by_centre.get("%d,%d" % [roundi(-c.x * 10.0), roundi(-c.y * 10.0)], null)
+		assert_not_null(twin, "%s has a twin at (-x, -z)" % o["id"])
+		if twin != null:
+			assert_eq(str((twin as Dictionary)["look"]), str(o["look"]), "%s: same look" % o["id"])
+	var objs: Dictionary = {}
+	for o: Dictionary in m["objectives"]:
+		objs["%d,%d" % [roundi(float(o["pos"][0]) * 10.0), roundi(float(o["pos"][1]) * 10.0)]] = o
+	for o: Dictionary in m["objectives"]:
+		var twin: Variant = objs.get("%d,%d" % [roundi(-float(o["pos"][0]) * 10.0), roundi(-float(o["pos"][1]) * 10.0)], null)
+		assert_not_null(twin, "objective %s has a twin" % o["id"])
+		if twin != null:
+			assert_eq(str((twin as Dictionary)["kind"]), str(o["kind"]), "%s: same kind" % o["id"])
+
+
+func test_lanes_02_has_two_parallel_lanes_apart_between_the_forks() -> void:
+	var m := _match("lanes_02", "hq", 0)
+	var lanes := m.state.map.lanes
+	assert_eq(lanes.size(), 2, "two lanes")
+	if lanes.size() != 2:
+		return
+	var a := PackedVector2Array(lanes[0].points)
+	var b := PackedVector2Array(lanes[1].points)
+	# both start at team 0's spawn and end at team 1's
+	assert_eq(a[0], b[0], "both lanes fork out of the same spawn")
+	assert_eq(a[a.size() - 1], b[b.size() - 1], "both lanes end at the same enemy spawn")
+	# between the forks (|x| <= 200) every point of one lane is >= 100 m from the other lane
+	for x in range(-200, 201, 10):
+		var pa := _lane_at_x(a, float(x))
+		var pb := _lane_at_x(b, float(x))
+		assert_gte(absf(pa.y - pb.y), 100.0, "the lanes are >= 100 m apart at x = %d" % x)
+
+
+func test_lanes_02_has_one_depot_per_lane_per_half() -> void:
+	var m := _match("lanes_02", "hq", 0)
+	var depots := m.state.map.objectives_of_kind(&"depot")
+	assert_eq(depots.size(), 4, "four depots")
+	var cells: Dictionary = {}
+	for d in depots:
+		cells["%s%s" % ["w" if d.pos.x < 0.0 else "e", "n" if d.pos.y < 0.0 else "s"]] = d.team
+		assert_eq(d.team, 0 if d.pos.x < 0.0 else 1, "depot %s belongs to the half it stands on" % d.id)
+	assert_eq(cells.size(), 4, "one depot in each lane half (west / east x north / south)")
+	assert_eq(m.state.map.objectives_of_kind(&"hq").size(), 2, "two HQs")
+
+
+func test_lanes_02_ridge_blocks_sight_between_the_lanes_except_at_the_gaps() -> void:
+	var m := _match("lanes_02", "hq", 0)
+	var polys := Vision.high_polys(m.state)
+	var none: Array[WreckState] = []
+	for x in range(-190, 191, 10):
+		var gap := absf(absf(float(x)) - 80.0) <= 5.0
+		var blocked := Vision.segment_blocked(Vector2(x, -45), Vector2(x, 45), polys, none)
+		if gap:
+			assert_false(blocked, "the gap at x = %d is open for sight" % x)
+		else:
+			assert_true(blocked, "the ridge blocks the straight line between the lanes at x = %d" % x)
+
+
+func test_lanes_02_ridge_stops_a_tank_outside_the_gaps() -> void:
+	var m := _match("lanes_02", "hq", 0)
+	SimTestUtil.place(m, 0, Vector2(-150, -60), 180.0)
+	for i in 450:
+		m.step({0: TankCommand.make(1.0, 0.0, Vector2(-150, 60))})
+	assert_lt(m.state.tanks[0].pos.y, -25.0, "the cliff stops a tank driving south at x = -150")
+
+
+func test_lanes_02_drive_through_the_west_gap() -> void:
+	_drive_route("lanes_02", [Vector2(-80, -75), Vector2(-80, 0), Vector2(-80, 75)] as Array[Vector2], "gap_w", 8.0)
+
+
+func test_lanes_02_drive_through_the_east_gap() -> void:
+	_drive_route("lanes_02", [Vector2(80, 75), Vector2(80, 0), Vector2(80, -75)] as Array[Vector2], "gap_e", 8.0)
+
+
+func test_lanes_02_drive_lane_north() -> void:
+	_drive_lane("lanes_02", "lane_north", false)
+
+
+func test_lanes_02_drive_lane_south() -> void:
+	_drive_lane("lanes_02", "lane_south", false)
+
+
+func test_lanes_02_drive_lane_north_reverse() -> void:
+	_drive_lane("lanes_02", "lane_north", true)
+
+
+## The z of the polyline [param pts] at [param x] (the lanes of lanes_02 run west -> east, x increasing).
+func _lane_at_x(pts: PackedVector2Array, x: float) -> Vector2:
+	for i in pts.size() - 1:
+		var p := pts[i]
+		var q := pts[i + 1]
+		if (p.x <= x and x <= q.x) and q.x > p.x:
+			return p.lerp(q, (x - p.x) / (q.x - p.x))
+	return pts[pts.size() - 1]
 
 
 # --- hidden flanks ---------------------------------------------------------------------------------------------
