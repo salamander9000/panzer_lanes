@@ -1,0 +1,316 @@
+{
+ "_doc": "Crusader III variants (ADR 0025): one Gun_<gun id> per gun of the tank (ids from crusader.json gun_ids), each with its own mantlet (6-pdr: the internal block; 3-inch CS: a designed external mantlet) and coax (they elevate with the gun); same Mk III turret for both (no Turret_ / Hull_ nodes: the data configuration cs_3in has no model.turret). Built by build_crusader.py --variants.",
+ "guns": {
+  "base": "base",
+  "cs": {
+   "_doc": "DESIGNED game fit: QF 3-inch howitzer (CS) in the Crusader III turret (the real Crusader I / II CS carried it in the earlier turret). Tube as the matilda2 CS (drawn: the Matilda CS drawing tb 74991 / Kubinka Mk III CS photos): plain tube 1.0 m out of the mantlet face, muzzle y 2.42 (ring-to-muzzle 2.12 = the data cs_3in 2.1; breech about 0.7 m behind the trunnion for the 1.9 m barrel; the drawn Matilda CS sits 1.35 m out of its smaller mantlet); external curved mantlet (cs_mantlet), big gun boss, coax Besa through the mantlet. Game-camera exceptions: tube r 0.10 (~2x the real tube) in `uk:dark` (not the 6-pdr's light tube tone), muzzle swell r 0.15 over the last 0.18 m in `steel_dark` and a wide dark bore (round 2, critic CS-1: a short fat dark stub vs the long thin pale 6-pdr also at far zoom)",
+   "segs": 14,
+   "paints": [
+    "uk:base",
+    "uk:base",
+    "uk:dark",
+    "uk:dark",
+    "steel_dark",
+    "steel_dark"
+   ],
+   "cap1": "grille",
+   "profile": [
+    [
+     1.3,
+     0.135
+    ],
+    [
+     1.52,
+     0.135
+    ],
+    [
+     1.52,
+     0.1
+    ],
+    [
+     2.24,
+     0.1
+    ],
+    [
+     2.28,
+     0.15
+    ],
+    [
+     2.42,
+     0.15
+    ],
+    [
+     2.42,
+     0.07
+    ]
+   ],
+   "parts": [
+    {
+     "name": "cs_mantlet",
+     "_doc": "DESIGNED (game fit): external mantlet for the 3-inch howitzer in the Mk III turret, one rounded casting (round 2, critic CS-2) curved about the trunnion (front face r 0.25, rounded towards both ends) and backed flush on the front plate over the opening: x -0.40..+0.25 (opening -0.43..+0.25), h 1.56..1.83 (opening 1.54..1.86, plate base 1.48); borrows the bolted-on external mantlet idea of the Crusader I / II CS turret and the curved British mantlets of 1941-42 (Valentine, Matilda's inner block); clears the front plate at every elevation",
+     "type": "convex",
+     "points": [
+      [
+       -0.4,
+       1.3592,
+       1.6101
+      ],
+      [
+       -0.4,
+       1.3678,
+       1.643
+      ],
+      [
+       -0.4,
+       1.3696,
+       1.6813
+      ],
+      [
+       -0.4,
+       1.3628,
+       1.7191
+      ],
+      [
+       -0.4,
+       1.3487,
+       1.7527
+      ],
+      [
+       -0.4,
+       1.31,
+       1.6101
+      ],
+      [
+       -0.4,
+       1.31,
+       1.7527
+      ],
+      [
+       -0.33,
+       1.3933,
+       1.5734
+      ],
+      [
+       -0.33,
+       1.4107,
+       1.626
+      ],
+      [
+       -0.33,
+       1.4142,
+       1.6884
+      ],
+      [
+       -0.33,
+       1.4005,
+       1.7496
+      ],
+      [
+       -0.33,
+       1.3726,
+       1.8018
+      ],
+      [
+       -0.33,
+       1.31,
+       1.5734
+      ],
+      [
+       -0.33,
+       1.31,
+       1.8018
+      ],
+      [
+       -0.2,
+       1.4028,
+       1.5565
+      ],
+      [
+       -0.2,
+       1.4245,
+       1.618
+      ],
+      [
+       -0.2,
+       1.429,
+       1.6918
+      ],
+      [
+       -0.2,
+       1.4118,
+       1.7637
+      ],
+      [
+       -0.2,
+       1.377,
+       1.8239
+      ],
+      [
+       -0.2,
+       1.31,
+       1.5565
+      ],
+      [
+       -0.2,
+       1.31,
+       1.8239
+      ],
+      [
+       0.12,
+       1.4028,
+       1.5565
+      ],
+      [
+       0.12,
+       1.4245,
+       1.618
+      ],
+      [
+       0.12,
+       1.429,
+       1.6918
+      ],
+      [
+       0.12,
+       1.4118,
+       1.7637
+      ],
+      [
+       0.12,
+       1.377,
+       1.8239
+      ],
+      [
+       0.12,
+       1.31,
+       1.5565
+      ],
+      [
+       0.12,
+       1.31,
+       1.8239
+      ],
+      [
+       0.21,
+       1.3933,
+       1.5734
+      ],
+      [
+       0.21,
+       1.4107,
+       1.626
+      ],
+      [
+       0.21,
+       1.4142,
+       1.6884
+      ],
+      [
+       0.21,
+       1.4005,
+       1.7496
+      ],
+      [
+       0.21,
+       1.3726,
+       1.8018
+      ],
+      [
+       0.21,
+       1.31,
+       1.5734
+      ],
+      [
+       0.21,
+       1.31,
+       1.8018
+      ],
+      [
+       0.25,
+       1.3592,
+       1.6101
+      ],
+      [
+       0.25,
+       1.3678,
+       1.643
+      ],
+      [
+       0.25,
+       1.3696,
+       1.6813
+      ],
+      [
+       0.25,
+       1.3628,
+       1.7191
+      ],
+      [
+       0.25,
+       1.3487,
+       1.7527
+      ],
+      [
+       0.25,
+       1.31,
+       1.6101
+      ],
+      [
+       0.25,
+       1.31,
+       1.7527
+      ]
+     ],
+     "bevel": 0.012,
+     "edge_paint": "uk:worn"
+    },
+    {
+     "name": "coax_boss",
+     "type": "cyl",
+     "p0": [
+      -0.25,
+      1.42,
+      1.755
+     ],
+     "p1": [
+      -0.25,
+      1.48,
+      1.755
+     ],
+     "r": 0.035,
+     "segs": 8,
+     "paint": "uk:dark"
+    },
+    {
+     "name": "coax_besa",
+     "_doc": "7.92 mm Besa coax, left of the gun (front view; photos)",
+     "type": "cyl",
+     "p0": [
+      -0.25,
+      1.48,
+      1.755
+     ],
+     "p1": [
+      -0.25,
+      1.6199999999999999,
+      1.755
+     ],
+     "r": 0.016,
+     "segs": 6,
+     "paint": "steel_dark"
+    }
+   ]
+  }
+ },
+ "data_proposal": {
+  "_doc": "measured ring-to-muzzle (drawing / design) for check_variants.gd --proposal; data has 2.9 / 2.1 (cs_3in configuration shape)",
+  "guns": {
+   "qf6_57": {
+    "barrel_length_m": 2.6
+   },
+   "qf3in_how": {
+    "barrel_length_m": 2.12
+   }
+  }
+ }
+}

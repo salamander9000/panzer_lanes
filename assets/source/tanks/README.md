@@ -272,7 +272,7 @@ blender -b --factory-startup -P assets/source/tanks/build_stug3.py -- --spec ass
 
 ## British tanks (`build_matilda2.py` + `uk_common.py`, `specs/uk_scheme.json`)
 
-Matilda II (and the Crusader next) use the same part types as the Pz IV G (imported from `build_pz4g.py`) plus
+Matilda II and the Crusader III use the same part types as the Pz IV G (imported from `build_pz4g.py`) plus
 `uk_common.py`: the British paint scheme and nation mark in one file (`specs/uk_scheme.json`; spec paint names
 `uk:base` / `uk:dark` / `uk:worn` / `uk:light`, paint base / camo `scheme`: today SCC 2 brown, plain; `mark`: the Allied
 white star, placed by the spec's `paint.markings.stars` and projected onto the surface like the m4_75's), the B047 determinism fixes (canonical convex
@@ -287,6 +287,17 @@ one `gun_ids` mapping (role -> data gun id). Realism recipe: opt-in `paint.weath
 blender -b --factory-startup -P assets/source/tanks/build_matilda2.py -- --spec assets/source/tanks/specs/matilda2.json --out assets/models/tanks/matilda2.glb
 blender -b --factory-startup -P assets/source/tanks/build_matilda2.py -- --spec assets/source/tanks/specs/matilda2.json \
     --variants assets/source/tanks/specs/matilda2_variants.json --out assets/models/tanks/matilda2_variants.glb
+```
+
+**Crusader III** (`build_crusader.py`, `specs/crusader.json`, `specs/crusader_variants.json`): runs the same British
+path (`build_matilda2.py` steps + `uk_common.py`, both unchanged); everything Crusader-specific is spec data (Christie
+running gear: five big twin road wheels on the `loop_circles`, no return rollers, toothed rear sprocket; the designed
+3-inch CS gun swap with its own external mantlet in the variants spec). Details: [design/models/crusader](../../../design/models/crusader/README.md).
+
+```bash
+blender -b --factory-startup -P assets/source/tanks/build_crusader.py -- --spec assets/source/tanks/specs/crusader.json --out assets/models/tanks/crusader.glb
+blender -b --factory-startup -P assets/source/tanks/build_crusader.py -- --spec assets/source/tanks/specs/crusader.json \
+    --variants assets/source/tanks/specs/crusader_variants.json --out assets/models/tanks/crusader_variants.glb
 ```
 
 ## Not built yet (for the next tanks)
