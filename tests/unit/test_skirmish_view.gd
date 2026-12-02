@@ -190,6 +190,32 @@ func test_the_respawn_countdown_is_the_message_slots_status_line() -> void:
 	assert_eq(slot._text, "")
 
 
+func test_a_spawn_protected_own_tank_says_so_in_the_status_line_and_has_a_shield_ring() -> void:
+	var duel := _fresh_duel()
+	await get_tree().process_frame
+	duel._skirmish = true
+	duel._teams = "2v2"
+	duel._map_id = "skirmish_01"
+	duel._opponent = "still"
+	duel._start_match()
+	var own: TankState = duel._match.state.tanks[0]
+	var slot: MessageSlot = duel._hud.message_slot()
+	own.spawn_protect_until_tick = duel._match.state.tick + 100   # (B193) as after a respawn
+	duel._hud._update_respawn()
+	slot._poll()
+	assert_eq(slot._text, "SPAWN PROTECTED")
+	assert_eq(slot.queue().count(), 0, "a status line, not a queued message")
+	duel._render(0.0, 0.0)
+	var n := int(_db.view("hud")["spawn_shield"]["segments"])
+	var ring := PackedVector2Array()
+	assert_true(duel._hud._fill_ring(ring, duel._hud._tank_ground(0), 6.0, n))
+	assert_eq(ring.size(), n + 1, "a closed ring of the data's segments")
+	own.spawn_protect_until_tick = -1   # fired / left / time
+	duel._hud._update_respawn()
+	slot._poll()
+	assert_eq(slot._text, "", "the status line goes with the protection")
+
+
 func test_the_end_banner_of_a_kill_score_win_and_loss() -> void:
 	var duel := _fresh_duel()
 	await get_tree().process_frame

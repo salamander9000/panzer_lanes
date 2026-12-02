@@ -837,6 +837,7 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"generic_line": "str",
 	},
 	"own_marker": {"pad_m": "nonneg", "width_px": "pos", "segments": "int+", "alpha": "frac"},
+	"spawn_shield": {"pad_m": "nonneg", "width_px": "pos", "segments": "int+", "color": "color"},
 	"stat_cards": {
 		"offset_px": "nonneg",
 		"gap_px": "nonneg",
@@ -883,6 +884,7 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 	"match": {
 		"hq_immune_text": "str", "win_text": "str", "lose_text": "str", "draw_text": "str",
 		"respawn": {"text": "str"},
+		"spawn_protected": {"text": "str"},
 		"unit_bar": {"width_px": "pos", "height_px": "pos", "structure_width_px": "pos", "structure_height_px": "pos", "above_m": "nonneg",
 			"bg": "color", "fill_friendly": "color", "fill_enemy": "color"},
 		"unit_marker": {"min_px": "pos", "size_px": "pos", "outline_px": "nonneg", "outline_color": "color", "friendly_color": "color",
@@ -3884,6 +3886,7 @@ const _MATCH_RULES_SCHEMA: Dictionary = {
 	"hq_needs_depot": "bool",
 	"respawn_s": "arr",
 	"respawn_ring_m": "nonneg",
+	"spawn_protection?": {"duration_s": "pos", "leave_radius_m": "pos"},   # B193: a respawned tank takes no damage; absent = off
 	"respawn_growth?": {"after_s": "nonneg", "per_min_s": "nonneg", "max_add_s": "nonneg"},
 	"super_waves?": {"lane_reach_m": "pos", "add": "arr", "hp_mult": "pos", "damage_mult": "pos"},
 	"fountain?": {"radius_m": "pos", "heal_per_s": "pos", "combat_delay_s": "nonneg"},
@@ -3895,6 +3898,7 @@ const _SKIRMISH_RULES_SCHEMA: Dictionary = {
 	"features": {"waves": "bool", "economy": "bool"},
 	"respawn_s": "pos",
 	"respawn_ring_m": "nonneg",
+	"spawn_protection?": {"duration_s": "pos", "leave_radius_m": "pos"},   # B193 (as in match.json)
 	"kill_score": "obj",
 }
 const _RANGES_RULES_SCHEMA: Dictionary = {

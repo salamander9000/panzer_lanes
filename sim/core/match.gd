@@ -269,6 +269,7 @@ static func _nth_start(entries: Array, team: int, k: int) -> Dictionary:
 ## 2. movement of every living tank (by id); 2b. (match mode) the wave brain picks targets and the vehicles walk ([WaveBrain]);
 ## 3. collision: tank vs obstacle / wreck / bounds, then tank pairs i < j, [constant Collision.ITERATIONS] passes;
 ## 4. turret traverse (hull carry first);
+## 3b. (match mode with spawn protection) respawned tanks that left their spawn zone or ran out of time lose it ([SpawnProtection]);
 ## 5. reload, dispersion bloom, fire (by id; two rng draws per shot: yaw error, then elevation error; the shell starts
 ##    at the muzzle, elevated through the aimed point of [ShellAim], see [Gun.update]); Sprint stops the shot, a prepared
 ##    shot / ambush are consumed / broken after it ([method Abilities.on_shot]);
@@ -359,6 +360,8 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 	Collision.resolve_all(state, rules, events)
 	if pf != null:
 		pf.mark(&"m.collision")
+	if state.match_mode and state.match_rules.spawn_protection_on():
+		SpawnProtection.step(state, events)   # left the spawn zone / ran out of time
 	# 4, 5
 	var turret_steps: Array[float] = []
 	for t in state.tanks:
@@ -379,6 +382,7 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 				"prep": shell.prep,
 			}))
 			Abilities.on_shot(state, t, shell, events)
+			SpawnProtection.on_shot(state, t, events)
 	if pf != null:
 		pf.mark(&"m.turret_gun")
 	# 5b (match mode): weapons of wave units and structures

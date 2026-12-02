@@ -657,6 +657,18 @@ The first step of "small fights first": 2v2 / 3v3 with bots on the small map `sk
   for nobody). After the whole phase the first team at `kill_target` (`kills_to_win(seats of the larger team)`, set at setup) wins; both at the score in one
   tick: the higher count wins, equal = draw. `match_ended {winner, draw, reason: "kill_score", kills [t0, t1], target}`, `state.winner` set, `Match.step`
   then returns nothing and the tick stops (as for an HQ win). Two tanks that kill each other in one tick both count.
+- **Spawn protection** (B193, lane match and skirmish; [`SpawnProtection`](../../sim/units/spawn_protection.gd), `spawn_protection {duration_s, leave_radius_m}`
+  in `rules/skirmish.json` and `rules/match.json`, estimated 5 s / 15 m; absent = off): a tank that **respawns** (never the match start, never the duel) takes no
+  damage until the first of: it fires its gun (`fired`), it is farther than `leave_radius_m` from the spawn point it respawned on (`left`; exactly on the
+  radius is still inside), `duration_s` have passed (`time`). It is protected for exactly `duration_s` of shell phases: the end checks run after movement and collision
+  (`Match.step` 3b), the firing check when the shot leaves the barrel (that tick's shells already see it unprotected). The only thing that lowers a tank's hp is a shell
+  (tanks, wave vehicles and structures all fire shells; there is no splash or damaging ability), so `Shells._apply_hit` is the one gate: a shell that reaches a
+  protected tank is **absorbed** (it does not fly on), `shell_expired` reason `protected` with `target`; no `shell_hit`, no damage, no armour / spread draws, no blinding,
+  no assist, no combat timer. Abilities and items do **not** end it (none damages; a smoke or a repair is harmless), a shot of any kind does. `spawn_protection_end
+  {tank, reason: fired | left | time}`. State: `TankState.spawn_protect_until_tick` (-1 = none) / `spawn_protect_pos`, hashed while set. Bots: `DuelBot._gunnery` does not fire
+  at a protected target (`fire_block` `protected`; the shield is visible to a player too) and shoots again the tick it ends. View: a pale-blue ground ring round every drawn
+  protected tank (own, ally, seen enemy; `hud.json` `spawn_shield`) and "Spawn protected" in the message slot's status line for the own tank (`hud.json` `match.spawn_protected`).
+  First batch (3v3 tier 2, 4 runs, seed 1): 58 protections ended, 52 by leaving, 4 fired, 2 by time; no shell was absorbed (the bots hold fire).
 - **Seats** ([`SkirmishSeats`](../../sim/units/skirmish_seats.gd)): seats interleave the teams as in [`MatchSeats`](#5v5-seats-and-match-batch-match-bots-2026-12-01);
   seat 0 = the player's tank (team 0 is his side); every other seat takes a **stock tank of the chosen tier** from its side's roster: the built families of
   that tier are shuffled by a stream seeded from the match seed and the team, families with a role not yet seen come first (role-mixed as far as the tier

@@ -13,6 +13,9 @@ extends Control
 
 enum End { NONE, WON, LOST }
 
+## [member _respawn_secs] while the own tank is spawn protected (B193): the slot's status line says "Spawn protected".
+const PROTECTED_STATUS: int = -2
+
 var end_state: End = End.NONE
 ## Match mode: the match ended without a winner (both HQs fell in the same tick); the banner says DRAW.
 var match_draw: bool = false
@@ -55,8 +58,9 @@ var _aim_text_w: float = 0.0
 var _range_m: int = -1             # the range shown at the reticle, rounded, and its text and width (rebuilt on a change)
 var _range_text: String = ""
 var _range_w: float = 0.0
-var _respawn_secs: int = -1       # the respawn seconds the slot's status line shows (-1 = none)
+var _respawn_secs: int = -1       # the respawn seconds the slot's status line shows (-1 = none, [constant PROTECTED_STATUS] = spawn protected)
 var _own_ring: PackedVector2Array = PackedVector2Array()
+var _shield_ring: PackedVector2Array = PackedVector2Array()   # B193: reused ring of a spawn protected tank
 var _drawn: Array[Rect2] = []      # the marker boxes placed this frame (a later marker stacks above an earlier one)
 var _avoid: Array[Rect2] = []      # the boxes the hit markers keep off this frame
 var _edge_labels: Dictionary = {}  # enemy id -> {m: int, text: String}: the edge arrow distance texts
@@ -460,9 +464,14 @@ func _update_respawn() -> void:
 		var own := _match.state.tanks[_own_id]
 		if not own.alive and own.respawn_tick >= 0:
 			secs = MatchHud.seconds_until(own.respawn_tick, _match.state.tick, float(_match.rules.tick_hz))
+		elif own.alive and SpawnProtection.is_protected(own):
+			secs = PROTECTED_STATUS   # B193: "Spawn protected" until it fires, leaves the zone or the time is up
 	if secs != _respawn_secs:
 		_respawn_secs = secs
-		_slot.set_status("" if secs < 0 else MatchHud.respawn_text(str((_cfg["match"] as Dictionary)["respawn"]["text"]), secs))
+		if secs == PROTECTED_STATUS:
+			_slot.set_status(str((_cfg["match"] as Dictionary)["spawn_protected"]["text"]))
+		else:
+			_slot.set_status("" if secs < 0 else MatchHud.respawn_text(str((_cfg["match"] as Dictionary)["respawn"]["text"]), secs))
 
 
 ## Counts the `ttl` of every entry of [param list] down by [param delta] and drops the expired ones, in place (no allocation).
@@ -483,6 +492,7 @@ func _draw() -> void:
 	_draw_tank_markers()
 	if own.alive:
 		_draw_own_ring(own)
+	_draw_spawn_shields(own)
 	_cards.aim_a = Vector2.INF
 	_cards.keepout = Rect2()
 	if plates_mode == "off" and not _cards.visible:   # the info plates carry the HP and the name (and the bot's role is on the F3 overlay)
@@ -1166,18 +1176,39 @@ func reticle_keepout() -> Rect2:
 ## Fills [member _own_ring] with the screen points of the own-tank ring; false while a point is behind the camera.
 func _fill_own_ring(own: TankState) -> bool:
 	var c: Dictionary = _cfg["own_marker"]
-	var n := int(c["segments"])
-	if _own_ring.size() != n + 1:
-		_own_ring.resize(n + 1)
-	var g := _tank_ground(_own_id)
-	var r := own.def.bound_radius_m + float(c["pad_m"])
+	return _fill_ring(_own_ring, _tank_ground(_own_id), own.def.bound_radius_m + float(c["pad_m"]), int(c["segments"]))
+
+
+## Fills [param ring] (resized to [param n] + 1, closed) with the screen points of a ground circle round [param g]; false while a point is
+## behind the camera.
+func _fill_ring(ring: PackedVector2Array, g: Vector2, r: float, n: int) -> bool:
+	if ring.size() != n + 1:
+		ring.resize(n + 1)
 	for i in n + 1:
 		var a := TAU * float(i) / float(n)
 		var s := _cam.screen_of(ViewUtil.v3(g + Vector2(cos(a), sin(a)) * r, 0.0))
 		if s == Vector2.INF:
 			return false
-		_own_ring[i] = s
+		ring[i] = s
 	return true
+
+
+## B193: a shield ring on the ground round every spawn protected tank that is drawn (own, allied, or an enemy the team sees), wider than the
+## own-tank ring (`hud.json` `spawn_shield`). Reads the sim's `spawn_protect_until_tick` only.
+func _draw_spawn_shields(own: TankState) -> void:
+	if not _match.state.match_mode or not _match.state.match_rules.spawn_protection_on():
+		return
+	var c: Dictionary = _cfg["spawn_shield"]
+	var col := ViewUtil.color(c["color"])
+	for t in _match.state.tanks:
+		if not t.alive or not SpawnProtection.is_protected(t):
+			continue
+		if t.team != own.team and not (_sight.seen.has(t.id) and _on_screen(t)):
+			continue
+		if not _fill_ring(_shield_ring, _tank_ground(t.id), t.def.bound_radius_m + float(c["pad_m"]), int(c["segments"])):
+			continue
+		draw_polyline(_shield_ring, Color(0, 0, 0, 0.4), float(c["width_px"]) + 2.0, true)
+		draw_polyline(_shield_ring, col, float(c["width_px"]), true)
 
 
 ## Hit markers at the impact: condensed caps (the result word and numbers) on a small dark plate, with a tick in the pen-scale colour (never

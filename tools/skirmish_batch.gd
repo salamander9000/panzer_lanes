@@ -11,7 +11,8 @@ extends RefCounted
 ## Option `range`: the engagement-range preset (`short` / `medium` / `long`; absent = the skirmish default of `rules/ranges.json`, `short`).
 ## Result keys: `run, seed, map, range, teams, tier, swapped, sides [side of team 0, 1], levels, tanks [tank id per seat], outcome` (`win` / `draw` /
 ## `timeout`), `winner_team` (-1 none), `winner_side`, `end_reason` (`kill_score` / `timeout`), `score [kills of team 0, team 1]`, `target`,
-## `length_s`, `ticks`, `deaths` (per seat), `kills` (per seat), `shots` (per seat), `stuck` (per seat), `errors` (bot data problems, all seats).
+## `length_s`, `ticks`, `deaths` (per seat), `kills` (per seat), `shots` (per seat), `stuck` (per seat), `errors` (bot data problems, all seats), `protection_end` (spawn protections ended by `fired` / `left` / `time`, B193),
+## `protected_blocks` (shells absorbed by a protected tank).
 
 const DEFAULT_MAP_ID := "skirmish_01"
 const DEFAULT_PER_TEAM := 2
@@ -92,6 +93,8 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		kills.append(0)
 		deaths.append(0)
 		shots.append(0)
+	var protection_end := {"fired": 0, "left": 0, "time": 0}   # B193: how spawn protection ended, and the shells it absorbed
+	var protected_blocks := 0
 	var end_reason := "timeout"
 	var outcome := "timeout"
 	while state.tick < max_ticks and state.winner < 0:
@@ -107,6 +110,11 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 					var by := int(e.data["by"])
 					if by >= 0 and state.tanks[by].team != state.tanks[int(e.data["tank"])].team:
 						kills[by] += 1
+				&"spawn_protection_end":
+					protection_end[str(e.data["reason"])] = int(protection_end[str(e.data["reason"])]) + 1
+				&"shell_expired":
+					if str(e.data["reason"]) == "protected":
+						protected_blocks += 1
 				&"match_ended":
 					end_reason = str(e.data["reason"])
 					outcome = "draw" if bool(e.data["draw"]) else "win"
@@ -123,7 +131,7 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		"levels": levels, "tanks": tanks, "outcome": outcome, "winner_team": winner, "winner_side": sides[winner] if winner >= 0 else "",
 		"end_reason": end_reason, "score": [state.kills[0], state.kills[1]], "target": state.kill_target,
 		"length_s": snappedf(float(state.tick) / float(tick_hz), 0.001), "ticks": state.tick, "deaths": deaths, "kills": kills,
-		"shots": shots, "stuck": stuck, "errors": errors,
+		"shots": shots, "stuck": stuck, "errors": errors, "protection_end": protection_end, "protected_blocks": protected_blocks,
 	}
 
 
@@ -155,7 +163,12 @@ static func summary_lines(results: Array[Dictionary]) -> PackedStringArray:
 	var kills := 0
 	var stuck := 0
 	var errors := 0
+	var ended := {"fired": 0, "left": 0, "time": 0}
+	var blocks := 0
 	for r in results:
+		for k: String in ended:
+			ended[k] = int(ended[k]) + int((r.get("protection_end", {}) as Dictionary).get(k, 0))
+		blocks += int(r.get("protected_blocks", 0))
 		if r["outcome"] == "timeout":
 			timeouts += 1
 		elif r["outcome"] == "draw":
@@ -176,6 +189,8 @@ static func summary_lines(results: Array[Dictionary]) -> PackedStringArray:
 	out.append("wins: %s | draws %d | time-outs %d" % [", ".join(parts) if not parts.is_empty() else "-", draws, timeouts])
 	out.append("length: mean %.1f s, longest %.1f s | kills per run %.1f | stuck %d | bot errors %d" % [length / float(n), longest,
 		float(kills) / float(n), stuck, errors])
+	if int(ended["fired"]) + int(ended["left"]) + int(ended["time"]) > 0:
+		out.append("spawn protection ended: fired %d, left %d, time %d | shells absorbed %d" % [int(ended["fired"]), int(ended["left"]), int(ended["time"]), blocks])
 	return out
 
 

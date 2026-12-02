@@ -16,7 +16,8 @@ and per-class gun ranges would have to be written at a scale nobody plays.
 
 - Every gun's `max_range_m`, every unit weapon and sight, tank sight (`rules/sim.json` 50 m), the bot fight distances
   (`ai/difficulty.json`, `ai/abilities.json`), the ability and status distances and the arcing guns' `gravity_mult` are written
-  **at the game scale** (old value x50/110 for ranges, x50/100 for sight, rounded, `estimated`).
+  **at the game scale** (bot, ability and status distances: old value x50/110 for ranges, x50/100 for sight, rounded; gun ranges by class and
+  wave unit / structure sight and ranges set per unit (35-50 m), see ADR 0045; all `estimated`).
 - `rules/ranges.json` presets carry `range_mult` / `sight_mult`: `short` = 1.0 / 1.0 (the data, default in every mode),
   `medium` 1.4 / 1.4, `long` 2.0 / 2.0 (comparison only; 2.0 rather than 2.2 so no gun outreaches the sight). The same keys
   as before are scaled; arc gravity is multiplied by `range_mult ^ -arc_gravity_exp`.
@@ -29,5 +30,7 @@ Keep the data at 110 m and the short preset as a divisor (numbers in data are no
 
 ## Consequences
 
+- The lane-match distances in `ai/match.json`, `rules/match.json` and `economy.json` are written at the game scale but are
+  not scaled by the preset: medium / long matches are for comparison only, not for tuning.
 - `--range=short` is the plain data; batches at the default need no flag.
 - `long` is no longer bit-identical to the pre-0045 game (flat pen, class ranges x2.0); old baselines are not comparable.

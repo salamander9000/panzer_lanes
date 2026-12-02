@@ -47,6 +47,9 @@ extends RefCounted
 ## `partial` hits, ambush breaks on damage, a prepared Vision Port Shot blinds on a pen / partial front hit, a kill clears the
 ## target's statuses.
 ##
+## **Spawn protection** (B193, [SpawnProtection]): a shell that reaches a spawn protected tank (a hit result of the sweep) is absorbed:
+## `shell_expired` reason `protected` (with `target`), no `shell_hit`, no damage, no armour draws, no blinding, no assist, no combat timer.
+##
 ## **Spread knobs** (`rules/armour.json` `pen_spread_frac`, `damage_spread_frac`; 0 = off, no draw): while applying a
 ## hit, penetration is scaled by `1 + uniform(-f, f)` then the damage base by `1 + uniform(-f, f)`, two draws from the
 ## match rng in that order (only for a non-zero knob), after all draws of the shots. The face multiplier is applied
@@ -354,6 +357,14 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 	var by_unit := shell.owner_unit >= 0
 	var shooter: TankState = null if by_unit else state.tanks[shell.owner]
 	var target := state.tanks[r["target"]]
+	if SpawnProtection.is_protected(target):   # B193: the shell ends on the protected tank, no damage and no draws
+		var pp: Vector3 = r["point"]
+		events.append(SimEvent.new(state.tick, &"shell_expired", {
+			"shell": shell.id, "owner": shell.owner, "owner_unit": shell.owner_unit, "reason": "protected", "target": target.id,
+			"obstacle": "", "point": SimEvent.vec(Vector2(pp.x, pp.z)), "hit_height": pp.y, "over": shell.over_ids.size(),
+			"over_obstacle": shell.over_obstacle,
+		}))
+		return null
 	var part: String = r["part"]
 	var face: String = r["face"]
 	var gun: GunDef = shell.gun if by_unit else shooter.def.gun

@@ -30,6 +30,10 @@ var killed_by: int = -1
 var killed_by_unit: int = -1
 ## Match mode: tick at which a destroyed tank respawns at its team's spawn, -1 while alive (or outside match mode).
 var respawn_tick: int = -1
+## Match mode: spawn protection (B193, [SpawnProtection]). First tick the protection no longer holds, -1 = not protected (the default,
+## and after a firing, leaving the zone or the time). While >= 0 the tank takes no damage. `spawn_protect_pos` = the spawn point it left.
+var spawn_protect_until_tick: int = -1
+var spawn_protect_pos: Vector2 = Vector2.ZERO
 ## Dispersion added by movement and turret turning, radians (decays over the gun's `recovery_s`).
 var bloom_rad: float = 0.0
 ## State at the start of the last tick (view interpolation).
@@ -160,6 +164,10 @@ func hash_into(ctx: HashCtx) -> void:
 		ctx.put_bool(true)
 		ctx.put_int(killed_by_unit)
 		ctx.put_int(respawn_tick)
+	if spawn_protect_until_tick >= 0:
+		ctx.put_bool(true)
+		ctx.put_int(spawn_protect_until_tick)
+		ctx.put_vec2(spawn_protect_pos)
 	if econ != null:
 		econ.hash_into(ctx)
 

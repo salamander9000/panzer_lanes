@@ -5,7 +5,7 @@ extends RefCounted
 ## A tank destroyed in tick T gets `respawn_tick = T + respawn_s[tier]` plus the match-clock growth (ADR 0042, `respawn_growth`)
 ## (ticks; the tier of its def, the last list entry serves higher tiers). In the first step of tick `respawn_tick` ([method step]) it stands again at its team's `spawn` objective (the
 ## HQ if the map has none) facing the centre of the map: full hp, same def, loadout and crew (level, ranks, XP), statuses,
-## cooldowns, bloom and heal buffers reset, gun loaded; `respawn {tank, pos, heading, hp, tier}`. The wreck stays by the existing
+## cooldowns, bloom and heal buffers reset, gun loaded, spawn protected ([SpawnProtection]); `respawn {tank, pos, heading, hp, tier}`. The wreck stays by the existing
 ## wreck rule (a tank may leave several wrecks).
 
 
@@ -51,6 +51,7 @@ static func step(state: MatchState, events: Array[SimEvent]) -> void:
 		t.heal_report_source = ""
 		t.last_combat_tick = TankState.NO_COMBAT
 		t.mods = AbilityMods.new()
+		SpawnProtection.begin(state, t, pos)
 		events.append(SimEvent.new(state.tick, &"respawn", {"tank": t.id, "pos": SimEvent.vec(pos), "heading": heading,
 				"hp": t.hp, "tier": t.def.tier}))
 

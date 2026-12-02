@@ -44,6 +44,10 @@ var fountain_heal_per_s: float = 0.0
 var fountain_combat_delay_ticks: int = 0
 ## Radius (m) of the first respawn ring round a spawn point (tanks beyond the map's `hq` start entries).
 var respawn_ring_m: float = 0.0
+## Spawn protection (B193, [SpawnProtection]): a respawned tank takes no damage for `spawn_protect_ticks`, until it fires, or until it is
+## farther than `spawn_protect_leave_m` from its spawn point. Off at 0 ticks (also when the `spawn_protection` key is absent).
+var spawn_protect_ticks: int = 0
+var spawn_protect_leave_m: float = 0.0
 var wave_wreck_ticks: int = 0
 var think_ticks: int = 1
 var follow_gap_m: float = 0.0
@@ -77,9 +81,24 @@ static func from_skirmish(d: Dictionary, tick_hz: int) -> MatchRules:
 	r.economy_on = bool(f["economy"])
 	r.respawn_s.append(float(d["respawn_s"]))
 	r.respawn_ring_m = float(d["respawn_ring_m"])
+	r._read_spawn_protection(d, tick_hz)
 	for k: String in d["kill_score"]:
 		r.kill_score[int(k)] = int(d["kill_score"][k])
 	return r
+
+
+## Reads the optional `spawn_protection {duration_s, leave_radius_m}` block of [param d] (match or skirmish rules).
+func _read_spawn_protection(d: Dictionary, tick_hz: int) -> void:
+	var sp: Dictionary = d.get("spawn_protection", {})
+	if sp.is_empty():
+		return
+	spawn_protect_ticks = maxi(roundi(float(sp["duration_s"]) * float(tick_hz)), 1)
+	spawn_protect_leave_m = float(sp["leave_radius_m"])
+
+
+## True when respawned tanks are spawn protected.
+func spawn_protection_on() -> bool:
+	return spawn_protect_ticks > 0
 
 
 ## Kills the first team needs to win a skirmish with [param per_team] seats in the larger team: the entry of `kill_score` for that size,
@@ -154,6 +173,7 @@ static func from_dict(d: Dictionary, tick_hz: int, waves: String = "normal") -> 
 	for s: Variant in d["respawn_s"]:
 		r.respawn_s.append(float(s))
 	r.respawn_ring_m = float(d["respawn_ring_m"])
+	r._read_spawn_protection(d, tick_hz)
 	var rg: Dictionary = d.get("respawn_growth", {})
 	if not rg.is_empty():
 		r.respawn_growth_after_s = float(rg["after_s"])

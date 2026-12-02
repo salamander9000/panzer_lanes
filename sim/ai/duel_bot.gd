@@ -1040,6 +1040,10 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 		fire_block = &"hidden"
 		_ready_wait = 0
 		return
+	if m.state.tanks[_target.enemy_id].spawn_protect_until_tick >= 0:   # B193: the shield is visible; a shot would only be wasted
+		fire_block = &"protected"
+		_ready_wait = 0
+		return
 	# a magazine gun mid-clip only waits for the next round of the burst: the bot keeps firing (holds the trigger) while the
 	# same gates hold, so the burst goes out at the gun's own rate; the magazine reload (no round left) is a real reload
 	var mid_burst := gun.is_magazine() and me.mag_left > 0
