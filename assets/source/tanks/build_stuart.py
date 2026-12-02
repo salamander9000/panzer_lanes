@@ -848,7 +848,7 @@ def gun_barrel_length(gid, proposal):
 	"""Ring-to-muzzle of a variant gun: the variants spec's data_proposal (measured / designed) first, the gun's data
 	file otherwise; a CHECK line compares the two."""
 	p = os.path.join("data", "guns", gid + ".json")
-	data_v = bt.load_json(p)["barrel_length_m"] if os.path.exists(bt.repo_path(p)) else None
+	data_v = bt.load_json(p).get("barrel_length_m") if os.path.exists(bt.repo_path(p)) else None
 	if proposal is None:
 		return data_v
 	if data_v is not None:

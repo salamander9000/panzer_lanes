@@ -64,7 +64,7 @@ def gun_barrel_length(gid, vs):
 	"""Ring to muzzle of gun `gid`: the variants spec's data_proposal (model-measured) first, else data/guns/<id>.json."""
 	pg = vs.get("data_proposal", {}).get("guns", {}).get(gid, {})
 	p = os.path.join("data", "guns", gid + ".json")
-	file_v = bt.load_json(p)["barrel_length_m"] if os.path.exists(bt.repo_path(p)) else None
+	file_v = bt.load_json(p).get("barrel_length_m") if os.path.exists(bt.repo_path(p)) else None
 	if "barrel_length_m" in pg:
 		if file_v is not None and abs(file_v - pg["barrel_length_m"]) > pz.TOL:
 			print("DATA %s barrel_length_m %.3f, model / proposal %.3f (proposal used)" % (p, file_v, pg["barrel_length_m"]))

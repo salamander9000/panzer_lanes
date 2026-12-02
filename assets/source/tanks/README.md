@@ -356,12 +356,12 @@ blender -b --factory-startup -P assets/source/tanks/build_crusader.py -- --spec 
 
 (2026-12-01, look pending David.) A post-process on the builder's glbs (any builder: tanks now, wave units later) that replaces the flat palette look
 with one painted, weathered texture set per model ([ADR 0010 amendment 2026-12-01](../../../design/decisions/0010-stylised-low-poly-own-builder.md)).
-It never edits a builder or a spec. Rollout to another tank = run its builder, then the bake (+ an optional
-`bake/<id>.json`).
+It never edits a builder or a spec. Rollout to another tank = the bake (+ an optional `bake/<id>.json`); it runs the
+tank's builder itself when it needs the unbaked input (see "Input / idempotency").
 
 ```bash
-blender -b --factory-startup -P assets/source/tanks/build_<id>.py -- ...          # as before (writes the unbaked glbs)
-blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank <id> [--size 2048] [--device CUDA|OPTIX|CPU] [--reuse-bake] [--no-export]
+blender -b --factory-startup -P assets/source/tanks/build_<id>.py -- ...          # as before (writes the unbaked glbs; not needed before a bake)
+blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank <id> [--size 2048] [--device CUDA|OPTIX|CPU] [--reuse-bake] [--no-export] [--work DIR] [--rebuild-input] [--input-only]
 blender -b --factory-startup -P assets/source/tanks/bake_look.py -- --tank <id> --out /data/art/work/panzer_lanes/tank_texture/renders \
     [--albedo albedo|albedo_camo] [--views close,rear,game100,game200] [--variant Turret=Turret_t23,Gun=Gun_m1a1_76]
 ```
@@ -375,10 +375,19 @@ In-game look shots (real GPU, the game light and sky, the real `TankView` with v
 --tanks=pz4g:1,m4_75:0 --view=close|game|far --out=/abs/out.png [--clean] [--eye=x,y,z --target=x,y,z] [--light=sun_energy=2.1;ambient_energy=0.42]`
 (`--list` prints the loadout indices; `--light` tests a light without touching `world.json`).
 
-- **Input / idempotency**: when `assets/models/tanks/<id>.glb` / `<id>_variants.glb` are unbaked (no `<id>_body`
-  material: the builder just ran), they are copied to `/data/art/work/panzer_lanes/tank_texture/<id>/input/` and baked;
-  when they are already baked, that copy is the input. Two runs give byte-identical PNGs and glbs (checked, GPU).
-  A fresh checkout without the copy: rerun the builder first (the script says so).
+- **Input / idempotency**: the bake needs the builder's unbaked glbs, kept in
+  `/data/art/work/panzer_lanes/tank_texture/<id>/input/` (`--work DIR` moves the root). When `assets/models/tanks/<id>.glb` /
+  `<id>_variants.glb` are unbaked (no `<id>_body` material: the builder just ran), they are copied there and baked; when
+  they are already baked, the cache copy is the input (two runs give byte-identical PNGs and glbs, checked, GPU). A baked
+  model **without a cache copy** (fresh checkout) or `--rebuild-input` (forces it, also over an unbaked model) runs the
+  tank's own builder headless into the cache dir (`blender -b --factory-startup -P build_<id>.py -- --spec specs/<id>.json
+  [--variants specs/<id>_variants.json] --out <cache>/<name>.glb`, 2-5 s per glb), never into `assets/models`; the log says
+  which path each glb took. A tank whose builder deviates from that pattern sets `builder` in `bake/<id>.json`
+  (`{"script", "spec", "variants", "args"}`, paths relative to this folder; see `bake/defaults.json` `_builder_doc`). The
+  builders are deterministic (B047): a rebuild is byte-identical to the earlier output as far as the geometry goes (the
+  palette PNG embedded in the glb is re-encoded by Blender; the pixels are identical). `--input-only` prepares the inputs
+  and exits (no bake, no GPU): the cheap check of this path. Note the builders also rewrite `assets/textures/tanks/palette.png`
+  (same content).
 - **Unwrap**: glbs imported with merged vertices, both files together; meshes identical to another (the variants'
   copies of base parts: `Gun_kwk40_l48`, `Hull_m4a1`, `Turret_m34a1`, `Gun_m3_75`) share its islands. Smart UV
   Project (66 deg), islands averaged to one texel density, then scaled by `unwrap.density` (running gear 0.55) and

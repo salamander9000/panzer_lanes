@@ -532,13 +532,17 @@ textures at roughly *Steel Division* level (ROADMAP 5.1 / 5.4, pending David: A2
 Commands, keys and the unwrap / composite steps: [Texture bake](../../assets/source/tanks/README.md#texture-bake). The
 rollout recipe for every other tank:
 
-1. Build the tank as before (its builder writes the unbaked `<id>.glb` / `<id>_variants.glb`; builders and specs are
-   not touched by the bake).
+1. Nothing to build by hand: the bake takes the *unbaked* builder glbs from `<work>/<id>/input/` (copied from
+   `assets/models/tanks/` while those are unbaked, else the cache; on a fresh checkout, or with `--rebuild-input`, it
+   runs the tank's own builder headless into that cache dir; the builders are deterministic, B047). Builders and specs
+   are not touched by the bake; a tank whose builder command deviates from the pattern sets `builder` in
+   `bake/<id>.json`. `--input-only` prepares the inputs and exits (no GPU).
 2. Optional `assets/source/tanks/bake/<id>.json` over `bake/defaults.json`: paint tones (`paint` grade / swatch
    overrides, `paint.remap` for worn-edge twins), camo option, worn-edge width on welded hulls. Markings come from the
    spec's `paint.markings` (and the variants spec's hull / turret / kit markings); the builder's pixel-grid marking
    geometry is removed by the bake.
-3. `blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank <id>` (GPU, ~4-8 min), then
+3. `blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank <id>` (GPU, ~4-8 min; builder run
+   included when the input is missing, ~5-10 s per glb), then
    `tools/tank_texture_imports.sh <id>` and `godot --headless --path . --import`.
 4. Copy `assets/textures/tanks/pz4g/pz4g_body*.tres` to `<id>/<id>_body*.tres` (paths), map `<id>_body` -> the
    `.tres` in the two glb `.import` files (`_subresources` materials, as pz4g).

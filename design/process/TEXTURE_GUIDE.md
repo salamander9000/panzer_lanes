@@ -26,18 +26,20 @@ Before you start:
 - [ ] Inputs in git: `assets/source/tanks/palette.json`, `assets/textures/tanks/palette.png`, `specs/<id>.json`
       (+ `_variants.json`; markings come from there), `bake/defaults.json`, optional `bake/<id>.json`, the three CC0
       grime layers in `assets/textures/tanks/detail/` (bake input only; `.gdignore`, the game never loads them).
-- [ ] No other bake on the GPU: one bake at a time.
+- [ ] No other bake on the GPU: one bake at a time, every bake / Cycles render wrapped in `flock /tmp/opencode/pl-bake.lock` (shared by all tasks).
 
 ```bash
-# 0. Input. The bake needs the UNBAKED builder glb. Today (main): if assets/models/tanks/<id>.glb is already baked
-#    and /data/art/work/panzer_lanes/tank_texture/<id>/input/ is empty (fresh checkout), rerun the tank's builder
-#    first (MODEL_GUIDE); the bake then caches the unbaked glb itself.                               (not run)
-#    (after texture-rollout) not needed: a baked glb with no cached input makes the bake run the builder
-#    (build_<id>.py -- --spec specs/<id>.json [--variants specs/<id>_variants.json]) into the cache, never into
-#    assets/models. Prepare only, no GPU: add --input-only. Force a fresh input: add --rebuild-input.
+# 0. Input. The bake needs the UNBAKED builder glbs; it keeps them in
+#    /data/art/work/panzer_lanes/tank_texture/<id>/input/ (copied from assets/models while those are unbaked). A baked
+#    glb with no cached input (fresh checkout) makes the bake run the tank's builder itself
+#    (build_<id>.py -- --spec specs/<id>.json [--variants specs/<id>_variants.json], 2-5 s per glb) into the cache,
+#    never into assets/models; a deviating builder: `builder` in bake/<id>.json. Prepare only, no GPU: add
+#    --input-only. Force a fresh input: add --rebuild-input. A rebuild matches the old input except the palette PNG
+#    Blender re-encodes inside the glb (same pixels, ~76 bytes).                                    (run: pz2, stuart, pz4g, m4_75)
 
 # 1. Bake: GPU ~5-8 min per family (Cycles ~2.5-3.6 min + composite ~2-3 min)                      (not run)
-blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank <id> \
+flock /tmp/opencode/pl-bake.lock \
+  blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank <id> \
     > /data/art/work/panzer_lanes/<topic>/<id>/bake.log 2>&1
 #    look tuning after a first bake: --reuse-bake (cached passes, composite + export only, ~2-3 min)
 #    textures only, glbs untouched: --no-export;  no GPU: --device CPU (same maps within a few 1/255)
@@ -103,7 +105,7 @@ Minimal file (US tank, cast turret, welded hull; values as `bake/m4_75.json`):
 | `base_swatch` | base paint the camo option paints over (default: the spec's `paint.base`) | the spec's base is not a palette name (UK specs say `"scheme"`) and a camo option is wanted |
 | `weather.mud_z`, `splash_z`, `film.z`, `top_cut_z` | heights (m) of the mud band, splashes, dirt film, dust cut | small hulls (4.4) |
 | `unwrap.density` | texel weight per node (`Kit_track_links` 0.6) | a big part nobody sees close |
-| `builder` | `{script, spec, variants, args}` if the builder isn't `build_<id>.py --spec specs/<id>.json` | (after texture-rollout) |
+| `builder` | `{script, spec, variants, args}` (paths relative to `assets/source/tanks`) if the builder isn't `build_<id>.py --spec specs/<id>.json [--variants specs/<id>_variants.json]` | no tank needs it today (all 11 families follow the pattern) |
 
 Debug (env): `BAKE_DEBUG_MASKS=1` (every mask as PNG in `<work>/<id>/masks/`), `UNWRAP_DEBUG=1` (UV area per mesh,
 largest islands), `UNWRAP_ONLY=1` (stop after the unwrap: island count, px/m).

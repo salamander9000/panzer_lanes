@@ -1,5 +1,6 @@
 {
 	"_doc": "Shared defaults of assets/source/tanks/texture_bake.py (README 'Texture bake'). A per-tank bake/<id>.json overrides any key (dicts merge key by key). Colours are sRGB 0-255; lengths in metres (Blender world, z up, rest pose); all noise is seeded and deterministic.",
+	"_builder_doc": "Optional key `builder` (set it in a per-tank bake/<id>.json, not here), only for a tank whose builder deviates from the pattern 'build_<id>.py -- --spec specs/<id>.json [--variants specs/<id>_variants.json] --out <glb>'. Used when texture_bake.py has to rebuild its input (baked model, no cache copy, or --rebuild-input). Keys, all optional, paths relative to assets/source/tanks: {\"script\": \"build_x.py\", \"spec\": \"specs/x.json\", \"variants\": \"specs/x_variants.json\", \"args\": [extra builder arguments]}.",
 	"size": 2048,
 	"padding_px": 4,
 	"preview_px": 512,

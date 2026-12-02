@@ -3,11 +3,15 @@ weathered texture set (albedo, normal, ORM) on a unique UV atlas. Reads the buil
 
     blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank pz4g \
         [--size 2048] [--device CUDA|OPTIX|CPU] [--reuse-bake] [--no-export] [--work DIR]
+        [--rebuild-input] [--input-only]
 
 Input:  the builder's untouched glbs. Whenever assets/models/tanks/<id>.glb (+ <id>_variants.glb) is not baked yet
         (no <id>_body material: the builder just wrote it), it is copied to <work>/<id>/input/ and baked; if it is
         already baked, the copy from the last builder run is used. So the bake is idempotent: rerunning it on its own
-        output gives the same files. A fresh checkout without that copy: rerun build_<id>.py first.
+        output gives the same files. A baked model without that copy (fresh checkout) or --rebuild-input: the tank's
+        own builder runs headless (build_<id>.py, specs/<id>[_variants].json; override: config key `builder`) and
+        writes straight into <work>/<id>/input/, never into assets/models (the builders are deterministic, B047).
+        --input-only prepares the inputs and exits (no bake).
 Config: bake/defaults.json merged with bake/<id>.json (dicts merge key by key).
 Output: assets/textures/tanks/<id>/<id>_albedo.png, <id>_albedo_camo.png (sRGB), <id>_normal.png (tangent space,
         OpenGL / Y+), <id>_orm.png (R AO, G roughness, B metallic); both glbs rewritten in place:
@@ -74,6 +78,8 @@ def args_():
 	p.add_argument("--device", default="CUDA", help="Cycles device: CUDA (default, GTX 1080 Ti), OPTIX or CPU (falls back to CPU if no GPU)")
 	p.add_argument("--reuse-bake", action="store_true", help="use the cached Cycles passes (same size) instead of baking")
 	p.add_argument("--no-export", action="store_true", help="write textures only, leave the glbs alone")
+	p.add_argument("--rebuild-input", action="store_true", help="run the tank's builder into <work>/<id>/input/ even if a copy or an unbaked model exists (a missing copy of a baked model is rebuilt anyway)")
+	p.add_argument("--input-only", action="store_true", help="prepare <work>/<id>/input/ (copy or builder run) and exit: no bake, no GPU")
 	p.add_argument("--models", default="assets/models/tanks")
 	p.add_argument("--textures", default="assets/textures/tanks")
 	p.add_argument("--work", default=os.path.join(ART, "work", "panzer_lanes", "tank_texture"))
@@ -104,9 +110,48 @@ def is_baked(path):
 	return any(m.get("name") == TANK + "_body" for m in glb_json(path).get("materials", []))
 
 
+def builder_command(kind, out_glb):
+	"""Blender command line that runs the tank's own builder and writes the unbaked glb to out_glb. Default pattern
+	(README 'Texture bake'): assets/source/tanks/build_<id>.py -- --spec specs/<id>.json [--variants
+	specs/<id>_variants.json] --out <out>. The config key `builder` (bake/defaults.json or bake/<id>.json) overrides:
+	{"script": "build_x.py", "spec": "specs/x.json", "variants": "specs/x_variants.json", "args": [...]}, paths
+	relative to assets/source/tanks, any key optional."""
+	b = CFG.get("builder") or {}
+	script = b.get("script", "build_%s.py" % TANK)
+	spec = b.get("spec", "specs/%s.json" % TANK)
+	cmd = [bpy.app.binary_path, "-b", "--factory-startup", "-P", os.path.join(HERE, script), "--", "--spec", os.path.join(HERE, spec)]
+	if kind == "variants":
+		cmd += ["--variants", os.path.join(HERE, b.get("variants", "specs/%s_variants.json" % TANK))]
+	return cmd + list(b.get("args", [])) + ["--out", out_glb]
+
+
+def run_builder(kind, dst):
+	"""Run the builder into a scratch file next to dst (never into assets/models), then move it to dst."""
+	import shutil
+	import subprocess
+	tmp_dir = os.path.join(os.path.dirname(dst), "_build")
+	shutil.rmtree(tmp_dir, ignore_errors=True)
+	os.makedirs(tmp_dir)
+	tmp = os.path.join(tmp_dir, os.path.basename(dst))
+	cmd = builder_command(kind, tmp)
+	log("input: running the builder: %s" % " ".join(cmd[3:]))
+	t = time.time()
+	r = subprocess.run(cmd, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+	if r.returncode != 0 or not os.path.exists(tmp) or "Traceback (most recent call last)" in r.stdout:  # blender -P exits 0 on a script error
+		raise SystemExit("builder failed (exit %d) for %s:\n%s" % (r.returncode, os.path.basename(dst), r.stdout[-3000:]))
+	os.replace(tmp, dst)
+	shutil.rmtree(tmp_dir, ignore_errors=True)
+	log("input: builder %.1fs -> %s" % (time.time() - t, dst))
+
+
 def input_glbs():
-	"""The builder's untouched glbs: copied to <work>/<id>/input/ whenever assets/models holds an unbaked one (the
-	builder just ran), else the copy from the last builder run is used. Keeps the bake idempotent."""
+	"""The builder's untouched glbs, in <work>/<id>/input/. Per model (<id>.glb, <id>_variants.glb in assets/models):
+	- --rebuild-input: the tank's builder runs into the cache (fresh-checkout / forced path);
+	- assets/models holds an unbaked glb (the builder just ran): it is copied there;
+	- it is baked and the cache copy exists: the cache copy is used (idempotent re-bake);
+	- it is baked and the cache copy is missing (fresh checkout): the builder runs into the cache.
+	The builder never writes into assets/models here. Builder output is deterministic (B047), so all paths give the
+	same input."""
 	import shutil
 	inp = os.path.join(A.work, TANK, "input")
 	os.makedirs(inp, exist_ok=True)
@@ -116,13 +161,17 @@ def input_glbs():
 		if not os.path.exists(model):
 			continue
 		src = os.path.join(inp, name + ".glb")
-		if not is_baked(model):
+		if A.rebuild_input:
+			log("input: %s: --rebuild-input, builder run" % name)
+			run_builder(kind, src)
+		elif not is_baked(model):
 			shutil.copyfile(model, src)
-			log("input: builder output %s -> %s" % (model, src))
+			log("input: %s: builder output %s -> %s (copied)" % (name, model, src))
 		elif not os.path.exists(src):
-			raise SystemExit("%s is already baked and no builder copy is in %s: rerun build_%s.py first" % (model, inp, TANK))
+			log("input: %s: %s is baked and there is no cache copy: builder run" % (name, model))
+			run_builder(kind, src)
 		else:
-			log("input: %s (builder copy; %s is baked)" % (src, name))
+			log("input: %s: %s (cache copy of the builder output; %s is baked)" % (name, src, name))
 		out[kind] = (src, model)
 	return out
 
@@ -1302,10 +1351,14 @@ def main():
 	if os.path.exists(own):
 		CFG = merge(CFG, json.load(open(own)))
 	SIZE = A.size or CFG["size"]
+	inputs = input_glbs()
+	if A.input_only:
+		log("input only: %s" % ", ".join(s for s, _ in inputs.values()))
+		return
 	cache = os.path.join(A.work, TANK, "bake_%d" % SIZE)
 	os.makedirs(cache, exist_ok=True)
 
-	files = import_glbs(input_glbs())
+	files = import_glbs(inputs)
 	all_obs = [o for kind in files for o in files[kind][1]]
 	meshes = [o for o in all_obs if o.type == "MESH"]
 	body = [o for o in meshes if not (o.data.materials and o.data.materials[0].name.split(".")[0] == "tank_track")]
