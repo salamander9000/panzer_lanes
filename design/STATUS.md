@@ -49,6 +49,8 @@ ranges 35-50 m by class), flat penetration, and the match at this scale as a 3v3
 bottom cluster with own stats and gold, own damage only, red contour, reload ring, Faction polish, hit cue) and `aim-creeps-crew`
 (cursor leash, wave units pass a blocking tank, crew picks on C). Effects / sound pass and maps: later.
 
+Also running (2026-12-02): `texture-rollout`, the baked texture look of pz4g / m4_75 ([ADR 0039](decisions/0039-baked-tank-textures.md)) for the other nine tank families.
+
 Running now:
 
 On hold until the fight is fun at team size: stat items (ADR 0040), texture rollout to the other tanks,
