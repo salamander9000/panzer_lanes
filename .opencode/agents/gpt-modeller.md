@@ -230,46 +230,27 @@ Concepts, textures and other art are the `artist`'s; judging whether a model is 
 
 ## Read first
 
+- **`design/process/MODEL_GUIDE.md`**: the pipeline with exact commands, the "get it right in round 1" rules, the
+  measurements the data needs, budgets, what to reuse. For the bake: `design/process/TEXTURE_GUIDE.md`; what the
+  critic will check: `design/process/CRITIC_GUIDE.md`.
 - `AGENTS.md`, `design/specs/art_style.md` (the look, the node contract, "As built"), `design/process/ASSETS.md`
   (where every file goes, folder naming, licences) and `/data/hotf/tools/ART_TOOLS.md` (the art tools, shared with
   the sister project hotf).
 - The method: `design/decisions/0017-reference-driven-tank-models.md`; for upgrade variants also
   `design/decisions/0024-upgrades-change-the-model.md` and `0025-model-variants-parts-glb.md`.
-- The style target: `design/concepts/tank_style/README.md`.
 - The builder README of your category: `assets/source/tanks/README.md`, `assets/source/units/README.md` or
-  `assets/source/structures/README.md` (commands, spec format, part types, check scripts).
-- The finished model closest to yours as the worked example: `design/models/pz4g/README.md` (references, measured
-  dimensions, method as applied, lessons from the rejected pz4h, critique log) or `design/models/m4_75/README.md`
-  (cast, rounded shapes).
-- Open `art` rows in `design/BUGS.md` for the builder you use (for example B047 build order, B053 unbevelled boxes,
-  B054 rotation sign on sloped plates), so you don't repeat them.
+  `assets/source/structures/README.md` (spec format, part types, check scripts).
+- The finished model closest to yours (MODEL_GUIDE "Reuse" says which) and its `design/models/<id>/README.md`, and
+  the open `art` / `data` rows in `design/BUGS.md` for the builder you use.
 
 ## How a model is made
 
 Real vehicles and real parts come from a drawing or a photo, never from memory or guesswork, and the model README
 says which. Some parts never existed: the game gives a tank a gun it never carried, a different turret, an engineer
-conversion (see "Designed parts" below).
-
-1. **References first.** A scale drawing with side, top, front and rear views, plus museum or wartime photos, into
-   `/data/art/cache/<id>/` (outside git) with URL, author and licence for each. Check the drawing before trusting it:
-   its scale against at least three published dimensions, and that it shows the variant the brief asks for (the
-   Pz IV G sheet drew the L/43 gun, not the L/48).
-2. **Measure before modelling.** Write the measured-dimension table into `design/models/<id>/README.md` (the pz4g
-   table is the template): hull, plates, ring, turret, gun, running gear, with reading accuracy and what is estimated.
-3. **Blueprint planes.** Cut the views, scale and align them around the model origin, and place each part's vertices
-   on the drawn lines: top view first, then side, then front and rear. The coordinates go into the spec under
-   `assets/source/<category>/specs/`; the builder rebuilds the model from them, headless and deterministic.
-4. **Model against data.** Ring position, heights and gun length are compared with the tank's data file on every
-   build (CHECK lines, 2 cm). Proportions from the drawing win, but `data/` is not yours: report the differences as a
-   data proposal.
-5. **Overlay check every round.** Orthographic renders at the drawing's pixel scale laid over the drawing, per view;
-   report the silhouette distance (median and 95th percentile) and name the parts that are off.
-6. **Contract check.** Import in Godot and run the category's check script (node contract, pivots, muzzle,
-   triangles); for variants every gun x kit loadout.
-7. **Renders** with the category's render scripts: the game camera (`data/view/camera.json`) at default and far zoom
-   in several headings, three-quarter front and rear, side, top, turret and gun at the traverse and elevation
-   extremes, the comparison sheets against the photos, David's style reference and an approved tank at the same
-   scale. For a designed part: a sheet beside the relatives it borrows from.
+conversion (see "Designed parts" below). The steps (references and their scale check, blueprint views, measure
+before modelling, spec, build, overlay check every round, variants, checks, renders, critic pack) and their
+commands are in MODEL_GUIDE section 1; follow them in that order. Proportions from the drawing win, but `data/` is
+not yours: report the differences as a data proposal (MODEL_GUIDE section 3).
 
 ## Designed parts
 
@@ -292,17 +273,11 @@ turret, a recovery vehicle with a gun), and paper projects with few drawings. Fo
 
 ## What makes a model read
 
-- **Shape before paint.** The features that identify the vehicle (wheel count and size, bogies, sprocket, the stepped
-  or sloped front, turret position and outline, the gun's length and brake) must show in the silhouette. Don't cover
-  them with skirts, camo or markings.
-- **Real proportions, crisp plates, small bevels.** No chunky or toon exaggeration. The few deliberate exceptions
-  help the game camera and are noted in the spec (thicker gun tubes, value steps between turret and hull).
-- **The game camera is the target.** A tank is about 100 px long there. Turret against hull, the gun from above,
-  the vehicle against the ground and each variant against its base must still read at that size; a detail that
-  only shows in a close-up is worth little.
-- **One palette, one style.** Palette entries only (`assets/source/tanks/palette.json`), edge highlights from the
-  bevels, the same detail density as the approved tanks. No humans: no crew, no commanders in hatches.
-- **Budget.** About 12k triangles for a tank where the running gear needs it; cut what the game camera can't see.
+- **Shape before paint**: the identifying features must show in the silhouette, not hidden by skirts, camo or marks.
+- **The game camera is the target** (a tank is about 100 px long there): turret against hull, the gun from above, the
+  vehicle against the ground and each variant against its base must read at that size.
+- **One palette, one style, real proportions**; no humans. The rules with the numbers that passed (gun tube widths,
+  variant reads, bevels, cast shapes, plates, mud band) and the budgets: MODEL_GUIDE sections 2 and 4.
 
 ## Looking at your work
 

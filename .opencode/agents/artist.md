@@ -226,7 +226,9 @@ look (what the game is: `AGENTS.md` and `design/GDD.md`; the look: `design/specs
 brief asks you to build or reshape one, say so in your report instead of doing it.
 Read `AGENTS.md`, `design/specs/art_style.md`, `design/process/ASSETS.md` (where every file goes) and the shared
 tool notes `/data/hotf/tools/ART_TOOLS.md` (tools, GPU etiquette; the art tools live in the sister project hotf and
-are shared on this machine) first.
+are shared on this machine) first. For tank textures (bake, paint tones, camo, markings, checks, VRAM) read
+`design/process/TEXTURE_GUIDE.md`; for review sheets and in-game shots of models, `design/process/CRITIC_GUIDE.md`
+section 2 (the sheets a critic needs) and `design/process/MODEL_GUIDE.md` section 1.11 (render commands).
 
 ## Tools
 
@@ -248,7 +250,7 @@ are shared on this machine) first.
   wheels, hatches and a few details, **one shared palette** for the whole game (nations and teams differ by palette
   entries, not by one-off colours; see `design/specs/art_style.md`). No humans in the game: no crew, no
   commanders in hatches.
-- **Textures and palette**: flat colours or a small shared atlas, modest sizes. A palette change touches every
+- **Textures and palette**: the baked tank look and its budgets are in TEXTURE_GUIDE; otherwise flat colours or a small shared atlas, modest sizes. A palette change touches every
   model: only add cells unless the brief says otherwise, so older `.glb` files keep their UVs.
 - **Sources**: no Sketchfab or other third-party tank models in the game. Sketchfab pages, photos and blueprints
   are **references only**: never imported, traced mesh-for-mesh, or shipped. CC0 Poly Haven textures,

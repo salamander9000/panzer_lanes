@@ -1,6 +1,8 @@
 # Assets and media
 
 Where art, sound, renders, screenshots and scratch go, and the licence rules. Style: [art_style](../specs/art_style.md).
+How to build, texture and judge a model: [MODEL_GUIDE](MODEL_GUIDE.md), [TEXTURE_GUIDE](TEXTURE_GUIDE.md),
+[CRITIC_GUIDE](CRITIC_GUIDE.md).
 
 ## Licence rules (the repo is public)
 

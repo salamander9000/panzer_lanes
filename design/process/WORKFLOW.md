@@ -1,7 +1,8 @@
 # Workflow
 
 How work flows in panzer_lanes and who does what. Checklist before a commit: [DEFINITION_OF_DONE.md](DEFINITION_OF_DONE.md).
-Briefs: [BRIEF_TEMPLATE.md](BRIEF_TEMPLATE.md). Art and media: [ASSETS.md](ASSETS.md). Why it is this lean:
+Briefs: [BRIEF_TEMPLATE.md](BRIEF_TEMPLATE.md) (models: [MODEL_BRIEF_TEMPLATE.md](MODEL_BRIEF_TEMPLATE.md)). Art and media: [ASSETS.md](ASSETS.md);
+models: [MODEL_GUIDE.md](MODEL_GUIDE.md), [TEXTURE_GUIDE.md](TEXTURE_GUIDE.md), [CRITIC_GUIDE.md](CRITIC_GUIDE.md). Why it is this lean:
 [ADR 0013](../decisions/0013-lean-process-public-repo.md).
 
 ## Lifecycle

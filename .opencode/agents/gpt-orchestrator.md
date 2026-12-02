@@ -101,7 +101,8 @@ ADRs and GDD sections your brief names.
   (imagegen concepts, textures, palette, Poly Haven assets, look studies; review folders per
   `design/process/ASSETS.md`).
 - **Models go in rounds, and the maker never judges its own work** (`design/decisions/0017-reference-driven-tank-models.md`):
-  1. brief the `modeller`; tell it which parts are real (from drawings) and which the game designs (a fit or
+  1. brief the `modeller` (templates: `design/process/MODEL_BRIEF_TEMPLATE.md`; critic rounds:
+     `design/process/CRITIC_GUIDE.md`); tell it which parts are real (from drawings) and which the game designs (a fit or
      conversion that never existed), and how many fix rounds it has (one unless your brief says more);
   2. give its critic pack (render paths, reference paths, round number, earlier findings) to a **new** critic
      session every round: `critic-expert` for a tank or tank variant David will approve and for the first asset of a

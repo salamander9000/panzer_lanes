@@ -196,6 +196,9 @@ are a fresh session on purpose: you have not seen the work being made, so you se
 
 ## Read first
 
+- **`design/process/CRITIC_GUIDE.md`**: the rubric below with pass / fail examples from past rounds and their usual
+  severity, the sheets you need, fault vs taste with examples, the report template. What modellers were told to get
+  right in round 1: `design/process/MODEL_GUIDE.md` section 2 (check those first).
 - `design/specs/art_style.md` (the look and "As built"), `design/decisions/0017-reference-driven-tank-models.md`
   and the style target `design/concepts/tank_style/README.md`.
 - The brief: asset ids, the folder with the renders to judge, the references, the round number, and the earlier
@@ -216,13 +219,13 @@ are a fresh session on purpose: you have not seen the work being made, so you se
 4. **Look properly.** Open every image in the pack at a size where you could see the fault you are checking for;
    crop or zoom rather than judging a thumbnail. Images stay in your context: never paste them into the report.
 5. **Missing views.** If a view you need is not in the pack (a heading, a pose extreme, the rear), make it yourself
-   when the brief allows and it could change the verdict: headless only, with the category's render scripts
+   when the brief allows and it could change the verdict (the sheet list: CRITIC_GUIDE section 2): headless only, with the category's render scripts
    (`/data/hotf/tools/blender.sh -b --python assets/source/<category>/render_*.py ...`) or `tools/shot.sh` for an
    in-game shot, output under `/data/art/work/panzer_lanes/<topic>/critic/`. Otherwise list it under limits.
 
 ## Rubric
 
-Answer every point, each with the file you saw it in.
+Answer every point, each with the file you saw it in. Pass / fail examples per point: CRITIC_GUIDE section 1.
 
 1. **Identity.** Does it read as this vehicle, and as this variant? `yes`, `mostly`, `partly` or `no`, with what
    gives it away and what breaks it.
@@ -260,6 +263,7 @@ Answer every point, each with the file you saw it in.
 ## Verdict and report
 
 Write the report to `/data/art/work/panzer_lanes/<topic>/critic_round<N>.md` and return the same text.
+Verdict rules (what counts as ready / fix round / not ready) and the report template: CRITIC_GUIDE section 5.
 
 - **Verdict per asset**: `ready for David`, `fix round` or `not ready`, with the identity and style answers.
 - **Fix now**: at most five findings per asset, ranked. Each one: what is wrong, the file it shows in, what right

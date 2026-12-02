@@ -16,7 +16,9 @@ some CC0 / CC BY assets, not its code.
 3. [design/process/WORKFLOW.md](design/process/WORKFLOW.md): how work flows, team, worktrees, who decides what;
    before committing: [DEFINITION_OF_DONE.md](design/process/DEFINITION_OF_DONE.md).
 4. Only what your task needs: [GDD](design/GDD.md), [ADRs](design/decisions/README.md),
-   [specs](design/specs/README.md), [data/README.md](data/README.md), art and media: [ASSETS.md](design/process/ASSETS.md).
+   [specs](design/specs/README.md), [data/README.md](data/README.md), art and media: [ASSETS.md](design/process/ASSETS.md);
+   models: [MODEL_GUIDE](design/process/MODEL_GUIDE.md), [TEXTURE_GUIDE](design/process/TEXTURE_GUIDE.md),
+   [CRITIC_GUIDE](design/process/CRITIC_GUIDE.md).
 
 ## Where things are
 

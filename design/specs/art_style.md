@@ -55,6 +55,9 @@ same style.
 
 ## As built
 
+The working how-to distilled from everything below: [MODEL_GUIDE](../process/MODEL_GUIDE.md),
+[TEXTURE_GUIDE](../process/TEXTURE_GUIDE.md), [CRITIC_GUIDE](../process/CRITIC_GUIDE.md).
+
 First model (Pz IV H, 2026-11-29, quality bar pending David: [design/models/pz4h](../models/pz4h/README.md)).
 
 - **Builder**: `assets/source/tanks/build_tank.py`, Blender Python, headless and deterministic (two builds give
