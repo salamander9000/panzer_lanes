@@ -310,12 +310,12 @@ func test_pen_mult_scales_the_seats_gun_only() -> void:
 	s.add_seat(1, "test_pz")
 	s.set_seat_pen_mult(1, 1.1)
 	var m := Match.new(_db, s, 1)
-	assert_almost_eq(m.defs[1].gun.pen_at(0.0), 95.0 * 1.1, 1e-9)
-	assert_eq(m.defs[0].gun.pen_at(0.0), 95.0, "seat 0 unchanged (the defs are not shared with a different multiplier)")
+	assert_almost_eq(m.defs[1].gun.pen_of(), 95.0 * 1.1, 1e-9)
+	assert_eq(m.defs[0].gun.pen_of(), 95.0, "seat 0 unchanged (the defs are not shared with a different multiplier)")
 	assert_eq(m.defs[1].gun.damage, m.defs[0].gun.damage)
 	# HEAT scales too
 	var h := TankDef.compose(_db, "test_pz", {"gun": "test_gun_heat"}, _rules, 0.9)
-	assert_almost_eq(h.gun.pen_at(50.0, "heat"), 99.0, 1e-9)
+	assert_almost_eq(h.gun.pen_of("heat"), 99.0, 1e-9)
 
 
 # --- the real data -------------------------------------------------------------------------------------------------------
@@ -662,8 +662,7 @@ func test_real_tier_2_configurations_and_b057_boxes() -> void:
 	for gun_id in ["m4_105", "kwk_105_pz4"]:
 		var g := GunDef.from_dict(gun_id, real.gun(gun_id), rules)
 		assert_eq(g.default_ammo, "he", gun_id)
-		assert_eq(g.pen_at(10.0, "he"), 50.0, "flat HE pen")
-		assert_eq(g.pen_at(100.0, "he"), 50.0)
+		assert_eq(g.pen_of("he"), 50.0, "flat HE pen")
 		assert_false(g.ammo.has("heat"), "no HEAT any more")
 		assert_eq(g.base_damage("he"), 200.0)
 	assert_eq(GunDef.from_dict("kwk37_l24", real.gun("kwk37_l24"), rules).default_ammo, "heat")

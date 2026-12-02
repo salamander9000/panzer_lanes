@@ -262,14 +262,11 @@ func test_ricochet_uses_slope_in_theta() -> void:
 
 # --- flat gun pen and the HUD query (ADR 0045) --------------------------------------------------------------
 
-func test_pen_is_flat_at_every_distance() -> void:
+func test_pen_is_one_flat_number() -> void:
 	var m := SimTestUtil.new_match()
 	var gun: GunDef = m.defs[0].gun
 	assert_eq(gun.pen_of(), 140.0)
-	for d: float in [0.0, 5.0, 50.0, 150.0, 1000.0, -5.0]:
-		assert_eq(gun.pen_at(d), 140.0, "pen_at(%s) is the flat value" % d)
-	assert_eq(gun.pen_at(10.0, "he"), 0.0, "ammo the gun does not have")
-	assert_eq(gun.pen_of("he"), 0.0)
+	assert_eq(gun.pen_of("he"), 0.0, "ammo the gun does not have")
 	gun.pen_mult = 1.1
 	assert_almost_eq(gun.pen_of(), 154.0, 1e-9, "the balance knob still scales it")
 
@@ -430,7 +427,7 @@ func test_expected_and_per_face_use_the_angle_rule() -> void:
 	assert_almost_eq(float(glancing["face_mult"]), 0.8, 1e-12)
 	# the same numbers through the sim's own hit: expected() == resolve() with the same inputs
 	var plate := m.defs[1].plate("side")
-	var direct := Armour.resolve(gun.pen_at(0.0), plate.x, plate.y, deg_to_rad(50), gun.base_damage(), m.rules.armour, "side")
+	var direct := Armour.resolve(gun.pen_of(), plate.x, plate.y, deg_to_rad(50), gun.base_damage(), m.rules.armour, "side")
 	assert_eq(glancing["damage"], direct["damage"])
 
 

@@ -177,7 +177,7 @@ Researched by the historian, sources in each file's `refs`, guesses listed in `e
   Phase 1 hull / turret values, the real ones are now under `historical.armour`.)*
 - Shapes: real size; turret boxes, pivot offsets and barrel lengths are estimated.
 - Mobility and traverse: arcade values (all estimated), real figures in `historical`.
-- Pen tables: `range_scale` 10 (game 0/50/100/150/200 m = real 0-100/500/1000/1500/2000 m), converted from
+- Pen tables (**historical**, Phase 1; since ADR 0045 the sim reads one flat `pen_mm`, the table is `pen_mm_table_ref`): `range_scale` 10 (game 0/50/100/150/200 m = real 0-100/500/1000/1500/2000 m), converted from
   30 deg plates to line of sight with `game = round(pen_30 / cos 30)` (the game's effective armour is pure line of
   sight, so a gun that defeats t mm at 30 deg defeats t / cos 30). Only `ammo.ap` in Phase 1.
 - Shell speeds follow the real muzzle velocity order: M3 200 < KwK 36 240 < KwK 40 250 m/s.
@@ -318,7 +318,7 @@ API, events and tick order: [architecture as built](architecture.md#sim-core-roa
   higher id's corners and the higher id's pivot to the lower id's corners, always drawn from the lower id's end), so with
   equal `vision_m` A sees B exactly when B sees A (fuzz test on `duel_arena`). Different `vision_m` (scouts
   later) are asymmetric **by design**: only the range part differs.
-- **Ranges**: `max_range_m` 200 -> 110 for `kwk40_l48`, `kwk36_l56`, `m3_75` (`estimated`; pen tables unchanged except the
+- **Ranges** (*historical*, ADR 0016; the ranges are 35-50 m by class since ADR 0045): `max_range_m` 200 -> 110 for `kwk40_l48`, `kwk36_l56`, `m3_75` (`estimated`; pen tables unchanged except the
   M3's +12 % above, the 200 m row is unused). A shell therefore never outlives the sight range by more than 10 m.
 - **Turret box offset (B018)**: optional `shape.turret.box_offset_m` (default 0): the turret box centre sits that far ahead
   (+) / behind (-) the pivot along the turret axis (`TankState.turret_obb`, used by the shell hit test, the armour queries
@@ -371,7 +371,7 @@ Tests: `tests/sim/test_ballistics.gd`, `test_shells.gd`, `test_hull_target.gd`, 
 - **Low cover and hull-down.** `low_cover_m` (ADR 0014) now only decides hull-down detection (aim at the turret, the bots' cover
   rules); a hull is protected by a low obstacle exactly when the physical path is below the obstacle's height.
 - **HEAT** (`ammo.heat`, fired when it is the gun's `default_ammo`; only the short 75 `kwk37_l24` since 2026-11-30, the howitzers fire
-  HE): penetration `pen_mm_flat` at every distance, ricochet above `heat_ricochet_deg` (70), overmatch as AP (`pen < 3 x mm`).
+  HE): flat penetration `pen_mm` (one number, ADR 0045), ricochet above `heat_ricochet_deg` (70), overmatch as AP (`pen < 3 x mm`).
   `shell_hit.ammo` names the ammo.
 - **One armour set** (ADR 0023): `armour {front, side, rear, roof_mm}` is used for hull and turret hits alike (face from the box
   entered). Kit `armour_add {front|side|rear|roof: mm}` adds to the whole tank. Game values (blend, estimated): pz4g front 80/9,
@@ -424,13 +424,13 @@ Tests: `test_armour.gd` (curve, face angle, HE), `test_shells.gd` (HE shells), `
   spread). `tools/batch.sh ... --pen-spread 0` turns it off for a batch (`duel_batch` overrides the rules value when the
   option is given). The sandbox's own pen-spread switch (game/) still adds its value on top of the data value: it is now a
   no-op switch, to be reworked in game/.
-- **HE** (`ammo.he` with `pen_mm_flat`; `m4_105`, `kwk_105_pz4`: `pen_mm_flat` 50, `damage_mult` 1.0, `default_ammo` "he", damage
+- **HE** (`ammo.he` with a flat `pen_mm`; `m4_105`, `kwk_105_pz4`: `pen_mm` 50, `damage_mult` 1.0, `default_ammo` "he", damage
   200; the HEAT is gone from them, the real M67 figures stay under `historical`). `Armour.resolve(..., ammo_kind "he")`: **no
   ricochet**; `r >= 1` pen (full damage, face mult); else `partial` (or `chip` when the HE mult is not above `chip_mult`) with
   `damage = base * he_splash_damage_mult * clamp(1 - he_armour_factor * effective_mm / he_reference_mm, he_min_mult, 1)`, then the
   face multiplier. Values: `he_splash_damage_mult` 0.5 (was 0.3), `he_armour_factor` 0.5 (now required), `he_reference_mm` 100,
   `he_min_mult` 0.2: 50 mm effective -> 0.375 of the damage, 100 mm -> 0.25, 160 mm and up -> 0.1. No splash on other tanks.
-  The validator allows `he` as a gun's default and sole ammo kind when it has `pen_mm` or `pen_mm_flat`. The short 75 keeps HEAT.
+  The validator allows `he` as a gun's default and sole ammo kind when it has `pen_mm`. The short 75 keeps HEAT.
 - **Pz IV long 75 = L/48 only.** `pz4g` configuration `long_75` ("Long 75 mm (L/48)"): its only gun is `kwk40_l48` (stock, price
   0); the configuration keeps its price 400 (so the L/48 now costs 400 instead of 400 + 600; no balancing). `data/guns/kwk40_l43.json`
   stays as an unused data file (the art spec `pz4g_variants.json` still names it).

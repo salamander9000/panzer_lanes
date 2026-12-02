@@ -45,8 +45,6 @@ func test_every_gun_has_one_flat_pen_per_ammo() -> void:
 			var pen := g.pen_of(kind)
 			assert_eq(pen, float(src["pen_mm"]), "%s %s: the data's number" % [id, kind])
 			assert_gt(pen, 0.0)
-			for dist: float in [0.0, 5.0, g.max_range_m * 0.5, g.max_range_m, 500.0]:
-				assert_eq(g.pen_at(dist, kind), pen, "%s %s: same pen at %s m" % [id, kind, dist])
 			if src.has("pen_mm_table_ref"):
 				assert_almost_eq(pen, _table_at_25(src["pen_mm_table_ref"]), 0.5 + 1e-9, "%s %s: the old table at 25 m, rounded" % [id, kind])
 
@@ -78,8 +76,6 @@ func test_unit_weapons_have_flat_pen_too() -> void:
 			continue
 		var pen := u.gun.pen_of("ap")
 		assert_gt(pen, 0.0, id)
-		assert_eq(u.gun.pen_at(1.0, "ap"), pen)
-		assert_eq(u.gun.pen_at(u.gun.max_range_m, "ap"), pen, "%s: the same pen at its range" % id)
 		assert_eq(pen, float(_db.unit(id)["weapon"]["gun"]["ammo"]["ap"]["pen_mm"]), id)
 
 

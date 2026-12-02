@@ -363,7 +363,7 @@ func test_hit_uses_penetration_at_flight_distance_and_ammo() -> void:
 	var m := _scene({}, Vector2(1.2, 40), Vector2(0, 0))
 	var hits := SimTestUtil.of_type(_shoot(m), &"shell_hit")
 	var gun: GunDef = m.defs[0].gun
-	assert_almost_eq(float(hits[0].data["pen"]), gun.pen_at(float(hits[0].data["distance"])), 1e-3)
+	assert_almost_eq(float(hits[0].data["pen"]), gun.pen_of(), 1e-3)
 	assert_almost_eq(float(hits[0].data["distance"]), 40.0 - 3.5 - 3.0, 0.3, "the horizontal flight distance to the hull front")
 	assert_eq(hits[0].data["result"], "pen")
 	assert_eq(hits[0].data["ammo"], "ap")
@@ -804,7 +804,7 @@ func test_spread_knobs_scale_pen_and_damage_deterministically() -> void:
 	assert_gt(pens.size(), 5, "penetration varies per hit")
 	assert_gt(dmgs.size(), 5, "and so does the damage")
 	for e in SimTestUtil.of_type(a.event_log, &"shell_hit"):
-		var base: float = _m_pen_at(a, float(e.data["distance"]))
+		var base: float = a.defs[0].gun.pen_of()
 		assert_between(float(e.data["pen"]), base * 0.9 - 1e-6, base * 1.1 + 1e-6, "pen within +-10 %")
 		assert_lte(int(e.data["damage"]), roundi(100.0 * 1.2 * 1.15))
 	# one knob only: only the pen varies
@@ -814,10 +814,6 @@ func test_spread_knobs_scale_pen_and_damage_deterministically() -> void:
 		if e.data["result"] == "pen":
 			d1[int(e.data["damage"])] = true
 	assert_eq(d1.size(), 1, "damage is fixed when only the pen spread is on (pen results do 100 x 0.8 or 1.15)")
-
-
-func _m_pen_at(m: Match, distance: float) -> float:
-	return m.defs[0].gun.pen_at(distance)
 
 
 func test_batch_override_of_the_spread_knobs_is_a_rules_field() -> void:

@@ -100,11 +100,6 @@ func pen_of(kind: String = "ap") -> float:
 	return 0.0 if a == null else a.pen * pen_mult
 
 
-## Compatibility for callers that still pass a distance: [method pen_of], [param _distance_m] is ignored (penetration does not fall with distance).
-func pen_at(_distance_m: float, kind: String = "ap") -> float:
-	return pen_of(kind)
-
-
 ## Damage of one hit before the armour curve (gun damage x ammo multiplier).
 func base_damage(kind: String = "ap") -> float:
 	var a := ammo_def(kind)

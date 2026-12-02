@@ -2346,6 +2346,10 @@ func _check_view_references() -> void:
 			var dw: Variant = duel.get("default_waves")
 			if dw is String and not seen_ids.has(dw):
 				_err("view/duel.json", "default_waves", "'%s' is not one of the waves choices" % dw)
+		elif not (waves is Array) and not wave_ids.is_empty():   # no Waves option listed: the default must still be a profile of the data
+			var dw2: Variant = duel.get("default_waves")
+			if dw2 is String and not wave_ids.has(dw2):
+				_err("view/duel.json", "default_waves", "'%s' is not a waves profile of rules/match.json (%s)" % [dw2, ", ".join(wave_ids)])
 		var choices: Variant = duel.get("maps")
 		if choices is Array:
 			var listed: Dictionary = {}
@@ -4010,8 +4014,9 @@ func _check_ranges_rules(d: Dictionary, rel: String) -> void:
 				_err(rel, "defaults." + mode, "'%s' is not a preset id" % str(defaults[mode]))
 
 
-## No gun reaches past the sight (ADR 0016, 0045): every gun's `max_range_m` is not above `rules/sim.json vision.default_m` (nor above the `vision_m` of
-## a tank that sets one and fires it), and every wave unit's / structure's weapon range is not above its own `sight_m` nor the default tank sight.
+## No gun reaches past the sight (ADR 0016, 0045): every gun's `max_range_m` is not above `rules/sim.json vision.default_m`, and every wave unit's /
+## structure's weapon range is not above its own `sight_m` nor the default tank sight. (A tank with its own `vision_m` is not checked here: none sets one;
+## `tests/sim/test_flat_pen.gd` checks the composed tanks.)
 func _check_gun_ranges_vs_sight() -> void:
 	var vision: Variant = (_rules.get("sim", {}) as Dictionary).get("vision")
 	if not (vision is Dictionary) or not _is_num((vision as Dictionary).get("default_m")):
@@ -4103,6 +4108,8 @@ func _check_match_rules(d: Dictionary, rel: String) -> void:
 				"wave_growth?": {"slot": "str", "every_s": "pos", "add_per_lane": "int0", "max_add": "int0"},
 				"super_waves?": {"lane_reach_m?": "pos", "add?": "arr", "hp_mult?": "pos", "damage_mult?": "pos"}}, rel, path)
 			_check_wave_block(pr, rel, path + ".")
+			if (pr as Dictionary).has("super_waves") and not (d.get("super_waves") is Dictionary):
+				_err(rel, path + ".super_waves", "a profile only replaces keys of the top-level `super_waves`, which is missing (the profile would be partial: lane_reach_m, hp_mult ...)")
 	var sides: Variant = d.get("sides")
 	if sides is Dictionary:
 		for side: String in sides:
@@ -4165,7 +4172,6 @@ func _check_wave_block(d: Dictionary, rel: String, prefix: String) -> void:
 	var growth: Variant = d.get("wave_growth")
 	if growth is Dictionary and (growth as Dictionary).get("slot") is String and not _MATCH_SLOTS.has(growth["slot"]):
 		_err(rel, prefix + "wave_growth.slot", "'%s' is not one of %s" % [growth["slot"], ", ".join(_MATCH_SLOTS)])
-
 
 
 ## References between `rules/match.json`, `units/` and the maps: every unit id it names exists with the right kind and side, and every

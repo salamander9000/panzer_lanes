@@ -145,3 +145,35 @@ func test_a_strong_team_does_not_wait_for_a_wave_that_never_comes() -> void:
 		modes[mm] = capture_ticks
 	assert_gt(int(modes[m_off]), 0, "with no waves the bots head for the enemy depot")
 	assert_lt(int(modes[m]), int(modes[m_off]), "with waves they wait for the wave front first (%d vs %d think ticks of capture)" % [modes[m], modes[m_off]])
+
+
+func test_a_team_below_push_strength_still_goes_for_the_objectives_with_no_waves() -> void:
+	# 2v2, waves off: `_strong` (push_min_alive 3) is never true, but with no wave front to wait for the capture gate and the assault do not need it
+	var setup := MatchSeats.make_setup(_db, "lanes_01", 2, ["germany", "allies"])
+	setup.waves = "off"
+	var m := Match.new(_db, setup, 1, false)
+	for u in m.state.units:
+		u.reload_left_s = 1.0e9
+	for t in m.state.tanks:
+		if t.team == 0:   # team 0 sits (alive, no bot) in a corner: no push, nobody fights team 1
+			SimTestUtil.place(m, t.id, Vector2(-280.0, 140.0 - 4.0 * float(t.id)), 90.0)
+	var bots: Array[MatchBot] = []
+	for seat in m.state.tanks.size():
+		if m.state.tanks[seat].team == 1:
+			bots.append(MatchBot.new(_db, m, seat, "normal"))
+	assert_lt(2, bots[0]._p.push_min_alive, "a 2v2 team is never 'strong'")
+	var capture_ticks := 0
+	for i in 30 * 40:
+		var cmds := {}
+		for b in bots:
+			cmds[b.seat_id] = b.command_for_tick(m)
+		m.step(cmds)
+		for b in bots:
+			capture_ticks += 1 if b.mode == MatchBot.CAPTURE else 0
+	assert_gt(capture_ticks, 0, "a 2v2 with no waves heads for the enemy depot")
+	# once it holds the depot the assault goes for the bunkers / HQ (no `_strong` needed either)
+	m.state.depots[0].owner = 1
+	var me := m.state.tanks[bots[0].seat_id]
+	bots[0]._update_push(m.state, m.state.tick)
+	assert_false(bots[0]._strong)
+	assert_eq(bots[0]._objective_goal(m.state, me)["mode"], MatchBot.ASSAULT)

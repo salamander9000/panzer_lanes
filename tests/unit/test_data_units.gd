@@ -140,6 +140,13 @@ func test_wave_profiles_are_checked_like_the_top_level_waves() -> void:
 	assert_true(_has(errors, "wave_profiles.bad"), str(errors))
 
 
+func test_a_profile_super_waves_needs_the_top_level_block() -> void:
+	var errors := _check(func(f: Dictionary) -> void:
+		var m: Dictionary = f["rules/match.json"]
+		m.erase("super_waves"))
+	assert_true(_has(errors, "wave_profiles.light.super_waves"), str(errors))
+
+
 func test_a_structure_objective_needs_its_obstacle() -> void:
 	var errors := _check(func(f: Dictionary) -> void:
 		var obstacles: Array = (f["maps/lanes_01.json"] as Dictionary)["obstacles"]

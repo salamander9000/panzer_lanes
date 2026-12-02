@@ -197,12 +197,10 @@ What the player sees, all read from the sim (no rule in `game/`): details, files
 
 ### Engagement-range presets (ADR 0043)
 
-`AbilityRules.from_db(db, hz, range_scale, sight_scale)` multiplies the distances listed in `rules/ranges.json` `ability_scaled` by the match's range factor and those of `sight_scaled`
-by its sight factor (both 1.0 for `long`): `smoke_shell.range_m` (70 -> 29 m at short; the gun's own range caps it as before) by the range factor, and the sight-type numbers by the sight
-factor (short 0.45): the param `observe.sight_add_m` (25 -> 11.25 m) and the statuses `blinded.blind_sight_m` (20 -> 9 m) and `ambushed.sight_cap_m` (60 -> 27 m). The crew skill **Eagle Eye**
-(`sight_add_m` 4 / 8 / 12 m) is scaled by the sight factor too (`TankDef.apply_crew`: rank 3 is +5.4 m at short, +8.4 m at medium) and so is the binoculars item (30 m -> 13.5 m at short). **Not scaled**: smoke cloud radii (`smoke_screen` 12 m, `smoke_dischargers` 9 m, `smoke_shell` 10 m), `repair_aura.radius_m` 18 m, `smoke.inside_sight_m`
-(6 m): a tank and a cloud do not shrink. The bots' ability rules scale with the bands (`ai/abilities.json` `precision_shot.min_range_m`, the `min_goal_m` keys). The ability info cards still show the
-unscaled data numbers (view only). Tests `tests/sim/test_range_presets.gd`.
+The data is written at the game scale (ADR 0045: sight 50 m): `smoke_shell.range_m` 32 m (the gun's own range caps it), `observe.sight_add_m` 12 m, `blinded.blind_sight_m` 10 m, `ambushed.sight_cap_m` 30 m,
+the crew skill **Eagle Eye** `sight_add_m` 2 / 4 / 6 m per rank and the binoculars item +15 m. `AbilityRules.from_db(db, hz, range_scale, sight_scale)` multiplies the distances listed in `rules/ranges.json` `ability_scaled`
+by the match's range multiplier and those of `sight_scaled` (and `TankDef.apply_crew`, `ItemDef`) by its sight multiplier; both are 1.0 at the default `short` preset, 1.4 at medium, 2.0 at long (comparison only). **Not scaled**: smoke cloud radii (`smoke_screen` 12 m, `smoke_dischargers` 9 m, `smoke_shell` 10 m), `repair_aura.radius_m` 18 m, `smoke.inside_sight_m`
+(6 m): a tank and a cloud do not shrink. The bots' ability rules scale with the bands (`ai/abilities.json` `precision_shot.min_range_m`, the `min_goal_m` keys). The ability / skill readouts of the loadout panel (cards, tooltips) follow the Range preset (`SandboxSettings`, B190). Tests `tests/sim/test_range_presets.gd`.
 
 ### Smoke Shell (content-data-t0-2)
 

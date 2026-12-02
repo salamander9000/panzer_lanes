@@ -322,3 +322,17 @@ func test_the_duel_takes_the_waves_from_the_panel_and_the_match_defaults() -> vo
 	assert_eq(duel._waves, "off")
 	assert_eq(duel._match.state.match_rules.waves_profile, "off")
 	assert_eq(duel._match.rules.range_scale, 1.0, "range short by default")
+
+
+func test_without_waves_choices_the_panel_answers_the_default_not_an_empty_id() -> void:
+	var panel: StartPanel = autofree(StartPanel.new())
+	var duel_cfg: Dictionary = _db.view("duel")
+	panel.match_start = String(duel_cfg["match_start"])
+	panel.skirmish_cfg = duel_cfg["skirmish"]
+	panel.default_waves = "light"   # no `waves_choices`: no Waves option
+	var maps := MapMath.map_choices(duel_cfg, "duel_arena", "headon")
+	panel.setup(_db, PackedStringArray(["headon"]), "pz4g", "m4_75", "headon", "normal", _db.view("hud")["menu"], null, {}, maps, "duel_arena",
+		"duel", duel_cfg["teams"], "3v3")
+	add_child(panel)
+	assert_eq(panel._waves.item_count, 0)
+	assert_eq(panel.selected_waves(), "light", "never \"\" (it would fail Match.check_setup)")

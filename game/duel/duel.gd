@@ -49,7 +49,7 @@ extends Node3D
 ## `short` (the data's game scale, 50 m sight; `--range=` wins over the mode's default in every mode; medium / long are for comparison). The follow camera's default zoom follows the sight of
 ## the presets with `camera_fit` ([method CameraRig.set_sight]). A restart (R, the pause menu's Apply) keeps the preset.
 ## **Waves (ADR 0045):** Mode Match has a Waves option (`duel.json` `waves`, default `light`; `--waves=off|light|normal`, [member _waves]) = `MatchSetup.waves`: `off` = no waves
-## (tanks, depots, bunkers and the HQ only), `light` = a few vehicles per lane every 50 s, `normal` = the full stream (`rules/match.json` `wave_profiles`). The match defaults
+## (tanks, depots, bunkers and the HQ only), `light` = a few vehicles per lane every 50 s, `normal` = the full stream (`rules/match.json` `wave_profiles`). `--waves=` only applies to Mode Match (the duel and a skirmish have no waves option and ignore it). The match defaults
 ## are Teams 3v3, Map lanes_01, Waves light, Range short.
 ## **Teams (B127):** Mode Match has a Teams option (`duel.json` `teams`, default `3v3`; `--teams=1v1|3v3|5v5`): the player is seat 0 on team 0, seat 1 is
 ## the opponent pick on the other side, the other seats take their side's tier 0 tanks ([MatchTeams], [MatchSeats]); every seat but the player's is a
@@ -483,7 +483,8 @@ func _on_start_requested(player_tank: String, target_tank: String, start: String
 	_teams = _start_panel.selected_teams()
 	_tier = _start_panel.selected_tier()
 	_range = _start_panel.selected_range()
-	_waves = _start_panel.selected_waves()
+	if _start_panel.selected_waves() != "":   # (no Waves option and no default: the match keeps `normal`)
+		_waves = _start_panel.selected_waves()
 	_start_match()
 
 

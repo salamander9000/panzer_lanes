@@ -234,9 +234,9 @@ func selected_range() -> String:
 	return RangePresets.DEFAULT if _range.item_count == 0 else String(_range.get_item_metadata(maxi(_range.selected, 0)))
 
 
-## The chosen Waves id (`off`, `light`, `normal`; "" without a Waves option). Only used in Mode Match.
+## The chosen Waves id (`off`, `light`, `normal`); without a Waves option (no `waves` choices in the data) [member default_waves]. Only used in Mode Match.
 func selected_waves() -> String:
-	return "" if _waves.item_count == 0 else String(_waves.get_item_metadata(maxi(_waves.selected, 0)))
+	return default_waves if _waves.item_count == 0 else String(_waves.get_item_metadata(maxi(_waves.selected, 0)))
 
 
 ## The index of Mode [param mode] in the Mode option (-1 when it is not offered).

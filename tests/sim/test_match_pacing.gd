@@ -535,7 +535,9 @@ func test_the_validator_checks_the_pacing_keys() -> void:
 	assert_true(_has(bad_fountain["errors"], "fountain.radius_m"), str(bad_fountain["errors"]))
 	var absent := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
 		for k in ["respawn_growth", "super_waves", "fountain"]:
-			files["rules/match.json"].erase(k))
+			files["rules/match.json"].erase(k)
+		for id: String in files["rules/match.json"].get("wave_profiles", {}):   # (a profile's super_waves needs the top-level block)
+			files["rules/match.json"]["wave_profiles"][id].erase("super_waves"))
 	assert_eq(absent["errors"], PackedStringArray(), "all three keys are optional")
 
 
