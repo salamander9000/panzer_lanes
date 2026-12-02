@@ -3,13 +3,17 @@
 # sim >= 300 ticks/s, min 200).
 #
 #   tools/perf_match.sh [--minutes 15] [--seed 1] [--bots 5v5] [--map lanes_01] [--level normal] [--profile] [--keep-log] [--csv PATH | --no-csv]
+#                       [--mode match|skirmish] [--range short|medium|long] [--tier 2] [--endless]
+#       `--mode skirmish` = ADR 0043 (map skirmish_01, no waves, kill-score end; `--endless` keeps the match going for the whole `--minutes`);
+#       `--range` sets the engagement-range preset (the lane match defaults to long, a skirmish to short). The final before / after case set
+#       (David's 3v3 test, the 3v3 skirmish, the 5v5 stress case): `--bots 3v3`; `--mode skirmish --bots 3v3 --endless`; `--bots 5v5`.
 #       Headless (default): the fixed-seed bot match steps flat out. Prints ticks/s overall and per sim minute, ms per tick (mean / p99 / max),
 #       counts per minute (tanks, vehicles, units, shells, wrecks, events, log size), the slowest ticks and the final state hash (equal to
 #       `tools/match_smoke.sh --bots 5v5 --seed S --minutes M`). `--profile`: per-phase table of Match.step, the match bot and the duel bot (the
 #       clock lives in tools/perf_profiler.gd; sim/ only calls the optional `profiler.mark()` hook, null = no cost, same hash). Writes a CSV
 #       to out/perf/ (git-ignored). Details: tools/perf_match.gd header.
 #
-#   tools/perf_match.sh --desktop [--minutes 15] [--seed 1] [--bots 5v5] [--map lanes_01] [--res 2560x1440] [--no-vsync] [--fullscreen]
+#   tools/perf_match.sh --desktop [--minutes 15] [--seed 1] [--bots 5v5] [--map lanes_01] [--mode match|skirmish] [--range R] [--tier N] [--endless] [--res 2560x1440] [--no-vsync] [--fullscreen]
 #                       [--no-autoplay] [--ff TICKS] [--warmup S] [--screenshot] [--ab [--ab-s 10]] [--csv res://out/perf/x.csv] [--label TEXT]
 #       The real game on the real desktop / GPU (PL_DISPLAY=desktop is set for you; X11 through Xwayland like tools/play.sh): duel scene in
 #       match mode, seat 0 driven by a match bot (`--perf-autoplay` of duel.gd) so the match plays itself, runs N sim minutes at 1x speed
@@ -18,6 +22,8 @@
 #       to out/perf/. Window 2560x1440 by default (--res WxH; the virtual monitor is 3440x1440: use --res 3440x1440 for it). `--no-vsync`
 #       disables V-Sync and the fps cap. `--ab`: alternates HUD / fog on and off every 10 s and compares the frame cost per state. See tools/perf_match_game.gd.
 #       `--ff N`: step N sim ticks before the first frame (late-game checks without waiting: `--ff 18000 --minutes 11` measures minute 10 only).
+#       `--mode skirmish`: Mode Skirmish of the duel (skirmish_01, the player's tank = the default pz4g, `--tier`, `--range`; seat 0 is a bot too);
+#       `--endless` raises the kill target out of reach (the match runs the whole `--minutes`). The `--tank` / `--target` picks only apply to a match.
 #       The machine is shared: other agents' tests and playtests run at the same time (load average is printed at start and end); when it is busy
 #       the numbers are inflated: `sudo renice -n -12` on the godot threads (all of /proc/PID/task/*) helps, or measure when it is quiet.
 set -euo pipefail
@@ -30,7 +36,7 @@ if [[ "${1:-}" != "--desktop" ]]; then
 fi
 shift
 # Desktop options -> the probe's (`--k=v`) and the duel's command line (`--autostart --mode=match ...`, game/duel/duel.gd header).
-res="2560x1440"; minutes=15; seed=1; bots="5v5"; map="lanes_01"; level="normal"; mode_arg="--windowed"
+res="2560x1440"; minutes=15; seed=1; bots="5v5"; map=""; level="normal"; mode_arg="--windowed"; mode="match"; range=""; tier=""
 probe=(); duel=(--perf-autoplay)
 while [[ $# -gt 0 ]]; do
 	case "$1" in
@@ -39,6 +45,10 @@ while [[ $# -gt 0 ]]; do
 		--seed) seed="$2"; shift 2 ;;
 		--bots) bots="$2"; shift 2 ;;
 		--map) map="$2"; shift 2 ;;
+		--mode) mode="$2"; shift 2 ;;
+		--range) range="$2"; shift 2 ;;
+		--tier) tier="$2"; shift 2 ;;
+		--endless) probe+=("$1"); shift ;;
 		--level) level="$2"; shift 2 ;;
 		--warmup|--max-wall|--csv|--label|--ab-s) probe+=("$1=$2"); shift 2 ;;
 		--no-vsync|--screenshot|--ab|--draw-prof) probe+=("$1"); shift ;;
@@ -50,6 +60,12 @@ while [[ $# -gt 0 ]]; do
 done
 mkdir -p out/perf
 export PL_DISPLAY=desktop
+extra=()
+[[ -n "$map" ]] && extra+=("--map=$map")
+[[ -n "$range" ]] && extra+=("--range=$range")
+[[ -n "$tier" ]] && extra+=("--tier=$tier")
+[[ "$mode" == "match" ]] && extra+=(--tank=pz2 --target=stuart)
+[[ "$mode" == "match" && -z "$map" ]] && extra+=(--map=lanes_01)
 exec tools/godot.sh --path . --resolution "$res" "$mode_arg" res://tools/perf_match_game.tscn -- \
-	--autostart --mode=match "--map=$map" "--teams=$bots" "--seed=$seed" "--opponent=$level" --tank=pz2 --target=stuart "${duel[@]}" \
+	--autostart "--mode=$mode" "--teams=$bots" "--seed=$seed" "--opponent=$level" "${extra[@]}" "${duel[@]}" \
 	"--minutes=$minutes" "${probe[@]}"

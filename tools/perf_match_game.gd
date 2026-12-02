@@ -6,7 +6,7 @@ extends Node
 ##
 ## Options (user args after `--`, built by tools/perf_match.sh from its own options): `--minutes=N` (sim minutes, default 15) `--warmup=S`
 ## (seconds ignored at the start: shader / resource first-use stalls, default 3) `--max-wall=M` (stop after M real minutes, default 2 x N + 3)
-## `--no-vsync` (V-Sync off and Engine.max_fps 0) `--csv=PATH` `--screenshot` (PNG of the last frame next to the CSV) `--label=TEXT`.
+## `--no-vsync` (V-Sync off and Engine.max_fps 0) `--endless` (skirmish: the kill target is put out of reach, so the match runs all `--minutes`) `--csv=PATH` `--screenshot` (PNG of the last frame next to the CSV) `--label=TEXT`.
 ## `--ab` (A/B switches while the match runs): every `--ab-s=10` seconds the state steps through 0 all on, 1 HUD off (the whole `_ui` layer hidden
 ## and its processing disabled), 2 fog off (`FogView` stops updating and its quad is hidden), 3 both off; the table at the end compares the
 ## means per state (what the HUD / the fog cost the frame as a whole, including the GPU and the canvas work no mark covers).
@@ -18,6 +18,9 @@ extends Node
 ## CPU side of drawing the 3D and canvas, includes waiting for the GPU when it is behind) and `wait` (the rest of the frame: V-Sync / present /
 ## the OS). `cpu` / `gpu` are the viewport's measured render times (RenderingServer), `draws` / `objects` / `prims` Godot's monitors. (Godot's
 ## TIME_PROCESS monitor is not used: it reads larger than the frame itself.)
+## **Old builds without the duel's perf hooks** (before / after comparisons: a scratch export of an earlier commit with this tool copied in and
+## `perf_probe` / `match_started` / `--perf-autoplay` added to its duel.gd): the tool notices that the duel has no `perf_probe` property and
+## measures only the whole frame (dt, ticks per frame, draw submit, wait; no sim / render split, `duel` and `nodes` read 0).
 
 const DUEL_SCENE := preload("res://game/duel/duel.tscn")
 const COLS: Array[String] = ["dt", "ticks", "sim", "bots", "step", "onstep", "sight", "render", "duel", "nodes", "submit", "wait", "cpu", "gpu", "draws", "objects", "prims"]
@@ -29,6 +32,9 @@ var _minutes: float = 15.0
 var _warmup_s: float = 3.0
 var _max_wall_s: float = 0.0
 var _no_vsync: bool = false
+var _endless: bool = false
+var _hooked: bool = true                     # the duel calls frame_begin / frame_end (false: old build, see the header)
+var _last_tick_seen: int = 0
 var _csv_path: String = ""
 var _screenshot: bool = false
 var _label: String = ""
@@ -75,6 +81,7 @@ func _ready() -> void:
 	_warmup_s = float(a.get("warmup", 3.0))
 	_max_wall_s = float(a.get("max-wall", _minutes * 2.0 + 3.0)) * 60.0
 	_no_vsync = a.has("no-vsync")
+	_endless = a.has("endless")
 	_csv_path = String(a.get("csv", ""))
 	_screenshot = a.has("screenshot")
 	_label = String(a.get("label", ""))
@@ -83,6 +90,7 @@ func _ready() -> void:
 	_ab_s = float(a.get("ab-s", 10.0))
 	_tick_goal = int(_minutes * 60.0 * 30.0)   # the sim runs at 30 Hz (data/rules/sim.json tick_hz)
 	_duel = DUEL_SCENE.instantiate()
+	_hooked = _duel.has_method("_pm")   # the duel's marker (an old build patched for --perf-autoplay has no frame hooks)
 	_duel.set("perf_probe", self)
 	add_child(_duel)   # its _ready autostarts the match from the command line
 	if _no_vsync:
@@ -125,6 +133,12 @@ func _args() -> Dictionary:
 
 # --- the hooks the duel calls ----------------------------------------------------------------------------------------------
 
+## The match is built (before `--ff`): `--endless` puts the skirmish kill target out of reach (a measurement option; no rule changes).
+func match_started(m: Match) -> void:
+	if _endless:
+		m.state.kill_target = 1000000
+
+
 ## Start of the duel's `_process` of a frame: [param delta] the frame time, [param tick] the sim tick.
 func frame_begin(delta: float, tick: int) -> void:
 	_frame.clear()
@@ -157,9 +171,20 @@ func frame_end(steps: int) -> void:
 
 ## RenderingServer.frame_post_draw: the frame the duel has just run is complete (draw submitted): file it under its sim minute.
 func _on_post_draw() -> void:
-	if _done or _pending.is_empty():
+	if _done:
 		return
 	var post_us := Time.get_ticks_usec()
+	if not _hooked:   # old build: no duel hooks, the frame is what the process_frame / pre_draw / post_draw signals show
+		var dm: Variant = _duel.get("_match")
+		if dm == null:
+			return
+		var tick_now: int = (dm as Match).state.tick
+		_pending_steps = tick_now - _last_tick_seen
+		_last_tick_seen = tick_now
+		_pending_end_us = _pre_draw_us
+		_pending = {"tick": tick_now, "dt_s": 0.0, "duel_us": 0, "frame_start": _frame_start_us, "true_dt_us": _frame_start_us - _prev_frame_start_us, "marks": {}}
+	if _done or _pending.is_empty():
+		return
 	var pend := _pending
 	_pending = {}
 	var delta_s: float = float(pend["true_dt_us"]) / 1.0e6   # the real frame time: Godot's `delta` is smoothed to refresh multiples (frame_delta_smoothing)

@@ -8,12 +8,19 @@ extends SceneTree
 ## Options (after `--`): `--minutes M` (15) `--seed S` (1) `--bots NvN` (5v5) `--map ID` (lanes_01) `--level easy|normal|hard` (normal)
 ## `--sides a,b` (germany,allies) `--profile` `--keep-log` (the game keeps the whole event log; match_smoke does not) `--csv PATH`
 ## (default out/perf/match_<map>_<bots>_s<seed>_<M>m.csv; `--no-csv`) `--slices N` (5; columns of the phase table).
+## `--mode match|skirmish` (match): skirmish = ADR 0043 (skirmish_01 unless `--map`, no waves, all seats bots of `--tier` (2), range preset of the
+## mode unless `--range short|medium|long`; the match ends at the kill score); `--range` also sets the lane match's preset (default long);
+## `--endless` (skirmish): the kill target is raised out of reach so the run lasts the whole `--minutes` (a measurement option, the rules stay).
 
 const Prof := preload("res://tools/perf_profiler.gd")
 
 
 func _init() -> void:
-	var map_id := "lanes_01"
+	var map_id := ""
+	var mode := "match"
+	var range_id := ""
+	var tier := 2
+	var endless := false
 	var minutes := 15.0
 	var seed_value := 1
 	var bots := "5v5"
@@ -31,6 +38,17 @@ func _init() -> void:
 			"--map":
 				i += 1
 				map_id = args[i]
+			"--mode":
+				i += 1
+				mode = args[i]
+			"--range":
+				i += 1
+				range_id = args[i]
+			"--tier":
+				i += 1
+				tier = int(args[i])
+			"--endless":
+				endless = true
 			"--minutes":
 				i += 1
 				minutes = float(args[i])
@@ -74,12 +92,27 @@ func _init() -> void:
 		printerr("--bots takes NvN with equal sizes, e.g. 5v5")
 		quit(2)
 		return
-	var setup := MatchSeats.make_setup(db, map_id, int(parts[0]), sides)
+	if mode != "match" and mode != "skirmish":
+		printerr("--mode takes match or skirmish")
+		quit(2)
+		return
+	if map_id == "":
+		map_id = "skirmish_01" if mode == "skirmish" else "lanes_01"
+	var setup: MatchSetup = null
+	if mode == "skirmish":
+		setup = SkirmishSeats.make_setup(db, map_id, int(parts[0]), sides, "", tier, seed_value)   # every seat a bot, as tools/batch.sh skirmish
+		setup.range_preset = range_id if range_id != "" else RangePresets.default_for(db, "skirmish")
+	else:
+		setup = MatchSeats.make_setup(db, map_id, int(parts[0]), sides)
+		if range_id != "":
+			setup.range_preset = range_id
 	var m := Match.new(db, setup, seed_value, keep_log)
 	if not m.errors.is_empty():
 		printerr("setup problems: ", m.errors)
 		quit(1)
 		return
+	if endless:
+		m.state.kill_target = 1000000
 	var brains: Array[MatchBot] = []
 	for seat in m.state.tanks.size():
 		var lv := level.split(",")
@@ -164,8 +197,8 @@ func _init() -> void:
 		if prof != null:
 			prof.roll()
 	var wall_s := float(end_us - run_start_us) / 1.0e6
-	print("== perf_match: map %s %s level %s seed %d, %d ticks (%.1f min sim), profile %s, keep_log %s" % [map_id, bots, level, seed_value, done,
-			float(done) / float(hz) / 60.0, "on" if profile else "off", keep_log])
+	print("== perf_match: %s map %s %s level %s seed %d range %s, %d ticks (%.1f min sim), profile %s, keep_log %s" % [mode, map_id, bots, level, seed_value,
+			setup.range_preset, done, float(done) / float(hz) / 60.0, "on" if profile else "off", keep_log])
 	print("   load average at start %s, at end %s (other agents' tests share the 4 cores: noisy)" % [load_start, _loadavg()])
 	var cpu_s := _cpu_s() - cpu_start
 	print("   process CPU time %.1f s (utime + stime; wall %.1f s): %.0f ticks per CPU-second (what the speed would be without the other load)" % [cpu_s, float(end_us - run_start_us) / 1.0e6, float(done) / maxf(cpu_s, 0.001)])
@@ -185,7 +218,8 @@ func _init() -> void:
 		_print_phases(prof, rows, done, slices)
 	if write_csv:
 		if csv_path == "":
-			csv_path = "res://out/perf/match_%s_%s_s%d_%dm%s.csv" % [map_id, bots, seed_value, int(minutes), "_profile" if profile else ""]
+			csv_path = "res://out/perf/match_%s_%s_s%d_%dm%s%s.csv" % [map_id, bots, seed_value, int(minutes), "_profile" if profile else "",
+					"" if mode == "match" else "_" + mode]
 		_write_csv(csv_path, rows, prof)
 	quit(0)
 

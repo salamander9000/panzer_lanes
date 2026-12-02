@@ -61,7 +61,8 @@ extends Node3D
 ## `--open-shop[=0|1|2]` opens the shop (and its tab) after the start (screenshots).
 ## **Perf tool hooks (task perf-60fps, `tools/perf_match.sh --desktop`):** `--perf-autoplay` gives seat 0 a [MatchBotController] too (match mode only: the
 ## match plays itself, the camera and HUD still follow seat 0); [member perf_probe] (set by `tools/perf_match_game.gd` before the scene enters the tree)
-## gets `frame_begin / mark / frame_end` calls around the sim steps and the render and is the `profiler` of the match and the bots. Nothing else changes.
+## gets `frame_begin / mark / frame_end` calls around the sim steps and the render and is the `profiler` of the match and the bots, and `match_started(match)`
+## once the match is built (before `--ff`). In a skirmish (`--mode=skirmish`) `--perf-autoplay` works too: seat 0 gets the bot that plays a skirmish seat. Nothing else changes.
 ## **Maps:** the start panel's Map option (`duel.json` `maps`) picks the map, `--map=<id>` does the same from the command line (the
 ## `--start=` default is then that map's `default_start`). Opponent `none` builds a one-seat match (nobody to shoot at). The minimap
 ## ([Minimap], key `controls.json` `minimap_key`) and the follow camera's map bounds belong to the map.
@@ -537,6 +538,8 @@ func _start_match() -> void:
 		_error_label.text = ""   # an earlier failed start is fixed
 	settings.apply_to_match(_match)   # the pen spread switch
 	_match.profiler = perf_probe
+	if perf_probe != null and perf_probe.has_method("match_started"):
+		perf_probe.match_started(_match)   # perf tool: --endless (skirmish kill target out of reach) before the --ff steps
 	_apply_placement()
 	print("duel: %s seed %d (%s vs %s, start %s%s)" % ["skirmish" if _skirmish else ("match mode" if _match_mode else "match"), seed_value, settings.player.tank_id,
 		"none" if _match.state.tanks.size() < 2 else settings.bot.tank_id, _match.state.start_name,
