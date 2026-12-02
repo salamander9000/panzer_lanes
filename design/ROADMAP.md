@@ -73,7 +73,7 @@ play check.
 
 | # | Item | State |
 |---|------|-------|
-| 2b.1 | 60 fps in a full match (profile, fix sim / bot / view cost) | doing (perf-60fps) |
+| 2b.1 | 60 fps in a full match (profile, fix sim / bot / view cost) | done (perf-60fps 2026-12-02: 3440x1440 average 88-117 fps in every case to minute 15, skirmish 3v3 1 % low >= 89; late-match 1 % low 44-46 in 3v3 / 5v5 lane matches is B208; [results](reviews/perf_60fps_2026-12-02/README.md)) |
 | 2b.2 | Skirmish mode 2v2 / 3v3 without waves on a small map; engagement-range presets so the fight fits the screen; wrecks do not stop shells, waves cannot push tanks, no trucks | done 2026-12-01 (A31 pending) |
 | 2b.3 | Readability: threat cue, always-on info plates, third-person camera check (1.8) | done, waits on David (A29) |
 | 2b.3b | HUD polish ([ADR 0044](decisions/0044-hud-themes-map-table-and-faction.md)): themes Map table (E) and Faction (F German / Allied) switchable in the Esc menu, regrouped layout (tank cluster, top strip + one message slot, feed above the minimap, Alt-only hit log, 16:9 frame on ultrawide); shop gets the skin only | done, waits on David (A32) |

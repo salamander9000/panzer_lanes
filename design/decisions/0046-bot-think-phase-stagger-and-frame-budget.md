@@ -18,11 +18,11 @@ interval. And a slow frame made the game step up to 5 catch-up ticks in the next
    2026-12-02) showed it shifts outcomes: duel pz4h vs m4_75 head-on, pz4h wins 16.5 -> 28.5 % (p = 0.006; seat order breaks the
    shared first tick), 5v5 timeouts 9 -> 24 % (p = 0.02), m4_75 mirror duel timeouts 4 -> 19 %; skirmish 3v3 unaffected. "No balance
    changes" wins over the spike cut, so the key stays off (the old behaviour, pinned by `test_pinned_match_hash`). A variant that keeps
-   a duel's seats in phase (stagger only the heavy searches, not the first decision) is B205.
+   a duel's seats in phase (stagger only the heavy searches, not the first decision) is B211.
 2. **Frame budget** (`data/view/duel.json` `max_sim_ms_per_frame`, view only): a frame always runs the due tick, then more only while
    they fit the budget; leftover time is dropped. An overloaded machine plays in slow motion instead of freezing. The sim is unchanged.
 3. The sim stays on the main thread for now. Moving it to a worker thread (snapshots for the views) is the next step if single-thread
-   costs do not leave headroom ([BUGS](../BUGS.md) B203).
+   costs do not leave headroom ([BUGS](../BUGS.md) B209).
 
 ## Consequences
 
