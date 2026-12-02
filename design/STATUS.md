@@ -44,6 +44,11 @@ gold and shop**. Manual aiming stays; the engagement range is scaled so the figh
 ([ADR 0045](decisions/0045-short-range-is-the-game-scale-flat-penetration.md)): short range becomes the game's scale (sight ~50 m, gun
 ranges 35-50 m by class), flat penetration, and the match at this scale as a 3v3 with light waves (task `short-range-match`, done, A33 pending).
 
+**2026-12-02:** David played the 3v3 match with light waves at short range: "overall it feels good again". Round of adjustments
+([ADR 0048](decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md)) in two tasks: `hud-round2` (HP bars only, Alt overlay,
+bottom cluster with own stats and gold, own damage only, red contour, reload ring, Faction polish, hit cue) and `aim-creeps-crew`
+(cursor leash, wave units pass a blocking tank, crew picks on C). Effects / sound pass and maps: later.
+
 Running now:
 
 On hold until the fight is fun at team size: stat items (ADR 0040), texture rollout to the other tanks,

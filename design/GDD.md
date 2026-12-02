@@ -54,6 +54,7 @@ progression.
 | 43 | Small fights first: skirmish 2v2 / 3v3 without waves, the fight fits the screen (range presets), manual aim stays; the match loop is parked until the fight is fun at team size | [0043](decisions/0043-small-fights-first-fight-fits-the-screen.md) |
 | 44 | HUD themes: map table / radio and faction skins, switchable in the settings | [0044](decisions/0044-hud-themes-map-table-and-faction.md) |
 | 45 | Short range is the game's scale: sight ~50 m, gun ranges 35-50 m by class, flat penetration per gun; match at this scale (3v3, Waves off / light / normal, spawn protection) | [0045](decisions/0045-short-range-is-the-game-scale-flat-penetration.md) |
+| 48 | HUD round 2: HP bars only, stats on Alt, leashed aim, own damage only, crew picks on C | [0048](decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md) |
 | 47 | The data holds the game-scale numbers; range presets short / medium / long are multipliers 1 / 1.4 / 2.0 over it (comparison only) | [0047](decisions/0047-data-at-game-scale-presets-as-multipliers.md) |
 | 33 | Magazine guns: hold to fire a clip at a fixed interval, then a magazine reload; a partly used clip is kept | [0033](decisions/0033-magazine-guns.md) |
 
