@@ -1,0 +1,83 @@
+{
+	"_doc": "Crusader III + variants (6-pdr, designed 3-inch CS). British SCC 2 Service Colour Brown (specs/uk_scheme.json) with the white Allied stars of the spec. paint.tones for the uk_* swatches are the same in matilda2.json, crusader.json (and churchill.json). base_swatch uk_scc2 (the spec says 'scheme'). Camo option (off by default, question for David): SCC 14 blue-black patches over SCC 2. Riveted / bolted plate hull and turret: no cast.",
+	"id": "crusader",
+	"base_swatch": "uk_scc2",
+	"paint": {
+		"tones": {
+			"uk_scc2": [
+				110,
+				82,
+				52
+			],
+			"uk_scc2_dark": [
+				76,
+				56,
+				36
+			],
+			"uk_scc2_light": [
+				164,
+				142,
+				106
+			]
+		}
+	},
+	"camo_option": {
+		"kind": "patches",
+		"colours": {
+			"a": [
+				28,
+				28,
+				30
+			]
+		},
+		"a": {
+			"scale": 1.3,
+			"threshold": [
+				0.455,
+				0.463
+			],
+			"warp": 0.35,
+			"seed": 5
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"weather": {
+		"_doc": "low hull (deck ~1.5 m, TEXTURE_GUIDE 4.4): mud / splash / dust-cut heights scaled ~0.75 from the Pz IV defaults (as pz2)",
+		"mud_z": [
+			0.4,
+			1.0
+		],
+		"splash_z": 1.3,
+		"top_cut_z": [
+			1.5,
+			2.05,
+			0.45
+		]
+	},
+	"film": {
+		"z": [
+			0.4,
+			1.3
+		]
+	},
+	"edge_wear": {
+		"_doc": "critic t1 R1: thin (<= 1.5 cm), broken edges worn toward a lighter SCC 2 tan instead of the default cream (as m4_75's olive edges)",
+		"edge_width": [
+			0.004,
+			0.015
+		],
+		"worn_toward": [
+			150,
+			124,
+			90
+		],
+		"worn_lift": 1.15,
+		"worn_mix": 0.35
+	}
+}

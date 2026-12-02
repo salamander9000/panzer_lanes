@@ -327,3 +327,10 @@ Review renders and sheets: `/data/art/work/panzer_lanes/models_t1/matilda2/tools
   smooth flanks as a middle; this partly reverses round 1, so it is David's call.
 - **Paint**: plain SCC 2 brown, or Caunter / Light Stone desert or SCC 15 olive drab (`uk_scheme.json`).
 - **Rear auxiliary fuel tank**: leave off, or later as an optional kit.
+
+## Texture bake (2026-12-02, texture-rollout)
+
+Baked, painted, weathered textures as pz4g / m4_75 ([ADR 0039](../../decisions/0039-baked-tank-textures.md), recipe
+[TEXTURE_GUIDE](../../process/TEXTURE_GUIDE.md)), base and every variant part in one 2048² atlas
+(`assets/textures/tanks/matilda2/`, `assets/source/tanks/bake/matilda2.json`). British SCC 2 (`base_swatch` uk_scc2, tones `uk_scc2` [110,82,52], `_dark` [76,56,36], `_light` [164,142,106] for the gun tubes), white stars painted in; camo option SCC 14 blue-black patches (off, threshold 0.455); cast turret and hull nose (`cast`). Edge wear thin and broken toward a lighter SCC 2 tan (critic t1: was a cream band). Mud band for the low deck: `mud_z` [0.4, 1.0], `splash_z` 1.3, `film.z` [0.4, 1.3]. 156 px/m. On screen (123,103,82), hue 31. Tris 11204 -> 11044 (CS 11184 -> 11024). check_textures 0 failures (16.0 MB VRAM,
+21.3 with the camo albedo; 7-9 draw calls), check_variants unchanged. Review: `review/texture_rollout_2026-12-02/` `22_matilda2_closeup.png`, `62_matilda2_camo.png`.

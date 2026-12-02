@@ -336,3 +336,10 @@ Review renders and sheets: `/data/art/work/panzer_lanes/models_t1/crusader/tools
   exceptions so the two guns read apart; the matilda2 shares the light barrels and the fat CS tube.
 - **Allied white star** on a Crusader (1942-43 tank) and where; set in `specs/uk_scheme.json` `mark`.
 - **Paint**: plain SCC 2 brown (shared British scheme) vs a desert scheme (Light Stone / Caunter) for this desert tank.
+
+## Texture bake (2026-12-02, texture-rollout)
+
+Baked, painted, weathered textures as pz4g / m4_75 ([ADR 0039](../../decisions/0039-baked-tank-textures.md), recipe
+[TEXTURE_GUIDE](../../process/TEXTURE_GUIDE.md)), base and every variant part in one 2048² atlas
+(`assets/textures/tanks/crusader/`, `assets/source/tanks/bake/crusader.json`). British SCC 2 block as matilda2 (tones, SCC 14 camo option off, thin tan edge wear), stars painted in; no `cast`. Mud band as matilda2. 168 px/m. On screen (145,122,94), hue 33. Tris 11348 -> 11228 (CS 11406 -> 11286). check_textures 0 failures (16.0 MB VRAM,
+21.3 with the camo albedo; 7-9 draw calls), check_variants unchanged. Review: `review/texture_rollout_2026-12-02/` `23_crusader_closeup.png`, `63_crusader_camo.png`.

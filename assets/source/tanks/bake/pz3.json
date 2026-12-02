@@ -1,0 +1,63 @@
+{
+	"_doc": "Pz III L + variants (5 cm KwK 39 L/60, 7.5 cm KwK 37 L/24 of the N, Schuerzen kit). Rollout of the pz4g look (A25): default albedo = the spec's paint (dunkelgelb + palette ger_late_patches, re-toned by the defaults' tones); camo option = the pz4g soft sprayed three-tone, copied from bake/pz4g.json. Welded / rolled plate turret and hull: no cast; edge wear and chip colour as pz4g.",
+	"id": "pz3",
+	"camo_option": {
+		"kind": "spray3",
+		"colours": {
+			"base": "dunkelgelb",
+			"a": "olivgruen",
+			"b": "rotbraun"
+		},
+		"a": {
+			"scale": 1.5,
+			"threshold": [
+				0.875,
+				0.885
+			],
+			"warp": 0.5,
+			"seed": 11
+		},
+		"b": {
+			"scale": 1.3,
+			"threshold": [
+				0.92,
+				0.928
+			],
+			"warp": 0.5,
+			"seed": 23
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"edge_wear": {
+		"chip_colour": [
+			74,
+			52,
+			40
+		]
+	},
+	"weather": {
+		"_doc": "small hull (deck 1.62 m, TEXTURE_GUIDE 4.4): mud / splash / dust-cut heights scaled ~0.81 from the Pz IV defaults (Pz III chassis)",
+		"mud_z": [
+			0.4,
+			1.1
+		],
+		"splash_z": 1.4,
+		"top_cut_z": [
+			1.55,
+			2.1,
+			0.45
+		]
+	},
+	"film": {
+		"z": [
+			0.4,
+			1.4
+		]
+	}
+}

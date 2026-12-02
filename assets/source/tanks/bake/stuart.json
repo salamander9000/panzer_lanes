@@ -1,0 +1,58 @@
+{
+	"_doc": "M5A1 Stuart + variants (Hull_m5a1, Turret_m5a1, 37 mm M6, designed twin .50). Rollout of the m4_75 look (A25): default albedo = plain olive drab (defaults' tones); camo option = the m4_75 US 1944 black-over-OD patches, copied from bake/m4_75.json. Welded rolled-plate hull and turret (and a plate gun shield): no cast, m4_75's thin worn-olive welded edge wear on the whole tank.",
+	"id": "stuart",
+	"camo_option": {
+		"kind": "patches",
+		"colours": {
+			"a": [
+				16,
+				16,
+				15
+			]
+		},
+		"a": {
+			"scale": 1.3,
+			"threshold": [
+				0.49,
+				0.497
+			],
+			"warp": 0.35,
+			"seed": 5
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"edge_wear": {
+		"_doc": "as m4_75 (welded M4A2 / M10 edges): thin (<= 1.5 cm), broken, worn olive instead of cream",
+		"edge_width": [
+			0.004,
+			0.015
+		],
+		"worn_toward": [
+			125,
+			118,
+			90
+		],
+		"worn_lift": 1.15,
+		"worn_mix": 0.35
+	},
+	"weather": {
+		"_doc": "deck 1.72 m (about the Pz IV's) but a short, high-sided hull: mud / splash a little lower than the defaults (TEXTURE_GUIDE 4.4)",
+		"mud_z": [
+			0.45,
+			1.15
+		],
+		"splash_z": 1.5
+	},
+	"film": {
+		"z": [
+			0.45,
+			1.5
+		]
+	}
+}

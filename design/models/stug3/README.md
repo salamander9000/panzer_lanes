@@ -313,3 +313,10 @@ files in `.../stug3/r1/`.
 - `art | S4 | stug3: the sim's casemate muzzle is on the centreline; the model's gun is 0.11 m right (shells start 0.11 m left of the drawn muzzle). Fine at the game camera.`
 - `art | S3 | stug3 short_75 (stock): no gun visible from the rear quarters at the game camera (headings 35 / 320, default zoom), a short stub from the front quarters; inherent to a 0.45 m tube on a casemate. Touch-up added a value step (plain sleeve, dark muzzle); the HUD aim line carries the rest. David decides (taste list).`
 - `art | S4 | stug3: Saukopf mantlet as a second Gun part (if David wants the museum look), Zimmerit, cupola deflector: not built.`
+
+## Texture bake (2026-12-02, texture-rollout)
+
+Baked, painted, weathered textures as pz4g / m4_75 ([ADR 0039](../../decisions/0039-baked-tank-textures.md), recipe
+[TEXTURE_GUIDE](../../process/TEXTURE_GUIDE.md)), base and every variant part in one 2048² atlas
+(`assets/textures/tanks/stug3/`, `assets/source/tanks/bake/stug3.json`). pz4g scheme, camo option pz4g spray3 (off; `node_shift` on the gun mount `Turret`, ADR 0037); pz4g chips; same mud band as pz3 (shared chassis). 149 px/m. On screen (176,160,123). Tris 10694 -> 10604 .. 12144 -> 11994. check_textures 0 failures (16.0 MB VRAM,
+21.3 with the camo albedo; 7-9 draw calls), check_variants unchanged. Review: `review/texture_rollout_2026-12-02/` `21_stug3_closeup.png`, `61_stug3_camo.png`.

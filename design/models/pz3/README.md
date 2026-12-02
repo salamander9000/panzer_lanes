@@ -329,3 +329,10 @@ Review tools (work dir, not in git): `/data/art/work/panzer_lanes/models_t1/pz3/
   `r3/var/mant_all.png`). F2 done: grille removed (no substitute: the side intake boxes are not modelled). Realism
   recipe: `paint.weathering`, `edge_wear: false` on thin parts, mufflers `exhaust_rust`, kits weather as their attach
   node; check_weathering green; check_variants 4 / 4 with the measured values; deterministic. Base 12,276 triangles.
+
+## Texture bake (2026-12-02, texture-rollout)
+
+Baked, painted, weathered textures as pz4g / m4_75 ([ADR 0039](../../decisions/0039-baked-tank-textures.md), recipe
+[TEXTURE_GUIDE](../../process/TEXTURE_GUIDE.md)), base and every variant part in one 2048² atlas
+(`assets/textures/tanks/pz3/`, `assets/source/tanks/bake/pz3.json`). pz4g scheme (Dunkelgelb + the spec's patches), crosses and "634" painted in; camo option = pz4g spray3 (off); pz4g chip colour. Mud band for the lower deck (1.62 m): `mud_z` [0.4, 1.1], `splash_z` 1.4, `film.z` [0.4, 1.4], `top_cut_z` [1.55, 2.1, 0.45]. 141 px/m. On screen (175,158,121). Tris 12248 -> 11962 (Schuerzen 14352 -> 14006). check_textures 0 failures (16.0 MB VRAM,
+21.3 with the camo albedo; 7-9 draw calls), check_variants unchanged. Review: `review/texture_rollout_2026-12-02/` `20_pz3_closeup.png`, `60_pz3_camo.png`.

@@ -530,26 +530,15 @@ pz4g and m4_75 (with all variants and the Jagdpanzer IV / Brummbär / M10 conver
 textures at roughly *Steel Division* level (ROADMAP 5.1 / 5.4, pending David: A24;
 [ADR 0039](../decisions/0039-baked-tank-textures.md), amends [0035](../decisions/0035-shared-tank-surface-shader.md)).
 Commands, keys and the unwrap / composite steps: [Texture bake](../../assets/source/tanks/README.md#texture-bake). The
-rollout recipe for every other tank:
+rollout recipe (bake, config keys, tones, mud-band heights, checks, shots): [TEXTURE_GUIDE](../process/TEXTURE_GUIDE.md),
+the one place it lives.
 
-1. Nothing to build by hand: the bake takes the *unbaked* builder glbs from `<work>/<id>/input/` (copied from
-   `assets/models/tanks/` while those are unbaked, else the cache; on a fresh checkout, or with `--rebuild-input`, it
-   runs the tank's own builder headless into that cache dir; the builders are deterministic, B047). Builders and specs
-   are not touched by the bake; a tank whose builder command deviates from the pattern sets `builder` in
-   `bake/<id>.json`. `--input-only` prepares the inputs and exits (no GPU).
-2. Optional `assets/source/tanks/bake/<id>.json` over `bake/defaults.json`: paint tones (`paint` grade / swatch
-   overrides, `paint.remap` for worn-edge twins), camo option, worn-edge width on welded hulls. Markings come from the
-   spec's `paint.markings` (and the variants spec's hull / turret / kit markings); the builder's pixel-grid marking
-   geometry is removed by the bake.
-3. `blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank <id>` (GPU, ~4-8 min; builder run
-   included when the input is missing, ~5-10 s per glb), then
-   `tools/tank_texture_imports.sh <id>` and `godot --headless --path . --import`.
-4. Copy `assets/textures/tanks/pz4g/pz4g_body*.tres` to `<id>/<id>_body*.tres` (paths), map `<id>_body` -> the
-   `.tres` in the two glb `.import` files (`_subresources` materials, as pz4g).
-5. Check: `godot --headless --path . --script res://assets/source/tanks/check_textures.gd -- <id>` and
-   `check_variants.gd -- <id>` (same results as before the bake, triangle counts slightly lower); in-game shots with
-   `assets/source/tanks/look_shots.tscn` (game / far / close, real GPU); measure lit and shaded values with
-   `assets/source/tanks/measure_screen.py`.
+**Rollout (2026-12-02, texture-rollout, A25 approved for rollout)**: every tank family gets the same bake with the
+pilot's defaults; per-tank `bake/<id>.json` only for tones, camo option, edge-wear width and mud-band height. German
+tanks (pz2, pz3, stug3, luchs) the pz4g scheme (palette patches, spray3 option), US (stuart, m24) the m4_75 olive drab
+(black patches option), British (matilda2, crusader, churchill) SCC 2 brown with white stars (SCC 14 blue-black
+patches option); all camo options off. One 2048² set per family, 16 MB VRAM (21.3 with the camo albedo). Per tank:
+each model README "Texture bake"; evidence `review/texture_rollout_2026-12-02/`.
 
 What the surface is (all in the bake; `bake/defaults.json`):
 

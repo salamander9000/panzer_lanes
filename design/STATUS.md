@@ -49,7 +49,7 @@ ranges 35-50 m by class), flat penetration, and the match at this scale as a 3v3
 bottom cluster with own stats and gold, own damage only, red contour, reload ring, Faction polish, hit cue) and `aim-creeps-crew`
 (cursor leash, wave units pass a blocking tank, crew picks on C). Effects / sound pass and maps: later.
 
-Also running (2026-12-02): `texture-rollout`, the baked texture look of pz4g / m4_75 ([ADR 0039](decisions/0039-baked-tank-textures.md)) for the other nine tank families.
+Also running (2026-12-02): `texture-rollout`, the baked texture look of pz4g / m4_75 ([ADR 0039](decisions/0039-baked-tank-textures.md)) for the other nine tank families. Landed 2026-12-03: stuart and tier 1 (pz3, stug3, matilda2, crusader; British SCC 2 with stars), the bake builds its own input (B171); pz2 (turret bin removed, David) and tier 2 (luchs, m24, churchill) follow.
 
 Also started 2026-12-02 (David): `tier3-tanks` (Tiger I, Panther, Jagdpanther, Comet, Pershing, M36: data + models + textures, ROADMAP 4.1) and
 `map-assets` (world asset kit with real textures on the existing maps, baked look for wave units and structures, ROADMAP 5.2 / 5.3).

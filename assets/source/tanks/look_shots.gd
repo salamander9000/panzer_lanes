@@ -8,6 +8,7 @@ extends Node3D
 ## --tanks: tank id : combo index (the loadouts in the order perf_tanks.gd enumerates them; `--list` prints them), laid out
 ## in a row along x, `--spread` m apart. --view: close = 3/4 front close-up of the first tank (or --eye / --target);
 ## game / far = the game camera ([CameraRig], zoom_default / far) on the row's centre. --clean hides the team plates.
+## --zoom=0..1 overrides the game camera zoom (0 = close). --wreck=0,2: those row indices are drawn as wrecks (wreck tint and pose).
 ## Camo: env PL_TANK_CAMO=1. Writes the frame after `--frames` frames and quits.
 
 var _db := DataDB.new()
@@ -36,7 +37,10 @@ func _ready() -> void:
 	_build_environment()
 	_build_ground()
 	if _args.has("list"):
-		for id in ["pz4g", "jagdpanzer_iv", "brummbaer", "m4_75", "m10"]:
+		var ids: Array = ["pz4g", "jagdpanzer_iv", "brummbaer", "m4_75", "m10"]
+		if _args.has("tanks"):  # --list --tanks=pz3,stug3: the loadouts of those ids
+			ids = Array(String(_args["tanks"]).split(",", false)).map(func(s: String) -> String: return s.split(":")[0])
+		for id: String in ids:
 			var combos := _combos(id)
 			for i in combos.size():
 				print("COMBO %s:%d %s" % [id, i, combos[i]])
@@ -48,6 +52,8 @@ func _ready() -> void:
 		add_child(_rig)
 		_rig.setup(_cfg["camera"], _cfg["effects"]["shake"])
 		_rig.zoom = 1.0 if view == "far" else float((_cfg["camera"]["follow"] as Dictionary)["zoom_default"])
+		if _args.has("zoom"):  # 0 = the game's close zoom, zoom_default, 1 = far
+			_rig.zoom = float(_args["zoom"])
 		_rig.reset()
 	else:
 		add_child(_cam)
@@ -156,6 +162,8 @@ func _spawn() -> void:
 		tv.setup(def, _cfg["world"]["tank"], def.side, i == 0, float(_db.gun(def.gun.id)["caliber_mm"]), _cfg["models"],
 			TankConfigs.get_config(_db.tank(id), str(loadout["configuration"])))
 		tv.update(st, 1.0, 0.0)
+		if str(i) in String(_args.get("wreck", "")).split(",", false):  # --wreck=1,3: these row indices drawn as wrecks
+			tv._set_dead()
 		if _args.has("clean"):
 			if tv._marker != null:
 				tv._marker.visible = false

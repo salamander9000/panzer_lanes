@@ -256,3 +256,10 @@ the ventilator and the hatch rims there; a Stuart size of [0.5, 0.35] (if `size_
 
 - Data: the gaps in the dims table (ring height, ring position, turret box, muzzle; twin .50 1.7 -> 1.97) go to the
   data task through the orchestrator; `stuart.glb` follows the drawing.
+
+## Texture bake (2026-12-02, texture-rollout)
+
+Baked, painted, weathered textures as pz4g / m4_75 ([ADR 0039](../../decisions/0039-baked-tank-textures.md), recipe
+[TEXTURE_GUIDE](../../process/TEXTURE_GUIDE.md)), base and every variant part in one 2048² atlas
+(`assets/textures/tanks/stuart/`, `assets/source/tanks/bake/stuart.json`). m4_75 olive drab, stars painted in; camo option = m4_75's black-over-OD patches (off). Welded hull / turret: m4_75's thin olive edge wear. Mud band slightly lower (`mud_z` [0.45, 1.15], `splash_z` 1.5, `film.z` [0.45, 1.5]). 199 px/m. On screen (lit) (100,96,67), hue 54. Tris 9810 / 9774 -> 9770 / 9734. check_textures 0 failures (16.0 MB VRAM,
+21.3 with the camo albedo; 7-9 draw calls), check_variants unchanged. Review: `review/texture_rollout_2026-12-02/` `11_stuart_closeup.png`, `51_stuart_camo.png`.
