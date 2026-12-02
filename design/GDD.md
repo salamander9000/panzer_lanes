@@ -35,7 +35,7 @@ progression.
 | 13 | Lean process: worktree per task, verification levels, public repo licence rules | [0013](decisions/0013-lean-process-public-repo.md) |
 | 14 | Low walls cover hulls close behind them; shells of one tick resolve together | [0014](decisions/0014-low-cover-and-shell-resolution.md) |
 | 15 | The hull is the main target (per-shell hit height); cross-tier duels not tuned before Phase 2 | [0015](decisions/0015-hull-is-the-main-target.md) |
-| 16 | Fair view: sight range in the sim (~100 m), gun range <= sight, fights at 40-70 m, camera fits one world area on every screen | [0016](decisions/0016-fair-view-vision-range.md) |
+| 16 | Fair view: sight range in the sim (50 m since [ADR 0045](decisions/0045-short-range-is-the-game-scale-flat-penetration.md)), gun range <= sight, fights at 20-45 m, camera fits one world area on every screen | [0016](decisions/0016-fair-view-vision-range.md) |
 | 17 | Tank models are reference-driven (blueprint planes, fresh-critic rounds), with edge highlights | [0017](decisions/0017-reference-driven-tank-models.md) |
 | 18 | ~~Hull-down means a smaller target~~ (superseded by 32) | [0018](decisions/0018-hull-down-smaller-target.md) |
 | 19 | Start light, buy any unlocked tier (skip allowed), team role caps, tiers 0-5; gun / kit / engine upgrades per tank | [0019](decisions/0019-progression-tiers-upgrades-caps.md) |
@@ -53,7 +53,8 @@ progression.
 | 42 | Match pacing: respawn grows with match time, stronger waves while you hold the enemy depot, HQ heals like a fountain | [0042](decisions/0042-match-pacing-respawn-super-waves-fountain.md) |
 | 43 | Small fights first: skirmish 2v2 / 3v3 without waves, the fight fits the screen (range presets), manual aim stays; the match loop is parked until the fight is fun at team size | [0043](decisions/0043-small-fights-first-fight-fits-the-screen.md) |
 | 44 | HUD themes: map table / radio and faction skins, switchable in the settings | [0044](decisions/0044-hud-themes-map-table-and-faction.md) |
-| 45 | Short range is the game's scale: sight ~50 m, gun ranges 35-50 m by class, flat penetration per gun | [0045](decisions/0045-short-range-is-the-game-scale-flat-penetration.md) |
+| 45 | Short range is the game's scale: sight ~50 m, gun ranges 35-50 m by class, flat penetration per gun; match at this scale (3v3, Waves off / light / normal, spawn protection) | [0045](decisions/0045-short-range-is-the-game-scale-flat-penetration.md) |
+| 47 | The data holds the game-scale numbers; range presets short / medium / long are multipliers 1 / 1.4 / 2.0 over it (comparison only) | [0047](decisions/0047-data-at-game-scale-presets-as-multipliers.md) |
 | 33 | Magazine guns: hold to fire a clip at a fixed interval, then a magazine reload; a partly used clip is kept | [0033](decisions/0033-magazine-guns.md) |
 
 ## The player's tank

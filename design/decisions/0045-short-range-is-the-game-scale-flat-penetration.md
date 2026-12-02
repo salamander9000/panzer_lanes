@@ -32,3 +32,17 @@ identity). A smaller lane map for this scale was the architect's addition and wa
 - Pinned hashes, bot fight bands and batch baselines move; the balance pass (later) starts from this scale.
 - ALT cards, info plates and the aim readout show one PEN number per gun.
 - Task `short-range-match`.
+
+## As built (2026-12-02, task short-range-match)
+- Tank sight 50 m; gun ranges long 50 (KwK40 L/43, L/48, 76 mm, 3-inch, 6-pdr, 5 cm L/60, 88), standard 45 (75 mm M3 / QF 75,
+  37 mm, 2-pdr), short 40 (L/24, howitzers, CS guns), autocannon / MG 35 (20 mm, twin .50). Data at this scale, presets as
+  multipliers ([ADR 0047](0047-data-at-game-scale-presets-as-multipliers.md)).
+- Flat pen `pen_mm` = old table at 25 m (e.g. L/48 117, 88 133, 76 mm 108 / APCR 190, 75 mm M3 88, L/24 HEAT 100); old table kept
+  as `pen_mm_table_ref`.
+- Wave units sight 45 (trucks 40), weapons: armoured cars / AT half-tracks 40 (Sd.Kfz. 222 20 mm 35), MG half-tracks 35;
+  AT bunker 50 / 50, pillbox 50 / 45.
+- Match: bot fight / push / siege / structure distances x~0.45, wave stop range 0.7 x gun range, gold share 60 m; map
+  geometry (depot 22 m, fountain 30 m, bunker link 60 m, super-wave lane reach 40 m, respawn ring 8 m) kept. Waves option
+  off / light / normal; light = armoured car + half-track per lane every 50 s (+ AT half-track every 3rd wave), growth +1 half-track
+  after 600 s, super waves +1 half-track. Match defaults 3v3, lanes_01, light, short. Spawn protection 5 s / 15 m / until firing
+  (also skirmish, B193). Details: [progression as built](../specs/progression.md).
