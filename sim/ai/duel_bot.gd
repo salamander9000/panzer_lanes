@@ -209,6 +209,9 @@ func command_for_tick(m: Match) -> TankCommand:
 	if profile == null or not profile.valid:
 		return cmd
 	var me := m.state.tanks[seat_id]
+	if not me.crew.offers.is_empty():   # picks never time out (ADR 0048): pick at once, a dead tank's too (the sim takes it)
+		cmd.crew_pick = BotBuilds.pick(_builds, me.def.role, me.crew.offers)
+		picks_sent += 1
 	if not me.alive:
 		return cmd
 	var tick := m.state.tick
@@ -242,9 +245,6 @@ func command_for_tick(m: Match) -> TankCommand:
 			if cmd.ability != "":
 				abilities_sent[cmd.ability] = int(abilities_sent[cmd.ability]) + 1
 				cmd.ability_target = _abilities.target_for(Abilities.slot_ability(me, cmd.ability))
-	if not me.crew.offers.is_empty():
-		cmd.crew_pick = BotBuilds.pick(_builds, me.def.role, me.crew.offers)
-		picks_sent += 1
 	if pf != null:
 		pf.mark(&"d.abilities_crew")
 	_gunnery(m, me, cmd, tick)

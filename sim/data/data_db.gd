@@ -461,6 +461,9 @@ const _VIEW_CONTROLS_SCHEMA: Dictionary = {
 	"abilities": {"keys": {"Q": "str", "E": "str"}, "pick_keys": "strs"},
 	"minimap_key": "str",   # OS key name (physical-key independent): toggles the minimap
 	"fps_key": "str",   # OS key name: toggles the fps readout (PerfOverlay)
+	"crew_menu_key": "str",   # OS key name: opens / closes the crew menu (ADR 0048)
+	"aim_leash": {"enabled_default": "bool", "method": "enum:virtual|warp", "range_factor": "pos", "inset_m": "nonneg",
+			"max_event_px": "pos"},   # the aim cursor leash (ADR 0048, AimLeash)
 }
 
 ## `perf.json`: the fps readout (PerfOverlay).
@@ -959,7 +962,7 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 	"ability_ui": {
 		"locked_format": "str", "disabled_text": "str", "unavailable_text": "str", "empty_text": "str", "flash_s": "pos",
 		"blocked_texts": "obj",   # refusal reason -> short text on the tile: _check_ability_ui
-		"crew": {"max_text": "str", "level_format": "str", "xp_format": "str"},
+		"crew": {"max_text": "str", "level_format": "str", "xp_format": "str", "pending_format": "str"},
 		"ambush_label": {"arming_format": "str", "active_format": "str"},
 		"texts": "obj",   # refusal reason -> text: _check_ability_ui
 		"icons": "obj",   # ability id -> {shape}: _check_ability_ui, _check_view_references
@@ -973,12 +976,11 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"label": "str", "label_font_size": "pos", "label_color": "color", "label_y_frac": "frac", "time_font_size": "pos",
 		"time_format": "str", "hint": "str", "hint_font_size": "pos",
 	},
-	"crew_panel": {
-		"card_w_px": "pos", "card_h_px": "pos", "gap_px": "nonneg", "y_frac": "frac", "bg": "color", "hover_bg": "color",
-		"border": "color", "border_px": "nonneg", "title_font_size": "pos", "title_color": "color", "title_format": "str",
-		"key_font_size": "pos", "name_font_size": "pos", "member_font_size": "pos", "line_font_size": "pos",
-		"rank_font_size": "pos", "member_color": "color", "line_color": "color", "rank_format": "str",
-		"timer_height_px": "nonneg", "timer_fill": "color", "timer_bg": "color", "pad_px": "nonneg", "hint": "str",
+	"crew_menu": {
+		"width_px": "pos", "pad_px": "nonneg", "header_px": "pos", "row_px": "pos", "row_gap_px": "nonneg", "footer_px": "nonneg",
+		"gap_px": "nonneg", "title_size": "pos", "key_size": "pos", "name_size": "pos", "rank_size": "pos", "line_size": "pos",
+		"hint_size": "pos", "texts": {"title_format": "str", "more_format": "str", "rank_format": "str", "hint_format": "str",
+				"none": "str"},
 	},
 	"text_outline_px": "nonneg",
 	"text_outline_color": "color",
@@ -3450,7 +3452,6 @@ const _CREW_SCHEMA: Dictionary = {
 	"xp": {"damage_per_100": "nonneg", "kill": "nonneg", "assist": "nonneg", "assist_window_s": "nonneg",
 			"wave_kill": "nonneg", "depot_capture": "nonneg"},
 	"offer_count": "int+",
-	"pick_timeout_s": "pos",
 	"field_repairs_delay_s": "nonneg",
 	"skills": "obj",
 }
@@ -3895,7 +3896,9 @@ const _MATCH_RULES_SCHEMA: Dictionary = {
 	"super_waves?": {"lane_reach_m": "pos", "add": "arr", "hp_mult": "pos", "damage_mult": "pos"},
 	"fountain?": {"radius_m": "pos", "heal_per_s": "pos", "combat_delay_s": "nonneg"},
 	"wave_wreck_s": "nonneg",
-	"brain": {"think_s": "pos", "follow_gap_m": "nonneg", "aim_tolerance_deg": "nonneg", "fan_slots": "int+", "fan_spacing_m": "nonneg", "stop_range_frac": "frac"},
+	"brain": {"think_s": "pos", "follow_gap_m": "nonneg", "aim_tolerance_deg": "nonneg", "fan_slots": "int+", "fan_spacing_m": "nonneg", "stop_range_frac": "frac",
+		"pass_through_after_s": "nonneg", "pass_clear_m": "pos", "avoid_look_m": "nonneg", "avoid_slope": "pos", "avoid_margin_m": "nonneg",
+		"avoid_max_offset_m": "nonneg", "avoid_step_m": "pos"},
 }
 const _MATCH_SLOTS: Array[String] = ["armoured_car", "halftrack", "at_halftrack", "truck"]
 const _SKIRMISH_RULES_SCHEMA: Dictionary = {

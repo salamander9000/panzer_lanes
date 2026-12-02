@@ -407,6 +407,21 @@ func test_crew_pick_takes_the_best_ranked_offer_else_the_first() -> void:
 	assert_false(bot.use_abilities, "picks do not need use_abilities")
 
 
+## ADR 0048: picks never time out, so a bot must pick on its own, also while its tank is dead (a respawn wait).
+func test_a_bot_picks_at_once_also_while_dead() -> void:
+	var pair := _bot_duel(false, 1, {"t_med": ["medium", ""], "t_heavy": ["heavy", ""]})
+	var m: Match = pair[0]
+	var bot: DuelBot = pair[1][0]
+	var me := m.state.tanks[0]
+	me.crew.offers = ["mobility", "snap_lay", "eagle_eye"] as Array[String]
+	me.alive = false
+	var cmd := bot.command_for_tick(m)
+	assert_eq(cmd.crew_pick, "snap_lay", "a dead bot's pick goes out too")
+	var ev := m.step({0: cmd})
+	assert_eq(SimTestUtil.of_type(ev, &"crew_skill_picked").size(), 1, "the sim takes a dead tank's pick")
+	assert_true(me.crew.offers.is_empty())
+
+
 func test_pick_helper_and_scout_counts_as_light() -> void:
 	var builds := {"light": ["mobility", "eagle_eye"], "medium": ["fast_loader"]}
 	assert_eq(BotBuilds.pick(builds, "scout", ["eagle_eye", "mobility"] as Array[String]), "mobility")

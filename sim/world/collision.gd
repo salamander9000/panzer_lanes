@@ -10,7 +10,8 @@ extends RefCounted
 ## on the tank order), and [method WaveBrain] does not let a vehicle walk into a tank ([method unit_blocked_by_tank]). A push never
 ## puts a vehicle into an obstacle, water or out of the map ([method unit_hull_clear]; it slides sideways, else the unit stays). The pushed
 ## unit is `displaced`: it stays where it was put and walks back to its path at its own speed ([method WaveBrain], no jump).
-## The `collision` event (`obstacle` `unit_<id>`) is still emitted when a contact begins.
+## The `collision` event (`obstacle` `unit_<id>`) is still emitted when a contact begins. ADR 0048: a unit that a tank held up for `pass_through_after_s`
+## passes through that tank ([member UnitState.pass_tanks]): no push, no blocking until their footprints are apart ([WaveBrain] steers units round tanks first).
 
 ## Fixed number of relaxation passes per tick (pushes can push into a second obstacle).
 const ITERATIONS: int = 4
@@ -167,6 +168,8 @@ static func _units_yield(state: MatchState, previous: Dictionary, now: Dictionar
 			for t in state.tanks:
 				if not t.alive or t.pos.distance_to(u.pos) > t.def.bound_radius_m + u.def.bound_radius_m + UNIT_NEAR_MARGIN_M:
 					continue
+				if not u.pass_tanks.is_empty() and u.pass_tanks.has(t.id):
+					continue   # the unit passes through this tank (ADR 0048)
 				if unit_poly == null:
 					unit_poly = u.hull_obb().to_poly()
 				if tank_polys[t.id] == null:
@@ -212,17 +215,29 @@ static func unit_hull_clear(state: MatchState, poly: ConvexPoly) -> bool:
 
 
 ## True when vehicle [param u] standing at [param pos] with [param heading] would overlap a living tank's hull: [method WaveBrain]
-## keeps it where it is then (a unit never walks into a tank, ADR 0043).
+## keeps it where it is then (a unit never walks into a tank, ADR 0043), except for the tanks it passes through
+## ([member UnitState.pass_tanks], ADR 0048).
 static func unit_blocked_by_tank(state: MatchState, u: UnitState, pos: Vector2, heading: float) -> bool:
+	return not blocking_tanks(state, u, pos, heading, true).is_empty()
+
+
+## The ids (ascending) of the living tanks whose hull vehicle [param u] would overlap standing at [param pos] with [param heading],
+## not counting the tanks it passes through. [param first_only]: stop at the first one (a yes / no answer).
+static func blocking_tanks(state: MatchState, u: UnitState, pos: Vector2, heading: float, first_only: bool = false) -> PackedInt32Array:
+	var out := PackedInt32Array()
 	var poly: ConvexPoly = null
 	for t in state.tanks:
 		if not t.alive or t.pos.distance_to(pos) > t.def.bound_radius_m + u.def.bound_radius_m + UNIT_NEAR_MARGIN_M:
 			continue
+		if not u.pass_tanks.is_empty() and u.pass_tanks.has(t.id):
+			continue
 		if poly == null:
 			poly = Obb.make(pos, heading, u.def.length_m, u.def.width_m).to_poly()
 		if sat(poly, t.hull_obb().to_poly())["hit"]:
-			return true
-	return false
+			out.append(t.id)
+			if first_only:
+				break
+	return out
 
 
 ## The indices (ascending) of the boxes in [param bounds] (4 numbers per box) that meet [param hull]'s box grown by [constant NEAR_MARGIN_M].

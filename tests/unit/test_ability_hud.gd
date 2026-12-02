@@ -360,7 +360,6 @@ func test_offer_cards_come_from_crew_json() -> void:
 	assert_eq(AbilityInfo.offer_cards(m.state, t).size(), 0, "no offer, no cards")
 	t.crew.ranks["drill"] = 1
 	t.crew.offers = ["drill", "fast_loader", "eagle_eye"] as Array[String]
-	t.crew.offer_deadline_tick = m.state.tick + 360
 	var cards := AbilityInfo.offer_cards(m.state, t)
 	assert_eq(cards.size(), 3)
 	assert_eq(cards[0]["name"], "Drill")
@@ -368,8 +367,12 @@ func test_offer_cards_come_from_crew_json() -> void:
 	assert_eq(cards[0]["rank"], 1, "the current rank; the pick makes it 2")
 	assert_eq(cards[0]["max_rank"], 3)
 	assert_ne(cards[1]["line"], "", "every offerable skill has its one line")
-	assert_almost_eq(AbilityInfo.offer_left_s(m.state, t), 12.0, 0.01)
-	assert_almost_eq(AbilityInfo.offer_left_frac(m.state, t), 1.0, 0.001)
+	assert_eq(AbilityInfo.pending_picks(t), 1, "the open offer")
+	t.crew.pending_levels = 2
+	assert_eq(AbilityInfo.pending_picks(t), 3, "open offer + queued level-ups")
+	t.crew.offers = [] as Array[String]
+	t.crew.pending_levels = 0
+	assert_eq(AbilityInfo.pending_picks(t), 0, "nothing waiting: no marker")
 
 
 func test_every_skill_has_a_line_and_every_ability_an_icon() -> void:
@@ -380,15 +383,23 @@ func test_every_skill_has_a_line_and_every_ability_an_icon() -> void:
 		assert_true(icons.has(id), "ability %s has an icon" % id)
 
 
-func test_crew_panel_card_layout_is_centred() -> void:
-	var cfg: Dictionary = _db.view("hud")["crew_panel"]
-	var rects := CrewPanel.card_rects(3, Vector2(1920, 1080), cfg)
-	assert_eq(rects.size(), 3)
-	assert_almost_eq((rects[0].position.x + rects[2].end.x) * 0.5, 960.0, 0.01, "centred")
-	assert_almost_eq(rects[0].position.y, 1080.0 * float(cfg["y_frac"]), 0.01)
-	var two := CrewPanel.card_rects(2, Vector2(1920, 1080), cfg)
-	assert_almost_eq((two[0].position.x + two[1].end.x) * 0.5, 960.0, 0.01)
-	assert_eq(CrewPanel.card_rects(0, Vector2(1920, 1080), cfg).size(), 0)
+func test_crew_menu_layout_sits_above_the_cluster_and_on_screen() -> void:
+	var cfg: Dictionary = _db.view("hud")["crew_menu"]
+	var anchor := Rect2(600, 900, 720, 130)
+	var lay := CrewMenu.compute_layout(cfg, 3, anchor, Vector2(1920, 1080))
+	var panel: Rect2 = lay["panel"]
+	assert_almost_eq(panel.get_center().x, anchor.get_center().x, 0.01, "centred on the cluster")
+	assert_almost_eq(panel.end.y, anchor.position.y - float(cfg["gap_px"]), 0.01, "gap_px above the cluster")
+	var rows: Array[Rect2] = lay["rows"]
+	assert_eq(rows.size(), 3)
+	for r in rows:
+		assert_true(panel.encloses(r), "rows inside the panel")
+	assert_lt(rows[0].end.y, rows[1].position.y, "rows do not overlap")
+	var two := CrewMenu.compute_layout(cfg, 2, anchor, Vector2(1920, 1080))
+	assert_lt((two["panel"] as Rect2).size.y, panel.size.y, "two entries: a shorter panel")
+	var edge := CrewMenu.compute_layout(cfg, 3, Rect2(0, 900, 200, 100), Vector2(1920, 1080))
+	assert_gte((edge["panel"] as Rect2).position.x, 0.0, "kept on the screen")
+	assert_eq((CrewMenu.compute_layout(cfg, 0, Rect2(), Vector2(1920, 1080))["rows"] as Array).size(), 0)
 
 
 # --- smoke look -----------------------------------------------------------------------------------------------------------------
@@ -583,19 +594,57 @@ func test_keys_in_the_duel_queue_abilities_and_pick_cards() -> void:
 	var used: Array = duel._match.event_log.filter(func(e: SimEvent) -> bool: return e.type == &"ability_used")
 	assert_eq(used.size(), 1, "Q key -> Smoke Screen used")
 	assert_eq(used[0].data["slot"], "Q")
-	# 1-3 only act while an offer is open
+	# ADR 0048: 1-3 pick only while the crew menu (C) is open; otherwise they are item keys
 	var one := InputEventKey.new()
 	one.physical_keycode = KEY_2
 	one.pressed = true
+	var c := InputEventKey.new()
+	c.physical_keycode = KEY_C
+	c.pressed = true
+	var tank: TankState = duel._match.state.tanks[0]
+	duel._unhandled_input(c)
+	assert_false(duel._hud.crew_menu.is_open(), "C with nothing to pick: the menu stays closed")
+	tank.crew.offers = ["drill", "eagle_eye", "steady_aim"] as Array[String]
+	tank.crew.pending_levels = 1
 	duel._unhandled_input(one)
 	duel._step_once()
-	assert_eq(duel._match.state.tanks[0].crew.ranks.size(), 0, "no open offer: the key does nothing")
-	duel._match.state.tanks[0].crew.offers = ["drill", "eagle_eye", "steady_aim"] as Array[String]
-	duel._match.state.tanks[0].crew.offer_deadline_tick = duel._match.state.tick + 360
+	assert_eq(tank.crew.ranks.size(), 0, "an offer is open but the menu is not: key 2 does not pick")
+	duel._unhandled_input(c)
+	assert_true(duel._hud.crew_menu.is_open(), "C opens the menu")
 	duel._unhandled_input(one)
 	duel._step_once()
-	assert_eq(duel._match.state.tanks[0].crew.ranks.get("eagle_eye", 0), 1, "key 2 picked the second card")
-	assert_true(duel._match.state.tanks[0].crew.offers.is_empty(), "the offer closed")
+	assert_eq(tank.crew.ranks.get("eagle_eye", 0), 1, "key 2 picked the second entry")
+	assert_eq(tank.crew.pending_levels, 0, "the queued level-up's offer opened in the same step")
+	assert_eq(tank.crew.offers.size(), 3)
+	duel._hud.crew_menu.sync()
+	assert_true(duel._hud.crew_menu.is_open(), "a pick is still pending: the menu stays open")
+	duel._unhandled_input(one)
+	duel._step_once()
+	var picked_ranks := 0
+	for r: int in tank.crew.ranks.values():
+		picked_ranks += r
+	assert_eq(picked_ranks, 2, "the second pick, from the next offer")
+	assert_true(tank.crew.offers.is_empty())
+	duel._hud.crew_menu.sync()
+	assert_false(duel._hud.crew_menu.is_open(), "nothing pending: it closed itself")
+	# Esc closes the menu before it pauses; C toggles
+	tank.crew.offers = ["drill", "eagle_eye"] as Array[String]
+	duel._unhandled_input(c)
+	assert_true(duel._hud.crew_menu.is_open())
+	var esc := InputEventAction.new()
+	esc.action = &"pause"
+	esc.pressed = true
+	duel._unhandled_input(esc)
+	assert_false(duel._hud.crew_menu.is_open(), "Esc closes the menu")
+	assert_eq(duel._phase, duel.Phase.PLAYING, "and does not pause")
+	duel._unhandled_input(c)
+	duel._unhandled_input(c)
+	assert_false(duel._hud.crew_menu.is_open(), "C again closes it")
+	duel._unhandled_input(c)
+	duel._pause()
+	assert_false(duel._hud.crew_menu.is_open(), "the pause menu closes it")
+	duel._resume()
+	tank.crew.offers = [] as Array[String]
 	# paused: keys do nothing
 	duel._pause()
 	duel._unhandled_input(q)

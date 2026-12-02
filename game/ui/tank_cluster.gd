@@ -30,6 +30,9 @@ var _hp: int = 0
 var _max_hp: int = 1
 var _ammo: String = ""
 var _crew_text: String = ""
+var _pending_text: String = ""   # "+2 [C]": crew picks waiting (ADR 0048), "" = none
+## The key shown in the pending-picks marker (`controls.json` `crew_menu_key`; set by the Hud).
+var crew_key: String = "C"
 var _xp_frac: float = 0.0
 var _info: Array[Dictionary] = [{}, {}]
 var _totals: Array[float] = [0.0, 0.0]     # cooldown / active length in s of Q and E (left / frac), for the drain
@@ -207,6 +210,8 @@ func _poll() -> void:
 		_crew_text += "   " + (str(_ui["crew"]["max_text"]) if crew["maxed"] else str(_ui["crew"]["xp_format"]) % [
 				roundi(float(crew["xp"])), roundi(float(crew["needed"]))])
 	_crew_text = _crew_text.to_upper()
+	var waiting := AbilityInfo.pending_picks(own)
+	_pending_text = (str(_ui["crew"]["pending_format"]) % [waiting, crew_key]).to_upper() if waiting > 0 else ""
 	if not _alive:
 		return
 	var slots: Array[String] = ["Q", "E"]
@@ -300,7 +305,7 @@ func _slot_center_text(info: Dictionary) -> String:
 
 
 func _signature() -> int:
-	var parts: Array = [_alive, _hp, _max_hp, _ammo, _crew_text, roundi(_xp_frac * 200.0), _center_text[0], _center_text[1],
+	var parts: Array = [_alive, _hp, _max_hp, _ammo, _crew_text, roundi(_xp_frac * 200.0), _pending_text, _center_text[0], _center_text[1],
 			str(_info[0].get("state", "")), str(_info[1].get("state", "")), _ambush_text, _status_text, _flash.keys()]
 	for e in _inv:
 		parts.append([e["item"], e["count"], ceili(float(e["cooldown_left_s"])), e["active"]])
@@ -382,6 +387,8 @@ func _draw_header() -> void:
 	var ls := int(_cfg["label_size"])
 	var hp_r: Rect2 = _lay["hp"]
 	put(self, "label", Vector2(hp_r.position.x, hy), _crew_text, ls, skin.color("text_dim"))
+	if _pending_text != "":   # crew picks waiting: a marker next to the crew line
+		put(self, "label", Vector2(hp_r.position.x + text_w("label", _crew_text, ls) + 12.0, hy), _pending_text, ls, skin.color("warning"))
 	put(self, "label", Vector2(hp_r.end.x - 70.0, hy), _ammo, int(_cfg["hp"]["shell_size"]), skin.color("text"), HORIZONTAL_ALIGNMENT_RIGHT, 70.0)
 	if _alive:
 		for i in 2:

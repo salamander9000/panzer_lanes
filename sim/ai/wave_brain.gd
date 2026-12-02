@@ -13,8 +13,11 @@ extends RefCounted
 ## `follow_gap_m` (path distance) behind the active friendly vehicle of its lane column (fan-out slot) released just before it (the one ahead; nobody
 ## overtakes in a column, so id order is path order), and stops at the end of the
 ## path, where it fights what it sees (the enemy bunkers and HQ). The heading follows the path at the unit's turn rate. Trucks
-## have no weapon: they never stop for a target (none are in the waves for now, ADR 0043). **A vehicle yields to tanks**: it waits
-## rather than step into a tank's hull ([method Collision.unit_blocked_by_tank]), and [Collision] pushes it out when a tank drives onto it; a pushed unit is `displaced` and walks back to its path at its speed ([method _return_to_path]).
+## have no weapon: they never stop for a target (none are in the waves for now, ADR 0043). **A vehicle yields to tanks**: it does not
+## step into a tank's hull ([method Collision.unit_blocked_by_tank]; it steers round or passes through, below), and [Collision] pushes it out when a tank drives onto it; a pushed unit is `displaced` and walks back to its path at its speed ([method _return_to_path]).
+## **A tank never blocks a lane** (ADR 0048): a walking vehicle looks `avoid_look_m` ahead and, when a tank (own or enemy) stands in its corridor, steers
+## round it ([member UnitState.lateral_m], [method _steer], then eased back to its column); when a tank still blocked its step for `pass_through_after_s`
+## in a row ([member UnitState.held_ticks]) it passes through that tank ([member UnitState.pass_tanks]) until their footprints are `pass_clear_m` apart.
 ##
 ## Step 2b of [method Match.step] (after tank movement); firing is [UnitFire], step 5b.
 
@@ -170,35 +173,147 @@ static func _move_all(state: MatchState, rules: SimRules) -> void:
 		var new_pos := u.pos
 		var new_heading := u.heading
 		var was_displaced := u.displaced
+		var mr := state.match_rules
+		if not u.pass_tanks.is_empty():
+			_prune_pass(u, state)
+		var hit: Array = []   # [pos, heading] of the step a tank blocked this tick (empty = no tank held it up)
 		if was_displaced:   # a tank pushed it off its path: it walks back at its speed, path_s stays (a standing unit stays where it is)
 			if not stop:
-				step_m = _return_to_path(state, u, rules, path)
+				step_m = _return_to_path(state, u, rules, path, hit)
 		elif not stop and u.path_s < path.length:
 			step_m = def.speed_mps * rules.dt
 			if front != null:
 				step_m = minf(step_m, maxf(front.path_s - u.path_s - gap, 0.0))
 			if step_m > 0.0:   # a standing unit keeps its place and heading (the path lookups are the cost of this loop)
 				var next_s := minf(u.path_s + step_m, path.length)
-				new_pos = path.pos_offset(next_s, LanePath.slot_offset(u.slot, state.match_rules.fan_spacing_m))
-				var want := SimMath.heading_of(path.dir_at(next_s))
-				var turn := def.turn_rad_s * rules.dt
-				new_heading = SimMath.wrap_angle(u.heading + clampf(SimMath.angle_diff(u.heading, want), -turn, turn))
-				if Collision.unit_blocked_by_tank(state, u, new_pos, new_heading):
+				var slot_off := LanePath.slot_offset(u.slot, mr.fan_spacing_m)
+				var lat := u.lateral_m
+				var lat_new := _steer(state, u, path, next_s, slot_off, step_m)
+				var tries: Array[float] = [lat_new]
+				if lat_new != lat:
+					tries.append(lat)   # (the sideways step first, the old offset when that one is blocked)
+				var picked := false
+				for cand_lat in tries:
+					new_pos = path.pos_offset(next_s, slot_off + cand_lat)
+					var want := SimMath.heading_of(path.dir_at(next_s) if cand_lat == lat else new_pos - u.pos)
+					var turn := def.turn_rad_s * rules.dt
+					new_heading = SimMath.wrap_angle(u.heading + clampf(SimMath.angle_diff(u.heading, want), -turn, turn))
+					if cand_lat != lat and cand_lat != 0.0 \
+							and not Collision.unit_hull_clear(state, Obb.make(new_pos, new_heading, def.length_m, def.width_m).to_poly()):
+						continue   # (a sideways step into a wall is no step; staying on the old offset is tried next)
+					if Collision.unit_blocked_by_tank(state, u, new_pos, new_heading):
+						if hit.is_empty():
+							hit = [new_pos, new_heading]   # (the first try: the one the unit wants)
+						continue
+					u.path_s = next_s
+					u.lateral_m = cand_lat
+					picked = true
+					break
+				if not picked:
 					step_m = 0.0   # a unit yields to a tank: it waits instead of walking into the hull (ADR 0043)
 				else:
-					u.path_s = next_s
+					hit = []
 		u.speed = step_m / rules.dt
 		if step_m > 0.0 and not was_displaced:
 			u.pos = new_pos
 			u.heading = new_heading
+		if hit.is_empty():
+			u.held_ticks = 0
+		else:
+			u.held_ticks += 1
+			if mr.pass_through_ticks > 0 and u.held_ticks >= mr.pass_through_ticks:   # held up long enough: pass through the blocking tank(s)
+				for tid in Collision.blocking_tanks(state, u, hit[0], hit[1]):
+					u.pass_tanks.append(tid)
+				u.pass_tanks.sort()
+				u.held_ticks = 0
+
+
+## Ends the passing of the tanks of [param u] that are gone (dead) or whose footprint is `pass_clear_m` or more from the vehicle's.
+static func _prune_pass(u: UnitState, state: MatchState) -> void:
+	var grow := 2.0 * state.match_rules.pass_clear_m
+	var poly := Obb.make(u.pos, u.heading, u.def.length_m + grow, u.def.width_m + grow).to_poly()
+	var keep := PackedInt32Array()
+	for tid in u.pass_tanks:
+		var t := state.tanks[tid]
+		if t.alive and Collision.sat(poly, t.hull_obb().to_poly())["hit"]:
+			keep.append(tid)
+	u.pass_tanks = keep
+
+
+## The new sideways offset of walking vehicle [param u] for its step to path distance [param next_s] (design: ADR 0048): the offset it wants
+## ([method _want_lateral]) approached by at most `avoid_slope` x the step walked. Unchanged (and cheap) with no tank near and the unit on its column.
+static func _steer(state: MatchState, u: UnitState, path: LanePath, next_s: float, slot_off: float, step_m: float) -> float:
+	var mr := state.match_rules
+	var lat := u.lateral_m
+	var near: Array[ConvexPoly] = []
+	var reach := mr.avoid_look_m + 2.0 * mr.avoid_margin_m + u.def.bound_radius_m + 1.0
+	for t in state.tanks:
+		if t.alive and t.pos.distance_to(u.pos) <= reach + t.def.bound_radius_m and not u.pass_tanks.has(t.id):
+			near.append(t.hull_obb().to_poly())
+	if near.is_empty() and lat == 0.0:
+		return 0.0
+	var target := _want_lateral(state, u, path, next_s, slot_off, near)
+	var most := mr.avoid_slope * step_m
+	return lat + clampf(target - lat, -most, most)
+
+
+## The sideways offset (from the lane column) vehicle [param u] heads for: 0 when its corridor along the path is free of the tank hulls
+## [param near], else the smallest |offset| (steps of `avoid_step_m` up to `avoid_max_offset_m`, the side nearer its current offset first, right
+## first on a tie) whose corridor is free of tanks and terrain and that it can reach sideways without crossing terrain (a side is given up at its
+## first offset that meets terrain); 0 when there is none (it holds the path and is held up).
+static func _want_lateral(state: MatchState, u: UnitState, path: LanePath, next_s: float, slot_off: float, near: Array[ConvexPoly]) -> float:
+	var mr := state.match_rules
+	if near.is_empty() or _corridor_clear(state, u, path, next_s, slot_off, 0.0, near):
+		return 0.0
+	var no_tanks: Array[ConvexPoly] = []
+	var open_right := true
+	var open_left := true
+	var k_max := floori(mr.avoid_max_offset_m / mr.avoid_step_m + 1.0e-6)
+	for k in range(1, k_max + 1):
+		var a := float(k) * mr.avoid_step_m
+		var first := a if absf(a - u.lateral_m) <= absf(-a - u.lateral_m) else -a
+		var order: Array[float] = [first, -first]
+		for o in order:
+			if (o > 0.0 and not open_right) or (o < 0.0 and not open_left):
+				continue
+			if not _corridor_clear(state, u, path, next_s, slot_off, o, no_tanks, true):
+				if o > 0.0:
+					open_right = false
+				else:
+					open_left = false
+			elif _corridor_clear(state, u, path, next_s, slot_off, o, near):
+				return o
+	return 0.0
+
+
+## True when the vehicle's hull (grown by `avoid_margin_m` all round), walked along the path from [param next_s] for `avoid_look_m` at
+## [param offset] m from the lane column, touches none of the tank hulls [param near]; with [param terrain] it checks obstacles, water and the map
+## edge instead (the tanks of [param near] are not looked at then).
+static func _corridor_clear(state: MatchState, u: UnitState, path: LanePath, next_s: float, slot_off: float, offset: float,
+		near: Array[ConvexPoly], terrain: bool = false) -> bool:
+	var mr := state.match_rules
+	var grow := 2.0 * mr.avoid_margin_m
+	var spacing := maxf(0.5 * u.def.length_m, 0.5)
+	var n := ceili(mr.avoid_look_m / spacing)
+	for k in n + 1:
+		var s := next_s + float(k) * spacing
+		var poly := Obb.make(path.pos_offset(s, slot_off + offset), SimMath.heading_of(path.dir_at(s)),
+				u.def.length_m + grow, u.def.width_m + grow).to_poly()
+		for h in near:
+			if Collision.sat(poly, h)["hit"]:
+				return false
+		if terrain and not Collision.unit_hull_clear(state, poly):
+			return false
+	return true
 
 
 ## One tick of a displaced vehicle ([member UnitState.displaced]) walking back to its path position: [param u] moves at most `speed_mps x dt`
 ## straight towards it (heading turning to the path's), or slides along one axis when that step would enter an obstacle, water or the map
 ## edge ([method Collision.unit_hull_clear]); it waits while the step would enter a tank's hull; when every step is blocked by the terrain it
-## jumps back to the path position (the one rare jump, never into a tank). Returns the distance moved (m); clears `displaced` on arrival.
-static func _return_to_path(state: MatchState, u: UnitState, rules: SimRules, path: LanePath) -> float:
-	var base := path.pos_offset(u.path_s, LanePath.slot_offset(u.slot, state.match_rules.fan_spacing_m))
+## jumps back to the path position (the one rare jump, never into a tank). Returns the distance moved (m); clears `displaced` on arrival. A step a tank
+## blocked is put into [param hit] as `[pos, heading]`.
+static func _return_to_path(state: MatchState, u: UnitState, rules: SimRules, path: LanePath, hit: Array) -> float:
+	var base := path.pos_offset(u.path_s, LanePath.slot_offset(u.slot, state.match_rules.fan_spacing_m) + u.lateral_m)
 	var want := SimMath.heading_of(path.dir_at(u.path_s))
 	var turn := u.def.turn_rad_s * rules.dt
 	var heading := SimMath.wrap_angle(u.heading + clampf(SimMath.angle_diff(u.heading, want), -turn, turn))
@@ -218,13 +333,16 @@ static func _return_to_path(state: MatchState, u: UnitState, rules: SimRules, pa
 		var cand := candidates[i]
 		if Collision.unit_blocked_by_tank(state, u, cand, heading):
 			if i == 0:
+				hit.append_array([cand, heading])
 				return 0.0   # a tank is in the way: wait
 			continue
 		if Collision.unit_hull_clear(state, Obb.make(cand, heading, u.def.length_m, u.def.width_m).to_poly()):
 			return _settle(u, cand, heading, base)
 	# blocked by the terrain on every side: back to the path position, unless a tank stands there
-	if dist > step and not Collision.unit_blocked_by_tank(state, u, base, heading):
-		return _settle(u, base, heading, base)
+	if dist > step:
+		if not Collision.unit_blocked_by_tank(state, u, base, heading):
+			return _settle(u, base, heading, base)
+		hit.append_array([base, heading])
 	return 0.0
 
 

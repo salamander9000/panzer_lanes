@@ -32,3 +32,19 @@ func save_to(path: String = PATH) -> int:
 	cf.set_value("hud", "theme", theme)
 	cf.set_value("hud", "width", width)
 	return cf.save(path)
+
+
+## A bool of another settings section (not part of the HUD skin choice), e.g. `controls` / `aim_leash`; [param default] when absent.
+static func read_bool(section: String, key: String, default: bool, path: String = PATH) -> bool:
+	var cf := ConfigFile.new()
+	if cf.load(path) != OK:
+		return default
+	return bool(cf.get_value(section, key, default))
+
+
+## Stores one bool, keeping every other key of the file; returns the [enum Error].
+static func write_bool(section: String, key: String, value: bool, path: String = PATH) -> int:
+	var cf := ConfigFile.new()
+	cf.load(path)   # a missing file is fine: start empty
+	cf.set_value(section, key, value)
+	return cf.save(path)

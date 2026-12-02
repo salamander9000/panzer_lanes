@@ -16,8 +16,7 @@ rules (smoke, blinding) rather than raw damage. Nothing to memorise: every effec
 - **Levels 1-10.** The XP needed grows per level (`xp_to_next`). Crew level persists through tank purchases in a
   match and resets each match.
 - **Level up**: the sim offers `offer_count` skills, drawn deterministically from the skills not yet maxed.
-  The player picks one with a small panel (keys or click); bots pick from `data/ai/builds.json`. An open pick does
-  not pause the game; after `pick_timeout_s` the first offer is taken.
+  The player picks one in the crew menu (**C**, then a click or a number key; [ADR 0048](../decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md)); bots pick from `data/ai/builds.json` at once. **Picks wait for the player: no timeout, no auto-pick**; level-ups queue and each pick can be taken any time, in order. An open pick does not pause the game.
 - **Skills**: one per crew member role (loader, gunner, driver, commander, radio operator), each up to 3 ranks, each
   rank a small stat modifier on the composed `TankDef` (tank + upgrades + crew), pure and deterministic. The list,
   the numbers and what is implemented: `data/crew.json` and the table in "As built" Part 2. Radio skills (Relay: allies
@@ -56,8 +55,8 @@ doesn't see distant enemies even when teammates spot them; teammates are unaffec
 
 ## View
 
-- **HUD**: Q/E icons with cooldown rings and lock levels; crew level and XP bar; the level-up pick panel (2-3
-  cards: name, crew member, one line).
+- **HUD**: Q/E icons with cooldown rings and lock levels; crew level and XP bar with a `+n [C]` marker for waiting picks; the crew menu (C: 2-3
+  entries: name, crew member, rank, one line).
 - Smoke clouds, the blinded overlay, an "ambush" shimmer on your own tank, and a brace icon.
 
 ## Sandbox (Phase 2)
@@ -132,7 +131,7 @@ configuration's E (planned ones too) against `abilities.json`. Built-in E ids no
 ### Part 2: crew XP, levels, picks, skills (roadmap 2.4)
 
 Code: `sim/crew/crew.gd` (static rules), `crew_rules.gd` (typed `crew.json`, `MatchState.crew_rules`), `crew_state.gd`
-(`tank.crew`, hashed: `level`, `xp`, `ranks`, `offers`, `offer_deadline_tick`, `pending_levels`, `damagers`); hooks in
+(`tank.crew`, hashed: `level`, `xp`, `ranks`, `offers`, `pending_levels`, `damagers`); hooks in
 `Shells._apply_hit` (damage / kill XP), `Match.step` (1b picks, 6b `Crew.step`), `TankDef.compose` / `apply_crew`
 (skills -> def). Data: [`data/crew.json`](../../data/crew.json), all numbers first guesses.
 
@@ -154,9 +153,14 @@ Code: `sim/crew/crew.gd` (static rules), `crew_rules.gd` (typed `crew.json`, `Ma
   when the offer opens (`level` = the level that earned it); empty `offers` when nothing is eligible (nothing opens). One open
   offer per tank; further level-ups queue in `pending_levels` and open one per step after the open one is resolved.
 - **Picks**: `TankCommand.crew_pick` (step 1b, a dead tank's too) naming an offered skill: rank + 1, `crew_skill_picked {tank, skill,
-  rank, timeout: false}`, offer closed, def composed again with the match's `AbilityRules` (`hp` and `max_hp` unchanged, the other tanks' defs untouched, also those that shared the old def). `DuelBot` notices the new `me.def` and rebinds its driver and its self ghost.
-  Else `crew_pick_refused {tank, skill, reason}`, reasons `no_offer` / `not_offered`; the offer stays open. `pick_timeout_s` after the
-  offer opened the first offered skill is taken at the crew step (`timeout: true`).
+  rank}`, offer closed, def composed again with the match's `AbilityRules` (`hp` and `max_hp` unchanged, the other tanks' defs untouched, also those that shared the old def). `DuelBot` notices the new `me.def` and rebinds its driver and its self ghost.
+  Else `crew_pick_refused {tank, skill, reason}`, reasons `no_offer` / `not_offered`; the offer stays open.
+- **No timeout (ADR 0048)**: the offer is drawn once when it opens and stored in `crew.offers`, unchanged until a pick resolves it; there is no
+  deadline, `pick_timeout_s` and `offer_deadline_tick` are gone (also from the state hash), `crew_skill_picked` has no `timeout` field, and
+  `Crew.step` never picks. Several level-ups can wait (`offers` + `pending_levels`); each pick resolves the open offer, the next opens in the same
+  step and is as stable. `DuelBot` sends its pick every tick an offer is open, **also while its tank is dead** (the sim takes a dead tank's pick),
+  so no bot path waits for a timeout (match, skirmish and duel bots all go through `DuelBot.command_for_tick`). Tests: `test_crew.gd`
+  (`test_an_open_offer_is_never_taken_for_the_player`, `test_pending_picks_wait_and_are_taken_later_in_order`, ...), `test_bot_abilities.gd`.
 - **Skills in the def**: `TankDef.compose(..., crew_ranks)` applies `TankDef.apply_crew` last; rank values are totals per rank (not
   compounding). Seat ranks of `set_seat_crew` apply at match start; the match's def cache key includes the ranks.
   Smooth Driving and Snap Lay are *not* baked into the gun: they set `TankDef.crew_moving_disp_mult` / `crew_recovery_mult`, which
@@ -184,11 +188,11 @@ What the player sees, all read from the sim (no rule in `game/`): details, files
 [controls_camera as built](controls_camera.md#as-built) ("Abilities, crew, blinded view, smoke").
 
 - **Input**: Q / E (`controls.json abilities.keys`) -> `TankCommand.ability` with the cursor's ground point as `ability_target`, once per press;
-  1-3 or a click pick a level-up card (`crew_pick`).
+  C opens the crew menu, then 1-3 or a click pick an entry (`crew_pick`); the number keys pick only while the menu is open.
 - **HUD**: Q and E circles at the HP bar with cooldown / active rings and seconds, "Lv 3" while locked, OFF with abilities off; refusal flashes
   ("Cooldown 12 s", "Locked: level 3", "Must stand still", "No HVAP ammo"); status icon row with timers (brace, sprint, withdrawal,
   stabilizer, moving fire, quick lay, observe, steady advance, a pending prepared shot with its charges); "AMBUSH (arming)" / "AMBUSH 9.6 s" label and the
-  model shimmer while the ambush is active; crew level, and with `crew_xp` on an XP bar to the next level; the level-up cards with the timeout bar.
+  model shimmer while the ambush is active; crew level, and with `crew_xp` on an XP bar to the next level; the crew menu (C) and the `+n [C]` pending marker (view, [controls_camera](controls_camera.md#as-built)).
 - **Blinded**: the player's screen dims with a cracked-periscope vignette and "BLINDED n s"; enemies beyond the blind range vanish because the view
   draws `Vision.visible_enemies_for` (personal) instead of the team union; a blinded enemy shows "BLINDED n" over its bar.
 - **Smoke**: soft puff clouds inside each `SmokeArea` circle, forming until the sim's form tick and fading before its end; world, so both sides see it.

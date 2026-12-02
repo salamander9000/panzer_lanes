@@ -16,7 +16,8 @@ extends GutTest
 ## Re-pinned 2026-12-02 (ADR 0045 match scale: the lane match runs at the default `short` preset, the bot / unit / economy distances of the match at the 50 m scale): was -4813500587664042227.
 ## Re-pinned 2026-12-02 (perf-60fps: `brain.think_stagger` off in the data, it shifted duel and match outcomes, ADR 0046): was 888667602893829077,
 ## now the stagger-off value; the stagger-on hash of the same match is STAGGER_ON_HASH below.
-const PINNED_HASH: int = 1192445951986364458
+## Re-pinned 2026-12-02 (ADR 0048: wave units steer round / pass through tanks; the crew changes of the same task also moved it): was 1192445951986364458.
+const PINNED_HASH: int = -8807847427141650324
 
 var _db: DataDB
 ## One shared 60 s all-bot match (the slowest thing here): hash, event log text, positions after 20 s, bots.
@@ -132,7 +133,8 @@ func test_pinned_match_hash() -> void:
 
 
 ## The same match with `brain.think_stagger` on.
-const STAGGER_ON_HASH: int = 888667602893829077
+## Re-pinned 2026-12-02 (ADR 0048: wave units steer round / pass through tanks; crew changes of the same task): was 888667602893829077.
+const STAGGER_ON_HASH: int = 6627891626692320157
 
 
 func _stagger_db(on: bool) -> DataDB:

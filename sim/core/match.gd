@@ -277,8 +277,8 @@ static func _nth_start(entries: Array, team: int, k: int) -> Dictionary:
 ## 6. every shell in id order (new ones too) sweeps its 3D tick segment: hits, damage at once (Brace scales partials; plus
 ##    the spread draws of the armour rules, when on), blinding by a Vision Port Shot, kills clear statuses and create wrecks;
 ## 6b. statuses ([method Abilities.step_statuses]): Observe / Ambush break on movement, healing (Repair Aura, Field Repairs),
-##    expiry and Ambush arming -> active, smoke expiry; then the crew step ([method Crew.step]: XP -> levels, offers, pick
-##    timeouts) and the mods are recomputed;
+##    expiry and Ambush arming -> active, smoke expiry; then the crew step ([method Crew.step]: XP -> levels, offers; no
+##    pick timeout) and the mods are recomputed;
 ## 6b'. (skirmish, ADR 0043) the kill score of the shell phase decides the match ([Skirmish], `match_ended` reason `kill_score`; right after the shell phase);
 ## 6c. (match mode) income (depot pay, passive gold; [Economy]), depots ([Depots]), the respawn clock of tanks destroyed this tick;
 ## 7. wrecks past their lifetime are removed (`wreck_expired`), destroyed wave vehicles past `wave_wreck_s` (`unit_removed`);
@@ -405,8 +405,7 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 	# 6b
 	Abilities.step_statuses(state, rules, events)
 	Items.step(state, events)   # repair kit heal / end, binoculars still timer (match mode)
-	for id in Crew.step(state, events):   # level-ups, offers, pick timeouts (a timed-out pick changes the def too)
-		_recompose(state.tanks[id])
+	Crew.step(state, events)   # level-ups, offers (picks wait for their owner, ADR 0048)
 	Abilities.refresh_mods(state)
 	if pf != null:
 		pf.mark(&"m.statuses_items_crew")

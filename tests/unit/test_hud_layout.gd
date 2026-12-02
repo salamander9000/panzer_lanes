@@ -271,6 +271,25 @@ func test_cluster_redraws_only_when_the_shown_values_change() -> void:
 	c.free()
 
 
+func test_cluster_marks_the_pending_crew_picks() -> void:
+	var m := _match()
+	var c := _cluster(m)
+	c.tick(0.1)
+	assert_eq(c._pending_text, "", "nothing waiting: no marker")
+	var n := c.redraws
+	var t := m.state.tanks[0]
+	t.crew.offers = ["drill", "eagle_eye"] as Array[String]
+	t.crew.pending_levels = 1
+	c.tick(0.1)
+	assert_eq(c._pending_text, "+2 [C]", "the open offer + one queued level-up, with the menu key")
+	assert_eq(c.redraws, n + 1, "the marker changed: one redraw")
+	t.crew.offers = [] as Array[String]
+	t.crew.pending_levels = 0
+	c.tick(0.1)
+	assert_eq(c._pending_text, "", "all taken: the marker is gone")
+	c.free()
+
+
 func test_cluster_between_polls_does_nothing() -> void:
 	var m := _match()
 	var c := _cluster(m)

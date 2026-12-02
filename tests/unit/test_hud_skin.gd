@@ -202,6 +202,13 @@ func test_user_settings_round_trip_to_a_temp_path() -> void:
 	var back := UserSettings.load_from("map_table", "frame", path)
 	assert_eq(back.theme, "faction")
 	assert_eq(back.width, "edges")
+	# the aim leash switch lives in its own section and does not disturb the HUD keys
+	assert_true(UserSettings.read_bool("controls", "aim_leash", true, path), "absent: the default")
+	assert_eq(UserSettings.write_bool("controls", "aim_leash", false, path), OK)
+	assert_false(UserSettings.read_bool("controls", "aim_leash", true, path))
+	assert_eq(UserSettings.load_from("map_table", "frame", path).theme, "faction", "the HUD keys are kept")
+	assert_eq(d.save_to(path), OK)
+	assert_false(UserSettings.read_bool("controls", "aim_leash", true, path), "and saving the HUD keys keeps the switch")
 
 
 func test_user_settings_keep_foreign_keys() -> void:

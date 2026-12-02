@@ -17,6 +17,8 @@ signal spread_preview_changed(mode: String)
 signal info_plates_changed(mode: String)
 ## The threat cue switched (view only).
 signal threat_cue_changed(on: bool)
+## The aim leash switch changed (ADR 0048; the duel applies and stores it).
+signal aim_leash_changed(on: bool)
 signal opponent_changed(opponent: String)
 ## "Apply": restart with the (already updated) sandbox settings.
 signal apply_requested
@@ -30,6 +32,7 @@ var _spread: OptionButton = OptionButton.new()
 var _spread_modes: Array[String] = []   # the mode text of each entry of _spread
 var _plates: OptionButton = OptionButton.new()
 var _threat: CheckButton = CheckButton.new()
+var _leash: CheckButton = CheckButton.new()
 var _opponent: OptionButton = OptionButton.new()
 var _hud_theme: OptionButton = OptionButton.new()
 var _hud_theme_ids: Array[String] = []
@@ -109,6 +112,9 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	_threat.text = "Threat cue on the own tank"
 	_threat.toggled.connect(func(on: bool) -> void: threat_cue_changed.emit(on))
 	box.add_child(_threat)
+	_leash.text = "Aim leash: the cursor stays within the gun's range"
+	_leash.toggled.connect(func(on: bool) -> void: aim_leash_changed.emit(on))
+	box.add_child(_leash)
 	_section(box, "Opponent")
 	Opponent.fill(_opponent, Opponent.STILL)
 	for i in Opponent.IDS.size():
@@ -205,6 +211,11 @@ func sync_spread(mode: String) -> void:
 func sync_readability(plates_mode: String, threat_cue_on: bool) -> void:
 	_plates.select(maxi(InfoPlates.MODES.find(plates_mode), 0))
 	_threat.set_pressed_no_signal(threat_cue_on)
+
+
+## Shows the aim leash switch in its control (no signal).
+func sync_aim_leash(on: bool) -> void:
+	_leash.set_pressed_no_signal(on)
 
 
 ## Shows the current settings in the controls (without emitting their signals), the opponent id and the match seed.

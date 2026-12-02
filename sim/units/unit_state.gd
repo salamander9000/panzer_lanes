@@ -41,6 +41,14 @@ var path_s: float = 0.0
 ## [WaveBrain] walks it back at its speed, without advancing `path_s`. Derived from `pos` and `path_s` (hashed only while true, so the
 ## state hash of a match where no tank ever pushed a unit is unchanged).
 var displaced: bool = false
+## Sideways offset (m, right of the walking direction) from its lane column while it steers round a tank (ADR 0048, [WaveBrain]); 0 = on its
+## column. Eased back to 0 once the way is free. Hashed only while not 0.
+var lateral_m: float = 0.0
+## Consecutive ticks a tank blocked its step (ADR 0048); at `pass_through_ticks` it passes through the blocking tank(s). Hashed only while > 0.
+var held_ticks: int = 0
+## Ids (ascending) of the tanks this vehicle passes through: no collision, push or blocking between them until their footprints are `pass_clear_m`
+## apart ([method WaveBrain]). Hashed only while not empty.
+var pass_tanks: PackedInt32Array = PackedInt32Array()
 var reload_left_s: float = 0.0
 ## Seconds of standing still still needed before the weapon may fire (counts down while stopped, reset when moving).
 var deploy_left_s: float = 0.0
@@ -145,6 +153,16 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_float(path_s)
 	if displaced:
 		ctx.put_bool(true)
+	if lateral_m != 0.0:
+		ctx.put_string("lateral")
+		ctx.put_float(lateral_m)
+	if held_ticks > 0:
+		ctx.put_string("held")
+		ctx.put_int(held_ticks)
+	if not pass_tanks.is_empty():
+		ctx.put_string("pass")
+		for tid in pass_tanks:
+			ctx.put_int(tid)
 	ctx.put_float(reload_left_s)
 	ctx.put_float(deploy_left_s)
 	ctx.put_string(target_kind)

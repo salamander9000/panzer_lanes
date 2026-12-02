@@ -8,10 +8,19 @@ extends RefCounted
 ## cursor and its mouse works over the same stream.
 ## `confined_hidden`: the old behaviour (cursor hidden and confined, the HUD draws the dot); kept as a data switch.
 ## The third-person test camera (F2) always captures the mouse (relative motion yaws the view).
+##
+## **Aim leash (ADR 0048, [AimLeash]):** with the leash on and its method `virtual` (`controls.json` `aim_leash`), the follow camera in the
+## fight captures the mouse too: the OS cursor is hidden, [AimLeash] keeps the cursor as a virtual position moved by the relative motion
+## and clamped to the leash circle, and the HUD draws the dot. [method uses_virtual_cursor] says when; the mouse mode and the custom image
+## follow it (`custom_visible` / `confined_hidden` apply only without the virtual cursor, e.g. leash off or method `warp`, where the
+## visible cursor is warped back by the duel). In menus the cursor is always the visible system arrow.
 
 const CUSTOM_VISIBLE := "custom_visible"
 const CONFINED_HIDDEN := "confined_hidden"
 const MODES: Array[String] = [CUSTOM_VISIBLE, CONFINED_HIDDEN]
+## `controls.json` `aim_leash.method` values.
+const LEASH_VIRTUAL := "virtual"
+const LEASH_WARP := "warp"
 
 
 ## The mode name from [param cfg] (`hud.json` `cursor`), falling back to `custom_visible` for an unknown value.
@@ -23,12 +32,18 @@ static func mode_of(cfg: Dictionary) -> String:
 	return m
 
 
+## True when the aim cursor is virtual ([AimLeash]): the leash is [param leash_on], its [param method] is `virtual`, in the fight
+## ([param playing]) with the follow camera.
+static func uses_virtual_cursor(leash_on: bool, method: String, playing: bool, third_person: bool) -> bool:
+	return leash_on and method == LEASH_VIRTUAL and playing and not third_person
+
+
 ## The [enum Input.MouseMode] for [param mode] while [param playing] (in the fight, no menu) with the third-person
-## camera on or off.
-static func mouse_mode_for(mode: String, playing: bool, third_person: bool) -> Input.MouseMode:
+## camera on or off; [param virtual_cursor] (see [method uses_virtual_cursor]) captures the mouse in the follow camera.
+static func mouse_mode_for(mode: String, playing: bool, third_person: bool, virtual_cursor: bool = false) -> Input.MouseMode:
 	if not playing:
 		return Input.MOUSE_MODE_VISIBLE
-	if third_person:
+	if third_person or virtual_cursor:
 		return Input.MOUSE_MODE_CAPTURED
 	if mode == CONFINED_HIDDEN:
 		return Input.MOUSE_MODE_CONFINED_HIDDEN
@@ -36,8 +51,8 @@ static func mouse_mode_for(mode: String, playing: bool, third_person: bool) -> I
 
 
 ## True when the OS cursor is the dot image (so the HUD doesn't draw its own dot).
-static func uses_custom_image(mode: String, playing: bool, third_person: bool) -> bool:
-	return playing and not third_person and mode == CUSTOM_VISIBLE
+static func uses_custom_image(mode: String, playing: bool, third_person: bool, virtual_cursor: bool = false) -> bool:
+	return playing and not third_person and not virtual_cursor and mode == CUSTOM_VISIBLE
 
 
 ## The cursor dot: a filled circle of `dot_px` radius in `color` with an `outline_px` ring in `outline_color`,
@@ -67,10 +82,10 @@ static func hotspot_of(img: Image) -> Vector2:
 
 
 ## Applies the mode: mouse mode plus the custom dot image (or the system arrow) for the current state.
-static func apply(cfg: Dictionary, playing: bool, third_person: bool, dot: Image) -> void:
+static func apply(cfg: Dictionary, playing: bool, third_person: bool, dot: Image, virtual_cursor: bool = false) -> void:
 	var mode := mode_of(cfg)
-	if uses_custom_image(mode, playing, third_person):
+	if uses_custom_image(mode, playing, third_person, virtual_cursor):
 		Input.set_custom_mouse_cursor(dot, Input.CURSOR_ARROW, hotspot_of(dot))
 	else:
 		Input.set_custom_mouse_cursor(null)
-	Input.mouse_mode = mouse_mode_for(mode, playing, third_person)
+	Input.mouse_mode = mouse_mode_for(mode, playing, third_person, virtual_cursor)

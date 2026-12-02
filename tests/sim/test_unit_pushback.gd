@@ -50,7 +50,7 @@ func _on_lane(m: Match, def_id: String, x: float, speed: float = 0.0) -> UnitSta
 
 func _base_of(m: Match, u: UnitState) -> Vector2:
 	var path: LanePath = m.state.lane_paths[u.team][u.lane]
-	return path.pos_offset(u.path_s, LanePath.slot_offset(u.slot, m.state.match_rules.fan_spacing_m))
+	return path.pos_offset(u.path_s, LanePath.slot_offset(u.slot, m.state.match_rules.fan_spacing_m) + u.lateral_m)
 
 
 func _hits_tank(m: Match, u: UnitState) -> bool:
@@ -85,7 +85,8 @@ func test_a_tank_driving_onto_a_unit_never_moves_and_the_unit_comes_back_without
 		with_unit.step(cmd)
 		control.step(cmd)
 		assert_eq(with_unit.state.tanks[0].pos, control.state.tanks[0].pos, "the unit never moves, slows or turns the tank (tick %d)" % i)
-		assert_false(_hits_tank(with_unit, u), "the unit is never inside the hull (tick %d)" % i)
+		# ADR 0048: a tank sitting on it for a second makes it pass through (no collision until they separate)
+		assert_true(u.pass_tanks.has(0) or not _hits_tank(with_unit, u), "the unit is never inside the hull unless it passes through (tick %d)" % i)
 		assert_false(_in_obstacle(with_unit, u), "nor inside an obstacle or out of the map (tick %d)" % i)
 		pushed = pushed or u.displaced
 	assert_true(pushed, "the tank drove onto the unit and pushed it off its path position")

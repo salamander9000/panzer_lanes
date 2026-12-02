@@ -318,7 +318,7 @@ func test_b_key_toggles_the_shop_and_esc_closes_it() -> void:
 	assert_eq(duel._phase, Duel.Phase.PLAYING)
 
 
-func test_item_keys_use_slots_but_a_level_up_offer_keeps_keys_1_to_3() -> void:
+func test_item_keys_use_slots_and_keys_1_to_3_pick_skills_only_while_the_crew_menu_is_open() -> void:
 	var duel := _fresh_duel()
 	_start_match(duel)
 	assert_true(duel._handle_ability_key(_key(KEY_4)))
@@ -326,13 +326,20 @@ func test_item_keys_use_slots_but_a_level_up_offer_keeps_keys_1_to_3() -> void:
 	assert_true(duel._handle_ability_key(_key(KEY_2)))
 	assert_eq(duel._player.command_for(duel._match, 0).use_item, 1, "key 2 = slot 2")
 	var own: TankState = duel._match.state.tanks[0]
-	own.crew.offers = ["fast_loader", "gunner"]   # a crew level-up offer is open
+	own.crew.offers = ["fast_loader", "gunner"]   # a crew level-up offer is open, the crew menu is not (ADR 0048)
 	assert_true(duel._handle_ability_key(_key(KEY_2)))
 	var c: TankCommand = duel._player.command_for(duel._match, 0)
-	assert_eq(c.use_item, -1, "the pick wins over the item slot")
+	assert_eq(c.use_item, 1, "menu closed: key 2 is still item slot 2")
+	assert_eq(c.crew_pick, "", "and picks nothing")
+	assert_true(duel._handle_ability_key(_key(KEY_C)), "C opens the crew menu")
+	assert_true(duel._hud.crew_menu.is_open())
+	assert_true(duel._handle_ability_key(_key(KEY_2)))
+	c = duel._player.command_for(duel._match, 0)
+	assert_eq(c.use_item, -1, "menu open: the pick wins over the item slot")
 	assert_eq(c.crew_pick, "gunner")
 	assert_true(duel._handle_ability_key(_key(KEY_4)))
-	assert_eq(duel._player.command_for(duel._match, 0).use_item, 3, "key 4 is no card: it still uses item 4")
+	assert_eq(duel._player.command_for(duel._match, 0).use_item, 3, "key 4 is no entry: it still uses item 4")
+	duel._hud.crew_menu.close()
 
 
 func test_buying_a_configuration_sets_the_tank_view_up_again() -> void:

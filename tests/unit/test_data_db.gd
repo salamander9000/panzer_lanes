@@ -1589,7 +1589,7 @@ func test_sandbox_and_ability_view_data_are_checked() -> void:
 	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["menu"].erase("column_w_px")), ["menu.column_w_px", "missing"])
 	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d.erase("blind_overlay")), ["view/hud.json", "blind_overlay", "missing"])
 	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["blind_overlay"]["vignette_inner"] = 1.5), ["blind_overlay.vignette_inner", "between 0 and 1"])
-	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["crew_panel"]["card_w_px"] = 0), ["crew_panel.card_w_px", "> 0"])
+	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["crew_menu"]["width_px"] = 0), ["crew_menu.width_px", "> 0"])
 	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["blinded_tag"].erase("text")), ["blinded_tag.text", "missing"])
 	# effects: the smoke cloud
 	_assert_error(_view_mut("effects", func(d: Dictionary) -> void: d.erase("smoke_cloud")), ["view/effects.json", "smoke_cloud", "missing"])
@@ -1990,6 +1990,15 @@ func test_minimap_and_controls_keys_are_checked() -> void:
 	var c := _real_view("controls")
 	c.erase("minimap_key")
 	_assert_error(_load_with_view("controls", c), ["view/controls.json", "minimap_key", "missing required key"])
+	c = _real_view("controls")
+	c["aim_leash"]["method"] = "teleport"
+	_assert_error(_load_with_view("controls", c), ["aim_leash.method", "virtual"])
+	c = _real_view("controls")
+	c["aim_leash"]["range_factor"] = 0
+	_assert_error(_load_with_view("controls", c), ["aim_leash.range_factor", "> 0"])
+	c = _real_view("controls")
+	c["aim_leash"].erase("max_event_px")
+	_assert_error(_load_with_view("controls", c), ["aim_leash.max_event_px", "missing required key"])
 
 
 func test_world_map_look_is_checked() -> void:

@@ -1,12 +1,11 @@
 {
   "id": "crew",
   "source": "estimated",
-  "note": "Roadmap 2.4 first guesses (design/proposals/abilities_upgrades.md section 5, spec design/specs/crew_abilities.md). Rank arrays are the TOTAL at that rank (not compounding), all the same length (max rank). xp_to_next[i] = XP needed from level i+1 to i+2. Skills with implemented false are never offered and can't be set (Phase 4). line = the one-line description the level-up panel shows (view text, no rule).",
+  "note": "Roadmap 2.4 first guesses (design/proposals/abilities_upgrades.md section 5, spec design/specs/crew_abilities.md). Rank arrays are the TOTAL at that rank (not compounding), all the same length (max rank). xp_to_next[i] = XP needed from level i+1 to i+2. Skills with implemented false are never offered and can't be set (Phase 4). line = the one-line description the crew menu shows (view text, no rule).",
   "max_level": 10,
   "xp_to_next": [100, 150, 200, 250, 300, 350, 400, 450, 500],
   "xp": {"damage_per_100": 10, "kill": 50, "assist": 25, "assist_window_s": 10, "wave_kill": 5, "depot_capture": 40},
   "offer_count": 3,
-  "pick_timeout_s": 12,
   "field_repairs_delay_s": 8,
   "skills": {
     "fast_loader": {"member": "loader", "name": "Fast Loader", "line": "Reload 4 % faster per rank.", "ranks": {"reload_mult": [0.96, 0.92, 0.88]}},

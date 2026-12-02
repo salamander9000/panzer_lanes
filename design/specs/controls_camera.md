@@ -14,8 +14,8 @@
 | RMB (hold) | precision aim: camera look-ahead further toward the cursor (no zoom change) |
 | Mouse wheel | zoom between a close and a far world rectangle (same limits for everyone) |
 | Q / E | role ability / tank ability (`TankCommand.ability`, target = the cursor's ground point; keys in `controls.json`) |
-| 1-3 | pick a card of the crew level-up panel while an offer is open (or click it) |
-| 1-4 | use inventory item (Phase 2+) |
+| C | open / close the crew menu (a pick waits; ADR 0048); with it open: 1-3 (or a click) pick its entry, C or Esc closes it |
+| 1-4 | use inventory item (Phase 2+); while the crew menu is open 1-3 pick skills instead |
 | B | shop (at the HQ, Phase 2) |
 | Tab | scoreboard (Phase 2) |
 | Esc | pause menu (vs AI only) |
@@ -197,6 +197,36 @@ show the system arrow. The third-person test camera (F2) still captures the mous
 checked remotely yet. `--mouse-debug` (user arg: `tools/play.sh -- --mouse-debug`) prints mouse position, mouse mode,
 aim point and turret yaw once a second to the log.
 
+**Aim leash** (ADR 0048; `AimLeash` in `game/input/aim_leash.gd`, pure and tested; `controls.json` `aim_leash`): in the follow camera the aim
+cursor cannot leave a circle of the own gun's max range x `range_factor` (1.10; the same `own.def.gun.max_range_m` the HUD's range check
+uses, so arcing guns, casemates and magazine guns each follow their own gun) around the own tank's pivot, on the ground plane. Zoom does not
+change the circle (world space): zoomed out it shrinks on screen. Leash off = exactly the old cursor (visible OS dot, no clamp, `leash off`
+test).
+- **Method `virtual`** (default): the leash needs the *cursor itself* to stop, so in the fight the mouse is `MOUSE_MODE_CAPTURED` and the duel keeps
+  a **virtual cursor** (`AimLeash.pos`, viewport px). `Duel._input` adds `InputEventMouseMotion.relative` (already in viewport units, so 1 physical
+  px of the OS cursor = the same px as before under the canvas stretch); the first event after capture is dropped (captured mode reports a bogus
+  `relative` equal to the position) and so is any single event longer than `max_event_px` (400; an absolute pointer jump read as relative
+  motion). Every frame `Duel._leash_cursor` (twice: before the camera moves, for the look-ahead, and after, for the aim point) projects the cursor
+  to the ground, and when it is beyond the circle puts it on the circle `inset_m` (0.3 m) inside and **stores that back**, so a reverse movement
+  works from the first pixel (no dead travel), also while the tank or the camera moves. The result feeds the aim point, the camera look-ahead
+  and (`Hud.cursor_override`) the reticle, reload ring and shot preview; the HUD draws the dot (`os_cursor_dot` false). Mouse clicks are taken
+  in `_input` and handed to the fire / zoom actions, because the captured pointer's own position is frozen and a HUD control under it would
+  swallow them.
+- **Entering / leaving** (`Duel._apply_mouse_mode`): the cursor starts from the OS pointer (the screen centre at a match start); any menu (Esc,
+  the shop B, the crew menu C, the start panel) sets `MOUSE_MODE_VISIBLE` and warps the OS pointer to the virtual cursor once, so it appears where
+  the reticle was; closing the menu captures again from the pointer's position. F2 third person keeps its own capture (no virtual cursor).
+- **Method `warp`**: the OS pointer stays visible (the dot image); each frame, when it is beyond the circle, `warp_mouse` puts it on the circle.
+  Works the same on the desktop, but over an absolute-pointer stream it fights the client's pointer; the switch is data only.
+- **Setting**: Esc menu "Aim leash: the cursor stays within the gun's range", default `aim_leash.enabled_default` (on), stored in
+  `user://settings.cfg` section `controls` (`UserSettings.read_bool / write_bool`); `--aim-leash=on|off` for one run. Not active with `--demo` /
+  `--aim-at` (scripted screenshot paths) or for bots / headless runs. `--leash-debug` prints the cursor, the aim point and its distance to the
+  tank whenever the cursor moves, and each capture / release.
+- **Checked on the real desktop** (fullscreen window, XTest relative motion like Steam Remote Play injects; 1948 x 1080 viewport): pushed far
+  beyond the circle (radius 110 m) the cursor holds at 109.7 m (= radius - `inset_m`) and does not creep; the first reverse event moves it
+  immediately; Esc / B / C free the pointer (OS pointer = reticle position x window scale) and the leash resumes after closing; the `warp`
+  method holds the same distance. Not checked: a real Steam Remote Play client (see B017 above: a captured pointer over an absolute stream is
+  the unknown; `method: "warp"` is the fallback).
+
 **Scheme B** (`SchemeB.map`, pure, tested): keys give one of 8 screen directions (screen up = north = heading 0, S alone
 = reverse). `err` = signed shortest angle from the hull heading to the wanted heading. `steer = sign(err) *
 min(|err| / full_steer_deg, 1)`, 0 inside `deadband_deg`; `throttle` 1 up to `slow_start_deg`, falling linearly to
@@ -302,12 +332,12 @@ camera, reverse steering) and a toast when F1 / F2 change it; end banner ("YOU W
 `Hud.menu_open`; see "End banner" below). The indicator line reads "Controls A | follow camera | reverse steering normal | Esc menu ...".
 
 **Abilities, crew, blinded view, smoke (roadmap 2.5, view side).** All of it only reads sim state / events; sizes, colours, texts:
-`hud.json` (`ability_ui`, `blinded_tag`, `blind_overlay`, `crew_panel`), `effects.json` (`smoke_cloud`), `controls.json` (`abilities`).
+`hud.json` (`ability_ui`, `blinded_tag`, `blind_overlay`, `crew_menu`), `effects.json` (`smoke_cloud`), `controls.json` (`abilities`, `crew_menu_key`).
 - **Input** (`PlayerController`): `press_ability("Q" | "E")` queues the slot, the next command carries `ability` and
   `ability_target = aim_point` (once per press; at most one per tick, a second press waits one tick; the queue holds 2);
-  `queue_pick(i)` makes the next command carry `crew_pick = offers[i]` (nothing when no offer / out of range). `ability_slot_for(event, keys)` /
+  `queue_pick(i)` makes the next command carry `crew_pick = offers[i]` (nothing when no offer / out of range; kept, never times out). `ability_slot_for(event, keys)` /
   `pick_index_for(event, pick_keys)` map fresh key presses (not echoes, physical keys) to a slot / card; the duel calls them from
-  `_unhandled_input` while playing (1-3 only while the own tank has an open offer, so they stay free for items later). A paused /
+  `_unhandled_input` while playing (`crew_menu_key` C opens / closes the crew menu; 1-3 pick **only while the menu is open**, otherwise they are the item keys; Esc closes the menu before the shop and the pause menu). A paused /
   disabled controller drops queued presses. Tests: `tests/unit/test_ability_hud.gd`.
 - **`AbilityInfo`** (pure, `game/ui/ability_info.gd`): `slot_info` (state `ready | cooldown | active | locked | disabled | unavailable | blocked | none`, all decided by `Abilities.refusal` (`blocked` = prepared / moving / no_ammo / dead, with its `reason`; the icon shows an orange ring and `ability_ui.blocked_texts.<reason>`, never the green ready ring),
   cooldown left / fraction from `Abilities.ready_tick` and `abilities.json` `cooldown_s`, running time left / fraction of the status,
@@ -321,10 +351,15 @@ camera, reverse steering) and a toast when F1 / F2 change it; end banner ("YOU W
   the crew line on the bar's top edge ("Crew Lv N", with `MatchSetup.crew_xp` also "xp / needed XP" and a thin XP bar, MAX at the top level; with XP
   off just the set level); the "AMBUSH 9.6 s" / "AMBUSH (arming 1.2 s)" label; a refused use blinks the ring and floats the reason text above the name for
   `flash_s` ("Cooldown 12 s", "Locked: level 3", "Must stand still", "No HVAP ammo" ...) on a dark plate with a dark outline (`flash_plate_*`, `flash_outline_*`). Glyph line widths, ring / pie segment counts and the key badge are `ability_ui` keys too. Hidden while the own tank is dead.
-- **`CrewPanel`** (level-up cards): while `tank.crew.offers` is not empty, 2-3 cards (key number, skill name, member, "rank n / max" = the rank
-  the pick gives, one `line`) and the timeout bar (sim `offer_deadline_tick`); a click on a card emits `Hud.crew_card_clicked`, the duel turns it
-  into `queue_pick`. The panel takes the mouse only over its cards (`_has_point`), so a click elsewhere still fires. Toast "<skill>: rank n" on
-  `crew_skill_picked` ("(auto)" after the timeout). Hidden while a menu is open. The cards sit in the top third (`crew_panel.y_frac` 0.16) so they stay clear of the own tank at the screen centre.
+- **`CrewMenu`** (ADR 0048, replaces the centre-screen level-up cards and their timeout bar; `game/ui/crew_menu.gd`, `hud.json` `crew_menu`): **C** opens a
+  small panel just above the tank cluster (`gap_px`), one row per entry of the open offer (number key badge, skill name and member, "Rank n -> n+1 / max",
+  the skill's `line`) with a "n more waiting" note when level-ups are queued; a click on a row (`pick_requested` -> `Hud.crew_card_clicked` -> `queue_pick`)
+  or its number key picks. It stays open while another offer follows and closes itself (`closed`) when nothing is pending; C or Esc closes it by hand.
+  C with nothing to pick shows the toast `crew_menu.texts.none`. While open the duel frees the mouse (`_apply_mouse_mode`: `playing` is false, like the
+  shop) and a click on the panel is swallowed (no shot; elsewhere it still fires). Pause / the shop close it. The tank cluster shows `+n [C]`
+  (`ability_ui.crew.pending_format`, amber) next to the crew line while `AbilityInfo.pending_picks` (open offer + queued level-ups) is above 0. Toast
+  "<skill>: rank n" on `crew_skill_picked`. Debug: `--open-crew-menu[=levels]` grants XP and opens the menu (screenshots). Tests: `test_ability_hud.gd`
+  (layout, keys, Esc, pause), `test_hud_layout.gd` (marker).
 - **`BlindOverlay`** (behind the HUD): while the own tank is blinded: dimmed screen, an elliptical dark vignette (`vignette_inner` .. `_outer`),
   procedural cracks (`make_cracks`, seeded from `crack_seed`, `crack_origins` impact points), "BLINDED", the seconds left and a hint line. The
   **personal view**: `SightView.new(team, viewer_id)` uses `Vision.visible_enemies_for(state, player)`, so every enemy beyond the blind range

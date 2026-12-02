@@ -16,9 +16,13 @@ extends RefCounted
 ## (`randi_range` on the remaining list, from the match rng; fewer when fewer qualify) and `crew_level_up {tank, level,
 ## offers}` is sent. A level-up with no eligible skill still sends it, with empty offers, and opens nothing. One offer is
 ## open at a time; level-ups meanwhile queue (`pending_levels`) and open, one per step, as soon as the open one is resolved.
+## **Picks wait for their owner** (ADR 0048): there is no timeout and no auto-pick. An open offer is drawn once, stored in
+## [member CrewState.offers] and stays unchanged until a pick resolves it, however long that takes; several level-ups can be
+## pending at once (the open offer plus `pending_levels`) and are taken one after the other, any time. The bots (`DuelBot`) send
+## their pick the tick an offer is open (a dead tank's too); a human picks through the HUD's crew menu.
 ## **Picks.** A `crew_pick` command (handled by [method Match.step] in 1b, also for a dead tank) naming an offered skill raises
-## its rank and sends `crew_skill_picked {tank, skill, rank, timeout: false}`; any other id sends `crew_pick_refused {tank,
-## skill, reason}` (`no_offer`, `not_offered`). After `pick_timeout_s` the first offered skill is taken (`timeout: true`).
+## its rank and sends `crew_skill_picked {tank, skill, rank}`; any other id sends `crew_pick_refused {tank,
+## skill, reason}` (`no_offer`, `not_offered`).
 
 const KIND_DAMAGE: String = "damage"
 const KIND_KILL: String = "kill"
@@ -111,26 +115,19 @@ static func pick(state: MatchState, t: TankState, skill: String, events: Array[S
 		events.append(SimEvent.new(state.tick, &"crew_pick_refused", {"tank": t.id, "skill": skill,
 				"reason": "not_offered"}))
 		return false
-	_take(state, t, skill, false, events)
-	return true
-
-
-static func _take(state: MatchState, t: TankState, skill: String, timeout: bool, events: Array[SimEvent]) -> void:
 	var rank := int(t.crew.ranks.get(skill, 0)) + 1
 	t.crew.ranks[skill] = rank
 	t.crew.offers.clear()
-	t.crew.offer_deadline_tick = -1
-	events.append(SimEvent.new(state.tick, &"crew_skill_picked", {"tank": t.id, "skill": skill, "rank": rank,
-			"timeout": timeout}))
+	events.append(SimEvent.new(state.tick, &"crew_skill_picked", {"tank": t.id, "skill": skill, "rank": rank}))
+	return true
 
 
-## The crew step (6b): XP -> levels (offers open, queue), pick timeouts, queued offers. Tanks in id order; draws from the
-## match rng only when an offer is made. Returns the ids of the tanks that took a skill (timeout) this step.
-static func step(state: MatchState, events: Array[SimEvent]) -> Array[int]:
-	var picked: Array[int] = []
+## The crew step (6b): XP -> levels (offers open, queue), queued offers. Tanks in id order; draws from the match rng only
+## when an offer is made. Never picks (ADR 0048).
+static func step(state: MatchState, events: Array[SimEvent]) -> void:
 	var cr := state.crew_rules
 	if cr == null or not cr.available:
-		return picked
+		return
 	for t in state.tanks:
 		var c := t.crew
 		while c.level < cr.max_level and c.xp >= cr.needed(c.level):
@@ -142,13 +139,9 @@ static func step(state: MatchState, events: Array[SimEvent]) -> Array[int]:
 				_open(state, t, events)
 			else:
 				c.pending_levels += 1
-		if not c.offers.is_empty() and state.tick >= c.offer_deadline_tick:
-			_take(state, t, c.offers[0], true, events)
-			picked.append(t.id)
 		while c.offers.is_empty() and c.pending_levels > 0:
 			c.pending_levels -= 1
 			_open(state, t, events)
-	return picked
 
 
 ## Opens the offer for the level [param t] reached (`level - pending_levels`): draws it, sends `crew_level_up`.
@@ -159,6 +152,5 @@ static func _open(state: MatchState, t: TankState, events: Array[SimEvent]) -> v
 	while offers.size() < cr.offer_count and not pool.is_empty():
 		offers.append(pool.pop_at(state.rng.randi_range(0, pool.size() - 1)))
 	t.crew.offers = offers
-	t.crew.offer_deadline_tick = state.tick + cr.pick_timeout_ticks if not offers.is_empty() else -1
 	events.append(SimEvent.new(state.tick, &"crew_level_up", {"tank": t.id, "level": t.crew.level - t.crew.pending_levels,
 			"offers": offers.duplicate()}))

@@ -4,7 +4,7 @@ extends Control
 ## reticle with magazine pips, enemy HP bars and name tags when the plates are off, hit markers at impact points, edge arrows, hit
 ## directions, the end banner) plus the regrouped HUD parts it owns and exposes (ADR 0044): the tank cluster ([TankCluster]: HP, Q / E,
 ## items, crew line, statuses), the one message slot ([MessageSlot], every toast goes there), the event feed ([EventFeed]: kills, with
-## gold) and the Alt panel ([AltPanel]: hit log and crew skills); also the level-up cards ([CrewPanel]) and the blinded overlay
+## gold) and the Alt panel ([AltPanel]: hit log and crew skills); also the crew menu ([CrewMenu], C) and the blinded overlay
 ## ([BlindOverlay]); here: the BLINDED tag over a blinded enemy. The info plates ([InfoPlatesLayer]) and the threat cue ([ThreatCueLayer], around
 ## the own hull) are two more helper layers (ADR 0043; settings [member plates_mode], [member threat_cue_on]).
 ## Fair view (ADR 0016): enemy bars, team markers and edge arrows only for enemies the team sees ([SightView]); team
@@ -39,7 +39,7 @@ var stats_forced: bool = false
 ## pause menu and `--spread-preview` set it; kept across matches in the session).
 var spread_mode: String = "line"
 ## Screen position the HUD uses instead of the mouse for the cursor / reload ring (`Vector2.INF` = the real mouse): the duel
-## sets it for screenshots (`--aim-at`).
+## sets it to the leashed aim cursor every frame ([AimLeash], ADR 0048) and to a fixed point for screenshots (`--aim-at`).
 var cursor_override: Vector2 = Vector2.INF
 ## The "Info plates" setting ([InfoPlates.MODES]: `full`, `compact`, `off`; `hud.json` `info_plates.default_mode` at start, the pause menu and
 ## `--info-plates=` set it). On, the plates replace the enemy HP bars and the bot name tags over the tanks.
@@ -85,7 +85,8 @@ var _cluster: TankCluster = TankCluster.new()
 var _slot: MessageSlot = MessageSlot.new()
 var _feed: EventFeed = EventFeed.new()
 var _alt: AltPanel = AltPanel.new()
-var _crew_panel: CrewPanel = CrewPanel.new()
+## The crew menu (C, ADR 0048): the duel opens / closes it and asks [method CrewMenu.is_open] for the free mouse and the number keys.
+var crew_menu: CrewMenu = CrewMenu.new()
 var _blind: BlindOverlay = BlindOverlay.new()
 var _pv_key: Array = []            # the inputs of the cached aim line answer (_draw_aim_line)
 var _pv_seen: Array[int] = []
@@ -101,16 +102,17 @@ var _plates: InfoPlatesLayer = InfoPlatesLayer.new()
 var _threat: ThreatCueLayer = ThreatCueLayer.new()
 var _aim_target: int = -1          # the intended target of the aim line of the last frame (-1 = none): the plates' aimed tank
 
-## A card of the level-up panel was clicked (0-based); the duel turns it into the pick command.
+## An entry of the crew menu was clicked (0-based); the duel turns it into the pick command.
 signal crew_card_clicked(index: int)
 ## An item slot of the tank cluster was clicked (0-based); the duel turns it into `queue_item`.
 signal item_slot_clicked(slot: int)
 
 
 ## [param tank_cfg] = `world.json` `tank` (hit heights); [param ability_keys] = `controls.json` `abilities.keys` (the key names on the
-## ability tiles); [param item_keys] = `controls.json` `item_keys` (the keys on the item slots).
+## ability tiles); [param item_keys] = `controls.json` `item_keys` (the keys on the item slots); [param crew_menu_key] / [param pick_keys] =
+## `controls.json` `crew_menu_key` / `abilities.pick_keys` (the crew menu and the pending-picks marker).
 func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary, ability_keys: Dictionary = {"Q": "Q", "E": "E"},
-		item_keys: Array = ["1", "2", "3", "4", "5", "6"]) -> void:
+		item_keys: Array = ["1", "2", "3", "4", "5", "6"], crew_menu_key: String = "C", pick_keys: Array = ["1", "2", "3"]) -> void:
 	_db = db
 	_cfg = hud_cfg
 	_tank_cfg = tank_cfg
@@ -124,9 +126,10 @@ func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary, ability_keys: 
 	_cluster.setup(hud_cfg, ability_keys, item_keys)
 	_cluster.slot_clicked.connect(func(i: int) -> void: item_slot_clicked.emit(i))
 	add_child(_cluster)
-	_crew_panel.setup(hud_cfg)
-	_crew_panel.card_picked.connect(func(i: int) -> void: crew_card_clicked.emit(i))
-	add_child(_crew_panel)
+	_cluster.crew_key = crew_menu_key
+	crew_menu.setup(hud_cfg, pick_keys, crew_menu_key)
+	crew_menu.pick_requested.connect(func(i: int) -> void: crew_card_clicked.emit(i))
+	add_child(crew_menu)
 	_feed.setup()
 	add_child(_feed)
 	_alt.setup(hud_cfg)
@@ -168,7 +171,7 @@ func bind(match: Match, own_id: int, cam: CameraRig, ctrl: PlayerController, vie
 	active = true
 	_cluster.bind(match, own_id)
 	_alt.bind(match, own_id)
-	_crew_panel.bind(match, own_id)
+	crew_menu.bind(match, own_id)
 	_blind.bind(match, own_id)
 	_cards.bind(match, own_id, cam, views, sight, ctrl)
 	_plates.bind(match, own_id, cam, views, sight)
@@ -183,7 +186,7 @@ func unbind() -> void:
 	_cluster.unbind()
 	_alt.unbind()
 	_feed.clear()
-	_crew_panel.unbind()
+	crew_menu.unbind()
 	_blind.unbind()
 	_cards.unbind()
 	_plates.unbind()
@@ -237,8 +240,7 @@ func on_step(events: Array[SimEvent]) -> void:
 			&"crew_skill_picked":
 				if int(e.data["tank"]) == _own_id:
 					var skill: Dictionary = _match.state.crew_rules.skills.get(str(e.data["skill"]), {})
-					show_toast("%s%s: rank %d" % [str(skill.get("name", e.data["skill"])), " (auto)" if bool(e.data["timeout"]) else "",
-							int(e.data["rank"])])
+					show_toast("%s: rank %d" % [str(skill.get("name", e.data["skill"])), int(e.data["rank"])])
 			&"shot_fired":
 				_shell_dirs[int(e.data["shell"])] = Vector2(float(e.data["dir"][0]), float(e.data["dir"][1]))
 				var shooter := int(e.data["tank"])
@@ -430,7 +432,8 @@ func stats_wanted() -> bool:
 
 func _process(delta: float) -> void:
 	_blind.visible = active and _match != null
-	_crew_panel.visible = active and not menu_open and _match != null
+	crew_menu.visible = active and not menu_open and _match != null
+	crew_menu.place_above(_cluster.panel_rect())
 	_slot.visible = active
 	_update_respawn()
 	_feed.visible = active and _match != null

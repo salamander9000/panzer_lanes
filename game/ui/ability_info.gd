@@ -150,7 +150,7 @@ static func crew_info(state: MatchState, t: TankState) -> Dictionary:
 
 
 ## The open level-up offer of [param t] as cards `[{id, name, member, line, rank, max_rank}]` (`rank` = the current rank, the
-## pick makes it rank + 1), from `crew.json`. Empty when no offer is open.
+## pick makes it rank + 1), from `crew.json` (the crew menu's entries). Empty when no offer is open.
 static func offer_cards(state: MatchState, t: TankState) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var cr := state.crew_rules
@@ -163,16 +163,6 @@ static func offer_cards(state: MatchState, t: TankState) -> Array[Dictionary]:
 	return out
 
 
-## Seconds until the open offer of [param t] times out and its first card is taken (0 when none is open).
-static func offer_left_s(state: MatchState, t: TankState) -> float:
-	if t.crew.offers.is_empty() or t.crew.offer_deadline_tick < 0 or state.crew_rules == null:
-		return 0.0
-	return float(maxi(t.crew.offer_deadline_tick - state.tick, 0)) / float(state.crew_rules.tick_hz)
-
-
-## Fraction of the offer time left (1 = just opened), for the timer bar.
-static func offer_left_frac(state: MatchState, t: TankState) -> float:
-	var cr := state.crew_rules
-	if cr == null or cr.pick_timeout_ticks <= 0 or t.crew.offers.is_empty():
-		return 0.0
-	return clampf(float(t.crew.offer_deadline_tick - state.tick) / float(cr.pick_timeout_ticks), 0.0, 1.0)
+## Crew picks waiting for [param t]: the open offer plus the queued level-ups (0 = nothing to pick; picks never time out, ADR 0048).
+static func pending_picks(t: TankState) -> int:
+	return (1 if not t.crew.offers.is_empty() else 0) + t.crew.pending_levels

@@ -1,7 +1,7 @@
 {
   "id": "hud",
   "source": "estimated",
-  "note": "HUD sizes in pixels at the 1920x1080 base (the canvas stretches with the window), colours r,g,b,a 0..1. outline = the armour outline around the own tank (one ring on the hull, ADR 0023; green = ricochet / chip, yellow = partial, red = pen; faces pointing away from the enemy use hidden). aim_line = the predicted shell path from the muzzle (ShotPreview, only what the team sees): color up to the aim point, beyond_alpha x alpha past it, blocked_color when a wall / house / wreck / ally stops it short (X at that point), a ring (landing_radius_px) where it comes down or hits. spread_circle = the gun's current dispersion at the aim point: an ellipse on the ground, half-width = distance x tan(yaw cone) across the line of fire, half-length = distance x tan(elevation cone) along it (the height error at the target drawn as depth); grows while moving / turning the turret, shrinks when still; min_semi_axis_m keeps it visible at the smallest cone. ability_ui = the TEXTS and glyphs of the tank cluster (sizes and places are data/view/hud_layout.json): texts / blocked_texts = the refusal flash text and the short reason on a tile (texts.<reason>, {s} {level} {name} placeholders), locked_format / disabled_text / unavailable_text / empty_text the tile texts, flash_s how long the refusal flash runs, crew = the crew line formats, ambush_label = the ambush line formats; icons.<ability id> = {shape} (every ability of abilities.json should have one, a missing one draws a block; tests check the real data). blind_overlay = the dimmed screen with a cracked-periscope vignette and the BLINDED label while the own tank is blinded. blinded_tag = the tag over a blinded enemy. crew_panel = the level-up pick cards (y_frac = top of the cards as a fraction of the screen height, kept in the top third so they do not cover the own tank). menu.column_w_px / font_px = the sandbox panel column width and font size in the start panel and the pause menu. Step 2b (ADR 0044): reticle.text_* = the one line right of the reticle (the predicted result, the only coloured text, then the range); reload_ring = the reload arc around the reticle (ready_alpha of the faint full ring, pip_* the magazine round pips under it); hit_marker = neutral condensed text with a small result-coloured tick (tick_px), short and fast.",
+  "note": "HUD sizes in pixels at the 1920x1080 base (the canvas stretches with the window), colours r,g,b,a 0..1. outline = the armour outline around the own tank (one ring on the hull, ADR 0023; green = ricochet / chip, yellow = partial, red = pen; faces pointing away from the enemy use hidden). aim_line = the predicted shell path from the muzzle (ShotPreview, only what the team sees): color up to the aim point, beyond_alpha x alpha past it, blocked_color when a wall / house / wreck / ally stops it short (X at that point), a ring (landing_radius_px) where it comes down or hits. spread_circle = the gun's current dispersion at the aim point: an ellipse on the ground, half-width = distance x tan(yaw cone) across the line of fire, half-length = distance x tan(elevation cone) along it (the height error at the target drawn as depth); grows while moving / turning the turret, shrinks when still; min_semi_axis_m keeps it visible at the smallest cone. ability_ui = the TEXTS and glyphs of the tank cluster (sizes and places are data/view/hud_layout.json): texts / blocked_texts = the refusal flash text and the short reason on a tile (texts.<reason>, {s} {level} {name} placeholders), locked_format / disabled_text / unavailable_text / empty_text the tile texts, flash_s how long the refusal flash runs, crew = the crew line formats, ambush_label = the ambush line formats; icons.<ability id> = {shape} (every ability of abilities.json should have one, a missing one draws a block; tests check the real data). blind_overlay = the dimmed screen with a cracked-periscope vignette and the BLINDED label while the own tank is blinded. blinded_tag = the tag over a blinded enemy. crew_menu = the crew menu opened with C (ADR 0048): a panel above the tank cluster (gap_px) with one row per offered skill; texts.none = the toast when C is pressed with nothing to pick. menu.column_w_px / font_px = the sandbox panel column width and font size in the start panel and the pause menu. Step 2b (ADR 0044): reticle.text_* = the one line right of the reticle (the predicted result, the only coloured text, then the range); reload_ring = the reload arc around the reticle (ready_alpha of the faint full ring, pip_* the magazine round pips under it); hit_marker = neutral condensed text with a small result-coloured tick (tick_px), short and fast.",
   "font_size": 18,
   "reticle": {
     "ring_radius_px": 10,
@@ -478,7 +478,8 @@
     "crew": {
       "max_text": "MAX",
       "level_format": "Crew Lv %d",
-      "xp_format": "%d / %d XP"
+      "xp_format": "%d / %d XP",
+      "pending_format": "+%d [%s]"
     },
     "ambush_label": {
       "arming_format": "AMBUSH (arming %s s)",
@@ -546,31 +547,27 @@
     "hint": "enemies beyond the blind range are not shown",
     "hint_font_size": 20
   },
-  "crew_panel": {
-    "card_w_px": 300,
-    "card_h_px": 132,
-    "gap_px": 18,
-    "y_frac": 0.16,
-    "bg": [0.04, 0.05, 0.07, 0.88],
-    "hover_bg": [0.12, 0.16, 0.22, 0.92],
-    "border": [0.55, 0.75, 1, 0.9],
-    "border_px": 3,
-    "title_font_size": 24,
-    "title_color": [1, 1, 1, 1],
-    "title_format": "Crew level %d reached: pick a skill",
-    "key_font_size": 26,
-    "name_font_size": 22,
-    "member_font_size": 15,
-    "line_font_size": 15,
-    "rank_font_size": 15,
-    "member_color": [0.7, 0.8, 0.95, 1],
-    "line_color": [0.9, 0.9, 0.9, 1],
-    "rank_format": "rank %d / %d",
-    "timer_height_px": 6,
-    "timer_fill": [1, 0.8, 0.3, 1],
-    "timer_bg": [0, 0, 0, 0.5],
+  "crew_menu": {
+    "width_px": 520,
     "pad_px": 12,
-    "hint": "Keys 1-3 or click; the first card is taken when the time runs out"
+    "header_px": 26,
+    "row_px": 64,
+    "row_gap_px": 6,
+    "footer_px": 22,
+    "gap_px": 52,
+    "title_size": 14,
+    "key_size": 20,
+    "name_size": 18,
+    "rank_size": 14,
+    "line_size": 14,
+    "hint_size": 13,
+    "texts": {
+      "title_format": "Crew level %d: pick a skill",
+      "more_format": "%d more waiting",
+      "rank_format": "Rank %d -> %d / %d",
+      "hint_format": "Click or press its number. %s or Esc closes",
+      "none": "No crew picks waiting"
+    }
   },
   "match": {
     "note": "Match mode HUD (game/ui/match_hud.gd; the top strip itself is game/ui/top_strip.gd, data/view/hud_layout.json): the respawn countdown, small HP bars over damaged wave units and structures, far-zoom unit squares, a gold ring under super wave units (super.*; ADR 0042) and a toast when the own side's super wave starts / ends on a lane. Pixels at 1920x1080.",

@@ -1,10 +1,11 @@
 extends GutTest
 ## Crew (sim/crew/, data/crew.json): XP from damage / kills / assists, levels with carry-over and the max-level cap, level-up
-## offers (deterministic draw from the match rng), the pick command, refused picks, pick timeouts, queued level-ups, every
+## offers (deterministic draw from the match rng), the pick command, refused picks, no pick timeout (ADR 0048: picks wait, stay
+## pending and are taken in order), queued level-ups, every
 ## skill's stat modifier per rank (totals, not compounding), the strongest-of rules with abilities, Field Repairs, set_seat_crew
 ## at start, determinism. Fixture: 3 seats (`t_med` 0 and 1 vs `t_heavy` 2) on `m_test`, 600 hp, sight 100 m; crew numbers are
 ## the fixture copy of data/crew.json (levels need 100, 150, 200 ... XP, damage 10 XP per 100 HP, kill 50, assist 25 within 10 s,
-## offers of 3, pick timeout 12 s = 360 ticks). Tick = 1/30 s.
+## offers of 3). Tick = 1/30 s.
 
 const POOL: Array[String] = ["drill", "eagle_eye", "fast_loader", "field_repairs", "mobility", "smooth_driving", "snap_lay",
 		"steady_aim"]   # the implemented skills, sorted
@@ -306,7 +307,6 @@ func test_offers_are_three_distinct_eligible_skills_drawn_from_the_sorted_pool_w
 			expect.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
 		assert_eq(offers, expect, "seed %d: sequential draw without replacement on the sorted list" % seed)
 		assert_eq(m.state.tanks[0].crew.offers, expect)
-		assert_eq(m.state.tanks[0].crew.offer_deadline_tick, 360)
 
 
 func test_same_seed_same_offers_and_seeds_differ() -> void:
@@ -344,9 +344,8 @@ func test_a_level_up_without_eligible_skills_sends_empty_offers_and_opens_nothin
 	assert_eq(_of(ev, &"crew_level_up").size(), 1)
 	assert_eq(_of(ev, &"crew_level_up")[0].data["offers"], [])
 	assert_true(t.crew.offers.is_empty())
-	assert_eq(t.crew.offer_deadline_tick, -1)
 	assert_eq(t.crew.pending_levels, 0)
-	assert_true(_of(_run(m, 400), &"crew_skill_picked").is_empty(), "nothing to time out")
+	assert_true(_of(_run(m, 400), &"crew_skill_picked").is_empty(), "nothing was picked")
 
 
 # --- picks -----------------------------------------------------------------------------------------------------
@@ -364,17 +363,15 @@ func test_a_pick_raises_the_rank_recomposes_the_def_and_keeps_the_hp() -> void:
 	assert_eq(picked.size(), 1)
 	assert_eq(picked[0].data["skill"], offers[1])
 	assert_eq(picked[0].data["rank"], 1)
-	assert_eq(picked[0].data["timeout"], false)
+	assert_false(picked[0].data.has("timeout"), "no timeout field (ADR 0048)")
 	assert_eq(t.crew.ranks[offers[1]], 1)
 	assert_true(t.crew.offers.is_empty())
-	assert_eq(t.crew.offer_deadline_tick, -1)
 	assert_eq(t.hp, hp_before - 100, "hp is unchanged by the recomposition")
 	assert_ne(t.def, old_def, "the def was composed again")
 	assert_eq(m.defs[0], t.def)
 	assert_eq(t.def.max_hp, old_def.max_hp)
 	# the same skill again: rank 2
 	t.crew.offers = [offers[1]]
-	t.crew.offer_deadline_tick = m.state.tick + 100
 	var ev2 := m.step({0: _pick(offers[1])})
 	assert_eq(_of(ev2, &"crew_skill_picked")[0].data["rank"], 2)
 
@@ -384,7 +381,6 @@ func test_a_picked_skill_changes_the_tank_stats_at_once() -> void:
 	var t := m.state.tanks[0]
 	_level_up(m, 0)
 	t.crew.offers = ["fast_loader"]
-	t.crew.offer_deadline_tick = 100
 	assert_almost_eq(t.def.gun.reload_s, 3.0, 0.0001)
 	m.step({0: _pick("fast_loader")})
 	assert_almost_eq(t.def.gun.reload_s, 3.0 * 0.96, 0.0001)
@@ -411,27 +407,74 @@ func test_refused_picks_keep_the_offer_open() -> void:
 	assert_true(_of(m.step({0: _pick("")}), &"crew_pick_refused").is_empty(), "an empty pick is no request")
 
 
-func test_the_offer_times_out_after_twelve_seconds_with_the_first_offered_skill() -> void:
+func test_an_open_offer_is_never_taken_for_the_player() -> void:
 	var m := _m()
 	var t := m.state.tanks[0]
-	var ev := _level_up(m, 0, 250.0)   # a second level-up is queued
-	assert_eq(_of(ev, &"crew_level_up").size(), 1)
-	var first: String = t.crew.offers[0]
-	var found: SimEvent = null
-	var first_open_tick := m.state.tick - 1
-	for i in 400:
-		var out := m.step({})
-		var p := _of(out, &"crew_skill_picked")
-		if not p.is_empty():
-			found = p[0]
-			assert_eq(_of(out, &"crew_level_up").size(), 1, "the queued offer opens right after")
-			break
-	assert_not_null(found, "timed out")
-	assert_eq(found.tick, first_open_tick + 360, "after pick_timeout_s")
-	assert_eq(found.data["timeout"], true)
-	assert_eq(found.data["skill"], first)
-	assert_eq(t.crew.ranks[first], 1)
-	assert_eq(t.def.vision_m >= 100.0, true)
+	_level_up(m, 0)
+	var offers: Array = t.crew.offers.duplicate()
+	var ev := _run(m, 1800)   # 60 s, five times the old 12 s timeout
+	assert_true(_of(ev, &"crew_skill_picked").is_empty(), "no auto-pick (ADR 0048)")
+	assert_true(t.crew.ranks.is_empty())
+	assert_eq(t.crew.offers, offers, "the offer is stored once and does not change while it waits")
+	assert_true(_of(ev, &"crew_level_up").is_empty(), "and is not re-drawn or re-sent")
+	# still takeable after the wait
+	var ev2 := m.step({0: _pick(offers[2])})
+	assert_eq(_of(ev2, &"crew_skill_picked")[0].data["skill"], offers[2])
+	assert_eq(t.crew.ranks[offers[2]], 1)
+
+
+func test_pending_picks_wait_and_are_taken_later_in_order() -> void:
+	var m := _m()
+	var t := m.state.tanks[0]
+	_level_up(m, 0, 257.0)   # levels 2 and 3 with no pick in between
+	assert_eq(t.crew.pending_levels, 1)
+	var first: Array = t.crew.offers.duplicate()
+	var ev := _run(m, 900)
+	assert_true(_of(ev, &"crew_skill_picked").is_empty() and _of(ev, &"crew_level_up").is_empty(), "nothing moves while waiting")
+	assert_eq(t.crew.offers, first)
+	assert_eq(t.crew.pending_levels, 1)
+	var ev2 := m.step({0: _pick(first[1])})
+	assert_eq(_of(ev2, &"crew_skill_picked")[0].data["skill"], first[1], "the first pick resolves the first offer")
+	var next := _of(ev2, &"crew_level_up")
+	assert_eq(next.size(), 1, "the second offer opens when the first is resolved")
+	assert_eq(next[0].data["level"], 3, "in level order")
+	var second: Array = t.crew.offers.duplicate()
+	_run(m, 900)
+	assert_eq(t.crew.offers, second, "the second offer waits as well")
+	var ev3 := m.step({0: _pick(second[0])})
+	assert_eq(_of(ev3, &"crew_skill_picked")[0].data["skill"], second[0])
+	assert_true(t.crew.offers.is_empty())
+	assert_eq(t.crew.pending_levels, 0)
+	assert_eq(t.crew.ranks.size(), 2 if first[1] != second[0] else 1)
+
+
+func test_a_further_level_up_while_waiting_queues_and_the_offer_stays_the_same() -> void:
+	var m := _m()
+	var t := m.state.tanks[0]
+	_level_up(m, 0)
+	var open: Array = t.crew.offers.duplicate()
+	_run(m, 300)
+	var ev := _level_up(m, 0, 150.0)   # level 3 while the offer of level 2 is open
+	assert_true(_of(ev, &"crew_level_up").is_empty(), "no second offer opens")
+	assert_eq(t.crew.pending_levels, 1)
+	assert_eq(t.crew.offers, open)
+
+
+func test_the_same_seed_and_commands_give_the_same_waiting_and_later_offers() -> void:
+	var logs: Array = []
+	for r in 2:
+		var m := _m({}, true, {}, 11)
+		_level_up(m, 0, 257.0)
+		_run(m, 600)
+		var first: Array = m.state.tanks[0].crew.offers.duplicate()
+		m.step({0: _pick(first[0])})
+		logs.append([first, m.state.tanks[0].crew.offers.duplicate(), m.state_hash()])
+	assert_eq(logs[0], logs[1])
+
+
+func test_the_crew_state_has_no_deadline() -> void:
+	var c := CrewState.new()
+	assert_false("offer_deadline_tick" in c, "removed with the timeout (ADR 0048)")
 
 
 # --- skills as def modifiers -----------------------------------------------------------------------------------
@@ -642,7 +685,6 @@ func test_a_pick_of_one_seat_leaves_the_def_it_shared_with_another_seat_alone() 
 	var reload := shared.gun.reload_s
 	var t := m.state.tanks[0]
 	t.crew.offers = ["fast_loader"]
-	t.crew.offer_deadline_tick = m.state.tick + 100
 	var ev := m.step({0: _pick("fast_loader")})
 	assert_eq(_of(ev, &"crew_skill_picked").size(), 1)
 	assert_eq(t.crew.ranks["fast_loader"], 2)

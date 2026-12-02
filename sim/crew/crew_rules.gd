@@ -14,7 +14,6 @@ var xp_to_next: Array[float] = []
 var xp: Dictionary = {}
 var assist_window_ticks: int = 300
 var offer_count: int = 3
-var pick_timeout_ticks: int = 360
 ## Skill id -> its raw dictionary (`member`, `name`, `implemented`, `ranks`, `abilities`).
 var skills: Dictionary = {}
 ## Sorted ids of the implemented skills (the pool an offer is drawn from).
@@ -35,7 +34,6 @@ static func from_db(db: DataDB, p_tick_hz: int) -> CrewRules:
 	r.xp = d["xp"]
 	r.assist_window_ticks = roundi(float(r.xp["assist_window_s"]) * float(p_tick_hz))
 	r.offer_count = int(d["offer_count"])
-	r.pick_timeout_ticks = roundi(float(d["pick_timeout_s"]) * float(p_tick_hz))
 	r.skills = d["skills"]
 	for id: String in r.skills:
 		if r.is_implemented(id):

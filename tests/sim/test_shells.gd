@@ -744,7 +744,8 @@ func test_he_never_ricochets_where_ap_would() -> void:
 
 
 ## Re-pinned for roadmap 2.1b (configuration id in the hash) and 2.4 (abilities, crew assist record state in the hash); the events (108) and the rng stream are unchanged.
-const GOLDEN_SPREAD_ZERO_HASH: int = -427418514916856281
+## Re-pinned 2026-12-02 (ADR 0048: crew picks wait, no timeout: `offer_deadline_tick` left the crew state hash); was -427418514916856281, events unchanged.
+const GOLDEN_SPREAD_ZERO_HASH: int = -7539573183655620764
 const GOLDEN_SPREAD_ZERO_EVENTS: int = 108
 
 # --- spread knobs (B027) ---------------------------------------------------------------------------------------------

@@ -198,7 +198,7 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 			_sandbox.refresh())
 	var picks: Array = abilities_cfg.get("pick_keys", ["1", "2", "3"])
 	help.text = ("W/S drive, A/D turn (F1: screen-relative scheme)   Mouse aims   LMB fire   RMB look further   Wheel zoom\n" \
-			+ "%s / %s abilities   %s-%s pick a crew skill on level-up   F2 third person   F3 bot debug   F4 hit boxes   R restart   Esc menu\n" \
+			+ "%s / %s abilities   C then %s-%s pick a crew skill (picks wait)   F2 third person   F3 bot debug   F4 hit boxes   R restart   Esc menu\n" \
 			% [keys["Q"], keys["E"], picks[0], picks[picks.size() - 1]]) \
 			+ "Match mode: you start in a tier 0 tank, B opens the shop at your HQ, keys 1-4 use items; Teams: you + bot allies vs bots\n" \
 			+ "Skirmish: no waves, no gold; you + bot allies vs bots in tanks of the chosen Tier (the opponent tank pick is not used); first team to the kill score wins"

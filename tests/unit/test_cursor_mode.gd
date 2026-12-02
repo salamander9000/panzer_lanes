@@ -45,3 +45,22 @@ func test_shipped_data_uses_a_known_mode() -> void:
 	var cur: Dictionary = db.view("hud")["cursor"]
 	assert_true(str(cur["mode"]) in CursorMode.MODES)
 	assert_gt(CursorMode.make_image(cur).get_width(), 2)
+
+
+# --- the virtual aim cursor (ADR 0048) -----------------------------------------------------------------------------------
+
+func test_virtual_cursor_only_with_the_leash_on_method_virtual_in_the_follow_camera_while_playing() -> void:
+	assert_true(CursorMode.uses_virtual_cursor(true, CursorMode.LEASH_VIRTUAL, true, false))
+	assert_false(CursorMode.uses_virtual_cursor(false, CursorMode.LEASH_VIRTUAL, true, false), "leash off")
+	assert_false(CursorMode.uses_virtual_cursor(true, CursorMode.LEASH_WARP, true, false), "method warp keeps the visible cursor")
+	assert_false(CursorMode.uses_virtual_cursor(true, CursorMode.LEASH_VIRTUAL, false, false), "menus")
+	assert_false(CursorMode.uses_virtual_cursor(true, CursorMode.LEASH_VIRTUAL, true, true), "third person has its own capture")
+
+
+func test_virtual_cursor_captures_the_mouse_and_drops_the_custom_image() -> void:
+	for m: String in CursorMode.MODES:
+		assert_eq(CursorMode.mouse_mode_for(m, true, false, true), Input.MOUSE_MODE_CAPTURED)
+		assert_false(CursorMode.uses_custom_image(m, true, false, true), "the HUD draws the dot")
+		assert_eq(CursorMode.mouse_mode_for(m, false, false, true), Input.MOUSE_MODE_VISIBLE, "a menu always frees the mouse")
+	assert_eq(CursorMode.mouse_mode_for(CursorMode.CUSTOM_VISIBLE, true, false, false), Input.MOUSE_MODE_VISIBLE, "leash off: as before")
+	assert_true(CursorMode.uses_custom_image(CursorMode.CUSTOM_VISIBLE, true, false, false), "leash off: the dot image as before")

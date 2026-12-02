@@ -58,7 +58,8 @@ extends Node3D
 ## B inside the shop radius; Esc or B or leaving the radius or dying closes it; the mouse does not fire while it is open, WASD still drives). Clicks
 ## and keys become one shop action / item use in the next tick's [TankCommand] ([PlayerController.queue_shop], `queue_item`). `equipped` (a bought
 ## tank or gun) sets the tank's [TankView] up again. `--tank=<family>` starts the player in that family's stock configuration (match autostart),
-## `--open-shop[=0|1|2]` opens the shop (and its tab) after the start (screenshots).
+## `--open-shop[=0|1|2]` opens the shop (and its tab) after the start (screenshots). `--open-crew-menu[=N]` turns crew XP on, gives the player's
+## crew N levels' worth of XP (default 1), steps once and opens the crew menu (screenshots).
 ## **Perf tool hooks (task perf-60fps, `tools/perf_match.sh --desktop`):** `--perf-autoplay` gives seat 0 a [MatchBotController] too (match mode only: the
 ## match plays itself, the camera and HUD still follow seat 0); [member perf_probe] (set by `tools/perf_match_game.gd` before the scene enters the tree)
 ## gets `frame_begin / mark / frame_end` calls around the sim steps and the render and is the `profiler` of the match and the bots, and `match_started(match)`
@@ -138,6 +139,7 @@ var _econ_hud: EconomyHud = EconomyHud.new()   # match mode: gold counter, popup
 var _shop: ShopPanel = ShopPanel.new()         # match mode: the HQ shop (B)
 var _tank_arg: String = ""                     # --tank=: the player's family in stock configuration
 var _open_shop_arg: int = -1                   # --open-shop[=tab]: open the shop after the start (screenshots)
+var _open_crew_arg: int = 0                    # --open-crew-menu[=levels]: grant XP and open the crew menu after the start (screenshots)
 var _forward: ForwardMarker = null   # the chevron ahead of the own tank's nose, a child of its hull_root
 var _hitboxes: HitboxOverlay = null   # F4: the sim's hit boxes over the drawn tanks (B067)
 var _hitboxes_on: bool = false        # kept across matches
@@ -161,6 +163,17 @@ var _cursor_ground: Vector2 = Vector2.INF
 ## (a headless window has no mouse).
 var cursor_override: Vector2 = Vector2.INF
 var _cursor_dot: Image = null
+## The aim leash (ADR 0048, [AimLeash]): [member _leash_on] = the Esc menu setting (kept in user://settings.cfg), [member _virtual_on] = the mouse is
+## captured and the virtual cursor [member _aim_leash] is the aim cursor, [member _leashed] = the leashed cursor of this frame (`Vector2.INF` = none).
+var _aim_leash: AimLeash = AimLeash.new()
+var _leash_cfg: Dictionary = {}
+var _leash_on: bool = true
+var _virtual_on: bool = false
+var _leashed: Vector2 = Vector2.INF
+## `--leash-debug`: prints the virtual cursor, the aim point and its distance to the tank whenever the cursor moved.
+var _leash_debug: bool = "--leash-debug" in OS.get_cmdline_user_args()
+var _leash_debug_last: Vector2 = Vector2.INF
+var _virtual_was: bool = false
 ## `--mouse-debug` (user arg, after `--`): prints mouse position, mouse mode and aim point once a second.
 var _mouse_debug: bool = "--mouse-debug" in OS.get_cmdline_user_args()
 var _mouse_debug_acc: float = 0.0
@@ -184,8 +197,14 @@ func _ready() -> void:
 	_cam.setup(_cfg["camera"], _cfg["effects"]["shake"])
 	add_child(_ui)
 	_fps_overlay.setup(_cfg["perf"]["overlay"])
-	_hud.setup(_db, _cfg["hud"], _cfg["world"]["tank"], _cfg["controls"]["abilities"]["keys"], _cfg["controls"]["item_keys"])
+	_hud.setup(_db, _cfg["hud"], _cfg["world"]["tank"], _cfg["controls"]["abilities"]["keys"], _cfg["controls"]["item_keys"],
+		str(_cfg["controls"]["crew_menu_key"]), _cfg["controls"]["abilities"]["pick_keys"])
 	_hud.crew_card_clicked.connect(func(i: int) -> void: _player.queue_pick(i))
+	_leash_cfg = _cfg["controls"]["aim_leash"]
+	_leash_on = UserSettings.read_bool("controls", "aim_leash", bool(_leash_cfg["enabled_default"]))
+	_aim_leash.max_event_px = float(_leash_cfg["max_event_px"])
+	_aim_leash.inset_m = float(_leash_cfg["inset_m"])
+	_hud.crew_menu.closed.connect(_apply_mouse_mode)   # the last pick was taken: the menu closed itself, the mouse follows
 	_hud.item_slot_clicked.connect(func(slot: int) -> void: _player.queue_item(slot))
 	_ui.add_child(_hud)
 	_match_hud.setup(_cfg["hud"], _cfg["world"]["map"]["objective"]["team_colors"])
@@ -255,6 +274,7 @@ func _ready() -> void:
 	_pause_menu.spread_preview_changed.connect(_on_spread_preview_changed)
 	_pause_menu.info_plates_changed.connect(func(mode: String) -> void: _hud.plates_mode = mode)
 	_pause_menu.threat_cue_changed.connect(func(on: bool) -> void: _hud.threat_cue_on = on)
+	_pause_menu.aim_leash_changed.connect(_on_aim_leash_changed)
 	_pause_menu.opponent_changed.connect(_on_opponent_changed)
 	_pause_menu.back_requested.connect(_back_to_start)
 	_pause_menu.quit_requested.connect(func() -> void: get_tree().quit())
@@ -391,6 +411,11 @@ func _parse_args() -> bool:
 			_tank_arg = arg.substr(7)
 		elif arg == "--open-shop" or arg.begins_with("--open-shop="):
 			_open_shop_arg = int(arg.substr(12)) if arg.length() > 12 else 0
+		elif arg.begins_with("--aim-leash="):
+			_leash_on = parse_on_off(arg.substr(12), _leash_on)   # this run only (not stored)
+		elif arg == "--open-crew-menu" or arg.begins_with("--open-crew-menu="):
+			_open_crew_arg = maxi(int(arg.substr(17)) if arg.length() > 17 else 1, 1)
+			settings.crew_xp = true
 		elif arg.begins_with("--player="):
 			_set_cli_tank(settings.player, arg.substr(9))
 		elif arg.begins_with("--target="):
@@ -572,7 +597,11 @@ func _start_match() -> void:
 	_player.enabled = true   # every match start: a pause (Restart, reverse toggle) or the start panel left it off
 	_phase = Phase.PLAYING
 	_apply_mouse_mode()
-	get_viewport().warp_mouse(get_viewport().get_visible_rect().size * 0.5)
+	var screen_centre := get_viewport().get_visible_rect().size * 0.5
+	if _virtual_on:
+		_aim_leash.pos = screen_centre   # a new match: the virtual cursor starts at the centre
+	else:
+		get_viewport().warp_mouse(screen_centre)
 	for i in _fast_forward:
 		_step_once()
 	_fast_forward = 0
@@ -584,6 +613,17 @@ func _start_match() -> void:
 		_shop.select_tab(_open_shop_arg)
 		_open_shop()
 		_open_shop_arg = -1
+	if _open_crew_arg > 0:
+		var own := _match.state.tanks[_player_id]
+		var xp := 0.0
+		for lv in _open_crew_arg:
+			xp += _match.state.crew_rules.needed(own.crew.level + lv)
+		var granted: Array[SimEvent] = []
+		Crew.add_xp(_match.state, own, Crew.KIND_DEPOT_CAPTURE, granted, xp / float(_match.state.crew_rules.xp["depot_capture"]))
+		_step_once()
+		_open_crew_arg = 0
+		if _hud.crew_menu.open():
+			_apply_mouse_mode()
 	if _open_pause:
 		_open_pause = false
 		_pause()
@@ -768,12 +808,14 @@ func _show_start_panel() -> void:
 
 func _pause() -> void:
 	_close_shop()
+	_close_crew_menu()
 	_phase = Phase.PAUSED
 	_pause_menu.sync(int(_player.scheme), int(_cam.mode), _match.defs[_player_id].reverse_steer_inverted,
 		_match.seed_value, _opponent)
 	_pause_menu.sync_spread(_hud.spread_mode)
 	_pause_menu.set_range_preset(_range)
 	_pause_menu.sync_readability(_hud.plates_mode, _hud.threat_cue_on)
+	_pause_menu.sync_aim_leash(_leash_on)
 	_pause_menu.visible = true
 	_player.enabled = false
 	_apply_mouse_mode()
@@ -831,14 +873,46 @@ func _toggle_hitboxes() -> void:
 func _apply_mouse_mode() -> void:
 	_hud.menu_open = _phase != Phase.PLAYING
 	var third_person := _cam.mode == CameraRig.Mode.THIRD_PERSON
-	var playing := _phase == Phase.PLAYING and not _shop.is_open()   # the shop needs a free mouse (third person captures it)
+	# the shop and the crew menu (C) need a free mouse (third person captures it)
+	var playing := _phase == Phase.PLAYING and not _shop.is_open() and not _hud.crew_menu.is_open()
 	if _cursor_dot == null:
 		_cursor_dot = CursorMode.make_image(_cfg["hud"]["cursor"])
-	CursorMode.apply(_cfg["hud"]["cursor"], playing, third_person, _cursor_dot)
-	_hud.os_cursor_dot = CursorMode.uses_custom_image(CursorMode.mode_of(_cfg["hud"]["cursor"]), playing, third_person)
+	# the virtual aim cursor (ADR 0048): entering captures the mouse from where the OS cursor is, leaving puts the OS cursor where the reticle was
+	var want_virtual := CursorMode.uses_virtual_cursor(_leash_allowed(), str(_leash_cfg["method"]), playing, third_person)
+	var back_to := Vector2.INF
+	if want_virtual and not _virtual_on:
+		_aim_leash.begin(get_viewport().get_mouse_position(), get_viewport().get_visible_rect().size)
+	elif _virtual_on and not want_virtual:
+		back_to = _aim_leash.pos
+		_aim_leash.end()
+	_virtual_on = want_virtual
+	CursorMode.apply(_cfg["hud"]["cursor"], playing, third_person, _cursor_dot, want_virtual)
+	_hud.os_cursor_dot = CursorMode.uses_custom_image(CursorMode.mode_of(_cfg["hud"]["cursor"]), playing, third_person, want_virtual)
+	if back_to != Vector2.INF:
+		get_viewport().warp_mouse(back_to)
+	if _leash_debug and (back_to != Vector2.INF or want_virtual != _virtual_was):
+		print("leash-debug: mouse %s (virtual cursor %s), OS cursor warped to %s, viewport %s" % [
+			"captured" if want_virtual else "freed", _aim_leash.pos, back_to, get_viewport().get_visible_rect().size])
+	_virtual_was = want_virtual
+	if not want_virtual:
+		_leashed = Vector2.INF
+		if _aim_at_arg == Vector2.INF:
+			_hud.cursor_override = Vector2.INF
 
 
 # --- input ------------------------------------------------------------------------------------------------------
+
+## The virtual aim cursor ([AimLeash]) is moved here, before the GUI sees the event: the captured pointer's own position is frozen, so
+## the controls under it must not swallow the motion or the clicks (a click goes on to [method _unhandled_input] at once).
+func _input(event: InputEvent) -> void:
+	if not _virtual_on:
+		return
+	if event is InputEventMouseMotion:
+		_aim_leash.on_motion((event as InputEventMouseMotion).relative)
+	elif event is InputEventMouseButton:
+		_unhandled_input(event)
+		get_viewport().set_input_as_handled()
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _phase == Phase.START or _match == null:
@@ -848,8 +922,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if event.is_action_pressed(&"pause"):
-		if _phase == Phase.PLAYING and _shop.is_open():
-			_close_shop()   # Esc closes the shop first
+		if _phase == Phase.PLAYING and _hud.crew_menu.is_open():
+			_close_crew_menu()   # Esc closes the crew menu first
+		elif _phase == Phase.PLAYING and _shop.is_open():
+			_close_shop()   # then the shop
 		elif _phase == Phase.PLAYING:
 			_pause()
 		else:
@@ -891,16 +967,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		_tp_yaw = SimMath.wrap_angle(_tp_yaw + deg_to_rad(motion.relative.x * float(_cfg["camera"]["third_person"]["mouse_deg_per_px"])))
 
 
-## Q / E (`controls.json` `abilities.keys`) queue the ability; 1-3 (`pick_keys`) pick a card while a level-up offer is open (the pick wins over
-## the item slot of the same key; key 4 always uses item 4); in match mode `item_keys` use an inventory slot and `shop_key` toggles the shop.
-## True when the key was used.
+## Q / E (`controls.json` `abilities.keys`) queue the ability; `crew_menu_key` (C) opens / closes the crew menu and, **only while it is open**,
+## 1-3 (`pick_keys`) pick its entry (otherwise those keys are item keys as usual, ADR 0048); in match mode `item_keys` use an inventory slot
+## and `shop_key` toggles the shop. True when the key was used.
 func _handle_ability_key(event: InputEvent) -> bool:
 	var keys: Dictionary = _cfg["controls"]["abilities"]
 	var slot := PlayerController.ability_slot_for(event, keys["keys"])
 	if slot != "":
 		_player.press_ability(slot)
 		return true
-	if not _match.state.tanks[_player_id].crew.offers.is_empty():
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
+			and (event as InputEventKey).physical_keycode == OS.find_keycode_from_string(str(_cfg["controls"]["crew_menu_key"])):
+		_toggle_crew_menu()
+		return true
+	if _hud.crew_menu.is_open():
 		var i := PlayerController.pick_index_for(event, keys["pick_keys"])
 		if i >= 0:
 			_player.queue_pick(i)
@@ -918,6 +998,55 @@ func _handle_ability_key(event: InputEvent) -> bool:
 	return false
 
 
+## C: closes the crew menu, or opens it when a pick waits (the shop closes then), else says there is none.
+func _toggle_crew_menu() -> void:
+	if _hud.crew_menu.is_open():
+		_close_crew_menu()
+		return
+	if _hud.crew_menu.open():
+		_close_shop()
+		_player.release_fire()
+		_apply_mouse_mode()
+	else:
+		_hud.show_toast(str(_cfg["hud"]["crew_menu"]["texts"]["none"]))
+
+
+func _close_crew_menu() -> void:
+	if _hud.crew_menu.is_open():
+		_hud.crew_menu.close()
+		_apply_mouse_mode()
+
+
+## The aim leash switch of the Esc menu: applied at once (the mouse mode follows when the fight resumes) and stored.
+func _on_aim_leash_changed(on: bool) -> void:
+	_leash_on = on
+	UserSettings.write_bool("controls", "aim_leash", on)
+
+
+## True when the leash may act: the setting, and not in the scripted screenshot / demo paths (`--aim-at`, `--demo`).
+func _leash_allowed() -> bool:
+	return _leash_on and not _demo and _aim_at_arg == Vector2.INF
+
+
+## Pulls the aim cursor back inside the leash circle (the own tank's pivot, the gun's max range x `aim_leash.range_factor`): the virtual
+## cursor is clamped in place, the `warp` method warps the visible OS cursor onto the circle. [member _leashed] = the cursor to use this frame.
+func _leash_cursor(own: TankState) -> void:
+	_leashed = Vector2.INF
+	if _cam.mode != CameraRig.Mode.FOLLOW or cursor_override != Vector2.INF or not _leash_allowed() or _phase != Phase.PLAYING:
+		return
+	var warp := not _virtual_on
+	_aim_leash.view = get_viewport().get_visible_rect().size
+	if warp:
+		if str(_leash_cfg["method"]) != CursorMode.LEASH_WARP or Input.mouse_mode != Input.MOUSE_MODE_VISIBLE or _shop.is_open() \
+				or _hud.crew_menu.is_open():
+			return
+		_aim_leash.pos = get_viewport().get_mouse_position()
+	var radius := AimLeash.radius_of(own.def.gun.max_range_m, float(_leash_cfg["range_factor"]))
+	if _aim_leash.leash(_cam.ground_under, func(g: Vector2) -> Vector2: return _cam.screen_of(ViewUtil.v3(g, 0.0)), own.pivot(), radius) and warp:
+		get_viewport().warp_mouse(_aim_leash.pos)
+	_leashed = _aim_leash.pos
+
+
 ## B: closes the open shop, opens it inside the shop radius of the living own tank, else says where to go.
 func _toggle_shop() -> void:
 	if _shop.is_open():
@@ -931,6 +1060,7 @@ func _open_shop() -> bool:
 	var own := _match.state.tanks[_player_id]
 	if own.econ == null or not own.alive or not Shop.in_range(_match.state, own):
 		return false
+	_close_crew_menu()
 	_player.release_fire()
 	_shop.open()
 	_apply_mouse_mode()
@@ -1172,6 +1302,13 @@ func _apply_scripted_abilities(commands: Dictionary) -> void:
 		c.ability_target = c.aim_point
 
 
+## The aim cursor of this frame in viewport px: the test seam, else the leashed one ([member _leashed]), else the real mouse.
+func _frame_cursor() -> Vector2:
+	if cursor_override != Vector2.INF:
+		return cursor_override
+	return _leashed if _leashed != Vector2.INF else get_viewport().get_mouse_position()
+
+
 func _render(alpha: float, delta: float) -> void:
 	var own := _match.state.tanks[_player_id]
 	for t in _match.state.tanks:
@@ -1188,7 +1325,8 @@ func _render(alpha: float, delta: float) -> void:
 	_pm(&"r.smoke_units")
 	var own_pos := _views[_player_id].render_pos(own, alpha)
 	var vp_size := get_viewport().get_visible_rect().size
-	var mouse := cursor_override if cursor_override != Vector2.INF else get_viewport().get_mouse_position()
+	_leash_cursor(own)   # with the camera of the last frame: the look-ahead below follows the leashed cursor
+	var mouse := _frame_cursor()
 	var cursor_ndc := Vector2.INF
 	if _cam.mode == CameraRig.Mode.FOLLOW:
 		if _aim_at_arg != Vector2.INF:   # look toward the fixed aim point
@@ -1205,7 +1343,16 @@ func _render(alpha: float, delta: float) -> void:
 	_pm(&"r.visibility")
 	# the cursor ray with the camera as it is now: the aim point for the next ticks
 	if _cam.mode == CameraRig.Mode.FOLLOW:
+		_leash_cursor(own)   # again with the camera as it is now, so the aim point never lies beyond the circle
+		mouse = _frame_cursor()
+		if _aim_at_arg == Vector2.INF:
+			_hud.cursor_override = _leashed   # the HUD reticle / reload ring follow the same cursor (INF = the real mouse)
 		_cursor_ground = _cam.ground_under(mouse)
+		if _leash_debug and mouse != _leash_debug_last:
+			_leash_debug_last = mouse
+			print("leash-debug: cursor %s virtual %s aim %s dist %.2f radius %.2f mode %d dropped %d" % [mouse, _virtual_on, _cursor_ground,
+				own.pivot().distance_to(_cursor_ground) if _cursor_ground != Vector2.INF else -1.0,
+				AimLeash.radius_of(own.def.gun.max_range_m, float(_leash_cfg["range_factor"])), Input.mouse_mode, _aim_leash.dropped_events])
 		if _aim_at_arg != Vector2.INF:   # screenshots: the aim point and the HUD cursor are fixed on the map point
 			_player.aim_point = _aim_at_arg
 			var at := _cam.screen_of(ViewUtil.v3(_aim_at_arg, 0.0))

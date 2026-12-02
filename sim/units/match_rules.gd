@@ -59,6 +59,17 @@ var fan_spacing_m: float = 0.0
 ## (it fires on the way), so the column behind it closes up and can shoot too.
 var stop_range_frac: float = 1.0
 var aim_tolerance_rad: float = 0.0
+## Wave vehicles and tanks (ADR 0048, [WaveBrain]): a vehicle whose step a tank blocked for `pass_through_ticks` ticks in a row passes through
+## that tank (no collision between them) until their footprints are `pass_clear_m` apart; 0 ticks = it never passes through. Before it
+## gets that far it steers round: it looks `avoid_look_m` ahead along its path (hull grown by `avoid_margin_m`), and when a tank stands there picks the
+## smallest lateral offset (steps of `avoid_step_m`, at most `avoid_max_offset_m`) whose corridor is free, moving sideways at most `avoid_slope` m per m walked.
+var pass_through_ticks: int = 0
+var pass_clear_m: float = 1.0
+var avoid_look_m: float = 0.0
+var avoid_slope: float = 0.5
+var avoid_margin_m: float = 0.5
+var avoid_max_offset_m: float = 0.0
+var avoid_step_m: float = 1.0
 ## Skirmish (ADR 0043, `data/rules/skirmish.json`, [method from_skirmish]): `skirmish` true = the kill-score win, and the layers below
 ## are switched by the file's `features` (a skirmish has no structures or depots at all: [method MatchWorld.setup] builds none). In a lane match they are all on (the defaults) and nothing changes.
 var skirmish: bool = false
@@ -199,6 +210,13 @@ static func from_dict(d: Dictionary, tick_hz: int, waves: String = "normal") -> 
 	r.fan_spacing_m = float(b["fan_spacing_m"])
 	r.stop_range_frac = float(b["stop_range_frac"])
 	r.aim_tolerance_rad = deg_to_rad(float(b["aim_tolerance_deg"]))
+	r.pass_through_ticks = roundi(float(b["pass_through_after_s"]) * hz)
+	r.pass_clear_m = float(b["pass_clear_m"])
+	r.avoid_look_m = float(b["avoid_look_m"])
+	r.avoid_slope = float(b["avoid_slope"])
+	r.avoid_margin_m = float(b["avoid_margin_m"])
+	r.avoid_max_offset_m = float(b["avoid_max_offset_m"])
+	r.avoid_step_m = float(b["avoid_step_m"])
 	return r
 
 

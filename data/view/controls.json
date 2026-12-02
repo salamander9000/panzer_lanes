@@ -1,7 +1,7 @@
 {
   "id": "controls",
   "source": "estimated",
-  "note": "Input tuning. scheme_b = screen-relative WASD: err = angle between the hull heading and the pressed direction; steer ramps up to full at full_steer_deg (zero inside deadband_deg); throttle is full up to slow_start_deg, falls to min_throttle at stop_deg (the hull pivots on the spot for big angles). shop_key = the key that opens / closes the HQ shop (match mode, inside the shop radius). item_keys = the keys of the 4 inventory slots (match mode; while a crew level-up offer is open the keys of pick_keys keep picking cards, the slot of the same key is not used). minimap_key = the key that shows / hides the minimap (OS key name). fps_key = the key that shows / hides the fps readout (PerfOverlay, F5; `perf.json`). abilities.keys = the keys of the two ability slots (OS key names, physical keys; 'Q' = role ability, 'E' = tank ability), pick_keys = the keys of the 1st / 2nd / 3rd card of the crew level-up panel (only while an offer is open).",
+  "note": "Input tuning. scheme_b = screen-relative WASD: err = angle between the hull heading and the pressed direction; steer ramps up to full at full_steer_deg (zero inside deadband_deg); throttle is full up to slow_start_deg, falls to min_throttle at stop_deg (the hull pivots on the spot for big angles). shop_key = the key that opens / closes the HQ shop (match mode, inside the shop radius). item_keys = the keys of the 4 inventory slots (match mode; the same number keys pick a crew skill only while the crew menu is open, see crew_menu_key). minimap_key = the key that shows / hides the minimap (OS key name). fps_key = the key that shows / hides the fps readout (PerfOverlay, F5; `perf.json`). abilities.keys = the keys of the two ability slots (OS key names, physical keys; 'Q' = role ability, 'E' = tank ability), pick_keys = the keys of the 1st / 2nd / 3rd entry of the crew menu (only while it is open; otherwise they are item keys). aim_leash (ADR 0048) = the aim cursor cannot leave a circle of the current gun's max range x range_factor around the own tank (ground plane); enabled_default = the Esc menu option's first value (then kept in user://settings.cfg); method virtual = the mouse is captured and the game keeps the cursor itself (moved by relative motion, clamped, the HUD draws the dot), warp = the OS cursor stays visible and is warped back onto the circle; inset_m = how far inside the circle the cursor is put; max_event_px = a single motion event longer than this is ignored (a pointer jump read as relative motion). crew_menu_key = the key that opens / closes the crew menu (ADR 0048: crew picks wait for the player, no timeout; OS key name, physical key).",
   "scheme_b": {
     "deadband_deg": 4,
     "full_steer_deg": 30,
@@ -12,6 +12,14 @@
   "abilities": {
     "keys": {"Q": "Q", "E": "E"},
     "pick_keys": ["1", "2", "3"]
+  },
+  "crew_menu_key": "C",
+  "aim_leash": {
+    "enabled_default": true,
+    "method": "virtual",
+    "range_factor": 1.10,
+    "inset_m": 0.3,
+    "max_event_px": 400
   },
   "minimap_key": "M",
   "fps_key": "F5",

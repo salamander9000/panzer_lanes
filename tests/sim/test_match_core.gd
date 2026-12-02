@@ -238,24 +238,22 @@ func test_a_wave_vehicle_is_pushed_out_of_a_tank_and_the_tank_stays_put() -> voi
 	assert_eq(hits.size(), 1, "one contact event")
 
 
-func test_a_wave_vehicle_driving_into_a_parked_tank_waits_and_the_tank_never_moves() -> void:
+func test_a_wave_vehicle_driving_into_a_parked_tank_steers_round_it_and_the_tank_never_moves() -> void:
+	# ADR 0048 (was: it waits in front of the tank): a tank on the lane is steered round, the tank is never touched
 	var m := _match([[0, "pz4h"], [1, "m4_75"]], 1, false)
 	SimTestUtil.place(m, 1, Vector2(0, 140), 180.0)
 	SimTestUtil.place(m, 0, Vector2(-40, 0), 90.0)
 	var truck := _on_lane(m, "opel_blitz", 1, -10.0)   # team 1 drives west along the road, towards the tank
+	var swerved := false
 	for i in 300:
 		m.step({})
 		assert_eq(m.state.tanks[0].pos, Vector2(-40, 0), "the tank never moves (tick %d)" % i)
 		assert_false(Collision.sat(m.state.tanks[0].hull_obb().to_poly(), truck.hull_obb().to_poly())["hit"],
 				"the unit is never inside the hull (tick %d)" % i)
-	assert_lt(truck.pos.x, -30.0, "it drove up to the tank")
-	assert_gt(truck.pos.x, -40.0, "and waits in front of it")
-	var stuck_at := truck.path_s
-	_run(m, 30)
-	assert_eq(truck.path_s, stuck_at, "it keeps waiting")
-	m.state.tanks[0].pos = Vector2(-40, 60)   # the tank leaves the lane: the vehicle drives on
-	_run(m, 60)
-	assert_gt(truck.path_s, stuck_at, "and walks on once the way is free")
+		swerved = swerved or absf(truck.pos.y) > 1.0
+	assert_true(swerved, "it swerved round the tank")
+	assert_lt(truck.pos.x, -55.0, "and drove on past it")
+	assert_true(truck.pass_tanks.is_empty(), "without passing through")
 
 
 func test_no_wave_contains_a_truck() -> void:
@@ -578,8 +576,10 @@ func test_tank_shells_and_unit_shells_spare_friendly_units() -> void:
 	var m2 := _match([[0, "pz4h"], [1, "m4_75"]], 1, false)
 	SimTestUtil.place(m2, 0, Vector2(-60, 0), 90.0)
 	SimTestUtil.place(m2, 1, Vector2(0, 140), 180.0)
-	var at := _at(m2, "sdkfz251_22", 0, Vector2(-100, 0), 90.0)
-	var target := _at(m2, "opel_blitz", 1, Vector2(-10, 0), 270.0)
+	var at := _at(m2, "sdkfz251_22", 0, Vector2(-70, 0), 90.0)   # (both stand: ADR 0048, a unit walking on would steer round the tank)
+	at.def.speed_mps = 0.0
+	var target := _at(m2, "opel_blitz", 1, Vector2(-44, 0), 270.0)
+	target.def.speed_mps = 0.0
 	target.path_s = 255.0
 	for i in 250:
 		m2.step({})

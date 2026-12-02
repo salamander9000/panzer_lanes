@@ -821,7 +821,6 @@ func test_crew_ranks_and_a_skill_pick_keep_the_configuration_loadout_and_e() -> 
 	assert_gt(before.max_fwd_mps, plain.defs[0].max_fwd_mps, "the crew rank applies on top of the configuration")
 	var t := m.state.tanks[0]
 	t.crew.offers = ["fast_loader"]
-	t.crew.offer_deadline_tick = 100
 	var cmd := TankCommand.new()
 	cmd.crew_pick = "fast_loader"
 	m.step({0: cmd})
