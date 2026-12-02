@@ -61,6 +61,15 @@ func _sync() -> void:
 			_views.erase(id)
 
 
+## Appends the world position (ground point) of every living vehicle that is drawn now (the fair-view fade keeps the props off them,
+## [FairView]) to [param out].
+func collect_positions(out: PackedVector3Array) -> void:
+	for u in _match.state.units:
+		var v: UnitView = _views.get(u.id)
+		if v != null and u.alive and v.visible:
+			out.append(v.hull_root.position)
+
+
 ## Per frame: places every view from the interpolated state and applies the sight rules.
 func update(alpha: float, delta: float) -> void:
 	_sync()

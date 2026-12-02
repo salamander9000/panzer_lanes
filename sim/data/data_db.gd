@@ -491,8 +491,47 @@ const _MAP_PRISM_LOOKS: PackedStringArray = ["house", "barn", "ruin", "wall", "h
 		"supply", "repair", "observation", "bunker", "pillbox", "sandbags", "tank_traps"]
 const _MAP_STRUCTURE_LOOKS: PackedStringArray = ["bunker", "pillbox", "sandbags", "tank_traps"]
 
+## The ground layers of `world.json` `map.terrain.layers` (the terrain shader's order; `grass` is the base, the rest are painted).
+const _TERRAIN_LAYERS: PackedStringArray = ["grass", "field", "dirt", "mud", "road", "forest", "village", "rock"]
+const _TERRAIN_LAYER_SCHEMA: Dictionary = {
+	"albedo": "str", "normal": "str", "scale_m": "pos", "roughness": "frac", "normal_strength": "nonneg", "tint": "color",
+	"saturation": "nonneg", "brightness": "nonneg", "contrast": "nonneg", "fallback_color": "color",
+}
+
 const _VIEW_WORLD_SCHEMA: Dictionary = {
 	"map": {
+		"terrain": {
+			"enabled": "bool",
+			"splat": {
+				"px_per_m": "pos", "max_px": "int+", "edge_soft_m": "pos",
+				"decals": "obj",
+				"lane": {"margin_m": "nonneg", "margin_layer": "str", "margin_strength": "frac", "road_layer": "str", "road_strength": "frac"},
+				"bank": {"width_m": "pos", "layer": "str", "strength": "frac"},
+				"scree": {"width_m": "pos", "layer": "str", "strength": "frac"},
+				"water": {"deep_m": "pos", "shore_m": "nonneg"},
+			},
+			"layers": "obj",
+			"macro": {"texture": "str", "scale_m": "pos", "gain": "pos", "strength": "nonneg", "detail_scale_m": "pos", "detail_strength": "nonneg"},
+			"edge": {"scale_m": "pos", "distort_m": "nonneg", "breakup": "nonneg"},
+			"patches": {"scale_m": "pos", "threshold": "frac", "softness": "nonneg", "strength": "frac"},
+			"grade": {"saturation": "nonneg", "brightness": "nonneg", "contrast": "nonneg"},
+			"outer": {"tint": "color"},
+		},
+		"water_shader": {
+			"normal_texture": "str", "noise_texture": "str", "shallow_color": "color", "deep_color": "color", "foam_color": "color",
+			"opacity_shallow": "frac", "opacity_deep": "frac", "scale_m": "pos", "speed_mps": "vec2", "normal_strength": "nonneg",
+			"roughness": "frac", "specular": "frac", "shore_foam": "frac", "noise_tint": "nonneg",
+		},
+		"cliff": {
+			"enabled": "bool", "segment_m": "pos", "row_m": "pos", "inset_max_m": "nonneg", "foot_inset_frac": "frac", "noise_scale_m": "pos",
+			"top_bump_m": "nonneg", "top_rings": "int+", "rock_scale_m": "pos", "normal_strength": "nonneg", "tint": "color",
+			"tint_var": "frac", "foot_dark": "frac", "foot_dark_m": "pos", "top_grass": "frac", "top_grass_scale_m": "pos", "top_start": "frac", "top_rock_max": "frac",
+			"triplanar_sharpness": "pos",
+		},
+		"fair_view": {
+			"enabled": "bool", "max_units": "int+", "radius_m": "pos", "inner_frac": "frac", "min_height_m": "nonneg",
+			"unit_height_m": "nonneg", "front_margin_m": "nonneg",
+		},
 		"water": {"color": "color", "y_m": "nonneg"},
 		"lane": {
 			"color": "color",
@@ -2076,6 +2115,7 @@ func _check_world_map(d: Dictionary, rel: String) -> void:
 				_err(rel, entry_path + ".footprint_m", "both sides must be above 0, got %s" % _describe(fp))
 			if path == "structures" and entry.get("model") is String and not ResourceLoader.exists(String(entry["model"])):
 				_err(rel, entry_path + ".model", "model file '%s' not found" % entry["model"])
+	_check_world_terrain(m as Dictionary, rel)
 	var tree: Variant = (m as Dictionary).get("tree")
 	if tree is Dictionary and (tree as Dictionary).get("canopy_colors") is Array:
 		var colors: Array = tree["canopy_colors"]
@@ -2083,6 +2123,59 @@ func _check_world_map(d: Dictionary, rel: String) -> void:
 			_err(rel, "map.tree.canopy_colors", "needs at least one colour")
 		for i in colors.size():
 			_check_value(colors[i], "color", rel, "map.tree.canopy_colors[%d]" % i)
+
+
+## `world.json` `map.terrain`: every ground layer has its texture / grading entry, every ground look its decal entry (a known layer, a
+## `strength`, an optional `water_depth` for a ford), the lane / bank / scree layers exist, the shore is narrower than the deep water.
+## (A texture file that is missing is not an error: the view falls back to a placeholder.)
+func _check_world_terrain(m: Dictionary, rel: String) -> void:
+	var t: Variant = m.get("terrain")
+	if not (t is Dictionary):
+		return
+	var layers: Variant = (t as Dictionary).get("layers")
+	if layers is Dictionary:
+		for id: String in _TERRAIN_LAYERS:
+			var entry: Variant = (layers as Dictionary).get(id)
+			if not (entry is Dictionary):
+				_err(rel, "map.terrain.layers." + id, "expected an object, got %s" % _describe(entry))
+				continue
+			_check_obj(entry, _TERRAIN_LAYER_SCHEMA, rel, "map.terrain.layers." + id)
+		for id: String in layers:
+			if not _TERRAIN_LAYERS.has(id):
+				_err(rel, "map.terrain.layers." + id, "unknown layer (one of %s)" % ", ".join(_TERRAIN_LAYERS))
+	else:
+		_err(rel, "map.terrain.layers", "missing required object (one entry per %s)" % ", ".join(_TERRAIN_LAYERS))
+	var splat: Variant = (t as Dictionary).get("splat")
+	if not (splat is Dictionary):
+		return
+	var decals: Variant = (splat as Dictionary).get("decals")
+	if decals is Dictionary:
+		for look: String in _GROUND_LOOKS.split("|"):
+			var d: Variant = (decals as Dictionary).get(look)
+			if not (d is Dictionary):
+				_err(rel, "map.terrain.splat.decals." + look, "expected an object {layer, strength}, got %s" % _describe(d))
+				continue
+			_check_obj(d, {"layer": "str", "strength": "frac", "water_depth?": "frac"}, rel, "map.terrain.splat.decals." + look)
+			_check_painted_layer(d.get("layer"), rel, "map.terrain.splat.decals.%s.layer" % look)
+		for look: String in decals:
+			if not _GROUND_LOOKS.split("|").has(look):
+				_err(rel, "map.terrain.splat.decals." + look, "unknown ground look (one of %s)" % _GROUND_LOOKS.replace("|", ", "))
+	else:
+		_err(rel, "map.terrain.splat.decals", "missing required object (one entry per ground look)")
+	for key: String in ["lane.margin_layer", "lane.road_layer", "bank.layer", "scree.layer"]:
+		var parts := key.split(".")
+		var node: Variant = (splat as Dictionary).get(parts[0])
+		if node is Dictionary:
+			_check_painted_layer((node as Dictionary).get(parts[1]), rel, "map.terrain.splat." + key)
+	var water: Variant = (splat as Dictionary).get("water")
+	if water is Dictionary and _is_num(water.get("deep_m")) and _is_num(water.get("shore_m")) \
+			and float(water["shore_m"]) >= float(water["deep_m"]):
+		_err(rel, "map.terrain.splat.water.shore_m", "must be below deep_m")
+
+
+func _check_painted_layer(v: Variant, rel: String, path: String) -> void:
+	if typeof(v) != TYPE_STRING or not _TERRAIN_LAYERS.has(v) or v == "grass":
+		_err(rel, path, "must be a painted ground layer (one of %s; grass is the rest)" % ", ".join(_TERRAIN_LAYERS.slice(1)))
 
 
 ## `hud.json` `ability_ui`: `texts` values are strings, every `icons.<id>` has a known `shape`.

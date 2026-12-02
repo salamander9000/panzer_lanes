@@ -1,17 +1,54 @@
 class_name WorldView
 extends Node3D
-## Greybox arena built from the sim's [MapDef]: grid ground, a darker outer plane, boundary bars, obstacles extruded
-## from their polygons (`low` ~1 m, `high` ~6 m; heights and colours in `data/view/world.json`). Obstacles with a `look`
-## (and the ground decals, lanes, water, trees, structures and objectives of the bigger maps) are drawn by [MapView].
+## The arena built from the sim's [MapDef]: the textured terrain ([TerrainView]; the greybox grid and a darker outer plane when
+## `map.terrain.enabled` is false), boundary bars, obstacles extruded from their polygons (`low` ~1 m, `high` ~6 m; heights and colours in
+## `data/view/world.json`). Obstacles with a `look` (and the cliffs, trees, structures and objectives of the bigger maps) are drawn by [MapView].
 
 
-## The [MapView] of the map (terrain decals, structures, objective rings); set by [method build].
+## The [MapView] of the map (cliffs, props, structures, objective rings); set by [method build].
 var map_view: MapView = null
+## The [TerrainView] (textured ground + water); null when `map.terrain.enabled` is false (the greybox grid then).
+var terrain: TerrainView = null
 
 
 func build(map: MapDef, cfg: Dictionary) -> void:
 	var size := map.bounds_max - map.bounds_min
 	var centre := (map.bounds_min + map.bounds_max) * 0.5
+	if bool(cfg["map"]["terrain"]["enabled"]):
+		terrain = TerrainView.new()
+		terrain.name = "TerrainView"
+		add_child(terrain)
+		terrain.build(map, cfg)   # the textured ground + water over the map and its margin replaces the grid and the outer plane
+	else:
+		_build_greybox_ground(map, cfg, size, centre)
+	_build_boundary(map, cfg["boundary"])
+	var o: Dictionary = cfg["obstacles"]
+	map_view = MapView.new()
+	map_view.name = "MapView"
+	add_child(map_view)
+	map_view.build(map, cfg["map"])
+	var plain_mat: ShaderMaterial = null
+	for ob in map.obstacles:
+		if MapView.handles(ob.look, cfg["map"]):
+			continue   # drawn by the MapView (merged prisms, trees, structures)
+		var low := not ob.high
+		var h := float(o["low_height_m"]) if low else float(o["high_height_m"])
+		var wall := ViewUtil.color(o["low_color"] if low else o["high_color"])
+		var roof := wall if low else ViewUtil.color(o["roof_color"])
+		var mi := MeshInstance3D.new()
+		mi.name = ob.id
+		mi.mesh = extrude(ob.poly, h, wall, roof)
+		if low or not FairView.is_enabled():
+			mi.material_override = ViewUtil.lit(Color.WHITE)
+			(mi.material_override as StandardMaterial3D).vertex_color_use_as_albedo = true
+		else:   # a tall plain obstacle (the arena's 6 m blocks) fades in front of a unit like the houses do; its colours are not sRGB
+			if plain_mat == null:
+				plain_mat = FairView.prop_material(false)
+			mi.material_override = plain_mat
+		add_child(mi)
+
+
+func _build_greybox_ground(map: MapDef, cfg: Dictionary, size: Vector2, centre: Vector2) -> void:
 	var g: Dictionary = cfg["ground"]
 	# outer plane (below the playable ground so the edge reads)
 	var outer := MeshInstance3D.new()
@@ -34,25 +71,6 @@ func build(map: MapDef, cfg: Dictionary) -> void:
 	ground.material_override = mat
 	ground.position = ViewUtil.v3(centre)
 	add_child(ground)
-	_build_boundary(map, cfg["boundary"])
-	var o: Dictionary = cfg["obstacles"]
-	map_view = MapView.new()
-	map_view.name = "MapView"
-	add_child(map_view)
-	map_view.build(map, cfg["map"])
-	for ob in map.obstacles:
-		if MapView.handles(ob.look, cfg["map"]):
-			continue   # drawn by the MapView (merged prisms, trees, structures)
-		var low := not ob.high
-		var h := float(o["low_height_m"]) if low else float(o["high_height_m"])
-		var wall := ViewUtil.color(o["low_color"] if low else o["high_color"])
-		var roof := wall if low else ViewUtil.color(o["roof_color"])
-		var mi := MeshInstance3D.new()
-		mi.name = ob.id
-		mi.mesh = extrude(ob.poly, h, wall, roof)
-		mi.material_override = ViewUtil.lit(Color.WHITE)
-		(mi.material_override as StandardMaterial3D).vertex_color_use_as_albedo = true
-		add_child(mi)
 
 
 ## Prism over a convex polygon: walls in [param wall_color], flat top in [param roof_color] (vertex colours).

@@ -229,7 +229,9 @@ func test_map_view_draws_front_01_in_few_meshes() -> void:
 	assert_gt(trees, 40, "front_01 has woods")
 	assert_eq((mv.get_node("Canopies") as MultiMeshInstance3D).multimesh.instance_count, trees)
 	assert_eq((mv.get_node("Trunks") as MultiMeshInstance3D).multimesh.instance_count, trees)
-	assert_not_null(mv.get_node("Ground"))
+	assert_null(mv.get_node_or_null("Ground"), "the splat of the terrain replaces the flat decals, strips and water")
+	assert_not_null(wv.get_node("TerrainView/Terrain"))
+	assert_not_null(mv.get_node("Cliffs"))
 	assert_not_null(mv.get_node("Solid"))
 	assert_eq(plain, 0, "every obstacle of front_01 has a drawn look")
 	assert_not_null(mv.get_node("Objectives/Rings"))
@@ -270,6 +272,8 @@ func test_map_view_draws_every_shipped_map_and_leaves_the_arena_alone() -> void:
 	for ob in arena.obstacles:
 		assert_not_null(wv2.get_node_or_null(NodePath(ob.id)), "%s keeps its own prism" % ob.id)
 	assert_null(wv2.get_node("MapView").get_node_or_null("Ground"), "no ground decals on the arena")
+	assert_not_null(wv2.get_node("TerrainView/Terrain"), "the arena gets the terrain too (grass and some dirt)")
+	assert_null(wv2.get_node("MapView").get_node_or_null("Cliffs"), "no cliffs on the arena")
 
 
 # --- the none opponent ---------------------------------------------------------------------------------------

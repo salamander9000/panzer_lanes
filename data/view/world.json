@@ -1,7 +1,7 @@
 {
   "id": "world",
   "source": "estimated",
-  "note": "Greybox look of the duel arena and the tanks. Obstacle heights: the sim has none (it only knows low / high), so they live here. Tank colours are chosen by the tank's side in tanks/<side>/.",
+  "note": "Greybox look of the duel arena and the tanks (terrain, water, cliff and fair_view keys: see map.note). Obstacle heights: the sim has none (it only knows low / high), so they live here. Tank colours are chosen by the tank's side in tanks/<side>/.",
   "ground": {
     "color": [
       0.36,
@@ -57,7 +57,7 @@
     ]
   },
   "map": {
-    "note": "Greybox look of the maps beyond plain obstacles (game/view/map_view.gd, objective_view.gd). Heights come from the sim (obstacle height_m), never from here; a look without an entry in looks / structures falls back to the plain obstacle prism. ground_looks = flat decals (y_m above the ground plane; later layers draw above). water = the flat water surface. lane = the road strip along each lane (miter_limit x half width caps sharp corners) and its name lying on the road at_frac / 1-at_frac of the way (pixel_size = metres per font pixel). looks = wall / roof colour per obstacle look; team_roof tints the roof with the colour of the objective ring the building stands in (mix = objective.roof_team_mix). structures = glb placed at the obstacle footprint: footprint_m / height_m = the model's placement footprint and height (design/specs/art_style.md structures); the model is scaled to the footprint (structure_aspect_slack: how much worse in log aspect ratio an orientation may fit and still be chosen when it faces the map centre) but never taller than height_m x structure_height_slack of the obstacle, and turns to face the map centre. tree = trunk cylinder + cone canopy (MultiMesh) sized from the obstacle footprint (canopy radius = mean corner radius x canopy_radius_mult, canopy_frac of the height_m is cone, size_var = +-fraction by id hash). objective = ring of radius_m (the label sits label_north_frac x radius_m north of the centre, so it is not hidden under a tank standing in the ring) (ring_width_m wide) + faint fill in team_colors (key 0 / 1 / neutral), labels keep their screen size (fixed size: pixel_size relative to the 1080 px canvas); kinds.<kind>: prefix, font_size, label_height_m, label_alpha, alpha_mul (subtle spawn / bunker rings). All values estimated, greybox. fountain (ADR 0042) = the HQ heal radius (rules/match.json fountain.radius_m) as a dashed ring in the team colour: ring_width_m, ring_alpha, fill_alpha, dashes x dash_frac of each slot drawn, y_m. structure_destroyed: a destroyed prism structure (the HQ) keeps prism_height_frac of its height and is multiplied by prism_tint; a glb structure shows its hidden Wreck mesh instead.",
+    "note": "Greybox look of the maps beyond plain obstacles (game/view/map_view.gd, objective_view.gd). Heights come from the sim (obstacle height_m), never from here; a look without an entry in looks / structures falls back to the plain obstacle prism. ground_looks = flat decals (y_m above the ground plane; later layers draw above). water = the flat water surface. lane = the road strip along each lane (miter_limit x half width caps sharp corners) and its name lying on the road at_frac / 1-at_frac of the way (pixel_size = metres per font pixel). looks = wall / roof colour per obstacle look; team_roof tints the roof with the colour of the objective ring the building stands in (mix = objective.roof_team_mix). structures = glb placed at the obstacle footprint: footprint_m / height_m = the model's placement footprint and height (design/specs/art_style.md structures); the model is scaled to the footprint (structure_aspect_slack: how much worse in log aspect ratio an orientation may fit and still be chosen when it faces the map centre) but never taller than height_m x structure_height_slack of the obstacle, and turns to face the map centre. tree = trunk cylinder + cone canopy (MultiMesh) sized from the obstacle footprint (canopy radius = mean corner radius x canopy_radius_mult, canopy_frac of the height_m is cone, size_var = +-fraction by id hash). objective = ring of radius_m (the label sits label_north_frac x radius_m north of the centre, so it is not hidden under a tank standing in the ring) (ring_width_m wide) + faint fill in team_colors (key 0 / 1 / neutral), labels keep their screen size (fixed size: pixel_size relative to the 1080 px canvas); kinds.<kind>: prefix, font_size, label_height_m, label_alpha, alpha_mul (subtle spawn / bunker rings). All values estimated, greybox. fountain (ADR 0042) = the HQ heal radius (rules/match.json fountain.radius_m) as a dashed ring in the team colour: ring_width_m, ring_alpha, fill_alpha, dashes x dash_frac of each slot drawn, y_m. structure_destroyed: a destroyed prism structure (the HQ) keeps prism_height_frac of its height and is multiplied by prism_tint; a glb structure shows its hidden Wreck mesh instead. terrain (task map-assets; game/view/terrain_view.gd, terrain_splat.gd, shaders/terrain.gdshader): enabled = the textured terrain (one ground mesh over the bounds + ground.outer_margin_m, replaces the greybox grid and the flat decal / lane / water meshes; false = the old greybox). splat = the splat map rasterised at load from the map data (px_per_m, at most max_px on the long side; edge_soft_m = soft border; decals = per ground look the layer it paints + strength, water_depth marks a ford = shallow water; lane = road along every lane with a dirt margin; bank = mud around water; scree = rock round cliffs; water.deep_m / shore_m = depth ramp). layers (grass, field, dirt, mud, road, forest, village, rock): albedo / normal file (a missing file falls back to a generated placeholder tinted by fallback_color), scale_m = metres per tile, roughness, normal_strength, and the grading knobs tint (linear multiplier), saturation, brightness, contrast per layer; grade = the same for the whole ground; macro = big-area brightness noise (scale_m, gain, strength, detail_*); edge = noise offset of the splat borders (distort_m) and breakup of the soft rim; patches = grass turns to dirt patches by noise (maps without ground data still get some dirt); outer.tint = multiplier of the ground outside the bounds. water_shader = water drawn by the terrain shader from the splat depth: colours, ripple normal / noise textures scrolling at speed_mps over scale_m tiles, opacity shallow / deep (a ford shows the road bed), shore_foam, noise_tint. cliff = the procedural rock of terrain: cliff obstacles (game/view/cliff_mesh.gd): segment_m x row_m grid, noise moves vertices INWARD only (inset_max_m, foot_inset_frac of it at the foot), top_bump_m unevenness of the top (top_rings), rock_scale_m / triplanar_sharpness / normal_strength / tint (+- tint_var by id hash), foot_dark over foot_dark_m, top_grass share on the top. fair_view = the occlusion fade of tall props (game/view/fair_view.gd, shaders/fair_view.gdshaderinc): the player's visible units (at most max_units, fog of war respected) keep a screen circle of radius_m (at the unit's depth, centred unit_height_m above it, solid inside inner_frac of it) free of prop fragments higher than min_height_m that lie at least front_margin_m closer to the camera than the unit; dithered, no transparency.",
     "ground_looks": {
       "field": {"color": [0.46, 0.48, 0.25, 1.0], "y_m": 0.02},
       "village": {"color": [0.5, 0.46, 0.38, 1.0], "y_m": 0.025},
@@ -68,6 +68,80 @@
       "bridge": {"color": [0.45, 0.34, 0.22, 1.0], "y_m": 0.06}
     },
     "water": {"color": [0.17, 0.4, 0.62, 1.0], "y_m": 0.04},
+    "terrain": {
+      "enabled": true,
+      "splat": {
+        "px_per_m": 2.0,
+        "max_px": 640,
+        "edge_soft_m": 2.5,
+        "decals": {
+          "field": {"layer": "field", "strength": 1.0},
+          "village": {"layer": "village", "strength": 1.0},
+          "woods_floor": {"layer": "forest", "strength": 1.0},
+          "mud": {"layer": "mud", "strength": 1.0},
+          "road": {"layer": "road", "strength": 1.0},
+          "bridge": {"layer": "road", "strength": 1.0},
+          "ford": {"layer": "dirt", "strength": 0.7, "water_depth": 0.4}
+        },
+        "lane": {"margin_m": 5.0, "margin_layer": "dirt", "margin_strength": 0.75, "road_layer": "road", "road_strength": 1.0},
+        "bank": {"width_m": 6.0, "layer": "mud", "strength": 1.0},
+        "scree": {"width_m": 5.0, "layer": "rock", "strength": 1.0},
+        "water": {"deep_m": 9.0, "shore_m": 1.2}
+      },
+      "layers": {
+        "grass": {"albedo": "res://assets/textures/world/ground/grass_albedo.png", "normal": "res://assets/textures/world/ground/grass_normal.png", "scale_m": 3.0, "roughness": 0.92, "normal_strength": 1.0, "tint": [0.9, 1.0, 0.97], "saturation": 0.95, "brightness": 0.88, "contrast": 1.0, "fallback_color": [0.29, 0.34, 0.22]},
+        "field": {"albedo": "res://assets/textures/world/ground/field_albedo.png", "normal": "res://assets/textures/world/ground/field_normal.png", "scale_m": 4.0, "roughness": 0.9, "normal_strength": 1.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "brightness": 1.0, "contrast": 1.0, "fallback_color": [0.37, 0.32, 0.24]},
+        "dirt": {"albedo": "res://assets/textures/world/ground/dirt_albedo.png", "normal": "res://assets/textures/world/ground/dirt_normal.png", "scale_m": 3.0, "roughness": 0.88, "normal_strength": 1.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "brightness": 1.0, "contrast": 1.0, "fallback_color": [0.41, 0.36, 0.29]},
+        "mud": {"albedo": "res://assets/textures/world/ground/mud_albedo.png", "normal": "res://assets/textures/world/ground/mud_normal.png", "scale_m": 3.0, "roughness": 0.6, "normal_strength": 1.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "brightness": 1.0, "contrast": 1.0, "fallback_color": [0.26, 0.22, 0.17]},
+        "road": {"albedo": "res://assets/textures/world/ground/road_albedo.png", "normal": "res://assets/textures/world/ground/road_normal.png", "scale_m": 4.0, "roughness": 0.85, "normal_strength": 1.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "brightness": 0.88, "contrast": 1.0, "fallback_color": [0.46, 0.42, 0.35]},
+        "forest": {"albedo": "res://assets/textures/world/ground/forest_floor_albedo.png", "normal": "res://assets/textures/world/ground/forest_floor_normal.png", "scale_m": 4.0, "roughness": 0.9, "normal_strength": 1.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "brightness": 1.0, "contrast": 1.0, "fallback_color": [0.24, 0.23, 0.16]},
+        "village": {"albedo": "res://assets/textures/world/ground/yard_albedo.png", "normal": "res://assets/textures/world/ground/yard_normal.png", "scale_m": 5.0, "roughness": 0.85, "normal_strength": 1.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "brightness": 0.85, "contrast": 1.0, "fallback_color": [0.43, 0.4, 0.34]},
+        "rock": {"albedo": "res://assets/textures/world/ground/rock_albedo.png", "normal": "res://assets/textures/world/ground/rock_normal.png", "scale_m": 10.0, "roughness": 0.85, "normal_strength": 1.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "brightness": 1.0, "contrast": 1.0, "fallback_color": [0.44, 0.43, 0.4]}
+      },
+      "macro": {"texture": "res://assets/textures/world/ground/macro_noise.png", "scale_m": 200.0, "gain": 3.5, "strength": 0.3, "detail_scale_m": 29.0, "detail_strength": 0.15},
+      "edge": {"scale_m": 13.0, "distort_m": 3.0, "breakup": 0.4},
+      "patches": {"scale_m": 60.0, "threshold": 0.6, "softness": 0.14, "strength": 0.45},
+      "grade": {"saturation": 0.95, "brightness": 0.95, "contrast": 1.0},
+      "outer": {"tint": [0.5, 0.52, 0.46]}
+    },
+    "water_shader": {
+      "normal_texture": "res://assets/textures/world/water/water_normal.png",
+      "noise_texture": "res://assets/textures/world/water/water_noise.png",
+      "shallow_color": [0.2, 0.34, 0.33, 1.0],
+      "deep_color": [0.09, 0.19, 0.22, 1.0],
+      "foam_color": [0.55, 0.6, 0.55, 1.0],
+      "opacity_shallow": 0.6,
+      "opacity_deep": 0.96,
+      "scale_m": 10.0,
+      "speed_mps": [0.22, 0.14],
+      "normal_strength": 0.7,
+      "roughness": 0.22,
+      "specular": 0.6,
+      "shore_foam": 0.2,
+      "noise_tint": 0.18
+    },
+    "cliff": {
+      "enabled": true,
+      "segment_m": 3.0,
+      "row_m": 2.5,
+      "inset_max_m": 1.6,
+      "foot_inset_frac": 0.1,
+      "noise_scale_m": 9.0,
+      "top_bump_m": 0.5,
+      "top_rings": 4,
+      "rock_scale_m": 6.0,
+      "normal_strength": 1.0,
+      "tint": [1.0, 1.0, 1.0],
+      "tint_var": 0.12,
+      "foot_dark": 0.25,
+      "foot_dark_m": 3.0,
+      "top_grass": 0.8,
+      "top_rock_max": 0.4,
+      "top_grass_scale_m": 28.0,
+      "top_start": 0.6,
+      "triplanar_sharpness": 4.0
+    },
+    "fair_view": {"enabled": true, "max_units": 32, "radius_m": 7.0, "inner_frac": 0.55, "min_height_m": 1.5, "unit_height_m": 1.0, "front_margin_m": 0.5},
     "lane": {
       "color": [0.52, 0.47, 0.38, 1.0],
       "y_m": 0.045,

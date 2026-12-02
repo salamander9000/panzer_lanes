@@ -774,6 +774,7 @@ func _teardown_match() -> void:
 	_parked.clear()
 	_depot_seen.clear()
 	_views.clear()
+	FairView.set_units(PackedVector3Array())   # no match: nobody to keep clear
 	_match = null
 
 
@@ -1337,8 +1338,15 @@ func _render(alpha: float, delta: float) -> void:
 			cursor_ndc = (mouse - vp_size * 0.5) / (vp_size * 0.5)
 	_cam.update(delta, own_pos, cursor_ndc, _precise_held, _tp_yaw, vp_size)
 	_pm(&"r.camera")
+	var fade_units := PackedVector3Array()   # the units the player sees now: tall props dither out in front of them (FairView)
 	for t in _match.state.tanks:
-		_views[t.id].apply_visibility(_sight.tank_shown(t))
+		var shown := _sight.tank_shown(t)
+		_views[t.id].apply_visibility(shown)
+		if shown and t.alive:
+			fade_units.append(ViewUtil.v3(_views[t.id].render_pos(t, alpha)))
+	if _units != null:
+		_units.collect_positions(fade_units)
+	FairView.set_units(fade_units, ViewUtil.v3(own_pos))
 	_hitboxes.update(_match.state.tanks, _views, alpha)
 	_pm(&"r.visibility")
 	# the cursor ray with the camera as it is now: the aim point for the next ticks

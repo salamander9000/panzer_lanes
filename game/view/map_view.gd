@@ -1,10 +1,12 @@
 class_name MapView
 extends Node3D
-## The greybox terrain of a map beyond the plain obstacles of [WorldView]: ground decals (roads, fields, village, woods floor,
-## fords, the bridge deck), the lane road strips with their names, water, cliffs, houses, walls, hedges, bridge rails, trees (one
-## MultiMesh), structures (the `assets/models/structures` glbs fitted to the obstacle footprint) and the objective rings
-## ([ObjectiveView]). Static pieces are merged into a few meshes ([MeshBatch]). Heights come from the sim (`ObstacleDef.height_m`),
-## colours and model paths from `data/view/world.json` `map`. Rules: none; it only draws what the [MapDef] says.
+## The map beyond the plain obstacles of [WorldView]: the lane names (on the road), cliffs ([CliffMesh], procedural rock), houses, walls,
+## hedges, bridge rails (vertex-colour prisms in a few merged meshes, [MeshBatch]), trees (one MultiMesh), structures (the
+## `assets/models/structures` glbs fitted to the obstacle footprint) and the objective rings ([ObjectiveView]). The ground, roads, fords and
+## water are the [TerrainView]'s (built by [WorldView]); with `map.terrain.enabled` false the old flat decals / road strips / water come
+## back. The tall props (prisms, tree canopies, cliffs) share the fair-view fade ([FairView]: they dither out in front of a visible unit).
+## Heights come from the sim (`ObstacleDef.height_m`), colours and model paths from `data/view/world.json` `map`. Rules: none; it only
+## draws what the [MapDef] says.
 
 ## The objective rings and labels (depot rings change colour in match mode, [method ObjectiveView.set_depot]).
 var objectives: ObjectiveView = null
@@ -14,6 +16,7 @@ var _map: MapDef = null
 var _structure_ids: Dictionary = {}    # obstacle ids of the hq / bunker objectives (match structures)
 var _structure_nodes: Dictionary = {}  # obstacle id -> Node3D (the placed glb, or the separate prism of a structure)
 var _team_mats: Dictionary = {}        # obstacle id -> Array of the copied TeamMarker materials
+var _prop_mat: ShaderMaterial = null   # the shared prop material (vertex colours + the fair-view fade)
 
 
 ## True when [param look] is drawn here (a look with an entry in `map.looks`, `map.structures`, or `tree`); an obstacle with
@@ -34,23 +37,32 @@ func build(map: MapDef, map_cfg: Dictionary) -> void:
 	for o in map.objectives:
 		if o.kind == &"hq" or o.kind == &"bunker":
 			_structure_ids[o.id] = o
-	var flat := MeshBatch.new()      # decals, water, lanes: lit, no shadow
+	var flat := MeshBatch.new()      # decals, water, lanes: lit, no shadow (only without a terrain)
 	var solid := MeshBatch.new()     # prisms: lit, cast shadows
-	_build_ground(flat)
-	_build_water(flat)
-	_build_lanes(flat)
+	var terrain := bool((_cfg["terrain"] as Dictionary)["enabled"])   # the splat of the TerrainView replaces the flat decals / road strips / water
+	FairView.setup(_cfg["fair_view"])
+	_prop_mat = FairView.prop_material()
+	if not terrain:
+		_build_ground(flat)
+		_build_water(flat)
+	_build_lanes(flat, not terrain)
 	var trees: Array[ObstacleDef] = []
+	var cliffs: Array[ObstacleDef] = []
+	var cliff_on := bool((_cfg["cliff"] as Dictionary)["enabled"])
 	for ob in map.obstacles:
 		if not handles(ob.look, _cfg):
 			continue
-		if ob.look == "tree":
+		if ob.terrain == &"cliff" and cliff_on:
+			cliffs.append(ob)
+		elif ob.look == "tree":
 			trees.append(ob)
 		elif (_cfg["structures"] as Dictionary).has(ob.look):
 			_place_structure(ob, solid)
 		else:
 			_add_prism(ob, solid)
 	_add_mesh(flat, false, "Ground")
-	_add_mesh(solid, true, "Solid")
+	_add_mesh(solid, true, "Solid", _prop_mat)
+	_build_cliffs(cliffs)
 	_build_trees(trees)
 	objectives = ObjectiveView.new()
 	objectives.name = "Objectives"
@@ -58,17 +70,20 @@ func build(map: MapDef, map_cfg: Dictionary) -> void:
 	objectives.build(map, _cfg)
 
 
-func _add_mesh(batch: MeshBatch, shadows: bool, node_name: String) -> void:
+func _add_mesh(batch: MeshBatch, shadows: bool, node_name: String, prop_mat: Material = null) -> void:
 	var mesh := batch.build()
 	if mesh == null:
 		return
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
 	mi.mesh = mesh
-	var mat := ViewUtil.lit(Color.WHITE)
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true   # the data colours are sRGB like every other colour in data/view
-	mi.material_override = mat
+	if prop_mat != null:
+		mi.material_override = prop_mat
+	else:
+		var mat := ViewUtil.lit(Color.WHITE)
+		mat.vertex_color_use_as_albedo = true
+		mat.vertex_color_is_srgb = true   # the data colours are sRGB like every other colour in data/view
+		mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
@@ -97,12 +112,13 @@ func _build_water(flat: MeshBatch) -> void:
 		flat.add_flat_polygon(ob.poly.points, float(w["y_m"]), ViewUtil.color(w["color"]))
 
 
-func _build_lanes(flat: MeshBatch) -> void:
+func _build_lanes(flat: MeshBatch, strips: bool) -> void:
 	var lane_cfg: Dictionary = _cfg["lane"]
 	var col := ViewUtil.color(lane_cfg["color"])
 	for lane in _map.lanes:
-		var edges := MapMath.strip_outline(lane.points, lane.width_m * 0.5, float(lane_cfg["miter_limit"]))
-		flat.add_flat_strip(edges[0], edges[1], float(lane_cfg["y_m"]), col)
+		if strips:   # without a terrain splat the road is a flat strip
+			var edges := MapMath.strip_outline(lane.points, lane.width_m * 0.5, float(lane_cfg["miter_limit"]))
+			flat.add_flat_strip(edges[0], edges[1], float(lane_cfg["y_m"]), col)
 		_add_lane_names(lane, lane_cfg["name"])
 
 
@@ -151,10 +167,7 @@ func _add_prism(ob: ObstacleDef, solid: MeshBatch) -> void:
 		var mi := MeshInstance3D.new()
 		mi.name = ob.id
 		mi.mesh = WorldView.extrude(ob.poly, ob.height_m, wall, roof)
-		var mat := ViewUtil.lit(Color.WHITE)
-		mat.vertex_color_use_as_albedo = true
-		mat.vertex_color_is_srgb = true
-		mi.material_override = mat
+		mi.material_override = _prop_mat.duplicate() as ShaderMaterial   # its own copy: the destroyed look tints just this one
 		add_child(mi)
 		_structure_nodes[ob.id] = mi
 		return
@@ -177,7 +190,7 @@ func mark_destroyed(obstacle_id: String) -> bool:
 	var d: Dictionary = _cfg["structure_destroyed"]
 	if n is MeshInstance3D:
 		n.scale.y = float(d["prism_height_frac"])
-		((n as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = ViewUtil.color(d["prism_tint"])
+		ViewUtil.set_tint((n as MeshInstance3D).material_override, ViewUtil.color(d["prism_tint"]))
 		return true
 	var wreck := n.find_child("Wreck", true, false) as Node3D
 	if wreck == null:   # a model without a wreck mesh: sink it like a prism
@@ -239,6 +252,43 @@ func _place_structure(ob: ObstacleDef, solid: MeshBatch) -> void:
 	_structure_nodes[ob.id] = node
 
 
+# --- cliffs --------------------------------------------------------------------------------------------------------
+
+## The `terrain: cliff` obstacles as one procedural mesh ([CliffMesh], inward-only noise, uneven top) with the rock shader.
+func _build_cliffs(cliffs: Array[ObstacleDef]) -> void:
+	var mesh := CliffMesh.build(cliffs, _cfg["cliff"])
+	if mesh == null:
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "Cliffs"
+	mi.mesh = mesh
+	mi.material_override = cliff_material(_cfg)
+	add_child(mi)
+
+
+## The cliff material for `world.json` `map` ([param map_cfg]): rock and grass are the terrain's layers of that name.
+static func cliff_material(map_cfg: Dictionary) -> ShaderMaterial:
+	var c: Dictionary = map_cfg["cliff"]
+	var layers: Dictionary = (map_cfg["terrain"] as Dictionary)["layers"]
+	var rock: Dictionary = layers["rock"]
+	var grass: Dictionary = layers["grass"]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://game/view/shaders/cliff.gdshader") as Shader
+	m.set_shader_parameter("rock_albedo", TerrainView.texture_or(String(rock["albedo"]), "grey"))
+	m.set_shader_parameter("rock_normal", TerrainView.texture_or(String(rock["normal"]), "flat_normal"))
+	m.set_shader_parameter("grass_albedo", TerrainView.texture_or(String(grass["albedo"]), "grey"))
+	m.set_shader_parameter("macro_tex", TerrainView.texture_or(String((map_cfg["terrain"] as Dictionary)["macro"]["texture"]), "grey_half"))
+	m.set_shader_parameter("macro_gain", float((map_cfg["terrain"] as Dictionary)["macro"]["gain"]))
+	m.set_shader_parameter("rock_misc", Vector4(float(c["rock_scale_m"]), float(c["normal_strength"]), float(c["triplanar_sharpness"]),
+		float(c["foot_dark"])))
+	m.set_shader_parameter("top_misc", Vector4(float(c["top_grass"]), float(c["top_grass_scale_m"]), float(c["top_start"]), float(c["foot_dark_m"])))
+	m.set_shader_parameter("tint", ViewUtil.color(c["tint"]))
+	m.set_shader_parameter("top_rock_max", float(c["top_rock_max"]))
+	m.set_shader_parameter("grass_scale_m", float(grass["scale_m"]))
+	m.set_shader_parameter("roughness", float(rock["roughness"]))
+	return m
+
+
 # --- trees ---------------------------------------------------------------------------------------------------------
 
 ## One trunk cylinder and one cone canopy per tree obstacle, as two MultiMeshes (position / size from the footprint).
@@ -282,10 +332,7 @@ func _build_trees(trees: Array[ObstacleDef]) -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = pair[0]
 		mmi.multimesh = pair[1]
-		var mat := ViewUtil.lit(Color.WHITE)
-		mat.vertex_color_use_as_albedo = true
-		mat.vertex_color_is_srgb = true
-		mmi.material_override = mat
+		mmi.material_override = _prop_mat
 		add_child(mmi)
 
 
