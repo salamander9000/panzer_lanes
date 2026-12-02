@@ -14,7 +14,9 @@ extends GutTest
 ## Re-pinned 2026-12-01 (think phase stagger per seat, perf-60fps): was -5581797463829114953.
 ## Re-pinned 2026-12-01 (ADR 0045: game scale data, flat pen; the test runs the lane match at the `long` preset): was 6678003092133268730 (stagger off: -5581797463829114953 -> -5607789632230987775).
 ## Re-pinned 2026-12-02 (ADR 0045 match scale: the lane match runs at the default `short` preset, the bot / unit / economy distances of the match at the 50 m scale): was -4813500587664042227.
-const PINNED_HASH: int = 888667602893829077
+## Re-pinned 2026-12-02 (perf-60fps: `brain.think_stagger` off in the data, it shifted duel and match outcomes, ADR 0046): was 888667602893829077,
+## now the stagger-off value; the stagger-on hash of the same match is STAGGER_ON_HASH below.
+const PINNED_HASH: int = 1192445951986364458
 
 var _db: DataDB
 ## One shared 60 s all-bot match (the slowest thing here): hash, event log text, positions after 20 s, bots.
@@ -129,19 +131,24 @@ func test_pinned_match_hash() -> void:
 	assert_eq(int(_shared_run()["hash"]), PINNED_HASH, "5v5 normal seed 1, 1800 ticks (re-pin after a data / bot change that moves it)")
 
 
-## The stagger-off hash of the same match (the value PINNED_HASH had before the stagger was added).
-const PRE_STAGGER_HASH: int = 1192445951986364458  # ADR 0045 match scale re-pin (was -5607789632230987775 at the `long` preset)
+## The same match with `brain.think_stagger` on.
+const STAGGER_ON_HASH: int = 888667602893829077
+
+
+func _stagger_db(on: bool) -> DataDB:
+	return EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
+		files["ai/difficulty.json"]["brain"]["think_stagger"] = on)
 
 
 func test_think_stagger_spreads_the_first_think_by_seat() -> void:
-	var r := _bots_match(5, 1)
+	var r := _bots_match(5, 1, _stagger_db(true))
 	var m: Match = r["m"]
 	var bots: Array[MatchBot] = []
 	bots.assign(r["bots"])
 	_tick(m, bots)
 	var interval: int = (bots[0].duel.profile as BotProfile).think_interval_ticks
 	assert_gt(interval, 1, "normal thinks every few ticks")
-	assert_true((bots[0].duel.profile as BotProfile).think_stagger, "live data: stagger on")
+	assert_true((bots[0].duel.profile as BotProfile).think_stagger, "stagger on")
 	var phases := {}
 	for b in bots:
 		var offset := b.seat_id % interval   # offset 0 thinks on the first tick, and its next think is a full interval later
@@ -149,12 +156,12 @@ func test_think_stagger_spreads_the_first_think_by_seat() -> void:
 		phases[b.duel._next_think] = true
 	assert_gt(phases.size(), 1, "the seats do not all think on the same first tick")
 	assert_eq(phases.size(), mini(bots.size(), interval), "the phases cover the interval")
+	_run_ticks(m, bots, 1799)
+	assert_eq(m.state_hash(), STAGGER_ON_HASH, "stagger on: deterministic, its own hash")
 
 
 func test_think_stagger_off_is_the_old_behaviour() -> void:
-	var off := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
-		files["ai/difficulty.json"]["brain"]["think_stagger"] = false)
-	var r := _bots_match(5, 1, off)
+	var r := _bots_match(5, 1, _stagger_db(false))
 	var m: Match = r["m"]
 	var bots: Array[MatchBot] = []
 	bots.assign(r["bots"])
@@ -163,8 +170,8 @@ func test_think_stagger_off_is_the_old_behaviour() -> void:
 		assert_false((b.duel.profile as BotProfile).think_stagger)
 		assert_eq(b.duel._next_think, m.state.tick - 1 + (b.duel.profile as BotProfile).think_interval_ticks, "seat %d thinks on the first tick" % b.seat_id)
 	_run_ticks(m, bots, 1799)
-	assert_eq(m.state_hash(), PRE_STAGGER_HASH, "stagger off = the match as before the stagger")
-	assert_ne(m.state_hash(), PINNED_HASH, "and the stagger changes the match")
+	assert_eq(m.state_hash(), PINNED_HASH, "stagger off = the match as before the stagger (and the live data)")
+	assert_ne(m.state_hash(), STAGGER_ON_HASH, "and the stagger changes the match")
 
 
 func test_bots_leave_the_hq_and_reach_their_lanes() -> void:

@@ -350,5 +350,9 @@ global clock). `Vision` adds `Items.sight_bonus` to a tank's own sight range.
   re-casts the own tank plus `fog.json` `shape_budget` viewers per update and shifts the others; casts use `fog.json` rays / `refine_tol_m`.
   F5 (`controls.json` `fps_key`, `--fps-overlay`) shows fps, 1 % low and sim ms per frame (`data/view/perf.json`).
 - **Bot think stagger** ([ADR 0046](../decisions/0046-bot-think-phase-stagger-and-frame-budget.md)): `brain.think_stagger` spreads the
-  duel brain's first think over one interval by seat; the only behaviour change of 2b.1 (re-pinned `test_match_bot`).
+  duel brain's first think over one interval by seat; built and tested, but **off** in the data (it shifted outcomes). All 2b.1 hashes
+  equal the pre-perf code.
+- **perf tool modes:** `--mode match|skirmish`, `--bots NvN`, `--range`, `--tier`, `--endless` (skirmish to the full minutes); the
+  desktop probe falls back to whole-frame numbers on builds without the perf hooks. Results of 2b.1:
+  [perf_60fps_2026-12-02](../reviews/perf_60fps_2026-12-02/README.md).
 - **SightView** builds the team shot-preview view once per refresh (the HUD reads it) and answers "seen" from sets.
