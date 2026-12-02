@@ -66,3 +66,20 @@ boundary levels; neither seam stands out by those measures. The 88 has 81–82% 
 64–69% for the 75; ricochet puts at least 94% above 2 kHz. Pen/partial/chip descend in peak and duration;
 partial also has less high-end energy than pen. These are engineering checks, not proof of how the cues read
 on speakers or in the game mix.
+
+## Sound picks (David, 2026-12-02)
+
+What David kept from the listening rounds in `/data/panzer_lanes/review/` (`cannon_sources_2026-12-02`,
+`autocannon_trial`, `tank_sounds_2026-12-02`). Not in the game yet; each needs the original file (Freesound login),
+a `CREDITS.md` row and an in-game check before it replaces a cue.
+
+| Sound | Licence | Use |
+|---|---|---|
+| [Autocannon Shot 1 423108](https://freesound.org/people/OGsoundFX/sounds/423108/), OGsoundFX | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 20 mm autocannon shot (heard in game); maybe 37 mm; not 75 mm and up |
+| [Incoming Artillery Strike Cinematic Explosion 530886](https://freesound.org/people/EvanBoyerman/sounds/530886/), EvanBoyerman | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Incoming artillery shell (call-ins, roadmap 4.3) |
+| [Explosion 2 423111](https://freesound.org/people/OGsoundFX/sounds/423111/), OGsoundFX | CC BY 4.0 | Maybe the artillery shell's explosion |
+| [Explosion004 220062](https://freesound.org/people/klangfabrik/sounds/220062/), klangfabrik | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Maybe a big gun shot (David unsure) |
+
+Rejected: the Prunus Productions tank pack, our own processed field-recording shots (Yle 76 mm, Yle 155 mm,
+Tankfest 6-pdr), the mvehicles mortar cuts ("subpar"), and every other cannon, ricochet and explosion clip offered
+on 2026-12-02. Still needed: a 75/76 mm shot, an 88 mm+ shot, a ricochet off armour and a tank-destroyed explosion.
