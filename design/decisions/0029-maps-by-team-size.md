@@ -44,3 +44,12 @@ all, each with its pillbox), so super waves run per lane; one HQ AT bunker at ea
 the tests, baselines and `tools/batch.sh match` default; `front_01` is unchanged until David has played lanes_02.
 David chose 2 lanes (not 3), cliffs with gaps (not closed, not forest) and a new map (not replacing lanes_01). Bots
 don't use the gaps yet (a later task). Pending David's play: [APPROVALS](../APPROVALS.md) (A30).
+
+**Follow-up (2026-12-02, David):** "Inside island is not just one big cliff, there is basically another route, where
+you can 'hide'." The solid ridge is replaced by **two 15 m cliff walls** (one along each lane, x -175..175) with a
+**hidden inner route** ~40 m wide between them: not a wave lane (not in `lanes`, waves never use it), a slight S bend
+(centre z +8 west, -8 east), a 60 m clearing at the centre with low cover and a ruined barn. Openings: 20 m in both
+walls at x = ±80 (lane <-> route) and a 20 m throat at each HQ end (x = ±175), between the forks, so each team slips
+in from home and the enemy can sneak up to your base. The walls end at ±175 rather than ±200 so the bots' assault
+stand points round the HQ bunkers stay in open ground. No objective in the route yet (idea: a neutral supply dump,
+[IDEAS](../IDEAS.md)).

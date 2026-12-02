@@ -164,17 +164,26 @@ func test_lanes_02_has_one_depot_per_lane_per_half() -> void:
 	assert_eq(m.state.map.objectives_of_kind(&"hq").size(), 2, "two HQs")
 
 
-func test_lanes_02_ridge_blocks_sight_between_the_lanes_except_at_the_gaps() -> void:
+## The centre z of the lanes_02 inner route at [param x] (+8 west of x -70, -8 east of x 70, linear in between).
+func _inner_z(x: float) -> float:
+	return clampf(-8.0 * x / 70.0, -8.0, 8.0)
+
+
+func test_lanes_02_walls_hide_the_inner_route_from_both_lanes_except_at_the_openings() -> void:
 	var m := _match("lanes_02", "hq", 0)
 	var polys := Vision.high_polys(m.state)
 	var none: Array[WreckState] = []
-	for x in range(-190, 191, 10):
-		var gap := absf(absf(float(x)) - 80.0) <= 5.0
-		var blocked := Vision.segment_blocked(Vector2(x, -45), Vector2(x, 45), polys, none)
-		if gap:
-			assert_false(blocked, "the gap at x = %d is open for sight" % x)
-		else:
-			assert_true(blocked, "the ridge blocks the straight line between the lanes at x = %d" % x)
+	for x in range(-170, 171, 10):
+		var opening := absf(absf(float(x)) - 80.0) <= 5.0
+		var route := Vector2(x, _inner_z(float(x)))
+		for lane_z in [-60.0, 60.0]:
+			var blocked := Vision.segment_blocked(Vector2(x, lane_z), route, polys, none)
+			if opening:
+				assert_false(blocked, "the opening at x = %d is open for sight from z %d" % [x, lane_z])
+			else:
+				assert_true(blocked, "the wall hides the inner route from the lane at x = %d, z %d" % [x, lane_z])
+	# and a tank in the route at (-140, 8) is hidden from a tank on the north lane straight across
+	assert_true(Vision.segment_blocked(Vector2(-140, -75), Vector2(-140, 8), polys, none), "hidden in the route")
 
 
 func test_lanes_02_ridge_stops_a_tank_outside_the_gaps() -> void:
@@ -191,6 +200,43 @@ func test_lanes_02_drive_through_the_west_gap() -> void:
 
 func test_lanes_02_drive_through_the_east_gap() -> void:
 	_drive_route("lanes_02", [Vector2(80, 75), Vector2(80, 0), Vector2(80, -75)] as Array[Vector2], "gap_e", 8.0)
+
+
+func test_lanes_02_drive_the_inner_route_hq_end_to_hq_end() -> void:
+	_drive_route("lanes_02", [Vector2(-232, 8), Vector2(-175, 8), Vector2(-70, 8), Vector2(0, 0), Vector2(70, -8),
+		Vector2(175, -8), Vector2(232, -8)] as Array[Vector2], "inner_route", 8.0)
+
+
+func test_lanes_02_drive_lane_to_route_to_other_lane() -> void:
+	_drive_route("lanes_02", [Vector2(-80, -75), Vector2(-80, 8), Vector2(0, 0), Vector2(80, -8), Vector2(80, 75)] as Array[Vector2],
+		"north_lane_route_south_lane", 8.0)
+
+
+func test_lanes_02_waves_stay_out_of_the_inner_route() -> void:
+	var s := MatchSetup.new()
+	s.map_id = "lanes_02"
+	s.start = "hq"
+	s.match_rules = true
+	s.add_seat(0, "pz4h")
+	s.add_seat(1, "m4_75")
+	var m := Match.new(_db, s, 1)
+	assert_eq(m.errors, PackedStringArray(), "match setup")
+	SimTestUtil.place(m, 0, Vector2(-290, -140), 90.0)
+	SimTestUtil.place(m, 1, Vector2(290, 140), 270.0)
+	var seen := 0
+	var inside := 0
+	for tick in 4500:   # 150 s: two waves meet and fight in both lanes
+		m.step({})
+		if tick % 30 != 0:
+			continue
+		for u in m.state.units:
+			if not u.alive or u.def.kind == UnitDef.KIND_BUNKER or u.def.kind == UnitDef.KIND_HQ:
+				continue
+			seen += 1
+			if absf(u.pos.x) < 165.0 and absf(u.pos.y - _inner_z(u.pos.x)) < 20.0:
+				inside += 1
+	assert_gt(seen, 0, "waves walked")
+	assert_eq(inside, 0, "no wave unit entered the inner route")
 
 
 func test_lanes_02_drive_lane_north() -> void:

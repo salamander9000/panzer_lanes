@@ -926,9 +926,11 @@ def build_skirmish_01():
 LANES_02_NOTE = (
 	"Greybox, 600 x 300 m, 5v5, all values estimated. Parallel lanes (David 2026-12-01, ADR 0029 amendment, like the "
 	"Warcraft III mod Battleships): both lanes fork out of each HQ (a short diagonal, then straight), lane_north along "
-	"z = -75 and lane_south along z = +75; they meet only at the HQs. Between them a 60 m cliff ridge (x -200..200, "
-	"blocks movement and sight) with two 20 m gaps at x = -80 and x = +80 (chamfered mouths, sandbags at each end) to "
-	"switch lanes. One depot per lane per half (x = +-130) with its pillbox, so super waves run per lane; two HQ AT "
+	"z = -75 and lane_south along z = +75; they meet only at the HQs. Between them (x -175..175) two 15 m cliff walls (block movement and "
+	"sight), one along each lane, hide an inner route ~40 m wide (David 2026-12-02; not a wave lane): a slight S bend "
+	"(centre z +8 west, -8 east), a 60 m clearing at the centre with low cover and a ruined barn. 20 m openings in both "
+	"walls at x = -80 and x = +80 (lane <-> route, sandbags at the mouths) and a 20 m throat at each HQ end (x = +-175), "
+	"between the forks. One depot per lane per half (x = +-130) with its pillbox, so super waves run per lane; two HQ AT "
 	"bunkers per side, one at each lane mouth of the fork. Cover 15-45 m off the lane centre lines: houses and a barn "
 	"on team 0's north half, hedges, walls and a copse on its south half (the point mirror gives team 1 the same). "
 	"Point-symmetric about the origin: every item has a twin at (-x, -z) (heading + 180, teams swapped, ids w<->e and "
@@ -954,15 +956,34 @@ def build_lanes_02():
 		b.box("bunker_hq_w_" + tag, "bunker", -216, z, 6, 6, 0, "high", 2.5, owner="bunker_hq_w_" + tag)
 		b.objective("bunker_hq_w_" + tag, "bunker", 0, -216, z, 6, "AT bunker")
 
-	# the ridge: three cliff blocks with chamfered ends, gaps (20 m at the narrowest) at x = -80 / +80
-	b.poly("ridge_w", "rock", [(-200, -15), (-188, -30), (-96, -30), (-90, -22), (-90, 22), (-96, 30), (-188, 30),
-		(-200, 15)], "high", 12.0, terrain="cliff")
-	b.poly("ridge_c", "rock", [(-70, -22), (-64, -30), (64, -30), (70, -22), (70, 22), (64, 30), (-64, 30), (-70, 22)],
-		"high", 12.0, terrain="cliff", mirror=False)
-	# gap mouths: low sandbags beside each end, the 20 m opening stays clear
-	for tag, z in (("n", -38), ("s", 38)):
-		b.box("sandbags_gap_w_%s1" % tag, "sandbags", -99, z, 6, 1.2, 0, "low", 1.0)
-		b.box("sandbags_gap_w_%s2" % tag, "sandbags", -61, z, 6, 1.2, 0, "low", 1.0)
+	# the separator (David 2026-12-02): two cliff walls, 15 m thick, one along each lane, with a hidden inner route
+	# ~40 m wide between them (not a wave lane). Route centre z_c(x): +8 west of x -70, -8 east of x 70, linear in
+	# between (a slight S bend); a clearing 60 m wide at |x| < 20. Openings: 20 m in both walls at x = -80 / +80
+	# (lane <-> route) and a 20 m throat at each HQ end (x = -175 / +175, z -2..18 on team 0's side). The walls end at
+	# x = +-175 (not +-200): the bots' assault stand points round the HQ AT bunkers (~32 m toward the centre) must lie in
+	# open ground, at -200 they fell into the throat and the bots got stuck there (match_smoke 2026-12-02).
+	b.poly("cliff_end_w_n", "rock", [(-175, -20), (-168, -27), (-161, -27), (-161, -2), (-175, -2)], "high", 12.0,
+		terrain="cliff")
+	b.poly("cliff_end_w_s", "rock", [(-175, 18), (-161, 18), (-161, 43), (-168, 43), (-175, 36)], "high", 12.0,
+		terrain="cliff")
+	b.box("cliff_w_n", "rock", -125.5, -19.5, 71, 15, 0, "high", 12.0, terrain="cliff")
+	b.box("cliff_w_s", "rock", -125.5, 35.5, 71, 15, 0, "high", 12.0, terrain="cliff")
+	b.poly("cliff_mid_w_n", "rock", [(-70, -27), (-20, -32.7), (-20, -17.7), (-70, -12)], "high", 12.0,
+		terrain="cliff")
+	b.poly("cliff_mid_w_s", "rock", [(-70, 28), (-20, 22.3), (-20, 37.3), (-70, 43)], "high", 12.0, terrain="cliff")
+	b.box("cliff_clear_n", "rock", 0, -37.5, 40, 15, 0, "high", 12.0, terrain="cliff")
+	# openings: low sandbags beside each mouth on the lane side, and in front of the HQ-end throat
+	b.box("sandbags_gap_w_n1", "sandbags", -96, -31, 6, 1.2, 0, "low", 1.0)
+	b.box("sandbags_gap_w_n2", "sandbags", -64, -31, 6, 1.2, 0, "low", 1.0)
+	b.box("sandbags_gap_w_s1", "sandbags", -96, 47, 6, 1.2, 0, "low", 1.0)
+	b.box("sandbags_gap_w_s2", "sandbags", -64, 47, 6, 1.2, 0, "low", 1.0)
+	b.box("sandbags_end_w_n", "sandbags", -180, -6, 1.2, 6, 0, "low", 1.0)
+	b.box("sandbags_end_w_s", "sandbags", -180, 22, 1.2, 6, 0, "low", 1.0)
+	# inside the route: low cover in the clearing and a ruined barn (low walls), the centre line keeps >= 6 m from every piece
+	b.box("hedge_inner_w1", "hedge", -8, -20, 10, 1.5, 0, "low", 1.4)
+	b.box("wall_inner_w1", "wall", -4, 12, 1.2, 8, 0, "low", 1.0)
+	b.box("ruin_inner_w_a", "wall", -42, 20, 10, 1.2, 0, "low", 1.0)
+	b.box("ruin_inner_w_b", "wall", -47.6, 15.5, 1.2, 8, 0, "low", 1.0)
 
 	# depots: one per lane on team 0's half, the building and pillbox on the outer side (away from the ridge)
 	for tag, label, s in (("n", "Depot N", -1), ("s", "Depot S", 1)):
