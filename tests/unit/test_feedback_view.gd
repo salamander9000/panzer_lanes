@@ -296,7 +296,7 @@ func test_real_tank_card_names_the_tank_configuration_and_kit() -> void:
 	assert_eq(c["gun_name"], _db.gun("kwk40_l48")["name"])
 	var t := StatCards.card_for(m, 0, 1, _db, sight)
 	assert_eq(t["title"], _db.tank("tiger1")["name"])
-	assert_eq(t["loadout_line"], "", "a stock tank has nothing to add")
+	assert_eq(t["loadout_line"], str(TankConfigs.get_config(_db.tank("tiger1"), "gun_88")["name"]), "a stock tank names its stock configuration only: no kit, no engine")
 
 
 func test_cards_are_pushed_apart_and_the_lowest_stays() -> void:

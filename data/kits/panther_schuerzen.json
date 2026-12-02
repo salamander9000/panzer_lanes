@@ -1,0 +1,41 @@
+{
+  "id": "panther_schuerzen",
+  "name": "Schürzen side skirts",
+  "slot": "side",
+  "armour_add": {
+    "side": 10
+  },
+  "speed_mult": 0.95,
+  "accel_mult": 0.9,
+  "model_parts": [
+    "schuerzen_hull"
+  ],
+  "source": "estimated",
+  "refs": [
+    "Wikipedia 'Panther tank' (en), Armour: 5 mm Schürzen added from 1943 against Soviet PTRS-41 anti-tank rifles, width 3.27 -> 3.42 m with skirt plates; Zimmerit and Schürzen from the Ausf. D onwards (Jentz 1995)",
+    "Tank Encyclopedia 'Panzer V Panther Ausf.D, A, and G' (tanks-encyclopedia.com): the Schuerzen protective skirt armour was added starting in April 1943 over the lower hull sides; 3.42 m wide with Schuerzen (Panther Ausf.F page)",
+    "afvdb 'Pz.Kpfw. Panther': D: Schuerzen from April 1943"
+  ],
+  "estimated": [
+    "armour_add.side",
+    "speed_mult",
+    "accel_mult",
+    "shape_override",
+    "historical.weight_t"
+  ],
+  "historical": {
+    "thickness_mm": {
+      "hull": 5
+    },
+    "coverage": "plates hung over the lower hull sides from the track guard to the rear (suspension and wheels covered); the turret Schuerzen of some late Panthers are not modelled",
+    "purpose": "spaced armour against anti-tank rifles (PTRS-41 / PTRD-41), later also hollow-charge rounds; too thin to stop a 75 mm AP round",
+    "weight_t": "not found (est. about 1.5 t for the plate type)",
+    "width_over_tracks_m": 3.42
+  },
+  "note": "Game add: +10 mm on the side faces (real 5 mm hull; similar faces get one clean value, ADR 0003 amendment), same numbers as pz4_schuerzen: costs 5 % speed and 10 % acceleration. Against AP it is a small buff; the HE / HEAT effect comes with the HEAT-vs-armour rules. shape_override: hull width 3.27 -> 3.42 (Jentz, over the skirts); the sloped front insets are unchanged. Hull skirts only (the model part schuerzen_hull); no turret override.",
+  "shape_override": {
+    "hull": {
+      "width_m": 3.42
+    }
+  }
+}

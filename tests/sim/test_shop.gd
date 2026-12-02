@@ -60,7 +60,7 @@ func test_refusal_reasons() -> void:
 	t.econ.gold = 100
 	_refused(m, "buy_item", "", "repair_kit", "gold")
 	t.econ.gold = 9999
-	_refused(m, "buy_tank", "", "panther", "planned")
+	_refused(m, "buy_tank", "", "bergepanther", "planned")
 	_refused(m, "buy_tank", "", "m4_75", "wrong_side")
 	_refused(m, "buy_tank", "", "pz2", "owned")
 	_refused(m, "buy_tank", "", "no_such_tank", "unknown")
@@ -498,8 +498,9 @@ func test_a_conversion_is_listed_at_tier_2_in_the_tank_grid() -> void:
 	assert_eq([by_id["jagdpanzer_iv"]["role"], by_id["brummbaer"]["role"]], ["td", "heavy"])
 	assert_eq([by_id["jagdpanzer_iv"]["price"], by_id["brummbaer"]["price"]], [2200, 2300])
 	assert_eq(by_id["jagdpanzer_iv"]["action"], "buy_tank")
-	for id: String in ["bergepanther", "jagdpanther", "jagdtiger"]:
+	for id: String in ["bergepanther", "jagdtiger"]:
 		assert_true(by_id[id]["planned"], id)
+	assert_true(by_id["jagdpanther"]["built"] and by_id["jagdpanther"]["tier"] == 3, "the Jagdpanther is built at tier 3")
 	assert_eq(by_id["jagdtiger"]["tier"], 4)
 	var grid := Shop.tank_grid(m.state, _db, t)
 	var row2 := grid[2]
@@ -539,9 +540,10 @@ func test_offers_list_everything_with_the_sims_reasons() -> void:
 	assert_eq(by_id["pz3"]["price"], 900)
 	assert_eq(by_id["pz3"]["role"], "medium")
 	assert_eq(by_id["pz3"]["tier"], 1)
-	assert_eq(by_id["panther"]["reason"], "planned")
-	assert_true(by_id["panther"]["planned"])
-	assert_eq(by_id["panther"]["price"], -1)
+	assert_eq(by_id["bergepanther"]["reason"], "planned")
+	assert_true(by_id["bergepanther"]["planned"])
+	assert_eq(by_id["bergepanther"]["price"], -1)
+	assert_eq(by_id["panther"]["reason"], "tier_locked", "built at tier 3, locked at minute 0")
 	assert_eq(by_id["stug3"]["role"], "td")
 	assert_eq(by_id["pz4g"]["roles"], ["medium"], "the Pz IV family is all medium now; its TD and heavy conversions are tanks of their own")
 	assert_true((by_id["pz4g"]["planned_roles"] as Array).has("support"))

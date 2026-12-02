@@ -571,6 +571,21 @@ Brummbär's baked x0.9 / x0.85 / x0.9 mobility differs only in the last float bi
 - Tests: `tests/sim/test_loadouts.gd` (pinned numbers, parents, hint), `test_shop.gd` (buy as a tank, cap, grid), `test_match_bot.gd` (plan buys the tank), `test_greybox.gd`
   (assembly), `test_data_db.gd` (a scene naming another tank's glb is valid).
 
+### Tier 3 tanks (data, 2026-12-02)
+
+Six tier 3 families are built, one tank file each, one stock configuration each (price 0): germany `panther` (medium, `long_75`, gun `kwk42_l70`, hp 750),
+`tiger1` (heavy, `gun_88`, `kwk36_l56`, hp 950), `jagdpanther` (td, `gun_88`, `pak43_3_l71`, hp 800); allies `comet` (medium, `gun_77`, `qf77_hv`, hp 750),
+`pershing` (heavy, `gun_90`, `m3_90`, hp 900), `m36` (td, `gun_90`, `m3_90`, hp 750). Prices: medium 2400, heavy and td 3200; the Panther Schürzen
+(`panther_schuerzen`, 350) is the only kit. The family id `tiger1` replaced the roster draft's `tiger_i` (the Phase 1 tank file became the family); `panther`, `jagdpanther`
+and `m36` left the planned list. Still planned: the Panther 105 mm fit (`howitzer_105`), the Tiger `breakthrough` preset, the Pershing `engineer`, the `bergepanther`, the Avenger.
+The Pershing's gun has the `apcr` ammo that the `hvap` ability reads. Every number is estimated, no balance pass yet.
+- **Pickers**: the roster picker lists built families by data, so the six are pickable in the sandbox; the skirmish Tier option is `data/view/duel.json` `skirmish.tiers`
+  (Tier 3 added). The skirmish pick (`SkirmishSeats`) has no role fallback: at tier 3 each side has one medium, one heavy and one td (no light), so a team is role-mixed with
+  those three and larger teams repeat them round robin.
+- **Shop**: tier 3 unlocks at `economy.json` `tier_unlock_min[3]` (12 min). **Bots**: `builds.json` `shop.plans` end with the tier 3 step per role (medium panther / comet,
+  heavy tiger1 / pershing, td jagdpanther / m36; light has none).
+- Tests: `tests/sim/test_tier3_tanks.gd` (built, tier 3, one stock configuration and gun, apcr, shop unlock), `test_match_bot.gd`, `test_loadouts.gd`, `test_shop.gd`.
+
 ### Economy and shop (3.3 / 3.4, sim)
 
 Decisions: [ADR 0036](../decisions/0036-match-economy-and-shop.md). Code `sim/economy/` (`economy_rules.gd`, `item_def.gd`, `owned_family.gd`,

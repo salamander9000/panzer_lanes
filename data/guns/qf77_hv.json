@@ -1,0 +1,86 @@
+{
+  "id": "qf77_hv",
+  "name": "QF 77 mm HV (Mk II)",
+  "caliber_mm": 77,
+  "reload_s": 3.8,
+  "shell_speed_mps": 250,
+  "max_range_m": 50,
+  "damage": 100,
+  "arcing": false,
+  "min_elevation_deg": -12,
+  "max_elevation_deg": 20,
+  "default_ammo": "ap",
+  "dispersion": {
+    "base_deg": 0.35,
+    "moving_add_deg": 2.0,
+    "turret_turn_add_deg": 1.0,
+    "recovery_s": 1.5
+  },
+  "ammo": {
+    "ap": {
+      "pen_mm": 143,
+      "pen_mm_table_ref": {
+        "0": 148,
+        "50": 138,
+        "100": 125,
+        "150": 112,
+        "200": 100
+      },
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "pen_mm_by_m": {
+      "100": 128,
+      "500": 119,
+      "1000": 108,
+      "1500": 97,
+      "2000": 86
+    },
+    "pen_mm_by_m_note": "APCBC at 30 deg: 120 / 110 / 100 / 90 mm at 500 / 1000 / 1500 / 2000 yd (wwiivehicles 'Great Britain's Gun Penetration Tables', 77 mm OQF Mk II L/50), linearly interpolated / extrapolated to metres (as done for m1a1_76), so estimated. The 0 deg calculated table (Bird & Livingston p.60, 785 m/s) gives 147 / 143 / 137 / 131 / 126 mm at 100 / 250 / 500 / 750 / 1000 m: the same gun by a different standard.",
+    "plate": "30 deg from vertical (British test, APCBC)",
+    "range_scale": 10,
+    "vertical_conversion": "game_mm = round(pen_vs_30deg / cos(30 deg)) = x1.155: the game's effective armour is pure line of sight (mm / cos(slope)), so a gun that defeats t mm at 30 deg from vertical defeats t / cos(30) mm of vertical plate. Game distance d (m) takes the real value at d * range_scale (0 m uses the 100 m value). ADR 0045: the flat game value ammo.*.pen_mm is the mean of the 0 m and 50 m rows (= the table at 25 m game = 250 m real), rounded.",
+    "apds_pen_mm_by_yd": {
+      "500": 182,
+      "1000": 165,
+      "1500": 148,
+      "2000": 130
+    },
+    "apds_note": "APDS (3,675 ft/s) at 30 deg, same source; issued from late 1944 in small numbers; not modelled (the Comet has no hvap ability)",
+    "reload_s": 5.0,
+    "reload_note": "real aimed rate not found (the 17-pdr quotes about 10 rounds per minute); estimated",
+    "muzzle_velocity_mps": 785,
+    "muzzle_velocity_note": "APCBC 2,575-2,600 ft/s (785-792 m/s) from the shortened 17-pdr barrel with the 3-inch 20 cwt cartridge; HE 1,650 ft/s",
+    "barrel_length_calibres": 50,
+    "elevation_deg": [
+      -12,
+      20
+    ],
+    "elevation_note": "-12 / +20 (onwar, Chamberlain & Ellis); Wikipedia's 17-pounder page lists +20 / -14 on the Comet",
+    "ammo_rounds_comet": 61,
+    "projectile": "the 76.2 mm / 7.7 kg projectile of the 17-pounder in a necked-down 3-inch AA cartridge (76.2 x 420 mm R); the 77 mm HV does not take 17-pdr ammunition"
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia 'Ordnance QF 17-pounder', section '77 mm HV' (en): 17-pdr projectile on the 3-inch 20 cwt cartridge through a shortened barrel; Comet elevation +20 / -14; Bird & Livingston table (77 mm APCBC 785 m/s at 90 deg: 147 / 143 / 137 / 131 / 126 mm at 100 / 250 / 500 / 750 / 1000 m)",
+    "wwiivehicles.com 'Great Britain's Gun Penetration Tables' (web.archive.org 2018): 77 mm OQF Mk II L/50, APCBC 2,575-2,600 ft/s at 30 deg 120 / 110 / 100 / 90 mm at 500 / 1000 / 1500 / 2000 yd; APDS 3,675 ft/s 182 / 165 / 148 / 130 mm",
+    "onwar.com 'Comet' (Chamberlain & Ellis, British and American Tanks of WWII): 77 mm QF Mk II, 61 rounds, -12 / +20, electric traverse 360 deg in 24 s",
+    "Wikipedia 'Comet (tank)': QF 77 mm HV, 61 rounds"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.ap.damage_mult",
+    "ammo.ap.pen_mm",
+    "historical.reload_s",
+    "historical.pen_mm_by_m"
+  ],
+  "note": "Gun of the Comet (tier 3 first round, 2026-12-02). APCBC only (APDS and HE not modelled). Pen: a British 30 deg table (120 mm at 500 yd) interpolated to metres and converted x1.155; pen_mm 143 = mean of the 0 / 50 m rows (148 / 138): between the 76 mm M1A1 (108) and the Panther's L/70 (151), which fits the history (Wikipedia / Tank Museum: the 77 mm HV is about the 90 mm M3 with M82, below the L/70). Game shell speed 250 = 785 m/s x 0.316 (as the 76 mm). Reload 3.8 s and the 76 mm's dispersion (estimated, no rate of fire found). Damage 100 like every 75 / 76 / 77 mm gun. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+}

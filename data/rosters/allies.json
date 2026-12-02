@@ -5,7 +5,7 @@
     "design/ROSTER_PROPOSAL.md",
     "design/decisions/0026-roster-families-configurations.md"
   ],
-  "note": "families -> configurations; built: stuart, crusader, matilda2 (T0-T1), m4_75, churchill, m24 and m10 (T2); a conversion with its own role and hull is its own family (m10; planned: m32, m36, fv4005), ADR 0026 amendment 2026-12-01; the rest planned; tiger1.json and pz4h.json stay as Phase 1 data files but are not in the roster; the old historian draft grid (incl. USSR) was replaced (ADR 0026). Configuration ids, E abilities (suggested, from the proposal's vocabulary) and labels are drafts; no E = open.",
+  "note": "families -> configurations; built: stuart, crusader, matilda2 (T0-T1), m4_75, churchill, m24 and m10 (T2), comet, pershing and m36 (T3, first round 2026-12-02); a conversion with its own role and hull is its own family (m10, m36; planned: m32, fv4005), ADR 0026 amendment 2026-12-01; the rest planned; pz4h.json stays a Phase 1 data file that is not in the roster; the old historian draft grid (incl. USSR) was replaced (ADR 0026). Configuration ids, E abilities (suggested, from the proposal's vocabulary) and labels are drafts; no E = open.",
   "tiers": [
     {
       "tier": 0,
@@ -97,48 +97,11 @@
       "families": [
         {
           "id": "comet",
-          "name": "Comet",
-          "nation": "uk",
-          "planned": true,
-          "configurations": [
-            {
-              "id": "gun_77",
-              "name": "77 mm",
-              "role": "medium",
-              "abilities": {
-                "E": "stabilizer"
-              },
-              "note": "Moving Fire, a stabilizer-style movement dispersion; game abstraction."
-            }
-          ],
-          "note": "Sole medium family of the Allies here."
+          "note": "Comet I, tier 3 medium (the Allies' only one): configuration gun_77 in data/tanks/allies/comet.json."
         },
         {
           "id": "pershing",
-          "name": "M26 Pershing",
-          "nation": "usa",
-          "planned": true,
-          "configurations": [
-            {
-              "id": "gun_90",
-              "name": "90 mm",
-              "role": "heavy",
-              "abilities": {
-                "E": "hvap"
-              }
-            },
-            {
-              "id": "engineer",
-              "name": "Engineer (fictional conversion)",
-              "role": "support",
-              "abilities": {
-                "E": "recovery_assist"
-              },
-              "labels": [
-                "fictional"
-              ]
-            }
-          ]
+          "note": "M26 Pershing, tier 3 heavy: configuration gun_90 (planned: engineer) in data/tanks/allies/pershing.json."
         },
         {
           "id": "avenger",
@@ -159,20 +122,7 @@
         },
         {
           "id": "m36",
-          "name": "M36 Jackson",
-          "nation": "usa",
-          "planned": true,
-          "configurations": [
-            {
-              "id": "gun_90",
-              "name": "M36 Jackson (90 mm)",
-              "role": "td",
-              "labels": [
-                "candidate"
-              ],
-              "note": "E open."
-            }
-          ]
+          "note": "M36 Jackson (90 mm GMC), tier 3 TD: its own family on the M10A1 hull, configuration gun_90 in data/tanks/allies/m36.json."
         }
       ]
     },

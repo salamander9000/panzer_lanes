@@ -683,7 +683,10 @@ func test_real_tier_2_configurations_and_b057_boxes() -> void:
 	assert_eq(jagd.gun.id, "kwk40_l48")
 	assert_false(TankDef.check_loadout(real, "pz4g", {"gun": "kwk40_l48"}).is_empty(), "the L/48 is in long_75, not in the stock short_75")
 	assert_eq(TankDef.check_loadout(real, "pz4g", {"configuration": "long_75", "gun": "kwk40_l48", "kit": "pz4_schuerzen"}), PackedStringArray())
-	assert_eq(TankConfigs.list(real.tank("tiger1")).size(), 1, "Phase 1 tanks keep one implicit configuration")
+	var tiger: Array[String] = []
+	for c: Dictionary in TankConfigs.list(real.tank("tiger1")):
+		tiger.append(str(c["id"]))
+	assert_eq(tiger, ["gun_88", "breakthrough"], "the Tiger family: the stock gun_88 and the planned breakthrough preset")
 
 
 func test_tank_family_split_conversions_compose_with_their_pinned_numbers() -> void:
@@ -752,15 +755,22 @@ func test_parent_families_keep_only_their_own_configurations() -> void:
 		assert_eq(int(info["tier"]), 2, "%s is a tier 2 family" % pair[1])
 		assert_false((info["entry"] as Dictionary).has("planned"), "built")
 	# the planned conversions are planned families, not configurations of a parent
-	for pair: Array in [["germany", "bergepanther", 3], ["germany", "jagdpanther", 3], ["germany", "jagdtiger", 4], ["allies", "m32", 2],
-			["allies", "m36", 3], ["allies", "fv4005", 4]]:
+	for pair: Array in [["germany", "bergepanther", 3], ["germany", "jagdtiger", 4], ["allies", "m32", 2],
+			["allies", "fv4005", 4]]:
 		var info := Shop.roster_find(real, pair[0], pair[1])
 		assert_eq(int(info["tier"]), int(pair[2]), "%s tier" % pair[1])
 		assert_true(bool((info["entry"] as Dictionary).get("planned", false)), "%s is planned" % pair[1])
 		assert_false(real.has_tank(pair[1]))
-	for pair: Array in [["germany", "panther"], ["germany", "tiger2"], ["allies", "centurion"]]:
+	for pair: Array in [["germany", "tiger2"], ["allies", "centurion"]]:
 		for c: Dictionary in Shop.roster_find(real, pair[0], pair[1])["entry"]["configurations"]:
 			assert_false(["bergepanther", "jagdpanther", "jagdtiger", "fv4005"].has(str(c["id"])), "%s/%s moved out" % [pair[1], c["id"]])
+	# the tier 3 families are built (2026-12-02); a built family has no planned flag and its tank file
+	for pair: Array in [["germany", "panther"], ["germany", "tiger1"], ["germany", "jagdpanther"], ["allies", "comet"], ["allies", "pershing"],
+			["allies", "m36"]]:
+		var info := Shop.roster_find(real, pair[0], pair[1])
+		assert_eq(int(info["tier"]), 3, "%s is a tier 3 family" % pair[1])
+		assert_false((info["entry"] as Dictionary).has("planned"), "%s is built" % pair[1])
+		assert_true(real.has_tank(pair[1]))
 
 
 func test_an_old_conversion_configuration_id_gets_the_own_tank_hint() -> void:
@@ -796,8 +806,8 @@ func test_real_rosters_list_families_and_the_allies_have_no_ussr() -> void:
 					assert_eq(real.tank(f["id"])["side"], side, f["id"])
 	for id in ["pz4g", "m4_75"]:
 		assert_true(seen_built.has(id), "%s is built" % id)
-	assert_eq(seen_built.size(), real.tank_ids().size() - ["pz4h", "tiger1"].size(), "every tank file is a built family except the two Phase 1 tanks kept as data (pz4h, tiger1)")
-	assert_false(real.tank("tiger1").is_empty(), "tiger1 stays a data file")
+	assert_eq(seen_built.size(), real.tank_ids().size() - ["pz4h"].size(), "every tank file is a built family except the Phase 1 tank kept as data (pz4h)")
+	assert_true(seen_built.has("tiger1"), "tiger1 is the roster family since 2026-12-02")
 	assert_true(real.has_tank("pz4h"))
 
 

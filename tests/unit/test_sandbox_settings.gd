@@ -146,9 +146,14 @@ func test_every_m4_75_combination_is_valid() -> void:
 func test_other_duel_tanks_have_the_implicit_stock_configuration() -> void:
 	for id in ["pz4h", "tiger1"]:
 		assert_gt(_walk_all_combos(_db, id), 0, id)
-	var cfgs := SandboxSettings.configurations(_db, "tiger1")
+	var cfgs := SandboxSettings.configurations(_db, "pz4h")
 	assert_eq(cfgs.size(), 1)
 	assert_eq(cfgs[0]["id"], "stock")
+	# the Tiger I became a roster family (2026-12-02): its stock gun_88 plus the planned breakthrough preset
+	var tiger := SandboxSettings.configurations(_db, "tiger1")
+	assert_eq([tiger[0]["id"], tiger[0]["selectable"]], ["gun_88", true])
+	assert_eq(tiger.size(), 2)
+	assert_false(tiger[1]["selectable"], "breakthrough is planned")
 
 
 func test_a_real_match_builds_for_a_sample_of_combinations() -> void:

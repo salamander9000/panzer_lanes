@@ -44,7 +44,7 @@ func test_the_data_names_the_skirmish_map_start_teams_and_tiers() -> void:
 	assert_true((_db.map(str(sk["map"]))["starts"] as Dictionary).has(str(sk["start"])), "the map has the start the skirmish uses")
 	assert_true(MatchTeams.is_known(_db.view("duel"), str(sk["default_teams"])))
 	assert_eq(str(sk["default_teams"]), "2v2")
-	assert_eq((sk["tiers"] as Array).size(), 3, "tiers 0, 1, 2")
+	assert_eq((sk["tiers"] as Array).size(), 4, "tiers 0, 1, 2, 3")
 
 
 func test_the_start_panel_offers_skirmish_with_teams_2v2_and_the_tier_option() -> void:

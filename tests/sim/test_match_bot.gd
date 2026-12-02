@@ -317,9 +317,13 @@ func test_the_plans_reach_a_conversion_by_buying_the_tank() -> void:
 	# ADR 0026 amendment 2026-12-01: the plan steps `{brummbaer}`, `{jagdpanzer_iv}`, `{m10}` are families of their own: the bot reaches them with
 	# `buy_tank` (no parent family bought on the way, no `buy_upgrade configuration`)
 	var plans: Dictionary = _db.ai("builds")["shop"]["plans"]
-	assert_eq(plans["germany"]["heavy"], [{"family": "pz3"}, {"family": "brummbaer"}])
-	assert_eq((plans["germany"]["td"] as Array).back(), {"family": "jagdpanzer_iv"})
-	assert_eq(plans["allies"]["td"], [{"family": "crusader"}, {"family": "m10"}])
+	assert_eq(plans["germany"]["heavy"], [{"family": "pz3"}, {"family": "brummbaer"}, {"family": "tiger1"}])
+	assert_eq((plans["germany"]["td"] as Array)[-2], {"family": "jagdpanzer_iv"})
+	assert_eq(plans["allies"]["td"], [{"family": "crusader"}, {"family": "m10"}, {"family": "m36"}])
+	# tier 3 (2026-12-02): every role but light ends with its tier 3 tank
+	for pair: Array in [["germany", "medium", "panther"], ["germany", "heavy", "tiger1"], ["germany", "td", "jagdpanther"],
+			["allies", "medium", "comet"], ["allies", "heavy", "pershing"], ["allies", "td", "m36"]]:
+		assert_eq((plans[pair[0]][pair[1]] as Array).back(), {"family": pair[2]}, "%s %s ends with the tier 3 tank" % [pair[0], pair[1]])
 	var db := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
 		files["ai/match.json"]["roles_by_slot"] = ["heavy", "heavy"])
 	var r := _bots_match(2, 1, db, "normal", false)
@@ -328,7 +332,7 @@ func test_the_plans_reach_a_conversion_by_buying_the_tank() -> void:
 	bots.assign(r["bots"])
 	_quiet(m)
 	EconomyTestUtil.unlock_all(m)
-	m.state.tanks[0].econ.gold = 6000   # germany, slot 0: heavy
+	m.state.tanks[0].econ.gold = 3000   # germany, slot 0: heavy: the Brummbär (2300) is the furthest step it can afford, not the Tiger I (3200)
 	var bought: Array[String] = []
 	var refused := 0
 	for i in 600:
@@ -337,7 +341,7 @@ func test_the_plans_reach_a_conversion_by_buying_the_tank() -> void:
 		for e in _of(ev, &"bought"):
 			bought.append("%s:%s" % [str(e.data["action"]), str(e.data["id"])])
 	assert_eq(refused, 0)
-	assert_eq(m.state.tanks[0].tank_id, "brummbaer", "the heavy plan ends in the Brummbär tank")
+	assert_eq(m.state.tanks[0].tank_id, "brummbaer", "the heavy plan stops at the Brummbär tank with this gold")
 	assert_true(bought.has("buy_tank:brummbaer"), str(bought))
 	assert_false(bought.has("buy_tank:pz4g"), "no Pz IV bought on the way: the conversion is not inside it")
 	assert_eq(m.state.tanks[0].def.role, "heavy")
@@ -766,7 +770,7 @@ func test_the_validator_rejects_bad_shop_plans_and_match_keys() -> void:
 		files["ai/builds.json"]["shop"]["plans"]["germany"]["medium"] = [{"family": "no_such_tank"}])
 	assert_true(_has(bad_family["errors"], "not in the germany roster"), str(bad_family["errors"]))
 	var planned_family := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
-		files["ai/builds.json"]["shop"]["plans"]["germany"]["medium"] = [{"family": "panther"}])
+		files["ai/builds.json"]["shop"]["plans"]["germany"]["medium"] = [{"family": "bergepanther"}])
 	assert_true(_has(planned_family["errors"], "planned"), str(planned_family["errors"]))
 	var planned_config := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
 		files["ai/builds.json"]["shop"]["plans"]["germany"]["medium"] = [{"family": "pz4g", "config": "engineer"}])

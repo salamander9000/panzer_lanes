@@ -1,0 +1,84 @@
+{
+  "id": "pak43_3_l71",
+  "name": "8.8 cm PaK 43/3 L/71 (StuK 43/3)",
+  "caliber_mm": 88,
+  "reload_s": 6.0,
+  "shell_speed_mps": 315,
+  "max_range_m": 50,
+  "damage": 160,
+  "arcing": false,
+  "min_elevation_deg": -8,
+  "max_elevation_deg": 14,
+  "default_ammo": "ap",
+  "dispersion": {
+    "base_deg": 0.3,
+    "moving_add_deg": 2.2,
+    "turret_turn_add_deg": 1.2,
+    "recovery_s": 1.8
+  },
+  "ammo": {
+    "ap": {
+      "pen_mm": 224,
+      "pen_mm_table_ref": {
+        "0": 233,
+        "50": 214,
+        "100": 191,
+        "150": 171,
+        "200": 152
+      },
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "pen_mm_by_m": {
+      "100": 202,
+      "500": 185,
+      "1000": 165,
+      "1500": 148,
+      "2000": 132
+    },
+    "plate": "30 deg from vertical (Pzgr. 39/43 APCBC-HE 10.4 kg, RHA, Jentz)",
+    "range_scale": 10,
+    "vertical_conversion": "game_mm = round(pen_vs_30deg / cos(30 deg)) = x1.155: the game's effective armour is pure line of sight (mm / cos(slope)), so a gun that defeats t mm at 30 deg from vertical defeats t / cos(30) mm of vertical plate. Game distance d (m) takes the real value at d * range_scale (0 m uses the 100 m value). ADR 0045: the flat game value ammo.*.pen_mm is the mean of the 0 m and 50 m rows (= the table at 25 m game = 250 m real), rounded.",
+    "apcr_pen_mm_by_m": {
+      "100": 238,
+      "500": 217,
+      "1000": 193,
+      "1500": 171,
+      "2000": 153
+    },
+    "apcr_note": "Pzgr. 40/43 APCR, 7.3 kg, 1,130 m/s, same 30 deg basis; in severely short supply, not in the game table",
+    "reload_s": 7.5,
+    "reload_note": "Wikipedia '8.8 cm Pak 43': 6-10 rounds per minute; the fixed 88 x 822 mm R round weighs about 15 kg and the casemate is cramped (57 rounds), so 7.5 s (8 rpm) as the practical mid value; estimated",
+    "muzzle_velocity_mps": 1000,
+    "muzzle_velocity_note": "Pzgr. 39/43 APCBC-HE 10.4 kg at 1,000 m/s (Wikipedia, Jentz); 1,130 m/s APCR",
+    "barrel_length_calibres": 71,
+    "barrel_bore_length_m": 6.28,
+    "elevation_deg": [
+      -8,
+      14
+    ],
+    "elevation_note": "-8 / +14 in the Jagdpanther mount (afvdb); the towed Pak 43 elevates +40",
+    "traverse_deg": "22 total (11 left, 11 right, hand)"
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia '8.8 cm Pak 43' (en): Pzgr. 39/43 10.4 kg, 1,000 m/s, penetration vs RHA at 30 deg from vertical 202 / 185 / 165 / 148 / 132 mm at 100 / 500 / 1000 / 1500 / 2000 m; Pzgr. 40/43 APCR 238 / 217 / 193 / 171 / 153 mm; both from Jentz, Kingtiger Heavy Tank 1942-1945 (Osprey)",
+    "afvdb 'Jagdpanther' (after Spielberger, Panther & Its Variants; Chamberlain & Doyle, Encyclopedia of German Tanks of WWII): 8.8 cm Pak 43/3 or 43/4 L/71, mount in the front hull, 57 rounds, 22 deg traverse (11 left / 11 right), +14 / -8",
+    "wardrawings.be Jagdpanther data sheet: barrel overhang 3.00 m, length with gun 9.87 m"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.ap.damage_mult",
+    "ammo.ap.pen_mm",
+    "historical.reload_s"
+  ],
+  "note": "Gun of the Jagdpanther (tier 3 first round, 2026-12-02). Ammo: Pzgr. 39/43 APCBC-HE only (the APCR and the Gr. 39/3 HL HEAT are not modelled). Pen table = Jentz vs RHA at 30 deg from vertical (the table the Tiger II's KwK 43 shares: same 88 x 822 R gun family); pen_mm 224 = mean of the converted 0 / 50 m rows (233 / 214). That is far above the other T3 guns (Panther 151, 90 mm 143, KwK 36 133): history, kept; the balancer decides. Damage 160 = the same 88 mm projectile as the KwK 36 (ADR 0032: calibre decides). Game shell speed 315 = 1,000 m/s x 0.316. Reload 6.0 s (real 7.5 s x 0.8: the same as the KwK 36 although the round is bigger; estimated). Dispersion = the KwK 36's. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+}

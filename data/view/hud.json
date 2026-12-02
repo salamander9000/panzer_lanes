@@ -418,7 +418,12 @@
       "pz4g": "Pz IV G",
       "pz4h": "Pz IV H",
       "stug3": "StuG III G",
-      "tiger1": "Tiger I"
+      "tiger1": "Tiger I",
+      "panther": "Panther G",
+      "jagdpanther": "Jagdpanther",
+      "comet": "Comet",
+      "pershing": "M26 Pershing",
+      "m36": "M36 Jackson"
     }
   },
   "threat_cue": {

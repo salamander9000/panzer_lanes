@@ -1,0 +1,100 @@
+{
+  "id": "m3_90",
+  "name": "90 mm Gun M3",
+  "caliber_mm": 90,
+  "reload_s": 5.5,
+  "shell_speed_mps": 255,
+  "max_range_m": 50,
+  "damage": 170,
+  "arcing": false,
+  "min_elevation_deg": -10,
+  "max_elevation_deg": 20,
+  "default_ammo": "ap",
+  "dispersion": {
+    "base_deg": 0.3,
+    "moving_add_deg": 2.2,
+    "turret_turn_add_deg": 1.2,
+    "recovery_s": 1.8
+  },
+  "ammo": {
+    "ap": {
+      "pen_mm": 143,
+      "pen_mm_table_ref": {
+        "0": 146,
+        "50": 139,
+        "100": 128,
+        "150": 118,
+        "200": 108
+      },
+      "damage_mult": 1.0
+    },
+    "apcr": {
+      "pen_mm": 263,
+      "pen_mm_table_ref": {
+        "0": 272,
+        "50": 254,
+        "100": 225,
+        "150": 198,
+        "200": 172
+      },
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "pen_mm_by_m": {
+      "100": 127,
+      "500": 120,
+      "1000": 111,
+      "1500": 102,
+      "2000": 93
+    },
+    "pen_mm_by_m_note": "M82 APCBC-T (2,670 ft/s, 814 m/s) vs homogeneous plate at 30 deg: 128 / 125 / 121 / 112 / 108 / 104 / 96 / 89 mm at 0 / 250 / 500 / 1000 / 1250 / 1500 / 2000 / 2500 yd (US N-4636-C Terminal Ballistics Data 1945 via panzer-war.com 'WW II Ballistics: Tank Gun Penetration', normalised RHA, 50 % criterion), interpolated to metres (yd x 0.9144), so estimated. The 2,800 ft/s 'late' M82 loading gives 136 / 133 / 130 / 122 / 118 / 113 / 105 / 98 mm (about +8 mm). Wikipedia quotes 129 mm at 500 yd.",
+    "plate": "30 deg from vertical (US 50 % complete-penetration criterion)",
+    "range_scale": 10,
+    "vertical_conversion": "game_mm = round(pen_vs_30deg / cos(30 deg)) = x1.155: the game's effective armour is pure line of sight (mm / cos(slope)), so a gun that defeats t mm at 30 deg from vertical defeats t / cos(30) mm of vertical plate. Game distance d (m) takes the real value at d * range_scale (0 m uses the 100 m value). ADR 0045: the flat game value ammo.*.pen_mm is the mean of the 0 m and 50 m rows (= the table at 25 m game = 250 m real), rounded.",
+    "apcr_pen_mm_by_m": {
+      "100": 235,
+      "500": 220,
+      "1000": 195,
+      "1500": 171,
+      "2000": 149
+    },
+    "apcr_note": "T30E16 / M304 HVAP-T (3,340-3,350 ft/s, 1,018-1,021 m/s, 16.7 lb = 7.6 kg shot) at 30 deg: 236 / 234 / 222 / 199 / 188 / 177 / 156 / 136 mm at 0 / 250 / 500 / 1000 / 1250 / 1500 / 2000 / 2500 yd (same US table), interpolated to metres. The Jan 1945 Ordnance pamphlet: defeats the Panther glacis up to 450 yd and the Panther mantlet / turret front up to 800 yd. Scarce tungsten rounds, a few per vehicle (the apcr table serves the hvap ability).",
+    "reload_s": 7.5,
+    "reload_note": "real aimed rate not found (Wikipedia's 10 rpm is the AA gun's rate); 43 lb (19.5 kg) rounds, 47 (M36) / 70 (M26) in the vehicle; 7.5 s estimated",
+    "muzzle_velocity_mps": 814,
+    "muzzle_velocity_note": "M82 APC-T 2,670-2,700 ft/s (814-823 m/s); 'late' M82 / T33 AP 2,800 ft/s (853 m/s); T30E16 HVAP 3,350 ft/s (1,021 m/s)",
+    "barrel_length_calibres": 50,
+    "elevation_deg": [
+      -10,
+      20
+    ],
+    "elevation_note": "+20 / -10 in both the M26 (mount M67) and the M36 (mount M4) (afvdatabase.com)",
+    "he_shell": "M71 HE not modelled"
+  },
+  "source": "historical",
+  "refs": [
+    "panzer-war.com 'WW II Ballistics: Tank Gun Penetration' (web.archive.org 2021), after US N-4636-C Terminal Ballistics Data 1945 Vol. III pt 2 pp.162-165: 90 mm M3 APCBC M82 2,670 ft/s and HVAP T30E16 3,340 ft/s at 30 deg, 0 / 250 / 500 / 1000 / 1250 / 1500 / 2000 / 2500 yd",
+    "Office of the Chief of Ordnance, 'Armor-Piercing Ammunition for Gun, 90-mm, M3' (Jan 1945), lonesentry.com/manuals/90-mm-ammunition: T30E16 3,350 ft/s, 16.7 lb shot, defeats the Panther glacis to 450 yd and the mantlet / turret front to 800 yd; T33 AP 2,800 ft/s",
+    "Wikipedia '90 mm gun M1/M2/M3' (en): M82 APC 24.11 lb projectile, 42.75 lb round, 808 m/s, T30E16 HVAP 1,018 m/s (Bird & Livingston p.63, 0 deg table, for comparison)",
+    "afvdatabase.com 'M26 Pershing' and '90mm GMC M36': 90 mm Gun M3, +20 / -10, 70 rounds (M26) / 47 rounds (M36), maximum traverse rate 24 deg/s"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.ap.damage_mult",
+    "ammo.ap.pen_mm",
+    "historical.reload_s",
+    "ammo.apcr.damage_mult",
+    "ammo.apcr.pen_mm",
+    "historical.pen_mm_by_m",
+    "historical.apcr_pen_mm_by_m"
+  ],
+  "note": "Gun of the M26 Pershing and the M36 Jackson (tier 3 first round, 2026-12-02); one file for both mounts, each tank file carries its own barrel length in shape.muzzle (this file sets none; precedence configuration > gun file > tank). ap = M82 APCBC-T (pen_mm 143 = mean of the converted 0 / 50 m rows 146 / 139: between the 76 mm M1A1's 108 and the Panther's 151), apcr = T30E16 HVAP (pen_mm 263 = mean of 272 / 254), loaded only by the hvap ability (the Pershing's E; the M36's E is precision_shot, so its apcr stays unused). default_ammo ap. Damage 170: between the 88 mm's 160 and the 95 mm howitzer's 180 (ADR 0032: calibre decides the damage; the M82 shell weighs 10.9 kg against the 88's 10.2). Game shell speed 255 = 814 m/s x 0.316. Reload 5.5 s (real 7.5 x 0.73, in step with the KwK 36's 8.0 -> 6.0). Dispersion as the 88s'. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+}

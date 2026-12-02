@@ -5,7 +5,7 @@
     "design/ROSTER_PROPOSAL.md",
     "design/decisions/0026-roster-families-configurations.md"
   ],
-  "note": "families -> configurations; built: pz2 (T0), pz3 and stug3 (T1), pz4g, luchs, jagdpanzer_iv and brummbaer (T2), the rest planned (the Pz III / Pz IV engineer conversions stay planned inside their tank files); a conversion with its own role and hull is its own family (jagdpanzer_iv, brummbaer; planned: bergepanther, jagdpanther, jagdtiger), ADR 0026 amendment 2026-12-01; tiger1.json and pz4h.json stay as Phase 1 data files but are not in the roster; the old historian draft grid (incl. USSR) was replaced (ADR 0026). Configuration ids, E abilities (suggested, from the proposal's vocabulary) and labels are drafts; no E = open.",
+  "note": "families -> configurations; built: pz2 (T0), pz3 and stug3 (T1), pz4g, luchs, jagdpanzer_iv and brummbaer (T2), panther, tiger1 and jagdpanther (T3, first round 2026-12-02), the rest planned (the Pz III / Pz IV engineer conversions stay planned inside their tank files); a conversion with its own role and hull is its own family (jagdpanzer_iv, brummbaer; planned: bergepanther, jagdtiger), ADR 0026 amendment 2026-12-01; pz4h.json stays a Phase 1 data file that is not in the roster; the old historian draft grid (incl. USSR) was replaced (ADR 0026). Configuration ids, E abilities (suggested, from the proposal's vocabulary) and labels are drafts; no E = open.",
   "tiers": [
     {
       "tier": 0,
@@ -55,56 +55,11 @@
       "families": [
         {
           "id": "panther",
-          "name": "Panther",
-          "nation": "germany",
-          "planned": true,
-          "configurations": [
-            {
-              "id": "long_75",
-              "name": "Long 75 mm",
-              "role": "medium",
-              "abilities": {
-                "E": "vision_port_shot"
-              }
-            },
-            {
-              "id": "howitzer_105",
-              "name": "105 mm (game fit)",
-              "role": "medium",
-              "abilities": {
-                "E": "demo_shot"
-              },
-              "labels": [
-                "game_fit"
-              ]
-            }
-          ]
+          "note": "Panther Ausf. G, tier 3 medium: configuration long_75 (planned: howitzer_105, the 105 mm game fit) in data/tanks/germany/panther.json."
         },
         {
-          "id": "tiger_i",
-          "name": "Tiger I",
-          "nation": "germany",
-          "planned": true,
-          "configurations": [
-            {
-              "id": "gunfighter",
-              "name": "88 mm gunfighter preset",
-              "role": "heavy",
-              "abilities": {
-                "E": "quick_lay"
-              }
-            },
-            {
-              "id": "breakthrough",
-              "name": "88 mm breakthrough preset (equipment + E)",
-              "role": "heavy",
-              "abilities": {
-                "E": "smoke_dischargers"
-              },
-              "note": "Merge with gunfighter if the difference is only cosmetic or small stat changes."
-            }
-          ],
-          "note": "Becomes this family when built; data/tanks/germany/tiger1.json is the Phase 1 tank, not in the roster."
+          "id": "tiger1",
+          "note": "Tiger I, tier 3 heavy: configuration gun_88 (planned: breakthrough, smoke-discharger preset) in data/tanks/germany/tiger1.json (the family id is tiger1, the draft's tiger_i renamed)."
         },
         {
           "id": "bergepanther",
@@ -128,19 +83,7 @@
         },
         {
           "id": "jagdpanther",
-          "name": "Jagdpanther",
-          "nation": "germany",
-          "planned": true,
-          "configurations": [
-            {
-              "id": "gun_88",
-              "name": "Jagdpanther, 88 mm",
-              "role": "td",
-              "abilities": {
-                "E": "fighting_withdrawal"
-              }
-            }
-          ]
+          "note": "Jagdpanther casemate TD (tier 3): its own family on the Panther chassis, configuration gun_88 in data/tanks/germany/jagdpanther.json."
         }
       ]
     },
