@@ -27,10 +27,10 @@ const KEEPOUT_PASSES := 6
 ## Closes in on an enemy that does not engage (2.6).
 const PUSH := &"push"
 
-## Ammunition the bot reasons with: "" = the gun's `default_ammo` (the round the sim fires; there is no ammo choice yet).
+## Ammunition the bot reasons with: "" = the gun's loaded round (`default_ammo`, the round the sim fires; the shop's ammo choice sets it).
 const AMMO_KIND := ""
 ## Ammunition ids used by name (the gun's `ammo` keys, `data/guns/*.json`): the HVAP rule asks what the `apcr` round would do, and an HE
-## gun (`default_ammo` `he`) has its own fire gate and judges the flank by damage, not by penetration.
+## gun (the loaded round's kind is `he`, [method GunDef.kind_of]) has its own fire gate and judges the flank by damage, not by penetration.
 const AMMO_APCR := "apcr"
 const AMMO_HE := "he"
 ## How far past the end of the predicted path (as a share of its last segment) the face probe of `_shot_from` reaches, so that the
@@ -635,7 +635,7 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 ## The shot from here is not worth what a flank would give (P4): not a penetration. An HE gun does damage on a non-penetration
 ## (`Armour.resolve`: a partial, never a ricochet), so for it the test is the damage itself: below its fire gate `he_min_fire_dmg_frac`.
 func _shot_falls_short() -> bool:
-	if _bound_def != null and _bound_def.gun.default_ammo == AMMO_HE:
+	if _bound_def != null and _bound_def.gun.kind_of() == AMMO_HE:
 		return _best_frac < profile.he_min_fire_dmg_frac
 	return _best_result != "pen"
 
@@ -1087,7 +1087,7 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 	var ev := _with_lob(_evaluate(muzzle, ghost, m.rules, gun), gun, ghost, m.rules)
 	# the gate is "is a hit worth it" (per-hit damage); how likely a hit is does not stop the shot. HE does damage on a
 	# non-penetration (ADR 0032), so it has its own, lower gate
-	var gate := p.he_min_fire_dmg_frac if gun.default_ammo == AMMO_HE else p.min_fire_dmg_frac
+	var gate := p.he_min_fire_dmg_frac if gun.kind_of() == AMMO_HE else p.min_fire_dmg_frac
 	if float(ev["hit_dmg"]) < gate * gun.base_damage() or ev["result"] == "ricochet":
 		fire_block = &"result"
 		return

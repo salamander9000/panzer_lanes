@@ -38,7 +38,7 @@ func _init(profile: BotProfile, match_profile: MatchProfile, rng: RandomNumberGe
 func structure_hit_damage(me: TankState, u: UnitState, dist: float, rules: SimRules) -> float:
 	var gun := me.def.gun
 	var ammo := gun.default_ammo
-	var res := Armour.resolve(gun.pen_of(ammo), u.def.plate_mm("front"), 0.0, 0.0, gun.base_damage(ammo), rules.armour, "front", ammo)
+	var res := Armour.resolve(gun.pen_of(ammo), u.def.plate_mm("front"), 0.0, 0.0, gun.base_damage(ammo), rules.armour, "front", gun.kind_of(ammo))
 	return float(res["damage"])
 
 

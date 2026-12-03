@@ -89,11 +89,17 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 
 
 ## The def cache key of a seat: tank, loadout (configuration, gun, kit, engine), penetration multiplier and crew ranks (seats that match share one def).
+## A seat with a `hull` or `ammo` in its loadout gets them appended (`|hull=<id>`, `|ammo=<id>`) **only when set**: seats without them keep the key they
+## always had, and two seats with the same hull and round share a def. (A shared def is never mutated: a per-seat change makes another def.)
 static func def_key(seat: Dictionary) -> String:
 	var loadout: Dictionary = seat.get("loadout", {})
 	var key := "%s|%s|%s|%s|%s|%s|%s" % [seat["tank_id"], loadout.get("configuration", ""), loadout.get("gun", ""),
 			loadout.get("kit", ""), loadout.get("engine", ""), str(float(seat.get("pen_mult", 1.0))),
 			Crew.ranks_key(seat.get("crew_ranks", {}))]
+	if str(loadout.get("hull", "")) != "":
+		key += "|hull=" + str(loadout["hull"])
+	if str(loadout.get("ammo", "")) != "":
+		key += "|ammo=" + str(loadout["ammo"])
 	return key
 
 
@@ -129,7 +135,7 @@ func _swap_deploy_def(t: TankState) -> void:
 
 ## The shop changed tank [param t]: its seat gets the family [param tank_id] with [param loadout], the def is composed again (crew
 ## ranks kept), hp: full when [param full_hp], else the same fraction of the new max hp (at least 1). Sends `equipped {tank, tank_id,
-## loadout, hp, max_hp}`. The gun comes loaded (full magazine) only when the family or the gun changed; any other swap (kit, engine,
+## loadout, hp, max_hp}` (the loadout has `hull` / `ammo` only when set). The gun comes loaded (full magazine) only when the family or the gun changed; any other swap (kit, engine,
 ## a configuration with the same gun) keeps the reload state (a magazine is clamped to the new size), so swapping is no free reload.
 ## A swap that changes the max hp cancels a running repair kit (`item_ended` reason `swap`).
 func _equip(t: TankState, tank_id: String, loadout: Dictionary, full_hp: bool, events: Array[SimEvent]) -> void:
@@ -150,8 +156,11 @@ func _equip(t: TankState, tank_id: String, loadout: Dictionary, full_hp: bool, e
 		t.reload_left_s = 0.0
 	elif t.def.gun != null:
 		t.mag_left = mini(t.mag_left, t.def.gun.mag_rounds)
-	events.append(SimEvent.new(state.tick, &"equipped", {"tank": t.id, "tank_id": tank_id, "loadout": t.def.loadout.duplicate(),
-			"hp": t.hp, "max_hp": t.max_hp}))
+	var lo: Dictionary = t.def.loadout.duplicate()
+	for key: String in TankConfigs.OPTIONAL_KEYS:   # hull / ammo only when set: the event of a tank without them reads as it always did
+		if str(lo.get(key, "")) == "":
+			lo.erase(key)
+	events.append(SimEvent.new(state.tick, &"equipped", {"tank": t.id, "tank_id": tank_id, "loadout": lo, "hp": t.hp, "max_hp": t.max_hp}))
 
 
 ## Composes the def of [param seat] (tank, loadout, pen multiplier) with the crew [param ranks] (skill id -> rank); [param deployed]: the deployed def.

@@ -86,7 +86,8 @@ static func deploy_progress(state: MatchState, t: TankState) -> float:
 
 ## Why a shop action of [param t] (`TankCommand.shop_action` / `shop_kind`) is refused by artillery mode: `"deployed"` for a tank or gun change
 ## (`buy_tank`, `switch_tank`, `equip_config`, `equip_gun`, `buy_upgrade` of a `configuration` / `gun`) while [param t] is not mobile (deploying,
-## deployed or packing), `""` otherwise. Kit, engine and item actions stay allowed. [method Match.step] checks it before [method Shop.execute]
+## deployed or packing), `""` otherwise. Kit, engine and item actions stay allowed. The upgrade tree's `hull` / `ammo` changes are not listed here:
+## [method Shop.check] answers `deployed` itself, at its place in the reason order (after `unknown` / `owned` / `requires`, before `xp` / `gold`). [method Match.step] checks it before [method Shop.execute]
 ## (reason `deployed`, `shop_refused`); a panel can ask it to grey its buttons.
 static func shop_refusal(t: TankState, action: String, kind: String = "") -> String:
 	if not has_status(t, STATUS_DEPLOY):

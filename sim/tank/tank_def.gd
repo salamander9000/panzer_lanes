@@ -1,7 +1,7 @@
 class_name TankDef
 extends RefCounted
 ## Typed `data/tanks/<side>/<id>.json` plus its gun (degrees -> radians), built once per match. [method compose] builds
-## the def of one seat from the base tank and its loadout (gun, kit, engine; ADR 0019).
+## the def of one seat from the base tank and its loadout (configuration, gun, hull step, ammunition, kit, engine; ADR 0019).
 
 var id: String = ""
 var side: String = ""
@@ -150,23 +150,28 @@ static func stock_gun_id(t: Dictionary) -> String:
 	return TankConfigs.stock_gun_id(t, TankConfigs.stock_id(t))
 
 
-## Problems with [param loadout] (`{configuration?, gun?, kit?, engine?}` ids) for tank [param tank_id] (empty = fine):
+## Problems with [param loadout] (`{configuration?, gun?, kit?, engine?, hull?, ammo?}` ids) for tank [param tank_id] (empty = fine):
 ## see [method TankConfigs.loadout_problems] (unknown keys, an unknown or planned configuration, a gun outside the
-## configuration, a kit / engine that is not in the family's `upgrades` or is excluded by the configuration). The
+## configuration, a kit / engine that is not in the family's `upgrades` or is excluded by the configuration, a hull step the family
+## does not have, a round the fitted gun cannot load). The
 ## shop rules (`requires`, price) are not checked: they are the shop's, not the setup's.
 static func check_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray()
 	if not db.has_tank(tank_id):
 		out.append("unknown tank '%s'" % tank_id)
 		return out
-	for problem in TankConfigs.loadout_problems(db.tank(tank_id), loadout, db.tank_ids()):
+	var guns: Dictionary = {}
+	if loadout.has("ammo"):   # the default round of a gun comes from its file
+		for gun_id in db.gun_ids():
+			guns[gun_id] = db.gun(gun_id)
+	for problem in TankConfigs.loadout_problems(db.tank(tank_id), loadout, db.tank_ids(), guns):
 		out.append("tank '%s': %s" % [tank_id, problem])
 	return out
 
 
-## Builds the def of tank [param tank_id] with [param loadout] (`{configuration?, gun?, kit?, engine?}` ids, see
+## Builds the def of tank [param tank_id] with [param loadout] (`{configuration?, gun?, kit?, engine?, hull?, ammo?}` ids, see
 ## [method check_loadout]; the caller validates) from [param db]; pure, numbers only from data. Order: family data ->
-## configuration -> gun -> kit -> engine:
+## configuration -> gun -> hull step -> kit -> engine -> crew:
 ## - configuration (`configuration`, else the stock one; ADR 0026): `shape` replaces keys of `shape.hull` /
 ##   `shape.turret` / `shape.muzzle`; `casemate` true makes the tank a casemate (no turret box) with `gun_arc_deg`;
 ##   `hp` replaces the tank's hp; `armour` (same form as the tank's `armour`) replaces the whole armour set (a conversion
@@ -177,6 +182,12 @@ static func check_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> P
 ## - gun: the loadout gun, else the configuration's stock gun; its `barrel_length_m` replaces the tank's muzzle barrel
 ##   length, **unless the configuration sets `shape.muzzle.barrel_length_m`**, which wins (B105: one gun file serves
 ##   several mounts; precedence configuration > gun file > tank `shape.muzzle`);
+## - **hull step** (`hull`, else step 1 of the tank's `hulls`; progression overhaul, takes the kit's place in a tree tank): a step **replaces** the family's
+##   values for the keys it sets and **falls back to the family (step 1), never to the step before** (steps are absolute): `armour` (the whole block),
+##   `hp`, `mobility` (multipliers on the family's mobility, as a configuration's), `shape` (partial overrides of `shape.hull` / `turret` / `muzzle`, as
+##   a configuration's), `model.hull` / `model.turret` and `model_parts` (like a kit's; a kit still fitted comes after). A tank without `hulls` skips this layer;
+## - **reload share**: the configuration's `reload_mult`, else the family's, else 1, multiplies the gun's `reload_s` (the magazine reload of a magazine gun);
+## - **ammunition** (`ammo`, a round id of the fitted gun): becomes the gun's `default_ammo`, the loaded round (the deployed gun takes it only when it has the round);
 ## - kit: `armour_add` (`front` / `side` mm; the validator refuses other faces, ADR 0023) is added to the tank's plates, `speed_mult` scales the top
 ##   speeds (forward and reverse), `accel_mult` the acceleration;
 ## - engine: `speed_mult` (top speeds), `accel_mult`, `turn_mult` (both turn rates);
@@ -199,23 +210,33 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 	var kit_id: String = str(loadout.get("kit", ""))
 	var engine_id: String = str(loadout.get("engine", ""))
 	var gun_data := db.gun(gun_id)
+	var hull_id: String = str(loadout.get("hull", ""))
+	var ammo_id: String = str(loadout.get("ammo", ""))
 	var g := GunDef.from_dict_deployed(gun_id, gun_data, rules) if deployed and gun_data.get("deployed") is Dictionary \
 			else GunDef.from_dict(gun_id, gun_data, rules)
 	g.pen_mult = pen_mult
+	var reload_share := float(cfg.get("reload_mult", t.get("reload_mult", 1.0)))
+	if reload_share != 1.0:
+		g.reload_s *= reload_share
+	if ammo_id != "" and g.ammo.has(ammo_id):
+		g.default_ammo = ammo_id
 	var kit: Dictionary = db.kit(kit_id) if kit_id != "" else {}
+	var hull := _hull_step(t, hull_id)
+	if not hull.is_empty():
+		_apply_hull_step(t, hull)
 	var shape: Dictionary = t["shape"]
-	for src: Dictionary in [gun_data, kit]:
-		var ov: Dictionary = src.get("shape_override", {})
+	var overrides: Array = [gun_data.get("shape_override", {}), hull.get("shape", {}), kit.get("shape_override", {})]   # gun, hull step, kit: the later one wins
+	for ov: Dictionary in overrides:
 		for block: String in ov:
 			if shape.has(block):
 				for key: String in ov[block]:
 					(shape[block] as Dictionary)[key] = ov[block][key]
 	var d := TankDef.from_dicts(tank_id, t, g, rules)
-	var cfg_muzzle: Variant = (cfg.get("shape", {}) as Dictionary).get("muzzle")
-	if cfg_muzzle is Dictionary and (cfg_muzzle as Dictionary).has("barrel_length_m"):
-		# B105: the mount's own barrel beats the shared gun file's (kwk40_l48: Pz IV 4.12, StuG 3.99, Jagdpanzer IV 5.0)
-		d.barrel_length_m = float(cfg_muzzle["barrel_length_m"])
-	d.loadout = {"configuration": config_id, "gun": gun_id, "kit": kit_id, "engine": engine_id}
+	for src: Dictionary in [cfg, hull]:   # B105: the mount's own barrel beats the shared gun file's (kwk40_l48: Pz IV 4.12, StuG 3.99, Jagdpanzer IV 5.0); a hull step after the configuration
+		var src_muzzle: Variant = (src.get("shape", {}) as Dictionary).get("muzzle")
+		if src_muzzle is Dictionary and (src_muzzle as Dictionary).has("barrel_length_m"):
+			d.barrel_length_m = float(src_muzzle["barrel_length_m"])
+	d.loadout = {"configuration": config_id, "gun": gun_id, "kit": kit_id, "engine": engine_id, "hull": hull_id, "ammo": ammo_id}
 	d.role = str(cfg.get("role", t.get("role", "")))
 	var ar := ability_rules if ability_rules != null else AbilityRules.from_db(db, rules.tick_hz, rules.range_scale, rules.sight_scale)
 	d.ability_q = ar.q_for_role(d.role)
@@ -226,6 +247,15 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 		var mt: Variant = (model as Dictionary).get("turret")
 		d.model_hull = str(mh) if mh is String else ""
 		d.model_turret = str(mt) if mt is String else ""
+	var hull_model: Variant = hull.get("model")
+	if hull_model is Dictionary:   # the hull step's variant replaces the configuration's (a kit still fitted comes after)
+		if (hull_model as Dictionary).get("hull") is String:
+			d.model_hull = str(hull_model["hull"])
+		if (hull_model as Dictionary).get("turret") is String:
+			d.model_turret = str(hull_model["turret"])
+	if hull.get("model_parts") is Array:
+		for part: Variant in hull["model_parts"]:
+			d.model_parts.append(str(part))
 	if kit_id != "":
 		var kit_model: Variant = kit.get("model")
 		if kit_model is Dictionary:
@@ -283,7 +313,12 @@ static func _apply_configuration(t: Dictionary, cfg: Dictionary) -> void:
 			armour["roof_mm"] = float(armour["roof_mm"]) + float(add[face])
 		else:
 			(armour[face] as Dictionary)["mm"] = float((armour[face] as Dictionary)["mm"]) + float(add[face])
-	var mob: Dictionary = cfg.get("mobility", {})
+	_apply_mobility(t, cfg.get("mobility", {}))
+
+
+## Multiplies the mobility of tank dictionary [param t] by [param mob] (`speed_mult` on both top speeds, `accel_mult`, `turn_mult` on both turn rates,
+## `traverse_mult` on the turret traverse; absent keys = 1): a configuration's `mobility` and a hull step's.
+static func _apply_mobility(t: Dictionary, mob: Dictionary) -> void:
 	var m: Dictionary = t["mobility"]
 	var speed := float(mob.get("speed_mult", 1.0))
 	m["max_fwd_mps"] = float(m["max_fwd_mps"]) * speed
@@ -294,6 +329,27 @@ static func _apply_configuration(t: Dictionary, cfg: Dictionary) -> void:
 	m["turn_dps_moving"] = float(m["turn_dps_moving"]) * turn
 	var tur2: Dictionary = t["turret"]
 	tur2["traverse_dps"] = float(tur2["traverse_dps"]) * float(mob.get("traverse_mult", 1.0))
+
+
+## The hull step of [param t] named [param hull_id] (step 1 for "" or an unknown id); {} for a tank without `hulls`.
+static func _hull_step(t: Dictionary, hull_id: String) -> Dictionary:
+	var list := TankConfigs.hulls(t)
+	if list.is_empty():
+		return {}
+	var i := TankConfigs.hull_index(t, hull_id)
+	return list[maxi(i, 0)]
+
+
+## Lays hull step [param hull] over the writable tank dictionary [param t]: its `armour` block replaces the whole armour set, `hp` replaces the hp,
+## `mobility` multiplies the mobility. Keys the step does not set stay what the family (and the configuration) made them: steps are absolute. The
+## `shape`, `model` and `model_parts` of the step are applied by [method compose].
+static func _apply_hull_step(t: Dictionary, hull: Dictionary) -> void:
+	if hull.get("armour") is Dictionary:
+		t["armour"] = (hull["armour"] as Dictionary).duplicate(true)
+	if hull.get("hp") is float or hull.get("hp") is int:
+		t["hp"] = int(hull["hp"])
+	if hull.get("mobility") is Dictionary:
+		_apply_mobility(t, hull["mobility"])
 
 
 ## Applies the crew skills [param ranks] (skill id -> rank, validated by the caller) of `crew.json` to [param d]; each rank

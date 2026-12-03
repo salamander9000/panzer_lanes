@@ -422,7 +422,7 @@ static func _hit_tank(shell: ShellState, state: MatchState, rules: SimRules, eve
 	elif ar.damage_spread_frac > 0.0:
 		base_damage *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.damage_spread_frac
 	var plate := target.def.plate(face)
-	var res := Armour.resolve(pen, plate.x, plate.y, h_rad, base_damage, ar, face, shell.ammo)
+	var res := Armour.resolve(pen, plate.x, plate.y, h_rad, base_damage, ar, face, gun.kind_of(shell.ammo))   # the shell carries the round id, the armour rule keys on its kind
 	var damage: int = Abilities.modify_damage(target, str(res["result"]), int(res["damage"]))   # Brace scales partials
 	if splash and damage <= 0:
 		return null
@@ -510,7 +510,7 @@ static func _damage_unit(shell: ShellState, u: UnitState, state: MatchState, rul
 		base_damage *= splash_scale
 	elif ar.damage_spread_frac > 0.0:
 		base_damage *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.damage_spread_frac
-	var res := Armour.resolve(pen, u.def.plate_mm(face), 0.0, h_rad, base_damage, ar, face, shell.ammo)
+	var res := Armour.resolve(pen, u.def.plate_mm(face), 0.0, h_rad, base_damage, ar, face, gun.kind_of(shell.ammo))
 	var damage := int(res["damage"])
 	if splash and damage <= 0:
 		return

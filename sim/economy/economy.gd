@@ -20,7 +20,8 @@ extends RefCounted
 
 
 ## Gives every tank of [param state] its economy (match mode, [param rules] not null): start gold, the seat's tank with its setup
-## loadout owned (and its family's stock configuration and gun), four empty slots. Called by [Match] once at the start.
+## loadout owned (and its family's stock configuration and gun), four empty slots. A seat set up on hull step k owns steps 1..k, one set up
+## with a round (`ammo`) owns it and has it loaded. Called by [Match] once at the start.
 static func setup_tanks(state: MatchState, rules: EconomyRules) -> void:
 	state.economy = rules
 	for t in state.tanks:
@@ -47,6 +48,13 @@ static func setup_tank(state: MatchState, t: TankState) -> void:
 		fam.add_kit(str(lo["kit"]))
 	if str(lo["engine"]) != "":
 		fam.add_engine(str(lo["engine"]))
+	var hull_idx := TankConfigs.hull_index(data, str(lo.get("hull", "")))
+	if hull_idx > 0:
+		fam.hull_step = hull_idx   # owning step k means owning 1..k
+	var round_id := str(lo.get("ammo", ""))
+	if round_id != "" and round_id != str(rules.db.gun(str(lo["gun"])).get("default_ammo", "ap")):
+		fam.add_round(str(lo["configuration"]), str(lo["gun"]), round_id)
+		fam.remember_round(str(lo["configuration"]), str(lo["gun"]), round_id)
 	fam.last = lo.duplicate()
 	fam.remember_gun(stock, TankConfigs.stock_gun_id(data, stock))
 	fam.remember_gun(str(lo["configuration"]), str(lo["gun"]))

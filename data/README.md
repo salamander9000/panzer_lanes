@@ -207,15 +207,19 @@ family; no shipped file uses `armour`, `hp`, `mobility`, `casemate` or `exclude_
 A **planned** configuration (`"planned": true`): needs only `id`, `name`, `role`; optional `abilities.E` (absent = E still
 open), `labels`, `note`; must not be `stock`; nothing else is checked; it cannot be used in a loadout.
 
-A **loadout** is `{configuration?, gun?, kit?, engine?}`: `configuration` absent = the stock configuration (unknown or planned
+A **loadout** is `{configuration?, gun?, kit?, engine?, hull?, ammo?}`: `configuration` absent = the stock configuration (unknown or planned
 = error); `gun` absent = that configuration's stock gun, present = it must be in that configuration's `guns`; `kit` /
-`engine` must be in the family's `upgrades` lists and not excluded by the configuration. Unknown keys are errors. The shop
-rules (price, `requires`) are not checked by the setup.
+`engine` must be in the family's `upgrades` lists and not excluded by the configuration; `hull` = a hull step id of the family's `hulls`
+(absent or "" = step 1, also for a tank without `hulls`), `ammo` = a round id of the fitted gun: its `default_ammo` or one listed in that
+gun-line entry's `ammo` (absent or "" = the default round). Unknown keys are errors. The shop
+rules (price, `requires`, XP) are not checked by the setup.
 
 **Composition** (`TankDef.compose`, pure, numbers only from data), in this order: family data -> configuration (`shape`
 overrides per block; `casemate` sets the turret casemate and `gun_arc_deg` and drops the turret box; `hp` replaces the hp, `armour`
-replaces the plates, then `armour_add` onto the plates / roof; `mobility` multipliers) -> gun (`barrel_length_m` unless the configuration set one, `shape_override`) -> kit (`shape_override`, `armour_add`,
-`speed_mult`, `accel_mult`) -> engine. The def carries `role`, `ability_e`, `model_hull`, `model_turret` and
+replaces the plates, then `armour_add` onto the plates / roof; `mobility` multipliers) -> gun (`barrel_length_m` unless the configuration set one, `shape_override`) -> **hull step** (replaces the family's `armour` / `hp`, multiplies
+`mobility`, partial `shape`, `model`, `model_parts`; unset keys fall back to the family, never to the step before) -> kit (`shape_override`, `armour_add`,
+`speed_mult`, `accel_mult`) -> engine; the `ammo` loadout key becomes the gun's `default_ammo` and the configuration's / family's `reload_mult` multiplies the
+gun's `reload_s`. The def carries `role`, `ability_e`, `model_hull`, `model_turret` and
 `loadout["configuration"]` (`stock` for the implicit one); the configuration id is part of the state hash.
 
 ### `guns/<id>.json`

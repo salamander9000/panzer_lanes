@@ -19,17 +19,23 @@ var config_gun: Dictionary = {}
 var xp: float = 0.0
 ## Gold fees paid on this family's XP upgrades (they count for its worth, bounty and sale: [method Economy.family_worth], [method Economy.family_sale_worth]).
 var fees_paid: int = 0
-## Index of the highest owned hull step (0 = step 1, owned with the tank; owning step k means owning 1..k). Part B of the tree.
+## Index of the highest owned hull step (0 = step 1, owned with the tank; owning step k means owning 1..k). The highest owned step is always the
+## fitted one (the loadout's `hull`): there is no going back.
 var hull_step: int = 0
-## Owned unlockable rounds, keys `"<configuration>/<gun>/<round>"`. Part B of the tree.
+## Owned unlockable rounds, keys `"<configuration>/<gun>/<round>"` ([method round_key]). A gun's default round is not listed (always owned).
 var rounds: Array[String] = []
-## `"<configuration>/<gun>"` -> the round id loaded in that gun (absent = the gun's default). Part B of the tree.
+## `"<configuration>/<gun>"` -> the round id last loaded in that gun (absent = the gun's default round).
 var gun_ammo: Dictionary = {}
 
 
 ## The key of gun [param gun] of configuration [param config] in [member guns].
 static func gun_key(config: String, gun: String) -> String:
 	return "%s/%s" % [config, gun]
+
+
+## The key of round [param round_id] of gun [param gun] in configuration [param config] in [member rounds].
+static func round_key(config: String, gun: String, round_id: String) -> String:
+	return "%s/%s/%s" % [config, gun, round_id]
 
 
 ## True when the family has at least [param cost] tank XP (within [constant XP_EPS]). Every XP check of the shop uses it.
@@ -51,6 +57,30 @@ func has_kit(id: String) -> bool:
 
 func has_engine(id: String) -> bool:
 	return engines.has(id)
+
+
+func has_round(config: String, gun: String, round_id: String) -> bool:
+	return rounds.has(round_key(config, gun, round_id))
+
+
+func add_round(config: String, gun: String, round_id: String) -> void:
+	var key := round_key(config, gun, round_id)
+	if not rounds.has(key):
+		rounds.append(key)
+
+
+## Notes that [param round_id] is the round loaded in [param gun] of [param config] now ("" = the default round: the note is dropped).
+func remember_round(config: String, gun: String, round_id: String) -> void:
+	if round_id == "":
+		gun_ammo.erase(gun_key(config, gun))
+	else:
+		gun_ammo[gun_key(config, gun)] = round_id
+
+
+## The round to load with [param gun] of [param config]: the one last loaded in it while it is still owned, else "" (the default round).
+func round_for_gun(config: String, gun: String) -> String:
+	var r := str(gun_ammo.get(gun_key(config, gun), ""))
+	return r if r != "" and has_round(config, gun, r) else ""
 
 
 func add_config(id: String) -> void:

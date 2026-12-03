@@ -890,7 +890,7 @@ them from `res://data`:
 #### Part A (economy)
 
 Sim only (`sim/economy/*`, `crew.gd`, `units.gd`, `depots.gd`); live `data/` unchanged and plays, hashes and logs exactly as before.
-Part B (composition, hull steps, ammunition choice, loadout keys, reload share, round kinds) is the other half of this step.
+Part B (composition, hull steps, ammunition choice, loadout keys, reload share, round kinds) is the other half of this step ([below](#part-b-composition-and-tree-shop)).
 
 - **Rules** (`EconomyRules.from_db`): `tier_unlock_min` optional; absent or all zeros = `tier_timers` false (then `tier_unlock_ticks`
   is six zeros, `Economy.tier_unlocked` true for tiers 0..5, `tier_unlock_in_s` 0.0). New `tank_sell_frac` (absent = -1.0, tanks cannot be
@@ -936,6 +936,74 @@ Part B (composition, hull steps, ammunition choice, loadout keys, reload share, 
 - **Left for part B / later:** the hull, round and ammo shop actions and their `xp` costs, `hull_step` / `rounds` / `gun_ammo` writers,
   the `upgrade_offers` hull line and rounds, stopping to read the gun-line `price` of XP entries in the validator, the UI of `sell_tank` / `xp`
   (`tu-view-bots`: `game/ui` reads `tier_unlock_ticks` in `economy_hud.gd`, which stays six zeros without timers).
+
+#### Part B (composition and tree shop)
+
+Sim only again (`sim/tank`, `sim/combat`, `sim/ai`, `sim/economy`, `sim/core/match.gd`); live `data/` unchanged and plays, hashes and logs exactly as before
+(`GOLDEN_SPREAD_ZERO_HASH`, `PINNED_HASH`, `STAGGER_OFF_HASH`, `STAGGER_ON_HASH` did not move).
+
+- **Round id -> kind** (`GunDef`): `ammo` is keyed by **round id**. `AmmoDef` has `id`, `kind` (data `kind`; else the id when it is `ap` / `he` / `heat`; `apcr`
+  and any unknown id fall back to `ap`, the validator requires `kind` for other ids; `GunDef.round_kind_of_data`) and `name` (data `name`, else the kind in
+  capitals). `GunDef.kind_of(round_id)` (a round the gun has: its kind; else the id when it is a kind name, `smoke` stays `smoke`, anything else `ap`) and
+  `round_name(round_id)`. `ammo_def` / `pen_of` / `base_damage` take the round id; **"" (the new default) = the loaded round (`default_ammo`)**, it was `ap`
+  before (identical on live data: every gun's loaded round is its only or its `ap` round with multiplier 1). `Armour.resolve` still takes a **kind**; `Armour.expected`
+  (`expected_vs_tank`, `expected_per_face`) takes a round id and maps it. Shells keep carrying the **round id** in `shell.ammo` (events, hash); the kind is looked up
+  through `shell.gun`. Sites mapped: `Armour.expected`, `Shells._hit_tank` and `_damage_unit`, `ShotPreview.predict_hit` / `_unit_result`, `BotUnitGun.structure_hit_damage`,
+  `DuelBot` (the HE fire gate and `_shot_falls_short`: `gun.kind_of()`). Left as is on purpose: the HVAP E ability keeps reading the round `apcr`
+  (`Abilities`, `DuelBot.AMMO_APCR`), `Gun.update` / `UnitFire` set `shell.ammo` to a round id, `game/` goes through `Armour.expected` (no behaviour breaks for any round
+  id; the HUD labels `hud.gd ammo_label`, `tank_cluster.gd ammo_label` and `sandbox_settings.gd` still print the upper-cased id: `tu-view-bots` should show `round_name`).
+- **Loadout keys** `hull` and `ammo` (`TankConfigs.LOADOUT_KEYS`, `loadout_problems(t, loadout, tank_ids, guns)`): `""` or absent = step 1 / the default round. Problems: a
+  hull id not in the tank's `hulls` (or a tank without hulls), a round that is neither the fitted gun's default (needs the optional `guns` dictionary id -> data,
+  `TankDef.check_loadout` and the validator's `default_loadouts` pass it) nor in that gun-line entry's `ammo`. `TankDef.loadout` has both keys (default ""); `batch.gd`
+  follows through `LOADOUT_KEYS` (no change needed). New helpers `TankConfigs.hulls`, `hull_index`, `entry_rounds`.
+- **Composition order** (mobile and deployed def alike): family -> configuration -> gun -> **hull step** -> kit -> engine -> crew. A step **replaces** the family's
+  `armour` (whole block), `hp`; multiplies `mobility` (the configuration's `_apply_mobility`, shared); lays `shape` over `shape.hull / turret / muzzle` after the gun's
+  `shape_override` and before the kit's; sets `model.hull` / `model.turret` and appends `model_parts` before a still-fitted kit's. A key the step does not set stays the
+  family's (and the configuration's), **never the step before's**. Work on a copy: db data and shared defs are never mutated. **Reload share**: the configuration's
+  `reload_mult`, else the family's, else 1, multiplies `reload_s` (the magazine reload of a magazine gun; the deployed gun: the block's `reload_mult` x the tank's).
+  **Ammo**: the loadout round becomes `default_ammo` (the deployed gun only if it has the round). A step's `shape.muzzle.barrel_length_m` wins like a configuration's (B105).
+- **`Match.def_key`** appends `|hull=<id>` / `|ammo=<id>` only when set; `_recompose` / `_equip` / `_sync_deploy_defs` already pass the whole seat loadout to both defs, the HP
+  fraction is kept (`_equip`). The `equipped` event's `loadout` has `hull` / `ammo` only when set (old logs stay identical). **Hash**: `TankState.hash_into` adds the hull and
+  ammo strings only when non-empty; the per-seat state is `OwnedFamily.hull_step` / `rounds` / `gun_ammo` (hashed under part A's `tree` marker). `OwnedFamily.last` carries 6 keys
+  now (still 4 hashed).
+- **Shop** (`ACTIONS` / `KINDS` current):
+  - `buy_upgrade` **`hull`** (`shop_id` = a step id): reasons in order `unknown` (no such step, or a tank without hulls), `owned` (index <= `hull_step`), `requires` (not the
+    next step), `deployed`, `xp`, `gold`. Spends XP + fee (`fees_paid += fee`), `hull_step` = index, loadout `hull` = id (fitted at once; the highest owned step is always the fitted one,
+    no going back), `full_hp` false.
+  - `buy_upgrade` **`ammo`** (`shop_id` = a round id of the fitted gun, or `"<gun>/<round>"` for another gun of the active configuration's line): `unknown` (gun not on the line, or the round
+    not in that entry's `ammo` list), `owned` (the gun's default round, or already in `rounds`), `requires` (the gun is not owned), `deployed` (only the fitted gun), `xp`, `gold`. The fitted
+    gun's round is loaded at once (loadout `ammo`, `gun_ammo["<cfg>/<gun>"]`); another gun's is only owned (no `equipped`).
+  - **`equip_ammo`** (free; `shop_id` a round id of the fitted gun, `""` = default): `unknown`, `not_owned`, `owned` (already loaded), `deployed`. The default round is the empty loadout key.
+  - Swapping a gun or configuration (`equip_gun`, `equip_config`, `buy_upgrade` gun / configuration) loads that gun's remembered round (`OwnedFamily.round_for_gun`: `gun_ammo` while still
+    owned, else the default). `switch_tank` restores `fam.last` (hull and ammo included); `buy_tank` starts on step 1, the default round.
+  - **`deployed`** (artillery mode) is answered **inside `Shop.check`** at its place in the order (not by `Abilities.shop_refusal`, which stays for tank / gun / configuration changes
+    and before `unknown`); `Shop._deploy_blocked` = the Deploy status exists (deploying, deployed, packing). A hull change is refused while not mobile (it changes HP / the hit box).
+  - A gun-line entry's `price` is never read when it has `xp`; hull steps and rounds have no `price` at all (`price()` returns the fee, `xp_cost` the XP).
+  - `Economy.setup_tank`: a seat set up on hull step k owns steps 1..k (`hull_step` = k - 1); a seat set up with a round other than the default owns and has it loaded.
+  - Events: `bought` for hull / ammo with `{kind, id, family, xp, fee, price (= fee)}` (`id` = the sent `shop_id`); `equip_ammo` sends `bought` with price 0, `xp` 0, `fee` 0 like every equip; `equipped`
+    follows when the def changed.
+- **`upgrade_offers`** (existing fields unchanged) adds: `hulls: [{kind: "hull", id, name, tag, step (1-based), xp, fee, owned, fitted, next, action ("buy_upgrade" / "" once owned), reason}]`
+  (empty without hulls), top-level `hull` (fitted step id, "" without hulls) and `ammo` (round id loaded in the fitted gun), and on **every gun entry** `rounds: [{kind: "ammo", id, shop_id,
+  name, round_kind, pen, damage, xp, fee, owned, loaded, default, action ("buy_upgrade" / "equip_ammo" for the fitted gun's owned rounds / "" for an owned round of a gun that is not fitted), reason}]`,
+  the default round first (free, owned). `shop_id` = what `buy_upgrade` / `equip_ammo` sends: the plain round id for the fitted gun, `"<gun>/<round>"` for another gun of the line. `pen` is the data
+  `pen_mm`, `damage` = gun damage x the round's multiplier, `name` = data name else the kind in capitals.
+- **Splash XP**: `Shells._hit_tank` serves direct hits and splash, so a blast calls `Crew.on_damage` and, for a kill, `Crew.on_kill` (after the phase): `TankXp` pays damage XP (for the HP removed) and kill XP
+  (`tests/sim/test_splash_xp.gd`); no code change was needed.
+- **Tests**: `tests/unit/test_compose_tree.gd` (kinds, hull layer and fallback, reload share, deployed def, ammo, loadout checks, `def_key`), `tests/sim/test_hull_ammo.gd` (reasons, spending, HP fraction, rounds
+  per gun, deployed refusal, switch, setup ownership, sale, shared defs, offers, a scripted match run twice), `tests/sim/test_splash_xp.gd`; helpers `EconomyTestUtil.hull_db` (`tree_db` + hulls and rounds on `pz2`)
+  and `fixture_edited_db`.
+- **For `tu-view-bots`**: the panel reads `hulls` and each gun's `rounds` from `upgrade_offers`; a round click sends `buy_upgrade` kind `ammo` with `shop_id`, or `equip_ammo`; the label of the loaded round is
+  `GunDef.round_name(loadout ammo or default)`; bot plans `hull` / `gun` / `ammo` use the same actions (`Shop.check(..., remote: true)` answers `xp` / `gold` / `requires`); sandbox / batch loadouts may
+  now carry `hull=` and `ammo=` (`TankConfigs.LOADOUT_KEYS`). **For `tu-content`**: a converted tank keeps `loadout.ammo` ids from its gun file; the E ability HVAP still needs a round with id `apcr` on the
+  fitted gun (it is a paid unlock on the 76 / 90 mm: the ability does not check ownership); re-pin `PINNED_HASH` when the data flips.
+- **Still the old path**: kits and engines (their shop kinds, `upgrades.kits` / `engines`, their offers), gold gun lines and gold-priced configurations (entries without `xp`).
+- **Where a per-seat stat modifier layer (items) fits**: in `compose` right after the hull step and the kit / engine, before `apply_crew`, as a pure function of `(def, modifiers)` applied to the
+  freshly composed copy; the modifiers come from the seat (`Match._seats[i]`, like `crew_ranks`) and enter `def_key` only when non-empty (as hull / ammo do), so seats without items still share defs
+  and an upgrade makes a new def (`_recompose`) instead of mutating a shared one. Flat then percent then caps are applied to the numbers of the copy (`max_hp`, `plates`, `roof_mm`, `gun.pen_mult` /
+  `damage`, `gun.reload_s`, speeds, traverse) in that order.
+- **Open**: (1) a non-HE round loaded on a deployed howitzer still blasts (`Shells._splashes` only asks `splash_radius_m`) and resolves the splash with that round's kind (a HEAT round on the roof at 0 deg); the
+  validator only requires an HE default for the block, so the rule for ammo choice on deployed guns needs a decision (artillery spec: "an HE hit"). (2) `Abilities.shop_refusal` does not list hull / ammo (the shop answers
+  them), so a panel must use the offer's `reason`. (3) A tank change keeps nothing but `last` per family: the remembered round of a gun lives in `gun_ammo`.
 
 ### Tier timers off in live data (`timers-off`, 2026-12-03)
 

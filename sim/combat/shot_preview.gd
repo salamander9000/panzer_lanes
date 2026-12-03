@@ -102,7 +102,7 @@ static func ray(view: MatchState, shooter: TankState, pv: Dictionary, rules: Sim
 ## What a shot of [param shooter] would do to the tank its path ends on, with the **base** penetration and damage (no
 ## `pen_spread_frac` / `damage_spread_frac`: those are luck), by the steps of [method Shells._apply_hit]: the part, face and impact
 ## angle of the end of [param pv]'s flight ([method Ballistics.fly] `hit_*`), the pen at the flight distance for the ammo the shot
-## would fire (a prepared shot's, else the gun's `default_ammo`, as [method Gun.update]), the target's plate for that face, and
+## would fire (a prepared shot's, else the gun's loaded round `default_ammo`, a round id, as [method Gun.update]; the armour rule gets its kind), the target's plate for that face, and
 ## [method Armour.resolve]. [param pv] is [method preview] of [param view] (normally a [method view_state]: an enemy the team
 ## does not see is absent and cannot be hit, ADR 0016). Not applied: Brace and the other ability damage changes
 ## ([method Abilities.modify_damage]), so `damage` is the plain curve value.
@@ -122,7 +122,7 @@ static func predict_hit(view: MatchState, shooter: TankState, pv: Dictionary, ru
 	var distance: float = pv["hit_distance_m"]
 	var pen := gun.pen_of(ammo)
 	var plate := target.def.plate(face)
-	var res := Armour.resolve(pen, plate.x, plate.y, float(pv["hit_h"]), gun.base_damage(ammo), rules.armour, face, ammo)
+	var res := Armour.resolve(pen, plate.x, plate.y, float(pv["hit_h"]), gun.base_damage(ammo), rules.armour, face, gun.kind_of(ammo))
 	return {"hit": true, "target": target.id, "part": pv["hit_part"], "face": face, "h": pv["hit_h"], "distance": distance,
 		"ammo": ammo, "pen": pen, "plate_mm": plate.x, "effective_mm": res["effective_mm"], "theta": res["theta"],
 		"r": res["r"], "result": res["result"], "damage": res["damage"], "face_mult": res["face_mult"]}
@@ -188,7 +188,7 @@ static func _unit_result(u: UnitState, kind: String, face: String, h: float, par
 	var ammo := mods.prep_ammo if mods.prep_ammo != "" else gun.default_ammo
 	var pen := gun.pen_of(ammo)
 	var plate := u.def.plate_mm(face)
-	var res := Armour.resolve(pen, plate, 0.0, h, gun.base_damage(ammo), rules.armour, face, ammo)
+	var res := Armour.resolve(pen, plate, 0.0, h, gun.base_damage(ammo), rules.armour, face, gun.kind_of(ammo))
 	return {"hit": true, "kind": kind, "unit": u.id, "target": u.id, "part": part, "face": face, "h": h, "distance": distance,
 		"ammo": ammo, "pen": pen, "plate_mm": plate, "effective_mm": res["effective_mm"], "theta": res["theta"],
 		"r": res["r"], "result": res["result"], "damage": res["damage"], "face_mult": res["face_mult"]}

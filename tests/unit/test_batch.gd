@@ -187,7 +187,7 @@ func test_loadouts_are_applied_checked_and_recorded() -> void:
 	var planned := DuelBatch.check(_db, _opts({"a": "pz4g", "loadout_a": {"configuration": "engineer"}}))
 	assert_true(planned[0].contains("planned"), planned[0])
 	var other := DuelBatch.run_one(_db, _opts({"a": "pz4g", "loadout_a": {"configuration": "howitzer_105"}}), 0)
-	assert_eq(other["loadout_a"], {"configuration": "howitzer_105", "gun": "kwk_105_pz4", "kit": "", "engine": ""})
+	assert_eq(other["loadout_a"], {"configuration": "howitzer_105", "gun": "kwk_105_pz4", "kit": "", "engine": "", "hull": "", "ammo": ""})
 
 
 func test_pen_mult_b_and_the_spread_knobs_change_the_runs_and_stay_deterministic() -> void:

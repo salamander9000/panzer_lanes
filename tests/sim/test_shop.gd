@@ -168,7 +168,7 @@ func test_switch_back_keeps_the_upgrades_and_the_hp_fraction() -> void:
 	_ok(m, "buy_upgrade", "configuration", "long_75")
 	_ok(m, "buy_upgrade", "kit", "pz4_schuerzen")
 	_ok(m, "buy_upgrade", "engine", "pz4_hl120_tune")
-	assert_eq(t.def.loadout, {"configuration": "long_75", "gun": "kwk40_l48", "kit": "pz4_schuerzen", "engine": "pz4_hl120_tune"})
+	assert_eq(t.def.loadout, {"configuration": "long_75", "gun": "kwk40_l48", "kit": "pz4_schuerzen", "engine": "pz4_hl120_tune", "hull": "", "ammo": ""})
 	var max_g := t.max_hp
 	t.hp = max_g / 2
 	var events := _ok(m, "switch_tank", "", "pz2")
@@ -178,7 +178,7 @@ func test_switch_back_keeps_the_upgrades_and_the_hp_fraction() -> void:
 	assert_eq(t.hp, roundi(float(max_g / 2) / float(max_g) * float(t.max_hp)), "the hp fraction is kept")
 	t.econ.gold = 0
 	_ok(m, "switch_tank", "", "pz4g")
-	assert_eq(t.def.loadout, {"configuration": "long_75", "gun": "kwk40_l48", "kit": "pz4_schuerzen", "engine": "pz4_hl120_tune"},
+	assert_eq(t.def.loadout, {"configuration": "long_75", "gun": "kwk40_l48", "kit": "pz4_schuerzen", "engine": "pz4_hl120_tune", "hull": "", "ammo": ""},
 			"the upgrades are back, nothing was bought again")
 	assert_eq(t.econ.gold, 0)
 	assert_eq(t.def.gun.id, "kwk40_l48")

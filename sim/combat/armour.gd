@@ -272,7 +272,8 @@ static func _slab(a: float, d: float, half: float) -> Vector2:
 ## The damage curve for one hit. [param pen] = penetration at the hit distance (mm), [param face_mm] and
 ## [param slope_rad] the plate, [param h_rad] the impact angle (horizontal for a side face, from the vertical for the
 ## roof), [param base_damage] gun damage x ammo multiplier, [param face] the face hit (`front` / `side` / `rear` /
-## `roof`), [param ammo_kind] the ammo (`heat` uses `heat_ricochet_deg`, `he` has its own rule below). Returns
+## `roof`), [param ammo_kind] the **kind** of the round (`ap` / `he` / `heat`, [method GunDef.kind_of]: never a round id; `heat` uses
+## `heat_ricochet_deg`, `he` has its own rule below). Returns
 ## `{result, effective_mm, theta, r, damage, face_mult}`; `damage` is an int (rounded), `face_mult` the multiplier
 ## applied last ([method ArmourRules.face_mult]: the `side` / `rear` bonus only for a square hit, ADR 0006 amendment).
 ##
@@ -318,12 +319,12 @@ static func resolve(pen: float, face_mm: float, slope_rad: float, h_rad: float, 
 ## What a shot of [param gun] would do at [param distance_m] to [param face] of [param tank] (one armour set for hull and
 ## turret, ADR 0023) with impact angle [param h_rad]; same dictionary as [method resolve], face multiplier included. [param distance_m] is
 ## unused (penetration is flat, ADR 0045), kept for the callers.
-## [param ammo] "" = the gun's `default_ammo`. For the HUD and bots.
+## [param ammo] is a **round id** of the gun, "" = the loaded round (`default_ammo`); the armour rule gets its kind. For the HUD and bots.
 static func expected(gun: GunDef, _distance_m: float, tank: TankDef, face: String, h_rad: float,
 		rules: ArmourRules, ammo: String = "") -> Dictionary:
-	var kind := gun.default_ammo if ammo == "" else ammo
+	var round_id := gun.default_ammo if ammo == "" else ammo
 	var plate := tank.plate(face)
-	return resolve(gun.pen_of(kind), plate.x, plate.y, h_rad, gun.base_damage(kind), rules, face, kind)
+	return resolve(gun.pen_of(round_id), plate.x, plate.y, h_rad, gun.base_damage(round_id), rules, face, gun.kind_of(round_id))
 
 
 ## What a shot of [param gun] fired from [param shooter_pos] (pass [method TankState.muzzle]: the shell starts there, so the

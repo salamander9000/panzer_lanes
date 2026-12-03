@@ -777,7 +777,7 @@ func test_duel_default_loadouts_name_configurations() -> void:
 	d["default_loadouts"] = {"test_family": {"configuration": "casemate", "engine": "test_engine_b"}}
 	_assert_error(_load_with_view("duel", d), ["engine 'test_engine_b' is excluded by configuration 'casemate'"])
 	d["default_loadouts"] = {"test_family": {"wheels": "x"}}
-	_assert_error(_load_with_view("duel", d), ["unknown loadout key 'wheels' (only configuration, gun, kit, engine)"])
+	_assert_error(_load_with_view("duel", d), ["unknown loadout key 'wheels' (only configuration, gun, kit, engine, hull, ammo)"])
 	d["default_loadouts"] = {"test_pz": {"configuration": "stock"}}
 	assert_eq(_load_with_view("duel", d), PackedStringArray(), "a tank without configurations has the implicit stock one")
 	d["default_loadouts"] = {"test_pz": {"configuration": "other"}}

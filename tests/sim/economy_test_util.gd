@@ -86,6 +86,43 @@ static func tree_db(extra: Callable = Callable()) -> DataDB:
 			extra.call(files))
 
 
+## [method tree_db] plus the rest of the upgrade tree on `pz2` (progression overhaul 1b-1d part B rule tests): three hull steps `hull_1` (free),
+## `hull_2` (30 XP + 50 gold, HP 440, front 45 / 10 deg, speed x0.95) and `hull_3` (60 XP + 90 gold, HP 480, front 55 / 10 deg); a second round
+## `ap_tungsten` (kind ap, pen 52, damage x0.9) on the stock gun `kwk38_l55_20` (20 XP + 40 gold) and one (pen 58, damage x0.9) on `kwk36_l45_37`
+## (25 XP + 50 gold) plus an HE-kind round `he_big` with another id on it (10 XP + 10 gold). [param extra] may edit the files further.
+static func hull_db(extra: Callable = Callable()) -> DataDB:
+	return tree_db(func(files: Dictionary) -> void:
+		var pz2: Dictionary = files["tanks/germany/pz2.json"]
+		var plates := func(front: int) -> Dictionary:
+			return {"front": {"mm": front, "slope_deg": 10}, "side": {"mm": 15, "slope_deg": 5}, "rear": {"mm": 15, "slope_deg": 10}, "roof_mm": 10}
+		pz2["hulls"] = [
+			{"id": "hull_1", "name": "Early hull", "tag": "real"},
+			{"id": "hull_2", "name": "Bolted plates", "tag": "real", "xp": 30, "fee": 50, "hp": 440, "armour": plates.call(45),
+					"mobility": {"speed_mult": 0.95}},
+			{"id": "hull_3", "name": "Extra plates", "tag": "invented", "xp": 60, "fee": 90, "hp": 480, "armour": plates.call(55)},
+		]
+		for c: Dictionary in pz2["configurations"]:
+			if c["id"] != "gun_20":
+				continue
+			for e: Dictionary in c["guns"]:
+				if e["gun"] == "kwk38_l55_20":
+					e["ammo"] = [{"id": "ap_tungsten", "xp": 20, "fee": 40}]
+				if e["gun"] == "kwk36_l45_37":
+					e["ammo"] = [{"id": "ap_tungsten", "xp": 25, "fee": 50}, {"id": "he_big", "xp": 10, "fee": 10}]
+		var g20: Dictionary = files["guns/kwk38_l55_20.json"]
+		(g20["ammo"] as Dictionary)["ap_tungsten"] = {"kind": "ap", "name": "Tungsten core", "pen_mm": 52, "damage_mult": 0.9, "tag": "real"}
+		var g37: Dictionary = files["guns/kwk36_l45_37.json"]
+		(g37["ammo"] as Dictionary)["ap_tungsten"] = {"kind": "ap", "name": "Tungsten core", "pen_mm": 58, "damage_mult": 0.9, "tag": "real"}
+		(g37["ammo"] as Dictionary)["he_big"] = {"kind": "he", "pen_mm": 45, "damage_mult": 1.0, "tag": "invented"}
+		if extra.is_valid():
+			extra.call(files))
+
+
+## The valid fixture `tests/fixtures/data_valid` (`test_tree`, `test_gun_a`: the compose tests of the tree) loaded after [param mutate] edited it.
+static func fixture_edited_db(mutate: Callable) -> DataDB:
+	return _edited_db(mutate, "res://tests/fixtures/data_valid")
+
+
 ## Like [method edited_db] but returns `{db, errors}` and does not insist that the data validates (validator tests), of the LIVE data.
 static func edited_load(mutate: Callable) -> Dictionary:
 	return _edited_load(mutate, LIVE)

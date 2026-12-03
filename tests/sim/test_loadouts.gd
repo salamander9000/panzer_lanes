@@ -84,7 +84,7 @@ func _setup(l0: Dictionary, l1: Dictionary = {}) -> MatchSetup:
 func test_no_loadout_is_the_stock_gun_and_nothing_else() -> void:
 	var d := TankDef.compose(_db, "test_pz", {}, _rules)
 	assert_eq(d.gun.id, "test_gun_a", "upgrades.guns stock: true")
-	assert_eq(d.loadout, {"configuration": "stock", "gun": "test_gun_a", "kit": "", "engine": ""})
+	assert_eq(d.loadout, {"configuration": "stock", "gun": "test_gun_a", "kit": "", "engine": "", "hull": "", "ammo": ""})
 	assert_eq(d.plate("front"), Vector2(80.0, deg_to_rad(15.0)))
 	assert_eq(d.plate("side"), Vector2(30.0, 0.0))
 	assert_eq(d.roof_mm, 12.0)
@@ -176,7 +176,7 @@ func test_all_three_together_are_deterministic() -> void:
 	assert_almost_eq(a.max_fwd_mps, 9.0 * 0.95 * 1.2, 1e-9, "kit x engine")
 	assert_almost_eq(a.accel_mps2, 2.0 * 0.95 * 1.3, 1e-9)
 	assert_eq(a.plate("front"), b.plate("front"))
-	assert_eq(a.loadout, {"configuration": "stock", "gun": "test_gun_heat", "kit": "test_plate", "engine": "test_engine_b"})
+	assert_eq(a.loadout, {"configuration": "stock", "gun": "test_gun_heat", "kit": "test_plate", "engine": "test_engine_b", "hull": "", "ammo": ""})
 
 
 # --- ADR 0024: shape overrides ----------------------------------------------------------------------------------------
@@ -410,7 +410,7 @@ func _db_with_many(muts: Dictionary) -> DataDB:
 
 func test_no_configuration_is_the_stock_one_and_its_stock_gun() -> void:
 	var d := TankDef.compose(_db, "test_family", {}, _rules)
-	assert_eq(d.loadout, {"configuration": "base", "gun": "test_gun_a", "kit": "", "engine": ""})
+	assert_eq(d.loadout, {"configuration": "base", "gun": "test_gun_a", "kit": "", "engine": "", "hull": "", "ammo": ""})
 	assert_eq(d.role, "medium")
 	assert_eq(d.ability_e, "test_e_base")
 	assert_eq(d.model_hull, "")
@@ -563,7 +563,7 @@ func test_configuration_loadout_errors() -> void:
 		[{"configuration": "heavy_turret", "kit": "test_plate"}, "kit 'test_plate' is excluded by configuration 'heavy_turret'"],
 		[{"configuration": "casemate", "engine": "test_engine_b"}, "engine 'test_engine_b' is excluded by configuration 'casemate'"],
 		[{"kit": "ghost"}, "kit 'ghost' is not in its upgrades.kits"],
-		[{"turbo": 1}, "unknown loadout key 'turbo' (only configuration, gun, kit, engine)"],
+		[{"turbo": 1}, "unknown loadout key 'turbo' (only configuration, gun, kit, engine, hull, ammo)"],
 	]
 	for c: Array in cases:
 		var errs := Match.check_setup(_db, _family_setup(c[0]))

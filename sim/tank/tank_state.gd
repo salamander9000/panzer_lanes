@@ -134,6 +134,12 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_string(def.loadout["gun"])
 	ctx.put_string(def.loadout["kit"])
 	ctx.put_string(def.loadout["engine"])
+	if str(def.loadout.get("hull", "")) != "":   # the upgrade tree's keys: only when set, so a tank without them hashes as before
+		ctx.put_string("hull")
+		ctx.put_string(str(def.loadout["hull"]))
+	if str(def.loadout.get("ammo", "")) != "":
+		ctx.put_string("ammo")
+		ctx.put_string(str(def.loadout["ammo"]))
 	ctx.put_vec2(pos)
 	ctx.put_float(heading)
 	ctx.put_float(speed)
