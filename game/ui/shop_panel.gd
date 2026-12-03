@@ -3,9 +3,11 @@ extends PanelContainer
 ## The HQ shop of match mode (`hud.json` `shop`; B opens it inside the shop radius, the duel closes it on Esc / B / leaving the radius /
 ## death). Three tabs, all read from the sim's own offer lists, so a greyed button always says the sim's reason in words:
 ## - **Tanks**: the tier (rows 0-5) x role (columns) grid of [Shop.tank_grid]; the active tank is marked, owned ones switch for free,
-##   buyable ones are gold, the others grey with "unlocks in m:ss", "role full", "need N more", "later" ...
-## - **Upgrades**: the active family's configurations (with their role), the guns of the active configuration, kits (incl. "No kit") and
-##   engines ([Shop.upgrade_offers]); a click buys, an owned one is equipped for free.
+##   buyable ones are gold, the others grey with "unlocks in m:ss", "role full", "need N more", "later" ...; an owned tank you do not sit in
+##   has a small sell button under it (its `sell_value`; a second click within `sell.confirm_s` confirms).
+## - **Upgrades**: the active tank's tree ([Shop.upgrade_offers] through [UpgradeTree]): hull steps, configurations, the guns of the active
+##   configuration with their rounds, each with what it changes, its tag, its XP and gold cost and its state; then kits (incl. "No kit") and
+##   engines of the old path. A click buys, an owned one is fitted / loaded for free.
 ## - **Items**: the items for sale in groups ([ShopModel.item_sections]: one row per recipe `part + part -> kit -> II`, the plain parts, upgrade chains,
 ##   consumables; every cell shows name, effect in numbers, the price this tank pays now and the state) and the inventory of six slots with
 ##   sell buttons ([Shop.item_offers], [Shop.inventory]). A click buys / sells.
@@ -32,7 +34,13 @@ var _tier_labels: Array[Label] = []
 var _tank_buttons: Dictionary = {}   # family id -> Button
 var _up_page: VBoxContainer = VBoxContainer.new()
 var _up_key: String = ""             # what the Upgrades tab was built for
-var _up_buttons: Dictionary = {}     # "kind|id" -> Button
+var _up_buttons: Dictionary = {}     # "kind|id" -> Button (kits and engines of the old path)
+var _tree_rows: Dictionary = {}      # row key -> {button, name, numbers, tag, xp, gold, state} (the tree rows of the Upgrades tab)
+var _tree_send: Dictionary = {}      # row key -> {action, kind, id}: what a click sends NOW (read at the click, an owned gun changes its action)
+var _tree_xp: Label = null           # the "Tank XP 45" header of the Upgrades tab
+var _sell_buttons: Dictionary = {}   # family id -> the small sell Button under its tank button
+var _sell_pending: String = ""       # the family whose sale waits for its confirming click
+var _sell_age: float = 0.0
 var _item_page: VBoxContainer = VBoxContainer.new()
 var _item_rows: Dictionary = {}      # item id -> Array of cells {button, name, effect, foot} (one per place the id shows)
 var _inv_rows: Array[Dictionary] = []   # per slot a cell {button, name, effect, foot}
@@ -111,6 +119,7 @@ func setup(db: DataDB, hud_cfg: Dictionary) -> void:
 		p.set_anchors_preset(Control.PRESET_FULL_RECT)
 		pages.add_child(p)
 		_tab_pages.append(p)
+	_wrap_upgrades_scroll(pages)
 	var hint := Label.new()
 	hint.text = str(_cfg["hint"])
 	hint.add_theme_font_size_override("font_size", int(_cfg["small_size"]))
@@ -125,6 +134,7 @@ func bind(p_match: Match, own_id: int) -> void:
 	_own_id = own_id
 	visible = false
 	_up_key = ""
+	_sell_pending = ""
 	_dirty = true
 	_clear_page_cache()
 	_rebuild_tanks_page()
@@ -133,6 +143,7 @@ func bind(p_match: Match, own_id: int) -> void:
 
 func unbind() -> void:
 	_match = null
+	_sell_pending = ""
 	visible = false
 
 
@@ -150,11 +161,13 @@ func open() -> void:
 
 
 func close() -> void:
+	_sell_pending = ""
 	visible = false
 
 
 ## Shows tab [param index] (0 Tanks, 1 Upgrades, 2 Items).
 func select_tab(index: int) -> void:
+	_sell_pending = ""
 	for i in _tab_pages.size():
 		_tab_pages[i].visible = i == index
 		_tab_buttons[i].set_pressed_no_signal(i == index)
@@ -171,6 +184,11 @@ func _process(delta: float) -> void:
 	if not visible or _match == null:
 		return
 	_acc += delta
+	if _sell_pending != "":
+		_sell_age += delta
+		if _sell_age >= float((_cfg["sell"] as Dictionary)["confirm_s"]):
+			_sell_pending = ""   # the confirm step runs out: back to "Sell"
+			_dirty = true
 	if _dirty or _acc >= 0.2:
 		_refresh_now()
 
@@ -191,6 +209,7 @@ func _button(text: String, min_size: Vector2, font_size: int = -1) -> Button:
 
 func _clear_page_cache() -> void:
 	_tank_buttons.clear()
+	_sell_buttons.clear()
 	_tier_labels.clear()
 
 
@@ -242,6 +261,12 @@ func _build_tanks_page(page: VBoxContainer) -> void:
 				b.pressed.connect(func() -> void: _on_tank_pressed(family))
 				v.add_child(b)
 				_tank_buttons[family] = b
+				var sell: Dictionary = _cfg["sell"]
+				var sb := _button("", Vector2(cell_size.x, float(sell["h_px"])), int(sell["size"]))
+				sb.visible = false   # only an owned tank you do not sit in (_update_sell)
+				sb.pressed.connect(func() -> void: _on_sell_pressed(family))
+				v.add_child(sb)
+				_sell_buttons[family] = sb
 
 
 func _rebuild_items_page() -> void:
@@ -414,9 +439,49 @@ func _apply(b: Button, look_state: String, text: String, tip: String, clickable:
 
 
 func _on_tank_pressed(family: String) -> void:
+	_sell_pending = ""
 	var o := _tank_offer(family)
 	if not o.is_empty():
 		action_requested.emit(str(o["action"]), "", family, -1)
+
+
+## The sell button of [param family]: the first click asks for a confirmation (`sell.confirm`), the second within `sell.confirm_s` sends `sell_tank`.
+## The sim's `sell_reason` has the last word (the button is greyed with it when the sim refuses).
+func _on_sell_pressed(family: String) -> void:
+	var o := _tank_offer(family)
+	if o.is_empty() or not bool(o["owned"]) or str(o["sell_reason"]) != "":
+		_sell_pending = ""
+		return
+	if _sell_pending == family:
+		_sell_pending = ""
+		action_requested.emit("sell_tank", "", family, -1)
+	else:
+		_sell_pending = family
+		_sell_age = 0.0
+	_dirty = true
+
+
+## Look of the sell button under tank offer [param o] (hidden unless it is owned and not the one you sit in).
+func _update_sell(o: Dictionary) -> void:
+	var family := str(o["family"])
+	var sb: Button = _sell_buttons.get(family)
+	if sb == null:
+		return
+	var sell: Dictionary = _cfg["sell"]
+	var reason := str(o.get("sell_reason", "unknown"))
+	var shown := bool(o["owned"]) and not bool(o["active"]) and reason != "unknown"
+	sb.visible = shown
+	if not shown:
+		return
+	var value := int(o["sell_value"])
+	if reason != "":
+		if _sell_pending == family:
+			_sell_pending = ""
+		_apply(sb, ShopModel.LOCKED, str(sell["refused"]) % ShopModel.reason_text(reason, _cfg["reasons"]), "", false)
+	elif _sell_pending == family:
+		_apply(sb, ShopModel.BUYABLE, str(sell["confirm"]) % value, str(sell["confirm_tip"]), true)
+	else:
+		_apply(sb, ShopModel.OWNED, str(sell["button"]) % value, str(sell["tip"]) % value, true)
 
 
 func _tank_offer(family: String) -> Dictionary:
@@ -440,6 +505,7 @@ func _update_tanks(state: MatchState, own: TankState) -> void:
 		var line := ShopModel.line_for(o, gold, lines, reasons)
 		var tip := "%s - tier %d, %s" % [o["name"], int(o["tier"]), o["role"]]
 		_apply(b, st, "%s\n%s" % [o["name"], line], tip, st == ShopModel.OWNED or st == ShopModel.BUYABLE)
+		_update_sell(o)
 		if not first_unlock.has(int(o["tier"])):
 			first_unlock[int(o["tier"])] = float(o["unlock_in_s"])
 	for tier in _tier_labels.size():
@@ -450,9 +516,26 @@ func _update_tanks(state: MatchState, own: TankState) -> void:
 		_tier_labels[tier].text = "Tier %d\n%s" % [tier, ("open" if left <= 0.0 else str(reasons["tier_locked"]) % ShopModel.mmss(left))]
 
 
-func _upgrade_key(offers: Dictionary) -> String:
+## The Upgrades tab goes into a scroll box (a tree can be taller than the panel): [member _up_page] moves into it and the box takes its
+## place as page 1.
+func _wrap_upgrades_scroll(pages: Control) -> void:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pages.remove_child(_up_page)
+	_up_page.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_up_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_up_page)
+	pages.add_child(scroll)
+	_tab_pages[1] = scroll
+
+
+## What the Upgrades tab was built for: the tank, its tree rows and the kits / engines of the old path (a rebuild only when this changes).
+func _upgrade_key(offers: Dictionary, tree: Array[Dictionary]) -> String:
 	var parts := PackedStringArray([str(offers["family"]), str(offers["configuration"])])
-	for kind in ["configurations", "guns", "kits", "engines"]:
+	for r in tree:
+		parts.append(str(r["key"]))
+	for kind in ["kits", "engines"]:
 		for o: Dictionary in offers[kind]:
 			parts.append("%s:%s" % [o["kind"], o["id"]])
 	return "|".join(parts)
@@ -460,24 +543,29 @@ func _upgrade_key(offers: Dictionary) -> String:
 
 func _update_upgrades(state: MatchState, own: TankState) -> void:
 	var offers := Shop.upgrade_offers(state, _db, own)
-	var key := _upgrade_key(offers)
+	var gold := own.econ.gold
+	# a deployed gun can't change guns or configurations: the artillery refusal shows as the reason (the sim refuses it all the same)
+	for kind in ["configurations", "guns", "kits", "engines"]:
+		var shown: Array = []
+		for offer: Dictionary in offers[kind]:
+			shown.append(ShopModel.with_refusal(offer, Abilities.shop_refusal(own, str(offer["action"]), str(offer["kind"]))))
+		offers[kind] = shown
+	var tree := UpgradeTree.rows(offers, _db, _cfg, _match.rules.armour.eff_cap_mult, gold)
+	var key := _upgrade_key(offers, tree)
 	if key != _up_key:
 		_up_key = key
-		_build_upgrades(offers)
-	var gold := own.econ.gold
-	for kind in ["configurations", "guns", "kits", "engines"]:
-		for offer: Dictionary in offers[kind]:
-			var o := ShopModel.with_refusal(offer, Abilities.shop_refusal(own, str(offer["action"]), str(offer["kind"])))   # no gun change while deployed
+		_build_upgrades(offers, tree)
+	for row in tree:
+		_update_tree_row(row)
+	for kind in ["kits", "engines"]:
+		for o: Dictionary in offers[kind]:
 			var b: Button = _up_buttons.get("%s|%s" % [o["kind"], o["id"]])
 			if b == null:
 				continue
 			var st := ShopModel.offer_state(o)
 			var ctx := {"requires_name": _requires_name(str(o["requires"]))}
 			var line := ShopModel.line_for(o, gold, _cfg["lines"], _cfg["reasons"], ctx)
-			var title := str(o["name"])
-			if o["kind"] == "configuration":
-				title = "%s (%s)" % [title, o["role"]]
-			_apply(b, st, "%s\n%s" % [title, line], _upgrade_tip(o), st == ShopModel.OWNED or st == ShopModel.BUYABLE)
+			_apply(b, st, "%s\n%s" % [o["name"], line], _upgrade_tip(o), st == ShopModel.OWNED or st == ShopModel.BUYABLE)
 
 
 ## Name of the gun or engine an upgrade `requires` (the id when unknown).
@@ -503,16 +591,40 @@ func _upgrade_tip(o: Dictionary) -> String:
 	return "%s (%s)" % [o["name"], o.get("role", "")]
 
 
-func _build_upgrades(offers: Dictionary) -> void:
+func _build_upgrades(offers: Dictionary, tree: Array[Dictionary]) -> void:
 	for c in _up_page.get_children():
 		_up_page.remove_child(c)
 		c.queue_free()
 	_up_buttons.clear()
+	_tree_rows.clear()
+	_tree_send.clear()
+	_tree_xp = null
 	var sec: Dictionary = _cfg["sections"]
 	var size := Vector2(float(_cfg["button_w_px"]), float(_cfg["button_h_px"]))
-	for pair: Array in [["configurations", "configuration"], ["guns", "gun"], ["kits", "kit"], ["engines", "engine"]]:
+	var t: Dictionary = _cfg["tree"]
+	_up_page.add_theme_constant_override("separation", int(t["row_gap_px"]))
+	for row in tree:
+		match str(row["kind"]):
+			"xp":
+				var head := HBoxContainer.new()
+				head.add_theme_constant_override("separation", 16)
+				_up_page.add_child(head)
+				_tree_xp = Label.new()
+				_tree_xp.add_theme_font_size_override("font_size", int(_cfg["gold_size"]) - 4)
+				_tree_xp.add_theme_color_override("font_color", ViewUtil.color(t["xp_ok_color"]))
+				head.add_child(_tree_xp)
+				var hint := Label.new()
+				hint.text = str(t["tank_xp_hint"])
+				hint.add_theme_font_size_override("font_size", int(_cfg["small_size"]))
+				hint.add_theme_color_override("font_color", ViewUtil.color(t["dim_color"]))
+				head.add_child(hint)
+			"head":
+				_up_page.add_child(_heading(str(row["text"])))
+			_:
+				_build_tree_row(row)
+	for pair: Array in [["kits", "kit"], ["engines", "engine"]]:
 		var list: Array = offers[pair[0]]
-		if list.is_empty() or (pair[0] == "engines" and list.is_empty()):
+		if list.is_empty():
 			continue
 		_up_page.add_child(_heading(str(sec[pair[1]])))
 		var flow := HFlowContainer.new()
@@ -527,6 +639,75 @@ func _build_upgrades(offers: Dictionary) -> void:
 			b.pressed.connect(func() -> void: action_requested.emit(action, kind, id, -1))
 			flow.add_child(b)
 			_up_buttons["%s|%s" % [kind, id]] = b
+
+
+## One tree row: a button over the whole row (its look is the state colour) with the labels laid out in columns on it.
+func _build_tree_row(row: Dictionary) -> void:
+	var t: Dictionary = _cfg["tree"]
+	var b := _button("", Vector2(0.0, float(t["row_h_px"])))
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var hb := HBoxContainer.new()
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_theme_constant_override("separation", int(t["col_gap_px"]))
+	b.add_child(hb)
+	hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hb.offset_left = float(t["pad_px"])
+	hb.offset_right = -float(t["pad_px"])
+	var depth := int(row["depth"])
+	var indent := float(t["indent_px"]) * float(depth)
+	if depth > 0:
+		var sp := Control.new()
+		sp.custom_minimum_size = Vector2(indent, 0.0)
+		sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(sp)
+	var cols: Array[Label] = []
+	for spec: Array in [["name", float(t["name_w_px"]) - indent, int(t["name_size"])], ["numbers", float(t["numbers_w_px"]), int(t["numbers_size"])],
+			["tag", float(t["tag_w_px"]), int(t["tag_size"])], ["xp", float(t["xp_w_px"]), int(t["cost_size"])],
+			["gold", float(t["gold_w_px"]), int(t["cost_size"])], ["state", float(t["state_w_px"]), int(t["state_size"])]]:
+		var l := Label.new()
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.custom_minimum_size = Vector2(float(spec[1]), 0.0)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.clip_text = true
+		l.add_theme_font_size_override("font_size", int(spec[2]))
+		if spec[0] == "name":
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		elif spec[0] == "state":
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		elif spec[0] == "xp" or spec[0] == "gold":
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		hb.add_child(l)
+		cols.append(l)
+	var key := str(row["key"])
+	b.pressed.connect(func() -> void:
+		var send: Dictionary = _tree_send.get(key, {})
+		if not send.is_empty() and bool(send["clickable"]):
+			action_requested.emit(str(send["action"]), str(send["kind"]), str(send["id"]), -1))
+	_up_page.add_child(b)
+	_tree_rows[key] = {"button": b, "name": cols[0], "numbers": cols[1], "tag": cols[2], "xp": cols[3], "gold": cols[4], "state": cols[5]}
+
+
+## Puts the values of [param row] ([UpgradeTree.rows]) on its controls.
+func _update_tree_row(row: Dictionary) -> void:
+	if not _tree_rows.has(str(row["key"])):
+		if str(row["kind"]) == "xp" and _tree_xp != null:
+			_tree_xp.text = str(row["text"])
+		return
+	var t: Dictionary = _cfg["tree"]
+	var c: Dictionary = _tree_rows[str(row["key"])]
+	var look := str(row["look"])
+	var font := ViewUtil.color((_colors[look] as Dictionary)["font"])
+	var dim := ViewUtil.color(t["dim_color"])
+	_tree_send[str(row["key"])] = {"action": row["action"], "kind": row["send_kind"], "id": row["send_id"], "clickable": row["clickable"]}
+	_apply(c["button"], look, "", str(row["tip"]), bool(row["clickable"]))
+	var texts := {"name": row["name"], "numbers": row["numbers"], "tag": row["tag"], "xp": row["xp_text"], "gold": row["gold_text"], "state": row["state_text"]}
+	var colors := {"name": font, "numbers": font if look != ShopModel.LOCKED else dim, "tag": dim,
+			"xp": ViewUtil.color(t["xp_ok_color" if bool(row["xp_ok"]) else "xp_short_color"]),
+			"gold": ViewUtil.color(t["gold_ok_color" if bool(row["gold_ok"]) else "gold_short_color"]), "state": font}
+	for k: String in texts:
+		var l := c[k] as Label
+		l.text = str(texts[k])
+		l.add_theme_color_override("font_color", colors[k])
 
 
 func _update_items(state: MatchState, own: TankState) -> void:

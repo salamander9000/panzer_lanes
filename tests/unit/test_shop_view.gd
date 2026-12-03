@@ -363,6 +363,7 @@ func test_buying_a_configuration_sets_the_tank_view_up_again() -> void:
 	var m: Match = duel._match
 	var own := m.state.tanks[0]
 	own.econ.gold = 1000000   # whatever the prices are, the Stuart can afford its second configuration
+	own.econ.family(own.tank_id).xp = 1000000.0   # (an XP entry needs tank XP too, once the data has the upgrade tree)
 	var offers := Shop.upgrade_offers(m.state, _db, own)
 	var cfg_offer := {}
 	for o: Dictionary in offers["configurations"]:

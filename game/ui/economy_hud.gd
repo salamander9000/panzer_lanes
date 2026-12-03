@@ -3,7 +3,7 @@ extends HudPart
 ## The gold side of the match HUD that is not the cluster's (ADR 0048: the gold counter, its gain line and the bounty moved into the
 ## [TankCluster]; the top-left panel is gone): "+N" popups for wave gold floating up from where the unit died, the "B: Shop" hint while
 ## your living tank is inside the shop radius, and the toasts of the sim's refusals (`shop_refused`, `item_refused`, `item_ended`) and of
-## a tier unlocking ([signal toast_requested]; step 2b sends them to the [MessageSlot]). Reads the sim state and events only ([Economy],
+## a tier unlocking, a sold tank and an upgrade of your tank becoming affordable ([signal toast_requested]; step 2b sends them to the [MessageSlot]). Reads the sim state and events only ([Economy],
 ## [Shop]); the texts and popup rules are `hud.json` `economy`, the hint's place `hud_layout.json` `economy`. Redraws when the hint
 ## shows or hides, and every frame only while a world popup floats.
 
@@ -19,11 +19,14 @@ var _cam: CameraRig = null
 var _world: Array[Dictionary] = []   # popups at world positions (wave gold); the other gold lines are the cluster's
 var _tiers: Array[bool] = []         # which tiers were unlocked at the last step
 var _hint_on: bool = false
+var _db: DataDB = null
+var _announced: Dictionary = {}      # "family|kind|id" of an upgrade the player was told is ready (once each, never again)
 
 
 ## [param hud_cfg] = `hud.json`; [param shop_key] = `controls.json` `shop_key` (shown in the hint).
-func setup(_db: DataDB, hud_cfg: Dictionary, shop_key: String, layout: Dictionary = {}, p_skin: HudSkin = null) -> void:
+func setup(p_db: DataDB, hud_cfg: Dictionary, shop_key: String, layout: Dictionary = {}, p_skin: HudSkin = null) -> void:
 	setup_part(layout, p_skin)
+	_db = p_db
 	_cfg = hud_cfg["economy"]
 	_lcfg = layout_data["economy"]
 	_shop_key = shop_key
@@ -36,6 +39,7 @@ func bind(p_match: Match, own_id: int, cam: CameraRig) -> void:
 	_own_id = own_id
 	_cam = cam
 	_world.clear()
+	_announced.clear()
 	_tiers = _tier_flags()
 	visible = p_match.state.tanks[own_id].econ != null
 	_relayout_all()
@@ -80,12 +84,44 @@ func on_step(events: Array[SimEvent]) -> void:
 				_toast(str((texts["item_refused"] as Dictionary).get(str(e.data["reason"]), "")))
 			&"item_ended":
 				_toast(str((texts["item_ended"] as Dictionary).get(str(e.data["reason"]), "")))
+			&"sold":
+				var fam := str(e.data["family"])
+				_toast(str(texts["sold"]) % [str(_db.tank(fam).get("name", fam)) if _db != null and _db.has_tank(fam) else fam, int(e.data["gold_gained"])])
+	_announce_upgrades()
 	if not _match.state.economy.tier_timers:
 		return   # no tier timers (ADR 0050): every tier is open from the start, nothing to announce
 	var now := _tier_flags()
 	for tier in ShopModel.newly_unlocked(_tiers, now):
 		_toast(str((_cfg["tier_notice"] as Dictionary)["text"]) % tier)
 	_tiers = now
+
+
+## Tells the player, once per upgrade, that an upgrade of the tank they drive can be fitted now (its XP and its gold are both there; the sim's own
+## `reason` of the offer is "" for it). Checked every `upgrade_notice.check_ticks` ticks; one message per check (the first in tree order), the next
+## follows at the next check. Only upgrades with an XP cost count (the tree); the old gold-only path never announces.
+func _announce_upgrades() -> void:
+	var state := _match.state
+	var own := state.tanks[_own_id]
+	var cfg: Dictionary = _cfg["upgrade_notice"]
+	if own.econ == null or not own.alive or _db == null or state.tick % int(cfg["check_ticks"]) != 0:
+		return
+	var offers := Shop.upgrade_offers(state, _db, own)
+	var ready: Array[Dictionary] = []
+	for list: Array in [offers["hulls"], offers["configurations"], offers["guns"]]:
+		for o: Dictionary in list:
+			ready.append(o)
+			for r: Dictionary in o.get("rounds", []):
+				ready.append(r)
+	for o in ready:
+		if int(o.get("xp", 0)) <= 0 or bool(o.get("owned", false)) or str(o.get("reason", "x")) != "" or str(o.get("action", "")) != "buy_upgrade":
+			continue
+		var key := "%s|%s|%s" % [offers["family"], o["kind"], o.get("shop_id", o["id"])]
+		if _announced.has(key):
+			continue
+		_announced[key] = true
+		var gold := int(o.get("fee", 0))
+		_toast((str(cfg["text"]) % [o["name"], int(o["xp"]), gold, _shop_key]) if gold > 0 else (str(cfg["text_free"]) % [o["name"], int(o["xp"]), _shop_key]))
+		return
 
 
 func _toast(text: String) -> void:

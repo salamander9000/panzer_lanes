@@ -562,10 +562,11 @@ func _draw() -> void:
 
 # --- pieces ---------------------------------------------------------------------------------------------------
 
-## The ammo kind the next shell of [param own] is: a prepared shot's ammo (HVAP -> `apcr`) or the gun's own `default_ammo` (B059: right
-## from the start, `heat` for the L/24; the sim has no ammo choice). Reads the sim only.
+## The name of the round the next shell of [param own] is: a prepared shot's round (HVAP -> `apcr`) or the round loaded in the gun
+## (`default_ammo` of the composed gun: B059, right from the start; the loadout's round after the HQ's choice), by its data name ("Tungsten-core
+## shot", B283), else the kind in capitals ([method TankStats.round_label]). Reads the sim only.
 func ammo_label(own: TankState) -> String:
-	return own.mods.prep_ammo if own.mods.prep_ammo != "" else own.def.gun.default_ammo
+	return TankStats.round_label(own.def.gun, own.mods.prep_ammo)
 
 
 # --- aim line and spread circle (ADR 0020) ---------------------------------------------------------------------

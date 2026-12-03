@@ -40,6 +40,7 @@ var _max_hp: int = 1
 var _ammo: String = ""
 var _crew_text: String = ""
 var _pending_text: String = ""   # "+2 [C]": crew picks waiting (ADR 0048), "" = none
+var _tank_xp_text: String = ""   # "TANK XP 45": the active family's XP, in the pick slot while no crew pick waits ("" = no tank XP in this data)
 ## The key shown in the pending-picks marker (`controls.json` `crew_menu_key`; set by the Hud).
 var crew_key: String = "C"
 var _xp_frac: float = 0.0
@@ -189,9 +190,9 @@ static func compute_layout(cfg: Dictionary, slots: int, emblem: bool = false, go
 			"crew": crew_r, "pick": pick_r, "ammo": ammo_r, "stats": Rect2(hp_r.position.x, sy, e.end.x - hp_r.position.x, srow), "gold": gold_r}
 
 
-## "AP" / "HEAT" / "APCR": the ammo kind the next shell is (a prepared shot's, else the gun's default).
+## "AP" / "HEAT" / "TUNGSTEN-CORE SHOT": the name of the round the next shell is (a prepared shot's, else the round loaded in the gun), in capitals.
 static func ammo_label(own: TankState) -> String:
-	return (own.mods.prep_ammo if own.mods.prep_ammo != "" else own.def.gun.default_ammo).to_upper()
+	return TankStats.round_label(own.def.gun, own.mods.prep_ammo).to_upper()
 
 
 ## The item slot under [param pos] (panel-local) of [param items], -1 outside.
@@ -290,6 +291,7 @@ func _poll() -> void:
 			_crew_text = short_text if text_w("label", short_text, ls) <= room else level_text
 	var waiting := AbilityInfo.pending_picks(own)   # crew picks waiting for the player (ADR 0048): "+2 [C]" in the header's pick slot
 	_pending_text = (str(_ui["crew"]["pending_format"]) % [waiting, crew_key]).to_upper() if waiting > 0 else ""
+	_tank_xp_text = _tank_xp_label(state, own)
 	_poll_gold(state, own)
 	if not _alive:
 		return
@@ -396,6 +398,24 @@ func _unify_names() -> void:
 
 
 ## Caches the gold line: the number, the newest gain line (text and a 5-step fade) and the bounty on the own tank.
+## The tank XP readout ("TANK XP 45", the first of `ability_ui.crew.tank_xp_formats` that fits the pick slot at the smallest size of
+## `ability_ui.round_label`; the last one when none does): the XP of the
+## active family ([OwnedFamily.xp], what the shop's upgrades cost), floored so it never shows more than there is. "" when this data has no tank XP.
+func _tank_xp_label(state: MatchState, own: TankState) -> String:
+	if state.economy == null or not state.economy.tank_xp_on or own.econ == null or own.econ.family(own.tank_id) == null:
+		return ""
+	var xp := int(floorf(own.econ.family(own.tank_id).xp + OwnedFamily.XP_EPS))
+	var formats: Array = _ui["crew"]["tank_xp_formats"]
+	var room := (_lay["pick"] as Rect2).size.x
+	var floor_px := mini(int(_ui["round_label"]["min_size"]), int(_cfg["label_size"]))
+	var text := ""
+	for f in formats:
+		text = (str(f) % xp).to_upper()
+		if text_w("label", text, floor_px) <= room:
+			break   # the smallest size still fits: [method _fit_round] sizes it when drawn
+	return text
+
+
 func _poll_gold(state: MatchState, own: TankState) -> void:
 	if not _has_gold or own.econ == null:
 		return
@@ -472,7 +492,7 @@ func _slot_center_text(info: Dictionary) -> String:
 
 
 func _signature() -> int:
-	var parts: Array = [_alive, _hp, _max_hp, _ammo, _crew_text, roundi(_xp_frac * 200.0), _pending_text, _center_text[0], _center_text[1],
+	var parts: Array = [_alive, _hp, _max_hp, _ammo, _crew_text, roundi(_xp_frac * 200.0), _pending_text, _tank_xp_text, _center_text[0], _center_text[1],
 			str(_info[0].get("state", "")), str(_info[1].get("state", "")), _ambush_text, _status_text, _flash.keys(),
 			_stats_key, _gold, _gain_text, _gain_alpha, _bounty_text, _names_key]
 	for e in _inv:
@@ -599,12 +619,19 @@ func _draw_header() -> void:
 	if _pending_text != "" and _alive:   # crew picks waiting: the marker sits in the reserved pick slot (`pick`), right of the crew line
 		var pk: Rect2 = _lay["pick"]
 		put(self, "label", Vector2(pk.position.x, hy), _pending_text, ls, skin.color("warning"), HORIZONTAL_ALIGNMENT_LEFT, pk.size.x)
-	if _mag_text != "" and _alive:   # a magazine gun: "7/10" rounds left / clip as a number next to the shell kind
+	elif _tank_xp_text != "":   # no pick waiting: the same slot shows the tank's XP (what its upgrades cost)
+		var pk: Rect2 = _lay["pick"]
+		var xf := _fit_round(_tank_xp_text, pk.size.x, ls)
+		put(self, "label", Vector2(pk.position.x, hy), str(xf[0]), int(xf[1]), skin.color("text_dim"), HORIZONTAL_ALIGNMENT_LEFT, pk.size.x)
+	var mag_room := ammo_r.size.x
+	if _mag_text != "" and _alive:
+		mag_room -= _mag_w + 8.0
+	var fit := _fit_round(_ammo, mag_room, ss)
+	if _mag_text != "" and _alive:   # a magazine gun: "7/10" rounds left / clip as a number next to the round's name
 		put(self, "numbers", Vector2(ammo_r.end.x - _mag_w, hy), _mag_text, ss, skin.color("text"), HORIZONTAL_ALIGNMENT_LEFT, _mag_w + 2.0)
-		put(self, "label", Vector2(ammo_r.position.x, hy), _ammo, ss, skin.color("text_dim"), HORIZONTAL_ALIGNMENT_RIGHT,
-				ammo_r.size.x - _mag_w - 8.0)
+		put(self, "label", Vector2(ammo_r.position.x, hy), str(fit[0]), int(fit[1]), skin.color("text_dim"), HORIZONTAL_ALIGNMENT_RIGHT, mag_room)
 	else:
-		put(self, "label", Vector2(ammo_r.position.x, hy), _ammo, ss, skin.color("text"), HORIZONTAL_ALIGNMENT_RIGHT, ammo_r.size.x)
+		put(self, "label", Vector2(ammo_r.position.x, hy), str(fit[0]), int(fit[1]), skin.color("text"), HORIZONTAL_ALIGNMENT_RIGHT, ammo_r.size.x)
 	if _alive:
 		for i in 2:
 			var r: Rect2 = _lay["q" if i == 0 else "e"]
@@ -613,6 +640,25 @@ func _draw_header() -> void:
 		if _slots > 0:
 			var items: Array[Rect2] = _lay["items"]
 			put(self, "label", Vector2(items[0].position.x, hy), str(_cfg["items_label"]), ls, skin.color("text_dim"))
+
+
+## [param text] fitted into [param room] px: the font shrinks from [param size] to `ability_ui.round_label.min_size`, then the text is cut and ends with the
+## ellipsis. `[text, size]`. A long round name ("TUNGSTEN-CORE SHOT") must not run into the crew / pick text.
+func _fit_round(text: String, room: float, size: int) -> Array:
+	var rl: Dictionary = _ui["round_label"]
+	var fs := size
+	var floor_px := mini(int(rl["min_size"]), size)
+	while fs > floor_px and text_w("label", text, fs) > room:
+		fs -= 1
+	if text_w("label", text, fs) <= room:
+		return [text, fs]
+	var ell := str(rl["ellipsis"])
+	var out := text
+	while out.length() > 1:
+		out = out.substr(0, out.length() - 1).strip_edges()
+		if text_w("label", out + ell, fs) <= room:
+			break
+	return [out + ell, fs]
 
 
 ## The own stats in the strip under the HP bar: dim labels, bright numbers (cached parts, [method _poll_stats]). The stats and the gold share

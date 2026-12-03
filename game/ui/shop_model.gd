@@ -49,7 +49,7 @@ static func with_refusal(o: Dictionary, refusal: String) -> Dictionary:
 
 
 ## The words of a sim reason ([param texts] = `hud.json` `shop.reasons`). [param ctx]: `unlock_in_s` (tier_locked), `need_gold`
-## (gold: price minus the gold you have), `requires_name` (requires). "" for no reason; an unknown reason shows itself.
+## (gold: price minus the gold you have), `need_xp` (xp: the XP cost minus the tank's XP), `requires_name` (requires). "" for no reason; an unknown reason shows itself.
 static func reason_text(reason: String, texts: Dictionary, ctx: Dictionary = {}) -> String:
 	if reason == "":
 		return ""
@@ -59,6 +59,8 @@ static func reason_text(reason: String, texts: Dictionary, ctx: Dictionary = {})
 			return t % mmss(float(ctx.get("unlock_in_s", 0.0)))
 		"gold":
 			return t % maxi(int(ctx.get("need_gold", 0)), 0)
+		"xp":
+			return t % maxi(int(ctx.get("need_xp", 0)), 0)
 		"requires":
 			return t % str(ctx.get("requires_name", ""))
 	return t
