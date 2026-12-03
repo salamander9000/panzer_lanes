@@ -3,6 +3,13 @@ extends RefCounted
 ## Text with a dark outline for readability over any ground, shared by the HUD and its helper controls.
 
 
+## The outline colour [param halo] for text drawn in [param text_color]: its alpha follows the text's, so a fading text takes its
+## outline with it (full outline while the text is above two thirds, zero when the text is gone). Draw a fading text's outline
+## with this, never with the plain halo colour.
+static func halo_faded(halo: Color, text_color: Color) -> Color:
+	return Color(halo.r, halo.g, halo.b, halo.a * minf(text_color.a * 1.5, 1.0))
+
+
 ## Draws [param text] on [param canvas] (inside its `_draw`). The outline is the skin's halo ([member HudSkin.halo_px] /
 ## [member HudSkin.halo_color], `hud_themes.json`; the `cfg` parameter is kept for the signature, `hud.json` `text_outline_*` are
 ## superseded); [param outline] / [param outline_color] override it (-1 / alpha < 0 = the skin's);
@@ -13,7 +20,7 @@ static func draw(canvas: CanvasItem, font: Font, _cfg: Dictionary, pos: Vector2,
 	var skin := HudSkin.shared()
 	var o := skin.halo_px if outline < 0 else outline
 	var oc := skin.halo_color if outline_color.a < 0.0 else outline_color
-	oc.a *= minf(color.a * 1.5, 1.0)
+	oc = halo_faded(oc, color)
 	var p := pos + Vector2(dx, 0.0)
 	canvas.draw_string_outline(font, p, text, align, width, font_size, o, oc)
 	canvas.draw_string(font, p, text, align, width, font_size, color)

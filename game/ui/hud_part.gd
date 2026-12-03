@@ -184,7 +184,9 @@ func put(c: CanvasItem, role: String, pos: Vector2, text: String, font_size: int
 func put_halo(c: CanvasItem, role: String, pos: Vector2, text: String, font_size: int, color: Color,
 		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0, outline: int = 3) -> void:
 	var f := skin.font(role)
-	c.draw_string_outline(f, pos, text, align, width, font_size, outline, skin.halo_color)
+	if color.a <= 0.0:
+		return
+	c.draw_string_outline(f, pos, text, align, width, font_size, outline, HudText.halo_faded(skin.halo_color, color))
 	c.draw_string(f, pos, text, align, width, font_size, color)
 
 
