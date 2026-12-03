@@ -93,7 +93,7 @@ in a small start panel), restart key R. Launch: `tools/play.sh res://game/duel/d
 - **Waves** (Mode Match only; `MatchSetup.waves`): **Off (no waves)** / **Light (a few vehicles)** / **Normal** (`duel.json` `waves` `{id, label}`, `default_waves` `light`; the ids are the
   profiles of `rules/match.json`, [progression](progression.md#the-match-at-the-game-scale-adr-0045-task-short-range-match-step-2)); `--waves=off|light|normal` wins as the start entry ([`Duel._waves`](../../game/duel/duel.gd), `StartPanel.selected_waves()`).
   The top strip shows "No more waves" with Off (no countdown). A restart keeps it.
-- **Match defaults**: Teams **3v3** (`duel.json` `default_teams`), Map **lanes_01** (first in `duel.json` `maps`; lanes_02 stays selectable), Waves **light**, Range **short** (every mode).
+- **Match defaults**: Teams **3v3** (`duel.json` `default_teams`), Map **lanes_02** (first in `duel.json` `maps`, [ADR 0029](../decisions/0029-maps-by-team-size.md) amendment 2026-12-03; lanes_01 stays selectable), Waves **light**, Range **short** (every mode).
   The Range option is shown in every mode, Match included. `ai/match.json` and the other match-only distances are written at the short scale and are **not** scaled by the preset, so a medium / long match is for comparison only, not for tuning.
 
 ### Engagement range: the Range option and the default zoom that follows the sight (ADR 0043)

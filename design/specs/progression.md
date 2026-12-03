@@ -762,7 +762,7 @@ per lane + an AT half-track every 3rd wave, +1 half-track per lane per 300 s up 
 (`MatchRules.from_dict(d, hz, waves)`; the profile is merged over a copy). The validator checks every profile like the top-level waves keys (`_check_wave_block`) and `duel.json` `waves` / `default_waves` against the ids.
 **Bots with no waves** (`MatchBot._objective_goal`): a strong team's capture gate is open (no wave front to wait for): `strong and (no_waves or front >= depot_s - capture_gate_m)`; the push, siege and the lane goal at the rally spot are unchanged.
 **Game**: start panel Waves option (Mode Match), `--waves=`, `tools/batch.sh match --waves off|light|normal --range ...` (default `normal` / `short`); the batch lines carry `waves`, `range`, `first_shot_s`,
-`first_tank_hit_s`, `first_unit_hit_s`. **Match defaults** (game): Teams 3v3, Map lanes_01, Waves light, Range short.
+`first_tank_hit_s`, `first_unit_hit_s`. **Match defaults** (game): Teams 3v3, Map lanes_02 (ADR 0029 amendment 2026-12-03), Waves light, Range short.
 
 **Observed (batch, 2026-12-02, Allies / Germany `sides`, seed 1, level normal; numbers only, nothing tuned):** first contact on lanes_01 (spawn to the first shot of a tank): 63.1 s with any wave profile
 (the tanks leave the HQ at once and meet on the centre line; the first hit on a wave vehicle at 63.2 s, on an enemy tank at 65.7 s), 19.1 s with no waves (the bots go for the enemy depot at once and meet at the centre). **The match does not reliably end at this scale** (see ai_and_balance

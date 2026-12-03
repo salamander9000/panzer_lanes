@@ -302,7 +302,7 @@ func test_the_waves_option_is_a_match_option_that_starts_light() -> void:
 	_pick_mode(panel, "match")
 	assert_true(panel._waves.visible)
 	assert_eq(panel.selected_waves(), "light", "the match default (duel.json default_waves)")
-	assert_eq(panel.selected_map(), "lanes_01", "the match map comes first in the list (ADR 0045)")
+	assert_eq(panel.selected_map(), "lanes_02", "the match map comes first in the list (ADR 0029 amendment 2026-12-03)")
 	for i in panel._waves.item_count:
 		assert_true(MatchRules.wave_profile_ids(_db.rules("match")).has(String(panel._waves.get_item_metadata(i))), "the entries are profiles of the data")
 

@@ -101,7 +101,7 @@ Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance
 | 3.9 | Decide the asymmetry model ([ADR 0009](decisions/0009-sides-allies-vs-germany.md), Q1) | todo |
 | 3.10 | Progression overhaul ([ADR 0050](decisions/0050-progression-overhaul.md), [spec](specs/progression_overhaul.md#build-order)): step 0 `batch-tools` (+ why Germany never wins); step 1 in sub-steps `pin-tests`, `tu-schema`, `tu-sim`, `tu-view-bots`, `tu-content`; step 2 `ricochet-chance`; step 3 `match-items`; step 4 `balance-overhaul` (when David asks). No new models: stand-ins | doing (2026-12-03: `batch-tools` and `pin-tests` started) |
 | 3.11 | Artillery mode ([ADR 0051](decisions/0051-artillery-mode-on-howitzer-tanks.md), [spec](specs/artillery.md#build-order)): `arty-core` (Deploy on the Brummbär: deployed gun, high arc, splash, reveal, camera), then `arty-match` (the other four howitzer tanks, bot reactions) | doing (2026-12-03: `arty-core` started) |
-| 3.12 | `lanes_02` (parallel lanes) is the Mode Match default again (David 2026-12-03, [ADR 0029 amendment](decisions/0029-maps-by-team-size.md)) | doing (2026-12-03: `lanes02-default` started) |
+| 3.12 | `lanes_02` (parallel lanes) is the Mode Match default again (David 2026-12-03, [ADR 0029 amendment](decisions/0029-maps-by-team-size.md)) | done (2026-12-03: first in `duel.json` `maps`; 3v3 bot smoke on lanes_02 runs 5 min clean) |
 
 **Exit**: a 15-20 min match vs bots that David wants to replay.
 

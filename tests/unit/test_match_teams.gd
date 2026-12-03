@@ -311,7 +311,7 @@ func test_choosing_match_on_the_duel_arena_moves_to_a_map_that_seats_5v5() -> vo
 	panel._mode.select(1)
 	panel._mode.item_selected.emit(1)
 	assert_eq(panel.selected_mode(), "match")
-	assert_eq(panel.selected_map(), "lanes_01", "front_01 seats only 1v1: the first map for 5v5 is lanes_01 (the match map, listed first, ADR 0045)")
+	assert_eq(panel.selected_map(), "lanes_02", "front_01 seats only 1v1: the first map for 5v5 is lanes_02 (the match map, listed first, ADR 0029 amendment 2026-12-03)")
 	assert_true(panel.map_supports_match("lanes_01"), "lanes_01 stays selectable for a match")
 	assert_eq(panel.selected_teams(), "5v5")
 	assert_eq(panel._start.get_item_text(panel._start.selected), "hq")

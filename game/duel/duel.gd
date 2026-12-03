@@ -33,7 +33,7 @@ extends Node3D
 ## e.g. a target behind a low wall; the turret follows the heading; not a rule, a placement like `--ff`). `--demo` drives toward the target (until `demo_gap_m`),
 ## aims at it and fires continuously; `--fog=on|off` forces the fog of war ([FogView], `data/view/fog.json`); `--fps-log` prints the frame rate
 ## and the fog's update cost once a second; `--ff=N` steps N ticks before the first frame (screenshots, playtests); `--pause` opens the pause menu at once.
-## **Match mode (Phase 3 match core):** the start panel's Mode option (`Match`, offered for maps with lanes, HQs and depots: `lanes_02` (the default a 5v5 moves to), `lanes_01`,
+## **Match mode (Phase 3 match core):** the start panel's Mode option (`Match`, offered for maps with lanes, HQs and depots: `lanes_02` (the default, first in `duel.json` `maps`), `lanes_01`,
 ## `front_01`) or `--mode=match` sets `MatchSetup.match_rules`: waves, structures, depots, the HQ gate, respawn and the match end run in the
 ## sim; the scene adds the [UnitViews] (wave vehicles), the [MatchHud] (clock, wave countdown, depots, HQ bars, respawn), the destroyed look of
 ## structures and depot colours ([MapView], [ObjectiveView]). A match starts at the HQs (`duel.json` `match_start`; `--start=` wins) with the
@@ -50,7 +50,7 @@ extends Node3D
 ## the presets with `camera_fit` ([method CameraRig.set_sight]). A restart (R, the pause menu's Apply) keeps the preset.
 ## **Waves (ADR 0045):** Mode Match has a Waves option (`duel.json` `waves`, default `light`; `--waves=off|light|normal`, [member _waves]) = `MatchSetup.waves`: `off` = no waves
 ## (tanks, depots, bunkers and the HQ only), `light` = a few vehicles per lane every 50 s, `normal` = the full stream (`rules/match.json` `wave_profiles`). `--waves=` only applies to Mode Match (the duel and a skirmish have no waves option and ignore it). The match defaults
-## are Teams 3v3, Map lanes_01, Waves light, Range short.
+## are Teams 3v3, Map lanes_02, Waves light, Range short.
 ## **Teams (B127):** Mode Match has a Teams option (`duel.json` `teams`, default `3v3`; `--teams=1v1|3v3|5v5`): the player is seat 0 on team 0, seat 1 is
 ## the opponent pick on the other side, the other seats take their side's tier 0 tanks ([MatchTeams], [MatchSeats]); every seat but the player's is a
 ## [MatchBotController] at the Opponent's level (`still`: idle tanks; `none`: a one-seat match, Teams ignored). 1v1 uses a match bot too.

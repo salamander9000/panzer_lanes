@@ -215,7 +215,7 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 			_selected_opponent()))
 	box.add_child(go)
 	if selected_mode() == "match":
-		_pick_match_map(not map_supports_match(selected_map()))   # a given map that hosts a match stays (the Teams size is capped instead); else the first map for the default Teams (lanes_01, 3v3)
+		_pick_match_map(not map_supports_match(selected_map()))   # a given map that hosts a match stays (the Teams size is capped instead); else the first map for the default Teams (lanes_02, 3v3)
 	elif selected_mode() == "skirmish" and not map_supports_skirmish(selected_map()):
 		_pick_skirmish_map()
 	_sync_mode()

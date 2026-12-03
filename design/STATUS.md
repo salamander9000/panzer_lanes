@@ -63,8 +63,8 @@ gave no comments on it yet: the approval rows stay pending until he says somethi
 5. World asset kit on every map, baked wave units and structures (A38).
 6. Model guides in `design/process/` (MODEL_GUIDE, TEXTURE_GUIDE, CRITIC_GUIDE, MODEL_BRIEF_TEMPLATE).
 
-How he starts it: `tools/play.sh` or the Steam entry "Panzer Lanes (dev)"; Mode **Match** (defaults 3v3, Lanes 01
-until `lanes02-default` lands, then Lanes 02; Range Short, Waves Light) or Mode **Skirmish** (2v2 / 3v3, Tier 0-3). **F5** shows fps. Errors show on screen.
+How he starts it: `tools/play.sh` or the Steam entry "Panzer Lanes (dev)"; Mode **Match** (defaults 3v3, Lanes 02
+(parallel lanes; Lanes 01 stays selectable), Range Short, Waves Light) or Mode **Skirmish** (2v2 / 3v3, Tier 0-3). **F5** shows fps. Errors show on screen.
 
 ## What exists (on main)
 
