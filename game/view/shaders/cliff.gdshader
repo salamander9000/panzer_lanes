@@ -12,6 +12,7 @@ uniform sampler2D macro_tex : filter_linear_mipmap, repeat_enable;
 uniform vec4 rock_misc = vec4(6.0, 1.0, 4.0, 0.25);   // rock tile m, normal strength, triplanar sharpness, foot darkening
 uniform vec4 top_misc = vec4(0.6, 14.0, 0.6, 3.0);    // grass share on the top, noise scale m, normal.y where the top starts, foot height m
 uniform vec3 tint : source_color = vec3(1.0);
+uniform vec2 rock_detail = vec2(0.37, 0.6);   // a second, finer scale of the rock multiplied in (ratio of the tile, strength): hides the repeat
 uniform float top_rock_max = 0.45;   // the most rock that shows through the grass on the top (0 = all grass)
 uniform float grass_scale_m = 5.0;
 uniform vec3 grass_tint : source_color = vec3(1.0);
@@ -36,6 +37,10 @@ void fragment() {
 	float s = rock_misc.x;
 	vec3 rock = texture(rock_albedo, w_pos.zy / s).rgb * bw.x + texture(rock_albedo, w_pos.xz / s).rgb * bw.y
 			+ texture(rock_albedo, w_pos.xy / s).rgb * bw.z;
+	float s2 = s * rock_detail.x;   // the same rock at another scale and offset, as a brightness ratio: the cracks no longer repeat in step
+	vec3 rock2 = texture(rock_albedo, w_pos.zy / s2 + vec2(0.31, 0.17)).rgb * bw.x + texture(rock_albedo, w_pos.xz / s2 + vec2(0.57, 0.83)).rgb * bw.y
+			+ texture(rock_albedo, w_pos.xy / s2 + vec2(0.13, 0.46)).rgb * bw.z;
+	rock *= mix(1.0, clamp(dot(rock2, vec3(0.3333)) / 0.43, 0.6, 1.5), rock_detail.y);   // 0.43 = the mean of the rock albedo
 
 	// whiteout blend of the three projected normals, in world space, then into view space
 	float ns = rock_misc.y;

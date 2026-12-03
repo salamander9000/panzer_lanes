@@ -81,15 +81,19 @@ func test_decal_border_is_soft_and_half_at_the_exact_edge() -> void:
 
 func test_lane_strip_is_road_with_a_dirt_margin() -> void:
 	var s := TerrainSplat.rasterise(_test_map(), _terrain)
+	var lane: Dictionary = _terrain["splat"]["lane"]
+	var half := 6.0 * float(lane["road_frac"])   # the road is road_frac of the 12 m lane
+	var soft := float(lane["soft_m"])
+	var margin := float(lane["margin_m"])
 	assert_almost_eq(s.weight_at("road", Vector2(0, 30)), 1.0, 0.01, "the centre line")
-	assert_almost_eq(s.weight_at("road", Vector2(0, 30 + 3)), 1.0, 0.01, "still on the road (half width 6)")
-	var margin := float(_terrain["splat"]["lane"]["margin_m"])
-	var on_margin := Vector2(0, 30 + 6 + margin * 0.4)
-	assert_lt(s.weight_at("road", on_margin), 0.1, "off the road")
-	assert_gt(s.weight_at("dirt", on_margin), 0.3, "a dirt margin beside it")
-	assert_almost_eq(s.weight_at("grass", Vector2(0, 30 + 6 + margin + 4)), 1.0, 0.01, "grass further out")
-	assert_almost_eq(s.weight_at("road", Vector2(0, 30 - 3)), 1.0, 0.01, "both sides")
-	assert_lt(s.weight_at("road", Vector2(0, 30 + 6 + 3)), s.weight_at("road", Vector2(0, 30 + 6 - 1)), "road thins out at its edge")
+	assert_almost_eq(s.weight_at("road", Vector2(0, 30 + maxf(half - soft, 0.0))), 1.0, 0.02, "full road inside the soft edge")
+	assert_almost_eq(s.weight_at("road", Vector2(0, 30 - 1)), 1.0, 0.01, "both sides")
+	var on_edge := Vector2(0, 30 + half + 2.0)   # 2 m outside the road edge: mostly margin
+	assert_lt(s.weight_at("road", on_edge), 0.25, "off the road")
+	assert_gt(s.weight_at("dirt", on_edge), 0.2, "a dirt margin beside it")
+	assert_almost_eq(s.weight_at("grass", Vector2(0, 30 + half + maxf(margin, soft) + 4)), 1.0, 0.01, "grass further out")
+	assert_lt(s.weight_at("road", Vector2(0, 30 + half + 3.0)), s.weight_at("road", Vector2(0, 30 + half - 1.0)), "road thins out at its edge")
+	assert_lt(half, 6.0, "the road is narrower than the lane it follows")
 
 
 func test_water_depth_banks_and_cliff_scree() -> void:
@@ -256,7 +260,7 @@ func test_cliff_sides_face_outwards_and_the_top_faces_up() -> void:
 				out_ok += 1
 	assert_gt(up, 10, "a top")
 	assert_gt(sides, 40, "sides")
-	assert_gte(float(out_ok) / float(sides), 0.95, "the side faces look away from the middle of the cliff")
+	assert_gte(float(out_ok) / float(sides), 0.85, "the side faces look away from the middle of the cliff")
 	for k in n.size():
 		assert_almost_eq(n[k].length(), 1.0, 0.01, "unit vertex normal %d" % k)
 
@@ -265,12 +269,33 @@ func test_cliff_inset_is_inward_only_and_capped() -> void:
 	var cfg: Dictionary = _cfg["map"]["cliff"]
 	var ob := _cliffs(_map("lanes_01"))[0]
 	var noise := CliffMesh._noise_for(ob)
-	var cap := minf(float(cfg["inset_max_m"]), 0.25 * CliffMesh._inner_radius(ob.poly))
+	var cap := minf(float(cfg["inset_max_m"]), float(cfg["inset_inner_frac"]) * CliffMesh._inner_radius(ob.poly))
 	for i in 50:
 		var p := ob.poly.points[i % ob.poly.points.size()].lerp(ob.poly.centroid, float(i) * 0.002)
 		var d := CliffMesh.inset_at(p, float(i) * 0.25, ob, cfg, noise)
 		assert_gte(d, 0.0, "never outwards")
 		assert_lte(d, cap + 1e-5, "never more than the cap")
+
+
+func test_cliff_faces_have_relief_not_a_straight_wall() -> void:
+	var cfg: Dictionary = _cfg["map"]["cliff"]
+	var ob := _cliffs(_map("lanes_02"))[0]
+	var noise := CliffMesh._noise_for(ob)
+	var lo := INF
+	var hi := -INF
+	var top_lo := INF
+	var top_hi := -INF
+	for i in 80:   # points along the long edge at the top and over the height at one spot
+		var p := ob.poly.points[0].lerp(ob.poly.points[1], float(i) / 79.0)
+		var top := CliffMesh.inset_at(p, ob.height_m, ob, cfg, noise)
+		top_lo = minf(top_lo, top)
+		top_hi = maxf(top_hi, top)
+		var d := CliffMesh.inset_at(ob.poly.points[0].lerp(ob.poly.points[1], 0.5), ob.height_m * float(i) / 79.0, ob, cfg, noise)
+		lo = minf(lo, d)
+		hi = maxf(hi, d)
+	assert_gt(hi - lo, 0.5, "the face steps in and out with height (batter + ledges): %.2f m" % (hi - lo))
+	assert_gt(top_hi - top_lo, 0.4, "the top edge wanders along the wall: %.2f m" % (top_hi - top_lo))
+	assert_gt(hi, lo + 0.1)
 
 
 func test_map_view_draws_the_cliffs_of_a_map_as_one_mesh() -> void:

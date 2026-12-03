@@ -40,6 +40,7 @@ uniform sampler2D nrm_7 : hint_normal, filter_linear_mipmap_anisotropic, repeat_
 uniform vec4 layer_a[8];
 uniform vec4 layer_b[8];
 uniform float layer_rough[8];
+uniform float layer_detail[8];   // 1 = the texture as is; > 1 pushes the texels away from the layer's mean colour (more detail), < 1 flattens them
 
 uniform sampler2D macro_tex : filter_linear_mipmap, repeat_enable;   // grey, ~0.5 +- 0.12, tiles
 uniform float macro_scale_m = 170.0;
@@ -76,13 +77,16 @@ vec3 grade_layer(vec3 c, vec4 la, vec4 lb) {
 	return max(mix(vec3(0.18), c, lb.y) * lb.x, vec3(0.0));
 }
 
-void add_layer(float w, sampler2D alb, sampler2D nrm, vec4 la, vec4 lb, float rough_i, vec2 p, vec2 dpx, vec2 dpy,
+void add_layer(float w, sampler2D alb, sampler2D nrm, vec4 la, vec4 lb, float rough_i, float detail, vec2 p, vec2 dpx, vec2 dpy,
 		inout vec3 col, inout vec2 nxy, inout float rough, inout float wsum) {
 	if (w > 0.004) {
 		vec2 q = p / lb.z;
 		vec2 gx = dpx / lb.z;
 		vec2 gy = dpy / lb.z;
-		col += w * grade_layer(textureGrad(alb, q, gx, gy).rgb, la, lb);
+		vec3 c = textureGrad(alb, q, gx, gy).rgb;
+		vec3 m = textureLod(alb, vec2(0.0), 9.0).rgb;   // the layer's mean colour (the 2x2 mip)
+		c = max(m + (c - m) * detail, vec3(0.0));
+		col += w * grade_layer(c, la, lb);
 		vec2 n = textureGrad(nrm, q, gx, gy).rg;
 		nxy += w * (vec2(0.5) + (n - vec2(0.5)) * lb.w);
 		rough += w * rough_i;
@@ -127,14 +131,14 @@ void fragment() {
 	vec2 nxy = vec2(0.0);
 	float rough = 0.0;
 	float wsum = 0.0;
-	add_layer(grass - patch_w, alb_0, nrm_0, layer_a[0], layer_b[0], layer_rough[0], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wa.x * norm, alb_1, nrm_1, layer_a[1], layer_b[1], layer_rough[1], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wa.y * norm + patch_w, alb_2, nrm_2, layer_a[2], layer_b[2], layer_rough[2], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wa.z * norm, alb_3, nrm_3, layer_a[3], layer_b[3], layer_rough[3], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wa.w * norm, alb_4, nrm_4, layer_a[4], layer_b[4], layer_rough[4], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wb.x * norm, alb_5, nrm_5, layer_a[5], layer_b[5], layer_rough[5], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wb.y * norm, alb_6, nrm_6, layer_a[6], layer_b[6], layer_rough[6], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wb.z * norm, alb_7, nrm_7, layer_a[7], layer_b[7], layer_rough[7], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(grass - patch_w, alb_0, nrm_0, layer_a[0], layer_b[0], layer_rough[0], layer_detail[0], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wa.x * norm, alb_1, nrm_1, layer_a[1], layer_b[1], layer_rough[1], layer_detail[1], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wa.y * norm + patch_w, alb_2, nrm_2, layer_a[2], layer_b[2], layer_rough[2], layer_detail[2], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wa.z * norm, alb_3, nrm_3, layer_a[3], layer_b[3], layer_rough[3], layer_detail[3], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wa.w * norm, alb_4, nrm_4, layer_a[4], layer_b[4], layer_rough[4], layer_detail[4], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wb.x * norm, alb_5, nrm_5, layer_a[5], layer_b[5], layer_rough[5], layer_detail[5], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wb.y * norm, alb_6, nrm_6, layer_a[6], layer_b[6], layer_rough[6], layer_detail[6], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wb.z * norm, alb_7, nrm_7, layer_a[7], layer_b[7], layer_rough[7], layer_detail[7], p, dpx, dpy, col, nxy, rough, wsum);
 	float inv = 1.0 / max(wsum, 0.001);
 	col *= inv;
 	nxy *= inv;

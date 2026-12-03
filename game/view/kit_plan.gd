@@ -242,7 +242,7 @@ static func cliff_rocks(ob: ObstacleDef, kit: Dictionary, cliff_cfg: Dictionary,
 	var want := clampi(int(round(area / float(cfg["area_per_rock_m2"]))), int(cfg["min"]), int(cfg["max"]))
 	var list: Array = cfg["props"]
 	var noise := CliffMesh._noise_for(ob)
-	var margin := float(cliff_cfg["inset_max_m"]) + float(cfg["edge_margin_m"])
+	var margin := minf(float(cliff_cfg["inset_max_m"]), float(cliff_cfg["inset_inner_frac"]) * CliffMesh._inner_radius(ob.poly)) + float(cfg["edge_margin_m"])   # the worn edge of this cliff
 	var sink := float(cfg["sink_frac"])
 	for k in want:
 		var pick := int(MapMath.hash01("%s_rock%d" % [ob.id, k]) * float(list.size())) % list.size()

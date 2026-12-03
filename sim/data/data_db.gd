@@ -503,7 +503,7 @@ const _MAP_STRUCTURE_LOOKS: PackedStringArray = ["bunker", "pillbox", "sandbags"
 ## The ground layers of `world.json` `map.terrain.layers` (the terrain shader's order; `grass` is the base, the rest are painted).
 const _TERRAIN_LAYERS: PackedStringArray = ["grass", "field", "dirt", "mud", "road", "forest", "village", "rock"]
 const _TERRAIN_LAYER_SCHEMA: Dictionary = {
-	"albedo": "str", "normal": "str", "scale_m": "pos", "roughness": "frac", "normal_strength": "nonneg", "tint": "color",
+	"albedo": "str", "normal": "str", "scale_m": "pos", "roughness": "frac", "normal_strength": "nonneg", "detail": "nonneg", "tint": "color",
 	"saturation": "nonneg", "brightness": "nonneg", "contrast": "nonneg", "fallback_color": "color",
 }
 
@@ -514,7 +514,8 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 			"splat": {
 				"px_per_m": "pos", "max_px": "int+", "edge_soft_m": "pos",
 				"decals": "obj",
-				"lane": {"margin_m": "nonneg", "margin_layer": "str", "margin_strength": "frac", "road_layer": "str", "road_strength": "frac"},
+				"lane": {"margin_m": "nonneg", "margin_layer": "str", "margin_strength": "frac", "road_layer": "str", "road_strength": "frac",
+					"road_frac": "pos", "soft_m": "pos"},
 				"bank": {"width_m": "pos", "layer": "str", "strength": "frac"},
 				"scree": {"width_m": "pos", "layer": "str", "strength": "frac"},
 				"water": {"deep_m": "pos", "shore_m": "nonneg"},
@@ -535,7 +536,7 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 			"enabled": "bool", "segment_m": "pos", "row_m": "pos", "inset_max_m": "nonneg", "foot_inset_frac": "frac", "noise_scale_m": "pos",
 			"top_bump_m": "nonneg", "top_rings": "int+", "rock_scale_m": "pos", "normal_strength": "nonneg", "tint": "color",
 			"tint_var": "frac", "foot_dark": "frac", "foot_dark_m": "pos", "top_grass": "frac", "top_grass_scale_m": "pos", "top_start": "frac", "top_rock_max": "frac",
-			"triplanar_sharpness": "pos",
+			"triplanar_sharpness": "pos", "inset_inner_frac": "frac", "ledge_frac": "frac", "ledge_h_m": "pos", "rock_detail_ratio": "pos", "rock_detail_mix": "frac",
 		},
 		"kit": {
 			"enabled": "bool", "dir": "str", "orient_slack": "nonneg", "cell_m": "pos", "props": "obj", "looks": "obj",

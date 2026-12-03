@@ -289,7 +289,7 @@ func test_cliff_rocks_sit_inside_the_cliff_footprint_and_not_far_above() -> void
 			var ob: ObstacleDef = by_id[it.source]
 			assert_eq(ob.terrain, &"cliff")
 			for c in _corners(it):
-				assert_lte(_out(ob.poly, Vector2(c.x, c.z)), -float(_cfg["cliff"]["inset_max_m"]) + TOL, "%s %s inside the cliff, clear of its worn edge" % [id, it.source])
+				assert_lte(_out(ob.poly, Vector2(c.x, c.z)), -minf(float(_cfg["cliff"]["inset_max_m"]), float(_cfg["cliff"]["inset_inner_frac"]) * CliffMesh._inner_radius(ob.poly)) + TOL, "%s %s inside the cliff, clear of its worn edge" % [id, it.source])
 				assert_lte(c.y, ob.height_m + float(_cfg["cliff"]["top_bump_m"]) + float(_cfg["kit"]["cliff_rocks"]["max_above_m"]) + TOL, "%s rock height" % id)
 	assert_gt(rocks, 10)
 

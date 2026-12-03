@@ -55,6 +55,7 @@ static func make_material(splat: TerrainSplat, cfg: Dictionary, water: Dictionar
 	var la := PackedVector4Array()
 	var lb := PackedVector4Array()
 	var lr := PackedFloat32Array()
+	var ld := PackedFloat32Array()
 	for i in TerrainSplat.LAYERS.size():
 		var l: Dictionary = layers[TerrainSplat.LAYERS[i]]
 		var found := ResourceLoader.exists(String(l["albedo"]))
@@ -68,9 +69,11 @@ static func make_material(splat: TerrainSplat, cfg: Dictionary, water: Dictionar
 		la.append(Vector4(t3.x, t3.y, t3.z, float(l["saturation"])))
 		lb.append(Vector4(float(l["brightness"]), float(l["contrast"]), float(l["scale_m"]), float(l["normal_strength"])))
 		lr.append(float(l["roughness"]))
+		ld.append(float(l["detail"]))
 	m.set_shader_parameter("layer_a", la)
 	m.set_shader_parameter("layer_b", lb)
 	m.set_shader_parameter("layer_rough", lr)
+	m.set_shader_parameter("layer_detail", ld)
 	var mac: Dictionary = cfg["macro"]
 	m.set_shader_parameter("macro_tex", texture_or(String(mac["texture"]), "grey_half"))
 	m.set_shader_parameter("macro_scale_m", float(mac["scale_m"]))

@@ -15,7 +15,7 @@
 //   fair_view_extra   x = unit_height_m (the circle is centred this far above the unit's ground position)
 // Godot has no global uniform arrays, hence the texture.
 //
-// A directional shadow pass is orthographic: PROJECTION_MATRIX[3][3] is 1 there (the game camera is a perspective one), so shadows
+// The dither is a 4x4 Bayer matrix on the pixel position: stable, no shimmer, fine. A directional shadow pass is orthographic: PROJECTION_MATRIX[3][3] is 1 there (the game camera is a perspective one), so shadows
 // are never faded: the prop casts its full shadow.
 
 global uniform sampler2D fair_view_units : filter_nearest;
@@ -24,6 +24,9 @@ global uniform vec4 fair_view_params;
 global uniform vec4 fair_view_extra;
 
 // frag_view = VERTEX in fragment() (view space). Returns true when the fragment has to be discarded.
+// 4x4 Bayer matrix: an ordered dither (a fixed fine pattern, 16 levels) instead of white noise, so the fade reads as a smooth screen door.
+const float FV_BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+
 bool fair_view_hidden(vec3 frag_view, vec2 frag_xy, mat4 view_m, mat4 inv_view_m, mat4 proj_m) {
 	int n = fair_view_count;
 	if (n <= 0 || proj_m[3][3] > 0.5) {
@@ -48,6 +51,8 @@ bool fair_view_hidden(vec3 frag_view, vec2 frag_xy, mat4 view_m, mat4 inv_view_m
 	if (keep >= 1.0) {
 		return false;
 	}
-	float noise = fract(52.9829189 * fract(dot(frag_xy, vec2(0.06711056, 0.00583715))));   // interleaved gradient noise: stable dither
-	return keep <= noise;
+	int bx = int(mod(frag_xy.x, 4.0));
+	int by = int(mod(frag_xy.y, 4.0));
+	float threshold = (FV_BAYER[by * 4 + bx] + 0.5) / 16.0;
+	return keep <= threshold;
 }

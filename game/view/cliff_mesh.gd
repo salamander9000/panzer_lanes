@@ -32,20 +32,28 @@ static func build(cliffs: Array[ObstacleDef], cfg: Dictionary) -> ArrayMesh:
 
 
 ## How far the surface point at ground position [param p] (x, z) and height [param y] of the cliff [param ob] is moved inwards, in
-## metres: 0 .. `inset_max_m` (less at the foot, at most a quarter of the polygon's inner radius). [param noise] is the cliff's own noise.
+## metres: 0 .. `inset_max_m` (less at the foot, at most `inset_inner_frac` of the polygon's inner radius). [param noise] is the cliff's own noise.
 static func inset_at(p: Vector2, y: float, ob: ObstacleDef, cfg: Dictionary, noise: FastNoiseLite) -> float:
 	var h := maxf(ob.height_m, 0.001)
-	var cap := minf(float(cfg["inset_max_m"]), 0.25 * _inner_radius(ob.poly))
+	var cap := minf(float(cfg["inset_max_m"]), float(cfg["inset_inner_frac"]) * _inner_radius(ob.poly))
 	var ns := float(cfg["noise_scale_m"])
-	var n := 0.65 * noise.get_noise_3d(p.x / ns, y / ns, p.y / ns) + 0.35 * noise.get_noise_3d(p.x * 2.3 / ns, y * 2.3 / ns, p.y * 2.3 / ns)
+	var n := 0.55 * noise.get_noise_3d(p.x / ns, y / ns, p.y / ns) + 0.45 * noise.get_noise_3d(p.x * 2.3 / ns, y * 2.3 / ns, p.y * 2.3 / ns)
 	var foot := float(cfg["foot_inset_frac"])
-	var k := foot + (1.0 - foot) * clampf(y / h, 0.0, 1.0)
-	return cap * k * clampf(0.5 + 0.5 * n * 1.4, 0.0, 1.0)
+	var k := foot + (1.0 - foot) * clampf(y / h, 0.0, 1.0)   # the batter: the wall leans inwards towards the top
+	# strata: a sawtooth in height (phase wandering along the wall) steps the face inwards, then back out: ledges
+	var saw := fposmod(y / float(cfg["ledge_h_m"]) + 0.5 * noise.get_noise_3d(p.x / ns * 0.5, 0.0, p.y / ns * 0.5), 1.0)
+	var v := k * (0.15 + 0.85 * clampf(0.5 + 0.7 * n, 0.0, 1.0)) + float(cfg["ledge_frac"]) * saw * k
+	return cap * clampf(v, 0.0, 1.0)
 
 
 ## Height of the top of the cliff [param ob] at the ground point [param p] (the uneven top: `height_m` + up to `top_bump_m`).
 static func top_y(ob: ObstacleDef, cfg: Dictionary, p: Vector2, noise: FastNoiseLite) -> float:
-	return ob.height_m + float(cfg["top_bump_m"]) * noise.get_noise_2d(p.x * 0.31 + 11.0, p.y * 0.31)
+	return ob.height_m + float(cfg["top_bump_m"]) * top_noise(noise, p)
+
+
+## The top's unevenness at [param p], -1..1: knobbly (3 m) plus a slow swell (11 m).
+static func top_noise(noise: FastNoiseLite, p: Vector2) -> float:
+	return 0.6 * noise.get_noise_2d(p.x * 0.31 + 11.0, p.y * 0.31) + 0.4 * noise.get_noise_2d(p.x * 0.09 + 3.0, p.y * 0.09)
 
 
 static func _noise_for(ob: ObstacleDef) -> FastNoiseLite:
@@ -97,7 +105,7 @@ static func _add_cliff(ob: ObstacleDef, cfg: Dictionary, verts: PackedVector3Arr
 				var q := p + dir * inset_at(p, y, ob, cfg, noise)
 				var yy := y
 				if r == rows:
-					yy = h + bump * noise.get_noise_2d(p.x * 0.31 + 11.0, p.y * 0.31)
+					yy = h + bump * top_noise(noise, p)
 				verts.append(Vector3(q.x, yy, q.y))
 				normals.append(Vector3.ZERO)
 				colors.append(col)
@@ -127,12 +135,12 @@ static func _add_top(ob: ObstacleDef, cfg: Dictionary, ring: PackedVector3Array,
 		var k := float(r) / float(rings)
 		for i in m:
 			var xz := Vector2(ring[i].x, ring[i].z).lerp(c, k)
-			var y := ring[i].y if r == 0 else h + bump * noise.get_noise_2d(xz.x * 0.31 + 11.0, xz.y * 0.31)
+			var y := ring[i].y if r == 0 else h + bump * top_noise(noise, xz)
 			verts.append(Vector3(xz.x, y, xz.y))
 			normals.append(Vector3.ZERO)
 			colors.append(col)
 	var centre := verts.size()
-	verts.append(Vector3(c.x, h + bump * noise.get_noise_2d(c.x * 0.31 + 11.0, c.y * 0.31), c.y))
+	verts.append(Vector3(c.x, h + bump * top_noise(noise, c), c.y))
 	normals.append(Vector3.ZERO)
 	colors.append(col)
 	for r in rings - 1:

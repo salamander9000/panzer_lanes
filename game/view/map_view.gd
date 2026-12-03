@@ -319,6 +319,7 @@ static func cliff_material(map_cfg: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("top_misc", Vector4(float(c["top_grass"]), float(c["top_grass_scale_m"]), float(c["top_start"]), float(c["foot_dark_m"])))
 	m.set_shader_parameter("tint", ViewUtil.color(c["tint"]))
 	m.set_shader_parameter("top_rock_max", float(c["top_rock_max"]))
+	m.set_shader_parameter("rock_detail", Vector2(float(c["rock_detail_ratio"]), float(c["rock_detail_mix"])))
 	m.set_shader_parameter("grass_scale_m", float(grass["scale_m"]))
 	m.set_shader_parameter("roughness", float(rock["roughness"]))
 	return m

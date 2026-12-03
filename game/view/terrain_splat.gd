@@ -10,7 +10,7 @@ extends RefCounted
 ## What is painted, in order (`world.json` `map.terrain.splat`):
 ##  1. the `ground` decals by look (`decals`: layer, strength; a `water_depth` marks a ford: shallow water),
 ##  2. a muddy bank around every `terrain: water` obstacle (`bank`) and scree at the foot of every `terrain: cliff` (`scree`),
-##  3. each lane (`lanes[].points`, `width_m`) as road with a soft dirt margin (`lane`),
+##  3. each lane (`lanes[].points`, `width_m` x `road_frac`) as road with a soft dirt margin (`lane`: `soft_m` = the road's own edge softness),
 ##  4. the water depth (`water`).
 ## Every edge is soft (`edge_soft_m`); the shader distorts the borders with noise so they stop looking like polygons.
 
@@ -259,13 +259,15 @@ func _paint_lanes(map: MapDef, lane_cfg: Dictionary, soft: float) -> void:
 	if map.lanes.is_empty():
 		return
 	var margin := float(lane_cfg["margin_m"])
+	var road_frac := float(lane_cfg["road_frac"])   # the road is this share of the lane width, the margin and the soft edge are outside it
+	soft = float(lane_cfg["soft_m"])
 	var edge := PackedFloat32Array()   # distance to the nearest lane's road edge (negative on the road)
 	edge.resize(size.x * size.y)
 	edge.fill(1.0e9)
 	var touched := PackedInt32Array()
 	var reach := maxf(margin, soft)
 	for lane in map.lanes:
-		var half := lane.width_m * 0.5
+		var half := lane.width_m * 0.5 * road_frac
 		var big_r := half + reach
 		for k in range(1, lane.points.size()):
 			var p0 := lane.points[k - 1]
