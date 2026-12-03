@@ -550,7 +550,7 @@ func _update_upgrades(state: MatchState, own: TankState) -> void:
 		for offer: Dictionary in offers[kind]:
 			shown.append(ShopModel.with_refusal(offer, Abilities.shop_refusal(own, str(offer["action"]), str(offer["kind"]))))
 		offers[kind] = shown
-	var tree := UpgradeTree.rows(offers, _db, _cfg, _match.rules.armour.eff_cap_mult, gold)
+	var tree := UpgradeTree.rows(offers, _db, _cfg, _match.rules, gold)
 	var key := _upgrade_key(offers, tree)
 	if key != _up_key:
 		_up_key = key
@@ -607,10 +607,10 @@ func _build_upgrades(offers: Dictionary, tree: Array[Dictionary]) -> void:
 		match str(row["kind"]):
 			"xp":
 				var head := HBoxContainer.new()
-				head.add_theme_constant_override("separation", 16)
+				head.add_theme_constant_override("separation", int(t["xp_head_gap_px"]))
 				_up_page.add_child(head)
 				_tree_xp = Label.new()
-				_tree_xp.add_theme_font_size_override("font_size", int(_cfg["gold_size"]) - 4)
+				_tree_xp.add_theme_font_size_override("font_size", int(t["xp_head_size"]))
 				_tree_xp.add_theme_color_override("font_color", ViewUtil.color(t["xp_ok_color"]))
 				head.add_child(_tree_xp)
 				var hint := Label.new()

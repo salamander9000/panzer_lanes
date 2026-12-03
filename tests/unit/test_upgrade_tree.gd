@@ -47,7 +47,7 @@ func _rows(m: Match, db: DataDB = null) -> Dictionary:
 	var d := db if db != null else _db
 	var own := m.state.tanks[0]
 	var out: Dictionary = {}
-	for r in UpgradeTree.rows(Shop.upgrade_offers(m.state, d, own), d, _hud["shop"], m.rules.armour.eff_cap_mult, own.econ.gold):
+	for r in UpgradeTree.rows(Shop.upgrade_offers(m.state, d, own), d, _hud["shop"], m.rules, own.econ.gold):
 		out[str(r["key"])] = r
 	return out
 
@@ -64,7 +64,7 @@ func _panel(m: Match, db: DataDB = null) -> ShopPanel:
 
 func test_rows_list_the_hull_line_then_configurations_then_guns_with_their_rounds() -> void:
 	var m := _match()
-	var rows := UpgradeTree.rows(Shop.upgrade_offers(m.state, _db, m.state.tanks[0]), _db, _hud["shop"], m.rules.armour.eff_cap_mult, 250)
+	var rows := UpgradeTree.rows(Shop.upgrade_offers(m.state, _db, m.state.tanks[0]), _db, _hud["shop"], m.rules, 250)
 	var keys: Array[String] = []
 	for r in rows:
 		keys.append(str(r["key"]))
@@ -101,7 +101,7 @@ func test_a_tank_without_hulls_has_no_hull_section_and_no_xp_header() -> void:
 	var m := _match()
 	var own := m.state.tanks[1]   # stuart: gold prices only (the old path)
 	var offers := Shop.upgrade_offers(m.state, _db, own)
-	var rows := UpgradeTree.rows(offers, _db, _hud["shop"], m.rules.armour.eff_cap_mult, 250)
+	var rows := UpgradeTree.rows(offers, _db, _hud["shop"], m.rules, 250)
 	for r in rows:
 		assert_ne(r["kind"], "hull")
 		assert_ne(r["kind"], "xp", "no XP cost anywhere: no tank XP header")
@@ -170,9 +170,26 @@ func test_hull_numbers_are_the_effective_mm_and_hp_the_cluster_shows() -> void:
 	assert_true(text.contains("speed -5%"), "the step's speed penalty: %s" % text)
 	var first := str(_rows(m)["hull|hull_1"]["numbers"])
 	assert_false(first.contains("(+"), "step 1 has nothing to compare with: %s" % first)
-	assert_eq(UpgradeTree.effective_mm(45.0, 0.0, 3.0), 45)
-	assert_eq(UpgradeTree.effective_mm(50.0, 60.0, 3.0), 100, "50 mm at 60 degrees = 100 mm square-on")
-	assert_eq(UpgradeTree.effective_mm(50.0, 89.0, 3.0), 150, "capped like Armour.resolve")
+
+
+func test_a_later_hull_row_equals_the_composed_def_of_that_step() -> void:
+	var m := _match()
+	var row_texts: Array[String] = []
+	for id in ["hull_2", "hull_3"]:
+		var d := TankDef.compose(_db, "pz2", {"configuration": "gun_20", "hull": id}, m.rules)
+		var row := str(_rows(m)["hull|%s" % id]["numbers"])
+		row_texts.append(row)
+		assert_true(row.contains("HP %d" % d.max_hp), "%s: %s" % [id, row])
+		var faces: Array[int] = []
+		for face in ["front", "side", "rear"]:
+			faces.append(roundi(float(Armour.expected(d.gun, 0.0, d, face, 0.0, m.rules.armour)["effective_mm"])))
+		assert_true(row.begins_with("F %d" % faces[0]), "%s front: %s" % [id, row])
+		assert_true(row.contains("S %d" % faces[1]) and row.contains("R %d" % faces[2]), "%s: %s" % [id, row])
+	var stats := UpgradeTree.hull_stats(_db, "pz2", "gun_20", Shop.upgrade_offers(m.state, _db, m.state.tanks[0])["hulls"], m.rules)
+	assert_eq(stats.size(), 3)
+	assert_eq(int(stats[0]["speed_pct"]), 0, "step 1 is the reference")
+	assert_eq(int(stats[1]["speed_pct"]), -5, "hull_2 has speed x0.95")
+	assert_eq(int(stats[1]["hp"]), 440)
 
 
 func test_gun_rows_show_damage_reload_and_penetration() -> void:
@@ -491,6 +508,27 @@ func test_the_upgrade_ready_toast_comes_once_per_upgrade_when_xp_and_gold_are_bo
 	assert_true(toasts[2].contains(str(_db.gun("kwk36_l45_37")["name"])) or toasts[2].contains("Upgrade ready"), toasts[2])
 
 
+func test_the_toast_also_comes_away_from_the_hq_and_only_once() -> void:
+	var m := _match()
+	var eco := _economy_hud(m)
+	var toasts: Array[String] = []
+	eco.toast_requested.connect(func(t: String) -> void: toasts.append(t))
+	_fund(m, 30.0, 250)
+	var own := m.state.tanks[0]
+	own.pos = own.pos + Vector2(m.state.economy.shop_radius_m + 50.0, 0.0)
+	assert_eq(Shop.check(m.state, _db, own, "buy_upgrade", "hull", "hull_2"), "out_of_range", "the offer's own reason away from the HQ")
+	for tick in [30, 60, 90, 120]:
+		m.state.tick = tick
+		eco.on_step([] as Array[SimEvent])
+	assert_eq(toasts.size(), 2, "the round and the hull, one per check, though the tank is far from its HQ")
+	assert_true(toasts[1].contains("Bolted plates") or toasts[0].contains("Bolted plates"), str(toasts))
+	own.pos = m.state.map.objectives_of_kind(&"hq")[0].pos if own.team == 0 else own.pos
+	for tick in [150, 180]:
+		m.state.tick = tick
+		eco.on_step([] as Array[SimEvent])
+	assert_eq(toasts.size(), 2, "back at the HQ: not told again")
+
+
 func test_the_toast_does_not_fire_for_an_upgrade_that_is_locked_by_order() -> void:
 	var m := _match()
 	var eco := _economy_hud(m)
@@ -624,7 +662,7 @@ func test_every_live_tank_builds_a_tree_with_filled_rows() -> void:
 		var own := m.state.tanks[0]
 		own.econ.gold = 100000
 		own.econ.family(id).xp = 100000.0
-		var rows := UpgradeTree.rows(Shop.upgrade_offers(m.state, live, own), live, _hud["shop"], m.rules.armour.eff_cap_mult, own.econ.gold)
+		var rows := UpgradeTree.rows(Shop.upgrade_offers(m.state, live, own), live, _hud["shop"], m.rules, own.econ.gold)
 		var guns := 0
 		for r in rows:
 			if r["kind"] == "head" or r["kind"] == "xp":

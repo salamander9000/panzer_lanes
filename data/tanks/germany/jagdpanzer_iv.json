@@ -175,6 +175,7 @@
     "wehrmacht-history.com 'Jagdpanzer IV': 6.85 m, 79 rounds, 25 t"
   ],
   "estimated": [
+    "hp",
     "price",
     "gun_arc_deg",
     "armour (blend)",

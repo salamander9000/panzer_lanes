@@ -97,7 +97,7 @@ func on_step(events: Array[SimEvent]) -> void:
 
 
 ## Tells the player, once per upgrade, that an upgrade of the tank they drive can be fitted now (its XP and its gold are both there; the sim's own
-## `reason` of the offer is "" for it). Checked every `upgrade_notice.check_ticks` ticks; one message per check (the first in tree order), the next
+## [method Shop.check] with `remote` is "" for it: the range does not count, the toast says to go to the HQ). Checked every `upgrade_notice.check_ticks` ticks; one message per check (the first in tree order), the next
 ## follows at the next check. Only upgrades with an XP cost count (the tree); the old gold-only path never announces.
 func _announce_upgrades() -> void:
 	var state := _match.state
@@ -113,9 +113,13 @@ func _announce_upgrades() -> void:
 			for r: Dictionary in o.get("rounds", []):
 				ready.append(r)
 	for o in ready:
-		if int(o.get("xp", 0)) <= 0 or bool(o.get("owned", false)) or str(o.get("reason", "x")) != "" or str(o.get("action", "")) != "buy_upgrade":
+		if int(o.get("xp", 0)) <= 0 or bool(o.get("owned", false)) or str(o.get("action", "")) != "buy_upgrade":
 			continue
-		var key := "%s|%s|%s" % [offers["family"], o["kind"], o.get("shop_id", o["id"])]
+		# the offer's own reason says `out_of_range` away from the HQ: ask the sim again without the range ("could it buy this at its HQ")
+		var shop_id := str(o.get("shop_id", o["id"]))
+		if Shop.check(state, _db, own, "buy_upgrade", str(o["kind"]), shop_id, -1, true) != "":
+			continue
+		var key := "%s|%s|%s" % [offers["family"], o["kind"], shop_id]
 		if _announced.has(key):
 			continue
 		_announced[key] = true

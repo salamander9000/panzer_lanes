@@ -80,6 +80,7 @@
     "/data/hotf/data/weapons/guns.json kwk37_75mm_l24 (AP 41/39/35/33/30; HEAT flat 75 estimated)"
   ],
   "estimated": [
+    "default_ammo",
     "reload_s",
     "shell_speed_mps",
     "max_range_m",

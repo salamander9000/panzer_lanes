@@ -397,7 +397,6 @@ func _unify_names() -> void:
 		_name_size[i] = floor_px
 
 
-## Caches the gold line: the number, the newest gain line (text and a 5-step fade) and the bounty on the own tank.
 ## The tank XP readout ("TANK XP 45", the first of `ability_ui.crew.tank_xp_formats` that fits the pick slot at the smallest size of
 ## `ability_ui.round_label`; the last one when none does): the XP of the
 ## active family ([OwnedFamily.xp], what the shop's upgrades cost), floored so it never shows more than there is. "" when this data has no tank XP.
@@ -416,6 +415,7 @@ func _tank_xp_label(state: MatchState, own: TankState) -> String:
 	return text
 
 
+## Caches the gold line: the number, the newest gain line (text and a 5-step fade) and the bounty on the own tank.
 func _poll_gold(state: MatchState, own: TankState) -> void:
 	if not _has_gold or own.econ == null:
 		return

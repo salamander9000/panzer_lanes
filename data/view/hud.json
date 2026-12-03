@@ -608,7 +608,7 @@
       "note": "The Upgrades tab as the tank's tree (game/ui/upgrade_tree.gd rows, shop_panel.gd controls; progression overhaul). One row per hull step, configuration, gun (its rounds indented under it): name | what it changes (formats: F S R = effective mm square-on, HP, speed; guns: damage, reload (tank share included), penetration) | provenance tag | XP (have / cost) | gold fee | state button. xp_have = the next step shows how much tank XP you have; xp_cost = a step that is not next yet. The row's look follows the sim's reason: fitted / loaded = active, owned = owned, affordable = buyable, everything else locked.",
       "row_h_px": 36, "row_gap_px": 4, "indent_px": 30, "pad_px": 10, "col_gap_px": 8, "scroll_gap_px": 6,
       "name_w_px": 330, "numbers_w_px": 370, "tag_w_px": 90, "xp_w_px": 108, "gold_w_px": 84, "state_w_px": 190,
-      "name_size": 16, "numbers_size": 15, "tag_size": 13, "cost_size": 14, "state_size": 14,
+      "xp_head_size": 22, "xp_head_gap_px": 16, "name_size": 16, "numbers_size": 15, "tag_size": 13, "cost_size": 14, "state_size": 14,
       "xp_ok_color": [0.55, 0.95, 0.55, 1.0], "xp_short_color": [1.0, 0.55, 0.45, 1.0], "gold_ok_color": [1.0, 0.85, 0.3, 1.0], "gold_short_color": [1.0, 0.55, 0.45, 1.0],
       "dim_color": [0.62, 0.62, 0.58, 1.0], "up_color": [0.55, 0.95, 0.55, 1.0], "down_color": [1.0, 0.6, 0.5, 1.0],
       "tank_xp": "Tank XP %d", "tank_xp_hint": "XP is earned in this tank and spent on its upgrades.",
