@@ -28,6 +28,7 @@ var _polys: Node2D = null
 var _pool: Array[Polygon2D] = []             # free viewer polygon nodes
 var _polys_by_key: Dictionary = {}           # viewer key -> its Polygon2D
 var _lit_pool: Array[Polygon2D] = []         # the lit blockers' polygons
+var _reveal_pool: Array[Polygon2D] = []      # the lit discs of revealed enemy guns (artillery mode)
 var _lit: Array[ConvexPoly] = []
 var _lit_dirty: bool = true
 var _cache: FogShapeCache = FogShapeCache.new()
@@ -210,11 +211,31 @@ func refresh(full: bool = true) -> void:
 			for i in range(lit.size(), _lit_pool.size()):
 				_lit_pool[i].visible = false
 		_lit_dirty = false
+	_light_revealed(state)
 	_mat.set_shader_parameter("blind", VisionShape.personal_mask(state, _viewer_id))
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_blur_pending = true
 	updates += 1
 	last_update_ms = float(Time.get_ticks_usec() - t0) / 1000.0
+
+
+## A lit disc (`fog.json` `reveal_lit_m`) at each enemy tank the team sees only because it is revealed ([ArtyView.revealed_enemies]; the sim's sight shapes
+## leave it in the dark): the world view draws the tank from the sight answer, this keeps the fog from dimming it.
+func _light_revealed(state: MatchState) -> void:
+	var team := state.tanks[_viewer_id].team
+	var revealed := ArtyView.revealed_enemies(state, team)
+	var radius := float(_cfg.get("reveal_lit_m", 0.0))
+	while _reveal_pool.size() < revealed.size():
+		var p := Polygon2D.new()
+		p.color = Color.WHITE
+		_polys.add_child(p)
+		_reveal_pool.append(p)
+	for i in _reveal_pool.size():
+		var node := _reveal_pool[i]
+		node.visible = i < revealed.size() and radius > 0.0
+		if node.visible:
+			node.polygon = ArtyView.ground_ring(Vector2.ZERO, radius, int(_cfg["circle_segments"]))
+			node.position = revealed[i].pos
 
 
 ## The polygon node of viewer [param key] (made on first use).
@@ -259,6 +280,9 @@ func _signature_of(state: MatchState) -> Array:
 				sig.append(t.pos.snapped(Vector2(0.05, 0.05)))
 				sig.append(t.pivot().snapped(Vector2(0.05, 0.05)))
 				sig.append(Vision.own_range(state, t))
+	for t in ArtyView.revealed_enemies(state, team):   # artillery mode: the lit disc follows a revealed enemy gun
+		sig.append(t.id)
+		sig.append(t.pos.snapped(Vector2(0.25, 0.25)))
 	for u in state.units:   # match mode: the team's wave vehicles and structures are viewers too (VisionShape.team_shapes)
 		if u.team == team and u.is_active():
 			sig.append(u.id)

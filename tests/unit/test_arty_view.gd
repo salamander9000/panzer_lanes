@@ -259,3 +259,49 @@ func test_the_tracer_follows_the_3d_segment_of_a_lob() -> void:
 	var none := FxView.tracer_dir(Vector3(1, 2, 3), Vector3(1, 2, 3), Vector2(0, -1))
 	assert_almost_eq(none.z, -1.0, 1e-5, "no length: the launch direction (z = sim y)")
 	assert_eq(FxView.tracer_dir(Vector3.ONE, Vector3.ONE, Vector2.ZERO), Vector3.FORWARD)
+
+
+# --- reveal and splash on the view ------------------------------------------------------------------------------------
+
+func test_revealed_enemies_lists_only_living_revealed_enemy_tanks() -> void:
+	var m := _m()
+	var enemy := m.state.tanks[1]
+	assert_eq(ArtyView.revealed_enemies(m.state, 0).size(), 0, "nobody revealed")
+	enemy.revealed_until_tick = m.state.tick + 10
+	assert_eq(ArtyView.revealed_enemies(m.state, 0), [enemy] as Array[TankState])
+	assert_eq(ArtyView.revealed_enemies(m.state, 1).size(), 0, "a team never lists its own gun")
+	m.state.tick = enemy.revealed_until_tick
+	assert_eq(ArtyView.revealed_enemies(m.state, 0).size(), 0, "the tick the reveal ends: not revealed")
+	enemy.revealed_until_tick = m.state.tick + 10
+	enemy.alive = false
+	assert_eq(ArtyView.revealed_enemies(m.state, 0).size(), 0, "a dead tank is a wreck")
+
+
+func test_a_revealed_enemy_far_in_the_dark_is_shown_by_the_sight_cache_and_listed_for_the_minimap() -> void:
+	var m := _m()
+	var enemy := m.state.tanks[1]
+	SimTestUtil.place(m, 1, Vector2(100, 100), 0.0)   # 100 m away: past the 50 m sight
+	var sight := SightView.new(0, 0)
+	sight.refresh(m.state)
+	assert_false(sight.tank_shown(enemy), "out of sight")
+	enemy.revealed_until_tick = m.state.tick + 150
+	sight.refresh(m.state)
+	assert_true(sight.tank_shown(enemy), "revealed: drawn whatever the range")
+	assert_true(sight.seen.has(enemy.id), "so the minimap, the plates, the edge arrows and the outline read it")
+	assert_true(Vision.is_revealed(m.state, enemy), "the minimap rings it")
+	m.state.tick = enemy.revealed_until_tick
+	sight.refresh(m.state)
+	assert_false(sight.tank_shown(enemy), "gone again after reveal_s")
+
+
+func test_a_splash_marker_shows_the_blast_damage_not_an_armour_result() -> void:
+	var cfg: Dictionary = _db.view("hud")["hit_marker"]
+	var splash := {"shell": 1, "owner": 0, "target": 1, "unit": -1, "target_kind": "tank", "part": "roof", "face": "top", "distance": 3.0,
+			"result": "chip", "damage": 24, "hp": 300, "point": [1.0, 2.0], "hit_height": 0.0, "ammo": "he"}
+	assert_true(HitFeedback.is_splash(splash))
+	assert_eq(HitFeedback.marker_text(splash, cfg), "SPLASH 24")
+	var direct := {"result": "pen", "damage": 120, "r": 1.4, "pen": 150.0, "effective_mm": 100.0, "part": "hull", "face": "front"}
+	assert_false(HitFeedback.is_splash(direct))
+	assert_eq(HitFeedback.marker_text(direct, cfg), "PEN 120", "a direct hit is as before")
+	var log_cfg: Dictionary = _db.view("hud")["hit_log"]
+	assert_string_contains(HitFeedback.log_line(splash, "You", "M4", cfg, log_cfg), "SPLASH 24")

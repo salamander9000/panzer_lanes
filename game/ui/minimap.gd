@@ -234,6 +234,9 @@ func _draw_dynamic() -> void:
 		if not friendly and not _sight.seen.has(t.id):
 			continue
 		_dynamic.draw_circle(to_px(t.pos), tank_px, ViewUtil.color(_cfg["ally_color"] if friendly else _cfg["enemy_color"]))
+		if not friendly and Vision.is_revealed(_match.state, t):   # a deployed gun that fired: seen whatever the range, marked with a ring
+			_dynamic.draw_arc(to_px(t.pos), float(_cfg["reveal_ring_px"]), 0.0, TAU, int(_cfg["ring_segments"]),
+					ViewUtil.color(_cfg["reveal_ring_color"]), float(_cfg["reveal_ring_line_px"]), true)
 	if _match.state.match_mode:
 		_draw_match()
 	var own := _match.state.tanks[_own_id]

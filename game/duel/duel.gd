@@ -294,6 +294,8 @@ func _ready() -> void:
 	if "--fps-overlay" in OS.get_cmdline_user_args():
 		_fps_overlay.set_on(true)
 	if autostart:
+		if _tank_arg != "" and _match_mode:   # the start panel's setup puts a match back on a tier 0 tank: `--tank=` (a higher tier, e.g. brummbaer) wins for this run
+			MatchPick.set_stock_tank(_db, settings.player, _tank_arg)
 		_start_match()
 	else:
 		_show_start_panel()

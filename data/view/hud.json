@@ -122,7 +122,7 @@
   "hit_marker": {
     "duration_s": 0.9,
     "rise_px": 28,
-    "note": "Marker at the impact: the result word (texts) plus, with show_numbers, the number line of the result's template: {name} the word, {damage} the damage dealt, {pct} the sim's r in percent (r = penetration / effective armour of the plate hit at that angle; a partial is 'pct' % of the penetration needed), {pen} penetration mm, {eff} effective armour mm. Own hits on an unseen enemy stay the generic text without numbers.",
+    "note": "Marker at the impact: the result word (texts) plus, with show_numbers, the number line of the result's template: {name} the word, {damage} the damage dealt, {pct} the sim's r in percent (r = penetration / effective armour of the plate hit at that angle; a partial is 'pct' % of the penetration needed), {pen} penetration mm, {eff} effective armour mm. Own hits on an unseen enemy stay the generic text without numbers. splash_text / splash_color = the blast of a deployed shell on an enemy ({damage} only; the own shots only, floating over the tank it hurt; also the hit log's {result}).",
     "font_size": 18,
     "show_numbers": true,
     "templates": {
@@ -138,6 +138,8 @@
       "ricochet": "RICOCHET"
     },
     "generic_text": "HIT",
+    "splash_text": "SPLASH {damage}",
+    "splash_color": [1.0, 0.72, 0.25, 1.0],
     "generic_color": [
       0.8,
       0.8,

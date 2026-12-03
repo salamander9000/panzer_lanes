@@ -282,7 +282,7 @@ func on_step(events: Array[SimEvent]) -> void:
 				_shell_dirs[int(e.data["shell"])] = Vector2(float(e.data["dir"][0]), float(e.data["dir"][1]))
 			&"shell_expired":
 				_shell_dirs.erase(int(e.data["shell"]))
-			&"shell_hit":
+			&"shell_hit", &"splash_hit":   # a deployed shell's blast: the own shots' damage shows like a hit ("SPLASH 24")
 				_on_shell_hit(e.data)
 			&"tank_destroyed":
 				_on_tank_destroyed(e.data)
@@ -309,13 +309,17 @@ func _on_shell_hit(d: Dictionary) -> void:
 	var own := _match.state.tanks[_own_id]
 	var p := Vector2(float(d["point"][0]), float(d["point"][1]))
 	var shell_dir: Variant = _shell_dirs.get(int(d["shell"]))
-	_shell_dirs.erase(int(d["shell"]))
+	if not HitFeedback.is_splash(d):   # the blast comes with the shell's own hit event, which still needs the direction
+		_shell_dirs.erase(int(d["shell"]))
 	var owner_id := int(d["owner"])
 	var owner_unit := int(d.get("owner_unit", -1))
 	var target_id := int(d["target"])
 	var generic := false
 	var y := 0.0
 	var target_name := ""
+	var splash := HitFeedback.is_splash(d)
+	if splash and owner_id != _own_id:
+		return   # only the own blasts show (the shell's own `shell_hit` already told a hit on the own tank)
 	if not HitFeedback.is_own_hit(owner_id, target_id, _own_id):
 		return   # not a hit you dealt or took
 	if target_id >= 0:
@@ -330,10 +334,15 @@ func _on_shell_hit(d: Dictionary) -> void:
 		var part: String = "hull" if generic else String(d["part"])   # a blind hit does not tell the part either
 		y = TankView.hit_height(target.def, part, _tank_cfg) + float(hm["lift_m"])
 		target_name = _log_name(target.id, generic)
+		if splash:
+			p = target.pos   # the blast is not at the target: the number floats over the tank it hurt
 	else:
 		var u := _match.state.unit(int(d.get("unit", -1)))
 		y = float(d["hit_height"]) + float(hm["lift_m"])
 		target_name = u.def.name if u != null else "?"
+		if splash and u != null:
+			p = u.pos
+			y = u.def.height_m + float(hm["lift_m"])
 	var result: String = d["result"]
 	var at := ViewUtil.v3(p, y)
 	# markers of hits close together stack upward instead of overprinting each other: one stack per place, at most `max_stack` rows high (the oldest
@@ -350,7 +359,8 @@ func _on_shell_hit(d: Dictionary) -> void:
 		for i in near.size():
 			if i != slots["drop"]:
 				near[i]["slot"] = int(near[i]["slot"]) - 1
-	var mcolor := ViewUtil.color(hm["generic_color"]) if generic else HudSkin.shared().color(_RESULT_COLOR[result])   # the pen scale, never amber
+	var mcolor := ViewUtil.color(hm["generic_color"]) if generic else (ViewUtil.color(hm["splash_color"]) if splash \
+			else HudSkin.shared().color(_RESULT_COLOR[result]))   # the pen scale, never amber; a blast has its own colour
 	var mtext: String = hm["generic_text"] if generic else HitFeedback.marker_text(d, hm)
 	_markers.append({
 		"world": at, "text": mtext, "tw": _font.get_string_size(mtext, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(hm["font_size"])).x,

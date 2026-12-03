@@ -19,10 +19,18 @@ static func is_own_hit(owner_id: int, target_id: int, own_id: int) -> bool:
 	return owner_id == own_id or target_id == own_id
 
 
+## True for the data of a `splash_hit` (artillery mode: the blast of a deployed shell, no pen / armour numbers of its own; only a splash event
+## has a `target_kind`).
+static func is_splash(data: Dictionary) -> bool:
+	return data.has("target_kind")
+
+
 ## The marker text of a hit: the result word and, with `hit_marker.show_numbers`, the number line of the result's template in
-## `hit_marker.templates` (e.g. "PEN 120", "PARTIAL 62 % · 54", "CHIP · 6", "RICOCHET"). [param data] = the `shell_hit` event data;
+## `hit_marker.templates` (e.g. "PEN 120", "PARTIAL 62 % · 54", "CHIP · 6", "RICOCHET"). [param data] = the `shell_hit` (or `splash_hit`) event data;
 ## [param cfg] = `hud.json` `hit_marker`.
 static func marker_text(data: Dictionary, cfg: Dictionary) -> String:
+	if is_splash(data):   # "SPLASH 24": the damage of the blast, whatever the roof plate did with it
+		return str(cfg["splash_text"]).replace("{damage}", str(int(data["damage"])))
 	var result := str(data["result"])
 	var word := str((cfg["texts"] as Dictionary)[result])
 	if not bool(cfg["show_numbers"]):

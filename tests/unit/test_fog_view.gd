@@ -105,3 +105,32 @@ func test_blinded_player_passes_the_blind_circle_to_the_shader() -> void:
 	var b: Vector3 = mat.get_shader_parameter("blind")
 	assert_eq(b.z, state.ability_rules.blind_sight_m)
 	assert_eq(Vector2(b.x, b.y), own.pos)
+
+
+func test_a_revealed_enemy_gun_gets_a_lit_disc_while_it_is_revealed() -> void:
+	var duel := await _duel()
+	var fog: FogView = duel._fog
+	var state: MatchState = duel._match.state
+	var enemy: TankState = null
+	for t in state.tanks:
+		if t.team != state.tanks[0].team:
+			enemy = t
+			break
+	var lit := func() -> int:
+		var n := 0
+		for p: Polygon2D in fog._reveal_pool:
+			if p.visible:
+				n += 1
+		return n
+	assert_eq(lit.call(), 0, "nobody is revealed")
+	var n := fog.updates
+	enemy.revealed_until_tick = state.tick + 100
+	fog.update(1.0)
+	assert_eq(fog.updates, n + 1, "being revealed changes the picture: the mask is redrawn")
+	assert_eq(lit.call(), 1)
+	var disc: Polygon2D = fog._reveal_pool[0]
+	assert_eq(disc.position, enemy.pos, "the disc is at the gun")
+	assert_almost_eq(disc.polygon[0].length(), float(fog._cfg["reveal_lit_m"]), 1e-4, "of the radius in fog.json")
+	state.tick = enemy.revealed_until_tick   # the reveal is over
+	fog.update(1.0)
+	assert_eq(lit.call(), 0, "no longer revealed: dark again")

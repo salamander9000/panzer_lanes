@@ -44,3 +44,13 @@ static func landing_of(path: Array[Vector3], fallback: Vector2) -> Vector2:
 		return fallback
 	var p: Vector3 = path[path.size() - 1]
 	return Vector2(p.x, p.z)
+
+
+## The enemy tanks of [param team] that are **revealed** now ([method Vision.is_revealed]: a deployed gun that fired lately), in id order. The sim's
+## sight shapes ([VisionShape], the fog mask) do not include them, so the fog lights a disc round each one ([FogView]) and the minimap rings them.
+static func revealed_enemies(state: MatchState, team: int) -> Array[TankState]:
+	var out: Array[TankState] = []
+	for t in state.tanks:
+		if t.team != team and Vision.is_revealed(state, t):
+			out.append(t)
+	return out

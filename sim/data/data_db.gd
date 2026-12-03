@@ -351,6 +351,9 @@ const _VIEW_MINIMAP_SCHEMA: Dictionary = {
 	"ally_color": "color",
 	"enemy_color": "color",
 	"tank_px": "pos",
+	"reveal_ring_color": "color",   # a revealed enemy gun (artillery mode): a ring round its dot
+	"reveal_ring_px": "pos",
+	"reveal_ring_line_px": "pos",
 	"arrow_px": "pos",
 	"bunker_px": "pos",
 	"ring_px": "pos",
@@ -374,6 +377,7 @@ const _VIEW_FOG_SCHEMA: Dictionary = {
 	"shape_budget": "int+",   # other viewers whose sight polygon is recast per mask update (FogShapeCache)
 	"min_move_m": "nonneg",   # a viewer must have moved this far since its shape was cast to be recast
 	"lit_grow_m": "nonneg",
+	"reveal_lit_m": "nonneg",   # radius of the lit disc of a revealed enemy gun in the mask (FogView)
 	"hide_sight_ring": "bool",
 }
 
@@ -908,6 +912,8 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"rise_px": "nonneg",
 		"font_size": "pos",
 		"show_numbers": "bool",
+		"splash_text": "str",   # artillery mode: the blast of a deployed shell, {damage}
+		"splash_color": "color",
 		"templates": {
 			"pen": "str",
 			"partial": "str",
