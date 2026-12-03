@@ -1245,3 +1245,11 @@ Stage 2 (task `ricochet-chance`, `sim/ai/` + `data/ai/abilities.json`); details 
 - Brace: `data/ai/abilities.json` `brace` = `{when: front_threat, recent_s: 2.0, front_arc_deg: 35}` (first guesses, `estimated`); `BotAbilities` `front_threat`: the nearest visible enemy is in
   fire range within `front_arc_deg` of the bot's heading and the bot was hit, or an enemy in sight was seen firing, within `recent_s`.
 - Chance keys absent: every `hit_dmg` is the old value (x 1.0), so the stagger hashes and `GOLDEN_SPREAD_ZERO_HASH` do not move.
+
+#### Verification (Full, 2026-12-04)
+
+Tester PASS (suite 2414 / 2414, old hashes unchanged, byte-identical repeat batches, 45 deg border, one draw only, cap / floor probes; 100 000 direct hits: M4 -> Tiger 19.96 % at 20 %,
+Tiger -> M4 5.04 % at the 5 % floor). Reviewer: no must-fix (doc fixes and the validator's flat > 0 check done; B297, B299). Playtester (Claude, Xvfb): readout, Alt plate, hit log, Brace 20 -> 45 % all
+as described. Batches (100 runs, head-on, jittered, paired, before = 1b0c040): front hits bounced Tiger 19.2 %, Churchill 19.4 % (23.5 % with Brace), casemate Jagdpanzer IV 15.1 %, M4 4.9 %,
+Stuart / Luchs 3.7 / 2.7 %; median time to kill x1.01 / x1.14 / x1.01 (target: 5-20 % for heavies, fewer for others, never above x1.5: met). Evidence: `review/ricochet_2026-12-03/`, A45.
+Leftovers: B296-B299.

@@ -610,3 +610,11 @@ radius of the impact takes an HE roof hit scaled linearly to 0 at the edge, thro
 (`Shells._hit_tank`) that direct hits use; `splash_hit` events. Guns with `high_arc` use the steep ballistic root and
 a minimum range. Every tank shell carries the gun it was fired with (`shell.gun`). Details:
 [artillery As built](artillery.md#as-built).
+
+### Ricochet chance on front hits (ricochet-chance, ADR 0050, 2026-12-03)
+
+Besides the geometric ricochet (impact angle above `ricochet_deg`, decided first, unchanged) an AP / HEAT shell that hits a tank's front (the front face, or a side / rear at
+`face_bonus_max_angle_deg` or more: `ArmourRules.counts_as_front`, the same cases as the front damage multiplier) bounces with
+`clamp(max(own x min(1, eff / pen) - optics, own x 0.5), 0, 0.45)`, `own` = class chance (`armour.json ricochet_chance_by_class`) + items + Brace; one conditional rng draw in
+`Shells._hit_tank` after the spread draws, only when the chance is above 0. HE, splash, wave units and structures never. `shell_hit` carries `ricochet_chance` and `cause`.
+As built, keys, predictions, HUD and bots: [progression_overhaul Step 2](progression_overhaul.md#step-2-ricochet-chance-2026-12-03).
