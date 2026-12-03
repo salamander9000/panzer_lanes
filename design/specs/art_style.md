@@ -556,7 +556,7 @@ the one place it lives.
 pilot's defaults; per-tank `bake/<id>.json` only for tones, camo option, edge-wear width and mud-band height. German
 tanks (pz2, pz3, stug3, luchs) the pz4g scheme (palette patches, spray3 option), US (stuart, m24) the m4_75 olive drab
 (black patches option), British (matilda2, crusader, churchill) SCC 2 brown with white stars (SCC 14 blue-black
-patches option); all camo options off. One 2048² set per family, 16 MB VRAM (21.3 with the camo albedo). Per tank:
+patches option); all camo options off. One 2048² set per family, 16 MB VRAM (21.3 with the camo albedo). All 11 families: 176 MB (234 MB if every camo albedo were loaded). fps (`tools/perf_tanks.sh`, GTX 1080 Ti, 2560x1440, 10 tanks + 4 units, machine under load ~18 from other tasks): ten *different* families 159 fps / GPU 2.53 ms (default zoom; far 169 fps / 2.44 ms) vs pz4g / m4_75 only 161 fps / 2.59 ms; draw calls 387 vs 414; texture memory 419 vs 291 MB: no measurable GPU cost. Per tank:
 each model README "Texture bake"; evidence `review/texture_rollout_2026-12-02/`.
 
 What the surface is (all in the bake; `bake/defaults.json`):
