@@ -12,7 +12,7 @@ and in [APPROVALS](APPROVALS.md).
 | Wave | Tasks | David plays after it |
 |---|---|---|
 | 1 (running) | `arty-core`, `batch-tools` (+ why Germany never wins), `pin-tests` (done); `feedback-1203` (David's play feedback, [ADR 0052](decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md): gold popup outline bug, damage by face 100 / 120 / 150 %, depots do not heal, super waves by paint) | arty mode on the Brummbär in the sandbox; the feedback fixes in a match |
-| 2 | `tu-schema` (running: keys + validator on main, [Data schema](specs/progression_overhaul.md#data-schema); converter next) -> `tu-sim` -> `tu-view-bots` -> `tu-content` | a 3v3 match with the new shop tree |
+| 2 | `tu-schema` (done, [Data schema](specs/progression_overhaul.md#data-schema), converter `tools/progression_convert.py`) -> `tu-sim` -> `tu-view-bots` -> `tu-content` | a 3v3 match with the new shop tree |
 | 3 | `ricochet-chance`, then `arty-match` (the other four howitzer tanks, bot reactions) | each |
 | 4 | `match-items` | a match with items |
 | 5 | `balance-overhaul` (incl. the arty numbers; vision is a lever too) | when he asks |
