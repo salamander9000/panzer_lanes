@@ -1,7 +1,11 @@
 # Proposal: parallel-lanes map rework (lanes_03 a / b / c)
 
 - Task: `lanes-rework` (ROADMAP 3.14), proposal stage. Decision record: [ADR 0055](../decisions/0055-heal-point-behind-hq-kick-from-tanks-lanes-rework.md).
-- State: **shaped, waits for David's pick**. Nothing live changed: `lanes_02` stays the Mode Match default as it is.
+- State: **David picked A (2026-12-03); built as `lanes_03`** (task `lanes03`, ROADMAP 3.17). `lanes_02` stays the Mode
+  Match default. Changed from the plan: islands denser (18 islands, ~40 % of the inner area, gaps 20-24 m), the woods on
+  the island edges dropped (trees only in the clearing, the pond pocket and the hedgerows), opening centre-line clearance
+  8 m. The live builder is `tools/maps/lanes_03.py` in `gen_maps.py`; numbers in
+  [numbers_lanes_03.json](maps/numbers_lanes_03.json). The sections below are the proposal as presented.
 - Plans: [01_options.png](maps/01_options.png) (today's lanes_02 and the three options at one scale),
   [A](maps/02_option_a.png), [B](maps/03_option_b.png), [C](maps/04_option_c.png). David's copy is in
   `review/lanes_rework_2026-12-03/`.
@@ -298,7 +302,7 @@ what makes a heal trip long.
 - A side objective (question 7b) adds a neutral capture rule with gold while held, plus bot behaviour.
 
 ## Generator notes
-- `gen_maps.py` is untouched and the live maps are unchanged. `gen_lanes_rework.py` and `lanes_rework_lib.py` import
+- (Proposal stage) `gen_maps.py` was untouched; since `lanes03` it hosts `build_lanes_03` and the asymmetry support. `gen_lanes_rework.py` and `lanes_rework_lib.py` import
   `MapBuilder`, `run_checks` and `serialise` from it and add:
   - the asymmetric block;
   - the fairness check;

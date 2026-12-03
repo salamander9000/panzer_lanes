@@ -315,3 +315,19 @@ func test_choosing_match_on_the_duel_arena_moves_to_a_map_that_seats_5v5() -> vo
 	assert_true(panel.map_supports_match("lanes_01"), "lanes_01 stays selectable for a match")
 	assert_eq(panel.selected_teams(), "5v5")
 	assert_eq(panel._start.get_item_text(panel._start.selected), "hq")
+
+
+func test_lanes_03_is_offered_in_match_mode_right_after_lanes_02() -> void:
+	var maps := MapMath.map_choices(_db.view("duel"), "duel_arena", "headon")
+	var ids: Array[String] = []
+	for c in maps:
+		ids.append(str(c["id"]))
+	assert_eq(ids.find("lanes_03"), ids.find("lanes_02") + 1, "lanes_03 is listed right after lanes_02 (the Match default)")
+	var panel: StartPanel = autofree(StartPanel.new())
+	panel.match_start = String(_db.view("duel")["match_start"])
+	panel.setup(_db, PackedStringArray(["headon"]), "pz2", "stuart", "headon", "normal", _db.view("hud")["menu"], null, {}, maps,
+		"lanes_03", "match", _db.view("duel")["teams"], "5v5")
+	add_child(panel)
+	assert_true(panel.map_supports_match("lanes_03"), "the island chain hosts a match")
+	assert_eq(panel.selected_map(), "lanes_03", "a given lanes_03 stays selected in Mode Match (5v5 is seated)")
+	assert_eq(panel.selected_teams(), "5v5")

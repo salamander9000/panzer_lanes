@@ -29,3 +29,7 @@ David wanted `front_01` (and `lanes_01`) built to drive around, with every propo
 - Duel arena data and batches are unchanged (no new keys there).
 - Phase 3 adds capture, ownership, gold and HQ gating on top of `objectives`, and waves on `lanes`.
 - Water as a separate list means new shell or sight code never sees it by accident.
+
+## Amendment (2026-12-03): fair skeleton, per-side detail
+Maps may carry per-side detail on a mirrored skeleton with a fairness check instead of strict point symmetry:
+[ADR 0056](0056-fair-mirrored-skeleton-per-side-map-detail.md) (first map: `lanes_03`).

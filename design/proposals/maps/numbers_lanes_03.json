@@ -1,0 +1,423 @@
+{
+ "size_m": [
+  770,
+  380
+ ],
+ "lane_total_m": 763,
+ "trees": 61,
+ "islands": 18,
+ "heal_is_hq_ring": false,
+ "spawn_to_depot": {
+  "m": 229,
+  "t_medium_s": 22.9,
+  "t_heavy_s": 35.3
+ },
+ "depot_to_centre": {
+  "m": 152,
+  "t_medium_s": 15.2,
+  "t_heavy_s": 23.4
+ },
+ "spawn_to_centre": {
+  "m": 382,
+  "t_medium_s": 38.2,
+  "t_heavy_s": 58.7
+ },
+ "lane_to_lane_at_depots_m": 244,
+ "lane_to_lane_at_centre_m": 140,
+ "longest_open_lane_m": 55,
+ "longest_open_lane_no_trees_m": 85,
+ "openings_per_lane_half": {
+  "w_n": 3,
+  "w_s": 3,
+  "e_n": 3,
+  "e_s": 3
+ },
+ "crossings": [
+  {
+   "n": 1,
+   "label": "lane gap",
+   "path_m": 63,
+   "t_medium_s": 6.3,
+   "lane_to_lane": false
+  },
+  {
+   "n": 2,
+   "label": "centre crossing",
+   "path_m": 157,
+   "t_medium_s": 15.7,
+   "lane_to_lane": true
+  }
+ ],
+ "routes": [
+  {
+   "id": "flank",
+   "name": "Flank track (sneak leg)",
+   "kind": "flank",
+   "len_m": 735,
+   "t_medium_s": 73.5,
+   "lane_between_m": 596,
+   "detour_factor": 1.23
+  },
+  {
+   "id": "stem",
+   "name": "Stem street",
+   "kind": "inner",
+   "len_m": 299,
+   "t_medium_s": 29.9
+  },
+  {
+   "id": "street",
+   "name": "Island street",
+   "kind": "inner",
+   "len_m": 243,
+   "t_medium_s": 24.3
+  },
+  {
+   "id": "centre",
+   "name": "Centre crossing",
+   "kind": "crossing",
+   "len_m": 157,
+   "t_medium_s": 15.7
+  }
+ ],
+ "west": {
+  "depots": [
+   {
+    "id": "depot_w_n",
+    "spawn_to_depot_m": 229,
+    "depot_to_centre_m": 152,
+    "spawn_to_centre_m": 382
+   },
+   {
+    "id": "depot_w_s",
+    "spawn_to_depot_m": 229,
+    "depot_to_centre_m": 152,
+    "spawn_to_centre_m": 382
+   }
+  ],
+  "heal_leg_m": 50.9,
+  "heal_from_centre": {
+   "m": 865,
+   "t_medium_s": 86.5,
+   "t_heavy_s": 133.1
+  },
+  "heal_from_depot": {
+   "m": 560,
+   "t_medium_s": 56.0,
+   "t_heavy_s": 86.1
+  },
+  "crossing_best_s": 13.2,
+  "crossing_mean_s": 18.8,
+  "crossing_samples": [
+   [
+    -200,
+    19.5
+   ],
+   [
+    -190,
+    19.9
+   ],
+   [
+    -180,
+    20.4
+   ],
+   [
+    -170,
+    21.2
+   ],
+   [
+    -170,
+    21.2
+   ],
+   [
+    -160,
+    22.1
+   ],
+   [
+    -150,
+    22.5
+   ],
+   [
+    -140,
+    22.3
+   ],
+   [
+    -130,
+    21.8
+   ],
+   [
+    -120,
+    21.1
+   ],
+   [
+    -110,
+    20.2
+   ],
+   [
+    -100,
+    19.1
+   ],
+   [
+    -90,
+    18.3
+   ],
+   [
+    -80,
+    17.4
+   ],
+   [
+    -70,
+    16.6
+   ],
+   [
+    -60,
+    16.1
+   ],
+   [
+    -50,
+    15.9
+   ],
+   [
+    -40,
+    14.6
+   ],
+   [
+    -30,
+    13.4
+   ],
+   [
+    -20,
+    13.2
+   ]
+  ],
+  "nearest_enemy_m": 109.1,
+  "nearest_enemy_at": [
+   -246,
+   -60,
+   "flank_n"
+  ],
+  "cover40": [
+   {
+    "id": "depot_w_n",
+    "pieces": 3,
+    "tree_groups": 0
+   },
+   {
+    "id": "depot_w_s",
+    "pieces": 3,
+    "tree_groups": 1
+   }
+  ],
+  "openings": {
+   "n": 3,
+   "s": 3
+  }
+ },
+ "east": {
+  "depots": [
+   {
+    "id": "depot_e_n",
+    "spawn_to_depot_m": 229,
+    "depot_to_centre_m": 152,
+    "spawn_to_centre_m": 382
+   },
+   {
+    "id": "depot_e_s",
+    "spawn_to_depot_m": 229,
+    "depot_to_centre_m": 152,
+    "spawn_to_centre_m": 382
+   }
+  ],
+  "heal_leg_m": 50.9,
+  "heal_from_centre": {
+   "m": 865,
+   "t_medium_s": 86.5,
+   "t_heavy_s": 133.1
+  },
+  "heal_from_depot": {
+   "m": 560,
+   "t_medium_s": 56.0,
+   "t_heavy_s": 86.1
+  },
+  "crossing_best_s": 13.2,
+  "crossing_mean_s": 18.9,
+  "crossing_samples": [
+   [
+    20,
+    13.2
+   ],
+   [
+    30,
+    13.3
+   ],
+   [
+    40,
+    14.3
+   ],
+   [
+    50,
+    15.3
+   ],
+   [
+    60,
+    16.2
+   ],
+   [
+    70,
+    17.0
+   ],
+   [
+    80,
+    17.7
+   ],
+   [
+    90,
+    18.5
+   ],
+   [
+    100,
+    19.2
+   ],
+   [
+    110,
+    20.2
+   ],
+   [
+    120,
+    21.1
+   ],
+   [
+    130,
+    22.2
+   ],
+   [
+    140,
+    22.5
+   ],
+   [
+    150,
+    22.7
+   ],
+   [
+    160,
+    22.1
+   ],
+   [
+    170,
+    21.4
+   ],
+   [
+    170,
+    21.2
+   ],
+   [
+    180,
+    20.3
+   ],
+   [
+    190,
+    19.9
+   ],
+   [
+    200,
+    19.3
+   ]
+  ],
+  "nearest_enemy_m": 109.1,
+  "nearest_enemy_at": [
+   246,
+   60,
+   "flank_s"
+  ],
+  "cover40": [
+   {
+    "id": "depot_e_n",
+    "pieces": 3,
+    "tree_groups": 1
+   },
+   {
+    "id": "depot_e_s",
+    "pieces": 3,
+    "tree_groups": 0
+   }
+  ],
+  "openings": {
+   "n": 3,
+   "s": 3
+  }
+ },
+ "fairness": {
+  "spawn_to_depot_1_m": {
+   "west": 229,
+   "east": 229
+  },
+  "depot_to_centre_1_m": {
+   "west": 152,
+   "east": 152
+  },
+  "spawn_to_depot_2_m": {
+   "west": 229,
+   "east": 229
+  },
+  "depot_to_centre_2_m": {
+   "west": 152,
+   "east": 152
+  },
+  "heal_from_centre_m": {
+   "west": 865,
+   "east": 865
+  },
+  "heal_from_depot_m": {
+   "west": 560,
+   "east": 560
+  },
+  "crossing_best_s": {
+   "west": 13.2,
+   "east": 13.2
+  },
+  "crossing_mean_s": {
+   "west": 18.8,
+   "east": 18.9
+  },
+  "nearest_enemy_to_heal_m": {
+   "west": 109.1,
+   "east": 109.1
+  },
+  "openings_lane_n": {
+   "west": 3,
+   "east": 3
+  },
+  "openings_lane_s": {
+   "west": 3,
+   "east": 3
+  },
+  "cover40_depot_1": {
+   "west": 3,
+   "east": 3
+  },
+  "cover40_depot_2": {
+   "west": 4,
+   "east": 4
+  }
+ },
+ "fairness_errors": [],
+ "heal_from_centre": {
+  "m": 865,
+  "t_medium_s": 86.5,
+  "t_heavy_s": 133.1
+ },
+ "heal_from_depot": {
+  "m": 560,
+  "t_medium_s": 56.0,
+  "t_heavy_s": 86.1
+ },
+ "nearest_enemy_to_heal_m": 109.1,
+ "crossing_best_s": {
+  "west": 13.2,
+  "east": 13.2
+ },
+ "crossing_mean_s": {
+  "west": 18.8,
+  "east": 18.9
+ }
+}

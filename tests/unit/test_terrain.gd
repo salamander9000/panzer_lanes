@@ -143,7 +143,7 @@ func test_same_input_gives_identical_bytes() -> void:
 
 
 func test_every_shipped_map_rasterises_and_the_arena_is_plain_grass() -> void:
-	for id in ["duel_arena", "skirmish_01", "lanes_01", "lanes_02", "front_01"]:
+	for id in ["duel_arena", "skirmish_01", "lanes_01", "lanes_02", "lanes_03", "front_01"]:
 		var map := _map(id)
 		var s := TerrainSplat.rasterise(map, _terrain)
 		assert_eq(s.a.size(), s.size.x * s.size.y * 4, id)
@@ -193,7 +193,7 @@ func _outside(poly: ConvexPoly, p: Vector2) -> float:
 
 func test_cliff_mesh_never_leaves_the_footprint() -> void:
 	var cfg: Dictionary = _cfg["map"]["cliff"]
-	for id in ["lanes_01", "lanes_02", "front_01"]:
+	for id in ["lanes_01", "lanes_02", "lanes_03", "front_01"]:
 		var cliffs := _cliffs(_map(id))
 		assert_gt(cliffs.size(), 0, id)
 		for ob in cliffs:

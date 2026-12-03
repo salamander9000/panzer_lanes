@@ -1,5 +1,5 @@
 extends GutTest
-## The generated maps (data/maps/front_01.json, lanes_01.json, lanes_02.json, skirmish_01.json; tools/maps/gen_maps.py) on the real data: every map and
+## The generated maps (data/maps/front_01.json, lanes_01.json, lanes_02.json, lanes_03.json, skirmish_01.json; tools/maps/gen_maps.py) on the real data: every map and
 ## start scenario loads, and one tank can drive every lane (both directions on some), the west / east canyon and the
 ## river crossings with a simple pure-pursuit follower, arriving in time and never getting stuck. The follower lives
 ## here (it is a test tool, not a bot).
@@ -259,6 +259,279 @@ func _lane_at_x(pts: PackedVector2Array, x: float) -> Vector2:
 		if (p.x <= x and x <= q.x) and q.x > p.x:
 			return p.lerp(q, (x - p.x) / (q.x - p.x))
 	return pts[pts.size() - 1]
+
+
+# --- lanes_03 (island chain, ADR 0055 amendment 2026-12-03) ------------------------------------------------------
+
+## Street through the island web, west half, through the gap between islands 1 and 2: north lane -> south lane (tools/maps/gen_maps.py
+## plan sidecar `street_w_2`, 20 m wide gaps, simplified).
+const L3_GAP_W2: Array[Vector2] = [Vector2(-122.5, -114.2), Vector2(-132.4, -66.2), Vector2(-135.2, -52.5), Vector2(-122.5, -41.5), Vector2(-122.5, 42.5),
+	Vector2(-135.2, 52.5), Vector2(-132.4, 66.2), Vector2(-122.5, 114.2)]
+## West half, through the gap between islands 2 and 3 (`street_w_3`).
+const L3_GAP_W3: Array[Vector2] = [Vector2(-55.5, -83.9), Vector2(-64.6, -59.6), Vector2(-69.5, -46.5), Vector2(-68.5, -11.5), Vector2(-71.5, -8.5),
+	Vector2(-71.5, 0.5), Vector2(-65.5, 9.5), Vector2(-65.5, 30.5), Vector2(-68.5, 33.5), Vector2(-69.5, 46.5), Vector2(-64.6, 59.6),
+	Vector2(-55.5, 83.9)]
+## East half, between islands 1 and 2 (`street_e_2`) and between 2 and 3 (`street_e_3`).
+const L3_GAP_E2: Array[Vector2] = [Vector2(130.6, -117.3), Vector2(136.1, -86.8), Vector2(138.6, -73.0), Vector2(138.5, -65.5), Vector2(132.5, -56.5),
+	Vector2(111.5, -35.5), Vector2(111.5, -20.5), Vector2(132.5, 0.5), Vector2(132.5, 9.5), Vector2(120.5, 21.5), Vector2(114.5, 36.5),
+	Vector2(138.5, 66.5), Vector2(138.6, 73.0), Vector2(136.1, 86.8), Vector2(130.6, 117.3)]
+const L3_GAP_E3: Array[Vector2] = [Vector2(63.2, -88.3), Vector2(73.9, -61.3), Vector2(79.1, -48.3), Vector2(78.5, -14.5), Vector2(72.5, -8.5), Vector2(72.5, 30.5),
+	Vector2(78.5, 36.5), Vector2(79.1, 48.3), Vector2(73.9, 61.3), Vector2(63.2, 88.3)]
+## Islands are 12 m cliffs, never closer to each other than this (the generator's rule; m).
+const L3_MIN_GAP_M := 18.0
+
+
+func _l3_objs(map: MapDef, kind: StringName, team: int) -> Array[ObjectiveDef]:
+	var out: Array[ObjectiveDef] = []
+	for o in map.objectives_of_kind(kind):
+		if o.team == team:
+			out.append(o)
+	return out
+
+
+func _l3_islands() -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for o: Dictionary in _db.map("lanes_03")["obstacles"]:
+		if str(o["id"]).begins_with("isl_"):
+			var pts := PackedVector2Array()
+			for p: Array in o["points"]:
+				pts.append(Vector2(float(p[0]), float(p[1])))
+			out.append(pts)
+	return out
+
+
+func test_lanes_03_passes_match_validation_and_seats_three_and_five() -> void:
+	assert_eq(MatchWorld.check(_db, "lanes_03", [0, 1] as Array[int]), PackedStringArray(), "lanes_03 hosts a match")
+	for size in [3, 5]:
+		var s := MatchSetup.new()
+		s.map_id = "lanes_03"
+		s.start = "hq"
+		for i in size:
+			s.add_seat(0, "pz4g")
+			s.add_seat(1, "m4_75")
+		assert_eq(Match.new(_db, s, 1).errors, PackedStringArray(), "lanes_03 / hq seats %dv%d" % [size, size])
+
+
+func test_lanes_03_has_two_lanes_apart_between_the_forks() -> void:
+	var lanes := _match("lanes_03", "hq", 0).state.map.lanes
+	assert_eq(lanes.size(), 2, "two wave lanes, no side route is a lane")
+	if lanes.size() != 2:
+		return
+	var a := PackedVector2Array(lanes[0].points)
+	var b := PackedVector2Array(lanes[1].points)
+	assert_eq(a[0], b[0], "both lanes fork out of the same spawn")
+	assert_eq(a[a.size() - 1], b[b.size() - 1], "both lanes end at the same enemy spawn")
+	for x in range(-210, 211, 10):
+		assert_gte(absf(_lane_at_x(a, float(x)).y - _lane_at_x(b, float(x)).y), 130.0, "the lanes are >= 130 m apart at x = %d" % x)
+
+
+func test_lanes_03_has_one_depot_per_lane_per_half_and_no_low_obstacles() -> void:
+	var m := _match("lanes_03", "hq", 0)
+	var depots := m.state.map.objectives_of_kind(&"depot")
+	assert_eq(depots.size(), 4, "four depots")
+	var cells: Dictionary = {}
+	for d in depots:
+		cells["%s%s" % ["w" if d.pos.x < 0.0 else "e", "n" if d.pos.y < 0.0 else "s"]] = d.team
+		assert_eq(d.team, 0 if d.pos.x < 0.0 else 1, "depot %s belongs to the half it stands on" % d.id)
+	assert_eq(cells.size(), 4, "one depot in each lane half")
+	assert_eq(m.state.map.objectives_of_kind(&"hq").size(), 2, "two HQs")
+	for o: Dictionary in _db.map("lanes_03")["obstacles"]:
+		if str(o.get("terrain", "obstacle")) != "water":
+			assert_eq(str(o["height"]), "high", "%s: no low obstacle (shells fly over them)" % o["id"])
+
+
+func test_lanes_03_heal_points_are_team_owned_repair_objectives_50_m_behind_the_hq() -> void:
+	var m := _match("lanes_03", "hq", 0)
+	var raw: Dictionary = {}
+	for o: Dictionary in _db.map("lanes_03")["objectives"]:
+		raw[str(o["id"])] = o
+	for team in [0, 1]:
+		var tag := "w" if team == 0 else "e"
+		var heals := _l3_objs(m.state.map, &"repair", team)
+		assert_eq(heals.size(), 1, "team %d has one repair objective" % team)
+		if heals.is_empty():
+			continue
+		var heal := heals[0]
+		assert_eq(heal.id, "heal_" + tag, "id heal_%s" % tag)
+		assert_eq(heal.label, "Heal point", "label")
+		assert_eq(heal.radius_m, 20.0, "ring 20 m")
+		assert_false((raw[heal.id] as Dictionary).has("heal_frac_s"), "no heal_frac_s: the heal rule comes from the team-owned repair kind")
+		var hq: ObjectiveDef = _l3_objs(m.state.map, &"hq", team)[0]
+		var behind := (hq.pos.x - heal.pos.x) * (1.0 if team == 0 else -1.0)
+		assert_almost_eq(behind, 50.0, 5.0, "team %d: heal point 50 m (+-5) behind its HQ point" % team)
+		assert_almost_eq(absf(heal.pos.y - hq.pos.y), 27.0, 5.0, "team %d: offset ~27 m to one side" % team)
+
+
+func test_lanes_03_no_lane_point_outside_the_base_is_within_100_m_of_a_heal_point() -> void:
+	var m := _match("lanes_03", "hq", 0)
+	for team in [0, 1]:
+		var heal: ObjectiveDef = _l3_objs(m.state.map, &"repair", team)[0]
+		var hq: ObjectiveDef = _l3_objs(m.state.map, &"hq", team)[0]
+		var nearest := INF
+		for lane in m.state.map.lanes:
+			for i in lane.points.size() - 1:
+				var a: Vector2 = lane.points[i]
+				var b: Vector2 = lane.points[i + 1]
+				var steps := int(a.distance_to(b) / 2.0) + 1
+				for k in steps + 1:
+					var p := a.lerp(b, float(k) / float(steps))
+					if p.distance_to(hq.pos) > 60.0:   # the owner's base: its bunkers cover it
+						nearest = minf(nearest, p.distance_to(heal.pos))
+		assert_gte(nearest, 100.0, "team %d: an enemy on a lane is >= 100 m from its heal point (howitzer reach), nearest %.1f" % [team, nearest])
+
+
+## Length along [param pts] from its first point to the point nearest to [param p].
+func _l3_arc_to(pts: PackedVector2Array, p: Vector2) -> float:
+	var best_d := INF
+	var best_s := 0.0
+	var run := 0.0
+	for i in pts.size() - 1:
+		var a := pts[i]
+		var ab := pts[i + 1] - a
+		var u := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+		var d := (a + ab * u).distance_to(p)
+		if d < best_d:
+			best_d = d
+			best_s = run + u * ab.length()
+		run += ab.length()
+	return best_s
+
+
+func test_lanes_03_both_teams_have_the_same_lane_distances_within_10_percent() -> void:
+	var m := _match("lanes_03", "hq", 0)
+	var by_team: Dictionary = {}
+	for team in [0, 1]:
+		var spawn: ObjectiveDef = _l3_objs(m.state.map, &"spawn", team)[0]
+		var heal: ObjectiveDef = _l3_objs(m.state.map, &"repair", team)[0]
+		var depot_d: Array[float] = []
+		var centre_d: Array[float] = []
+		for lane in m.state.map.lanes:
+			var pts := PackedVector2Array(lane.points)
+			var total := 0.0
+			for i in pts.size() - 1:
+				total += pts[i].distance_to(pts[i + 1])
+			var centre := _l3_arc_to(pts, _lane_at_x(pts, 0.0))
+			centre_d.append(centre if team == 0 else total - centre)
+			for d in _l3_objs(m.state.map, &"depot", team):
+				if d.pos.distance_to(_lane_at_x(pts, d.pos.x)) < 1.0:
+					var s := _l3_arc_to(pts, d.pos)
+					depot_d.append(s if team == 0 else total - s)
+		depot_d.sort()
+		centre_d.sort()
+		by_team[team] = {"depot": depot_d, "centre": centre_d, "heal": spawn.pos.distance_to(heal.pos)}
+	for key in ["depot", "centre"]:
+		var a: Array = by_team[0][key]
+		var b: Array = by_team[1][key]
+		assert_eq(a.size(), b.size(), "%s: same number of lane values" % key)
+		for i in mini(a.size(), b.size()):
+			assert_almost_eq(float(a[i]), float(b[i]), 0.1 * maxf(float(a[i]), float(b[i])), "spawn -> %s %d within 10 %%" % [key, i])
+	assert_almost_eq(float(by_team[0]["heal"]), float(by_team[1]["heal"]), 0.1 * float(by_team[0]["heal"]), "spawn -> heal point within 10 %")
+	assert_eq((by_team[0]["depot"] as Array).size(), 2, "two own depots per team on the lanes")
+
+
+func test_lanes_03_skeleton_is_point_symmetric_and_the_inner_area_is_not() -> void:
+	var m: Dictionary = _db.map("lanes_03")
+	var objs: Dictionary = {}
+	for o: Dictionary in m["objectives"]:
+		objs["%d,%d" % [roundi(float(o["pos"][0]) * 10.0), roundi(float(o["pos"][1]) * 10.0)]] = o
+	for o: Dictionary in m["objectives"]:
+		var twin: Variant = objs.get("%d,%d" % [roundi(-float(o["pos"][0]) * 10.0), roundi(-float(o["pos"][1]) * 10.0)], null)
+		assert_not_null(twin, "objective %s has a twin (HQ, spawn, bunkers, depots, pillboxes, heal points)" % o["id"])
+		if twin != null:
+			assert_eq(str((twin as Dictionary)["kind"]), str(o["kind"]), "%s: same kind" % o["id"])
+			assert_eq(int((twin as Dictionary)["team"]), 1 - int(o["team"]), "%s: team swapped" % o["id"])
+	var lanes: Array = m["lanes"]
+	assert_eq(lanes.size(), 2)
+	var south: Array = lanes[1]["points"]
+	var north: Array = lanes[0]["points"]
+	assert_eq(south.size(), north.size(), "a lane is the other's point mirror")
+	for i in north.size():
+		var q: Array = south[north.size() - 1 - i]
+		assert_almost_eq(-float(north[i][0]), float(q[0]), 0.15, "lane point %d mirrored (x)" % i)
+		assert_almost_eq(-float(north[i][1]), float(q[1]), 0.15, "lane point %d mirrored (z)" % i)
+	# the islands (the inner area) are authored per half: not every one has a point-mirror twin
+	var centres: Dictionary = {}
+	for o: Dictionary in m["obstacles"]:
+		if str(o["id"]).begins_with("isl_"):
+			var c := _centre(o)
+			centres["%d,%d" % [roundi(c.x * 10.0), roundi(c.y * 10.0)]] = true
+	var untwinned := 0
+	for key: String in centres.keys():
+		var xz := key.split(",")
+		if not centres.has("%d,%d" % [-int(xz[0]), -int(xz[1])]):
+			untwinned += 1
+	assert_gt(untwinned, 0, "the islands are deliberately not a point mirror")
+
+
+func test_lanes_03_islands_are_a_dense_web_with_gaps_of_at_least_18_m() -> void:
+	var isl := _l3_islands()
+	assert_gte(isl.size(), 16, "an island chain: at least 16 islands")
+	var area := 0.0
+	for poly in isl:
+		area += _poly_area(poly)
+	assert_gte(area, 20000.0, "the islands cover about 40 %% of the inner area (lanes_03a had 12900 m2), got %.0f" % area)
+	var smallest := INF
+	for i in isl.size():
+		for j in range(i + 1, isl.size()):
+			smallest = minf(smallest, _poly_gap(isl[i], isl[j]))
+	assert_gte(smallest, L3_MIN_GAP_M - 0.2, "no gap between two islands is narrower than 18 m (smallest %.1f)" % smallest)
+
+
+func _poly_area(poly: PackedVector2Array) -> float:
+	var a := 0.0
+	for i in poly.size():
+		var p := poly[i]
+		var q := poly[(i + 1) % poly.size()]
+		a += p.x * q.y - q.x * p.y
+	return absf(a) / 2.0
+
+
+## Gap (m) between two convex polygons that do not overlap: the smallest vertex-to-edge distance.
+func _poly_gap(a: PackedVector2Array, b: PackedVector2Array) -> float:
+	var best := INF
+	for pair in [[a, b], [b, a]]:
+		for v: Vector2 in pair[0]:
+			var other: PackedVector2Array = pair[1]
+			for i in other.size():
+				var e0 := other[i]
+				var e1 := other[(i + 1) % other.size()]
+				var ab := e1 - e0
+				var u := clampf((v - e0).dot(ab) / ab.length_squared(), 0.0, 1.0)
+				best = minf(best, (e0 + ab * u).distance_to(v))
+	return best
+
+
+func test_lanes_03_drive_lane_north() -> void:
+	_drive_lane("lanes_03", "lane_north", false)
+
+
+func test_lanes_03_drive_lane_south_reverse() -> void:
+	_drive_lane("lanes_03", "lane_south", true)
+
+
+func test_lanes_03_drive_through_the_west_gap_between_islands_1_and_2() -> void:
+	_drive_route("lanes_03", L3_GAP_W2, "gap_w2", 8.0)
+
+
+func test_lanes_03_drive_through_the_west_gap_between_islands_2_and_3() -> void:
+	_drive_route("lanes_03", L3_GAP_W3, "gap_w3", 8.0)
+
+
+func test_lanes_03_drive_through_the_east_gap_between_islands_1_and_2() -> void:
+	_drive_route("lanes_03", L3_GAP_E2, "gap_e2", 8.0)
+
+
+func test_lanes_03_drive_through_the_east_gap_between_islands_2_and_3() -> void:
+	_drive_route("lanes_03", L3_GAP_E3, "gap_e3", 8.0)
+
+
+func test_lanes_03_cliffs_stop_a_tank_that_drives_into_an_island() -> void:
+	# the island between the west gaps 1 and 2 (x -196 .. -138, z -102 .. -65): driving straight into it from the south stops at its edge
+	var m := _match("lanes_03", "hq", 0)
+	SimTestUtil.place(m, 0, Vector2(-165.0, -55.0), 0.0)
+	for i in 450:
+		m.step({0: TankCommand.make(1.0, 0.0, Vector2(-165.0, -110.0))})
+	assert_gt(m.state.tanks[0].pos.y, -66.0, "an island is a wall: the tank stops south of it, got z %.1f" % m.state.tanks[0].pos.y)
 
 
 # --- hidden flanks ---------------------------------------------------------------------------------------------

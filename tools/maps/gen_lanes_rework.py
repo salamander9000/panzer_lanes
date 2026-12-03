@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
-"""Plan-stage candidates for the lanes_02 rework (ADR 0055), round 2: lanes_03a "Island chain", lanes_03b "Braided
-hidden roads", lanes_03c "River gorge".
+"""Plan-stage candidates for the lanes_02 rework (ADR 0055), round 2: lanes_03b "Braided hidden roads" and
+lanes_03c "River gorge". (Candidate A, the island chain, was built as the live map lanes_03: tools/maps/lanes_03.py,
+written by gen_maps.py; its proposal files lanes_03a.json / .plan.json stay in design/proposals/maps/ as they were.)
 
 Own work, Python 3 stdlib only. Helpers, the builder with asymmetric items, the checks, the drive grid, fairness and
-numbers live in lanes_rework_lib.py; the builder, the checks and the serialiser come from gen_maps.py (untouched).
+numbers live in lanes_rework_lib.py; the builder, the checks and the serialiser come from gen_maps.py.
 Writes, by default, into design/proposals/maps/:
 
-  lanes_03a.json, lanes_03b.json, lanes_03c.json   real generator output (not live maps; they pass run_checks)
+  lanes_03b.json, lanes_03c.json   real generator output (not live maps; they pass run_checks)
   lanes_03?.plan.json                              what a map JSON cannot hold: routes, openings, crossings, notes
   lanes_02.plan.json                               the same for today's map (derived by hand from its layout)
   numbers.json                                     geometry numbers per map incl. the west / east fairness table
+                                                   (entries of maps not built in this run are kept)
 
 Skeleton (lanes, HQ, spawn, heal point, bunkers, depots, approach cover) is point-symmetric. The inner area, the
 openings, the flank routes and the dressing are authored per half (`with b.asym():`, not mirrored); the build fails
 when the fairness check (lanes_rework_lib.fairness) finds the two teams more than 10 % apart.
 
-Usage: python3 tools/maps/gen_lanes_rework.py [--out DIR] [--only lanes_03a|lanes_03b|lanes_03c]
+Usage: python3 tools/maps/gen_lanes_rework.py [--out DIR] [--only lanes_03b|lanes_03c]
 The plans are rendered by tools/maps/render_proposal.py.
 """
 
@@ -34,196 +36,6 @@ from lanes_rework_lib import (RBuilder, Cfg, add_lanes, add_hq_heal, add_depot, 
 
 REPO = gm.REPO
 OUT_DEFAULT = REPO / "design" / "proposals" / "maps"
-
-
-def blobs_pred(blobs):
-	"""Predicate for grove(): inside any (x, z, r) disc."""
-	return lambda x, z: any(math.hypot(x - bx, z - bz) <= br for bx, bz, br in blobs)
-
-
-def point_along(pts, frac):
-	"""Point at fraction `frac` of the polyline's length."""
-	target = plen(pts) * frac
-	run = 0.0
-	for i in range(len(pts) - 1):
-		seg = math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1])
-		if run + seg >= target:
-			t = (target - run) / seg if seg else 0.0
-			return (pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t)
-		run += seg
-	return pts[-1]
-
-
-def opening(oid, lane, half, lane_pts, x, to, clear=8.8, at=0.4):
-	"""An opening from the lane at x into the inner area: straight connector from the lane to the point `to`; the
-	marker sits `at` (fraction) along it, in the gap."""
-	z = z_at(lane_pts, x)
-	path = [(x, z), ((x + to[0]) / 2.0, (z + to[1]) / 2.0), to]
-	return {"id": oid, "lane": lane, "half": half, "pos": point_along(path, at), "path": path, "clear": clear}
-
-
-def screen_grove(b, prefix, track, lanes, excl, x0, x1, z0, z1):
-	"""Hedgerow wood between a flank track and the lane: trees 10.5-26 m from the track on its lane side, only where the
-	track runs within 52 m of a lane (cover against the lane, ADR 0055 round 3)."""
-	tsamp = sample(track, 2.0)
-	lsamp = []
-	for lp in lanes:
-		lsamp += sample(lp, 2.0)
-
-	def dlane(p):
-		return min(math.hypot(p[0] - q[0], p[1] - q[1]) for q in lsamp)
-
-	tl = [(t, dlane(t)) for t in tsamp]
-
-	def pred(x, z):
-		d, dlq = min(((math.hypot(x - t[0], z - t[1]), dl) for t, dl in tl), key=lambda e: e[0])
-		if d < 10.5 or d > 26.0 or dlq > 52.0:
-			return False
-		return dlane((x, z)) < dlq - 2.0
-
-	return grove(b, prefix, pred, x0, x1, z0, z1, excl, spacing=9.6)
-
-
-def hedgerow(b, prefix, track, lanes, excl):
-	"""One row of trees every 9.6 m along the midline between a flank track and the nearest lane, wherever the track is
-	23-52 m from it (a tree must stand >= 12 m from the lane and >= 10.5 m from the track)."""
-	lsamp = []
-	for lp in lanes:
-		lsamp += sample(lp, 2.0)
-	n, last = 0, None
-	for p in sample(track, 1.0):
-		q = min(lsamp, key=lambda t: (t[0] - p[0]) ** 2 + (t[1] - p[1]) ** 2)
-		dq = math.hypot(p[0] - q[0], p[1] - q[1])
-		if not 25.0 <= dq <= 52.0 or any(dist_to_pts(p, pts) < r for pts, r in excl):
-			continue
-		f = (dq - max(12.5, dq / 2.0)) / dq
-		x, z = p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f
-		if (last is not None and math.hypot(x - last[0], z - last[1]) < 9.6) or dist_to_pts((x, z), track) < 11.0:
-			continue
-		if b.tree("%s_%03d" % (prefix, n + 1), x, z, b.rng.uniform(0, 90)):
-			n += 1
-			last = (x, z)
-	return n
-
-
-def bunker_excl(cfg, r=36.0):
-	bx = cfg.bunker_x
-	return [([(bx, -18)], r), ([(bx, 18)], r), ([(-bx, -18)], r), ([(-bx, 18)], r)]
-
-
-# --------------------------------------------------------------------------------------------------------------
-# candidate A: lanes_03a "Island chain"
-# --------------------------------------------------------------------------------------------------------------
-NOTE_A = (
-	"Plan candidate A for the lanes_02 rework (ADR 0055, round 3), 770 x 380 m, 5v5, all values estimated. Two wave "
-	"lanes only, bent, point-symmetric skeleton (lanes, HQ, spawn, heal point, bunkers, depots + pillboxes, approach "
-	"cover); the lanes leave the HQ as one stem between the two bunkers and fork east of it. The land between the lanes "
-	"is an island chain (Battleships): 16 irregular 12 m cliff islands (8 per half) and a ruin at the centre, gaps "
-	"18-30 m; from a lane you see only into the gap in front of you and every gap is a choke. Three lane openings per "
-	"lane per half, one centre crossing. A flank track per lane (north = the west team's sneak leg, south = the east "
-	"team's) leaves the lane forward of the HQ bunkers, runs behind the depots out of every depot ring with a hedgerow "
-	"wood between it and the lane, and ends at the enemy's lane mouth. Deliberately asymmetric per half: the island "
-	"shapes and positions, the openings, the ruin clearing (west) and pond pocket (east), the flank track shape and "
-	"the dressing. The heal point stands 50 m behind each HQ, offset 27 m to one side, in a cliff horseshoe open toward "
-	"the HQ. Generated by tools/maps/gen_lanes_rework.py: edit the generator, not this file."
-)
-
-LANE_A = [(-285, 0), (-236, 0), (-226, -42), (-218, -86), (-200, -112), (-140, -122), (-80, -100), (-30, -70)]
-# islands, north side (cx, cz, rx, rz, rot); the south side of a half is the z-flip
-ISL_A_W = [(-174, -72, 24, 14, 14), (-106, -82, 22, 14, -10), (-46, -52, 20, 11, 25), (-140, -24, 26, 14, 8)]
-ISL_A_E = [(178, -76, 22, 15, -16), (106, -80, 24, 13, 8), (44, -52, 18, 12, -22), (134, -26, 24, 15, -12)]
-
-
-def build_03a():
-	lane_n = LANE_A + [(-x, z) for x, z in reversed(LANE_A)]
-	cfg = Cfg(-300, lane_n, -140)
-	b = RBuilder("lanes_03a", "Lanes 03a Island chain (5v5, plan)", (-385, -190), (385, 190), NOTE_A)
-	add_lanes(b, cfg)
-	add_hq_heal(b, cfg)
-	for tag, s, label in (("n", -1, "Depot N"), ("s", 1, "Depot S")):
-		add_depot(b, cfg, tag, s, label)
-		lane = lane_of(cfg, s)
-		hx, hz = off(lane, -188, s * 19.0)  # approach cover, 48 m before the depot (skeleton)
-		house(b, "house_w_%s_a" % tag, hx, hz, 12, 12, tangent_heading(lane, -188))
-	lane_s = zflip(lane_n)
-
-	# flank tracks (plan only): the north track runs from the west lane mouth (forward of the bunkers) behind both depots
-	# to the east lane mouth (the sneak leg of the west team); the south track is its point mirror (the east team's)
-	flank_w = [(-228, z_at(lane_n, -228)), (-246, -60), (-251, -96), (-244, -130), (-222, -160), (-190, -172), (-150, -176),
-		(-110, -170), (-70, -162), (-30, -152)]
-	flank_e = [(30, -152), (70, -160), (110, -170), (150, -174), (186, -170), (218, -162), (244, -126), (254, -92),
-		(250, -60), (228, z_at(lane_n, 228))]
-	flank_n = flank_w + flank_e
-	plan = {"routes": [], "crossings": [], "openings": [], "notes": []}
-	plan["routes"].append({"id": "flank_n", "name": "Flank track (sneak leg)", "kind": "flank", "pts": flank_n, "group": "flank"})
-	plan["routes"].append({"id": "flank_s", "name": "Flank track (sneak leg)", "kind": "flank", "pts": pmirror(flank_n), "group": "flank"})
-
-	# openings (lane -> gap between islands), west and east at different x; three per lane per half
-	ow = [(-224, (-198, -50)), (-139, (-139, -52)), (-75, (-75, -44))]
-	oe = [(222, (200, -46)), (143, (143, -52)), (72, (72, -40))]
-	for half, lst in (("w", ow), ("e", oe)):
-		for i, (x, to) in enumerate(lst):
-			plan["openings"].append(opening("o_%s_n%d" % (half, i + 1), "n", half, lane_n, x, to, at=0.5))
-			plan["openings"].append(opening("o_%s_s%d" % (half, i + 1), "s", half, lane_s, x, (to[0], -to[1]), at=0.5))
-
-	# streets through the island web (plan): they join the openings; one centre crossing joins both lanes
-	street_w = [(-198, -50), (-170, -50), (-139, -52), (-120, -53), (-96, -48), (-75, -44), (-62, -30), (-36, -24), (-22, -18)]
-	street_e = [(200, -46), (178, -50), (143, -52), (112, -52), (88, -46), (72, -40), (58, -26), (30, -22), (22, -18)]
-	for h, st in (("w", street_w), ("e", street_e)):
-		plan["routes"].append({"id": "street_%s_n" % h, "name": "Island street", "kind": "inner", "pts": st, "group": "street"})
-		plan["routes"].append({"id": "street_%s_s" % h, "name": "Island street", "kind": "inner", "pts": zflip(st), "group": "street"})
-	centre = [(0, z_at(lane_n, 0)), (-18, -30), (-18, 30), (0, -z_at(lane_n, 0))]
-	plan["routes"].append({"id": "centre_x", "name": "Centre crossing", "kind": "crossing", "pts": centre, "group": "centre"})
-	b.box("ruin_mid", "ruin", 0, 0, 14, 10, 0, "high", 4.0, mirror=False)  # the centre gaps (19 m each side) stay chokes
-
-	# --- asymmetric detail: islands, ruin clearing (west), pond pocket (east), woods, dressing -------------------
-	with b.asym():
-		for half, tbl in (("w", ISL_A_W), ("e", ISL_A_E)):
-			for tag, s in (("n", -1), ("s", 1)):
-				for i, (cx, cz, rx, rz, rot) in enumerate(tbl):
-					island(b, "isl_%s_%s_%d" % (half, tag, i + 1), cx, fl(s, cz), rx, rz, rot if s < 0 else -rot)
-		for i, (x, z, w, d) in enumerate([(-98, -9, 14, 1.8), (-98, 9, 14, 1.8), (-106, 0, 1.8, 16), (-80, 12, 8, 1.8)]):
-			b.box("ruin_w_%d" % (i + 1), "ruin", x, z, w, d, 0, "high", 4.0)
-		b.poly("pond_e", "river", island_pts(100, 4, 20, 11, 10, 8), None, 0.0, terrain="water")
-		for tag, s in (("n", -1), ("s", 1)):
-			house(b, "barn_w_%s" % tag, -166, fl(s, -150), 16, 11, 0, 7.0, "barn")
-			house(b, "house_w_%s_f1" % tag, -100, fl(s, -143), 12, 12, 8)
-			house(b, "barn_e_%s" % tag, 170, fl(s, -150), 18, 11, 0, 7.0, "barn")
-			house(b, "house_e_%s_f1" % tag, 116, fl(s, -148), 12, 12, -6)
-			b.ground("village_w_%s" % tag, "village", -166, fl(s, -148), 70, 44)
-			b.ground("field_w_%s" % tag, "field", -86, fl(s, -138), 110, 44)
-			b.ground("woods_w_%s" % tag, "woods_floor", -168, fl(s, -52), 56, 40)
-			b.ground("village_e_%s" % tag, "village", 172, fl(s, -148), 76, 44)
-			b.ground("field_e_%s" % tag, "field", 64, fl(s, -138), 100, 44)
-			b.ground("woods_e_%s" % tag, "woods_floor", 122, fl(s, -52), 50, 40)
-		b.ground("field_w_mid", "field", -90, 0, 60, 70)
-		b.ground("mud_e_pond", "mud", 100, 4, 70, 36)
-		excl = bunker_excl(cfg) + [(o["path"], 11.0) for o in plan["openings"]] + [(r["pts"], 10.0) for r in plan["routes"] if r["kind"] != "flank"]
-		excl += [(centre, 11.0)]
-		grove(b, "tree_e_pond", blobs_pred([(100, 4, 40)]), 55, 150, -40, 45, excl)
-		grove(b, "tree_w_edge", blobs_pred([(-168, -50, 26), (-168, 50, 26), (-62, -28, 20), (-62, 28, 20)]), -200, -30, -80, 80, excl)
-		grove(b, "tree_e_edge", blobs_pred([(122, -50, 22), (122, 50, 22), (202, -36, 20), (202, 36, 20), (30, -28, 16), (30, 28, 16)]), 10, 220, -80, 80, excl)
-		# hedgerow woods between the flank tracks and the lanes
-		hedgerow(b, "tree_hdg_n", flank_n, [lane_n, lane_s], excl)
-		hedgerow(b, "tree_hdg_s", pmirror(flank_n), [lane_n, lane_s], excl)
-		screen_grove(b, "tree_scr_n", flank_n, [lane_n, lane_s], excl, -262, 262, -190, 0)
-		screen_grove(b, "tree_scr_s", pmirror(flank_n), [lane_n, lane_s], excl, -262, 262, 0, 190)
-
-	plan["crossings"] = [
-		{"n": 1, "label": "lane gap", "marks": [o["pos"] for o in plan["openings"]], "path": plan["openings"][1]["path"], "lane_to_lane": False},
-		{"n": 2, "label": "centre crossing", "marks": [(-18, 0)], "path": centre},
-		{"n": 3, "label": "flank mouth", "marks": [flank_w[0], (flank_w[0][0], -flank_w[0][1]), (228, z_at(lane_n, 228)), (-228, -z_at(lane_n, 228))]},
-	]
-	plan["notes"] = [
-		{"pos": (-98, 0), "text": "ruin clearing"},
-		{"pos": (100, 4), "text": "pond pocket"},
-		{"pos": (-166, -150), "text": "farmyard"},
-		{"pos": (-139, -158), "text": "pillbox covers the track"},
-	]
-	plan["side_objective"] = {"pos": (6, -30), "text": "possible side objective: central delivery spot"}
-	plan["box_notes"] = ["Flank mouths leave the lane at x +-228, forward of the HQ bunkers (x +-248): the bunker pair covers them.",
-		"North track = the west team's sneak leg, south = the east team's; both stay >= 30 m from every depot point."]
-	return b, plan, cfg, [("isl_", 18.0)]
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -564,7 +376,7 @@ def plan_lanes_02(m):
 	return finish_plan(plan)
 
 
-BUILDERS = {"lanes_03a": build_03a, "lanes_03b": build_03b, "lanes_03c": build_03c}
+BUILDERS = {"lanes_03b": build_03b, "lanes_03c": build_03c}
 
 
 def main():
@@ -575,6 +387,8 @@ def main():
 	args = ap.parse_args()
 	out = Path(args.out)
 	numbers = {}
+	if (out / "numbers.json").exists():
+		numbers = json.loads((out / "numbers.json").read_text())  # keep the entries of maps not built now (lanes_03a)
 	failed = False
 	m02 = json.loads((REPO / "data" / "maps" / "lanes_02.json").read_text())
 	p02 = plan_lanes_02(m02)

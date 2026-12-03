@@ -165,6 +165,90 @@ def island(b, oid, cx, cz, rx, rz, rot, n=7, height_m=12.0, look="rock", terrain
 		terrain=terrain)
 
 
+def clip_halfplane(poly, nx, nz, c, keep_ge=False):
+	"""Convex polygon clipped to {p: dot(p, n) <= c} (or >= c with keep_ge); Sutherland-Hodgman."""
+	def val(p):
+		v = p[0] * nx + p[1] * nz - c
+		return -v if keep_ge else v
+
+	out = []
+	for i in range(len(poly)):
+		a, b = poly[i], poly[(i + 1) % len(poly)]
+		va, vb = val(a), val(b)
+		if va <= 0:
+			out.append(a)
+		if (va < 0 < vb) or (vb < 0 < va):
+			t = va / (va - vb)
+			out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+	return out
+
+
+def tidy_poly(poly, min_edge=1.5, min_turn=1e-3):
+	"""Round to 0.1 m (the JSON precision), drop repeated and nearly collinear vertices; [] when nothing sensible is left."""
+	pts = []
+	for p in poly:
+		q = (r1(p[0]), r1(p[1]))
+		if not pts or math.hypot(q[0] - pts[-1][0], q[1] - pts[-1][1]) >= min_edge:
+			pts.append(q)
+	while len(pts) > 1 and math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) < min_edge:
+		pts.pop()
+	changed = True
+	while changed and len(pts) >= 3:
+		changed = False
+		for i in range(len(pts)):
+			a, b, c = pts[i - 1], pts[i], pts[(i + 1) % len(pts)]
+			cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+			la, lc = math.hypot(b[0] - a[0], b[1] - a[1]), math.hypot(c[0] - b[0], c[1] - b[1])
+			if abs(cr) < min_turn * la * lc:
+				pts.pop(i)
+				changed = True
+				break
+	return pts if len(pts) >= 3 else []
+
+
+def cell_islands(sites, blockers, lane_lines, gap=20.0, lane_off=15.0, n=10):
+	"""Island chain by cells: every site (id, x, z, rx, rz, rot) grows an irregular n-gon (ellipse of radii rx, rz, rotated)
+	that is clipped by the bisector to every other site, shifted by gap / 2 (so two neighbours end `gap` m apart), by the
+	disc round every blocker (x, z, r, gap_m: kept `gap_m` clear of that disc) and by the tangent to every lane polyline
+	at its nearest point (kept `lane_off` m from the lane centre line). Convex by construction. Returns {id: points}."""
+	out = {}
+	for sid, sx, sz, rx, rz, rot in sites:
+		rr = math.radians(rot)
+		phase = sum(ord(ch) for ch in sid) % 7
+		poly = []
+		for k in range(n):
+			a = 2.0 * math.pi * (k + 0.22 * math.sin(1.9 * k + phase)) / n
+			x, z = rx * math.cos(a), rz * math.sin(a)
+			poly.append((sx + x * math.cos(rr) - z * math.sin(rr), sz + x * math.sin(rr) + z * math.cos(rr)))
+		reach = max(rx, rz)
+		for oid, ox, oz, orx, orz, _ in sites:
+			if oid == sid:
+				continue
+			d = math.hypot(ox - sx, oz - sz)
+			if d > reach + max(orx, orz) + gap + 2.0:
+				continue
+			poly = clip_halfplane(poly, (ox - sx) / d, (oz - sz) / d, ((ox - sx) * sx + (oz - sz) * sz) / d + d / 2.0 - gap / 2.0)
+		for bx, bz, br, bgap in blockers:
+			d = math.hypot(bx - sx, bz - sz)
+			if d > reach + br + bgap + 2.0:
+				continue
+			poly = clip_halfplane(poly, (bx - sx) / d, (bz - sz) / d, ((bx - sx) * sx + (bz - sz) * sz) / d + d - br - bgap)
+		for lane in lane_lines:
+			for i in range(len(lane) - 1):
+				a, bb = lane[i], lane[i + 1]
+				dx, dz = bb[0] - a[0], bb[1] - a[1]
+				seg2 = dx * dx + dz * dz
+				t = max(0.0, min(1.0, ((sx - a[0]) * dx + (sz - a[1]) * dz) / seg2))
+				px, pz = a[0] + dx * t, a[1] + dz * t
+				d = math.hypot(sx - px, sz - pz)
+				if d > reach + lane_off + 2.0 or d < 1e-6:
+					continue
+				nx, nz = (sx - px) / d, (sz - pz) / d
+				poly = clip_halfplane(poly, nx, nz, nx * px + nz * pz + lane_off, keep_ge=True)
+		out[sid] = tidy_poly(poly)
+	return out
+
+
 def grove(b, prefix, pred, x0, x1, z0, z1, excl=(), spacing=11.0):
 	"""Hex lattice of trees (as MapBuilder.wood) kept where pred(x, z) holds and no exclusion polyline
 	(pts, radius) is closer than its radius to the lattice point."""
@@ -213,16 +297,9 @@ class RBuilder(MapBuilder):
 
 
 def run_all_checks(b, extra=()):
-	"""run_checks with the point-symmetry errors of the asymmetric ids removed (every other check applies to them)."""
-	errs = gm.run_checks(b)
-	if not b.asym_ids:
-		return errs + list(extra)
-	keep = []
-	for e in errs:
-		if e.startswith("symmetry:") and b.asym_ids & set(re.findall(r"[A-Za-z0-9_]+", e)):
-			continue
-		keep.append(e)
-	return keep + list(extra)
+	"""run_checks (it skips the point-symmetry check of the builder's asymmetric ids, only that check) plus the extra
+	errors."""
+	return gm.run_checks(b) + list(extra)
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -293,6 +370,84 @@ def add_depot(b, cfg, tag, s, label, off_bld=13.0, off_pill=36.0):
 
 def house(b, oid, x, z, w, d, h, height_m=5.0, look="house"):
 	b.box(oid, look, x, z, w, d, h, "high", height_m)
+
+
+# --------------------------------------------------------------------------------------------------------------
+# tree and opening helpers shared by the builders
+# --------------------------------------------------------------------------------------------------------------
+def blobs_pred(blobs):
+	"""Predicate for grove(): inside any (x, z, r) disc."""
+	return lambda x, z: any(math.hypot(x - bx, z - bz) <= br for bx, bz, br in blobs)
+
+
+def point_along(pts, frac):
+	"""Point at fraction `frac` of the polyline's length."""
+	target = plen(pts) * frac
+	run = 0.0
+	for i in range(len(pts) - 1):
+		seg = math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1])
+		if run + seg >= target:
+			t = (target - run) / seg if seg else 0.0
+			return (pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t)
+		run += seg
+	return pts[-1]
+
+
+def opening(oid, lane, half, lane_pts, x, to, clear=8.8, at=0.4):
+	"""An opening from the lane at x into the inner area: straight connector from the lane to the point `to`; the
+	marker sits `at` (fraction) along it, in the gap."""
+	z = z_at(lane_pts, x)
+	path = [(x, z), ((x + to[0]) / 2.0, (z + to[1]) / 2.0), to]
+	return {"id": oid, "lane": lane, "half": half, "pos": point_along(path, at), "path": path, "clear": clear}
+
+
+def screen_grove(b, prefix, track, lanes, excl, x0, x1, z0, z1):
+	"""Hedgerow wood between a flank track and the lane: trees 10.5-26 m from the track on its lane side, only where the
+	track runs within 52 m of a lane (cover against the lane, ADR 0055 round 3)."""
+	tsamp = sample(track, 2.0)
+	lsamp = []
+	for lp in lanes:
+		lsamp += sample(lp, 2.0)
+
+	def dlane(p):
+		return min(math.hypot(p[0] - q[0], p[1] - q[1]) for q in lsamp)
+
+	tl = [(t, dlane(t)) for t in tsamp]
+
+	def pred(x, z):
+		d, dlq = min(((math.hypot(x - t[0], z - t[1]), dl) for t, dl in tl), key=lambda e: e[0])
+		if d < 10.5 or d > 26.0 or dlq > 52.0:
+			return False
+		return dlane((x, z)) < dlq - 2.0
+
+	return grove(b, prefix, pred, x0, x1, z0, z1, excl, spacing=9.6)
+
+
+def hedgerow(b, prefix, track, lanes, excl):
+	"""One row of trees every 9.6 m along the midline between a flank track and the nearest lane, wherever the track is
+	23-52 m from it (a tree must stand >= 12 m from the lane and >= 10.5 m from the track)."""
+	lsamp = []
+	for lp in lanes:
+		lsamp += sample(lp, 2.0)
+	n, last = 0, None
+	for p in sample(track, 1.0):
+		q = min(lsamp, key=lambda t: (t[0] - p[0]) ** 2 + (t[1] - p[1]) ** 2)
+		dq = math.hypot(p[0] - q[0], p[1] - q[1])
+		if not 25.0 <= dq <= 52.0 or any(dist_to_pts(p, pts) < r for pts, r in excl):
+			continue
+		f = (dq - max(12.5, dq / 2.0)) / dq
+		x, z = p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f
+		if (last is not None and math.hypot(x - last[0], z - last[1]) < 9.6) or dist_to_pts((x, z), track) < 11.0:
+			continue
+		if b.tree("%s_%03d" % (prefix, n + 1), x, z, b.rng.uniform(0, 90)):
+			n += 1
+			last = (x, z)
+	return n
+
+
+def bunker_excl(cfg, r=36.0):
+	bx = cfg.bunker_x
+	return [([(bx, -18)], r), ([(bx, 18)], r), ([(-bx, -18)], r), ([(-bx, 18)], r)]
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -562,6 +717,110 @@ class Grid:
 						seen[nk] = 1
 						dq.append(nk)
 		return seen
+
+
+def closest_pair(pa, pb):
+	"""Closest points (a, b, distance) of two convex polygons (vertex to edge, both ways)."""
+	best = (None, None, 1e18)
+	for src, dst, flip in ((pa, pb, False), (pb, pa, True)):
+		for v in src:
+			for i in range(len(dst)):
+				a, c = dst[i], dst[(i + 1) % len(dst)]
+				dx, dz = c[0] - a[0], c[1] - a[1]
+				t = max(0.0, min(1.0, ((v[0] - a[0]) * dx + (v[1] - a[1]) * dz) / (dx * dx + dz * dz)))
+				q = (a[0] + dx * t, a[1] + dz * t)
+				d = math.hypot(v[0] - q[0], v[1] - q[1])
+				if d < best[2]:
+					best = ((q, v, d) if flip else (v, q, d))
+	return best
+
+
+class Streets:
+	"""Plan routes through the island web on the drive grid: the shortest way that keeps away from the cliffs (cost grows
+	where the clearance to an obstacle is below WIDE m), simplified to a polyline. Used for the plan only (what a tank
+	can drive), never for the map data."""
+	WIDE = 14.0
+
+	def __init__(self, grid):
+		self.g = grid
+		nx, nz = grid.nx, grid.nz
+		INF = 1e9
+		self.clr = [INF] * (nx * nz)  # distance (m) from the cell to the nearest blocked cell, chamfer
+		heap = []
+		for k in range(nx * nz):
+			if grid.blocked[k]:
+				self.clr[k] = 0.0
+				heap.append((0.0, k))
+		heapq.heapify(heap)
+		while heap:
+			d, k = heapq.heappop(heap)
+			if d > self.clr[k]:
+				continue
+			i, j = k % nx, k // nx
+			for dx, dz in grid.MOVES[:8]:
+				ni, nj = i + dx, j + dz
+				if 0 <= ni < nx and 0 <= nj < nz:
+					nk = nj * nx + ni
+					nd = d + math.hypot(dx, dz) * grid.CELL
+					if nd < self.clr[nk]:
+						self.clr[nk] = nd
+						heapq.heappush(heap, (nd, nk))
+
+	def route(self, a, b, simplify=2.0):
+		g = self.g
+		nx, nz = g.nx, g.nz
+		ka, kb = g.idx_of(a), g.idx_of(b)
+		dist = {ka: 0.0}
+		prev = {}
+		heap = [(0.0, ka)]
+		cost_cell = {}
+
+		def f(k):
+			c = cost_cell.get(k)
+			if c is None:
+				c = cost_cell[k] = 1.0 + 4.0 * max(0.0, self.WIDE - (self.clr[k] + g.INFL)) / self.WIDE
+			return c
+
+		while heap:
+			d, k = heapq.heappop(heap)
+			if k == kb:
+				break
+			if d > dist.get(k, 1e18):
+				continue
+			i, j = k % nx, k // nx
+			for dx, dz in g.MOVES[:8]:
+				ni, nj = i + dx, j + dz
+				if not (0 <= ni < nx and 0 <= nj < nz):
+					continue
+				nk = nj * nx + ni
+				if g.blocked[nk]:
+					continue
+				nd = d + math.hypot(dx, dz) * g.CELL * f(nk)
+				if nd < dist.get(nk, 1e18):
+					dist[nk] = nd
+					prev[nk] = k
+					heapq.heappush(heap, (nd, nk))
+		if kb not in dist:
+			return None
+		cells = [kb]
+		while cells[-1] != ka:
+			cells.append(prev[cells[-1]])
+		pts = [a] + [g.cxy(k % nx, k // nx) for k in reversed(cells)][1:-1] + [b]
+		return douglas_peucker(pts, simplify)
+
+
+def douglas_peucker(pts, tol):
+	if len(pts) < 3:
+		return list(pts)
+	a, b = pts[0], pts[-1]
+	worst, wi = 0.0, 0
+	for i in range(1, len(pts) - 1):
+		d = gm.pt_seg_dist(pts[i], a, b)
+		if d > worst:
+			worst, wi = d, i
+	if worst <= tol:
+		return [a, b]
+	return douglas_peucker(pts[:wi + 1], tol)[:-1] + douglas_peucker(pts[wi:], tol)
 
 
 BASE_R = 60.0  # the defender's base: within 60 m of its own HQ point

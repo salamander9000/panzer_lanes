@@ -504,10 +504,13 @@ def run_checks(bld, extra_corridors=(), hull=(3.0, 6.0), min_gap=None, min_place
 	def neg_pts(poly):
 		return [(-p[0], -p[1]) for p in poly]
 
+	asym = getattr(bld, "asym_ids", ())  # ids authored per half (RBuilder.asym()): exempt from this check only
 	for key in ("obstacles", "ground"):
 		by_id = {o["id"]: o for o in m[key]}
 		for o in m[key]:
 			tid = swap_id(o["id"])
+			if o["id"] in asym or tid in asym:
+				continue
 			t = by_id.get(tid)
 			if t is None:
 				errs.append("symmetry: %s has no twin %s" % (o["id"], tid))
@@ -1037,8 +1040,16 @@ def build_lanes_02():
 	return b, []
 
 
+def build_lanes_03():
+	"""lanes_03 (island chain, ADR 0055) is authored in lanes_03.py: a symmetric skeleton plus per-half detail
+	(asymmetric ids), checked by run_checks, the plan checks and the fairness check (b.post_checks)."""
+	sys.modules.setdefault("gen_maps", sys.modules[__name__])  # lanes_03 imports this file: no second copy when run as a script
+	import lanes_03
+	return lanes_03.build()
+
+
 BUILDERS = {"front_01": build_front_01, "lanes_01": build_lanes_01, "lanes_02": build_lanes_02,
-	"skirmish_01": build_skirmish_01}
+	"lanes_03": build_lanes_03, "skirmish_01": build_skirmish_01}
 CHECK_ARGS = {"skirmish_01": {"min_gap": 10.0, "min_place_gap": 8.0, "min_drive": 25.0}}
 
 
@@ -1048,12 +1059,16 @@ def main():
 	ap.add_argument("--only", choices=sorted(BUILDERS), help="generate just one map")
 	args = ap.parse_args()
 	out = Path(args.out)
+	# plan sidecars and numbers (not map data: the validator reads data/maps/*.json) go to the proposals folder
+	extras_dir = REPO / "design" / "proposals" / "maps" if args.out == ap.get_default("out") else out
 	failed = False
 	for mid, fn in BUILDERS.items():
 		if args.only and args.only != mid:
 			continue
 		bld, corridors = fn()
 		errs = run_checks(bld, corridors, **CHECK_ARGS.get(mid, {}))
+		if hasattr(bld, "post_checks"):
+			errs += bld.post_checks()
 		m = bld.result()
 		print("%s: %d obstacles (%d trees, %d culled), %d ground, %d objectives, %d lanes, %d nudges" % (
 			mid, len(m["obstacles"]), len(bld.trees()), bld.culled, len(m["ground"]), len(m["objectives"]),
@@ -1067,6 +1082,8 @@ def main():
 		out.mkdir(parents=True, exist_ok=True)
 		(out / (mid + ".json")).write_text(serialise(m), encoding="utf-8")
 		print("  checks passed, wrote %s" % (out / (mid + ".json")))
+		if hasattr(bld, "write_extras"):
+			bld.write_extras(extras_dir)
 	if failed:
 		sys.exit(1)
 

@@ -3,7 +3,7 @@ extends GutTest
 ## their obstacle exactly ("what you see is what blocks"), tiles in whole segments, dressing only on free ground, instancing and the
 ## fair-view material split. Needs the glbs of assets/models/world imported.
 
-const MAPS: Array[String] = ["duel_arena", "skirmish_01", "lanes_01", "lanes_02", "front_01"]
+const MAPS: Array[String] = ["duel_arena", "skirmish_01", "lanes_01", "lanes_02", "lanes_03", "front_01"]
 const TOL := 0.02
 
 var _db: DataDB
@@ -64,7 +64,7 @@ func test_plan_is_deterministic() -> void:
 
 
 func test_every_kit_look_of_the_maps_is_drawn_by_the_kit() -> void:
-	for id in ["skirmish_01", "lanes_01", "lanes_02", "front_01"]:
+	for id in ["skirmish_01", "lanes_01", "lanes_02", "lanes_03", "front_01"]:
 		var map := _map(id)
 		var drawn: Dictionary = {}
 		for it in _plan(id):
@@ -79,7 +79,7 @@ func test_house_variants_follow_the_box_aspect_and_barns_the_shed_rule() -> void
 	var rule: Dictionary = _cfg["kit"]["looks"]["house"]
 	var ruins := 0
 	var houses := 0
-	for id in ["skirmish_01", "lanes_01", "lanes_02", "front_01"]:
+	for id in ["skirmish_01", "lanes_01", "lanes_02", "lanes_03", "front_01"]:
 		var map := _map(id)
 		var picked: Dictionary = {}
 		for it in _plan(id):
@@ -240,7 +240,7 @@ func test_bridge_deck_covers_the_decal_and_rails() -> void:
 
 func test_clutter_stays_on_free_ground() -> void:
 	var total := 0
-	for id in ["skirmish_01", "lanes_01", "lanes_02", "front_01"]:
+	for id in ["skirmish_01", "lanes_01", "lanes_02", "lanes_03", "front_01"]:
 		var map := _map(id)
 		var free := KitPlan.free_space(map, _cfg["kit"])
 		for it in _plan(id):
@@ -277,7 +277,7 @@ func test_clutter_is_sparse() -> void:
 
 func test_cliff_rocks_sit_inside_the_cliff_footprint_and_not_far_above() -> void:
 	var rocks := 0
-	for id in ["lanes_01", "lanes_02", "front_01"]:
+	for id in ["lanes_01", "lanes_02", "lanes_03", "front_01"]:
 		var map := _map(id)
 		var by_id: Dictionary = {}
 		for ob in map.obstacles:

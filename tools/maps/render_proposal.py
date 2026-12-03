@@ -585,13 +585,34 @@ def render_overview(maps, plans, numbers, out_paths, sc=1.6):
 	print("wrote", out_paths[0], "(%d x %d, %.2f px/m)" % (W, H, sc))
 
 
+def render_live(mid, maps_dir, out):
+	"""One plan PNG of a live map (data/maps/<mid>.json) with its plan sidecar and numbers (written by gen_maps.py)."""
+	m = json.loads((REPO / "data" / "maps" / ("%s.json" % mid)).read_text())
+	plan = json.loads((maps_dir / ("%s.plan.json" % mid)).read_text())
+	for r in plan["routes"]:
+		r["pts"] = [tuple(p) for p in r["pts"]]
+	for o in plan.get("openings", []):
+		o["path"] = [tuple(p) for p in o["path"]]
+	numbers = json.loads((maps_dir / ("numbers_%s.json" % mid)).read_text())
+	out.mkdir(parents=True, exist_ok=True)
+	w, h = m["bounds"]["max"][0] - m["bounds"]["min"][0], m["bounds"]["max"][1] - m["bounds"]["min"][1]
+	render_plan(m, plan, numbers, [str(out / "01_plan.png")], "%s: %s" % (mid, m["name"]),
+		"%d x %d m | 3v3-5v5 | two wave lanes | north up (-z), point-symmetric skeleton, per-half detail deliberately asymmetric | "
+		"as built by tools/maps/gen_maps.py" % (w, h))
+
+
 def main():
 	ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 	ap.add_argument("--maps", default=str(REPO / "design" / "proposals" / "maps"))
 	ap.add_argument("--out", default=str(REPO / "review" / "lanes_rework_2026-12-03"))
 	ap.add_argument("--also", default=str(REPO / "design" / "proposals" / "maps"), help="second copy of the PNGs (empty = none)")
+	ap.add_argument("--live", help="render the plan of a live map (data/maps/<id>.json + <id>.plan.json and numbers_<id>.json in --maps, "
+		"written by gen_maps.py) as 01_plan.png into --out only")
 	a = ap.parse_args()
 	maps_dir = Path(a.maps)
+	if a.live:
+		render_live(a.live, maps_dir, Path(a.out))
+		return
 	numbers = json.loads((maps_dir / "numbers.json").read_text())
 	maps, plans = {}, {}
 	maps["lanes_02"] = json.loads((REPO / "data" / "maps" / "lanes_02.json").read_text())
