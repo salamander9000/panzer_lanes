@@ -15,6 +15,7 @@ func after_each() -> void:
 		elif DirAccess.dir_exists_absolute(p):
 			_remove_recursive(p)
 	_tmp.clear()
+	SimTestUtil.remove_tmp_root_if_empty()
 
 
 func _skin() -> HudSkin:
@@ -40,7 +41,7 @@ func _copy_recursive(src: String, dst: String) -> void:
 
 
 func _errors_with_themes(mutate: Callable) -> PackedStringArray:
-	var dir := "user://pl_test_hud_themes_%d" % _tmp.size()
+	var dir := SimTestUtil.tmp_path("pl_test_hud_themes_%d" % _tmp.size())
 	_tmp.append(dir)
 	_copy_recursive(FIXTURE, dir)
 	var d := HudSkin.read_data()
@@ -192,7 +193,7 @@ func test_halo_comes_from_the_theme() -> void:
 # --- user settings ------------------------------------------------------------------------------------------------
 
 func test_user_settings_round_trip_to_a_temp_path() -> void:
-	var path := "user://pl_test_settings_%d.cfg" % _tmp.size()
+	var path := SimTestUtil.tmp_path("pl_test_settings_%d.cfg" % _tmp.size())
 	_tmp.append(path)
 	var d := UserSettings.load_from("map_table", "frame", path)
 	assert_eq(d.theme, "map_table", "a missing file gives the defaults")
@@ -213,7 +214,7 @@ func test_user_settings_round_trip_to_a_temp_path() -> void:
 
 
 func test_user_settings_keep_foreign_keys() -> void:
-	var path := "user://pl_test_settings_keep_%d.cfg" % _tmp.size()
+	var path := SimTestUtil.tmp_path("pl_test_settings_keep_%d.cfg" % _tmp.size())
 	_tmp.append(path)
 	var cf := ConfigFile.new()
 	cf.set_value("other", "x", 7)

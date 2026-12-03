@@ -20,6 +20,7 @@ func after_each() -> void:
 			DirAccess.remove_absolute("%s/%s" % [d, f])
 		DirAccess.remove_absolute(d)
 	_dirs.clear()
+	SimTestUtil.remove_tmp_root_if_empty()
 
 
 func _read(path: String) -> Dictionary:
@@ -34,7 +35,7 @@ func _write(dir: String, rel: String, d: Dictionary) -> void:
 
 
 func _check(mutate: Callable = Callable()) -> PackedStringArray:
-	var dir := "user://data_economy_%d" % _dirs.size()
+	var dir := SimTestUtil.tmp_path("data_economy_%d" % _dirs.size())
 	_dirs.append(dir)
 	var files: Dictionary = {}
 	for rel in ["rules/sim.json", "rules/armour.json", "economy.json", "items.json", "maps/lanes_01.json"]:

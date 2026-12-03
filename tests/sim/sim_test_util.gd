@@ -22,6 +22,27 @@ static func cleanup() -> void:
 	for d in _dirs:
 		_remove_recursive(d)
 	_dirs.clear()
+	remove_tmp_root_if_empty()
+
+
+## A scratch path in `user://` for a test file or directory: `user://pl_tests_<process id>/<name>` (the folder is created). `user://`
+## is shared by every worktree and every running `tools/test.sh`, so two test runs at the same time must never share a path (B266);
+## the process id keeps them apart. [param name] is one path segment, unique within a run (the callers number theirs).
+static func tmp_path(name: String) -> String:
+	var root := _tmp_root()
+	DirAccess.make_dir_recursive_absolute(root)
+	return root + "/" + name
+
+
+## Removes this process's `user://pl_tests_<process id>` folder when nothing is left in it (call after removing the scratch paths).
+static func remove_tmp_root_if_empty() -> void:
+	var root := _tmp_root()
+	if DirAccess.dir_exists_absolute(root) and DirAccess.get_files_at(root).is_empty() and DirAccess.get_directories_at(root).is_empty():
+		DirAccess.remove_absolute(root)
+
+
+static func _tmp_root() -> String:
+	return "user://pl_tests_%d" % OS.get_process_id()
 
 
 static func base_gun() -> Dictionary:
@@ -74,7 +95,7 @@ static func base_map() -> Dictionary:
 ## setting `gun`). `ai/abilities.json` and `ai/builds.json` are the fixture copies too.
 static func new_db(opts: Dictionary = {}) -> DataDB:
 	_counter += 1
-	var dir := "user://pl_sim_test_%d" % _counter
+	var dir := tmp_path("pl_sim_test_%d" % _counter)
 	_remove_recursive(dir)
 	_dirs.append(dir)
 	var sim := _read(FIXTURE_RULES + "sim.json")

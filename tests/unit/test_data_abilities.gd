@@ -17,7 +17,7 @@ func after_each() -> void:
 
 
 func _copy_fixture() -> String:
-	var dst := "user://pl_test_ability_data_%d" % _tmp_dirs.size()
+	var dst := SimTestUtil.tmp_path("pl_test_ability_data_%d" % _tmp_dirs.size())
 	_remove_recursive(dst)
 	_copy_recursive(FIXTURE, dst)
 	_tmp_dirs.append(dst)

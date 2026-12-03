@@ -30,6 +30,7 @@ static func cleanup() -> void:
 	for d in _dirs:
 		SimTestUtil._remove_recursive(d)
 	_dirs.clear()
+	SimTestUtil.remove_tmp_root_if_empty()
 
 
 ## The LIVE `res://data` loaded (content tests that pin live data on purpose only; rule tests use [method snapshot_db]).
@@ -78,7 +79,7 @@ static func _edited_db(mutate: Callable, root: String) -> DataDB:
 
 static func _edited_load(mutate: Callable, root: String) -> Dictionary:
 	_counter += 1
-	var dir := "user://pl_econ_test_%d" % _counter
+	var dir := SimTestUtil.tmp_path("pl_econ_test_%d" % _counter)
 	SimTestUtil._remove_recursive(dir)
 	_dirs.append(dir)
 	var files: Dictionary = {}

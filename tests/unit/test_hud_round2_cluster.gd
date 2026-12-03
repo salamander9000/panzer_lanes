@@ -19,6 +19,7 @@ func after_each() -> void:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
 	_tmp.clear()
+	SimTestUtil.remove_tmp_root_if_empty()
 
 
 func _skin(theme_id: String = "") -> HudSkin:
@@ -240,7 +241,7 @@ func test_a_name_that_fits_nowhere_is_clipped_at_the_floor_not_shrunk() -> void:
 # --- toggles and saved settings ----------------------------------------------------------------------------------------------
 
 func _tmp_path(tag: String) -> String:
-	var p := "user://pl_test_round2_%s_%d.cfg" % [tag, _tmp.size()]
+	var p := SimTestUtil.tmp_path("pl_test_round2_%s_%d.cfg" % [tag, _tmp.size()])
 	_tmp.append(p)
 	return p
 

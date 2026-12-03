@@ -33,6 +33,7 @@ func after_each() -> void:
 	for d in _tmp:
 		_remove(d)
 	_tmp.clear()
+	SimTestUtil.remove_tmp_root_if_empty()
 
 
 func _remove(dir: String) -> void:
@@ -55,7 +56,7 @@ func _copy(src: String, dst: String) -> void:
 
 ## A DataDB of the fixture where `mutate` changed the file `rel` (a dictionary).
 func _db_with(rel: String, mutate: Callable) -> DataDB:
-	var dir := "user://pl_loadout_%d" % _tmp.size()
+	var dir := SimTestUtil.tmp_path("pl_loadout_%d" % _tmp.size())
 	_remove(dir)
 	_copy(FIXTURE, dir)
 	_tmp.append(dir)
@@ -392,7 +393,7 @@ func _family_setup(l0: Dictionary, l1: Dictionary = {}) -> MatchSetup:
 
 ## A DataDB of the fixture where several files changed: `rel` -> mutate callable.
 func _db_with_many(muts: Dictionary) -> DataDB:
-	var dir := "user://pl_loadout_many_%d" % _tmp.size()
+	var dir := SimTestUtil.tmp_path("pl_loadout_many_%d" % _tmp.size())
 	_remove(dir)
 	_copy(FIXTURE, dir)
 	_tmp.append(dir)

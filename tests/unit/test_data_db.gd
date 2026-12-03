@@ -22,13 +22,14 @@ func after_each() -> void:
 	for dir in _tmp_dirs:
 		_remove_recursive(dir)
 	_tmp_dirs.clear()
+	SimTestUtil.remove_tmp_root_if_empty()
 
 
 # --- helpers ---------------------------------------------------------------------------------------------------
 
 ## Copy of the valid fixture in user://, returns its path.
 func _copy_fixture() -> String:
-	var dst := "user://pl_test_data_%d" % _tmp_dirs.size()
+	var dst := SimTestUtil.tmp_path("pl_test_data_%d" % _tmp_dirs.size())
 	_remove_recursive(dst)
 	_copy_recursive(FIXTURE, dst)
 	_tmp_dirs.append(dst)
@@ -190,7 +191,7 @@ func test_real_data_dir_loads_clean() -> void:
 
 
 func test_missing_data_dir_is_an_error() -> void:
-	var errors := DataDB.new().load_dir("user://pl_test_no_such_dir")
+	var errors := DataDB.new().load_dir(SimTestUtil.tmp_path("pl_test_no_such_dir"))
 	_assert_error(errors, ["data directory not found"])
 
 
