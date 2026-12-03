@@ -378,10 +378,11 @@ func test_gold_events_make_popups_and_a_refusal_a_toast() -> void:
 		SimEvent.new(5, &"item_refused", {"tank": 0, "slot": 3, "reason": "empty_slot"}),
 	]
 	hud.on_step(ev)
-	assert_eq(hud._lines.size(), 1, "only the own tank's gold")
+	var cluster: TankCluster = duel._hud.cluster()
+	cluster.on_step(ev)   # the Hud hands the same events to the cluster: its gold line takes the non-wave gold
+	assert_eq(cluster._lines.size(), 1, "only the own tank's gold, and not the wave gold (that floats in the world)")
 	assert_eq(hud._world.size(), 1)
 	assert_eq(toasts, ["That tier is still locked"], "an empty slot makes no toast")
-	assert_eq(EconomyHud.tank_line(_db, duel._match.state.tanks[0], "%s T%d %s"), "%s T0 light" % _db.tank("stuart")["name"])
 
 
 func test_tier_unlock_notice_comes_with_the_clock() -> void:

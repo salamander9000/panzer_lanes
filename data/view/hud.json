@@ -93,33 +93,31 @@
   },
   "reload_ring": {
     "radius_px": 34,
-    "width_px": 4,
+    "width_px": 2,
     "bg_color": [0, 0, 0, 0.5],
-    "ready_alpha": 0.55,
-    "pip_px": 4,
-    "pip_gap_px": 5,
-    "pips_dy_px": 13
+    "track_alpha": 0.18,
+    "loading_color": [1, 0.74, 0.2, 0.95],
+    "mag_text_size": 14,
+    "mag_dx_px": 8,
+    "mag_dy_px": 5
   },
-  "enemy_bar": {
-    "width_px": 96,
-    "height_px": 9,
-    "above_m": 3.4,
-    "bg": [
-      0,
-      0,
-      0,
-      0.6
-    ],
-    "fill": [
-      0.9,
-      0.25,
-      0.2,
-      1.0
-    ],
-    "name_size": 14,
-    "fade_near_px": 90,
-    "fade_far_px": 190,
-    "fade_min_alpha": 0.12
+  "hp_bar": {
+    "note": "The HP bar over every visible tank except your own, always on (ADR 0048; game/ui/info_plates_layer.gd, pure parts in info_plates.gd): a fixed-size bar (the same width and height for every tank), the fill in the team colour of the HUD skin (ally / enemy), a dark track, a thin divider every divider_step_hp HP and a stronger one every strong_divider_step_hp (Dota-style) across the WHOLE bar (divider_color on the filled part, empty_divider_color on the empty part, so lost HP stays countable), no name, no numbers. The bar is drawn in whole device pixels: width and height rounded to integers at every window size, the dividers on rounded pixel boundaries (segments differ by at most one pixel). It never fades under the reticle: a bar that would sit on the reticle ring or its text is moved above it (reticle_gap_px). The bar sits gap_px above the tank's top (above_m above the turret top). The 'HP bars' setting (pause menu, saved in user settings, Hud.set_hp_bars) turns the bars off; Alt still shows the plates. Pixels at 1920x1080.",
+    "width_px": 84,
+    "height_px": 8,
+    "above_m": 0.3,
+    "gap_px": 7,
+    "track_color": [0, 0, 0, 0.72],
+    "border_px": 1,
+    "border_color": [0, 0, 0, 0.9],
+    "divider_step_hp": 100,
+    "strong_divider_step_hp": 1000,
+    "divider_color": [0, 0, 0, 0.75],
+    "empty_divider_color": [1, 1, 1, 0.45],
+    "divider_px": 1,
+    "strong_divider_color": [1, 1, 1, 0.92],
+    "strong_divider_px": 2,
+    "reticle_gap_px": 4
   },
   "hit_marker": {
     "duration_s": 0.9,
@@ -149,6 +147,7 @@
     "lift_m": 0.5,
     "stack_step_px": 24,
     "stack_radius_m": 4,
+    "max_stack": 4,
     "outline_px": 4,
     "tick_px": 4,
     "tick_gap_px": 4,
@@ -172,35 +171,6 @@
     "unseen_text": "?",
     "line": "{from} -> {to}   {part} {face}   {result}",
     "generic_line": "{from} -> {to}   {result}"
-  },
-  "stat_cards": {
-    "note": "ALT stats cards above every drawn tank while show_stats (Alt) is held (or --show-stats): name + HP, configuration / kit / engine names, the gun name, the effective armour front / side / rear square-on (plate slope only; an enemy's values are coloured by what YOUR gun does to that face at the current distance: pen / partial / none = chip or ricochet), and the tank's gun pen at the distance to your tank (your own card: to the aim point) with damage; a magazine gun adds a line (rounds x damage per round, interval, clip reload, magazine_template) and a casemate its arc (casemate_template). offset_px = px above the enemy bar line; gap_px between cards pushed apart; sizes in px at the 1080p base.",
-    "offset_px": 30,
-    "gap_px": 6,
-    "pad_px": 7,
-    "min_width_px": 200,
-    "line_height": 1.3,
-    "font_size": 15,
-    "title_size": 17,
-    "small_size": 13,
-    "border_px": 2,
-    "bg_color": [0.03, 0.04, 0.05, 0.82],
-    "border_color": [1, 1, 1, 0.35],
-    "text_color": [0.95, 0.95, 0.95, 1.0],
-    "dim_color": [0.7, 0.72, 0.75, 1.0],
-    "own_title_color": [0.45, 0.75, 1.0, 1.0],
-    "ally_title_color": [0.55, 0.85, 0.95, 1.0],
-    "enemy_title_color": [1.0, 0.5, 0.45, 1.0],
-    "verdict_colors": {
-      "pen": [0.3, 0.95, 0.35, 1.0],
-      "partial": [1.0, 0.9, 0.2, 1.0],
-      "none": [1.0, 0.35, 0.3, 1.0]
-    },
-    "armour_label": "Armour",
-    "face_labels": {"front": "F", "side": "S", "rear": "R"},
-    "gun_template": "{gun}: pen {pen} mm · dmg {damage}",
-    "magazine_template": "Magazine {rounds} × {damage} dmg · every {interval} s · clip reload {reload} s",
-    "casemate_template": "Casemate, arc ±{arc}°"
   },
   "forward_marker": {
     "note": "A chevron on the ground ahead of the own tank's nose (turns with the hull, hidden when dead): which way the hull points, also when standing still. size_m = chevron length, thickness_m = arm width, ahead_m = gap beyond the nose (clear of the nose outline), height_m above the ground, min_px = never shorter than this on screen (zoomed out), outline_color / outline_extra_m = a dark rim that grows the chevron by this much on every side so it reads on light and dark ground. enabled false removes it. (Playtest: 0.5 alpha, 1.4 m, 0.8 m ahead was too faint and hid under the aim line and the nose outline.)",
@@ -322,18 +292,16 @@
     "update_hz": 10
   },
   "tank_marker": {
-    "note": "Far-zoom readability: when a tank's hull is shorter than min_px on screen (1080p base units), a team-coloured square of size_px is drawn on it, fading in over fade_px below min_px. Own = blue, allies = blue, visible enemies = red.",
+    "note": "Far-zoom readability: when a tank's hull is shorter than min_px on screen (1080p base units), a team-coloured square of size_px is drawn on it, fading in over fade_px below min_px. Allies blue, visible enemies red; the own tank has none (ADR 0048).",
     "min_px": 40,
     "fade_px": 12,
     "size_px": 14,
     "outline_px": 2,
     "outline_color": [0, 0, 0, 0.85],
-    "own_color": [0.35, 0.65, 1, 1.0],
     "ally_color": [0.3, 0.55, 0.95, 1.0],
     "enemy_color": [1, 0.25, 0.2, 1.0]
   },
   "spawn_shield": {"note": "B193 (Hud._draw_spawn_shields): the ring on the ground round every spawn protected tank that is drawn (own, allied, seen enemy), wider than the own ring. pad_m = metres beyond the hull radius.", "pad_m": 2.0, "width_px": 3, "segments": 40, "color": [0.82, 0.97, 1.0, 0.9]},
-  "own_marker": {"note": "The own tank on the ground (Hud._draw_own_ring): a ring in the own-team colour (skin `own`) round the hull, the same in every theme, so the tank reads among allies and half-tracks. pad_m = metres beyond the hull radius.", "pad_m": 0.8, "width_px": 3, "segments": 40, "alpha": 0.9},
   "sight_ring": {
     "note": "Subtle ring on the ground at the own tank's sight range (vision_m). width_m is the ring's width in metres; it never gets thinner than min_px on screen.",
     "color": [1, 1, 1, 0.22],
@@ -355,50 +323,51 @@
     "flash_scale": 1.6
   },
   "hit_direction": {
-    "note": "A hit on the own tank from a shooter the team does not see: a red arc of arc_deg half-angle at radius_px around the own tank, on the side the shell came from (the shell's flight direction reversed, not the shooter's real position), fading over duration_s.",
-    "radius_px": 150,
-    "arc_deg": 22,
-    "width_px": 10,
-    "arrow_px": 18,
+    "note": "The 'you got hit' flash (ADR 0048, point 13): a hit on the own tank from an enemy shooter (a tank or a wave unit, seen or not) draws a flash on the screen edge towards where the shell came from (the shell's flight reversed): a bright bar of length_px x thickness_px on the screen edge (inset margin_px) and a glow of depth_px fading inwards, in color, for duration_s (alpha falls linearly). A second hit within the time adds a second flash.",
+    "margin_px": 6,
+    "length_px": 260,
+    "thickness_px": 10,
+    "depth_px": 150,
     "color": [1, 0.2, 0.15, 0.95],
-    "duration_s": 1.8
+    "duration_s": 0.8
   },
   "info_plates": {
-    "note": "Always-on info plates over every drawn tank except your own (game/ui/info_plates.gd content + layout, info_plates_layer.gd drawing; ADR 0043, concept design/concepts/hud_redesign_ww2_2026-12-01). Pixels at the 1920x1080 base (the 1440p mockup x 0.75). default_mode = full | compact | off at the start (pause menu 'Info plates', CLI --info-plates=). Full plate: top line in the team colour (tank_marker ally / enemy colour), name (short_names by tank id, else the data name cut to name_max_chars) tinted with the name_tag colour, the gun's flat pen and damage per shot (per round for a magazine gun), HP as grey segments (one per hp_per_segment HP, one per big_hp_per_segment above big_hp_threshold max HP) with the HP number, and the armour F / S / R in mm (effective square-on, the numbers of the ALT cards). An ENEMY's armour numbers are coloured by what your gun does to that face (stat_cards.verdict_colors: green pen, yellow partial, red = no pen, which also gets a strike-through). Penetration is flat (ADR 0045), so the colours do not change with the distance. Compact plate: segments + HP number only. The content is rebuilt update_hz times a second and cached; every frame only the positions are projected. Crowding: follow camera at zoom >= far_zoom (third person: tanks farther than third_person_compact_m) draw compact plates; the aimed tank (the one the aim line is on, else the nearest to the reticle within aimed_radius_px) always has the full plate, drawn on top with a white border; a plate that would cover your own tank (own_clear_pad_px) flips below its tank; of two overlapping plates the one farther from the reticle collapses to compact, then moves up (down for a flipped one) by stack_gap_px steps; a plate under the cursor / reticle fades to cursor_fade_alpha. While the ALT cards show, the plates are hidden. The plates replace the enemy HP bar and the bot name tags over the tanks; blinded_lift_px lifts the BLINDED tag above the plate. Floating hit text (CHIP, PARTIAL, PEN ...) that would print over a plate moves sideways beside it, hit_text_gap_px from the plate.",
-    "default_mode": "full",
+    "note": "Alt (show_stats held) plates over every drawn tank except your own (game/ui/info_plates.gd content + layout, info_plates_layer.gd drawing; ADR 0048, which replaced the always-on plates of ADR 0043). Pixels at the 1920x1080 base. Plate: top line in the team colour, row 1 the tank's name (short_names by tank id, else the data name cut to name_max_chars) in the team tint and its top speed (speed_format, km/h), row 2 the HP bar of hp_bar (same size as the bar over the tank) with the HP number, row 3 the armour F / S / R in effective mm square-on (an ENEMY's numbers are coloured by what your gun does to that face: verdict_colors green pen, yellow partial, red = no pen, which also gets a strike-through; penetration is flat, ADR 0045, so the colours do not change with the distance), row 4 PEN and DMG of the tank's own gun (flat pen, damage per shot, per round for a magazine gun). All numbers come from TankStats. The content is rebuilt update_hz times a second and cached; every frame only the positions are projected. Crowding: of two overlapping plates the one farther from the reticle collapses to the compact plate (bar + HP number), then moves up (down for a flipped one) by stack_gap_px steps; a plate that would cover your own tank (own_clear_pad_px) flips below its tank; no plate covers the reticle ring and its text or the threat cue ring round your hull (B196). The aimed tank (the one the aim line is on, else the nearest to the reticle within aimed_radius_px) keeps the full plate, drawn on top with a white border. Floating hit text that would print over a plate moves sideways beside it, hit_text_gap_px from the plate. blinded_lift_px lifts the BLINDED tag above the plate.",
     "update_hz": 10,
-    "far_zoom": 0.7,
-    "third_person_compact_m": 45,
-    "hp_per_segment": 100,
-    "big_hp_threshold": 800,
-    "big_hp_per_segment": 200,
     "name_max_chars": 12,
     "above_m": 0.3,
     "gap_px": 7,
     "stack_gap_px": 3,
     "aimed_radius_px": 80,
-    "cursor_fade_alpha": 0.4,
-    "cursor_fade_pad_px": 8,
     "own_clear_pad_px": 4,
-    "blinded_lift_px": 50,
+    "blinded_lift_px": 84,
     "hit_text_gap_px": 8,
     "pad_px": 5,
-    "row_gap_px": 2,
+    "row_gap_px": 3,
     "top_line_px": 2,
     "aimed_border_px": 2,
     "name_size": 13,
     "num_size": 14,
     "compact_num_size": 13,
     "min_width_px": 96,
-    "seg_w_px": 8,
-    "seg_h_px": 5,
-    "seg_gap_px": 1.5,
-    "compact_seg_w_px": 6,
-    "compact_seg_h_px": 5,
+    "label_gap_px": 3,
+    "group_gap_px": 10,
     "strike_px": 1.5,
-    "shell_px": 7,
     "min_text_px": 10,
     "notch_px": 6,
+    "pen_label": "PEN",
+    "dmg_label": "DMG",
+    "speed_format": "%d km/h",
+    "face_labels": {
+      "front": "F",
+      "side": "S",
+      "rear": "R"
+    },
+    "verdict_colors": {
+      "pen": [0.3, 0.95, 0.35, 1.0],
+      "partial": [1.0, 0.9, 0.2, 1.0],
+      "none": [1.0, 0.35, 0.3, 1.0]
+    },
     "colors": {
       "aimed_border": [1, 1, 1, 0.95]
     },
@@ -525,7 +494,7 @@
       "secondary_gun": {"shape": "bullet"}
     }
   },
-  "blinded_tag": {"text": "BLINDED", "font_size": 20, "color": [1, 0.6, 0.25, 1], "offset_px": 44, "show_time": true},
+  "blinded_tag": {"text": "BLINDED", "font_size": 20, "color": [1, 0.6, 0.25, 1], "offset_px": 10, "show_time": true},
   "blind_overlay": {
     "dim_color": [0, 0, 0, 0.38],
     "vignette_color": [0.02, 0.02, 0.04, 0.92],

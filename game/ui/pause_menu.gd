@@ -4,7 +4,8 @@ extends PanelContainer
 ## level; changing it restarts), back to the start panel, quit. With sandbox settings ([method setup]) the tank
 ## sandbox ([SandboxPanel]) sits to the right and "Apply" restarts with the chosen loadouts, crews and switches.
 ## Emits signals; the duel applies them. The HUD theme and width are the exception: they act on the shared [HudSkin] directly
-## (live, no restart) and are saved ([UserSettings]).
+## (live, no restart) and are saved ([UserSettings]); the three view switches (HP bars, threat cue, armour outline) are signals the duel
+## applies and saves.
 
 signal resume_requested
 signal restart_requested
@@ -13,10 +14,12 @@ signal camera_changed(index: int)
 signal reverse_inverted_changed(on: bool)
 ## The spread preview mode picked (a [SpreadPreview] mode text; view only, no restart).
 signal spread_preview_changed(mode: String)
-## The info plates mode picked (an [InfoPlates] mode; view only, no restart).
-signal info_plates_changed(mode: String)
-## The threat cue switched (view only).
+## The HP bars over the tanks switched (view only, no restart; ADR 0048). Saved by the duel ([UserSettings]).
+signal hp_bars_changed(on: bool)
+## The threat arrowheads round the own tank switched (view only, default off). Saved by the duel.
 signal threat_cue_changed(on: bool)
+## The coloured armour outline on the own hull switched (view only, default off). Saved by the duel.
+signal armour_outline_changed(on: bool)
 ## The aim leash switch changed (ADR 0048; the duel applies and stores it).
 signal aim_leash_changed(on: bool)
 signal opponent_changed(opponent: String)
@@ -30,8 +33,9 @@ var _camera: OptionButton = OptionButton.new()
 var _reverse: CheckButton = CheckButton.new()
 var _spread: OptionButton = OptionButton.new()
 var _spread_modes: Array[String] = []   # the mode text of each entry of _spread
-var _plates: OptionButton = OptionButton.new()
+var _hp_bars: CheckButton = CheckButton.new()
 var _threat: CheckButton = CheckButton.new()
+var _outline: CheckButton = CheckButton.new()
 var _leash: CheckButton = CheckButton.new()
 var _opponent: OptionButton = OptionButton.new()
 var _hud_theme: OptionButton = OptionButton.new()
@@ -39,6 +43,9 @@ var _hud_theme_ids: Array[String] = []
 var _hud_width: OptionButton = OptionButton.new()
 var _hud_width_ids: Array[String] = []
 var _seed_label: Label = Label.new()
+var _help: Array[Label] = []   # the wrapped key-help lines at the foot (their height is measured, see [method _measure_help])
+var _row: HBoxContainer = HBoxContainer.new()   # the columns: the menu and the sandbox
+var _footer: VBoxContainer = VBoxContainer.new()   # under both columns, full width: the key help and the seed
 var _sandbox: SandboxPanel = null
 var _dim: ColorRect = ColorRect.new()          # dims everything under the menu (a sibling just before it in the UI layer)
 var _scroll: ScrollContainer = ScrollContainer.new()
@@ -51,11 +58,10 @@ var _safe: Dictionary = {}
 func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = null) -> void:
 	theme = UiTheme.build(menu_cfg)
 	add_theme_stylebox_override("panel", UiTheme.panel_box(menu_cfg))
-	set_anchors_preset(Control.PRESET_CENTER)
-	grow_horizontal = Control.GROW_DIRECTION_BOTH
-	grow_vertical = Control.GROW_DIRECTION_BOTH
+	set_anchors_preset(Control.PRESET_TOP_LEFT)   # placed by [method _fit] in the band between the top strip and the tank cluster
+	PanelDecorOverlay.new().attach(self)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
+	box.add_theme_constant_override("separation", 2)
 	box.custom_minimum_size = Vector2(380, 0)
 	_safe = HudFrame.layout()["pause"]
 	_dim.color = ViewUtil.color(menu_cfg["dim_color"])
@@ -66,12 +72,19 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	add_child(_scroll)
 	var margin := _content
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 22)
+	for side in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 18)
+	for side in ["top", "bottom"]:   # the skin's panel already pads the frame: just enough air here so the scroll never cuts a line
+		margin.add_theme_constant_override("margin_" + side, 8)
 	_scroll.add_child(margin)
-	var row := HBoxContainer.new()
+	var row := _row
 	row.add_theme_constant_override("separation", 22)
-	margin.add_child(row)
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 6)
+	margin.add_child(root)
+	root.add_child(row)
+	root.add_child(_footer)
+	_footer.add_theme_constant_override("separation", 2)
 	row.add_child(box)
 	if db != null and settings != null:
 		var side_box := VBoxContainer.new()
@@ -105,13 +118,15 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	_section(box, "Aim and readability")
 	_spread.item_selected.connect(func(i: int) -> void: spread_preview_changed.emit(_spread_modes[i]))
 	box.add_child(_spread)
-	for m in InfoPlates.MODES:
-		_plates.add_item("Info plates: %s" % m)
-	_plates.item_selected.connect(func(i: int) -> void: info_plates_changed.emit(InfoPlates.MODES[i]))
-	box.add_child(_plates)
+	_hp_bars.text = "HP bars over tanks"
+	_hp_bars.toggled.connect(func(on: bool) -> void: hp_bars_changed.emit(on))
+	box.add_child(_hp_bars)
 	_threat.text = "Threat cue on the own tank"
 	_threat.toggled.connect(func(on: bool) -> void: threat_cue_changed.emit(on))
 	box.add_child(_threat)
+	_outline.text = "Armour outline on the own tank"
+	_outline.toggled.connect(func(on: bool) -> void: armour_outline_changed.emit(on))
+	box.add_child(_outline)
 	_leash.text = "Aim leash: the cursor stays within the gun's range"
 	_leash.toggled.connect(func(on: bool) -> void: aim_leash_changed.emit(on))
 	box.add_child(_leash)
@@ -130,17 +145,19 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	box.add_child(_button("Quit", func() -> void: quit_requested.emit()))
 	for line: String in menu_cfg["help_lines"]:   # the keys the old bottom-left controls line used to show
 		var help := Label.new()
-		help.text = line
+		help.text = keep_items_whole(line)
 		help.add_theme_font_size_override("font_size", int(menu_cfg["seed_font_size"]))
 		help.modulate = Color(1, 1, 1, 0.7)
 		help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		help.custom_minimum_size = Vector2(380, 0)
-		box.add_child(help)
+		_footer.add_child(help)
+		_help.append(help)
+	_measure_help()
 	_seed_label.add_theme_font_size_override("font_size", int(menu_cfg["seed_font_size"]))
 	_seed_label.add_theme_color_override("font_color", ViewUtil.color(menu_cfg["seed_color"]))
 	_seed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(_seed_label)
+	_footer.add_child(_seed_label)
 
 
 func _enter_tree() -> void:
@@ -174,17 +191,46 @@ func _fit_deferred() -> void:
 	_fit.call_deferred()
 
 
-## Keeps the panel inside the safe frame: at most the viewport height minus `pause.safe_px` above and below (clear of the economy panel and the
-## tank cluster), and the width minus `pause.side_safe_px` on both sides; what does not fit scrolls.
+## Gives every wrapped key-help line the height its text needs at the width of the columns (the footer spans both). A wrapping label reports a one-line minimum height until
+## it is laid out, so the panel's size (and the scroll area cut from it) came out too small and the last lines overlapped the seed line and
+## were clipped; measuring the wrapped text up front makes the minimum size right at once. Same font size as before.
+func _measure_help() -> void:
+	for help in _help:
+		var font := help.get_theme_font("font")
+		var fs := help.get_theme_font_size("font_size")
+		var w := maxf(help.custom_minimum_size.x, _row.get_combined_minimum_size().x)   # it fills the width of the columns above it
+		var h := font.get_multiline_string_size(help.text, HORIZONTAL_ALIGNMENT_CENTER, w, fs, -1,
+				TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y
+		help.custom_minimum_size = Vector2(help.custom_minimum_size.x, ceilf(h) + 2.0)
+
+
+## A key-help line that can only wrap at its `|` separators: the spaces inside each item become no-break spaces, so "Q / E abilities" or
+## "Esc this menu" never splits and leaves an orphan word on a line of its own.
+static func keep_items_whole(line: String) -> String:
+	var items := PackedStringArray()
+	for item in line.split("|"):
+		items.append(item.strip_edges().replace(" ", "\u00a0"))
+	return "  |  ".join(items)
+
+
+## Places the panel in the band between the top strip (`pause.safe_px`) and the tank cluster (`pause.safe_bottom_px` above the frame bottom):
+## at most the band's height and the frame's width minus `pause.side_safe_px` on both sides, centred in the band on whole pixels; what does
+## not fit scrolls. It never covers the cluster.
 func _fit() -> void:
 	if not is_inside_tree() or _safe.is_empty():
 		return
 	var vp := get_viewport_rect().size
+	_measure_help()   # a skin switch changes the font: the wrapped lines are measured again
 	var need := _content.get_combined_minimum_size()
 	var frame := HudFrame.rect_for(vp, HudSkin.shared().width, HudFrame.aspect_of(HudFrame.layout()))
 	var chrome := get_theme_stylebox("panel").get_minimum_size()   # the frame's own margins add to the scroll area
-	var cap := Vector2(frame.size.x - 2.0 * float(_safe["side_safe_px"]), vp.y - 2.0 * float(_safe["safe_px"])) - chrome
+	var band := vp.y - float(_safe["safe_px"]) - float(_safe["safe_bottom_px"])
+	var cap := Vector2(frame.size.x - 2.0 * float(_safe["side_safe_px"]), band) - chrome
 	_scroll.custom_minimum_size = Vector2(minf(need.x, cap.x), minf(need.y, cap.y))
+	var s := UiPixels.scale_of(self)
+	var total := _scroll.custom_minimum_size + chrome   # the panel's size: the scroll area and the frame's margins
+	size = Vector2.ZERO   # shrink to the content
+	position = Vector2(UiPixels.snap((vp.x - total.x) * 0.5, s), UiPixels.snap(float(_safe["safe_px"]) + (band - total.y) * 0.5, s))
 
 
 ## Fills the spread preview choice from `hud.json` `spread_preview.presets` (entries `{mode, label}`).
@@ -207,10 +253,11 @@ func sync_spread(mode: String) -> void:
 	_spread.select(_spread_modes.find(mode))
 
 
-## Shows the info plates mode and the threat cue switch in their controls (no signal).
-func sync_readability(plates_mode: String, threat_cue_on: bool) -> void:
-	_plates.select(maxi(InfoPlates.MODES.find(plates_mode), 0))
+## Shows the HP bars, threat cue and armour outline switches in their controls (no signal).
+func sync_readability(hp_bars_on: bool, threat_cue_on: bool, armour_outline_on: bool) -> void:
+	_hp_bars.set_pressed_no_signal(hp_bars_on)
 	_threat.set_pressed_no_signal(threat_cue_on)
+	_outline.set_pressed_no_signal(armour_outline_on)
 
 
 ## Shows the aim leash switch in its control (no signal).
@@ -250,7 +297,7 @@ func _set_hud(theme_choice: String, width_choice: String) -> void:
 	var skin := HudSkin.shared()
 	skin.set_choice(theme_choice)
 	skin.set_width(width_choice)
-	var us := UserSettings.new()
+	var us := UserSettings.load_from(skin.choice, skin.width)   # keeps the saved view switches
 	us.theme = skin.choice
 	us.width = skin.width
 	us.save_to()
@@ -263,7 +310,7 @@ func _section(box: VBoxContainer, title: String) -> void:
 	l.add_theme_font_override("font", HudSkin.shared().font("label"))
 	l.add_theme_font_size_override("font_size", 13)
 	l.modulate = Color(1, 1, 1, 0.65)
-	l.custom_minimum_size = Vector2(0, 18)
+	l.custom_minimum_size = Vector2(0, 16)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	box.add_child(l)
 
@@ -271,6 +318,6 @@ func _section(box: VBoxContainer, title: String) -> void:
 func _button(text: String, on_press: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(0, 32)
+	b.custom_minimum_size = Vector2(0, 30)
 	b.pressed.connect(on_press)
 	return b

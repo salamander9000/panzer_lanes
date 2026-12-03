@@ -36,6 +36,7 @@ var halo_color: Color = Color(0, 0, 0, 0.85)
 
 var _data: Dictionary = {}
 var _fonts: Dictionary = {}       # role -> FontVariation (one instance each, mutated on a switch)
+var _caps: Dictionary = {}        # role -> cap height / font size of the active theme
 var _boxes: Dictionary = {}       # panel name -> StyleBoxTexture (same)
 var _colors: Dictionary = {}      # colour name -> Color of the active theme
 var _minimap: Dictionary = {}     # minimap colour name -> Color of the active theme
@@ -200,6 +201,17 @@ func decor(name: String) -> Variant:
 	return _theme()["decor"][name]
 
 
+## The decoration block [param name] of the active theme (`dashes`, `brackets`), or an empty dictionary when the theme has none.
+func decor_block(name: String) -> Dictionary:
+	return (_theme()["decor"] as Dictionary).get(name, {})
+
+
+## Cap height of font [param role] as a fraction of the font size (`hud_themes.json` `fonts.<role>.cap`, measured from the font file):
+## what text is centred by, so capitals and digits sit in the middle of a plate whatever the font's ascent / descent.
+func cap_ratio(role: String) -> float:
+	return float(_caps.get(role, 0.7))
+
+
 ## Label of the active theme ("Map table / radio", ...).
 func theme_label() -> String:
 	return str(_theme()["label"])
@@ -250,6 +262,7 @@ func _apply() -> void:
 	var fonts: Dictionary = t["fonts"]
 	for role in ROLES:
 		_apply_font(_fonts[role] as FontVariation, fonts[role])
+		_caps[role] = float((fonts[role] as Dictionary).get("cap", 0.7))
 	_colors.clear()
 	for name: String in t["colors"]:
 		_colors[name] = ViewUtil.color(t["colors"][name])

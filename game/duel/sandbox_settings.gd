@@ -484,10 +484,10 @@ static func tank_readout(db: DataDB, seat: Seat, preset: String = RangePresets.D
 	lines.append("%s, HP %d, %s m/s (reverse %s), turn %s deg/s" % [def.role, def.max_hp, num(def.max_fwd_mps),
 		num(def.max_rev_mps), num(rad_to_deg(def.turn_rad_s))])
 	var faces := PackedStringArray()
-	for face: String in ["front", "side", "rear"]:
+	for face: String in ["front", "side", "rear"]:   # effective mm square-on (the plate's slope counted): the numbers of the Alt plate and the cluster
 		if def.plates.has(face):
-			faces.append("%s %s" % [face, num((def.plates[face] as Vector2).x)])
-	lines.append("armour mm: %s, roof %s" % [", ".join(faces), num(def.roof_mm)])
+			faces.append("%s %d" % [face, roundi(float(Armour.expected(def.gun, 0.0, def, face, 0.0, rules.armour)["effective_mm"]))])
+	lines.append("armour mm (effective, square-on): %s, roof %s" % [", ".join(faces), num(def.roof_mm)])
 	lines.append("Gun: " + gun_line(db, seat.gun, false, preset))
 	lines.append("Sight %s m, gun range %s m" % [num(def.vision_m), num(def.gun.max_range_m)])
 	lines.append("Kit: " + kit_line(db, seat.kit))

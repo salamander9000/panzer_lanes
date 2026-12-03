@@ -20,6 +20,9 @@ var skin: HudSkin = null
 var frame: Rect2 = Rect2()
 ## Seconds since the last [method _poll].
 var since_poll: float = 0.0
+## Screen pixels per canvas unit (4/3 at 2560x1440 and 3440x1440, 1 at 1920x1080): panels, plates and strokes are snapped to whole
+## screen pixels with it ([UiPixels]); refreshed on every relayout.
+var px_scale: float = 1.0
 
 var _static: Control = Control.new()
 var _fade_boxes: Dictionary = {}   # key -> StyleBoxTexture copy with its own tint (a panel drawn at a fading alpha)
@@ -55,6 +58,8 @@ func _exit_tree() -> void:
 func _enter_tree() -> void:
 	if skin != null and not skin.changed.is_connected(_on_skin_changed):
 		skin.changed.connect(_on_skin_changed)
+	if skin != null and not is_equal_approx(UiPixels.scale_of(self), px_scale):   # now in a viewport with its own scale
+		_relayout_all.call_deferred()
 
 
 func _process(delta: float) -> void:
@@ -93,6 +98,7 @@ func invalidate() -> void:
 func _relayout_all() -> void:
 	if skin == null:
 		return
+	px_scale = UiPixels.scale_of(self)
 	frame = HudFrame.rect_for(size, skin.width, HudFrame.aspect_of(layout_data))
 	_relayout()
 	invalidate()
@@ -147,9 +153,12 @@ func _draw_static(_c: CanvasItem) -> void:
 
 # --- helpers ---------------------------------------------------------------------------------------------------------------
 
-## Draws the skin's panel [param panel_name] filling [param rect] on [param c].
+## Draws the skin's panel [param panel_name] filling [param rect] on [param c], the edges on whole screen pixels, with the theme's code-drawn
+## decoration ([PanelDecor]: the German dash row, the Allied brackets) for the panels that carry it.
 func box(c: CanvasItem, panel_name: String, rect: Rect2) -> void:
-	c.draw_style_box(skin.panel(panel_name), rect)
+	var r := UiPixels.snap_rect(rect, px_scale)
+	c.draw_style_box(skin.panel(panel_name), r)
+	PanelDecor.draw(c, skin, panel_name, r, px_scale)
 
 
 ## Draws panel [param panel_name] at opacity [param a] (a private copy of the style per [param slot], created once, tinted per
@@ -162,7 +171,7 @@ func box_a(c: CanvasItem, panel_name: String, rect: Rect2, a: float, slot: int =
 		sb = src.duplicate() as StyleBoxTexture
 		_fade_boxes[key] = sb
 	sb.modulate_color = Color(src.modulate_color.r, src.modulate_color.g, src.modulate_color.b, src.modulate_color.a * a)
-	c.draw_style_box(sb, rect)
+	c.draw_style_box(sb, UiPixels.snap_rect(rect, px_scale))
 
 
 ## Text without a halo (on a panel). [param role] = a font role of the skin.
@@ -177,6 +186,50 @@ func put_halo(c: CanvasItem, role: String, pos: Vector2, text: String, font_size
 	var f := skin.font(role)
 	c.draw_string_outline(f, pos, text, align, width, font_size, outline, skin.halo_color)
 	c.draw_string(f, pos, text, align, width, font_size, color)
+
+
+## A key plate on [param rect] (an odd square, whole pixels): the theme's `decor.badge`: "square" = a black block with a 1 px keyline (German),
+## "round" = an antialiased disc with a dark rim (Allied), "texture" = the skin's `key_badge` nine-patch (map table). Returns the plate's rect.
+func key_plate(c: CanvasItem, rect: Rect2) -> Rect2:
+	var kind := str(skin.decor("badge"))
+	var r := UiPixels.odd_square(rect, px_scale)
+	var line := UiPixels.stroke(1.0, px_scale)
+	match kind:
+		"square":
+			c.draw_rect(r, skin.color("ink"))
+			frame_rect(c, r.grow(-UiPixels.stroke(2.0, px_scale)), line, skin.color("line"))
+		"round":
+			var ctr := r.get_center()
+			c.draw_circle(ctr, r.size.x * 0.5, skin.color("ink"), true, -1.0, true)
+			c.draw_circle(ctr, r.size.x * 0.5 - line, skin.color("line"), true, -1.0, true)
+		_:
+			c.draw_style_box(skin.panel("key_badge"), r)
+	return r
+
+
+## A hollow rectangle: four filled bars of [param thick] canvas units inside [param r] (a stroke that stays on whole pixels).
+func frame_rect(c: CanvasItem, r: Rect2, thick: float, color: Color) -> void:
+	c.draw_rect(Rect2(r.position, Vector2(r.size.x, thick)), color)
+	c.draw_rect(Rect2(Vector2(r.position.x, r.end.y - thick), Vector2(r.size.x, thick)), color)
+	c.draw_rect(Rect2(Vector2(r.position.x, r.position.y + thick), Vector2(thick, r.size.y - 2.0 * thick)), color)
+	c.draw_rect(Rect2(Vector2(r.end.x - thick, r.position.y + thick), Vector2(thick, r.size.y - 2.0 * thick)), color)
+
+
+## [param text] centred in [param rect] both ways by its CAP height (capitals and digits: the same margin above and below, whatever the font's
+## ascent and descent), on whole pixels. [param outline] > 0 adds the skin's halo of that width.
+func put_centred(c: CanvasItem, role: String, rect: Rect2, text: String, font_size: int, color: Color, outline: int = 0) -> void:
+	var f := skin.font(role)
+	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
+	var pos := Vector2(UiPixels.centred_x(rect.get_center().x, w, px_scale),
+			UiPixels.cap_baseline(rect.get_center().y, skin.cap_ratio(role), float(font_size), px_scale))
+	if outline > 0:
+		c.draw_string_outline(f, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, outline, skin.halo_color)
+	c.draw_string(f, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, color)
+
+
+## The baseline that puts the cap height of [param role] at [param font_size] on [param centre_y] (see [method UiPixels.cap_baseline]).
+func baseline_for(role: String, centre_y: float, font_size: int) -> float:
+	return UiPixels.cap_baseline(centre_y, skin.cap_ratio(role), float(font_size), px_scale)
 
 
 ## Width of [param text] in the role font (for centring and panel sizes; call it when the text changes, not every frame).

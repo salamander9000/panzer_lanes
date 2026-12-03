@@ -374,7 +374,8 @@ const _HUD_THEME_SCHEMA: Dictionary = {
 	"fonts": "obj",
 	"colors": "obj",
 	"halo_px": "nonneg",
-	"decor": {"knobs": "bool", "dial_scale": "bool", "emblem": "enum:none|balkenkreuz|star"},
+	"decor": {"knobs": "bool", "dial_scale": "bool", "emblem": "enum:none|balkenkreuz|star", "badge": "enum:texture|square|round",
+			"dashes?": "obj", "brackets?": "obj"},
 	"panels": "obj",
 	"minimap": {"ground": "color", "water": "color", "cliff": "color", "building": "color", "wall": "color", "wood": "color",
 			"lane": "color", "border": "color"},
@@ -388,10 +389,18 @@ const _VIEW_HUD_LAYOUT_SCHEMA: Dictionary = {
 	"frame": {"aspect": "vec2", "margin_px": "nonneg"},
 	"cluster": {
 		"baseline_px": "nonneg", "pad_px": "nonneg", "header_px": "nonneg", "row_px": "pos", "section_gap_px": "nonneg",
+		"stats_gap_px": "nonneg", "stats_row_px": "pos",
+		"emblem_art": {"plate_lift": "frac", "rim_frac": "pos", "inset_frac": "nonneg", "cross_frac": "frac", "bar_frac": "frac", "edge_frac": "nonneg", "star_frac": "frac",
+				"star_inner": "frac"},
 		"crew_line_px": "nonneg", "emblem_px": "pos", "emblem_gap_px": "nonneg", "label_size": "int+", "items_label": "str", "hp_tag": "str", "on_text": "str", "passive_text": "str",
 		"hp": {"width_px": "pos", "height_px": "pos", "inset_px": "nonneg", "low_frac": "frac",
-				"num_size": "int+", "tag_size": "int+", "shell_size": "int+"},
-		"ability": {"slot_px": "pos", "gap_px": "nonneg", "name_size": "int+", "time_size": "int+", "lock_size": "int+", "glyph_frac": "pos",
+				"num_size": "int+", "tag_size": "int+", "shell_size": "int+", "ammo_w_px": "pos"},
+		"pick": {"w_px": "pos", "gap_px": "nonneg"},
+		"stats": {"size": "int+", "min_size": "int+", "item_gap_px": "nonneg", "label_gap_px": "nonneg", "labels": "obj", "speed_format": "str", "mag_format": "str"},
+		"gold": {"size": "int+", "gain_size": "int+", "bounty_size": "int+", "min_w_px": "pos", "coin_gap_px": "nonneg", "gain_gap_px": "nonneg",
+				"bounty_text": "str", "alt_bounty": "bool"},
+		"ability": {"slot_px": "pos", "gap_px": "nonneg", "name_size": "int+", "name_min_size": "int+", "short_names": "obj",
+				"glyph_dy": "obj", "label_icon_y_frac": "frac", "label_icon_scale": "pos", "label_foot_px": "nonneg", "time_size": "int+", "lock_size": "int+", "glyph_frac": "pos",
 				"glyph_line_px": "pos", "shade_alpha": "frac", "dim_alpha": "frac", "ready_line_px": "nonneg", "active_line_px": "nonneg"},
 		"items": {"slot_px": "pos", "gap_px": "nonneg", "max_slots": "int+", "name_size": "int+", "count_size": "int+", "time_size": "int+",
 				"tag_size": "int+", "shade_alpha": "frac", "ready_line_px": "nonneg", "active_line_px": "nonneg", "ring_px": "pos",
@@ -402,16 +411,16 @@ const _VIEW_HUD_LAYOUT_SCHEMA: Dictionary = {
 		"flash": {"size": "int+", "above_px": "nonneg", "rise_px": "nonneg"},
 	},
 	"strip": {
-		"height_px": "pos", "pad_px": "nonneg", "dial_top_px": "nonneg", "knob_r_px": "nonneg", "knob_gap_px": "nonneg", "dial_w_px": "pos", "side_w_px": "pos", "gap_px": "nonneg", "label_size": "int+",
+		"height_px": "pos", "pad_px": "nonneg", "dial_inset_px": "nonneg", "dial_scale_px": "nonneg", "dial_row_gap_px": "nonneg", "hq_text_gap_px": "nonneg",
+		"hq_num_nudge_px": "float", "dial_top_px": "nonneg", "knob_r_px": "nonneg", "knob_gap_px": "nonneg", "dial_w_px": "pos", "side_w_px": "pos", "gap_px": "nonneg", "label_size": "int+",
 		"hp_size": "int+", "bar_h_px": "pos", "clock_size": "int+", "sub_size": "int+", "own_labels": "obj", "enemy_label": "str",
 		"dead_color": "color", "skirmish_sub": "str", "wave_text": "str", "wave_over_text": "str",
-		"depot": {"gap_px": "nonneg", "size_px": "pos", "spacing_px": "pos", "label_size": "int+", "arc_px": "pos"},
+		"depot": {"gap_px": "nonneg", "size_px": "pos", "field_inset_px": "nonneg", "spacing_px": "pos", "label_size": "int+", "arc_px": "pos"},
 	},
 	"message": {"top_px": "nonneg", "size": "int+", "pad_x_px": "nonneg", "pad_y_px": "nonneg", "min_w_px": "nonneg", "max_queue": "int+",
 			"min_s": "nonneg", "fade_s": "nonneg", "durations": "obj"},
-	"economy": {"panel_w_px": "pos", "panel_h_px": "pos", "pad_px": "nonneg", "gold_size": "int+", "gain_size": "int+", "label_size": "int+", "tank_size": "int+",
-			"hint_size": "int+", "hint_from_bottom_px": "nonneg"},
-	"pause": {"safe_px": "nonneg", "side_safe_px": "nonneg"},
+	"economy": {"hint_size": "int+", "hint_from_bottom_px": "nonneg"},
+	"pause": {"safe_px": "nonneg", "safe_bottom_px": "nonneg", "side_safe_px": "nonneg"},
 	"feed": {"max_lines": "int+", "gold_format": "str", "duration_s": "pos", "fade_s": "nonneg", "size": "int+", "line_px": "pos", "pad_x_px": "nonneg",
 			"gap_px": "nonneg", "default_minimap_h_px": "nonneg"},
 	"alt": {"width_px": "pos", "feed_w_px": "pos", "gap_px": "nonneg", "pad_px": "nonneg", "title_size": "int+", "size": "int+", "line_px": "pos",
@@ -767,20 +776,12 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"enemy_color": "color",
 	},
 	"info_plates": {
-		"default_mode": "enum:full|compact|off",
 		"update_hz": "pos",
-		"far_zoom": "frac",
-		"third_person_compact_m": "pos",
-		"hp_per_segment": "int+",
-		"big_hp_threshold": "int+",
-		"big_hp_per_segment": "int+",
 		"name_max_chars": "int+",
 		"above_m": "nonneg",
 		"gap_px": "nonneg",
 		"stack_gap_px": "nonneg",
 		"aimed_radius_px": "nonneg",
-		"cursor_fade_alpha": "frac",
-		"cursor_fade_pad_px": "nonneg",
 		"own_clear_pad_px": "nonneg",
 		"blinded_lift_px": "nonneg",
 		"hit_text_gap_px": "nonneg",
@@ -792,19 +793,45 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"num_size": "int+",
 		"compact_num_size": "int+",
 		"min_width_px": "nonneg",
-		"seg_w_px": "pos",
-		"seg_h_px": "pos",
-		"seg_gap_px": "nonneg",
-		"compact_seg_w_px": "pos",
-		"compact_seg_h_px": "pos",
+		"label_gap_px": "nonneg",
+		"group_gap_px": "nonneg",
 		"strike_px": "nonneg",
-		"shell_px": "pos",
 		"min_text_px": "int+",
 		"notch_px": "nonneg",
+		"pen_label": "str",
+		"dmg_label": "str",
+		"speed_format": "str",
+		"face_labels": {
+			"front": "str",
+			"side": "str",
+			"rear": "str",
+		},
+		"verdict_colors": {
+			"pen": "color",
+			"partial": "color",
+			"none": "color",
+		},
 		"colors": {
 			"aimed_border": "color",
 		},
 		"short_names": "obj",
+	},
+	"hp_bar": {
+		"width_px": "pos",
+		"height_px": "pos",
+		"above_m": "nonneg",
+		"gap_px": "nonneg",
+		"track_color": "color",
+		"border_px": "nonneg",
+		"border_color": "color",
+		"divider_step_hp": "int+",
+		"strong_divider_step_hp": "int+",
+		"divider_color": "color",
+		"empty_divider_color": "color",
+		"divider_px": "pos",
+		"strong_divider_color": "color",
+		"strong_divider_px": "pos",
+		"reticle_gap_px": "nonneg",
 	},
 	"threat_cue": {
 		"default_on": "bool",
@@ -836,21 +863,11 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"radius_px": "nonneg",
 		"width_px": "pos",
 		"bg_color": "color",
-		"ready_alpha": "frac",
-		"pip_px": "pos",
-		"pip_gap_px": "nonneg",
-		"pips_dy_px": "float",
-	},
-	"enemy_bar": {
-		"width_px": "pos",
-		"height_px": "pos",
-		"above_m": "pos",
-		"bg": "color",
-		"fill": "color",
-		"name_size": "nonneg",
-		"fade_near_px": "nonneg",
-		"fade_far_px": "nonneg",
-		"fade_min_alpha": "nonneg",
+		"track_alpha": "frac",
+		"loading_color": "color",
+		"mag_text_size": "pos",
+		"mag_dx_px": "float",
+		"mag_dy_px": "float",
 	},
 	"hit_marker": {
 		"duration_s": "pos",
@@ -874,6 +891,7 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"lift_m": "nonneg",
 		"stack_step_px": "nonneg",
 		"stack_radius_m": "nonneg",
+		"max_stack": "int+",
 		"outline_px": "nonneg",
 		"outline_color": "color",
 		"tick_px": "pos",
@@ -892,40 +910,7 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"line": "str",
 		"generic_line": "str",
 	},
-	"own_marker": {"pad_m": "nonneg", "width_px": "pos", "segments": "int+", "alpha": "frac"},
 	"spawn_shield": {"pad_m": "nonneg", "width_px": "pos", "segments": "int+", "color": "color"},
-	"stat_cards": {
-		"offset_px": "nonneg",
-		"gap_px": "nonneg",
-		"pad_px": "nonneg",
-		"min_width_px": "nonneg",
-		"line_height": "pos",
-		"font_size": "pos",
-		"title_size": "pos",
-		"small_size": "pos",
-		"border_px": "nonneg",
-		"bg_color": "color",
-		"border_color": "color",
-		"text_color": "color",
-		"dim_color": "color",
-		"own_title_color": "color",
-		"ally_title_color": "color",
-		"enemy_title_color": "color",
-		"verdict_colors": {
-			"pen": "color",
-			"partial": "color",
-			"none": "color",
-		},
-		"armour_label": "str",
-		"face_labels": {
-			"front": "str",
-			"side": "str",
-			"rear": "str",
-		},
-		"gun_template": "str",
-		"magazine_template": "str",
-		"casemate_template": "str",
-	},
 	"forward_marker": {
 		"enabled": "bool",
 		"size_m": "pos",
@@ -982,7 +967,6 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"size_px": "pos",
 		"outline_px": "nonneg",
 		"outline_color": "color",
-		"own_color": "color",
 		"ally_color": "color",
 		"enemy_color": "color",
 	},
@@ -1005,10 +989,10 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"flash_scale": "pos",
 	},
 	"hit_direction": {
-		"radius_px": "pos",
-		"arc_deg": "pos",
-		"width_px": "pos",
-		"arrow_px": "nonneg",
+		"margin_px": "nonneg",
+		"length_px": "pos",
+		"thickness_px": "pos",
+		"depth_px": "nonneg",
 		"color": "color",
 		"duration_s": "pos",
 	},
@@ -1179,6 +1163,12 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 			"chip": "nonneg",
 			"ricochet": "nonneg",
 		},
+		"own_hit_min": {
+			"pen": "nonneg",
+			"partial": "nonneg",
+			"chip": "nonneg",
+			"ricochet": "nonneg",
+		},
 		"destroyed": "nonneg",
 		"decay_per_s": "pos",
 		"max_offset_m": "nonneg",
@@ -1256,6 +1246,12 @@ const _VIEW_MODELS_SCHEMA: Dictionary = {
 		"grow_min_m": "nonneg",
 		"min_zoom": "frac",
 	},
+	"aim_outline": {
+		"color": "color",
+		"width_px": "pos",
+		"ref_height_px": "pos",
+		"depth_bias": "nonneg",
+	},
 }
 
 const _VIEW_AUDIO_SCHEMA: Dictionary = {
@@ -1302,6 +1298,40 @@ const _VIEW_AUDIO_SCHEMA: Dictionary = {
 		"tank_destroyed": {
 			"files": "strs",
 			"volume_db": "float",
+		},
+		"hit_taken_pen": {
+			"files": "strs",
+			"volume_db": "float",
+			"pitch": "pos",
+		},
+		"hit_taken_bounce": {
+			"files": "strs",
+			"volume_db": "float",
+			"pitch": "pos",
+		},
+		"hit_confirm_pen": {
+			"files": "strs",
+			"volume_db": "float",
+			"pitch": "pos",
+		},
+		"hit_confirm": {
+			"files": "strs",
+			"volume_db": "float",
+			"pitch": "pos",
+		},
+	},
+	"own_hit": {
+		"taken": {
+			"pen": "str",
+			"partial": "str",
+			"chip": "str",
+			"ricochet": "str",
+		},
+		"confirm": {
+			"pen": "str",
+			"partial": "str",
+			"chip": "str",
+			"ricochet": "str",
 		},
 	},
 	"fire_by_caliber_mm": "obj",
@@ -2020,7 +2050,7 @@ func _check_hud_theme_tables(t: Dictionary, rel: String, tp: String) -> void:
 			if not (f is Dictionary):
 				_err(rel, "%s.fonts.%s" % [tp, role], "missing required font role (object {file, weight?, spacing_px?})")
 				continue
-			_check_obj(f, {"file": "str", "weight?": "pos", "spacing_px?": "nonneg", "line_trim_px?": "nonneg"}, rel, "%s.fonts.%s" % [tp, role])
+			_check_obj(f, {"file": "str", "cap?": "pos", "weight?": "pos", "spacing_px?": "nonneg", "line_trim_px?": "nonneg"}, rel, "%s.fonts.%s" % [tp, role])
 			_check_res_file(f.get("file"), rel, "%s.fonts.%s.file" % [tp, role])
 	var colors: Variant = t.get("colors")
 	if colors is Dictionary:
@@ -2577,6 +2607,14 @@ func _check_view_references() -> void:
 	var audio: Variant = _view.get("audio")
 	if audio is Dictionary:
 		var cues: Variant = audio.get("cues")
+		var own_hit: Variant = audio.get("own_hit")
+		if own_hit is Dictionary and audio.get("cues") is Dictionary:
+			for group: String in ["taken", "confirm"]:
+				var by_result: Variant = (own_hit as Dictionary).get(group)
+				if by_result is Dictionary:
+					for result: Variant in by_result:
+						if not (audio["cues"] as Dictionary).has(by_result[result]):
+							_err("view/audio.json", "own_hit.%s.%s" % [group, result], "unknown cue %s (not in cues)" % str(by_result[result]))
 		var by_caliber: Variant = audio.get("fire_by_caliber_mm")
 		if by_caliber is Dictionary:
 			if (by_caliber as Dictionary).is_empty():

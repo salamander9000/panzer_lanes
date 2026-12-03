@@ -103,25 +103,25 @@ func test_pen_scale_and_team_colours_are_the_approved_hud_json_values_in_every_t
 		s.force_theme(id)
 		for k: String in scale:
 			assert_eq(s.color(k), ViewUtil.color(scale[k]), "%s %s" % [id, k])
-		assert_eq(s.color("own"), ViewUtil.color(marker["own_color"]), id)
+		assert_eq(s.color("own"), Color(0.35, 0.65, 1.0, 1.0), "%s: the own-team blue (hud.json tank_marker has no own colour any more: the own tank has no marker, ADR 0048)" % id)
 		assert_eq(s.color("ally"), ViewUtil.color(marker["ally_color"]), id)
 		assert_eq(s.color("enemy"), ViewUtil.color(marker["enemy_color"]), id)
 
 
 # --- faction by side ----------------------------------------------------------------------------------------------
 
-func test_default_is_map_table_and_faction_follows_the_side() -> void:
+func test_default_is_faction_which_follows_the_side_and_map_table_stays_a_choice() -> void:
 	var s := _skin()
-	assert_eq(s.choice, "map_table")
-	assert_eq(s.theme_id, "map_table")
+	assert_eq(s.choice, "faction", "Faction is the default theme (ADR 0048)")
+	assert_eq(s.theme_id, "faction_allied", "before a match the side is allied")
 	s.set_side_of("germany")
-	assert_eq(s.theme_id, "map_table", "the side only matters for the faction choice")
-	assert_true(s.set_choice("faction"))
 	assert_eq(s.theme_id, "faction_german")
 	s.set_side_of("allies")
 	assert_eq(s.theme_id, "faction_allied")
+	assert_true(s.set_choice("map_table"))
+	assert_eq(s.theme_id, "map_table", "the side only matters for the faction choice")
 	s.set_side("german")
-	assert_eq(s.theme_id, "faction_german")
+	assert_eq(s.theme_id, "map_table")
 
 
 func test_unknown_choice_and_side_are_refused() -> void:
@@ -129,7 +129,7 @@ func test_unknown_choice_and_side_are_refused() -> void:
 	assert_false(s.set_choice("neon"))
 	assert_false(s.set_side("martian"))
 	assert_false(s.set_width("wide"))
-	assert_eq(s.theme_id, "map_table")
+	assert_eq(s.theme_id, "faction_allied")
 	assert_eq(s.side, "allied", "before a match the side is allied")
 
 
@@ -161,6 +161,7 @@ func test_switching_mutates_the_shared_font_and_styles_in_place() -> void:
 
 func test_switch_emits_changed_and_back_restores_the_first_look() -> void:
 	var s := _skin()
+	s.set_choice("map_table")   # (Faction is the default; the first look here is the map table)
 	var count := [0]
 	s.changed.connect(func() -> void: count[0] += 1)
 	var margins := s.panel("menu_bg").texture_margin_left

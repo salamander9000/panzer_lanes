@@ -631,3 +631,67 @@ layout from [round 1](../concepts/hud_redesign_2026-12-01/README.md#2-layout-pro
   (the fog mask update dominates the frame).
 - Pause menu: sections Controls and camera / Aim and readability / Opponent / HUD, keys list at the bottom. Start panel,
   pause menu and shop get the skin through [`UiTheme`](../../game/ui/ui_theme.gd); the shop's layout rework waits (ADR 0044).
+
+### ADR 0048: HUD round 2 - HP bars only, stats on Alt, own damage only (2026-12-02)
+
+View only, apart from a read-only prediction helper in `sim/combat/shot_preview.gd`; numbers in `hud.json`, `hud_layout.json`,
+`hud_themes.json`, `models.json` (`aim_outline`), `effects.json` (`shake.own_hit_min`), `audio.json` (`own_hit`), schema in `DataDB`.
+Direction (David): less on screen by default, detail only on request. Tests: `tests/unit/test_info_plates.gd`, `test_tank_stats.gd`,
+`test_hud_round2_cluster.gd`, `test_aim_outline.gd`, `test_readability_hud.gd`, `test_feedback_view.gd`, `test_hud_wiring.gd`,
+`tests/sim/test_shot_preview_creeps.gd`. Evidence: `review/hud_round2_2026-12-02/`.
+
+- **Shared numbers**: [`TankStats.of`](../../game/ui/tank_stats.gd) gives F / S / R effective mm square-on (`Armour.expected`, h = 0) with
+  the verdict of your gun for an enemy, flat pen, base damage (your prepared shot on the own tank, the default ammo elsewhere), top speed
+  km/h and the magazine size. The Alt plate, the cluster's stats line and the loadout readout (start panel / pause, B204: "armour mm
+  (effective, square-on)") all use it, so they agree (Stuart F 45 S 25 R 27 everywhere).
+- **Own damage only** (`HitFeedback.is_own_hit`): floating hit texts and hit-log lines only for shells the own tank fired or took.
+  Other fights show only as HP bars dropping.
+- **HP bars** ([`InfoPlatesLayer`](../../game/ui/info_plates_layer.gd), `hud.json hp_bar`): over every living ally and every enemy in
+  `SightView.seen`, never the own tank: one fixed-size bar (84 x 8 px at the 1080 base) in the skin's ally / enemy colour on a dark
+  track, a thin divider every `divider_step_hp` (100), a stronger one every `strong_divider_step_hp` (1000). No name, no number,
+  never faded. A bar that would touch `Hud.reticle_keepout()` (ring + magazine number) moves above it (B200). Wave units and
+  structures keep `match.unit_bar`. The name tags show only with F3. Esc "HP bars over tanks" (default on, saved), `--hp-bars=on|off`.
+- **Alt held**: the bars become compact plates over every visible tank but the own (its stats are in the cluster): name (team tint)
+  and top speed, bar + HP number, F / S / R (an enemy's coloured pen / partial / none by your gun, none struck through), `PEN n DMG n`.
+  Content rebuilt at 10 Hz only while Alt is held. Crowd rules of ADR 0043 kept (aimed plate first, farther ones collapse to bar + HP
+  then stack, flip below when covering the own tank); no plate covers the reticle box or the own tank grown to the threat ring (B196).
+  The ALT stat cards (`StatCards`, `StatCardsLayer`, gun names, loadout line) are gone, with `hud.json stat_cards`, `enemy_bar`,
+  `own_marker` and the plates' full / compact modes (`--info-plates` became `--hp-bars`).
+- **Bottom cluster** ([`TankCluster`](../../game/ui/tank_cluster.gd), `hud_layout.json cluster.stats` / `gold` / `pick`): a stats row
+  under the HP bar and Q / E: `F 45 S 25 R 27 PEN 64 DMG 55 50 km/h` (rebuilt only when a number changes); a magazine gun shows
+  `AP 7/10` beside the shell kind. Gold (match only) sits in the same row under the item slots: coin, number in the skin's gold, the
+  newest gain line fading; the bounty only while Alt is held. The top-left economy panel is gone (`EconomyHud` keeps wave-gold world
+  popups, the shop hint, toasts and the tier notice). A `pick` rect in the header is reserved for the crew-pick marker (task
+  aim-creeps-crew). Q / E names: 11 px floor, then the condensed font, then `ability.short_names`, then a clip (B201).
+- **Reticle**: the reload ring is 2 px, the skin's pen green when ready, an amber sweep over a faint track while loading; a magazine
+  gun shows `7/10` left of the ring (no pips).
+- **Own tank**: no ground plate (`TankView`) and no ring (`Hud`); allies and enemies keep their ground markers. The spawn-shield ring,
+  the forward chevron, the turret-roof team plate and the sight ring stay.
+- **Aimed target contour** ([`AimOutline`](../../game/view/aim_outline.gd), `models.json aim_outline`): `Hud.aimed_target_changed(kind, id)`
+  (`tank` / `unit` / `structure` with the unit id / `""`; the enemy the prediction is for: visible, enemy, not an immune HQ) puts a red
+  silhouette ring (3 px at 1080, scaled with the screen height) on that one target. Each mesh gets a child shell with smoothed normals
+  (cached per mesh; ~25-40 ms the first time per model, ~1 ms per switch), drawn with a stencil mask pass and a clip-space grown back-face
+  ring pass, so only the outer silhouette shows and no model material is touched (baked, greybox, units, structures, variant parts).
+  Cleared on death and respawn, refreshed on equip. Nothing per frame. Stencil is experimental in Godot 4.7; fallback = the ring without
+  the mask (inner part outlines return).
+- **Prediction on creeps**: `ShotPreview.predict_unit_hit` / `predict_structure_hit` / `predict_any` (read-only, the steps of
+  `Shells._apply_unit_hit` / `_structure_hit`; `Ballistics.fly` now reports face / angle / distance for a unit end too) give the aim
+  line colour and the `PEN 118 % · 96` readout on wave units, bunkers, pillboxes and an open HQ; a shut HQ is `immune` (no colour).
+  Only units in the view (fair view).
+- **Overlay toggles**: Esc "Threat cue on the own tank" and "Armour outline on the own tank", **default off**, saved in
+  `user://settings.cfg` section `view` (`threat_cue`, `armour_outline`, `hp_bars`); `--threat-cue=` / `--armour-outline=` override
+  for one run without saving. Off costs nothing (the outline's 10 Hz refresh is skipped).
+- **Theme**: `hud_themes.json default` = `faction` (a saved choice still wins). Start panel title follows the mode (B205).
+- **"You got hit" cue**: an edge bar toward where the shell came from with a glow fading inward (`hud.json hit_direction`, 0.8 s), for
+  every enemy hit on the own tank; a camera kick with a floor by result (`HitKick`, `effects.json shake.own_hit_min`: pen 0.5 > partial
+  0.4 > ricochet 0.25 > chip 0.15 trauma); a flat "taken" sound (deeper pen thump vs ricochet ting) and, for hits you deal, a light
+  confirm tick (pen / non-pen), all from the existing CC0 clips re-pitched (`audio.json own_hit`, `AudioMath.own_hit_cue`).
+- **Pixel polish of the Faction skins** (critic rounds, `review/hud_round2_2026-12-02/`; rules in
+  [art_style UI polish rules](art_style.md#ui-polish-rules-hud-round-2-2026-12-02)): every panel rect snaps to whole screen pixels
+  ([`UiPixels`](../../game/ui/ui_pixels.gd)); text centred by cap height (`hud_themes.json fonts.<role>.cap`); the Balkenkreuz, the star,
+  the key badges, the depot plates, the dash rows and the corner brackets are drawn in code ([`PanelDecor`](../../game/ui/panel_decor.gd),
+  `TankCluster._draw_emblem`) on odd squares (49 px at 1440, 37 at 1080, mirror-exact); the German clock dial has 6 px clear round its
+  text (strip 66 -> 72 px, clock 27 -> 25); stats, gold, gain and bounty share one baseline; key badges 20 px; the Esc menu sits between
+  the strip and the cluster / minimap and fits 1080 without scrolling (help lines wrap only at `|`). The HP bar works in device pixels
+  (84 x 8 at 1080, 112 x 11 at 1440; segments within 1 px; dividers dark on the fill, light on the empty track). The aimed contour
+  hides the target's ground plate while aimed (scarlet ring, 2 px at 1080 / 3 at 1440, `depth_bias`). The hit flash is one smooth ramp.

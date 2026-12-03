@@ -96,7 +96,7 @@ static func compute_layout(cfg: Dictionary, frame: Rect2, margin: float, match_m
 	var total_w := (dial_w + (side_w + gap) * 2.0 if match_mode else dial_w) + pad * 2.0 + knob_w * 2.0
 	var panel := Rect2(cx - total_w * 0.5, top, total_w, h)
 	var dial_top := float(cfg["dial_top_px"])   # the dial window starts below the panel's top decoration (the German stencil bar)
-	var dial := Rect2(cx - dial_w * 0.5, top + dial_top, dial_w, h - dial_top - pad * 0.5)
+	var dial := Rect2(cx - dial_w * 0.5, top + dial_top, dial_w, h - 2.0 * dial_top)   # the same margin above (clear of the decoration) and below
 	var left := Rect2(dial.position.x - gap - side_w, top + pad, side_w, inner_h)
 	var right := Rect2(dial.end.x + gap, top + pad, side_w, inner_h)
 	return {"panel": panel, "dial": dial, "left": left, "right": right, "knob_l": Vector2(panel.position.x + knob_w * 0.5 + pad * 0.5, top + h * 0.5),
@@ -108,6 +108,9 @@ func _relayout() -> void:
 		return
 	var match_mode := _hq_mode()
 	_lay = compute_layout(_cfg, frame, float(layout_data["frame"]["margin_px"]), match_mode, bool(skin.decor("knobs")))
+	for key: String in ["panel", "dial", "left", "right"]:   # every plate and bar on whole screen pixels
+		_lay[key] = UiPixels.snap_rect(_lay[key], px_scale)
+	_lay["depot_y"] = UiPixels.snap(float(_lay["depot_y"]), px_scale)
 
 
 func _poll() -> void:
@@ -194,13 +197,7 @@ func _draw() -> void:
 	if has_score():
 		big = "%d : %d" % [_score.x, _score.y]
 		sub = str(_cfg["skirmish_sub"]) % [_target, _clock] if _skirmish else _clock
-	var cs := int(_cfg["clock_size"])
-	var ss := int(_cfg["sub_size"])
-	var scale_h := 11.0 if bool(skin.decor("dial_scale")) else 4.0   # the tick scale takes the top of the window
-	var base_y := dial.position.y + scale_h + float(cs) * 0.78 + (0.0 if sub != "" else (dial.size.y - scale_h - float(cs)) * 0.5)
-	put(self, "numbers", Vector2(dial.position.x, base_y), big, cs, dc, HORIZONTAL_ALIGNMENT_CENTER, dial.size.x)
-	if sub != "":
-		put(self, "label", Vector2(dial.position.x, dial.end.y - 6.0), sub.to_upper(), ss, faded(dc, 0.85), HORIZONTAL_ALIGNMENT_CENTER, dial.size.x)
+	_draw_dial_texts(dial, big, sub.to_upper(), dc)
 	if match_mode and _has_hqs:
 		var labels: Dictionary = _cfg["own_labels"]
 		_draw_hq(_lay["left"], str(labels[skin.side]), _own_hp, _own_max, _own_fr, _own_alive, true)
@@ -209,18 +206,46 @@ func _draw() -> void:
 		_draw_depots()
 
 
+## The clock and the line under it inside the dial window: the digits' and the capitals' CAP heights are centred as one block between the
+## window's inner edges (`dial_inset_px` from the keyline / rule, the tick scale of the radio dial counts as more inset on top), the gap
+## between the two rows and both baselines on whole pixels, each line centred on the window's middle pixel column. The German dial's text
+## no longer touches its rule (critic round 1, finding 1).
+func _draw_dial_texts(dial: Rect2, big: String, sub: String, dc: Color) -> void:
+	var s := px_scale
+	var inset := float(_cfg["dial_inset_px"])
+	var scale_h := float(_cfg["dial_scale_px"]) if bool(skin.decor("dial_scale")) else 0.0   # the tick scale takes the top of the window
+	var inner := Rect2(dial.position + Vector2(inset, maxf(inset, scale_h)), dial.size - Vector2(inset * 2.0, maxf(inset, scale_h) + inset))
+	var cs := int(_cfg["clock_size"])
+	var ss := int(_cfg["sub_size"])
+	var cap1 := roundf(skin.cap_ratio("numbers") * float(cs) * s)
+	var cap2 := roundf(skin.cap_ratio("label") * float(ss) * s)
+	var gap := roundf(float(_cfg["dial_row_gap_px"]) * s) if sub != "" else 0.0
+	var total := cap1 + (gap + cap2 if sub != "" else 0.0)
+	var top := roundf(inner.get_center().y * s - total * 0.5)
+	var cx := dial.get_center().x
+	var fn := skin.font("numbers")
+	put(self, "numbers", Vector2(UiPixels.centred_x(cx, fn.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1.0, cs).x, s), (top + cap1) / s), big, cs, dc)
+	if sub != "":
+		var fl := skin.font("label")
+		put(self, "label", Vector2(UiPixels.centred_x(cx, fl.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1.0, ss).x, s), (top + total) / s), sub, ss,
+				faded(dc, 0.85))
+
+
 func _draw_hq(r: Rect2, label: String, hp: int, max_hp: int, frac: float, alive: bool, own: bool) -> void:
 	var col := skin.color("hq_own" if own else "hq_enemy") if alive else ViewUtil.color(_cfg["dead_color"])
 	var ls := int(_cfg["label_size"])
 	var ns := int(_cfg["hp_size"])
-	var bar_h := float(_cfg["bar_h_px"])
-	var base_y := r.position.y + r.size.y - bar_h - 6.0
+	var bar_h := UiPixels.stroke(float(_cfg["bar_h_px"]), px_scale)
+	var base_y := UiPixels.snap(r.position.y + r.size.y - bar_h - float(_cfg["hq_text_gap_px"]), px_scale)
 	var lc := skin.color("hq_own" if own else "hq_enemy")
 	put(self, "label", Vector2(r.position.x, base_y), label, ls, lc, HORIZONTAL_ALIGNMENT_LEFT, r.size.x)
-	put(self, "numbers", Vector2(r.position.x, base_y), "%d / %d" % [hp, max_hp], ns, skin.color("text"), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
+	var num := "%d / %d" % [hp, max_hp]
+	var nw := text_w("numbers", num, ns)
+	# the number's last digit ends on the bar's end: the font's right side bearing is added back (data `hq_num_nudge_px`)
+	put(self, "numbers", Vector2(UiPixels.snap(r.end.x - nw + float(_cfg["hq_num_nudge_px"]), px_scale), base_y), num, ns, skin.color("text"))
 	var track := Rect2(r.position.x, r.end.y - bar_h, r.size.x, bar_h)
 	draw_rect(track, faded(skin.color("ink"), 0.7))
-	var fill := Rect2(track.position, Vector2(track.size.x * frac, bar_h))
+	var fill := UiPixels.snap_rect(Rect2(track.position, Vector2(track.size.x * frac, bar_h)), px_scale)
 	if not own:   # both bars drain away from the clock
 		fill.position.x = track.end.x - fill.size.x
 	draw_rect(fill, col)
@@ -231,7 +256,6 @@ func _draw_depots() -> void:
 	if n == 0:
 		return
 	var cfg: Dictionary = _cfg["depot"]
-	var s := float(cfg["size_px"])
 	var spacing := float(cfg["spacing_px"])
 	var cx := frame.position.x + frame.size.x * 0.5
 	var x0 := cx - spacing * float(n - 1) * 0.5
@@ -239,12 +263,15 @@ func _draw_depots() -> void:
 	var ls := int(cfg["label_size"])
 	for i in n:
 		var d := _depots[i]
-		var r := Rect2(x0 + spacing * float(i) - s * 0.5, y, s, s)
-		box(self, "key_badge", r.grow(2.0))
+		var want := Rect2(x0 + spacing * float(i) - float(cfg["size_px"]) * 0.5 - 2.0, y - 2.0, float(cfg["size_px"]) + 4.0, float(cfg["size_px"]) + 4.0)
+		var plate := key_plate(self, want)   # an odd square plate: the colour field and its letter are centred on its middle pixel
 		var owner := int(d["owner"])
-		draw_rect(r.grow(-3.0), _team_color(owner))
+		var field := plate.grow(-UiPixels.stroke(float(cfg["field_inset_px"]), px_scale))
+		if str(skin.decor("badge")) == "round":   # a disc on the round plate (a square would poke out of it)
+			draw_circle(field.get_center(), field.size.x * 0.5, _team_color(owner), true, -1.0, true)
+		else:
+			draw_rect(field, _team_color(owner))
 		if float(d["progress"]) > 0.0:   # the capturer's arc around the marker, clockwise from the top
-			draw_arc(r.get_center(), s * 0.5 + 4.0, -PI * 0.5, -PI * 0.5 + TAU * float(d["progress"]), 32,
-					_team_color(1 - owner), float(cfg["arc_px"]), true)
-		put_halo(self, "numbers", Vector2(r.position.x, r.get_center().y + float(ls) * 0.36), str(d["label"]), ls, Color.WHITE,
-				HORIZONTAL_ALIGNMENT_CENTER, s, 2)
+			draw_arc(plate.get_center(), plate.size.x * 0.5 + 2.0, -PI * 0.5, -PI * 0.5 + TAU * float(d["progress"]), 32,
+					_team_color(1 - owner), UiPixels.stroke(float(cfg["arc_px"]), px_scale), true)
+		put_centred(self, "numbers", plate, str(d["label"]), ls, Color.WHITE, 2)

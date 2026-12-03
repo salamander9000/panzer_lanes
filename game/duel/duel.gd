@@ -16,7 +16,7 @@ extends Node3D
 ## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
 ## [--map=duel_arena|front_01|lanes_01|lanes_02|skirmish_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
 ## [--mode=duel|match|skirmish] [--teams=1v1|2v2|3v3|5v5] [--waves=off|light|normal] [--tier=0|1|2] [--range=short|medium|long] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
-## [--info-plates=full|compact|off] [--threat-cue=on|off] [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
+## [--hp-bars=on|off] [--threat-cue=on|off] [--armour-outline=on|off] [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
 ## **The sandbox (roadmap 2.5):** one [SandboxSettings] ([member settings]) per session holds both seats' tank, loadout and crew and the
 ## switches (abilities, bot abilities, XP, pen spread). It starts from `duel.json` / `sandbox.json` ([method SandboxSettings.defaults]), the
 ## command line below edits it, the start panel and the pause menu edit it through the [SandboxPanel], and every match start turns it into
@@ -54,7 +54,7 @@ extends Node3D
 ## **Teams (B127):** Mode Match has a Teams option (`duel.json` `teams`, default `3v3`; `--teams=1v1|3v3|5v5`): the player is seat 0 on team 0, seat 1 is
 ## the opponent pick on the other side, the other seats take their side's tier 0 tanks ([MatchTeams], [MatchSeats]); every seat but the player's is a
 ## [MatchBotController] at the Opponent's level (`still`: idle tanks; `none`: a one-seat match, Teams ignored). 1v1 uses a match bot too.
-## **Economy (ADR 0036):** in match mode the HUD adds the gold counter ([EconomyHud]), the item slots of the tank cluster ([TankCluster], keys 1-6) and the HQ shop ([ShopPanel],
+## **Economy (ADR 0036):** in match mode the HUD adds the gold counter (in the tank cluster, ADR 0048; [EconomyHud] keeps the wave-gold popups, the shop hint and the toasts), the item slots of the tank cluster ([TankCluster], keys 1-6) and the HQ shop ([ShopPanel],
 ## B inside the shop radius; Esc or B or leaving the radius or dying closes it; the mouse does not fire while it is open, WASD still drives). Clicks
 ## and keys become one shop action / item use in the next tick's [TankCommand] ([PlayerController.queue_shop], `queue_item`). `equipped` (a bought
 ## tank or gun) sets the tank's [TankView] up again. `--tank=<family>` starts the player in that family's stock configuration (match autostart),
@@ -135,7 +135,7 @@ var _map_view: MapView = null         # match mode: structures (destroyed look, 
 var _wrecks_root: Node3D = null       # match mode: the wrecks of tanks that stood up again (their old hull frames)
 var _parked: Dictionary = {}          # tank id -> Array[Node3D]: those wrecks, oldest first (each expires on its own)
 var _depot_seen: Dictionary = {}      # depot id -> [owner, progress] last given to the ObjectiveView
-var _econ_hud: EconomyHud = EconomyHud.new()   # match mode: gold counter, popups, shop hint, tier notice
+var _econ_hud: EconomyHud = EconomyHud.new()   # match mode: wave-gold popups, shop hint, tier notice, shop toasts (the gold counter is in the cluster)
 var _shop: ShopPanel = ShopPanel.new()         # match mode: the HQ shop (B)
 var _tank_arg: String = ""                     # --tank=: the player's family in stock configuration
 var _open_shop_arg: int = -1                   # --open-shop[=tab]: open the shop after the start (screenshots)
@@ -146,9 +146,14 @@ var _hitboxes_on: bool = false        # kept across matches
 var _outline_acc: float = 0.0
 var _outline_mat: StandardMaterial3D = null   # the optional far-zoom model outline (models.json `outline`), one for all tanks
 var _outline_on: bool = false
+## Where the view switches of the Esc menu are saved (a seam for tests; [member UserSettings.PATH] in the game).
+var user_settings_path: String = UserSettings.PATH
+var _armour_outline_on: bool = UserSettings.DEFAULT_ARMOUR_OUTLINE   # the coloured hull outline (Esc menu, saved; --armour-outline= for one run)
+var _hp_bars_on: bool = UserSettings.DEFAULT_HP_BARS                 # the HP bars over the tanks (Esc menu, saved; --hp-bars= for one run)
 
 var _cam: CameraRig = CameraRig.new()
 var _hud: Hud = Hud.new()
+var _aim_outline: AimOutline = null   # the red contour of the aimed target (ADR 0048); made with the world, driven by `Hud.aimed_target_changed`
 var _match_hud: MatchHud = MatchHud.new()
 var _minimap: Minimap = Minimap.new()
 var _start_panel: StartPanel = StartPanel.new()
@@ -207,6 +212,7 @@ func _ready() -> void:
 	_hud.crew_menu.closed.connect(_apply_mouse_mode)   # the last pick was taken: the menu closed itself, the mouse follows
 	_hud.item_slot_clicked.connect(func(slot: int) -> void: _player.queue_item(slot))
 	_ui.add_child(_hud)
+	_hud.aimed_target_changed.connect(_on_aimed_target_changed)
 	_match_hud.setup(_cfg["hud"], _cfg["world"]["map"]["objective"]["team_colors"])
 	_match_hud.toast_requested.connect(_hud.show_toast)
 	_ui.add_child(_match_hud)   # over the HUD: its respawn line and HQ bars; the end banner is the HUD's
@@ -234,6 +240,7 @@ func _ready() -> void:
 	_waves = String(duel_cfg.get("default_waves", "normal"))
 	var skirmish_cfg: Dictionary = duel_cfg.get("skirmish", {})
 	_tier = int(skirmish_cfg.get("default_tier", _tier))
+	_load_view_settings()   # the saved switches first: the command line (below) overrides them for this run
 	var autostart := _parse_args()
 	if _range_arg == "":   # the preset follows the final mode (--mode= came with the other arguments); `--range=` wins in every mode (ADR 0045)
 		_range = RangePresets.default_for(_db, "skirmish" if _skirmish else ("match" if _match_mode else "duel"))
@@ -272,8 +279,9 @@ func _ready() -> void:
 	_pause_menu.reverse_inverted_changed.connect(_on_reverse_changed)
 	_pause_menu.set_spread_presets(_cfg["hud"]["spread_preview"]["presets"])
 	_pause_menu.spread_preview_changed.connect(_on_spread_preview_changed)
-	_pause_menu.info_plates_changed.connect(func(mode: String) -> void: _hud.plates_mode = mode)
-	_pause_menu.threat_cue_changed.connect(func(on: bool) -> void: _hud.threat_cue_on = on)
+	_pause_menu.hp_bars_changed.connect(func(on: bool) -> void: _set_hp_bars(on, true))
+	_pause_menu.threat_cue_changed.connect(func(on: bool) -> void: _set_threat_cue(on, true))
+	_pause_menu.armour_outline_changed.connect(func(on: bool) -> void: _set_armour_outline(on, true))
 	_pause_menu.aim_leash_changed.connect(_on_aim_leash_changed)
 	_pause_menu.opponent_changed.connect(_on_opponent_changed)
 	_pause_menu.back_requested.connect(_back_to_start)
@@ -375,13 +383,12 @@ func _parse_args() -> bool:
 				_hud.spread_mode = arg.substr(17).to_lower()
 			else:
 				_cli_problems.append("unknown spread preview mode '%s'" % arg.substr(17))
-		elif arg.begins_with("--info-plates="):
-			if InfoPlates.is_mode(arg.substr(14)):
-				_hud.plates_mode = arg.substr(14).to_lower()
-			else:
-				_cli_problems.append("unknown info plates mode '%s' (full / compact / off)" % arg.substr(14))
+		elif arg.begins_with("--hp-bars="):
+			_set_hp_bars(parse_on_off(arg.substr(10), _hp_bars_on), false)
 		elif arg.begins_with("--threat-cue="):
-			_hud.threat_cue_on = parse_on_off(arg.substr(13), _hud.threat_cue_on)
+			_set_threat_cue(parse_on_off(arg.substr(13), _hud.threat_cue_on), false)
+		elif arg.begins_with("--armour-outline="):
+			_set_armour_outline(parse_on_off(arg.substr(17), _armour_outline_on), false)
 		elif arg.begins_with("--bloom-deg="):
 			_bloom_arg_deg = float(arg.substr(12))
 		elif arg.begins_with("--aim-at="):
@@ -577,6 +584,7 @@ func _start_match() -> void:
 	_build_world()
 	_make_controllers()
 	_hud.bind(_match, _player_id, _cam, _player, _views, _sight)
+	_on_aimed_target_changed(_hud.aimed_target()["kind"], int(_hud.aimed_target()["id"]))   # whatever the HUD still aims at, outlined in the new world
 	_match_hud.bind(_match, _player_id, _cam, _sight, _units)
 	_econ_hud.bind(_match, _player_id, _cam)
 	_shop.bind(_match, _player_id)
@@ -607,7 +615,7 @@ func _start_match() -> void:
 	_fast_forward = 0
 	if _bloom_arg_deg > 0.0:   # screenshots: a wide dispersion cone without driving (it decays over the gun's recovery time)
 		_match.state.tanks[_player_id].bloom_rad = deg_to_rad(_bloom_arg_deg)
-	_outline.refresh(_match, _match.state.tanks[_player_id], _sight.seen)
+	_refresh_outline(_match.state.tanks[_player_id])
 	_render(0.0, 0.0)
 	if _open_shop_arg >= 0:
 		_shop.select_tab(_open_shop_arg)
@@ -708,6 +716,8 @@ func _build_world() -> void:
 	_world_root.add_child(_fx)
 	_fx.setup(_match, _db, _cfg["effects"], _cfg["world"]["tank"], _player_id, view_seed, _sight)
 	_fx.shake_requested.connect(_cam.add_trauma)
+	_aim_outline = AimOutline.new()
+	_aim_outline.setup(_cfg["models"]["aim_outline"], _match, _views, _units, _map_view)
 	_fx.muzzle_provider = func(id: int) -> Vector3: return _views[id].muzzle_world()
 	_fx.unit_muzzle_provider = func(id: int) -> Vector3:
 		var uv := _units.view_of(id) if _units != null else null
@@ -760,6 +770,7 @@ func _teardown_match() -> void:
 		_world_root.queue_free()
 		_world_root = null
 	_fx = null
+	_aim_outline = null   # its shells go with the world
 	_smoke = null
 	_audio = null
 	_outline = null
@@ -815,7 +826,7 @@ func _pause() -> void:
 		_match.seed_value, _opponent)
 	_pause_menu.sync_spread(_hud.spread_mode)
 	_pause_menu.set_range_preset(_range)
-	_pause_menu.sync_readability(_hud.plates_mode, _hud.threat_cue_on)
+	_pause_menu.sync_readability(_hp_bars_on, _hud.threat_cue_on, _armour_outline_on)
 	_pause_menu.sync_aim_leash(_leash_on)
 	_pause_menu.visible = true
 	_player.enabled = false
@@ -1140,6 +1151,8 @@ func _step_once() -> void:
 	_pm(&"s.cmds_tail")
 	var events := _match.step(commands)
 	for e in events:
+		if e.type == &"tank_destroyed" or e.type == &"unit_destroyed":
+			_aim_target_died(e)
 		if e.type == &"shot_fired":
 			_views[int(e.data["tank"])].fire()   # gun recoil
 		elif e.type == &"wreck_expired":
@@ -1216,6 +1229,22 @@ func _on_match_event(e: SimEvent) -> void:
 					_map_view.objectives.set_depot(b.objective_id, _team_colour(b.team), _team_colour(b.team), 0.0)
 
 
+## The HUD's aimed enemy changed: its contour goes red, the previous one's goes out (`Hud.aimed_target_changed`; unit / structure id = unit id).
+func _on_aimed_target_changed(kind: String, id: int) -> void:
+	if _aim_outline != null:
+		_aim_outline.set_target(kind, id)
+
+
+## A tank or unit died: its red contour goes with it (the HUD keeps aiming at the wreck until the aim moves; no contour on a wreck).
+func _aim_target_died(e: SimEvent) -> void:
+	if _aim_outline == null:
+		return
+	var dead_kind := "tank" if e.type == &"tank_destroyed" else ("structure" if bool(e.data.get("structure", false)) else "unit")
+	var dead_id := int(e.data["tank"]) if e.type == &"tank_destroyed" else int(e.data["unit"])
+	if _aim_outline.target_id() == dead_id and _aim_outline.target_kind() == dead_kind:
+		_aim_outline.clear()
+
+
 ## The colour of [param team] on the map (`world.json` `map.objective.team_colors`).
 func _team_colour(team: int) -> Color:
 	return ViewUtil.color(_cfg["world"]["map"]["objective"]["team_colors"][str(team) if team >= 0 else "neutral"])
@@ -1228,10 +1257,17 @@ func _init_structure_colours() -> void:
 			_map_view.set_structure_team(u.objective_id, _team_colour(u.team))
 
 
-## The tank [param id] stands again at its spawn: its old wreck stays where it was (a separate frame in the world, expiring on its own) and
-## the view is built new for the revived tank, with everything that hung on the old hull frame (the own tank's armour outline, the forward
-## marker).
+## The tank [param id] stands again at its spawn ([method _rebuild_tank_view]); the red aim contour is cleared before the old frame is parked
+## and put back on the HUD's aimed target after.
 func _on_tank_respawn(id: int) -> void:
+	_aim_outline.clear()   # before the old frame is parked as a wreck: it must not keep a red shell
+	_rebuild_tank_view(id)
+	_on_aimed_target_changed(_hud.aimed_target()["kind"], int(_hud.aimed_target()["id"]))   # the HUD may still aim at this tank
+
+
+## The old wreck stays where it was (a separate frame in the world, expiring on its own) and the view is built new for the revived tank,
+## with everything that hung on the old hull frame (the own tank's armour outline, the forward marker).
+func _rebuild_tank_view(id: int) -> void:
 	var t := _match.state.tanks[id]
 	var view := _views[id]
 	if id == _player_id:
@@ -1259,11 +1295,59 @@ func _on_tank_equipped(id: int) -> void:
 	if id == _player_id:
 		_drop_own_parts()
 	_setup_tank_view(view, t)
+	_aim_outline.refresh()   # the new hull frame has no shells yet
 	_fx.refresh_tank(t)
 	_audio.refresh_tank(t)
 	if id == _player_id:
 		_make_own_parts(t, view)
+
+
+## Loads the saved view switches ([UserSettings]: threat cue, armour outline, HP bars) into the HUD and the duel; the command line wins later.
+func _load_view_settings() -> void:
+	var skin := HudSkin.shared()
+	var us := UserSettings.load_from(skin.choice, skin.width, user_settings_path)
+	_set_threat_cue(us.threat_cue, false)
+	_set_armour_outline(us.armour_outline, false)
+	_set_hp_bars(us.hp_bars, false)
+
+
+## Threat arrowheads on / off; [param save] writes it to the settings file (the Esc menu), the command line does not.
+func _set_threat_cue(on: bool, save: bool) -> void:
+	_hud.threat_cue_on = on
+	if save:
+		_save_view("threat_cue", on)
+
+
+## The coloured armour outline on / off (hidden and not updated while off); [param save] as above.
+func _set_armour_outline(on: bool, save: bool) -> void:
+	_armour_outline_on = on
+	if _outline != null and _match != null:
+		_refresh_outline(_match.state.tanks[_player_id])
+	if save:
+		_save_view("armour_outline", on)
+
+
+## The HP bars over the tanks on / off (the HUD's `set_hp_bars`); [param save] as above.
+func _set_hp_bars(on: bool, save: bool) -> void:
+	_hp_bars_on = on
+	_hud.set_hp_bars(on)
+	if save:
+		_save_view("hp_bars", on)
+
+
+func _save_view(key: String, on: bool) -> void:
+	var skin := HudSkin.shared()
+	UserSettings.save_view(key, on, skin.choice, skin.width, user_settings_path)
+
+
+## The armour outline of the own tank [param t]: refreshed while the switch is on, hidden while it is off.
+func _refresh_outline(t: TankState) -> void:
+	if _outline == null:
+		return
+	if _armour_outline_on:
 		_outline.refresh(_match, t, _sight.seen)
+	else:
+		_outline.hide_all()
 
 
 ## The armour outline and forward marker hang on the own hull frame: they go with the old frame (the outline's strips stay hidden on a wreck).
@@ -1281,6 +1365,7 @@ func _make_own_parts(t: TankState, view: TankView) -> void:
 	_outline = ArmourOutline.new()
 	_world_root.add_child(_outline)
 	_outline.setup(t.def, _cfg["hud"]["outline"], view)
+	_refresh_outline(t)   # off: the strips stay hidden
 	_forward = ForwardMarker.new()
 	view.hull_root.add_child(_forward)
 	_forward.setup(_cfg["hud"]["forward_marker"], t.def.hull_length_m)
@@ -1384,7 +1469,7 @@ func _render(alpha: float, delta: float) -> void:
 	_audio.update(_views, _sight)
 	_pm(&"r.audio")
 	_outline_acc += delta
-	if _outline_acc >= 1.0 / float(_cfg["hud"]["outline"]["update_hz"]):
+	if _armour_outline_on and _outline_acc >= 1.0 / float(_cfg["hud"]["outline"]["update_hz"]):   # off: no work at all
 		_outline_acc = 0.0
 		_outline.refresh(_match, own, _sight.seen)
 	_pm(&"r.armour_outline")

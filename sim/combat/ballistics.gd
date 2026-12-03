@@ -136,7 +136,8 @@ static func predict(gun: GunDef, rules: SimRules, muzzle: Vector2, muzzle_h: flo
 ## `tank` (`end_id` = the tank id as a string), `unit` (a wave vehicle of match mode, `end_id` its id); `blocked` is true for the last three.
 ## `over_obstacle`: the flight crossed an obstacle's footprint above it before it ended. When the end is a tank: `hit_part`
 ## (`hull` / `turret`), `hit_face` (`front` / `side` / `rear` / `roof`), `hit_h` (the impact angle, rad) and `hit_distance_m` (the
-## shell's flight distance to the entry point, as the live shell's `shell_hit.distance`); `""` / 0 otherwise.
+## shell's flight distance to the entry point, as the live shell's `shell_hit.distance`); `""` / 0 otherwise. A wave vehicle
+## end reports `hit_face`, `hit_h` and `hit_distance_m` the same way (`hit_part` stays `""`; the unit is one box).
 static func fly(gun: GunDef, rules: SimRules, muzzle: Vector2, muzzle_h: float, dir: Vector2, l: Dictionary,
 		state: MatchState = null, owner_id: int = -1) -> Dictionary:
 	var hspeed: float = l["hspeed"]
@@ -174,7 +175,7 @@ static func fly(gun: GunDef, rules: SimRules, muzzle: Vector2, muzzle_h: float, 
 		if r["kind"] != "":
 			kind = r["kind"]
 			end_id = str(r["tank"]) if kind == "tank" else (str(r["unit"]) if kind == "unit" else r["id"])
-			if kind == "tank":
+			if kind == "tank" or kind == "unit":   # a wave vehicle reports face / angle / distance the same way (ADR 0048 prediction)
 				# what the live shell reports ([method Shells._advance]): the same expression, so the distance is bit-equal
 				var travelled0 := hspeed * t0
 				hit_part = r["part"]

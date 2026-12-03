@@ -1,7 +1,7 @@
 {
   "id": "audio",
   "source": "estimated",
-  "note": "Cue files and gains (volume_db from assets/audio/README.md). fire_by_caliber_mm maps a gun's caliber_mm to the fire cue of the nearest key. engine: idle and drive loops are both played, drive fades in with speed (full at drive_full_speed_frac of max forward speed) and its pitch rises from pitch_min to pitch_max; enemy tanks are enemy_offset_db quieter. 3D sound: unit_size_m / max_distance_m of AudioStreamPlayer3D; the listener sits on the own tank.",
+  "note": "Cue files and gains (volume_db from assets/audio/README.md). fire_by_caliber_mm maps a gun's caliber_mm to the fire cue of the nearest key. engine: idle and drive loops are both played, drive fades in with speed (full at drive_full_speed_frac of max forward speed) and its pitch rises from pitch_min to pitch_max; enemy tanks are enemy_offset_db quieter. 3D sound: unit_size_m / max_distance_m of AudioStreamPlayer3D; the listener sits on the own tank. own_hit (HUD round 2, ADR 0048): hits that concern the OWN tank play a flat (not positional) cue instead of / on top of the world sound: `taken` = a shell hit your tank (replaces the positional hit cue; a pen / partial thump, a bounce / chip ting), `confirm` = your shell hit an enemy (a light tick on top of the positional cue), by result; a cue's optional `pitch` shifts its files (the same CC0 clips as the world cues, no new sound; estimated, not yet heard in game).",
   "unit_size_m": 70,
   "max_distance_m": 450,
   "listener_height_m": 1.0,
@@ -77,6 +77,42 @@
       ],
       "volume_db": -3
     },
+    "hit_taken_pen": {
+      "files": [
+        "res://assets/audio/impact/pen.wav",
+        "res://assets/audio/impact/pen_02.wav",
+        "res://assets/audio/impact/pen_03.wav"
+      ],
+      "volume_db": -1,
+      "pitch": 0.8
+    },
+    "hit_taken_bounce": {
+      "files": [
+        "res://assets/audio/impact/ricochet.wav",
+        "res://assets/audio/impact/ricochet_02.wav",
+        "res://assets/audio/impact/ricochet_03.wav"
+      ],
+      "volume_db": -3,
+      "pitch": 1.1
+    },
+    "hit_confirm_pen": {
+      "files": [
+        "res://assets/audio/impact/partial.wav",
+        "res://assets/audio/impact/partial_02.wav",
+        "res://assets/audio/impact/partial_03.wav"
+      ],
+      "volume_db": -9,
+      "pitch": 1.35
+    },
+    "hit_confirm": {
+      "files": [
+        "res://assets/audio/impact/chip.wav",
+        "res://assets/audio/impact/chip_02.wav",
+        "res://assets/audio/impact/chip_03.wav"
+      ],
+      "volume_db": -13,
+      "pitch": 1.25
+    },
     "tank_destroyed": {
       "files": [
         "res://assets/audio/explosion/tank_destroyed.wav",
@@ -84,6 +120,10 @@
       ],
       "volume_db": -4
     }
+  },
+  "own_hit": {
+    "taken": {"pen": "hit_taken_pen", "partial": "hit_taken_pen", "chip": "hit_taken_bounce", "ricochet": "hit_taken_bounce"},
+    "confirm": {"pen": "hit_confirm_pen", "partial": "hit_confirm_pen", "chip": "hit_confirm", "ricochet": "hit_confirm"}
   },
   "fire_by_caliber_mm": {
     "75": "fire_75",

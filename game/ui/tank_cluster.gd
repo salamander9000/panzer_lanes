@@ -5,6 +5,11 @@ extends HudPart
 ## status icon row (and the ambush label) above it and the refusal flash text above its slot. Replaces the old ability bar, the
 ## item bar and the HP bar the [Hud] drew. Same key-badge rule everywhere: the key in a small plate on the tile's
 ## top-left corner. Colours: ready / cooldown are neutral (white outline / grey drain), HP green / low red, warnings amber.
+## Round 2 (ADR 0048): a strip along the panel's bottom carries **the own stats** under the HP bar (armour F / S / R effective mm, PEN,
+## DMG, speed km/h, from [TankStats], the numbers the Alt plates show for every tank) and, in a match, **the gold** under the items (a
+## coin, the number in the skin's gold colour, the newest gain beside it; the bounty on you only while Alt is held). A magazine gun
+## shows "7/10" next to the shell kind. The header keeps a small slot (`pick`, [method pick_slot_rect]) left of the shell kind for the
+## "crew pick pending" marker the crew-pick task adds.
 ##
 ## The sim is read at `refresh_hz` into caches ([method _poll]); the dynamic layer redraws when what is shown changed, and every
 ## frame only while a cooldown / effect drain or a flash runs (the drain extrapolates from the last poll). Static: panel, HP
@@ -24,6 +29,10 @@ var _lay: Dictionary = {}
 var _panel_pos: Vector2 = Vector2.ZERO
 var _slots: int = 0
 var _fill: Color = Color.WHITE
+var _emblem: Rect2 = Rect2()                    # the faction emblem plate in canvas px: odd square, whole pixels
+var _popup_cfg: Dictionary = {}                 # hud.json economy.popup (the gain line's texts and life)
+## Show the bounty line as if Alt were held (the HUD's `--show-stats` / a test); the real Alt is read from the `show_stats` action.
+var alt_forced: bool = false
 # caches, refreshed by _poll
 var _alive: bool = false
 var _hp: int = 0
@@ -40,6 +49,20 @@ var _center_text: Array[String] = ["", ""]
 var _names: Array[String] = ["", ""]
 var _name_size: Array[int] = [12, 12]
 var _name_role: Array[String] = ["label", "label"]
+var _name_cands: Array = [[], []]               # per Q / E tile: the full name, then the short one (upper case)
+var _names_key: String = ""
+var _crew_cache: String = ""
+var _stats_key: String = ""
+var _stat_parts: Array[Dictionary] = []         # {label, value, lx, vx}: x panel-local, from the stats row's left edge
+var _stat_size: int = 14
+var _mag_text: String = ""
+var _mag_w: float = 0.0
+var _has_gold: bool = false
+var _gold: int = 0
+var _gain_text: String = ""
+var _gain_alpha: int = 0
+var _bounty_text: String = ""
+var _lines: Array[Dictionary] = []              # gold gain lines (bounty, assist, depot), newest last
 var _inv: Array[Dictionary] = []
 var _inv_total: Array[float] = []
 var _status: Array[Dictionary] = []
@@ -56,6 +79,7 @@ func setup(hud_cfg: Dictionary, key_labels: Dictionary, item_keys: Array, layout
 	setup_part(layout, p_skin)
 	_cfg = layout_data["cluster"]
 	_ui = hud_cfg["ability_ui"]
+	_popup_cfg = hud_cfg["economy"]["popup"]
 	_keys_q = key_labels
 	_item_keys = item_keys
 	mouse_filter = Control.MOUSE_FILTER_STOP   # only inside the panel ([method _has_point])
@@ -68,7 +92,12 @@ func bind(p_match: Match, own_id: int) -> void:
 	_own_id = own_id
 	var own := p_match.state.tanks[own_id]
 	_slots = own.econ.slot_item.size() if own.econ != null else 0
+	_has_gold = own.econ != null
 	_flash.clear()
+	_lines.clear()
+	_names_key = ""
+	_crew_cache = ""
+	_stats_key = ""
 	visible = true
 	_relayout_all()
 	_poll()
@@ -79,11 +108,16 @@ func unbind() -> void:
 	visible = false
 
 
-## Refusal flashes of this step's events (the own tank's `ability_refused`).
+## Refusal flashes of this step's events (the own tank's `ability_refused`) and the gold gain lines (the own tank's `gold` events
+## that are not a wave popup in the world: bounty, assist, depot).
 func on_step(events: Array[SimEvent]) -> void:
 	if _match == null:
 		return
 	for e in events:
+		if e.type == &"gold":
+			if _has_gold and int(e.data["tank"]) == _own_id and not ShopModel.is_world(str(e.data["reason"]), _popup_cfg):
+				ShopModel.add_popup(_lines, str(e.data["reason"]), int(e.data["amount"]), Vector2.ZERO, e.tick, _popup_cfg)
+			continue
 		if e.type != &"ability_refused" or int(e.data["tank"]) != _own_id:
 			continue
 		var text := AbilityInfo.refusal_text(_match.state, _match.state.tanks[_own_id], str(e.data["slot"]), str(e.data["reason"]),
@@ -102,11 +136,23 @@ func panel_rect() -> Rect2:
 	return Rect2(_panel_pos, _lay["size"]) if not _lay.is_empty() else Rect2()
 
 
+## The small header slot (canvas px) kept free for the "crew pick pending" marker, left of the shell kind; empty while unbound.
+func pick_slot_rect() -> Rect2:
+	if _lay.is_empty():
+		return Rect2()
+	var r: Rect2 = _lay["pick"]
+	r.position += _panel_pos
+	return r
+
+
 # --- pure layout (tests) ---------------------------------------------------------------------------------------------------
 
-## The cluster's geometry for [param slots] item slots, local to the panel's top-left: `{size, hp, q, e, items: Array[Rect2], crew_line,
-## head_y}` from `hud_layout.json` `cluster` ([param cfg]). Q / E sit between the HP bar and the items and never overlap them.
-static func compute_layout(cfg: Dictionary, slots: int, emblem: bool = false) -> Dictionary:
+## The cluster's geometry for [param slots] item slots, local to the panel's top-left: `{size, emblem, hp, q, e, items: Array[Rect2], crew_line,
+## head_y, crew, pick, ammo, stats, gold}` from `hud_layout.json` `cluster` ([param cfg]). Q / E sit between the HP bar and the items and never
+## overlap them. The header holds `crew` (level + XP text), `pick` (the reserved crew-pick marker slot) and `ammo` (shell kind and the
+## magazine count) left to right over the HP bar; the strip under the row holds `stats` (under the HP bar and Q / E) and, with [param gold],
+## the `gold` rect under the items (empty without gold).
+static func compute_layout(cfg: Dictionary, slots: int, emblem: bool = false, gold: bool = false) -> Dictionary:
 	var pad := float(cfg["pad_px"])
 	var hdr := float(cfg["header_px"])
 	var row := float(cfg["row_px"])
@@ -126,9 +172,21 @@ static func compute_layout(cfg: Dictionary, slots: int, emblem: bool = false) ->
 	var x0 := e.end.x + gap
 	for i in slots:
 		items.append(Rect2(x0 + float(i) * (isz + float(it["gap_px"])), y + row - isz, isz, isz))
-	var right := (items[items.size() - 1].end.x if slots > 0 else e.end.x) + pad
-	return {"size": Vector2(right, y + row + pad), "emblem": emblem_r, "hp": hp_r, "q": q, "e": e, "items": items,
-			"crew_line": Rect2(0.0, 0.0, right, float(cfg["crew_line_px"])), "head_y": pad + hdr * 0.7}
+	var content_r := items[items.size() - 1].end.x if slots > 0 else e.end.x
+	var sy := y + row + float(cfg["stats_gap_px"])
+	var srow := float(cfg["stats_row_px"])
+	var gold_r := Rect2()
+	if gold:
+		content_r = maxf(content_r, x0 + float((cfg["gold"] as Dictionary)["min_w_px"]))
+		gold_r = Rect2(x0, sy, content_r - x0, srow)
+	var right := content_r + pad   # the group (emblem plate to the last tile) is centred: the same pad at both ends, also without items
+	var ammo_r := Rect2(hp_r.end.x - float(hp["ammo_w_px"]), pad, float(hp["ammo_w_px"]), hdr)
+	var pick: Dictionary = cfg["pick"]
+	var pick_r := Rect2(ammo_r.position.x - float(pick["gap_px"]) - float(pick["w_px"]), pad, float(pick["w_px"]), hdr)
+	var crew_r := Rect2(hp_r.position.x, pad, pick_r.position.x - float(pick["gap_px"]) - hp_r.position.x, hdr)
+	return {"size": Vector2(right, sy + srow + pad), "emblem": emblem_r, "hp": hp_r, "q": q, "e": e, "items": items,
+			"crew_line": Rect2(0.0, 0.0, right, float(cfg["crew_line_px"])), "head_y": pad + hdr * 0.7,
+			"crew": crew_r, "pick": pick_r, "ammo": ammo_r, "stats": Rect2(hp_r.position.x, sy, e.end.x - hp_r.position.x, srow), "gold": gold_r}
 
 
 ## "AP" / "HEAT" / "APCR": the ammo kind the next shell is (a prepared shot's, else the gun's default).
@@ -149,10 +207,20 @@ static func slot_at(pos: Vector2, items: Array[Rect2]) -> int:
 func _relayout() -> void:
 	if _cfg.is_empty():
 		return
-	_lay = compute_layout(_cfg, _slots, str(skin.decor("emblem")) != "none")
+	_lay = compute_layout(_cfg, _slots, str(skin.decor("emblem")) != "none", _has_gold)
+	_names_key = ""   # fonts changed: refit every cached text
+	_crew_cache = ""
+	_stats_key = ""
 	var sz: Vector2 = _lay["size"]
-	_panel_pos = Vector2(frame.position.x + (frame.size.x - sz.x) * 0.5, frame.end.y - float(_cfg["baseline_px"]) - sz.y).round()
+	_panel_pos = Vector2(UiPixels.snap(frame.position.x + (frame.size.x - sz.x) * 0.5, px_scale),
+			UiPixels.snap(frame.end.y - float(_cfg["baseline_px"]) - sz.y, px_scale))   # whole screen pixels
 	_fill = skin.icon_style()["fill"]
+	_emblem = Rect2()
+	var em: Rect2 = _lay["emblem"]
+	if em.has_area():   # an odd square on whole pixels, its bottom on the Q / E tiles' bottom (canvas coordinates)
+		var n := float(UiPixels.odd(em.size.x * px_scale)) / px_scale
+		var bottom := UiPixels.snap(_panel_pos.y + em.end.y, px_scale)
+		_emblem = Rect2(UiPixels.snap(_panel_pos.x + em.position.x, px_scale), bottom - n, n, n)
 
 
 func _has_point(point: Vector2) -> bool:
@@ -173,6 +241,8 @@ func _gui_input(event: InputEvent) -> void:
 # --- data ------------------------------------------------------------------------------------------------------------------------
 
 func _advance(delta: float) -> void:
+	if not _lines.is_empty():
+		ShopModel.age_popups(_lines, delta, _popup_cfg)
 	for slot: String in _flash.keys():
 		_flash[slot]["ttl"] = float(_flash[slot]["ttl"]) - delta
 		if float(_flash[slot]["ttl"]) <= 0.0:
@@ -205,15 +275,25 @@ func _poll() -> void:
 	_ammo = ammo_label(own)
 	var crew := AbilityInfo.crew_info(state, own)
 	_xp_frac = 1.0 if crew["maxed"] else float(crew["frac"])
-	_crew_text = str(_ui["crew"]["level_format"]) % int(crew["level"])
+	var level_text := (str(_ui["crew"]["level_format"]) % int(crew["level"])).to_upper()
+	var full_text := level_text
 	if crew["xp_on"]:
-		_crew_text += "   " + (str(_ui["crew"]["max_text"]) if crew["maxed"] else str(_ui["crew"]["xp_format"]) % [
-				roundi(float(crew["xp"])), roundi(float(crew["needed"]))])
-	_crew_text = _crew_text.to_upper()
-	var waiting := AbilityInfo.pending_picks(own)
+		full_text += "   " + (str(_ui["crew"]["max_text"]) if crew["maxed"] else (str(_ui["crew"]["xp_format"]) % [
+				roundi(float(crew["xp"])), roundi(float(crew["needed"]))]).to_upper())
+	if full_text != _crew_cache:   # the text that fits the crew rect (the pick slot sits right of it): the level alone when the XP does not
+		_crew_cache = full_text
+		var room := (_lay["crew"] as Rect2).size.x
+		var ls := int(_cfg["label_size"])
+		var short_text := full_text.substr(full_text.find(" ") + 1)   # "CREW LV 1   24 / 100 XP" -> "LV 1   24 / 100 XP": the XP stays when only the word goes
+		_crew_text = full_text
+		if text_w("label", full_text, ls) > room:
+			_crew_text = short_text if text_w("label", short_text, ls) <= room else level_text
+	var waiting := AbilityInfo.pending_picks(own)   # crew picks waiting for the player (ADR 0048): "+2 [C]" in the header's pick slot
 	_pending_text = (str(_ui["crew"]["pending_format"]) % [waiting, crew_key]).to_upper() if waiting > 0 else ""
+	_poll_gold(state, own)
 	if not _alive:
 		return
+	_poll_stats(own)
 	var slots: Array[String] = ["Q", "E"]
 	for i in 2:
 		var info := AbilityInfo.slot_info(state, own, slots[i])
@@ -222,8 +302,12 @@ func _poll() -> void:
 		var left := float(info["cooldown_left_s"]) if info["state"] == AbilityInfo.S_COOLDOWN else float(info["active_left_s"])
 		_totals[i] = left / frac if frac > 0.001 else 0.0
 		_center_text[i] = _slot_center_text(info)
-		_fit_name(i, str(info.get("name", "")))
-	_unify_names()
+	var key := "%s|%s|%s|%s" % [_info_id(0), _info_id(1), str(_info[0].get("name", "")), str(_info[1].get("name", ""))]
+	if key != _names_key:   # refit the names only when an ability changed (a text measure per tile)
+		_names_key = key
+		for i in 2:
+			_fit_name(i, str(_info[i].get("name", "")), _info_id(i))
+		_unify_names()
 	_inv = Shop.inventory(state, own) if own.econ != null else ([] as Array[Dictionary])
 	_inv_total.resize(_inv.size())
 	_repair_slot = -1
@@ -250,38 +334,118 @@ func _poll() -> void:
 		_ambush_text = (str(a["arming_format" if amb["phase"] == "arming" else "active_format"]) % AbilityInfo.seconds_text(float(amb["left_s"]))).to_upper()
 
 
-## The ability name over tile [param i], in capitals, in the label font at a size that fits the tile plus the gap; a name still too wide
-## (a wide stencil font) goes to the condensed numbers font.
-func _fit_name(i: int, name_text: String) -> void:
+func _info_id(i: int) -> String:
+	return str(_info[i].get("id", ""))
+
+
+## Remembers the name candidates of tile [param i]: the full name, then the short name of `hud_layout.json` `cluster.ability.short_names`
+## for [param id] (both capitals). [method _unify_names] picks what is drawn.
+func _fit_name(i: int, name_text: String, id: String = "") -> void:
 	_names[i] = name_text.to_upper()
+	var cands: Array[String] = [_names[i]]
+	var short := str(((_cfg["ability"] as Dictionary)["short_names"] as Dictionary).get(id, ""))
+	if short != "" and short.to_upper() != _names[i]:
+		cands.append(short.to_upper())
+	_name_cands[i] = cands
+
+
+## The first candidate of [param cands] that fits [param room] px in [param role]'s font at `name_size` down to `name_min_size` (never
+## smaller): `{text, size}`, or an empty dictionary when none fits.
+func _fit_in(role: String, cands: Array, room: float) -> Dictionary:
 	var ab: Dictionary = _cfg["ability"]
-	var room := float(ab["slot_px"]) + float(ab["gap_px"]) - 2.0
-	var fs := int(ab["name_size"])
-	_name_role[i] = "label"
-	while fs > 10 and text_w("label", _names[i], fs) > room:
-		fs -= 1
-	if text_w("label", _names[i], fs) > room:
-		_name_role[i] = "numbers"
-		fs = int(ab["name_size"])
-		while fs > 9 and text_w("numbers", _names[i], fs) > room:
+	var floor_px := int(ab["name_min_size"])
+	for cand: String in cands:
+		var fs := int(ab["name_size"])
+		while fs > floor_px and text_w(role, cand, fs) > room:
 			fs -= 1
-	_name_size[i] = fs
+		if text_w(role, cand, fs) <= room:
+			return {"text": cand, "size": fs}
+	return {}
 
 
-## One size (and one font) for both ability names: the smaller of the two fits, and a wide-stencil name sends both to the condensed font.
+## One font and one size for both ability names. The names are tried in the label font (the full name, then the short one), then in
+## the condensed numbers font; the size never goes below `name_min_size` (B201: a readable floor, not a smaller font). A name that fits
+## nowhere is clipped with a dot at the floor size in the numbers font.
 func _unify_names() -> void:
 	var ab: Dictionary = _cfg["ability"]
-	if _name_role[0] != _name_role[1]:
-		var room := float(ab["slot_px"]) + float(ab["gap_px"]) - 2.0
+	var room := float(ab["slot_px"]) - 2.0   # never wider than the tile
+	for role in ["label", "numbers"]:
+		var fits: Array[Dictionary] = []
 		for i in 2:
-			_name_role[i] = "numbers"
-			var fs := int(ab["name_size"])
-			while fs > 9 and text_w("numbers", _names[i], fs) > room:
-				fs -= 1
-			_name_size[i] = fs
-	var sz := mini(_name_size[0], _name_size[1])
-	_name_size[0] = sz
-	_name_size[1] = sz
+			var fit := _fit_in(role, _name_cands[i], room)
+			if fit.is_empty():
+				break
+			fits.append(fit)
+		if fits.size() == 2:
+			var sz := mini(int(fits[0]["size"]), int(fits[1]["size"]))
+			for i in 2:
+				_names[i] = str(fits[i]["text"])
+				_name_role[i] = role
+				_name_size[i] = sz
+			return
+	var floor_px := int(ab["name_min_size"])
+	for i in 2:
+		var cands: Array = _name_cands[i]
+		var text: String = cands[cands.size() - 1] if not cands.is_empty() else ""
+		while text.length() > 1 and text_w("numbers", text + ".", floor_px) > room:
+			text = text.substr(0, text.length() - 1)
+		_names[i] = text + "." if text != "" else ""
+		_name_role[i] = "numbers"
+		_name_size[i] = floor_px
+
+
+## Caches the gold line: the number, the newest gain line (text and a 5-step fade) and the bounty on the own tank.
+func _poll_gold(state: MatchState, own: TankState) -> void:
+	if not _has_gold or own.econ == null:
+		return
+	_gold = own.econ.gold
+	_gain_text = ""
+	_gain_alpha = 0
+	if not _lines.is_empty():
+		var p := _lines[_lines.size() - 1]
+		_gain_text = ShopModel.popup_text(p, _popup_cfg)
+		_gain_alpha = roundi(clampf(2.0 * (1.0 - float(p["age"]) / float(_popup_cfg["line_s"])), 0.0, 1.0) * 5.0)
+	var g: Dictionary = _cfg["gold"]
+	var alt := alt_forced or (InputMap.has_action(&"show_stats") and Input.is_action_pressed(&"show_stats"))
+	_bounty_text = ""
+	if alt or not bool(g["alt_bounty"]):   # the bounty on you is an Alt detail (data: alt_bounty)
+		_bounty_text = (str(g["bounty_text"]) % Economy.bounty_of(state, own)).to_upper()
+
+
+## Caches the own stats line (armour F / S / R, PEN, DMG, speed) and the magazine count, rebuilt only when a number changed. The size
+## goes down from `stats.size` to `stats.min_size` until the line fits under the HP bar and Q / E.
+func _poll_stats(own: TankState) -> void:
+	var st := TankStats.of(own, own, _match.rules.armour)
+	var mag: Dictionary = st["magazine"]
+	var sc: Dictionary = _cfg["stats"]
+	_mag_text = str(sc["mag_format"]) % [own.mag_left, int(mag["rounds"])] if not mag.is_empty() else ""
+	var key := "%s|%d|%d|%d|%s" % [str((st["armour"] as Array).map(func(a: Dictionary) -> int: return int(a["mm"]))), int(st["pen"]),
+			int(st["damage"]), int(st["speed_kmh"]), _mag_text]
+	if key == _stats_key:
+		return
+	_stats_key = key
+	_mag_w = text_w("numbers", _mag_text, int(_cfg["hp"]["shell_size"])) if _mag_text != "" else 0.0
+	var labels: Dictionary = sc["labels"]
+	var pairs: Array[Array] = []
+	for a: Dictionary in st["armour"]:
+		pairs.append([str(labels[a["face"]]), str(int(a["mm"]))])
+	pairs.append([str(labels["pen"]), str(int(st["pen"]))])
+	pairs.append([str(labels["damage"]), str(int(st["damage"]))])
+	pairs.append(["", str(sc["speed_format"]) % int(st["speed_kmh"])])
+	var room := (_lay["stats"] as Rect2).size.x
+	var fs := int(sc["size"])
+	while true:
+		_stat_parts.clear()
+		var x := 0.0
+		for pair in pairs:
+			var lw := text_w("label", pair[0], fs) + float(sc["label_gap_px"]) if pair[0] != "" else 0.0
+			var vw := text_w("numbers", pair[1], fs)
+			_stat_parts.append({"label": pair[0], "value": pair[1], "lx": x, "vx": x + lw})
+			x += lw + vw + float(sc["item_gap_px"])
+		if x - float(sc["item_gap_px"]) <= room or fs <= int(sc["min_size"]):
+			break
+		fs -= 1
+	_stat_size = fs
 
 
 ## The text in the middle of a Q / E tile for its state (seconds left, "Lv 3", why it is blocked, OFF ...).
@@ -306,7 +470,8 @@ func _slot_center_text(info: Dictionary) -> String:
 
 func _signature() -> int:
 	var parts: Array = [_alive, _hp, _max_hp, _ammo, _crew_text, roundi(_xp_frac * 200.0), _pending_text, _center_text[0], _center_text[1],
-			str(_info[0].get("state", "")), str(_info[1].get("state", "")), _ambush_text, _status_text, _flash.keys()]
+			str(_info[0].get("state", "")), str(_info[1].get("state", "")), _ambush_text, _status_text, _flash.keys(),
+			_stats_key, _gold, _gain_text, _gain_alpha, _bounty_text, _names_key]
 	for e in _inv:
 		parts.append([e["item"], e["count"], ceili(float(e["cooldown_left_s"])), e["active"]])
 	for s in _status:
@@ -337,7 +502,9 @@ func _draw() -> void:
 		return
 	draw_set_transform(_panel_pos, 0.0, Vector2.ONE)
 	_draw_header()
+	_draw_gold()
 	if _alive:
+		_draw_stats()
 		_draw_hp()
 		for i in 2:
 			_draw_ability(i, _lay["q" if i == 0 else "e"])
@@ -349,55 +516,141 @@ func _draw() -> void:
 		_draw_status_row()
 
 
-## The faction emblem on a small plate at the left end of the panel (inside it): a plain Balkenkreuz on a black block (German) or a star on a round white plate
-## (Allied); nothing in the map-table theme. Our own vector shapes, no art.
+## The historical 1940-45 Balkenkreuz (as on the tank textures, `texture_bake.py` marking "cross") on an odd [param n] x [param n] pixel plate
+## ([param art] = `hud_layout.json` `cluster.emblem_art`): a BLACK cross of straight arms of constant width with a WHITE outline bar along each
+## arm's sides and OPEN ends (the black runs to the end of every arm; no white across it). Cells of the texture: black arm 5 wide, white border 1,
+## so an arm is 7 cells wide (`bar_frac` 7/15 of the 15-cell length, `edge_frac` 1/15). Returns `{inset, rim, arm, bar, edge, inner_bar}` in pixels:
+## the keyline's inset and width, the arm length (the black's length too), the outer width (black + 2 x edge), the white edge each side and the black
+## width. Arm length, outer width and black width are all odd, so every part has a middle pixel and the cross is exactly mirror-symmetric.
+static func cross_geometry(n: int, art: Dictionary) -> Dictionary:
+	var rim := maxi(roundi(float(art["rim_frac"]) * float(n)), 1)
+	var inset := maxi(roundi(float(art["inset_frac"]) * float(n)), 2)
+	var room := n - 2 * (inset + rim)
+	var arm := UiPixels.odd(float(room) * float(art["cross_frac"]))
+	var bar := UiPixels.odd(float(arm) * float(art["bar_frac"]))
+	var edge := maxi(roundi(float(arm) * float(art["edge_frac"])), 1)
+	return {"inset": inset, "rim": rim, "arm": mini(arm, room - (room + 1) % 2), "bar": bar, "edge": edge, "inner_bar": maxi(bar - 2 * edge, 1)}
+
+
+## The faction emblem on a small plate at the left end of the panel, drawn pixel by pixel from numbers (no texture): the plate is an odd
+## square of whole screen pixels with equal borders and its middle pixel is the centre of the emblem, so both skins are exactly symmetric at
+## 1080, 1440 and 3440x1440. German: a black block with a 1 px keyline round the historical Balkenkreuz of PLAIN rectangles (a black cross of
+## straight arms, a white outline bar along each arm's sides, OPEN arm ends; odd arm and bar widths so the black sits on the middle pixel). Allied: a cream plate with a dark rim and a five-point star
+## (an antialiased polygon with the apex on the middle column). Nothing in the map-table theme.
 func _draw_emblem(c: CanvasItem) -> void:
 	var kind := str(skin.decor("emblem"))
-	if kind == "none" or _lay.is_empty() or not (_lay["emblem"] as Rect2).has_area():
+	if kind == "none" or _lay.is_empty() or not _emblem.has_area():
 		return
-	var r: Rect2 = (_lay["emblem"] as Rect2)
-	r.position += _panel_pos
-	var e := r.size.x
-	var ctr := r.get_center()
+	var s := px_scale
+	var n := roundi(_emblem.size.x * s)
+	var ox := roundf(_emblem.position.x * s)
+	var oy := roundf(_emblem.position.y * s)
+	var art: Dictionary = _cfg["emblem_art"]
+	var bar := func(x: int, y: int, w: int, h: int, col: Color) -> void:   # a rectangle in plate pixels
+		c.draw_rect(Rect2((ox + float(x)) / s, (oy + float(y)) / s, float(w) / s, float(h) / s), col)
+	var ink := skin.color("ink")
+	var white := skin.color("text")
+	var rim := maxi(roundi(float(art["rim_frac"]) * float(n)), 1)
 	if kind == "balkenkreuz":
-		c.draw_style_box(skin.panel("number_field"), r)
-		var arm := e * 0.36   # half length of an arm
-		var w := e * 0.17     # arm width
-		var white := Color(0.93, 0.93, 0.89, 1.0)
-		c.draw_rect(Rect2(ctr.x - arm, ctr.y - w * 0.5, arm * 2.0, w), white)
-		c.draw_rect(Rect2(ctr.x - w * 0.5, ctr.y - arm, w, arm * 2.0), white)
-		c.draw_rect(Rect2(ctr.x - arm + 2.0, ctr.y - w * 0.5 + 2.0, arm * 2.0 - 4.0, w - 4.0), Color(0.07, 0.07, 0.07))
-		c.draw_rect(Rect2(ctr.x - w * 0.5 + 2.0, ctr.y - arm + 2.0, w - 4.0, arm * 2.0 - 4.0), Color(0.07, 0.07, 0.07))
-		c.draw_rect(Rect2(ctr.x - w * 0.5 + 2.0, ctr.y - w * 0.5 + 2.0, w - 4.0, w - 4.0), Color(0.07, 0.07, 0.07))
+		var g := cross_geometry(n, art)
+		var inset: int = g["inset"]
+		var plate := ink.lerp(Color.WHITE, float(art["plate_lift"]))   # a charcoal plate, so the pure-black arms (open ends) still read against it
+		bar.call(0, 0, n, n, plate)
+		bar.call(inset, inset, n - 2 * inset, rim, white)
+		bar.call(inset, n - inset - rim, n - 2 * inset, rim, white)
+		bar.call(inset, inset + rim, rim, n - 2 * inset - 2 * rim, white)
+		bar.call(n - inset - rim, inset + rim, rim, n - 2 * inset - 2 * rim, white)
+		var arm: int = g["arm"]
+		var t: int = g["bar"]
+		var edge: int = g["edge"]
+		var inner_t: int = g["inner_bar"]
+		var m := n / 2   # the middle pixel
+		bar.call(m - arm / 2, m - t / 2, arm, t, white)
+		bar.call(m - t / 2, m - arm / 2, t, arm, white)
+		bar.call(m - arm / 2, m - inner_t / 2, arm, inner_t, Color.BLACK)   # OPEN ends: the black runs to the end of each arm, no white across it
+		bar.call(m - inner_t / 2, m - arm / 2, inner_t, arm, Color.BLACK)
 	else:
-		c.draw_style_box(skin.panel("key_badge"), r)
+		bar.call(0, 0, n, n, ink)
+		bar.call(rim, rim, n - 2 * rim, n - 2 * rim, skin.color("line"))
+		var ctr := Vector2(ox + float(n) * 0.5, oy + float(n) * 0.5) / s   # the middle of the middle pixel
+		var outer := float(n) * float(art["star_frac"]) / s
 		var pts := PackedVector2Array()
-		for i in 10:   # a five-point star: outer and inner points alternating, point up
+		for i in 10:   # a five-point star: outer and inner points alternating, apex straight up (the left and right halves mirror exactly)
 			var a := -PI * 0.5 + PI * float(i) / 5.0
-			var rad := e * 0.36 if i % 2 == 0 else e * 0.15
-			pts.append(ctr + Vector2.from_angle(a) * rad)
-		c.draw_colored_polygon(pts, Color(0.1, 0.1, 0.063))
+			pts.append(ctr + Vector2.from_angle(a) * (outer if i % 2 == 0 else outer * float(art["star_inner"])))
+		c.draw_colored_polygon(pts, ink)
+		pts.append(pts[0])
+		c.draw_polyline(pts, ink, 1.0 / s, true)   # the antialiased rim of the fill
 
 
 func _draw_header() -> void:
 	var cl: Rect2 = _lay["crew_line"]
 	draw_rect(cl, faded(skin.color("text_faint"), 0.5))
 	draw_rect(Rect2(cl.position, Vector2(cl.size.x * _xp_frac, cl.size.y)), skin.color("text"))
-	var hy: float = _lay["head_y"]
+	var hy: float = UiPixels.snap(_lay["head_y"], px_scale)
 	var ls := int(_cfg["label_size"])
 	var hp_r: Rect2 = _lay["hp"]
+	var ammo_r: Rect2 = _lay["ammo"]
+	var ss := int(_cfg["hp"]["shell_size"])
 	put(self, "label", Vector2(hp_r.position.x, hy), _crew_text, ls, skin.color("text_dim"))
-	if _pending_text != "":   # crew picks waiting: a marker next to the crew line
-		put(self, "label", Vector2(hp_r.position.x + text_w("label", _crew_text, ls) + 12.0, hy), _pending_text, ls, skin.color("warning"))
-	put(self, "label", Vector2(hp_r.end.x - 70.0, hy), _ammo, int(_cfg["hp"]["shell_size"]), skin.color("text"), HORIZONTAL_ALIGNMENT_RIGHT, 70.0)
+	if _pending_text != "" and _alive:   # crew picks waiting: the marker sits in the reserved pick slot (`pick`), right of the crew line
+		var pk: Rect2 = _lay["pick"]
+		put(self, "label", Vector2(pk.position.x, hy), _pending_text, ls, skin.color("warning"), HORIZONTAL_ALIGNMENT_LEFT, pk.size.x)
+	if _mag_text != "" and _alive:   # a magazine gun: "7/10" rounds left / clip as a number next to the shell kind
+		put(self, "numbers", Vector2(ammo_r.end.x - _mag_w, hy), _mag_text, ss, skin.color("text"), HORIZONTAL_ALIGNMENT_LEFT, _mag_w + 2.0)
+		put(self, "label", Vector2(ammo_r.position.x, hy), _ammo, ss, skin.color("text_dim"), HORIZONTAL_ALIGNMENT_RIGHT,
+				ammo_r.size.x - _mag_w - 8.0)
+	else:
+		put(self, "label", Vector2(ammo_r.position.x, hy), _ammo, ss, skin.color("text"), HORIZONTAL_ALIGNMENT_RIGHT, ammo_r.size.x)
 	if _alive:
 		for i in 2:
 			var r: Rect2 = _lay["q" if i == 0 else "e"]
-			put(self, _name_role[i], Vector2(r.position.x - 5.0, hy), _names[i], _name_size[i], skin.color("text_dim"),
-					HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 10.0)
+			var nw := text_w(_name_role[i], _names[i], _name_size[i])   # (fitted to the tile's width: never wider than the tile)
+			put(self, _name_role[i], Vector2(UiPixels.centred_x(r.get_center().x, nw, px_scale), hy), _names[i], _name_size[i], skin.color("text_dim"))
 		if _slots > 0:
 			var items: Array[Rect2] = _lay["items"]
 			put(self, "label", Vector2(items[0].position.x, hy), str(_cfg["items_label"]), ls, skin.color("text_dim"))
+
+
+## The own stats in the strip under the HP bar: dim labels, bright numbers (cached parts, [method _poll_stats]). The stats and the gold share
+## ONE baseline and ONE size ([method _row_baseline]); the label font's capitals stand on the same line as the numbers.
+func _draw_stats() -> void:
+	var r: Rect2 = _lay["stats"]
+	var base := _row_baseline()
+	for part in _stat_parts:
+		if str(part["label"]) != "":
+			put(self, "label", Vector2(r.position.x + float(part["lx"]), base), str(part["label"]), _stat_size, skin.color("text_dim"))
+		put(self, "numbers", Vector2(r.position.x + float(part["vx"]), base), str(part["value"]), _stat_size, skin.color("text"))
+
+
+## The baseline (panel-local) of the stats / gold row: the cap height of the numbers font centred on the row, on a whole pixel.
+func _row_baseline() -> float:
+	var r: Rect2 = _lay["stats"]
+	return baseline_for("numbers", r.get_center().y, _stat_size)
+
+
+## The gold under the items on the stats row's baseline and size: a coin as tall as the digits, the number in the skin's gold colour, the
+## newest gain after it, the bounty (Alt only) at the right end.
+func _draw_gold() -> void:
+	var r: Rect2 = _lay["gold"]
+	if not _has_gold or not r.has_area():
+		return
+	var g: Dictionary = _cfg["gold"]
+	var gold := skin.color("gold")
+	var base := _row_baseline()
+	var cap := skin.cap_ratio("numbers") * float(_stat_size)
+	var rad := UiPixels.snap(cap * 0.5, px_scale)
+	var coin := Vector2(UiPixels.snap(r.position.x + rad, px_scale), base - UiPixels.snap(cap * 0.5, px_scale))
+	var w := UiPixels.stroke(1.0, px_scale)
+	draw_circle(coin, rad, gold, false, w, true)
+	draw_circle(coin, rad * 0.45, gold, true, -1.0, true)
+	var nx := UiPixels.snap(coin.x + rad + float(g["coin_gap_px"]), px_scale)
+	put(self, "numbers", Vector2(nx, base), str(_gold), _stat_size, gold)
+	if _gain_text != "":
+		put(self, "numbers", Vector2(nx + text_w("numbers", str(_gold), _stat_size) + float(g["gain_gap_px"]), base), _gain_text, int(g["gain_size"]),
+				faded(gold, float(_gain_alpha) / 5.0))
+	if _bounty_text != "":
+		put(self, "label", Vector2(r.position.x, base), _bounty_text, int(g["bounty_size"]), skin.color("text_dim"), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
 
 
 func _draw_hp() -> void:
@@ -416,10 +669,9 @@ func _draw_hp() -> void:
 
 func _badge(r: Rect2, text: String) -> void:
 	var b: Dictionary = _cfg["badge"]
-	var br := Rect2(r.position + Vector2(float(b["dx_px"]), float(b["dy_px"])), Vector2(float(b["size_px"]), float(b["size_px"])))
-	box(self, "key_badge", br)
-	put(self, "numbers", Vector2(br.position.x, br.position.y + br.size.y * 0.5 + float(b["text_size"]) * 0.36), text,
-			int(b["text_size"]), skin.color("badge_text"), HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
+	var want := Rect2(r.position + Vector2(float(b["dx_px"]), float(b["dy_px"])), Vector2(float(b["size_px"]), float(b["size_px"])))
+	var br := key_plate(self, want)   # an odd square on whole pixels (the skin's badge shape)
+	put_centred(self, "numbers", br, text, int(b["text_size"]), skin.color("badge_text"))   # centred by cap height; the Q's tail has room below
 
 
 func _draw_ability(i: int, r: Rect2) -> void:
@@ -432,10 +684,16 @@ func _draw_ability(i: int, r: Rect2) -> void:
 	var glyph := _fill
 	if dimmed:
 		glyph = faded(glyph, float(ab["dim_alpha"]))
-	var ctr := r.get_center() + Vector2(0.0, 3.0)
+	var has_label := _center_text[i] != "" and st != AbilityInfo.S_COOLDOWN and st != AbilityInfo.S_ACTIVE   # "Lv 3", "OFF" ... on the tile's foot
+	var glyph_r := r.size.x * float(ab["glyph_frac"])
+	var shape := str(((_ui["icons"] as Dictionary).get(id, {}) as Dictionary).get("shape", "block"))
+	# no foot label: the icon's own extent is centred on the tile's middle row (`glyph_dy` = how far each shape's extent centre lies below its draw point, in radii)
+	var ctr := Vector2(r.get_center().x, UiPixels.snap(r.get_center().y - float((ab["glyph_dy"] as Dictionary).get(shape, 0.0)) * glyph_r, px_scale))
+	if has_label:   # the icon lifts and shrinks so the text keeps a clear band under it
+		ctr = Vector2(r.get_center().x, r.position.y + r.size.y * float(ab["label_icon_y_frac"]))
+		glyph_r *= float(ab["label_icon_scale"])
 	if id != "":
-		var shape := str(((_ui["icons"] as Dictionary).get(id, {}) as Dictionary).get("shape", "block"))
-		AbilityIcons.draw(self, shape, ctr, r.size.x * float(ab["glyph_frac"]), glyph, float(ab["glyph_line_px"]))
+		AbilityIcons.draw(self, shape, ctr, glyph_r, glyph, float(ab["glyph_line_px"]))
 	var shade := skin.color("ink")
 	var text_col := skin.color("text")
 	var center := _center_text[i]
@@ -453,15 +711,15 @@ func _draw_ability(i: int, r: Rect2) -> void:
 			else:
 				draw_rect(r.grow(-2.0), skin.color("text"), false, float(ab["active_line_px"]))
 				draw_rect(Rect2(r.position.x + 3.0, r.end.y - 6.0, (r.size.x - 6.0) * f, 3.0), skin.color("text"))
-			put_halo(self, "numbers", Vector2(r.position.x, ctr.y + float(size_px) * 0.36), center, size_px, text_col,
-					HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 3)
+			put_centred(self, "numbers", r, center, size_px, text_col, 3)
 			center = ""
 		_:
 			draw_rect(r.grow(-1.0), faded(shade, float(ab["shade_alpha"]) * 0.75))
 			size_px = int(ab["lock_size"])
 			text_col = skin.color("text_dim")
 	if center != "":
-		put_halo(self, "numbers", Vector2(r.position.x, r.end.y - 8.0), center, size_px, text_col, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 3)
+		put_centred(self, "numbers", Rect2(r.position.x, r.end.y - float(ab["label_foot_px"]) - float(size_px), r.size.x, float(size_px)), center, size_px,
+				text_col, 3)
 	_badge(r, str(_keys_q.get(info.get("slot", "Q" if i == 0 else "E"), "Q" if i == 0 else "E")))
 
 

@@ -1,19 +1,31 @@
 class_name UserSettings
 extends RefCounted
-## The few settings that persist between runs, in a [ConfigFile] (`user://settings.cfg`). Today only the HUD skin
-## ([HudSkin]): `hud/theme` ("map_table" | "faction") and `hud/width` ("frame" | "edges"). Nothing else of the Esc menu is
-## stored (controls, camera, opponent, sandbox values reset every run). Values are not validated here; [HudSkin] ignores
-## ids it does not know.
+## The few settings that persist between runs, in a [ConfigFile] (`user://settings.cfg`): the HUD skin ([HudSkin]) `hud/theme`
+## ("map_table" | "faction"; Faction is the default, ADR 0048) and `hud/width` ("frame" | "edges"), and the three view switches of
+## the Esc menu (ADR 0048): `view/threat_cue` (the arrowheads round the own hull), `view/armour_outline` (the coloured hull outline)
+## and `view/hp_bars` (the HP bars over the tanks); the first two default to off, the last to on. The aim leash switch lives in `controls/aim_leash` ([method read_bool] / [method write_bool]). Nothing else of the Esc menu is
+## stored (controls scheme, camera, opponent, sandbox values reset every run). Values are not validated here; [HudSkin] ignores ids it does
+## not know. A command-line flag (`--threat-cue=`) overrides the saved value for that run only: the duel never saves it.
 
 const PATH: String = "user://settings.cfg"
+## Defaults of the three view switches (a missing file or key gives these).
+const DEFAULT_THREAT_CUE: bool = false
+const DEFAULT_ARMOUR_OUTLINE: bool = false
+const DEFAULT_HP_BARS: bool = true
 
 ## HUD theme choice id (an option of `hud_themes.json`).
 var theme: String = ""
 ## HUD width id (`frame` = centred 16:9 frame, `edges` = screen edges).
 var width: String = ""
+## Threat arrowheads round the own tank (default off).
+var threat_cue: bool = DEFAULT_THREAT_CUE
+## The coloured armour outline on the own hull (default off).
+var armour_outline: bool = DEFAULT_ARMOUR_OUTLINE
+## The HP bars over the tanks (default on).
+var hp_bars: bool = DEFAULT_HP_BARS
 
 
-## Reads [param path]; a missing or unreadable file gives the given defaults.
+## Reads [param path]; a missing or unreadable file gives the given defaults (and the view switches' defaults).
 static func load_from(default_theme: String, default_width: String, path: String = PATH) -> UserSettings:
 	var s := UserSettings.new()
 	s.theme = default_theme
@@ -22,6 +34,9 @@ static func load_from(default_theme: String, default_width: String, path: String
 	if cf.load(path) == OK:
 		s.theme = str(cf.get_value("hud", "theme", default_theme))
 		s.width = str(cf.get_value("hud", "width", default_width))
+		s.threat_cue = bool(cf.get_value("view", "threat_cue", DEFAULT_THREAT_CUE))
+		s.armour_outline = bool(cf.get_value("view", "armour_outline", DEFAULT_ARMOUR_OUTLINE))
+		s.hp_bars = bool(cf.get_value("view", "hp_bars", DEFAULT_HP_BARS))
 	return s
 
 
@@ -31,6 +46,9 @@ func save_to(path: String = PATH) -> int:
 	cf.load(path)   # a missing file is fine: start empty
 	cf.set_value("hud", "theme", theme)
 	cf.set_value("hud", "width", width)
+	cf.set_value("view", "threat_cue", threat_cue)
+	cf.set_value("view", "armour_outline", armour_outline)
+	cf.set_value("view", "hp_bars", hp_bars)
 	return cf.save(path)
 
 
@@ -48,3 +66,17 @@ static func write_bool(section: String, key: String, value: bool, path: String =
 	cf.load(path)   # a missing file is fine: start empty
 	cf.set_value(section, key, value)
 	return cf.save(path)
+
+
+## Loads the saved settings (the skin's current choice and width as the defaults), sets one view switch and saves: for the Esc menu,
+## which changes one thing at a time and must not lose the others.
+static func save_view(key: String, on: bool, default_theme: String = "faction", default_width: String = "frame", path: String = PATH) -> int:
+	var s := load_from(default_theme, default_width, path)
+	match key:
+		"threat_cue":
+			s.threat_cue = on
+		"armour_outline":
+			s.armour_outline = on
+		"hp_bars":
+			s.hp_bars = on
+	return s.save_to(path)

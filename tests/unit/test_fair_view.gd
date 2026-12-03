@@ -228,14 +228,19 @@ func test_hit_from_an_unseen_shooter_shows_the_direction_it_came_from() -> void:
 	assert_eq(hud.hit_indicators().size(), 0, "it fades away")
 
 
-func test_hit_from_a_seen_shooter_has_no_direction_arc() -> void:
+func test_hit_from_a_seen_shooter_flashes_the_edge_too_but_a_hit_by_us_never_does() -> void:
 	var duel := await _duel()
 	_move_enemy(duel, Vector2(0, 0))
 	var hud: Hud = duel._hud
-	hud.on_step([_shot_event(1, 98, Vector2(0, 1)), SimEvent.new(1, &"shell_hit", _hit_data(1, 0))] as Array[SimEvent])
-	assert_eq(hud.hit_indicators().size(), 0, "we see the shooter: no arc")
-	# a hit on the enemy by us never makes an arc
-	hud.on_step([_shot_event(0, 97, Vector2(0, -1)), SimEvent.new(1, &"shell_hit", _hit_data(0, 1))] as Array[SimEvent])
+	var seen_hit := _hit_data(1, 0)
+	seen_hit["shell"] = 98
+	hud.on_step([_shot_event(1, 98, Vector2(0, 1)), SimEvent.new(1, &"shell_hit", seen_hit)] as Array[SimEvent])
+	assert_eq(hud.hit_indicators().size(), 1, "ADR 0048: every hit taken from an enemy flashes the edge, seen or not")
+	hud._hit_dirs.clear()
+	# a hit on the enemy by us never makes a flash
+	var ours := _hit_data(0, 1)
+	ours["shell"] = 97
+	hud.on_step([_shot_event(0, 97, Vector2(0, -1)), SimEvent.new(1, &"shell_hit", ours)] as Array[SimEvent])
 	assert_eq(hud.hit_indicators().size(), 0)
 
 
@@ -279,21 +284,18 @@ func test_team_markers_appear_when_the_hull_gets_small() -> void:
 	duel._cam.reset()
 	duel._render(0.0, 0.0)
 	var markers := hud.tank_markers()
-	assert_eq(markers.size(), 2, "far zoom: a marker on the own tank and on the seen enemy")
-	var blue := ViewUtil.color(_db.view("hud")["tank_marker"]["own_color"])
+	assert_eq(markers.size(), 1, "far zoom: a marker on the seen enemy, none on the own tank (ADR 0048)")
 	var red := ViewUtil.color(_db.view("hud")["tank_marker"]["enemy_color"])
 	for m in markers:
 		var c: Color = m["color"]
 		assert_almost_eq(c.a, float(m["alpha"]), 1e-4, "faded in by the size")
-		if int(m["id"]) == 0:
-			assert_almost_eq(c.b, blue.b, 1e-4, "own = blue")
-		else:
-			assert_almost_eq(c.r, red.r, 1e-4, "enemy = red")
+		assert_ne(int(m["id"]), 0, "never the own tank")
+		assert_almost_eq(c.r, red.r, 1e-4, "enemy = red")
 	_move_enemy(duel, Vector2(0, -60))
 	var ids: Array[int] = []
 	for m in hud.tank_markers():
 		ids.append(int(m["id"]))
-	assert_eq(ids, [0] as Array[int], "an unseen enemy gets no marker")
+	assert_eq(ids, [] as Array[int], "an unseen enemy gets no marker (and the own tank never)")
 	assert_lte(float(markers[0]["alpha"]), 1.0)
 
 

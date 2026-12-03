@@ -5,7 +5,7 @@ extends RefCounted
 ## cone ([Gun.vertical_cone_rad]) up and down, so a house corner beside the line can still stop it. This class samples the cone
 ## deterministically (no RNG) with the sim's own flight ([ShotPreview.ray]) against the team's view state ([ShotPreview.view_state]:
 ## an unseen enemy is absent) and answers: which share of the cone reaches the aim point and where does the first blocked ray end.
-## It also turns the sim's predicted armour result ([ShotPreview.predict_hit]) into the line colour and the number text.
+## It also turns the sim's predicted armour result ([ShotPreview.predict_any]: a tank, a wave vehicle or a structure) into the line colour and the number text.
 ##
 ## **Modes** (`spread_preview.mode`): `line` ("Line + %": the aim line coloured by the predicted result, the number at the
 ## reticle) and `band` ("Band": a translucent band along the path, as wide as the yaw cone at each point, in the result colour, the
@@ -95,7 +95,7 @@ static func percent(share: float) -> int:
 
 
 
-## The line colour for a predicted hit ([method ShotPreview.predict_hit]): [param colors] = `spread_preview.result_colors`,
+## The line colour for a predicted hit ([method ShotPreview.predict_any]): [param colors] = `spread_preview.result_colors`,
 ## [param curve_r_min] = [method ArmourRules.curve_r_min] (the last point of `armour.damage_curve`, 0.7). `pen` -> `pen`; `partial` -> `partial_low` at `r = curve_r_min` blending to
 ## `partial_high` at `r = 1` (HE partials use the same blend, clamped); `chip`; `ricochet`; no hit on a visible enemy -> `none`.
 static func result_color(pred: Dictionary, curve_r_min: float, colors: Dictionary) -> Color:

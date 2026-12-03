@@ -628,3 +628,17 @@ change (match hashes equal to main). Kit contract (footprints, fit modes, nodes)
   fair-view dither material built from their atlas. HQ and depot are single nodes: Wreck on destruction, TeamMarker
   tint on capture (B113 fixed). Draw calls (Xvfb, start frame): skirmish_01 212 -> 283, lanes_01 3v3 414 -> 448,
   front_01 427 -> 432. `map.kit.enabled: false` brings the prisms back.
+
+## UI polish rules (HUD round 2, 2026-12-02)
+
+Learned in the pixel-polish round of the Faction skins ([ADR 0048](../decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md),
+[controls_camera as built](controls_camera.md#as-built)). Every HUD part follows them; a new one is checked against them.
+
+The canvas is laid out at 1920x1080 and stretched, so at 2560x1440 and 3440x1440 one canvas unit is 4/3 screen pixels: sizes that were whole pixels at 1080 become fractions (41 x 40 plates, 8 px bars on odd interiors, dash rows with a stub, soft bracket ends). Rules:
+1. **Snap in screen pixels, not in canvas units.** `UiPixels.scale_of(node)` = screen px per canvas unit (a window under half the base size counts as 1, so headless tests work in canvas units). Every panel, plate, bar and emblem rectangle has both edges on whole screen pixels (`UiPixels.snap_rect`; `HudPart.box()` does it for every panel); strokes are whole pixels wide, at least 1 (`UiPixels.stroke`).
+2. **A centred glyph or emblem sits on an odd square of whole pixels** (`UiPixels.odd`, `odd_square`): it has a middle pixel, so it is exactly symmetric. Arms / bars of a cross are odd too.
+3. **Text is centred by CAP height, not by the font box.** Each font role has `cap` (cap height / size, measured from the font file, in `hud_themes.json` `fonts.<role>.cap`: Oswald 0.81, Allerta Stencil 0.72, Stardos Stencil 0.70). `UiPixels.cap_baseline` rounds the cap height to whole pixels and puts its top on a whole pixel; `HudPart.put_centred` / `baseline_for` use it. Row of text and numbers on one line share ONE baseline and one size.
+4. **Repeating decoration is drawn from code, never stretched from a texture.** Dash row: whole dashes, floored count, integer pitch, the remainder shared by both ends (an odd pixel widens the middle dash / gap): `PanelDecor.dash_layout`. Corner brackets: `PanelDecor.bracket_rects`. Round plates and discs: antialiased `draw_circle`; a shadow or rim is derived from the same shape, never a rectangle behind a rounded plate.
+5. **Test the geometry as numbers** (`tests/unit/test_ui_pixels.gd`) and look at 1080, 1440 and 3440x1440 crops at 200 %; a mirror-difference of the emblem crop must be 0.
+6. **Emblems are geometry, never a hand-drawn bitmap**: the Balkenkreuz is plain odd-width rectangles, the star an antialiased
+   polygon, both built in code (`TankCluster._draw_emblem`) on an odd square plate with equal borders, centred on the middle pixel.

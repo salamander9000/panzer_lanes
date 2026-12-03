@@ -114,6 +114,21 @@ def plate(rgb, radius=0, bevel=1, outline=1, inset=False, outline_rgb=(0, 0, 0))
     return np.dstack([np.clip(img, 0, 255), alpha]).astype(np.uint8)
 
 
+def round_plate(n, rgb, outline_rgb, ss=8):
+    """n x n RGBA: an antialiased round plate with a 1 px outline that follows the circle (supersampled), nothing outside it."""
+    big = n * ss
+    yy, xx = np.mgrid[0:big, 0:big]
+    d = np.sqrt((xx + 0.5 - big / 2) ** 2 + (yy + 0.5 - big / 2) ** 2) / ss
+    r = n / 2.0
+    inside = (d <= r).astype(float)
+    ring = ((d <= r) & (d > r - 1.0)).astype(float)
+    colour = np.array(rgb, float) * (1 - ring[..., None]) + np.array(outline_rgb, float) * ring[..., None]
+    cov = inside.reshape(n, ss, n, ss).mean(axis=(1, 3))                                    # coverage 0..1 per pixel
+    summed = (colour * inside[..., None]).reshape(n, ss, n, ss, 3).sum(axis=(1, 3)) / (ss * ss)
+    rgb_out = np.clip(summed / np.maximum(cov[..., None], 1e-6), 0, 255)                    # colour of the covered part (not darkened at the rim)
+    return np.dstack([rgb_out, cov * 255]).astype(np.uint8)
+
+
 def inner_shadow(img, depth, strength):
     """Darkens the inside edge of an RGBA image (a sunk field)."""
     h, w = img.shape[:2]
@@ -190,9 +205,8 @@ def main():
     # ---------------- faction: German (panzer grey, white stencil bar, black number block) ----------------
     w, h = 124, 64
     pan = plate(crop(mat["grey"], w, h), radius=0, bevel=1)
-    for x in range(12, w - 12):   # white stencil dashes under the top edge: 44 on / 6 off (the middle is 100 px = two periods)
-        if (x - 12) % 50 < 44:
-            pan[4:8, x, :3] = (233, 232, 223)
+    # (the white stencil dash row under the top edge is drawn from code now: game/ui/panel_decor.gd, `decor.dashes` in hud_themes.json,
+    # in whole screen pixels; a stretched texture row ended in a stub and had an uneven pitch at 1440)
     save(pan, "faction_german", "panel.png")
     bar = np.zeros((8, 128, 4), np.uint8)
     for x in range(128):
@@ -222,11 +236,8 @@ def main():
             od[y] = od[y] * 0.9 + np.array([255, 255, 230], float) * 0.1
     pan = plate(od, radius=0, bevel=1)
     cream = (239, 234, 219)
-    for (x0, y0, sx, sy) in ((5, 5, 1, 1), (w - 6, 5, -1, 1), (5, h - 6, 1, -1), (w - 6, h - 6, -1, -1)):
-        for i in range(11):   # crate-stencil corner bracket, two arms 11 px long and 2 px thick
-            for t in range(2):
-                pan[y0 + sy * t, x0 + sx * i, :3] = cream
-                pan[y0 + sy * i, x0 + sx * t, :3] = cream
+    # (the crate-stencil corner brackets are drawn from code now: game/ui/panel_decor.gd, `decor.brackets` in hud_themes.json, crisp in
+    # whole screen pixels; a scaled texture gave soft arm ends at 1440)
     save(pan, "faction_allied", "panel.png")
     br = np.zeros((24, 24, 4), np.uint8)
     br[0:3, 0:20] = br[0:20, 0:3] = (*cream, 235)
@@ -235,8 +246,7 @@ def main():
     save(plate(crop(mat["olive_drab"], 64, 48) * 1.3, radius=0, inset=True), "faction_allied", "button_pressed.png")
     nf = inner_shadow(plate(flat(48, 48, (10, 10, 10))[..., :3].astype(float), radius=0, bevel=1, inset=True), 6, 0.5)
     save(nf, "faction_allied", "number_field.png")
-    save(plate(flat(24, 24, (239, 234, 219))[..., :3].astype(float), radius=12, bevel=0, outline=1, outline_rgb=(26, 26, 16)),
-         "faction_allied", "key_badge.png")   # a round cream plate (star-plate stand-in)
+    save(round_plate(24, (239, 234, 219), (26, 26, 16)), "faction_allied", "key_badge.png")   # a round cream plate (the HUD draws its own now)
     print("hud textures ok ->", ROOT)
 
 

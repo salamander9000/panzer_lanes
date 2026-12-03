@@ -202,32 +202,3 @@ func test_real_conversions_are_their_own_tanks_drawing_the_parents_glb_parts() -
 	var base := _view(_db, "pz4g", {}, true)
 	assert_true((base[0] as TankView).has_model(), "the base Pz IV keeps its model")
 	assert_eq((base[0] as TankView).assembly()["hull"], "base")
-
-
-# --- the ALT card lines -------------------------------------------------------------------------------------------------
-
-func test_card_magazine_and_casemate_data() -> void:
-	var g := GunDef.new()
-	assert_eq(StatCards.magazine_of(g), {}, "a one-shot gun has no magazine line")
-	g.mag_rounds = 8
-	g.mag_interval_s = 0.4
-	g.reload_s = 3.0
-	assert_eq(StatCards.magazine_of(g), {"rounds": 8, "interval_s": 0.4, "reload_s": 3.0})
-
-
-func test_card_rows_show_magazine_and_casemate_lines_only_when_there_are_some() -> void:
-	var layer: StatCardsLayer = autofree(StatCardsLayer.new())
-	add_child(layer)
-	var hud: Dictionary = _db.view("hud")
-	layer.setup(hud, _db)
-	var card := {"own": false, "enemy": true, "title": "T", "hp": 10, "max_hp": 10, "loadout_line": "", "armour": [],
-		"gun_name": "G", "pen_mm": 20.0, "distance_m": 50.0, "damage": 7, "magazine": {}, "casemate_arc_deg": -1.0}
-	var plain: Array = layer.rows(card)
-	card["magazine"] = {"rounds": 8, "interval_s": 0.4, "reload_s": 3.0}
-	card["casemate_arc_deg"] = 10.0
-	var rich: Array = layer.rows(card)
-	assert_eq(rich.size(), plain.size() + 2)
-	var mag_text: String = rich[rich.size() - 2][0]["text"]
-	assert_true(mag_text.contains("8") and mag_text.contains("7") and mag_text.contains("0.4") and mag_text.contains("3"), mag_text)
-	var case_text: String = rich[rich.size() - 1][0]["text"]
-	assert_true(case_text.contains("±10"), case_text)

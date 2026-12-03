@@ -155,6 +155,25 @@ func apply_visibility(shown: bool) -> void:
 	visible = shown
 
 
+## The meshes that make up the vehicle as seen (no flat team plate, no wreck mesh): where [AimOutline] hangs its shells.
+func outline_meshes() -> Array[MeshInstance3D]:
+	var out := AimOutline.collect_meshes(hull_root, "TeamMarker")
+	if _marker != null:
+		out.erase(_marker)   # the greybox's plate has another name
+	return out
+
+
+## Hides or shows the flat team plate ([AimOutline] hides it under the aimed vehicle); a destroyed unit's plate stays hidden.
+func set_marker_hidden(hidden: bool) -> void:
+	if _marker != null and not _dead:
+		_marker.visible = not hidden
+
+
+## True while the team plate exists and is shown.
+func marker_shown() -> bool:
+	return _marker != null and _marker.visible
+
+
 ## A shot of this unit: the weapon kicks back.
 func fire() -> void:
 	_recoil_t = 0.0

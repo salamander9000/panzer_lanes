@@ -32,3 +32,16 @@ static func engine_mix(speed: float, max_fwd: float, engine: Dictionary, offset_
 		"drive_db": maxf(float(engine["drive_db"]) + offset_db + linear_to_db(maxf(drive_amp, 1.0e-4)), silent),
 		"pitch": lerpf(float(engine["pitch_min"]), float(engine["pitch_max"]), frac),
 	}
+
+
+## The flat cue (not positional) a `shell_hit` plays for the OWN tank, or `""` for none (ADR 0048). A shell that hit the own tank
+## ([param target_id] == [param own_id], whoever fired it) gives `own_hit.taken[result]`; a shell of the own tank that hit something
+## of the other team ([param owner_id] == [param own_id], [param target_team] != [param own_team]; a wave unit or structure has
+## [param target_id] -1) gives `own_hit.confirm[result]`; every other hit gives nothing here. [param own_hit] = `audio.json` `own_hit`.
+static func own_hit_cue(own_hit: Dictionary, own_id: int, own_team: int, owner_id: int, target_id: int, target_team: int,
+		result: String) -> String:
+	if target_id == own_id:
+		return String((own_hit["taken"] as Dictionary).get(result, ""))
+	if owner_id == own_id and target_team != own_team:
+		return String((own_hit["confirm"] as Dictionary).get(result, ""))
+	return ""

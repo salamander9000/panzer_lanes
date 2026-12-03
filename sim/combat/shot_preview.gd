@@ -128,6 +128,72 @@ static func predict_hit(view: MatchState, shooter: TankState, pv: Dictionary, ru
 		"r": res["r"], "result": res["result"], "damage": res["damage"], "face_mult": res["face_mult"]}
 
 
+## What a shot of [param shooter] would do to the wave vehicle its path ends on (`end_kind` `unit`), by the steps of
+## [method Shells._apply_unit_hit]: the face and impact angle of [param pv]'s flight ([method Ballistics.fly] `hit_face` / `hit_h`),
+## the unit's flat plate ([method UnitDef.plate_mm], no slope), base pen and damage (no spread, no Brace) and [method Armour.resolve].
+## [param view] is normally a [method view_state]: an enemy unit the team does not see is absent and cannot be hit (ADR 0016); a
+## unit of the shooter's team is passed through, so it gives `{hit: false}`. Read only. Returns `{hit: false}` or `{hit: true,
+## kind: "unit", unit (id), target (id), part: "hull", face, h, distance, ammo, pen, plate_mm, effective_mm, theta, r, result, damage,
+## face_mult}` (the shape of [method predict_hit]).
+static func predict_unit_hit(view: MatchState, shooter: TankState, pv: Dictionary, rules: SimRules) -> Dictionary:
+	if pv.get("end_kind", "") != "unit":
+		return {"hit": false}
+	var u := view.unit(int(pv["end_id"]))
+	if u == null or u.team == shooter.team or not u.is_active() or u.is_structure():
+		return {"hit": false}
+	return _unit_result(u, "unit", str(pv["hit_face"]), float(pv["hit_h"]), "hull", float(pv["hit_distance_m"]), shooter, rules)
+
+
+## What a shot of [param shooter] would do to the enemy structure (bunker, pillbox, HQ) its path ends on (`end_kind` `obstacle`
+## whose obstacle is a structure of [param view]), by the steps of [method Shells._structure_hit]: the flat `front` plate with a
+## square impact (`h = 0`), base pen and damage, [method Armour.resolve]. `{hit: false}` when the obstacle is no living enemy structure
+## the view holds (an unseen one is absent), and for an HQ whose gate is shut: [param state] (the whole match state; null = skip the
+## test) is asked [method Depots.hq_damageable]; that answer is `{hit: false, immune: true, unit: id}`. Result shape of [method
+## predict_unit_hit] with `kind: "structure"`, `part: "structure"`.
+static func predict_structure_hit(view: MatchState, shooter: TankState, pv: Dictionary, rules: SimRules,
+		state: MatchState = null) -> Dictionary:
+	if pv.get("end_kind", "") != "obstacle":
+		return {"hit": false}
+	var u := view.structure_of_obstacle(str(pv["end_id"]))
+	if u == null or not u.alive or u.team == shooter.team:
+		return {"hit": false}
+	if state != null and u.def.kind == UnitDef.KIND_HQ and not Depots.hq_damageable(state, u.team):
+		return {"hit": false, "immune": true, "unit": u.id}
+	var end: Vector3 = pv["landing_point"]
+	var distance := Vector2(end.x - shooter.muzzle().x, end.z - shooter.muzzle().y).length()
+	return _unit_result(u, "structure", "front", 0.0, "structure", distance, shooter, rules)
+
+
+## [method predict_hit], [method predict_unit_hit] or [method predict_structure_hit] by what the path of [param pv] ends on; the result
+## carries `kind` (`tank` / `unit` / `structure`). `{hit: false}` when it ends on nothing a shot can hurt. [param state] as for
+## [method predict_structure_hit].
+static func predict_any(view: MatchState, shooter: TankState, pv: Dictionary, rules: SimRules, state: MatchState = null) -> Dictionary:
+	match str(pv.get("end_kind", "")):
+		"tank":
+			var r := predict_hit(view, shooter, pv, rules)
+			if bool(r["hit"]):
+				r["kind"] = "tank"
+			return r
+		"unit":
+			return predict_unit_hit(view, shooter, pv, rules)
+		"obstacle":
+			return predict_structure_hit(view, shooter, pv, rules, state)
+	return {"hit": false}
+
+
+static func _unit_result(u: UnitState, kind: String, face: String, h: float, part: String, distance: float, shooter: TankState,
+		rules: SimRules) -> Dictionary:
+	var gun := shooter.def.gun
+	var mods := shooter.mods
+	var ammo := mods.prep_ammo if mods.prep_ammo != "" else gun.default_ammo
+	var pen := gun.pen_of(ammo)
+	var plate := u.def.plate_mm(face)
+	var res := Armour.resolve(pen, plate, 0.0, h, gun.base_damage(ammo), rules.armour, face, ammo)
+	return {"hit": true, "kind": kind, "unit": u.id, "target": u.id, "part": part, "face": face, "h": h, "distance": distance,
+		"ammo": ammo, "pen": pen, "plate_mm": plate, "effective_mm": res["effective_mm"], "theta": res["theta"],
+		"r": res["r"], "result": res["result"], "damage": res["damage"], "face_mult": res["face_mult"]}
+
+
 ## The rule of [member preview]'s `blocker` for a flown [param res] ([method Ballistics.fly]): `obstacle` when the flight ended on
 ## one (a house, the obstacle of an enemy structure or the rubble of any) more than `path_margin_m` short of [param aim_dist],
 ## else `""`. An ally is no blocker: a shell passes through friendly tanks, vehicles and structures (ADR 0034 amendment).

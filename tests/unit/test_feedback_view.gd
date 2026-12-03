@@ -1,7 +1,7 @@
 extends GutTest
-## Feedback in the view: hit marker / hit log texts ([HitFeedback], [HitLog]), the ALT stats cards ([StatCards],
-## [StatCardsLayer]) and the forward chevron ([ForwardMarker]). Texts and colours are the data's; the numbers of a hit come
-## from the sim's `shell_hit` event; the cards ask the sim's own [Armour.expected].
+## Feedback in the view: hit marker / hit log texts ([HitFeedback], [HitLog]), the own-damage-only rule (ADR 0048), the Alt switch and the
+## forward chevron ([ForwardMarker]). Texts and colours are the data's; the numbers of a hit come from the sim's `shell_hit` event. The Alt
+## plate numbers are tested in test_info_plates.gd / test_tank_stats.gd.
 
 var _db: DataDB
 
@@ -133,7 +133,7 @@ func test_log_line_of_a_hit_taken_names_the_shooter_you() -> void:
 	assert_true(text.ends_with("-> You   hull front   PEN 120"), text)
 
 
-func test_stats_cards_follow_the_key_and_the_flag() -> void:
+func test_alt_plates_follow_the_key_and_the_flag() -> void:
 	var duel := await _duel()
 	var hud: Hud = duel._hud
 	assert_false(hud.stats_wanted(), "off by default")
@@ -147,194 +147,233 @@ func test_stats_cards_follow_the_key_and_the_flag() -> void:
 	assert_false(hud.stats_wanted(), "not over a menu")
 
 
-# --- stat cards ---------------------------------------------------------------------------------------------------
+# --- own damage only (ADR 0048) ------------------------------------------------------------------------------------
 
-## Fixture match: t_med (plates 100 / 50 / 20 mm, slope 0), gun with the flat pen `pen` mm (ADR 0045), sight 400 m; tank 0 at the
-## origin (team 0), tank 1 `gap` m ahead (team 1).
-func _pair(gap: float, front_slope_deg: float = 0.0, four_seats: bool = false, pen: float = 140.0) -> Dictionary:
-	var opts := {
-		"gun_mut": func(g: Dictionary) -> void: g["ammo"]["ap"]["pen_mm"] = pen,
-		"sim_mut": func(d: Dictionary) -> void: d["vision"]["default_m"] = 400,
-		"tank_mut": func(_id: String, t: Dictionary) -> void: t["armour"]["front"]["slope_deg"] = front_slope_deg,
-		"map_mut": func(m: Dictionary) -> void:
-			if four_seats:
-				m["starts"]["a"] = [
-					{"team": 0, "pos": [0, 50], "heading_deg": 0}, {"team": 0, "pos": [20, 50], "heading_deg": 0},
-					{"team": 1, "pos": [0, -50], "heading_deg": 180}, {"team": 1, "pos": [20, -50], "heading_deg": 180}],
-	}
-	var db := SimTestUtil.new_db(opts)
-	var setup := MatchSetup.new()
-	setup.map_id = "m_test"
-	setup.start = "a"
-	setup.add_seat(0, "t_med")
-	if four_seats:
-		setup.add_seat(0, "t_med")
-	setup.add_seat(1, "t_med")
-	if four_seats:
-		setup.add_seat(1, "t_med")
-	var m := Match.new(db, setup, 1)
-	SimTestUtil.place(m, 0, Vector2.ZERO, 0.0)
-	var enemy := 3 if four_seats else 1
-	SimTestUtil.place(m, enemy, Vector2(0, -gap), 180.0)
-	var sight := SightView.new(0, 0)
-	sight.refresh(m.state)
-	return {"db": db, "match": m, "sight": sight, "enemy": enemy}
+func test_is_own_hit_needs_the_own_tank_as_shooter_or_target() -> void:
+	assert_true(HitFeedback.is_own_hit(0, 1, 0), "you shot someone")
+	assert_true(HitFeedback.is_own_hit(1, 0, 0), "someone shot you")
+	assert_true(HitFeedback.is_own_hit(-1, 0, 0), "a wave unit shot you")
+	assert_true(HitFeedback.is_own_hit(0, -1, 0), "you shot a wave unit or a structure")
+	assert_false(HitFeedback.is_own_hit(1, 2, 0), "two other tanks")
+	assert_false(HitFeedback.is_own_hit(2, -1, 0), "another tank shot a unit")
+	assert_false(HitFeedback.is_own_hit(-1, 3, 0), "a unit shot another tank")
+	assert_false(HitFeedback.is_own_hit(-1, -1, 0), "unit on unit")
 
 
-func _verdicts(card: Dictionary) -> Array[String]:
-	var out: Array[String] = []
-	for a: Dictionary in card["armour"]:
-		out.append(str(a["verdict"]))
-	return out
+func test_hits_between_other_tanks_show_no_marker_and_no_log_line() -> void:
+	var duel := await _duel()
+	var hud: Hud = duel._hud
+	# make a third tank id exist in the event: tank 0 = us, tank 1 = the enemy; a hit by tank 1 on tank 1 stands for "not ours"
+	var d := _hit("pen", 120, 1.4)
+	d["owner"] = 1
+	d["target"] = 1
+	duel._match.state.tanks[1].pos = Vector2(0, 0)
+	duel._match.state.tanks[1].prev_pos = Vector2(0, 0)
+	duel._sight.refresh(duel._match.state)
+	hud.on_step([SimEvent.new(1, &"shell_hit", d)] as Array[SimEvent])
+	assert_eq(hud._markers.size(), 0, "no floating text for a hit between other tanks")
+	assert_eq(hud._alt.hit_log().lines().size(), 0, "and no log line")
+	d["owner"] = 0
+	hud.on_step([SimEvent.new(1, &"shell_hit", d)] as Array[SimEvent])
+	assert_eq(hud._markers.size(), 1, "the same hit shot by you shows")
+	assert_eq(hud._alt.hit_log().lines().size(), 1)
 
 
-func test_enemy_card_colours_each_face_by_what_your_gun_does_at_this_distance() -> void:
-	var p := _pair(50.0, 0.0, false, 125.0)   # pen 125 mm: pens the 100 mm front
-	var c := StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
-	assert_true(c["enemy"])
-	assert_eq(_verdicts(c), ["pen", "pen", "pen"] as Array[String])
-	assert_eq([c["armour"][0]["mm"], c["armour"][1]["mm"], c["armour"][2]["mm"]], [100, 50, 20], "square-on, no slope")
-	assert_almost_eq(float(c["pen_mm"]), 125.0, 0.01, "its gun's flat pen")
-	assert_eq(c["damage"], 100)
-	p = _pair(130.0, 0.0, false, 85.0)   # pen 85 mm: partial on the front (r 0.85), pen on the side
-	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
-	assert_eq(_verdicts(c), ["partial", "pen", "pen"] as Array[String])
-	# pen 55 mm against the front sloped 60 deg (200 mm effective): r 0.275 is below the last curve point (0.7) = no pen, side still pens
-	p = _pair(190.0, 60.0, false, 55.0)
-	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
-	assert_eq(_verdicts(c), ["none", "pen", "pen"] as Array[String])
-	# every verdict is what the sim's own Armour.expected says for the card's distance and the plate square-on
-	var own: TankState = p["match"].state.tanks[0]
-	var foe: TankState = p["match"].state.tanks[p["enemy"]]
-	var faces: Array[String] = ["front", "side", "rear"]
-	for i in 3:
-		var e := Armour.expected(own.def.gun, own.pos.distance_to(foe.pos), foe.def, faces[i], 0.0, p["match"].rules.armour)
-		var want := "pen" if e["result"] == "pen" else ("partial" if e["result"] == "partial" else "none")
-		assert_eq(c["armour"][i]["verdict"], want, faces[i])
-		assert_eq(c["armour"][i]["mm"], roundi(float(e["effective_mm"])), faces[i])
+func test_a_hit_on_a_wave_unit_shows_only_for_your_own_shot() -> void:
+	var duel := await _duel()
+	var hud: Hud = duel._hud
+	var d := _hit("pen", 80, 1.2)
+	d["target"] = -1
+	d["unit"] = 0
+	d["owner"] = 1   # another tank's shot
+	hud.on_step([SimEvent.new(1, &"shell_hit", d)] as Array[SimEvent])
+	assert_eq(hud._markers.size(), 0, "an ally's shot at a creep shows nothing")
+	d["owner"] = 0
+	hud.on_step([SimEvent.new(1, &"shell_hit", d)] as Array[SimEvent])
+	assert_eq(hud._markers.size(), 1, "your own shot at a creep shows")
 
 
-func test_enemy_card_verdict_at_the_exact_penetration_border() -> void:
-	var p := _pair(100.0, 0.0, false, 100.0)   # pen exactly 100 mm against 100 mm: r = 1 is a pen
-	var c := StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
-	assert_eq(c["armour"][0]["verdict"], "pen")
-	p = _pair(200.0, 0.0, false, 50.0)   # pen exactly 50 mm (the table's last value) against 100 mm: r = 0.5 is below the real curve's last point 0.7
-	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
-	assert_eq(c["armour"][0]["verdict"], "none")
-	p["match"].rules.armour.damage_curve.assign([[1.0, 1.0], [0.5, 0.2]])   # r = 0.5 is now the last point: still a partial
-	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
-	assert_eq(c["armour"][0]["verdict"], "partial")
-	p = _pair(200.0, 0.0, false, 50.0)
-	p["match"].rules.armour.damage_curve.assign([[1.0, 1.0], [0.5000001, 0.2]])   # just above: below the curve
-	c = StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
-	assert_eq(c["armour"][0]["verdict"], "none")
+# --- the hit marker stack is capped (ADR 0048 polish) -----------------------------------------------------------------
+
+func test_a_stack_takes_the_next_row_and_drops_the_oldest_when_full() -> void:
+	assert_eq(HitFeedback.next_slot([], 4), {"slot": 0, "drop": -1}, "the first marker of a place is the lowest row")
+	assert_eq(HitFeedback.next_slot([0], 4), {"slot": 1, "drop": -1})
+	assert_eq(HitFeedback.next_slot([0, 1, 2], 4), {"slot": 3, "drop": -1}, "the last free row")
+	assert_eq(HitFeedback.next_slot([0, 1, 2, 3], 4), {"slot": 3, "drop": 0}, "full: the oldest goes, the new one takes the top row")
+	assert_eq(HitFeedback.next_slot([1, 2, 3], 4)["slot"], 3, "a gap below does not push the new row above the cap")
+	assert_eq(HitFeedback.next_slot([0, 1], 1), {"slot": 0, "drop": 0}, "a one-row stack keeps only the newest")
 
 
-func test_card_armour_is_the_effective_value_square_on() -> void:
-	var p := _pair(50.0, 60.0, false, 125.0)   # front plate 100 mm sloped 60 deg: 200 mm effective
-	var c := StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"])
-	assert_eq(c["armour"][0]["mm"], 200)
-	assert_eq(c["armour"][0]["verdict"], "none", "pen 125 against 200 mm: r 0.625, below the last curve point (0.7)")
-	assert_eq(c["armour"][1]["mm"], 50, "the side is not sloped")
+func test_a_flurry_on_one_place_stays_four_rows_in_one_column_and_on_screen() -> void:
+	var duel := await _duel()
+	var hud: Hud = duel._hud
+	duel._match.state.tanks[1].pos = Vector2(0, 0)   # in sight
+	duel._match.state.tanks[1].prev_pos = Vector2(0, 0)
+	duel._sight.refresh(duel._match.state)
+	duel._render(0.0, 0.0)
+	var cap := int(_hm()["max_stack"])
+	assert_gt(cap, 0)
+	for i in 30:   # an autocannon flurry on one target: every hit lands within the stack radius
+		var d := _hit("pen", 21, 1.4)
+		d["shell"] = 100 + i
+		d["point"] = [float(i % 3) * 0.2, 0.0]   # a hand's width apart
+		hud.on_step([SimEvent.new(1, &"shell_hit", d)] as Array[SimEvent])
+	assert_lte(hud._markers.size(), cap, "never more rows than max_stack")
+	var slots: Array[int] = []
+	for m: Dictionary in hud._markers:
+		slots.append(int(m["slot"]))
+	slots.sort()
+	assert_eq(slots, range(cap).slice(0, hud._markers.size()), "rows 0 .. n-1, none twice")
+	assert_eq(hud._alt.hit_log().lines().size(), mini(30, int(_db.view("hud")["hit_log"]["max_lines"])), "the log still takes every hit")
+	hud.queue_redraw()
+	await get_tree().process_frame
+	await get_tree().process_frame   # the column and the top clamp are decided while drawing
+	var xs: Array[float] = []
+	for m: Dictionary in hud._markers:
+		xs.append(float(m["col_x"]))
+	assert_gt(xs.size(), 1, "a stack to look at")
+	assert_gt(hud._drawn.size(), 1, "and it was drawn")
+	for x in xs:
+		assert_eq(x, xs[0], "all rows start at the same x")
+	for box: Rect2 in hud._drawn:
+		assert_gte(box.position.y, 0.0, "never above the top of the screen")
 
 
-func test_a_hidden_enemy_gets_no_card() -> void:
-	var p := _pair(300.0)
-	assert_true((p["sight"] as SightView).seen.has(p["enemy"]), "in the 400 m sight")
-	assert_false(StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"]).is_empty())
-	p["match"].state.tanks[p["enemy"]].pos = Vector2(0, -500)   # beyond the sight
-	(p["sight"] as SightView).refresh(p["match"].state)
-	assert_true(StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"]).is_empty(), "unseen: no card")
-	var ids: Array[int] = []
-	for c in StatCards.cards(p["match"], 0, p["db"], p["sight"]):
-		ids.append(int(c["id"]))
-	assert_eq(ids, [0] as Array[int], "only the own tank")
-	assert_true(StatCards.card_for(p["match"], 0, p["enemy"], p["db"], null).is_empty(), "without a sight an enemy is never shown")
+## The plate rect of a drawn marker box (the box plus the pad the plate adds), as `_draw_hit_markers` draws it.
+func _plate_of(box: Rect2) -> Rect2:
+	var pad := float(_hm()["plate_pad_px"])
+	return Rect2(box.position - Vector2(pad, pad * 0.5), box.size + Vector2(pad * 2.0, pad))
 
 
-func test_dead_tanks_get_no_card() -> void:
-	var p := _pair(50.0)
-	p["match"].state.tanks[p["enemy"]].alive = false
-	assert_true(StatCards.card_for(p["match"], 0, p["enemy"], p["db"], p["sight"]).is_empty())
+## Counts, over [param boxes], the largest group of plates that touch or overlap each other (a column / stack of rows).
+func _largest_stack(boxes: Array[Rect2]) -> int:
+	var grown: Array[Rect2] = []
+	for b in boxes:
+		grown.append(_plate_of(b).grow(2.0))
+	var seen: Array[bool] = []
+	seen.resize(boxes.size())
+	seen.fill(false)
+	var best := 0
+	for i in boxes.size():
+		if seen[i]:
+			continue
+		var stack: Array[int] = [i]
+		seen[i] = true
+		var n := 0
+		while not stack.is_empty():
+			var a: int = stack.pop_back()
+			n += 1
+			for j in boxes.size():
+				if not seen[j] and grown[a].intersects(grown[j]):
+					seen[j] = true
+					stack.append(j)
+		best = maxi(best, n)
+	return best
 
 
-func test_own_card_has_no_verdict_and_its_pen_is_the_flat_one() -> void:
-	var p := _pair(50.0, 0.0, false, 100.0)
-	var m: Match = p["match"]
-	var c := StatCards.card_for(m, 0, 0, p["db"], p["sight"])
-	assert_true(c["own"])
-	assert_eq(_verdicts(c), ["", "", ""] as Array[String], "no colouring on your own plates")
-	assert_almost_eq(float(c["pen_mm"]), 100.0, 0.01, "the gun's flat pen, no aim point needed (ADR 0045)")
-	assert_false(c.has("distance_m"), "no distance on a card: the pen does not depend on it")
-	assert_eq(c["hp"], 600)
+func test_a_long_flurry_never_draws_more_than_the_cap_in_a_column_and_the_rows_never_overlap() -> void:
+	var duel := await _duel()
+	var hud: Hud = duel._hud
+	duel._match.state.tanks[1].pos = Vector2(0, 0)
+	duel._match.state.tanks[1].prev_pos = Vector2(0, 0)
+	duel._sight.refresh(duel._match.state)
+	duel._cam.zoom = 1.0   # fully out: a 4 m stack radius is only a few dozen pixels, so stacks of neighbouring places run into one column
+	duel._cam.reset()
+	duel._render(0.0, 0.0)
+	var cap := int(_hm()["max_stack"])
+	var dur := float(_hm()["duration_s"])
+	var worst := 0
+	var overlaps := 0
+	# hits every 0.12 s for 3 s (an autocannon on one target, the oldest rows fading while new ones arrive); a second place 4.6 m away (just outside the stack radius) that lands in the same screen column
+	for i in 26:
+		var d := _hit("pen", 21 + i, 1.4)
+		d["shell"] = 200 + i
+		d["point"] = [0.0, 0.0] if i % 2 == 0 else [0.0, 4.6]
+		hud.on_step([SimEvent.new(1, &"shell_hit", d)] as Array[SimEvent])
+		hud._process(0.12)
+		hud.queue_redraw()
+		await get_tree().process_frame
+		var boxes: Array[Rect2] = []
+		boxes.assign(hud._drawn)
+		worst = maxi(worst, _largest_stack(boxes))
+		for a in boxes.size():
+			for b in range(a + 1, boxes.size()):
+				if _plate_of(boxes[a]).intersects(_plate_of(boxes[b])):
+					overlaps += 1
+	gut.p("largest stack %d (cap %d), overlapping pairs %d, fade %.1f s" % [worst, cap, overlaps, dur])
+	assert_lte(worst, cap, "never more than max_stack plates in one column, fading ones included")
+	assert_eq(overlaps, 0, "no two plates overlap")
 
 
-func test_an_ally_card_has_no_verdict_but_shows_its_own_gun() -> void:
-	var p := _pair(50.0, 0.0, true)
-	var m: Match = p["match"]
-	SimTestUtil.place(m, 1, Vector2(20, 0), 0.0)
-	var c := StatCards.card_for(m, 0, 1, p["db"], p["sight"])   # tank 1 = the second team-0 tank, 20 m beside us
-	assert_false(c.is_empty())
-	assert_false(c["enemy"])
-	assert_eq(_verdicts(c), ["", "", ""] as Array[String])
-	assert_almost_eq(float(c["pen_mm"]), 140.0, 0.01, "its own gun's flat pen")
+func test_touching_rows_from_different_places_are_one_column_and_capped_together() -> void:
+	var duel := await _duel()
+	var hud: Hud = duel._hud
+	var cap := int(_hm()["max_stack"])
+	var pad := float(_hm()["plate_pad_px"])
+	var step := 22.5 + pad * 2.0 + 2.0   # the pitch the layout gives rows that were pushed apart
+	hud._markers.clear()
+	var rows: Array[Dictionary] = []
+	for i in 7:   # seven rows in one column, each a marker of its own place (the oldest first), and one row far away
+		var m := {"id": i}
+		hud._markers.append(m)
+		rows.append({"m": m, "box": Rect2(400.0, 600.0 - float(i) * step, 80.0, 22.5)})
+	var far := {"id": 99}
+	hud._markers.append(far)
+	rows.append({"m": far, "box": Rect2(400.0, 100.0, 80.0, 22.5)})
+	assert_true(hud._cap_marker_columns(rows, cap), "something was removed")
+	assert_eq(hud._markers.size(), cap + 1, "the column keeps max_stack rows, the far row is its own column")
+	assert_true(hud._markers.has(far))
+	for i in range(0, 7 - cap):
+		assert_false(hud._markers.has(rows[i]["m"]), "the oldest rows go first: %d" % i)
+	for i in range(7 - cap, 7):
+		assert_true(hud._markers.has(rows[i]["m"]), "the newest rows stay: %d" % i)
+	assert_false(hud._cap_marker_columns(rows.slice(7 - cap), cap), "a column at the cap is left alone")
 
 
-func test_real_tank_card_names_the_tank_configuration_and_kit() -> void:
-	var setup := MatchSetup.new()
-	setup.map_id = "duel_arena"
-	setup.start = "headon"
-	setup.add_seat(0, "pz4g", {"configuration": "long_75", "gun": "kwk40_l48", "kit": "pz4_schuerzen"})
-	setup.add_seat(1, "tiger1")
-	var m := Match.new(_db, setup, 1)
-	var sight := SightView.new(0, 0)
-	m.state.tanks[1].pos = m.state.tanks[0].pos + Vector2(0, -40)
-	sight.refresh(m.state)
-	var c := StatCards.card_for(m, 0, 0, _db, sight)
-	assert_eq(c["title"], _db.tank("pz4g")["name"])
-	assert_string_contains(c["loadout_line"], _db.kit("pz4_schuerzen")["name"])
-	assert_eq(c["gun_name"], _db.gun("kwk40_l48")["name"])
-	var t := StatCards.card_for(m, 0, 1, _db, sight)
-	assert_eq(t["title"], _db.tank("tiger1")["name"])
-	assert_eq(t["loadout_line"], str(TankConfigs.get_config(_db.tank("tiger1"), "gun_88")["name"]), "a stock tank names its stock configuration only: no kit, no engine")
+# --- the hit flash on the screen edge (ADR 0048) -------------------------------------------------------------------
+
+func test_edge_flash_finds_the_edge_the_direction_meets() -> void:
+	var rect := Rect2(10, 10, 980, 580)   # the inset screen
+	var down := HitFeedback.edge_flash(Vector2(500, 300), Vector2.DOWN, rect, 100.0)
+	assert_eq(down["pos"], Vector2(500, 590))
+	assert_eq(down["normal"], Vector2.DOWN)
+	var left := HitFeedback.edge_flash(Vector2(500, 300), Vector2.LEFT, rect, 100.0)
+	assert_eq(left["pos"], Vector2(10, 300))
+	assert_eq(left["normal"], Vector2.LEFT)
+	var diag := HitFeedback.edge_flash(Vector2(500, 300), Vector2(1, 1).normalized(), rect, 100.0)
+	assert_eq(diag["normal"], Vector2.DOWN, "the bottom edge is nearer (290 against 490)")
+	assert_almost_eq((diag["pos"] as Vector2).y, 590.0, 1e-3)
 
 
-func test_cards_are_pushed_apart_and_the_lowest_stays() -> void:
-	var anchors: Array[Vector2] = [Vector2(500, 300), Vector2(520, 310), Vector2(900, 300)]
-	var sizes: Array[Vector2] = [Vector2(200, 80), Vector2(200, 80), Vector2(200, 80)]
-	var rects := StatCards.separate(anchors, sizes, 6.0, Rect2(0, 0, 1920, 1080))
-	assert_eq(rects[1], Rect2(420, 230, 200, 80), "the lowest card stays above its anchor")
-	assert_false(rects[0].intersects(rects[1]), "no overlap")
-	assert_almost_eq(rects[0].end.y, rects[1].position.y - 6.0, 1e-4, "stacked above with the gap")
-	assert_eq(rects[2], Rect2(800, 220, 200, 80), "a far card does not move")
+func test_edge_flash_stays_off_the_corners_and_handles_an_origin_outside() -> void:
+	var rect := Rect2(10, 10, 980, 580)
+	var corner := HitFeedback.edge_flash(Vector2(500, 300), Vector2(1, 0.5).normalized(), rect, 100.0)   # towards the lower right, past the bar's reach of the corner
+	var p: Vector2 = corner["pos"]
+	assert_eq(corner["normal"], Vector2.RIGHT, "the right edge is met first")
+	assert_lte(p.y, 590.0 - 100.0 + 1e-3, "kept half a bar from the corner along the edge")
+	var outside := HitFeedback.edge_flash(Vector2(-300, 300), Vector2.RIGHT, rect, 100.0)
+	assert_eq(outside["normal"], Vector2.RIGHT, "an origin off screen is taken at its nearest inside point")
+	assert_eq((outside["pos"] as Vector2).x, 990.0)
 
 
-func test_cards_stay_inside_the_screen_sideways() -> void:
-	var rects := StatCards.separate([Vector2(10, 300), Vector2(1915, 300)] as Array[Vector2],
-		[Vector2(200, 80), Vector2(200, 80)] as Array[Vector2], 6.0, Rect2(0, 0, 1920, 1080))
-	assert_eq(rects[0].position.x, 0.0)
-	assert_eq(rects[1].end.x, 1920.0)
-
-
-func test_card_rows_colour_the_armour_values_by_verdict() -> void:
-	var layer: StatCardsLayer = autofree(StatCardsLayer.new())
-	var hud_cfg: Dictionary = _db.view("hud")
-	layer.setup(hud_cfg, _db)
-	var vc: Dictionary = hud_cfg["stat_cards"]["verdict_colors"]
-	var card := {"own": false, "enemy": true, "title": "T", "loadout_line": "", "hp": 5, "max_hp": 10, "gun_name": "G",
-		"pen_mm": 90.0, "damage": 40,
-		"armour": [{"face": "front", "mm": 100, "verdict": "none"}, {"face": "side", "mm": 50, "verdict": "partial"},
-			{"face": "rear", "mm": 20, "verdict": "pen"}]}
-	var rows := layer.rows(card)
-	assert_eq(rows.size(), 3, "title, armour, gun (no loadout line)")
-	var armour_row: Array = rows[1]
-	assert_eq(armour_row[1]["color"], ViewUtil.color(vc["none"]))
-	assert_eq(armour_row[2]["color"], ViewUtil.color(vc["partial"]))
-	assert_eq(armour_row[3]["color"], ViewUtil.color(vc["pen"]))
-	assert_string_contains(armour_row[1]["text"], "100")
-	assert_eq(rows[2][0]["text"], "G: pen 90 mm · dmg 40")
-	assert_eq(rows[0][1]["text"], "   HP 5 / 10")
-	assert_gt(layer.card_size(card).x, float(hud_cfg["stat_cards"]["min_width_px"]) - 1.0)
+func test_a_hit_by_an_enemy_flashes_the_edge_seen_or_not_and_an_ally_or_a_third_party_does_not() -> void:
+	var duel := await _duel()
+	var hud: Hud = duel._hud
+	duel._render(0.0, 0.0)
+	duel._match.state.tanks[1].pos = Vector2(0, 0)   # in sight
+	duel._match.state.tanks[1].prev_pos = Vector2(0, 0)
+	duel._sight.refresh(duel._match.state)
+	var fire := {"shell": 5, "tank": 1, "dir": [0.0, 1.0], "pos": [0.0, 0.0], "ammo": "ap"}
+	hud.on_step([SimEvent.new(1, &"shot_fired", fire)] as Array[SimEvent])
+	var d := _hit("pen", 120, 1.4)
+	d["shell"] = 5
+	d["owner"] = 1
+	d["target"] = 0
+	hud.on_step([SimEvent.new(1, &"shell_hit", d)] as Array[SimEvent])
+	assert_eq(hud._hit_dirs.size(), 1, "the shooter is in sight and the own tank is hit: the flash shows anyway")
+	var dur := float(_db.view("hud")["hit_direction"]["duration_s"])
+	assert_lte(dur, 1.0, "a short fade")
+	assert_almost_eq(float(hud._hit_dirs[0]["ttl"]), dur, 1e-5)
 
 
 # --- forward marker -----------------------------------------------------------------------------------------------
@@ -383,19 +422,6 @@ func test_duel_own_tank_carries_the_forward_marker() -> void:
 	duel._match.state.tanks[0].alive = false
 	duel._render(0.0, 0.0)
 	assert_false(fm.visible, "hidden when dead")
-
-
-func test_another_tanks_prepared_ammo_does_not_change_its_card() -> void:
-	var p := _pair(50.0)
-	var m: Match = p["match"]
-	var before := StatCards.card_for(m, 0, p["enemy"], p["db"], p["sight"])
-	m.state.tanks[p["enemy"]].mods.prep_ammo = "apcr"   # hidden information
-	var after := StatCards.card_for(m, 0, p["enemy"], p["db"], p["sight"])
-	assert_eq(after["pen_mm"], before["pen_mm"], "the enemy's pen is its default ammo's")
-	assert_eq(after["damage"], before["damage"])
-	m.state.tanks[0].mods.prep_ammo = "apcr"   # your own prepared shot does count (own gun fires it)
-	var own := StatCards.card_for(m, 0, 0, p["db"], p["sight"])
-	assert_eq(own["pen_mm"], m.state.tanks[0].def.gun.pen_of("apcr"))
 
 
 func test_hud_drops_the_spread_sample_cache_on_bind_and_unbind() -> void:

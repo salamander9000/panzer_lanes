@@ -12,6 +12,13 @@ extends RefCounted
 ## `r` in percent, `{pen}` penetration in mm, `{eff}` effective armour in mm.
 
 
+## True when a `shell_hit` is one the player takes part in (ADR 0048): the own tank fired the shell ([param owner_id], -1 for a wave unit's
+## shell) or is the target ([param target_id], -1 for a wave unit or structure). Only these show a floating text and a hit-log line; a hit
+## between other tanks or units shows nothing but their HP bars dropping.
+static func is_own_hit(owner_id: int, target_id: int, own_id: int) -> bool:
+	return owner_id == own_id or target_id == own_id
+
+
 ## The marker text of a hit: the result word and, with `hit_marker.show_numbers`, the number line of the result's template in
 ## `hit_marker.templates` (e.g. "PEN 120", "PARTIAL 62 % · 54", "CHIP · 6", "RICOCHET"). [param data] = the `shell_hit` event data;
 ## [param cfg] = `hud.json` `hit_marker`.
@@ -46,3 +53,40 @@ static func fill(template: String, data: Dictionary, word: String) -> String:
 		.replace("{pct}", str(pct)) \
 		.replace("{pen}", str(roundi(float(data["pen"])))) \
 		.replace("{eff}", str(roundi(float(data["effective_mm"]))))
+
+
+## Where the screen direction [param dir] (a unit vector) from [param origin] meets the edge of [param rect] (the inset screen): `{pos,
+## normal}`, `normal` the outward unit vector of the edge it meets (`(+-1, 0)` or `(0, +-1)`). [param origin] outside the rect is taken as its
+## nearest point inside. The position along the edge is kept [param half_len] inside the rect's corners (when the edge is long enough), so
+## a bar of that half length stays on screen. Used by the hit flash (`hud.json` `hit_direction`).
+static func edge_flash(origin: Vector2, dir: Vector2, rect: Rect2, half_len: float) -> Dictionary:
+	var o := Vector2(clampf(origin.x, rect.position.x, rect.end.x), clampf(origin.y, rect.position.y, rect.end.y))
+	var tx := INF
+	var ty := INF
+	if absf(dir.x) > 1.0e-6:
+		tx = ((rect.end.x if dir.x > 0.0 else rect.position.x) - o.x) / dir.x
+	if absf(dir.y) > 1.0e-6:
+		ty = ((rect.end.y if dir.y > 0.0 else rect.position.y) - o.y) / dir.y
+	if tx == INF and ty == INF:
+		return {"pos": o, "normal": Vector2.DOWN}
+	var pos := o + dir * minf(tx, ty)
+	if tx < ty:
+		var lo := rect.position.y + minf(half_len, rect.size.y * 0.5)
+		var hi := rect.end.y - minf(half_len, rect.size.y * 0.5)
+		return {"pos": Vector2(pos.x, clampf(pos.y, lo, hi)), "normal": Vector2(signf(dir.x), 0.0)}
+	var lo2 := rect.position.x + minf(half_len, rect.size.x * 0.5)
+	var hi2 := rect.end.x - minf(half_len, rect.size.x * 0.5)
+	return {"pos": Vector2(clampf(pos.x, lo2, hi2), pos.y), "normal": Vector2(0.0, signf(dir.y))}
+
+
+## The row a new hit marker takes in the stack of its place (ADR 0048 polish): [param slots] the rows of the markers already there (0 = lowest),
+## [param max_stack] the most rows a stack may have. Returns `{slot, drop}`: the next free row on top; when the stack is full (`max_stack` markers)
+## `drop` is the index (into [param slots]) of the marker to remove, the oldest = the first, and the new marker takes the top row `max_stack - 1`
+## (the others step down one row); `drop` is -1 otherwise.
+static func next_slot(slots: Array, max_stack: int) -> Dictionary:
+	if slots.size() >= max_stack:
+		return {"slot": max_stack - 1, "drop": 0}
+	var top := -1
+	for s in slots:
+		top = maxi(top, int(s))
+	return {"slot": mini(top + 1, max_stack - 1), "drop": -1}

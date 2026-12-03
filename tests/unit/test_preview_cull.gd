@@ -119,3 +119,117 @@ func test_the_aimed_target_off_the_turret_line_is_the_same_on_the_cut_map() -> v
 	assert_false(full.has("hull_down"))
 	assert_eq(cut["height"], full["height"])
 	assert_eq(cut["target"], full["target"])
+
+
+# --- wave units (ADR 0048): the same corridor test as the obstacles -------------------------------------------------------------
+
+func _units_match() -> Match:
+	var db := EconomyTestUtil.load_db()
+	var m := EconomyTestUtil.new_match(db, [[0, "m4_75"], [1, "stuart"]])
+	SimTestUtil.place(m, 0, Vector2(0, 0), 90.0)   # lanes_01: facing east along z = 0
+	SimTestUtil.place(m, 1, Vector2(0, 140), 180.0)
+	return m
+
+
+func test_units_off_the_corridor_are_left_out_and_those_in_it_or_behind_a_structure_obstacle_stay() -> void:
+	var m := _units_match()
+	var on_line := EconomyTestUtil.add_unit(m, "m3_halftrack", 1, Vector2(25, 0))
+	var near_edge := EconomyTestUtil.add_unit(m, "m3_halftrack", 1, Vector2(30, 2.0))   # inside the cone at 30 m? a 2 m offset is within the unit's radius + slack of the line
+	var far_side := EconomyTestUtil.add_unit(m, "m3_halftrack", 1, Vector2(25, 60))
+	var behind := EconomyTestUtil.add_unit(m, "m3_halftrack", 1, Vector2(-40, 0))
+	var beyond := EconomyTestUtil.add_unit(m, "m3_halftrack", 1, Vector2(300, 0))   # past the gun's range
+	var t := m.state.tanks[0]
+	var seen: Array[int] = []
+	var full := ShotPreview.view_state(m.state, 0, seen)
+	var all := MatchState.new()
+	all.map = full.map
+	all.tanks = full.tanks
+	all.units = m.state.units   # every unit visible
+	all.copy_structure_index(m.state)
+	var cut := PreviewCull.new(m.state.map).view_for(all, t.muzzle(), t.turret_yaw, Gun.cone_rad(t), t.def.gun.max_range_m, Vector2(25, 0),
+			m.rules.aim_snap_m + 1.0)
+	assert_not_null(cut.unit(on_line.id), "a vehicle on the line stays")
+	assert_not_null(cut.unit(near_edge.id), "one at the edge of the corridor stays")
+	assert_null(cut.unit(far_side.id), "60 m to the side: out")
+	assert_null(cut.unit(behind.id), "behind the muzzle: out")
+	assert_null(cut.unit(beyond.id), "past the gun's range: out")
+	assert_lt(cut.units.size(), all.units.size() / 2, "most of the (%d) units are rejected before any ray is flown" % all.units.size())
+	for i in range(1, cut.units.size()):
+		assert_gt(cut.units[i].id, cut.units[i - 1].id, "id order is kept: the view finds units by binary search")
+	# a structure comes with its obstacle (a shell meets it there), and only with it
+	for u in cut.units:
+		if u.is_structure():
+			assert_true(cut.map.obstacles.any(func(o: ObstacleDef) -> bool: return o.id == u.objective_id), "%s: its obstacle is in the cut map" % u.objective_id)
+	for ob in cut.map.obstacles:
+		var st := m.state.structure_of_obstacle(ob.id)
+		if st != null:
+			assert_not_null(cut.unit(st.id), "%s: a kept structure obstacle keeps its structure" % ob.id)
+
+
+func test_the_cut_unit_list_gives_the_same_preview_and_spread_sample_as_the_whole_list() -> void:
+	var m := _units_match()
+	for k in 24:   # a crowd, some on the line, most not
+		EconomyTestUtil.add_unit(m, "m3_halftrack", 1, Vector2(-100 + k * 11, -70 + (k % 7) * 23))
+	var t := m.state.tanks[0]
+	var seen: Array[int] = []
+	var full := ShotPreview.view_state(m.state, 0, seen)
+	var all := MatchState.new()
+	all.map = full.map
+	all.tanks = full.tanks
+	all.units = m.state.units
+	all.copy_structure_index(m.state)
+	var cfg: Dictionary = EconomyTestUtil.load_db().view("hud")["spread_preview"]
+	var cull := PreviewCull.new(m.state.map)
+	var tested := 0
+	for aim: Vector2 in [Vector2(20, 0), Vector2(40, 0), Vector2(30, 12), Vector2(15, -20)]:
+		var cut := cull.view_for(all, t.muzzle(), t.turret_yaw, Gun.cone_rad(t), t.def.gun.max_range_m, aim, m.rules.aim_snap_m + 1.0)
+		tested += all.units.size() - cut.units.size()
+		var pv_all := ShotPreview.preview(all, t, aim, m.rules)
+		var pv_cut := ShotPreview.preview(cut, t, aim, m.rules)
+		assert_eq(pv_cut["end_kind"], pv_all["end_kind"], str(aim))
+		assert_eq(pv_cut["end_id"], pv_all["end_id"], str(aim))
+		assert_eq(pv_cut["landing_point"], pv_all["landing_point"], str(aim))
+		assert_eq(ShotPreview.predict_any(cut, t, pv_cut, m.rules, m.state), ShotPreview.predict_any(all, t, pv_all, m.rules, m.state), str(aim))
+		var a := SpreadPreview.sample(cut, t, pv_cut, m.rules, cfg)
+		var b := SpreadPreview.sample(all, t, pv_all, m.rules, cfg)
+		assert_eq(a["clear"], b["clear"], "spread sample %s" % str(aim))
+		assert_eq(a["status"], b["status"])
+	assert_gt(tested, 4 * 10, "the cut dropped units in every case: that is the work saved")
+
+
+func test_wave_units_add_almost_nothing_to_a_culled_sample() -> void:
+	# a ratio in the same run, best of several rounds, no wall-clock limit: a sample on a crowded lane against the same sample with no units
+	var m := _units_match()
+	for k in 36:
+		EconomyTestUtil.add_unit(m, "m3_halftrack", 1, Vector2(-120 + k * 9, -80 + (k % 9) * 20))
+	var t := m.state.tanks[0]
+	var seen: Array[int] = []
+	var full := ShotPreview.view_state(m.state, 0, seen)
+	var with_units := MatchState.new()
+	with_units.map = full.map
+	with_units.tanks = full.tanks
+	with_units.units = m.state.units
+	with_units.copy_structure_index(m.state)
+	var without := MatchState.new()
+	without.map = full.map
+	without.tanks = full.tanks
+	without.copy_structure_index(m.state)
+	var cfg: Dictionary = EconomyTestUtil.load_db().view("hud")["spread_preview"]
+	var cull := PreviewCull.new(m.state.map)
+	var aim := Vector2(30, 0)
+	var run := func(base: MatchState) -> void:
+		var v := cull.view_for(base, t.muzzle(), t.turret_yaw, Gun.cone_rad(t), t.def.gun.max_range_m, aim, m.rules.aim_snap_m + 1.0)
+		SpreadPreview.sample(v, t, ShotPreview.preview(v, t, aim, m.rules), m.rules, cfg)
+	var best_with := INF
+	var best_without := INF
+	for r in 7:   # interleaved, so a load spike hits both
+		var t0 := Time.get_ticks_usec()
+		for i in 5:
+			run.call(with_units)
+		best_with = minf(best_with, float(Time.get_ticks_usec() - t0) / 5000.0)
+		t0 = Time.get_ticks_usec()
+		for i in 5:
+			run.call(without)
+		best_without = minf(best_without, float(Time.get_ticks_usec() - t0) / 5000.0)
+	gut.p("%d units: %.2f ms per sample, none: %.2f ms (ratio %.2f)" % [m.state.units.size(), best_with, best_without, best_with / best_without])
+	assert_lt(best_with, best_without * 1.5, "the units cost at most half as much again (without the broad phase it was about 2x and more)")

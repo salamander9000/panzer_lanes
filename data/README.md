@@ -579,6 +579,19 @@ Fix round 1 (critic) added: `hud_themes.json` colours `hp_fill`, `hp_fill_low` (
 
 `hud_themes.json` gained (step 2a): the colours `slip_text`, `badge_text`, `dial_text` (text on the slip / key plate / clock window), `own_ink`, `ally_ink`, `enemy_ink`, `gold_ink` (team and gold colours readable on the light paper of the map-table theme; equal to `own` etc. in the faction themes), the panels `dial`, `key_badge`, `map_frame`, `feed`, and per theme `minimap` (`ground`, `water`, `cliff`, `building`, `wall`, `wood`, `lane`, `border`: they override `minimap.json`).
 
+**HUD round 2 keys** ([ADR 0048](../design/decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md), [as built](../design/specs/controls_camera.md#adr-0048-hud-round-2---hp-bars-only-stats-on-alt-own-damage-only-2026-12-02)); all estimated view numbers:
+
+| File | Keys |
+|---|---|
+| `hud.json` | `hp_bar` (`width_px`, `height_px`, `above_m`, `gap_px`, `track_color`, `border_px`, `border_color`, `divider_step_hp` 100, `divider_color`, `divider_px`, `strong_divider_step_hp` 1000, `strong_divider_color`, `strong_divider_px`, `reticle_gap_px`): the fixed bar over every visible tank; `info_plates` = the Alt plate (`pen_label`, `dmg_label`, `speed_format`, `face_labels`, `verdict_colors`, `short_names`, sizes); `reload_ring` (`width_px`, `track_alpha`, `loading_color`, `mag_text_size`, `mag_dx_px`, `mag_dy_px`); `hit_direction` (`margin_px`, `length_px`, `thickness_px`, `depth_px`, `color`, `duration_s`). Removed: `stat_cards`, `enemy_bar`, `own_marker`, `tank_marker.own_color`, the reload pips, the plates' modes |
+| `hud_layout.json` | `cluster.stats_gap_px`, `stats_row_px`, `stats` (the own stats row: `size`, `min_size`), `gold` (coin + number + gain line under the items; `alt_bounty`), `pick` (header slot reserved for the crew-pick marker), `hp.ammo_w_px`, `ability.name_min_size` (11), `ability.short_names` (by ability id); `economy` shrank to `hint_size`, `hint_from_bottom_px` |
+| `hud_themes.json` | `default` = `faction` |
+| `models.json` | `aim_outline` = `{color, width_px (at ref_height_px), ref_height_px}`: the red silhouette of the aimed target |
+| `effects.json` | `shake.own_hit_min` `{pen, partial, ricochet, chip}`: the minimum camera kick when the own tank is hit |
+| `audio.json` | cues `hit_taken_pen`, `hit_taken_bounce`, `hit_confirm_pen`, `hit_confirm` (optional `pitch`), `own_hit.{taken, confirm}` result -> cue |
+
+Saved settings (`user://settings.cfg`, `UserSettings`): section `view` = `threat_cue` (false), `armour_outline` (false), `hp_bars` (true), beside `hud/theme`, `hud/width`.
+
 `<result>` = `pen`, `partial`, `chip`, `ricochet`. Details of what each feeds: [controls_camera as built](../design/specs/controls_camera.md#as-built).
 
 **Match core view keys** (2026-12-01, [progression: Match core view](../design/specs/progression.md#match-core-view-31-33)); all validated, estimated:

@@ -66,7 +66,10 @@ func _apply_skin() -> void:
 		return
 	var frame_style := _skin.panel("map_frame")
 	_pad = maxf(float(_cfg["pad_px"]), frame_style.content_margin_left)
+	var px := UiPixels.scale_of(self)
+	_pad = UiPixels.snap(_pad, px)
 	var box := _map_px + Vector2(_pad, _pad) * 2.0
+	box = Vector2(ceilf(box.x * px) / px, ceilf(box.y * px) / px)   # a whole number of screen pixels each way
 	custom_minimum_size = box
 	size = box
 	_static.size = box
@@ -85,7 +88,8 @@ func _place_in_frame(box: Vector2) -> void:
 	var frame := HudFrame.rect_for(_canvas, _skin.width, HudFrame.aspect_of(_layout))
 	var m := float(_layout["frame"]["margin_px"])
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
-	position = Vector2(frame.end.x - m - box.x, frame.end.y - float((_layout["cluster"] as Dictionary)["baseline_px"]) - box.y).round()
+	var px := UiPixels.scale_of(self)
+	position = Vector2(UiPixels.snap(frame.end.x - m - box.x, px), UiPixels.snap(frame.end.y - float((_layout["cluster"] as Dictionary)["baseline_px"]) - box.y, px))
 
 
 func _enter_tree() -> void:
@@ -162,7 +166,9 @@ func _poly_px(poly: ConvexPoly) -> PackedVector2Array:
 
 func _draw_static() -> void:
 	var c := _static
-	c.draw_style_box(_skin.panel("map_frame"), Rect2(Vector2.ZERO, size))
+	var px := UiPixels.scale_of(self)
+	c.draw_style_box(_skin.panel("map_frame"), UiPixels.snap_rect(Rect2(Vector2.ZERO, size), px))
+	PanelDecor.draw(c, _skin, "map_frame", UiPixels.snap_rect(Rect2(Vector2.ZERO, size), px), px)
 	c.draw_rect(Rect2(Vector2(_pad, _pad), _map_px), _col("ground"))
 	for ob in _map.water:
 		c.draw_colored_polygon(_poly_px(ob.poly), _col("water"))

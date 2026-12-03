@@ -16,6 +16,7 @@ var _maps: Array[Dictionary] = []   # [method MapMath.map_choices]
 var _map: OptionButton = OptionButton.new()
 var _start: OptionButton = OptionButton.new()
 var _opponent: OptionButton = OptionButton.new()
+var _title: Label = Label.new()                # "PANZER LANES  -  <mode>": follows the chosen Mode (B205)
 var _mode: OptionButton = OptionButton.new()   # Duel | Match (match mode, the Phase 3 match core) | Skirmish (ADR 0043)
 var _teams: OptionButton = OptionButton.new()   # Modes Match and Skirmish: 1v1 | 2v2 | 3v3 | 5v5 (`duel.json` `teams`), shown for those only
 var _tier: OptionButton = OptionButton.new()    # Mode Skirmish: the tier of the bots' tanks (`duel.json` `skirmish.tiers`)
@@ -72,6 +73,7 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 	set_anchors_preset(Control.PRESET_CENTER)
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BOTH
+	PanelDecorOverlay.new().attach(self)   # the skin's dash row / brackets, drawn in whole pixels; keeps the panel on whole pixels
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	var margin := MarginContainer.new()
@@ -79,11 +81,11 @@ func setup(db: DataDB, start_names: PackedStringArray, default_player: String, d
 		margin.add_theme_constant_override("margin_" + side, 22)
 	add_child(margin)
 	margin.add_child(box)
-	var title := Label.new()
-	title.text = "PANZER LANES  -  duel"
-	title.add_theme_font_size_override("font_size", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
+	_title.text = title_text("duel")
+	_title.add_theme_font_size_override("font_size", 30)
+	_title.add_theme_font_override("font", HudSkin.shared().font("label"))   # the stencil face, like PAUSED
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_title)
 	_sandbox.setup(db, settings, float(menu_cfg["column_w_px"]), int(menu_cfg["font_px"]), menu_cfg)
 	box.add_child(_sandbox)
 	var row := HFlowContainer.new()   # the option row wraps when the panel is narrower than all options side by side (Skirmish shows seven)
@@ -299,6 +301,16 @@ func max_per_team(map_id: String) -> int:
 	return low
 
 
+## The panel's title for [param mode] (`duel` / `match` / `skirmish`).
+static func title_text(mode: String) -> String:
+	return "PANZER LANES \u00b7 %s" % mode.to_upper()
+
+
+## The title label's text (a test seam).
+func title() -> String:
+	return _title.text
+
+
 ## `duel` or `match`: the chosen Mode (`match` only while the chosen map supports it).
 func selected_mode() -> String:
 	return String(_mode.get_item_metadata(_mode.selected))
@@ -322,6 +334,7 @@ func _sync_mode() -> void:
 		if not sk_ok and selected_mode() == "skirmish":
 			_mode.select(0)
 	_last_mode = selected_mode()
+	_title.text = title_text(_last_mode)
 	_start.disabled = selected_mode() == "match" or selected_mode() == "skirmish"
 	_tier_label.visible = selected_mode() == "skirmish"
 	_tier.visible = selected_mode() == "skirmish"

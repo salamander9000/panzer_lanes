@@ -79,7 +79,7 @@ play check.
 | 2b.3b | HUD polish ([ADR 0044](decisions/0044-hud-themes-map-table-and-faction.md)): themes Map table (E) and Faction (F German / Allied) switchable in the Esc menu, regrouped layout (tank cluster, top strip + one message slot, feed above the minimap, Alt-only hit log, 16:9 frame on ultrawide); shop gets the skin only | done, waits on David (A32) |
 | 2b.4 | David plays 2v2, then 3v3 | todo |
 | 2b.5 | One small wave; then gold and shop; then bigger teams (each with a play check). Built at the short scale ([ADR 0045](decisions/0045-short-range-is-the-game-scale-flat-penetration.md)): 3v3 match on lanes_01 with light waves, gold and shop, spawn protection | done 2026-12-02, waves David's play check (A33) |
-| 2b.6 | HUD round 2 ([ADR 0048](decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md)): `hud-round2` (HP bars, Alt overlay, bottom cluster, reload ring, Faction polish, hit cue) and `aim-creeps-crew` (aim leash, wave units pass tanks, crew picks on C) | aim-creeps-crew done 2026-12-02 (A34 pending); hud-round2 doing |
+| 2b.6 | HUD round 2 ([ADR 0048](decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md)): `hud-round2` (HP bars, Alt overlay, bottom cluster, reload ring, Faction polish, hit cue) and `aim-creeps-crew` (aim leash, wave units pass tanks, crew picks on C) | done: aim-creeps-crew 2026-12-02 (A34 pending), hud-round2 2026-12-03 (A36 pending) |
 
 **Exit**: David wants to replay a 3v3 skirmish; he knows what to shoot and what to angle.
 

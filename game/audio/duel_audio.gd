@@ -70,7 +70,7 @@ func on_step(events: Array[SimEvent]) -> void:
 			&"unit_destroyed":
 				_play("tank_destroyed", Vector2(float(e.data["pos"][0]), float(e.data["pos"][1])))
 			&"shell_hit":
-				_play(String(e.data["result"]), _pt(e.data))
+				_on_hit(e.data)
 			&"shell_expired":
 				var reason: String = e.data["reason"]
 				_play("wall" if reason == "obstacle" else "ground", _pt(e.data))
@@ -106,6 +106,27 @@ func update(views: Array[TankView], sight: SightView = null) -> void:
 		drive.pitch_scale = mix["pitch"]
 		idle.pitch_scale = float(eng["idle_pitch"])
 	_listener.global_position = views[_own_id].hull_root.global_position + Vector3(0.0, float(_cfg["listener_height_m"]), 0.0)
+
+
+## A shell hit: the world sound at the impact as ever, plus the flat cue when it concerns the own tank (`audio.json` `own_hit`, ADR 0048):
+## a hit ON the own tank plays the louder "taken" cue instead of the positional one (a pen thump / a bounce ting you cannot miss), a hit
+## BY the own tank on the other team adds a light confirm tick.
+func _on_hit(d: Dictionary) -> void:
+	var result := String(d["result"])
+	var target_id := int(d["target"])
+	var own := _match.state.tanks[_own_id]
+	var target_team := -1
+	if target_id >= 0:
+		target_team = _match.state.tanks[target_id].team
+	else:
+		var u := _match.state.unit(int(d.get("unit", -1)))
+		if u != null:
+			target_team = u.team
+	var flat := AudioMath.own_hit_cue(_cfg["own_hit"], _own_id, own.team, int(d["owner"]), target_id, target_team, result)
+	if flat != "":
+		_play_flat(flat)
+	if target_id != _own_id:
+		_play(result, _pt(d))
 
 
 ## Caliber (mm) of the weapon of wave unit / structure [param unit_id] (0 = none: no cue).
@@ -151,6 +172,21 @@ func _play(cue: String, at: Vector2) -> void:
 	if list.is_empty():
 		return
 	var p := _player(float(_cfg["cues"][cue]["volume_db"]), ViewUtil.v3(at, float(_cfg["sound_height_m"])))
+	p.stream = list[_rng.randi_range(0, list.size() - 1)]
+	add_child(p)
+	p.finished.connect(p.queue_free)
+	p.play()
+
+
+## One-shot cue heard the same everywhere (not positional): the own tank's hit cues. The cue's optional `pitch` shifts its clip.
+func _play_flat(cue: String) -> void:
+	var list: Array = _streams.get(cue, [])
+	if list.is_empty():
+		return
+	var spec: Dictionary = _cfg["cues"][cue]
+	var p := AudioStreamPlayer.new()
+	p.volume_db = float(spec["volume_db"])
+	p.pitch_scale = float(spec.get("pitch", 1.0))
 	p.stream = list[_rng.randi_range(0, list.size() - 1)]
 	add_child(p)
 	p.finished.connect(p.queue_free)

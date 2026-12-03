@@ -288,8 +288,7 @@ func _on_hit(d: Dictionary) -> void:
 			_bounce(p, y, target, d)
 	if int(d["target"]) == _player_id:
 		var cal: float = _caliber.get(owner_id, 75.0) if owner_id >= 0 else _unit_caliber(int(d.get("owner_unit", -1)))
-		var mult: float = float(_fx["shake"]["result_mult"][result])
-		shake_requested.emit(float(_fx["shake"]["hit_taken_per_100mm"]) * cal / 100.0 * mult)
+		shake_requested.emit(HitKick.trauma(_fx["shake"], cal, result))   # the "you got hit" kick: pen > partial > bounce
 
 
 func _on_expired(d: Dictionary) -> void:

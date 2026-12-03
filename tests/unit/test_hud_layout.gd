@@ -101,7 +101,7 @@ func test_cluster_with_six_slots_fits_the_16_9_frame_with_room_to_spare() -> voi
 	var lay := TankCluster.compute_layout(_layout["cluster"], 6)
 	var size: Vector2 = lay["size"]
 	assert_true(size.x < 1920.0 * 0.6, "the cluster stays under 60 %% of the frame width (is %d px)" % size.x)
-	assert_true(size.y < 140.0)
+	assert_true(size.y < 160.0, "the stats strip adds one row to the panel (is %d px)" % size.y)
 
 
 func test_cluster_slot_at_hits_only_slots() -> void:
@@ -409,12 +409,13 @@ func test_minimap_sits_bottom_right_inside_the_frame_on_the_cluster_baseline() -
 	mm.free()
 
 
-func test_economy_hud_redraws_when_gold_changes() -> void:
+func test_economy_hud_has_no_panel_and_redraws_only_when_the_shop_hint_changes() -> void:
 	var m := _match()
 	var eco := EconomyHud.new()
 	eco.setup(_db, _db.view("hud"), "B", _layout, _skin())
 	eco.bind(m, 0, null)
-	assert_true(eco.visible, "match mode has gold")
+	assert_true(eco.visible, "match mode keeps the popups, hint and toasts")
+	assert_false(eco.has_method("panel_rect"), "the top-left gold panel is gone (ADR 0048)")
 	eco.tick(0.1)
 	var n := eco.redraws
 	for i in 5:
@@ -422,7 +423,13 @@ func test_economy_hud_redraws_when_gold_changes() -> void:
 	assert_eq(eco.redraws, n)
 	m.state.tanks[0].econ.gold += 25
 	eco.tick(0.1)
-	assert_eq(eco.redraws, n + 1)
+	assert_eq(eco.redraws, n, "gold is the cluster's now: no redraw here")
+	var hint_before := eco._hint_on
+	m.state.tanks[0].pos = Vector2(1.0e6, 1.0e6)   # far outside the shop radius: the hint is off
+	eco.tick(0.1)
+	assert_false(eco._hint_on)
+	if hint_before:
+		assert_eq(eco.redraws, n + 1, "the hint going away is one redraw")
 	eco.free()
 
 
@@ -519,9 +526,10 @@ func test_both_ability_names_use_one_size_and_one_font() -> void:
 	skin.force_theme("faction_german")
 	var c := TankCluster.new()
 	c.setup(_db.view("hud"), {"Q": "Q", "E": "E"}, ["1"], _layout, skin)
-	c._fit_name(0, "Smoke Screen")
-	c._fit_name(1, "Vision Port Shot")
+	c._fit_name(0, "Smoke Screen", "smoke_screen")
+	c._fit_name(1, "Vision Port Shot", "vision_port_shot")
 	c._unify_names()
 	assert_eq(c._name_size[0], c._name_size[1], "one size")
 	assert_eq(c._name_role[0], c._name_role[1], "one font")
+	assert_gte(c._name_size[0], int(_layout["cluster"]["ability"]["name_min_size"]), "never below the readable floor")
 	c.free()

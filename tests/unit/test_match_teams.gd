@@ -291,7 +291,11 @@ func test_ally_bots_get_the_ally_marker_colour() -> void:
 	var own_team: int = duel._match.state.tanks[0].team
 	for t: TankState in duel._match.state.tanks:
 		var want := "player_marker_color" if t.id == 0 else ("ally_marker_color" if t.team == own_team else "enemy_marker_color")
-		var mat := (duel._views[t.id]._marker as MeshInstance3D).material_override as StandardMaterial3D
+		var view: TankView = duel._views[t.id]
+		if t.id == 0:
+			assert_false(view.has_ground_marker(), "the own tank has no ground plate (ADR 0048)")
+			continue
+		var mat := (view._marker as MeshInstance3D).material_override as StandardMaterial3D
 		assert_eq(mat.albedo_color, ViewUtil.color(cfg[want]), "tank %d gets %s" % [t.id, want])
 
 

@@ -128,12 +128,15 @@ func test_reticle_reload_and_hit_marker_numbers_are_data() -> void:
 	assert_true(float(hud["hit_marker"]["duration_s"]) < 1.2, "and fade fast")
 	for k: String in ["tick_px", "tick_gap_px", "outline_px"]:
 		assert_true(hud["hit_marker"].has(k), k)
-	for k: String in ["radius_px", "ready_alpha", "pip_px", "pip_gap_px", "pips_dy_px"]:
+	for k: String in ["radius_px", "width_px", "track_alpha", "loading_color", "mag_text_size", "mag_dx_px", "mag_dy_px"]:
 		assert_true(hud["reload_ring"].has(k), k)
+	for gone_pip: String in ["ready_alpha", "pip_px", "pip_gap_px", "pips_dy_px"]:
+		assert_false(hud["reload_ring"].has(gone_pip), "%s: the magazine is a number now (ADR 0048)" % gone_pip)
 	for k: String in ["text_dx_px", "text_dy_px", "text_gap_px"]:
 		assert_true(hud["reticle"].has(k), k)
-	for gone: String in ["hp_bar", "kill_feed", "indicator", "toast_s"]:
-		assert_false(hud.has(gone), "%s left hud.json (the cluster, the feed and the slot own it now)" % gone)
+	for gone: String in ["kill_feed", "indicator", "toast_s", "enemy_bar", "stat_cards", "own_marker"]:
+		assert_false(hud.has(gone), "%s left hud.json (the cluster, the feed, the slot and the Alt plates own it now)" % gone)
+	assert_true(hud.has("hp_bar"), "the fixed-size HP bar over the tanks (ADR 0048)")
 	assert_true((hud["menu"]["help_lines"] as Array).size() >= 1)
 
 
@@ -154,7 +157,8 @@ func test_info_plates_and_the_threat_cue_follow_a_theme_switch() -> void:
 	skin.set_side("german")
 	assert_eq(plates._col["text"], skin.color("text"), "colours follow the switch")
 	assert_ne(plates._col["text"], before_text)
-	assert_eq(plates._col["seg_on"], skin.color("text"), "the HP segments are neutral")
+	assert_eq(plates._col["fill_ally"], skin.color("ally"), "the bar fill is the skin's team colour")
+	assert_eq(plates._col["fill_enemy"], skin.color("enemy"))
 	assert_eq(plates._col["line_enemy"], skin.color("enemy"), "the team line keeps the team colour")
 	assert_eq(cue._col["none_outline"], skin.color("text_dim"))
 	assert_eq(cue._col["pen"], ViewUtil.color(_db.view("hud")["threat_cue"]["colors"]["pen"]), "the pen / partial colours stay the data's")
@@ -176,9 +180,10 @@ func test_pause_menu_has_sections_the_keys_and_a_plain_width_label() -> void:
 	assert_true(all.contains("HUD theme: "))
 	for section in ["CONTROLS AND CAMERA", "AIM AND READABILITY", "OPPONENT", "HUD"]:
 		assert_true(texts.has(section), section)
-	assert_true(all.contains("F3 bot debug"), "the keys the old bottom-left line listed")
+	assert_true(all.replace("\u00a0", " ").contains("F3 bot debug"), "the keys the old bottom-left line listed (their spaces are no-break spaces so a wrap only happens at a |)")
 	assert_true(all.contains("Threat cue"), "fight-readability's options stay")
-	assert_true(all.contains("Info plates"))
+	assert_true(all.contains("HP bars over tanks"), "the info plates choice became the HP bars switch (ADR 0048)")
+	assert_true(all.contains("Armour outline"))
 
 
 func _collect(n: Node, out: Array[String]) -> void:
@@ -220,29 +225,16 @@ func test_hit_marker_ticks_use_the_pen_scale_never_amber() -> void:
 	assert_eq(float(_db.view("hud")["hit_marker"]["clear_px"]), 20.0, "keeps 20 px off the bars and plates")
 
 
-func test_the_reload_arc_is_about_twice_the_old_size_and_magazine_pips_are_discs() -> void:
+func test_the_reload_ring_is_thin_and_the_ready_ring_is_green() -> void:
 	var rr: Dictionary = _db.view("hud")["reload_ring"]
 	assert_gte(float(rr["radius_px"]), 30.0, "was 17 px")
-	assert_gte(float(rr["width_px"]), 3.0)
-	assert_gte(float(rr["pip_px"]), 3.0, "a pip is a visible disc, not a speck")
-
-
-func test_cards_draw_after_the_hud_and_a_card_on_the_aim_line_is_detected() -> void:
-	var duel := await _duel()
-	var hud: Hud = duel._hud
-	assert_false(hud._cards.show_behind_parent, "the ALT cards are above the aim line, the bars and the markers")
-	assert_true(StatCardsLayer.segment_hits_rect(Vector2(0, 50), Vector2(200, 50), Rect2(80, 30, 40, 40)), "a line through a card")
-	assert_true(StatCardsLayer.segment_hits_rect(Vector2(100, 50), Vector2(300, 50), Rect2(80, 30, 40, 40)), "an end inside")
-	assert_false(StatCardsLayer.segment_hits_rect(Vector2(0, 10), Vector2(200, 10), Rect2(80, 30, 40, 40)), "a line above it")
-	assert_false(StatCardsLayer.segment_hits_rect(Vector2(0, 90), Vector2(60, 90), Rect2(80, 30, 40, 40)), "a short line before it")
-	var bounds := Rect2(0, 0, 400, 300)
-	var card := Rect2(180, 100, 80, 40)   # a vertical aim line at x = 200 runs through it
-	var moved := StatCardsLayer.clear_of_segment(card, Vector2(200, 300), Vector2(200, 0), 14.0, bounds)
-	assert_false(StatCardsLayer.segment_hits_rect(Vector2(200, 300), Vector2(200, 0), moved), "slid clear of the line")
-	assert_eq(moved.position.y, card.position.y, "sideways only")
-	assert_eq(StatCardsLayer.clear_of_segment(card, Vector2(50, 300), Vector2(50, 0), 14.0, bounds), card, "a card that clears it stays")
-	var tight := Rect2(0, 0, 100, 40)   # no room on either side inside the bounds: unchanged, no endless search
-	assert_eq(StatCardsLayer.clear_of_segment(tight, Vector2(50, 100), Vector2(50, 0), 14.0, Rect2(0, 0, 100, 300)), tight)
+	assert_lte(float(rr["width_px"]), 2.5, "thinner than the old 4 px ring (ADR 0048)")
+	assert_gt(float(rr["width_px"]), 0.0)
+	var loading := ViewUtil.color(rr["loading_color"])
+	assert_gt(loading.r, loading.g, "the loading sweep is amber, not green")
+	assert_gt(loading.g, loading.b)
+	var green := HudSkin.shared().color("pen")
+	assert_gt(green.g, green.r, "the ready ring is the skin's pen green")
 
 
 func test_a_plate_text_never_goes_below_the_floor_and_the_plate_sits_just_above_its_tank() -> void:
@@ -254,26 +246,16 @@ func test_a_plate_text_never_goes_below_the_floor_and_the_plate_sits_just_above_
 	assert_gt(float(cfg["notch_px"]), 0.0, "a pointer notch")
 
 
-func test_the_own_tank_has_a_ring_in_the_own_colour() -> void:
+func test_the_own_tank_has_no_ring_and_no_marker_but_allies_and_enemies_keep_theirs() -> void:
 	var duel := await _duel()
 	var hud: Hud = duel._hud
 	duel._render(0.0, 0.0)
-	assert_true(hud._fill_own_ring(duel._match.state.tanks[0]))
-	var n := int(_db.view("hud")["own_marker"]["segments"])
-	assert_eq(hud._own_ring.size(), n + 1, "a closed ring of the data's segments, one reused array")
-	assert_ne(hud._own_ring[0], Vector2.ZERO)
-
-
-func test_the_economy_line_reads_name_tier_role() -> void:
-	var duel := await _duel()
-	var own: TankState = duel._match.state.tanks[0]
-	var gold: Dictionary = _db.view("hud")["economy"]["gold"]
-	var line := EconomyHud.tank_line(_db, own, str(gold["tank_text"]), gold["strip_prefixes"])
-	assert_false(line.contains("Light Tank"), line)
-	assert_true(line.contains("Tier %d" % own.def.tier), line)
-	assert_true(line.ends_with(own.def.role), line)
-	assert_eq(EconomyHud.tank_line(_db, own, "%s T%d %s"), "%s T%d %s" % [str(_db.tank(own.tank_id)["name"]), own.def.tier, own.def.role],
-			"without prefixes the old behaviour")
+	assert_false(hud.has_method("_fill_own_ring"), "no ring round the own tank (ADR 0048)")
+	assert_false(_db.view("hud").has("own_marker"))
+	assert_false(_db.view("hud")["tank_marker"].has("own_color"))
+	for m in hud.tank_markers():
+		assert_ne(int(m["id"]), 0, "the own tank has no ground marker")
+	assert_true(hud.has_method("_fill_ring"), "the spawn shield ring keeps its helper")
 
 
 func test_pause_menu_dims_the_hud_and_stays_inside_the_safe_frame() -> void:
@@ -301,7 +283,9 @@ func test_pause_menu_dims_the_hud_and_stays_inside_the_safe_frame() -> void:
 	menu.visible = true
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_lte(menu.size.y, vp.y - 2.0 * float(safe["safe_px"]) + 1.0, "the panel is capped to the viewport minus the safe bands (scrolls beyond)")
+	assert_lte(menu.size.y, vp.y - float(safe["safe_px"]) - float(safe["safe_bottom_px"]) + 1.0, "the panel is capped to the band between the top strip and the cluster (scrolls beyond)")
+	assert_gte(menu.position.y, float(safe["safe_px"]) - 1.0, "below the top strip")
+	assert_lte(menu.position.y + menu.size.y, vp.y - float(safe["safe_bottom_px"]) + 1.0, "and above the tank cluster")
 
 
 func test_faction_body_lines_are_trimmed_so_menus_are_not_taller_than_the_map_table() -> void:
@@ -324,5 +308,8 @@ func test_the_reticle_keepout_covers_the_ring_and_the_prediction_text_and_is_emp
 	assert_true(keep.has_area())
 	assert_true(keep.has_point(hud._reticle_screen), "the cross")
 	assert_true(keep.has_point(hud._reticle_screen + Vector2(float(_db.view("hud")["reticle"]["text_dx_px"]) + 100.0, 0.0)), "the result text")
+	hud._mag_w = 30.0   # a magazine number to the left of the ring
+	var rr: Dictionary = _db.view("hud")["reload_ring"]
+	assert_true(hud.reticle_keepout().has_point(hud._reticle_screen - Vector2(float(rr["radius_px"]) + float(rr["mag_dx_px"]) + 20.0, 0.0)), "the magazine number")
 	hud.menu_open = true
 	assert_false(hud.reticle_keepout().has_area(), "no reticle while a menu is open")

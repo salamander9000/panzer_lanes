@@ -291,11 +291,28 @@ func test_hud_draws_every_mode_and_the_pause_menu_sets_it() -> void:
 	assert_eq(hud.spread_mode, hud._cfg["spread_preview"]["presets"][-1]["mode"], "kept across restarts")
 
 
+## Best (smallest) time in ms of one call of [param f] over [param reps] rounds of [param n] calls: the minimum drops the load spikes of a
+## shared machine (a busy box made the old 20 ms wall-clock limit fail with a sample that costs 3-9 ms).
+func _best_ms(f: Callable, n: int, reps: int) -> float:
+	var best := INF
+	for r in reps:
+		var t0 := Time.get_ticks_usec()
+		for i in n:
+			f.call()
+		best = minf(best, float(Time.get_ticks_usec() - t0) / float(n) / 1000.0)
+	return best
+
+
 func test_one_sample_is_cheap() -> void:
+	# no wall-clock limit: the cost of a sample is compared with a fixed loop of plain GDScript arithmetic timed the same way in the same run
+	# (both slow down together on a loaded machine); the milliseconds are only printed. The work is fixed: yaw_rays x vertical_rays flights.
 	var m := _match([_wall(0.5)])
-	var t0 := Time.get_ticks_usec()
-	for i in 20:
-		_sample(m)
-	var per_ms := float(Time.get_ticks_usec() - t0) / 20.0 / 1000.0
-	gut.p("full fan (33 flights): %.2f ms per sample" % per_ms)
-	assert_lt(per_ms, 20.0, "well under a frame even on a slow machine")
+	var sample_ms := _best_ms(func() -> void: _sample(m), 10, 7)
+	var cal_ms := _best_ms(func() -> void:
+		var x := 0.0
+		for i in 20000:
+			x += sqrt(float(i)) * 0.5, 10, 7)
+	var ratio := sample_ms / maxf(cal_ms, 1.0e-6)
+	gut.p("full fan (33 flights): %.2f ms per sample, calibration loop %.2f ms, ratio %.1f" % [sample_ms, cal_ms, ratio])
+	assert_eq(int(_sample(m)["rays"]), int(CFG["yaw_rays"]) * int(CFG["vertical_rays"]), "the work is the fan: 33 flights")
+	assert_lt(ratio, 40.0, "a sample costs about as much as a few calibration loops (measured 1 to 7 under load 30); a regression of the work shows as a several-fold ratio")

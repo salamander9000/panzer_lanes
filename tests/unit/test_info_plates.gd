@@ -1,12 +1,14 @@
 extends GutTest
-## The always-on info plates (ADR 0043): HP segments (the >800 HP rule), the quantised distance band of the armour verdicts, the plate content
-## from the sim's own queries, the fair-view rule, which tank is aimed, and the crowding layout (collapse, stack, flip below the own tank).
+## The HP bar and the Alt plate (ADR 0048): the dividers every 100 HP / strong every 1000, the bar kept clear of the reticle box, the plate
+## content from the sim's own queries ([TankStats]), which tank is aimed, and the crowding layout (collapse, stack, flip below the own tank,
+## keep off the reticle box).
 ## Fixture tanks / map: SimTestUtil `t_med` (hull 6 x 3 m, 600 HP, armour front 100 / side 50 / rear 20 mm), gun `g_test` (pen 150 / 100 / 50 mm
 ## at 0 / 100 / 200 m, damage 100, range 200 m). Own tank = 0 at (0, 50); the other tank is on x = 0.
 
 var _real: DataDB
 var _hud: Dictionary
 var _cfg: Dictionary
+var _bar: Dictionary
 
 
 func before_all() -> void:
@@ -14,6 +16,7 @@ func before_all() -> void:
 	assert_eq(_real.load_dir("res://data"), PackedStringArray())
 	_hud = _real.view("hud")
 	_cfg = _hud["info_plates"]
+	_bar = _hud["hp_bar"]
 
 
 func after_each() -> void:
@@ -41,22 +44,107 @@ func _plate(m: Match, id: int, hud_cfg: Dictionary = {}) -> Dictionary:
 	return InfoPlates.content(m, 0, m.state.tanks[id], db, _hud if hud_cfg.is_empty() else hud_cfg)
 
 
-# --- HP segments ----------------------------------------------------------------------------------------------------------
+# --- the HP bar ------------------------------------------------------------------------------------------------------------
 
-func test_one_segment_per_100_hp_up_to_800_max_hp() -> void:
-	assert_eq(InfoPlates.segments(600, 600, _cfg), Vector2i(6, 6))
-	assert_eq(InfoPlates.segments(450, 600, _cfg), Vector2i(6, 5), "450 HP fills 5 of 6: a started segment counts")
-	assert_eq(InfoPlates.segments(1, 600, _cfg), Vector2i(6, 1))
-	assert_eq(InfoPlates.segments(0, 600, _cfg), Vector2i(6, 0))
-	assert_eq(InfoPlates.segments(780, 780, _cfg), Vector2i(8, 8), "780 HP = 8 segments")
+func _fractions(max_hp: int) -> Array[float]:
+	var out: Array[float] = []
+	for d in InfoPlates.dividers(max_hp, _bar):
+		out.append(d.x)
+	return out
 
 
-func test_above_800_max_hp_one_segment_per_200() -> void:
-	assert_eq(InfoPlates.hp_per_segment(800, _cfg), 100, "exactly 800 keeps 100 per segment")
-	assert_eq(InfoPlates.hp_per_segment(801, _cfg), 200, "above 800 the segment is 200 HP")
-	assert_eq(InfoPlates.segments(800, 800, _cfg), Vector2i(8, 8))
-	assert_eq(InfoPlates.segments(1000, 1000, _cfg), Vector2i(5, 5), "a Tiger: 1000 HP = 5 segments")
-	assert_eq(InfoPlates.segments(730, 1000, _cfg), Vector2i(5, 4))
+func test_a_divider_every_100_hp_none_at_the_end() -> void:
+	var d := InfoPlates.dividers(600, _bar)
+	assert_eq(d.size(), 5, "600 HP: dividers at 100 .. 500, none at the end of the bar")
+	assert_almost_eq(d[0].x, 100.0 / 600.0, 1.0e-6)
+	assert_almost_eq(d[4].x, 500.0 / 600.0, 1.0e-6)
+	assert_eq(InfoPlates.dividers(780, _bar).size(), 7, "780 HP: 100 .. 700")
+	assert_eq(InfoPlates.dividers(100, _bar).size(), 0, "exactly one step: nothing to divide")
+	assert_eq(InfoPlates.dividers(101, _bar).size(), 1, "one HP over: one divider")
+	assert_eq(InfoPlates.dividers(0, _bar).size(), 0)
+
+
+func test_a_stronger_divider_every_1000_hp() -> void:
+	var d := InfoPlates.dividers(2500, _bar)
+	assert_eq(d.size(), 24)
+	var strong: Array[float] = []
+	for x in d:
+		if x.y > 0.5:
+			strong.append(x.x)
+	assert_eq(strong.size(), 2, "at 1000 and 2000")
+	assert_almost_eq(strong[0], 1000.0 / 2500.0, 1.0e-6)
+	assert_almost_eq(strong[1], 2000.0 / 2500.0, 1.0e-6)
+	for x in InfoPlates.dividers(1000, _bar):
+		assert_lt(x.y, 0.5, "a 1000 HP tank has no strong divider: it would sit on the end of the bar")
+
+
+func test_the_divider_points_are_whole_pixel_lines_as_tall_as_the_bar() -> void:
+	var pts := InfoPlates.bar_points(2000, 112, 11, 1, 3, _bar)   # a 2560 x 1440 bar: 84 x 8 canvas units = 112 x 11 device pixels
+	var thin: PackedVector2Array = pts["thin"]
+	var strong: PackedVector2Array = pts["strong"]
+	assert_eq(thin.size(), 2 * 18, "18 thin dividers (the 19th, at 1000, is strong), two points each")
+	assert_eq((pts["thin_x"] as PackedFloat32Array).size(), 18)
+	assert_eq(strong.size(), 2, "one strong at 1000")
+	assert_eq(strong[0], Vector2(56.5, 0.0), "3 px wide centred on the pixel boundary 56: covers pixels 55 .. 57")
+	assert_eq(strong[1], Vector2(56.5, 11.0), "as tall as the bar")
+	for i in thin.size():
+		assert_eq(thin[i].x - 0.5, roundf(thin[i].x - 0.5), "a 1 px line covers one whole pixel")
+
+
+func test_segments_are_as_equal_as_whole_pixels_allow_and_the_lines_never_leave_the_bar() -> void:
+	for w: int in [84, 112, 126]:
+		for max_hp: int in [400, 600, 780, 1000, 2500]:
+			var pts := InfoPlates.bar_points(max_hp, w, 8, 1, 2, _bar)
+			var edges: Array[int] = [0]
+			for x: float in pts["thin_x"]:
+				edges.append(floori(x))
+			for k in range(0, (pts["strong"] as PackedVector2Array).size(), 2):
+				edges.append(floori((pts["strong"] as PackedVector2Array)[k].x))
+			edges.sort()
+			edges.append(w)
+			# the last segment is the remainder (max HP is not always a multiple of 100): leave it out of the comparison
+			var widths: Array[int] = []
+			for k in range(1, edges.size() - 1):
+				widths.append(edges[k] - edges[k - 1])
+			if widths.size() > 1:
+				assert_lte(widths.max() - widths.min(), 1, "%d HP at %d px: whole segments differ by at most a pixel (%s)" % [max_hp, w, str(widths)])
+			for x: float in pts["thin_x"]:
+				assert_true(x > 0.0 and x < float(w), "inside the bar")
+
+
+func test_the_bar_fill_is_the_hp_share() -> void:
+	assert_eq(InfoPlates.fill_fraction(300, 600), 0.5)
+	assert_eq(InfoPlates.fill_fraction(0, 600), 0.0)
+	assert_eq(InfoPlates.fill_fraction(700, 600), 1.0, "clamped")
+	assert_eq(InfoPlates.fill_fraction(10, 0), 0.0, "no max HP: empty, no division by zero")
+
+
+func test_a_bar_on_the_reticle_box_moves_clear_never_fades() -> void:
+	var bounds := Rect2(0, 0, 1000, 800)
+	var keep := Rect2(450, 280, 300, 70)   # the ring and its text
+	var bar := Rect2(460, 290, 84, 8)
+	var moved := InfoPlates.clear_of_keepout(bar, keep, 4.0, bounds)
+	assert_eq(moved.size, bar.size, "same size")
+	assert_eq(moved.position.x, bar.position.x, "straight up: the same x")
+	assert_false(moved.intersects(keep))
+	assert_eq(moved.end.y, keep.position.y - 4.0, "the gap above the box")
+	var clear := Rect2(460, 100, 84, 8)
+	assert_eq(InfoPlates.clear_of_keepout(clear, keep, 4.0, bounds), clear, "a bar that does not touch the box stays")
+	assert_eq(InfoPlates.clear_of_keepout(bar, Rect2(), 4.0, bounds), bar, "no reticle: nothing moves")
+	# at the top of the screen it goes below the box instead
+	var top_keep := Rect2(450, 0, 300, 70)
+	var top_bar := Rect2(460, 10, 84, 8)
+	var below := InfoPlates.clear_of_keepout(top_bar, top_keep, 4.0, bounds)
+	assert_eq(below.position.y, 74.0, "below the box: 70 + 4")
+	assert_false(below.intersects(top_keep))
+	# exactly touching the box edge is not overlapping (Rect2.intersects is exclusive)
+	assert_eq(InfoPlates.clear_of_keepout(Rect2(460, 272, 84, 8), keep, 4.0, bounds), Rect2(460, 272, 84, 8))
+
+
+func test_bars_come_from_the_data() -> void:
+	assert_gt(float(_bar["width_px"]), 0.0)
+	assert_eq(int(_bar["divider_step_hp"]), 100, "a divider every 100 HP (David, ADR 0048)")
+	assert_eq(int(_bar["strong_divider_step_hp"]), 1000, "a stronger one every 1000")
 
 
 # --- names -----------------------------------------------------------------------------------------------
@@ -95,18 +183,20 @@ func test_an_enemy_plate_colours_each_face_by_your_gun() -> void:
 	var a: Array = c["armour"]
 	assert_eq([a[0]["label"], a[1]["label"], a[2]["label"]], ["F", "S", "R"])
 	assert_eq([a[0]["text"], a[1]["text"], a[2]["text"]], ["400", "150", "20"], "the plate square-on, in mm")
-	assert_eq(a[0]["verdict"], StatCards.VERDICT_NONE, "400 mm against 140 mm of pen: no pen (the strike-through)")
-	assert_eq(a[1]["verdict"], StatCards.VERDICT_PARTIAL)
-	assert_eq(a[2]["verdict"], StatCards.VERDICT_PEN)
+	assert_eq(a[0]["verdict"], TankStats.VERDICT_NONE, "400 mm against 140 mm of pen: no pen (the strike-through)")
+	assert_eq(a[1]["verdict"], TankStats.VERDICT_PARTIAL)
+	assert_eq(a[2]["verdict"], TankStats.VERDICT_PEN)
 
 
-func test_the_plate_numbers_are_the_alt_cards_numbers() -> void:
+func test_the_plate_numbers_are_the_tank_stats_numbers() -> void:
 	var m := _verdict_match()
 	var c := _plate(m, 1)
-	var card := StatCards.card_for(m, 0, 1, SimTestUtil.new_db(), _seen([1]))
+	var stats := TankStats.of(m.state.tanks[0], m.state.tanks[1], m.rules.armour)
 	for i in 3:
-		assert_eq(c["armour"][i]["text"], str(card["armour"][i]["mm"]), "the same effective armour as the ALT card")
-	assert_eq(c["armour"][2]["verdict"], card["armour"][2]["verdict"], "the same verdict")
+		assert_eq(c["armour"][i]["text"], str(stats["armour"][i]["mm"]), "the same effective armour as the stats helper")
+		assert_eq(c["armour"][i]["verdict"], stats["armour"][i]["verdict"], "the same verdict")
+	assert_eq(c["pen"], stats["pen"])
+	assert_eq(c["dmg"], stats["damage"])
 
 
 func test_an_ally_plate_has_no_verdicts() -> void:
@@ -117,12 +207,16 @@ func test_an_ally_plate_has_no_verdicts() -> void:
 		assert_eq(a["verdict"], "", "allies stay plain")
 
 
-func test_pen_and_damage_of_the_tanks_own_gun() -> void:
+func test_pen_damage_speed_name_and_hp_of_the_plate() -> void:
 	var m := _verdict_match()
 	var c := _plate(m, 1)
-	assert_eq(c["gun_text"], "140 / 100", "g_test: flat pen 140 mm, damage 100")
+	assert_eq(c["pen_text"], "PEN 140", "g_test: flat pen 140 mm")
+	assert_eq(c["dmg_text"], "DMG 100")
 	assert_eq(c["hp_text"], "600")
-	assert_eq([c["seg_total"], c["seg_filled"]], [6, 6])
+	assert_eq(c["speed_text"], "%d km/h" % roundi(m.state.tanks[1].def.max_fwd_mps * 3.6), "the composed top speed")
+	assert_eq(c["name"], InfoPlates.short_name(m.state.tanks[1].tank_id, str(SimTestUtil.new_db().tank(m.state.tanks[1].tank_id).get("name", "")), _cfg))
+	assert_false(str(c["name"]).is_empty())
+	assert_false(c.has("seg_total"), "no HP segments any more: the bar has dividers")
 
 
 func test_the_own_tank_and_a_dead_tank_get_no_plate() -> void:
@@ -148,27 +242,13 @@ func test_an_enemy_plate_verdicts_do_not_depend_on_the_distance() -> void:
 	# flat pen 140 mm (ADR 0045): the side 150 mm is a partial at 150 m as it is at 50 m
 	SimTestUtil.place(m, 1, Vector2(0, -100), 180.0)   # 150 m
 	var c := _plate(m, 1)
-	assert_eq(c["armour"][1]["verdict"], StatCards.VERDICT_PARTIAL)
-	assert_eq(c["armour"][2]["verdict"], StatCards.VERDICT_PEN)
-
-
-func _seen(ids: Array[int]) -> SightView:
-	var s := SightView.new(0, 0)
-	s.seen = ids
-	return s
+	assert_eq(c["armour"][1]["verdict"], TankStats.VERDICT_PARTIAL)
+	assert_eq(c["armour"][2]["verdict"], TankStats.VERDICT_PEN)
 
 
 # --- crowding choices ---------------------------------------------------------------------------------------------------------
 
-func test_compact_in_far_zoom_in_compact_mode_and_far_in_third_person() -> void:
-	assert_false(InfoPlates.wants_compact("full", 0.5, false, 50.0, _cfg), "default zoom: full")
-	assert_true(InfoPlates.wants_compact("full", float(_cfg["far_zoom"]), false, 50.0, _cfg), "far zoom exactly at the threshold: compact")
-	assert_true(InfoPlates.wants_compact("full", 1.0, false, 50.0, _cfg))
-	assert_true(InfoPlates.wants_compact("compact", 0.0, false, 10.0, _cfg), "the compact setting is compact at any zoom")
-	assert_false(InfoPlates.wants_compact("full", 1.0, true, 10.0, _cfg), "third person ignores the wheel zoom")
-	assert_true(InfoPlates.wants_compact("full", 0.0, true, float(_cfg["third_person_compact_m"]) + 1.0, _cfg), "far tank in third person")
-	assert_false(InfoPlates.wants_compact("full", 0.0, true, float(_cfg["third_person_compact_m"]), _cfg), "exactly at the limit is still full")
-
+# --- crowding choices ---------------------------------------------------------------------------------------------------------
 
 func test_the_aimed_tank_is_the_aim_lines_target_else_the_nearest_to_the_reticle() -> void:
 	var ids: Array[int] = [1, 2, 3]
@@ -178,15 +258,6 @@ func test_the_aimed_tank_is_the_aim_lines_target_else_the_nearest_to_the_reticle
 	assert_eq(InfoPlates.aimed_id(-1, ids, screens, Vector2(500, 500), 80.0), -1, "none within the radius")
 	assert_eq(InfoPlates.aimed_id(9, ids, screens, Vector2(100, 100), 80.0), 1, "a hint that is not drawn is ignored")
 	assert_eq(InfoPlates.aimed_id(1, ids, screens, Vector2.INF, 80.0), -1, "no reticle (menu): none")
-
-
-func test_modes() -> void:
-	assert_true(InfoPlates.is_mode("full"))
-	assert_true(InfoPlates.is_mode("Compact"))
-	assert_true(InfoPlates.is_mode("OFF"))
-	assert_false(InfoPlates.is_mode("on"))
-	assert_false(InfoPlates.is_mode(""))
-	assert_true(InfoPlates.MODES.has(str(_cfg["default_mode"])), "the data default is a mode")
 
 
 # --- layout ----------------------------------------------------------------------------------------------------------------
@@ -270,6 +341,27 @@ func test_plates_that_do_not_overlap_are_left_alone() -> void:
 	var out := _layout([_entry(1, Vector2(200, 300), 10.0), _entry(2, Vector2(700, 300), 20.0)])
 	assert_true(out[0]["full"] and out[1]["full"])
 	assert_eq(out[1]["rect"], Rect2(650, 250, 100, 50))
+
+
+func test_a_plate_never_covers_the_reticle_box() -> void:
+	var keep := Rect2(430, 230, 200, 70)   # the ring and its text, where the plate would sit
+	var out := InfoPlates.layout([_entry(1, Vector2(500, 300), 10.0)], _BOUNDS, Rect2(), _cfg, keep)
+	var r: Rect2 = out[0]["rect"]
+	assert_false(r.intersects(keep), "moved clear of the reticle box")
+	assert_eq(r.position.x, 450.0, "straight up")
+	assert_eq(r.end.y, keep.position.y - float(_cfg["stack_gap_px"]), "just above the box")
+	assert_true(out[0]["full"])
+	var aimed := InfoPlates.layout([_entry(2, Vector2(500, 300), 10.0, true)], _BOUNDS, Rect2(), _cfg, keep)
+	assert_false((aimed[0]["rect"] as Rect2).intersects(keep), "the aimed plate (the one under the reticle) moves too")
+	var free := InfoPlates.layout([_entry(3, Vector2(500, 600), 10.0)], _BOUNDS, Rect2(), _cfg, keep)
+	assert_eq(free[0]["rect"], Rect2(450, 550, 100, 50), "a plate away from the box stays")
+
+
+func test_a_plate_keeps_off_the_own_tank_and_the_cue_ring_box() -> void:
+	var ring := Rect2(380, 160, 240, 240)   # the own hull grown to the threat cue ring
+	var out := _layout([_entry(1, Vector2(500, 300), 10.0)], ring)
+	assert_true(out[0]["flipped"], "below its tank, off the ring")
+	assert_eq((out[0]["rect"] as Rect2).position, Vector2(450, 390))
 
 
 # --- floating hit text stays off the plates --------------------------------------------------------------------------------------

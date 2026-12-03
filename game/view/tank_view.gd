@@ -89,15 +89,16 @@ func setup(def: TankDef, tank_cfg: Dictionary, side: String, is_player: bool, ca
 	add_child(hull_root)
 	hull_root.add_child(turret_root)
 	turret_root.position = Vector3(0.0, 0.0, -def.pivot_offset_m)
-	# team marker plate on the ground (both branches)
+	# team marker plate on the ground (both branches); none under the OWN tank (ADR 0048: no blue disc under it)
 	var pad := float(tank_cfg["marker_pad_m"])
 	var marker_col := ViewUtil.color(tank_cfg[marker_color_key(is_player, is_ally)])
-	var marker := ViewUtil.box(Vector3(def.hull_width_m + pad * 2.0, float(tank_cfg["marker_height_m"]),
-		def.hull_length_m + pad * 2.0), ViewUtil.unshaded(marker_col))
-	marker.position.y = float(tank_cfg["marker_height_m"]) * 0.5
-	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hull_root.add_child(marker)
-	_marker = marker
+	if not is_player:
+		var marker := ViewUtil.box(Vector3(def.hull_width_m + pad * 2.0, float(tank_cfg["marker_height_m"]),
+			def.hull_length_m + pad * 2.0), ViewUtil.unshaded(marker_col))
+		marker.position.y = float(tank_cfg["marker_height_m"]) * 0.5
+		marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		hull_root.add_child(marker)
+		_marker = marker
 	_build_model(marker_col)
 	if body == null:
 		_build_greybox(caliber_mm)
@@ -426,7 +427,30 @@ func _shimmer_targets() -> Array[MeshInstance3D]:
 	return out
 
 
+## The meshes that make up the tank as seen (the model's, or the greybox's; no ground plate): where [AimOutline] hangs its shells.
+func outline_meshes() -> Array[MeshInstance3D]:
+	return _shimmer_targets()
+
+
+## True while the tank has its team plate on the ground (every tank but the player's own, ADR 0048).
+func has_ground_marker() -> bool:
+	return _marker != null
+
+
+## Hides or shows the ground team plate ([AimOutline] hides it under the aimed tank). No plate (the own tank): nothing.
+func set_marker_hidden(hidden: bool) -> void:
+	if _marker != null:
+		_marker.visible = not hidden
+
+
+## True while the ground plate exists and is shown.
+func marker_shown() -> bool:
+	return _marker != null and _marker.visible
+
+
 func _collect_greybox(n: Node, out: Array[MeshInstance3D]) -> void:
+	if n.name == AimOutline.SHELL_NAME:
+		return
 	if n is MeshInstance3D and n != _marker:
 		out.append(n)
 	for c in n.get_children():
