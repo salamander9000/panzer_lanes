@@ -68,7 +68,8 @@ func test_setup_places_tanks_on_their_starts() -> void:
 	assert_eq(m.state.tanks[0].heading, 0.0)
 	assert_eq(m.state.tanks[1].pos, Vector2(0, -60))
 	assert_almost_eq(m.state.tanks[1].heading, PI, 1e-9)
-	assert_eq(m.state.tanks[1].hp, 600)
+	assert_gt(m.defs[1].max_hp, 0)
+	assert_eq(m.state.tanks[1].hp, m.defs[1].max_hp, "a tank spawns at its full hp")
 	assert_eq(m.state.tanks[0].turret_yaw, m.state.tanks[0].heading)
 	assert_eq(m.state.start_name, "headon")
 
