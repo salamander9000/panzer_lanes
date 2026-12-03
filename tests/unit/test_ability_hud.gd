@@ -18,7 +18,8 @@ func after_each() -> void:
 
 
 ## pz4g (long_75: E = Vision Port Shot, medium: Q = Smoke Screen) vs m4_75, headon.
-func _match(level: int = 1, abilities: bool = true, xp: bool = false, player: String = "pz4g") -> Match:
+## [param db] = another data set (the snapshot of a rule test), null = the live data of this file.
+func _match(level: int = 1, abilities: bool = true, xp: bool = false, player: String = "pz4g", db: DataDB = null) -> Match:
 	var s := MatchSetup.new()
 	s.map_id = "duel_arena"
 	s.start = "headon"
@@ -28,7 +29,7 @@ func _match(level: int = 1, abilities: bool = true, xp: bool = false, player: St
 	s.crew_xp = xp
 	s.set_seat_crew(0, level)
 	s.set_seat_crew(1, level)
-	var m := Match.new(_db, s, 1)
+	var m := Match.new(db if db != null else _db, s, 1)
 	assert_eq(m.errors.size(), 0, str(m.errors))
 	return m
 
@@ -439,22 +440,24 @@ func test_smoke_view_follows_the_sim_clouds() -> void:
 
 # --- HUD fixes -----------------------------------------------------------------------------------------------------------------------
 
+## Rule: the label shows the ammo the tank's gun fires from the first tick; on the frozen snapshot (L/24 = HEAT only, the M4's 75 = AP).
 func test_ammo_label_is_right_from_the_start_b059() -> void:
+	var db := EconomyTestUtil.snapshot_db()
 	var s := MatchSetup.new()
 	s.map_id = "duel_arena"
 	s.start = "headon"
 	s.add_seat(0, "pz4g", {"gun": "kwk37_l24"})
 	s.add_seat(1, "m4_75")
-	var m := Match.new(_db, s, 1)
+	var m := Match.new(db, s, 1)
 	assert_eq(m.errors.size(), 0, str(m.errors))
 	var hud := Hud.new()
-	hud.setup(_db, _db.view("hud"), _db.view("world")["tank"])
+	hud.setup(db, db.view("hud"), db.view("world")["tank"])
 	assert_eq(hud.ammo_label(m.state.tanks[0]), "heat", "the L/24 fires HEAT only")
 	assert_eq(hud.ammo_label(m.state.tanks[1]), "ap")
-	var m3 := _match(3)
+	var m3 := _match(3, true, false, "pz4g", db)
 	_use(m3, "E")   # Vision Port Shot: still the gun's ammo
 	assert_eq(hud.ammo_label(m3.state.tanks[0]), "ap")
-	var hv := _match(3)
+	var hv := _match(3, true, false, "pz4g", db)
 	hv.state.tanks[0].statuses.append(StatusState.make("hvap", hv.state.tick, hv.state.tick + 300, 0, "hvap", 2))
 	Abilities.refresh_mods(hv.state)
 	assert_eq(hud.ammo_label(hv.state.tanks[0]), "apcr", "a prepared HVAP shot: the label follows")
