@@ -654,25 +654,46 @@ def build_variants(args, spec, pal, mats, dv, ring, trun, muzzle_y, problems):
 			build_part(nd, p)
 		markings({"Turret": nd}, t.get("markings", {}))
 		nodes[nm], role[nm] = nd, "Turret"
-		meta[nm] = {"extras": {"slot": "turret", "variant": v, "attach": "Hull", "gun": ",".join(g for g, tv in gt.items() if tv == v)}, "loc": t_ring.get(v, ring).copy()}
+		gun_ids = [vs["guns"][g].get("gun", g) if isinstance(vs["guns"].get(g), dict) else g for g, tv in gt.items() if tv == v]
+		meta[nm] = {"extras": {"slot": "turret", "variant": v, "attach": "Hull", "gun": ",".join(gun_ids)}, "loc": t_ring.get(v, ring).copy()}
 	gprop = vs.get("data_proposal", {}).get("guns", {})
 	for gid, g in vs["guns"].items():
 		if g == "base" or gid.startswith("_"):
 			continue
-		gd = bt.load_json(os.path.join("data", "guns", gid + ".json"))
+		# gun key `gun` (data gun id; default the key): a key such as `m3_90_m36` builds node Gun_m3_90_m36 (extras
+		# variant m3_90, the `Gun_<gun>_<turret>` lookup of variant_assembly.gd) for a gun shared with another family
+		gdid = g.get("gun", gid)
+		gd = bt.load_json(os.path.join("data", "guns", gdid + ".json"))
 		gring = t_ring.get(gt.get(gid, btu), ring)  # the ring of the turret the gun sits in
 		# gun keys `axis_z` (own gun axis height) and data_proposal.guns.<id>.barrel_length_m: only for guns whose
 		# turret has its own `ring` (M10); the other guns keep the base axis and the data file's length (output unchanged)
 		own = gring is not ring
-		blen = gprop.get(gid, {}).get("barrel_length_m", gd["barrel_length_m"]) if own else gd["barrel_length_m"]
+		if own and g.get("barrel_length_m") is not None:
+			# gun key `barrel_length_m` (M36): ring -> muzzle measured on the drawing, for a shared gun file without one
+			# (the tank configuration's shape.muzzle carries it in the data); `data_check` names that configuration
+			blen = g["barrel_length_m"]
+		else:
+			blen = gprop.get(gid, {}).get("barrel_length_m", gd["barrel_length_m"]) if own else gd["barrel_length_m"]
 		my = gring.y + blen
 		tr = Vector((gring.x, g.get("trunnion_y", spec["trunnion_y"]), g.get("axis_z", dv["gun_axis_z"]) if own else dv["gun_axis_z"]))
 		print("GUN %s barrel_length_m %.3f muzzle_y %.3f tip %.3f trunnion_y %.3f axis_z %.3f" % (gid, blen, my, g["profile"][-1][0], tr.y, tr.z))
+		if g.get("data_check"):  # measured vs the tank data (configuration shape.muzzle > gun file > tank shape.muzzle)
+			dc = g["data_check"]
+			td = bt.load_json(dc["tank"])
+			cs = next((c.get("shape", {}) for c in td.get("configurations", []) if c.get("id") == dc.get("configuration")), {})
+			dmz = dict(td.get("shape", {}).get("muzzle", {}))
+			dmz.update({k: v for k, v in gd.items() if k == "barrel_length_m"})
+			dmz.update(cs.get("muzzle", {}))
+			dtu = dict(td.get("shape", {}).get("turret", {}))
+			dtu.update(cs.get("turret", {}))
+			pz.check("%s ring_z" % gid, gring.z, dtu.get("ring_height_m", gring.z), problems)
+			pz.check("%s gun_axis_z" % gid, tr.z, dmz.get("height_m", tr.z), problems)
+			pz.check("%s barrel_length_m" % gid, blen, dmz.get("barrel_length_m", blen), problems)
 		nm = "Gun_" + gid
 		nd = build_gun(g, tr, my, problems)
 		nd.name = nm
 		nodes[nm], role[nm] = nd, "Gun"
-		meta[nm] = {"extras": {"slot": "gun", "variant": gid, "attach": "Turret", "turret": gt.get(gid, btu)}, "loc": tr - gring,
+		meta[nm] = {"extras": {"slot": "gun", "variant": gdid, "attach": "Turret", "turret": gt.get(gid, btu)}, "loc": tr - gring,
 					"muzzle": (0.0, my - tr.y, 0.0)}
 	for k, kit in vs["kits"].items():
 		if k.startswith("_"):
@@ -694,7 +715,9 @@ def build_variants(args, spec, pal, mats, dv, ring, trun, muzzle_y, problems):
 		for k_, v_ in meta[nm]["extras"].items():
 			ob[k_] = v_
 		if "muzzle" in meta[nm]:
-			mz = bpy.data.objects.new("Muzzle_" + meta[nm]["extras"]["variant"], None)
+			# Muzzle_<node suffix> (= the variant for every gun but a `gun`-keyed one such as Gun_m3_90_m36 ->
+			# Muzzle_m3_90_m36; variant_assembly.gd takes the gun part's one Muzzle_* child)
+			mz = bpy.data.objects.new("Muzzle_" + nm.split("_", 1)[1], None)
 			bpy.context.scene.collection.objects.link(mz)
 			mz.parent = ob
 			mz.location = meta[nm]["muzzle"]

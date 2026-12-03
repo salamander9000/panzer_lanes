@@ -26,16 +26,16 @@
       "rear_top_inset_m": 0.375
     },
     "turret": {
-      "length_m": 3.9,
-      "width_m": 2.5,
-      "height_m": 0.95,
+      "length_m": 3.21,
+      "width_m": 2.13,
+      "height_m": 0.77,
       "pivot_offset_m": 0.0,
-      "box_offset_m": -0.35,
+      "box_offset_m": -0.33,
       "ring_height_m": 1.8
     },
     "muzzle": {
-      "barrel_length_m": 4.9,
-      "height_m": 2.2
+      "barrel_length_m": 5.1,
+      "height_m": 2.17
     }
   },
   "turret": {
@@ -62,7 +62,16 @@
           "requires": null
         }
       ],
-      "note": "The one built fit: the 90 mm Gun M3 (data/guns/m3_90.json, mount M4). E precision_shot (the roster draft left E open; the brief picks precision_shot, the TD's long-range tool; the gun's apcr ammo is not used by it). The tank's shape.muzzle carries the M36's barrel (with muzzle brake)."
+      "note": "The one built fit: the 90 mm Gun M3 (data/guns/m3_90.json, mount M4). E precision_shot (the roster draft left E open; the brief picks precision_shot, the TD's long-range tool; the gun's apcr ammo is not used by it). The tank's shape.muzzle carries the M36's barrel (with muzzle brake).",
+      "model": {
+        "hull": "m36",
+        "turret": "m36"
+      },
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 5.1
+        }
+      }
     }
   ],
   "armour": {
@@ -103,7 +112,7 @@
       "length_note": "5.972 m 'length without gun' (afvdatabase.com); gun overhang 1.49 m without the muzzle brake (about 1.9 m with it)",
       "width": 3.05,
       "height_over_aa_mg": 3.28,
-      "fire_height": 2.2,
+      "fire_height": 2.16,
       "turret_ring_diameter": 1.75,
       "tread": 2.11,
       "ground_clearance": 0.43,
@@ -174,10 +183,8 @@
     "mobility.turn_dps",
     "mobility.turn_dps_moving",
     "turret.traverse_dps",
-    "shape.turret",
-    "shape.muzzle",
     "armour",
     "abilities.E"
   ],
-  "note": "Tier 3 first round 2026-12-02. Tier 3 TD (family m36), USA; the roster's planned M36 Jackson, now built. One built configuration gun_90 (stock, E precision_shot); nothing planned. No kits, engines or upgrades were added this round. Own tank file with its own turret and gun on the M10 hull data (an own family, as the M10 itself is a family of its own; the hull shape and armour are copied from m10.json: same M10A1 hull). Game values (estimated): hp 750 (T3 TD; the open top and the thin hull are the cost, as the M10's 600), price 3200, mobility 12.4 m/s (42 km/h x 1.06 as the Sherman's 39 -> 11.5; a little below the M10's 12.65, which carries the 48 km/h dash figure), the M10's accel / turn, turret traverse 35 (real 24 deg/s hydraulic; the M10 is 20 on its hand traverse). Hit boxes (estimated): hull = the M10's measured box (5.95 x 2.96 x 1.79, slopes as m10.json); open turret box first estimate 3.9 x 2.5 x 0.95 on the 1.8 m ring, 0.35 m behind the ring centre (large bustle; over-AA-MG height 3.28 m against the M10's 2.9 m), muzzle 4.9 m from the pivot (hull nose 2.98 + 1.49 m without the brake + about 0.4 m brake) at 2.2 m (fire height); the modeller measures all of it. The Pershing uses the same gun file with its own barrel length (5.22 m). Researched: armour (afvdatabase / Hunnicutt), weight, engine, speed, traverse, elevation, ammo, dimensions."
+  "note": "Tier 3 first round 2026-12-02. Tier 3 TD (family m36), USA; the roster's planned M36 Jackson, now built. One built configuration gun_90 (stock, E precision_shot); nothing planned. No kits, engines or upgrades were added this round. Own tank file with its own turret and gun on the M10 hull data (an own family, as the M10 itself is a family of its own; the hull shape and armour are copied from m10.json: same M10A1 hull). Game values (estimated): hp 750 (T3 TD; the open top and the thin hull are the cost, as the M10's 600), price 3200, mobility 12.4 m/s (42 km/h x 1.06 as the Sherman's 39 -> 11.5; a little below the M10's 12.65, which carries the 48 km/h dash figure), the M10's accel / turn, turret traverse 35 (real 24 deg/s hydraulic; the M10 is 20 on its hand traverse). Hit boxes (estimated): hull = the M10's measured box (5.95 x 2.96 x 1.79, slopes as m10.json); open turret box first estimate 3.9 x 2.5 x 0.95 on the 1.8 m ring, 0.35 m behind the ring centre (large bustle; over-AA-MG height 3.28 m against the M10's 2.9 m), muzzle 4.9 m from the pivot (hull nose 2.98 + 1.49 m without the brake + about 0.4 m brake) at 2.2 m (fire height); the modeller measures all of it. The Pershing uses the same gun file with its own barrel length (5.22 m). Researched: armour (afvdatabase / Hunnicutt), weight, engine, speed, traverse, elevation, ammo, dimensions. Shape measured from the model 2026-12-03 (design/models/m36/README.md): turret 3.21 x 2.13 x 0.77, box_offset -0.33, muzzle 5.10 m at 2.17 m (configuration gun_90 shape.muzzle.barrel_length_m 5.10 takes precedence); historical fire height corrected to 2.16 m (85 in; 2.20 was a conversion slip)."
 }
