@@ -2,7 +2,7 @@
 	"_doc": "Super wave paint (ADR 0052): a second albedo of the German wave vehicles on the units_de atlas (the same cached Cycles passes, UVs, normal and orm; only the albedo differs). texture_bake's camo option (kind patches: world-space fbm blobs; a, then b over it; cover = share of the paintable texels, turned into the noise threshold) on the units_de paint; wheels and Wreck keep the base paint (the wreck texels equal units_de). `camo` = the shipped candidate. Run: bake_group.py --group units_de_super (no GPU, ~2 min; needs the units_de bake cache); --candidates all|<names> writes candidates to the work folder (assets/source/units/README.md).",
 	"variant_of": "units_de",
 	"camo": "olive_base",
-	"_doc_candidates": "olive_base: the late-1944 factory scheme (Olivgruen base with Rotbraun and Dunkelgelb patches); three_tone_heavy: Dunkelgelb nearly covered by large Olivgruen + Rotbraun patches.",
+	"_doc_candidates": "olive_base: the late-1944 factory scheme (Olivgruen base with Rotbraun and Dunkelgelb patches); three_tone_heavy: Dunkelgelb nearly covered by large Olivgruen + Rotbraun patches. olive_base round 2: plain Olivgruen margin of 1.5 plate widths round the team plate (critic S4).",
 	"candidates": {
 		"olive_base": {
 			"kind": "patches",
@@ -29,7 +29,8 @@
 					0.0,
 					0.0
 				]
-			}
+			},
+			"plate_margin": 1.5
 		},
 		"three_tone_heavy": {
 			"kind": "patches",

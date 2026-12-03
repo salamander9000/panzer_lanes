@@ -154,9 +154,14 @@ Super wave units (ADR 0042) differ by paint, not by a ring: a **second albedo** 
 Cycles passes with texture_bake's camo option (`kind: patches`, world-space fbm blobs; `cover` = share of the
 paintable texels, turned into the noise threshold): German **Olivgrün base with Rotbraun + Dunkelgelb patches** (the
 late-1944 factory scheme), US **olive drab with earth brown + black patches** (FM 5-20 disruptive pattern, ETO 1944).
+Round 2 (critic round 1): US OD base darkened 12 %, earth brown lighter and redder (#7a5a3c), large hard black blobs,
+~55 % of the top faces patched, the dark bed floors (`olive_drab_dark`) remapped to the base so the patches reach
+them, each vehicle its own layout (`asset_shift`: the assets overlap at the bake placement); both sides keep a plain
+base margin of 1.5 plate widths round the TeamMarker plate (`plate_margin`, a second composite without patches
+blended in), so a red plate never sits on a brown patch.
 Wheels and `Wreck` keep the base paint, so the wreck texels equal the base atlas. Normal / ORM, UVs, glbs and the base
 atlases are untouched; the run first recomposites the base paint and stops unless it equals the shipped albedo (max
-diff 0) and the unwrap equals the cached one. Output: `<group>_super_albedo.png` + `<group>_super_body.tres` (the
+diff 0) and the unwrap equals the cached one. Run time ~3-4 min per side (three composites: check, paint, plate margin). Output: `<group>_super_albedo.png` + `<group>_super_body.tres` (the
 base material with that albedo) in the base group's texture folder; +5.3 MB VRAM per side.
 
 ```bash

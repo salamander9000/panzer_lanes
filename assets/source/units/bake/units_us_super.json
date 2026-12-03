@@ -1,8 +1,8 @@
 {
 	"_doc": "Super wave paint (ADR 0052): a second albedo of the US wave vehicles on the units_us atlas; see units_de_super.json. Run: bake_group.py --group units_us_super.",
 	"variant_of": "units_us",
-	"camo": "brown_black",
-	"_doc_candidates": "brown_black: olive drab with earth brown and black patches (FM 5-20 disruptive pattern, ETO 1944); yellow_black: olive drab with earth yellow and black; black: olive drab with black patches (Normandy 1944).",
+	"camo": "brown_black_r2",
+	"_doc_candidates": "brown_black: olive drab with earth brown and black patches (FM 5-20 disruptive pattern, ETO 1944); yellow_black: olive drab with earth yellow and black; black: olive drab with black patches (Normandy 1944). brown_black_r2 (critic round 1, shipped): darker OD base (-12 %), lighter redder earth brown (#7a5a3c), large hard black blobs, ~50 % patch cover incl. the top faces; the dark bed floors (olive_drab_dark) take the scheme too; each vehicle its own patch layout (asset_shift); plain base margin of 1.5 plate widths round the team plate.",
 	"candidates": {
 		"brown_black": {
 			"kind": "patches",
@@ -94,6 +94,54 @@
 					0.0
 				]
 			}
+		},
+		"brown_black_r2": {
+			"kind": "patches",
+			"colours": {
+				"base": [
+					77,
+					76,
+					41
+				],
+				"a": [
+					122,
+					90,
+					60
+				],
+				"b": [
+					22,
+					22,
+					20
+				]
+			},
+			"a": {
+				"scale": 1.9,
+				"cover": 0.38,
+				"warp": 0.45,
+				"seed": 51
+			},
+			"b": {
+				"scale": 2.2,
+				"cover": 0.25,
+				"warp": 0.55,
+				"seed": 53
+			},
+			"node_shift": {
+				"Turret": [
+					3.1,
+					0.0,
+					0.0
+				]
+			},
+			"remap": {
+				"olive_drab_dark": "olive_drab"
+			},
+			"plate_margin": 1.5,
+			"asset_shift": [
+				7.3,
+				11.9,
+				0.0
+			]
 		}
 	}
 }

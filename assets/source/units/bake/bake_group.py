@@ -354,7 +354,9 @@ def camo_resolve(CFG, P, oid_names, opt):
 	for nd, sh in opt.get("node_shift", {}).items():
 		ids = [i for i, n in enumerate(oid_names) if n == nd or n.startswith(nd + "_")]
 		p[np.isin(oid, ids)] += np.asarray(sh, dtype=np.float32)
-	q = p[~np.isin(node, CFG["paint"]["camo_exclude_nodes"])]
+	keep = ~np.isin(node, CFG["paint"]["camo_exclude_nodes"])
+	q = p[keep]
+	top = P["nrm"].reshape(-1, 3)[I][keep][:, 2] > 0.6  # top-facing texels (what the game camera sees most)
 	mask = {}
 	for key in ("a", "b"):
 		if key not in opt:
@@ -374,6 +376,9 @@ def camo_resolve(CFG, P, oid_names, opt):
 		out["a"] = round(float((mask["a"] * (1 - mask.get("b", 0.0))).mean()), 3)
 	if "b" in mask:
 		out["b"] = round(float(mask["b"].mean()), 3)
+	if mask:
+		allm = 1 - (1 - mask.get("a", 0.0)) * (1 - mask.get("b", 0.0))
+		out["top_any"] = round(float(allm[top].mean()), 3)
 	return opt, out
 
 
@@ -389,10 +394,39 @@ def write_body_tres(G, name, out_dir):
 	log("material ->", os.path.join(out_dir, name + "_body.tres"))
 
 
+def plate_weight(P, oid_names, margin):
+	"""0..1 per atlas texel: 1 within `margin` plate widths of the asset's TeamMarker plate (its world AABB, bake
+	placement; the assets overlap in space, so only the texels of that asset), a soft 20 % edge."""
+	from mathutils import Vector
+	S = tb.SIZE
+	cov = P["cov"] > 0.5
+	pos = P["pos"].reshape(-1, 3)
+	oid = np.round(P["oid"].ravel()).astype(np.int64)
+	W = np.zeros(S * S, dtype=np.float32)
+	for ob in bpy.data.objects:
+		if ob.type != "MESH" or ob.get("_pl_name") != "TeamMarker":
+			continue
+		k = ob.name.rsplit("_", 1)[1]
+		bb = np.array([list(ob.matrix_world @ Vector(c)) for c in ob.bound_box], dtype=np.float32)
+		lo, hi = bb.min(0), bb.max(0)
+		width = float(max(hi[0] - lo[0], hi[1] - lo[1]))
+		m = margin * width
+		ids = [i for i, n in enumerate(oid_names) if n.rsplit("_", 1)[1] == k]
+		sel = np.nonzero(cov.ravel() & np.isin(oid, ids))[0]
+		d = np.linalg.norm(np.maximum(np.maximum(lo - pos[sel], pos[sel] - hi), 0.0), axis=1)
+		W[sel] = np.maximum(W[sel], 1.0 - tb.sstep(m * 0.8, m, d))
+		log("plate %s: width %.2f m, margin %.2f m, %d texels" % (ob.name, width, m, int((W[sel] > 0.5).sum())))
+	return tb.push_pull(W.reshape(S, S), cov)
+
+
 def variant(A, G, V, CFG, P, density, oid_names, pj, ppx, bake_obs):
 	"""A second albedo on the base group's atlas (same cached passes, UVs, normal and orm): the composite's camo option
 	(texture_bake camo_paint) on the base paint, then the group post pass (wreck burn). The Wreck meshes are left out
-	of the camo, so their texels equal the base atlas: the whole body material can be swapped."""
+	of the camo, so their texels equal the base atlas: the whole body material can be swapped.
+	Candidate keys beyond the camo option: `remap` (palette swatch -> swatch before painting, e.g. the dark bed floors
+	-> the base, so the patches reach them), `asset_shift` ([x, y, z] m times the asset index added to the noise
+	position: each vehicle its own patch layout), `plate_margin` (plate widths around each TeamMarker painted in the
+	candidate's plain base colour: a second composite with no patches, blended in)."""
 	CFG["paint"]["camo_exclude_nodes"] = CFG["paint"]["camo_exclude_nodes"] + [n for n in oid_names if n.startswith("Wreck_")]
 	out_dir = os.path.join(REPO, "assets", "textures", G["category"], G["variant_of"])
 	shipped = np.round(load_png(os.path.join(out_dir, G["variant_of"] + "_albedo.png")) * 255.0)
@@ -401,25 +435,42 @@ def variant(A, G, V, CFG, P, density, oid_names, pj, ppx, bake_obs):
 		jobs = [(n, V["candidates"][n], os.path.join(A.work, A.group, "cand_%s_albedo.png" % n)) for n in names]
 	else:
 		jobs = [(V["camo"], V["candidates"][V["camo"]], os.path.join(out_dir, A.group + "_albedo.png"))]
-	checked = False
+	orm = np.zeros((tb.SIZE, tb.SIZE, 3), dtype=np.float32)
+	nrm = np.zeros((tb.SIZE, tb.SIZE, 3), dtype=np.float32)
+	if not A.coverage_only:  # the base paint through the same path must give the shipped atlas: proves the cache is the shipped one
+		CFG["camo_option"] = {"kind": "none"}
+		res, _ = tb.composite(P, CFG, density, oid_names, os.path.join(A.work, A.group, "composite_check"))
+		plain, _, _ = post(G, CFG, P, res["albedo"], orm, nrm, oid_names, density, pj, ppx)
+		d = np.abs(np.round(np.clip(plain, 0, 1) * 255.0) - shipped)
+		log("check: base albedo vs shipped: max %d, mean %.4f, >2: %d texels" % (d.max(), d.mean(), int((d.max(-1) > 2).sum())))
+		if d.max() > 3:
+			raise SystemExit("variant: the cached passes do not reproduce the shipped %s albedo; stop" % G["variant_of"])
 	for name, opt, dst in jobs:
-		opt, share = camo_resolve(CFG, P, oid_names, opt)
-		log("variant %s candidate %s: visible share %s, thresholds a %s b %s" % (A.group, name, share,
-			opt.get("a", {}).get("threshold"), opt.get("b", {}).get("threshold")))
+		opt = json.loads(json.dumps(opt))
+		remap = opt.pop("remap", {})
+		margin = opt.pop("plate_margin", 0.0)
+		shift = opt.pop("asset_shift", None)
+		if shift:  # the assets overlap at the bake placement: without a shift every vehicle gets the same patch layout
+			ns = opt.setdefault("node_shift", {})
+			for n in oid_names:
+				k = int(n.rsplit("_", 1)[1])
+				ns[n] = [k * float(c) for c in shift]
+		cfg = json.loads(json.dumps(CFG))
+		cfg["paint"]["remap"] = dict(cfg["paint"].get("remap", {}), **remap)
+		opt, share = camo_resolve(cfg, P, oid_names, opt)
+		log("variant %s candidate %s: visible share %s, thresholds a %s b %s, remap %s, plate margin %s" % (A.group, name,
+			share, opt.get("a", {}).get("threshold"), opt.get("b", {}).get("threshold"), remap, margin))
 		if A.coverage_only:
 			continue
-		CFG["camo_option"] = opt
-		res, _ = tb.composite(P, CFG, density, oid_names, os.path.join(A.work, A.group, "composite_" + name))
-		orm = np.zeros((tb.SIZE, tb.SIZE, 3), dtype=np.float32)
-		nrm = np.zeros((tb.SIZE, tb.SIZE, 3), dtype=np.float32)
-		if not checked:  # the base paint through the same path must give the shipped atlas: proves the cache is the shipped one
-			plain, _, _ = post(G, CFG, P, res["albedo"], orm, nrm, oid_names, density, pj, ppx)
-			d = np.abs(np.round(np.clip(plain, 0, 1) * 255.0) - shipped)
-			log("check: base albedo vs shipped: max %d, mean %.4f, >2: %d texels" % (d.max(), d.mean(), int((d.max(-1) > 2).sum())))
-			if d.max() > 3:
-				raise SystemExit("variant: the cached passes do not reproduce the shipped %s albedo; stop" % G["variant_of"])
-			checked = True
-		alb, _, _ = post(G, CFG, P, res["albedo_camo"], orm, nrm, oid_names, density, pj, ppx)
+		cfg["camo_option"] = opt
+		res, _ = tb.composite(P, cfg, density, oid_names, os.path.join(A.work, A.group, "composite_" + name))
+		camo = res["albedo_camo"]
+		if margin:
+			cfg["camo_option"] = {k: v for k, v in opt.items() if k not in ("a", "b")}
+			res0, _ = tb.composite(P, cfg, density, oid_names, os.path.join(A.work, A.group, "composite_%s_base" % name))
+			W = plate_weight(P, oid_names, margin)[..., None]
+			camo = camo * (1 - W) + res0["albedo_camo"] * W
+		alb, _, _ = post(G, cfg, P, camo, orm, nrm, oid_names, density, pj, ppx)
 		tb.save_png(alb, dst)
 		log("albedo ->", dst)
 	if not A.candidates and not A.coverage_only:
