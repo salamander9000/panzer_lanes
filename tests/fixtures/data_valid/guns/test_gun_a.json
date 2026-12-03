@@ -8,7 +8,8 @@
   "damage": 100,
   "dispersion": {"base_deg": 0.3, "moving_add_deg": 0.5, "turret_turn_add_deg": 0.3, "recovery_s": 1.0},
   "ammo": {
-    "ap": {"pen_mm": 95, "pen_mm_table_ref": {"0": 100, "50": 90}, "damage_mult": 1.0},
+    "ap": {"pen_mm": 95, "pen_mm_table_ref": {"0": 100, "50": 90}, "damage_mult": 1.0, "name": "AP shot", "tag": "real"},
+    "ap_tungsten": {"kind": "ap", "name": "Tungsten-core shot", "pen_mm": 130, "damage_mult": 0.9, "tag": "prototype"},
     "he": {"pen_mm": 19, "pen_mm_table_ref": {"0": 20, "150": 15}, "damage_mult": 0.5, "splash_radius_m": 3}
   },
   "historical": {"plate": "30 deg from vertical", "range_scale": 10},

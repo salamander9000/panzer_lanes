@@ -97,15 +97,15 @@ func test_valid_fixture_loads_clean() -> void:
 	var db := DataDB.new()
 	var errors := db.load_dir(FIXTURE)
 	assert_eq(errors, PackedStringArray(), "no errors")
-	assert_eq(db.file_count(), 21, "2 rules + 3 guns + 2 kits + 2 engines + 4 tanks + 2 rosters + 1 map + 3 ai + abilities + crew files read")
+	assert_eq(db.file_count(), 22, "2 rules + 3 guns + 2 kits + 2 engines + 5 tanks + 2 rosters + 1 map + 3 ai + abilities + crew files read")
 
 
 func test_listings_are_sorted() -> void:
 	var db := DataDB.new()
 	db.load_dir(FIXTURE)
-	assert_eq(db.tank_ids(), PackedStringArray(["test_family", "test_jagd", "test_pz", "test_sherman"]))
+	assert_eq(db.tank_ids(), PackedStringArray(["test_family", "test_jagd", "test_pz", "test_sherman", "test_tree"]))
 	assert_eq(db.tank_ids("germany"), PackedStringArray(["test_family", "test_jagd", "test_pz"]))
-	assert_eq(db.tank_ids("allies"), PackedStringArray(["test_sherman"]))
+	assert_eq(db.tank_ids("allies"), PackedStringArray(["test_sherman", "test_tree"]))
 	assert_eq(db.gun_ids(), PackedStringArray(["test_gun_a", "test_gun_b", "test_gun_heat"]))
 	assert_eq(db.kit_ids(), PackedStringArray(["test_plate", "test_skirt"]))
 	assert_eq(db.engine_ids(), PackedStringArray(["test_engine_a", "test_engine_b"]))
@@ -178,7 +178,7 @@ func test_reload_replaces_the_previous_data() -> void:
 	var db := DataDB.new()
 	assert_false(db.load_dir(bad).is_empty())
 	assert_eq(db.load_dir(FIXTURE), PackedStringArray(), "second load starts clean")
-	assert_eq(db.tank_ids().size(), 4)
+	assert_eq(db.tank_ids().size(), 5)
 
 
 func test_real_data_dir_loads_clean() -> void:
@@ -401,6 +401,7 @@ func test_gun_with_he_only_is_not_enough() -> void:
 	# an he without penetration data cannot be fired: it does not count as a usable ammo kind
 	var errors := _load_mutated(GUN_A, func(d: Dictionary) -> void:
 		d["ammo"].erase("ap")
+		d["ammo"].erase("ap_tungsten")   # the fixture's second ap round is firable too
 		d["ammo"]["he"].erase("pen_mm")
 		d["default_ammo"] = "he")
 	_assert_error(errors, [GUN_A + ": ammo: needs at least one of ap / heat / he", "he alone without penetration"])
@@ -1249,11 +1250,11 @@ func test_default_ammo_must_name_an_ammo_kind() -> void:
 	var errors := _load_mutated(GUN_HEAT, func(d: Dictionary) -> void:
 		d["ammo"]["apcr"] = {"pen_mm": 100, "damage_mult": 1.0}
 		d["default_ammo"] = "apcr")
-	_assert_error(errors, [GUN_HEAT + ": default_ammo: 'apcr' must be ap, heat or he"])
+	assert_eq(errors, PackedStringArray(), "apcr is an id of kind ap (progression overhaul): a valid default round")
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["default_ammo"] = "ap")
 	_assert_error(errors, [GUN_HEAT + ": default_ammo: 'ap' is not an ammo kind of this gun"])
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["default_ammo"] = "")
-	_assert_error(errors, [GUN_HEAT + ": default_ammo: '' must be ap, heat or he"])
+	_assert_error(errors, [GUN_HEAT + ": default_ammo: '' is not an ammo kind of this gun"])
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d.erase("default_ammo"))
 	_assert_error(errors, [GUN_HEAT + ": default_ammo: required when the gun has no ap ammo"])
 	# (the pen table is cut to one key: JSON.stringify sorts keys as strings, which would scramble "50" and "150")

@@ -5,7 +5,10 @@ All numbers of the game live here as JSON, loaded by `sim/data/data_db.gd` (`Dat
 
 Test copies: `tests/fixtures/data_valid/` (small fixture set, file count pinned) and `tests/fixtures/data_snapshot/`
 (a frozen copy of this folder for the rule tests, [README](../tests/fixtures/data_snapshot/README.md)). A schema change
-(new required key, renamed key) updates both; a retune of this folder updates neither.
+(new required key, renamed key) updates both; a retune of this folder updates neither. The fixture tank `test_tree`
+(`tanks/allies/test_tree.json`, with `guns/test_gun_a.json`'s two `ap` rounds) holds one **full upgrade tree** (3 hull steps, a gun
+line with an `upgrade` and an `option`, a round unlock list); tests mutate copies of it
+(`tests/unit/test_data_upgrade_tree.gd`).
 
 ## Folders (planned)
 
@@ -136,6 +139,26 @@ damage base, is scaled by `1 + uniform(-f, f)`, drawn from the match rng after t
 | `upgrades` | object | what the shop sells for this tank (a family, see below: only `kits` / `engines` here, the gun lines live in its configurations): `guns` (req inside `upgrades` for a tank without `configurations`) `[{"gun": id, "price": int >= 0, "stock": bool, "requires": gun id or null}]`, `kits` `[{"kit": id, "price": int >= 0}]`, `engines` `[{"engine": id, "price": int >= 0, "requires": engine id or null}]` (`kits` and `engines` may be absent or empty; `stock` and `requires` may be absent = false / null). `requires` names another entry of the same list (an upgrade path); the stock gun is the one fitted at the start (exactly one `stock: true`, price 0, `requires` null). The tank's `gun` key **must be the stock gun** (B044; validator): a seat without a loadout gets the stock gun, and `MatchSetup.add_seat(team, tank, {configuration, gun, kit, engine})` composes the tank from base + configuration + gun + kit + engine ([progression as built](../design/specs/progression.md#loadouts-and-tank-composition-22-ballistics)) |
 | `abilities` | object | **tank without `configurations` only** (a family has them per configuration): only key `E` = ability id (non-empty string); the ability data comes later, so the id is not looked up |
 | `configurations` | array | ADR 0026 / [0028](../design/decisions/0028-configurations-inside-the-tank-file.md): makes the file a chassis **family**; see [Families and configurations](#families-and-configurations) |
+| `hulls` | array of 2-3 hull steps | optional ([ADR 0053](../design/decisions/0053-tank-upgrade-tree-data-form.md), [spec](../design/specs/progression_overhaul.md#data-schema)): the linear hull line; a tank with `hulls` is a **tree tank**. The top-level `armour` / `hp` / `mobility` / `shape` stay required and are **step 1**; see [Hull steps](#hull-steps-hulls) |
+| `reload_mult` | float > 0 | optional (default 1): the tank's share of the reload (it multiplies the gun's `reload_s`; a magazine gun: the magazine reload) |
+
+#### Hull steps (`hulls`)
+
+Every step **replaces** the family's values (absolute, never stacked on the step before). The first step is fitted on purchase and owned
+with the tank; owning step k means owning 1..k. In a tree tank no configuration may have its own `armour` / `hp` / `armour_add` / `mobility`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `id` (req) | snake case str, unique in the list | the loadout / shop / bot key |
+| `name` (req) | str | shown in the shop |
+| `tag` (req) | `real` / `prototype` / `field_mod` / `invented` | provenance tag |
+| `xp`, `fee` | int >= 1, int >= 0 | **required on steps 2+, forbidden on step 1**: tank XP spent + gold paid in one shop action |
+| `armour` | full armour block | replaces the family's (`front` / `side` / `rear` `{mm, slope_deg}` + `roof_mm`; unknown keys are errors) |
+| `hp` | int >= 1 | replaces the family's `hp` |
+| `mobility` | `{speed_mult?, accel_mult?, turn_mult?, traverse_mult?}` | each > 0; unknown keys are errors |
+| `shape` | `{hull?, turret?, muzzle?}` | partial overrides, keys as a configuration's `shape` |
+| `model`, `model_parts` | `{hull?, turret?}`, strs | model variant names and glb parts shown with this step (view only) |
+| `note`, `refs`, `source`, `estimated`, `historical` | | free; any other key is an error |
 
 #### Families and configurations
 
@@ -158,8 +181,9 @@ A **built** configuration (`planned` absent or false):
 | `id` (req) | str | lowercase snake case, unique in the file |
 | `name`, `role`, `price` (req) | str, `light`/`medium`/`heavy`/`td`/`support`, int >= 0 | identity; the role the team caps will check; the price of the configuration (shop, not checked by the setup) |
 | `stock` | bool | exactly one built configuration has `stock: true`; it costs 0 |
+| `xp`, `fee`, `slot`, `tag`, `reload_mult` | int >= 1, int >= 0, `stock`/`upgrade`/`option`, provenance tag, float > 0 | tree keys ([ADR 0053](../design/decisions/0053-tank-upgrade-tree-data-form.md)), all optional: `xp` and `fee` (unlock cost, both or neither) are **never on the stock configuration** and required on every other built one in a tree tank; `slot` is `stock` for the stock configuration only (absent = `stock` there, else `option`); `reload_mult` multiplies the tank's |
 | `abilities` (req) | object | only key `E` = ability id (non-empty string; **not** looked up: the ability data is a separate task) |
-| `guns` (req) | array | the gun line, same rules as the old `upgrades.guns` (`{gun, price, stock, requires}`: exactly one stock gun at price 0 with `requires` null, `requires` names another entry of the same list, no loops, ids exist) |
+| `guns` (req) | array | the gun line, same rules as the old `upgrades.guns` (`{gun, price, stock, requires}`: exactly one stock gun at price 0 with `requires` null, `requires` names another entry of the same list, no loops, ids exist). Entries (also of the legacy `upgrades.guns`) may add `xp` + `fee` (both or neither; never on the stock entry; required on every non-stock entry of a tree tank), `slot` (`stock` only on the stock entry, else `upgrade` / `option`), `tag`, and `ammo` = `[{id, xp, fee}]`, the rounds this tank unlocks for that gun in shop order (all three keys required, no other key; `id` is a round of the gun file, never its default round, no duplicates) |
 | `labels` | strs | any of `fictional` / `game_fit` / `prototype` / `postwar` / `candidate` (what kind of fit it is) |
 | `model` | object | `{hull?: str\|null, turret?: str\|null}` model variant names (null / absent = the base part); view only, the sim just carries them |
 | `shape` | object | partial overrides: `hull` (`length_m`, `width_m`, `height_m`, and the four sloped-end keys of `shape.hull`), `turret` (`length_m`, `width_m`, `height_m`, `pivot_offset_m`, `ring_height_m`, `box_offset_m`), `muzzle` (`barrel_length_m`, `height_m`); unknown keys are errors |
@@ -201,11 +225,12 @@ replaces the plates, then `armour_add` onto the plates / roof; `mobility` multip
 | `name`, `caliber_mm` (req) | str, int | identity |
 | `reload_s`, `shell_speed_mps`, `max_range_m`, `damage` (req) | float, float, float, int | game values; `max_range_m` is by class (ADR 0045, estimated: long guns 50, standard 45, short guns / howitzers 40, autocannons and MGs 35) and never above the tank sight (50, `rules/sim.json vision.default_m`, [ADR 0016](../design/decisions/0016-fair-view-vision-range.md); validator + test) |
 | `dispersion` (req) | object | `base_deg`, `moving_add_deg` (at full speed), `turret_turn_add_deg` (at full traverse), `recovery_s` (time for the extra to decay) |
+| `ammo.<id>` | object | **round id -> round** ([ADR 0053](../design/decisions/0053-tank-upgrade-tree-data-form.md)): ids are snake case; `ap`, `he`, `heat`, `apcr` keep their meaning, new ones (`ap_tungsten`, `apds`, ...) need a `kind`. Keys: `kind` (`ap` / `he` / `heat`; absent = the id for `ap` / `he` / `heat`, `apcr` = `ap`, **required for any other id**; an id that is a kind name cannot have another kind), `pen_mm`, `damage_mult` (req), `name`, `tag` (provenance), `splash_radius_m` (kind `he` only), `pen_mm_table_ref`, `note`; other keys are errors. A gun needs a firable round (kind `ap` / `heat`, or `he` with `pen_mm`). The rows below describe the four classic ids |
 | `ammo.ap` | object | `pen_mm`: **one number** (float > 0), vertical-plate mm, **flat** at every distance ([ADR 0045](../design/decisions/0045-short-range-is-the-game-scale-flat-penetration.md): the old table's value at 25 m, rounded, listed in `estimated`); `pen_mm_table_ref` (optional): the old pen-by-distance table kept as **reference only** (**game** distance in m as string keys, ascending, first key "0" -> mm; the sim never reads it, the validator checks its shape); `damage_mult`. The same two keys on every ammo kind below. A gun needs `ap`, `heat` or an `he` with `pen_mm` |
 | `ammo.apcr` | object | same shape as `ap`; loaded but no behaviour yet |
 | `ammo.he` | object | `damage_mult` (float > 0) and the flat `pen_mm` (float > 0, the 105 mm howitzers: 50, estimated); `splash_radius_m` (Phase 2, unused). HE never ricochets and does a splash share of the damage on a non-pen ([`rules/armour.json`](#rulesarmourjson) `he_*`). A gun may fire it by default and need no other ammo |
-| `ammo.heat` | object | `pen_mm` (float > 0, flat like every ammo; the old `pen_mm_flat` key is gone), `damage_mult` (float > 0). `GunDef` skips ammo kinds without `pen_mm`. HEAT ricochets above `rules/armour.json heat_ricochet_deg`; a shell flies the gun's `default_ammo` |
-| `default_ammo` | str | the ammo kind loaded at the start: `ap`, `heat` or `he` (the only kinds with behaviour; `he` needs `pen_mm`) and a key of `ammo`; required when the gun has no `ap`, optional otherwise |
+| `ammo.heat` | object | `pen_mm` (float > 0, flat like every ammo; the old `pen_mm_flat` key is gone), `damage_mult` (float > 0). `GunDef` skips rounds without `pen_mm`. HEAT ricochets above `rules/armour.json heat_ricochet_deg`; a shell flies the gun's `default_ammo` |
+| `default_ammo` | str | the **round id** loaded at the start and free on every tank: a key of `ammo` whose kind (`ap` / `heat` / `he`) can be fired (a kind `he` round needs `pen_mm`); absent = `ap`, required when the gun has no `ap` round |
 | `arcing` | bool | the shell flies a high arc (howitzer-like guns); informational (every shell is ballistic, [ADR 0020](../design/decisions/0020-ballistic-shells-heat.md)), the view draws an arc preview for these |
 | `gravity_mult` | float > 0 | factor on `rules/sim.json ballistics.gravity_mps2` for this gun's shells (default 1). The arcing guns use 8.6 (`kwk37_l24`), 7.3 (the 105 / 95 / 3-inch howitzers), 6.1 (`stuh42_105`) and 5.9 (`stuh43_150`), estimated (B042; ADR 0045: the old 3.5 / 3.0 / 2.5 / 2.4 x 110/45, the gravity the old short preset gave them): a 40 m lob clears a 2.5 m wall from ~25 m and the farthest throw at the maximum elevation reaches `max_range_m` |
 | `shape_override` | object | ([ADR 0024](../design/decisions/0024-upgrades-change-the-model.md)) `{hull?: {...}, turret?: {...}}`: keys of the tank's `shape.hull` (`length_m`, `width_m`, `height_m` and the four sloped-end keys) / `shape.turret` (the keys above) replaced while this gun is fitted (a heavier turret, say); applied before the kit's `shape_override`; a turret override on a casemate is ignored |
@@ -284,15 +309,15 @@ Ballistics and armour (ADR 0020 / 0023): the `ballistics` block of `rules/sim.js
 Tier data (`upgrades`, kits, engines, rosters): every gun / kit / engine id in a tank's `upgrades` exists; no id twice
 in one list; exactly one `stock: true` gun, free and without `requires`; every `requires` names another entry of the
 same list and the chains have no loop (an error per loop); the tank's `gun` is one of its `upgrades.guns`; `abilities`
-only has the key `E`, a non-empty string (tank without `configurations`). Guns: at least one of `ammo.ap` / `ammo.heat` / `ammo.he` (with a flat `pen_mm`); `default_ammo` is `ap`, `heat` or `he` and a key of
-`ammo` (required without `ap`); elevation limits strictly inside (-90, 90) and effective min <= max (against the rules' defaults when only one is set); every ammo's `pen_mm` a number > 0 and a `pen_mm_table_ref` a well-formed table; every gun's `max_range_m` not above `vision.default_m`. Kits: `slot`
+only has the key `E`, a non-empty string (tank without `configurations`). Guns: at least one firable round (kind `ap` / `heat`, or `he` with a flat `pen_mm`); `default_ammo` is a round id of `ammo` of a firable kind
+(required without an `ap` round); round ids snake case, `kind` valid and present for ids other than `ap` / `he` / `heat` / `apcr`, never another kind on a kind-name id, `pen_mm` present unless the kind is `he`, `splash_radius_m` only on `he`, unknown round keys; elevation limits strictly inside (-90, 90) and effective min <= max (against the rules' defaults when only one is set); every ammo's `pen_mm` a number > 0 and a `pen_mm_table_ref` a well-formed table; every gun's `max_range_m` not above `vision.default_m`. Kits: `slot`
 `front` or `side`, only `front` / `side` faces (ADR 0023: no `hull`/`turret` blocks, no `rear`/`roof`), no negative mm, something added,
 a `front` (`side`) kit adds to a front (side) face, multipliers > 0. Engines: multipliers > 0. Configurations (ADR 0026): a
 tank with `configurations` has no top-level `abilities` / `upgrades.guns`; its `role` / `gun` are the stock configuration's;
 exactly one built stock configuration, at price 0; unique snake case ids; per built configuration the key types above, the
 gun line rules (paths `configurations[i].guns[j]`), labels, `model` types, positive `shape` / `mobility` values and
 non-negative `armour_add`, `gun_arc_deg` when `casemate`, exclusion ids in the family's kits / engines, unknown keys;
-planned ones need `id`, `name`, `role` and cannot be stock. Kits: `model` types. `view/duel.json` `default_loadouts` follow
+planned ones need `id`, `name`, `role` and cannot be stock. Upgrade trees (ADR 0053, all optional): `hulls` 2-3 steps with unique snake case ids, `name`, a known `tag`, `xp` + `fee` on steps 2+ and none on step 1 ("the first hull step is fitted on purchase and costs nothing"), full armour block, positive `hp` / `mobility`, no unknown keys; a tank with `hulls` has no `armour` / `hp` / `armour_add` / `mobility` in a configuration; on gun-line entries and built configurations `xp` and `fee` both or neither, not on the stock one (whose `slot`, if given, is `stock`), a non-stock `slot` is not `stock`, in a tree tank every non-stock one has both; an `ammo` list entry has `id` + `xp` + `fee`, its `id` is a round of that gun (error names the gun's rounds) but not its default round, no duplicates; `reload_mult` > 0. Kits: `model` types. `view/duel.json` `default_loadouts` follow
 the loadout rules above. Rosters: the file name is a side; tiers 0..5 each exactly once; a built family is a tank of that
 side with the roster tier (no `configurations`); a planned family id is not an existing tank, has a nation that fits the
 side, and its configurations have unique ids, roles, labels and E; no family id twice in a roster.
@@ -328,7 +353,9 @@ Optional files: a data dir without them runs match mode with no economy. Both ar
 |---|---|---|
 | `start_gold` | int >= 0 | gold of every tank at tick 0 |
 | `shop_radius_m` | float > 0 | a living tank this close (m) to its own team's `hq` objective point can use the shop (`<=`) |
-| `tier_unlock_min` | 6 numbers, non-decreasing, first 0 | match minute at which tier 0..5 can be bought |
+| `tier_unlock_min` | 6 numbers, non-decreasing, first 0 | match minute at which tier 0..5 can be bought; **optional** since the progression overhaul (absent = no tier timers; checked when present) |
+| `tank_sell_frac` | float 0..1 | optional: an owned, not active, not last tank sells for `floor(frac x (price + fees paid))`; absent = tanks cannot be sold ([spec](../design/specs/progression_overhaul.md#data-schema); the sim reads it from step 1c on) |
+| `free_tank_price` | int >= 0 | optional (default 0): the price a price-0 starter counts as for selling and bounty worth |
 | `wave_share_radius_m` | float > 0 | an enemy wave unit / structure destroyed pays its gold, split (rounded down) among the living tanks of the killing side within this distance of where it died (live 60 m, about the 50 m sight, ADR 0045) |
 | `wave_gold` | object | gold by unit `kind` (`armoured_car`, `halftrack`, `at_halftrack`, `truck`, `bunker`, `hq`; all six required, ints >= 0; a pillbox is kind `bunker`) |
 | `bounty_base`, `bounty_worth_mult` | int >= 0, float >= 0 | a destroyed tank is worth `bounty_base + bounty_worth_mult * worth` (rounded; computed in integers with `roundi(mult * 1000)` per-mille), worth = price of its active family + the prices of every upgrade owned in that family |
@@ -471,10 +498,10 @@ blinded or immune. Unknown ability ids are errors.
 required); the bot takes the offered skill that comes first, else the first offer.
 
 **`ai/builds.json` `shop`** (roadmap 3.7, optional for the loader, required by the match bots; [BotShopper](../sim/ai/bot_shopper.gd)):
-`plans.<side>.<role>` = ordered steps `{family, config?}` (a built, non-`planned` family of that side's roster, and a built configuration
-of it; the validator rejects unknown / planned ones; interim steps of another role stand in until the role exists at that tier, e.g.
+`plans.<side>.<role>` = ordered steps `{family, config?, gun?}` (a built, non-`planned` family of that side's roster, a built configuration
+of it, and a `gun` on that configuration's line, the stock configuration's when `config` is absent; the validator rejects unknown / planned ones; interim steps of another role stand in until the role exists at that tier, e.g.
 Germany heavy = `pz3` then the `brummbaer` tank; a conversion is a family of its own, bought with `buy_tank`); `fallback_roles.<role>` = roles tried in order when the next step is refused for `cap`
-(the bot remembers the one it took); `upgrades.<role>` = order of `engine` / `kit_front` / `kit_side` for the active tank (one kit);
+(the bot remembers the one it took); `upgrades.<role>` = order of kinds for the active tank, **each occurrence one purchase** (repeats allowed): `engine` / `kit_front` / `kit_side` (until kits and engines retire) and, with the upgrade trees ([spec](../design/specs/progression_overhaul.md#data-schema)), `hull` (next hull step), `gun` (the step's pinned gun, else the line's upgrade), `ammo` (next round of the fitted gun's `ammo` list);
 `items` = item ids it keeps one of (`repair_kit`).
 
 ### `rules/skirmish.json` and `ai/skirmish.json` (skirmish)

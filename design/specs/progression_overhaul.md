@@ -234,6 +234,147 @@ All targets are first guesses too.
 - **Ricochets:** 5-20 % of front hits for heavies, fewer for others; never the reason a fight takes more than 1.5x
   the calculated time.
 
+## Data schema
+
+Step 1a (`tu-schema`) fixed these keys; the validator (`sim/data/data_db.gd`) checks them, `data/README.md` has the
+reference tables, the fixture `tests/fixtures/data_valid/tanks/allies/test_tree.json` (+ `guns/test_gun_a.json`) has
+one full tree. **Every key is optional**: a data set without them validates and plays exactly as before. Why the
+forms were chosen: [ADR 0053](../decisions/0053-tank-upgrade-tree-data-form.md).
+
+**Provenance tag** (`tag`, on hull steps, gun-line entries, configurations and rounds): `real` | `prototype` |
+`field_mod` | `invented` (the draft's real / proto / field / inv). The older configuration `labels` stay as they are.
+
+**A tank is "a tree tank"** when its file has `hulls`. Then every non-stock gun-line entry and every non-stock built
+configuration must carry `xp` + `fee`, and every round listed on a gun line too. A tank without `hulls` may still use
+`xp` / `fee` / `slot` / `tag` / `ammo` anywhere (each checked), it is just not forced to.
+
+### Tank family (tank file, top level)
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `hulls` | array of 2-3 hull steps | absent = one implicit hull = the family's own fields | the linear hull line; step 1 is fitted on purchase and owned with the tank; owning step k means owning 1..k |
+| `reload_mult` | float > 0 | 1 | the tank's share of the reload (light 1.1, heavy 1.15, turreted TD 0.9, others 1): multiplies the gun's `reload_s` (a magazine gun: the magazine reload, not `interval_s`) |
+
+The top-level `armour`, `hp`, `mobility`, `shape` stay required and **are hull step 1** (the converter writes step 1's
+values there; step 1 normally carries no stats of its own).
+
+**Hull step** (one element of `hulls`):
+
+| Key | Type | Meaning |
+|---|---|---|
+| `id` (req) | snake case str, unique in the list | the loadout / shop / bot key (`tu-sim`: loadout `hull`) |
+| `name` (req) | str | shown in the shop ("Ausf. G, bolted 30 mm") |
+| `tag` (req) | provenance tag | real / prototype / field_mod / invented |
+| `xp`, `fee` | int >= 1, int >= 0 | **required on steps 2+, forbidden on step 1** (it costs nothing): XP of this tank spent + gold paid, in one shop action |
+| `armour` | full armour block (`front` / `side` / `rear` `{mm, slope_deg}`, `roof_mm`) | replaces the family's armour; absent = the family's |
+| `hp` | int >= 1 | replaces the family's `hp`; absent = the family's |
+| `mobility` | `{speed_mult?, accel_mult?, turn_mult?, traverse_mult?}`, each > 0 | multipliers on the family's mobility (the heavier real vehicle's speed penalty, the old kits' Schürzen cost) |
+| `shape` | `{hull?, turret?, muzzle?}` partial overrides (keys as a configuration's `shape`) | Schürzen hull width, a new nose |
+| `model` | `{hull?: str\|null, turret?: str\|null}` | model variant names (view only) |
+| `model_parts` | strs | parts of the variants glb shown with this step (the old kits' `model_parts`) |
+| `note`, `refs`, `source`, `estimated`, `historical` | free | |
+
+A step is **absolute, not cumulative**: each step's values replace the family's, never stack on the step before (step 3
+repeats a part or a shape it keeps from step 2). In composition the hull step takes the place of the old kit layer:
+family -> configuration -> gun -> **hull step** -> engine (until it retires) -> crew. A configuration's own `armour` /
+`hp` / `armour_add` / `mobility` are an error in a tree tank (two layers would fight over the plates; no shipped
+configuration uses them).
+
+### Gun line (`configurations[].guns[]`, and the legacy `upgrades.guns[]`) and configurations
+
+New optional keys on a **gun-line entry** `{gun, price, stock?, requires?}` and on a **built configuration** (a gun
+that changes E, ADR 0026):
+
+| Key | Type | Meaning |
+|---|---|---|
+| `xp`, `fee` | int >= 1, int >= 0 | unlock cost on this tank; always both or neither; **never on a stock entry / the stock configuration** (fitted on purchase); in a tree tank required on every other entry and configuration. The cost of a configuration sits on the configuration, its own stock gun entry stays free |
+| `slot` | `stock` \| `upgrade` \| `option` | the shop's tree: `stock` (only on the stock entry / configuration), `upgrade` (the tank's own next gun), `option` (sidegrades); absent = `stock` on stock entries, else `option` |
+| `tag` | provenance tag | |
+| `ammo` (entries only) | array of `{id, xp, fee}` | the rounds this tank can unlock for this gun, in shop order; `id` is a round of the gun file, never its default round (that one is loaded and free); no duplicates; `xp` int >= 1, `fee` int >= 0 both required |
+
+`price` stays required and valid until the flip (`tu-content` sets non-stock prices to the fee; `tu-sim` stops reading
+it). `requires` keeps its meaning (an entry of the same line; loops are errors). An entry with no `ammo` = only the
+default round on this tank. Ammunition costs live on the tank because they scale with its price (the same gun on a tier
+1 and a tier 3 tank costs differently).
+
+### Ammunition (gun file `ammo`, `default_ammo`)
+
+`ammo` is an object **round id -> round**; `default_ammo` names the id loaded at the start (absent = `ap`).
+
+| Key | Type | Meaning |
+|---|---|---|
+| (the id) | snake case | `ap`, `he`, `heat` and `apcr` are today's ids; new ids such as `apds`, `apc`, `ap_tungsten` |
+| `kind` | `ap` \| `he` \| `heat` | what `Armour.resolve` keys on (`he` never ricochets and splashes, `heat` uses its own ricochet angle, `ap` the rest). Absent = the id when the id is `ap` / `he` / `heat`; `apcr` = `ap` (tungsten / HVAP rounds behave as AP, as today); **required for any other id**; an id that is a kind name cannot have another kind |
+| `pen_mm` | float > 0 | flat penetration (ADR 0045). A round without it cannot be fired (`he` without it, as today) |
+| `damage_mult` | float > 0 | damage = the gun's `damage` x this (kept as a multiplier: one gun damage to tune, items that add damage % reach every round; the converter writes `round(draft round damage / gun damage, 3)`) |
+| `name` | str | display name ("Tungsten-core shot", "HVAP M93"); absent = the kind in capitals |
+| `tag` | provenance tag | |
+| `splash_radius_m` | float > 0 | `he` kind only (unused, as today) |
+| `pen_mm_table_ref`, `note` | | reference only |
+
+Rules: at least one firable round (kind `ap` / `heat`, or `he` with `pen_mm`); `default_ammo` is an id of `ammo`, of a
+firable round; ids unique (JSON keys). The E ability HVAP keeps reading the round with id `apcr`; the converter
+keeps that id for tungsten / HVAP rounds, so the HVAP ability works on every gun that has one.
+
+### Economy (`economy.json`)
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `tier_unlock_min` | as today | absent or all zeros = no tier timers | now optional |
+| `tank_sell_frac` | 0..1 | absent = tanks cannot be sold | sell an owned, not active, not last tank for `floor(frac x (price + fees paid on it))` |
+| `free_tank_price` | int >= 0 | 0 | the price a tier 0 starter (price 0) counts as for selling and bounty worth (600); fees are already in the data |
+
+The income shift is values only (`passive`, `wave_gold`, `bounty_*`), no new keys.
+
+### Bot plans (`ai/builds.json shop`)
+
+A **short policy per role**, not per-tank plans (the bots stay correct when trees change):
+- `shop.upgrades.<role>` = an ordered list of kinds, walked in order, **each occurrence buys one step**: today's
+  `engine`, `kit_front`, `kit_side` (valid until kits and engines retire) plus `hull` (the active tank's next hull
+  step), `gun` (the gun the plan step names, else the line's `upgrade` entry or configuration; then equip it), `ammo`
+  (the next round in the fitted gun's `ammo` list; then load it). Example `"medium": ["hull", "gun", "ammo", "hull"]`.
+- A plan step may pin a gun: `{family, config?, gun?}`; `gun` must be on the line of that configuration (the stock
+  configuration when `config` is absent).
+
+### Example: one full tree (fixture form)
+
+```json
+{
+  "id": "test_tree", "...": "the family keys as before (armour / hp / mobility / shape = hull step 1)",
+  "reload_mult": 1.0,
+  "hulls": [
+    {"id": "early", "name": "Early hull", "tag": "real"},
+    {"id": "applique", "name": "Appliqué patches", "tag": "real", "xp": 40, "fee": 180, "hp": 600,
+     "armour": {"front": {"mm": 44, "slope_deg": 56}, "side": {"mm": 45, "slope_deg": 0}, "rear": {"mm": 38, "slope_deg": 5}, "roof_mm": 20},
+     "model_parts": ["side_plates"], "shape": {"hull": {"width_m": 2.82}}, "mobility": {"speed_mult": 0.97, "accel_mult": 0.95}},
+    {"id": "late", "name": "Late 47 deg hull", "tag": "real", "xp": 80, "fee": 260, "hp": 660,
+     "armour": {"front": {"mm": 51, "slope_deg": 56}, "side": {"mm": 45, "slope_deg": 0}, "rear": {"mm": 38, "slope_deg": 5}, "roof_mm": 20},
+     "model": {"hull": "m4a2"}}
+  ],
+  "configurations": [
+    {"id": "gun_75", "name": "75 mm", "role": "medium", "price": 0, "stock": true, "slot": "stock", "abilities": {"E": "stabilizer"},
+     "guns": [
+       {"gun": "test_gun_a", "price": 0, "stock": true, "slot": "stock", "tag": "real",
+        "ammo": [{"id": "ap_tungsten", "xp": 40, "fee": 120}]},
+       {"gun": "test_gun_b", "price": 220, "xp": 120, "fee": 220, "slot": "option", "tag": "real", "requires": null}]},
+    {"id": "gun_76", "name": "76 mm", "role": "medium", "price": 180, "xp": 80, "fee": 180, "slot": "upgrade", "tag": "real",
+     "abilities": {"E": "hvap"}, "guns": [{"gun": "test_gun_heat", "price": 0, "stock": true}]}
+  ]
+}
+```
+
+Gun `test_gun_a` with two rounds of one kind:
+
+```json
+"default_ammo": "ap",
+"ammo": {
+  "ap": {"pen_mm": 80, "damage_mult": 1.0, "name": "AP shot", "tag": "real"},
+  "ap_tungsten": {"kind": "ap", "name": "Tungsten-core shot", "pen_mm": 112, "damage_mult": 0.9, "tag": "real"}
+}
+```
+
+(The fixture's exact numbers are in the files; these show the form.)
+
 ## Code touchpoints
 
 From the code map (2026-12-03; line numbers drift). Checked against the code the same day; corrections:
