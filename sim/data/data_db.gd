@@ -525,7 +525,7 @@ const _VIEW_PERF_SCHEMA: Dictionary = {
 }
 
 ## Icon shapes `AbilityIcons` can draw (`hud.json` `ability_ui.icons.<ability id>.shape`).
-const _ICON_SHAPES: PackedStringArray = ["chevron", "cloud", "shield", "eye", "cross", "target", "bullet", "back", "gyro", "block"]
+const _ICON_SHAPES: PackedStringArray = ["chevron", "cloud", "shield", "eye", "cross", "target", "bullet", "back", "gyro", "howitzer", "block"]
 
 ## Looks of `world.json` `map.looks` (obstacle looks drawn as prisms; `tree` and `river` have their own drawing) and the
 ## structure looks (`map.structures`: a glb placed on the footprint; they also need an entry in `looks` for the fallback prism).
@@ -1035,8 +1035,14 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"blocked_texts": "obj",   # refusal reason -> short text on the tile: _check_ability_ui
 		"crew": {"max_text": "str", "level_format": "str", "xp_format": "str", "pending_format": "str"},
 		"ambush_label": {"arming_format": "str", "active_format": "str"},
+		"deploy_label": {"deploying_format": "str", "deployed_text": "str", "packing_format": "str", "tile_deployed": "str"},   # artillery mode: the tag over the tank cluster
 		"texts": "obj",   # refusal reason -> text: _check_ability_ui
 		"icons": "obj",   # ability id -> {shape}: _check_ability_ui, _check_view_references
+	},
+	"artillery": {   # the reticle of a ground-aimed (deployed) gun: game/ui/hud.gd
+		"splash": {"color": "color", "fill_color": "color", "width_px": "pos", "segments": "int+"},
+		"min_ring": {"color": "color", "width_px": "pos", "segments": "int+"},
+		"flight_format": "str",
 	},
 	"blinded_tag": {"text": "str", "font_size": "pos", "color": "color", "offset_px": "float", "show_time": "bool"},
 	"blind_overlay": {
