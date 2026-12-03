@@ -10,9 +10,10 @@ extends RefCounted
 ## action at a time: `buy_tank`, `switch_tank` (the family is owned, not fielded), `buy_upgrade configuration`, `equip_config`. When the
 ## plan is done it fields its best reached tank, then buys upgrades by the role's policy `shop.upgrades.<role>` ([method _upgrade_action]:
 ## `hull`, `gun`, `ammo`; old data: `engine`, `kit_front` / `kit_side`; a step that lacks tank XP is waited out, later kinds go first)
-## and a repair kit once it owns a tank of `shop_kit_min_tier`, then the stat item goals of its role (`shop.stat_items`, [method _stat_item_action]). With
-## `shop.stat_items_reserve_plan_tank` the stat items are stricter than the rest: only gold above the price of the plan tank the bot waits for is spent on them,
-## from the first tick (the tanks come before the items). **Saving rule**: upgrades and items are only bought while the gold
+## and a repair kit once it owns a tank of `shop_kit_min_tier`, then the stat item goals of its role (`shop.stat_items`,
+## [method _stat_item_action]). With `shop.stat_items_reserve_plan_tank` the stat items are stricter than the rest: only gold above the
+## price of the plan tank the bot waits for is spent on them, from the first tick (the tanks come before the items). **Saving rule**:
+## upgrades and items are only bought while the gold
 ## stays at or above the price of the tank it waits for, from `shop_save_window_s` before that tank's tier unlocks on (without tier
 ## timers: once that price is within `shop_save_window_s` of passive income, [method reserve_gold]).
 ## **Caps**: when the next step of the role is refused for `cap`, the roles of `fallback_roles` are tried in order; the role that gets an

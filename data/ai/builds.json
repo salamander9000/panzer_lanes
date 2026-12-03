@@ -31,7 +31,7 @@
       "td": ["medium", "light", "heavy"]
     },
     "upgrades": {
-      "light": ["ammo", "gun", "hull", "hull"],
+      "light": ["gun", "ammo", "hull", "hull"],
       "medium": ["hull", "gun", "ammo", "hull"],
       "heavy": ["hull", "hull", "gun", "ammo"],
       "td": ["hull", "gun", "ammo", "hull"]
