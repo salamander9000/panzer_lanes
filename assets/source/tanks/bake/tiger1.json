@@ -1,0 +1,46 @@
+{
+	"_doc": "Tiger I E (mid production) + variants (Turret_e, Gun_kwk36_l56). Rollout of the pz4g look (A25): default albedo = the spec's paint (dunkelgelb + ger_late_patches / ger_late_turret, re-toned by the defaults' tones); camo option = the pz4g soft sprayed three-tone, copied from bake/pz4g.json. Rolled / welded plate hull and turret: no cast (the cast mantlet sits in the Gun node with the barrel, so it can't be selected alone); edge wear and chip colour as pz4g. Hull roof 1.78 m (Pz IV 1.74): default weather heights.",
+	"id": "tiger1",
+	"camo_option": {
+		"kind": "spray3",
+		"colours": {
+			"base": "dunkelgelb",
+			"a": "olivgruen",
+			"b": "rotbraun"
+		},
+		"a": {
+			"scale": 1.5,
+			"threshold": [
+				0.875,
+				0.885
+			],
+			"warp": 0.5,
+			"seed": 11
+		},
+		"b": {
+			"scale": 1.3,
+			"threshold": [
+				0.92,
+				0.928
+			],
+			"warp": 0.5,
+			"seed": 23
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"edge_wear": {
+		"_doc": "edge_angle_deg 31 (default 28): the 12-segment 8.8 cm gun has 30 deg between facets, so at 28 every facet line of the 5 m tube took edge wear and chips (dashed dark lines along the barrel, first bake 2026-12-03). Hull / turret bevels are 1 segment (45 deg) and keep their wear.",
+		"edge_angle_deg": 31.0,
+		"chip_colour": [
+			74,
+			52,
+			40
+		]
+	}
+}

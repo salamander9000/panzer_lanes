@@ -9,7 +9,7 @@
   specs `assets/source/tanks/specs/tiger1.json`, `tiger1_variants.json` (guns + `data_proposal`)
 - Source / licence: own work; references linked only, never committed
 - Status: critic-expert round 2 (final bar): ready for David; its two optional S4 fixes done in round 3 (last round).
-  Not baked yet (TEXTURE_GUIDE; the bake is another task's)
+  Baked 2026-12-03 (Texture section)
 
 ## Look at these first (model only; the repo is public, so no third-party image is embedded)
 
@@ -251,7 +251,7 @@ the ventilator is only 0.25 m deep. Seen in the Godot captures (blue).
 - Tow cables / cleaning rods on the deck after the top view as plain cylinders; tools as small blocks.
 - Turret ring guard radius from the drawing's outer arc (r 1.235), front part not concentric on the sheet.
 - The turret is centred; the front view draws the gun ~4 cm right of the centre line.
-- Not baked yet (TEXTURE_GUIDE 1.8: builder done, the bake is a separate step).
+- Baked 2026-12-03 (see Texture).
 - Rear: the 131's single tool box (left, high on the rear plate) is not built: no photo of a mid-production Tiger shows it.
 
 Proposed BUGS rows from critic-expert round 2 (backlog, close-up only):
@@ -310,6 +310,27 @@ Review renders and sheets: `/data/art/work/panzer_lanes/tiger1/tools/` (`views.p
   `.glb.import` files checked identical to luchs'; no extracted images. 13,978 tris. Checks: `check_variants --proposal`
   1 / 0 failures, weathering healthy, two builds byte-identical (`2a8b8ed9...`). Refreshed: close-ups, `ingame_close.png`,
   game views default / far, `poses.png`, `blueprint_ortho.png`. Pack `/data/art/work/panzer_lanes/tiger1/round3/`.
+
+## Texture (baked 2026-12-03, TEXTURE_GUIDE / ADR 0039)
+
+- Config `assets/source/tanks/bake/tiger1.json`: the pz4g recipe (default albedo = the spec's dunkelgelb +
+  `ger_late_patches` / `ger_late_turret`; camo option = pz4g `spray3`; German chip colour), no cast grain (rolled plate;
+  the cast mantlet shares the Gun node with the barrel), default weather heights (hull roof 1.78 m). One per-tank
+  value: `edge_wear.edge_angle_deg` 31 (default 28): the 12-segment gun has 30 deg facets, and at 28 every facet line
+  of the 5 m tube took edge wear and chips (dashed dark lines along the barrel).
+- Input rebuilt from the round-3 builder (`--rebuild-input`, sha256 identical to the committed glbs). Bake: 1695
+  islands, 133 px/m (one gun, no kits: denser than the ~76-80 of the bigger families), Cycles 97 s + composite 81 s.
+  6 markings (crosses on both sides and the rear, "232" on both turret sides and the bin).
+- Maps `assets/textures/tanks/tiger1/tiger1_{albedo,albedo_camo,normal,orm}.png`, materials `tiger1_body.tres` /
+  `tiger1_body_camo.tres`, both `.glb.import` files map `tiger1_body` as pz4g's.
+- Checks: `check_textures` 0 failures, 7 draw calls, 16.0 MB VRAM (21.3 MB with camo); `check_variants` 1 / 0
+  failures, 13,558 tris (decal geometry deleted); `check_weathering` Hull 0.74, Turret 0.95, Gun 0.95, tracks 0.34,
+  wheels 0.58.
+- Shots (Godot, real GPU, `look_shots`): `baked_close.png` (front close-up), `baked_game.png` (game camera x3 crop,
+  Tiger | pz4g | m4_75). Rest in `/data/art/work/panzer_lanes/tiger1/bake/` (far, rear, shaded heading 150, camo
+  option game / close; `first/` = the 28 deg bake).
+- Seen: a darker grey rectangle on each front mudguard top (also before the bake fix; not visible at the game camera);
+  camo patches on the gun sleeve are per-face blocks close up (B167 kind).
 
 ## Taste for David
 
