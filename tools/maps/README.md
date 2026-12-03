@@ -7,11 +7,16 @@ edit the JSON by hand (`duel_arena.json` is hand-written and stays that way). Sc
 |---|---|
 | `gen_maps.py` | Python 3 stdlib only. Authors the **west half** (team 0) of each map, adds the point-mirror twin of every item at `(-x, -z)` (heading + 180, polys negated, teams swapped, id tokens `w<->e`, `n<->s`), runs the checks below and writes the JSON (one obstacle per line, 0.1 m, byte-stable: a fixed seed drives the tree jitter). Exits 1 and lists every problem when a check fails, writing nothing for that map. |
 | `render_map.py` | Pillow. Reads a map JSON and renders a labelled top-down PNG: ground areas, lanes as road strips, water, cliffs, houses / barns, trees, hedges / walls, structures in distinct colours, objective rings with radius and label in team colour (blue team 0, red team 1, gold neutral), starts as arrows with the scenario name, 50 m grid, 100 m scale bar. |
+| `gen_lanes_rework.py` | Plan-stage candidates `lanes_03a` (island chain), `03b` (braided hidden roads), `03c` (river gorge) for the lanes_02 rework ([ADR 0055](../../design/decisions/0055-heal-point-behind-hq-kick-from-tanks-lanes-rework.md)). Skeleton point-symmetric (mirrored); inner area, openings, flank routes and dressing are authored per half with `with b.asym():` (not mirrored; only their ids are filtered from the symmetry errors) and the build fails when the **fairness check** (west vs east: spawn to depots to centre, heal trips, best / mean crossing time, openings per lane per half, cover near depots, nearest enemy point to the heal point, 10 %) fails. Writes `design/proposals/maps/` (map JSONs, `*.plan.json` sidecars with routes, openings, numbered crossings, notes; `numbers.json` with the fairness table). Not live maps. |
+| `lanes_rework_lib.py` | Helpers of the above: polyline / band / island shapes, `RBuilder` (asymmetric items), the common skeleton (HQ, heal point offset behind the HQ, bunkers, depots), extra checks, the 3 m drive grid (crossing times through the inner area, enemy reach), fairness and numbers. |
+| `render_proposal.py` | Pillow. Renders the proposal plans (`01_options.png`: lanes_02 + the three options at one scale; `02`-`04`: one plan each, captions in the margins, legend built from what is drawn, numbers box with west / east columns), at most 3440 x 1440 px; imports `render_map.py`. |
 
 ```bash
 python3 tools/maps/gen_maps.py                      # writes data/maps/front_01.json, lanes_01.json and skirmish_01.json
 python3 tools/maps/gen_maps.py --out /tmp/x --only front_01
 python3 tools/maps/render_map.py data/maps/front_01.json /tmp/front_01.png   # 2 px/m (lanes_01: 3 px/m)
+python3 tools/maps/gen_lanes_rework.py              # lanes_03a/b/c proposal maps + numbers (--only lanes_03a, --out DIR)
+python3 tools/maps/render_proposal.py               # proposal PNGs into review/lanes_rework_2026-12-03/ and design/proposals/maps/
 tools/validate_data.sh                              # then the usual validator / tests
 ```
 
