@@ -2,7 +2,7 @@
   "id": "m2hb_twin",
   "name": "Twin .50 Browning M2HB (turreted fit, fictional)",
   "caliber_mm": 13,
-  "reload_s": 4.5,
+  "reload_s": 5.3,
   "shell_speed_mps": 290,
   "max_range_m": 35,
   "damage": 11,
@@ -22,7 +22,7 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": 22,
+      "pen_mm": 24,
       "pen_mm_table_ref": {
         "0": 24,
         "50": 19,
@@ -72,5 +72,5 @@
     "min_elevation_deg",
     "historical.pen_mm_by_m"
   ],
-  "note": "FICTIONAL fit (label fictional on the stuart configuration twin_50): a turreted twin .50 Browning M2HB on the Stuart turret. Magazine gun (ADR 0033): damage 11 and ammo.ap.pen_mm are PER ROUND; the clip is 14 rounds at 0.13 s (1.8 s of fire), then the 4.5 s magazine reload. Pen per round (24 / 19 / 13 / 8 / 4 at game 0 / 50 / 100 / 150 / 200 m) beats thin side and rear plates (Panzer II 15-20 mm) and not the 30+ mm fronts of the other starters; max_range_m 75. Wide spread (1.1 deg base) because it is a machine gun. Real data under historical; the AP table is from the US .50 AP M2 figures (normal incidence). barrel_length_m 1.7 (ring-to-muzzle, the guns sit in the mantlet and project about 0.8 m); elevation +25 / -10 assumed. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+  "note": "FICTIONAL fit (label fictional on the stuart configuration twin_50): a turreted twin .50 Browning M2HB on the Stuart turret. Magazine gun (ADR 0033): damage 11 and ammo.ap.pen_mm are PER ROUND; the clip is 14 rounds at 0.13 s (1.8 s of fire), then the 4.5 s magazine reload. Pen per round (24 / 19 / 13 / 8 / 4 at game 0 / 50 / 100 / 150 / 200 m) beats thin side and rear plates (Panzer II 15-20 mm) and not the 30+ mm fronts of the other starters; max_range_m 75. Wide spread (1.1 deg base) because it is a machine gun. Real data under historical; the AP table is from the US .50 AP M2 figures (normal incidence). barrel_length_m 1.7 (ring-to-muzzle, the guns sit in the mantlet and project about 0.8 m); elevation +25 / -10 assumed. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 11, reload 5.3 s, default round ap; rounds: ap pen 24. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history)."
 }

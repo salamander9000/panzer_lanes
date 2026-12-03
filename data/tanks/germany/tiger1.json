@@ -5,7 +5,7 @@
   "nation": "germany",
   "role": "heavy",
   "tier": 3,
-  "hp": 950,
+  "hp": 860,
   "mobility": {
     "max_fwd_mps": 8.0,
     "max_rev_mps": 3.2,
@@ -43,7 +43,7 @@
     "casemate": false
   },
   "gun": "kwk36_l56",
-  "price": 3200,
+  "price": 3400,
   "configurations": [
     {
       "id": "gun_88",
@@ -59,7 +59,32 @@
           "gun": "kwk36_l56",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "slot": "stock",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "apcr",
+              "xp": 50,
+              "fee": 270
+            }
+          ]
+        },
+        {
+          "gun": "kwk42_l70",
+          "price": 410,
+          "requires": null,
+          "xp": 90,
+          "fee": 410,
+          "slot": "option",
+          "tag": "prototype",
+          "ammo": [
+            {
+              "id": "apcr",
+              "xp": 50,
+              "fee": 270
+            }
+          ]
         }
       ],
       "shape": {
@@ -67,7 +92,8 @@
           "barrel_length_m": 5.13
         }
       },
-      "note": "The one built fit (the old roster draft's 'gunfighter' preset): the 8.8 cm KwK 36 L/56 (data/guns/kwk36_l56.json). E quick_lay as proposed (the slow hydraulic turret settles faster after a turn)."
+      "note": "The one built fit (the old roster draft's 'gunfighter' preset): the 8.8 cm KwK 36 L/56 (data/guns/kwk36_l56.json). E quick_lay as proposed (the slow hydraulic turret settles faster after a turn).",
+      "slot": "stock"
     },
     {
       "id": "breakthrough",
@@ -82,11 +108,11 @@
   ],
   "armour": {
     "front": {
-      "mm": 100,
+      "mm": 109,
       "slope_deg": 9
     },
     "side": {
-      "mm": 80,
+      "mm": 60,
       "slope_deg": 0
     },
     "rear": {
@@ -205,7 +231,66 @@
     "historical.turret_traverse_dps",
     "armour",
     "price",
-    "abilities.E (configuration gun_88)"
+    "abilities.E (configuration gun_88)",
+    "hulls",
+    "reload_mult"
   ],
-  "note": "Tier 3 first round (2026-12-02): the Phase 1 Tiger I brought into the families schema (ADR 0026 / 0028) as a tier 3 heavy: family id tiger1 (the roster's planned tiger_i draft renamed), one built configuration gun_88 (stock, price 0, E quick_lay), the proposal's second preset 'breakthrough' (E smoke_dischargers) stays planned inside this file; left planned: Tiger second preset. Game values of this round: hp 950 (was 1000: the tier 3 heavy range 900-950 of the brief; Pershing 900), price 3200 (tier 3 heavy), tier 3 (was already 3). Armour, mobility, turret traverse and hit boxes are the Phase 1 values, unchanged (mobility: 8.0 m/s = 28.8 km/h vs real 38 km/h sustained, as before). No kits, engines or upgrades were added this round (none clearly historical and simple: the Tiger's Zimmerit is a coating, its transport tracks are not a combat upgrade). Researched earlier: all armour thicknesses and slopes, weight, engine, speeds, dimensions, ammo, traverse (see historical and the notes below). Tiger I Ausf. E, mid/late production (turret roof 25 mm; front insert/later 40 mm). Armour: hull front = the vertical driver's plate 100 mm @ 9 deg (the 100 mm nose plate below is @ 24-25 deg, the lower and more sloped, so the driver's plate is the weaker flat-on face: 101 mm effective vs 110 for the nose); hull side = the 80 mm superstructure/sponson side (upper), the lower hull side behind the wheels is only 60 mm; turret front = the 100 mm front plate @ 8 deg, the 120 mm cast mantlet (110 mm edges, up to 200 mm around the gun) is not used as the representative value because it covers only the centre of the front. Dimensions: hull length 6.316 m, hull roof height 1.78 m (Hamby), fire height 2.195 m, ring 1.83 m inner diameter, turret width/length (2.5 x 2.6 m, 0.95 m high to the roof, cupola excluded), pivot ~0 (turret in the middle of the hull per D 656/22) and barrel_length 5.3 m (hull half length 3.16 + 2.12 m gun overhang) are estimates/derivations. Width 3.55 m = over combat tracks; 3.705 m over track guards. Real reverse speed not found. Real turret traverse is far slower than game (6 deg/s low gear, up to ~19 deg/s high gear vs game 22). Game mobility/hp/traverse are the briefed values, tuned: 8.0 m/s = 28.8 km/h vs real 38 km/h sustained road. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 100 mm @ 9, side 80 @ 0, rear 80 @ 5, roof 25 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour. Hull hit shape (superseded): shape measured from the model 2026-12-02 (design/models/tiger1/README.md), incl. the ADR 0030 insets and box_offset_m."
+  "note": "Tier 3 first round (2026-12-02): the Phase 1 Tiger I brought into the families schema (ADR 0026 / 0028) as a tier 3 heavy: family id tiger1 (the roster's planned tiger_i draft renamed), one built configuration gun_88 (stock, price 0, E quick_lay), the proposal's second preset 'breakthrough' (E smoke_dischargers) stays planned inside this file; left planned: Tiger second preset. Game values of this round: hp 950 (was 1000: the tier 3 heavy range 900-950 of the brief; Pershing 900), price 3200 (tier 3 heavy), tier 3 (was already 3). Armour, mobility, turret traverse and hit boxes are the Phase 1 values, unchanged (mobility: 8.0 m/s = 28.8 km/h vs real 38 km/h sustained, as before). No kits, engines or upgrades were added this round (none clearly historical and simple: the Tiger's Zimmerit is a coating, its transport tracks are not a combat upgrade). Researched earlier: all armour thicknesses and slopes, weight, engine, speeds, dimensions, ammo, traverse (see historical and the notes below). Tiger I Ausf. E, mid/late production (turret roof 25 mm; front insert/later 40 mm). Armour: hull front = the vertical driver's plate 100 mm @ 9 deg (the 100 mm nose plate below is @ 24-25 deg, the lower and more sloped, so the driver's plate is the weaker flat-on face: 101 mm effective vs 110 for the nose); hull side = the 80 mm superstructure/sponson side (upper), the lower hull side behind the wheels is only 60 mm; turret front = the 100 mm front plate @ 8 deg, the 120 mm cast mantlet (110 mm edges, up to 200 mm around the gun) is not used as the representative value because it covers only the centre of the front. Dimensions: hull length 6.316 m, hull roof height 1.78 m (Hamby), fire height 2.195 m, ring 1.83 m inner diameter, turret width/length (2.5 x 2.6 m, 0.95 m high to the roof, cupola excluded), pivot ~0 (turret in the middle of the hull per D 656/22) and barrel_length 5.3 m (hull half length 3.16 + 2.12 m gun overhang) are estimates/derivations. Width 3.55 m = over combat tracks; 3.705 m over track guards. Real reverse speed not found. Real turret traverse is far slower than game (6 deg/s low gear, up to ~19 deg/s high gear vs game 22). Game mobility/hp/traverse are the briefed values, tuned: 8.0 m/s = 28.8 km/h vs real 38 km/h sustained road. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 100 mm @ 9, side 80 @ 0, rear 80 @ 5, roof 25 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour. Hull hit shape (superseded): shape measured from the model 2026-12-02 (design/models/tiger1/README.md), incl. the ADR 0030 insets and box_offset_m.",
+  "hulls": [
+    {
+      "id": "hull_1",
+      "name": "Pre-series hull, thin sides",
+      "tag": "invented",
+      "note": "Sides from the VK 36.01; the front value is invented"
+    },
+    {
+      "id": "hull_2",
+      "name": "Production hull",
+      "tag": "real",
+      "xp": 90,
+      "fee": 410,
+      "armour": {
+        "front": {
+          "mm": 123,
+          "slope_deg": 9
+        },
+        "side": {
+          "mm": 80,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 80,
+          "slope_deg": 5
+        },
+        "roof_mm": 25
+      },
+      "hp": 950,
+      "note": "Game blend of the 100 mm hull and 120 mm mantlet"
+    },
+    {
+      "id": "hull_3",
+      "name": "Henschel's bow plate",
+      "tag": "prototype",
+      "xp": 140,
+      "fee": 510,
+      "armour": {
+        "front": {
+          "mm": 138,
+          "slope_deg": 9
+        },
+        "side": {
+          "mm": 80,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 80,
+          "slope_deg": 5
+        },
+        "roof_mm": 25
+      },
+      "hp": 1040,
+      "note": "Proposed in 1943, rejected"
+    }
+  ],
+  "reload_mult": 1.15
 }

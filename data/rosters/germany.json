@@ -55,7 +55,7 @@
       "families": [
         {
           "id": "panther",
-          "note": "Panther Ausf. G, tier 3 medium: configuration long_75 (planned: howitzer_105, the 105 mm game fit) in data/tanks/germany/panther.json."
+          "note": "Panther Ausf. G, tier 3 medium: configuration long_75 (the 105 mm game fit is an option gun of its line) in data/tanks/germany/panther.json."
         },
         {
           "id": "tiger1",

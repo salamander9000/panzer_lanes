@@ -493,38 +493,41 @@ func _ricochet_offsets(shooter_id: String, target_id: String, yaw_deg: float, di
 
 func test_every_tank_front_can_be_angled_into_a_ricochet() -> void:
 	# documents the data: hull-front yaw (away from squarely facing the shooter) that bounces a 40 m shot
-	var need := {"m4_75": 55.0, "pz4h": 70.0, "tiger1": 70.0}
+	# target -> [shooter, yaw]: a front bounces only below overmatch_ratio x its plate (pen < 3 x mm): the early Sherman hull (34 mm plate after the
+	# progression overhaul) is paper against the pz4h's 105, so the Stuart's 37 mm shoots at it
+	var need := {"m4_75": ["stuart", 55.0], "pz4h": ["pz4h", 70.0], "tiger1": ["pz4h", 70.0]}
 	for target_id: String in need:
+		var shooter_id: String = need[target_id][0]
 		var yaw := 0.0
 		var found := false
 		while yaw <= 90.0:
-			if not _ricochet_offsets("pz4h", target_id, yaw, 40.0).is_empty():
+			if not _ricochet_offsets(shooter_id, target_id, yaw, 40.0).is_empty():
 				found = true
 				break
 			yaw += 5.0
 		assert_true(found, "%s hull front ricochets at some yaw" % target_id)
-		assert_lte(yaw, need[target_id], "%s hull front bounces by this yaw" % target_id)
-		assert_true(_ricochet_offsets("pz4h", target_id, 0.0, 40.0).is_empty(), "%s: square on never bounces" % target_id)
+		assert_lte(yaw, float(need[target_id][1]), "%s hull front bounces by this yaw" % target_id)
+		assert_true(_ricochet_offsets(shooter_id, target_id, 0.0, 40.0).is_empty(), "%s: square on never bounces" % target_id)
 
 
 func test_a_real_ricochet_reaches_marker_bounce_streak_and_sound_without_errors() -> void:
 	var duel := _duel_started()
 	await get_tree().process_frame
 	duel._seed_arg = 7
-	duel._on_start_requested("pz4h", "m4_75", "headon", "still")
+	duel._on_start_requested("pz4h", "tiger1", "headon", "still")   # tiger1: its front bounces the pz4h's gun (the early Sherman hull is too thin for it)
 	var m: Match = duel._match
 	var me := m.state.tanks[0]
 	var target := m.state.tanks[1]
 	me.pos = Vector2(0, 60)
 	target.pos = Vector2(0, 20)
-	target.heading = deg_to_rad(180.0 + 60.0)   # the Sherman's glacis turned 60 deg away from us
+	target.heading = deg_to_rad(180.0 + 68.0)   # the front turned 68 deg away from us
 	target.turret_yaw = target.heading
 	target.prev_pos = target.pos
 	target.prev_heading = target.heading
 	target.prev_turret_yaw = target.heading
 	# aim at the middle of the longest ricochet band of the sim's own query
-	var offs := _ricochet_offsets("pz4h", "m4_75", 60.0, 40.0)
-	assert_gt(offs.size(), 8, "a band wider than the dispersion exists at 60 deg")
+	var offs := _ricochet_offsets("pz4h", "tiger1", 68.0, 40.0)
+	assert_gt(offs.size(), 8, "a band wider than the dispersion exists at 68 deg")
 	var best: Array[float] = []
 	var run: Array[float] = []
 	for o in offs:

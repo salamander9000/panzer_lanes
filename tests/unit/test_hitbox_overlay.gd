@@ -50,8 +50,8 @@ func _assert_hull_in_frame(hull: PackedVector3Array, def: TankDef, box: Obb) -> 
 
 
 func test_boxes_match_the_sim_obbs_with_a_yawed_turret_and_a_box_offset() -> void:
-	# pz4g in the Schürzen kit: box_offset_m -0.37 (centre behind the pivot), pivot_offset_m -0.1; turret 90 deg off the hull
-	var t := _tank("pz4g", {"configuration": "long_75", "gun": "kwk40_l48", "kit": "pz4_schuerzen"}, Vector2(12.0, -7.5), 0.6, 0.6 + PI * 0.5)
+	# pz4g on its Schürzen hull step (hull_3, the old kit): box_offset_m -0.37 (centre behind the pivot), pivot_offset_m -0.1; turret 90 deg off the hull
+	var t := _tank("pz4g", {"configuration": "long_75", "gun": "kwk40_l48", "hull": "hull_3"}, Vector2(12.0, -7.5), 0.6, 0.6 + PI * 0.5)
 	assert_ne(t.def.turret_box_offset_m, 0.0, "the case needs a box offset")
 	var b := HitboxOverlay.boxes(t, t.pos, t.heading, t.turret_yaw)
 	_assert_same_corners(_flat(b["turret"], 0), t.turret_obb().corners(), "turret bottom")

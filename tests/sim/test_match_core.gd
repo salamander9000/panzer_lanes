@@ -665,6 +665,7 @@ func test_unit_faces_and_the_armour_boundary() -> void:
 	var ht := _at(m, "sdkfz251_1", 1, Vector2(0, 0), 90.0)   # faces east
 	ht.reload_left_s = 999.0
 	ht.def.speed_mps = 0.0
+	ht.max_hp = 100000   # the test is about the face, not the damage: no gun number of the data may kill it before the next shot
 	var shots := {"rear": [Vector2(-30, 0), Vector2(1, 0)], "front": [Vector2(30, 0), Vector2(-1, 0)],
 			"side": [Vector2(0, -30), Vector2(0, 1)]}
 	for face: String in shots:

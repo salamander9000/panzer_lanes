@@ -2,7 +2,7 @@
   "id": "m4_105",
   "name": "105 mm Howitzer M4",
   "caliber_mm": 105,
-  "reload_s": 7.0,
+  "reload_s": 6.9,
   "shell_speed_mps": 90,
   "max_range_m": 40,
   "damage": 200,
@@ -22,6 +22,12 @@
     "he": {
       "pen_mm": 50,
       "damage_mult": 1.0
+    },
+    "heat": {
+      "name": "HEAT",
+      "tag": "real",
+      "pen_mm": 100,
+      "damage_mult": 0.75
     }
   },
   "historical": {
@@ -70,7 +76,9 @@
     "dispersion.turret_turn_add_deg",
     "dispersion.recovery_s",
     "historical.reload_s",
-    "gravity_mult"
+    "gravity_mult",
+    "ammo.heat.pen_mm",
+    "ammo.heat.damage_mult"
   ],
-  "note": "Sidegrade of the Sherman (M4(105) / M4A3(105), assault gun). Fires **HE** in the game (ADR 0020 amendment, David 2026-11-30: M1 HE, high damage, low penetration; the M67 HEAT round the real M4(105) was issued is no longer modelled, its figures stay under historical): flat pen 50 (estimated: HE has no real plate figure, 50 mm lets it punch thin sides, rears and roofs and splash the rest, see rules/armour.json he_*), big damage 200 (3 hits kill a 600 hp tank), 7 s reload, the slowest and widest shell in the game (90 m/s, real 472 m/s for M1 HE): an arcing gun for hull-down tanks and roofs, not for moving targets. On a non-pen the HE still deals he_splash_damage_mult x a share that falls with the effective armour (rules/armour.json). barrel_length_m 2.85: the howitzer ends about where the hull nose does (afvdatabase overhang 0, like the M3's 2.95) and the 22.5-calibre tube is shorter. max/min elevation are the real limits. Researched: caliber, historical.* (MV, elevation, HEAT pen range with the conflict noted). gravity_mult 3.0 (estimated, B042): the gun falls under rules/sim.json ballistics.gravity_mps2 (20) x this, so the shell at 90 m/s arcs about 6 m above the muzzle line over 90 m and reaches max_range_m at max_elevation_deg (arcade scale, not the real 450 m/s / 9.81). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). gravity_mult baked: the old short-preset lob (x110/45)."
+  "note": "Sidegrade of the Sherman (M4(105) / M4A3(105), assault gun). Fires **HE** in the game (ADR 0020 amendment, David 2026-11-30: M1 HE, high damage, low penetration; the M67 HEAT round the real M4(105) was issued is no longer modelled, its figures stay under historical): flat pen 50 (estimated: HE has no real plate figure, 50 mm lets it punch thin sides, rears and roofs and splash the rest, see rules/armour.json he_*), big damage 200 (3 hits kill a 600 hp tank), 7 s reload, the slowest and widest shell in the game (90 m/s, real 472 m/s for M1 HE): an arcing gun for hull-down tanks and roofs, not for moving targets. On a non-pen the HE still deals he_splash_damage_mult x a share that falls with the effective armour (rules/armour.json). barrel_length_m 2.85: the howitzer ends about where the hull nose does (afvdatabase overhang 0, like the M3's 2.95) and the 22.5-calibre tube is shorter. max/min elevation are the real limits. Researched: caliber, historical.* (MV, elevation, HEAT pen range with the conflict noted). gravity_mult 3.0 (estimated, B042): the gun falls under rules/sim.json ballistics.gravity_mps2 (20) x this, so the shell at 90 m/s arcs about 6 m above the muzzle line over 90 m and reaches max_range_m at max_elevation_deg (arcade scale, not the real 450 m/s / 9.81). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). gravity_mult baked: the old short-preset lob (x110/45). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 200, reload 6.9 s, default round he; rounds: he pen 50, heat pen 100 x0.75. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history)."
 }

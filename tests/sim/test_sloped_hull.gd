@@ -374,8 +374,8 @@ func test_real_tank_data_has_measured_fronts() -> void:
 		assert_eq(d.hull_rear_top_inset_m, 0.0, "%s: the rear stays vertical" % id)
 		assert_lt(d.hull_front_top_inset_m, d.hull_length_m * 0.5, "%s: the front stays in front of the centre" % id)
 		assert_eq(d.hull_profile().size(), 5, "%s: rear bottom, front bottom, front break, front top, rear top" % id)
-	# the Schuerzen kit changes the width only: the measured front stays
-	var sk := TankDef.compose(db, "pz4g", {"kit": "pz4_schuerzen"}, rules)
+	# the Schuerzen hull step (hull_3, the old kit) changes the width only: the measured front stays
+	var sk := TankDef.compose(db, "pz4g", {"hull": "hull_3"}, rules)
 	assert_eq(sk.hull_front_top_inset_m, TankDef.compose(db, "pz4g", {}, rules).hull_front_top_inset_m)
 
 

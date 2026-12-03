@@ -285,8 +285,9 @@ func test_a_gun_without_a_model_keeps_the_nearest_barrel_and_the_sim_muzzle() ->
 
 # --- what gets swapped ---------------------------------------------------------------------------------------
 
+# retires with kits (progression overhaul 1): the kit loadout key; the live equivalent is the hull step test below
 func test_pz4g_skirts_add_a_hull_and_a_turret_piece_and_the_short_gun_is_drawn() -> void:
-	var r := _view_of(_def("pz4g", {"configuration": "short_75", "kit": "pz4_schuerzen"}))
+	var r := _view_of(_def("pz4g", {"configuration": "short_75", "kit": "pz4_schuerzen"}, EconomyTestUtil.snapshot_db()))
 	var v: TankView = r[0]
 	var kits: Array = v.assembly()["kits"]
 	assert_eq(kits.size(), 2)
@@ -300,21 +301,23 @@ func test_pz4g_skirts_add_a_hull_and_a_turret_piece_and_the_short_gun_is_drawn()
 	assert_almost_eq(short_barrel, 2.05, 0.01, "kwk37_l24: 2.05 m from the ring")
 
 
+# retires with kits (progression overhaul 1): the kit loadout key; the live equivalent is the hull step test below
 func test_sherman_t23_and_front_kit_swap_the_turret_and_the_hull() -> void:
+	var snap := EconomyTestUtil.snapshot_db()
 	var t23: TankView = _view_of(_def("m4_75", {"configuration": "gun_76"}))[0]
 	assert_eq(t23.assembly()["turret"], "t23")
 	assert_eq(t23.assembly()["hull"], "m4a1")
 	var tur_mesh: Mesh = (t23._mdl_turret as MeshInstance3D).mesh
 	var parts := VariantAssembly.load_parts("res://assets/models/tanks/m4_75_variants.glb")
 	assert_same(tur_mesh, parts["Turret_t23"]["mesh"])
-	var front: TankView = _view_of(_def("m4_75", {"configuration": "gun_76", "kit": "m4_front_applique"}))[0]
+	var front: TankView = _view_of(_def("m4_75", {"configuration": "gun_76", "kit": "m4_front_applique"}, snap))[0]
 	assert_eq(front.assembly()["hull"], "m4a2", "the kit selects its hull variant (def.model_hull)")
 	var hull := front.body.find_child("Hull", true, false) as MeshInstance3D
 	assert_same(hull.mesh, parts["Hull_m4a2"]["mesh"])
 	assert_eq((front.assembly()["kits"] as Array).size(), 1, "track_links for the m4a2 hull")
-	var side: TankView = _view_of(_def("m4_75", {"kit": "m4_side_applique"}))[0]
+	var side: TankView = _view_of(_def("m4_75", {"kit": "m4_side_applique"}, snap))[0]
 	assert_eq(String((side.assembly()["kits"][0] as Node).name), "Kit_side_plates", "the plates for the m4a1 hull")
-	var both: TankView = _view_of(_def("m4_75", {"kit": "m4_front_applique"}))[0]
+	var both: TankView = _view_of(_def("m4_75", {"kit": "m4_front_applique"}, snap))[0]
 	assert_eq(String((both.assembly()["kits"][0] as Node).name), "Kit_track_links_m4a2")
 
 
@@ -342,16 +345,42 @@ func test_sherman_is_listed_with_the_other_tank_models() -> void:
 
 # --- def: what the kit adds ----------------------------------------------------------------------------------
 
+# retires with kits (progression overhaul 1)
 func test_def_carries_the_kit_model_parts_and_hull() -> void:
-	var d := _def("m4_75", {"configuration": "gun_76", "kit": "m4_front_applique"})
+	var snap := EconomyTestUtil.snapshot_db()
+	var d := _def("m4_75", {"configuration": "gun_76", "kit": "m4_front_applique"}, snap)
 	assert_eq(d.model_hull, "m4a2")
 	assert_eq(d.model_turret, "t23", "the configuration's turret stays")
 	assert_eq(d.model_parts, PackedStringArray(["track_links"]))
-	var sk := _def("pz4g", {"kit": "pz4_schuerzen"})
+	var sk := _def("pz4g", {"kit": "pz4_schuerzen"}, snap)
 	assert_eq(sk.model_parts, PackedStringArray(["schuerzen_hull", "schuerzen_turret"]))
 	assert_eq(sk.model_hull, "")
 	var none := _def("pz4g", {})
 	assert_true(none.model_parts.is_empty())
+
+
+# live data on purpose: the hull steps the old kits became (structure: which hull variant and parts, not numbers)
+func test_hull_steps_swap_the_hull_and_add_the_parts_of_the_old_kits() -> void:
+	var step1 := _def("m4_75", {})
+	assert_eq(step1.model_hull, "")
+	assert_true(step1.model_parts.is_empty())
+	var step2 := _def("m4_75", {"hull": "hull_2"})
+	assert_eq(step2.model_parts, PackedStringArray(["side_plates"]), "the side plates, on the base hull")
+	var v2: TankView = _view_of(step2)[0]
+	assert_eq(String((v2.assembly()["kits"][0] as Node).name), "Kit_side_plates")
+	var step3 := _def("m4_75", {"hull": "hull_3"})
+	assert_eq(step3.model_hull, "m4a2", "the late hull has its own part")
+	assert_eq(step3.model_parts, PackedStringArray(["side_plates", "track_links"]), "a step is absolute: it repeats the plates of step 2")
+	var v3: TankView = _view_of(step3)[0]
+	assert_eq(v3.assembly()["hull"], "m4a2")
+	var kit_names: Array[String] = []
+	for k: Node in v3.assembly()["kits"]:
+		kit_names.append(String(k.name))
+	kit_names.sort()
+	assert_eq(kit_names, ["Kit_side_plates_m4a2", "Kit_track_links_m4a2"])
+	var sk := _def("pz4g", {"hull": "hull_3"})
+	assert_true(sk.model_parts.has("schuerzen_hull") and sk.model_parts.has("schuerzen_turret"), "the skirts of the last step")
+	assert_true(_def("pz4g", {}).model_parts.is_empty())
 
 
 # --- setup again, shimmer, wreck ------------------------------------------------------------------------------
@@ -363,7 +392,7 @@ func test_setup_can_run_again_on_a_view_with_another_loadout() -> void:
 	add_child(v)
 	v.setup(def_a, _db.view("world")["tank"], def_a.side, true, 75.0, _db.view("models"))
 	v.update(t, 1.0, 0.0)
-	var def_b := _def("m4_75", {"configuration": "gun_76", "kit": "m4_side_applique"})
+	var def_b := _def("m4_75", {"configuration": "gun_76", "hull": "hull_2"})
 	var t2 := TankState.spawn(0, 1, def_b, Vector2(5.0, 5.0), 0.3)
 	v.setup(def_b, _db.view("world")["tank"], def_b.side, false, 76.2, _db.view("models"))
 	v.update(t2, 1.0, 0.0)
@@ -380,7 +409,7 @@ func test_setup_can_run_again_on_a_view_with_another_loadout() -> void:
 
 
 func test_shimmer_overlays_the_model_pulses_and_hands_the_outline_back() -> void:
-	var r := _view_of(_def("pz4g", {"configuration": "short_75", "kit": "pz4_schuerzen"}))
+	var r := _view_of(_def("pz4g", {"configuration": "short_75", "hull": "hull_3"}))
 	var v: TankView = r[0]
 	var t: TankState = r[1]
 	var outline := ModelOutline.make_material(Color.BLACK)
@@ -426,7 +455,7 @@ func test_shimmer_also_covers_a_greybox_and_ends_with_the_wreck() -> void:
 
 
 func test_wreck_tints_the_kit_parts_and_turret_swap_too() -> void:
-	var r := _view_of(_def("m4_75", {"configuration": "gun_76", "kit": "m4_side_applique"}))
+	var r := _view_of(_def("m4_75", {"configuration": "gun_76", "hull": "hull_2"}))   # hull_2: the side plates
 	var v: TankView = r[0]
 	var t: TankState = r[1]
 	t.alive = false

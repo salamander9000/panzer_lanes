@@ -5,7 +5,7 @@
   "nation": "germany",
   "role": "medium",
   "tier": 3,
-  "hp": 750,
+  "hp": 680,
   "mobility": {
     "max_fwd_mps": 11.5,
     "max_rev_mps": 4.6,
@@ -41,15 +41,7 @@
     "casemate": false
   },
   "gun": "kwk42_l70",
-  "price": 2400,
-  "upgrades": {
-    "kits": [
-      {
-        "kit": "panther_schuerzen",
-        "price": 350
-      }
-    ]
-  },
+  "price": 2800,
   "configurations": [
     {
       "id": "long_75",
@@ -65,7 +57,32 @@
           "gun": "kwk42_l70",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "slot": "stock",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "apcr",
+              "xp": 50,
+              "fee": 220
+            }
+          ]
+        },
+        {
+          "gun": "kwk_105_pz4",
+          "price": 340,
+          "requires": null,
+          "xp": 90,
+          "fee": 340,
+          "slot": "option",
+          "tag": "invented",
+          "ammo": [
+            {
+              "id": "heat",
+              "xp": 50,
+              "fee": 220
+            }
+          ]
         }
       ],
       "note": "The one built fit: the 7.5 cm KwK 42 L/70 (data/guns/kwk42_l70.json). E vision_port_shot as proposed (the Leitz TZF 12a sight, the gunner's optics; the same E as the Pz IV's long 75).",
@@ -74,33 +91,21 @@
           "barrel_length_m": 5.6,
           "height_m": 2.335
         }
-      }
-    },
-    {
-      "id": "howitzer_105",
-      "name": "105 mm (game fit)",
-      "role": "medium",
-      "planned": true,
-      "abilities": {
-        "E": "demo_shot"
       },
-      "labels": [
-        "game_fit"
-      ],
-      "note": "Planned, not built: the proposal's 105 mm Panther (no production Panther carried a 10.5 cm gun; game fit). E demo_shot (= demolition_shot via legacy_ids)."
+      "slot": "stock"
     }
   ],
   "armour": {
     "front": {
-      "mm": 80,
+      "mm": 60,
       "slope_deg": 55
     },
     "side": {
-      "mm": 45,
+      "mm": 42,
       "slope_deg": 20
     },
     "rear": {
-      "mm": 40,
+      "mm": 35,
       "slope_deg": 30
     },
     "roof_mm": 16
@@ -217,7 +222,75 @@
     "armour",
     "historical.offroad_speed_kmh",
     "historical.dimensions_m.hull_roof_height",
-    "historical.dimensions_m.turret_roof_height"
+    "historical.dimensions_m.turret_roof_height",
+    "hulls"
   ],
-  "note": "Tier 3 medium (family panther), Germany; tier 3 first round 2026-12-02: one built configuration long_75 (KwK 42 L/70, E vision_port_shot); left planned: Panther 105 fit (howitzer_105, planned inside this file). Variant: Ausf. G (the default, and nothing argued against it: most numerous, the Allies' 1944-45 Panther, 50 mm upper sides; see historical.variant_choice). Researched: all armour thicknesses and slopes (Wikipedia, afvdb and wardrawings / onwar agree; they use different angle conventions, all converted here to degrees from vertical), weight, engine, speed (46 km/h governed), gun and elevation, ammo, overall dimensions, turret traverse (6-36 deg/s, conflicting). Game values (all estimated): hp 750 (tier 3 medium; T2 600), price 2400, mobility 11.5 m/s (46 km/h x 0.9: above the Pz IV's 10.5, equal to the Sherman's 11.5, below the Crusader's 12.5 and the M10's 12.65 because the Panther weighs 44.8 t), turn 52 / 42, accel 4.5, mass_class heavy (44.8 t, heavier than the Churchill), turret traverse 45 (real 19: x2.4 as the Pz IV's 16 -> 40). Upgrades: one kit, panther_schuerzen (350); no engine tune (no historical Panther engine upgrade: the HL 230 was governed to 2500 rpm in service, no factory 'unlock' exists). Hit boxes are first estimates from the published dimensions (the modeller replaces them after measuring the drawing): hull 6.87 x 3.27 x 1.90 (no skirts), glacis 35 deg from horizontal from a prow at 0.75 m, so the front leans back from 0.75 m and sits 1.6 m behind the nose at the roof; the rear is left vertical (the engine deck falls away); turret box 2.3 x 2.5 x 0.72 on a 1.90 m ring, pivot +0.15 m, box centre 0.15 m behind the pivot (shell 0.95 m ahead of the ring, 1.25 m behind), muzzle 5.07 m from the pivot (hull nose 3.435 + gun overhang 1.79 - 0.15) at 2.26 m. The hull and turret roof heights in historical.dimensions_m are guesses from the 2.99 m overall height. Shape measured from the model 2026-12-03 (design/models/panther/README.md): hull 6.64 x 3.29 x 1.93 (glacis from 1.0 m, 1.3 m behind the nose at the roof), turret box 2.78 x 2.38 x 0.815 (pivot -0.35 m, box +0.21 m, ring 1.93 m), muzzle 5.6 m from the pivot at 2.335 m (configuration long_75 shape.muzzle, the mount's barrel beats the gun file, MODEL_GUIDE section 3); this replaces the first estimates described above."
+  "note": "Tier 3 medium (family panther), Germany; tier 3 first round 2026-12-02: one built configuration long_75 (KwK 42 L/70, E vision_port_shot); the 10.5 cm howitzer (kwk_105_pz4, a game fit: no production Panther carried one) is an option entry of the long_75 gun line, not a configuration. Variant: Ausf. G (the default, and nothing argued against it: most numerous, the Allies' 1944-45 Panther, 50 mm upper sides; see historical.variant_choice). Researched: all armour thicknesses and slopes (Wikipedia, afvdb and wardrawings / onwar agree; they use different angle conventions, all converted here to degrees from vertical), weight, engine, speed (46 km/h governed), gun and elevation, ammo, overall dimensions, turret traverse (6-36 deg/s, conflicting). Game values (all estimated): hp 750 (tier 3 medium; T2 600), price 2400, mobility 11.5 m/s (46 km/h x 0.9: above the Pz IV's 10.5, equal to the Sherman's 11.5, below the Crusader's 12.5 and the M10's 12.65 because the Panther weighs 44.8 t), turn 52 / 42, accel 4.5, mass_class heavy (44.8 t, heavier than the Churchill), turret traverse 45 (real 19: x2.4 as the Pz IV's 16 -> 40). Upgrades: kits and engines are gone (progression overhaul): the Schuerzen are hull step 3; no engine tune (no historical Panther engine upgrade). Hit boxes are first estimates from the published dimensions (the modeller replaces them after measuring the drawing): hull 6.87 x 3.27 x 1.90 (no skirts), glacis 35 deg from horizontal from a prow at 0.75 m, so the front leans back from 0.75 m and sits 1.6 m behind the nose at the roof; the rear is left vertical (the engine deck falls away); turret box 2.3 x 2.5 x 0.72 on a 1.90 m ring, pivot +0.15 m, box centre 0.15 m behind the pivot (shell 0.95 m ahead of the ring, 1.25 m behind), muzzle 5.07 m from the pivot (hull nose 3.435 + gun overhang 1.79 - 0.15) at 2.26 m. The hull and turret roof heights in historical.dimensions_m are guesses from the 2.99 m overall height. Shape measured from the model 2026-12-03 (design/models/panther/README.md): hull 6.64 x 3.29 x 1.93 (glacis from 1.0 m, 1.3 m behind the nose at the roof), turret box 2.78 x 2.38 x 0.815 (pivot -0.35 m, box +0.21 m, ring 1.93 m), muzzle 5.6 m from the pivot at 2.335 m (configuration long_75 shape.muzzle, the mount's barrel beats the gun file, MODEL_GUIDE section 3); this replaces the first estimates described above. Progression overhaul (2026-12-03): kits are hull steps now (`hulls`) and engines are gone as upgrades; kit and engine mentions above are history.",
+  "hulls": [
+    {
+      "id": "hull_1",
+      "name": "Prototype hull (VK 30.02)",
+      "tag": "prototype",
+      "note": "60 mm glacis"
+    },
+    {
+      "id": "hull_2",
+      "name": "Ausf. D hull",
+      "tag": "real",
+      "xp": 90,
+      "fee": 340,
+      "armour": {
+        "front": {
+          "mm": 80,
+          "slope_deg": 55
+        },
+        "side": {
+          "mm": 42,
+          "slope_deg": 20
+        },
+        "rear": {
+          "mm": 35,
+          "slope_deg": 30
+        },
+        "roof_mm": 16
+      },
+      "hp": 750,
+      "note": "80 mm glacis"
+    },
+    {
+      "id": "hull_3",
+      "name": "Ausf. G, thicker sides + Schürzen",
+      "tag": "real",
+      "xp": 90,
+      "fee": 340,
+      "armour": {
+        "front": {
+          "mm": 80,
+          "slope_deg": 55
+        },
+        "side": {
+          "mm": 55,
+          "slope_deg": 20
+        },
+        "rear": {
+          "mm": 35,
+          "slope_deg": 30
+        },
+        "roof_mm": 16
+      },
+      "hp": 830,
+      "mobility": {
+        "speed_mult": 0.95,
+        "accel_mult": 0.9
+      },
+      "shape": {
+        "hull": {
+          "width_m": 3.42
+        }
+      },
+      "model_parts": [
+        "schuerzen_hull"
+      ]
+    }
+  ]
 }

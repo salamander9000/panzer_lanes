@@ -5,7 +5,7 @@
   "nation": "usa",
   "role": "td",
   "tier": 2,
-  "hp": 600,
+  "hp": 540,
   "mobility": {
     "max_fwd_mps": 12.65,
     "max_rev_mps": 5.06,
@@ -43,7 +43,7 @@
     "casemate": false
   },
   "gun": "m7_3in",
-  "price": 2200,
+  "price": 1700,
   "configurations": [
     {
       "id": "gun_3in",
@@ -59,27 +59,53 @@
           "gun": "m7_3in",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "slot": "stock",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "apcr",
+              "xp": 30,
+              "fee": 140
+            }
+          ]
+        },
+        {
+          "gun": "qf17",
+          "price": 260,
+          "requires": null,
+          "xp": 90,
+          "fee": 260,
+          "slot": "upgrade",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "apds",
+              "xp": 30,
+              "fee": 140
+            }
+          ]
         }
       ],
       "model": {
         "hull": "m10",
         "turret": "m10"
       },
-      "note": "The one built fit: the 3-inch Gun M7 (data/guns/m7_3in.json). E fighting_withdrawal as proposed."
+      "note": "The one built fit: the 3-inch Gun M7 (data/guns/m7_3in.json). E fighting_withdrawal as proposed.",
+      "slot": "stock"
     }
   ],
   "armour": {
     "front": {
-      "mm": 40,
+      "mm": 38,
       "slope_deg": 55
     },
     "side": {
-      "mm": 22,
+      "mm": 20,
       "slope_deg": 25
     },
     "rear": {
-      "mm": 22,
+      "mm": 21,
       "slope_deg": 20
     },
     "roof_mm": 8
@@ -179,7 +205,65 @@
     "mobility.max_fwd_mps",
     "mobility.max_rev_mps",
     "turret.traverse_dps",
-    "historical.model_dims_m"
+    "historical.model_dims_m",
+    "hulls",
+    "reload_mult"
   ],
-  "note": "Tier 2 TD (ADR 0026 amendment 2026-11-30: built on the Sherman chassis). Own hull shape (5.97 x 3.05 x 1.8 m with its 55 deg glacis: front leans back from 0.85 m, 1.3 m at the top, and the 38 deg upper rear plate: 0.8 m / 0.7 m), own open turret box (2.9 x 2.4 x 0.77 m on a 1.8 m ring, 0.45 m behind the ring centre), own armour set (its own set, not the Sherman's), the 3-inch M7 (m7_3in) with the muzzle 3.84 m from the pivot at 2.11 m. Open top = only the low roof_mm 8 (no special rule). Mobility = the Sherman's x1.1 top speed (48 km/h dash vs 39: real faster, estimated; 12.65 / 5.06 m/s), turret traverse x0.4 (hand-cranked, 80 s per turn; 20 deg/s). hp 600 (the Sherman's: same chassis weight class; the M10 is as heavy as the M4A1, the thin armour is the cost). The Sherman kits (appliqué patches, M4A2 front hull) and the R975 tune do not apply (the M10 has its own hull and a diesel): the tank has no `upgrades`. E fighting_withdrawal as proposed. Model (models-t2, ADR 0038): Hull_m10 / Turret_m10 / Gun_m7_3in in m4_75_variants.glb; shape measured on the drawing-built model (design/models/m10/README.md): hull 5.95 x 2.96 x 1.79 (the drawing's width, published 3.05), glacis from 1.29 m to 1.345 m at the top, rear plate 1.29 / 0.375, turret box 3.46 x 2.2 x 0.77 incl. the duckbill counterweight, centre 0.13 m behind the ring. Own tank family since the split (ADR 0026 amendment 2026-12-01; it was a configuration of m4_75): tier 2 TD, price 2200 = the Sherman's 1500 + the old conversion price 700 (estimated, no balancing), one configuration gun_3in (stock, price 0). The M32 and M36 become planned roster families. The model stays in the Sherman variants glb (models.json m10 -> m4_75.glb)."
+  "note": "Tier 2 TD (ADR 0026 amendment 2026-11-30: built on the Sherman chassis). Own hull shape (5.97 x 3.05 x 1.8 m with its 55 deg glacis: front leans back from 0.85 m, 1.3 m at the top, and the 38 deg upper rear plate: 0.8 m / 0.7 m), own open turret box (2.9 x 2.4 x 0.77 m on a 1.8 m ring, 0.45 m behind the ring centre), own armour set (its own set, not the Sherman's), the 3-inch M7 (m7_3in) with the muzzle 3.84 m from the pivot at 2.11 m. Open top = only the low roof_mm 8 (no special rule). Mobility = the Sherman's x1.1 top speed (48 km/h dash vs 39: real faster, estimated; 12.65 / 5.06 m/s), turret traverse x0.4 (hand-cranked, 80 s per turn; 20 deg/s). hp 600 (the Sherman's: same chassis weight class; the M10 is as heavy as the M4A1, the thin armour is the cost). The Sherman kits (appliqué patches, M4A2 front hull) and the R975 tune do not apply (the M10 has its own hull and a diesel): the tank has no `upgrades`. E fighting_withdrawal as proposed. Model (models-t2, ADR 0038): Hull_m10 / Turret_m10 / Gun_m7_3in in m4_75_variants.glb; shape measured on the drawing-built model (design/models/m10/README.md): hull 5.95 x 2.96 x 1.79 (the drawing's width, published 3.05), glacis from 1.29 m to 1.345 m at the top, rear plate 1.29 / 0.375, turret box 3.46 x 2.2 x 0.77 incl. the duckbill counterweight, centre 0.13 m behind the ring. Own tank family since the split (ADR 0026 amendment 2026-12-01; it was a configuration of m4_75): tier 2 TD, price 2200 = the Sherman's 1500 + the old conversion price 700 (estimated, no balancing), one configuration gun_3in (stock, price 0). The M32 and M36 become planned roster families. The model stays in the Sherman variants glb (models.json m10 -> m4_75.glb).",
+  "hulls": [
+    {
+      "id": "hull_1",
+      "name": "Production hull",
+      "tag": "real"
+    },
+    {
+      "id": "hull_2",
+      "name": "Plates on the hull bosses",
+      "tag": "invented",
+      "xp": 60,
+      "fee": 200,
+      "armour": {
+        "front": {
+          "mm": 46,
+          "slope_deg": 55
+        },
+        "side": {
+          "mm": 27,
+          "slope_deg": 25
+        },
+        "rear": {
+          "mm": 21,
+          "slope_deg": 20
+        },
+        "roof_mm": 8
+      },
+      "hp": 600,
+      "note": "The bosses are real, the plates were never made"
+    },
+    {
+      "id": "hull_3",
+      "name": "Turret roof kit",
+      "tag": "real",
+      "xp": 30,
+      "fee": 140,
+      "armour": {
+        "front": {
+          "mm": 46,
+          "slope_deg": 55
+        },
+        "side": {
+          "mm": 27,
+          "slope_deg": 25
+        },
+        "rear": {
+          "mm": 21,
+          "slope_deg": 20
+        },
+        "roof_mm": 20
+      },
+      "hp": 660,
+      "note": "Roof 8 -> 20 mm against arcing shells"
+    }
+  ],
+  "reload_mult": 0.9
 }

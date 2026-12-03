@@ -530,7 +530,7 @@ func _deployed_run(seed: int) -> Match:
 	m.step({0: c})
 	for i in 89:
 		m.step({0: TankCommand.make()})
-	for i in 1500:
+	for i in 2500:   # (83 s: several deployed reloads of the data, whatever they are)
 		m.step({0: TankCommand.make(0.0, 0.0, Vector2(2, -10), true)})
 	return m
 

@@ -5,7 +5,7 @@
   "nation": "uk",
   "role": "medium",
   "tier": 1,
-  "hp": 500,
+  "hp": 450,
   "mobility": {
     "max_fwd_mps": 12.5,
     "max_rev_mps": 5.0,
@@ -40,21 +40,12 @@
     "traverse_dps": 50,
     "casemate": false
   },
-  "gun": "qf6_57",
+  "gun": "qf2_40",
   "price": 800,
-  "upgrades": {
-    "engines": [
-      {
-        "engine": "crusader_governor_open",
-        "price": 250,
-        "requires": null
-      }
-    ]
-  },
   "configurations": [
     {
       "id": "gun_57",
-      "name": "57 mm / 6-pdr",
+      "name": "2-pdr -> 6-pdr",
       "role": "medium",
       "price": 0,
       "stock": true,
@@ -63,19 +54,46 @@
       },
       "guns": [
         {
-          "gun": "qf6_57",
+          "gun": "qf2_40",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "slot": "stock",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "ap_hv",
+              "xp": 25,
+              "fee": 60
+            }
+          ]
+        },
+        {
+          "gun": "qf6_57",
+          "price": 60,
+          "stock": false,
+          "requires": null,
+          "xp": 25,
+          "fee": 60,
+          "slot": "upgrade",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "apds",
+              "xp": 25,
+              "fee": 60
+            }
+          ]
         }
       ],
-      "note": "Historical: the Crusader III was the first British tank with the 6-pdr (Mk III L/43)."
+      "note": "Historical: the Crusader I / II carried the 2-pdr, the Crusader III was the first British tank with the 6-pdr (Mk III L/43). The configuration starts on the 2-pdr and unlocks the 6-pdr. Known simplification: both guns fire from the tank's muzzle point (2.6 m, the 6-pdr's measured one); the 2-pdr tube is about 0.4 m shorter (qf2_40 is shared with the Matilda, whose own 2.37 it keeps).",
+      "slot": "stock"
     },
     {
       "id": "cs_3in",
       "name": "3-inch CS howitzer",
       "role": "medium",
-      "price": 450,
+      "price": 100,
       "stock": false,
       "abilities": {
         "E": "quick_lay"
@@ -97,12 +115,16 @@
           "height_m": 1.67
         }
       },
-      "note": "Historical: the 3-inch howitzer CS was the Crusader I CS / II CS (2-pdr turret, 40 / 49 mm armour, 4-5 crew); here it sits on the Crusader III chassis and armour set as a game fit (ADR 0023: one armour set, one hull). Same chassis, so the shape is the family's; only the muzzle (short howitzer tube) is overridden. E quick_lay as in the proposal."
+      "note": "Historical: the 3-inch howitzer CS was the Crusader I CS / II CS (2-pdr turret, 40 / 49 mm armour, 4-5 crew); here it sits on the Crusader III chassis and armour set as a game fit (ADR 0023: one armour set, one hull). Same chassis, so the shape is the family's; only the muzzle (short howitzer tube) is overridden. E quick_lay as in the proposal.",
+      "xp": 45,
+      "fee": 100,
+      "slot": "option",
+      "tag": "real"
     }
   ],
   "armour": {
     "front": {
-      "mm": 45,
+      "mm": 32,
       "slope_deg": 25
     },
     "side": {
@@ -110,7 +132,7 @@
       "slope_deg": 0
     },
     "rear": {
-      "mm": 28,
+      "mm": 25,
       "slope_deg": 10
     },
     "roof_mm": 10
@@ -226,7 +248,64 @@
     "historical.hull_roof_height",
     "historical.gun_elevation_deg",
     "historical.model_dims_m",
-    "armour"
+    "armour",
+    "hulls"
   ],
-  "note": "Tier 1 medium (family crusader), UK. Crusader III (6-pdr) stock; the 3-inch CS (Crusader I / II CS in reality) is a game-fit configuration on the same chassis. One engine upgrade with a real basis (crusader_governor_open: the desert crews opened the engine governors, up to 40 mph). No armour kits (none documented that fits the game kit schema: the Crusader's extra plates around the ammunition racks and the Mk II / III armour are in the base set). Researched: weight, crew, engine, speeds, dimensions, armour (Mk II figures, Mk III hull values not confirmed), gun data. Game values are first guesses: 12.5 m/s = 45 km/h vs 43 real (the tune rule: real road km/h / 3.6, tuned), hp 500, traverse 50, hit boxes estimated from the published length / width / height (no drawing measured): hull 5.98 x 2.6 x 1.55 m, front leans back from 0.75 m, top 0.5 m behind the nose (30 deg glacis); turret 2.4 x 1.95 x 0.79 m on a 1.45 m ring, pivot +0.25 m, box -0.1 m; muzzle 2.9 m at 1.75 m (6-pdr; 2.1 m for the CS howitzer). Shape fit 2026-12-01 (B108 / B129 / B134): hull, turret box, ring and muzzle measured on the drawing-built model (design/models/crusader/README.md); the hull's sloped-end insets are carried over (estimated). Barrel lengths (ring to muzzle) are per configuration where the gun file is shared, else in shape.muzzle."
+  "note": "Tier 1 medium (family crusader), UK. Crusader III (6-pdr) stock; the 3-inch CS (Crusader I / II CS in reality) is a game-fit configuration on the same chassis. One engine upgrade with a real basis (crusader_governor_open: the desert crews opened the engine governors, up to 40 mph). No armour kits (none documented that fits the game kit schema: the Crusader's extra plates around the ammunition racks and the Mk II / III armour are in the base set). Researched: weight, crew, engine, speeds, dimensions, armour (Mk II figures, Mk III hull values not confirmed), gun data. Game values are first guesses: 12.5 m/s = 45 km/h vs 43 real (the tune rule: real road km/h / 3.6, tuned), hp 500, traverse 50, hit boxes estimated from the published length / width / height (no drawing measured): hull 5.98 x 2.6 x 1.55 m, front leans back from 0.75 m, top 0.5 m behind the nose (30 deg glacis); turret 2.4 x 1.95 x 0.79 m on a 1.45 m ring, pivot +0.25 m, box -0.1 m; muzzle 2.9 m at 1.75 m (6-pdr; 2.1 m for the CS howitzer). Shape fit 2026-12-01 (B108 / B129 / B134): hull, turret box, ring and muzzle measured on the drawing-built model (design/models/crusader/README.md); the hull's sloped-end insets are carried over (estimated). Barrel lengths (ring to muzzle) are per configuration where the gun file is shared, else in shape.muzzle. Progression overhaul (2026-12-03): kits are hull steps now (`hulls`) and engines are gone as upgrades; kit and engine mentions above are history.",
+  "hulls": [
+    {
+      "id": "hull_1",
+      "name": "Mk I hull",
+      "tag": "real",
+      "note": "30 mm sloped front"
+    },
+    {
+      "id": "hull_2",
+      "name": "Mk II hull",
+      "tag": "real",
+      "xp": 25,
+      "fee": 60,
+      "armour": {
+        "front": {
+          "mm": 41,
+          "slope_deg": 25
+        },
+        "side": {
+          "mm": 25,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 28,
+          "slope_deg": 10
+        },
+        "roof_mm": 10
+      },
+      "hp": 500,
+      "note": "Thicker front plates"
+    },
+    {
+      "id": "hull_3",
+      "name": "Mk III + plates round the racks",
+      "tag": "real",
+      "xp": 25,
+      "fee": 60,
+      "armour": {
+        "front": {
+          "mm": 45,
+          "slope_deg": 25
+        },
+        "side": {
+          "mm": 30,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 28,
+          "slope_deg": 10
+        },
+        "roof_mm": 10
+      },
+      "hp": 550,
+      "note": "Fast, never well armoured"
+    }
+  ]
 }

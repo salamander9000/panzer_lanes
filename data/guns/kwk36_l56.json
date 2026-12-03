@@ -2,7 +2,7 @@
   "id": "kwk36_l56",
   "name": "8.8 cm KwK 36 L/56",
   "caliber_mm": 88,
-  "reload_s": 6.0,
+  "reload_s": 3.7,
   "shell_speed_mps": 240,
   "max_range_m": 50,
   "damage": 160,
@@ -18,7 +18,7 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": 133,
+      "pen_mm": 135,
       "pen_mm_table_ref": {
         "0": 139,
         "50": 127,
@@ -27,6 +27,13 @@
         "200": 97
       },
       "damage_mult": 1.0
+    },
+    "apcr": {
+      "kind": "ap",
+      "name": "Tungsten-core shot",
+      "tag": "real",
+      "pen_mm": 168,
+      "damage_mult": 0.875
     }
   },
   "historical": {
@@ -69,7 +76,9 @@
     "dispersion.recovery_s",
     "ammo.ap.damage_mult",
     "historical.reload_s",
-    "ammo.ap.pen_mm"
+    "ammo.ap.pen_mm",
+    "ammo.apcr.pen_mm",
+    "ammo.apcr.damage_mult"
   ],
-  "note": "Gun of the Tiger I. Ammo: PzGr. 39 APCBC-HE 10.2 kg only (Phase 1; PzGr. 40 APCR 930 m/s and Gr. 39 HL not modelled). Pen table = official OKW figures vs homogeneous plate at 30 deg from vertical. 773 m/s is the Munitionsmerkblatt/Jentz value; the firing table gives 780 m/s and Wikipedia lists 780. Real reload: nominal 10 rpm (6 s) but British trials measured 5-8 rpm and 6-16 s per round, so historical.reload_s is 8.0 (practical). Researched: caliber, historical.*, ammo.ap.pen_mm (derived). Game values are first guesses (estimated). Game shell speed 240 sits below the KwK 40 (250) because the real muzzle velocity (773) is lower than the L/48's (790). max_range_m 110 (was 200): about the sight range (ADR 0016; vision_m default 100 m); the pen table still lists values to 200 m, unused beyond max_range_m. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). Tier 3 round (2026-12-02): brought to the same schema as the other long guns: min / max elevation (-8 / +15, the Tiger's limits; the default -10 / +20 was too generous), arcing false, default_ammo ap; no number of the Phase 1 values was changed (pen 133, damage 160, reload 6.0, shell speed 240, range 50 are as before). The barrel length stays in the tank file (single mount)."
+  "note": "Gun of the Tiger I. Ammo: PzGr. 39 APCBC-HE 10.2 kg only (Phase 1; PzGr. 40 APCR 930 m/s and Gr. 39 HL not modelled). Pen table = official OKW figures vs homogeneous plate at 30 deg from vertical. 773 m/s is the Munitionsmerkblatt/Jentz value; the firing table gives 780 m/s and Wikipedia lists 780. Real reload: nominal 10 rpm (6 s) but British trials measured 5-8 rpm and 6-16 s per round, so historical.reload_s is 8.0 (practical). Researched: caliber, historical.*, ammo.ap.pen_mm (derived). Game values are first guesses (estimated). Game shell speed 240 sits below the KwK 40 (250) because the real muzzle velocity (773) is lower than the L/48's (790). max_range_m 110 (was 200): about the sight range (ADR 0016; vision_m default 100 m); the pen table still lists values to 200 m, unused beyond max_range_m. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). Tier 3 round (2026-12-02): brought to the same schema as the other long guns: min / max elevation (-8 / +15, the Tiger's limits; the default -10 / +20 was too generous), arcing false, default_ammo ap; no number of the Phase 1 values was changed (pen 133, damage 160, reload 6.0, shell speed 240, range 50 were as before the progression overhaul, which sets pen 135 and reload 3.7). The barrel length stays in the tank file (single mount). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 160, reload 3.7 s, default round ap; rounds: ap pen 135, apcr pen 168 x0.875. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history)."
 }

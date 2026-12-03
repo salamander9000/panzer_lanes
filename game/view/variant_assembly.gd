@@ -86,7 +86,7 @@ static func no_kit_part(part: Dictionary, kit_part: String) -> bool:
 
 
 ## What the def needs from the parts: `gun`, `hull`, `turret` (variant names, "" = the base one), `kit_parts`,
-## `barrel_length_m`, `muzzle_height_m` (the sim's muzzle, used when a gun has no model).
+## `barrel_length_m`, `pivot_offset_m`, `muzzle_height_m` (the sim's muzzle, used when a gun has no model).
 static func spec_of(def: TankDef) -> Dictionary:
 	return {
 		"gun": str(def.loadout.get("gun", "")),
@@ -94,6 +94,7 @@ static func spec_of(def: TankDef) -> Dictionary:
 		"turret": def.model_turret,
 		"kit_parts": Array(def.model_parts),
 		"barrel_length_m": def.barrel_length_m,
+		"pivot_offset_m": def.pivot_offset_m,
 		"muzzle_height_m": def.muzzle_height_m,
 	}
 
@@ -155,9 +156,11 @@ static func assemble(root: Node3D, parts: Dictionary, spec: Dictionary) -> Dicti
 			var sp: Dictionary = parts[sub]
 			gun.mesh = sp["mesh"]
 			gun.transform = sp["transform"]
-		# the muzzle on the sim's point (turret frame: origin on the ring, forward -Z), in the gun's frame
+		# the muzzle on the sim's point, in the gun's frame: the sim measures the barrel from its pivot (`pivot_offset_m` ahead of the hull
+		# centre; the hull centre itself for a casemate), the model's turret node is where the model put its ring / mount (a casemate's
+		# mount sits well ahead of the hull centre), so the point in that frame is -(pivot + barrel) minus the node's own z
 		var in_turret := Vector3(0.0, float(spec.get("muzzle_height_m", 0.0)) - tur.position.y,
-			-float(spec.get("barrel_length_m", 0.0)))
+			-(float(spec.get("pivot_offset_m", 0.0)) + float(spec.get("barrel_length_m", 0.0))) - tur.position.z)
 		mz.transform = Transform3D(Basis.IDENTITY, gun.transform.affine_inverse() * in_turret)
 	# kits
 	for kit_part: Variant in spec.get("kit_parts", []):
@@ -204,7 +207,23 @@ static func _gun_part(parts: Dictionary, gun_id: String, tvar: String) -> String
 		var ex: Dictionary = parts[n]["extras"]
 		if str(ex.get("slot", "")) == "gun" and str(ex.get("variant", "")) == gun_id and str(ex.get("turret", "base")) == tvar:
 			return n
-	return "Gun_" + gun_id if parts.has("Gun_" + gun_id) else ""
+	if not parts.has("Gun_" + gun_id):
+		return ""
+	# the plain part is the fallback for a turret that has no gun of its own, but not on a turret with its own guns when the plain part was
+	# posed for another one (the Panther's KwK 42 on the Jagdpanther's mount hangs two metres off it): that is a stand-in case
+	var plain_turret := str((parts["Gun_" + gun_id]["extras"] as Dictionary).get("turret", "base"))
+	if plain_turret != tvar and _turret_has_guns(parts, tvar):
+		return ""
+	return "Gun_" + gun_id
+
+
+## True when some gun part of the variants scene is posed for the turret variant [param tvar] (extras `slot` gun, `turret` = [param tvar]).
+static func _turret_has_guns(parts: Dictionary, tvar: String) -> bool:
+	for n: String in parts:
+		var ex: Dictionary = (parts[n] as Dictionary)["extras"]
+		if str(ex.get("slot", "")) == "gun" and str(ex.get("turret", "base")) == tvar:
+			return true
+	return false
 
 
 ## Name of the `Kit_*` node of model part [param part] that fits the hull / turret variant in use, "" when none.

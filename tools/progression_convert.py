@@ -51,6 +51,15 @@ KIT_STEPS = {
 	"panther": {3: ["panther_schuerzen"]}, "churchill": {3: []},   # churchill: the model is already the Mk VII
 }
 ROOF_KIT_STEPS = {("m10", 3): 20, ("m36", 3): 20}   # "Turret roof kit" steps: roof mm
+# speed penalties the draft names only in words ("costs speed"): (tank, step number) -> `mobility.speed_mult` of the step (absolute, on the
+# family's mobility; first guesses, written `estimated`; David / orchestrator 2026-12-03)
+HULL_SPEED = {("brummbaer", 2): 0.95, ("brummbaer", 3): 0.90, ("churchill", 3): 0.90}
+# hull steps whose model is a part that already exists in the tank's variants glb (spec "Decisions taken for the build": the M36B1 hull is the
+# Sherman hull part `Hull_m4a1` of m4_75_variants.glb); a step is absolute, so the roof-kit step repeats it. The hit box stays the family's.
+HULL_MODEL = {("m36", 2): {"hull": "m4a1"}, ("m36", 3): {"hull": "m4a1"}}
+ECON_NOTE = ("Progression overhaul draft income (2026-12-03, tools/progression_convert.py; first guesses): passive 1 gold per second flat, wave_gold x3.5, bounty_base 220 and "
+	"bounty_worth_mult 0.22 (x2.2); worth = the price of the active family (free_tank_price for a free tier 0 starter) + the fees paid on it + the prices of old-path upgrades; "
+	"tank_sell_frac 0.6 (an owned, not active, not last tank sells for 60 % of its real price + fees paid, a free starter for its fees only); free_tank_price 600.")
 INCOME = {"wave_gold": 3.5, "bounty_base": 2.2, "bounty_worth_mult": 2.2}
 
 
@@ -208,6 +217,7 @@ class Ctx:
 		self.checks = []              # lines of "To check by hand" (detected during the conversion)
 		self.notdone = []             # lines of "Not done by the converter" (detected)
 		self.income_shifted = False
+		self.kit_missing = False
 
 	def check(self, s: str) -> None:
 		if s not in self.checks:
@@ -363,6 +373,9 @@ def kit_effects(c: Ctx, tid: str, step_no: int, draft_steps: list) -> dict:
 	for k in kits:
 		kd = c.files.get("kits/%s.json" % k)
 		if kd is None:
+			c.kit_missing = True
+			if not any(f.startswith("kits/") for f in c.files):
+				continue   # no kit files at all (retired after the flip): the caller keeps the old step's visual content
 			c.note("%s step %d: kit %s missing in the data dir, its visual content is skipped" % (tid, step_no, k))
 			continue
 		for p in kd.get("model_parts", []):
@@ -391,7 +404,7 @@ def kit_effects(c: Ctx, tid: str, step_no: int, draft_steps: list) -> dict:
 	return out
 
 
-HULL_OWNED = ["id", "name", "tag", "xp", "fee", "armour", "hp", "mobility", "shape", "model", "model_parts", "note"]
+HULL_OWNED = ["id", "name", "tag", "xp", "fee", "armour", "hp", "mobility", "shape", "model", "model_parts", "estimated", "note"]
 
 
 def convert_hulls(c: Ctx, dt: dict, t: dict) -> None:
@@ -421,7 +434,18 @@ def convert_hulls(c: Ctx, dt: dict, t: dict) -> None:
 			step["xp"], step["fee"] = xp, fee
 			step["armour"] = arm
 			step["hp"] = hp
+			c.kit_missing = False
 			step.update(kit_effects(c, tid, no, steps_in))
+			old_step = existing[i] if i < len(existing) else {}
+			if c.kit_missing:   # the kit files are gone (retired after the flip): keep the visual content of an earlier conversion
+				for k in ("mobility", "shape", "model", "model_parts"):
+					if k not in step and k in old_step:
+						step[k] = copy.deepcopy(old_step[k])
+			if (tid, no) in HULL_SPEED:
+				step.setdefault("mobility", {})["speed_mult"] = HULL_SPEED[(tid, no)]
+				step["estimated"] = ["mobility.speed_mult"]
+			if (tid, no) in HULL_MODEL:
+				step.setdefault("model", {}).update(HULL_MODEL[(tid, no)])
 		if note:
 			step["note"] = note
 		# keep the keys this converter does not own from an earlier conversion / hand edits
@@ -431,10 +455,13 @@ def convert_hulls(c: Ctx, dt: dict, t: dict) -> None:
 			if k not in HULL_OWNED:
 				merged[k] = v
 		hulls.append(merged)
-		if note and re.search(r"speed", note, re.I) and "mobility" not in merged:
+		if note and re.search(r"speed", note, re.I) and "speed_mult" not in merged.get("mobility", {}):
 			c.not_done("**%s hull step %d \"%s\"**: the draft note says \"%s\"; no `mobility` was written (the draft gives no number)." % (tid, no, name, note))
 		# stand-ins
-		if model == "new":
+		if model == "new" and (tid, no) in HULL_MODEL:
+			c.standins.append("- **%s hull step %d \"%s\"**: no new model; `model.hull` is wired to the existing variants part `Hull_%s` (the Sherman hull; the turret keeps the M10 ring "
+				"height, the hit box stays the M10 hull's)." % (tid, no, name, HULL_MODEL[(tid, no)]["hull"]))
+		elif model == "new":
 			c.standins.append("- **%s hull step %d \"%s\"**: the draft wants a new model part; shown instead: %s." % (
 				tid, no, name, "no visible change (numbers only; e.g. the roof raise is not drawn)" if "roof kit" in name.lower()
 				else "the family's base hull (the nearest existing hull part of the variants glb, see `VariantAssembly`)"
@@ -654,8 +681,11 @@ def convert_economy(c: Ctx) -> None:
 	e["tank_sell_frac"] = d.SELL_FRAC
 	e["free_tank_price"] = d.T0_FEE_BASE
 	e.pop("tier_unlock_min", None)
-	if "tier_unlock_min" in str(e.get("note", "")):
+	note = str(e.get("note", ""))
+	if "tier_unlock_min" in note and "is left out" not in note:
 		c.check("`economy.json` `note` still explains `tier_unlock_min` (the key is removed).")
+	if c.income_shifted and ECON_NOTE not in note:
+		e["note"] = (note + " " + ECON_NOTE).strip()
 	est = e.get("estimated", [])
 	if "tier_unlock_min" in est:
 		est.remove("tier_unlock_min")

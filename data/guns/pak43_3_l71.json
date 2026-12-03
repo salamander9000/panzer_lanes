@@ -2,10 +2,10 @@
   "id": "pak43_3_l71",
   "name": "8.8 cm PaK 43/3 L/71 (StuK 43/3)",
   "caliber_mm": 88,
-  "reload_s": 6.0,
+  "reload_s": 4.7,
   "shell_speed_mps": 315,
   "max_range_m": 50,
-  "damage": 160,
+  "damage": 200,
   "arcing": false,
   "min_elevation_deg": -8,
   "max_elevation_deg": 14,
@@ -18,7 +18,7 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": 224,
+      "pen_mm": 200,
       "pen_mm_table_ref": {
         "0": 233,
         "50": 214,
@@ -26,7 +26,8 @@
         "150": 171,
         "200": 152
       },
-      "damage_mult": 1.0
+      "damage_mult": 1.0,
+      "note": "pen_mm_table_ref is the pre-overhaul reference table (about 224 at 25 m); the game pen_mm 200 is the progression overhaul draft's value, flat (ADR 0045)."
     }
   },
   "historical": {
@@ -80,5 +81,5 @@
     "ammo.ap.pen_mm",
     "historical.reload_s"
   ],
-  "note": "Gun of the Jagdpanther (tier 3 first round, 2026-12-02). Ammo: Pzgr. 39/43 APCBC-HE only (the APCR and the Gr. 39/3 HL HEAT are not modelled). Pen table = Jentz vs RHA at 30 deg from vertical (the table the Tiger II's KwK 43 shares: same 88 x 822 R gun family); pen_mm 224 = mean of the converted 0 / 50 m rows (233 / 214). That is far above the other T3 guns (Panther 151, 90 mm 143, KwK 36 133): history, kept; the balancer decides. Damage 160 = the same 88 mm projectile as the KwK 36 (ADR 0032: calibre decides). Game shell speed 315 = 1,000 m/s x 0.316. Reload 6.0 s (real 7.5 s x 0.8: the same as the KwK 36 although the round is bigger; estimated). Dispersion = the KwK 36's. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+  "note": "Gun of the Jagdpanther (tier 3 first round, 2026-12-02). Ammo: Pzgr. 39/43 APCBC-HE only (the APCR and the Gr. 39/3 HL HEAT are not modelled). Pen table = Jentz vs RHA at 30 deg from vertical (the table the Tiger II's KwK 43 shares: same 88 x 822 R gun family); pen_mm 224 = mean of the converted 0 / 50 m rows (233 / 214). That is far above the other T3 guns (Panther 151, 90 mm 143, KwK 36 133): history, kept; the balancer decides. Damage 160 = the same 88 mm projectile as the KwK 36 (ADR 0032: calibre decides). Game shell speed 315 = 1,000 m/s x 0.316. Reload 6.0 s (real 7.5 s x 0.8: the same as the KwK 36 although the round is bigger; estimated). Dispersion = the KwK 36's. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 200, reload 4.7 s, default round ap; rounds: ap pen 200. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history)."
 }

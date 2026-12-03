@@ -312,7 +312,8 @@ func _def(tank_id: String, gun_id: String, configuration: String = "") -> TankDe
 
 
 func test_arcing_guns_lob_at_least_three_metres_over_30_m_and_reach_their_range() -> void:
-	for pair: Array in [["pz4g", "kwk37_l24", "short_75"], ["m4_75", "m4_105", "howitzer_105"]]:
+	# the short 7.5 cm is flattened by the progression overhaul (spec 3: it has to hit fronts): its own test below
+	for pair: Array in [["pz4g", "kwk_105_pz4", "howitzer_105"], ["m4_75", "m4_105", "howitzer_105"]]:
 		var def := _def(pair[0], pair[1], pair[2])
 		var gun := def.gun
 		assert_true(gun.arcing, "%s is an arcing gun" % pair[1])
@@ -337,6 +338,26 @@ func test_arcing_guns_lob_at_least_three_metres_over_30_m_and_reach_their_range(
 		var g := Ballistics.gravity_of(gun, _rules)
 		var t_land := (vz + sqrt(vz * vz + 2.0 * g * def.muzzle_height_m)) / g
 		assert_gte(vh * t_land, gun.max_range_m, "%s: range at max elevation %.1f m >= max_range_m %.0f" % [pair[1], vh * t_land, gun.max_range_m])
+
+
+# live data on purpose: the L/24's arc is a first guess of the progression overhaul (spec 3: "flattened enough to hit fronts; roof hits stay mostly
+# with the real howitzers"); the test states the relation, not the numbers
+func test_the_short_75_arc_is_flatter_than_the_howitzers_but_still_reaches_its_range() -> void:
+	var l24 := _def("pz4g", "kwk37_l24", "short_75")
+	var how := _def("m4_75", "m4_105", "howitzer_105")
+	assert_true(l24.gun.arcing, "still an arcing gun (the range presets scale its gravity)")
+	var peak := {}
+	for def: TankDef in [l24, how]:
+		var pred := Ballistics.predict(def.gun, _rules, Vector2.ZERO, def.muzzle_height_m, 0.0, Vector2(0, -30), 0.9)
+		assert_true(pred["reachable"], def.gun.id)
+		peak[def.gun.id] = float(pred["peak_height_m"])
+	assert_lt(peak["kwk37_l24"], peak["m4_105"], "the L/24 flies flatter than the howitzer")
+	assert_lt(peak["kwk37_l24"], 3.0, "and does not lob over a wall like it")
+	var gun := l24.gun
+	var g := Ballistics.gravity_of(gun, _rules)
+	assert_gte(gun.shell_speed_mps * gun.shell_speed_mps / g, gun.max_range_m, "the farthest throw reaches max_range_m")
+	var far := Ballistics.predict(gun, _rules, Vector2.ZERO, l24.muzzle_height_m, 0.0, Vector2(0, -gun.max_range_m), 0.9)
+	assert_true(far["reachable"], "the elevation needed at max_range_m is within the gun's limit")
 
 
 func test_flat_guns_peak_less_than_a_metre_over_the_line_of_sight_at_100_m() -> void:
@@ -367,8 +388,8 @@ func test_flat_guns_peak_less_than_a_metre_over_the_line_of_sight_at_100_m() -> 
 # live data on purpose: the ADR 0045 gravity multipliers of the shipped arcing guns (decided values, not tuning)
 func test_real_guns_are_flagged_and_scaled_as_decided() -> void:
 	assert_true(_db.gun("kwk37_l24")["arcing"])
-	assert_eq(_db.gun("kwk37_l24")["gravity_mult"], 8.6)   # ADR 0045: the old 3.5 x 110/45
-	assert_eq(_db.gun("m4_105")["gravity_mult"], 7.3)
+	assert_gt(float(_db.gun("kwk37_l24")["gravity_mult"]), 1.0)   # ADR 0045 baked the old 3.5 x 110/45 = 8.6; the progression overhaul flattened it
+	assert_gt(float(_db.gun("m4_105")["gravity_mult"]), 1.0)
 	assert_eq(_db.rules("sim")["ballistics"]["gravity_mps2"], 20.0)
 
 

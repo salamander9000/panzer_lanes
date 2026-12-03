@@ -3,7 +3,7 @@ extends GutTest
 ## sim/combat/ballistics.gd high arc, shell_aim.gd, gun.gd): the second composed def has the `deployed` block's numbers (range presets
 ## apply), a shell keeps the gun it was fired with, the shot goes to the aimed ground point (clamped to min / max range, no snapping to a
 ## tank), the high arc clears a 10 m obstacle the low arc hits, the landing scatter is a radius from the match rng.
-## Real data: Brummbär (stuh43_150: reach 25-100 m, gravity 20 x 2.8, 80 m/s, damage 280 x 0.6, reload 7 x 1.5, scatter 4 m per 100 m)
+## Real data (live data on purpose; the damage / reload are read from the files, the block holds multipliers): Brummbär (stuh43_150: reach 25-100 m, gravity 20 x 2.8, 80 m/s, damage x 0.6, reload x 1.5, scatter 4 m per 100 m)
 ## on `duel_arena`: tank 0 at (0, 60) facing north (-z), its muzzle 2.42 m ahead; tank 1 an m4_75 parked away.
 
 const MUZZLE_Z := 60.0 - 2.42
@@ -23,6 +23,11 @@ func after_each() -> void:
 
 func _rules(preset: String = "short") -> SimRules:
 	return SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"), RangePresets.scale_of(_db, preset), RangePresets.arc_gravity_mult_of(_db, preset), RangePresets.sight_scale_of(_db, preset))
+
+
+## The Brummbär's mobile reload: the gun file's x the tank's reload share.
+func _mobile_reload() -> float:
+	return float(_db.gun("stuh43_150")["reload_s"]) * float(_db.tank("brummbaer").get("reload_mult", 1.0))
 
 
 func _deployed_def(preset: String = "short") -> TankDef:
@@ -86,8 +91,8 @@ func test_the_composed_def_has_the_blocks_values() -> void:
 	assert_eq(g.max_range_m, float(b["max_range_m"]))
 	assert_eq(g.min_range_m, float(b["min_range_m"]))
 	assert_eq(g.high_arc, true)
-	assert_almost_eq(g.damage, 280.0 * float(b["damage_mult"]), 1e-9)
-	assert_almost_eq(g.reload_s, 7.0 * float(b["reload_mult"]), 1e-9)
+	assert_almost_eq(g.damage, float(_db.gun("stuh43_150")["damage"]) * float(b["damage_mult"]), 1e-9)
+	assert_almost_eq(g.reload_s, _mobile_reload() * float(b["reload_mult"]), 1e-9)
 	assert_eq(g.splash_radius_m, float(b["splash_radius_m"]))
 	assert_eq(g.splash_damage_frac, float(b["splash_damage_frac"]))
 	assert_eq(g.reveal_s, float(b["reveal_s"]))
@@ -120,7 +125,7 @@ func test_a_gun_without_the_block_stays_mobile_when_asked_deployed() -> void:
 
 func test_the_crew_reload_skill_applies_to_the_deployed_gun() -> void:
 	var d := TankDef.compose(_db, "brummbaer", {}, _rules(), 1.0, {"fast_loader": 1}, null, true)
-	assert_almost_eq(d.gun.reload_s, 7.0 * 1.5 * 0.96, 1e-9)
+	assert_almost_eq(d.gun.reload_s, _mobile_reload() * float(_db.gun("stuh43_150")["deployed"]["reload_mult"]) * 0.96, 1e-9)
 
 
 func test_range_presets_scale_the_deployed_range() -> void:

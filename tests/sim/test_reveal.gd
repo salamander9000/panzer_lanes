@@ -92,7 +92,7 @@ func test_a_second_shot_renews_the_reveal() -> void:
 	var t := m.state.tanks[0]
 	_fire(m, Vector2(0, 0))
 	var first := t.revealed_until_tick
-	_idle(m, 400)   # reload 10.5 s
+	_idle(m, int(ceil(t.reload_left_s * 30.0)) + 1)   # the deployed reload (the data's numbers, whatever they are)
 	assert_false(Vision.is_revealed(m.state, t))
 	_fire(m, Vector2(0, 0))
 	assert_gt(t.revealed_until_tick, first)

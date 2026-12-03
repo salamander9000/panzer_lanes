@@ -5,7 +5,7 @@
   "nation": "germany",
   "role": "td",
   "tier": 2,
-  "hp": 600,
+  "hp": 540,
   "mobility": {
     "max_fwd_mps": 10.5,
     "max_rev_mps": 4.2,
@@ -36,26 +36,7 @@
     "gun_arc_deg": 12
   },
   "gun": "kwk40_l48",
-  "price": 2200,
-  "upgrades": {
-    "kits": [
-      {
-        "kit": "pz4_front_plates",
-        "price": 250
-      },
-      {
-        "kit": "pz4_schuerzen",
-        "price": 300
-      }
-    ],
-    "engines": [
-      {
-        "engine": "pz4_hl120_tune",
-        "price": 250,
-        "requires": null
-      }
-    ]
-  },
+  "price": 1700,
   "configurations": [
     {
       "id": "long_75",
@@ -71,7 +52,32 @@
           "gun": "kwk40_l48",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "slot": "stock",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "apcr",
+              "xp": 30,
+              "fee": 140
+            }
+          ]
+        },
+        {
+          "gun": "kwk42_l70",
+          "price": 260,
+          "requires": null,
+          "xp": 90,
+          "fee": 260,
+          "slot": "upgrade",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "apcr",
+              "xp": 30,
+              "fee": 140
+            }
+          ]
         }
       ],
       "model": {
@@ -83,20 +89,21 @@
         "muzzle": {
           "barrel_length_m": 4.36
         }
-      }
+      },
+      "slot": "stock"
     }
   ],
   "armour": {
     "front": {
-      "mm": 60,
+      "mm": 48,
       "slope_deg": 50
     },
     "side": {
-      "mm": 30,
+      "mm": 34,
       "slope_deg": 15
     },
     "rear": {
-      "mm": 20,
+      "mm": 19,
       "slope_deg": 20
     },
     "roof_mm": 20
@@ -171,7 +178,82 @@
     "price",
     "gun_arc_deg",
     "armour (blend)",
-    "abilities.E"
+    "abilities.E",
+    "hulls"
   ],
-  "note": "Historical: Jagdpanzer IV / Sd.Kfz. 162 with the 7.5 cm PaK 39 L/48 (Dec 1943 - Nov 1944, the L/70 IV/70 is not this fit; the PaK 39 has the same ballistics as the KwK 40 L/48, so data/guns/kwk40_l48.json is reused). Casemate, no turret box, gun arc 12 deg each side (12 left / 10 right in sources). Game armour = the real front: superstructure 60 @ 50, upper hull 60 @ 45, lower hull 50 @ 45-55 (Achtung Panzer, Panzernet; later production 80 mm, not used), sides superstructure 30 @ 30 / hull 30 @ 0 -> 30 @ 15, rear 20 @ 35 / 20 @ 11 -> 20 @ 20, roof 20. Hit box measured off the published dimensions (estimated): hull 6.85 x 2.88, superstructure roof 1.75 (the 1.85 m overall includes the commander's cupola), front leans from 0.5 m up to 1.45 m behind the nose at the roof (two sloped plates), gun axis ~1.25 m. The muzzle: the earlier 5.0 m estimate (8.44 m with gun) was replaced by the drawing-measured 4.36 m (see the model note at the end; the tank's own shape.muzzle beats the gun file's 4.12 m through the configuration rule, B105). hp 600, mobility and kit / engine list as the Pz IV G it is built on. E smoke_dischargers: the proposal's suggestion (the Jagdpanzer IV carried Nebelkerzen racks, not a launcher; a game choice). Model (models-t2, ADR 0038): Hull_jagdpanzer_iv / Turret_jagdpanzer_iv (gun mount 0.19 m right of the centre line, not simulated) / Gun_kwk40_l48_jagdpanzer_iv in pz4g_variants.glb; shape measured on the drawing-built model (design/models/jagdpanzer_iv/README.md): hull 6.0 x 2.88 x 1.87 (the published 6.85 m is the length with the gun), muzzle 4.36 m ahead of the hull centre at 1.45 m with the double-baffle muzzle brake every reference shows (replaces the 5.0 estimate). Own tank family since the split (ADR 0026 amendment 2026-12-01; it was a configuration of pz4g): tier 2 TD, price 2200 = the Pz IV G's 1500 + the old conversion price 700 (estimated, no balancing), one configuration long_75 (stock, price 0); the Pz IV G's kits (front plates 250, Schürzen 300) and engine tune (250) stay buyable here at the same prices. The model stays in the Pz IV variants glb (models.json jagdpanzer_iv -> pz4g.glb)."
+  "note": "Historical: Jagdpanzer IV / Sd.Kfz. 162 with the 7.5 cm PaK 39 L/48 (Dec 1943 - Nov 1944, the L/70 IV/70 is not this fit; the PaK 39 has the same ballistics as the KwK 40 L/48, so data/guns/kwk40_l48.json is reused). Casemate, no turret box, gun arc 12 deg each side (12 left / 10 right in sources). Game armour = the real front: superstructure 60 @ 50, upper hull 60 @ 45, lower hull 50 @ 45-55 (Achtung Panzer, Panzernet; later production 80 mm, not used), sides superstructure 30 @ 30 / hull 30 @ 0 -> 30 @ 15, rear 20 @ 35 / 20 @ 11 -> 20 @ 20, roof 20. Hit box measured off the published dimensions (estimated): hull 6.85 x 2.88, superstructure roof 1.75 (the 1.85 m overall includes the commander's cupola), front leans from 0.5 m up to 1.45 m behind the nose at the roof (two sloped plates), gun axis ~1.25 m. The muzzle: the earlier 5.0 m estimate (8.44 m with gun) was replaced by the drawing-measured 4.36 m (see the model note at the end; the tank's own shape.muzzle beats the gun file's 4.12 m through the configuration rule, B105). hp 600, mobility and kit / engine list as the Pz IV G it is built on. E smoke_dischargers: the proposal's suggestion (the Jagdpanzer IV carried Nebelkerzen racks, not a launcher; a game choice). Model (models-t2, ADR 0038): Hull_jagdpanzer_iv / Turret_jagdpanzer_iv (gun mount 0.19 m right of the centre line, not simulated) / Gun_kwk40_l48_jagdpanzer_iv in pz4g_variants.glb; shape measured on the drawing-built model (design/models/jagdpanzer_iv/README.md): hull 6.0 x 2.88 x 1.87 (the published 6.85 m is the length with the gun), muzzle 4.36 m ahead of the hull centre at 1.45 m with the double-baffle muzzle brake every reference shows (replaces the 5.0 estimate). Own tank family since the split (ADR 0026 amendment 2026-12-01; it was a configuration of pz4g): tier 2 TD, price 2200 = the Pz IV G's 1500 + the old conversion price 700 (estimated, no balancing), one configuration long_75 (stock, price 0); the Pz IV G's kits (front plates 250, Schürzen 300) and engine tune (250) stay buyable here at the same prices. The model stays in the Pz IV variants glb (models.json jagdpanzer_iv -> pz4g.glb). Progression overhaul (2026-12-03): kits are hull steps now (`hulls`) and engines are gone as upgrades; kit and engine mentions above are history.",
+  "hulls": [
+    {
+      "id": "hull_1",
+      "name": "Early hull, 60 mm",
+      "tag": "real",
+      "note": "Jan-May 1944"
+    },
+    {
+      "id": "hull_2",
+      "name": "Late hull, 80 mm",
+      "tag": "real",
+      "xp": 60,
+      "fee": 200,
+      "armour": {
+        "front": {
+          "mm": 61,
+          "slope_deg": 50
+        },
+        "side": {
+          "mm": 34,
+          "slope_deg": 15
+        },
+        "rear": {
+          "mm": 19,
+          "slope_deg": 20
+        },
+        "roof_mm": 20
+      },
+      "hp": 600,
+      "note": "From May 1944"
+    },
+    {
+      "id": "hull_3",
+      "name": "Schürzen",
+      "tag": "real",
+      "xp": 30,
+      "fee": 140,
+      "armour": {
+        "front": {
+          "mm": 61,
+          "slope_deg": 50
+        },
+        "side": {
+          "mm": 42,
+          "slope_deg": 15
+        },
+        "rear": {
+          "mm": 19,
+          "slope_deg": 20
+        },
+        "roof_mm": 20
+      },
+      "hp": 660,
+      "mobility": {
+        "speed_mult": 0.95,
+        "accel_mult": 0.9
+      },
+      "shape": {
+        "hull": {
+          "width_m": 3.33
+        },
+        "turret": {
+          "width_m": 2.55,
+          "length_m": 3.05,
+          "box_offset_m": -0.37
+        }
+      },
+      "model_parts": [
+        "schuerzen_hull",
+        "schuerzen_turret"
+      ],
+      "note": "Side skirts"
+    }
+  ]
 }

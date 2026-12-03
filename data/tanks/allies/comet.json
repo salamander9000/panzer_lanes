@@ -5,7 +5,7 @@
   "nation": "uk",
   "role": "medium",
   "tier": 3,
-  "hp": 750,
+  "hp": 680,
   "mobility": {
     "max_fwd_mps": 12.0,
     "max_rev_mps": 4.8,
@@ -43,7 +43,7 @@
     "casemate": false
   },
   "gun": "qf77_hv",
-  "price": 2400,
+  "price": 2600,
   "configurations": [
     {
       "id": "gun_77",
@@ -59,7 +59,32 @@
           "gun": "qf77_hv",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "slot": "stock",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "apds",
+              "xp": 50,
+              "fee": 210
+            }
+          ]
+        },
+        {
+          "gun": "qf95_how",
+          "price": 310,
+          "requires": null,
+          "xp": 90,
+          "fee": 310,
+          "slot": "option",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "heat",
+              "xp": 50,
+              "fee": 210
+            }
+          ]
         }
       ],
       "shape": {
@@ -67,12 +92,13 @@
           "barrel_length_m": 4.01
         }
       },
-      "note": "The one built fit: the QF 77 mm HV (data/guns/qf77_hv.json). E moving_fire (the brief's choice; the roster draft said stabilizer: same numbers and lock group in abilities.json, moving_fire is the one for tanks without a gyro, which the Comet was)."
+      "note": "The one built fit: the QF 77 mm HV (data/guns/qf77_hv.json). E moving_fire (the brief's choice; the roster draft said stabilizer: same numbers and lock group in abilities.json, moving_fire is the one for tanks without a gyro, which the Comet was).",
+      "slot": "stock"
     }
   ],
   "armour": {
     "front": {
-      "mm": 76,
+      "mm": 75,
       "slope_deg": 0
     },
     "side": {
@@ -83,7 +109,7 @@
       "mm": 30,
       "slope_deg": 0
     },
-    "roof_mm": 20
+    "roof_mm": 22
   },
   "historical": {
     "variant": "Tank, Cruiser, Comet I (A34), 77 mm HV, from Sep 1944 (about 1,200 built, 11th Armoured Division from Dec 1944); Cromwell-derived with a new welded hull, a Christie-type suspension with return rollers and an electrically traversed turret with a cast mantlet",
@@ -177,7 +203,63 @@
     "mobility",
     "turret.traverse_dps",
     "armour",
-    "historical.dimensions_m.hull_roof_height"
+    "historical.dimensions_m.hull_roof_height",
+    "hulls"
   ],
-  "note": "Tier 3 first round 2026-12-02. Tier 3 medium (family comet), UK: the Allies' only T3 medium. One built configuration gun_77 (stock, E moving_fire); nothing planned. No kits, engines or upgrades were added this round. Game values (estimated): hp 750 (tier 3 medium; the 35.6 t cruiser has thin plates), price 2400, mobility 12.0 m/s (47 km/h x 0.9: a little above the Sherman's 11.5 and below the Crusader's 12.5, as the Comet is the Cromwell's heavier derivative), turn 58 / 48, accel 5.0, turret traverse 40 (real 15 deg/s: 360 deg in 24 s, the Pz IV's 16 -> 40 mapping). Armour: the 76 mm vertical driver's plate dominates; the front is thin: every gun of the T3 roster penetrates the 76 mm plate (even the L/48's 117), as the 29th Armoured Brigade found in the war. Hit boxes are first estimates from the published dimensions (the modeller replaces them): hull 6.55 x 3.05 x 1.65 m; the front is the Cromwell step: a sloped nose plate rising to a shelf at 0.95 m, then the vertical driver's plate 0.55 m behind the nose, the rear left vertical; turret box 3.0 x 2.4 x 0.8 on a 1.65 m ring (pivot 0, box 0.2 m behind it), muzzle 4.4 m from the pivot (hull nose 3.275 + 1.11 m overhang) at 2.0 m. Shape measured from the model 2026-12-03 (design/models/comet/README.md). Researched: armour (several sources, small disagreements noted in historical), weight, engine, speed (47 vs 52 km/h), traverse, elevation, ammo, dimensions."
+  "note": "Tier 3 first round 2026-12-02. Tier 3 medium (family comet), UK: the Allies' only T3 medium. One built configuration gun_77 (stock, E moving_fire); nothing planned. No kits, engines or upgrades were added this round. Game values (estimated): hp 750 (tier 3 medium; the 35.6 t cruiser has thin plates), price 2400, mobility 12.0 m/s (47 km/h x 0.9: a little above the Sherman's 11.5 and below the Crusader's 12.5, as the Comet is the Cromwell's heavier derivative), turn 58 / 48, accel 5.0, turret traverse 40 (real 15 deg/s: 360 deg in 24 s, the Pz IV's 16 -> 40 mapping). Armour: the 76 mm vertical driver's plate dominates; the front is thin: every gun of the T3 roster penetrates the 76 mm plate (even the L/48's 117), as the 29th Armoured Brigade found in the war. Hit boxes are first estimates from the published dimensions (the modeller replaces them): hull 6.55 x 3.05 x 1.65 m; the front is the Cromwell step: a sloped nose plate rising to a shelf at 0.95 m, then the vertical driver's plate 0.55 m behind the nose, the rear left vertical; turret box 3.0 x 2.4 x 0.8 on a 1.65 m ring (pivot 0, box 0.2 m behind it), muzzle 4.4 m from the pivot (hull nose 3.275 + 1.11 m overhang) at 2.0 m. Shape measured from the model 2026-12-03 (design/models/comet/README.md). Researched: armour (several sources, small disagreements noted in historical), weight, engine, speed (47 vs 52 km/h), traverse, elevation, ammo, dimensions.",
+  "hulls": [
+    {
+      "id": "hull_1",
+      "name": "Cromwell-level front",
+      "tag": "real",
+      "note": "64-76 mm"
+    },
+    {
+      "id": "hull_2",
+      "name": "Comet hull",
+      "tag": "real",
+      "xp": 50,
+      "fee": 210,
+      "armour": {
+        "front": {
+          "mm": 90,
+          "slope_deg": 0
+        },
+        "side": {
+          "mm": 32,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 30,
+          "slope_deg": 0
+        },
+        "roof_mm": 22
+      },
+      "hp": 750
+    },
+    {
+      "id": "hull_3",
+      "name": "Appliqué front",
+      "tag": "real",
+      "xp": 90,
+      "fee": 310,
+      "armour": {
+        "front": {
+          "mm": 105,
+          "slope_deg": 0
+        },
+        "side": {
+          "mm": 40,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 32,
+          "slope_deg": 0
+        },
+        "roof_mm": 22
+      },
+      "hp": 830,
+      "note": "As on the up-armoured Cromwells"
+    }
+  ]
 }

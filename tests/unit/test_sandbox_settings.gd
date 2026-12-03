@@ -489,7 +489,7 @@ func test_configuration_list_maps_legacy_e_ids_and_marks_planned() -> void:
 	assert_eq(by_id["howitzer_105"]["e"], "demolition_shot", "demo_shot is the legacy spelling")
 	assert_true(by_id["firefly"]["planned"])
 	assert_false(by_id["firefly"]["selectable"])
-	assert_eq(by_id["gun_76"]["e"], "hvap", "apcr_burst mapped")
+	assert_eq(by_id["gun_76"]["e"], "stabilizer", "HVAP is a round of the 76 mm now (progression overhaul); the apcr_burst legacy id is mapped in test_data_abilities")
 
 
 func test_tank_readout_shows_the_composed_tank() -> void:

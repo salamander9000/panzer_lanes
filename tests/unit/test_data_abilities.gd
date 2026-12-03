@@ -102,7 +102,7 @@ func test_the_live_data_loads_and_every_tank_e_resolves() -> void:
 	assert_eq(db.load_dir("res://data"), PackedStringArray())
 	var rules := SimRules.from_dicts(db.rules("sim"), db.rules("armour"))
 	assert_eq(TankDef.compose(db, "m4_75", {}, rules).ability_e, "stabilizer", "the stock configuration's E")
-	assert_eq(TankDef.compose(db, "m4_75", {"configuration": "gun_76"}, rules).ability_e, "hvap")
+	assert_eq(TankDef.compose(db, "m4_75", {"configuration": "gun_76"}, rules).ability_e, "stabilizer", "HVAP is a round of the 76 mm now, its E is the placeholder (progression overhaul)")
 	assert_eq(TankDef.compose(db, "m4_75", {}, rules).ability_q, "smoke_screen")
 	assert_eq(TankDef.compose(db, "pz4g", {}, rules).ability_e, "quick_lay")
 	assert_eq(TankDef.compose(db, "pz4g", {"configuration": "long_75"}, rules).ability_e, "vision_port_shot")

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tests of tools/progression_convert.py (run: python3 tools/progression_convert_test.py). Reads data/, writes only to a temp dir."""
+"""Tests of tools/progression_convert.py (run: python3 tools/progression_convert_test.py). Reads the frozen pre-overhaul data
+(tests/fixtures/data_snapshot/: `data/` was converted in place by tu-content, so the live data is no longer a converter input), writes only to a temp dir."""
 import os
 import sys
 import tempfile
@@ -13,7 +14,7 @@ class ConvertTest(unittest.TestCase):
 	@classmethod
 	def setUpClass(cls):
 		cls.draft = pc.load_draft(pc.DRAFT_PATH)
-		cls.src = os.path.join(pc.ROOT, "data")
+		cls.src = os.path.join(pc.ROOT, "tests", "fixtures", "data_snapshot")
 		cls.c = pc.convert(cls.draft, cls.src)
 
 	def test_idempotent_and_input_untouched(self):
@@ -85,8 +86,25 @@ class ConvertTest(unittest.TestCase):
 		for h in ("## Model stand-ins", "## To check by hand", "## Not done by the converter"):
 			self.assertIn(h, txt)
 		self.assertIn("pz3 `gun_50`", txt)
-		self.assertIn("costs speed", txt.lower())
-		self.assertIn("tier_unlock_min", txt)
+		self.assertNotIn("costs speed", txt.lower(), "the speed penalties are data now (HULL_SPEED)")
+
+	def test_speed_penalties_and_m36_hull_model(self):
+		bb = self.c.files["tanks/germany/brummbaer.json"]["hulls"]
+		self.assertEqual([h.get("mobility", {}).get("speed_mult") for h in bb], [None, 0.95, 0.90])
+		self.assertIn("mobility.speed_mult", bb[1]["estimated"])
+		self.assertEqual(self.c.files["tanks/allies/churchill.json"]["hulls"][2]["mobility"], {"speed_mult": 0.90})
+		m36 = self.c.files["tanks/allies/m36.json"]["hulls"]
+		self.assertEqual([h.get("model") for h in m36], [None, {"hull": "m4a1"}, {"hull": "m4a1"}])
+
+	def test_economy_note_gets_the_income_sentence_once(self):
+		self.assertIn(pc.ECON_NOTE, self.c.files["economy.json"]["note"])
+		self.assertEqual(self.c.files["economy.json"]["note"].count(pc.ECON_NOTE), 1)
+
+	def test_rerun_on_flipped_live_data_keeps_the_visual_content(self):
+		# the kit files are gone from data/: a re-run must not drop what the kits gave the hull steps
+		live = pc.convert(self.draft, os.path.join(pc.ROOT, "data"))
+		self.assertEqual(pc.changed_files(live), [])
+		self.assertEqual(live.files["tanks/allies/m4_75.json"]["hulls"][2]["model"], {"hull": "m4a2"})
 
 	def test_hull_step_1_carries_no_stats(self):
 		for p, t in self.c.files.items():

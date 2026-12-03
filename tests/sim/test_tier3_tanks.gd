@@ -69,9 +69,16 @@ func test_each_family_has_exactly_one_stock_configuration_with_its_gun() -> void
 				stock += 1
 				assert_eq(int(c["price"]), 0, "%s: the stock configuration is free" % id)
 		assert_eq(stock, 1, "%s has one stock configuration" % id)
-		assert_eq(str(_db.tank(id)["gun"]), GUNS[id], "%s top-level gun" % id)
+		# the progression overhaul starts some of them on an earlier gun (Pershing 76, M36 3-inch, Jagdpanther 7.5 cm L/70) and unlocks the named one:
+		# the stock gun is the top-level gun and what composes; the named gun is on the line of a configuration
+		var stock_gun := TankDef.stock_gun_id(_db.tank(id))
+		assert_eq(str(_db.tank(id)["gun"]), stock_gun, "%s top-level gun is the stock gun" % id)
 		var def := TankDef.compose(_db, id, {}, rules)
-		assert_eq(def.gun.id, GUNS[id], "%s composes with its gun" % id)
+		assert_eq(def.gun.id, stock_gun, "%s composes with its stock gun" % id)
+		var on_line := false
+		for c: Dictionary in _db.tank(id)["configurations"]:
+			on_line = on_line or Array(TankConfigs.gun_ids(c)).has(GUNS[id])
+		assert_true(on_line, "%s: %s is on its gun line" % [id, GUNS[id]])
 		assert_eq(def.role, ROLES[id])
 		assert_eq(TankDef.check_loadout(_db, id, {}), PackedStringArray(), "%s default loadout is valid" % id)
 

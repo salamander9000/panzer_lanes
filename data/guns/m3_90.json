@@ -2,7 +2,7 @@
   "id": "m3_90",
   "name": "90 mm Gun M3",
   "caliber_mm": 90,
-  "reload_s": 5.5,
+  "reload_s": 4.0,
   "shell_speed_mps": 255,
   "max_range_m": 50,
   "damage": 170,
@@ -18,7 +18,7 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": 143,
+      "pen_mm": 140,
       "pen_mm_table_ref": {
         "0": 146,
         "50": 139,
@@ -29,7 +29,7 @@
       "damage_mult": 1.0
     },
     "apcr": {
-      "pen_mm": 263,
+      "pen_mm": 195,
       "pen_mm_table_ref": {
         "0": 272,
         "50": 254,
@@ -37,7 +37,11 @@
         "150": 198,
         "200": 172
       },
-      "damage_mult": 1.0
+      "damage_mult": 0.882,
+      "kind": "ap",
+      "name": "HVAP",
+      "tag": "real",
+      "note": "pen_mm_table_ref is the pre-overhaul reference table (about 263 at 25 m); the game pen_mm 195 is the progression overhaul draft's value, flat (ADR 0045)."
     }
   },
   "historical": {
@@ -96,5 +100,5 @@
     "historical.pen_mm_by_m",
     "historical.apcr_pen_mm_by_m"
   ],
-  "note": "Gun of the M26 Pershing and the M36 Jackson (tier 3 first round, 2026-12-02); one file for both mounts, each tank file carries its own barrel length in shape.muzzle (this file sets none; precedence configuration > gun file > tank). ap = M82 APCBC-T (pen_mm 143 = mean of the converted 0 / 50 m rows 146 / 139: between the 76 mm M1A1's 108 and the Panther's 151), apcr = T30E16 HVAP (pen_mm 263 = mean of 272 / 254), loaded only by the hvap ability (the Pershing's E; the M36's E is precision_shot, so its apcr stays unused). default_ammo ap. Damage 170: between the 88 mm's 160 and the 95 mm howitzer's 180 (ADR 0032: calibre decides the damage; the M82 shell weighs 10.9 kg against the 88's 10.2). Game shell speed 255 = 814 m/s x 0.316. Reload 5.5 s (real 7.5 x 0.73, in step with the KwK 36's 8.0 -> 6.0). Dispersion as the 88s'. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+  "note": "Gun of the M26 Pershing and the M36 Jackson (tier 3 first round, 2026-12-02); one file for both mounts, each tank file carries its own barrel length in shape.muzzle (this file sets none; precedence configuration > gun file > tank). ap = M82 APCBC-T (pen_mm 143 = mean of the converted 0 / 50 m rows 146 / 139: between the 76 mm M1A1's 108 and the Panther's 151), apcr = T30E16 HVAP (pen_mm 263 = mean of 272 / 254), an unlockable round of the 90 mm gun line on the Pershing and the M36 since the progression overhaul (no ability loads it any more). default_ammo ap. Damage 170: between the 88 mm's 160 and the 95 mm howitzer's 180 (ADR 0032: calibre decides the damage; the M82 shell weighs 10.9 kg against the 88's 10.2). Game shell speed 255 = 814 m/s x 0.316. Reload 4.0 s (the progression overhaul draft; it was 5.5, real 7.5 x 0.73). Dispersion as the 88s'. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 170, reload 4.0 s, default round ap; rounds: ap pen 140, apcr pen 195 x0.882. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history)."
 }

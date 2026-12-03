@@ -2,10 +2,10 @@
   "id": "qf77_hv",
   "name": "QF 77 mm HV (Mk II)",
   "caliber_mm": 77,
-  "reload_s": 3.8,
+  "reload_s": 3.1,
   "shell_speed_mps": 250,
   "max_range_m": 50,
-  "damage": 100,
+  "damage": 135,
   "arcing": false,
   "min_elevation_deg": -12,
   "max_elevation_deg": 20,
@@ -18,7 +18,7 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": 143,
+      "pen_mm": 140,
       "pen_mm_table_ref": {
         "0": 148,
         "50": 138,
@@ -26,7 +26,15 @@
         "150": 112,
         "200": 100
       },
-      "damage_mult": 1.0
+      "damage_mult": 1.0,
+      "note": "pen_mm_table_ref is the pre-overhaul reference table (about 143 at 25 m); the game pen_mm 140 is the progression overhaul draft's value, flat (ADR 0045)."
+    },
+    "apds": {
+      "kind": "ap",
+      "name": "Discarding sabot",
+      "tag": "real",
+      "pen_mm": 178,
+      "damage_mult": 0.889
     }
   },
   "historical": {
@@ -80,7 +88,9 @@
     "ammo.ap.damage_mult",
     "ammo.ap.pen_mm",
     "historical.reload_s",
-    "historical.pen_mm_by_m"
+    "historical.pen_mm_by_m",
+    "ammo.apds.pen_mm",
+    "ammo.apds.damage_mult"
   ],
-  "note": "Gun of the Comet (tier 3 first round, 2026-12-02). APCBC only (APDS and HE not modelled). Pen: a British 30 deg table (120 mm at 500 yd) interpolated to metres and converted x1.155; pen_mm 143 = mean of the 0 / 50 m rows (148 / 138): between the 76 mm M1A1 (108) and the Panther's L/70 (151), which fits the history (Wikipedia / Tank Museum: the 77 mm HV is about the 90 mm M3 with M82, below the L/70). Game shell speed 250 = 785 m/s x 0.316 (as the 76 mm). Reload 3.8 s and the 76 mm's dispersion (estimated, no rate of fire found). Damage 100 like every 75 / 76 / 77 mm gun. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+  "note": "Gun of the Comet (tier 3 first round, 2026-12-02). APCBC only (APDS and HE not modelled). Pen: a British 30 deg table (120 mm at 500 yd) interpolated to metres and converted x1.155; pen_mm 143 = mean of the 0 / 50 m rows (148 / 138): between the 76 mm M1A1 (108) and the Panther's L/70 (151), which fits the history (Wikipedia / Tank Museum: the 77 mm HV is about the 90 mm M3 with M82, below the L/70). Game shell speed 250 = 785 m/s x 0.316 (as the 76 mm). Reload 3.8 s and the 76 mm's dispersion (estimated, no rate of fire found). Damage 100 like every 75 / 76 / 77 mm gun. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 135, reload 3.1 s, default round ap; rounds: ap pen 140, apds pen 178 x0.889. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history)."
 }

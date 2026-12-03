@@ -172,6 +172,8 @@ func test_the_hull_pivots_only_when_deployed() -> void:
 func test_no_fire_while_deploying_or_packing_but_deployed_fires_its_gun() -> void:
 	var m := _m()
 	var t := m.state.tanks[0]
+	var mobile_reload := t.def.gun.reload_s   # live data on purpose: the gun's reload x the tank's share, whatever the numbers are
+	var deployed_mult := float(_db.gun("stuh43_150")["deployed"]["reload_mult"])
 	var aim := Vector2(0, 0)
 	var shots := 0
 	_step(m, _cmd("E", 0.0, 0.0, aim, true))
@@ -186,7 +188,7 @@ func test_no_fire_while_deploying_or_packing_but_deployed_fires_its_gun() -> voi
 	var shell: ShellState = m.state.shells[0]
 	assert_true(shell.gun.deployed, "the shell carries the deployed gun")
 	assert_same(shell.gun, t.def.gun)
-	assert_almost_eq(t.reload_left_s, 7.0 * 1.5, 0.05, "the deployed reload is x1.5")
+	assert_almost_eq(t.reload_left_s, mobile_reload * deployed_mult, 0.05, "the deployed reload is the block's multiple of the mobile one")
 	# packing: loaded again, still no fire
 	t.reload_left_s = 0.0
 	_step(m, _cmd("E", 0.0, 0.0, aim, true))
@@ -272,16 +274,19 @@ func test_a_respawned_tank_is_mobile() -> void:
 func test_a_reload_in_progress_carries_over_as_a_fraction() -> void:
 	var m := _m()
 	var t := m.state.tanks[0]
-	t.reload_left_s = 7.0   # a fresh reload of the mobile gun (7 s)
+	var r := t.def.gun.reload_s   # the mobile reload (live data on purpose: any number > 3 s)
+	var k := float(_db.gun("stuh43_150")["deployed"]["reload_mult"])
+	assert_gt(r, 3.5, "the case needs a reload longer than the 3 s of deploying")
+	t.reload_left_s = r   # a fresh reload of the mobile gun
 	_step(m, _cmd("E"))
 	_run(m, DEPLOY_TICKS - 1)
 	assert_true(Abilities.is_deployed(t))
-	# 90 ticks (3 s) of counting down happened: 4/7 of the reload is left, now of the deployed 10.5 s
-	assert_almost_eq(t.reload_left_s, 4.0 / 7.0 * 10.5, 0.01)
+	# 90 ticks (3 s) of counting down happened: (r - 3) / r of the reload is left, now of the deployed r x k
+	assert_almost_eq(t.reload_left_s, (r - 3.0) / r * r * k, 0.01)
 	# and back: the fraction of the deployed reload left becomes that of the mobile one
-	t.reload_left_s = 5.25
+	t.reload_left_s = 0.5 * r * k
 	_step(m, _cmd("E"))
-	assert_almost_eq(t.reload_left_s, 0.5 * 7.0 - 0.0, 0.05, "packing: half of the deployed reload = half of the mobile one")
+	assert_almost_eq(t.reload_left_s, 0.5 * r, 0.05, "packing: half of the deployed reload = half of the mobile one")
 
 
 func test_the_hq_refuses_a_tank_change_while_not_mobile() -> void:

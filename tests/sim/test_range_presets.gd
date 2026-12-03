@@ -288,7 +288,8 @@ func _lob(preset: String, tank_id: String, gun_id: String, cfg: String, distance
 	return Ballistics.predict(def.gun, rules, Vector2(target_x - distance, 0), def.muzzle_height_m, deg_to_rad(90.0), Vector2(target_x, 0), 0.9, m.state)
 
 
-const _LOBBERS: Array = [["pz4g", "kwk37_l24", "short_75"], ["m4_75", "m4_105", "howitzer_105"], ["m4_75", "qf3in_how", ""]]
+# (the short 7.5 cm is flattened by the progression overhaul, spec 3: it no longer lobs over a wall, so it is not a lobber here)
+const _LOBBERS: Array = [["pz4g", "kwk_105_pz4", "howitzer_105"], ["m4_75", "m4_105", "howitzer_105"], ["m4_75", "qf3in_how", ""]]
 
 
 func test_arcing_gravity_is_baked_into_the_data_and_follows_the_reach_at_medium_and_long() -> void:
@@ -298,24 +299,25 @@ func test_arcing_gravity_is_baked_into_the_data_and_follows_the_reach_at_medium_
 	var how := {"gun": "m4_105", "configuration": "howitzer_105"}
 	var short_def := TankDef.compose(_db, "m4_75", how, _rules("short"))
 	var long_def := TankDef.compose(_db, "m4_75", how, _rules("long"))
-	assert_eq(short_def.gun.gravity_mult, 7.3, "short: the data (the old short preset's 3.0 x 110/45)")
-	assert_almost_eq(long_def.gun.gravity_mult, 7.3 * 0.5, 1e-9)
-	assert_eq(TankDef.compose(_db, "pz4g", {"gun": "kwk37_l24", "configuration": "short_75"}, _rules("short")).gun.gravity_mult, 8.6)
+	var how_g := float(_db.gun("m4_105")["gravity_mult"])   # live data on purpose: the baked value is the data's (it was 3.0 x 110/45 = 7.3)
+	assert_eq(short_def.gun.gravity_mult, how_g, "short: the data")
+	assert_almost_eq(long_def.gun.gravity_mult, how_g * 0.5, 1e-9)
+	assert_eq(TankDef.compose(_db, "pz4g", {"gun": "kwk37_l24", "configuration": "short_75"}, _rules("short")).gun.gravity_mult,
+			float(_db.gun("kwk37_l24")["gravity_mult"]), "the flattened L/24 too: the data")
 	var flat := TankDef.compose(_db, "pz4g", {"gun": "kwk40_l48"}, _rules("long"))
 	assert_eq(flat.gun.gravity_mult, 1.0, "a flat gun keeps its gravity")
 
 
 func test_arcing_guns_clear_the_2_5_m_wall_at_short_range() -> void:
 	for c: Array in _LOBBERS:
-		# the aim point 9 m behind the wall; shooters 30 to 44 m from it (the short reach is 45 m): the L/24 (max +20 deg) from 30 m, the howitzers from 25 m
+		# the aim point 9 m behind the wall; shooters 30 to 44 m from it (the short reach is 45 m): the howitzers from 25 m
 		for d in [30.0, 35.0, 40.0]:
 			var pred := _lob("short", c[0], c[1], c[2], d)
 			assert_true(pred["reachable"], "%s at %s m is within the gun's elevation" % [c[1], d])
 			assert_ne(pred["end_kind"], "obstacle", "%s at %s m: the shell clears the wall" % [c[1], d])
 			assert_true(pred["end_kind"] in ["ground", "range"], "%s at %s m: and flies on to the ground / the range stop (%s)" % [c[1], d, pred["end_kind"]])
 		for d in [25.0]:
-			if c[1] != "kwk37_l24":
-				assert_ne(_lob("short", c[0], c[1], c[2], d)["end_kind"], "obstacle", "%s at %s m clears it too" % [c[1], d])
+			assert_ne(_lob("short", c[0], c[1], c[2], d)["end_kind"], "obstacle", "%s at %s m clears it too" % [c[1], d])
 
 
 func test_arcs_still_clear_walls_at_medium_range() -> void:

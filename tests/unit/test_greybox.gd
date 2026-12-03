@@ -177,17 +177,17 @@ func test_a_modelled_tank_with_a_greybox_configuration_has_no_model() -> void:
 func test_real_conversions_are_their_own_tanks_drawing_the_parents_glb_parts() -> void:
 	# ADR 0026 amendment 2026-12-01: the Jagdpanzer IV, Brummbär and M10 are tank families of their own. models.json lists them with the
 	# glb of the tank they are built on (the variants glb follows the scene), their configuration's `model.hull` / `model.turret`
-	# select the parts: no note about a missing Hull_ / Turret_ / Gun_ part, with and without a kit
+	# select the parts: no note about a missing Hull_ / Turret_ / Gun_ part, on every hull step (the old kits are hull steps now)
 	var models: Dictionary = _db.view("models")["models"]
-	var cases: Array = [["jagdpanzer_iv", "pz4g", ["", "pz4_front_plates", "pz4_schuerzen"]],
-		["brummbaer", "pz4g", ["", "pz4_front_plates", "pz4_schuerzen"]], ["m10", "m4_75", [""]]]
+	var cases: Array = [["jagdpanzer_iv", "pz4g", ["", "hull_2", "hull_3"]],
+		["brummbaer", "pz4g", ["", "hull_2", "hull_3"]], ["m10", "m4_75", ["", "hull_2", "hull_3"]]]
 	for case: Array in cases:
 		var id: String = case[0]
 		assert_true(models.has(id), "%s has a models.json entry" % id)
 		assert_eq(models[id]["scene"], "res://assets/models/tanks/%s.glb" % case[1], "%s draws the %s glb" % [id, case[1]])
 		assert_eq(VariantAssembly.variants_path(models[id]["scene"]), "res://assets/models/tanks/%s_variants.glb" % case[1])
-		for kit: String in case[2]:
-			var loadout := {"kit": kit} if kit != "" else {}
+		for kit: String in case[2]:   # (a hull step id; "" = step 1)
+			var loadout := {"hull": kit} if kit != "" else {}
 			var r := _view(_db, id, loadout, true)
 			var view := r[0] as TankView
 			assert_true(view.has_model(), "%s %s draws the model branch" % [id, kit])

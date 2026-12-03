@@ -22,6 +22,7 @@ extends GutTest
 ## Re-pinned 2026-12-02 (ADR 0048: wave units steer round / pass through tanks; the crew changes of the same task also moved it): was 1192445951986364458.
 ## Re-pinned 2026-12-03 (ADR 0052: face damage 100 / 120 / 150 %, depots do not heal, bots heal at the HQ): was -8807847427141650324.
 ## Re-pinned 2026-12-03 (match-items: the live data has 6 inventory slots, the slot list is hashed): was 537107773170766188.
+## Re-pinned 2026-12-03 (tu-flip: the data flipped to the upgrade trees and the draft numbers): was -9199138395688246768.
 const PINNED_HASH: int = -9199138395688246768
 
 var _db: DataDB
@@ -501,7 +502,7 @@ func test_focus_the_lowest_hp_enemy_tank_in_range() -> void:
 	bots.assign(r["bots"])
 	SimTestUtil.place(m, 0, Vector2(-60, 0), 90.0)
 	SimTestUtil.place(m, 1, Vector2(-40, -8), 270.0)   # nearer, healthy
-	SimTestUtil.place(m, 3, Vector2(-25, 8), 270.0)    # farther, hurt (36 m: inside the 50 m sight and the guns' range)
+	SimTestUtil.place(m, 3, Vector2(-32, 8), 270.0)    # farther, hurt (29 m: inside the sight and the 35 m of the Pz II's 20 mm, with room for the bot's own movement)
 	SimTestUtil.place(m, 2, Vector2(-100, 140), 90.0)
 	m.state.tanks[3].hp = int(0.25 * m.state.tanks[3].max_hp)
 	# freeze the enemies (no commands) and let the bot look for 60 ticks
@@ -538,7 +539,9 @@ func test_an_ally_in_the_line_no_longer_holds_the_fire_at_a_tank_or_a_unit() -> 
 	assert_eq(ally_hits, 0, "the ally is never hit")
 	assert_gt(enemy_hits, 0, "the enemy tank behind it is")
 	assert_ne(bots[0].duel.fire_block, &"line", "the ally is no blocker")
-	# the same for a wave vehicle behind the ally
+	# the same for a wave vehicle behind the ally (a loaded gun again: how long the first part took to empty the clip depends on the reload number)
+	m.state.tanks[0].reload_left_s = 0.0
+	m.state.tanks[0].mag_left = m.state.tanks[0].def.gun.mag_rounds
 	SimTestUtil.place(m, 0, Vector2(-185, 0), 90.0)
 	SimTestUtil.place(m, 2, Vector2(-170, 0), 90.0)
 	SimTestUtil.place(m, 1, Vector2(0, 140), 270.0)

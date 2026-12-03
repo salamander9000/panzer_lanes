@@ -1,7 +1,7 @@
 {
   "id": "builds",
   "source": "estimated",
-  "note": "Crew skill preference per role for the bots (roadmap 2.4; design/proposals/abilities_upgrades.md section 5, the L10 goal rows, implemented skills only). A bot takes the offered skill that comes first in its role's list; none listed among the offers -> the first offer. The order also fills ranks for --crew-level in batches (round-robin through the list, rank caps respected). 3.7 (match bots): 'shop' is the buying plan of the match brain (sim/ai/bot_shopper.gd), all estimated. plans.<side>.<role>: an ordered list of steps {family, config?}; a step is reached when the bot owns the family (and the configuration when one is named, equipped by the plan); built families and configurations only (the validator rejects planned ones); an interim step of another role stands in until the role exists at that tier (Germany heavy = Pz III at tier 1, then the Brummbaer tank at tier 2; Allies TD = Crusader, then the M10 tank; Germany TD runs on to the Jagdpanzer IV tank, the three conversions are their own families since 2026-12-01 and are bought with buy_tank); every role but light ends with its tier 3 tank (panther / comet, tiger1 / pershing, jagdpanther / m36). fallback_roles.<role>: the roles tried in order when the planned step is refused by the team caps ('cap'); the bot remembers the one it took. upgrades.<role>: the order of upgrades of the active tank (engine, kit_front = the family's front kit, kit_side = its side kit; whatever the family offers and the saving rule allows). items: item ids the bot keeps one of (repair_kit; binoculars would be a passive pick). stat_items.<role> (match-items, first guesses, estimated, no balancing): the stat item goals of the role in order, bought after the tank, upgrades and the 'items' above, under the same saving rule; a goal may be a combined or level item (the bot buys its missing parts as cheap steps, the cheapest affordable one first, then the combine); a goal is done when the bot carries it, a higher level of it, or an item built from it; the bot waits for the first goal it cannot yet afford (or that the reserve holds back) and skips one the shop refuses for another reason (slots_full). stat_items_reserve_plan_tank (optional bool, absent = false): true = a stat item is bought only from the gold above the full price of the plan tank the bot waits for, from the first tick (not only inside shop_save_window_s), so stat items cannot starve the tank plan; the repair kit keeps the normal saving rule.",
+  "note": "Crew skill preference per role for the bots (roadmap 2.4; design/proposals/abilities_upgrades.md section 5, the L10 goal rows, implemented skills only). A bot takes the offered skill that comes first in its role's list; none listed among the offers -> the first offer. The order also fills ranks for --crew-level in batches (round-robin through the list, rank caps respected). 3.7 (match bots): 'shop' is the buying plan of the match brain (sim/ai/bot_shopper.gd), all estimated. plans.<side>.<role>: an ordered list of steps {family, config?}; a step is reached when the bot owns the family (and the configuration when one is named, equipped by the plan); built families and configurations only (the validator rejects planned ones); an interim step of another role stands in until the role exists at that tier (Germany heavy = Pz III at tier 1, then the Brummbaer tank at tier 2; Allies TD = Crusader, then the M10 tank; Germany TD runs on to the Jagdpanzer IV tank, the three conversions are their own families since 2026-12-01 and are bought with buy_tank); every role but light ends with its tier 3 tank (panther / comet, tiger1 / pershing, jagdpanther / m36). fallback_roles.<role>: the roles tried in order when the planned step is refused by the team caps ('cap'); the bot remembers the one it took. upgrades.<role>: the order of upgrades of the active tank, each occurrence one purchase: hull = the next hull step, gun = the gun the plan step pins (else the line's upgrade), ammo = the next round of the fitted gun (progression overhaul: kits and engines are gone; this is the minimal migration of tu-flip, the bot policy is rewritten by the bot task; engine / kit_front / kit_side stay valid kinds for old data). A plan step may pin a gun {family, config?, gun?}; with the tank XP system a non-stock configuration or gun needs XP as well as gold. items: item ids the bot keeps one of (repair_kit; binoculars would be a passive pick). stat_items.<role> (match-items, first guesses, estimated, no balancing): the stat item goals of the role in order, bought after the tank, upgrades and the 'items' above, under the same saving rule; a goal may be a combined or level item (the bot buys its missing parts as cheap steps, the cheapest affordable one first, then the combine); a goal is done when the bot carries it, a higher level of it, or an item built from it; the bot waits for the first goal it cannot yet afford (or that the reserve holds back) and skips one the shop refuses for another reason (slots_full). stat_items_reserve_plan_tank (optional bool, absent = false): true = a stat item is bought only from the gold above the full price of the plan tank the bot waits for, from the first tick (not only inside shop_save_window_s), so stat items cannot starve the tank plan; the repair kit keeps the normal saving rule.",
   "builds": {
     "light": ["smooth_driving", "mobility", "fast_loader", "eagle_eye"],
     "medium": ["fast_loader", "steady_aim", "snap_lay", "smooth_driving", "mobility"],
@@ -12,14 +12,14 @@
   "shop": {
     "plans": {
       "germany": {
-        "light": [{"family": "pz2"}, {"family": "luchs"}, {"family": "luchs", "config": "gun_50"}],
-        "medium": [{"family": "pz3"}, {"family": "pz4g", "config": "long_75"}, {"family": "panther"}],
+        "light": [{"family": "pz2"}, {"family": "luchs"}, {"family": "luchs", "config": "gun_50", "gun": "kwk39_l60"}],
+        "medium": [{"family": "pz3"}, {"family": "pz4g", "config": "long_75", "gun": "kwk40_l48"}, {"family": "panther"}],
         "heavy": [{"family": "pz3"}, {"family": "brummbaer"}, {"family": "tiger1"}],
-        "td": [{"family": "stug3"}, {"family": "stug3", "config": "long_75"}, {"family": "jagdpanzer_iv"}, {"family": "jagdpanther"}]
+        "td": [{"family": "stug3"}, {"family": "stug3", "config": "long_75", "gun": "kwk40_l48"}, {"family": "jagdpanzer_iv"}, {"family": "jagdpanther"}]
       },
       "allies": {
         "light": [{"family": "stuart"}, {"family": "m24"}],
-        "medium": [{"family": "crusader"}, {"family": "m4_75"}, {"family": "m4_75", "config": "gun_76"}, {"family": "comet"}],
+        "medium": [{"family": "crusader"}, {"family": "m4_75"}, {"family": "m4_75", "config": "gun_76", "gun": "m1a1_76"}, {"family": "comet"}],
         "heavy": [{"family": "matilda2"}, {"family": "churchill"}, {"family": "pershing"}],
         "td": [{"family": "crusader"}, {"family": "m10"}, {"family": "m36"}]
       }
@@ -31,10 +31,10 @@
       "td": ["medium", "light", "heavy"]
     },
     "upgrades": {
-      "light": ["engine"],
-      "medium": ["engine", "kit_front"],
-      "heavy": ["kit_front", "engine"],
-      "td": ["kit_front", "engine", "kit_side"]
+      "light": ["hull", "gun", "ammo", "hull"],
+      "medium": ["hull", "gun", "ammo", "hull"],
+      "heavy": ["hull", "gun", "ammo", "hull"],
+      "td": ["hull", "gun", "ammo", "hull"]
     },
     "items": ["repair_kit"],
     "stat_items_reserve_plan_tank": true,
