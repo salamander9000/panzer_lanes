@@ -1,0 +1,49 @@
+t0_pz2_vs_stuart|--a pz2 --b stuart
+t1_pz3_vs_crusader|--a pz3 --b crusader
+t1_pz3_vs_matilda2|--a pz3 --b matilda2
+t1_stug3_vs_crusader|--a stug3 --b crusader
+t1_stug3_vs_matilda2|--a stug3 --b matilda2
+t2_pz4g_vs_m4_75|--a pz4g --b m4_75
+t2_pz4g_vs_m10|--a pz4g --b m10
+t2_pz4g_vs_m24|--a pz4g --b m24
+t2_pz4g_vs_churchill|--a pz4g --b churchill
+t2_jagdpanzer_iv_vs_m4_75|--a jagdpanzer_iv --b m4_75
+t2_jagdpanzer_iv_vs_m10|--a jagdpanzer_iv --b m10
+t2_jagdpanzer_iv_vs_m24|--a jagdpanzer_iv --b m24
+t2_jagdpanzer_iv_vs_churchill|--a jagdpanzer_iv --b churchill
+t2_brummbaer_vs_m4_75|--a brummbaer --b m4_75
+t2_brummbaer_vs_m10|--a brummbaer --b m10
+t2_brummbaer_vs_m24|--a brummbaer --b m24
+t2_brummbaer_vs_churchill|--a brummbaer --b churchill
+t2_luchs_vs_m4_75|--a luchs --b m4_75
+t2_luchs_vs_m10|--a luchs --b m10
+t2_luchs_vs_m24|--a luchs --b m24
+t2_luchs_vs_churchill|--a luchs --b churchill
+t3_panther_vs_comet|--a panther --b comet
+t3_panther_vs_pershing|--a panther --b pershing
+t3_panther_vs_m36|--a panther --b m36
+t3_tiger1_vs_comet|--a tiger1 --b comet
+t3_tiger1_vs_pershing|--a tiger1 --b pershing
+t3_tiger1_vs_m36|--a tiger1 --b m36
+t3_jagdpanther_vs_comet|--a jagdpanther --b comet
+t3_jagdpanther_vs_pershing|--a jagdpanther --b pershing
+t3_jagdpanther_vs_m36|--a jagdpanther --b m36
+x_stuart_vs_pz3|--a stuart --b pz3
+x_pz2_vs_crusader|--a pz2 --b crusader
+x_pz3_vs_m4_75|--a pz3 --b m4_75
+x_crusader_vs_pz4g|--a crusader --b pz4g
+x_pz4g_vs_comet|--a pz4g --b comet
+x_m4_75_vs_panther|--a m4_75 --b panther
+x_churchill_vs_tiger1|--a churchill --b tiger1
+x_brummbaer_vs_pershing|--a brummbaer --b pershing
+lo_pz4g_long_75_vs_m4_75|--a pz4g --b m4_75 --loadout-a configuration=long_75,gun=kwk40_l48
+lo_pz4g_long_75_vs_m24|--a pz4g --b m24 --loadout-a configuration=long_75,gun=kwk40_l48
+lo_pz4g_long_75_vs_churchill|--a pz4g --b churchill --loadout-a configuration=long_75,gun=kwk40_l48
+lo_stug3_long_75_vs_crusader|--a stug3 --b crusader --loadout-a configuration=long_75,gun=kwk40_l48
+lo_stug3_long_75_vs_matilda2|--a stug3 --b matilda2 --loadout-a configuration=long_75,gun=kwk40_l48
+lo_pz3_short_75_vs_crusader|--a pz3 --b crusader --loadout-a configuration=short_75,gun=kwk37_l24
+lo_pz3_short_75_vs_matilda2|--a pz3 --b matilda2 --loadout-a configuration=short_75,gun=kwk37_l24
+lo_pz2_gun_37_vs_stuart|--a pz2 --b stuart --loadout-a configuration=gun_37,gun=kwk36_l45_37
+lo_m4_75_gun_76_vs_pz4g|--a m4_75 --b pz4g --loadout-a configuration=gun_76,gun=m1a1_76
+lo_m4_75_gun_76_vs_jagdpanzer_iv|--a m4_75 --b jagdpanzer_iv --loadout-a configuration=gun_76,gun=m1a1_76
+lo_pz3_short_75_vs_pz3_gun_50|--a pz3 --b pz3 --loadout-a configuration=short_75,gun=kwk37_l24

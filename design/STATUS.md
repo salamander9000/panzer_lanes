@@ -83,8 +83,7 @@ Each row in [APPROVALS](APPROVALS.md) has the first file to open and the questio
 | A30 | `lanes_02` map (built by the other session) | not ours |
 
 **Open decisions:**
-- **Items** ([ADR 0040](decisions/0040-stat-items-and-recipes.md), *Proposed*): David reviews it with another agent before
-  `match-items` is built.
+- **Items:** decided as part of the progression overhaul ([ADR 0050](decisions/0050-progression-overhaul.md); 0040 accepted with changes).
 - [QUESTIONS](QUESTIONS.md): Q1 asymmetry model, Q3 fog / spotting, Q4 tank XP for upgrades (parked until he has played more).
 - Kept "for testing" by David: the Waves option, spawn protection. Left as they are for now: bot matches not ending
   (B202), the lanes_01 drive time ("maybe we will do the map even bigger").
@@ -95,6 +94,11 @@ Each row in [APPROVALS](APPROVALS.md) has the first file to open and the questio
 ## What is left (backlog, suggested order)
 
 1. **His feedback on the unplayed build** (list above): one fix round, as before.
+1b. **Progression overhaul** (David 2026-12-03, [ADR 0050](decisions/0050-progression-overhaul.md), ready to build:
+   [progression_overhaul](specs/progression_overhaul.md) with draft numbers, build order steps 0-4 and tests; David's
+   page `review/progression_overhaul_2026-12-03/01_techtree.html`; baseline in
+   [progression_baseline_2026-12-03](reviews/progression_baseline_2026-12-03/README.md)). Step 0 absorbs item 2 below,
+   step 3 is item 6, step 4 is item 3. Every number in it is a first guess for balancing.
 2. **Why Germany never wins** (investigate before any tuning): Germany won 0 of 134 decided 5v5 bot matches, the
    Allies won every skirmish batch, the German tank lost all four tier 3 test duels, and seat order decides close
    duels (B160, B187, B203, B211, B172). Find out whether it is a bug (seat / tick order, bot builds) or numbers.

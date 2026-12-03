@@ -1,5 +1,5 @@
 # 0040. Stat items with flat and percent bonuses, recipes, 6 shared slots
-- Status: Proposed (first draft; David reviews it in a separate session and adjusts)
+- Status: Accepted with the changes of [ADR 0050](0050-progression-overhaul.md) (optics item, recipes; David 2026-12-03)
 - Date: 2026-12-01
 - Decided by: David + architect
 - Area: game

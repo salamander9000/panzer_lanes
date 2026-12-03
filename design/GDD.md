@@ -49,7 +49,7 @@ progression.
 | 31 | Map file carries terrain (water blocks tanks only, cliffs block everything), lanes and objectives; repair yards heal; maps are generated point-symmetric (`tools/maps/`) | [0031](decisions/0031-map-terrain-objectives-schema.md) |
 | 34 | Match units in the sim: waves (kinematic, team-sight brain), bunkers / HQ as their map obstacle, HQ gated by its depot, respawn at the HQ | [0034](decisions/0034-match-units-in-the-sim.md) |
 | 26 | Roster: chassis families per tier with configurations; Germany vs US/UK; prototypes to ~1955 at tiers 4-5 | [0026](decisions/0026-roster-families-configurations.md) |
-| 40 | Stat items (flat and percent bonuses, recipes, 6 shared slots, caps); proposed, David reviews | [0040](decisions/0040-stat-items-and-recipes.md) |
+| 40 | Stat items (flat and percent bonuses, recipes, 6 shared slots, caps); accepted with the changes of 50 | [0040](decisions/0040-stat-items-and-recipes.md) |
 | 42 | Match pacing: respawn grows with match time, stronger waves while you hold the enemy depot, HQ heals like a fountain | [0042](decisions/0042-match-pacing-respawn-super-waves-fountain.md) |
 | 43 | Small fights first: skirmish 2v2 / 3v3 without waves, the fight fits the screen (range presets), manual aim stays; the match loop is parked until the fight is fun at team size | [0043](decisions/0043-small-fights-first-fight-fits-the-screen.md) |
 | 44 | HUD themes: map table / radio and faction skins, switchable in the settings | [0044](decisions/0044-hud-themes-map-table-and-faction.md) |
@@ -57,6 +57,7 @@ progression.
 | 48 | HUD round 2: HP bars only, stats on Alt, leashed aim, own damage only, crew picks on C | [0048](decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md) |
 | 47 | The data holds the game-scale numbers; range presets short / medium / long are multipliers 1 / 1.4 / 2.0 over it (comparison only) | [0047](decisions/0047-data-at-game-scale-presets-as-multipliers.md) |
 | 33 | Magazine guns: hold to fire a clip at a fixed interval, then a magazine reload; a partly used clip is kept | [0033](decisions/0033-magazine-guns.md) |
+| 50 | Progression overhaul (to build): tiers by gold without timers, tank upgrades unlocked by XP in that tank + a small gold fee (hull steps, guns, ammunition), sell tanks at 60 %, farm income, gun power and DPS by tier, flat ricochet chance by class on front hits | [0050](decisions/0050-progression-overhaul.md) |
 
 ## The player's tank
 
@@ -84,6 +85,8 @@ the StuG III, Jagdpanzer IV, Brummbär or M10, are tanks of their own ([ADR 0026
 Roles: **light/scout** (sight, speed, later call-ins), **medium** (all-rounder, wave clear), **heavy** (front line),
 **TD** (big guns, fragile up close), **support** (builds AT emplacements, sandbags and tank traps; repairs; AA when
 planes come, [ADR 0022](decisions/0022-support-role-builds.md)). Draft grid: [progression](specs/progression.md#tiers).
+
+**Being rebuilt** ([ADR 0050](decisions/0050-progression-overhaul.md), [progression_overhaul](specs/progression_overhaul.md)): tiers by gold without timers; inside a tank, hull steps, guns and ammunition unlocked with XP earned in that tank plus a small gold fee; kits and engines retire; tanks can be sold for 60 %. Until it is built, the rules below hold.
 
 Inside each tank you upgrade:
 - the **gun**: a line plus sidegrades, e.g. Pz IV: L/24 HEAT arcing, long 75 (L/48), 10.5 cm howitzer (HE);

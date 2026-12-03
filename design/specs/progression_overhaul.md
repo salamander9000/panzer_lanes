@@ -1,0 +1,602 @@
+# Progression overhaul: tiers by gold, tank upgrades by XP, items, ricochet chance, gun power
+
+- Status: **ready to build** (rules decided by David 2026-12-03, [ADR 0050](../decisions/0050-progression-overhaul.md)).
+  **Every number in this document is a first guess that can and WILL change in balancing.** The numbers are starting
+  values for `data/`; once a step is built, `data/` is the truth and the tables here are history.
+- Replaces parts of: [progression](progression.md) (tier unlocks on the clock, kits / engines / gold-priced gun lines,
+  refunds), [ADR 0040](../decisions/0040-stat-items-and-recipes.md) (items; kept, with the changes below),
+  [crew_abilities](crew_abilities.md) (Brace only).
+- Inputs: the baseline of today's data ([progression_baseline_2026-12-03](../reviews/progression_baseline_2026-12-03/README.md)),
+  historian research on the real hulls and guns (summarised per step in the tables below), the code map in
+  [Code touchpoints](#code-touchpoints).
+- Draft numbers and the calculator: `design/proposals/tools/progression_draft_data.py` (data) and
+  `progression_draft.py` (regenerates [the tables below](#draft-numbers) and David's page
+  `review/progression_overhaul_2026-12-03/01_techtree.html`). Use the calculator for quick what-ifs; it is not the sim.
+
+## Goal
+
+Buying a new tier feels like a clear step up, but not overpowering. Inside a tier the tank grows: you start on an early
+hull (and often the previous tier's gun) and unlock better hulls, guns and ammunition by fighting in that tank. Every
+gun choice is a real choice (calibre, shell type or way of use), never "the same gun with 5 mm more penetration".
+Gold comes mostly from fighting (waves and kills), not from waiting. Armour stays readable: a flat ricochet chance by
+tank class that bigger guns reduce.
+
+## Rules (decided)
+
+### 1. Three layers of progression
+
+| Layer | Paid with | Kept on a tank change | Notes |
+|---|---|---|---|
+| **Tier** (a new tank) | gold | the old tank stays owned (switch back for free at the HQ) | no tier timers; any tier, any role, caps as today |
+| **Tank upgrades** (hull steps, guns, ammunition) | **XP earned in that tank** to unlock + a **small gold fee** to fit | they belong to that tank | linear hull line; gun line with options; ammunition per gun |
+| **Items** | gold | yes, they stay with the player | 6 shared slots, recipes, caps |
+
+- **No tier timers.** `tier_unlock_min` goes away (or all zeros); the shop gates a tank only by gold and the team caps.
+  The pacing comes from prices and income ([Economy](#6-economy)).
+- **Tank XP:** each owned tank (family) has its own XP. It is earned while driving that tank from the **same events and
+  amounts as crew XP** (damage, kills, assists, wave kills, depot captures; `data/crew.json xp`). Crew XP, levels and
+  skills stay exactly as they are (crew is a separate topic for later).
+- **An upgrade** needs its XP and its gold at once, bought at the HQ (one shop action). XP is spent (it is a currency
+  per tank, not a threshold). "Mainly you need to unlock it": the gold fee is small (8-40 % of the tank price per step).
+- **Selling a tank** (new): at the HQ, sell an owned tank that is not the one you are in, for **60 %** of its price plus
+  60 % of every gold fee paid on it. Its XP and upgrades are lost. You cannot sell your last tank. A free tier 0
+  starter sells for 60 % of its fees only.
+- **Bounty worth** = tank price + fees paid on that tank (+ items, as ADR 0040 says).
+
+### 2. The upgrade tree of a tank
+
+- **Hull steps** (2-3, linear, the first is fitted on purchase): each step sets the armour (front / side / rear / roof),
+  the **HP** (90 % / 100 % / 110 % of the tank's nominal HP) and, where the real vehicle was heavier, a speed penalty.
+  A step may change the model (`model.hull`) and the hit box (`shape`). Today's front / side **kits are folded into hull
+  steps** (Schürzen, bolted plates, appliqué), so there is no separate front-or-side kit choice.
+- **Guns:** the stock gun, then an **upgrade** (the tank's own gun, usually the next tier's) and **options** (sidegrades:
+  howitzer, autocannon, high-penetration gun). Each gun is bought once and swapped at the HQ for free. **A gun step must
+  change the calibre, the shell type or the way the gun is used**; two marks of the same gun are one gun (L/43 and L/48
+  are both "long 7.5 cm").
+- Guns that change the E ability stay **configurations** as today (ADR 0026); a gun that does not can be a plain
+  entry of the configuration's gun line.
+- **Ammunition:** a gun may have 1-2 unlockable special rounds (tungsten core, discarding sabot, HVAP, HEAT). Special
+  rounds trade damage for penetration, so they are a choice, not a strict upgrade. The round is **chosen at the HQ**
+  (no new combat key); it is the gun's loaded ammunition until changed.
+- **Engines are dropped** as upgrades (speed comes from items). *Architect's extra, David may veto.*
+- **History is a guide, not a cage.** Steps are tagged real / prototype / field modification / invented in the data
+  (`labels` or a `source` note). Invented steps are allowed (David 2026-12-03).
+- A fully upgraded tier N tank is roughly a match for a fresh tier N+1 tank; the next tier has the higher ceiling.
+- The **Churchill VII** hull (152 mm) stays as the Churchill's last hull step, priced as a big investment
+  (David). The Sherman Jumbo is left out for now.
+
+### 3. Gun power and DPS by tier
+
+- **Damage per shot follows gun power:** about the square root of the shot's muzzle energy, anchored at the Sherman
+  75 mm = 100 (from the historians' shell weights and velocities). HE and HEAT guns keep their damage by filler.
+- **Exception by design (David):** the **76 mm hits harder, the 17-pounder penetrates more** (76: 140 damage / 108 pen;
+  17-pdr: 115 / 150). Same for the 3-inch M7 against the 17-pdr on the M10.
+- **DPS band by the gun's tier:** **22 / 27 / 34 / 43** for tiers 0-3 (+25 % per tier). The reload of a gun is derived
+  from it: `reload = damage / band` (howitzers 0.85 of the band, the short 7.5 cm 0.95; a magazine gun's full clip
+  cycle hits the band). David: "there is not much change in DPS between T1 and T3"; testing decides whether +25 % is
+  enough.
+- **The tank shares the reload:** light x1.1, heavy x1.15, turreted TD x0.9, others x1.0 (a `reload_mult` on the tank or
+  the role). *Architect's extra, David may veto.*
+- **Short 7.5 cm L/24** (Pz III N, Pz IV, StuG): default round is a plain HE shell (110 damage, pen 55, never bounces,
+  at least 30 % damage); its HEAT round (pen 90, 95 damage) is an unlock. Its arc is flattened enough to hit fronts;
+  roof hits stay mostly with the real howitzers.
+- New guns: **3 cm MK 103 autocannon** for the Luchs (magazine, invented fit, David), **17-pounder** (Sherman Firefly
+  option, M10 Achilles), **3.7 cm** for the Pz III, **2-pounder** for the Crusader, **6-pounder** for the Matilda (trial
+  turret) and Churchill, **QF 75 / 77 mm** gun data split where needed.
+
+### 4. Ricochet chance
+
+- **Flat chance by class** for a shell that hits the **front**: heavy 20 %, casemate TD 15 %, medium 10 %, light and
+  turreted TD 5 %. "Front" = the front face, or a glancing hit on an angled side: the same cases that get the front
+  damage multiplier today (`face_bonus_max_angle_deg`).
+- **Overmatch:** the chance is multiplied by `armour / pen` (effective mm of the hit / the shell's penetration), never
+  above 1. Twice the penetration, half the bounces.
+- **Floor:** a tank's chance never drops below **half its own chance** (class + items + Brace), whatever the overmatch
+  and the attacker's optics.
+- Final: `chance = clamp(max(own x min(1, armour / pen) - attacker_optics, own / 2), 0, 45 %)`, where
+  `own = class + item points + Brace`.
+- **HE never bounces.** A bounce does no damage (as today). The existing geometric ricochet (impact angle above
+  `ricochet_deg`) stays.
+- **One conditional rng draw** per AP / HEAT front hit, only when the chance is above 0 (no draw at 0, so existing
+  seeds and hashes stay valid while the feature is off).
+- Everything that predicts a hit result shows or weighs the chance: the aim readout ("12 % bounce"), Alt plates,
+  threat cue, armour outline, and the bots (expected damage x (1 - chance) instead of refusing a predicted ricochet).
+- **Brace** (heavy Q): **+25 ricochet points for 4 s** (replaces today's "partial hits -25 %").
+
+### 5. Items
+
+[ADR 0040](../decisions/0040-stat-items-and-recipes.md) as proposed, with David's changes:
+- **6 shared slots** (repair kits and binoculars use them too); flat and percent items; flat bonuses first, then
+  percent; a cap per stat.
+- **Components** for armour, HP, penetration, damage, own ricochet chance (Deflector plates), **target's ricochet chance
+  (Better gunsight optics, new)**, speed, turret traverse, reload.
+- **Recipes:** two components + a recipe price make a combined item with a small extra; a combined item has one more
+  expensive level. **Gun crew drill = Ready rack + Better gunsight optics** (not turret drive), so turret traverse is in
+  one combined item only (Tuned running gear).
+- Items stay with the player through death and tank changes, count toward the bounty, sell for `sell_frac`.
+
+### 6. Economy
+
+- **Farm for it:** passive income drops to a small base (1 gold per second); waves near you and kills pay much more
+  (wave gold x3.5, bounty x2.2). Same total for an average player as today, about a third for one who avoids fights.
+- **Pacing targets** (average player, trading the old tank in or not): tier 1 at minute 3-4, tier 2 at 8-9, tier 3 at
+  13-15. Prices are set from a gold-curve batch.
+- First-guess tank prices: tier 1 800-1000, tier 2 1300-1800, tier 3 2800-3400 (German tier 3 a little dearer).
+- Fees for a whole tree: about half the tank's price; the Churchill VII hull and the Jagdpanther's 1943 hull are a
+  deliberate big investment.
+- Upgrade costs by step size (XP for tier 0 / 1 / 2 / 3; gold as a share of the tank price; tier 0 tanks use 600 as
+  the price): small 15 / 25 / 30 / 50 XP + 8 %; medium 25 / 45 / 60 / 90 + 12 %; large 40 / 70 / 90 / 140 + 15 %;
+  special 80 / 130 / 170 / 260 + 40 %. Ammunition is a small step. Today a seat earns about 25 XP per minute at tiers
+  0-2 and 55 at tier 3, and keeps a tank 4-8 minutes.
+
+### 7. Abilities
+
+Q stays defensive (Sprint, Smoke screen, Brace, Ambush, Repair aura); only Brace changes ([§4](#4-ricochet-chance)).
+**E is open** (David): candidates for later are crippling shots for mediums (port / track / turret / engine), a shot
+that cannot bounce for TDs, call-ins for lights. Not part of this overhaul.
+
+### Architect's extras (David may veto each)
+
+HP per hull step; tank reload share by class; engines dropped; kits folded into hull steps; the Luchs starts on
+tungsten rounds (its 2 cm cannot hurt tier 2 tanks otherwise); the Brummbär's HEAT round (its only unlock besides
+hulls); German tier 3 prices a little higher; ammunition chosen at the HQ only.
+
+## Build order
+
+One gameplay layer between two of David's play checks (STATUS process notes). Each step is one orchestrator task in
+its own worktree, ends with the GUT suite, `validate_data`, doc links, the batches named, and David playing.
+
+| Step | Task | What | Depends on |
+|---|---|---|---|
+| 0 | `batch-tools` (can run beside 1) | Batch tool: random / mirrored starts so duel win rates are probabilities; per-tank XP and time per tier; gold by source and unspent gold per minute; result by face; ricochet count by cause; take `match_batch_xp.patch` from the baseline. Plus the open investigation "why Germany never wins" (STATUS backlog 2): find seat / tick-order or bot-build causes before numbers are tuned | none |
+| 1 | `tank-upgrades` | Tank XP per owned tank; hull steps, gun lines and ammunition in the tank and gun files (new schema, validator, README); shop actions for upgrades with XP + gold, ammo choice, **sell tank**; tier timers off; income shift; the new gun numbers and reloads, the short 75 HE default, the reload share; shop Upgrades tab as a tree; bots buy upgrades (plans in `data/ai/builds.json`); kits / engines retired | 0 helps, not required |
+| 2 | `ricochet-chance` | The chance rule, the conditional draw, the `shell_hit` event field (`ricochet_chance`, `cause` geometric / chance), every prediction site, bot expected damage, Brace rework | 1 (uses the hull steps' class) |
+| 3 | `match-items` | Shared per-tank stat modifier layer (flat, then percent, capped) applied when composing; item kinds for stats and recipes; combine and level-up shop actions; 6 slots in data, controls, HUD and shop; bots buy items | 1, 2 (ricochet items) |
+| 4 | `balance-overhaul` | Balancer passes on the new data against the targets below; numbers only | 1-3 |
+
+Data written in step 1 starts from the [draft numbers](#draft-numbers). Steps 1-3 only make sure the numbers load and
+behave; tuning is step 4 (David: "no balancing while features are being built").
+
+## Testing
+
+### Rules (GUT, per step)
+
+- **Tank XP:** earned only by the active tank, from each XP source; kept when you switch away and back; lost on sale;
+  never shared with the crew pool (crew XP unchanged, existing crew tests still pass); hashed.
+- **Shop:** an upgrade is refused without XP (`xp` reason), without gold (`gold`), out of HQ range, out of order
+  (hull 3 before hull 2, ammo before its gun); buying spends both; equip / ammo switch free at the HQ; sell returns
+  `floor(0.6 x (price + fees))`, refuses the active and the last tank; no tier
+  gate by time any more (the old timer tests change to "a tank of any tier is buyable with gold").
+- **Composition:** each hull step sets armour, roof, HP, mobility and model / shape as data says; recomposing on a hull
+  purchase keeps the HP fraction (as `_equip` does today); ammo choice changes `default_ammo` and the readouts.
+- **Ricochet:** chance 0 = no draw (state hash identical to a run without the feature); front-only (side square hit,
+  rear, roof never); overmatch scaling and the half floor at the boundaries (pen = armour, pen = 2x, 3x); HE never;
+  Brace adds; optics subtract but never below the floor; cap 45 %; same seed = same bounces.
+- **Items:** stacking order (flat, then percent), each cap, recipe combine (components consumed, price), level 2,
+  carried through death and tank change, bounty worth, 6 slots.
+- **Data:** validator errors for every new key (wrong types, `requires` loops, ammo without its gun, hull steps out of
+  order, missing XP / price). Tests that pin live numbers (`test_loadouts.gd`, `test_shop.gd`, `test_economy.gd`,
+  `test_data_economy.gd`, `test_tier3_tanks.gd`, bot tests with gold and time) are updated in the same task, preferably
+  to fixtures, so a later rebalance does not break them.
+
+### Balance targets (step 4; the batch tool of step 0 first)
+
+All targets are first guesses too.
+- **Same tier, same role, fresh vs fresh:** 40-60 % in mirrored-start duels; time-to-kill ratio within 1.25.
+- **Same tank, fully upgraded vs fresh:** >= 75 % for the upgraded one.
+- **Fully upgraded tier N vs fresh tier N+1:** 40-55 % for the upgraded one (draft numbers: 0.7-0.8 time ratio, so the
+  next tier is too strong now).
+- **Fully upgraded tier N+1 vs fully upgraded tier N:** >= 70 %.
+- **Roles:** heavies and casemate TDs win head-on against mediums of their tier; mediums and lights win from the flank.
+- **Sides:** Germany vs Allies 40-60 % in skirmish and match batches (today 0 % of decided matches).
+- **Pacing:** median tier 1 / 2 / 3 at 3-4 / 8-9 / 13-15 min in 3v3 match batches; a full tree in 7-10 minutes of
+  driving one tank; unspent gold at minute 20 below 1000.
+- **Ricochets:** 5-20 % of front hits for heavies, fewer for others; never the reason a fight takes more than 1.5x
+  the calculated time.
+
+## Code touchpoints
+
+From the code map (2026-12-03; line numbers drift):
+- **Tier timers:** `sim/economy/economy_rules.gd` (`tier_unlock_ticks`), `economy.gd` `tier_unlocked` /
+  `tier_unlock_in_s`, `shop.gd` `_check_buy_tank` (the only gate) and `tank_offers`, `sim/ai/bot_shopper.gd`
+  `reserve_gold`, `game/ui/economy_hud.gd` (toast), `shop_panel.gd` / `shop_model.gd` (countdown), validator, tests.
+- **Shop and ownership:** `Shop.ACTIONS` / `Shop.check` / `Shop.execute` (`sim/economy/shop.gd`), `Match._equip`
+  (`sim/match/match.gd`), `TankEconomy` + `OwnedFamily` (per seat, hashed): tank XP and hull / ammo ownership belong in
+  `OwnedFamily`. Worth and bounty: `Economy.worth_of`, `bounty_of`.
+- **Composition:** `TankDef.compose` (`sim/tank/tank_def.gd`): family -> configuration -> gun -> kit -> engine -> crew.
+  Hull steps replace the kit layer; ammunition sets `default_ammo`. Defs are shared between seats with the same
+  `def_key`: per-tank modifiers must not mutate a shared def. `_recompose` (crew pick) does not update `max_hp`.
+- **Hits:** `Shells._apply_hit` (`sim/combat/shells.gd`): spawn protection -> pen (+ spread draw) -> damage (+ spread
+  draw) -> `Armour.resolve` (pure) -> `Abilities.modify_damage` (Brace) -> hp -> `shell_hit`. The target's role is
+  `target.def.role`. The new draw goes after the existing draws and only when the chance is above 0. Prediction sites:
+  `Armour.expected` / `expected_vs_tank` / `expected_per_face`, `ShotPreview` (`predict_hit`, `_unit_result`,
+  `predict_structure_hit`), `BotUnitGun`, `DuelBot._evaluate` / `_with_lob` and its fire gate (refuses a predicted
+  ricochet today), HUD `hud.gd` aim preview, `armour_outline.gd`, `threat_cue.gd`, `tank_stats.gd`, `info_plates.gd`,
+  `sandbox_settings.gd`.
+- **XP:** `sim/crew/crew.gd` (`on_damage`, `on_kill`; wave kills in `units.gd`, depots in `depots.gd`): add the tank
+  XP next to each crew XP award.
+- **Modifiers today:** none shared. Compose-time multipliers (configuration, kit, engine, crew, `pen_mult`, range
+  presets) and per-tick `AbilityMods` (not hashed, strongest-of). The item layer sits in `compose` after the hull step
+  and before `apply_crew`; timed ability buffs stay in `AbilityMods`. `GunDef` has no per-tank damage or shell-speed
+  multiplier yet.
+- **Items:** `sim/economy/items.gd` and `item_def.gd` know two kinds; slots are 4 in `items.json`, `controls.json
+  item_keys`, `PlayerController.queue_item`; the HUD defaults to 6.
+- **Bots:** shop plans in `data/ai/builds.json` run by `sim/ai/bot_shopper.gd` (driven from `match_bot.gd`); fire and
+  flank choices in `duel_bot.gd`.
+- **Validator / docs:** `sim/data/data_db.gd` schemas (tank, gun, kit, engine, configuration, economy, items, AI shop),
+  `data/README.md` sections of the same names, `tests/fixtures/data_valid/` copies.
+
+## Open (ask David when it matters)
+
+- Should XP unlock away from the HQ, with only the gold fee paid at the HQ? (Draft: both at the HQ in one action.)
+- Should a tank's XP be shared a little with the next tank of the same family line (no such lines today)?
+- Ammunition switch in the field (a key) instead of only at the HQ?
+- E abilities per role.
+- Crew skills next to tank upgrades ("another talk").
+
+## Historical basis (short)
+
+Researched by two historians on 2026-12-03 (sources: Jentz / Doyle Panzer Tracts, Spielberger, panzerworld MM5
+tables, Hunnicutt, Zaloga, British Ordnance Board graphs via panzer-war.com, tanks-encyclopedia, afvdatabase,
+theshermantank, Wikipedia de / en). The step notes in the tables say what is real. Things to remember:
+- **No real armour step:** Tiger I (production plates never changed), Jagdpanther (80 mm built, 100 mm only on paper),
+  Matilda II (78 mm every mark), Chaffee (never changed), Stuart (front 26 -> 43 mm effective across the family),
+  Sherman 47 degree hull (91 -> 94 mm effective, the real step up is the Jumbo), M10 (the boss plates were never made).
+- **Real steps:** Pz II c-C + bolted plates; Pz III F / H / J / L; StuG B / F/8 / G; Pz IV F / G / H; Jagdpanzer IV
+  60 -> 80 mm; Brummbär series 1 had the heavier nose (heavier, less reliable); Panther VK 30.02 (M) 60 mm glacis ->
+  D / A 80 -> G thicker sides; Churchill Mk I-VI all 102 mm front -> Mk X appliqué -> Mk VII 152; Cromwell 64 / 76 /
+  101 -> Comet; Pershing T25 76 mm -> T26 102 -> field-armoured Super Pershing; M36 on the M10 hull -> M36B1 on the
+  Sherman hull.
+- **Ammunition steps exist on almost every gun:** German Pzgr 39 -> Pzgr 40 tungsten; British AP -> APCBC -> APDS
+  (6-pdr 1944, 17-pdr / 77 mm 1944); US APC -> HVAP (76 / 90 mm late 1944); the L/24's HEAT in three generations.
+- **Data files to correct** (flagged, not changed): `kwk40_l48` muzzle velocity 790 (sources 750; MM5 treats the L/43 and
+  L/48 as one gun), `kwk36_l45_37` shell mass, `kwk42_l70` APCR (two sources), `qf2_40` pen table looks low
+  (OB: 66 / 52 at 0 / 500 yd), `crusader.json` historical hull front 40 mm is the turret mantlet (hull ~30 mm sloped).
+- The full research reports are in the architect session of 2026-12-03; ask the `historian` for refs per step when
+  writing the data.
+
+## Draft numbers
+
+<!-- generated:start (design/proposals/tools/progression_draft.py; edit the data file, then rerun) -->
+
+**Every number below is a first guess that can and WILL change in balancing.**
+
+#### Guns
+
+Base values; the tank's reload share comes on top (light x1.1, heavy x1.15, turreted TD x0.9). Reload = damage / DPS band of the gun's tier (howitzers 0.85 of the band, short 75 0.95). Today's values in brackets.
+
+| Gun | Shell | Damage | Reload s | DPS | Pen | Magazine | Unlockable ammunition (pen / damage) |
+|---|---|---|---|---|---|---|---|
+| 2 cm KwK 38 autocannon `kwk38_20` | AP | 18 | 5.9 (5.5) | 22 | 38 (35) | 10 x 0.25 s | Tungsten-core rounds: 52 / 16 |
+| 2 cm KwK 38 (Luchs, tungsten rounds) `kwk38_20l` | AP | 16 (18) | 3.7 (5.5) | 27 | 52 (35) | 10 x 0.25 s |  |
+| 3 cm MK 103 autocannon `mk103_30` | AP | 30 | 5.0 | 34 | 62 | 8 x 0.3 s | Tungsten-core rounds: 80 / 26 |
+| 3.7 cm KwK 36 `kwk36_37` | AP | 45 (58) | 2.0 (3.0) | 22 | 42 (36) |  | Tungsten-core shot: 58 / 40 |
+| 37 mm M6 `m6_37` | AP | 52 (55) | 2.4 (2.5) | 22 | 40 (64) |  | Capped AP (M51): 54 / 50 |
+| Twin .50 MG `m2_twin50` | AP | 11 | 5.3 (4.5) | 22 | 24 (22) | 14 x 0.13 s |  |
+| 2-pounder `qf2` | AP | 52 (60) | 2.4 (2.8) | 22 | 45 (58) |  | High-velocity shot: 62 / 48 |
+| 5 cm KwK 39 (long) `kwk39_50` | AP | 75 (78) | 2.8 (3.0) | 27 | 70 (74) |  | Tungsten-core shot: 95 / 65 |
+| 6-pounder `qf6` | AP | 90 (85) | 3.3 (3.6) | 27 | 75 (100) |  | Discarding sabot: 120 / 75 |
+| Short 7.5 cm (L/24) `kwk37_75` | HE (HEAT) | 110 (120) | 4.3 (5.0) | 26 | 55 (100) |  | HEAT (hollow charge): 90 / 95 |
+| 3-inch howitzer `qf3in_how` | HE | 140 | 6.1 (5.0) | 23 | 40 |  |  |
+| 10.5 cm StuH 42 `stuh42` | HE | 200 | 6.9 (7.0) | 29 | 50 |  | HEAT: 100 / 150 |
+| Long 7.5 cm (L/48) `kwk40_75` | AP | 120 (100) | 3.5 (3.8) | 34 | 105 (117) |  | Tungsten-core shot: 130 / 105 |
+| 75 mm M3 `m3_75` | AP | 100 | 2.9 (3.5) | 34 | 80 (88) |  | HVAP T45: 112 / 90 (prototype) |
+| QF 75 mm `qf75` | AP | 100 | 2.9 (3.8) | 34 | 80 (88) |  |  |
+| 76 mm M1A1 `m1a1_76` | AP | 140 (100) | 4.1 (4.0) | 34 | 108 |  | HVAP M93: 135 / 125 |
+| 3-inch M7 `m7_3in` | AP | 140 (100) | 4.1 (4.0) | 34 | 108 |  | HVAP M93: 135 / 125 |
+| 17-pounder `qf17` | AP | 115 | 3.4 | 34 | 150 |  | Discarding sabot: 185 / 100 |
+| 105 mm howitzer `how105` | HE | 200 | 6.9 (7.0) | 29 | 50 |  | HEAT: 100 / 150 |
+| 95 mm howitzer `qf95_how` | HE | 180 | 6.2 (6.5) | 29 | 45 |  | HEAT: 105 / 135 |
+| 15 cm StuH 43 `stuh43` | HE | 280 | 9.7 (7.0) | 29 | 50 (60) |  | HEAT (hollow charge): 120 / 200 |
+| 7.5 cm L/70 `kwk42_75` | AP | 150 (100) | 3.5 (4.2) | 43 | 150 (151) |  | Tungsten-core shot: 185 / 130 |
+| 77 mm HV `qf77` | AP | 135 (100) | 3.1 (3.8) | 44 | 140 (143) |  | Discarding sabot: 178 / 120 |
+| 8.8 cm L/56 `kwk36_88` | AP | 160 | 3.7 (6.0) | 43 | 135 (133) |  | Tungsten-core shot: 168 / 140 |
+| 90 mm M3 `m3_90` | AP | 170 | 4.0 (5.5) | 42 | 140 (143) |  | HVAP: 195 / 150 |
+| 8.8 cm L/71 `pak43_88` | AP | 200 (160) | 4.7 (6.0) | 43 | 200 (224) |  |  |
+
+#### Tier 0 tanks
+
+**Panzer II** `pz2` (Germany, light, free starter, ricochet 5 %, roof 10 mm; whole tree 95 XP + 290 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Early hull (Ausf. C) | 25 / 15 / 15 | 360 | included | real | Rounded nose, 15 mm plates; game value above the real plate |
+| Hull 2: Bolted 20 mm plates | 35 / 15 / 15 | 400 | 15 + 50 | real | The 1940 retrofit; about the same front as the Ausf. F |
+| Hull 3: Extra plates on the Ausf. F | 45 / 20 / 15 | 440 | 25 + 70 | invented | Invented, modelled on the 1940 retrofit |
+| Gun (starts with): 2 cm KwK 38 autocannon | dmg 18, reload 6.5 s, pen 38, AP | | included | real | Burst of 10 rounds, then a long reload |
+| Ammo for the 2 cm KwK 38 autocannon: Tungsten-core rounds | pen 52, dmg 16, AP | | 15 + 50 | real | |
+| Gun (option): 3.7 cm KwK 36 | dmg 45, reload 2.2 s, pen 42, AP | | 25 + 70 | invented | Single shots; fictional fit (already in the game) |
+| Ammo for the 3.7 cm KwK 36: Tungsten-core shot | pen 58, dmg 40, AP | | 15 + 50 | real | |
+
+**Stuart** `stuart` (Allies, light, free starter, ricochet 5 %, roof 13 mm; whole tree 80 XP + 240 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: M2A4 hull | 26 / 20 / 20 | 360 | included | real | 1940 light tank, 25 mm plates |
+| Hull 2: M3 hull | 36 / 25 / 25 | 400 | 15 + 50 | real | 38 mm front |
+| Hull 3: M5A1 sloped hull | 45 / 25 / 25 | 440 | 25 + 70 | real | The model the game has now |
+| Gun (starts with): 37 mm M6 | dmg 52, reload 2.6 s, pen 40, AP | | included | real | Single shots |
+| Ammo for the 37 mm M6: Capped AP (M51) | pen 54, dmg 50, AP | | 15 + 50 | real | |
+| Gun (option): Twin .50 MG | dmg 11, reload 5.8 s, pen 24, AP | | 25 + 70 | invented | Long bursts, low penetration: lights, sides, wave units |
+
+#### Tier 1 tanks
+
+**Panzer III** `pz3` (Germany, medium, 900 gold, ricochet 10 %, roof 12 mm; whole tree 215 XP + 570 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Ausf. F hull | 35 / 30 / 25 | 450 | included | real | 30 mm all round |
+| Hull 2: Ausf. J hull | 55 / 30 / 40 | 500 | 25 + 70 | real | 50 mm front |
+| Hull 3: Ausf. L, spaced plates + Schürzen | 65 / 38 / 40 | 550 | 45 + 110 | real | 50 + 20 spaced; side skirts shown |
+| Gun (starts with): 3.7 cm KwK 36 | dmg 45, reload 2.0 s, pen 42, AP | | included | real, new model part | The gun the early Pz III really had |
+| Ammo for the 3.7 cm KwK 36: Tungsten-core shot | pen 58, dmg 40, AP | | 25 + 70 | real | |
+| Gun (upgrade): 5 cm KwK 39 (long) | dmg 75, reload 2.8 s, pen 70, AP | | 25 + 70 | real | The tank's own gun |
+| Ammo for the 5 cm KwK 39 (long): Tungsten-core shot | pen 95, dmg 65, AP | | 25 + 70 | real | |
+| Gun (option): Short 7.5 cm (L/24) | dmg 110, reload 4.3 s, pen 55, HE | | 45 + 110 | real | Ausf. N: slow heavy shell, arcs |
+| Ammo for the Short 7.5 cm (L/24): HEAT (hollow charge) | pen 90, dmg 95, HEAT | | 25 + 70 | real | |
+
+**StuG III** `stug3` (Germany, tank destroyer (casemate), 1000 gold, ricochet 15 %, roof 14 mm; whole tree 255 XP + 720 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Ausf. B hull | 50 / 30 / 30 | 450 | included | real | 50 mm front |
+| Hull 2: Ausf. F/8, bolted 30 mm | 80 / 30 / 40 | 500 | 45 + 120 | real | 50 + 30 |
+| Hull 3: Ausf. G, cast mantlet + Schürzen | 85 / 38 / 40 | 550 | 45 + 120 | real | Side skirts shown |
+| Gun (starts with): Short 7.5 cm (L/24) | dmg 110, reload 4.3 s, pen 55, HE | | included | real | The 1940 assault gun |
+| Ammo for the Short 7.5 cm (L/24): HEAT (hollow charge) | pen 90, dmg 95, HEAT | | 25 + 80 | real | |
+| Gun (upgrade): Long 7.5 cm (L/48) | dmg 120, reload 3.5 s, pen 105, AP | | 45 + 120 | real | A tier 2 gun on a tier 1 hull: the StuG's point |
+| Ammo for the Long 7.5 cm (L/48): Tungsten-core shot | pen 130, dmg 105, AP | | 25 + 80 | real | |
+| Gun (option): 10.5 cm StuH 42 | dmg 200, reload 6.9 s, pen 50, HE | | 45 + 120 | real | Howitzer: high arc, roofs and structures |
+| Ammo for the 10.5 cm StuH 42: HEAT | pen 100, dmg 150, HEAT | | 25 + 80 | real | |
+
+**Crusader** `crusader` (Allies, medium, 800 gold, ricochet 10 %, roof 10 mm; whole tree 170 XP + 400 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Mk I hull | 35 / 25 / 25 | 450 | included | real | 30 mm sloped front |
+| Hull 2: Mk II hull | 45 / 25 / 28 | 500 | 25 + 60 | real | Thicker front plates |
+| Hull 3: Mk III + plates round the racks | 50 / 30 / 28 | 550 | 25 + 60 | real | Fast, never well armoured |
+| Gun (starts with): 2-pounder | dmg 52, reload 2.4 s, pen 45, AP | | included | real, new model part | Mk I / II gun |
+| Ammo for the 2-pounder: High-velocity shot | pen 62, dmg 48, AP | | 25 + 60 | real | |
+| Gun (upgrade): 6-pounder | dmg 90, reload 3.3 s, pen 75, AP | | 25 + 60 | real | Mk III gun |
+| Ammo for the 6-pounder: Discarding sabot | pen 120, dmg 75, AP | | 25 + 60 | real | |
+| Gun (option): 3-inch howitzer | dmg 140, reload 6.1 s, pen 40, HE | | 45 + 100 | real | Close support howitzer |
+
+**Matilda II** `matilda2` (Allies, heavy, 1000 gold, ricochet 20 %, roof 20 mm; whole tree 210 XP + 600 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Soft-steel pilot hull | 55 / 50 / 45 | 580 | included | invented | The A12 pilots were mild steel; the lower value is invented |
+| Hull 2: Production hull | 78 / 65 / 55 | 650 | 45 + 120 | real | 78 mm, every mark |
+| Hull 3: Field plates and track links | 85 / 65 / 55 | 720 | 25 + 80 | field mod | Real practice, thickness invented |
+| Gun (starts with): 2-pounder | dmg 52, reload 2.8 s, pen 45, AP | | included | real | Fast, weak |
+| Ammo for the 2-pounder: High-velocity shot | pen 62, dmg 48, AP | | 25 + 80 | real | |
+| Gun (upgrade): 6-pounder | dmg 90, reload 3.8 s, pen 75, AP | | 45 + 120 | prototype, new model part | Trial turret with the 6-pounder (built once) |
+| Ammo for the 6-pounder: Discarding sabot | pen 120, dmg 75, AP | | 25 + 80 | real | |
+| Gun (option): 3-inch howitzer | dmg 140, reload 7.0 s, pen 40, HE | | 45 + 120 | real | Close support howitzer |
+
+#### Tier 2 tanks
+
+**Panzer IV** `pz4g` (Germany, medium, 1500 gold, ricochet 10 %, roof 12 mm; whole tree 300 XP + 1020 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Ausf. F hull | 55 / 30 / 20 | 540 | included | real | 50 mm front |
+| Hull 2: Ausf. G, bolted 30 mm | 80 / 30 / 20 | 600 | 60 + 180 | real | 50 + 30 |
+| Hull 3: Ausf. H, track links + Schürzen | 88 / 38 / 20 | 660 | 60 + 180 | real | 80 mm single plate; skirts shown |
+| Gun (starts with): Short 7.5 cm (L/24) | dmg 110, reload 4.3 s, pen 55, HE | | included | real | The infantry-support gun of the early Pz IV |
+| Ammo for the Short 7.5 cm (L/24): HEAT (hollow charge) | pen 90, dmg 95, HEAT | | 30 + 120 | real | |
+| Gun (upgrade): Long 7.5 cm (L/48) | dmg 120, reload 3.5 s, pen 105, AP | | 30 + 120 | real | The tank's own gun |
+| Ammo for the Long 7.5 cm (L/48): Tungsten-core shot | pen 130, dmg 105, AP | | 30 + 120 | real | |
+| Gun (option): 105 mm howitzer | dmg 200, reload 6.9 s, pen 50, HE | | 60 + 180 | invented | 10.5 cm game fit (already in the game) |
+| Ammo for the 105 mm howitzer: HEAT | pen 100, dmg 150, HEAT | | 30 + 120 | real | |
+
+**Sherman** `m4_75` (Allies, medium, 1500 gold, ricochet 10 %, roof 20 mm; whole tree 420 XP + 1360 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Early hull, weak hatch hoods | 60 / 38 / 38 | 540 | included | real | Real plate is 91 effective; the game value stands in for the hood weak spots |
+| Hull 2: Appliqué patches | 78 / 45 / 38 | 600 | 30 + 120 | real | 1943 kits over hoods and ammo racks |
+| Hull 3: Late 47° hull | 91 / 45 / 38 | 660 | 60 + 180 | real | No hoods, large hatches |
+| Gun (starts with): 75 mm M3 | dmg 100, reload 2.9 s, pen 80, AP | | included | real | Fast general-purpose gun |
+| Ammo for the 75 mm M3: HVAP T45 | pen 112, dmg 90, AP | | 30 + 120 | prototype | |
+| Gun (upgrade): 76 mm M1A1 | dmg 140, reload 4.1 s, pen 108, AP | | 60 + 180 | real | Hits harder, slower; the 17-pounder is the penetration choice |
+| Ammo for the 76 mm M1A1: HVAP M93 | pen 135, dmg 125, AP | | 30 + 120 | real | |
+| Gun (option): 105 mm howitzer | dmg 200, reload 6.9 s, pen 50, HE | | 60 + 180 | real | Howitzer |
+| Ammo for the 105 mm howitzer: HEAT | pen 100, dmg 150, HEAT | | 30 + 120 | real | |
+| Gun (option): 17-pounder | dmg 115, reload 3.4 s, pen 150, AP | | 90 + 220 | real, new model part | Firefly: more penetration, less damage than the 76 |
+| Ammo for the 17-pounder: Discarding sabot | pen 185, dmg 100, AP | | 30 + 120 | real | |
+
+**Jagdpanzer IV** `jagdpanzer_iv` (Germany, tank destroyer (casemate), 1700 gold, ricochet 15 %, roof 20 mm; whole tree 240 XP + 880 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Early hull, 60 mm | 75 / 35 / 20 | 540 | included | real | Jan-May 1944 |
+| Hull 2: Late hull, 80 mm | 95 / 35 / 20 | 600 | 60 + 200 | real | From May 1944 |
+| Hull 3: Schürzen | 95 / 43 / 20 | 660 | 30 + 140 | real | Side skirts |
+| Gun (starts with): Long 7.5 cm (L/48) | dmg 120, reload 3.5 s, pen 105, AP | | included | real |  |
+| Ammo for the Long 7.5 cm (L/48): Tungsten-core shot | pen 130, dmg 105, AP | | 30 + 140 | real | |
+| Gun (upgrade): 7.5 cm L/70 | dmg 150, reload 3.5 s, pen 150, AP | | 90 + 260 | real, new model part | Panzer IV/70: the Panther's gun, 930 built |
+| Ammo for the 7.5 cm L/70: Tungsten-core shot | pen 185, dmg 130, AP | | 30 + 140 | real | |
+
+**Brummbär** `brummbaer` (Germany, heavy, 1800 gold, ricochet 20 %, roof 20 mm; whole tree 150 XP + 580 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Light nose (later series) | 100 / 45 / 25 | 680 | included | real |  |
+| Hull 2: Heavy bolted nose (first series) | 115 / 45 / 25 | 750 | 60 + 220 | real | Costs speed |
+| Hull 3: Extra casemate plates | 125 / 50 / 25 | 830 | 60 + 220 | invented | Invented; costs more speed |
+| Gun (starts with): 15 cm StuH 43 | dmg 280, reload 11.2 s, pen 50, HE | | included | real | One gun only; an XP step fits the lighter mount (faster reload) |
+| Ammo for the 15 cm StuH 43: HEAT (hollow charge) | pen 120, dmg 200, HEAT | | 30 + 140 | real | |
+
+**Luchs** `luchs` (Germany, light, 1300 gold, ricochet 5 %, roof 13 mm; whole tree 210 XP + 660 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Production hull | 30 / 20 / 20 | 430 | included | real |  |
+| Hull 2: 20 mm field plates | 40 / 20 / 20 | 480 | 30 + 100 | field mod | 4th Panzer Division |
+| Hull 3: Leopard-style sloped front | 48 / 25 / 20 | 530 | 60 + 160 | prototype | From the cancelled VK 16.02 |
+| Gun (starts with): 2 cm KwK 38 (Luchs, tungsten rounds) | dmg 16, reload 4.1 s, pen 52, AP | | included | real | Starts on the tungsten rounds the Pz II has to unlock |
+| Gun (upgrade): 5 cm KwK 39 (long) | dmg 75, reload 3.1 s, pen 70, AP | | 30 + 100 | prototype | Planned for vehicle 101 onward: single heavy shots |
+| Ammo for the 5 cm KwK 39 (long): Tungsten-core shot | pen 95, dmg 65, AP | | 30 + 100 | real | |
+| Gun (option): 3 cm MK 103 autocannon | dmg 30, reload 5.5 s, pen 62, AP | | 30 + 100 | invented, new model part | Invented fit (the MK 103 armed the Kugelblitz and aircraft): bursts |
+| Ammo for the 3 cm MK 103 autocannon: Tungsten-core rounds | pen 80, dmg 26, AP | | 30 + 100 | real | |
+
+**Chaffee** `m24` (Allies, light, 1300 gold, ricochet 5 %, roof 13 mm; whole tree 120 XP + 360 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Lightened hull | 35 / 22 / 19 | 430 | included | invented | Invented: the real M24 never changed |
+| Hull 2: Standard hull | 42 / 22 / 19 | 480 | 30 + 100 | invented | Invented middle step |
+| Hull 3: Front add-on plates | 50 / 25 / 19 | 530 | 60 + 160 | invented | The real hull's effective value |
+| Gun (starts with): 75 mm M3 | dmg 100, reload 3.2 s, pen 80, AP | | included | real | Its only wartime gun; the choice is in the ammunition |
+| Ammo for the 75 mm M3: HVAP T45 | pen 112, dmg 90, AP | | 30 + 100 | prototype | |
+
+**M10** `m10` (Allies, tank destroyer, 1700 gold, ricochet 5 %, roof 8 mm; whole tree 240 XP + 880 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Production hull | 66 / 22 / 22 | 540 | included | real |  |
+| Hull 2: Plates on the hull bosses | 80 / 30 / 22 | 600 | 60 + 200 | invented | The bosses are real, the plates were never made |
+| Hull 3: Turret roof kit | 80 / 30 / 22 | 660 | 30 + 140 | real, new model part | Roof 8 -> 20 mm against arcing shells |
+| Gun (starts with): 3-inch M7 | dmg 140, reload 3.7 s, pen 108, AP | | included | real |  |
+| Ammo for the 3-inch M7: HVAP M93 | pen 135, dmg 125, AP | | 30 + 140 | real | |
+| Gun (upgrade): 17-pounder | dmg 115, reload 3.1 s, pen 150, AP | | 90 + 260 | real, new model part | Achilles: penetration over damage |
+| Ammo for the 17-pounder: Discarding sabot | pen 185, dmg 100, AP | | 30 + 140 | real | |
+
+**Churchill** `churchill` (Allies, heavy, 1800 gold, ricochet 20 %, roof 19 mm; whole tree 410 XP + 1660 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Mk III hull | 102 / 76 / 51 | 720 | included | real | 102 mm on every mark before the VII |
+| Hull 2: Mk X appliqué | 115 / 85 / 51 | 800 | 60 + 220 | real | Thickness of the real plates not found |
+| Hull 3: Mk VII hull | 152 / 95 / 51 | 880 | 170 + 720 | real | Expensive on purpose; costs speed |
+| Gun (starts with): QF 75 mm | dmg 100, reload 3.3 s, pen 80, AP | | included | real |  |
+| Gun (option): 6-pounder | dmg 90, reload 3.8 s, pen 75, AP | | 60 + 220 | real, new model part | Anti-tank option: sabot rounds out-penetrate the 75 |
+| Ammo for the 6-pounder: Discarding sabot | pen 120, dmg 75, AP | | 30 + 140 | real | |
+| Gun (option): 95 mm howitzer | dmg 180, reload 7.1 s, pen 45, HE | | 60 + 220 | real | Close support howitzer |
+| Ammo for the 95 mm howitzer: HEAT | pen 105, dmg 135, HEAT | | 30 + 140 | real | |
+
+#### Tier 3 tanks
+
+**Panther** `panther` (Germany, medium, 2800 gold, ricochet 10 %, roof 16 mm; whole tree 370 XP + 1460 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Prototype hull (VK 30.02) | 105 / 45 / 40 | 680 | included | prototype | 60 mm glacis |
+| Hull 2: Ausf. D hull | 139 / 45 / 40 | 750 | 90 + 340 | real | 80 mm glacis |
+| Hull 3: Ausf. G, thicker sides + Schürzen | 139 / 58 / 40 | 830 | 90 + 340 | real |  |
+| Gun (starts with): 7.5 cm L/70 | dmg 150, reload 3.5 s, pen 150, AP | | included | real |  |
+| Ammo for the 7.5 cm L/70: Tungsten-core shot | pen 185, dmg 130, AP | | 50 + 220 | real | |
+| Gun (option): 105 mm howitzer | dmg 200, reload 6.9 s, pen 50, HE | | 90 + 340 | invented, new model part | 10.5 cm game fit (planned) |
+| Ammo for the 105 mm howitzer: HEAT | pen 100, dmg 150, HEAT | | 50 + 220 | real | |
+
+**Comet** `comet` (Allies, medium, 2600 gold, ricochet 10 %, roof 22 mm; whole tree 330 XP + 1250 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Cromwell-level front | 75 / 30 / 30 | 680 | included | real | 64-76 mm |
+| Hull 2: Comet hull | 90 / 32 / 30 | 750 | 50 + 210 | real |  |
+| Hull 3: Appliqué front | 105 / 40 / 32 | 830 | 90 + 310 | real | As on the up-armoured Cromwells |
+| Gun (starts with): 77 mm HV | dmg 135, reload 3.1 s, pen 140, AP | | included | real |  |
+| Ammo for the 77 mm HV: Discarding sabot | pen 178, dmg 120, AP | | 50 + 210 | real | |
+| Gun (option): 95 mm howitzer | dmg 180, reload 6.2 s, pen 45, HE | | 90 + 310 | real, new model part | As on the Cromwell VI |
+| Ammo for the 95 mm howitzer: HEAT | pen 105, dmg 135, HEAT | | 50 + 210 | real | |
+
+**Tiger I** `tiger1` (Germany, heavy, 3400 gold, ricochet 20 %, roof 25 mm; whole tree 420 XP + 1870 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Pre-series hull, thin sides | 110 / 60 / 80 | 860 | included | invented | Sides from the VK 36.01; the front value is invented |
+| Hull 2: Production hull | 125 / 80 / 80 | 950 | 90 + 410 | real | Game blend of the 100 mm hull and 120 mm mantlet |
+| Hull 3: Henschel's bow plate | 140 / 80 / 80 | 1040 | 140 + 510 | prototype, new model part | Proposed in 1943, rejected |
+| Gun (starts with): 8.8 cm L/56 | dmg 160, reload 4.3 s, pen 135, AP | | included | real |  |
+| Ammo for the 8.8 cm L/56: Tungsten-core shot | pen 168, dmg 140, AP | | 50 + 270 | real | |
+| Gun (option): 7.5 cm L/70 | dmg 150, reload 4.0 s, pen 150, AP | | 90 + 410 | prototype, new model part | Proposed Rheinmetall turret: more penetration, a little less damage |
+| Ammo for the 7.5 cm L/70: Tungsten-core shot | pen 185, dmg 130, AP | | 50 + 270 | real | |
+
+**Pershing** `pershing` (Allies, heavy, 3200 gold, ricochet 20 %, roof 25 mm; whole tree 520 XP + 2280 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: T25 hull | 109 / 60 / 45 | 810 | included | prototype | 76 mm sloped, 40 built |
+| Hull 2: T26 / M26 hull | 147 / 70 / 51 | 900 | 90 + 380 | real | 102 mm sloped |
+| Hull 3: Field armour (Super Pershing) | 160 / 70 / 51 | 990 | 140 + 480 | field mod, new model part | Welded boiler plates, 1945 |
+| Gun (starts with): 76 mm M1A1 | dmg 140, reload 4.7 s, pen 108, AP | | included | prototype, new model part | Ordered for the T25, never fitted |
+| Ammo for the 76 mm M1A1: HVAP M93 | pen 135, dmg 125, AP | | 50 + 260 | real | |
+| Gun (upgrade): 90 mm M3 | dmg 170, reload 4.6 s, pen 140, AP | | 50 + 260 | real | The tank's own gun |
+| Ammo for the 90 mm M3: HVAP | pen 195, dmg 150, AP | | 50 + 260 | real | |
+| Gun (option): 105 mm howitzer | dmg 200, reload 7.9 s, pen 50, HE | | 90 + 380 | real, new model part | M45 close support version |
+| Ammo for the 105 mm howitzer: HEAT | pen 100, dmg 150, HEAT | | 50 + 260 | real | |
+
+**Jagdpanther** `jagdpanther` (Germany, tank destroyer (casemate), 3200 gold, ricochet 15 %, roof 20 mm; whole tree 490 XP + 2300 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: Hull on the prototype chassis | 105 / 45 / 40 | 720 | included | invented | Invented: no weaker Jagdpanther existed |
+| Hull 2: Production hull | 139 / 50 / 40 | 800 | 90 + 380 | real | 80 mm sloped |
+| Hull 3: 1943 specification hull | 165 / 60 / 40 | 880 | 260 + 1280 | prototype | Paper design, 100 mm sloped; expensive |
+| Gun (starts with): 7.5 cm L/70 | dmg 150, reload 3.5 s, pen 150, AP | | included | invented, new model part | Invented on this hull |
+| Ammo for the 7.5 cm L/70: Tungsten-core shot | pen 185, dmg 130, AP | | 50 + 260 | real | |
+| Gun (upgrade): 8.8 cm L/71 | dmg 200, reload 4.7 s, pen 200, AP | | 90 + 380 | real | The best gun in tier 3 |
+
+**M36** `m36` (Allies, tank destroyer, 3000 gold, ricochet 5 %, roof 8 mm; whole tree 290 XP + 1320 gold)
+
+| Step | Front / side / rear mm (effective) | HP | Cost (XP + gold) | Tag | Note |
+|---|---|---|---|---|---|
+| Hull 1: M10 hull | 66 / 22 / 22 | 680 | included | real |  |
+| Hull 2: Sherman hull (M36B1) | 94 / 38 / 38 | 750 | 90 + 360 | real, new model part | 187 built |
+| Hull 3: Turret roof kit | 94 / 38 / 38 | 830 | 50 + 240 | real, new model part | Roof 8 -> 20 mm against arcing shells |
+| Gun (starts with): 3-inch M7 | dmg 140, reload 3.7 s, pen 108, AP | | included | prototype, new model part | 76 mm class, prototype on this hull |
+| Ammo for the 3-inch M7: HVAP M93 | pen 135, dmg 125, AP | | 50 + 240 | real | |
+| Gun (upgrade): 90 mm M3 | dmg 170, reload 3.6 s, pen 140, AP | | 50 + 240 | real | The tank's own gun |
+| Ammo for the 90 mm M3: HVAP | pen 195, dmg 150, AP | | 50 + 240 | real | |
+
+#### Calculated duel check (square-on, every shot hits the front, ricochet averaged in)
+
+Cell = German time to kill / Allied time to kill in seconds, fresh vs fresh | fully upgraded vs fully upgraded.
+
+| Tier 0 | Stuart |
+|---|---|
+| Panzer II | 19 / 21 \| 28 / 29 |
+
+| Tier 1 | Crusader | Matilda II |
+|---|---|---|
+| Panzer III | 26 / 26 \| 25 / 26 | 68 / 31 \| 45 / 30 |
+| StuG III | 22 / 34 \| 21 / 33 | 26 / 39 \| 28 / 38 |
+
+| Tier 2 | Sherman | Chaffee | M10 | Churchill |
+|---|---|---|---|---|
+| Panzer IV | 26 / 20 \| 24 / 24 | 17 / 22 \| 18 / 29 | 34 / 18 \| 24 / 22 | 116 / 23 \| 56 / 33 |
+| Jagdpanzer IV | 18 / 20 \| 18 / 24 | 14 / 22 \| 14 / 32 | 18 / 18 \| 18 / 22 | 32 / 23 \| 32 / 40 |
+| Brummbär | 34 / 44 \| 45 / 34 | 11 / 48 \| 22 / 51 | 45 / 26 \| 45 / 31 | 112 / 50 \| 112 / 68 |
+| Luchs | 33 / 14 \| 38 / 16 | 20 / 16 \| 17 / 19 | 40 / 11 \| 31 / 15 | 445 / 16 \| 434 / 20 |
+
+| Tier 3 | Comet | Pershing | M36 |
+|---|---|---|---|
+| Panther | 18 / 19 \| 24 / 25 | 24 / 28 \| 35 / 28 | 18 / 22 \| 24 / 22 |
+| Tiger I | 22 / 28 \| 28 / 37 | 30 / 42 \| 40 / 41 | 22 / 33 \| 26 / 32 |
+| Jagdpanther | 18 / 22 \| 24 / 31 | 24 / 33 \| 33 / 37 | 18 / 26 \| 24 / 29 |
+
+Fully upgraded lower tier vs fresh next tier (time to kill, lower tier first):
+
+| Lower tier, fully upgraded | Next tier, fresh | Seconds |
+|---|---|---|
+| Stuart | Panzer III | 29 / 26 |
+| Panzer II | Crusader | 27 / 26 |
+| Panzer III | Sherman | 25 / 20 |
+| Crusader | Panzer IV | 26 / 26 |
+| StuG III | Sherman | 18 / 23 |
+| Matilda II | Panzer IV | 30 / 47 |
+| Panzer IV | Comet | 24 / 19 |
+| Sherman | Panther | 24 / 18 |
+| Jagdpanzer IV | Pershing | 24 / 28 |
+| M10 | Jagdpanther | 25 / 18 |
+| Churchill | Tiger I | 65 / 39 |
+| Brummbär | Pershing | 67 / 47 |
+
+<!-- generated:end -->
+
+## As built
+
+(filled by each step)

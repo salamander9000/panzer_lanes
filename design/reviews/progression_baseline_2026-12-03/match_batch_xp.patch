@@ -1,0 +1,44 @@
+--- /data/panzer_lanes/tools/match_batch.gd	2026-12-02 02:10:59.460854203 +0100
++++ tools/match_batch.gd	2026-12-03 10:53:18.965866234 +0100
+@@ -160,6 +160,17 @@
+ 					if first_hit[victim] >= 0:
+ 						(teams[vt.team]["ttk_s"] as Array).append(_r3(float(e.tick - first_hit[victim]) / float(tick_hz)))
+ 					first_hit[victim] = -1
++				&"crew_xp":
++					var xs: Dictionary = seats[int(d["tank"])]
++					var xr := str(d["reason"])
++					var xa := float(d["amount"])
++					var xt := str(state.tanks[int(d["tank"])].def.tier)
++					xs["xp_total"] = float(xs["xp_total"]) + xa
++					(xs["xp_by_reason"] as Dictionary)[xr] = float((xs["xp_by_reason"] as Dictionary).get(xr, 0.0)) + xa
++					if not (xs["xp_by_tier"] as Dictionary).has(xt):
++						(xs["xp_by_tier"] as Dictionary)[xt] = {}
++					var xtd: Dictionary = (xs["xp_by_tier"] as Dictionary)[xt]
++					xtd[xr] = float(xtd.get(xr, 0.0)) + xa
+ 				&"respawn":
+ 					first_hit[int(d["tank"])] = -1
+ 				&"bounty":
+@@ -210,8 +221,14 @@
+ 				&"match_ended":
+ 					end_reason = str(d["reason"])
+ 					outcome = "draw" if bool(d["draw"]) else "win"
++		for seat in n:
++			var ttk := str(state.tanks[seat].def.tier)
++			var tbt: Dictionary = seats[seat]["ticks_by_tier"]
++			tbt[ttk] = int(tbt.get(ttk, 0)) + 1
+ 		if state.tick % minute_ticks == 0:
+ 			for seat in n:
++				(seats[seat]["xp_by_min"] as Array).append(_r3(float(seats[seat]["xp_total"])))
++				(seats[seat]["gold_by_min"] as Array).append(state.tanks[seat].econ.gold if state.tanks[seat].econ != null else 0)
+ 				(seats[seat]["earned_by_min"] as Array).append(_earned(state.tanks[seat], spent[seat], start_gold))
+ 			for team in 2:
+ 				var hq := state.hq_of(team)
+@@ -323,7 +340,7 @@
+ 	return {
+ 		"kills": 0, "deaths": 0, "assists": 0, "unit_kills": 0, "structure_kills": 0, "team_kills": 0, "deaths_to_units": 0,
+ 		"damage_dealt": 0, "damage_units": 0, "shots": 0, "hits": 0, "shop_refused": 0, "shop_refused_reasons": {},
+-		"gold_reasons": {}, "earned_by_min": [], "tanks_bought": [], "tier_up_s": {}, "upgrades": [], "items": [],
++		"gold_reasons": {}, "earned_by_min": [], "xp_by_reason": {}, "xp_by_tier": {}, "ticks_by_tier": {}, "xp_total": 0.0, "xp_by_min": [], "gold_by_min": [], "tanks_bought": [], "tier_up_s": {}, "upgrades": [], "items": [],
+ 	}
+ 
+ 

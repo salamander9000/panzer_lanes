@@ -11,6 +11,7 @@ feature works precisely enough to build it. Each spec has a **Status** line (`dr
 | [controls_camera.md](controls_camera.md) | input mapping, camera, HUD for the duel | ready | 1 |
 | [ai_and_balance.md](ai_and_balance.md) | bot brain levels, batch tool, metrics, scenarios | ready (duel), draft (match) | 1-3 |
 | [progression.md](progression.md) | tiers 0-5, buying tanks, caps, upgrades (guns, kits, engines), gold, shop, items, support builds, waves, depots, HQ, match bots | ready | 2-4 |
+| [progression_overhaul.md](progression_overhaul.md) | tiers by gold, tank upgrades by XP + gold, selling, items, ricochet chance, gun power by tier; draft numbers and build order | ready to build | 3 |
 | [crew_abilities.md](crew_abilities.md) | crew XP, levels, skill picks; Q/E abilities; blinded, smoke, ambush statuses | ready | 2-3 |
 | [call_ins.md](call_ins.md) | artillery, airstrike, AT-plane overwatch, AA, spotting | draft | 3 |
 | [art_style.md](art_style.md) | look, tank builder spec format, effects, quality bar | draft | 4 |
