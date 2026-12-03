@@ -69,7 +69,8 @@ progression.
   with the hull.
 - **Gun**: left click fires a visible shell that follows a real arc: fast guns fly flat, slow HEAT guns lob over cover and can hit roofs ([ADR 0020](decisions/0020-ballistic-shells-heat.md)); reload per gun; better guns are upgrades. No friendly fire: shells pass through your own tanks, waves and structures ([ADR 0034 amendment](decisions/0034-match-units-in-the-sim.md#amendment-2026-12-01-david-no-friendly-fire)). Autocannons and MGs (Pz II / Luchs 20 mm, Stuart twin .50) fire from a magazine: hold to fire a clip of fast, low-damage rounds, then a long magazine reload ([ADR 0033](decisions/0033-magazine-guns.md)).
 - **Armour**: one set per tank, front / side / rear plus roof, used for hull and turret alike ([ADR 0023](decisions/0023-one-armour-set-per-tank.md)). Angling raises effective armour; too much
-  angle shows the side. Your hull outline shows how strong you are toward each visible enemy.
+  angle shows the side. A hit does 100 % of its damage on the front, 120 % on the side, 150 % on the rear (roof 115 %; a glancing
+  side hit counts as front; [ADR 0052](decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md)). Your hull outline shows how strong you are toward each visible enemy.
   [tank_combat](specs/tank_combat.md)
 - **HP**: one pool per tank. Penetration = full damage; below it damage falls in clear steps (90 % pen -> 90 % damage, 80 % -> 70 %, 70 % -> 40 %, less = a 10 % scratch); HE always does at least 30 %; a bounce does none ([ADR 0032](decisions/0032-readable-damage-curve-no-hull-down.md)).
 
@@ -123,7 +124,7 @@ Artillery barrage, airstrike run, AT-plane overwatch. Allies have more and bette
   (a sneak / flank route, no waves; openings to both lanes at mid and at each HQ end, David 2026-12-02) to
   switch lanes (`lanes_02`, like the WC3 mod *Battleships*; [ADR 0029](decisions/0029-maps-by-team-size.md) amendment
   2026-12-01; `lanes_01` with its crossing road and field route is kept to compare), a capturable **depot** per lane
-  side (heals, team income, later shop and respawn point), an **HQ** with defences at each end.
+  side (team income, XP, super waves, later shop and respawn point; it does not heal, only the HQ does, ADR 0052), an **HQ** with defences at each end.
 - **AI waves** of vehicles (armoured cars, MG and AT gun half-tracks, later light tanks; supply trucks out of the waves for now, [ADR 0043](decisions/0043-small-fights-first-fight-fits-the-screen.md)) spawn on a
   timer and grow over time; while a team holds the enemy's depot on a lane, its waves there are stronger
   ([ADR 0042](decisions/0042-match-pacing-respawn-super-waves-fountain.md)).

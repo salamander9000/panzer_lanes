@@ -66,5 +66,5 @@
     "shape",
     "weapon"
   ],
-  "note": "Open-topped (roof 3 mm). The MG damage of 4 is chosen so that a chip on tank armour rounds to 0 (chip 0.10 x 1.15 face). ADR 0045 (2026-12-01, game scale): sight_m and the weapon's max_range_m at the tank scale (never beyond a tank's sight, 50 m), ammo.*.pen_mm flat (the old table at 25 m; the table stays as pen_mm_table_ref), all estimated."
+  "note": "Open-topped (roof 3 mm). The MG damage of 4 is chosen so that a chip on tank armour rounds to 0 on the front and side (chip 0.10 x 1.0 / 1.2 face); on a rear hit (x 1.5, ADR 0052) a chip rounds to 1. ADR 0045 (2026-12-01, game scale): sight_m and the weapon's max_range_m at the tank scale (never beyond a tank's sight, 50 m), ammo.*.pen_mm flat (the old table at 25 m; the table stays as pen_mm_table_ref), all estimated."
 }

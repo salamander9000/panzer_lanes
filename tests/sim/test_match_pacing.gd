@@ -442,6 +442,7 @@ func test_fountain_is_off_with_the_own_hq_dead_or_without_the_key() -> void:
 
 func test_the_strongest_heal_source_wins_next_to_the_fountain() -> void:
 	var m := _match()
+	m.state.match_rules.depot_heal_per_s = 0.03   # live data has depots off (ADR 0052): the strongest-source rule still holds when on
 	# a tank in its own depot ring heals at the depot rate (0.03); outside the HQ the fountain is not in range
 	var t := _hurt(m, 0, Vector2(-130, 0))
 	var events := _run(m, 60)

@@ -21,7 +21,7 @@ extends RefCounted
 ## **Modes** (what it does now; `mode`, the ticks per mode in `mode_ticks`): `advance` (follow its lane behind its own wave front),
 ## `units` (the same, with a wave vehicle or structure in fire range), `fight` (an enemy tank in sight within `fight_m`: the duel brain
 ## drives), `capture` (take the enemy depot), `assault` (kill the enemy bunkers and the HQ once it can be damaged), `defend` (an own depot
-## is being taken, or the own HQ lost hp), `recall` (going back to heal: to an own depot, else the HQ), `heal` (holding at the heal
+## is being taken, or the own HQ lost hp), `recall` (going back to heal: to the HQ fountain; to an own depot only while depots heal, ADR 0052), `heal` (holding at the heal
 ## spot), `shop` (at the HQ buying), `trip` (on the way to the HQ for a planned purchase), `dead`. Numbers: `data/ai/match.json`; the shop plan:
 ## `data/ai/builds.json` "shop" ([BotShopper]).
 ##
@@ -500,12 +500,13 @@ func _think_recall(state: MatchState, me: TankState, hpf: float, tick: int, in_s
 	return true
 
 
-## Where to heal: the nearest depot the team holds (its ring heals), else the HQ spot of this seat (the fountain heals there when on).
+## Where to heal: the HQ spot of this seat (the fountain heals there when on); a depot only while depots heal
+## (`depot_heal_per_s` > 0, off since ADR 0052): then the nearest depot the team holds (its ring heals).
 func _heal_spot(state: MatchState, me: TankState) -> Dictionary:
 	var best: DepotState = null
 	var best_d := INF
 	for d in state.depots:
-		if d.owner != _team:
+		if d.owner != _team or state.match_rules.depot_heal_per_s <= 0.0:
 			continue
 		var dd := me.pos.distance_to(d.pos)
 		if dd < best_d:

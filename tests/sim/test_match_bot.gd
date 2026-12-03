@@ -20,7 +20,7 @@ extends GutTest
 ## Re-pinned 2026-12-02 (perf-60fps: `brain.think_stagger` off in the data, it shifted duel and match outcomes, ADR 0046): was 888667602893829077,
 ## now the stagger-off value; the stagger-on hash of the same match is STAGGER_ON_HASH below.
 ## Re-pinned 2026-12-02 (ADR 0048: wave units steer round / pass through tanks; the crew changes of the same task also moved it): was 1192445951986364458.
-const PINNED_HASH: int = -8807847427141650324
+const PINNED_HASH: int = 537107773170766188
 
 var _db: DataDB
 ## One shared 60 s all-bot match (the slowest thing here): hash, event log text, positions after 20 s, bots.
@@ -250,6 +250,7 @@ func _solo(seed: int = 1, per_team: int = 2, db: DataDB = null) -> Dictionary:
 func test_recall_below_the_fraction_goes_to_the_own_depot_then_heals() -> void:
 	var r := _solo()
 	var m: Match = r["m"]
+	m.state.match_rules.depot_heal_per_s = 0.03   # live data has depots off (ADR 0052): this is the path for when they heal
 	var bots: Array[MatchBot] = []
 	bots.assign(r["bots"])
 	var b := bots[0]
@@ -268,6 +269,27 @@ func test_recall_below_the_fraction_goes_to_the_own_depot_then_heals() -> void:
 	_run_ticks(m, bots, 20, [0])
 	assert_ne(b.mode, MatchBot.HEAL, "healed: goes out again")
 	assert_false(b.recalling())
+
+
+func test_recall_goes_to_the_hq_not_the_depot_while_depots_do_not_heal() -> void:
+	var r := _solo()
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	var b := bots[0]
+	assert_eq(m.state.match_rules.depot_heal_per_s, 0.0, "shipped data: depots do not heal (ADR 0052)")
+	assert_eq(m.state.depots[0].owner, 0, "depot_w is ours")
+	SimTestUtil.place(m, 0, Vector2(-60, 12), 90.0)   # the own depot (-130, 0) is the nearest heal spot of the old rule
+	var t := m.state.tanks[0]
+	t.hp = int(0.3 * t.max_hp)
+	_run_ticks(m, bots, 20, [0])
+	assert_ne(b._heal_spot(m.state, t)["kind"], "depot", "the heal spot is not a depot")
+	assert_eq(b.mode, MatchBot.RECALL, "hurt below the recall fraction: recall")
+	assert_lt(b.goal.distance_to(Vector2(-245, 0)), 40.0, "to the HQ (spawn spot), not the depot")
+	assert_gt(b.goal.distance_to(Vector2(-130, 0)), 60.0)
+	# with depot heal switched on the depot is the heal spot again
+	m.state.match_rules.depot_heal_per_s = 0.03
+	assert_eq(b._heal_spot(m.state, t)["kind"], "depot")
 
 
 func test_recall_goes_to_the_hq_when_the_depot_is_lost() -> void:

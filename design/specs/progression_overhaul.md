@@ -757,42 +757,42 @@ Cell = German time to kill / Allied time to kill in seconds, fresh vs fresh | fu
 
 | Tier 0 | Stuart |
 |---|---|
-| Panzer II | 19 / 21 \| 28 / 29 |
+| Panzer II | 18 / 18 \| 20 / 23 |
 
 | Tier 1 | Crusader | Matilda II |
 |---|---|---|
-| Panzer III | 26 / 26 \| 25 / 26 | 68 / 31 \| 45 / 30 |
-| StuG III | 22 / 34 \| 21 / 33 | 26 / 39 \| 28 / 38 |
+| Panzer III | 20 / 22 \| 17 / 20 | 54 / 25 \| 36 / 23 |
+| StuG III | 17 / 26 \| 14 / 26 | 22 / 31 \| 24 / 30 |
 
 | Tier 2 | Sherman | Chaffee | M10 | Churchill |
 |---|---|---|---|---|
-| Panzer IV | 26 / 20 \| 24 / 24 | 17 / 22 \| 18 / 29 | 34 / 18 \| 24 / 22 | 116 / 23 \| 56 / 33 |
-| Jagdpanzer IV | 18 / 20 \| 18 / 24 | 14 / 22 \| 14 / 32 | 18 / 18 \| 18 / 22 | 32 / 23 \| 32 / 40 |
-| Brummbär | 34 / 44 \| 45 / 34 | 11 / 48 \| 22 / 51 | 45 / 26 \| 45 / 31 | 112 / 50 \| 112 / 68 |
-| Luchs | 33 / 14 \| 42 / 16 | 20 / 16 \| 21 / 19 | 40 / 11 \| 31 / 15 | 445 / 16 \| 432 / 20 |
+| Panzer IV | 22 / 14 \| 21 / 20 | 13 / 16 \| 14 / 22 | 26 / 15 \| 18 / 18 | 90 / 16 \| 42 / 26 |
+| Jagdpanzer IV | 14 / 17 \| 14 / 20 | 10 / 19 \| 10 / 26 | 14 / 15 \| 14 / 18 | 24 / 20 \| 24 / 30 |
+| Brummbär | 22 / 35 \| 34 / 27 | 11 / 38 \| 11 / 38 | 34 / 18 \| 34 / 25 | 90 / 40 \| 90 / 53 |
+| Luchs | 26 / 12 \| 32 / 12 | 14 / 13 \| 12 / 16 | 32 / 11 \| 22 / 11 | 356 / 13 \| 349 / 16 |
 
 | Tier 3 | Comet | Pershing | M36 |
 |---|---|---|---|
-| Panther | 18 / 19 \| 24 / 25 | 24 / 28 \| 35 / 28 | 18 / 22 \| 24 / 22 |
-| Tiger I | 22 / 28 \| 28 / 37 | 30 / 42 \| 40 / 41 | 22 / 33 \| 26 / 32 |
-| Jagdpanther | 18 / 22 \| 24 / 31 | 24 / 33 \| 33 / 37 | 18 / 26 \| 24 / 29 |
+| Panther | 14 / 16 \| 18 / 19 | 21 / 24 \| 28 / 23 | 14 / 18 \| 18 / 18 |
+| Tiger I | 17 / 22 \| 20 / 28 | 26 / 33 \| 32 / 32 | 17 / 26 \| 20 / 25 |
+| Jagdpanther | 14 / 19 \| 18 / 25 | 21 / 28 \| 24 / 28 | 14 / 22 \| 18 / 22 |
 
 Fully upgraded lower tier vs fresh next tier (time to kill, lower tier first):
 
 | Lower tier, fully upgraded | Next tier, fresh | Seconds |
 |---|---|---|
-| Stuart | Panzer III | 29 / 26 |
-| Panzer II | Crusader | 27 / 26 |
-| Panzer III | Sherman | 25 / 20 |
-| Crusader | Panzer IV | 26 / 26 |
-| StuG III | Sherman | 18 / 23 |
-| Matilda II | Panzer IV | 30 / 47 |
-| Panzer IV | Comet | 24 / 19 |
-| Sherman | Panther | 24 / 18 |
-| Jagdpanzer IV | Pershing | 24 / 28 |
-| M10 | Jagdpanther | 25 / 18 |
-| Churchill | Tiger I | 65 / 39 |
-| Brummbär | Pershing | 67 / 47 |
+| Stuart | Panzer III | 23 / 22 |
+| Panzer II | Crusader | 19 / 19 |
+| Panzer III | Sherman | 20 / 14 |
+| Crusader | Panzer IV | 20 / 17 |
+| StuG III | Sherman | 14 / 17 |
+| Matilda II | Panzer IV | 23 / 39 |
+| Panzer IV | Comet | 21 / 16 |
+| Sherman | Panther | 20 / 14 |
+| Jagdpanzer IV | Pershing | 21 / 24 |
+| M10 | Jagdpanther | 19 / 14 |
+| Churchill | Tiger I | 53 / 30 |
+| Brummbär | Pershing | 45 / 38 |
 
 <!-- generated:end -->
 

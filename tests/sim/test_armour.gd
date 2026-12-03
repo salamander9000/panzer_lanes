@@ -392,6 +392,22 @@ func test_face_damage_mult_scales_the_damage_after_the_curve() -> void:
 	assert_eq(e_side["damage"], 115)
 
 
+func test_live_data_face_multipliers_are_davids_numbers() -> void:
+	# ADR 0052 (David 2026-12-03): front 100 %, side 120 %, rear 150 %, roof 115 %; the other tests use the fixture's numbers
+	var live := ArmourRules.from_dict(JSON.parse_string(
+		FileAccess.get_file_as_string("res://data/rules/armour.json")))
+	var cases := {"front": 1.0, "side": 1.2, "rear": 1.5, "roof": 1.15}
+	for face: String in cases:
+		assert_almost_eq(live.face_mult(face, 0.0), float(cases[face]), 1e-12, "%s square on" % face)
+		var r := Armour.resolve(1000.0, 100.0, 0.0, 0.0, 100.0, live, face)
+		assert_eq(r["damage"], roundi(100.0 * float(cases[face])), "pen on the %s face" % face)
+	# a glancing side / rear hit counts as front (exactly at the border too)
+	for face: String in ["side", "rear"]:
+		assert_almost_eq(live.face_mult(face, live.face_bonus_max_angle_rad - 0.001), float(cases[face]), 1e-12)
+		assert_almost_eq(live.face_mult(face, live.face_bonus_max_angle_rad), 1.0, 1e-12, "%s at the border: front" % face)
+		assert_almost_eq(live.face_mult(face, deg_to_rad(80.0)), 1.0, 1e-12, "%s glancing: front" % face)
+
+
 func test_side_and_rear_bonus_only_below_the_face_bonus_angle() -> void:
 	var real := ArmourRules.from_dict(JSON.parse_string(
 		FileAccess.get_file_as_string("res://tests/fixtures/data_valid/rules/armour.json")))

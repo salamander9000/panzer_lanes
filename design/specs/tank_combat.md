@@ -121,7 +121,7 @@ low walls block movement only). The table below is the original Phase 1 rule.
 | chip | `r < 0.7` | `damage * chip_mult` (0.10) |
 
 - **Face multiplier** ([ADR 0006](../decisions/0006-armour-faces-damage-curve.md) amendment): the damage of every result is
-  scaled by `face_damage_mult[face]` (front 0.8, side 1.15, rear 1.15, roof 1.15) **by impact angle**: `side` / `rear` give
+  scaled by `face_damage_mult[face]` (front 1.0, side 1.2, rear 1.5, roof 1.15; [ADR 0052](../decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md), David 2026-12-03; before: 0.8 / 1.15 / 1.15 / 1.15) **by impact angle**: `side` / `rear` give
   their bonus only when the horizontal impact angle is below `face_bonus_max_angle_deg` (45); a glancing hit counts like
   `front`; the roof keeps its bonus always. Values: see [Sandbox feedback](#sandbox-feedback-2026-11-30-face-bonus-by-angle-drop-off-he-sloped-hull-front).
 - **HE** (the 105 mm howitzers, [ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md)): never ricochets, never chips;
@@ -377,8 +377,8 @@ Tests: `tests/sim/test_ballistics.gd`, `test_shells.gd`, `test_hull_target.gd`, 
   entered). Kit `armour_add {front|side|rear|roof: mm}` adds to the whole tank. Game values (blend, estimated): pz4g front 80/9,
   side 30/5, rear 20/10, roof 11; pz4h the same with roof 12; m4_75 51/56, 40/0, 40/5, roof 20; tiger1 100/9, 80/0, 80/5, roof 25.
   The real hull and turret plates are under `historical.armour`.
-- **Face multiplier** (ADR 0006 amendment): `damage = roundi(base x result mult x face_damage_mult[face])`, front 0.8, side /
-  rear / roof 1.15 (`rules/armour.json`, estimated), after the curve (ricochet stays 0) and after the damage spread draw; hull
+- **Face multiplier** (ADR 0006 amendment): `damage = roundi(base x result mult x face_damage_mult[face])`, front 1.0, side 1.2,
+  rear 1.5, roof 1.15 (`rules/armour.json`: front / side / rear David's numbers, ADR 0052; roof estimated), after the curve (ricochet stays 0) and after the damage spread draw; hull
   and turret alike. `Armour.resolve(pen, mm, slope, h, base_damage, rules, face, ammo_kind)` and `Armour.expected*` (bots, HUD)
   include it: one armour model. (Since 2026-11-30 the side / rear bonus depends on the impact angle, and the numbers of the
   curve changed: see the Sandbox feedback subsection below.)

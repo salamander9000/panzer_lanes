@@ -171,7 +171,7 @@ Waves give gold, not bounty.
 
 - **Depot** (one per lane per side half):
   - **Capture**: only your tanks within `capture_radius_m` for `capture_s`; contested pauses it, leaving decays it.
-  - **Effects**: heals allies (`depot_heal_per_s`), pays income.
+  - **Effects**: pays income (and XP, super waves). It does **not** heal since [ADR 0052](../decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md) (`depot_heal_per_s` 0 = off; the code path stays); only the HQ fountain heals.
   - **Defence**: one AT bunker.
 - **HQ**: big HP and two AT bunkers. It can only be damaged once its side's depot on that lane is lost (data switch
   `hq_needs_depot`). The shop and respawn are at the HQ. Destroying it wins.
@@ -463,11 +463,11 @@ without a target it walks its lane at its speed. A wave's units take lane column
 two rng draws per shot (yaw, elevation, within the gun's dispersion), a normal `ShellState` (`owner` -1, `owner_unit`).
 
 **Shells and armour.** Tank and unit shells hit a vehicle's one box (0..height, faces by its heading, `roof` from above) with `Armour.resolve` on its flat plate (slope 0), same pen / damage spread draws. A shell stopped by an obstacle
-that is a living enemy structure damages the structure instead (plate `front` of the unit def, square impact, so the front multiplier 0.8 applies; HE / HEAT per `Armour.resolve`). Unit shells skip units and tanks of their team and the obstacle they were fired from;
+that is a living enemy structure damages the structure instead (plate `front` of the unit def, square impact, so the front multiplier applies (1.0 since ADR 0052, was 0.8); HE / HEAT per `Armour.resolve`). Unit shells skip units and tanks of their team and the obstacle they were fired from;
 tank shells skip the units of their team (they still hit friendly tanks, as before). Crew XP, assists and gold for wave units are not paid (economy task).
 
 **Depots / HQ.** Rules in [`Depots`](../../sim/units/depots.gd): capture by tanks of the owner's enemy, paused when both are inside, decay `capture_decay_per_s`; at 1.0 the depot flips (`captured`) and its living bunker changes team (HQ bunkers never do);
-`capture_progress` on a state change and every `progress_event_s` while capturing / decaying. The owner's tanks inside the ring heal `depot_heal_per_s` of max hp per second (`tank_healed.source` `depot`).
+`capture_progress` on a state change and every `progress_event_s` while capturing / decaying. The owner's tanks inside the ring heal `depot_heal_per_s` of max hp per second (`tank_healed.source` `depot`) **only when that is above 0: shipped 0 since [ADR 0052](../decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md) (depots do not heal, the fountain at the HQ does; the code path stays for a later return).**
 `hq_needs_depot`: an HQ takes damage only while an enemy holds a depot the map gives its team; else `hq_immune`. A destroyed HQ ends the match, decided after the whole shell phase (`Units.decide_winner`): `state.winner` = the other team (0 / 1), or `MatchState.DRAW` (2) when **both HQs fell in the same tick**; `match_ended {winner, draw, reason}` (`winner` -1 and `draw` true for a draw).
 Depot bunker = the nearest free bunker of the same team within `bunker_max_m` (60 m): `pillbox_depot_w` for `depot_w`.
 
@@ -722,7 +722,7 @@ All three levers are optional keys of `data/rules/match.json` (no key = off; the
   `MatchRules.fountain_*` fields are for the HUD ring. `MatchState.hq_points` / the HQ unit are cached at setup (not state), so the per-tank rate check is two lookups.
 - **Bots** (`MatchBot._think_recall`): with the fountain on and the own HQ alive the HQ is a heal source like a depot: the bot drives to its spawn spot (or, when the spot lies farther than `depot_hold_frac` of the radius from the HQ, to the point of the ring at that fraction),
   shops on arrival, holds while it is inside the ring until `heal_until_frac`, then goes out with no `recall_cooldown_s` lockout. The fountain branch only applies
-  when the spawn spot itself lies within the radius; else the old HQ rule (shop, wait `hq_wait_s`, lockout) runs. The depots stay the first choice while the team holds one.
+  when the spawn spot itself lies within the radius; else the old HQ rule (shop, wait `hq_wait_s`, lockout) runs. A depot is only a heal spot while `depot_heal_per_s` > 0 (shipped 0 since ADR 0052): `_heal_spot` then picks the HQ spot.
   **Not built**: "bots value depots more" beyond this recall; the existing depot keepers stay as they were. **Known limitation**: the bots' damage estimate
   (`bot_unit_gun`, `ShotPreview`) ignores a super unit's `damage_mult` (and the HP of super units), so they may under-rate them.
 - **HUD** (game/ only, keys in `data/view` `minimap.json` / `hud.json` `match.super` / `world.json` `objective.fountain`): a lane that is super for a team (`Waves.super_lane`) is over-drawn on the minimap in that team's colour, pulsing, with a "SUPER" tag; super wave units are bigger gold-outlined dots there and get a gold ground ring in the 3D view (`MatchHud`); a toast when the own side's super wave starts / ends on a lane (from `wave_spawned.super`). Each living HQ with the fountain on gets a dashed team-colour ground ring of `fountain_radius_m` (`ObjectiveView.set_fountain`) and a thin circle on the minimap. No heal-source label: the view shows no `tank_healed` feedback at all yet. The respawn timer reads `TankState.respawn_tick`, so it shows the grown delay.

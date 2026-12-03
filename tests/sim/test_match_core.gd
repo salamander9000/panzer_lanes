@@ -502,8 +502,9 @@ func test_mg_does_nothing_to_tank_armour_but_kills_a_truck() -> void:
 	for e in hits:
 		assert_eq(e.data["owner_unit"], mg.id)
 		assert_eq(e.data["owner"], -1)
-		assert_eq(e.data["damage"], 0, "chip / ricochet: no damage")
-	assert_eq(m.state.tanks[1].hp, m.state.tanks[1].max_hp)
+		# a chip is 4 x 0.10 x the face: 0 on the front / side, 1 on the rear (x 1.5, ADR 0052); this MG shoots at its back
+		assert_lte(int(e.data["damage"]), 1, "chip / ricochet: at most a scratch of 1")
+	assert_gte(m.state.tanks[1].hp, m.state.tanks[1].max_hp - hits.size(), "the MG chips a few hp at most")
 	# the same MG kills an enemy truck
 	var truck := _on_lane(m, "opel_blitz", 1, -40.0)
 	truck.def.speed_mps = 0.0
@@ -769,6 +770,7 @@ func test_capture_takes_exactly_capture_s_and_a_dead_capturer_does_not_count() -
 
 func test_depot_heals_its_owner_only() -> void:
 	var m := _match()
+	m.state.match_rules.depot_heal_per_s = 0.03   # live data has it off (ADR 0052): this tests the code path that stays
 	m.state.unit(m.state.depots[0].bunker_unit).reload_left_s = 999.0
 	SimTestUtil.place(m, 0, Vector2(-130, -5), 90.0)   # owner inside depot_w
 	m.state.tanks[0].hp = 300
@@ -784,6 +786,28 @@ func test_depot_heals_its_owner_only() -> void:
 	m.state.tanks[1].hp = 300
 	_run(m, 60)
 	assert_eq(m.state.tanks[1].hp, 300, "an enemy tank gets no depot heal")
+
+
+func test_live_data_depots_do_not_heal_but_the_fountain_at_the_hq_does() -> void:
+	# ADR 0052: depot_heal_per_s is 0 in the shipped data; only the HQ fountain heals
+	var m := _match()
+	assert_eq(m.state.match_rules.depot_heal_per_s, 0.0, "shipped data: depots do not heal")
+	m.state.unit(m.state.depots[0].bunker_unit).reload_left_s = 999.0
+	SimTestUtil.place(m, 0, Vector2(-130, -5), 90.0)   # owner inside depot_w
+	m.state.tanks[0].hp = 300
+	var events := _run(m, 90)
+	assert_eq(m.state.tanks[0].hp, 300, "an owner tank in its depot ring is not healed")
+	assert_eq(_of(events, &"tank_healed").size(), 0, "no heal event at all")
+	assert_eq(Depots.heal_rate(m.state, m.state.tanks[0]), 0.0)
+	# the HQ fountain still heals (a tank in the own HQ ring, out of combat)
+	var hq := Depots.fountain_centre(m.state, 0)
+	assert_true(hq.is_finite(), "the fountain is on")
+	SimTestUtil.place(m, 0, hq + Vector2(5, 0), 90.0)
+	m.state.tanks[0].hp = 300
+	m.state.tanks[0].last_combat_tick = -100000
+	var heal_events := _run(m, 60)
+	assert_gt(m.state.tanks[0].hp, 300, "the HQ heals")
+	assert_eq(_of(heal_events, &"tank_healed")[0].data["source"], "fountain")
 
 
 # --- HQ gate and match end -----------------------------------------------------------------------------------------------

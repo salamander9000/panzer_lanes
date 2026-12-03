@@ -214,7 +214,7 @@ TANKS = [
 ]
 
 CURVE = [(1.0, 1.0), (0.9, 0.9), (0.8, 0.7), (0.7, 0.4)]
-CHIP, HE_MIN, FRONT_MULT = 0.10, 0.30, 0.8
+CHIP, HE_MIN, FRONT_MULT = 0.10, 0.30, 1.0
 
 def curve(r):
     if r >= 1: return 1.0
