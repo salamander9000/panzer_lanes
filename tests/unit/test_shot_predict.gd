@@ -329,9 +329,11 @@ func test_predict_hit_is_deterministic() -> void:
 # --- the shipped guns -------------------------------------------------------------------------------------------------------
 
 ## A real-data match on duel_arena: seat 0 tank `a` (loadout `la`) at (0, 60) heading 0 -> seat 1 tank `b` at (0, 20) facing it.
-func _real(a: String, la: Dictionary, b: String, lb: Dictionary) -> Match:
-	var db := DataDB.new()
-	assert_eq(db.load_dir("res://data"), PackedStringArray())
+## [param db] = the data set; the live `res://data` when null.
+func _real(a: String, la: Dictionary, b: String, lb: Dictionary, db: DataDB = null) -> Match:
+	if db == null:
+		db = DataDB.new()
+		assert_eq(db.load_dir("res://data"), PackedStringArray())
 	var setup := MatchSetup.new()
 	setup.map_id = "duel_arena"
 	setup.start = "headon"
@@ -343,17 +345,35 @@ func _real(a: String, la: Dictionary, b: String, lb: Dictionary) -> Match:
 	return m
 
 
+## Rule: the preview names the ammo the gun fires (the frozen snapshot: the L/24 fires HEAT, the 105 howitzer HE).
 func test_shipped_guns_name_their_ammo() -> void:
-	var heat := _real("pz4g", {"configuration": "short_75", "gun": "kwk37_l24"}, "m4_75", {"configuration": "gun_75"})
+	var snap := EconomyTestUtil.snapshot_db()
+	var heat := _real("pz4g", {"configuration": "short_75", "gun": "kwk37_l24"}, "m4_75", {"configuration": "gun_75"}, snap)
 	var p := _predict(heat)
 	assert_true(p["hit"])
 	assert_eq(p["ammo"], "heat", "the L/24 fires HEAT")
 	assert_eq(p["result"], Armour.expected(heat.defs[0].gun, float(p["distance"]), heat.defs[1], p["face"], float(p["h"]),
 			heat.rules.armour, "heat")["result"], "the same as the HUD / bot helper")
-	var he := _real("m4_75", {"configuration": "howitzer_105"}, "pz4g", {"configuration": "long_75", "gun": "kwk40_l48"})
+	var he := _real("m4_75", {"configuration": "howitzer_105"}, "pz4g", {"configuration": "long_75", "gun": "kwk40_l48"}, snap)
 	var q := _predict(he)
 	assert_true(q["hit"])
 	assert_eq(q["ammo"], "he")
 	assert_ne(q["result"], "ricochet", "HE never ricochets")
 	assert_eq(q["damage"], Armour.expected(he.defs[0].gun, float(q["distance"]), he.defs[1], q["face"], float(q["h"]),
 			he.rules.armour, "he")["damage"])
+
+
+# live data on purpose: whatever ammo the shipped guns fire (their `default_ammo`), the preview names it and rates it like the HUD / bot helper
+func test_shipped_guns_name_their_default_ammo() -> void:
+	for pair: Array in [
+			[["pz4g", {"configuration": "short_75", "gun": "kwk37_l24"}], ["m4_75", {"configuration": "gun_75"}]],
+			[["m4_75", {"configuration": "howitzer_105"}], ["pz4g", {"configuration": "long_75", "gun": "kwk40_l48"}]]]:
+		var m := _real(pair[0][0], pair[0][1], pair[1][0], pair[1][1])
+		var gun := m.defs[0].gun
+		var p := _predict(m)
+		assert_true(p["hit"], gun.id)
+		assert_eq(p["ammo"], gun.default_ammo, "%s: the preview names the gun's default ammo" % gun.id)
+		assert_eq(p["result"], Armour.expected(gun, float(p["distance"]), m.defs[1], p["face"], float(p["h"]), m.rules.armour,
+				gun.default_ammo)["result"], "%s: the same as the HUD / bot helper" % gun.id)
+		if gun.default_ammo == "he":
+			assert_ne(p["result"], "ricochet", "HE never ricochets")
