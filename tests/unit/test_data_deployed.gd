@@ -98,6 +98,18 @@ func test_negative_splash_and_fractions_out_of_range_are_errors() -> void:
 		_block(f)["reveal_s"] = 0), PackedStringArray())
 
 
+func test_a_blast_needs_an_he_gun() -> void:
+	var e := _errors(func(f: Dictionary) -> void:
+		f[GUN]["default_ammo"] = "ap"
+		f[GUN]["ammo"]["ap"] = {"pen_mm": 60, "damage_mult": 1.0})
+	assert_true(_has(e, ["deployed.splash_radius_m", "default_ammo must be he"]), str(e))
+	# no blast: any ammo is fine
+	assert_eq(_errors(func(f: Dictionary) -> void:
+		f[GUN]["default_ammo"] = "ap"
+		f[GUN]["ammo"]["ap"] = {"pen_mm": 60, "damage_mult": 1.0}
+		_block(f)["splash_radius_m"] = 0), PackedStringArray())
+
+
 func test_the_deployed_range_may_exceed_the_sight_but_a_mobile_gun_may_not() -> void:
 	var sight := float(EconomyTestUtil.load_db().rules("sim")["vision"]["default_m"])
 	assert_gt(100.0, sight, "the real deployed range (100 m) is past the sight (50 m)")

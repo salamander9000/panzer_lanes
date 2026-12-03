@@ -219,3 +219,10 @@ damage, no rng draw, no `shot_fired`, the gun's reload is untouched (usable whil
 `reload_min_s` of reload left; `BotAbilities.target_for` aims `place_frac` of the way to the enemy, `DuelBot` sends it as
 `ability_target`. The game sends the cursor ground point as `ability_target` already; the view's cloud reacts to `smoke_spawned`
 (no shell tracer is drawn: tracers follow `shot_fired`). Tests: `tests/sim/test_smoke_shell.gd`.
+
+### Deploy (arty-core, [ADR 0051](../decisions/0051-artillery-mode-on-howitzer-tanks.md))
+
+E `deploy` (effect `deploy`, a status with phases deploying / deployed / packing like Ambush) on the Brummbär; the
+first ability with its own `unlock_level` (1) overriding the slot's. While deployed the tank uses the gun's
+`deployed` block as a second composed definition; each deployed shot reveals the tank (`Vision.is_revealed`), past
+range, cover, smoke and Ambush. Details: [artillery As built](artillery.md#as-built).

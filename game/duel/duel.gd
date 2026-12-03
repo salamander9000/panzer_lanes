@@ -13,7 +13,7 @@ extends Node3D
 ## **Frame budget (task perf-60fps):** a frame runs the ticks it owes only while they fit `duel.json` `max_sim_ms_per_frame` (and `max_steps_per_frame`), the first
 ## due tick always, the rest of the owed time is dropped ([StepBudget]): overload gives slow motion, not a frozen spiral.
 ##
-## Command line (after `--`): `--autostart [--player=pz4g] [--target=tiger1] [--start=headon|flank] [--seed=N]
+## Command line (after `--`): `--autostart [--player=pz4g] [--tank=FAMILY (stock configuration; also in a match autostart)] [--target=tiger1] [--start=headon|flank] [--seed=N]
 ## [--map=duel_arena|front_01|lanes_01|lanes_02|skirmish_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
 ## [--mode=duel|match|skirmish] [--teams=1v1|2v2|3v3|5v5] [--waves=off|light|normal] [--tier=0|1|2] [--range=short|medium|long] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
 ## [--hp-bars=on|off] [--threat-cue=on|off] [--armour-outline=on|off] [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.

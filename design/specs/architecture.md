@@ -305,6 +305,11 @@ Rules and numbers: [crew_abilities as built](crew_abilities.md#as-built).
   `smoke_ended {id}`, `tank_healed {tank, amount, hp, source}`; `shot_fired` gains `prep`. Crew (part 2): `crew_xp {tank, amount,
   reason, xp, level}`, `crew_level_up {tank, level, offers}`, `crew_skill_picked {tank, skill, rank, timeout}`, `crew_pick_refused
   {tank, skill, reason}`.
+- **Artillery mode** (step 1, [artillery spec](artillery.md)): status `deploy` (`StatusState` phases `deploying` / `deployed` / `packing`, hashed while present);
+  `ShellState.gun` (the gun the shell was fired with, hashed only for a deployed one: id + `"deployed"`) and `TankState.revealed_until_tick` (a deployed shot
+  reveals the shooter to the enemy; hashed while non-zero, cleared on expiry and death). Events (new): `splash_hit` (as `shell_hit`: a blast on a tank,
+  wave vehicle or structure), `revealed {tank, until_tick, reveal_s}`; `shop_refused` gains reason `deployed`; `status_phase` phases `deployed` / `packing`,
+  `status_ended` reason `packed`.
 - **`Vision`** gains `visible_enemies_for(state, viewer_id)` (the team union; a blinded viewer only sees enemies within the blind
   range; a dead viewer gets the union), `own_range`, `sight_range`, `smoke_blocked`, `line_clear`; `can_see`, `team_visible_enemies`
   and `team_sees_point` honour observe, blinded, ambush and smoke. The view and the bots read `visible_enemies_for`.

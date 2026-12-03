@@ -319,6 +319,22 @@ func test_the_hq_refuses_a_tank_change_while_not_mobile() -> void:
 	assert_eq(Abilities.shop_refusal(t, "buy_tank"), "")
 
 
+func test_away_from_the_hq_the_shop_says_out_of_range_before_deployed() -> void:
+	var m := EconomyTestUtil.new_match(_db, [[0, "brummbaer"], [1, "m4_75"]])
+	var t := m.state.tanks[0]
+	t.econ.gold = 5000
+	_step(m, _cmd("E"))
+	EconomyTestUtil.run(m, DEPLOY_TICKS, {0: _cmd()})
+	assert_true(Abilities.is_deployed(t))
+	SimTestUtil.place(m, 0, Vector2.ZERO, 0.0)   # the middle of the map, far from the HQ
+	assert_gt(Shop.hq_distance(m.state, t), m.state.economy.shop_radius_m, "out of the shop's reach")
+	var ev := EconomyTestUtil.step_cmd(m, 0, EconomyTestUtil.shop_cmd("buy_tank", "", "pz4g"))
+	var refused := SimTestUtil.of_type(ev, &"shop_refused")
+	assert_eq(refused.size(), 1)
+	assert_eq(refused[0].data["reason"], "out_of_range", "the shop's own range check comes first")
+	assert_true(Abilities.is_deployed(t))
+
+
 func test_a_kit_change_keeps_the_deployed_def() -> void:
 	var m := EconomyTestUtil.new_match(_db, [[0, "brummbaer"], [1, "m4_75"]])
 	var t := m.state.tanks[0]

@@ -116,7 +116,8 @@ static func hspeed_of(gun: GunDef, rules: SimRules, muzzle_h: float, aim_dist: f
 ## The flight a shot of [param gun] would make (no dispersion): from [param muzzle] (x, z) at [param muzzle_h], along
 ## [param yaw] (radians, [SimMath] heading, as the turret points), with the gun elevated through the aim point at
 ## [param aim_height]; the aim distance is the straight distance from the muzzle to [param aim_point], as [method
-## Gun.update] takes it (`ShellAim.aim_at().distance`: to the intended target's hull centre, or to the aim point), also
+## Gun.update] takes it (`ShellAim.aim_at().distance`: to the intended target's hull centre, or to the aim point; for a ground-aimed gun
+## clamped to its `[min_range_m, max_range_m]`), also
 ## when the turret has not yet come round and [param yaw] is off the line to the point.
 ## With a [param state] (map, tanks, wrecks) the flight is cut where it hits something, exactly as [method
 ## Shells.sweep] does for a live shell ([param owner_id] is never hit); without it only the ground, the gun's range
@@ -125,6 +126,8 @@ static func predict(gun: GunDef, rules: SimRules, muzzle: Vector2, muzzle_h: flo
 		aim_height: float, state: MatchState = null, owner_id: int = -1) -> Dictionary:
 	var dir := SimMath.dir(yaw)
 	var aim_dist := muzzle.distance_to(aim_point)
+	if gun.is_ground_aimed():   # as ShellAim.aim_at: a deployed howitzer's aim distance is kept inside [min_range_m, max_range_m]
+		aim_dist = clampf(aim_dist, gun.min_range_m, gun.max_range_m)
 	var l := launch(gun, rules, muzzle_h, aim_dist, aim_height)
 	var res := fly(gun, rules, muzzle, muzzle_h, dir, l, state, owner_id)
 	res["elevation_deg"] = l["elevation_deg"]

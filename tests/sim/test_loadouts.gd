@@ -756,7 +756,7 @@ func test_tank_family_split_conversions_compose_with_their_pinned_numbers() -> v
 	assert_eq([jagd.model_hull, jagd.model_turret], ["jagdpanzer_iv", "jagdpanzer_iv"])
 	var brum := TankDef.compose(real, "brummbaer", {}, rules)
 	assert_eq(brum.loadout["configuration"], "howitzer_150")
-	assert_eq([brum.role, brum.tier, brum.max_hp, brum.gun.id, brum.ability_e, brum.ability_q], ["heavy", 2, 750, "stuh43_150", "deploy", "brace"])
+	assert_eq([brum.role, brum.tier, brum.max_hp, brum.gun.id, brum.ability_e, brum.ability_q], ["heavy", 2, 750, "stuh43_150", "demolition_shot", "brace"])
 	assert_true(brum.casemate)
 	assert_almost_eq(rad_to_deg(brum.gun_arc_rad), 10.0, 1e-9)
 	assert_eq(brum.plates["front"], Vector2(100.0, deg_to_rad(40.0)))

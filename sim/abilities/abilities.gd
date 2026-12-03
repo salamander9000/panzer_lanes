@@ -232,6 +232,7 @@ static func _launch_smoke_shell(state: MatchState, t: TankState, id: String, p: 
 	state.next_shell_id += 1
 	shell.ammo = "smoke"
 	shell.smoke = id
+	shell.gun = t.def.gun   # the flight reads the gun of the shot (a deployed one hashes, a mobile one does not)
 	shell.launch_elevation_deg = float(launch["elevation_deg"])
 	shell.reachable = bool(launch["reachable"])
 	shell.clamped = bool(launch["clamped"])
@@ -356,6 +357,8 @@ static func step_statuses(state: MatchState, rules: SimRules, events: Array[SimE
 	if ar == null:
 		return
 	for t in state.tanks:
+		if t.revealed_until_tick > 0 and state.tick >= t.revealed_until_tick:
+			t.revealed_until_tick = 0   # the reveal has run out (it already read as not revealed this tick): two tanks that behave alike hash alike
 		if not t.alive or t.statuses.is_empty():
 			continue
 		var moved := absf(t.speed) > ar.stationary_speed_mps \

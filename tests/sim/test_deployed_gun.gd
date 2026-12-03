@@ -265,6 +265,46 @@ func test_the_steep_arc_clears_a_10_m_obstacle_the_flat_arc_hits() -> void:
 	assert_eq(flat["end_id"], "tower")
 
 
+func test_the_prediction_clamps_a_ground_aim_like_the_shot_does() -> void:
+	var m := _deployed_match()
+	var g := m.state.tanks[0].def.gun
+	var from := Vector2(0, 100)
+	var p_far := Ballistics.predict(g, m.rules, from, 2.0, 0.0, from + Vector2(0, -400), 0.0)   # far past the maximum range
+	var p_max := Ballistics.predict(g, m.rules, from, 2.0, 0.0, from + Vector2(0, -g.max_range_m), 0.0)
+	assert_eq(p_far["elevation_deg"], p_max["elevation_deg"], "aimed past the range: the elevation of the maximum range")
+	assert_almost_eq((p_far["landing_point"] as Vector3).z, (p_max["landing_point"] as Vector3).z, 1.0e-6)
+	var p_near := Ballistics.predict(g, m.rules, from, 2.0, 0.0, from + Vector2(0, -3), 0.0)   # inside the minimum range
+	var p_min := Ballistics.predict(g, m.rules, from, 2.0, 0.0, from + Vector2(0, -g.min_range_m), 0.0)
+	assert_eq(p_near["elevation_deg"], p_min["elevation_deg"], "aimed inside the minimum range: that of the minimum range")
+	assert_almost_eq((p_near["landing_point"] as Vector3).z, (p_min["landing_point"] as Vector3).z, 1.0e-6)
+	# and it is what the shot does: the same elevation as Gun.update with no scatter
+	_fire(m, Vector2(0, MUZZLE_Z - 400.0))
+	var shell: ShellState = m.state.shells[0]
+	var pred := Ballistics.predict(g, m.rules, shell.origin, shell.origin_h, m.state.tanks[0].turret_yaw, Vector2(0, MUZZLE_Z - 400.0), 0.0)
+	assert_almost_eq(shell.launch_elevation_deg, float(pred["elevation_deg"]), 1.0e-6)
+
+
+func test_a_smoke_shell_carries_the_gun_it_left_and_never_splashes() -> void:
+	var m := _deployed_match(1, false, Vector2(4, MUZZLE_Z - 30.0))   # an enemy 4 m from where the round lands: inside the 6 m blast radius
+	var t := m.state.tanks[0]
+	var aim := Vector2(0, MUZZLE_Z - 30.0)
+	Abilities._launch_smoke_shell(m.state, t, "smoke_shell", {"range_m": 32.0}, aim, m.rules)
+	var shell: ShellState = m.state.shells[0]
+	assert_same(shell.gun, t.def.gun, "the gun of the shot")
+	assert_gt(t.def.gun.splash_radius_m, 0.0)
+	var splash := 0
+	var cloud := false
+	for i in 400:
+		for e in m.step({0: TankCommand.make()}):
+			if e.type == &"splash_hit":
+				splash += 1
+			if e.type == &"smoke_spawned":
+				cloud = true
+	assert_true(cloud, "the cloud formed")
+	assert_eq(m.state.tanks[1].hp, m.state.tanks[1].def.max_hp, "and the enemy beside it is untouched")
+	assert_eq(splash, 0, "a smoke shell does no damage even from a deployed gun")
+
+
 func test_the_shell_keeps_its_gun_and_range_after_the_shooter_packs_up() -> void:
 	var m := _deployed_match()
 	var t := m.state.tanks[0]

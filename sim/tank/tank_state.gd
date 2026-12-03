@@ -35,7 +35,7 @@ var respawn_tick: int = -1
 var spawn_protect_until_tick: int = -1
 var spawn_protect_pos: Vector2 = Vector2.ZERO
 ## Artillery mode (ADR 0051): the tick before which every enemy team sees this tank whatever the range, line of sight, smoke or Ambush (set by
-## each **deployed** shot, [method Vision.reveal_shooter]; read by [method Vision.is_revealed]). 0 = never set; cleared on death. Hashed only
+## each **deployed** shot, [method Vision.reveal_shooter]; read by [method Vision.is_revealed]). 0 = not revealed (never set, ran out - [method Abilities.step_statuses] clears it the tick it is no longer in the future - or the tank died). Hashed only
 ## while non-zero, so matches where nobody deploys keep their hashes.
 var revealed_until_tick: int = 0
 ## Dispersion added by movement and turret turning, radians (decays over the gun's `recovery_s`).

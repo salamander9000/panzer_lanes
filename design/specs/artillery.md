@@ -1,6 +1,6 @@
 # Artillery mode (Deploy)
 
-- Status: **ready to build** (rules by David 2026-12-02 / 03, [ADR 0051](../decisions/0051-artillery-mode-on-howitzer-tanks.md)).
+- Status: **step 1 built** (`arty-core`, 2026-12-03, Brummbär only; see As built), step 2 `arty-match` open (rules by David 2026-12-02 / 03, [ADR 0051](../decisions/0051-artillery-mode-on-howitzer-tanks.md)).
   **Every number here is a first guess**; once built, `data/` is the truth.
 - Related: [tank_combat](tank_combat.md) (shells, HE), [crew_abilities](crew_abilities.md) (abilities, statuses),
   [controls_camera](controls_camera.md) (camera fit, aim leash), [call_ins](call_ins.md) (reuses the splash path later).
@@ -181,4 +181,57 @@ From the code map of 2026-12-03 (line numbers drift).
 
 ## As built
 
-(filled by each step)
+### Step 1 `arty-core` (2026-12-03, Brummbär only)
+
+**Data (all first guesses, `estimated`):** `data/abilities.json` `deploy` (slot E, effect `deploy`, `unlock_level` 1,
+`deploy_s` 3, `pack_s` 2, `deployed_turn_mult` 0.35, `needs_stationary`; `cooldown_s` 0.1 only because the schema needs
+a positive number). Brummbär `howitzer_150` E = `deploy` (the other howitzer tanks keep `demo_shot` until
+`arty-match`). `data/guns/stuh43_150.json` `deployed`: `max_range_m` 100, `min_range_m` 25, `gravity_mult` **2.8**,
+`max_elevation_deg` 85, `high_arc` true, `damage_mult` 0.6 (168), `reload_mult` 1.5 (10.5 s), `splash_radius_m` 6,
+`splash_damage_frac` 0.5, `dispersion_m_per_100m` 4, `reveal_s` 5. Shell gravity is `rules/sim.json` 20 m/s² x
+`gravity_mult` (not 9.81), so the mobile 5.9 would reach only ~54 m; with 2.8 at 80 m/s: 25 m 83.7° 2.87 s, 50 m 77.2°
+2.81 s, 100 m 60.1° 2.50 s (tests assert 2-3 s at 25 / 50 / 75 / 100 m). Keys documented in [data/README.md](../../data/README.md).
+
+**Deploy:** a `deploy` status with phases (Ambush pattern), hashed only while present. `Abilities.deploy_phase(t)`
+(`""` / `deploying` / `deployed` / `packing`), `is_deployed`, `deploy_progress`; events `status_applied`,
+`status_phase` (`deployed` / `packing`), `status_ended` (`packed` / `death`). The per-ability unlock is
+`AbilityRules.unlock_of(id, slot)`. **HQ changes while not mobile are refused** (`deployed`) in `Match.step` before
+`Shop.execute` (`Abilities.shop_refusal`; the shop's own `not_match` / `dead` / `out_of_range` come first): `buy_tank`, `switch_tank`, `equip_config`, `equip_gun` and buying a
+configuration or gun; kits, engines and items stay allowed. The shop panel greys those buttons ("pack up first").
+
+**Deployed gun:** `TankDef.compose(..., deployed)` / `GunDef.from_dict_deployed` build the second definition;
+`Match._sync_deploy_defs()` swaps it after the ability requests and the status step (reload carried as a fraction). `GunDef` fields `deployed`, `min_range_m`, `high_arc`, `splash_radius_m`,
+`splash_damage_frac`, `reveal_s`, `landing_disp_m_per_100m`, `is_ground_aimed()`, `landing_radius_m(dist)`. Every
+tank shell now carries `shell.gun`. A ground-aimed gun has no cone dispersion: the same two rng draws per shot become
+a bearing and a radius (uniform disc of `landing_radius_m`). Range presets scale the deployed min and max range; the
+deployed gun counts as arcing for the preset's arc gravity factor; splash radius and scatter are not scaled.
+Validator: block range below the mobile range, min >= max, unreachable max range or high root at min range above
+`max_elevation_deg`, negative splash, fractions outside 0-1, a Deploy configuration whose guns lack the block.
+
+**Splash:** `Shells._hit_tank(..., splash_scale)` is the one damage path onto a tank (spawn protection, armour,
+Brace, hp, event, `Economy.on_hit`, `after_hit` incl. ambush break, crew XP, kill); `_damage_unit` takes the same
+scale for wave units and structures; kill XP, assists, wreck and bounty run after the phase as before. Impact =
+ground, obstacle, tank, unit, structure or the `range` end (not `bounds`, not smoke shells). Distance is
+**ground-plane to the nearest point of the target's footprint** (0 inside), no line-of-sight check (a house does not
+stop the blast); `d >= radius` = nothing. Excluded: the directly hit tank / unit and the structure whose obstacle
+stopped the shell; friendly and spawn-protected targets. Order: tanks by id, then units and structures by id. A
+splash makes no rng draw. `splash_hit`: `shell, owner, target` (tank id or -1), `unit`, `target_kind`
+(`tank` / `unit` / `structure`), `part, face, distance, result, damage, hp, point, hit_height, ammo`.
+
+**Reveal:** `TankState.revealed_until_tick` (hashed only while non-zero; stays set after expiry until death),
+written only by `Vision.reveal_shooter` after a deployed shot (`tick + 1 + round(reveal_s x tick_hz)`, event
+`revealed`); read by `Vision.is_revealed` inside `can_see`, `team_visible_enemies`, `_unit_sees_tank` (bypasses range,
+line of sight, smoke and Ambush); bots follow through `BotViewCache` (refresh every 2 ticks). Not in the fog shapes:
+the view draws a revealed tank from the visible-id lists. A blinded player's own mask still applies.
+
+**View:** the camera fits `CameraMath.fit_reach_m(sight, gun range, phase)` and eases to it, refreshed every frame
+(so also after a tank change); the leash reaches 110 m deployed. Reticle of a ground-aimed gun: dashed minimum-range
+ring round the muzzle, scatter and splash circles at the landing point, "68 m  2.7 s" text, out-of-range colour under
+the minimum. E tile states ready / deploying / deployed ("PACK") / packing; a DEPLOYING / DEPLOYED / PACKING UP tag
+over the tank cluster. Shell tracers now follow the shell's real height. A revealed enemy is drawn from the
+visible-id lists like any seen tank; `FogView` lights a disc (`fog.json` `reveal_lit_m`) round it so it is not dimmed,
+and the minimap rings its dot (`minimap.json` `reveal_ring_*`). Own splash damage shows as an amber "SPLASH n"
+marker. `--tank=<family>` now works in a match autostart (the start panel used to reset it to tier 0).
+
+**Not in step 1 / differs:** the other four carriers and the bot reactions (`arty-match`); the batch tools count
+only `shell_hit` (B-row); `--player=` is ignored in match mode (use `--tank=`).

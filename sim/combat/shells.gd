@@ -26,6 +26,12 @@ extends RefCounted
 ## the ground, an obstacle or a tank it ends with `shell_expired` reason `smoke` and [method Abilities.land_smoke_shell]
 ## forms the cloud at that point; at the range cap or the map bounds it just expires.
 ##
+## **Splash** (artillery mode, ADR 0051, design/specs/artillery.md "Splash"): a shell whose gun has `splash_radius_m` > 0 (the HE shell of a
+## **deployed** howitzer; `ShellState.gun` carries the gun of the shot) also blasts every enemy within that radius of where it ended (ground,
+## obstacle, tank, unit, structure or the range end; not the map bounds), except the target it hit directly. Each takes the shell's damage x
+## `splash_damage_frac` x `(1 - d / radius)` as an HE hit on its roof plate through the same [method _hit_tank] path as a direct hit
+## (`splash_hit` events); no friendly splash, no line of sight, smoke shells never splash.
+##
 ## **Match mode** (units, `MatchState.units`): a wave vehicle is hit like a tank with one box (0 .. its height, faces front /
 ## side / rear by its heading, `roof` from above; flat plates, no slope, the same [method Armour.resolve]); a **structure**
 ## is hit through its map obstacle (the obstacle of the same id stops the shell, then the structure takes the hit at
@@ -537,9 +543,9 @@ static func _damage_unit(shell: ShellState, u: UnitState, state: MatchState, rul
 
 
 ## True for a shell whose gun has a blast radius (a deployed howitzer shot, ADR 0051): only those splash. A mobile howitzer's shell
-## (`splash_radius_m` 0) and every shell without a gun never do.
+## (`splash_radius_m` 0), a smoke shell and every shell without a gun never do.
 static func _splashes(shell: ShellState) -> bool:
-	return shell.gun != null and shell.gun.splash_radius_m > 0.0
+	return shell.smoke == "" and shell.gun != null and shell.gun.splash_radius_m > 0.0
 
 
 ## Splash of [param shell] where it ended ([param impact] = x, height, z; ground, obstacle, tank, unit, structure or the range end), see

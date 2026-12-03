@@ -602,3 +602,11 @@ per gun file (B145).
   --crew-level 5 --map lanes_01 --start mid_duel`). The bots no longer hold fire for an ally in the line.
 - Tests: `tests/sim/test_no_friendly_fire.gd` (own tank / vehicle / structure / HQ box / captured bunker passed, enemies still hit, rubble, house,
   ground, unit shells, the preview view), `test_shot_preview.gd`, `test_shot_predict.gd`, `test_match_core.gd`, `test_match_bot.gd` updated.
+
+### Splash and the high arc (arty-core, [ADR 0051](../decisions/0051-artillery-mode-on-howitzer-tanks.md))
+
+Only shells whose gun has `splash_radius_m` (today: the Brummbär's deployed gun) splash: every enemy within the
+radius of the impact takes an HE roof hit scaled linearly to 0 at the edge, through the one tank-hit path
+(`Shells._hit_tank`) that direct hits use; `splash_hit` events. Guns with `high_arc` use the steep ballistic root and
+a minimum range. Every tank shell carries the gun it was fired with (`shell.gun`). Details:
+[artillery As built](artillery.md#as-built).

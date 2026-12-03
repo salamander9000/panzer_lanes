@@ -89,13 +89,12 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 
 
 ## The def cache key of a seat: tank, loadout (configuration, gun, kit, engine), penetration multiplier and crew ranks (seats that match share one def).
-## [param deployed] (artillery mode): the key of the second, deployed definition of the same seat (a suffix; the mobile key is unchanged).
-static func def_key(seat: Dictionary, deployed: bool = false) -> String:
+static func def_key(seat: Dictionary) -> String:
 	var loadout: Dictionary = seat.get("loadout", {})
 	var key := "%s|%s|%s|%s|%s|%s|%s" % [seat["tank_id"], loadout.get("configuration", ""), loadout.get("gun", ""),
 			loadout.get("kit", ""), loadout.get("engine", ""), str(float(seat.get("pen_mult", 1.0))),
 			Crew.ranks_key(seat.get("crew_ranks", {}))]
-	return key + "|deployed" if deployed else key
+	return key
 
 
 ## Builds the def of tank [param t] again from its seat and its current crew ranks (after a skill pick); hp stays. A deployed tank
@@ -423,6 +422,10 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 			var sc: TankCommand = shop_cmd
 			if sc.shop_action != "":
 				var blocked := Abilities.shop_refusal(t, sc.shop_action, sc.shop_kind)   # artillery mode: no tank / gun change while not mobile
+				if blocked != "":   # `deployed` comes after the shop's own not_match / dead / out_of_range (its reasons keep their order)
+					var first := Shop.check(state, _db, t, sc.shop_action, sc.shop_kind, sc.shop_id, sc.shop_slot)
+					if first == "not_match" or first == "dead" or first == "out_of_range":
+						blocked = first
 				if blocked != "":
 					events.append(SimEvent.new(state.tick, &"shop_refused", {"tank": t.id, "action": sc.shop_action,
 							"kind": sc.shop_kind, "id": sc.shop_id, "reason": blocked}))

@@ -3122,7 +3122,7 @@ func _check_gun_rules(d: Dictionary, rel: String) -> void:
 
 
 ## Cross-key checks of a gun's `deployed` block (ADR 0051), on top of the schema: the deployed `max_range_m` is not below the mobile one (it may
-## exceed the sight: [method _check_gun_ranges_vs_sight] only reads the mobile range), `min_range_m` is below `max_range_m`, the elevation limit lies
+## exceed the sight: [method _check_gun_ranges_vs_sight] only reads the mobile range), `min_range_m` is below `max_range_m`, a `splash_radius_m` > 0 needs the gun's `default_ammo` to be `he`, the elevation limit lies
 ## strictly inside (-90, 90) and is not below the gun's own minimum, and the shell can do what the block asks with the gravity (`rules/sim.json
 ## ballistics.gravity_mps2` x `gravity_mult`) and speed given, on flat ground (the muzzle height is not known here): a low arc must reach
 ## `max_range_m` at an elevation within the limit; a **high arc** must reach it (`v^2 / g >= max_range_m`) and its steep angle at `min_range_m`
@@ -3139,6 +3139,8 @@ func _check_deployed_block(d: Dictionary, rel: String) -> void:
 		_err(rel, "deployed.max_range_m", "%s is below the mobile max_range_m (%s): deploying must not shorten the gun" % [str(hi), str(d["max_range_m"])])
 	if _is_num(hi) and _is_num(lo) and float(lo) >= float(hi):
 		_err(rel, "deployed.min_range_m", "must be below deployed.max_range_m (%s), got %s" % [str(hi), str(lo)])
+	if _is_num(blk.get("splash_radius_m")) and float(blk["splash_radius_m"]) > 0.0 and d.get("default_ammo") != "he":
+		_err(rel, "deployed.splash_radius_m", "a blast needs an HE shell: default_ammo must be he, got %s" % _describe(d.get("default_ammo")))
 	var elev: Variant = blk.get("max_elevation_deg")
 	if not _is_num(elev):
 		return

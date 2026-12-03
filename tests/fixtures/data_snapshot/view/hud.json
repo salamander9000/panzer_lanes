@@ -122,7 +122,7 @@
   "hit_marker": {
     "duration_s": 0.9,
     "rise_px": 28,
-    "note": "Marker at the impact: the result word (texts) plus, with show_numbers, the number line of the result's template: {name} the word, {damage} the damage dealt, {pct} the sim's r in percent (r = penetration / effective armour of the plate hit at that angle; a partial is 'pct' % of the penetration needed), {pen} penetration mm, {eff} effective armour mm. Own hits on an unseen enemy stay the generic text without numbers.",
+    "note": "Marker at the impact: the result word (texts) plus, with show_numbers, the number line of the result's template: {name} the word, {damage} the damage dealt, {pct} the sim's r in percent (r = penetration / effective armour of the plate hit at that angle; a partial is 'pct' % of the penetration needed), {pen} penetration mm, {eff} effective armour mm. Own hits on an unseen enemy stay the generic text without numbers. splash_text / splash_color = the blast of a deployed shell on an enemy ({damage} only; the own shots only, floating over the tank it hurt; also the hit log's {result}).",
     "font_size": 18,
     "show_numbers": true,
     "templates": {
@@ -138,6 +138,8 @@
       "ricochet": "RICOCHET"
     },
     "generic_text": "HIT",
+    "splash_text": "SPLASH {damage}",
+    "splash_color": [1.0, 0.72, 0.25, 1.0],
     "generic_color": [
       0.8,
       0.8,
@@ -459,6 +461,12 @@
       "arming_format": "AMBUSH (arming %s s)",
       "active_format": "AMBUSH %s s"
     },
+    "deploy_label": {
+      "deploying_format": "DEPLOYING %s s",
+      "deployed_text": "DEPLOYED",
+      "packing_format": "PACKING UP %s s",
+      "tile_deployed": "PACK"
+    },
     "texts": {
       "cooldown": "Cooldown {s} s",
       "locked": "Locked: level {level}",
@@ -485,6 +493,7 @@
       "precision_shot": {"shape": "target"},
       "hvap": {"shape": "bullet"},
       "demolition_shot": {"shape": "block"},
+      "deploy": {"shape": "howitzer"},
       "smoke_dischargers": {"shape": "cloud"},
       "fighting_withdrawal": {"shape": "back"},
       "steady_advance": {"shape": "chevron"},
@@ -493,6 +502,12 @@
       "recovery_assist": {"shape": "cross"},
       "secondary_gun": {"shape": "bullet"}
     }
+  },
+  "artillery": {
+    "note": "The own reticle of a ground-aimed gun (a deployed howitzer, ADR 0051, design/specs/artillery.md; game/ui/hud.gd, game/view/arty_view.gd): the landing point is where the aim line ends, splash = a circle of the gun's splash_radius_m there (fill + line), min_ring = a dashed ring of the gun's min_range_m round the muzzle (the aim point is pushed out to it), flight_format = the flight time right of the range text. The landing scatter circle is spread_circle's colours at the gun's landing_radius_m. No marker is drawn for anyone else (David: no ground marker).",
+    "splash": {"color": [1.0, 0.72, 0.25, 0.95], "fill_color": [1.0, 0.72, 0.25, 0.12], "width_px": 2, "segments": 48},
+    "min_ring": {"color": [1.0, 0.55, 0.3, 0.6], "width_px": 2, "segments": 96},
+    "flight_format": "%.1f s"
   },
   "blinded_tag": {"text": "BLINDED", "font_size": 20, "color": [1, 0.6, 0.25, 1], "offset_px": 10, "show_time": true},
   "blind_overlay": {
@@ -563,7 +578,7 @@
     "shop_hint": {"text": "%s: Shop"},
     "texts": {
       "shop_out_of_range": "Shop: go back to your HQ",
-      "shop_refused": {"not_match": "No shop here", "dead": "Shop: you are dead", "out_of_range": "Shop: go back to your HQ", "unknown": "Not available", "wrong_side": "Not your side's tank", "planned": "Not built yet", "owned": "Already owned", "not_owned": "You do not own that yet", "tier_locked": "That tier is still locked", "gold": "Not enough gold", "cap": "Team is full in that role", "requires": "Buy the earlier upgrade first", "slots_full": "Inventory is full", "empty_slot": "That slot is empty"},
+      "shop_refused": {"not_match": "No shop here", "dead": "Shop: you are dead", "out_of_range": "Shop: go back to your HQ", "unknown": "Not available", "wrong_side": "Not your side's tank", "planned": "Not built yet", "owned": "Already owned", "not_owned": "You do not own that yet", "tier_locked": "That tier is still locked", "gold": "Not enough gold", "cap": "Team is full in that role", "requires": "Buy the earlier upgrade first", "slots_full": "Inventory is full", "empty_slot": "That slot is empty", "deployed": "Pack up the gun first"},
       "item_refused": {"not_match": "", "dead": "", "unknown": "", "empty_slot": "", "passive": "Works by itself while carried", "full_hp": "Hull is already at full health", "cooldown": "Item is on cooldown", "running": "Already repairing"},
       "item_ended": {"hit": "Repair interrupted", "swap": "Repair interrupted"}
     }
@@ -588,7 +603,7 @@
     "reasons": {
       "not_match": "n/a", "dead": "you are dead", "out_of_range": "go back to your HQ", "unknown": "n/a", "wrong_side": "other side", "planned": "later",
       "owned": "owned", "not_owned": "not owned", "tier_locked": "unlocks in %s", "gold": "need %d more", "cap": "role full", "requires": "needs %s",
-      "slots_full": "slots full", "empty_slot": "empty"
+      "slots_full": "slots full", "empty_slot": "empty", "deployed": "pack up first"
     },
     "sections": {"configuration": "Configuration (role)", "gun": "Guns of this configuration", "kit": "Kit", "engine": "Engine", "items": "Items for sale", "inventory": "Your inventory (sell at half price)"},
     "texts": {"no_kit": "No kit", "empty_slot": "slot %d: empty", "slot_line": "[%d] %s x%d", "sell": "Sell %d gold", "buy": "Buy", "no_upgrades": "Nothing to upgrade", "role_format": "%s", "requires_fallback": "the earlier upgrade"}

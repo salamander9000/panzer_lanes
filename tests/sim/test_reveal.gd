@@ -184,6 +184,7 @@ func test_the_bot_view_cache_follows_a_reveal_within_its_refresh_and_drops_it_af
 	cache.sync(m.state)
 	assert_false(cache.enemies_for(m.state, 1).has(0))
 	_fire(m, Vector2(0, 0))
+	var until := m.state.tanks[0].revealed_until_tick   # (cleared when it runs out)
 	var shown := -1
 	for i in 6:
 		cache.sync(m.state)   # a bot does this once a tick
@@ -201,7 +202,7 @@ func test_the_bot_view_cache_follows_a_reveal_within_its_refresh_and_drops_it_af
 			gone = i
 			break
 	assert_gt(gone, 100, "kept for the reveal")
-	assert_true(m.state.tick - m.state.tanks[0].revealed_until_tick <= 2, "and dropped within enemy_ticks of its end: tick %d, until %d" % [m.state.tick, m.state.tanks[0].revealed_until_tick])
+	assert_true(m.state.tick - until <= 2, "and dropped within enemy_ticks of its end: tick %d, until %d" % [m.state.tick, until])
 
 
 func test_a_duel_bot_sees_the_revealed_gun_it_could_not_see() -> void:
@@ -256,3 +257,21 @@ func test_the_reveal_is_hashed_only_while_set() -> void:
 	assert_ne(m.state_hash(), h0, "a set reveal changes the hash")
 	m.state.tanks[0].revealed_until_tick = 0
 	assert_eq(m.state_hash(), h0, "unset: the hash of a match where nobody deployed")
+
+
+func test_the_reveal_is_cleared_when_it_runs_out_and_the_hash_goes_back() -> void:
+	var m := _m(Vector2(0, 60), Vector2(100, 100), false)
+	var t := m.state.tanks[0]
+	t.revealed_until_tick = m.state.tick + 5
+	var until := t.revealed_until_tick
+	while m.state.tick < until - 1:
+		m.step({})
+	assert_eq(t.revealed_until_tick, until, "still set the tick before it runs out")
+	m.step({})   # the tick it reads as not revealed (state.tick == until in this step)
+	m.step({})
+	assert_false(Vision.is_revealed(m.state, t))
+	assert_eq(t.revealed_until_tick, 0, "cleared once past its end")
+	var twin := _m(Vector2(0, 60), Vector2(100, 100), false)
+	while twin.state.tick < m.state.tick:
+		twin.step({})
+	assert_eq(m.state_hash(), twin.state_hash(), "same as a match where nobody was ever revealed")
