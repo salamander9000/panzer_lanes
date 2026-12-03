@@ -133,7 +133,9 @@ tank class that bigger guns reduce.
 
 Q stays defensive (Sprint, Smoke screen, Brace, Ambush, Repair aura); only Brace changes ([§4](#4-ricochet-chance)).
 **E is open** (David): candidates for later are crippling shots for mediums (port / track / turret / engine), a shot
-that cannot bounce for TDs, call-ins for lights. Not part of this overhaul.
+that cannot bounce for TDs, call-ins for lights. Not part of this overhaul. The Stabilizer is weak and is to be
+replaced by one of the immobilising / blinding / slowing shots (David 2026-12-03). The howitzer configurations' E is
+Deploy ([artillery](artillery.md)).
 
 ### Architect's extras (David may veto each)
 
@@ -155,7 +157,42 @@ its own worktree, ends with the GUT suite, `validate_data`, doc links, the batch
 | 4 | `balance-overhaul` | Balancer passes on the new data against the targets below; numbers only | 1-3 |
 
 Data written in step 1 starts from the [draft numbers](#draft-numbers). Steps 1-3 only make sure the numbers load and
-behave; tuning is step 4 (David: "no balancing while features are being built").
+behave; tuning is step 4 (David: "no balancing while features are being built"). Step 4 may tune **vision** as well
+as penetration and armour (David 2026-12-03), and its match batches run on `lanes_02`, the map David plays.
+
+### Step 1 in sub-steps (architect, 2026-12-03)
+
+Step 1 is too big for one task. Each sub-step lands on `main` with today's data still working (new keys optional, an
+implicit single hull, ammunition = the gun's `default_ammo`); the data flips last.
+
+| Sub-step | Task | What | After |
+|---|---|---|---|
+| 1.0 | `pin-tests` | Tests that pin live numbers (`test_shop`, `test_economy`, `test_data_economy`, `test_tier3_tanks`, the real-tank parts of `test_loadouts`, the plan tests of `test_match_bot`) move to fixtures / `EconomyTestUtil.edited_db`, so the flip does not break them | none |
+| 1a | `tu-schema` | Schema and validator for hull steps, gun-line entries with XP + fee, ammunition entries (id, kind, name, pen, damage, cost), the tank sell fraction, optional `tier_unlock_min`, the new bot plan steps; **all** `data_db.gd` edits of step 1; `data/README.md`; fixtures; a converter from `progression_draft_data.py` to `data/` (not run on live data yet) | 1.0 |
+| 1b-1d | `tu-sim` | Hull and ammunition layers in `TankDef.compose`, the loadout keys `hull` / `ammo` (hashed only when set), the reload share; tank XP in `OwnedFamily` and its awards; shop actions (upgrade with XP + fee, ammunition choice, sell tank, reason `xp`), tier timers off, worth and bounty with fees, the income shift | 1a |
+| 1e, 1g, 1h | `tu-view-bots` | Shop Upgrades tab as a tree; bots buy upgrades (`bot_shopper.gd`, `data/ai/builds.json`); sandbox loadout panel and the batch `--loadout` keys know hulls and ammunition | `tu-sim` |
+| 1f | `tu-content` | The converter run on all 20 tanks and the guns (new files `qf17`, `flak43_37`, the Luchs 2 cm), reloads, the short 7.5 cm on HE, HVAP as a round and the Sherman 76 on Stabilizer, kits and engines retired, model stand-ins listed in BUGS, hashes re-pinned | all above |
+
+### Decisions taken for the build (2026-12-03)
+
+- **No new models** (David): every step tagged "new model part" is data only; `VariantAssembly` already draws the
+  nearest barrel of the turret in use when a gun has no part. Roof kits, the Tiger bow plate and the Super Pershing
+  armour change numbers, not the model. The M36B1 hull uses the Sherman hull part that is already in the same file.
+- **HVAP** (David): an unlockable round on the 76 mm and 90 mm. The Sherman `gun_76` configuration's E becomes the
+  Stabilizer (weak, to be replaced when E abilities are redone, [§7](#7-abilities)). Today's `ammo.apcr` table of
+  those guns becomes the round.
+- **Ammunition has an id and a kind** (architect): a gun can carry two rounds of the same kind (AP and tungsten);
+  `Armour.resolve` keeps keying on the kind (`he`, `heat`), the HUD shows the round's name.
+- **A gun that changes E** (a configuration) costs XP + a fee like every gun (architect).
+- **Income** (architect): "wave gold x3.5, bounty x2.2" multiply today's whole values (`wave_gold.*`, `bounty_base`
+  and `bounty_worth_mult`).
+- **Tier 0 starters** (price 0) use 600 as the price for fees, selling and bounty. A seat set up on a later hull
+  step owns the steps before it.
+- **`pz4h`** (duel-only reference tank without configurations) stays as it is; hull steps are optional in the schema.
+- **Armour in the data** is plate mm + slope; the draft tables are effective mm. The converter keeps each face's
+  slope and writes `mm = effective x cos(slope)`.
+- **Hull steps carry what kits carry today:** armour, roof, HP, speed / acceleration, `shape` overrides (Schürzen
+  width), `model.hull`, `model_parts`.
 
 ## Testing
 
@@ -196,7 +233,25 @@ All targets are first guesses too.
 
 ## Code touchpoints
 
-From the code map (2026-12-03; line numbers drift):
+From the code map (2026-12-03; line numbers drift). Checked against the code the same day; corrections:
+- `Match._equip`, `def_key`, `_recompose` are in **`sim/core/match.gd`** (not `sim/match/`).
+- `Shop.ACTIONS` is an unused list; the real dispatch is the three `match action:` blocks in `Shop.check`, `price`
+  and `execute`.
+- `Crew.add_xp` returns early when crew XP is off or the crew is at its level cap: tank XP needs its own award
+  function and event (`tank_xp`), called next to the crew awards in `shells.gd` (damage, kill / assist), `units.gd`
+  (wave kill) and `depots.gd` (capture).
+- `TankState.hash_into` hashes the loadout strings unconditionally: hash new keys only when set, to keep
+  `GOLDEN_SPREAD_ZERO_HASH` (`tests/sim/test_shells.gd`, fixture data). `PINNED_HASH` (`tests/sim/test_match_bot.gd`,
+  live data) is re-pinned.
+- `TankDef._apply_configuration` already applies armour, HP, shape, mobility and model per configuration: the hull
+  layer can reuse it.
+- `armour.json overmatch_ratio` already exists (the geometric ricochet guard): name the new ricochet keys differently.
+  Wave units and structures (`Shells._damage_unit`) have no class: the ricochet chance does not apply to them.
+- The fixtures have no `economy.json` or `items.json`; `test_data_db.gd` pins the fixture file count.
+- `tools/batch.gd --start random` picks a named start, never a position: mirrored / jittered starts need a hook in
+  the match setup.
+
+The map as first written:
 - **Tier timers:** `sim/economy/economy_rules.gd` (`tier_unlock_ticks`), `economy.gd` `tier_unlocked` /
   `tier_unlock_in_s`, `shop.gd` `_check_buy_tank` (the only gate) and `tank_offers`, `sim/ai/bot_shopper.gd`
   `reserve_gold`, `game/ui/economy_hud.gd` (toast), `shop_panel.gd` / `shop_model.gd` (countdown), validator, tests.

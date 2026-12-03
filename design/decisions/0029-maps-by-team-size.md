@@ -53,3 +53,7 @@ walls at x = ±80 (lane <-> route) and a 20 m throat at each HQ end (x = ±175),
 in from home and the enemy can sneak up to your base. The walls end at ±175 rather than ±200 so the bots' assault
 stand points round the HQ bunkers stay in open ground. No objective in the route yet (idea: a neutral supply dump,
 [IDEAS](../IDEAS.md)).
+
+## Amendment (2026-12-03, David): parallel lanes are the default again
+"I want parallel lanes as default map now." `lanes_02` is the Mode Match default map again (ADR 0045 had moved the
+3v3 test to `lanes_01`); `lanes_01` stays selectable. Balance and pacing batches run on the map David plays.

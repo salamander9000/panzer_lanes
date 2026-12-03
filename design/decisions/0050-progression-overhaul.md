@@ -41,3 +41,14 @@ Details, numbers, build order and tests: [progression_overhaul](../specs/progres
 - Data: every tank file gets a tree; kits and engines retire; gun numbers change; tests pinning live numbers move to
   fixtures.
 - About 20 new model parts (barrels, a few hulls, roof kits); until then the nearest part stands in.
+
+## Amendment (2026-12-03, David): build decisions
+- **No new models now.** The steps tagged "new model part" (15 guns, 5 hulls) ship as data; the view draws the
+  nearest existing barrel or hull. Each stand-in is listed in [BUGS](../BUGS.md) as an art leftover.
+- **HVAP** is an unlockable round, no longer the Sherman 76's E ability; the 76 gets the Stabilizer for now. David:
+  the Stabilizer "is weak, it will have to be changed" to one of the proposed immobilising / blinding / slowing shots
+  when the E abilities are redone.
+- **Vision is a balance lever:** "when we do not want to play with penetration / armour numbers, we can adjust
+  vision" (sight by role stays parked as a feature, [IDEAS](../IDEAS.md)).
+- Architect: step 1 is built in sub-steps (spec "Build order"); a gun that changes E (a configuration) costs XP + a
+  fee like every gun; "wave gold x3.5, bounty x2.2" multiply today's whole values; the duel-only `pz4h` is unchanged.

@@ -1,11 +1,26 @@
 # Status
 
-Where the project stands (updated 2026-12-03, architect handover). New architect session: read this, then
+Where the project stands (updated 2026-12-03, wave 1 of arty + progression started). New architect session: read this, then
 [AGENTS.md](../AGENTS.md), [ROADMAP.md](ROADMAP.md), [WORKFLOW](process/WORKFLOW.md), [GDD](GDD.md) and the
 [ADR index](decisions/README.md). The history of each task is in git (`git log`), in the specs' "As built" sections
 and in [APPROVALS](APPROVALS.md).
 
-**Nothing is running.** Everything below is on `main`; no task worktree of ours is open.
+**Running (started 2026-12-03, David: "go"):** two features in parallel, no new models for either.
+- **Artillery mode** ([ADR 0051](decisions/0051-artillery-mode-on-howitzer-tanks.md), [spec](specs/artillery.md)): task `arty-core`.
+- **Progression overhaul** ([ADR 0050](decisions/0050-progression-overhaul.md), [spec](specs/progression_overhaul.md#build-order)): tasks `batch-tools` and `pin-tests`.
+- **`lanes02-default`**: parallel lanes as the Mode Match default map (David).
+
+| Wave | Tasks | David plays after it |
+|---|---|---|
+| 1 (running) | `arty-core`, `batch-tools` (+ why Germany never wins), `pin-tests`, `lanes02-default` | arty mode on the Brummbär in the sandbox |
+| 2 | `tu-schema` -> `tu-sim` -> `tu-view-bots` -> `tu-content` | a 3v3 match with the new shop tree |
+| 3 | `ricochet-chance`, then `arty-match` (the other four howitzer tanks, bot reactions) | each |
+| 4 | `match-items` | a match with items |
+| 5 | `balance-overhaul` (incl. the arty numbers; vision is a lever too) | when he asks |
+
+Worktrees: `/data/worktrees/pl-<task>/`. Shared files to watch: `sim/data/data_db.gd` (`tu-schema` owns all step 1
+edits), `sim/combat/shells.gd` and `sim/ai/duel_bot.gd` (`ricochet-chance` and `arty-match` land one after the other),
+the gun and tank files (`arty-match` after `tu-content`).
 
 ## Direction (David)
 
@@ -36,8 +51,8 @@ and in [APPROVALS](APPROVALS.md).
 
 ## Where we are
 
-**Phase 2b: fights at team size** ([ROADMAP](ROADMAP.md)). David last played on 2026-12-02 (the 3v3 match at short
-range with light waves, A33). Landed since then and **not yet played or seen by him**:
+**Phase 2b / 3** ([ROADMAP](ROADMAP.md) 3.10-3.12). David played the build below on 2026-12-03 ("I played it") and
+gave no comments on it yet: the approval rows stay pending until he says something. What that build added:
 
 1. HUD round 2 (A36): HP bars only, stats on Alt, bottom cluster with own stats and gold, own damage only, red
    contour on the aimed target, thin green reload ring, polished Faction theme, a first "you got hit" cue.
@@ -48,8 +63,8 @@ range with light waves, A33). Landed since then and **not yet played or seen by 
 5. World asset kit on every map, baked wave units and structures (A38).
 6. Model guides in `design/process/` (MODEL_GUIDE, TEXTURE_GUIDE, CRITIC_GUIDE, MODEL_BRIEF_TEMPLATE).
 
-How he starts it: `tools/play.sh` or the Steam entry "Panzer Lanes (dev)"; Mode **Match** (defaults 3v3, Lanes 01,
-Range Short, Waves Light) or Mode **Skirmish** (2v2 / 3v3, Tier 0-3). **F5** shows fps. Errors show on screen.
+How he starts it: `tools/play.sh` or the Steam entry "Panzer Lanes (dev)"; Mode **Match** (defaults 3v3, Lanes 01
+until `lanes02-default` lands, then Lanes 02; Range Short, Waves Light) or Mode **Skirmish** (2v2 / 3v3, Tier 0-3). **F5** shows fps. Errors show on screen.
 
 ## What exists (on main)
 
@@ -88,13 +103,16 @@ Each row in [APPROVALS](APPROVALS.md) has the first file to open and the questio
 - Kept "for testing" by David: the Waves option, spawn protection. Left as they are for now: bot matches not ending
   (B202), the lanes_01 drive time ("maybe we will do the map even bigger").
 - Third-person camera (F2): works, he has not said whether to keep it.
-- His newest ideas in [IDEAS](IDEAS.md) (2026-12-02): artillery SPGs with an arty mode; sight by role with guns
-  reaching past their own sight (spotters).
+- **Sight by role** ([IDEAS](IDEAS.md)): parked by David 2026-12-03 ("later"); he keeps vision as a balance lever
+  instead of only penetration / armour numbers.
+- **E abilities:** the Stabilizer "is weak" and is to be replaced by an immobilising / blinding / slowing shot (David
+  2026-12-03); E per role is open ([progression_overhaul §7](specs/progression_overhaul.md#7-abilities)).
 
 ## What is left (backlog, suggested order)
 
-1. **His feedback on the unplayed build** (list above): one fix round, as before.
-1b. **Progression overhaul** (David 2026-12-03, [ADR 0050](decisions/0050-progression-overhaul.md), ready to build:
+1. **His feedback on the build he played 2026-12-03** (list above), when he gives it: one fix round, as before.
+1a. **Artillery mode** (running, see the top): `arty-core`, then `arty-match`.
+1b. **Progression overhaul** (running, see the top) (David 2026-12-03, [ADR 0050](decisions/0050-progression-overhaul.md), ready to build:
    [progression_overhaul](specs/progression_overhaul.md) with draft numbers, build order steps 0-4 and tests; David's
    page `review/progression_overhaul_2026-12-03/01_techtree.html`; baseline in
    [progression_baseline_2026-12-03](reviews/progression_baseline_2026-12-03/README.md)). Step 0 absorbs item 2 below,

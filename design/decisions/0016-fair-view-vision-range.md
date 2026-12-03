@@ -59,3 +59,9 @@ sim's sight rule (one model), the view only draws it.
 As built (2026-11-30, feedback-view, decided by: orchestrator): `VisionShape` (pure sim helper) builds the shape, `FogView`
 dims everything outside it with a soft edge (`data/view/fog.json`, on by default, `--fog=off`); the sight ring is hidden while
 the fog is drawn; smoke is cut approximately. Details: [controls_camera](../specs/controls_camera.md#screen-feedback-2026-11-30-davids-sandbox-feedback-approvals-a10---a11).
+
+## Amendment (2026-12-03, David): a deployed gun may reach past sight
+"Gun range no longer than sight" stays for every mobile gun. A howitzer tank in **artillery mode**
+([ADR 0051](0051-artillery-mode-on-howitzer-tanks.md)) reaches about 100 m, past its own 50 m sight; what its team sees
+makes the shot an aimed one, and each shot reveals the shooter. The validator checks the gun's `deployed` range
+separately. Sight by role (heavies see short, lights far) is parked; David keeps it as a balance lever.

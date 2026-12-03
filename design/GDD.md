@@ -58,6 +58,7 @@ progression.
 | 47 | The data holds the game-scale numbers; range presets short / medium / long are multipliers 1 / 1.4 / 2.0 over it (comparison only) | [0047](decisions/0047-data-at-game-scale-presets-as-multipliers.md) |
 | 33 | Magazine guns: hold to fire a clip at a fixed interval, then a magazine reload; a partly used clip is kept | [0033](decisions/0033-magazine-guns.md) |
 | 50 | Progression overhaul (to build): tiers by gold without timers, tank upgrades unlocked by XP in that tank + a small gold fee (hull steps, guns, ammunition), sell tanks at 60 %, farm income, gun power and DPS by tier, flat ricochet chance by class on front hits | [0050](decisions/0050-progression-overhaul.md) |
+| 51 | Artillery mode (to build): the howitzer versions of the StuG, Pz IV, Brummbär, Sherman and Churchill deploy with E, cannot drive, shell a point up to ~100 m away in a high arc with HE splash; every shot reveals them; no impact marker | [0051](decisions/0051-artillery-mode-on-howitzer-tanks.md) |
 
 ## The player's tank
 
