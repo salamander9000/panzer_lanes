@@ -34,3 +34,9 @@ Side: wheelbase, belly, deck shoulder, gun and screen crest follow the drawing. 
 - [Sd.Kfz. 222, Kubinka tank museum.jpg](https://commons.wikimedia.org/wiki/File:Sd.Kfz._222,_Kubinka_tank_museum.jpg) — Msgevans00, CC BY-SA 4.0. Cached `sdkfz222.jpg`, never committed.
 
 [Rebuild, import contract and review commands](../../../assets/source/units/README.md).
+
+## Texture bake (2026-12-03, task map-assets)
+
+Baked look of the tanks via `assets/source/units/bake/bake_group.py` (group atlas, wreck baked too; geometry and
+triangles unchanged). Dunkelgelb + ger_late patches re-toned as pz4g. Critic R1: yes / yes; chalky edge lines on the hull steps (taste for David); plate 0.50 × 0.30 m. Fix round: TeamMarker on the shared white `assets/textures/team_marker.tres`, so the runtime
+tint is the true team colour. Critique log and commands: [units README "Texture bake"](../../../assets/source/units/README.md#texture-bake-2026-12-03-task-map-assets).

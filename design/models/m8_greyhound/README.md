@@ -34,3 +34,9 @@ Three axles, glacis height, bare turret shell and 37 mm muzzle follow the side. 
 - [M8 at the Museum of Military History, Vienna.jpg](https://commons.wikimedia.org/wiki/File:M8_at_the_Museum_of_Military_History,_Vienna.jpg) — LeviJr00, CC BY 4.0. Cached `m8_greyhound.jpg`, never committed.
 
 [Rebuild, import contract and review commands](../../../assets/source/units/README.md).
+
+## Texture bake (2026-12-03, task map-assets)
+
+Baked look of the tanks via `assets/source/units/bake/bake_group.py` (group atlas, wreck baked too; geometry and
+triangles unchanged). US olive drab. Critic R1: yes / mostly; non-default (red) marker went dark plum, ~5 px (fixed: white base, plate 0.60 × 0.30 m, ~10 × 7 px at default zoom); OD (fixed). Fix round: TeamMarker on the shared white `assets/textures/team_marker.tres`, so the runtime
+tint is the true team colour. Critique log and commands: [units README "Texture bake"](../../../assets/source/units/README.md#texture-bake-2026-12-03-task-map-assets).

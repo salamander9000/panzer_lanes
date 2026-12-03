@@ -35,3 +35,9 @@ Side: mule wheels/roller on the leading end, four small bogie wheels and the sho
 - [SU-57 ‘39’ - Patriot Museum, Kubinka (24524066328).jpg](https://commons.wikimedia.org/wiki/File:SU-57_%E2%80%9839%E2%80%99_-_Patriot_Museum,_Kubinka_(24524066328).jpg) — Alan Wilson from Stilton, Peterborough, Cambs, UK, CC BY-SA 2.0. Cached `t48_gmc.jpg`, never committed.
 
 [Rebuild, import contract and review commands](../../../assets/source/units/README.md).
+
+## Texture bake (2026-12-03, task map-assets)
+
+Baked look of the tanks via `assets/source/units/bake/bake_group.py` (group atlas, wreck baked too; geometry and
+triangles unchanged). US olive drab. Critic R1: yes / mostly; OD yellower than m4_75 (fixed); plate 0.40 × 0.30 m. Fix round: TeamMarker on the shared white `assets/textures/team_marker.tres`, so the runtime
+tint is the true team colour. Critique log and commands: [units README "Texture bake"](../../../assets/source/units/README.md#texture-bake-2026-12-03-task-map-assets).

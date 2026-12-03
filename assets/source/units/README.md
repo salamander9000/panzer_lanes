@@ -80,3 +80,69 @@ a moving wave and its recessed marker from both headings after integration. Mino
 identity, regular truck canvas folds, M8 rear corners/turret facets. Recorded in design/BUGS.md B095-B096.
 Critic reports (scratch): `/data/art/work/panzer_lanes/wave_units/critic_round1.md` and `critic_round2.md`.
 No further geometry round recommended. This is camera-matched render evidence, not a live gameplay test.
+
+## Texture bake (2026-12-03, task map-assets)
+
+The eight units and the four structures take the tanks' baked look (ADR 0039, `design/process/TEXTURE_GUIDE.md`) through
+`assets/source/tanks/texture_bake.py` **used as a library, unchanged**: `bake/bake_group.py` imports it, runs its unwrap,
+Cycles passes, edge points, composite and export, and adds only what a group of small glbs needs. One 2048² atlas per
+group: `units_us` (gmc_cckw, m3_halftrack, m8_greyhound, t48_gmc; olive drab as the US tanks), `units_de` (opel_blitz,
+sdkfz222, sdkfz251_1, sdkfz251_22; Dunkelgelb + the builder's ger_late patches re-toned as the German tanks) and
+`structures` (config in `assets/source/structures/bake/structures.json`).
+
+```bash
+# bake (GPU, ~7-11 min per group on a busy GPU: Cycles 3.5-8 min + composite ~2 min); the input cache is filled first
+flock /tmp/opencode/pl-bake.lock blender -b --factory-startup -P assets/source/units/bake/bake_group.py -- --group units_us \
+    > /data/art/work/panzer_lanes/map_assets/units/logs/bake_units_us.log 2>&1        # also units_de, structures
+#   --reuse-bake: cached passes, composite + post + export only (~3 min, no GPU); --no-export; --input-only; --rebuild-input
+python3 assets/source/units/bake/write_imports.py      # PNG import settings (as tools/tank_texture_imports.sh) + glb material maps
+godot --headless --path . --import
+godot --headless --path . --script res://assets/source/units/check_baked.gd     # materials, UVs, marker tint, VRAM
+godot --headless --path . --script res://assets/source/units/check_units.gd
+godot --headless --path . --script res://assets/source/structures/check_structures.gd
+# look shots in the game light (real GPU, in the lock): before / after rows, close-ups, wrecks, team colours
+flock /tmp/opencode/pl-bake.lock env PL_DISPLAY=desktop tools/godot.sh --path . --resolution 1280x720 --windowed \
+    res://assets/source/units/look_units.tscn -- --items=tank:pz4g,unit:sdkfz222:t1,struct:pillbox:w --view=game --out=/abs/out.png
+```
+
+What the group bake does beyond a tank bake:
+
+- **Inputs**: the builder glbs, cached in `/data/art/work/panzer_lanes/map_assets/<group>/input/` (copied while
+  `assets/models` holds unbaked ones; a baked model without a cache copy runs `build_units.py` / `build_structures.py
+  -- --out <cache>`). Any builder rerun needs a re-bake (the atlas follows the geometry).
+- **Several roots in one atlas**: objects are renamed `<node>_<k>` while baking (node names repeat) and back to the
+  contract names for the export, one glb at a time. The repeated `tank_palette` / `tank_track` materials are unified.
+- **AO per asset**: each asset's live set (body, kept marker, tracks) and its `Wreck` are separate AO configurations
+  (they overlap in space). `Wreck` gets half the texel density (`unwrap.density`).
+- **Team marker**: `TeamMarker` stays out of the atlas and is exported on a plain white material `team_marker`
+  (`keep_material`), mapped by the `.glb.import` to the shared `res://assets/textures/team_marker.tres` (white
+  StandardMaterial3D). `unit_view.gd` (`ViewUtil.set_tint`) and `map_view.gd set_structure_team` replace its albedo with
+  the team colour, so the plate shows the true colour (round 1 multiplied the tint into the red / blue palette cell: dark
+  plum / navy for the non-default side). Plate size per spec `marker_size` [x, y] m (default 0.30 × 0.21; M8 0.60 × 0.30,
+  222 0.50 × 0.30, 251s 0.42 × 0.30, M3 / T48 0.40 × 0.30; trucks keep their canvas panel). Half-track tracks keep
+  `tank_track.tres` (scroll). No game code change: the `.glb.import` maps `<group>_body` and `team_marker`.
+- **Post pass** (numpy, after the tank composite): the wreck burn (char, ash on top, sparse rust; `wreck`) and, for the
+  structures, the surface rules (`materials`: concrete, hessian, rusty steel; below). No markings from specs: the units keep
+  their builder stencil geometry (crosses, stars), the marking weather does not apply to them.
+- **Structures palette**: their glbs embed their own 512 px palette (tank palette + `palette_additions.json` at cells
+  26-28, where the tank palette has since put the UK cells); the bake reads that image and rebuilds the swatch table.
+
+Output: `assets/textures/<category>/<group>/<group>_{albedo,normal,orm}.png` + `<group>_body.tres` (shader
+`tank_baked.gdshader`); every glb rewritten in place (TEXCOORD_0 atlas, TEXCOORD_1 palette UV, 512 px preview). VRAM:
+16 MB per group (3 maps × 5.33 MB), 48 MB for all three. Draw calls unchanged (one body material + marker + tracks).
+Texel density: units_us 70 px/m, units_de 76 px/m, structures 75 px/m (the game camera needs ~30-40). Triangles
+unchanged (`check_units` / `check_structures` counts identical to the R2 tables). Camo option: not shipped (the composite
+writes one, it stays in the work folder).
+
+### Critique log (texture bake)
+
+- **Round 1** (critic `/data/art/work/panzer_lanes/map_assets/critic_units_round1.md`): identity kept on all 12, style
+  mostly in the tank family. S3: the runtime team tint multiplied into the red / blue marker cell (US as red = dark plum,
+  German as blue = dark navy, ~5 px). S4: US olive drab yellower / darker than the baked m4_75 hull.
+- **Fix round** (2026-12-03): marker on the shared white `team_marker.tres` (units and structures), plates enlarged
+  (`marker_size`, builder rerun: only `TeamMarker` meshes changed, all other nodes byte-identical); US olive drab tone
+  (88,86,47) / dark (62,61,34) in `bake/units_us.json`. Composite re-run on the cached Cycles passes (`--reuse-bake`; the
+  passes were baked with the smaller plates, the AO difference under the plate is not visible). Left for the backlog
+  (critic rows): canvas dark rectangles on the trucks, unit wreck colour family (cool grey vs the tanks' warm char),
+  hedgehog rust strength, marker size at far zoom; taste for David: rust strength, chalky edge lines on the 222 / 251,
+  olive GMC canvas, wreck colour family.

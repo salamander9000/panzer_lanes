@@ -1,0 +1,217 @@
+{
+	"_doc": "The four structures in one 2048 atlas through the tank bake (AO, cavity, edges, grime, dust, low dirt band), then per surface: weathered grey concrete (Poly Haven concrete_wall_003 value breakup, water stains, damp foot), hessian sacks (Poly Haven hessian_230), rusty steel hedgehogs (ambientCG Rust 009 colour, the tanks' rust_colour.png); the bunker gun keeps Dunkelgelb paint. Unpainted surfaces: no paint grade on concrete / hessian beyond the tones. Run: assets/source/units/bake/bake_group.py --group structures.",
+	"category": "structures",
+	"ids": [
+		"at_gun_bunker",
+		"pillbox",
+		"sandbag_wall",
+		"tank_traps"
+	],
+	"palette": "embedded",
+	"base_swatch": "concrete",
+	"keep": [
+		"TeamMarker"
+	],
+	"materials": [
+		{
+			"_name": "concrete",
+			"swatches": [
+				"concrete",
+				"concrete_dark"
+			],
+			"texture": "assets/textures/structures/detail/concrete.png",
+			"scale_m": 2.0,
+			"modulate": 0.45,
+			"height_m": 0.0012,
+			"patches": {
+				"scale_m": 1.4,
+				"amount": 0.07,
+				"seed": 5
+			},
+			"streaks": {
+				"colour": [
+					74,
+					76,
+					70
+				],
+				"threshold": [
+					0.56,
+					0.74
+				],
+				"amount": 0.4,
+				"value": 0.72,
+				"seed": 77
+			},
+			"base_dirt": {
+				"z": [
+					0.05,
+					0.55
+				],
+				"colour": [
+					92,
+					86,
+					72
+				],
+				"amount": 0.4,
+				"wobble": 0.25
+			},
+			"rough": 0.92,
+			"rough_mix": 0.8,
+			"metal": 0.0
+		},
+		{
+			"_name": "hessian",
+			"swatches": [
+				"sandbag",
+				"olive_drab_worn"
+			],
+			"texture": "assets/textures/structures/detail/hessian.png",
+			"scale_m": 0.27,
+			"modulate": 0.45,
+			"height_m": 0.0006,
+			"patches": {
+				"scale_m": 0.22,
+				"amount": 0.12,
+				"seed": 9
+			},
+			"base_dirt": {
+				"z": [
+					0.0,
+					0.35
+				],
+				"colour": [
+					96,
+					84,
+					64
+				],
+				"amount": 0.35,
+				"wobble": 0.15
+			},
+			"rough": 0.96,
+			"rough_mix": 0.9,
+			"metal": 0.0
+		},
+		{
+			"_name": "rusty_steel",
+			"ids": [
+				"tank_traps"
+			],
+			"swatches": [
+				"steel_dark",
+				"track_steel",
+				"metal_worn"
+			],
+			"rust": {
+				"texture": "assets/textures/tanks/detail/rust_colour.png",
+				"scale_m": 0.6,
+				"noise_m": 0.22,
+				"threshold": [
+					0.4,
+					0.6
+				],
+				"amount": 0.75,
+				"gain": 0.85,
+				"z": [
+					0.0,
+					1.0
+				],
+				"seed": 13
+			},
+			"patches": {
+				"scale_m": 0.5,
+				"amount": 0.08,
+				"seed": 15
+			}
+		}
+	],
+	"wreck": {
+		"char": 0.55,
+		"char_colour": [
+			28,
+			26,
+			24
+		],
+		"noise_m": 0.5,
+		"char_swatches": [
+			"sandbag",
+			"olive_drab_worn",
+			"wood_dark",
+			"steel_dark",
+			"dunkelgelb",
+			"grille"
+		],
+		"char_other": 0.5,
+		"ash": 0.3,
+		"ash_colour": [
+			118,
+			114,
+			106
+		]
+	},
+	"bake": {
+		"paint": {
+			"tones": {
+				"concrete": [
+					128,
+					126,
+					119
+				],
+				"concrete_dark": [
+					100,
+					98,
+					92
+				],
+				"sandbag": [
+					140,
+					124,
+					92
+				]
+			},
+			"panel_variation": 0.04
+		},
+		"edge_wear": {
+			"edge_width": [
+				0.005,
+				0.02
+			],
+			"worn_toward": [
+				176,
+				172,
+				162
+			],
+			"worn_lift": 1.08,
+			"worn_mix": 0.3,
+			"chip_colour": [
+				98,
+				96,
+				90
+			],
+			"flat_chips": 0.12
+		},
+		"rust": {
+			"streak_amount": 0.18
+		},
+		"weather": {
+			"mud_z": [
+				0.12,
+				0.7
+			],
+			"splash_z": 1.1,
+			"top_cut_z": [
+				3.2,
+				4.0,
+				0.3
+			]
+		},
+		"film": {
+			"z": [
+				0.15,
+				1.3
+			]
+		},
+		"surface": {
+			"chip_metal": 0.0
+		}
+	},
+	"keep_material": "team_marker"
+}

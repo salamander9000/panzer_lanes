@@ -35,3 +35,9 @@ Side: forward wheel, rear tandem and top of the cargo tilt register with sheet 4
 - [GMC CCKW 1941 closed cab LWB Planes of Fame Air Museum (8262696031).jpg](https://commons.wikimedia.org/wiki/File:GMC_CCKW_1941_closed_cab_LWB_Planes_of_Fame_Air_Museum_(8262696031).jpg) — Tomás Del Coro from Las Vegas, Nevada, USA, CC BY-SA 2.0. Cached `gmc_cckw.jpg`, never committed.
 
 [Rebuild, import contract and review commands](../../../assets/source/units/README.md).
+
+## Texture bake (2026-12-03, task map-assets)
+
+Baked look of the tanks via `assets/source/units/bake/bake_group.py` (group atlas, wreck baked too; geometry and
+triangles unchanged). US olive drab, canvas in OD; stars kept as builder geometry. Critic R1: yes / mostly; OD yellower than m4_75 (fixed); four dark canvas rectangles read as windows (backlog); olive canvas instead of tan (taste for David). Fix round: TeamMarker on the shared white `assets/textures/team_marker.tres`, so the runtime
+tint is the true team colour. Critique log and commands: [units README "Texture bake"](../../../assets/source/units/README.md#texture-bake-2026-12-03-task-map-assets).

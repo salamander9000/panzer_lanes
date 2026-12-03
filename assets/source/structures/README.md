@@ -141,3 +141,21 @@ spilled / mixed-colour sacks visibly pass. Remaining S4 polish: clean concrete, 
 plates, understated bunker rear doorway and generic concrete-wreck identity. These are backlog, not another fix round.
 Critic reports: `/data/art/work/panzer_lanes/structures/critic_round1.md` and `critic_round2.md`.
 The native camera sheet is an approximation; live-scene clutter, team swapping and wreck switching remain integration work.
+
+## Texture bake (2026-12-03, task map-assets)
+
+Baked with the wave units through the tank bake: `assets/source/units/bake/bake_group.py --group structures`, config
+`bake/structures.json`; pipeline, commands and checks in [the units README](../units/README.md#texture-bake-2026-12-03-task-map-assets).
+One 2048² atlas `assets/textures/structures/structures/` for the four structures and their wrecks; the bunker gun keeps
+Dunkelgelb paint. After the tank composite (AO, cavity grime, thin edge wear, dust, a low dirt band) a surface pass:
+
+- **concrete** (`concrete`, `concrete_dark`): unpainted grey; value breakup from Poly Haven `concrete_wall_003` (CC0,
+  luminance only, 2 m tile, `assets/textures/structures/detail/concrete.png`), large faint patches, dark water stains
+  running down the walls, a damp darker foot (0-0.55 m), rough 0.92, a slight height bump.
+- **hessian** (`sandbag`, the olive sacks): Poly Haven `hessian_230` (CC0, 0.27 m tile, `detail/hessian.png`) value
+  weave, per-sack tone noise, earth at the foot.
+- **rusty steel** (hedgehogs): the tanks' Rust 009 colour layer over most of the steel, dark steel left in patches.
+- **wrecks**: charred sacks / steel / timber, smoke-blackened concrete (half strength), ash on top faces.
+
+TeamMarker is on the shared white `res://assets/textures/team_marker.tres` (StandardMaterial3D, mapped in the `.glb.import`):
+`set_structure_team` sets its albedo_color, so the plate shows the true team colour. Critique log: units README.

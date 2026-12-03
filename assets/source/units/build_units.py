@@ -314,7 +314,7 @@ def build(path,out):
   for l,r in zip(rings,rings[1:]):
    for j in range(2):plate(nodes['TeamMarker'],[l[j],l[j+1],r[j+1],r[j]],(0,0,-.006),'team_red' if de else 'team_blue',0)
  else:
-  box(nodes['TeamMarker'],s['marker'],(.30,.21,.018),'team_red' if de else 'team_blue',.006)
+  ms=s.get('marker_size',[.30,.21]);box(nodes['TeamMarker'],s['marker'],(ms[0],ms[1],.018),'team_red' if de else 'team_blue',.006)  # marker_size [x, y] m (spec, optional)
  wreck(nodes['Wreck'],s)
  obs={};root=bpy.data.objects.new(uid,None);bpy.context.collection.objects.link(root)
  for name,n in nodes.items():

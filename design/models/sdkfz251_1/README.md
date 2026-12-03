@@ -34,3 +34,9 @@ Side: the bonnet-to-driver break and track contact follow the line. The storage 
 - [Sd.Kfz.251-1 Ausf.D, Germany, registration WH-1785098, 1943 - Collings Foundation - Massachusetts - DSC06802.jpg](https://commons.wikimedia.org/wiki/File:Sd.Kfz.251-1_Ausf.D,_Germany,_registration_WH-1785098,_1943_-_Collings_Foundation_-_Massachusetts_-_DSC06802.jpg) — Daderot, CC0. Cached `sdkfz251_1.jpg`, never committed.
 
 [Rebuild, import contract and review commands](../../../assets/source/units/README.md).
+
+## Texture bake (2026-12-03, task map-assets)
+
+Baked look of the tanks via `assets/source/units/bake/bake_group.py` (group atlas, wreck baked too; geometry and
+triangles unchanged). Dunkelgelb + patches. Critic R1: yes / yes; non-default (blue) marker went dark navy (fixed: white base, plate 0.50 × 0.36 m, ~9 × 6 px); dark speckled bay (pre-existing). Fix round: TeamMarker on the shared white `assets/textures/team_marker.tres`, so the runtime
+tint is the true team colour. Critique log and commands: [units README "Texture bake"](../../../assets/source/units/README.md#texture-bake-2026-12-03-task-map-assets).

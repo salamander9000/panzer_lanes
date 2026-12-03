@@ -1,0 +1,95 @@
+{
+	"_doc": "US wave vehicles: one 2048 atlas, plain olive drab as the US tanks (bake/m4_75.json edges); low mud band of the small hulls (TEXTURE_GUIDE 4.4, pz2 / crusader row). Run: assets/source/units/bake/bake_group.py --group units_us.",
+	"category": "units",
+	"ids": [
+		"gmc_cckw",
+		"m3_halftrack",
+		"m8_greyhound",
+		"t48_gmc"
+	],
+	"palette": "tank",
+	"base_swatch": "olive_drab",
+	"keep": [
+		"TeamMarker"
+	],
+	"wreck": {
+		"char": 0.72,
+		"char_colour": [
+			24,
+			22,
+			20
+		],
+		"noise_m": 0.4,
+		"ash": 0.4,
+		"ash_colour": [
+			112,
+			108,
+			100
+		],
+		"rust": {
+			"texture": "assets/textures/tanks/detail/rust_colour.png",
+			"scale_m": 0.7,
+			"noise_m": 0.22,
+			"threshold": [
+				0.58,
+				0.68
+			],
+			"amount": 0.5,
+			"gain": 0.6
+		}
+	},
+	"bake": {
+		"unwrap": {
+			"density": {
+				"Wreck": 0.55
+			}
+		},
+		"edge_wear": {
+			"edge_width": [
+				0.004,
+				0.015
+			],
+			"worn_toward": [
+				125,
+				118,
+				90
+			],
+			"worn_lift": 1.15,
+			"worn_mix": 0.35
+		},
+		"weather": {
+			"mud_z": [
+				0.4,
+				1.0
+			],
+			"splash_z": 1.3,
+			"top_cut_z": [
+				1.5,
+				2.05,
+				0.45
+			]
+		},
+		"film": {
+			"z": [
+				0.4,
+				1.3
+			]
+		},
+		"paint": {
+			"tones": {
+				"olive_drab": [
+					88,
+					86,
+					47
+				],
+				"olive_drab_dark": [
+					62,
+					61,
+					34
+				]
+			}
+		}
+	},
+	"keep_material": "team_marker",
+	"_doc_tones": "round 2 (critic S4): olive drab a step greyer / lighter / less yellow than the tank default (82,82,34): the vertical-sided US units read greener and darker than the m4_75 hull next to them with the same tone"
+}

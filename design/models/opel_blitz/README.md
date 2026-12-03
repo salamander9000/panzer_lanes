@@ -34,3 +34,9 @@ The front axle, length of cab and bed, and top of the tilt align in side view. T
 - [Opel Blitz at Overloon.JPG](https://commons.wikimedia.org/wiki/File:Opel_Blitz_at_Overloon.JPG) — Alf van Beem, CC0. Cached `opel_blitz.jpg`, never committed.
 
 [Rebuild, import contract and review commands](../../../assets/source/units/README.md).
+
+## Texture bake (2026-12-03, task map-assets)
+
+Baked look of the tanks via `assets/source/units/bake/bake_group.py` (group atlas, wreck baked too; geometry and
+triangles unchanged). Dunkelgelb cab, tarp in the tank greens, cross kept. Critic R1: yes / mostly; dark canvas rectangles (backlog); truck panel unchanged in size, now true team colour. Fix round: TeamMarker on the shared white `assets/textures/team_marker.tres`, so the runtime
+tint is the true team colour. Critique log and commands: [units README "Texture bake"](../../../assets/source/units/README.md#texture-bake-2026-12-03-task-map-assets).

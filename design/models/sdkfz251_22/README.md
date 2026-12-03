@@ -36,3 +36,9 @@ The /1 and /22 share chassis station coordinates, changing the gun, mount and sh
 - [Exact vehicle, ETO Report 308](https://commons.wikimedia.org/wiki/File:ETO_Report_308,_Sd._Kfz._251-22.png) — Office of the Chief Ordnance Officer, public domain, `eto308.png`. Period record, not a photograph of a museum installation. [Collings Ausf. D chassis](https://commons.wikimedia.org/wiki/File:Sd.Kfz.251-1_Ausf.D,_Germany,_registration_WH-1785098,_1943_-_Collings_Foundation_-_Massachusetts_-_DSC06802.jpg) — Daderot, CC0.
 
 [Rebuild, import contract and review commands](../../../assets/source/units/README.md).
+
+## Texture bake (2026-12-03, task map-assets)
+
+Baked look of the tanks via `assets/source/units/bake/bake_group.py` (group atlas, wreck baked too; geometry and
+triangles unchanged). Dunkelgelb + patches, olive gun shaft kept. Critic R1: yes / yes; plate 0.50 × 0.36 m. Fix round: TeamMarker on the shared white `assets/textures/team_marker.tres`, so the runtime
+tint is the true team colour. Critique log and commands: [units README "Texture bake"](../../../assets/source/units/README.md#texture-bake-2026-12-03-task-map-assets).

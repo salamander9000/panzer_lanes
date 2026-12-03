@@ -22,3 +22,9 @@ David's single review folder: `/data/panzer_lanes/review/2026-11-30_structures/`
 
 Both fresh critics: **ready for David**; recognizable angle-section hedgehogs and believable scale.
 Chunkier beams are a deliberate camera-read adaptation. S4 backlog: team plate dominates the central trap (B063).
+
+## Texture bake (2026-12-03, task map-assets)
+
+Baked look of the tanks via `assets/source/units/bake/bake_group.py` (group atlas, wreck baked too; geometry and
+triangles unchanged). Rusty steel (Rust 009 layer). Critic R1: yes / mostly; orange rust strongest saturation in the set, reads brick-red far out (backlog / taste for David). Fix round: TeamMarker on the shared white `assets/textures/team_marker.tres`, so the runtime
+tint is the true team colour. Critique log and commands: [units README "Texture bake"](../../../assets/source/units/README.md#texture-bake-2026-12-03-task-map-assets).

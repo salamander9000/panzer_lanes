@@ -23,3 +23,9 @@ David's single review folder: `/data/panzer_lanes/review/2026-11-30_structures/`
 
 Fresh critic R2: **ready for David**; convincing mass and readable throat / gun. R667-inspired adaptation, not a
 replica. S4 backlog: pristine concrete, understated rear entrance and generic rubble identity (B063).
+
+## Texture bake (2026-12-03, task map-assets)
+
+Baked look of the tanks via `assets/source/units/bake/bake_group.py` (group atlas, wreck baked too; geometry and
+triangles unchanged). Weathered grey concrete (stains, board marks, damp foot), Dunkelgelb gun. Critic R1: yes / yes; marker takes both colours. Fix round: TeamMarker on the shared white `assets/textures/team_marker.tres`, so the runtime
+tint is the true team colour. Critique log and commands: [units README "Texture bake"](../../../assets/source/units/README.md#texture-bake-2026-12-03-task-map-assets).

@@ -34,3 +34,9 @@ Top: off-centre ring and long rectangular troop bay. Side and front: the drawing
 - [M3A1 Half-Track ‘U.S.A.874651’ at the Swabian Farmers and Technology Museum. 23-4-2023 (54930965934).jpg](https://commons.wikimedia.org/wiki/File:M3A1_Half-Track_%E2%80%98U.S.A.874651%E2%80%99_at_the_Swabian_Farmers_and_Technology_Museum._23-4-2023_(54930965934).jpg) — Alan Wilson from Peterborough, Cambs, UK, CC BY-SA 4.0. Cached `m3_halftrack.jpg`, never committed.
 
 [Rebuild, import contract and review commands](../../../assets/source/units/README.md).
+
+## Texture bake (2026-12-03, task map-assets)
+
+Baked look of the tanks via `assets/source/units/bake/bake_group.py` (group atlas, wreck baked too; geometry and
+triangles unchanged). US olive drab, half-track tracks keep `tank_track`. Critic R1: yes / mostly; OD yellower than m4_75 (fixed); plate 0.40 × 0.30 m. Fix round: TeamMarker on the shared white `assets/textures/team_marker.tres`, so the runtime
+tint is the true team colour. Critique log and commands: [units README "Texture bake"](../../../assets/source/units/README.md#texture-bake-2026-12-03-task-map-assets).
