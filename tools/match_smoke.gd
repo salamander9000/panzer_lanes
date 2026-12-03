@@ -7,6 +7,7 @@ extends SceneTree
 ## `gold` events (passive = what the gold total shows beyond them; nothing is bought here).
 ## `--park mid`: tank 0 drives to the middle of its team's main lane (the first lane) and sits there (back to it after a respawn);
 ## the other tanks idle at their HQ.
+## `--stuck-list`: with `--bots`, also one `stuck_at seat X Z` line per stuck event.
 ## `--human-idle`: seat 0 has no bot (an idle tank parked at its HQ, like a player who stands still); `--levels`... see `--level`.
 ## `--bots NvN` (e.g. 5v5): every seat is a [MatchBot] (Germany vs Allies, `--sides a,b` to change), `--level easy|normal|hard`,
 ## `--minutes M` (the match ends earlier when an HQ falls). Prints the result and per seat: role, lane, tanks bought (minute), mode
@@ -28,6 +29,7 @@ func _init() -> void:
 	var sides: Array = ["germany", "allies"]
 	var timeline := false
 	var human_idle := false
+	var stuck_list := false
 	var args := OS.get_cmdline_user_args()
 	var i := 0
 	while i < args.size():
@@ -64,6 +66,8 @@ func _init() -> void:
 				timeline = true
 			"--human-idle":
 				human_idle = true
+			"--stuck-list":
+				stuck_list = true
 			"--park":
 				i += 1
 				park_mid = args[i] == "mid"
@@ -79,7 +83,7 @@ func _init() -> void:
 		quit(1)
 		return
 	if bots != "":
-		_run_bots(db, map_id, bots, level, sides, minutes, seed_value, timeline, human_idle)
+		_run_bots(db, map_id, bots, level, sides, minutes, seed_value, timeline, human_idle, stuck_list)
 		return
 	var setup := MatchSetup.new()
 	setup.map_id = map_id
@@ -221,7 +225,7 @@ func _print_curve(m: Match, earned: Array[Dictionary], minute: int) -> void:
 
 ## `--bots NvN`: an all-bot match, then the report (see the header).
 func _run_bots(db: DataDB, map_id: String, bots: String, level: String, sides: Array, minutes: float, seed_value: int, timeline: bool,
-		human_idle: bool = false) -> void:
+		human_idle: bool = false, stuck_list: bool = false) -> void:
 	var parts := bots.split("v")
 	if parts.size() != 2 or int(parts[0]) < 1 or int(parts[0]) != int(parts[1]):
 		printerr("--bots takes NvN with equal sizes, e.g. 5v5")
@@ -323,6 +327,10 @@ func _run_bots(db: DataDB, map_id: String, bots: String, level: String, sides: A
 	for c: String in cells.slice(0, 8):
 		shown.append("%s x%d" % [c, int(at[c])])
 	print("  stuck spots: %s" % ", ".join(shown))
+	if stuck_list:   # every stuck event (seat, x, z), for clustering by place
+		for b in brains:
+			for p in b.duel.stuck_positions():
+				print("  stuck_at seat %d %.1f %.1f" % [b.seat_id, p.x, p.y])
 	quit(0)
 
 

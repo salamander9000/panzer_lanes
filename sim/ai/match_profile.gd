@@ -54,6 +54,8 @@ var push_fight_m: float = 0.0
 var stall_ticks: int = 0
 var via_ticks: int = 0
 var via_step_m: float = 0.0
+## A drive home (recall, shop trip) from farther than this to the target follows the lane path (0 = straight to the target).
+var home_via_m: float = 0.0
 var capture_ring_frac: float = 0.0
 var recall_cooldown_ticks: int = 0
 var hq_wait_ticks: int = 0
@@ -153,6 +155,7 @@ static func from_dict(d: Dictionary, p_level: String, tick_hz: int) -> MatchProf
 	p.stall_ticks = roundi(float(b["stall_s"]) * hz)
 	p.via_ticks = roundi(float(b["via_s"]) * hz)
 	p.via_step_m = float(b["via_step_m"])
+	p.home_via_m = float(b.get("home_via_m", 0.0))
 	p.capture_ring_frac = float(b["capture_ring_frac"])
 	p.recall_cooldown_ticks = roundi(float(b["recall_cooldown_s"]) * hz)
 	p.hq_wait_ticks = roundi(float(b["hq_wait_s"]) * hz)

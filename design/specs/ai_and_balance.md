@@ -524,7 +524,11 @@ var cmd: TankCommand = bot.command_for_tick(match)          # once per tick befo
   alive counts = the kill feed, its own wave units), its own gold and the shop queries. No hidden positions, no enemy gold; `Shop.check` is asked
   before every request, so the bots never send a refused one.
 - **Roles and lanes**: slot = place in the team; `roles_by_slot` (medium, heavy, td, medium, light), `lane_by_role` (the n-th bot of a role takes the n-th
-  lane of the list: road medium + heavy + TD, field medium + light). Lane offsets (`lane_lateral_m`: +w, -w, +2w, ...; never the centre line where the wave columns walk) follow the sides of the spawn places so the paths
+  lane of the list: lane 0 medium + heavy, lane 1 TD + second medium + light). **As built (lanes03, B275)**: a team of three (medium, heavy, TD; the human is
+  slot 0 and counts) goes 2 on lane 0 + 1 on lane 1, a team of five 2 + 3 (it was 3 + 0 and 3 + 2); a data change only (`lane_by_role.td` = [1]), lane 0 / 1 is
+  the same physical lane for both teams (lanes_02 / lanes_03: 0 = north). A map whose lanes share a stem (lanes_03) orders its `hq` start places by lane side
+  (north places for slots 0 and 1, south for slots 2 to 4, both teams alike; a free start list, not point-mirrored) so bots do not cross each other in the stem;
+  the test `test_lanes_03_start_places_lie_on_the_side_of_the_bots_lane` keeps it. Lane offsets (`lane_lateral_m`: +w, -w, +2w, ...; never the centre line where the wave columns walk) follow the sides of the spawn places so the paths
   do not cross, `lane_stagger_m` stands each further bot farther back; a healing bot stands in the ring at its lateral offset, and the stand-off point of an
   engagement is moved sideways by `engage_side_frac` x its offset (`DuelBot.goal_side_m`), so allies do not pick the same spot. The role grows through the shop plan (below); the lane stays.
 - **Modes** (`mode`, `mode_ticks`): `advance` (goal = its lane at the wave front: the `front_rank`-th most advanced armed own vehicle + the role's
@@ -569,6 +573,12 @@ var cmd: TankCommand = bot.command_for_tick(match)          # once per tick befo
   one) because the batches below show no gain; set `siege_after_s` (e.g. 120) to try them. Test: `test_the_siege_goes_past_the_front_when_the_lane_is_clear_and_an_ally_is_near`.
 - **Stall rule**: not 4 m in `stall_s` with a far goal: via the lane path for `via_s` (the duel's one-obstacle detour has dead ends, e.g. the wall and house
   east of depot_e).
+- **Lane route (lanes03, 2026-12-03)**: a drive (a lane goal, a shop trip, a recall to the heal point or HQ spot) from farther than `brain.home_via_m` (40 m,
+  estimated; 0 = off) goes along the lane path toward the target instead of in a straight line: onto the road first when the bot is off it, else a point
+  `via_step_m` farther along it at the bot's lateral offset (`MatchBot._way_to`; `goal` stays the real target). On lanes_03 the straight line from a lane
+  over the island chain (a bot sent back to its rally spot from the centre, a recall to the heal point) ran into the cliff tips of the openings at x +-70:
+  27 stuck events of 61 in the first 6 batch matches at (+-75, -75). Maps with an open field (lanes_01, lanes_02) take the same route; the 5v5 hash re-pinned.
+  The batch lines now carry per seat `stuck_at`, `recalls`, `stalls`, and the summary a `stuck places (25 m cells)` line.
 - **Results (2026-12-01, normal, 5v5, 25 min, seeds 1-4, nothing tuned, after no friendly fire and the stuck / push fixes)**: no match ended: no HQ fell
   (HQ hp at the end 3000 / 3000 in all four, 2997 in one), 0-3 depot captures per run (Allies take depot_w at 2-3.5 min, the Germans retake it within
   20-120 s), 0 `shop_refused`, stuck events 80-88 per run (was 375-479). The Allies win the kill exchange in every seed (55-68 kills against 42-54).

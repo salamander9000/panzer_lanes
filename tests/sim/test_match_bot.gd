@@ -23,7 +23,8 @@ extends GutTest
 ## Re-pinned 2026-12-03 (ADR 0052: face damage 100 / 120 / 150 %, depots do not heal, bots heal at the HQ): was -8807847427141650324.
 ## Re-pinned 2026-12-03 (match-items: the live data has 6 inventory slots, the slot list is hashed): was 537107773170766188.
 ## Re-pinned 2026-12-03 (tu-flip: the data flipped to the upgrade trees and the draft numbers, bots buy hull / gun / round upgrades): was -9199138395688246768.
-const PINNED_HASH: int = -8700885221322307137
+## Re-pinned 2026-12-04 (lanes03, B275 + B300: `lane_by_role.td` 0 -> 1 so a 3v3 team splits 2 + 1 and the 5v5 td goes to lane 1; `brain.home_via_m` 40, a drive from farther than that follows the lane path (recall, trip, lane goal) instead of a straight line through the cliffs): was -8700885221322307137.
+const PINNED_HASH: int = 3484419293910717575
 
 var _db: DataDB
 ## One shared 60 s all-bot match (the slowest thing here): hash, event log text, positions after 20 s, bots.
@@ -42,9 +43,9 @@ func after_each() -> void:
 # --- helpers -----------------------------------------------------------------------------------------------------
 
 ## An NvN match with every seat a [MatchBot] (returned as `{m, bots}`).
-func _bots_match(per_team: int, seed: int, db: DataDB = null, level: String = "normal", keep_log: bool = true) -> Dictionary:
+func _bots_match(per_team: int, seed: int, db: DataDB = null, level: String = "normal", keep_log: bool = true, map_id: String = "lanes_01") -> Dictionary:
 	var d := db if db != null else _db
-	var setup := MatchSeats.make_setup(d, "lanes_01", per_team, ["germany", "allies"])
+	var setup := MatchSeats.make_setup(d, map_id, per_team, ["germany", "allies"])
 	var m := Match.new(d, setup, seed, keep_log)
 	assert_eq(m.errors, PackedStringArray(), "match setup")
 	var bots: Array[MatchBot] = []
@@ -206,26 +207,115 @@ func test_bots_leave_the_hq_and_reach_their_lanes() -> void:
 	assert_lt(absf(road.goal.y), 40.0, "the road bot's goal is near the road")
 
 
+## B275 (lanes03): a team of three splits two on one lane and one on the other, a team of five three and two (the human is seat 0 = slot 0,
+## counted in). Every shipped lanes map has two lanes.
+func test_lane_split_is_two_one_in_3v3_and_three_two_in_5v5() -> void:
+	for map_id in ["lanes_01", "lanes_02", "lanes_03"]:
+		for per_team in [3, 5]:
+			var r := _bots_match(per_team, 1, null, "normal", false, map_id)
+			var bots: Array[MatchBot] = []
+			bots.assign(r["bots"])
+			for team in 2:
+				var counts: Array[int] = [0, 0]
+				for b in bots:
+					if (r["m"] as Match).state.tanks[b.seat_id].team == team:
+						counts[b.lane] += 1
+				var big := maxi(counts[0], counts[1])
+				var small := mini(counts[0], counts[1])
+				assert_eq([big, small], [(per_team + 1) / 2, per_team / 2], "%s %dv%d team %d lane counts %s" % [map_id, per_team, per_team, team, str(counts)])
+			SimTestUtil.cleanup()
+
+
+## lanes_03: the two lanes leave each HQ as one stem, so the start place of a bot lies on the side of its lane (lane 0 = north = z <= 0,
+## lane 1 = south = z >= 0) for both teams: no bot crosses its neighbours in the stem (the stuck cluster of the first batch, B277).
+func test_lanes_03_start_places_lie_on_the_side_of_the_bots_lane() -> void:
+	for per_team in [3, 5]:
+		var r := _bots_match(per_team, 1, null, "normal", false, "lanes_03")
+		var m: Match = r["m"]
+		for b: MatchBot in r["bots"]:
+			var z := m.state.tanks[b.seat_id].pos.y
+			if b.lane == 0:
+				assert_true(z <= 0.0, "%dv%d seat %d (lane 0) starts at z %.0f: north side" % [per_team, per_team, b.seat_id, z])
+			else:
+				assert_true(z >= 0.0, "%dv%d seat %d (lane 1) starts at z %.0f: south side" % [per_team, per_team, b.seat_id, z])
+		SimTestUtil.cleanup()
+
+
+## The first batch on lanes_03 had 5 stuck events in a 3v3, all in the HQ stem (|x| > 236, two bots of team 1 crossing each other); with the start
+## places ordered by lane side the first 30 s of the same match have none there (seed 1 had them at 5 to 20 s).
+func test_lanes_03_the_bots_leave_the_hq_stem_without_getting_stuck() -> void:
+	var r := _bots_match(3, 1, null, "normal", false, "lanes_03")
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	_run_ticks(m, bots, 900)
+	var in_stem := 0
+	for b in bots:
+		for p in b.duel.stuck_positions():
+			if absf(p.x) > 236.0:
+				in_stem += 1
+	assert_eq(in_stem, 0, "no stuck event in the HQ stem")
+
+
+## A hurt bot on the east north lane, east of the centre, goes home to the heal point (350, 27) along the lane path and the stem, not in a straight
+## line through the island chain (the first lanes_03 batch had its stuck cluster at the x +-70 openings: 12 + 11 events in 12 matches).
+func test_lanes_03_a_recall_follows_the_lane_home_and_arrives() -> void:
+	var r := _bots_match(3, 1, null, "normal", false, "lanes_03")
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	var b := bots[1]   # team 1, slot 0
+	assert_eq(m.state.tanks[1].team, 1)
+	SimTestUtil.place(m, 1, Vector2(74, -96), 180.0)
+	var t := m.state.tanks[1]
+	t.hp = int(0.25 * t.max_hp)
+	var healed_at := -1
+	for i in 1800:
+		_tick(m, bots, [1])
+		if b.mode == MatchBot.HEAL:
+			healed_at = i
+			break
+	assert_gt(healed_at, 0, "reached the heal ring (ended at %s, mode %s)" % [str(t.pos), b.mode])
+	assert_eq(b.stuck_events(), 0, "never stuck on the way home (at %s)" % str(b.duel.stuck_positions()))
+
+
+## A bot far forward of its rally spot with no wave in front (the lane goal is its rally spot at the HQ stem) drives back along the lane, not in a
+## straight line over the islands: from (60, -78), east of the centre, it gets home without a stuck event.
+func test_lanes_03_a_lane_goal_far_behind_is_reached_along_the_lane() -> void:
+	var r := _bots_match(3, 1, null, "normal", false, "lanes_03")
+	var m: Match = r["m"]
+	var bots: Array[MatchBot] = []
+	bots.assign(r["bots"])
+	var b := bots[1]   # team 1, slot 0, lane 0
+	SimTestUtil.place(m, 1, Vector2(60, -78), 0.0)
+	var arrived := -1
+	for i in 1800:
+		_tick(m, bots, [1])
+		if i > 60 and m.state.tanks[1].pos.x > 205.0:
+			arrived = i
+			break
+	assert_gt(arrived, 0, "back at its rally spot (ended at %s, mode %s)" % [str(m.state.tanks[1].pos), b.mode])
+	assert_eq(b.stuck_events(), 0, "never stuck on the way (at %s)" % str(b.duel.stuck_positions()))
+
+
 func test_lane_split_by_role() -> void:
 	var r := _bots_match(5, 1)
 	var bots: Array[MatchBot] = []
 	bots.assign(r["bots"])
 	# seats interleave: team 0 = 0, 2, 4, 6, 8; slot order medium, heavy, td, medium, light; two mediums spread over both lanes
 	var roles: Array[String] = ["medium", "heavy", "td", "medium", "light"]
-	var lanes: Array[int] = [0, 0, 0, 1, 1]
+	var lanes: Array[int] = [0, 0, 1, 1, 1]
 	for team in 2:
 		for slot in 5:
 			var b := bots[slot * 2 + team]
 			assert_eq(b.target_role, roles[slot], "team %d slot %d role" % [team, slot])
 			assert_eq(b.lane, lanes[slot], "team %d slot %d lane" % [team, slot])
 	assert_ne(bots[0].goal, Vector2.ZERO)
-	# the road bots do not share one spot: lateral offsets differ
-	var offs: Array[float] = []
-	for s in [0, 2, 4]:
-		offs.append(bots[s]._lateral)
-	assert_eq(offs.size(), 3)
-	assert_ne(offs[0], offs[1])
-	assert_ne(offs[1], offs[2])
+	# the bots of one lane do not share one spot: lateral offsets differ (seats 0, 2 on lane 0; 4, 6, 8 on lane 1)
+	assert_ne(bots[0]._lateral, bots[2]._lateral)
+	assert_ne(bots[4]._lateral, bots[6]._lateral)
+	assert_ne(bots[6]._lateral, bots[8]._lateral)
+	assert_ne(bots[4]._lateral, bots[8]._lateral)
 
 
 func test_view_cache_matches_vision() -> void:

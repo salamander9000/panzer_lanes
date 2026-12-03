@@ -448,7 +448,8 @@ func _think_recall(state: MatchState, me: TankState, hpf: float, tick: int, in_s
 			return false
 		var arrived := me.pos.distance_to(spot["centre"]) <= float(spot["radius"]) * _p.depot_hold_frac
 		mode = HEAL if arrived else RECALL
-		duel.set_override(me, spot["pos"], face if arrived else SimMath.heading_of(spot["pos"] - me.pos), keep_front,
+		var depot_way: Vector2 = spot["pos"] if arrived else _way_to(me, spot["pos"])
+		duel.set_override(me, depot_way, face if arrived else SimMath.heading_of(depot_way - me.pos), keep_front,
 				_p.goal_arrive_m, RETREAT if not arrived else &"")
 		goal = spot["pos"]
 		return true
@@ -495,7 +496,8 @@ func _think_recall(state: MatchState, me: TankState, hpf: float, tick: int, in_s
 			mode = RECALL
 			_heal_blocked_since = -1
 			var heal_pos := duel.free_spot(fountain + (spot_pos - fountain).limit_length(f_radius * _p.depot_hold_frac))
-			duel.set_override(me, heal_pos, face if enemy_close else SimMath.heading_of(heal_pos - me.pos), keep_front, _p.shop_arrive_m, RETREAT)
+			var heal_way := _way_to(me, heal_pos)
+			duel.set_override(me, heal_way, face if enemy_close else SimMath.heading_of(heal_way - me.pos), keep_front, _p.shop_arrive_m, RETREAT)
 			goal = heal_pos
 			return true
 		duel.set_override(me, me.pos, me.heading, false, _p.shop_arrive_m)
@@ -517,9 +519,40 @@ func _think_recall(state: MatchState, me: TankState, hpf: float, tick: int, in_s
 		goal = me.pos
 		return true
 	mode = RECALL
-	duel.set_override(me, spot["pos"], face, keep_front, _p.shop_arrive_m, RETREAT)
+	duel.set_override(me, _way_to(me, spot["pos"]), face, keep_front, _p.shop_arrive_m, RETREAT)
 	goal = spot["pos"]
 	return true
+
+
+## The point to drive to on the way to [param target] (a lane goal, the HQ spot, the heal point, a depot ring): a straight line from far
+## away would cut across the cliffs between the lanes (lanes_03's island chain: the first batch's stuck clusters at the openings), so
+## from farther than `home_via_m` the way is the lane path toward the target: onto it first when the bot is off the road, else `via_step_m`
+## farther along it (a carrot that moves on with the bot, at the bot's lateral offset). With the target next to the bot along the path, or
+## `home_via_m` 0, it is the target itself.
+func _way_to(me: TankState, target: Vector2) -> Vector2:
+	if _p.home_via_m <= 0.0 or me.pos.distance_to(target) <= _p.home_via_m:
+		return target
+	var best_s := 0.0
+	var best_d := INF
+	var goal_s := 0.0
+	var goal_d := INF
+	var s := 0.0
+	while s <= _path.length:
+		var p := _path.pos_at(s)
+		var d := p.distance_to(me.pos)
+		if d < best_d:
+			best_d = d
+			best_s = s
+		d = p.distance_to(target)
+		if d < goal_d:
+			goal_d = d
+			goal_s = s
+		s += _p.stall_sample_m
+	if absf(goal_s - best_s) <= _p.via_step_m:
+		return target
+	if best_d > _p.stall_on_road_m + absf(_lateral):
+		return _path.pos_at(best_s)
+	return _path.pos_offset(clampf(best_s + signf(goal_s - best_s) * _p.via_step_m, 0.0, _path.length), _lateral)
 
 
 ## Where to heal: the HQ spot of this seat (the fountain heals there when on); a depot only while depots heal
@@ -543,8 +576,10 @@ func _heal_spot(state: MatchState, me: TankState) -> Dictionary:
 
 ## Sets the duel's override to drive to [param pos] (a free spot near it), facing [param face] on arrival.
 func _drive_to(me: TankState, pos: Vector2, arrive_m: float, face: float, keep_front: bool) -> void:
-	goal = duel.free_spot(_via_goal if _now < _via_until else pos)
-	duel.set_override(me, goal, face, keep_front, arrive_m)
+	var target := _via_goal if _now < _via_until else pos
+	goal = duel.free_spot(target)
+	var way := target if _now < _via_until else _way_to(me, target)
+	duel.set_override(me, goal if way == target else duel.free_spot(way), face, keep_front, arrive_m)
 
 
 ## A bot that has not moved 4 m in `stall_s` while its last goal was far drives to a point of the lane path first (`via_s` seconds): the

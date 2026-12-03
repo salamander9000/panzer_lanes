@@ -339,6 +339,13 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		s["earned_end"] = earned_end
 		s["gold_end"] = t.econ.gold if t.econ != null else 0
 		s["stuck"] = bot.duel.stuck_events() if bot.duel != null else 0
+		var at: Array = []
+		if bot.duel != null:
+			for sp in bot.duel.stuck_positions():
+				at.append([snappedf(sp.x, 0.1), snappedf(sp.y, 0.1)])
+		s["stuck_at"] = at
+		s["recalls"] = bot.recalls
+		s["stalls"] = bot.stalls
 		s["shop_sent"] = bot.shop_sent
 		s["bot_errors"] = bot.errors.size()
 		team_earned[t.team] += earned_end
@@ -512,6 +519,10 @@ static func summarise(runs: Array[Dictionary]) -> Dictionary:
 	var modes := {}          # role -> mode -> sum
 	var role_seats := {}     # role -> seats
 	var stuck := 0
+	var stuck_cells := {}    # "x,z" of 25 m cells -> stuck events
+	var recalls := 0
+	var stalls := 0
+	var heal_share := 0.0    # summed share of the match the seats spent healing
 	var refused := 0
 	var shop_sent := 0
 	var bot_errors := 0
@@ -597,6 +608,12 @@ static func summarise(runs: Array[Dictionary]) -> Dictionary:
 				per_mode[mode] = float(per_mode.get(mode, 0.0)) + float(shares[mode])
 			modes[role] = per_mode
 			stuck += int(seat.get("stuck", 0))
+			recalls += int(seat.get("recalls", 0))
+			stalls += int(seat.get("stalls", 0))
+			heal_share += float(shares.get("heal", 0.0)) * float(r.get("length_s", 0.0))
+			for sp: Array in seat.get("stuck_at", []):
+				var key := "(%d, %d)" % [roundi(float(sp[0]) / 25.0) * 25, roundi(float(sp[1]) / 25.0) * 25]
+				stuck_cells[key] = int(stuck_cells.get(key, 0)) + 1
 			refused += int(seat.get("shop_refused", 0))
 			shop_sent += int(seat.get("shop_sent", 0))
 			bot_errors += int(seat.get("bot_errors", 0))
@@ -743,6 +760,10 @@ static func summarise(runs: Array[Dictionary]) -> Dictionary:
 	out["mode_shares_by_role"] = modes_out
 	out["seats_by_role"] = role_seats
 	out["stuck"] = stuck
+	out["stuck_cells"] = stuck_cells
+	out["recalls"] = recalls
+	out["stalls"] = stalls
+	out["heal_seat_s"] = _r3(heal_share)
 	out["shop_refused"] = refused
 	out["shop_sent"] = shop_sent
 	out["bot_errors"] = bot_errors
@@ -931,6 +952,14 @@ static func summary_lines(s: Dictionary) -> PackedStringArray:
 		g["wave"], g["bounty"], g["assist"], g["depot"], g.get("other", 0.0), g["passive"], g["total"]])
 	out.append("stuck events %d, shop_refused %d (bots must have 0), shop commands sent %d, bot errors %d" % [
 		int(s["stuck"]), int(s["shop_refused"]), int(s["shop_sent"]), int(s["bot_errors"])])
+	var cells: Dictionary = s["stuck_cells"]
+	var cell_keys: Array = cells.keys()
+	cell_keys.sort_custom(func(a: String, b: String) -> bool: return int(cells[a]) > int(cells[b]))
+	var cell_parts := PackedStringArray()
+	for c: String in cell_keys.slice(0, 10):
+		cell_parts.append("%s x%d" % [c, int(cells[c])])
+	out.append("stuck places (25 m cells): %s; stall kicks %d, recalls %d, seat-seconds healing %.0f" % [
+		", ".join(cell_parts) if not cell_parts.is_empty() else "none", int(s["stalls"]), int(s["recalls"]), float(s["heal_seat_s"])])
 	var sb: Dictionary = s["snowball"]
 	out.append("snowball: gold-earned lead at minute %d (lead in %% of the trailing team's gold) vs the winner; %d runs reached it, %d decided, the leader won %d" % [
 		int(sb["minute"]), int(sb["runs"]), int(sb["decided"]), int(sb["leader_won"])])

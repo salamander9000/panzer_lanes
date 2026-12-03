@@ -1575,6 +1575,7 @@ const _AI_MATCH_BRAIN: Dictionary = {
 	"view_enemy_ticks": "int+",
 	"view_unit_ticks": "int+",
 	"view_jump_m": "pos",
+	"home_via_m?": "nonneg",
 }
 const _AI_MATCH_SCHEMA: Dictionary = {
 	"roles_by_slot": "strs",

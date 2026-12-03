@@ -587,7 +587,7 @@ is the camera half ([controls_camera](../design/specs/controls_camera.md#engagem
 
 The match brain ([MatchBot](../sim/ai/match_bot.gd), [spec](../design/specs/ai_and_balance.md#match-brain-37-sim)); behaviour only, every number
 `estimated`. Top level: `roles_by_slot` (role of the n-th tank of a team; the human is seat 0 = slot 0 of team 0), `lane_by_role` (role ->
-lane indices for the 1st, 2nd, ... bot of that role, modulo the map's lane count), `front_offset_m` (role -> metres its lane goal lies ahead
+lane indices for the 1st, 2nd, ... bot of that role, modulo the map's lane count; live: 3v3 goes 2 + 1 and 5v5 2 + 3 over the two lanes, the human counted in), `front_offset_m` (role -> metres its lane goal lies ahead
 of its own wave front, negative = behind), `unit_priority` (unit kinds in shooting order), `depot_keeper_slots` (team slots that keep standing in the ring of a held enemy-side depot), `think_s`, `levels.<easy|normal|hard>`
 (`recall_hp_frac` above the duel's `retreat_hp_frac`, `heal_until_frac`, `fight_m` (live 27 / 41 / 41 = the duel's `fire_range_m`), `focus_lowest` true / false) and `brain` (the shared keys:
 `lane_lateral_m`, `lane_stagger_m`, `rally_s_m`, `front_rank`, `lead_early_m` / `lead_late_m` / `lead_after_s`, `hold_back_m`, `front_decay_mps`,
