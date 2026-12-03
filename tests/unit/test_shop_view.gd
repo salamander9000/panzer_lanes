@@ -347,13 +347,13 @@ func test_buying_a_configuration_sets_the_tank_view_up_again() -> void:
 	_start_match(duel)
 	var m: Match = duel._match
 	var own := m.state.tanks[0]
+	own.econ.gold = 1000000   # whatever the prices are, the Stuart can afford its second configuration
 	var offers := Shop.upgrade_offers(m.state, _db, own)
 	var cfg_offer := {}
 	for o: Dictionary in offers["configurations"]:
 		if o["reason"] == "" and not o["equipped"]:
 			cfg_offer = o
-	assert_false(cfg_offer.is_empty(), "the Stuart can afford its second configuration at the start")
-	own.econ.gold = maxi(own.econ.gold, int(cfg_offer["price"]) + 1)
+	assert_false(cfg_offer.is_empty(), "the Stuart has a second configuration to buy")
 	var hull_before: Node3D = duel._views[0].hull_root
 	var outline_before: ArmourOutline = duel._outline
 	duel._player.queue_shop(str(cfg_offer["action"]), str(cfg_offer["kind"]), str(cfg_offer["id"]))
@@ -385,15 +385,17 @@ func test_gold_events_make_popups_and_a_refusal_a_toast() -> void:
 	assert_eq(toasts, ["That tier is still locked"], "an empty slot makes no toast")
 
 
+# retires with tier timers (progression overhaul 1): the tier notice follows the unlock clock; re-home: a tier unlocking is a message
 func test_tier_unlock_notice_comes_with_the_clock() -> void:
 	var duel := _fresh_duel()
 	_start_match(duel)
 	var hud: EconomyHud = duel._econ_hud
 	var toasts: Array[String] = []
 	hud.toast_requested.connect(func(t: String) -> void: toasts.append(t))
+	var m: Match = duel._match
+	m.state.economy.tier_unlock_ticks[1] = 1800   # the test's own clock: tier 1 opens at tick 1800 whatever data/rules/economy.json says
 	hud.on_step([] as Array[SimEvent])
 	assert_eq(toasts, [] as Array[String], "tier 0 is open from the start: no notice")
-	var m: Match = duel._match
 	m.state.tick = m.state.economy.tier_unlock_ticks[1]
 	hud.on_step([] as Array[SimEvent])
 	assert_eq(toasts, ["Tier 1 unlocked"] as Array[String], "a tier unlocking is a message (the one message slot)")
