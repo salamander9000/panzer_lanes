@@ -146,3 +146,30 @@ writes one, it stays in the work folder).
   (critic rows): canvas dark rectangles on the trucks, unit wreck colour family (cool grey vs the tanks' warm char),
   hedgehog rust strength, marker size at far zoom; taste for David: rust strength, chalky edge lines on the 222 / 251,
   olive GMC canvas, wreck colour family.
+
+## Super wave paint (2026-12-03, ADR 0052)
+
+Super wave units (ADR 0042) differ by paint, not by a ring: a **second albedo** on the same atlas, same eight glbs.
+`bake/units_de_super.json` / `bake/units_us_super.json` (`variant_of` the base group) repaint the base group's cached
+Cycles passes with texture_bake's camo option (`kind: patches`, world-space fbm blobs; `cover` = share of the
+paintable texels, turned into the noise threshold): German **Olivgrün base with Rotbraun + Dunkelgelb patches** (the
+late-1944 factory scheme), US **olive drab with earth brown + black patches** (FM 5-20 disruptive pattern, ETO 1944).
+Wheels and `Wreck` keep the base paint, so the wreck texels equal the base atlas. Normal / ORM, UVs, glbs and the base
+atlases are untouched; the run first recomposites the base paint and stops unless it equals the shipped albedo (max
+diff 0) and the unwrap equals the cached one. Output: `<group>_super_albedo.png` + `<group>_super_body.tres` (the
+base material with that albedo) in the base group's texture folder; +5.3 MB VRAM per side.
+
+```bash
+# no GPU, ~2.5 min per side; needs the base group's bake cache (/data/art/work/panzer_lanes/map_assets/<group>/)
+flock /tmp/opencode/pl-bake.lock blender -b --factory-startup -P assets/source/units/bake/bake_group.py -- --group units_de_super
+#   --candidates all|<names>: the other candidates to <work>/units_de_super/cand_<name>_albedo.png; --coverage-only
+python3 assets/source/units/bake/write_imports.py units_de_super units_us_super
+godot --headless --path . --import
+# look: flag s = the shipped super material, s<k> = a candidate albedo (--super_albedo_<group>_<k>=/abs.png)
+flock /tmp/opencode/pl-bake.lock env PL_DISPLAY=desktop tools/godot.sh --path . --resolution 1280x720 --windowed \
+    res://assets/source/units/look_units.tscn -- --items=unit:sdkfz222:t1,unit:sdkfz222:t1:s --view=game --out=/abs/out.png
+```
+
+Game wiring: on a super unit, every surface whose material is `units_de_body` / `units_us_body` gets
+`units_de_super_body.tres` / `units_us_super_body.tres` (surface override; `Wreck` may be swapped too, its texels are
+identical). Candidates and choice: `/data/panzer_lanes/review/feedback_2026-12-03/02-04_super_paint_*`.

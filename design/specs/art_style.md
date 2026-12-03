@@ -666,3 +666,18 @@ The canvas is laid out at 1920x1080 and stretched, so at 2560x1440 and 3440x1440
 5. **Test the geometry as numbers** (`tests/unit/test_ui_pixels.gd`) and look at 1080, 1440 and 3440x1440 crops at 200 %; a mirror-difference of the emblem crop must be 0.
 6. **Emblems are geometry, never a hand-drawn bitmap**: the Balkenkreuz is plain odd-width rectangles, the star an antialiased
    polygon, both built in code (`TankCluster._draw_emblem`) on an odd square plate with equal borders, centred on the middle pixel.
+
+### Super wave paint (2026-12-03, ADR 0052)
+
+Super wave units ([progression Super waves](progression.md)) are told apart in the 3D view by **paint, not by a ring**
+(the gold ground ring of `MatchHud` is gone; the minimap lane highlight, the SUPER tag and the minimap super dot stay).
+
+- **Paint:** a second albedo on the same atlas and UVs (same eight glbs, normal / ORM unchanged). German: Olivgrün base
+  with Rotbraun + Dunkelgelb patches; US: olive drab with earth-brown + black patches. Wheels and `Wreck` keep the base
+  paint. Builder, commands and checks: [assets/source/units/README.md](../../assets/source/units/README.md) "Super wave
+  paint". Files: `assets/textures/units/units_{de,us}/units_{de,us}_super_body.tres` (+ `_super_albedo.png`).
+- **Wiring:** `UnitView._apply_super_paint` (once, in `setup`: `UnitState.super_wave` is fixed at the wave's spawn tick).
+  Every `MeshInstance3D` surface whose active material's `resource_name` is a key of `data/view/models.json` `super_paint`
+  gets the mapped material as a shared surface override (the body is never tinted, so it is not copied). The team plate
+  (tinted copy) and the half-track tracks (scrolled copy) are not in the map and stay as they are. Test:
+  `tests/unit/test_super_paint.gd`.

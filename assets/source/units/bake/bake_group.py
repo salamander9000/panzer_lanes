@@ -64,6 +64,9 @@ def args_():
 	p.add_argument("--no-export", action="store_true")
 	p.add_argument("--rebuild-input", action="store_true")
 	p.add_argument("--input-only", action="store_true")
+	p.add_argument("--candidates", default="", help="paint variant only: comma list of candidate names (or 'all') "
+		"from the variant's `candidates`, written to <work>/<variant>/ instead of the shipped albedo")
+	p.add_argument("--coverage-only", action="store_true", help="paint variant: log the camo coverage and exit")
 	p.add_argument("--work", default=os.path.join(ART, "work", "panzer_lanes", "map_assets"))
 	return p.parse_args(argv)
 
@@ -72,7 +75,13 @@ def group_config(group):
 	for cat in ("units", "structures"):
 		p = os.path.join(REPO, "assets", "source", cat, "bake", group + ".json")
 		if os.path.exists(p):
-			return json.load(open(p))
+			G = json.load(open(p))
+			if "variant_of" in G:  # a paint variant: the base group's config with the variant's keys on top
+				base = group_config(G["variant_of"])
+				V = G
+				G = tb.merge(base, {k: v for k, v in V.items() if k not in ("candidates", "camo", "_doc")})
+				G["variant"] = V
+			return G
 	raise SystemExit("no group config %s.json in assets/source/{units,structures}/bake/" % group)
 
 
@@ -329,6 +338,94 @@ def post(G, CFG, P, res_albedo, orm, nrm_img, oid_names, density, pj, ppx):
 	return A_, O_, N_
 
 
+# ------------------------------------------------------------------------------------------------ paint variant
+
+def camo_resolve(CFG, P, oid_names, opt):
+	"""A candidate's camo option with `cover` (share of the paintable texels a layer covers, wheels / wreck excluded)
+	turned into the composite's `threshold` (the noise quantile, edge width `edge`, default 0.008): the same noise as
+	texture_bake camo_paint. Returns the resolved option and the visible share per colour (b is painted over a)."""
+	opt = json.loads(json.dumps(opt))
+	cov = P["cov"] > 0.5
+	I = np.nonzero(cov.ravel())[0]
+	pos = P["pos"].reshape(-1, 3)[I]
+	oid = np.round(P["oid"].ravel()[I]).astype(np.int64)
+	node = np.array(oid_names, dtype="U40")[np.clip(oid, 0, len(oid_names) - 1)]
+	p = pos.copy()
+	for nd, sh in opt.get("node_shift", {}).items():
+		ids = [i for i, n in enumerate(oid_names) if n == nd or n.startswith(nd + "_")]
+		p[np.isin(oid, ids)] += np.asarray(sh, dtype=np.float32)
+	q = p[~np.isin(node, CFG["paint"]["camo_exclude_nodes"])]
+	mask = {}
+	for key in ("a", "b"):
+		if key not in opt:
+			continue
+		o = opt[key]
+		warp = tb.fbm(q, o["scale"] * 1.7, o["seed"] + 7, 2) - 0.5
+		n = tb.fbm(q + warp[:, None] * o["warp"] * o["scale"], o["scale"], o["seed"], 4)
+		if opt["kind"] == "spray3":
+			n = 1.0 - np.abs(2.0 * n - 1.0)
+		if "cover" in o:
+			e = o.pop("edge", 0.008)
+			t = float(np.quantile(n, 1.0 - o.pop("cover"))) - e * 0.5
+			o["threshold"] = [round(t, 4), round(t + e, 4)]
+		mask[key] = tb.sstep(o["threshold"][0], o["threshold"][1], n)
+	out = {}
+	if "a" in mask:
+		out["a"] = round(float((mask["a"] * (1 - mask.get("b", 0.0))).mean()), 3)
+	if "b" in mask:
+		out["b"] = round(float(mask["b"].mean()), 3)
+	return opt, out
+
+
+def write_body_tres(G, name, out_dir):
+	"""<name>_body.tres: the base group's material with the variant albedo (normal / orm / shader shared)."""
+	base = G["variant_of"]
+	src = open(os.path.join(out_dir, base + "_body.tres")).read()
+	rel = "res://assets/textures/%s/%s/" % (G["category"], base)
+	txt = src.replace(rel + base + "_albedo.png", rel + name + "_albedo.png")
+	txt = txt.replace('resource_name = "%s_body"' % base, 'resource_name = "%s_body"' % name)
+	assert txt.count(name + "_albedo.png") == 1 and txt != src
+	open(os.path.join(out_dir, name + "_body.tres"), "w").write(txt)
+	log("material ->", os.path.join(out_dir, name + "_body.tres"))
+
+
+def variant(A, G, V, CFG, P, density, oid_names, pj, ppx, bake_obs):
+	"""A second albedo on the base group's atlas (same cached passes, UVs, normal and orm): the composite's camo option
+	(texture_bake camo_paint) on the base paint, then the group post pass (wreck burn). The Wreck meshes are left out
+	of the camo, so their texels equal the base atlas: the whole body material can be swapped."""
+	CFG["paint"]["camo_exclude_nodes"] = CFG["paint"]["camo_exclude_nodes"] + [n for n in oid_names if n.startswith("Wreck_")]
+	out_dir = os.path.join(REPO, "assets", "textures", G["category"], G["variant_of"])
+	shipped = np.round(load_png(os.path.join(out_dir, G["variant_of"] + "_albedo.png")) * 255.0)
+	if A.candidates:
+		names = sorted(V["candidates"]) if A.candidates == "all" else A.candidates.split(",")
+		jobs = [(n, V["candidates"][n], os.path.join(A.work, A.group, "cand_%s_albedo.png" % n)) for n in names]
+	else:
+		jobs = [(V["camo"], V["candidates"][V["camo"]], os.path.join(out_dir, A.group + "_albedo.png"))]
+	checked = False
+	for name, opt, dst in jobs:
+		opt, share = camo_resolve(CFG, P, oid_names, opt)
+		log("variant %s candidate %s: visible share %s, thresholds a %s b %s" % (A.group, name, share,
+			opt.get("a", {}).get("threshold"), opt.get("b", {}).get("threshold")))
+		if A.coverage_only:
+			continue
+		CFG["camo_option"] = opt
+		res, _ = tb.composite(P, CFG, density, oid_names, os.path.join(A.work, A.group, "composite_" + name))
+		orm = np.zeros((tb.SIZE, tb.SIZE, 3), dtype=np.float32)
+		nrm = np.zeros((tb.SIZE, tb.SIZE, 3), dtype=np.float32)
+		if not checked:  # the base paint through the same path must give the shipped atlas: proves the cache is the shipped one
+			plain, _, _ = post(G, CFG, P, res["albedo"], orm, nrm, oid_names, density, pj, ppx)
+			d = np.abs(np.round(np.clip(plain, 0, 1) * 255.0) - shipped)
+			log("check: base albedo vs shipped: max %d, mean %.4f, >2: %d texels" % (d.max(), d.mean(), int((d.max(-1) > 2).sum())))
+			if d.max() > 3:
+				raise SystemExit("variant: the cached passes do not reproduce the shipped %s albedo; stop" % G["variant_of"])
+			checked = True
+		alb, _, _ = post(G, CFG, P, res["albedo_camo"], orm, nrm, oid_names, density, pj, ppx)
+		tb.save_png(alb, dst)
+		log("albedo ->", dst)
+	if not A.candidates and not A.coverage_only:
+		write_body_tres(G, A.group, out_dir)
+
+
 # ------------------------------------------------------------------------------------------------ main
 
 def main():
@@ -337,10 +434,14 @@ def main():
 	CFG = json.load(open(os.path.join(TANKS, "bake", "defaults.json")))
 	CFG = tb.merge(CFG, G.get("bake", {}))
 	CFG["builder"] = None
-	work = os.path.join(A.work, A.group)
+	V = G.get("variant")
+	work = os.path.join(A.work, G["variant_of"] if V else A.group)
+	if V:
+		A.reuse_bake = True  # a variant repaints the base group's cached passes: same UVs, normal / orm shared
+		A.no_export = True   # never rewrites a glb or the base textures
 	# texture_bake's module globals (its functions read them)
 	tb.A = argparse.Namespace(work=A.work, device=A.device)
-	tb.TANK = A.group
+	tb.TANK = G["variant_of"] if V else A.group  # is_baked() looks for <TANK>_body: a variant's glbs carry the base material
 	tb.CFG = CFG
 	tb.SIZE = A.size or CFG["size"]
 	inputs = input_glbs(G, A, work)
@@ -383,6 +484,8 @@ def main():
 		if wreck:
 			configs.append((wreck, wreck))
 	have = all(os.path.exists(os.path.join(cache, k + ".npy")) for k, _ in tb.PASSES)
+	if V and not have:
+		raise SystemExit("variant %s: no cached passes in %s; bake --group %s first" % (A.group, cache, G["variant_of"]))
 	if A.reuse_bake and have:
 		P = {k: np.load(os.path.join(cache, k + ".npy")) for k, _ in tb.PASSES}
 		log("reused cached passes", cache)
@@ -391,9 +494,16 @@ def main():
 		t = time.time()
 		P = tb.bake_all(bake_obs, configs, meshes, CFG, cache)
 		log("Cycles bake total %.1fs" % (time.time() - t))
-	json.dump({"islands": islands, "density_px_per_m": density, "oid_names": oid_names}, open(os.path.join(cache, "info.json"), "w"), indent=1)
+	if V:  # the cached passes must belong to the shipped atlas: same unwrap, same objects
+		info = json.load(open(os.path.join(cache, "info.json")))
+		if info["oid_names"] != oid_names or abs(info["density_px_per_m"] - density) > 1e-6 or info["islands"] != islands:
+			raise SystemExit("variant %s: unwrap differs from the cached base bake (%s); stop" % (A.group, info))
+	else:
+		json.dump({"islands": islands, "density_px_per_m": density, "oid_names": oid_names}, open(os.path.join(cache, "info.json"), "w"), indent=1)
 	P["edge_pts"] = tb.edge_points(bake_obs, CFG)
 	P["markings"] = []
+	if V:
+		return variant(A, G, V, CFG, P, density, oid_names, pj, ppx, bake_obs)
 	raw_dir = os.path.join(work, "composite")
 	res, paths = tb.composite(P, CFG, density, oid_names, raw_dir)
 	orm = load_png(paths["orm"])

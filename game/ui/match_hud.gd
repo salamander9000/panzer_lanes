@@ -2,8 +2,8 @@ class_name MatchHud
 extends Control
 ## The match mode parts of the HUD (`data/view/hud.json` `match`): the top strip (clock, next wave, both HQ bars, depot markers, the
 ## score: a child [TopStrip] with the skin, laid out by `hud_layout.json`), small HP
-## bars over damaged wave vehicles and structures (only what the team sees), far-zoom team squares for the wave vehicles and a ring under
-## super wave units. Those world overlays follow the camera, so they are redrawn every frame while a match runs (the strip is not). The `hq_immune` hint of the player's own shells is asked of the duel's HUD as a toast
+## bars over damaged wave vehicles and structures (only what the team sees), far-zoom team squares for the wave vehicles (super wave units are told apart by paint, ADR 0052: [UnitView]). Those
+## world overlays follow the camera, so they are redrawn every frame while a match runs (the strip is not). The `hq_immune` hint of the player's own shells is asked of the duel's HUD as a toast
 ## ([signal toast_requested]). The match end banner is the duel HUD's ([Hud]). Reads the sim state and events only.
 
 ## A short message for the player (the duel passes it to [method Hud.show_toast]).
@@ -144,7 +144,6 @@ func _draw() -> void:
 		return
 	if _match.state.match_rules != null and _match.state.match_rules.skirmish:   # no waves, structures or depots: nothing in the world to mark
 		return
-	_draw_super_rings()
 	_draw_unit_markers()
 	_draw_unit_bars()
 
@@ -175,20 +174,6 @@ func _draw_unit_bars() -> void:
 		draw_rect(Rect2(s.x - w * 0.5 - 1.0, s.y - 1.0, w + 2.0, h + 2.0), ViewUtil.color(c["bg"]))
 		var col := ViewUtil.color(c["fill_friendly" if u.team == own_team else "fill_enemy"])
 		draw_rect(Rect2(s.x - w * 0.5, s.y, w * clampf(float(u.hp) / float(u.max_hp), 0.0, 1.0), h), col)
-
-
-## A gold ring on the ground around every super wave unit the team sees (ADR 0042); a minimum size so it reads zoomed out.
-func _draw_super_rings() -> void:
-	var c: Dictionary = _cfg["super"]
-	for u in _match.state.units:
-		if not u.super_wave or u.is_structure() or not u.is_active() or not _sight.unit_shown(u):
-			continue
-		var g := _ground_of(u)
-		var s := _cam.screen_of(ViewUtil.v3(g, 0.0))
-		if s == Vector2.INF:
-			continue
-		var r := maxf(_cam.px_per_m(g) * float(c["ring_m"]), float(c["ring_min_px"]))
-		draw_arc(s, r, 0.0, TAU, 24, ViewUtil.color(c["ring_color"]), float(c["ring_px"]), true)
 
 
 ## Team squares over wave vehicles whose hull is shorter than `unit_marker.min_px` on screen (zoomed out).

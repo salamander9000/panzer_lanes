@@ -1214,6 +1214,7 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 const _VIEW_MODELS_SCHEMA: Dictionary = {
 	"models": "obj",   # tank id -> {scene, offset_m, team_plate_position_m?, team_plate_size_m?, configurations?}: _check_models
 	"units": "obj",    # wave vehicle id -> {scene, offset_m}: _check_models
+	"super_paint?": "obj",   # body material name -> res:// material of the super wave paint (ADR 0052): _check_models
 	"unit_view": {
 		"recoil_m": "nonneg", "recoil_back_s": "pos", "recoil_return_s": "pos", "track_scroll": "bool", "link_pitch_m": "pos",
 		"wreck_greybox_color": "color",
@@ -2335,6 +2336,12 @@ func _check_ability_ui(d: Dictionary, rel: String) -> void:
 func _check_models(d: Dictionary, rel: String) -> void:
 	_check_model_table(d, "models", rel)
 	_check_model_table(d, "units", rel)   # wave vehicles (match mode): the same {scene, offset_m} entries
+	var paint: Variant = d.get("super_paint")
+	if paint is Dictionary:
+		for mat_name: String in paint:
+			var mat_path: Variant = (paint as Dictionary)[mat_name]
+			if not (mat_path is String) or not (mat_path as String).begins_with("res://"):
+				_err(rel, "super_paint." + mat_name, "must be a res:// material path, got %s" % _describe(mat_path))
 
 
 func _check_model_table(d: Dictionary, key: String, rel: String) -> void:

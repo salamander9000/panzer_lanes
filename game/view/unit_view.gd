@@ -4,6 +4,7 @@ extends Node3D
 ## "Wave units": root children `Body`, `TeamMarker`, hidden `Wreck`; armoured cars `Body > Turret > Gun > Muzzle`, half-tracks
 ## `Body > Gun > Muzzle`, half-tracks also `TrackL` / `TrackR`), otherwise a box of the def's size in the side colour. The team marker
 ## carries the friend / enemy colour (its material is copied, the glb's stay shared); the track materials are copied for the UV scroll.
+## A super wave unit (ADR 0052) wears the second paint (`models.json` `super_paint`, a shared material per body material).
 ## A destroyed unit shows the `Wreck` mesh alone (a greybox box turns dark). [method update] places it from the interpolated sim
 ## state. No rules: it only draws.
 
@@ -121,7 +122,31 @@ func _build_model(u: UnitState, marker_col: Color) -> bool:
 				var copy := src.duplicate() as Material
 				track.set_surface_override_material(0, copy)
 				_track_mats.append(copy)
+	if u.super_wave:   # fixed at the wave's spawn tick, so once at setup is enough
+		_apply_super_paint(root)
 	return true
+
+
+## ADR 0052: a super wave unit wears the second paint. Every surface whose material is a key of `models.json` `super_paint` gets the
+## mapped material as a surface override (shared, not copied: nothing tints the body); other surfaces (team plate, tracks) are left.
+func _apply_super_paint(root: Node) -> void:
+	var map: Dictionary = _models_cfg.get("super_paint", {})
+	if map.is_empty():
+		return
+	var loaded: Dictionary = {}   # material name -> the super material
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var src := mi.get_active_material(s)
+			if src == null or not map.has(src.resource_name):
+				continue
+			var key := src.resource_name
+			if not loaded.has(key):
+				loaded[key] = load(String(map[key])) as Material
+			if loaded[key] != null:
+				mi.set_surface_override_material(s, loaded[key])
 
 
 ## Places the vehicle from [param u] interpolated by [param alpha]; the weapon turns to the sim's `gun_yaw`.

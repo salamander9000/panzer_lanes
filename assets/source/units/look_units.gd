@@ -7,7 +7,7 @@ extends Node3D
 ## --items: kind:id[:flags] in a row along x. kinds: tank (TankView, loadout 0), unit / struct (the imported glb, res://),
 ## unit_before / struct_before (a glb loaded at runtime from --before=<dir>/<id>.glb: the pre-bake model, its tank_palette /
 ## tank_track materials replaced by the game's .tres like the import does). flags: w = wreck (Wreck shown alone),
-## t0 / t1 = team colour (world.json tank player / enemy marker colour for units, map.objective.team_colors 0 / 1 for structures).
+## s / s<k> = super wave paint (see _super_paint), t0 / t1 = team colour (world.json tank player / enemy marker colour for units, map.objective.team_colors 0 / 1 for structures).
 ## --view=game: the game camera (CameraRig, zoom_default or --zoom) on the row centre; close: 3/4 front close-up of item 0.
 ## --size=WxH: the render size (a SubViewport, default 2560x1440; the window size does not matter).
 ## --each=<prefix>: instead of the row, every item alone in a 3/4 close-up, written to <prefix>_<i>.png.
@@ -168,6 +168,9 @@ func _spawn() -> void:
 						c.visible = false
 			var team := 1 if "t1" in flags else 0
 			_tint_marker(root, cat, team)
+			for f in flags:
+				if f.begins_with("s"):
+					_super_paint(root, f.substr(1))
 			var aabb := _aabb(root)
 			size = maxf(aabb.size.x, maxf(aabb.size.z, aabb.size.y))
 			node = root
@@ -208,6 +211,31 @@ func _tint_marker(root: Node3D, cat: String, team: int) -> void:
 		elif copy is StandardMaterial3D:
 			(copy as StandardMaterial3D).albedo_color = col   # map_view.gd set_structure_team
 		m.set_surface_override_material(s, copy)
+
+
+## Flag s (super wave paint, ADR 0052): every surface on <group>_body gets <group>_super_body.tres. Flag s<k> (a
+## candidate from the work folder): a copy of the base material with the albedo --super_albedo_<group>_<k>=/abs.png.
+func _super_paint(n: Node, k: String) -> void:
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		var mi := n as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(s)
+			if mat == null or not mat.resource_name.ends_with("_body"):
+				continue
+			var group := mat.resource_name.trim_suffix("_body")
+			var key := "super_albedo_%s_%s" % [group, k]
+			var sup: Material
+			if k != "":
+				var sm := mat.duplicate() as ShaderMaterial
+				var img := Image.load_from_file(String(_args[key]))
+				img.generate_mipmaps()
+				sm.set_shader_parameter("albedo_map", ImageTexture.create_from_image(img))
+				sup = sm
+			else:
+				sup = load("res://assets/textures/units/%s/%s_super_body.tres" % [group, group])
+			mi.set_surface_override_material(s, sup)
+	for c in n.get_children():
+		_super_paint(c, k)
 
 
 func _load_before(cat: String, id: String) -> Node3D:

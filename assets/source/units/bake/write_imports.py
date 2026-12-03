@@ -9,6 +9,7 @@
   (external), "team_marker" (TeamMarker) -> res://assets/textures/team_marker.tres (a white StandardMaterial3D: the
   runtime tint of unit_view.gd / map_view.gd set_structure_team gives the true team colour), units keep "tank_track"
   (half-track tracks). Everything else in the .import (import script, uid) stays.
+- paint variants (<group>_super.json, `variant_of`): <group>_super_albedo.png in the base group's folder, as the albedo.
 An existing PNG .import keeps its [remap] / [deps] header (the uid the .tres refer to).
 """
 import json
@@ -54,9 +55,9 @@ def group_config(group):
 	raise SystemExit("no config for " + group)
 
 
-def png_imports(cat, group):
-	for kind in ("albedo", "normal", "orm"):
-		rel = "assets/textures/%s/%s/%s_%s.png" % (cat, group, group, kind)
+def png_imports(cat, group, folder=None, kinds=("albedo", "normal", "orm")):
+	for kind in kinds:
+		rel = "assets/textures/%s/%s/%s_%s.png" % (cat, folder or group, group, kind)
 		png = os.path.join(REPO, rel)
 		if not os.path.exists(png):
 			print("missing", rel)
@@ -95,9 +96,12 @@ def glb_imports(cat, group, ids):
 
 
 def main():
-	groups = sys.argv[1:] or ["units_us", "units_de", "structures"]
+	groups = sys.argv[1:] or ["units_us", "units_de", "structures", "units_us_super", "units_de_super"]
 	for g in groups:
 		G = group_config(g)
+		if "variant_of" in G:  # a paint variant (super waves): only its albedo, in the base group's folder; glbs untouched
+			png_imports(group_config(G["variant_of"])["category"], g, G["variant_of"], ("albedo",))
+			continue
 		png_imports(G["category"], g)
 		glb_imports(G["category"], g, G["ids"])
 
