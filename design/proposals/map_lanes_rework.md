@@ -27,10 +27,10 @@ the cliff, make it a little bit asymmetrical, take inspiration from W3 maps in B
 | Requirement | A island chain | B braided roads | C river gorge |
 |---|---|---|---|
 | 1. Exactly two wave lanes (bending, no side route becomes a lane) | ✓ | ✓ | ✓ |
-| 2. Ways around: flank routes, crossings, loops, and several paths **inside** the cliff area | ✓ web of island gaps, flank tracks | ✓ two inner roads + cross-cuts, farm tracks | ✓ two bank tracks, bridge + fords, village bypass |
+| 2. Ways around: flank routes, crossings, loops, and several paths **inside** the cliff area | ✓ web of island gaps, flank tracks | ✓ two inner roads + cross-cuts, sneak legs | ✓ bank track + high path on each side, bridge + fords, village bypass |
 | 3. A little asymmetric, still fair | ✓ islands, openings, ruin vs pond | ✓ openings, cross-cuts, barn vs quarry | ✓ fords, openings, villages |
 | 4. Battleships inspired | ✓✓ island chain, sneak leg, bay behind HQ | ✓ bay behind HQ, hidden passages | ✓ bay behind HQ, straits (fords) |
-| Heal point behind the HQ, out of enemy artillery reach | ✓ 104 m | ✓ 104 m | ✓ 104 m |
+| Heal point behind the HQ, out of enemy artillery reach | ✓ 109 m | ✓ 110 m | ✓ 114 m |
 | No low obstacles without a purpose | ✓ none | ✓ none | ✓ only the ford traps and the bridge rails |
 
 ## What we take from Battleships
@@ -66,15 +66,16 @@ These are structural ideas only, nothing copied. The map file itself is not onli
 | Idea | A | B | C |
 |---|---|---|---|
 | 1 narrow lane mouths + tower pair (our HQ AT bunkers) | ✓ | ✓ | ✓ |
-| 2 island chain, cross anywhere through chokes | ✓ the core idea | partly (cross-cuts) | partly (fords) |
+| 2 island chain, cross anywhere through chokes | ✓ the core idea | partly (cross-cuts) | partly (fords, gorge openings) |
 | 3 heal bay behind the HQ, offset to one side | ✓ | ✓ | ✓ |
-| 4 sneak flank leg | ✓ | farm tracks | village bypass |
+| 4 sneak flank leg | ✓ | ✓ | bank track and high path (inside), village bypass |
 | 5 side objective spot (marked, not built) | ✓ | ✓ | ✓ |
 | 6 not an exact mirror, fair | ✓ | ✓ | ✓ |
 
 ## Common to all three
 - **Skeleton, point-symmetric.** These parts are mirrored so both teams get the same:
-  - the two lanes (they bend);
+  - the two lanes (they bend); they leave each HQ as one shared stem between the two bunkers and fork just in front
+    of them, so the heal point stays out of reach;
   - the HQ, which keeps the shop and the respawn (spawn 15 m in front, five start places as on lanes_02);
   - the heal point;
   - the HQ AT bunkers;
@@ -88,8 +89,10 @@ These are structural ideas only, nothing copied. The map file itself is not onli
 - **Heal point** (Battleships idea 3):
   - It sits 50 m behind the HQ point and 27 m to one side, with a 20 m ring, in a horseshoe of 12 m cliffs that is
     open only toward the HQ. You drive past the HQ and its shop to get there.
-  - The nearest point an enemy can reach outside your base is 104 m away on every option, beyond the howitzer's
-    ~100 m. An enemy that shells it is already inside your bunkers' fire.
+  - The nearest point an enemy can reach outside your base (lanes and every side route, base = within 60 m of your
+    HQ) is 109 m (A), 110 m (B) and 114 m (C) away, beyond the howitzer's ~100 m. An enemy that shells it is already
+    inside your bunkers' fire. Every flank track leaves its lane in front of the bunker pair, so the bunkers cover
+    it.
   - In the candidate files it is a team-owned `repair` objective without `heal_frac_s`. That is valid today and heals
     nothing yet.
 - **HQ AT bunkers** stand 52 m in front of the HQ, at both lane mouths, more than 60 m from every depot.
@@ -110,20 +113,23 @@ These are structural ideas only, nothing copied. The map file itself is not onli
 
   Woods and broken-up islands replace lanes_02's long cliff slabs (B259). No mood pictures were made: this stage is
   plans only.
+- **Flank tracks (A, B)** keep 48-52 m from every depot (outside the rings) and have a hedgerow wood between them and
+  the lane wherever they run within 50 m of it: cover from sight, not a wall (tanks can slip between the trunks).
 - **Bots (3v3):** two bots on one lane and one on the other. That is what `lane_by_role` is meant to give; fixing it
   is B275. Bots keep to the lanes. Using the side routes is later bot work.
 
 ## The options
 
 ### A: Island chain (`lanes_03a`, 770 x 380 m)
-- The lanes bend: 244 m apart at the depots and 140 m at the centre.
+- The lanes bend: 244 m apart at the depots and 140 m at the centre. Lane 763 m spawn to spawn.
 - There are no walls along the lanes. Between them stand 16 irregular 12 m cliff islands, eight per half, with 18-30 m
   gaps. Together they make a web of streets.
 - From a lane you see only into the gap in front of you; a tank inside the web is in the fog. Each lane has three
-  openings per half and a centre crossing.
+  openings per half and one centre crossing, past a ruin that keeps the centre gaps at 19 m.
 - The west half has a ruin clearing and the east half a pond pocket.
-- Outside each lane runs a flank track. The north one runs the whole length as the west team's sneak leg. The south
-  one is its point mirror, so the east team has the same.
+- Outside each lane runs a flank track (735 m, 74 s, x1.23 the lane between its ends). The north one runs the whole
+  length as the west team's sneak leg, from its own lane mouth to the enemy's; the south one is its point mirror for
+  the east team.
 - Asymmetric: island shapes and positions, the openings (west at x -147 / -77 / -14, east at +141 / +72 / +6), the ruin
   and pond pockets, the woods on the island edges, the flank track shape per half and the dressing.
 - Risk:
@@ -135,31 +141,35 @@ These are structural ideas only, nothing copied. The map file itself is not onli
 - This is lanes_02 grown up. Cliff walls follow the bending lanes, with woods where the lanes bow out.
 - Inside are **two hidden roads**, a north one and a south one, either side of a central ridge chain. They meet at
   three cross-cuts per half. The 20 m home throat stays.
-- Each lane has three openings per half and an outer farm track behind its depot. The farm track lets you hit the
-  depot from behind, past its pillbox.
+- Each lane has three openings per half. Outside each lane a through sneak leg (718 m, 72 s, x1.25) runs from your
+  lane mouth past both depots of that lane to the enemy's lane mouth, as on A.
 - The west half has a ruined-barn clearing and the east half a quarry bowl (a hiding pocket, not a way through).
 - Asymmetric: the wall pieces and their bow, the openings (west -160 / -108 / -62, east +170 / +118 / +70), the
   cross-cuts (-140 / -85 / -42 vs +132 / +80 / +40), the ridge pieces, barn vs quarry, the farm track shapes and the
   dressing.
 - Risk:
   - The cross-cuts add little over the lane openings, since each opening reaches both roads.
+  - Within each half the north and south sides look nearly alike; the asymmetry is between the halves.
   - The lanes are close at the centre (124 m), so a howitzer in the middle reaches both lanes.
   - The 4 m slits in the barn ruin are a likely place for bots to jam.
 
 ### C: River gorge (`lanes_03c`, 830 x 380 m)
 - The lanes are S-curves. On each half the wave road runs through a village (a tight 30-45 m fight), and an open
   bypass loops round it.
-- Between the lanes a river runs in a gorge: cliff banks along the lanes, three openings per lane per half down to a
-  wooded bank track on each side.
-- Crossings over the river: a bridge at the centre and fords at x -135 (west) and +105 (east). Tank traps narrow each
-  ford to 8 m, one tank at a time. That is their purpose: the ford is the slow, risky way over.
+- Between the lanes a river runs in a gorge, ending in a pond at each end. Cliff banks stand 17 m from the water; a
+  bank track runs between cliff and water, and a high path in the woods behind the cliff, linked to it at the three
+  openings per lane per half (each 24 m wide, 9 s lane to bank).
+- Crossings over the river: a bridge at the centre (22 s lane to lane) and fords at x -135 (west) and +105 (east), 22 s.
+  Tank traps narrow each ford to 8 m, one tank at a time. That is their purpose: the ford is the slow, risky way over.
+  The west ford is 30 m from its team's depots, the east one 60 m; it stays fair because ford to own depot plus ford
+  to enemy depot is 330 m for both and the crossing times differ by under 10 %.
 - Asymmetric: the river pieces and the ford positions, the bank pieces and openings (west -190 / -135 / -70, east
   +182 / +105 / +66), the village houses, the bypass shapes, barns and woods.
 - Risk:
   - It is the most generator and look work (water, bridge, fords) and the longest map.
   - The fords are a bot jam risk.
   - The east ford and the bridge are only 105 m apart.
-  - The ford is not longer than the bridge (214 m vs 220 m); only the traps make it slow.
+  - The ford is not longer than the bridge (217 m vs 220 m); only the traps make it slow.
 
 ## Numbers
 Times are for a medium tank at 10 m/s; heavy (6.5 m/s) in brackets. lanes_02 heals inside the HQ ring, so its heal
@@ -168,13 +178,14 @@ trips are not comparable one for one.
 | | today lanes_02 | A island chain | B braided roads | C river gorge |
 |---|---|---|---|---|
 | Map size | 600 x 300 m | 770 x 380 m | 770 x 350 m | 830 x 380 m |
-| Spawn -> own depot -> centre | 16 + 13 = 29 s (45 s) | 20 + 15 = 36 s (55 s) | 20 + 15 = 35 s (54 s) | 20 + 18 = 38 s (58 s) |
+| Lane length spawn to spawn | 580 m | 763 m | 740 m | 793 m |
+| Spawn -> own depot / centre | 16 / 29 s (45 s) | 23 / 38 s (59 s) | 22 / 37 s (57 s) | 22 / 40 s (61 s) |
 | Lanes apart, depots / centre | 150 / 150 m | 244 / 140 m | 224 / 124 m | 230 / 220 m |
 | Openings per lane per half | 1 | 3 | 3 | 3 |
-| Lane to lane, best / mean | 12 / 14 s | 13 / 19 s | 12 / 18 s | 20 / 23 s |
-| Heal round trip from centre | 58 s (HQ ring) | 82 s (126 s) | 80 s (124 s) | 86 s (132 s) |
-| Heal round trip from own depot | 32 s (HQ ring) | 51 s (79 s) | 50 s (77 s) | 51 s (78 s) |
-| Nearest enemy-reachable point to heal | 45 m | 104 m | 104 m | 104 m |
+| Lane to lane, best / mean | 12 / 14 s | 13 / 19 s | 12 / 17 s | 20 / 23 s |
+| Heal round trip from centre | 58 s (HQ ring) | 87 s (133 s) | 84 s (130 s) | 89 s (138 s) |
+| Heal round trip from own depot | 32 s (HQ ring) | 56 s (86 s) | 54 s (83 s) | 55 s (84 s) |
+| Nearest enemy-reachable point to heal | 60 m (HQ ring) | 109 m | 110 m | 114 m |
 | Trees | 18 | 76 | 122 | 117 |
 | Build cost (beyond the shared pieces below) | - | small | small | medium (water, bridge, fords; ford jams) |
 
@@ -186,10 +197,10 @@ what makes a heal trip long.
 
 | | A | B | C |
 |---|---|---|---|
-| Lane to lane best / mean (s) | 13 / 19 vs 13 / 19 | 12 / 18 vs 12 / 18 | 20 / 23 vs 19 / 22 |
+| Lane to lane best / mean (s) | 13.2 / 18.6 vs 13.3 / 18.7 | 11.7 / 17.3 vs 11.7 / 17.2 | 20.3 / 22.8 vs 19.3 / 22.2 |
 | Openings per lane, north / south | 3 / 3 vs 3 / 3 | 3 / 3 vs 3 / 3 | 3 / 3 vs 3 / 3 |
-| High cover within 40 m of the depots | 1, 1 vs 1, 1 | 1, 2 vs 1, 1 | 2, 2 vs 3, 3 |
-| Nearest enemy-reachable point to heal | 104.5 vs 103.5 m | 104.5 vs 103.5 m | 104.5 vs 103.5 m |
+| High cover within 40 m of the two depots | 3, 4 vs 4, 3 | 2, 2 vs 2, 2 | 2, 2 vs 2, 3 |
+| Nearest enemy-reachable point to heal | 109 vs 109 m | 110 vs 110 m | 114 vs 114 m |
 
 ## Recommendation
 **A, the island chain, with the islands a little denser, as a new `lanes_03` next to lanes_02.**
@@ -202,10 +213,10 @@ what makes a heal trip long.
 
 ## Questions for David
 1. **Which layout?** A, B, C, or a mix (say which parts). *Recommended: A.*
-2. **Size and drive time.** A medium now needs 35-38 s from the spawn to the centre (29 s today), and a heal trip
-   from the centre takes 80+ s.
+2. **Size and drive time.** A medium now needs 37-40 s from the spawn to the centre (29 s today), and a heal trip
+   from the centre takes 84-89 s.
    - (a) as drawn;
-   - (b) 10-15 % shorter (about 680 m long, centre ~31 s);
+   - (b) 10-15 % shorter (lane about 660 m, centre ~33 s);
    - (c) bigger still.
 
    *Recommended: (a), and shorten after a play if it drags.*
@@ -298,7 +309,10 @@ what makes a heal trip long.
     - every route and crossing centre line keeps at least 7 m from every obstacle (8.8 m for opening connectors,
       5.5 m on the bridge, 3.8 m at the ford gap);
     - the island gaps are at least 18 m;
-    - no enemy-reachable point is within 100 m of the heal point.
+    - no enemy-reachable point (lanes and every route, outside the owner's 60 m base circle) is within 100 m of the
+      heal point;
+    - every flank mouth leaves its lane in front of the bunker line, keeps >= 30 m from every depot and has high cover
+      toward the lane where it runs within 50 m of it.
 - Ids with `n` / `s` tokens are split (`house_w_n_o1`) so the point-mirror twin gets the right id.
 - The heal round trip is measured from the lane point at x = 0 (or from the own depot), back along the lane to the
   spawn, then to the heal ring edge, and back the same way.
