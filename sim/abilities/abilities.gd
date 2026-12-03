@@ -290,6 +290,7 @@ static func on_death(state: MatchState, t: TankState, events: Array[SimEvent]) -
 	while not t.statuses.is_empty():
 		end_status(state, t, t.statuses[0].id, "death", events)
 	t.mods = AbilityMods.new()
+	t.revealed_until_tick = 0   # a deployed gun's reveal ends with the tank (a respawn is not revealed)
 
 
 # --- per tick hooks --------------------------------------------------------------------------------------------

@@ -34,6 +34,10 @@ var respawn_tick: int = -1
 ## and after a firing, leaving the zone or the time). While >= 0 the tank takes no damage. `spawn_protect_pos` = the spawn point it left.
 var spawn_protect_until_tick: int = -1
 var spawn_protect_pos: Vector2 = Vector2.ZERO
+## Artillery mode (ADR 0051): the tick before which every enemy team sees this tank whatever the range, line of sight, smoke or Ambush (set by
+## each **deployed** shot, [method Vision.reveal_shooter]; read by [method Vision.is_revealed]). 0 = never set; cleared on death. Hashed only
+## while non-zero, so matches where nobody deploys keep their hashes.
+var revealed_until_tick: int = 0
 ## Dispersion added by movement and turret turning, radians (decays over the gun's `recovery_s`).
 var bloom_rad: float = 0.0
 ## State at the start of the last tick (view interpolation).
@@ -168,6 +172,9 @@ func hash_into(ctx: HashCtx) -> void:
 		ctx.put_bool(true)
 		ctx.put_int(spawn_protect_until_tick)
 		ctx.put_vec2(spawn_protect_pos)
+	if revealed_until_tick != 0:
+		ctx.put_bool(true)
+		ctx.put_int(revealed_until_tick)
 	if econ != null:
 		econ.hash_into(ctx)
 

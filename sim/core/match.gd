@@ -478,6 +478,7 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 				"prep": shell.prep,
 			}))
 			Abilities.on_shot(state, t, shell, events)
+			Vision.reveal_shooter(state, t, shell, rules, events)   # a deployed shot shows the gun to the enemy
 			SpawnProtection.on_shot(state, t, events)
 	if pf != null:
 		pf.mark(&"m.turret_gun")

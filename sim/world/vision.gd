@@ -19,6 +19,13 @@ extends RefCounted
 ## contribution shrinks to its blind range; [method visible_enemies_for] is the one a player or bot should read (it also
 ## masks a blinded viewer's own picture of the team's union).
 ##
+## **Reveal** (artillery mode, ADR 0051 / ADR 0016 amendment): each **deployed** shot sets [member TankState.revealed_until_tick] for the gun's
+## `reveal_s` ([method reveal_shooter]); while [method is_revealed] every enemy of that tank's team sees it whatever the range, line of sight,
+## smoke or Ambush concealment. It is one rule inside [method can_see], [method team_visible_enemies] (so [method visible_enemies_for], the
+## bots, the minimap and the world view follow) and [method unit_sees_tank] (wave units). A blinded viewer's personal mask of
+## [method visible_enemies_for] still applies. It does not touch [method team_sees_point] (not a tank) nor the fog shapes
+## ([VisionShape]: where the team sees the ground), so the view must draw a revealed tank from the id lists, not from the fog.
+##
 ## [codeblock]
 ## if Vision.can_see(m.state, 1, 0): ...
 ## var ids := Vision.team_visible_enemies(m.state, 0)    # sorted tank ids the team sees
@@ -35,9 +42,30 @@ static func can_see(state: MatchState, viewer_id: int, target_id: int) -> bool:
 	var e := state.tanks[target_id]
 	if not me.alive:
 		return false
+	if me.team != e.team and is_revealed(state, e):
+		return true
 	if me.pos.distance_to(e.pos) > sight_range(state, me, e):
 		return false
 	return _lines_clear(state, me, e)
+
+
+## True while tank [param tank] is **revealed**: alive and its [member TankState.revealed_until_tick] has not come (`state.tick <` it). Every enemy
+## team sees a revealed tank ([method can_see], [method team_visible_enemies], [method unit_sees_tank]). The shot sets it to the tick after the
+## firing tick + `reveal_s` in ticks, so a view reading the state after the step sees it for exactly `reveal_s` (5 s = 150 ticks).
+static func is_revealed(state: MatchState, tank: TankState) -> bool:
+	return tank.alive and tank.revealed_until_tick > 0 and state.tick < tank.revealed_until_tick
+
+
+## After [param shooter] fired [param shell] (step 5 of [method Match.step]): a **deployed** gun (`GunDef.deployed`, `reveal_s` > 0) reveals
+## the shooter to the enemy for `reveal_s`, counted from the next tick on (a new shot extends it); emits `revealed {tank, until_tick, reveal_s}`.
+## A mobile shot never reveals. The only writer of [member TankState.revealed_until_tick].
+static func reveal_shooter(state: MatchState, shooter: TankState, shell: ShellState, rules: SimRules, events: Array[SimEvent]) -> void:
+	var gun := shell.gun
+	if gun == null or not gun.deployed or gun.reveal_s <= 0.0:
+		return
+	shooter.revealed_until_tick = state.tick + 1 + roundi(gun.reveal_s * float(rules.tick_hz))
+	events.append(SimEvent.new(state.tick, &"revealed", {"tank": shooter.id, "until_tick": shooter.revealed_until_tick,
+			"reveal_s": gun.reveal_s}))
 
 
 ## The line part of [method can_see] (range already checked): the same segments in the same order, always from the lower id's point to the
@@ -122,6 +150,9 @@ static func team_visible_enemies(state: MatchState, team: int) -> Array[int]:
 	var ar := state.ability_rules
 	for t in state.tanks:
 		if t.team == team or not t.alive:
+			continue
+		if is_revealed(state, t):   # a deployed gun that fired lately: seen by every enemy
+			out.append(t.id)
 			continue
 		var cap := INF   # a target in active ambush is seen only within the cap ([method sight_range])
 		if ar != null and Abilities.is_ambushed(t):
@@ -310,6 +341,8 @@ static func unit_sees_tank(state: MatchState, v: UnitState, t: TankState) -> boo
 
 
 static func _unit_sees_tank(state: MatchState, v: UnitState, t: TankState, high: Array[ConvexPoly]) -> bool:
+	if is_revealed(state, t):
+		return true
 	var r := v.def.sight_m
 	if state.ability_rules != null and Abilities.is_ambushed(t):
 		r = minf(r, state.ability_rules.ambush_sight_cap_m)

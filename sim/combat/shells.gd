@@ -76,20 +76,43 @@ static func step_all(state: MatchState, rules: SimRules, events: Array[SimEvent]
 	for u in state.units:
 		if u.is_structure() and not u.alive:
 			dead_structures[u.id] = true
+	var alive_at_start: Dictionary = {}   # tank ids alive when the phase began: a splash reaches them even after another shell killed them (built only when a shell splashes)
+	for r in results:
+		if _splashes(r["shell"]):
+			for t in state.tanks:
+				if t.alive:
+					alive_at_start[t.id] = true
+			break
 	for r in results:
 		var shell: ShellState = r["shell"]
+		var splash_at := Vector3.INF   # where a splash shell ended (x, height, z); INF = it did not end in an impact
+		var skip_tank := -1   # the target the shell hit directly: it takes the direct hit, no splash on top
+		var skip_unit := -1
 		if r["kind"] == "expire":
 			if not _structure_hit(shell, state, rules, events, r, dead_structures):
 				_expire(shell, state, events, r)
+			if r["reason"] != "bounds":   # leaving the map is no impact
+				var ep: Vector2 = r["point"]
+				splash_at = Vector3(ep.x, float(r["height"]), ep.y)
+				if r["reason"] == "obstacle" and state.match_mode:
+					var st := state.structure_of_obstacle(str(r["obstacle"]))
+					if st != null:
+						skip_unit = st.id   # an enemy structure took (or refused: closed HQ gate) the hit itself
 		elif r["kind"] == "smoke":
 			_expire(shell, state, events, r)   # `shell_expired` reason `smoke`, then the cloud
 			Abilities.land_smoke_shell(state, shell, r["point"], events)
 		elif r["kind"] == "unit":
 			_apply_unit_hit(shell, state, rules, events, r)
+			splash_at = r["point"]
+			skip_unit = int(r["unit"])
 		else:
 			var target := _apply_hit(shell, state, rules, events, r)
 			if target != null:
 				killed.append(target)
+			splash_at = r["point"]
+			skip_tank = int(r["target"])
+		if splash_at != Vector3.INF and _splashes(shell):
+			_splash(shell, state, rules, events, splash_at, skip_tank, skip_unit, alive_at_start, dead_structures, killed)
 	var expires := state.tick + rules.wreck_lifetime_ticks if rules.wreck_lifetime_ticks > 0 else -1
 	for t in killed:
 		state.wrecks.append(WreckState.from_tank(t, expires))
@@ -351,48 +374,74 @@ static func _expire(shell: ShellState, state: MatchState, events: Array[SimEvent
 	}))
 
 
-## Applies one hit; returns the target when this hit took it from alive to 0 hp (kill credit), else null.
+## Applies one direct hit; returns the target when this hit took it from alive to 0 hp (kill credit), else null.
 static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, events: Array[SimEvent],
 		r: Dictionary) -> TankState:
+	return _hit_tank(shell, state, rules, events, state.tanks[r["target"]], str(r["part"]), str(r["face"]), float(r["h"]),
+			r["point"], float(r["distance"]))
+
+
+## **The one damage path onto a tank** (a direct hit and a splash share it, so no gate exists twice): spawn protection, the armour
+## resolution, Brace ([method Abilities.modify_damage]), hit points, the event, [method Economy.on_hit] (assists, a running repair kit),
+## ambush break / combat timers ([method Abilities.after_hit]), crew damage XP, and on the killing hit the kill credit, `tank_destroyed` and
+## [method Abilities.on_death]. Returns the target when this hit took it from alive to 0 hp, else null.
+## - **Direct** ([param splash_scale] < 0): `shell_hit`; the pen and damage spread draws of the match rng (when the knobs are on);
+##   a spawn protected target absorbs the shell (`shell_expired` reason `protected`, no draws).
+## - **Splash** ([param splash_scale] >= 0, the share of the shell's base damage, see [method _splash]): `splash_hit` instead, **no rng draw**,
+##   the plate and angle given by the caller (roof, 0); a protected target takes nothing and nothing is sent; a splash that does 0 damage
+##   (rounded, after Brace) is dropped without event or bookkeeping.
+## [param point] = impact point (x, height, z); [param distance] = flight distance (direct) or distance from the impact to the target (splash).
+static func _hit_tank(shell: ShellState, state: MatchState, rules: SimRules, events: Array[SimEvent], target: TankState,
+		part: String, face: String, h_rad: float, point: Vector3, distance: float, splash_scale: float = -1.0) -> TankState:
+	var splash := splash_scale >= 0.0
 	var by_unit := shell.owner_unit >= 0
 	var shooter: TankState = null if by_unit else state.tanks[shell.owner]
-	var target := state.tanks[r["target"]]
 	if SpawnProtection.is_protected(target):   # B193: the shell ends on the protected tank, no damage and no draws
-		var pp: Vector3 = r["point"]
+		if splash:
+			return null
 		events.append(SimEvent.new(state.tick, &"shell_expired", {
 			"shell": shell.id, "owner": shell.owner, "owner_unit": shell.owner_unit, "reason": "protected", "target": target.id,
-			"obstacle": "", "point": SimEvent.vec(Vector2(pp.x, pp.z)), "hit_height": pp.y, "over": shell.over_ids.size(),
+			"obstacle": "", "point": SimEvent.vec(Vector2(point.x, point.z)), "hit_height": point.y, "over": shell.over_ids.size(),
 			"over_obstacle": shell.over_obstacle,
 		}))
 		return null
-	var part: String = r["part"]
-	var face: String = r["face"]
-	var gun: GunDef = shell.gun if shell.gun != null else shooter.def.gun   # the gun it was fired with (a shell fired deployed keeps its numbers)
+	var gun := shooter_gun(shell, state)   # the gun it was fired with (a shell fired deployed keeps its numbers)
 	var ar := rules.armour
 	var pen := gun.pen_of(shell.ammo)
-	if ar.pen_spread_frac > 0.0:
+	if not splash and ar.pen_spread_frac > 0.0:
 		pen *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.pen_spread_frac
 	var base_damage := gun.base_damage(shell.ammo) * shell.damage_mult   # a super wave vehicle hits harder (1.0 otherwise)
-	if ar.damage_spread_frac > 0.0:
+	if splash:
+		base_damage *= splash_scale
+	elif ar.damage_spread_frac > 0.0:
 		base_damage *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.damage_spread_frac
 	var plate := target.def.plate(face)
-	var res := Armour.resolve(pen, plate.x, plate.y, r["h"], base_damage, ar, face, shell.ammo)
+	var res := Armour.resolve(pen, plate.x, plate.y, h_rad, base_damage, ar, face, shell.ammo)
 	var damage: int = Abilities.modify_damage(target, str(res["result"]), int(res["damage"]))   # Brace scales partials
+	if splash and damage <= 0:
+		return null
 	var was_alive := target.hp > 0
 	var hp_before := target.hp
 	target.hp = maxi(target.hp - damage, 0)
-	var p: Vector3 = r["point"]
-	var hit_data := {
-		"shell": shell.id, "owner": shell.owner, "target": target.id, "part": part, "face": face,
-		"impact_deg": rad_to_deg(r["h"]), "theta_deg": rad_to_deg(res["theta"]),
-		"effective_mm": res["effective_mm"], "pen": pen, "distance": r["distance"], "r": res["r"],
-		"result": res["result"], "damage": damage, "hp": target.hp, "point": SimEvent.vec(Vector2(p.x, p.z)),
-		"hit_height": p.y, "over": shell.over_ids.size(), "over_obstacle": shell.over_obstacle,
-		"ammo": shell.ammo,
-	}
+	var hit_data: Dictionary
+	if splash:
+		hit_data = {
+			"shell": shell.id, "owner": shell.owner, "target": target.id, "unit": -1, "target_kind": "tank", "part": part,
+			"face": face, "distance": distance, "result": res["result"], "damage": damage, "hp": target.hp,
+			"point": SimEvent.vec(Vector2(point.x, point.z)), "hit_height": point.y, "ammo": shell.ammo,
+		}
+	else:
+		hit_data = {
+			"shell": shell.id, "owner": shell.owner, "target": target.id, "part": part, "face": face,
+			"impact_deg": rad_to_deg(h_rad), "theta_deg": rad_to_deg(res["theta"]),
+			"effective_mm": res["effective_mm"], "pen": pen, "distance": distance, "r": res["r"],
+			"result": res["result"], "damage": damage, "hp": target.hp, "point": SimEvent.vec(Vector2(point.x, point.z)),
+			"hit_height": point.y, "over": shell.over_ids.size(), "over_obstacle": shell.over_obstacle,
+			"ammo": shell.ammo,
+		}
 	if by_unit:
 		hit_data["owner_unit"] = shell.owner_unit
-	events.append(SimEvent.new(state.tick, &"shell_hit", hit_data))
+	events.append(SimEvent.new(state.tick, &"splash_hit" if splash else &"shell_hit", hit_data))
 	Economy.on_hit(state, shooter, target, damage, events)   # match mode: assist record, a running repair kit stops
 	if by_unit:
 		# a unit shooter has no crew, combat timer or prepared shot: only the target's side of the bookkeeping
@@ -410,7 +459,7 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 	target.speed = 0.0
 	target.killed_by = shell.owner
 	target.killed_by_unit = shell.owner_unit
-	var kill_data := {"tank": target.id, "by": shell.owner, "point": SimEvent.vec(Vector2(p.x, p.z))}
+	var kill_data := {"tank": target.id, "by": shell.owner, "point": SimEvent.vec(Vector2(point.x, point.z))}
 	if by_unit:
 		kill_data["by_unit"] = shell.owner_unit
 	events.append(SimEvent.new(state.tick, &"tank_destroyed", kill_data))
@@ -439,37 +488,110 @@ static func _apply_unit_hit(shell: ShellState, state: MatchState, rules: SimRule
 
 
 ## Damage of [param shell] to the unit or structure [param u] on [param face] at the impact angle [param h_rad]
-## (the shared body of vehicle and structure hits); emits `shell_hit` and, on the killing hit, `unit_destroyed` (and for an HQ
-## `hq_destroyed` + `match_ended`).
+## (the shared body of vehicle and structure hits, direct and splash); emits `shell_hit` (or `splash_hit`) and, on the killing hit,
+## `unit_destroyed` (and for an HQ `hq_destroyed` + `match_ended`). [param splash_scale] >= 0 makes it a splash (the share of the base
+## damage, no spread draws, 0 damage dropped without event, [param distance] = from the impact; see [method _hit_tank]).
 static func _damage_unit(shell: ShellState, u: UnitState, state: MatchState, rules: SimRules, events: Array[SimEvent],
-		face: String, h_rad: float, point: Vector3, distance: float, part: String) -> void:
+		face: String, h_rad: float, point: Vector3, distance: float, part: String, splash_scale: float = -1.0) -> void:
+	var splash := splash_scale >= 0.0
 	var ar := rules.armour
 	var gun := shooter_gun(shell, state)
 	var pen := gun.pen_of(shell.ammo)
-	if ar.pen_spread_frac > 0.0:
+	if not splash and ar.pen_spread_frac > 0.0:
 		pen *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.pen_spread_frac
 	var base_damage := gun.base_damage(shell.ammo) * shell.damage_mult   # a super wave vehicle hits harder (1.0 otherwise)
-	if ar.damage_spread_frac > 0.0:
+	if splash:
+		base_damage *= splash_scale
+	elif ar.damage_spread_frac > 0.0:
 		base_damage *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.damage_spread_frac
 	var res := Armour.resolve(pen, u.def.plate_mm(face), 0.0, h_rad, base_damage, ar, face, shell.ammo)
 	var damage := int(res["damage"])
+	if splash and damage <= 0:
+		return
 	var was_alive := u.hp > 0
 	u.hp = maxi(u.hp - damage, 0)
-	var hit_data := {
-		"shell": shell.id, "owner": shell.owner, "target": -1, "unit": u.id, "part": part, "face": face,
-		"impact_deg": rad_to_deg(h_rad), "theta_deg": rad_to_deg(res["theta"]),
-		"effective_mm": res["effective_mm"], "pen": pen, "distance": distance, "r": res["r"],
-		"result": res["result"], "damage": damage, "hp": u.hp, "point": SimEvent.vec(Vector2(point.x, point.z)),
-		"hit_height": point.y, "over": shell.over_ids.size(), "over_obstacle": shell.over_obstacle,
-		"ammo": shell.ammo,
-	}
+	var hit_data: Dictionary
+	if splash:
+		hit_data = {
+			"shell": shell.id, "owner": shell.owner, "target": -1, "unit": u.id,
+			"target_kind": "structure" if u.is_structure() else "unit", "part": part, "face": face, "distance": distance,
+			"result": res["result"], "damage": damage, "hp": u.hp, "point": SimEvent.vec(Vector2(point.x, point.z)),
+			"hit_height": point.y, "ammo": shell.ammo,
+		}
+	else:
+		hit_data = {
+			"shell": shell.id, "owner": shell.owner, "target": -1, "unit": u.id, "part": part, "face": face,
+			"impact_deg": rad_to_deg(h_rad), "theta_deg": rad_to_deg(res["theta"]),
+			"effective_mm": res["effective_mm"], "pen": pen, "distance": distance, "r": res["r"],
+			"result": res["result"], "damage": damage, "hp": u.hp, "point": SimEvent.vec(Vector2(point.x, point.z)),
+			"hit_height": point.y, "over": shell.over_ids.size(), "over_obstacle": shell.over_obstacle,
+			"ammo": shell.ammo,
+		}
 	if shell.owner_unit >= 0:
 		hit_data["owner_unit"] = shell.owner_unit
-	events.append(SimEvent.new(state.tick, &"shell_hit", hit_data))
+	events.append(SimEvent.new(state.tick, &"splash_hit" if splash else &"shell_hit", hit_data))
 	if shell.owner >= 0:
 		state.tanks[shell.owner].last_combat_tick = state.tick
 	if was_alive and u.hp == 0:
 		Units.destroy(state, u, shell.owner, shell.owner_unit, Vector2(point.x, point.z), events)
+
+
+## True for a shell whose gun has a blast radius (a deployed howitzer shot, ADR 0051): only those splash. A mobile howitzer's shell
+## (`splash_radius_m` 0) and every shell without a gun never do.
+static func _splashes(shell: ShellState) -> bool:
+	return shell.gun != null and shell.gun.splash_radius_m > 0.0
+
+
+## Splash of [param shell] where it ended ([param impact] = x, height, z; ground, obstacle, tank, unit, structure or the range end), see
+## design/specs/artillery.md "Splash". Every **enemy** of the shooter's team within `splash_radius_m` of the impact takes it, **except**
+## the target the shell hit directly ([param skip_tank] / [param skip_unit]); no friendly splash. Order: tanks in id order, then wave units
+## and structures in id order. The distance is on the **ground plane** (the height of the impact is ignored: a shell bursting on a roof
+## still blasts the ground around it) from the impact to the **nearest point of the target's footprint** (the hull box, or a structure's
+## obstacle polygon; 0 inside it), so a big target is hit by what bursts beside it. No line of sight: a blast is not stopped by a house.
+## Damage on a tank: an HE hit on the **roof plate** at angle 0 ([method _hit_tank]) with the shell's damage x `splash_damage_frac` x
+## `(1 - d / radius)`; at d >= radius nothing. A wave vehicle takes it on its roof plate, a structure on its flat front plate like a direct
+## hit. Everything goes through the same gates as a direct hit. [param alive_at_start]: tank ids alive when the shell phase began (they are
+## hit even when an earlier shell of the tick killed them: simultaneous resolution); [param dead_at_start]: structures destroyed before it.
+## A tank this kills is appended to [param killed] (wreck and kill XP after the phase).
+static func _splash(shell: ShellState, state: MatchState, rules: SimRules, events: Array[SimEvent], impact: Vector3,
+		skip_tank: int, skip_unit: int, alive_at_start: Dictionary, dead_at_start: Dictionary, killed: Array[TankState]) -> void:
+	var gun := shell.gun
+	var radius := gun.splash_radius_m
+	var ground := Vector2(impact.x, impact.z)
+	var team := shooter_team(shell, state)
+	for t in state.tanks:
+		if t.team == team or t.id == skip_tank or not alive_at_start.has(t.id):
+			continue
+		if t.pos.distance_to(ground) - t.def.bound_radius_m >= radius:
+			continue   # clearly out of reach: the box is no nearer than its bounding circle
+		var d := Sweep.point_poly_distance(ground, t.hull_obb().to_poly())
+		if d >= radius:
+			continue
+		var scale := gun.splash_damage_frac * (1.0 - d / radius)
+		var dead := _hit_tank(shell, state, rules, events, t, "hull", "roof", 0.0, impact, d, scale)
+		if dead != null:
+			killed.append(dead)
+	for u in state.units:
+		if u.team == team or u.id == skip_unit:
+			continue
+		var d := INF
+		var face := "front"
+		var part := "structure"
+		if u.is_structure():
+			if dead_at_start.has(u.id) or (u.def.kind == UnitDef.KIND_HQ and not Depots.hq_damageable(state, u.team)):
+				continue   # rubble, or an HQ behind its closed gate
+			d = Sweep.point_poly_distance(ground, u.own_poly) if u.own_poly != null else u.pos.distance_to(ground)
+		else:
+			if not (u.is_active() or (not u.alive and u.death_tick == state.tick)):
+				continue
+			face = "roof"
+			part = "hull"
+			if u.pos.distance_to(ground) - u.def.bound_radius_m >= radius:
+				continue
+			d = Sweep.point_poly_distance(ground, u.hull_obb().to_poly())
+		if d >= radius:
+			continue
+		_damage_unit(shell, u, state, rules, events, face, 0.0, impact, d, part, gun.splash_damage_frac * (1.0 - d / radius))
 
 
 ## A shell that expired on a map obstacle: when the obstacle is a living enemy structure, the structure takes the hit (square

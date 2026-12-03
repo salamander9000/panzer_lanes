@@ -65,3 +65,17 @@ static func point_segment_distance(p: Vector2, a: Vector2, b: Vector2) -> float:
 		return p.distance_to(a)
 	var t := clampf((p - a).dot(d) / len2, 0.0, 1.0)
 	return p.distance_to(a + d * t)
+
+
+## Distance from point [param p] to the convex polygon [param poly]: 0 when the point is inside or on its border, else the distance to the
+## nearest edge (splash distance to a hull or a structure footprint).
+static func point_poly_distance(p: Vector2, poly: ConvexPoly) -> float:
+	var inside := true
+	var n := poly.points.size()
+	var best := INF
+	for i in n:
+		var a := poly.points[i]
+		if poly.normals[i].dot(p - a) > 0.0:
+			inside = false
+		best = minf(best, point_segment_distance(p, a, poly.points[(i + 1) % n]))
+	return 0.0 if inside else best

@@ -1,7 +1,7 @@
 class_name GunDef
 extends RefCounted
 ## Typed `data/guns/<id>.json` (degrees -> radians). A gun fires its `default_ammo`: `ap`, `heat` (the short 75) or `he`
-## (the 105 mm howitzers, ADR 0020 amendment: the damage of a non-pen, see [method Armour.resolve]; **splash** is only for the deployed gun, ADR 0051: [member splash_radius_m]);
+## (the 105 mm howitzers, ADR 0020 amendment: the damage of a non-pen, see [method Armour.resolve]); **splash** is only for the deployed gun (ADR 0051, [member splash_radius_m]; the damage rules are [method Shells._splash]), a mobile howitzer's shell has none;
 ## `apcr` data is loaded but has no behaviour yet. Penetration is flat (ADR 0045): one `pen_mm` number per ammo kind,
 ## the same at every distance (the old distance tables stay in the data as `pen_mm_table_ref`, unused here).
 
