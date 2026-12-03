@@ -77,13 +77,13 @@ play check.
 | 2b.2 | Skirmish mode 2v2 / 3v3 without waves on a small map; engagement-range presets so the fight fits the screen; wrecks do not stop shells, waves cannot push tanks, no trucks | done 2026-12-01 (A31 pending) |
 | 2b.3 | Readability: threat cue, always-on info plates, third-person camera check (1.8) | done, waits on David (A29) |
 | 2b.3b | HUD polish ([ADR 0044](decisions/0044-hud-themes-map-table-and-faction.md)): themes Map table (E) and Faction (F German / Allied) switchable in the Esc menu, regrouped layout (tank cluster, top strip + one message slot, feed above the minimap, Alt-only hit log, 16:9 frame on ultrawide); shop gets the skin only | done, waits on David (A32) |
-| 2b.4 | David plays 2v2, then 3v3 | todo |
+| 2b.4 | David plays 2v2, then 3v3 | done (2026-12-01 / 02: skirmish "promising" (A31), 3v3 match with light waves "feels good again" (A33)) |
 | 2b.5 | One small wave; then gold and shop; then bigger teams (each with a play check). Built at the short scale ([ADR 0045](decisions/0045-short-range-is-the-game-scale-flat-penetration.md)): 3v3 match on lanes_01 with light waves, gold and shop, spawn protection | done 2026-12-02, waves David's play check (A33) |
 | 2b.6 | HUD round 2 ([ADR 0048](decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md)): `hud-round2` (HP bars, Alt overlay, bottom cluster, reload ring, Faction polish, hit cue) and `aim-creeps-crew` (aim leash, wave units pass tanks, crew picks on C) | done: aim-creeps-crew 2026-12-02 (A34 pending), hud-round2 2026-12-03 (A36 pending) |
 
 **Exit**: David wants to replay a 3v3 skirmish; he knows what to shoot and what to angle.
 
-## Phase 3: match loop vs AI (parked 2026-12-01, see Phase 2b)
+## Phase 3: match loop vs AI (parked 2026-12-01 as a 5v5; back in play as a 3v3 at the short scale, see Phase 2b and [STATUS](STATUS.md#what-is-left-backlog-suggested-order))
 
 Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance.md).
 
