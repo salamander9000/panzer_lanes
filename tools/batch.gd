@@ -7,7 +7,14 @@ const USAGE := """usage:
   tools/batch.sh duel --a <tank> --b <tank> [--runs N=200] [--seed N=1] [--map ID=duel_arena] [--start NAME|random=headon]
         [--level easy|normal|hard=normal] [--level-a L] [--level-b L] [--max-s N=180] [--swap on|off=on]
         [--loadout-a configuration=ID,gun=ID,kit=ID,engine=ID] [--loadout-b ...] [--pen-mult-b F] [--pen-spread F] [--damage-spread F]
-        [--abilities on|off=off] [--crew-level N=1] [--crew-xp on|off=off] [--range short|medium|long=short] [--out path] [--print-lines]
+        [--abilities on|off=off] [--crew-level N=1] [--crew-xp on|off=off] [--range short|medium|long=short]
+        [--jitter off|on|M,DEG=off] [--pairs on|off=off] [--out path] [--print-lines]
+        (--jitter: every start place moves by a seeded offset of up to M metres (x and z) and DEG degrees of heading, one offset per place of the
+         map's start list; `on` = 8 m, 20 deg (DuelBatch.DEFAULT_JITTER_M / _DEG); the lines get `jitter`, `start_a`, `start_b`. Without --pairs
+         the jitter seed is the run's seed.
+         --pairs on: runs 2k and 2k+1 share the seed S+k (match, jitter, scenario) = the same layout, tank a in seat 0 / team 0 in the even
+         run and seat 1 / team 1 in the odd one (pairs imply --swap on); the summary counts the pairs (a won both / split / b won both).
+         The duel summary also goes to <lines name>.summary.json: win shares with a Wilson 95 % interval, seat 0 win share, pairs.)
         (--range: the engagement-range preset (ADR 0043, 0045, data/rules/ranges.json: short = the data / game scale / medium / long); the lane match batch takes it too.)
         (--map / --start: a map id of data/maps/ and one of its start names, e.g. `--map front_01 --start bridge_duel`;
          `random` = the match rng picks one of the map's starts per run.)
@@ -43,7 +50,7 @@ const OPTIONS := {
 		"max-s": "pos", "swap": ["on", "off"], "out": "path", "print-lines": "flag",
 		"loadout-a": "loadout", "loadout-b": "loadout", "pen-mult-b": "posfloat", "pen-spread": "frac",
 		"damage-spread": "frac", "abilities": ["on", "off"], "crew-level": "pos", "crew-xp": ["on", "off"],
-		"range": "id",
+		"range": "id", "jitter": "jitter", "pairs": ["on", "off"],
 	},
 	"match": {
 		"runs": "int", "seed": "int", "roster": ["mirror", "sides"], "mirror-side": ["germany", "allies"], "bots": "bots",
@@ -111,6 +118,13 @@ static func duel_options(o: Dictionary) -> Dictionary:
 		opts["map"] = o["map"]
 	if o.has("range"):
 		opts["range"] = o["range"]
+	if o.has("jitter"):
+		var j := _jitter_of(str(o["jitter"]))
+		if not j.is_empty() and (j[0] > 0.0 or j[1] > 0.0):
+			opts["jitter_m"] = j[0]
+			opts["jitter_deg"] = j[1]
+	if o.get("pairs", "off") == "on":
+		opts["pairs"] = true
 	if o.has("abilities"):
 		opts["abilities"] = o["abilities"] == "on"
 	if o.has("crew-level"):
@@ -122,6 +136,22 @@ static func duel_options(o: Dictionary) -> Dictionary:
 	if o.has("damage-spread"):
 		opts["damage_spread"] = float(o["damage-spread"])
 	return opts
+
+
+## `--jitter` value -> `[metres, degrees]`: `off` = [0, 0], `on` = the [DuelBatch] defaults, `M,DEG` = two numbers >= 0; `[]` when it is none of them.
+static func _jitter_of(value: String) -> Array[float]:
+	if value == "off":
+		return [0.0, 0.0]
+	if value == "on":
+		return [DuelBatch.DEFAULT_JITTER_M, DuelBatch.DEFAULT_JITTER_DEG]
+	var parts := value.split(",")
+	if parts.size() != 2 or not parts[0].is_valid_float() or not parts[1].is_valid_float():
+		return []
+	var m := parts[0].to_float()
+	var d := parts[1].to_float()
+	if m < 0.0 or d < 0.0 or is_inf(m) or is_inf(d):
+		return []
+	return [m, d]
 
 
 func _run_duels(db: DataDB, o: Dictionary, opts: Dictionary, runs: int) -> int:
@@ -158,6 +188,12 @@ func _run_duels(db: DataDB, o: Dictionary, opts: Dictionary, runs: int) -> int:
 	print("perf: wall %.2f s, simulated %.0f s (%d ticks), %.0f ticks per wall second" % [
 		wall, float(sim_ticks) / float(tick_hz), sim_ticks, float(sim_ticks) / maxf(wall, 0.001)])
 	print("lines: " + path)
+	var summary_path := path.get_basename() + ".summary.json"
+	var sfile := FileAccess.open(summary_path, FileAccess.WRITE)
+	if sfile != null:
+		sfile.store_string(JSON.stringify(DuelBatch.summarise(results), "  ", true) + "\n")
+		sfile.close()
+		print("summary: " + summary_path)
 	return 0
 
 
@@ -469,6 +505,9 @@ static func parse(args: PackedStringArray) -> Dictionary:
 		elif spec == "frac":
 			if not value.is_valid_float() or value.to_float() < 0.0 or value.to_float() > 1.0:
 				return {"error": "%s must be a number from 0 to 1, got '%s'" % [arg, value]}
+		elif spec == "jitter":
+			if _jitter_of(value).is_empty():
+				return {"error": "%s must be off, on or M,DEG (metres and degrees, both >= 0), got '%s'" % [arg, value]}
 		elif spec == "loadout":
 			var bad := _loadout_error(value)
 			if bad != "":

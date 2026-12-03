@@ -22,7 +22,11 @@ extends RefCounted
 ## gold_end, gold_reasons {wave, bounty, assist, depot, passive}, tanks_bought [[s, tank, tier]], tier_up_s {tier: first s of a bought tank of that
 ## tier}, upgrades [[s, kind, id]], items [[s, id]], kills` (enemy tanks), `deaths, assists, unit_kills, structure_kills, team_kills,
 ## deaths_to_units, damage_dealt` (on enemy tanks), `damage_units` (on wave units and structures), `shots, hits, mode_shares {mode: share of ticks},
-## stuck, shop_sent, shop_refused, shop_refused_reasons, bot_errors`. Per team: `kills_by_family`, `deaths_by_family` (family active at the time of
+## stuck, shop_sent, shop_refused, shop_refused_reasons, bot_errors`. Progression metrics (reads of `crew_xp` / `equipped` events and the state, nothing more):
+## `xp_total, xp_by_reason {reason: xp}, xp_by_tier {tier: {reason: xp}}, xp_by_family {family: xp}` (every XP event goes to the tank family the seat drove at that
+## tick: the start tank, then the `equipped` events; see [method xp_source]), `xp_by_min` (cumulative XP at every whole minute), `time_by_family {family: s}`,
+## `time_by_tier {tier: s}`, `ticks_by_tier` (seconds / ticks the seat held a tank of that family / tier, dead time included), `gold_by_min` (**unspent** gold at every whole
+## minute), `gold_src_by_min {wave, bounty, assist, depot, passive: [gold of each whole minute]}` (passive = the earned difference of the minute minus the other four). Per team: `kills_by_family`, `deaths_by_family` (family active at the time of
 ## the kill / death), `ttk_s` (every tank death: from the first damaging hit of that life to the death), `waves_alive_by_min` (living wave vehicles at
 ## every whole minute), `wave_units_destroyed` (enemy wave vehicles this team destroyed), `wave_units_lost`, `structures_lost`,
 ## `gold {wave, bounty, assist, depot, passive, total}` (earned by its tanks).
@@ -32,6 +36,10 @@ const DEFAULT_PER_TEAM := 5
 const GOLD_REASONS: Array[String] = ["wave", "bounty", "assist", "depot"]
 ## The minute the snowball metric reads the gold lead at.
 const SNOWBALL_MIN := 8
+## The minute whose unspent gold the summary reports on its own line (the progression baseline's "2230 gold unspent at minute 20").
+const UNSPENT_END_MIN := 20
+## Shortest time (s) in a tank tier / family that counts for the per-seat median XP per minute.
+const MIN_RATE_S := 60.0
 ## Minutes the summary reports the gold earned at.
 const EARNED_MINUTES: Array[int] = [5, 10, 15]
 ## Lead buckets of the snowball table (lead in % of what the trailing team earned): lower edges.
@@ -98,6 +106,17 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		seats.append(_new_seat())
 		spent.append(0)
 		first_hit.append(-1)
+	var family_of: Array[String] = []   # the tank family each seat drives now (the start tank, then the `equipped` events)
+	var tier_of: Array[int] = []
+	var ticks_by_family: Array[Dictionary] = []
+	var earned_prev: Array[int] = []
+	var minute_gold: Array[Dictionary] = []   # per seat: reason -> gold of the running minute (`gold` events)
+	for seat in n:
+		family_of.append(str(setup.seats[seat]["tank_id"]))
+		tier_of.append(_tier_of(db, family_of[seat]))
+		ticks_by_family.append({})
+		earned_prev.append(0)
+		minute_gold.append({})
 	var teams: Array[Dictionary] = [_new_team(), _new_team()]
 	var hq_hp_by_min: Array = [[], []]
 	var hq_destroyed_s: Array = [null, null]
@@ -160,6 +179,14 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 					if first_hit[victim] >= 0:
 						(teams[vt.team]["ttk_s"] as Array).append(_r3(float(e.tick - first_hit[victim]) / float(tick_hz)))
 					first_hit[victim] = -1
+				&"equipped":
+					var eq := int(d["tank"])
+					family_of[eq] = str(d["tank_id"])
+					tier_of[eq] = _tier_of(db, family_of[eq])
+				&"crew_xp", &"tank_xp":
+					var src := xp_source(e, family_of)
+					if not src.is_empty():
+						_add_xp(seats[int(src["seat"])], src, _tier_of(db, str(src["family"])))
 				&"respawn":
 					first_hit[int(d["tank"])] = -1
 				&"bounty":
@@ -169,6 +196,7 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 					var reasons: Dictionary = seats[int(d["tank"])]["gold_reasons"]
 					var reason := str(d["reason"])
 					reasons[reason] = int(reasons.get(reason, 0)) + int(d["amount"])
+					minute_gold[int(d["tank"])][reason] = int(minute_gold[int(d["tank"])].get(reason, 0)) + int(d["amount"])
 				&"bought":
 					var tank := int(d["tank"])
 					spent[tank] += int(d["price"])
@@ -210,9 +238,26 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 				&"match_ended":
 					end_reason = str(d["reason"])
 					outcome = "draw" if bool(d["draw"]) else "win"
+		for seat in n:
+			var tbt: Dictionary = seats[seat]["ticks_by_tier"]
+			tbt[str(tier_of[seat])] = int(tbt.get(str(tier_of[seat]), 0)) + 1
+			ticks_by_family[seat][family_of[seat]] = int(ticks_by_family[seat].get(family_of[seat], 0)) + 1
 		if state.tick % minute_ticks == 0:
 			for seat in n:
-				(seats[seat]["earned_by_min"] as Array).append(_earned(state.tanks[seat], spent[seat], start_gold))
+				(seats[seat]["xp_by_min"] as Array).append(_r3(float(seats[seat]["xp_total"])))
+				(seats[seat]["gold_by_min"] as Array).append(state.tanks[seat].econ.gold if state.tanks[seat].econ != null else 0)   # unspent gold at the minute
+				var earned_now := _earned(state.tanks[seat], spent[seat], start_gold)
+				(seats[seat]["earned_by_min"] as Array).append(earned_now)
+				# gold by source in the minute that just ended: the `gold` events; the silent passive income is what is left of the earned difference
+				var src_by_min: Dictionary = seats[seat]["gold_src_by_min"]
+				var evented_now := 0
+				for reason in GOLD_REASONS:
+					var got := int(minute_gold[seat].get(reason, 0))
+					(src_by_min[reason] as Array).append(got)
+					evented_now += got
+				(src_by_min["passive"] as Array).append(earned_now - earned_prev[seat] - evented_now)
+				earned_prev[seat] = earned_now
+				minute_gold[seat] = {}
 			for team in 2:
 				var hq := state.hq_of(team)
 				(hq_hp_by_min[team] as Array).append(hq.hp if hq != null else 0)
@@ -259,6 +304,16 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		for mode in MODES:
 			shares[mode] = _r3(float(int(bot.mode_ticks.get(StringName(mode), 0))) / float(maxi(total_ticks, 1)))
 		s["mode_shares"] = shares
+		var tf := {}
+		for fam: String in ticks_by_family[seat]:
+			tf[fam] = _r3(float(ticks_by_family[seat][fam]) / float(tick_hz))
+		s["time_by_family"] = tf
+		var tt := {}
+		for tier: String in s["ticks_by_tier"]:
+			tt[tier] = _r3(float(s["ticks_by_tier"][tier]) / float(tick_hz))
+		s["time_by_tier"] = tt
+		for fam: String in s["xp_by_family"]:
+			s["xp_by_family"][fam] = _r3(float(s["xp_by_family"][fam]))
 		s["team"] = t.team
 		s["side"] = sides[t.team]
 		s["role"] = bot.role
@@ -323,8 +378,44 @@ static func _new_seat() -> Dictionary:
 	return {
 		"kills": 0, "deaths": 0, "assists": 0, "unit_kills": 0, "structure_kills": 0, "team_kills": 0, "deaths_to_units": 0,
 		"damage_dealt": 0, "damage_units": 0, "shots": 0, "hits": 0, "shop_refused": 0, "shop_refused_reasons": {},
-		"gold_reasons": {}, "earned_by_min": [], "tanks_bought": [], "tier_up_s": {}, "upgrades": [], "items": [],
+		"gold_reasons": {}, "earned_by_min": [], "xp_by_reason": {}, "xp_by_tier": {}, "ticks_by_tier": {}, "xp_total": 0.0, "xp_by_min": [], "gold_by_min": [], "xp_by_family": {},
+		"time_by_family": {}, "time_by_tier": {}, "gold_src_by_min": {"wave": [], "bounty": [], "assist": [], "depot": [], "passive": []}, "tanks_bought": [], "tier_up_s": {}, "upgrades": [], "items": [],
 	}
+
+
+## The ONE place that turns an XP event into (seat, family, amount): `{seat, family, amount, reason}`, `{}` for any other event.
+## Today the source is `crew_xp {tank, amount, reason}` (crew XP, ADR 0036), which does not say which tank the crew drove: the family is
+## the one the seat has now ([param family_of], seat -> tank family, kept by the caller from the start tank and the `equipped` events).
+## When the progression overhaul sends `tank_xp {tank, family, amount, reason?}` (XP per tank, not per crew) the family comes from the event,
+## and the summary keys (`xp_by_family`, `xp_by_tier`, ...) stay as they are: change only this function (and stop counting `crew_xp`).
+static func xp_source(e: SimEvent, family_of: Array[String]) -> Dictionary:
+	if e.type == &"crew_xp":
+		var seat := int(e.data["tank"])
+		return {"seat": seat, "family": family_of[seat] if seat < family_of.size() else "", "amount": float(e.data["amount"]),
+			"reason": str(e.data.get("reason", ""))}
+	if e.type == &"tank_xp":
+		return {"seat": int(e.data["tank"]), "family": str(e.data["family"]), "amount": float(e.data["amount"]),
+			"reason": str(e.data.get("reason", ""))}
+	return {}
+
+
+## Adds the XP of [param src] ([method xp_source]) to [param seat] (total, by reason, by the tier [param tier] of the family, by family).
+static func _add_xp(seat: Dictionary, src: Dictionary, tier: int) -> void:
+	var amount: float = src["amount"]
+	var reason: String = src["reason"]
+	seat["xp_total"] = float(seat["xp_total"]) + amount
+	var by_reason: Dictionary = seat["xp_by_reason"]
+	by_reason[reason] = float(by_reason.get(reason, 0.0)) + amount
+	var by_tier: Dictionary = seat["xp_by_tier"]
+	var cell: Dictionary = by_tier.get(str(tier), {})
+	cell[reason] = float(cell.get(reason, 0.0)) + amount
+	by_tier[str(tier)] = cell
+	var by_family: Dictionary = seat["xp_by_family"]
+	by_family[src["family"]] = float(by_family.get(src["family"], 0.0)) + amount
+
+
+static func _tier_of(db: DataDB, family: String) -> int:
+	return int(db.tank(family).get("tier", 0)) if db.has_tank(family) else 0
 
 
 static func _new_team() -> Dictionary:
@@ -409,6 +500,12 @@ static func summarise(runs: Array[Dictionary]) -> Dictionary:
 	var snow: Array[Dictionary] = []
 	for i in LEAD_EDGES.size():
 		snow.append({"min_pct": LEAD_EDGES[i], "runs": 0, "leader_won": 0, "trailer_won": 0, "undecided": 0})
+	var rates := {"tier": {}, "family": {}}   # kind -> side -> key -> {xp, s, seats, per_seat}
+	var src_sum := {}      # side -> source -> gold (whole minutes only)
+	var src_minutes := {}  # side -> seat-minutes counted
+	var src_series := {}   # side -> source -> Array[float sums by minute]
+	var src_series_n := {} # side -> Array[int seats by minute]
+	var unspent := {}      # side -> Array (by minute) of Array[float] gold in hand
 	var snow_runs := 0
 	var snow_leader_won := 0
 	var snow_decided := 0
@@ -484,6 +581,47 @@ static func summarise(runs: Array[Dictionary]) -> Dictionary:
 			bot_errors += int(seat.get("bot_errors", 0))
 			kills_total += int(seat.get("kills", 0))
 			units_destroyed += int(seat.get("unit_kills", 0))
+			var side := str(seat.get("side", ""))
+			var tier_xp := {}
+			for tier: String in seat.get("xp_by_tier", {}):
+				tier_xp[tier] = _sum_values(seat["xp_by_tier"][tier])
+			_rate_add(rates["tier"], side, tier_xp, seat.get("time_by_tier", {}))
+			_rate_add(rates["family"], side, seat.get("xp_by_family", {}), seat.get("time_by_family", {}))
+			var gs: Dictionary = seat.get("gold_src_by_min", {})
+			var minutes_got := 0
+			for src: String in gs:
+				minutes_got = maxi(minutes_got, (gs[src] as Array).size())
+			if minutes_got > 0:
+				src_minutes[side] = int(src_minutes.get(side, 0)) + minutes_got
+				var sums: Dictionary = src_sum.get(side, {})
+				var series: Dictionary = src_series.get(side, {})
+				var counts: Array = src_series_n.get(side, [])
+				while counts.size() < minutes_got:
+					counts.append(0)
+				for minute in minutes_got:
+					counts[minute] = int(counts[minute]) + 1
+				src_series_n[side] = counts
+				for src: String in gs:
+					var arr: Array = gs[src]
+					var total := 0.0
+					var acc: Array = series.get(src, [])
+					while acc.size() < arr.size():
+						acc.append(0.0)
+					for minute in arr.size():
+						total += float(arr[minute])
+						acc[minute] = float(acc[minute]) + float(arr[minute])
+					sums[src] = float(sums.get(src, 0.0)) + total
+					series[src] = acc
+				src_sum[side] = sums
+				src_series[side] = series
+			var rest: Array = seat.get("gold_by_min", [])
+			if not rest.is_empty():
+				var per_min: Array = unspent.get(side, [])
+				for minute in rest.size():
+					if per_min.size() <= minute:
+						per_min.append([])
+					(per_min[minute] as Array).append(float(rest[minute]))
+				unspent[side] = per_min
 		var team_tm: Array = r.get("teams", [])
 		for team in team_tm.size():
 			var tm: Dictionary = team_tm[team]
@@ -594,7 +732,86 @@ static func summarise(runs: Array[Dictionary]) -> Dictionary:
 		gold_mean[k] = _r3(float(gold_sum[k]) / float(n))
 	out["gold_per_run"] = gold_mean
 	out["snowball"] = {"minute": SNOWBALL_MIN, "runs": snow_runs, "decided": snow_decided, "leader_won": snow_leader_won, "buckets": snow}
+	out["xp_per_min_by_tier"] = _rate_out(rates["tier"])
+	out["xp_per_min_by_family"] = _rate_out(rates["family"])
+	var gold_src_out := {}
+	var gold_series_out := {}
+	for side: String in src_sum:
+		var minutes := float(maxi(int(src_minutes[side]), 1))
+		var row := {"seat_minutes": int(src_minutes[side])}
+		var all := 0.0
+		for src: String in src_sum[side]:
+			row[src] = _r3(float(src_sum[side][src]) / minutes)
+			all += float(src_sum[side][src])
+		row["total"] = _r3(all / minutes)
+		gold_src_out[side] = row
+		var series_row := {}
+		for src: String in src_series[side]:
+			var means: Array = []
+			for minute in (src_series[side][src] as Array).size():
+				means.append(_r3(float(src_series[side][src][minute]) / float(maxi(int(src_series_n[side][minute]), 1))))
+			series_row[src] = means
+		gold_series_out[side] = series_row
+	out["gold_per_min_by_source"] = gold_src_out
+	out["gold_by_source_by_min"] = gold_series_out
+	var unspent_out := {}
+	var unspent_end := {}
+	for side: String in unspent:
+		var medians: Array = []
+		for minute in (unspent[side] as Array).size():
+			medians.append(stats(_floats(unspent[side][minute]))["median"])
+		unspent_out[side] = medians
+		if (unspent[side] as Array).size() >= UNSPENT_END_MIN:
+			unspent_end[side] = stats(_floats(unspent[side][UNSPENT_END_MIN - 1]))
+	out["unspent_gold_by_min"] = unspent_out
+	out["unspent_gold_min%d" % UNSPENT_END_MIN] = unspent_end
 	out["ticks"] = total_ticks
+	return out
+
+
+static func _sum_values(d: Dictionary) -> float:
+	var total := 0.0
+	for k: Variant in d:
+		total += float(d[k])
+	return total
+
+
+## One seat's XP and seconds per key (tier or family) into [param into] (side -> key -> {xp, s, seats, per_seat}).
+static func _rate_add(into: Dictionary, side: String, xp: Dictionary, secs: Dictionary) -> void:
+	var keys := {}
+	for k: String in xp:
+		keys[k] = true
+	for k: String in secs:
+		keys[k] = true
+	if keys.is_empty():
+		return
+	var per_side: Dictionary = into.get(side, {})
+	for k: String in keys:
+		var cell: Dictionary = per_side.get(k, {"xp": 0.0, "s": 0.0, "seats": 0, "per_seat": []})
+		var x := float(xp.get(k, 0.0))
+		var t := float(secs.get(k, 0.0))
+		cell["xp"] = float(cell["xp"]) + x
+		cell["s"] = float(cell["s"]) + t
+		cell["seats"] = int(cell["seats"]) + 1
+		if t >= MIN_RATE_S:
+			(cell["per_seat"] as Array).append(x / (t / 60.0))
+		per_side[k] = cell
+	into[side] = per_side
+
+
+## side -> key -> `{seats, minutes, xp, per_min (pooled: xp / minutes, null without time), median_per_min (of the seats with at least MIN_RATE_S there, null for none)}`.
+static func _rate_out(rates: Dictionary) -> Dictionary:
+	var out := {}
+	for side: String in rates:
+		var row := {}
+		for k: String in rates[side]:
+			var cell: Dictionary = rates[side][k]
+			var minutes := float(cell["s"]) / 60.0
+			var per_seat: Array[float] = _floats(cell["per_seat"])
+			row[k] = {"seats": int(cell["seats"]), "minutes": _r3(minutes), "xp": _r3(float(cell["xp"])),
+				"per_min": _r3(float(cell["xp"]) / minutes) if minutes > 0.0 else null,
+				"median_per_min": stats(per_seat)["median"] if not per_seat.is_empty() else null}
+		out[side] = row
 	return out
 
 
@@ -688,6 +905,7 @@ static func summary_lines(s: Dictionary) -> PackedStringArray:
 			parts.append("%s %.0f %%" % [mode, 100.0 * float(row.get(mode, 0.0))])
 		out.append("  %s (%d seats): %s" % [role, int(s["seats_by_role"][role]), ", ".join(parts)])
 	var g: Dictionary = s["gold_per_run"]
+	out.append_array(_progression_lines(s))
 	out.append("gold earned per run (both teams): wave %.0f, bounty %.0f, assist %.0f, depot %.0f, passive %.0f, total %.0f" % [
 		g["wave"], g["bounty"], g["assist"], g["depot"], g["passive"], g["total"]])
 	out.append("stuck events %d, shop_refused %d (bots must have 0), shop commands sent %d, bot errors %d" % [
@@ -699,6 +917,55 @@ static func summary_lines(s: Dictionary) -> PackedStringArray:
 		out.append("  lead >= %.0f %%: %d runs, leader won %d, trailer won %d, undecided %d" % [
 			float(row["min_pct"]), int(row["runs"]), int(row["leader_won"]), int(row["trailer_won"]), int(row["undecided"])])
 	return out
+
+
+## The progression block of the summary text: XP per minute by tier and by family, gold per seat-minute by source, unspent gold, per side.
+static func _progression_lines(s: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	for pair: Array in [["xp_per_min_by_tier", "xp per minute by tier held (pooled; median per seat of those with at least a minute; seats, minutes)", "T"],
+			["xp_per_min_by_family", "xp per minute by tank family", ""]]:
+		var table: Dictionary = s.get(pair[0], {})
+		if table.is_empty():
+			continue
+		out.append(str(pair[1]) + ":")
+		var sides: Array = table.keys()
+		sides.sort()
+		for side: String in sides:
+			var parts: Array[String] = []
+			var keys: Array = (table[side] as Dictionary).keys()
+			keys.sort()
+			for k: String in keys:
+				var c: Dictionary = table[side][k]
+				parts.append("%s%s %s (med %s, %d seats, %.0f min)" % [pair[2], k, _num(c["per_min"]), _num(c["median_per_min"]), int(c["seats"]), float(c["minutes"])])
+			out.append("  %s: %s" % [side, ", ".join(parts)])
+	var gold: Dictionary = s.get("gold_per_min_by_source", {})
+	if not gold.is_empty():
+		out.append("gold per seat-minute by source (whole minutes):")
+		var sides: Array = gold.keys()
+		sides.sort()
+		for side: String in sides:
+			var row: Dictionary = gold[side]
+			var parts: Array[String] = []
+			for src in ["passive", "depot", "wave", "bounty", "assist"]:
+				parts.append("%s %.1f" % [src, float(row.get(src, 0.0))])
+			out.append("  %s: total %.1f (%s; %d seat-minutes)" % [side, float(row["total"]), ", ".join(parts), int(row["seat_minutes"])])
+	var unspent: Dictionary = s.get("unspent_gold_by_min", {})
+	if not unspent.is_empty():
+		out.append("unspent gold in hand (median per seat) at minute 5 / 10 / 15 / %d / last:" % UNSPENT_END_MIN)
+		var sides: Array = unspent.keys()
+		sides.sort()
+		for side: String in sides:
+			var arr: Array = unspent[side]
+			var parts: Array[String] = []
+			for minute in [5, 10, 15, UNSPENT_END_MIN]:
+				parts.append("%d: %s" % [minute, ("%.0f" % float(arr[minute - 1])) if arr.size() >= minute else "-"])
+			parts.append("%d: %.0f" % [arr.size(), float(arr[arr.size() - 1])])
+			out.append("  %s: %s" % [side, ", ".join(parts)])
+	return out
+
+
+static func _num(v: Variant) -> String:
+	return "-" if v == null else "%.1f" % float(v)
 
 
 static func _pct(a: int, b: int) -> float:

@@ -57,6 +57,9 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 		var names := state.map.start_names()
 		scenario = names[state.rng.randi_range(0, names.size() - 1)]
 	state.start_name = scenario
+	var entries: Array = state.map.starts[scenario]
+	if setup.start_jitter_m > 0.0 or setup.start_jitter_deg > 0.0:
+		entries = Match.jitter_starts(state.map, entries, setup.start_jitter_m, setup.start_jitter_deg, setup.start_jitter_seed)
 	_db = db
 	_reverse_override = setup.reverse_steer_inverted_override
 	var used: Dictionary = {}   # team -> number of seats placed
@@ -69,7 +72,7 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 		var team: int = seat["team"]
 		var k: int = used.get(team, 0)
 		used[team] = k + 1
-		var entry := Match._nth_start(state.map.starts[scenario], team, k)
+		var entry := Match._nth_start(entries, team, k)
 		var def: TankDef = tank_defs[def_key]
 		defs.append(def)
 		var tank := TankState.spawn(i, team, def, entry["pos"], entry["heading"])
@@ -150,6 +153,8 @@ static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 		out.append("no seats")
 	if not RangePresets.has(db, setup.range_preset):
 		out.append("unknown range preset '%s' (%s)" % [setup.range_preset, ", ".join(RangePresets.ids(db))])
+	if not (setup.start_jitter_m >= 0.0) or not (setup.start_jitter_deg >= 0.0) or is_inf(setup.start_jitter_m) or is_inf(setup.start_jitter_deg):
+		out.append("start jitter must be a finite number >= 0, got %s m / %s deg" % [str(setup.start_jitter_m), str(setup.start_jitter_deg)])
 	if setup.reverse_steer_inverted_override < -1 or setup.reverse_steer_inverted_override > 1:
 		out.append("reverse_steer_inverted_override must be -1, 0 or 1, got %d" % setup.reverse_steer_inverted_override)
 	for seat in setup.seats:
@@ -240,6 +245,64 @@ static func _check_seat_crew(db: DataDB, seat: Dictionary) -> PackedStringArray:
 	if spent > int(level) - 1:
 		out.append("seat crew: %d ranks spent but level %d allows %d" % [spent, int(level), int(level) - 1])
 	return out
+
+
+## Tries per start place to find a jittered spot that is clear (then the place keeps its map position and heading offset only).
+const JITTER_TRIES: int = 8
+## A jittered spot must be this far (m) from every obstacle / water box (a hull is about 7 m long), from the map edge and from the jittered
+## places drawn before it ([constant JITTER_SEPARATION_M]); structural margins of the hook, not game rules.
+const JITTER_CLEARANCE_M: float = 5.0
+const JITTER_SEPARATION_M: float = 9.0
+
+
+## The start places [param entries] (`{team, pos, heading}` in file order, [member MapDef.starts]) moved by a deterministic jitter, as new
+## dictionaries (the map is not changed): one offset per **place**, in file order, so a place gets the same offset whichever tank stands on it.
+## Per place the position moves uniformly within +-[param jitter_m] in x and z and the heading within +-[param jitter_deg] degrees. A spot
+## inside an obstacle or water box inflated by [constant JITTER_CLEARANCE_M], outside the map bounds shrunk by it, or within
+## [constant JITTER_SEPARATION_M] of an earlier jittered place is drawn again, up to [constant JITTER_TRIES] times; when none is clear the
+## place keeps its map position (and still gets the heading offset). Small values are always safe on `duel_arena` / `mid_duel` / `bridge_duel`;
+## the multi-tank `hq` starts are 9-11 m apart, so use 0 there. The draws come from a local generator seeded with [param jitter_seed]: the
+## same arguments always give the same places, and the match rng is never touched. Every attempt draws x, z and heading (3 draws).
+static func jitter_starts(map: MapDef, entries: Array, jitter_m: float, jitter_deg: float, jitter_seed: int) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = jitter_seed
+	var out: Array = []
+	var placed: Array[Vector2] = []
+	var blocks: PackedFloat64Array = map.obstacle_bounds()
+	var waters: PackedFloat64Array = map.water_bounds()
+	for e: Dictionary in entries:
+		var base: Vector2 = e["pos"]
+		var pos := base
+		var heading_off := 0.0
+		for attempt in JITTER_TRIES:
+			var dx := rng.randf_range(-jitter_m, jitter_m)
+			var dz := rng.randf_range(-jitter_m, jitter_m)
+			var dh := rng.randf_range(-jitter_deg, jitter_deg)
+			var cand := base + Vector2(dx, dz)
+			if Match._start_spot_clear(map, cand, blocks, waters, placed):
+				pos = cand
+				heading_off = deg_to_rad(dh)
+				break
+			if attempt == JITTER_TRIES - 1:
+				heading_off = deg_to_rad(dh)   # no clear spot: the map position, the last heading draw
+		placed.append(pos)
+		out.append({"team": int(e["team"]), "pos": pos, "heading": float(e["heading"]) + heading_off})
+	return out
+
+
+static func _start_spot_clear(map: MapDef, p: Vector2, blocks: PackedFloat64Array, waters: PackedFloat64Array, placed: Array[Vector2]) -> bool:
+	var c := JITTER_CLEARANCE_M
+	if p.x < map.bounds_min.x + c or p.y < map.bounds_min.y + c or p.x > map.bounds_max.x - c or p.y > map.bounds_max.y - c:
+		return false
+	for list in [blocks, waters]:
+		var l: PackedFloat64Array = list
+		for i in range(0, l.size(), 4):
+			if p.x > l[i] - c and p.x < l[i + 2] + c and p.y > l[i + 1] - c and p.y < l[i + 3] + c:
+				return false
+	for q in placed:
+		if p.distance_to(q) < JITTER_SEPARATION_M:
+			return false
+	return true
 
 
 static func _nth_start(entries: Array, team: int, k: int) -> Dictionary:

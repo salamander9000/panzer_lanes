@@ -142,6 +142,31 @@ tools/batch.sh duel --a <tank> --b <tank> [--runs 200] [--seed 1] [--start heado
   (wall s, ticks per wall second, ~4000-5000) only here.
 - Determinism: `--runs 3 --seed 7` twice => `cmp`-identical files (tested in `tests/unit/test_batch.gd` and by hand).
 
+**Batch tools round (task `batch-tools`, 2026-12-03): start jitter, mirrored pairs, result by face.** Baseline finding: 35 of 49 pairings ended 0-2 % or
+98-100 %, the seat decided close duels ([progression baseline](../reviews/progression_baseline_2026-12-03/README.md)). New duel options (all default off = the
+old lines and summary, nothing in `sim/` changes unless they are on):
+
+- `--jitter off|on|M,DEG` (`on` = 8 m, 20 deg, `DuelBatch.DEFAULT_JITTER_M` / `_DEG`): sim hook `MatchSetup.start_jitter_m`, `start_jitter_deg`,
+  `start_jitter_seed` -> `Match.jitter_starts` moves **every start place** of the scenario (one offset per entry of the map file, in file order, so a place
+  gets the same offset whichever tank stands there): position uniform within +-M in x and z, heading within +-DEG. A spot within 5 m of an obstacle / water
+  box or the map edge, or within 9 m of an earlier jittered place, is drawn again (8 tries, then the place keeps its map position; safe for the 1v1 starts
+  `headon`, `flank`, `mid_duel`, `bridge_duel`, not meant for the `hq` multi-tank starts). The draws come from a local generator seeded with
+  `start_jitter_seed`, **not** `state.rng`: with the hook off (both 0, the default) nothing is drawn or changed, so every test, seed and pinned hash stays valid,
+  and with it on the match's own random sequence is the same as without. `Match.check_setup` refuses negative / non-finite values. Lines get `jitter [m, deg]`,
+  `start_a` / `start_b` (`[x, z, heading_deg]`, one decimal, where each tank was placed). Without `--pairs` the jitter seed is the run's seed.
+- `--pairs on`: runs 2k and 2k + 1 share the seed `S + k` (match seed, jitter seed, `random` scenario), hence the same layout; tank a is in seat 0 / team 0 in the
+  even run and in seat 1 / team 1 in the odd one (pairs imply `--swap on`). Lines get `pair` (k). Summary: `pairs: N complete: a won both, b won both, split (the same
+  seat won both), not decided`.
+- Summary for every duel batch: `a win share of the decided runs` with a Wilson 95 % interval, `seat 0 wins` (the share of decided runs won from seat 0 = `seat0_wins_frac`,
+  0.5 = no seat bias). The same numbers are written to `<lines name>.summary.json` (`DuelBatch.summarise`: `a_wins, b_wins, draws, timeouts, mutual, decided, a_share,
+  a_share_ci95, seat0_wins, seat0_decided, seat0_wins_frac, pairs {complete, a_both, b_both, split, drawn}`).
+- Per tank (hits it **dealt**): `results_by_face` (`<part>_<face>`, the keys of `hits_by` -> `{pen, partial, chip, ricochet}`), `ricochet_by_cause` (cause -> count;
+  the `cause` field of the `shell_hit` event when it has one, else `geometric`; **the event has no `cause` today**, the task `ricochet-chance` is to add it). The summary prints a
+  table per tank (rows by hits, then the causes).
+- Sanity (2026-12-03, `pz4g` mirror, 100 runs, `--jitter on`): a 45 % of runs (49.5 % of the 91 decided, 95 % 39-60 %), seat 0 54.9 % of decided, 9 mutual kills, 0 time-outs;
+  `--swap off`: a 54.9 % (45-65 %); `--pairs on`: 47 of 50 pairs **split, the same seat won both**: with identical tanks the layout and the shared seed decide, not the tank
+  (so across pairs the seats balance, 53 %). `m4_75` vs `pz4h` with jitter and pairs: m4 won both in 46 of 50 pairs (96 %), pz4h never: jitter does not turn a data-decided duel into a coin flip.
+
 ### First batch (2026-11-29)
 
 Numbers and proposals: [first duel batch](../reviews/2026-11-28_first_duel_batch/README.md). In short: Pz IV vs M4
@@ -639,6 +664,17 @@ tools/batch.sh match-summary <files...> [--out summary.json]
   per role, tier-up medians per team / side, buys per role / family, kills and deaths per family, TTK, waves alive per minute, mode shares per role,
   stuck, `shop_refused`, snowball table (lead at minute 8 in % of the trailing team's gold), ticks per wall second.
 - Tests `tests/unit/test_match_batch.gd` (option parsing, keys, determinism, `--jobs 2` = `--jobs 1`, mode shares sum to 1). The duel batch is unchanged.
+- **Progression metrics** (task `batch-tools`, 2026-12-03; events and state only, old keys unchanged; the progression baseline's `match_batch_xp.patch` plus):
+  per seat `xp_total`, `xp_by_reason`, `xp_by_tier {tier: {reason: xp}}`, `xp_by_family {family: xp}`, `xp_by_min` (cumulative), `time_by_family` / `time_by_tier` (seconds
+  holding it, dead time included) and `ticks_by_tier`, `gold_by_min` (**unspent** gold in hand at every whole minute), `gold_src_by_min {wave, bounty, assist, depot,
+  passive: [gold of each whole minute]}` (passive = the earned difference of the minute minus the other four). One XP event goes to the family the seat drove at that
+  tick (start tank, then the `equipped` events). `MatchBatch.xp_source(event, family_of)` is the **one** function mapping an event to `{seat, family, amount, reason}`: today `crew_xp`
+  (the crew does not name a tank, so the seat's current family is used); when the progression overhaul sends `tank_xp {tank, family, amount}` it reads the family from the event
+  (already handled) and `crew_xp` should stop being counted: the summary keys stay.
+  Summary keys (per side `germany` / `allies`): `xp_per_min_by_tier`, `xp_per_min_by_family` (`{seats, minutes, xp, per_min (pooled), median_per_min (seats with at least 60 s there)}`),
+  `gold_per_min_by_source` (mean gold per seat-minute by source + `total`, `seat_minutes`), `gold_by_source_by_min` (the same per minute), `unspent_gold_by_min` (median per minute),
+  `unspent_gold_min20` (stats at minute 20); all printed as text lines. Tier-reach times were already `tier_up_s`. Sanity (`--bots 3v3 --waves light --minutes 6 --runs 3`):
+  XP per minute by tier Allies T0 58 / T1 33, Germany T0 6 / T1 20; passive gold 130 per seat-minute; `--jobs 3` file = `--jobs 1`, `match-summary` = the batch's own summary.
 
 **Sanity batch (2026-12-01, before the playtest fixes and the siege round; `--runs 12 --seed 1 --level normal --minutes 25 --jobs 6`, nothing tuned):**
 12 of 12 time-outs, no HQ kill (both HQs at 3000 in 11 runs, 2997 in one); first depot capture median 129 s (110-759 s, 9 runs); tier-ups (first tank

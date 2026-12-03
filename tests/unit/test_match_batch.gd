@@ -327,3 +327,111 @@ func test_summary_from_json_lines_equals_the_summary_of_the_dictionaries() -> vo
 	assert_eq(read.size(), 2)
 	assert_eq(JSON.stringify(MatchBatch.summarise(read), "", true), JSON.stringify(MatchBatch.summarise(runs), "", true))
 	assert_eq(_batch.parse_lines(PackedStringArray(["not json", "{}", "[1]"])).size(), 0, "anything but a run line is skipped")
+
+
+# --- progression metrics: XP by family, time by tier, gold by source, unspent gold ----------------------------------------------
+
+func _sum(d: Dictionary) -> float:
+	var t := 0.0
+	for k: Variant in d:
+		t += float(d[k])
+	return t
+
+
+func test_xp_source_maps_events_to_seat_family_amount() -> void:
+	var fam: Array[String] = ["pz2", "stuart"]
+	var src := MatchBatch.xp_source(SimEvent.new(5, &"crew_xp", {"tank": 1, "amount": 12.5, "reason": "damage", "xp": 12.5, "level": 1}), fam)
+	assert_eq(src, {"seat": 1, "family": "stuart", "amount": 12.5, "reason": "damage"}, "crew_xp: the family the seat drives now")
+	fam[1] = "m4_75"
+	assert_eq(MatchBatch.xp_source(SimEvent.new(6, &"crew_xp", {"tank": 1, "amount": 3.0, "reason": "kill"}), fam)["family"], "m4_75", "follows the shop")
+	var tank_xp := MatchBatch.xp_source(SimEvent.new(7, &"tank_xp", {"tank": 0, "family": "pz3", "amount": 4.0}), fam)
+	assert_eq(tank_xp["family"], "pz3", "a later tank_xp event names its own family")
+	assert_eq(tank_xp["amount"], 4.0)
+	assert_eq(MatchBatch.xp_source(SimEvent.new(8, &"gold", {"tank": 0, "amount": 5, "reason": "wave"}), fam), {}, "other events are no XP")
+
+
+func test_run_line_has_the_progression_keys_and_they_add_up() -> void:
+	var r := MatchBatch.run_one(_db, _opts({"minutes": 4.0, "waves": "light"}), 0)
+	var multi_family := false
+	for s: Dictionary in r["seats"]:
+		for key: String in ["xp_total", "xp_by_reason", "xp_by_tier", "xp_by_family", "xp_by_min", "time_by_family", "time_by_tier", "ticks_by_tier",
+				"gold_by_min", "gold_src_by_min"]:
+			assert_true(s.has(key), "seat key %s" % key)
+		assert_almost_eq(_sum(s["xp_by_family"]), float(s["xp_total"]), 0.01, "XP by family adds up to the total")
+		assert_almost_eq(_sum(s["time_by_family"]), 240.0, 0.01, "every second belongs to one family")
+		assert_almost_eq(_sum(s["time_by_tier"]), 240.0, 0.01, "and to one tier")
+		var xp_tiers := 0.0
+		for tier: String in s["xp_by_tier"]:
+			xp_tiers += _sum(s["xp_by_tier"][tier])
+		assert_almost_eq(xp_tiers, float(s["xp_total"]), 0.01)
+		assert_eq((s["gold_by_min"] as Array).size(), 4, "unspent gold at every whole minute")
+		assert_eq((s["xp_by_min"] as Array).size(), 4)
+		var src: Dictionary = s["gold_src_by_min"]
+		var earned: Array = s["earned_by_min"]
+		for minute in 4:
+			var got := 0
+			for reason: String in ["wave", "bounty", "assist", "depot", "passive"]:
+				assert_eq((src[reason] as Array).size(), 4, "%s: one value per whole minute" % reason)
+				got += int(src[reason][minute])
+			assert_eq(got, int(earned[minute]) - (int(earned[minute - 1]) if minute > 0 else 0), "the sources of minute %d add up to the gold earned in it" % (minute + 1))
+		assert_eq(s["tank_start"] in s["time_by_family"], true, "the start tank is a family driven")
+		if (s["time_by_family"] as Dictionary).size() > 1:
+			multi_family = true
+			assert_gt(s["time_by_tier"].size(), 1, "a tier-up shows as two tiers")
+	assert_true(multi_family, "somebody bought a tank within 4 minutes, so the family follows the equipped events")
+
+
+func _prog_seat(side: String, xp_tier: Dictionary, time_tier: Dictionary, xp_fam: Dictionary, time_fam: Dictionary, unspent: Array, src: Dictionary) -> Dictionary:
+	return _fake_seat(0 if side == "germany" else 1, side, "heavy", [100, 200], {"xp_by_tier": xp_tier, "time_by_tier": time_tier,
+		"xp_by_family": xp_fam, "time_by_family": time_fam, "gold_by_min": unspent, "gold_src_by_min": src})
+
+
+func test_summary_has_xp_gold_and_unspent_numbers_per_side() -> void:
+	var src := {"wave": [10, 20], "bounty": [0, 40], "assist": [0, 0], "depot": [50, 50], "passive": [100, 100]}
+	var seat_a := _prog_seat("germany", {"0": {"damage": 60.0, "kill": 60.0}, "1": {"damage": 30.0}}, {"0": 120.0, "1": 60.0},
+		{"pz2": 120.0, "pz3": 30.0}, {"pz2": 120.0, "pz3": 60.0}, [300, 450], src)
+	var seat_b := _prog_seat("allies", {"0": {"damage": 20.0}}, {"0": 120.0}, {"stuart": 20.0}, {"stuart": 120.0}, [500, 900], src)
+	var short := _prog_seat("allies", {"0": {"damage": 5.0}}, {"0": 30.0}, {"stuart": 5.0}, {"stuart": 30.0}, [100], src)   # under a minute at the tier
+	var run := _fake_run(0, "win", 0, {"seats": [seat_a, seat_b, short]})
+	var s := MatchBatch.summarise([run] as Array[Dictionary])
+	var by_tier: Dictionary = s["xp_per_min_by_tier"]
+	assert_eq(by_tier["germany"]["0"]["xp"], 120.0)
+	assert_eq(by_tier["germany"]["0"]["minutes"], 2.0)
+	assert_eq(by_tier["germany"]["0"]["per_min"], 60.0, "120 XP in 2 minutes")
+	assert_eq(by_tier["germany"]["1"]["per_min"], 30.0, "30 XP in 1 minute")
+	assert_eq(by_tier["germany"]["1"]["median_per_min"], 30.0)
+	assert_eq(by_tier["allies"]["0"]["per_min"], 25.0 / 2.5, "pooled: 25 XP in 150 s")
+	assert_eq(by_tier["allies"]["0"]["seats"], 2)
+	assert_eq(by_tier["allies"]["0"]["median_per_min"], 10.0, "the seat with 30 s is left out of the median")
+	assert_eq(s["xp_per_min_by_family"]["germany"]["pz3"]["per_min"], 30.0)
+	assert_eq(s["xp_per_min_by_family"]["allies"]["stuart"]["xp"], 25.0)
+	var gold: Dictionary = s["gold_per_min_by_source"]
+	assert_eq(gold["germany"]["seat_minutes"], 2)
+	assert_eq(gold["germany"]["wave"], 15.0, "(10 + 20) / 2 minutes")
+	assert_eq(gold["germany"]["passive"], 100.0)
+	assert_eq(gold["germany"]["total"], 185.0, "all five sources: wave 15 + bounty 20 + assist 0 + depot 50 + passive 100")
+	assert_eq(s["gold_by_source_by_min"]["germany"]["bounty"], [0.0, 40.0])
+	assert_eq(s["unspent_gold_by_min"]["germany"], [300.0, 450.0])
+	assert_eq(s["unspent_gold_by_min"]["allies"], [300.0, 900.0], "median of 500 and 100 at minute 1, the lone 900 at minute 2")
+	assert_eq(s["unspent_gold_min20"], {}, "no seat reached minute 20")
+	var text := "\n".join(MatchBatch.summary_lines(s))
+	assert_true(text.contains("xp per minute by tier held"), text)
+	assert_true(text.contains("T1 30.0"), text)
+	assert_true(text.contains("gold per seat-minute by source"), text)
+	assert_true(text.contains("unspent gold in hand"), text)
+
+
+func test_unspent_gold_at_minute_20_and_old_lines_still_summarise() -> void:
+	var gold: Array = []
+	for i in 20:
+		gold.append(100 * (i + 1))
+	var seat := _prog_seat("germany", {}, {}, {}, {}, gold, {})
+	var s := MatchBatch.summarise([_fake_run(0, "win", 0, {"seats": [seat]})] as Array[Dictionary])
+	assert_eq(s["unspent_gold_min20"]["germany"]["median"], 2000.0)
+	assert_eq(s["unspent_gold_by_min"]["germany"].size(), 20)
+	# lines without any progression key (the old files) still give a summary, just without the numbers
+	var old := MatchBatch.summarise([_fake_run(0, "win", 0)] as Array[Dictionary])
+	assert_eq(old["xp_per_min_by_tier"], {})
+	assert_eq(old["gold_per_min_by_source"], {})
+	assert_eq(old["unspent_gold_by_min"], {})
+	assert_gt(MatchBatch.summary_lines(old).size(), 20, "and its text prints without the progression block")

@@ -19,12 +19,20 @@ extends RefCounted
 ## with the side's tank as the source), `level_ups` (`crew_level_up`), `picks` (`crew_skill_picked`), `crew_level` and `crew_ranks`
 ## at the end; the result has `abilities`, `crew_level_opt` and `crew_xp`.
 ##
+## Start jitter and pairs (balance batches; absent = the old duel, same lines): `jitter_m`, `jitter_deg` (above 0 = [member MatchSetup.start_jitter_m] / `_deg`:
+## every start place moves by a seeded offset; `--jitter on` = [constant DEFAULT_JITTER_M] / [constant DEFAULT_JITTER_DEG]), `pairs` (true: runs 2k and 2k + 1
+## share the seed `seed + k` for the match, the jitter and the scenario, so they get the same layout; tank a takes seat 0 in the even run and
+## seat 1 in the odd one, pairs imply swap). Without pairs the jitter seed is the run's seed. The lines then have `jitter` (`[m, deg]`), `pair` (k) and
+## `start_a` / `start_b` (`[x, z, heading_deg]`, one decimal) where each tank was placed.
+##
 ## Result keys `tank_a` / `tank_b` are the tank ids; the per-tank numbers live under `a` / `b` and are all about what
 ## that tank DID: `hits`, `results`, `hits_by` (`<part>_<face>` of hits it dealt), `front_impact_deg_sum` / `front_hits`
 ## (|impact_deg| of the front-face hits it dealt), `hull_front_impact_deg_sum` / `hull_front_hits` (the same for hull
 ## front hits only, ADR 0015), `unsnapped` (its shots with no enemy within `shells.aim_snap_m` of the aim point while the enemy lived, so they got the
 ## default aim height, e.g. a lead point too far ahead of a fast crosser), `over` (its shells that passed over a tank without hitting it, counted per tank and
 ## shell; from the `over` field of the shell events), `hit_range_sum` (metres the shells of its hits had flown, summed),
+## `results_by_face` (`<part>_<face>` as in `hits_by` -> `{pen, partial, chip, ricochet}` counts of the hits it dealt there), `ricochet_by_cause` (cause -> count of its
+## ricochets, from the `cause` field of the hit event, [constant RICOCHET_DEFAULT_CAUSE] when the event has none),
 ## `damage_dealt`, `damage_by_result` (result -> damage it dealt with hits of that result; with `results` the mean damage per hit by
 ## result, e.g. how much a partial really hurts), `kills`; ADR 0020 metrics: `roof_hits` (its hits through a
 ## roof), `over_obstacle_hits` (its hits by shells that had flown over an obstacle), `ground_misses` (its shells that ended on the ground); ADR 0016 sight metrics: `shot_dist_sum` (metres
@@ -39,6 +47,11 @@ const RESULTS: Array[String] = ["pen", "partial", "chip", "ricochet"]
 ## Edges (m) of the fight-band report (ADR 0016): shots below the first, between, above the second.
 const BAND_NEAR_M: float = 40.0
 const BAND_FAR_M: float = 70.0
+## The cause counted for a ricochet whose hit event has no `cause` field (today every ricochet is the angle one).
+const RICOCHET_DEFAULT_CAUSE := "geometric"
+## What `--jitter on` means: start places move by up to this many metres (x and z) and degrees of heading.
+const DEFAULT_JITTER_M: float = 8.0
+const DEFAULT_JITTER_DEG: float = 20.0
 const BEHAVIOURS: Array[StringName] = [&"engage", &"flank", &"cover", &"retreat", &"search", &"push"]
 
 
@@ -64,16 +77,19 @@ static func check(db: DataDB, opts: Dictionary) -> PackedStringArray:
 
 ## Runs duel number [param run_index] (0-based) and returns its result dictionary (see the class doc).
 static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
-	var swapped: bool = bool(opts.get("swap", true)) and run_index % 2 == 1
-	var run_seed: int = int(opts.get("seed", 1)) + run_index
+	var pairs := bool(opts.get("pairs", false))
+	var swapped: bool = (bool(opts.get("swap", true)) or pairs) and run_index % 2 == 1   # pairs imply swap
+	var pair_index := run_index / 2   # (only meaningful with pairs)
+	var run_seed: int = int(opts.get("seed", 1)) + (pair_index if pairs else run_index)   # a pair shares one seed: match, jitter and scenario
 	var tanks: Array[String] = [str(opts["a"]), str(opts["b"])]
 	var levels: Array[String] = [str(opts.get("level_a", "normal")), str(opts.get("level_b", "normal"))]
 	var seat_of: Array[int] = [0, 0]
 	seat_of[0] = 1 if swapped else 0
 	seat_of[1] = 1 - seat_of[0]   # [seat of a, seat of b]
-	var setup := _setup(db, opts, swapped)
+	var setup := _setup(db, opts, swapped, run_seed)
 	var extras := _has_extras(opts)
 	var m := Match.new(db, setup, run_seed, false)
+	var starts := [_start_of(m, seat_of[0]), _start_of(m, seat_of[1])]   # [start of a, of b] as they were placed (before the first tick)
 	if opts.has("pen_spread"):
 		m.rules.armour.pen_spread_frac = float(opts["pen_spread"])
 	if opts.has("damage_spread"):
@@ -123,6 +139,12 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 	}
 	if opts.has("map"):
 		out["map"] = str(opts["map"])
+	if has_jitter(opts):
+		out["jitter"] = [float(opts.get("jitter_m", 0.0)), float(opts.get("jitter_deg", 0.0))]
+		out["start_a"] = starts[0]
+		out["start_b"] = starts[1]
+	if pairs:
+		out["pair"] = pair_index
 	if opts.has("range"):
 		out["range"] = str(opts["range"])
 	if opts.has("pen_spread"):
@@ -229,6 +251,17 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 	if seat0_decided > 0:
 		out.append("seat 0 wins: %d / %d decided (%.1f %%)" % [
 			seat0_wins, seat0_decided, 100.0 * seat0_wins / seat0_decided])
+	var stats := summarise(runs)
+	if stats["a_share"] != null:
+		var ci: Array = stats["a_share_ci95"]
+		out.append("a win share of the decided runs: %.1f %% (95 %% interval %.1f-%.1f %%, %d decided)" % [
+			100.0 * float(stats["a_share"]), 100.0 * float(ci[0]), 100.0 * float(ci[1]), int(stats["decided"])])
+	if first.has("jitter"):
+		out.append("start jitter: +-%s m, +-%s deg%s" % [str(first["jitter"][0]), str(first["jitter"][1]), ", mirrored pairs" if first.has("pair") else ""])
+	if stats.has("pairs"):
+		var p: Dictionary = stats["pairs"]
+		out.append("pairs: %d complete (same seed, same layout, seats swapped): a won both %d, b won both %d, split %d (the same seat won both), not decided %d" % [
+			int(p["complete"]), int(p["a_both"]), int(p["b_both"]), int(p["split"]), int(p["drawn"])])
 	for who in 2:
 		var key: String = labels[who]
 		var shots := 0
@@ -239,6 +272,8 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		var res := {}
 		var dmg_res := {}
 		var parts := {}
+		var by_face := {}   # <part>_<face> -> {result -> n} of the hits dealt
+		var causes := {}
 		var fsum := 0.0
 		var fcnt := 0
 		var hsum := 0.0
@@ -287,6 +322,13 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 				parts[k] = int(parts.get(k, 0)) + int(t["hits_by"][k])
 			for k: String in t["behaviour"]:
 				beh[k] = float(beh.get(k, 0.0)) + float(t["behaviour"][k])
+			for k: String in t.get("results_by_face", {}):
+				var cell: Dictionary = by_face.get(k, {})
+				for rk: String in t["results_by_face"][k]:
+					cell[rk] = int(cell.get(rk, 0)) + int(t["results_by_face"][k][rk])
+				by_face[k] = cell
+			for k: String in t.get("ricochet_by_cause", {}):
+				causes[k] = int(causes.get(k, 0)) + int(t["ricochet_by_cause"][k])
 		out.append("")
 		out.append("%s (%s): wins %d (%.1f %%), kills %d" % [labels[who], names[who], wins[key], 100.0 * int(wins[key]) / n, kills])
 		out.append("  shots %d, hits %d (hit rate %.1f %%), shots per kill %s, damage dealt %d, stuck %d" % [
@@ -306,6 +348,7 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		for k: String in keys.slice(0, 6):
 			ps.append("%s %.1f %%" % [k, 100.0 * int(parts[k]) / maxi(hits, 1)])
 		out.append("  hits dealt by part/face: " + (", ".join(ps) if not ps.is_empty() else "-"))
+		out.append_array(_face_table(by_face, causes))
 		out.append("  mean impact angle on front hits dealt: %s (%d hits)" % [
 			("%.1f deg" % (fsum / fcnt)) if fcnt > 0 else "-", fcnt])
 		var hull_hits := 0
@@ -346,6 +389,91 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 	return out
 
 
+## The machine-readable numbers of a duel batch (written to `<name>.summary.json`; [method summary] prints the text): `runs, a_wins, b_wins,
+## draws, timeouts, mutual, decided` (runs with a winner), `a_share` (a's wins of the decided runs, null when none) and `a_share_ci95`
+## (Wilson interval of it, [method wilson]), `seat0_wins`, `seat0_decided`, `seat0_wins_frac` (the share of decided runs the tank in seat 0
+## won: a measure of seat bias, null when none decided; 0.5 = no bias). With mirrored pairs (`--pairs on`, lines with `pair`) `pairs`:
+## `{complete, a_both, b_both, split, drawn}` over the pairs of which both runs are there (`split` = each tank won once, i.e. the same seat won
+## both runs; `drawn` = a run of the pair had no winner).
+static func summarise(runs: Array[Dictionary]) -> Dictionary:
+	var out := {"runs": runs.size(), "a_wins": 0, "b_wins": 0, "draws": 0, "timeouts": 0, "mutual": 0, "decided": 0,
+		"seat0_wins": 0, "seat0_decided": 0}
+	var by_pair := {}   # pair -> Array of the winners ("a" / "b" / "draw") of its runs
+	for r in runs:
+		var w := str(r["winner"])
+		if w == "draw":
+			out["draws"] = int(out["draws"]) + 1
+			var why := "timeouts" if r["end_reason"] == "timeout" else "mutual"
+			out[why] = int(out[why]) + 1
+		else:
+			var who := "a_wins" if w == "a" else "b_wins"
+			out[who] = int(out[who]) + 1
+			out["decided"] = int(out["decided"]) + 1
+			out["seat0_decided"] = int(out["seat0_decided"]) + 1
+			var seat_of_winner: int = int(r["seat_of_a"]) if w == "a" else 1 - int(r["seat_of_a"])
+			if seat_of_winner == 0:
+				out["seat0_wins"] = int(out["seat0_wins"]) + 1
+		if r.has("pair"):
+			var list: Array = by_pair.get(int(r["pair"]), [])
+			list.append(w)
+			by_pair[int(r["pair"])] = list
+	var decided := int(out["decided"])
+	out["a_share"] = float(out["a_wins"]) / float(decided) if decided > 0 else null
+	out["a_share_ci95"] = wilson(int(out["a_wins"]), decided) if decided > 0 else null
+	out["seat0_wins_frac"] = float(out["seat0_wins"]) / float(decided) if decided > 0 else null
+	if not by_pair.is_empty():
+		var p := {"complete": 0, "a_both": 0, "b_both": 0, "split": 0, "drawn": 0}
+		for k: int in by_pair:
+			var list: Array = by_pair[k]
+			if list.size() != 2:
+				continue
+			p["complete"] = int(p["complete"]) + 1
+			var key := "drawn"
+			if list[0] != "draw" and list[1] != "draw":
+				key = ("a_both" if list[0] == "a" else "b_both") if list[0] == list[1] else "split"
+			p[key] = int(p[key]) + 1
+		out["pairs"] = p
+	return out
+
+
+## Wilson 95 % score interval `[lo, hi]` (0..1) of [param wins] out of [param n] (n > 0): the share of a coin that came up [param wins] times.
+static func wilson(wins: int, n: int) -> Array:
+	var z := 1.96
+	var p := float(wins) / float(n)
+	var denom := 1.0 + z * z / float(n)
+	var centre := (p + z * z / (2.0 * float(n))) / denom
+	var half := z * sqrt(p * (1.0 - p) / float(n) + z * z / (4.0 * float(n) * float(n))) / denom
+	return [maxf(centre - half, 0.0), minf(centre + half, 1.0)]
+
+
+## The result-by-face table of one tank (hits it dealt): a row per `<part>_<face>` with the counts pen / partial / chip / ricochet, most hit
+## first, then the ricochet causes.
+static func _face_table(by_face: Dictionary, causes: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	if by_face.is_empty():
+		return out
+	var keys: Array = by_face.keys()
+	var total := func(k: String) -> int:
+		var n := 0
+		for rk: String in by_face[k]:
+			n += int(by_face[k][rk])
+		return n
+	keys.sort_custom(func(x: String, y: String) -> bool:
+		return int(total.call(x)) > int(total.call(y)) or (int(total.call(x)) == int(total.call(y)) and x < y))
+	out.append("  result by part/face (pen / partial / chip / ricochet, of the hits dealt there):")
+	for k: String in keys:
+		var c: Dictionary = by_face[k]
+		out.append("    %-14s %4d / %4d / %4d / %4d   (%d hits)" % [k, int(c.get("pen", 0)), int(c.get("partial", 0)), int(c.get("chip", 0)),
+			int(c.get("ricochet", 0)), int(total.call(k))])
+	var cs: Array[String] = []
+	var cause_keys: Array = causes.keys()
+	cause_keys.sort()
+	for k: String in cause_keys:
+		cs.append("%s %d" % [k, int(causes[k])])
+	out.append("  ricochets by cause: " + (", ".join(cs) if not cs.is_empty() else "-"))
+	return out
+
+
 ## Linear-interpolated percentile ([param q] 0..1) of an already sorted array.
 static func percentile(sorted: Array[float], q: float) -> float:
 	if sorted.is_empty():
@@ -361,11 +489,27 @@ static func _has_extras(opts: Dictionary) -> bool:
 	return opts.has("abilities") or opts.has("crew_level") or opts.has("crew_xp")
 
 
-static func _setup(db: DataDB, opts: Dictionary, swapped: bool) -> MatchSetup:
+## True when the options ask for a start jitter (`jitter_m` or `jitter_deg` above 0); the lines then carry `jitter`, `start_a`, `start_b`.
+static func has_jitter(opts: Dictionary) -> bool:
+	return float(opts.get("jitter_m", 0.0)) > 0.0 or float(opts.get("jitter_deg", 0.0)) > 0.0
+
+
+## `[x, z, heading_deg]` (one decimal, heading 0..360) of [param seat]'s tank as the match placed it.
+static func _start_of(m: Match, seat: int) -> Array:
+	if m.state.tanks.size() <= seat:
+		return [0.0, 0.0, 0.0]
+	var t := m.state.tanks[seat]
+	return [snappedf(t.pos.x, 0.1), snappedf(t.pos.y, 0.1), snappedf(fposmod(rad_to_deg(t.heading), 360.0), 0.1)]
+
+
+static func _setup(db: DataDB, opts: Dictionary, swapped: bool, jitter_seed: int = 0) -> MatchSetup:
 	var setup := MatchSetup.new()
 	setup.map_id = str(opts.get("map", DEFAULT_MAP_ID))
 	setup.start = str(opts.get("start", "headon"))
 	setup.range_preset = str(opts.get("range", RangePresets.DEFAULT))
+	setup.start_jitter_m = float(opts.get("jitter_m", 0.0))
+	setup.start_jitter_deg = float(opts.get("jitter_deg", 0.0))
+	setup.start_jitter_seed = jitter_seed
 	var a := str(opts["a"])
 	var b := str(opts["b"])
 	var la: Dictionary = opts.get("loadout_a", {})
@@ -395,7 +539,7 @@ static func _setup(db: DataDB, opts: Dictionary, swapped: bool) -> MatchSetup:
 static func _new_acc(extras: bool = false) -> Dictionary:
 	var acc := {
 		"shots": 0, "hits": 0, "kills": 0, "damage_dealt": 0,
-		"results": {"pen": 0, "partial": 0, "chip": 0, "ricochet": 0}, "hits_by": {},
+		"results": {"pen": 0, "partial": 0, "chip": 0, "ricochet": 0}, "hits_by": {}, "results_by_face": {}, "ricochet_by_cause": {},
 		"damage_by_result": {"pen": 0, "partial": 0, "chip": 0, "ricochet": 0},
 		"front_impact_deg_sum": 0.0, "front_hits": 0, "hit_range_sum": 0.0,
 		"hull_front_impact_deg_sum": 0.0, "hull_front_hits": 0, "over": 0, "unsnapped": 0,
@@ -439,6 +583,14 @@ static func _tally(e: SimEvent, acc: Array[Dictionary], dead: Array[bool], sees:
 			var pk := "%s_%s" % [d["part"], d["face"]]
 			var hb: Dictionary = a["hits_by"]
 			hb[pk] = int(hb.get(pk, 0)) + 1
+			var rbf: Dictionary = a["results_by_face"]
+			var cell: Dictionary = rbf.get(pk, {"pen": 0, "partial": 0, "chip": 0, "ricochet": 0})
+			cell[rk] = int(cell.get(rk, 0)) + 1
+			rbf[pk] = cell
+			if rk == "ricochet":
+				var cause := str(d.get("cause", RICOCHET_DEFAULT_CAUSE))   # a later hit event carries its own cause (task ricochet-chance)
+				var rbc: Dictionary = a["ricochet_by_cause"]
+				rbc[cause] = int(rbc.get(cause, 0)) + 1
 			if str(d["face"]) == "front":
 				a["front_impact_deg_sum"] = float(a["front_impact_deg_sum"]) + absf(float(d["impact_deg"]))
 				a["front_hits"] = int(a["front_hits"]) + 1

@@ -37,6 +37,14 @@ var waves: String = "normal"
 ## Test / review aid (not a game option): 0 or 1 = that team holds every depot from tick 0 (so its next wave on a lane that passes an enemy-side depot is
 ## a super wave, ADR 0042); -1 = every depot starts with the owner the map names. Only used by a lane match. [method Match.check_setup] refuses other values.
 var depot_start: int = -1
+## Start jitter (balance batches, `tools/batch.sh duel --jitter`): every start place of the chosen scenario moves by an offset drawn uniformly
+## within +-[member start_jitter_m] metres in x and z and +-[member start_jitter_deg] degrees of heading, see [method Match.jitter_starts]. 0 / 0 (the default)
+## = off: the start places are the map's, no draw happens and nothing hashes differently. The draws come from a local generator seeded with
+## [member start_jitter_seed] (never from the match rng), so the jitter does not shift the match's random sequence. [method Match.check_setup] refuses negative values.
+var start_jitter_m: float = 0.0
+var start_jitter_deg: float = 0.0
+## Seed of the jitter generator (same seed + same scenario = the same offsets per start place).
+var start_jitter_seed: int = 0
 
 
 ## Adds a seat; its tank id in the match is the number of seats added before it. [param loadout] = `{configuration?, gun?,
