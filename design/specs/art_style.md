@@ -624,11 +624,11 @@ change (match hashes equal to main). Kit contract (footprints, fit modes, nodes)
   sides subdivided with noise seeded by obstacle id that only moves **inward** (a test checks every vertex is inside
   its footprint), triplanar rock on the sides, grass with at most `top_rock_max` rock on top.
 - **Readability rule**: the ground is muted, slightly desaturated and a little darker / cooler than the units (grass
-  brightness 0.88, global 0.95); road and village are toned down so they don't compete with tanks; an M4 in olive drab
+  global brightness 1.07 after the fix round, road a darker narrow brown dirt road (72 % of the lane width), village toned down) so they don't compete with tanks; an M4 in olive drab
   on grass was the check case.
 - **Fair-view rule** (`fair_view.gd`, `shaders/fair_view.gdshaderinc`, `map.fair_view`): *a prop never hides a unit
   the player can see.* Fragments of tall props higher than 1.5 m that lie in front of a visible unit (closer to the
-  camera) inside a 7 m circle at the unit's depth are dithered out (screen-door, no sorting). The unit positions are a
+  camera) inside a 5 m circle at the unit's depth are dithered out (4x4 Bayer screen-door, soft inner half, no sorting). The unit positions are a
   global 32x1 float texture + count, updated once per frame in `duel._render` from the units the player's side sees
   (fog respected: hidden units never punch holes). Applies to cliffs, tree canopies and trunks, buildings and the HQ;
   not to the shadow pass.

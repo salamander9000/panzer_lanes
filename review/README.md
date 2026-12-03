@@ -7,6 +7,7 @@ Existing folder paths stay unchanged.
 
 | Folder | What | Approval |
 |---|---|---|
+| `map_assets_2026-12-02/` | World asset kit in game: skirmish_01 before / after (01, open first), lanes_01 before / after (02), the 28-prop kit sheet (03), baked wave units and bunkers with team plates (04), a 3v3 fight at the default zoom (05), lanes_02 and front_01 (06); questions in the README | A38 pending |
 | `short_range_match_2026-12-01/` | 3v3 match on lanes_01 at the short scale with light waves (ADR 0045): shop with binoculars bought (01), ALT cards with one PEN number near the east depot (02, open first), spawn protection ring + status (03), light wave fight mid-map (04), pause loadout readout (05) | A33 |
 | `tier3_tanks_2026-12-02/` | Tier 3 tanks, first round: Tiger I, Panther (+ Schürzen), Jagdpanther, Pershing, M36, Comet, baked; lineup at the game camera (01, open first), per tank vs photos and game camera, camo option (15); questions in its README | A37 |
 | `hud_themes_2026-12-01/` | HUD themes E map table / F faction (German, Allied) built in the game at 3440x1440: 3v3 skirmish combat per theme (01 open first, 02, 03), Alt held (04), Esc HUD settings (05), vs the mockups (06), start panel (07), 1080p (08), screen-edges width (09), E in a lanes match (10); questions in the folder README | A32 pending |
