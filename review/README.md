@@ -7,6 +7,7 @@ Existing folder paths stay unchanged.
 
 | Folder | What | Approval |
 |---|---|---|
+| `germany_never_wins_2026-12-03/` | Why Germany never wins against the bots: numbers, not a bug (wave armoured car, Pz II vs Stuart, tier 3 / German TDs); what is fixed (balance tools) and what waits for balancing: open `01_summary.md` | none (information) |
 | `feedback_2026-12-03/` | Your play feedback fixes (ADR 0052): super wave paint instead of the yellow ring, normal vs super at the game camera, both sides (01, open first), rounds and candidates (02-06), gold popup fade (10-12), in game (13-19); README inside | A39 pending |
 | `map_assets_2026-12-02/` | World asset kit in game: skirmish_01 before / after (01, open first), lanes_01 before / after (02), the 28-prop kit sheet (03), baked wave units and bunkers with team plates (04), a 3v3 fight at the default zoom (05), lanes_02 and front_01 (06); questions in the README | A38 pending |
 | `short_range_match_2026-12-01/` | 3v3 match on lanes_01 at the short scale with light waves (ADR 0045): shop with binoculars bought (01), ALT cards with one PEN number near the east depot (02, open first), spawn protection ring + status (03), light wave fight mid-map (04), pause loadout readout (05) | A33 |

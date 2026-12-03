@@ -802,6 +802,25 @@ Fully upgraded lower tier vs fresh next tier (time to kill, lower tier first):
 
 (filled by each step)
 
+### Step 0 `batch-tools` (2026-12-03)
+
+Tools and an investigation; no numbers changed.
+
+- **Duel:** `--jitter off|on|M,DEG` (on = 8 m / 20 deg; a seeded start offset per start place from a generator
+  decorrelated from the match seed, `MatchSetup.start_jitter_*`, off by default so seeds and hashes are unchanged) and
+  `--pairs on|off` (runs 2k / 2k+1 share seed and layout, the tanks swap seats). Lines: `results_by_face` (pen /
+  partial / chip / ricochet per part and face), `ricochet_by_cause` (`cause` of the hit event, `geometric` until
+  `ricochet-chance` adds it); summary: a's share with a Wilson 95 % interval, seat-0 share, pair counts. Same tank vs
+  itself with jitter: 45-55 %; different tanks stay decided by data (m4_75 vs pz4h: 46 of 50 pairs to the M4).
+- **Match:** per seat XP by reason / tier / family and time by family / tier (one mapping function,
+  `MatchBatch.xp_source`: `crew_xp` until the run sees `tank_xp`, then `tank_xp` by family), gold by source per minute
+  (wave, bounty, assist, depot, other, passive) and unspent gold per minute; summary per side: XP per minute by tier
+  and family, gold per minute by source, unspent gold by minute and at minute 20.
+- Keys and options: [ai_and_balance "As built"](ai_and_balance.md). The balance targets above can now be measured.
+- **Why Germany never wins:** numbers, not a bug ([report](../reviews/germany_never_wins_2026-12-03/README.md), B274):
+  the wave armoured car, Pz II vs Stuart at tier 0, tier 3 and the German TDs; no seat, tick-order, team or map-side
+  bias. Measured before ADR 0052 and the new upgrade tree.
+
 ### Step 1.0 `pin-tests` (2026-12-03)
 
 Test-only: no data, sim or game change. Tests that pinned live tank, gun, price and economy numbers no longer read

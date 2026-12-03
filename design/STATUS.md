@@ -7,11 +7,11 @@ and in [APPROVALS](APPROVALS.md).
 
 **Running (started 2026-12-03, David: "go"):** two features in parallel, no new models for either.
 - **Artillery mode** ([ADR 0051](decisions/0051-artillery-mode-on-howitzer-tanks.md), [spec](specs/artillery.md)): task `arty-core`.
-- **Progression overhaul** ([ADR 0050](decisions/0050-progression-overhaul.md), [spec](specs/progression_overhaul.md#build-order)): task `batch-tools`; `pin-tests` done (rule tests run on the frozen `tests/fixtures/data_snapshot/`, retiring tests tagged `retires with`, [as built](specs/progression_overhaul.md#step-10-pin-tests-2026-12-03)).
+- **Progression overhaul** ([ADR 0050](decisions/0050-progression-overhaul.md), [spec](specs/progression_overhaul.md#build-order)): `batch-tools` done (step 0 tools; Germany never wins = numbers, [report](reviews/germany_never_wins_2026-12-03/README.md)); `pin-tests` done (rule tests run on the frozen `tests/fixtures/data_snapshot/`, retiring tests tagged `retires with`, [as built](specs/progression_overhaul.md#step-10-pin-tests-2026-12-03)).
 
 | Wave | Tasks | David plays after it |
 |---|---|---|
-| 1 (running) | `arty-core`, `batch-tools` (+ why Germany never wins), `pin-tests` (done); `feedback-1203` (done, A39) (David's play feedback, [ADR 0052](decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md): gold popup outline bug, damage by face 100 / 120 / 150 %, depots do not heal, super waves by paint) | arty mode on the Brummbär in the sandbox; the feedback fixes in a match |
+| 1 (running) | `arty-core`, `batch-tools` (done: Germany never wins = numbers, B274), `pin-tests` (done); `feedback-1203` (done, A39) (David's play feedback, [ADR 0052](decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md): gold popup outline bug, damage by face 100 / 120 / 150 %, depots do not heal, super waves by paint) | arty mode on the Brummbär in the sandbox; the feedback fixes in a match |
 | 2 | `tu-schema` (done, [Data schema](specs/progression_overhaul.md#data-schema), converter `tools/progression_convert.py`) -> `tu-sim` -> `tu-view-bots` -> `tu-content` | a 3v3 match with the new shop tree |
 | 3 | `ricochet-chance`, then `arty-match` (the other four howitzer tanks, bot reactions) | each |
 | 4 | `match-items` | a match with items |
@@ -117,9 +117,10 @@ Each row in [APPROVALS](APPROVALS.md) has the first file to open and the questio
    page `review/progression_overhaul_2026-12-03/01_techtree.html`; baseline in
    [progression_baseline_2026-12-03](reviews/progression_baseline_2026-12-03/README.md)). Step 0 absorbs item 2 below,
    step 3 is item 6, step 4 is item 3. Every number in it is a first guess for balancing.
-2. **Why Germany never wins** (investigate before any tuning): Germany won 0 of 134 decided 5v5 bot matches, the
-   Allies won every skirmish batch, the German tank lost all four tier 3 test duels, and seat order decides close
-   duels (B160, B187, B203, B211, B172). Find out whether it is a bug (seat / tick order, bot builds) or numbers.
+2. **Why Germany never wins:** answered 2026-12-03 (`batch-tools`, [report](reviews/germany_never_wins_2026-12-03/README.md)): numbers, not a bug. No seat,
+   team-index, tick-order or map-side bias; the gap comes from the wave armoured car (Sd.Kfz. 222 vs M8), tier 0
+   Pz II vs Stuart and the tier 3 / German TD trades (B274, for step 4 `balance-overhaul`). Bot findings: 3v3 teams
+   use one lane (B275, options there), lanes_02 stuck spot (B277).
 3. **Balance pass** (ROADMAP 3.8), when David asks: duels inside each tier, upgraded tier N vs stock N+1, B103
    (Churchill front), Comet front, Jagdpanther gun, gold pacing (B123), early snowball (B172), B058 / B100.
 4. **Match loop at the short scale:** bot matches do not end with light waves (B202; options listed there); recheck

@@ -1,0 +1,43 @@
+extends SceneTree
+## probe (throw-away copy only): godot --headless --path . --script res://tools/probe_lanes.gd -- <map> <seed> <minutes> <out.json> [roster-sides: germany,allies]
+func _init() -> void:
+	var a := OS.get_cmdline_user_args()
+	var map_id := str(a[0]); var seed_v := int(a[1]); var minutes := float(a[2]); var out_path := str(a[3])
+	var db := DataDB.new()
+	db.load_dir("res://data")
+	var setup := MatchSeats.make_setup(db, map_id, 3, ["germany", "allies"], {}, "hq")
+	setup.waves = "light"
+	setup.range_preset = RangePresets.DEFAULT
+	setup.abilities_enabled = true
+	var m := Match.new(db, setup, seed_v, false)
+	var st := m.state
+	var hz := m.rules.tick_hz
+	var bots: Array[MatchBot] = []
+	for seat in st.tanks.size():
+		bots.append(MatchBot.new(db, m, seat, "normal", true))
+	var rec := {"map": map_id, "seed": seed_v, "seats": []}
+	for seat in st.tanks.size():
+		rec["seats"].append({"seat": seat, "team": st.tanks[seat].team, "slot": bots[seat].slot, "role": bots[seat].role, "lane": bots[seat].lane,
+			"lateral": bots[seat]._lateral, "tank": str(st.tanks[seat].def.id), "pos": [], "alive": [], "mode": []})
+	var max_ticks := int(minutes * 60.0 * hz)
+	while st.tick < max_ticks and st.winner < 0:
+		var cmds := {}
+		for s in bots.size():
+			cmds[s] = bots[s].command_for_tick(m)
+		m.step(cmds)
+		if st.tick % (15 * hz) == 0:
+			for s in bots.size():
+				var t := st.tanks[s]
+				rec["seats"][s]["pos"].append([snappedf(t.pos.x, 0.1), snappedf(t.pos.y, 0.1)])
+				rec["seats"][s]["alive"].append(t.alive)
+				rec["seats"][s]["mode"].append(str(bots[s].mode))
+	for s in bots.size():
+		var sp: Array = []
+		for p in bots[s].duel.stuck_positions():
+			sp.append([snappedf(p.x, 0.1), snappedf(p.y, 0.1)])
+		rec["seats"][s]["stuck_at"] = sp
+		rec["seats"][s]["stuck"] = bots[s].stuck_events()
+	rec["end_tick"] = st.tick
+	var f := FileAccess.open(out_path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(rec))
+	quit(0)
