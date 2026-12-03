@@ -20,7 +20,6 @@
     "armour_add.side",
     "speed_mult",
     "accel_mult",
-    "shape_override",
     "historical.weight_t"
   ],
   "historical": {
@@ -32,7 +31,7 @@
     "weight_t": "not found (est. about 1.5 t for the plate type)",
     "width_over_tracks_m": 3.42
   },
-  "note": "Game add: +10 mm on the side faces (real 5 mm hull; similar faces get one clean value, ADR 0003 amendment), same numbers as pz4_schuerzen: costs 5 % speed and 10 % acceleration. Against AP it is a small buff; the HE / HEAT effect comes with the HEAT-vs-armour rules. shape_override: hull width 3.27 -> 3.42 (Jentz, over the skirts); the sloped front insets are unchanged. Hull skirts only (the model part schuerzen_hull); no turret override.",
+  "note": "Game add: +10 mm on the side faces (real 5 mm hull; similar faces get one clean value, ADR 0003 amendment), same numbers as pz4_schuerzen: costs 5 % speed and 10 % acceleration. Against AP it is a small buff; the HE / HEAT effect comes with the HEAT-vs-armour rules. shape_override: hull width 3.27 -> 3.42 (Jentz, over the skirts); the sloped front insets are unchanged. Hull skirts only (the model part schuerzen_hull); no turret override. Shape measured from the model 2026-12-03 (design/models/panther/README.md): the kit hit box is x +-1.71 (width 3.42), y -3.00..2.48, h 0.90..1.565; the override's hull width 3.42 matches (the hull is 3.29 wide without the skirts).",
   "shape_override": {
     "hull": {
       "width_m": 3.42
