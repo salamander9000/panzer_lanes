@@ -399,7 +399,7 @@ func test_items_apply_to_the_next_tank_after_a_tank_change() -> void:
 func test_the_deployed_def_of_a_seat_carries_the_items_too() -> void:
 	var db := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:   # live data on purpose: only live data has an artillery gun (Brummbaer)
 		var f: Dictionary = files["items.json"]
-		f["caps"] = EconomyTestUtil.stat_item_caps()
+		(f["caps"] as Dictionary).merge(EconomyTestUtil.stat_item_caps(), true)   # keeps the live ricochet caps
 		(f["items"] as Dictionary).merge(EconomyTestUtil.stat_items(), true))
 	var m := _match([[0, "brummbaer"], [1, "m4_75"]], db)
 	var t := m.state.tanks[0]

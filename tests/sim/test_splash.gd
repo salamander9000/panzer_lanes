@@ -162,7 +162,8 @@ func test_splash_draws_nothing_from_the_match_rng() -> void:
 	assert_eq(int(sp[0].data["damage"]), _expected(float(sp[0].data["distance"])), "so the damage is the plain number")
 
 
-func test_brace_scales_a_splash_partial_like_any_partial() -> void:
+func test_brace_no_longer_changes_a_splash_partial() -> void:
+	# Brace is +25 ricochet points now (ADR 0050): a splash never draws a ricochet and the live data has no partial_damage_mult, so the damage is the same
 	var dmg: Dictionary = {}
 	for braced in [false, true]:
 		var m := _m("churchill")
@@ -174,8 +175,7 @@ func test_brace_scales_a_splash_partial_like_any_partial() -> void:
 			m.step({1: c})
 			assert_true(Abilities.has_status(m.state.tanks[1], "brace"), "braced")
 		dmg[braced] = int(_splashes(_beside(m, 1, 1.0))[0].data["damage"])
-	assert_lt(int(dmg[true]), int(dmg[false]))
-	assert_eq(int(dmg[true]), roundi(float(dmg[false]) * 0.75), "partials x0.75")
+	assert_eq(int(dmg[true]), int(dmg[false]), "the same splash damage braced or not")
 
 
 # --- who is spared ---------------------------------------------------------------------------------------------------------

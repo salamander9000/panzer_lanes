@@ -183,7 +183,7 @@ func test_composing_with_items_leaves_the_data_and_other_defs_alone() -> void:
 func test_the_deployed_def_gets_the_layer_too() -> void:
 	var db := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:   # live data on purpose: the snapshot has no deployed gun (artillery mode)
 		var f: Dictionary = files["items.json"]
-		f["caps"] = EconomyTestUtil.stat_item_caps()
+		(f["caps"] as Dictionary).merge(EconomyTestUtil.stat_item_caps(), true)   # keeps the live ricochet caps
 		(f["items"] as Dictionary).merge(EconomyTestUtil.stat_items(), true))
 	var rules := SimRules.from_dicts(db.rules("sim"), db.rules("armour"))
 	var plain := TankDef.compose(db, "brummbaer", {}, rules, 1.0, {}, null, true)
@@ -238,8 +238,7 @@ func test_a_stat_item_needs_known_stats_with_flat_or_pct_numbers() -> void:
 	var one := func(stats: Variant) -> Callable:
 		return func(items: Dictionary, _f: Dictionary) -> void: (items["sandbags"] as Dictionary)["stats"] = stats
 	assert_true(_has(_load(one.call({"luck": {"pct": 0.1}})), "unknown stat 'luck'"))
-	assert_true(_has(_load(one.call({"ricochet_own": {"pct": 0.1}})), "task ricochet-chance"), "reserved")
-	assert_true(_has(_load(one.call({"ricochet_target": {"flat": 5}})), "not implemented"))
+	assert_false(_has(_load(one.call({"ricochet_own": {"flat": 0.04}})), "unknown stat"), "the ricochet stats are known now (their validator tests: test_ricochet_items.gd)")
 	assert_true(_has(_load(one.call({"hp": {"pct": "ten"}})), "stats.hp.pct"), "a wrong type")
 	assert_true(_has(_load(one.call({"hp": 5})), "stats.hp"), "not an object")
 	assert_true(_has(_load(one.call({"hp": {}})), "needs flat or pct"))

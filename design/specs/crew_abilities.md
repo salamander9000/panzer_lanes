@@ -36,7 +36,7 @@ rules (smoke, blinding) rather than raw damage. Nothing to memorise: every effec
   Fighting Withdrawal, Demolition Shot. The full set, every effect's numbers and which are implemented:
   `data/abilities.json` and "As built" Part 1.
 - **Design intent**: abilities use the sight rules (smoke, blinding, ambush) or small timed handling changes rather
-  than raw damage; Ambush is a TD's patience reward; Brace and Sprint trade a little for a little.
+  than raw damage; Ambush is a TD's patience reward; Brace and Sprint trade a little for a little (Brace is now +25 ricochet points on front hits for 4 s).
 
 ## Statuses
 
@@ -106,7 +106,8 @@ configuration's E (planned ones too) against `abilities.json`. Built-in E ids no
   (`status_ended death`), cooldowns keep running.
 - **Effects** (`AbilityMods` from the statuses; strongest-of rules inside): Sprint (+25 % speed both ways, +40 % accel, no fire),
   Fighting Withdrawal (reverse x1.5 capped at the forward top speed, reverse accel x1.5; with Sprint the larger reverse mult),
-  Brace (`partial` hits x0.75, `roundi`), Smoke Screen / Dischargers (a `SmokeArea` at the tank), Ambush (`arming` for `arm_s`,
+  Brace (**changed 2026-12-03**: +25 ricochet points for 4 s, `AbilityMods.ricochet_add`, params `{duration_s 4, ricochet_add 0.25}`, see
+  [progression_overhaul](progression_overhaul.md#brace); the old `partial` hits x0.75 survives only for data that still has `partial_damage_mult`), Smoke Screen / Dischargers (a `SmokeArea` at the tank), Ambush (`arming` for `arm_s`,
   `active` for `duration_s`; breaks on hull move / turn (`moved`), firing (`fired`), damage (`damaged`); the first shot from
   active ambush has x0.8 dispersion), Repair Aura (strongest heal per tank, LOS blocked by high obstacles / wrecks / smoke, no
   overheal, `tank_healed` at most once a second), Observe (+25 m sight, ends on movement), Stabilizer / Moving Fire (movement

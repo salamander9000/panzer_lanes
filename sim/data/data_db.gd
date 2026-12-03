@@ -4011,7 +4011,7 @@ const ABILITY_EFFECTS: Array[String] = ["buff", "smoke", "ambush", "aura", "prep
 const _ABILITY_PARAMS: Dictionary = {
 	"sprint": {"duration_s": "pos", "fwd_rev_speed_mult": "pos", "accel_mult": "pos", "no_fire?": "bool"},
 	"smoke_screen": {"radius_m": "pos", "form_s": "nonneg", "duration_s": "pos", "offset_m?": "float"},
-	"brace": {"duration_s": "pos", "partial_damage_mult": "frac"},
+	"brace": {"duration_s": "pos", "partial_damage_mult?": "frac", "ricochet_add?": "frac"},   # either or both (ricochet_add: the live effect; partial_damage_mult: legacy, snapshot data); cross-check in _check_abilities_file
 	"ambush": {"arm_s": "nonneg", "duration_s": "pos", "first_shot_disp_mult": "pos", "needs_stationary?": "bool"},
 	"repair_aura": {"duration_s": "pos", "radius_m": "pos", "heal_frac_s": "pos", "needs_los?": "bool"},
 	"observe": {"duration_s": "pos", "sight_add_m": "pos", "needs_stationary?": "bool"},
@@ -4067,6 +4067,7 @@ const AI_ABILITY_CONDITIONS: Dictionary = {
 	"allies_hurt": {"missing_frac": "frac"},
 	"after_turn": {"turn_deg": "nonneg", "window_s": "nonneg", "reload_left_s": "nonneg"},
 	"front_shot": {"reload_left_s": "nonneg", "front_arc_deg": "pos"},
+	"front_threat": {"recent_s": "pos", "front_arc_deg": "pos"},
 	"shot_ready": {"reload_left_s": "nonneg"},
 	"hvap_needed": {"reload_left_s": "nonneg"},
 	"precise_shot": {"reload_left_s": "nonneg", "min_range_m": "nonneg"},
@@ -4123,6 +4124,8 @@ func _check_abilities_file(d: Dictionary, rel: String) -> void:
 			elif a.get("params") is Dictionary:
 				var schema: Dictionary = _ABILITY_PARAMS[id]
 				_check_obj(a["params"], schema, rel, path + ".params")
+				if id == "brace" and not (a["params"] as Dictionary).has("ricochet_add") and not (a["params"] as Dictionary).has("partial_damage_mult"):
+					_err(rel, path + ".params", "brace needs ricochet_add (or the legacy partial_damage_mult)")
 	var role_q: Variant = d.get("role_q")
 	if role_q is Dictionary:
 		for role: String in role_q:
@@ -5048,8 +5051,8 @@ func _check_items_file(d: Dictionary, rel: String) -> void:
 
 
 ## The three forms of a stat item (`kind` "stat"): a component (`price`), a combined item (`components` = two item ids + `recipe_price`) and a level item
-## (`from` = the lower level, `level` 2 / 3, `level_price`). Checks the form, `stats` (known stat names, `flat` / `pct` numbers, no `flat` on `damage_taken`, the
-## reserved names refused), `next` / `from` agreeing, the level numbers, a cap for every stat used, and that the `components` / `from` links have no loop.
+## (`from` = the lower level, `level` 2 / 3, `level_price`). Checks the form, `stats` (known stat names, `flat` / `pct` numbers, no `flat` on `damage_taken`, no
+## `pct` on `ricochet_own` / `ricochet_target`), `next` / `from` agreeing, the level numbers, a cap for every stat used, and that the `components` / `from` links have no loop.
 func _check_stat_item(it: Dictionary, all: Dictionary, caps: Variant, rel: String, path: String) -> void:
 	if not (it.get("passive") is bool and bool(it["passive"])):
 		_err(rel, path + ".passive", "a stat item must be passive: true (it works while carried and has no use)")
@@ -5106,9 +5109,6 @@ func _check_stat_item(it: Dictionary, all: Dictionary, caps: Variant, rel: Strin
 			_err(rel, path + ".stats", "needs at least one stat")
 		for stat: String in stats:
 			var spath := path + ".stats." + stat
-			if StatMods.RESERVED.has(stat):
-				_err(rel, spath, "'%s' is not implemented yet (task ricochet-chance)" % stat)
-				continue
 			if not StatMods.STATS.has(stat):
 				_err(rel, spath, "unknown stat '%s' (one of %s)" % [stat, ", ".join(StatMods.STATS)])
 				continue
@@ -5124,6 +5124,10 @@ func _check_stat_item(it: Dictionary, all: Dictionary, caps: Variant, rel: Strin
 				_err(rel, spath, "needs flat or pct")
 			if stat == "damage_taken" and e.has("flat"):
 				_err(rel, spath + ".flat", "damage_taken has no flat bonus (it is a multiplier: use pct)")
+			if StatMods.FLAT_ONLY.has(stat) and e.has("pct"):
+				_err(rel, spath + ".pct", "%s has no pct (flat points only: 0.04 = 4 points)" % stat)
+			if StatMods.FLAT_ONLY.has(stat) and e.get("flat") is float and float(e["flat"]) <= 0.0:
+				_err(rel, spath + ".flat", "%s needs a flat above 0 (points, 0.04 = 4 points)" % stat)
 			if not (caps is Dictionary) or not (caps as Dictionary).has(stat):
 				_err(rel, spath, "no cap for '%s' in items.json caps" % stat)
 	if _stat_item_loops(path.get_slice(".", 1), all):
@@ -5165,7 +5169,7 @@ func _stat_links(it: Dictionary) -> Array[String]:
 func _check_item_caps(caps: Dictionary, rel: String) -> void:
 	for stat: String in caps:
 		var path := "caps." + stat
-		if not StatMods.STATS.has(stat) and not StatMods.RESERVED.has(stat):
+		if not StatMods.STATS.has(stat):
 			_err(rel, path, "unknown stat '%s' (one of %s)" % [stat, ", ".join(StatMods.STATS)])
 			continue
 		if not _is_num(caps[stat]):

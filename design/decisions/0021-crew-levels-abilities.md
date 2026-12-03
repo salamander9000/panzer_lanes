@@ -41,3 +41,7 @@ Q stays shared per role. **E is per configuration** (from the E vocabulary in [R
 **Blinded is personal**: the blinded player can't see distant enemies even when teammates spot them, and its own
 spotting contribution drops; teammates are unaffected. The Relay crew skill is to be redefined
 ([ADR 0026](0026-roster-families-configurations.md)).
+
+## Status note (2026-12-03)
+Brace changed: no longer "less damage from partials", it is now **+25 ricochet points on front hits for 4 s** (David; [ADR 0050](0050-progression-overhaul.md),
+[progression_overhaul §7](../specs/progression_overhaul.md#7-abilities), as built: [Brace](../specs/progression_overhaul.md#brace)).

@@ -101,7 +101,7 @@ tank class that bigger guns reduce.
 - **One conditional rng draw** per AP / HEAT front hit, only when the chance is above 0 (no draw at 0, so existing
   seeds and hashes stay valid while the feature is off).
 - Everything that predicts a hit result shows or weighs the chance: the aim readout ("12 % bounce") (shown in the always-on reticle readout; ADR 0048 amendment 2026-12-03, corrected the same day), Alt plates,
-  threat cue, armour outline, and the bots (expected damage x (1 - chance) instead of refusing a predicted ricochet).
+  threat cue, armour outline, and the bots (expected damage x (1 - chance) instead of refusing a predicted ricochet). As built the armour outline, the threat cue and the sandbox readout do not show it (no room without a redesign; [prediction sites](#prediction-sites-hud), B-row in [BUGS](../BUGS.md)).
 - **Brace** (heavy Q): **+25 ricochet points for 4 s** (replaces today's "partial hits -25 %").
 
 ### 5. Items
@@ -1100,8 +1100,8 @@ Draft by the implementer; the UI and the bots' item plans are separate tasks. Th
   `ItemDef.price` of a stat item is its **full price**, derived once by `EconomyRules` (component price; recipe + components; level price + lower level), so worth,
   bounty and sale use it. Top-level `caps`. Items: the 11 components of 350, Spall liners I-III (400 / 700 / 1000, the damage-reduction item of
   [ADR 0052](../decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md), no recipe yet), Assault kit, Tank hunter's rounds and Tuned running gear
-  (recipe 300, level II 900 each). Hardened steel, Deflector plates, Better gunsight optics and Gun crew drill wait for `ricochet-chance`
-  (`ricochet_own` / `ricochet_target` are reserved names the validator refuses).
+  (recipe 300, level II 900 each). Hardened steel, Deflector plates, Better gunsight optics and Gun crew drill came with `ricochet-chance`
+  ([below](#ricochet-items); until then `ricochet_own` / `ricochet_target` were reserved names the validator refused).
 - **Layer** (`sim/tank/stat_mods.gd`, `StatMods`): built from the seat's sorted item ids, applied by `TankDef.compose(..., deployed, items)` **after the hull step, kit and
   engine and before `apply_crew`**, on the fresh copy (compose builds new data and a new `GunDef`; nothing shared is touched). Per stat and value: `(base + flat) * (1 + pct)`,
   then the cap against the tank's own value (positive: `min(new, base * (1 + cap))`; `reload` / `damage_taken` negative: `max(new, base * (1 + cap))`), never below 0.
@@ -1169,7 +1169,7 @@ Stage 1 (sim rule, draw, events, prediction outputs; items, Brace, HUD and bots 
 - **Pure helpers** (`Armour`, next to `resolve`, which is unchanged): `ricochet_chance(own, effective_mm, pen, optics, rules)` = `clamp(max(own * min(1, eff / pen) - optics, own * floor_frac), 0, max)`
   (0 when `own <= 0`; `pen <= 0` = no overmatch); `own_ricochet(def, rules, extra = 0.0)` = class chance + `TankDef.ricochet_add` + `extra`;
   `hit_ricochet_chance(res, pen, face, h_rad, ammo_kind, own, optics, rules)`: 0 for `he`, for a result that is already a geometric `ricochet`, and for a hit that is not a front hit.
-- **Fields for the item stage** (default 0, nothing sets them yet): `TankDef.ricochet_add` (own points from items, `ricochet_own`), `GunDef.ricochet_optics` (points removed from the target's chance,
+- **Fields** (default 0; Brace and the items below set them): `TankDef.ricochet_add` (own points from items, `ricochet_own`), `GunDef.ricochet_optics` (points removed from the target's chance,
   `ricochet_target`), `AbilityMods.ricochet_add` (Brace). No code copies a `TankDef` / `GunDef`: `TankDef.compose` builds new ones, so nothing had to be carried over.
 - **Draw** (`Shells._hit_tank`, direct hits only): after the pen spread draw, the damage spread draw and `Armour.resolve`, and only when the chance is above 0, **one** `state.rng.randf() < chance`; on a
   success the result becomes `ricochet`, damage `roundi(base_damage * ricochet_damage_mult * face_mult)` (0 today), before `Abilities.modify_damage` / `after_hit` and the crew XP, which see `ricochet`.
@@ -1186,3 +1186,62 @@ Stage 1 (sim rule, draw, events, prediction outputs; items, Brace, HUD and bots 
   4-run duel (`pz4h` vs `m4_75`, headon) shows `ricochets by cause: chance`.
 - **Tests**: `tests/sim/test_ricochet_chance.gd` (class lookup, front rule and the exact border, overmatch scaling and the half floor, optics, the cap, HE / geometric / splash / units / structures never,
   one draw, same seed same bounces, a statistical check, items / Brace / optics in the hit, predictions, the shipped keys and the validator).
+
+#### Brace
+
+Stage 2 (task `ricochet-chance`, sim + data; the bot condition and the HUD text are the other coders'). Heavy Q is now **+25 ricochet points for 4 s**: `data/abilities.json`
+`brace.params` = `{duration_s: 4, ricochet_add: 0.25}` (the `partial_damage_mult` key is gone from the live data). `AbilityMods.compute` sets `m.ricochet_add = max(m.ricochet_add,
+params.ricochet_add)` (strongest-of: a second Brace status does not add to the first); `Armour.own_ricochet` adds it to the class chance and the item points, the overall maximum
+0.45 and the optics floor then apply in `Armour.ricochet_chance` as for any hit. `Shells._hit_tank`, `Armour.expected_vs_tank` / `expected_per_face` and `ShotPreview.predict_hit`
+already read `target.mods.ricochet_add` (stage 1), so the draw and every prediction show it. Damage results are no longer scaled by Brace (a splash never drew a ricochet, so
+a braced tank takes the same splash).
+**Legacy path**: `AbilityMods` still reads `partial_damage_mult` when the key is present (`Abilities.modify_damage`, partials x0.75), commented `legacy (snapshot data)`:
+`tests/fixtures/data_snapshot/abilities.json` keeps the old params and the two stagger hashes in `test_match_bot.gd` run on it; remove the branch with the other old paths.
+**Validator** (`DataDB._ABILITY_PARAMS.brace`): `duration_s` plus `ricochet_add` (fraction, optional) and / or `partial_damage_mult` (fraction, optional); one of the two is required.
+The AI condition `front_threat` {`recent_s`, `front_arc_deg`} has its schema line in `AI_ABILITY_CONDITIONS`.
+
+#### Ricochet items
+
+`StatMods` implements `ricochet_own` (added to `TankDef.ricochet_add` of the composed def) and `ricochet_target` (added to `GunDef.ricochet_optics` of the composed gun; the deployed
+def goes through the same compose, so the deployed gun has it too); `StatMods.RESERVED` is gone, both are in `STATS`. **Flat only** (`StatMods.FLAT_ONLY`: a `pct` is a validator
+error), values are fractions of chance (0.04 = 4 points). **Absolute caps** (`StatMods.ABSOLUTE`, the one exception to the relative cap rule because the tank's own value is 0):
+`new = clamp(base + flat, 0, cap)`; `caps.ricochet_own` 0.15, `caps.ricochet_target` 0.10 in `data/items.json` (estimated). The overall chance maximum stays in armour.json.
+Items (all estimated; component 350, recipe 300, level II 900 over level I like the others):
+
+| Id | Form | Effect |
+|---|---|---|
+| `deflector_plates` | component | `ricochet_own` +0.04 |
+| `gunsight_optics` ("Better gunsight optics") | component | `ricochet_target` +0.04 |
+| `hardened_steel` / `hardened_steel_2` | `extra_plating` + `deflector_plates` / level II | armour +10 % / +16 %, `ricochet_own` +0.06 / +0.10 |
+| `gun_crew_drill` / `gun_crew_drill_2` | `ready_rack` + `gunsight_optics` / level II | reload -8 % / -13 %, `ricochet_target` +0.06 / +0.10 |
+
+The draft's "the gun settles 15 % faster" is **not built**: `StatMods` has no stat for the aim settle / bloom recovery and none was invented (open: a design decision).
+Tests: `tests/sim/test_ricochet_items.gd` (stat layer, absolute caps, validator, the hit and prediction with items and Brace, determinism, recipes, the shipped numbers).
+**Hashes**: `GOLDEN_SPREAD_ZERO_HASH`, the stagger hashes and `PINNED_HASH` (live data, the 60 s all-bot match) did not move with the Brace and item data (checked with `test_match_bot`: 31 pass).
+
+#### Prediction sites (HUD)
+
+Every place that predicts a hit shows the ricochet chance from the sim's prediction (`ricochet_chance` of `Armour.expected*` / `ShotPreview.predict_hit`), in whole percent, **only above 0** (data without the table looks exactly as before). The view holds no rule: `game/` prints what the sim returns. Texts are data (`data/view/hud.json`, `hud_layout.json`).
+
+| Site | What it shows |
+|---|---|
+| Reticle readout (`SpreadPreview.result_text`, `spread_preview.texts.bounce`) | the suffix `" · %d %% bounce"` after a pen / partial / chip number: `PEN 118 % · 96 · 12 % bounce`, `74 % · 31 · 10 % bounce`, `CHIP · 6 · 45 % bounce`. A geometric `RICOCHET` keeps its text; units and structures have chance 0 (no suffix). Colour and place unchanged; the text is rebuilt when the chance changes (`Hud._aim_key_of`, now a `Vector4i`). |
+| Alt plate (`InfoPlates.content`, `info_plates.bounce_label` / `bounce_format`) | a third group on the PEN / DMG row, `BNC 14 %`: an **ally's own** front chance (class + items + Brace), an **enemy's** front chance **against your gun** (round, optics, its Brace; square-on). Absent at 0. |
+| Own stats in the tank cluster (`TankCluster._poll_stats`, `cluster.stats.labels.bounce`) | the same `BNC 20 %` part between DMG and speed, the own chance (Brace included). |
+| `TankStats.of` | `bounce` (what the plate shows), `bounce_own`, and per face `bounce` (your gun against that face square-on; 0 off the front). |
+| Sandbox tank readout (`SandboxSettings.tank_readout`) | **unchanged**: a bounce line (even folded into the armour line) makes the pause menu overflow its band at 1080p (`test_ui_pixels`), and the Alt plate and the cluster stats already show the chance. Nothing else in the sandbox predicts a hit. |
+| Hit log (`HitFeedback.log_line`, `hit_marker.texts.bounce`) | a ricochet with event `cause` `chance` reads `BOUNCE`, a geometric one `RICOCHET`. The floating marker, effects, camera kick and sounds are the same ricochet cue for both. |
+| Shop Items tab / Alt "ITEM BONUSES" (`ShopModel.effect_parts`, `shop.items.effects`) | `ricochet_own` `+4 % own bounce`, `ricochet_target` `-4 % target bounce` (`flat_scale` 100 / -100: the stats are fractions, the target stat takes points off the tanks you hit); item slot short names Deflect / Optics / Steel / Drill (`cluster.items.short_names`). |
+| Armour outline, threat cue | **unchanged**: they classify what a hit does (pen / partial / none, severity) and a bounce chance changes none of that; the outline is coloured strips without text and the cue a chevron, so there is no place for a percentage without a redesign. |
+
+#### Bots
+
+Stage 2 (task `ricochet-chance`, `sim/ai/` + `data/ai/abilities.json`); details in [ai_and_balance "Bots and the ricochet chance"](ai_and_balance.md#bots-and-the-ricochet-chance-progression-overhaul-step-2).
+
+- `DuelBot._evaluate` / `_with_lob` return `ricochet_chance` and a `hit_dmg` of `damage x (1 - ricochet_chance)`; the fire gate, `_best_frac` and the flank gain read it, so a front shot on a
+  tank with a chance is worth less (HE and wave units never have a chance). `result` stays the plate's geometric result: a predicted `ricochet` is refused as before, a chance bounce never is.
+- The target's own chance is read like the HUD shows it: class and items from its def, its Brace points copied from the visible enemy onto the bot's ghost (`_see_target_mods`); my own Brace
+  counts in the angling score (`_prepare_self_ghost`). No rng.
+- Brace: `data/ai/abilities.json` `brace` = `{when: front_threat, recent_s: 2.0, front_arc_deg: 35}` (first guesses, `estimated`); `BotAbilities` `front_threat`: the nearest visible enemy is in
+  fire range within `front_arc_deg` of the bot's heading and the bot was hit, or an enemy in sight was seen firing, within `recent_s`.
+- Chance keys absent: every `hit_dmg` is the old value (x 1.0), so the stagger hashes and `GOLDEN_SPREAD_ZERO_HASH` do not move.

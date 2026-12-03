@@ -402,8 +402,10 @@ may name `next`; the validator checks that `from` and `next` agree, that the lin
 item. Stats (closed list, `StatMods.STATS`): `armour` (mm, every face plate and the roof), `hp` (max hp, rounded with `roundi`, at least 1), `pen` (mm, every round of the gun),
 `damage` (gun damage per hit, before the round's `damage_mult`), `speed` (m/s on the top forward speed; reverse speed and acceleration scale by the same ratio), `traverse`
 (deg/s, turret), `hull_turn` (deg/s on the standing turn rate; the moving rate scales by the same ratio), `reload` (s; a negative `pct` = faster), `shell_speed` (m/s),
-`damage_taken` (multiplier on the damage the tank takes after the armour result and face multiplier, `pct` only: -0.20 = 20 % less). `ricochet_own` / `ricochet_target` are reserved:
-the validator refuses them (task `ricochet-chance`).
+`damage_taken` (multiplier on the damage the tank takes after the armour result and face multiplier, `pct` only: -0.20 = 20 % less), `ricochet_own` (points added to the tank's own
+ricochet chance on front hits) and `ricochet_target` (points removed from the chance of the tank this gun hits): both **flat only** (a `pct` is a validator error), fractions (0.04 =
+4 points), and their `caps` are the exception: **absolute** points (`caps.ricochet_own` 0.15 = at most 15 points in total, clamped to [0, cap]), not relative to the tank's own value (0).
+The overall maximum chance stays in `rules/armour.json` (`ricochet_chance_max`).
 **Order and caps:** per stat, `new = (base + sum of flat) * (1 + sum of pct)` over all carried stat items, then limited by `caps[stat]` against the tank's own value `base`:
 `caps` = `{stat: number}`, `+0.30` = at most 30 % more (`min(new, base * 1.30)`), `-0.20` (`reload`, `damage_taken`: a negative number above -1) = at most 20 % less
 (`max(new, base * 0.80)`); a cap is required for every stat an item uses, positive for the others. The cap is checked per value (each face, each round). A stat item is carried
@@ -500,8 +502,8 @@ optional for the loader (a data dir without them just has no abilities). Accesso
 | `statuses.smoke` | obj | `inside_sight_m`: two tanks in the same cloud see each other only this close |
 
 Params of the implemented abilities (the code knows these ids; `needs_*` flags optional): `sprint` {duration_s, fwd_rev_speed_mult,
-accel_mult, no_fire}; `smoke_screen` / `smoke_dischargers` {radius_m, form_s, duration_s, offset_m}; `smoke_shell` {range_m, radius_m, form_s, duration_s}; `brace` {duration_s,
-partial_damage_mult}; `ambush` {arm_s, duration_s, first_shot_disp_mult, needs_stationary}; `repair_aura` {duration_s, radius_m,
+accel_mult, no_fire}; `smoke_screen` / `smoke_dischargers` {radius_m, form_s, duration_s, offset_m}; `smoke_shell` {range_m, radius_m, form_s, duration_s}; `brace` {duration_s, ricochet_add (fraction:
++0.25 = +25 ricochet points on front hits while it runs); the legacy `partial_damage_mult` (fraction, `partial` hits x) is still accepted, either or both, one required)}; `ambush` {arm_s, duration_s, first_shot_disp_mult, needs_stationary}; `repair_aura` {duration_s, radius_m,
 heal_frac_s (of the recipient's max HP per second), needs_los}; `observe` {duration_s, sight_add_m, needs_stationary};
 `stabilizer` / `moving_fire` {duration_s, moving_disp_mult, recovery_mult}; `quick_lay` {duration_s, recovery_mult};
 `vision_port_shot` {window_s, disp_mult, on_front_hit: "blinded"}; `precision_shot` {window_s, disp_mult}; `hvap` {window_s,
@@ -525,7 +527,7 @@ implemented skills below max rank, sorted by id.
 **`ai/abilities.json`** (id `abilities`): `rules.<ability id>` = `{when, ...}`; `when` is one of `retreating` {hp_frac},
 `taking_fire` {recent_s}, `holding_still`, `allies_hurt` {missing_frac}, `after_turn` {turn_deg, window_s, reload_left_s},
 `front_shot` {reload_left_s, front_arc_deg}, `shot_ready` {reload_left_s}, `moving_shot` {reload_left_s}, `watching`, `never`, and since 2.6
-`withdrawing` {hp_frac, recent_s, min_goal_m} (retreating, or crossing open ground to a spot under fire: hit, or an enemy in sight seen firing, within `recent_s`), `hit_recently` {recent_s},
+`withdrawing` {hp_frac, recent_s, min_goal_m} (retreating, or crossing open ground to a spot under fire: hit, or an enemy in sight seen firing, within `recent_s`), `hit_recently` {recent_s}, `front_threat` {recent_s, front_arc_deg} (the nearest visible enemy in fire range lies within `front_arc_deg` of the bot's hull forward, and the bot was hit or an enemy in sight fired within `recent_s`; Brace),
 `holding_spot`, `hvap_needed` {reload_left_s}, `precise_shot` {reload_left_s, min_range_m}, `advancing` {reload_left_s},
 `screening` {hp_frac, recent_s, reload_min_s, place_frac} (the aimed Smoke Shell: an enemy in sight and retreating / hp below `hp_frac`, or hit within `recent_s` with more than `reload_min_s` of reload left; thrown `place_frac` of the way to the enemy)
 (the bots implement the conditions, [table with the exact meaning](../design/specs/ai_and_balance.md#sandbox-bots-26-behaviour);

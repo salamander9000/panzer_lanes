@@ -20,8 +20,8 @@
     },
     "brace": {
       "name": "Brace", "slot": "Q", "effect": "buff", "implemented": true, "cooldown_s": 25,
-      "params": {"duration_s": 4, "partial_damage_mult": 0.75},
-      "note": "Heavy Q. Partial penetrations deal less damage; full pens, chips and ricochets are unchanged."
+      "params": {"duration_s": 4, "ricochet_add": 0.25},
+      "note": "Heavy Q. +25 % ricochet chance on front hits for 4 s (added to the tank's own chance, the overall cap in rules/armour.json still applies); damage results are not scaled."
     },
     "ambush": {
       "name": "Ambush", "slot": "Q", "effect": "ambush", "implemented": true, "cooldown_s": 28,

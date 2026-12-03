@@ -15,13 +15,21 @@ extends RefCounted
 ## per hit before the round's multiplier), `speed` (m/s on the forward top speed; the reverse top speed and the acceleration scale by the same
 ## ratio), `traverse` (deg/s of the turret traverse), `hull_turn` (deg/s on the standing turn rate; the moving turn rate scales by the same
 ## ratio), `reload` (s; a negative pct = faster), `shell_speed` (m/s), `damage_taken` (a multiplier on the damage the tank takes,
-## [member TankDef.damage_taken_mult]; pct only, a negative pct = less damage). `ricochet_own` / `ricochet_target` are reserved names
-## (task ricochet-chance): the validator refuses an item that uses them, [method apply] ignores them.
+## [member TankDef.damage_taken_mult]; pct only, a negative pct = less damage), `ricochet_own` (fraction of ricochet chance, 0.04 = 4 points; flat
+## only: added to [member TankDef.ricochet_add], the tank's own chance against front hits) and `ricochet_target` (flat only: added to
+## [member GunDef.ricochet_optics], the points removed from the chance of the tank this gun hits).
+##
+## **The two ricochet stats are the exception to the cap rule** ([constant ABSOLUTE]): the tank's own value is 0, so their cap is an **absolute**
+## amount of points, not relative to the base: `new = clamp(base + flat, 0, cap)` (`caps.ricochet_own` 0.15 = at most 15 points). The overall
+## maximum chance (`rules/armour.json` `ricochet_chance_max`) and the floor still apply where the chance is drawn ([method Armour.ricochet_chance]).
 
 ## The stats an item may change.
-const STATS: Array[String] = ["armour", "hp", "pen", "damage", "speed", "traverse", "hull_turn", "reload", "shell_speed", "damage_taken"]
-## Known to the validator but not implemented (a later task): an item using one is refused.
-const RESERVED: Array[String] = ["ricochet_own", "ricochet_target"]
+const STATS: Array[String] = ["armour", "hp", "pen", "damage", "speed", "traverse", "hull_turn", "reload", "shell_speed", "damage_taken",
+		"ricochet_own", "ricochet_target"]
+## Stats with a flat bonus only (a `pct` on them is a validator error): `damage_taken` is pct only (see the validator), these two flat only.
+const FLAT_ONLY: Array[String] = ["ricochet_own", "ricochet_target"]
+## Stats whose cap is an absolute amount (points), not a change relative to the tank's own value.
+const ABSOLUTE: Array[String] = ["ricochet_own", "ricochet_target"]
 ## Stats whose cap is a negative number (less is better): `reload`, `damage_taken`.
 const NEGATIVE: Array[String] = ["reload", "damage_taken"]
 
@@ -76,7 +84,10 @@ func modified(stat: String, base: float, flat_scale: float = 1.0) -> float:
 	var v := (base + float(flat.get(stat, 0.0)) * flat_scale) * (1.0 + float(pct.get(stat, 0.0)))
 	if caps.has(stat):
 		var c := float(caps[stat])
-		v = minf(v, base * (1.0 + c)) if c >= 0.0 else maxf(v, base * (1.0 + c))
+		if ABSOLUTE.has(stat):
+			v = minf(v, c)
+		else:
+			v = minf(v, base * (1.0 + c)) if c >= 0.0 else maxf(v, base * (1.0 + c))
 	return maxf(v, 0.0)
 
 
@@ -106,6 +117,8 @@ func apply(d: TankDef) -> void:
 		d.turn_moving_rad_s *= ratio
 	if has("damage_taken"):
 		d.damage_taken_mult = modified("damage_taken", d.damage_taken_mult)
+	if has("ricochet_own"):
+		d.ricochet_add = modified("ricochet_own", d.ricochet_add)
 	var g := d.gun
 	if g == null:
 		return
@@ -115,6 +128,8 @@ func apply(d: TankDef) -> void:
 		g.damage = modified("damage", g.damage)
 	if has("shell_speed"):
 		g.shell_speed_mps = modified("shell_speed", g.shell_speed_mps)
+	if has("ricochet_target"):
+		g.ricochet_optics = modified("ricochet_target", g.ricochet_optics)
 	if has("pen"):
 		g.pen_add_mm = float(flat.get("pen", 0.0))
 		g.pen_pct = float(pct.get("pen", 0.0))
