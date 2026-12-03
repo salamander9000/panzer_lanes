@@ -316,18 +316,54 @@ static func resolve(pen: float, face_mm: float, slope_rad: float, h_rad: float, 
 		"damage": roundi(base_damage * mult * fm), "face_mult": fm}
 
 
+## The **ricochet chance** (ADR 0050, progression overhaul section 4) from its parts, a fraction; pure, no rng. [param own] = the target's own chance
+## ([method own_ricochet]), [param effective_mm] / [param pen] the overmatch ratio of the hit (`min(1, effective_mm / pen)`, 1 when `pen <= 0`),
+## [param optics] the attacker's points removed ([member GunDef.ricochet_optics]):
+## `clamp(max(own * min(1, eff / pen) - optics, own * floor_frac), 0, max)` with the floor and the cap from [param rules]. 0 when `own <= 0`.
+static func ricochet_chance(own: float, effective_mm: float, pen: float, optics: float, rules: ArmourRules) -> float:
+	if own <= 0.0:
+		return 0.0
+	var overmatch := 1.0 if pen <= 0.0 else minf(1.0, effective_mm / pen)
+	var chance := maxf(own * overmatch - optics, own * rules.ricochet_chance_floor_frac)
+	return clampf(chance, 0.0, rules.ricochet_chance_max)
+
+
+## The own ricochet chance of [param def]: its class chance ([method ArmourRules.class_chance] of its role and `casemate`) + the item points
+## ([member TankDef.ricochet_add]) + [param extra] (running statuses: [member AbilityMods.ricochet_add], Brace). 0 when the rules have no class table
+## and nothing is added (the feature is off); the sum may be below 0 only if a caller passes a negative extra.
+static func own_ricochet(def: TankDef, rules: ArmourRules, extra: float = 0.0) -> float:
+	return rules.class_chance(def.role, def.casemate) + def.ricochet_add + extra
+
+
+## The chance that the hit described by [param res] (a [method resolve] result, **before** any ricochet draw) bounces: 0 for an `he` round, for a
+## result that is already a geometric `ricochet`, and for a hit that does not count as a front hit ([method ArmourRules.counts_as_front] of
+## [param face] and [param h_rad]: square side / rear and the roof); else [method ricochet_chance] with `res.effective_mm`, the drawn / nominal
+## [param pen], [param own] and [param optics]. [param ammo_kind] is the round **kind**.
+static func hit_ricochet_chance(res: Dictionary, pen: float, face: String, h_rad: float, ammo_kind: String, own: float,
+		optics: float, rules: ArmourRules) -> float:
+	if ammo_kind == "he" or str(res["result"]) == "ricochet" or not rules.counts_as_front(face, h_rad):
+		return 0.0
+	return ricochet_chance(own, float(res["effective_mm"]), pen, optics, rules)
+
+
 ## What a shot of [param gun] would do at [param distance_m] to [param face] of [param tank] (one armour set for hull and
 ## turret, ADR 0023) with impact angle [param h_rad]; same dictionary as [method resolve], face multiplier included. [param distance_m] is
 ## unused (penetration is flat, ADR 0045), kept for the callers.
 ## [param ammo] is a **round id** of the gun, "" = the loaded round (`default_ammo`); the armour rule gets its kind. For the HUD and bots. The `damage`
 ## includes the target's stat item `damage_taken` ([member TankDef.damage_taken_mult]).
+## The dictionary gains `ricochet_chance` (the chance that this shot bounces off the tank's front, [method hit_ricochet_chance] with the round's nominal pen,
+## `gun.ricochet_optics` and [method own_ricochet] of [param tank] + [param own_extra] (running statuses such as Brace; [method expected_vs_tank] passes
+## the target's); 0 for a square side / rear / roof, HE and a geometric `ricochet`). `damage` stays the damage **if the shot does not bounce**.
 static func expected(gun: GunDef, _distance_m: float, tank: TankDef, face: String, h_rad: float,
-		rules: ArmourRules, ammo: String = "") -> Dictionary:
+		rules: ArmourRules, ammo: String = "", own_extra: float = 0.0) -> Dictionary:
 	var round_id := gun.default_ammo if ammo == "" else ammo
 	var plate := tank.plate(face)
-	var res := resolve(gun.pen_of(round_id), plate.x, plate.y, h_rad, gun.base_damage(round_id), rules, face, gun.kind_of(round_id))
+	var pen := gun.pen_of(round_id)
+	var kind := gun.kind_of(round_id)
+	var res := resolve(pen, plate.x, plate.y, h_rad, gun.base_damage(round_id), rules, face, kind)
 	if tank.damage_taken_mult != 1.0:   # stat item `damage_taken`: what the target takes (Brace and the other statuses are not applied here)
 		res["damage"] = roundi(float(res["damage"]) * tank.damage_taken_mult)
+	res["ricochet_chance"] = hit_ricochet_chance(res, pen, face, h_rad, kind, own_ricochet(tank, rules, own_extra), gun.ricochet_optics, rules)
 	return res
 
 
@@ -337,7 +373,7 @@ static func expected(gun: GunDef, _distance_m: float, tank: TankDef, face: Strin
 ## hull. The line goes from [param shooter_pos] to [param aim_at] (default: the hull centre `target.pos`); face and angle
 ## come from [method face_hit] on the hull's box. Returns `{hit: false}`
 ## when the line misses, else `{hit: true, part, face, h, distance, point, turret_share, hit_chance, result, effective_mm, theta,
-## r, damage}` (`distance` = flight distance to the entry point; `turret_share` = [method ShellAim.turret_share] with the
+## r, damage, ricochet_chance}` (`ricochet_chance`: see [method expected], with the target's Brace points `target.mods.ricochet_add`; `distance` = flight distance to the entry point; `turret_share` = [method ShellAim.turret_share] with the
 ## gun's base dispersion, the share of standing shots that stray up into the turret instead; informational, not
 ## folded into `damage`; 0 unless [param sim_rules] is given; `hit_chance` = [method ShellAim.hit_chance], the share of
 ## standing shots that land on a part that can be hit at all, the number the bots multiply the damage with; 1 unless
@@ -351,7 +387,7 @@ static func expected_vs_tank(gun: GunDef, shooter_pos: Vector2, target: TankStat
 	if not fh["hit"]:
 		return {"hit": false}
 	var distance := shooter_pos.distance_to(fh["point"])
-	var out := expected(gun, distance, target.def, fh["face"], fh["h"], rules, ammo)
+	var out := expected(gun, distance, target.def, fh["face"], fh["h"], rules, ammo, target.mods.ricochet_add)
 	out["hit"] = true
 	out["part"] = "hull"
 	out["face"] = fh["face"]
@@ -369,8 +405,9 @@ static func expected_vs_tank(gun: GunDef, shooter_pos: Vector2, target: TankStat
 
 
 ## For the HUD armour outline: what the gun would do to every face of [param target] as seen from
-## [param shooter_pos]. Returns `{part: {face: {visible, h, result, effective_mm, theta, r, damage}}}` for part
-## `hull` and, unless the target is a casemate, `turret`; faces are `front` / `side` / `rear`. Both parts are listed so the
+## [param shooter_pos]. Returns `{part: {face: {visible, h, result, effective_mm, theta, r, damage, ricochet_chance}}}` for part
+## `hull` and, unless the target is a casemate, `turret`; faces are `front` / `side` / `rear`; each entry also has `ricochet_chance` (see [method expected]: a face turned away
+## (`visible` false) or seen square shows 0, a front or glancing face the chance, Brace included). Both parts are listed so the
 ## HUD can show the turret too, although under ADR 0015 the hull is the main target (a shot hits the turret only when it
 ## strays up or arcs in, see [method expected_vs_tank]). `side` is the side facing the shooter;
 ## a face with `visible` false points away from the shooter (h is then 90 deg and the numbers are for a grazing
@@ -391,8 +428,10 @@ static func expected_per_face(gun: GunDef, shooter_pos: Vector2, target: TankSta
 		for face: String in ["front", "side", "rear"]:
 			var dot := to_shooter.dot(normals[face])
 			var h := acos(clampf(dot, 0.0, 1.0))
-			var e := expected(gun, distance, target.def, face, h, rules, ammo)
+			var e := expected(gun, distance, target.def, face, h, rules, ammo, target.mods.ricochet_add)
 			e["visible"] = dot > 0.0
+			if dot <= 0.0:   # a face turned away cannot be hit: no chance (its h of 90 deg would count as glancing)
+				e["ricochet_chance"] = 0.0
 			e["h"] = h
 			out[part][face] = e
 	return out

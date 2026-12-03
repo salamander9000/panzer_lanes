@@ -1151,3 +1151,38 @@ Draft by the implementer; the UI and the bots' item plans are separate tasks. Th
   tank the bot waits for (`BotShopper._save_cost`), from the first tick. Consumables keep the normal rule. Batch (4 runs 3v3 lanes_02 light short 15 min, seed 1): 24 of 24 seats reach tier 2
   (mean first tier-2 time 584 s, median 559 s; before: 18 of 24 with stat items), but stat items nearly vanish (1 bought in 24 seats), because a bot always has a next plan tank to
   save for. The bot items need a softer rule (e.g. reserve only for the next tank of tiers 1-2, or only within a gold window of it) in the balance step.
+
+### Step 2 ricochet-chance (2026-12-03)
+
+#### Rule, draw and events
+
+Stage 1 (sim rule, draw, events, prediction outputs; items, Brace, HUD and bots are later stages). [Section 4](#4-ricochet-chance) is the rule; as built:
+
+- **Data** (`rules/armour.json`, all optional, **absent = off**: empty table, chance always 0, no draw, so data without the keys keeps every hash; fractions, 0.20 = 20 %):
+  `ricochet_chance_by_class` {heavy 0.20, td_casemate 0.15, medium 0.10, light 0.05, td 0.05, support 0.10}, `ricochet_chance_floor_frac` 0.5, `ricochet_chance_max` 0.45. `support` (the
+  engineer / howitzer configurations) is not in David's table: 0.10 is an assumption, listed in `estimated` with the rest. Validator: table keys = `DataDB.ROLES` + `td_casemate`, values and
+  the two scalars in [0, 1]. `ArmourRules` reads them (`ricochet_chance_by_class`, `ricochet_chance_floor_frac`, `ricochet_chance_max`).
+- **Class** (`ArmourRules.class_chance(role, casemate)`): key `<role>_casemate` when the tank is a casemate and the table has it (the casemate TD), else the role (a casemate heavy, the
+  Brummbaer, is a heavy); 0 when the table has no such key.
+- **Front** (`ArmourRules.counts_as_front(face, h_rad)`): the front face, or a side / rear hit at or above `face_bonus_max_angle_rad`; the exact cases `face_mult` gives the front multiplier
+  (`face_mult` now calls it, behaviour unchanged). Square side / rear and the roof: never.
+- **Pure helpers** (`Armour`, next to `resolve`, which is unchanged): `ricochet_chance(own, effective_mm, pen, optics, rules)` = `clamp(max(own * min(1, eff / pen) - optics, own * floor_frac), 0, max)`
+  (0 when `own <= 0`; `pen <= 0` = no overmatch); `own_ricochet(def, rules, extra = 0.0)` = class chance + `TankDef.ricochet_add` + `extra`;
+  `hit_ricochet_chance(res, pen, face, h_rad, ammo_kind, own, optics, rules)`: 0 for `he`, for a result that is already a geometric `ricochet`, and for a hit that is not a front hit.
+- **Fields for the item stage** (default 0, nothing sets them yet): `TankDef.ricochet_add` (own points from items, `ricochet_own`), `GunDef.ricochet_optics` (points removed from the target's chance,
+  `ricochet_target`), `AbilityMods.ricochet_add` (Brace). No code copies a `TankDef` / `GunDef`: `TankDef.compose` builds new ones, so nothing had to be carried over.
+- **Draw** (`Shells._hit_tank`, direct hits only): after the pen spread draw, the damage spread draw and `Armour.resolve`, and only when the chance is above 0, **one** `state.rng.randf() < chance`; on a
+  success the result becomes `ricochet`, damage `roundi(base_damage * ricochet_damage_mult * face_mult)` (0 today), before `Abilities.modify_damage` / `after_hit` and the crew XP, which see `ricochet`.
+  The chance uses the **drawn** pen and `res.effective_mm`; `own` = class + `def.ricochet_add` + the target's `mods.ricochet_add`; `optics` = the shooter's gun `ricochet_optics`. A geometric
+  `ricochet` from `resolve` is decided first and makes no draw. HE (direct or splash), splash (no draws at all), wave units and structures (`_damage_unit`: no class) never draw.
+- **Events**: `shell_hit` on a tank gains `ricochet_chance` (the chance that applied, 0.0 when none) and, on a ricochet, `cause` `geometric` (the angle rule) or `chance` (the draw). A wave unit /
+  structure `shell_hit` gains `ricochet_chance` 0.0 and `cause: "geometric"` on a ricochet. `splash_hit` unchanged. Events are not in the state hash. `tools/duel_batch.gd` already counts
+  `ricochet_by_cause` from `cause` (a ricochet without one counted as `geometric`): no change needed.
+- **Predictions** (sim only): `Armour.expected(..., own_extra = 0.0)` gains `ricochet_chance` (the round's nominal pen, `gun.ricochet_optics`, `own_ricochet(tank, rules, own_extra)`); `damage` stays the
+  damage if the shot does not bounce. `expected_vs_tank` and `expected_per_face` pass `target.mods.ricochet_add` (Brace shows); `expected_per_face` shows 0 for a face turned away (`visible`
+  false: its h of 90 deg would count as glancing), a glancing visible side shows the chance. `ShotPreview.predict_hit` gains `ricochet_chance` (the shooter's prepared round, target mods and the
+  shooter's optics included); `predict_unit_hit` / `predict_structure_hit` (`_unit_result`) 0.0.
+- **Hashes**: `GOLDEN_SPREAD_ZERO_HASH` and the stagger hashes (snapshot, no keys) unchanged. `PINNED_HASH` (live data, the table on) **did not move**: the 60 s all-bot match has no AP / HEAT front hit on a tank, so no draw is made (checked: `test_pinned_match_hash` passes unchanged). A
+  4-run duel (`pz4h` vs `m4_75`, headon) shows `ricochets by cause: chance`.
+- **Tests**: `tests/sim/test_ricochet_chance.gd` (class lookup, front rule and the exact border, overmatch scaling and the half floor, optics, the cap, HE / geometric / splash / units / structures never,
+  one draw, same seed same bounces, a statistical check, items / Brace / optics in the hit, predictions, the shipped keys and the validator).

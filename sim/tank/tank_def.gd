@@ -91,6 +91,9 @@ var regen_frac_s: float = 0.0
 ## Multiplier on the damage this tank takes on a hit (stat item `damage_taken`, [StatMods]); 1 = none. Applied after the armour result and the face
 ## multiplier, next to Brace ([method Shells._hit_tank], and the damage predictions).
 var damage_taken_mult: float = 1.0
+## Own ricochet points from stat items (fraction, 0.05 = 5 points; item stat `ricochet_own`, [StatMods], filled by the match-items stage): added to the
+## class chance ([method ArmourRules.class_chance]) in [method Armour.own_ricochet]. 0 = none.
+var ricochet_add: float = 0.0
 ## Ability id -> extra seconds of its duration / window from the crew (Drill); see [method Abilities.prep_bonus_s].
 var prep_add_s: Dictionary = {}
 

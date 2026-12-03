@@ -121,6 +121,16 @@ damage base, is scaled by `1 + uniform(-f, f)`, drawn from the match rng after t
 0 makes no draw, so a match is byte-identical to one without the key); the face multiplier comes after the damage draw.
 `tools/batch.sh --pen-spread / --damage-spread` override them per batch.
 
+Ricochet chance ([ADR 0050](../design/decisions/0050-progression-overhaul.md), [progression overhaul section 4](../design/specs/progression_overhaul.md#4-ricochet-chance);
+all optional and **absent = the feature is off**: no chance, no rng draw, hashes as before; all values are fractions, 0.20 = 20 %; named so they are not
+confused with the geometric `ricochet_deg` / `overmatch_ratio`): `ricochet_chance_by_class` (object class -> 0..1; classes = the roles
+`scout` / `light` / `medium` / `heavy` / `td` / `support` plus `td_casemate`, the casemate TD; a casemate of another role, the Brummbär, uses its role's value;
+a class that is not listed has 0; shipped: heavy 0.20, `td_casemate` 0.15, medium 0.10, light 0.05, td 0.05, support 0.10, all estimated, David's first guesses
+except `support`, which is an assumption), `ricochet_chance_floor_frac` (0..1, default 0.5: the chance never drops below this share of the tank's own chance) and
+`ricochet_chance_max` (0..1, default 0.45: the cap). A hit on the **front** (the front face, or a side / rear hit at or above `face_bonus_max_angle_deg`) of an AP /
+HEAT shell that did not already bounce geometrically ricochets with `clamp(max(own * min(1, effective_mm / pen) - optics, own * floor_frac), 0, max)`, `own` =
+class + item points + Brace; HE never, wave units and structures never. Rule and draw order: [progression overhaul "Step 2"](../design/specs/progression_overhaul.md#step-2-ricochet-chance-2026-12-03).
+
 ### `tanks/<side>/<id>.json` and families  (`<side>` = `germany` | `allies`)
 
 | Key | Type | Meaning |

@@ -96,6 +96,9 @@ const _ARMOUR_RULES_SCHEMA: Dictionary = {
 	"face_damage_mult": {"front": "pos", "side": "pos", "rear": "pos", "roof": "pos"},
 	"pen_spread_frac?": "frac",
 	"damage_spread_frac?": "frac",
+	"ricochet_chance_by_class?": "obj",   # class -> chance 0..1: _check_armour_rules
+	"ricochet_chance_floor_frac?": "frac",
+	"ricochet_chance_max?": "frac",
 	"ricochet_damage_mult": "frac",
 	"damage_curve": "arr",   # list of [r, mult] pairs: _check_armour_rules
 	"chip_mult": "frac",
@@ -3185,8 +3188,18 @@ static func _elevation_ok(deg: float) -> bool:
 
 ## `rules/armour.json` cross-checks: the face bonus angle is at most 90 degrees; `damage_curve` (ADR 0032) is a list of
 ## `[r, mult]` pairs, `r` strictly descending, the first `r` exactly 1.0, every `mult` in (0, 1] and not above the one before (the damage
-## never rises as the penetration ratio falls), and `chip_mult` is below the last `mult` (a chip is worse than the worst partial).
+## never rises as the penetration ratio falls), and `chip_mult` is below the last `mult` (a chip is worse than the worst partial); the optional
+## `ricochet_chance_by_class` (ADR 0050) has keys from `ROLES` plus `td_casemate` and values in [0, 1].
 func _check_armour_rules(d: Dictionary, rel: String) -> void:
+	var by_class: Variant = d.get("ricochet_chance_by_class")
+	if by_class is Dictionary:
+		for key: Variant in (by_class as Dictionary):
+			var path := "ricochet_chance_by_class." + str(key)
+			if not (ROLES.has(str(key)) or str(key) == "td_casemate"):
+				_err(rel, path, "unknown class (one of %s, td_casemate)" % ", ".join(ROLES))
+			var v: Variant = (by_class as Dictionary)[key]
+			if not _is_num(v) or float(v) < 0.0 or float(v) > 1.0:
+				_err(rel, path, "expected a chance 0..1 (a fraction: 0.20 = 20 %%), got %s" % _describe(v))
 	if _is_num(d.get("face_bonus_max_angle_deg")) and float(d["face_bonus_max_angle_deg"]) > 90.0:
 		_err(rel, "face_bonus_max_angle_deg", "must be at most 90 degrees")
 	var curve: Variant = d.get("damage_curve")

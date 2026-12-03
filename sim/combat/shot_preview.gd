@@ -108,7 +108,9 @@ static func ray(view: MatchState, shooter: TankState, pv: Dictionary, rules: Sim
 ## rounded after it). Not applied: Brace and the other ability damage changes ([method Abilities.modify_damage]).
 ## Returns `{hit: false}` when the path ends on no tank of the other team (ground, obstacle, nothing), else `{hit: true,
 ## target (tank id), part, face, h, distance, ammo, pen, plate_mm, effective_mm, theta, r, result, damage, face_mult}` ([method
-## Armour.resolve]'s `result` / `effective_mm` / `theta` / `r` / `damage` / `face_mult`).
+## Armour.resolve]'s `result` / `effective_mm` / `theta` / `r` / `damage` / `face_mult`, and `ricochet_chance`: the chance that the shell bounces off a
+## front or glancing face instead, [method Armour.hit_ricochet_chance] with the base pen, the gun's `ricochet_optics` and the target's own chance including
+## its Brace points; 0 for a geometric `ricochet`, HE and a square side / rear / roof; `damage` is what the shot does if it does not bounce).
 static func predict_hit(view: MatchState, shooter: TankState, pv: Dictionary, rules: SimRules) -> Dictionary:
 	if pv.get("end_kind", "") != "tank":
 		return {"hit": false}
@@ -122,12 +124,15 @@ static func predict_hit(view: MatchState, shooter: TankState, pv: Dictionary, ru
 	var distance: float = pv["hit_distance_m"]
 	var pen := gun.pen_of(ammo)
 	var plate := target.def.plate(face)
-	var res := Armour.resolve(pen, plate.x, plate.y, float(pv["hit_h"]), gun.base_damage(ammo), rules.armour, face, gun.kind_of(ammo))
+	var kind := gun.kind_of(ammo)
+	var res := Armour.resolve(pen, plate.x, plate.y, float(pv["hit_h"]), gun.base_damage(ammo), rules.armour, face, kind)
 	if target.def.damage_taken_mult != 1.0:   # the target's stat item `damage_taken`
 		res["damage"] = roundi(float(res["damage"]) * target.def.damage_taken_mult)
+	var own := Armour.own_ricochet(target.def, rules.armour, target.mods.ricochet_add)   # class + items + Brace, as the hit sees it
+	var chance := Armour.hit_ricochet_chance(res, pen, face, float(pv["hit_h"]), kind, own, gun.ricochet_optics, rules.armour)
 	return {"hit": true, "target": target.id, "part": pv["hit_part"], "face": face, "h": pv["hit_h"], "distance": distance,
 		"ammo": ammo, "pen": pen, "plate_mm": plate.x, "effective_mm": res["effective_mm"], "theta": res["theta"],
-		"r": res["r"], "result": res["result"], "damage": res["damage"], "face_mult": res["face_mult"]}
+		"r": res["r"], "result": res["result"], "damage": res["damage"], "face_mult": res["face_mult"], "ricochet_chance": chance}
 
 
 ## What a shot of [param shooter] would do to the wave vehicle its path ends on (`end_kind` `unit`), by the steps of
@@ -136,7 +141,7 @@ static func predict_hit(view: MatchState, shooter: TankState, pv: Dictionary, ru
 ## [param view] is normally a [method view_state]: an enemy unit the team does not see is absent and cannot be hit (ADR 0016); a
 ## unit of the shooter's team is passed through, so it gives `{hit: false}`. Read only. Returns `{hit: false}` or `{hit: true,
 ## kind: "unit", unit (id), target (id), part: "hull", face, h, distance, ammo, pen, plate_mm, effective_mm, theta, r, result, damage,
-## face_mult}` (the shape of [method predict_hit]).
+## face_mult, ricochet_chance}` (the shape of [method predict_hit]; `ricochet_chance` is always 0.0: units have no class).
 static func predict_unit_hit(view: MatchState, shooter: TankState, pv: Dictionary, rules: SimRules) -> Dictionary:
 	if pv.get("end_kind", "") != "unit":
 		return {"hit": false}
@@ -193,7 +198,7 @@ static func _unit_result(u: UnitState, kind: String, face: String, h: float, par
 	var res := Armour.resolve(pen, plate, 0.0, h, gun.base_damage(ammo), rules.armour, face, gun.kind_of(ammo))
 	return {"hit": true, "kind": kind, "unit": u.id, "target": u.id, "part": part, "face": face, "h": h, "distance": distance,
 		"ammo": ammo, "pen": pen, "plate_mm": plate, "effective_mm": res["effective_mm"], "theta": res["theta"],
-		"r": res["r"], "result": res["result"], "damage": res["damage"], "face_mult": res["face_mult"]}
+		"r": res["r"], "result": res["result"], "damage": res["damage"], "face_mult": res["face_mult"], "ricochet_chance": 0.0}
 
 
 ## The rule of [member preview]'s `blocker` for a flown [param res] ([method Ballistics.fly]): `obstacle` when the flight ended on

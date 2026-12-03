@@ -60,6 +60,9 @@ extends RefCounted
 ## hit, penetration is scaled by `1 + uniform(-f, f)` then the damage base by `1 + uniform(-f, f)`, two draws from the
 ## match rng in that order (only for a non-zero knob), after all draws of the shots. The face multiplier is applied
 ## after the damage draw (inside [method Armour.resolve]).
+##
+## **Ricochet chance** (ADR 0050, `rules/armour.json` `ricochet_chance_*`): one more conditional draw per direct hit on a tank, after the two spread
+## draws, only when the chance is above 0 (see [method _hit_tank]); splash, wave units and structures never draw.
 
 const LEN_EPS: float = 1.0e-9
 
@@ -392,7 +395,10 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 ## ambush break / combat timers ([method Abilities.after_hit]), crew damage XP, and on the killing hit the kill credit, `tank_destroyed` and
 ## [method Abilities.on_death]. Returns the target when this hit took it from alive to 0 hp, else null.
 ## - **Direct** ([param splash_scale] < 0): `shell_hit`; the pen and damage spread draws of the match rng (when the knobs are on);
-##   a spawn protected target absorbs the shell (`shell_expired` reason `protected`, no draws).
+##   a spawn protected target absorbs the shell (`shell_expired` reason `protected`, no draws). Then, **only when** [method Armour.hit_ricochet_chance]
+##   is above 0 (an AP / HEAT front hit that did not already bounce, the ricochet chance rule, ADR 0050), **one more draw**: `rng.randf() < chance` turns the
+##   result into a `ricochet` (damage `roundi(base_damage * ricochet_damage_mult * face_mult)`, 0 today). `shell_hit` carries `ricochet_chance` (the chance that
+##   applied, 0.0 when none) and, on a ricochet, `cause`: `geometric` (the impact angle, decided by [method Armour.resolve] first) or `chance` (the draw).
 ## - **Splash** ([param splash_scale] >= 0, the share of the shell's base damage, see [method _splash]): `splash_hit` instead, **no rng draw**,
 ##   the plate and angle given by the caller (roof, 0); a protected target takes nothing and nothing is sent; a splash that does 0 damage
 ##   (rounded, after Brace) is dropped without event or bookkeeping.
@@ -422,7 +428,17 @@ static func _hit_tank(shell: ShellState, state: MatchState, rules: SimRules, eve
 	elif ar.damage_spread_frac > 0.0:
 		base_damage *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.damage_spread_frac
 	var plate := target.def.plate(face)
-	var res := Armour.resolve(pen, plate.x, plate.y, h_rad, base_damage, ar, face, gun.kind_of(shell.ammo))   # the shell carries the round id, the armour rule keys on its kind
+	var kind := gun.kind_of(shell.ammo)   # the shell carries the round id, the armour rule keys on its kind
+	var res := Armour.resolve(pen, plate.x, plate.y, h_rad, base_damage, ar, face, kind)
+	var ricochet_chance := 0.0   # ricochet chance (ADR 0050): a direct front hit of AP / HEAT that did not already bounce geometrically
+	var ricochet_cause := "geometric" if str(res["result"]) == "ricochet" else ""
+	if not splash:
+		ricochet_chance = Armour.hit_ricochet_chance(res, pen, face, h_rad, kind, Armour.own_ricochet(target.def, ar, target.mods.ricochet_add),
+				gun.ricochet_optics, ar)
+		if ricochet_chance > 0.0 and state.rng.randf() < ricochet_chance:   # the one conditional draw, after the spread draws and the resolve; none at chance 0
+			res["result"] = "ricochet"
+			res["damage"] = roundi(base_damage * ar.ricochet_damage_mult * float(res["face_mult"]))
+			ricochet_cause = "chance"
 	var damage: int = Abilities.modify_damage(target, str(res["result"]), int(res["damage"]))   # Brace scales partials
 	if target.def.damage_taken_mult != 1.0:   # stat item `damage_taken` (ADR 0040): after the armour result and the face multiplier, same rounding as Brace
 		damage = roundi(float(damage) * target.def.damage_taken_mult)
@@ -445,8 +461,10 @@ static func _hit_tank(shell: ShellState, state: MatchState, rules: SimRules, eve
 			"effective_mm": res["effective_mm"], "pen": pen, "distance": distance, "r": res["r"],
 			"result": res["result"], "damage": damage, "hp": target.hp, "point": SimEvent.vec(Vector2(point.x, point.z)),
 			"hit_height": point.y, "over": shell.over_ids.size(), "over_obstacle": shell.over_obstacle,
-			"ammo": shell.ammo,
+			"ammo": shell.ammo, "ricochet_chance": ricochet_chance,
 		}
+		if str(res["result"]) == "ricochet":
+			hit_data["cause"] = ricochet_cause
 	if by_unit:
 		hit_data["owner_unit"] = shell.owner_unit
 	events.append(SimEvent.new(state.tick, &"splash_hit" if splash else &"shell_hit", hit_data))
@@ -533,8 +551,10 @@ static func _damage_unit(shell: ShellState, u: UnitState, state: MatchState, rul
 			"effective_mm": res["effective_mm"], "pen": pen, "distance": distance, "r": res["r"],
 			"result": res["result"], "damage": damage, "hp": u.hp, "point": SimEvent.vec(Vector2(point.x, point.z)),
 			"hit_height": point.y, "over": shell.over_ids.size(), "over_obstacle": shell.over_obstacle,
-			"ammo": shell.ammo,
+			"ammo": shell.ammo, "ricochet_chance": 0.0,   # wave units and structures have no class: no chance, no draw
 		}
+		if str(res["result"]) == "ricochet":
+			hit_data["cause"] = "geometric"
 	if shell.owner_unit >= 0:
 		hit_data["owner_unit"] = shell.owner_unit
 	events.append(SimEvent.new(state.tick, &"splash_hit" if splash else &"shell_hit", hit_data))

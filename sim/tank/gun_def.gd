@@ -59,6 +59,9 @@ var pen_add_mm: float = 0.0
 var pen_pct: float = 0.0
 var pen_capped: bool = false
 var pen_cap_frac: float = 0.0
+## Better optics (item stat `ricochet_target`, [StatMods], filled by the match-items stage): points (fraction, 0.05 = 5 points) removed from the ricochet
+## chance of the tank this gun hits, never below the floor ([method Armour.ricochet_chance]). 0 = none.
+var ricochet_optics: float = 0.0
 ## Round id ("ap", "ap_tungsten", ...) -> AmmoDef (only rounds with a `pen_mm`).
 var ammo: Dictionary = {}
 ## Artillery mode (ADR 0051, design/specs/artillery.md): the gun file has a `deployed` block, so the tank can deploy (set on the mobile gun;

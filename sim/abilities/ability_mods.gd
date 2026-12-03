@@ -29,6 +29,9 @@ var recovery_mult: float = 1.0
 var recovery_boosted: bool = false
 ## Brace: multiplier on the damage of `partial` hits taken.
 var partial_damage_mult: float = 1.0
+## Own ricochet points from running statuses (fraction, 0.25 = 25 points; Brace sets it in the match-items stage); added to the tank's own chance
+## in [method Armour.own_ricochet] (strongest-of when several statuses set it). 0 = none.
+var ricochet_add: float = 0.0
 ## Multiplier on the dispersion cone of the next shot (prepared shots, the first shot from ambush).
 var shot_disp_mult: float = 1.0
 ## Deploy (artillery mode, ADR 0051): the hull can't drive in any phase (throttle ignored, speed 0), and its steering is scaled by `turn_mult`

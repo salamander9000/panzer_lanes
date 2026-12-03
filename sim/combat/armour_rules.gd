@@ -23,6 +23,14 @@ var face_damage_mult: Dictionary = {}
 ## match rng. 0 = off and no draw is made.
 var pen_spread_frac: float = 0.0
 var damage_spread_frac: float = 0.0
+## Ricochet chance (ADR 0050, progression overhaul section 4): class -> chance (a fraction) that an AP / HEAT shell hitting the front of a tank
+## of that class bounces. Keys are roles plus `td_casemate` ([method class_chance]). Empty (data without `ricochet_chance_by_class`) = the feature is off:
+## the chance is always 0 and no rng draw is made.
+var ricochet_chance_by_class: Dictionary = {}
+## The chance never drops below this share of the tank's own chance, whatever the overmatch and the attacker's optics.
+var ricochet_chance_floor_frac: float = 0.5
+## The chance never rises above this (fraction).
+var ricochet_chance_max: float = 0.45
 
 
 static func from_dict(d: Dictionary) -> ArmourRules:
@@ -42,6 +50,12 @@ static func from_dict(d: Dictionary) -> ArmourRules:
 		r.face_damage_mult[face] = float(fm[face])
 	r.pen_spread_frac = float(d.get("pen_spread_frac", 0.0))
 	r.damage_spread_frac = float(d.get("damage_spread_frac", 0.0))
+	var table: Variant = d.get("ricochet_chance_by_class")
+	if table is Dictionary:
+		for key: String in (table as Dictionary):
+			r.ricochet_chance_by_class[key] = float(table[key])
+	r.ricochet_chance_floor_frac = float(d.get("ricochet_chance_floor_frac", 0.5))
+	r.ricochet_chance_max = float(d.get("ricochet_chance_max", 0.45))
 	return r
 
 
@@ -71,6 +85,24 @@ func curve_mult(r: float) -> float:
 ## is measured from the vertical and a shell that reaches the roof arcs in (always steeper than the limit), so the roof
 ## is the reward for getting above the tank.
 func face_mult(face: String, h_rad: float) -> float:
-	if (face == "side" or face == "rear") and h_rad >= face_bonus_max_angle_rad:
+	if counts_as_front(face, h_rad) and face != "front":
 		return float(face_damage_mult["front"])
 	return float(face_damage_mult[face])
+
+
+## True when a hit on [param face] at the horizontal impact angle [param h_rad] counts as a **front** hit: the `front` face, or a `side` / `rear`
+## hit at or above [member face_bonus_max_angle_rad] (a glancing hit). The roof never does. The one definition shared by the face damage multiplier
+## ([method face_mult]) and the ricochet chance ([method Armour.hit_ricochet_chance]).
+func counts_as_front(face: String, h_rad: float) -> bool:
+	if face == "front":
+		return true
+	return (face == "side" or face == "rear") and h_rad >= face_bonus_max_angle_rad
+
+
+## The class chance (fraction) of a tank with [param role] that is a casemate or not ([member ricochet_chance_by_class]): key `<role>_casemate` when
+## [param casemate] and the table has that key (the casemate TD, `td_casemate`), else the role; 0 when the table has no such key (also when it is empty).
+func class_chance(role: String, casemate: bool) -> float:
+	var casemate_key := role + "_casemate"
+	if casemate and ricochet_chance_by_class.has(casemate_key):
+		return float(ricochet_chance_by_class[casemate_key])
+	return float(ricochet_chance_by_class.get(role, 0.0))
