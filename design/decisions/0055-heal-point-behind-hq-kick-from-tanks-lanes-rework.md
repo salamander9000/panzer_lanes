@@ -35,3 +35,11 @@ The map can be even bigger, no problem there."
 - Sim: the fountain is tied to a heal objective instead of the HQ ring (map data + rules); bots' heal target moves.
 - A longer way home to heal on top of depots not healing ([ADR 0052](0052-face-damage-reduction-item-depots-super-wave-paint.md)).
 - A bigger map means longer drives (David: "no problem"); artillery at ~100 m must be considered in the lane spacing.
+
+## Amendment (2026-12-03, David): two wave lanes, ways around, a little asymmetry
+"I want to keep 2 lanes where creeps are coming from, but have there ways around! Also inside the cliff, make it a
+little bit asymmetrical, take inspiration from W3 maps in Battleships." The rework keeps exactly two wave lanes; the
+routes round them and through the inner area between them are the point; the map is not a perfect mirror (asymmetry
+mainly in the inner area, the side routes and the dressing), while drive times and objective distances stay equal for
+both teams. This relaxes "maps are generated point-symmetric" ([ADR 0031](0031-map-terrain-objectives-schema.md)) to
+"fair, with a symmetric skeleton".
