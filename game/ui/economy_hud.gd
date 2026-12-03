@@ -97,8 +97,8 @@ func on_step(events: Array[SimEvent]) -> void:
 
 
 ## Tells the player, once per upgrade, that an upgrade of the tank they drive can be fitted now (its XP and its gold are both there; the sim's own
-## [method Shop.check] with `remote` is "" for it: the range does not count, the toast says to go to the HQ). Checked every `upgrade_notice.check_ticks` ticks; one message per check (the first in tree order), the next
-## follows at the next check. Only upgrades with an XP cost count (the tree); the old gold-only path never announces.
+## [method Shop.check] with `remote` is "" for it: the range does not count, the toast says to go to the HQ). Checked every `upgrade_notice.check_ticks` ticks; one message per check: the upgrade itself, or "N upgrades ready (A, B, ...)" when
+## several became ready in the same check. Only upgrades with an XP cost count (the tree); the old gold-only path never announces.
 func _announce_upgrades() -> void:
 	var state := _match.state
 	var own := state.tanks[_own_id]
@@ -112,6 +112,7 @@ func _announce_upgrades() -> void:
 			ready.append(o)
 			for r: Dictionary in o.get("rounds", []):
 				ready.append(r)
+	var fresh: Array[Dictionary] = []   # ready now and not announced before, in tree order
 	for o in ready:
 		if int(o.get("xp", 0)) <= 0 or bool(o.get("owned", false)) or str(o.get("action", "")) != "buy_upgrade":
 			continue
@@ -123,9 +124,17 @@ func _announce_upgrades() -> void:
 		if _announced.has(key):
 			continue
 		_announced[key] = true
+		fresh.append(o)
+	if fresh.size() == 1:
+		var o := fresh[0]
 		var gold := int(o.get("fee", 0))
 		_toast((str(cfg["text"]) % [o["name"], int(o["xp"]), gold, _shop_key]) if gold > 0 else (str(cfg["text_free"]) % [o["name"], int(o["xp"]), _shop_key]))
-		return
+	elif fresh.size() > 1:   # several in one check window: one message, not a chain of them
+		var names := PackedStringArray()
+		for i in mini(fresh.size(), int(cfg["max_names"])):
+			names.append(str(fresh[i]["name"]))
+		var list := ", ".join(names) + (str(cfg["more"]) if fresh.size() > names.size() else "")
+		_toast(str(cfg["text_many"]) % [fresh.size(), list, _shop_key])
 
 
 func _toast(text: String) -> void:

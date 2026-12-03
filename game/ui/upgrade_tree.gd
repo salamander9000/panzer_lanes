@@ -45,7 +45,7 @@ static func rows(offers: Dictionary, db: DataDB, cfg: Dictionary, rules: SimRule
 				for r: Dictionary in rounds:
 					body.append(_round_row(r, g, db, tree, cfg, xp, gold))
 	for r in body:
-		if r["kind"] != "head" and r["look"] == ShopModel.LOCKED:
+		if r["kind"] != "head" and r["look"] == ShopModel.LOCKED and r["state_text"] != "":
 			r["tip"] = "%s: %s" % [r["name"], r["state_text"]]   # the reason in full (the state column clips a long gun name)
 	if _has_xp_costs(body):
 		out.append({"key": "xp", "kind": "xp", "text": str(tree["tank_xp"]) % int(floorf(xp + OwnedFamily.XP_EPS))})
@@ -140,7 +140,7 @@ static func _hull_row(hulls: Array, i: int, data: Dictionary, stats: Array[Dicti
 	var row := _row("hull|%s" % h["id"], "hull", 0, str(h["name"]), hull_text(stats, i, tree["formats"]), str(h["tag"]), tree)
 	_costs(row, int(h["xp"]), int(h["fee"]), owned, reason, xp, gold, tree)
 	_state(row, look, reason, str(h["action"]), "hull", str(h["id"]), {"requires_name": prev_name}, xp, gold, cfg, tree)
-	row["tip"] = str((data.get("hulls", [{}])[i] as Dictionary).get("note", h["name"]))
+	row["tip"] = str(h["name"])   # (the data `note` is a free reference text, not a label)
 	return row
 
 
@@ -193,9 +193,14 @@ static func _round_row(r: Dictionary, g: Dictionary, db: DataDB, tree: Dictionar
 	var owned := bool(r["owned"])
 	var reason := str(r["reason"])
 	_costs(row, int(r["xp"]), int(r["fee"]), owned, reason, xp, gold, tree)
-	var loaded := bool(r["loaded"])
+	var fitted := bool(g["equipped"])
+	var loaded := bool(r["loaded"]) and fitted   # only the fitted gun has a round loaded (the offer's `loaded` is the round last used in another gun)
 	var look := ShopModel.ACTIVE if loaded else (ShopModel.OWNED if owned and reason == "" else (ShopModel.LOCKED if owned or reason != "" else ShopModel.BUYABLE))
 	_state(row, look, reason, str(r["action"]), "ammo", str(r["shop_id"]), {"requires_name": str(g["name"])}, xp, gold, cfg, tree)
+	if bool(r["default"]) and not bool(g["owned"]):
+		row["state_text"] = ""   # the standard round of a gun you do not own yet: nothing to say
+		row["look"] = ShopModel.LOCKED
+		row["clickable"] = false
 	row["loaded"] = loaded
 	row["tip"] = "%s: %s" % [r["name"], str(r["round_kind"]).to_upper()]
 	return row

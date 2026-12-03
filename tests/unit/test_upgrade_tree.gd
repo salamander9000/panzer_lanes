@@ -353,9 +353,59 @@ func test_panel_shows_the_tree_and_xp_of_the_tank_you_switch_to() -> void:
 	assert_eq((p._tree_xp as Label).text, "Tank XP 30", "and back: the XP is kept per tank")
 
 
-# --- selling a tank -----------------------------------------------------------------------------------------------------------------
+func _headings(p: ShopPanel) -> Array[String]:
+	var out: Array[String] = []
+	for c in p._up_page.get_children():
+		if c is Label:
+			out.append((c as Label).text)
+	return out
 
-## Tank 0 owns pz2 (with its hull 2 paid: fees 50) and sits in another tank.
+
+func test_a_tank_without_kits_has_no_kit_or_engine_section() -> void:
+	var m := _match()   # pz2: no kits, no engines
+	var p := _panel(m)
+	p.open()
+	p.select_tab(1)
+	p._refresh_now()
+	var heads := _headings(p)
+	assert_false(heads.has("Kit") or heads.has("Engine"), str(heads))
+	assert_true(p._up_buttons.is_empty(), "no lone \"No kit\" button")
+	var m4 := _match([[0, "m4_75"], [1, "pz2"]])   # the frozen data still has Sherman kits (the old path): the section stays there
+	var p4 := _panel(m4)
+	p4.open()
+	p4.select_tab(1)
+	p4._refresh_now()
+	assert_true(_headings(p4).has("Kit"), str(_headings(p4)))
+	assert_true(p4._up_buttons.has("kit|"), "with its No kit button")
+
+
+func test_the_default_round_of_a_gun_that_is_not_fitted_is_not_loaded() -> void:
+	var m := _match()
+	_fund(m, 0.0, 250)
+	var r := _rows(m)
+	assert_eq(r["ammo|kwk36_l45_37/ap"]["state_text"], "", "the standard round of a gun you do not own: nothing")
+	assert_ne(r["ammo|kwk36_l45_37/ap"]["look"], ShopModel.ACTIVE)
+	assert_false(r["ammo|kwk36_l45_37/ap"]["clickable"])
+	assert_eq(r["ammo|kwk38_l55_20/ap"]["state_text"], "Loaded", "the fitted gun's loaded round")
+	_fund(m, 200.0, 1000)
+	_do(m, "buy_upgrade", "gun", "kwk36_l45_37")
+	_do(m, "equip_gun", "gun", "kwk38_l55_20")
+	r = _rows(m)
+	assert_ne(r["ammo|kwk36_l45_37/ap"]["state_text"], "Loaded", "owned but not fitted")
+	assert_eq(r["ammo|kwk36_l45_37/ap"]["state_text"], "Owned")
+	assert_eq(r["ammo|kwk38_l55_20/ap"]["state_text"], "Loaded")
+
+
+func test_hull_tooltip_is_the_step_name_not_a_bare_note() -> void:
+	var live := DataDB.new()
+	assert_eq(live.load_dir("res://data"), PackedStringArray())
+	var m := EconomyTestUtil.new_match(live, [[0, "stug3"], [1, "stuart"]], 1, true)
+	var own := m.state.tanks[0]
+	for r in UpgradeTree.rows(Shop.upgrade_offers(m.state, live, own), live, _hud["shop"], m.rules, 0):
+		if r["kind"] == "hull":
+			assert_true(r["tip"] == r["name"] or r["tip"] == "%s: %s" % [r["name"], r["state_text"]], "the step's name, or its name and why it is locked, never the data note: %s" % r["tip"])
+
+
 func _match_with_a_spare_tank() -> Match:
 	var m := _match()
 	_fund(m, 100.0, 100000)
@@ -505,7 +555,7 @@ func test_the_upgrade_ready_toast_comes_once_per_upgrade_when_xp_and_gold_are_bo
 	m.state.tick = 240
 	eco.on_step([] as Array[SimEvent])
 	assert_eq(toasts.size(), 3, "a new one (the 37 mm, 40 XP + 60 gold) is announced on its own")
-	assert_true(toasts[2].contains(str(_db.gun("kwk36_l45_37")["name"])) or toasts[2].contains("Upgrade ready"), toasts[2])
+	assert_true(toasts[2].contains("upgrades ready"), "two ready at once (the 37 mm and the 37 mm configuration): one message, not a chain: %s" % toasts[2])
 
 
 func test_the_toast_also_comes_away_from_the_hq_and_only_once() -> void:
@@ -520,13 +570,13 @@ func test_the_toast_also_comes_away_from_the_hq_and_only_once() -> void:
 	for tick in [30, 60, 90, 120]:
 		m.state.tick = tick
 		eco.on_step([] as Array[SimEvent])
-	assert_eq(toasts.size(), 2, "the round and the hull, one per check, though the tank is far from its HQ")
-	assert_true(toasts[1].contains("Bolted plates") or toasts[0].contains("Bolted plates"), str(toasts))
+	assert_eq(toasts.size(), 1, "the round and the hull in one message, though the tank is far from its HQ")
+	assert_true(toasts[0].contains("2 upgrades ready") and toasts[0].contains("Bolted plates"), str(toasts))
 	own.pos = m.state.map.objectives_of_kind(&"hq")[0].pos if own.team == 0 else own.pos
 	for tick in [150, 180]:
 		m.state.tick = tick
 		eco.on_step([] as Array[SimEvent])
-	assert_eq(toasts.size(), 2, "back at the HQ: not told again")
+	assert_eq(toasts.size(), 1, "back at the HQ: not told again")
 
 
 func test_the_toast_does_not_fire_for_an_upgrade_that_is_locked_by_order() -> void:
@@ -669,7 +719,8 @@ func test_every_live_tank_builds_a_tree_with_filled_rows() -> void:
 				continue
 			assert_ne(str(r["name"]), "", "%s %s: a name" % [id, r["key"]])
 			assert_ne(str(r["numbers"]), "", "%s %s: numbers" % [id, r["key"]])
-			assert_ne(str(r["state_text"]), "", "%s %s: a state" % [id, r["key"]])
+			if not (r["kind"] == "ammo" and r["tag"] == "standard"):   # (the standard round of a gun you do not own says nothing)
+				assert_ne(str(r["state_text"]), "", "%s %s: a state" % [id, r["key"]])
 			assert_false(str(r["numbers"]).contains("%d") or str(r["numbers"]).contains("%s"), "%s %s: unfilled format %s" % [id, r["key"], r["numbers"]])
 			if r["kind"] == "gun":
 				guns += 1
@@ -678,3 +729,52 @@ func test_every_live_tank_builds_a_tree_with_filled_rows() -> void:
 			assert_true(rows.size() > 0 and rows[0]["kind"] == "xp", "%s: a tree tank shows its tank XP" % id)
 		checked += 1
 	assert_gt(checked, 15)
+
+
+func test_the_tank_xp_readout_shows_four_digits() -> void:
+	var m := _match()
+	var parent := Control.new()
+	parent.size = Vector2(1920, 1080)
+	add_child_autofree(parent)
+	var c := TankCluster.new()
+	c.setup(_hud, {"Q": "Q", "E": "E"}, ["1", "2", "3", "4"], _layout, _skin())
+	parent.add_child(c)
+	c.bind(m, 0)
+	var min_px := int(_hud["ability_ui"]["round_label"]["min_size"])
+	var pick: Rect2 = c._lay["pick"]
+	for xp in [7.0, 150.0, 1500.0, 9999.0]:
+		_fund(m, xp, 100)
+		c.tick(0.1)
+		assert_true(c._tank_xp_text.contains(str(int(xp))), "%s shows its whole number: %s" % [xp, c._tank_xp_text])
+		assert_lte(c.text_w("label", c._tank_xp_text, min_px), pick.size.x, "%s fits the slot at the smallest size" % xp)
+		var fit: Array = c._fit_round(c._tank_xp_text, pick.size.x, int(c._cfg["label_size"]))
+		assert_eq(str(fit[0]), c._tank_xp_text, "%s is drawn whole, not cut" % xp)
+
+
+func test_a_long_round_name_falls_back_to_a_shorter_form_by_the_rule() -> void:
+	var db := EconomyTestUtil.hull_db(func(files: Dictionary) -> void:
+		((files["guns/kwk38_l55_20.json"]["ammo"] as Dictionary)["ap_tungsten"] as Dictionary)["name"] = "Tungsten rounds (hollow core)")
+	var m := _match([[0, "pz2"], [1, "stuart"]], db)
+	_fund(m, 100.0, 1000)
+	m.step({0: EconomyTestUtil.shop_cmd("buy_upgrade", "ammo", "ap_tungsten")})
+	var own := m.state.tanks[0]
+	var rule: Array = _hud["ability_ui"]["round_label"]["short_rule"]
+	assert_eq(TankCluster.ammo_candidates(own, rule), ["TUNGSTEN ROUNDS (HOLLOW CORE)", "TUNGSTEN ROUNDS", "AP"] as Array[String])
+	assert_eq(TankCluster.ammo_label(own), "TUNGSTEN ROUNDS (HOLLOW CORE)", "the full name stays the label")
+	var parent := Control.new()
+	parent.size = Vector2(1920, 1080)
+	add_child_autofree(parent)
+	var c := TankCluster.new()
+	c.setup(_hud, {"Q": "Q", "E": "E"}, ["1", "2", "3", "4"], _layout, _skin())
+	parent.add_child(c)
+	c.bind(m, 0)
+	c.tick(0.1)
+	var cands: Array[String] = c._ammo_cands
+	assert_eq(c._fit_candidates(cands, 1000.0, 15)[0], "TUNGSTEN ROUNDS (HOLLOW CORE)", "a wide box: the whole name")
+	var mid := c.text_w("label", "TUNGSTEN ROUNDS", 11) + 2.0
+	assert_eq(c._fit_candidates(cands, mid, 15)[0], "TUNGSTEN ROUNDS", "the name up to the bracket")
+	assert_eq(c._fit_candidates(cands, 30.0, 15)[0], "AP", "then the kind, never a cut word")
+	var heat := EconomyTestUtil.snapshot_db()
+	var m2 := _match([[0, "pz4g", {"gun": "kwk37_l24"}], [1, "m4_75"]], heat)
+	assert_eq(TankCluster.ammo_candidates(m2.state.tanks[0], rule)[0], "HEAT", "a plain name has one form")
+	assert_eq(TankCluster.ammo_candidates(m2.state.tanks[0], rule).size(), 1)

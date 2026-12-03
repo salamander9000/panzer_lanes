@@ -38,6 +38,7 @@ var _alive: bool = false
 var _hp: int = 0
 var _max_hp: int = 1
 var _ammo: String = ""
+var _ammo_cands: Array[String] = []   # the round's name, then its shorter forms (`ability_ui.round_label.short_rule`): the first that fits the box is drawn
 var _crew_text: String = ""
 var _pending_text: String = ""   # "+2 [C]": crew picks waiting (ADR 0048), "" = none
 var _tank_xp_text: String = ""   # "TANK XP 45": the active family's XP, in the pick slot while no crew pick waits ("" = no tank XP in this data)
@@ -195,6 +196,30 @@ static func ammo_label(own: TankState) -> String:
 	return TankStats.round_label(own.def.gun, own.mods.prep_ammo).to_upper()
 
 
+## The round's name and its shorter forms in capitals, longest first, by `ability_ui.round_label.short_rule` ([param rule]): `full` = the name,
+## `before_paren` = the name up to " (" ("HEAT (hollow charge)" -> "HEAT"), `kind` = the round's kind ("AP", "HE", "HEAT"). Duplicates are dropped.
+static func ammo_candidates(own: TankState, rule: Array) -> Array[String]:
+	var gun := own.def.gun
+	var id := own.mods.prep_ammo if own.mods.prep_ammo != "" else gun.default_ammo
+	var full := TankStats.round_label(gun, id)
+	var out: Array[String] = []
+	for r in rule:
+		var text := ""
+		match str(r):
+			"full":
+				text = full
+			"before_paren":
+				text = full.split(" (")[0].strip_edges()
+			"kind":
+				text = gun.kind_of(id)
+		text = text.to_upper()
+		if text != "" and not out.has(text):
+			out.append(text)
+	if out.is_empty():
+		out.append(full.to_upper())
+	return out
+
+
 ## The item slot under [param pos] (panel-local) of [param items], -1 outside.
 static func slot_at(pos: Vector2, items: Array[Rect2]) -> int:
 	for i in items.size():
@@ -274,6 +299,7 @@ func _poll() -> void:
 	_hp = own.hp
 	_max_hp = maxi(own.max_hp, 1)
 	_ammo = ammo_label(own)
+	_ammo_cands = ammo_candidates(own, _ui["round_label"]["short_rule"])
 	var crew := AbilityInfo.crew_info(state, own)
 	_xp_frac = 1.0 if crew["maxed"] else float(crew["frac"])
 	var level_text := (str(_ui["crew"]["level_format"]) % int(crew["level"])).to_upper()
@@ -626,7 +652,7 @@ func _draw_header() -> void:
 	var mag_room := ammo_r.size.x
 	if _mag_text != "" and _alive:
 		mag_room -= _mag_w + 8.0
-	var fit := _fit_round(_ammo, mag_room, ss)
+	var fit := _fit_candidates(_ammo_cands, mag_room, ss)
 	if _mag_text != "" and _alive:   # a magazine gun: "7/10" rounds left / clip as a number next to the round's name
 		put(self, "numbers", Vector2(ammo_r.end.x - _mag_w, hy), _mag_text, ss, skin.color("text"), HORIZONTAL_ALIGNMENT_LEFT, _mag_w + 2.0)
 		put(self, "label", Vector2(ammo_r.position.x, hy), str(fit[0]), int(fit[1]), skin.color("text_dim"), HORIZONTAL_ALIGNMENT_RIGHT, mag_room)
@@ -640,6 +666,16 @@ func _draw_header() -> void:
 		if _slots > 0:
 			var items: Array[Rect2] = _lay["items"]
 			put(self, "label", Vector2(items[0].position.x, hy), str(_cfg["items_label"]), ls, skin.color("text_dim"))
+
+
+## The first of [param cands] (longest first) that fits [param room] px at some size down to `round_label.min_size`, drawn as large as it goes; when none
+## fits, the last (shortest) one cut by [method _fit_round]. `[text, size]`.
+func _fit_candidates(cands: Array[String], room: float, size: int) -> Array:
+	var floor_px := mini(int(_ui["round_label"]["min_size"]), size)
+	for c in cands:
+		if text_w("label", c, floor_px) <= room:
+			return _fit_round(c, room, size)
+	return _fit_round(cands[cands.size() - 1] if not cands.is_empty() else "", room, size)
 
 
 ## [param text] fitted into [param room] px: the font shrinks from [param size] to `ability_ui.round_label.min_size`, then the text is cut and ends with the

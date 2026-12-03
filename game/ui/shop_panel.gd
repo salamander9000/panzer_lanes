@@ -624,8 +624,8 @@ func _build_upgrades(offers: Dictionary, tree: Array[Dictionary]) -> void:
 				_build_tree_row(row)
 	for pair: Array in [["kits", "kit"], ["engines", "engine"]]:
 		var list: Array = offers[pair[0]]
-		if list.is_empty():
-			continue
+		if not _has_choices(list):
+			continue   # a family without kits (or engines): no "Kit" heading and no lone "No kit" button
 		_up_page.add_child(_heading(str(sec[pair[1]])))
 		var flow := HFlowContainer.new()
 		flow.add_theme_constant_override("h_separation", int(_cfg["cell_gap_px"]))
@@ -639,6 +639,14 @@ func _build_upgrades(offers: Dictionary, tree: Array[Dictionary]) -> void:
 			b.pressed.connect(func() -> void: action_requested.emit(action, kind, id, -1))
 			flow.add_child(b)
 			_up_buttons["%s|%s" % [kind, id]] = b
+
+
+## True when [param list] (kit / engine offers) has an entry besides the "no kit" one (`id` "").
+static func _has_choices(list: Array) -> bool:
+	for o: Dictionary in list:
+		if str(o["id"]) != "":
+			return true
+	return false
 
 
 ## One tree row: a button over the whole row (its look is the state colour) with the labels laid out in columns on it.
