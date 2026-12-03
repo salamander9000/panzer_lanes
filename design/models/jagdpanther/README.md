@@ -1,12 +1,12 @@
 # jagdpanther
-- Date: 2026-12-03 (round 2)
+- Date: 2026-12-03 (round 3)
 - Made by: modeller for tier3-tanks
 - What: Jagdpanther (Sd.Kfz. 173, late production; tier 3 German TD, casemate, 8.8 cm PaK 43/3 L/71) as a conversion
   in `assets/models/tanks/panther_variants.glb` (ADR 0037 / 0038): `Hull_jagdpanther`, `Turret_jagdpanther` (the gun
   mount, origin on the traverse pivot), `Gun_pak43_3_l71_jagdpanther` (+ `Muzzle_pak43_3_l71`); running gear and tracks
   are the Panther's (`panther.glb`, same chassis)
 - Source / licence: own work; references linked only, never committed
-- Status: critic-expert round 1 (final bar): fix round (one S3, mantlet); round 2 fixes built, waiting for the critic
+- Status: critic-expert round 2 (final bar): ready for David; round 3 polish (no critic) done, ready for the bake
 
 ## Look at these first (model only)
 
@@ -14,8 +14,9 @@
    headings 0 / 35 / 90 / 150 / 180 / 270 / 320, native px. `team_plate.png`: the plate proposal on the casemate roof.
 2. `closeup_front34.png`, `closeup_front.png`, `closeup_mantlet.png`, `closeup_rear34.png`, `closeup_side.png`, `closeup_top.png` (Blender approval light, weathering
    preview); `poses.png` (gun arc 11 left / +14, 11 right / -8, front -8, side).
-3. `compare_photos.png` (the model at four museum photo angles; the side-by-side stays local), `lineup.png` (Pz IV G,
-   Panther, Jagdpanther, Jagdpanzer IV, Tiger I at one scale), `blueprint_ortho.png`.
+3. `compare_photos.png` (the model at four museum photo angles; the side-by-side stays local), `lineup_game.png` (Godot
+   game camera: Panther, Jagdpanther, Jagdpanzer IV, Tiger I at one scale, default / far), `lineup.png` (Blender, round 1),
+   `blueprint_ortho.png`. `closeup_side.png` / `closeup_top.png` are orthographic and show the whole gun and brake.
 
 ## Variant modelled and why
 
@@ -89,7 +90,7 @@ Same method as the Panther (ADR 0017): views cut and registered on the Panther c
 (`build_variants` hands them to `build_pz4g.build_conversions` and finalizes them with the Panther's parts). The hull
 is the Panther hull minus its sponsons and roof fittings plus: the casemate (one convex: front = the glacis plane, 29.7
 deg sides, sloped roof, 36 deg rear), the engine-deck sponsons at the casemate lean, the raised mantlet collar on the
-glacis, the high bow MG ball, the driver's slot, headlight, folded travel lock, roof hatches / periscopes / sight hood
+glacis, the high bow MG ball, the driver's slot, headlight, travel-lock base plate, roof hatches / periscopes / sight hood
 from the top view, the casemate rear hatch, rail, cleaning-rod tube, tow cable and spare links. Round 2: the late bolted mantlet as drawn: the collar (one convex,
 thick lower lip, four bolt bosses at the lip and two at the top edge, in the Hull node so it takes the glacis camo) and
 the pot as a rounded-rectangle loft (cast recipe) with a short sleeve, gun group 0.09 m right. The pot mantlet is part
@@ -158,6 +159,10 @@ clear of the hatches and the sight hood (`team_plate.png`). Proposal (unchanged 
   (Bovington's raised fan housing on the left deck is not modelled).
 - The gun 0.27 m longer than both sheets (published lengths win, round 2); the lateral gun offset is not simulated.
 - No texture bake yet.
+- Collar close-up polish (critic-expert R2 backlog), proposed BUGS rows:
+  `art | S4 | jagdpanther: the collar has no well under the gun sleeve between the pot and the lower lip (Bovington has a deep recess; the model fills it) - close-ups only (design/models/jagdpanther/closeup_mantlet.png vs bov_simonq_4 / Hermans photo)`;
+  `art | S4 | jagdpanther: collar lip bolts are raised bosses; Bovington shows four countersunk bolt holes - close-ups only (closeup_mantlet.png)`.
+- The sheet's raised travel-lock A-frame is not built (only the base plate, as every museum photo).
 
 ## Rebuild
 
@@ -184,7 +189,15 @@ godot --headless --path . --script res://assets/source/tanks/check_variants.gd -
   (2) headlight at x -1.23, lamp centre h ~1.72, lens a small disc inside a hull-coloured rim; driver's slot h 1.92 ..
   2.05; (3) muzzle 6.26 from the hull centre (Panther + 1.01 m, orchestrator's call: published lengths); (4) backlog:
   rear hatch 0.6 x 0.75 with a round port to its right, bow MG housing an oval 0.51 x 0.36. Travel lock moved down to
-  h 1.33 below the new lip. Panther base and the Panther variant nodes unchanged (glb SHA / node hashes).
+  h 1.33 below the new lip.
+- Round 2 critic-expert (`/data/art/work/panzer_lanes/jagdpanther/critic_round2.md`, final bar): ready for David, no
+  fix-now. Backlog: the folded travel-lock plank reads as a door stop; the mount ring shows as a camo hoop on the plain
+  pot; collar close-up polish (well under the sleeve, countersunk bolts).
+- Round 3 (2026-12-03, before the bake, no critic): the mount ring (`Turret_jagdpanther`) is nearly flush with the pot
+  (1 cm proud) and plain dunkelgelb like it (turret block `camo_node` "Gun": build_panther gives it the gun's paint and
+  shading, a spec vertex shade restores the x0.45); the travel lock is only its small base plate (Bovington);
+  `closeup_side.png` / `closeup_top.png` re-rendered orthographic with the whole gun; `lineup_game.png` (Panther,
+  Jagdpanther, Jagdpanzer IV, Tiger I, Godot). Measurements unchanged; the Panther base glb byte-identical. Panther base and the Panther variant nodes unchanged (glb SHA / node hashes).
 
 ## Taste for David
 

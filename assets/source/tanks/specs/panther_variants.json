@@ -9,174 +9,175 @@
     1.7,
     2.05
    ],
+   "camo_node": "Gun",
    "parts": [
     {
      "name": "pot_ring",
-     "_doc": "bolted frame round the pot base (the mount; round 2 rounded rectangle as the pot)",
+     "_doc": "bolted frame round the pot base (the mount); round 3: nearly flush with the pot (1 cm proud) and plain dunkelgelb like the pot (camo_node Gun + the restore shade), no separate camo hoop",
      "type": "loft_rings",
      "rings": [
       [
        [
-        0.485,
+        0.455,
         1.9,
-        2.39
+        2.37
        ],
        [
-        0.4636,
+        0.4349,
         1.9,
-        2.47
+        2.445
        ],
        [
-        0.405,
+        0.38,
         1.9,
-        2.5286
+        2.4999
        ],
        [
-        0.325,
+        0.305,
         1.9,
-        2.55
+        2.52
        ],
        [
-        -0.145,
+        -0.125,
         1.9,
-        2.55
+        2.52
        ],
        [
-        -0.225,
+        -0.2,
         1.9,
-        2.5286
+        2.4999
        ],
        [
-        -0.2836,
+        -0.2549,
         1.9,
-        2.47
+        2.445
        ],
        [
-        -0.305,
+        -0.275,
         1.9,
-        2.39
+        2.37
        ],
        [
-        -0.305,
+        -0.275,
         1.9,
-        1.93
+        1.95
        ],
        [
-        -0.2836,
+        -0.2549,
         1.9,
-        1.85
+        1.875
        ],
        [
-        -0.225,
+        -0.2,
         1.9,
-        1.7914
+        1.8201
        ],
        [
-        -0.145,
+        -0.125,
         1.9,
-        1.77
+        1.8
        ],
        [
-        0.325,
+        0.305,
         1.9,
-        1.77
+        1.8
        ],
        [
-        0.405,
+        0.38,
         1.9,
-        1.7914
+        1.8201
        ],
        [
-        0.4636,
+        0.4349,
         1.9,
-        1.85
+        1.875
        ],
        [
-        0.485,
+        0.455,
         1.9,
-        1.93
+        1.95
        ]
       ],
       [
        [
-        0.485,
+        0.455,
         1.98,
-        2.39
+        2.37
        ],
        [
-        0.4636,
+        0.4349,
         1.98,
-        2.47
+        2.445
        ],
        [
-        0.405,
+        0.38,
         1.98,
-        2.5286
+        2.4999
        ],
        [
-        0.325,
+        0.305,
         1.98,
-        2.55
+        2.52
        ],
        [
-        -0.145,
+        -0.125,
         1.98,
-        2.55
+        2.52
        ],
        [
-        -0.225,
+        -0.2,
         1.98,
-        2.5286
+        2.4999
        ],
        [
-        -0.2836,
+        -0.2549,
         1.98,
-        2.47
+        2.445
        ],
        [
-        -0.305,
+        -0.275,
         1.98,
-        2.39
+        2.37
        ],
        [
-        -0.305,
+        -0.275,
         1.98,
-        1.93
+        1.95
        ],
        [
-        -0.2836,
+        -0.2549,
         1.98,
-        1.85
+        1.875
        ],
        [
-        -0.225,
+        -0.2,
         1.98,
-        1.7914
+        1.8201
        ],
        [
-        -0.145,
+        -0.125,
         1.98,
-        1.77
+        1.8
        ],
        [
-        0.325,
+        0.305,
         1.98,
-        1.77
+        1.8
        ],
        [
-        0.405,
+        0.38,
         1.98,
-        1.7914
+        1.8201
        ],
        [
-        0.4636,
+        0.4349,
         1.98,
-        1.85
+        1.875
        ],
        [
-        0.485,
+        0.455,
         1.98,
-        1.93
+        1.95
        ]
       ]
      ],
@@ -1246,25 +1247,26 @@
      "cap1": "glass"
     },
     {
-     "name": "travel_lock",
-     "_doc": "gun travel lock folded flat on the lower glacis (79940 side 1180-1240 px, drawn raised)",
+     "name": "travel_lock_base",
+     "_doc": "round 3 (critic-expert R2 backlog): only the small travel-lock base plate on the lower glacis, as on the Bovington vehicle (the sheet's raised A-frame is fitted on no cached photo)",
      "type": "obox",
      "c": [
       0.0,
-      2.8733,
-      1.3624
+      2.8586,
+      1.3421
      ],
      "size": [
-      0.14,
-      0.5,
-      0.07
+      0.26,
+      0.16,
+      0.03
      ],
      "rot": [
       -54.07,
       0,
       0
      ],
-     "bevel": 0.012
+     "bevel": 0.008,
+     "edge_wear": false
     },
     {
      "name": "roof_hatch_rf",
@@ -2243,6 +2245,14 @@
    "z1": 0.78,
    "k0": 2.2222,
    "k1": 1.0
+  },
+  {
+   "_doc": "the mount ring takes the Gun shading (camo_node Gun): back to plain dunkelgelb like the pot",
+   "node": "Turret_jagdpanther",
+   "z0": -9,
+   "z1": 9,
+   "k0": 2.2222,
+   "k1": 2.2222
   }
  ],
  "data_proposal_jagdpanther": {

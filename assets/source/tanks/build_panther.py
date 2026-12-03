@@ -150,7 +150,7 @@ def build_variants(*a, **kw):
 	"""The variants build: build_luchs.build_variants (Turret_ / Gun_ / Kit_ parts) plus the conversions of the variants
 	spec (ADR 0038: `hulls`, `turrets` with a `pivot`, `mount_guns`; Jagdpanther), built by build_pz4g.build_conversions
 	in hull coordinates and handed to the same finalize step: p2.finalize_nodes is wrapped for this call only, the
-	conversion nodes get roles (Hull_ -> Hull shades and camo, mount -> the hull camo without shades, posed guns -> Gun),
+	conversion nodes get roles (Hull_ -> Hull shades and camo, mount -> the hull camo without shades or with `camo_node` "Gun" the gun's, posed guns -> Gun),
 	their transforms, extras and Muzzle_ empties are set here, and they are left out of build_luchs' own loop."""
 	argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 	vs = bt.load_json(argv[argv.index("--variants") + 1])
@@ -162,8 +162,8 @@ def build_variants(*a, **kw):
 	cnodes, cmeta, problems = {}, {}, a[8]
 	pz.build_conversions(conv, spec, cnodes, cmeta, pz.Decals(), problems)
 	role = {}
-	for nm in cnodes:
-		role[nm] = "Hull" if nm.startswith("Hull_") else ("Gun" if nm.startswith("Gun_") else "Mount")
+	for nm in cnodes:  # a mount block's `camo_node` "Gun": paint and shade it as the gun (a mantlet ring, no hull camo)
+		role[nm] = "Hull" if nm.startswith("Hull_") else ("Gun" if nm.startswith("Gun_") or cmeta[nm].get("camo_node") == "Gun" else "Mount")
 	orig = p2.finalize_nodes
 
 	def finalize(nodes, spec_, pal, mats, role_=None):
