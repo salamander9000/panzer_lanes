@@ -8,11 +8,10 @@ and in [APPROVALS](APPROVALS.md).
 **Running (started 2026-12-03, David: "go"):** two features in parallel, no new models for either.
 - **Artillery mode** ([ADR 0051](decisions/0051-artillery-mode-on-howitzer-tanks.md), [spec](specs/artillery.md)): task `arty-core`.
 - **Progression overhaul** ([ADR 0050](decisions/0050-progression-overhaul.md), [spec](specs/progression_overhaul.md#build-order)): tasks `batch-tools` and `pin-tests`.
-- **`lanes02-default`**: parallel lanes as the Mode Match default map (David).
 
 | Wave | Tasks | David plays after it |
 |---|---|---|
-| 1 (running) | `arty-core`, `batch-tools` (+ why Germany never wins), `pin-tests`, `lanes02-default` | arty mode on the Brummbär in the sandbox |
+| 1 (running) | `arty-core`, `batch-tools` (+ why Germany never wins), `pin-tests` | arty mode on the Brummbär in the sandbox |
 | 2 | `tu-schema` -> `tu-sim` -> `tu-view-bots` -> `tu-content` | a 3v3 match with the new shop tree |
 | 3 | `ricochet-chance`, then `arty-match` (the other four howitzer tanks, bot reactions) | each |
 | 4 | `match-items` | a match with items |
