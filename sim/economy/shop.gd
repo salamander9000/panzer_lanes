@@ -14,7 +14,8 @@ extends RefCounted
 ##   `equip_kit` (`shop_id` "" = no kit), `equip_engine` (`shop_id` "" = the stock engine; extra: lets an engine dropped by a
 ##   configuration that excludes it come back): owned things, free.
 ## - `sell_tank` (`shop_id` = an owned family that is not the active one; needs `tank_sell_frac` in `economy.json`): gold back =
-##   `floor(tank_sell_frac * worth)` ([method tank_sale_value], [method Economy.family_worth]); the family, its XP and upgrades are lost
+##   `floor(tank_sell_frac * worth)` ([method tank_sale_value], [method Economy.family_sale_worth]: a free starter counts its fees only);
+##   the family, its XP and upgrades are lost
 ##   (buying it again starts fresh).
 ## - `buy_item` (`shop_id` = item id; the first stack with room, else the first empty slot; a passive item already carried is
 ##   refused `owned`) / `sell_item` (`shop_slot`; the **whole stack** sells for `floor(price * sell_frac)` per item; selling the
@@ -30,7 +31,7 @@ extends RefCounted
 ## `unknown` (no such action / kind / thing / slot, a kit or engine the configuration excludes; `sell_tank`: no `tank_sell_frac` in the
 ## data or no such family), `wrong_side` (a family of the other side), `planned` (not built yet), `owned` (already owned, already the
 ## equipped one, or a passive item already carried), `not_owned`, `active` (`sell_tank`: the tank you are in), `last` (`sell_tank`: the
-## only owned family), `tier_locked`, `xp` (an XP entry without enough tank XP; tested right before `gold`), `gold`, `cap` (team
+## only owned family; a guard only: unreachable in play, the active family is always owned so `active` answers first), `tier_locked`, `xp` (an XP entry without enough tank XP; tested right before `gold`), `gold`, `cap` (team
 ## composition), `requires` (the gun / engine it builds on is not owned), `slots_full`, `empty_slot`. Per action: `buy_upgrade`
 ## configuration `unknown, planned, owned, xp, gold, cap`; gun `unknown, owned, requires, xp, gold`; `sell_tank` `unknown, not_owned,
 ## active, last`.
@@ -281,14 +282,15 @@ static func xp_cost(state: MatchState, db: DataDB, t: TankState, action: String,
 	return 0
 
 
-## What family [param family] of [param t] sells for: `floor(tank_sell_frac * worth)` ([method Economy.family_worth]: the price or
-## `free_tank_price` + fees paid + old-path upgrade prices), in integers (per-mille of the fraction). 0 without `tank_sell_frac`.
+## What family [param family] of [param t] sells for: `floor(tank_sell_frac * worth)` with [method Economy.family_sale_worth] (the real
+## `price`, **0 for a free starter, not** `free_tank_price`, + fees paid + old-path upgrade prices), in integers (per-mille of the
+## fraction). 0 without `tank_sell_frac`.
 @warning_ignore("integer_division")
 static func tank_sale_value(state: MatchState, t: TankState, family: String) -> int:
 	var r := state.economy
 	if r == null or r.tank_sell_frac < 0.0:
 		return 0
-	return Economy.family_worth(state, t, family) * r.tank_sell_permille / 1000
+	return Economy.family_sale_worth(state, t, family) * r.tank_sell_permille / 1000
 
 
 ## Refund for one item of [param item_id]: `floor(price * sell_frac)`.
@@ -353,7 +355,7 @@ static func _check_buy_upgrade(state: MatchState, db: DataDB, t: TankState, kind
 			if fam.has_config(id):
 				return "owned"
 			if cfg.has("xp"):
-				if fam.xp < float(int(cfg["xp"])):
+				if not fam.has_xp(int(cfg["xp"])):
 					return "xp"
 				if gold < int(cfg.get("fee", 0)):
 					return "gold"
@@ -372,7 +374,7 @@ static func _check_buy_upgrade(state: MatchState, db: DataDB, t: TankState, kind
 			if entry.get("requires") is String and not fam.has_gun(cfg_id, str(entry["requires"])):
 				return "requires"
 			if entry.has("xp"):
-				if fam.xp < float(int(entry["xp"])):
+				if not fam.has_xp(int(entry["xp"])):
 					return "xp"
 				if gold < int(entry.get("fee", 0)):
 					return "gold"
@@ -493,8 +495,8 @@ static func execute(state: MatchState, db: DataDB, t: TankState, action: String,
 		return _sell_tank(state, t, id, events)
 	var e := t.econ
 	var cost := price(state, db, t, action, kind, id, slot)
-	var xp_spent := xp_cost(state, db, t, action, kind, id)
-	var xp_entry := action == "buy_upgrade" and _has_xp_entry(db.tank(t.tank_id), str(t.def.loadout["configuration"]), kind, id)
+	var xp_spent := 0
+	var xp_entry := false
 	var bought := {"tank": t.id, "action": action, "kind": kind, "id": id}
 	var out: Dictionary = {}
 	var sold_binoculars := false
@@ -518,8 +520,10 @@ static func execute(state: MatchState, db: DataDB, t: TankState, action: String,
 			fam.last = cur.duplicate()
 			out = {"tank_id": id, "loadout": (e.family(id).last as Dictionary).duplicate(), "full_hp": false}
 		"buy_upgrade":
+			xp_entry = _has_xp_entry(data, str(cur["configuration"]), kind, id)
 			if xp_entry:   # XP path: tank XP + the gold fee (the fee counts for the family's worth)
-				fam.xp -= float(xp_spent)
+				xp_spent = xp_cost(state, db, t, action, kind, id)
+				fam.xp = maxf(fam.xp - float(xp_spent), 0.0)   # the check allowed a float shortfall of XP_EPS: never below 0
 				fam.fees_paid += cost
 			match kind:
 				"configuration":

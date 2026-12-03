@@ -40,7 +40,8 @@ tank class that bigger guns reduce.
   per tank, not a threshold). "Mainly you need to unlock it": the gold fee is small (8-40 % of the tank price per step).
 - **Selling a tank** (new): at the HQ, sell an owned tank that is not the one you are in, for **60 %** of its price plus
   60 % of every gold fee paid on it. Its XP and upgrades are lost. You cannot sell your last tank. A free tier 0
-  starter counts as 600 gold (`economy.json free_tank_price`), so it sells for 60 % of 600 + its fees.
+  starter counts as 600 gold for its **bounty worth** (`economy.json free_tank_price`) but sells for 60 % of its fees only (else selling and
+  re-buying it for 0 would print gold).
 - **Bounty worth** = tank price + fees paid on that tank (+ items, as ADR 0040 says).
 
 ### 2. The upgrade tree of a tank
@@ -323,7 +324,7 @@ keeps that id for tungsten / HVAP rounds, so the HVAP ability works on every gun
 |---|---|---|---|
 | `tier_unlock_min` | as today | absent or all zeros = no tier timers | optional in the validator; **the sim still needs it until `tu-sim`** (`EconomyRules.from_db` reads it, an empty list locks every tier) |
 | `tank_sell_frac` | 0..1 | absent = tanks cannot be sold | sell an owned, not active, not last tank for `floor(frac x (price + fees paid on it))` |
-| `free_tank_price` | int >= 0 | 0 | the price a tier 0 starter (price 0) counts as for selling and bounty worth (600); fees are already in the data |
+| `free_tank_price` | int >= 0 | 0 | the price a tier 0 starter (price 0) counts as for the bounty worth (600); **not** for the sale (a free starter sells for its fees only); fees are already in the data |
 
 The income shift is values only (`passive`, `wave_gold`, `bounty_*`), no new keys.
 
@@ -879,23 +880,29 @@ Part B (composition, hull steps, ammunition choice, loadout keys, reload share, 
   award, no `tank_xp` event and no hashed XP: live data is bit-identical (orchestrator's decision, 2026-12-03; [ADR 0054](../decisions/0054-tank-xp-switch-and-sale-worth.md)).
 - **Tank XP** (`sim/economy/tank_xp.gd`, `TankXp`): `award` adds `crew.json xp[kind] * scale` to the **active family's**
   `OwnedFamily.xp` and sends `tank_xp {tank, family, amount, reason, xp}` (`xp` = the family total after). Independent of `crew_xp` and of the
-  crew level cap; never touches crew XP. Called from `Crew.on_damage` (HP actually removed, enemies only) and `Crew.on_kill` (kill XP, assist XP
+  crew level cap; never touches crew XP. Needs `crew.json` (its `xp` amounts). Called from `Crew.on_damage` (HP actually removed, enemies only) and `Crew.on_kill` (kill XP, assist XP
   for the other enemies in `target.econ.damagers` within the crew's `assist_window_s`, id order) **before** their `crew_xp` early return, from
   `Units.destroy` (wave kill) and `Depots._flip` (capture). Order found: `Shells._apply_hit` calls `Economy.on_hit` (fills `damagers`) before
   `Crew.on_damage`; `Shells.step_all` calls `Crew.on_kill` after the whole phase; `Economy._pay_bounty` clears `damagers` later in
   `Match.step` step 6, so the economy record is complete and still there at kill time (`shells.gd` needed no change).
 - **XP path per entry** (`Shop`): a configuration or gun-line entry with `xp` (+ `fee`) costs that tank XP of the active family + the fee in
-  gold; its `price` is ignored. New pure `Shop.xp_cost`; `Shop.price` returns the fee for such an entry. New reason **`xp`**, tested right
+  gold; its `price` is ignored. Every XP check is `OwnedFamily.has_xp(cost)`: `xp + XP_EPS >= cost` with a float tolerance of 1e-6 (not a game
+  number), so accumulated damage fractions like 99.99999999 pay an upgrade of 100; spending is `xp = max(xp - cost, 0)`. New pure `Shop.xp_cost`; `Shop.price` returns the fee for such an entry. New reason **`xp`**, tested right
   before `gold`: configuration `unknown, planned, owned, xp, gold, cap`; gun `unknown, owned, requires, xp, gold`. Execute spends both and adds
   the fee to `OwnedFamily.fees_paid`; entries without `xp` cost their gold `price` as before (and do not touch `fees_paid`). `bought` gains
   `xp` (tank XP spent), `fee` (gold fee of an XP entry, 0 otherwise) and `family` on the tank / upgrade actions (`price` stays the gold spent).
+  **The event log gains these keys on every data set**, old data included (xp 0, fee 0); the state hash does not change.
 - **`sell_tank`** (`shop_id` = family): reasons `not_match, dead, out_of_range`, then `unknown` (no `tank_sell_frac`, or no such family),
-  `not_owned`, `active`, `last`. Value `Shop.tank_sale_value = floor(tank_sell_frac * family_worth)`; execute pays it, erases the family (XP,
+  `not_owned`, `active`, `last` (`last` is a guard only, unreachable in play: the active family is always owned, so `active` answers first;
+  a test corrupts the record to reach it). Value `Shop.tank_sale_value = floor(tank_sell_frac * Economy.family_sale_worth)`, where the sale base is the
+  **real `price`** (0 for a free starter, so it sells for its fees only: selling a free tank and re-buying it for 0 would print gold otherwise)
+  + `fees_paid` + old-path prices; execute pays it, erases the family (XP,
   upgrades and fees are lost; buying it again starts fresh) and sends `sold {tank, action, kind, id, family, gold_gained, gold, xp_lost}` (no
   `bought`). `Shop.price` is the negative value. The def does not change; caps count active tanks only, so nothing changes there.
-- **Worth** (`Economy.family_worth(state, t, family)`): base (the tank `price`, or `free_tank_price` when the price is 0) + `fees_paid` + the
+- **Worth** (bounty; `Economy.family_worth(state, t, family)`): base (the tank `price`, or `free_tank_price` when the price is 0) + `fees_paid` + the
   `price` of every owned old-path upgrade (configurations / gun-line entries without `xp`, kits, engines). `worth_of` = the active family's;
-  `bounty_of` unchanged in form.
+  `bounty_of` unchanged in form. **The sale uses `Economy.family_sale_worth`**: the same, but the base is the real `price` (`free_tank_price` is
+  a bounty / worth base only, never money back).
 - **Offers**: `upgrade_offers` entries gain `xp`, `fee`, `slot` (data, else `stock` / `option`), `tag`; `price` of an XP entry is its fee; the
   dictionary gains `tank_xp`. `tank_offers` entries gain `sell_value` (0 unless owned, not active and sellable) and `sell_reason`.
 - **`OwnedFamily`** gains `xp: float`, `fees_paid: int` and, as placeholders for part B, `hull_step: int`, `rounds: Array[String]` (keys

@@ -61,6 +61,24 @@ func test_an_xp_entry_is_refused_xp_without_enough_tank_xp_whatever_the_gold() -
 	assert_eq(_check(m, "buy_upgrade", "gun", "kwk36_l45_37"), "", "exactly the XP: allowed")
 
 
+func test_the_xp_boundary_exact_allowed_a_bit_less_refused_and_float_noise_forgiven() -> void:
+	var m := _match()
+	var t := m.state.tanks[0]
+	var fam := _fund(m, 50.0, 5000)
+	assert_eq(_check(m, "buy_upgrade", "configuration", "gun_37"), "", "exactly the cost")
+	fam.xp = 49.99
+	assert_eq(_check(m, "buy_upgrade", "configuration", "gun_37"), "xp", "cost - 0.01")
+	fam.xp = 50.0 - 1.0e-9   # accumulated damage fractions can land a hair short of the cost
+	assert_ne(fam.xp, 50.0)
+	assert_eq(_check(m, "buy_upgrade", "configuration", "gun_37"), "", "float noise is forgiven")
+	var events := _shop(m, 0, "buy_upgrade", "configuration", "gun_37")
+	assert_eq(_reason(events), "")
+	assert_eq(fam.xp, 0.0, "spending clamps at 0, never a tiny negative")
+	assert_true(fam.has_xp(0))
+	assert_false(fam.has_xp(1))
+	assert_true(t.econ.family("pz2").has_config("gun_37"))
+
+
 func test_an_xp_entry_is_refused_gold_with_the_xp_but_not_the_fee() -> void:
 	var m := _match()
 	_fund(m, 500.0, 99)
@@ -198,32 +216,59 @@ func _two_tanks(db: DataDB, active: String, fees: int = 0) -> Match:
 
 
 func test_selling_returns_the_fraction_of_price_plus_fees() -> void:
-	var m := _two_tanks(_db, "pz3")
+	var m := _two_tanks(_db, "pz3", 100)
 	var t := m.state.tanks[0]
-	assert_eq(Shop.tank_sale_value(m.state, t, "pz2"), 360, "free starter: 0.6 x 600")
-	assert_eq(Shop.price(m.state, _db, t, "sell_tank", "", "pz2"), -360)
+	assert_eq(Shop.tank_sale_value(m.state, t, "pz2"), 60, "a free starter counts its fees only: 0.6 x (0 + 100)")
+	assert_eq(Shop.price(m.state, _db, t, "sell_tank", "", "pz2"), -60)
 	var gold := t.econ.gold
 	var events := _shop(m, 0, "sell_tank", "", "pz2")
 	assert_eq(_reason(events), "")
-	assert_eq(t.econ.gold, gold + 360)
+	assert_eq(t.econ.gold, gold + 60)
 	assert_false(t.econ.owns_family("pz2"))
 	assert_eq(t.tank_id, "pz3", "the def did not change")
 	assert_eq(EconomyTestUtil.of(events, &"bought").size(), 0, "a sale is no `bought`")
 	assert_eq(EconomyTestUtil.of(events, &"equipped").size(), 0)
 
 
+func test_a_free_starter_without_fees_sells_for_nothing_and_selling_it_never_prints_gold() -> void:
+	var m := _two_tanks(_db, "pz3")
+	var t := m.state.tanks[0]
+	assert_eq(Shop.tank_sale_value(m.state, t, "pz2"), 0, "free_tank_price (600) is a bounty base, not money back")
+	var before := t.econ.gold
+	_shop(m, 0, "sell_tank", "", "pz2")
+	_shop(m, 0, "buy_tank", "", "pz2")   # price 0
+	assert_eq(t.econ.gold, before, "sell + re-buy of a free starter: no gold gained")
+	# with fees F paid: the loop pays floor(0.6 F) once, then the fees are gone and the loop pays 0
+	var fam := t.econ.family("pz2")
+	fam.fees_paid = 100
+	_shop(m, 0, "switch_tank", "", "pz3")
+	before = t.econ.gold
+	_shop(m, 0, "sell_tank", "", "pz2")
+	_shop(m, 0, "buy_tank", "", "pz2")
+	assert_eq(t.econ.gold, before + 60, "floor(0.6 x 100)")
+	assert_eq(t.tank_id, "pz2")
+	assert_eq(Economy.worth_of(m.state, t), 600, "the bounty of a fresh starter still uses free_tank_price")
+	assert_eq(Economy.bounty_of(m.state, t), 100 + 60)
+	_shop(m, 0, "switch_tank", "", "pz3")
+	before = t.econ.gold
+	_shop(m, 0, "sell_tank", "", "pz2")
+	_shop(m, 0, "buy_tank", "", "pz2")
+	assert_eq(t.econ.gold, before, "second loop: nothing")
+
+
 func test_the_sale_value_counts_fees_and_floors() -> void:
 	var m := _two_tanks(_db, "pz3", 100)
 	var t := m.state.tanks[0]
-	assert_eq(Shop.tank_sale_value(m.state, t, "pz2"), 420, "0.6 x (600 + 100)")
+	assert_eq(Shop.tank_sale_value(m.state, t, "pz2"), 60, "0.6 x (0 + 100)")
 	t.econ.family("pz2").fees_paid = 1
-	assert_eq(Shop.tank_sale_value(m.state, t, "pz2"), 360, "floor(0.6 x 601 = 360.6)")
+	assert_eq(Shop.tank_sale_value(m.state, t, "pz2"), 0, "floor(0.6 x 1 = 0.6)")
 	t.econ.family("pz2").fees_paid = 4
-	assert_eq(Shop.tank_sale_value(m.state, t, "pz2"), 362, "floor(0.6 x 604 = 362.4)")
+	assert_eq(Shop.tank_sale_value(m.state, t, "pz2"), 2, "floor(0.6 x 4 = 2.4)")
 	var m2 := _two_tanks(_db, "pz2")
 	assert_eq(Shop.tank_sale_value(m2.state, m2.state.tanks[0], "pz3"), 540, "a priced tank: 0.6 x 900")
 	m2.state.tanks[0].econ.family("pz3").fees_paid = 55
 	assert_eq(Shop.tank_sale_value(m2.state, m2.state.tanks[0], "pz3"), 573, "0.6 x (900 + 55)")
+	assert_eq(Economy.family_worth(m2.state, m2.state.tanks[0], "pz2"), 600, "the bounty base of the starter stays 600")
 
 
 func test_the_sale_event_and_what_is_lost() -> void:
@@ -236,7 +281,7 @@ func test_the_sale_event_and_what_is_lost() -> void:
 	var sold := EconomyTestUtil.of(events, &"sold")
 	assert_eq(sold.size(), 1)
 	assert_eq(sold[0].data, {"tank": 0, "action": "sell_tank", "kind": "tank", "id": "pz2", "family": "pz2",
-			"gold_gained": 420, "gold": gold + 420, "xp_lost": 33.5})
+			"gold_gained": 60, "gold": gold + 60, "xp_lost": 33.5})
 	assert_null(t.econ.family("pz2"))
 	_shop(m, 0, "switch_tank", "", "pz3")   # still pz3: owned and active
 	_shop(m, 0, "buy_tank", "", "pz2")
@@ -405,7 +450,7 @@ func test_tank_offers_carry_sell_value_and_reason() -> void:
 	var by_id: Dictionary = {}
 	for o in Shop.tank_offers(m.state, _db, t):
 		by_id[o["family"]] = o
-	assert_eq(by_id["pz2"]["sell_value"], 420)
+	assert_eq(by_id["pz2"]["sell_value"], 60)
 	assert_eq(by_id["pz2"]["sell_reason"], "")
 	assert_eq(by_id["pz3"]["sell_value"], 0, "the active one is not for sale")
 	assert_eq(by_id["pz3"]["sell_reason"], "active")

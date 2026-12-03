@@ -90,16 +90,27 @@ static func worth_of(state: MatchState, t: TankState) -> int:
 	return family_worth(state, t, t.tank_id)
 
 
-## What family [param family_id] owned by [param t] is worth (bounty, tank sale): the base (the tank's `price`, or
-## `free_tank_price` for a price-0 tier 0 starter) + the gold fees paid on its XP upgrades ([member OwnedFamily.fees_paid]) + the
-## prices of every old-path upgrade owned in it (configurations, guns, kits, engines **without** `xp`; the stock configuration and
-## gun cost 0). 0 without an economy; just the base when the family is not owned.
+## What family [param family_id] owned by [param t] is worth for the **bounty**: the base (the tank's `price`, or `free_tank_price`
+## for a price-0 tier 0 starter) + the gold fees paid on its XP upgrades ([member OwnedFamily.fees_paid]) + the prices of every
+## old-path upgrade owned in it (configurations, guns, kits, engines **without** `xp`; the stock configuration and gun cost 0).
+## 0 without an economy; just the base when the family is not owned. The tank sale uses [method family_sale_worth] instead.
 static func family_worth(state: MatchState, t: TankState, family_id: String) -> int:
+	return _worth(state, t, family_id, true)
+
+
+## What family [param family_id] sells for before the fraction ([method Shop.tank_sale_value]): like [method family_worth] but the base
+## is the real `price`, so a free starter (price 0) counts only its fees: `free_tank_price` is a bounty / worth base, never money back
+## (selling a free tank and buying it again for 0 would otherwise print gold).
+static func family_sale_worth(state: MatchState, t: TankState, family_id: String) -> int:
+	return _worth(state, t, family_id, false)
+
+
+static func _worth(state: MatchState, t: TankState, family_id: String, free_base: bool) -> int:
 	if state.economy == null or t.econ == null:
 		return 0
 	var data := state.economy.db.tank(family_id)
 	var worth := int(data.get("price", 0))
-	if worth == 0:
+	if worth == 0 and free_base:
 		worth = state.economy.free_tank_price
 	var fam := t.econ.family(family_id)
 	if fam == null:

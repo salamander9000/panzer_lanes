@@ -4,6 +4,9 @@ extends RefCounted
 ## (ADR 0036: owned things stay usable and swap for free at the HQ; there is no refund). Gun ids are scoped by configuration
 ## (`"<configuration>/<gun>"`, see [method gun_key]): the same gun can sit in two configurations.
 
+## Float tolerance of [method has_xp] (accumulated damage XP such as 99.99999999 must pay an upgrade of 100); not a game number.
+const XP_EPS: float = 1.0e-6
+
 var configs: Array[String] = []
 var guns: Array[String] = []
 var kits: Array[String] = []
@@ -14,7 +17,7 @@ var last: Dictionary = {"configuration": "", "gun": "", "kit": "", "engine": ""}
 var config_gun: Dictionary = {}
 ## Tank XP of this family ([TankXp]): earned while driving it, spent on its upgrades. Lost with the family when it is sold.
 var xp: float = 0.0
-## Gold fees paid on this family's XP upgrades (they count for its worth: bounty and sale, [method Economy.family_worth]).
+## Gold fees paid on this family's XP upgrades (they count for its worth, bounty and sale: [method Economy.family_worth], [method Economy.family_sale_worth]).
 var fees_paid: int = 0
 ## Index of the highest owned hull step (0 = step 1, owned with the tank; owning step k means owning 1..k). Part B of the tree.
 var hull_step: int = 0
@@ -27,6 +30,11 @@ var gun_ammo: Dictionary = {}
 ## The key of gun [param gun] of configuration [param config] in [member guns].
 static func gun_key(config: String, gun: String) -> String:
 	return "%s/%s" % [config, gun]
+
+
+## True when the family has at least [param cost] tank XP (within [constant XP_EPS]). Every XP check of the shop uses it.
+func has_xp(cost: int) -> bool:
+	return xp + XP_EPS >= float(cost)
 
 
 func has_config(id: String) -> bool:

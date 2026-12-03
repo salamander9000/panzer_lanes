@@ -4,11 +4,12 @@ extends RefCounted
 ## not hashed. See the files' `note` for every key. [member MatchState.economy] holds it; null = no economy (duel, sandbox, or
 ## a data dir without the two files).
 
-var start_gold: int = 0
-var shop_radius_m: float = 0.0
 ## Number of tiers (0..5) of the tank grid.
 const TIERS: int = 6
-## Tick at which tier 0..5 can be bought (`tier_unlock_min` x 60 x tick rate). Absent key: [member TIERS] zeros.
+
+var start_gold: int = 0
+var shop_radius_m: float = 0.0
+## Tick at which tier 0..5 can be bought (`tier_unlock_min` x 60 x tick rate). Absent key: [constant TIERS] zeros.
 var tier_unlock_ticks: Array[int] = []
 ## True when the data has tier timers: `tier_unlock_min` present with any value above 0. False = every tier can be bought from the
 ## start (progression overhaul: the pacing comes from prices and income); [member tier_unlock_ticks] is then not read.
@@ -17,10 +18,11 @@ var tier_timers: bool = false
 var tank_sell_frac: float = -1.0
 ## [member tank_sell_frac] in whole per-mille (the sale value is computed in integers); 0 when tanks cannot be sold.
 var tank_sell_permille: int = 0
-## What a tier 0 starter (price 0) counts as in its worth (selling, bounty); 0 = it counts as 0.
+## What a tier 0 starter (price 0) counts as in its worth for the bounty ([method Economy.family_worth]); 0 = it counts as 0. Not for
+## the sale: a free starter sells for its fees only.
 var free_tank_price: int = 0
 ## True when any tank file of the data carries an XP cost (hull steps, configurations, gun-line entries, rounds): tank XP is
-## earned and spent only then ([TankXp]). Without it a match plays, hashes and logs exactly as before tank XP existed.
+## earned and spent only then ([TankXp]; the amounts are `crew.json xp`, so it also needs the crew file). Without it a match plays, hashes and logs exactly as before tank XP existed.
 var tank_xp_on: bool = false
 var wave_share_radius_m: float = 0.0
 ## Unit kind -> gold.

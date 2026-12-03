@@ -75,7 +75,7 @@ static func add_xp(state: MatchState, t: TankState, kind: String, events: Array[
 ## for the HP actually removed.
 static func on_damage(state: MatchState, shooter: TankState, target: TankState, damage: int, hp_removed: int,
 		events: Array[SimEvent]) -> void:
-	TankXp.on_damage(state, shooter, target, hp_removed if damage > 0 else 0, events)   # tank XP: its own switch, not `crew_xp`
+	TankXp.on_damage(state, shooter, target, hp_removed, events)   # tank XP: its own switch, not `crew_xp`
 	if not state.crew_xp or shooter.team == target.team or damage <= 0:
 		return
 	target.crew.damagers[shooter.id] = state.tick

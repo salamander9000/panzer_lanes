@@ -355,7 +355,7 @@ Optional files: a data dir without them runs match mode with no economy. Both ar
 | `shop_radius_m` | float > 0 | a living tank this close (m) to its own team's `hq` objective point can use the shop (`<=`) |
 | `tier_unlock_min` | 6 numbers, non-decreasing, first 0 | match minute at which tier 0..5 can be bought; **optional** since the progression overhaul (absent = no tier timers; checked when present) |
 | `tank_sell_frac` | float 0..1 | optional: an owned, not active, not last tank sells for `floor(frac x (price + fees paid))`; absent = tanks cannot be sold ([spec](../design/specs/progression_overhaul.md#data-schema); the sim reads it from step 1c on) |
-| `free_tank_price` | int >= 0 | optional (default 0): the price a price-0 starter counts as for selling and bounty worth |
+| `free_tank_price` | int >= 0 | optional (default 0): the price a price-0 starter counts as for the bounty worth (not for the sale: a free starter sells for its fees only) |
 | `wave_share_radius_m` | float > 0 | an enemy wave unit / structure destroyed pays its gold, split (rounded down) among the living tanks of the killing side within this distance of where it died (live 60 m, about the 50 m sight, ADR 0045) |
 | `wave_gold` | object | gold by unit `kind` (`armoured_car`, `halftrack`, `at_halftrack`, `truck`, `bunker`, `hq`; all six required, ints >= 0; a pillbox is kind `bunker`) |
 | `bounty_base`, `bounty_worth_mult` | int >= 0, float >= 0 | a destroyed tank is worth `bounty_base + bounty_worth_mult * worth` (rounded; computed in integers with `roundi(mult * 1000)` per-mille), worth = price of its active family + the prices of every upgrade owned in that family |

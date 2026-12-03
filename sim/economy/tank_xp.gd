@@ -7,7 +7,8 @@ extends RefCounted
 ##
 ## **Only when the data has XP costs** ([member EconomyRules.tank_xp_on]): live data without `xp` keys earns nothing, sends no event
 ## and hashes no XP. Every award sends `tank_xp {tank, family, amount, reason, xp}` (`xp` = the family's total after the award).
-## Called from [Crew] (damage, kill / assist), [Units] (wave kill) and [Depots] (capture), next to the crew XP award. Stateless.
+## Needs `crew.json` (its `xp` amounts): no crew rules, no tank XP. Called from [Crew] (damage, kill / assist), [Units] (wave kill) and
+## [Depots] (capture), next to the crew XP award. Stateless.
 
 
 ## Gives the active family of [param t] XP for [param kind] (`damage`, `kill`, `assist`, `wave_kill`, `depot_capture`; `scale`
