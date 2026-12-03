@@ -3,6 +3,10 @@
 All numbers of the game live here as JSON, loaded by `sim/data/data_db.gd` (`DataDB`) and checked by
 `tools/validate_data.sh`. Why: [ADR 0003](../design/decisions/0003-numbers-in-data-history-then-fun.md).
 
+Test copies: `tests/fixtures/data_valid/` (small fixture set, file count pinned) and `tests/fixtures/data_snapshot/`
+(a frozen copy of this folder for the rule tests, [README](../tests/fixtures/data_snapshot/README.md)). A schema change
+(new required key, renamed key) updates both; a retune of this folder updates neither.
+
 ## Folders (planned)
 
 | Path | What |

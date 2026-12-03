@@ -7,11 +7,11 @@ and in [APPROVALS](APPROVALS.md).
 
 **Running (started 2026-12-03, David: "go"):** two features in parallel, no new models for either.
 - **Artillery mode** ([ADR 0051](decisions/0051-artillery-mode-on-howitzer-tanks.md), [spec](specs/artillery.md)): task `arty-core`.
-- **Progression overhaul** ([ADR 0050](decisions/0050-progression-overhaul.md), [spec](specs/progression_overhaul.md#build-order)): tasks `batch-tools` and `pin-tests`.
+- **Progression overhaul** ([ADR 0050](decisions/0050-progression-overhaul.md), [spec](specs/progression_overhaul.md#build-order)): task `batch-tools`; `pin-tests` done (rule tests run on the frozen `tests/fixtures/data_snapshot/`, retiring tests tagged `retires with`, [as built](specs/progression_overhaul.md#step-10-pin-tests-2026-12-03)).
 
 | Wave | Tasks | David plays after it |
 |---|---|---|
-| 1 (running) | `arty-core`, `batch-tools` (+ why Germany never wins), `pin-tests`; `feedback-1203` (David's play feedback, [ADR 0052](decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md): gold popup outline bug, damage by face 100 / 120 / 150 %, depots do not heal, super waves by paint) | arty mode on the Brummbär in the sandbox; the feedback fixes in a match |
+| 1 (running) | `arty-core`, `batch-tools` (+ why Germany never wins), `pin-tests` (done); `feedback-1203` (David's play feedback, [ADR 0052](decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md): gold popup outline bug, damage by face 100 / 120 / 150 %, depots do not heal, super waves by paint) | arty mode on the Brummbär in the sandbox; the feedback fixes in a match |
 | 2 | `tu-schema` -> `tu-sim` -> `tu-view-bots` -> `tu-content` | a 3v3 match with the new shop tree |
 | 3 | `ricochet-chance`, then `arty-match` (the other four howitzer tanks, bot reactions) | each |
 | 4 | `match-items` | a match with items |

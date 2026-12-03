@@ -658,3 +658,31 @@ Fully upgraded lower tier vs fresh next tier (time to kill, lower tier first):
 ## As built
 
 (filled by each step)
+
+### Step 1.0 `pin-tests` (2026-12-03)
+
+Test-only: no data, sim or game change. Tests that pinned live tank, gun, price and economy numbers no longer read
+them from `res://data`:
+
+- **Frozen data:** `tests/fixtures/data_snapshot/` is a copy of `data/` at 80c16f0 (before the overhaul), kept in step
+  with the schema, never with the tuning ([its README](../../tests/fixtures/data_snapshot/README.md)). `tu-schema`
+  updates it by hand when a key becomes required or is renamed, like `data_valid/`.
+- **Helpers** (`tests/sim/economy_test_util.gd`): `EconomyTestUtil.snapshot_db()`, `snapshot_edited_db(mutate)`,
+  `snapshot_edited_load(mutate)` for rule tests; `load_db()` / `edited_db()` / `edited_load()` stay the live data, for
+  content tests only, which carry a `# live data on purpose: <why>` comment and assert structure (ids, relations,
+  values > 0, counts derived from the data). Scratch copies go to a per-process `user://pl_tests_<pid>/` folder
+  (`SimTestUtil.tmp_path`), so parallel suites in different worktrees no longer delete each other's copies (B266).
+- **Retiring tests** keep passing on the snapshot and carry `# retires with <feature> (progression overhaul 1)`, feature
+  one of `kits`, `engines`, `tier timers`, `gold gun lines`, `the old pen tables` (`grep -rn "retires with" tests`);
+  some add `: <rule to re-home>`. The step that removes a feature deletes or rewrites those tests knowingly.
+- **Moved:** `test_economy`, `test_data_economy`, `test_shop`, `test_tier3_tanks` (numbers), the real-tank parts of
+  `test_loadouts`, the plan / gold / think-stagger tests of `test_match_bot` (the stagger pins became the snapshot's
+  `STAGGER_OFF_HASH` / `STAGGER_ON_HASH`; `PINNED_HASH` stays on live data and is re-pinned by whoever changes data),
+  and live numbers in `test_ability_hud`, `test_sandbox_settings`, `test_shop_view`, `test_shot_predict`,
+  `test_variant_assembly`, `test_flat_pen`, `test_match`, `test_match_core`, `test_ballistics`. Split tests keep the
+  exact numbers in a snapshot twin and a structural check on live data.
+- **Proof:** the full suite on a scratch copy of `data/` with prices x1.3, HP x1.1, gun damage / reload / pen changed,
+  the short 7.5 cm on HE, tier timers at 0, wave gold x3.5, bounty x2.2 and every kit and engine removed failed 67
+  tests before this step; after it only `test_pinned_match_hash` fails there (by design).
+- The sandbox tests reach the duel scene's private `_db` after `_ready` to use the snapshot (`duel.gd` loads
+  `res://data` itself); see B268.
