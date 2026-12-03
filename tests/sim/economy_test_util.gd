@@ -61,6 +61,31 @@ static func snapshot_edited_db(mutate: Callable) -> DataDB:
 	return _edited_db(mutate, SNAPSHOT)
 
 
+## The snapshot edited into a "tree" data set (progression overhaul 1b-1d part A rule tests): no `tier_unlock_min`, `tank_sell_frac`
+## 0.6, `free_tank_price` 600, and XP entries on `pz2` (tier 0, price 0): configuration `gun_37` (price 300) costs 50 XP + 100 gold; in
+## `gun_20` the gun `kwk36_l45_37` costs 40 XP + 60 gold (price 200, ignored) and `kwk39_l60` 80 XP + 120 gold, requires the 37 mm.
+## `stuart` keeps its gold prices (the old path: `twin_50` 250). Start gold 250. [param extra] may edit the files further.
+static func tree_db(extra: Callable = Callable()) -> DataDB:
+	return snapshot_edited_db(func(files: Dictionary) -> void:
+		var eco: Dictionary = files["economy.json"]
+		eco.erase("tier_unlock_min")
+		eco["tank_sell_frac"] = 0.6
+		eco["free_tank_price"] = 600
+		var pz2: Dictionary = files["tanks/germany/pz2.json"]
+		var cfgs: Array = pz2["configurations"]
+		for c: Dictionary in cfgs:
+			if c["id"] == "gun_37":
+				c["xp"] = 50
+				c["fee"] = 100
+				c["slot"] = "upgrade"
+				c["tag"] = "invented"
+			if c["id"] == "gun_20":
+				(c["guns"] as Array).append({"gun": "kwk36_l45_37", "price": 200, "xp": 40, "fee": 60, "slot": "option", "tag": "real"})
+				(c["guns"] as Array).append({"gun": "kwk39_l60", "price": 300, "xp": 80, "fee": 120, "requires": "kwk36_l45_37"})
+		if extra.is_valid():
+			extra.call(files))
+
+
 ## Like [method edited_db] but returns `{db, errors}` and does not insist that the data validates (validator tests), of the LIVE data.
 static func edited_load(mutate: Callable) -> Dictionary:
 	return _edited_load(mutate, LIVE)

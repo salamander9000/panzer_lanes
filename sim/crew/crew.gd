@@ -48,6 +48,12 @@ static func ranks_key(ranks: Dictionary) -> String:
 
 # --- XP --------------------------------------------------------------------------------------------------------
 
+## The `crew.json` `xp` key of the XP source [param kind] (`damage`, `kill`, `assist`, `wave_kill`, `depot_capture`); "" for an
+## unknown kind. Tank XP ([TankXp]) uses the same keys and amounts.
+static func xp_key(kind: String) -> String:
+	return str(_XP_KEYS.get(kind, ""))
+
+
 ## Gives [param t] XP for [param kind] (`damage`, `kill`, `assist`, `wave_kill`, `depot_capture`; `damage` is per 100 HP, so
 ## pass the HP as [param scale] / 100: `scale` multiplies the data amount) when the match has crew XP on. Level-ups happen in
 ## [method step]. No-op for a zero amount or an unknown kind.
@@ -69,6 +75,7 @@ static func add_xp(state: MatchState, t: TankState, kind: String, events: Array[
 ## for the HP actually removed.
 static func on_damage(state: MatchState, shooter: TankState, target: TankState, damage: int, hp_removed: int,
 		events: Array[SimEvent]) -> void:
+	TankXp.on_damage(state, shooter, target, hp_removed if damage > 0 else 0, events)   # tank XP: its own switch, not `crew_xp`
 	if not state.crew_xp or shooter.team == target.team or damage <= 0:
 		return
 	target.crew.damagers[shooter.id] = state.tick
@@ -77,8 +84,10 @@ static func on_damage(state: MatchState, shooter: TankState, target: TankState, 
 
 
 ## [param killer] destroyed [param target]: kill XP, and assist XP for every other enemy of the victim that damaged it within
-## the assist window (tank id order). The victim's damage record is cleared.
+## the assist window (tank id order). The victim's damage record is cleared. Tank XP ([TankXp]) is awarded first and does not
+## depend on `crew_xp`.
 static func on_kill(state: MatchState, killer: TankState, target: TankState, events: Array[SimEvent]) -> void:
+	TankXp.on_kill(state, killer, target, events)   # tank XP: its own switch, not `crew_xp`
 	if not state.crew_xp or state.crew_rules == null or killer.team == target.team:
 		return
 	add_xp(state, killer, KIND_KILL, events)

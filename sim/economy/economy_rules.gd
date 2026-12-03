@@ -6,8 +6,22 @@ extends RefCounted
 
 var start_gold: int = 0
 var shop_radius_m: float = 0.0
-## Tick at which tier 0..5 can be bought (`tier_unlock_min` x 60 x tick rate).
+## Number of tiers (0..5) of the tank grid.
+const TIERS: int = 6
+## Tick at which tier 0..5 can be bought (`tier_unlock_min` x 60 x tick rate). Absent key: [member TIERS] zeros.
 var tier_unlock_ticks: Array[int] = []
+## True when the data has tier timers: `tier_unlock_min` present with any value above 0. False = every tier can be bought from the
+## start (progression overhaul: the pacing comes from prices and income); [member tier_unlock_ticks] is then not read.
+var tier_timers: bool = false
+## Fraction of its worth a tank sells for; negative (the key is absent) = tanks cannot be sold.
+var tank_sell_frac: float = -1.0
+## [member tank_sell_frac] in whole per-mille (the sale value is computed in integers); 0 when tanks cannot be sold.
+var tank_sell_permille: int = 0
+## What a tier 0 starter (price 0) counts as in its worth (selling, bounty); 0 = it counts as 0.
+var free_tank_price: int = 0
+## True when any tank file of the data carries an XP cost (hull steps, configurations, gun-line entries, rounds): tank XP is
+## earned and spent only then ([TankXp]). Without it a match plays, hashes and logs exactly as before tank XP existed.
+var tank_xp_on: bool = false
 var wave_share_radius_m: float = 0.0
 ## Unit kind -> gold.
 var wave_gold: Dictionary = {}
@@ -52,8 +66,20 @@ static func from_db(p_db: DataDB, p_tick_hz: int, sight_scale: float = 1.0) -> E
 	r.tick_hz = p_tick_hz
 	r.start_gold = int(d["start_gold"])
 	r.shop_radius_m = float(d["shop_radius_m"])
-	for minutes: Variant in d["tier_unlock_min"]:
-		r.tier_unlock_ticks.append(roundi(float(minutes) * 60.0 * hz))
+	if d.get("tier_unlock_min") is Array:
+		for minutes: Variant in d["tier_unlock_min"]:
+			var ticks := roundi(float(minutes) * 60.0 * hz)
+			r.tier_unlock_ticks.append(ticks)
+			if ticks > 0:
+				r.tier_timers = true
+	if not r.tier_timers:
+		r.tier_unlock_ticks.clear()
+		for i in TIERS:
+			r.tier_unlock_ticks.append(0)
+	r.tank_sell_frac = float(d.get("tank_sell_frac", -1.0))
+	r.tank_sell_permille = roundi(r.tank_sell_frac * 1000.0) if r.tank_sell_frac >= 0.0 else 0
+	r.free_tank_price = int(d.get("free_tank_price", 0))
+	r.tank_xp_on = _any_tank_xp(p_db)
 	r.wave_share_radius_m = float(d["wave_share_radius_m"])
 	for kind: String in d["wave_gold"]:
 		r.wave_gold[kind] = int(d["wave_gold"][kind])
@@ -93,6 +119,35 @@ static func from_db(p_db: DataDB, p_tick_hz: int, sight_scale: float = 1.0) -> E
 		r.items[id] = ItemDef.from_dict(id, it["items"][id], p_tick_hz, sight_scale)
 		r.item_ids.append(id)
 	return r
+
+
+## True when any tank of [param db] (sorted id order) has an `xp` cost: a hull step, a configuration, a gun-line entry or a round
+## of a gun-line entry's `ammo` list (also the legacy `upgrades.guns` line).
+static func _any_tank_xp(db: DataDB) -> bool:
+	for id in db.tank_ids():
+		var data := db.tank(id)
+		if data.get("hulls") is Array:
+			for h: Variant in data["hulls"]:
+				if h is Dictionary and (h as Dictionary).has("xp"):
+					return true
+		for c: Dictionary in TankConfigs.list(data):
+			if c.has("xp"):
+				return true
+			if c.get("guns") is Array:
+				for e: Variant in c["guns"]:
+					if e is Dictionary and _entry_has_xp(e):
+						return true
+	return false
+
+
+static func _entry_has_xp(entry: Dictionary) -> bool:
+	if entry.has("xp"):
+		return true
+	if entry.get("ammo") is Array:
+		for a: Variant in entry["ammo"]:
+			if a is Dictionary and (a as Dictionary).has("xp"):
+				return true
+	return false
 
 
 ## The caps table for a map of [param team_size] seats per team: the first whose `max_team_size` is at least that, else the last.

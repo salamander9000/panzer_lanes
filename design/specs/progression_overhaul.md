@@ -864,3 +864,49 @@ them from `res://data`:
   work through `CONVERT_REPORT.md` (stand-ins to BUGS, stale names / notes / muzzles, `ai/builds.json`,
   `view/duel.json default_loadouts`, the short 7.5 cm's flatter arc, the words-only speed penalties of the Brummbär
   and Churchill VII hulls), retire the kit / engine files, re-pin `PINNED_HASH`.
+
+### Steps 1b-1d tu-sim (2026-12-03)
+
+#### Part A (economy)
+
+Sim only (`sim/economy/*`, `crew.gd`, `units.gd`, `depots.gd`); live `data/` unchanged and plays, hashes and logs exactly as before.
+Part B (composition, hull steps, ammunition choice, loadout keys, reload share, round kinds) is the other half of this step.
+
+- **Rules** (`EconomyRules.from_db`): `tier_unlock_min` optional; absent or all zeros = `tier_timers` false (then `tier_unlock_ticks`
+  is six zeros, `Economy.tier_unlocked` true for tiers 0..5, `tier_unlock_in_s` 0.0). New `tank_sell_frac` (absent = -1.0, tanks cannot be
+  sold; the sale is computed in integers with `tank_sell_permille`), `free_tank_price` (absent = 0), and the derived **`tank_xp_on`**: true when
+  any tank file (sorted id order) has `xp` on a hull step, a configuration, a gun-line entry or a round of an entry's `ammo`. Without it no
+  award, no `tank_xp` event and no hashed XP: live data is bit-identical (orchestrator's decision, 2026-12-03; [ADR 0054](../decisions/0054-tank-xp-switch-and-sale-worth.md)).
+- **Tank XP** (`sim/economy/tank_xp.gd`, `TankXp`): `award` adds `crew.json xp[kind] * scale` to the **active family's**
+  `OwnedFamily.xp` and sends `tank_xp {tank, family, amount, reason, xp}` (`xp` = the family total after). Independent of `crew_xp` and of the
+  crew level cap; never touches crew XP. Called from `Crew.on_damage` (HP actually removed, enemies only) and `Crew.on_kill` (kill XP, assist XP
+  for the other enemies in `target.econ.damagers` within the crew's `assist_window_s`, id order) **before** their `crew_xp` early return, from
+  `Units.destroy` (wave kill) and `Depots._flip` (capture). Order found: `Shells._apply_hit` calls `Economy.on_hit` (fills `damagers`) before
+  `Crew.on_damage`; `Shells.step_all` calls `Crew.on_kill` after the whole phase; `Economy._pay_bounty` clears `damagers` later in
+  `Match.step` step 6, so the economy record is complete and still there at kill time (`shells.gd` needed no change).
+- **XP path per entry** (`Shop`): a configuration or gun-line entry with `xp` (+ `fee`) costs that tank XP of the active family + the fee in
+  gold; its `price` is ignored. New pure `Shop.xp_cost`; `Shop.price` returns the fee for such an entry. New reason **`xp`**, tested right
+  before `gold`: configuration `unknown, planned, owned, xp, gold, cap`; gun `unknown, owned, requires, xp, gold`. Execute spends both and adds
+  the fee to `OwnedFamily.fees_paid`; entries without `xp` cost their gold `price` as before (and do not touch `fees_paid`). `bought` gains
+  `xp` (tank XP spent), `fee` (gold fee of an XP entry, 0 otherwise) and `family` on the tank / upgrade actions (`price` stays the gold spent).
+- **`sell_tank`** (`shop_id` = family): reasons `not_match, dead, out_of_range`, then `unknown` (no `tank_sell_frac`, or no such family),
+  `not_owned`, `active`, `last`. Value `Shop.tank_sale_value = floor(tank_sell_frac * family_worth)`; execute pays it, erases the family (XP,
+  upgrades and fees are lost; buying it again starts fresh) and sends `sold {tank, action, kind, id, family, gold_gained, gold, xp_lost}` (no
+  `bought`). `Shop.price` is the negative value. The def does not change; caps count active tanks only, so nothing changes there.
+- **Worth** (`Economy.family_worth(state, t, family)`): base (the tank `price`, or `free_tank_price` when the price is 0) + `fees_paid` + the
+  `price` of every owned old-path upgrade (configurations / gun-line entries without `xp`, kits, engines). `worth_of` = the active family's;
+  `bounty_of` unchanged in form.
+- **Offers**: `upgrade_offers` entries gain `xp`, `fee`, `slot` (data, else `stock` / `option`), `tag`; `price` of an XP entry is its fee; the
+  dictionary gains `tank_xp`. `tank_offers` entries gain `sell_value` (0 unless owned, not active and sellable) and `sell_reason`.
+- **`OwnedFamily`** gains `xp: float`, `fees_paid: int` and, as placeholders for part B, `hull_step: int`, `rounds: Array[String]` (keys
+  `"<configuration>/<gun>/<round>"`), `gun_ammo: Dictionary` (`"<configuration>/<gun>"` -> round id). They are hashed only when one is not its
+  default (`has_tree_state`, a `"tree"` marker then all fields, dictionary keys sorted), so `GOLDEN_SPREAD_ZERO_HASH`, `PINNED_HASH`,
+  `STAGGER_OFF_HASH` / `STAGGER_ON_HASH` did not move.
+- **Bots**: `BotShopper` needed no change. Without timers `tier_unlock_in_s` is 0.0, so `reserve_gold` is always the price of the plan tank the
+  bot waits for (no saving window); a refusal `xp` is skipped like any non-gold refusal in `_upgrade_action`. Bots do not buy XP entries yet
+  (`tu-view-bots`).
+- **Tests**: `tests/sim/test_tank_xp.gd`, `tests/sim/test_shop_tree.gd`, `tests/sim/test_bot_no_timers.gd`,
+  `tests/unit/test_economy_rules_tree.gd`; data helper `EconomyTestUtil.tree_db` (snapshot with `pz2` XP entries, no timers, sell 0.6, free 600).
+- **Left for part B / later:** the hull, round and ammo shop actions and their `xp` costs, `hull_step` / `rounds` / `gun_ammo` writers,
+  the `upgrade_offers` hull line and rounds, stopping to read the gun-line `price` of XP entries in the validator, the UI of `sell_tank` / `xp`
+  (`tu-view-bots`: `game/ui` reads `tier_unlock_ticks` in `economy_hud.gd`, which stays six zeros without timers).

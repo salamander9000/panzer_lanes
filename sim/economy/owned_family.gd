@@ -12,6 +12,16 @@ var engines: Array[String] = []
 var last: Dictionary = {"configuration": "", "gun": "", "kit": "", "engine": ""}
 ## Configuration id -> the gun id last equipped in it (what [code]equip_config[/code] brings back).
 var config_gun: Dictionary = {}
+## Tank XP of this family ([TankXp]): earned while driving it, spent on its upgrades. Lost with the family when it is sold.
+var xp: float = 0.0
+## Gold fees paid on this family's XP upgrades (they count for its worth: bounty and sale, [method Economy.family_worth]).
+var fees_paid: int = 0
+## Index of the highest owned hull step (0 = step 1, owned with the tank; owning step k means owning 1..k). Part B of the tree.
+var hull_step: int = 0
+## Owned unlockable rounds, keys `"<configuration>/<gun>/<round>"`. Part B of the tree.
+var rounds: Array[String] = []
+## `"<configuration>/<gun>"` -> the round id loaded in that gun (absent = the gun's default). Part B of the tree.
+var gun_ammo: Dictionary = {}
 
 
 ## The key of gun [param gun] of configuration [param config] in [member guns].
@@ -80,3 +90,24 @@ func hash_into(ctx: HashCtx) -> void:
 			ctx.put_string(id)
 	for key: String in ["configuration", "gun", "kit", "engine"]:
 		ctx.put_string(str(last.get(key, "")))
+	if has_tree_state():
+		# the upgrade tree's state, hashed only when it differs from the default so data without XP keeps its hashes
+		ctx.put_string("tree")
+		ctx.put_float(xp)
+		ctx.put_int(fees_paid)
+		ctx.put_int(hull_step)
+		ctx.put_int(rounds.size())
+		for id in rounds:
+			ctx.put_string(id)
+		var ammo_keys: Array = gun_ammo.keys()
+		ammo_keys.sort()
+		ctx.put_int(ammo_keys.size())
+		for k: String in ammo_keys:
+			ctx.put_string(k)
+			ctx.put_string(str(gun_ammo[k]))
+
+
+## True when any tank-tree field ([member xp], [member fees_paid], [member hull_step], [member rounds], [member gun_ammo]) is not its
+## default: only then does [method hash_into] add them.
+func has_tree_state() -> bool:
+	return xp != 0.0 or fees_paid != 0 or hull_step != 0 or not rounds.is_empty() or not gun_ammo.is_empty()

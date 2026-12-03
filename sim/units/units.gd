@@ -23,7 +23,8 @@ static func destroy(state: MatchState, u: UnitState, killer_tank: int, killer_un
 		"lane": u.lane, "wave": u.wave, "killer_tank": killer_tank, "killer_unit": killer_unit,
 		"pos": SimEvent.vec(u.pos),
 	}))
-	if killer_tank >= 0:   # crew XP for the tank that destroyed it (only with `crew_xp`)
+	if killer_tank >= 0:   # crew XP for the tank that destroyed it (only with `crew_xp`), tank XP (only with `tank_xp_on`)
+		TankXp.award(state, state.tanks[killer_tank], Crew.KIND_WAVE_KILL, events)
 		Crew.add_xp(state, state.tanks[killer_tank], Crew.KIND_WAVE_KILL, events)
 	if u.def.kind == UnitDef.KIND_HQ:
 		events.append(SimEvent.new(state.tick, &"hq_destroyed", {"unit": u.id, "team": u.team,

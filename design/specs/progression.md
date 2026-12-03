@@ -607,6 +607,8 @@ Decisions: [ADR 0036](../decisions/0036-match-economy-and-shop.md). Code `sim/ec
   tier unlocked by `tier_unlock_min`, gold, cap; stock, full hp), `switch_tank` (owned family, its last loadout), `buy_upgrade` kind
   `configuration` / `gun` / `kit` / `engine` (buying equips it), `equip_config` / `equip_gun` / `equip_kit` (`""` = none) /
   `equip_engine` (free, owned), `buy_item` (free slot or stack below `max_stack`), `sell_item` (the whole stack, floor(price x `sell_frac`) each).
+  Progression overhaul (part A): `buy_upgrade` of an entry with `xp` costs tank XP + a gold fee (reason `xp`), `sell_tank` sells an owned,
+  not active family; see [progression_overhaul](progression_overhaul.md#steps-1b-1d-tu-sim-2026-12-03).
   All need match mode, a living tank, within `shop_radius_m` of the own HQ objective. Refusal reasons, checked in this order: `not_match`, `dead`,
   `out_of_range`, `unknown`, `wrong_side`, `planned`, `owned` (also already equipped), `not_owned`, `tier_locked`, `gold`, `cap`, `requires`,
   `slots_full`, `empty_slot`. Swaps keep the hp fraction (at least 1 hp); the new def has a loaded gun and full magazine; cooldowns and
@@ -629,8 +631,10 @@ Decisions: [ADR 0036](../decisions/0036-match-economy-and-shop.md). Code `sim/ec
 |---|---|
 | `gold` | `tank, amount, reason` (`wave` / `bounty` / `assist` / `depot`), `gold` (new total), `pos`; passive is silent |
 | `bounty` | `killer` (-1 for a unit), `victim, amount, assists` |
-| `bought` | `tank, action, kind, id, price, gold` (a sale: negative price, `slot`, `count`; equips / switches price 0) |
+| `bought` | `tank, action, kind, id, price, gold` (a sale: negative price, `slot`, `count`; equips / switches price 0); tank / upgrade actions also `xp, fee, family` (progression overhaul) |
 | `equipped` | `tank, tank_id, loadout, hp, max_hp` |
+| `sold` | `tank, action` (`sell_tank`), `kind` (`tank`), `id, family, gold_gained, gold, xp_lost` ([progression_overhaul](progression_overhaul.md#steps-1b-1d-tu-sim-2026-12-03)) |
+| `tank_xp` | `tank, family, amount, reason, xp` (only when the data has XP costs; same sources as `crew_xp`) |
 | `shop_refused` | `tank, action, kind, id, reason` |
 | `item_used` / `item_refused` / `item_ended` | `tank, slot, item` / `tank, slot, reason` / `tank, item, reason` (`hit` / `done`) |
 | `binoculars` | `tank, on` |
