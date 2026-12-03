@@ -5,7 +5,7 @@
   `assets/models/tanks/comet.glb`, `comet_variants.glb` (`Gun_qf77_hv` only: one gun, no kits)
 - Source / licence: own work; references linked only, never committed
 - Status: final (round 3). Critic round 1 and critic-expert round 2: ready for David; round 3 closed three S4 close-up
-  items. Data applied (`data/tanks/allies/comet.json`, `data/view/models.json` `comet`). Bake next. Not baked (flat palette + weathering mask, like the crusader).
+  items. Data applied (`data/tanks/allies/comet.json`, `data/view/models.json` `comet`). Baked textures 2026-12-03 (section Texture).
 
 Critic pack and the sheets with drawing / photo pixels: `/data/art/work/panzer_lanes/comet/round2/pack.md` (round 1: `round1/`).
 
@@ -261,6 +261,26 @@ fixed):
 - `art | S3 | comet gun touches the rear bin at +-150 from -11 deg and the rear deck at 180 from -7 deg; limit depression over the rear arc (B135 pattern; README clearance table)`
 - `art | S4 | comet drawing (the-blueprints.com 71903) licence unknown: overlays kept out of git (B133 / B144 pattern)`
 - `art | S4 | uk_scheme.json has no 1945 SCC 15 scheme (palette only a british_green placeholder): per-tank scheme key or a switch for all British tanks (taste for David)`
+
+## Texture
+
+Baked 2026-12-03 (ADR 0039, `design/process/TEXTURE_GUIDE.md`), config `assets/source/tanks/bake/comet.json`: the
+British recipe of `bake/crusader.json` / `churchill.json` on main (SCC 2 tones 110,82,52 / dark 76,56,36 / light
+164,142,106, lighter-tan thin edge wear, SCC 14 blue-black patches as the off-by-default camo option), weather heights
+as the churchill (deck 1.61 m), cast grain on the turret's cast front (`Turret`, front 0.35 m). The cast mantlet is in
+the `Gun` node with the tube, so it has no grain (as tiger1 / pershing). Gun tube 14 segments: default edge angle.
+SCC 15 olive drab stays a question for David (Taste for David), the scheme is unchanged.
+
+- `baked_close.png`: Godot close view, Xvfb (`look_shots.tscn --view=close`), front.
+- `baked_game.png`: Godot game camera, native-pixel crop: comet, crusader, churchill, m4_75 (the crusader / churchill
+  are the unbaked palette models in this branch; their bakes are on main).
+
+Bake: one family, 1040 islands, 144 px/m, 236 s wall (Cycles 111 s, composite 114 s), GPU. check_textures 0 failures
+(7 draw calls, 16.0 MB / 21.3 MB with the camo albedo); check_variants 0 failures (13,124 tris, was 13,154: marking
+geometry removed); check_weathering Turret 0.94 / Gun 0.95 / Hull 0.77 / tracks 0.35. Rebake:
+`flock /tmp/opencode/pl-bake.lock blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank comet
+--rebuild-input`, then `tools/tank_texture_imports.sh comet` and `godot --headless --path . --import`. Any builder rerun
+needs a rebake.
 
 ## Rebuild
 

@@ -1,0 +1,49 @@
+{
+	"_doc": "Comet I Type A + variants (Gun_qf77_hv only). British SCC 2 Service Colour Brown (specs/uk_scheme.json; SCC 15 olive drab for a 1945 Comet is a question for David) with the white Allied stars of the spec. paint.tones for the uk_* swatches are the same as in matilda2.json, crusader.json and churchill.json (main). base_swatch uk_scc2 (the spec says 'scheme'). Camo option (off by default, question for David): SCC 14 blue-black patches over SCC 2. Cast grain on the cast turret front (Turret node, front 0.35 m: the front face y 1.20 and the cast lip; the welded sides, roof and bin stay plain). The cast mantlet sits in the Gun node with the tube (as the Tiger / Pershing), so it gets none. Gun tube 14 segments (25.7 deg, under the default edge_angle_deg 28): no edge-angle fix. Deck 1.61 m: weather heights as churchill.json (deck 1.66).",
+	"id": "comet",
+	"base_swatch": "uk_scc2",
+	"paint": {
+		"tones": {
+			"uk_scc2": [110, 82, 52],
+			"uk_scc2_dark": [76, 56, 36],
+			"uk_scc2_light": [164, 142, 106]
+		}
+	},
+	"camo_option": {
+		"kind": "patches",
+		"colours": {
+			"a": [28, 28, 30]
+		},
+		"a": {
+			"scale": 1.3,
+			"threshold": [0.455, 0.463],
+			"warp": 0.35,
+			"seed": 5
+		},
+		"node_shift": {
+			"Turret": [3.1, 0.0, 0.0]
+		}
+	},
+	"cast": [
+		{
+			"nodes": ["Turret"],
+			"front_m": 0.35
+		}
+	],
+	"edge_wear": {
+		"_doc": "as the other British tanks: thin (<= 1.5 cm), broken edges worn toward a lighter SCC 2 tan",
+		"edge_width": [0.004, 0.015],
+		"worn_toward": [150, 124, 90],
+		"worn_lift": 1.15,
+		"worn_mix": 0.35
+	},
+	"weather": {
+		"_doc": "deck 1.61 m (TEXTURE_GUIDE 4.4): mud / splash / dust-cut heights as churchill (deck 1.66); the spec's mud_high ends at 1.20 m under the guards",
+		"mud_z": [0.4, 1.1],
+		"splash_z": 1.4,
+		"top_cut_z": [1.55, 2.1, 0.45]
+	},
+	"film": {
+		"z": [0.4, 1.4]
+	}
+}
