@@ -1,0 +1,58 @@
+{
+  "id": "skirmish_01",
+  "name": "Skirmish 01 (2v2..5v5, greybox)",
+  "bounds": {"min": [-90, -60], "max": [90, 60]},
+  "team_size": 5,
+  "lanes": [],
+  "ground": [],
+  "obstacles": [
+    {"id": "wall_mid", "kind": "box", "height": "high", "height_m": 2.5, "look": "wall", "center": [0, 0], "size": [1.5, 14], "heading_deg": 0},
+    {"id": "house_w1", "kind": "box", "height": "high", "height_m": 6, "look": "house", "center": [-40, -36], "size": [12, 9], "heading_deg": 0},
+    {"id": "house_e1", "kind": "box", "height": "high", "height_m": 6, "look": "house", "center": [40, 36], "size": [12, 9], "heading_deg": 180},
+    {"id": "house_w2", "kind": "box", "height": "high", "height_m": 6, "look": "house", "center": [-38, 30], "size": [10, 11], "heading_deg": 15},
+    {"id": "house_e2", "kind": "box", "height": "high", "height_m": 6, "look": "house", "center": [38, -30], "size": [10, 11], "heading_deg": -165},
+    {"id": "house_w3", "kind": "box", "height": "high", "height_m": 6, "look": "house", "center": [-16, -16], "size": [9, 8], "heading_deg": -10},
+    {"id": "house_e3", "kind": "box", "height": "high", "height_m": 6, "look": "house", "center": [16, 16], "size": [9, 8], "heading_deg": 170},
+    {"id": "house_w4", "kind": "box", "height": "high", "height_m": 6, "look": "house", "center": [-14, 44], "size": [12, 8], "heading_deg": 0},
+    {"id": "house_e4", "kind": "box", "height": "high", "height_m": 6, "look": "house", "center": [14, -44], "size": [12, 8], "heading_deg": 180},
+    {"id": "house_w5", "kind": "box", "height": "high", "height_m": 6, "look": "house", "center": [-70, 42], "size": [14, 8], "heading_deg": 0},
+    {"id": "house_e5", "kind": "box", "height": "high", "height_m": 6, "look": "house", "center": [70, -42], "size": [14, 8], "heading_deg": 180},
+    {"id": "barn_w", "kind": "poly", "height": "high", "height_m": 4, "look": "barn", "points": [[-44, -7], [-40, -7], [-40, 7], [-44, 7]]},
+    {"id": "barn_e", "kind": "poly", "height": "high", "height_m": 4, "look": "barn", "points": [[44, 7], [40, 7], [40, -7], [44, -7]]},
+    {"id": "wall_w1", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [-58, -22], "size": [1.2, 10], "heading_deg": 0},
+    {"id": "wall_e1", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [58, 22], "size": [1.2, 10], "heading_deg": 180},
+    {"id": "wall_w2", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [-58, 22], "size": [1.2, 10], "heading_deg": 0},
+    {"id": "wall_e2", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [58, -22], "size": [1.2, 10], "heading_deg": 180},
+    {"id": "wall_w3", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [-26, 0], "size": [8, 1.2], "heading_deg": 0},
+    {"id": "wall_e3", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [26, 0], "size": [8, 1.2], "heading_deg": 180},
+    {"id": "wall_w4", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [-21, 20], "size": [1.2, 9], "heading_deg": 0},
+    {"id": "wall_e4", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [21, -20], "size": [1.2, 9], "heading_deg": 180},
+    {"id": "wall_w5", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [-6, 28], "size": [8, 1.2], "heading_deg": 0},
+    {"id": "wall_e5", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [6, -28], "size": [8, 1.2], "heading_deg": 180},
+    {"id": "wall_w6", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [-66, -42], "size": [12, 1.2], "heading_deg": 0},
+    {"id": "wall_e6", "kind": "box", "height": "low", "height_m": 1, "look": "wall", "center": [66, 42], "size": [12, 1.2], "heading_deg": 180},
+    {"id": "wall_hi_w", "kind": "box", "height": "high", "height_m": 2.5, "look": "wall", "center": [-8, -44], "size": [12, 1.5], "heading_deg": 0},
+    {"id": "wall_hi_e", "kind": "box", "height": "high", "height_m": 2.5, "look": "wall", "center": [8, 44], "size": [12, 1.5], "heading_deg": 180}
+  ],
+  "objectives": [],
+  "starts": {
+    "hq": [
+      {"team": 0, "pos": [-72, 0], "heading_deg": 90},
+      {"team": 0, "pos": [-72, -12], "heading_deg": 90},
+      {"team": 0, "pos": [-72, 12], "heading_deg": 90},
+      {"team": 0, "pos": [-80, -6], "heading_deg": 90},
+      {"team": 0, "pos": [-80, 6], "heading_deg": 90},
+      {"team": 1, "pos": [72, 0], "heading_deg": 270},
+      {"team": 1, "pos": [72, 12], "heading_deg": 270},
+      {"team": 1, "pos": [72, -12], "heading_deg": 270},
+      {"team": 1, "pos": [80, 6], "heading_deg": 270},
+      {"team": 1, "pos": [80, -6], "heading_deg": 270}
+    ],
+    "headon": [
+      {"team": 0, "pos": [-72, 0], "heading_deg": 90},
+      {"team": 1, "pos": [72, 0], "heading_deg": 270}
+    ]
+  },
+  "source": "estimated",
+  "note": "Greybox, 180 x 120 m, 2v2..5v5 skirmish (ADR 0043): no lanes, depots, HQs or waves, so the fight fits one screen. Point-symmetric about the origin (every item has a twin at (-x, -z), ids w<->e / n<->s). Team 0 starts in the west (x -72..-80), team 1 in the east, about 144 m apart (a ~10.5 m/s medium tank closes the gap in ~7 s); `hq` = the 5 places per team (the n-th tank of a team starts / respawns on the n-th place, sim/units/respawn.gd), `headon` = one tank per team. Cover: houses and a barn (high, block shells and sight), low walls (movement only) and two 2.5 m high walls (`wall_mid` at the centre, `wall_hi_*` near the edges: a shell flying above 2.5 m, e.g. an arcing gun's, clears them). Every gap between two obstacles is at least 10 m, the middle (|x| < 12) stays open round the central wall, there is no single choke. Generated by tools/maps/gen_maps.py: edit the generator, not this file."
+}

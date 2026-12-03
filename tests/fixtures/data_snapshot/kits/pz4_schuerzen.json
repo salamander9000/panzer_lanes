@@ -1,0 +1,46 @@
+{
+  "id": "pz4_schuerzen",
+  "name": "Schürzen side skirts",
+  "slot": "side",
+  "armour_add": {
+    "side": 10
+  },
+  "speed_mult": 0.95,
+  "accel_mult": 0.9,
+  "model_parts": [
+    "schuerzen_hull",
+    "schuerzen_turret"
+  ],
+  "source": "estimated",
+  "refs": [
+    "Wikipedia 'Panzer IV' (en): Schürzen 5 mm hull, 8 mm turret; first shown 19 Mar 1943 on a Pz IV G; hull vision ports eliminated; triangular supports during H production; width over tracks 2.88 -> 3.33 m (Jentz, see pz4g historical.dimensions_m)",
+    "Tank Encyclopedia 'Panzerkampfwagen IV Ausf.H' and 'Ausf.J': six plates per hull side, turret nearly enclosed, 5 mm / 8 mm, introduced against Soviet PTRS-41 / PTRD-41 anti-tank rifles; Thoma wire-mesh skirts 600 kg lighter than the plate type"
+  ],
+  "estimated": [
+    "armour_add.side",
+    "speed_mult",
+    "accel_mult",
+    "historical.weight_t"
+  ],
+  "historical": {
+    "thickness_mm": {
+      "hull": 5,
+      "turret": 8
+    },
+    "coverage": "six plates per side over the hull sides from the track guard to the rear (suspension and track covered), turret open at the front",
+    "purpose": "spaced armour against anti-tank rifles and (as a side effect) shaped charges; the plates are too thin to stop a 75 mm AP round",
+    "weight_t": "not found in the sources checked (est. about 0.9-1.2 t for the plate type; the wire-mesh Thoma type was 600 kg lighter)",
+    "width_over_tracks_m": 3.33
+  },
+  "note": "Game add: +10 mm on the side faces of hull and turret (real 5 / 8 mm; similar faces get one clean value, ADR 0003 amendment). Against AP it is a small buff; the HE / HEAT effect (a skirt that detonates a hollow charge early, which the 105 and later guns will care about) comes with the HEAT-vs-armour rules. Cost 5 % speed, 10 % acceleration (the heaviest kit of the two tanks). Hides the hull vision ports; the model builder needs the 3.33 m width. ADR 0023: armour_add is one flat value for the whole tank (side 10 mm); the kit used to list hull and turret separately, the hull value was kept. B057: shape_override: hull width 2.88 -> 3.33 (Jentz, over the skirts), turret 2.0 x 2.7 -> 2.55 x 3.05 with box_offset_m -0.37 (turret skirt; heights unchanged).",
+  "shape_override": {
+    "hull": {
+      "width_m": 3.33
+    },
+    "turret": {
+      "width_m": 2.55,
+      "length_m": 3.05,
+      "box_offset_m": -0.37
+    }
+  }
+}

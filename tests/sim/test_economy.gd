@@ -1,12 +1,14 @@
 extends GutTest
 ## Match economy, the gold half (ADR 0036; sim/economy/economy.gd): start state, wave gold split, bounty and assists, depot pay,
-## passive growth, survival over respawn, crew XP hooks, determinism. Real data on lanes_01; team 0 = Germany (pz2), team 1 = Allies (stuart).
+## passive growth, survival over respawn, crew XP hooks, determinism. Rule tests on the frozen data snapshot (EconomyTestUtil.SNAPSHOT:
+## its gold numbers are the literals below; `data/` can be retuned without touching this file), map lanes_01; team 0 = Germany (pz2),
+## team 1 = Allies (stuart). Tests of features the progression overhaul removes carry a `# retires with <feature>` line.
 
 var _db: DataDB
 
 
 func before_all() -> void:
-	_db = EconomyTestUtil.load_db()
+	_db = EconomyTestUtil.snapshot_db()
 
 
 func after_each() -> void:
@@ -60,6 +62,8 @@ func test_start_gold_and_the_seat_tank_is_owned() -> void:
 	assert_eq(fam.last["configuration"], "gun_20")
 
 
+# retires with kits (progression overhaul 1)
+# retires with engines (progression overhaul 1)
 func test_a_setup_loadout_is_owned_at_tick_0() -> void:
 	var m := _match([[0, "pz4g", {"configuration": "long_75", "kit": "pz4_schuerzen", "engine": "pz4_hl120_tune"}], [1, "stuart"]])
 	var fam := m.state.tanks[0].econ.family("pz4g")
@@ -78,7 +82,7 @@ func test_duel_mode_has_no_economy() -> void:
 
 
 func test_a_match_without_economy_files_runs_with_none() -> void:
-	var db := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
+	var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
 		files.erase("economy.json")
 		files.erase("items.json"))
 	var m := EconomyTestUtil.new_match(db)
@@ -166,6 +170,8 @@ func test_wave_gold_through_a_real_kill() -> void:
 
 # --- bounty and assists --------------------------------------------------------------------------------------------
 
+# retires with kits (progression overhaul 1)
+# retires with gold gun lines (progression overhaul 1)
 func test_bounty_formula_is_base_plus_a_tenth_of_worth() -> void:
 	var m := _match([[0, "pz4g", {"configuration": "long_75", "kit": "pz4_schuerzen"}], [1, "stuart"]])
 	var t := m.state.tanks[0]
@@ -383,6 +389,7 @@ func test_passive_income_grows_in_steps_and_is_capped() -> void:
 	assert_eq(t0.econ.gold, 254 + 3 + 10, "3 from minute 5 (+ the depot pay that lands on the same tick)")
 
 
+# retires with gold gun lines (progression overhaul 1)
 func test_gold_owned_items_and_upgrades_survive_death_and_respawn() -> void:
 	var m := _match()
 	var t := m.state.tanks[0]
@@ -405,6 +412,7 @@ func test_gold_owned_items_and_upgrades_survive_death_and_respawn() -> void:
 
 # --- clock queries -------------------------------------------------------------------------------------------------
 
+# retires with tier timers (progression overhaul 1)
 func test_tier_unlocks_follow_the_match_clock() -> void:
 	var m := _match()
 	assert_true(Economy.tier_unlocked(m.state, 0))

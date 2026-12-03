@@ -1,0 +1,70 @@
+{
+  "id": "m8_greyhound",
+  "source": "estimated",
+  "name": "M8 Greyhound",
+  "kind": "armoured_car",
+  "side": "allies",
+  "hp": 200,
+  "armour": {
+    "front": 19,
+    "side": 10,
+    "rear": 10,
+    "roof": 6
+  },
+  "shape": {
+    "length_m": 5.0,
+    "width_m": 2.5,
+    "height_m": 2.2
+  },
+  "speed_mps": 9,
+  "turn_dps": 90,
+  "sight_m": 45,
+  "weapon": {
+    "gun": {
+      "name": "37 mm Gun M6",
+      "caliber_mm": 37,
+      "reload_s": 2.0,
+      "shell_speed_mps": 450,
+      "max_range_m": 40,
+      "damage": 40,
+      "dispersion": {
+        "base_deg": 0.6,
+        "moving_add_deg": 1.0,
+        "turret_turn_add_deg": 0,
+        "recovery_s": 1.0
+      },
+      "ammo": {
+        "ap": {
+          "pen_mm": 48,
+          "pen_mm_table_ref": {
+            "0": 50,
+            "50": 45,
+            "100": 38
+          },
+          "damage_mult": 1.0
+        }
+      },
+      "default_ammo": "ap"
+    },
+    "muzzle_height_m": 1.9,
+    "muzzle_offset_m": 1.6,
+    "arc_deg": 360,
+    "traverse_dps": 90,
+    "deploy_s": 0.0
+  },
+  "historical": {
+    "armour_mm": "9-19",
+    "gun": "37 mm M6 + .30 cal MG",
+    "speed_kmh": 90
+  },
+  "estimated": [
+    "hp",
+    "armour",
+    "speed_mps",
+    "turn_dps",
+    "sight_m",
+    "shape",
+    "weapon"
+  ],
+  "note": "Wave scout: a 37 mm gun that can hurt a tank's side. ADR 0045 (2026-12-01, game scale): sight_m and the weapon's max_range_m at the tank scale (never beyond a tank's sight, 50 m), ammo.*.pen_mm flat (the old table at 25 m; the table stays as pen_mm_table_ref), all estimated."
+}

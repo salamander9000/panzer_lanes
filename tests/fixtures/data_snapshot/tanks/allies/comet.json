@@ -1,0 +1,183 @@
+{
+  "id": "comet",
+  "name": "Cruiser Tank Comet I (A34)",
+  "side": "allies",
+  "nation": "uk",
+  "role": "medium",
+  "tier": 3,
+  "hp": 750,
+  "mobility": {
+    "max_fwd_mps": 12.0,
+    "max_rev_mps": 4.8,
+    "accel_mps2": 5.0,
+    "brake_mps2": 7.5,
+    "turn_dps": 58,
+    "turn_dps_moving": 48,
+    "mass_class": "medium"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 6.28,
+      "width_m": 3.16,
+      "height_m": 1.61,
+      "front_inset_from_m": 1.0,
+      "front_top_inset_m": 0.9,
+      "rear_inset_from_m": 0.85,
+      "rear_top_inset_m": 0.24
+    },
+    "turret": {
+      "length_m": 2.57,
+      "width_m": 2.28,
+      "height_m": 0.84,
+      "pivot_offset_m": 0.48,
+      "box_offset_m": -0.21,
+      "ring_height_m": 1.61
+    },
+    "muzzle": {
+      "barrel_length_m": 4.01,
+      "height_m": 1.96
+    }
+  },
+  "turret": {
+    "traverse_dps": 40,
+    "casemate": false
+  },
+  "gun": "qf77_hv",
+  "price": 2400,
+  "configurations": [
+    {
+      "id": "gun_77",
+      "name": "77 mm HV",
+      "role": "medium",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "moving_fire"
+      },
+      "guns": [
+        {
+          "gun": "qf77_hv",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 4.01
+        }
+      },
+      "note": "The one built fit: the QF 77 mm HV (data/guns/qf77_hv.json). E moving_fire (the brief's choice; the roster draft said stabilizer: same numbers and lock group in abilities.json, moving_fire is the one for tanks without a gyro, which the Comet was)."
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 76,
+      "slope_deg": 0
+    },
+    "side": {
+      "mm": 30,
+      "slope_deg": 0
+    },
+    "rear": {
+      "mm": 30,
+      "slope_deg": 0
+    },
+    "roof_mm": 20
+  },
+  "historical": {
+    "variant": "Tank, Cruiser, Comet I (A34), 77 mm HV, from Sep 1944 (about 1,200 built, 11th Armoured Division from Dec 1944); Cromwell-derived with a new welded hull, a Christie-type suspension with return rollers and an electrically traversed turret with a cast mantlet",
+    "weight_t": 35.6,
+    "weight_t_note": "35 long tons (Wikipedia, Chamberlain & Ellis); 33.2 t in the onwar table",
+    "crew": 5,
+    "engine": "Rolls-Royce Meteor Mk III, V12 petrol",
+    "engine_hp": 600,
+    "engine_hp_note": "at 2500 rpm; 16.8-18.3 hp/t; Merritt-Brown Z5 gearbox, 5 forward / 1 reverse",
+    "max_speed_kmh": 47,
+    "max_speed_kmh_note": "governed to 29 mph (46.7 km/h) in service; Wikipedia lists 32.4 mph (52 km/h); the Cromwell's 40+ mph was cut to preserve the suspension and tracks",
+    "offroad_speed_kmh": 23,
+    "offroad_speed_kmh_note": "14.3 mph (Wikipedia / Chamberlain & Ellis); onwar lists 16 mph",
+    "turret_traverse_s_360": 24,
+    "turret_traverse_dps": 15,
+    "turret_traverse_note": "electric (generator driven by the main engine), 360 deg in 24 s (onwar, Chamberlain & Ellis); game 40 (the Pz IV's 16 -> 40 mapping)",
+    "gun_elevation_deg": [
+      -12,
+      20
+    ],
+    "ammo_stowage": 61,
+    "mg_ammo_stowage": 5175,
+    "dimensions_m": {
+      "hull_length": 6.55,
+      "length_gun_forward": 7.66,
+      "length_note": "6.55 m hull / 7.66 m with gun (onwar, Chamberlain & Ellis); Wikipedia 21 ft (6.4 m) / 25 ft 1.5 in (7.66 m)",
+      "width_over_tracks": 3.05,
+      "width_note": "3.07 m (onwar) / 3.00 m (Wikipedia 9 ft 10.25 in); the game takes the middle",
+      "height_overall": 2.67,
+      "ground_clearance": 0.4,
+      "hull_roof_height": "1.65 (estimated: overall 2.67 less the turret and cupola)"
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "hull_front_driver_plate": "76 @ 0 (vertical; the stepped Cromwell-type front)",
+      "hull_front_nose_lower": "64 (angled lower nose plate; slope not found)",
+      "hull_glacis_shelf": "32 @ ~73 (17 deg from horizontal, behind the nose and ahead of the driver's plate)",
+      "hull_side": "29-32 @ 0 (29 in the onwar and theworldwars tables, 32 mm in Wikipedia's range)",
+      "hull_rear": "25-32 @ 0",
+      "hull_roof": "14-25",
+      "hull_floor": "14",
+      "turret_front": "101 (cast mantlet and front)",
+      "turret_side": "63",
+      "turret_rear": "57",
+      "turret_roof": "25"
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 76,
+          "slope_deg": 0
+        },
+        "side": {
+          "mm": 32,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 32,
+          "slope_deg": 0
+        },
+        "roof_mm": 25
+      },
+      "turret": {
+        "front": {
+          "mm": 101,
+          "slope_deg": 0
+        },
+        "side": {
+          "mm": 63,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 57,
+          "slope_deg": 0
+        },
+        "roof_mm": 25
+      }
+    },
+    "armour_note": "Game (ADR 0023, one set, hull-weighted): front 76 @ 0 (the vertical driver's plate: 76 mm line of sight, weak against the 88 and the L/70 as in reality; the 29th Armoured Brigade criticised the missing sloped glacis), side 30 @ 0 (29-32), rear 30 @ 0 (25-32), roof 20 (hull top 14-25). Slopes of the turret plates not found (the turret front is the cast mantlet; vertical assumed)."
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia 'Comet (tank)' (en; Chamberlain & Ellis, British and American Tanks of WWII 1969 p.50): 35 long tons, hull 21 ft / 25 ft 1.5 in with gun, 9 ft 10.25 in wide, 8 ft 9.5 in high, 5 crew, armour 14-101 mm, QF 77 mm HV 61 rounds, Rolls-Royce Meteor Mk III 600 hp (18.3 hp/long ton), 32.4 mph road / 14.3 mph cross-country, ground clearance 18 in, hull armour 32-74 mm, turret 57-102 mm, electric turret traverse, governed to 32 mph",
+    "onwar.com 'Comet' (web.archive.org 2004; Chamberlain & Ellis): length 7.66 / 6.55 m, width 3.07 m, height 2.67 m, 33,225 kg, 61 rounds, -12 to +20, electric traverse 360 deg in 24 s, 600 hp at 2500 rpm, 18.1 hp/t, ground clearance 0.4 m; armour table: nose 64, glacis 32 @ 17 deg from horizontal, superstructure 76, sides 29, turret 102 / 64",
+    "theworldwars.net 'Comet' (R. Aguilera): hull upper front 76, lower front 32 @ 70, upper and lower sides 29, lower rear 32, hull top 25, bottom 14, turret mantlet and front 101, sides 63, rear 57, top 25",
+    "Tank Encyclopedia 'A.34* (Star), Cruiser Tank, Comet' (tanks-encyclopedia.com): glacis 32 mm steeply angled, driver's plate 76 mm vertical; 29th Armoured Brigade war diary Feb 1945 (no sloped glacis)",
+    "Wikipedia 'Ordnance QF 17-pounder' and data/guns/qf77_hv.json (gun refs)"
+  ],
+  "estimated": [
+    "hp",
+    "price",
+    "mobility",
+    "turret.traverse_dps",
+    "armour",
+    "historical.dimensions_m.hull_roof_height"
+  ],
+  "note": "Tier 3 first round 2026-12-02. Tier 3 medium (family comet), UK: the Allies' only T3 medium. One built configuration gun_77 (stock, E moving_fire); nothing planned. No kits, engines or upgrades were added this round. Game values (estimated): hp 750 (tier 3 medium; the 35.6 t cruiser has thin plates), price 2400, mobility 12.0 m/s (47 km/h x 0.9: a little above the Sherman's 11.5 and below the Crusader's 12.5, as the Comet is the Cromwell's heavier derivative), turn 58 / 48, accel 5.0, turret traverse 40 (real 15 deg/s: 360 deg in 24 s, the Pz IV's 16 -> 40 mapping). Armour: the 76 mm vertical driver's plate dominates; the front is thin: every gun of the T3 roster penetrates the 76 mm plate (even the L/48's 117), as the 29th Armoured Brigade found in the war. Hit boxes are first estimates from the published dimensions (the modeller replaces them): hull 6.55 x 3.05 x 1.65 m; the front is the Cromwell step: a sloped nose plate rising to a shelf at 0.95 m, then the vertical driver's plate 0.55 m behind the nose, the rear left vertical; turret box 3.0 x 2.4 x 0.8 on a 1.65 m ring (pivot 0, box 0.2 m behind it), muzzle 4.4 m from the pivot (hull nose 3.275 + 1.11 m overhang) at 2.0 m. Shape measured from the model 2026-12-03 (design/models/comet/README.md). Researched: armour (several sources, small disagreements noted in historical), weight, engine, speed (47 vs 52 km/h), traverse, elevation, ammo, dimensions."
+}

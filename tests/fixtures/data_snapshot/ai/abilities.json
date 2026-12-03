@@ -1,0 +1,24 @@
+{
+  "id": "abilities",
+  "source": "estimated",
+  "note": "When the bots use an ability (roadmap 2.4 first guesses, 2.6 rules, all estimated). Each rule: 'when' = a condition of the small enum in data/README.md (ai/abilities.json) plus that condition's parameters. The bot sends the ability when it is ready (unlocked, off cooldown, not active) and the condition holds. Abilities without a rule are never used by bots. Smoke / Sprint / Fighting Withdrawal use `withdrawing` (retreating, or crossing open ground to cover / a push while under fire: hit recently, or an enemy in sight seen firing), not `taking_fire`, which would pop the cloud at first sight and blind the bot itself. Brace waits for a hit (`hit_recently`), Ambush for a held cover spot (`holding_spot`), HVAP for a face the normal round cannot penetrate (`hvap_needed`), Vision Port Shot for a lined-up frontal shot at an enemy that can be blinded (`front_shot`), Precision Shot for a lined-up shot at range (`precise_shot`), Steady Advance for a push (`advancing`). Demolition Shot never (nothing to demolish yet). Smoke Shell (aimed, `screening`): with an enemy in sight, when retreating / below hp_frac, or hit within recent_s while more than reload_min_s of reload is left; the shell is aimed place_frac of the way to the enemy so the cloud lands between them.",
+  "rules": {
+    "sprint": {"when": "withdrawing", "hp_frac": 0.5, "recent_s": 2.0, "min_goal_m": 8},
+    "smoke_screen": {"when": "withdrawing", "hp_frac": 0.4, "recent_s": 2.0, "min_goal_m": 7},
+    "brace": {"when": "hit_recently", "recent_s": 2.0},
+    "ambush": {"when": "holding_spot"},
+    "repair_aura": {"when": "allies_hurt", "missing_frac": 0.25},
+    "observe": {"when": "watching"},
+    "stabilizer": {"when": "moving_shot", "reload_left_s": 0.5},
+    "moving_fire": {"when": "moving_shot", "reload_left_s": 0.5},
+    "quick_lay": {"when": "after_turn", "turn_deg": 45, "window_s": 1.5, "reload_left_s": 1.0},
+    "vision_port_shot": {"when": "front_shot", "reload_left_s": 0.5, "front_arc_deg": 40},
+    "precision_shot": {"when": "precise_shot", "reload_left_s": 0.5, "min_range_m": 25},
+    "hvap": {"when": "hvap_needed", "reload_left_s": 0.5},
+    "demolition_shot": {"when": "never"},
+    "smoke_dischargers": {"when": "withdrawing", "hp_frac": 0.4, "recent_s": 2.0, "min_goal_m": 7},
+    "fighting_withdrawal": {"when": "withdrawing", "hp_frac": 0.5, "recent_s": 2.0, "min_goal_m": 8},
+    "steady_advance": {"when": "advancing", "reload_left_s": 0.5},
+    "smoke_shell": {"when": "screening", "hp_frac": 0.4, "recent_s": 2.0, "reload_min_s": 1.5, "place_frac": 0.5}
+  }
+}

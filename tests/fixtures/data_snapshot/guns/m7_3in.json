@@ -1,0 +1,94 @@
+{
+  "id": "m7_3in",
+  "name": "3-inch Gun M7 (M10 GMC)",
+  "caliber_mm": 76,
+  "reload_s": 4.0,
+  "shell_speed_mps": 250,
+  "max_range_m": 50,
+  "damage": 100,
+  "arcing": false,
+  "max_elevation_deg": 30,
+  "min_elevation_deg": -10,
+  "barrel_length_m": 3.84,
+  "default_ammo": "ap",
+  "dispersion": {
+    "base_deg": 0.35,
+    "moving_add_deg": 2.0,
+    "turret_turn_add_deg": 1.0,
+    "recovery_s": 1.5
+  },
+  "ammo": {
+    "ap": {
+      "pen_mm": 108,
+      "pen_mm_table_ref": {
+        "0": 110,
+        "50": 105,
+        "100": 100,
+        "150": 90,
+        "200": 85
+      },
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "pen_mm_by_m": {
+      "100": 97,
+      "500": 93,
+      "1000": 87,
+      "1500": 80,
+      "2000": 73
+    },
+    "pen_mm_by_m_note": "Same ammunition and ballistics as the 76 mm M1A1 (3-inch M7: 76.2 x 585R case, M62 APC 7.0 kg, 792 m/s): the m1a1_76 30 deg row (US 93-94 / 88-89 / 81-82 / 75-76 mm at 500/1000/1500/2000 yd, interpolated to metres). Wikipedia '3-inch gun M5' gives M62 APCBC vs RHA at 90 deg (50 % criterion): 124 / 121 / 115 / 109 / 103 / 98 / 93 / 88 / 84 mm at 100 / 250 / 500 / 750 / 1000 / 1250 / 1500 / 1750 / 2000 m, i.e. 124 / 115 / 103 / 93 / 84 at the 5 game distances; the game uses the m1a1_76 table (110 / 105 / 100 / 90 / 85) so that the same shell has the same penetration; the 90 deg table is up to 14 % higher at close range.",
+    "plate": "30 deg from vertical (US complete-penetration criterion)",
+    "range_scale": 10,
+    "vertical_conversion": "Real x1.155 then rounded to clean 5 mm, as data/guns/m1a1_76.json: 110 / 105 / 100 / 90 / 85 (no extra balance boost).",
+    "wikipedia_90deg_M62_RHA_mm": {
+      "100": 124,
+      "250": 121,
+      "500": 115,
+      "750": 109,
+      "1000": 103,
+      "1250": 98,
+      "1500": 93,
+      "1750": 88,
+      "2000": 84
+    },
+    "muzzle_velocity_mps": 792,
+    "muzzle_velocity_note": "AP M79 and APC M62 2,600 ft/s (792 m/s); HVAP M93 1,036 m/s (rare, from late 1944); HE M42A1 853 m/s",
+    "barrel_length_calibres": 50,
+    "barrel_bore_length_m": 3.81,
+    "elevation_deg": [
+      -10,
+      30
+    ],
+    "elevation_note": "M10 mount M5: +30 / -10 manual (afvdatabase)",
+    "rate_of_fire_rpm": "12 (3-inch gun M5 page); aimed about 4 s",
+    "ammo_stowage": 54,
+    "gun_overhang_forward_m": 0.856,
+    "reload_s": 5.0,
+    "reload_note": "hand-loaded 12.4 kg round; estimated, equal to the 76 mm M1A1's 4.0 in the game"
+  },
+  "source": "historical",
+  "refs": [
+    "afvdatabase.com '3\" GMC M10' (https://afvdatabase.com/usa/3ingmcm10.html): 3\" Gun M7 in mount M5, 54 rounds (6 ready), +30 / -10, gun overhang forward 33.7 in (85.6 cm), hull length without gun 235.1 in (597.2 cm), fire height 83 in (211 cm), ring 69 in (175 cm), 360 deg manual traverse",
+    "Wikipedia '3-inch gun M5' (en): same 76.2 x 585R case family as the M7; M62 APC / M79 AP / M93 HVAP data and the 90 deg penetration table",
+    "Wikipedia 'M10 tank destroyer' (en): 3-inch gun M7 on the M10 (the barrel is the same family as the 3-inch M5 / M1918 AA gun)",
+    "data/guns/m1a1_76.json (same M62 ammunition, game table reused)"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "barrel_length_m",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.ap.damage_mult",
+    "ammo.ap.pen_mm",
+    "historical.reload_s",
+    "historical.pen_mm_by_m"
+  ],
+  "note": "Gun of the M10 tank destroyer (tank family m10, data/tanks/allies/m10.json). Ammo: APC M62 as one 'ap' row (M93 HVAP, M79 AP and HE not modelled; E fighting_withdrawal needs no APCR). Game table copied from m1a1_76 (same ammunition): 110 / 105 / 100 / 90 / 85, damage 100, 4.0 s, 250 m/s. Elevation +30 / -10 real. barrel_length_m 3.84 = ring-to-muzzle on the M10: the hull front is 2.985 m ahead of the hull centre (5.97 m hull) plus the 0.856 m gun overhang, ring at the hull centre: estimated. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+}

@@ -1,0 +1,213 @@
+{
+  "id": "churchill",
+  "name": "Infantry Tank Mk IV Churchill VII (A22F)",
+  "side": "allies",
+  "nation": "uk",
+  "role": "heavy",
+  "tier": 2,
+  "hp": 800,
+  "mobility": {
+    "max_fwd_mps": 7.0,
+    "max_rev_mps": 2.8,
+    "accel_mps2": 2.6,
+    "brake_mps2": 4.8,
+    "turn_dps": 38,
+    "turn_dps_moving": 30,
+    "mass_class": "heavy"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 7.44,
+      "width_m": 2.8,
+      "height_m": 1.66,
+      "front_inset_from_m": 1.3,
+      "front_top_inset_m": 0.45,
+      "rear_inset_from_m": 1.5,
+      "rear_top_inset_m": 0.6
+    },
+    "turret": {
+      "length_m": 2.74,
+      "width_m": 1.88,
+      "height_m": 0.79,
+      "pivot_offset_m": 0.11,
+      "box_offset_m": -0.29,
+      "ring_height_m": 1.66
+    },
+    "muzzle": {
+      "barrel_length_m": 2.97,
+      "height_m": 2.02
+    }
+  },
+  "turret": {
+    "traverse_dps": 32,
+    "casemate": false
+  },
+  "gun": "qf75",
+  "price": 1500,
+  "configurations": [
+    {
+      "id": "gun_75",
+      "name": "75 mm (VII)",
+      "role": "heavy",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "steady_advance"
+      },
+      "guns": [
+        {
+          "gun": "qf75",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "note": "Churchill VII, QF 75 mm: the 6-pdr bored out for the US 75 mm ammunition (same ballistics as the Sherman's M3)."
+    },
+    {
+      "id": "cs_95",
+      "name": "95 mm CS (VIII)",
+      "role": "heavy",
+      "price": 500,
+      "stock": false,
+      "abilities": {
+        "E": "smoke_shell"
+      },
+      "guns": [
+        {
+          "gun": "qf95_how",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 2.05,
+          "height_m": 1.97
+        }
+      },
+      "note": "Churchill VIII: the VII hull and turret with the QF 95 mm tank howitzer (close support, smoke and HE). Hull, armour and turret box are the VII's (the VIII differs in the turret mantlet / sight only); only the muzzle (shorter tube) is overridden."
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 152,
+      "slope_deg": 0
+    },
+    "side": {
+      "mm": 95,
+      "slope_deg": 0
+    },
+    "rear": {
+      "mm": 51,
+      "slope_deg": 0
+    },
+    "roof_mm": 19
+  },
+  "historical": {
+    "variant": "Churchill VII (Infantry Tank Mk IV A22F): thicker armour, new cast / welded turret and cupola, 1944; the VIII is the same with the 95 mm CS",
+    "production": "Churchill VII from early 1944 (also converted from older marks); about 5,640 Churchills of all marks",
+    "weight_t": 40.7,
+    "weight_t_note": "40.1 long tons (Mk VII); Mk I 38.5 long tons",
+    "crew": 5,
+    "engine": "Bedford twin-six, 12-cylinder horizontally opposed L-head petrol",
+    "engine_hp": 350,
+    "engine_hp_note": "325-350 hp at 2,200 rpm; 8.4-9.1 hp/t",
+    "power_to_weight_hp_t": 8.6,
+    "max_speed_kmh": 20.5,
+    "max_speed_kmh_note": "Wikipedia: 13.5-16.4 mph (21.7-26.4 km/h) across marks; Mk VII about 12.5-13 mph (20-21 km/h: Panzerserra, Wargaming), the drop from 24 km/h of the earlier marks due to the extra weight",
+    "offroad_speed_kmh": "not found",
+    "turret_traverse_dps": "not found",
+    "turret_traverse_note": "hydraulic traverse; the rate was not found, the game value 32 is a guess",
+    "gun_elevation_deg": [
+      -12,
+      20
+    ],
+    "gun_elevation_note": "not found; War Thunder lists -12 / +20 (weak)",
+    "ammo_stowage": 84,
+    "ammo_stowage_note": "75 mm (Wargaming / War Thunder); the 95 mm VIII carried about 47 (not verified)",
+    "dimensions_m": {
+      "hull_length": 7.44,
+      "width": 3.25,
+      "height_overall": 2.49,
+      "hull_roof_height": "1.75 (est.: overall 2.49 less the 0.74 m turret)",
+      "gun_axis_height": "2.05 (est.)",
+      "ground_clearance": "not checked"
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "hull_front": "152 @ 1 (vertical nose plate); upper glacis 57 @ 66-67; lower glacis 139 @ 24; machine-gun port 102",
+      "hull_sides": "95",
+      "hull_rear": "51 @ 1 top, 25 @ 64 bottom",
+      "hull_roof": "16 (15.9)",
+      "turret_front": "152 @ 1-20 (cast)",
+      "turret_gun_mantlet": "152",
+      "turret_side": "95",
+      "turret_rear": "95 @ 0-1",
+      "turret_roof": "20",
+      "cupola": "152 sides, 20 roof"
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 152,
+          "slope_deg": 1
+        },
+        "side": {
+          "mm": 95,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 51,
+          "slope_deg": 1
+        },
+        "roof_mm": 16
+      },
+      "turret": {
+        "front": {
+          "mm": 152,
+          "slope_deg": 10
+        },
+        "side": {
+          "mm": 95,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 95,
+          "slope_deg": 0
+        },
+        "roof_mm": 20
+      }
+    },
+    "armour_note": "Game (ADR 0023 blend, hull-weighted): front 152 @ 0 (the vertical nose plate; the 57 mm @ 67 upper glacis is 146 mm line of sight, the same), side 95 @ 0, rear 51 @ 0 (the hull; the turret rear is 95), roof 19 (hull 16, turret 20). Real values kept, not lowered for weak spots (the 102 mm MG port and turret ring are not modelled). No game gun at T2 penetrates the front (best 122 mm at 0 m).",
+    "model_dims_m": {
+      "_doc": "For the 3D modeller; estimated unless sourced.",
+      "road_wheels": "11 bogies per side, each carrying two 10-inch wheels (22 small wheels per side, the tracks run round the whole hull outline over the panniers; 9 bogies bear the weight, Wikipedia)",
+      "track": "full-length tracks around the hull, width about 0.356 (14 in, estimated)",
+      "turret": "cast turret flared at the base with a flat roof plate welded on, raised commander's cupola; hit box 2.7 x 2.3 x 0.74 m on the 1.75 m ring, pivot +0.3 m (est.), vertical nose plate with the driver's visor, hull MG port right"
+    }
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia 'Churchill tank' (en): Mk VII 40.7 t, 7.44 m, 3.25 m, 2.49 m, crew 5, armour 152 mm hull and turret front, 95 mm hull sides and turret sides and rear, 51 mm hull rear (Mk VII-VIII); QF 75 mm (VI, VII), QF 95 mm (V, VIII); Bedford 325-350 hp at 2,200 rpm, 13.5-16.4 mph; 11 bogies per side with two 10-inch wheels",
+    "War Thunder Wiki 'Churchill VII' (old-wiki.warthunder.com): hull 152 @ 1 front plate, 57 @ 66-67 glacis, 139 @ 24 lower glacis, 102 MG port, sides 95, rear 50.8 @ 1 top / 25.4 @ 64 bottom, roof 15.9; turret front 152 @ 1-20, mantlet 152, sides 95, rear 95, roof 20; 84 rounds; elevation -12 / +20 (game wiki, weak)",
+    "Panzerserra Bunker 'Churchill Mk VII case report' (panzerserra.blogspot.com, 2019): armour 152 / 95 / 51, 350 hp, 21 km/h, 24 -> 21 km/h with the thicker armour",
+    "Wikipedia 'Ordnance QF 75 mm' and 'Ordnance QF 95 mm howitzer' (see data/guns/qf75.json, qf95_how.json)"
+  ],
+  "estimated": [
+    "hp",
+    "price",
+    "mobility.max_fwd_mps",
+    "mobility.max_rev_mps",
+    "mobility.accel_mps2",
+    "mobility.brake_mps2",
+    "mobility.turn_dps",
+    "mobility.turn_dps_moving",
+    "turret.traverse_dps",
+    "configurations[1].price",
+    "historical.hull_roof_height",
+    "historical.gun_elevation_deg",
+    "historical.model_dims_m"
+  ],
+  "note": "Tier 2 heavy (family churchill), UK. Churchill VII with the QF 75 mm stock (E steady_advance) and the VIII 95 mm CS (E smoke_shell) on the same hull. No kits / engines. Researched: armour (all faces, two independent game-wiki-level sources plus Wikipedia's headline values), weight, engine, speed (conflicting: 20-26 km/h), dimensions, gun data. Game values are first guesses: 7.0 m/s = 25 km/h vs about 20.5 real (heavies about 7), hp 800 (heavy +30 % of the T2 600), traverse 32, price 1500 (T2), hit boxes estimated from the published length / width / height (no drawing measured): hull 7.44 x 3.25 x 1.75 m, front leans back from 1.4 m, top 0.8 m behind the nose (upper glacis, 23 deg from horizontal), turret 2.7 x 2.3 x 0.74 m on a 1.75 m ring, pivot +0.3 m, box +0.05 m, muzzle 3.3 m at 2.05 m (95 mm: 2.5 m). Shape measured on the drawing-built model (models-t2, design/models/churchill/README.md): hull 7.44 x 2.80 (3.40 over the air intakes) x 1.66, front inset from 1.30 / 0.45 at the top, rear 1.5 / 0.60, ring 1.66 at +0.11, turret 2.74 x 1.88 x 0.79 (box -0.29), 75 mm muzzle 2.97 m from the ring at 2.02, 95 mm 2.05 at 1.97 (as drawn, 5 cm lower in the same recess)."
+}

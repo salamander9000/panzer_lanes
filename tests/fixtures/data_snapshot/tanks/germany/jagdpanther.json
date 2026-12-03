@@ -1,0 +1,180 @@
+{
+  "id": "jagdpanther",
+  "name": "Jagdpanther (Sd.Kfz. 173)",
+  "side": "germany",
+  "nation": "germany",
+  "role": "td",
+  "tier": 3,
+  "hp": 800,
+  "mobility": {
+    "max_fwd_mps": 11.5,
+    "max_rev_mps": 4.6,
+    "accel_mps2": 4.5,
+    "brake_mps2": 7.0,
+    "turn_dps": 52,
+    "turn_dps_moving": 42,
+    "mass_class": "heavy"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 6.64,
+      "width_m": 3.29,
+      "height_m": 2.67,
+      "front_inset_from_m": 1.0,
+      "front_top_inset_m": 2.31,
+      "rear_inset_from_m": 1.93,
+      "rear_top_inset_m": 2.55
+    },
+    "muzzle": {
+      "barrel_length_m": 6.26,
+      "height_m": 2.05
+    }
+  },
+  "turret": {
+    "traverse_dps": 35,
+    "casemate": true,
+    "gun_arc_deg": 11
+  },
+  "gun": "pak43_3_l71",
+  "price": 3200,
+  "configurations": [
+    {
+      "id": "gun_88",
+      "name": "Jagdpanther, 88 mm PaK 43/3 L/71",
+      "role": "td",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "fighting_withdrawal"
+      },
+      "guns": [
+        {
+          "gun": "pak43_3_l71",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "note": "The one built fit: the 8.8 cm PaK 43/3 L/71 (data/guns/pak43_3_l71.json), mount in the front hull, 11 deg each side. E fighting_withdrawal as proposed (back out of a firing position after the shot; the TD's ambush-then-reposition loop, Q ambush by role).",
+      "model": {
+        "hull": "jagdpanther",
+        "turret": "jagdpanther"
+      },
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 6.26,
+          "height_m": 2.05
+        }
+      }
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 80,
+      "slope_deg": 55
+    },
+    "side": {
+      "mm": 45,
+      "slope_deg": 20
+    },
+    "rear": {
+      "mm": 40,
+      "slope_deg": 30
+    },
+    "roof_mm": 20
+  },
+  "historical": {
+    "variant": "Jagdpanther Sd.Kfz. 173 (Panzerjaeger Panther), 8.8 cm PaK 43/3 L/71 (43/4 with a two-piece barrel on later vehicles), Jan 1944 - Mar 1945 (about 415 built; MIAG, MNH, MBA), built on the Panther Ausf. G chassis",
+    "weight_t": 45.5,
+    "crew": 5,
+    "engine": "Maybach HL 230 P30, 12-cyl petrol",
+    "engine_hp": 700,
+    "engine_hp_note": "metric PS at 3000 rpm, governed to 2500 rpm; ZF AK 7-200 (a strengthened AK 7-400 on later vehicles)",
+    "max_speed_kmh": 46,
+    "max_speed_kmh_note": "the Panther chassis; the afvdb table lists 55 km/h at 3000 rpm (ungoverned); sources quote 46 km/h road, about 30 km/h cross-country",
+    "offroad_speed_kmh": 30,
+    "offroad_speed_kmh_note": "not checked against a primary source (24-33 quoted); only a reference",
+    "gun_elevation_deg": [
+      -8,
+      14
+    ],
+    "gun_traverse_deg": "22 total (11 left, 11 right, hand); no powered traverse",
+    "ammo_stowage": 57,
+    "mg_ammo_stowage": 600,
+    "dimensions_m": {
+      "hull_length": 6.87,
+      "length_gun_forward": 9.87,
+      "gun_overhang_past_hull": 3.0,
+      "width_over_tracks": 3.27,
+      "width_note": "3.27 m hull, 3.42 m with the Schuerzen (wardrawings.be, afvdb 3.42 'with aprons'); tread 2.61 m",
+      "height_overall": 2.715,
+      "height_note": "2.715 m (Wikipedia / afvdb 271.5 cm) to the top of the commander's cupola / hatch; 2.72 m 'over turret hatch' (wardrawings)",
+      "ground_clearance": 0.56,
+      "fire_height": 1.96,
+      "superstructure_roof_height": "2.40 (estimated: overall 2.715 less the cupola; the modeller measures)"
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "superstructure_front_glacis": "80 @ 55 (one plane with the hull glacis)",
+      "hull_front_lower_nose": "60 @ 55",
+      "superstructure_side": "50 @ 30",
+      "hull_side_lower": "40 @ 0",
+      "superstructure_rear": "40 @ 35",
+      "hull_rear_lower": "40 @ 25",
+      "superstructure_roof": "25 @ 83 front / 16 rear; engine deck 16",
+      "hull_floor": "30 front / 16 rear",
+      "mantlet": "100 (cast Saukopf)"
+    },
+    "armour": {
+      "superstructure": {
+        "front": {
+          "mm": 80,
+          "slope_deg": 55
+        },
+        "side": {
+          "mm": 50,
+          "slope_deg": 30
+        },
+        "rear": {
+          "mm": 40,
+          "slope_deg": 35
+        },
+        "roof_mm": 25
+      },
+      "hull": {
+        "front": {
+          "mm": 60,
+          "slope_deg": 55
+        },
+        "side": {
+          "mm": 40,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 40,
+          "slope_deg": 25
+        },
+        "roof_mm": 16
+      }
+    },
+    "armour_note": "Game (ADR 0023, one set for the casemate tank, hull-weighted): front 80 @ 55 (the glacis plate: 139 mm line of sight; the 100 mm Saukopf mantlet and the 60 mm lower nose plate are not used), side 45 @ 20 (casemate 50 @ 30, lower hull 40 @ 0, the same blend as the Panther), rear 40 @ 30 (casemate 40 @ 35, hull 40 @ 25), roof 20 (casemate 25 front / 16 rear, deck 16). One source (ww2-weapons.com) lists 100 @ 55 front and 60 @ 35 sides; the three other sources (afvdb, wardrawings, onwar) agree on 80 / 50 and are used."
+  },
+  "source": "historical",
+  "refs": [
+    "afvdb 'Jagdpanther' (web.archive.org 2012; after Spielberger, Panther & Its Variants; Chamberlain & Doyle, Encyclopedia of German Tanks; Hogg): 45,500 kg, height 271.5 cm, hull 687 cm, gun overhang 300 cm, width with aprons 342 cm, tread 261 cm, ground clearance 56 cm, fire height 196 cm, 57 rounds, mount in the front hull, 22 deg traverse (11 left / right), +14 / -8; armour from vertical: upper front 80 @ 55, lower front 60 @ 55, upper sides 45 @ 30, lower sides 40 @ 0, upper rear 40 @ 35, lower rear 40 @ 25, top 16-25 @ 83-90, mantlet 100 Saukopf",
+    "wardrawings.be 'Jagdpanther' data sheet (Pz.Kpfw V Ausf.G Panther / Jagdpanther): length with gun 9.87 m, hull 6.87 m, barrel overhang 3.00 m, width with Schuerzen 3.42 m, ground clearance 0.56 m, height 2.72 m; upper hull / superstructure 80 mm @ 35 deg from horizontal, 50 @ 60, 40 @ 55; mantlet 100 Saukopf",
+    "ww2-weapons.com 'Jagdpanther' (RAC Tank Museum table): superstructure front 80 @ 55, side 50 @ 30, rear 40 @ 35, top 25 + 16 (the page's prose gives 100 / 60 / 40, not used)",
+    "globalsecurity.org 'Jagdpanther Tank Destroyer - Specifications': upper glacis 80 mm at 55 deg from the vertical, lower nose 60, casemate sides 50, rear 40, mantlet 100",
+    "Wikipedia 'Jagdpanther' (en): casemate-hulled tank destroyer with the 88 mm L/71 on the Panther chassis, about 415 built",
+    "Wikipedia '8.8 cm Pak 43' and data/guns/pak43_3_l71.json (gun refs)"
+  ],
+  "estimated": [
+    "hp",
+    "price",
+    "mobility",
+    "turret.traverse_dps",
+    "armour",
+    "historical.offroad_speed_kmh",
+    "historical.dimensions_m.superstructure_roof_height"
+  ],
+  "note": "Tier 3 first round 2026-12-02. Tier 3 TD (family jagdpanther), Germany; casemate (turret.casemate true, no turret box), gun arc 11 deg each side (real 22 deg total, hand-cranked). One built configuration gun_88 (stock, E fighting_withdrawal); nothing planned. No kits, engines or upgrades were added this round (the Panther's Schuerzen are not duplicated; a Jagdpanther kit can come later). Game values (estimated): hp 800 (TD at tier 3, a little above the Panther's 750: the casemate front is stronger and there is no turret ring to hit), price 3200, mobility the Panther's (same chassis and drive: 11.5 m/s = 46 km/h x 0.9; mass_class heavy: 45.5 t), casemate traverse 35 deg/s (like the Jagdpanzer IV's 40 for a hand-cranked mount, a little lower for the heavier gun). Armour: a hull-weighted blend of the casemate and hull plates (see historical.armour_note); the glacis at 55 deg makes the front 139 mm line of sight, the same as the Panther's. Hit boxes are first estimates from the published dimensions (the modeller replaces them): hull 6.87 x 3.27 x 2.40 m (superstructure roof; 2.715 m overall includes the commander's cupola), the glacis is one 35-degree-from-horizontal plane from a prow at 0.75 m to the roof, so the front leans back from 0.75 m and sits 2.35 m behind the nose at the roof (as the Panther's 1.6 m at 1.90 m), the rear leans from 1.55 m (the engine deck) to 1.75 m behind the rear end at the roof; the muzzle is 6.4 m from the hull centre (nose 3.435 + the 3.0 m overhang, from the casemate the gun is measured from the hull centre) at 1.96 m. Researched: armour (four sources, one outlier), weight, engine, speed, dimensions, ammo, traverse, elevation, gun. Shape measured from the model 2026-12-03 (design/models/jagdpanther/README.md): hull 6.64 x 3.29 x 2.67 (insets 1.0 / 2.31 front, 1.93 / 2.55 rear), muzzle 6.26 m from the hull centre at 2.05 m (casemate: no shape.turret); this replaces the first estimates described above. Modelled, not simulated: the gun sits 0.09 m right of the centre line (the sim puts the casemate muzzle on the centre line)."
+}

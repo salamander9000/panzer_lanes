@@ -1,0 +1,310 @@
+{
+  "id": "pz4g",
+  "name": "Panzer IV Ausf. G (late)",
+  "side": "germany",
+  "nation": "germany",
+  "role": "medium",
+  "tier": 2,
+  "hp": 600,
+  "mobility": {
+    "max_fwd_mps": 10.5,
+    "max_rev_mps": 4.2,
+    "accel_mps2": 4.5,
+    "brake_mps2": 7.0,
+    "turn_dps": 55,
+    "turn_dps_moving": 45,
+    "mass_class": "medium"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 5.92,
+      "width_m": 2.88,
+      "height_m": 1.74,
+      "front_inset_from_m": 0.88,
+      "front_top_inset_m": 1.26
+    },
+    "turret": {
+      "length_m": 2.7,
+      "width_m": 2.0,
+      "height_m": 0.62,
+      "pivot_offset_m": -0.1,
+      "box_offset_m": -0.35,
+      "ring_height_m": 1.74
+    },
+    "muzzle": {
+      "barrel_length_m": 4.12,
+      "height_m": 2.06
+    }
+  },
+  "turret": {
+    "traverse_dps": 40,
+    "casemate": false
+  },
+  "gun": "kwk37_l24",
+  "price": 1500,
+  "upgrades": {
+    "kits": [
+      {
+        "kit": "pz4_front_plates",
+        "price": 250
+      },
+      {
+        "kit": "pz4_schuerzen",
+        "price": 300
+      }
+    ],
+    "engines": [
+      {
+        "engine": "pz4_hl120_tune",
+        "price": 250,
+        "requires": null
+      }
+    ]
+  },
+  "configurations": [
+    {
+      "id": "short_75",
+      "name": "Short 75 mm (L/24)",
+      "role": "medium",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "quick_lay"
+      },
+      "guns": [
+        {
+          "gun": "kwk37_l24",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "labels": [
+        "game_fit"
+      ],
+      "note": "The short 75 is historical on the Ausf. F / F1; on the late G chassis it is a game fit. E quick_lay: the proposal's suggestion."
+    },
+    {
+      "id": "long_75",
+      "name": "Long 75 mm (L/48)",
+      "role": "medium",
+      "price": 400,
+      "stock": false,
+      "abilities": {
+        "E": "vision_port_shot"
+      },
+      "guns": [
+        {
+          "gun": "kwk40_l48",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "note": "David 2026-11-30 (sandbox feedback): the long 75 is the L/48 only; the L/43 is out of the configuration (data/guns/kwk40_l43.json stays as an unused data file, the art spec still lists its variant). The configuration keeps its price 400 (no balancing): the L/48 is now reached for 400 instead of 400 + 600. E vision_port_shot: E = vision_port_shot: Zeiss TZF 5b/5f sights are the textbook 'good optics' case; the NbK 39 turret smoke dischargers of early G were dropped in 1943 (and smoke_screen is already the medium role's Q)."
+    },
+    {
+      "id": "howitzer_105",
+      "name": "10.5 cm howitzer (game fit)",
+      "role": "medium",
+      "price": 500,
+      "stock": false,
+      "abilities": {
+        "E": "demo_shot"
+      },
+      "guns": [
+        {
+          "gun": "kwk_105_pz4",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "model": {
+        "turret": "pz4_105"
+      },
+      "labels": [
+        "game_fit"
+      ],
+      "note": "Game fit (no production Pz IV carried a 10.5 cm gun). art: no pz4_105 turret model yet, the view keeps the base turret."
+    },
+    {
+      "id": "engineer",
+      "name": "Engineer (game conversion)",
+      "role": "support",
+      "planned": true,
+      "abilities": {
+        "E": "rapid_construction"
+      },
+      "labels": [
+        "game_fit"
+      ],
+      "note": "Game conversion of the Pz IV chassis; how it fights is open (ADR 0026)."
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 80,
+      "slope_deg": 9
+    },
+    "side": {
+      "mm": 30,
+      "slope_deg": 5
+    },
+    "rear": {
+      "mm": 20,
+      "slope_deg": 10
+    },
+    "roof_mm": 11
+  },
+  "historical": {
+    "variant": "Ausf. G (Sd.Kfz. 161/1, later 161/2), late production with 7.5 cm KwK 40 L/48 (about Apr - Jun 1943); no Schuerzen",
+    "production": "Ausf. G Mar 1942 - Jun 1943 (F2 renamed G in Jul 1942); L/48 gun with multi-baffle brake fitted from about Apr 1943; Ausf. H followed Apr-Jun 1943",
+    "weight_t": 23.6,
+    "weight_t_note": "Jentz 23.6 t combat weight; Wikipedia comparison table 23.5 t; F2 23.0 t. Ausf. H is 25.0 t.",
+    "crew": 5,
+    "engine": "Maybach HL 120 TRM, 12-cyl petrol",
+    "engine_hp": 300,
+    "engine_hp_note": "metric PS at 3000 rpm; governed to 2600 rpm in service, ~265 PS",
+    "power_to_weight_hp_t": 11.9,
+    "transmission": "ZF SSG 76, 6 forward / 1 reverse (H: SSG 77)",
+    "max_speed_kmh": 38,
+    "max_speed_kmh_note": "Jentz road speed for F2/G/H; other sources 38-42",
+    "offroad_speed_kmh": 20,
+    "offroad_speed_kmh_range": "16-25 (sources differ)",
+    "turret_traverse_s_360": 22.5,
+    "turret_traverse_dps": 16,
+    "turret_traverse_note": "electric, auxiliary motor DKW ZW 500 (12 PS), up to 16 deg/s; hand crank as fallback",
+    "gun_elevation_deg": [
+      -8,
+      20
+    ],
+    "ammo_stowage": 87,
+    "mg_ammo_stowage": 3150,
+    "dimensions_m": {
+      "hull_length": 5.92,
+      "length_gun_forward": 7.02,
+      "length_gun_forward_note": "L/43 G: 6.63 m; L/48 G/H: 7.02 m (Jentz via Panzer IV Universe)",
+      "gun_overhang_past_nose": 1.1,
+      "width_over_tracks": 2.88,
+      "width_note": "no skirts: 2.88 m over the tracks (outer track edge = fender edge); with Schuerzen 3.33 m (Jentz); with Ostketten ~3.2 m",
+      "height_overall_cupola": 2.68,
+      "ground_clearance": 0.4,
+      "hull_roof_height": "1.74 (measured off the drawingdatabase Pz.IV Ausf.G M1:35 4-view at 178.9 px/m, see design/models/pz4g/README.md)",
+      "turret_roof_height": "2.34-2.36 (same drawing; turret 0.60-0.62 above the ring)",
+      "gun_axis_height": "2.06 (same drawing)"
+    },
+    "turret_geometry_m": {
+      "ring_diameter": 1.68,
+      "ring_diameter_note": "1.68 m (Spielberger) / 1.65 (Senger und Etterlin) / 1.60 (other); cut in the superstructure roof",
+      "ring_offset_left_of_centreline": 0.0665,
+      "ring_offset_note": "ring 66.5 mm left of the hull centreline (engine 152.4 mm right); the sim has no lateral offset key, so this is not in the data",
+      "ring_position_along_hull": "-0.10 m (behind the hull centre; drawing top view turret base +0.80/-0.93 and Munster side photo calibrated on the road wheels)",
+      "shell_extent_from_ring_centre": "front ~0.80 (to the front plate / mantlet face), rear ~1.2 including the rear stowage bin (estimated from the model spec / drawings; not measured)",
+      "shell_width": "~2.0 (estimated)",
+      "cupola": "diameter ~0.68, height ~0.33 above the turret roof, left rear of the roof, top at 2.68 m (estimated)",
+      "sim_box": "2.0 x 2.0 x 0.70 centred on the ring (see note: box cannot be offset, B018)"
+    },
+    "model_dims_m": {
+      "_doc": "For the 3D modeller. y: + forward of the hull centre, hull length 5.92 so nose y=+2.96. 'est' = estimated from drawings / photos, not measured.",
+      "road_wheels": "8 per side (4 bogie pairs, leaf springs), dia 0.470, tyre width 0.090 (F onward; 0.075 on A-E), axle spacing ~0.50 (Tank Encyclopedia: 500 mm between bogie shafts); outer axles at about y=+-1.75; axle height ~0.26 (est)",
+      "return_rollers": "4 per side, rubber tyred, dia 0.250, width ~0.065-0.135 (Tank Encyclopedia 250 x 65 x 135); positions y ~ +1.62, +0.62, -0.38, -1.38 (est)",
+      "track": "dry-pin 400 mm shoe/pin (Kgs 61/400/120), pitch 0.120, ~99 links per side; Ausf. G has 400 mm tracks since F1",
+      "track_gauge_centre_to_centre": 2.46,
+      "track_contact_length": 3.52,
+      "sprocket": "front, 18 teeth, dia ~0.72, centre y ~+2.50, z ~0.62 (est)",
+      "idler": "rear, dia ~0.60, centre y ~-2.48, z ~0.56 (est); adjustable",
+      "fender": "~0.2 wide beyond the superstructure side (est), runs over the track; front flap and rear flap hinged",
+      "hull_width_lower": "~2.0 between the tracks (est)",
+      "superstructure_width": "~2.50 (est; overhangs the lower hull, tracks stick out ~0.19 on each side) vs 2.88 over tracks",
+      "driver_plate": "80 mm vertical-ish plate (9 deg), protrudes ~0.1-0.15 ahead of the radio operator's plate on the left; height ~0.55 (est)",
+      "glacis": "20 mm transmission cover at ~70-72 deg from vertical, ~0.4 long (est); nose plate 50+30 @ 14 deg ~0.4 high; lower plate 30 @ 60 deg",
+      "barrel": "KwK 40 L/48: bore length 3.6 m (48 x 75 mm); barrel from mantlet face to muzzle incl. brake ~3.0 m (est); outer diameter ~0.12-0.15 (est)",
+      "muzzle_brake": "double-baffle brake (G / L/48, replaced the single-chamber globe brake of the F2): length ~0.40, dia ~0.23 (est)",
+      "mantlet": "50 mm rounded (Zylinderblende type), box ~0.62 wide x 0.44 high (est)",
+      "muffler": "main exhaust muffler, cylindrical, across the rear plate: length ~1.0, dia ~0.30, centre height ~0.85 (est); small auxiliary-generator muffler on its left, ~0.3 long (est)"
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "superstructure_front_driver_plate": "50+30 @ 9 (Jentz; 30 mm face-hardened appliqué on the 50 mm plate; some early G without appliqué)",
+      "hull_nose_plate": "50+30 @ 14",
+      "hull_glacis_upper": "20 @ ~70-72 (transmission cover)",
+      "hull_lower_front": "30 @ 60",
+      "hull_sides": "30 @ 0 (face-hardened)",
+      "hull_rear_upper": "20 @ 10",
+      "hull_rear_lower": "14.5 @ 74",
+      "superstructure_roof": "11 @ 85-90 (front); engine deck 10 @ 88",
+      "hull_floor": "10",
+      "turret_front": "50 @ 10",
+      "turret_mantlet": "50 rounded, 0-30",
+      "turret_side": "30 @ 25",
+      "turret_rear": "30 @ 14-26 (15 used)",
+      "turret_roof": "10 @ 84 front / 10 @ 90 rear",
+      "cupola": "50 early G, up to 95 on very late G with the one-piece round hatch (Wikipedia / Jentz)",
+      "skirts": "none on this model (field-retrofitted Schuerzen 5 mm hull, 8 mm turret, from Mar 1943; not modelled)"
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 80,
+          "slope_deg": 9
+        },
+        "side": {
+          "mm": 30,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 20,
+          "slope_deg": 10
+        },
+        "roof_mm": 11
+      },
+      "turret": {
+        "front": {
+          "mm": 50,
+          "slope_deg": 10
+        },
+        "side": {
+          "mm": 30,
+          "slope_deg": 25
+        },
+        "rear": {
+          "mm": 30,
+          "slope_deg": 15
+        },
+        "roof_mm": 10
+      }
+    },
+    "armour_note": "game = historical: hull front = 80 mm effective (50+30 appliqué counted as one 80 mm plate @ 9); turret roof 10 mm (G) unlike the Ausf. H 16/25; skirts none"
+  },
+  "source": "historical",
+  "refs": [
+    "Jentz & Doyle, Panzer Tracts No. 4 (Pz.Kpfw. IV) via Panzer IV Universe 'Technical Data' page 2 (armour, dimensions, track data) and page 3 (gun, ammo): panzerivuniverse.phelpscomputerservices.com/Specs-02.htm and /Specs-03.htm",
+    "Wikipedia 'Panzer IV' (en.wikipedia.org/wiki/Panzer_IV): Ausf. G production Mar 1942 - Jun 1943, appliqué 80 mm decision 5 Jan 1943, L/48 from Apr 1943, 66.5 mm turret offset, comparison table (G 50+30 front, turret 50/30/30)",
+    "Tank Encyclopedia 'Panzerkampfwagen IV Ausf.A' (tanks-encyclopedia.com/ww2/germany/panzer_iv.php): turret ring 1680 mm, wheels 470 mm, 500 mm shaft spacing, return rollers 250 mm, 18-tooth sprocket",
+    "Panzerworld.com 'Panzerkampfwagen IV Begleitwagen' (panzerworld.com/pz-kpfw-iv): G 23.6 t, 7.02 m, 87 rds, turret traverse DKW ZW 500 16 deg/s (D 653/8)",
+    "Preserved Tanks .com 'Panzer IV Ausf G' (preservedtanks.com/Types.aspx?TypeCategoryId=90): G features, appliqué on front plate and nose",
+    "Panzernet 'Pz.Kpfw. IV' (panzernet.net/domains/panzernet.net/panzernet/en/tanky/pz4.php): G 50+30 front, H single 80 mm from June 1943",
+    "data/tanks/germany/pz4h.json and assets/source/tanks/specs/pz4h.json (shared hull and turret estimates; same chassis)",
+    "Pz.IV Ausf.G 4-view scale drawing M1:35 (Russian magazine plan), https://drawingdatabase.com/panzer-iv/ - measured at 178.9 px/m for hull roof, ring position, turret height, gun axis, muzzle",
+    "The Jagdpanzer IV and the Brummbär are their own tank families now (data/tanks/germany/jagdpanzer_iv.json, brummbaer.json) with their own refs"
+  ],
+  "estimated": [
+    "shape.hull.front_inset_from_m",
+    "shape.hull.front_top_inset_m",
+    "hp",
+    "mobility.max_fwd_mps",
+    "mobility.max_rev_mps",
+    "mobility.accel_mps2",
+    "mobility.brake_mps2",
+    "mobility.turn_dps",
+    "mobility.turn_dps_moving",
+    "turret.traverse_dps",
+    "shape.turret.width_m",
+    "historical.offroad_speed_kmh",
+    "historical.turret_geometry_m.shell_extent_from_ring_centre",
+    "historical.turret_geometry_m.shell_width",
+    "historical.model_dims_m",
+    "armour"
+  ],
+  "note": "Panzer IV Ausf. G, late production (1943, L/48 gun), without Schuerzen. Same chassis, hp and mobility as pz4h (game values are the tuned ones, not history; real G is 1.4 t lighter than the H but at the same 38 km/h, so no change). Front armour: the historical G has a 50 mm plate plus a 30 mm face-hardened appliqué (bolted, later welded) on both the superstructure front and the nose; the single 80 mm plate is the Ausf. H (some very late G also had it). The appliqué version was chosen because it is what the Ausf. G is (Jentz: G = 30+50, H = 80), which keeps G and H distinct historically; the game counts it as one 80 mm plate @ 9 deg (same as pz4h), since an appliqué spaced by bolts is roughly worth a single plate of the total thickness. Differences from pz4h in the data: turret roof 10 mm (H has 16/25), no skirts either way, historical block (weight 23.6 t, SSG 76). Researched (Jentz): all armour thicknesses and slopes, hull length / width / height overall, gun forward length, track gauge and contact, ring diameter, weight, speeds, elevation, ammo. Measured off the Pz.IV Ausf.G 4-view drawing (drawingdatabase, 1:35; model build tank-model-g, design/models/pz4g/README.md): hull roof 1.74 m, ring 0.10 m behind the hull centre at 1.74 m, turret 0.62 m high, gun axis 2.06 m, ring-to-muzzle 4.12 m with the L/48 (muzzle 4.02 m ahead of the hull centre). Still estimated: turret box width, model_dims_m entries tagged est. Turret box (B018): measured off the drawing the shell runs 1.0 m ahead of the ring (mantlet face) and 0.83 m behind it (rear plate), the stowage bin to 1.69 m behind; the box covers shell + bin: length 2.7 m, centre 0.35 m behind the ring (box_offset_m -0.35). The 66.5 mm lateral ring offset is not represented. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 80 mm @ 9, side 30 @ 5, rear 20 @ 10, roof 11 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour. Family (ADR 0026, 0028): this file is the Pz IV family at tier 2; its configurations (short 75 stock, long 75, 10.5 cm howitzer, planned engineer) hold the gun lines (the old upgrades.guns, prices carried over unchanged: no balancing) and E abilities; kits and engines stay family-wide. The top-level role and gun are the stock configuration's (short_75, kwk37_l24); the duel scene asks for configuration long_75 + kwk40_l48 through view/duel.json default_loadouts. B057: the Schürzen kit overrides the hit boxes (shape_override), the howitzer's turret variant pz4_105 does not exist yet. Hull front hit shape (sandbox feedback 2026-11-30, measured off the builder spec, estimated): pz4g (lower_hull and superstructure profile_yz, builder spec): the nose plate rises from (y 2.78, z 1.0) to the driver plate top corner (1.82, 1.66); the line through them reaches the box front (2.96 m, fender tip) at z = 0.88 m and the 1.74 m roof at y = 1.70 m, so the front leans back from 0.88 m and sits 1.26 m behind the front end at the roof; every hull point of the spec lies inside it (max overshoot 3 mm). The rear is left vertical (the engine deck falls 0.12 m over 1.4 m). The Jagdpanzer IV and the Brummbär were configurations of this family; since the split (ADR 0026 amendment 2026-12-01) they are their own tank families, data/tanks/germany/jagdpanzer_iv.json and brummbaer.json (own price, own configuration; they buy this family's kits and engine tune at the same prices)."
+}

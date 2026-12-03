@@ -1,0 +1,222 @@
+{
+  "id": "matilda2",
+  "name": "Infantry Tank Mk II Matilda II (A12)",
+  "side": "allies",
+  "nation": "uk",
+  "role": "heavy",
+  "tier": 1,
+  "hp": 650,
+  "mobility": {
+    "max_fwd_mps": 7.5,
+    "max_rev_mps": 3.0,
+    "accel_mps2": 2.8,
+    "brake_mps2": 5.0,
+    "turn_dps": 40,
+    "turn_dps_moving": 32,
+    "mass_class": "heavy"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 5.61,
+      "width_m": 2.59,
+      "height_m": 1.52,
+      "front_inset_from_m": 1.2,
+      "front_top_inset_m": 0.25
+    },
+    "turret": {
+      "length_m": 1.85,
+      "width_m": 1.71,
+      "height_m": 0.725,
+      "pivot_offset_m": 0.17,
+      "box_offset_m": 0.07,
+      "ring_height_m": 1.52
+    },
+    "muzzle": {
+      "barrel_length_m": 2.37,
+      "height_m": 1.88
+    }
+  },
+  "turret": {
+    "traverse_dps": 35,
+    "casemate": false
+  },
+  "gun": "qf2_40",
+  "price": 1000,
+  "configurations": [
+    {
+      "id": "gun_40",
+      "name": "40 mm / 2-pdr",
+      "role": "heavy",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "steady_advance"
+      },
+      "guns": [
+        {
+          "gun": "qf2_40",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "note": "Historical: the Matilda II's only anti-tank gun (93 AP rounds; HE was not issued in numbers)."
+    },
+    {
+      "id": "cs_3in",
+      "name": "3-inch CS howitzer",
+      "role": "heavy",
+      "price": 500,
+      "stock": false,
+      "abilities": {
+        "E": "smoke_shell"
+      },
+      "guns": [
+        {
+          "gun": "qf3in_how",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 2.335,
+          "height_m": 1.88
+        }
+      },
+      "note": "Historical: Matilda II Mk IV CS (HQ-level close-support tanks, Australians in the Pacific), 3-inch howitzer instead of the 2-pdr; its main round was smoke (E smoke_shell). Hull, armour and turret box are the family's; only the muzzle (short howitzer tube) is overridden."
+    },
+    {
+      "id": "scorpion",
+      "name": "Scorpion",
+      "role": "support",
+      "planned": true,
+      "abilities": {
+        "E": "rapid_construction"
+      },
+      "note": "Planned, not built in this round (the flail mine-clearing Matilda, Scorpion; support role, no gun line yet)."
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 75,
+      "slope_deg": 10
+    },
+    "side": {
+      "mm": 65,
+      "slope_deg": 0
+    },
+    "rear": {
+      "mm": 55,
+      "slope_deg": 15
+    },
+    "roof_mm": 20
+  },
+  "historical": {
+    "variant": "Matilda II (A12, Infantry Tank Mk II), 2-pdr, 1939-43: the Mk III / IV (twin Leyland diesels) is the standard late model",
+    "production": "1937-43, 2,987 built (Vickers-Armstrongs, LMS, etc.)",
+    "weight_t": 26.9,
+    "weight_t_note": "26.5 long tons for the Mk III / IV (Wikipedia infobox says 25 tons; 27 long tons for the 'Matilda Senior')",
+    "crew": 4,
+    "engine": "2 x AEC 6-cyl diesel 87 bhp (Mk I, II) or 2 x Leyland 95 bhp (Mk III, IV)",
+    "engine_hp": 190,
+    "engine_hp_note": "total; Wikipedia 188 / 190 bhp; 7.5 hp/t",
+    "power_to_weight_hp_t": 7.5,
+    "max_speed_kmh": 24,
+    "max_speed_kmh_note": "15 mph road (Mk III), 9 mph (14 km/h) off road",
+    "offroad_speed_kmh": 14,
+    "turret_traverse_dps": "not found",
+    "turret_traverse_note": "hydraulic or hand traverse through 360 deg (Wikipedia); rate not found, the game value 35 is a guess",
+    "gun_elevation_deg": [
+      -15,
+      20
+    ],
+    "gun_elevation_note": "-15 to +20 (Jentz via Wikipedia); WWII Equipment says -20 to +20",
+    "ammo_stowage": 93,
+    "mg_ammo_stowage": "2,925 x 7.92 mm Besa",
+    "dimensions_m": {
+      "hull_length": 5.61,
+      "hull_length_note": "18 ft 5 in (Wikipedia); 6.0 m (15 ft 11 in) in the older infobox, not the same measure",
+      "width": 2.59,
+      "height_overall": 2.51,
+      "hull_roof_height": "1.85 (est: overall 2.51 less the 0.66 m dome turret)",
+      "gun_axis_height": "2.1 (est)"
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "hull_front": "78 vertical front plate; the nose plates above and below are thinner but angled (WWII Online: 47 @ 67, weak source)",
+      "hull_sides": "65-70 (the 65 is hull plus the side skirt: 40 + 25)",
+      "hull_rear": "55 (WWII Online: 25 deg)",
+      "hull_roof": "20",
+      "hull_floor": "20",
+      "turret_front": "75 @ 11 (cast, rounded)",
+      "turret_side": "75",
+      "turret_rear": "75",
+      "turret_roof": "20"
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 78,
+          "slope_deg": 0
+        },
+        "side": {
+          "mm": 65,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 55,
+          "slope_deg": 15
+        },
+        "roof_mm": 20
+      },
+      "turret": {
+        "front": {
+          "mm": 75,
+          "slope_deg": 11
+        },
+        "side": {
+          "mm": 75,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 75,
+          "slope_deg": 0
+        },
+        "roof_mm": 20
+      }
+    },
+    "armour_note": "Game (ADR 0023 blend, weighted to the hull): front 75 @ 10 (78 vertical hull front plate, 75 @ 11 cast turret; the angled nose plates are not modelled), side 65 @ 0 (hull 40 + skirt 25; the superstructure sides 70, the turret 75), rear 55 @ 15, roof 20. The sloped lower nose is not in the box (front lean starts at 1.2 m); the vertical front plate is the face that is hit.",
+    "model_dims_m": {
+      "_doc": "For the 3D modeller; estimated unless sourced.",
+      "road_wheels": "five double-wheel bogies per side (four on bellcranks in pairs, the fifth sprung against a hull bracket), a larger jockey wheel between the first bogie and the idler (Wikipedia); the first Matildas had return rollers, later ones track skids",
+      "track": "tread / width not checked",
+      "turret": "cast rounded 'cylindrical' three-man turret on a ball-bearing ring, commander's cupola on the left, 2 smoke grenade launchers on the right; hit box 1.95 x 1.85 x 0.66 m, pivot +0.2 m, mantlet 0.1 m ahead; low pointed Christie-style nose with lockers either side"
+    }
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia 'Matilda II' (en): 25 tons (infobox), 5.61 m, 2.59 m, 2.51 m, crew 4, armour 20-78 mm (front glacis 78, sides 65-70 incl. skirt, rear 55, turret 75, roofs 20; Jentz 1998 p.12, Boyd 2008), 2-pdr 93 rounds, 2 x AEC 188 bhp or 2 x Leyland 190 bhp, 24 km/h road (Mk III), 14 km/h off road, hydraulic traverse, elevation -15 to +20, suspension: five double-wheel bogies per side, Matilda II CS with 3-inch howitzer",
+    "wiki.wwiionline.com 'Matilda' (game wiki, weak): hull front 78 @ 0, superstructure front 47 @ 67, superstructure sides 70 @ 30, hull rear 55 @ 25, turret front 75 @ 11",
+    "Panzerserra Bunker 'Matilda II' and military-history.fandom.com 'Matilda II' (copies of the Wikipedia text: 78 / 70 / 55 / 75 / 20 mm)",
+    "Wikipedia 'Ordnance QF 3-inch howitzer' (Matilda II Mk IV CS)"
+  ],
+  "estimated": [
+    "hp",
+    "price",
+    "mobility.max_fwd_mps",
+    "mobility.max_rev_mps",
+    "mobility.accel_mps2",
+    "mobility.brake_mps2",
+    "mobility.turn_dps",
+    "mobility.turn_dps_moving",
+    "turret.traverse_dps",
+    "shape.hull.front_inset_from_m",
+    "shape.hull.front_top_inset_m",
+    "configurations[1].price",
+    "historical.hull_roof_height",
+    "historical.model_dims_m",
+    "armour"
+  ],
+  "note": "Tier 1 heavy (family matilda2), UK. 2-pdr (stock, E steady_advance) and the 3-inch CS (E smoke_shell, whose ability data come later), Scorpion stays planned. Early heavy asymmetry (no German heavy at T1) is intentional (proposal). No kits / engines (the side skirt is part of the real hull sides). Researched: armour, weight, engine, speeds, elevation, dimensions, guns. Game values are first guesses: 7.5 m/s = 27 km/h vs 24 real, hp 650 (heavy +30 % of the T1 500), traverse 35, hit boxes estimated from the published length / width / height (no drawing measured): hull 5.61 x 2.59 x 1.85 m, front leans back from 1.2 m (0.25 m at the top: the vertical 78 mm front plate), dome turret 1.95 x 1.85 x 0.66 m on a 1.85 m ring, pivot +0.2 m, box +0.1 m, muzzle 2.7 m at 2.1 m (2.0 m for the CS howitzer). Shape fit 2026-12-01 (B108 / B129 / B134): hull, turret box, ring and muzzle measured on the drawing-built model (design/models/matilda2/README.md); the hull's sloped-end insets are carried over (estimated). Barrel lengths (ring to muzzle) are per configuration where the gun file is shared, else in shape.muzzle."
+}

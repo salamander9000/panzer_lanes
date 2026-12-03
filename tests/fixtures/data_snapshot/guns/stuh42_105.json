@@ -1,0 +1,70 @@
+{
+  "id": "stuh42_105",
+  "name": "10.5 cm StuH 42 L/28",
+  "caliber_mm": 105,
+  "reload_s": 7.0,
+  "shell_speed_mps": 95,
+  "max_range_m": 40,
+  "damage": 200,
+  "arcing": true,
+  "gravity_mult": 6.1,
+  "max_elevation_deg": 20,
+  "min_elevation_deg": -6,
+  "default_ammo": "he",
+  "dispersion": {
+    "base_deg": 0.7,
+    "moving_add_deg": 3.0,
+    "turret_turn_add_deg": 1.5,
+    "recovery_s": 2.0
+  },
+  "ammo": {
+    "he": {
+      "pen_mm": 50,
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "muzzle_velocity_mps": 470,
+    "muzzle_velocity_note": "wehrmacht-history.com: 470 m/s (10.5 cm leFH 18-type HE, 14.8-15.55 kg); War Thunder wiki 420 -> 470 m/s depending on the charge",
+    "rate_of_fire_rpm": "3-5 rpm (panzerserra.blogspot.com, separate-loading), 6 rpm in wehrmacht-history.com",
+    "elevation_deg": [
+      -6,
+      20
+    ],
+    "traverse_deg": "10 left / 10 right in the StuG III G mount",
+    "ammunition": "36 rounds: about 26 HE (Sprgr, 14.8-15.55 kg, 1.75 kg filling) and 10 HEAT (Gr. 39 Hl/A-C)",
+    "heat_pen_mm_real": {
+      "Gr. 39 Hl/A": 80,
+      "Gr. 39 Hl/B": 90,
+      "Gr. 39 Hl/C": 100
+    },
+    "heat_pen_note": "wehrmacht-history.com: Hl/A 80 mm at every range; panzerserra: 90-100 mm; War Thunder lists 105 / 115; plate angle unstated (30 deg from vertical in German tables); not used by the game (HE only)",
+    "length_m": 2.941,
+    "weight_kg": 1985,
+    "reload_s": 15,
+    "reload_note": "3-5 rpm = 12-20 s; the game uses the existing howitzer value 7.0"
+  },
+  "source": "historical",
+  "refs": [
+    "wehrmacht-history.com '10.5 cm StuH 42': length 2.941 m, 1985 kg, elevation -6 / +20, traverse 10 / 10, 470 m/s, 14.81 kg shell, Hl/A 80 mm",
+    "panzerserra.blogspot.com 'StuH 42' (2023): 36 rounds (26 HE + 10 HEAT), 15.55 kg round with 1.75 kg filling, 3-5 rpm, HEAT 90-100 mm",
+    "tank-afv.com 'Sturmhaubitze 42': -6 / +20, 10 deg traverse each side, 36 rounds",
+    "War Thunder wiki 'Guide and History to the 10,5 cm StuH 42 L/28': velocity 420 -> 470 m/s",
+    "data/guns/kwk_105_pz4.json and m4_105.json (the HE howitzer pattern: pen_mm_flat 50, arcing)"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "gravity_mult",
+    "ammo.he.pen_mm",
+    "ammo.he.damage_mult",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "historical.reload_s"
+  ],
+  "note": "Gun of the StuG III Ausf. G assault-howitzer configuration stuh_42 (historical, the StuH 42 was built on the G chassis from March 1943). HE-only howitzer in the game, the same pattern as kwk_105_pz4 / m4_105 (damage 200, reload 7.0, dispersion, HE flat 50 estimated; ADR 0032 HE floor): the real HEAT round is not modelled. Differences from the 105 mm gun fits: shell_speed 95 and gravity_mult 2.5 (the real elevation limit is +20 deg, not the game fits' 35: a 90 m/s, gravity_mult 3.0 lob only reaches 87 m at 20 deg; 95 / 2.5 reaches ~116 m at +20, still arcs ~6 m over a 90 m shot, estimated), max_elevation +20 and min -6 are the real limits. barrel_length_m 3.1 from the hull centre (casemate): the L/48's 4.07 m minus the 0.9 m the 2.94 m howitzer tube is shorter by, estimated. Researched: caliber, elevation, traverse, rounds, muzzle velocity, HEAT range of values. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). gravity_mult baked: the old short-preset lob (x110/45)."
+}

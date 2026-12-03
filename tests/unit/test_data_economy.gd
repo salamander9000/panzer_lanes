@@ -1,6 +1,10 @@
 extends GutTest
 ## Validator checks of `economy.json`, `items.json` and the map `team_size` (ADR 0036), on a small data dir copied to user:// and
 ## broken one key at a time; and the typed [EconomyRules] built from the real files.
+##
+## Data (progression overhaul 1.0): the validator rule tests and the exact-number checks run on the frozen snapshot
+## (`EconomyTestUtil.SNAPSHOT`), so retuning `data/` never breaks them; the one test that the shipped files validate and build
+## typed rules runs on the live `res://data` and asserts structure only.
 
 var _dirs: Array[String] = []
 
@@ -34,7 +38,7 @@ func _check(mutate: Callable = Callable()) -> PackedStringArray:
 	_dirs.append(dir)
 	var files: Dictionary = {}
 	for rel in ["rules/sim.json", "rules/armour.json", "economy.json", "items.json", "maps/lanes_01.json"]:
-		files[rel] = _read("res://data/" + rel)
+		files[rel] = _read(EconomyTestUtil.SNAPSHOT + "/" + rel)
 	if mutate.is_valid():
 		mutate.call(files)
 	for rel: String in files:
@@ -58,15 +62,40 @@ func _item(id: String, key: String, value: Variant) -> Callable:
 	return func(files: Dictionary) -> void: (files["items.json"]["items"][id] as Dictionary)[key] = value
 
 
+# live data on purpose: the shipped files have to validate and build the typed rules; structure and relations only, no gold numbers
 func test_the_real_files_validate_and_build_typed_rules() -> void:
-	assert_eq(_check(), PackedStringArray())
 	var db := DataDB.new()
-	assert_eq(db.load_dir("res://data"), PackedStringArray())
+	assert_eq(db.load_dir(EconomyTestUtil.LIVE), PackedStringArray())
+	assert_true(db.has_economy())
+	var r := EconomyRules.from_db(db, 30)
+	assert_not_null(r)
+	assert_true(r.start_gold >= 0)
+	assert_true(r.shop_radius_m > 0.0)
+	assert_true(r.assist_window_ticks > 0)
+	assert_true(r.depot_tick_ticks > 0)
+	assert_true(r.passive_add_every_ticks > 0)
+	assert_true(r.slots > 0)
+	assert_true(r.wave_gold["bunker"] > 0, "a structure pays")
+	assert_true(r.wave_gold.has("hq"), "every unit kind has an entry")
+	assert_false(r.item_ids.is_empty())
+	for id in r.item_ids:
+		assert_not_null(r.item(id), "item %s builds" % id)
+	var small := int(r.caps_for(1)["max_team_size"])
+	assert_true(small > 0)
+	assert_true(int(r.caps_for(99)["max_team_size"]) >= small, "bigger than every table: the last one, never a smaller one")
+	assert_true(int(db.map("lanes_01")["team_size"]) > 0)
+	assert_true(int(db.map("front_01")["team_size"]) >= int(db.map("lanes_01")["team_size"]), "the big map holds at least as many tanks")
+	for key in db.economy()["estimated"] as Array:
+		assert_true(db.economy().has(key), "estimated names an existing key: %s" % key)
+
+
+func test_the_frozen_snapshot_builds_the_typed_rules_with_their_numbers() -> void:
+	assert_eq(_check(), PackedStringArray())
+	var db := EconomyTestUtil.snapshot_db()
 	assert_true(db.has_economy())
 	var r := EconomyRules.from_db(db, 30)
 	assert_eq(r.start_gold, 250)
 	assert_eq(r.shop_radius_m, 40.0)
-	assert_eq(r.tier_unlock_ticks, [0, 5400, 12600, 21600, 28800, 36000] as Array[int])
 	assert_eq(r.wave_gold["bunker"], 150)
 	assert_eq(r.assist_window_ticks, 450)
 	assert_eq(r.depot_tick_ticks, 300)
@@ -85,6 +114,12 @@ func test_the_real_files_validate_and_build_typed_rules() -> void:
 	for key in ["start_gold", "shop_radius_m", "tier_unlock_min", "wave_share_radius_m", "wave_gold", "bounty_base", "bounty_worth_mult",
 			"assist_window_s", "assist_share", "depot_income", "depot_tick_s", "passive", "caps", "free_below_tier"]:
 		assert_true((db.economy()["estimated"] as Array).has(key), "%s is marked estimated" % key)
+
+
+# retires with tier timers (progression overhaul 1)
+func test_the_frozen_snapshot_builds_the_tier_unlock_ticks() -> void:
+	var r := EconomyRules.from_db(EconomyTestUtil.snapshot_db(), 30)
+	assert_eq(r.tier_unlock_ticks, [0, 5400, 12600, 21600, 28800, 36000] as Array[int])
 
 
 func test_a_data_dir_without_the_files_is_fine_and_builds_no_rules() -> void:
@@ -107,6 +142,7 @@ func test_economy_values_are_checked() -> void:
 	assert_true(_has(_check(_econ("passive", {"tick_s": 1, "base": 2, "add": 1, "add_every_s": 300})), "passive.max"))
 
 
+# retires with tier timers (progression overhaul 1)
 func test_the_unlock_list_must_cover_six_tiers_in_order_from_minute_zero() -> void:
 	assert_true(_has(_check(_econ("tier_unlock_min", [0, 3, 7])), "one entry per tier"))
 	assert_true(_has(_check(_econ("tier_unlock_min", [0, 3, 2, 12, 16, 20])), "tier_unlock_min[2]"))

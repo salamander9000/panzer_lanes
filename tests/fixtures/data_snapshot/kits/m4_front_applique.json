@@ -1,0 +1,36 @@
+{
+  "id": "m4_front_applique",
+  "name": "Front appliqué, track links and sandbags",
+  "slot": "front",
+  "armour_add": {
+    "front": 5
+  },
+  "speed_mult": 0.95,
+  "accel_mult": 0.95,
+  "model_parts": [
+    "track_links"
+  ],
+  "source": "estimated",
+  "refs": [
+    "Wikipedia 'M4 Sherman' (en): small armour patches in front of the glacis hatch structures; field improvisations sandbags, spare track links, concrete, wire mesh, wood; sandbags little effect against high-velocity AP, Patton banned them in 1944 (summer 1944, 'sandbags useless, chassis suffered from the extra weight'); salvaged plates welded on from Dec 1944; M4A3E2 Jumbo +38 mm on the glacis and sponsons",
+    "The Sherman Tank Site 'The Sherman's armor' (theshermantank.com): army tests showed sandbags did not help much; whole glacis plates cut from wrecks and welded onto M4A3 / M4A1; Patton banned sandbags in 3rd Army",
+    "The Armory Life 'Up-Armoring the M4 Sherman': Ninth Army 'composite' of welded track links under sandbags; sandbags and links helped against low-velocity and hollow-charge weapons but were of little value against 75/88 mm high-velocity guns"
+  ],
+  "estimated": [
+    "armour_add.front",
+    "speed_mult",
+    "accel_mult",
+    "historical.thickness_mm",
+    "historical.weight_t"
+  ],
+  "historical": {
+    "what": "field modifications: spare T48/T51 track links welded on the glacis and turret front, sandbags in frames, welded patch plates in front of the hatch hoods; late 1944-45 whole glacis plates cut from knocked-out Shermans",
+    "thickness_mm": "links ~15-20 mm each (not verified); salvaged plate 51-63 mm; Jumbo add-on 38 mm",
+    "armour_effect": "sandbags: no measured benefit against AP (US Army tests, Patton's ban), some against hollow-charge; links: small; plates: real but late and rare",
+    "weight_t": "0.3-0.5 for links; sandbags heavier and soaked (estimated)"
+  },
+  "note": "Game add: +5 mm on hull front and turret front. On the 56 degree glacis that is +9 mm of line-of-sight (91 -> 100), about the same gain as the Pz IV's +10 on a near-vertical plate; the 76 mm turret front 76 @30 -> 81 @30. Real thickness of the improvisations is uncertain (links and sandbags are doubtful against AP), so the number is a clean game value, not a measurement. Cost 5 % speed, 5 % acceleration. ADR 0023: armour_add is one flat value for the whole tank (front 5 mm); the kit used to list hull and turret separately, the hull value was kept. B057 (2026-11-30): model.hull m4a2 (David: the front kit = the welded M4A2 hull; its hull box 5.86 vs 5.84 is kept, ring unchanged); model_parts drop sandbags (no mesh).",
+  "model": {
+    "hull": "m4a2"
+  }
+}

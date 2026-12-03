@@ -1,10 +1,26 @@
 class_name EconomyTestUtil
 extends RefCounted
-## Helpers of the match economy tests (test_economy, test_shop, test_items): matches on the real `lanes_01` data, tanks / units
+## Helpers of the match economy tests (test_economy, test_shop, test_items): matches on the `lanes_01` data, tanks / units
 ## placed by hand, and a copy of the data dir that a test can edit. Call [method cleanup] in `after_each`.
+##
+## Which data a test runs on (progression overhaul 1.0; the numbers in `data/` get retuned, a rule test must not notice):
+## - **Rule tests** (bounty formula, wave gold split, price checks, passive steps, ...) use the **snapshot**:
+##   [method snapshot_db] / [method snapshot_edited_db] / [method snapshot_edited_load]. `tests/fixtures/data_snapshot/` is a frozen
+##   copy of `data/` ("kept in step with the schema, not with the tuning", see its README). A rule test that wants other numbers
+##   sets them itself through the `mutate` callable, so the number it asserts is visible in the test.
+## - **Content tests** that pin the live files on purpose (structure, ids, relations, "every price > 0") use [method load_db] /
+##   [method edited_db] / [method edited_load] = LIVE `res://data`, and say why in a `# live data on purpose: <why>` comment.
+## - **Retiring tests** (a feature the progression overhaul removes: `kits`, `engines`, `tier timers`, `gold gun lines`) keep running
+##   on the snapshot and carry the comment `# retires with <feature> (progression overhaul 1)` directly above the func; the step
+##   that removes the feature deletes them with it (grep `retires with`).
 ##
 ## lanes_01: 600 x 300 m, lane_main along z = 0 (team 0 walks east), HQ objectives at (-+260, 0), the `hq` start (-245, 0) / (245, 0).
 ## Heading 0 faces -z (north), 90 faces +x.
+
+## The frozen copy of `data/` (rule tests).
+const SNAPSHOT := "res://tests/fixtures/data_snapshot"
+## The live data (content tests).
+const LIVE := "res://data"
 
 static var _dirs: Array[String] = []
 static var _counter: int = 0
@@ -16,29 +32,57 @@ static func cleanup() -> void:
 	_dirs.clear()
 
 
+## The LIVE `res://data` loaded (content tests that pin live data on purpose only; rule tests use [method snapshot_db]).
 static func load_db() -> DataDB:
+	return _load_root(LIVE)
+
+
+## The frozen snapshot [constant SNAPSHOT] loaded: the db of rule tests.
+static func snapshot_db() -> DataDB:
+	return _load_root(SNAPSHOT)
+
+
+static func _load_root(root: String) -> DataDB:
 	var db := DataDB.new()
-	var errors := db.load_dir("res://data")
-	assert(errors.is_empty(), "res://data must validate: %s" % str(errors))
+	var errors := db.load_dir(root)
+	assert(errors.is_empty(), "%s must validate: %s" % [root, str(errors)])
 	return db
 
 
-## A copy of `res://data` in user:// that [param mutate] (Callable(files: Dictionary rel path -> parsed JSON)) may edit before it is
-## written and loaded; the loaded db has to validate.
+## A copy of the LIVE `res://data` in user:// that [param mutate] (Callable(files: Dictionary rel path -> parsed JSON)) may edit before
+## it is written and loaded; the loaded db has to validate. Content tests only; rule tests use [method snapshot_edited_db].
 static func edited_db(mutate: Callable) -> DataDB:
-	var r := edited_load(mutate)
+	return _edited_db(mutate, LIVE)
+
+
+## Like [method edited_db] but of the snapshot [constant SNAPSHOT] (rule tests).
+static func snapshot_edited_db(mutate: Callable) -> DataDB:
+	return _edited_db(mutate, SNAPSHOT)
+
+
+## Like [method edited_db] but returns `{db, errors}` and does not insist that the data validates (validator tests), of the LIVE data.
+static func edited_load(mutate: Callable) -> Dictionary:
+	return _edited_load(mutate, LIVE)
+
+
+## Like [method edited_load] but of the snapshot [constant SNAPSHOT]: validator rule tests break one value of the frozen copy.
+static func snapshot_edited_load(mutate: Callable) -> Dictionary:
+	return _edited_load(mutate, SNAPSHOT)
+
+
+static func _edited_db(mutate: Callable, root: String) -> DataDB:
+	var r := _edited_load(mutate, root)
 	assert((r["errors"] as PackedStringArray).is_empty(), "edited data invalid: %s" % str(r["errors"]))
 	return r["db"]
 
 
-## Like [method edited_db] but returns `{db, errors}` and does not insist that the data validates (validator tests).
-static func edited_load(mutate: Callable) -> Dictionary:
+static func _edited_load(mutate: Callable, root: String) -> Dictionary:
 	_counter += 1
 	var dir := "user://pl_econ_test_%d" % _counter
 	SimTestUtil._remove_recursive(dir)
 	_dirs.append(dir)
 	var files: Dictionary = {}
-	_collect("res://data", "", files)
+	_collect(root, "", files)
 	mutate.call(files)
 	for rel: String in files:
 		_write(dir + "/" + rel, files[rel])

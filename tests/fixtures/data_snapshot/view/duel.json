@@ -1,0 +1,52 @@
+{
+  "id": "duel",
+  "source": "estimated",
+  "note": "Duel scene driver and defaults (view only). max_steps_per_frame caps catch-up ticks per rendered frame and max_sim_ms_per_frame is their time budget (estimated, task perf-60fps): a frame always runs one due tick, then more only while the ticks so far plus one more fit this many milliseconds (0 = no time limit); the tick time still owed is dropped, so an overloaded machine plays in slow motion instead of spiralling into a freeze (StepBudget). demo_gap_m: with --demo the player drives toward the target until this close (screenshots and playtests). default_opponent: who plays seat 1 (none = nobody, a one-seat match | still | easy | normal | hard). maps: the start panel Map choices (and --map=<id>; Mode Match moves to the first map in this list that seats the Teams size, so lanes_01, the match map, comes first, ADR 0045): id, label, default_start (the Start option pre-selected), camera_margin_m (the follow camera focus stays within the map bounds + this many metres; absent = no limit, the duel arena keeps its old camera). max_fps: Engine.max_fps, 0 = not capped (V-Sync follows the display refresh). default_loadouts: tank id -> loadout {configuration, gun, kit, engine} the duel scene gives a seat of that tank (ADR 0019, 0026; pz4g starts with its stock short_75 / L/24, the duel keeps the long_75 configuration with the L/48 of before; m4_75: configuration gun_75 with its M3). sandbox_pen_spread_frac (estimated, David's idea 'random spread', IDEAS.md): the pen spread the sandbox switch applies to match.rules.armour.pen_spread_frac when on (+-10 %; off keeps the rules/armour.json value). default_mode: duel | match | skirmish (the start panel's Mode and the --mode= default); skirmish (ADR 0043, Mode Skirmish): map = the map the Mode picks (a map choice id; the panel and --mode=skirmish move the Map option there unless --map= names another), start = the start scenario of a skirmish (the map's `hq` start: the places the tanks start and respawn at; --start= still wins), default_teams = the Teams option of a skirmish (--teams=NvN; the Match default is default_teams below), default_tier = the tier of the bots' tanks (--tier=N; 2 = the tier of the default player tank pz4g), tiers = the start panel's Tier option {id, label}. match_start: the start scenario a match uses (the map's `hq` start; --start= still wins). teams / default_teams (match mode, B127): the start panel's Teams option (shown for Mode Match; id `NvN`, the player + N-1 bot allies vs N bots; `1v1` is the one-seat-per-team match as before, with a match bot as the opponent) and its default (--teams=NvN). ADR 0045 (match at the game scale): the Match defaults are Teams 3v3 (default_teams), Map lanes_01 (first in `maps`), Waves light (default_waves), Range short (rules/ranges.json defaults); waves = the start panel's Waves option for Mode Match {id, label} (the ids of rules/match.json wave_profiles plus off / normal; --waves= wins).",
+  "max_steps_per_frame": 5,
+  "max_sim_ms_per_frame": 10,
+  "default_map": "duel_arena",
+  "default_player_tank": "pz4g",
+  "default_target_tank": "m4_75",
+  "default_start": "headon",
+  "default_opponent": "normal",
+  "player_team": 0,
+  "target_team": 1,
+  "demo_gap_m": 32,
+  "max_fps": 0,
+  "sandbox_pen_spread_frac": 0.1,
+  "maps": [
+    {"id": "duel_arena", "label": "Duel arena (250 x 250 m)", "default_start": "headon"},
+    {"id": "front_01", "label": "Front 01 (900 x 600 m)", "default_start": "hq", "camera_margin_m": 40},
+    {"id": "lanes_01", "label": "Lanes 01 (600 x 300 m)", "default_start": "hq", "camera_margin_m": 40},
+    {"id": "lanes_02", "label": "Lanes 02 (600 x 300 m, parallel lanes)", "default_start": "hq", "camera_margin_m": 40},
+    {"id": "skirmish_01", "label": "Skirmish 01 (180 x 120 m)", "default_start": "headon", "camera_margin_m": 20}
+  ],
+  "default_loadouts": {"pz4g": {"configuration": "long_75", "gun": "kwk40_l48"}, "m4_75": {"configuration": "gun_75"}},
+  "default_mode": "duel",
+  "match_start": "hq",
+  "default_teams": "3v3",
+  "default_waves": "light",
+  "waves": [
+    {"id": "off", "label": "Off (no waves)"},
+    {"id": "light", "label": "Light (a few vehicles)"},
+    {"id": "normal", "label": "Normal"}
+  ],
+  "skirmish": {
+    "map": "skirmish_01",
+    "start": "hq",
+    "default_teams": "2v2",
+    "default_tier": 2,
+    "tiers": [
+      {"id": 0, "label": "Tier 0"},
+      {"id": 1, "label": "Tier 1"},
+      {"id": 2, "label": "Tier 2"},
+      {"id": 3, "label": "Tier 3"}
+    ]
+  },
+  "teams": [
+    {"id": "1v1", "label": "1 v 1"},
+    {"id": "2v2", "label": "2 v 2 (you + 1 bot vs 2 bots)"},
+    {"id": "3v3", "label": "3 v 3 (you + 2 bots vs 3 bots)"},
+    {"id": "5v5", "label": "5 v 5 (you + 4 bots vs 5 bots)"}
+  ]
+}

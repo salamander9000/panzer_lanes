@@ -1,0 +1,223 @@
+{
+  "id": "panther",
+  "name": "Panzer V Panther Ausf. G",
+  "side": "germany",
+  "nation": "germany",
+  "role": "medium",
+  "tier": 3,
+  "hp": 750,
+  "mobility": {
+    "max_fwd_mps": 11.5,
+    "max_rev_mps": 4.6,
+    "accel_mps2": 4.5,
+    "brake_mps2": 7.0,
+    "turn_dps": 52,
+    "turn_dps_moving": 42,
+    "mass_class": "heavy"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 6.64,
+      "width_m": 3.29,
+      "height_m": 1.93,
+      "front_inset_from_m": 1.0,
+      "front_top_inset_m": 1.3
+    },
+    "turret": {
+      "length_m": 2.78,
+      "width_m": 2.38,
+      "height_m": 0.815,
+      "pivot_offset_m": -0.35,
+      "box_offset_m": 0.21,
+      "ring_height_m": 1.93
+    },
+    "muzzle": {
+      "barrel_length_m": 5.6,
+      "height_m": 2.335
+    }
+  },
+  "turret": {
+    "traverse_dps": 45,
+    "casemate": false
+  },
+  "gun": "kwk42_l70",
+  "price": 2400,
+  "upgrades": {
+    "kits": [
+      {
+        "kit": "panther_schuerzen",
+        "price": 350
+      }
+    ]
+  },
+  "configurations": [
+    {
+      "id": "long_75",
+      "name": "Long 75 mm (KwK 42 L/70)",
+      "role": "medium",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "vision_port_shot"
+      },
+      "guns": [
+        {
+          "gun": "kwk42_l70",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "note": "The one built fit: the 7.5 cm KwK 42 L/70 (data/guns/kwk42_l70.json). E vision_port_shot as proposed (the Leitz TZF 12a sight, the gunner's optics; the same E as the Pz IV's long 75).",
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 5.6,
+          "height_m": 2.335
+        }
+      }
+    },
+    {
+      "id": "howitzer_105",
+      "name": "105 mm (game fit)",
+      "role": "medium",
+      "planned": true,
+      "abilities": {
+        "E": "demo_shot"
+      },
+      "labels": [
+        "game_fit"
+      ],
+      "note": "Planned, not built: the proposal's 105 mm Panther (no production Panther carried a 10.5 cm gun; game fit). E demo_shot (= demolition_shot via legacy_ids)."
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 80,
+      "slope_deg": 55
+    },
+    "side": {
+      "mm": 45,
+      "slope_deg": 20
+    },
+    "rear": {
+      "mm": 40,
+      "slope_deg": 30
+    },
+    "roof_mm": 16
+  },
+  "historical": {
+    "variant": "Pz.Kpfw. Panther Ausf. G (Sd.Kfz. 171), Mar 1944 - Apr 1945 (about 2,961 built; MAN, Daimler-Benz, MNH), 7.5 cm KwK 42 L/70, rounded Saukopf mantlet (the 'chin' mantlet came gradually from Sep 1944), Zimmerit until Sep 1944, no Schuerzen on the base model",
+    "variant_choice": "Ausf. G chosen over A: it is the most numerous (about 2,961 against 2,200 A and 842 D), it is the 1944-45 Panther the Allies met in Normandy, the Bulge and the Reich, and its hull differs from the A in what matters for the model: upper hull side 50 mm @ 30 deg (the A has 40 mm @ 40 deg), single-piece tapered sponson side plate, no driver's visor in the glacis, ball-mounted hull MG, 82 rounds. The turret is the same as the A's (same cupola from the A). The modeller can show the chin mantlet on a late G; the data does not distinguish.",
+    "production": "D Jan-Sep 1943 (842), A Aug 1943-Aug 1944 (2,200), G Mar 1944-Apr 1945 (about 2,961)",
+    "weight_t": 44.8,
+    "weight_t_note": "Jentz combat weight (Wikipedia / afvdb 44,800 kg); 45.5 t quoted for the Jagdpanther on the same chassis",
+    "crew": 5,
+    "engine": "Maybach HL 230 P30, 12-cyl petrol, 23.1 l",
+    "engine_hp": 700,
+    "engine_hp_note": "metric PS at 3000 rpm; a governor limiting it to 2500 rpm was fitted from Nov 1943; early Ausf. D had the HL 210 P30 (650 PS)",
+    "power_to_weight_hp_t": 15.6,
+    "transmission": "ZF AK 7-200, 7 forward / 1 reverse; MAN single-radius steering (turn radius fixed per gear, 5 m in 1st to 80 m in 7th)",
+    "max_speed_kmh": 46,
+    "max_speed_kmh_note": "later models (governed engine); 55 km/h at 3000 rpm on the early D (Wikipedia 'Panther tank' infobox and specification)",
+    "offroad_speed_kmh": 30,
+    "offroad_speed_kmh_note": "not checked against a primary source (24-33 quoted); only a reference",
+    "turret_traverse_dps": 19,
+    "turret_traverse_note": "hydraulic (Boehringer-Sturm L4 from the main engine): 6 deg/s in low gear independent of rpm (early production), a selectable high gear up to about 19 deg/s at 2000 rpm and 36 deg/s at 3000 rpm; Wikipedia's specification lists 24 deg/s; Achtung Panzer quotes about 30 s for a full turn (12 deg/s). 19 used (the game value 45 follows the Pz IV / Sherman mapping: 16 -> 40, 24 -> 50)",
+    "gun_elevation_deg": [
+      -8,
+      18
+    ],
+    "ammo_stowage": 82,
+    "ammo_stowage_note": "79 on the Ausf. D / A; 48 in the sponsons (24 each side), 27 in the hull floor / front, 3 under the turret ring (Ausf. G, Wikipedia after Jentz)",
+    "mg_ammo_stowage": "5,100 (Wikipedia infobox, D / A; the G figure was not checked)",
+    "dimensions_m": {
+      "hull_length": 6.87,
+      "length_gun_forward": 8.66,
+      "length_note": "8.66 m (G, Wikipedia) / 8.86 m (D / A, with the longer muzzle brake); gun overhang 1.79 m (afvdb, Ausf. D)",
+      "width_over_tracks": 3.27,
+      "width_note": "3.27 m hull / 3.42 m with the Schuerzen (Wikipedia, Tank Encyclopedia, Jentz); tread 2.61 m, track 0.66 m",
+      "height_overall_cupola": 2.99,
+      "ground_clearance": 0.56,
+      "ground_contact_length": 3.92,
+      "turret_ring_diameter": 1.65,
+      "fire_height": "2.26 (afvdb, Ausf. D)",
+      "hull_roof_height": "1.90 (estimated: overall 2.99 less the cupola, turret and its roof; the modeller measures)",
+      "turret_roof_height": "2.62 (estimated)"
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "hull_front_upper_glacis": "80 @ 55 (homogeneous from Aug 1943)",
+      "hull_front_lower_nose": "50 @ 56 (Ausf. G; 60 @ 55 on D / A)",
+      "hull_side_upper_sponson": "50 @ 30 (Ausf. G; 40 @ 40 on D / A)",
+      "hull_side_lower": "40 @ 0",
+      "hull_rear": "40 @ 30",
+      "hull_roof": "16 (front over the driver 25 on some); engine deck 16",
+      "hull_floor": "30 front / 16 rear",
+      "turret_front_plate": "100 @ 12",
+      "turret_mantlet": "100 rounded (cast Saukopf; the chin mantlet from Sep 1944 is thicker underneath)",
+      "turret_side": "45 @ 25",
+      "turret_rear": "45 @ 25",
+      "turret_roof": "16 @ 84.5-90",
+      "cupola": "100 (Ausf. A / G cast cupola)",
+      "skirts": "5 mm hull Schuerzen from Apr 1943 (the panther_schuerzen kit)"
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 80,
+          "slope_deg": 55
+        },
+        "side": {
+          "mm": 50,
+          "slope_deg": 30
+        },
+        "rear": {
+          "mm": 40,
+          "slope_deg": 30
+        },
+        "roof_mm": 16
+      },
+      "turret": {
+        "front": {
+          "mm": 100,
+          "slope_deg": 12
+        },
+        "side": {
+          "mm": 45,
+          "slope_deg": 25
+        },
+        "rear": {
+          "mm": 45,
+          "slope_deg": 25
+        },
+        "roof_mm": 16
+      }
+    },
+    "armour_note": "Game (ADR 0023, one set, hull-weighted): front 80 @ 55 (the upper glacis: 139 mm line of sight, the real thing, the turret front 100 @ 12 and mantlet are weaker flat-on but smaller targets), side 45 @ 20 (hull upper 50 @ 30, lower 40 @ 0, turret 45 @ 25: a blend), rear 40 @ 30, roof 16. The Panther is a medium in the game (role) but heavy by mass (44.8 t, mass_class heavy)."
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia 'Panther tank' (en), Specifications and Armour sections (Jentz, Panther Variants; Doyle & Jentz, Panzer Tracts 5-3): 44.8 t, hull 6.87 m, 8.66 m with gun, width 3.27 / 3.42 with skirts, height 2.99 m, HL 230 P30 700 PS, 46 km/h later models, 82 rounds (G), +18 / -8, hull front upper 80 @ 55 deg from vertical, G upper side 50 @ 30, rear 40 @ 30, turret front 100 @ 12, sides / rear 45 @ 25, roof 16; turret traverse 6 / 19 / 36 deg/s",
+    "afvdb 'Pz.Kpfw. Panther' (web.archive.org 2013, after Spielberger, Panther & Its Variants and Chamberlain & Doyle): armour table from vertical (Ausf. D) upper front 80 @ 55, lower 60 @ 55, upper sides 40 @ 40, lower 40 @ 0, rear 40 @ 30, top 16, mantlet 100 round, turret front 100 @ 12, sides / rear 45 @ 25, top 16; ring 1.65 m, fire height 2.26 m, ground clearance 0.56 m, gun overhang 1.79 m, ground contact 3.92 m",
+    "wardrawings.be 'Pz.Kpfw V Ausf.G Panther' / onwar.com 'PzKpfw V Ausf. G, Panther' (angles from horizontal): G upper hull side 50 mm @ 60 deg from horizontal (= 30 deg from vertical), glacis 80 @ 35 (= 55)",
+    "Achtung Panzer 'Panzerkampfwagen V Panther' (web.archive.org 2012): Ausf. G from Mar 1944, ~2,950 built; slow traverse",
+    "Tank Encyclopedia 'Panzer V Panther Ausf.D, A, and G' and 'Panther Ausf.F' (tanks-encyclopedia.com): Schuerzen from Apr 1943, 3.42 m with Schuerzen, 6.866 m hull",
+    "Wikipedia 'Jagdpanther' / wardrawings.be Jagdpanther data sheet (same chassis): 45.5 t, 6.87 m hull, 3.42 m with Schuerzen, ground clearance 0.56 m",
+    "data/guns/kwk42_l70.json (gun refs)"
+  ],
+  "estimated": [
+    "hp",
+    "price",
+    "mobility.max_fwd_mps",
+    "mobility.max_rev_mps",
+    "mobility.accel_mps2",
+    "mobility.brake_mps2",
+    "mobility.turn_dps",
+    "mobility.turn_dps_moving",
+    "turret.traverse_dps",
+    "armour",
+    "historical.offroad_speed_kmh",
+    "historical.dimensions_m.hull_roof_height",
+    "historical.dimensions_m.turret_roof_height"
+  ],
+  "note": "Tier 3 medium (family panther), Germany; tier 3 first round 2026-12-02: one built configuration long_75 (KwK 42 L/70, E vision_port_shot); left planned: Panther 105 fit (howitzer_105, planned inside this file). Variant: Ausf. G (the default, and nothing argued against it: most numerous, the Allies' 1944-45 Panther, 50 mm upper sides; see historical.variant_choice). Researched: all armour thicknesses and slopes (Wikipedia, afvdb and wardrawings / onwar agree; they use different angle conventions, all converted here to degrees from vertical), weight, engine, speed (46 km/h governed), gun and elevation, ammo, overall dimensions, turret traverse (6-36 deg/s, conflicting). Game values (all estimated): hp 750 (tier 3 medium; T2 600), price 2400, mobility 11.5 m/s (46 km/h x 0.9: above the Pz IV's 10.5, equal to the Sherman's 11.5, below the Crusader's 12.5 and the M10's 12.65 because the Panther weighs 44.8 t), turn 52 / 42, accel 4.5, mass_class heavy (44.8 t, heavier than the Churchill), turret traverse 45 (real 19: x2.4 as the Pz IV's 16 -> 40). Upgrades: one kit, panther_schuerzen (350); no engine tune (no historical Panther engine upgrade: the HL 230 was governed to 2500 rpm in service, no factory 'unlock' exists). Hit boxes are first estimates from the published dimensions (the modeller replaces them after measuring the drawing): hull 6.87 x 3.27 x 1.90 (no skirts), glacis 35 deg from horizontal from a prow at 0.75 m, so the front leans back from 0.75 m and sits 1.6 m behind the nose at the roof; the rear is left vertical (the engine deck falls away); turret box 2.3 x 2.5 x 0.72 on a 1.90 m ring, pivot +0.15 m, box centre 0.15 m behind the pivot (shell 0.95 m ahead of the ring, 1.25 m behind), muzzle 5.07 m from the pivot (hull nose 3.435 + gun overhang 1.79 - 0.15) at 2.26 m. The hull and turret roof heights in historical.dimensions_m are guesses from the 2.99 m overall height. Shape measured from the model 2026-12-03 (design/models/panther/README.md): hull 6.64 x 3.29 x 1.93 (glacis from 1.0 m, 1.3 m behind the nose at the roof), turret box 2.78 x 2.38 x 0.815 (pivot -0.35 m, box +0.21 m, ring 1.93 m), muzzle 5.6 m from the pivot at 2.335 m (configuration long_75 shape.muzzle, the mount's barrel beats the gun file, MODEL_GUIDE section 3); this replaces the first estimates described above."
+}

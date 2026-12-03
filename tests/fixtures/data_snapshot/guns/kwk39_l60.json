@@ -1,0 +1,102 @@
+{
+  "id": "kwk39_l60",
+  "name": "5 cm KwK 39 L/60",
+  "caliber_mm": 50,
+  "reload_s": 3.0,
+  "shell_speed_mps": 265,
+  "max_range_m": 50,
+  "damage": 78,
+  "barrel_length_m": 3.6,
+  "min_elevation_deg": -10,
+  "max_elevation_deg": 20,
+  "default_ammo": "ap",
+  "dispersion": {
+    "base_deg": 0.4,
+    "moving_add_deg": 2.0,
+    "turret_turn_add_deg": 1.0,
+    "recovery_s": 1.5
+  },
+  "ammo": {
+    "ap": {
+      "pen_mm": 74,
+      "pen_mm_table_ref": {
+        "0": 80,
+        "50": 68,
+        "100": 55,
+        "150": 43
+      },
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "pen_mm_by_m": {
+      "100": 69,
+      "500": 59,
+      "1000": 48,
+      "1500": 37
+    },
+    "plate": "30 deg from vertical",
+    "range_scale": 10,
+    "vertical_conversion": "game_mm = round(pen_vs_30deg / cos(30 deg)) = x1.155: the game's effective armour is pure line of sight (mm / cos(slope)), so a gun that defeats t mm at 30 deg from vertical defeats t / cos(30) mm of vertical plate. Game distance d (m) takes the real value at d * range_scale (0 m uses the 100 m value).",
+    "muzzle_velocity_mps": 835,
+    "muzzle_velocity_note": "PzGr 39 (APCBC) 2.06 kg 835 m/s; plain PzGr the same weight, 67 / 57 / 44 / 34 mm",
+    "other_ammo": {
+      "PzGr 40 APCR": {
+        "mass_kg": 0.9,
+        "muzzle_velocity_mps": 1180,
+        "pen_mm_by_m": {
+          "100": 130,
+          "500": 72,
+          "1000": 38
+        },
+        "plate": "30 deg from vertical",
+        "note": "tungsten, scarce from 1942; falls off fast, not used as the game table"
+      },
+      "PzGr 40/1 APCR": {
+        "mass_kg": 1.06,
+        "muzzle_velocity_mps": 1130,
+        "pen_mm_by_m": {
+          "100": 116,
+          "500": 76
+        },
+        "plate": "30 deg from vertical"
+      },
+      "Sprgr 38 HE": {
+        "mass_kg": 1.82,
+        "muzzle_velocity_mps": 550
+      }
+    },
+    "elevation_deg": [
+      -10,
+      20
+    ],
+    "elevation_note": "Pz III J/L turret limits, estimated from the KwK 38 mount; not verified for the KwK 39",
+    "reload_s": 4.0,
+    "reload_note": "practical rate about 15 rpm (towed PaK 38 was 14-15 rpm); not verified for the turret gun",
+    "ammo_stowage_pz3_l": 84
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia '5 cm KwK 39' (en): 50x420R, PzGr 2.06 kg 835 m/s 67 / 57 / 44 / 34 mm, PzGr 39 69 / 59 / 48 / 37 mm, PzGr 40 130 / 72 / 38 mm, PzGr 40/1 116 / 76 mm at 100 / 500 / 1000 / 1500 / 2000 m, 30 deg from vertical (panzerworld.com Armor Penetration Table, Ankerstjerne)",
+    "Wikipedia 'Panzer III' (en): KwK 39 L/60 from Ausf. J (spring 1942), penetrates the T-34 front only under about 500 m",
+    "panzernet.net 'Panzerkampfwagen III': Ausf. L ammunition 99 -> 84 rounds, new TZF 5e sight"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "barrel_length_m",
+    "min_elevation_deg",
+    "max_elevation_deg",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.ap.damage_mult",
+    "historical.reload_s",
+    "historical.elevation_deg",
+    "ammo.ap.pen_mm"
+  ],
+  "note": "Gun of the Panzer III Ausf. J/L (gun_50, historical) and the Luchs (gun_50, proposed fit, label game_fit: a 5 cm KwK 39 L/60 in a new Daimler-Benz turret was ordered from April 1943 for Luchs number 101 on, no vehicle was built). Same gun file for both: barrel_length_m 3.6 from the pivot is the Pz III L value (pivot 0.0, nose at 2.78, real overhang 0.85 m past the nose: 2.78 + 0.85 = 3.63); on the Luchs the tip then reaches ~1.3 m past the nose (an oversized fit, fine for a game fit). Ammo: PzGr 39 APCBC as the one game round (69 / 59 / 48 / 37 mm @30 deg x1.155 -> 80 / 68 / 55 / 43 mm vertical at 0 / 50 / 100 / 150 game m); the tungsten PzGr 40 stays in historical. Game values (reload 3.0, damage 78, shell speed 265 = 835 m/s x0.317, range, dispersion) are first guesses. Researched: caliber, pen tables for all four rounds, muzzle velocities, Pz III ammunition. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+}

@@ -1,0 +1,32 @@
+{
+  "id": "items",
+  "source": "estimated",
+  "estimated": ["slots", "sell_frac", "items"],
+  "note": "Inventory items of match mode (ADR 0036, design/specs/progression.md 'Inventory items'; sim/economy/items.gd). slots: inventory slots per tank (keys 1-4). sell_frac: an item sells at the HQ for floor(price * sell_frac) each. items: id -> item; kind picks the behaviour (repair_kit, binoculars); name and line (one-line description) are for the UI; price in gold; max_stack: how many of the item fit in one slot; passive: works while carried and cannot be used (the slot refuses it). repair_kit: consumable (one is used up per use), heals heal_frac of the tank's max hp evenly over duration_s, ends early when the tank takes damage, and cooldown_s must pass after a use before the next one. binoculars: after the tank has stood still (speed below still_speed_mps, the turret may turn) for still_delay_s seconds its sight grows by sight_add_m until it moves.",
+  "slots": 4,
+  "sell_frac": 0.5,
+  "items": {
+    "repair_kit": {
+      "kind": "repair_kit",
+      "name": "Repair kit",
+      "line": "Heals 30% of your hull over 5 s. Taking damage cancels it. 15 s cooldown.",
+      "price": 150,
+      "max_stack": 2,
+      "consumable": true,
+      "heal_frac": 0.3,
+      "duration_s": 5,
+      "cooldown_s": 15
+    },
+    "binoculars": {
+      "kind": "binoculars",
+      "name": "Binoculars",
+      "line": "Stand still for 3 s: +15 m sight until you move.",
+      "price": 200,
+      "max_stack": 1,
+      "passive": true,
+      "still_delay_s": 3,
+      "sight_add_m": 15,
+      "still_speed_mps": 0.1
+    }
+  }
+}

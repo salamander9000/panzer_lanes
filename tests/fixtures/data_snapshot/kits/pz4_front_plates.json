@@ -1,0 +1,33 @@
+{
+  "id": "pz4_front_plates",
+  "name": "Spare track links and front plates",
+  "slot": "front",
+  "armour_add": {
+    "front": 10
+  },
+  "speed_mult": 0.97,
+  "accel_mult": 0.95,
+  "model_parts": [
+    "track_links",
+    "front_plates"
+  ],
+  "source": "estimated",
+  "refs": [
+    "Wikipedia 'Panzer IV' (en): 30 mm appliqué on the front from 1942; 5 Jan 1943 Hitler decision for 80 mm frontal armour (already in pz4g's 80 mm hull front)",
+    "data/tanks/germany/pz4g.json (hull front 50+30 appliqué counted as one 80 mm plate)",
+    "panzerivuniverse.phelpscomputerservices.com Specs-02 (via pz4g refs): armour table"
+  ],
+  "estimated": [
+    "armour_add.front",
+    "speed_mult",
+    "accel_mult",
+    "historical.weight_t"
+  ],
+  "historical": {
+    "what": "Spare track links (Ersatzkettenglieder, Kgs 61/400/120) hung on the nose and driver's plate, and on the turret front on some tanks; a real extra front plate beyond the 30 mm appliqué did not exist (the 80 mm plate is the base tank)",
+    "thickness_mm": "link plate about 15-25 mm of steel, only partly covering the plate; link thickness is an estimate, not verified",
+    "armour_effect": "spare links are field practice, no official armour value; real benefit on the order of 5-10 mm of plate over part of the front",
+    "weight_t": "0.2-0.3 (8-12 links at ~25 kg, estimated)"
+  },
+  "note": "Game add: +10 mm on the hull front (80 -> 90 mm, about 91 square-on, the Sherman's level) and +5 mm on the turret front: a clean number for a partial, doubtful real effect. The base already counts the real 30 mm appliqué, so nothing is doubled. Cost 3 % speed and 5 % acceleration (weight about 0.25 t on 23.6 t, rounded up for readability). ADR 0023: armour_add is one flat value for the whole tank (front 10 mm); the kit used to list hull and turret separately, the hull value was kept."
+}

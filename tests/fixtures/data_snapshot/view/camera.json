@@ -1,0 +1,47 @@
+{
+  "id": "camera",
+  "source": "estimated",
+  "note": "Elevated north-up follow camera (ADR 0004, 0016) and the third-person comparison camera. Angles in degrees, distances in metres, times in seconds. The follow camera FITS one world rectangle (east-west x north-south metres on the ground, centred under the camera focus) on every screen: the distance is computed so all four corners are inside the screen and one axis is tight (fit, not fill), so a wider or taller window shows more terrain around that rectangle, never a different rectangle. Zoom is a position 0..1 (wheel steps of zoom_step, smoothed) between three rectangles: close at 0, default at zoom_default, far at 1 (sizes interpolated geometrically). The ratio of each rectangle is about 1.48:1, which makes a 16:9 screen tight on both axes (the ground trapezoid is not a screen rectangle); far is >= 200 m across so the whole 200 m sight circle fits. **Zoom follows the sight (ADR 0043, engagement-range presets, rules/ranges.json):** for a range preset with camera_fit (short, medium) the three rectangles are derived from the own tank's sight range (CameraMath.rects_from_sight, CameraRig.set_sight) instead of zoom_rects_m: the default rectangle has the ratio of zoom_rects_m.default and is as tall as the sight circle times fit_frac plus margin_m on both sides (fit_frac 1 = the whole sight circle is on screen at the default zoom; margin_m 2 is a little air round it; the sight circle already holds the gun reach, which is not above the sight on short and medium), far = far_mult x that (wheel-out shows the circle and a good margin more), close stays zoom_rects_m.close unless it is more than close_max_frac of the default. The preset long (today's data) keeps the fixed rectangles below, where the 200 m sight circle does not fit the default zoom (it did not before either; the look-ahead and the wheel show it). At 16:9 / 2560x1440 the default rectangle makes a 6 m hull ~95 px long and close ~265 px (David 2026-12-01: closer to see your model; far ~40 px, where the HUD draws team markers). Look-ahead is taken from the cursor's screen offset (normalised -1..1 from the screen centre) times lookahead_x_m / lookahead_z_m (precise_* with RMB) times lookahead_scale at the zoom (0.5 close so the own tank is not pushed to the edge when zoomed right in; shrinks to a few metres far out so the own tank stays near the centre), so it cannot feed back through the camera; the result is then limited so the own tank stays inside the screen with safe_margin (fraction of the half screen) to spare. Defaults: with the cursor at the screen edge a 16:9 screen sees ~100 m east / west of the own tank (focus-row half width ~81 m + 20 m) and ~105 m north (76 + 30, the safe margin allows 40 m of offset north), ~74 m south (44 + 30); RMB adds more. third_person.back_m is measured from the hull centre (a medium hull is ~6 m long, so 11 m is ~8 m behind its rear).",
+  "follow": {
+    "pitch_deg": 55,
+    "fov_deg": 40,
+    "near_m": 1.0,
+    "far_m": 900,
+    "focus_height_m": 1.0,
+    "zoom_rects_m": {
+      "close": [45, 30.5],
+      "default": [130, 88],
+      "far": [310, 210]
+    },
+    "default_from_sight": {
+      "fit_frac": 1.0,
+      "margin_m": 2,
+      "far_mult": 1.5,
+      "close_max_frac": 0.5
+    },
+    "zoom_default": 0.5,
+    "zoom_step": 0.1,
+    "zoom_smooth_time_s": 0.12,
+    "lookahead_scale": {
+      "close": 0.5,
+      "default": 1.0,
+      "far": 0.1
+    },
+    "lookahead_x_m": 20,
+    "lookahead_z_m": 30,
+    "precise_lookahead_x_m": 45,
+    "precise_lookahead_z_m": 45,
+    "precise_blend_time_s": 0.15,
+    "offset_smooth_time_s": 0.14,
+    "safe_margin": 0.12
+  },
+  "third_person": {
+    "back_m": 11,
+    "up_m": 3.6,
+    "look_at_m": 40,
+    "look_at_height_m": 1.2,
+    "fov_deg": 65,
+    "aim_distance_m": 90,
+    "mouse_deg_per_px": 0.12
+  }
+}

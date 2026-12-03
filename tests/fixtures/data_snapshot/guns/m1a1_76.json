@@ -1,0 +1,105 @@
+{
+  "id": "m1a1_76",
+  "name": "76 mm Gun M1A1",
+  "caliber_mm": 76,
+  "reload_s": 4.0,
+  "shell_speed_mps": 250,
+  "max_range_m": 50,
+  "damage": 100,
+  "arcing": false,
+  "max_elevation_deg": 25,
+  "min_elevation_deg": -12,
+  "barrel_length_m": 4.2,
+  "default_ammo": "ap",
+  "dispersion": {
+    "base_deg": 0.35,
+    "moving_add_deg": 2.0,
+    "turret_turn_add_deg": 1.0,
+    "recovery_s": 1.5
+  },
+  "ammo": {
+    "ap": {
+      "pen_mm": 108,
+      "pen_mm_table_ref": {
+        "0": 110,
+        "50": 105,
+        "100": 100,
+        "150": 90,
+        "200": 85
+      },
+      "damage_mult": 1.0
+    },
+    "apcr": {
+      "pen_mm": 190,
+      "pen_mm_table_ref": {
+        "0": 200,
+        "50": 180,
+        "100": 150,
+        "150": 130,
+        "200": 105
+      },
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "pen_mm_by_m": {
+      "100": 97,
+      "500": 93,
+      "1000": 87,
+      "1500": 80,
+      "2000": 73
+    },
+    "pen_mm_by_m_note": "M62 APC at 30 deg: 93-94 / 88-89 / 81-82 / 75-76 mm at 500/1000/1500/2000 yd (457/914/1371/1829 m; Hunnicutt-type table via Wikipedia '76 mm gun M1'); linearly interpolated / extrapolated to metres (as done for m3_75), so estimated. Another table quotes 98 mm at 500 m and 90 mm at 1000 m.",
+    "plate": "30 deg from vertical (US complete-penetration criterion)",
+    "range_scale": 10,
+    "vertical_conversion": "Real x1.155 = 112 / 107 / 101 / 92 / 85 -> clean 5 mm: 110 / 105 / 100 / 90 / 85. No extra balance boost (the M3's +12 % was not repeated).",
+    "apcr_pen_mm_by_m": {
+      "100": 176,
+      "500": 155,
+      "1000": 131,
+      "1500": 111,
+      "2000": 92
+    },
+    "apcr_note": "M93 HVAP-T (T4), 1036 m/s (3400 ft/s), 3.4 kg: 157-158 / 134-135 / 116-117 / 98-99 mm at 500/1000/1500/2000 yd @30 deg, interpolated to metres; x1.155 = 203 / 179 / 151 / 129 / 106 -> game 200 / 180 / 150 / 130 / 105. Issued from late 1944 in small numbers (the apcr table only serves the apcr_burst ability).",
+    "reload_s": 4.0,
+    "reload_note": "real aimed rate not found; the heavier 11 kg round is said to slow loading (Wikipedia '76 mm gun M1', 1943 memo); estimated",
+    "muzzle_velocity_mps": 792,
+    "muzzle_velocity_note": "M62 / M62A1 APC-T and M79 AP 2600 ft/s (790-792 m/s); M42A1 HE 820 m/s; M93 HVAP 1036 m/s",
+    "barrel_length_calibres": 52,
+    "barrel_bore_length_m": 3.96,
+    "elevation_deg": [
+      -12,
+      25
+    ],
+    "elevation_note": "+25 / -12 in the M4A1(76)W T23 turret (afvdatabase); Wikipedia M4 table -10/+25",
+    "gun_overhang_forward_m": 1.3,
+    "gun_overhang_note": "afvdatabase M4A1(76)W: 1.30 m past the hull with muzzle brake (the 75 mm M3 is listed with 0)",
+    "he_shell": "M42A1 HE has 0.39 kg filler against 0.68 kg of the 75 mm M48 (not modelled)"
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia '76 mm gun M1' (en): 52 calibres, M62A1 APC 7.00 kg 790 m/s, M79 AP, M93 HVAP 1036 m/s; pen vs 30 deg M62 93-94/88-89/81-82/75-76 mm and M93 157-158/134-135/116-117/98-99 mm at 500/1000/1500/2000 yd; alt table M62 98/90 mm and T4 150/132 mm at 500/1000 m; production 1944",
+    "afvdatabase.com 'Medium Tank M4 Sherman' (M4A1(76)W): 76 mm M1A1/M1A1C/M1A2 in mount M62, elevation +25/-12, 71 rounds, R975 C4 460 gross hp, gun overhang 1.30 m with brake",
+    "Hunnicutt, Sherman: A History of the American Medium Tank (1978) (as the base of the above tables)",
+    "/data/hotf/data/weapons/guns.json us_3in_m7 (3-inch M7, estimated, not the same gun)"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "barrel_length_m",
+    "ammo.ap.pen_mm",
+    "ammo.apcr.pen_mm",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.ap.damage_mult",
+    "ammo.apcr.damage_mult",
+    "historical.reload_s",
+    "historical.pen_mm_by_m",
+    "historical.apcr_pen_mm_by_m"
+  ],
+  "note": "Sidegrade / upgrade of the Sherman (M4A1(76)W, from Jan 1944). More pen than the M3 (110/105/100/90/85 against 92/84/76/69/62) at the same damage; a touch more accurate (Wikipedia: '76 mm was more accurate') and slower to load. Close in it is a little below the L/48 (112 vs 122 conversion) and better at range. Game values are clean 5 mm roundings of the conversion (see historical). The ammo.apcr table is the M93 HVAP (real: 1036 m/s, scarce, from late 1944) and is only meant for the apcr_burst ability; default_ammo is ap. barrel_length_m 4.2 = M3 muzzle 2.95 m (from the pivot) + (3.96 - 3.0) m longer tube + ~0.3 m brake, consistent with the 1.3 m overhang of afvdatabase. Researched: caliber, historical.*, elevation, ammo.ap.pen_mm / ammo.apcr.pen_mm (derived). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+}

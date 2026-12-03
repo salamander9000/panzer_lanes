@@ -1,0 +1,596 @@
+{
+  "id": "hud",
+  "source": "estimated",
+  "note": "HUD sizes in pixels at the 1920x1080 base (the canvas stretches with the window), colours r,g,b,a 0..1. outline = the armour outline around the own tank (one ring on the hull, ADR 0023; green = ricochet / chip, yellow = partial, red = pen; faces pointing away from the enemy use hidden). aim_line = the predicted shell path from the muzzle (ShotPreview, only what the team sees): color up to the aim point, beyond_alpha x alpha past it, blocked_color when a wall / house / wreck / ally stops it short (X at that point), a ring (landing_radius_px) where it comes down or hits. spread_circle = the gun's current dispersion at the aim point: an ellipse on the ground, half-width = distance x tan(yaw cone) across the line of fire, half-length = distance x tan(elevation cone) along it (the height error at the target drawn as depth); grows while moving / turning the turret, shrinks when still; min_semi_axis_m keeps it visible at the smallest cone. ability_ui = the TEXTS and glyphs of the tank cluster (sizes and places are data/view/hud_layout.json): texts / blocked_texts = the refusal flash text and the short reason on a tile (texts.<reason>, {s} {level} {name} placeholders), locked_format / disabled_text / unavailable_text / empty_text the tile texts, flash_s how long the refusal flash runs, crew = the crew line formats, ambush_label = the ambush line formats; icons.<ability id> = {shape} (every ability of abilities.json should have one, a missing one draws a block; tests check the real data). blind_overlay = the dimmed screen with a cracked-periscope vignette and the BLINDED label while the own tank is blinded. blinded_tag = the tag over a blinded enemy. crew_menu = the crew menu opened with C (ADR 0048): a panel above the tank cluster (gap_px) with one row per offered skill; texts.none = the toast when C is pressed with nothing to pick. menu.column_w_px / font_px = the sandbox panel column width and font size in the start panel and the pause menu. Step 2b (ADR 0044): reticle.text_* = the one line right of the reticle (the predicted result, the only coloured text, then the range); reload_ring = the reload arc around the reticle (ready_alpha of the faint full ring, pip_* the magazine round pips under it); hit_marker = neutral condensed text with a small result-coloured tick (tick_px), short and fast.",
+  "font_size": 18,
+  "reticle": {
+    "ring_radius_px": 10,
+    "line_px": 1.5,
+    "cross_len_px": 5,
+    "gap_px": 3,
+    "in_range_color": [
+      0.85,
+      1,
+      0.85,
+      0.95
+    ],
+    "out_range_color": [
+      1,
+      0.35,
+      0.3,
+      0.95
+    ],
+    "range_text_size": 13,
+    "cursor_dot_px": 2,
+    "text_dx_px": 46,
+    "text_dy_px": 5,
+    "text_gap_px": 12
+  },
+  "aim_line": {
+    "color": [0.95, 0.95, 0.7, 0.85],
+    "blocked_color": [1, 0.25, 0.2, 0.95],
+    "width_px": 2,
+    "beyond_alpha": 0.35,
+    "landing_radius_px": 10,
+    "landing_line_px": 3,
+    "blocked_mark_px": 8,
+    "blocked_line_px": 3
+  },
+  "spread_circle": {
+    "color": [0.95, 0.95, 0.7, 0.9],
+    "fill_color": [0.95, 0.95, 0.7, 0.10],
+    "width_px": 2,
+    "segments": 48,
+    "min_semi_axis_m": 0.6
+  },
+  "spread_preview": {
+    "note": "How the shot is shown along the aim line (game/ui/spread_preview.gd; the ellipse of spread_circle is drawn in every mode). mode = line ('Line + %': the aim line coloured by the PREDICTED ARMOUR RESULT on the target, the number at the reticle) | band (the same colour as a translucent band along the path, half-width = distance x tan(yaw cone), at least band_min_half_m, the number at the band's far end). The result is ShotPreview.predict_hit: base pen at the flight distance, no pen / damage spread (those are luck), no Brace; result_colors: pen = green, partial = partial_low (at the last point of armour.damage_curve, r 0.7) blending to partial_high (r = 1), chip, ricochet, none = no visible enemy tank hit (also a blocked path, ground, an ally). texts = the number (printf: pen / partial get round(r x 100) and the damage, chip the damage; clear = the share of sampled cone rays that reach the aim point, shown as a second smaller line only while part of the cone is obstructed). Obstruction is not the line colour: a blocked centre path ends in the aim_line.blocked_color X at the blocker; a partly blocked cone puts a ring mark (obstruction_color = light warm white, never purple / magenta; ring of radius warn_mark_px, warn_line_px wide, dark outline and centre dot) where the nearest blocked ray ends and a dashed segment of the same colour (dark rim) on the line (dash_half_m either side, dash_m / dash_gap_m). The pause menu and --spread-preview=<mode> change the mode for the session. yaw_rays x vertical_rays = the deterministic sample grid over the cone (ends included; vertical made odd; 11 x 3 = 33 flights, about 5 ms on duel_arena; the view culls the obstacles to the wedge the shells can reach, game/ui/preview_cull.gd, so the sample is cached while the tick, the aim point and the gun are unchanged and a moving aim point is resampled at most every resample_ms). presets = the pause menu entries (mode, label).",
+    "mode": "line",
+    "presets": [
+      {"mode": "line", "label": "Line + %"},
+      {"mode": "band", "label": "Band"}
+    ],
+    "yaw_rays": 11,
+    "vertical_rays": 3,
+    "resample_ms": 50,
+    "result_colors": {
+      "pen": [0.35, 1, 0.4, 0.95],
+      "partial_high": [1, 0.92, 0.2, 0.95],
+      "partial_low": [1, 0.5, 0.1, 0.95],
+      "chip": [0.62, 0.62, 0.65, 0.92],
+      "ricochet": [0.72, 0.88, 1, 0.95],
+      "none": [0.97, 0.97, 0.97, 0.85]
+    },
+    "obstruction_color": [1, 0.95, 0.82, 0.95],
+    "warn_mark_px": 10,
+    "warn_line_px": 2,
+    "dash_half_m": 5,
+    "dash_m": 2.0,
+    "dash_gap_m": 1.2,
+    "dash_line_px": 4,
+    "band_alpha": 0.18,
+    "band_min_half_m": 0.3,
+    "texts": {
+      "pen": "PEN %d %% · %d",
+      "partial": "%d %% · %d",
+      "chip": "CHIP · %d",
+      "ricochet": "RICOCHET",
+      "clear": "clear %d %%"
+    },
+    "text_size": 15,
+    "text_w_px": 160,
+    "clear_text_size": 12,
+    "band_text_size": 12,
+    "band_text_dy_px": -12
+  },
+  "cursor": {
+    "note": "OS cursor in the fight. mode custom_visible = visible system cursor replaced by this dot (works over Steam Remote Play, B017); confined_hidden = hidden + confined, the HUD draws the dot (reticle.cursor_dot_px). F2 third person always captures.",
+    "mode": "custom_visible",
+    "dot_px": 2,
+    "outline_px": 1,
+    "color": [0.85, 1, 0.85, 1.0],
+    "outline_color": [0, 0, 0, 0.8]
+  },
+  "reload_ring": {
+    "radius_px": 34,
+    "width_px": 2,
+    "bg_color": [0, 0, 0, 0.5],
+    "track_alpha": 0.18,
+    "loading_color": [1, 0.74, 0.2, 0.95],
+    "mag_text_size": 14,
+    "mag_dx_px": 8,
+    "mag_dy_px": 5
+  },
+  "hp_bar": {
+    "note": "The HP bar over every visible tank except your own, always on (ADR 0048; game/ui/info_plates_layer.gd, pure parts in info_plates.gd): a fixed-size bar (the same width and height for every tank), the fill in the team colour of the HUD skin (ally / enemy), a dark track, a thin divider every divider_step_hp HP and a stronger one every strong_divider_step_hp (Dota-style) across the WHOLE bar (divider_color on the filled part, empty_divider_color on the empty part, so lost HP stays countable), no name, no numbers. The bar is drawn in whole device pixels: width and height rounded to integers at every window size, the dividers on rounded pixel boundaries (segments differ by at most one pixel). It never fades under the reticle: a bar that would sit on the reticle ring or its text is moved above it (reticle_gap_px). The bar sits gap_px above the tank's top (above_m above the turret top). The 'HP bars' setting (pause menu, saved in user settings, Hud.set_hp_bars) turns the bars off; Alt still shows the plates. Pixels at 1920x1080.",
+    "width_px": 84,
+    "height_px": 8,
+    "above_m": 0.3,
+    "gap_px": 7,
+    "track_color": [0, 0, 0, 0.72],
+    "border_px": 1,
+    "border_color": [0, 0, 0, 0.9],
+    "divider_step_hp": 100,
+    "strong_divider_step_hp": 1000,
+    "divider_color": [0, 0, 0, 0.75],
+    "empty_divider_color": [1, 1, 1, 0.45],
+    "divider_px": 1,
+    "strong_divider_color": [1, 1, 1, 0.92],
+    "strong_divider_px": 2,
+    "reticle_gap_px": 4
+  },
+  "hit_marker": {
+    "duration_s": 0.9,
+    "rise_px": 28,
+    "note": "Marker at the impact: the result word (texts) plus, with show_numbers, the number line of the result's template: {name} the word, {damage} the damage dealt, {pct} the sim's r in percent (r = penetration / effective armour of the plate hit at that angle; a partial is 'pct' % of the penetration needed), {pen} penetration mm, {eff} effective armour mm. Own hits on an unseen enemy stay the generic text without numbers.",
+    "font_size": 18,
+    "show_numbers": true,
+    "templates": {
+      "pen": "{name} {damage}",
+      "partial": "{name} {pct} % · {damage}",
+      "chip": "{name} · {damage}",
+      "ricochet": "{name}"
+    },
+    "texts": {
+      "pen": "PEN",
+      "partial": "PARTIAL",
+      "chip": "CHIP",
+      "ricochet": "RICOCHET"
+    },
+    "generic_text": "HIT",
+    "generic_color": [
+      0.8,
+      0.8,
+      0.8,
+      1.0
+    ],
+    "lift_m": 0.5,
+    "stack_step_px": 24,
+    "stack_radius_m": 4,
+    "max_stack": 4,
+    "outline_px": 4,
+    "tick_px": 4,
+    "tick_gap_px": 4,
+    "plate_alpha": 0.72,
+    "plate_pad_px": 4,
+    "clear_px": 20,
+    "outline_color": [
+      0,
+      0,
+      0,
+      0.95
+    ]
+  },
+  "hit_log": {
+    "note": "The last hits dealt and taken as lines of the Alt panel (game/ui/alt_panel.gd; HitLog is its model). line = template with {from} {to} {part} {face} {result} ({result} = the hit marker text); generic_line = an own hit on an unseen enemy (no part, face or numbers). enabled false hides the log. Lines fade over the last fade_s of duration_s; the colour is the result's hit_marker colour.",
+    "enabled": true,
+    "max_lines": 5,
+    "duration_s": 9,
+    "fade_s": 2.5,
+    "you_text": "You",
+    "unseen_text": "?",
+    "line": "{from} -> {to}   {part} {face}   {result}",
+    "generic_line": "{from} -> {to}   {result}"
+  },
+  "forward_marker": {
+    "note": "A chevron on the ground ahead of the own tank's nose (turns with the hull, hidden when dead): which way the hull points, also when standing still. size_m = chevron length, thickness_m = arm width, ahead_m = gap beyond the nose (clear of the nose outline), height_m above the ground, min_px = never shorter than this on screen (zoomed out), outline_color / outline_extra_m = a dark rim that grows the chevron by this much on every side so it reads on light and dark ground. enabled false removes it. (Playtest: 0.5 alpha, 1.4 m, 0.8 m ahead was too faint and hid under the aim line and the nose outline.)",
+    "enabled": true,
+    "size_m": 1.9,
+    "thickness_m": 0.4,
+    "ahead_m": 1.7,
+    "height_m": 0.09,
+    "min_px": 22,
+    "color": [1, 1, 1, 0.85],
+    "outline_color": [0.05, 0.06, 0.08, 0.8],
+    "outline_extra_m": 0.12
+  },
+  "name_tag": {
+    "note": "Name tags over the bot tanks of a match (game/ui/hud.gd): `text` % seat id, then `role_text` % role when the bot has one, in the ally or enemy colour. Allies always (alive, on screen), enemies only while the team sees them, drawn above their HP bar and name. above_m = metres above the turret top for an ally; enemy_lift_px = pixels the tag sits above an enemy's name, width_px = the width the text is centred in. The own tank is not tagged. Pixels at 1920x1080.",
+    "enabled": true,
+    "font_size": 14,
+    "above_m": 3.4,
+    "enemy_lift_px": 24,
+    "width_px": 200,
+    "text": "Bot %d",
+    "role_text": " \u00b7 %s",
+    "ally_color": [0.6, 0.82, 1.0, 1.0],
+    "enemy_color": [1.0, 0.55, 0.5, 1.0]
+  },
+  "bot_debug": {
+    "font_size": 16,
+    "left_px": 18,
+    "top_px": 18,
+    "color": [
+      1,
+      0.85,
+      0.3,
+      0.95
+    ],
+    "error_color": [
+      1,
+      0.35,
+      0.3,
+      1.0
+    ],
+    "marker_radius_px": 11,
+    "marker_line_px": 2,
+    "marker_color": [
+      1,
+      0.55,
+      0.1,
+      0.95
+    ],
+    "marker_font_size": 13,
+    "tag_font_size": 13,
+    "tag_width_px": 200,
+    "tag_drop_mult": 2.4,
+    "match_text": "match bots (%s): %d seats, %d with errors",
+    "tag_text": "#%d %s L%d %s",
+    "tag_text_skirmish": "#%d %s %s"
+  },
+  "hitbox_overlay": {
+    "note": "F4 debug overlay (off by default, bound as the toggle_hitboxes input action; key is the label shown in the help text): the sim's hull box and turret box as wireframes over every drawn tank, a small cross (half-length cross_m) at the turret pivot and at the muzzle. Colours r,g,b,a 0..1; the lines ignore depth.",
+    "key": "F4",
+    "hull_color": [0.2, 1, 0.3, 1.0],
+    "turret_color": [1, 0.35, 0.9, 1.0],
+    "marker_color": [1, 0.95, 0.2, 1.0],
+    "cross_m": 0.25
+  },
+  "end_banner": {
+    "y_frac": 0.12,
+    "font_size": 40,
+    "sub_font_size": 18,
+    "win_color": [
+      0.5,
+      1,
+      0.5,
+      1.0
+    ],
+    "lose_color": [
+      1,
+      0.4,
+      0.35,
+      1.0
+    ]
+  },
+  "outline": {
+    "colors": {
+      "ricochet": [
+        0.25,
+        0.95,
+        0.3,
+        0.95
+      ],
+      "chip": [
+        0.25,
+        0.95,
+        0.3,
+        0.95
+      ],
+      "partial": [
+        1,
+        0.88,
+        0.15,
+        0.95
+      ],
+      "pen": [
+        1,
+        0.2,
+        0.15,
+        0.95
+      ]
+    },
+    "hidden_color": [
+      0.7,
+      0.7,
+      0.7,
+      0.35
+    ],
+    "hull_pad_m": 0.22,
+    "hull_thickness_m": 0.3,
+    "height_m": 0.06,
+    "update_hz": 10
+  },
+  "tank_marker": {
+    "note": "Far-zoom readability: when a tank's hull is shorter than min_px on screen (1080p base units), a team-coloured square of size_px is drawn on it, fading in over fade_px below min_px. Allies blue, visible enemies red; the own tank has none (ADR 0048).",
+    "min_px": 40,
+    "fade_px": 12,
+    "size_px": 14,
+    "outline_px": 2,
+    "outline_color": [0, 0, 0, 0.85],
+    "ally_color": [0.3, 0.55, 0.95, 1.0],
+    "enemy_color": [1, 0.25, 0.2, 1.0]
+  },
+  "spawn_shield": {"note": "B193 (Hud._draw_spawn_shields): the ring on the ground round every spawn protected tank that is drawn (own, allied, seen enemy), wider than the own ring. pad_m = metres beyond the hull radius.", "pad_m": 2.0, "width_px": 3, "segments": 40, "color": [0.82, 0.97, 1.0, 0.9]},
+  "sight_ring": {
+    "note": "Subtle ring on the ground at the own tank's sight range (vision_m). width_m is the ring's width in metres; it never gets thinner than min_px on screen.",
+    "color": [1, 1, 1, 0.22],
+    "width_m": 0.7,
+    "min_px": 2.0,
+    "height_m": 0.05,
+    "segments": 160
+  },
+  "edge_arrow": {
+    "note": "Enemies the team sees but whose screen position is outside the viewport get an arrow at the screen edge (inset margin_px) pointing at them, with the distance in metres; an enemy shot fired off-screen flashes it (flash_color, flash_scale x size) for flash_s.",
+    "margin_px": 44,
+    "size_px": 44,
+    "color": [1, 0.25, 0.2, 0.9],
+    "outline_color": [0, 0, 0, 0.9],
+    "font_size": 20,
+    "show_distance": true,
+    "flash_color": [1, 0.9, 0.4, 1.0],
+    "flash_s": 0.5,
+    "flash_scale": 1.6
+  },
+  "hit_direction": {
+    "note": "The 'you got hit' flash (ADR 0048, point 13): a hit on the own tank from an enemy shooter (a tank or a wave unit, seen or not) draws a flash on the screen edge towards where the shell came from (the shell's flight reversed): a bright bar of length_px x thickness_px on the screen edge (inset margin_px) and a glow of depth_px fading inwards, in color, for duration_s (alpha falls linearly). A second hit within the time adds a second flash.",
+    "margin_px": 6,
+    "length_px": 260,
+    "thickness_px": 10,
+    "depth_px": 150,
+    "color": [1, 0.2, 0.15, 0.95],
+    "duration_s": 0.8
+  },
+  "info_plates": {
+    "note": "Alt (show_stats held) plates over every drawn tank except your own (game/ui/info_plates.gd content + layout, info_plates_layer.gd drawing; ADR 0048, which replaced the always-on plates of ADR 0043). Pixels at the 1920x1080 base. Plate: top line in the team colour, row 1 the tank's name (short_names by tank id, else the data name cut to name_max_chars) in the team tint and its top speed (speed_format, km/h), row 2 the HP bar of hp_bar (same size as the bar over the tank) with the HP number, row 3 the armour F / S / R in effective mm square-on (an ENEMY's numbers are coloured by what your gun does to that face: verdict_colors green pen, yellow partial, red = no pen, which also gets a strike-through; penetration is flat, ADR 0045, so the colours do not change with the distance), row 4 PEN and DMG of the tank's own gun (flat pen, damage per shot, per round for a magazine gun). All numbers come from TankStats. The content is rebuilt update_hz times a second and cached; every frame only the positions are projected. Crowding: of two overlapping plates the one farther from the reticle collapses to the compact plate (bar + HP number), then moves up (down for a flipped one) by stack_gap_px steps; a plate that would cover your own tank (own_clear_pad_px) flips below its tank; no plate covers the reticle ring and its text or the threat cue ring round your hull (B196). The aimed tank (the one the aim line is on, else the nearest to the reticle within aimed_radius_px) keeps the full plate, drawn on top with a white border. Floating hit text that would print over a plate moves sideways beside it, hit_text_gap_px from the plate. blinded_lift_px lifts the BLINDED tag above the plate.",
+    "update_hz": 10,
+    "name_max_chars": 12,
+    "above_m": 0.3,
+    "gap_px": 7,
+    "stack_gap_px": 3,
+    "aimed_radius_px": 80,
+    "own_clear_pad_px": 4,
+    "blinded_lift_px": 84,
+    "hit_text_gap_px": 8,
+    "pad_px": 5,
+    "row_gap_px": 3,
+    "top_line_px": 2,
+    "aimed_border_px": 2,
+    "name_size": 13,
+    "num_size": 14,
+    "compact_num_size": 13,
+    "min_width_px": 96,
+    "label_gap_px": 3,
+    "group_gap_px": 10,
+    "strike_px": 1.5,
+    "min_text_px": 10,
+    "notch_px": 6,
+    "pen_label": "PEN",
+    "dmg_label": "DMG",
+    "speed_format": "%d km/h",
+    "face_labels": {
+      "front": "F",
+      "side": "S",
+      "rear": "R"
+    },
+    "verdict_colors": {
+      "pen": [0.3, 0.95, 0.35, 1.0],
+      "partial": [1.0, 0.9, 0.2, 1.0],
+      "none": [1.0, 0.35, 0.3, 1.0]
+    },
+    "colors": {
+      "aimed_border": [1, 1, 1, 0.95]
+    },
+    "short_names": {
+      "churchill": "Churchill VII",
+      "crusader": "Crusader III",
+      "m10": "M10",
+      "m24": "Chaffee",
+      "m4_75": "Sherman 75",
+      "matilda2": "Matilda II",
+      "stuart": "Stuart",
+      "brummbaer": "Brummbär",
+      "jagdpanzer_iv": "Jagdpz IV",
+      "luchs": "Pz II Luchs",
+      "pz2": "Pz II F",
+      "pz3": "Pz III L",
+      "pz4g": "Pz IV G",
+      "pz4h": "Pz IV H",
+      "stug3": "StuG III G",
+      "tiger1": "Tiger I",
+      "panther": "Panther G",
+      "jagdpanther": "Jagdpanther",
+      "comet": "Comet",
+      "pershing": "M26 Pershing",
+      "m36": "M36 Jackson"
+    }
+  },
+  "threat_cue": {
+    "note": "Threat cue around your own hull (game/ui/threat_cue.gd evaluation, threat_cue_layer.gd drawing; ADR 0043): a chevron pointing at every enemy you SEE whose gun bears on you now: you are within its gun's range, its gun points at you (the angle between its gun direction and the line to you is within bearing_tol_deg plus the angular half-size of your hull at that distance, your bound radius) and one shell flight from its muzzle toward you is not stopped by a house or wreck (ShotPreview, one ray each; wave units are ignored). Fill = what its gun would do to the face of your hull it would hit from where it stands, with the default ammo (Armour.expected_per_face, the same query as the armour outline): colors.pen red, colors.partial yellow, colors.none dark with a light outline (colors.none_outline; chip or ricochet: it cannot hurt that face, drawn hollow so it never reads as the white forward marker). The other two have the dark colors.outline. An arrowhead within forward_clear_deg (screen angle) of the hull's forward direction moves forward_push_px outward, clear of the forward marker ahead of the nose. Only visible enemies are used (fair view, ADR 0016). The chevron sits on a ring around the hull, radius = your hull's half size on screen + ring_margin_px kept within ring_min_px .. ring_max_px; two chevrons closer than stack_deg move outward by stack_step_px. Evaluated update_hz times a second and cached, per frame only the direction on screen is projected. default_on = at the start (pause menu 'Threat cue', CLI --threat-cue=on|off).",
+    "default_on": true,
+    "update_hz": 10,
+    "bearing_tol_deg": 3,
+    "ring_margin_px": 30,
+    "ring_min_px": 80,
+    "ring_max_px": 190,
+    "size_px": 30,
+    "width_px": 40,
+    "outline_px": 3,
+    "forward_clear_deg": 30,
+    "forward_push_px": 60,
+    "stack_deg": 14,
+    "stack_step_px": 22,
+    "colors": {
+      "pen": [1, 0.2, 0.15, 0.95],
+      "partial": [1, 0.88, 0.15, 0.95]
+    }
+  },
+  "menu": {
+    "border_px": 2,
+    "corner_px": 4,
+    "column_w_px": 500,
+    "font_px": 14,
+    "seed_font_size": 13,
+    "seed_color": [
+      0.7,
+      0.7,
+      0.65,
+      0.8
+    ],
+    "dim_color": [0, 0, 0, 0.5],
+    "help_lines": ["Keys:  Alt stats  |  B shop (at your HQ)  |  M minimap  |  1-6 items  |  Q / E abilities", "F1 controls scheme  |  F2 camera  |  F3 bot debug  |  F4 hit boxes  |  R restart  |  Esc this menu"]
+  },
+  "text_outline_px": 4,
+  "text_outline_color": [
+    0,
+    0,
+    0,
+    0.85
+  ],
+  "ability_ui": {
+    "locked_format": "Lv %d",
+    "disabled_text": "OFF",
+    "unavailable_text": "N/A",
+    "empty_text": "-",
+    "flash_s": 1.6,
+    "blocked_texts": {
+      "moving": "Stand still",
+      "prepared": "Shot set",
+      "no_ammo": "No ammo",
+      "dead": ""
+    },
+    "crew": {
+      "max_text": "MAX",
+      "level_format": "Crew Lv %d",
+      "xp_format": "%d / %d XP",
+      "pending_format": "+%d [%s]"
+    },
+    "ambush_label": {
+      "arming_format": "AMBUSH (arming %s s)",
+      "active_format": "AMBUSH %s s"
+    },
+    "texts": {
+      "cooldown": "Cooldown {s} s",
+      "locked": "Locked: level {level}",
+      "moving": "Must stand still",
+      "no_ammo": "No {name} ammo",
+      "active": "{name} already active",
+      "prepared": "Another shot is prepared",
+      "disabled": "Abilities are off",
+      "no_ability": "No ability in this slot",
+      "not_implemented": "{name}: not built yet",
+      "dead": ""
+    },
+    "icons": {
+      "sprint": {"shape": "chevron"},
+      "smoke_screen": {"shape": "cloud"},
+      "brace": {"shape": "shield"},
+      "ambush": {"shape": "eye"},
+      "repair_aura": {"shape": "cross"},
+      "observe": {"shape": "eye"},
+      "stabilizer": {"shape": "gyro"},
+      "moving_fire": {"shape": "bullet"},
+      "quick_lay": {"shape": "target"},
+      "vision_port_shot": {"shape": "eye"},
+      "precision_shot": {"shape": "target"},
+      "hvap": {"shape": "bullet"},
+      "demolition_shot": {"shape": "block"},
+      "smoke_dischargers": {"shape": "cloud"},
+      "fighting_withdrawal": {"shape": "back"},
+      "steady_advance": {"shape": "chevron"},
+      "smoke_shell": {"shape": "cloud"},
+      "rapid_construction": {"shape": "block"},
+      "recovery_assist": {"shape": "cross"},
+      "secondary_gun": {"shape": "bullet"}
+    }
+  },
+  "blinded_tag": {"text": "BLINDED", "font_size": 20, "color": [1, 0.6, 0.25, 1], "offset_px": 10, "show_time": true},
+  "blind_overlay": {
+    "dim_color": [0, 0, 0, 0.38],
+    "vignette_color": [0.02, 0.02, 0.04, 0.92],
+    "vignette_inner": 0.45,
+    "vignette_outer": 1.5,
+    "vignette_segments": 72,
+    "crack_color": [0.85, 0.9, 0.95, 0.55],
+    "crack_dark_color": [0, 0, 0, 0.7],
+    "crack_width_px": 2,
+    "crack_seed": 11,
+    "crack_origins": [[0.68, 0.34], [0.3, 0.62]],
+    "crack_rays": 9,
+    "crack_length_frac": 0.42,
+    "crack_segments": 5,
+    "crack_jitter": 0.28,
+    "crack_branch_chance": 0.5,
+    "fade_in_s": 0.12,
+    "label": "BLINDED",
+    "label_font_size": 58,
+    "label_color": [1, 0.78, 0.3, 1],
+    "label_y_frac": 0.2,
+    "time_font_size": 30,
+    "time_format": "%.1f s",
+    "hint": "enemies beyond the blind range are not shown",
+    "hint_font_size": 20
+  },
+  "crew_menu": {
+    "width_px": 520,
+    "pad_px": 12,
+    "header_px": 26,
+    "row_px": 64,
+    "row_gap_px": 6,
+    "footer_px": 22,
+    "gap_px": 52,
+    "title_size": 14,
+    "key_size": 20,
+    "name_size": 18,
+    "rank_size": 14,
+    "line_size": 14,
+    "hint_size": 13,
+    "texts": {
+      "title_format": "Crew level %d: pick a skill",
+      "more_format": "%d more waiting",
+      "rank_format": "Rank %d -> %d / %d",
+      "hint_format": "Click or press its number. %s or Esc closes",
+      "none": "No crew picks waiting"
+    }
+  },
+  "match": {
+    "note": "Match mode HUD (game/ui/match_hud.gd; the top strip itself is game/ui/top_strip.gd, data/view/hud_layout.json): the respawn countdown, small HP bars over damaged wave units and structures, far-zoom unit squares, a gold ring under super wave units (super.*; ADR 0042) and a toast when the own side's super wave starts / ends on a lane. Pixels at 1920x1080.",
+    "respawn": {"text": "Respawn in %d s"},
+    "spawn_protected": {"text": "Spawn protected"},
+    "unit_bar": {"width_px": 46, "height_px": 5, "structure_width_px": 90, "structure_height_px": 8, "above_m": 0.8, "bg": [0, 0, 0, 0.6], "fill_friendly": [0.3, 0.65, 1.0, 1.0], "fill_enemy": [0.95, 0.3, 0.22, 1.0]},
+    "unit_marker": {"min_px": 34, "size_px": 9, "outline_px": 2, "outline_color": [0, 0, 0, 0.85], "friendly_color": [0.3, 0.6, 1.0, 1.0], "enemy_color": [1, 0.25, 0.2, 1.0]},
+    "super": {"ring_color": [1.0, 0.82, 0.2, 0.95], "ring_px": 2, "ring_min_px": 7, "ring_m": 3.2, "text": "Super wave on %s", "end_text": "Super wave over on %s"},
+    "hq_immune_text": "HQ immune: an enemy depot must fall first",
+    "win_text": "YOU WIN",
+    "lose_text": "YOU LOSE",
+    "draw_text": "DRAW"
+  },
+  "economy": {
+    "note": "Match economy HUD texts and popup rules (game/ui/economy_hud.gd; sizes and place: data/view/hud_layout.json economy). gold: the bounty and tank line formats. popup: wave gold floats up from where the unit died (world_*), bounty / assist / depot gold is a short line next to the gold counter (line_s); popups of one reason within merge_radius_m and merge_ticks are summed (depots paying the same tick, a wave kill shared). tier_notice: the message when a tier unlocks. shop_hint: the 'B: Shop' line while the own living tank is inside the shop radius. texts: sim shop / item refusal reasons -> words (an empty text shows no message).",
+    "gold": {"bounty_text": "Bounty on you: %d", "tank_text": "%s \u00b7 Tier %d \u00b7 %s", "strip_prefixes": ["Light Tank ", "Medium Tank ", "Heavy Tank ", "Cruiser Tank ", "Infantry Tank ", "Tank Destroyer "]},
+    "popup": {"world_size": 17, "world_rise_px": 38, "world_s": 1.5, "world_above_m": 2.0, "line_s": 2.6, "merge_radius_m": 8, "merge_ticks": 3, "world_reasons": ["wave"], "texts": {"wave": "+%d", "bounty": "+%d bounty", "assist": "+%d assist", "depot": "+%d depot"}},
+    "tier_notice": {"text": "Tier %d unlocked"},
+    "shop_hint": {"text": "%s: Shop"},
+    "texts": {
+      "shop_out_of_range": "Shop: go back to your HQ",
+      "shop_refused": {"not_match": "No shop here", "dead": "Shop: you are dead", "out_of_range": "Shop: go back to your HQ", "unknown": "Not available", "wrong_side": "Not your side's tank", "planned": "Not built yet", "owned": "Already owned", "not_owned": "You do not own that yet", "tier_locked": "That tier is still locked", "gold": "Not enough gold", "cap": "Team is full in that role", "requires": "Buy the earlier upgrade first", "slots_full": "Inventory is full", "empty_slot": "That slot is empty"},
+      "item_refused": {"not_match": "", "dead": "", "unknown": "", "empty_slot": "", "passive": "Works by itself while carried", "full_hp": "Hull is already at full health", "cooldown": "Item is on cooldown", "running": "Already repairing"},
+      "item_ended": {"hit": "Repair interrupted", "swap": "Repair interrupted"}
+    }
+  },
+  "shop": {
+    "note": "HQ shop panel (game/ui/shop_panel.gd; B opens it inside the shop radius, Esc / B / leaving the radius closes it). Pixels at 1920x1080; the panel is centred, so a wider window only adds margin. Tabs: Tanks (tier x role grid), Upgrades (the active family), Items. State colours: active = the tank you drive / the equipped upgrade, owned = yours and free to switch to, buyable = affordable and allowed, locked = the sim's reason (greyed, in words), planned = not built. reasons: sim reason -> text; gold / tier_locked / requires have a placeholder.",
+    "width_px": 1300, "height_px": 760, "y_frac": 0.46, "pad_px": 18,
+    "title": "HQ SHOP", "title_size": 28, "gold_text": "Gold %d", "gold_size": 26, "gold_color": [1.0, 0.85, 0.3, 1.0],
+    "font_size": 17, "small_size": 14, "tier_size": 16, "tab_height_px": 40, "tab_names": ["Tanks", "Upgrades", "Items"],
+    "cell_w_px": 214, "cell_h_px": 54, "cell_gap_px": 6, "tier_col_px": 120, "row_gap_px": 8, "button_h_px": 52, "button_w_px": 300,
+    "role_names": {"light": "Light", "medium": "Medium", "heavy": "Heavy", "td": "Tank destroyer", "support": "Support"},
+    "hint": "Click to buy or switch. Esc or B closes. You can still drive; shooting is off while the shop is open.",
+    "colors": {
+      "panel_bg": [0.08, 0.09, 0.08, 0.96], "tier_color": [0.8, 0.85, 0.7, 1.0], "head_color": [0.7, 0.8, 0.95, 1.0], "dim_color": [0.6, 0.6, 0.55, 1.0],
+      "active": {"bg": [0.2, 0.3, 0.45, 1.0], "hover": [0.2, 0.3, 0.45, 1.0], "border": [0.5, 0.75, 1.0, 1.0], "font": [1, 1, 1, 1]},
+      "owned": {"bg": [0.2, 0.26, 0.2, 1.0], "hover": [0.28, 0.38, 0.28, 1.0], "border": [0.5, 0.7, 0.5, 1.0], "font": [0.95, 0.98, 0.9, 1]},
+      "buyable": {"bg": [0.3, 0.27, 0.12, 1.0], "hover": [0.42, 0.37, 0.14, 1.0], "border": [1.0, 0.85, 0.3, 1.0], "font": [1, 0.97, 0.8, 1]},
+      "locked": {"bg": [0.13, 0.13, 0.13, 1.0], "hover": [0.13, 0.13, 0.13, 1.0], "border": [0.33, 0.33, 0.3, 1.0], "font": [0.58, 0.58, 0.54, 1]},
+      "planned": {"bg": [0.1, 0.1, 0.1, 0.8], "hover": [0.1, 0.1, 0.1, 0.8], "border": [0.25, 0.25, 0.23, 1.0], "font": [0.45, 0.45, 0.42, 1]}
+    },
+    "lines": {"active": "driving", "owned": "owned - switch", "price": "%d gold", "equipped": "equipped", "owned_short": "owned", "free": "free", "none": "-"},
+    "reasons": {
+      "not_match": "n/a", "dead": "you are dead", "out_of_range": "go back to your HQ", "unknown": "n/a", "wrong_side": "other side", "planned": "later",
+      "owned": "owned", "not_owned": "not owned", "tier_locked": "unlocks in %s", "gold": "need %d more", "cap": "role full", "requires": "needs %s",
+      "slots_full": "slots full", "empty_slot": "empty"
+    },
+    "sections": {"configuration": "Configuration (role)", "gun": "Guns of this configuration", "kit": "Kit", "engine": "Engine", "items": "Items for sale", "inventory": "Your inventory (sell at half price)"},
+    "texts": {"no_kit": "No kit", "empty_slot": "slot %d: empty", "slot_line": "[%d] %s x%d", "sell": "Sell %d gold", "buy": "Buy", "no_upgrades": "Nothing to upgrade", "role_format": "%s", "requires_fallback": "the earlier upgrade"}
+  }
+}

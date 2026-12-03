@@ -1,0 +1,70 @@
+{
+  "id": "m3_halftrack",
+  "source": "estimated",
+  "name": "M3 half-track (.50 cal)",
+  "kind": "halftrack",
+  "side": "allies",
+  "hp": 160,
+  "armour": {
+    "front": 12,
+    "side": 6,
+    "rear": 6,
+    "roof": 3
+  },
+  "shape": {
+    "length_m": 6.1,
+    "width_m": 2.2,
+    "height_m": 2.3
+  },
+  "speed_mps": 7.5,
+  "turn_dps": 90,
+  "sight_m": 45,
+  "weapon": {
+    "gun": {
+      "name": "M2 .50 cal (ring mount)",
+      "caliber_mm": 13,
+      "reload_s": 0.2,
+      "shell_speed_mps": 600,
+      "max_range_m": 35,
+      "damage": 4,
+      "dispersion": {
+        "base_deg": 1.0,
+        "moving_add_deg": 1.0,
+        "turret_turn_add_deg": 0,
+        "recovery_s": 1.0
+      },
+      "ammo": {
+        "ap": {
+          "pen_mm": 14,
+          "pen_mm_table_ref": {
+            "0": 15,
+            "50": 13,
+            "100": 12
+          },
+          "damage_mult": 1.0
+        }
+      },
+      "default_ammo": "ap"
+    },
+    "muzzle_height_m": 2.0,
+    "muzzle_offset_m": 1.5,
+    "arc_deg": 360,
+    "traverse_dps": 90,
+    "deploy_s": 0.0
+  },
+  "historical": {
+    "armour_mm": "6-12",
+    "gun": ".50 cal M2 ring mount",
+    "speed_kmh": 72
+  },
+  "estimated": [
+    "hp",
+    "armour",
+    "speed_mps",
+    "turn_dps",
+    "sight_m",
+    "shape",
+    "weapon"
+  ],
+  "note": "Open-topped (roof 3 mm). MG damage 4: see sdkfz251_1. ADR 0045 (2026-12-01, game scale): sight_m and the weapon's max_range_m at the tank scale (never beyond a tank's sight, 50 m), ammo.*.pen_mm flat (the old table at 25 m; the table stays as pen_mm_table_ref), all estimated."
+}

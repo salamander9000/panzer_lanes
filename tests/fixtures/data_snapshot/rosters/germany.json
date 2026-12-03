@@ -1,0 +1,258 @@
+{
+  "id": "germany",
+  "source": "game",
+  "refs": [
+    "design/ROSTER_PROPOSAL.md",
+    "design/decisions/0026-roster-families-configurations.md"
+  ],
+  "note": "families -> configurations; built: pz2 (T0), pz3 and stug3 (T1), pz4g, luchs, jagdpanzer_iv and brummbaer (T2), panther, tiger1 and jagdpanther (T3, first round 2026-12-02), the rest planned (the Pz III / Pz IV engineer conversions stay planned inside their tank files); a conversion with its own role and hull is its own family (jagdpanzer_iv, brummbaer; planned: bergepanther, jagdtiger), ADR 0026 amendment 2026-12-01; pz4h.json stays a Phase 1 data file that is not in the roster; the old historian draft grid (incl. USSR) was replaced (ADR 0026). Configuration ids, E abilities (suggested, from the proposal's vocabulary) and labels are drafts; no E = open.",
+  "tiers": [
+    {
+      "tier": 0,
+      "families": [
+        {
+          "id": "pz2",
+          "note": "Panzer II family: configurations in data/tanks/germany/pz2.json (tier 0 starter light; Q Sprint by role)."
+        }
+      ]
+    },
+    {
+      "tier": 1,
+      "families": [
+        {
+          "id": "pz3",
+          "note": "Panzer III family: configurations in data/tanks/germany/pz3.json (engineer stays planned there)."
+        },
+        {
+          "id": "stug3",
+          "note": "StuG III family: configurations in data/tanks/germany/stug3.json (all three use Q Ambush by role)."
+        }
+      ]
+    },
+    {
+      "tier": 2,
+      "families": [
+        {
+          "id": "pz4g",
+          "note": "Pz IV family: configurations in data/tanks/germany/pz4g.json."
+        },
+        {
+          "id": "luchs",
+          "note": "Luchs family: configurations in data/tanks/germany/luchs.json (distinct VK 13.03 chassis, not a refitted Panzer II)."
+        },
+        {
+          "id": "jagdpanzer_iv",
+          "note": "Jagdpanzer IV casemate TD (tier 2): its own family on the Pz IV chassis, configuration long_75 in data/tanks/germany/jagdpanzer_iv.json (model parts in the Pz IV variants glb)."
+        },
+        {
+          "id": "brummbaer",
+          "note": "Brummbär 15 cm assault gun (tier 2 heavy): its own family on the Pz IV chassis, configuration howitzer_150 in data/tanks/germany/brummbaer.json (model parts in the Pz IV variants glb)."
+        }
+      ]
+    },
+    {
+      "tier": 3,
+      "families": [
+        {
+          "id": "panther",
+          "note": "Panther Ausf. G, tier 3 medium: configuration long_75 (planned: howitzer_105, the 105 mm game fit) in data/tanks/germany/panther.json."
+        },
+        {
+          "id": "tiger1",
+          "note": "Tiger I, tier 3 heavy: configuration gun_88 (planned: breakthrough, smoke-discharger preset) in data/tanks/germany/tiger1.json (the family id is tiger1, the draft's tiger_i renamed)."
+        },
+        {
+          "id": "bergepanther",
+          "name": "Bergepanther",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "recovery",
+              "name": "Bergepanther recovery vehicle",
+              "role": "support",
+              "abilities": {
+                "E": "recovery_assist"
+              },
+              "labels": [
+                "fictional"
+              ],
+              "note": "Cannon fit fictional if needed."
+            }
+          ]
+        },
+        {
+          "id": "jagdpanther",
+          "note": "Jagdpanther casemate TD (tier 3): its own family on the Panther chassis, configuration gun_88 in data/tanks/germany/jagdpanther.json."
+        }
+      ]
+    },
+    {
+      "tier": 4,
+      "families": [
+        {
+          "id": "e50",
+          "name": "E 50",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_88",
+              "name": "88 mm (paper chassis, game-designed fit)",
+              "role": "medium",
+              "abilities": {
+                "E": "vision_port_shot"
+              },
+              "labels": [
+                "prototype"
+              ]
+            },
+            {
+              "id": "howitzer_105",
+              "name": "105 mm howitzer",
+              "role": "medium",
+              "abilities": {
+                "E": "demo_shot"
+              },
+              "labels": [
+                "prototype",
+                "game_fit"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "tiger2",
+          "name": "Tiger II",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "long_88",
+              "name": "Long 88 mm",
+              "role": "heavy",
+              "abilities": {
+                "E": "quick_lay"
+              }
+            },
+            {
+              "id": "assault_105",
+              "name": "105 mm assault",
+              "role": "heavy",
+              "abilities": {
+                "E": "demo_shot"
+              },
+              "labels": [
+                "fictional"
+              ]
+            },
+            {
+              "id": "engineer",
+              "name": "Engineer (fictional conversion)",
+              "role": "support",
+              "abilities": {
+                "E": "recovery_assist"
+              },
+              "labels": [
+                "fictional"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "vk1602",
+          "name": "VK 16.02 Leopard",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_50",
+              "name": "50 mm (canceled design, game realization)",
+              "role": "light",
+              "abilities": {
+                "E": "smoke_dischargers"
+              },
+              "labels": [
+                "prototype"
+              ]
+            },
+            {
+              "id": "gun_75",
+              "name": "75 mm (fictional conversion)",
+              "role": "light",
+              "abilities": {
+                "E": "observe"
+              },
+              "labels": [
+                "prototype",
+                "fictional"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "jagdtiger",
+          "name": "Jagdtiger",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_128",
+              "name": "Jagdtiger, 128 mm",
+              "role": "td",
+              "abilities": {
+                "E": "precision_shot"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tier": 5,
+      "families": [
+        {
+          "id": "maus",
+          "name": "Maus",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_128",
+              "name": "128 mm + coaxial 75 mm",
+              "role": "heavy",
+              "abilities": {
+                "E": "secondary_gun"
+              },
+              "labels": [
+                "prototype"
+              ]
+            }
+          ],
+          "note": "Rare capstone; the secondary shot does not reset the main reload."
+        },
+        {
+          "id": "e100",
+          "name": "E 100",
+          "nation": "germany",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "siege_150",
+              "name": "Fixed 150 mm siege casemate",
+              "role": "td",
+              "abilities": {
+                "E": "demo_shot"
+              },
+              "labels": [
+                "prototype",
+                "fictional"
+              ],
+              "note": "Fictional conversion of the real E 100 project."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

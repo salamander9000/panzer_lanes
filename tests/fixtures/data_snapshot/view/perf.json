@@ -1,0 +1,18 @@
+{
+  "id": "perf",
+  "source": "estimated",
+  "note": "Frame cost knobs (view only, task perf-60fps; target 60 fps with 1 % low >= 50 in a 5v5 match). overlay: the fps readout the `controls.json` `fps_key` (F5) toggles, small, top left: fps, the 1 % low (the slowest low_percent % of the frames of the last window_s seconds, as the mean of their fps) and the sim ms per frame; the text is rebuilt update_hz times a second. max_frame_s: a frame longer than this (the game was paused, the window dragged) is not recorded, so one pause does not become the 1 % low for window_s seconds. outline_color / outline_px: the text outline."
+,
+  "overlay": {
+    "x_px": 8,
+    "y_px": 0,
+    "font_size": 13,
+    "color": [0.85, 1.0, 0.85, 1.0],
+    "outline_color": [0.0, 0.0, 0.0, 0.9],
+    "outline_px": 4,
+    "window_s": 5.0,
+    "low_percent": 1.0,
+    "update_hz": 4,
+    "max_frame_s": 0.5
+  }
+}

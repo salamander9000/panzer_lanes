@@ -1,0 +1,67 @@
+{
+  "id": "stuh43_150",
+  "name": "15 cm StuH 43 L/12",
+  "caliber_mm": 150,
+  "reload_s": 7.0,
+  "shell_speed_mps": 80,
+  "max_range_m": 40,
+  "damage": 280,
+  "arcing": true,
+  "gravity_mult": 5.9,
+  "max_elevation_deg": 30,
+  "min_elevation_deg": -5,
+  "barrel_length_m": 2.6,
+  "default_ammo": "he",
+  "dispersion": {
+    "base_deg": 0.8,
+    "moving_add_deg": 3.5,
+    "turret_turn_add_deg": 1.5,
+    "recovery_s": 2.5
+  },
+  "ammo": {
+    "he": {
+      "pen_mm": 60,
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "muzzle_velocity_mps": 240,
+    "muzzle_velocity_note": "the 15 cm sIG 33 HE value (same 38 kg I.Gr. 33 shell, Wikipedia '15 cm sIG 33'); the StuH 43 used the same ammunition, with several charges the velocity varies",
+    "rate_of_fire_rpm": "2-3 rpm (sIG 33; separate-loading, the 38 kg shell and 8 kg charge were a heavy load)",
+    "ammunition": "38 rounds with separate propellant cartridges; HE 38 kg (8.3 kg amatol), HEAT Gr. 39 Hl/A 25 kg",
+    "elevation_deg": [
+      -5,
+      30
+    ],
+    "elevation_note": "-5.5 / +30 as remembered from Brummbär descriptions, not verified in the sources checked; estimated",
+    "traverse_deg": "about 10 left / 10 right (estimated, not verified)",
+    "effective_range_m": "4300-4500 (Panzernet)",
+    "reload_s": 20,
+    "reload_note": "2-3 rpm = 20-30 s; the game uses 7.0 (top of the 2.5-7 s band)"
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia 'Brummbär' (en): 15 cm StuH 43 L/12 (Skoda), same shells as the sIG 33, 38 rounds, shell 38 kg + 8 kg cartridge, StuH 43/1 800 kg lighter",
+    "Wikipedia '15 cm sIG 33' (en): 38 kg I.Gr. 33 with 8.3 kg amatol, 240 m/s, 2-3 rpm, Hl/A 25.5 kg",
+    "panzernet.net 'Brummbär': Jgr. 38 38 kg with 8.3 kg amatol, Gr. 39 Hl/A 25 kg HEAT, effective range 4300-4500 m",
+    "wehrmacht-history.com 'Sturmpanzer IV Brummbär': 38 rounds main"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "gravity_mult",
+    "barrel_length_m",
+    "max_elevation_deg",
+    "min_elevation_deg",
+    "ammo.he.pen_mm",
+    "ammo.he.damage_mult",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "historical.reload_s"
+  ],
+  "note": "Gun of the Brummbär (tank family brummbaer, historical vehicle, game role heavy). HE-only, the pattern of the 105 mm howitzers with bigger numbers: damage 280 (a healthy 400 hp T0 survives one direct hit: 280 x 1.15 side/rear/roof = 322), reload 7.0 (top of the band, real ~20-30 s), shell speed 80 (below the 105's 90, real 240 vs 470 m/s), gravity_mult 2.4 (a 90 m shot at 80 m/s arcs ~9 m high; max range at +30 deg ~115 m), HE flat pen 60 (estimated, the 105s have 50). The real HEAT round is not modelled. barrel_length_m 2.6 from the hull centre (casemate): the tube is only 1.8 m (12 x 150 mm) and sits in the casemate ball mount, tip about 0.4 m short of the nose; estimated. Researched: caliber, ammunition, shell weight and filling, muzzle velocity (sIG 33 value), rounds carried. Not found: the gun's elevation / traverse limits in a source I could cite. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). gravity_mult baked: the old short-preset lob (x110/45)."
+}

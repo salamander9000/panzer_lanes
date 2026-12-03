@@ -1,0 +1,63 @@
+{
+  "id": "pillbox",
+  "source": "estimated",
+  "name": "Pillbox",
+  "kind": "bunker",
+  "hp": 500,
+  "armour": {
+    "front": 60,
+    "side": 60,
+    "rear": 60,
+    "roof": 60
+  },
+  "shape": {
+    "length_m": 6.0,
+    "width_m": 6.0,
+    "height_m": 2.5
+  },
+  "sight_m": 50,
+  "weapon": {
+    "gun": {
+      "name": "3.7 cm gun (pillbox)",
+      "caliber_mm": 37,
+      "reload_s": 3.0,
+      "shell_speed_mps": 450,
+      "max_range_m": 45,
+      "damage": 60,
+      "dispersion": {
+        "base_deg": 0.5,
+        "moving_add_deg": 0,
+        "turret_turn_add_deg": 0,
+        "recovery_s": 1.0
+      },
+      "ammo": {
+        "ap": {
+          "pen_mm": 52,
+          "pen_mm_table_ref": {
+            "0": 55,
+            "50": 48,
+            "100": 40
+          },
+          "damage_mult": 1.0
+        }
+      },
+      "default_ammo": "ap"
+    },
+    "muzzle_height_m": 1.2,
+    "muzzle_offset_m": 0,
+    "arc_deg": 360,
+    "traverse_dps": 45,
+    "deploy_s": 0.0
+  },
+  "historical": {
+    "note": "Light AT pillbox (a 3.7 cm PaK / 37 mm in a concrete casemate)"
+  },
+  "estimated": [
+    "hp",
+    "armour",
+    "sight_m",
+    "shape",
+    "weapon"
+  ],
+  "note": "Weaker than the HQ AT bunker: hp 500, armour 60, gun pen 55. Guards a depot and switches team with it. ADR 0045 (2026-12-01, game scale): sight_m and the weapon's max_range_m at the tank scale (never beyond a tank's sight, 50 m), ammo.*.pen_mm flat (the old table at 25 m; the table stays as pen_mm_table_ref), all estimated."
+}

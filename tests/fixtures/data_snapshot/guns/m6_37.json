@@ -1,0 +1,78 @@
+{
+  "id": "m6_37",
+  "name": "37 mm Gun M6",
+  "caliber_mm": 37,
+  "reload_s": 2.5,
+  "shell_speed_mps": 270,
+  "max_range_m": 45,
+  "damage": 55,
+  "arcing": false,
+  "max_elevation_deg": 20,
+  "min_elevation_deg": -10,
+  "default_ammo": "ap",
+  "dispersion": {
+    "base_deg": 0.4,
+    "moving_add_deg": 1.8,
+    "turret_turn_add_deg": 1.0,
+    "recovery_s": 1.2
+  },
+  "ammo": {
+    "ap": {
+      "pen_mm": 64,
+      "pen_mm_table_ref": {
+        "0": 67,
+        "50": 61,
+        "100": 53,
+        "150": 46,
+        "200": 40
+      },
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "pen_mm_by_m": {
+      "100": 58,
+      "500": 53,
+      "1000": 46,
+      "1500": 40,
+      "2000": 35
+    },
+    "pen_mm_by_m_note": "APC M51 (APCBC-T, 0.87 kg) vs homogeneous armour at 30 deg: 53 / 46 / 40 / 35 mm at 500 / 1000 / 1500 / 2000 yd (457 / 914 / 1371 / 1828 m), taken as the 500 / 1000 / 1500 / 2000 m values (the yard-to-metre shift is ignored, about 8 %). The 100 m value (58) is extrapolated, so estimated. Wikipedia '37 mm gun M3' also gives APC M51 61 mm at 0 deg and 53 mm at 20 deg (500 yd), AP M74 36 mm at 0 deg, and a face-hardened-armour row 46/40/38/33 at 30 deg.",
+    "plate": "30 deg from vertical (US complete-penetration criterion, homogeneous plate)",
+    "range_scale": 10,
+    "vertical_conversion": "game_mm = round(pen_vs_30deg / cos(30 deg)) = x1.155: the game's effective armour is pure line of sight (mm / cos(slope)), so a gun that defeats t mm at 30 deg from vertical defeats t / cos(30) mm of vertical plate. Game distance d (m) takes the real value at d * range_scale (0 m uses the 100 m value).",
+    "muzzle_velocity_mps": 884,
+    "muzzle_velocity_note": "M51B1 / M74 on the M6 in the Stuart: 884 m/s (2,900 ft/s); the M5 gun of the earlier tanks 870 m/s and about 3 mm less penetration",
+    "reload_s": 2.4,
+    "reload_note": "Wikipedia '37 mm gun M3' (the towed gun): up to 25 rpm; in the tank the loader is the commander and the 37 mm round is light, about 2.5 s aimed; estimated",
+    "barrel_bore_length_calibres": 53.5,
+    "elevation_deg": [
+      -10,
+      20
+    ],
+    "elevation_note": "M5A1: +20 / -10 manual (afvdatabase), the Westinghouse gyro stabilizer is elevation only",
+    "ammo_stowage": 147,
+    "other_ammo": "HE M63 (0.73 kg, 39 g TNT, 792 m/s) and canister M2 exist but are not modelled (Phase 1: AP only)"
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia '37 mm gun M3' (en): M6 tank variant, L/53.5 bore 1.98 m, M51 APCBC 884 m/s, penetration table (APC M51 at 30 deg homogeneous 53/46/40/35 mm at 500/1000/1500/2000 yd), up to 25 rpm",
+    "afvdatabase.com 'Light Tank M5 Stuart' (M5A1: 37 mm Gun M6 in mount M44, 147 rounds, +20 / -10 elevation, 24 deg/s traverse, fire height 197 cm)",
+    "/data/hotf/data/weapons/guns.json us_37mm_m6 (61/53/46/40/35, estimated; the same shape as the table used here)"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.ap.damage_mult",
+    "historical.reload_s",
+    "historical.pen_mm_by_m.100",
+    "ammo.ap.pen_mm"
+  ],
+  "note": "Gun of the M5A1 Stuart (family stuart, configuration gun_37). Ammo: APC M51 only. The pen table is the plain 30 deg conversion (x1.155) of the US table, no balancing boost (the m3_75 +12 % was a balancer step on one gun, not applied here; the 37 mm stays the weakest gun: 67 at game 0 m, 53 at 100 m). Game values are first guesses: 2.5 s reload (real up to 25 rpm), damage 55 (7-8 hits for a 400 hp tank), shell speed 270 m/s (real 884), a tighter moving-fire spread than the 75s (the Stuart had a gyro stabilizer, E stabilizer). barrel_length_m 2.2 = ring-to-muzzle on the M5A1 (hull front 2.25 m ahead of the hull centre, 0.1 m forward pivot, about 0.05 m overhang). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+}

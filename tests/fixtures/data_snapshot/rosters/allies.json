@@ -1,0 +1,295 @@
+{
+  "id": "allies",
+  "source": "game",
+  "refs": [
+    "design/ROSTER_PROPOSAL.md",
+    "design/decisions/0026-roster-families-configurations.md"
+  ],
+  "note": "families -> configurations; built: stuart, crusader, matilda2 (T0-T1), m4_75, churchill, m24 and m10 (T2), comet, pershing and m36 (T3, first round 2026-12-02); a conversion with its own role and hull is its own family (m10, m36; planned: m32, fv4005), ADR 0026 amendment 2026-12-01; the rest planned; pz4h.json stays a Phase 1 data file that is not in the roster; the old historian draft grid (incl. USSR) was replaced (ADR 0026). Configuration ids, E abilities (suggested, from the proposal's vocabulary) and labels are drafts; no E = open.",
+  "tiers": [
+    {
+      "tier": 0,
+      "families": [
+        {
+          "id": "stuart",
+          "note": "Starter light: configurations (37 mm M6 stock, fictional twin .50) in data/tanks/allies/stuart.json."
+        }
+      ]
+    },
+    {
+      "tier": 1,
+      "families": [
+        {
+          "id": "crusader",
+          "note": "Crusader III: configurations (6-pdr stock, 3-inch CS) in data/tanks/allies/crusader.json."
+        },
+        {
+          "id": "matilda2",
+          "note": "Matilda II: configurations (2-pdr stock, 3-inch CS, Scorpion planned) in data/tanks/allies/matilda2.json. Early heavy asymmetry (no German heavy at T1) is intentional and needs playtesting."
+        },
+        {
+          "id": "t40_m9",
+          "name": "T40/M9 GMC",
+          "nation": "usa",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_3in",
+              "name": "3-inch (76 mm) tracked prototype",
+              "role": "td",
+              "abilities": {
+                "E": "fighting_withdrawal"
+              },
+              "labels": [
+                "prototype",
+                "candidate"
+              ],
+              "note": "E open; fighting_withdrawal suggested."
+            }
+          ],
+          "note": "Fully tracked Lee-based prototype (not the M3 GMC halftrack); would replace the removed SU-76."
+        }
+      ]
+    },
+    {
+      "tier": 2,
+      "families": [
+        {
+          "id": "m4_75",
+          "note": "Sherman family: configurations in data/tanks/allies/m4_75.json."
+        },
+        {
+          "id": "churchill",
+          "note": "Churchill VII: configurations (75 mm stock, 95 mm CS VIII) in data/tanks/allies/churchill.json."
+        },
+        {
+          "id": "m24",
+          "note": "M24 Chaffee: configuration gun_75 in data/tanks/allies/m24.json. Takes the Allied scout slot at tier 2."
+        },
+        {
+          "id": "m10",
+          "note": "M10 tank destroyer (tier 2 TD): its own family on the Sherman chassis, configuration gun_3in in data/tanks/allies/m10.json (model parts in the Sherman variants glb)."
+        },
+        {
+          "id": "m32",
+          "name": "M32 recovery vehicle",
+          "nation": "usa",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "recovery",
+              "name": "M32 recovery vehicle",
+              "role": "support",
+              "abilities": {
+                "E": "recovery_assist"
+              },
+              "labels": [
+                "fictional"
+              ],
+              "note": "Cannon fit fictional if needed."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tier": 3,
+      "families": [
+        {
+          "id": "comet",
+          "note": "Comet I, tier 3 medium (the Allies' only one): configuration gun_77 in data/tanks/allies/comet.json."
+        },
+        {
+          "id": "pershing",
+          "note": "M26 Pershing, tier 3 heavy: configuration gun_90 (planned: engineer) in data/tanks/allies/pershing.json."
+        },
+        {
+          "id": "avenger",
+          "name": "Avenger",
+          "nation": "uk",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_17pdr",
+              "name": "British 17-pdr",
+              "role": "td",
+              "labels": [
+                "candidate"
+              ],
+              "note": "E open; possible replacement for the SU-100, not separately approved."
+            }
+          ]
+        },
+        {
+          "id": "m36",
+          "note": "M36 Jackson (90 mm GMC), tier 3 TD: its own family on the M10A1 hull, configuration gun_90 in data/tanks/allies/m36.json."
+        }
+      ]
+    },
+    {
+      "tier": 4,
+      "families": [
+        {
+          "id": "centurion",
+          "name": "Centurion",
+          "nation": "uk",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_17pdr",
+              "name": "17-pdr",
+              "role": "medium",
+              "abilities": {
+                "E": "precision_shot"
+              },
+              "labels": [
+                "postwar"
+              ]
+            },
+            {
+              "id": "cs_95",
+              "name": "95 mm CS (unproduced proposal; game realization)",
+              "role": "medium",
+              "abilities": {
+                "E": "demo_shot"
+              },
+              "labels": [
+                "prototype",
+                "postwar"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "t29",
+          "name": "T29 / T30 / T34 heavy",
+          "nation": "usa",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "t29_105",
+              "name": "T29, 105 mm",
+              "role": "heavy",
+              "labels": [
+                "prototype",
+                "postwar"
+              ],
+              "note": "E open."
+            },
+            {
+              "id": "t34_120",
+              "name": "T34, 120 mm (late-1940s US prototype)",
+              "role": "heavy",
+              "labels": [
+                "prototype",
+                "postwar"
+              ],
+              "note": "E open. The US T34 heavy is not the Soviet T-34."
+            },
+            {
+              "id": "t30_155",
+              "name": "T30, 155 mm",
+              "role": "heavy",
+              "labels": [
+                "prototype",
+                "postwar"
+              ],
+              "note": "E open."
+            },
+            {
+              "id": "engineer",
+              "name": "Engineer (fictional conversion)",
+              "role": "support",
+              "abilities": {
+                "E": "recovery_assist"
+              },
+              "labels": [
+                "fictional"
+              ],
+              "note": "Suggested."
+            }
+          ]
+        },
+        {
+          "id": "m18",
+          "name": "M18 Hellcat",
+          "nation": "usa",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_76",
+              "name": "76 mm",
+              "role": "light",
+              "abilities": {
+                "E": "observe"
+              },
+              "note": "Historical TD, game scout (Q Sprint)."
+            }
+          ]
+        },
+        {
+          "id": "fv4005",
+          "name": "FV4005",
+          "nation": "uk",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_183",
+              "name": "FV4005, 183 mm (1950s prototype)",
+              "role": "td",
+              "labels": [
+                "prototype",
+                "postwar"
+              ],
+              "note": "E open."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tier": 5,
+      "families": [
+        {
+          "id": "t28",
+          "name": "T28 / T95",
+          "nation": "usa",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_105",
+              "name": "Fixed 105 mm",
+              "role": "heavy",
+              "abilities": {
+                "E": "smoke_dischargers"
+              },
+              "labels": [
+                "prototype"
+              ],
+              "note": "Game heavy."
+            }
+          ]
+        },
+        {
+          "id": "tortoise",
+          "name": "Tortoise",
+          "nation": "uk",
+          "planned": true,
+          "configurations": [
+            {
+              "id": "gun_32pdr",
+              "name": "32-pdr / 94 mm",
+              "role": "td",
+              "abilities": {
+                "E": "precision_shot"
+              },
+              "labels": [
+                "prototype"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

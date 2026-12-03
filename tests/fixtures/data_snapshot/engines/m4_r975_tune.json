@@ -1,0 +1,16 @@
+{
+  "id": "m4_r975_tune",
+  "name": "Continental R975 C4 uprate",
+  "speed_mult": 1.05,
+  "accel_mult": 1.1,
+  "turn_mult": 1.05,
+  "source": "game",
+  "refs": [
+    "afvdatabase.com 'Medium Tank M4 Sherman': M4A1(76)W Continental R975 C4 net 400 / gross 460 hp at 2400 rpm; M4A1 (75) R975 C1 400 gross (data/tanks/allies/m4_75.json historical: 350 net)"
+  ],
+  "historical": {
+    "stock_engine": "Continental R975 C1, 9-cyl radial, 400 hp gross / 350 hp net at 2400 rpm",
+    "basis": "the real C4 version gave 460 hp gross / 400 hp net (+15 % / +14 %) in the M4A1(76)W and late M4A1 production; the M4A1 (75) of the game carries the C1"
+  },
+  "note": "Game tune: +5 % top speed, +10 % acceleration, +5 % turn rate; real basis the R975 C1 -> C4 uprate (+14 % net power at higher weight). Level 1 only."
+}

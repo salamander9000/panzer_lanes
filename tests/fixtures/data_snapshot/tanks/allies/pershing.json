@@ -1,0 +1,202 @@
+{
+  "id": "pershing",
+  "name": "Heavy Tank M26 Pershing (T26E3)",
+  "side": "allies",
+  "nation": "usa",
+  "role": "heavy",
+  "tier": 3,
+  "hp": 900,
+  "mobility": {
+    "max_fwd_mps": 8.5,
+    "max_rev_mps": 3.4,
+    "accel_mps2": 3.0,
+    "brake_mps2": 5.0,
+    "turn_dps": 40,
+    "turn_dps_moving": 32,
+    "mass_class": "heavy"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 6.29,
+      "width_m": 3.5,
+      "height_m": 1.62,
+      "front_inset_from_m": 1.05,
+      "front_top_inset_m": 0.43,
+      "rear_inset_from_m": 1.4,
+      "rear_top_inset_m": 0.35
+    },
+    "turret": {
+      "length_m": 3.28,
+      "width_m": 2.2,
+      "height_m": 0.9,
+      "pivot_offset_m": 0.38,
+      "box_offset_m": 0.08,
+      "ring_height_m": 1.62
+    },
+    "muzzle": {
+      "barrel_length_m": 5.09,
+      "height_m": 2.0
+    }
+  },
+  "turret": {
+    "traverse_dps": 40,
+    "casemate": false
+  },
+  "gun": "m3_90",
+  "price": 3200,
+  "configurations": [
+    {
+      "id": "gun_90",
+      "name": "90 mm M3",
+      "role": "heavy",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "hvap"
+      },
+      "guns": [
+        {
+          "gun": "m3_90",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 5.09
+        }
+      },
+      "note": "The one built fit: the 90 mm Gun M3 (data/guns/m3_90.json, mount M67). E hvap as proposed: the gun file has an apcr ammo = the T30E16 HVAP (the ability's `ammo` key reads it; the M26 got the HVAP in small numbers, the hvap round is the historical answer to the Panther's glacis)."
+    },
+    {
+      "id": "engineer",
+      "name": "Engineer (fictional conversion)",
+      "role": "support",
+      "planned": true,
+      "abilities": {
+        "E": "recovery_assist"
+      },
+      "labels": [
+        "fictional"
+      ],
+      "note": "Planned, not built: the proposal's fictional engineer / recovery conversion of the Pershing hull."
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 102,
+      "slope_deg": 46
+    },
+    "side": {
+      "mm": 65,
+      "slope_deg": 0
+    },
+    "rear": {
+      "mm": 51,
+      "slope_deg": 10
+    },
+    "roof_mm": 25
+  },
+  "historical": {
+    "variant": "Heavy Tank M26 (T26E3) 'General Pershing', 90 mm Gun M3 in mount M67, Nov 1944 - 1945 (2,202 built; about 20 reached Europe by Feb 1945), classified a medium tank in May 1946",
+    "weight_t": 41.9,
+    "weight_t_note": "92,355 lb fighting weight (Wikipedia, afvdatabase.com); 46 US tons loaded in some tables",
+    "crew": 5,
+    "engine": "Ford GAF, 8-cyl petrol (a development of the GAA)",
+    "engine_hp": 450,
+    "engine_hp_note": "net (500 gross) at 2600 rpm; 11.9 hp/t; Torqmatic transmission 3 forward / 1 reverse, rear sprocket",
+    "power_to_weight_hp_t": 11.9,
+    "max_speed_kmh": 40,
+    "max_speed_kmh_note": "25 mph sustained (40 km/h), 30 mph dash (48 km/h) (afvdatabase.com, Wikipedia 30 mph); Wikipedia's off-road '5.25 mph' looks like a test on bad ground and is not used",
+    "offroad_speed_kmh": "not found",
+    "turret_traverse_dps": 24,
+    "turret_traverse_note": "maximum traverse rate 24 deg/s, hydraulic with a manual back-up (afvdatabase.com); game 40 (the Sherman's real 24 -> game 50, lower here for the heavy turret)",
+    "gun_elevation_deg": [
+      -10,
+      20
+    ],
+    "ammo_stowage": 70,
+    "ammo_stowage_note": "10 ready rounds (afvdatabase.com)",
+    "mg_ammo_stowage": "5,000 (.30) + 550 (.50)",
+    "dimensions_m": {
+      "hull_length": 6.33,
+      "length_note": "6.327 m 'length without gun, with sandshields and pintle'; 8.65 m with the gun forward (Wikipedia 28 ft 4.5 in); gun overhang 2.32 m with the muzzle brake",
+      "length_gun_forward": 8.65,
+      "gun_overhang_past_hull": 2.32,
+      "width_over_tracks": 3.51,
+      "width_note": "3.513 m over the sandshields; tread 2.79 m, track 0.58-0.61 m, so about 3.4 m without them",
+      "height_overall_cupola": 2.78,
+      "ground_clearance": 0.437,
+      "fire_height": 2.0,
+      "turret_ring_diameter": 1.75,
+      "hull_roof_height": "1.75 (estimated: overall 2.78 less the turret and cupola)"
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "hull_front_upper": "102 @ 46 (cast / rolled, 4 in)",
+      "hull_front_lower": "76 @ 53 (3 in; 73 mm @ 37 deg from horizontal in the wardrawings table)",
+      "hull_side_front": "76 @ 0",
+      "hull_side_rear": "51 @ 0",
+      "hull_rear_upper": "51 @ 10",
+      "hull_rear_lower": "19 @ 62",
+      "hull_roof": "22 (0.875 in)",
+      "hull_floor": "25 front / 13 rear",
+      "turret_front": "102 @ 0 (cast, 4 in)",
+      "turret_gun_shield": "114 @ 0 (4.5 in, cast, rounded)",
+      "turret_side": "76 @ 0-8",
+      "turret_rear": "76 @ 0-5",
+      "turret_roof": "25 (1.0 in)"
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 102,
+          "slope_deg": 46
+        },
+        "side": {
+          "mm": 76,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 51,
+          "slope_deg": 10
+        },
+        "roof_mm": 22
+      },
+      "turret": {
+        "front": {
+          "mm": 102,
+          "slope_deg": 0
+        },
+        "side": {
+          "mm": 76,
+          "slope_deg": 4
+        },
+        "rear": {
+          "mm": 76,
+          "slope_deg": 3
+        },
+        "roof_mm": 25
+      }
+    },
+    "armour_note": "Game (ADR 0023, one set, hull-weighted): front 102 @ 46 (the upper glacis, 147 mm line of sight; the lower plate 76 @ 53 is 126 mm, the 114 mm gun shield and 102 mm turret front are 102-114), side 65 @ 0 (hull side 76 over the front half, 51 behind, turret 76: a blend), rear 51 @ 10, roof 25 (hull 22, turret 25). The Super Pershing (T26E4, one vehicle in Europe with two 38 mm boiler plates welded on the front, 90 mm T15E1 gun) is not this tank."
+  },
+  "source": "historical",
+  "refs": [
+    "afvdatabase.com 'M26 Pershing' (https://afvdatabase.com/usa/m26pershing.html; Hunnicutt, Pershing: A History of the American Medium Tank, Ordnance data): 92,355 lb, height over cupola 277.9 cm, length without gun with sandshields and pintle 632.7 cm, gun overhang 232 cm, width over sandshields 351.3 cm, tread 279 cm, ground clearance 43.7 cm, fire height 200 cm, ring 175 cm, 70 rounds (10 ready), traverse 24 deg/s, +20 / -10, Ford GAF 450 net / 500 gross hp, Torqmatic, 25 mph sustained / 30 mph dash; armour from vertical: hull upper front 4.0 in @ 46, lower front 3.0 in @ 53, front sides 3.0 in, rear sides 2.0 in, upper rear 2.0 in @ 10, lower rear 0.75 in @ 62, top 0.875 in; turret gun shield 4.5 in, front 4.0 in, sides 3.0 in @ 0-8, rear 3.0 in @ 0-5, top 1.0 in",
+    "Wikipedia 'M26 Pershing' (en): 41.9 t, 9 ft 1.5 in height, 11 ft 6 in width, 28 ft 4.5 in length gun forward, upper hull 102 mm, lower hull and turret sides 76 mm, hull sides 50-75 mm, 450-500 hp, 30 mph road, 70 rounds, 2,202 built; Super Pershing description",
+    "wardrawings.be 'M26 Pershing' and theworldwars.net 'M26 Pershing' (hull upper front 101.6 mm @ 46, lower 76.2 @ 53, sides 76.2): cross-check of the armour",
+    "onwar.com 'M26 Pershing': ground clearance 0.44 m; mantlet 114 mm, turret 102 / 76 / 76 / 25",
+    "Office of the Chief of Ordnance, Armor-Piercing Ammunition for Gun, 90-mm, M3 (Jan 1945), lonesentry.com/manuals/90-mm-ammunition (HVAP T30E16 issued for the M26 / M36)",
+    "data/guns/m3_90.json (gun refs)"
+  ],
+  "estimated": [
+    "hp",
+    "price",
+    "mobility",
+    "turret.traverse_dps",
+    "armour",
+    "historical.dimensions_m.hull_roof_height"
+  ],
+  "note": "Tier 3 first round 2026-12-02. Tier 3 heavy (family pershing), USA. One built configuration gun_90 (stock, E hvap); left planned: Pershing engineer (fictional conversion, support, recovery_assist, planned inside this file). No kits, engines or upgrades were added this round. Game values (estimated): hp 900 (tier 3 heavy range 900-950; the Tiger is 950: 41.9 t against 57 t), price 3200, mobility 8.5 m/s (40 km/h sustained x 0.76: the Tiger's mapping 38 km/h -> 8.0; the Pershing is underpowered at 11.9 hp/t and the game mapping of heavies stays below the real speed), turn 40 / 32, accel 3.0, turret traverse 40 (real 24 deg/s hydraulic). Armour: the upper glacis 102 @ 46 (147 mm line of sight) is stronger than the Tiger's 100 @ 9 (101 mm): history; in the game only the Panther's L/70 (151) and the PaK 43 (224) penetrate it frontally, the KwK 36's 133 does not. Hit boxes are first estimates from the published dimensions (the modeller replaces them): hull 6.3 x 3.51 x 1.75 m (the published 6.33 m includes the sandshields and the pintle, 3.51 m is over the sandshields), glacis 44 deg from horizontal from a prow at 0.85 m, so the front leans back from 0.85 m and sits 0.93 m behind the nose at the roof, the rear left vertical; turret box 3.4 x 2.7 x 0.8 on a 1.75 m ring (pivot +0.25 m: the ring is slightly forward of the hull centre, box 0.15 m behind the pivot), muzzle 5.22 m from the pivot (hull nose 3.15 + 2.32 m overhang - 0.25) at 2.0 m. Researched: armour (Hunnicutt data via afvdatabase, cross-checked with three sites), weight, engine, speed, traverse, elevation, ammo, dimensions, gun and HVAP. Shape measured from the model 2026-12-03 (design/models/pershing/README.md); gun length from the published 2.32 m overhang / 8.65 m overall (the drawing has the brake 0.24 m further out): the hull, turret and muzzle numbers above (first estimates in this note) are replaced by the measured ones, with the configuration gun_90 carrying the 5.09 m barrel (precedence over the shared m3_90 file)."
+}

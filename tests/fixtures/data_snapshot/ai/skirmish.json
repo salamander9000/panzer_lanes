@@ -1,0 +1,16 @@
+{
+  "id": "skirmish",
+  "source": "estimated",
+  "estimated": ["brain"],
+  "note": "Skirmish brain of the bots (ADR 0043, sim/ai/skirmish_bot.gd; design/specs/ai_and_balance.md 'Skirmish bots'): the duel brain (ai/difficulty.json) plus the minimum team behaviour, behaviour only, first guesses to be watched in 2v2 / 3v3 batches. brain: focus_lowest (shoot the lowest-hp enemy tank the team sees in fire range, else the nearest), spread_m (the stand-off point at the target moves sideways by LanePath.slot_offset(place in the team) x spread_m, so allies do not pick the same spot), soft_range_m / soft_margin_m / soft_s (allied tanks and wrecks within soft_range_m are circles of their radius plus soft_margin_m the steering rays go round, refreshed every soft_s seconds), view_s / view_jump_m (how long the team's picture of the enemy tanks is reused, and the move in metres that drops it early; far below any reaction time), spawn_keepout_m (the bots do not search toward or park within this distance of the places the enemy team spawns on; not scaled with the range preset (a place on the map, like spread_m); a visible enemy is still shot at from anywhere).",
+  "brain": {
+    "focus_lowest": true,
+    "spread_m": 8,
+    "soft_range_m": 30,
+    "soft_margin_m": 1.5,
+    "soft_s": 0.2,
+    "view_s": 0.1,
+    "view_jump_m": 4,
+    "spawn_keepout_m": 35
+  }
+}

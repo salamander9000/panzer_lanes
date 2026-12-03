@@ -1,0 +1,190 @@
+{
+  "id": "m36",
+  "name": "90 mm GMC M36 (M36 Jackson)",
+  "side": "allies",
+  "nation": "usa",
+  "role": "td",
+  "tier": 3,
+  "hp": 750,
+  "mobility": {
+    "max_fwd_mps": 12.4,
+    "max_rev_mps": 4.96,
+    "accel_mps2": 5.0,
+    "brake_mps2": 7.5,
+    "turn_dps": 60,
+    "turn_dps_moving": 50,
+    "mass_class": "medium"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 5.95,
+      "width_m": 2.96,
+      "height_m": 1.79,
+      "front_inset_from_m": 1.29,
+      "front_top_inset_m": 1.345,
+      "rear_inset_from_m": 1.29,
+      "rear_top_inset_m": 0.375
+    },
+    "turret": {
+      "length_m": 3.21,
+      "width_m": 2.13,
+      "height_m": 0.77,
+      "pivot_offset_m": 0.0,
+      "box_offset_m": -0.33,
+      "ring_height_m": 1.8
+    },
+    "muzzle": {
+      "barrel_length_m": 5.1,
+      "height_m": 2.17
+    }
+  },
+  "turret": {
+    "traverse_dps": 35,
+    "casemate": false
+  },
+  "gun": "m3_90",
+  "price": 3200,
+  "configurations": [
+    {
+      "id": "gun_90",
+      "name": "M36 Jackson (90 mm M3)",
+      "role": "td",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "precision_shot"
+      },
+      "guns": [
+        {
+          "gun": "m3_90",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "note": "The one built fit: the 90 mm Gun M3 (data/guns/m3_90.json, mount M4). E precision_shot (the roster draft left E open; the brief picks precision_shot, the TD's long-range tool; the gun's apcr ammo is not used by it). The tank's shape.muzzle carries the M36's barrel (with muzzle brake).",
+      "model": {
+        "hull": "m36",
+        "turret": "m36"
+      },
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 5.1
+        }
+      }
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 40,
+      "slope_deg": 55
+    },
+    "side": {
+      "mm": 22,
+      "slope_deg": 25
+    },
+    "rear": {
+      "mm": 22,
+      "slope_deg": 20
+    },
+    "roof_mm": 8
+  },
+  "historical": {
+    "variant": "90 mm Gun Motor Carriage M36 (T71), M10A1 hull (Ford GAA V8) with a new open-topped turret for the 90 mm Gun M3 and a large rear bustle counterweight (also the M36B1 on the M4A3 hull and the M36B2 on the M10 diesel hull), accepted from Apr 1944 (1,413 M36 built), in combat from Oct 1944; the muzzle brake fitted to all but the first 600",
+    "weight_t": 29.0,
+    "weight_t_note": "63,000 lb (afvdatabase.com); Wikipedia 28.1 t, M36B2 62,000 lb",
+    "crew": 5,
+    "engine": "Ford GAA, 8-cyl petrol (the M10A1 / M4A3 engine)",
+    "engine_hp": 450,
+    "engine_hp_note": "net (500 gross) at 2600 rpm; 5-speed synchromesh gearbox",
+    "max_speed_kmh": 42,
+    "max_speed_kmh_note": "26 mph on the road (afvdatabase.com, Wikipedia); General Bruce criticised the M36 as too slow",
+    "turret_traverse_dps": 24,
+    "turret_traverse_note": "maximum traverse rate 24 deg/s, manual and hydraulic (afvdatabase.com); game 35 (the M10's 4.5 deg/s hand traverse became 20; the Sherman's real 24 -> 50)",
+    "gun_elevation_deg": [
+      -10,
+      20
+    ],
+    "ammo_stowage": 47,
+    "ammo_stowage_note": "11 ready rounds in the turret bustle (afvdatabase.com)",
+    "dimensions_m": {
+      "hull_length": 5.97,
+      "length_note": "5.972 m 'length without gun' (afvdatabase.com); gun overhang 1.49 m without the muzzle brake (about 1.9 m with it)",
+      "width": 3.05,
+      "height_over_aa_mg": 3.28,
+      "fire_height": 2.16,
+      "turret_ring_diameter": 1.75,
+      "tread": 2.11,
+      "ground_clearance": 0.43,
+      "hull_roof_height": "1.8 (the M10A1 hull, estimated: see m10.json)"
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "hull_upper_front_glacis": "38 @ 55",
+      "hull_lower_front": "51 @ 0-56 (cast transmission cover)",
+      "hull_upper_sides": "19 @ 38",
+      "hull_lower_sides": "25 @ 0",
+      "hull_upper_rear": "19 @ 38",
+      "hull_lower_rear": "25 @ 0",
+      "hull_roof": "19 front / 9.5 rear",
+      "hull_floor": "13",
+      "turret_front_gun_shield": "76 @ 0 (3 in, cast, rounded)",
+      "turret_side": "32 @ 5 (1.25 in)",
+      "turret_rear": "44-130 @ 0 (bustle)",
+      "turret_roof": "9.5-25 (open top; a folding roof kit existed)"
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 38,
+          "slope_deg": 55
+        },
+        "side": {
+          "mm": 19,
+          "slope_deg": 38
+        },
+        "rear": {
+          "mm": 19,
+          "slope_deg": 38
+        },
+        "roof_mm": 19
+      },
+      "turret": {
+        "front": {
+          "mm": 76,
+          "slope_deg": 0
+        },
+        "side": {
+          "mm": 32,
+          "slope_deg": 5
+        },
+        "rear": {
+          "mm": 44,
+          "slope_deg": 0
+        },
+        "roof_mm": 9
+      }
+    },
+    "armour_note": "Game: the M10 set unchanged (same hull; front 40 @ 55, side 22 @ 25, rear 22 @ 20, roof 8; see m10.json armour_note). The M36's 76 mm gun shield and 32 mm turret sides are stronger than the M10's 57 / 25, but the hull dominates the blend (ADR 0015), so no change; open top as the M10."
+  },
+  "source": "historical",
+  "refs": [
+    "afvdatabase.com '90mm GMC M36' (https://afvdatabase.com/usa/90mmgmcm36.html; Hunnicutt, Ordnance data): 63,000 lb, height over AAMG 328 cm, length without gun 597.2 cm, gun overhang 149 cm without brake, width 305 cm, tread 211 cm, ground clearance 43 cm, fire height 220 cm, ring 175 cm, 90 mm Gun M3 in mount M4, 47 rounds (11 ready), traverse 24 deg/s manual / hydraulic, +20 / -10, Ford GAA 450 net / 500 gross hp, 26 mph; armour from vertical: upper front 1.5 in @ 55, lower front 2.0 in @ 0-56, upper sides / rear 0.75 in @ 38, lower sides / rear 1.0 in, turret gun shield 3.0 in @ 0, sides 1.25 in @ 5, rear 1.75-5.0 in, top 0.375-1.0 in; muzzle brake not on the first 600",
+    "Wikipedia 'M36 tank destroyer' (en): M10A1 hull with the 90 mm turret, 26 mph, 10 ft wide, 10 ft 9 in over the AA machine gun, armour 0.375-2 in, rounded turret sides 1.25 in, massive hollow cast counterweight, M82 APC penetrates 129 mm at 30 deg at 500 yd",
+    "data/tanks/allies/m10.json (hull shape, armour: the M36 uses the M10A1's hull)",
+    "data/guns/m3_90.json (gun refs)"
+  ],
+  "estimated": [
+    "hp",
+    "price",
+    "mobility.max_fwd_mps",
+    "mobility.max_rev_mps",
+    "mobility.accel_mps2",
+    "mobility.brake_mps2",
+    "mobility.turn_dps",
+    "mobility.turn_dps_moving",
+    "turret.traverse_dps",
+    "armour",
+    "abilities.E"
+  ],
+  "note": "Tier 3 first round 2026-12-02. Tier 3 TD (family m36), USA; the roster's planned M36 Jackson, now built. One built configuration gun_90 (stock, E precision_shot); nothing planned. No kits, engines or upgrades were added this round. Own tank file with its own turret and gun on the M10 hull data (an own family, as the M10 itself is a family of its own; the hull shape and armour are copied from m10.json: same M10A1 hull). Game values (estimated): hp 750 (T3 TD; the open top and the thin hull are the cost, as the M10's 600), price 3200, mobility 12.4 m/s (42 km/h x 1.06 as the Sherman's 39 -> 11.5; a little below the M10's 12.65, which carries the 48 km/h dash figure), the M10's accel / turn, turret traverse 35 (real 24 deg/s hydraulic; the M10 is 20 on its hand traverse). Hit boxes (estimated): hull = the M10's measured box (5.95 x 2.96 x 1.79, slopes as m10.json); open turret box first estimate 3.9 x 2.5 x 0.95 on the 1.8 m ring, 0.35 m behind the ring centre (large bustle; over-AA-MG height 3.28 m against the M10's 2.9 m), muzzle 4.9 m from the pivot (hull nose 2.98 + 1.49 m without the brake + about 0.4 m brake) at 2.2 m (fire height); the modeller measures all of it. The Pershing uses the same gun file with its own barrel length (5.22 m). Researched: armour (afvdatabase / Hunnicutt), weight, engine, speed, traverse, elevation, ammo, dimensions. Shape measured from the model 2026-12-03 (design/models/m36/README.md): turret 3.21 x 2.13 x 0.77, box_offset -0.33, muzzle 5.10 m at 2.17 m (configuration gun_90 shape.muzzle.barrel_length_m 5.10 takes precedence); historical fire height corrected to 2.16 m (85 in; 2.20 was a conversion slip)."
+}

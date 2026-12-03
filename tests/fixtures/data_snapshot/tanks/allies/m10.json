@@ -1,0 +1,185 @@
+{
+  "id": "m10",
+  "name": "M10 tank destroyer",
+  "side": "allies",
+  "nation": "usa",
+  "role": "td",
+  "tier": 2,
+  "hp": 600,
+  "mobility": {
+    "max_fwd_mps": 12.65,
+    "max_rev_mps": 5.06,
+    "accel_mps2": 5.0,
+    "brake_mps2": 7.5,
+    "turn_dps": 60,
+    "turn_dps_moving": 50,
+    "mass_class": "medium"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 5.95,
+      "width_m": 2.96,
+      "height_m": 1.79,
+      "front_inset_from_m": 1.29,
+      "front_top_inset_m": 1.345,
+      "rear_inset_from_m": 1.29,
+      "rear_top_inset_m": 0.375
+    },
+    "turret": {
+      "length_m": 3.46,
+      "width_m": 2.2,
+      "height_m": 0.77,
+      "pivot_offset_m": 0.0,
+      "box_offset_m": -0.13,
+      "ring_height_m": 1.8
+    },
+    "muzzle": {
+      "barrel_length_m": 3.84,
+      "height_m": 2.11
+    }
+  },
+  "turret": {
+    "traverse_dps": 20,
+    "casemate": false
+  },
+  "gun": "m7_3in",
+  "price": 2200,
+  "configurations": [
+    {
+      "id": "gun_3in",
+      "name": "3-inch M7",
+      "role": "td",
+      "price": 0,
+      "stock": true,
+      "abilities": {
+        "E": "fighting_withdrawal"
+      },
+      "guns": [
+        {
+          "gun": "m7_3in",
+          "price": 0,
+          "stock": true,
+          "requires": null
+        }
+      ],
+      "model": {
+        "hull": "m10",
+        "turret": "m10"
+      },
+      "note": "The one built fit: the 3-inch Gun M7 (data/guns/m7_3in.json). E fighting_withdrawal as proposed."
+    }
+  ],
+  "armour": {
+    "front": {
+      "mm": 40,
+      "slope_deg": 55
+    },
+    "side": {
+      "mm": 22,
+      "slope_deg": 25
+    },
+    "rear": {
+      "mm": 22,
+      "slope_deg": 20
+    },
+    "roof_mm": 8
+  },
+  "historical": {
+    "variant": "3-inch Gun Motor Carriage M10 (GM 6046 twin diesel), M4A2-based lower hull with a new sloped upper hull and an open-topped pentagonal turret; M10A1 had a Ford GAA V8 on the M4A3 hull",
+    "weight_t": 29.6,
+    "crew": 5,
+    "engine": "General Motors 6046, twin 6-cyl 2-stroke diesels",
+    "engine_hp": 375,
+    "engine_hp_note": "net (410 gross); 12.7 hp/t; M10A1 Ford GAA 450 hp",
+    "max_speed_kmh": 48,
+    "max_speed_kmh_note": "48 km/h dash, 40 km/h sustained (afvdatabase; Wikipedia 40-48 km/h); the M4A1 in this file is 39 / 34 km/h",
+    "turret_traverse_dps": 4.5,
+    "turret_traverse_note": "hand-cranked, about 80 s for 360 deg (Wikipedia); the barrel was so heavy that the turret could not traverse on a slope above 4 deg until the 3,600 lb counterweights were added (Dec 1942). The game uses traverse_mult 0.4 (20 deg/s vs the Sherman's 50): real 4.5 vs the Sherman's 24 would be 0.19; estimated, so it reads 'slow' without being unplayable",
+    "gun_elevation_deg": [
+      -10,
+      30
+    ],
+    "ammo_stowage": 54,
+    "ammo_stowage_note": "48 in the sponson racks, 6 ready in the turret rear",
+    "dimensions_m": {
+      "hull_length": 5.97,
+      "length_with_gun": 6.83,
+      "width": 3.05,
+      "height_over_aa_mg": 2.9,
+      "fire_height": 2.11,
+      "turret_ring_diameter": 1.75,
+      "gun_overhang": 0.856,
+      "ground_clearance": 0.43,
+      "tread": 2.11,
+      "hull_roof_height": "1.8 (estimated: M10 overall height without the MG about 2.57 m less the 0.77 m open turret)"
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 38,
+          "slope_deg": 55
+        },
+        "side": {
+          "mm": 19,
+          "slope_deg": 38
+        },
+        "rear": {
+          "mm": 19,
+          "slope_deg": 38
+        },
+        "roof_mm": 19
+      },
+      "turret": {
+        "front": {
+          "mm": 57,
+          "slope_deg": 45
+        },
+        "side": {
+          "mm": 25,
+          "slope_deg": 15
+        },
+        "rear": {
+          "mm": 25,
+          "slope_deg": 0
+        },
+        "roof_mm": 19
+      }
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "hull_upper_front_glacis": "38 @ 55",
+      "hull_lower_front": "51 @ 0-56 (cast transmission cover 51)",
+      "hull_upper_sides": "19 @ 38",
+      "hull_lower_sides": "25 @ 0",
+      "hull_upper_rear": "19 @ 38",
+      "hull_lower_rear": "25 @ 0",
+      "hull_roof": "19 front, 9.5 rear",
+      "hull_floor": "13",
+      "turret_front_gun_shield": "57 @ 45",
+      "turret_side": "25 @ 15",
+      "turret_rear": "25 @ 0",
+      "turret_roof": "19 over the front third only, open above the crew"
+    },
+    "armour_note": "Game (ADR 0023, a full replacement set for the conversion, hull-weighted): front 40 @ 55 (the 38 mm glacis, 66 mm line of sight; the turret shield 57 @ 45 = 81 mm), side 22 @ 25 (upper 19 @ 38, lower 25 @ 0), rear 22 @ 20, roof 8 (open top: most of the turret has no roof, hull deck 19 / 9.5). Compared with the M4A1 family set (51 @ 56, 40, 40, 20) it is much thinner: the TD trades armour for the 3-inch gun and ambush.",
+    "model_dims_m": {
+      "_doc": "For the modeller; estimated.",
+      "road_wheels": "as the M4A1: 3 bogies of 2 wheels per side (VVSS), return rollers at the rear of each bogie, 13-tooth sprocket, track T48 0.42 m wide, pitch 0.15, ground contact 3.73 m (afvdatabase)",
+      "turret": "five-sided open-topped turret with a triangular cast gun shield at the front and (from Dec 1942) triangular lead counterweights at the rear (later 'duckbill'); hit box 2.9 x 2.4 x 0.77 m on a 1.8 m ring, centre 0.45 m behind the ring; sloped upper hull (glacis 55 deg from vertical, sides and rear 38 deg)"
+    }
+  },
+  "source": "historical",
+  "refs": [
+    "afvdatabase.com '3\" GMC M10' (https://afvdatabase.com/usa/3ingmcm10.html), after Hunnicutt / Ordnance data: 29,600 kg, hull length without gun 597.2 cm, width 305 cm, height over AA MG 290 cm, tread 211 cm, ground clearance 43 cm, fire height 211 cm, ring 175 cm, gun overhang 85.6 cm, 3\" Gun M7 in mount M5 +30 / -10, 54 rounds, 375 hp net GM 6046 twin diesel, 48 km/h dash / 40 sustained, hull armour upper front 1.5 in @ 55, lower front 2.0 in @ 0-56, upper sides / rear 0.75 in @ 38, lower sides / rear 1.0 in @ 0, front top 0.75 in, rear top 0.375 in; turret front (gun shield) 2.25 in @ 45, sides 1.0 in @ 15, rear 1.0 in, top 0.75 in (front third only)",
+    "Wikipedia 'M10 tank destroyer' (en): glacis 38 mm @ 55, upper sides and rear 19 mm @ 38, pentagonal manually rotated open-topped turret, 25 mm sides sloping 15 deg, partial 19 mm roof over the front third, 57 mm gun shield sloped 45 deg, lower hull 25 mm sides and rear, 'very slow turret rotation ... hand crank ... approximately 80 seconds to rotate a full 360 degrees', 5.97 m hull / 6.83 m with gun, 3.05 m wide, 29.6 t, 40-48 km/h",
+    "ww2armor.org 'M10 GMC' (about-m10): 29.6 t, 22 ft 5 in long, 10 ft wide, 9 ft 6 in tall, 54 rounds"
+  ],
+  "estimated": [
+    "price",
+    "hp",
+    "armour",
+    "mobility.max_fwd_mps",
+    "mobility.max_rev_mps",
+    "turret.traverse_dps",
+    "historical.model_dims_m"
+  ],
+  "note": "Tier 2 TD (ADR 0026 amendment 2026-11-30: built on the Sherman chassis). Own hull shape (5.97 x 3.05 x 1.8 m with its 55 deg glacis: front leans back from 0.85 m, 1.3 m at the top, and the 38 deg upper rear plate: 0.8 m / 0.7 m), own open turret box (2.9 x 2.4 x 0.77 m on a 1.8 m ring, 0.45 m behind the ring centre), own armour set (its own set, not the Sherman's), the 3-inch M7 (m7_3in) with the muzzle 3.84 m from the pivot at 2.11 m. Open top = only the low roof_mm 8 (no special rule). Mobility = the Sherman's x1.1 top speed (48 km/h dash vs 39: real faster, estimated; 12.65 / 5.06 m/s), turret traverse x0.4 (hand-cranked, 80 s per turn; 20 deg/s). hp 600 (the Sherman's: same chassis weight class; the M10 is as heavy as the M4A1, the thin armour is the cost). The Sherman kits (appliqué patches, M4A2 front hull) and the R975 tune do not apply (the M10 has its own hull and a diesel): the tank has no `upgrades`. E fighting_withdrawal as proposed. Model (models-t2, ADR 0038): Hull_m10 / Turret_m10 / Gun_m7_3in in m4_75_variants.glb; shape measured on the drawing-built model (design/models/m10/README.md): hull 5.95 x 2.96 x 1.79 (the drawing's width, published 3.05), glacis from 1.29 m to 1.345 m at the top, rear plate 1.29 / 0.375, turret box 3.46 x 2.2 x 0.77 incl. the duckbill counterweight, centre 0.13 m behind the ring. Own tank family since the split (ADR 0026 amendment 2026-12-01; it was a configuration of m4_75): tier 2 TD, price 2200 = the Sherman's 1500 + the old conversion price 700 (estimated, no balancing), one configuration gun_3in (stock, price 0). The M32 and M36 become planned roster families. The model stays in the Sherman variants glb (models.json m10 -> m4_75.glb)."
+}

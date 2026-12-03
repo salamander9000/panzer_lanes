@@ -1,0 +1,168 @@
+{
+  "id": "pz4h",
+  "name": "Panzer IV Ausf. H",
+  "side": "germany",
+  "nation": "germany",
+  "role": "medium",
+  "tier": 2,
+  "hp": 600,
+  "mobility": {
+    "max_fwd_mps": 10.5,
+    "max_rev_mps": 4.2,
+    "accel_mps2": 4.5,
+    "brake_mps2": 7.0,
+    "turn_dps": 55,
+    "turn_dps_moving": 45,
+    "mass_class": "medium"
+  },
+  "shape": {
+    "hull": {
+      "length_m": 5.92,
+      "width_m": 2.88,
+      "height_m": 1.65,
+      "front_inset_from_m": 0.95,
+      "front_top_inset_m": 0.56
+    },
+    "turret": {
+      "length_m": 2.0,
+      "width_m": 2.0,
+      "height_m": 0.7,
+      "pivot_offset_m": 0.15,
+      "ring_height_m": 1.65
+    },
+    "muzzle": {
+      "barrel_length_m": 3.9,
+      "height_m": 2.0
+    }
+  },
+  "turret": {
+    "traverse_dps": 40,
+    "casemate": false
+  },
+  "gun": "kwk40_l48",
+  "armour": {
+    "front": {
+      "mm": 80,
+      "slope_deg": 9
+    },
+    "side": {
+      "mm": 30,
+      "slope_deg": 5
+    },
+    "rear": {
+      "mm": 20,
+      "slope_deg": 10
+    },
+    "roof_mm": 12
+  },
+  "historical": {
+    "variant": "Ausf. H (Sd.Kfz. 161/2), production Apr 1943 - Jul 1944",
+    "weight_t": 25.0,
+    "crew": 5,
+    "engine": "Maybach HL 120 TRM, 12-cyl petrol",
+    "engine_hp": 300,
+    "engine_hp_note": "metric PS at 3000 rpm (296 hp); in service governed to 2600 rpm, ~265 PS",
+    "power_to_weight_hp_t": 12.0,
+    "max_speed_kmh": 38,
+    "offroad_speed_kmh": 20,
+    "offroad_speed_kmh_range": "20-25 (sources differ)",
+    "turret_traverse_s_360": 22.5,
+    "turret_traverse_dps": 16,
+    "turret_traverse_note": "electric auxiliary motor (DKW ZW 500, 12 PS), up to 16 deg/s; hand crank 1.89 deg per turn",
+    "gun_elevation_deg": [
+      -8,
+      20
+    ],
+    "ammo_stowage": 87,
+    "dimensions_m": {
+      "hull_length": 5.92,
+      "length_gun_forward": 7.02,
+      "width": 2.88,
+      "height_overall_cupola": 2.68,
+      "gun_axis_height": "~2.0 (not sourced)"
+    },
+    "armour_mm_at_deg_from_vertical": {
+      "superstructure_front_driver_plate": "80 @ 9 (some sources 10)",
+      "hull_nose_plate": "80 @ 12 (14 in some)",
+      "hull_lower_front": "30 @ 60",
+      "hull_sides": "30 @ 0",
+      "hull_rear_upper": "20 @ 10 (8-11)",
+      "superstructure_roof": "11 (12 in some)",
+      "engine_deck": "10",
+      "hull_floor": "10",
+      "turret_front": "50 @ 10",
+      "turret_mantlet": "50 rounded, 0-30",
+      "turret_side": "30 @ 25 (24-26)",
+      "turret_rear": "30 @ 14-26 (15 used)",
+      "turret_roof": "16 front @ 84 / 25 rear @ 90",
+      "cupola": "up to 100 (Ausf. H)",
+      "skirts": "Schuerzen 5 mm hull, 8 mm turret (not modelled)"
+    },
+    "armour": {
+      "hull": {
+        "front": {
+          "mm": 80,
+          "slope_deg": 9
+        },
+        "side": {
+          "mm": 30,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 20,
+          "slope_deg": 10
+        },
+        "roof_mm": 11
+      },
+      "turret": {
+        "front": {
+          "mm": 50,
+          "slope_deg": 10
+        },
+        "side": {
+          "mm": 30,
+          "slope_deg": 25
+        },
+        "rear": {
+          "mm": 30,
+          "slope_deg": 15
+        },
+        "roof_mm": 16
+      }
+    },
+    "armour_note": "game = historical except: turret roof uses the thinner front panel (16 of 16/25 mm); skirts ignored"
+  },
+  "source": "historical",
+  "refs": [
+    "Jentz & Doyle, Panzer Tracts No. 4 (Pz.Kpfw. IV) via Panzer IV Universe 'Technical Data' p.2 and p.3 (panzerivuniverse.phelpscomputerservices.com/Specs-02.htm)",
+    "wwiitanks.co.uk 'PzKpfw IV Ausf H' data sheet (turret 50@11, side 30@26, rear 30@15, hull 80@14, superstructure 80@10)",
+    "Wikipedia 'Panzer IV' (Ausf. H spec box: 25.0 t, 5.92 x 2.88 x 2.68 m, HL120TRM 300 PS)",
+    "Tank Encyclopedia 'Panzerkampfwagen IV Ausf.H' (38 km/h road, 25 km/h cross-country)",
+    "Panzerworld.com 'Panzerkampfwagen IV Begleitwagen' (turret traverse engine DKW ZW 500, 16 deg/s, 22.5 s, from D 653/8)",
+    "ww2-weapons.com 'Panzer IV H' (gun -8..+20, 87 rds, MV 790 m/s)",
+    "/data/hotf/data/units/ger/ger_pz4_h.json (legacy sheet: 80/30/20 hull, turret front listed 80 incl. appliqué; 25 t, 300 hp)"
+  ],
+  "estimated": [
+    "shape.hull.front_inset_from_m",
+    "shape.hull.front_top_inset_m",
+    "hp",
+    "mobility.max_fwd_mps",
+    "mobility.max_rev_mps",
+    "mobility.accel_mps2",
+    "mobility.brake_mps2",
+    "mobility.turn_dps",
+    "mobility.turn_dps_moving",
+    "turret.traverse_dps",
+    "shape.hull.height_m",
+    "shape.turret.length_m",
+    "shape.turret.width_m",
+    "shape.turret.height_m",
+    "shape.turret.pivot_offset_m",
+    "shape.turret.ring_height_m",
+    "shape.muzzle.barrel_length_m",
+    "shape.muzzle.height_m",
+    "historical.offroad_speed_kmh",
+    "armour"
+  ],
+  "note": "Panzer IV Ausf. H. Armour researched (Jentz): hull front = superstructure front (driver's) plate 80 mm @ 9 deg, which is what a flat head-on shot at the box front hits; the lower nose plate is 80 @ 12 deg, practically the same; sides are the 30 mm hull/superstructure side (5 mm Schuerzen ignored). Turret front = 50 mm front plate @ 10 deg (the 50 mm rounded mantlet is equivalent). Turret rear slope varies 14-26 deg by position, 15 used. Roof values: hull 11, turret 16 (front panel; rear panel 25). Shapes: hull length / width and the weights are sourced; hull roof height 1.65 m, turret box (2.0 x 2.0 x 0.7 m above the ring, cupola excluded), pivot offset +0.15 m, muzzle height 2.0 m and barrel_length 3.9 m (pivot to muzzle, from 1.10 m gun overhang past the hull nose in 7.02 m gun-forward length) are estimates from drawings and overall dimensions (2.68 m overall height with cupola). Real reverse speed not found. Game mobility/hp/traverse are the briefed tuned values, not history: 10.5 m/s = 37.8 km/h matches the real road speed; real turret traverse 16 deg/s vs game 40. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 80 mm @ 9, side 30 @ 5, rear 20 @ 10, roof 12 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour. Hull front hit shape (sandbox feedback 2026-11-30, measured off the builder spec, estimated): pz4h (no point list in its spec: derived from the builder's hull_profile rules, front_plates lower_front 60 out / nose 12 / glacis 72, superstructure front 9 deg, shifted to the 2.96 m hull front): nose tip (2.96, 0.67), nose top (2.88, 1.05), glacis end (2.48, 1.18), roof edge (2.405, 1.65); the line from the nose top to the roof edge reaches the box front at z = 0.95 m and sits 0.56 m behind the front end at the 1.65 m roof; the glacis notch lies inside. Rear left vertical."
+}

@@ -1,0 +1,16 @@
+{
+  "id": "pz4_hl120_tune",
+  "name": "HL 120 TRM, raised governor and tuned carburettors",
+  "speed_mult": 1.05,
+  "accel_mult": 1.1,
+  "turn_mult": 1.05,
+  "source": "game",
+  "refs": [
+    "data/tanks/germany/pz4g.json historical: Maybach HL 120 TRM 300 PS at 3000 rpm, governed to 2600 rpm (~265 PS) in service (Jentz, Panzer Tracts 4)"
+  ],
+  "historical": {
+    "stock_engine": "Maybach HL 120 TRM, 12-cyl petrol, 300 PS at 3000 rpm, ~265 PS at the 2600 rpm governor",
+    "basis": "stands for running the engine up to its rated 3000 rpm (about +13 % power, 300/265); no such factory upgrade for the Pz IV existed, the engine was kept governed for life"
+  },
+  "note": "Game tune, not a historical part: +5 % top speed, +10 % acceleration, +5 % turn rate. Real basis: the HL 120 was governed to 2600 rpm / ~265 PS in service against 300 PS at 3000 rpm. Level 1 only; a second level was not added (a second tier would have no real part behind it)."
+}

@@ -1,0 +1,47 @@
+{
+  "id": "pz3_schuerzen",
+  "name": "Schürzen side skirts",
+  "slot": "side",
+  "armour_add": {
+    "side": 10
+  },
+  "speed_mult": 0.95,
+  "accel_mult": 0.9,
+  "model_parts": [
+    "schuerzen_hull",
+    "schuerzen_turret"
+  ],
+  "source": "estimated",
+  "refs": [
+    "Wikipedia 'Panzer III' (en): from 1943 the Ausf. L got Schürzen around the turret and the hull sides; Ausf. M 5 mm hull, 8 mm turret (sides and rear)",
+    "Wikipedia 'Panzer IV' (en) via data/kits/pz4_schuerzen.json: 5 mm / 8 mm plates introduced against Soviet anti-tank rifles"
+  ],
+  "estimated": [
+    "armour_add.side",
+    "speed_mult",
+    "accel_mult",
+    "shape_override",
+    "historical.weight_t"
+  ],
+  "historical": {
+    "thickness_mm": {
+      "hull": 5,
+      "turret": 8
+    },
+    "coverage": "plates over the hull sides from the track guard and around the turret sides and rear (Ausf. L / M, 1943)",
+    "purpose": "spaced armour against anti-tank rifles and shaped charges",
+    "weight_t": "not found (est. 0.8-1.0 t)",
+    "width_over_tracks_m": "~3.4 (estimated)"
+  },
+  "note": "Game add: +10 mm on the side faces (real 5 mm hull / 8 mm turret spaced plates; similar faces get one clean value, ADR 0003 amendment); costs 5 % speed and 10 % acceleration like pz4_schuerzen. Shape override (estimated): hull width 2.95 -> 3.4 over the plates, turret box 2.05 x 2.3 -> 2.45 x 2.6 with the skirt (the exact skirt width over the tracks was not found for the Pz III; the 3.4 m figure is the StuG III G value with Schürzen, wardrawings.be 3.41). Turret box measured on the kit mesh (design/models/pz3/README.md): 2.43 x 2.55, box_offset_m -0.39 (the skirt wraps the rear bin).",
+  "shape_override": {
+    "hull": {
+      "width_m": 3.4
+    },
+    "turret": {
+      "width_m": 2.43,
+      "length_m": 2.55,
+      "box_offset_m": -0.39
+    }
+  }
+}

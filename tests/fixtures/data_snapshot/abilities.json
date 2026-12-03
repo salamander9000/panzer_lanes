@@ -1,0 +1,117 @@
+{
+  "id": "abilities",
+  "source": "estimated",
+  "note": "Roadmap 2.4 first guesses (design/proposals/abilities_upgrades.md sections 2-4 and 8, ADR 0021 + 0026), every number to be tuned by batches and play. Q = role ability (role_q), E = the active configuration's (configurations[].abilities.E of the tank file, other spellings mapped through legacy_ids). Cooldowns start at activation; abilities sharing a lock_group share one cooldown. Abilities with implemented false are refused 'not_implemented' until their system exists.",
+  "role_q": {"light": "sprint", "medium": "smoke_screen", "heavy": "brace", "td": "ambush", "support": "repair_aura"},
+  "legacy_ids": {"apcr_burst": "hvap", "demo_shot": "demolition_shot"},
+  "unlock_level": {"Q": 1, "E": 3},
+  "stationary": {"max_speed_mps": 0.2, "max_turn_dps": 1.0},
+  "recovery_mult_floor": 0.40,
+  "abilities": {
+    "sprint": {
+      "name": "Sprint", "slot": "Q", "effect": "buff", "implemented": true, "cooldown_s": 24,
+      "params": {"duration_s": 5, "fwd_rev_speed_mult": 1.25, "accel_mult": 1.40, "no_fire": true},
+      "note": "Light Q. Faster and quicker to accelerate, but the gun can't fire while it runs."
+    },
+    "smoke_screen": {
+      "name": "Smoke Screen", "slot": "Q", "effect": "smoke", "implemented": true, "cooldown_s": 30, "lock_group": "smoke",
+      "params": {"radius_m": 12, "form_s": 0.5, "duration_s": 6, "offset_m": 0},
+      "note": "Medium Q. A cloud at the tank that blocks sight through it (shells pass)."
+    },
+    "brace": {
+      "name": "Brace", "slot": "Q", "effect": "buff", "implemented": true, "cooldown_s": 25,
+      "params": {"duration_s": 4, "partial_damage_mult": 0.75},
+      "note": "Heavy Q. Partial penetrations deal less damage; full pens, chips and ricochets are unchanged."
+    },
+    "ambush": {
+      "name": "Ambush", "slot": "Q", "effect": "ambush", "implemented": true, "cooldown_s": 28,
+      "params": {"arm_s": 2, "duration_s": 10, "first_shot_disp_mult": 0.80, "needs_stationary": true},
+      "note": "TD Q. Arms while still; then enemies see the tank only within statuses.ambushed.sight_cap_m. Breaks on hull movement / turn, on firing (that shot is more accurate) and on damage."
+    },
+    "repair_aura": {
+      "name": "Repair Aura", "slot": "Q", "effect": "aura", "implemented": true, "cooldown_s": 35,
+      "params": {"duration_s": 6, "radius_m": 18, "heal_frac_s": 0.01, "needs_los": true},
+      "note": "Support Q. Allies in range with a clear line (smoke, high obstacles and wrecks block it) regain HP; the strongest heal source per tank only."
+    },
+    "observe": {
+      "name": "Observe", "slot": "E", "effect": "buff", "implemented": true, "cooldown_s": 24,
+      "params": {"duration_s": 8, "sight_add_m": 12, "needs_stationary": true},
+      "note": "Longer own sight while standing still; ends when the hull moves or turns."
+    },
+    "stabilizer": {
+      "name": "Stabilizer", "slot": "E", "effect": "buff", "implemented": true, "cooldown_s": 24, "lock_group": "stabilizer",
+      "params": {"duration_s": 6, "moving_disp_mult": 0.25, "recovery_mult": 0.75},
+      "note": "Gyro stabiliser: far less dispersion from driving, faster bloom recovery."
+    },
+    "moving_fire": {
+      "name": "Moving Fire", "slot": "E", "effect": "buff", "implemented": true, "cooldown_s": 24, "lock_group": "stabilizer",
+      "params": {"duration_s": 6, "moving_disp_mult": 0.25, "recovery_mult": 0.75},
+      "note": "Same numbers as stabilizer for tanks without a gyro (crews trained to shoot on the move); shares its lock group."
+    },
+    "quick_lay": {
+      "name": "Quick Lay", "slot": "E", "effect": "buff", "implemented": true, "cooldown_s": 20,
+      "params": {"duration_s": 5, "recovery_mult": 0.50},
+      "note": "The gun settles twice as fast after turning or driving."
+    },
+    "vision_port_shot": {
+      "name": "Vision Port Shot", "slot": "E", "effect": "prepared_shot", "implemented": true, "cooldown_s": 30,
+      "params": {"window_s": 6, "disp_mult": 0.80, "on_front_hit": "blinded"},
+      "note": "The next shot is tighter; a penetrating or partial hit on the target's front face (hull or turret) blinds it (statuses.blinded)."
+    },
+    "precision_shot": {
+      "name": "Precision Shot", "slot": "E", "effect": "prepared_shot", "implemented": true, "cooldown_s": 24,
+      "params": {"window_s": 6, "disp_mult": 0.60},
+      "note": "The next shot is much tighter."
+    },
+    "hvap": {
+      "name": "HVAP", "slot": "E", "effect": "prepared_shot", "implemented": true, "cooldown_s": 40,
+      "params": {"window_s": 10, "charges": 2, "ammo": "apcr"},
+      "note": "The next two shells are the gun's apcr ammo; refused 'no_ammo' when the gun has no apcr table (old id apcr_burst)."
+    },
+    "demolition_shot": {
+      "name": "Demolition Shot", "slot": "E", "effect": "prepared_shot", "implemented": true, "cooldown_s": 28,
+      "params": {"window_s": 8, "emplacement_damage_mult": 1.5},
+      "note": "Prepared shot that hits emplacements harder. No emplacements exist yet: the preparation is consumed and does nothing to tanks."
+    },
+    "smoke_dischargers": {
+      "name": "Smoke Dischargers", "slot": "E", "effect": "smoke", "implemented": true, "cooldown_s": 28, "lock_group": "smoke",
+      "params": {"radius_m": 9, "form_s": 0.3, "duration_s": 5, "offset_m": 0},
+      "note": "Small, quick cloud around the tank (Nebelwurfgeraet); shares the smoke lock group with Smoke Screen."
+    },
+    "fighting_withdrawal": {
+      "name": "Fighting Withdrawal", "slot": "E", "effect": "buff", "implemented": true, "cooldown_s": 24,
+      "params": {"duration_s": 5, "rev_speed_mult": 1.5, "rev_accel_mult": 1.5},
+      "note": "Faster reverse (capped at the tank's own forward top speed); the gun still fires."
+    },
+    "steady_advance": {
+      "name": "Steady Advance", "slot": "E", "effect": "buff", "implemented": true, "cooldown_s": 26,
+      "params": {"duration_s": 7, "moving_disp_mult": 0.35, "max_speed_frac": 0.4},
+      "note": "Reduced movement dispersion while creeping forward at up to max_speed_frac of the forward top speed."
+    },
+    "smoke_shell": {
+      "name": "Smoke Shell", "slot": "E", "effect": "smoke_shell", "implemented": true, "cooldown_s": 32,
+      "params": {"range_m": 32, "radius_m": 10, "form_s": 0.5, "duration_s": 6},
+      "note": "Aimed: a smoke round leaves the muzzle along the turret and comes down on the ground at the aim point (at most range_m away, along the gun's normal ballistic arc); where it lands (ground, obstacle, tank) it forms a cloud that blocks sight like Smoke Screen's. No damage, and the gun's reload is untouched. form_s is an estimate (as Smoke Screen's)."
+    },
+    "rapid_construction": {
+      "name": "Rapid Construction", "slot": "E", "effect": "construction", "implemented": false, "cooldown_s": 40,
+      "params": {"window_s": 10, "build_time_mult": 0.6},
+      "note": "Needs construction (Phase 4)."
+    },
+    "recovery_assist": {
+      "name": "Recovery Assist", "slot": "E", "effect": "recovery_assist", "implemented": false, "cooldown_s": 30,
+      "params": {"range_m": 15},
+      "note": "Needs an ally opt-in UI."
+    },
+    "secondary_gun": {
+      "name": "Secondary Gun", "slot": "E", "effect": "secondary_gun", "implemented": false, "cooldown_s": 12,
+      "params": {},
+      "note": "Needs the Maus 75 mm data."
+    }
+  },
+  "statuses": {
+    "blinded": {"duration_s": 3, "blind_sight_m": 10, "immunity_s": 6},
+    "ambushed": {"sight_cap_m": 30},
+    "smoke": {"inside_sight_m": 6}
+  }
+}

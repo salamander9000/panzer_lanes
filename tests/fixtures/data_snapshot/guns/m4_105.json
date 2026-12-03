@@ -1,0 +1,76 @@
+{
+  "id": "m4_105",
+  "name": "105 mm Howitzer M4",
+  "caliber_mm": 105,
+  "reload_s": 7.0,
+  "shell_speed_mps": 90,
+  "max_range_m": 40,
+  "damage": 200,
+  "arcing": true,
+  "gravity_mult": 7.3,
+  "max_elevation_deg": 35,
+  "min_elevation_deg": -10,
+  "barrel_length_m": 2.85,
+  "default_ammo": "he",
+  "dispersion": {
+    "base_deg": 0.7,
+    "moving_add_deg": 3.0,
+    "turret_turn_add_deg": 1.5,
+    "recovery_s": 2.0
+  },
+  "ammo": {
+    "he": {
+      "pen_mm": 50,
+      "damage_mult": 1.0
+    }
+  },
+  "historical": {
+    "muzzle_velocity_mps": 381,
+    "muzzle_velocity_note": "M67 HEAT 1250 ft/s (381 m/s), 13.25 kg projectile, 1.33 kg pentolite; M1 HE 1550 ft/s (472 m/s)",
+    "reload_s": 8.0,
+    "reload_note": "real rate not found (semi-fixed 105 mm, ~19 kg round); estimated",
+    "barrel_length_calibres": 22.5,
+    "barrel_bore_length_m": 2.36,
+    "elevation_deg": [
+      -10,
+      35
+    ],
+    "plate": "HEAT M67: 102 mm (4 in) vs 0 deg in the usual figure (Wikipedia 'M101 howitzer': 102-183 mm at 0 deg); a post-war-quoted Ordnance study says 130-141 mm vs 30 deg up to 2000 m; flat over range",
+    "heat_pen_mm_real": {
+      "vs_0deg_low": 102,
+      "vs_0deg_high": 183,
+      "vs_30deg_range": [
+        130,
+        141
+      ]
+    },
+    "heat_vertical_equivalent_mm": 102,
+    "vertical_conversion": "102 mm vs 0 deg is already a vertical-plate value; the 30 deg figures (130-141) would give 150-163 mm. Game 110 sits between and is a balance number (see note).",
+    "rounds_carried": 66,
+    "howitzer_overhang_forward_m": 0,
+    "range_scale": 10
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia 'M101 howitzer' (en): HEAT M67 16.71 kg complete, 13.25 kg projectile, 1.33 kg pentolite, 381 m/s; HE M1 472 m/s; HEAT pen 102-183 mm at 0 deg",
+    "afvdatabase.com 'Medium Tank M4 Sherman' (M4(105), M4A3(105)): 105 mm Howitzer M4 in mount M52, +35/-10 elevation, 66 rounds, howitzer overhang forward 0, fire height 224 cm",
+    "Wikipedia 'M4 Sherman': M4(105) issued the M67 HEAT round, 'the low muzzle velocity made hitting enemy armor difficult'; M4(105) accepted Feb 1944",
+    "WWII Historical Re-enactment Society (Facebook): 22.5 calibre (7.75 ft) barrel; ww2armor Facebook post (M67 HEAT 130-141 mm at 30 deg to 2000 m: weak source)"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "barrel_length_m",
+    "ammo.he.pen_mm",
+    "ammo.he.damage_mult",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "historical.reload_s",
+    "gravity_mult"
+  ],
+  "note": "Sidegrade of the Sherman (M4(105) / M4A3(105), assault gun). Fires **HE** in the game (ADR 0020 amendment, David 2026-11-30: M1 HE, high damage, low penetration; the M67 HEAT round the real M4(105) was issued is no longer modelled, its figures stay under historical): flat pen 50 (estimated: HE has no real plate figure, 50 mm lets it punch thin sides, rears and roofs and splash the rest, see rules/armour.json he_*), big damage 200 (3 hits kill a 600 hp tank), 7 s reload, the slowest and widest shell in the game (90 m/s, real 472 m/s for M1 HE): an arcing gun for hull-down tanks and roofs, not for moving targets. On a non-pen the HE still deals he_splash_damage_mult x a share that falls with the effective armour (rules/armour.json). barrel_length_m 2.85: the howitzer ends about where the hull nose does (afvdatabase overhang 0, like the M3's 2.95) and the 22.5-calibre tube is shorter. max/min elevation are the real limits. Researched: caliber, historical.* (MV, elevation, HEAT pen range with the conflict noted). gravity_mult 3.0 (estimated, B042): the gun falls under rules/sim.json ballistics.gravity_mps2 (20) x this, so the shell at 90 m/s arcs about 6 m above the muzzle line over 90 m and reaches max_range_m at max_elevation_deg (arcade scale, not the real 450 m/s / 9.81). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). gravity_mult baked: the old short-preset lob (x110/45)."
+}
