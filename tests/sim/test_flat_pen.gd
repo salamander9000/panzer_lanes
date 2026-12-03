@@ -35,10 +35,13 @@ func _table_at_25(table: Dictionary) -> float:
 	return lerpf(float(table[keys[0]]), float(table[keys[1]]), (25.0 - a) / (b - a))
 
 
-func test_every_gun_has_one_flat_pen_per_ammo() -> void:
-	var rules := _rules()
-	for id in _db.gun_ids():
-		var d := _db.gun(id)
+## Every gun of [param db]: each ammo has one numeric pen_mm > 0 that GunDef serves unchanged; returns how many ammo entries had an old
+## table (`pen_mm_table_ref`) and, when [param check_tables], checks them against the flat value (the old table at 25 m, rounded).
+func _check_flat_pens(db: DataDB, check_tables: bool) -> int:
+	var rules := SimRules.from_dicts(db.rules("sim"), db.rules("armour"))
+	var tables := 0
+	for id in db.gun_ids():
+		var d := db.gun(id)
 		var g := GunDef.from_dict(id, d, rules)
 		for kind: String in d["ammo"]:
 			var src: Dictionary = d["ammo"][kind]
@@ -47,7 +50,21 @@ func test_every_gun_has_one_flat_pen_per_ammo() -> void:
 			assert_eq(pen, float(src["pen_mm"]), "%s %s: the data's number" % [id, kind])
 			assert_gt(pen, 0.0)
 			if src.has("pen_mm_table_ref"):
-				assert_almost_eq(pen, _table_at_25(src["pen_mm_table_ref"]), 0.5 + 1e-9, "%s %s: the old table at 25 m, rounded" % [id, kind])
+				tables += 1
+				if check_tables:
+					assert_almost_eq(pen, _table_at_25(src["pen_mm_table_ref"]), 0.5 + 1e-9, "%s %s: the old table at 25 m, rounded" % [id, kind])
+	return tables
+
+
+# live data on purpose: every shipped gun has one flat pen_mm per ammo that the sim serves as written
+func test_every_gun_has_one_flat_pen_per_ammo() -> void:
+	assert_gt(_db.gun_ids().size(), 0)
+	_check_flat_pens(_db, false)
+
+
+# retires with the old pen tables (progression overhaul 1): flat pen = the old table at 25 m; the snapshot keeps today's numbers
+func test_every_gun_of_the_snapshot_has_its_flat_pen_from_the_old_table_at_25_m() -> void:
+	assert_gt(_check_flat_pens(EconomyTestUtil.snapshot_db(), true), 0, "the snapshot's guns carry their old tables")
 
 
 func test_the_shot_result_does_not_depend_on_the_distance() -> void:
@@ -80,6 +97,7 @@ func test_unit_weapons_have_flat_pen_too() -> void:
 		assert_eq(pen, float(_db.unit(id)["weapon"]["gun"]["ammo"]["ap"]["pen_mm"]), id)
 
 
+# live data on purpose: the ADR 0045 class range of every shipped gun (a new gun has to be given its class here)
 func test_gun_ranges_by_class() -> void:
 	var rules := _rules()
 	assert_eq(_db.gun_ids().size(), CLASS_RANGE_M.size(), "every gun has a class")
