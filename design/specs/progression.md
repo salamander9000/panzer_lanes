@@ -4,6 +4,9 @@
   the parts marked "later". Numbers below are first guesses for data (`"source": "estimated"`), not code.
 - Decisions: [ADR 0019](../decisions/0019-progression-tiers-upgrades-caps.md) (tiers, upgrades, caps), [0021](../decisions/0021-crew-levels-abilities.md) (crew, abilities), [0022](../decisions/0022-support-role-builds.md) (support), [0020](../decisions/0020-ballistic-shells-heat.md) (arcing guns), [0009](../decisions/0009-sides-allies-vs-germany.md), [0012](../decisions/0012-match-length.md), [0016](../decisions/0016-fair-view-vision-range.md)
 - Crew and abilities in detail: [crew_abilities](crew_abilities.md).
+- **Replaced in live data since 2026-12-03** by the progression overhaul ([progression_overhaul](progression_overhaul.md#steps-1e-1h-tu-flip-data-flip-shop-tree-bots-loadouts-2026-12-03)): tier timers, kits, engines,
+  gold-priced gun lines and refunds (sections "Tiers" (the timers), "Buying tanks" (no timers; selling), "Upgrades inside a tank", the
+  income values of "Gold"). Those sections describe the old path, which still runs on the frozen test snapshot.
 
 ## Goal
 
@@ -66,6 +69,8 @@ family does not own it.
   is greyed out with the reason. Caps count tanks currently owned, including dead players waiting to respawn.
 
 ## Upgrades inside a tank
+
+> Replaced: hull steps, XP + fee gun lines and rounds ([progression_overhaul](progression_overhaul.md#steps-1e-1h-tu-flip-data-flip-shop-tree-bots-loadouts-2026-12-03)). The text below is the old path.
 
 Each tank's data lists its upgrade options (`upgrades` in `data/tanks/...`). Their items live in `data/guns/` (guns),
 `data/kits/` (armour kits) and `data/engines/` (engines). All are bought with gold at the HQ.

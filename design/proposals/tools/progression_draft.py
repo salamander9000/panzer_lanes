@@ -2,11 +2,16 @@
 """Draft numbers of the progression overhaul (design/specs/progression_overhaul.md): writes the generated tables into that
 spec (between its "generated" markers) and the browsable page review/progression_overhaul_2026-12-03/01_techtree.html.
 The numbers live in progression_draft_data.py. Run: python3 design/proposals/tools/progression_draft.py
-Once the overhaul is built, data/ is the truth and this draft is only history."""
+(with NO arguments this writes the spec tables and the review page from the draft numbers).
+Live mode: python3 design/proposals/tools/progression_draft.py --from-data data --out out/techtree builds the same page from the
+data/ files (the game's numbers), writes only <out>/01_techtree.html and leaves the spec alone (progression_live.py loads data/).
+Now that data/ is the truth the draft is only history."""
 import html, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 from progression_draft_data import *
+import progression_draft_data as D
+from progression_live import SLOT_KIND, TAG
 
 E = html.escape
 ROLE = {"light": "light", "medium": "medium", "heavy": "heavy", "td": "tank destroyer", "td_casemate": "tank destroyer (casemate)"}
@@ -177,10 +182,14 @@ def matrices():
         out += f'<div><div class="dim">Fully upgraded vs fully upgraded (best gun and ammunition for the job)</div>{matrix(tier, False)}</div></div>'
     return out
 
-n_new = sum(1 for t in TANKS for s in t["hull"] if s[5] == "new") + sum(1 for t in TANKS for s in t["guns"] if s[3] == "new")
-n_inv = sum(1 for t in TANKS for s in t["hull"] if s[4] == "inv") + sum(1 for t in TANKS for s in t["guns"] if s[2] == "inv")
+def draft_counts():
+    n_new = sum(1 for t in TANKS for s in t["hull"] if s[5] == "new") + sum(1 for t in TANKS for s in t["guns"] if s[3] == "new")
+    n_inv = sum(1 for t in TANKS for s in t["hull"] if s[4] == "inv") + sum(1 for t in TANKS for s in t["guns"] if s[2] == "inv")
+    return n_new, n_inv
 
-PAGE = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Panzer Lanes: progression overhaul, stats and tech trees</title>
+def draft_page():
+    n_new, n_inv = draft_counts()
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Panzer Lanes: progression overhaul, stats and tech trees</title>
 <style>{CSS}</style></head><body>
 <h1>Panzer Lanes: progression overhaul</h1>
 <div class="dim">Stats and tech trees, draft 2 (2026-12-03). Nothing here is in the game yet. <b>Every number is a first guess that can and WILL change in balancing.</b> Spec: design/specs/progression_overhaul.md</div>
@@ -345,12 +354,259 @@ def md_tables():
     return "\n".join(out)
 
 
-review = os.path.join(ROOT, "review", "progression_overhaul_2026-12-03")
-os.makedirs(review, exist_ok=True)
-open(os.path.join(review, "01_techtree.html"), "w").write(PAGE)
-spec = os.path.join(ROOT, "design", "specs", "progression_overhaul.md")
-if os.path.exists(spec):
-    text = open(spec).read()
-    new = re.sub(r"<!-- generated:start.*?<!-- generated:end -->", lambda m: md_tables(), text, flags=re.S)
-    open(spec, "w").write(new)
-print("written", review, "and the spec tables;", n_new, "new parts,", n_inv, "invented")
+def main_draft():
+    review = os.path.join(ROOT, "review", "progression_overhaul_2026-12-03")
+    os.makedirs(review, exist_ok=True)
+    open(os.path.join(review, "01_techtree.html"), "w").write(draft_page())
+    spec = os.path.join(ROOT, "design", "specs", "progression_overhaul.md")
+    if os.path.exists(spec):
+        text = open(spec).read()
+        new = re.sub(r"<!-- generated:start.*?<!-- generated:end -->", lambda m: md_tables(), text, flags=re.S)
+        open(spec, "w").write(new)
+    n_new, n_inv = draft_counts()
+    print("written", review, "and the spec tables;", n_new, "new parts,", n_inv, "invented")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Live mode: the same page from data/ (python3 progression_draft.py --from-data data --out out/techtree). Tank trees, guns,
+# rounds, fees, economy and items are read from the files; rules text and the ricochet / duel calculator are the draft's.
+# ---------------------------------------------------------------------------------------------------------------------
+def rng(values):
+    """'a' or 'a-b' for a list of numbers."""
+    values = sorted(values)
+    if not values: return "–"
+    return str(values[0]) if values[0] == values[-1] else f"{values[0]}-{values[-1]}"
+
+def money(xp, fee):
+    return f'<div class="cost">{xp} XP + {fee} gold</div>'
+
+def live_hull_box(prev, h):
+    stats = f'<div class="stat"><b>{h["f"]}</b> / {h["s"]} / {h["r"]} mm</div><div class="stat">{h["hp"]} HP</div>'
+    extra = [f'roof {h["roof"]} mm'] if prev is None else ([f'roof {prev["roof"]} → {h["roof"]} mm'] if h["roof"] != prev["roof"] else [])
+    if h["speed"] != 1.0: extra.append(f'speed {round((h["speed"] - 1) * 100):+d} %')
+    if extra: stats += f'<div class="stat">{" · ".join(extra)}</div>'
+    cost = money(h["xp"], h["fee"]) if h["xp"] is not None else '<div class="cost free">included</div>'
+    chip_html = chip(h["tag"], "data") if h["tag"] else ""
+    return (f'<div class="box"><div class="bname">{E(h["name"])}</div>{stats}{cost}<div class="chips">{chip_html}</div>'
+            + (f'<div class="note">{E(h["note"])}</div>' if h["note"] else "") + '</div>')
+
+def live_gun_stats(tank, g):
+    rec = D.GUNS[g["key"]]; d = g["default"]
+    rl = D.reload_of(tank, rec)
+    rnd = d["name"] if d["named"] else SHELL[d["kind"]]
+    if rec["mag"]:
+        n, iv = rec["mag"]
+        return f'{n} × <b>{d["dmg"]}</b> dmg · reload {rl:.1f} s · <b>{D.dps(rec, tank):.0f}</b> DPS · pen <b>{d["pen"]}</b> · {E(rnd)}'
+    return f'<b>{d["dmg"]}</b> dmg · {rl:.1f} s · <b>{D.dps(rec, tank):.0f}</b> DPS · pen <b>{d["pen"]}</b> · {E(rnd)}'
+
+def live_gun_box(tank, g):
+    kind = SLOT_KIND[g["slot"]]
+    ammo = ""
+    for r in g["unlocks"]:
+        tagchip = f'<span class="chip s-{TAG[r["tag"]]}">{STATUS[TAG[r["tag"]]][0]}</span>' if r["tag"] and r["tag"] != "real" else ""
+        ammo += (f'<div class="ammo"><span class="aname">+ {E(r["name"])}</span> pen <b>{r["pen"]}</b> · {r["dmg"]} dmg · {SHELL[r["kind"]]}'
+                 f' <span class="acost">{r["xp"]} XP + {r["fee"]} gold</span>{tagchip}</div>')
+    cost = money(g["xp"], g["fee"]) if g["xp"] is not None else '<div class="cost free">included</div>'
+    chip_html = chip(g["tag"], "data") if g["tag"] else ""
+    return (f'<div class="box gun k-{kind}"><div class="slot">{SLOT[kind]}</div><div class="bname">{E(g["name"])}</div>'
+            f'<div class="stat">{live_gun_stats(tank, g)}</div>{ammo}{cost}<div class="chips">{chip_html}</div>'
+            + (f'<div class="note">{E(g["note"])}</div>' if g["note"] else "") + '</div>')
+
+def live_tree_cost(t):
+    xp = sum(h["xp"] or 0 for h in t["hulls"]); gold = sum(h["fee"] or 0 for h in t["hulls"])
+    for g in t["live_guns"]:
+        xp += g["xp"] or 0; gold += g["fee"] or 0
+        for r in g["unlocks"]: xp += r["xp"]; gold += r["fee"]
+    return xp, gold
+
+def live_card(t, sell_frac):
+    arrow = '<div class="arrow">→</div>'
+    hull = arrow.join(live_hull_box(t["hulls"][i - 1] if i else None, h) for i, h in enumerate(t["hulls"]))
+    line = [g for g in t["live_guns"] if g["slot"] in ("stock", "upgrade")]; side = [g for g in t["live_guns"] if g["slot"] == "option"]
+    guns = arrow.join(live_gun_box(t, g) for g in line)
+    if side: guns += '<div class="arrow or">or</div>' + '<div class="arrow or">or</div>'.join(live_gun_box(t, g) for g in side)
+    xp, gold = live_tree_cost(t)
+    price = f'{t["price"]} gold' if t["price"] else "free starter"
+    sell = int(sell_frac * (t["price"] + gold))
+    sells = (f' · sells for {int(sell_frac * t["price"])} fresh, {sell} fully upgraded' if t["price"] else f' · a free starter sells for its fees only ({sell} fully upgraded)')
+    rl = f' · reload ×{t["reload_mult"]:g}' if t["reload_mult"] != 1.0 else ""
+    return (f'<div class="tank"><h3>{E(t["name"])} <span class="meta">{ROLE[t["role"]]} · {price}{rl} · <code>{t["id"]}</code></span></h3>'
+            f'<div class="row"><div class="lbl">Hull<br><span>front / side / rear</span></div><div class="steps">{hull}</div></div>'
+            f'<div class="row"><div class="lbl">Guns</div><div class="steps">{guns}</div></div>'
+            f'<div class="foot">Whole tree: <b>{xp} XP</b> and <b>{gold} gold</b> in fees{sells}.</div></div>')
+
+def live_trees(L):
+    out = ""
+    for tier in range(4):
+        out += f'<h2 id="t{tier}">Tier {tier} tech trees</h2><div class="cols">'
+        for side, cls in (("Germany", "g"), ("Allies", "a")):
+            out += (f'<div class="side {cls}"><h3 class="sideh">{side}</h3>'
+                    + "".join(live_card(t, L["sell"]) for t in L["tanks"] if t["tier"] == tier and t["side"] == side) + '</div>')
+        out += '</div>'
+    return out
+
+def live_overview(L):
+    """The 'Tier targets' table, measured on the data instead of the spec's targets."""
+    def fronts(tier, roles):
+        ts = [t for t in L["tanks"] if t["tier"] == tier and t["role"] in roles]
+        if not ts: return "–"
+        return f'{rng([t["hull"][0][1] for t in ts])} → {rng([t["hull"][-1][1] for t in ts])}'
+    out = ('<table><tr><th>Tier</th><th>Tanks</th><th>HP (start → full)</th><th>Front, light</th><th>Front, medium</th><th>Front, tank destroyer</th>'
+           '<th>Front, heavy</th><th>DPS, starting gun</th><th>Pen, starting gun</th><th>Pen, upgrade gun</th><th>Pen, best unlocked round</th><th>Tank price</th></tr>')
+    for tier in range(4):
+        ts = [t for t in L["tanks"] if t["tier"] == tier]
+        if not ts: continue
+        stock = [(t, next(g for g in t["live_guns"] if g["slot"] == "stock")) for t in ts]
+        upg = [g["default"]["pen"] for t in ts for g in t["live_guns"] if g["slot"] == "upgrade"]
+        best_round = [max([r["pen"] for g in t["live_guns"] for r in g["unlocks"]] or [0]) for t in ts]
+        out += (f'<tr><th>{tier}</th><td>{len(ts)}</td><td>{rng([t["hp_steps"][0] for t in ts])} → {rng([t["hp_steps"][-1] for t in ts])}</td>'
+                f'<td>{fronts(tier, ("light",))}</td><td>{fronts(tier, ("medium",))}</td><td>{fronts(tier, ("td", "td_casemate"))}</td><td>{fronts(tier, ("heavy",))}</td>'
+                f'<td>{rng([round(D.dps(D.GUNS[g["key"]], t)) for t, g in stock])}</td><td>{rng([g["default"]["pen"] for t, g in stock])}</td>'
+                f'<td>{rng(upg)}</td><td>{rng([b for b in best_round if b])}</td>'
+                f'<td>{rng([t["price"] for t in ts]) if any(t["price"] for t in ts) else "free"}</td></tr>')
+    return out + '</table><p class="dim">Measured on the data files: effective millimetres (plate / cos slope), start hull → fully upgraded hull; DPS includes the tank\'s reload share.</p>'
+
+def live_gun_table(L):
+    first_tier = {t["id"]: t["tier"] for t in L["tanks"]}
+    rows = sorted(L["guns"], key=lambda g: (min(first_tier[x] for x in g["tanks"]), g["dmg"], g["id"]))
+    out = ('<table><tr><th>Gun</th><th>Default round</th><th>Damage</th><th>Reload s</th><th>DPS</th><th>Pen</th><th>Magazine</th>'
+           '<th>Other rounds (pen / damage)</th><th>Fitted on</th></tr>')
+    for g in rows:
+        d = g["default"]; rec = dict(dmg=d["dmg"], reload=g["reload"], mag=g["mag"])
+        mag = f'{g["mag"][0]} × {g["mag"][1]} s' if g["mag"] else ""
+        others = "; ".join(f'{E(r["name"])}: pen {r["pen"]}, {r["dmg"]} dmg ({SHELL[r["kind"]]})' for r in g["others"]) or "–"
+        rnd = d["name"] if d["named"] else SHELL[d["kind"]]
+        out += (f'<tr><th>{E(g["name"])} <code>{g["id"]}</code></th><td>{E(rnd)}</td><td>{d["dmg"]}</td><td>{g["reload"]:g}</td><td>{D.dps(rec):.0f}</td>'
+                f'<td>{d["pen"]}</td><td>{mag}</td><td class="l">{others}</td><td class="l">{", ".join(g["tanks"])}</td></tr>')
+    return out + '</table>'
+
+def stat_text(stats):
+    names = {"armour": "armour", "hp": "HP", "pen": "penetration", "damage": "damage", "speed": "speed", "traverse": "turret traverse",
+             "hull_turn": "hull turn", "shell_speed": "shell speed", "reload": "reload time", "damage_taken": "damage taken"}
+    parts = []
+    for k, v in stats.items():
+        if "flat" in v: parts.append(f'{v["flat"]:+g} {names.get(k, k)}')
+        if "pct" in v: parts.append(f'{v["pct"] * 100:+g} % {names.get(k, k)}')
+    return ", ".join(parts)
+
+def live_items(L):
+    it = L["items"]; items = it["items"]
+    out = (f'<p>{it["slots"]} shared slots, items sell for {int(it["sell_frac"] * 100)} % of what they cost. Caps from all items: '
+           + ", ".join(f'{k} {v * 100:+g} %' for k, v in it["caps"].items()) + '.</p>')
+    out += '<table><tr><th>Item</th><th>Gold</th><th>Gives</th><th>Made from</th></tr>'
+    for iid, v in items.items():
+        gives = v.get("line") or (stat_text(v["stats"]) if "stats" in v else "")
+        price = v.get("price", v.get("recipe_price", v.get("level_price", "?")))
+        src = ""
+        if "components" in v: src = " + ".join(E(items[c]["name"]) for c in v["components"]) + f' + recipe {v["recipe_price"]} gold'
+        elif "from" in v: src = f'level {v["level"]} of {E(items[v["from"]]["name"])}'
+        out += f'<tr><th>{E(v["name"])}</th><td>{price}</td><td class="l">{E(gives)}</td><td class="l">{src}</td></tr>'
+    out += '</table>'
+    have = set(items)
+    missing = [n for i, n, st, g in ITEM_COMPONENTS if i not in have] + [n for i, n, f, g in ITEM_RECIPES if i not in have]
+    if missing: out += f'<p class="dim">In the design but not in data/ yet: {E(", ".join(missing))}.</p>'
+    return out
+
+def live_economy(L):
+    e = L["eco"]
+    wave = ", ".join(f'{k} {v}' for k, v in e["wave_gold"].items() if v)
+    rows = [("Start gold", e["start_gold"]), ("Passive income", f'{e["passive"]["base"]} gold every {e["passive"]["tick_s"]} s (max {e["passive"]["max"]})'),
+            ("Wave kills (gold per unit, split among tanks near it)", wave), ("Tank bounty", f'{e["bounty_base"]} + {e["bounty_worth_mult"]} × the victim\'s worth (price + fees paid)'),
+            ("Assists", f'{int(e["assist_share"] * 100)} % of the bounty, within {e["assist_window_s"]} s'),
+            ("Depots", f'{e["depot_income"]} gold every {e["depot_tick_s"]} s per owned depot'),
+            ("Sell a tank", f'{int(e["tank_sell_frac"] * 100)} % of price and fees paid; a free starter counts {e["free_tank_price"]} gold for its bounty, sells for its fees only'),
+            ("Tier timers", "none" if not any(e.get("tier_unlock_min", [0])) else str(e["tier_unlock_min"]))]
+    return ('<table><tr><th>Income and prices (data/economy.json)</th><th>Value</th></tr>'
+            + "".join(f'<tr><th>{E(a)}</th><td class="l">{E(str(b))}</td></tr>' for a, b in rows) + '</table>')
+
+def live_page(L):
+    by.clear(); by.update({t["id"]: t for t in TANKS})
+    ab = L["abil"]["abilities"].get("brace", {})
+    brace = f'Brace: partial hits ×{ab.get("params", {}).get("partial_damage_mult", "?")} for {ab.get("params", {}).get("duration_s", "?")} s (the +25 ricochet points come with the ricochet step)'
+    gaps = "".join(f"<li>{E(g).replace('`', '')}</li>" for g in L["gaps"])
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Panzer Lanes: progression overhaul, stats and tech trees</title>
+<style>{CSS}</style></head><body>
+<h1>Panzer Lanes: progression overhaul</h1>
+<div class="dim">Stats and tech trees, as the game plays them now: <b>generated from data/ at {E(L["hash"])}</b> (2026-12-03). <b>Every number is a first guess that can and WILL change in balancing.</b> Spec: design/specs/progression_overhaul.md</div>
+<nav><a href="#rules">Rules</a><a href="#targets">Tier overview</a><a href="#t0">Tier 0</a><a href="#t1">Tier 1</a><a href="#t2">Tier 2</a><a href="#t3">Tier 3</a>
+<a href="#guns">Guns</a><a href="#check">Duel check</a><a href="#items">Items</a><a href="#economy">Economy</a><a href="#abilities">Abilities</a><a href="#open">Not shown</a></nav>
+
+<h2 id="rules">The rules in short</h2>
+<div class="grid2">
+<div><h4>Three layers</h4><ul>
+<li><b>Tier, bought with gold.</b> No tier timers. Any tank of any tier, as soon as you can pay for it.</li>
+<li><b>Tank upgrades, unlocked with XP earned in that tank</b>, then fitted for a small gold fee. Hull steps, guns, ammunition. Owned guns and ammunition are swapped at the HQ for free.</li>
+<li><b>Items, bought with gold.</b> They stay with you when you change tanks.</li>
+<li><b>Selling a tank</b> returns {int(L["sell"] * 100)} % of its price and of the fees paid on it. Its XP is lost.</li></ul></div>
+<div><h4>What counts as an upgrade</h4><ul>
+<li>A gun step changes the calibre, the shell type or the way the gun is used. No "same gun, 5 mm more penetration" steps.</li>
+<li>A fresh tank arrives with its early hull and, where history has one, the previous tier's gun. A fully upgraded tank is roughly a match for a fresh tank of the next tier.</li>
+<li>Each hull step raises armour and the HP pool (90 % / 100 % / 110 % of the tank's HP).</li>
+<li>Special ammunition trades damage for penetration, so it is a choice and not a pure improvement.</li></ul></div>
+<div><h4>Damage and reload</h4><ul>
+<li>Damage per shot follows the gun's power (square root of shot energy; Sherman 75 mm = 100). A long 7.5 cm hits harder than a short one.</li>
+<li>Reload is set so a tier's own guns reach that tier's DPS: {" / ".join(str(v) for v in DPS_BAND.values())} for tiers 0-3.</li>
+<li>The tank changes the reload too: heavies load 15 % slower, lights 10 % slower, turreted tank destroyers 10 % faster (the <code>reload_mult</code> of each tank file).</li>
+<li>The short 7.5 cm fires a plain shell by default (low penetration, never bounces, always does at least 30 %). HEAT is its unlock.</li></ul></div>
+<div><h4>Costs</h4><p>Every hull step, gun and round shows its own XP and gold fee, as written in the tank files. XP is the XP earned in that tank and is spent; the fee is paid in gold at the HQ in the same action.</p></div>
+</div>
+<h4>Ricochet chance (design, not in data/ yet)</h4>
+<p>The ricochet-chance step is not built: the game has no chance table yet. The duel check below uses the spec's flat chances (heavy 20 %, casemate tank destroyer 15 %, medium 10 %, light and turreted tank destroyer 5 %), scaled by overmatch (armour ÷ penetration, never below half), HE never bounces.</p>
+{ric_table()}
+<div class="key"><b>Tags in the trees:</b> <span class="chip s-real">real</span> series production <span class="chip s-proto">prototype</span> prototype, pilot or documented proposal
+<span class="chip s-field">field mod</span> field modification <span class="chip s-inv">invented</span> made up for the game. Model parts are not in the data and are not shown.</div>
+
+<h2 id="targets">Tier overview</h2>
+{live_overview(L)}
+
+{live_trees(L)}
+
+<h2 id="guns">Guns</h2>
+<p class="dim">Base values of each gun file (damage, reload, penetration of its default round); the tank's reload share comes on top and is applied in the trees above.</p>
+{live_gun_table(L)}
+
+<h2 id="check">Duel check</h2>
+<p>Calculated, not simulated: both tanks square-on, every shot hits the front, ricochet chance (spec values, see above) averaged in. Each cell is the time the German tank needs to kill, then the time the Allied tank needs; the name is who wins.
+Green: within 25 %. Yellow: within 60 %. Red: more.</p>
+<p class="dim">Read it with care: heavies and tank destroyers are meant to win head-on against mediums and lights, which win by flanking. Howitzers look worse here than they play, because roof hits from arcing shells are not counted.</p>
+{matrices()}
+<h4>Fully upgraded tank against a fresh tank of the next tier</h4>
+<p class="dim">The goal is "about even". First time is the lower-tier tank's time to kill.</p>
+{cross_table()}
+
+<h2 id="items">Items (data/items.json)</h2>
+{live_items(L)}
+
+<h2 id="economy">Economy</h2>
+{live_economy(L)}
+
+<h2 id="abilities">Abilities</h2>
+<table><tr><th>Role</th><th>Q (defensive)</th><th>E</th></tr>
+<tr><th>Light</th><td class="l">Sprint</td><td class="l">open</td></tr>
+<tr><th>Medium</th><td class="l">Smoke screen</td><td class="l">open (some configurations have an E of their own)</td></tr>
+<tr><th>Heavy</th><td class="l">{E(brace)}</td><td class="l">open</td></tr>
+<tr><th>Tank destroyer</th><td class="l">Ambush</td><td class="l">open</td></tr></table>
+
+<h2 id="open">Not shown on this page</h2><ul>
+{gaps}
+<li>Model parts, hull model variants and hit-box (shape) changes of each step: they are in the data but not drawn here.</li>
+<li>Ricochet chance by class: not in data/ yet (see above); the duel check uses the spec's values.</li></ul>
+</body></html>"""
+
+def main_live(data_dir, out_dir):
+    import progression_live
+    L = progression_live.load(data_dir)
+    out_dir = os.path.abspath(out_dir)
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, "01_techtree.html")
+    page = live_page(L)
+    with open(path, "w") as f: f.write(page)
+    print("written", path, f"({len(page) // 1024} kB,", len(L["tanks"]), "tanks,", len(L["guns"]), "guns, data at", L["hash"] + ")")
+
+if __name__ == "__main__":
+    if "--from-data" in sys.argv:
+        args = sys.argv[1:]
+        data = args[args.index("--from-data") + 1]
+        out = args[args.index("--out") + 1] if "--out" in args else os.path.join(ROOT, "out", "techtree")
+        main_live(data, out)
+    else:
+        main_draft()

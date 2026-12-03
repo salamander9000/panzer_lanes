@@ -57,7 +57,7 @@ progression.
 | 48 | HUD round 2: HP bars only, stats on Alt, leashed aim, own damage only, crew picks on C | [0048](decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md) |
 | 47 | The data holds the game-scale numbers; range presets short / medium / long are multipliers 1 / 1.4 / 2.0 over it (comparison only) | [0047](decisions/0047-data-at-game-scale-presets-as-multipliers.md) |
 | 33 | Magazine guns: hold to fire a clip at a fixed interval, then a magazine reload; a partly used clip is kept | [0033](decisions/0033-magazine-guns.md) |
-| 50 | Progression overhaul (to build): tiers by gold without timers, tank upgrades unlocked by XP in that tank + a small gold fee (hull steps, guns, ammunition), sell tanks at 60 %, farm income, gun power and DPS by tier, flat ricochet chance by class on front hits | [0050](decisions/0050-progression-overhaul.md) |
+| 50 | Progression overhaul (step 1 and items built 2026-12-03): tiers by gold without timers, tank upgrades unlocked by XP in that tank + a small gold fee (hull steps, guns, ammunition), sell tanks at 60 %, farm income, gun power and DPS by tier, flat ricochet chance by class on front hits | [0050](decisions/0050-progression-overhaul.md) |
 | 51 | Artillery mode (to build): the howitzer versions of the StuG, Pz IV, Brummbär, Sherman and Churchill deploy with E, cannot drive, shell a point up to ~100 m away in a high arc with HE splash; every shot reveals them; no impact marker | [0051](decisions/0051-artillery-mode-on-howitzer-tanks.md) |
 | 52 | Damage by face: front 100 %, side 120 %, rear 150 % (roof 115 %); a three-level item lowers all damage taken by 10 / 20 / 30 %; depots do not heal, only the HQ; super wave units differ by paint, not a ring | [0052](decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md) |
 | 55 | Healing at a heal point a little behind the HQ (not at the HQ); the camera kick only for hits from enemy tanks; no purposeless low obstacles; the parallel-lanes map is reworked from a proposal (bigger, bending lanes, more routes) | [0055](decisions/0055-heal-point-behind-hq-kick-from-tanks-lanes-rework.md) |
@@ -90,12 +90,14 @@ Roles: **light/scout** (sight, speed, later call-ins), **medium** (all-rounder, 
 **TD** (big guns, fragile up close), **support** (builds AT emplacements, sandbags and tank traps; repairs; AA when
 planes come, [ADR 0022](decisions/0022-support-role-builds.md)). Draft grid: [progression](specs/progression.md#tiers).
 
-**Being rebuilt** ([ADR 0050](decisions/0050-progression-overhaul.md), [progression_overhaul](specs/progression_overhaul.md)): tiers by gold without timers; inside a tank, hull steps, guns and ammunition unlocked with XP earned in that tank plus a small gold fee; kits and engines retire; tanks can be sold for 60 %. Until it is built, the rules below hold.
+Inside each tank you upgrade, with **tank XP** earned while fighting in that tank plus a small gold fee, at the HQ
+([ADR 0050](decisions/0050-progression-overhaul.md), [progression_overhaul](specs/progression_overhaul.md)):
+- the **hull**: 2-3 steps in order (armour, HP, sometimes a speed cost), the first fitted on purchase;
+- the **gun**: the stock gun, the tank's own upgrade gun and sidegrades, e.g. Pz IV: short 7.5 cm (HE, HEAT unlock), long 75, 10.5 cm howitzer;
+- the **round** per gun: 1-2 special rounds (tungsten, HVAP, APDS, HEAT) that trade damage for penetration, chosen at the HQ.
 
-Inside each tank you upgrade:
-- the **gun**: a line plus sidegrades, e.g. Pz IV: L/24 HEAT arcing, long 75 (L/48), 10.5 cm howitzer (HE);
-- one **armour kit**: front or side;
-- the **engine**.
+Kits and engines are gone (speed comes from items). An owned tank you are not driving can be sold for 60 % of its price
+and fees (its XP and upgrades are lost).
 
 A well-upgraded tank beats a fresh one of the next tier, while the next tier has the higher ceiling. The **crew**
 levels up, and you pick one of 2-3 skills each level. Each tank has two **abilities**: Q for the role (e.g. smoke,
@@ -107,9 +109,10 @@ ambush) and E for the tank (e.g. the vision-port shot that blinds the target) ([
 - **Gold** from waves near you (no last-hit timing), kills and assists, depots held, a small passive income. **Crew
   XP** comes separately, from fighting.
 - **Bounty** of a tank grows with what it is worth (tank + upgrades), so killing the rich player pays for a comeback.
-- **Spend** at your HQ: a **new tank** (any tier, gold and caps permitting), **upgrades** for the current tank (guns,
-  armour kit, engine), **inventory items** (6 shared slots: stat items with flat or percent bonuses that combine into bigger items, plus consumables; [ADR 0040](decisions/0040-stat-items-and-recipes.md); built 2026-12-03: 11 components, 3 recipes with a level II, the three-level Spall liners (-10 / -20 / -30 % damage taken), caps per stat, sold at half price, they stay with you and count toward your bounty; the ricochet items follow with the ricochet chance, [as built](specs/progression_overhaul.md#step-3-match-items-sim-2026-12-03)). Earlier tanks and their upgrades stay yours: switch back at the HQ
-  for free, no refunds ([ADR 0036](decisions/0036-match-economy-and-shop.md)); the crew carries over.
+- **Spend** at your HQ: a **new tank** (any tier, gold and caps permitting), **upgrades** for the current tank (hull
+  steps, guns, rounds: tank XP + a gold fee), **inventory items** (6 shared slots: stat items with flat or percent bonuses that combine into bigger items, plus consumables; [ADR 0040](decisions/0040-stat-items-and-recipes.md); built 2026-12-03: 11 components, 3 recipes with a level II, the three-level Spall liners (-10 / -20 / -30 % damage taken), caps per stat, sold at half price, they stay with you and count toward your bounty; the ricochet items follow with the ricochet chance, [as built](specs/progression_overhaul.md#step-3-match-items-sim-2026-12-03)). Earlier tanks and their upgrades stay yours: switch back at the HQ
+  for free, or sell one for 60 % of price + fees ([ADR 0036](decisions/0036-match-economy-and-shop.md), [0050](decisions/0050-progression-overhaul.md)); the crew carries over.
+- Income comes mostly from fighting (waves, kills, assists) and depots; the passive income is 1 gold per second.
 - Death: respawn at the HQ after a timer that grows with the match clock; you keep tank, upgrades, crew and items. Your HQ heals you like a fountain ([ADR 0042](decisions/0042-match-pacing-respawn-super-waves-fountain.md)); on a map with a heal point a little behind the HQ ([ADR 0055](decisions/0055-heal-point-behind-hq-kick-from-tanks-lanes-rework.md)) that spot is the fountain and the HQ ring itself does not heal.
 
 ## Call-ins

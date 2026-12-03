@@ -24,7 +24,7 @@ line with an `upgrade` and an `option`, a round unlock list); tests mutate copie
 | `abilities.json`, `crew.json` | the Q / E ability table with statuses, crew levels, XP and skills (roadmap 2.4; [schema](#abilitiesjson-crewjson-aiabilitiesjson-aibuildsjson)) |
 | `view/<name>.json` | feel and look numbers of the game layer (camera, controls, HUD, effects, audio, greybox look); the sim never reads them |
 | `maps/<id>.json` | obstacles, spawns, lanes, depots, HQs |
-| `kits/<id>.json`, `engines/<id>.json` | armour kits and engines a tank can buy ([schemas](#kitsidjson)) |
+| `kits/<id>.json`, `engines/<id>.json` | armour kits and engines (old path: **not in the live data since the progression overhaul flip**, 2026-12-03; their contents live in the hull steps; the schema stays for `tests/fixtures/data_snapshot/`) ([schemas](#kitsidjson)) |
 | `rosters/<side>.json` | tier -> families (built tank ids, planned families with planned configurations) ([schema](#rosterssidejson)) |
 | `units/<id>.json`, `rules/match.json` | wave vehicles and structures, and the match-mode rules (waves, depots, HQ gate, respawn; [schema](#unitsidjson-and-rulesmatchjson-match-core)) |
 | `rules/ranges.json` | engagement-range presets (ADR 0043, 0045): the data is the game scale (`short`, factor 1); medium / long multiply sight (`sight_mult`), gun range (`range_mult`), the bots' distances and the ability distances ([schema](#rulesrangesjson-engagement-range-presets)) |
@@ -246,7 +246,7 @@ gun's `reload_s`. The def carries `role`, `ability_e`, `model_hull`, `model_turr
 
 ### `kits/<id>.json`
 
-Flat folder. An armour kit bought for a tank (listed in its `upgrades.kits`).
+Old path (live data has no kits or engines since the overhaul flip; the frozen test snapshot still has them). Flat folder. An armour kit bought for a tank (listed in its `upgrades.kits`).
 
 | Key | Type | Meaning |
 |---|---|---|

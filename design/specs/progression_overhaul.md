@@ -1,6 +1,6 @@
 # Progression overhaul: tiers by gold, tank upgrades by XP, items, ricochet chance, gun power
 
-- Status: **ready to build** (rules decided by David 2026-12-03, [ADR 0050](../decisions/0050-progression-overhaul.md)).
+- Status: **step 1 built** (live data on the upgrade trees, shop tree, bots, 2026-12-03, [as built](#steps-1e-1h-tu-flip-data-flip-shop-tree-bots-loadouts-2026-12-03)); step 3 (items) built; steps 2 and 4 open. Rules decided by David 2026-12-03, [ADR 0050](../decisions/0050-progression-overhaul.md).
   **Every number in this document is a first guess that can and WILL change in balancing.** The numbers are starting
   values for `data/`; once a step is built, `data/` is the truth and the tables here are history.
 - Replaces parts of: [progression](progression.md) (tier unlocks on the clock, kits / engines / gold-priced gun lines,
@@ -337,6 +337,7 @@ A **short policy per role**, not per-tank plans (the bots stay correct when tree
   (the next round in the fitted gun's `ammo` list; then load it). Example `"medium": ["hull", "gun", "ammo", "hull"]`.
 - A plan step may pin a gun: `{family, config?, gun?}`; `gun` must be on the line of that configuration (the stock
   configuration when `config` is absent).
+- How the bots walk it (XP refusals waited out, saving, upgrade trips): [As built tu-flip](#steps-1e-1h-tu-flip-data-flip-shop-tree-bots-loadouts-2026-12-03).
 
 ### Example: one full tree (fixture form)
 
@@ -929,7 +930,7 @@ Part B (composition, hull steps, ammunition choice, loadout keys, reload share, 
   `"<configuration>/<gun>/<round>"`), `gun_ammo: Dictionary` (`"<configuration>/<gun>"` -> round id). They are hashed only when one is not its
   default (`has_tree_state`, a `"tree"` marker then all fields, dictionary keys sorted), so `GOLDEN_SPREAD_ZERO_HASH`, `PINNED_HASH`,
   `STAGGER_OFF_HASH` / `STAGGER_ON_HASH` did not move.
-- **Bots**: a refusal `xp` is skipped like any non-gold refusal in `_upgrade_action`; bots do not buy XP entries yet (`tu-view-bots`). The `reserve_gold`
+- **Bots**: a refusal `xp` is skipped like any non-gold refusal in `_upgrade_action`; bots did not buy XP entries yet (they do since `tu-flip`, [below](#steps-1e-1h-tu-flip-data-flip-shop-tree-bots-loadouts-2026-12-03)). The `reserve_gold`
   behaviour without timers that part A first described is superseded: see [Tier timers off in live data](#tier-timers-off-in-live-data-timers-off-2026-12-03).
 - **Tests**: `tests/sim/test_tank_xp.gd`, `tests/sim/test_shop_tree.gd`, `tests/sim/test_bot_no_timers.gd`,
   `tests/unit/test_economy_rules_tree.gd`; data helper `EconomyTestUtil.tree_db` (snapshot with `pz2` XP entries, no timers, sell 0.6, free 600).
@@ -940,7 +941,7 @@ Part B (composition, hull steps, ammunition choice, loadout keys, reload share, 
 #### Part B (composition and tree shop)
 
 Sim only again (`sim/tank`, `sim/combat`, `sim/ai`, `sim/economy`, `sim/core/match.gd`); live `data/` unchanged and plays, hashes and logs exactly as before
-(`GOLDEN_SPREAD_ZERO_HASH`, `PINNED_HASH`, `STAGGER_OFF_HASH`, `STAGGER_ON_HASH` did not move).
+(`GOLDEN_SPREAD_ZERO_HASH`, `PINNED_HASH`, `STAGGER_OFF_HASH`, `STAGGER_ON_HASH` did not move; `tu-flip` re-pinned `PINNED_HASH` with the flip).
 
 - **Round id -> kind** (`GunDef`): `ammo` is keyed by **round id**. `AmmoDef` has `id`, `kind` (data `kind`; else the id when it is `ap` / `he` / `heat`; `apcr`
   and any unknown id fall back to `ap`, the validator requires `kind` for other ids; `GunDef.round_kind_of_data`) and `name` (data `name`, else the kind in
@@ -1027,6 +1028,68 @@ An early piece of `tu-content`, after David's play ("timer for buying tank is st
 - **For `tu-view-bots`:** the timer branches in `shop_panel.gd` (`_update_tanks`), `economy_hud.gd` (`_tier_flags`, tier notice),
   `shop_model.gd` (`reason_text` tier_locked, `newly_unlocked`) and `hud.json` (`tier_notice`, `tier_locked` texts) can go when the
   snapshot tests retire; `reserve_gold` uses passive income only (not depots or kills), a cautious estimate.
+
+### Steps 1e-1h `tu-flip` (data flip, shop tree, bots, loadouts; 2026-12-03)
+
+The planned sub-steps `tu-view-bots` and `tu-content` in one landing: the live data plays the upgrade trees.
+
+- **1f, the flip** (`python3 tools/progression_convert.py --in-place`, its report kept outside `data/`): every tank but `pz4h` has 2-3 hull
+  steps (`hull_1..3`), XP + fee gun lines (`slot`, `tag`, rounds), the draft gun damage / reload / reload share, three new gun files (`qf17`,
+  `flak43_37`, `kwk38_l55_20_luchs`), prices, `tank_sell_frac` 0.6, `free_tank_price` 600, the income shift. `data/kits/` and `data/engines/`
+  are deleted; the old code paths and the `retires with` tests stay (they run on the snapshot). Converter fixes: speed penalties and the M36B1
+  hull model come from tables in the converter, a re-run keeps kit-derived step keys, its tests read the snapshot.
+- **Hand checks** (decided by the orchestrator, all values `estimated` where not real):
+  - the six configurations named for their old stock gun are renamed for the line ("3.7 cm KwK 36 -> 5 cm KwK 39 L/60", "2-pdr -> 6-pdr",
+    "2 cm KwK 38 -> 3.7 cm FlaK 43", "76 mm -> 90 mm M3", "7.5 cm KwK 42 L/70 -> 8.8 cm PaK 43/3 L/71", "M36 Jackson (3-inch -> 90 mm M3)");
+  - muzzles: a configuration's `shape.muzzle` beats every gun of its line (B105), so it was removed where it described the old gun (pz3,
+    pershing, jagdpanther, m36) and the gun files carry the length (`kwk36_l45_37` 1.87, `kwk42_l70` 5.26, `kwk39_l60` 3.2); the cases the schema
+    cannot express (no per-entry muzzle) are a BUGS row;
+  - Sherman `gun_76` and Pershing `gun_90` carry E `stabilizer` (placeholder): no tank carries E `hvap`; HVAP is the round `apcr` on `m1a1_76`
+    and `m3_90`; the Panther keeps `kwk_105_pz4` as an option entry of `long_75` (the planned `howitzer_105` configuration is removed);
+  - the short 7.5 cm (`kwk37_l24`, default round `he`): `shell_speed_mps` 110 -> 140, `gravity_mult` 8.6 -> 6.5 (leaves at about 8 deg instead
+    of 17, no longer lobs over a wall; the bots still treat it as a lob gun);
+  - speed penalties: Brummbaer hull 2 `speed_mult` 0.95, hull 3 0.90, Churchill VII (hull 3) 0.90. The Brummbaer's "lighter mount, faster
+    reload" XP step is left out (no data key). Its `deployed` block is multipliers (0.6 damage, 1.5 reload): deployed reload 9.7 x 1.15 x 1.5 = 16.7 s;
+  - notes that quoted old reloads / damage / "HEAT-only" were rewritten; stale `pen_mm_table_ref` tables are marked old references.
+- **Model stand-ins:** no new models; `tests/unit/test_model_stand_ins.gd` assembles every tank x configuration x gun x hull step (145
+  loadouts, 51 on the nearest barrel) and checks barrel and muzzle; it found and fixed two muzzle offsets in `game/view/variant_assembly.gd`
+  (casemate stand-ins, the Jagdpanther's L/70). The stand-in list is a BUGS row (art leftovers).
+- **1e, shop tree** (`game/ui/upgrade_tree.gd` view model, `shop_panel.gd`, texts and sizes `hud.json shop.tree` / `shop.sell`): the Upgrades
+  tab lists hull steps, configurations (when more than one), the guns of the active configuration with their rounds indented, then the old kit /
+  engine buttons (snapshot data). Columns: name | numbers (hull: effective F / S / R and HP with the change against the step before, speed
+  penalty, from `TankDef.compose` per step; gun: damage, reload incl. the reload share, pen; round: pen, damage) | tag | "XP have / cost" | gold
+  | state (Fitted / Loaded, owned = Equip / Load, Buy, or grey with the sim's reason in words). A click sends `buy_upgrade` / `equip_gun` /
+  `equip_config` / `equip_ammo`. Header "Tank XP N". Tanks tab: "Sell: N gold" under owned tanks not driven, second click within `confirm_s`
+  sends `sell_tank`. HUD: the loaded round by `GunDef.round_name` (B283), "TANK XP N" in the cluster's crew-pick slot (a waiting pick wins),
+  an "upgrade ready" toast once per upgrade when XP and gold allow it (checked with `remote` so it also comes away from the HQ), toasts for
+  `xp` / `active` / `last` / `sold`. Enemy plates already showed the enemy's loaded round.
+- **1h, loadouts:** the sandbox / start panel has Hull and Round selectors for tree tanks (kit / engine rows only for families that still
+  have them); `SandboxSettings.Seat` carries `hull` / `ammo` (before, `--loadout-player hull=` was dropped). `--loadout-a full|fresh|hull=..|ammo=..`
+  in `tools/batch.sh duel` and `full` in the duel CLI; `full` = last hull step + the line's `upgrade` gun + its default round
+  (`TankConfigs.full_loadout` / `resolve_full`, pure helpers), explicit keys win.
+- **1g, bots** (`sim/ai/bot_shopper.gd`, `data/ai/builds.json shop.upgrades`): after the plan tank, the role's list is walked (light `gun, ammo,
+  hull, hull`; medium / td `hull, gun, ammo, hull`; heavy `hull, hull, gun, ammo`), each occurrence one purchase; the first candidate
+  `Shop.check` accepts is bought; one refused for `xp` / `requires` / `owned` / `cap` / `deployed` is skipped (waited out, never sent), one short
+  of gold is saved for. The reserve rule of `timers-off` is unchanged. **Upgrade trips** (`BotShopper.trip_ready`, used by `match_bot.gd`):
+  a bot also drives back when a hull / gun / round upgrade is buyable. Bots never deploy (no bot rule; no upgrade while the Deploy status is on).
+- **Hashes:** `PINNED_HASH` re-pinned once after the rebase on `match-items` (-9199138395688246768 -> -8700885221322307137); the snapshot's
+  stagger hashes did not move.
+- **Tests:** `test_model_stand_ins`, `test_upgrade_tree`, `test_loadout_tree`, `test_bot_upgrades`, `test_items_hull_steps` (stat items with
+  hull steps: HP fraction, armour caps, Alt plate, items kept through a sale); live-data tests assert structure.
+- **First batches (report only, no tuning; David's page and notes: `review/progression_overhaul_2026-12-03/`):**
+  - match, lanes_02 3v3 light waves short range, 20 min, 6 runs: median tier 1 / 2 / 3 at 3.2 / 12.4 / 16.3 min (35 / 29 / 5 of 36 seats;
+    Germany 3.6 / 14.1 / 19.7 with 1 seat at tier 3) against the 3-4 / 8-9 / 13-15 target: tier 2 waits on tank XP more than on gold. Upgrades
+    per seat (hull / ammo / gun / configuration) Allies 2.2 / 1.2 / 0.4 / 0.3, Germany 2.4 / 1.9 / 0.7 / 0.5; stat items 4.9 / 5.6. Gold per
+    seat-minute about 365: passive 16-17 %, depots about a third, waves + bounty + assist 51 %. Unspent gold at minute 20 about 970 (median).
+    Kills Allies 47 / Germany 31. No match ended (HQ never hit; the old lanes_01 baseline timed out too); 0 `shop_refused`, 0 bot errors.
+  - duels (`--jitter on --pairs on --runs 40`, head-on): full vs fresh of the same tank 100 % (target >= 75 %); pz2 full vs pz3 fresh 40 % (on
+    target); pz4g fresh vs m4_75 fresh 0 %: the Pz IV G's stock short 7.5 cm HE (pen 55) pens none of 156 front hits on the M4 and HEAT still
+    loses (B-row); panther fresh beats pershing fresh 100 % but panther full loses to pershing full 12 %; tiger1 vs churchill stalls (4
+    time-outs). The tables are in the balance step's input (`out/` of the task, summarised here).
+- **Left for the old-path cleanup task:** the kit / engine code paths (`TankDef` kit / engine layers, `Shop` kinds `kit_*` / `engine`,
+  `upgrades.kits` / `engines` in the validator, their offers and panel buttons, `DataDB._load_kits` / `_load_engines`), gold-priced gun lines and
+  configurations, the tier-timer branches (`economy_rules`, `shop_panel` / `shop_model` / `economy_hud`, `hud.json tier_notice`), the bot
+  kinds `engine` / `kit_*`, and every test tagged `retires with` with `tests/fixtures/data_snapshot/` rules re-homed.
 
 ### Step 3 `match-items` (sim, 2026-12-03)
 
