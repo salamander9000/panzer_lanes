@@ -547,6 +547,7 @@ func test_an_ally_in_the_line_no_longer_holds_the_fire_at_a_tank_or_a_unit() -> 
 	SimTestUtil.place(m, 1, Vector2(0, 140), 270.0)
 	var u := _unit(m, "m8_greyhound", 1, Vector2(-152, 0))
 	var hp0 := u.hp
+	m.state.tanks[0].econ.gold = 0   # the XP of the first part could pay a hull step and send the bot to the shop (an upgrade trip): this part is about gunnery
 	_run_ticks(m, bots, 5, [0])
 	var unit_shots := _of(_run_ticks(m, bots, 200, [0]), &"shot_fired").size()
 	assert_gt(unit_shots, 0, "it fires at the unit through the ally")

@@ -399,7 +399,7 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 		duel.clear_override()
 		return
 	# 4. a planned purchase: go to the HQ (a trip is dropped when the purchase is no longer possible)
-	if _visit_on and _trip_on and not in_shop and not shopper.plan_ready(state, me):
+	if _visit_on and _trip_on and not in_shop and not shopper.trip_ready(state, me):
 		_visit_on = false
 		_trip_on = false
 	if _visit_on:
