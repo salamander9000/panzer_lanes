@@ -11,7 +11,7 @@ and in [APPROVALS](APPROVALS.md).
 
 | Wave | Tasks | David plays after it |
 |---|---|---|
-| 1 (running) | `arty-core`, `batch-tools` (done: Germany never wins = numbers, B274), `pin-tests` (done); `feedback-1203` (done, A39) (David's play feedback, [ADR 0052](decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md): gold popup outline bug, damage by face 100 / 120 / 150 %, depots do not heal, super waves by paint) | arty mode on the Brummbär in the sandbox; the feedback fixes in a match |
+| 1 (running) | `arty-core` (done, A40), `batch-tools` (done: Germany never wins = numbers, B274), `pin-tests` (done); `feedback-1203` (done, A39) (David's play feedback, [ADR 0052](decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md): gold popup outline bug, damage by face 100 / 120 / 150 %, depots do not heal, super waves by paint) | arty mode on the Brummbär in the sandbox; the feedback fixes in a match |
 | 1b (running) | `timers-off` (tier timers out of live data now), `hit-kick`, `lanes-rework` proposal ([ADR 0055](decisions/0055-heal-point-behind-hq-kick-from-tanks-lanes-rework.md)) | no tank timers; then picks a map layout from `review/lanes_rework_2026-12-03/` |
 | 2 | `tu-schema` (done, [Data schema](specs/progression_overhaul.md#data-schema), converter `tools/progression_convert.py`) -> `tu-sim` -> `tu-view-bots` -> `tu-content` | a 3v3 match with the new shop tree |
 | 3 | `ricochet-chance`, then `arty-match` (the other four howitzer tanks, bot reactions) | each |
@@ -89,6 +89,7 @@ Each row in [APPROVALS](APPROVALS.md) has the first file to open and the questio
 
 | Row | What | Ask him first |
 |-----|------|---------------|
+| A40 | Artillery mode on the Brummbär (deploy, shell, reveal, camera at 100 m) | is the 100 m view readable; do the deploy / reload / flight times feel right; does the reveal give the victim a fair answer |
 | A39 | Play feedback fixes (popup, face damage, no depot heal, super paint) | do super units read in play without the ring (US M3 / T48 quietest) |
 | A34 | Aim leash, creeps pass tanks, crew menu on C | does the leash work over the stream; is +10 % right |
 | A36 | HUD round 2 | hit cue (flash, kick, sound levels: nobody has heard them), Alt plate, bounty only on Alt |
@@ -116,7 +117,7 @@ Each row in [APPROVALS](APPROVALS.md) has the first file to open and the questio
 ## What is left (backlog, suggested order)
 
 1. **His feedback on the build he played 2026-12-03** (list above), when he gives it: one fix round, as before.
-1a. **Artillery mode** (running, see the top): `arty-core`, then `arty-match`.
+1a. **Artillery mode**: `arty-core` done (A40), then `arty-match`.
 1b. **Progression overhaul** (running, see the top) (David 2026-12-03, [ADR 0050](decisions/0050-progression-overhaul.md), ready to build:
    [progression_overhaul](specs/progression_overhaul.md) with draft numbers, build order steps 0-4 and tests; David's
    page `review/progression_overhaul_2026-12-03/01_techtree.html`; baseline in

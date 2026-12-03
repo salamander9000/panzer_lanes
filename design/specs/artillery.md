@@ -234,4 +234,4 @@ and the minimap rings its dot (`minimap.json` `reveal_ring_*`). Own splash damag
 marker. `--tank=<family>` now works in a match autostart (the start panel used to reset it to tier 0).
 
 **Not in step 1 / differs:** the other four carriers and the bot reactions (`arty-match`); the batch tools count
-only `shell_hit` (B-row); `--player=` is ignored in match mode (use `--tank=`).
+only `shell_hit` ([B278](../BUGS.md)); the reticle text is small at 100 m (B279); `--player=` is ignored in match mode (use `--tank=`).
