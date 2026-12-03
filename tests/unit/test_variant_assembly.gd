@@ -19,8 +19,9 @@ func before_all() -> void:
 	_rules = SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"))
 
 
-func _def(tank_id: String, loadout: Dictionary) -> TankDef:
-	return TankDef.compose(_db, tank_id, loadout, _rules)
+## [param db] = another data set (the frozen snapshot of a rule test), null = the live data of this file.
+func _def(tank_id: String, loadout: Dictionary, db: DataDB = null) -> TankDef:
+	return TankDef.compose(db if db != null else _db, tank_id, loadout, _rules)
 
 
 ## A TankView for [param def] in the tree, placed at [param pos] with the hull heading [param heading] and the turret
@@ -190,12 +191,14 @@ func test_no_kit_parts_of_the_base_variant_count() -> void:
 ## Every built family x configuration x gun x kit: the drawn Muzzle node is where the sim starts the shell (turret
 ## straight ahead, then 90 degrees off on a turned hull). The forward / height error is within 3 cm; the sideways one
 ## may additionally show the model's own ring offset (pz4g).
-func test_drawn_muzzle_is_the_sim_muzzle_for_every_loadout() -> void:
+## Walks every built loadout of [param db] and checks the muzzle; returns the labels of the loadouts drawn with a fallback part (the count
+## of loadouts walked is `_combos`).
+func _check_every_muzzle(db: DataDB) -> Array[String]:
 	_max_err = 0.0
 	_combos = 0
 	var fallbacks: Array[String] = []
 	for tank_id in ["pz4g", "jagdpanzer_iv", "brummbaer", "m4_75", "m10"]:
-		var fam: Dictionary = _db.tank(tank_id)
+		var fam: Dictionary = db.tank(tank_id)
 		var kits: Array[String] = [""]
 		for k in TankConfigs.family_ids(fam, "kit"):
 			kits.append(k)
@@ -209,7 +212,7 @@ func test_drawn_muzzle_is_the_sim_muzzle_for_every_loadout() -> void:
 					var lo := {"configuration": str(cfg["id"]), "gun": gun}
 					if kit != "":
 						lo["kit"] = kit
-					var def := _def(tank_id, lo)
+					var def := _def(tank_id, lo, db)
 					var label := "%s %s" % [tank_id, JSON.stringify(lo)]
 					var r := _view_of(def)
 					var v: TankView = r[0]
@@ -231,6 +234,35 @@ func test_drawn_muzzle_is_the_sim_muzzle_for_every_loadout() -> void:
 						fallbacks.append(label)
 	gut.p("muzzle: %d loadouts, largest error beyond the ring offset %.1f mm; parts missing (fallback, muzzle on the sim point): %s" % [
 		_combos, _max_err * 1000.0, str(fallbacks)])
+	return fallbacks
+
+
+## How many loadouts [method _check_every_muzzle] has to walk on [param db], counted from the tank files: the built (not planned, not
+## greybox) configurations x guns x (kits + none).
+func _expected_muzzle_loadouts(db: DataDB) -> int:
+	var n := 0
+	for tank_id in ["pz4g", "jagdpanzer_iv", "brummbaer", "m4_75", "m10"]:
+		var fam: Dictionary = db.tank(tank_id)
+		var kits := 1 + TankConfigs.family_ids(fam, "kit").size()
+		for cfg: Dictionary in TankConfigs.list(fam):
+			if not TankConfigs.is_planned(cfg) and not TankView.config_needs_greybox(cfg):
+				n += TankConfigs.gun_ids(cfg).size() * kits
+	return n
+
+
+# live data on purpose: every loadout of the shipped tank files has its drawn muzzle on the sim muzzle (the count is the files' own)
+func test_drawn_muzzle_is_the_sim_muzzle_for_every_loadout() -> void:
+	var fallbacks := _check_every_muzzle(_db)
+	var expected := _expected_muzzle_loadouts(_db)
+	assert_gt(expected, 0)
+	assert_eq(_combos, expected, "every built configuration x gun x kit of the files")
+	assert_lt(fallbacks.size(), _combos, "most loadouts have their own gun / turret model")
+
+
+# retires with kits (progression overhaul 1): the kit loop and the pinned counts
+func test_drawn_muzzle_is_the_sim_muzzle_for_every_loadout_on_the_snapshot() -> void:
+	var db := EconomyTestUtil.snapshot_db()
+	var fallbacks := _check_every_muzzle(db)
 	assert_eq(_combos, 25, "pz4g 3 configurations (L/24, L/48, 105), Jagdpanzer IV, Brummbaer, m4_75 3 (75, 76, 105), each with no kit and 2 kits; the M10 has no kits")
 	assert_eq(fallbacks.size(), 3, "only the pz4g howitzer has no gun / turret model (x3 kits)")
 
