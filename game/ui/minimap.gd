@@ -257,11 +257,11 @@ func _draw_match() -> void:
 	var r := float(_cfg["objective_px"])
 	_draw_super_lanes(state)
 	var px_per_m := _map_px.x / maxf(_map.bounds_max.x - _map.bounds_min.x, 0.0001)
-	for team in 2:   # the HQ fountain circle (ADR 0042)
+	for team in 2:   # the fountain circle (ADR 0042) at the HQ or the heal point (ADR 0055)
 		var centre := Depots.fountain_centre(state, team)
 		if centre != Vector2.INF:
 			var fc := _team_color(team)
-			_dynamic.draw_arc(to_px(centre), state.match_rules.fountain_radius_m * px_per_m, 0.0, TAU, int(_cfg["ring_segments"]) * 2,
+			_dynamic.draw_arc(to_px(centre), Depots.fountain_radius(state, team) * px_per_m, 0.0, TAU, int(_cfg["ring_segments"]) * 2,
 				Color(fc.r, fc.g, fc.b, float(_cfg["fountain_alpha"])), float(_cfg["fountain_px"]), true)
 	for d in state.depots:
 		var at := to_px(d.pos)

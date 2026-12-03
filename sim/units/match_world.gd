@@ -126,6 +126,12 @@ static func setup(state: MatchState, db: DataDB, rules: SimRules, skirmish: bool
 	for obj in state.map.objectives:   # the HQ points (the fountain centres)
 		if obj.kind == &"hq" and obj.team >= 0 and obj.team < 2 and not state.hq_points[obj.team].is_finite():
 			state.hq_points[obj.team] = obj.pos
+	for team in 2:   # the fountain centres: the team's own repair objective (heal point, ADR 0055), else its HQ point
+		state.fountain_points[team] = state.hq_points[team]
+	for obj in state.map.objectives:
+		if obj.kind == &"repair" and obj.team >= 0 and obj.team < 2 and state.heal_point_radii[obj.team] <= 0.0:
+			state.fountain_points[obj.team] = obj.pos
+			state.heal_point_radii[obj.team] = obj.radius_m
 	var bunkers: Array[UnitState] = []
 	for obj in state.map.objectives:
 		if obj.kind != &"hq" and obj.kind != &"bunker":

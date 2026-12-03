@@ -145,10 +145,14 @@ func _sync_high() -> void:
 	_high_obstacles_n = obstacles.size()
 
 
-## The `repair` objectives (repair yards) in file order (cached, read-only for callers).
+## The neutral `repair` objectives (repair yards, `team` -1) in file order (cached, read-only for callers). A team-owned `repair`
+## objective is that team's heal point (ADR 0055, [method Depots.fountain_centre]) and is not a yard.
 func repair_objectives() -> Array[ObjectiveDef]:
 	if _repair_objectives_n != objectives.size():
-		_repair_objectives = objectives_of_kind(&"repair")
+		_repair_objectives = []
+		for obj in objectives_of_kind(&"repair"):
+			if obj.team < 0:
+				_repair_objectives.append(obj)
 		_repair_objectives_n = objectives.size()
 	return _repair_objectives
 

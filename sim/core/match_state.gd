@@ -63,6 +63,11 @@ var _structure_ids: Dictionary = {}
 ## setup, not state, not hashed: [Depots] reads the fountain centre every tick.
 var _hq_units: Array[UnitState] = [null, null]
 var hq_points: Array[Vector2] = [Vector2.INF, Vector2.INF]
+## Per team: the fountain centre = the point of the team's own `repair` objective (its heal point, ADR 0055) when the map has one, else
+## the HQ point (`Vector2.INF` = none); `heal_point_radii` = that objective's `radius_m`, 0.0 when the team has no heal point (its
+## fountain is at the HQ with `fountain.radius_m`). Same kind of cache as `hq_points`: setup, not state, not hashed.
+var fountain_points: Array[Vector2] = [Vector2.INF, Vector2.INF]
+var heal_point_radii: Array[float] = [0.0, 0.0]
 ## Scratch of the bots (not state, not hashed, read by no rule): the per-tick team-view cache of the match bots ([BotViewCache]).
 var bot_scratch: Dictionary = {}
 

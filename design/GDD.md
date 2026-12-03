@@ -46,7 +46,7 @@ progression.
 | 24 | Upgrades can change the model (hull variants from kits, turret variants from guns) | [0024](decisions/0024-upgrades-change-the-model.md) |
 | 32 | Readable damage curve (100/90/80/70 %, chip 10 %), HE always >= 30 %, no hull-down | [0032](decisions/0032-readable-damage-curve-no-hull-down.md) |
 | 29 | Maps by team size: lanes_02 (5v5, two parallel lanes split by two cliff walls hiding an inner route; the match default) and lanes_01 (5v5, kept to compare), front_01 (8v8-10v10, 3 lanes + supply / repair / observation objectives) | [0029](decisions/0029-maps-by-team-size.md) |
-| 31 | Map file carries terrain (water blocks tanks only, cliffs block everything), lanes and objectives; repair yards heal; maps are generated point-symmetric (`tools/maps/`) | [0031](decisions/0031-map-terrain-objectives-schema.md) |
+| 31 | Map file carries terrain (water blocks tanks only, cliffs block everything), lanes and objectives; repair yards heal; maps are generated with a point-symmetric skeleton, per-side detail allowed under a fairness check ([0056](decisions/0056-fair-mirrored-skeleton-per-side-map-detail.md), `tools/maps/`) | [0031](decisions/0031-map-terrain-objectives-schema.md) |
 | 34 | Match units in the sim: waves (kinematic, team-sight brain), bunkers / HQ as their map obstacle, HQ gated by its depot, respawn at the HQ | [0034](decisions/0034-match-units-in-the-sim.md) |
 | 26 | Roster: chassis families per tier with configurations; Germany vs US/UK; prototypes to ~1955 at tiers 4-5 | [0026](decisions/0026-roster-families-configurations.md) |
 | 40 | Stat items (flat and percent bonuses, recipes, 6 shared slots, caps); accepted with the changes of 50 | [0040](decisions/0040-stat-items-and-recipes.md) |
@@ -110,7 +110,7 @@ ambush) and E for the tank (e.g. the vision-port shot that blinds the target) ([
 - **Spend** at your HQ: a **new tank** (any tier, gold and caps permitting), **upgrades** for the current tank (guns,
   armour kit, engine), **inventory items** (6 shared slots: stat items with flat or percent bonuses that combine into bigger items, plus consumables; [ADR 0040](decisions/0040-stat-items-and-recipes.md); built 2026-12-03: 11 components, 3 recipes with a level II, the three-level Spall liners (-10 / -20 / -30 % damage taken), caps per stat, sold at half price, they stay with you and count toward your bounty; the ricochet items follow with the ricochet chance, [as built](specs/progression_overhaul.md#step-3-match-items-sim-2026-12-03)). Earlier tanks and their upgrades stay yours: switch back at the HQ
   for free, no refunds ([ADR 0036](decisions/0036-match-economy-and-shop.md)); the crew carries over.
-- Death: respawn at the HQ after a timer that grows with the match clock; you keep tank, upgrades, crew and items. Your HQ heals you like a fountain ([ADR 0042](decisions/0042-match-pacing-respawn-super-waves-fountain.md)).
+- Death: respawn at the HQ after a timer that grows with the match clock; you keep tank, upgrades, crew and items. Your HQ heals you like a fountain ([ADR 0042](decisions/0042-match-pacing-respawn-super-waves-fountain.md)); on a map with a heal point a little behind the HQ ([ADR 0055](decisions/0055-heal-point-behind-hq-kick-from-tanks-lanes-rework.md)) that spot is the fountain and the HQ ring itself does not heal.
 
 ## Call-ins
 

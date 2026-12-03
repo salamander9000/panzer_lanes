@@ -1541,6 +1541,8 @@ const _AI_MATCH_BRAIN: Dictionary = {
 	"capture_ring_frac": "frac",
 	"recall_cooldown_s": "nonneg",
 	"hq_wait_s": "nonneg",
+	"heal_combat_s": "nonneg",
+	"heal_combat_block_s": "nonneg",
 	"kit_use_hp_frac": "frac",
 	"defend_depot_progress": "frac",
 	"defend_range_m": "pos",
@@ -2912,6 +2914,7 @@ func _check_map(d: Dictionary, rel: String) -> void:
 	var objectives: Variant = d.get("objectives")
 	if objectives is Array:
 		var seen_obj := {}
+		var heal_points := {}
 		for i in (objectives as Array).size():
 			var path := "objectives[%d]" % i
 			var ob: Variant = objectives[i]
@@ -2919,6 +2922,11 @@ func _check_map(d: Dictionary, rel: String) -> void:
 				_err(rel, path, "expected an object, got %s" % _describe(ob))
 				continue
 			_check_objective(ob, rel, path, seen_obj, has_bounds, b_lo, b_hi)
+			if ob.get("kind") == "repair" and ob.get("team") != null:   # a team-owned repair objective = that team's heal point (ADR 0055)
+				var heal_key := "heal_point_%s" % str(int(ob["team"]))
+				if heal_points.has(heal_key):
+					_err(rel, path + ".team", "team %s already has a heal point (objectives[%d]): one team-owned repair objective per team" % [str(int(ob["team"])), int(heal_points[heal_key])])
+				heal_points[heal_key] = i
 	var starts: Variant = d.get("starts")
 	if starts is Dictionary:
 		if (starts as Dictionary).is_empty():
@@ -3034,6 +3042,8 @@ func _check_objective(ob: Dictionary, rel: String, path: String, seen: Dictionar
 		_err(rel, path + ".team", "must be 0, 1 or null, got %s" % _describe(ob["team"]))
 	if ob.has("heal_frac_s") and ob.get("kind") != "repair":
 		_err(rel, path + ".heal_frac_s", "only a repair objective heals (kind is '%s')" % str(ob.get("kind")))
+	elif ob.has("heal_frac_s") and ob.get("team") != null:
+		_err(rel, path + ".heal_frac_s", "a team-owned repair objective is a heal point (the fountain rule, ADR 0055): no heal_frac_s; only a neutral yard has one")
 	if has_bounds and _is_vec2(ob.get("pos")) and not _in_bounds(ob["pos"], lo, hi):
 		_err(rel, path + ".pos", "objective is outside the map bounds")
 

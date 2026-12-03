@@ -59,6 +59,8 @@
     "capture_ring_frac": 0.45,
     "recall_cooldown_s": 60,
     "hq_wait_s": 6,
+    "heal_combat_s": 6,
+    "heal_combat_block_s": 20,
     "kit_use_hp_frac": 0.6,
     "defend_depot_progress": 0.05,
     "defend_range_m": 220,

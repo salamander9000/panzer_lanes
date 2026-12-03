@@ -21,7 +21,7 @@ extends RefCounted
 ## **Modes** (what it does now; `mode`, the ticks per mode in `mode_ticks`): `advance` (follow its lane behind its own wave front),
 ## `units` (the same, with a wave vehicle or structure in fire range), `fight` (an enemy tank in sight within `fight_m`: the duel brain
 ## drives), `capture` (take the enemy depot), `assault` (kill the enemy bunkers and the HQ once it can be damaged), `defend` (an own depot
-## is being taken, or the own HQ lost hp), `recall` (going back to heal: to the HQ fountain; to an own depot only while depots heal, ADR 0052), `heal` (holding at the heal
+## is being taken, or the own HQ lost hp), `recall` (going back to heal: to the fountain, at the HQ or the heal point behind it (ADR 0055); to an own depot only while depots heal, ADR 0052), `heal` (holding at the heal
 ## spot), `shop` (at the HQ buying), `trip` (on the way to the HQ for a planned purchase), `dead`. Numbers: `data/ai/match.json`; the shop plan:
 ## `data/ai/builds.json` "shop" ([BotShopper]).
 ##
@@ -113,6 +113,7 @@ var _recall_block_until: int = -1
 var _recall_arrive_tick: int = -1
 var _visit_on: bool = false
 var _visit_idle: int = 0
+var _heal_blocked_since: int = -1   # tick since when the bot held in the heal ring without healing because of combat (B273); -1 = not
 var _trip_on: bool = false
 var _team_n: int = 1
 var _stall_pos: Vector2 = Vector2.INF
@@ -375,6 +376,7 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	if not _recall_on and hpf < _p.recall_hp_frac and tick >= _recall_block_until:
 		_recall_on = true
 		_recall_arrive_tick = -1
+		_heal_blocked_since = -1
 		recalls += 1
 	if _recall_on and _think_recall(state, me, hpf, tick, in_shop, near_d <= fight_m, near_pos):
 		return
@@ -450,29 +452,49 @@ func _think_recall(state: MatchState, me: TankState, hpf: float, tick: int, in_s
 				_p.goal_arrive_m, RETREAT if not arrived else &"")
 		goal = spot["pos"]
 		return true
-	# the HQ with its fountain on (ADR 0042) and the heal spot inside its ring: a heal source like a depot: shop on the way, hold
-	# until the heal fraction (no cooldown: healing here works), then go out
+	# the fountain on (ADR 0042) at the HQ with the heal spot inside its ring, or at the heal point behind the HQ (ADR 0055): a heal
+	# source like a depot: hold inside the ring until the heal fraction (no cooldown: healing here works), then go out. At the HQ ring
+	# it shops on the way; at a heal point it heals first (the shop is at the HQ): a pending visit (`_visit_on`, e.g. from the spawn or
+	# a planned purchase) is not touched here, so once the recall ends (`heal_until_frac`, or the B273 give-up) steps 2 / 4 of
+	# `_think` send the bot to the HQ as a trip. When the heal point lies within the shop radius the shop requests of `_post` still
+	# go out while it holds
 	var fountain := Depots.fountain_centre(state, _team)
+	var f_radius := Depots.fountain_radius(state, _team)
+	var heal_point := Depots.fountain_is_heal_point(state, _team)
 	var spot_pos: Vector2 = spot["pos"]
-	if fountain.is_finite() and spot_pos.distance_to(fountain) <= state.match_rules.fountain_radius_m:
-		if in_shop and _recall_arrive_tick < 0:
+	if fountain.is_finite() and (heal_point or spot_pos.distance_to(fountain) <= f_radius):
+		if not heal_point and in_shop and _recall_arrive_tick < 0:
 			_recall_arrive_tick = tick
 			if not _visit_on:
 				_visit_on = true
 				_visit_idle = 0
-		if not _visit_on and hpf >= _p.heal_until_frac:
+		if (heal_point or not _visit_on) and hpf >= _p.heal_until_frac:
 			_recall_on = false
+			_heal_blocked_since = -1
 			return false
-		var inside := me.pos.distance_to(fountain) <= state.match_rules.fountain_radius_m   # really in the ring: it heals
-		if _visit_on and in_shop:
+		var inside := me.pos.distance_to(fountain) <= f_radius   # really in the ring: it heals
+		if not heal_point and _visit_on and in_shop:
 			mode = SHOP
 		elif inside:
 			mode = HEAL
+			# B273: held in the ring but hit again and again (the fountain waits `combat_delay_s` after each hit): after
+			# `heal_combat_s` of that, give the recall up and fight (no new recall for `heal_combat_block_s`)
+			if tick - me.last_combat_tick < state.match_rules.fountain_combat_delay_ticks:
+				if _heal_blocked_since < 0:
+					_heal_blocked_since = tick
+				elif tick - _heal_blocked_since >= _p.heal_combat_ticks:
+					_recall_on = false
+					_recall_block_until = tick + _p.heal_combat_block_ticks
+					_heal_blocked_since = -1
+					return false
+			else:
+				_heal_blocked_since = -1
 		else:
-			# not in the ring yet: drive to the spot, or to the point of the ring `depot_hold_frac` of the radius from the HQ when the
+			# not in the ring yet: drive to the spot, or to the point of the ring `depot_hold_frac` of the radius from the centre when the
 			# spot lies farther out (arriving within shop_arrive_m of it then still leaves the tank inside the ring)
 			mode = RECALL
-			var heal_pos := duel.free_spot(fountain + (spot_pos - fountain).limit_length(state.match_rules.fountain_radius_m * _p.depot_hold_frac))
+			_heal_blocked_since = -1
+			var heal_pos := duel.free_spot(fountain + (spot_pos - fountain).limit_length(f_radius * _p.depot_hold_frac))
 			duel.set_override(me, heal_pos, face if enemy_close else SimMath.heading_of(heal_pos - me.pos), keep_front, _p.shop_arrive_m, RETREAT)
 			goal = heal_pos
 			return true

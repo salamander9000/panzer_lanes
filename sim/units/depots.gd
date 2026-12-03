@@ -86,10 +86,10 @@ static func hq_damageable(state: MatchState, hq_team: int) -> bool:
 	return false
 
 
-## Heal rate (fraction of max hp per second) of the HQ fountain (ADR 0042): `fountain.heal_per_s` for a living tank within
-## `radius_m` of its own team's `hq` objective while that team's HQ unit still lives and the tank has not been in combat for
-## `combat_delay_s` (0 = heals in combat too); else 0. Enemies and structures get nothing. [method Abilities._heal] takes it as the
-## `fountain` source next to the depot.
+## Heal rate (fraction of max hp per second) of the fountain (ADR 0042, 0055): `fountain.heal_per_s` for a living tank within
+## [method fountain_radius] of its own team's [method fountain_centre] (its heal point, else its `hq` objective) while that team's HQ
+## unit still lives and the tank has not been in combat for `combat_delay_s` (0 = heals in combat too); else 0. Enemies and
+## structures get nothing. [method Abilities._heal] takes it as the `fountain` source next to the depot.
 static func fountain_rate(state: MatchState, t: TankState) -> float:
 	var mr := state.match_rules
 	if mr == null or not mr.fountain_on() or not t.alive:
@@ -97,13 +97,14 @@ static func fountain_rate(state: MatchState, t: TankState) -> float:
 	if state.tick - t.last_combat_tick < mr.fountain_combat_delay_ticks:
 		return 0.0
 	var centre := fountain_centre(state, t.team)
-	if centre.is_finite() and t.pos.distance_to(centre) <= mr.fountain_radius_m:
+	if centre.is_finite() and t.pos.distance_to(centre) <= fountain_radius(state, t.team):
 		return mr.fountain_heal_per_s
 	return 0.0
 
 
-## Where the fountain of [param team] is (its `hq` objective point), for the HUD ring; `Vector2.INF` when it is off, the team has
-## no HQ objective or its HQ unit is dead.
+## Where the fountain of [param team] is, for the HUD ring and the bots: the point of the team's own `repair` objective (its heal
+## point, ADR 0055) when the map has one, else its `hq` objective point (the HQ fountain of ADR 0042); `Vector2.INF` when it is off,
+## the team has neither or its HQ unit is dead (the heal point stops with the HQ too).
 static func fountain_centre(state: MatchState, team: int) -> Vector2:
 	var mr := state.match_rules
 	if mr == null or not mr.fountain_on() or team < 0 or team > 1:
@@ -111,4 +112,17 @@ static func fountain_centre(state: MatchState, team: int) -> Vector2:
 	var hq := state.hq_of(team)
 	if hq == null or not hq.alive:
 		return Vector2.INF
-	return state.hq_points[team]
+	return state.fountain_points[team]
+
+
+## True when the fountain of [param team] is a heal point (a team-owned `repair` objective) and not the HQ ring.
+static func fountain_is_heal_point(state: MatchState, team: int) -> bool:
+	return team >= 0 and team < 2 and state.heal_point_radii[team] > 0.0
+
+
+## The radius of the fountain of [param team]: the `radius_m` of its heal point objective, or `fountain.radius_m` of the rules
+## when its fountain is the HQ ring.
+static func fountain_radius(state: MatchState, team: int) -> float:
+	if fountain_is_heal_point(state, team):
+		return state.heal_point_radii[team]
+	return state.match_rules.fountain_radius_m

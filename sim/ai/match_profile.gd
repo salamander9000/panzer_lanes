@@ -57,6 +57,8 @@ var via_step_m: float = 0.0
 var capture_ring_frac: float = 0.0
 var recall_cooldown_ticks: int = 0
 var hq_wait_ticks: int = 0
+var heal_combat_ticks: int = 0
+var heal_combat_block_ticks: int = 0
 var kit_use_hp_frac: float = 0.0
 var defend_depot_progress: float = 0.0
 var defend_range_m: float = 0.0
@@ -154,6 +156,8 @@ static func from_dict(d: Dictionary, p_level: String, tick_hz: int) -> MatchProf
 	p.capture_ring_frac = float(b["capture_ring_frac"])
 	p.recall_cooldown_ticks = roundi(float(b["recall_cooldown_s"]) * hz)
 	p.hq_wait_ticks = roundi(float(b["hq_wait_s"]) * hz)
+	p.heal_combat_ticks = roundi(float(b["heal_combat_s"]) * hz)
+	p.heal_combat_block_ticks = roundi(float(b["heal_combat_block_s"]) * hz)
 	p.kit_use_hp_frac = float(b["kit_use_hp_frac"])
 	p.defend_depot_progress = float(b["defend_depot_progress"])
 	p.defend_range_m = float(b["defend_range_m"])
