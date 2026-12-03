@@ -59,6 +59,7 @@ progression.
 | 33 | Magazine guns: hold to fire a clip at a fixed interval, then a magazine reload; a partly used clip is kept | [0033](decisions/0033-magazine-guns.md) |
 | 50 | Progression overhaul (to build): tiers by gold without timers, tank upgrades unlocked by XP in that tank + a small gold fee (hull steps, guns, ammunition), sell tanks at 60 %, farm income, gun power and DPS by tier, flat ricochet chance by class on front hits | [0050](decisions/0050-progression-overhaul.md) |
 | 51 | Artillery mode (to build): the howitzer versions of the StuG, Pz IV, Brummbär, Sherman and Churchill deploy with E, cannot drive, shell a point up to ~100 m away in a high arc with HE splash; every shot reveals them; no impact marker | [0051](decisions/0051-artillery-mode-on-howitzer-tanks.md) |
+| 52 | Damage by face: front 100 %, side 120 %, rear 150 % (roof 115 %); a three-level item lowers all damage taken by 10 / 20 / 30 %; depots do not heal, only the HQ; super wave units differ by paint, not a ring | [0052](decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md) |
 
 ## The player's tank
 

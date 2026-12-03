@@ -114,6 +114,9 @@ tank class that bigger guns reduce.
   expensive level. **Gun crew drill = Ready rack + Better gunsight optics** (not turret drive), so turret traverse is in
   one combined item only (Tuned running gear).
 - Items stay with the player through death and tank changes, count toward the bounty, sell for `sell_frac`.
+- **Damage-reduction item** (David 2026-12-03, [ADR 0052](../decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md)):
+  three levels, 10 / 20 / 30 % less damage taken overall (on top of the face multipliers front 100 % / side 120 % /
+  rear 150 %). The first item with a third level; price and place in the recipes are step 3's first guesses.
 
 ### 6. Economy
 
