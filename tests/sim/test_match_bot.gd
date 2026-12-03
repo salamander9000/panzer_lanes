@@ -3,6 +3,9 @@ extends GutTest
 ## "shop"): determinism and a pinned match-mode hash, roles and lanes, leaving the HQ, recall and heal, the shop plan and the caps, target
 ## choice, the ally-in-the-line rule, unit gunnery, respawn, the validator. Real data on lanes_01 (600 x 300 m, lane 0 = the road along
 ## z = 0, team 0 west); the pinned hash is of the live data (like the other match tests, a data edit that changes the bots' play re-pins it).
+## Which data (progression overhaul 1.0, see [EconomyTestUtil]): most tests run on the live `_db`; `test_pinned_match_hash` stays on it on
+## purpose. The tests of the shop plan / gold / tier timers and the think-stagger tests run on the frozen snapshot
+## (`EconomyTestUtil.snapshot_db()`, per test), so tuning prices, income or tanks does not break them.
 
 ## Pinned state hash of a 5v5 all-bot match (Germany vs Allies, normal, seed 1) after 1800 ticks (60 s), **on the live `res://data`** (B127): a tank,
 ## gun, economy or bot-data edit that changes how the bots play changes it, and the test then needs a re-pin with the reason named.
@@ -132,13 +135,17 @@ func test_pinned_match_hash() -> void:
 	assert_eq(int(_shared_run()["hash"]), PINNED_HASH, "5v5 normal seed 1, 1800 ticks (re-pin after a data / bot change that moves it)")
 
 
-## The same match with `brain.think_stagger` on.
+## The same match with `brain.think_stagger` on, **on the frozen data snapshot** (a data retune must not move it; a sim / bot code change that
+## changes how the bots play does, like [constant PINNED_HASH]).
 ## Re-pinned 2026-12-02 (ADR 0048: wave units steer round / pass through tanks; crew changes of the same task): was 888667602893829077.
 const STAGGER_ON_HASH: int = 6627891626692320157
+## The same match with the stagger off on the snapshot (equal to PINNED_HASH on 2026-12-03, when the snapshot was taken; PINNED_HASH follows
+## the live data from now on, this one only the sim / bot code).
+const STAGGER_OFF_HASH: int = -8807847427141650324
 
 
 func _stagger_db(on: bool) -> DataDB:
-	return EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
+	return EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
 		files["ai/difficulty.json"]["brain"]["think_stagger"] = on)
 
 
@@ -172,7 +179,9 @@ func test_think_stagger_off_is_the_old_behaviour() -> void:
 		assert_false((b.duel.profile as BotProfile).think_stagger)
 		assert_eq(b.duel._next_think, m.state.tick - 1 + (b.duel.profile as BotProfile).think_interval_ticks, "seat %d thinks on the first tick" % b.seat_id)
 	_run_ticks(m, bots, 1799)
-	assert_eq(m.state_hash(), PINNED_HASH, "stagger off = the match as before the stagger (and the live data)")
+	var shipped := JSON.parse_string(FileAccess.get_file_as_string(EconomyTestUtil.SNAPSHOT + "/ai/difficulty.json")) as Dictionary
+	assert_false(bool(shipped["brain"]["think_stagger"]), "the data ships with the stagger off, so this is the default match")
+	assert_eq(m.state_hash(), STAGGER_OFF_HASH, "stagger off = the match as before the stagger (on the snapshot)")
 	assert_ne(m.state_hash(), STAGGER_ON_HASH, "and the stagger changes the match")
 
 
@@ -229,8 +238,8 @@ func test_view_cache_matches_vision() -> void:
 
 # --- recall and heal ----------------------------------------------------------------------------------------------
 
-func _solo(seed: int = 1, per_team: int = 2) -> Dictionary:
-	var r := _bots_match(per_team, seed)
+func _solo(seed: int = 1, per_team: int = 2, db: DataDB = null) -> Dictionary:
+	var r := _bots_match(per_team, seed, db)
 	_quiet(r["m"])
 	for b: MatchBot in r["bots"]:   # a spawn is a shop visit: these tests place the tanks by hand and are not about it
 		b._was_dead = false
@@ -296,7 +305,7 @@ func test_hq_recall_does_not_repeat_at_once() -> void:
 # --- shopping ----------------------------------------------------------------------------------------------------
 
 func test_shop_buys_the_planned_tank_with_gold_and_tier() -> void:
-	var r := _solo()
+	var r := _solo(1, 2, EconomyTestUtil.snapshot_db())
 	var m: Match = r["m"]
 	var bots: Array[MatchBot] = []
 	bots.assign(r["bots"])
@@ -316,7 +325,8 @@ func test_shop_buys_the_planned_tank_with_gold_and_tier() -> void:
 func test_the_plans_reach_a_conversion_by_buying_the_tank() -> void:
 	# ADR 0026 amendment 2026-12-01: the plan steps `{brummbaer}`, `{jagdpanzer_iv}`, `{m10}` are families of their own: the bot reaches them with
 	# `buy_tank` (no parent family bought on the way, no `buy_upgrade configuration`)
-	var plans: Dictionary = _db.ai("builds")["shop"]["plans"]
+	var snap := EconomyTestUtil.snapshot_db()
+	var plans: Dictionary = snap.ai("builds")["shop"]["plans"]
 	assert_eq(plans["germany"]["heavy"], [{"family": "pz3"}, {"family": "brummbaer"}, {"family": "tiger1"}])
 	assert_eq((plans["germany"]["td"] as Array)[-2], {"family": "jagdpanzer_iv"})
 	assert_eq(plans["allies"]["td"], [{"family": "crusader"}, {"family": "m10"}, {"family": "m36"}])
@@ -324,7 +334,7 @@ func test_the_plans_reach_a_conversion_by_buying_the_tank() -> void:
 	for pair: Array in [["germany", "medium", "panther"], ["germany", "heavy", "tiger1"], ["germany", "td", "jagdpanther"],
 			["allies", "medium", "comet"], ["allies", "heavy", "pershing"], ["allies", "td", "m36"]]:
 		assert_eq((plans[pair[0]][pair[1]] as Array).back(), {"family": pair[2]}, "%s %s ends with the tier 3 tank" % [pair[0], pair[1]])
-	var db := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
+	var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
 		files["ai/match.json"]["roles_by_slot"] = ["heavy", "heavy"])
 	var r := _bots_match(2, 1, db, "normal", false)
 	var m: Match = r["m"]
@@ -349,7 +359,7 @@ func test_the_plans_reach_a_conversion_by_buying_the_tank() -> void:
 
 
 func test_no_gold_buys_nothing_and_raises_no_error() -> void:
-	var r := _solo()
+	var r := _solo(1, 2, EconomyTestUtil.snapshot_db())
 	var m: Match = r["m"]
 	var bots: Array[MatchBot] = []
 	bots.assign(r["bots"])
@@ -363,7 +373,7 @@ func test_no_gold_buys_nothing_and_raises_no_error() -> void:
 
 
 func test_a_whole_rich_match_start_has_no_refused_shop_requests_and_keeps_the_caps() -> void:
-	var r := _bots_match(5, 3, null, "normal", false)
+	var r := _bots_match(5, 3, EconomyTestUtil.snapshot_db(), "normal", false)
 	var m: Match = r["m"]
 	var bots: Array[MatchBot] = []
 	bots.assign(r["bots"])
@@ -393,7 +403,7 @@ func test_a_whole_rich_match_start_has_no_refused_shop_requests_and_keeps_the_ca
 
 
 func test_two_bots_wanting_the_one_heavy_slot_one_falls_back() -> void:
-	var db := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
+	var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
 		files["ai/match.json"]["roles_by_slot"] = ["heavy", "heavy"])
 	var r := _bots_match(2, 1, db, "normal", false)
 	var m: Match = r["m"]
@@ -418,7 +428,7 @@ func test_two_bots_wanting_the_one_heavy_slot_one_falls_back() -> void:
 
 
 func test_shop_trip_when_gold_reaches_the_next_tank() -> void:
-	var r := _solo()
+	var r := _solo(1, 2, EconomyTestUtil.snapshot_db())
 	var m: Match = r["m"]
 	var bots: Array[MatchBot] = []
 	bots.assign(r["bots"])
@@ -589,15 +599,17 @@ func test_a_team_that_holds_the_enemy_depot_with_the_enemy_gone_destroys_the_hq(
 	assert_eq(m.state.winner, 1, "the Allies won")
 
 
+# retires with tier timers (progression overhaul 1): the idle-human shop trip is gated by the tier 1 unlock timer here; the rule to re-home is "a bot beside an idle human still goes shopping"
 func test_bots_beside_an_idle_human_seat_still_go_shopping_when_their_team_pushes_and_holds_a_depot() -> void:
 	# playtest: the player stood idle at the HQ, his team counted him alive, kept "pushing" and holding the enemy depot, and the bots of that team
 	# (no shop trips then) sat on 2000+ gold at tier 0; now a trip only needs its own window and no enemy close
-	var setup := MatchSeats.make_setup(_db, "lanes_01", 3, ["allies", "germany"])
-	var m := Match.new(_db, setup, 1, false)
+	var snap := EconomyTestUtil.snapshot_db()
+	var setup := MatchSeats.make_setup(snap, "lanes_01", 3, ["allies", "germany"])
+	var m := Match.new(snap, setup, 1, false)
 	_quiet(m)
 	var bots: Array[MatchBot] = []
 	for seat in range(1, m.state.tanks.size()):   # seat 0 = the human: no bot, an idle tank
-		bots.append(MatchBot.new(_db, m, seat, "normal"))
+		bots.append(MatchBot.new(snap, m, seat, "normal"))
 	var unlock := 60 * m.rules.tick_hz
 	m.state.economy.tier_unlock_ticks[1] = unlock
 	for t in m.state.tanks:
@@ -766,27 +778,31 @@ func test_all_bots_dead_at_once_respawn_and_go_out_again() -> void:
 # --- the data and the validator ----------------------------------------------------------------------------------
 
 func test_the_validator_rejects_bad_shop_plans_and_match_keys() -> void:
-	var bad_family := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
+	var bad_family := EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
 		files["ai/builds.json"]["shop"]["plans"]["germany"]["medium"] = [{"family": "no_such_tank"}])
 	assert_true(_has(bad_family["errors"], "not in the germany roster"), str(bad_family["errors"]))
-	var planned_family := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
+	var planned_family := EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
 		files["ai/builds.json"]["shop"]["plans"]["germany"]["medium"] = [{"family": "bergepanther"}])
 	assert_true(_has(planned_family["errors"], "planned"), str(planned_family["errors"]))
-	var planned_config := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
+	var planned_config := EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
 		files["ai/builds.json"]["shop"]["plans"]["germany"]["medium"] = [{"family": "pz4g", "config": "engineer"}])
 	assert_true(_has(planned_config["errors"], "is planned"), str(planned_config["errors"]))
-	var unknown_config := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
+	var unknown_config := EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
 		files["ai/builds.json"]["shop"]["plans"]["allies"]["medium"] = [{"family": "m4_75", "config": "nope"}])
 	assert_true(_has(unknown_config["errors"], "no configuration"), str(unknown_config["errors"]))
-	var bad_recall := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
+	var bad_recall := EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
 		files["ai/match.json"]["levels"]["normal"]["recall_hp_frac"] = 0.1)
 	assert_true(_has(bad_recall["errors"], "retreat_hp_frac"), str(bad_recall["errors"]))
-	var bad_role := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
+	var bad_role := EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
 		files["ai/match.json"]["roles_by_slot"] = ["medium", "pilot"])
 	assert_true(_has(bad_role["errors"], "unknown role"), str(bad_role["errors"]))
-	var bad_kind := EconomyTestUtil.edited_load(func(files: Dictionary) -> void:
+	var bad_kind := EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
 		files["ai/match.json"]["unit_priority"] = ["truck", "tank"])
 	assert_true(_has(bad_kind["errors"], "unknown unit kind"), str(bad_kind["errors"]))
+
+
+# live data on purpose: the shipped data (bot plans, match keys, rosters) passes the validator
+func test_the_live_data_validates_with_the_bot_plans() -> void:
 	var live := EconomyTestUtil.edited_load(func(_files: Dictionary) -> void: pass)
 	assert_eq(live["errors"], PackedStringArray(), "the live data validates")
 
