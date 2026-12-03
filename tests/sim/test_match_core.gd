@@ -503,7 +503,11 @@ func test_mg_does_nothing_to_tank_armour_but_kills_a_truck() -> void:
 		assert_eq(e.data["owner_unit"], mg.id)
 		assert_eq(e.data["owner"], -1)
 		# a chip is 4 x 0.10 x the face: 0 on the front / side, 1 on the rear (x 1.5, ADR 0052); this MG shoots at its back
-		assert_lte(int(e.data["damage"]), 1, "chip / ricochet: at most a scratch of 1")
+		var ar: ArmourRules = m.rules.armour
+		var chip := roundi(4.0 * ar.chip_mult * ar.face_mult(str(e.data["face"]), deg_to_rad(float(e.data["impact_deg"]))))
+		var expected := chip if str(e.data["result"]) == "chip" else 0
+		assert_eq(int(e.data["damage"]), expected, "chip (4 x chip_mult x face) or ricochet 0: %s %s" % [e.data["face"], e.data["result"]])
+		assert_lte(int(e.data["damage"]), 1, "a scratch of 1 at most")
 	assert_gte(m.state.tanks[1].hp, m.state.tanks[1].max_hp - hits.size(), "the MG chips a few hp at most")
 	# the same MG kills an enemy truck
 	var truck := _on_lane(m, "opel_blitz", 1, -40.0)

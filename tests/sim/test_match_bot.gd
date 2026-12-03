@@ -20,6 +20,7 @@ extends GutTest
 ## Re-pinned 2026-12-02 (perf-60fps: `brain.think_stagger` off in the data, it shifted duel and match outcomes, ADR 0046): was 888667602893829077,
 ## now the stagger-off value; the stagger-on hash of the same match is STAGGER_ON_HASH below.
 ## Re-pinned 2026-12-02 (ADR 0048: wave units steer round / pass through tanks; the crew changes of the same task also moved it): was 1192445951986364458.
+## Re-pinned 2026-12-03 (ADR 0052: face damage 100 / 120 / 150 %, depots do not heal, bots heal at the HQ): was -8807847427141650324.
 const PINNED_HASH: int = 537107773170766188
 
 var _db: DataDB
