@@ -34,6 +34,9 @@ var range_preset: String = RangePresets.DEFAULT
 ## bunkers and the HQ only) or an id of its `wave_profiles` (`light`: a few vehicles per lane, a long interval). Not used by the duel or a skirmish.
 ## [method Match.check_setup] refuses an unknown profile.
 var waves: String = "normal"
+## Test / review aid (not a game option): 0 or 1 = that team holds every depot from tick 0 (so its next wave on a lane that passes an enemy-side depot is
+## a super wave, ADR 0042); -1 = every depot starts with the owner the map names. Only used by a lane match. [method Match.check_setup] refuses other values.
+var depot_start: int = -1
 
 
 ## Adds a seat; its tank id in the match is the number of seats added before it. [param loadout] = `{configuration?, gun?,

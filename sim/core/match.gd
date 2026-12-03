@@ -79,7 +79,7 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 			tank.crew.ranks[skill] = int(seat_ranks[skill])
 		state.tanks.append(tank)
 	if setup.match_rules:
-		MatchWorld.setup(state, db, rules, setup.skirmish, setup.waves)
+		MatchWorld.setup(state, db, rules, setup.skirmish, setup.waves, setup.depot_start)
 		var economy := EconomyRules.from_db(db, rules.tick_hz, rules.sight_scale) if state.match_rules.economy_on else null   # a skirmish has no gold
 		if economy != null:
 			Economy.setup_tanks(state, economy)
@@ -138,7 +138,7 @@ func _compose_seat(seat: Dictionary, ranks: Dictionary) -> TankDef:
 
 ## Problems with [param setup] against [param db] (empty = fine): unknown map, tank or start scenario, no seats, a seat
 ## team that is not the integer 0 or 1, an invalid seat loadout ([method TankDef.check_loadout]), a pen multiplier
-## that is not positive, an unknown range preset, an unknown waves profile of a lane match, a skirmish without
+## that is not positive, an unknown range preset, an unknown waves profile of a lane match, a depot start outside -1..1, a skirmish without
 ## `match_rules`, a reverse-steering override outside -1..1,
 ## or fewer start entries in the scenario than seats of a team.
 static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
@@ -165,6 +165,8 @@ static func check_setup(db: DataDB, setup: MatchSetup) -> PackedStringArray:
 		out.append_array(_check_seat_crew(db, seat))
 	if setup.match_rules and not setup.skirmish and db.has_rules("match") and not MatchRules.wave_profile_ids(db.rules("match")).has(setup.waves):
 		out.append("unknown waves '%s' (%s)" % [setup.waves, ", ".join(MatchRules.wave_profile_ids(db.rules("match")))])
+	if setup.depot_start < -1 or setup.depot_start > 1:
+		out.append("depot_start must be -1 (the map's owners), 0 or 1, got %d" % setup.depot_start)
 	if setup.skirmish and not setup.match_rules:
 		out.append("skirmish needs match_rules (a skirmish is the match core with the rules of rules/skirmish.json)")
 	if setup.match_rules:

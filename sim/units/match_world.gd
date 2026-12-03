@@ -84,7 +84,8 @@ static func _check_skirmish(db: DataDB, map_id: String, seats_per_team: Array[in
 ## Fills [param state] (tanks already placed) for match mode.
 ## A [param skirmish] gets the rules of `rules/skirmish.json` and nothing else: no lane paths, structures or depots (ADR 0043).
 ## [param waves]: the waves profile of a lane match (`MatchSetup.waves`, ADR 0045).
-static func setup(state: MatchState, db: DataDB, rules: SimRules, skirmish: bool = false, waves: String = "normal") -> void:
+static func setup(state: MatchState, db: DataDB, rules: SimRules, skirmish: bool = false, waves: String = "normal",
+		depot_start: int = -1) -> void:
 	state.match_mode = true
 	if skirmish:
 		state.match_rules = MatchRules.from_skirmish(db.rules("skirmish"), rules.tick_hz)
@@ -148,7 +149,7 @@ static func setup(state: MatchState, db: DataDB, rules: SimRules, skirmish: bool
 		d.pos = obj.pos
 		d.radius_m = obj.radius_m
 		d.map_team = obj.team
-		d.owner = obj.team
+		d.owner = obj.team if depot_start < 0 else depot_start   # depot_start: a test / review aid (MatchSetup)
 		# its bunker: the nearest free bunker of the same team within bunker_max_m (HQ bunkers are too far away)
 		var best: UnitState = null
 		var best_d := mr.bunker_max_m

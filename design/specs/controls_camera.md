@@ -441,7 +441,7 @@ tanks of `start_requested` are only applied when they differ from the settings (
 
 **Command line** (after `--`, for screenshots and playtests): `--autostart` (skip the start panel), `--player=<tank>`,
 `--target=<tank>`, `--start=<scenario>`, `--seed=N`, `--scheme=a|b`, `--camera=follow|third`, `--zoom=<0..1>` (start zoom position, 0 close, 1 far), `--demo` (drive toward the
-target until `demo_gap_m`, aim at it, fire continuously), `--ff=N` (step N ticks before the first frame), `--pause`, `--abilities=on|off`, `--bot-abilities=on|off`, `--crew-level=N`, `--crew-xp=on|off`, `--use-ability=[b:]Q|E@tick`.
+target until `demo_gap_m`, aim at it, fire continuously), `--ff=N` (step N ticks before the first frame), `--pause`, `--abilities=on|off`, `--bot-abilities=on|off`, `--crew-level=N`, `--crew-xp=on|off`, `--use-ability=[b:]Q|E@tick`, `--hold-depots=0|1` (match: that team holds every depot from tick 0, `MatchSetup.depot_start`, to see a super wave at once).
 `tools/shot.sh <scene> <frames> <out.png> -- <those args>` forwards them (`PL_SHOT_RES=1920x1080` sets the window size; the movie
 writer still writes the 1920x1080 project viewport, so an ultrawide image has to be rendered in a SubViewport of that size). Without `--seed` the match seed comes from the clock
 (view side; the seed is not logged anywhere yet).

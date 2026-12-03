@@ -88,6 +88,7 @@ var _maps: Array[Dictionary] = []   # MapMath.map_choices of duel.json
 var _opponent: String = "normal"
 var _teams: String = "3v3"        # Mode Match: Teams (`NvN`, MatchTeams); 1v1 = one seat per team
 var _waves: String = "normal"     # Mode Match: the waves profile of the next match (start panel Waves option, --waves=, `duel.json` `default_waves`)
+var _depot_start: int = -1        # --hold-depots=0|1: that team holds every depot from tick 0 (MatchSetup.depot_start; review aid)
 var _waves_arg: String = ""       # --waves= given: it is the start panel's entry
 var _skirmish: bool = false       # Mode: Skirmish (start panel / --mode=skirmish): MatchSetup.skirmish, no lanes match
 var _range: String = RangePresets.DEFAULT   # the engagement-range preset of the next match (start panel Range option, --range=)
@@ -353,6 +354,8 @@ func _parse_args() -> bool:
 				_skirmish = arg.substr(7) == "skirmish"
 			else:
 				_cli_problems.append("unknown mode '%s' (duel, match or skirmish)" % arg.substr(7))
+		elif arg.begins_with("--hold-depots="):
+			_depot_start = int(arg.substr(14)) if arg.substr(14) in ["0", "1"] else -1
 		elif arg.begins_with("--waves="):
 			if MatchRules.wave_profile_ids(_db.rules("match")).has(arg.substr(8)):
 				_waves_arg = arg.substr(8)
@@ -547,6 +550,7 @@ func _make_setup(p_seed: int = 0) -> MatchSetup:
 	setup.reverse_steer_inverted_override = _reverse_override
 	setup.range_preset = _range
 	setup.waves = _waves
+	setup.depot_start = _depot_start
 	if Opponent.is_none(_opponent):
 		setup.seats.resize(1)   # opponent `none`: a one-seat match, nobody on the other side
 	return setup
