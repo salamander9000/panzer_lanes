@@ -307,7 +307,11 @@ func test_the_reticle_keepout_covers_the_ring_and_the_prediction_text_and_is_emp
 	var keep := hud.reticle_keepout()
 	assert_true(keep.has_area())
 	assert_true(keep.has_point(hud._reticle_screen), "the cross")
-	assert_true(keep.has_point(hud._reticle_screen + Vector2(float(_db.view("hud")["reticle"]["text_dx_px"]) + 100.0, 0.0)), "the result text")
+	var in_text := hud._reticle_screen + Vector2(float(_db.view("hud")["reticle"]["text_dx_px"]) + 100.0, 0.0)
+	assert_false(keep.has_point(in_text), "no result text without Alt (ADR 0048 amendment 2026-12-03): the keep-out is only the ring and the range")
+	hud.stats_forced = true   # Alt held: the readout is drawn before the range
+	assert_true(hud.reticle_keepout().has_point(in_text), "the result text")
+	hud.stats_forced = false
 	hud._mag_w = 30.0   # a magazine number to the left of the ring
 	var rr: Dictionary = _db.view("hud")["reload_ring"]
 	assert_true(hud.reticle_keepout().has_point(hud._reticle_screen - Vector2(float(rr["radius_px"]) + float(rr["mag_dx_px"]) + 20.0, 0.0)), "the magazine number")

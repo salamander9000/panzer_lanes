@@ -27,7 +27,7 @@ extends Node3D
 ## pz4g), so `gun=kwk37_l24` alone gives the stock configuration with it; a kit / engine-only arg is merged over the entry
 ## ([method SandboxSettings.set_loadout_arg]); the match composes the tank from it ([TankDef.compose]),
 ## so reticle, aim line, outline and range all use the equipped gun (muzzle = the composed barrel length).
-## `--spread-preview=line|band` sets the aim line's display ("Line + %" or "Band", [SpreadPreview]); `--aim-at=x,z` fixes the aim point (and the HUD cursor) on a map point in follow camera, `--bloom-deg=N` gives the
+## `--spread-preview=` is obsolete and ignored (the spread band is always drawn, the percent readout shows on Alt; ADR 0048 amendment 2026-12-03); `--aim-at=x,z` fixes the aim point (and the HUD cursor) on a map point in follow camera, `--bloom-deg=N` gives the
 ## player's gun that much dispersion bloom after the start (screenshots; it decays as usual).
 ## `--player-at=x,z[,heading_deg]` / `--target-at=...` put a tank somewhere else after the start (playtests and screenshots,
 ## e.g. a target behind a low wall; the turret follows the heading; not a rule, a placement like `--ff`). `--demo` drives toward the target (until `demo_gap_m`),
@@ -280,8 +280,6 @@ func _ready() -> void:
 	_pause_menu.scheme_changed.connect(func(i: int) -> void: _set_scheme(i as PlayerController.Scheme))
 	_pause_menu.camera_changed.connect(func(i: int) -> void: _set_camera_mode(i as CameraRig.Mode))
 	_pause_menu.reverse_inverted_changed.connect(_on_reverse_changed)
-	_pause_menu.set_spread_presets(_cfg["hud"]["spread_preview"]["presets"])
-	_pause_menu.spread_preview_changed.connect(_on_spread_preview_changed)
 	_pause_menu.hp_bars_changed.connect(func(on: bool) -> void: _set_hp_bars(on, true))
 	_pause_menu.threat_cue_changed.connect(func(on: bool) -> void: _set_threat_cue(on, true))
 	_pause_menu.armour_outline_changed.connect(func(on: bool) -> void: _set_armour_outline(on, true))
@@ -386,10 +384,7 @@ func _parse_args() -> bool:
 		elif arg.begins_with("--target-at="):
 			_place_arg[1] = _parse_place(arg.substr(12))
 		elif arg.begins_with("--spread-preview="):
-			if SpreadPreview.is_valid(arg.substr(17)):
-				_hud.spread_mode = arg.substr(17).to_lower()
-			else:
-				_cli_problems.append("unknown spread preview mode '%s'" % arg.substr(17))
+			print("--spread-preview is obsolete: the spread band is always drawn (ADR 0048 amendment 2026-12-03); ignored")
 		elif arg.begins_with("--hp-bars="):
 			_set_hp_bars(parse_on_off(arg.substr(10), _hp_bars_on), false)
 		elif arg.begins_with("--threat-cue="):
@@ -833,7 +828,6 @@ func _pause() -> void:
 	_phase = Phase.PAUSED
 	_pause_menu.sync(int(_player.scheme), int(_cam.mode), _match.defs[_player_id].reverse_steer_inverted,
 		_match.seed_value, _opponent)
-	_pause_menu.sync_spread(_hud.spread_mode)
 	_pause_menu.set_range_preset(_range)
 	_pause_menu.sync_readability(_hp_bars_on, _hud.threat_cue_on, _armour_outline_on)
 	_pause_menu.sync_aim_leash(_leash_on)
@@ -867,11 +861,6 @@ func _set_camera_mode(m: CameraRig.Mode) -> void:
 func _on_reverse_changed(on: bool) -> void:
 	_reverse_override = 1 if on else 0
 	_start_match()
-
-
-func _on_spread_preview_changed(mode: String) -> void:
-	_hud.spread_mode = mode
-	_hud.show_toast("Spread preview: %s" % mode)
 
 
 func _on_opponent_changed(opponent: String) -> void:

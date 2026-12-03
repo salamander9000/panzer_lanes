@@ -12,8 +12,6 @@ signal restart_requested
 signal scheme_changed(index: int)
 signal camera_changed(index: int)
 signal reverse_inverted_changed(on: bool)
-## The spread preview mode picked (a [SpreadPreview] mode text; view only, no restart).
-signal spread_preview_changed(mode: String)
 ## The HP bars over the tanks switched (view only, no restart; ADR 0048). Saved by the duel ([UserSettings]).
 signal hp_bars_changed(on: bool)
 ## The threat arrowheads round the own tank switched (view only, default off). Saved by the duel.
@@ -31,8 +29,6 @@ signal quit_requested
 var _scheme: OptionButton = OptionButton.new()
 var _camera: OptionButton = OptionButton.new()
 var _reverse: CheckButton = CheckButton.new()
-var _spread: OptionButton = OptionButton.new()
-var _spread_modes: Array[String] = []   # the mode text of each entry of _spread
 var _hp_bars: CheckButton = CheckButton.new()
 var _threat: CheckButton = CheckButton.new()
 var _outline: CheckButton = CheckButton.new()
@@ -116,8 +112,6 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	_reverse.toggled.connect(func(on: bool) -> void: reverse_inverted_changed.emit(on))
 	box.add_child(_reverse)
 	_section(box, "Aim and readability")
-	_spread.item_selected.connect(func(i: int) -> void: spread_preview_changed.emit(_spread_modes[i]))
-	box.add_child(_spread)
 	_hp_bars.text = "HP bars over tanks"
 	_hp_bars.toggled.connect(func(on: bool) -> void: hp_bars_changed.emit(on))
 	box.add_child(_hp_bars)
@@ -233,24 +227,10 @@ func _fit() -> void:
 	position = Vector2(UiPixels.snap((vp.x - total.x) * 0.5, s), UiPixels.snap(float(_safe["safe_px"]) + (band - total.y) * 0.5, s))
 
 
-## Fills the spread preview choice from `hud.json` `spread_preview.presets` (entries `{mode, label}`).
 ## The match's range preset for the loadout readouts (ranges and sights, ADR 0045).
 func set_range_preset(preset: String) -> void:
 	if _sandbox != null:
 		_sandbox.set_range_preset(preset)
-
-
-func set_spread_presets(presets: Array) -> void:
-	_spread.clear()
-	_spread_modes.clear()
-	for p: Dictionary in presets:
-		_spread.add_item("Spread preview: %s" % str(p["label"]))
-		_spread_modes.append(str(p["mode"]))
-
-
-## Shows the spread preview [param mode] in its choice (no signal); a mode that is not one of the presets selects none.
-func sync_spread(mode: String) -> void:
-	_spread.select(_spread_modes.find(mode))
 
 
 ## Shows the HP bars, threat cue and armour outline switches in their controls (no signal).

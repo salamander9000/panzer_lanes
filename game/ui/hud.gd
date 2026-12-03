@@ -35,9 +35,6 @@ var match_bots: Dictionary = {}
 var os_cursor_dot: bool = false
 ## True keeps the Alt plates on without the key (`--show-stats`, for screenshots).
 var stats_forced: bool = false
-## How the shot is shown along the aim line: a [SpreadPreview] mode, `line` or `band` (`hud.json` `spread_preview.mode` at start; the
-## pause menu and `--spread-preview` set it; kept across matches in the session).
-var spread_mode: String = "line"
 ## Screen position the HUD uses instead of the mouse for the cursor / reload ring (`Vector2.INF` = the real mouse): the duel
 ## sets it to the leashed aim cursor every frame ([AimLeash], ADR 0048) and to a fixed point for screenshots (`--aim-at`).
 var cursor_override: Vector2 = Vector2.INF
@@ -48,10 +45,12 @@ var hp_bars_on: bool = true
 var threat_cue_on: bool = true
 
 var _cull: PreviewCull = null     # the obstacles near the shot preview's rays (a big map has hundreds)
+## How many band quads the last aim-line draw filled (the band is drawn wherever the aim line is: ADR 0048 amendment 2026-12-03; 0 = no line).
+var band_quads_drawn: int = 0
 var _spread: Dictionary = {}       # the last SpreadPreview.sample of the frame ({} while there is no aim line)
 var _spread_at_ms: int = 0         # ... and when (wall clock; view only)
 var _spread_key: Array = []        # what _spread was sampled for: tick, aim point, turret, bloom
-var _aim_text: String = ""         # the number of the predicted result at the reticle (mode line), "" = none
+var _aim_text: String = ""         # the number of the predicted result at the reticle (shown on Alt only), "" = none
 var _aim_text_color: Color = Color.WHITE
 var _aim_key: Vector3i = Vector3i(-1, 0, 0)   # what _aim_text was built for (result index, percent, damage): rebuilt only on a change
 var _aim_text_w: float = 0.0
@@ -125,7 +124,6 @@ func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary, ability_keys: 
 	_db = db
 	_cfg = hud_cfg
 	_tank_cfg = tank_cfg
-	spread_mode = String((hud_cfg["spread_preview"] as Dictionary)["mode"])
 	threat_cue_on = bool((hud_cfg["threat_cue"] as Dictionary)["default_on"])
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -476,6 +474,12 @@ func stats_wanted() -> bool:
 	return active and _match != null and not menu_open and (stats_forced or Input.is_action_pressed(&"show_stats"))
 
 
+## True while the predicted-result readout ("PEN 118 % · 96", "clear 80 %") is drawn at the reticle: `hud.json` `spread_preview.readout`
+## `alt` and the Alt key held ([method stats_wanted]); never with `off` (ADR 0048 amendment 2026-12-03). The band itself is always drawn.
+func readout_wanted() -> bool:
+	return SpreadPreview.readout_shown(str((_cfg["spread_preview"] as Dictionary).get("readout", SpreadPreview.READOUT_DEFAULT)), stats_wanted())
+
+
 func _process(delta: float) -> void:
 	_blind.visible = active and _match != null
 	crew_menu.visible = active and not menu_open and _match != null
@@ -614,8 +618,8 @@ func _screen_run(pts: Array[Vector3], from: int, to: int, shift: Vector3) -> Pac
 ## no visible enemy; ADR 0048), normal up to the aim point and fainter beyond it, ending in a landing ring (where the shell comes down or hits) or,
 ## when a house stops it short of the aim point (a wreck or an ally does not, ADR 0043), a red X. A partly obstructed cone (some of the sampled
 ## rays are blocked) adds a ring mark where the nearest blocked ray ends and a dashed segment of the obstruction colour on
-## the line. Mode `band` adds the band under the line and puts the number at its far end; mode `line` leaves the number to the
-## reticle. The spread circle of the gun's present dispersion goes at the aim point. View only: the path, the block rule, the
+## the line. The band (the cone's width in the result colour) is always drawn under the line; the number is the reticle's, and only
+## while Alt is held ([method readout_wanted]). The spread circle of the gun's present dispersion goes at the aim point. View only: the path, the block rule, the
 ## armour result and the dispersion cones are all the sim's ([ShotPreview], [Armour], [Gun], [Ballistics]).
 func _draw_aim_line(own: TankState) -> void:
 	# Everything the tank state feeds in (pos, turret_yaw, ...) changes only on a sim tick, so the tick covers it. Rules toggled while paused (the
@@ -657,10 +661,9 @@ func _draw_aim_line(own: TankState) -> void:
 	var split: int = int(pv["aim_index"])
 	if split < 0:
 		split = path.size() - 1
-	if spread_mode == "band":
-		var fill := col
-		fill.a = float(sc["band_alpha"])
-		_draw_spread_band(own, path, split, shift, fill)
+	var fill := col
+	fill.a = float(sc["band_alpha"])
+	_draw_spread_band(own, path, split, shift, fill)
 	var near := _screen_run(path, 0, split, shift)
 	if near.size() >= 2:
 		draw_polyline(near, col, width, true)
@@ -681,17 +684,6 @@ func _draw_aim_line(own: TankState) -> void:
 			draw_circle(end, float(c["landing_line_px"]), col)
 	if partial:
 		_draw_obstruction(own, path, shift)
-	if spread_mode == "band":
-		var at := _cam.screen_of(path[split] + shift)
-		if at != Vector2.INF:
-			var w := float(sc["text_w_px"])
-			if _aim_text != "":
-				_text(at + Vector2(-w * 0.5, float(sc["band_text_dy_px"])), _aim_text, int(sc["band_text_size"]), col,
-					HORIZONTAL_ALIGNMENT_CENTER, w)
-			if _clear_text != "":
-				_text(at + Vector2(-w * 0.5, float(sc["band_text_dy_px"]) - float(sc["band_text_size"]) - 2.0),
-					_clear_text, int(sc["clear_text_size"]), ViewUtil.color(sc["obstruction_color"]),
-					HORIZONTAL_ALIGNMENT_CENTER, w)
 	if own.def.gun.is_ground_aimed():
 		_draw_artillery(own, pv, shift)
 	else:
@@ -800,7 +792,7 @@ func _spread_sample(own: TankState, pv: Dictionary) -> Dictionary:
 	return SpreadPreview.sample(_preview_view(own, Gun.cone_rad(own)), own, pv, _match.rules, _cfg["spread_preview"])
 
 
-## Mode `band`: quads along the path up to [param split], as wide as the yaw cone at each point ([method SpreadPreview.band]),
+## The band: quads along the path up to [param split], as wide as the yaw cone at each point ([method SpreadPreview.band]),
 ## filled with [param fill] (the predicted result's colour at the band's opacity).
 func _draw_spread_band(own: TankState, path: Array[Vector3], split: int, shift: Vector3, fill: Color) -> void:
 	var sc: Dictionary = _cfg["spread_preview"]
@@ -808,12 +800,17 @@ func _draw_spread_band(own: TankState, path: Array[Vector3], split: int, shift: 
 			float(sc["band_min_half_m"]), 0, split)
 	var left: Array[Vector3] = b["left"]
 	var right: Array[Vector3] = b["right"]
+	band_quads_drawn = 0
 	for i in range(left.size() - 1):
 		var q := PackedVector2Array([_cam.screen_of(left[i] + shift), _cam.screen_of(left[i + 1] + shift),
 			_cam.screen_of(right[i + 1] + shift), _cam.screen_of(right[i] + shift)])
 		if q.has(Vector2.INF):
 			continue
+		var area := (q[0].cross(q[1]) + q[1].cross(q[2]) + q[2].cross(q[3]) + q[3].cross(q[0])) * 0.5
+		if absf(area) < 0.01:   # a zero-length segment (the path's first points can coincide): Godot cannot triangulate it
+			continue
 		draw_colored_polygon(q, fill)
+		band_quads_drawn += 1
 
 
 ## The current dispersion at the aim point: an ellipse on the ground, half-width `distance x tan(yaw cone)` across the line
@@ -890,7 +887,8 @@ func _draw_reticle(own: TankState) -> void:
 	var sc: Dictionary = _cfg["spread_preview"]
 	var x := reticle_at.x + float(r["text_dx_px"])
 	var y := reticle_at.y + float(r["text_dy_px"])
-	if spread_mode == "line" and _aim_text != "":
+	var readout := readout_wanted()
+	if readout and _aim_text != "":
 		_text(Vector2(x, y), _aim_text, int(sc["text_size"]), _aim_text_color)
 		x += _aim_text_w + float(r["text_gap_px"])
 	if not third_person:
@@ -904,7 +902,7 @@ func _draw_reticle(own: TankState) -> void:
 			var flight := ArtyView.flight_text(float(_pv.get("time_of_flight_s", 0.0)), str((_cfg["artillery"] as Dictionary)["flight_format"]))
 			if flight != "":
 				_text(Vector2(x + _range_w + float(r["text_gap_px"]), y), flight, int(r["range_text_size"]), skin.color("text_dim"))
-	if spread_mode == "line" and _clear_text != "":
+	if readout and _clear_text != "":
 		_text(Vector2(reticle_at.x + float(r["text_dx_px"]), y + float(sc["clear_text_size"]) + 4.0), _clear_text, int(sc["clear_text_size"]),
 				skin.color("text_dim"))
 	_draw_reload(own, reticle_at, skin)
@@ -1278,7 +1276,7 @@ func reticle_keepout() -> Rect2:
 	var r: Dictionary = _cfg["reticle"]
 	var rr: float = float((_cfg["reload_ring"] as Dictionary)["radius_px"]) + 8.0
 	var left := rr + (_mag_w + float((_cfg["reload_ring"] as Dictionary)["mag_dx_px"]) if _mag_w > 0.0 else 0.0)
-	var right := 6.0 + float(r["text_dx_px"]) + _aim_text_w + _range_w + float(r["text_gap_px"])
+	var right := 6.0 + float(r["text_dx_px"]) + (_aim_text_w if readout_wanted() else 0.0) + _range_w + float(r["text_gap_px"])
 	return Rect2(_reticle_screen - Vector2(left, rr), Vector2(left + right, rr * 2.0))
 
 

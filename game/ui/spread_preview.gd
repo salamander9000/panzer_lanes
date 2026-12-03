@@ -7,22 +7,29 @@ extends RefCounted
 ## an unseen enemy is absent) and answers: which share of the cone reaches the aim point and where does the first blocked ray end.
 ## It also turns the sim's predicted armour result ([ShotPreview.predict_any]: a tank, a wave vehicle or a structure) into the line colour and the number text.
 ##
-## **Modes** (`spread_preview.mode`): `line` ("Line + %": the aim line coloured by the predicted result, the number at the
-## reticle) and `band` ("Band": a translucent band along the path, as wide as the yaw cone at each point, in the result colour, the
-## number at its far end). Both mark a partly obstructed cone with a warning mark and a dashed segment on the line.
+## **Display** (ADR 0048 amendment 2026-12-03): the aim line in the predicted result's colour with a translucent **band** along the path,
+## as wide as the yaw cone at each point, always drawn; a partly obstructed cone adds a warning mark and a dashed segment on the line. The
+## percent readout ([method result_text], the clear share) is not shown by default: only at the reticle while Alt is held
+## (`spread_preview.readout` = `alt`; `off` never shows it).
 ##
 ## **Sampling**: `yaw_rays` x `vertical_rays` rays on an even grid over the cone (both ends included: `-1 .. +1` times the cone;
 ## the vertical count is made odd so the middle row is the zero elevation error). A ray is blocked by the same rule as the aim line
 ## ([method ShotPreview.preview]: a high or low obstacle or an ally stops it more than `path_margin_m` short of the aim
 ## distance).
 
-## The names `spread_preview.mode` may take.
-const MODES: Array[String] = ["line", "band"]
+## The values `spread_preview.readout` may take: `alt` (the readout shows while Alt is held), `off` (never).
+const READOUTS: Array[String] = ["alt", "off"]
+## The readout setting an unknown value falls back to.
+const READOUT_DEFAULT: String = "alt"
 
 
-## True when [param mode] is one of [constant MODES] (case-insensitive).
-static func is_valid(mode: String) -> bool:
-	return MODES.has(mode.to_lower().strip_edges())
+## True when the percent readout is drawn: [param readout] is `alt` and [param alt_held]. An unknown value counts as `alt`
+## ([constant READOUT_DEFAULT]); `off` never shows it.
+static func readout_shown(readout: String, alt_held: bool) -> bool:
+	var r := readout.to_lower().strip_edges()
+	if not READOUTS.has(r):
+		r = READOUT_DEFAULT
+	return r == "alt" and alt_held
 
 
 ## The samples of the cone of [param shooter] aiming at [param aim_point]; [param pv] is its [method ShotPreview.preview] (taken

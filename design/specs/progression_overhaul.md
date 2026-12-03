@@ -100,7 +100,7 @@ tank class that bigger guns reduce.
   `ricochet_deg`) stays.
 - **One conditional rng draw** per AP / HEAT front hit, only when the chance is above 0 (no draw at 0, so existing
   seeds and hashes stay valid while the feature is off).
-- Everything that predicts a hit result shows or weighs the chance: the aim readout ("12 % bounce"), Alt plates,
+- Everything that predicts a hit result shows or weighs the chance: the aim readout ("12 % bounce") (shown with the Alt readout since the spread preview is band-only, ADR 0048 amendment 2026-12-03), Alt plates,
   threat cue, armour outline, and the bots (expected damage x (1 - chance) instead of refusing a predicted ricochet).
 - **Brace** (heavy Q): **+25 ricochet points for 4 s** (replaces today's "partial hits -25 %").
 

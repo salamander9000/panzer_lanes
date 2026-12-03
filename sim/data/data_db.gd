@@ -743,8 +743,7 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"min_semi_axis_m": "nonneg",
 	},
 	"spread_preview": {
-		"mode": "enum:line|band",
-		"presets": "arr",   # {mode, label} entries (the pause menu)
+		"readout": "enum:alt|off",   # the percent readout at the reticle: only while Alt is held, or never (ADR 0048 amendment)
 		"yaw_rays": "int+",
 		"vertical_rays": "int+",
 		"resample_ms": "nonneg",
@@ -775,8 +774,6 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"text_size": "pos",
 		"text_w_px": "pos",
 		"clear_text_size": "pos",
-		"band_text_size": "pos",
-		"band_text_dy_px": "float",
 	},
 	"cursor": {
 		"mode": "enum:custom_visible|confined_hidden",

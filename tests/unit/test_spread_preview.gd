@@ -1,6 +1,6 @@
 extends GutTest
 ## SpreadPreview (game/ui/spread_preview.gd): the deterministic sample of the dispersion cone along the aim line (edge rays,
-## fan, clear share, status), the band geometry and the mode text. Fixture tanks / map from SimTestUtil: `t_med` (muzzle
+## fan, clear share, status), the band geometry, the readout rule (Alt only) and the HUD's always-on band. Fixture tanks / map from SimTestUtil: `t_med` (muzzle
 ## height 2 m), map `m_test` (north is -z; a tank at heading 0 looks toward -z), a gun with a 2 degree cone.
 
 const CFG: Dictionary = {"yaw_rays": 11, "vertical_rays": 3}
@@ -189,12 +189,14 @@ func test_band_half_width_is_distance_times_tan_cone() -> void:
 	assert_eq((part["left"] as Array).size(), 2, "the range is clamped to the path")
 
 
-func test_mode_validation() -> void:
-	assert_true(SpreadPreview.is_valid("line"))
-	assert_true(SpreadPreview.is_valid("BAND"))
-	assert_false(SpreadPreview.is_valid("cone"))
-	assert_false(SpreadPreview.is_valid("risk+chance"))
-	assert_false(SpreadPreview.is_valid(""))
+func test_readout_shown_only_with_alt_unless_off() -> void:
+	assert_false(SpreadPreview.readout_shown("alt", false), "no Alt: no number")
+	assert_true(SpreadPreview.readout_shown("alt", true), "Alt held: the number")
+	assert_false(SpreadPreview.readout_shown("off", true), "off: never, even with Alt")
+	assert_false(SpreadPreview.readout_shown("off", false))
+	assert_true(SpreadPreview.readout_shown("ALT ", true), "case / spaces forgiven")
+	assert_true(SpreadPreview.readout_shown("bogus", true), "an unknown value falls back to alt")
+	assert_false(SpreadPreview.readout_shown("bogus", false))
 
 
 func _colors() -> Dictionary:
@@ -257,38 +259,87 @@ func test_the_real_data_is_valid() -> void:
 	var db := DataDB.new()
 	assert_eq(db.load_dir("res://data"), PackedStringArray())
 	var c: Dictionary = db.view("hud")["spread_preview"]
-	assert_true(SpreadPreview.is_valid(String(c["mode"])), "the default mode")
-	assert_eq(c["mode"], "line", "the default is Line + %")
+	assert_true(SpreadPreview.READOUTS.has(String(c["readout"])), "readout is a known value")
+	assert_eq(c["readout"], "alt", "the number shows on Alt by default")
+	assert_false(c.has("mode"), "the Line + % variant is gone")
+	assert_false(c.has("presets"), "no pause-menu variants")
+	assert_false(c.has("band_text_size"))
 	assert_between(int(c["yaw_rays"]), 9, 15)
-	assert_eq((c["presets"] as Array).size(), 2)
-	for p: Dictionary in c["presets"]:
-		assert_true(SpreadPreview.is_valid(String(p["mode"])), str(p["mode"]))
-		assert_ne(String(p["label"]), "")
-	assert_eq((c["presets"] as Array)[0]["label"], "Line + %")
-	assert_eq((c["presets"] as Array)[1]["label"], "Band")
+	assert_gt(float(c["band_alpha"]), 0.0)
+
+
+func test_a_bad_readout_value_is_a_data_error() -> void:
+	var bad: PackedStringArray = EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
+		files["view/hud.json"]["spread_preview"]["readout"] = "always")["errors"]
+	assert_true(" ".join(bad).contains("readout"), "readout 'always' is reported: " + str(bad))
+	var missing: PackedStringArray = EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
+		(files["view/hud.json"]["spread_preview"] as Dictionary).erase("readout"))["errors"]
+	assert_true(" ".join(missing).contains("readout"), "a missing readout is reported: " + str(missing))
 
 
 # --- the HUD and the pause menu -------------------------------------------------------------------------------------------
 
-func test_hud_draws_every_mode_and_the_pause_menu_sets_it() -> void:
+func _duel_in_fight() -> Node:
 	var duel: Node = autofree(load("res://game/duel/duel.tscn").instantiate())
 	add_child(duel)
 	await get_tree().process_frame
 	duel._on_start_requested("pz4h", "m4_75", "headon", "still")
 	duel.cursor_override = duel.get_viewport().get_visible_rect().size * 0.5
 	duel._hud.size = Vector2(1920, 1080)
+	return duel
+
+
+func _draw_frame(duel: Node) -> void:
+	duel._render(0.0, 0.0)
+	duel._hud.queue_redraw()
+	await get_tree().process_frame
+
+
+func test_hud_always_draws_the_band_and_the_menu_has_no_spread_option() -> void:
+	var duel: Node = await _duel_in_fight()
 	var hud: Hud = duel._hud
-	for p: Dictionary in hud._cfg["spread_preview"]["presets"]:
-		duel._pause_menu.spread_preview_changed.emit(p["mode"])   # the menu's signal, as an OptionButton pick emits it
-		assert_eq(hud.spread_mode, p["mode"])
-		duel._render(0.0, 0.0)
-		hud.queue_redraw()
-		await get_tree().process_frame
-		assert_false(hud._spread.is_empty(), "both options need the fan sample: " + p["mode"])
+	await _draw_frame(duel)
+	assert_false(hud._spread.is_empty(), "the fan sample is taken")
+	assert_gt(hud.band_quads_drawn, 0, "the band is drawn with the aim line, no setting needed")
+	assert_false(hud.get("spread_mode") != null, "no spread mode var")
+	var menu: Node = duel._pause_menu
+	assert_false(menu.has_signal("spread_preview_changed"), "no spread signal")
+	assert_false(menu.has_method("set_spread_presets"))
+	assert_false(menu.has_method("sync_spread"))
+	assert_null(menu.get("_spread"), "no spread option button")
 	duel._pause()
-	assert_eq(duel._pause_menu._spread_modes[duel._pause_menu._spread.selected], hud.spread_mode, "the menu shows the current mode")
 	duel._start_match()
-	assert_eq(hud.spread_mode, hud._cfg["spread_preview"]["presets"][-1]["mode"], "kept across restarts")
+	await _draw_frame(duel)
+	assert_gt(hud.band_quads_drawn, 0, "still drawn after a restart")
+
+
+func test_the_band_follows_the_aim_line_to_other_aim_points() -> void:
+	var duel: Node = await _duel_in_fight()
+	var hud: Hud = duel._hud
+	var mid: Vector2 = duel.get_viewport().get_visible_rect().size * 0.5
+	for off: Vector2 in [Vector2(0, 0), Vector2(120, -60), Vector2(-150, 90)]:
+		duel.cursor_override = mid + off
+		await _draw_frame(duel)
+		assert_gt(hud.band_quads_drawn, 0, "band with the cursor %s off centre" % str(off))
+
+
+func test_readout_text_only_with_alt() -> void:
+	var duel: Node = await _duel_in_fight()
+	var hud: Hud = duel._hud
+	await _draw_frame(duel)
+	hud._cfg = hud._cfg.duplicate(true)   # the loaded view data is read-only
+	assert_false(hud.stats_forced)
+	assert_false(hud.readout_wanted(), "no Alt: the percent readout is not shown")
+	hud.stats_forced = true
+	assert_true(hud.readout_wanted(), "Alt held: shown at the reticle")
+	hud._cfg["spread_preview"]["readout"] = "off"
+	assert_false(hud.readout_wanted(), "off: never, even with Alt")
+	hud._cfg["spread_preview"]["readout"] = "garbage"
+	assert_true(hud.readout_wanted(), "an unknown value falls back to alt")
+	hud._cfg["spread_preview"]["readout"] = "alt"
+	hud.menu_open = true
+	assert_false(hud.readout_wanted(), "a menu open hides it like the other Alt detail")
+	hud.menu_open = false
 
 
 ## Best (smallest) time in ms of one call of [param f] over [param reps] rounds of [param n] calls: the minimum drops the load spikes of a
