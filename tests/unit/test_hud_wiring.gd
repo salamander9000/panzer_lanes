@@ -83,10 +83,12 @@ func test_the_aim_text_is_rebuilt_only_when_what_it_shows_changed() -> void:
 	var hud: Hud = duel._hud
 	var pen := {"hit": true, "result": "pen", "r": 1.18, "damage": 96}
 	var a := hud._aim_key_of(pen)
-	assert_eq(a, Vector3i(0, 118, 96))
+	assert_eq(a, Vector4i(0, 118, 96, 0))
 	assert_eq(hud._aim_key_of({"hit": true, "result": "pen", "r": 1.181, "damage": 96}), a, "the same rounded numbers: the same key")
 	assert_ne(hud._aim_key_of({"hit": true, "result": "partial", "r": 0.8, "damage": 54}), a)
-	assert_eq(hud._aim_key_of({"hit": false}), Vector3i(-1, 0, 0))
+	assert_ne(hud._aim_key_of({"hit": true, "result": "pen", "r": 1.18, "damage": 96, "ricochet_chance": 0.12}), a, "a bounce chance rebuilds the text")
+	assert_eq(hud._aim_key_of({"hit": true, "result": "pen", "r": 1.18, "damage": 96, "ricochet_chance": 0.0}), a, "no chance: the key of before")
+	assert_eq(hud._aim_key_of({"hit": false}), Vector4i(-1, 0, 0, 0))
 
 
 func test_the_edge_arrow_distance_text_is_cached_per_metre() -> void:

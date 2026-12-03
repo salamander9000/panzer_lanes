@@ -359,6 +359,22 @@ carry the resolved loadout (`hull` / `ammo` empty = step 1 / default round).
   off, no refusals over a duel, blinded bot loses a far target, crew pick preference, round-robin ranks and caps),
   `tests/unit/test_batch.gd` (option parsing, off = old lines, metrics, determinism, tally).
 
+### Bots and the ricochet chance (progression overhaul step 2)
+
+[Progression overhaul](progression_overhaul.md#bots) is the rule; as built in `sim/ai/`:
+
+- **Scoring.** `DuelBot._evaluate` and `_with_lob` read `ricochet_chance` from `Armour.expected_vs_tank` / `expected` (the target's class, items and Brace) and set
+  `hit_dmg = damage x (1 - ricochet_chance)`, `dmg = hit_dmg x chance`; the result dictionary also carries `ricochet_chance`. `result` is still the plate's geometric result.
+  The fire gate (`min_fire_dmg_frac` / `he_min_fire_dmg_frac` x base damage), `_best_frac` (flank trigger) and the flank gain compare the weighted value; the enemy's damage on me
+  (`damage_at_offset`, the angling search) is weighted by my chance (class, items, my Brace on `_self_ghost`).
+- **Gate.** A predicted geometric `ricochet` is refused as before (`fire_block` `result`); a chance bounce is no refusal by itself, only the lower weighted damage against the gate. At
+  the shipped gate (0.12) and the 0.45 cap nothing is refused by the chance alone. Wave-unit guns (`bot_unit_gun.gd`) score structures and units, which never bounce: unchanged.
+- **What it sees.** The chance comes from the prediction functions, no rng. The visible enemy's Brace points are copied onto its ghost (`DuelBot._see_target_mods`, only while in sight; out of sight the last seen value stays).
+- **`front_threat`** (`BotAbilities`, Brace): the nearest visible enemy in fire range, within `front_arc_deg` either side of the bot's own hull heading, and the bot hit within
+  `recent_s` or an enemy in sight seen firing within `recent_s` (`Picture.ticks_since_flash`). Rule: `{"when": "front_threat", "recent_s": 2.0, "front_arc_deg": 35}` (estimated).
+- **Off = unchanged.** Without the chance keys `hit_dmg` is multiplied by 1.0: both stagger hashes and `GOLDEN_SPREAD_ZERO_HASH` stay.
+- Tests: `tests/sim/test_bot_ricochet_chance.gd` (value `damage x (1 - chance)`, the foe's Brace, the ghost, geometric still refused, the gate fires / refuses by weighted damage, the flank score, off = plain damage, `front_threat` in / out of the arc, range, recent flash / hit).
+
 ### Sandbox bots (2.6 behaviour)
 
 *Hull-down and low-wall cover were removed by [ADR 0032](../decisions/0032-readable-damage-curve-no-hull-down.md): see [Bots without hull-down](#bots-without-hull-down-adr-0032-2026-11-30).*

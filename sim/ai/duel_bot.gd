@@ -893,20 +893,26 @@ func _push_goal(me: TankState, enemy: TankState) -> Vector2:
 # --- aiming and firing -----------------------------------------------------------------------------------------
 
 ## Expected result of firing from [param shooter_pos] at the hull centre of [param target] under the hull-target rule
-## (ADR 0015): `{dmg, hit_dmg, chance, result, part, face}`. The shell is aimed at the hull. `dmg` is the expected damage: the
-## damage of the hit times `chance`, the share of shots that can hit at all ([method ShellAim.hit_chance]); it is 0 on a miss or
-## a ricochet. `hit_dmg` is the damage of one hit: the fire gate and the flank scoring use it (like with like: the enemy's
-## damage on me is per hit too), `dmg` is for reading and tests. Callers pass the muzzle as [param shooter_pos] where it is the
+## (ADR 0015): `{dmg, hit_dmg, chance, ricochet_chance, result, part, face}`. The shell is aimed at the hull. `ricochet_chance`
+## (0..1) is the target's chance to bounce the shell off its front ([method Armour.expected_vs_tank]: its class, items and Brace,
+## all on the HUD; 0 with the feature off). `hit_dmg` is the damage of one hit **weighted by the bounce chance**,
+## `damage x (1 - ricochet_chance)` (the damage if it does not bounce, times the share that does not): the fire gate and the
+## flank scoring use it (like with like: the enemy's damage on me is per hit too, weighted by my own chance). `dmg` is the
+## expected damage: `hit_dmg` times `chance`, the share of shots that can hit at all ([method ShellAim.hit_chance]); it is 0 on a miss
+## or a geometric ricochet. `result` stays the geometric result of the plate (`ricochet` = the angle rule, a sure bounce; the
+## chance bounce is no `result`). Callers pass the muzzle as [param shooter_pos] where it is the
 ## shot (the sim's distance); the flank scoring passes a planned hull position. With [param with_chance] false `chance` is 1 and
-## `dmg` = `hit_dmg` (the angling model compares armour only).
+## `dmg` = `hit_dmg` (the angling model compares armour and the bounce chance, not the hit chance).
 func _evaluate(shooter_pos: Vector2, target: TankState, rules: SimRules, gun: GunDef, with_chance: bool = true,
 		ammo: String = AMMO_KIND) -> Dictionary:
 	var sim_rules: SimRules = rules if with_chance else null
 	var e := Armour.expected_vs_tank(gun, shooter_pos, target, rules.armour, ammo, Vector2.INF, sim_rules)
 	if not e["hit"]:
-		return {"dmg": 0.0, "hit_dmg": 0.0, "chance": 0.0, "result": "miss", "part": "", "face": ""}
+		return {"dmg": 0.0, "hit_dmg": 0.0, "chance": 0.0, "ricochet_chance": 0.0, "result": "miss", "part": "", "face": ""}
 	var chance := float(e["hit_chance"])
-	return {"dmg": float(e["damage"]) * chance, "hit_dmg": float(e["damage"]), "chance": chance,
+	var bounce := float(e.get("ricochet_chance", 0.0))
+	var hit_dmg := float(e["damage"]) * (1.0 - bounce)
+	return {"dmg": hit_dmg * chance, "hit_dmg": hit_dmg, "chance": chance, "ricochet_chance": bounce,
 		"result": e["result"], "part": e["part"], "face": e["face"]}
 
 
@@ -916,11 +922,14 @@ func _evaluate(shooter_pos: Vector2, target: TankState, rules: SimRules, gun: Gu
 func _with_lob(ev: Dictionary, gun: GunDef, ghost: TankState, rules: SimRules) -> Dictionary:
 	if _arc_class.is_empty() or not bool(_lob.get("hits", false)) or str(_lob.get("face", "")) == "":
 		return ev
-	var e := Armour.expected(gun, float(_lob["reach"]), ghost.def, str(_lob["face"]), float(_lob["h"]), rules.armour, AMMO_KIND)
+	var e := Armour.expected(gun, float(_lob["reach"]), ghost.def, str(_lob["face"]), float(_lob["h"]), rules.armour, AMMO_KIND,
+			ghost.mods.ricochet_add)
 	var chance := float(ev["chance"])
+	var bounce := float(e.get("ricochet_chance", 0.0))
 	var out := ev.duplicate()
-	out["hit_dmg"] = float(e["damage"])
-	out["dmg"] = float(e["damage"]) * chance
+	out["hit_dmg"] = float(e["damage"]) * (1.0 - bounce)   # weighted by the bounce chance, as in _evaluate
+	out["dmg"] = float(out["hit_dmg"]) * chance
+	out["ricochet_chance"] = bounce
 	out["result"] = e["result"]
 	out["face"] = str(_lob["face"])
 	return out
@@ -935,6 +944,7 @@ func _with_lob(ev: Dictionary, gun: GunDef, ghost: TankState, rules: SimRules) -
 func _update_aim_choice(m: Match, me: TankState, ghost: TankState) -> void:
 	var p := profile
 	var gun := me.def.gun
+	_see_target_mods(m, ghost)
 	var ev := _evaluate(me.muzzle(), ghost, m.rules, gun)
 	if not _arc_class.is_empty():
 		_lob = _shot_from(me.pos, me.heading, ghost)
@@ -956,7 +966,16 @@ func _update_aim_choice(m: Match, me: TankState, ghost: TankState) -> void:
 	_aim_half_w = ghost.def.hull_width_m * 0.5
 
 
+## The target's Brace points (`mods.ricochet_add`) on its ghost, read from the real tank while it is in sight (a player sees it
+## only as the higher bounce chance on the enemy's Alt plate; no braced cue on enemy tanks yet, B-row in design/BUGS.md; out of
+## sight the last seen value stays). The items and the class are in the ghost's def already.
+func _see_target_mods(m: Match, ghost: TankState) -> void:
+	if _target != null and _target.visible_now:
+		ghost.mods.ricochet_add = m.state.tanks[_target.enemy_id].mods.ricochet_add
+
+
 func _prepare_self_ghost(me: TankState, enemy_est: Vector2) -> void:
+	_self_ghost.mods.ricochet_add = me.mods.ricochet_add   # my own Brace counts when the enemy's shot is scored
 	_self_ghost.pos = me.pos
 	_self_ghost.turret_yaw = SimMath.heading_of(enemy_est - me.pos)
 
@@ -1011,6 +1030,7 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 		return
 	_target.update_ghost(tick, p.extrapolate_max_s)
 	var ghost := _target.ghost
+	_see_target_mods(m, ghost)
 	_est = ghost.pos
 	var gun := me.def.gun
 	var pivot := me.pivot()
@@ -1085,8 +1105,9 @@ func _gunnery(m: Match, me: TankState, cmd: TankCommand, tick: int) -> void:
 		fire_block = &"short"
 		return
 	var ev := _with_lob(_evaluate(muzzle, ghost, m.rules, gun), gun, ghost, m.rules)
-	# the gate is "is a hit worth it" (per-hit damage); how likely a hit is does not stop the shot. HE does damage on a
-	# non-penetration (ADR 0032), so it has its own, lower gate
+	# the gate is "is a hit worth it" (per-hit damage, weighted by the target's chance to bounce it: `hit_dmg`); how likely a
+	# hit is does not stop the shot, and a chance bounce is no refusal by itself, only a sure (geometric) ricochet is. HE does
+	# damage on a non-penetration (ADR 0032), so it has its own, lower gate
 	var gate := p.he_min_fire_dmg_frac if gun.kind_of() == AMMO_HE else p.min_fire_dmg_frac
 	if float(ev["hit_dmg"]) < gate * gun.base_damage() or ev["result"] == "ricochet":
 		fire_block = &"result"

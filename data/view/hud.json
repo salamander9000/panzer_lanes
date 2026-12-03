@@ -44,7 +44,7 @@
     "min_semi_axis_m": 0.6
   },
   "spread_preview": {
-    "note": "How the shot is shown along the aim line (game/ui/spread_preview.gd; ADR 0048 amendment 2026-12-03: the band is the only spread preview, always drawn wherever the aim line is; David: 'band only, drop %'; the ellipse of spread_circle is drawn too). The aim line is coloured by the PREDICTED ARMOUR RESULT on the target and a translucent band of the same colour runs along the path (half-width = distance x tan(yaw cone), at least band_min_half_m; band_alpha). readout = the number (texts) at the reticle: always (default; corrected 2026-12-03, David: the readout at the cursor stays) | alt = only while Alt is held | off = never; it is not shown by default and never at the band. The result is ShotPreview.predict_hit: base pen at the flight distance, no pen / damage spread (those are luck), no Brace; result_colors: pen = green, partial = partial_low (at the last point of armour.damage_curve, r 0.7) blending to partial_high (r = 1), chip, ricochet, none = no visible enemy tank hit (also a blocked path, ground, an ally). texts = the number (printf: pen / partial get round(r x 100) and the damage, chip the damage; clear = the share of sampled cone rays that reach the aim point, shown as a second smaller line under the range, with the readout, only while part of the cone is obstructed). Obstruction is not the line colour: a blocked centre path ends in the aim_line.blocked_color X at the blocker; a partly blocked cone puts a ring mark (obstruction_color = light warm white, never purple / magenta; ring of radius warn_mark_px, warn_line_px wide, dark outline and centre dot) where the nearest blocked ray ends and a dashed segment of the same colour (dark rim) on the line (dash_half_m either side, dash_m / dash_gap_m). yaw_rays x vertical_rays = the deterministic sample grid over the cone (ends included; vertical made odd; 11 x 3 = 33 flights, about 5 ms on duel_arena; the view culls the obstacles to the wedge the shells can reach, game/ui/preview_cull.gd, so the sample is cached while the tick, the aim point and the gun are unchanged and a moving aim point is resampled at most every resample_ms).",
+    "note": "How the shot is shown along the aim line (game/ui/spread_preview.gd; ADR 0048 amendment 2026-12-03: the band is the only spread preview, always drawn wherever the aim line is; David: 'band only, drop %'; the ellipse of spread_circle is drawn too). The aim line is coloured by the PREDICTED ARMOUR RESULT on the target and a translucent band of the same colour runs along the path (half-width = distance x tan(yaw cone), at least band_min_half_m; band_alpha). readout = the number (texts) at the reticle: always (default; corrected 2026-12-03, David: the readout at the cursor stays) | alt = only while Alt is held | off = never; it is not shown by default and never at the band. The result is ShotPreview.predict_hit: base pen at the flight distance, no pen / damage spread (those are luck), no Brace; result_colors: pen = green, partial = partial_low (at the last point of armour.damage_curve, r 0.7) blending to partial_high (r = 1), chip, ricochet, none = no visible enemy tank hit (also a blocked path, ground, an ally). texts = the number (printf: pen / partial get round(r x 100) and the damage, chip the damage; bounce = the suffix appended to a pen / partial / chip number when the prediction has a ricochet chance above 0 (ADR 0050, ' · 12 % bounce'; nothing at 0; a geometric ricochet keeps its own text), clear = the share of sampled cone rays that reach the aim point, shown as a second smaller line under the range, with the readout, only while part of the cone is obstructed). Obstruction is not the line colour: a blocked centre path ends in the aim_line.blocked_color X at the blocker; a partly blocked cone puts a ring mark (obstruction_color = light warm white, never purple / magenta; ring of radius warn_mark_px, warn_line_px wide, dark outline and centre dot) where the nearest blocked ray ends and a dashed segment of the same colour (dark rim) on the line (dash_half_m either side, dash_m / dash_gap_m). yaw_rays x vertical_rays = the deterministic sample grid over the cone (ends included; vertical made odd; 11 x 3 = 33 flights, about 5 ms on duel_arena; the view culls the obstacles to the wedge the shells can reach, game/ui/preview_cull.gd, so the sample is cached while the tick, the aim point and the gun are unchanged and a moving aim point is resampled at most every resample_ms).",
     "readout": "always",
     "yaw_rays": 11,
     "vertical_rays": 3,
@@ -71,6 +71,7 @@
       "partial": "%d %% · %d",
       "chip": "CHIP · %d",
       "ricochet": "RICOCHET",
+      "bounce": " · %d %% bounce",
       "clear": "clear %d %%"
     },
     "text_size": 15,
@@ -116,7 +117,7 @@
   "hit_marker": {
     "duration_s": 0.9,
     "rise_px": 28,
-    "note": "Marker at the impact: the result word (texts) plus, with show_numbers, the number line of the result's template: {name} the word, {damage} the damage dealt, {pct} the sim's r in percent (r = penetration / effective armour of the plate hit at that angle; a partial is 'pct' % of the penetration needed), {pen} penetration mm, {eff} effective armour mm. Own hits on an unseen enemy stay the generic text without numbers. splash_text / splash_color = the blast of a deployed shell on an enemy ({damage} only; the own shots only, floating over the tank it hurt; also the hit log's {result}).",
+    "note": "Marker at the impact: the result word (texts) plus, with show_numbers, the number line of the result's template: {name} the word, {damage} the damage dealt, {pct} the sim's r in percent (r = penetration / effective armour of the plate hit at that angle; a partial is 'pct' % of the penetration needed), {pen} penetration mm, {eff} effective armour mm. Own hits on an unseen enemy stay the generic text without numbers. texts.bounce = the hit LOG's word for a ricochet the sim drew by chance (event cause 'chance', ADR 0050); the marker, effects and sounds keep 'RICOCHET'. splash_text / splash_color = the blast of a deployed shell on an enemy ({damage} only; the own shots only, floating over the tank it hurt; also the hit log's {result}).",
     "font_size": 18,
     "show_numbers": true,
     "templates": {
@@ -129,7 +130,8 @@
       "pen": "PEN",
       "partial": "PARTIAL",
       "chip": "CHIP",
-      "ricochet": "RICOCHET"
+      "ricochet": "RICOCHET",
+      "bounce": "BOUNCE"
     },
     "generic_text": "HIT",
     "splash_text": "SPLASH {damage}",
@@ -328,7 +330,7 @@
     "duration_s": 0.8
   },
   "info_plates": {
-    "note": "Alt (show_stats held) plates over every drawn tank except your own (game/ui/info_plates.gd content + layout, info_plates_layer.gd drawing; ADR 0048, which replaced the always-on plates of ADR 0043). Pixels at the 1920x1080 base. Plate: top line in the team colour, row 1 the tank's name (short_names by tank id, else the data name cut to name_max_chars) in the team tint and its top speed (speed_format, km/h), row 2 the HP bar of hp_bar (same size as the bar over the tank) with the HP number, row 3 the armour F / S / R in effective mm square-on (an ENEMY's numbers are coloured by what your gun does to that face: verdict_colors green pen, yellow partial, red = no pen, which also gets a strike-through; penetration is flat, ADR 0045, so the colours do not change with the distance), row 4 PEN and DMG of the tank's own gun (flat pen, damage per shot, per round for a magazine gun). All numbers come from TankStats. The content is rebuilt update_hz times a second and cached; every frame only the positions are projected. Crowding: of two overlapping plates the one farther from the reticle collapses to the compact plate (bar + HP number), then moves up (down for a flipped one) by stack_gap_px steps; a plate that would cover your own tank (own_clear_pad_px) flips below its tank; no plate covers the reticle ring and its text or the threat cue ring round your hull (B196). The aimed tank (the one the aim line is on, else the nearest to the reticle within aimed_radius_px) keeps the full plate, drawn on top with a white border. Floating hit text that would print over a plate moves sideways beside it, hit_text_gap_px from the plate. blinded_lift_px lifts the BLINDED tag above the plate.",
+    "note": "Alt (show_stats held) plates over every drawn tank except your own (game/ui/info_plates.gd content + layout, info_plates_layer.gd drawing; ADR 0048, which replaced the always-on plates of ADR 0043). Pixels at the 1920x1080 base. Plate: top line in the team colour, row 1 the tank's name (short_names by tank id, else the data name cut to name_max_chars) in the team tint and its top speed (speed_format, km/h), row 2 the HP bar of hp_bar (same size as the bar over the tank) with the HP number, row 3 the armour F / S / R in effective mm square-on (an ENEMY's numbers are coloured by what your gun does to that face: verdict_colors green pen, yellow partial, red = no pen, which also gets a strike-through; penetration is flat, ADR 0045, so the colours do not change with the distance), row 4 PEN and DMG of the tank's own gun (flat pen, damage per shot, per round for a magazine gun) and, only when it is above 0, BNC = the ricochet chance on its front (ADR 0050: an ally's own chance, an enemy's chance against YOUR gun; bounce_label / bounce_format). All numbers come from TankStats. The content is rebuilt update_hz times a second and cached; every frame only the positions are projected. Crowding: of two overlapping plates the one farther from the reticle collapses to the compact plate (bar + HP number), then moves up (down for a flipped one) by stack_gap_px steps; a plate that would cover your own tank (own_clear_pad_px) flips below its tank; no plate covers the reticle ring and its text or the threat cue ring round your hull (B196). The aimed tank (the one the aim line is on, else the nearest to the reticle within aimed_radius_px) keeps the full plate, drawn on top with a white border. Floating hit text that would print over a plate moves sideways beside it, hit_text_gap_px from the plate. blinded_lift_px lifts the BLINDED tag above the plate.",
     "update_hz": 10,
     "name_max_chars": 12,
     "above_m": 0.3,
@@ -353,6 +355,8 @@
     "notch_px": 6,
     "pen_label": "PEN",
     "dmg_label": "DMG",
+    "bounce_label": "BNC",
+    "bounce_format": "%d %%",
     "speed_format": "%d km/h",
     "face_labels": {
       "front": "F",
@@ -625,11 +629,11 @@
     "sell": {"button": "Sell: %d gold", "confirm": "Confirm: +%d gold", "tip": "Sells this tank for %d gold. Its XP and upgrades are lost.", "confirm_tip": "Click again to sell. Its XP and upgrades are lost.", "confirm_s": 4.0, "h_px": 28, "size": 13, "refused": "can't sell: %s"},
     "texts": {"no_kit": "No kit", "empty_slot": "slot %d: empty", "slot_line": "[%d] %s x%d", "sell": "Sell %d gold", "buy": "Buy", "no_upgrades": "Nothing to upgrade", "role_format": "%s", "requires_fallback": "the earlier upgrade"},
     "items": {
-      "note": "The Items tab (ShopModel.item_sections / effect_text / item_line; game/ui/shop_panel.gd). sections = the headings of the four groups: recipes (one row per combined item: its two parts + the combined item + its levels), parts (components that belong to no recipe, ordered by stat_order), chains (level chains of a plain item, e.g. Spall liners I -> II -> III) and consumables (every non-stat item); inline = groups drawn side by side in one row. ops = the signs between the cells of a row. effects = per stat the text of a flat and of a pct bonus, {v} = the signed number (a pct is shown x100); stat_order = the order of stats in a text and in the parts group; join = between the effects of one item. texts: held = the footer of a carried passive item ('in slot N'), higher = a higher level is carried, price = a plain price, uses = the price when the purchase eats parts you hold (one part: its name; more: the count), have = a stackable item you already carry, gold = missing gold, tip_uses / tip_full = tooltip lines. Sizes are pixels at 1920x1080.",
+      "note": "The Items tab (ShopModel.item_sections / effect_text / item_line; game/ui/shop_panel.gd). sections = the headings of the four groups: recipes (one row per combined item: its two parts + the combined item + its levels), parts (components that belong to no recipe, ordered by stat_order), chains (level chains of a plain item, e.g. Spall liners I -> II -> III) and consumables (every non-stat item); inline = groups drawn side by side in one row. ops = the signs between the cells of a row. effects = per stat the text of a flat and of a pct bonus, {v} = the signed number (a pct is shown x100; flat_scale, default 1, multiplies a flat number: the ricochet stats are fractions, x100 = percent points, ricochet_target negative because it takes points off the tanks you hit); stat_order = the order of stats in a text and in the parts group; join = between the effects of one item. texts: held = the footer of a carried passive item ('in slot N'), higher = a higher level is carried, price = a plain price, uses = the price when the purchase eats parts you hold (one part: its name; more: the count), have = a stackable item you already carry, gold = missing gold, tip_uses / tip_full = tooltip lines. Sizes are pixels at 1920x1080.",
       "sections": {"recipes": "Recipes: two parts make a kit (a held part is used up, you pay only the rest), then upgrade it", "parts": "Parts", "chains": "Upgrade chain", "consumables": "Consumables"},
       "inline": ["chains", "consumables"],
       "ops": {"plus": "+", "to": "\u2192"},
-      "stat_order": ["armour", "hp", "damage_taken", "pen", "damage", "reload", "shell_speed", "speed", "hull_turn", "traverse"],
+      "stat_order": ["armour", "hp", "damage_taken", "ricochet_own", "ricochet_target", "pen", "damage", "reload", "shell_speed", "speed", "hull_turn", "traverse"],
       "join": ", ",
       "effects": {
         "armour": {"flat": "{v} mm armour", "pct": "{v} % armour"},
@@ -641,7 +645,9 @@
         "hull_turn": {"flat": "{v} deg/s hull turn", "pct": "{v} % hull turn"},
         "reload": {"flat": "reload {v} s", "pct": "reload {v} %"},
         "shell_speed": {"flat": "{v} m/s shell speed", "pct": "{v} % shell speed"},
-        "damage_taken": {"flat": "{v} damage taken", "pct": "{v} % damage taken"}
+        "damage_taken": {"flat": "{v} damage taken", "pct": "{v} % damage taken"},
+        "ricochet_own": {"flat": "{v} % own bounce", "flat_scale": 100},
+        "ricochet_target": {"flat": "{v} % target bounce", "flat_scale": -100}
       },
       "texts": {"held": "in slot %d", "held_unknown": "owned", "higher": "higher level owned", "price": "%d gold", "uses": "%d gold, uses %s", "uses_n": "%d gold, uses %d parts", "have": "%d gold, have %d", "gold": "need %d more", "tip_uses": "Uses %s from your slots.", "tip_full": "From scratch: %d gold."},
       "cell_w_px": 200,

@@ -187,7 +187,13 @@ func _measure(c: Dictionary) -> Dictionary:
 	var dmg_lw := _w(str(_cfg["dmg_label"]), lab_size, _lab)
 	var pen_nw := _w(str(c["pen"]), fs)
 	var dmg_nw := _w(str(c["dmg"]), fs)
+	var bnc_lw := 0.0
+	var bnc_nw := 0.0
 	var pen_row := pen_lw + lg + pen_nw + gg + dmg_lw + lg + dmg_nw
+	if str(c["bounce_text"]) != "":   # the ricochet chance (ADR 0050): a third group on the PEN / DMG row, only when there is one
+		bnc_lw = _w(str(_cfg["bounce_label"]), lab_size, _lab)
+		bnc_nw = _w(str(c["bounce_text"]), fs)
+		pen_row += gg + bnc_lw + lg + bnc_nw
 	var row1 := name_w + gg + speed_w
 	var row2 := bw + 6.0 + hp_w
 	var full_w := maxf(float(_cfg["min_width_px"]), maxf(maxf(row1, row2), maxf(arm_row, pen_row)) + pad * 2.0)
@@ -199,7 +205,7 @@ func _measure(c: Dictionary) -> Dictionary:
 	var compact_h := top + cp * 2.0 + maxf(bh, float(cs + 1))
 	return {"content": c, "key": c["key"], "full_size": Vector2(full_w, full_h), "compact_size": Vector2(compact_w, compact_h),
 		"name_w": name_w, "speed_w": speed_w, "hp_w": hp_w, "compact_hp_w": chp_w, "arm": arm,
-		"pen_lw": pen_lw, "dmg_lw": dmg_lw, "pen_nw": pen_nw, "dmg_nw": dmg_nw}
+		"pen_lw": pen_lw, "dmg_lw": dmg_lw, "pen_nw": pen_nw, "dmg_nw": dmg_nw, "bnc_lw": bnc_lw, "bnc_nw": bnc_nw}
 
 
 ## A text size of the plates from `hud.json` `info_plates`, never below `min_text_px` (the figures stay readable at 1080p).
@@ -509,3 +515,8 @@ func _draw_plate(plate: Dictionary, rect: Rect2, full: bool, aimed: bool) -> voi
 	_text_at(_lab, Vector2(x, base), str(_cfg["dmg_label"]), lab_size, _col["dim"])
 	x += float(plate["dmg_lw"]) + lg
 	_text_at(_font, Vector2(x, base), str(c["dmg"]), fs, _col["text"])
+	if str(c["bounce_text"]) != "":
+		x += float(plate["dmg_nw"]) + gg
+		_text_at(_lab, Vector2(x, base), str(_cfg["bounce_label"]), lab_size, _col["dim"])
+		x += float(plate["bnc_lw"]) + lg
+		_text_at(_font, Vector2(x, base), str(c["bounce_text"]), fs, _col["text"])

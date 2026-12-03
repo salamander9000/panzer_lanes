@@ -459,15 +459,16 @@ func _poll_gold(state: MatchState, own: TankState) -> void:
 		_bounty_text = (str(g["bounty_text"]) % Economy.bounty_of(state, own)).to_upper()
 
 
-## Caches the own stats line (armour F / S / R, PEN, DMG, speed) and the magazine count, rebuilt only when a number changed. The size
+## Caches the own stats line (armour F / S / R, PEN, DMG, BNC when the tank has a ricochet chance, speed) and the magazine count, rebuilt only when a number changed. The size
 ## goes down from `stats.size` to `stats.min_size` until the line fits under the HP bar and Q / E.
 func _poll_stats(own: TankState) -> void:
 	var st := TankStats.of(own, own, _match.rules.armour)
 	var mag: Dictionary = st["magazine"]
 	var sc: Dictionary = _cfg["stats"]
 	_mag_text = str(sc["mag_format"]) % [own.mag_left, int(mag["rounds"])] if not mag.is_empty() else ""
-	var key := "%s|%d|%d|%d|%s" % [str((st["armour"] as Array).map(func(a: Dictionary) -> int: return int(a["mm"]))), int(st["pen"]),
-			int(st["damage"]), int(st["speed_kmh"]), _mag_text]
+	var bounce := roundi(float(st["bounce"]) * 100.0)   # the own ricochet chance (ADR 0050), shown only above 0
+	var key := "%s|%d|%d|%d|%s|%d" % [str((st["armour"] as Array).map(func(a: Dictionary) -> int: return int(a["mm"]))), int(st["pen"]),
+			int(st["damage"]), int(st["speed_kmh"]), _mag_text, bounce]
 	if key == _stats_key:
 		return
 	_stats_key = key
@@ -478,6 +479,8 @@ func _poll_stats(own: TankState) -> void:
 		pairs.append([str(labels[a["face"]]), str(int(a["mm"]))])
 	pairs.append([str(labels["pen"]), str(int(st["pen"]))])
 	pairs.append([str(labels["damage"]), str(int(st["damage"]))])
+	if bounce > 0:
+		pairs.append([str(labels["bounce"]), str(sc["bounce_format"]) % bounce])
 	pairs.append(["", str(sc["speed_format"]) % int(st["speed_kmh"])])
 	var room := (_lay["stats"] as Rect2).size.x
 	var fs := int(sc["size"])

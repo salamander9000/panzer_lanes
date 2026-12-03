@@ -139,7 +139,7 @@ static func signed_number(v: float) -> String:
 	return ("+" if r > 0.0 else "-") + body
 
 
-## The effect parts of [param stats] (stat -> `{flat?, pct?}`) as plain texts, e.g. `["+12 % HP", "+12 % armour"]`: per stat its flat part then its pct
+## The effect parts of [param stats] (stat -> `{flat?, pct?}`) as plain texts, e.g. `["+12 % HP", "+12 % armour"]`: per stat its flat part (times the effect's optional `flat_scale`) then its pct
 ## part (a pct is shown x100), stats in `cfg.stat_order`. [param cfg] = `hud.json` `shop.items` (`effects`, `stat_order`); an unknown stat shows as "{v} stat".
 static func effect_parts(stats: Dictionary, cfg: Dictionary) -> Array[String]:
 	var out: Array[String] = []
@@ -154,7 +154,10 @@ static func effect_parts(stats: Dictionary, cfg: Dictionary) -> Array[String]:
 		var d: Dictionary = stats[stat]
 		var t: Dictionary = effects.get(stat, {})
 		if d.has("flat") and not is_zero_approx(float(d["flat"])):
-			out.append(str(t.get("flat", "{v} " + stat)).replace("{v}", signed_number(float(d["flat"]))))
+			# `flat_scale` (optional, default 1): a flat stat stored as a fraction shows x100 (ricochet_own 0.04 -> "+4 % own bounce"); a negative scale
+			# flips the sign for a stat that works against the target (ricochet_target 0.04 -> "-4 % target bounce")
+			var scale := float(t.get("flat_scale", 1.0))
+			out.append(str(t.get("flat", "{v} " + stat)).replace("{v}", signed_number(float(d["flat"]) * scale)))
 		if d.has("pct") and not is_zero_approx(float(d["pct"])):
 			out.append(str(t.get("pct", "{v} % " + stat)).replace("{v}", signed_number(float(d["pct"]) * 100.0)))
 	return out

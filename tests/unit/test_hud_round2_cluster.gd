@@ -65,12 +65,15 @@ func test_the_stats_line_shows_the_numbers_of_tank_stats() -> void:
 	for part in c._stat_parts:
 		values.append(str(part["value"]))
 		labels.append(str(part["label"]))
-	assert_eq(labels, ["F", "S", "R", "PEN", "DMG", ""], "armour F / S / R, PEN, DMG, then the speed")
+	var bounce := roundi(float(st["bounce"]) * 100.0)   # the live data has the ricochet table: the own chance is a BNC part before the speed (ADR 0050)
+	assert_gt(bounce, 0, "the live rules give this tank a ricochet chance")
+	assert_eq(labels, ["F", "S", "R", "PEN", "DMG", "BNC", ""], "armour F / S / R, PEN, DMG, BNC, then the speed")
 	var expected: Array[String] = []
 	for a: Dictionary in st["armour"]:
 		expected.append(str(int(a["mm"])))
 	expected.append(str(int(st["pen"])))
 	expected.append(str(int(st["damage"])))
+	expected.append("%d %%" % bounce)
 	expected.append("%d km/h" % int(st["speed_kmh"]))
 	assert_eq(values, expected, "the same numbers the Alt plate reads")
 	assert_eq(c._mag_text, "", "a one-shot gun shows no magazine count")

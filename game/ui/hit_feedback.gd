@@ -27,12 +27,16 @@ static func is_splash(data: Dictionary) -> bool:
 
 ## The marker text of a hit: the result word and, with `hit_marker.show_numbers`, the number line of the result's template in
 ## `hit_marker.templates` (e.g. "PEN 120", "PARTIAL 62 % · 54", "CHIP · 6", "RICOCHET"). [param data] = the `shell_hit` (or `splash_hit`) event data;
-## [param cfg] = `hud.json` `hit_marker`.
-static func marker_text(data: Dictionary, cfg: Dictionary) -> String:
+## [param cfg] = `hud.json` `hit_marker`. With [param by_cause] a ricochet the sim drew by chance (`cause` "chance", ADR 0050) says `texts.bounce`
+## ("BOUNCE") instead of "RICOCHET" (only the hit log asks for it: the marker, the effects and the sounds treat both as the same ricochet).
+static func marker_text(data: Dictionary, cfg: Dictionary, by_cause: bool = false) -> String:
 	if is_splash(data):   # "SPLASH 24": the damage of the blast, whatever the roof plate did with it
 		return str(cfg["splash_text"]).replace("{damage}", str(int(data["damage"])))
 	var result := str(data["result"])
-	var word := str((cfg["texts"] as Dictionary)[result])
+	var texts: Dictionary = cfg["texts"]
+	var word := str(texts[result])
+	if by_cause and result == "ricochet" and str(data.get("cause", "")) == "chance" and texts.has("bounce"):
+		word = str(texts["bounce"])
 	if not bool(cfg["show_numbers"]):
 		return word
 	return fill(str((cfg["templates"] as Dictionary)[result]), data, word)
@@ -48,7 +52,7 @@ static func log_line(data: Dictionary, from_name: String, to_name: String, marke
 	if generic:
 		return out.replace("{result}", str(marker_cfg["generic_text"]))
 	return out.replace("{part}", str(data["part"])).replace("{face}", str(data["face"])) \
-		.replace("{result}", marker_text(data, marker_cfg))
+		.replace("{result}", marker_text(data, marker_cfg, true))
 
 
 ## Replaces the placeholders of [param template] from the event [param data] (see the class comment); [param word] is `{name}`.

@@ -52,7 +52,7 @@ var _spread_at_ms: int = 0         # ... and when (wall clock; view only)
 var _spread_key: Array = []        # what _spread was sampled for: tick, aim point, turret, bloom
 var _aim_text: String = ""         # the number of the predicted result at the reticle (shown on Alt only), "" = none
 var _aim_text_color: Color = Color.WHITE
-var _aim_key: Vector3i = Vector3i(-1, 0, 0)   # what _aim_text was built for (result index, percent, damage): rebuilt only on a change
+var _aim_key: Vector4i = Vector4i(-1, 0, 0, 0)   # what _aim_text was built for (result index, percent, damage, bounce percent): rebuilt only on a change
 var _aim_text_w: float = 0.0
 var _range_m: int = -1             # the range shown at the reticle, rounded, and its text and width (rebuilt on a change)
 var _range_text: String = ""
@@ -210,7 +210,7 @@ func _reset_spread_cache() -> void:
 	_spread_key = []
 	_spread_at_ms = 0
 	_aim_text = ""
-	_aim_key = Vector3i(-1, 0, 0)
+	_aim_key = Vector4i(-1, 0, 0, 0)
 	_clear_text = ""
 
 
@@ -644,7 +644,7 @@ func _draw_aim_line(own: TankState) -> void:
 	var col := SpreadPreview.result_color(pred, _match.rules.armour.curve_r_min(), sc["result_colors"])
 	var texts: Dictionary = sc["texts"]
 	var key := _aim_key_of(pred)
-	if key != _aim_key:   # the text is rebuilt only when the result, the percent or the damage changed
+	if key != _aim_key:   # the text is rebuilt only when the result, the percent, the damage or the bounce chance changed
 		_aim_key = key
 		_aim_text = SpreadPreview.result_text(pred, texts)
 		_aim_text_w = _font.get_string_size(_aim_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(sc["text_size"])).x
@@ -742,11 +742,11 @@ const _RESULTS: Array[String] = ["pen", "partial", "chip", "ricochet"]
 const _RESULT_COLOR: Dictionary = {"pen": "pen", "partial": "partial_high", "chip": "chip", "ricochet": "ricochet"}
 
 
-## What the number text of [param pred] depends on: (result index or -1 without a hit, percent, damage).
-func _aim_key_of(pred: Dictionary) -> Vector3i:
+## What the number text of [param pred] depends on: (result index or -1 without a hit, percent, damage, bounce percent).
+func _aim_key_of(pred: Dictionary) -> Vector4i:
 	if not bool(pred.get("hit", false)):
-		return Vector3i(-1, 0, 0)
-	return Vector3i(_RESULTS.find(str(pred["result"])), roundi(float(pred["r"]) * 100.0), int(pred["damage"]))
+		return Vector4i(-1, 0, 0, 0)
+	return Vector4i(_RESULTS.find(str(pred["result"])), roundi(float(pred["r"]) * 100.0), int(pred["damage"]), SpreadPreview.bounce_percent(pred))
 
 
 ## The mark of a partly obstructed cone: a dashed segment of the obstruction colour (over a dark rim) on the line around where

@@ -123,7 +123,8 @@ static func result_color(pred: Dictionary, curve_r_min: float, colors: Dictionar
 
 ## The number text for a predicted hit: [param texts] = `spread_preview.texts` (`pen` "PEN %d %% · %d" = round(r x 100) and the
 ## damage, `partial` the same without the word, `chip` "CHIP · %d" = the damage, `ricochet` "RICOCHET"). `""` when [param pred] is
-## no hit.
+## no hit. A pen / partial / chip result whose [method bounce_percent] is above 0 gets the `texts.bounce` suffix (" · %d %% bounce",
+## ricochet chance, ADR 0050) appended: "PEN 118 % · 96 · 12 % bounce"; a geometric ricochet keeps "RICOCHET", and no chance (0) leaves the text as it was.
 static func result_text(pred: Dictionary, texts: Dictionary) -> String:
 	if not bool(pred.get("hit", false)):
 		return ""
@@ -132,12 +133,22 @@ static func result_text(pred: Dictionary, texts: Dictionary) -> String:
 		return ""
 	var pct := roundi(float(pred["r"]) * 100.0)
 	var dmg := int(pred["damage"])
+	var bounce := bounce_percent(pred)
+	var suffix := str(texts["bounce"]) % [bounce] if bounce > 0 and texts.has("bounce") else ""
 	match result:
 		"pen", "partial":
-			return str(texts[result]) % [pct, dmg]
+			return str(texts[result]) % [pct, dmg] + suffix
 		"chip":
-			return str(texts[result]) % [dmg]
+			return str(texts[result]) % [dmg] + suffix
 	return str(texts[result])
+
+
+## The ricochet chance of a predicted hit ([member ShotPreview.predict_any]'s `ricochet_chance`, 0..1) in whole percent; 0 when it is
+## absent, 0 or rounds to 0 (nothing is shown then), and for a result that is already a (geometric) ricochet.
+static func bounce_percent(pred: Dictionary) -> int:
+	if str(pred.get("result", "")) == "ricochet":
+		return 0
+	return clampi(roundi(float(pred.get("ricochet_chance", 0.0)) * 100.0), 0, 100)
 
 
 ## The point of [param path] at horizontal distance [param dist] from [param muzzle] (linear between the path points); the first /

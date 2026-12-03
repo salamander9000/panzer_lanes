@@ -88,6 +88,8 @@ static func short_name(tank_id: String, full_name: String, cfg: Dictionary) -> S
 ##   enemy, for your current gun (penetration is flat, so the distance does not matter); `""` for an ally;
 ## - `pen` / `dmg` the tank's own gun's flat pen and its damage per shot (per round for a magazine gun), `pen_text` / `dmg_text` the same
 ##   as "PEN 118" / "DMG 96" (`hud.json` `info_plates` `pen_label` / `dmg_label`), `speed_text` "42 km/h";
+## - `bounce` the ricochet chance on its front in whole percent, 0 when there is none ([member TankStats.of] `bounce`: an ally's own chance, an enemy's
+##   chance against **your** gun, ADR 0050), `bounce_text` the value as `bounce_format` ("12 %", "" at 0: the plate shows no bounce group then);
 ## - `key` changes whenever anything the plate shows changes (the layer re-measures a plate only then).
 static func content(match: Match, own_id: int, t: TankState, db: DataDB, hud_cfg: Dictionary) -> Dictionary:
 	if t.id == own_id or not t.alive:
@@ -103,12 +105,14 @@ static func content(match: Match, own_id: int, t: TankState, db: DataDB, hud_cfg
 	var pen_text := "%s %d" % [str(cfg["pen_label"]), int(stats["pen"])]
 	var dmg_text := "%s %d" % [str(cfg["dmg_label"]), int(stats["damage"])]
 	var speed_text := str(cfg["speed_format"]) % int(stats["speed_kmh"])
-	var key := "%s|%d|%d|%s|%s|%s|%s" % [name, t.hp, t.max_hp, pen_text, dmg_text, speed_text, t.team != own.team]
+	var bounce := roundi(float(stats["bounce"]) * 100.0)
+	var bounce_text := str(cfg["bounce_format"]) % bounce if bounce > 0 else ""
+	var key := "%s|%d|%d|%s|%s|%s|%s|%s" % [name, t.hp, t.max_hp, pen_text, dmg_text, speed_text, t.team != own.team, bounce_text]
 	for a in armour:
 		key += "|%s%s" % [a["text"], a["verdict"]]
 	return {"id": t.id, "enemy": t.team != own.team, "name": name, "hp": t.hp, "max_hp": t.max_hp, "hp_text": str(t.hp),
 		"armour": armour, "pen": int(stats["pen"]), "dmg": int(stats["damage"]), "pen_text": pen_text, "dmg_text": dmg_text,
-		"speed_text": speed_text, "key": key}
+		"speed_text": speed_text, "bounce": bounce, "bounce_text": bounce_text, "key": key}
 
 
 # --- which tank is aimed ----------------------------------------------------------------------------------------------

@@ -16,6 +16,9 @@ extends RefCounted
 ## clear line, itself included, at least `missing_frac` of its own max HP), `after_turn` (the hull turned at least `turn_deg`
 ## net within `window_s`, reload left at most `reload_left_s`, an enemy in fire range), `front_shot` (an enemy in fire range,
 ## reload left at most `reload_left_s`, and the bot stands within `front_arc_deg` either side of the enemy's hull heading),
+## `front_threat` (Brace: the nearest visible enemy is in fire range and lies within `front_arc_deg` either side of the bot's own hull
+## heading, so its shot lands on the bot's front or a glancing side, and the bot was hit within `recent_s` or an enemy in sight
+## was seen firing within `recent_s`, [member BotAbilities.Picture.ticks_since_flash]),
 ## `shot_ready` (an enemy in fire range, reload left at most `reload_left_s`), `moving_shot` (as `shot_ready`, and the hull
 ## moves), `watching` (stationary, no enemy visible), `screening` (the Smoke Shell: an enemy in sight and the bot retreating /
 ## below `hp_frac`, or hit within `recent_s` with more than `reload_min_s` of reload left; aimed `place_frac` of the way to the
@@ -164,6 +167,8 @@ func holds(id: String) -> bool:
 			return _shot_soon(float(rule["reload_left_s"])) and _in_front_arc(float(rule["front_arc_deg"])) \
 					and _pic.lined_up and _pic.shot_face == "front" and (_pic.shot_result == "pen" or _pic.shot_result == "partial") \
 					and _blindable(_enemy)
+		"front_threat":
+			return _front_threat(ar.ticks(float(rule["recent_s"])), float(rule["front_arc_deg"]))
 		"shot_ready":
 			return _shot_soon(float(rule["reload_left_s"]))
 		"moving_shot":
@@ -244,6 +249,18 @@ func _in_front_arc(arc_deg: float) -> bool:
 		return false
 	var bearing := SimMath.heading_of(_me.pos - _enemy.pos)
 	return rad_to_deg(absf(SimMath.angle_diff(_enemy.heading, bearing))) <= arc_deg
+
+
+## Brace: the nearest visible enemy in fire range is ahead of the hull (within [param arc_deg] either side of the bot's heading,
+## where the plates are thick and the chance bounce counts) and is shooting: the bot was hit within [param recent_ticks] or an enemy in sight
+## was seen firing within them (what a player sees: the damage numbers and the muzzle flash).
+func _front_threat(recent_ticks: int, arc_deg: float) -> bool:
+	if not _enemy_in_range or _enemy == null:
+		return false
+	var bearing := SimMath.heading_of(_enemy.pos - _me.pos)   # me -> enemy
+	if rad_to_deg(absf(SimMath.angle_diff(_me.heading, bearing))) > arc_deg:
+		return false
+	return _hit_within(recent_ticks) or _pic.ticks_since_flash <= recent_ticks
 
 
 ## HP missing on living allies (itself included) within [param radius_m] with a clear line, as a share of its own max HP.
