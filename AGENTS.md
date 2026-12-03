@@ -87,6 +87,7 @@ tools/worktree.sh done <task> --discard  # abandon a task (removes worktree + br
 tools/batch.sh duel|match [options]      # headless AI-vs-AI batches, e.g. duel --a pz4h --b m4_75 --runs 200 --seed 1 --start headon --level normal
 tools/shot.sh [res://scene.tscn] [frames] [out.png]   # render on Xvfb :99 (default main scene, 30 frames, /tmp/opencode/pl-shot.png), then look at the PNG
 tools/play.sh [--windowed] [godot args]   # David plays: real desktop (X11), fullscreen, sound, log out/play.log; Steam entry "Panzer Lanes (dev)"
+python3 tools/progression_convert.py   # draft numbers -> out/progression_data/ (progression overhaul; --self-test, --in-place for tu-content)
 tools/sync_agent_twins.sh       # regenerate .opencode/agents/gpt-*.md
 godot --headless --path . --import    # refresh import cache / class list after adding files
 ```

@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Tests of tools/progression_convert.py (run: python3 tools/progression_convert_test.py). Reads data/, writes only to a temp dir."""
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import progression_convert as pc  # noqa: E402
+
+
+class ConvertTest(unittest.TestCase):
+	@classmethod
+	def setUpClass(cls):
+		cls.draft = pc.load_draft(pc.DRAFT_PATH)
+		cls.src = os.path.join(pc.ROOT, "data")
+		cls.c = pc.convert(cls.draft, cls.src)
+
+	def test_idempotent_and_input_untouched(self):
+		self.assertEqual(pc.self_test(self.draft, self.src, False, ""), 0)
+
+	def test_second_run_changes_nothing(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			pc.write_out(self.c, tmp, False)
+			c2 = pc.convert(self.draft, tmp)
+			self.assertEqual(pc.changed_files(c2), [])
+
+	def test_hull_steps_and_armour(self):
+		t = self.c.files["tanks/allies/m4_75.json"]
+		self.assertEqual([h["id"] for h in t["hulls"]], ["hull_1", "hull_2", "hull_3"])
+		self.assertNotIn("xp", t["hulls"][0])
+		self.assertEqual(t["armour"]["front"]["mm"], round(60 * 0.5592))   # 60 effective at 56 degrees
+		self.assertEqual(t["hulls"][2]["model"], {"hull": "m4a2"})
+		self.assertNotIn("kits", t.get("upgrades", {}))
+
+	def test_luchs_step_3_is_data_only(self):
+		h = self.c.files["tanks/germany/luchs.json"]["hulls"][2]
+		self.assertNotIn("model_parts", h)
+		self.assertNotIn("mobility", h)
+
+	def test_gun_line(self):
+		pz3 = self.c.files["tanks/germany/pz3.json"]
+		line = pz3["configurations"][0]["guns"]
+		self.assertEqual([e["gun"] for e in line], ["kwk36_l45_37", "kwk39_l60"])
+		self.assertTrue(line[0]["stock"] and "xp" not in line[0])
+		self.assertEqual(line[1]["slot"], "upgrade")
+		self.assertEqual(pz3["gun"], "kwk36_l45_37")
+		luchs = self.c.files["tanks/germany/luchs.json"]
+		self.assertEqual(luchs["configurations"][0]["guns"][0]["gun"], "kwk38_l55_20_luchs")
+
+	def test_rounds(self):
+		g = self.c.files["guns/kwk37_l24.json"]
+		self.assertEqual(g["default_ammo"], "he")
+		self.assertEqual(g["ammo"]["he"]["pen_mm"], 55)
+		self.assertEqual(g["ammo"]["heat"]["pen_mm"], 90)
+		self.assertEqual(g["ammo"]["heat"]["damage_mult"], round(95 / 110, 3))
+		self.assertEqual(self.c.files["guns/m1a1_76.json"]["ammo"]["apcr"]["kind"], "ap")
+
+	def test_prepare_out_safety(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			src = os.path.join(tmp, "in")
+			os.makedirs(src)
+			foreign = os.path.join(tmp, "foreign")
+			os.makedirs(foreign)
+			with open(os.path.join(foreign, "keep.txt"), "w") as f:
+				f.write("precious")
+			with self.assertRaises(SystemExit):
+				pc.prepare_out(src, foreign)                    # not empty, no marker: refused
+			self.assertTrue(os.path.isfile(os.path.join(foreign, "keep.txt")))
+			with self.assertRaises(SystemExit):
+				pc.prepare_out(src, src)                        # the input itself: refused
+			for d in (os.path.join(tmp, "absent"), os.path.join(tmp, "empty")):
+				if d.endswith("empty"):
+					os.makedirs(d)
+				pc.prepare_out(src, d)                          # absent / empty: fine, marker written
+				self.assertTrue(os.path.isfile(os.path.join(d, pc.MARKER)))
+			stale = os.path.join(tmp, "absent", "stale.json")
+			with open(stale, "w") as f:
+				f.write("{}")
+			pc.prepare_out(src, os.path.join(tmp, "absent"))    # holds the marker: cleared
+			self.assertFalse(os.path.exists(stale))
+
+	def test_report_sections(self):
+		txt = pc.report_text(self.c)
+		for h in ("## Model stand-ins", "## To check by hand", "## Not done by the converter"):
+			self.assertIn(h, txt)
+		self.assertIn("pz3 `gun_50`", txt)
+		self.assertIn("costs speed", txt.lower())
+		self.assertIn("tier_unlock_min", txt)
+
+	def test_hull_step_1_carries_no_stats(self):
+		for p, t in self.c.files.items():
+			if p.startswith("tanks/") and "hulls" in t:
+				for k in ("armour", "hp", "mobility", "xp", "fee"):
+					self.assertNotIn(k, t["hulls"][0], p)
+
+	def test_economy_guard(self):
+		e = self.c.files["economy.json"]
+		self.assertNotIn("tier_unlock_min", e)
+		self.assertEqual(e["tank_sell_frac"], self.draft.SELL_FRAC)
+		self.assertEqual(e["bounty_base"], 220)
+
+
+if __name__ == "__main__":
+	unittest.main()
