@@ -37,7 +37,8 @@ Before you start:
 #    --input-only. Force a fresh input: add --rebuild-input. A rebuild matches the old input except the palette PNG
 #    Blender re-encodes inside the glb (same pixels, ~76 bytes).                                    (run: pz2, stuart, pz4g, m4_75)
 
-# 1. Bake: GPU ~4-6 min per family (Cycles ~2.2-3.6 min + composite ~2 min; plus waits for the lock)
+# 1. Bake: GPU ~4-6 min per family (Cycles ~2.2-3.6 min + composite ~2 min); wall time 11-24 min with the shared
+#    lock and a loaded GPU
 flock /tmp/opencode/pl-bake.lock \
   blender -b --factory-startup -P assets/source/tanks/texture_bake.py -- --tank <id> \
     > /data/art/work/panzer_lanes/<topic>/<id>/bake.log 2>&1
@@ -81,7 +82,7 @@ Rules:
 `bake/defaults.json` is merged with `bake/<id>.json` (dicts merge key by key; lists and scalars replace). The defaults
 cover everything: unwrap, Cycles samples (AO 48, seed 7), AO floors, grime, rust / soot, edge wear, dust / mud, film,
 roughness / metal, CC0 detail layers, the German and US period tones. A tank sets only what differs.
-Minimal file (US tank, cast turret, welded hull; values as `bake/m4_75.json`):
+Minimal file (US tank, cast gun shield and turret front, welded hull; the real `bake/m24.json` without its mud-band keys):
 
 ```json
 {
@@ -90,7 +91,7 @@ Minimal file (US tank, cast turret, welded hull; values as `bake/m4_75.json`):
 	"camo_option": {"kind": "patches", "colours": {"a": [16, 16, 15]},
 		"a": {"scale": 1.3, "threshold": [0.49, 0.497], "warp": 0.35, "seed": 5},
 		"node_shift": {"Turret": [3.1, 0.0, 0.0]}},
-	"cast": [{"nodes": ["Turret"]}],
+	"cast": [{"nodes": ["Gun", "Gun_m3_75"]}, {"nodes": ["Turret", "Turret_m24"], "front_m": 0.45}],
 	"edge_wear": {"edge_width": [0.004, 0.015], "worn_toward": [125, 118, 90], "worn_lift": 1.15, "worn_mix": 0.35}
 }
 ```
@@ -146,10 +147,12 @@ not grey). Nations and teams differ by palette entries, never by a one-off colou
 ### 4.3 Markings
 
 - Only from the specs: `paint.markings` `crosses` / `numbers` / `stars` (`c`, `u`, `up`, `size` or `height`, `text`,
-  `node`) and the variants spec's `hulls` / `turrets` / `kits` `.markings` (kits in their attach frame); UK star kind
+  `node`) and the variants spec's `hulls` / `turrets` / `kits` `.markings` (kits in their attach frame; base-spec
+  markings on `Turret` also land on a variant turret without its own `markings`, e.g. the Luchs `Turret_l_50`); UK star kind
   in `uk_scheme.json` `mark`. Painted by signed distance (crisp at any zoom): Balkenkreuz black with white outline,
   numbers as plain strokes with an outline following the glyph (`fill` / `outline`, default black / white), five-point
   stars (`paint`, default white). Markings take 35 % of the weathering (`marking_weather`).
+- On faceted cast turrets put each star inside one facet (M24: 0.34 / 0.28 m stars, a 0.4 m one crossed a facet line).
 - A marking lands only on faces within ~21 deg of its plane (stars ~53 deg): no squeezed copies on chamfers, but a
   marking that straddles a bevel or a kit edge is cut there. Put it on one flat plate in the spec.
 - Small islands (< 0.6 m²) in a marking region get 2x texels (`unwrap.marking_density`).
@@ -176,6 +179,7 @@ not grey). Nations and teams differ by palette entries, never by a one-off colou
   | pz2 (1.37), matilda2 (1.52), crusader (1.47) | [0.4, 1.0] | 1.3 | [0.4, 1.3] | [1.5, 2.05, 0.45] |
   | pz3, stug3 (1.62) | [0.4, 1.1] | 1.4 | [0.4, 1.4] | [1.55, 2.1, 0.45] |
   | stuart (1.72) | [0.45, 1.15] | 1.5 | [0.45, 1.5] | default |
+  | m24 (1.52) as matilda2; luchs (1.55), churchill (1.66) as pz3 | | | | |
 
   Not a formula: deck / 2.0 m under-scales; lower the band only on clearly lower decks. The effect at the game camera
   is small. Specs are not edited for the bake (the British specs already have `mud_high` 1.05).
@@ -187,7 +191,7 @@ not grey). Nations and teams differ by palette entries, never by a one-off colou
 | Body material external `<id>_body.tres`, UVs in 0..1, tangents, tracks on `tank_track.tres`, `.tres` use `tank_baked.gdshader`, PNGs VRAM-compressed + mipmaps + <= 2048 px, normal flagged, VRAM, draw calls per loadout | `godot --headless --path . --script res://assets/source/tanks/check_textures.gd -- <id>` (run: pz4g, m4_75 0 failures; unbaked pz2 fails on every surface, the expected "before") | 0 failures |
 | Node contract, muzzles, triangles per loadout | `... check_variants.gd -- <id>` (+ `--proposal res://assets/source/tanks/specs/<id>_variants.json`) (run: pz4g 0 failures) | same as before the bake, tris slightly lower |
 | Weather mask arrived (bake input) | `... check_weathering.gd -- <id> <id>_variants` (run: pz4g, pz2) | Turret / Gun alpha ~0.85-0.95, Hull ~0.65-0.8, tracks / wheels ~0.35 |
-| Lit on-screen tone | `python3 assets/source/tanks/measure_screen.py <frame.png>` (one tank, game view, `--clean`; lit values swing ~5 points with deck dust and sun angle: a family check) | 4.1 targets |
+| Lit on-screen tone | `python3 assets/source/tanks/measure_screen.py <frame.png>` (one tank, game view, `--clean`; lit values swing ~5 points with deck dust and sun angle, and dark track runs on top of a hull (Churchill) pull it ~20 down: a family check) | 4.1 targets |
 | Texel density | bake log line `unwrap: N islands, density D px/m` | pz4g / m4_75 ~76-132 px/m (big families with conversions), smaller families 140-200 px/m (pz2 192, stuart 199, pz3 141, crusader 168) at 2048²; the game camera needs ~30-40 |
 | fps / GPU time | `tools/perf_tanks.sh --ids=<id>,pz4g` (real GPU, ~25 s) (not run) | GPU ms within noise of before |
 

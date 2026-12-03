@@ -1,0 +1,70 @@
+{
+	"_doc": "Luchs (Pz II L) + variants (2 cm KwK 38, designed 5 cm KwK 39/1 L/60 in the designed Turret_l_50, front-plate kit). Rollout of the pz4g look (A25): default albedo = the spec's paint (dunkelgelb + palette ger_late_patches, re-toned by the defaults' tones); camo option = the pz4g soft sprayed three-tone, copied from bake/pz4g.json. Welded plate hull and turrets: no cast except the 5 cm gun's cast Saukopf (Gun_kwk39_l60); edge wear and chip colour as pz4g.",
+	"id": "luchs",
+	"camo_option": {
+		"kind": "spray3",
+		"colours": {
+			"base": "dunkelgelb",
+			"a": "olivgruen",
+			"b": "rotbraun"
+		},
+		"a": {
+			"scale": 1.5,
+			"threshold": [
+				0.875,
+				0.885
+			],
+			"warp": 0.5,
+			"seed": 11
+		},
+		"b": {
+			"scale": 1.3,
+			"threshold": [
+				0.92,
+				0.928
+			],
+			"warp": 0.5,
+			"seed": 23
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"edge_wear": {
+		"chip_colour": [
+			74,
+			52,
+			40
+		]
+	},
+	"cast": [
+		{
+			"nodes": [
+				"Gun_kwk39_l60"
+			]
+		}
+	],
+	"weather": {
+		"_doc": "small hull (deck 1.55 m, TEXTURE_GUIDE 4.4): mud / splash / dust-cut heights as pz3 (deck 1.62)",
+		"mud_z": [
+			0.4,
+			1.1
+		],
+		"splash_z": 1.4,
+		"top_cut_z": [
+			1.55,
+			2.1,
+			0.45
+		]
+	},
+	"film": {
+		"z": [
+			0.4,
+			1.4
+		]
+	}
+}

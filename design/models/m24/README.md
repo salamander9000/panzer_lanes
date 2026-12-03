@@ -248,3 +248,10 @@ z = -(hull y - ring y); = Blender x -0.25, hull y -0.72, z 2.29, 1.5 cm over the
 - **Touch-up** (modeller, 2026-12-01): left-wall boss removed; rounded-rectangle pistol port door on the right wall
   (y -0.50, z 1.94); right turret star forward to y +0.10; muffler ends closed and rounded with a 6 cm outlet.
   12,448 tris; overlay unchanged except front / rear p95 16.9 / 14.3. Renders `/data/art/work/panzer_lanes/models_t2/m24/r3/`.
+
+## Texture bake (2026-12-03, texture-rollout)
+
+Baked, painted, weathered textures as pz4g / m4_75 ([ADR 0039](../../decisions/0039-baked-tank-textures.md), recipe
+[TEXTURE_GUIDE](../../process/TEXTURE_GUIDE.md)), base and every variant part in one 2048² atlas
+(`assets/textures/tanks/m24/`, `assets/source/tanks/bake/m24.json`). m4_75 olive drab, stars painted in; camo option m4_75 black patches (off); m4_75 thin welded edge wear; cast M64 shield (`Gun`, `Gun_m3_75`) and turret front 0.45 m. Mud band as matilda2 (deck 1.52 m): `mud_z` [0.4, 1.0], `splash_z` 1.3, `film.z` [0.4, 1.3]. Critic fix round: the turret-side stars moved onto one flat facet each (spec `paint.markings` only: left size 0.34, right 0.28; a 0.4 star fits on no single facet; the old one was cut by a facet line). 170 px/m. On screen (107,102,74), hue 51. Tris 12448 -> 12358. check_textures 0 failures (16.0 MB VRAM,
+21.3 with the camo albedo; 7-9 draw calls), check_variants unchanged; critic tier 2: ready. Review: `review/texture_rollout_2026-12-02/` `31_m24_closeup.png`, `71_m24_camo.png`.

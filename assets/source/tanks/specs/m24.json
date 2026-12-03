@@ -94,15 +94,15 @@
      "lift": 0.0
     },
     {
-     "_doc": "right side: forward of the pistol port (touch-up)",
+     "_doc": "right side: forward of the pistol port, centred on the one flat middle facet of the cast side (texture rollout t2 fix: the 0.4 star straddled the facet line)",
      "c": [
-      0.9,
-      0.1,
-      2.0
+      0.816,
+      0.031,
+      2.098
      ],
      "u": [
-      0,
-      1,
+      0.097,
+      0.995,
       0
      ],
      "up": [
@@ -110,20 +110,20 @@
       0,
       1
      ],
-     "size": 0.4,
+     "size": 0.28,
      "node": "Turret",
      "sub": 1,
      "lift": 0.008
     },
     {
      "c": [
-      -0.86,
-      -0.42,
-      2.0
+      -0.782,
+      -0.364,
+      2.037
      ],
      "u": [
-      0,
-      -1,
+      0.194,
+      -0.981,
       0
      ],
      "up": [
@@ -131,10 +131,11 @@
       0,
       1
      ],
-     "size": 0.4,
+     "size": 0.34,
      "node": "Turret",
      "sub": 1,
-     "lift": 0.008
+     "lift": 0.008,
+     "_doc": "left side: centred in the big flat rear facet of the cast side (texture rollout t2 fix: the 0.4 star crossed the lower sliver facet and lost a leg)"
     }
    ]
   }

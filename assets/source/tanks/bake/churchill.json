@@ -1,0 +1,90 @@
+{
+	"_doc": "Churchill VII + variants (QF 75 mm, VIII QF 95 mm howitzer). British SCC 2 Service Colour Brown (specs/uk_scheme.json) with the white Allied stars of the spec. paint.tones for the uk_* swatches are the same in matilda2.json, crusader.json and churchill.json. base_swatch uk_scc2 (the spec says 'scheme'). Camo option (off by default, question for David): SCC 14 blue-black patches over SCC 2. Cast VII turret shell (README: one convex cast shell): cast grain; welded / bolted plate hull.",
+	"id": "churchill",
+	"base_swatch": "uk_scc2",
+	"paint": {
+		"tones": {
+			"uk_scc2": [
+				110,
+				82,
+				52
+			],
+			"uk_scc2_dark": [
+				76,
+				56,
+				36
+			],
+			"uk_scc2_light": [
+				164,
+				142,
+				106
+			]
+		}
+	},
+	"camo_option": {
+		"kind": "patches",
+		"colours": {
+			"a": [
+				28,
+				28,
+				30
+			]
+		},
+		"a": {
+			"scale": 1.3,
+			"threshold": [
+				0.455,
+				0.463
+			],
+			"warp": 0.35,
+			"seed": 5
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"cast": [
+		{
+			"nodes": [
+				"Turret"
+			]
+		}
+	],
+	"edge_wear": {
+		"_doc": "critic t1 R1: thin (<= 1.5 cm), broken edges worn toward a lighter SCC 2 tan instead of the default cream (as m4_75's olive edges)",
+		"edge_width": [
+			0.004,
+			0.015
+		],
+		"worn_toward": [
+			150,
+			124,
+			90
+		],
+		"worn_lift": 1.15,
+		"worn_mix": 0.35
+	},
+	"weather": {
+		"_doc": "deck 1.66 m (TEXTURE_GUIDE 4.4): mud / splash / dust-cut heights as pz3 (deck 1.62); the spec's mud_high ends at 1.05 m as on the matilda2 / crusader",
+		"mud_z": [
+			0.4,
+			1.1
+		],
+		"splash_z": 1.4,
+		"top_cut_z": [
+			1.55,
+			2.1,
+			0.45
+		]
+	},
+	"film": {
+		"z": [
+			0.4,
+			1.4
+		]
+	}
+}

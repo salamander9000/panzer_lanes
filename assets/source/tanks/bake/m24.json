@@ -1,0 +1,78 @@
+{
+	"_doc": "M24 Chaffee + variants (Hull_m24, Turret_m24, 75 mm M6 in the M64 shield). Rollout of the m4_75 look (A25): default albedo = plain olive drab (defaults' tones); camo option = the m4_75 US 1944 black-over-OD patches, copied from bake/m4_75.json. Welded rolled-plate hull: m4_75's thin worn-olive welded edge wear; cast M64 gun shield (Gun nodes) and cast turret front (README: cast front, rolled sides / rear): cast grain.",
+	"id": "m24",
+	"camo_option": {
+		"kind": "patches",
+		"colours": {
+			"a": [
+				16,
+				16,
+				15
+			]
+		},
+		"a": {
+			"scale": 1.3,
+			"threshold": [
+				0.49,
+				0.497
+			],
+			"warp": 0.35,
+			"seed": 5
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"cast": [
+		{
+			"nodes": [
+				"Gun",
+				"Gun_m3_75"
+			]
+		},
+		{
+			"nodes": [
+				"Turret",
+				"Turret_m24"
+			],
+			"front_m": 0.45
+		}
+	],
+	"edge_wear": {
+		"_doc": "round 3: welded M10 / M4A2 edges: thin (<= 1.5 cm), broken, worn olive instead of cream",
+		"edge_width": [
+			0.004,
+			0.015
+		],
+		"worn_toward": [
+			125,
+			118,
+			90
+		],
+		"worn_lift": 1.15,
+		"worn_mix": 0.35
+	},
+	"weather": {
+		"_doc": "low hull (deck 1.52 m, TEXTURE_GUIDE 4.4): mud / splash / dust-cut heights scaled ~0.75 from the Pz IV defaults (as pz2 / matilda2)",
+		"mud_z": [
+			0.4,
+			1.0
+		],
+		"splash_z": 1.3,
+		"top_cut_z": [
+			1.5,
+			2.05,
+			0.45
+		]
+	},
+	"film": {
+		"z": [
+			0.4,
+			1.3
+		]
+	}
+}

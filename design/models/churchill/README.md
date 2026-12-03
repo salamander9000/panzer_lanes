@@ -309,3 +309,10 @@ Review renders and sheets: `/data/art/work/panzer_lanes/models_t2/churchill/tool
 - **Allied white stars** (engine hatch, pannier sides, turret sides), as the other British tanks.
 - **Paint**: plain SCC 2 brown (`uk_scheme.json`); a 1944 Churchill VII would be SCC 15 olive drab.
 - **Front guards** fitted (drawing, Bovington) vs the Duxford tank without them (idler and horn visible).
+
+## Texture bake (2026-12-03, texture-rollout)
+
+Baked, painted, weathered textures as pz4g / m4_75 ([ADR 0039](../../decisions/0039-baked-tank-textures.md), recipe
+[TEXTURE_GUIDE](../../process/TEXTURE_GUIDE.md)), base and every variant part in one 2048² atlas
+(`assets/textures/tanks/churchill/`, `assets/source/tanks/bake/churchill.json`). British SCC 2 block as matilda2 / crusader (tones, `base_swatch`, SCC 14 camo option off, thin tan edge wear), stars painted in; cast turret. Mud band as pz3 (deck 1.66 m). The QF 75's pale brake reads ~7 % less than before the bake but still apart from the 95 mm CS stub (critic). 153 px/m. On screen (119,100,81), hue 30 (the measure counts the dark track runs over the panniers). Tris 12114 -> 11964. check_textures 0 failures (16.0 MB VRAM,
+21.3 with the camo albedo; 7-9 draw calls), check_variants unchanged; critic tier 2: ready. Review: `review/texture_rollout_2026-12-02/` `32_churchill_closeup.png`, `72_churchill_camo.png`.

@@ -250,3 +250,10 @@ Review renders and sheets: `/data/art/work/panzer_lanes/models_t2/luchs/tools/` 
   turret rack an open frame (rails, posts) with two jerrycans on both turrets; inner-row hub caps end at x 1.11 (were 1.16,
   inside the outer row's disc face now, as on the photos). 11,276 / 11,668 tris (max 11,988 with the kit). Checks 4 / 0,
   two builds byte-identical. Critic pack `/data/art/work/panzer_lanes/models_t2/luchs/critic_r2/`.
+
+## Texture bake (2026-12-03, texture-rollout)
+
+Baked, painted, weathered textures as pz4g / m4_75 ([ADR 0039](../../decisions/0039-baked-tank-textures.md), recipe
+[TEXTURE_GUIDE](../../process/TEXTURE_GUIDE.md)), base and every variant part in one 2048² atlas
+(`assets/textures/tanks/luchs/`, `assets/source/tanks/bake/luchs.json`). pz4g scheme (Dunkelgelb + the spec's patches), crosses and "112" painted in (also on the designed `Turret_l_50`, from the base spec's turret markings); camo option pz4g spray3 (off); pz4g chips; cast Saukopf (`Gun_kwk39_l60`). Mud band as pz3 (deck 1.55 m): `mud_z` [0.4, 1.1], `splash_z` 1.4, `film.z` [0.4, 1.4], `top_cut_z` [1.55, 2.1, 0.45]. 166 px/m. On screen (175,158,121). Tris 11276 / 11552 / 11668 / 11988 -> 11078 / 11354 / 11578 / 11898. check_textures 0 failures (16.0 MB VRAM,
+21.3 with the camo albedo; 7-9 draw calls), check_variants unchanged; critic tier 2: ready. Review: `review/texture_rollout_2026-12-02/` `30_luchs_closeup.png`, `70_luchs_camo.png`.
