@@ -7,7 +7,7 @@
   one gun, no kits)
 - Source / licence: own work; references linked only, never committed
 - Status: ready for David (critic round 1 intermediate and critic-expert round 2 final: ready, S4 polish only); round 3
-  applied the final S4 items. Pack `/data/art/work/panzer_lanes/pershing/round3/pack.md`; not baked (TEXTURE_GUIDE)
+  applied the final S4 items. Pack `/data/art/work/panzer_lanes/pershing/round3/pack.md`; baked 2026-12-03 (section Texture)
 
 ## Look at these first (model only)
 
@@ -242,8 +242,30 @@ with the default plate thickness 0.03 its underside is 2 cm over the crown (`tea
   are built as the drawn left side.
 - No headlight brush guards' fine detail, no siren, no pioneer tools (the fender boxes carry them), no antenna mast.
 - Gun length: published overhang chosen over the drawing (24 cm), see Scale check.
-- Not baked (TEXTURE_GUIDE; the bake reads this builder and spec); hull mean mask alpha 0.78, at the clean end of the
+- Baked (section Texture); hull mean mask alpha 0.78, at the clean end of the
   healthy range because the hull is taller (1.62 m) than the Pz IV the mud band was tuned on (P6, taste).
+
+## Texture (bake 2026-12-03, TEXTURE_GUIDE / ADR 0039)
+
+- Own atlas `assets/textures/tanks/pershing/` (albedo, albedo_camo, normal, ORM; materials `pershing_body.tres` /
+  `pershing_body_camo.tres`, mapped in both `.glb.import` files as m4_75's). Config `assets/source/tanks/bake/pershing.json`:
+  m4_75's US scheme (plain olive drab default, black-over-OD `patches` camo option, thin olive edge wear); cast grain on
+  the turret and on the cast upper hull front (Hull nodes, z > 1.29 and within 1.1 m of the hull front: above the
+  glacis weld seam). The M67 shield is in the Gun node with the tube: no grain (as the Tiger's mantlet). 16-segment
+  tube (22.5 deg between facets): default `edge_angle_deg`, no dashed chips along the tube.
+- `texture_bake.py -- --tank pershing --rebuild-input`: 1796 islands, **135 px/m** (one tank per atlas), Cycles 127 s;
+  the first composite failed reading `palette.png` while another builder rewrote it (same content), rerun with
+  `--reuse-bake` (composite 142 s, 151 s total). 3 markings (two turret stars, deck star).
+- Checks: `check_textures -- pershing` 0 failures, 7 draw calls, 16.0 MB VRAM (21.3 with camo); `check_variants`
+  1 / 0 failures (with and without the proposal), 14,328 tris (14,520 before: decal geometry dropped), muzzle 5.09;
+  `check_weathering` Hull 0.78, Turret 0.94, Gun 0.95, tracks 0.35, wheels 0.70.
+- Lit tone (`measure_screen.py`, game camera, `--clean`, real GPU): pershing (108,103,76) hue 51 sat 0.30; m36
+  (105,100,72) hue 51 sat 0.31; m4_75 (104,99,72) hue 51 sat 0.31. Same olive-drab family; the darker browner
+  unbaked tone is gone.
+- `baked_close.png` (3/4 front close-up), `baked_game.png` (m36 | pershing | m4_75 at the game camera, team plates on).
+  Scratch shots (far, rear 3/4, heading 150, camo lineup, clean frames): `/data/art/work/panzer_lanes/pershing/bake/`.
+- Close-up limits: the T33 brake's front face reads grainy / speckled (as the M36's); the right turret star sits
+  partly behind the stowage box seen from the front (model, round 2 placement).
 
 ## Rebuild
 
