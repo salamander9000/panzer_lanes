@@ -35,7 +35,7 @@ only; never traced mesh-for-mesh or shipped.
 **Primary drawing**: `blueprints/ddb_pz2c.gif`, 1013x1412, Pz.Kpfw. II **Ausf. C** 4-view with a scale bar (side, top,
 front, rear on one sheet), <https://drawingdatabase.com/panzer-ii/>; author and licence: unknown, check. The C shares
 the F's running gear, hull sides, rear, turret shell and gun; it does **not** show the F parts (one-piece superstructure
-front, flat nose plate, cupola, turret bin): those come from the Ausf. F sources below. Views cut and aligned in
+front, flat nose plate, cupola, turret bin; the bin is no longer modelled, see "Turret bin removed"): those come from the Ausf. F sources below. Views cut and aligned in
 `blueprints/views.json` (200 px/m, origin = midpoint of the overall length on the ground).
 
 **Ausf. F drawings** (secondary, small): `blueprints/findbp_pz2f.jpg` (findblueprints.com 4-view preview, 661x492, licence
@@ -92,7 +92,8 @@ about +-2 cm; "F" = from the Ausf. F photos / drawings, "est." = inferred.
 | Turret | base 1.27 wide, from y +0.50 (lower front plate) / +0.97 (mantlet drum front) to -0.47; roof h 1.88 (0.51 above the ring; C sheet 1.81, Ausf. F side drawing ~1.90, round 2), roof sides +-0.47, 18 deg sides, long rear chamfers |
 | Mantlet drum | horizontal drum r 0.135 round y +0.835 h 1.645, 1.06 wide; flat mantlet face h 1.525-1.755; gun 12 cm left of the ring centre, MG34 30 cm right of it (Bovington photos) |
 | Cupola (F) | Ø 0.60, centre y -0.03 on the turret centreline, top h 2.025 (F drawing ~2.0), 8 periscopes |
-| Turret bin (F) | y -0.36 to -0.95, h 1.46-1.83, 0.80 wide (both F drawings; the Bovington tank has none) |
+| Turret bin (F) | not modelled since 2026-12-02 (David); was y -0.36 to -0.95, h 1.46-1.83, 0.80 wide (both F drawings; the Bovington tank has none) |
+| Turret rear plate | 14.8 deg, base y -0.47 (0.76 wide) to roof y -0.335 (0.56 wide); vision flap with slit centred on it, 0.275 x 0.175, centre h 1.69 (C sheet rear view and C turret plan; the side ports' height band) |
 | Gun axis / muzzle | h 1.62 / y +1.80 (flash hider tip; sleeve with rings 0.98-1.33, tube, flash hider 1.675-1.80) |
 | Road wheels | Ø 0.55, centres h 0.32, y +1.128, +0.533, -0.058, -0.653, -1.248 (pitch 0.595) |
 | Return rollers | Ø 0.22, y/h +1.034/0.881, +0.259/0.890, -0.417/0.860, -1.119/0.831 |
@@ -105,7 +106,7 @@ about +-2 cm; "F" = from the Ausf. F photos / drawings, "est." = inferred.
 | Value | Model (drawing) | Data now | Data proposal (`pz2_variants.json` `data_proposal`) |
 |---|---|---|---|
 | Hull length x width x height | 4.72 x 2.20 x 1.37 (overall height 2.025 with the cupola) | 4.81 x 2.28 x 1.30 | 4.72 x 2.20 x 1.37 |
-| Turret length x width x height | 1.91 (with the bin; shell 1.43) x 1.27 x 0.51 | 1.75 x 1.55 x 0.62 | 1.91 x 1.27 x 0.51, `box_offset_m` -0.215 |
+| Turret length x width x height | 1.435 (shell rear -0.47 to mantlet face +0.965; with the old bin 1.91) x 1.27 x 0.51 | 1.75 x 1.55 x 0.62 | 1.435 x 1.27 x 0.51, `box_offset_m` +0.028 (was 1.91 / -0.215 with the bin; the data file took those since) |
 | Ring: pivot / height | +0.22 / 1.37 | -0.10 / 1.30 | +0.22 / 1.37 |
 | Muzzle height | 1.62 | 1.58 | 1.62 |
 | Ring to muzzle, 20 mm (`kwk38_l55_20`) | 1.58 | 2.2 | 1.58 |
@@ -162,6 +163,27 @@ No Panzer II carried a 3.7 cm gun; the game's `gun_37` configuration is a fictio
 - Not covered by the overlay (no drawing): the whole 37 mm gun and mantlet; also the F parts listed above (F drawings /
   photos only).
 
+## Turret bin removed (David, 2026-12-02)
+
+David: "The Pz II should not have that box on the turret; it can be removed." The spec parts `bin`, `bin_lid`,
+`bin_latch` are gone from `specs/pz2.json` (the variants spec has no bin parts of its own, so `Turret_f` and
+`Turret_f_37` lose it too). The turret rear is the plain shell rear plate of the C sheet (14.8 deg, unchanged points)
+with the part the bin covered: a **vision flap with slit** centred on the rear plate (`rear_vision_flap`,
+`rear_vision_slit`; ddb C sheet rear view 0.275 x 0.175 m, C turret plan "Sehklappe mit Sehschlitz"), at h 1.69 like the
+side ports (raised with them in round 2; the C sheet has it at 1.57 under its lower roof). The turret number "213"
+(0.14 high, was 0.15 on the bin) moved to both rear side plates, centred at h 1.65 on their diagonal fold (two
+triangles 10 deg apart; marking frame = their bisector); none on the rear plate (the flap is there). Nothing else
+moved: every node transform, muzzle and every mesh except `Turret` / `Turret_f` / `Turret_f_37` is identical to the
+previous build (checked per node). Triangles: Turret 1,096 -> 962, f_37 1,172 -> 1,038, total 9,972 -> 9,838
+(37 mm 10,048 -> 9,914). Side-view overlay of the turret rear on the C sheet: p50 0.5 / max 3.5 cm (with the bin
+11 / 30); whole side view p50 1.5 / p95 13.5 cm (was 17.4); top / front / rear unchanged. Measured turret box (data
+`shape.turret`): length 1.435, width 1.27, height 0.51, `box_offset_m` +0.028 (in the `data_proposal`). Team plate:
+the old position on the bin lid now hangs behind the turret; proposal on the front roof between the cupola and the
+front edge, `team_plate_position_m` [0.0, 0.53, -0.25], `team_plate_size_m` [0.34, 0.30] (clear of the vent and the
+signal port by 1-2 cm, 5 cm ahead of the cupola). Renders before / after:
+`/data/art/work/panzer_lanes/texture_rollout/pz2_bin/` (work dir). The model renders in this folder still show the
+bin until they are refreshed; the baked glbs need a re-bake.
+
 ## Godot check
 
 `godot --headless --path . --import`, then:
@@ -199,7 +221,7 @@ web (round 2) added 48.
 Same as pz4g: dunkelgelb with `ger_late_patches` on the hull, `ger_late_turret` on the turret and gun (shift 1.9 m),
 plain running gear, edge highlights from the bevels. Vertex shade: dark band at the turret base (x0.34 up to 0.16 m),
 darker mantlet face (x0.74), gun x0.72, hull roof / deck x0.76 against the turret roof. Balkenkreuz on both
-superstructure sides and on the left half of the rear plate under the muffler (clear of the tailpipe), "213" on the bin sides and rear.
+superstructure sides and on the left half of the rear plate under the muffler (clear of the tailpipe), "213" (0.14 high) on both rear side plates of the turret (on the bin sides and rear until 2026-12-02).
 
 **Guns (readability exception, round 2)**: both tubes in `steel_dark` (x0.85), the Bovington tank's barrel is black.
 20 mm: sleeve r 0.075 with rings, tube r 0.056, a 0.18 m flash-hider block r 0.07 (real tube r 0.0225); 37 mm: sleeve
@@ -223,7 +245,8 @@ gun plate, flat port marks on the visors; `edge_wear: false` on thin parts is an
 
 ## Known gaps (round 1)
 
-- Turret bin: on both F drawings, not on the Bovington tank (the photo comparison shows the difference).
+- Turret bin: on both F drawings, not on the Bovington tank; removed from the model 2026-12-02 (David), the turret now matches the Bovington tank.
+- The turret's rear side plates carry no vision flaps (the C turret plan draws one on each); the side ports sit further forward (round 1 placement, unchanged).
 - Model height 2.025 m vs the published 2.15 (see Scale check); length 4.72 vs 4.81.
 - Rear-deck stowage simplified to two fender boxes per side (Bovington); no tools, jack, spare links, Notek light.
 - At the game camera the 20 mm gun lies over the hull and ends at the nose: it reads as a dark line, not as an overhang.
@@ -274,3 +297,18 @@ Review renders and sheets: `/data/art/work/panzer_lanes/pz2/tools/` (`renders.py
   weathering preview. Checks: `check_weathering.gd -- pz2` ok; `check_variants.gd -- pz2 --proposal ...` 2 / 0 failures;
   without the proposal 2 / 2 failures (the data mismatch: ring 1.30 @ -0.10 vs the model's 1.37 @ +0.22, barrel 2.2 / 2.3
   vs 1.58 / 2.08, gun_37 without `model.turret` f_37).
+- **Turret bin removed** (modeller, 2026-12-02, David's request): see the section above; no critic round.
+
+## Texture bake (2026-12-03, texture-rollout)
+
+Baked, painted, weathered textures as pz4g / m4_75 ([ADR 0039](../../decisions/0039-baked-tank-textures.md), recipe
+[TEXTURE_GUIDE](../../process/TEXTURE_GUIDE.md)), base and every variant part in one 2048² atlas
+(`assets/textures/tanks/pz2/`, `assets/source/tanks/bake/pz2.json`), baked on the bin-less model above. pz4g scheme
+(Dunkelgelb + the spec's patches; panzer grey is a question for David), crosses and "213" painted in; camo option pz4g
+spray3 (off; its Rotbraun reads broad on this small turret, B219); pz4g chips. Lowest mud band of all (deck 1.37 m):
+`mud_z` [0.4, 1.0], `splash_z` 1.3, `film.z` [0.4, 1.3], `top_cut_z` [1.5, 2.05, 0.45]. 201 px/m. On screen (174,158,121).
+Tris 9592 (2 cm) / 9810 (3.7 cm). Team plate moved to the front turret roof ([0, 0.53, -0.25], 0.34 x 0.30; it sat on
+the bin lid); data `shape.turret` now the measured shell (1.435 long, `box_offset_m` +0.028; was 1.91 / -0.215 with
+the bin). check_textures 0 failures (16.0 MB VRAM, 21.3 with the camo albedo; 7 draw calls), check_variants 0
+failures; critic tier 0: ready. Review: `review/texture_rollout_2026-12-02/` `10_pz2_closeup.png`,
+`12_pz2_turret_bin_removed.png`, `50_pz2_camo.png`.

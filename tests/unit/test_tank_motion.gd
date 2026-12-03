@@ -119,7 +119,7 @@ func test_listed_tanks_build_the_model_and_others_stay_greybox() -> void:
 
 
 func test_pz2_and_stuart_build_their_models_with_their_own_team_plate() -> void:
-	for pair: Array in [["pz2", Vector3(0.70, 0.03, 0.50)], ["stuart", Vector3(0.50, 0.03, 0.35)]]:
+	for pair: Array in [["pz2", Vector3(0.34, 0.03, 0.30)], ["stuart", Vector3(0.50, 0.03, 0.35)]]:
 		var v: TankView = _view(pair[0])[0]
 		assert_true(v.has_model(), "%s is listed" % pair[0])
 		for n in ["Hull", "Turret", "Gun", "Muzzle", "TrackL", "TrackR"]:

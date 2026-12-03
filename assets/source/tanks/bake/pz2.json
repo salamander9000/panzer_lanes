@@ -1,0 +1,63 @@
+{
+	"_doc": "Pz II F + variants (Turret_f / Turret_f_37, 2 cm KwK 38, designed 3.7 cm KwK 36). Rollout of the pz4g look (A25): default albedo = the spec's paint (dunkelgelb + palette ger_late_patches, re-toned by the defaults' tones); camo option = the pz4g soft sprayed three-tone (Olivgruen bands, thin Rotbraun lines), copied from bake/pz4g.json. Welded rolled plate hull and turret: no cast; edge wear and chip colour as pz4g.",
+	"id": "pz2",
+	"camo_option": {
+		"kind": "spray3",
+		"colours": {
+			"base": "dunkelgelb",
+			"a": "olivgruen",
+			"b": "rotbraun"
+		},
+		"a": {
+			"scale": 1.5,
+			"threshold": [
+				0.875,
+				0.885
+			],
+			"warp": 0.5,
+			"seed": 11
+		},
+		"b": {
+			"scale": 1.3,
+			"threshold": [
+				0.92,
+				0.928
+			],
+			"warp": 0.5,
+			"seed": 23
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"edge_wear": {
+		"chip_colour": [
+			74,
+			52,
+			40
+		]
+	},
+	"weather": {
+		"_doc": "small hull (deck 1.37 m, TEXTURE_GUIDE 4.4): mud / splash / dust-cut heights scaled down from the Pz IV defaults",
+		"mud_z": [
+			0.4,
+			1.0
+		],
+		"splash_z": 1.3,
+		"top_cut_z": [
+			1.5,
+			2.05,
+			0.45
+		]
+	},
+	"film": {
+		"z": [
+			0.4,
+			1.3
+		]
+	}
+}

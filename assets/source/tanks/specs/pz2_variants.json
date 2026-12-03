@@ -257,11 +257,11 @@
      "front_top_inset_m": 0.55
     },
     "turret": {
-     "length_m": 1.91,
+     "length_m": 1.435,
      "width_m": 1.27,
      "height_m": 0.51,
      "pivot_offset_m": 0.22,
-     "box_offset_m": -0.215,
+     "box_offset_m": 0.028,
      "ring_height_m": 1.37
     },
     "muzzle": {

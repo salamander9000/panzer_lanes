@@ -33,8 +33,8 @@
     "pz2": {
       "scene": "res://assets/models/tanks/pz2.glb",
       "offset_m": [0.0, 0.0, 0.0],
-      "team_plate_position_m": [0.0, 0.49, 0.90],
-      "team_plate_size_m": [0.70, 0.50]
+      "team_plate_position_m": [0.0, 0.53, -0.25],
+      "team_plate_size_m": [0.34, 0.30]
     },
     "stuart": {
       "scene": "res://assets/models/tanks/stuart.glb",
