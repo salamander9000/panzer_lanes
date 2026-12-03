@@ -1,13 +1,21 @@
 extends GutTest
 ## The HQ shop (ADR 0036; sim/economy/shop.gd): every refusal reason, buying a tank (skipping a tier), switching back, configurations,
-## guns, kits, engines, items, the team caps, the pure query API against the command outcome. Real data on lanes_01; tank 0 =
-## Germany (pz2, tier 0, at its HQ), tank 1 = Allies (stuart).
+## guns, kits, engines, items, the team caps, the pure query API against the command outcome. Lanes_01; tank 0 = Germany (pz2, tier 0,
+## at its HQ), tank 1 = Allies (stuart).
+##
+## Runs on the frozen data SNAPSHOT (`EconomyTestUtil.snapshot_db` / `snapshot_edited_db`, progression overhaul 1.0), not on the live
+## `data/`: the literal prices, hp and timers below are the snapshot's and survive a retune of the live files. Every test here is a
+## rule test; none pins live content.
+##
+## Tests of features the progression overhaul retires carry `# retires with <feature> (progression overhaul 1)` directly above the func
+## (feature: `kits`, `engines`, `tier timers`, `gold gun lines`), with a trailing note where a rule must be re-homed; the step that
+## removes the feature deletes or rewrites them (grep `retires with`).
 
 var _db: DataDB
 
 
 func before_all() -> void:
-	_db = EconomyTestUtil.load_db()
+	_db = EconomyTestUtil.snapshot_db()
 
 
 func after_each() -> void:
@@ -53,6 +61,8 @@ func _ok(m: Match, action: String, kind: String, item: String, slot: int = -1, i
 
 # --- refusals ------------------------------------------------------------------------------------------------------
 
+# retires with kits (progression overhaul 1): re-home the 'equip_kit owned' refusal on hull steps
+# retires with gold gun lines (progression overhaul 1): re-home the configuration / equip_config refusals on gun upgrades
 func test_refusal_reasons() -> void:
 	var m := _match()
 	var t := m.state.tanks[0]
@@ -79,6 +89,7 @@ func test_refusal_reasons() -> void:
 	_refused(m, "sell_item", "", "", "unknown", -1)
 
 
+# retires with tier timers (progression overhaul 1): re-home the range / dead / own-HQ rules (they stay)
 func test_tier_lock_range_and_death() -> void:
 	var m := EconomyTestUtil.new_match(_db)   # tiers locked
 	var t := m.state.tanks[0]
@@ -115,6 +126,8 @@ func test_not_match_in_a_duel() -> void:
 
 # --- buying tanks --------------------------------------------------------------------------------------------------
 
+# retires with kits (progression overhaul 1): the loadout kit assert goes
+# retires with gold gun lines (progression overhaul 1): the stock configuration / gun asserts move to the new gun line
 func test_buy_a_tank_skipping_a_tier_starts_stock_at_full_hp() -> void:
 	var m := _match()
 	var t := m.state.tanks[0]
@@ -144,6 +157,9 @@ func test_buy_a_tank_skipping_a_tier_starts_stock_at_full_hp() -> void:
 	assert_true(t.econ.owns_family("pz2") and t.econ.owns_family("pz4g"), "the old tank stays owned")
 
 
+# retires with kits (progression overhaul 1): re-home 'switching back keeps the upgrades and the hp fraction' on hull steps and gun upgrades
+# retires with engines (progression overhaul 1)
+# retires with gold gun lines (progression overhaul 1)
 func test_switch_back_keeps_the_upgrades_and_the_hp_fraction() -> void:
 	var m := _match()
 	var t := m.state.tanks[0]
@@ -169,6 +185,7 @@ func test_switch_back_keeps_the_upgrades_and_the_hp_fraction() -> void:
 	_refused(m, "switch_tank", "", "pz4g", "owned")   # already in it
 
 
+# retires with gold gun lines (progression overhaul 1): re-home 'a purchase keeps the hp fraction' on the new gun upgrade
 func test_a_configuration_or_gun_purchase_changes_the_gun_and_keeps_the_hp_fraction() -> void:
 	var m := _match()
 	var t := m.state.tanks[0]
@@ -190,8 +207,9 @@ func test_a_configuration_or_gun_purchase_changes_the_gun_and_keeps_the_hp_fract
 	assert_eq(t.def.gun.id, "kwk36_l45_37")
 
 
+# retires with gold gun lines (progression overhaul 1): re-home the requires / gold / worth rules on XP + fee upgrades
 func test_a_gun_needs_its_requirement_and_costs_gold() -> void:
-	var db := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
+	var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
 		var tank: Dictionary = files["tanks/germany/pz4g.json"]
 		for c: Dictionary in tank["configurations"]:
 			if c["id"] == "long_75":
@@ -223,8 +241,9 @@ func test_a_gun_needs_its_requirement_and_costs_gold() -> void:
 	assert_eq(Economy.worth_of(m.state, t), 1500 + 400 + 300 + 200)
 
 
+# retires with engines (progression overhaul 1)
 func test_an_engine_that_requires_another_is_refused_until_it_is_owned() -> void:
-	var db := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
+	var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
 		var tank: Dictionary = files["tanks/germany/pz4g.json"]
 		(tank["upgrades"]["engines"] as Array).append({"engine": "m4_r975_tune", "price": 400, "requires": "pz4_hl120_tune"}))
 	var m := EconomyTestUtil.new_match(db, [[0, "pz4g"], [1, "stuart"]])
@@ -235,6 +254,8 @@ func test_an_engine_that_requires_another_is_refused_until_it_is_owned() -> void
 	assert_eq(Shop.check(m.state, db, t, "buy_upgrade", "engine", "m4_r975_tune", -1), "")
 
 
+# retires with kits (progression overhaul 1): re-home 'plate mm and speed follow the step' on hull steps
+# retires with engines (progression overhaul 1)
 func test_kit_front_or_side_changes_the_face_mm_and_the_speed() -> void:
 	var m := _match([[0, "pz4g"], [1, "stuart"]])
 	var t := m.state.tanks[0]
@@ -264,11 +285,14 @@ func test_kit_front_or_side_changes_the_face_mm_and_the_speed() -> void:
 	assert_almost_eq(t.def.max_fwd_mps, base_speed * 1.05, 0.0001)
 
 
+# retires with kits (progression overhaul 1)
+# retires with engines (progression overhaul 1)
+# retires with gold gun lines (progression overhaul 1)
 func test_a_configuration_that_excludes_the_kit_drops_it() -> void:
 	# no shipped configuration excludes a kit any more (the M10, which did, is its own tank): the rule is data-driven, so a copy of the
 	# data where the Sherman's 76 mm configuration excludes the side kit and the engine tune stands in
 	var saved := _db
-	_db = EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
+	_db = EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
 		var cfg: Dictionary = ((files["tanks/allies/m4_75.json"] as Dictionary)["configurations"] as Array)[1]
 		assert(cfg["id"] == "gun_76")
 		cfg["exclude_kits"] = ["m4_side_applique"]
@@ -426,11 +450,12 @@ func test_switching_and_equipping_check_the_cap_of_the_target_role() -> void:
 	_refused(m, "switch_tank", "", "stug3", "cap")
 
 
+# retires with gold gun lines (progression overhaul 1): re-home 'equipping a role-changing option checks the role cap' if any option keeps a role
 func test_equipping_a_configuration_checks_the_cap_of_its_role() -> void:
 	# no shipped configuration changes its role any more (the Jagdpanzer IV, which did, is its own tank): a copy of the data where the
 	# Pz IV's 10.5 cm configuration is a TD stands in
 	var saved := _db
-	_db = EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
+	_db = EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
 		var cfg: Dictionary = ((files["tanks/germany/pz4g.json"] as Dictionary)["configurations"] as Array)[2]
 		assert(cfg["id"] == "howitzer_105")
 		cfg["role"] = "td")
@@ -522,6 +547,7 @@ func test_a_conversion_is_listed_at_tier_2_in_the_tank_grid() -> void:
 
 # --- the query API -------------------------------------------------------------------------------------------------
 
+# retires with tier timers (progression overhaul 1): re-home the offers / reasons / grid asserts; the tier_locked / unlock_in_s ones go
 func test_offers_list_everything_with_the_sims_reasons() -> void:
 	var m := EconomyTestUtil.new_match(_db)
 	var t := m.state.tanks[0]
@@ -558,6 +584,9 @@ func test_offers_list_everything_with_the_sims_reasons() -> void:
 		assert_eq(o["reason"], Shop.check(m.state, _db, t, str(o["action"]), "", str(o["family"]), -1), str(o["family"]))
 
 
+# retires with kits (progression overhaul 1)
+# retires with engines (progression overhaul 1)
+# retires with gold gun lines (progression overhaul 1): re-home the upgrade_offers / item_offers shape on the new upgrade lines
 func test_upgrade_item_and_inventory_offers() -> void:
 	var m := _match([[0, "pz4g", {"configuration": "long_75"}], [1, "stuart"]])
 	var t := m.state.tanks[0]
@@ -618,6 +647,7 @@ func test_inventory_lists_slots_with_sell_value_and_cooldown() -> void:
 	assert_eq(inv[3]["name"], "")
 
 
+# retires with gold gun lines (progression overhaul 1): the configuration price assert goes; the tank / item / switch prices stay
 func test_price_query() -> void:
 	var m := _match()
 	var t := m.state.tanks[0]
@@ -658,6 +688,7 @@ func test_the_last_capped_slot_goes_to_different_tanks_on_even_and_odd_ticks() -
 	assert_eq(_td_race(1), odd, "deterministic: the same tick, the same winner and state")
 
 
+# retires with engines (progression overhaul 1)
 func test_equip_engine_with_an_empty_id_is_the_stock_engine() -> void:
 	var m := _match([[0, "pz4g"], [1, "stuart"]])
 	var t := m.state.tanks[0]
@@ -675,8 +706,9 @@ func test_equip_engine_with_an_empty_id_is_the_stock_engine() -> void:
 	assert_eq(t.def.max_fwd_mps, tuned)
 
 
+# retires with gold gun lines (progression overhaul 1)
 func test_equip_config_restores_the_last_gun_used_in_that_configuration() -> void:
-	var db := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
+	var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
 		var tank: Dictionary = files["tanks/germany/pz4g.json"]
 		for c: Dictionary in tank["configurations"]:
 			if c["id"] == "long_75":
@@ -705,6 +737,9 @@ func test_equip_config_restores_the_last_gun_used_in_that_configuration() -> voi
 	assert_eq(t.def.gun.id, jp)
 
 
+# retires with kits (progression overhaul 1): re-home the 'swap keeps reload' rule on hull steps
+# retires with engines (progression overhaul 1)
+# retires with gold gun lines (progression overhaul 1): re-home 'a new gun comes loaded' on a gun upgrade
 func test_a_reload_is_not_free_through_a_swap_of_kit_or_engine() -> void:
 	var m := _match([[0, "pz4g"], [1, "stuart"]])
 	var t := m.state.tanks[0]
@@ -729,8 +764,10 @@ func test_a_reload_is_not_free_through_a_swap_of_kit_or_engine() -> void:
 	assert_eq(t.reload_left_s, 0.0, "another family: loaded")
 
 
+# retires with kits (progression overhaul 1): re-home 'a swap keeps and clamps the magazine' on hull steps
+# retires with gold gun lines (progression overhaul 1): re-home 'another gun: a full clip' on a gun upgrade
 func test_a_magazine_is_kept_and_clamped_by_a_swap_that_keeps_the_gun() -> void:
-	var db := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
+	var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
 		(files["guns/kwk37_l24.json"] as Dictionary)["magazine"] = {"rounds": 3, "interval_s": 0.3})
 	var m := EconomyTestUtil.new_match(db, [[0, "pz4g"], [1, "stuart"]])
 	var t := m.state.tanks[0]
@@ -767,6 +804,7 @@ func test_a_swap_that_changes_the_max_hp_cancels_a_running_repair_kit() -> void:
 	assert_false(t.econ.repair_active())
 
 
+# retires with kits (progression overhaul 1): re-home 'a swap that keeps the max hp keeps the repair kit running' on a hull step
 func test_a_swap_that_keeps_the_max_hp_keeps_the_repair_kit_running() -> void:
 	var m := _match([[0, "pz4g"], [1, "stuart"]])
 	var t := m.state.tanks[0]
@@ -799,6 +837,7 @@ func test_the_shop_range_is_inclusive_at_exactly_the_radius_for_both_teams() -> 
 		assert_eq(Shop.check(m.state, _db, t, "buy_item", "", "repair_kit", -1), "out_of_range")
 
 
+# retires with kits (progression overhaul 1): re-home 'ranks survive a later swap' on a hull step
 func test_crew_ranks_and_level_survive_a_swap() -> void:
 	var s := MatchSetup.new()
 	s.map_id = "lanes_01"
@@ -822,6 +861,7 @@ func test_crew_ranks_and_level_survive_a_swap() -> void:
 	assert_true(t.def.gun.reload_s < float(_db.gun(stock_gun_id)["reload_s"]))
 
 
+# retires with kits (progression overhaul 1): swap the kit purchase for another loadout change
 func test_match_does_not_mutate_the_setup_seats() -> void:
 	var s := MatchSetup.new()
 	s.map_id = "lanes_01"
