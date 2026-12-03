@@ -743,7 +743,7 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"min_semi_axis_m": "nonneg",
 	},
 	"spread_preview": {
-		"readout": "enum:alt|off",   # the percent readout at the reticle: only while Alt is held, or never (ADR 0048 amendment)
+		"readout": "enum:always|alt|off",   # the percent readout at the reticle: always, only while Alt is held, or never (ADR 0048 amendment, corrected)
 		"yaw_rays": "int+",
 		"vertical_rays": "int+",
 		"resample_ms": "nonneg",

@@ -1,6 +1,6 @@
 extends GutTest
 ## SpreadPreview (game/ui/spread_preview.gd): the deterministic sample of the dispersion cone along the aim line (edge rays,
-## fan, clear share, status), the band geometry, the readout rule (Alt only) and the HUD's always-on band. Fixture tanks / map from SimTestUtil: `t_med` (muzzle
+## fan, clear share, status), the band geometry, the readout rule (always / Alt / off) and the HUD's always-on band. Fixture tanks / map from SimTestUtil: `t_med` (muzzle
 ## height 2 m), map `m_test` (north is -z; a tank at heading 0 looks toward -z), a gun with a 2 degree cone.
 
 const CFG: Dictionary = {"yaw_rays": 11, "vertical_rays": 3}
@@ -189,14 +189,15 @@ func test_band_half_width_is_distance_times_tan_cone() -> void:
 	assert_eq((part["left"] as Array).size(), 2, "the range is clamped to the path")
 
 
-func test_readout_shown_only_with_alt_unless_off() -> void:
+func test_readout_shown_always_by_default_alt_and_off_still_work() -> void:
+	assert_true(SpreadPreview.readout_shown("always", false), "always: shown without Alt")
+	assert_true(SpreadPreview.readout_shown("always", true))
 	assert_false(SpreadPreview.readout_shown("alt", false), "no Alt: no number")
 	assert_true(SpreadPreview.readout_shown("alt", true), "Alt held: the number")
 	assert_false(SpreadPreview.readout_shown("off", true), "off: never, even with Alt")
 	assert_false(SpreadPreview.readout_shown("off", false))
 	assert_true(SpreadPreview.readout_shown("ALT ", true), "case / spaces forgiven")
-	assert_true(SpreadPreview.readout_shown("bogus", true), "an unknown value falls back to alt")
-	assert_false(SpreadPreview.readout_shown("bogus", false))
+	assert_true(SpreadPreview.readout_shown("bogus", false), "an unknown value falls back to always")
 
 
 func _colors() -> Dictionary:
@@ -260,7 +261,7 @@ func test_the_real_data_is_valid() -> void:
 	assert_eq(db.load_dir("res://data"), PackedStringArray())
 	var c: Dictionary = db.view("hud")["spread_preview"]
 	assert_true(SpreadPreview.READOUTS.has(String(c["readout"])), "readout is a known value")
-	assert_eq(c["readout"], "alt", "the number shows on Alt by default")
+	assert_eq(c["readout"], "always", "the number is always shown by default (corrected 2026-12-03, David)")
 	assert_false(c.has("mode"), "the Line + % variant is gone")
 	assert_false(c.has("presets"), "no pause-menu variants")
 	assert_false(c.has("band_text_size"))
@@ -270,8 +271,8 @@ func test_the_real_data_is_valid() -> void:
 
 func test_a_bad_readout_value_is_a_data_error() -> void:
 	var bad: PackedStringArray = EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
-		files["view/hud.json"]["spread_preview"]["readout"] = "always")["errors"]
-	assert_true(" ".join(bad).contains("readout"), "readout 'always' is reported: " + str(bad))
+		files["view/hud.json"]["spread_preview"]["readout"] = "sometimes")["errors"]
+	assert_true(" ".join(bad).contains("readout"), "readout 'sometimes' is reported: " + str(bad))
 	var missing: PackedStringArray = EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
 		(files["view/hud.json"]["spread_preview"] as Dictionary).erase("readout"))["errors"]
 	assert_true(" ".join(missing).contains("readout"), "a missing readout is reported: " + str(missing))
@@ -323,19 +324,23 @@ func test_the_band_follows_the_aim_line_to_other_aim_points() -> void:
 		assert_gt(hud.band_quads_drawn, 0, "band with the cursor %s off centre" % str(off))
 
 
-func test_readout_text_only_with_alt() -> void:
+func test_readout_text_always_by_default_and_alt_or_off_on_request() -> void:
 	var duel: Node = await _duel_in_fight()
 	var hud: Hud = duel._hud
 	await _draw_frame(duel)
-	hud._cfg = hud._cfg.duplicate(true)   # the loaded view data is read-only
 	assert_false(hud.stats_forced)
-	assert_false(hud.readout_wanted(), "no Alt: the percent readout is not shown")
+	assert_true(hud.readout_wanted(), "default always: shown without Alt")
+	hud._cfg = hud._cfg.duplicate(true)   # the loaded view data is read-only
+	hud._cfg["spread_preview"]["readout"] = "alt"
+	assert_false(hud.readout_wanted(), "alt, no Alt held: the percent readout is not shown")
 	hud.stats_forced = true
 	assert_true(hud.readout_wanted(), "Alt held: shown at the reticle")
 	hud._cfg["spread_preview"]["readout"] = "off"
 	assert_false(hud.readout_wanted(), "off: never, even with Alt")
 	hud._cfg["spread_preview"]["readout"] = "garbage"
-	assert_true(hud.readout_wanted(), "an unknown value falls back to alt")
+	hud.stats_forced = false
+	assert_true(hud.readout_wanted(), "an unknown value falls back to always")
+	hud.stats_forced = true
 	hud._cfg["spread_preview"]["readout"] = "alt"
 	hud.menu_open = true
 	assert_false(hud.readout_wanted(), "a menu open hides it like the other Alt detail")

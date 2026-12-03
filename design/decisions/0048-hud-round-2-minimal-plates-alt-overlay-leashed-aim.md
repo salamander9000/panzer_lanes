@@ -47,3 +47,8 @@ Tasks `hud-round2` (view / HUD) and `aim-creeps-crew` (input, sim). Amends [ADR 
 "Spread preview make only band, drop %." The band (coloured by the predicted result) is the only spread preview; the
 "Line + %" variant and its menu switch go, and the percent readout at the reticle is no longer shown by default.
 Architect's extra (David may veto): the readout stays available while Alt is held, like the other detail.
+
+Corrected 2026-12-03 (David): the readout at the cursor stays always on; only the Line + % variant was meant. The
+reticle readout (penetration % and damage, coloured by the result) is shown without Alt again (`hud.json`
+`spread_preview.readout` = `always`, the default; `alt` and `off` remain as options). The band stays the only spread
+preview, the Line + % variant and its menu switch stay removed.

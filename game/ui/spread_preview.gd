@@ -9,27 +9,27 @@ extends RefCounted
 ##
 ## **Display** (ADR 0048 amendment 2026-12-03): the aim line in the predicted result's colour with a translucent **band** along the path,
 ## as wide as the yaw cone at each point, always drawn; a partly obstructed cone adds a warning mark and a dashed segment on the line. The
-## percent readout ([method result_text], the clear share) is not shown by default: only at the reticle while Alt is held
-## (`spread_preview.readout` = `alt`; `off` never shows it).
+## percent readout ([method result_text], the clear share) sits at the reticle: always (`spread_preview.readout` = `always`, the default;
+## corrected 2026-12-03, David), only while Alt is held (`alt`) or never (`off`).
 ##
 ## **Sampling**: `yaw_rays` x `vertical_rays` rays on an even grid over the cone (both ends included: `-1 .. +1` times the cone;
 ## the vertical count is made odd so the middle row is the zero elevation error). A ray is blocked by the same rule as the aim line
 ## ([method ShotPreview.preview]: a high or low obstacle or an ally stops it more than `path_margin_m` short of the aim
 ## distance).
 
-## The values `spread_preview.readout` may take: `alt` (the readout shows while Alt is held), `off` (never).
-const READOUTS: Array[String] = ["alt", "off"]
+## The values `spread_preview.readout` may take: `always` (the readout is always shown), `alt` (only while Alt is held), `off` (never).
+const READOUTS: Array[String] = ["always", "alt", "off"]
 ## The readout setting an unknown value falls back to.
-const READOUT_DEFAULT: String = "alt"
+const READOUT_DEFAULT: String = "always"
 
 
-## True when the percent readout is drawn: [param readout] is `alt` and [param alt_held]. An unknown value counts as `alt`
-## ([constant READOUT_DEFAULT]); `off` never shows it.
+## True when the percent readout is drawn: [param readout] is `always`, or `alt` and [param alt_held]. An unknown value counts as
+## `always` ([constant READOUT_DEFAULT]); `off` never shows it.
 static func readout_shown(readout: String, alt_held: bool) -> bool:
 	var r := readout.to_lower().strip_edges()
 	if not READOUTS.has(r):
 		r = READOUT_DEFAULT
-	return r == "alt" and alt_held
+	return r == "always" or (r == "alt" and alt_held)
 
 
 ## The samples of the cone of [param shooter] aiming at [param aim_point]; [param pv] is its [method ShotPreview.preview] (taken

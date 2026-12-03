@@ -475,7 +475,7 @@ func stats_wanted() -> bool:
 
 
 ## True while the predicted-result readout ("PEN 118 % · 96", "clear 80 %") is drawn at the reticle: `hud.json` `spread_preview.readout`
-## `alt` and the Alt key held ([method stats_wanted]); never with `off` (ADR 0048 amendment 2026-12-03). The band itself is always drawn.
+## `always` (the default), or `alt` and the Alt key held ([method stats_wanted]); never with `off` (ADR 0048 amendment 2026-12-03, corrected). The band itself is always drawn.
 func readout_wanted() -> bool:
 	return SpreadPreview.readout_shown(str((_cfg["spread_preview"] as Dictionary).get("readout", SpreadPreview.READOUT_DEFAULT)), stats_wanted())
 
@@ -618,8 +618,8 @@ func _screen_run(pts: Array[Vector3], from: int, to: int, shift: Vector3) -> Pac
 ## no visible enemy; ADR 0048), normal up to the aim point and fainter beyond it, ending in a landing ring (where the shell comes down or hits) or,
 ## when a house stops it short of the aim point (a wreck or an ally does not, ADR 0043), a red X. A partly obstructed cone (some of the sampled
 ## rays are blocked) adds a ring mark where the nearest blocked ray ends and a dashed segment of the obstruction colour on
-## the line. The band (the cone's width in the result colour) is always drawn under the line; the number is the reticle's, and only
-## while Alt is held ([method readout_wanted]). The spread circle of the gun's present dispersion goes at the aim point. View only: the path, the block rule, the
+## the line. The band (the cone's width in the result colour) is always drawn under the line; the number is the reticle's
+## ([method readout_wanted]: always by default). The spread circle of the gun's present dispersion goes at the aim point. View only: the path, the block rule, the
 ## armour result and the dispersion cones are all the sim's ([ShotPreview], [Armour], [Gun], [Ballistics]).
 func _draw_aim_line(own: TankState) -> void:
 	# Everything the tank state feeds in (pos, turret_yaw, ...) changes only on a sim tick, so the tick covers it. Rules toggled while paused (the

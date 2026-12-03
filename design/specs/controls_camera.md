@@ -494,16 +494,16 @@ Shots: `review/2026-11-30_feedback_view/` (numbered). Tests: `tests/unit/test_fe
   the "Line + %" variant, the pause menu switch "Spread preview: Line + % / Band" and `Hud.spread_mode` are gone; the CLI
   `--spread-preview=` is still accepted and ignored, so an old `line` gives the band; David 2026-11-30: the earlier A-D variants
   were dropped). The ground ellipse is drawn with it. **The percent readout** (`PEN 118 % · 96`, `74 % · 31`, `CHIP · 6`,
-  `RICOCHET`, `clear 80 %`) is **not shown by default**: it appears at the reticle only while Alt is held (with the other Alt
-  detail), `spread_preview.readout` = `alt` (default) | `off` (never; architect's extra, David may veto). The band no longer
-  carries a number at its far end. The artillery reticle's range and flight-time text are not the readout and stay.
+  `RICOCHET`, `clear 80 %`) is shown at the reticle **always**, as before the band-only change (corrected 2026-12-03, David: only
+  the Line + % variant was meant to go): `spread_preview.readout` = `always` (default) | `alt` (only while Alt is held) |
+  `off` (never). The band no longer carries a number at its far end. The artillery reticle's range and flight-time text are not the readout and stay.
   **The colour is the predicted armour result on the target**
   (`ShotPreview.predict_hit`: the tank the aim line ends on, part / face / angle from `Ballistics.fly`'s `hit_*`, the pen of the ammo
   the shot would fire at the flight distance, `Armour.resolve`; base pen and damage, so no `pen_spread_frac` / `damage_spread_frac`
   luck and no Brace; an unseen enemy is absent from the view, ADR 0016):
   - legend (`result_colors`): `pen` (r >= 1) green; `partial` yellow at r = 1 blending to orange at r = `partial_r_min` (HE partials
     the same, clamped); `chip` grey; `ricochet` blue-white; no hit on a visible enemy (ground, wall, ally, nothing) neutral white;
-  - **readout** (Alt only, see above): next to the reticle, `PEN 118 % · 96` (round(r x 100), expected damage), `74 % · 31`
+  - **readout** (always by default, see above): next to the reticle, `PEN 118 % · 96` (round(r x 100), expected damage), `74 % · 31`
     (partial), `CHIP · 6`, `RICOCHET`; HE non-pen as partial / chip; nothing without a visible enemy hit. Texts in `texts`;
   - **band**: a translucent band along the path (half-width = horizontal distance x tan(yaw cone), at least `band_min_half_m`) in
     the result colour at `band_alpha`, the line in the same colour;
