@@ -175,7 +175,6 @@ Flat turret roof right of the cupola, between the fan cover and the close-defenc
   not on the sheet.
 - Trunnion position estimated (0.42), the gun breech inside the turret is not modelled.
 - Rear hull insets not representable (undercut rear plate).
-- No texture bake yet (TEXTURE_GUIDE; A25 says new tanks get one).
 
 ## Rebuild
 
@@ -219,6 +218,32 @@ Two builds are byte-identical (base and variants SHA-256 compared every round).
   hidden wheel row (d) and the axle stubs dropped: base 13,928 (Hull 3,392, Turret 1,228, Gun 576, tracks 1,450, wheels
   2,916), with the kit 14,564 (check_variants); (4) `lineup_game.png` re-captured with the baked tiger1. The tool block
   sits above the rail (h 1.64-1.76), the rail passes under it as drawn.
+
+## Texture (baked 2026-12-03, TEXTURE_GUIDE / ADR 0039)
+
+- Config `assets/source/tanks/bake/panther.json` (one atlas for the whole family: Panther G, `Turret_g`, `Gun_kwk42_l70`,
+  `Kit_schuerzen_hull` and the Jagdpanther conversion): the pz4g / tiger1 recipe (default albedo = the spec's dunkelgelb
+  + `ger_late_patches` / `ger_late_turret`; camo option = pz4g `spray3`; German chip colour). Cast grain on the rounded
+  mantlet (front 0.34 m of `Turret` and of `Turret_g`). Both guns are 14-segment (25.7 deg facets): the default
+  `edge_angle_deg` 28 gives no facet wear along the tubes (checked close up; tiger1's 12-segment gun needed 31).
+  Default weather heights.
+- Input rebuilt from the round-3 builder (`--rebuild-input`, sha256 identical to the committed glbs). Bake: 3268
+  islands, 96 px/m, Cycles 271 s + composite 145 s (434 s total). 6 markings (Balkenkreuz + "424" on both turret
+  sides; the Jagdpanther's two casemate crosses).
+- Maps `assets/textures/tanks/panther/panther_{albedo,albedo_camo,normal,orm}.png`, materials `panther_body.tres` /
+  `panther_body_camo.tres`, both `.glb.import` files map `panther_body` as pz4g's.
+- Checks: `check_textures -- panther` 0 failures (all 13 meshes incl. the Jagdpanther nodes), 7-8 draw calls, 16.0 MB
+  VRAM (21.3 MB with camo); `check_variants` 2 / 0 failures, 13,868 / 14,564 tris (as before: it counts `Turret_g`,
+  which has no decal geometry); `check_weathering` Hull 0.79, Turret 0.96, Gun 0.96, tracks 0.36 / 0.37, wheels 0.59,
+  kit 0.65.
+- Shots (Godot `look_shots` on Xvfb / llvmpipe: David was playing on the desktop, so no real-GPU run):
+  `baked_close.png` (Panther with Schürzen, left side), `baked_game.png` (game camera x3 crop: Panther | Panther +
+  Schürzen | Jagdpanther | Tiger I | Pz IV G). Rest in `/data/art/work/panzer_lanes/panther/bake/` (front close-ups,
+  far, shaded heading 150, camo option).
+- Seen: camo patch edges show the palette staircase close up (B166 class, as pz4g / tiger1); a few small glacis /
+  roof fittings take a patch colour as a whole block (the small plate in front of the mantlet, B167 class), not
+  visible at the game camera; markings whole. `Turret_g` (unmarked copy, not drawn: no configuration names it) takes
+  its own atlas space.
 
 ## Taste for David
 

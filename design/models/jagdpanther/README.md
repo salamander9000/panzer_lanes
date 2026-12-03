@@ -158,7 +158,6 @@ clear of the hatches and the sight hood (`team_plate.png`). Proposal (unchanged 
 - The rear hull is the Panther's (the 79940 side view draws it 0.3 m shorter); no JP-specific engine deck changes
   (Bovington's raised fan housing on the left deck is not modelled).
 - The gun 0.27 m longer than both sheets (published lengths win, round 2); the lateral gun offset is not simulated.
-- No texture bake yet.
 - Collar close-up polish (critic-expert R2 backlog), proposed BUGS rows:
   `art | S4 | jagdpanther: the collar has no well under the gun sleeve between the pot and the lower lip (Bovington has a deep recess; the model fills it) - close-ups only (design/models/jagdpanther/closeup_mantlet.png vs bov_simonq_4 / Hermans photo)`;
   `art | S4 | jagdpanther: collar lip bolts are raised bosses; Bovington shows four countersunk bolt holes - close-ups only (closeup_mantlet.png)`.
@@ -198,6 +197,20 @@ godot --headless --path . --script res://assets/source/tanks/check_variants.gd -
   shading, a spec vertex shade restores the x0.45); the travel lock is only its small base plate (Bovington);
   `closeup_side.png` / `closeup_top.png` re-rendered orthographic with the whole gun; `lineup_game.png` (Panther,
   Jagdpanther, Jagdpanzer IV, Tiger I, Godot). Measurements unchanged; the Panther base glb byte-identical. Panther base and the Panther variant nodes unchanged (glb SHA / node hashes).
+
+## Texture (baked 2026-12-03 with the Panther family, TEXTURE_GUIDE / ADR 0039)
+
+- Baked in the Panther atlas (`bake/panther.json`, details and numbers in design/models/panther/README.md
+  "Texture"): dunkelgelb + `ger_late_patches`, camo option `spray3`, a Balkenkreuz on each casemate side. The pot
+  shares the Gun node with the tube, so it gets no cast grain (as the Tiger I mantlet); the mount ring takes the gun's
+  plain paint (`camo_node` Gun) and reads as part of the pot. 14-segment tube: no facet wear at the default edge angle.
+- Checks: `check_variants -- jagdpanther` 1 / 0 failures, 13,604 tris (decal geometry deleted, was 13,664);
+  `check_weathering` Hull_jagdpanther 0.81, gun 0.95, mount 0.96; `check_textures` takes a glb named after the id, so it
+  is covered by `check_textures -- panther` (0 failures, all Jagdpanther nodes on `panther_body.tres`).
+- Shots (Xvfb / llvmpipe): `baked_close.png` (front 3/4), `baked_game.png` (game camera lineup, the Jagdpanther third).
+- Seen: a thin cream wear line with dark chips along the mantlet collar edge (close up only); the small plate right of
+  the collar and some roof rings take a patch colour as a block (B167 class); camo staircase close up (B166 class);
+  crosses whole.
 
 ## Taste for David
 

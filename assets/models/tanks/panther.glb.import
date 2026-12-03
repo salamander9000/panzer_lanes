@@ -41,10 +41,10 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={
 "materials": {
-"tank_palette": {
+"panther_body": {
 "use_external/enabled": true,
-"use_external/fallback_path": "res://assets/textures/tanks/tank_palette.tres",
-"use_external/path": "res://assets/textures/tanks/tank_palette.tres"
+"use_external/fallback_path": "res://assets/textures/tanks/panther/panther_body.tres",
+"use_external/path": "res://assets/textures/tanks/panther/panther_body.tres"
 },
 "tank_track": {
 "use_external/enabled": true,

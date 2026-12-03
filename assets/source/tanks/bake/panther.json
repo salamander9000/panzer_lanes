@@ -1,0 +1,58 @@
+{
+	"_doc": "Panther G + variants (Turret_g, Gun_kwk42_l70, Kit_schuerzen_hull) + the Jagdpanther conversion (Hull_jagdpanther, Turret_jagdpanther, Gun_pak43_3_l71_jagdpanther). The pz4g / tiger1 recipe: default albedo = the spec's dunkelgelb + ger_late_patches / ger_late_turret (re-toned by the defaults); camo option = the pz4g spray3; German chip colour. Cast grain on the Panther's rounded mantlet (front of the Turret / Turret_g nodes, one entry each: the two nodes sit apart in the bake scene); the Jagdpanther pot shares the Gun node with the tube (can't be selected alone, as tiger1). Both guns are 14-segment (25.7 deg facets < the default edge_angle_deg 28): no facet wear, default kept. Hull roof 1.93 m (Jagdpanther casemate 2.67): default weather heights.",
+	"id": "panther",
+	"camo_option": {
+		"kind": "spray3",
+		"colours": {
+			"base": "dunkelgelb",
+			"a": "olivgruen",
+			"b": "rotbraun"
+		},
+		"a": {
+			"scale": 1.5,
+			"threshold": [
+				0.875,
+				0.885
+			],
+			"warp": 0.5,
+			"seed": 11
+		},
+		"b": {
+			"scale": 1.3,
+			"threshold": [
+				0.92,
+				0.928
+			],
+			"warp": 0.5,
+			"seed": 23
+		},
+		"node_shift": {
+			"Turret": [
+				3.1,
+				0.0,
+				0.0
+			]
+		}
+	},
+	"edge_wear": {
+		"chip_colour": [
+			74,
+			52,
+			40
+		]
+	},
+	"cast": [
+		{
+			"nodes": [
+				"Turret"
+			],
+			"front_m": 0.34
+		},
+		{
+			"nodes": [
+				"Turret_g"
+			],
+			"front_m": 0.34
+		}
+	]
+}
