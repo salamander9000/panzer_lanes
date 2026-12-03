@@ -38,7 +38,9 @@ class Tracer extends RefCounted:
 	var from: Vector2
 	var to: Vector2
 	var dir: Vector2
-	var height: float = 1.0
+	var height: float = 1.0    # the muzzle height: where the shell starts
+	var from_h: float = 1.0    # the shell's height at `from` / `to` (m): a lob (the deployed howitzer's high arc) is drawn at its real height
+	var to_h: float = 1.0
 	var dying: bool = false
 	var shooter: int = -1      # the firing tank, -1 for a unit's shell
 	var unit: int = -1         # the firing wave unit / structure (match mode), -1 for a tank's shell
@@ -112,6 +114,8 @@ func on_step(events: Array[SimEvent]) -> void:
 		if tr != null:
 			tr.from = s.prev_pos
 			tr.to = s.pos
+			tr.from_h = s.prev_height
+			tr.to_h = s.height
 			tr.shown = _tracer_shown(tr, s.pos)
 	for id: int in _tracers.keys():
 		if live.has(id):
@@ -122,7 +126,9 @@ func on_step(events: Array[SimEvent]) -> void:
 			_free_tracer(id)
 			continue
 		tr.from = tr.to
+		tr.from_h = tr.to_h
 		tr.to = end
+		tr.to_h = _end_height_of(id, events, tr.to_h)
 		tr.dying = true
 		tr.shown = tr.shown or _tracer_shown(tr, end)
 	for e in events:
@@ -151,15 +157,25 @@ func render(alpha: float, px_per_m: float = 0.0) -> void:
 		streak = maxf(streak, float(_fx["tracer"]["min_len_px"]) / px_per_m)
 	for id: int in _tracers:
 		var tr: Tracer = _tracers[id]
-		var head := tr.from.lerp(tr.to, alpha)
-		var length := clampf(head.distance_to(tr.origin), 0.3, streak)
-		var tail := head - tr.dir * length
-		var mid := (head + tail) * 0.5
-		tr.node.position = ViewUtil.v3(mid, tr.height)
-		tr.node.rotation.y = -SimMath.heading_of(tr.dir)
-		tr.node.scale = Vector3(width, width, length)
+		var from3 := ViewUtil.v3(tr.from, tr.from_h)
+		var to3 := ViewUtil.v3(tr.to, tr.to_h)
+		var head := from3.lerp(to3, alpha)
+		var fly := tracer_dir(from3, to3, tr.dir)
+		var length := clampf(head.distance_to(ViewUtil.v3(tr.origin, tr.height)), 0.3, streak)
+		var mid := head - fly * (length * 0.5)
+		tr.node.transform = Transform3D(Basis.looking_at(fly, Vector3.UP if absf(fly.y) < 0.999 else Vector3.RIGHT).scaled_local(
+				Vector3(width, width, length)), mid)
 		tr.node.visible = tr.shown
 	_update_trails(alpha)
+
+
+## Unit direction of a tracer flying from [param from3] to [param to3] (x, height, z): along the 3D segment, a lob's steep climb and fall
+## included; [param dir] (the launch direction on the ground) when the segment has no length.
+static func tracer_dir(from3: Vector3, to3: Vector3, dir: Vector2) -> Vector3:
+	var v := to3 - from3
+	if v.length() < 1.0e-4:
+		return Vector3(dir.x, 0.0, dir.y).normalized() if dir != Vector2.ZERO else Vector3.FORWARD
+	return v.normalized()
 
 
 ## Removes every effect (new match).
@@ -244,6 +260,8 @@ func _on_shot(d: Dictionary) -> void:
 	tr.to = pos
 	tr.dir = dir
 	tr.height = height
+	tr.from_h = height
+	tr.to_h = height
 	tr.shooter = tank.id
 	tr.team = tank.team
 	tr.shown = _shooter_shown(tank)
@@ -336,6 +354,8 @@ func _on_unit_shot(d: Dictionary) -> void:
 	tr.to = pos
 	tr.dir = dir
 	tr.height = height
+	tr.from_h = height
+	tr.to_h = height
 	tr.unit = u.id
 	tr.team = u.team
 	tr.shown = _unit_shooter_shown(u.id, u.team)
@@ -524,6 +544,14 @@ func _end_point_of(shell_id: int, events: Array[SimEvent]) -> Vector2:
 		if (e.type == &"shell_hit" or e.type == &"shell_expired") and int(e.data["shell"]) == shell_id:
 			return Vector2(float(e.data["point"][0]), float(e.data["point"][1]))
 	return Vector2.INF
+
+
+## Height of the end point of a finished shell from this step's events ([param fallback] when there is none).
+func _end_height_of(shell_id: int, events: Array[SimEvent], fallback: float) -> float:
+	for e in events:
+		if (e.type == &"shell_hit" or e.type == &"shell_expired") and int(e.data["shell"]) == shell_id:
+			return float(e.data.get("hit_height", fallback))
+	return fallback
 
 
 func _free_tracer(id: int) -> void:

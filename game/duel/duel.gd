@@ -163,6 +163,8 @@ var _ui: CanvasLayer = CanvasLayer.new()
 var _error_label: Label = null
 
 var _precise_held: bool = false
+## What the follow camera's default zoom fits now (m): the own tank's sight, or while its artillery gun is deployed the gun's reach ([method CameraMath.fit_reach_m]).
+var _cam_reach_m: float = 0.0
 var _tp_yaw: float = 0.0
 var _cursor_ground: Vector2 = Vector2.INF
 ## Screen position the camera and the aim use instead of the mouse (`Vector2.INF` = the real mouse). A seam for tests
@@ -598,7 +600,8 @@ func _start_match() -> void:
 	_minimap.bind(_match, _player_id, _sight)
 	_hud.place_above_minimap(_minimap.canvas_rect())   # the event feed and the Alt panel sit above the minimap
 	_minimap.visible = true
-	_cam.set_sight(_match.state.tanks[_player_id].def.vision_m, RangePresets.camera_fit(_db, _range))   # the default zoom follows the sight (ADR 0043)
+	_cam_reach_m = _match.state.tanks[_player_id].def.vision_m
+	_cam.set_sight(_cam_reach_m, RangePresets.camera_fit(_db, _range))   # the default zoom follows the sight (ADR 0043)
 	_cam.reset()
 	_tp_yaw = _match.state.tanks[_player_id].turret_yaw
 	_accumulator = 0.0
@@ -1044,6 +1047,13 @@ func _leash_allowed() -> bool:
 	return _leash_on and not _demo and _aim_at_arg == Vector2.INF
 
 
+## The camera's default zoom follows the own tank's reach ([method CameraMath.fit_reach_m]): its sight, wider while an artillery gun is deployed. Every
+## frame, so a tank or gun change at the HQ and a deploy / pack up ease the rectangles to the new reach (they were only set at the match start).
+func _refresh_cam_reach(own: TankState) -> void:
+	_cam_reach_m = CameraMath.fit_reach_m(own.def.vision_m, own.def.gun.max_range_m, Abilities.deploy_phase(own), _cam_reach_m)
+	_cam.retarget_sight(_cam_reach_m)
+
+
 ## Pulls the aim cursor back inside the leash circle (the own tank's pivot, the gun's max range x `aim_leash.range_factor`): the virtual
 ## cursor is clamped in place, the `warp` method warps the visible OS cursor onto the circle. [member _leashed] = the cursor to use this frame.
 func _leash_cursor(own: TankState) -> void:
@@ -1415,6 +1425,7 @@ func _render(alpha: float, delta: float) -> void:
 	_pm(&"r.smoke_units")
 	var own_pos := _views[_player_id].render_pos(own, alpha)
 	var vp_size := get_viewport().get_visible_rect().size
+	_refresh_cam_reach(own)
 	_leash_cursor(own)   # with the camera of the last frame: the look-ahead below follows the leashed cursor
 	var mouse := _frame_cursor()
 	var cursor_ndc := Vector2.INF

@@ -53,6 +53,15 @@ static func draw(canvas: CanvasItem, shape: String, c: Vector2, r: float, col: C
 			canvas.draw_arc(c, r * 0.6, 0.0, TAU, 24, col, w, true)
 			canvas.draw_line(c + Vector2(-0.85, 0.0) * r, c + Vector2(0.85, 0.0) * r, col, w, true)
 			canvas.draw_circle(c, r * 0.16, col)
+		"howitzer":   # a barrel raised on its base with the shell's arc coming down: deploy (artillery mode)
+			canvas.draw_line(c + Vector2(-0.8, 0.62) * r, c + Vector2(0.0, 0.62) * r, col, w * 1.6, true)
+			canvas.draw_line(c + Vector2(-0.55, 0.5) * r, c + Vector2(-0.05, -0.12) * r, col, w * 2.4, true)
+			var arc := PackedVector2Array()
+			for i in 9:
+				var u := float(i) / 8.0
+				arc.append(c + Vector2(lerpf(0.0, 0.85, u), lerpf(-0.25, 0.55, u) - 0.75 * sin(u * PI)) * r)
+			canvas.draw_polyline(arc, col, w, true)
+			canvas.draw_circle(c + Vector2(0.85, 0.55) * r, r * 0.12, col)
 		_:   # "block" and anything unknown
 			canvas.draw_rect(Rect2(c - Vector2(0.5, 0.5) * r, Vector2(r, r)), col, false, w)
 			canvas.draw_rect(Rect2(c - Vector2(0.22, 0.22) * r, Vector2(0.44, 0.44) * r), col)

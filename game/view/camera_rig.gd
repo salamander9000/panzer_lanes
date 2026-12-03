@@ -22,6 +22,10 @@ var bounds_margin_m: float = -1.0
 
 var _cfg: Dictionary
 var _rects: Dictionary = {}   # {close, default, far} derived from the sight ([method set_sight]); empty = the data rectangles
+var _sight_fit: bool = false   # the rectangles follow the sight ([method set_sight])
+var _sight_now: float = 0.0    # the sight the rectangles are made from now, eased towards [member _sight_target] ([method retarget_sight])
+var _sight_target: float = 0.0
+var _sight_vel: float = 0.0
 var _fx_shake: Dictionary
 var _offset: Vector2 = Vector2.ZERO
 var _offset_vel: Vector2 = Vector2.ZERO
@@ -55,13 +59,38 @@ func set_bounds(map_min: Vector2, map_max: Vector2, margin_m: float) -> void:
 
 
 ## The follow camera's default zoom follows the sight (ADR 0043, `camera.json` `follow.default_from_sight`): [param sight_m] is the own
-## tank's sight range, [param fit] false (or a camera.json without the rule) = the fixed `zoom_rects_m` of the data. Call it at every
-## match start, before [method reset].
+## tank's sight range (or, for a deployed artillery piece, the larger reach of its gun, [method CameraMath.fit_reach_m]), [param fit] false
+## (or a camera.json without the rule) = the fixed `zoom_rects_m` of the data. Call it at every match start, before [method reset]; the
+## rectangles change at once (a later change goes through [method retarget_sight]).
 func set_sight(sight_m: float, fit: bool) -> void:
 	_rects = {}
+	_sight_fit = fit and (_cfg["follow"] as Dictionary).has("default_from_sight")
+	_sight_now = sight_m
+	_sight_target = sight_m
+	_sight_vel = 0.0
+	if _sight_fit:
+		_make_rects(sight_m)
+
+
+## A new reach for the rectangles ([param sight_m], as [method set_sight]) during a match: a tank or gun change, deploying an artillery piece. The
+## rectangles ease to it ([member CameraRig] `zoom_smooth_time_s`) instead of jumping. Without the sight rule (`long`) nothing changes.
+func retarget_sight(sight_m: float) -> void:
+	if _sight_fit:
+		_sight_target = sight_m
+
+
+## True while the rectangles are still on their way to the sight set by [method retarget_sight].
+func sight_settling() -> bool:
+	return _sight_fit and not is_equal_approx(_sight_now, _sight_target)
+
+
+## The reach the rectangles are made from now (m); 0 when they are the data rectangles.
+func sight_m() -> float:
+	return _sight_now if _sight_fit else 0.0
+
+
+func _make_rects(sight_m: float) -> void:
 	var f: Dictionary = _cfg["follow"]
-	if not fit or not f.has("default_from_sight"):
-		return
 	var r: Dictionary = f["zoom_rects_m"]
 	_rects = CameraMath.rects_from_sight(_vec(r["close"]), _vec(r["default"]), sight_m, f["default_from_sight"])
 
@@ -120,6 +149,11 @@ func update(delta: float, own_pos: Vector2, cursor_ndc: Vector2, precise: bool, 
 	var look3: Vector3
 	if mode == Mode.FOLLOW:
 		var f: Dictionary = _cfg["follow"]
+		if sight_settling():
+			var sd := CameraMath.smooth_damp_f(_sight_now, _sight_target, _sight_vel, float(f["zoom_smooth_time_s"]), delta)
+			_sight_now = _sight_target if absf(sd.x - _sight_target) < 0.01 else sd.x
+			_sight_vel = 0.0 if _sight_now == _sight_target else sd.y
+			_make_rects(_sight_now)
 		var pt := CameraMath.smooth_damp_f(_precise_t, 1.0 if precise else 0.0, _precise_vel,
 			float(f["precise_blend_time_s"]), delta)
 		_precise_t = clampf(pt.x, 0.0, 1.0)

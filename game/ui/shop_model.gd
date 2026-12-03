@@ -33,6 +33,18 @@ static func mmss(seconds: float) -> String:
 	return "%d:%02d" % [s / 60, s % 60]
 
 
+## [param o] with the artillery refusal ([method Abilities.shop_refusal]: `deployed` while the tank is deploying, deployed or packing) as its
+## `reason`, so the button greys out and says why; [param o] itself when it has no refusal, already has a reason, is the active / equipped
+## one or is not built. The sim refuses the action all the same (`shop_refused`): this only shows it.
+static func with_refusal(o: Dictionary, refusal: String) -> Dictionary:
+	if refusal == "" or str(o.get("reason", "")) != "" or bool(o.get("planned", false)) or bool(o.get("active", false)) \
+			or bool(o.get("equipped", false)):
+		return o
+	var out := o.duplicate()
+	out["reason"] = refusal
+	return out
+
+
 ## The words of a sim reason ([param texts] = `hud.json` `shop.reasons`). [param ctx]: `unlock_in_s` (tier_locked), `need_gold`
 ## (gold: price minus the gold you have), `requires_name` (requires). "" for no reason; an unknown reason shows itself.
 static func reason_text(reason: String, texts: Dictionary, ctx: Dictionary = {}) -> String:

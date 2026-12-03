@@ -682,7 +682,50 @@ func _draw_aim_line(own: TankState) -> void:
 				_text(at + Vector2(-w * 0.5, float(sc["band_text_dy_px"]) - float(sc["band_text_size"]) - 2.0),
 					_clear_text, int(sc["clear_text_size"]), ViewUtil.color(sc["obstruction_color"]),
 					HORIZONTAL_ALIGNMENT_CENTER, w)
-	_draw_spread(own, pv)
+	if own.def.gun.is_ground_aimed():
+		_draw_artillery(own, pv, shift)
+	else:
+		_draw_spread(own, pv)
+
+
+## The overlay of a ground-aimed gun (a deployed howitzer; `hud.json` `artillery`): the dashed minimum-range ring round the muzzle, the landing
+## scatter (the gun's `landing_radius_m` at the aimed distance, in the spread circle's colours) and the splash radius where the shell comes down
+## (the end of the aim line). The shooter's own view only: nothing here is drawn for anyone else. The radii are the [GunDef]'s.
+func _draw_artillery(own: TankState, pv: Dictionary, shift: Vector3) -> void:
+	var a: Dictionary = _cfg["artillery"]
+	var gun := own.def.gun
+	var ring: Dictionary = a["min_ring"]
+	if gun.min_range_m > 0.0:
+		_draw_ground_ring(own.muzzle() + Vector2(shift.x, shift.z), gun.min_range_m, int(ring["segments"]), ViewUtil.color(ring["color"]),
+				float(ring["width_px"]), Color(0, 0, 0, 0), true)
+	var land := ArtyView.landing_of(pv["path"], _ctrl.aim_point) + Vector2(shift.x, shift.z)
+	var sp: Dictionary = _cfg["spread_circle"]
+	var scatter := gun.landing_radius_m(float(pv["aim_distance_m"]))
+	if scatter > 0.0:
+		_draw_ground_ring(land, scatter, int(sp["segments"]), ViewUtil.color(sp["color"]), float(sp["width_px"]), ViewUtil.color(sp["fill_color"]), false)
+	if gun.splash_radius_m > 0.0:
+		var sr: Dictionary = a["splash"]
+		_draw_ground_ring(land, gun.splash_radius_m, int(sr["segments"]), ViewUtil.color(sr["color"]), float(sr["width_px"]),
+				ViewUtil.color(sr["fill_color"]), false)
+
+
+## A circle of [param radius] m on the ground round [param centre] (sim plane): outline [param col], filled with [param fill] when that is not
+## transparent, every other segment only when [param dashed]. A ring partly behind the camera is skipped.
+func _draw_ground_ring(centre: Vector2, radius: float, segments: int, col: Color, width: float, fill: Color, dashed: bool) -> void:
+	var pts := PackedVector2Array()
+	for p in ArtyView.ground_ring(centre, radius, segments):
+		var s := _cam.screen_of(ViewUtil.v3(p, 0.0))
+		if s == Vector2.INF:
+			return
+		pts.append(s)
+	if fill.a > 0.0:
+		draw_colored_polygon(pts, fill)
+	if dashed:
+		for i in range(0, pts.size(), 2):
+			draw_line(pts[i], pts[(i + 1) % pts.size()], col, width, true)
+		return
+	pts.append(pts[0])
+	draw_polyline(pts, col, width, true)
 
 
 ## True when a house stops the aim line short of the aim point (the red X): [param pv]'s `path_blocked`, except that an enemy structure the line ends on
@@ -803,6 +846,8 @@ func _locate_cursor(own: TankState) -> void:
 	if not third_person:
 		var pivot := own.pivot()
 		var clamped := pivot + (_ctrl.aim_point - pivot).limit_length(own.def.gun.max_range_m)
+		if own.def.gun.is_ground_aimed():   # a deployed howitzer: the aim point is kept between its minimum and maximum range (from the muzzle, as the sim does)
+			clamped = ArtyView.clamp_aim(own.muzzle(), _ctrl.aim_point, own.def.gun.min_range_m, own.def.gun.max_range_m, SimMath.dir(own.turret_yaw))
 		var s := _cam.screen_of(ViewUtil.v3(clamped, 0.0))
 		if s != Vector2.INF:
 			_reticle_screen = s
@@ -817,9 +862,10 @@ func _draw_reticle(own: TankState) -> void:
 	var reticle_at := _reticle_screen
 	var in_range := true
 	var dist := 0.0
+	var ground_aimed := gun.is_ground_aimed()
 	if not third_person:
-		dist = own.pivot().distance_to(_ctrl.aim_point)
-		in_range = dist <= gun.max_range_m   # display only: the range comes from the GunDef
+		dist = (own.muzzle() if ground_aimed else own.pivot()).distance_to(_ctrl.aim_point)
+		in_range = ArtyView.in_reach(dist, gun.min_range_m, gun.max_range_m)   # display only: the range comes from the GunDef
 	var col := ViewUtil.color(r["in_range_color"] if in_range else r["out_range_color"])
 	var ring := float(r["ring_radius_px"])
 	var lw := float(r["line_px"])
@@ -844,6 +890,10 @@ func _draw_reticle(own: TankState) -> void:
 			_range_text = "%d m" % m
 			_range_w = _font.get_string_size(_range_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(r["range_text_size"])).x
 		_text(Vector2(x, y), _range_text, int(r["range_text_size"]), skin.color("text"))
+		if ground_aimed:   # the shell takes seconds to arrive: the flight time of the shot as it would fly now
+			var flight := ArtyView.flight_text(float(_pv.get("time_of_flight_s", 0.0)), str((_cfg["artillery"] as Dictionary)["flight_format"]))
+			if flight != "":
+				_text(Vector2(x + _range_w + float(r["text_gap_px"]), y), flight, int(r["range_text_size"]), skin.color("text_dim"))
 	if spread_mode == "line" and _clear_text != "":
 		_text(Vector2(reticle_at.x + float(r["text_dx_px"]), y + float(sc["clear_text_size"]) + 4.0), _clear_text, int(sc["clear_text_size"]),
 				skin.color("text_dim"))

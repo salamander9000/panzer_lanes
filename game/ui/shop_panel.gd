@@ -339,7 +339,8 @@ func _update_tanks(state: MatchState, own: TankState) -> void:
 	var lines: Dictionary = _cfg["lines"]
 	var reasons: Dictionary = _cfg["reasons"]
 	var first_unlock: Dictionary = {}
-	for o in Shop.tank_offers(state, _db, own):
+	for offer in Shop.tank_offers(state, _db, own):
+		var o := ShopModel.with_refusal(offer, Abilities.shop_refusal(own, str(offer["action"])))   # a deployed gun can't change tank
 		var b: Button = _tank_buttons.get(str(o["family"]))
 		if b == null:
 			continue
@@ -370,7 +371,8 @@ func _update_upgrades(state: MatchState, own: TankState) -> void:
 		_build_upgrades(offers)
 	var gold := own.econ.gold
 	for kind in ["configurations", "guns", "kits", "engines"]:
-		for o: Dictionary in offers[kind]:
+		for offer: Dictionary in offers[kind]:
+			var o := ShopModel.with_refusal(offer, Abilities.shop_refusal(own, str(offer["action"]), str(offer["kind"])))   # no gun change while deployed
 			var b: Button = _up_buttons.get("%s|%s" % [o["kind"], o["id"]])
 			if b == null:
 				continue

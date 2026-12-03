@@ -64,6 +64,20 @@ static func rects_from_sight(close: Vector2, default_rect: Vector2, sight_m: flo
 	return {"close": c, "default": def, "far": def * float(rule["far_mult"])}
 
 
+## The reach (m) the follow camera's default zoom fits for a tank with sight [param sight_m] and a gun of [param gun_range_m] in the Deploy phase
+## [param phase] (`""` mobile, `deploying`, `deployed`, `packing`; artillery mode, design/specs/artillery.md): the larger of sight and gun
+## range while **deployed** (the deployed gun reaches past the sight), the same reach as [param held_m] while **packing** (the mobile gun is back
+## but the camera returns only when the piece is packed up), else the sight (a mobile gun never reaches past it). [param held_m] is the
+## reach of the last frame.
+static func fit_reach_m(sight_m: float, gun_range_m: float, phase: String, held_m: float) -> float:
+	match phase:
+		"deployed":
+			return maxf(sight_m, gun_range_m)
+		"packing":
+			return maxf(sight_m, held_m)
+	return sight_m
+
+
 ## Linear interpolation between three keys at the zoom positions 0, [param mid] and 1 (e.g. the look-ahead scale).
 static func zoom_keyed(u: float, mid: float, close: float, default_value: float, far: float) -> float:
 	var k := clampf(u, 0.0, 1.0)

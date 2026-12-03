@@ -328,10 +328,11 @@ func _poll() -> void:
 	for k in _status.size():
 		_status_text[k] = AbilityInfo.seconds_text(float(_status[k]["left_s"])) if float(_status[k]["left_s"]) >= 0.0 else ""
 	var amb := AbilityInfo.ambush_info(state, own)
-	_ambush_text = ""
+	_ambush_text = AbilityInfo.deploy_label_text(AbilityInfo.deploy_info(state, own), _ui["deploy_label"])   # artillery mode: DEPLOYING / DEPLOYED / PACKING UP
 	if amb["on"]:
 		var a: Dictionary = _ui["ambush_label"]
-		_ambush_text = (str(a["arming_format" if amb["phase"] == "arming" else "active_format"]) % AbilityInfo.seconds_text(float(amb["left_s"]))).to_upper()
+		var amb_text := (str(a["arming_format" if amb["phase"] == "arming" else "active_format"]) % AbilityInfo.seconds_text(float(amb["left_s"]))).to_upper()
+		_ambush_text = amb_text if _ambush_text == "" else _ambush_text + "   " + amb_text
 
 
 func _info_id(i: int) -> String:
@@ -455,6 +456,8 @@ func _slot_center_text(info: Dictionary) -> String:
 			return AbilityInfo.seconds_text(float(info["cooldown_left_s"]))
 		AbilityInfo.S_ACTIVE:
 			return AbilityInfo.seconds_text(float(info["active_left_s"]))
+		AbilityInfo.S_DEPLOYED:
+			return str(_ui["deploy_label"]["tile_deployed"])
 		AbilityInfo.S_LOCKED:
 			return str(_ui["locked_format"]) % int(info["unlock_level"])
 		AbilityInfo.S_BLOCKED:
@@ -701,6 +704,8 @@ func _draw_ability(i: int, r: Rect2) -> void:
 	match st:
 		AbilityInfo.S_READY:
 			draw_rect(r.grow(-2.0), faded(skin.color("text"), 0.9), false, float(ab["ready_line_px"]))
+		AbilityInfo.S_DEPLOYED:   # deployed: lit like a running ability, the foot text says what the key does now
+			draw_rect(r.grow(-2.0), skin.color("text"), false, float(ab["active_line_px"]))
 		AbilityInfo.S_COOLDOWN, AbilityInfo.S_ACTIVE:
 			var total := _totals[i]
 			var left_key := "cooldown_left_s" if st == AbilityInfo.S_COOLDOWN else "active_left_s"

@@ -12,6 +12,7 @@ const S_LOCKED: String = "locked"              # crew level below the unlock lev
 const S_ACTIVE: String = "active"              # its status is running
 const S_COOLDOWN: String = "cooldown"
 const S_READY: String = "ready"
+const S_DEPLOYED: String = "deployed"          # Deploy (artillery mode) while deployed: pressing it again packs up (the sim says it is ready)
 const S_BLOCKED: String = "blocked"            # off cooldown and unlocked, but the sim refuses it now (`reason`: moving / prepared / no_ammo / dead)
 
 
@@ -45,7 +46,7 @@ static func slot_info(state: MatchState, t: TankState, slot: String) -> Dictiona
 	out["reason"] = reason
 	match reason:
 		"":
-			out["state"] = S_READY
+			out["state"] = S_DEPLOYED if id == Abilities.STATUS_DEPLOY and s != null and s.phase == Abilities.PHASE_DEPLOYED else S_READY
 		"not_implemented":
 			out["state"] = S_UNAVAILABLE
 		"disabled":
@@ -76,13 +77,13 @@ static func status_progress(state: MatchState, s: StatusState) -> Dictionary:
 	return {"left_s": float(left) / hz, "frac": clampf(float(left) / float(maxi(total, 1)), 0.0, 1.0)}
 
 
-## The statuses of [param t] for the icon row, in the sim's order: `[{id, name, left_s, frac, charges, phase}]`. Ambush (its
-## own label) and blinded (the overlay) are left out.
+## The statuses of [param t] for the icon row, in the sim's order: `[{id, name, left_s, frac, charges, phase}]`. Ambush and Deploy (their
+## own labels) and blinded (the overlay) are left out.
 static func status_icons(state: MatchState, t: TankState) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var ar := state.ability_rules
 	for s in t.statuses:
-		if s.id == Abilities.STATUS_AMBUSH or s.id == Abilities.STATUS_BLINDED:
+		if s.id == Abilities.STATUS_AMBUSH or s.id == Abilities.STATUS_BLINDED or s.id == Abilities.STATUS_DEPLOY:
 			continue
 		var p := status_progress(state, s)
 		var name := s.id
@@ -99,6 +100,29 @@ static func ambush_info(state: MatchState, t: TankState) -> Dictionary:
 		return {"on": false, "phase": "", "left_s": 0.0, "frac": 0.0}
 	var p := status_progress(state, s)
 	return {"on": true, "phase": s.phase, "left_s": p["left_s"], "frac": p["frac"]}
+
+
+## The Deploy phase of [param t] (artillery mode) for the cluster's tag: `{on, phase, left_s, frac}`; `phase` is `deploying`, `deployed` or `packing`
+## ([Abilities] `PHASE_*`), `on` false while the tank is mobile (or dead). `left_s` / `frac` are those of the running phase (deployed has none: `left_s` -1).
+static func deploy_info(state: MatchState, t: TankState) -> Dictionary:
+	var s := Abilities.status(t, Abilities.STATUS_DEPLOY)
+	if s == null or not t.alive:
+		return {"on": false, "phase": "", "left_s": 0.0, "frac": 0.0}
+	var p := status_progress(state, s)
+	return {"on": true, "phase": s.phase, "left_s": p["left_s"], "frac": p["frac"]}
+
+
+## The tag text of a [method deploy_info] ([param labels] = `hud.json` `ability_ui.deploy_label`): "DEPLOYING 2.4 s", "DEPLOYED", "PACKING UP 1.0 s";
+## "" while mobile.
+static func deploy_label_text(info: Dictionary, labels: Dictionary) -> String:
+	if not bool(info["on"]):
+		return ""
+	match str(info["phase"]):
+		Abilities.PHASE_DEPLOYING:
+			return str(labels["deploying_format"]) % seconds_text(float(info["left_s"]))
+		Abilities.PHASE_PACKING:
+			return str(labels["packing_format"]) % seconds_text(float(info["left_s"]))
+	return str(labels["deployed_text"])
 
 
 ## True when the own tank's model should shimmer: ambush is **active** (enemies see it only within the cap), not while arming.
