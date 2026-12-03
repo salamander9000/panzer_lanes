@@ -109,11 +109,13 @@ func test_launch_adds_the_error_after_the_solution() -> void:
 	var base := Ballistics.launch(gun, _rules, 2.06, 60.0, 0.9)
 	var err := Ballistics.launch(gun, _rules, 2.06, 60.0, 0.9, 0.01)
 	assert_almost_eq(float(err["elevation_rad"]), float(base["elevation_rad"]) + 0.01, 1e-12)
-	assert_almost_eq(float(base["hspeed"]), 250.0 * cos(float(base["elevation_rad"])), 1e-9)
-	assert_almost_eq(float(base["vz"]), 250.0 * sin(float(base["elevation_rad"])), 1e-9)
-	assert_eq(float(base["g"]), 20.0, "rules gravity, the gun has no gravity_mult")
+	var speed := float(_db.gun("kwk40_l48")["shell_speed_mps"])
+	var gravity := float(_db.rules("sim")["ballistics"]["gravity_mps2"])
+	assert_almost_eq(float(base["hspeed"]), speed * cos(float(base["elevation_rad"])), 1e-9)
+	assert_almost_eq(float(base["vz"]), speed * sin(float(base["elevation_rad"])), 1e-9)
+	assert_eq(float(base["g"]), gravity, "rules gravity, the gun has no gravity_mult")
 	var arc := GunDef.from_dict("kwk37_l24", _db.gun("kwk37_l24"), _rules)
-	assert_eq(Ballistics.gravity_of(arc, _rules), 172.0, "20 x gravity_mult 8.6 (ADR 0045: baked game scale)")
+	assert_eq(Ballistics.gravity_of(arc, _rules), gravity * float(_db.gun("kwk37_l24")["gravity_mult"]), "rules gravity x the gun's gravity_mult (ADR 0045: baked game scale)")
 
 
 # --- prediction vs. the live shell ---------------------------------------------------------------------------
@@ -362,6 +364,7 @@ func test_flat_guns_peak_less_than_a_metre_over_the_line_of_sight_at_100_m() -> 
 	assert_gt(tested, 4, "every flat gun of every tank")
 
 
+# live data on purpose: the ADR 0045 gravity multipliers of the shipped arcing guns (decided values, not tuning)
 func test_real_guns_are_flagged_and_scaled_as_decided() -> void:
 	assert_true(_db.gun("kwk37_l24")["arcing"])
 	assert_eq(_db.gun("kwk37_l24")["gravity_mult"], 8.6)   # ADR 0045: the old 3.5 x 110/45
