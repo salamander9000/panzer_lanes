@@ -6,9 +6,12 @@ extends SceneTree
 const USAGE := """usage:
   tools/batch.sh duel --a <tank> --b <tank> [--runs N=200] [--seed N=1] [--map ID=duel_arena] [--start NAME|random=headon]
         [--level easy|normal|hard=normal] [--level-a L] [--level-b L] [--max-s N=180] [--swap on|off=on]
-        [--loadout-a configuration=ID,gun=ID,kit=ID,engine=ID] [--loadout-b ...] [--pen-mult-b F] [--pen-spread F] [--damage-spread F]
+        [--loadout-a configuration=ID,gun=ID,hull=ID,ammo=ID | full[,key=ID...] | fresh] [--loadout-b ...] [--pen-mult-b F] [--pen-spread F] [--damage-spread F]
         [--abilities on|off=off] [--crew-level N=1] [--crew-xp on|off=off] [--range short|medium|long=short]
         [--jitter off|on|M,DEG=off] [--pairs on|off=off] [--out path] [--print-lines]
+        (--loadout-a / -b: keys configuration, gun, hull (a hull step id: the tank owns the steps up to it), ammo (a round of the fitted gun), kit, engine.
+         `full` = the tank fully upgraded: last hull step + the line's upgrade gun (configuration or gun entry with slot "upgrade", else the stock gun)
+         + the gun's default round; `full,ammo=apcr` lets explicit keys win over it. `fresh` = no loadout (as bought). The lines show the resolved loadout.)
         (--jitter: every start place moves by a seeded offset of up to M metres (x and z) and DEG degrees of heading, one offset per place of the
          map's start list; `on` = 8 m, 20 deg (DuelBatch.DEFAULT_JITTER_M / _DEG); the lines get `jitter`, `start_a`, `start_b`. Without --pairs
          the jitter seed is a fixed mix of the run's seed (DuelBatch.jitter_seed_of).
@@ -536,28 +539,41 @@ static func parse(args: PackedStringArray) -> Dictionary:
 	return {"mode": mode, "opts": opts, "files": files}
 
 
-## `configuration=a,gun=b,kit=c,engine=d` -> `{configuration, gun, kit, engine}` (only the keys given); "" -> {}. Use [method _loadout_error] first.
+## `configuration=a,gun=b,hull=c,ammo=d` -> the keys given (any of [constant TankConfigs.LOADOUT_KEYS]); "" -> {}. The word `full` becomes the
+## marker `{"full": true}` ([method DuelBatch.resolve_loadout] expands it per tank: last hull step + upgrade gun + default round, explicit keys win);
+## the word `fresh` adds nothing (= {}: the tank as bought). Use [method _loadout_error] first.
 static func parse_loadout(text: String) -> Dictionary:
 	var out := {}
 	if text.is_empty():
 		return out
 	for part in text.split(","):
+		if part == "full":
+			out["full"] = true
+			continue
 		var kv := part.split("=")
 		if kv.size() == 2:
 			out[kv[0]] = kv[1]
 	return out
 
 
-## "" when [param text] looks like `configuration=id,gun=id,kit=id,engine=id` (any subset), else what is wrong. Whether the
-## ids exist and belong to the tank is checked against the data by [method DuelBatch.check] ([method TankDef.check_loadout]).
+## "" when [param text] looks like `configuration=id,gun=id,hull=id,ammo=id,kit=id,engine=id` (any subset), `full` or `fresh` (alone or, `full`,
+## in front of explicit keys), else what is wrong. Whether the ids exist and belong to the tank is checked against the data by
+## [method DuelBatch.check] ([method TankDef.check_loadout]).
 static func _loadout_error(text: String) -> String:
 	if text.is_empty():
 		return "empty loadout"
 	var seen := {}
 	for part in text.split(","):
+		if part == "full" or part == "fresh":
+			if seen.has("full") or seen.has("fresh") or (part == "fresh" and not seen.is_empty()):
+				return "'%s' must be given once and 'fresh' alone (full[,key=id...] or fresh)" % part
+			seen[part] = true
+			continue
+		if seen.has("fresh"):
+			return "'fresh' takes no other keys, got '%s'" % part
 		var kv := part.split("=")
 		if kv.size() != 2 or kv[1].is_empty():
-			return "expected key=id pairs like configuration=long_75,gun=kwk40_l48,kit=pz4_schuerzen, got '%s'" % part
+			return "expected key=id pairs like configuration=long_75,gun=kwk40_l48,hull=ID,ammo=ID, or full / fresh, got '%s'" % part
 		if not TankConfigs.LOADOUT_KEYS.has(kv[0]):
 			return "unknown key '%s' (%s)" % [kv[0], ", ".join(TankConfigs.LOADOUT_KEYS)]
 		if seen.has(kv[0]):

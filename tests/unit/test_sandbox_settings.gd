@@ -554,7 +554,7 @@ func test_panel_builds_and_edits_through_the_setters() -> void:
 	var changed_count := [0]
 	panel.changed.connect(func() -> void: changed_count[0] += 1)
 	var opts := lp.find_children("*", "OptionButton", true, false)
-	assert_eq(opts.size(), 5, "tank, configuration, gun, kit, engine")
+	assert_eq(opts.size(), 7, "tank, configuration, gun, round, hull, kit, engine")
 	var config_o: OptionButton = opts[1]
 	var short_index := -1
 	for i in config_o.item_count:
@@ -572,7 +572,7 @@ func test_panel_builds_and_edits_through_the_setters() -> void:
 	assert_eq(gun_o.get_item_metadata(gun_o.selected), "kwk37_l24")
 	# a planned configuration is listed greyed
 	var planned_disabled := 0
-	var bot_cfg: OptionButton = panel.find_children("*", "OptionButton", true, false)[6]
+	var bot_cfg: OptionButton = panel.find_children("*", "OptionButton", true, false)[8]
 	for i in bot_cfg.item_count:
 		if bot_cfg.is_item_disabled(i):
 			planned_disabled += 1

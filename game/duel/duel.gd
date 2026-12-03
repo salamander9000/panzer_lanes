@@ -14,7 +14,7 @@ extends Node3D
 ## due tick always, the rest of the owed time is dropped ([StepBudget]): overload gives slow motion, not a frozen spiral.
 ##
 ## Command line (after `--`): `--autostart [--player=pz4g] [--tank=FAMILY (stock configuration; also in a match autostart)] [--target=tiger1] [--start=headon|flank] [--seed=N]
-## [--map=duel_arena|front_01|lanes_01|lanes_02|lanes_03|skirmish_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,kit=ID][,engine=ID]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
+## [--map=duel_arena|front_01|lanes_01|lanes_02|lanes_03|skirmish_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,hull=ID][,ammo=ID][,kit=ID][,engine=ID] | full[,key=ID...]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
 ## [--mode=duel|match|skirmish] [--teams=1v1|2v2|3v3|5v5] [--waves=off|light|normal] [--tier=0|1|2] [--range=short|medium|long] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
 ## [--hp-bars=on|off] [--threat-cue=on|off] [--armour-outline=on|off] [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
 ## **The sandbox (roadmap 2.5):** one [SandboxSettings] ([member settings]) per session holds both seats' tank, loadout and crew and the
@@ -484,10 +484,14 @@ static func _parse_use_ability(text: String) -> Dictionary:
 	return {"seat": seat, "slot": p[0], "tick": int(p[1])}
 
 
-## "configuration=short_75,gun=kwk37_l24,kit=x" -> {configuration: ..., gun: ..., kit: "x"} (an unknown id fails the match setup with a message).
+## "configuration=short_75,gun=kwk37_l24,hull=x,ammo=y" -> {configuration: ..., gun: ..., hull: "x", ammo: "y"} (an unknown id fails the match setup with a
+## message); the word `full` = the tank fully upgraded (last hull step, the line's upgrade gun, [method TankConfigs.resolve_full]), explicit keys win.
 static func _parse_loadout(text: String) -> Dictionary:
 	var out: Dictionary = {}
 	for part in text.split(",", false):
+		if part.strip_edges() == "full":
+			out["full"] = true
+			continue
 		var kv := part.split("=", false, 1)
 		if kv.size() == 2:
 			out[kv[0].strip_edges()] = kv[1].strip_edges()

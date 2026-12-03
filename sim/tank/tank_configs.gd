@@ -119,6 +119,66 @@ static func entry_rounds(t: Dictionary, config_id: String, gun_id: String) -> Ar
 	return out
 
 
+## The "fully upgraded" loadout of tank data [param t] (sandbox / batch `full`): the last hull step (`hull`, only for a tank with `hulls`), the
+## line's `upgrade` (a built configuration with `slot: "upgrade"`, else a gun-line entry with `slot: "upgrade"` of any built configuration; none
+## = the stock configuration and gun) and the gun's default round (no `ammo` key). Always has `configuration` and `gun`. Valid by construction
+## ([method loadout_problems] empty); `{}` for a tank without any configuration data.
+static func full_loadout(t: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	var config_id := stock_id(t)
+	var gun_id := stock_gun_id(t, config_id)
+	var found := false
+	for c: Dictionary in list(t):   # an upgrade configuration first
+		if not is_planned(c) and str(c.get("slot", "")) == "upgrade":
+			config_id = str(c.get("id", ""))
+			gun_id = _first_gun_id(c)
+			found = true
+			break
+	if not found:
+		for c: Dictionary in list(t):
+			if is_planned(c) or not (c.get("guns") is Array):
+				continue
+			for e: Variant in c["guns"]:
+				if e is Dictionary and str(e.get("slot", "")) == "upgrade":
+					config_id = str(c.get("id", ""))
+					gun_id = str(e.get("gun", ""))
+					found = true
+					break
+			if found:
+				break
+	if config_id == "":
+		return out
+	out["configuration"] = config_id
+	out["gun"] = gun_id if gun_id != "" else _first_gun_id(get_config(t, config_id))
+	var steps := hulls(t)
+	if not steps.is_empty():
+		out["hull"] = str((steps[steps.size() - 1] as Dictionary).get("id", ""))
+	return out
+
+
+## [param loadout] with its `full` marker expanded: [method full_loadout] of [param t] with the explicit keys laid over it (explicit wins; the full
+## gun is dropped when an explicit `configuration` differs from the full one, so it never names a gun of another configuration). Without the
+## marker the loadout is returned as it is (a copy); the marker never stays in the result.
+static func resolve_full(t: Dictionary, loadout: Dictionary) -> Dictionary:
+	var out: Dictionary = loadout.duplicate()
+	if not out.erase("full"):
+		return out
+	var full := full_loadout(t)
+	if out.has("configuration") and full.has("configuration") and str(out["configuration"]) != str(full["configuration"]):
+		full.erase("gun")
+	return full.merged(out, true)
+
+
+## The gun of configuration [param c] that comes with it: its `stock` entry, else the first entry ("" for none).
+static func _first_gun_id(c: Dictionary) -> String:
+	var ids := gun_ids(c)
+	if c.get("guns") is Array:
+		for e: Variant in c["guns"]:
+			if e is Dictionary and e.get("stock") is bool and bool(e["stock"]):
+				return str(e.get("gun", ""))
+	return ids[0] if not ids.is_empty() else ""
+
+
 ## Ids of the family-wide upgrade list [param key] (`kit` or `engine`) of tank data [param t] (`upgrades.kits` /
 ## `upgrades.engines`).
 static func family_ids(t: Dictionary, key: String) -> PackedStringArray:

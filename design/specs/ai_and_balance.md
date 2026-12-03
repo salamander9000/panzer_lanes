@@ -295,6 +295,13 @@ misses ... (x % of shots)`) and a `loadouts:` line. Bots still aim as before (a 
 reason with the gun's `default_ammo` (HEAT for the arcing guns) and the face multipliers (via `Armour.expected*`). The arc-aware
 bot aim followed (next section).
 
+**Upgrade-tree loadouts (`tu-flip`, 2026-12-03).** `--loadout-a` / `-b` also take `hull=ID` (a step of the tank's `hulls`; the tank has the plates, HP and mobility of
+that step) and `ammo=ID` (a round of the fitted gun: its default round or one in the gun-line entry's `ammo`), both through `TankConfigs.LOADOUT_KEYS`. Two shorthands:
+**`full`** = the tank fully upgraded: the last hull step + the line's upgrade gun (the configuration, or the gun-line entry, with `slot: "upgrade"`; none = the stock
+gun) + the gun's default round (`TankConfigs.full_loadout`, expanded per tank by `DuelBatch.resolve_loadout`); explicit keys win (`full,ammo=apcr`, `full,hull=hull_2`),
+and the full gun is dropped when an explicit `configuration` differs from the full one. **`fresh`** = no keys (as bought, same as leaving the option out). The JSON lines
+carry the resolved loadout (`hull` / `ammo` empty = step 1 / default round).
+
 ### Bot arc aiming (2.2, ballistics part 2, `sim/ai/duel_bot.gd`)
 
 - **Lead with the ballistic flight time**: the time to the lead point is `d / hspeed` with `d` the horizontal distance from the muzzle

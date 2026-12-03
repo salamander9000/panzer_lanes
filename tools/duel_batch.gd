@@ -4,8 +4,8 @@ extends RefCounted
 ## on `duel_arena`, turns it into a JSON-able result dictionary, and builds the summary table from many results.
 ## No clock, no output: `tools/batch.gd` does the printing, the file and the wall-time perf numbers.
 ##
-## Options (dictionary, all keys optional except a / b): `a`, `b` tank ids; `loadout_a`, `loadout_b` (`{configuration?, gun?, kit?, engine?}`,
-## ADR 0019; none = the stock gun, no kit or engine); `pen_mult_b` (scales the penetration of tank b's gun, the B027 cliff
+## Options (dictionary, all keys optional except a / b): `a`, `b` tank ids; `loadout_a`, `loadout_b` (`{configuration?, gun?, kit?, engine?, hull?, ammo?}`,
+## ADR 0019; none = the stock gun, hull step 1, the default round; the marker `full: true` = the tank fully upgraded, [method resolve_loadout]); `pen_mult_b` (scales the penetration of tank b's gun, the B027 cliff
 ## test); `pen_spread`, `damage_spread` (override `rules/armour.json pen_spread_frac` / `damage_spread_frac` for the
 ## batch); `seed` (run i uses `seed + i`); `start`
 ## `headon|flank|random` or any start name of the map (random: the match rng picks per run, recorded as the actual scenario); `map`
@@ -508,6 +508,17 @@ static func _start_of(m: Match, seat: int) -> Array:
 	return [snappedf(t.pos.x, 0.1), snappedf(t.pos.y, 0.1), snappedf(fposmod(rad_to_deg(t.heading), 360.0), 0.1)]
 
 
+## The loadout of tank [param tank_id] for a seat from batch option [param loadout]: a dictionary of loadout keys, plus the `full` marker
+## (`--loadout-a full`) = [method TankConfigs.full_loadout] of the tank (last hull step, the line's upgrade gun, its default round) with the explicit
+## keys laid over it ([method TankConfigs.resolve_full]). Without `full` the loadout is returned as it is; an unknown tank gives the explicit keys only.
+static func resolve_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> Dictionary:
+	if not db.has_tank(tank_id):
+		var out: Dictionary = loadout.duplicate()
+		out.erase("full")
+		return out
+	return TankConfigs.resolve_full(db.tank(tank_id), loadout)
+
+
 static func _setup(db: DataDB, opts: Dictionary, swapped: bool, jitter_seed: int = 0) -> MatchSetup:
 	var setup := MatchSetup.new()
 	setup.map_id = str(opts.get("map", DEFAULT_MAP_ID))
@@ -518,8 +529,8 @@ static func _setup(db: DataDB, opts: Dictionary, swapped: bool, jitter_seed: int
 	setup.start_jitter_seed = jitter_seed
 	var a := str(opts["a"])
 	var b := str(opts["b"])
-	var la: Dictionary = opts.get("loadout_a", {})
-	var lb: Dictionary = opts.get("loadout_b", {})
+	var la := resolve_loadout(db, a, opts.get("loadout_a", {}))
+	var lb := resolve_loadout(db, b, opts.get("loadout_b", {}))
 	if swapped:
 		setup.add_seat(0, b, lb)
 		setup.add_seat(1, a, la)

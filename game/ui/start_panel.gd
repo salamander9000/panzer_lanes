@@ -433,6 +433,8 @@ func _sync_match_pick(on: bool) -> void:
 			s.gun = _saved_player.gun
 			s.kit = _saved_player.kit
 			s.engine = _saved_player.engine
+			s.hull = _saved_player.hull
+			s.ammo = _saved_player.ammo
 			_saved_player = null
 			_sandbox.refresh()
 

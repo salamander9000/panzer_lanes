@@ -1,9 +1,10 @@
 class_name SandboxSettings
 extends RefCounted
-## The tank sandbox's choices (roadmap 2.5): for the player seat and the bot / target seat a tank, configuration, gun, kit,
-## engine, crew level and skill ranks, plus the switches (abilities on, the bot uses them, pen spread). Pure data and lists, no
+## The tank sandbox's choices (roadmap 2.5): for the player seat and the bot / target seat a tank, configuration, gun, hull step,
+## round (kit and engine for a tank without upgrade tree), crew level and skill ranks, plus the switches (abilities on, the bot uses
+## them, pen spread). Pure data and lists, no
 ## nodes: the [LoadoutPanel] only edits a [SandboxSettings.Seat] through the setters here, and a seat built that way is
-## valid by construction (what a configuration, gun, kit or engine may be comes from [TankConfigs], the crew cap is the
+## valid by construction (what a configuration, gun, hull, round, kit or engine may be comes from [TankConfigs], the crew cap is the
 ## [method Match.check_setup] rule: ranks spent <= level - 1). The same class builds the readout texts, every number from `data/`.
 ##
 ## The duel keeps one instance for the whole session: the start panel and the pause menu edit it, [method apply_to_setup]
@@ -20,19 +21,27 @@ class Seat extends RefCounted:
 	## "" = no kit / no engine.
 	var kit: String = ""
 	var engine: String = ""
+	## Hull step id of the tank's `hulls` ("" = step 1; the seat then owns the steps up to it, [method Economy.setup_tank]).
+	var hull: String = ""
+	## Round id of the fitted gun ("" = the gun's default round).
+	var ammo: String = ""
 	## Crew level 1..`crew.json max_level`.
 	var level: int = 1
 	## Skill id -> rank (only ranks above 0 are kept).
 	var ranks: Dictionary = {}
 
-	## The loadout dictionary [method MatchSetup.add_seat] takes: always the configuration and the gun, the kit / engine
-	## only when one is chosen.
+	## The loadout dictionary [method MatchSetup.add_seat] takes: always the configuration and the gun, the kit / engine /
+	## hull / round only when one is chosen.
 	func loadout() -> Dictionary:
 		var out: Dictionary = {"configuration": configuration, "gun": gun}
 		if kit != "":
 			out["kit"] = kit
 		if engine != "":
 			out["engine"] = engine
+		if hull != "":
+			out["hull"] = hull
+		if ammo != "":
+			out["ammo"] = ammo
 		return out
 
 	func duplicate_seat() -> Seat:
@@ -42,6 +51,8 @@ class Seat extends RefCounted:
 		s.gun = gun
 		s.kit = kit
 		s.engine = engine
+		s.hull = hull
+		s.ammo = ammo
 		s.level = level
 		s.ranks = ranks.duplicate()
 		return s
@@ -130,39 +141,62 @@ static func set_tank(db: DataDB, seat: Seat, tank_id: String) -> void:
 		set_loadout(db, seat, {})
 
 
-## Sets the whole loadout of the seat's tank from [param loadout] (`{configuration?, gun?, kit?, engine?}`, absent =
-## stock configuration / its stock gun / none). Returns the problems ([method TankConfigs.loadout_problems]); the seat
-## is unchanged when there are any.
+## Sets the whole loadout of the seat's tank from [param loadout] (`{configuration?, gun?, kit?, engine?, hull?, ammo?}`, absent =
+## stock configuration / its stock gun / none / hull step 1 / the default round; a `full` marker is expanded first,
+## [method TankConfigs.resolve_full]). Returns the problems ([method TankDef.check_loadout]'s rules); the seat is unchanged
+## when there are any.
 static func set_loadout(db: DataDB, seat: Seat, loadout: Dictionary) -> PackedStringArray:
 	var t := db.tank(seat.tank_id)
-	var problems := TankConfigs.loadout_problems(t, loadout, db.tank_ids())
+	var lo := TankConfigs.resolve_full(t, loadout)
+	var problems := TankConfigs.loadout_problems(t, lo, db.tank_ids(), _gun_data(db) if lo.has("ammo") else {})
 	if not problems.is_empty():
 		return problems
-	var config_id := str(loadout.get("configuration", TankConfigs.stock_id(t)))
+	var config_id := str(lo.get("configuration", TankConfigs.stock_id(t)))
 	seat.configuration = config_id
-	seat.gun = str(loadout.get("gun", TankConfigs.stock_gun_id(t, config_id)))
-	seat.kit = str(loadout.get("kit", ""))
-	seat.engine = str(loadout.get("engine", ""))
+	seat.gun = str(lo.get("gun", config_gun(db, seat.tank_id, config_id)))
+	seat.kit = str(lo.get("kit", ""))
+	seat.engine = str(lo.get("engine", ""))
+	seat.hull = str(lo.get("hull", ""))
+	seat.ammo = str(lo.get("ammo", ""))
 	return PackedStringArray()
 
 
-## Like the duel's `--loadout-*` rule: an [param arg] naming a configuration or a gun replaces the tank's default
-## loadout, otherwise its kit / engine are merged over it. Returns the problems; the seat is unchanged when there are any.
+static func _gun_data(db: DataDB) -> Dictionary:
+	var out: Dictionary = {}
+	for gun_id in db.gun_ids():
+		out[gun_id] = db.gun(gun_id)
+	return out
+
+
+## The gun that comes with configuration [param config_id]: its stock entry, else its first gun ("" for none).
+static func config_gun(db: DataDB, tank_id: String, config_id: String) -> String:
+	var t := db.tank(tank_id)
+	var ids := guns(db, tank_id, config_id)
+	var stock := TankConfigs.stock_gun_id(t, config_id)
+	if ids.has(stock) or ids.is_empty():
+		return stock
+	return ids[0]
+
+
+## Like the duel's `--loadout-*` rule: an [param arg] naming a configuration or a gun (or `full`) replaces the tank's default
+## loadout, otherwise its other keys (kit, engine, hull, ammo) are merged over it. Returns the problems; the seat is unchanged when there are any.
 static func set_loadout_arg(db: DataDB, seat: Seat, arg: Dictionary) -> PackedStringArray:
 	var base := default_loadout(db, seat.tank_id)
-	var loadout: Dictionary = arg.duplicate() if (arg.has("configuration") or arg.has("gun")) else base.merged(arg, true)
+	var replaces := arg.has("configuration") or arg.has("gun") or arg.has("full")
+	var loadout: Dictionary = arg.duplicate() if replaces else base.merged(arg, true)
 	return set_loadout(db, seat, loadout)
 
 
-## Picks configuration [param config_id] (a planned or unknown one is refused, false): the gun goes back to its stock gun
-## and a kit / engine the configuration excludes is dropped.
+## Picks configuration [param config_id] (a planned or unknown one is refused, false): the gun goes back to its stock gun,
+## the round to the default and a kit / engine the configuration excludes is dropped. The hull step stays.
 static func set_configuration(db: DataDB, seat: Seat, config_id: String) -> bool:
 	var t := db.tank(seat.tank_id)
 	var cfg := TankConfigs.get_config(t, config_id)
 	if cfg.is_empty() or TankConfigs.is_planned(cfg):
 		return false
 	seat.configuration = config_id
-	seat.gun = TankConfigs.stock_gun_id(t, config_id)
+	seat.gun = config_gun(db, seat.tank_id, config_id)
+	seat.ammo = ""
 	if not kits(db, seat.tank_id, config_id).has(seat.kit):
 		seat.kit = ""
 	if not engines(db, seat.tank_id, config_id).has(seat.engine):
@@ -170,11 +204,30 @@ static func set_configuration(db: DataDB, seat: Seat, config_id: String) -> bool
 	return true
 
 
-## Picks gun [param gun_id] of the seat's configuration; false (unchanged) when the configuration does not have it.
+## Picks gun [param gun_id] of the seat's configuration; false (unchanged) when the configuration does not have it. The round goes back to
+## the gun's default.
 static func set_gun(db: DataDB, seat: Seat, gun_id: String) -> bool:
 	if not guns(db, seat.tank_id, seat.configuration).has(gun_id):
 		return false
+	if gun_id != seat.gun:
+		seat.ammo = ""
 	seat.gun = gun_id
+	return true
+
+
+## Picks hull step [param hull_id] ("" = step 1); false (unchanged) when the tank has no such step.
+static func set_hull(db: DataDB, seat: Seat, hull_id: String) -> bool:
+	if hull_id != "" and TankConfigs.hull_index(db.tank(seat.tank_id), hull_id) < 0:
+		return false
+	seat.hull = "" if TankConfigs.hull_index(db.tank(seat.tank_id), hull_id) == 0 else hull_id   # step 1 is the plain tank
+	return true
+
+
+## Picks round [param round_id] of the fitted gun ("" = its default round); false (unchanged) when the gun-line entry does not list it.
+static func set_ammo(db: DataDB, seat: Seat, round_id: String) -> bool:
+	if round_id != "" and not round_ids(db, seat.tank_id, seat.configuration, seat.gun).has(round_id):
+		return false
+	seat.ammo = round_id
 	return true
 
 
@@ -296,6 +349,33 @@ static func guns(db: DataDB, tank_id: String, config_id: String) -> PackedString
 	return TankConfigs.gun_ids(TankConfigs.get_config(db.tank(tank_id), config_id))
 
 
+## The hull steps of the tank in order: `{id, name, step}` (`step` 1-based; empty for a tank without `hulls`).
+static func hull_steps(db: DataDB, tank_id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var steps := TankConfigs.hulls(db.tank(tank_id))
+	for i in steps.size():
+		var h: Dictionary = steps[i]
+		out.append({"id": str(h.get("id", "")), "name": str(h.get("name", h.get("id", ""))), "step": i + 1})
+	return out
+
+
+## Ids of the rounds [param gun_id] can additionally load on this tank (`ammo` of its gun-line entry, shop order; the default round is the
+## "" choice and not in the list).
+static func round_ids(db: DataDB, tank_id: String, config_id: String, gun_id: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for r: Dictionary in TankConfigs.entry_rounds(db.tank(tank_id), config_id, gun_id):
+		out.append(str(r.get("id", "")))
+	return out
+
+
+## Display name of round [param round_id] of gun [param gun_id] (`GunDef.round_name`: the round's `name`, else its kind in capitals); "" = the gun's
+## default round.
+static func round_name(db: DataDB, gun_id: String, round_id: String = "") -> String:
+	if not db.has_gun(gun_id):
+		return round_id.to_upper() if round_id != "" else "default"
+	return GunDef.from_dict(gun_id, db.gun(gun_id), readout_rules(db)).round_name(round_id)
+
+
 ## Kit ids of the family's `upgrades.kits` the configuration does not exclude.
 static func kits(db: DataDB, tank_id: String, config_id: String) -> PackedStringArray:
 	return _family_choices(db, tank_id, config_id, "kit")
@@ -317,13 +397,15 @@ static func _family_choices(db: DataDB, tank_id: String, config_id: String, key:
 	return out
 
 
-## Every list for [param tank_id] (and the configuration [param config_id], "" = the stock one): `{configurations,
-## guns, kits, engines}`.
-static func choices(db: DataDB, tank_id: String, config_id: String = "") -> Dictionary:
+## Every list for [param tank_id] (and the configuration [param config_id], "" = the stock one; [param gun_id], "" = that configuration's gun, for
+## the rounds): `{configurations, guns, kits, engines, hulls, rounds}` (`hulls` = [method hull_steps], `rounds` = [method round_ids]).
+static func choices(db: DataDB, tank_id: String, config_id: String = "", gun_id: String = "") -> Dictionary:
 	var cid := config_id if config_id != "" else TankConfigs.stock_id(db.tank(tank_id))
+	var gid := gun_id if gun_id != "" else config_gun(db, tank_id, cid)
 	return {
 		"configurations": configurations(db, tank_id), "guns": guns(db, tank_id, cid),
 		"kits": kits(db, tank_id, cid), "engines": engines(db, tank_id, cid),
+		"hulls": hull_steps(db, tank_id), "rounds": round_ids(db, tank_id, cid, gid),
 	}
 
 
@@ -336,11 +418,20 @@ static func num(v: float) -> String:
 
 ## "7.5 cm KwK 40 L/43: pen 110 mm, dmg 100, reload 4 s, 235 m/s, flat, range 50 m" (the flat pen of its default ammo, ADR 0045, APCR
 ## appended; the range is the preset's, [param preset]; "arcs x3" = gravity multiplier of an arcing gun, ADR 0027).
-static func gun_line(db: DataDB, gun_id: String, short: bool = false, preset: String = RangePresets.DEFAULT) -> String:
+static func gun_line(db: DataDB, gun_id: String, short: bool = false, preset: String = RangePresets.DEFAULT, round_id: String = "") -> String:
 	if not db.has_gun(gun_id):
 		return gun_id
 	var d := db.gun(gun_id)
-	return "%s: %s" % [d.get("name", gun_id), gun_numbers(db, gun_id, short, preset)]
+	return "%s: %s" % [d.get("name", gun_id), gun_numbers(db, gun_id, short, preset, round_id)]
+
+
+## "Tungsten-core shot: pen 150, dmg 100" (the numbers of round [param round_id] of the gun, "" = its default round; the name is the round's data
+## name, else its kind in capitals): the round selector's option text.
+static func round_line(db: DataDB, gun_id: String, round_id: String = "") -> String:
+	if not db.has_gun(gun_id):
+		return round_name(db, gun_id, round_id)
+	var g := GunDef.from_dict(gun_id, db.gun(gun_id), readout_rules(db))
+	return "%s: pen %s, dmg %s" % [g.round_name(round_id), num(g.pen_of(round_id)), num(g.base_damage(round_id))]
 
 
 ## The rules a readout composes tanks and guns with: the engagement-range preset [param preset] (range, sight and arc gravity as in a match, ADR 0045).
@@ -350,19 +441,20 @@ static func readout_rules(db: DataDB, preset: String = RangePresets.DEFAULT) -> 
 
 
 ## The numbers part of [method gun_line]; [param short] (for option texts, which must not clip) keeps only pen and damage.
-static func gun_numbers(db: DataDB, gun_id: String, short: bool = false, preset: String = RangePresets.DEFAULT) -> String:
+static func gun_numbers(db: DataDB, gun_id: String, short: bool = false, preset: String = RangePresets.DEFAULT, round_id: String = "") -> String:
 	var d := db.gun(gun_id)
 	var g := GunDef.from_dict(gun_id, d, readout_rules(db, preset))
+	var shown := g.default_ammo if round_id == "" else round_id   # the round the numbers are about
 	var per_round := " x%d" % g.mag_rounds if g.mag_rounds > 0 else ""   # a magazine gun: damage is per round (ADR 0033)
 	if short:
-		return "pen %s, dmg %s%s" % [num(g.pen_of(g.default_ammo)), num(g.base_damage(g.default_ammo)), per_round]
+		return "pen %s, dmg %s%s" % [num(g.pen_of(shown)), num(g.base_damage(shown)), per_round]
 	var reload_text := "reload %s s" % num(g.reload_s)
 	if g.mag_rounds > 0:
 		reload_text = "%d rounds every %s s, clip reload %s s" % [g.mag_rounds, num(g.mag_interval_s), num(g.reload_s)]
 	var text := "pen %s mm, dmg %s%s, %s, %s m/s, %s, range %s m" % [
-		num(g.pen_of(g.default_ammo)), num(g.base_damage(g.default_ammo)), per_round, reload_text,
+		num(g.pen_of(shown)), num(g.base_damage(shown)), per_round, reload_text,
 		num(g.shell_speed_mps), ("arcs x%s" % num(g.gravity_mult)) if g.arcing else "flat", num(g.max_range_m)]
-	if g.ammo.has("apcr"):
+	if g.ammo.has("apcr") and (round_id == "" or round_id != "apcr"):   # a chosen APCR round is the main numbers already
 		text += ", APCR %s mm" % num(g.pen_of("apcr"))
 	return text
 
@@ -488,10 +580,16 @@ static func tank_readout(db: DataDB, seat: Seat, preset: String = RangePresets.D
 		if def.plates.has(face):
 			faces.append("%s %d" % [face, roundi(float(Armour.expected(def.gun, 0.0, def, face, 0.0, rules.armour)["effective_mm"]))])
 	lines.append("armour mm (effective, square-on): %s, roof %s" % [", ".join(faces), num(def.roof_mm)])
-	lines.append("Gun: " + gun_line(db, seat.gun, false, preset))
+	lines.append("Gun: " + gun_line(db, seat.gun, false, preset, seat.ammo))
+	lines.append("Round: " + def.gun.round_name(seat.ammo))
 	lines.append("Sight %s m, gun range %s m" % [num(def.vision_m), num(def.gun.max_range_m)])
-	lines.append("Kit: " + kit_line(db, seat.kit))
-	lines.append("Engine: " + engine_line(db, seat.engine))
+	var steps := hull_steps(db, seat.tank_id)
+	if not steps.is_empty():   # a tree tank: the hull step instead of kit and engine
+		var idx := maxi(TankConfigs.hull_index(db.tank(seat.tank_id), seat.hull), 0)
+		lines.append("Hull: step %d of %d, %s" % [idx + 1, steps.size(), steps[idx]["name"]])
+	else:
+		lines.append("Kit: " + kit_line(db, seat.kit))
+		lines.append("Engine: " + engine_line(db, seat.engine))
 	lines.append("Q (from crew level %d): %s" % [int(unlock.get("Q", 1)), ability_line(db, def.ability_q) if def.ability_q != "" else "none"])
 	lines.append("E (from crew level %d): %s" % [int(unlock.get("E", 1)), ability_line(db, def.ability_e) if def.ability_e != "" else "none"])
 	var picks := PackedStringArray()
