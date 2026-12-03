@@ -362,11 +362,11 @@ func test_segment_starting_inside_a_sloped_box_is_inside() -> void:
 
 # --- the real tanks -----------------------------------------------------------------------------------------------
 
-func test_real_tank_data_has_measured_fronts_and_tiger_stays_plain() -> void:
+func test_real_tank_data_has_measured_fronts() -> void:
 	var db := DataDB.new()
 	assert_eq(db.load_dir("res://data"), PackedStringArray())
 	var rules := SimRules.from_dicts(db.rules("sim"), db.rules("armour"))
-	for id: String in ["m4_75", "pz4g", "pz4h"]:
+	for id: String in ["m4_75", "pz4g", "pz4h", "tiger1"]:
 		var d := TankDef.compose(db, id, {}, rules)
 		assert_gt(d.hull_front_top_inset_m, 0.4, "%s has a sloped front" % id)
 		assert_lt(d.hull_front_inset_from_m, d.hull_height_m)
@@ -374,9 +374,6 @@ func test_real_tank_data_has_measured_fronts_and_tiger_stays_plain() -> void:
 		assert_eq(d.hull_rear_top_inset_m, 0.0, "%s: the rear stays vertical" % id)
 		assert_lt(d.hull_front_top_inset_m, d.hull_length_m * 0.5, "%s: the front stays in front of the centre" % id)
 		assert_eq(d.hull_profile().size(), 5, "%s: rear bottom, front bottom, front break, front top, rear top" % id)
-	var t := TankDef.compose(db, "tiger1", {}, rules)
-	assert_eq(t.hull_front_top_inset_m, 0.0)
-	assert_eq(t.hull_profile().size(), 4)
 	# the Schuerzen kit changes the width only: the measured front stays
 	var sk := TankDef.compose(db, "pz4g", {"kit": "pz4_schuerzen"}, rules)
 	assert_eq(sk.hull_front_top_inset_m, TankDef.compose(db, "pz4g", {}, rules).hull_front_top_inset_m)

@@ -82,6 +82,12 @@
       "configurations": {
         "gun_50": {"team_plate_position_m": [0.0, 0.585, -0.07], "team_plate_size_m": [0.6, 0.24]}
       }
+    },
+    "tiger1": {
+      "scene": "res://assets/models/tanks/tiger1.glb",
+      "offset_m": [0.0, 0.0, 0.0],
+      "team_plate_position_m": [0.18, 0.86, 0.68],
+      "team_plate_size_m": [0.42, 0.55]
     }
   },
   "shimmer": {

@@ -88,7 +88,7 @@ func _view(tank_id: String) -> Array:
 
 func test_models_json_maps_only_the_listed_tanks_and_the_scenes_exist() -> void:
 	var models: Dictionary = _db.view("models")["models"]
-	assert_eq(models.keys(), ["pz4g", "jagdpanzer_iv", "brummbaer", "m4_75", "m10", "pz2", "stuart", "pz3", "matilda2", "stug3", "crusader", "m24", "churchill", "luchs"], "explicit mapping: only the built models (pz4h.glb was rejected)")
+	assert_eq(models.keys(), ["pz4g", "jagdpanzer_iv", "brummbaer", "m4_75", "m10", "pz2", "stuart", "pz3", "matilda2", "stug3", "crusader", "m24", "churchill", "luchs", "tiger1"], "explicit mapping: only the built models (pz4h.glb was rejected)")
 	for id: String in models:
 		assert_true(_db.tank_ids("germany").has(id) or _db.tank_ids("allies").has(id), "%s is a tank" % id)
 		assert_true(ResourceLoader.exists(String(models[id]["scene"])), "%s scene exists" % id)
