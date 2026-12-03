@@ -53,6 +53,8 @@ Also running (2026-12-02): `texture-rollout`, the baked texture look of pz4g / m
 
 Also started 2026-12-02 (David): `tier3-tanks` (Tiger I, Panther, Jagdpanther, Comet, Pershing, M36: data + models + textures, ROADMAP 4.1) and
 `map-assets` (world asset kit with real textures on the existing maps, baked look for wave units and structures, ROADMAP 5.2 / 5.3).
+tier3-tanks so far (2026-12-03): all six tier 3 tanks are playable as data (sandbox, skirmish Tier 3, shop at 12 min, bot plans);
+the Tiger I has its model (not baked yet); the other five draw greyboxes until their models land.
 Model guides: [MODEL_GUIDE](process/MODEL_GUIDE.md), [TEXTURE_GUIDE](process/TEXTURE_GUIDE.md), [CRITIC_GUIDE](process/CRITIC_GUIDE.md).
 
 Running now:
