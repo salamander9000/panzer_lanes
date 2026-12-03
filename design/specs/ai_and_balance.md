@@ -153,13 +153,13 @@ old lines and summary, nothing in `sim/` changes unless they are on):
   `headon`, `flank`, `mid_duel`, `bridge_duel`, not meant for the `hq` multi-tank starts). The draws come from a local generator seeded with
   `start_jitter_seed`, **not** `state.rng`: with the hook off (both 0, the default) nothing is drawn or changed, so every test, seed and pinned hash stays valid,
   and with it on the match's own random sequence is the same as without. `Match.check_setup` refuses negative / non-finite values. Lines get `jitter [m, deg]`,
-  `start_a` / `start_b` (`[x, z, heading_deg]`, one decimal, where each tank was placed). Without `--pairs` the jitter seed is the run's seed.
+  `start_a` / `start_b` (`[x, z, heading_deg]`, one decimal, where each tank was placed). The jitter seed is a fixed mix of the run's seed (`DuelBatch.jitter_seed_of`: `seed * 1000003 + 7741`), so the layout does not follow the match rng's own seed; a pair shares it.
 - `--pairs on`: runs 2k and 2k + 1 share the seed `S + k` (match seed, jitter seed, `random` scenario), hence the same layout; tank a is in seat 0 / team 0 in the
   even run and in seat 1 / team 1 in the odd one (pairs imply `--swap on`). Lines get `pair` (k). Summary: `pairs: N complete: a won both, b won both, split (the same
   seat won both), not decided`.
 - Summary for every duel batch: `a win share of the decided runs` with a Wilson 95 % interval, `seat 0 wins` (the share of decided runs won from seat 0 = `seat0_wins_frac`,
   0.5 = no seat bias). The same numbers are written to `<lines name>.summary.json` (`DuelBatch.summarise`: `a_wins, b_wins, draws, timeouts, mutual, decided, a_share,
-  a_share_ci95, seat0_wins, seat0_decided, seat0_wins_frac, pairs {complete, a_both, b_both, split, drawn}`).
+  a_share_ci95, seat0_wins, seat0_decided (= decided), seat0_wins_frac, pairs {complete, a_both, b_both, split, drawn}`).
 - Per tank (hits it **dealt**): `results_by_face` (`<part>_<face>`, the keys of `hits_by` -> `{pen, partial, chip, ricochet}`), `ricochet_by_cause` (cause -> count;
   the `cause` field of the `shell_hit` event when it has one, else `geometric`; **the event has no `cause` today**, the task `ricochet-chance` is to add it). The summary prints a
   table per tank (rows by hits, then the causes).
@@ -657,7 +657,7 @@ tools/batch.sh match-summary <files...> [--out summary.json]
   `--jobs N` (capped at the processor count) runs N headless Godot processes, one run each, merged in run order; a failed job's output is lost.
 - Line keys: `outcome` / `winner_team` / `winner_side` / `end_reason` / `length_s`, `hq_hp_by_min` (per team), `hq_destroyed_s`, `captures`,
   `depot_hold_s` (counts the starting ownership of home depots), `gold_lead_8min`; per seat `team, side, role, lane, earned_by_min` (cumulative, = gold +
-  spent - start gold), `gold_reasons` incl. passive, `tanks_bought`, `tier_up_s`, `upgrades`, `items`, kills / deaths / assists, damage, `mode_shares`,
+  spent - start gold), `gold_reasons` incl. `other` and passive, `tanks_bought`, `tier_up_s`, `upgrades`, `items`, kills / deaths / assists, damage, `mode_shares`,
   `stuck`, `shop_sent`, `shop_refused`; per team kills / deaths by family, `ttk_s` (first damaging hit of a life to its death), `waves_alive_by_min`,
   wave units destroyed / lost, gold by reason.
 - Summary: win rate per team / side / group, draws, time-outs, end reasons, length and first capture / HQ kill quantiles, gold earned at 5 / 10 / 15 min
@@ -667,10 +667,10 @@ tools/batch.sh match-summary <files...> [--out summary.json]
 - **Progression metrics** (task `batch-tools`, 2026-12-03; events and state only, old keys unchanged; the progression baseline's `match_batch_xp.patch` plus):
   per seat `xp_total`, `xp_by_reason`, `xp_by_tier {tier: {reason: xp}}`, `xp_by_family {family: xp}`, `xp_by_min` (cumulative), `time_by_family` / `time_by_tier` (seconds
   holding it, dead time included) and `ticks_by_tier`, `gold_by_min` (**unspent** gold in hand at every whole minute), `gold_src_by_min {wave, bounty, assist, depot,
-  passive: [gold of each whole minute]}` (passive = the earned difference of the minute minus the other four). One XP event goes to the family the seat drove at that
-  tick (start tank, then the `equipped` events). `MatchBatch.xp_source(event, family_of)` is the **one** function mapping an event to `{seat, family, amount, reason}`: today `crew_xp`
+  other, passive: [gold of each whole minute]}` (`other` = a `gold` event reason that is not wave / bounty / assist / depot; passive = the earned difference of the minute minus the other five, so only the silent tick income). One XP event goes to the family the seat drove at that
+  tick (start tank, then the `equipped` events): the family at the tick of the XP event, not of the shot that earned it. `MatchBatch.xp_source(event, family_of, tank_xp_seen)` is the **one** function mapping an event to `{seat, family, amount, reason}`: today `crew_xp`
   (the crew does not name a tank, so the seat's current family is used); when the progression overhaul sends `tank_xp {tank, family, amount}` it reads the family from the event
-  (already handled) and `crew_xp` should stop being counted: the summary keys stay.
+  (already handled), and once a run has had a `tank_xp` event `crew_xp` is no longer counted here (no double count): the summary keys stay.
   Summary keys (per side `germany` / `allies`): `xp_per_min_by_tier`, `xp_per_min_by_family` (`{seats, minutes, xp, per_min (pooled), median_per_min (seats with at least 60 s there)}`),
   `gold_per_min_by_source` (mean gold per seat-minute by source + `total`, `seat_minutes`), `gold_by_source_by_min` (the same per minute), `unspent_gold_by_min` (median per minute),
   `unspent_gold_min20` (stats at minute 20); all printed as text lines. Tier-reach times were already `tier_up_s`. Sanity (`--bots 3v3 --waves light --minutes 6 --runs 3`):

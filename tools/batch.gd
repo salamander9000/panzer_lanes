@@ -11,10 +11,10 @@ const USAGE := """usage:
         [--jitter off|on|M,DEG=off] [--pairs on|off=off] [--out path] [--print-lines]
         (--jitter: every start place moves by a seeded offset of up to M metres (x and z) and DEG degrees of heading, one offset per place of the
          map's start list; `on` = 8 m, 20 deg (DuelBatch.DEFAULT_JITTER_M / _DEG); the lines get `jitter`, `start_a`, `start_b`. Without --pairs
-         the jitter seed is the run's seed.
+         the jitter seed is a fixed mix of the run's seed (DuelBatch.jitter_seed_of).
          --pairs on: runs 2k and 2k+1 share the seed S+k (match, jitter, scenario) = the same layout, tank a in seat 0 / team 0 in the even
          run and seat 1 / team 1 in the odd one (pairs imply --swap on); the summary counts the pairs (a won both / split / b won both).
-         The duel summary also goes to <lines name>.summary.json: win shares with a Wilson 95 % interval, seat 0 win share, pairs.)
+         The duel batch also writes its summary to <lines name>.summary.json: win shares with a Wilson 95 % interval, seat 0 win share, pairs.)
         (--range: the engagement-range preset (ADR 0043, 0045, data/rules/ranges.json: short = the data / game scale / medium / long); the lane match batch takes it too.)
         (--map / --start: a map id of data/maps/ and one of its start names, e.g. `--map front_01 --start bridge_duel`;
          `random` = the match rng picks one of the map's starts per run.)

@@ -22,7 +22,7 @@ extends RefCounted
 ## Start jitter and pairs (balance batches; absent = the old duel, same lines): `jitter_m`, `jitter_deg` (above 0 = [member MatchSetup.start_jitter_m] / `_deg`:
 ## every start place moves by a seeded offset; `--jitter on` = [constant DEFAULT_JITTER_M] / [constant DEFAULT_JITTER_DEG]), `pairs` (true: runs 2k and 2k + 1
 ## share the seed `seed + k` for the match, the jitter and the scenario, so they get the same layout; tank a takes seat 0 in the even run and
-## seat 1 in the odd one, pairs imply swap). Without pairs the jitter seed is the run's seed. The lines then have `jitter` (`[m, deg]`), `pair` (k) and
+## seat 1 in the odd one, pairs imply swap). The jitter seed is [method jitter_seed_of] of the run's seed (a fixed mix, not the seed itself), pairs share it. The lines then have `jitter` (`[m, deg]`), `pair` (k) and
 ## `start_a` / `start_b` (`[x, z, heading_deg]`, one decimal) where each tank was placed.
 ##
 ## Result keys `tank_a` / `tank_b` are the tank ids; the per-tank numbers live under `a` / `b` and are all about what
@@ -86,7 +86,7 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 	var seat_of: Array[int] = [0, 0]
 	seat_of[0] = 1 if swapped else 0
 	seat_of[1] = 1 - seat_of[0]   # [seat of a, seat of b]
-	var setup := _setup(db, opts, swapped, run_seed)
+	var setup := _setup(db, opts, swapped, jitter_seed_of(run_seed))
 	var extras := _has_extras(opts)
 	var m := Match.new(db, setup, run_seed, false)
 	var starts := [_start_of(m, seat_of[0]), _start_of(m, seat_of[1])]   # [start of a, of b] as they were placed (before the first tick)
@@ -391,7 +391,7 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 
 ## The machine-readable numbers of a duel batch (written to `<name>.summary.json`; [method summary] prints the text): `runs, a_wins, b_wins,
 ## draws, timeouts, mutual, decided` (runs with a winner), `a_share` (a's wins of the decided runs, null when none) and `a_share_ci95`
-## (Wilson interval of it, [method wilson]), `seat0_wins`, `seat0_decided`, `seat0_wins_frac` (the share of decided runs the tank in seat 0
+## (Wilson interval of it, [method wilson]), `seat0_wins`, `seat0_decided` (= `decided`, kept as its own key for the seat-bias reader), `seat0_wins_frac` (the share of decided runs the tank in seat 0
 ## won: a measure of seat bias, null when none decided; 0.5 = no bias). With mirrored pairs (`--pairs on`, lines with `pair`) `pairs`:
 ## `{complete, a_both, b_both, split, drawn}` over the pairs of which both runs are there (`split` = each tank won once, i.e. the same seat won
 ## both runs; `drawn` = a run of the pair had no winner).
@@ -487,6 +487,12 @@ static func percentile(sorted: Array[float], q: float) -> float:
 ## True when any ability / crew option is given (the lines and the summary then carry the extra metrics).
 static func _has_extras(opts: Dictionary) -> bool:
 	return opts.has("abilities") or opts.has("crew_level") or opts.has("crew_xp")
+
+
+## The start-jitter seed of a run with match seed [param run_seed]: a fixed deterministic mix, so the layout does not follow the match rng's own seed
+## (a pair shares the run seed and so the jitter seed too).
+static func jitter_seed_of(run_seed: int) -> int:
+	return run_seed * 1000003 + 7741
 
 
 ## True when the options ask for a start jitter (`jitter_m` or `jitter_deg` above 0); the lines then carry `jitter`, `start_a`, `start_b`.

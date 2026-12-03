@@ -98,7 +98,7 @@ func test_mode_shares_cover_every_mode_and_sum_to_one() -> void:
 
 
 func test_jobs_2_gives_the_same_lines_as_jobs_1() -> void:
-	var dir := ProjectSettings.globalize_path("user://pl_jobs_test")
+	var dir := ProjectSettings.globalize_path(SimTestUtil.tmp_path("pl_jobs_test"))   # per-process folder (B266 / B269)
 	DirAccess.make_dir_recursive_absolute(dir)
 	var outs: Array[String] = []
 	for jobs in [1, 2]:
@@ -115,6 +115,7 @@ func test_jobs_2_gives_the_same_lines_as_jobs_1() -> void:
 	for f in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir + "/" + f)
 	DirAccess.remove_absolute(dir)
+	SimTestUtil.remove_tmp_root_if_empty()
 
 
 func test_run_line_has_the_keys_and_is_consistent() -> void:
@@ -350,6 +351,30 @@ func test_xp_source_maps_events_to_seat_family_amount() -> void:
 	assert_eq(MatchBatch.xp_source(SimEvent.new(8, &"gold", {"tank": 0, "amount": 5, "reason": "wave"}), fam), {}, "other events are no XP")
 
 
+func test_crew_xp_stops_counting_once_tank_xp_is_seen() -> void:
+	var fam: Array[String] = ["pz2"]
+	var crew := SimEvent.new(5, &"crew_xp", {"tank": 0, "amount": 12.5, "reason": "damage"})
+	var tank := SimEvent.new(5, &"tank_xp", {"tank": 0, "family": "pz2", "amount": 12.5, "reason": "damage"})
+	assert_eq(MatchBatch.xp_source(crew, fam, true), {}, "the same XP told twice is counted once: crew_xp is dropped after a tank_xp")
+	assert_eq(MatchBatch.xp_source(tank, fam, true)["amount"], 12.5, "tank_xp keeps counting")
+	assert_eq(MatchBatch.xp_source(crew, fam, false)["amount"], 12.5, "no tank_xp in the run: crew_xp is the source")
+	# the caller adds both events of one tick (crew_xp first) once: only tank_xp reaches the seat
+	var seat := MatchBatch._new_seat()
+	for e in [crew, tank]:
+		var src := MatchBatch.xp_source(e, fam, true)
+		if not src.is_empty():
+			MatchBatch._add_xp(seat, src, 0)
+	assert_eq(seat["xp_total"], 12.5)
+
+
+func test_gold_events_with_an_unknown_reason_go_to_other() -> void:
+	for r in ["wave", "bounty", "assist", "depot"]:
+		assert_eq(MatchBatch.gold_bucket(r), r)
+	assert_eq(MatchBatch.gold_bucket("refund"), "other", "an income kind the metrics do not know is not passive")
+	assert_eq(MatchBatch.gold_bucket("passive"), "other", "(the silent tick sends no event; an event that claims it is unknown)")
+	assert_true(MatchBatch.GOLD_SOURCES.has("other"))
+
+
 func test_run_line_has_the_progression_keys_and_they_add_up() -> void:
 	var r := MatchBatch.run_one(_db, _opts({"minutes": 4.0, "waves": "light"}), 0)
 	var multi_family := false
@@ -358,6 +383,16 @@ func test_run_line_has_the_progression_keys_and_they_add_up() -> void:
 				"gold_by_min", "gold_src_by_min"]:
 			assert_true(s.has(key), "seat key %s" % key)
 		assert_almost_eq(_sum(s["xp_by_family"]), float(s["xp_total"]), 0.01, "XP by family adds up to the total")
+		assert_eq(snappedf(float(s["xp_total"]), 0.001), float(s["xp_total"]), "xp_total is rounded to 3 decimals")
+		for reason: String in s["xp_by_reason"]:
+			assert_eq(snappedf(float(s["xp_by_reason"][reason]), 0.001), float(s["xp_by_reason"][reason]), "xp_by_reason %s rounded" % reason)
+		for tier: String in s["xp_by_tier"]:
+			for reason: String in s["xp_by_tier"][tier]:
+				assert_eq(snappedf(float(s["xp_by_tier"][tier][reason]), 0.001), float(s["xp_by_tier"][tier][reason]), "xp_by_tier rounded")
+		assert_true(int(s["gold_reasons"]["passive"]) >= 0, "passive is the silent tick income only, never negative")
+		assert_true(s["gold_reasons"].has("other"))
+		for passive: Variant in s["gold_src_by_min"]["passive"]:
+			assert_true(int(passive) >= 0, "passive gold of a minute is not negative")
 		assert_almost_eq(_sum(s["time_by_family"]), 240.0, 0.01, "every second belongs to one family")
 		assert_almost_eq(_sum(s["time_by_tier"]), 240.0, 0.01, "and to one tier")
 		var xp_tiers := 0.0

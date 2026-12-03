@@ -156,7 +156,14 @@ func test_jitter_lines_record_starts_and_are_deterministic() -> void:
 	assert_ne(r["start_a"], [0.0, 60.0, 0.0], "tank a is not on the map's own place")
 	assert_eq(DuelBatch.line(DuelBatch.run_one(_db, o, 0)), DuelBatch.line(r), "same options, same line")
 	assert_false(r.has("pair"))
-	# without pairs the jitter seed is the run's seed: run 1 has another layout
+	# the jitter seed is a fixed mix of the run seed, not the run seed itself
+	assert_ne(DuelBatch.jitter_seed_of(7), 7)
+	var by_mix := Match.new(_db, _setup(8.0, 20.0, DuelBatch.jitter_seed_of(7)), 7, false)
+	assert_eq(r["start_a"], [snappedf(by_mix.state.tanks[0].pos.x, 0.1), snappedf(by_mix.state.tanks[0].pos.y, 0.1),
+		snappedf(fposmod(rad_to_deg(by_mix.state.tanks[0].heading), 360.0), 0.1)], "the line's start is the layout of jitter_seed_of(run seed)")
+	var by_raw := Match.new(_db, _setup(8.0, 20.0, 7), 7, false)
+	assert_ne(_starts(by_mix), _starts(by_raw), "and not the layout of the raw seed")
+	# without pairs every run has its own jitter seed: run 1 has another layout
 	var r1 := DuelBatch.run_one(_db, o, 1)
 	assert_ne(r1["start_a"], r["start_b"], "run 1 is not run 0 mirrored without --pairs")
 
