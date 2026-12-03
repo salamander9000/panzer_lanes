@@ -673,8 +673,9 @@ Super wave units ([progression Super waves](progression.md)) are told apart in t
 (the gold ground ring of `MatchHud` is gone; the minimap lane highlight, the SUPER tag and the minimap super dot stay).
 
 - **Paint:** a second albedo on the same atlas and UVs (same eight glbs, normal / ORM unchanged). German: Olivgrün base
-  with Rotbraun + Dunkelgelb patches; US: olive drab with earth-brown + black patches. Wheels and `Wreck` keep the base
-  paint. Builder, commands and checks: [assets/source/units/README.md](../../assets/source/units/README.md) "Super wave
+  with Rotbraun + Dunkelgelb patches; US: a 12 % darker olive drab with large earth-brown (#7a5a3c) + black blobs, one
+  patch layout per vehicle (critic round 2: ready for David; leftovers B270-B272). A plain base-colour margin of 1.5
+  plate widths round each team plate on both sides. Wheels and `Wreck` keep the base paint. Builder, commands and checks: [assets/source/units/README.md](../../assets/source/units/README.md) "Super wave
   paint". Files: `assets/textures/units/units_{de,us}/units_{de,us}_super_body.tres` (+ `_super_albedo.png`).
 - **Wiring:** `UnitView._apply_super_paint` (once, in `setup`: `UnitState.super_wave` is fixed at the wave's spawn tick).
   Every `MeshInstance3D` surface whose active material's `resource_name` is a key of `data/view/models.json` `super_paint`

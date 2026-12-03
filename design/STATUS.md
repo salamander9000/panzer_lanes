@@ -11,7 +11,7 @@ and in [APPROVALS](APPROVALS.md).
 
 | Wave | Tasks | David plays after it |
 |---|---|---|
-| 1 (running) | `arty-core`, `batch-tools` (+ why Germany never wins), `pin-tests` (done); `feedback-1203` (David's play feedback, [ADR 0052](decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md): gold popup outline bug, damage by face 100 / 120 / 150 %, depots do not heal, super waves by paint) | arty mode on the Brummbär in the sandbox; the feedback fixes in a match |
+| 1 (running) | `arty-core`, `batch-tools` (+ why Germany never wins), `pin-tests` (done); `feedback-1203` (done, A39) (David's play feedback, [ADR 0052](decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md): gold popup outline bug, damage by face 100 / 120 / 150 %, depots do not heal, super waves by paint) | arty mode on the Brummbär in the sandbox; the feedback fixes in a match |
 | 2 | `tu-schema` (done, [Data schema](specs/progression_overhaul.md#data-schema), converter `tools/progression_convert.py`) -> `tu-sim` -> `tu-view-bots` -> `tu-content` | a 3v3 match with the new shop tree |
 | 3 | `ricochet-chance`, then `arty-match` (the other four howitzer tanks, bot reactions) | each |
 | 4 | `match-items` | a match with items |
@@ -88,6 +88,7 @@ Each row in [APPROVALS](APPROVALS.md) has the first file to open and the questio
 
 | Row | What | Ask him first |
 |-----|------|---------------|
+| A39 | Play feedback fixes (popup, face damage, no depot heal, super paint) | do super units read in play without the ring (US M3 / T48 quietest) |
 | A34 | Aim leash, creeps pass tanks, crew menu on C | does the leash work over the stream; is +10 % right |
 | A36 | HUD round 2 | hit cue (flash, kick, sound levels: nobody has heard them), Alt plate, bounty only on Alt |
 | A35 | Textures on all tier 0-2 tanks | early German tanks panzer grey or Dunkelgelb; British SCC 2; camo on / off; weathering strength |
