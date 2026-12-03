@@ -43,6 +43,11 @@ static func inset_at(p: Vector2, y: float, ob: ObstacleDef, cfg: Dictionary, noi
 	return cap * k * clampf(0.5 + 0.5 * n * 1.4, 0.0, 1.0)
 
 
+## Height of the top of the cliff [param ob] at the ground point [param p] (the uneven top: `height_m` + up to `top_bump_m`).
+static func top_y(ob: ObstacleDef, cfg: Dictionary, p: Vector2, noise: FastNoiseLite) -> float:
+	return ob.height_m + float(cfg["top_bump_m"]) * noise.get_noise_2d(p.x * 0.31 + 11.0, p.y * 0.31)
+
+
 static func _noise_for(ob: ObstacleDef) -> FastNoiseLite:
 	var n := FastNoiseLite.new()
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH

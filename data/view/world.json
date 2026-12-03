@@ -57,7 +57,7 @@
     ]
   },
   "map": {
-    "note": "Greybox look of the maps beyond plain obstacles (game/view/map_view.gd, objective_view.gd). Heights come from the sim (obstacle height_m), never from here; a look without an entry in looks / structures falls back to the plain obstacle prism. ground_looks = flat decals (y_m above the ground plane; later layers draw above). water = the flat water surface. lane = the road strip along each lane (miter_limit x half width caps sharp corners) and its name lying on the road at_frac / 1-at_frac of the way (pixel_size = metres per font pixel). looks = wall / roof colour per obstacle look; team_roof tints the roof with the colour of the objective ring the building stands in (mix = objective.roof_team_mix). structures = glb placed at the obstacle footprint: footprint_m / height_m = the model's placement footprint and height (design/specs/art_style.md structures); the model is scaled to the footprint (structure_aspect_slack: how much worse in log aspect ratio an orientation may fit and still be chosen when it faces the map centre) but never taller than height_m x structure_height_slack of the obstacle, and turns to face the map centre. tree = trunk cylinder + cone canopy (MultiMesh) sized from the obstacle footprint (canopy radius = mean corner radius x canopy_radius_mult, canopy_frac of the height_m is cone, size_var = +-fraction by id hash). objective = ring of radius_m (the label sits label_north_frac x radius_m north of the centre, so it is not hidden under a tank standing in the ring) (ring_width_m wide) + faint fill in team_colors (key 0 / 1 / neutral), labels keep their screen size (fixed size: pixel_size relative to the 1080 px canvas); kinds.<kind>: prefix, font_size, label_height_m, label_alpha, alpha_mul (subtle spawn / bunker rings). All values estimated, greybox. fountain (ADR 0042) = the HQ heal radius (rules/match.json fountain.radius_m) as a dashed ring in the team colour: ring_width_m, ring_alpha, fill_alpha, dashes x dash_frac of each slot drawn, y_m. structure_destroyed: a destroyed prism structure (the HQ) keeps prism_height_frac of its height and is multiplied by prism_tint; a glb structure shows its hidden Wreck mesh instead. terrain (task map-assets; game/view/terrain_view.gd, terrain_splat.gd, shaders/terrain.gdshader): enabled = the textured terrain (one ground mesh over the bounds + ground.outer_margin_m, replaces the greybox grid and the flat decal / lane / water meshes; false = the old greybox). splat = the splat map rasterised at load from the map data (px_per_m, at most max_px on the long side; edge_soft_m = soft border; decals = per ground look the layer it paints + strength, water_depth marks a ford = shallow water; lane = road along every lane with a dirt margin; bank = mud around water; scree = rock round cliffs; water.deep_m / shore_m = depth ramp). layers (grass, field, dirt, mud, road, forest, village, rock): albedo / normal file (a missing file falls back to a generated placeholder tinted by fallback_color), scale_m = metres per tile, roughness, normal_strength, and the grading knobs tint (linear multiplier), saturation, brightness, contrast per layer; grade = the same for the whole ground; macro = big-area brightness noise (scale_m, gain, strength, detail_*); edge = noise offset of the splat borders (distort_m) and breakup of the soft rim; patches = grass turns to dirt patches by noise (maps without ground data still get some dirt); outer.tint = multiplier of the ground outside the bounds. water_shader = water drawn by the terrain shader from the splat depth: colours, ripple normal / noise textures scrolling at speed_mps over scale_m tiles, opacity shallow / deep (a ford shows the road bed), shore_foam, noise_tint. cliff = the procedural rock of terrain: cliff obstacles (game/view/cliff_mesh.gd): segment_m x row_m grid, noise moves vertices INWARD only (inset_max_m, foot_inset_frac of it at the foot), top_bump_m unevenness of the top (top_rings), rock_scale_m / triplanar_sharpness / normal_strength / tint (+- tint_var by id hash), foot_dark over foot_dark_m, top_grass share on the top. fair_view = the occlusion fade of tall props (game/view/fair_view.gd, shaders/fair_view.gdshaderinc): the player's visible units (at most max_units, fog of war respected) keep a screen circle of radius_m (at the unit's depth, centred unit_height_m above it, solid inside inner_frac of it) free of prop fragments higher than min_height_m that lie at least front_margin_m closer to the camera than the unit; dithered, no transparency.",
+    "note": "Greybox look of the maps beyond plain obstacles (game/view/map_view.gd, objective_view.gd). Heights come from the sim (obstacle height_m), never from here; a look without an entry in looks / structures falls back to the plain obstacle prism. ground_looks = flat decals (y_m above the ground plane; later layers draw above). water = the flat water surface. lane = the road strip along each lane (miter_limit x half width caps sharp corners) and its name lying on the road at_frac / 1-at_frac of the way (pixel_size = metres per font pixel). looks = wall / roof colour per obstacle look; team_roof tints the roof with the colour of the objective ring the building stands in (mix = objective.roof_team_mix). structures = glb placed at the obstacle footprint: footprint_m / height_m = the model's placement footprint and height (design/specs/art_style.md structures); the model is scaled to the footprint (structure_aspect_slack: how much worse in log aspect ratio an orientation may fit and still be chosen when it faces the map centre) but never taller than height_m x structure_height_slack of the obstacle, and turns to face the map centre. tree = trunk cylinder + cone canopy (MultiMesh) sized from the obstacle footprint (canopy radius = mean corner radius x canopy_radius_mult, canopy_frac of the height_m is cone, size_var = +-fraction by id hash). objective = ring of radius_m (the label sits label_north_frac x radius_m north of the centre, so it is not hidden under a tank standing in the ring) (ring_width_m wide) + faint fill in team_colors (key 0 / 1 / neutral), labels keep their screen size (fixed size: pixel_size relative to the 1080 px canvas); kinds.<kind>: prefix, font_size, label_height_m, label_alpha, alpha_mul (subtle spawn / bunker rings). All values estimated, greybox. fountain (ADR 0042) = the HQ heal radius (rules/match.json fountain.radius_m) as a dashed ring in the team colour: ring_width_m, ring_alpha, fill_alpha, dashes x dash_frac of each slot drawn, y_m. structure_destroyed: a destroyed prism structure (the HQ) keeps prism_height_frac of its height and is multiplied by prism_tint; a glb structure shows its hidden Wreck mesh instead. terrain (task map-assets; game/view/terrain_view.gd, terrain_splat.gd, shaders/terrain.gdshader): enabled = the textured terrain (one ground mesh over the bounds + ground.outer_margin_m, replaces the greybox grid and the flat decal / lane / water meshes; false = the old greybox). splat = the splat map rasterised at load from the map data (px_per_m, at most max_px on the long side; edge_soft_m = soft border; decals = per ground look the layer it paints + strength, water_depth marks a ford = shallow water; lane = road along every lane with a dirt margin; bank = mud around water; scree = rock round cliffs; water.deep_m / shore_m = depth ramp). layers (grass, field, dirt, mud, road, forest, village, rock): albedo / normal file (a missing file falls back to a generated placeholder tinted by fallback_color), scale_m = metres per tile, roughness, normal_strength, and the grading knobs tint (linear multiplier), saturation, brightness, contrast per layer; grade = the same for the whole ground; macro = big-area brightness noise (scale_m, gain, strength, detail_*); edge = noise offset of the splat borders (distort_m) and breakup of the soft rim; patches = grass turns to dirt patches by noise (maps without ground data still get some dirt); outer.tint = multiplier of the ground outside the bounds. water_shader = water drawn by the terrain shader from the splat depth: colours, ripple normal / noise textures scrolling at speed_mps over scale_m tiles, opacity shallow / deep (a ford shows the road bed), shore_foam, noise_tint. cliff = the procedural rock of terrain: cliff obstacles (game/view/cliff_mesh.gd): segment_m x row_m grid, noise moves vertices INWARD only (inset_max_m, foot_inset_frac of it at the foot), top_bump_m unevenness of the top (top_rings), rock_scale_m / triplanar_sharpness / normal_strength / tint (+- tint_var by id hash), foot_dark over foot_dark_m, top_grass share on the top. fair_view = the occlusion fade of tall props (game/view/fair_view.gd, shaders/fair_view.gdshaderinc): the player's visible units (at most max_units, fog of war respected) keep a screen circle of radius_m (at the unit's depth, centred unit_height_m above it, solid inside inner_frac of it) free of prop fragments higher than min_height_m that lie at least front_margin_m closer to the camera than the unit; dithered, no transparency. kit (task map-assets part 2; game/view/world_kit_view.gd, kit_plan.gd, kit_prop.gd): the world kit glbs (assets/models/world, contract assets/source/world/README.md) replace the prisms / cones: enabled, dir, props.<id> = {fair (use the fair-view fade twin of the glb material: tall props), shadows, range_m (visibility end, 0 = none)}, looks.<obstacle look> = the rule that picks the prop (house: the variant whose aspect is nearest the box within slack of the best, picked among the near ones by id hash, ruin_share of them house_ruin; barn: narrow_aspect and above = the narrow shed; wall: low / low_alt (alt_share by id hash) / high by the obstacle's class; tree: one of props by hash, scale_min..1; stretch / tile: a fixed prop; structure true = the HQ / depot as an individual node), orient_slack = how much worse an aspect may fit and still face the map centre, cell_m = grid cell of the instanced groups, deck = the bridge decal drawn as a stretched deck (extra_width_m across for the rails, y_scale flattens it so tanks do not sink), cliff_rocks = rock outcrops sunk (sink_frac) into the cliff tops (one per area_per_rock_m2, min..max, at most max_above_m above the top), clutter = sparse road-side props (poles every pole_spacing_m along the lanes at pole_chance; depot_count / village_per_1000m2 / house_chance clutter around depots, villages and buildings; only outside every obstacle, ring, lane strip, water, ford / bridge and start seat by margins.*).",
     "ground_looks": {
       "field": {"color": [0.46, 0.48, 0.25, 1.0], "y_m": 0.02},
       "village": {"color": [0.5, 0.46, 0.38, 1.0], "y_m": 0.025},
@@ -142,6 +142,72 @@
       "triplanar_sharpness": 4.0
     },
     "fair_view": {"enabled": true, "max_units": 32, "radius_m": 7.0, "inner_frac": 0.55, "min_height_m": 1.5, "unit_height_m": 1.0, "front_margin_m": 0.5},
+    "kit": {
+      "enabled": true,
+      "dir": "res://assets/models/world/",
+      "orient_slack": 0.25,
+      "cell_m": 120.0,
+      "props": {
+        "house_a": {"fair": true, "shadows": true, "range_m": 0},
+        "house_b": {"fair": true, "shadows": true, "range_m": 0},
+        "house_c": {"fair": true, "shadows": true, "range_m": 0},
+        "house_ruin": {"fair": true, "shadows": true, "range_m": 0},
+        "barn": {"fair": true, "shadows": true, "range_m": 0},
+        "barn_shed": {"fair": true, "shadows": true, "range_m": 0},
+        "hq": {"fair": true, "shadows": true, "range_m": 0},
+        "depot": {"fair": true, "shadows": true, "range_m": 0},
+        "supply": {"fair": true, "shadows": true, "range_m": 0},
+        "repair": {"fair": true, "shadows": true, "range_m": 0},
+        "observation": {"fair": true, "shadows": true, "range_m": 0},
+        "wall_stone_low": {"fair": false, "shadows": true, "range_m": 480},
+        "wall_stone_high": {"fair": true, "shadows": true, "range_m": 0},
+        "fence_wood_low": {"fair": false, "shadows": true, "range_m": 480},
+        "hedge_bocage": {"fair": false, "shadows": true, "range_m": 480},
+        "bridge_rail_stone": {"fair": false, "shadows": true, "range_m": 0},
+        "bridge_deck_stone": {"fair": false, "shadows": false, "range_m": 0},
+        "tree_oak": {"fair": true, "shadows": true, "range_m": 0},
+        "tree_poplar": {"fair": true, "shadows": true, "range_m": 0},
+        "tree_pine": {"fair": true, "shadows": true, "range_m": 0},
+        "rock_outcrop_s": {"fair": false, "shadows": true, "range_m": 480},
+        "rock_outcrop_m": {"fair": true, "shadows": true, "range_m": 0},
+        "rock_outcrop_l": {"fair": true, "shadows": true, "range_m": 0},
+        "telegraph_pole": {"fair": false, "shadows": false, "range_m": 260},
+        "crate_stack": {"fair": false, "shadows": false, "range_m": 260},
+        "hay_bales": {"fair": false, "shadows": false, "range_m": 260},
+        "fuel_drums": {"fair": false, "shadows": false, "range_m": 260},
+        "cart_wreck": {"fair": false, "shadows": false, "range_m": 260}
+      },
+      "looks": {
+        "house": {"rule": "house", "variants": ["house_a", "house_b", "house_c"], "ruin": "house_ruin", "ruin_share": 0.15, "slack": 0.18},
+        "ruin": {"rule": "stretch", "prop": "house_ruin"},
+        "barn": {"rule": "barn", "prop": "barn", "narrow": "barn_shed", "narrow_aspect": 2.5},
+        "wall": {"rule": "wall", "low": "wall_stone_low", "low_alt": "fence_wood_low", "alt_share": 0.3, "high": "wall_stone_high"},
+        "hedge": {"rule": "tile", "prop": "hedge_bocage"},
+        "bridge_rail": {"rule": "tile", "prop": "bridge_rail_stone"},
+        "tree": {"rule": "tree", "props": ["tree_oak", "tree_poplar", "tree_pine"], "scale_min": 0.9},
+        "hq": {"rule": "stretch", "prop": "hq", "structure": true},
+        "depot": {"rule": "stretch", "prop": "depot", "structure": true},
+        "supply": {"rule": "stretch", "prop": "supply"},
+        "repair": {"rule": "stretch", "prop": "repair"},
+        "observation": {"rule": "stretch", "prop": "observation"}
+      },
+      "deck": {"look": "bridge", "prop": "bridge_deck_stone", "extra_width_m": 2.0, "y_scale": 0.25},
+      "cliff_rocks": {"enabled": true, "props": ["rock_outcrop_s", "rock_outcrop_m", "rock_outcrop_l"], "area_per_rock_m2": 500, "min": 1, "max": 8,
+        "sink_frac": 0.4, "max_above_m": 2.5, "scale_min": 0.7, "edge_margin_m": 0.5, "spacing_m": 1.0, "attempts": 16},
+      "clutter": {
+        "enabled": true,
+        "pole": "telegraph_pole", "pole_spacing_m": 70.0, "pole_offset_m": 3.5, "pole_chance": 0.7,
+        "spacing_m": 3.0, "attempts": 12,
+        "objective_kinds": ["depot", "supply", "repair"], "depot_count": 3, "depot_spread_m": 8.0,
+        "village_per_1000m2": 0.7, "house_chance": 0.2, "house_spread_m": 4.0,
+        "margins": {"edge_m": 2.0, "obstacle_m": 1.5, "ring_m": 1.0, "lane_m": 2.0, "start_m": 6.0},
+        "props": {
+          "depot": ["crate_stack", "fuel_drums"],
+          "village": ["hay_bales", "crate_stack", "cart_wreck"],
+          "house": ["hay_bales", "cart_wreck", "crate_stack", "fuel_drums"]
+        }
+      }
+    },
     "lane": {
       "color": [0.52, 0.47, 0.38, 1.0],
       "y_m": 0.045,

@@ -227,12 +227,16 @@ func test_map_view_draws_front_01_in_few_meshes() -> void:
 		elif not MapView.handles(ob.look, _db.view("world")["map"]):
 			plain += 1
 	assert_gt(trees, 40, "front_01 has woods")
-	assert_eq((mv.get_node("Canopies") as MultiMeshInstance3D).multimesh.instance_count, trees)
-	assert_eq((mv.get_node("Trunks") as MultiMeshInstance3D).multimesh.instance_count, trees)
+	var kit_trees := 0
+	for it in mv.kit.items:
+		if it.prop.begins_with("tree_"):
+			kit_trees += 1
+	assert_eq(kit_trees, trees, "every tree obstacle is a kit tree")
 	assert_null(mv.get_node_or_null("Ground"), "the splat of the terrain replaces the flat decals, strips and water")
 	assert_not_null(wv.get_node("TerrainView/Terrain"))
 	assert_not_null(mv.get_node("Cliffs"))
-	assert_not_null(mv.get_node("Solid"))
+	assert_not_null(mv.get_node("Kit"))
+	assert_null(mv.get_node_or_null("Solid"), "no prisms left: the world kit draws every house, wall and hedge")
 	assert_eq(plain, 0, "every obstacle of front_01 has a drawn look")
 	assert_not_null(mv.get_node("Objectives/Rings"))
 	for o in map.objectives:
@@ -256,7 +260,9 @@ func test_map_view_draws_front_01_in_few_meshes() -> void:
 	for o in map.objectives:
 		if o.kind == &"hq" or o.kind == &"depot" or o.kind == &"bunker":
 			own_meshes += 1
-	assert_lt(_count_meshes(wv), 12 + structures * 3 + 8 + own_meshes, "merged: a handful of meshes, not one per obstacle (%d)" % _count_meshes(wv))
+	assert_lt(_count_meshes(wv), 12 + structures * 3 + 8 + own_meshes + 400, "instanced: a few hundred multimeshes at most, not one per obstacle (%d)" % _count_meshes(wv))
+	assert_lt(mv.kit.multimesh_count, 300, "the kit's instanced groups")
+	assert_gt(mv.kit.instance_count, 300)
 
 
 func test_map_view_draws_every_shipped_map_and_leaves_the_arena_alone() -> void:

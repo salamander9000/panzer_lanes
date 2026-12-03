@@ -410,6 +410,15 @@ the sack wreck with dusty / charred colour variation. Rear-access evidence is `0
 The second independent fresh critic judged all four **ready for David**, with remaining S4 polish in B063
 ([BUGS](../BUGS.md)); no second geometry fix round. Live-scene clutter and wreck readability still need integration evidence.
 
+**Texture bake (2026-12-03, task map-assets).** The four structures now have the baked look of the tanks
+([Texture bake](#texture-bake-2026-12-01)): one 2048² atlas `assets/textures/structures/structures/` (albedo, normal,
+ORM, material `structures_body.tres` on `tank_baked.gdshader`, 16 MB VRAM) for all four and their wrecks, made by
+`assets/source/units/bake/bake_group.py --group structures`, a wrapper that uses `texture_bake.py` unchanged and adds a
+surface pass: unpainted weathered grey concrete (CC0 concrete value breakup, water stains, damp foot), hessian sacks,
+rusty steel hedgehogs, charred wrecks; the bunker gun keeps Dunkelgelb. `TeamMarker` is on the shared white
+`assets/textures/team_marker.tres` (StandardMaterial3D), so `set_structure_team` shows the true team colour. Geometry
+and triangles unchanged. Commands and checks: [units README "Texture bake"](../../assets/source/units/README.md#texture-bake-2026-12-03-task-map-assets).
+
 ### Wave units (2026-11-30)
 
 Eight AI wave vehicles, assets only ([progression Waves](progression.md#waves), ADR 0026 amendment).
@@ -466,6 +475,16 @@ The second fresh critic judged **all eight ready for David**, the T48 with a cav
 its barrel at native size. Both truck markers and the 251/22 barrel now read. Remaining T48 identification/marker
 checks and wreck/canvas/M8 polish are [B095-B096](../BUGS.md). No further geometry round; moving-wave,
 terrain-clutter and opposing-heading evidence await integration.
+
+**Texture bake (2026-12-03, task map-assets).** The eight units now have the baked look of the tanks
+([Texture bake](#texture-bake-2026-12-01)): two 2048² atlases, `assets/textures/units/units_us/` (olive drab, a step greyer
+than the tank default so the vertical-sided units match the m4_75 hull) and `units_de/` (Dunkelgelb + the builder's
+ger_late patches re-toned like the German tanks), materials `<group>_body.tres` on `tank_baked.gdshader`, 16 MB VRAM
+each; wrecks baked in the same atlas (charred, ash, sparse rust). Made by `assets/source/units/bake/bake_group.py`, a
+wrapper that uses `texture_bake.py` unchanged (several glbs per atlas, AO per asset and per wreck). `TeamMarker` is on
+the shared white `assets/textures/team_marker.tres` (StandardMaterial3D; `unit_view.gd` tints it to the true colour),
+the plate enlarged on the M8 / 222 / 251s / M3 / T48 (spec `marker_size`); tracks keep `tank_track`. Triangles
+unchanged. Commands and checks: [units README "Texture bake"](../../assets/source/units/README.md#texture-bake-2026-12-03-task-map-assets).
 
 ### UI style (HUD themes, 2026-12-01)
 
@@ -589,3 +608,23 @@ change (match hashes equal to main). Kit contract (footprints, fit modes, nodes)
   global 32x1 float texture + count, updated once per frame in `duel._render` from the units the player's side sees
   (fog respected: hidden units never punch holes). Applies to cliffs, tree canopies and trunks, buildings and the HQ;
   not to the shadow pass.
+- **Prop kit** (`assets/source/world/buildings/`, `nature/`, glbs in `assets/models/world/`; model notes
+  [world_buildings](../models/world_buildings/README.md), [world_nature](../models/world_nature/README.md)): 28 props
+  from our own headless Blender builders, one baked 2048² atlas per part (`world_buildings`, `world_nature`, CC0 Poly
+  Haven / ambientCG tiling sources + our AO / grime; 16 MB VRAM each). Buildings: house_a / b / c (aspects 1.2, 1.6,
+  1.0), house_ruin, barn, barn_shed, hq and depot (Body / TeamMarker / hidden Wreck), supply, repair, observation
+  (600-2.4k tris). Nature: wall_stone_low / high, fence_wood_low, hedge_bocage, bridge_rail_stone (tiles),
+  bridge_deck_stone, tree_oak / poplar / pine (Trunk + Canopy, crown inside the footprint circle), rock_outcrop_s / m
+  / l, and clutter (telegraph_pole, crate_stack, hay_bales, fuel_drums, cart_wreck; 200-1.5k tris).
+- **Hookup** (`game/view/world_kit_view.gd`, `kit_plan.gd`, `kit_prop.gd`, `shaders/prop_textured.gdshader`; keys
+  `world.json` `map.kit`): per obstacle by `look`, box aspect and an obstacle-id hash (deterministic; optional view-only
+  `prop` key on an obstacle forces a variant). Houses take the nearest nominal aspect (turned 90° when deeper than
+  wide), 15 % become ruins; barns with aspect > 2.5 become the shed; low walls 30 % fence. **What you see is what
+  blocks**: stretch props are scaled x / z / y to the exact obstacle box and `height_m`, tile props repeat
+  round(length / segment) whole segments scaled to fit, trees never scale above 1; a test checks every blocking prop on
+  all maps lies inside its obstacle (2 cm). Rock outcrops dress the cliff tops (inside the footprint); clutter is sparse
+  (< 3 per hectare), seeded per map, never on obstacles, water, rings, lanes or seats. One MultiMesh per prop / surface
+  / 120 m cell; shadows for buildings, walls, trees, rocks; visibility ranges for small props. Tall props use the
+  fair-view dither material built from their atlas. HQ and depot are single nodes: Wreck on destruction, TeamMarker
+  tint on capture (B113 fixed). Draw calls (Xvfb, start frame): skirmish_01 212 -> 283, lanes_01 3v3 414 -> 448,
+  front_01 427 -> 432. `map.kit.enabled: false` brings the prisms back.

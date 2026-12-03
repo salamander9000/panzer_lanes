@@ -11,7 +11,8 @@ var map_view: MapView = null
 var terrain: TerrainView = null
 
 
-func build(map: MapDef, cfg: Dictionary) -> void:
+## [param overrides] = obstacle id -> forced world-kit prop ([method KitPlan.overrides] of the raw map data); default none.
+func build(map: MapDef, cfg: Dictionary, overrides: Dictionary = {}) -> void:
 	var size := map.bounds_max - map.bounds_min
 	var centre := (map.bounds_min + map.bounds_max) * 0.5
 	if bool(cfg["map"]["terrain"]["enabled"]):
@@ -26,7 +27,7 @@ func build(map: MapDef, cfg: Dictionary) -> void:
 	map_view = MapView.new()
 	map_view.name = "MapView"
 	add_child(map_view)
-	map_view.build(map, cfg["map"])
+	map_view.build(map, cfg["map"], overrides)
 	var plain_mat: ShaderMaterial = null
 	for ob in map.obstacles:
 		if MapView.handles(ob.look, cfg["map"]):

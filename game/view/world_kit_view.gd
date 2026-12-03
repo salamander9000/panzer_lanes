@@ -1,0 +1,104 @@
+class_name WorldKitView
+extends Node3D
+## Draws the world kit (`assets/models/world/*.glb`) on a map from the placements of [KitPlan]: buildings, walls, hedges, trees, rails,
+## the bridge deck, rocks on the cliffs and the road-side clutter. Repeated props are **instanced**: one [MultiMeshInstance3D] per
+## (prop, mesh part, map cell), so the cull / shadow cost follows the camera and the draw calls stay a handful per prop type; shared
+## materials only. Tall props (`world.json` `map.kit.props.<id>.fair`) use the fair-view fade twin of their glb material ([FairView]); low
+## ones keep the glb's own shared material. The match structures (HQ, depot) are individual nodes (they need their own team marker /
+## wreck state), registered in [member structures]. Rules: none; it draws what the plan says.
+
+## Obstacle id -> the [Node3D] of a match structure (HQ, depot) drawn by the kit.
+var structures: Dictionary = {}
+## Obstacle ids the kit draws (the [MapView] leaves them out of its prisms).
+var covered: Dictionary = {}
+## The placements drawn (structures included).
+var items: Array[KitPlan.Item] = []
+## Number of [MultiMeshInstance3D] nodes made and the instances in them (the draw-call cost of the kit, before culling).
+var multimesh_count: int = 0
+var instance_count: int = 0
+
+var _fair_mats: Dictionary = {}   # source material -> its fade twin
+
+
+## Builds the kit of [param map]; [param map_cfg] = `world.json` `map`, [param overrides] = obstacle id -> forced prop id (`prop` of the map file).
+func build(map: MapDef, map_cfg: Dictionary, overrides: Dictionary = {}) -> void:
+	var kit: Dictionary = map_cfg["kit"]
+	var dir := String(kit["dir"])
+	var props: Dictionary = {}
+	for id: String in kit["props"]:
+		var p := KitProp.load_prop(dir, id)
+		if p == null:
+			push_warning("WorldKitView: prop %s%s.glb is missing" % [dir, id])
+		else:
+			props[id] = p
+	items = KitPlan.plan(map, map_cfg, props, overrides)
+	var look_of: Dictionary = {}
+	for ob in map.obstacles:
+		look_of[ob.id] = ob.look
+	var groups: Dictionary = {}   # "prop|part|cx|cz" -> Array[Transform3D]
+	var cell := float(kit["cell_m"])
+	for it in items:
+		if look_of.has(it.source) and it.role != "rock":   # rocks dress a cliff, they do not replace it
+			covered[it.source] = true
+		if it.role == "stretch" and bool((kit["looks"].get(look_of.get(it.source, ""), {}) as Dictionary).get("structure", false)):
+			_add_structure(it, props[it.prop], kit["props"][it.prop])
+			continue
+		var prop: KitProp = props[it.prop]
+		var key_cell := "%d|%d" % [int(floor(it.xf.origin.x / cell)), int(floor(it.xf.origin.z / cell))]
+		for part in prop.parts:
+			if not bool(part["visible"]):
+				continue
+			var key := "%s|%s|%s" % [it.prop, part["name"], key_cell]
+			if not groups.has(key):
+				groups[key] = []
+			(groups[key] as Array).append(it.xf * (part["xform"] as Transform3D))
+	var keys: Array = groups.keys()
+	keys.sort()   # a stable node order
+	for key: String in keys:
+		var bits := key.split("|")
+		var prop: KitProp = props[bits[0]]
+		_add_multimesh(key, prop, prop.part(bits[1]), kit["props"][bits[0]], groups[key])
+
+
+func _add_multimesh(key: String, prop: KitProp, part: Dictionary, cfg: Dictionary, xfs: Array) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = part["mesh"]
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Kit_" + key.replace("|", "_").replace("-", "m")
+	mmi.multimesh = mm
+	mmi.material_override = _material(bool(cfg["fair"]), (part["mesh"] as Mesh).surface_get_material(0))
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(cfg["shadows"]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = float(cfg["range_m"])
+	add_child(mmi)
+	multimesh_count += 1
+	instance_count += xfs.size()
+
+
+## The glb's [param src] material, or its shared fade twin when [param fair].
+func _material(fair: bool, src: Material) -> Material:
+	if not fair or not (src is BaseMaterial3D):
+		return src
+	if not _fair_mats.has(src):
+		_fair_mats[src] = FairView.textured_material(src as BaseMaterial3D)
+	return _fair_mats[src]
+
+
+## An HQ / depot: its own node (so the destroyed look and the team marker colour are per instance). Body and Wreck share the fade
+## material, the TeamMarker gets the fade twin too (copied per structure when its team colour is first set).
+func _add_structure(it: KitPlan.Item, prop: KitProp, cfg: Dictionary) -> void:
+	var node := prop.scene.instantiate() as Node3D
+	node.name = it.source
+	node.transform = it.xf
+	add_child(node)
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		for i in m.mesh.get_surface_count():
+			var src := m.mesh.surface_get_material(i)
+			if bool(cfg["fair"]) and src is BaseMaterial3D:
+				m.set_surface_override_material(i, _material(true, src))
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(cfg["shadows"]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	structures[it.source] = node

@@ -528,6 +528,20 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 			"tint_var": "frac", "foot_dark": "frac", "foot_dark_m": "pos", "top_grass": "frac", "top_grass_scale_m": "pos", "top_start": "frac", "top_rock_max": "frac",
 			"triplanar_sharpness": "pos",
 		},
+		"kit": {
+			"enabled": "bool", "dir": "str", "orient_slack": "nonneg", "cell_m": "pos", "props": "obj", "looks": "obj",
+			"deck": {"look": "str", "prop": "str", "extra_width_m": "nonneg", "y_scale": "pos"},
+			"cliff_rocks": {
+				"enabled": "bool", "props": "strs", "area_per_rock_m2": "pos", "min": "int0", "max": "int0", "sink_frac": "frac",
+				"max_above_m": "pos", "scale_min": "frac", "edge_margin_m": "nonneg", "spacing_m": "nonneg", "attempts": "int+",
+			},
+			"clutter": {
+				"enabled": "bool", "pole": "str", "pole_spacing_m": "pos", "pole_offset_m": "nonneg", "pole_chance": "frac", "spacing_m": "nonneg",
+				"attempts": "int+", "objective_kinds": "strs", "depot_count": "int0", "depot_spread_m": "nonneg", "village_per_1000m2": "nonneg",
+				"house_chance": "frac", "house_spread_m": "nonneg", "props": "obj",
+				"margins": {"edge_m": "nonneg", "obstacle_m": "nonneg", "ring_m": "nonneg", "lane_m": "nonneg", "start_m": "nonneg"},
+			},
+		},
 		"fair_view": {
 			"enabled": "bool", "max_units": "int+", "radius_m": "pos", "inner_frac": "frac", "min_height_m": "nonneg",
 			"unit_height_m": "nonneg", "front_margin_m": "nonneg",
@@ -2116,6 +2130,7 @@ func _check_world_map(d: Dictionary, rel: String) -> void:
 			if path == "structures" and entry.get("model") is String and not ResourceLoader.exists(String(entry["model"])):
 				_err(rel, entry_path + ".model", "model file '%s' not found" % entry["model"])
 	_check_world_terrain(m as Dictionary, rel)
+	_check_world_kit(m as Dictionary, rel)
 	var tree: Variant = (m as Dictionary).get("tree")
 	if tree is Dictionary and (tree as Dictionary).get("canopy_colors") is Array:
 		var colors: Array = tree["canopy_colors"]
@@ -2171,6 +2186,81 @@ func _check_world_terrain(m: Dictionary, rel: String) -> void:
 	if water is Dictionary and _is_num(water.get("deep_m")) and _is_num(water.get("shore_m")) \
 			and float(water["shore_m"]) >= float(water["deep_m"]):
 		_err(rel, "map.terrain.splat.water.shore_m", "must be below deep_m")
+
+
+## Rule name -> the keys it needs (prop ids unless noted) in `world.json` `map.kit.looks.<look>`.
+const _KIT_RULES: Dictionary = {
+	"house": {"variants": "strs", "ruin": "str", "ruin_share": "frac", "slack": "nonneg"},
+	"barn": {"prop": "str", "narrow": "str", "narrow_aspect": "pos"},
+	"wall": {"low": "str", "low_alt": "str", "alt_share": "frac", "high": "str"},
+	"tree": {"props": "strs", "scale_min": "frac"},
+	"stretch": {"prop": "str"},
+	"tile": {"prop": "str"},
+}
+
+
+## `world.json` `map.kit`: every prop has {fair, shadows, range_m} and its glb exists; every look rule is known, has its keys and names
+## props of the table; deck / cliff_rocks / clutter name props of the table; the clutter prop lists exist for each anchor kind.
+func _check_world_kit(m: Dictionary, rel: String) -> void:
+	var kit: Variant = m.get("kit")
+	if not (kit is Dictionary):
+		return
+	var props: Variant = (kit as Dictionary).get("props")
+	var prop_ids: Array = []
+	if props is Dictionary:
+		for id: String in props:
+			var path := "map.kit.props." + id
+			if not (props[id] is Dictionary):
+				_err(rel, path, "expected an object {fair, shadows, range_m}, got %s" % _describe(props[id]))
+				continue
+			_check_obj(props[id], {"fair": "bool", "shadows": "bool", "range_m": "nonneg"}, rel, path)
+			prop_ids.append(id)
+			var dir: Variant = (kit as Dictionary).get("dir")
+			if dir is String and not ResourceLoader.exists(String(dir) + id + ".glb"):
+				_err(rel, path, "model file '%s%s.glb' not found" % [dir, id])
+	var looks: Variant = (kit as Dictionary).get("looks")
+	if looks is Dictionary:
+		for look: String in looks:
+			var lp := "map.kit.looks." + look
+			if not _OBSTACLE_LOOKS.split("|").has(look):
+				_err(rel, lp, "unknown obstacle look (one of %s)" % _OBSTACLE_LOOKS.replace("|", ", "))
+			var rule: Variant = looks[look]
+			if not (rule is Dictionary) or not _KIT_RULES.has((rule as Dictionary).get("rule")):
+				_err(rel, lp + ".rule", "expected one of %s" % ", ".join(_KIT_RULES.keys()))
+				continue
+			var schema: Dictionary = (_KIT_RULES[rule["rule"]] as Dictionary).duplicate()
+			schema["rule"] = "str"
+			schema["structure?"] = "bool"
+			_check_obj(rule, schema, rel, lp)
+			for key: String in ["prop", "ruin", "narrow", "low", "low_alt", "high"]:
+				if rule.get(key) is String and not prop_ids.has(rule[key]):
+					_err(rel, "%s.%s" % [lp, key], "unknown kit prop '%s'" % rule[key])
+			for key: String in ["variants", "props"]:
+				for id: Variant in (rule.get(key) if rule.get(key) is Array else []):
+					if not prop_ids.has(id):
+						_err(rel, "%s.%s" % [lp, key], "unknown kit prop '%s'" % str(id))
+	var deck: Variant = (kit as Dictionary).get("deck")
+	if deck is Dictionary and deck.get("prop") is String and not prop_ids.has(deck["prop"]):
+		_err(rel, "map.kit.deck.prop", "unknown kit prop '%s'" % deck["prop"])
+	var rocks: Variant = (kit as Dictionary).get("cliff_rocks")
+	if rocks is Dictionary and rocks.get("props") is Array:
+		for id: Variant in rocks["props"]:
+			if not prop_ids.has(id):
+				_err(rel, "map.kit.cliff_rocks.props", "unknown kit prop '%s'" % str(id))
+	var clutter: Variant = (kit as Dictionary).get("clutter")
+	if clutter is Dictionary:
+		if clutter.get("pole") is String and not prop_ids.has(clutter["pole"]):
+			_err(rel, "map.kit.clutter.pole", "unknown kit prop '%s'" % clutter["pole"])
+		var lists: Variant = clutter.get("props")
+		if lists is Dictionary:
+			for kind: String in ["depot", "village", "house"]:
+				var l: Variant = (lists as Dictionary).get(kind)
+				if not (l is Array) or (l as Array).is_empty():
+					_err(rel, "map.kit.clutter.props." + kind, "needs a non-empty list of kit props")
+					continue
+				for id: Variant in l:
+					if not prop_ids.has(id):
+						_err(rel, "map.kit.clutter.props." + kind, "unknown kit prop '%s'" % str(id))
 
 
 func _check_painted_layer(v: Variant, rel: String, path: String) -> void:
@@ -2380,6 +2470,22 @@ func _check_references() -> void:
 	_check_ability_references()
 
 
+## An obstacle's view-only `prop` (forces a world-kit variant) must be a prop of `world.json` `map.kit.props`.
+func _check_kit_prop_overrides() -> void:
+	var world: Variant = _view.get("world")
+	var kit: Variant = (world.get("map") as Dictionary).get("kit") if world is Dictionary and world.get("map") is Dictionary else null
+	if not (kit is Dictionary) or not ((kit as Dictionary).get("props") is Dictionary):
+		return
+	for map_id: String in _maps:
+		var obstacles: Variant = _maps[map_id].get("obstacles")
+		if not (obstacles is Array):
+			continue
+		for i in (obstacles as Array).size():
+			var o: Variant = obstacles[i]
+			if o is Dictionary and o.get("prop") is String and not (kit["props"] as Dictionary).has(o["prop"]):
+				_err("maps/%s.json" % map_id, "obstacles[%d].prop" % i, "unknown world-kit prop '%s' (world.json map.kit.props)" % o["prop"])
+
+
 ## One entry of `view/duel.json` `maps`: `{id, label, default_start, camera_margin_m?}` with a known map and one of its starts.
 func _check_duel_map_choice(e: Variant, path: String, listed: Dictionary) -> void:
 	if not (e is Dictionary):
@@ -2401,6 +2507,7 @@ func _check_duel_map_choice(e: Variant, path: String, listed: Dictionary) -> voi
 
 ## Cross references of `view/duel.json` (defaults exist) and `view/audio.json` (caliber map points at real cues).
 func _check_view_references() -> void:
+	_check_kit_prop_overrides()
 	var duel: Variant = _view.get("duel")
 	if duel is Dictionary:
 		var map_id: Variant = duel.get("default_map")
@@ -2760,7 +2867,7 @@ func _in_bounds(pos: Array, lo: Vector2, hi: Vector2) -> bool:
 
 func _check_obstacle(o: Dictionary, rel: String, path: String, seen: Dictionary) -> void:
 	_check_obj(o, {"id": "str", "kind": "enum:box|poly", "height_m?": "pos", "look?": "enum:" + _OBSTACLE_LOOKS,
-			"terrain?": "enum:" + "|".join(_TERRAINS)}, rel, path)
+			"terrain?": "enum:" + "|".join(_TERRAINS), "prop?": "str"}, rel, path)
 	var terrain: Variant = o.get("terrain", "obstacle")
 	match terrain:
 		"water":

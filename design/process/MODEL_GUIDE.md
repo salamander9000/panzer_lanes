@@ -375,6 +375,16 @@ gear and special parts in `build_<id>.py`; never copy the determinism / part-typ
   extra length); truck team marks 5x5 px -> 16x13 px after enlarging the patch to 0.74 x 0.70 m; team markers dominate
   low structures (B063). Sibling vehicles may share one wreck (B096).
 
+- **World props (map-assets, 2026-12-03)**: contract in [world kit README](../../assets/source/world/README.md). Build to a
+  nominal footprint box with nothing outside it (no overhangs, chimneys or stairs out of the box): the view stretches
+  stretch props per axis to the obstacle box, so design for ±40 % (aspect variants instead of round details). Tile
+  props (walls, hedges, rails) are seamless segments with a `segment_m` extra and matching end normals. The look must
+  match the blocking class: the critic's faults were an open-legged tower and an empty workshop apron inside fully
+  blocking boxes, a 3 m "high" rock no taller than a hull, and a ruin mostly under 2.5 m that blocks as 5.5 m. Obstacle
+  heights are sim data (houses 5-6 m), so roofs are flatter (27-37°) than real Normandy roofs. Coplanar wall ends inside
+  gables bake black. One atlas per kit part keeps every instance on one material (MultiMesh). TeamMarker materials must
+  be neutral white so the runtime tint gives the true team colour (units / structures got `assets/textures/team_marker.tres`).
+
 ## 8. Proposals (code that would save the most time next)
 
 Not decided; for the architect.

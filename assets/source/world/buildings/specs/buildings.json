@@ -1,0 +1,1814 @@
+{
+	"_doc": "World kit, buildings part (task map-assets). Builder: assets/source/world/buildings/build_buildings.py (geometry, atlas UVs, glbs); bake: bake_buildings.py (the one shared atlas). Metres; Blender X = footprint x, Y = footprint z forward (Godot -Z), Z up; origin = footprint centre on the ground. Window / door items: [\"w\", s, sill z, width, height, shutters open|closed|half|none], [\"d\" | \"dd\", s, width, height]; s = metres along the wall from its left end seen from outside. The street facade faces Blender -Y (Godot +Z), toward the default follow camera. Colours sRGB 0-255; size_m = metres one tile of the CC0 texture covers (Poly Haven 'dimensions').",
+	"atlas": {
+		"size_px": 2048,
+		"pad_px": 4,
+		"max_angle_deg": 46,
+		"material": "world_buildings",
+		"team_material": "world_buildings_team",
+		"node_density": {
+			"Wreck": 0.75
+		}
+	},
+	"roles": {
+		"wall": "plaster_cream",
+		"plinth": null,
+		"quoin": "stone_dressed",
+		"roof": "roof_tile_red",
+		"ridge": "ridge_red",
+		"verge": "wood_dark",
+		"soffit": "wood_dark",
+		"gutter": "zinc",
+		"frame": "frame_white",
+		"glass": "glass",
+		"sill": "stone_dressed",
+		"lintel": "stone_dressed",
+		"shutter": "shutter_green",
+		"door": "door_wood",
+		"chimney": "brick_red",
+		"chimney_cap": "stone_dressed",
+		"pot": "terracotta",
+		"wall_dormer": "wood_dark",
+		"broken": "rubble_stone",
+		"interior": "plaster_interior",
+		"rubble": "rubble_stone",
+		"char": "char_wood",
+		"base": "stone_grey",
+		"timber": "wood_dark",
+		"barn_door": "barn_door",
+		"hay": "hay",
+		"cart": "wood_weathered",
+		"wheel": "wood_dark",
+		"logs": "logs",
+		"interior_wood": "wood_dark",
+		"sandbag": "sandbag_wall",
+		"sandbag_wall": "sandbag_wall",
+		"crate": "crate_wood",
+		"crate_lid": "crate_wood",
+		"crate_olive": "crate_olive",
+		"mast": "steel_dark",
+		"pole": "wood_pole",
+		"team": "team_cloth",
+		"wall_burnt": "stone_burnt",
+		"interior_burnt": "plaster_burnt",
+		"rubble_burnt": "rubble_burnt",
+		"roof_burnt": "roof_slate_burnt",
+		"sandbag_wall_burnt": "sandbag_burnt",
+		"tarp": "tarp",
+		"drum": "drum_olive",
+		"drum_top": "drum_olive",
+		"drum_alt": "drum_rust",
+		"jerrycan": "jerrycans",
+		"net": "camo_net",
+		"tarp_burnt": "tarp_burnt",
+		"crate_burnt": "char_wood",
+		"drum_burnt": "drum_burnt",
+		"crate_stack": "crate_stack",
+		"rope": "rope",
+		"roof_patch": "roof_tile_red",
+		"engine": "steel_dark",
+		"wheel_steel": "drum_burnt",
+		"wood_weathered": "wood_weathered",
+		"rubble_brick": "rubble_brick",
+		"clad": "barn_boards",
+		"zinc_flash": "zinc"
+	},
+	"surfaces": {
+		"_doc": "Bake materials. tex = Poly Haven id in /data/art/cache/polyhaven/<id>/ (diff + nor_gl 1k), null = procedural; tint = the average colour the texture is re-toned to; pattern = procedural overlay (bricks = Blender brick texture: sandbag courses, jerrycan rows; corrugated = wave normal); rough = roughness; normal = normal-map strength; weather = wall | roof | wood | none (which weathering rules the bake applies).",
+		"plaster_cream": {
+			"tex": "worn_mossy_plasterwall",
+			"size_m": 2.6,
+			"tint": [
+				168,
+				158,
+				138
+			],
+			"sat": 0.6,
+			"rough": 0.92,
+			"normal": 0.8,
+			"weather": "wall",
+			"contrast": 0.65
+		},
+		"plaster_interior": {
+			"tex": "worn_mossy_plasterwall",
+			"size_m": 2.0,
+			"tint": [
+				128,
+				118,
+				102
+			],
+			"sat": 0.5,
+			"rough": 0.95,
+			"normal": 0.8,
+			"weather": "wall",
+			"contrast": 0.65
+		},
+		"plaster_burnt": {
+			"tex": "worn_mossy_plasterwall",
+			"size_m": 2.0,
+			"tint": [
+				74,
+				68,
+				62
+			],
+			"sat": 0.3,
+			"rough": 0.95,
+			"normal": 0.8,
+			"weather": "burnt",
+			"density": 0.7
+		},
+		"stone_buff": {
+			"tex": "old_stone_wall",
+			"size_m": 2.4,
+			"tint": [
+				140,
+				128,
+				108
+			],
+			"sat": 0.8,
+			"rough": 0.9,
+			"normal": 1.0,
+			"weather": "wall"
+		},
+		"stone_grey": {
+			"tex": "castle_wall_varriation",
+			"size_m": 2.4,
+			"tint": [
+				118,
+				114,
+				106
+			],
+			"sat": 0.6,
+			"rough": 0.9,
+			"normal": 1.0,
+			"weather": "wall"
+		},
+		"stone_burnt": {
+			"tex": "castle_wall_varriation",
+			"size_m": 2.4,
+			"tint": [
+				70,
+				66,
+				62
+			],
+			"sat": 0.4,
+			"rough": 0.92,
+			"normal": 1.0,
+			"weather": "burnt",
+			"density": 0.7
+		},
+		"stone_dressed": {
+			"tex": "worn_mossy_plasterwall",
+			"size_m": 1.2,
+			"tint": [
+				176,
+				168,
+				150
+			],
+			"sat": 0.4,
+			"rough": 0.85,
+			"normal": 0.6,
+			"weather": "wall",
+			"contrast": 0.65
+		},
+		"brick_red": {
+			"tex": "red_brick_03",
+			"size_m": 1.4,
+			"tint": [
+				118,
+				68,
+				52
+			],
+			"sat": 0.85,
+			"rough": 0.88,
+			"normal": 1.0,
+			"weather": "wall"
+		},
+		"roof_tile_red": {
+			"tex": "clay_roof_tiles_03",
+			"size_m": 2.6,
+			"tint": [
+				108,
+				60,
+				46
+			],
+			"sat": 0.9,
+			"rough": 0.8,
+			"normal": 1.0,
+			"weather": "roof"
+		},
+		"ridge_red": {
+			"tex": "clay_roof_tiles_03",
+			"size_m": 1.5,
+			"tint": [
+				96,
+				52,
+				40
+			],
+			"sat": 0.8,
+			"rough": 0.8,
+			"normal": 0.8,
+			"weather": "roof"
+		},
+		"roof_slate": {
+			"tex": "roof_slates_02",
+			"size_m": 3.0,
+			"tint": [
+				74,
+				80,
+				88
+			],
+			"sat": 1.0,
+			"rough": 0.7,
+			"normal": 1.0,
+			"weather": "roof"
+		},
+		"ridge_slate": {
+			"tex": "roof_slates_02",
+			"size_m": 2.0,
+			"tint": [
+				60,
+				64,
+				70
+			],
+			"sat": 0.8,
+			"rough": 0.7,
+			"normal": 0.8,
+			"weather": "roof"
+		},
+		"roof_slate_burnt": {
+			"tex": "roof_slates_02",
+			"size_m": 3.0,
+			"tint": [
+				46,
+				46,
+				46
+			],
+			"sat": 0.4,
+			"rough": 0.8,
+			"normal": 1.0,
+			"weather": "burnt",
+			"density": 0.7
+		},
+		"roof_pantile": {
+			"tex": "roof_09",
+			"size_m": 3.4,
+			"tint": [
+				128,
+				84,
+				62
+			],
+			"sat": 0.75,
+			"rough": 0.8,
+			"normal": 1.0,
+			"weather": "roof"
+		},
+		"ridge_pantile": {
+			"tex": "roof_09",
+			"size_m": 2.0,
+			"tint": [
+				108,
+				70,
+				52
+			],
+			"sat": 0.7,
+			"rough": 0.8,
+			"normal": 0.8,
+			"weather": "roof"
+		},
+		"roof_tile_grey": {
+			"tex": "grey_roof_tiles",
+			"size_m": 3.0,
+			"tint": [
+				92,
+				88,
+				82
+			],
+			"sat": 0.8,
+			"rough": 0.8,
+			"normal": 1.0,
+			"weather": "roof"
+		},
+		"ridge_grey": {
+			"tex": "grey_roof_tiles",
+			"size_m": 2.0,
+			"tint": [
+				74,
+				70,
+				66
+			],
+			"sat": 0.6,
+			"rough": 0.8,
+			"normal": 0.8,
+			"weather": "roof"
+		},
+		"roof_felt": {
+			"tex": "concrete_wall_003",
+			"size_m": 3.0,
+			"tint": [
+				66,
+				66,
+				64
+			],
+			"sat": 0.2,
+			"rough": 0.85,
+			"normal": 0.5,
+			"weather": "roof",
+			"contrast": 0.45
+		},
+		"roof_iron": {
+			"tex": "concrete_wall_003",
+			"size_m": 3.0,
+			"tint": [
+				96,
+				72,
+				58
+			],
+			"sat": 0.9,
+			"rough": 0.6,
+			"normal": 0.4,
+			"pattern": "corrugated",
+			"weather": "roof",
+			"contrast": 0.35
+		},
+		"wood_dark": {
+			"tex": "dark_planks",
+			"size_m": 2.0,
+			"tint": [
+				62,
+				52,
+				44
+			],
+			"sat": 0.7,
+			"rough": 0.85,
+			"normal": 0.8,
+			"weather": "wood",
+			"density": 0.7
+		},
+		"wood_weathered": {
+			"tex": "weathered_planks",
+			"size_m": 2.0,
+			"tint": [
+				106,
+				98,
+				88
+			],
+			"sat": 0.5,
+			"rough": 0.9,
+			"normal": 1.0,
+			"weather": "wood"
+		},
+		"barn_boards": {
+			"tex": "weathered_planks",
+			"size_m": 2.2,
+			"tint": [
+				88,
+				76,
+				64
+			],
+			"sat": 0.6,
+			"rough": 0.9,
+			"normal": 1.0,
+			"weather": "wall"
+		},
+		"barn_door": {
+			"tex": "weathered_planks",
+			"size_m": 1.8,
+			"tint": [
+				92,
+				64,
+				50
+			],
+			"sat": 0.7,
+			"rough": 0.9,
+			"normal": 1.0,
+			"weather": "wood"
+		},
+		"wood_pole": {
+			"tex": "dark_planks",
+			"size_m": 1.0,
+			"tint": [
+				92,
+				78,
+				62
+			],
+			"sat": 0.6,
+			"rough": 0.9,
+			"normal": 0.5,
+			"weather": "none",
+			"density": 0.8
+		},
+		"char_wood": {
+			"tex": "dark_planks",
+			"size_m": 1.5,
+			"tint": [
+				36,
+				32,
+				30
+			],
+			"sat": 0.3,
+			"rough": 0.95,
+			"normal": 1.0,
+			"weather": "none",
+			"density": 0.7
+		},
+		"logs": {
+			"tex": "weathered_brown_planks",
+			"size_m": 1.0,
+			"tint": [
+				104,
+				86,
+				64
+			],
+			"sat": 0.7,
+			"rough": 0.9,
+			"normal": 1.0,
+			"weather": "none"
+		},
+		"shutter_green": {
+			"tex": "green_rough_planks",
+			"size_m": 1.2,
+			"tint": [
+				66,
+				88,
+				70
+			],
+			"sat": 0.9,
+			"rough": 0.8,
+			"normal": 0.8,
+			"weather": "wood"
+		},
+		"shutter_blue": {
+			"tex": "blue_painted_planks",
+			"size_m": 1.0,
+			"tint": [
+				86,
+				102,
+				112
+			],
+			"sat": 0.9,
+			"rough": 0.8,
+			"normal": 0.8,
+			"weather": "wood"
+		},
+		"shutter_red": {
+			"tex": "dark_planks",
+			"size_m": 1.2,
+			"tint": [
+				100,
+				50,
+				42
+			],
+			"sat": 1.0,
+			"rough": 0.8,
+			"normal": 0.8,
+			"weather": "wood"
+		},
+		"door_wood": {
+			"tex": "dark_planks",
+			"size_m": 1.2,
+			"tint": [
+				70,
+				54,
+				42
+			],
+			"sat": 0.8,
+			"rough": 0.8,
+			"normal": 0.8,
+			"weather": "wood"
+		},
+		"door_green": {
+			"tex": "green_rough_planks",
+			"size_m": 1.2,
+			"tint": [
+				52,
+				70,
+				58
+			],
+			"sat": 0.9,
+			"rough": 0.8,
+			"normal": 0.8,
+			"weather": "wood"
+		},
+		"frame_white": {
+			"tex": "worn_mossy_plasterwall",
+			"size_m": 0.8,
+			"tint": [
+				184,
+				180,
+				168
+			],
+			"sat": 0.3,
+			"rough": 0.7,
+			"normal": 0.3,
+			"weather": "none",
+			"density": 0.8,
+			"contrast": 0.65
+		},
+		"glass": {
+			"tex": null,
+			"tint": [
+				34,
+				40,
+				46
+			],
+			"rough": 0.25,
+			"normal": 0.0,
+			"pattern": "glass",
+			"weather": "none",
+			"density": 0.8
+		},
+		"zinc": {
+			"tex": null,
+			"tint": [
+				96,
+				98,
+				98
+			],
+			"rough": 0.55,
+			"normal": 0.0,
+			"weather": "none",
+			"density": 0.7
+		},
+		"terracotta": {
+			"tex": "red_brick_03",
+			"size_m": 0.6,
+			"tint": [
+				140,
+				80,
+				58
+			],
+			"sat": 0.8,
+			"rough": 0.85,
+			"normal": 0.4,
+			"weather": "none",
+			"density": 0.8
+		},
+		"rubble_stone": {
+			"tex": "rubble",
+			"size_m": 1.5,
+			"tint": [
+				100,
+				92,
+				82
+			],
+			"sat": 0.6,
+			"rough": 0.95,
+			"normal": 1.0,
+			"weather": "none",
+			"density": 0.7,
+			"contrast": 1.0
+		},
+		"rubble_burnt": {
+			"tex": "concrete_debris",
+			"size_m": 2.0,
+			"tint": [
+				78,
+				72,
+				66
+			],
+			"sat": 0.4,
+			"rough": 0.95,
+			"normal": 1.0,
+			"weather": "burnt",
+			"density": 0.7
+		},
+		"hay": {
+			"tex": "thatch_roof_angled",
+			"size_m": 0.8,
+			"tint": [
+				168,
+				146,
+				92
+			],
+			"sat": 0.8,
+			"rough": 0.95,
+			"normal": 0.6,
+			"weather": "none"
+		},
+		"sandbag_wall": {
+			"tex": "worn_mossy_plasterwall",
+			"size_m": 1.5,
+			"tint": [
+				146,
+				130,
+				98
+			],
+			"sat": 0.5,
+			"rough": 0.95,
+			"normal": 0.5,
+			"pattern": "bags",
+			"weather": "none",
+			"contrast": 0.55
+		},
+		"sandbag_burnt": {
+			"tex": "worn_mossy_plasterwall",
+			"size_m": 1.5,
+			"tint": [
+				70,
+				64,
+				54
+			],
+			"sat": 0.4,
+			"rough": 0.95,
+			"normal": 0.5,
+			"pattern": "bags",
+			"weather": "burnt",
+			"density": 0.7,
+			"contrast": 0.55
+		},
+		"crate_wood": {
+			"tex": "weathered_brown_planks",
+			"size_m": 1.0,
+			"tint": [
+				122,
+				100,
+				72
+			],
+			"sat": 0.8,
+			"rough": 0.85,
+			"normal": 0.8,
+			"weather": "wood"
+		},
+		"crate_olive": {
+			"tex": "weathered_brown_planks",
+			"size_m": 1.0,
+			"tint": [
+				76,
+				76,
+				50
+			],
+			"sat": 0.9,
+			"rough": 0.8,
+			"normal": 0.8,
+			"weather": "wood"
+		},
+		"tarp": {
+			"tex": "worn_mossy_plasterwall",
+			"size_m": 2.5,
+			"tint": [
+				86,
+				86,
+				62
+			],
+			"sat": 0.8,
+			"rough": 0.95,
+			"normal": 0.4,
+			"weather": "none",
+			"contrast": 0.55
+		},
+		"tarp_burnt": {
+			"tex": "concrete_debris",
+			"size_m": 2.0,
+			"tint": [
+				46,
+				42,
+				38
+			],
+			"sat": 0.3,
+			"rough": 0.95,
+			"normal": 0.8,
+			"weather": "burnt",
+			"density": 0.7
+		},
+		"camo_net": {
+			"tex": "thatch_roof_angled",
+			"size_m": 1.0,
+			"tint": [
+				64,
+				70,
+				50
+			],
+			"sat": 0.8,
+			"rough": 0.95,
+			"normal": 1.0,
+			"pattern": "net",
+			"weather": "none"
+		},
+		"drum_olive": {
+			"tex": "concrete_wall_003",
+			"size_m": 2.0,
+			"tint": [
+				70,
+				72,
+				54
+			],
+			"sat": 0.8,
+			"rough": 0.6,
+			"normal": 0.2,
+			"pattern": "drum",
+			"weather": "none",
+			"contrast": 0.35
+		},
+		"drum_rust": {
+			"tex": "concrete_wall_003",
+			"size_m": 2.0,
+			"tint": [
+				92,
+				64,
+				48
+			],
+			"sat": 0.8,
+			"rough": 0.7,
+			"normal": 0.2,
+			"pattern": "drum",
+			"weather": "none",
+			"contrast": 0.35
+		},
+		"drum_burnt": {
+			"tex": "concrete_wall_003",
+			"size_m": 2.0,
+			"tint": [
+				50,
+				42,
+				38
+			],
+			"sat": 0.5,
+			"rough": 0.8,
+			"normal": 0.3,
+			"weather": "burnt",
+			"density": 0.7,
+			"contrast": 0.35
+		},
+		"jerrycans": {
+			"tex": "concrete_wall_003",
+			"size_m": 2.0,
+			"tint": [
+				70,
+				74,
+				52
+			],
+			"sat": 0.8,
+			"rough": 0.6,
+			"normal": 0.2,
+			"pattern": "cans",
+			"weather": "none",
+			"contrast": 0.35
+		},
+		"steel_dark": {
+			"tex": null,
+			"tint": [
+				54,
+				56,
+				54
+			],
+			"rough": 0.55,
+			"normal": 0.0,
+			"weather": "none",
+			"density": 0.8
+		},
+		"team_cloth": {
+			"tex": "worn_mossy_plasterwall",
+			"size_m": 1.5,
+			"tint": [
+				212,
+				210,
+				202
+			],
+			"sat": 0.0,
+			"rough": 0.9,
+			"normal": 0.4,
+			"weather": "none",
+			"contrast": 0.65
+		},
+		"crate_stack": {
+			"tex": "weathered_brown_planks",
+			"size_m": 1.0,
+			"tint": [
+				104,
+				86,
+				62
+			],
+			"sat": 0.7,
+			"rough": 0.9,
+			"normal": 0.8,
+			"pattern": "crates",
+			"weather": "none",
+			"density": 0.7
+		},
+		"rope": {
+			"tex": null,
+			"tint": [
+				70,
+				62,
+				48
+			],
+			"rough": 0.95,
+			"normal": 0.0,
+			"weather": "none",
+			"density": 0.8
+		},
+		"rubble_brick": {
+			"tex": "red_brick_03",
+			"size_m": 1.0,
+			"tint": [
+				112,
+				72,
+				58
+			],
+			"sat": 0.7,
+			"rough": 0.95,
+			"normal": 1.0,
+			"weather": "none",
+			"density": 0.7
+		},
+		"roof_tile_patch": {
+			"tex": "grey_roof_tiles",
+			"size_m": 2.0,
+			"tint": [
+				104,
+				90,
+				80
+			],
+			"sat": 0.6,
+			"rough": 0.8,
+			"normal": 1.0,
+			"weather": "roof"
+		}
+	},
+	"props": {
+		"house_a": {
+			"_doc": "Rendered (cream plaster) cottage, dressed-stone quoins and plinth, red-brown flat-tile roof, green shutters, rear lean-to (outshot) under its own tile roof, gable chimney. Nominal 12 x 10 x 5.5 m (maps: 9x8 .. 18x16, h 5-6).",
+			"builder": "house_gable",
+			"footprint_m": [
+				12,
+				10
+			],
+			"height_m": 5.5,
+			"roles": {
+				"wall": "plaster_cream",
+				"plinth": "stone_grey",
+				"roof": "roof_tile_red",
+				"ridge": "ridge_red"
+			},
+			"main": {
+				"L": 11.4,
+				"D": 6.2,
+				"cy": -1.6,
+				"eave": 3.0,
+				"ridge_top": 5.2,
+				"ov_y": 0.3,
+				"sides": [
+					"-y",
+					"-x",
+					"+x"
+				]
+			},
+			"front": [
+				[
+					"w",
+					1.3,
+					0.95,
+					0.9,
+					1.25,
+					"open"
+				],
+				[
+					"w",
+					3.5,
+					0.95,
+					0.9,
+					1.25,
+					"open"
+				],
+				[
+					"d",
+					5.7,
+					1.0,
+					2.15,
+					"canopy"
+				],
+				[
+					"w",
+					7.9,
+					0.95,
+					0.9,
+					1.25,
+					"half"
+				],
+				[
+					"w",
+					10.1,
+					0.95,
+					0.9,
+					1.25,
+					"open"
+				]
+			],
+			"left": [
+				[
+					"w",
+					3.6,
+					1.0,
+					0.8,
+					1.1,
+					"closed"
+				],
+				[
+					"w",
+					3.1,
+					3.3,
+					0.55,
+					0.65,
+					"none"
+				]
+			],
+			"right": [
+				[
+					"w",
+					2.6,
+					1.0,
+					0.8,
+					1.1,
+					"open"
+				],
+				[
+					"w",
+					3.1,
+					3.3,
+					0.55,
+					0.65,
+					"none"
+				]
+			],
+			"chimneys": [
+				{
+					"x": 4.85,
+					"y": 0.0,
+					"top": 5.5
+				}
+			],
+			"lean_to": {
+				"x": [
+					-5.7,
+					5.7
+				],
+				"y": [
+					1.5,
+					4.7
+				],
+				"z_hi": 2.95,
+				"z_lo": 1.9,
+				"ov": 0.3,
+				"ov_x": 0.3,
+				"items": [
+					[
+						"w",
+						2.6,
+						0.75,
+						0.6,
+						0.6,
+						"none"
+					],
+					[
+						"d",
+						5.4,
+						0.85,
+						1.5
+					],
+					[
+						"w",
+						8.4,
+						0.75,
+						0.6,
+						0.6,
+						"closed"
+					]
+				]
+			},
+			"dormers": [
+				{
+					"x": -2.6,
+					"w": 1.4,
+					"top": 4.05,
+					"win_h": 0.6
+				}
+			]
+		},
+		"house_b": {
+			"_doc": "Longere: long low rubble-stone farmhouse, dressed quoins, blue-grey slate roof with two shed dormers on the street slope, a chimney at each gable, blue-grey shutters, stable double door. Nominal 16 x 10 x 5.5 m (the long footprints, e.g. 16x12, 14x8).",
+			"builder": "house_gable",
+			"footprint_m": [
+				16,
+				10
+			],
+			"height_m": 5.5,
+			"roles": {
+				"wall": "stone_buff",
+				"roof": "roof_slate",
+				"ridge": "ridge_slate",
+				"shutter": "shutter_blue",
+				"door": "door_wood",
+				"chimney": "stone_buff"
+			},
+			"main": {
+				"L": 15.4,
+				"D": 9.4,
+				"cy": 0.0,
+				"eave": 2.5,
+				"ridge_top": 5.15,
+				"ov_y": 0.3
+			},
+			"front": [
+				[
+					"w",
+					1.2,
+					0.85,
+					0.85,
+					1.1,
+					"open"
+				],
+				[
+					"w",
+					3.0,
+					0.85,
+					0.85,
+					1.1,
+					"open"
+				],
+				[
+					"d",
+					4.7,
+					0.95,
+					2.0,
+					"canopy"
+				],
+				[
+					"w",
+					6.6,
+					0.85,
+					0.85,
+					1.1,
+					"open"
+				],
+				[
+					"w",
+					8.5,
+					0.85,
+					0.85,
+					1.1,
+					"closed"
+				],
+				[
+					"dd",
+					10.6,
+					1.7,
+					2.05
+				],
+				[
+					"w",
+					12.6,
+					0.85,
+					0.85,
+					1.1,
+					"half"
+				],
+				[
+					"w",
+					14.3,
+					0.85,
+					0.85,
+					1.1,
+					"open"
+				]
+			],
+			"back": [
+				[
+					"w",
+					2.5,
+					0.9,
+					0.8,
+					1.0,
+					"closed"
+				],
+				[
+					"w",
+					6.0,
+					0.9,
+					0.8,
+					1.0,
+					"open"
+				],
+				[
+					"w",
+					10.5,
+					0.9,
+					0.8,
+					1.0,
+					"open"
+				],
+				[
+					"d",
+					13.0,
+					0.95,
+					2.0
+				]
+			],
+			"left": [
+				[
+					"w",
+					6.2,
+					0.9,
+					0.8,
+					1.0,
+					"open"
+				],
+				[
+					"w",
+					4.7,
+					3.05,
+					0.55,
+					0.6,
+					"none"
+				]
+			],
+			"right": [
+				[
+					"w",
+					3.2,
+					0.9,
+					0.8,
+					1.0,
+					"open"
+				],
+				[
+					"w",
+					4.7,
+					3.05,
+					0.55,
+					0.6,
+					"none"
+				]
+			],
+			"dormers": [
+				{
+					"x": -3.9,
+					"w": 1.5,
+					"top": 3.95,
+					"win_h": 0.65
+				},
+				{
+					"x": 3.3,
+					"w": 1.5,
+					"top": 3.95,
+					"win_h": 0.65
+				}
+			],
+			"chimneys": [
+				{
+					"x": -7.0,
+					"y": 0.0,
+					"top": 5.5,
+					"sx": 0.75,
+					"sy": 0.6
+				},
+				{
+					"x": 7.0,
+					"y": 0.0,
+					"top": 5.45,
+					"sx": 0.75,
+					"sy": 0.6,
+					"pots": 1
+				}
+			]
+		},
+		"house_c": {
+			"_doc": "Low Countries brick house, L-plan: rear main block (ridge along x), front-right cross wing with its gable to the street, front-left low lean-to with a tarred-felt roof; orange-brown pantiles, white frames, oxblood shutters. Nominal 12 x 12 x 5.5 m (the square footprints 12x12, 14x14, 10x11).",
+			"builder": "house_l",
+			"footprint_m": [
+				12,
+				12
+			],
+			"height_m": 5.5,
+			"roles": {
+				"wall": "brick_red",
+				"roof": "roof_pantile",
+				"ridge": "ridge_pantile",
+				"shutter": "shutter_red",
+				"door": "door_green",
+				"quoin": null
+			},
+			"main": {
+				"L": 11.4,
+				"D": 6.0,
+				"cy": 2.7,
+				"eave": 2.9,
+				"ridge_top": 5.2,
+				"ov_y": 0.3,
+				"sides": [
+					"+y",
+					"-x",
+					"+x"
+				]
+			},
+			"wing": {
+				"W": 4.4,
+				"D": 4.4,
+				"cx": 3.5,
+				"y0": -5.7,
+				"y1": 0.3,
+				"eave": 2.9,
+				"ridge_top": 4.9,
+				"ov_end": 0.3,
+				"ov_y": 0.3
+			},
+			"back": [
+				[
+					"w",
+					1.5,
+					0.9,
+					0.85,
+					1.15,
+					"open"
+				],
+				[
+					"w",
+					4.0,
+					0.9,
+					0.85,
+					1.15,
+					"open"
+				],
+				[
+					"d",
+					6.3,
+					0.95,
+					2.1,
+					"canopy"
+				],
+				[
+					"w",
+					8.6,
+					0.9,
+					0.85,
+					1.15,
+					"closed"
+				],
+				[
+					"w",
+					10.4,
+					0.9,
+					0.85,
+					1.15,
+					"open"
+				]
+			],
+			"left": [
+				[
+					"w",
+					1.5,
+					0.9,
+					0.8,
+					1.1,
+					"open"
+				],
+				[
+					"w",
+					4.0,
+					0.9,
+					0.8,
+					1.1,
+					"open"
+				],
+				[
+					"w",
+					3.0,
+					3.2,
+					0.55,
+					0.65,
+					"none"
+				]
+			],
+			"right_main": [
+				[
+					"w",
+					3.0,
+					0.9,
+					0.8,
+					1.1,
+					"open"
+				]
+			],
+			"wing_front": [
+				[
+					"w",
+					1.1,
+					0.9,
+					0.85,
+					1.2,
+					"open"
+				],
+				[
+					"w",
+					3.3,
+					0.9,
+					0.85,
+					1.2,
+					"open"
+				],
+				[
+					"w",
+					2.2,
+					3.1,
+					0.6,
+					0.7,
+					"none"
+				]
+			],
+			"wing_right": [
+				[
+					"w",
+					1.6,
+					0.9,
+					0.8,
+					1.1,
+					"half"
+				],
+				[
+					"w",
+					4.3,
+					0.9,
+					0.8,
+					1.1,
+					"open"
+				]
+			],
+			"chimneys": [
+				{
+					"x": -4.9,
+					"y": 0.0,
+					"top": 5.5,
+					"sx": 0.6,
+					"sy": 0.5
+				}
+			],
+			"lean_to": {
+				"x": [
+					-5.7,
+					1.3
+				],
+				"y": [
+					-5.7,
+					-0.3
+				],
+				"z_hi": 2.75,
+				"z_lo": 1.95,
+				"ov": 0.3,
+				"ov_x": 0.3,
+				"roof": "roof_felt",
+				"items": [
+					[
+						"d",
+						1.5,
+						0.9,
+						1.5
+					],
+					[
+						"w",
+						4.3,
+						0.8,
+						0.8,
+						0.65,
+						"none"
+					]
+				]
+			}
+		},
+		"house_ruin": {
+			"_doc": "Shell-damaged stone-and-plaster house (look house or ruin): thick broken walls with real openings, both gables standing to 4.5-5 m (left with its chimney), a remnant of the roof with charred rafters, a fallen roof section, rough rubble heaps covered in stone, brick, plaster and tile debris, burnt beams, all inside the footprint. Nominal 12 x 10 x 5.5 m.",
+			"builder": "house_ruin",
+			"footprint_m": [
+				12,
+				10
+			],
+			"height_m": 5.5,
+			"seed": 7,
+			"roles": {
+				"wall": "stone_buff",
+				"roof": "roof_tile_red",
+				"ridge": "ridge_red",
+				"chimney": "stone_buff",
+				"interior": "plaster_interior",
+				"rubble_brick": "rubble_brick"
+			},
+			"L": 11.4,
+			"D": 9.4,
+			"eave": 3.4,
+			"ridge_top": 5.2,
+			"roof_keep_x": -2.6
+		},
+		"barn": {
+			"_doc": "Normandy barn: rubble-stone base course, dark vertical boards, oak posts and gable framing, two cart doors, hay-loft doors in both gables, grey tile roof with a ridge ventilator and two patches of newer, slightly warmer tiles, a lean-to (outshot) along the back. Nominal 18 x 12 x 7 m (maps 18x12 h7, 12x10 h7).",
+			"builder": "barn",
+			"footprint_m": [
+				18,
+				12
+			],
+			"height_m": 7.0,
+			"roles": {
+				"wall": "barn_boards",
+				"roof": "roof_tile_grey",
+				"ridge": "ridge_grey",
+				"glass": "glass",
+				"door": "barn_door",
+				"roof_patch": "roof_tile_patch"
+			},
+			"L": 17.4,
+			"D": 8.6,
+			"eave": 3.0,
+			"ridge_top": 6.4,
+			"base_h": 1.1,
+			"vent_x": 2.4,
+			"posts_x": [
+				-6.4,
+				0.4,
+				3.0,
+				6.6
+			],
+			"doors": [
+				{
+					"s": 5.7,
+					"w": 3.4,
+					"h": 2.7,
+					"double": true
+				},
+				{
+					"s": 13.3,
+					"w": 1.1,
+					"h": 2.1
+				}
+			],
+			"roof_patches": [
+				[
+					-6.2,
+					-4.4,
+					-3.6,
+					-2.2
+				],
+				[
+					4.6,
+					5.8,
+					-3.2,
+					-1.8
+				]
+			],
+			"cy": -1.4,
+			"lean_to": {
+				"x": [
+					-8.7,
+					8.7
+				],
+				"y": [
+					2.9,
+					5.7
+				],
+				"z_hi": 2.95,
+				"z_lo": 2.0,
+				"ov": 0.3,
+				"ov_x": 0.3,
+				"items": [
+					[
+						"dd",
+						8.7,
+						2.2,
+						1.6
+					],
+					[
+						"w",
+						3.5,
+						0.9,
+						0.6,
+						0.5,
+						"closed"
+					],
+					[
+						"w",
+						13.5,
+						0.9,
+						0.6,
+						0.5,
+						"none"
+					]
+				]
+			}
+		},
+		"barn_shed": {
+			"_doc": "Open-fronted cart shed for the narrow barn footprints (aspect > 2.5, skirmish 4x14 h4): plank back / end walls, posts on the open side (world +X), rusty corrugated-iron mono roof, hay bales, a cart and a log pile inside. Nominal 4 x 14 x 4 m, long side along footprint z.",
+			"builder": "barn_shed",
+			"footprint_m": [
+				4,
+				14
+			],
+			"height_m": 4.0,
+			"z_lo": 2.55,
+			"bays": 4,
+			"seed": 11,
+			"roles": {
+				"wall": "wood_weathered",
+				"roof": "roof_iron",
+				"verge": "wood_dark",
+				"interior_wood": "wood_dark"
+			}
+		},
+		"hq": {
+			"_doc": "HQ command post (replaces the plain box, B113): two-storey stone farmhouse with a hipped slate roof, dressed quoins and string course, sandbagged ground-floor windows, sandbag breastwork and blast wall round the front yard, radio mast with guys. TeamMarker = air-recognition panel on the front roof slope + flag (material world_buildings_team, light neutral, tinted at runtime). Wreck = burnt-out shell, rubble, collapsed roof, fallen mast. Nominal 12 x 12 x 8 m (maps 12x12, 14x14).",
+			"builder": "hq",
+			"footprint_m": [
+				12,
+				12
+			],
+			"height_m": 8.0,
+			"roles": {
+				"wall": "stone_grey",
+				"roof": "roof_slate",
+				"ridge": "ridge_slate",
+				"verge": "wood_dark",
+				"shutter": "shutter_green",
+				"chimney": "stone_grey",
+				"plinth": "stone_grey"
+			},
+			"L": 11.0,
+			"D": 7.6,
+			"cy": 1.7,
+			"eave": 5.3,
+			"ridge_top": 7.4,
+			"sandbag_h": 1.3,
+			"panel_w": 4.0,
+			"panel_d": 1.7,
+			"front": [
+				[
+					"w",
+					1.4,
+					0.9,
+					0.9,
+					1.3,
+					"open"
+				],
+				[
+					"w",
+					3.4,
+					0.9,
+					0.9,
+					1.3,
+					"open"
+				],
+				[
+					"d",
+					5.5,
+					1.1,
+					2.3
+				],
+				[
+					"w",
+					7.6,
+					0.9,
+					0.9,
+					1.3,
+					"open"
+				],
+				[
+					"w",
+					9.6,
+					0.9,
+					0.9,
+					1.3,
+					"open"
+				],
+				[
+					"w",
+					1.4,
+					3.4,
+					0.9,
+					1.3,
+					"open"
+				],
+				[
+					"w",
+					3.4,
+					3.4,
+					0.9,
+					1.3,
+					"half"
+				],
+				[
+					"w",
+					5.5,
+					3.4,
+					0.9,
+					1.3,
+					"open"
+				],
+				[
+					"w",
+					7.6,
+					3.4,
+					0.9,
+					1.3,
+					"closed"
+				],
+				[
+					"w",
+					9.6,
+					3.4,
+					0.9,
+					1.3,
+					"open"
+				]
+			],
+			"back": [
+				[
+					"w",
+					2.0,
+					0.9,
+					0.9,
+					1.3,
+					"closed"
+				],
+				[
+					"w",
+					5.5,
+					0.9,
+					0.9,
+					1.3,
+					"open"
+				],
+				[
+					"w",
+					9.0,
+					0.9,
+					0.9,
+					1.3,
+					"open"
+				],
+				[
+					"w",
+					2.0,
+					3.4,
+					0.9,
+					1.3,
+					"open"
+				],
+				[
+					"w",
+					5.5,
+					3.4,
+					0.9,
+					1.3,
+					"open"
+				],
+				[
+					"w",
+					9.0,
+					3.4,
+					0.9,
+					1.3,
+					"closed"
+				]
+			],
+			"sides": [
+				[
+					"w",
+					2.0,
+					0.9,
+					0.85,
+					1.25,
+					"closed"
+				],
+				[
+					"w",
+					5.6,
+					0.9,
+					0.85,
+					1.25,
+					"open"
+				],
+				[
+					"w",
+					3.8,
+					3.4,
+					0.85,
+					1.25,
+					"open"
+				]
+			],
+			"chimneys": [
+				{
+					"x": -1.3,
+					"top": 7.95
+				},
+				{
+					"x": 1.3,
+					"top": 7.9
+				}
+			]
+		},
+		"depot": {
+			"_doc": "Supply depot as one compact high block: tarp-covered crate stack at the back, ammo / ration crate stacks and jerrycan stacks front left, fuel drums front right under a camouflage net on a pole. TeamMarker = pennant on the corner flag pole + cloth panel on the tarp top. Wreck = burnt tarp heap, charred crates, scattered drums. Nominal 6 x 6 x 4 m (maps 6x6, 8x8).",
+			"builder": "depot",
+			"footprint_m": [
+				6,
+				6
+			],
+			"height_m": 4.0,
+			"tarp_top": 2.75,
+			"seed": 5
+		},
+		"supply": {
+			"_doc": "Supply stack for front_01's labelled 'supply' site: low tarp-covered box stack, open crate stacks, jerrycans, drums; pennant (TeamMarker). Nominal 6 x 4 x 2.5 m.",
+			"builder": "supply",
+			"footprint_m": [
+				6,
+				4
+			],
+			"height_m": 2.5,
+			"seed": 21
+		},
+		"repair": {
+			"_doc": "Field repair workshop for front_01's 'repair' site: one deep plank workshop over the full 10 x 6 footprint, rusty corrugated-iron gable roof, windows in the long walls, open on the +X gable end; inside an A-frame gantry with a hoist over an engine, workbench, spare engine, wheel stack, drums; pennant on the closed gable's ridge (TeamMarker). Nominal 10 x 6 x 4 m.",
+			"builder": "repair",
+			"footprint_m": [
+				10,
+				6
+			],
+			"height_m": 4.0,
+			"eave": 2.7,
+			"roles": {
+				"wall": "wood_weathered",
+				"roof": "roof_iron",
+				"ridge": "roof_iron",
+				"verge": "wood_dark",
+				"interior_wood": "wood_dark"
+			},
+			"ridge_top": 3.45,
+			"front": [
+				[
+					"w",
+					1.6,
+					1.1,
+					0.9,
+					0.8,
+					"none"
+				],
+				[
+					"w",
+					3.8,
+					1.1,
+					0.9,
+					0.8,
+					"none"
+				],
+				[
+					"w",
+					6.0,
+					1.1,
+					0.9,
+					0.8,
+					"none"
+				],
+				[
+					"w",
+					8.1,
+					1.1,
+					0.9,
+					0.8,
+					"none"
+				]
+			],
+			"back": [
+				[
+					"w",
+					2.4,
+					1.1,
+					0.9,
+					0.8,
+					"none"
+				],
+				[
+					"w",
+					6.6,
+					1.1,
+					0.9,
+					0.8,
+					"none"
+				]
+			]
+		},
+		"observation": {
+			"_doc": "Timber observation tower for front_01's 'observation' site: a closed plank-clad base to 3.8 m (door, belt) inside four splayed legs with X braces as relief, plank platform and parapet at 7.4 m, pyramid roof, ladder from the base to the platform; pennant on the finial (TeamMarker). Nominal 4 x 4 x 10 m.",
+			"builder": "tower",
+			"footprint_m": [
+				4,
+				4
+			],
+			"height_m": 10.0,
+			"platform_z": 7.4,
+			"roles": {
+				"roof": "roof_tile_grey",
+				"verge": "wood_dark",
+				"clad": "barn_boards",
+				"barn_door": "barn_door"
+			},
+			"clad_z": 3.8
+		}
+	}
+}

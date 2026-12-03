@@ -58,30 +58,45 @@ func test_props_use_the_fade_material() -> void:
 	add_child(wv)
 	wv.build(map, _cfg)
 	var mv := wv.map_view
-	for node_name in ["Solid", "Cliffs", "Canopies", "Trunks"]:
-		var n := mv.get_node(node_name) as GeometryInstance3D
-		assert_true(n.material_override is ShaderMaterial, "%s is a ShaderMaterial" % node_name)
-		var src := (n.material_override as ShaderMaterial).shader.code
-		assert_true(src.contains("fair_view.gdshaderinc") or n.material_override.shader.resource_path.ends_with("prop_vertex.gdshader"),
-				"%s includes the fair-view fade" % node_name)
+	var fair_cfg: Dictionary = _cfg["map"]["kit"]["props"]
+	var checked := 0
+	for mmi in mv.get_node("Kit").get_children():
+		var m := mmi as MultiMeshInstance3D
+		if m == null:
+			continue   # a structure node
+		# the prop id is everything before the part name; find it by matching the table
+		var prop := ""
+		for pid: String in fair_cfg:
+			if m.name.begins_with("Kit_" + pid + "_") and pid.length() > prop.length():
+				prop = pid
+		assert_ne(prop, "", m.name)
+		var fair: bool = fair_cfg[prop]["fair"]
+		assert_eq(m.material_override is ShaderMaterial, fair, "%s: the fade material exactly for tall props" % m.name)
+		if fair:
+			assert_true((m.material_override as ShaderMaterial).shader.code.contains("fair_view.gdshaderinc"), m.name)
+			checked += 1
+	assert_gt(checked, 3, "trees, buildings and rocks use the fade")
+	assert_true((mv.get_node("Cliffs") as MeshInstance3D).material_override is ShaderMaterial)
 	assert_true(FileAccess.get_file_as_string("res://game/view/shaders/cliff.gdshader").contains("fair_view_hidden"))
 	assert_true(FileAccess.get_file_as_string("res://game/view/shaders/prop_vertex.gdshader").contains("fair_view_hidden"))
+	assert_true(FileAccess.get_file_as_string("res://game/view/shaders/prop_textured.gdshader").contains("fair_view_hidden"))
 	var terrain_src := FileAccess.get_file_as_string("res://game/view/shaders/terrain.gdshader")
 	assert_false(terrain_src.contains("fair_view"), "the ground never fades")
-	var hq := mv.structure_node("hq_w") as MeshInstance3D
-	assert_true(hq.material_override is ShaderMaterial)
-	assert_ne(hq.material_override, mv.get_node("Solid").material_override, "the HQ has its own copy (its destroyed tint is its own)")
+	var hq := mv.structure_node("hq_w")
+	assert_true(((hq.find_child("Body", true, false) as MeshInstance3D).get_surface_override_material(0)) is ShaderMaterial, "the HQ fades too")
 
 
-func test_destroyed_hq_tints_its_own_material_only() -> void:
+func test_team_marker_tints_its_own_material_only() -> void:
 	var map := MapDef.from_dict("lanes_01", _db.map("lanes_01"), SimRules.from_dicts(_db.rules("sim"), _db.rules("armour")))
 	var wv: WorldView = autofree(WorldView.new())
 	add_child(wv)
 	wv.build(map, _cfg)
-	var hq_w := wv.map_view.structure_node("hq_w") as MeshInstance3D
-	var hq_e := wv.map_view.structure_node("hq_e") as MeshInstance3D
-	assert_true(wv.map_view.mark_destroyed("hq_w"))
-	var tint: Color = (hq_w.material_override as ShaderMaterial).get_shader_parameter("albedo_tint")
-	assert_lt(tint.r, 0.5, "darkened")
-	var other: Variant = (hq_e.material_override as ShaderMaterial).get_shader_parameter("albedo_tint")
-	assert_true(other == null or (other as Color).r > 0.9, "the other HQ is untouched")
+	var mv := wv.map_view
+	assert_true(mv.set_structure_team("hq_w", Color(1, 0, 0)))
+	var m_w := (mv.structure_node("hq_w").find_child("TeamMarker", true, false) as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial
+	var m_e := (mv.structure_node("hq_e").find_child("TeamMarker", true, false) as MeshInstance3D).get_active_material(0)
+	assert_eq(m_w.get_shader_parameter("albedo_tint"), Color(1, 0, 0))
+	assert_ne(m_w, m_e, "each structure tints its own copy of the marker material")
+	if m_e is ShaderMaterial:
+		var other: Variant = (m_e as ShaderMaterial).get_shader_parameter("albedo_tint")
+		assert_true(other == null or (other as Color).g > 0.9, "the other HQ is untouched")

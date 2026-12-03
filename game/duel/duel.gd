@@ -681,7 +681,7 @@ func _build_world() -> void:
 	add_child(_world_root)
 	var wv := WorldView.new()
 	_world_root.add_child(wv)
-	wv.build(_match.state.map, _cfg["world"])
+	wv.build(_match.state.map, _cfg["world"], KitPlan.overrides(_db.map(_match.state.map.id)) if _db.has_map(_match.state.map.id) else {})
 	_map_view = wv.map_view
 	_views.clear()
 	for t in _match.state.tanks:
@@ -1407,6 +1407,7 @@ func _update_depot_view() -> void:
 			continue
 		_depot_seen[d.id] = [d.owner, d.progress]
 		_map_view.objectives.set_depot(d.id, _team_colour(d.owner), _team_colour(1 - d.owner), d.progress)
+		_map_view.set_depot_team(d.id, _team_colour(d.owner))   # B113: the depot prop's team marker takes the owner's colour too
 
 
 ## The optional model outline (`models.json` `outline`, off by default): an inverted-hull overlay on every model mesh while the

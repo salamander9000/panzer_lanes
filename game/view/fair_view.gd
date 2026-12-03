@@ -54,6 +54,24 @@ static func prop_material(vertex_srgb: bool = true) -> ShaderMaterial:
 	return m
 
 
+## The fade twin of a baked world-kit material [param src] (`ORMMaterial3D` or a `StandardMaterial3D` on the same albedo / normal / ORM
+## atlas): same textures, `prop_textured.gdshader`. One per source material is enough (callers share it); a structure's team marker takes its own copy.
+static func textured_material(src: BaseMaterial3D) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://game/view/shaders/prop_textured.gdshader") as Shader
+	m.set_shader_parameter("albedo_tex", src.albedo_texture)
+	m.set_shader_parameter("normal_tex", src.normal_texture)
+	var orm: Texture2D = null
+	if src is ORMMaterial3D:
+		orm = src.get_texture(BaseMaterial3D.TEXTURE_ORM)
+	else:
+		orm = src.get_texture(BaseMaterial3D.TEXTURE_ROUGHNESS)
+	m.set_shader_parameter("orm_tex", orm)
+	m.set_shader_parameter("albedo_tint", src.albedo_color)
+	m.set_shader_parameter("ao_light_affect", src.ao_light_affect)
+	return m
+
+
 ## Number of units in the list now.
 static func count() -> int:
 	return _count

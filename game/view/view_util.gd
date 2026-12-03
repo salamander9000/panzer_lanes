@@ -38,12 +38,12 @@ static func lit(c: Color) -> StandardMaterial3D:
 
 
 ## Sets the tint of a model material: `albedo_tint` on the shared tank [ShaderMaterial] (tank_surface.gdshader),
-## `albedo_color` on a [StandardMaterial3D].
+## `albedo_color` on a [BaseMaterial3D] (standard or ORM).
 static func set_tint(mat: Material, tint: Color) -> void:
 	if mat is ShaderMaterial:
 		(mat as ShaderMaterial).set_shader_parameter("albedo_tint", tint)
-	elif mat is StandardMaterial3D:
-		(mat as StandardMaterial3D).albedo_color = tint
+	elif mat is BaseMaterial3D:
+		(mat as BaseMaterial3D).albedo_color = tint
 
 
 ## Sets the texture scroll (V only) of a model material: `uv_offset` on the tank [ShaderMaterial], `uv1_offset` on a

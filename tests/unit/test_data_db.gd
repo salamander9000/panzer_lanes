@@ -496,6 +496,10 @@ func test_map_water_and_cliff_checks() -> void:
 	_assert_error(errors, [MAP + ": obstacles[4].height: a cliff must have height"])
 	errors = _load_full(func(d: Dictionary) -> void: d["obstacles"][3]["terrain"] = "lava")
 	_assert_error(errors, [MAP + ": obstacles[3].terrain: 'lava' is not one of obstacle, water, cliff"])
+	errors = _load_full(func(d: Dictionary) -> void: d["obstacles"][5]["prop"] = 7)
+	_assert_error(errors, [MAP + ": obstacles[5].prop", "non-empty string"])
+	errors = _load_full(func(d: Dictionary) -> void: d["obstacles"][5]["prop"] = "house_a")
+	assert_eq(errors, PackedStringArray(), "an optional view-only prop id is accepted")
 	errors = _load_full(func(d: Dictionary) -> void: d["obstacles"][5].erase("height"))
 	_assert_error(errors, [MAP + ": obstacles[5].height: missing required key"])
 
@@ -1631,6 +1635,23 @@ func test_hud_cursor_and_bot_debug_are_checked() -> void:
 			["bot_debug.error_color", "missing"])
 	_assert_error(_view_mut("hud", func(d: Dictionary) -> void: d["bot_debug"]["font_size"] = -1),
 			["bot_debug.font_size", "> 0"])
+
+
+func test_world_kit_is_checked() -> void:
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["map"]["kit"]["looks"]["house"]["variants"] = ["house_a", "house_zz"]),
+			["kit.looks.house.variants", "unknown kit prop 'house_zz'"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["map"]["kit"]["looks"]["wall"]["rule"] = "pile"),
+			["kit.looks.wall.rule", "expected one of"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["map"]["kit"]["looks"]["wall"].erase("high")),
+			["kit.looks.wall.high", "missing"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["map"]["kit"]["props"]["ghost"] = {"fair": true, "shadows": true, "range_m": 0}),
+			["kit.props.ghost", "not found"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["map"]["kit"]["props"]["tree_oak"]["fair"] = "yes"),
+			["kit.props.tree_oak.fair", "true or false"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["map"]["kit"]["clutter"]["props"]["village"] = []),
+			["kit.clutter.props.village", "non-empty"])
+	_assert_error(_view_mut("world", func(d: Dictionary) -> void: d["map"]["kit"]["deck"]["prop"] = "nope"),
+			["kit.deck.prop", "unknown kit prop"])
 
 
 func test_world_light_is_checked() -> void:

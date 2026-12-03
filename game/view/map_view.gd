@@ -27,13 +27,20 @@ static func handles(look: String, map_cfg: Dictionary) -> bool:
 	return look == "tree" or (map_cfg["looks"] as Dictionary).has(look) or (map_cfg["structures"] as Dictionary).has(look)
 
 
-## Draws [param map] with [param map_cfg] (= `world.json` `map`).
-func build(map: MapDef, map_cfg: Dictionary) -> void:
+## The world kit of the map ([WorldKitView]); null when `map.kit.enabled` is false (the prisms and cones are drawn then).
+var kit: WorldKitView = null
+
+var _depot_props: Dictionary = {}      # depot objective id -> obstacle id of its depot prop (a structure node)
+
+
+## Draws [param map] with [param map_cfg] (= `world.json` `map`); [param overrides] = obstacle id -> forced kit prop ([method KitPlan.overrides]).
+func build(map: MapDef, map_cfg: Dictionary, overrides: Dictionary = {}) -> void:
 	_map = map
 	_cfg = map_cfg
 	_structure_ids.clear()
 	_structure_nodes.clear()
 	_team_mats.clear()
+	_depot_props.clear()
 	for o in map.objectives:
 		if o.kind == &"hq" or o.kind == &"bunker":
 			_structure_ids[o.id] = o
@@ -49,8 +56,16 @@ func build(map: MapDef, map_cfg: Dictionary) -> void:
 	var trees: Array[ObstacleDef] = []
 	var cliffs: Array[ObstacleDef] = []
 	var cliff_on := bool((_cfg["cliff"] as Dictionary)["enabled"])
+	if bool((_cfg["kit"] as Dictionary)["enabled"]):
+		kit = WorldKitView.new()
+		kit.name = "Kit"
+		add_child(kit)
+		kit.build(map, _cfg, overrides)
+		for id: String in kit.structures:
+			_structure_nodes[id] = kit.structures[id]
+		_bind_depot_props(map)
 	for ob in map.obstacles:
-		if not handles(ob.look, _cfg):
+		if not handles(ob.look, _cfg) or (kit != null and kit.covered.has(ob.id)):
 			continue
 		if ob.terrain == &"cliff" and cliff_on:
 			cliffs.append(ob)
@@ -181,6 +196,26 @@ func structure_node(obstacle_id: String) -> Node3D:
 	return _structure_nodes.get(obstacle_id)
 
 
+## Pairs every depot objective with the depot prop standing in its ring (the nearest one), so [method set_depot_team] can find it.
+func _bind_depot_props(map: MapDef) -> void:
+	for o in map.objectives:
+		if o.kind != &"depot":
+			continue
+		var best := INF
+		for ob in map.obstacles:
+			if ob.look == "depot" and kit.structures.has(ob.id):
+				var d := ob.poly.centroid.distance_to(o.pos)
+				if d <= o.radius_m and d < best:
+					best = d
+					_depot_props[o.id] = ob.id
+
+
+## Gives the depot prop of the depot objective [param objective_id] the team marker colour [param color] (the depot changed hands).
+## False when the depot has no prop (a map without the kit) or no marker to colour.
+func set_depot_team(objective_id: String, color: Color) -> bool:
+	return _depot_props.has(objective_id) and set_structure_team(_depot_props[objective_id], color)
+
+
 ## The destroyed look of the structure on [param obstacle_id] (`unit_destroyed`): a glb shows its `Wreck` mesh instead of the intact
 ## parts, a prism sinks to `structure_destroyed.prism_height_frac` and darkens. False when there is no such structure.
 func mark_destroyed(obstacle_id: String) -> bool:
@@ -215,15 +250,15 @@ func set_structure_team(obstacle_id: String, color: Color) -> bool:
 		var marker := n.find_child("TeamMarker", true, false) as MeshInstance3D
 		if marker != null and marker.mesh != null:
 			for i in marker.mesh.get_surface_count():
-				var src := marker.get_active_material(i) as StandardMaterial3D
-				if src != null:
-					var copy := src.duplicate() as StandardMaterial3D
+				var src := marker.get_active_material(i)
+				if src is ShaderMaterial or src is BaseMaterial3D:
+					var copy := src.duplicate()
 					marker.set_surface_override_material(i, copy)
 					copies.append(copy)
 		_team_mats[obstacle_id] = copies
 	var mats: Array = _team_mats[obstacle_id]
-	for m: StandardMaterial3D in mats:
-		m.albedo_color = color
+	for m: Material in mats:
+		ViewUtil.set_tint(m, color)
 	return not mats.is_empty()
 
 

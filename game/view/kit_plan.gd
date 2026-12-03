@@ -1,0 +1,448 @@
+class_name KitPlan
+extends RefCounted
+## Where every prop of the world kit stands on a map (`world.json` `map.kit`, contract: assets/source/world/README.md). Pure and deterministic:
+## the variant of a prop is chosen by the box aspect and a hash of the obstacle id ([method MapMath.hash01]), every random-looking number
+## (yaw, scatter spots, clutter) comes from hashes of ids, never from a runtime random generator. Same map + data -> same list.
+##
+## What you see is what blocks: a `stretch` prop is scaled in x / z / y independently to the obstacle's box (rotated with it) and to its
+## `height_m`; a `tile` prop (wall, hedge, rail) repeats whole segments along the long side, each scaled to fit exactly; a tree is scaled
+## to <= 1 (never above the obstacle, canopy inside the circle round the box). The props' own meshes lie inside their nominal footprint
+## and height (the modellers' contract), so the drawn thing never leaves the obstacle. Dressing (rocks on cliffs, road-side clutter) sits
+## only where nothing blocks, no lane, no objective ring and no water is.
+
+## One placed prop: [member prop] is a kit id, [member xf] its world transform (scale included), [member source] the obstacle / ground /
+## cliff id it belongs to (`clutter` for the road-side props) and [member role] how it was fitted: `stretch`, `tile`, `scatter`, `deck`,
+## `rock` or `clutter`.
+class Item:
+	extends RefCounted
+	var prop: String = ""
+	var xf: Transform3D = Transform3D.IDENTITY
+	var source: String = ""
+	var role: String = ""
+	## The nominal footprint circle radius (m, after scaling) of dressing, for the spacing checks.
+	var radius: float = 0.0
+
+
+## Everything the map can contain: [param map_cfg] = `world.json` `map`; [param props] = id -> [KitProp]; [param overrides] = obstacle id
+## -> forced prop id (`prop` key of the map file). Returns the items in a stable order (obstacles in file order, then the deck, the cliff
+## rocks, the clutter). A `stretch` / `scatter` item per obstacle, `tile` items per segment; an obstacle the kit cannot draw (a look
+## without a rule, a polygon with other than 4 points) is not in the list and stays a prism.
+static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides: Dictionary = {}) -> Array[Item]:
+	var out: Array[Item] = []
+	var kit: Dictionary = map_cfg["kit"]
+	var centre := (map.bounds_min + map.bounds_max) * 0.5
+	var looks: Dictionary = kit["looks"]
+	for ob in map.obstacles:
+		if ob.terrain == &"cliff":
+			continue
+		var rule: Dictionary = looks.get(ob.look, {})
+		var prop_id := String(overrides.get(ob.id, ""))
+		if prop_id == "" and not rule.is_empty():
+			prop_id = pick_prop(ob, rule, props)
+		if prop_id == "" or not props.has(prop_id):
+			continue
+		if (props[prop_id] as KitProp).fit == "tile":
+			out.append_array(tile_items(ob, props[prop_id], centre))
+			continue
+		var it := place_obstacle(ob, props[prop_id], centre, kit)
+		if it != null:
+			out.append(it)
+	var deck: Dictionary = kit["deck"]
+	for g in map.ground:
+		if g.look == String(deck["look"]) and props.has(String(deck["prop"])) and g.poly.points.size() == 4:
+			out.append(place_deck(g, props[String(deck["prop"])], deck))
+	if bool((kit["cliff_rocks"] as Dictionary)["enabled"]):
+		for ob in map.obstacles:
+			if ob.terrain == &"cliff":
+				out.append_array(cliff_rocks(ob, kit, map_cfg["cliff"], props))
+	if bool((kit["clutter"] as Dictionary)["enabled"]):
+		out.append_array(clutter(map, kit, props))
+	return out
+
+
+## Obstacle id -> prop id of the optional view-only `prop` key of the raw map data (`data/maps/<id>.json`): forces a kit variant.
+static func overrides(map_dict: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for o: Variant in map_dict.get("obstacles", []):
+		if o is Dictionary and (o as Dictionary).get("prop") is String:
+			out[o["id"]] = o["prop"]
+	return out
+
+
+# --- choosing the prop ---------------------------------------------------------------------------------------------
+
+## The prop id the look rule [param rule] picks for [param ob]; "" = none (the obstacle stays a prism).
+static func pick_prop(ob: ObstacleDef, rule: Dictionary, props: Dictionary) -> String:
+	match String(rule["rule"]):
+		"stretch", "tile":
+			return String(rule["prop"])
+		"house":
+			if MapMath.hash01(ob.id + "_ruin") < float(rule["ruin_share"]):
+				return String(rule["ruin"])
+			var ext := box_extents(ob.poly)
+			var a := maxf(ext.x, ext.y) / maxf(minf(ext.x, ext.y), 0.001)
+			var best := INF
+			var misses: Array[float] = []
+			var ids: Array = rule["variants"]
+			for id: String in ids:
+				var fp: Vector2 = (props[id] as KitProp).footprint
+				var miss := absf(log(a / (maxf(fp.x, fp.y) / minf(fp.x, fp.y))))
+				misses.append(miss)
+				best = minf(best, miss)
+			var near: Array[String] = []
+			for i in ids.size():
+				if misses[i] <= best + float(rule["slack"]):
+					near.append(ids[i])
+			return near[int(MapMath.hash01(ob.id + "_variant") * float(near.size())) % near.size()]
+		"barn":
+			var e := box_extents(ob.poly)
+			var asp := maxf(e.x, e.y) / maxf(minf(e.x, e.y), 0.001)
+			return String(rule["narrow"]) if asp > float(rule["narrow_aspect"]) else String(rule["prop"])
+		"wall":
+			if ob.high:
+				return String(rule["high"])
+			return String(rule["low_alt"]) if MapMath.hash01(ob.id + "_fence") < float(rule["alt_share"]) else String(rule["low"])
+		"tree":
+			var list: Array = rule["props"]
+			return String(list[int(MapMath.hash01(ob.id + "_tree") * float(list.size())) % list.size()])
+	return ""
+
+
+## Side lengths `(a, b)` of the rectangle [param poly] (its first two edges); (0, 0) for fewer than 4 points.
+static func box_extents(poly: ConvexPoly) -> Vector2:
+	if poly.points.size() < 4:
+		return Vector2.ZERO
+	return Vector2(poly.points[0].distance_to(poly.points[1]), poly.points[1].distance_to(poly.points[2]))
+
+
+# --- fitting -------------------------------------------------------------------------------------------------------
+
+## The prop [param prop] on obstacle [param ob] by its fit rule; null when the obstacle is not a 4-point box (it stays a prism).
+static func place_obstacle(ob: ObstacleDef, prop: KitProp, centre: Vector2, kit: Dictionary) -> Item:
+	var it := Item.new()
+	it.prop = prop.id
+	it.source = ob.id
+	match prop.fit:
+		"stretch":
+			if ob.poly.points.size() != 4:
+				return null
+			it.role = "stretch"
+			var fit := fit_box(ob.poly, prop.footprint, centre, float(kit["orient_slack"]))
+			it.xf = stretch_xf(fit["centre"], fit["xdir"], fit["front"], float(fit["ext_x"]) / prop.footprint.x,
+				ob.height_m / prop.height, float(fit["ext_z"]) / prop.footprint.y)
+		"tile":
+			return null   # tiles come from [method tile_items]
+		_:
+			it.role = "scatter"
+			it.xf = scatter_xf(ob, prop, kit)
+	return it
+
+
+## `[Item]` of the segments of a tile prop on [param ob]: whole segments along the long side, each scaled to fit exactly.
+static func tile_items(ob: ObstacleDef, prop: KitProp, centre: Vector2) -> Array[Item]:
+	var out: Array[Item] = []
+	if ob.poly.points.size() != 4:
+		return out
+	var c := ob.poly.points
+	var u := c[1] - c[0]
+	var v := c[2] - c[1]
+	var along: Vector2 = u.normalized() if u.length() >= v.length() else v.normalized()
+	var length := maxf(u.length(), v.length())
+	var thick := minf(u.length(), v.length())
+	var front := Vector2(along.y, -along.x)   # model -Z for X = along
+	if front.dot(centre - ob.poly.centroid) < 0.0:
+		along = -along
+	var n := maxi(int(round(length / prop.segment_m)), 1)
+	var seg := length / float(n)
+	var sx := seg / prop.footprint.x
+	var sz := thick / prop.footprint.y
+	var sy := ob.height_m / prop.height
+	for i in n:
+		var p := ob.poly.centroid + along * (-length * 0.5 + (float(i) + 0.5) * seg)
+		var it := Item.new()
+		it.prop = prop.id
+		it.source = ob.id
+		it.role = "tile"
+		it.xf = Transform3D(Basis(Vector3(along.x, 0.0, along.y) * sx, Vector3(0.0, sy, 0.0), Vector3(-along.y, 0.0, along.x) * sz),
+			Vector3(p.x, 0.0, p.y))
+		out.append(it)
+	return out
+
+
+## Orientation and extents of a 4-point box for a model of footprint [param fp]: `{centre, front, xdir, ext_x, ext_z}` where `front` is the
+## world direction the model's -Z looks along (chosen like [method MapMath.structure_fit]: nearest aspect, facing [param face_toward]),
+## `xdir` the model's +X, `ext_x` / `ext_z` the box's lengths along them.
+static func fit_box(poly: ConvexPoly, fp: Vector2, face_toward: Vector2, slack: float) -> Dictionary:
+	var fit := MapMath.structure_fit(poly.points, fp, face_toward, slack)
+	var f := SimMath.dir(float(fit["heading"]))
+	var xdir := Vector2(-f.y, f.x)
+	var lo_x := INF
+	var hi_x := -INF
+	var lo_z := INF
+	var hi_z := -INF
+	for p in poly.points:
+		lo_x = minf(lo_x, p.dot(xdir))
+		hi_x = maxf(hi_x, p.dot(xdir))
+		lo_z = minf(lo_z, p.dot(f))
+		hi_z = maxf(hi_z, p.dot(f))
+	return {"centre": poly.centroid, "front": f, "xdir": xdir, "ext_x": hi_x - lo_x, "ext_z": hi_z - lo_z}
+
+
+## The transform that puts a model on [param centre] with its +X along [param xdir], its -Z along [param front] and the given axis scales.
+static func stretch_xf(centre: Vector2, xdir: Vector2, front: Vector2, sx: float, sy: float, sz: float, y0: float = 0.0) -> Transform3D:
+	return Transform3D(Basis(Vector3(xdir.x, 0.0, xdir.y) * sx, Vector3(0.0, sy, 0.0), Vector3(-front.x, 0.0, -front.y) * sz),
+		Vector3(centre.x, y0, centre.y))
+
+
+## A `scatter` prop (a tree) on the obstacle: at the centre, a seeded yaw, uniform scale <= 1 so it never stands above the obstacle and
+## its canopy stays inside the circle round the box.
+static func scatter_xf(ob: ObstacleDef, prop: KitProp, kit: Dictionary) -> Transform3D:
+	var fc := MapMath.footprint_circle(ob.poly)
+	var circ := 0.0
+	for p in ob.poly.points:
+		circ = maxf(circ, p.distance_to(ob.poly.centroid))
+	var s := minf(1.0, ob.height_m / prop.height)
+	var reach := maxf(prop.canopy_radius_m, 0.5 * prop.footprint.length())
+	if reach > 0.0 and circ > 0.0:
+		s = minf(s, circ / reach)
+	var lo := float((kit["looks"].get("tree", {}) as Dictionary).get("scale_min", 1.0))
+	s *= lerpf(lo, 1.0, MapMath.hash01(ob.id + "_size"))
+	var yaw := MapMath.hash01(ob.id + "_yaw") * TAU
+	var c: Vector2 = fc["centre"]
+	return Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s, s)), Vector3(c.x, 0.0, c.y))
+
+
+## The bridge deck stretched to the `bridge` decal [param g] (long side along X) plus [param deck]`.extra_width_m` across (the rails).
+static func place_deck(g: ObstacleDef, prop: KitProp, deck: Dictionary) -> Item:
+	var c := g.poly.points
+	var u := c[1] - c[0]
+	var v := c[2] - c[1]
+	var long_dir: Vector2 = u.normalized() if u.length() >= v.length() else v.normalized()
+	if long_dir.x < 0.0 or (is_zero_approx(long_dir.x) and long_dir.y < 0.0):
+		long_dir = -long_dir
+	var length := maxf(u.length(), v.length())
+	var width := minf(u.length(), v.length()) + float(deck["extra_width_m"])
+	var it := Item.new()
+	it.prop = prop.id
+	it.source = g.id
+	it.role = "deck"
+	var front := Vector2(long_dir.y, -long_dir.x)   # model -Z for X = long_dir
+	it.xf = stretch_xf(g.poly.centroid, long_dir, front, length / prop.footprint.x, float(deck["y_scale"]), width / prop.footprint.y)
+	return it
+
+
+# --- dressing: rocks on the cliffs ---------------------------------------------------------------------------------
+
+## A few rock outcrops standing on top of the cliff [param ob], sunk into it, inside its footprint (the footprint of the rock plus the
+## cliff's inward noise from the edge). Seeded by the cliff id.
+static func cliff_rocks(ob: ObstacleDef, kit: Dictionary, cliff_cfg: Dictionary, props: Dictionary) -> Array[Item]:
+	var out: Array[Item] = []
+	var cfg: Dictionary = kit["cliff_rocks"]
+	var area := polygon_area(ob.poly)
+	var want := clampi(int(round(area / float(cfg["area_per_rock_m2"]))), int(cfg["min"]), int(cfg["max"]))
+	var list: Array = cfg["props"]
+	var noise := CliffMesh._noise_for(ob)
+	var margin := float(cliff_cfg["inset_max_m"]) + float(cfg["edge_margin_m"])
+	var sink := float(cfg["sink_frac"])
+	for k in want:
+		var pick := int(MapMath.hash01("%s_rock%d" % [ob.id, k]) * float(list.size())) % list.size()
+		for t in list.size():   # the picked variant, else the next smaller / larger that fits
+			var prop: KitProp = props.get(String(list[(pick + t) % list.size()]))
+			if prop == null:
+				continue
+			var s := minf(1.0, float(cfg["max_above_m"]) / ((1.0 - sink) * prop.height))
+			if s < float(cfg["scale_min"]):
+				continue
+			var reach := 0.5 * prop.footprint.length() * s
+			var found := false
+			for a in int(cfg["attempts"]):
+				var key := "%s_rock%d_%d_%d" % [ob.id, k, t, a]
+				var p := Vector2(lerpf(ob.poly.min_pt.x, ob.poly.max_pt.x, MapMath.hash01(key + "x")),
+					lerpf(ob.poly.min_pt.y, ob.poly.max_pt.y, MapMath.hash01(key + "z")))
+				if _inside_by(ob.poly, p, reach + margin) < 0.0 or _crowded(out, p, reach, float(cfg["spacing_m"])):
+					continue
+				var yaw := MapMath.hash01(key + "y") * TAU
+				var top := CliffMesh.top_y(ob, cliff_cfg, p, noise)
+				var it := Item.new()
+				it.prop = prop.id
+				it.source = ob.id
+				it.role = "rock"
+				it.radius = reach
+				it.xf = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s, s)), Vector3(p.x, top - sink * prop.height * s, p.y))
+				out.append(it)
+				found = true
+				break
+			if found:
+				break
+	return out
+
+
+## Distance (m) the point [param p] lies inside the convex [param poly] counted from the nearest edge, minus [param need]: >= 0 when it is
+## at least [param need] m inside.
+static func _inside_by(poly: ConvexPoly, p: Vector2, need: float) -> float:
+	var d := INF
+	for e in poly.points.size():
+		d = minf(d, -(p - poly.points[e]).dot(poly.normals[e]))
+	return d - need
+
+
+static func _crowded(items: Array[Item], p: Vector2, r: float, spacing: float) -> bool:
+	for it in items:
+		if Vector2(it.xf.origin.x, it.xf.origin.z).distance_to(p) < r + it.radius + spacing:
+			return true
+	return false
+
+
+## Area of a convex polygon (m2).
+static func polygon_area(poly: ConvexPoly) -> float:
+	var a := 0.0
+	var n := poly.points.size()
+	for i in n:
+		var p := poly.points[i]
+		var q := poly.points[(i + 1) % n]
+		a += p.x * q.y - q.x * p.y
+	return absf(a) * 0.5
+
+
+# --- dressing: road-side clutter -----------------------------------------------------------------------------------
+
+## Where nothing may stand: obstacles, cliffs, water, the ford and the bridge decals, objective rings, lane strips, the start seats and the
+## map edge, each with a margin from `kit.clutter.margins`.
+class Free:
+	extends RefCounted
+	var map: MapDef
+	var m: Dictionary
+	var decals: Array[ObstacleDef] = []
+
+	## True when a circle of [param r] metres at [param p] touches none of them.
+	func clear(p: Vector2, r: float) -> bool:
+		var edge := float(m["edge_m"]) + r
+		if p.x < map.bounds_min.x + edge or p.x > map.bounds_max.x - edge or p.y < map.bounds_min.y + edge or p.y > map.bounds_max.y - edge:
+			return false
+		var om := float(m["obstacle_m"]) + r
+		for ob in map.obstacles:
+			if _out(ob.poly, p) < om:
+				return false
+		for w in map.water:
+			if _out(w.poly, p) < om:
+				return false
+		for g in decals:
+			if _out(g.poly, p) < om:
+				return false
+		for o in map.objectives:
+			if o.pos.distance_to(p) < o.radius_m + float(m["ring_m"]) + r:
+				return false
+		for lane in map.lanes:
+			if _lane_dist(lane.points, p) < lane.width_m * 0.5 + float(m["lane_m"]) + r:
+				return false
+		for scenario: String in map.starts:
+			for seat: Dictionary in map.starts[scenario]:
+				if (seat["pos"] as Vector2).distance_to(p) < float(m["start_m"]) + r:
+					return false
+		return true
+
+	## Lower bound of the distance from [param p] to the convex polygon (negative inside).
+	static func _out(poly: ConvexPoly, p: Vector2) -> float:
+		var d := -INF
+		for e in poly.points.size():
+			d = maxf(d, (p - poly.points[e]).dot(poly.normals[e]))
+		return d
+
+	static func _lane_dist(pts: PackedVector2Array, p: Vector2) -> float:
+		var best := INF
+		for i in range(1, pts.size()):
+			var a := pts[i - 1]
+			var seg := pts[i] - a
+			var t := clampf((p - a).dot(seg) / maxf(seg.length_squared(), 1.0e-9), 0.0, 1.0)
+			best = minf(best, p.distance_to(a + seg * t))
+		return best
+
+
+## A [Free] for [param map] with the margins of [param kit]`.clutter`.
+static func free_space(map: MapDef, kit: Dictionary) -> Free:
+	var f := Free.new()
+	f.map = map
+	f.m = (kit["clutter"] as Dictionary)["margins"]
+	for g in map.ground:   # fords and the bridge deck are no place for a crate
+		if g.look == "ford" or g.look == "bridge":
+			f.decals.append(g)
+	return f
+
+
+## The road-side clutter of the map: poles along the lanes, crates / hay / drums / a cart near depots, villages and some buildings.
+## Sparse, seeded by the map id, only on free ground ([Free]).
+static func clutter(map: MapDef, kit: Dictionary, props: Dictionary) -> Array[Item]:
+	var out: Array[Item] = []
+	var cfg: Dictionary = kit["clutter"]
+	var free := free_space(map, kit)
+	var spacing := float(cfg["spacing_m"])
+	var pole_id := String(cfg["pole"])
+	if props.has(pole_id):
+		var pole: KitProp = props[pole_id]
+		var pr := 0.5 * pole.footprint.length()
+		for lane in map.lanes:
+			var total := MapMath.polyline_length(lane.points)
+			for i in int(total / float(cfg["pole_spacing_m"])):
+				var key := "%s_%s_pole%d" % [map.id, lane.id, i]
+				if MapMath.hash01(key + "c") > float(cfg["pole_chance"]):
+					continue
+				var at := MapMath.along(lane.points, (float(i) + 0.5) * float(cfg["pole_spacing_m"]))
+				var dir: Vector2 = at["dir"]
+				var side := 1.0 if MapMath.hash01(key + "s") < 0.5 else -1.0
+				var p: Vector2 = (at["pos"] as Vector2) + Vector2(dir.y, -dir.x) * side * (lane.width_m * 0.5 + float(cfg["pole_offset_m"]))
+				if free.clear(p, pr) and not _crowded(out, p, pr, spacing):
+					out.append(_clutter_item(pole, p, atan2(-dir.y, dir.x), pr))
+	for anchor: Dictionary in _anchors(map, cfg):
+		var ids: Array = cfg["props"][anchor["kind"]]
+		for k in int(anchor["count"]):
+			for a in int(cfg["attempts"]):
+				var key := "%s_%s_%d_%d" % [map.id, anchor["id"], k, a]
+				var prop: KitProp = props.get(String(ids[int(MapMath.hash01(key + "p") * float(ids.size())) % ids.size()]))
+				if prop == null:
+					continue
+				var ang := MapMath.hash01(key + "a") * TAU
+				var rad: float = lerpf(float(anchor["r_in"]), float(anchor["r_out"]), MapMath.hash01(key + "r"))
+				var p: Vector2 = (anchor["pos"] as Vector2) + Vector2.from_angle(ang) * rad
+				var r := 0.5 * prop.footprint.length()
+				if anchor.has("poly"):
+					p = _point_in(anchor["poly"], key)
+				if free.clear(p, r) and not _crowded(out, p, r, spacing):
+					out.append(_clutter_item(prop, p, MapMath.hash01(key + "y") * TAU, r))
+					break
+	return out
+
+
+static func _clutter_item(prop: KitProp, p: Vector2, yaw: float, r: float) -> Item:
+	var it := Item.new()
+	it.prop = prop.id
+	it.source = "clutter"
+	it.role = "clutter"
+	it.radius = r
+	it.xf = Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, 0.0, p.y))
+	return it
+
+
+## A seeded point inside the box of [param poly].
+static func _point_in(poly: ConvexPoly, key: String) -> Vector2:
+	return Vector2(lerpf(poly.min_pt.x, poly.max_pt.x, MapMath.hash01(key + "px")), lerpf(poly.min_pt.y, poly.max_pt.y, MapMath.hash01(key + "pz")))
+
+
+## The places clutter hangs around: `{id, kind, pos, r_in, r_out, count, poly?}`.
+static func _anchors(map: MapDef, cfg: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var kinds: Array = cfg["objective_kinds"]
+	for o in map.objectives:
+		if kinds.has(String(o.kind)):
+			out.append({"id": o.id, "kind": "depot", "pos": o.pos, "r_in": o.radius_m + float(cfg["margins"]["ring_m"]) + 1.0,
+				"r_out": o.radius_m + float(cfg["margins"]["ring_m"]) + 1.0 + float(cfg["depot_spread_m"]), "count": int(cfg["depot_count"])})
+	for g in map.ground:
+		if g.look == "village":
+			var n := int(round(polygon_area(g.poly) / 1000.0 * float(cfg["village_per_1000m2"])))
+			out.append({"id": g.id, "kind": "village", "pos": g.poly.centroid, "r_in": 0.0, "r_out": 0.0, "count": n, "poly": g.poly})
+	for ob in map.obstacles:
+		if (ob.look == "house" or ob.look == "barn") and MapMath.hash01(map.id + ob.id + "_clutter") < float(cfg["house_chance"]):
+			var circ := 0.0
+			for p in ob.poly.points:
+				circ = maxf(circ, p.distance_to(ob.poly.centroid))
+			out.append({"id": ob.id, "kind": "house", "pos": ob.poly.centroid, "r_in": circ + 1.5, "r_out": circ + 1.5 + float(cfg["house_spread_m"]), "count": 1})
+	return out
