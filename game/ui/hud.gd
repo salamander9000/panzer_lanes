@@ -894,7 +894,7 @@ func _draw_reticle(own: TankState) -> void:
 		_text(Vector2(x, y), _aim_text, int(sc["text_size"]), _aim_text_color)
 		x += _aim_text_w + float(r["text_gap_px"])
 	if not third_person:
-		var m := roundi(dist)
+		var m := roundi(clampf(dist, gun.min_range_m, gun.max_range_m) if ground_aimed else dist)   # a ground-aimed shell flies the clamped distance (the colour still shows the clamp)
 		if m != _range_m:
 			_range_m = m
 			_range_text = "%d m" % m
