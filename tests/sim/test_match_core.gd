@@ -588,6 +588,11 @@ func test_tank_shells_and_unit_shells_spare_friendly_units() -> void:
 	assert_not_null(at)
 
 
+## The damage a full pen of tank 0's gun does on a flat front plate: its base damage x the front multiplier (whatever the data says).
+func _full_front_damage(m: Match) -> int:
+	return roundi(m.defs[0].gun.base_damage("ap") * float(m.rules.armour.face_damage_mult["front"]))
+
+
 func test_structure_is_hit_through_its_obstacle() -> void:
 	var m := _match([[0, "pz4h"], [1, "m4_75"]], 1, false)
 	m.state.depots[1].owner = 0   # open the east HQ's gate: not needed for a bunker, harmless
@@ -604,8 +609,10 @@ func test_structure_is_hit_through_its_obstacle() -> void:
 	assert_eq(hits[0].data["unit"], b.id)
 	assert_eq(hits[0].data["target"], -1)
 	assert_eq(hits[0].data["result"], "pen", "pz4h pen at 20 m is far above 60 mm")
-	assert_eq(hits[0].data["damage"], 80, "100 damage x the 0.8 front multiplier, flat plate")
-	assert_eq(b.hp, b.max_hp - 80)
+	var full := _full_front_damage(m)
+	assert_gt(full, 0)
+	assert_eq(hits[0].data["damage"], full, "the gun's damage x the front multiplier, flat plate")
+	assert_eq(b.hp, b.max_hp - full)
 	assert_eq(_of(events, &"shell_expired").size(), 0, "the structure took the hit")
 	# a friendly shell passes through it (no friendly fire, ADR 0034 amendment) and ends on whatever lies behind
 	var own := _structure(m, "pillbox_depot_w")
@@ -689,9 +696,9 @@ func test_unit_faces_and_the_armour_boundary() -> void:
 		assert_eq(h.size(), 1)
 		assert_eq(h[0].data["result"], "pen" if pen == 60.0 else "partial", "pen %s vs 60 mm" % str(pen))
 		if pen == 60.0:
-			assert_eq(h[0].data["damage"], 80)
+			assert_eq(h[0].data["damage"], _full_front_damage(m))
 		else:
-			assert_lte(int(h[0].data["damage"]), 80)
+			assert_lte(int(h[0].data["damage"]), _full_front_damage(m))
 
 
 # --- depots ----------------------------------------------------------------------------------------------------------
