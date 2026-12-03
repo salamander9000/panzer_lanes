@@ -112,7 +112,8 @@
       "offset_m": [0.0, 0.0, 0.0],
       "team_plate_position_m": [-0.03, 0.94, -0.42],
       "team_plate_size_m": [0.60, 0.40]
-    }
+    },
+    "comet": {"scene": "res://assets/models/tanks/comet.glb", "offset_m": [0.0, 0.0, 0.0], "team_plate_position_m": [0.0, 0.777, 1.18], "team_plate_size_m": [1.0, 0.5]}
   },
   "shimmer": {
     "color": [0.55, 0.82, 1.0, 1.0],

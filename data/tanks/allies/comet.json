@@ -17,23 +17,25 @@
   },
   "shape": {
     "hull": {
-      "length_m": 6.55,
-      "width_m": 3.05,
-      "height_m": 1.65,
-      "front_inset_from_m": 0.95,
-      "front_top_inset_m": 0.55
+      "length_m": 6.28,
+      "width_m": 3.16,
+      "height_m": 1.61,
+      "front_inset_from_m": 1.0,
+      "front_top_inset_m": 0.9,
+      "rear_inset_from_m": 0.85,
+      "rear_top_inset_m": 0.24
     },
     "turret": {
-      "length_m": 3.0,
-      "width_m": 2.4,
-      "height_m": 0.8,
-      "pivot_offset_m": 0.0,
-      "box_offset_m": -0.2,
-      "ring_height_m": 1.65
+      "length_m": 2.57,
+      "width_m": 2.28,
+      "height_m": 0.84,
+      "pivot_offset_m": 0.48,
+      "box_offset_m": -0.21,
+      "ring_height_m": 1.61
     },
     "muzzle": {
-      "barrel_length_m": 4.4,
-      "height_m": 2.0
+      "barrel_length_m": 4.01,
+      "height_m": 1.96
     }
   },
   "turret": {
@@ -60,6 +62,11 @@
           "requires": null
         }
       ],
+      "shape": {
+        "muzzle": {
+          "barrel_length_m": 4.01
+        }
+      },
       "note": "The one built fit: the QF 77 mm HV (data/guns/qf77_hv.json). E moving_fire (the brief's choice; the roster draft said stabilizer: same numbers and lock group in abilities.json, moving_fire is the one for tanks without a gyro, which the Comet was)."
     }
   ],
@@ -169,13 +176,8 @@
     "price",
     "mobility",
     "turret.traverse_dps",
-    "shape.hull.height_m",
-    "shape.hull.front_inset_from_m",
-    "shape.hull.front_top_inset_m",
-    "shape.turret",
-    "shape.muzzle",
     "armour",
     "historical.dimensions_m.hull_roof_height"
   ],
-  "note": "Tier 3 first round 2026-12-02. Tier 3 medium (family comet), UK: the Allies' only T3 medium. One built configuration gun_77 (stock, E moving_fire); nothing planned. No kits, engines or upgrades were added this round. Game values (estimated): hp 750 (tier 3 medium; the 35.6 t cruiser has thin plates), price 2400, mobility 12.0 m/s (47 km/h x 0.9: a little above the Sherman's 11.5 and below the Crusader's 12.5, as the Comet is the Cromwell's heavier derivative), turn 58 / 48, accel 5.0, turret traverse 40 (real 15 deg/s: 360 deg in 24 s, the Pz IV's 16 -> 40 mapping). Armour: the 76 mm vertical driver's plate dominates; the front is thin: every gun of the T3 roster penetrates the 76 mm plate (even the L/48's 117), as the 29th Armoured Brigade found in the war. Hit boxes are first estimates from the published dimensions (the modeller replaces them): hull 6.55 x 3.05 x 1.65 m; the front is the Cromwell step: a sloped nose plate rising to a shelf at 0.95 m, then the vertical driver's plate 0.55 m behind the nose, the rear left vertical; turret box 3.0 x 2.4 x 0.8 on a 1.65 m ring (pivot 0, box 0.2 m behind it), muzzle 4.4 m from the pivot (hull nose 3.275 + 1.11 m overhang) at 2.0 m. Researched: armour (several sources, small disagreements noted in historical), weight, engine, speed (47 vs 52 km/h), traverse, elevation, ammo, dimensions."
+  "note": "Tier 3 first round 2026-12-02. Tier 3 medium (family comet), UK: the Allies' only T3 medium. One built configuration gun_77 (stock, E moving_fire); nothing planned. No kits, engines or upgrades were added this round. Game values (estimated): hp 750 (tier 3 medium; the 35.6 t cruiser has thin plates), price 2400, mobility 12.0 m/s (47 km/h x 0.9: a little above the Sherman's 11.5 and below the Crusader's 12.5, as the Comet is the Cromwell's heavier derivative), turn 58 / 48, accel 5.0, turret traverse 40 (real 15 deg/s: 360 deg in 24 s, the Pz IV's 16 -> 40 mapping). Armour: the 76 mm vertical driver's plate dominates; the front is thin: every gun of the T3 roster penetrates the 76 mm plate (even the L/48's 117), as the 29th Armoured Brigade found in the war. Hit boxes are first estimates from the published dimensions (the modeller replaces them): hull 6.55 x 3.05 x 1.65 m; the front is the Cromwell step: a sloped nose plate rising to a shelf at 0.95 m, then the vertical driver's plate 0.55 m behind the nose, the rear left vertical; turret box 3.0 x 2.4 x 0.8 on a 1.65 m ring (pivot 0, box 0.2 m behind it), muzzle 4.4 m from the pivot (hull nose 3.275 + 1.11 m overhang) at 2.0 m. Shape measured from the model 2026-12-03 (design/models/comet/README.md). Researched: armour (several sources, small disagreements noted in historical), weight, engine, speed (47 vs 52 km/h), traverse, elevation, ammo, dimensions."
 }

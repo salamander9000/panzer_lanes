@@ -1,0 +1,60 @@
+{
+ "_doc": "comet_variants.glb (ADR 0025): one gun (gun_77, qf77_hv) and no kits: Gun_qf77_hv only (extras base; the same build step as the base Gun, mantlet and coax included). data_proposal: the measured shape and the configuration's barrel (B105 precedence; not applied to data/, the orchestrator decides). Built by build_comet.py --variants.",
+ "guns": {
+  "base": "base"
+ },
+ "data_proposal": {
+  "_doc": "Model-measured values (README 'Measured dimensions'); check_variants.gd -- comet --proposal res://assets/source/tanks/specs/comet_variants.json applies `tank` over the data file in memory. configurations = the data file's, only `shape.muzzle.barrel_length_m` added on gun_77.",
+  "tank": {
+   "shape": {
+    "hull": {
+     "length_m": 6.28,
+     "width_m": 3.16,
+     "height_m": 1.61,
+     "front_inset_from_m": 1.0,
+     "front_top_inset_m": 0.9,
+     "rear_inset_from_m": 0.85,
+     "rear_top_inset_m": 0.24
+    },
+    "turret": {
+     "length_m": 2.57,
+     "width_m": 2.28,
+     "height_m": 0.84,
+     "pivot_offset_m": 0.48,
+     "box_offset_m": -0.21,
+     "ring_height_m": 1.61
+    },
+    "muzzle": {
+     "barrel_length_m": 4.01,
+     "height_m": 1.96
+    }
+   },
+   "configurations": [
+    {
+     "id": "gun_77",
+     "name": "77 mm HV",
+     "role": "medium",
+     "price": 0,
+     "stock": true,
+     "abilities": {
+      "E": "moving_fire"
+     },
+     "guns": [
+      {
+       "gun": "qf77_hv",
+       "price": 0,
+       "stock": true,
+       "requires": null
+      }
+     ],
+     "shape": {
+      "muzzle": {
+       "barrel_length_m": 4.01
+      }
+     },
+     "note": "The one built fit: the QF 77 mm HV (data/guns/qf77_hv.json). E moving_fire (the brief's choice; the roster draft said stabilizer: same numbers and lock group in abilities.json, moving_fire is the one for tanks without a gyro, which the Comet was)."
+    }
+   ]
+  }
+ }
+}
