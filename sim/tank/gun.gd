@@ -48,6 +48,9 @@ static func vertical_dispersion_deg(t: TankState, rules: SimRules) -> float:
 ## Abilities ([member TankState.mods]): Sprint stops the shot (`no_fire`); Stabilizer / Steady Advance / the crew scale the
 ## movement part of the bloom (the smallest multiplier, [method AbilityMods.moving_mult]); Quick Lay / Stabilizer / Snap Lay
 ## shorten the recovery time ([method AbilityMods.recovery_total]).
+## **Ground-aimed guns** ([method GunDef.is_ground_aimed]: the deployed howitzer, ADR 0051) shoot at the aimed ground point ([method ShellAim.aim_at]: no
+## snapping, distance clamped to the gun's min / max range, high-arc elevation) and the same two draws pick the landing point inside the scatter disc
+## ([method landing_offset]) instead of a cone and an elevation error. The shell records the gun it was fired with (`shell.gun`).
 ## Returns the new shell (id and event are set by the caller) or null.
 static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules, rng: RandomNumberGenerator,
 		state: MatchState) -> ShellState:
@@ -78,11 +81,18 @@ static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules
 		t.reload_left_s = gun.reload_s
 	var muzzle := t.muzzle()
 	var cone := cone_rad(t)
-	var deviation := rng.randf_range(-1.0, 1.0) * cone
+	var yaw_draw := rng.randf_range(-1.0, 1.0)
+	var deviation := yaw_draw * cone
 	var elevation_draw := rng.randf_range(-1.0, 1.0)
 	var aim_point := t.aim_point if t.has_aim else t.pivot()
 	var aim := ShellAim.aim_at(state, t, muzzle, aim_point, rules)
 	var elevation := elevation_draw * cone * ShellAim.vertical_mult(rules)   # = elevation_draw x vertical_cone_rad
+	if gun.is_ground_aimed():
+		# ground-aimed gun (deployed howitzer): the two draws pick the landing point inside the scatter disc round the aim point instead
+		var land := landing_offset(gun, float(aim["distance"]), yaw_draw, elevation_draw)
+		aim["distance"] = land["distance"]
+		deviation = land["yaw_error"]
+		elevation = 0.0
 	var launch := Ballistics.launch(gun, rules, def.muzzle_height_m, float(aim["distance"]), float(aim["height"]), elevation)
 	var shell := ShellState.new()
 	shell.owner = t.id
@@ -96,6 +106,7 @@ static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules
 	shell.speed = launch["hspeed"]
 	shell.vz = launch["vz"]
 	shell.gravity = launch["g"]
+	shell.gun = gun   # the shell keeps the gun it was fired with (a deployed shot keeps its range / damage after the shooter packs up)
 	shell.ammo = mods.prep_ammo if mods.prep_ammo != "" else gun.default_ammo
 	shell.prep = mods.prep
 	var intended: TankState = aim["target"]
@@ -107,3 +118,18 @@ static func update(t: TankState, fire: bool, turret_step: float, rules: SimRules
 	var t_aim := float(aim["distance"]) / shell.speed
 	shell.hit_height = shell.origin_h + shell.vz * t_aim - 0.5 * shell.gravity * t_aim * t_aim
 	return shell
+
+
+## The landing point of a **ground-aimed** shot (ADR 0051) as a yaw error and a flight distance. The shot is aimed [param aim_dist] metres along the
+## turret line; the landing point is that point moved by a uniform draw inside the disc of radius [method GunDef.landing_radius_m] (the scatter):
+## [param yaw_draw] and [param radial_draw] are the two `randf_range(-1, 1)` draws of the shot (the same two the normal shot makes, so a shot
+## costs two draws whatever the gun): the bearing is `PI * yaw_draw`, the distance from the aim point `radius * sqrt((radial_draw + 1) / 2)`
+## (uniform over the disc's area). Returns `{distance, yaw_error}`: the horizontal distance from the muzzle (clamped to the gun's
+## `[min_range_m, max_range_m]`) and the yaw error (rad) to fly along the turret yaw + `yaw_error`.
+static func landing_offset(gun: GunDef, aim_dist: float, yaw_draw: float, radial_draw: float) -> Dictionary:
+	var radius := gun.landing_radius_m(aim_dist) * sqrt(0.5 * (radial_draw + 1.0))
+	var bearing := PI * yaw_draw
+	var along := aim_dist + radius * cos(bearing)
+	var side := radius * sin(bearing)
+	return {"distance": clampf(Vector2(along, side).length(), gun.min_range_m, gun.max_range_m),
+		"yaw_error": atan2(side, along)}

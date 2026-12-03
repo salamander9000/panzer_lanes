@@ -93,6 +93,11 @@
       "params": {"range_m": 32, "radius_m": 10, "form_s": 0.5, "duration_s": 6},
       "note": "Aimed: a smoke round leaves the muzzle along the turret and comes down on the ground at the aim point (at most range_m away, along the gun's normal ballistic arc); where it lands (ground, obstacle, tank) it forms a cloud that blocks sight like Smoke Screen's. No damage, and the gun's reload is untouched. form_s is an estimate (as Smoke Screen's)."
     },
+    "deploy": {
+      "name": "Deploy", "slot": "E", "effect": "deploy", "implemented": true, "cooldown_s": 0.1, "unlock_level": 1,
+      "params": {"deploy_s": 3, "pack_s": 2, "deployed_turn_mult": 0.35, "needs_stationary": true},
+      "note": "Artillery mode (ADR 0051, design/specs/artillery.md; ALL NUMBERS ESTIMATED first guesses). E while standing still (the stationary rule) deploys in deploy_s, E again while deployed packs up in pack_s; no other cooldown (cooldown_s is only the schema's required positive number: 3 ticks, shorter than any phase). Deploying, deployed and packing: no driving (throttle ignored, speed 0), the gun can't fire while deploying / packing, and a deployed hull pivots at deployed_turn_mult of its turn rate (not while deploying / packing). While deployed the tank uses the gun's `deployed` block (data/guns/*.json); a gun without one can't deploy. unlock_level 1: usable from crew level 1 (instead of the E slot's 3). Damage does not break it; death ends it; no tank or gun change at the HQ while not mobile (reason deployed)."
+    },
     "rapid_construction": {
       "name": "Rapid Construction", "slot": "E", "effect": "construction", "implemented": false, "cooldown_s": 40,
       "params": {"window_s": 10, "build_time_mult": 0.6},

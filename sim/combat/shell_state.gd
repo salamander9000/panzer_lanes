@@ -52,7 +52,9 @@ var smoke: String = ""
 var owner_unit: int = -1
 ## Team of a unit shooter (only meaningful when `owner_unit >= 0`): its shell spares units and tanks of that team.
 var owner_team: int = -1
-## The unit shooter's gun (not state: the unit def's gun, so the flight does not look the shooter up); null for a tank shell.
+## The gun the shell was fired with (not state: the shooter's def gun at the shot, so the flight, damage and splash do not look the shooter up and a
+## shell in flight keeps its numbers after the shooter packs up or changes gun). A unit's or a tank's shell has it set; a shell made by hand
+## ([method make]) has null and reads the shooter's current gun.
 var gun: GunDef = null
 ## Id of a map obstacle this shell flies through unhurt: the structure it was fired from ("" = none).
 var ignore_obstacle: String = ""
@@ -106,6 +108,9 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_int(over_ids.size())
 	for i in over_ids:
 		ctx.put_int(i)
+	if gun != null and gun.deployed:   # only a shell fired deployed (artillery mode): every other shell hashes as before
+		ctx.put_string(gun.id)
+		ctx.put_string("deployed")
 	if owner_unit >= 0:   # unit shells only: tank shells hash as before
 		ctx.put_int(owner_unit)
 		ctx.put_int(owner_team)

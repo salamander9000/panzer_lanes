@@ -64,7 +64,7 @@
       "price": 0,
       "stock": true,
       "abilities": {
-        "E": "demo_shot"
+        "E": "deploy"
       },
       "guns": [
         {
@@ -78,7 +78,7 @@
         "hull": "brummbaer",
         "turret": "brummbaer"
       },
-      "note": "The one built fit: the 15 cm StuH 43 L/12 in the casemate (data/guns/stuh43_150.json). E demo_shot: the proposal's suggestion. The mount's own barrel, 2.42 m from the hull centre, is the configuration's shape.muzzle.barrel_length_m (it beats the gun file's, B105).",
+      "note": "The one built fit: the 15 cm StuH 43 L/12 in the casemate (data/guns/stuh43_150.json). E deploy (artillery mode, ADR 0051; it was demo_shot, the proposal's suggestion): deployed, the gun's `deployed` block applies. The mount's own barrel, 2.42 m from the hull centre, is the configuration's shape.muzzle.barrel_length_m (it beats the gun file's, B105).",
       "shape": {
         "muzzle": {
           "barrel_length_m": 2.42

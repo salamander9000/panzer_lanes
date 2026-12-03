@@ -192,7 +192,25 @@ const _GUN_SCHEMA: Dictionary = {
 	"barrel_length_m?": "pos",
 	"default_ammo?": "str",
 	"magazine?": {"rounds": "int+", "interval_s": "pos"},   # ADR 0033; cross-checks: _check_gun_rules
+	"deployed?": _DEPLOYED_BLOCK,   # artillery mode (ADR 0051); cross-checks: _check_deployed_block
 	"historical?": {},
+}
+
+## The `deployed` block of a gun file (ADR 0051, design/specs/artillery.md): the gun a deployed tank fires, laid over the mobile one. `gravity_mult`
+## and `shell_speed_mps` default to the gun's own.
+const _DEPLOYED_BLOCK: Dictionary = {
+	"max_range_m": "pos",
+	"min_range_m": "nonneg",
+	"gravity_mult?": "pos",
+	"shell_speed_mps?": "pos",
+	"max_elevation_deg": "float",
+	"high_arc": "bool",
+	"damage_mult": "pos",
+	"reload_mult": "pos",
+	"splash_radius_m": "nonneg",
+	"splash_damage_frac": "frac",
+	"dispersion_m_per_100m": "nonneg",
+	"reveal_s": "nonneg",
 }
 
 const _KIT_SCHEMA: Dictionary = {
@@ -3063,6 +3081,7 @@ func _check_gun_rules(d: Dictionary, rel: String) -> void:
 					_err(rel, "default_ammo", "'%s' needs pen_mm to be fired (kind he)" % default_ammo)
 		elif not d.has("default_ammo") and not a.has("ap"):
 			_err(rel, "default_ammo", "required when the gun has no ap ammo")
+	_check_deployed_block(d, rel)
 	var mag: Variant = d.get("magazine")
 	if mag is Dictionary:   # ADR 0033: a clip of at least 2 rounds, rounds closer together than the magazine reload
 		var rounds: Variant = (mag as Dictionary).get("rounds")
@@ -3088,6 +3107,55 @@ func _check_gun_rules(d: Dictionary, rel: String) -> void:
 			_err(rel, "min_elevation_deg", "is above the default maximum elevation (rules/sim.json ballistics.default_max_elevation_deg = %s)" % str(hi))
 		else:
 			_err(rel, "max_elevation_deg", "is below the default minimum elevation (rules/sim.json ballistics.default_min_elevation_deg = %s)" % str(lo))
+
+
+## Cross-key checks of a gun's `deployed` block (ADR 0051), on top of the schema: the deployed `max_range_m` is not below the mobile one (it may
+## exceed the sight: [method _check_gun_ranges_vs_sight] only reads the mobile range), `min_range_m` is below `max_range_m`, the elevation limit lies
+## strictly inside (-90, 90) and is not below the gun's own minimum, and the shell can do what the block asks with the gravity (`rules/sim.json
+## ballistics.gravity_mps2` x `gravity_mult`) and speed given, on flat ground (the muzzle height is not known here): a low arc must reach
+## `max_range_m` at an elevation within the limit; a **high arc** must reach it (`v^2 / g >= max_range_m`) and its steep angle at `min_range_m`
+## (the steepest it is asked to fly) must be within `max_elevation_deg`. The presets scale the ranges and the arc gravity together, so
+## what holds at `short` holds at every preset.
+func _check_deployed_block(d: Dictionary, rel: String) -> void:
+	var b: Variant = d.get("deployed")
+	if not (b is Dictionary):
+		return
+	var blk: Dictionary = b
+	var hi: Variant = blk.get("max_range_m")
+	var lo: Variant = blk.get("min_range_m")
+	if _is_num(hi) and _is_num(d.get("max_range_m")) and float(hi) < float(d["max_range_m"]):
+		_err(rel, "deployed.max_range_m", "%s is below the mobile max_range_m (%s): deploying must not shorten the gun" % [str(hi), str(d["max_range_m"])])
+	if _is_num(hi) and _is_num(lo) and float(lo) >= float(hi):
+		_err(rel, "deployed.min_range_m", "must be below deployed.max_range_m (%s), got %s" % [str(hi), str(lo)])
+	var elev: Variant = blk.get("max_elevation_deg")
+	if not _is_num(elev):
+		return
+	if not _elevation_ok(float(elev)):
+		_err(rel, "deployed.max_elevation_deg", "must be strictly between -90 and 90 degrees")
+		return
+	if _is_num(d.get("min_elevation_deg")) and float(elev) < float(d["min_elevation_deg"]):
+		_err(rel, "deployed.max_elevation_deg", "is below the gun's min_elevation_deg (%s)" % str(d["min_elevation_deg"]))
+	var sim_bal: Variant = (_rules.get("sim", {}) as Dictionary).get("ballistics")
+	if not (sim_bal is Dictionary) or not _is_num((sim_bal as Dictionary).get("gravity_mps2")) or not _is_num(hi) or not _is_num(lo):
+		return
+	var gm: Variant = blk.get("gravity_mult", d.get("gravity_mult", 1.0))
+	var sp: Variant = blk.get("shell_speed_mps", d.get("shell_speed_mps"))
+	if not _is_num(gm) or not _is_num(sp) or float(gm) <= 0.0 or float(sp) <= 0.0:
+		return   # reported by the schema
+	var g := float(sim_bal["gravity_mps2"]) * float(gm)
+	var reach := float(sp) * float(sp) / g   # the farthest throw on flat ground (45 degrees)
+	var el_max := float(elev)
+	if blk.get("high_arc") == true:
+		if float(hi) > reach:
+			_err(rel, "deployed.max_range_m", "%s m is unreachable: the shell (%s m/s, gravity %s m/s^2) reaches %.1f m at most" % [str(hi), str(sp), str(g), reach])
+			return
+		var steep := 90.0 - rad_to_deg(asin(clampf(g * float(lo) / (float(sp) * float(sp)), 0.0, 1.0))) / 2.0   # the high root at the minimum range
+		if steep > el_max + 1.0e-9:
+			_err(rel, "deployed.max_elevation_deg", "%s is below the steep angle %.1f deg that the high arc needs at min_range_m (%s)" % [str(elev), steep, str(lo)])
+	else:
+		var best := reach * sin(deg_to_rad(2.0 * minf(el_max, 45.0)))
+		if float(hi) > best:
+			_err(rel, "deployed.max_range_m", "%s m is unreachable: at most %.1f m with this gravity, speed and max_elevation_deg" % [str(hi), best])
 
 
 static func _elevation_ok(deg: float) -> bool:
@@ -3901,10 +3969,11 @@ func _freeze_value(v: Variant) -> void:
 
 # --- abilities and crew (roadmap 2.4): kept together so the checks stay apart from the older schemas ---------------
 
-const ABILITY_EFFECTS: Array[String] = ["buff", "smoke", "ambush", "aura", "prepared_shot", "smoke_shell",
+const ABILITY_EFFECTS: Array[String] = ["buff", "smoke", "ambush", "aura", "prepared_shot", "smoke_shell", "deploy",
 		"construction", "recovery_assist", "secondary_gun"]
 ## Params of the abilities the sim implements (the code knows these ids): required keys with their schema type.
-## Optional keys: `offset_m` (smoke), `needs_stationary`, `needs_los`, `no_fire`, `on_front_hit`, `ammo`, `charges`.
+## Optional keys: `offset_m` (smoke), `needs_stationary`, `needs_los`, `no_fire`, `on_front_hit`, `ammo`, `charges`. An ability entry may also carry
+## `unlock_level` (the crew level that unlocks it, instead of its slot's: Deploy is level 1).
 const _ABILITY_PARAMS: Dictionary = {
 	"sprint": {"duration_s": "pos", "fwd_rev_speed_mult": "pos", "accel_mult": "pos", "no_fire?": "bool"},
 	"smoke_screen": {"radius_m": "pos", "form_s": "nonneg", "duration_s": "pos", "offset_m?": "float"},
@@ -3923,6 +3992,7 @@ const _ABILITY_PARAMS: Dictionary = {
 	"smoke_dischargers": {"radius_m": "pos", "form_s": "nonneg", "duration_s": "pos", "offset_m?": "float"},
 	"fighting_withdrawal": {"duration_s": "pos", "rev_speed_mult": "pos", "rev_accel_mult": "pos"},
 	"steady_advance": {"duration_s": "pos", "moving_disp_mult": "frac", "max_speed_frac": "frac"},
+	"deploy": {"deploy_s": "pos", "pack_s": "pos", "deployed_turn_mult": "frac", "needs_stationary?": "bool"},
 }
 const _ABILITIES_SCHEMA: Dictionary = {
 	"role_q": "obj",
@@ -4011,7 +4081,7 @@ func _check_abilities_file(d: Dictionary, rel: String) -> void:
 			_err(rel, path, "expected an object, got %s" % _describe(a))
 			continue
 		_check_obj(a, {"name": "str", "slot": "enum:Q|E", "effect": "enum:" + "|".join(ABILITY_EFFECTS),
-				"implemented": "bool", "cooldown_s": "pos", "lock_group?": "str", "params": "obj", "note?": "str"},
+				"implemented": "bool", "cooldown_s": "pos", "lock_group?": "str", "params": "obj", "note?": "str", "unlock_level?": "int+"},
 				rel, path)
 		if a.get("implemented") is bool and a["implemented"]:
 			if not _ABILITY_PARAMS.has(id):
@@ -4102,6 +4172,10 @@ func _check_ability_references() -> void:
 					_err(_tank_files[id], path, "unknown ability '%s' (not in abilities.json)" % e)
 				elif str((table[mapped] as Dictionary).get("slot")) != "E":
 					_err(_tank_files[id], path, "ability '%s' is not an E ability" % e)
+				elif str((table[mapped] as Dictionary).get("effect")) == "deploy" and not TankConfigs.is_planned(configs[i]):
+					for gun_id in TankConfigs.gun_ids(configs[i]):   # artillery mode: every gun of the configuration must have a `deployed` block
+						if _guns.has(gun_id) and not ((_guns[gun_id] as Dictionary).get("deployed") is Dictionary):
+							_err(_tank_files[id], path, "ability '%s' (Deploy) needs a `deployed` block in gun '%s' of the configuration" % [e, gun_id])
 	var skills: Dictionary = {}
 	if _crew.get("skills") is Dictionary:
 		skills = _crew["skills"]

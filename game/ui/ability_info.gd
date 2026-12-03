@@ -28,7 +28,7 @@ static func slot_info(state: MatchState, t: TankState, slot: String) -> Dictiona
 	var a := ar.ability(id)
 	out["id"] = id
 	out["name"] = str(a["name"])
-	var unlock := ar.unlock_q if slot == "Q" else ar.unlock_e
+	var unlock := ar.unlock_of(id, slot)
 	out["unlock_level"] = unlock
 	var left_ticks := maxi(Abilities.ready_tick(t, ar, id) - state.tick, 0)
 	var total_ticks := maxi(ar.ticks(float(a["cooldown_s"])), 1)

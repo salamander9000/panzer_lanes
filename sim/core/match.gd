@@ -89,18 +89,43 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 
 
 ## The def cache key of a seat: tank, loadout (configuration, gun, kit, engine), penetration multiplier and crew ranks (seats that match share one def).
-static func def_key(seat: Dictionary) -> String:
+## [param deployed] (artillery mode): the key of the second, deployed definition of the same seat (a suffix; the mobile key is unchanged).
+static func def_key(seat: Dictionary, deployed: bool = false) -> String:
 	var loadout: Dictionary = seat.get("loadout", {})
-	return "%s|%s|%s|%s|%s|%s|%s" % [seat["tank_id"], loadout.get("configuration", ""), loadout.get("gun", ""),
+	var key := "%s|%s|%s|%s|%s|%s|%s" % [seat["tank_id"], loadout.get("configuration", ""), loadout.get("gun", ""),
 			loadout.get("kit", ""), loadout.get("engine", ""), str(float(seat.get("pen_mult", 1.0))),
 			Crew.ranks_key(seat.get("crew_ranks", {}))]
+	return key + "|deployed" if deployed else key
 
 
-## Builds the def of tank [param t] again from its seat and its current crew ranks (after a skill pick); hp stays.
+## Builds the def of tank [param t] again from its seat and its current crew ranks (after a skill pick); hp stays. A deployed tank
+## ([method Abilities.is_deployed]) gets its deployed def (the gun of the `deployed` block), any other the mobile one.
 func _recompose(t: TankState) -> void:
-	var def := _compose_seat(_seats[t.id], t.crew.ranks)
+	var def := _compose_seat(_seats[t.id], t.crew.ranks, Abilities.is_deployed(t))
 	defs[t.id] = def
 	t.def = def
+
+
+## Artillery mode (ADR 0051): every tank whose gun does not match its Deploy phase gets the other composed definition: the deployed one exactly
+## while [method Abilities.is_deployed] (deploying and packing use the mobile gun and cannot fire), the mobile one otherwise (packed up, or dead:
+## death clears the status). Called after the ability requests (packing starts) and after the status step (deploying ends, death).
+func _sync_deploy_defs() -> void:
+	for t in state.tanks:
+		if t.def.gun == null:
+			continue   # (a def built by hand may have no gun)
+		var want := Abilities.is_deployed(t)
+		if want != t.def.gun.deployed:
+			_swap_deploy_def(t)
+
+
+## Composes the def of [param t] again for its current Deploy phase ([method _recompose]); a reload in progress carries over as a fraction of
+## the new gun's reload time (the deployed reload is longer), a magazine is clamped to the new size.
+func _swap_deploy_def(t: TankState) -> void:
+	var old_gun := t.def.gun
+	var frac := clampf(t.reload_left_s / old_gun.reload_s, 0.0, 1.0) if old_gun.reload_s > 0.0 else 0.0
+	_recompose(t)
+	t.reload_left_s = frac * t.def.gun.reload_s
+	t.mag_left = mini(t.mag_left, t.def.gun.mag_rounds)
 
 
 ## The shop changed tank [param t]: its seat gets the family [param tank_id] with [param loadout], the def is composed again (crew
@@ -130,10 +155,10 @@ func _equip(t: TankState, tank_id: String, loadout: Dictionary, full_hp: bool, e
 			"hp": t.hp, "max_hp": t.max_hp}))
 
 
-## Composes the def of [param seat] (tank, loadout, pen multiplier) with the crew [param ranks] (skill id -> rank).
-func _compose_seat(seat: Dictionary, ranks: Dictionary) -> TankDef:
+## Composes the def of [param seat] (tank, loadout, pen multiplier) with the crew [param ranks] (skill id -> rank); [param deployed]: the deployed def.
+func _compose_seat(seat: Dictionary, ranks: Dictionary, deployed: bool = false) -> TankDef:
 	var composed := TankDef.compose(_db, seat["tank_id"], seat.get("loadout", {}), rules,
-			float(seat.get("pen_mult", 1.0)), ranks, state.ability_rules)
+			float(seat.get("pen_mult", 1.0)), ranks, state.ability_rules, deployed)
 	if _reverse_override >= 0:
 		composed.reverse_steer_inverted = _reverse_override == 1
 	return composed
@@ -397,11 +422,17 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 				continue
 			var sc: TankCommand = shop_cmd
 			if sc.shop_action != "":
-				var res := Shop.execute(state, _db, t, sc.shop_action, sc.shop_kind, sc.shop_id, sc.shop_slot, events)
-				if not res.is_empty():
-					_equip(t, str(res["tank_id"]), res["loadout"], bool(res["full_hp"]), events)
+				var blocked := Abilities.shop_refusal(t, sc.shop_action, sc.shop_kind)   # artillery mode: no tank / gun change while not mobile
+				if blocked != "":
+					events.append(SimEvent.new(state.tick, &"shop_refused", {"tank": t.id, "action": sc.shop_action,
+							"kind": sc.shop_kind, "id": sc.shop_id, "reason": blocked}))
+				else:
+					var res := Shop.execute(state, _db, t, sc.shop_action, sc.shop_kind, sc.shop_id, sc.shop_slot, events)
+					if not res.is_empty():
+						_equip(t, str(res["tank_id"]), res["loadout"], bool(res["full_hp"]), events)
 			if sc.use_item >= 0:
 				Items.use(state, t, sc.use_item, events)
+	_sync_deploy_defs()   # packing up starts: back to the mobile def
 	Abilities.refresh_mods(state)
 	if pf != null:
 		pf.mark(&"m.abilities_shop")
@@ -469,6 +500,7 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 		pf.mark(&"m.economy_winner")
 	# 6b
 	Abilities.step_statuses(state, rules, events)
+	_sync_deploy_defs()   # deploying is over: the deployed def; a tank that died: the mobile one
 	Items.step(state, events)   # repair kit heal / end, binoculars still timer (match mode)
 	Crew.step(state, events)   # level-ups, offers (picks wait for their owner, ADR 0048)
 	Abilities.refresh_mods(state)

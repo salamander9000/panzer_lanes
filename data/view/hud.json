@@ -485,6 +485,7 @@
       "precision_shot": {"shape": "target"},
       "hvap": {"shape": "bullet"},
       "demolition_shot": {"shape": "block"},
+      "deploy": {"shape": "block"},
       "smoke_dischargers": {"shape": "cloud"},
       "fighting_withdrawal": {"shape": "back"},
       "steady_advance": {"shape": "chevron"},

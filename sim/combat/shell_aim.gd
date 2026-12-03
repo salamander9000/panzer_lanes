@@ -31,8 +31,14 @@ static func aimed_height(target: TankDef, rules: SimRules) -> float:
 ## What a shot aimed at [param aim_point] from [param muzzle] is meant for. Returns `{target, height, distance}`:
 ## `target` the intended [TankState] or null, `height` the aimed height (m), `distance` the flat distance the vertical
 ## error acts over (muzzle to the target's hull centre, or to the aim point with no target).
+## A **ground-aimed gun** ([method GunDef.is_ground_aimed]: a deployed howitzer, ADR 0051) has no intended target (no snapping to a tank near the
+## aim point, seen or not): the aimed height is the ground (0) and the distance is the one from the muzzle to the aim point, clamped to the gun's
+## `[min_range_m, max_range_m]`.
 static func aim_at(state: MatchState, shooter: TankState, muzzle: Vector2, aim_point: Vector2,
 		rules: SimRules) -> Dictionary:
+	var gun := shooter.def.gun
+	if gun != null and gun.is_ground_aimed():
+		return {"target": null, "height": 0.0, "distance": clampf(muzzle.distance_to(aim_point), gun.min_range_m, gun.max_range_m)}
 	var target := intended_target(state, shooter, aim_point, rules)
 	if target == null:
 		return {"target": null, "height": rules.default_aim_height_m, "distance": muzzle.distance_to(aim_point)}

@@ -51,8 +51,9 @@ static func solve_elevation(speed: float, g: float, muzzle: Vector3, target: Vec
 
 ## The unclamped elevation (radians) of [method solve_elevation_flat] and [method hspeed_of]: the one place this maths lives (floats only, no
 ## allocation: the bots call it in a loop). When no trajectory reaches the point ([method _reaches] is false) it is the angle of the farthest
-## throw towards that height difference.
-static func _solve_theta(speed: float, g: float, d: float, dh: float) -> float:
+## throw towards that height difference. [param high] picks the **high arc** (the steep root, a shell that comes down from above) instead of the
+## low one; the same fallback when the point is out of reach.
+static func _solve_theta(speed: float, g: float, d: float, dh: float, high: bool = false) -> float:
 	if d < MIN_AIM_DIST:
 		return atan2(dh, MIN_AIM_DIST)
 	if g <= 0.0:
@@ -60,7 +61,7 @@ static func _solve_theta(speed: float, g: float, d: float, dh: float) -> float:
 	var v2 := speed * speed
 	var disc := _disc(v2, g, d, dh)
 	if disc >= 0.0:
-		return atan((v2 - sqrt(disc)) / (g * d))
+		return atan((v2 + sqrt(disc)) / (g * d)) if high else atan((v2 - sqrt(disc)) / (g * d))
 	return atan(speed / sqrt(maxf(v2 + 2.0 * g * dh, 1.0e-12)))
 
 
@@ -74,11 +75,13 @@ static func _disc(v2: float, g: float, d: float, dh: float) -> float:
 	return v2 * v2 - g * (g * d * d + 2.0 * dh * v2)
 
 
-## [method solve_elevation] with the horizontal distance [param d] and height difference [param dh] given directly.
-static func solve_elevation_flat(speed: float, g: float, d: float, dh: float, min_deg: float, max_deg: float) -> Dictionary:
+## [method solve_elevation] with the horizontal distance [param d] and height difference [param dh] given directly. [param high] = the high arc
+## (the steep solution of a deployed howitzer, ADR 0051) instead of the low one.
+static func solve_elevation_flat(speed: float, g: float, d: float, dh: float, min_deg: float, max_deg: float,
+		high: bool = false) -> Dictionary:
 	var lo := deg_to_rad(min_deg)
 	var hi := deg_to_rad(max_deg)
-	var theta := _solve_theta(speed, g, d, dh)
+	var theta := _solve_theta(speed, g, d, dh, high)
 	var exists := _reaches(speed, g, d, dh)
 	var clamped_theta := clampf(theta, lo, hi)
 	var is_clamped := clamped_theta != theta
@@ -94,7 +97,7 @@ static func launch(gun: GunDef, rules: SimRules, muzzle_h: float, aim_dist: floa
 		error_rad: float = 0.0) -> Dictionary:
 	var g := gravity_of(gun, rules)
 	var sol := solve_elevation_flat(gun.shell_speed_mps, g, aim_dist, aim_height - muzzle_h,
-			rad_to_deg(gun.min_elevation_rad), rad_to_deg(gun.max_elevation_rad))
+			rad_to_deg(gun.min_elevation_rad), rad_to_deg(gun.max_elevation_rad), gun.high_arc)
 	var el: float = float(sol["elevation_rad"]) + error_rad
 	return {"elevation_rad": el, "elevation_deg": rad_to_deg(el), "hspeed": gun.shell_speed_mps * cos(el),
 		"vz": gun.shell_speed_mps * sin(el), "g": g, "clamped": sol["clamped"], "reachable": sol["reachable"]}
@@ -105,7 +108,7 @@ static func launch(gun: GunDef, rules: SimRules, muzzle_h: float, aim_dist: floa
 static func hspeed_of(gun: GunDef, rules: SimRules, muzzle_h: float, aim_dist: float, aim_height: float) -> float:
 	var g := rules.gravity_mps2 * gun.gravity_mult
 	var speed := gun.shell_speed_mps
-	var theta := _solve_theta(speed, g, aim_dist, aim_height - muzzle_h)
+	var theta := _solve_theta(speed, g, aim_dist, aim_height - muzzle_h, gun.high_arc)
 	var el := clampf(theta, deg_to_rad(rad_to_deg(gun.min_elevation_rad)), deg_to_rad(rad_to_deg(gun.max_elevation_rad)))
 	return speed * cos(el)
 

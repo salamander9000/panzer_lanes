@@ -96,6 +96,15 @@ func params(id: String) -> Dictionary:
 	return ability(id).get("params", {})
 
 
+## The crew level that unlocks ability [param id] in [param slot]: the ability's own `unlock_level` when it has one (Deploy: level 1), else
+## the slot's (`unlock_level` of the file: Q 1, E 3). The one place [Abilities.refusal] and the HUD read.
+func unlock_of(id: String, slot: String) -> int:
+	var a := ability(id)
+	if a.has("unlock_level"):
+		return int(a["unlock_level"])
+	return unlock_q if slot == "Q" else unlock_e
+
+
 ## Cooldown key of an ability: its lock group when it has one, else its id.
 func cooldown_key(id: String) -> String:
 	var a := ability(id)

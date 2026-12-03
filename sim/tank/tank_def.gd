@@ -186,8 +186,11 @@ static func check_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> P
 ##   a casemate is ignored. [param pen_mult] scales the gun's penetration (a balance-batch knob, [member GunDef.pen_mult]).
 ## - crew: [param crew_ranks] (skill id -> rank) are applied last, see [method apply_crew].
 ## - [param ability_rules]: the match's rules for the Q / E ability ids (built from [param db] when null).
+## - [param deployed] (artillery mode, ADR 0051): the gun is built from the gun file's `deployed` block ([method GunDef.from_dict_deployed]; a gun
+##   without the block stays the mobile one) - the second composed definition a deployed tank uses; everything else is the same, so the crew
+##   skills (reload) and the kit / engine apply on top as for the mobile def.
 static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: SimRules, pen_mult: float = 1.0,
-		crew_ranks: Dictionary = {}, ability_rules: AbilityRules = null) -> TankDef:
+		crew_ranks: Dictionary = {}, ability_rules: AbilityRules = null, deployed: bool = false) -> TankDef:
 	var t: Dictionary = db.tank(tank_id).duplicate(true)
 	var config_id: String = str(loadout.get("configuration", TankConfigs.stock_id(t)))
 	var cfg: Dictionary = TankConfigs.get_config(t, config_id)
@@ -196,7 +199,8 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 	var kit_id: String = str(loadout.get("kit", ""))
 	var engine_id: String = str(loadout.get("engine", ""))
 	var gun_data := db.gun(gun_id)
-	var g := GunDef.from_dict(gun_id, gun_data, rules)
+	var g := GunDef.from_dict_deployed(gun_id, gun_data, rules) if deployed and gun_data.get("deployed") is Dictionary \
+			else GunDef.from_dict(gun_id, gun_data, rules)
 	g.pen_mult = pen_mult
 	var kit: Dictionary = db.kit(kit_id) if kit_id != "" else {}
 	var shape: Dictionary = t["shape"]

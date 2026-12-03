@@ -367,7 +367,7 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 		return null
 	var part: String = r["part"]
 	var face: String = r["face"]
-	var gun: GunDef = shell.gun if by_unit else shooter.def.gun
+	var gun: GunDef = shell.gun if shell.gun != null else shooter.def.gun   # the gun it was fired with (a shell fired deployed keeps its numbers)
 	var ar := rules.armour
 	var pen := gun.pen_of(shell.ammo)
 	if ar.pen_spread_frac > 0.0:

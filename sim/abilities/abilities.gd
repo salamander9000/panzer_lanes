@@ -18,10 +18,17 @@ extends RefCounted
 ## **Refusal reasons**, checked in this order: `dead`, `disabled` (setup abilities off), `no_ability` (no such slot or
 ## no ability in it), `not_implemented`, `locked` (crew level below the slot's unlock), `active` (the same status is
 ## running: no refresh), `prepared` (another prepared shot is pending), `cooldown` (incl. the lock group), `moving` (needs a
-## stationary hull), `no_ammo` (HVAP with a gun that has no `apcr` table).
+## stationary hull), `no_ammo` (HVAP with a gun that has no `apcr` table). **Deploy** (artillery mode): E while stationary starts deploying
+## (`deploy_s`), E while deployed starts packing up (`pack_s`); both phases and "deployed" are the status `deploy` (`phase`); a request in the
+## middle of deploying / packing is refused `active`; a gun without a `deployed` block `no_ability`.
 
 const STATUS_BLINDED: String = "blinded"
 const STATUS_AMBUSH: String = "ambush"
+## Artillery mode (ADR 0051, design/specs/artillery.md): the Deploy status and its phases (`StatusState.phase`). No status = mobile.
+const STATUS_DEPLOY: String = "deploy"
+const PHASE_DEPLOYING: String = "deploying"
+const PHASE_DEPLOYED: String = "deployed"
+const PHASE_PACKING: String = "packing"
 
 
 # --- queries ---------------------------------------------------------------------------------------------------
@@ -56,6 +63,43 @@ static func sight_add(t: TankState, ar: AbilityRules) -> float:
 	return float(ar.params("observe").get("sight_add_m", 0.0)) if s != null else 0.0
 
 
+## The Deploy phase of [param t]: `""` (mobile), `"deploying"`, `"deployed"` or `"packing"` ([constant PHASE_DEPLOYING] ...).
+static func deploy_phase(t: TankState) -> String:
+	var s := status(t, STATUS_DEPLOY)
+	return s.phase if s != null else ""
+
+
+## True while [param t] is **deployed** (the phase of the second composed definition: the deployed gun, [method Match.step] swaps the def).
+static func is_deployed(t: TankState) -> bool:
+	return deploy_phase(t) == PHASE_DEPLOYED
+
+
+## Progress 0..1 of the running Deploy phase of [param t]: how far deploying / packing has come; 1 while deployed, 0 when mobile.
+static func deploy_progress(state: MatchState, t: TankState) -> float:
+	var s := status(t, STATUS_DEPLOY)
+	if s == null:
+		return 0.0
+	if s.phase == PHASE_DEPLOYED:
+		return 1.0
+	return clampf(float(state.tick - s.start_tick) / float(maxi(s.end_tick - s.start_tick, 1)), 0.0, 1.0)
+
+
+## Why a shop action of [param t] (`TankCommand.shop_action` / `shop_kind`) is refused by artillery mode: `"deployed"` for a tank or gun change
+## (`buy_tank`, `switch_tank`, `equip_config`, `equip_gun`, `buy_upgrade` of a `configuration` / `gun`) while [param t] is not mobile (deploying,
+## deployed or packing), `""` otherwise. Kit, engine and item actions stay allowed. [method Match.step] checks it before [method Shop.execute]
+## (reason `deployed`, `shop_refused`); a panel can ask it to grey its buttons.
+static func shop_refusal(t: TankState, action: String, kind: String = "") -> String:
+	if not has_status(t, STATUS_DEPLOY):
+		return ""
+	match action:
+		"buy_tank", "switch_tank", "equip_config", "equip_gun":
+			return "deployed"
+		"buy_upgrade":
+			if kind == "configuration" or kind == "gun":
+				return "deployed"
+	return ""
+
+
 ## The ability id of [param slot] (`"Q"` / `"E"`) of tank [param t]; `""` = none.
 static func slot_ability(t: TankState, slot: String) -> String:
 	if slot == "Q":
@@ -88,11 +132,14 @@ static func refusal(state: MatchState, t: TankState, slot: String) -> String:
 	var a := ar.ability(id)
 	if not bool(a["implemented"]):
 		return "not_implemented"
-	if t.crew.level < (ar.unlock_q if slot == "Q" else ar.unlock_e):
+	if t.crew.level < ar.unlock_of(id, slot):
 		return "locked"
-	if has_status(t, id):
-		return "active"
 	var effect := str(a["effect"])
+	if has_status(t, id):
+		# Deploy: E while deployed packs up (always allowed, also when pushed); while deploying / packing it is "active"
+		return "" if effect == "deploy" and deploy_phase(t) == PHASE_DEPLOYED else "active"
+	if effect == "deploy" and not t.def.gun.has_deployed:
+		return "no_ability"   # a gun without a `deployed` block can't deploy (the validator keeps such guns out of Deploy configurations)
 	if effect == "prepared_shot" and not _pending_prep(t, ar).is_empty():
 		return "prepared"
 	if state.tick < ready_tick(t, ar, id):
@@ -131,6 +178,17 @@ static func request(state: MatchState, t: TankState, slot: String, target: Vecto
 	events.append(SimEvent.new(state.tick, &"ability_used", {"tank": t.id, "slot": slot, "ability": id,
 			"target": SimEvent.vec(target)}))
 	match str(a["effect"]):
+		"deploy":
+			var running := status(t, id)
+			if running != null:   # E while deployed: packing up
+				running.phase = PHASE_PACKING
+				running.start_tick = state.tick
+				running.end_tick = state.tick + ar.ticks(float(p["pack_s"]))
+				events.append(SimEvent.new(state.tick, &"status_phase", {"tank": t.id, "status": id, "phase": running.phase,
+						"end_tick": running.end_tick}))
+			else:
+				_add_status(state, t, StatusState.make(id, state.tick, state.tick + ar.ticks(float(p["deploy_s"])), t.id, id, 0,
+						PHASE_DEPLOYING), events)
 		"smoke":
 			var at := t.pos + SimMath.dir(t.heading) * float(p.get("offset_m", 0.0))
 			var form := state.tick + ar.ticks(float(p["form_s"]))
@@ -312,7 +370,16 @@ static func step_statuses(state: MatchState, rules: SimRules, events: Array[SimE
 		while i < t.statuses.size():
 			var s := t.statuses[i]
 			if s.end_tick >= 0 and state.tick + 1 >= s.end_tick:
-				if s.id == STATUS_AMBUSH and s.phase == "arming":
+				if s.id == STATUS_DEPLOY and s.phase == PHASE_DEPLOYING:   # deployed: the second definition starts next (Match swaps it), until packed up
+					s.phase = PHASE_DEPLOYED
+					s.start_tick = state.tick + 1
+					s.end_tick = -1
+					events.append(SimEvent.new(state.tick, &"status_phase", {"tank": t.id, "status": s.id, "phase": s.phase,
+							"end_tick": s.end_tick}))
+					i += 1
+				elif s.id == STATUS_DEPLOY:   # packing is over
+					end_status(state, t, s.id, "packed", events)
+				elif s.id == STATUS_AMBUSH and s.phase == "arming":
 					s.phase = "active"
 					s.end_tick = state.tick + 1 + ar.ticks(float(ar.params(s.ability)["duration_s"]))
 					events.append(SimEvent.new(state.tick, &"status_phase", {"tank": t.id, "status": s.id,

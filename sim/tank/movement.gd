@@ -6,7 +6,8 @@ extends RefCounted
 ## approaches it by `accel` when its magnitude grows in the same direction and by `brake` otherwise (slowing,
 ## coasting, reversing); the hull turns by `steer * rate` (inverted while reversing when the tank's
 ## `reverse_steer_inverted` is set), then the position advances along the new heading. Running abilities ([AbilityMods],
-## `t.mods`: Sprint, Fighting Withdrawal) scale the top speeds and the acceleration towards the target.
+## `t.mods`: Sprint, Fighting Withdrawal) scale the top speeds and the acceleration towards the target; Deploy (`no_drive`, `turn_mult`) stops
+## the hull and scales its steering.
 static func step(t: TankState, rules: SimRules) -> void:
 	var def := t.def
 	var dt := rules.dt
@@ -19,9 +20,14 @@ static func step(t: TankState, rules: SimRules) -> void:
 	elif t.throttle < 0.0:
 		target = t.throttle * def.max_rev_mps * mods.rev_speed_mult
 		accel *= mods.rev_accel_mult
-	t.speed = approach_speed(t.speed, target, accel, def.brake_mps2, dt)
+	if mods.no_drive:   # deploying / deployed / packing (artillery mode): throttle ignored, the hull stands still
+		t.speed = 0.0
+	else:
+		t.speed = approach_speed(t.speed, target, accel, def.brake_mps2, dt)
 	var rate := def.turn_rad_s if absf(t.speed) < rules.standing_speed_mps else def.turn_moving_rad_s
 	var steer := t.steer
+	if mods.turn_mult != 1.0:   # a deployed hull pivots slowly, a deploying / packing one not at all
+		steer *= mods.turn_mult
 	if t.speed < 0.0 and def.reverse_steer_inverted:
 		steer = -steer
 	t.heading = SimMath.wrap_angle(t.heading + steer * rate * dt)

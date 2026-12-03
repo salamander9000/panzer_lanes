@@ -31,6 +31,10 @@ var recovery_boosted: bool = false
 var partial_damage_mult: float = 1.0
 ## Multiplier on the dispersion cone of the next shot (prepared shots, the first shot from ambush).
 var shot_disp_mult: float = 1.0
+## Deploy (artillery mode, ADR 0051): the hull can't drive in any phase (throttle ignored, speed 0), and its steering is scaled by `turn_mult`
+## (0 while deploying / packing, `deployed_turn_mult` while deployed, 1 otherwise).
+var no_drive: bool = false
+var turn_mult: float = 1.0
 ## Ability id of the pending prepared shot (`""` = none) and the ammo kind it fires (`""` = the gun's own).
 var prep: String = ""
 var prep_ammo: String = ""
@@ -66,6 +70,13 @@ static func compute(t: TankState, ar: AbilityRules) -> AbilityMods:
 			"steady_advance":
 				m.steady_mult = minf(m.steady_mult, float(p["moving_disp_mult"]))
 				m.steady_speed_frac = float(p["max_speed_frac"])
+			"deploy":
+				m.no_drive = true
+				if s.phase == Abilities.PHASE_DEPLOYED:
+					m.turn_mult = minf(m.turn_mult, float(p["deployed_turn_mult"]))
+				else:   # deploying / packing: no pivot and no fire
+					m.turn_mult = 0.0
+					m.no_fire = true
 			"ambush":
 				if s.phase == "active":
 					m.shot_disp_mult *= float(p["first_shot_disp_mult"])
