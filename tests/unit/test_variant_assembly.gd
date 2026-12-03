@@ -304,7 +304,7 @@ func test_the_base_combination_is_the_base_model() -> void:
 
 func test_sherman_is_listed_with_the_other_tank_models() -> void:
 	var models: Dictionary = _db.view("models")["models"]
-	assert_eq(models.keys(), ["pz4g", "jagdpanzer_iv", "brummbaer", "m4_75", "m10", "pz2", "stuart", "pz3", "matilda2", "stug3", "crusader", "m24", "churchill", "luchs", "tiger1", "m36", "panther", "jagdpanther"])
+	assert_eq(models.keys(), ["pz4g", "jagdpanzer_iv", "brummbaer", "m4_75", "m10", "pz2", "stuart", "pz3", "matilda2", "stug3", "crusader", "m24", "churchill", "luchs", "tiger1", "m36", "panther", "jagdpanther", "pershing"])
 	assert_true(TankView.model_listed(_db.view("models"), "m4_75"))
 
 

@@ -1,0 +1,82 @@
+{
+ "_doc": "pershing_variants.glb (ADR 0025): the base parts as `Hull_pershing`, `Turret_pershing`, `Gun_m3_90` (extras base); one gun (gun_90) and no kits. data_proposal: the measured shape and the configuration's barrel (B105 precedence; the gun file m3_90 is shared with the M36).",
+ "hulls": {
+  "pershing": "base"
+ },
+ "turrets": {
+  "pershing": "base"
+ },
+ "guns": {
+  "m3_90": "base"
+ },
+ "gun_turret": {
+  "m3_90": "pershing"
+ },
+ "data_proposal": {
+  "_doc": "Not applied to data/ (the orchestrator decides). Model-measured values; check_variants.gd -- pershing --proposal res://assets/source/tanks/specs/pershing_variants.json applies `tank` over the data file in memory. configurations = the data file's, only `shape` added on gun_90.",
+  "tank": {
+   "shape": {
+    "hull": {
+     "length_m": 6.29,
+     "width_m": 3.5,
+     "height_m": 1.62,
+     "front_inset_from_m": 1.05,
+     "front_top_inset_m": 0.43,
+     "rear_inset_from_m": 1.4,
+     "rear_top_inset_m": 0.35
+    },
+    "turret": {
+     "length_m": 3.28,
+     "width_m": 2.2,
+     "height_m": 0.9,
+     "pivot_offset_m": 0.38,
+     "box_offset_m": 0.08,
+     "ring_height_m": 1.62
+    },
+    "muzzle": {
+     "barrel_length_m": 5.09,
+     "height_m": 2.0
+    }
+   },
+   "configurations": [
+    {
+     "id": "gun_90",
+     "name": "90 mm M3",
+     "role": "heavy",
+     "price": 0,
+     "stock": true,
+     "abilities": {
+      "E": "hvap"
+     },
+     "guns": [
+      {
+       "gun": "m3_90",
+       "price": 0,
+       "stock": true,
+       "requires": null
+      }
+     ],
+     "note": "The one built fit: the 90 mm Gun M3 (data/guns/m3_90.json, mount M67). E hvap as proposed: the gun file has an apcr ammo = the T30E16 HVAP (the ability's `ammo` key reads it; the M26 got the HVAP in small numbers, the hvap round is the historical answer to the Panther's glacis).",
+     "shape": {
+      "muzzle": {
+       "barrel_length_m": 5.09
+      }
+     }
+    },
+    {
+     "id": "engineer",
+     "name": "Engineer (fictional conversion)",
+     "role": "support",
+     "planned": true,
+     "abilities": {
+      "E": "recovery_assist"
+     },
+     "labels": [
+      "fictional"
+     ],
+     "note": "Planned, not built: the proposal's fictional engineer / recovery conversion of the Pershing hull."
+    }
+   ]
+  }
+ }
+}

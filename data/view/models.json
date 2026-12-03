@@ -106,6 +106,12 @@
       "offset_m": [0.0, 0.0, 0.0],
       "team_plate_position_m": [0.0, 0.55, 1.25],
       "team_plate_size_m": [0.45, 0.40]
+    },
+    "pershing": {
+      "scene": "res://assets/models/tanks/pershing.glb",
+      "offset_m": [0.0, 0.0, 0.0],
+      "team_plate_position_m": [-0.03, 0.94, -0.42],
+      "team_plate_size_m": [0.60, 0.40]
     }
   },
   "shimmer": {
