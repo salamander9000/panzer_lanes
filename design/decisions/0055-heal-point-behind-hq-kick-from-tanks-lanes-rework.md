@@ -43,3 +43,10 @@ routes round them and through the inner area between them are the point; the map
 mainly in the inner area, the side routes and the dressing), while drive times and objective distances stay equal for
 both teams. This relaxes "maps are generated point-symmetric" ([ADR 0031](0031-map-terrain-objectives-schema.md)) to
 "fair, with a symmetric skeleton".
+
+## Amendment (2026-12-03, David): option A is built to be played
+"Let's go with option A then, I need to see it first. After I play it, I can tell." Option A (island chain,
+[proposal](../proposals/map_lanes_rework.md)) is built as the new map `lanes_03` with the proposal's recommended
+answers as first guesses (size as drawn, islands a little denser, a little asymmetry, heal point 50 m behind the HQ
+and safe, purposeless low obstacles gone, no side objective yet); `lanes_02` stays. Everything about it is open again
+after he has played it.

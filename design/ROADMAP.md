@@ -106,6 +106,7 @@ Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance
 | 3.14 | David's play feedback 2026-12-03, second round ([ADR 0055](decisions/0055-heal-point-behind-hq-kick-from-tanks-lanes-rework.md)): task `hit-kick` (camera kick only for hits from enemy tanks); task `lanes-rework`: proposal with plans for the parallel-lanes map (bigger, bending lanes, more routes, heal point behind the HQ, no purposeless low obstacles, nicer look), David picks, then build | doing (2026-12-03: `hit-kick` done; `lanes-rework` [proposal](proposals/map_lanes_rework.md) done, waits for David's pick (A42); then build: `lanes03-map`, `heal-point`, `lanes03-bots`) |
 | 3.15 | Tier timers off in live data ahead of the data flip (David: "timer for buying tank is still there"), task `timers-off` | doing |
 | 3.16 | Spread preview: band only, no percent readout by default (David 2026-12-03, [ADR 0048 amendment](decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md)), task `spread-band` | done |
+| 3.17 | Map `lanes_03` = option A of the lanes rework (David 2026-12-03: "I need to see it first"; [ADR 0055](decisions/0055-heal-point-behind-hq-kick-from-tanks-lanes-rework.md), [proposal](proposals/map_lanes_rework.md)), task `lanes03`: the map from the generator (fair skeleton + per-side detail), the heal point behind the HQ in the sim, bots on it (lane split B275, stuck checks), world-kit look | doing |
 
 **Exit**: a 15-20 min match vs bots that David wants to replay.
 
