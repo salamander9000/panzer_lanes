@@ -684,7 +684,8 @@ Direction (David): less on screen by default, detail only on request. Tests: `te
 - **Theme**: `hud_themes.json default` = `faction` (a saved choice still wins). Start panel title follows the mode (B205).
 - **"You got hit" cue**: an edge bar toward where the shell came from with a glow fading inward (`hud.json hit_direction`, 0.8 s), for
   every enemy hit on the own tank; a camera kick with a floor by result (`HitKick`, `effects.json shake.own_hit_min`: pen 0.5 > partial
-  0.4 > ricochet 0.25 > chip 0.15 trauma); a flat "taken" sound (deeper pen thump vs ricochet ting) and, for hits you deal, a light
+  0.4 > ricochet 0.25 > chip 0.15 trauma; only for hits by enemy tanks since 2026-12-03, `shake.own_hit_source_mult` tank 1 / unit 0,
+  so a wave unit's or structure's hit keeps the flash, edge bar and sound but does not move the camera, [ADR 0055](../decisions/0055-heal-point-behind-hq-kick-from-tanks-lanes-rework.md)); a flat "taken" sound (deeper pen thump vs ricochet ting) and, for hits you deal, a light
   confirm tick (pen / non-pen), all from the existing CC0 clips re-pitched (`audio.json own_hit`, `AudioMath.own_hit_cue`).
 - **Pixel polish of the Faction skins** (critic rounds, `review/hud_round2_2026-12-02/`; rules in
   [art_style UI polish rules](art_style.md#ui-polish-rules-hud-round-2-2026-12-02)): every panel rect snaps to whole screen pixels

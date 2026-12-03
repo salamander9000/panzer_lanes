@@ -306,7 +306,9 @@ func _on_hit(d: Dictionary) -> void:
 			_bounce(p, y, target, d)
 	if int(d["target"]) == _player_id:
 		var cal: float = _caliber.get(owner_id, 75.0) if owner_id >= 0 else _unit_caliber(int(d.get("owner_unit", -1)))
-		shake_requested.emit(HitKick.trauma(_fx["shake"], cal, result))   # the "you got hit" kick: pen > partial > bounce
+		var kick := HitKick.trauma(_fx["shake"], cal, result, "tank" if owner_id >= 0 else "unit")
+		if kick > 0.0:   # the "you got hit" kick: pen > partial > bounce; only from enemy tanks (ADR 0055)
+			shake_requested.emit(kick)
 
 
 func _on_expired(d: Dictionary) -> void:

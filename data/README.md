@@ -619,7 +619,7 @@ Fix round 1 (critic) added: `hud_themes.json` colours `hp_fill`, `hp_fill_low` (
 | `hud_layout.json` | `cluster.stats_gap_px`, `stats_row_px`, `stats` (the own stats row: `size`, `min_size`), `gold` (coin + number + gain line under the items; `alt_bounty`), `pick` (header slot reserved for the crew-pick marker), `hp.ammo_w_px`, `ability.name_min_size` (11), `ability.short_names` (by ability id); `economy` shrank to `hint_size`, `hint_from_bottom_px` |
 | `hud_themes.json` | `default` = `faction` |
 | `models.json` | `aim_outline` = `{color, width_px (at ref_height_px), ref_height_px}`: the red silhouette of the aimed target |
-| `effects.json` | `shake.own_hit_min` `{pen, partial, ricochet, chip}`: the minimum camera kick when the own tank is hit |
+| `effects.json` | `shake.own_hit_min` `{pen, partial, ricochet, chip}`: the minimum camera kick when the own tank is hit; `shake.own_hit_source_mult` `{tank, unit}`: the kick times this by who fired (`unit` = wave unit or structure; 0 = no kick, ADR 0055) |
 | `audio.json` | cues `hit_taken_pen`, `hit_taken_bounce`, `hit_confirm_pen`, `hit_confirm` (optional `pitch`), `own_hit.{taken, confirm}` result -> cue |
 
 Saved settings (`user://settings.cfg`, `UserSettings`): section `view` = `threat_cue` (false), `armour_outline` (false), `hp_bars` (true), beside `hud/theme`, `hud/width`.

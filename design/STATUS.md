@@ -12,7 +12,7 @@ and in [APPROVALS](APPROVALS.md).
 | Wave | Tasks | David plays after it |
 |---|---|---|
 | 1 (running) | `arty-core` (done, A40), `batch-tools` (done: Germany never wins = numbers, B274), `pin-tests` (done); `feedback-1203` (done, A39) (David's play feedback, [ADR 0052](decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md): gold popup outline bug, damage by face 100 / 120 / 150 %, depots do not heal, super waves by paint) | arty mode on the Brummbär in the sandbox; the feedback fixes in a match |
-| 1b (running) | `timers-off` (tier timers out of live data now), `hit-kick`, `lanes-rework` proposal ([ADR 0055](decisions/0055-heal-point-behind-hq-kick-from-tanks-lanes-rework.md)) | no tank timers; then picks a map layout from `review/lanes_rework_2026-12-03/` |
+| 1b (running) | `timers-off` (tier timers out of live data now), `hit-kick` (done: camera kick only from enemy tanks), `lanes-rework` proposal ([ADR 0055](decisions/0055-heal-point-behind-hq-kick-from-tanks-lanes-rework.md)) | no tank timers; then picks a map layout from `review/lanes_rework_2026-12-03/` |
 | 2 | `tu-schema` (done, [Data schema](specs/progression_overhaul.md#data-schema), converter `tools/progression_convert.py`) -> `tu-sim` -> `tu-view-bots` -> `tu-content` | a 3v3 match with the new shop tree |
 | 3 | `ricochet-chance`, then `arty-match` (the other four howitzer tanks, bot reactions) | each |
 | 4 | `match-items` | a match with items |

@@ -183,6 +183,29 @@ func test_hit_on_the_own_tank_is_always_shown_even_from_an_unseen_shooter() -> v
 	assert_eq(fx._timed.size(), before, "an unseen enemy's impact is not drawn")
 
 
+## ADR 0055: only a hit by an enemy tank kicks the camera; a wave unit's or a structure's shell (`owner` -1, `owner_unit`) keeps
+## the flash but no kick. Wave units and structures both reach the view as `owner_unit` (sim UnitFire), so both take `unit`.
+func test_own_hit_kicks_the_camera_only_from_a_tank() -> void:
+	var duel := await _duel()
+	var fx: FxView = duel._fx
+	var shake: Dictionary = _db.view("effects")["shake"]
+	for cal: float in [37.0, 75.0, 128.0]:
+		assert_gt(HitKick.trauma(shake, cal, "pen", "tank"), 0.0, "a tank's hit kicks (%d mm)" % int(cal))
+		assert_eq(HitKick.trauma(shake, cal, "pen", "unit"), 0.0, "a wave unit's or structure's hit does not (%d mm)" % int(cal))
+	watch_signals(fx)
+	var before := fx._timed.size()
+	fx.on_step([SimEvent.new(1, &"shell_hit", _hit_data(1, 0))] as Array[SimEvent])
+	assert_signal_emit_count(fx, "shake_requested", 1, "a hit by the enemy tank kicks the camera")
+	assert_gt(fx._timed.size(), before, "and flashes")
+	for shooter: String in ["wave unit", "structure"]:
+		var d := _hit_data(-1, 0)
+		d["owner_unit"] = 7 if shooter == "wave unit" else 8
+		before = fx._timed.size()
+		fx.on_step([SimEvent.new(1, &"shell_hit", d)] as Array[SimEvent])
+		assert_signal_emit_count(fx, "shake_requested", 1, "a hit by a %s does not kick the camera" % shooter)
+		assert_gt(fx._timed.size(), before, "but still flashes (%s)" % shooter)
+
+
 func _hit_data(owner: int, target: int) -> Dictionary:
 	return {"shell": 99, "owner": owner, "target": target, "part": "hull", "face": "front", "impact_deg": 10.0,
 		"theta_deg": 10.0, "effective_mm": 80.0, "pen": 100.0, "distance": 80.0, "r": 1.0, "result": "pen", "damage": 40,
