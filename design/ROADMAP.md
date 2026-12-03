@@ -106,7 +106,7 @@ Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance
 
 | # | Item | State |
 |---|------|-------|
-| 4.1 | Content tiers 3-5 (Tiger I, Panther, Comet, Pershing, M36, Tiger II, IS-2, Jagdtiger, ...) | doing (2026-12-02, David: tier 3 first round, task tier3-tanks: Tiger I, Panther, Jagdpanther; Comet, Pershing, M36 Jackson; one gun each, data + models + baked textures; the rest later) |
+| 4.1 | Content tiers 3-5 (Tiger I, Panther, Comet, Pershing, M36, Tiger II, IS-2, Jagdtiger, ...) | doing: **tier 3 first round done 2026-12-03** (task tier3-tanks: Tiger I, Panther, Jagdpanther, Comet, Pershing, M36 Jackson; one gun each, data + models + baked textures; David's look A37 pending, balance pass not yet); tier 3 extras (Panther 105, Tiger breakthrough, Pershing engineer, Bergepanther, Avenger) and tiers 4-5 later |
 | 4.2 | Spotting / fog of war decision (Q3) | todo |
 | 4.3 | Call-ins: artillery, airstrike, AT-plane overwatch; AA emplacement and flak support ([spec](specs/call_ins.md)) | todo |
 | 4.4 | Bots use call-ins; balance batches per role, side and tier; ~40 min matches | todo |

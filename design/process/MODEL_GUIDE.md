@@ -334,18 +334,20 @@ gear and special parts in `build_<id>.py`; never copy the determinism / part-typ
 | Christie running gear as pure spec data | `build_crusader.py` (24 lines) |
 | Open turret with a dark interior | part key `inner_paint` (M10 in `specs/m4_75_variants.json`) |
 
-### Starting points for the planned tier 3-4 tanks (`data/rosters/*.json`)
+### Starting points for the tier 3-4 tanks (`data/rosters/*.json`)
+
+Tier 3 first round **built** 2026-12-03 ([lessons](#9-lessons-from-tier-3-2026-12-03)); the rows say how.
 
 | Tank | Start from | New work |
 |---|---|---|
-| Tiger I (roster family `tiger_i`; `tiger1.json` is Phase 1 data, a box hull without insets, B083) | `build_luchs.py` two-row running gear (`in` / `out`); the Tiger needs a third row type: as the chosen sheet and photos show (early: rubber-tyred, three overlapping rows; late: steel wheels, different interleave); German scheme | horseshoe turret (`loft_rings` / `convex`), 88 brake (double baffle like pz4g's), wide track. **Model id** = the tank data file id: for a family with no tank file with `configurations` yet, the orchestrator decides the id and who writes the tank file first; until then check against `data_proposal.tank` with `check_variants --proposal` |
-| Panther (+ designed `howitzer_105`) | `build_luchs.py` running gear + `pz3_common` hull part types | one-piece sloped glacis, Panther turret and mantlet; the 105 per rule 7 |
-| Jagdpanther, Bergepanther | conversions in `panther_variants.glb` like the Jagdpanzer IV (`build_conversions`) | casemate `Hull_` + gun-mount `Turret_`; Bergepanther open superstructure (`inner_paint`) |
-| Pershing (+ engineer) | `build_m24.py` (torsion bars, dual wheels, rear sprocket) + `build_m4_75.py` cast lofts | 6 wheels + 5 rollers, cast turret, 90 mm with brake |
-| M36 Jackson | the M10 `Hull_` in `m4_75_variants.glb` (ADR 0038), `models.json` scene `m4_75.glb` | open 90 mm turret: own `ring`, `inner_paint`, own `axis_z` / barrel |
+| Tiger I (**built**, [tiger1](../models/tiger1/README.md)) | `build_luchs.py` two-row running gear; `build_tiger1.py` adds the A / B station rows (rubber-tyred, three overlapping rows) | horseshoe turret, 88 brake, wide track |
+| Panther (**built**, [panther](../models/panther/README.md); the designed `howitzer_105` is not) | `build_panther.py` over `build_luchs.py` | one-piece sloped glacis, Panther turret and mantlet, Schürzen kit |
+| Jagdpanther (**built**, [jagdpanther](../models/jagdpanther/README.md)), Bergepanther (planned) | conversion in `panther_variants.glb` like the Jagdpanzer IV (`build_conversions`) | casemate `Hull_` + gun-mount `Turret_`; Bergepanther open superstructure (`inner_paint`) |
+| Pershing (**built**, [pershing](../models/pershing/README.md); engineer planned) | `build_pershing.py` over `build_m24.py` | 6 wheels + 5 rollers, cast turret, 90 mm with brake |
+| M36 Jackson (**built** as a conversion in `m4_75_variants.glb`, [m36](../models/m36/README.md)) | the M10 `Hull_` in `m4_75_variants.glb` (ADR 0038), `models.json` scene `m4_75.glb` | open 90 mm turret: own `ring`, `inner_paint`, own `axis_z` / barrel; new gun keys `gun`, `barrel_length_m`, `data_check` |
 | M18 Hellcat | `build_m24.py` running gear | open turret (`inner_paint` as the M10), welded hull |
-| Comet, Avenger, Centurion | `build_crusader.py` / `uk_common.py` (Comet: Christie + return rollers in `loop_circles`) | welded turrets with cast fronts; 77 mm / 17-pdr |
-| Tiger II, Jagdtiger, E-series, T29 ... | the Tiger I / Panther builders once built | paper designs = designed parts (rule 7) |
+| Comet (**built**, [comet](../models/comet/README.md)), Avenger, Centurion | `build_comet.py` / `build_crusader.py` / `uk_common.py` (Comet: Christie + return rollers in `loop_circles`) | welded turrets with cast fronts; 77 mm / 17-pdr |
+| Tiger II, Jagdtiger, E-series, T29 ... | the Tiger I / Panther builders | paper designs = designed parts (rule 7) |
 
 ## 6. Timings observed
 
@@ -413,3 +415,14 @@ Not decided; for the architect.
   ([TEXTURE_GUIDE](TEXTURE_GUIDE.md)).
 
 Order if only some are done: P1 + P4 (every round), P2 (the data), P7, P3, then P5 (largest, needs re-bakes).
+
+## 9. Lessons from tier 3 (2026-12-03)
+
+- Published dimensions win over the sheet when two published figures agree; check against the sibling model (Jagdpanther +1.01 m over the Panther).
+- A new tank's `.glb.import` must map `tank_palette` / `tank_track` like `luchs.glb.import` (an early `--import` extracts `*_palette.png`; Godot then ignores vertex colours).
+- An unbaked variants glb inside a baked family shows stray marks: keep the committed baked glb until the family re-bake, build into scratch.
+- Every round 1 critic asked for near-black tyre rings, 18-22 segment visible wheels and running-gear weathering ~0.6: do it in round 1.
+- Bake: tube facet angle vs `edge_angle_deg` (12 segments need 31; 14-16 are fine); a cast mantlet in the Gun node gets no cast grain.
+- `check_textures` can't take a conversion id with a shared scene (check the parent id); `check_variants` for a conversion needs the `models.json` entry (else a scratch copy): add it early.
+- Builders rewrite `palette.png` on every build; a concurrent bake read failed once (retry with `--reuse-bake`).
+- Rounds: all six "ready" at critic round 1, 2-3 modeller rounds each (first tanks 4-5): the guide worked.

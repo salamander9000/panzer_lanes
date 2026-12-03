@@ -160,6 +160,12 @@ remain open; these aren't automatically added to the eight base choices.
 
 ## T3 — Core choice gaps remain
 
+> **Built 2026-12-02/03** (task tier3-tanks, [progression](specs/progression.md#tier-3-tanks-data-2026-12-02), models
+> in [art_style](specs/art_style.md#tier-3-models-2026-12-03)): ids `tiger1` (replaces `tiger_i`), `panther`,
+> `jagdpanther`, `comet`, `pershing`, `m36`, **one stock configuration each** (long 75, 88, 77, 90 mm). Still planned:
+> the Panther 105 mm fit, the Tiger breakthrough preset, the Pershing engineer, the Bergepanther, the Avenger.
+> The M36 (no slot in the table below) is built at T3 as its own family, as the note at the top says.
+
 | Side | Family | Loadout | Role | Suggested E |
 |---|---|---|---|---|
 | Germany | Panther | Long 75 mm | Medium | Vision Port Shot |

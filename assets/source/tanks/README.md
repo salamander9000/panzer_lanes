@@ -287,6 +287,59 @@ blender -b --factory-startup -P assets/source/tanks/build_luchs.py -- --spec ass
     --variants assets/source/tanks/specs/luchs_variants.json --out assets/models/tanks/luchs_variants.glb
 ```
 
+## Tier 3 builders (2026-12-03)
+
+Six tanks, all baked (see [Texture bake](#texture-bake)); each model's README has the exact commands, checks and
+scratch tools. Every builder rewrites `palette.png` / `track.png` on each run: don't run a bake's composite while
+another builder runs (a read once failed; rerun with `--reuse-bake`).
+
+- **Tiger I** (`build_tiger1.py`, `specs/tiger1.json`, `specs/tiger1_variants.json`;
+  [design/models/tiger1](../../../design/models/tiger1/README.md)): thin module over `build_luchs.py` (imports it
+  unchanged) that adds `build_wheels_tiger` (eight A / B torsion-bar stations per side, wheel rows with their own `x`,
+  `width`, `kind` `full` or `simple`, per-side sprocket / idler `ring_x`, `hub_segs`) and runs `build_luchs.main()`.
+  The horseshoe turret and the cast mantlet in the Gun node are spec data. The spec is written by a scratch generator
+  (`/data/art/work/panzer_lanes/tiger1/tools/make_spec.py`).
+- **Panther / Jagdpanther** (`build_panther.py`, `specs/panther.json`, `specs/panther_variants.json`;
+  [panther](../../../design/models/panther/README.md), [jagdpanther](../../../design/models/jagdpanther/README.md)):
+  thin module over `build_luchs.py`; adds `build_wheels_panther` (eight double-wheel stations interleaved in four disc
+  rows via `road_wheels.pairs` / `discs`, two-ring sprocket, double-ring idler, small return rollers) and `MEASURED`
+  hull-end inset lines. The Jagdpanther is a **conversion** in `panther_variants.json` (`hulls` / `turrets` with a
+  `pivot` / `mount_guns`, ADR 0038) built by `build_pz4g.build_conversions`; a turret (mount) block's `camo_node` key
+  (`"Gun"`) gives the mount ring the gun's paint and shading instead of the hull's. A duplicate `Muzzle_` name is
+  fixed in the exported glb.
+- **Pershing** (`build_pershing.py`, `specs/pershing.json`, `specs/pershing_variants.json`;
+  [design/models/pershing](../../../design/models/pershing/README.md)): thin over `build_m24.py` (unchanged: the M26
+  running gear is spec values) plus `HULLBOX` / `MEASURED hull-end insets` / `TURRETBOX` printouts. It treats a gun
+  file without `barrel_length_m` (the `m3_90` file shared with the M36) as absent for this process, so the
+  data/README barrel precedence (configuration > gun file > tank `shape.muzzle`) falls through to the tank.
+- **Comet** (`build_comet.py`, `specs/comet.json`, `specs/comet_variants.json`;
+  [design/models/comet](../../../design/models/comet/README.md)): runs the **British path** (`build_matilda2.py`
+  steps + `uk_common.py`, both unchanged, as `build_crusader.py`); everything Comet-specific is spec data, including
+  the return rollers (one more `wheels` lathe entry and four more `loop_circles`) and the Type A exhaust cowls.
+- **M36** (conversion in `build_m4_75.py`, `specs/m4_75.json` / `m4_75_variants.json`;
+  [design/models/m36](../../../design/models/m36/README.md)): `Hull_m36`, `Turret_m36`, `Gun_m3_90_m36` in
+  `m4_75_variants.glb`, additive (M4 / M10 nodes unchanged). New gun keys in `build_m4_75.py`: `gun` (the data gun id,
+  separate from the node key: `m3_90_m36` builds `Gun_m3_90_m36`, extras variant `m3_90`), `barrel_length_m` (ring ->
+  muzzle measured on the drawing, for a shared gun file without one), `data_check` {tank, configuration} (compares ring
+  height, gun axis and barrel with the tank's configuration `shape`); the muzzle is `Muzzle_<gun>_<turret>` (node
+  suffix, `Muzzle_m3_90_m36`). Rebuilding the family needs the family re-bake (`texture_bake.py -- --tank m4_75`).
+
+The committed glbs are the **baked** ones: build into a scratch dir (`--out /tmp/opencode/<topic>/<id>.glb`) and
+re-bake with `texture_bake.py -- --tank <id> --rebuild-input` (the m36 and Jagdpanther parts: the family bake
+`m4_75` / `panther`); an unbaked variants glb inside a baked family shows stray marks.
+
+```bash
+for id in tiger1 panther pershing comet; do   # base and variants glb per tank (m36: build_m4_75.py, variants only)
+  blender -b --factory-startup -P assets/source/tanks/build_$id.py -- --spec assets/source/tanks/specs/$id.json --out /tmp/opencode/$id/$id.glb
+  blender -b --factory-startup -P assets/source/tanks/build_$id.py -- --spec assets/source/tanks/specs/$id.json \
+      --variants assets/source/tanks/specs/${id}_variants.json --out /tmp/opencode/$id/${id}_variants.glb
+done
+```
+
+New tank checklist: put the entry in `data/view/models.json` early (`check_variants` of a conversion needs it), and
+map `tank_palette` / `tank_track` in the new `.glb.import` like `luchs.glb.import`
+([MODEL_GUIDE section 9](../../../design/process/MODEL_GUIDE.md#9-lessons-from-tier-3-2026-12-03)).
+
 ## Pz III family (`build_pz3.py` -> `pz3_common.py`, `specs/pz3_chassis.json`, `specs/pz3.json`)
 
 Same reference-driven method and part types as the Pz IV G, in a self-contained module (`pz3_common.py`, imports only
@@ -456,6 +509,4 @@ In-game look shots (real GPU, the game light and sky, the real `TankView` with v
 - M4 Sherman: turret shape `cast_round` (loft of rounded sections), VVSS bogies (bogie style with volute springs and
   the return roller on the bogie), one-piece 56 deg glacis up to the roof (superstructure front of zero height must be
   allowed), rounded transmission cover (2-3 plates work as a stand-in), cast mantlet; front sprocket and sponsons work.
-- Tiger: `interleaved` road wheels (inner/outer rows), no return rollers (an empty `y` list works), wide tracks
-  (just `width`), horseshoe turret (a free plan polygon instead of `box_faceted` parameters), Tiger muzzle brake.
 - Decals other than the cross and 3-digit numbers (stars, roundels), other camo kinds.
