@@ -4261,7 +4261,7 @@ func _check_ai_builds(d: Dictionary, rel: String, skills: Dictionary) -> void:
 ## `ai/builds.json` `shop` (the match bots' buying plan): `plans.<side>.<role>` = steps `{family, config?, gun?}` naming built, non-planned
 ## families of that side's roster, built configurations and a gun on that configuration's line; `fallback_roles` / `upgrades` keyed by
 ## roles; `upgrades` kinds `engine`, `kit_front`, `kit_side`, `hull`, `gun`, `ammo` (repeats allowed: each is one purchase); `items` = item
-## ids of `items.json`.
+## ids of `items.json`; `stat_items` (optional) = role -> stat item goals ([method _check_ai_stat_items]).
 func _check_ai_shop(shop: Variant, rel: String) -> void:
 	if not (shop is Dictionary):
 		_err(rel, "shop", "expected an object, got %s" % _describe(shop))
@@ -4309,6 +4309,33 @@ func _check_ai_shop(shop: Variant, rel: String) -> void:
 		for i in (items as Array).size():
 			if not (items[i] is String) or not (_items["items"] as Dictionary).has(items[i]):
 				_err(rel, "shop.items[%d]" % i, "unknown item id %s (not in items.json)" % _describe(items[i]))
+	_check_ai_stat_items(s.get("stat_items"), rel)
+
+
+## `shop.stat_items` (optional): role -> ordered array of stat item ids of `items.json` (goals of the bot's item buying; combined and level items allowed).
+func _check_ai_stat_items(table: Variant, rel: String) -> void:
+	if table == null:
+		return
+	if not (table is Dictionary):
+		_err(rel, "shop.stat_items", "expected an object of role -> item ids, got %s" % _describe(table))
+		return
+	for role: String in table:
+		var path := "shop.stat_items." + role
+		if not ROSTER_ROLES.has(role):
+			_err(rel, path, "unknown role (one of %s)" % ", ".join(ROSTER_ROLES))
+		var list: Variant = table[role]
+		if not (list is Array):
+			_err(rel, path, "expected an array of stat item ids, got %s" % _describe(list))
+			continue
+		for i in (list as Array).size():
+			var id: Variant = list[i]
+			var defs: Variant = _items.get("items")
+			if not (id is String) or not (defs is Dictionary) or not (defs as Dictionary).has(id):
+				_err(rel, "%s[%d]" % [path, i], "unknown item id %s (not in items.json)" % _describe(id))
+			elif str((defs[id] as Dictionary).get("kind", "")) != "stat":
+				_err(rel, "%s[%d]" % [path, i], "item '%s' is not a stat item" % id)
+			elif (list as Array).find(id) != i:
+				_err(rel, "%s[%d]" % [path, i], "duplicate goal '%s'" % id)
 
 
 func _check_ai_plan(steps: Variant, rel: String, path: String, side: String, role: String) -> void:

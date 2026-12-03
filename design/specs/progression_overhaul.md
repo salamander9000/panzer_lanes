@@ -1064,5 +1064,9 @@ Draft by the implementer; the UI and the bots' item plans are separate tasks. Th
 - **Hashes**: `GOLDEN_SPREAD_ZERO_HASH` and the stagger hashes (snapshot) unchanged; `PINNED_HASH` re-pinned (slots 4 -> 6 in the live data, hashed).
 - **Tests**: `tests/unit/test_stat_mods.gd` (stacking, caps, pen per round, shared data, deployed, full prices, validator), `tests/sim/test_stat_items.gd` (shop, recipes, slots, sell,
   hp fraction, death / tank change, deployed in a match, damage taken per face and splash, worth, offers, determinism); `EconomyTestUtil.items_db` / `stat_items`.
-- **Left**: item key slots 5-6 (`controls.json item_keys` still lists 4 keys), the shop UI of the Items tab, bot item plans (`ai/builds.json` lists `repair_kit` only), the four ricochet
-  items.
+- **Bots (2026-12-03)**: `ai/builds.json` `shop.stat_items` = `{role: [goal ids]}` (the plan role of the bot; first guesses, estimated; validator `_check_ai_stat_items`: stat items only, no duplicates).
+  `BotShopper._item_action` buys the `items` consumables as before, then `_stat_item_action`: the first goal not *covered* (carried, a higher level of it, or an item built from it: its parts
+  count as done) is the one worked on; the bot buys it when `Shop.check` allows it and the gold above `reserve_gold` pays `Shop.price`, else the cheapest affordable missing part (component,
+  lower level; recursive), else it waits (later goals do not jump the queue); a goal refused for another reason (`slots_full`) is skipped. Items stay behind the tank and the upgrades in
+  `next_action`. Tests: `tests/sim/test_bot_stat_items.gd`.
+- **Left**: item key slots 5-6 (`controls.json item_keys` still lists 4 keys), the shop UI of the Items tab, the four ricochet items.

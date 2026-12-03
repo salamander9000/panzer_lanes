@@ -9,7 +9,7 @@ extends RefCounted
 ## takes the highest of them that it can buy now (a T2 tank it can afford beats the interim T1 one), else it waits for the lowest. One
 ## action at a time: `buy_tank`, `switch_tank` (the family is owned, not fielded), `buy_upgrade configuration`, `equip_config`. When the
 ## plan is done it fields its best reached tank, then buys upgrades in the role's order (`engine`, `kit_front` / `kit_side`, one kit)
-## and a repair kit once it owns a tank of `shop_kit_min_tier`. **Saving rule**: upgrades and items are only bought while the gold
+## and a repair kit once it owns a tank of `shop_kit_min_tier`, then the stat item goals of its role (`shop.stat_items`, [method _stat_item_action]). **Saving rule**: upgrades and items are only bought while the gold
 ## stays at or above the price of the tank it waits for, from `shop_save_window_s` before that tank's tier unlocks on (without tier
 ## timers: once that price is within `shop_save_window_s` of passive income, [method reserve_gold]).
 ## **Caps**: when the next step of the role is refused for `cap`, the roles of `fallback_roles` are tried in order; the role that gets an
@@ -30,6 +30,7 @@ var _plans: Dictionary = {}
 var _fallback: Dictionary = {}
 var _upgrades: Dictionary = {}
 var _items: Array = []
+var _stat_items: Dictionary = {}
 ## What the bot is saving for after the last [method _tank_action]: the price of the step it waits for, and its tier.
 var _save_cost: int = 0
 var _save_tier: int = -1
@@ -52,6 +53,7 @@ func _init(db: DataDB, profile: MatchProfile, side: String, p_role: String) -> v
 	_fallback = shop.get("fallback_roles", {})
 	_upgrades = shop.get("upgrades", {})
 	_items = shop.get("items", [])
+	_stat_items = shop.get("stat_items", {})
 
 
 ## The next thing to do at the shop, `{action, kind, id}` that [method Shop.check] allows now (inside the shop range), or `{}`. The plan
@@ -251,7 +253,76 @@ func _item_action(state: MatchState, me: TankState) -> Dictionary:
 		if int(Shop.price(state, _db, me, "buy_item", "", item_id)) > me.econ.gold - reserve:
 			continue
 		return {"action": "buy_item", "kind": "", "id": item_id}
+	return _stat_item_action(state, me, reserve)
+
+
+## The next stat item purchase toward the goals of the role (`shop.stat_items`): the first goal that is not done is the one worked on. The
+## bot buys it when the shop allows it and the gold above [param reserve] covers its cost, else its cheapest affordable missing part (a
+## component, the lower level, recursively); with neither it waits (`{}`): later goals do not jump the queue. A goal the shop refuses for
+## another reason (`slots_full`) is skipped.
+func _stat_item_action(state: MatchState, me: TankState, reserve: int) -> Dictionary:
+	var covered := _covered_items(state, me)
+	for id: Variant in _stat_items.get(role, []):
+		var goal := str(id)
+		if covered.has(goal):
+			continue
+		var reason := Shop.check(state, _db, me, "buy_item", "", goal)
+		if reason != "" and reason != "gold":
+			continue
+		var step := _item_step(state, me, goal, reserve, 0)
+		return {"action": "buy_item", "kind": "", "id": step} if step != "" else {}
 	return {}
+
+
+## The item to buy now on the way to [param id]: itself when the shop allows it and the gold above [param reserve] pays its cost, else (a
+## combined or level item) the cheapest of its missing parts that has such a step, `""` when there is none.
+func _item_step(state: MatchState, me: TankState, id: String, reserve: int, depth: int) -> String:
+	if Shop.check(state, _db, me, "buy_item", "", id) == "" \
+			and int(Shop.price(state, _db, me, "buy_item", "", id)) <= me.econ.gold - reserve:
+		return id
+	var it := state.economy.item(id)
+	if it == null or depth > 8:
+		return ""
+	var parts: Array[String] = []
+	for part in it.components:
+		if not me.econ.carries_item(part):
+			parts.append(part)
+	if it.from_id != "" and not me.econ.carries_item(it.from_id):
+		parts.append(it.from_id)
+	var prices: Dictionary = {}
+	for part in parts:
+		prices[part] = int(Shop.price(state, _db, me, "buy_item", "", part))
+	parts.sort_custom(func(a: String, b: String) -> bool: return int(prices[a]) < int(prices[b]))   # stable enough: equal prices keep the data order
+	for part in parts:
+		var step := _item_step(state, me, part, reserve, depth + 1)
+		if step != "":
+			return step
+	return ""
+
+
+## Every item the tank's carried items cover: the item itself, its lower levels and the components of all of those (a goal in this set
+## is done: the tank holds it, a higher level, or an item built from it).
+func _covered_items(state: MatchState, me: TankState) -> Dictionary:
+	var out: Dictionary = {}
+	for held in me.econ.slot_item:
+		var id: String = held
+		var guard := 0
+		var todo: Array[String] = []
+		if id != "":
+			todo.append(id)
+		while not todo.is_empty() and guard < 64:
+			guard += 1
+			var cur: String = todo.pop_back()
+			if out.has(cur):
+				continue
+			out[cur] = true
+			var it := state.economy.item(cur)
+			if it == null:
+				continue
+			todo.append_array(it.components)
+			if it.from_id != "":
+				todo.append(it.from_id)
+	return out
 
 
 ## The highest tier among the families the tank owns.

@@ -528,7 +528,7 @@ required); the bot takes the offered skill that comes first, else the first offe
 of it, and a `gun` on that configuration's line, the stock configuration's when `config` is absent; the validator rejects unknown / planned ones; interim steps of another role stand in until the role exists at that tier, e.g.
 Germany heavy = `pz3` then the `brummbaer` tank; a conversion is a family of its own, bought with `buy_tank`); `fallback_roles.<role>` = roles tried in order when the next step is refused for `cap`
 (the bot remembers the one it took); `upgrades.<role>` = order of kinds for the active tank, **each occurrence one purchase** (repeats allowed): `engine` / `kit_front` / `kit_side` (until kits and engines retire) and, with the upgrade trees ([spec](../design/specs/progression_overhaul.md#data-schema)), `hull` (next hull step), `gun` (the step's pinned gun, else the line's upgrade), `ammo` (next round of the fitted gun's `ammo` list);
-`items` = item ids it keeps one of (`repair_kit`).
+`items` = item ids it keeps one of (`repair_kit`); `stat_items` (optional) = `{role: [stat item ids]}`, the goals of the role in order (ids of `items.json` with `kind` `stat`, no duplicates; a goal may be a combined or level item: the bot buys the whole when it can, else the cheapest affordable missing part, then the combine; done when it carries the goal, a higher level or an item built from it; it waits for the first goal it cannot afford (or the reserve holds back) and skips one the shop refuses for slots; bought after the tank, upgrades and `items`, under the same saving rule).
 
 ### `rules/skirmish.json` and `ai/skirmish.json` (skirmish)
 

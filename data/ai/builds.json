@@ -1,7 +1,7 @@
 {
   "id": "builds",
   "source": "estimated",
-  "note": "Crew skill preference per role for the bots (roadmap 2.4; design/proposals/abilities_upgrades.md section 5, the L10 goal rows, implemented skills only). A bot takes the offered skill that comes first in its role's list; none listed among the offers -> the first offer. The order also fills ranks for --crew-level in batches (round-robin through the list, rank caps respected). 3.7 (match bots): 'shop' is the buying plan of the match brain (sim/ai/bot_shopper.gd), all estimated. plans.<side>.<role>: an ordered list of steps {family, config?}; a step is reached when the bot owns the family (and the configuration when one is named, equipped by the plan); built families and configurations only (the validator rejects planned ones); an interim step of another role stands in until the role exists at that tier (Germany heavy = Pz III at tier 1, then the Brummbaer tank at tier 2; Allies TD = Crusader, then the M10 tank; Germany TD runs on to the Jagdpanzer IV tank, the three conversions are their own families since 2026-12-01 and are bought with buy_tank); every role but light ends with its tier 3 tank (panther / comet, tiger1 / pershing, jagdpanther / m36). fallback_roles.<role>: the roles tried in order when the planned step is refused by the team caps ('cap'); the bot remembers the one it took. upgrades.<role>: the order of upgrades of the active tank (engine, kit_front = the family's front kit, kit_side = its side kit; whatever the family offers and the saving rule allows). items: item ids the bot keeps one of (repair_kit; binoculars would be a passive pick).",
+  "note": "Crew skill preference per role for the bots (roadmap 2.4; design/proposals/abilities_upgrades.md section 5, the L10 goal rows, implemented skills only). A bot takes the offered skill that comes first in its role's list; none listed among the offers -> the first offer. The order also fills ranks for --crew-level in batches (round-robin through the list, rank caps respected). 3.7 (match bots): 'shop' is the buying plan of the match brain (sim/ai/bot_shopper.gd), all estimated. plans.<side>.<role>: an ordered list of steps {family, config?}; a step is reached when the bot owns the family (and the configuration when one is named, equipped by the plan); built families and configurations only (the validator rejects planned ones); an interim step of another role stands in until the role exists at that tier (Germany heavy = Pz III at tier 1, then the Brummbaer tank at tier 2; Allies TD = Crusader, then the M10 tank; Germany TD runs on to the Jagdpanzer IV tank, the three conversions are their own families since 2026-12-01 and are bought with buy_tank); every role but light ends with its tier 3 tank (panther / comet, tiger1 / pershing, jagdpanther / m36). fallback_roles.<role>: the roles tried in order when the planned step is refused by the team caps ('cap'); the bot remembers the one it took. upgrades.<role>: the order of upgrades of the active tank (engine, kit_front = the family's front kit, kit_side = its side kit; whatever the family offers and the saving rule allows). items: item ids the bot keeps one of (repair_kit; binoculars would be a passive pick). stat_items.<role> (match-items, first guesses, estimated, no balancing): the stat item goals of the role in order, bought after the tank, upgrades and the 'items' above, under the same saving rule; a goal may be a combined or level item (the bot buys its missing parts as cheap steps, the cheapest affordable one first, then the combine); a goal is done when the bot carries it, a higher level of it, or an item built from it; the bot waits for the first goal it cannot yet afford (or that the reserve holds back) and skips one the shop refuses for another reason (slots_full).",
   "builds": {
     "light": ["smooth_driving", "mobility", "fast_loader", "eagle_eye"],
     "medium": ["fast_loader", "steady_aim", "snap_lay", "smooth_driving", "mobility"],
@@ -36,6 +36,12 @@
       "heavy": ["kit_front", "engine"],
       "td": ["kit_front", "engine", "kit_side"]
     },
-    "items": ["repair_kit"]
+    "items": ["repair_kit"],
+    "stat_items": {
+      "light": ["engine_tune", "tuned_running_gear", "sandbags"],
+      "medium": ["tank_hunter_rounds", "spall_liners", "assault_kit"],
+      "heavy": ["sandbags", "track_links", "assault_kit", "spall_liners", "spall_liners_2", "assault_kit_2", "spall_liners_3"],
+      "td": ["hardened_cores", "ready_rack", "tank_hunter_rounds", "tank_hunter_rounds_2"]
+    }
   }
 }
