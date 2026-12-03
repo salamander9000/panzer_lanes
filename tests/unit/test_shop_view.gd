@@ -342,6 +342,21 @@ func test_item_keys_use_slots_and_keys_1_to_3_pick_skills_only_while_the_crew_me
 	duel._hud.crew_menu.close()
 
 
+func test_keys_5_and_6_use_the_last_two_slots_and_a_passive_item_says_nothing() -> void:
+	var ctl: Dictionary = _db.view("controls")
+	assert_eq((ctl["item_keys"] as Array).size(), int(_db.items()["slots"]), "one key per inventory slot")
+	assert_eq(ctl["item_keys"], ["1", "2", "3", "4", "5", "6"])
+	var duel := _fresh_duel()
+	_start_match(duel)
+	assert_true(duel._handle_ability_key(_key(KEY_5)))
+	assert_eq(duel._player.command_for(duel._match, 0).use_item, 4)
+	assert_true(duel._handle_ability_key(_key(KEY_6)))
+	assert_eq(duel._player.command_for(duel._match, 0).use_item, 5)
+	var texts: Dictionary = _hud["economy"]["texts"]["item_refused"]
+	assert_eq(texts["passive"], "", "a passive item (every stat item) refuses its key silently: no toast")
+	assert_eq(texts["empty_slot"], "", "and so does an empty slot")
+
+
 func test_buying_a_configuration_sets_the_tank_view_up_again() -> void:
 	var duel := _fresh_duel()
 	_start_match(duel)

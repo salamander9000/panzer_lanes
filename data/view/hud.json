@@ -573,7 +573,7 @@
     "texts": {
       "shop_out_of_range": "Shop: go back to your HQ",
       "shop_refused": {"not_match": "No shop here", "dead": "Shop: you are dead", "out_of_range": "Shop: go back to your HQ", "unknown": "Not available", "wrong_side": "Not your side's tank", "planned": "Not built yet", "owned": "Already owned", "not_owned": "You do not own that yet", "tier_locked": "That tier is still locked", "gold": "Not enough gold", "cap": "Team is full in that role", "requires": "Buy the earlier upgrade first", "slots_full": "Inventory is full", "empty_slot": "That slot is empty", "deployed": "Pack up the gun first"},
-      "item_refused": {"not_match": "", "dead": "", "unknown": "", "empty_slot": "", "passive": "Works by itself while carried", "full_hp": "Hull is already at full health", "cooldown": "Item is on cooldown", "running": "Already repairing"},
+      "item_refused": {"not_match": "", "dead": "", "unknown": "", "empty_slot": "", "passive": "", "full_hp": "Hull is already at full health", "cooldown": "Item is on cooldown", "running": "Already repairing"},
       "item_ended": {"hit": "Repair interrupted", "swap": "Repair interrupted"}
     }
   },
@@ -600,6 +600,37 @@
       "slots_full": "slots full", "empty_slot": "empty", "deployed": "pack up first"
     },
     "sections": {"configuration": "Configuration (role)", "gun": "Guns of this configuration", "kit": "Kit", "engine": "Engine", "items": "Items for sale", "inventory": "Your inventory (sell at half price)"},
-    "texts": {"no_kit": "No kit", "empty_slot": "slot %d: empty", "slot_line": "[%d] %s x%d", "sell": "Sell %d gold", "buy": "Buy", "no_upgrades": "Nothing to upgrade", "role_format": "%s", "requires_fallback": "the earlier upgrade"}
+    "texts": {"no_kit": "No kit", "empty_slot": "slot %d: empty", "slot_line": "[%d] %s x%d", "sell": "Sell %d gold", "buy": "Buy", "no_upgrades": "Nothing to upgrade", "role_format": "%s", "requires_fallback": "the earlier upgrade"},
+    "items": {
+      "note": "The Items tab (ShopModel.item_sections / effect_text / item_line; game/ui/shop_panel.gd). sections = the headings of the four groups: recipes (one row per combined item: its two parts + the combined item + its levels), parts (components that belong to no recipe, ordered by stat_order), chains (level chains of a plain item, e.g. Spall liners I -> II -> III) and consumables (every non-stat item); inline = groups drawn side by side in one row. ops = the signs between the cells of a row. effects = per stat the text of a flat and of a pct bonus, {v} = the signed number (a pct is shown x100); stat_order = the order of stats in a text and in the parts group; join = between the effects of one item. texts: held = the footer of a carried passive item ('in slot N'), higher = a higher level is carried, price = a plain price, uses = the price when the purchase eats parts you hold (one part: its name; more: the count), have = a stackable item you already carry, gold = missing gold, tip_uses / tip_full = tooltip lines. Sizes are pixels at 1920x1080.",
+      "sections": {"recipes": "Recipes: two parts make a kit (a held part is used up, you pay only the rest), then upgrade it", "parts": "Parts", "chains": "Upgrade chain", "consumables": "Consumables"},
+      "inline": ["chains", "consumables"],
+      "ops": {"plus": "+", "to": "\u2192"},
+      "stat_order": ["armour", "hp", "damage_taken", "pen", "damage", "reload", "shell_speed", "speed", "hull_turn", "traverse"],
+      "join": ", ",
+      "effects": {
+        "armour": {"flat": "{v} mm armour", "pct": "{v} % armour"},
+        "hp": {"flat": "{v} HP", "pct": "{v} % HP"},
+        "pen": {"flat": "{v} mm pen", "pct": "{v} % pen"},
+        "damage": {"flat": "{v} damage", "pct": "{v} % damage"},
+        "speed": {"flat": "{v} m/s speed", "pct": "{v} % speed"},
+        "traverse": {"flat": "{v} deg/s turret", "pct": "{v} % turret traverse"},
+        "hull_turn": {"flat": "{v} deg/s hull turn", "pct": "{v} % hull turn"},
+        "reload": {"flat": "reload {v} s", "pct": "reload {v} %"},
+        "shell_speed": {"flat": "{v} m/s shell speed", "pct": "{v} % shell speed"},
+        "damage_taken": {"flat": "{v} damage taken", "pct": "{v} % damage taken"}
+      },
+      "texts": {"held": "in slot %d", "held_unknown": "owned", "higher": "higher level owned", "price": "%d gold", "uses": "%d gold, uses %s", "uses_n": "%d gold, uses %d parts", "have": "%d gold, have %d", "gold": "need %d more", "tip_uses": "Uses %s from your slots.", "tip_full": "From scratch: %d gold."},
+      "cell_w_px": 200,
+      "cell_h_px": 72,
+      "wide_w_px": 262,
+      "name_size": 14,
+      "text_size": 12,
+      "pad_px": 6,
+      "op_w_px": 24,
+      "gap_px": 6,
+      "row_gap_px": 5,
+      "section_gap_px": 24
+    }
   }
 }

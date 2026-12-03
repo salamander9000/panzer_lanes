@@ -1,7 +1,7 @@
 class_name AltPanel
 extends HudPart
-## The panel shown while Alt (`show_stats`) is held: the hit log (last hits dealt and taken, [HitLog] as its model) and the crew skills
-## overview (skill, rank / max), beside the event feed at the bottom right (ADR 0044: both left the always-on HUD). The duel / [Hud]
+## The panel shown while Alt (`show_stats`) is held: the hit log (last hits dealt and taken, [HitLog] as its model), the crew skills
+## overview (skill, rank / max) and, when the tank carries stat items, their summed bonus ("+20 % HP", [ShopModel.bonus_lines]), beside the event feed at the bottom right (ADR 0044: both left the always-on HUD). The duel / [Hud]
 ## calls [method set_shown] with its "stats wanted" condition and feeds hits with [method add_hit]; lines keep collecting while the panel is
 ## hidden so Alt shows the recent ones. Layout: `hud_layout.json` `alt`. Redraws only while shown and only when a line or a rank changed.
 
@@ -11,6 +11,8 @@ var _match: Match = null
 var _own_id: int = 0
 var _shown: bool = false
 var _skills: Array[String] = []
+var _bonus: Array[String] = []   # the summed stat-item bonus of the own tank (empty: no section)
+var _item_cfg: Dictionary = {}   # hud.json shop.items (effect texts)
 var _bottom_y: float = -1.0
 var _right_limit: float = INF
 var _hits: Array[Dictionary] = []   # cached lines() of the log
@@ -21,6 +23,7 @@ func setup(hud_cfg: Dictionary, layout: Dictionary = {}, p_skin: HudSkin = null)
 	setup_part(layout, p_skin)
 	_cfg = layout_data["alt"]
 	_log.setup(hud_cfg)
+	_item_cfg = (hud_cfg.get("shop", {}) as Dictionary).get("items", {})   # an old view snapshot has none: no item section
 	add_child(_log)
 	visible = false
 
@@ -96,10 +99,11 @@ func _poll() -> void:
 	_hits = _log.lines()
 	var own := _match.state.tanks[_own_id]
 	_skills = crew_lines(_match.state, own)
+	_bonus = ShopModel.bonus_lines(Shop.inventory(_match.state, own), _item_cfg) if own.econ != null and not _item_cfg.is_empty() else ([] as Array[String])
 
 
 func _signature() -> int:
-	return hash([_log.signature(), _skills, _shown])
+	return hash([_log.signature(), _skills, _bonus, _shown])
 
 
 func _draw() -> void:
@@ -112,7 +116,10 @@ func _draw() -> void:
 	var skills := mini(_skills.size(), int(_cfg["max_skill_lines"]))
 	var rows_hits := maxi(_hits.size(), 1)
 	var rows_skills := maxi(skills, 1)
+	var bonus := mini(_bonus.size(), int(_cfg["max_item_lines"]))
 	var h := pad * 2.0 + (float(ts) + 8.0) * 2.0 + line_h * float(rows_hits + rows_skills) + 8.0
+	if bonus > 0:
+		h += float(ts) + 8.0 + line_h * float(bonus)
 	var w := float(_cfg["width_px"])
 	var feed_w := float(_cfg["feed_w_px"])
 	var right := frame.end.x - float(layout_data["frame"]["margin_px"]) - feed_w - float(_cfg["gap_px"])
@@ -140,3 +147,12 @@ func _draw() -> void:
 	for i in skills:
 		y += line_h
 		put(self, "body", Vector2(x, y - 6.0), _skills[i], fs, skin.color("text"), HORIZONTAL_ALIGNMENT_LEFT, w - pad * 2.0)
+	if bonus > 0:
+		if _skills.is_empty():
+			y += line_h   # the "none yet" line took one row
+		y += float(ts) + 8.0
+		put(self, "label", Vector2(x, y), str(_cfg["title_items"]), ts, skin.color("text_dim"))
+		y += 8.0
+		for i in bonus:
+			y += line_h
+			put(self, "body", Vector2(x, y - 6.0), _bonus[i], fs, skin.color("text"), HORIZONTAL_ALIGNMENT_LEFT, w - pad * 2.0)

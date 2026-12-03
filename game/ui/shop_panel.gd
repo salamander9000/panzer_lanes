@@ -6,7 +6,9 @@ extends PanelContainer
 ##   buyable ones are gold, the others grey with "unlocks in m:ss", "role full", "need N more", "later" ...
 ## - **Upgrades**: the active family's configurations (with their role), the guns of the active configuration, kits (incl. "No kit") and
 ##   engines ([Shop.upgrade_offers]); a click buys, an owned one is equipped for free.
-## - **Items**: the items for sale and the inventory with sell buttons ([Shop.item_offers], [Shop.inventory]).
+## - **Items**: the items for sale in groups ([ShopModel.item_sections]: one row per recipe `part + part -> kit -> II`, the plain parts, upgrade chains,
+##   consumables; every cell shows name, effect in numbers, the price this tank pays now and the state) and the inventory of six slots with
+##   sell buttons ([Shop.item_offers], [Shop.inventory]). A click buys / sells.
 ## A click only emits [signal action_requested]; the duel puts it into the next tick's [TankCommand]. The panel owns no rules: states come
 ## from [ShopModel.offer_state] of the offer's `reason`. Controls are built once and updated in place (a rebuild between press and release
 ## would lose the click); the Upgrades tab is rebuilt only when its list of ids changes (another family / configuration).
@@ -32,8 +34,8 @@ var _up_page: VBoxContainer = VBoxContainer.new()
 var _up_key: String = ""             # what the Upgrades tab was built for
 var _up_buttons: Dictionary = {}     # "kind|id" -> Button
 var _item_page: VBoxContainer = VBoxContainer.new()
-var _item_rows: Dictionary = {}      # item id -> {label, button}
-var _inv_rows: Array[Dictionary] = []   # per slot {label, button}
+var _item_rows: Dictionary = {}      # item id -> Array of cells {button, name, effect, foot} (one per place the id shows)
+var _inv_rows: Array[Dictionary] = []   # per slot a cell {button, name, effect, foot}
 var _acc: float = 0.0
 var _dirty: bool = true
 
@@ -178,7 +180,7 @@ func _process(delta: float) -> void:
 func _button(text: String, min_size: Vector2, font_size: int = -1) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.focus_mode = Control.FOCUS_NONE   # keys (WASD, B, Esc, 1-4) keep going to the game
+	b.focus_mode = Control.FOCUS_NONE   # keys (WASD, B, Esc, 1-6) keep going to the game
 	b.clip_text = true
 	b.custom_minimum_size = min_size
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -248,34 +250,124 @@ func _rebuild_items_page() -> void:
 		c.queue_free()
 	_item_rows.clear()
 	_inv_rows.clear()
-	var sec: Dictionary = _cfg["sections"]
-	_item_page.add_child(_heading(str(sec["items"])))
-	var item_ids: Array = _match.state.economy.item_ids if _match.state.economy != null else []
-	for id: String in item_ids:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		_item_page.add_child(row)
-		var l := Label.new()
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(l)
-		var b := _button("", Vector2(float(_cfg["button_w_px"]), float(_cfg["button_h_px"])))
-		b.pressed.connect(func() -> void: action_requested.emit("buy_item", "", id, -1))
-		row.add_child(b)
-		_item_rows[id] = {"label": l, "button": b}
-	_item_page.add_child(_heading(str(sec["inventory"])))
+	if _match == null or _match.state.economy == null:
+		return
+	var icfg: Dictionary = _cfg["items"]
+	var scroll := ScrollContainer.new()   # a safety net: the groups are laid out to fit the panel, a long list would scroll
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_item_page.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", int(icfg["row_gap_px"]))
+	scroll.add_child(body)
+	var offers := Shop.item_offers(_match.state, _db, _match.state.tanks[_own_id])
+	var by_id: Dictionary = {}
+	for o in offers:
+		by_id[str(o["id"])] = o
+	var heads: Dictionary = icfg["sections"]
+	var inline_ids: Array = icfg["inline"]
+	var shared: HBoxContainer = null
+	for sec in ShopModel.item_sections(offers, icfg):
+		var sid := str(sec["id"])
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", int(icfg["row_gap_px"]))
+		column.add_child(_heading(str(heads.get(sid, sid))))
+		for row: Array in sec["rows"]:
+			column.add_child(_item_row(row, by_id, sid == "consumables"))
+		if inline_ids.has(sid):
+			if shared == null:
+				shared = HBoxContainer.new()
+				shared.add_theme_constant_override("separation", int(icfg["section_gap_px"]))
+				body.add_child(shared)
+			shared.add_child(column)
+		else:
+			body.add_child(column)
+	body.add_child(_heading(str((_cfg["sections"] as Dictionary)["inventory"])))
 	var slots := _match.state.tanks[_own_id].econ.slot_item.size() if _match.state.tanks[_own_id].econ != null else 0
+	var inv_row := HBoxContainer.new()
+	inv_row.add_theme_constant_override("separation", int(icfg["gap_px"]))
+	body.add_child(inv_row)
 	for slot in slots:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		_item_page.add_child(row)
-		var l := Label.new()
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(l)
-		var b := _button("", Vector2(float(_cfg["button_w_px"]), float(_cfg["button_h_px"])))
 		var s := slot
-		b.pressed.connect(func() -> void: action_requested.emit("sell_item", "", "", s))
-		row.add_child(b)
-		_inv_rows.append({"label": l, "button": b})
+		var cell := _item_cell(float(icfg["cell_w_px"]), func() -> void: action_requested.emit("sell_item", "", "", s))
+		inv_row.add_child(cell["button"])
+		_inv_rows.append(cell)
+
+
+## One row of an Items group: the item cells and the signs between them ([ShopModel.item_sections]); a consumable cell is wider (its text is long).
+func _item_row(row: Array, by_id: Dictionary, wide: bool) -> HBoxContainer:
+	var icfg: Dictionary = _cfg["items"]
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", int(icfg["gap_px"]))
+	for c: Dictionary in row:
+		if c.has("op"):
+			var op := Label.new()
+			op.text = str((icfg["ops"] as Dictionary).get(c["op"], ""))
+			op.custom_minimum_size = Vector2(float(icfg["op_w_px"]), 0.0)
+			op.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			op.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			op.add_theme_color_override("font_color", ViewUtil.color(_colors["head_color"]))
+			box.add_child(op)
+			continue
+		var id := str(c["id"])
+		if not by_id.has(id):
+			continue
+		var cell := _item_cell(float(icfg["wide_w_px" if wide else "cell_w_px"]), func() -> void: action_requested.emit("buy_item", "", id, -1))
+		box.add_child(cell["button"])
+		if not _item_rows.has(id):
+			_item_rows[id] = []
+		(_item_rows[id] as Array).append(cell)
+	return box
+
+
+## A clickable cell: a button with three text lines (name, effect, footer) laid over it, so one click anywhere buys / sells. `{button, name, effect, foot}`.
+func _item_cell(width: float, on_press: Callable) -> Dictionary:
+	var icfg: Dictionary = _cfg["items"]
+	var b := _button("", Vector2(width, float(icfg["cell_h_px"])))
+	b.pressed.connect(on_press)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, int(icfg["pad_px"]))
+	for side in ["top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, int(icfg["pad_px"]) / 2)
+	b.add_child(margin)
+	var lines := VBoxContainer.new()
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_theme_constant_override("separation", 0)
+	margin.add_child(lines)
+	var name_l := _cell_label(int(icfg["name_size"]))
+	var effect := _cell_label(int(icfg["text_size"]))
+	effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	effect.max_lines_visible = 2
+	effect.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var foot := _cell_label(int(icfg["text_size"]))
+	lines.add_child(name_l)
+	lines.add_child(effect)
+	lines.add_child(foot)
+	return {"button": b, "name": name_l, "effect": effect, "foot": foot}
+
+
+func _cell_label(font_size: int) -> Label:
+	var l := Label.new()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.clip_text = true
+	l.add_theme_font_size_override("font_size", font_size)
+	return l
+
+
+## Fills [param cell] ([method _item_cell]) with three lines and the look of [param look_state]; [param clickable] false greys it out of the click.
+func _apply_cell(cell: Dictionary, look_state: String, title: String, effect: String, foot: String, tip: String, clickable: bool) -> void:
+	_apply(cell["button"], look_state, "", tip, clickable)
+	var font := ViewUtil.color(((_colors[look_state]) as Dictionary)["font"])
+	(cell["name"] as Label).text = title
+	(cell["effect"] as Label).text = effect
+	(cell["foot"] as Label).text = foot
+	(cell["name"] as Label).add_theme_color_override("font_color", font)
+	(cell["effect"] as Label).add_theme_color_override("font_color", font.darkened(0.12))
+	(cell["foot"] as Label).add_theme_color_override("font_color", font)
 
 
 func _heading(text: String) -> Label:
@@ -439,21 +531,27 @@ func _build_upgrades(offers: Dictionary) -> void:
 
 func _update_items(state: MatchState, own: TankState) -> void:
 	var gold := own.econ.gold
-	var lines: Dictionary = _cfg["lines"]
-	var reasons: Dictionary = _cfg["reasons"]
+	var icfg: Dictionary = _cfg["items"]
 	var texts: Dictionary = _cfg["texts"]
-	for o in Shop.item_offers(state, _db, own):
-		var row: Dictionary = _item_rows.get(str(o["id"]), {})
-		if row.is_empty():
-			continue
-		var st := ShopModel.offer_state(o)
-		(row["label"] as Label).text = "%s - %s" % [o["name"], o["line"]]
-		var line := ShopModel.line_for(o, gold, lines, reasons)
-		_apply(row["button"], st, "%s\n%s" % [texts["buy"], line], str(o["line"]), st == ShopModel.BUYABLE)
+	var itexts: Dictionary = icfg["texts"]
 	var inv := Shop.inventory(state, own)
+	for o in Shop.item_offers(state, _db, own):
+		var cells: Array = _item_rows.get(str(o["id"]), [])
+		if cells.is_empty():
+			continue
+		var st := ShopModel.item_state(o)
+		var effect := ShopModel.effect_text(o["stats"], icfg) if not (o["stats"] as Dictionary).is_empty() else str(o["line"])
+		var foot := ShopModel.item_line(o, gold, itexts, _cfg["reasons"], inv)
+		var tip := ShopModel.item_tip(o, itexts, inv)
+		for cell: Dictionary in cells:
+			_apply_cell(cell, ShopModel.item_look(st), str(o["name"]), effect, foot, tip, st == ShopModel.BUYABLE)
 	for i in _inv_rows.size():
-		var e: Dictionary = inv[i] if i < inv.size() else {"item": "", "count": 0, "name": "", "sell_value": 0}
-		var empty := str(e["item"]) == ""
-		(_inv_rows[i]["label"] as Label).text = (str(texts["empty_slot"]) % (i + 1)) if empty else str(texts["slot_line"]) % [i + 1, e["name"], int(e["count"])]
-		_apply(_inv_rows[i]["button"], ShopModel.LOCKED if empty else ShopModel.OWNED, "-" if empty else str(texts["sell"]) % int(e["sell_value"]),
-			"", not empty)
+		var e: Dictionary = inv[i] if i < inv.size() else {"item": "", "count": 0, "name": "", "sell_value": 0, "stats": {}}
+		var cell: Dictionary = _inv_rows[i]
+		if str(e["item"]) == "":
+			_apply_cell(cell, ShopModel.LOCKED, str(texts["empty_slot"]) % (i + 1), "", "-", "", false)
+			continue
+		var stats: Dictionary = e["stats"]
+		var effect := ShopModel.effect_text(stats, icfg) if not stats.is_empty() else str(state.economy.item(str(e["item"])).line)
+		var title := str(texts["slot_line"]) % [i + 1, e["name"], int(e["count"])] if int(e["count"]) > 1 else "[%d] %s" % [i + 1, e["name"]]
+		_apply_cell(cell, ShopModel.OWNED, title, effect, str(texts["sell"]) % int(e["sell_value"]), effect, true)

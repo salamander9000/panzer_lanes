@@ -728,14 +728,26 @@ func _draw_ability(i: int, r: Rect2) -> void:
 	_badge(r, str(_keys_q.get(info.get("slot", "Q" if i == 0 else "E"), "Q" if i == 0 else "E")))
 
 
+## The short text on an item slot: the `short_names` entry of the item (a level 2 / 3 item uses its base id: `spall_liners_2` -> `spall_liners`), else its name.
+static func slot_label(entry: Dictionary, short_names: Dictionary) -> String:
+	var id := str(entry["item"])
+	var level := int(entry.get("level", 0))
+	var base := id.trim_suffix("_%d" % level) if level > 1 else id
+	return str(short_names.get(base, short_names.get(id, entry["name"])))
+
+
 func _draw_item(k: int, r: Rect2) -> void:
 	var it: Dictionary = _cfg["items"]
 	var e := _inv[k]
 	var empty := str(e["item"]) == ""
 	if not empty:
 		var name_s := int(it["name_size"])
-		draw_multiline_string(skin.font("body"), Vector2(r.position.x + 2.0, r.position.y + r.size.y * 0.42), str(e["name"]),
+		draw_multiline_string(skin.font("body"), Vector2(r.position.x + 2.0, r.position.y + r.size.y * 0.42), slot_label(e, it["short_names"]),
 				HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 4.0, name_s, 2, skin.color("text"))
+		for n in int(e["level"]) - 1:   # a level 2 / 3 stat item: one pip per level above the first, in the slot's top right corner
+			var pip := float(it["pip_px"])
+			draw_rect(Rect2(r.end.x - float(it["pip_inset_px"]) - pip - float(n) * (pip + float(it["pip_gap_px"])), r.position.y + float(it["pip_inset_px"]), pip, pip),
+					skin.color("text"))
 		var left := maxf(float(e["cooldown_left_s"]) - since_poll, 0.0)
 		if bool(e["active"]):
 			draw_rect(r.grow(-2.0), skin.color("text"), false, float(it["active_line_px"]))
@@ -744,7 +756,7 @@ func _draw_item(k: int, r: Rect2) -> void:
 		if int(e["count"]) > 1:
 			put(self, "numbers", Vector2(r.end.x - 26.0, r.end.y - 5.0), "x%d" % int(e["count"]), int(it["count_size"]), skin.color("text"),
 					HORIZONTAL_ALIGNMENT_RIGHT, 22.0)
-		if bool(e["passive"]):
+		if bool(e["passive"]) and str(e["kind"]) != ItemDef.KIND_STAT:   # a stat item has no state to tag; its pips and the Alt panel say the rest
 			put(self, "label", Vector2(r.position.x + 3.0, r.end.y - 5.0), str(_cfg["on_text"] if bool(e["active"]) else _cfg["passive_text"]),
 					int(it["tag_size"]), skin.color("text"), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 6.0)
 		elif k == _repair_slot:

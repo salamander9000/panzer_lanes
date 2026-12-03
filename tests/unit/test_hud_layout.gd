@@ -249,7 +249,7 @@ func test_event_feed_redraws_only_on_a_new_line_or_a_fade_step() -> void:
 
 func _cluster(m: Match) -> TankCluster:
 	var c := TankCluster.new()
-	c.setup(_db.view("hud"), {"Q": "Q", "E": "E"}, ["1", "2", "3", "4"], _layout, _skin())
+	c.setup(_db.view("hud"), {"Q": "Q", "E": "E"}, ["1", "2", "3", "4", "5", "6"], _layout, _skin())
 	c.bind(m, 0)
 	return c
 
@@ -330,6 +330,85 @@ func test_cluster_slot_count_follows_the_inventory() -> void:
 	var duel := _cluster(_match(false))
 	assert_eq((duel._lay["items"] as Array).size(), 0, "no economy, no item section")
 	duel.free()
+
+
+func _carry(m: Match, slot: int, id: String, count: int = 1) -> void:
+	var e := m.state.tanks[0].econ
+	e.slot_item[slot] = id
+	e.slot_count[slot] = count
+
+
+func test_cluster_shows_six_slots_with_stat_items_and_redraws_when_one_changes() -> void:
+	var m := _match()
+	var c := _cluster(m)
+	c.tick(0.1)
+	assert_eq(c._inv.size(), 6)
+	assert_eq((c._lay["items"] as Array).size(), 6)
+	var n := c.redraws
+	_carry(m, 0, "sandbags")
+	_carry(m, 5, "spall_liners_2")
+	c.tick(0.1)
+	assert_eq(c._inv[0]["item"], "sandbags")
+	assert_eq(c._inv[5]["level"], 2)
+	assert_eq(c.redraws, n + 1, "two new items = one redraw")
+	_carry(m, 5, "spall_liners_3")
+	c.tick(0.1)
+	assert_eq(c.redraws, n + 2, "a level change redraws (the pips)")
+	c.tick(0.1)
+	assert_eq(c.redraws, n + 2, "a stat item has no cooldown: nothing animates")
+	c.free()
+
+
+func test_item_slot_label_uses_the_short_name_of_the_base_item() -> void:
+	var short: Dictionary = _layout["cluster"]["items"]["short_names"]
+	assert_eq(TankCluster.slot_label({"item": "sandbags", "level": 1, "name": "Sandbags"}, short), "Sandbags")
+	assert_eq(TankCluster.slot_label({"item": "spall_liners_3", "level": 3, "name": "Spall liners III"}, short), "Spall", "a level item: the base id's label")
+	assert_eq(TankCluster.slot_label({"item": "tank_hunter_rounds", "level": 1, "name": "Tank hunter's rounds"}, short), "Hunter")
+	assert_eq(TankCluster.slot_label({"item": "repair_kit", "level": 0, "name": "Repair kit"}, short), "Repair kit", "no short name: the item's name")
+	var items: Dictionary = _db.items()["items"]
+	for id: String in short:
+		assert_true(items.has(id), "short name of an item that exists: %s" % id)
+	for id: String in items:
+		if str(items[id].get("kind", "")) == "stat" and not items[id].has("from"):
+			assert_true(short.has(id), "%s has a short label for its slot" % id)
+	assert_true(int(_layout["cluster"]["items"]["max_slots"]) >= int(_db.items()["slots"]), "the cluster has room for every slot the data gives")
+
+
+func test_cluster_hp_and_stats_read_the_modified_tank() -> void:
+	var m := _match()
+	var t := m.state.tanks[0]
+	var c := _cluster(m)
+	c.tick(0.1)
+	var hp0 := c._max_hp
+	var key0 := c._stats_key
+	t.econ.gold = 5000
+	m.step({0: EconomyTestUtil.shop_cmd("buy_item", "", "sandbags")})
+	m.step({0: EconomyTestUtil.shop_cmd("buy_item", "", "capped_shot")})
+	m.step({})
+	c.tick(0.1)
+	assert_eq(c._max_hp, hp0 + 60, "the HP bar's maximum follows the sandbags")
+	assert_ne(c._stats_key, key0, "the PEN readout follows the capped shot")
+	c.free()
+
+
+func test_alt_panel_lists_the_summed_item_bonus() -> void:
+	var m := _match()
+	_carry(m, 0, "sandbags")
+	_carry(m, 1, "reinforced_hull")
+	_carry(m, 2, "ready_rack")
+	var alt := AltPanel.new()
+	alt.setup(_db.view("hud"), _layout, _skin())
+	alt.bind(m, 0)
+	alt.set_shown(true)
+	assert_eq(alt._bonus, ["+60 HP", "+10 % HP", "reload -6 %"] as Array[String])
+	_carry(m, 1, "")
+	alt._poll()
+	assert_eq(alt._bonus, ["+60 HP", "reload -6 %"] as Array[String], "a sold item leaves the list")
+	var nomatch := _match(false)
+	alt.bind(nomatch, 0)
+	alt._poll()
+	assert_eq(alt._bonus, [] as Array[String], "no economy, no section")
+	alt.free()
 
 
 func test_top_strip_redraws_when_the_clock_or_the_score_changes() -> void:
