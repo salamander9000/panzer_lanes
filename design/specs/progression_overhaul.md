@@ -1070,7 +1070,13 @@ Draft by the implementer; the UI and the bots' item plans are separate tasks. Th
   count as done) is the one worked on; the bot buys it when `Shop.check` allows it and the gold above `reserve_gold` pays `Shop.price`, else the cheapest affordable missing part (component,
   lower level; recursive), else it waits (later goals do not jump the queue); a goal refused for another reason (`slots_full`) is skipped. Items stay behind the tank and the upgrades in
   `next_action`. Tests: `tests/sim/test_bot_stat_items.gd`.
-- **Left**: item key slots 5-6 (`controls.json item_keys` still lists 4 keys), the shop UI of the Items tab, the four ricochet items.
+- **UI** (part B): shop Items tab (`shop_panel.gd` `_rebuild_items_page` / `_update_items`, helpers in `shop_model.gd`: `item_sections`, `effect_text`, `item_state`, ...): one row per
+  recipe (part + part -> combined -> level II), the parts without a recipe by stat, the Spall liners chain, consumables, then the inventory (six cells, click sells, value shown).
+  Effect text comes from `stats` with templates in `data/view/hud.json shop.items`; the footer shows what this tank pays now ("650 gold, uses Sandbags"), "in slot N", "higher level owned",
+  "slots full", "need N more". HUD: six cluster slots with short names (`hud_layout.json cluster.items.short_names`) and level pips; the Alt overlay has an "ITEM BONUSES" section (plain
+  sum per stat, before caps); the HP bar, the stat strip and the enemy Alt plate read the composed def, so they show the boosted values. `controls.json item_keys` 1-6; pressing a stat
+  item's key is silent (`item_refused.passive` is ""; this also silences the old Binoculars toast). Tests: `tests/unit/test_shop_items_view.gd`, `test_hud_layout.gd`, `test_shop_view.gd`.
+- **Left**: the four ricochet items (`ricochet-chance`); the bots' item rule (see the fix round); B286-B289.
 
 #### Step 3 fix round (2026-12-03)
 

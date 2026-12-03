@@ -108,7 +108,7 @@ ambush) and E for the tank (e.g. the vision-port shot that blinds the target) ([
   XP** comes separately, from fighting.
 - **Bounty** of a tank grows with what it is worth (tank + upgrades), so killing the rich player pays for a comeback.
 - **Spend** at your HQ: a **new tank** (any tier, gold and caps permitting), **upgrades** for the current tank (guns,
-  armour kit, engine), **inventory items** (6 shared slots: stat items with flat or percent bonuses that combine into bigger items, plus consumables; [ADR 0040](decisions/0040-stat-items-and-recipes.md), proposed). Earlier tanks and their upgrades stay yours: switch back at the HQ
+  armour kit, engine), **inventory items** (6 shared slots: stat items with flat or percent bonuses that combine into bigger items, plus consumables; [ADR 0040](decisions/0040-stat-items-and-recipes.md); built 2026-12-03: 11 components, 3 recipes with a level II, the three-level Spall liners (-10 / -20 / -30 % damage taken), caps per stat, sold at half price, they stay with you and count toward your bounty; the ricochet items follow with the ricochet chance, [as built](specs/progression_overhaul.md#step-3-match-items-sim-2026-12-03)). Earlier tanks and their upgrades stay yours: switch back at the HQ
   for free, no refunds ([ADR 0036](decisions/0036-match-economy-and-shop.md)); the crew carries over.
 - Death: respawn at the HQ after a timer that grows with the match clock; you keep tank, upgrades, crew and items. Your HQ heals you like a fountain ([ADR 0042](decisions/0042-match-pacing-respawn-super-waves-fountain.md)).
 

@@ -1,5 +1,7 @@
 # 0040. Stat items with flat and percent bonuses, recipes, 6 shared slots
-- Status: Accepted with the changes of [ADR 0050](0050-progression-overhaul.md) (optics item, recipes; David 2026-12-03)
+- Status: Accepted with the changes of [ADR 0050](0050-progression-overhaul.md) (optics item, recipes; David 2026-12-03).
+  Built 2026-12-03 (`match-items`, [as built](../specs/progression_overhaul.md#step-3-match-items-sim-2026-12-03)); differs in small points: a stat item is held at most once, a
+  lower level is refused while a higher one is carried, a level replaces the lower level's bonus, no actives on combined items yet (the "small extra" is a third stat), no aim-spread item
 - Date: 2026-12-01
 - Decided by: David + architect
 - Area: game
