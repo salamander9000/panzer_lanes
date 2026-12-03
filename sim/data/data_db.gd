@@ -3040,19 +3040,19 @@ func _check_gun_rules(d: Dictionary, rel: String) -> void:
 		var firable := false
 		for id: String in a:
 			var kind := _round_kind(id, a[id])
-			if kind == "ap" or kind == "heat" or (kind == "he" and (a[id] as Dictionary).has("pen_mm")):
+			if _round_fires(kind, a[id]):
 				firable = true
 		if not firable:
 			_err(rel, "ammo", "needs at least one of ap / heat / he (a round of that kind; an he needs pen_mm: he alone without penetration is not enough)")
 		var default_ammo: Variant = d.get("default_ammo")
 		if default_ammo is String:
 			if not a.has(default_ammo):
-				_err(rel, "default_ammo", "'%s' is not an ammo kind of this gun (no round with that id; ammo has: %s)" % [default_ammo, ", ".join(a.keys())])
+				_err(rel, "default_ammo", "'%s' is not a round of this gun (ammo has: %s)" % [default_ammo, ", ".join(a.keys())])
 			else:
 				var kind := _round_kind(default_ammo, a[default_ammo])
 				if not DEFAULT_AMMO_KINDS.has(kind):
-					_err(rel, "default_ammo", "round '%s' has no kind (ap, heat or he)" % default_ammo)
-				elif kind == "he" and not (a[default_ammo] as Dictionary).has("pen_mm"):
+					_err(rel, "default_ammo", "round '%s' has no kind (ap, heat or he) or is not an object" % default_ammo)
+				elif not _round_fires(kind, a[default_ammo]):
 					_err(rel, "default_ammo", "'%s' needs pen_mm to be fired (kind he)" % default_ammo)
 		elif not d.has("default_ammo") and not a.has("ap"):
 			_err(rel, "default_ammo", "required when the gun has no ap ammo")
@@ -3162,6 +3162,7 @@ func _check_sim_rules(d: Dictionary, rel: String) -> void:
 ## are checked by [method _check_upgrade_references].
 func _check_tank_upgrades(d: Dictionary, rel: String) -> void:
 	_check_hull_steps(d, rel)
+	_check_one_upgrade_slot(d, rel)
 	if d.get("configurations") != null:
 		_check_tank_configurations(d, rel)
 		return
@@ -3391,11 +3392,18 @@ const _GUN_LINE_EXTRA: Dictionary = {"xp?": "int+", "fee?": "int0", "slot?": "en
 ## Kind of round [param id] with data [param r]: its `kind` when valid, else the one implied by the id (`ap` / `he` /
 ## `heat` = themselves, `apcr` = ap); "" when there is none (any other id needs a `kind`).
 static func _round_kind(id: String, r: Variant) -> String:
+	if not (r is Dictionary):
+		return ""   # a round that is not an object is reported by _check_gun_ammo
 	if r is Dictionary and (r as Dictionary).get("kind") is String and DEFAULT_AMMO_KINDS.has((r as Dictionary)["kind"]):
 		return (r as Dictionary)["kind"]
 	if r is Dictionary and (r as Dictionary).has("kind"):
 		return ""   # an invalid kind is reported by the schema check
 	return str(_ROUND_ID_KINDS.get(id, ""))
+
+
+## True when a round of [param kind] with data [param r] can be fired: kind `ap` / `heat`, or `he` with `pen_mm`.
+static func _round_fires(kind: String, r: Variant) -> bool:
+	return kind == "ap" or kind == "heat" or (kind == "he" and r is Dictionary and (r as Dictionary).has("pen_mm"))
 
 
 ## `ammo` of a gun file: round id (snake case) -> round (types, [constant _ROUND_SCHEMA]). `pen_mm` is required unless the
@@ -3409,6 +3417,9 @@ func _check_gun_ammo(ammo: Variant, rel: String) -> void:
 		var path := "ammo." + id
 		if not _is_snake_id(id):
 			_err(rel, path, "round ids are lowercase snake case")
+		if id == "smoke":
+			_err(rel, path, "round id 'smoke' is reserved (the smoke shell ability's shell)")
+			continue
 		var r: Variant = ammo[id]
 		if not (r is Dictionary):
 			_err(rel, path, "expected an object, got %s" % _describe(r))
@@ -3459,6 +3470,8 @@ func _check_hull_steps(d: Dictionary, rel: String) -> void:
 		for key: String in s:
 			if i == 0 and (key == "xp" or key == "fee"):
 				_err(rel, "%s.%s" % [path, key], "the first hull step is fitted on purchase and costs nothing")
+			elif i == 0 and (key == "armour" or key == "hp" or key == "mobility"):
+				_err(rel, "%s.%s" % [path, key], "the first hull step is the family's own armour / hp / mobility (set them at the top level)")
 			elif not schema.has(key) and not schema.has(key + "?") and not _HULL_STEP_FREE_KEYS.has(key):
 				_err(rel, "%s.%s" % [path, key], "unknown hull step key")
 		var id: Variant = s.get("id")
@@ -3478,6 +3491,36 @@ func _check_hull_steps(d: Dictionary, rel: String) -> void:
 			_check_known_keys(shape.get("turret"), ["length_m", "width_m", "height_m", "pivot_offset_m", "ring_height_m", "box_offset_m"], rel, path + ".shape.turret")
 			_check_known_keys(shape.get("muzzle"), ["barrel_length_m", "height_m"], rel, path + ".shape.muzzle")
 		_check_model_block(s.get("model"), rel, path + ".model")
+
+
+## A tank has at most one `slot: "upgrade"`, counted over its built configurations and the gun-line entries of all of them (and the
+## legacy `upgrades.guns`); the error names the first.
+func _check_one_upgrade_slot(d: Dictionary, rel: String) -> void:
+	var paths: Array[String] = []
+	var configs: Variant = d.get("configurations")
+	if configs is Array:
+		for i in (configs as Array).size():
+			var c: Variant = configs[i]
+			if not (c is Dictionary) or TankConfigs.is_planned(c):
+				continue
+			var path := "configurations[%d]" % i
+			if c.get("slot") == "upgrade":
+				paths.append(path)
+			paths.append_array(_upgrade_slot_paths(c.get("guns"), path + ".guns"))
+	elif d.get("upgrades") is Dictionary:
+		paths.append_array(_upgrade_slot_paths((d["upgrades"] as Dictionary).get("guns"), "upgrades.guns"))
+	for k in range(1, paths.size()):
+		_err(rel, paths[k] + ".slot", "a tank has at most one 'upgrade' slot (the first is %s.slot)" % paths[0])
+
+
+func _upgrade_slot_paths(list: Variant, base: String) -> Array[String]:
+	var out: Array[String] = []
+	if list is Array:
+		for j in (list as Array).size():
+			var e: Variant = list[j]
+			if e is Dictionary and e.get("slot") == "upgrade":
+				out.append("%s[%d]" % [base, j])
+	return out
 
 
 ## The cost keys of a gun-line entry or built configuration [param e] (types: the schemas): `xp` and `fee` come together; the
@@ -3556,6 +3599,8 @@ func _check_entry_ammo_refs(e: Variant, rel: String, path: String) -> void:
 			_err(rel, "%s.ammo[%d].id" % [path, j], "'%s' is not a round of gun '%s' (rounds: %s)" % [id, gun_id, ", ".join((rounds as Dictionary).keys())])
 		elif id == default_round:
 			_err(rel, "%s.ammo[%d].id" % [path, j], "'%s' is the default round of gun '%s' (loaded and free, not an unlock)" % [id, gun_id])
+		elif not _round_fires(_round_kind(id, rounds[id]), rounds[id]):
+			_err(rel, "%s.ammo[%d].id" % [path, j], "round '%s' of gun '%s' cannot be fired (kind ap / heat, or he with pen_mm)" % [id, gun_id])
 
 
 ## A planned configuration (tank file or roster family): `id`, `name`, `role` required; `abilities.E`, `labels`, `note`

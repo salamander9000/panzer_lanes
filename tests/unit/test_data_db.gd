@@ -1252,9 +1252,9 @@ func test_default_ammo_must_name_an_ammo_kind() -> void:
 		d["default_ammo"] = "apcr")
 	assert_eq(errors, PackedStringArray(), "apcr is an id of kind ap (progression overhaul): a valid default round")
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["default_ammo"] = "ap")
-	_assert_error(errors, [GUN_HEAT + ": default_ammo: 'ap' is not an ammo kind of this gun"])
+	_assert_error(errors, [GUN_HEAT + ": default_ammo: 'ap' is not a round of this gun"])
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d["default_ammo"] = "")
-	_assert_error(errors, [GUN_HEAT + ": default_ammo: '' is not an ammo kind of this gun"])
+	_assert_error(errors, [GUN_HEAT + ": default_ammo: '' is not a round of this gun"])
 	errors = _load_mutated(GUN_HEAT, func(d: Dictionary) -> void: d.erase("default_ammo"))
 	_assert_error(errors, [GUN_HEAT + ": default_ammo: required when the gun has no ap ammo"])
 	# (the pen table is cut to one key: JSON.stringify sorts keys as strings, which would scramble "50" and "150")
@@ -1275,7 +1275,7 @@ func test_default_ammo_must_name_an_ammo_kind() -> void:
 	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
 		d["ammo"]["ap"]["pen_mm"] = 100
 		d["default_ammo"] = "heat")
-	_assert_error(errors, [GUN_A + ": default_ammo: 'heat' is not an ammo kind"])
+	_assert_error(errors, [GUN_A + ": default_ammo: 'heat' is not a round of this gun"])
 	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
 		d["ammo"]["ap"]["pen_mm"] = 100
 		d.erase("default_ammo"))

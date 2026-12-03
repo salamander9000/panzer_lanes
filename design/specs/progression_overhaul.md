@@ -40,7 +40,7 @@ tank class that bigger guns reduce.
   per tank, not a threshold). "Mainly you need to unlock it": the gold fee is small (8-40 % of the tank price per step).
 - **Selling a tank** (new): at the HQ, sell an owned tank that is not the one you are in, for **60 %** of its price plus
   60 % of every gold fee paid on it. Its XP and upgrades are lost. You cannot sell your last tank. A free tier 0
-  starter sells for 60 % of its fees only.
+  starter counts as 600 gold (`economy.json free_tank_price`), so it sells for 60 % of 600 + its fees.
 - **Bounty worth** = tank price + fees paid on that tank (+ items, as ADR 0040 says).
 
 ### 2. The upgrade tree of a tank
@@ -266,9 +266,9 @@ values there; step 1 normally carries no stats of its own).
 | `name` (req) | str | shown in the shop ("Ausf. G, bolted 30 mm") |
 | `tag` (req) | provenance tag | real / prototype / field_mod / invented |
 | `xp`, `fee` | int >= 1, int >= 0 | **required on steps 2+, forbidden on step 1** (it costs nothing): XP of this tank spent + gold paid, in one shop action |
-| `armour` | full armour block (`front` / `side` / `rear` `{mm, slope_deg}`, `roof_mm`) | replaces the family's armour; absent = the family's |
-| `hp` | int >= 1 | replaces the family's `hp`; absent = the family's |
-| `mobility` | `{speed_mult?, accel_mult?, turn_mult?, traverse_mult?}`, each > 0 | multipliers on the family's mobility (the heavier real vehicle's speed penalty, the old kits' Schürzen cost) |
+| `armour` | full armour block (`front` / `side` / `rear` `{mm, slope_deg}`, `roof_mm`) | **steps 2+ only** (step 1 is the family's own top-level fields: the validator refuses `armour` / `hp` / `mobility` on it); replaces the family's armour; absent = the family's |
+| `hp` | int >= 1 | steps 2+ only; replaces the family's `hp`; absent = the family's |
+| `mobility` | `{speed_mult?, accel_mult?, turn_mult?, traverse_mult?}`, each > 0 | steps 2+ only; multipliers on the family's mobility (the heavier real vehicle's speed penalty, the old kits' Schürzen cost) |
 | `shape` | `{hull?, turret?, muzzle?}` partial overrides (keys as a configuration's `shape`) | Schürzen hull width, a new nose |
 | `model` | `{hull?: str\|null, turret?: str\|null}` | model variant names (view only) |
 | `model_parts` | strs | parts of the variants glb shown with this step (the old kits' `model_parts`) |
@@ -288,9 +288,10 @@ that changes E, ADR 0026):
 | Key | Type | Meaning |
 |---|---|---|
 | `xp`, `fee` | int >= 1, int >= 0 | unlock cost on this tank; always both or neither; **never on a stock entry / the stock configuration** (fitted on purchase); in a tree tank required on every other entry and configuration. The cost of a configuration sits on the configuration, its own stock gun entry stays free |
-| `slot` | `stock` \| `upgrade` \| `option` | the shop's tree: `stock` (only on the stock entry / configuration), `upgrade` (the tank's own next gun), `option` (sidegrades); absent = `stock` on stock entries, else `option` |
+| `slot` | `stock` \| `upgrade` \| `option` | the shop's tree: `stock` (only on the stock entry / configuration), `upgrade` (the tank's own next gun; **at most one per tank**, counted over its configurations and all their gun-line entries), `option` (sidegrades); absent = `stock` on stock entries, else `option` |
 | `tag` | provenance tag | |
-| `ammo` (entries only) | array of `{id, xp, fee}` | the rounds this tank can unlock for this gun, in shop order; `id` is a round of the gun file, never its default round (that one is loaded and free); no duplicates; `xp` int >= 1, `fee` int >= 0 both required |
+| `reload_mult` (configurations only) | float > 0 | overrides the family's `reload_mult` for this configuration (absent = the family's) |
+| `ammo` (entries only) | array of `{id, xp, fee}` | the rounds this tank can unlock for this gun, in shop order; `id` is a **firable** round of the gun file (kind `ap` / `heat`, or `he` with `pen_mm`), never its default round (that one is loaded and free); no duplicates; `xp` int >= 1, `fee` int >= 0 both required |
 
 `price` stays required and valid until the flip (`tu-content` sets non-stock prices to the fee; `tu-sim` stops reading
 it). `requires` keeps its meaning (an entry of the same line; loops are errors). An entry with no `ammo` = only the
@@ -303,7 +304,7 @@ default round on this tank. Ammunition costs live on the tank because they scale
 
 | Key | Type | Meaning |
 |---|---|---|
-| (the id) | snake case | `ap`, `he`, `heat` and `apcr` are today's ids; new ids such as `apds`, `apc`, `ap_tungsten` |
+| (the id) | snake case | `ap`, `he`, `heat` and `apcr` are today's ids; new ids such as `apds`, `apc`, `ap_tungsten`; **`smoke` is reserved** (the smoke-shell ability's `shell.ammo`) |
 | `kind` | `ap` \| `he` \| `heat` | what `Armour.resolve` keys on (`he` never ricochets and splashes, `heat` uses its own ricochet angle, `ap` the rest). Absent = the id when the id is `ap` / `he` / `heat`; `apcr` = `ap` (tungsten / HVAP rounds behave as AP, as today); **required for any other id**; an id that is a kind name cannot have another kind |
 | `pen_mm` | float > 0 | flat penetration (ADR 0045). A round without it cannot be fired (`he` without it, as today) |
 | `damage_mult` | float > 0 | damage = the gun's `damage` x this (kept as a multiplier: one gun damage to tune, items that add damage % reach every round; the converter writes `round(draft round damage / gun damage, 3)`) |
@@ -320,7 +321,7 @@ keeps that id for tungsten / HVAP rounds, so the HVAP ability works on every gun
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `tier_unlock_min` | as today | absent or all zeros = no tier timers | now optional |
+| `tier_unlock_min` | as today | absent or all zeros = no tier timers | optional in the validator; **the sim still needs it until `tu-sim`** (`EconomyRules.from_db` reads it, an empty list locks every tier) |
 | `tank_sell_frac` | 0..1 | absent = tanks cannot be sold | sell an owned, not active, not last tank for `floor(frac x (price + fees paid on it))` |
 | `free_tank_price` | int >= 0 | 0 | the price a tier 0 starter (price 0) counts as for selling and bounty worth (600); fees are already in the data |
 
@@ -827,3 +828,39 @@ them from `res://data`:
   tests before this step; after it only `test_pinned_match_hash` fails there (by design).
 - The sandbox tests reach the duel scene's private `_db` after `_ready` to use the snapshot (`duel.gd` loads
   `res://data` itself); see B268.
+
+### Step 1a `tu-schema` (2026-12-03)
+
+- **Schema and validator:** the keys of [Data schema](#data-schema) in `sim/data/data_db.gd` (one helper block after
+  `_check_configuration`; round checks in the reference pass), reference tables in `data/README.md`, the reasons in
+  [ADR 0053](../decisions/0053-tank-upgrade-tree-data-form.md). Live `data/` unchanged; `tests/fixtures/data_snapshot/`
+  unchanged (no key became required). Extra rules beyond the first draft of the section: step 1 carries no armour / hp /
+  mobility, at most one `upgrade` slot per tank, an unlockable round must be firable, round id `smoke` is reserved.
+- **Fixture:** `tests/fixtures/data_valid/tanks/allies/test_tree.json` (not in a roster) + a second AP round
+  `ap_tungsten` on `guns/test_gun_a.json`; tests in `tests/unit/test_data_upgrade_tree.gd` (one per error).
+- **Converter** `tools/progression_convert.py` (`python3 tools/progression_convert.py [--in data] [--out
+  out/progression_data] [--keep-kits] [--in-place] [--self-test]`; tests `python3 tools/progression_convert_test.py`,
+  not part of `tools/test.sh`). Writes a full copy of the input with the draft numbers: gun damage / reload / magazine /
+  default round / unlockable rounds (ids `apcr` for tungsten and HVAP, `apds`, `apc`, `ap_hv`, `heat`; the short 7.5 cm
+  defaults to a new `he` round), three new gun files from templates with the historian's figures (`qf17`, `flak43_37`,
+  `kwk38_l55_20_luchs`), per tank `price`, `reload_mult`, `hulls` (`hull_1..3`; step 1's armour / hp written to the top
+  level; `mm = round(effective x cos(slope))`; the two roof kits 20 mm; kit `model_parts` / `shape` / `model` / speed
+  multipliers on the steps the draft marks `have`, accumulated), gun lines (xp / fee / slot / tag, `price` = fee; new
+  guns enter the stock configuration's line; a new stock gun demotes the old one to the upgrade; the Luchs' stock gun is
+  replaced; Sherman `gun_76` E -> `stabilizer`), the economy (no `tier_unlock_min`, `tank_sell_frac` 0.6,
+  `free_tank_price` 600, passive 1 / s, wave gold x3.5, bounty x2.2; skipped when `tank_sell_frac` is already set) and
+  removes `upgrades.kits` / `engines` (unless `--keep-kits`). Keeps every key it does not own, idempotent, only clears
+  an output dir it created (marker `.progression_convert`), writes `data/` only with `--in-place`. Its report
+  `CONVERT_REPORT.md` lists the model stand-ins (21), what to check by hand (stale configuration names / notes /
+  muzzles after a stock-gun change, stale `pen_mm_table_ref`) and what it does not do. Output validated green
+  (108 files); `pz4h` and `kwk40_l43` untouched.
+- **Left for the next tasks:** `tu-sim`: map round id -> kind before `Armour.resolve` and every `== "he"` / `"heat"`
+  check (`duel_bot`, `shot_preview`, HUD, `tank_stats`, `sandbox_settings`); `GunDef` reads `kind` / `name`; a missing
+  hull-step key falls back to the family (step 1), not the step before; `tier_unlock_min` absent must mean no timers;
+  stop reading gun-line `price`; the HVAP E ability reads round `apcr`, which is now a paid unlock on the 76 / 90 mm
+  (Pershing keeps E `hvap`: decide whether the ability needs the round owned). `tu-view-bots`: the `upgrade` slot is a
+  configuration on some tanks (Sherman 76) and a gun entry on others (Pz III 5 cm); bot plans' non-stock `config`
+  steps need XP after the flip: rewrite them as `gun` pins + `shop.upgrades` kinds. `tu-content`: run the converter,
+  work through `CONVERT_REPORT.md` (stand-ins to BUGS, stale names / notes / muzzles, `ai/builds.json`,
+  `view/duel.json default_loadouts`, the short 7.5 cm's flatter arc, the words-only speed penalties of the Brummbär
+  and Churchill VII hulls), retire the kit / engine files, re-pin `PINNED_HASH`.

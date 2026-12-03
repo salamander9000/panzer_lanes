@@ -269,7 +269,9 @@ func test_gun_entry_slots() -> void:
 	_assert_error(_tree(func(d: Dictionary) -> void: _gun_line(d)[0]["slot"] = "upgrade"), [TREE + ": configurations[0].guns[0].slot", "the stock entry's slot is 'stock'"])
 	_assert_error(_tree(func(d: Dictionary) -> void: _gun_line(d)[1]["slot"] = "stock"), [TREE + ": configurations[0].guns[1].slot", "'stock' is the slot of the stock entry only"])
 	_assert_error(_tree(func(d: Dictionary) -> void: _gun_line(d)[1]["slot"] = "bonus"), [TREE + ": configurations[0].guns[1].slot: 'bonus' is not one of stock, upgrade, option"])
-	_assert_clean(_tree(func(d: Dictionary) -> void: _gun_line(d)[1]["slot"] = "upgrade"))
+	_assert_clean(_tree(func(d: Dictionary) -> void:
+		_gun_line(d)[1]["slot"] = "upgrade"
+		d["configurations"][1]["slot"] = "option"))
 	_assert_clean(_tree(func(d: Dictionary) -> void: _gun_line(d)[1].erase("slot")), "slot is optional")
 
 
@@ -408,7 +410,7 @@ func test_an_he_round_without_pen_mm_is_legal_but_cannot_be_the_only_or_default_
 
 func test_default_ammo_is_the_id_of_a_round() -> void:
 	_assert_error(_load_mutated(GUN_A, func(d: Dictionary) -> void: d["default_ammo"] = "apds"),
-		[GUN_A + ": default_ammo: 'apds' is not an ammo kind of this gun", "ammo has: ap, ap_tungsten, he"])
+		[GUN_A + ": default_ammo: 'apds' is not a round of this gun", "ammo has: ap, ap_tungsten, he"])
 	_assert_clean(_load_mutated_many({
 		GUN_A: func(d: Dictionary) -> void: d["default_ammo"] = "ap_tungsten",
 		TREE: func(d: Dictionary) -> void: _gun_line(d)[0]["ammo"][0]["id"] = "ap"}), "a custom round may be the default")
@@ -490,3 +492,61 @@ func test_a_plan_step_gun_must_be_on_the_line() -> void:
 func test_a_plan_step_refuses_other_keys() -> void:
 	_assert_error(_shop(func(s: Dictionary) -> void: s["plans"]["allies"]["medium"][1] = {"family": "m4_75", "ammo": "ap"}),
 		["shop.plans.allies.medium[1].ammo: unknown key (family, config, gun)"])
+
+
+# --- review round: crash guard, step 1, one upgrade slot, firable unlocks, reserved id --------------------------
+
+func test_a_round_that_is_not_an_object_is_an_error_not_a_crash() -> void:
+	_assert_error(_load_mutated(GUN_A, func(d: Dictionary) -> void: d["ammo"]["he"] = 5), [GUN_A + ": ammo.he: expected an object"])
+	var errors := _load_mutated(GUN_A, func(d: Dictionary) -> void:
+		d["ammo"]["he"] = 5
+		d["default_ammo"] = "he")
+	_assert_error(errors, [GUN_A + ": ammo.he: expected an object"])
+	_assert_error(errors, [GUN_A + ": default_ammo", "not an object"])
+	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void:
+		d["ammo"] = {"he": 5})
+	_assert_error(errors, [GUN_A + ": ammo: needs at least one of ap / heat / he"])
+
+
+func test_the_first_hull_step_has_no_armour_hp_or_mobility_of_its_own() -> void:
+	for key in ["armour", "hp", "mobility"]:
+		var errors := _tree(func(d: Dictionary) -> void: _step(d, 0)[key] = _step(d, 1)[key])
+		_assert_error(errors, [TREE + ": hulls[0]." + key, "the first hull step is the family's own armour / hp / mobility"])
+	_assert_clean(_tree(func(d: Dictionary) -> void:
+		_step(d, 0)["shape"] = {"hull": {"width_m": 2.9}}
+		_step(d, 0)["model"] = {"hull": "early"}
+		_step(d, 0)["model_parts"] = ["hull"]), "shape, model and model_parts stay allowed on step 1")
+
+
+func test_a_tank_has_at_most_one_upgrade_slot() -> void:
+	# the fixture's configuration gun_heat is the one: a gun entry or a second configuration may not be another
+	var errors := _tree(func(d: Dictionary) -> void: _gun_line(d)[1]["slot"] = "upgrade")
+	_assert_error(errors, [TREE + ": configurations[1].slot", "at most one 'upgrade' slot", "configurations[0].guns[1].slot"])
+	errors = _tree(func(d: Dictionary) -> void:
+		_gun_line(d)[1]["slot"] = "upgrade"
+		d["configurations"][1]["slot"] = "option")
+	_assert_clean(errors, "one upgrade slot is fine, wherever it is")
+	errors = _tree(func(d: Dictionary) -> void:
+		d["configurations"][1]["slot"] = "option"
+		_gun_line(d)[1]["slot"] = "upgrade"
+		d["configurations"][1]["guns"].append({"gun": "test_gun_b", "price": 10, "xp": 1, "fee": 1, "slot": "upgrade"}))
+	_assert_error(errors, [TREE + ": configurations[1].guns[1].slot", "at most one 'upgrade' slot", "configurations[0].guns[1].slot"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void:
+		d["upgrades"]["guns"][1]["slot"] = "upgrade"
+		d["upgrades"]["guns"][2]["slot"] = "upgrade")
+	_assert_error(errors, [PZ + ": upgrades.guns[2].slot", "at most one 'upgrade' slot", "upgrades.guns[1].slot"])
+
+
+func test_an_ammo_unlock_must_name_a_firable_round() -> void:
+	var errors := _load_mutated_many({
+		GUN_A: func(d: Dictionary) -> void: d["ammo"]["he"].erase("pen_mm"),
+		TREE: func(d: Dictionary) -> void: _gun_line(d)[0]["ammo"].append({"id": "he", "xp": 5, "fee": 5})})
+	_assert_error(errors, [TREE + ": configurations[0].guns[0].ammo[1].id", "round 'he' of gun 'test_gun_a' cannot be fired"])
+	errors = _load_mutated(GUN_A, func(d: Dictionary) -> void: d["ammo"]["ap_tungsten"].erase("kind"))
+	_assert_error(errors, [TREE + ": configurations[0].guns[0].ammo[0].id", "cannot be fired"])
+	_assert_clean(_tree(func(d: Dictionary) -> void: _gun_line(d)[0]["ammo"].append({"id": "he", "xp": 5, "fee": 5})), "an he with pen_mm is firable")
+
+
+func test_the_round_id_smoke_is_reserved() -> void:
+	_assert_error(_load_mutated(GUN_A, func(d: Dictionary) -> void: d["ammo"]["smoke"] = {"kind": "he", "pen_mm": 10, "damage_mult": 1.0}),
+		[GUN_A + ": ammo.smoke: round id 'smoke' is reserved"])
