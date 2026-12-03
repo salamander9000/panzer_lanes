@@ -175,7 +175,8 @@ func test_the_reserve_keeps_the_gold_of_the_next_plan_tank_once_it_is_in_reach()
 func test_a_deployed_tank_buys_nothing_and_the_bots_have_no_deploy_rule() -> void:
 	# live data on purpose: the Brummbär's Deploy and the bot ability rules are shipped data
 	var db := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:
-		files["ai/builds.json"]["shop"]["items"] = [])
+		files["ai/builds.json"]["shop"]["items"] = []
+		files["ai/builds.json"]["shop"]["stat_items"] = {})
 	assert_false((db.ai("abilities")["rules"] as Dictionary).has("deploy"), "no bot rule uses Deploy: bots never deploy")
 	var m := EconomyTestUtil.new_match(db, [[0, "brummbaer"], [1, "m4_75"]], 1, true)
 	var t := m.state.tanks[0]

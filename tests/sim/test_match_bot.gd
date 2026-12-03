@@ -22,8 +22,8 @@ extends GutTest
 ## Re-pinned 2026-12-02 (ADR 0048: wave units steer round / pass through tanks; the crew changes of the same task also moved it): was 1192445951986364458.
 ## Re-pinned 2026-12-03 (ADR 0052: face damage 100 / 120 / 150 %, depots do not heal, bots heal at the HQ): was -8807847427141650324.
 ## Re-pinned 2026-12-03 (match-items: the live data has 6 inventory slots, the slot list is hashed): was 537107773170766188.
-## Re-pinned 2026-12-03 (tu-flip: the data flipped to the upgrade trees and the draft numbers): was -9199138395688246768.
-const PINNED_HASH: int = -9199138395688246768
+## Re-pinned 2026-12-03 (tu-flip: the data flipped to the upgrade trees and the draft numbers, bots buy hull / gun / round upgrades): was -9199138395688246768.
+const PINNED_HASH: int = -8700885221322307137
 
 var _db: DataDB
 ## One shared 60 s all-bot match (the slowest thing here): hash, event log text, positions after 20 s, bots.
