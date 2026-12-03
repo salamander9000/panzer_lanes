@@ -112,7 +112,7 @@ func test_the_frozen_snapshot_builds_the_typed_rules_with_their_numbers() -> voi
 	assert_eq(r.caps_for(99)["max_team_size"], 10, "bigger than every table: the last one")
 	assert_eq(int(db.map("lanes_01")["team_size"]), 5)
 	assert_eq(int(db.map("front_01")["team_size"]), 10)
-	for key in ["start_gold", "shop_radius_m", "tier_unlock_min", "wave_share_radius_m", "wave_gold", "bounty_base", "bounty_worth_mult",
+	for key in ["start_gold", "shop_radius_m", "wave_share_radius_m", "wave_gold", "bounty_base", "bounty_worth_mult",
 			"assist_window_s", "assist_share", "depot_income", "depot_tick_s", "passive", "caps", "free_below_tier"]:
 		assert_true((db.economy()["estimated"] as Array).has(key), "%s is marked estimated" % key)
 

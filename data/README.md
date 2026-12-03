@@ -354,7 +354,7 @@ Optional files: a data dir without them runs match mode with no economy. Both ar
 |---|---|---|
 | `start_gold` | int >= 0 | gold of every tank at tick 0 |
 | `shop_radius_m` | float > 0 | a living tank this close (m) to its own team's `hq` objective point can use the shop (`<=`) |
-| `tier_unlock_min` | 6 numbers, non-decreasing, first 0 | match minute at which tier 0..5 can be bought; **optional** since the progression overhaul (absent = no tier timers; checked when present) |
+| `tier_unlock_min` | 6 numbers, non-decreasing, first 0 | match minute at which tier 0..5 can be bought; **optional** since the progression overhaul (absent = no tier timers; checked when present); the live data leaves it out since `timers-off` (2026-12-03) |
 | `tank_sell_frac` | float 0..1 | optional: an owned, not active, not last tank sells for `floor(frac x (price + fees paid))`; absent = tanks cannot be sold ([spec](../design/specs/progression_overhaul.md#data-schema); the sim reads it from step 1c on) |
 | `free_tank_price` | int >= 0 | optional (default 0): the price a price-0 starter counts as for the bounty worth (not for the sale: a free starter sells for its fees only) |
 | `wave_share_radius_m` | float > 0 | an enemy wave unit / structure destroyed pays its gold, split (rounded down) among the living tanks of the killing side within this distance of where it died (live 60 m, about the 50 m sight, ADR 0045) |

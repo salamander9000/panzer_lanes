@@ -393,12 +393,33 @@ func test_tier_unlock_notice_comes_with_the_clock() -> void:
 	var toasts: Array[String] = []
 	hud.toast_requested.connect(func(t: String) -> void: toasts.append(t))
 	var m: Match = duel._match
+	m.state.economy.tier_timers = true   # the live data has no timers since task timers-off: the test brings its own clock
 	m.state.economy.tier_unlock_ticks[1] = 1800   # the test's own clock: tier 1 opens at tick 1800 whatever data/rules/economy.json says
 	hud.on_step([] as Array[SimEvent])
 	assert_eq(toasts, [] as Array[String], "tier 0 is open from the start: no notice")
 	m.state.tick = m.state.economy.tier_unlock_ticks[1]
 	hud.on_step([] as Array[SimEvent])
 	assert_eq(toasts, ["Tier 1 unlocked"] as Array[String], "a tier unlocking is a message (the one message slot)")
+
+
+func test_without_tier_timers_no_tier_notice_and_no_tier_countdown() -> void:
+	var duel := _fresh_duel()
+	_start_match(duel)
+	var hud: EconomyHud = duel._econ_hud
+	var toasts: Array[String] = []
+	hud.toast_requested.connect(func(t: String) -> void: toasts.append(t))
+	var m: Match = duel._match
+	assert_false(m.state.economy.tier_timers, "live data: no tier_unlock_min (ADR 0050, task timers-off)")
+	hud.on_step([] as Array[SimEvent])
+	m.state.tick = 30 * 60 * 20
+	hud.on_step([] as Array[SimEvent])
+	assert_eq(toasts, [] as Array[String], "every tier is open from the start: no 'Tier N unlocked'")
+	for tier in 6:
+		assert_true(Economy.tier_unlocked(m.state, tier), "tier %d open at once" % tier)
+	assert_true(duel._open_shop())
+	assert_eq(duel._shop._tier_labels.size(), 6)
+	for tier in duel._shop._tier_labels.size():
+		assert_eq(duel._shop._tier_labels[tier].text, "Tier %d" % tier, "no 'open' / 'unlocks in' line")
 
 
 func test_bounty_is_added_to_the_kill_feed_line() -> void:

@@ -351,6 +351,9 @@ func _update_tanks(state: MatchState, own: TankState) -> void:
 		if not first_unlock.has(int(o["tier"])):
 			first_unlock[int(o["tier"])] = float(o["unlock_in_s"])
 	for tier in _tier_labels.size():
+		if not state.economy.tier_timers:
+			_tier_labels[tier].text = "Tier %d" % tier   # no tier timers (ADR 0050): no "open" / countdown line
+			continue
 		var left := float(first_unlock.get(tier, Economy.tier_unlock_in_s(state, tier)))
 		_tier_labels[tier].text = "Tier %d\n%s" % [tier, ("open" if left <= 0.0 else str(reasons["tier_locked"]) % ShopModel.mmss(left))]
 

@@ -80,6 +80,8 @@ func on_step(events: Array[SimEvent]) -> void:
 				_toast(str((texts["item_refused"] as Dictionary).get(str(e.data["reason"]), "")))
 			&"item_ended":
 				_toast(str((texts["item_ended"] as Dictionary).get(str(e.data["reason"]), "")))
+	if not _match.state.economy.tier_timers:
+		return   # no tier timers (ADR 0050): every tier is open from the start, nothing to announce
 	var now := _tier_flags()
 	for tier in ShopModel.newly_unlocked(_tiers, now):
 		_toast(str((_cfg["tier_notice"] as Dictionary)["text"]) % tier)

@@ -41,7 +41,7 @@ TD 0, support 0/5, light 5; Allies TD / support 0, light / medium 5.
 
 - **Roles**: light/scout, medium, heavy, TD, support. Every role continues up the tiers where history allows. Gaps
   may be filled with variants or game-made versions (`"source": "game"`).
-- **Unlock**: `tier_unlock_min` per tier on the match clock. First guesses for a ~40 min match: 0, 4, 9, 15, 22 and
+- **Unlock** (superseded: since `timers-off`, 2026-12-03, the live data has no tier timers, every tier is open from the start, [as built](progression_overhaul.md#tier-timers-off-in-live-data-timers-off-2026-12-03)): `tier_unlock_min` per tier on the match clock. First guesses for a ~40 min match: 0, 4, 9, 15, 22 and
   30 min. Prototype matches of 15-20 min stop at tier 2-3.
 - **Price** per tank (`price`) rises steeply by tier; tier 5 is very expensive.
 
@@ -582,7 +582,7 @@ The Pershing's gun has the `apcr` ammo that the `hvap` ability reads. Every numb
 - **Pickers**: the roster picker lists built families by data, so the six are pickable in the sandbox; the skirmish Tier option is `data/view/duel.json` `skirmish.tiers`
   (Tier 3 added). The skirmish pick (`SkirmishSeats`) has no role fallback: at tier 3 each side has one medium, one heavy and one td (no light), so a team is role-mixed with
   those three and larger teams repeat them round robin.
-- **Shop**: tier 3 unlocks at `economy.json` `tier_unlock_min[3]` (12 min). **Bots**: `builds.json` `shop.plans` end with the tier 3 step per role (medium panther / comet,
+- **Shop**: tier 3 unlocks at `economy.json` `tier_unlock_min[3]` (12 min; since `timers-off` 2026-12-03 no timers: open from the start). **Bots**: `builds.json` `shop.plans` end with the tier 3 step per role (medium panther / comet,
   heavy tiger1 / pershing, td jagdpanther / m36; light has none).
 - Tests: `tests/sim/test_tier3_tanks.gd` (built, tier 3, one stock configuration and gun, apcr, shop unlock), `test_match_bot.gd`, `test_loadouts.gd`, `test_shop.gd`.
 

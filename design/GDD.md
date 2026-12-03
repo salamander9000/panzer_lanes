@@ -82,7 +82,7 @@ Tiers 0-5 from 1940 to 1945, with labelled prototypes up to ~1955 at tiers 4-5 (
 **chassis family** per tier and its **configurations** inside it (mainly guns). Conversions with their own role, such as
 the StuG III, Jagdpanzer IV, Brummbär or M10, are tanks of their own ([ADR 0026 amendment](decisions/0026-roster-families-configurations.md#amendment-2026-12-01-david-own-role-conversions-are-their-own-tanks)):
 - Everyone starts in a tier 0 light tank (Pz II or M3 Stuart).
-- At the HQ you buy **any tank of an unlocked tier, in any role**, and you may skip tiers.
+- At the HQ you buy **any tank of any tier you can afford, in any role** (no tier timers, [ADR 0050](decisions/0050-progression-overhaul.md)), and you may skip tiers.
 - Team caps per role keep the mix sane (per 5 players about 1 heavy, 1 TD, 2 medium, 1 light or support; tier 5 at
   most 1).
 
@@ -107,7 +107,7 @@ ambush) and E for the tank (e.g. the vision-port shot that blinds the target) ([
 - **Gold** from waves near you (no last-hit timing), kills and assists, depots held, a small passive income. **Crew
   XP** comes separately, from fighting.
 - **Bounty** of a tank grows with what it is worth (tank + upgrades), so killing the rich player pays for a comeback.
-- **Spend** at your HQ: a **new tank** (any unlocked tier, caps permitting), **upgrades** for the current tank (guns,
+- **Spend** at your HQ: a **new tank** (any tier, gold and caps permitting), **upgrades** for the current tank (guns,
   armour kit, engine), **inventory items** (6 shared slots: stat items with flat or percent bonuses that combine into bigger items, plus consumables; [ADR 0040](decisions/0040-stat-items-and-recipes.md), proposed). Earlier tanks and their upgrades stay yours: switch back at the HQ
   for free, no refunds ([ADR 0036](decisions/0036-match-economy-and-shop.md)); the crew carries over.
 - Death: respawn at the HQ after a timer that grows with the match clock; you keep tank, upgrades, crew and items. Your HQ heals you like a fountain ([ADR 0042](decisions/0042-match-pacing-respawn-super-waves-fountain.md)).

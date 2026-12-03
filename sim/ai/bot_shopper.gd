@@ -10,7 +10,8 @@ extends RefCounted
 ## action at a time: `buy_tank`, `switch_tank` (the family is owned, not fielded), `buy_upgrade configuration`, `equip_config`. When the
 ## plan is done it fields its best reached tank, then buys upgrades in the role's order (`engine`, `kit_front` / `kit_side`, one kit)
 ## and a repair kit once it owns a tank of `shop_kit_min_tier`. **Saving rule**: upgrades and items are only bought while the gold
-## stays at or above the price of the tank it waits for, from `shop_save_window_s` before that tank's tier unlocks on.
+## stays at or above the price of the tank it waits for, from `shop_save_window_s` before that tank's tier unlocks on (without tier
+## timers: once that price is within `shop_save_window_s` of passive income, [method reserve_gold]).
 ## **Caps**: when the next step of the role is refused for `cap`, the roles of `fallback_roles` are tried in order; the role that gets an
 ## action (or has to wait) is remembered in [member role].
 
@@ -83,10 +84,17 @@ func trip_started(tick: int) -> void:
 	_last_trip_tick = tick
 
 
-## Gold the bot keeps for the tank it saves for (0 outside the saving window or when it saves for nothing).
-func reserve_gold(state: MatchState) -> int:
+## Gold the bot keeps for the tank it saves for (0 outside the saving window or when it saves for nothing). With tier timers the
+## window is the last `shop_save_window_s` before that tank's tier unlocks. Without them (ADR 0050) it is the gold itself: the bot
+## reserves once [param gold] plus the passive income of the next `shop_save_window_s` reaches the price, so a far-off tank does not
+## stop every upgrade and item buy.
+func reserve_gold(state: MatchState, gold: int) -> int:
 	if _save_tier < 0 or _save_cost <= 0:
 		return 0
+	var r := state.economy
+	if r != null and not r.tier_timers:
+		var pays := floori(_p.shop_save_window_s * float(r.tick_hz) / float(r.passive_tick_ticks))
+		return _save_cost if gold + Economy.passive_amount(state) * pays >= _save_cost else 0
 	var in_s := Economy.tier_unlock_in_s(state, _save_tier)
 	return _save_cost if in_s >= 0.0 and in_s <= _p.shop_save_window_s else 0
 
@@ -188,7 +196,7 @@ func _upgrade_action(state: MatchState, me: TankState) -> Dictionary:
 	if not (data.get("upgrades") is Dictionary):
 		return {}
 	var order: Array = _upgrades.get(EconomyRules.norm_role(me.def.role), _upgrades.get(role, []))
-	var reserve := reserve_gold(state)
+	var reserve := reserve_gold(state, me.econ.gold)
 	for kind: Variant in order:
 		var cand := _upgrade_candidate(me, data, str(kind))
 		if cand.is_empty():
@@ -233,7 +241,7 @@ func _upgrade_candidate(me: TankState, data: Dictionary, kind: String) -> Dictio
 func _item_action(state: MatchState, me: TankState) -> Dictionary:
 	if _best_tier(me) < _p.shop_kit_min_tier:
 		return {}
-	var reserve := reserve_gold(state)
+	var reserve := reserve_gold(state, me.econ.gold)
 	for id: Variant in _items:
 		var item_id := str(id)
 		if me.econ.carries_item(item_id):

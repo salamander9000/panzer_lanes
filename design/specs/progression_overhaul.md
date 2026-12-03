@@ -936,3 +936,24 @@ Part B (composition, hull steps, ammunition choice, loadout keys, reload share, 
 - **Left for part B / later:** the hull, round and ammo shop actions and their `xp` costs, `hull_step` / `rounds` / `gun_ammo` writers,
   the `upgrade_offers` hull line and rounds, stopping to read the gun-line `price` of XP entries in the validator, the UI of `sell_tank` / `xp`
   (`tu-view-bots`: `game/ui` reads `tier_unlock_ticks` in `economy_hud.gd`, which stays six zeros without timers).
+
+### Tier timers off in live data (`timers-off`, 2026-12-03)
+
+An early piece of `tu-content`, after David's play ("timer for buying tank is still there"). No price, income or other number changed.
+
+- **Data:** `data/economy.json` no longer has `tier_unlock_min` (key removed rather than zeroed: the sim already reads absent as no
+  timers, the tree fixture `EconomyTestUtil.tree_db` does the same, and nothing is left to tune; it is also dropped from `estimated`).
+  Every tier can be bought from the start when gold and the team caps allow it. The frozen `tests/fixtures/data_snapshot/` keeps its timers.
+- **UI** (`game/ui`): with `EconomyRules.tier_timers` false the shop's tier row labels read just "Tier N" (no "open", no "unlocks in
+  m:ss") and the economy HUD sends no "Tier N unlocked" toast. The timer code paths stay for data with timers (the snapshot tests).
+- **Bots** (`BotShopper.reserve_gold(state, gold)`): reserving the plan tank's price at all times stopped every item buy and halved the
+  upgrades (3-run 3v3 lanes_02 light/short 12 min: items 24 -> 0, upgrades 21 -> 9). Without timers the bot now reserves only once its
+  gold plus the passive income of `shop_save_window_s` reaches that price; with timers nothing changes. After the fix: items 38,
+  upgrades 30, tank buys 33 (35 with timers), first tank (all tier 1) at 110-239 s (183-290 s with timers), tier 2 median 503 / 589 s
+  (allies / germany; 480 / 659 with timers), 15 of 18 seats reach tier 2 in 12 min (17 of 18), unspent gold median 1075 at the end
+  (980), no `shop_refused`. The bots' plans buy tier 1 before tier 2 and no tier 3 inside 12 minutes; pacing waits for the data flip
+  and the balance step. Test: `tests/sim/test_bot_no_timers.gd`, `tests/unit/test_shop_view.gd`
+  (`test_without_tier_timers_no_tier_notice_and_no_tier_countdown`).
+- **For `tu-view-bots`:** the timer branches in `shop_panel.gd` (`_update_tanks`), `economy_hud.gd` (`_tier_flags`, tier notice),
+  `shop_model.gd` (`reason_text` tier_locked, `newly_unlocked`) and `hud.json` (`tier_notice`, `tier_locked` texts) can go when the
+  snapshot tests retire; `reserve_gold` uses passive income only (not depots or kills), a cautious estimate.
