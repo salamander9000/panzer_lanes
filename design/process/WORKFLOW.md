@@ -75,6 +75,9 @@ commits small doc changes itself in `/data/panzer_lanes`. Subagents (`.opencode/
    `git -C <wt>`, godot MCP `projectPath`). Commit on the task branch with explicit paths, in small steps.
 3. **Finish**:
    - `git -C <wt> fetch` and `git -C <wt> rebase origin/main`;
+   - `godot --headless --path <wt> --import` after every rebase or pull that brought in code (a new `class_name` is
+     unknown to a stale class cache: scripts fail to parse and a test run crawls for hours while flooding the log);
+     run the full suite with a time limit and a log file (`timeout 1500 tools/test.sh > out/full.log 2>&1`);
    - update the shared docs (ROADMAP, STATUS, APPROVALS, BUGS, ADR index) and commit;
    - rerun Smoke if the rebase brought in code;
    - `git -C <wt> push origin task/<task>:main` (fast-forward; if refused: fetch, rebase, push again);

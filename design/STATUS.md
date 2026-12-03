@@ -170,6 +170,10 @@ Each row in [APPROVALS](APPROVALS.md) has the first file to open and the questio
   one Cycles bake at a time (`flock /tmp/opencode/pl-bake.lock ...`), one desktop Godot at a time, full test suite
   only before a push. Compare performance back to back at the same load or on a quiet machine; never loosen a
   timing test because of load.
+- **Stale class cache after a rebase** (2026-12-03): `arty-core`'s suite ran 2 hours at 100 % CPU and wrote ~750 MB of
+  errors to Godot's user log on the system disk, because the rebase brought a new `class_name` and the worktree was
+  not re-imported. Tell every task: `godot --headless --path <wt> --import` after each rebase, and a `timeout` plus a
+  log file on full suite runs ([WORKFLOW](process/WORKFLOW.md#worktree-per-task)).
 - **Stray processes:** playtests and batches sometimes leave a Godot running in a deleted worktree. Check with
   `pgrep -af Godot` when a task closes.
 - **Numbering:** BUGS ids, ADR numbers and APPROVALS ids collide when tasks run in parallel; tell orchestrators to
