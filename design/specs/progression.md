@@ -121,7 +121,7 @@ sidegrades, kit, engine); **Items**.
 
 ## Inventory items
 
-Generic, 4 slots, keys 1-4 (`data/items.json`); to become 6 shared slots with stat items and recipes ([ADR 0040](../decisions/0040-stat-items-and-recipes.md), proposed):
+Generic, **6 shared slots**, keys 1-6 (`data/items.json`), with stat items and recipes ([ADR 0040](../decisions/0040-stat-items-and-recipes.md); as built: [overhaul spec, step 3](progression_overhaul.md#step-3-match-items-sim-2026-12-03)); the first items were:
 - **Repair kit**: heals over a few seconds, cancelled when hit.
 - **Binoculars**: +sight while standing still, after a short delay.
 - **Mines** (later).
@@ -194,7 +194,7 @@ can be attacked once one of its side's depots is lost; no forward respawn at fir
 
 ## View (game/)
 
-- **HUD**: gold, match clock, tier, crew level; Q/E and 1-4 with cooldowns.
+- **HUD**: gold, match clock, tier, crew level; Q/E and 1-6 with cooldowns.
 - **Shop panel**: as above.
 - **Minimap**: lanes, depots (owner, capture progress), HQs, allies, emplacements, waves. Enemies show only while
   your team sees them.
@@ -778,7 +778,7 @@ In Mode Match the player's tank list shows only the tier 0 families of both side
 controls greyed); the pick decides your side, and the opponent moves to the other side if it was on yours. The HUD (`EconomyHud`) shows gold,
 the bounty on your tank, the tank line, "+N" popups (wave gold at the unit's position; bounty, assist and depot gold as lines under the
 counter, merged by `ShopModel.add_popup`), "B: Shop" while `Shop.in_range`, a "Tier N unlocked" banner and toasts for `shop_refused`,
-`item_refused` and `item_ended`; the kill feed line gets the bounty. The item slots sit in the tank cluster (`TankCluster`, ADR 0044; 4 slots, keys `controls.json` `item_keys`, click to use)
+`item_refused` and `item_ended`; the kill feed line gets the bounty. The item slots sit in the tank cluster (`TankCluster`, ADR 0044; 6 slots since ADR 0040, keys `controls.json` `item_keys`, click to use)
 with count, cooldown, repair ring and a binoculars passive / ON tag; while a crew level-up offer is open, 1-3 pick cards and 4 still uses item 4.
 The `ShopPanel` (B in range; Esc, B or X close it; it closes on leaving the range, death or pause) has Tanks (tier x role grid), Upgrades and
 Items tabs, all built from `Shop.tank_grid`, `upgrade_offers`, `item_offers` and `inventory`; the sim's `reason` becomes the greyed button's

@@ -579,7 +579,7 @@ static func _check_buy_item(state: MatchState, t: TankState, id: String) -> Stri
 	var it := r.item(id)
 	if it == null:
 		return "unknown"
-	if it.passive and (t.econ.carries_item(id) or _higher_level_carried(r, t.econ, it)):
+	if (it.passive or it.kind == ItemDef.KIND_STAT) and (t.econ.carries_item(id) or _higher_level_carried(r, t.econ, it)):
 		return "owned"
 	if it.kind == ItemDef.KIND_STAT:
 		var plan := item_plan(r, t.econ, id)
@@ -615,7 +615,7 @@ static func item_plan(r: EconomyRules, e: TankEconomy, id: String) -> Dictionary
 
 static func _plan_cost(r: EconomyRules, e: TankEconomy, id: String, taken: Dictionary, depth: int) -> int:
 	var it := r.item(id)
-	if it == null or depth > 8:
+	if it == null or depth > ItemDef.MAX_CHAIN_DEPTH:
 		return 0
 	var cost := it.own_cost
 	var parts: Array[String] = it.components.duplicate()
@@ -638,7 +638,7 @@ static func _plan_cost(r: EconomyRules, e: TankEconomy, id: String, taken: Dicti
 static func _higher_level_carried(r: EconomyRules, e: TankEconomy, it: ItemDef) -> bool:
 	var next_id := it.next_id
 	var guard := 0
-	while next_id != "" and guard < 8:
+	while next_id != "" and guard < ItemDef.MAX_CHAIN_DEPTH:
 		if e.carries_item(next_id):
 			return true
 		var n := r.item(next_id)

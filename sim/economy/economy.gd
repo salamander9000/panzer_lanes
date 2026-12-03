@@ -20,7 +20,7 @@ extends RefCounted
 
 
 ## Gives every tank of [param state] its economy (match mode, [param rules] not null): start gold, the seat's tank with its setup
-## loadout owned (and its family's stock configuration and gun), four empty slots. A seat set up on hull step k owns steps 1..k, one set up
+## loadout owned (and its family's stock configuration and gun), `items.json` `slots` empty slots (6). A seat set up on hull step k owns steps 1..k, one set up
 ## with a round (`ammo`) owns it and has it loaded. Called by [Match] once at the start.
 static func setup_tanks(state: MatchState, rules: EconomyRules) -> void:
 	state.economy = rules

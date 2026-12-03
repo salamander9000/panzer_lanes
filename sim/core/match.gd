@@ -182,7 +182,7 @@ func _carried_stat_items(t: TankState) -> Array:
 ## An item buy / sell may have changed the stat items [param t] carries: when its list differs from the seat's `items`, the seat gets the new list, the
 ## def is composed again ([method _recompose]: mobile or deployed) and the hp keeps its **fraction** exactly like [method _equip] (rounded, at least 1,
 ## never above the new max: a purchase never kills or heals beyond it); a changed max hp cancels a running repair kit (`item_ended` reason `swap`);
-## a reload in progress carries over as a fraction of the new reload time. No event of its own (`bought` was sent by the shop).
+## a reload in progress carries over as a fraction of the new reload time (not the wait between two rounds of a magazine burst, `mag_interval_s`, which no item changes). No event of its own (`bought` was sent by the shop).
 func _sync_items(t: TankState, events: Array[SimEvent]) -> void:
 	var carried := _carried_stat_items(t)
 	if carried == (_seats[t.id].get("items", []) as Array):
@@ -190,7 +190,9 @@ func _sync_items(t: TankState, events: Array[SimEvent]) -> void:
 	var frac := float(t.hp) / float(maxi(t.max_hp, 1))
 	var old_gun := t.def.gun
 	var reload_frac := 0.0
-	if old_gun != null and old_gun.reload_s > 0.0:
+	var rescale := old_gun != null and old_gun.reload_s > 0.0 \
+			and not (old_gun.mag_rounds > 0 and t.mag_left > 0)   # between the rounds of a burst the wait is `mag_interval_s`, which no item changes
+	if rescale:
 		reload_frac = clampf(t.reload_left_s / old_gun.reload_s, 0.0, 1.0)
 	if carried.is_empty():
 		_seats[t.id].erase("items")
@@ -201,7 +203,7 @@ func _sync_items(t: TankState, events: Array[SimEvent]) -> void:
 		Items.cancel_repair(state, t, "swap", events)
 		t.max_hp = t.def.max_hp
 		t.hp = clampi(roundi(frac * float(t.max_hp)), 1, t.max_hp)
-	if old_gun != null and t.def.gun != null and t.def.gun.reload_s != old_gun.reload_s:
+	if rescale and t.def.gun != null and t.def.gun.reload_s != old_gun.reload_s:
 		t.reload_left_s = reload_frac * t.def.gun.reload_s
 
 

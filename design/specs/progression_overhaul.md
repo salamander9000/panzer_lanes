@@ -420,8 +420,9 @@ The map as first written:
   presets) and per-tick `AbilityMods` (not hashed, strongest-of). The item layer sits in `compose` after the hull step
   and before `apply_crew`; timed ability buffs stay in `AbilityMods`. `GunDef` has no per-tank damage or shell-speed
   multiplier yet.
-- **Items:** `sim/economy/items.gd` and `item_def.gd` know two kinds; slots are 4 in `items.json`, `controls.json
-  item_keys`, `PlayerController.queue_item`; the HUD defaults to 6.
+- **Items** (the state **before step 3**; see [Step 3 match-items](#step-3-match-items-sim-2026-12-03) for what was built: kind `stat`, 6 slots, `StatMods`):
+  `sim/economy/items.gd` and `item_def.gd` knew two kinds; slots were 4 in `items.json`, `controls.json item_keys`,
+  `PlayerController.queue_item`; the HUD defaulted to 6.
 - **Bots:** shop plans in `data/ai/builds.json` run by `sim/ai/bot_shopper.gd` (driven from `match_bot.gd`); fire and
   flank choices in `duel_bot.gd`.
 - **Validator / docs:** `sim/data/data_db.gd` schemas (tank, gun, kit, engine, configuration, economy, items, AI shop),
@@ -1070,3 +1071,14 @@ Draft by the implementer; the UI and the bots' item plans are separate tasks. Th
   lower level; recursive), else it waits (later goals do not jump the queue); a goal refused for another reason (`slots_full`) is skipped. Items stay behind the tank and the upgrades in
   `next_action`. Tests: `tests/sim/test_bot_stat_items.gd`.
 - **Left**: item key slots 5-6 (`controls.json item_keys` still lists 4 keys), the shop UI of the Items tab, the four ricochet items.
+
+#### Step 3 fix round (2026-12-03)
+
+- `Match._sync_items` does not rescale `reload_left_s` between two rounds of a magazine burst (`mag_left > 0` on a magazine gun: the wait is `mag_interval_s`, no item changes it); the
+  magazine reload and a single-shot reload keep their fraction of the new `reload_s`. The deploy swap (`_swap_deploy_def`) still rescales in every state (unchanged).
+- `ShotPreview.predict_hit` applies `damage_taken` (doc and test). `EconomyRules.stat_caps` is gone: `StatMods` reads the caps from the data, the one source. `ItemDef.MAX_CHAIN_DEPTH`
+  names the chain guard. The validator refuses `components: [x, x]`. `_check_buy_item` gates `owned` on `passive or stat`.
+- **Bots**: `ai/builds.json shop.stat_items_reserve_plan_tank` (optional bool, absent = false = the old rule; live true): a stat item is bought only from the gold above the full price of the plan
+  tank the bot waits for (`BotShopper._save_cost`), from the first tick. Consumables keep the normal rule. Batch (4 runs 3v3 lanes_02 light short 15 min, seed 1): 24 of 24 seats reach tier 2
+  (mean first tier-2 time 584 s, median 559 s; before: 18 of 24 with stat items), but stat items nearly vanish (1 bought in 24 seats), because a bot always has a next plan tank to
+  save for. The bot items need a softer rule (e.g. reserve only for the next tank of tiers 1-2, or only within a gold window of it) in the balance step.

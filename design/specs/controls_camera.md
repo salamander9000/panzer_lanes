@@ -15,7 +15,7 @@
 | Mouse wheel | zoom between a close and a far world rectangle (same limits for everyone) |
 | Q / E | role ability / tank ability (`TankCommand.ability`, target = the cursor's ground point; keys in `controls.json`) |
 | C | open / close the crew menu (a pick waits; ADR 0048); with it open: 1-3 (or a click) pick its entry, C or Esc closes it |
-| 1-4 | use inventory item (Phase 2+); while the crew menu is open 1-3 pick skills instead |
+| 1-6 | use inventory item (Phase 2+; stat items are passive and refuse use); while the crew menu is open 1-3 pick skills instead |
 | B | shop (at the HQ, Phase 2) |
 | Tab | scoreboard (Phase 2) |
 | Esc | pause menu (vs AI only) |
@@ -613,7 +613,7 @@ layout from [round 1](../concepts/hud_redesign_2026-12-01/README.md#2-layout-pro
 - **Layout** ([`HudFrame`](../../game/ui/hud_frame.gd)): corner panels sit in a centred 16:9 band (2560 px wide in the ~2580 px
   canvas of a 3440x1440 screen, the canvas of a 16:9 screen is the band) or at the screen edges.
   - Bottom centre, [`TankCluster`](../../game/ui/tank_cluster.gd): one panel on one baseline, HP bar with the number inside and
-    the shell kind, Q / E tiles (key badge top left, cooldown sweep, ready neutral white), item slots 1-4 (room for 6, ADR 0040;
+    the shell kind, Q / E tiles (key badge top left, cooldown sweep, ready neutral white), item slots 1-6 (ADR 0040;
     click or keys), crew level + XP as a 2 px line along the top edge, status icons and the ambush / refusal text above.
   - Top centre, [`TopStrip`](../../game/ui/top_strip.gd) (in `MatchHud`): own HQ bar | clock dial + next wave | enemy HQ bar,
     depot counters under it; `set_score` for a score. Under it ONE [`MessageSlot`](../../game/ui/message_slot.gd): every

@@ -266,6 +266,8 @@ func test_components_and_from_must_name_stat_items() -> void:
 	assert_true(_has(_load(func(items: Dictionary, _f: Dictionary) -> void: (items["assault_kit"] as Dictionary)["components"] = ["sandbags", "repair_kit"]),
 			"'repair_kit' is not a stat item"))
 	assert_true(_has(_load(func(items: Dictionary, _f: Dictionary) -> void: (items["assault_kit"] as Dictionary)["components"] = ["sandbags"]), "exactly two"))
+	assert_true(_has(_load(func(items: Dictionary, _f: Dictionary) -> void: (items["assault_kit"] as Dictionary)["components"] = ["sandbags", "sandbags"]),
+			"two different item ids"), "duplicate components")
 	assert_true(_has(_load(func(items: Dictionary, _f: Dictionary) -> void: (items["spall_liners_2"] as Dictionary)["from"] = "nothing"), "lower level"))
 	assert_true(_has(_load(func(items: Dictionary, _f: Dictionary) -> void: (items["spall_liners_2"] as Dictionary)["from"] = "repair_kit"), "not a stat item"))
 

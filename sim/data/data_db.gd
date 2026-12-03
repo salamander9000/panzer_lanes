@@ -4261,7 +4261,7 @@ func _check_ai_builds(d: Dictionary, rel: String, skills: Dictionary) -> void:
 ## `ai/builds.json` `shop` (the match bots' buying plan): `plans.<side>.<role>` = steps `{family, config?, gun?}` naming built, non-planned
 ## families of that side's roster, built configurations and a gun on that configuration's line; `fallback_roles` / `upgrades` keyed by
 ## roles; `upgrades` kinds `engine`, `kit_front`, `kit_side`, `hull`, `gun`, `ammo` (repeats allowed: each is one purchase); `items` = item
-## ids of `items.json`; `stat_items` (optional) = role -> stat item goals ([method _check_ai_stat_items]).
+## ids of `items.json`; `stat_items` (optional) = role -> stat item goals ([method _check_ai_stat_items]); `stat_items_reserve_plan_tank` (optional bool).
 func _check_ai_shop(shop: Variant, rel: String) -> void:
 	if not (shop is Dictionary):
 		_err(rel, "shop", "expected an object, got %s" % _describe(shop))
@@ -4310,6 +4310,8 @@ func _check_ai_shop(shop: Variant, rel: String) -> void:
 			if not (items[i] is String) or not (_items["items"] as Dictionary).has(items[i]):
 				_err(rel, "shop.items[%d]" % i, "unknown item id %s (not in items.json)" % _describe(items[i]))
 	_check_ai_stat_items(s.get("stat_items"), rel)
+	if s.has("stat_items_reserve_plan_tank"):
+		_check_value(s["stat_items_reserve_plan_tank"], "bool", rel, "shop.stat_items_reserve_plan_tank")
 
 
 ## `shop.stat_items` (optional): role -> ordered array of stat item ids of `items.json` (goals of the bot's item buying; combined and level items allowed).
@@ -5041,6 +5043,8 @@ func _check_stat_item(it: Dictionary, all: Dictionary, caps: Variant, rel: Strin
 			var comps: Array = it["components"]
 			if comps.size() != 2:
 				_err(rel, path + ".components", "needs exactly two item ids, got %d" % comps.size())
+			elif comps[0] == comps[1]:
+				_err(rel, path + ".components", "needs two different item ids, got '%s' twice" % str(comps[0]))
 			for i in comps.size():
 				var c: Variant = comps[i]
 				if c is String and (not all.has(c) or not (all[c] is Dictionary) or (all[c] as Dictionary).get("kind") != "stat"):

@@ -9,7 +9,9 @@ extends RefCounted
 ## takes the highest of them that it can buy now (a T2 tank it can afford beats the interim T1 one), else it waits for the lowest. One
 ## action at a time: `buy_tank`, `switch_tank` (the family is owned, not fielded), `buy_upgrade configuration`, `equip_config`. When the
 ## plan is done it fields its best reached tank, then buys upgrades in the role's order (`engine`, `kit_front` / `kit_side`, one kit)
-## and a repair kit once it owns a tank of `shop_kit_min_tier`, then the stat item goals of its role (`shop.stat_items`, [method _stat_item_action]). **Saving rule**: upgrades and items are only bought while the gold
+## and a repair kit once it owns a tank of `shop_kit_min_tier`, then the stat item goals of its role (`shop.stat_items`, [method _stat_item_action]). With
+## `shop.stat_items_reserve_plan_tank` the stat items are stricter than the rest: only gold above the price of the plan tank the bot waits for is spent on them,
+## from the first tick (the tanks come before the items). **Saving rule**: upgrades and items are only bought while the gold
 ## stays at or above the price of the tank it waits for, from `shop_save_window_s` before that tank's tier unlocks on (without tier
 ## timers: once that price is within `shop_save_window_s` of passive income, [method reserve_gold]).
 ## **Caps**: when the next step of the role is refused for `cap`, the roles of `fallback_roles` are tried in order; the role that gets an
@@ -31,6 +33,9 @@ var _fallback: Dictionary = {}
 var _upgrades: Dictionary = {}
 var _items: Array = []
 var _stat_items: Dictionary = {}
+## `shop.stat_items_reserve_plan_tank` (optional, default false): a stat item is bought only from gold above the full price of the plan tank the bot waits for
+## ([member _save_cost]), whether or not [method reserve_gold] has started saving yet. The repair kit and the other consumables keep the normal reserve.
+var _stat_reserve_plan: bool = false
 ## What the bot is saving for after the last [method _tank_action]: the price of the step it waits for, and its tier.
 var _save_cost: int = 0
 var _save_tier: int = -1
@@ -54,6 +59,7 @@ func _init(db: DataDB, profile: MatchProfile, side: String, p_role: String) -> v
 	_upgrades = shop.get("upgrades", {})
 	_items = shop.get("items", [])
 	_stat_items = shop.get("stat_items", {})
+	_stat_reserve_plan = bool(shop.get("stat_items_reserve_plan_tank", false))
 
 
 ## The next thing to do at the shop, `{action, kind, id}` that [method Shop.check] allows now (inside the shop range), or `{}`. The plan
@@ -253,6 +259,8 @@ func _item_action(state: MatchState, me: TankState) -> Dictionary:
 		if int(Shop.price(state, _db, me, "buy_item", "", item_id)) > me.econ.gold - reserve:
 			continue
 		return {"action": "buy_item", "kind": "", "id": item_id}
+	if _stat_reserve_plan and _save_tier >= 0:   # stat items never come before the plan tank: they use only the gold above its price
+		reserve = maxi(reserve, _save_cost)
 	return _stat_item_action(state, me, reserve)
 
 
@@ -281,7 +289,7 @@ func _item_step(state: MatchState, me: TankState, id: String, reserve: int, dept
 			and int(Shop.price(state, _db, me, "buy_item", "", id)) <= me.econ.gold - reserve:
 		return id
 	var it := state.economy.item(id)
-	if it == null or depth > 8:
+	if it == null or depth > ItemDef.MAX_CHAIN_DEPTH:
 		return ""
 	var parts: Array[String] = []
 	for part in it.components:

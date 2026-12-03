@@ -20,11 +20,13 @@ func after_each() -> void:
 
 
 ## A match, its bot shopper and the tank. [param goals]: `role` -> ids; [param items]: the consumables list.
-func _setup(role: String, goals: Array, items: Array = []) -> Dictionary:
+func _setup(role: String, goals: Array, items: Array = [], reserve_plan_tank: Variant = null) -> Dictionary:
 	var db := EconomyTestUtil.items_db(func(files: Dictionary) -> void:
 		var shop: Dictionary = files["ai/builds.json"]["shop"]
 		shop["items"] = items
-		shop["stat_items"] = {role: goals})
+		shop["stat_items"] = {role: goals}
+		if reserve_plan_tank != null:
+			shop["stat_items_reserve_plan_tank"] = reserve_plan_tank)
 	var m := EconomyTestUtil.new_match(db, [[0, "pz3"], [1, "stuart"]], 1)
 	var me := m.state.tanks[0]
 	var profile := MatchProfile.from_dict(db.ai("match"), "normal", m.rules.tick_hz)
@@ -159,6 +161,47 @@ func test_the_reserve_holds_back_a_part_too() -> void:
 	assert_eq(shopper._item_action((s["m"] as Match).state, me).get("id", ""), "hardened_cores")
 
 
+func test_with_the_switch_a_stat_item_uses_only_gold_above_the_plan_tank_from_the_first_tick() -> void:
+	# far from the tier unlock: reserve_gold is 0 (the saving window has not started), the plan tank costs 1500
+	var off := _setup("light", ["engine_tune"], ["repair_kit"])
+	var on := _setup("light", ["engine_tune"], ["repair_kit"], true)
+	for s: Dictionary in [off, on]:
+		var shopper: BotShopper = s["shopper"]
+		shopper._save_tier = 1
+		shopper._save_cost = 1500
+		assert_eq(shopper.reserve_gold((s["m"] as Match).state, 400), 0, "outside the saving window")
+	var me_off: TankState = off["me"]
+	me_off.econ.gold = 400
+	assert_eq((off["shopper"] as BotShopper)._item_action((off["m"] as Match).state, me_off).get("id", ""), "repair_kit", "kit first")
+	var me: TankState = on["me"]
+	var shopper_on: BotShopper = on["shopper"]
+	var state := (on["m"] as Match).state
+	me.econ.gold = 400
+	assert_eq(shopper_on._item_action(state, me).get("id", ""), "repair_kit", "the consumable keeps the normal rule")
+	me.econ.slot_item[0] = "repair_kit"
+	me.econ.slot_count[0] = 1
+	assert_eq(shopper_on._item_action(state, me), {}, "400 < 1500 + 350: the stat item waits for the tank")
+	me.econ.gold = 1849
+	assert_eq(shopper_on._item_action(state, me), {}, "1849 - 1500 = 349 < 350")
+	me.econ.gold = 1850
+	assert_eq(shopper_on._item_action(state, me).get("id", ""), "engine_tune")
+	shopper_on._save_tier = -1   # nothing left to save for (the plan is done / capped): the items are free to buy
+	shopper_on._save_cost = 0
+	me.econ.gold = 400
+	assert_eq(shopper_on._item_action(state, me).get("id", ""), "engine_tune")
+	# the same bot without the switch (the old rule): the item is bought at once
+	var shopper_off: BotShopper = off["shopper"]
+	me_off.econ.gold = 400
+	me_off.econ.slot_item[0] = "repair_kit"
+	me_off.econ.slot_count[0] = 1
+	assert_eq(shopper_off._item_action((off["m"] as Match).state, me_off).get("id", ""), "engine_tune", "absent = today's behaviour")
+
+
+func test_the_switch_is_read_from_the_live_data() -> void:
+	var db := EconomyTestUtil.load_db()   # live data on purpose: the shipped bots keep stat items behind the plan tank
+	assert_true(bool(db.ai("builds")["shop"].get("stat_items_reserve_plan_tank", false)))
+
+
 func test_a_goal_the_shop_refuses_for_slots_is_skipped() -> void:
 	var s := _setup("heavy", ["spall_liners", "assault_kit"])
 	var me: TankState = s["me"]
@@ -224,6 +267,9 @@ func test_the_validator_checks_the_stat_item_goals() -> void:
 	assert_true(_has(not_array["errors"], "expected an array"), str(not_array["errors"]))
 	var not_obj := _with_stat_items(["sandbags"])
 	assert_true(_has(not_obj["errors"], "expected an object"), str(not_obj["errors"]))
+	var bad_switch := EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
+		files["ai/builds.json"]["shop"]["stat_items_reserve_plan_tank"] = "yes")
+	assert_true(_has(bad_switch["errors"], "stat_items_reserve_plan_tank"), str(bad_switch["errors"]))
 
 
 # live data on purpose: the shipped goals of every roster role validate and name stat items

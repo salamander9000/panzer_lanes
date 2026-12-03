@@ -5,6 +5,8 @@ extends RefCounted
 const KIND_REPAIR_KIT: String = "repair_kit"
 const KIND_BINOCULARS: String = "binoculars"
 const KIND_STAT: String = "stat"
+## How deep a recipe / level chain is followed (full price, shop plan, bot steps); the validator refuses loops, this only guards a hand-built bad dictionary.
+const MAX_CHAIN_DEPTH: int = 8
 
 var id: String = ""
 ## `repair_kit`, `binoculars` or `stat` (what the sim does with it).

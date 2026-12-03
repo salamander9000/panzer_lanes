@@ -170,7 +170,7 @@ func passive_amount(tick: int) -> int:
 
 
 ## Stat items: the full price of every item (component price; recipe price + its components' full prices; level price + the lower level's full
-## price), the `next` link of every item that is the `from` of another, and the caps ([member stat_caps]). The validator has refused loops, so the
+## price), the `next` link of every item that is the `from` of another (the caps are read by [StatMods] from the data). The validator has refused loops, so the
 ## recursion ends; a depth guard keeps a hand-built bad dictionary from running away.
 func _derive_stat_items() -> void:
 	for id in item_ids:
@@ -180,15 +180,11 @@ func _derive_stat_items() -> void:
 		it.price = _full_price(id, 0)
 		if it.from_id != "" and items.has(it.from_id) and (items[it.from_id] as ItemDef).next_id == "":
 			(items[it.from_id] as ItemDef).next_id = id
-	var caps: Variant = db.items().get("caps")
-	if caps is Dictionary:
-		for stat: String in caps:
-			stat_caps[stat] = float(caps[stat])
 
 
 func _full_price(id: String, depth: int) -> int:
 	var it := item(id)
-	if it == null or depth > 8:
+	if it == null or depth > ItemDef.MAX_CHAIN_DEPTH:
 		return 0
 	var total := it.own_cost
 	for c in it.components:

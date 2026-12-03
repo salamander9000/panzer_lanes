@@ -321,6 +321,44 @@ func test_a_new_max_hp_cancels_a_running_repair_kit() -> void:
 	assert_eq(EconomyTestUtil.of(_buy(m, "capped_shot"), &"item_ended").size(), 0, "no hp change: nothing to cancel")
 
 
+func test_a_reload_in_progress_keeps_its_fraction_of_the_new_reload_time() -> void:
+	var m := _match()
+	_rich(m, 100000, 1)
+	var t := m.state.tanks[1]
+	var old_reload := t.def.gun.reload_s
+	assert_eq(old_reload, 2.5, "stuart m6_37")
+	t.reload_left_s = 0.5 * old_reload
+	_buy(m, "ready_rack", 1)
+	assert_almost_eq(t.def.gun.reload_s, 2.5 * 0.94, 0.0001)
+	var dt := 1.0 / float(m.rules.tick_hz)   # the gun counts down once in the tick of the buy, after the shop
+	assert_almost_eq(t.reload_left_s + dt, 0.5 * 2.5 * 0.94, 0.0001, "half way stays half way")
+	t.reload_left_s = 0.0
+	_buy(m, "sandbags", 1)
+	assert_eq(t.reload_left_s, 0.0, "a loaded gun stays loaded")
+
+
+func test_the_wait_between_the_rounds_of_a_burst_is_not_rescaled_but_the_magazine_reload_is() -> void:
+	var m := _match()
+	_rich(m)
+	var t := m.state.tanks[0]
+	var g := t.def.gun
+	assert_true(g.mag_rounds > 0, "pz2's 20 mm is a magazine gun")
+	t.mag_left = 5
+	t.reload_left_s = 0.2   # the interval wait between two rounds
+	_buy(m, "ready_rack")
+	var dt := 1.0 / float(m.rules.tick_hz)
+	assert_almost_eq(t.reload_left_s + dt, 0.2, 0.0001, "mid-burst: the interval is no reload, not rescaled")
+	assert_eq(t.mag_left, 5)
+	var full := t.def.gun.reload_s
+	t.mag_left = 0
+	t.reload_left_s = 0.5 * full   # the magazine reload, half done
+	_buy(m, "capped_shot")   # (no reload change: nothing to rescale)
+	assert_almost_eq(t.reload_left_s + dt, 0.5 * full, 0.0001)
+	var left_frac := t.reload_left_s / full
+	_do(m, "sell_item", "", 0)   # drops ready_rack: the reload gets longer again, the fraction stays
+	assert_almost_eq(t.reload_left_s + dt, left_frac * (full / 0.94), 0.0001)
+
+
 # --- the items stay ---------------------------------------------------------------------------------------------------------
 
 func test_items_survive_death_and_respawn() -> void:
@@ -464,6 +502,19 @@ func test_the_damage_prediction_includes_damage_taken() -> void:
 	var after := Armour.expected(gun, 0.0, m.state.tanks[0].def, "front", 0.0, m.rules.armour)
 	assert_eq(after["damage"], 35, "44 x 0.8 = 35.2")
 	assert_eq(after["result"], before["result"])
+
+
+func test_the_shot_preview_includes_damage_taken() -> void:
+	var m := _match()
+	_rich(m)
+	var pv := {"end_kind": "tank", "end_id": 0, "hit_face": "front", "hit_distance_m": 10.0, "hit_h": 0.0, "hit_part": "hull"}
+	var before := ShotPreview.predict_hit(m.state, m.state.tanks[1], pv, m.rules)
+	assert_eq([before["hit"], before["damage"]], [true, 44])
+	_buy(m, "spall_liners_3")
+	var after := ShotPreview.predict_hit(m.state, m.state.tanks[1], pv, m.rules)
+	assert_eq(after["damage"], 31, "44 x 0.7 = 30.8")
+	assert_eq(after["result"], before["result"])
+	assert_eq(after["pen"], before["pen"])
 
 
 # --- worth and bounty --------------------------------------------------------------------------------------------------------

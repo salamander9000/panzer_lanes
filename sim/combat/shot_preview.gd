@@ -104,8 +104,8 @@ static func ray(view: MatchState, shooter: TankState, pv: Dictionary, rules: Sim
 ## angle of the end of [param pv]'s flight ([method Ballistics.fly] `hit_*`), the pen at the flight distance for the ammo the shot
 ## would fire (a prepared shot's, else the gun's loaded round `default_ammo`, a round id, as [method Gun.update]; the armour rule gets its kind), the target's plate for that face, and
 ## [method Armour.resolve]. [param pv] is [method preview] of [param view] (normally a [method view_state]: an enemy the team
-## does not see is absent and cannot be hit, ADR 0016). Not applied: Brace and the other ability damage changes
-## ([method Abilities.modify_damage]), so `damage` is the plain curve value.
+## does not see is absent and cannot be hit, ADR 0016). Applied: the target's stat item `damage_taken` ([member TankDef.damage_taken_mult], `damage` is
+## rounded after it). Not applied: Brace and the other ability damage changes ([method Abilities.modify_damage]).
 ## Returns `{hit: false}` when the path ends on no tank of the other team (ground, obstacle, nothing), else `{hit: true,
 ## target (tank id), part, face, h, distance, ammo, pen, plate_mm, effective_mm, theta, r, result, damage, face_mult}` ([method
 ## Armour.resolve]'s `result` / `effective_mm` / `theta` / `r` / `damage` / `face_mult`).
