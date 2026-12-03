@@ -542,10 +542,11 @@ static func _damage_unit(shell: ShellState, u: UnitState, state: MatchState, rul
 		Units.destroy(state, u, shell.owner, shell.owner_unit, Vector2(point.x, point.z), events)
 
 
-## True for a shell whose gun has a blast radius (a deployed howitzer shot, ADR 0051): only those splash. A mobile howitzer's shell
-## (`splash_radius_m` 0), a smoke shell and every shell without a gun never do.
+## True for a shell whose gun has a blast radius (a deployed howitzer shot, ADR 0051) **and whose round is of kind `he`**: only those splash. A mobile
+## howitzer's shell (`splash_radius_m` 0), a smoke shell, every shell without a gun and a non-HE round (HEAT, AP) never do; such a round still makes its
+## direct hit with its own kind.
 static func _splashes(shell: ShellState) -> bool:
-	return shell.smoke == "" and shell.gun != null and shell.gun.splash_radius_m > 0.0
+	return shell.smoke == "" and shell.gun != null and shell.gun.splash_radius_m > 0.0 and shell.gun.kind_of(shell.ammo) == "he"
 
 
 ## Splash of [param shell] where it ended ([param impact] = x, height, z; ground, obstacle, tank, unit, structure or the range end), see

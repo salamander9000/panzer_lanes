@@ -928,9 +928,8 @@ Part B (composition, hull steps, ammunition choice, loadout keys, reload share, 
   `"<configuration>/<gun>/<round>"`), `gun_ammo: Dictionary` (`"<configuration>/<gun>"` -> round id). They are hashed only when one is not its
   default (`has_tree_state`, a `"tree"` marker then all fields, dictionary keys sorted), so `GOLDEN_SPREAD_ZERO_HASH`, `PINNED_HASH`,
   `STAGGER_OFF_HASH` / `STAGGER_ON_HASH` did not move.
-- **Bots**: `BotShopper` needed no change. Without timers `tier_unlock_in_s` is 0.0, so `reserve_gold` is always the price of the plan tank the
-  bot waits for (no saving window); a refusal `xp` is skipped like any non-gold refusal in `_upgrade_action`. Bots do not buy XP entries yet
-  (`tu-view-bots`).
+- **Bots**: a refusal `xp` is skipped like any non-gold refusal in `_upgrade_action`; bots do not buy XP entries yet (`tu-view-bots`). The `reserve_gold`
+  behaviour without timers that part A first described is superseded: see [Tier timers off in live data](#tier-timers-off-in-live-data-timers-off-2026-12-03).
 - **Tests**: `tests/sim/test_tank_xp.gd`, `tests/sim/test_shop_tree.gd`, `tests/sim/test_bot_no_timers.gd`,
   `tests/unit/test_economy_rules_tree.gd`; data helper `EconomyTestUtil.tree_db` (snapshot with `pz2` XP entries, no timers, sell 0.6, free 600).
 - **Left for part B / later:** the hull, round and ammo shop actions and their `xp` costs, `hull_step` / `rounds` / `gun_ammo` writers,
@@ -1001,9 +1000,11 @@ Sim only again (`sim/tank`, `sim/combat`, `sim/ai`, `sim/economy`, `sim/core/mat
   freshly composed copy; the modifiers come from the seat (`Match._seats[i]`, like `crew_ranks`) and enter `def_key` only when non-empty (as hull / ammo do), so seats without items still share defs
   and an upgrade makes a new def (`_recompose`) instead of mutating a shared one. Flat then percent then caps are applied to the numbers of the copy (`max_hp`, `plates`, `roof_mm`, `gun.pen_mult` /
   `damage`, `gun.reload_s`, speeds, traverse) in that order.
-- **Open**: (1) a non-HE round loaded on a deployed howitzer still blasts (`Shells._splashes` only asks `splash_radius_m`) and resolves the splash with that round's kind (a HEAT round on the roof at 0 deg); the
-  validator only requires an HE default for the block, so the rule for ammo choice on deployed guns needs a decision (artillery spec: "an HE hit"). (2) `Abilities.shop_refusal` does not list hull / ammo (the shop answers
-  them), so a panel must use the offer's `reason`. (3) A tank change keeps nothing but `last` per family: the remembered round of a gun lives in `gun_ammo`.
+- **Splash only for HE-kind rounds** (decided, fix round): `Shells._splashes` also needs `shell.gun.kind_of(shell.ammo) == "he"`; a deployed gun loaded with a listed HEAT / AP round makes its direct
+  hit (with its own kind) and no `splash_hit` (`tests/sim/test_splash.gd`).
+- **Same def, different key and hash (harmless)**: `hull: ""` and `hull: "<step 1 id>"` (and `ammo: ""` and the default round's id) compose the same def, but `def_key` and the state hash differ, so those two seats do not share a def.
+  `last.hull` / `last.ammo` of an `OwnedFamily` are not hashed themselves: `hull_step` / `gun_ammo` cover them.
+- **Open**: (1) `Abilities.shop_refusal` does not list hull / ammo (the shop answers them), so a panel must use the offer's `reason`. (2) A tank change keeps nothing but `last` per family: the remembered round of a gun lives in `gun_ammo`.
 
 ### Tier timers off in live data (`timers-off`, 2026-12-03)
 

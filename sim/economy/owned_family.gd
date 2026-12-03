@@ -126,7 +126,7 @@ func hash_into(ctx: HashCtx) -> void:
 		ctx.put_int(list.size())
 		for id in list:
 			ctx.put_string(id)
-	for key: String in ["configuration", "gun", "kit", "engine"]:
+	for key: String in ["configuration", "gun", "kit", "engine"]:   # `last.hull` / `last.ammo` are not hashed here: `hull_step` / `gun_ammo` (tree state below) cover them
 		ctx.put_string(str(last.get(key, "")))
 	if has_tree_state():
 		# the upgrade tree's state, hashed only when it differs from the default so data without XP keeps its hashes

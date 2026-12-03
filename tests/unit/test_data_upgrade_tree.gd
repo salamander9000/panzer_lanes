@@ -550,3 +550,34 @@ func test_an_ammo_unlock_must_name_a_firable_round() -> void:
 func test_the_round_id_smoke_is_reserved() -> void:
 	_assert_error(_load_mutated(GUN_A, func(d: Dictionary) -> void: d["ammo"]["smoke"] = {"kind": "he", "pen_mm": 10, "damage_mult": 1.0}),
 		[GUN_A + ": ammo.smoke: round id 'smoke' is reserved"])
+
+
+# --- loadouts of the view files (the validator hands the guns to the loadout check) -----------------------------------
+
+## Errors of the fixture with a `view/duel.json` whose `default_loadouts` is [param loadouts] (the real duel file pointed at the fixture's map and tanks).
+func _duel_loadouts(loadouts: Dictionary) -> PackedStringArray:
+	var d := JSON.parse_string(FileAccess.get_file_as_string("res://data/view/duel.json")) as Dictionary
+	d["default_map"] = "test_arena"
+	d["default_player_tank"] = "test_pz"
+	d["default_target_tank"] = "test_sherman"
+	d["default_start"] = "headon"
+	d["maps"] = [{"id": "test_arena", "label": "Test arena", "default_start": "headon"}]
+	d["default_loadouts"] = loadouts
+	var dir := _copy_fixture()
+	_write(dir, "view/duel.json", d)
+	return DataDB.new().load_dir(dir)
+
+
+func test_a_default_loadout_may_name_the_default_round_or_a_listed_one_and_a_hull() -> void:
+	_assert_clean(_duel_loadouts({"test_tree": {"ammo": "ap"}}), "the gun's default round (its file's default_ammo, here ap)")
+	_assert_clean(_duel_loadouts({"test_tree": {"ammo": "ap_tungsten", "hull": "late"}}), "a round listed on the gun entry, a hull step")
+	_assert_clean(_duel_loadouts({"test_tree": {"hull": "", "ammo": ""}}), "'' = the defaults")
+	_assert_clean(_duel_loadouts({"test_tree": {"configuration": "gun_heat", "gun": "test_gun_heat", "ammo": "heat"}}), "the default round of another gun")
+
+
+func test_a_default_loadout_with_an_unlisted_round_or_a_wrong_hull_is_an_error() -> void:
+	_assert_error(_duel_loadouts({"test_tree": {"ammo": "he"}}), ["default_loadouts.test_tree", "ammo 'he' is not a round of gun 'test_gun_a'"])
+	_assert_error(_duel_loadouts({"test_tree": {"ammo": "nope"}}), ["default_loadouts.test_tree", "ammo 'nope'"])
+	_assert_error(_duel_loadouts({"test_tree": {"hull": "nope"}}), ["default_loadouts.test_tree", "hull 'nope' is not a hull step"])
+	_assert_error(_duel_loadouts({"test_pz": {"hull": "early"}}), ["default_loadouts.test_pz", "the tank has no hull steps"])
+

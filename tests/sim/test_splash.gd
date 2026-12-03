@@ -475,6 +475,31 @@ func test_a_mobile_howitzer_has_no_splash() -> void:
 		assert_eq(t.hp, t.max_hp)
 
 
+func test_only_an_he_kind_round_splashes_a_loaded_non_he_round_makes_its_direct_hit_only() -> void:
+	# the deployed gun with listed rounds of other kinds added by hand (rounds are unlocked per tank, the blast belongs to the HE kind)
+	for case: Array in [["he", "he", true], ["heat", "heat", false], ["ap_tungsten", "ap", false]]:
+		var m := _m()
+		var gun := _gun
+		for r: Array in [["heat", "heat"], ["ap_tungsten", "ap"]]:
+			var a := GunDef.AmmoDef.new()
+			a.id = str(r[0])
+			a.kind = str(r[1])
+			a.pen = 100.0
+			gun.ammo[a.id] = a
+		var t1 := m.state.tanks[1]
+		var t2 := EconomyTestUtil.add_tank(m, 1, "m4_75", AT + Vector2(5.0, 0.0))   # a neighbour inside the radius
+		var s := _drop(m, t1.pos, 0, null, 6.0)   # comes down on the roof of tank 1
+		s.ammo = str(case[0])
+		assert_eq(gun.kind_of(s.ammo), str(case[1]))
+		var ev := _settle(m)
+		var hits := SimTestUtil.of_type(ev, &"shell_hit")
+		assert_eq(hits.size(), 1, "%s: the direct hit" % case[0])
+		assert_eq(hits[0].data["ammo"], case[0])
+		assert_gt(int(hits[0].data["damage"]), 0)
+		assert_eq(_splashes(ev).size(), 1 if bool(case[2]) else 0, "%s: splash only for an HE-kind round" % case[0])
+		assert_eq(t2.hp < t2.max_hp, bool(case[2]), "%s: the neighbour is hurt only by an HE blast" % case[0])
+
+
 func test_a_shell_without_a_gun_never_splashes() -> void:
 	var m := _m()
 	var t := m.state.tanks[1]
