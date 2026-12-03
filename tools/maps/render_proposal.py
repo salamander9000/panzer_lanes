@@ -120,6 +120,16 @@ class View:
 		return (self.z1 - self.z0) * self.sc
 
 
+def route_style(r):
+	"""(colour, dash, gap, width) of a plan route: bridge solid grey, ford dotted blue, the rest by kind."""
+	g = r.get("group", r["id"])
+	if g == "bridge":
+		return (96, 100, 110), 1000.0, 0.0, 6.0
+	if g == "ford":
+		return (24, 110, 190), 4.0, 5.0, 4.5
+	return KIND_COL.get(r["kind"], (80, 80, 80)), 12.0, 6.0, 4.0
+
+
 def obstacle_style(o):
 	look = o.get("look", "")
 	if o["id"].startswith("heal_cliff"):
@@ -204,8 +214,9 @@ def draw_map(cv, v, m, plan, full=True):
 	cv.flush()
 	# routes and opening connectors
 	for r in plan["routes"]:
-		dashed(cv, [v.px(*p) for p in r["pts"]], KIND_COL.get(r["kind"], (80, 80, 80)), 4.0 if full else 2.6,
-			dash=12.0 if full else 8.0, gap=6.0 if full else 5.0)
+		col, dash, gap, width = route_style(r)
+		k = 1.0 if full else 0.65
+		dashed(cv, [v.px(*p) for p in r["pts"]], col, width * k, dash=dash * (1.0 if full else 0.7), gap=gap * (1.0 if full else 0.8))
 	for o in plan.get("openings", []):
 		dashed(cv, [v.px(*p) for p in o["path"]], KIND_COL["crossing"], 4.0 if full else 2.6, dash=12.0 if full else 8.0, gap=6.0 if full else 5.0)
 
@@ -254,16 +265,23 @@ def present(m, plan):
 	if "bridge_rail" in looks:
 		items.append(("sq", (RAIL, (70, 70, 70)), "bridge rails"))
 	if any(o.get("height") == "low" and o.get("look") == "tank_traps" for o in m["obstacles"]):
-		items.append(("sq", (LOW_COL, LOW_LINE), "LOW obstacle: tank traps (blocks driving, no cover)"))
+		items.append(("low", None, "LOW obstacle: tank traps (blocks driving, no cover)"))
 	for kind, name in (("hq", "HQ"), ("depot", "depot"), ("bunker", "AT bunker / pillbox")):
 		if kind in looks or (kind == "bunker" and "pillbox" in looks):
 			items.append(("sq", rm.LOOK_COL["hq" if kind == "hq" else kind], name))
 	items.append(("ring", TEAL, "heal point (ring r20)"))
 	seen = set()
 	for r in plan["routes"]:
-		key = (r["kind"], r["name"])
-		if key not in seen:
-			seen.add(key)
+		g = r.get("group", r["id"])
+		key = g if g in ("bridge", "ford") else (r["kind"], r["name"])
+		if key in seen:
+			continue
+		seen.add(key)
+		if g == "bridge":
+			items.append(("solid", route_style(r)[0], "Bridge (crossing)"))
+		elif g == "ford":
+			items.append(("dot", route_style(r)[0], "Ford (crossing, 8 m trap gap)"))
+		else:
 			items.append(("dash", KIND_COL[r["kind"]], "%s (%s)" % (r["name"], {"inner": "hidden / inner", "flank": "flank", "crossing": "crossing", "loop": "loop"}[r["kind"]])))
 	if plan.get("openings"):
 		items.append(("dash", KIND_COL["crossing"], "lane opening (connector)"))
@@ -288,6 +306,14 @@ def draw_legend(cv, x, y, width, items, size=14, cols=2, row_h=24):
 			cv.d.ellipse((cx * SS, cy * SS, (cx + 15) * SS, (cy + 15) * SS), fill=col + (60,), outline=col + (255,), width=2 * SS)
 		elif kind == "dash":
 			dashed(cv, [(cx, cy + 8), (cx + 16, cy + 8)], col, 4, dash=6, gap=3, halo=False)
+		elif kind == "solid":
+			cv.line([(cx, cy + 8), (cx + 17, cy + 8)], col + (255,), 6)
+		elif kind == "dot":
+			dashed(cv, [(cx, cy + 8), (cx + 18, cy + 8)], col, 4.5, dash=4, gap=4, halo=False)
+		elif kind == "low":
+			cv.d.rectangle((cx * SS, (cy + 2) * SS, (cx + 17) * SS, (cy + 13) * SS), fill=LOW_COL + (255,), outline=LOW_LINE + (255,), width=3 * SS)
+			cv.d.line((cx * SS, (cy + 2) * SS, (cx + 17) * SS, (cy + 13) * SS), fill=LOW_LINE + (255,), width=2 * SS)
+			cv.d.line((cx * SS, (cy + 13) * SS, (cx + 17) * SS, (cy + 2) * SS), fill=LOW_LINE + (255,), width=2 * SS)
 		elif kind == "num":
 			cv.d.ellipse((cx * SS, (cy - 1) * SS, (cx + 17) * SS, (cy + 16) * SS), fill=col + (255,), outline=(255, 255, 255, 255), width=SS)
 			cv.text(cx + 8.5, cy + 7.5, "1", size=12, fill=(255, 255, 255), bold=True, plate=False)
@@ -321,22 +347,27 @@ def scale_bar(cv, x, y, sc, length=100):
 
 
 def place_captions(cv, v, items, top_y, bot_y, rows=2, row_h=28, size=13):
-	"""Captions in the margins above / below the map with leader lines to their targets. items: (text, (x, z), colour)."""
+	"""Captions in the margins above / below the map with leader lines to their targets. items: (text, (x, z), colour).
+	The caption sits sideways of its target, so the leader runs at an angle (about 27 deg off the vertical), never along a
+	vertical route or crossing line."""
 	left, right = v.ox, v.ox + v.w
-	tops = sorted([it for it in items if it[1][1] < (v.z0 + v.z1) / 2.0], key=lambda it: it[1][0])
-	bots = sorted([it for it in items if it[1][1] >= (v.z0 + v.z1) / 2.0], key=lambda it: it[1][0])
+	mid = (v.z0 + v.z1) / 2.0
 	placed = []
-	for group, base, sign in ((tops, top_y, -1), (bots, bot_y, 1)):
+	for sign, base, group in ((-1, top_y, [it for it in items if it[1][1] < mid]), (1, bot_y, [it for it in items if it[1][1] >= mid])):
+		want = []
+		for i, (text, pos, col) in enumerate(sorted(group, key=lambda it: it[1][0])):
+			tx, ty = v.px(*pos)
+			dy = abs(ty - base)
+			dirn = 1 if i % 2 == 0 else -1
+			want.append((tx + dirn * min(dy * 0.5, 300.0), text, pos, col))
+		want.sort(key=lambda e: e[0])
 		last_right = [left - 1000] * rows
-		for i, (text, pos, col) in enumerate(group):
+		for cxw, text, pos, col in want:
 			w = cv.text_w(text, size, True) + 14
-			tx = v.px(*pos)[0]
 			r = min(range(rows), key=lambda k: last_right[k])
-			cxp = max(tx, last_right[r] + w / 2 + 8, left + w / 2)
-			cxp = min(cxp, right - w / 2)
+			cxp = min(max(cxw, last_right[r] + w / 2 + 8, left + w / 2), right - w / 2)
 			last_right[r] = cxp + w / 2
-			cy = base + sign * r * row_h
-			placed.append((text, pos, col, cxp, cy, w))
+			placed.append((text, pos, col, cxp, base + sign * r * row_h, w))
 	for text, pos, col, cxp, cy, w in placed:
 		tx, ty = v.px(*pos)
 		y_edge = cy + (13 if cy < v.oy + v.h / 2 else -13)
@@ -396,12 +427,14 @@ def number_rows(n):
 		rows.append(("Openings per lane (north / south)", "%d / %d" % (w["openings"]["n"], w["openings"]["s"]), "%d / %d" % (e["openings"]["n"], e["openings"]["s"])))
 		rows.append(("High cover within 40 m of depots", "%s" % ", ".join(str(c["pieces"] + c["tree_groups"]) for c in w["cover40"]),
 			"%s" % ", ".join(str(c["pieces"] + c["tree_groups"]) for c in e["cover40"])))
-		rows.append(("Nearest enemy-reachable point to heal", "%.0f m" % w["nearest_enemy_m"], "%.0f m" % e["nearest_enemy_m"]))
+		rows.append(("Nearest enemy-reachable route point to heal", "%.0f m" % w["nearest_enemy_m"], "%.0f m" % e["nearest_enemy_m"]))
 		ok = not n.get("fairness_errors")
 		rows.append(("Fairness check (10 %)", "passed" if ok else "FAILED", None))
 	for c in n["crossings"]:
-		rows.append(("Crossing %d %s" % (c["n"], c["label"]), "%d m, %d s" % (c["path_m"], round(c["t_medium_s"])), None))
+		rows.append(("Crossing %d %s%s" % (c["n"], c["label"], "" if c["lane_to_lane"] else " (lane to route)"), "%d m, %d s" % (c["path_m"], round(c["t_medium_s"])), None))
 	for r in n["routes"]:
+		if r["kind"] == "crossing":
+			continue  # bridge / ford / centre crossing are listed as numbered crossings
 		extra = " (x%.2f of lane)" % r["detour_factor"] if "detour_factor" in r else ""
 		rows.append(("%s (%s)" % (r["name"], r["kind"]), "%d m, %d s%s" % (r["len_m"], round(r["t_medium_s"]), extra), None))
 	return rows
@@ -426,6 +459,22 @@ def draw_numbers_box(cv, x, y, w, rows, size=14, title="Numbers (geometry; mediu
 	return y
 
 
+def draw_notes(cv, x, y, w, notes, size=13):
+	"""Word-wrapped notes under the numbers box."""
+	for note in notes:
+		words, line = note.split(), ""
+		first = True
+		for word in words + [None]:
+			if word is not None and cv.text_w((line + " " + word).strip(), size) <= w - 18:
+				line = (line + " " + word).strip()
+				continue
+			cv.d.text(((x + (0 if first else 14)) * SS, y * SS), ("- " if first else "") + line, font=fnt(size), fill=(60, 60, 50), anchor="la")
+			y += size + 6
+			first, line = False, word or ""
+		y += 4
+	return y
+
+
 def load(maps_dir, mid):
 	m = json.loads((maps_dir / ("%s.json" % mid)).read_text())
 	plan = json.loads((maps_dir / ("%s.plan.json" % mid)).read_text())
@@ -443,7 +492,7 @@ def render_plan(m, plan, numbers, out_paths, title, sub):
 	mapw, maph = width_m * sc, (m["bounds"]["max"][1] - m["bounds"]["min"][1]) * sc
 	col_x = left + mapw + 36
 	W = 3430
-	H = int(top + maph + 130)
+	H = 1440
 	cv = Canvas(W, H)
 	v = View(m, left, top, sc)
 	draw_map(cv, v, m, plan, full=True)
@@ -462,7 +511,8 @@ def render_plan(m, plan, numbers, out_paths, title, sub):
 	cv.d.text((col_x * SS, y * SS), "Legend (what is drawn)", font=fnt(18, True), fill=INK, anchor="la")
 	y = draw_legend(cv, col_x, y + 34, cw, present(m, plan), size=14, cols=2, row_h=25) + 10
 	y = draw_scale_sample(cv, col_x, y + 4, sc, cw) + 4
-	draw_numbers_box(cv, col_x, y + 4, cw, number_rows(numbers))
+	y = draw_numbers_box(cv, col_x, y + 4, cw, number_rows(numbers))
+	draw_notes(cv, col_x, y + 8, cw, plan.get("box_notes", []))
 	for p in out_paths:
 		cv.save(p)
 	print("wrote", out_paths[0], "(%d x %d, %.2f px/m)" % (W, H, sc))

@@ -375,6 +375,7 @@ def extra_checks(m, plan, min_gap_prefixes=()):
 				errs.append("route %s: %s only %.1f m from the centre line near (%.0f, %.0f) (need >= %.1f)" % (
 					name, getattr(clearance, "last", "?"), worst, p[0], p[1], need))
 				break
+	errs += flank_checks(m, plan, polys)
 	for prefix, need in min_gap_prefixes:
 		group = [(o["id"], po) for o, po in polys if o["id"].startswith(prefix)]
 		for i in range(len(group)):
@@ -384,6 +385,59 @@ def extra_checks(m, plan, min_gap_prefixes=()):
 				d = gm.poly_dist(group[i][1], group[j][1])
 				if d < need:
 					errs.append("gap %s / %s is only %.1f m (need >= %.0f)" % (group[i][0], group[j][0], d, need))
+	return errs
+
+
+def flank_checks(m, plan, polys):
+	"""Flank / sneak tracks: both mouths on the lane forward of the HQ bunker line, >= 30 m from every depot point,
+	and wherever the track is within 50 m of a lane (more than 12 m from it and more than 40 m of track from a mouth) a high piece (tree, cliff, house >= 4 m) stands
+	on the line between the track and the lane (within 3.5 m of the line)."""
+	errs = []
+	flanks = [r for r in plan["routes"] if r["kind"] == "flank"]
+	if not flanks:
+		return errs
+	depots = [o["pos"] for o in m["objectives"] if o["kind"] == "depot"]
+	bunker_x = abs(next(o for o in m["objectives"] if o["id"] == "bunker_hq_w_n")["pos"][0])
+	lane_pts = []
+	for ln in m["lanes"]:
+		lane_pts += sample([tuple(q) for q in ln["points"]], 1.0)
+	cover = [(gm.bbox(po), po) for o, po in polys if o.get("height") == "high" and o.get("height_m", 0) >= 4.0
+		and o.get("look") not in STRUCT_LOOKS]
+	for r in flanks:
+		for p in (r["pts"][0], r["pts"][-1]):
+			if abs(p[0]) > bunker_x + 0.5:
+				errs.append("flank %s: a mouth at x %.0f is behind the HQ bunker line (|x| <= %.0f)" % (r["id"], p[0], bunker_x))
+		bad_depot, bad_cover = None, []
+		total = plen(r["pts"])
+		run = 0.0
+		prev = None
+		for p in sample(r["pts"], 2.0):
+			run += 0.0 if prev is None else math.hypot(p[0] - prev[0], p[1] - prev[1])
+			prev = p
+			mouth = run < 40.0 or total - run < 40.0  # the 40 m next to a mouth are covered by the bunker pair, not by trees
+			for d in depots:
+				if math.hypot(p[0] - d[0], p[1] - d[1]) < 30.0:
+					bad_depot = bad_depot or (p, d)
+			q = min(lane_pts, key=lambda t: (t[0] - p[0]) ** 2 + (t[1] - p[1]) ** 2)
+			dq = math.hypot(p[0] - q[0], p[1] - q[1])
+			if 12.0 < dq <= 50.0 and not mouth:
+				sx0, sx1 = min(p[0], q[0]) - 3.5, max(p[0], q[0]) + 3.5
+				sz0, sz1 = min(p[1], q[1]) - 3.5, max(p[1], q[1]) + 3.5
+				ok = False
+				for (bx0, bz0, bx1, bz1), po in cover:
+					if bx1 < sx0 or bx0 > sx1 or bz1 < sz0 or bz0 > sz1:
+						continue
+					if gm.polyline_poly_dist([p, q], po) <= 3.5:
+						ok = True
+						break
+				if not ok:
+					bad_cover.append(p)
+		if bad_depot:
+			errs.append("flank %s runs %.0f m from a depot point near (%.0f, %.0f) (need >= 30)" % (r["id"], math.hypot(
+				bad_depot[0][0] - bad_depot[1][0], bad_depot[0][1] - bad_depot[1][1]), bad_depot[0][0], bad_depot[0][1]))
+		if bad_cover:
+			errs.append("flank %s: %d points within 50 m of a lane have no high cover on the line to the lane, first near (%.0f, %.0f)" % (
+				r["id"], len(bad_cover), bad_cover[0][0], bad_cover[0][1]))
 	return errs
 
 
@@ -510,16 +564,38 @@ class Grid:
 		return seen
 
 
-def nearest_enemy(grid, seen, heal, bunker_x, west=True):
-	"""Distance from the heal point to the nearest enemy-reachable cell beyond the own HQ bunker line."""
-	best = 1e9
-	for k in range(len(seen)):
-		if not seen[k]:
+BASE_R = 60.0  # the defender's base: within 60 m of its own HQ point
+
+
+def reach_points(m, plan):
+	"""Every point an enemy can drive on: both lanes, all sidecar routes, openings and crossing paths (1 m steps)."""
+	pts = []
+	for ln in m["lanes"]:
+		pts += [(p, ln["id"]) for p in sample([tuple(q) for q in ln["points"]], 1.0)]
+	for r in plan["routes"]:
+		pts += [(p, r["id"]) for p in sample(r["pts"], 1.0)]
+	for o in plan.get("openings", []):
+		pts += [(p, o["id"]) for p in sample(o["path"], 1.0)]
+	for c in plan["crossings"]:
+		if c.get("path"):
+			pts += [(p, "crossing %d" % c["n"]) for p in sample(c["path"], 1.0)]
+	return pts
+
+
+def nearest_enemy_route(m, plan, team):
+	"""Distance from the team's heal point to the nearest enemy-reachable route point outside the team's own base
+	(within BASE_R of its own HQ point): lanes, routes, openings and crossing paths. Returns (m, point, route id)."""
+	objs = {o["id"]: o for o in m["objectives"]}
+	tag = "w" if team == 0 else "e"
+	hq = objs["hq_" + tag]["pos"]
+	heal = objs.get("heal_" + tag, objs["hq_" + tag])["pos"]
+	best = (1e9, None, None)
+	for p, rid in reach_points(m, plan):
+		if math.hypot(p[0] - hq[0], p[1] - hq[1]) <= BASE_R:
 			continue
-		i, j = k % grid.nx, k // grid.nx
-		x, z = grid.cxy(i, j)
-		if (west and x >= bunker_x) or (not west and x <= bunker_x):
-			best = min(best, math.hypot(x - heal[0], z - heal[1]))
+		d = math.hypot(p[0] - heal[0], p[1] - heal[1])
+		if d < best[0]:
+			best = (d, p, rid)
 	return best
 
 
@@ -648,10 +724,10 @@ def team_numbers(m, plan, grid, team, bunker_dx_x):
 	out["crossing_best_s"] = round(min(times), 1) if times else None
 	out["crossing_mean_s"] = round(sum(times) / len(times), 1) if times else None
 	out["crossing_samples"] = [(x, round(d / MEDIUM_MS, 1)) for x, d in samples]
-	# nearest enemy-reachable point to the heal point (beyond the own HQ bunker line)
-	enemy_spawn = objs["spawn_e" if team == 0 else "spawn_w"]["pos"]
-	seen = grid.reachable(tuple(enemy_spawn))
-	out["nearest_enemy_m"] = round(nearest_enemy(grid, seen, tuple(heal["pos"]), bunker_dx_x, west=(team == 0)), 1)
+	# nearest enemy-reachable route point to the heal point (outside the own base = 60 m round the own HQ point)
+	ne, ne_p, ne_id = nearest_enemy_route(m, plan, team)
+	out["nearest_enemy_m"] = round(ne, 1)
+	out["nearest_enemy_at"] = [round(ne_p[0]), round(ne_p[1]), ne_id]
 	# high cover within 40 m of each own depot
 	cov = []
 	for d in out["depots"]:
@@ -828,6 +904,8 @@ def finish_plan(plan):
 def plan_json(plan):
 	out = {"routes": [], "openings": [], "crossings": [], "notes": [{"pos": rt([n["pos"]])[0], "text": n["text"]} for n in plan["notes"]],
 		"low_obstacles": [{"pos": rt([n["pos"]])[0], "text": n["text"]} for n in plan.get("low_obstacles", [])]}
+	if plan.get("box_notes"):
+		out["box_notes"] = list(plan["box_notes"])
 	if plan.get("side_objective"):
 		so = plan["side_objective"]
 		out["side_objective"] = {"pos": rt([so["pos"]])[0], "text": so["text"]}
