@@ -80,7 +80,7 @@ tank class that bigger guns reduce.
 - **Short 7.5 cm L/24** (Pz III N, Pz IV, StuG): default round is a plain HE shell (110 damage, pen 55, never bounces,
   at least 30 % damage); its HEAT round (pen 90, 95 damage) is an unlock. Its arc is flattened enough to hit fronts;
   roof hits stay mostly with the real howitzers.
-- New guns: **3 cm MK 103 autocannon** for the Luchs (magazine, invented fit, David), **17-pounder** (Sherman Firefly
+- New guns: **3.7 cm FlaK 43 L/89** for the Luchs (8-round clips, invented fit, David; real on the Ostwind and Möbelwagen), **17-pounder** (Sherman Firefly
   option, M10 Achilles), **3.7 cm** for the Pz III, **2-pounder** for the Crusader, **6-pounder** for the Matilda (trial
   turret) and Churchill, **QF 75 / 77 mm** gun data split where needed.
 
@@ -269,7 +269,7 @@ Base values; the tank's reload share comes on top (light x1.1, heavy x1.15, turr
 |---|---|---|---|---|---|---|---|
 | 2 cm KwK 38 autocannon `kwk38_20` | AP | 18 | 5.9 (5.5) | 22 | 38 (35) | 10 x 0.25 s | Tungsten-core rounds: 52 / 16 |
 | 2 cm KwK 38 (Luchs, tungsten rounds) `kwk38_20l` | AP | 16 (18) | 3.7 (5.5) | 27 | 52 (35) | 10 x 0.25 s |  |
-| 3 cm MK 103 autocannon `mk103_30` | AP | 30 | 5.0 | 34 | 62 | 8 x 0.3 s | Tungsten-core rounds: 80 / 26 |
+| 3.7 cm FlaK 43 L/89 `flak43_37` | AP | 40 | 7.7 | 34 | 55 | 8 x 0.25 s | Tungsten-core rounds: 72 / 36 |
 | 3.7 cm KwK 36 `kwk36_37` | AP | 45 (58) | 2.0 (3.0) | 22 | 42 (36) |  | Tungsten-core shot: 58 / 40 |
 | 37 mm M6 `m6_37` | AP | 52 (55) | 2.4 (2.5) | 22 | 40 (64) |  | Capped AP (M51): 54 / 50 |
 | Twin .50 MG `m2_twin50` | AP | 11 | 5.3 (4.5) | 22 | 24 (22) | 14 x 0.13 s |  |
@@ -439,8 +439,8 @@ Base values; the tank's reload share comes on top (light x1.1, heavy x1.15, turr
 | Gun (starts with): 2 cm KwK 38 (Luchs, tungsten rounds) | dmg 16, reload 4.1 s, pen 52, AP | | included | real | Starts on the tungsten rounds the Pz II has to unlock |
 | Gun (upgrade): 5 cm KwK 39 (long) | dmg 75, reload 3.1 s, pen 70, AP | | 30 + 100 | prototype | Planned for vehicle 101 onward: single heavy shots |
 | Ammo for the 5 cm KwK 39 (long): Tungsten-core shot | pen 95, dmg 65, AP | | 30 + 100 | real | |
-| Gun (option): 3 cm MK 103 autocannon | dmg 30, reload 5.5 s, pen 62, AP | | 30 + 100 | invented, new model part | Invented fit (the MK 103 armed the Kugelblitz and aircraft): bursts |
-| Ammo for the 3 cm MK 103 autocannon: Tungsten-core rounds | pen 80, dmg 26, AP | | 30 + 100 | real | |
+| Gun (option): 3.7 cm FlaK 43 L/89 | dmg 40, reload 8.5 s, pen 55, AP | | 30 + 100 | invented, new model part | Invented fit (the FlaK 43 armed the Ostwind and Möbelwagen): 8-round clips |
+| Ammo for the 3.7 cm FlaK 43 L/89: Tungsten-core rounds | pen 72, dmg 36, AP | | 30 + 100 | real | |
 
 **Chaffee** `m24` (Allies, light, 1300 gold, ricochet 5 %, roof 13 mm; whole tree 120 XP + 360 gold)
 
@@ -570,7 +570,7 @@ Cell = German time to kill / Allied time to kill in seconds, fresh vs fresh | fu
 | Panzer IV | 26 / 20 \| 24 / 24 | 17 / 22 \| 18 / 29 | 34 / 18 \| 24 / 22 | 116 / 23 \| 56 / 33 |
 | Jagdpanzer IV | 18 / 20 \| 18 / 24 | 14 / 22 \| 14 / 32 | 18 / 18 \| 18 / 22 | 32 / 23 \| 32 / 40 |
 | Brummbär | 34 / 44 \| 45 / 34 | 11 / 48 \| 22 / 51 | 45 / 26 \| 45 / 31 | 112 / 50 \| 112 / 68 |
-| Luchs | 33 / 14 \| 38 / 16 | 20 / 16 \| 17 / 19 | 40 / 11 \| 31 / 15 | 445 / 16 \| 434 / 20 |
+| Luchs | 33 / 14 \| 42 / 16 | 20 / 16 \| 21 / 19 | 40 / 11 \| 31 / 15 | 445 / 16 \| 432 / 20 |
 
 | Tier 3 | Comet | Pershing | M36 |
 |---|---|---|---|
