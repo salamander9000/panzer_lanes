@@ -21,7 +21,8 @@ extends GutTest
 ## now the stagger-off value; the stagger-on hash of the same match is STAGGER_ON_HASH below.
 ## Re-pinned 2026-12-02 (ADR 0048: wave units steer round / pass through tanks; the crew changes of the same task also moved it): was 1192445951986364458.
 ## Re-pinned 2026-12-03 (ADR 0052: face damage 100 / 120 / 150 %, depots do not heal, bots heal at the HQ): was -8807847427141650324.
-const PINNED_HASH: int = 537107773170766188
+## Re-pinned 2026-12-03 (match-items: the live data has 6 inventory slots, the slot list is hashed): was 537107773170766188.
+const PINNED_HASH: int = -9199138395688246768
 
 var _db: DataDB
 ## One shared 60 s all-bot match (the slowest thing here): hash, event log text, positions after 20 s, bots.

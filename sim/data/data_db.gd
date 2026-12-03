@@ -4825,7 +4825,7 @@ func _check_match_references() -> void:
 
 # --- match economy: economy.json and items.json (ADR 0036) ----------------------------------------------------------------
 
-const ITEM_KINDS: String = "repair_kit|binoculars"
+const ITEM_KINDS: String = "repair_kit|binoculars|stat"
 const _ECONOMY_SCHEMA: Dictionary = {
 	"start_gold": "int0",
 	"shop_radius_m": "pos",
@@ -4848,12 +4848,13 @@ const _ITEMS_SCHEMA: Dictionary = {
 	"slots": "int+",
 	"sell_frac": "frac",
 	"items": "obj",
+	"caps?": "obj",   # stat items: stat -> the largest relative change (see StatMods); needed for every stat an item uses
 }
 const _ITEM_SCHEMA: Dictionary = {
 	"kind": "enum:" + ITEM_KINDS,
 	"name": "str",
 	"line": "str",
-	"price": "int0",
+	"price?": "int0",   # required except for a combined stat item (recipe_price) and a level item (level_price)
 	"max_stack": "int+",
 	"passive?": "bool",
 	"consumable?": "bool",
@@ -4861,6 +4862,7 @@ const _ITEM_SCHEMA: Dictionary = {
 const _ITEM_KIND_SCHEMAS: Dictionary = {
 	"repair_kit": {"heal_frac": "pos", "duration_s": "pos", "cooldown_s": "nonneg"},
 	"binoculars": {"still_delay_s": "nonneg", "sight_add_m": "pos", "still_speed_mps": "pos"},
+	"stat": {"stats": "obj", "components?": "strs", "from?": "str", "next?": "str", "level?": "int+", "recipe_price?": "int0", "level_price?": "int0"},
 }
 
 
@@ -4969,6 +4971,8 @@ func _check_items_file(d: Dictionary, rel: String) -> void:
 		return
 	if (items as Dictionary).is_empty():
 		_err(rel, "items", "needs at least one item")
+	if d.get("caps") is Dictionary:
+		_check_item_caps(d["caps"], rel)
 	for id: String in items:
 		var path := "items." + id
 		var it: Variant = items[id]
@@ -4983,5 +4987,139 @@ func _check_items_file(d: Dictionary, rel: String) -> void:
 			_check_obj(it, _ITEM_KIND_SCHEMAS[kind], rel, path)
 		if kind == "binoculars" and not (it.get("passive") is bool and bool(it["passive"])):
 			_err(rel, path + ".passive", "an item of kind binoculars must be passive: true (it works while carried and has no use)")
+		if kind == "stat":
+			_check_stat_item(it, items, d.get("caps"), rel, path)
+		elif kind is String and _ITEM_KIND_SCHEMAS.has(kind) and not it.has("price"):
+			_err(rel, path + ".price", "missing required key")
 		if it.get("passive") is bool and it.get("consumable") is bool and bool(it["passive"]) and bool(it["consumable"]):
 			_err(rel, path, "a passive item cannot be consumable (it is never used)")
+
+
+## The three forms of a stat item (`kind` "stat"): a component (`price`), a combined item (`components` = two item ids + `recipe_price`) and a level item
+## (`from` = the lower level, `level` 2 / 3, `level_price`). Checks the form, `stats` (known stat names, `flat` / `pct` numbers, no `flat` on `damage_taken`, the
+## reserved names refused), `next` / `from` agreeing, the level numbers, a cap for every stat used, and that the `components` / `from` links have no loop.
+func _check_stat_item(it: Dictionary, all: Dictionary, caps: Variant, rel: String, path: String) -> void:
+	if not (it.get("passive") is bool and bool(it["passive"])):
+		_err(rel, path + ".passive", "a stat item must be passive: true (it works while carried and has no use)")
+	var forms := 0
+	for key in ["price", "components", "from"]:
+		if it.has(key):
+			forms += 1
+	if forms != 1:
+		_err(rel, path, "a stat item has exactly one of price (a component), components + recipe_price (a combined item), from + level + level_price (a level item)")
+	if it.has("components"):
+		if not it.has("recipe_price"):
+			_err(rel, path + ".recipe_price", "missing required key (a combined item has components and recipe_price)")
+		if it.get("components") is Array:
+			var comps: Array = it["components"]
+			if comps.size() != 2:
+				_err(rel, path + ".components", "needs exactly two item ids, got %d" % comps.size())
+			for i in comps.size():
+				var c: Variant = comps[i]
+				if c is String and (not all.has(c) or not (all[c] is Dictionary) or (all[c] as Dictionary).get("kind") != "stat"):
+					_err(rel, "%s.components[%d]" % [path, i], "'%s' is not a stat item of items.json" % c)
+				elif c is String and c == str(path.get_slice(".", 1)):
+					_err(rel, "%s.components[%d]" % [path, i], "an item cannot be its own component")
+	elif it.has("recipe_price"):
+		_err(rel, path + ".recipe_price", "only a combined item (components) has a recipe_price")
+	if it.has("from"):
+		if not it.has("level_price"):
+			_err(rel, path + ".level_price", "missing required key (a level item has from, level and level_price)")
+		if not it.has("level"):
+			_err(rel, path + ".level", "missing required key (a level item has level 2 or 3)")
+		elif _is_num(it["level"]) and (int(it["level"]) < 2 or int(it["level"]) > 3):
+			_err(rel, path + ".level", "a level item is level 2 or 3, got %s" % str(it["level"]))
+		var lower: Variant = all.get(it["from"]) if it["from"] is String else null
+		if not (lower is Dictionary) or (lower as Dictionary).get("kind") != "stat":
+			_err(rel, path + ".from", "'%s' is not a stat item of items.json (a level needs a lower level)" % str(it["from"]))
+		else:
+			var lower_level := int((lower as Dictionary).get("level", 1))
+			if _is_num(it.get("level")) and int(it["level"]) != lower_level + 1:
+				_err(rel, path + ".level", "must be one above its lower level '%s' (level %d), got %s" % [str(it["from"]), lower_level, str(it["level"])])
+			if (lower as Dictionary).has("next") and str((lower as Dictionary)["next"]) != path.get_slice(".", 1):
+				_err(rel, path + ".from", "'%s' names next '%s', not this item" % [str(it["from"]), str((lower as Dictionary)["next"])])
+	elif it.has("level_price"):
+		_err(rel, path + ".level_price", "only a level item (from) has a level_price")
+	elif it.has("level") and _is_num(it["level"]) and int(it["level"]) != 1:
+		_err(rel, path + ".level", "an item without from is level 1")
+	if it.has("next"):
+		var nx: Variant = all.get(it["next"]) if it["next"] is String else null
+		if not (nx is Dictionary) or (nx as Dictionary).get("kind") != "stat" or str((nx as Dictionary).get("from", "")) != path.get_slice(".", 1):
+			_err(rel, path + ".next", "'%s' is not a stat item whose from is this item" % str(it["next"]))
+	if it.get("stats") is Dictionary:
+		var stats: Dictionary = it["stats"]
+		if stats.is_empty():
+			_err(rel, path + ".stats", "needs at least one stat")
+		for stat: String in stats:
+			var spath := path + ".stats." + stat
+			if StatMods.RESERVED.has(stat):
+				_err(rel, spath, "'%s' is not implemented yet (task ricochet-chance)" % stat)
+				continue
+			if not StatMods.STATS.has(stat):
+				_err(rel, spath, "unknown stat '%s' (one of %s)" % [stat, ", ".join(StatMods.STATS)])
+				continue
+			if not (stats[stat] is Dictionary):
+				_err(rel, spath, "expected an object {flat?, pct?}, got %s" % _describe(stats[stat]))
+				continue
+			var e: Dictionary = stats[stat]
+			_check_obj(e, {"flat?": "float", "pct?": "float"}, rel, spath)
+			for key: String in e:
+				if key != "flat" and key != "pct":
+					_err(rel, spath + "." + key, "unknown key (flat and pct only)")
+			if e.is_empty():
+				_err(rel, spath, "needs flat or pct")
+			if stat == "damage_taken" and e.has("flat"):
+				_err(rel, spath + ".flat", "damage_taken has no flat bonus (it is a multiplier: use pct)")
+			if not (caps is Dictionary) or not (caps as Dictionary).has(stat):
+				_err(rel, spath, "no cap for '%s' in items.json caps" % stat)
+	if _stat_item_loops(path.get_slice(".", 1), all):
+		_err(rel, path, "components / from lead back to this item (a loop)")
+
+
+## True when following `components` and `from` from item [param start] reaches [param start] again.
+func _stat_item_loops(start: String, all: Dictionary) -> bool:
+	var stack: Array[String] = []
+	var seen: Dictionary = {}
+	var first: Variant = all.get(start)
+	if first is Dictionary:
+		stack.append_array(_stat_links(first))
+	while not stack.is_empty():
+		var id: String = stack.pop_back()
+		if id == start:
+			return true
+		if seen.has(id):
+			continue
+		seen[id] = true
+		var node: Variant = all.get(id)
+		if node is Dictionary:
+			stack.append_array(_stat_links(node))
+	return false
+
+
+func _stat_links(it: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if it.get("components") is Array:
+		for c: Variant in it["components"]:
+			if c is String:
+				out.append(c)
+	if it.get("from") is String:
+		out.append(it["from"])
+	return out
+
+
+## Cross-key checks of the `caps` of `items.json`: known stat names, the cap of `reload` and `damage_taken` negative (more than -1), the others positive.
+func _check_item_caps(caps: Dictionary, rel: String) -> void:
+	for stat: String in caps:
+		var path := "caps." + stat
+		if not StatMods.STATS.has(stat) and not StatMods.RESERVED.has(stat):
+			_err(rel, path, "unknown stat '%s' (one of %s)" % [stat, ", ".join(StatMods.STATS)])
+			continue
+		if not _is_num(caps[stat]):
+			_err(rel, path, "expected a number, got %s" % _describe(caps[stat]))
+			continue
+		var c := float(caps[stat])
+		if StatMods.NEGATIVE.has(stat):
+			if c >= 0.0 or c <= -1.0:
+				_err(rel, path, "the cap of %s is a negative number above -1 (-0.20 = at most 20 %% less), got %s" % [stat, str(c)])
+		elif c <= 0.0:
+			_err(rel, path, "the cap of %s is a positive number (+0.30 = at most 30 %% more), got %s" % [stat, str(c)])

@@ -141,7 +141,7 @@ func test_refusals_full_hp_empty_slot_running_cooldown_passive_slot_range_and_de
 	assert_eq(t.econ.slot_count[0], 2, "a refusal costs nothing")
 	assert_eq(_refusal(_use(m, 2)), "empty_slot")
 	assert_eq(_refusal(_use(m, 1)), "passive")
-	assert_eq(_refusal(_use(m, 4)), "unknown")
+	assert_eq(_refusal(_use(m, 6)), "unknown")
 	t.hp = 50
 	var start := m.state.tick
 	assert_eq(_refusal(_use(m, 0)), "")

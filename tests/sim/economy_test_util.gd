@@ -118,6 +118,68 @@ static func hull_db(extra: Callable = Callable()) -> DataDB:
 			extra.call(files))
 
 
+## The snapshot with the stat items of ADR 0040 (items.json: 6 slots, the `caps` and the items below, copies of the first-guess table so a later retune of
+## `data/items.json` does not move the rule tests): components of price 350 (`track_links` armour +8, `extra_plating` armour +8 %, `sandbags` hp +60,
+## `reinforced_hull` hp +10 %, `capped_shot` pen +8, `hardened_cores` pen +8 %, `bursting_charge` damage +8, `hot_loads` damage +8 %, `engine_tune` speed
+## +6 %, `turret_drive` traverse +15 %, `ready_rack` reload -6 %), `spall_liners` (damage taken -10 %, price 400) with levels II (-20 %, level price 700)
+## and III (-30 %, 1000), the combined `assault_kit` (sandbags + track_links, recipe 300; hp / armour +12 %) with level II (900; +19 %),
+## `tank_hunter_rounds` (hardened_cores + hot_loads, 300; pen / damage / shell speed +10 %) with II (900; +16 %) and `tuned_running_gear` (engine_tune
+## + turret_drive, 300; speed +8 %, traverse +20 %, hull turn +10 %) with II (900; +13 / +32 / +16 %). Caps: armour 0.30, hp 0.30, pen 0.25, damage
+## 0.25, speed 0.15, traverse 0.40, hull_turn 0.25, shell_speed 0.25, reload -0.20, damage_taken -0.30. [param extra] may edit the files further.
+static func items_db(extra: Callable = Callable()) -> DataDB:
+	return snapshot_edited_db(func(files: Dictionary) -> void:
+		var f: Dictionary = files["items.json"]
+		f["slots"] = 6
+		f["caps"] = stat_item_caps()
+		(f["items"] as Dictionary).merge(stat_items(), true)
+		if extra.is_valid():
+			extra.call(files))
+
+
+static func stat_item_caps() -> Dictionary:
+	return {"armour": 0.30, "hp": 0.30, "pen": 0.25, "damage": 0.25, "speed": 0.15, "traverse": 0.40, "hull_turn": 0.25,
+			"shell_speed": 0.25, "reload": -0.20, "damage_taken": -0.30}
+
+
+static func stat_items() -> Dictionary:
+	var out: Dictionary = {}
+	var comp := func(id: String, stats: Dictionary, price: int = 350) -> void:
+		out[id] = {"kind": "stat", "name": id, "line": id, "price": price, "max_stack": 1, "passive": true, "stats": stats}
+	comp.call("track_links", {"armour": {"flat": 8}})
+	comp.call("extra_plating", {"armour": {"pct": 0.08}})
+	comp.call("sandbags", {"hp": {"flat": 60}})
+	comp.call("reinforced_hull", {"hp": {"pct": 0.10}})
+	comp.call("capped_shot", {"pen": {"flat": 8}})
+	comp.call("hardened_cores", {"pen": {"pct": 0.08}})
+	comp.call("bursting_charge", {"damage": {"flat": 8}})
+	comp.call("hot_loads", {"damage": {"pct": 0.08}})
+	comp.call("engine_tune", {"speed": {"pct": 0.06}})
+	comp.call("turret_drive", {"traverse": {"pct": 0.15}})
+	comp.call("ready_rack", {"reload": {"pct": -0.06}})
+	comp.call("spall_liners", {"damage_taken": {"pct": -0.10}}, 400)
+	out["spall_liners"]["level"] = 1
+	out["spall_liners"]["next"] = "spall_liners_2"
+	var lvl := func(id: String, from: String, level: int, price: int, stats: Dictionary, next: String = "") -> void:
+		out[id] = {"kind": "stat", "name": id, "line": id, "from": from, "level": level, "level_price": price, "max_stack": 1, "passive": true,
+				"stats": stats}
+		if next != "":
+			out[id]["next"] = next
+	var comb := func(id: String, parts: Array, stats: Dictionary, next: String) -> void:
+		out[id] = {"kind": "stat", "name": id, "line": id, "components": parts, "recipe_price": 300, "level": 1, "max_stack": 1, "passive": true,
+				"stats": stats, "next": next}
+	lvl.call("spall_liners_2", "spall_liners", 2, 700, {"damage_taken": {"pct": -0.20}}, "spall_liners_3")
+	lvl.call("spall_liners_3", "spall_liners_2", 3, 1000, {"damage_taken": {"pct": -0.30}})
+	comb.call("assault_kit", ["sandbags", "track_links"], {"hp": {"pct": 0.12}, "armour": {"pct": 0.12}}, "assault_kit_2")
+	lvl.call("assault_kit_2", "assault_kit", 2, 900, {"hp": {"pct": 0.19}, "armour": {"pct": 0.19}})
+	comb.call("tank_hunter_rounds", ["hardened_cores", "hot_loads"],
+			{"pen": {"pct": 0.10}, "damage": {"pct": 0.10}, "shell_speed": {"pct": 0.10}}, "tank_hunter_rounds_2")
+	lvl.call("tank_hunter_rounds_2", "tank_hunter_rounds", 2, 900, {"pen": {"pct": 0.16}, "damage": {"pct": 0.16}, "shell_speed": {"pct": 0.16}})
+	comb.call("tuned_running_gear", ["engine_tune", "turret_drive"],
+			{"speed": {"pct": 0.08}, "traverse": {"pct": 0.20}, "hull_turn": {"pct": 0.10}}, "tuned_running_gear_2")
+	lvl.call("tuned_running_gear_2", "tuned_running_gear", 2, 900, {"speed": {"pct": 0.13}, "traverse": {"pct": 0.32}, "hull_turn": {"pct": 0.16}})
+	return out
+
+
 ## The valid fixture `tests/fixtures/data_valid` (`test_tree`, `test_gun_a`: the compose tests of the tree) loaded after [param mutate] edited it.
 static func fixture_edited_db(mutate: Callable) -> DataDB:
 	return _edited_db(mutate, "res://tests/fixtures/data_valid")

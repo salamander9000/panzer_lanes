@@ -46,11 +46,13 @@ var passive_max: int = 0
 var caps: Array[Dictionary] = []
 ## Role -> tier below which a tank of that role is free (neither counted nor checked by the caps).
 var free_below_tier: Dictionary = {}
-var slots: int = 4
+var slots: int = 6
 var sell_frac: float = 0.5
 ## Item id -> [ItemDef]; ids sorted.
 var items: Dictionary = {}
 var item_ids: Array[String] = []
+## Stat id -> cap (relative change vs the tank's own value; `items.json` `caps`): see [StatMods].
+var stat_caps: Dictionary = {}
 ## The data the rules were built from (prices of families and upgrades are read from it). Not state.
 var db: DataDB = null
 var tick_hz: int = 30
@@ -120,6 +122,7 @@ static func from_db(p_db: DataDB, p_tick_hz: int, sight_scale: float = 1.0) -> E
 	for id: String in ids:
 		r.items[id] = ItemDef.from_dict(id, it["items"][id], p_tick_hz, sight_scale)
 		r.item_ids.append(id)
+	r._derive_stat_items()
 	return r
 
 
@@ -164,6 +167,35 @@ func caps_for(team_size: int) -> Dictionary:
 @warning_ignore("integer_division")
 func passive_amount(tick: int) -> int:
 	return mini(passive_max, passive_base + passive_add * (tick / passive_add_every_ticks))
+
+
+## Stat items: the full price of every item (component price; recipe price + its components' full prices; level price + the lower level's full
+## price), the `next` link of every item that is the `from` of another, and the caps ([member stat_caps]). The validator has refused loops, so the
+## recursion ends; a depth guard keeps a hand-built bad dictionary from running away.
+func _derive_stat_items() -> void:
+	for id in item_ids:
+		var it: ItemDef = items[id]
+		if it.kind != ItemDef.KIND_STAT:
+			continue
+		it.price = _full_price(id, 0)
+		if it.from_id != "" and items.has(it.from_id) and (items[it.from_id] as ItemDef).next_id == "":
+			(items[it.from_id] as ItemDef).next_id = id
+	var caps: Variant = db.items().get("caps")
+	if caps is Dictionary:
+		for stat: String in caps:
+			stat_caps[stat] = float(caps[stat])
+
+
+func _full_price(id: String, depth: int) -> int:
+	var it := item(id)
+	if it == null or depth > 8:
+		return 0
+	var total := it.own_cost
+	for c in it.components:
+		total += _full_price(c, depth + 1)
+	if it.from_id != "":
+		total += _full_price(it.from_id, depth + 1)
+	return total
 
 
 ## The item [param id], null when unknown.

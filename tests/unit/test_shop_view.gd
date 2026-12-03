@@ -266,7 +266,7 @@ func test_a_click_on_a_cluster_item_slot_queues_that_item_use() -> void:
 	_start_match(duel)
 	var cluster: TankCluster = duel._hud.cluster()
 	var slots: Array[Rect2] = cluster._lay["items"]
-	assert_eq(slots.size(), 4, "the match gives four inventory slots")
+	assert_eq(slots.size(), 6, "the match gives six inventory slots (ADR 0040)")
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true

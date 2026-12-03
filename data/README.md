@@ -363,19 +363,40 @@ Optional files: a data dir without them runs match mode with no economy. Both ar
 | `free_tank_price` | int >= 0 | optional (default 0): the price a price-0 starter counts as for the bounty worth (not for the sale: a free starter sells for its fees only) |
 | `wave_share_radius_m` | float > 0 | an enemy wave unit / structure destroyed pays its gold, split (rounded down) among the living tanks of the killing side within this distance of where it died (live 60 m, about the 50 m sight, ADR 0045) |
 | `wave_gold` | object | gold by unit `kind` (`armoured_car`, `halftrack`, `at_halftrack`, `truck`, `bunker`, `hq`; all six required, ints >= 0; a pillbox is kind `bunker`) |
-| `bounty_base`, `bounty_worth_mult` | int >= 0, float >= 0 | a destroyed tank is worth `bounty_base + bounty_worth_mult * worth` (rounded; computed in integers with `roundi(mult * 1000)` per-mille), worth = price of its active family + the prices of every upgrade owned in that family |
+| `bounty_base`, `bounty_worth_mult` | int >= 0, float >= 0 | a destroyed tank is worth `bounty_base + bounty_worth_mult * worth` (rounded; computed in integers with `roundi(mult * 1000)` per-mille), worth = price of its active family + the prices of every upgrade owned in that family + the **full price** of every stat item carried (`items.json`) |
 | `assist_window_s`, `assist_share` | float >= 0, 0..1 | enemy tanks that damaged the victim within the window (inclusive) split `assist_share` of the bounty (per-mille, rounded down); the killer keeps the whole bounty |
 | `depot_income`, `depot_tick_s` | int >= 0, float > 0 | every `depot_tick_s` each depot pays `depot_income` to every tank (dead ones too) of its owner |
 | `passive` | `{tick_s, base, add, add_every_s, max}` | every `tick_s` every tank gets `min(max, base + add * floor(time / add_every_s))` gold, silently |
 | `caps` | array of `{max_team_size, limits, tier_limits}` | ascending `max_team_size`; `limits`: `[{roles: [role, ...], max}]` (roles from `light`/`medium`/`heavy`/`td`/`support`, a group counts the tanks whose active configuration role is in it), `tier_limits`: `[{min_tier, max}]` (at most `max` tanks of that tier or higher). The buyer's own current tank is not counted; dead team tanks are |
 | `free_below_tier` | object role -> int | a tank of that role below that tier is neither counted nor checked (`light` / `medium` below tier 2) |
 
-`items.json`: `slots` (int >= 1, inventory slots), `sell_frac` (0..1, an item sells for `floor(price * sell_frac)` each) and `items`, id (snake case)
+`items.json`: `slots` (int >= 1, inventory slots; 6 live, ADR 0040), `sell_frac` (0..1, an item sells for `floor(full price * sell_frac)` each), `caps` (stat items, below) and `items`, id (snake case)
 -> `{kind, name, line, price, max_stack, passive?, consumable?, ...}`: `kind` `repair_kit` (+ `heal_frac` > 0, `duration_s` > 0, `cooldown_s` >= 0: heals that
 share of max hp evenly over the duration, cancelled by damage, one item used up per use when `consumable`) or `binoculars` (+ `still_delay_s` >= 0,
 `sight_add_m` > 0, `still_speed_mps` > 0: after standing still that long, +sight until the tank moves; `passive: true` items cannot be used, cannot be
-`consumable` and are carried at most once; an item of kind `binoculars` must be `passive: true`); `line` is the one-line description the shop shows. Validator: key types and ranges, six unlock entries in order from minute 0, every
+`consumable` and are carried at most once; an item of kind `binoculars` must be `passive: true`) or `stat` (below); `line` is the one-line description the shop shows. Validator: key types and ranges, six unlock entries in order from minute 0, every
 unit kind in `wave_gold` and no other key, known roles in `caps` / `free_below_tier`, ascending caps tables, the per-kind item keys, `team_size` >= 1.
+
+**Stat items** (`kind: "stat"`, always `passive: true`; ADR 0040, [spec](../design/specs/progression_overhaul.md#step-3-match-items-sim-2026-12-03); sim `StatMods`, applied by `TankDef.compose`). Three forms:
+
+| Form | Keys | Full price (worth, bounty, sale) |
+|---|---|---|
+| component | `price` | `price` |
+| combined item | `components` (exactly two stat item ids), `recipe_price`, optional `level` 1, optional `next` | `recipe_price` + the full prices of its components |
+| level item | `from` (the lower level), `level` (2 or 3, one above the lower level), `level_price`, optional `next` | `level_price` + the full price of `from` |
+
+`stats` = `{stat: {flat?, pct?}}` (at least one of the two; **absolute for the item**, a level item replaces the lower level's bonus, it does not add to it). A lower level
+may name `next`; the validator checks that `from` and `next` agree, that the links (`components`, `from`) have no loop and that every `components` / `from` / `next` id is a stat
+item. Stats (closed list, `StatMods.STATS`): `armour` (mm, every face plate and the roof), `hp` (max hp, rounded with `roundi`, at least 1), `pen` (mm, every round of the gun),
+`damage` (gun damage per hit, before the round's `damage_mult`), `speed` (m/s on the top forward speed; reverse speed and acceleration scale by the same ratio), `traverse`
+(deg/s, turret), `hull_turn` (deg/s on the standing turn rate; the moving rate scales by the same ratio), `reload` (s; a negative `pct` = faster), `shell_speed` (m/s),
+`damage_taken` (multiplier on the damage the tank takes after the armour result and face multiplier, `pct` only: -0.20 = 20 % less). `ricochet_own` / `ricochet_target` are reserved:
+the validator refuses them (task `ricochet-chance`).
+**Order and caps:** per stat, `new = (base + sum of flat) * (1 + sum of pct)` over all carried stat items, then limited by `caps[stat]` against the tank's own value `base`:
+`caps` = `{stat: number}`, `+0.30` = at most 30 % more (`min(new, base * 1.30)`), `-0.20` (`reload`, `damage_taken`: a negative number above -1) = at most 20 % less
+(`max(new, base * 0.80)`); a cap is required for every stat an item uses, positive for the others. The cap is checked per value (each face, each round). A stat item is carried
+at most once, a lower level is refused while a higher one is carried, but a combined item and its own components may be carried together (their bonuses sum, then the cap).
+Buying a combined or level item consumes the parts the tank holds and pays only the missing ones (`Shop.item_plan`).
 
 ### `ai/difficulty.json`
 

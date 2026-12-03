@@ -123,6 +123,8 @@ static func predict_hit(view: MatchState, shooter: TankState, pv: Dictionary, ru
 	var pen := gun.pen_of(ammo)
 	var plate := target.def.plate(face)
 	var res := Armour.resolve(pen, plate.x, plate.y, float(pv["hit_h"]), gun.base_damage(ammo), rules.armour, face, gun.kind_of(ammo))
+	if target.def.damage_taken_mult != 1.0:   # the target's stat item `damage_taken`
+		res["damage"] = roundi(float(res["damage"]) * target.def.damage_taken_mult)
 	return {"hit": true, "target": target.id, "part": pv["hit_part"], "face": face, "h": pv["hit_h"], "distance": distance,
 		"ammo": ammo, "pen": pen, "plate_mm": plate.x, "effective_mm": res["effective_mm"], "theta": res["theta"],
 		"r": res["r"], "result": res["result"], "damage": res["damage"], "face_mult": res["face_mult"]}

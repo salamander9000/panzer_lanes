@@ -23,8 +23,13 @@ extends RefCounted
 ##   the family, its XP and upgrades are lost
 ##   (buying it again starts fresh).
 ## - `buy_item` (`shop_id` = item id; the first stack with room, else the first empty slot; a passive item already carried is
-##   refused `owned`) / `sell_item` (`shop_slot`; the **whole stack** sells for `floor(price * sell_frac)` per item; selling the
-##   binoculars switches their bonus off at once, [method Items.on_binoculars_removed]).
+##   refused `owned`) / `sell_item` (`shop_slot`; the **whole stack** sells for `floor(full price * sell_frac)` per item; selling the
+##   binoculars switches their bonus off at once, [method Items.on_binoculars_removed]). **Stat items** ([StatMods]; a stat item is carried at most
+##   once, and not below a higher level of its own line): a combined or level item is bought DotA style, [method item_plan]: it costs its recipe / level
+##   price + the full price of every part the tank does not hold, and the parts it holds are **consumed** (a component held, or the lower level; a missing one
+##   is bought along, recursively); it needs `1 - consumed` free slots, so a full inventory can still combine. The lowest consumed slots are
+##   emptied first, the new item goes to the lowest empty slot (a freed one counts). `bought` then has `consumed` (slot indices) when something was. [Match]
+##   composes the tank's def again after a stat item came or went (the hp keeps its fraction).
 ## One tank at a time, in the tick-rotated order of [method Match.step] (so two tanks asking for the last slot of a team cap on the
 ## same tick do not always favour the lower id).
 ## Every action needs match mode, a living tank within `shop_radius_m` of its own team's HQ objective point.
@@ -272,7 +277,9 @@ static func price(state: MatchState, db: DataDB, t: TankState, action: String, k
 					return int(_ammo_target(db, t, id)["entry"].get("fee", 0))
 		"buy_item":
 			var it := r.item(id)
-			return it.price if it != null else 0
+			if it == null:
+				return 0
+			return int(item_plan(r, t.econ, id)["cost"]) if it.kind == ItemDef.KIND_STAT and t.econ != null else it.price
 		"sell_item":
 			if t.econ != null and slot >= 0 and slot < t.econ.slot_item.size() and t.econ.slot_item[slot] != "":
 				return -sale_value(r, t.econ.slot_item[slot]) * t.econ.slot_count[slot]
@@ -568,16 +575,84 @@ static func _check_sell_tank(state: MatchState, db: DataDB, t: TankState, family
 
 
 static func _check_buy_item(state: MatchState, t: TankState, id: String) -> String:
-	var it := state.economy.item(id)
+	var r := state.economy
+	var it := r.item(id)
 	if it == null:
 		return "unknown"
-	if it.passive and t.econ.carries_item(id):
+	if it.passive and (t.econ.carries_item(id) or _higher_level_carried(r, t.econ, it)):
 		return "owned"
+	if it.kind == ItemDef.KIND_STAT:
+		var plan := item_plan(r, t.econ, id)
+		if t.econ.gold < int(plan["cost"]):
+			return "gold"
+		if _empty_slots(t.econ) + (plan["consumes"] as Array).size() < 1:
+			return "slots_full"
+		return ""
 	if t.econ.gold < it.price:
 		return "gold"
 	if t.econ.slot_for(id, it.max_stack) < 0:
 		return "slots_full"
 	return ""
+
+
+## What buying stat item [param id] costs [param e] now and which slots it eats (the DotA recipe rule): `{cost, consumes}`. `cost` = the item's own step
+## (a component's `price`, a combined item's `recipe_price`, a level item's `level_price`) + for every part (each component; the lower level of a level
+## item) the part's cost when the tank does not hold it: a part held in a slot is **consumed** (its slot index goes to `consumes`, ascending, the lowest
+## slot of an id first) and costs nothing, a missing one is bought along with its own parts counted the same way, recursively. Any other item: `{cost:
+## price, consumes: []}`. Pure; does not look at gold or free slots.
+static func item_plan(r: EconomyRules, e: TankEconomy, id: String) -> Dictionary:
+	var it := r.item(id)
+	if it == null:
+		return {"cost": 0, "consumes": []}
+	if it.kind != ItemDef.KIND_STAT:
+		return {"cost": it.price, "consumes": []}
+	var taken: Dictionary = {}
+	var cost := _plan_cost(r, e, id, taken, 0)
+	var consumes: Array = taken.keys()
+	consumes.sort()
+	return {"cost": cost, "consumes": consumes}
+
+
+static func _plan_cost(r: EconomyRules, e: TankEconomy, id: String, taken: Dictionary, depth: int) -> int:
+	var it := r.item(id)
+	if it == null or depth > 8:
+		return 0
+	var cost := it.own_cost
+	var parts: Array[String] = it.components.duplicate()
+	if it.from_id != "":
+		parts.append(it.from_id)
+	for part in parts:
+		var slot := -1
+		for i in e.slot_item.size():
+			if e.slot_item[i] == part and not taken.has(i):
+				slot = i
+				break
+		if slot >= 0:
+			taken[slot] = true
+		else:
+			cost += _plan_cost(r, e, part, taken, depth + 1)
+	return cost
+
+
+## True when [param e] carries a higher level of the line of [param it] (`next` chain): the lower level is then refused `owned` (the levels do not stack).
+static func _higher_level_carried(r: EconomyRules, e: TankEconomy, it: ItemDef) -> bool:
+	var next_id := it.next_id
+	var guard := 0
+	while next_id != "" and guard < 8:
+		if e.carries_item(next_id):
+			return true
+		var n := r.item(next_id)
+		next_id = n.next_id if n != null else ""
+		guard += 1
+	return false
+
+
+static func _empty_slots(e: TankEconomy) -> int:
+	var n := 0
+	for id in e.slot_item:
+		if id == "":
+			n += 1
+	return n
 
 
 static func _check_sell_item(_state: MatchState, t: TankState, slot: int) -> String:
@@ -685,7 +760,17 @@ static func execute(state: MatchState, db: DataDB, t: TankState, action: String,
 			out = {"tank_id": t.tank_id, "loadout": cur, "full_hp": false}
 		"buy_item":
 			var it := state.economy.item(id)
-			var s := e.slot_for(id, it.max_stack)
+			var s := -1
+			if it.kind == ItemDef.KIND_STAT:   # the parts it eats go first, then it takes the lowest empty slot (a freed one counts)
+				var consumed: Array = item_plan(state.economy, e, id)["consumes"]
+				for c: int in consumed:
+					e.slot_item[c] = ""
+					e.slot_count[c] = 0
+				if not consumed.is_empty():
+					bought["consumed"] = consumed
+				s = e.slot_item.find("")
+			else:
+				s = e.slot_for(id, it.max_stack)
 			e.slot_item[s] = id
 			e.slot_count[s] += 1
 			bought["slot"] = s
@@ -963,8 +1048,11 @@ static func _tree_fields(offer: Dictionary, entry: Dictionary) -> void:
 	offer["tag"] = str(entry.get("tag", ""))
 
 
-## The items for sale: `{id, name, line, kind, price, max_stack, passive, carried, reason}` for every item of `items.json` (sorted by
-## id); `carried` = how many the tank has, `reason` = [method check] of `buy_item`.
+## The items for sale: `{id, name, line, kind, price, max_stack, passive, carried, reason, full_price, cost, consumes, stats, components, from, next, level}`
+## for every item of `items.json` (sorted by id); `carried` = how many the tank has, `reason` = [method check] of `buy_item`. `price` = `full_price` =
+## the item's worth from scratch (worth, bounty and the sale value use it); `cost` = what this tank pays **now** ([method item_plan], the same as
+## [method price]); `consumes` = the slot indices a purchase would eat (stat items), `stats` = stat -> `{flat, pct}` (empty for a non-stat item),
+## `components` = ids of the two parts of a combined item, `from` = the lower level, `next` = the next level ("" = none), `level` 1..3 (0 for a non-stat item).
 static func item_offers(state: MatchState, db: DataDB, t: TankState) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var r := state.economy
@@ -976,13 +1064,18 @@ static func item_offers(state: MatchState, db: DataDB, t: TankState) -> Array[Di
 		for i in t.econ.slot_item.size():
 			if t.econ.slot_item[i] == id:
 				carried += t.econ.slot_count[i]
+		var plan := item_plan(r, t.econ, id)
 		out.append({"id": id, "name": it.name, "line": it.line, "kind": it.kind, "price": it.price, "max_stack": it.max_stack,
-				"passive": it.passive, "carried": carried, "reason": check(state, db, t, "buy_item", "", id, -1)})
+				"passive": it.passive, "carried": carried, "reason": check(state, db, t, "buy_item", "", id, -1),
+				"full_price": it.price, "cost": int(plan["cost"]), "consumes": plan["consumes"], "stats": it.stats.duplicate(true),
+				"components": it.components.duplicate(), "from": it.from_id, "next": it.next_id,
+				"level": it.level if it.kind == ItemDef.KIND_STAT else 0})
 	return out
 
 
-## The inventory of [param t]: one entry per slot `{slot, item, count, name, kind, passive, sell_value (the whole stack),
-## cooldown_left_s, active (a repair kit running / binoculars on)}`; an empty slot has `item` "".
+## The inventory of [param t]: one entry per slot `{slot, item, count, name, kind, passive, sell_value (the whole stack, `floor(full price * sell_frac)`
+## per item), level (1..3 for a stat item, 0 otherwise), stats (stat -> `{flat, pct}`, empty for a non-stat item), cooldown_left_s, active (a repair kit
+## running / binoculars on)}`; an empty slot has `item` "".
 static func inventory(state: MatchState, t: TankState) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var r := state.economy
@@ -992,12 +1085,15 @@ static func inventory(state: MatchState, t: TankState) -> Array[Dictionary]:
 		var id := t.econ.slot_item[i]
 		var it := r.item(id) if id != "" else null
 		var entry := {"slot": i, "item": id, "count": t.econ.slot_count[i], "name": "", "kind": "", "passive": false,
-				"sell_value": 0, "cooldown_left_s": 0.0, "active": false}
+				"sell_value": 0, "level": 0, "stats": {}, "cooldown_left_s": 0.0, "active": false}
 		if it != null:
 			entry["name"] = it.name
 			entry["kind"] = it.kind
 			entry["passive"] = it.passive
 			entry["sell_value"] = sale_value(r, id) * t.econ.slot_count[i]
+			if it.kind == ItemDef.KIND_STAT:
+				entry["level"] = it.level
+				entry["stats"] = it.stats.duplicate(true)
 			entry["cooldown_left_s"] = Items.cooldown_left_s(state, t, id)
 			entry["active"] = t.econ.repair_active() if it.kind == ItemDef.KIND_REPAIR_KIT else t.econ.bino_on
 		out.append(entry)

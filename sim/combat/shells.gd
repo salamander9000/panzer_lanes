@@ -424,6 +424,8 @@ static func _hit_tank(shell: ShellState, state: MatchState, rules: SimRules, eve
 	var plate := target.def.plate(face)
 	var res := Armour.resolve(pen, plate.x, plate.y, h_rad, base_damage, ar, face, gun.kind_of(shell.ammo))   # the shell carries the round id, the armour rule keys on its kind
 	var damage: int = Abilities.modify_damage(target, str(res["result"]), int(res["damage"]))   # Brace scales partials
+	if target.def.damage_taken_mult != 1.0:   # stat item `damage_taken` (ADR 0040): after the armour result and the face multiplier, same rounding as Brace
+		damage = roundi(float(damage) * target.def.damage_taken_mult)
 	if splash and damage <= 0:
 		return null
 	var was_alive := target.hp > 0

@@ -91,11 +91,17 @@ static func tier_unlock_in_s(state: MatchState, tier: int) -> float:
 	return maxf(float(r.tier_unlock_ticks[tier] - state.tick) / float(r.tick_hz), 0.0)
 
 
-## What the active tank of [param t] is worth for its bounty ([method family_worth] of its active family). 0 without an economy.
+## What the active tank of [param t] is worth for its bounty ([method family_worth] of its active family + the **full price** of every stat item it
+## carries, [member ItemDef.price]; repair kits and binoculars do not count, as before). 0 without an economy.
 static func worth_of(state: MatchState, t: TankState) -> int:
 	if state.economy == null or t.econ == null:
 		return 0
-	return family_worth(state, t, t.tank_id)
+	var worth := family_worth(state, t, t.tank_id)
+	for id in t.econ.slot_item:   # the stat items it carries count with their full price (ADR 0040); the family sale does not include them
+		var it := state.economy.item(id) if id != "" else null
+		if it != null and it.kind == ItemDef.KIND_STAT:
+			worth += it.price
+	return worth
 
 
 ## What family [param family_id] owned by [param t] is worth for the **bounty**: the base (the tank's `price`, or `free_tank_price`

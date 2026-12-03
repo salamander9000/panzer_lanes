@@ -88,6 +88,9 @@ var crew_moving_disp_mult: float = 1.0
 var crew_recovery_mult: float = 1.0
 ## Out-of-combat regeneration (fraction of max HP per second, Field Repairs); 0 = none.
 var regen_frac_s: float = 0.0
+## Multiplier on the damage this tank takes on a hit (stat item `damage_taken`, [StatMods]); 1 = none. Applied after the armour result and the face
+## multiplier, next to Brace ([method Shells._hit_tank], and the damage predictions).
+var damage_taken_mult: float = 1.0
 ## Ability id -> extra seconds of its duration / window from the crew (Drill); see [method Abilities.prep_bonus_s].
 var prep_add_s: Dictionary = {}
 
@@ -195,13 +198,16 @@ static func check_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> P
 ##   sloped-end keys included, [member hull_front_top_inset_m]) replace the
 ##   same keys of `shape.hull` / `shape.turret` (the gun's first, then the kit's, so the kit wins); a turret override on
 ##   a casemate is ignored. [param pen_mult] scales the gun's penetration (a balance-batch knob, [member GunDef.pen_mult]).
-## - crew: [param crew_ranks] (skill id -> rank) are applied last, see [method apply_crew].
+## - stat items: [param items] (ids of the stat items the seat carries, sorted; [StatMods]) change armour, hp, the gun's pen / damage / reload /
+##   shell speed, speeds, traverse, hull turn and [member damage_taken_mult] on the finished copy: flat, then percent, then the cap; after kit and engine,
+##   before the crew skills;
+## - crew: [param crew_ranks] (skill id -> rank) are applied next, see [method apply_crew].
 ## - [param ability_rules]: the match's rules for the Q / E ability ids (built from [param db] when null).
 ## - [param deployed] (artillery mode, ADR 0051): the gun is built from the gun file's `deployed` block ([method GunDef.from_dict_deployed]; a gun
 ##   without the block stays the mobile one) - the second composed definition a deployed tank uses; everything else is the same, so the crew
 ##   skills (reload) and the kit / engine apply on top as for the mobile def.
 static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: SimRules, pen_mult: float = 1.0,
-		crew_ranks: Dictionary = {}, ability_rules: AbilityRules = null, deployed: bool = false) -> TankDef:
+		crew_ranks: Dictionary = {}, ability_rules: AbilityRules = null, deployed: bool = false, items: Array = []) -> TankDef:
 	var t: Dictionary = db.tank(tank_id).duplicate(true)
 	var config_id: String = str(loadout.get("configuration", TankConfigs.stock_id(t)))
 	var cfg: Dictionary = TankConfigs.get_config(t, config_id)
@@ -284,6 +290,8 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 		d.accel_mps2 *= float(eng["accel_mult"])
 		d.turn_rad_s *= float(eng["turn_mult"])
 		d.turn_moving_rad_s *= float(eng["turn_mult"])
+	if not items.is_empty():
+		StatMods.from_ids(db, items).apply(d)
 	apply_crew(d, db, crew_ranks, rules.sight_scale)
 	return d
 

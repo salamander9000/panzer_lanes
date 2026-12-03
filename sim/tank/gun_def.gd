@@ -52,6 +52,13 @@ var barrel_length_m: float = -1.0
 ## Scale on every penetration this gun reports (1 = data). A tuning knob for balance batches (`--pen-mult-b`),
 ## set through [method MatchSetup.set_seat_pen_mult].
 var pen_mult: float = 1.0
+## Stat items ([StatMods], `pen`): a flat bonus (mm) and a percentage added to **every** round's pen, `(pen + pen_add_mm) * (1 + pen_pct)`, then limited to
+## `pen * (1 + pen_cap_frac)` when [member pen_capped] (the cap of `items.json` `caps.pen`, checked per round against that round's own pen), then times
+## [member pen_mult]. All zero / false = the data's pen exactly. Set once by [method StatMods.apply] on the gun of a freshly composed def, never on a shared one.
+var pen_add_mm: float = 0.0
+var pen_pct: float = 0.0
+var pen_capped: bool = false
+var pen_cap_frac: float = 0.0
 ## Round id ("ap", "ap_tungsten", ...) -> AmmoDef (only rounds with a `pen_mm`).
 var ammo: Dictionary = {}
 ## Artillery mode (ADR 0051, design/specs/artillery.md): the gun file has a `deployed` block, so the tank can deploy (set on the mobile gun;
@@ -199,11 +206,19 @@ func round_name(round_id: String = "") -> String:
 	return a.name if a != null and a.name != "" else kind_of(id).to_upper()
 
 
-## Penetration (mm, vertical plate) of round [param round_id] ("" = the loaded round): flat, the same at every distance (ADR 0045), times
-## [member pen_mult]. 0 when the gun has no such round.
+## Penetration (mm, vertical plate) of round [param round_id] ("" = the loaded round): flat, the same at every distance (ADR 0045), with the stat
+## items' bonus ([member pen_add_mm], [member pen_pct], [member pen_capped]), times [member pen_mult]. 0 when the gun has no such round. **The one place
+## that computes a penetration** (shells, previews, bots, HUD all call it).
 func pen_of(round_id: String = "") -> float:
 	var a := ammo_def(round_id)
-	return 0.0 if a == null else a.pen * pen_mult
+	if a == null:
+		return 0.0
+	if pen_add_mm == 0.0 and pen_pct == 0.0:
+		return a.pen * pen_mult
+	var v := (a.pen + pen_add_mm) * (1.0 + pen_pct)
+	if pen_capped:
+		v = minf(v, a.pen * (1.0 + pen_cap_frac))
+	return maxf(v, 0.0) * pen_mult
 
 
 ## Damage of one hit before the armour curve (gun damage x round multiplier); [param round_id] "" = the loaded round.

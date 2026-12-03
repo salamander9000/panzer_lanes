@@ -90,7 +90,7 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 
 ## The def cache key of a seat: tank, loadout (configuration, gun, kit, engine), penetration multiplier and crew ranks (seats that match share one def).
 ## A seat with a `hull` or `ammo` in its loadout gets them appended (`|hull=<id>`, `|ammo=<id>`) **only when set**: seats without them keep the key they
-## always had, and two seats with the same hull and round share a def. (A shared def is never mutated: a per-seat change makes another def.)
+## always had, and two seats with the same hull and round share a def. The same for the seat's `items` (the sorted ids of the stat items it carries): `|items=<ids>`. (A shared def is never mutated: a per-seat change makes another def.)
 static func def_key(seat: Dictionary) -> String:
 	var loadout: Dictionary = seat.get("loadout", {})
 	var key := "%s|%s|%s|%s|%s|%s|%s" % [seat["tank_id"], loadout.get("configuration", ""), loadout.get("gun", ""),
@@ -100,6 +100,9 @@ static func def_key(seat: Dictionary) -> String:
 		key += "|hull=" + str(loadout["hull"])
 	if str(loadout.get("ammo", "")) != "":
 		key += "|ammo=" + str(loadout["ammo"])
+	var items: Array = seat.get("items", [])
+	if not items.is_empty():   # stat items (ADR 0040): the sorted ids of the carried ones, only when there are some
+		key += "|items=" + ",".join(PackedStringArray(items))
 	return key
 
 
@@ -163,10 +166,49 @@ func _equip(t: TankState, tank_id: String, loadout: Dictionary, full_hp: bool, e
 	events.append(SimEvent.new(state.tick, &"equipped", {"tank": t.id, "tank_id": tank_id, "loadout": lo, "hp": t.hp, "max_hp": t.max_hp}))
 
 
-## Composes the def of [param seat] (tank, loadout, pen multiplier) with the crew [param ranks] (skill id -> rank); [param deployed]: the deployed def.
+## The stat items ([StatMods]) a tank carries, sorted ids of the kind `stat` in its slots (a seat's `items`).
+func _carried_stat_items(t: TankState) -> Array:
+	var out: Array = []
+	if t.econ == null or state.economy == null:
+		return out
+	for id in t.econ.slot_item:
+		var it := state.economy.item(id) if id != "" else null
+		if it != null and it.kind == ItemDef.KIND_STAT:
+			out.append(id)
+	out.sort()
+	return out
+
+
+## An item buy / sell may have changed the stat items [param t] carries: when its list differs from the seat's `items`, the seat gets the new list, the
+## def is composed again ([method _recompose]: mobile or deployed) and the hp keeps its **fraction** exactly like [method _equip] (rounded, at least 1,
+## never above the new max: a purchase never kills or heals beyond it); a changed max hp cancels a running repair kit (`item_ended` reason `swap`);
+## a reload in progress carries over as a fraction of the new reload time. No event of its own (`bought` was sent by the shop).
+func _sync_items(t: TankState, events: Array[SimEvent]) -> void:
+	var carried := _carried_stat_items(t)
+	if carried == (_seats[t.id].get("items", []) as Array):
+		return
+	var frac := float(t.hp) / float(maxi(t.max_hp, 1))
+	var old_gun := t.def.gun
+	var reload_frac := 0.0
+	if old_gun != null and old_gun.reload_s > 0.0:
+		reload_frac = clampf(t.reload_left_s / old_gun.reload_s, 0.0, 1.0)
+	if carried.is_empty():
+		_seats[t.id].erase("items")
+	else:
+		_seats[t.id]["items"] = carried
+	_recompose(t)
+	if t.def.max_hp != t.max_hp:
+		Items.cancel_repair(state, t, "swap", events)
+		t.max_hp = t.def.max_hp
+		t.hp = clampi(roundi(frac * float(t.max_hp)), 1, t.max_hp)
+	if old_gun != null and t.def.gun != null and t.def.gun.reload_s != old_gun.reload_s:
+		t.reload_left_s = reload_frac * t.def.gun.reload_s
+
+
+## Composes the def of [param seat] (tank, loadout, pen multiplier, stat items) with the crew [param ranks] (skill id -> rank); [param deployed]: the deployed def.
 func _compose_seat(seat: Dictionary, ranks: Dictionary, deployed: bool = false) -> TankDef:
 	var composed := TankDef.compose(_db, seat["tank_id"], seat.get("loadout", {}), rules,
-			float(seat.get("pen_mult", 1.0)), ranks, state.ability_rules, deployed)
+			float(seat.get("pen_mult", 1.0)), ranks, state.ability_rules, deployed, seat.get("items", []))
 	if _reverse_override >= 0:
 		composed.reverse_steer_inverted = _reverse_override == 1
 	return composed
@@ -442,6 +484,8 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 					var res := Shop.execute(state, _db, t, sc.shop_action, sc.shop_kind, sc.shop_id, sc.shop_slot, events)
 					if not res.is_empty():
 						_equip(t, str(res["tank_id"]), res["loadout"], bool(res["full_hp"]), events)
+					elif sc.shop_action == "buy_item" or sc.shop_action == "sell_item":
+						_sync_items(t, events)
 			if sc.use_item >= 0:
 				Items.use(state, t, sc.use_item, events)
 	_sync_deploy_defs()   # packing up starts: back to the mobile def

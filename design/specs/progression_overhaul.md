@@ -1026,3 +1026,43 @@ An early piece of `tu-content`, after David's play ("timer for buying tank is st
 - **For `tu-view-bots`:** the timer branches in `shop_panel.gd` (`_update_tanks`), `economy_hud.gd` (`_tier_flags`, tier notice),
   `shop_model.gd` (`reason_text` tier_locked, `newly_unlocked`) and `hud.json` (`tier_notice`, `tier_locked` texts) can go when the
   snapshot tests retire; `reserve_gold` uses passive income only (not depots or kills), a cautious estimate.
+
+### Step 3 `match-items` (sim, 2026-12-03)
+
+Draft by the implementer; the UI and the bots' item plans are separate tasks. The tank-upgrade parts of `shop.gd` / `bot_shopper.gd` are `tu-flip`'s.
+
+- **Data** (`data/items.json`, all estimated; the form is in [data/README.md](../../data/README.md)): `slots` 6; new kind `stat` (passive) in three forms: component
+  (`price`), combined item (`components` x2 + `recipe_price`), level item (`from` + `level` 2 / 3 + `level_price`; `next` on the lower level is optional and checked).
+  `ItemDef.price` of a stat item is its **full price**, derived once by `EconomyRules` (component price; recipe + components; level price + lower level), so worth,
+  bounty and sale use it. Top-level `caps`. Items: the 11 components of 350, Spall liners I-III (400 / 700 / 1000, the damage-reduction item of
+  [ADR 0052](../decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md), no recipe yet), Assault kit, Tank hunter's rounds and Tuned running gear
+  (recipe 300, level II 900 each). Hardened steel, Deflector plates, Better gunsight optics and Gun crew drill wait for `ricochet-chance`
+  (`ricochet_own` / `ricochet_target` are reserved names the validator refuses).
+- **Layer** (`sim/tank/stat_mods.gd`, `StatMods`): built from the seat's sorted item ids, applied by `TankDef.compose(..., deployed, items)` **after the hull step, kit and
+  engine and before `apply_crew`**, on the fresh copy (compose builds new data and a new `GunDef`; nothing shared is touched). Per stat and value: `(base + flat) * (1 + pct)`,
+  then the cap against the tank's own value (positive: `min(new, base * (1 + cap))`; `reload` / `damage_taken` negative: `max(new, base * (1 + cap))`), never below 0.
+  Armour: every face and the roof (slope unchanged), per face. HP: `roundi`, at least 1. Speed: flat in m/s on the forward top speed, reverse and acceleration scale by the
+  same ratio. Hull turn: flat in deg/s on the standing rate, the moving rate scales by the ratio; traverse in deg/s. Reload, damage, shell speed: on the composed gun (the
+  deployed gun too). Pen: `GunDef.pen_add_mm`, `pen_pct`, `pen_capped`, `pen_cap_frac`, evaluated in the one place `GunDef.pen_of` per round (the cap is against that round's own
+  pen), so shells, previews, HUD and bots all see the boosted value; unchanged bit for bit with no items.
+- **Damage taken**: `TankDef.damage_taken_mult` (1.0 without items). `Shells._hit_tank` (direct hit and splash) does `damage = roundi(damage * mult)` right after Brace
+  (`Abilities.modify_damage`), only when the mult is not 1.0. Predictions that include it: `Armour.expected` (so `expected_vs_tank`, `expected_per_face`, tank stats, the
+  armour outline, threat cue, `DuelBot` through `expected`) and `ShotPreview.predict_hit`. Not applied (Brace is not either): wave-unit hits (units carry no items); every other prediction goes through `Armour.expected`.
+- **Match**: the seat keeps `"items"` = sorted ids of the carried stat items (absent when none). `def_key` appends `|items=<ids>` only when non-empty; `_compose_seat`
+  passes it to both the mobile and the deployed def. After a `buy_item` / `sell_item`, `Match._sync_items` compares the carried list with the seat's, recomposes
+  (`_recompose`) and keeps the HP fraction like `_equip` (`clampi(roundi(frac * max), 1, max)`, a changed max hp cancels a running repair kit with reason `swap`); a reload in progress
+  carries over as a fraction of the new reload time. A tank change (`_equip`) and a respawn keep the items (the seat keeps them). No new hashed state: the slot ids are hashed already.
+- **Shop** (no new action): `Shop.item_plan(rules, econ, id)` -> `{cost, consumes}`. A combined / level item costs its recipe / level price + the plan of every part not held;
+  a part held (lowest slot of that id) is consumed and costs nothing; missing parts are planned the same way, recursively. `Shop.price("buy_item")` is that cost. Reasons in
+  order `unknown, owned, gold, slots_full`: `owned` = the item is carried **or a higher level of its line is carried**; `slots_full` only when empty slots + consumed slots < 1.
+  Execute empties the consumed slots, then the item goes to the lowest empty slot; `bought` has `consumed` (slot indices) when there were some. `sell_item` pays `floor(full price * sell_frac)`.
+  `item_offers` entries gain `full_price`, `cost`, `consumes`, `stats`, `components`, `from`, `next`, `level` (`price` = full price); `inventory` entries gain `level` and `stats`.
+- **Worth**: `Economy.worth_of` (bounty) = family worth + the full price of every carried stat item. Repair kits and binoculars did not count and still do not. `family_sale_worth`
+  (the tank sale) does not include items.
+- **Choices**: a stat item at most once; a combined item stacks with its own components (sum, then cap); buying the whole recipe from nothing is allowed (DotA style); a flat bonus on a
+  low value is cap-limited (Track links: +8 mm on a 10 mm roof gives +3 mm, the cap 30 %); levels replace the lower level's bonus (absolute numbers). Spall liners have no recipe yet.
+- **Hashes**: `GOLDEN_SPREAD_ZERO_HASH` and the stagger hashes (snapshot) unchanged; `PINNED_HASH` re-pinned (slots 4 -> 6 in the live data, hashed).
+- **Tests**: `tests/unit/test_stat_mods.gd` (stacking, caps, pen per round, shared data, deployed, full prices, validator), `tests/sim/test_stat_items.gd` (shop, recipes, slots, sell,
+  hp fraction, death / tank change, deployed in a match, damage taken per face and splash, worth, offers, determinism); `EconomyTestUtil.items_db` / `stat_items`.
+- **Left**: item key slots 5-6 (`controls.json item_keys` still lists 4 keys), the shop UI of the Items tab, bot item plans (`ai/builds.json` lists `repair_kit` only), the four ricochet
+  items.
