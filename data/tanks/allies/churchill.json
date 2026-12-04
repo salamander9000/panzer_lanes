@@ -90,7 +90,7 @@
       "price": 220,
       "stock": false,
       "abilities": {
-        "E": "smoke_shell"
+        "E": "deploy"
       },
       "guns": [
         {
@@ -113,7 +113,7 @@
           "height_m": 1.97
         }
       },
-      "note": "Churchill VIII: the VII hull and turret with the QF 95 mm tank howitzer (close support, smoke and HE). Hull, armour and turret box are the VII's (the VIII differs in the turret mantlet / sight only); only the muzzle (shorter tube) is overridden.",
+      "note": "Churchill VIII: the VII hull and turret with the QF 95 mm tank howitzer (close support, HE). E deploy (artillery mode, ADR 0051; it was smoke_shell): deployed, the gun's `deployed` block applies (data/guns/qf95_how.json). Hull, armour and turret box are the VII's (the VIII differs in the turret mantlet / sight only); only the muzzle (shorter tube) is overridden.",
       "xp": 60,
       "fee": 220,
       "slot": "option",
@@ -241,7 +241,7 @@
     "hulls",
     "reload_mult"
   ],
-  "note": "Tier 2 heavy (family churchill), UK. Churchill VII with the QF 75 mm stock (E steady_advance) and the VIII 95 mm CS (E smoke_shell) on the same hull. No kits / engines. Researched: armour (all faces, two independent game-wiki-level sources plus Wikipedia's headline values), weight, engine, speed (conflicting: 20-26 km/h), dimensions, gun data. Game values are first guesses: 7.0 m/s = 25 km/h vs about 20.5 real (heavies about 7), hp 800 (heavy +30 % of the T2 600), traverse 32, price 1500 (T2), hit boxes estimated from the published length / width / height (no drawing measured): hull 7.44 x 3.25 x 1.75 m, front leans back from 1.4 m, top 0.8 m behind the nose (upper glacis, 23 deg from horizontal), turret 2.7 x 2.3 x 0.74 m on a 1.75 m ring, pivot +0.3 m, box +0.05 m, muzzle 3.3 m at 2.05 m (95 mm: 2.5 m). Shape measured on the drawing-built model (models-t2, design/models/churchill/README.md): hull 7.44 x 2.80 (3.40 over the air intakes) x 1.66, front inset from 1.30 / 0.45 at the top, rear 1.5 / 0.60, ring 1.66 at +0.11, turret 2.74 x 1.88 x 0.79 (box -0.29), 75 mm muzzle 2.97 m from the ring at 2.02, 95 mm 2.05 at 1.97 (as drawn, 5 cm lower in the same recess).",
+  "note": "Tier 2 heavy (family churchill), UK. Churchill VII with the QF 75 mm stock (E steady_advance) and the VIII 95 mm CS (E deploy, ADR 0051; it was smoke_shell) on the same hull. No kits / engines. Researched: armour (all faces, two independent game-wiki-level sources plus Wikipedia's headline values), weight, engine, speed (conflicting: 20-26 km/h), dimensions, gun data. Game values are first guesses: 7.0 m/s = 25 km/h vs about 20.5 real (heavies about 7), hp 800 (heavy +30 % of the T2 600), traverse 32, price 1500 (T2), hit boxes estimated from the published length / width / height (no drawing measured): hull 7.44 x 3.25 x 1.75 m, front leans back from 1.4 m, top 0.8 m behind the nose (upper glacis, 23 deg from horizontal), turret 2.7 x 2.3 x 0.74 m on a 1.75 m ring, pivot +0.3 m, box +0.05 m, muzzle 3.3 m at 2.05 m (95 mm: 2.5 m). Shape measured on the drawing-built model (models-t2, design/models/churchill/README.md): hull 7.44 x 2.80 (3.40 over the air intakes) x 1.66, front inset from 1.30 / 0.45 at the top, rear 1.5 / 0.60, ring 1.66 at +0.11, turret 2.74 x 1.88 x 0.79 (box -0.29), 75 mm muzzle 2.97 m from the ring at 2.02, 95 mm 2.05 at 1.97 (as drawn, 5 cm lower in the same recess).",
   "hulls": [
     {
       "id": "hull_1",

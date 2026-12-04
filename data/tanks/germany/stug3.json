@@ -112,7 +112,7 @@
       "price": 120,
       "stock": false,
       "abilities": {
-        "E": "demo_shot"
+        "E": "deploy"
       },
       "guns": [
         {
@@ -129,7 +129,7 @@
           ]
         }
       ],
-      "note": "Historical: StuH 42 (Sd.Kfz. 142/2), 1299 built Mar 1943 - Apr 1945 on the StuG III G chassis, 36 rounds. E demo_shot: the proposal's suggestion.",
+      "note": "Historical: StuH 42 (Sd.Kfz. 142/2), 1299 built Mar 1943 - Apr 1945 on the StuG III G chassis, 36 rounds. E deploy (artillery mode, ADR 0051; it was demo_shot, the proposal's suggestion): deployed, the gun's `deployed` block applies (data/guns/stuh42_105.json); the casemate pivots with the hull.",
       "shape": {
         "muzzle": {
           "barrel_length_m": 3.35

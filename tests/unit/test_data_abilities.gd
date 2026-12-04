@@ -106,8 +106,10 @@ func test_the_live_data_loads_and_every_tank_e_resolves() -> void:
 	assert_eq(TankDef.compose(db, "m4_75", {}, rules).ability_q, "smoke_screen")
 	assert_eq(TankDef.compose(db, "pz4g", {}, rules).ability_e, "quick_lay")
 	assert_eq(TankDef.compose(db, "pz4g", {"configuration": "long_75"}, rules).ability_e, "vision_port_shot")
-	assert_eq(TankDef.compose(db, "pz4g", {"configuration": "howitzer_105"}, rules).ability_e, "demolition_shot",
-			"the data spelling demo_shot maps through legacy_ids")
+	assert_eq(TankDef.compose(db, "pz4g", {"configuration": "howitzer_105"}, rules).ability_e, "deploy",
+			"the Pz IV howitzer deploys (ADR 0051; demo_shot is gone)")
+	assert_false(db.abilities()["legacy_ids"].has("demo_shot"), "the demo_shot spelling is removed with the ability")
+	assert_false(db.abilities()["abilities"].has("demolition_shot"))
 	assert_eq(TankDef.compose(db, "tiger1", {}, rules).ability_q, "brace")
 
 

@@ -135,7 +135,7 @@
       "price": 180,
       "stock": false,
       "abilities": {
-        "E": "demo_shot"
+        "E": "deploy"
       },
       "guns": [
         {
@@ -164,7 +164,7 @@
       "labels": [
         "game_fit"
       ],
-      "note": "Historically the 105 fit used a welded hull; the cast M4A1 hull is a game abstraction. Price carried over from the old gun line (500).",
+      "note": "Historically the 105 fit used a welded hull; the cast M4A1 hull is a game abstraction. Price carried over from the old gun line (500). E deploy (artillery mode, ADR 0051; it was demo_shot): deployed, the gun's `deployed` block applies (data/guns/m4_105.json).",
       "xp": 60,
       "fee": 180,
       "slot": "option",

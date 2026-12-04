@@ -33,7 +33,7 @@ rules (smoke, blinding) rather than raw damage. Nothing to memorise: every effec
 - **Roles' Q**: light = Sprint, medium = Smoke Screen, heavy = Brace, TD = Ambush, support = Repair Aura. E examples:
   Smoke Dischargers (Nebelwurfgeraet tanks), Vision Port Shot (good optics), HVAP (guns with an `apcr` table),
   Stabilizer / Moving Fire (gyrostabilised guns), Observe, Quick Lay, Precision Shot, Steady Advance,
-  Fighting Withdrawal, Demolition Shot. The full set, every effect's numbers and which are implemented:
+  Fighting Withdrawal, Deploy (the five howitzer carriers, [artillery](artillery.md); Demolition Shot was removed by `arty-match`). The full set, every effect's numbers and which are implemented:
   `data/abilities.json` and "As built" Part 1.
 - **Design intent**: abilities use the sight rules (smoke, blinding, ambush) or small timed handling changes rather
   than raw damage; Ambush is a TD's patience reward; Brace and Sprint trade a little for a little (Brace is now +25 ricochet points on front hits for 4 s).
@@ -87,8 +87,8 @@ Code: `sim/abilities/` (`abilities.gd` rules, `ability_mods.gd` derived modifier
 [`data/abilities.json`](../../data/abilities.json), [README](../../data/README.md#abilitiesjson-crewjson-aiabilitiesjson-aibuildsjson).
 Numbers are first guesses; every number is in data. E comes from the **active configuration** (ADR 0026, 0028):
 `TankDef.compose` reads `configurations[].abilities.E` of the configuration in the seat loadout (the stock one when it names none;
-an implicit `stock` configuration carries the tank's top-level `abilities.E`), mapped through `legacy_ids` (`apcr_burst` -> `hvap`,
-`demo_shot` -> `demolition_shot`) by `AbilityRules.e_for_config`; a configuration without an E gets none (the family's own
+an implicit `stock` configuration carries the tank's top-level `abilities.E`), mapped through `legacy_ids` (`apcr_burst` -> `hvap`;
+the old `demo_shot` -> `demolition_shot` went with the ability, `arty-match`) by `AbilityRules.e_for_config`; a configuration without an E gets none (the family's own
 `abilities`, when a tank file still has them, is the fallback). Q is the role's, the role also that of the configuration. The def cache key
 of a seat includes the configuration, and a crew skill pick recomposes with the same configuration / loadout. The validator checks every
 configuration's E (planned ones too) against `abilities.json`. Built-in E ids not yet implemented (`rapid_construction`,
@@ -113,8 +113,8 @@ configuration's E (planned ones too) against `abilities.json`. Built-in E ids no
   overheal, `tank_healed` at most once a second), Observe (+25 m sight, ends on movement), Stabilizer / Moving Fire (movement
   dispersion x0.25, recovery time x0.75), Quick Lay (recovery time x0.5; total with crew Snap Lay floored at
   `recovery_mult_floor` 0.40), Steady Advance (movement dispersion x0.35 while |speed| <= 0.4 x forward top), the prepared shots
-  Vision Port Shot / Precision Shot (cone x0.8 / x0.6) / HVAP (apcr ammo, 2 charges) / Demolition Shot (consumed, no effect on
-  tanks). A prepared shot is consumed by the next shell fired (a miss too); `ShellState.prep` and `shot_fired.prep` record it.
+  Vision Port Shot / Precision Shot (cone x0.8 / x0.6) / HVAP (apcr ammo, 2 charges) (Demolition Shot, consumed with no effect on
+  tanks, was removed by `arty-match` 2026-12-04: the howitzers got Deploy). A prepared shot is consumed by the next shell fired (a miss too); `ShellState.prep` and `shot_fired.prep` record it.
   Movement dispersion takes the smallest of `TankDef.crew_moving_disp_mult`, Stabilizer and Steady Advance.
 - **Blinded**: a Vision Port Shot shell that hits `front` (hull or turret) with `pen` / `partial` blinds the target (if it
   survives) for 3 s; not on side / rear / chip / ricochet; `status_resisted {reason active | immune}`; immunity 6 s from the end.

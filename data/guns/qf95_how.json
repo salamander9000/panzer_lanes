@@ -29,6 +29,19 @@
       "damage_mult": 0.75
     }
   },
+  "deployed": {
+    "max_range_m": 100,
+    "min_range_m": 25,
+    "gravity_mult": 3.4,
+    "max_elevation_deg": 85,
+    "high_arc": true,
+    "damage_mult": 0.6,
+    "reload_mult": 1.5,
+    "splash_radius_m": 5,
+    "splash_damage_frac": 0.5,
+    "dispersion_m_per_100m": 4,
+    "reveal_s": 5
+  },
   "historical": {
     "muzzle_velocity_mps": 330,
     "muzzle_velocity_note": "330 m/s (1,100 ft/s) with the 11 kg (25 lb) HE shell, fixed QF 94 x 206R round (Wikipedia)",
@@ -70,7 +83,8 @@
     "historical.reload_s",
     "historical.ammo_stowage",
     "ammo.heat.pen_mm",
-    "ammo.heat.damage_mult"
+    "ammo.heat.damage_mult",
+    "deployed"
   ],
-  "note": "CS gun of the Churchill VIII (config cs_95). HE only. Copies kwk_105_pz4 / m4_105: arcing, gravity_mult 3.0, flat pen 45 (a little below the 105's 50: smaller shell), damage 180 (between the 3-inch's 140 and the 105's 200), 6.5 s reload (7.0 for the 105), 95 m/s (real 330 m/s; 'howitzer' bot class <= 100). The real elevation is +30 / -5; the game uses -10 / +35 like the 105s so the lob reaches max_range_m. No barrel_length_m: the muzzle is set by the Churchill configuration shape.muzzle (2.5 m from the pivot, estimated; the real tube is 2.04 m plus the mantlet). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). gravity_mult baked: the old short-preset lob (x110/45). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 180, reload 6.2 s, default round he; rounds: he pen 45, heat pen 105 x0.75. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history)."
+  "note": "CS gun of the Churchill VIII (config cs_95). HE only. Copies kwk_105_pz4 / m4_105: arcing, gravity_mult 3.0, flat pen 45 (a little below the 105's 50: smaller shell), damage 180 (between the 3-inch's 140 and the 105's 200), 6.5 s reload (7.0 for the 105), 95 m/s (real 330 m/s; 'howitzer' bot class <= 100). The real elevation is +30 / -5; the game uses -10 / +35 like the 105s so the lob reaches max_range_m. No barrel_length_m: the muzzle is set by the Churchill configuration shape.muzzle (2.5 m from the pivot, estimated; the real tube is 2.04 m plus the mantlet). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). gravity_mult baked: the old short-preset lob (x110/45). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 180, reload 6.2 s, default round he; rounds: he pen 45, heat pen 105 x0.75. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history). Artillery mode (ADR 0051, design/specs/artillery.md, ALL ESTIMATED first guesses; derived from stuh43_150's block): the `deployed` block is the gun while the tank is deployed (the E ability Deploy): reach 25-100 m, a HIGH arc (85 deg limit), damage x0.6, reload x1.5, HE splash 5 m (the 150 mm has 6: smaller shells splash a little less) / 50 % at the centre, landing scatter 4 m per 100 m, shooter revealed 5 s per shot. gravity_mult 3.4 (arcade gravity 20 m/s^2 x this, shell speed 95 m/s): the steep solution is 84.6 deg at 25 m (2.78 s) ... 65.6 deg at 100 m (2.54 s)."
 }

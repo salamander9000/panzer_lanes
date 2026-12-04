@@ -486,7 +486,7 @@ func test_configuration_list_maps_legacy_e_ids_and_marks_planned() -> void:
 		by_id[c["id"]] = c
 	assert_eq(by_id["gun_75"]["e"], "stabilizer")
 	assert_eq(by_id["gun_75"]["role"], "medium")
-	assert_eq(by_id["howitzer_105"]["e"], "demolition_shot", "demo_shot is the legacy spelling")
+	assert_eq(by_id["howitzer_105"]["e"], "deploy", "the Sherman howitzer deploys (ADR 0051)")
 	assert_true(by_id["firefly"]["planned"])
 	assert_false(by_id["firefly"]["selectable"])
 	assert_eq(by_id["gun_76"]["e"], "stabilizer", "HVAP is a round of the 76 mm now (progression overhaul); the apcr_burst legacy id is mapped in test_data_abilities")

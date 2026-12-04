@@ -111,9 +111,6 @@
               "id": "howitzer_105",
               "name": "105 mm howitzer",
               "role": "medium",
-              "abilities": {
-                "E": "demo_shot"
-              },
               "labels": [
                 "prototype",
                 "game_fit"
@@ -139,9 +136,6 @@
               "id": "assault_105",
               "name": "105 mm assault",
               "role": "heavy",
-              "abilities": {
-                "E": "demo_shot"
-              },
               "labels": [
                 "fictional"
               ]
@@ -241,9 +235,6 @@
               "id": "siege_150",
               "name": "Fixed 150 mm siege casemate",
               "role": "td",
-              "abilities": {
-                "E": "demo_shot"
-              },
               "labels": [
                 "prototype",
                 "fictional"

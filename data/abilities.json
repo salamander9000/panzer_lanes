@@ -3,7 +3,7 @@
   "source": "estimated",
   "note": "Roadmap 2.4 first guesses (design/proposals/abilities_upgrades.md sections 2-4 and 8, ADR 0021 + 0026), every number to be tuned by batches and play. Q = role ability (role_q), E = the active configuration's (configurations[].abilities.E of the tank file, other spellings mapped through legacy_ids). Cooldowns start at activation; abilities sharing a lock_group share one cooldown. Abilities with implemented false are refused 'not_implemented' until their system exists.",
   "role_q": {"light": "sprint", "medium": "smoke_screen", "heavy": "brace", "td": "ambush", "support": "repair_aura"},
-  "legacy_ids": {"apcr_burst": "hvap", "demo_shot": "demolition_shot"},
+  "legacy_ids": {"apcr_burst": "hvap"},
   "unlock_level": {"Q": 1, "E": 3},
   "stationary": {"max_speed_mps": 0.2, "max_turn_dps": 1.0},
   "recovery_mult_floor": 0.40,
@@ -67,11 +67,6 @@
       "name": "HVAP", "slot": "E", "effect": "prepared_shot", "implemented": true, "cooldown_s": 40,
       "params": {"window_s": 10, "charges": 2, "ammo": "apcr"},
       "note": "The next two shells are the gun's apcr ammo; refused 'no_ammo' when the gun has no apcr table (old id apcr_burst)."
-    },
-    "demolition_shot": {
-      "name": "Demolition Shot", "slot": "E", "effect": "prepared_shot", "implemented": true, "cooldown_s": 28,
-      "params": {"window_s": 8, "emplacement_damage_mult": 1.5},
-      "note": "Prepared shot that hits emplacements harder. No emplacements exist yet: the preparation is consumed and does nothing to tanks."
     },
     "smoke_dischargers": {
       "name": "Smoke Dischargers", "slot": "E", "effect": "smoke", "implemented": true, "cooldown_s": 28, "lock_group": "smoke",

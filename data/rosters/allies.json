@@ -150,9 +150,6 @@
               "id": "cs_95",
               "name": "95 mm CS (unproduced proposal; game realization)",
               "role": "medium",
-              "abilities": {
-                "E": "demo_shot"
-              },
               "labels": [
                 "prototype",
                 "postwar"

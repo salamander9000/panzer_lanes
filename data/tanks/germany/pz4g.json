@@ -112,7 +112,7 @@
       "price": 180,
       "stock": false,
       "abilities": {
-        "E": "demo_shot"
+        "E": "deploy"
       },
       "guns": [
         {
@@ -135,7 +135,7 @@
       "labels": [
         "game_fit"
       ],
-      "note": "Game fit (no production Pz IV carried a 10.5 cm gun). art: no pz4_105 turret model yet, the view keeps the base turret.",
+      "note": "Game fit (no production Pz IV carried a 10.5 cm gun). art: no pz4_105 turret model yet, the view keeps the base turret. E deploy (artillery mode, ADR 0051; it was demo_shot): deployed, the gun's `deployed` block applies (data/guns/kwk_105_pz4.json).",
       "xp": 60,
       "fee": 180,
       "slot": "option",
