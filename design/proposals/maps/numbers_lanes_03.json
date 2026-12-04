@@ -4,7 +4,7 @@
   380
  ],
  "lane_total_m": 763,
- "trees": 239,
+ "trees": 295,
  "islands": 18,
  "heal_is_hq_ring": false,
  "spawn_to_depot": {
@@ -24,7 +24,7 @@
  },
  "lane_to_lane_at_depots_m": 244,
  "lane_to_lane_at_centre_m": 140,
- "longest_open_lane_m": 59,
+ "longest_open_lane_m": 54,
  "longest_open_lane_no_trees_m": 85,
  "openings_per_lane_half": {
   "w_n": 3,

@@ -128,9 +128,10 @@ def ground_between(b, oid, look, a, c, width, ext=1.0):
 	b.ground(oid, look, (a[0] + c[0]) / 2.0, (a[1] + c[1]) / 2.0, width, ln + 2.0 * ext, math.degrees(math.atan2(dx, -dz)))
 
 
-def road_chain(b, prefix, pts, rng, width=(5.0, 6.0), step=(15.0, 22.0), wobble=1.0, look="road"):
-	"""Chain of rotated ground boxes along a polyline: stations every 15-22 m (and at every corner), the inner stations
-	pushed sideways by up to `wobble` m so the track is not ruler straight; boxes 5-6 m wide, ends overlapping 2 m."""
+def road_chain(b, prefix, pts, rng, width=(6.0, 7.0), step=(11.0, 15.0), wobble=0.5, look="road", ext=2.5):
+	"""Chain of rotated ground boxes along a polyline: stations every 11-15 m (and at every corner), the inner stations
+	pushed sideways by up to `wobble` m so the track is not ruler straight; boxes 6-7 m wide (a lane's road is about 8.6 m),
+	each end `ext` m longer so neighbours overlap by 2 x ext = 5 m and the dirt reads as one track."""
 	stations = [pts[0]]
 	for i in range(len(pts) - 1):
 		a, c = pts[i], pts[i + 1]
@@ -148,7 +149,7 @@ def road_chain(b, prefix, pts, rng, width=(5.0, 6.0), step=(15.0, 22.0), wobble=
 		if math.hypot(stations[i + 1][0] - stations[i][0], stations[i + 1][1] - stations[i][1]) < 3.0:
 			continue
 		n += 1
-		ground_between(b, "%s_%02d" % (prefix, n), look, stations[i], stations[i + 1], rng.uniform(*width))
+		ground_between(b, "%s_%02d" % (prefix, n), look, stations[i], stations[i + 1], rng.uniform(*width), ext)
 	return n
 
 
@@ -321,8 +322,8 @@ def scan_clumps(b, prefix, decal, rng, ok, box, pred, max_n, min_sep, min_count=
 	return len(centres)
 
 
-def wood_patch(b, prefix, pred, x0, x1, z0, z1, ok, rng, spacing=8.0):
-	"""Dense wood: hex lattice (jittered +-0.7 m) of trees wherever pred and ok hold."""
+def wood_patch(b, prefix, pred, x0, x1, z0, z1, ok, rng, spacing=8.0, jitter=2.5):
+	"""Dense wood: hex lattice (jittered +-`jitter` m) of trees wherever pred and ok hold."""
 	n = 0
 	dz = spacing * 0.866
 	j = 0
@@ -330,7 +331,7 @@ def wood_patch(b, prefix, pred, x0, x1, z0, z1, ok, rng, spacing=8.0):
 	while z <= z1:
 		x = x0 + (spacing / 2.0 if j % 2 else 0.0)
 		while x <= x1:
-			jx, jz, jh = rng.uniform(-0.7, 0.7), rng.uniform(-0.7, 0.7), rng.uniform(0.0, 90.0)
+			jx, jz, jh = rng.uniform(-jitter, jitter), rng.uniform(-jitter, jitter), rng.uniform(0.0, 90.0)
 			if pred(x, z) and ok(x + jx, z + jz) and b.tree("%s_%03d" % (prefix, n + 1), x + jx, z + jz, jh):
 				n += 1
 			x += spacing
@@ -339,46 +340,92 @@ def wood_patch(b, prefix, pred, x0, x1, z0, z1, ok, rng, spacing=8.0):
 	return n
 
 
-def hedge_rows(b, prefix, track, lanes, ok, rng, spacing=9.4):
-	"""Two staggered rows of trees between a flank track and the nearest lane (a tree stands >= 12.5 m from the lane and
-	>= 11 m from the track), with gaps: every row tree is dropped with a chance of 30 % unless that would leave more than
-	10 m of the track without one (the flank cover check wants a high piece on the line track -> lane)."""
+def hedge_rows(b, prefix, track, lanes, ok, rng, jitter=2.4):
+	"""Hedgerow between a flank track and the nearest lane as copses along the track: clumps of 3-7 trees 6.3-7 m apart, each
+	clump alternately near the lane and near the track (a tree stands >= 12.5 m from the lane and >= 11 m from the track),
+	every tree jittered by up to `jitter` m, 8.5-10 m between clumps. The flank cover check wants a high piece on the line
+	track -> lane: the alternating depths keep that line covered while no row is a file."""
 	lsamp = []
 	for lp in lanes:
 		lsamp += sample(lp, 2.0)
 	stations = []
 	for p in sample(track, 1.0):
 		q = min(lsamp, key=lambda t: (t[0] - p[0]) ** 2 + (t[1] - p[1]) ** 2)
-		dq = math.hypot(p[0] - q[0], p[1] - q[1])
-		stations.append((p, q, dq))
+		stations.append((p, q, math.hypot(p[0] - q[0], p[1] - q[1])))
 	arcs = [0.0]
 	for i in range(1, len(stations)):
 		arcs.append(arcs[-1] + math.hypot(stations[i][0][0] - stations[i - 1][0][0], stations[i][0][1] - stations[i - 1][0][1]))
-	cand = []
-	for row in (0, 1):
-		s = rng.uniform(0.0, spacing) + (spacing / 2.0 if row else 0.0)
-		while s < arcs[-1]:
-			i = min(range(len(arcs)), key=lambda k: abs(arcs[k] - s))
-			p, q, dq = stations[i]
-			if 25.0 <= dq <= 52.0:
-				mid = dq / 2.0
-				depth = mid + 3.0 if row == 0 else mid - 3.0
-				depth = min(max(depth, 11.0), dq - 12.5)
-				x, z = p[0] + (q[0] - p[0]) * depth / dq, p[1] + (q[1] - p[1]) * depth / dq
-				cand.append((s, x, z))
-			s += spacing + rng.uniform(-0.8, 0.8)
-	cand.sort()
-	kept, last_s, n = [], None, 0
-	for i, (s, x, z) in enumerate(cand):
-		nxt = cand[i + 1][0] if i + 1 < len(cand) else None
-		if rng.random() < 0.3 and last_s is not None and nxt is not None and nxt - last_s <= 9.0:
+	s, n, clump, placed = rng.uniform(0.0, 6.0), 0, 0, []
+	while s < arcs[-1]:
+		k, sp = rng.randint(3, 7), rng.uniform(6.3, 7.0)
+		for i in range(k):
+			si = s + i * sp
+			if si >= arcs[-1]:
+				break
+			p, q, dq = stations[min(range(len(arcs)), key=lambda j: abs(arcs[j] - si))]
+			if not 23.5 <= dq <= 52.0:
+				continue
+			lo, hi = 11.0, max(11.0, dq - 14.5)
+			depth = lo + (hi - lo) * (0.2 if clump % 2 == 0 else 0.8)
+			ang, rad = rng.uniform(0.0, 2.0 * math.pi), rng.uniform(0.0, jitter)
+			x = p[0] + (q[0] - p[0]) * depth / dq + math.cos(ang) * rad
+			z = p[1] + (q[1] - p[1]) * depth / dq + math.sin(ang) * rad
+			if ok(x, z) and b.tree("%s_%03d" % (prefix, n + 1), x, z, rng.uniform(0.0, 90.0)):
+				n += 1
+				placed.append(si)
+		clump += 1
+		s += (k - 1) * sp + rng.uniform(8.5, 10.0)
+	# sight cover: where two neighbouring trees stand more than 11 m apart along the track, one more goes in the gap
+	placed.sort()
+	for a, c in zip(placed, placed[1:]):
+		if c - a <= 9.6:
 			continue
-		if not ok(x, z):
+		si = (a + c) / 2.0
+		p, q, dq = stations[min(range(len(arcs)), key=lambda j: abs(arcs[j] - si))]
+		if not 23.5 <= dq <= 52.0:
 			continue
-		if b.tree("%s_%03d" % (prefix, n + 1), x, z, rng.uniform(0.0, 90.0)):
+		depth = 11.0 + max(0.0, dq - 25.5) * rng.uniform(0.3, 0.7)
+		x, z = p[0] + (q[0] - p[0]) * depth / dq, p[1] + (q[1] - p[1]) * depth / dq
+		if ok(x, z) and b.tree("%s_%03d" % (prefix, n + 1), x, z, rng.uniform(0.0, 90.0)):
 			n += 1
-			last_s = s
 	return n
+
+
+def single_trees(b, prefix, box, pred, ok, rng, count, min_sep=14.0):
+	"""Up to `count` single trees at seeded places inside box = (x0, x1, z0, z1) where pred and ok hold, `min_sep` m apart."""
+	placed, tries = [], 0
+	while len(placed) < count and tries < 200:
+		tries += 1
+		x, z = rng.uniform(box[0], box[1]), rng.uniform(box[2], box[3])
+		if not (pred(x, z) and ok(x, z)) or any(math.hypot(x - px, z - pz) < min_sep for px, pz in placed):
+			continue
+		if b.tree("%s_%02d" % (prefix, len(placed) + 1), x, z, rng.uniform(0.0, 90.0)):
+			placed.append((x, z))
+	return len(placed)
+
+
+def edge_band(b, prefix, line, pred, ok, rng, step=(62.0, 82.0)):
+	"""Clumps of 3-7 trees along a polyline just inside the map bounds (every 62-82 m, centres pushed up to 5 m sideways), each
+	over a woods_floor decal. Returns the number of clumps."""
+	total = plen(line)
+	s, k = rng.uniform(5.0, 20.0), 0
+	while s < total:
+		p = point_along(line, s / total)
+		got = []
+		for _ in range(5):
+			cx, cz = p[0] + rng.uniform(-5.0, 5.0), p[1] + rng.uniform(-5.0, 5.0)
+			if pred(cx, cz) and ok(cx, cz):
+				got = try_clump(b, "%s_%d" % (prefix, k + 1), cx, cz, rng, lambda x, z: pred(x, z) and ok(x, z), count=rng.randint(3, 7), radius=10.0, min_count=3)
+				if got:
+					break
+		if got:
+			k += 1
+			gx, gz = sum(g[0] for g in got) / len(got), sum(g[1] for g in got) / len(got)
+			b.ground("woods_%s_%d" % (prefix[5:], k), "woods_floor", min(max(gx, -372.0), 372.0), min(max(gz, -176.0), 176.0), 20.0, 16.0, rng.uniform(-30.0, 30.0))
+			s += rng.uniform(*step)
+		else:
+			s += 8.0
+	return k
 
 
 def _build():
@@ -506,9 +553,9 @@ def _build():
 	# --- roads: chains of rotated `road` boxes along every plan route, mud patches at the flank-track bends ----------
 	with b.asym():
 		for rid, pts in inner_routes:
-			road_chain(b, "road_" + rid, pts, rng_of("road", rid), (5.0, 6.0))
-		road_chain(b, "road_flank_n", flank_n, rng_of("road", "flank_n"), (4.8, 5.6), wobble=1.4)
-		road_chain(b, "road_flank_s", pmirror(flank_n), rng_of("road", "flank_s"), (4.8, 5.6), wobble=1.4)
+			road_chain(b, "road_" + rid, pts, rng_of("road", rid))
+		road_chain(b, "road_flank_n", flank_n, rng_of("road", "flank_n"), (5.0, 6.0), wobble=0.7)
+		road_chain(b, "road_flank_s", pmirror(flank_n), rng_of("road", "flank_s"), (5.0, 6.0), wobble=0.7)
 		bend_patches(b, "mud_flank_n", flank_n, rng_of("bend", "n"))
 		bend_patches(b, "mud_flank_s", pmirror(flank_n), rng_of("bend", "s"))
 		# village yards at street crossings (2-3 per half; the kit puts crates and carts on village decals)
@@ -542,7 +589,7 @@ def _build():
 		# hedgerows between the flank tracks and the lanes: two staggered rows with gaps
 		hedge_rows(b, "tree_hdg_n", flank_n, [lane_n, lane_s], free, rng_of("hedge", "n"))
 		hedge_rows(b, "tree_hdg_s", pmirror(flank_n), [lane_n, lane_s], free, rng_of("hedge", "s"))
-		# copses on the lane side of each track, every 62-85 m where the track runs 28-56 m from a lane
+		# copses on the lane side of each track, every 75-100 m where the track runs 28-56 m from a lane
 		lsamp = sample(lane_n, 2.0) + sample(lane_s, 2.0)
 		for tag, track in (("n", flank_n), ("s", pmirror(flank_n))):
 			cr = rng_of("copse", tag)
@@ -562,7 +609,7 @@ def _build():
 						if got:
 							k += 1
 							break
-				s += cr.uniform(62.0, 85.0) if got else 5.0
+				s += cr.uniform(75.0, 100.0) if got else 5.0
 		# clumps at the pond's north and east banks (wherever the routes leave room), each over a woods_floor decal
 		pk = scan_clumps(b, "tree_pond", "woods_e_pond", rng_of("pond"), free_pond, (82.0, 152.0, -36.0, 34.0),
 			lambda x, z: 7.0 <= gm.pt_poly_dist((x, z), pond_poly) <= 17.0 and (z < -4.0 or x > 118.0), 3, 26.0, 4)
@@ -576,7 +623,7 @@ def _build():
 		isl_polys = list(polys.values())
 		fk = 0
 		for v in corners:
-			if fk >= 6:
+			if fk >= 4:
 				break
 			if abs(v[0]) < 25.0 or min(dist_to_pts(v, ln_) for ln_ in (lane_n, lane_s)) < 35.0:
 				continue
@@ -591,14 +638,53 @@ def _build():
 					break
 		# dense woods behind each HQ / heal horseshoe so the dark map edge is not the backdrop
 		wood_r = rng_of("edge_wood")
-		wood_patch(b, "tree_edge_w_s", lambda x, z: -378.0 <= x <= -333.0 and 13.0 <= z <= 80.0 - 0.25 * (x + 378.0), -378, -333, 13, 82, free, wood_r, 10.4)
-		wood_patch(b, "tree_edge_w_n", lambda x, z: -378.0 <= x <= -336.0 and -104.0 <= z <= -68.0, -378, -336, -104, -68, free, wood_r, 10.0)
-		wood_patch(b, "tree_edge_e_n", lambda x, z: 334.0 <= x <= 378.0 and -84.0 + 0.2 * (378.0 - x) <= z <= -14.0, 334, 378, -84, -14, free, wood_r, 10.4)
-		wood_patch(b, "tree_edge_e_s", lambda x, z: 338.0 <= x <= 378.0 and 68.0 <= z <= 100.0, 338, 378, 68, 100, free, wood_r, 10.0)
+		wood_patch(b, "tree_edge_w_s", lambda x, z: -378.0 <= x <= -333.0 and 13.0 <= z <= 80.0 - 0.25 * (x + 378.0), -378, -333, 13, 82, free, wood_r, 13.8)
+		wood_patch(b, "tree_edge_w_n", lambda x, z: -378.0 <= x <= -336.0 and -104.0 <= z <= -68.0, -378, -336, -104, -68, free, wood_r, 13.4)
+		wood_patch(b, "tree_edge_e_n", lambda x, z: 334.0 <= x <= 378.0 and -84.0 + 0.2 * (378.0 - x) <= z <= -14.0, 334, 378, -84, -14, free, wood_r, 13.8)
+		wood_patch(b, "tree_edge_e_s", lambda x, z: 338.0 <= x <= 378.0 and 68.0 <= z <= 100.0, 338, 378, 68, 100, free, wood_r, 13.4)
 		b.ground("woods_w_edge_s", "woods_floor", -355.0, 47.0, 52.0, 74.0, 0)
 		b.ground("woods_w_edge_n", "woods_floor", -357.0, -86.0, 48.0, 42.0, 0)
 		b.ground("woods_e_edge_n", "woods_floor", 356.0, -49.0, 50.0, 76.0, 0)
 		b.ground("woods_e_edge_s", "woods_floor", 358.0, 84.0, 46.0, 38.0, 0)
+		# bands of trees just inside the bounds (behind the HQs and round the outer side of both flank tracks), so the dark outer
+		# void is not the backdrop: a woods_floor strip all along the end edges and corners, clumps wherever the clearance allows
+		for sgn, nm in ((-1.0, "w"), (1.0, "e")):
+			for k, (zc, ln_) in enumerate(((-120.0, 128.0), (0.0, 112.0), (120.0, 128.0))):
+				b.ground("woods_edge_%s_%d" % (nm, k + 1), "woods_floor", sgn * 370.0, zc, 18.0, ln_, 0)
+			for tz in (-1.0, 1.0):
+				b.ground("woods_edge_%s_%s" % (nm, "n" if tz < 0 else "s"), "woods_floor", sgn * 320.0, tz * 184.0, 112.0, 12.0, 0)
+		west_line = [(-268, -178), (-340, -178), (-371, -168), (-371, 168), (-340, 178), (-268, 178)]
+		east_line = [(268, 176), (336, 179), (372, 166), (372, -170), (338, -178), (268, -177)]
+		edge_band(b, "tree_band_w", west_line, lambda x, z: x <= -354.0 or abs(z) >= 166.0, free, rng_of("band", "w"))
+		edge_band(b, "tree_band_e", east_line, lambda x, z: x >= 354.0 or abs(z) >= 166.0, free, rng_of("band", "e"))
+		# the corner meadows outside the flank tracks (west and east end, north and south): field plots, mud, a village patch,
+		# a copse and a few single trees (high trees only)
+		for half, sgn in (("w", -1.0), ("e", 1.0)):
+			for tag, s in (("n", -1), ("s", 1)):
+				mr = rng_of("meadow", half, tag)
+				fx = sgn * mr.uniform(305.0, 318.0)
+				field_plots(b, "field_%s_%s_c" % (half, tag), fx, fl(s, -146.0 + mr.uniform(-6.0, 6.0)), 76.0, 34.0, mr, 3 if half == "w" else 2)
+				b.ground("village_%s_%s_c" % (half, tag), "village", sgn * mr.uniform(290.0, 300.0), fl(s, -118.0), mr.uniform(18.0, 24.0), mr.uniform(14.0, 18.0), mr.uniform(-25.0, 25.0))
+				for k in range(2):
+					b.ground("mud_%s_%s_c%d" % (half, tag, k + 1), "mud", sgn * mr.uniform(282.0, 335.0), fl(s, mr.uniform(-170.0, -112.0)), mr.uniform(9.0, 14.0), mr.uniform(6.0, 9.0), mr.uniform(-60.0, 60.0))
+				lo, hi = (min(sgn * 272.0, sgn * 352.0), max(sgn * 272.0, sgn * 352.0))
+				zr = (-168.0, -104.0) if s < 0 else (104.0, 168.0)
+				got = scan_clumps(b, "tree_mdw_%s%s" % (half, tag), "woods_%s_%s_mdw" % (half, tag), mr, free, (lo, hi, zr[0], zr[1]),
+					lambda x, z: True, 1, 30.0, 4)
+				single_trees(b, "tree_one_%s%s" % (half, tag), (lo, hi, zr[0], zr[1]), lambda x, z: True, free, mr, 2)
+		# bare verge between the islands and each lane: small mud and field patches beside the lane road
+		for tag, s in (("n", -1), ("s", 1)):
+			vr = rng_of("verge", tag)
+			lane = lane_of(cfg, s)
+			for half, (x0, x1) in (("w", (-215.0, -40.0)), ("e", (40.0, 215.0))):
+				x = x0 + vr.uniform(0.0, 20.0)
+				k = 0
+				while x < x1:
+					px, pz = off(lane, x, -s * vr.uniform(10.5, 12.5))
+					k += 1
+					look = "mud" if vr.random() < 0.6 else "field"
+					b.ground("verge_%s_%s_%d" % (half, tag, k), look, px, pz, vr.uniform(14.0, 22.0), vr.uniform(5.0, 7.0), tangent_heading(lane, x) + vr.uniform(-6.0, 6.0))
+					x += vr.uniform(38.0, 60.0)
 
 	plan["crossings"] = [
 		{"n": 1, "label": "lane gap", "marks": [o["pos"] for o in plan["openings"]], "path": plan["openings"][2]["path"], "lane_to_lane": False},

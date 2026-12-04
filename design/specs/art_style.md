@@ -653,6 +653,13 @@ change (match hashes equal to main). Kit contract (footprints, fit modes, nodes)
   tint on capture (B113 fixed). Draw calls (Xvfb, start frame): skirmish_01 212 -> 283, lanes_01 3v3 414 -> 448,
   front_01 427 -> 432. `map.kit.enabled: false` brings the prisms back.
 
+**lanes_03 dressing (2026-12-04, task `lanes03`, ADR 0055):** the first map dressed for a finished look with the kit as is (no new props, no global
+look change): noisy 25-31-point cliff islands of 10-12 m instead of faceted tables (B259 on this map), `road` decal chains so the island streets and
+flank tracks read as farm tracks, fields split into rotated plots, `village` yards at street crossings (they bring the kit clutter), a walled ruin
+clearing (west) and a pond with mud banks (east), copses of 3-9 jittered trees and clumped hedgerows instead of single files and grids, a woods backdrop and tree clumps along the end edges (295 trees),
+behind each HQ, a 3-segment cliff horseshoe round the heal point. The global cliff settings (`world.json map.cliff`) are unchanged; the artist's
+proposal to vary them for every map is open ([BUGS](../BUGS.md)).
+
 ## UI polish rules (HUD round 2, 2026-12-02)
 
 Learned in the pixel-polish round of the Faction skins ([ADR 0048](../decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md),
