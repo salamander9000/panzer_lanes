@@ -8,6 +8,7 @@ gen_maps.py (which stays untouched).
 import heapq
 import json
 import math
+import random
 import re
 import sys
 from collections import deque
@@ -206,33 +207,141 @@ def tidy_poly(poly, min_edge=1.5, min_turn=1e-3):
 	return pts if len(pts) >= 3 else []
 
 
-def cell_islands(sites, blockers, lane_lines, gap=20.0, lane_off=15.0, n=10):
+def noisy_blob(sid, sx, sz, rx, rz, rot, n=40, amp=0.2, jitter=0.03):
+	"""Convex irregular blob: the intersection of `n` half-planes tangent to the ellipse (rx, rz, rotated by rot degrees)
+	at unevenly spaced angles, each pushed in or out by a seeded radial factor 1 + amp x (a few low harmonics) + jitter,
+	so the radius varies by about +-amp and the outline has many unequal facets. Convex by construction (a half-plane
+	whose noise puts it behind its neighbours simply drops out). Seeded by the id (byte-stable)."""
+	rng = random.Random("blob:" + sid)
+	rr = math.radians(rot)
+	ph = [rng.uniform(0.0, 2.0 * math.pi) for _ in range(3)]
+	k2, k3 = rng.uniform(0.45, 0.7), rng.uniform(0.15, 0.3)
+	poly = [(sx + 3.0 * max(rx, rz) * ux, sz + 3.0 * max(rx, rz) * uz) for ux, uz in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
+	for k in range(n):
+		a = 2.0 * math.pi * (k + rng.uniform(-0.35, 0.35)) / n
+		f = 1.0 + amp * (0.35 * math.cos(a + ph[0]) + k2 * math.cos(2.0 * a + ph[1]) + k3 * math.cos(3.0 * a + ph[2]))
+		f += rng.uniform(-jitter, jitter)
+		h = math.hypot(rx * math.cos(a), rz * math.sin(a)) * f
+		nx, nz = math.cos(a + rr), math.sin(a + rr)
+		poly = clip_halfplane(poly, nx, nz, nx * sx + nz * sz + h)
+	return poly
+
+
+def strictify(poly):
+	"""Round to 0.1 m and drop every vertex whose turn is collinear (|cross| < 1e-6) or goes against the polygon's winding, so the
+	data validator's exact convexity test (no tolerance) passes."""
+	pts = [(r1(p[0]), r1(p[1])) for p in poly]
+	changed = True
+	while changed and len(pts) >= 3:
+		changed = False
+		area = sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))
+		for i in range(len(pts)):
+			a, b, c = pts[i - 1], pts[i], pts[(i + 1) % len(pts)]
+			cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+			if abs(cr) < 1e-6 or cr * area < 0:
+				pts.pop(i)
+				changed = True
+				break
+	return pts if len(pts) >= 3 else []
+
+
+def clip_bulge(poly, nx, nz, c, rng, keep_ge=False, radius=(40.0, 80.0), angles=((4.0, 7.0), (9.0, 13.0), (15.0, 21.0))):
+	"""Like clip_halfplane for {p: dot(p, n) <= c}, but the cut face is a shallow arc: besides the line itself the polygon is
+	clipped by tangents of a circle (radius from `radius`, seeded) that touches the line from inside at the polygon's
+	nearest vertex, at +-angles (deg, ranges per ring). The result stays inside the half-plane (a gap shifted by the
+	cut stays at least as wide), has up to 2 x len(angles) more vertices, and is still convex."""
+	if keep_ge:
+		nx, nz, c = -nx, -nz, -c
+	if not poly:
+		return poly
+	top = max(poly, key=lambda p: p[0] * nx + p[1] * nz)
+	if top[0] * nx + top[1] * nz <= c:
+		return poly
+	over = top[0] * nx + top[1] * nz - c
+	ax, az = top[0] - nx * over, top[1] - nz * over
+	r = rng.uniform(*radius)
+	cx, cz = ax - nx * r, az - nz * r
+	poly = clip_halfplane(poly, nx, nz, c)
+	for lo, hi in angles:
+		for sign in (-1.0, 1.0):
+			d = math.radians(sign * rng.uniform(lo, hi))
+			mx, mz = nx * math.cos(d) - nz * math.sin(d), nx * math.sin(d) + nz * math.cos(d)
+			poly = clip_halfplane(poly, mx, mz, mx * cx + mz * cz + r)
+			if not poly:
+				return poly
+	return poly
+
+
+def densify(poly, target, rng, bulge=0.4, min_edge=6.0):
+	"""Insert vertices into the longest edges until the polygon has `target` of them: each new vertex sits near the middle
+	of the edge, pushed out by at most `bulge` m (less when that would break convexity), so the outline gets more, unequal
+	facets (the cliff mesh moves every vertex). Stays convex; the result is rounded to 0.1 m like the JSON."""
+	poly = list(poly)
+	skip = set()
+	while len(poly) < target:
+		edges = sorted(((math.hypot(poly[(i + 1) % len(poly)][0] - poly[i][0], poly[(i + 1) % len(poly)][1] - poly[i][1]), i)
+			for i in range(len(poly)) if (poly[i], poly[(i + 1) % len(poly)]) not in skip), reverse=True)
+		if not edges or edges[0][0] < min_edge:
+			break
+		ln, i = edges[0]
+		a, b = poly[i], poly[(i + 1) % len(poly)]
+		t = rng.uniform(0.38, 0.62)
+		cx, cz = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+		ox, oz = -(b[1] - a[1]) / ln, (b[0] - a[0]) / ln  # one of the two normals: pick the outward one
+		mx = sum(p[0] for p in poly) / len(poly)
+		mz = sum(p[1] for p in poly) / len(poly)
+		if (cx - mx) * ox + (cz - mz) * oz < 0:
+			ox, oz = -ox, -oz
+		d = min(bulge, 0.05 * ln) * rng.uniform(0.5, 1.0)
+		for _ in range(5):
+			new = poly[:i + 1] + [(round(cx + ox * d, 1), round(cz + oz * d, 1))] + poly[i + 1:]
+			if gm.is_convex(new):
+				poly = new
+				break
+			d *= 0.5
+		else:
+			skip.add((a, b))
+	return poly
+
+
+def cell_islands(sites, blockers, lane_lines, gap=20.0, lane_off=15.0, n=10, noise=0.0):
 	"""Island chain by cells: every site (id, x, z, rx, rz, rot) grows an irregular n-gon (ellipse of radii rx, rz, rotated)
 	that is clipped by the bisector to every other site, shifted by gap / 2 (so two neighbours end `gap` m apart), by the
 	disc round every blocker (x, z, r, gap_m: kept `gap_m` clear of that disc) and by the tangent to every lane polyline
-	at its nearest point (kept `lane_off` m from the lane centre line). Convex by construction. Returns {id: points}."""
+	at its nearest point (kept `lane_off` m from the lane centre line). Convex by construction. With `noise` > 0 the n-gon
+	is a `noisy_blob` of `n` facets and radial noise `noise` instead (seeded by the site id). Returns {id: points}."""
 	out = {}
 	for sid, sx, sz, rx, rz, rot in sites:
 		rr = math.radians(rot)
 		phase = sum(ord(ch) for ch in sid) % 7
 		poly = []
-		for k in range(n):
-			a = 2.0 * math.pi * (k + 0.22 * math.sin(1.9 * k + phase)) / n
-			x, z = rx * math.cos(a), rz * math.sin(a)
-			poly.append((sx + x * math.cos(rr) - z * math.sin(rr), sz + x * math.sin(rr) + z * math.cos(rr)))
+		if noise > 0.0:
+			poly = noisy_blob(sid, sx, sz, rx, rz, rot, n, noise)
+		else:
+			for k in range(n):
+				a = 2.0 * math.pi * (k + 0.22 * math.sin(1.9 * k + phase)) / n
+				x, z = rx * math.cos(a), rz * math.sin(a)
+				poly.append((sx + x * math.cos(rr) - z * math.sin(rr), sz + x * math.sin(rr) + z * math.cos(rr)))
 		reach = max(rx, rz)
+		frng = random.Random("facet:" + sid)
+
+		def clip(poly, nx, nz, c, keep_ge=False):
+			if noise > 0.0:
+				return clip_bulge(poly, nx, nz, c, frng, keep_ge)
+			return clip_halfplane(poly, nx, nz, c, keep_ge)
+
 		for oid, ox, oz, orx, orz, _ in sites:
 			if oid == sid:
 				continue
 			d = math.hypot(ox - sx, oz - sz)
 			if d > reach + max(orx, orz) + gap + 2.0:
 				continue
-			poly = clip_halfplane(poly, (ox - sx) / d, (oz - sz) / d, ((ox - sx) * sx + (oz - sz) * sz) / d + d / 2.0 - gap / 2.0)
+			poly = clip(poly, (ox - sx) / d, (oz - sz) / d, ((ox - sx) * sx + (oz - sz) * sz) / d + d / 2.0 - gap / 2.0)
 		for bx, bz, br, bgap in blockers:
 			d = math.hypot(bx - sx, bz - sz)
 			if d > reach + br + bgap + 2.0:
 				continue
-			poly = clip_halfplane(poly, (bx - sx) / d, (bz - sz) / d, ((bx - sx) * sx + (bz - sz) * sz) / d + d - br - bgap)
+			poly = clip(poly, (bx - sx) / d, (bz - sz) / d, ((bx - sx) * sx + (bz - sz) * sz) / d + d - br - bgap)
 		for lane in lane_lines:
 			for i in range(len(lane) - 1):
 				a, bb = lane[i], lane[i + 1]
@@ -244,8 +353,12 @@ def cell_islands(sites, blockers, lane_lines, gap=20.0, lane_off=15.0, n=10):
 				if d > reach + lane_off + 2.0 or d < 1e-6:
 					continue
 				nx, nz = (sx - px) / d, (sz - pz) / d
-				poly = clip_halfplane(poly, nx, nz, nx * px + nz * pz + lane_off, keep_ge=True)
-		out[sid] = tidy_poly(poly)
+				poly = clip(poly, nx, nz, nx * px + nz * pz + lane_off, keep_ge=True)
+		poly = tidy_poly(poly)
+		if noise > 0.0 and poly:
+			poly = densify(poly, random.Random("dens:" + sid).randint(25, 31), random.Random("dens2:" + sid), min_edge=3.5)
+			poly = strictify(poly)
+		out[sid] = poly
 	return out
 
 
@@ -326,7 +439,9 @@ def lane_of(cfg, s):
 	return cfg.lane_n if s < 0 else zflip(cfg.lane_n)
 
 
-def add_hq_heal(b, cfg):
+def add_hq_heal(b, cfg, heal_wall=None):
+	"""HQ, spawn, bunkers, heal point and its cliff horseshoe (`arc_wall` ring, or `heal_wall(b, cfg, hx, hz, toward_deg)`
+	when given: it must add the mirrored items `heal_cliff_w_*`), starts."""
 	hqx = cfg.hqx
 	b.box("hq_w", "hq", hqx - 6, 0, 12, 12, 0, "high", 8.0, owner="hq_w")
 	b.objective("hq_w", "hq", 0, hqx, 0, 26, "HQ")
@@ -338,7 +453,10 @@ def add_hq_heal(b, cfg):
 	hx, hz = cfg.heal
 	b.objective("heal_w", "repair", 0, hx, hz, 20, "Heal point")
 	toward = math.degrees(math.atan2(0.0 - hz, hqx - hx))
-	arc_wall(b, "heal_cliff_w", hx, hz, 25.0, 33.0, toward + 55.0, toward + 305.0)
+	if heal_wall is None:
+		arc_wall(b, "heal_cliff_w", hx, hz, 25.0, 33.0, toward + 55.0, toward + 305.0)
+	else:
+		heal_wall(b, cfg, hx, hz, toward)
 	sx = cfg.spawn_x
 	places = ((sx, 0), (sx, -9), (sx, 9), (sx + 9, -5), (sx + 9, 5))
 	for x, z in places:

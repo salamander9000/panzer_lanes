@@ -4,7 +4,7 @@
   380
  ],
  "lane_total_m": 763,
- "trees": 61,
+ "trees": 239,
  "islands": 18,
  "heal_is_hq_ring": false,
  "spawn_to_depot": {
@@ -24,7 +24,7 @@
  },
  "lane_to_lane_at_depots_m": 244,
  "lane_to_lane_at_centre_m": 140,
- "longest_open_lane_m": 55,
+ "longest_open_lane_m": 59,
  "longest_open_lane_no_trees_m": 85,
  "openings_per_lane_half": {
   "w_n": 3,
@@ -36,15 +36,15 @@
   {
    "n": 1,
    "label": "lane gap",
-   "path_m": 63,
-   "t_medium_s": 6.3,
+   "path_m": 53,
+   "t_medium_s": 5.3,
    "lane_to_lane": false
   },
   {
    "n": 2,
    "label": "centre crossing",
-   "path_m": 157,
-   "t_medium_s": 15.7,
+   "path_m": 158,
+   "t_medium_s": 15.8,
    "lane_to_lane": true
   }
  ],
@@ -62,22 +62,22 @@
    "id": "stem",
    "name": "Stem street",
    "kind": "inner",
-   "len_m": 299,
-   "t_medium_s": 29.9
+   "len_m": 294,
+   "t_medium_s": 29.4
   },
   {
    "id": "street",
    "name": "Island street",
    "kind": "inner",
-   "len_m": 243,
-   "t_medium_s": 24.3
+   "len_m": 245,
+   "t_medium_s": 24.5
   },
   {
    "id": "centre",
    "name": "Centre crossing",
    "kind": "crossing",
-   "len_m": 157,
-   "t_medium_s": 15.7
+   "len_m": 158,
+   "t_medium_s": 15.8
   }
  ],
  "west": {
@@ -119,47 +119,47 @@
    ],
    [
     -180,
-    20.4
+    20.5
    ],
    [
     -170,
-    21.2
+    21.3
    ],
    [
     -170,
-    21.2
+    21.3
    ],
    [
     -160,
-    22.1
+    22.2
    ],
    [
     -150,
-    22.5
+    22.4
    ],
    [
     -140,
-    22.3
+    22.2
    ],
    [
     -130,
-    21.8
+    21.6
    ],
    [
     -120,
-    21.1
+    21.2
    ],
    [
     -110,
-    20.2
+    20.3
    ],
    [
     -100,
-    19.1
+    19.2
    ],
    [
     -90,
-    18.3
+    18.4
    ],
    [
     -80,
@@ -179,7 +179,7 @@
    ],
    [
     -40,
-    14.6
+    14.5
    ],
    [
     -30,
@@ -200,7 +200,7 @@
    {
     "id": "depot_w_n",
     "pieces": 3,
-    "tree_groups": 0
+    "tree_groups": 1
    },
    {
     "id": "depot_w_s",
@@ -264,7 +264,7 @@
    ],
    [
     70,
-    17.0
+    17.2
    ],
    [
     80,
@@ -280,11 +280,11 @@
    ],
    [
     110,
-    20.2
+    20.3
    ],
    [
     120,
-    21.1
+    21.2
    ],
    [
     130,
@@ -296,7 +296,7 @@
    ],
    [
     150,
-    22.7
+    22.5
    ],
    [
     160,
@@ -304,11 +304,11 @@
    ],
    [
     170,
-    21.4
+    21.3
    ],
    [
     170,
-    21.2
+    21.1
    ],
    [
     180,
@@ -338,7 +338,7 @@
    {
     "id": "depot_e_s",
     "pieces": 3,
-    "tree_groups": 0
+    "tree_groups": 1
    }
   ],
   "openings": {
@@ -392,8 +392,8 @@
    "east": 3
   },
   "cover40_depot_1": {
-   "west": 3,
-   "east": 3
+   "west": 4,
+   "east": 4
   },
   "cover40_depot_2": {
    "west": 4,

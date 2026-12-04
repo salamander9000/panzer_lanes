@@ -265,19 +265,19 @@ func _lane_at_x(pts: PackedVector2Array, x: float) -> Vector2:
 
 ## Street through the island web, west half, through the gap between islands 1 and 2: north lane -> south lane (tools/maps/gen_maps.py
 ## plan sidecar `street_w_2`, 20 m wide gaps, simplified).
-const L3_GAP_W2: Array[Vector2] = [Vector2(-122.5, -114.2), Vector2(-132.4, -66.2), Vector2(-135.2, -52.5), Vector2(-122.5, -41.5), Vector2(-122.5, 42.5),
-	Vector2(-135.2, 52.5), Vector2(-132.4, 66.2), Vector2(-122.5, 114.2)]
+const L3_GAP_W2: Array[Vector2] = [Vector2(-116.2, -112.2), Vector2(-130.5, -75.9), Vector2(-135.6, -62.9), Vector2(-134.5, -50.5), Vector2(-116.5, -29.5),
+	Vector2(-116.5, -14.5), Vector2(-119.5, -11.5), Vector2(-119.5, 33.5), Vector2(-134.5, 51.5), Vector2(-135.6, 62.9),
+	Vector2(-130.5, 75.9), Vector2(-116.2, 112.2)]
 ## West half, through the gap between islands 2 and 3 (`street_w_3`).
-const L3_GAP_W3: Array[Vector2] = [Vector2(-55.5, -83.9), Vector2(-64.6, -59.6), Vector2(-69.5, -46.5), Vector2(-68.5, -11.5), Vector2(-71.5, -8.5),
-	Vector2(-71.5, 0.5), Vector2(-65.5, 9.5), Vector2(-65.5, 30.5), Vector2(-68.5, 33.5), Vector2(-69.5, 46.5), Vector2(-64.6, 59.6),
-	Vector2(-55.5, 83.9)]
+const L3_GAP_W3: Array[Vector2] = [Vector2(-55.8, -84), Vector2(-64, -60.4), Vector2(-68.6, -47.1), Vector2(-68.5, 0.5), Vector2(-65.5, 3.5), Vector2(-68.6, 47.1),
+	Vector2(-64, 60.4), Vector2(-55.8, 84)]
 ## East half, between islands 1 and 2 (`street_e_2`) and between 2 and 3 (`street_e_3`).
-const L3_GAP_E2: Array[Vector2] = [Vector2(130.6, -117.3), Vector2(136.1, -86.8), Vector2(138.6, -73.0), Vector2(138.5, -65.5), Vector2(132.5, -56.5),
-	Vector2(111.5, -35.5), Vector2(111.5, -20.5), Vector2(132.5, 0.5), Vector2(132.5, 9.5), Vector2(120.5, 21.5), Vector2(114.5, 36.5),
-	Vector2(138.5, 66.5), Vector2(138.6, 73.0), Vector2(136.1, 86.8), Vector2(130.6, 117.3)]
-const L3_GAP_E3: Array[Vector2] = [Vector2(63.2, -88.3), Vector2(73.9, -61.3), Vector2(79.1, -48.3), Vector2(78.5, -14.5), Vector2(72.5, -8.5), Vector2(72.5, 30.5),
-	Vector2(78.5, 36.5), Vector2(79.1, 48.3), Vector2(73.9, 61.3), Vector2(63.2, 88.3)]
-## Islands are 12 m cliffs, never closer to each other than this (the generator's rule; m).
+const L3_GAP_E2: Array[Vector2] = [Vector2(124.7, -115.3), Vector2(136.7, -83.5), Vector2(141.6, -70.4), Vector2(141.5, -65.5), Vector2(111.5, -35.5),
+	Vector2(111.5, -20.5), Vector2(132.5, 0.5), Vector2(132.5, 12.5), Vector2(117.5, 27.5), Vector2(117.5, 39.5), Vector2(141.5, 66.5),
+	Vector2(141.6, 70.4), Vector2(136.7, 83.5), Vector2(124.7, 115.3)]
+const L3_GAP_E3: Array[Vector2] = [Vector2(63.2, -89.1), Vector2(75.1, -58.3), Vector2(80.1, -45.2), Vector2(81.5, -17.5), Vector2(69.5, -5.5), Vector2(69.5, 24.5),
+	Vector2(78.5, 33.5), Vector2(80.1, 45.2), Vector2(75.1, 58.3), Vector2(63.2, 89.1)]
+## Islands are 10-12 m cliffs, never closer to each other than this (the generator's rule; m).
 const L3_MIN_GAP_M := 18.0
 
 

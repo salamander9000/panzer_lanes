@@ -10,6 +10,7 @@ and numbers_lanes_03.json), not directly.
 
 import json
 import math
+import random
 import sys
 from pathlib import Path
 
@@ -17,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gen_maps as gm  # noqa: E402
 from lanes_rework_lib import (RBuilder, Cfg, add_lanes, add_hq_heal, add_depot, house, lane_of, island, island_pts,  # noqa: E402
 	grove, cell_islands, closest_pair, Streets, Grid, sample, dist_to_pts, z_at, off, tangent_heading, fl, zflip, pmirror, extra_checks, run_all_checks, compute_numbers, finish_plan,
-	opening, screen_grove, hedgerow, bunker_excl, blobs_pred)
+	opening, screen_grove, hedgerow, bunker_excl, blobs_pred, sample, plen, arc_at, point_along)
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -26,13 +27,13 @@ from lanes_rework_lib import (RBuilder, Cfg, add_lanes, add_hq_heal, add_depot, 
 NOTE = (
 	"Lanes 03 (ADR 0055 amendment 2026-12-03, David's pick A \"island chain\"), 770 x 380 m, 3v3 to 5v5, all values estimated. "
 	"Two wave lanes only, bent (244 m apart at the depots, 140 m at the centre); they leave each HQ as one stem between the two "
-	"AT bunkers and fork in front of them. The land between the lanes is an island chain (Battleships W3 idea): 18 irregular 12 m "
-	"cliff islands (9 per half, about 40 % of the island field) with streets 20-24 m wide between them, and a ruin at the centre; "
+	"AT bunkers and fork in front of them. The land between the lanes is an island chain (Battleships W3 idea): 18 irregular 10-12 m "
+	"cliff islands (9 per half, 25-31 vertices each, about 40 % of the island field) with streets 20-24 m wide between them, and a ruin at the centre; "
 	"from a lane you see only into the gap in front of you and every gap is a choke. Three lane openings per lane per half (the "
 	"stem and the gaps between the first three islands), one centre crossing past the ruin. No low obstacles. Open farmland with "
 	"hedgerow woods outside each lane carries a flank track (north = the west team's sneak leg, south = the east team's). One depot "
 	"per lane per half with its pillbox, so super waves run per lane; two HQ AT bunkers per side. The heal point (a team-owned "
-	"repair objective, no heal_frac_s) stands 50 m behind each HQ, 27 m to one side, in a 12 m cliff horseshoe open toward the HQ. "
+	"repair objective, no heal_frac_s) stands 50 m behind each HQ, 27 m to one side, in a cliff horseshoe of three long segments open toward the HQ. Look pass (2026-12-04): road ground boxes along every street and flank track, split field plots, copses and staggered hedgerows instead of lines, dense woods behind each HQ. "
 	"Point-symmetric skeleton: lanes, HQs, spawns, bunkers, depots, pillboxes, heal points and the approach houses have a twin at "
 	"(-x, -z) (heading + 180, teams swapped, ids w<->e and n<->s). Deliberately asymmetric per half (not mirror images, still fair "
 	"by the generator's fairness check): the island shapes and positions, the openings (west x -223 / -132 / -69, east x 224 / 131 / "
@@ -48,6 +49,8 @@ LANE_A = [(-285, 0), (-236, 0), (-226, -42), (-218, -86), (-200, -112), (-140, -
 # "mid" sites stand on the axis (or anywhere) and are authored once. The two halves are authored independently.
 ISLAND_GAP = 20.0
 LANE_OFF = 15.0
+ISLAND_FACETS = 48  # half-planes of the noisy blob before the cell cuts and densify() (25-31 vertices come out)
+ISLAND_NOISE = 0.2  # radial noise of the blob (+-20 %)
 SITES = {
 	"w": {"side": [(-165, -80, 32, 22, -9), (-97, -66, 32, 22, 20), (-38, -44, 20, 18, 30), (-165, -30, 32, 20, -9)],
 		"mid": [(-42, 0, 18, 10, 0)]},
@@ -67,7 +70,12 @@ def island_polys(lane_n):
 				sites.append(("isl_%s_%s_%d" % (half, tag, i + 1), x, fl(sd, z), rx, rz, rot if sd < 0 else -rot))
 		for i, (x, z, rx, rz, rot) in enumerate(tbl["mid"]):
 			sites.append(("isl_%s_m_%d" % (half, i + 1), x, z, rx, rz, rot))
-	return cell_islands(sites, BLOCKERS, [lane_n, zflip(lane_n)], ISLAND_GAP, LANE_OFF)
+	return cell_islands(sites, BLOCKERS, [lane_n, zflip(lane_n)], ISLAND_GAP, LANE_OFF, n=ISLAND_FACETS, noise=ISLAND_NOISE)
+
+
+def island_height(oid):
+	"""Cliff height (m) of an island: 10 to 12 in half-metre steps, seeded by the id (byte-stable)."""
+	return round(random.Random("height:" + oid).uniform(10.0, 12.0) * 2.0) / 2.0
 
 
 # Lane openings per half (north lane; the south lane has the z-flip): (island, island) = the gap between these two islands,
@@ -105,13 +113,282 @@ def _lane_ordered_starts(b, cfg):
 	b.free_starts.add("hq")
 
 
+# --------------------------------------------------------------------------------------------------------------
+# look pass helpers (view only: ground decals; trees and ruins are obstacles placed clear of every route)
+# --------------------------------------------------------------------------------------------------------------
+def rng_of(*keys):
+	"""Seeded generator per feature (str seeds are byte-stable): the look of one part never depends on another."""
+	return random.Random(":".join(str(k) for k in keys))
+
+
+def ground_between(b, oid, look, a, c, width, ext=1.0):
+	"""Ground box from a to c, `width` wide, each end `ext` m longer (two chained boxes overlap by 2 ext)."""
+	dx, dz = c[0] - a[0], c[1] - a[1]
+	ln = math.hypot(dx, dz)
+	b.ground(oid, look, (a[0] + c[0]) / 2.0, (a[1] + c[1]) / 2.0, width, ln + 2.0 * ext, math.degrees(math.atan2(dx, -dz)))
+
+
+def road_chain(b, prefix, pts, rng, width=(5.0, 6.0), step=(15.0, 22.0), wobble=1.0, look="road"):
+	"""Chain of rotated ground boxes along a polyline: stations every 15-22 m (and at every corner), the inner stations
+	pushed sideways by up to `wobble` m so the track is not ruler straight; boxes 5-6 m wide, ends overlapping 2 m."""
+	stations = [pts[0]]
+	for i in range(len(pts) - 1):
+		a, c = pts[i], pts[i + 1]
+		ln = math.hypot(c[0] - a[0], c[1] - a[1])
+		if ln < 1e-6:
+			continue
+		k = max(1, int(round(ln / rng.uniform(*step))))
+		nx, nz = -(c[1] - a[1]) / ln, (c[0] - a[0]) / ln
+		for j in range(1, k + 1):
+			t = j / float(k)
+			w = 0.0 if (j == k and i == len(pts) - 2) else rng.uniform(-wobble, wobble)
+			stations.append((a[0] + (c[0] - a[0]) * t + nx * w, a[1] + (c[1] - a[1]) * t + nz * w))
+	n = 0
+	for i in range(len(stations) - 1):
+		if math.hypot(stations[i + 1][0] - stations[i][0], stations[i + 1][1] - stations[i][1]) < 3.0:
+			continue
+		n += 1
+		ground_between(b, "%s_%02d" % (prefix, n), look, stations[i], stations[i + 1], rng.uniform(*width))
+	return n
+
+
+def bend_patches(b, prefix, pts, rng, count=3, min_turn=28.0):
+	"""Small rotated mud boxes at the sharpest bends of a track (count at most)."""
+	bends = []
+	for i in range(1, len(pts) - 1):
+		a, v, c = pts[i - 1], pts[i], pts[i + 1]
+		h1 = math.atan2(v[0] - a[0], -(v[1] - a[1]))
+		h2 = math.atan2(c[0] - v[0], -(c[1] - v[1]))
+		turn = abs((math.degrees(h2 - h1) + 180.0) % 360.0 - 180.0)
+		if turn >= min_turn:
+			bends.append((turn, i))
+	bends.sort(reverse=True)
+	n = 0
+	for turn, i in bends[:count]:
+		v = pts[i]
+		n += 1
+		b.ground("%s_%d" % (prefix, n), "mud", v[0] + rng.uniform(-1.5, 1.5), v[1] + rng.uniform(-1.5, 1.5), rng.uniform(7.0, 9.0), rng.uniform(4.5, 6.0),
+			rng.uniform(-90.0, 90.0))
+	return n
+
+
+def field_plots(b, prefix, cx, cz, w, d, rng, count=3):
+	"""A big field decal split into `count` plots (along x) with different headings (+-8..15 deg) and 4-6 m grass strips."""
+	strip = [rng.uniform(4.0, 6.0) for _ in range(count - 1)]
+	share = [rng.uniform(0.8, 1.2) for _ in range(count)]
+	avail = w - sum(strip)
+	x = cx - w / 2.0
+	for k in range(count):
+		pw = avail * share[k] / sum(share)
+		pd = d * rng.uniform(0.82, 0.95)
+		sign = 1.0 if (k + int(rng.random() * 2)) % 2 == 0 else -1.0
+		b.ground("%s_%d" % (prefix, k + 1), "field", x + pw / 2.0, cz + rng.uniform(-2.5, 2.5), pw, pd, sign * rng.uniform(8.0, 15.0))
+		x += pw + (strip[k] if k < count - 1 else 0.0)
+
+
+def hull(points):
+	"""Convex hull (Andrew's monotone chain), counter-clockwise in a z-down frame is irrelevant here: used for convex polys."""
+	pts = sorted(set((round(p[0], 1), round(p[1], 1)) for p in points))
+	if len(pts) < 3:
+		return pts
+
+	def half(seq):
+		out = []
+		for p in seq:
+			while len(out) >= 2 and gm.cross(out[-2], out[-1], p) <= 0:
+				out.pop()
+			out.append(p)
+		return out[:-1]
+
+	return half(pts) + half(list(reversed(pts)))
+
+
+def heal_horseshoe(b, cfg, hx, hz, toward):
+	"""The heal point's cliff horseshoe as three long irregular convex segments (instead of a dozen small pillars): the inner
+	face of each is a chord at least 21.5 m from the ring centre (the ring is 20 m), the outer outline is uneven, the cuts
+	between them are shared radial edges, heights differ a little (10.5-12 m). Open toward the HQ (110 degrees)."""
+	rng = rng_of("heal_horseshoe", cfg.hqx)
+	a0, a1 = toward + 55.0, toward + 305.0
+	sweeps = [rng.uniform(72.0, 88.0), rng.uniform(86.0, 98.0)]
+	sweeps.append((a1 - a0) - sum(sweeps))
+	cuts = [a0]
+	for sw in sweeps:
+		cuts.append(cuts[-1] + sw)
+	r_cut_out = [rng.uniform(31.5, 33.0) for _ in cuts]
+	for k in range(3):
+		t0, t1 = cuts[k], cuts[k + 1]
+		half = math.radians(t1 - t0) / 2.0
+		apothem = rng.uniform(21.8, 23.0)
+		r_in = apothem / math.cos(half)
+		pts = []
+		for t, ro in ((t0, r_cut_out[k]), (t1, r_cut_out[k + 1])):
+			tr = math.radians(t)
+			pts.append((hx + r_in * math.cos(tr), hz + r_in * math.sin(tr)))
+			pts.append((hx + ro * math.cos(tr), hz + ro * math.sin(tr)))
+		for f in (0.28, 0.5, 0.72):  # uneven outer vertices between the cuts
+			tr = math.radians(t0 + (t1 - t0) * (f + rng.uniform(-0.05, 0.05)))
+			ro = rng.uniform(33.0, 33.8)
+			pts.append((hx + ro * math.cos(tr), hz + ro * math.sin(tr)))
+		b.poly("heal_cliff_w_%02d" % (k + 1), "rock", hull(pts), "high", round(rng.uniform(10.5, 12.0) * 2.0) / 2.0, terrain="cliff")
+
+
+def segs_cross(a, b_, c, d):
+	"""Crossing point of segments a-b_ and c-d (or None)."""
+	if not gm.seg_intersect(a, b_, c, d):
+		return None
+	r = (b_[0] - a[0], b_[1] - a[1])
+	s = (d[0] - c[0], d[1] - c[1])
+	den = r[0] * s[1] - r[1] * s[0]
+	if abs(den) < 1e-9:
+		return None
+	t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den
+	return (a[0] + r[0] * t, a[1] + r[1] * t)
+
+
+def route_crossings(routes):
+	"""Crossing points of different street routes (list of (id, pts)), and the sharp corners of a route as a fallback."""
+	out = []
+	for i in range(len(routes)):
+		for j in range(i + 1, len(routes)):
+			for p in range(len(routes[i][1]) - 1):
+				for q in range(len(routes[j][1]) - 1):
+					c = segs_cross(routes[i][1][p], routes[i][1][p + 1], routes[j][1][q], routes[j][1][q + 1])
+					if c:
+						out.append(c)
+	return out
+
+
+def route_corners(routes, min_turn=40.0):
+	out = []
+	for rid, pts in routes:
+		for i in range(1, len(pts) - 1):
+			a, v, c = pts[i - 1], pts[i], pts[i + 1]
+			h1 = math.atan2(v[0] - a[0], -(v[1] - a[1]))
+			h2 = math.atan2(c[0] - v[0], -(c[1] - v[1]))
+			if abs((math.degrees(h2 - h1) + 180.0) % 360.0 - 180.0) >= min_turn:
+				out.append(v)
+	return out
+
+
+def poly_clear(poly, polylines, need):
+	"""True when the polygon is at least `need` m from every polyline (pts)."""
+	return all(gm.polyline_poly_dist(pl, poly) >= need for pl in polylines)
+
+
+def try_clump(b, prefix, cx, cz, rng, ok, count=None, spacing=(6.2, 7.0), radius=17.0, min_count=5):
+	"""Copse of 5-9 trees at 6.2-7 m spacing grown from (cx, cz) by a seeded random walk; every tree must pass `ok(x, z)` and
+	the builder's tree rules. Placed only when at least `min_count` fit. Returns the tree positions placed (maybe empty)."""
+	count = count or rng.randint(5, 9)
+	placed = []
+	tries = 0
+	while len(placed) < count and tries < 160:
+		tries += 1
+		if not placed:
+			x, z = cx, cz
+		else:
+			bx, bz, _ = placed[rng.randrange(len(placed))]
+			ang, r = rng.uniform(0.0, 2.0 * math.pi), rng.uniform(*spacing)
+			x, z = bx + math.cos(ang) * r, bz + math.sin(ang) * r
+			if math.hypot(x - cx, z - cz) > radius:
+				continue
+		x, z, h = gm.r1(x), gm.r1(z), gm.r1(rng.uniform(0.0, 90.0))
+		if any(math.hypot(x - px, z - pz) < spacing[0] for px, pz, _ in placed) or not ok(x, z) or not b.tree_ok(x, z, h):
+			continue
+		placed.append((x, z, h))
+	if len(placed) < min_count:
+		return []
+	for i, (x, z, h) in enumerate(placed):
+		b.tree("%s_%02d" % (prefix, i + 1), x, z, h)
+	return placed
+
+
+def scan_clumps(b, prefix, decal, rng, ok, box, pred, max_n, min_sep, min_count=5):
+	"""Copses at up to `max_n` places found by scanning a 4 m grid inside box = (x0, x1, z0, z1) where pred(x, z) holds (in a
+	seeded order, `min_sep` m apart), each with a woods_floor decal `decal` under it. Returns the number placed."""
+	cands = [(x, z) for x in range(int(box[0]), int(box[1]) + 1, 4) for z in range(int(box[2]), int(box[3]) + 1, 4) if pred(x, z) and ok(x, z)]
+	rng.shuffle(cands)
+	centres = []
+	for x, z in cands:
+		if len(centres) >= max_n:
+			break
+		if any(math.hypot(x - cx, z - cz) < min_sep for cx, cz in centres):
+			continue
+		got = try_clump(b, "%s_%d" % (prefix, len(centres) + 1), x, z, rng, ok, radius=11.0, min_count=min_count)
+		if got:
+			centres.append((x, z))
+			gx, gz = sum(g[0] for g in got) / len(got), sum(g[1] for g in got) / len(got)
+			b.ground("%s_%d" % (decal, len(centres)), "woods_floor", gx, gz, 24.0, 20.0, rng.uniform(-40.0, 40.0))
+	return len(centres)
+
+
+def wood_patch(b, prefix, pred, x0, x1, z0, z1, ok, rng, spacing=8.0):
+	"""Dense wood: hex lattice (jittered +-0.7 m) of trees wherever pred and ok hold."""
+	n = 0
+	dz = spacing * 0.866
+	j = 0
+	z = z0
+	while z <= z1:
+		x = x0 + (spacing / 2.0 if j % 2 else 0.0)
+		while x <= x1:
+			jx, jz, jh = rng.uniform(-0.7, 0.7), rng.uniform(-0.7, 0.7), rng.uniform(0.0, 90.0)
+			if pred(x, z) and ok(x + jx, z + jz) and b.tree("%s_%03d" % (prefix, n + 1), x + jx, z + jz, jh):
+				n += 1
+			x += spacing
+		z += dz
+		j += 1
+	return n
+
+
+def hedge_rows(b, prefix, track, lanes, ok, rng, spacing=9.4):
+	"""Two staggered rows of trees between a flank track and the nearest lane (a tree stands >= 12.5 m from the lane and
+	>= 11 m from the track), with gaps: every row tree is dropped with a chance of 30 % unless that would leave more than
+	10 m of the track without one (the flank cover check wants a high piece on the line track -> lane)."""
+	lsamp = []
+	for lp in lanes:
+		lsamp += sample(lp, 2.0)
+	stations = []
+	for p in sample(track, 1.0):
+		q = min(lsamp, key=lambda t: (t[0] - p[0]) ** 2 + (t[1] - p[1]) ** 2)
+		dq = math.hypot(p[0] - q[0], p[1] - q[1])
+		stations.append((p, q, dq))
+	arcs = [0.0]
+	for i in range(1, len(stations)):
+		arcs.append(arcs[-1] + math.hypot(stations[i][0][0] - stations[i - 1][0][0], stations[i][0][1] - stations[i - 1][0][1]))
+	cand = []
+	for row in (0, 1):
+		s = rng.uniform(0.0, spacing) + (spacing / 2.0 if row else 0.0)
+		while s < arcs[-1]:
+			i = min(range(len(arcs)), key=lambda k: abs(arcs[k] - s))
+			p, q, dq = stations[i]
+			if 25.0 <= dq <= 52.0:
+				mid = dq / 2.0
+				depth = mid + 3.0 if row == 0 else mid - 3.0
+				depth = min(max(depth, 11.0), dq - 12.5)
+				x, z = p[0] + (q[0] - p[0]) * depth / dq, p[1] + (q[1] - p[1]) * depth / dq
+				cand.append((s, x, z))
+			s += spacing + rng.uniform(-0.8, 0.8)
+	cand.sort()
+	kept, last_s, n = [], None, 0
+	for i, (s, x, z) in enumerate(cand):
+		nxt = cand[i + 1][0] if i + 1 < len(cand) else None
+		if rng.random() < 0.3 and last_s is not None and nxt is not None and nxt - last_s <= 9.0:
+			continue
+		if not ok(x, z):
+			continue
+		if b.tree("%s_%03d" % (prefix, n + 1), x, z, rng.uniform(0.0, 90.0)):
+			n += 1
+			last_s = s
+	return n
+
+
 def _build():
 	lane_n = LANE_A + [(-x, z) for x, z in reversed(LANE_A)]
 	lane_s = zflip(lane_n)
 	cfg = Cfg(-300, lane_n, -140)
 	b = RBuilder("lanes_03", "Lanes 03 (3v3-5v5, island chain)", (-385, -190), (385, 190), NOTE)
+	b.tree_gap = TREE_GAP
 	add_lanes(b, cfg)
-	add_hq_heal(b, cfg)
+	add_hq_heal(b, cfg, heal_wall=heal_horseshoe)
 	_lane_ordered_starts(b, cfg)
 	for tag, s, label in (("n", -1, "Depot N"), ("s", 1, "Depot S")):
 		add_depot(b, cfg, tag, s, label)
@@ -119,28 +396,42 @@ def _build():
 		hx, hz = off(lane, -188, s * 19.0)  # approach cover, 48 m before the depot (skeleton)
 		house(b, "house_w_%s_a" % tag, hx, hz, 12, 12, tangent_heading(lane, -188))
 	b.box("ruin_mid", "ruin", 0, 0, 14, 10, 0, "high", 4.0, mirror=False)  # the centre gaps stay chokes
+	# HQ compound and the heal point's yard (skeleton, mirrored): a mud forecourt with a village yard in it
+	b.ground("mud_hq_w", "mud", cfg.hqx, 0, 34, 30, 0)
+	b.ground("village_hq_w", "village", cfg.hqx - 2, 1, 22, 20, 12)
+	b.ground("village_heal_w", "village", cfg.heal[0], cfg.heal[1], 24, 24, -8)
 
 	# --- asymmetric layout: islands, ruin clearing (west), pond pocket (east), farms ------------------------------
 	polys = island_polys(lane_n)
 	with b.asym():
 		for oid, pts in polys.items():
-			b.poly(oid, "rock", pts, "high", 12.0, terrain="cliff")
+			b.poly(oid, "rock", pts, "high", island_height(oid), terrain="cliff")
 		for i, (x, z, w, d) in enumerate([(-98, -9, 14, 1.8), (-98, 9, 14, 1.8), (-106, 0, 1.8, 16), (-80, 12, 8, 1.8)]):
-			b.box("ruin_w_%d" % (i + 1), "ruin", x, z, w, d, 0, "high", 4.0)
-		b.poly("pond_e", "river", island_pts(100, 4, 20, 11, 10, 8), None, 0.0, terrain="water")
+			b.box("ruin_w_%d" % (i + 1), "wall", x, z, w, d, 0, "high", 4.0)  # the kit tiles wall_stone_high along them
+		pond_poly = island_pts(100, 4, 20, 11, 10, 12)
+		b.poly("pond_e", "river", pond_poly, None, 0.0, terrain="water")
 		for tag, s in (("n", -1), ("s", 1)):
 			house(b, "barn_w_%s" % tag, -166, fl(s, -150), 16, 11, 0, 7.0, "barn")
 			house(b, "house_w_%s_f1" % tag, -100, fl(s, -143), 12, 12, 8)
 			house(b, "barn_e_%s" % tag, 170, fl(s, -150), 18, 11, 0, 7.0, "barn")
 			house(b, "house_e_%s_f1" % tag, 116, fl(s, -148), 12, 12, -6)
 			b.ground("village_w_%s" % tag, "village", -166, fl(s, -148), 70, 44)
-			b.ground("field_w_%s" % tag, "field", -86, fl(s, -138), 110, 44)
-			b.ground("woods_w_%s" % tag, "woods_floor", -168, fl(s, -52), 56, 40)
 			b.ground("village_e_%s" % tag, "village", 172, fl(s, -148), 76, 44)
-			b.ground("field_e_%s" % tag, "field", 64, fl(s, -138), 100, 44)
+			field_plots(b, "field_w_%s" % tag, -86, fl(s, -138), 110, 44, rng_of("field_w", tag), 3)
+			field_plots(b, "field_e_%s" % tag, 64, fl(s, -138), 100, 44, rng_of("field_e", tag), 3 if tag == "n" else 2)
+			b.ground("woods_w_%s" % tag, "woods_floor", -168, fl(s, -52), 56, 40)
 			b.ground("woods_e_%s" % tag, "woods_floor", 122, fl(s, -52), 50, 40)
-		b.ground("field_w_mid", "field", -90, 0, 60, 70)
-		b.ground("mud_e_pond", "mud", 100, 4, 70, 36)
+		# west ruin clearing: a village yard with two small mud patches (instead of the hard field rectangle)
+		b.ground("village_w_mid", "village", -96, 2, 30, 24, 6)
+		b.ground("mud_w_mid_1", "mud", -112, 13, 11, 7, 24)
+		b.ground("mud_w_mid_2", "mud", -84, -14, 9, 6, -31)
+		# east pond pocket: a smaller rotated mud box with two overlapping ones at other angles
+		b.ground("mud_e_pond_1", "mud", 100, 4, 50, 27, 10)
+		b.ground("mud_e_pond_2", "mud", 87, 12, 30, 17, -24)
+		b.ground("mud_e_pond_3", "mud", 115, -3, 28, 15, 33)
+		# the centre ruin: a small yard and one mud patch
+		b.ground("village_mid", "village", 0, 1, 26, 20, 0)
+		b.ground("mud_mid", "mud", 9, -10, 11, 7, 22)
 
 	# --- plan: flank tracks, openings, streets through the web, centre crossing ------------------------------------
 	# flank tracks (plan only): the north track runs from the west lane mouth (forward of the bunkers) behind both depots
@@ -192,18 +483,122 @@ def _build():
 				"kind": "inner", "pts": cross, "group": "stem" if ia is None else "street"})
 	centre = streets.route((0, z_at(lane_n, 0)), (0, -z_at(lane_n, 0)))
 	plan["routes"].append({"id": "centre_x", "name": "Centre crossing", "kind": "crossing", "pts": centre, "group": "centre"})
+	inner_routes = [(r["id"], [tuple(p) for p in r["pts"]]) for r in plan["routes"] if r["kind"] != "flank"]
+	all_routes = [pts for _, pts in inner_routes] + [list(o["path"]) for o in plan["openings"]] + [flank_n, pmirror(flank_n)]
 
-	# --- asymmetric dressing: woods, hedgerows ---------------------------------------------------------------------
+	# --- ruin clearing: two real ruins at its corners, clear of every route (high cover) ----------------------------
 	with b.asym():
-		excl = bunker_excl(cfg) + [(o["path"], 11.5) for o in plan["openings"]] + [(r["pts"], 11.5) for r in plan["routes"] if r["kind"] != "flank"]
-		excl += [(centre, 11.5)]
-		grove(b, "tree_e_pond", blobs_pred([(100, 4, 40)]), 55, 150, -40, 45, excl)
-		grove(b, "tree_w_edge", blobs_pred([(-98, -28, 22), (-98, 28, 22)]), -200, -30, -80, 80, excl)
-		# hedgerow woods between the flank tracks and the lanes
-		hedgerow(b, "tree_hdg_n", flank_n, [lane_n, lane_s], excl)
-		hedgerow(b, "tree_hdg_s", pmirror(flank_n), [lane_n, lane_s], excl)
-		screen_grove(b, "tree_scr_n", flank_n, [lane_n, lane_s], excl, -262, 262, -190, 0)
-		screen_grove(b, "tree_scr_s", pmirror(flank_n), [lane_n, lane_s], excl, -262, 262, 0, 190)
+		obst = [(o, gm.poly_of(o)) for o in b.result()["obstacles"]]
+		rr = rng_of("ruin_corner")
+		n_ruin = 0
+		for tx, tz in ((-120.0, -22.0), (-76.0, 24.0), (-120.0, 24.0), (-76.0, -22.0)):
+			if n_ruin >= 2:
+				break
+			for _ in range(40):
+				cx, cz = tx + rr.uniform(-8.0, 8.0), tz + rr.uniform(-8.0, 8.0)
+				hd = gm.r1(rr.uniform(-25.0, 25.0))
+				poly = gm.box_poly((gm.r1(cx), gm.r1(cz)), (12.0, 10.0), hd)
+				if poly_clear(poly, all_routes, 10.0) and all(gm.poly_dist_fast(poly, po, 9.0) >= 9.0 for _, po in obst):
+					n_ruin += 1
+					b.box("ruin_w_c%d" % n_ruin, "ruin", cx, cz, 12.0, 10.0, hd, "high", 5.0)
+					break
+
+	# --- roads: chains of rotated `road` boxes along every plan route, mud patches at the flank-track bends ----------
+	with b.asym():
+		for rid, pts in inner_routes:
+			road_chain(b, "road_" + rid, pts, rng_of("road", rid), (5.0, 6.0))
+		road_chain(b, "road_flank_n", flank_n, rng_of("road", "flank_n"), (4.8, 5.6), wobble=1.4)
+		road_chain(b, "road_flank_s", pmirror(flank_n), rng_of("road", "flank_s"), (4.8, 5.6), wobble=1.4)
+		bend_patches(b, "mud_flank_n", flank_n, rng_of("bend", "n"))
+		bend_patches(b, "mud_flank_s", pmirror(flank_n), rng_of("bend", "s"))
+		# village yards at street crossings (2-3 per half; the kit puts crates and carts on village decals)
+		both_lanes = [lane_n, lane_s]
+		for half, sgn in (("w", -1.0), ("e", 1.0)):
+			cands = [c for c in route_crossings(inner_routes) + route_corners(inner_routes)
+				if c[0] * sgn > 20.0 and min(dist_to_pts(c, ln_) for ln_ in both_lanes) > 40.0 and abs(c[1]) > 8.0]
+			vr = rng_of("village_cross", half)
+			vr.shuffle(cands)
+			chosen = []
+			for c in cands:
+				if len(chosen) >= 3:
+					break
+				if all(math.hypot(c[0] - o[0], c[1] - o[1]) > 45.0 for o in chosen):
+					chosen.append(c)
+			for k, c in enumerate(chosen):
+				b.ground("village_%s_x%d" % (half, k + 1), "village", c[0], c[1], vr.uniform(16.0, 22.0), vr.uniform(14.0, 18.0), vr.uniform(-30.0, 30.0))
+
+	# --- trees: copses, dense edge woods, staggered hedgerows (every tree clear of every route) ------------------
+	excl = bunker_excl(cfg) + [(o["path"], 11.5) for o in plan["openings"]] + [(r["pts"], 11.5) for r in plan["routes"] if r["kind"] != "flank"]
+	excl += [(centre, 11.5)]
+	excl += [(flank_n, 9.9), (pmirror(flank_n), 9.9)]
+
+	def free(x, z):
+		return not any(dist_to_pts((x, z), pts) < r for pts, r in excl)
+
+	def free_pond(x, z):  # the pond pocket is narrow: its copses may stand 10 m (clear of every route by the checks) from a street
+		return not any(dist_to_pts((x, z), pts) < min(r, 10.0) for pts, r in excl)
+
+	with b.asym():
+		# hedgerows between the flank tracks and the lanes: two staggered rows with gaps
+		hedge_rows(b, "tree_hdg_n", flank_n, [lane_n, lane_s], free, rng_of("hedge", "n"))
+		hedge_rows(b, "tree_hdg_s", pmirror(flank_n), [lane_n, lane_s], free, rng_of("hedge", "s"))
+		# copses on the lane side of each track, every 62-85 m where the track runs 28-56 m from a lane
+		lsamp = sample(lane_n, 2.0) + sample(lane_s, 2.0)
+		for tag, track in (("n", flank_n), ("s", pmirror(flank_n))):
+			cr = rng_of("copse", tag)
+			total = plen(track)
+			s = cr.uniform(45.0, 70.0)
+			k = 0
+			while s < total - 45.0:
+				p = point_along(track, s / total)
+				q = min(lsamp, key=lambda t: (t[0] - p[0]) ** 2 + (t[1] - p[1]) ** 2)
+				dq = math.hypot(p[0] - q[0], p[1] - q[1])
+				got = []
+				if 26.0 <= dq <= 56.0:
+					for _ in range(6):
+						depth = cr.uniform(14.0, max(14.5, dq - 14.0))
+						cx, cz = p[0] + (q[0] - p[0]) * depth / dq + cr.uniform(-4.0, 4.0), p[1] + (q[1] - p[1]) * depth / dq + cr.uniform(-4.0, 4.0)
+						got = try_clump(b, "tree_cop_%s%d" % (tag, k + 1), cx, cz, cr, free, radius=13.0)
+						if got:
+							k += 1
+							break
+				s += cr.uniform(62.0, 85.0) if got else 5.0
+		# clumps at the pond's north and east banks (wherever the routes leave room), each over a woods_floor decal
+		pk = scan_clumps(b, "tree_pond", "woods_e_pond", rng_of("pond"), free_pond, (82.0, 152.0, -36.0, 34.0),
+			lambda x, z: 7.0 <= gm.pt_poly_dist((x, z), pond_poly) <= 17.0 and (z < -4.0 or x > 118.0), 3, 26.0, 4)
+		# the west clearing: copses round it, outside the ruin walls
+		scan_clumps(b, "tree_clr", "woods_w_clr", rng_of("clearing"), free, (-135.0, -62.0, -45.0, 45.0),
+			lambda x, z: 22.0 <= math.hypot(x + 98.0, z) <= 40.0, 2, 28.0)
+		# copses at the island feet next to street corners, on the side away from the route
+		corners = route_corners(inner_routes, 30.0)
+		fr = rng_of("feet")
+		fr.shuffle(corners)
+		isl_polys = list(polys.values())
+		fk = 0
+		for v in corners:
+			if fk >= 6:
+				break
+			if abs(v[0]) < 25.0 or min(dist_to_pts(v, ln_) for ln_ in (lane_n, lane_s)) < 35.0:
+				continue
+			for _ in range(24):
+				ang, r = fr.uniform(0.0, 2.0 * math.pi), fr.uniform(12.0, 22.0)
+				cx, cz = v[0] + math.cos(ang) * r, v[1] + math.sin(ang) * r
+				dis = min(gm.pt_poly_dist((cx, cz), po) for po in isl_polys)
+				if not free(cx, cz) or not 7.0 <= dis <= 13.0:
+					continue
+				if try_clump(b, "tree_foot_%d" % (fk + 1), cx, cz, fr, free, radius=11.0):
+					fk += 1
+					break
+		# dense woods behind each HQ / heal horseshoe so the dark map edge is not the backdrop
+		wood_r = rng_of("edge_wood")
+		wood_patch(b, "tree_edge_w_s", lambda x, z: -378.0 <= x <= -333.0 and 13.0 <= z <= 80.0 - 0.25 * (x + 378.0), -378, -333, 13, 82, free, wood_r, 10.4)
+		wood_patch(b, "tree_edge_w_n", lambda x, z: -378.0 <= x <= -336.0 and -104.0 <= z <= -68.0, -378, -336, -104, -68, free, wood_r, 10.0)
+		wood_patch(b, "tree_edge_e_n", lambda x, z: 334.0 <= x <= 378.0 and -84.0 + 0.2 * (378.0 - x) <= z <= -14.0, 334, 378, -84, -14, free, wood_r, 10.4)
+		wood_patch(b, "tree_edge_e_s", lambda x, z: 338.0 <= x <= 378.0 and 68.0 <= z <= 100.0, 338, 378, 68, 100, free, wood_r, 10.0)
+		b.ground("woods_w_edge_s", "woods_floor", -355.0, 47.0, 52.0, 74.0, 0)
+		b.ground("woods_w_edge_n", "woods_floor", -357.0, -86.0, 48.0, 42.0, 0)
+		b.ground("woods_e_edge_n", "woods_floor", 356.0, -49.0, 50.0, 76.0, 0)
+		b.ground("woods_e_edge_s", "woods_floor", 358.0, 84.0, 46.0, 38.0, 0)
 
 	plan["crossings"] = [
 		{"n": 1, "label": "lane gap", "marks": [o["pos"] for o in plan["openings"]], "path": plan["openings"][2]["path"], "lane_to_lane": False},
@@ -219,6 +614,9 @@ def _build():
 	plan["box_notes"] = ["Flank mouths leave the lane at x +-228, forward of the HQ bunkers (x +-248): the bunker pair covers them.",
 		"North track = the west team's sneak leg, south = the east team's; both stay >= 30 m from every depot point."]
 	return b, plan, cfg, [("isl_", ISLAND_MIN_GAP)]
+
+
+TREE_GAP = 6.0  # copses stand 6.2-7 m apart (gen_maps.py's default is 9 m)
 
 
 ISLAND_MIN_GAP = 18.0

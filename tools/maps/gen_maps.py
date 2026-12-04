@@ -245,6 +245,8 @@ def mirror_shape(d):
 
 
 class MapBuilder:
+	tree_gap = 9.0  # least distance (m) between two tree centres; a builder may set a smaller one (lanes_03 copses: 6 m)
+
 	def __init__(self, map_id, name, bmin, bmax, note, team_size=5):
 		self.id, self.name, self.note = map_id, name, note
 		self.team_size = team_size  # seats per team the map is made for (the shop caps table is chosen by it)
@@ -341,7 +343,7 @@ class MapBuilder:
 				return False
 		for it in self.items_of("obstacle"):
 			if it.tree:
-				if math.hypot(it.d["center"][0] - x, it.d["center"][1] - z) < 9.0:
+				if math.hypot(it.d["center"][0] - x, it.d["center"][1] - z) < self.tree_gap:
 					return False
 				continue
 			if poly_dist_fast(poly, poly_of(it.d), 6.0) < 6.0:
@@ -630,7 +632,7 @@ def run_checks(bld, extra_corridors=(), hull=(3.0, 6.0), min_gap=None, min_place
 	for i in range(len(tl)):
 		for j in range(i + 1, len(tl)):
 			d = math.hypot(tl[i]["center"][0] - tl[j]["center"][0], tl[i]["center"][1] - tl[j]["center"][1])
-			if d < 9.0 - 1e-6:
+			if d < bld.tree_gap - 1e-6:
 				errs.append("trees %s and %s only %.1f m apart" % (tl[i]["id"], tl[j]["id"], d))
 
 	# open maps (skirmish_01): every gap between two obstacles lets a tank through, and the seats stand apart
