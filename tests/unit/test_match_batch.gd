@@ -118,6 +118,23 @@ func test_jobs_2_gives_the_same_lines_as_jobs_1() -> void:
 	SimTestUtil.remove_tmp_root_if_empty()
 
 
+## B278: a `splash_hit` goes into damage_dealt (tank target) or damage_units (unit / structure) and into splash_hits / splash_damage;
+## `hits` stays direct hits. A unit's own splash (owner -1) credits nobody.
+func test_tally_splash_credits_the_owner_seat() -> void:
+	var seats: Array[Dictionary] = [MatchBatch._new_seat(), MatchBatch._new_seat()]
+	assert_eq([seats[0]["splash_hits"], seats[0]["splash_damage"]], [0, 0], "the keys start at 0")
+	assert_true(MatchBatch.tally_splash({"owner": 0, "target": 1, "damage": 40}, seats))
+	assert_true(MatchBatch.tally_splash({"owner": 0, "target": -1, "unit": 7, "damage": 25}, seats))
+	assert_false(MatchBatch.tally_splash({"owner": -1, "target": 1, "damage": 50}, seats), "a unit's shell has no seat")
+	assert_eq(seats[0]["splash_hits"], 2)
+	assert_eq(seats[0]["splash_damage"], 65)
+	assert_eq(seats[0]["damage_dealt"], 40, "tank target")
+	assert_eq(seats[0]["damage_units"], 25, "unit target")
+	assert_eq(seats[0]["hits"], 0, "hits stay direct")
+	assert_eq(seats[1]["splash_hits"], 0)
+	assert_eq(seats[1]["damage_dealt"], 0)
+
+
 func test_run_line_has_the_keys_and_is_consistent() -> void:
 	var r := MatchBatch.run_one(_db, _opts(), 0)
 	for key: String in ["run", "seed", "map", "bots", "roster", "swapped", "a_team", "sides", "levels", "abilities", "minutes", "outcome",
@@ -145,7 +162,7 @@ func test_run_line_has_the_keys_and_is_consistent() -> void:
 		assert_eq(s["side"], r["sides"][i % 2])
 		for key: String in ["role", "lane", "tank_start", "tank_end", "tier_end", "earned_by_min", "earned_end", "gold_end", "gold_reasons",
 				"tanks_bought", "tier_up_s", "upgrades", "items", "kills", "deaths", "assists", "damage_dealt", "mode_shares", "stuck",
-				"shop_refused", "shop_sent"]:
+				"shop_refused", "shop_sent", "splash_hits", "splash_damage", "arty_leaves", "arty_hunts"]:
 			assert_true(s.has(key), "seat key %s" % key)
 		assert_eq((s["earned_by_min"] as Array).size(), 1, "one whole minute")
 		var reasons: Dictionary = s["gold_reasons"]
@@ -285,6 +302,7 @@ func test_summary_tallies_synthetic_runs() -> void:
 	assert_eq(s["waves_alive_by_min"]["team0"], [8.0, 10.0])
 	assert_eq(s["mode_shares_by_role"]["heavy"]["fight"], 0.5)
 	assert_eq(s["stuck"], 16)
+	assert_eq([s["arty_leaves"], s["arty_hunts"]], [0, 0], "the artillery totals are always there (0 without artillery)")
 	assert_eq(s["shop_refused"], 0)
 	assert_eq(s["gold_per_run"]["wave"], 200.0)
 	assert_eq(s["ticks"], 72000)

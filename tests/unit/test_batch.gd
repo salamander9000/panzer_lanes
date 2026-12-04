@@ -258,6 +258,42 @@ func test_tally_counts_roof_over_obstacle_and_ground() -> void:
 	assert_eq(acc[1]["roof_hits"], 0)
 
 
+## B278: a `splash_hit` counts in damage_dealt and in its own splash_hits / splash_damage; hits, results, faces and the impact sums stay
+## direct hits only. The keys are always there (0 without splash) and the summary line appears only with splash.
+func test_tally_counts_splash_separately_from_direct_hits() -> void:
+	var acc: Array[Dictionary] = [DuelBatch._new_acc(), DuelBatch._new_acc()]
+	var dead: Array[bool] = [false, false]
+	var sees: Array[bool] = [true, true]
+	assert_eq([acc[0]["splash_hits"], acc[0]["splash_damage"]], [0, 0], "zero without splash")
+	DuelBatch._tally(SimEvent.new(1, &"shell_hit", {"owner": 0, "target": 1, "part": "hull", "face": "front", "impact_deg": 5.0,
+		"result": "pen", "damage": 100, "distance": 50.0, "over": 0}), acc, dead, sees, 50.0)
+	var splash := {"owner": 0, "target": 1, "unit": -1, "target_kind": "tank", "part": "hull", "face": "roof", "distance": 3.0,
+		"result": "pen", "damage": 30, "hp": 500}
+	DuelBatch._tally(SimEvent.new(2, &"splash_hit", splash), acc, dead, sees, 50.0)
+	DuelBatch._tally(SimEvent.new(3, &"splash_hit", splash), acc, dead, sees, 50.0)
+	assert_eq(acc[0]["hits"], 1, "splash is not a direct hit")
+	assert_eq(acc[0]["splash_hits"], 2)
+	assert_eq(acc[0]["splash_damage"], 60)
+	assert_eq(acc[0]["damage_dealt"], 160, "direct 100 + splash 60")
+	assert_eq(acc[0]["results"]["pen"], 1, "results stay direct")
+	assert_eq(acc[0]["damage_by_result"]["pen"], 100, "damage by result stays direct")
+	assert_eq(acc[0]["roof_hits"], 0, "the roof face of a splash is not a roof hit")
+	assert_eq(acc[0]["hits_by"].size(), 1, "hits_by stays direct")
+	assert_eq(acc[1]["splash_hits"], 0)
+	var run := DuelBatch.run_one(_db, _opts(), 0)   # a real run line with this tally in place of seat a's numbers
+	run["a"]["splash_hits"] = acc[0]["splash_hits"]
+	run["a"]["splash_damage"] = acc[0]["splash_damage"]
+	var text := "\n".join(DuelBatch.summary([run] as Array[Dictionary]))
+	assert_true(text.contains("splash hits 2, splash damage 60"), text)
+
+
+func test_run_line_has_zero_splash_keys_and_no_splash_summary_line() -> void:
+	var r := DuelBatch.run_one(_db, _opts(), 0)
+	for who: String in ["a", "b"]:
+		assert_eq([r[who]["splash_hits"], r[who]["splash_damage"]], [0, 0], who)
+	assert_false("\n".join(DuelBatch.summary([r] as Array[Dictionary])).contains("splash"), "an older batch's text is unchanged")
+
+
 func test_batch_option_parsing() -> void:
 	var batch: GDScript = load("res://tools/batch.gd")
 	assert_eq(batch.parse_loadout("gun=kwk40_l48,kit=pz4_schuerzen"), {"gun": "kwk40_l48", "kit": "pz4_schuerzen"})

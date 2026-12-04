@@ -33,7 +33,9 @@ extends RefCounted
 ## shell; from the `over` field of the shell events), `hit_range_sum` (metres the shells of its hits had flown, summed),
 ## `results_by_face` (`<part>_<face>` as in `hits_by` -> `{pen, partial, chip, ricochet}` counts of the hits it dealt there), `ricochet_by_cause` (cause -> count of its
 ## ricochets, from the `cause` field of the hit event, [constant RICOCHET_DEFAULT_CAUSE] when the event has none),
-## `damage_dealt`, `damage_by_result` (result -> damage it dealt with hits of that result; with `results` the mean damage per hit by
+## `damage_dealt` (direct hits plus splash), `splash_hits` / `splash_damage` (the `splash_hit` events it caused and their damage, B278: splash is
+## never in `hits`, `results`, `hits_by`, `damage_by_result` or the impact sums, so those stay comparable to older batches),
+## `damage_by_result` (direct hits only; result -> damage it dealt with hits of that result; with `results` the mean damage per hit by
 ## result, e.g. how much a partial really hurts), `kills`; ADR 0020 metrics: `roof_hits` (its hits through a
 ## roof), `over_obstacle_hits` (its hits by shells that had flown over an obstacle), `ground_misses` (its shells that ended on the ground); ADR 0016 sight metrics: `shot_dist_sum` (metres
 ## to the enemy at the moment of each of its shots, summed; `shots_near` / `shots_band` / `shots_far` count them below 40 m, 40-70 m, above 70 m) and `shots_unseen` (its shots while it could not see the enemy
@@ -268,6 +270,8 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		var hits := 0
 		var kills := 0
 		var dmg := 0
+		var splash_hits := 0
+		var splash_dmg := 0
 		var stuck := 0
 		var res := {}
 		var dmg_res := {}
@@ -296,6 +300,8 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 			hits += int(t["hits"])
 			kills += int(t["kills"])
 			dmg += int(t["damage_dealt"])
+			splash_hits += int(t.get("splash_hits", 0))
+			splash_dmg += int(t.get("splash_damage", 0))
 			stuck += int(t["stuck"])
 			roof += int(t.get("roof_hits", 0))
 			over_ob += int(t.get("over_obstacle_hits", 0))
@@ -333,6 +339,8 @@ static func summary(runs: Array[Dictionary]) -> PackedStringArray:
 		out.append("%s (%s): wins %d (%.1f %%), kills %d" % [labels[who], names[who], wins[key], 100.0 * int(wins[key]) / n, kills])
 		out.append("  shots %d, hits %d (hit rate %.1f %%), shots per kill %s, damage dealt %d, stuck %d" % [
 			shots, hits, 100.0 * hits / maxi(shots, 1), ("%.1f" % (float(shots) / kills)) if kills > 0 else "-", dmg, stuck])
+		if splash_hits > 0:   # (only when there was splash, so the text of an older batch is unchanged); damage dealt above includes it
+			out.append("  splash hits %d, splash damage %d (in damage dealt, not in hits)" % [splash_hits, splash_dmg])
 		var rs: Array[String] = []
 		for k in RESULTS:
 			rs.append("%s %.1f %%" % [k, 100.0 * int(res.get(k, 0)) / maxi(hits, 1)])
@@ -555,7 +563,7 @@ static func _setup(db: DataDB, opts: Dictionary, swapped: bool, jitter_seed: int
 
 static func _new_acc(extras: bool = false) -> Dictionary:
 	var acc := {
-		"shots": 0, "hits": 0, "kills": 0, "damage_dealt": 0,
+		"shots": 0, "hits": 0, "kills": 0, "damage_dealt": 0, "splash_hits": 0, "splash_damage": 0,
 		"results": {"pen": 0, "partial": 0, "chip": 0, "ricochet": 0}, "hits_by": {}, "results_by_face": {}, "ricochet_by_cause": {},
 		"damage_by_result": {"pen": 0, "partial": 0, "chip": 0, "ricochet": 0},
 		"front_impact_deg_sum": 0.0, "front_hits": 0, "hit_range_sum": 0.0,
@@ -619,6 +627,11 @@ static func _tally(e: SimEvent, acc: Array[Dictionary], dead: Array[bool], sees:
 				a["roof_hits"] = int(a["roof_hits"]) + 1
 			if bool(d.get("over_obstacle", false)):
 				a["over_obstacle_hits"] = int(a["over_obstacle_hits"]) + 1
+		&"splash_hit":   # a deployed gun's blast (B278): its damage counts in damage_dealt; hits, results and faces stay direct hits only
+			var a := acc[int(d["owner"])]
+			a["splash_hits"] = int(a["splash_hits"]) + 1
+			a["splash_damage"] = int(a["splash_damage"]) + int(d["damage"])
+			a["damage_dealt"] = int(a["damage_dealt"]) + int(d["damage"])
 		&"shell_expired":
 			var a := acc[int(d["owner"])]
 			a["over"] = int(a["over"]) + int(d.get("over", 0))

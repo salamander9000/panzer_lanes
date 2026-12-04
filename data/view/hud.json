@@ -21,6 +21,7 @@
       0.95
     ],
     "range_text_size": 13,
+    "range_text_size_deployed": 20,
     "cursor_dot_px": 2,
     "text_dx_px": 46,
     "text_dy_px": 5,
@@ -492,7 +493,6 @@
       "vision_port_shot": {"shape": "eye"},
       "precision_shot": {"shape": "target"},
       "hvap": {"shape": "bullet"},
-      "demolition_shot": {"shape": "block"},
       "deploy": {"shape": "howitzer"},
       "smoke_dischargers": {"shape": "cloud"},
       "fighting_withdrawal": {"shape": "back"},

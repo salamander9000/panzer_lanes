@@ -48,7 +48,7 @@ const EARNED_MINUTES: Array[int] = [5, 10, 15]
 ## Lead buckets of the snowball table (lead in % of what the trailing team earned): lower edges.
 const LEAD_EDGES: Array[float] = [0.0, 5.0, 10.0, 20.0]
 ## Every mode a [MatchBot] reports (`mode_shares` sum to 1 over them).
-const MODES: Array[String] = ["advance", "fight", "units", "capture", "assault", "defend", "recall", "heal", "shop", "trip", "dead"]
+const MODES: Array[String] = ["advance", "fight", "units", "capture", "assault", "defend", "recall", "heal", "shop", "trip", "hunt", "evade", "dead"]
 ## Match length cap (minutes) when `--minutes` is not given: the one source (`tools/batch.gd` reads it too).
 const DEFAULT_MINUTES := 30.0
 
@@ -169,6 +169,13 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 						var hit_unit := state.unit(int(d.get("unit", -1)))
 						if first_unit_hit_tick < 0 and hit_unit != null and not hit_unit.is_structure():
 							first_unit_hit_tick = e.tick
+				&"splash_hit":   # a deployed gun's blast (B278): its damage joins damage_dealt / damage_units, `hits` stays direct hits
+					var s_target := int(d["target"])
+					var s_damage := int(d["damage"])
+					if s_target >= 0 and s_damage > 0 and first_hit[s_target] < 0:
+						first_hit[s_target] = e.tick
+					if tally_splash(d, seats) and s_target >= 0 and first_tank_hit_tick < 0:
+						first_tank_hit_tick = e.tick
 				&"tank_destroyed":
 					var victim := int(d["tank"])
 					var by := int(d["by"])
@@ -346,6 +353,8 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		s["stuck_at"] = at
 		s["recalls"] = bot.recalls
 		s["stalls"] = bot.stalls
+		s["arty_leaves"] = bot.arty_leaves   # artillery reactions (0 without artillery)
+		s["arty_hunts"] = bot.arty_hunts
 		s["shop_sent"] = bot.shop_sent
 		s["bot_errors"] = bot.errors.size()
 		team_earned[t.team] += earned_end
@@ -398,7 +407,7 @@ static func _setup(db: DataDB, opts: Dictionary, swapped: bool) -> MatchSetup:
 static func _new_seat() -> Dictionary:
 	return {
 		"kills": 0, "deaths": 0, "assists": 0, "unit_kills": 0, "structure_kills": 0, "team_kills": 0, "deaths_to_units": 0,
-		"damage_dealt": 0, "damage_units": 0, "shots": 0, "hits": 0, "shop_refused": 0, "shop_refused_reasons": {},
+		"damage_dealt": 0, "damage_units": 0, "splash_hits": 0, "splash_damage": 0, "shots": 0, "hits": 0, "shop_refused": 0, "shop_refused_reasons": {},
 		"gold_reasons": {}, "earned_by_min": [], "xp_by_reason": {}, "xp_by_tier": {}, "ticks_by_tier": {}, "xp_total": 0.0, "xp_by_min": [], "gold_by_min": [], "xp_by_family": {},
 		"time_by_family": {}, "time_by_tier": {}, "gold_src_by_min": {"wave": [], "bounty": [], "assist": [], "depot": [], "other": [], "passive": []}, "tanks_bought": [], "tier_up_s": {}, "upgrades": [], "items": [],
 	}
@@ -465,6 +474,22 @@ static func _waves_alive(state: MatchState, team: int) -> int:
 	return n
 
 
+## Counts a `splash_hit` of [param d] on its owner's seat in [param seats] (B278): `splash_hits` and `splash_damage` (any target), the
+## damage also in `damage_dealt` (a tank target) or `damage_units` (a wave unit or structure); `hits` is not touched. A unit's shell
+## (owner -1) has no seat. Returns whether a seat was credited.
+static func tally_splash(d: Dictionary, seats: Array[Dictionary]) -> bool:
+	var owner := int(d["owner"])
+	if owner < 0:
+		return false
+	var damage := int(d["damage"])
+	var seat := seats[owner]
+	seat["splash_hits"] = int(seat["splash_hits"]) + 1
+	seat["splash_damage"] = int(seat["splash_damage"]) + damage
+	var key := "damage_dealt" if int(d["target"]) >= 0 else "damage_units"
+	seat[key] = int(seat[key]) + damage
+	return true
+
+
 static func _bump(d: Dictionary, key: String) -> void:
 	d[key] = int(d.get(key, 0)) + 1
 
@@ -522,6 +547,8 @@ static func summarise(runs: Array[Dictionary]) -> Dictionary:
 	var stuck_cells := {}    # "x,z" of 25 m cells -> stuck events
 	var recalls := 0
 	var stalls := 0
+	var arty_leaves := 0
+	var arty_hunts := 0
 	var heal_share := 0.0    # summed share of the match the seats spent healing
 	var refused := 0
 	var shop_sent := 0
@@ -610,6 +637,8 @@ static func summarise(runs: Array[Dictionary]) -> Dictionary:
 			stuck += int(seat.get("stuck", 0))
 			recalls += int(seat.get("recalls", 0))
 			stalls += int(seat.get("stalls", 0))
+			arty_leaves += int(seat.get("arty_leaves", 0))
+			arty_hunts += int(seat.get("arty_hunts", 0))
 			heal_share += float(shares.get("heal", 0.0)) * float(r.get("length_s", 0.0))
 			for sp: Array in seat.get("stuck_at", []):
 				var key := "(%d, %d)" % [roundi(float(sp[0]) / 25.0) * 25, roundi(float(sp[1]) / 25.0) * 25]
@@ -763,6 +792,8 @@ static func summarise(runs: Array[Dictionary]) -> Dictionary:
 	out["stuck_cells"] = stuck_cells
 	out["recalls"] = recalls
 	out["stalls"] = stalls
+	out["arty_leaves"] = arty_leaves
+	out["arty_hunts"] = arty_hunts
 	out["heal_seat_s"] = _r3(heal_share)
 	out["shop_refused"] = refused
 	out["shop_sent"] = shop_sent
@@ -958,8 +989,9 @@ static func summary_lines(s: Dictionary) -> PackedStringArray:
 	var cell_parts := PackedStringArray()
 	for c: String in cell_keys.slice(0, 10):
 		cell_parts.append("%s x%d" % [c, int(cells[c])])
-	out.append("stuck places (25 m cells): %s; stall kicks %d, recalls %d, seat-seconds healing %.0f" % [
-		", ".join(cell_parts) if not cell_parts.is_empty() else "none", int(s["stalls"]), int(s["recalls"]), float(s["heal_seat_s"])])
+	out.append("stuck places (25 m cells): %s; stall kicks %d, recalls %d, seat-seconds healing %.0f; artillery reactions: %d leaves, %d hunts" % [
+		", ".join(cell_parts) if not cell_parts.is_empty() else "none", int(s["stalls"]), int(s["recalls"]), float(s["heal_seat_s"]),
+		int(s["arty_leaves"]), int(s["arty_hunts"])])
 	var sb: Dictionary = s["snowball"]
 	out.append("snowball: gold-earned lead at minute %d (lead in %% of the trailing team's gold) vs the winner; %d runs reached it, %d decided, the leader won %d" % [
 		int(sb["minute"]), int(sb["runs"]), int(sb["decided"]), int(sb["leader_won"])])

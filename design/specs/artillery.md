@@ -1,6 +1,6 @@
 # Artillery mode (Deploy)
 
-- Status: **step 1 built** (`arty-core`, 2026-12-03, Brummbär only; see As built), step 2 `arty-match` open (rules by David 2026-12-02 / 03, [ADR 0051](../decisions/0051-artillery-mode-on-howitzer-tanks.md)).
+- Status: **step 1 built** (`arty-core`, 2026-12-03, Brummbär only), **step 2 built** (`arty-match`, 2026-12-04: the other four carriers, bot reactions; see As built) (rules by David 2026-12-02 / 03, [ADR 0051](../decisions/0051-artillery-mode-on-howitzer-tanks.md)).
   **Every number here is a first guess**; once built, `data/` is the truth.
 - Related: [tank_combat](tank_combat.md) (shells, HE), [crew_abilities](crew_abilities.md) (abilities, statuses),
   [controls_camera](controls_camera.md) (camera fit, aim leash), [call_ins](call_ins.md) (reuses the splash path later).
@@ -17,7 +17,7 @@ and the shell takes seconds to arrive.
 
 The E ability **Deploy** (`deploy`) on these configurations (all model parts exist; no new models):
 
-| Tank | Configuration | Gun file | Tier | E today |
+| Tank | Configuration | Gun file | Tier | E before Deploy |
 |---|---|---|---|---|
 | StuG III | `stuh_42` | `stuh42_105` | 1 | Demolition shot (no effect in the sim) |
 | Panzer IV | `howitzer_105` | `kwk_105_pz4` | 2 | Demolition shot (turret part missing, B065: stands in) |
@@ -185,8 +185,7 @@ From the code map of 2026-12-03 (line numbers drift).
 
 **Data (all first guesses, `estimated`):** `data/abilities.json` `deploy` (slot E, effect `deploy`, `unlock_level` 1,
 `deploy_s` 3, `pack_s` 2, `deployed_turn_mult` 0.35, `needs_stationary`; `cooldown_s` 0.1 only because the schema needs
-a positive number). Brummbär `howitzer_150` E = `deploy` (the other howitzer tanks keep `demo_shot` until
-`arty-match`). `data/guns/stuh43_150.json` `deployed`: `max_range_m` 100, `min_range_m` 25, `gravity_mult` **2.8**,
+a positive number). Brummbär `howitzer_150` E = `deploy` (the other four got it in `arty-match`, below). `data/guns/stuh43_150.json` `deployed`: `max_range_m` 100, `min_range_m` 25, `gravity_mult` **2.8**,
 `max_elevation_deg` 85, `high_arc` true, `damage_mult` 0.6 (168), `reload_mult` 1.5 (10.5 s), `splash_radius_m` 6,
 `splash_damage_frac` 0.5, `dispersion_m_per_100m` 4, `reveal_s` 5. Shell gravity is `rules/sim.json` 20 m/s² x
 `gravity_mult` (not 9.81), so the mobile 5.9 would reach only ~54 m; with 2.8 at 80 m/s: 25 m 83.7° 2.87 s, 50 m 77.2°
@@ -233,5 +232,53 @@ visible-id lists like any seen tank; `FogView` lights a disc (`fog.json` `reveal
 and the minimap rings its dot (`minimap.json` `reveal_ring_*`). Own splash damage shows as an amber "SPLASH n"
 marker. `--tank=<family>` now works in a match autostart (the start panel used to reset it to tier 0).
 
-**Not in step 1 / differs:** the other four carriers and the bot reactions (`arty-match`); the batch tools count
-only `shell_hit` ([B278](../BUGS.md)); the reticle text is small at 100 m (B279); `--player=` is ignored in match mode (use `--tank=`).
+**Not in step 1 / differs:** the other four carriers and the bot reactions (`arty-match`); the batch tools counted
+only `shell_hit` ([B278](../BUGS.md)); the reticle text is small at 100 m (B279) (both fixed in step 2); `--player=` is ignored in match mode (use `--tank=`).
+
+### Step 2 `arty-match` (2026-12-04)
+
+**Carriers (data, all `estimated`):** E = `deploy` on StuG III `stuh_42`, Panzer IV `howitzer_105`, Sherman
+`howitzer_105` and Churchill `cs_95` (it lost Smoke Shell; the Matilda CS keeps it). All four were still
+configurations of their own after the data flip: no data restructuring. `deployed` blocks on `stuh42_105` and
+`qf95_how` (95 m/s, `gravity_mult` 3.4: 25 m 84.6° 2.78 s, 100 m 65.6° 2.54 s) and `kwk_105_pz4` / `m4_105` (90 m/s,
+`gravity_mult` 3.2: 25 m 84.3° 2.80 s, 100 m 63.9° 2.53 s); otherwise the Brummbär's values (range 25-100 m, elevation 85°,
+high arc, `damage_mult` 0.6, `reload_mult` 1.5, splash fraction 0.5, scatter 4 m / 100 m, `reveal_s` 5) except
+**`splash_radius_m` 5** (the 15 cm keeps 6). `demolition_shot` is gone from `abilities.json`, `ai/abilities.json`, its
+`legacy_ids` spelling and the HUD icon / short name; the validator keeps its params line for the frozen test snapshot. The
+planned roster entries that named `demo_shot` (E-50 105, Tiger II assault 105, E-100 150, Centurion CS 95) have no E now.
+The tier 3 howitzer gun options (Panther 105, Pershing 105, Comet 95) are not carriers: they stay mobile howitzers.
+
+**Pivot:** the casemates (StuG, Brummbär) aim deployed by pivoting the hull at `deployed_turn_mult`; the turreted carriers
+(Pz IV, Sherman, Churchill) traverse the turret as usual while deployed and may pivot the hull at the same rate (the rule
+stays as it is: no driving, a slow hull pivot; the turret just makes the pivot rarely needed). Tested.
+
+**Bots react** (`sim/ai/bot_arty.gd` `BotArty`, `sim/ai/arty_hunts.gd` `ArtyHunts`, modes `evade` and `hunt` in
+`match_bot.gd`; keys in `data/ai/match.json` `brain`, optional all-or-none, absent = inert: the frozen snapshot has none):
+- **Impact:** each tick a bot tracks the enemy team's ground-aimed shells in `state.shells` (not smoke); when a tracked
+  shell is gone, its last position is the impact. Within `arty_near_m` 12 of the bot it is remembered for `arty_avoid_s`
+  20 (newest `arty_keep_n` 3) and a leave is armed. No shells = no work, no state.
+- **Leave (`evade`):** started by the think only below recall, the shop visit, FIGHT, the hunt and a shop trip (a bot in a
+  fight keeps fighting; an armed leave lapses after `arty_leave_max_s` 6). Goal: the lane point `arty_leave_m` 25 back
+  toward home at the bot's lateral offset when it lies outside `arty_avoid_radius_m` 20 of the impact, else 25 m straight
+  away (clamped to the map). Ends past the radius or after 6 s.
+- **Keep out:** for `arty_avoid_s` a DEFEND / objective / lane / unit goal inside an impact circle moves to its edge on the
+  bot's side (`impact + dir(bot - impact) x (radius + goal_arrive_m)`): a depot under fire is held at the edge, the capture
+  resumes after. Recall, heal, shop and trip goals are not moved.
+- **Hunt (`hunt`):** per revealed (`Vision.is_revealed`) deployed enemy gun in the team view, `ArtyHunts` (shared per match
+  in `state.bot_scratch`, not hashed) picks the nearest living bot (every `MatchBot` registers its seat, so a human seat is
+  never picked) whose tank role is in `arty_hunt_roles` (`light`, `medium`) and whose hp is at or above the recall
+  fraction; ties by seat. The pick is stamped with the gun's `revealed_until_tick`, so every new shot re-picks and the old
+  hunter stops: one hunter per gun. It drives to the last seen position; FIGHT takes over in fight range. Gives up after
+  `arty_hunt_max_s` 45, at `arty_hunt_arrive_m` 8 without seeing the gun, when the gun dies or is seen packed up, or below
+  the recall fraction.
+- **Order of a think:** recall > shop visit > trip start > FIGHT > hunt > trip drive > evade > defend > objectives >
+  advance / units. Counters `arty_leaves`, `arty_hunts` per seat in the match batch lines.
+- **Still not:** bots never deploy (no `deploy` rule in `ai/abilities.json`; a bot in a carrier fights it as a mobile
+  howitzer), they do not dodge a shell in flight, a goal beyond an impact circle may still lead a bot through it, the
+  hunter pick uses the picking bot's recall fraction for the whole team (exact when the team shares one level). Wave
+  units and bunkers do not react.
+
+**Follow-ups:** a `splash_hit` on the own tank kicks the camera, `effects.json shake.own_hit_source_mult.splash` 0.6 x the
+tank kick (`unit` for a unit owner). The batch tools count splash separately (`splash_hits`, `splash_damage`; the damage
+goes into `damage_dealt` / `damage_units`, the direct-hit statistics stay direct hits only; B278). The ground-aimed
+reticle text uses `hud.json reticle.range_text_size_deployed` 20 (B279).

@@ -135,6 +135,8 @@ func on_step(events: Array[SimEvent]) -> void:
 		match e.type:
 			&"shell_hit":
 				_on_hit(e.data)
+			&"splash_hit":
+				_on_splash_hit(e.data)
 			&"shell_expired":
 				_on_expired(e.data)
 			&"tank_destroyed":
@@ -309,6 +311,18 @@ func _on_hit(d: Dictionary) -> void:
 		var kick := HitKick.trauma(_fx["shake"], cal, result, "tank" if owner_id >= 0 else "unit")
 		if kick > 0.0:   # the "you got hit" kick: pen > partial > bounce; only from enemy tanks (ADR 0055)
 			shake_requested.emit(kick)
+
+
+## `splash_hit` (a deployed gun's blast): only the camera kick of the OWN tank being hit, from an enemy tank's shell, scaled by
+## `shake.own_hit_source_mult.splash` (a lighter, farther blast than a direct hit). No flash or burst of its own yet.
+func _on_splash_hit(d: Dictionary) -> void:
+	if int(d["target"]) != _player_id or int(d["target"]) < 0:
+		return
+	var owner_id := int(d["owner"])
+	var cal: float = _caliber.get(owner_id, 75.0) if owner_id >= 0 else _unit_caliber(int(d.get("owner_unit", -1)))
+	var kick := HitKick.trauma(_fx["shake"], cal, str(d["result"]), "splash" if owner_id >= 0 else "unit")
+	if kick > 0.0:
+		shake_requested.emit(kick)
 
 
 func _on_expired(d: Dictionary) -> void:

@@ -55,6 +55,7 @@ var _aim_text_color: Color = Color.WHITE
 var _aim_key: Vector4i = Vector4i(-1, 0, 0, 0)   # what _aim_text was built for (result index, percent, damage, bounce percent): rebuilt only on a change
 var _aim_text_w: float = 0.0
 var _range_m: int = -1             # the range shown at the reticle, rounded, and its text and width (rebuilt on a change)
+var _range_text_size: int = 0         # the font size the cached range text width was measured at
 var _range_text: String = ""
 var _range_w: float = 0.0
 var _respawn_secs: int = -1       # the respawn seconds the slot's status line shows (-1 = none, [constant PROTECTED_STATUS] = spawn protected)
@@ -894,15 +895,17 @@ func _draw_reticle(own: TankState) -> void:
 		x += _aim_text_w + float(r["text_gap_px"])
 	if not third_person:
 		var m := roundi(clampf(dist, gun.min_range_m, gun.max_range_m) if ground_aimed else dist)   # a ground-aimed shell flies the clamped distance (the colour still shows the clamp)
-		if m != _range_m:
+		var rt_size := int(r.get("range_text_size_deployed", r["range_text_size"]) if ground_aimed else r["range_text_size"])   # the deployed camera is far out: bigger text
+		if m != _range_m or rt_size != _range_text_size:
 			_range_m = m
 			_range_text = "%d m" % m
-			_range_w = _font.get_string_size(_range_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(r["range_text_size"])).x
-		_text(Vector2(x, y), _range_text, int(r["range_text_size"]), skin.color("text"))
+			_range_text_size = rt_size
+			_range_w = _font.get_string_size(_range_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, rt_size).x
+		_text(Vector2(x, y), _range_text, rt_size, skin.color("text"))
 		if ground_aimed:   # the shell takes seconds to arrive: the flight time of the shot as it would fly now
 			var flight := ArtyView.flight_text(float(_pv.get("time_of_flight_s", 0.0)), str((_cfg["artillery"] as Dictionary)["flight_format"]))
 			if flight != "":
-				_text(Vector2(x + _range_w + float(r["text_gap_px"]), y), flight, int(r["range_text_size"]), skin.color("text_dim"))
+				_text(Vector2(x + _range_w + float(r["text_gap_px"]), y), flight, rt_size, skin.color("text_dim"))
 	if readout and _clear_text != "":
 		_text(Vector2(reticle_at.x + float(r["text_dx_px"]), y + float(sc["clear_text_size"]) + 4.0), _clear_text, int(sc["clear_text_size"]),
 				skin.color("text_dim"))
