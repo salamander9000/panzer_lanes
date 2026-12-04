@@ -6,7 +6,7 @@ Where the project stands (updated 2026-12-03, wave 1 of arty + progression start
 and in [APPROVALS](APPROVALS.md).
 
 **Running (started 2026-12-03, David: "go"):** two features in parallel, no new models for either.
-- **Artillery mode** ([ADR 0051](decisions/0051-artillery-mode-on-howitzer-tanks.md), [spec](specs/artillery.md)): task `arty-core`.
+- **Artillery mode** ([ADR 0051](decisions/0051-artillery-mode-on-howitzer-tanks.md), [spec](specs/artillery.md)): `arty-core` done (A40), `arty-match` done 2026-12-04 (A46: Deploy on all five howitzer tanks, bots leave shelled ground and hunt a revealed gun, [as built](specs/artillery.md#step-2-arty-match-2026-12-04)).
 - **Progression overhaul** ([ADR 0050](decisions/0050-progression-overhaul.md), [spec](specs/progression_overhaul.md#build-order)): `batch-tools` done (step 0 tools; Germany never wins = numbers, [report](reviews/germany_never_wins_2026-12-03/README.md)); `pin-tests` done (rule tests run on the frozen `tests/fixtures/data_snapshot/`, retiring tests tagged `retires with`, [as built](specs/progression_overhaul.md#step-10-pin-tests-2026-12-03)).
 
 | Wave | Tasks | David plays after it |
@@ -15,7 +15,7 @@ and in [APPROVALS](APPROVALS.md).
 | 1b (running) | `timers-off` (tier timers out of live data now), `hit-kick` (done: camera kick only from enemy tanks), `lanes-rework` proposal (done, A42: three layouts, [proposal](proposals/map_lanes_rework.md), [ADR 0055](decisions/0055-heal-point-behind-hq-kick-from-tanks-lanes-rework.md)) | no tank timers; then picks a map layout from `review/lanes_rework_2026-12-03/` |
 | 2 | `tu-schema` (done, [Data schema](specs/progression_overhaul.md#data-schema), converter `tools/progression_convert.py`), `timers-off` (done, A41: no tier timers in live data, [as built](specs/progression_overhaul.md#tier-timers-off-in-live-data-timers-off-2026-12-03)) , `tu-sim` (done, sim only: tank XP, hull steps, rounds, XP + fee upgrades, sell tank, [as built](specs/progression_overhaul.md#steps-1b-1d-tu-sim-2026-12-03)) -> `tu-flip` (done, = `tu-view-bots` + `tu-content`) | a 3v3 match with the new shop tree |
 | 2b (running since 2026-12-03 evening) | `tu-flip` (done 2026-12-03, A44: the planned `tu-view-bots` + `tu-content` in one landing: live data on the upgrade trees and draft numbers, shop Upgrades tree, sell, bots buy upgrades, [as built](specs/progression_overhaul.md#steps-1e-1h-tu-flip-data-flip-shop-tree-bots-loadouts-2026-12-03)) and `match-items` (done 2026-12-03, A43: stat items, 6 slots, recipes, the three-level damage-reduction item, shop Items tab, HUD, bots; moved forward for David), side by side; `spread-band` (band-only spread preview) | a 3v3 match with the shop tree and items |
-| 3 | `ricochet-chance` (done 2026-12-04, A45: front bounce chance by class, readouts, bots, Brace +25 points, Deflector plates / Better gunsight optics / Hardened steel / Gun crew drill, [as built](specs/progression_overhaul.md#step-2-ricochet-chance-2026-12-03)), then `arty-match` (the other four howitzer tanks, bot reactions, a camera kick for splash hits) | each |
+| 3 | `ricochet-chance` (done 2026-12-04, A45: front bounce chance by class, readouts, bots, Brace +25 points, Deflector plates / Better gunsight optics / Hardened steel / Gun crew drill, [as built](specs/progression_overhaul.md#step-2-ricochet-chance-2026-12-03)), then `arty-match` (done 2026-12-04, A46: the other four howitzer tanks, bot reactions, a camera kick for splash hits) | each |
 | 4 | cleanup of the old paths (kits, engines, gold gun lines, tier timer code and the tests tagged `retires with`); `lanes-rework` build after David's pick | the new map |
 | 5 | `balance-overhaul` (incl. the arty numbers; vision is a lever too) | when he asks |
 
@@ -92,6 +92,7 @@ Each row in [APPROVALS](APPROVALS.md) has the first file to open and the questio
 |-----|------|---------------|
 | A44 | Progression overhaul in the game: tank XP, Upgrades tree at the HQ, sell tank, bots upgrade (`review/progression_overhaul_2026-12-03/README.md`) | is the tree readable and buying clear; does earning XP in a tank feel right; every number is a first guess (balance waits for him) |
 | A42 | Parallel-lanes map rework: pick a layout (A island chain / B braided roads / C river gorge) | which layout (recommended A, islands a bit denser); size; heal point place; crushable small obstacles; a side objective; new id `lanes_03` |
+| A46 | Artillery step 2: Deploy on StuG / Pz IV / Sherman / Churchill howitzers, bots leave and hunt (`review/arty_mode_2026-12-03/README.md`) | do the four new carriers feel distinct; is a bot hunting the gun a fair answer; should the tier 3 howitzer options (Panther 105, Pershing 105, Comet 95) deploy too |
 | A40 | Artillery mode on the Brummbär (deploy, shell, reveal, camera at 100 m) | is the 100 m view readable; do the deploy / reload / flight times feel right; does the reveal give the victim a fair answer |
 | A39 | Play feedback fixes (popup, face damage, no depot heal, super paint) | do super units read in play without the ring (US M3 / T48 quietest) |
 | A34 | Aim leash, creeps pass tanks, crew menu on C | does the leash work over the stream; is +10 % right |
@@ -120,7 +121,7 @@ Each row in [APPROVALS](APPROVALS.md) has the first file to open and the questio
 ## What is left (backlog, suggested order)
 
 1. **His feedback on the build he played 2026-12-03** (list above), when he gives it: one fix round, as before.
-1a. **Artillery mode**: `arty-core` done (A40), then `arty-match`.
+1a. **Artillery mode**: `arty-core` done (A40), `arty-match` done (A46); next only the balance pass and his answers.
 1b. **Progression overhaul** (running, see the top) (David 2026-12-03, [ADR 0050](decisions/0050-progression-overhaul.md), ready to build:
    [progression_overhaul](specs/progression_overhaul.md) with draft numbers, build order steps 0-4 and tests; David's
    page `review/progression_overhaul_2026-12-03/01_techtree.html`; baseline in

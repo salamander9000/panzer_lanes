@@ -353,11 +353,11 @@ var def := TankDef.compose(db, "pz4g", {"configuration": "long_75", "gun": "kwk4
 |---|---|---|---|---|---|---|
 | `pz4g` | `short_75` (stock) | medium | 0 | `kwk37_l24` | `quick_lay` | `game_fit` |
 | | `long_75` | medium | 400 | `kwk40_l48` (stock, the only gun; was L/43 stock + L/48 for 600) | `vision_port_shot` | |
-| | `howitzer_105` | medium | 500 | `kwk_105_pz4` | `demo_shot` | turret `pz4_105` (no model yet: the view keeps the base turret), `game_fit` |
+| | `howitzer_105` | medium | 500 | `kwk_105_pz4` | `demo_shot` (`deploy` since `arty-match`) | turret `pz4_105` (no model yet: the view keeps the base turret), `game_fit` |
 | | `engineer` | support | planned | | `rapid_construction` | the Jagdpanzer IV and the Brummbär are tank families of their own since the split (below) |
 | `m4_75` | `gun_75` (stock) | medium | 0 | `m3_75` | `stabilizer` | |
 | | `gun_76` | medium | 600 | `m1a1_76` | `hvap` (the gun's M93 `ammo.apcr`) | turret `t23`, turret box 2.47 x 2.06 x 0.78, `box_offset_m` -0.01 |
-| | `howitzer_105` | medium | 500 | `m4_105` | `demo_shot` | turret `m4_105`, turret length 2.21, `box_offset_m` 0.06, `game_fit` |
+| | `howitzer_105` | medium | 500 | `m4_105` | `demo_shot` (`deploy` since `arty-match`) | turret `m4_105`, turret length 2.21, `box_offset_m` 0.06, `game_fit` |
 | | `jumbo`, `firefly` | heavy / medium | planned | | none, none | `candidate`; the M10 is a tank family of its own since the split, M32 / M36 are planned families |
 
 - **B057 data part** (art_style "Upgrade variants"): `m3_75` barrel 2.95 -> 2.80; `m4_front_applique` `model.hull` `m4a2`,
@@ -555,7 +555,7 @@ Brummbär's baked x0.9 / x0.85 / x0.9 mobility differs only in the last float bi
 | Tank (side, tier, role) | Price | Configuration (gun) | E | Model parts (`models.json` scene) | Kits / engine |
 |---|---|---|---|---|---|
 | `jagdpanzer_iv` (germany, 2, td, casemate, arc 12) | 2200 = 1500 + 700 | `long_75` (`kwk40_l48`, muzzle 4.36 m) | `smoke_dischargers` | `Hull_` / `Turret_jagdpanzer_iv` in `pz4g_variants.glb` (`pz4g.glb`) | Pz IV G's: front plates 250, Schürzen 300, tune 250 |
-| `brummbaer` (germany, 2, heavy, casemate, arc 10, hp 750) | 2300 = 1500 + 800 | `howitzer_150` (`stuh43_150`, muzzle 2.42 m) | `demo_shot` | `brummbaer` parts in `pz4g_variants.glb` (`pz4g.glb`) | same as above |
+| `brummbaer` (germany, 2, heavy, casemate, arc 10, hp 750) | 2300 = 1500 + 800 | `howitzer_150` (`stuh43_150`, muzzle 2.42 m) | `demo_shot` (`deploy` since `arty-core`) | `brummbaer` parts in `pz4g_variants.glb` (`pz4g.glb`) | same as above |
 | `m10` (allies, 2, td, open turret, hp 600) | 2200 = 1500 + 700 | `gun_3in` (`m7_3in`) | `fighting_withdrawal` | `m10` parts in `m4_75_variants.glb` (`m4_75.glb`) | none (the Sherman's did not apply) |
 
 - **Parents** keep only gun configurations (+ `engineer` planned; `jumbo`, `firefly` planned on the Sherman). Rosters: the three at tier 2 (germany: `pz4g`,
