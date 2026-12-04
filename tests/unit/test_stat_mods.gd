@@ -1,6 +1,6 @@
 extends GutTest
 ## The stat modifier layer of the stat items (ADR 0040; sim/tank/stat_mods.gd, `TankDef.compose` `items`, `GunDef.pen_of`) and the validator of the stat
-## item forms in `items.json` (sim/data/data_db.gd). Data: the frozen snapshot, whose `items.json` has the stat items ([method EconomyTestUtil.items_db]):
+## item forms in `items.json` (sim/data/data_db.gd). Data: the frozen snapshot, whose `items.json` has the stat items ([method EconomyTestUtil.snapshot_db]):
 ## `pz2` (hp 360, front 25 / side 15 / rear 15 / roof 10, speed 12 / 5 / accel 5.5, turn 75 / 62 deg/s, traverse 45, gun `kwk38_l55_20`: reload 5.9 x the
 ## tank's share, shell 330, damage 18, pen 38) and `stuart` (gun `m6_37`: reload 2.4 x the share, shell 270, damage 52, pen 40).
 
@@ -9,7 +9,7 @@ var _rules: SimRules
 
 
 func before_all() -> void:
-	_db = EconomyTestUtil.items_db()
+	_db = EconomyTestUtil.snapshot_db()
 	_rules = SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"))
 
 
@@ -25,7 +25,7 @@ func _def(tank: String = "pz2", items: Array = [], db: DataDB = null, deployed: 
 
 ## The items db plus one more stat item `boost` with [param stats] (a cap exists for every stat of the table).
 func _boost_db(stats: Dictionary) -> DataDB:
-	return EconomyTestUtil.items_db(func(files: Dictionary) -> void:
+	return EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
 		(files["items.json"]["items"] as Dictionary)["boost"] = {"kind": "stat", "name": "boost", "line": "boost", "price": 100, "max_stack": 1,
 				"passive": true, "stats": stats})
 
@@ -49,7 +49,7 @@ func test_flat_bonuses_add_first_then_the_percentages_multiply() -> void:
 
 
 func test_percentages_of_one_stat_are_summed_not_compounded() -> void:
-	var db := EconomyTestUtil.items_db(func(files: Dictionary) -> void:
+	var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
 		var items: Dictionary = files["items.json"]["items"]
 		items["hp_a"] = {"kind": "stat", "name": "a", "line": "a", "price": 1, "max_stack": 1, "passive": true, "stats": {"hp": {"pct": 0.10}}}
 		items["hp_b"] = {"kind": "stat", "name": "b", "line": "b", "price": 1, "max_stack": 1, "passive": true, "stats": {"hp": {"pct": 0.15}}})
@@ -80,7 +80,7 @@ func test_every_positive_cap_and_both_negative_caps() -> void:
 			"traverse": {"pct": 5.0}, "hull_turn": {"pct": 5.0}, "shell_speed": {"pct": 5.0}, "reload": {"pct": -0.9}, "damage_taken": {"pct": -0.9}})
 	var base := _def("stuart", [], db)
 	var d := _def("stuart", ["boost"], db)
-	var caps := EconomyTestUtil.stat_item_caps()
+	var caps: Dictionary = _db.items()["caps"]
 	assert_eq(d.max_hp, roundi(float(base.max_hp) * 1.30), "hp")
 	assert_almost_eq((d.plates["front"] as Vector2).x, (base.plates["front"] as Vector2).x * 1.30, 0.0001, "armour")
 	assert_almost_eq(d.gun.pen_of(), base.gun.pen_of() * 1.25, 0.0001, "pen")
@@ -150,7 +150,7 @@ func test_damage_taken_levels() -> void:
 
 
 func test_the_boosted_pen_reaches_every_round_and_the_cap_is_per_round() -> void:
-	var db := EconomyTestUtil.items_db(func(files: Dictionary) -> void:
+	var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
 		var g: Dictionary = files["guns/m6_37.json"]
 		(g["ammo"] as Dictionary)["ap_tungsten"] = {"kind": "ap", "name": "Tungsten", "pen_mm": 100, "damage_mult": 0.9})
 	var base := _def("stuart", [], db)
@@ -181,10 +181,7 @@ func test_composing_with_items_leaves_the_data_and_other_defs_alone() -> void:
 
 
 func test_the_deployed_def_gets_the_layer_too() -> void:
-	var db := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:   # live data on purpose: the snapshot has no deployed gun (artillery mode)
-		var f: Dictionary = files["items.json"]
-		(f["caps"] as Dictionary).merge(EconomyTestUtil.stat_item_caps(), true)   # keeps the live ricochet caps
-		(f["items"] as Dictionary).merge(EconomyTestUtil.stat_items(), true))
+	var db := _db   # the Brummbaer's deployed gun (artillery mode) is in the snapshot
 	var rules := SimRules.from_dicts(db.rules("sim"), db.rules("armour"))
 	var plain := TankDef.compose(db, "brummbaer", {}, rules, 1.0, {}, null, true)
 	var d := TankDef.compose(db, "brummbaer", {}, rules, 1.0, {}, null, true, ["tank_hunter_rounds", "assault_kit", "ready_rack"])
@@ -218,8 +215,6 @@ func test_full_prices_are_derived_from_components_recipes_and_levels() -> void:
 func _load(mutate: Callable) -> PackedStringArray:
 	return EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
 		var f: Dictionary = files["items.json"]
-		f["caps"] = EconomyTestUtil.stat_item_caps()
-		(f["items"] as Dictionary).merge(EconomyTestUtil.stat_items(), true)
 		mutate.call(f["items"], f))["errors"]
 
 

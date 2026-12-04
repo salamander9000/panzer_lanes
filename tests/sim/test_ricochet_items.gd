@@ -22,9 +22,9 @@ func after_each() -> void:
 
 # --- data and helpers ---------------------------------------------------------------------------------------------------
 
-## The snapshot ([method EconomyTestUtil.items_db]); `extra` may edit the files.
+## The snapshot; `extra` may edit the files.
 func _db(extra: Callable = Callable()) -> DataDB:
-	return EconomyTestUtil.items_db(extra)
+	return EconomyTestUtil.snapshot_edited_db(extra) if extra.is_valid() else EconomyTestUtil.snapshot_db()
 
 
 func _match(db: DataDB = null, table: Dictionary = TABLE, cap: float = 0.45) -> Match:
@@ -290,14 +290,16 @@ func test_brace_does_not_scale_damage_results() -> void:
 	assert_eq(int(_hit(m)["damage"]), plain)
 
 
-func test_the_live_brace_is_25_ricochet_points() -> void:
-	# live data on purpose: the shipped Brace
+func test_the_live_brace_params_and_the_effect_on_the_tank() -> void:
+	# live data on purpose: the shipped Brace has a duration and ricochet points (the numbers are tuned: only the keys and signs are pinned)
 	var live := EconomyTestUtil.load_db()
 	var p: Dictionary = live.abilities()["abilities"]["brace"]["params"]
-	assert_eq(p, {"duration_s": 4.0, "ricochet_add": 0.25})
+	assert_true(p.has("duration_s") and p.has("ricochet_add"))
+	assert_gt(float(p["duration_s"]), 0.0)
+	assert_gt(float(p["ricochet_add"]), 0.0)
 	var m := EconomyTestUtil.new_match(live, [[0, "churchill"], [1, "stuart"]], 1)
 	_brace(m)
-	assert_almost_eq(m.state.tanks[0].mods.ricochet_add, 0.25, 1e-9)
+	assert_almost_eq(m.state.tanks[0].mods.ricochet_add, float(p["ricochet_add"]), 1e-9)
 
 
 # --- validator -------------------------------------------------------------------------------------------------------

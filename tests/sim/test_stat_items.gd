@@ -2,14 +2,14 @@ extends GutTest
 ## Stat items in a match (ADR 0040; sim/economy/shop.gd `item_plan` / `buy_item` / `sell_item`, core/match.gd `_sync_items`, def_key, sim/combat/shells.gd
 ## `damage_taken`, economy.gd `worth_of`): buying components, combined items and levels (recipe cost, consumed parts, slots), the per-seat def, the hp fraction,
 ## death / tank change, damage taken on every face, worth and bounty, offers, determinism. The layer itself is in test_stat_mods.gd.
-## Data: the snapshot with the first-guess stat items ([method EconomyTestUtil.items_db]); lanes_01, tank 0 = `pz2` (hp 360, front 25, side 15) at its HQ, tank 1 = `stuart`
+## Data: the frozen snapshot, whose `items.json` has the stat items ([method EconomyTestUtil.snapshot_db]); lanes_01, tank 0 = `pz2` (hp 360, front 25, side 15) at its HQ, tank 1 = `stuart`
 ## (gun `m6_37`: damage 52, pen 40, reload 2.4 x 1.1 = 2.64). Start gold 250; `_rich` gives a tank plenty.
 
 var _db: DataDB
 
 
 func before_all() -> void:
-	_db = EconomyTestUtil.items_db()
+	_db = EconomyTestUtil.snapshot_db()
 
 
 func after_each() -> void:
@@ -275,7 +275,7 @@ func test_selling_returns_half_the_full_price_and_drops_the_stat() -> void:
 
 
 func test_the_sale_value_is_floored() -> void:
-	var db := EconomyTestUtil.items_db(func(files: Dictionary) -> void: files["items.json"]["items"]["sandbags"]["price"] = 351)
+	var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void: files["items.json"]["items"]["sandbags"]["price"] = 351)
 	var m := EconomyTestUtil.new_match(db)
 	m.state.tanks[0].econ.gold = 1000
 	m.step({0: EconomyTestUtil.shop_cmd("buy_item", "", "sandbags")})
@@ -396,11 +396,7 @@ func test_items_apply_to_the_next_tank_after_a_tank_change() -> void:
 
 
 func test_the_deployed_def_of_a_seat_carries_the_items_too() -> void:
-	var db := EconomyTestUtil.edited_db(func(files: Dictionary) -> void:   # live data on purpose: only live data has an artillery gun (Brummbaer)
-		var f: Dictionary = files["items.json"]
-		(f["caps"] as Dictionary).merge(EconomyTestUtil.stat_item_caps(), true)   # keeps the live ricochet caps
-		(f["items"] as Dictionary).merge(EconomyTestUtil.stat_items(), true))
-	var m := _match([[0, "brummbaer"], [1, "m4_75"]], db)
+	var m := _match([[0, "brummbaer"], [1, "m4_75"]])   # the Brummbaer's deployed gun (artillery mode) is in the snapshot
 	var t := m.state.tanks[0]
 	t.econ.gold = 100000
 	var mobile_damage := t.def.gun.damage

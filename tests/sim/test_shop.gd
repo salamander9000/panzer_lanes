@@ -705,7 +705,7 @@ func test_a_swap_that_changes_the_max_hp_cancels_a_running_repair_kit() -> void:
 	var events := m.step({0: EconomyTestUtil.item_cmd(0)})
 	assert_true(t.econ.repair_active())
 	assert_eq(EconomyTestUtil.of(events, &"item_used").size(), 1)
-	# the Brummbaer tank has its own max hp (750): the heal total was computed on the old one
+	# the Brummbaer tank has its own max hp (680): the heal total was computed on the old one
 	var old_max := t.max_hp
 	events = _ok(m, "buy_tank", "", "brummbaer")
 	assert_ne(t.max_hp, old_max)

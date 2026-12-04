@@ -55,7 +55,7 @@ func test_the_six_families_are_built_tier_3_and_pickable() -> void:
 
 func test_tier_3_hp_stays_in_the_designed_band() -> void:
 	for id in _all_ids():
-		assert_false(_snap.tank(id)["hp"] < 650 or _snap.tank(id)["hp"] > 950, "%s hp in 650..950" % id)
+		assert_false(_snap.tank(id)["hp"] < 680 or _snap.tank(id)["hp"] > 950, "%s hp in 680..950" % id)
 
 
 # live data on purpose: each shipped tier 3 family has one free stock configuration and composes with its gun (the ids are the content)

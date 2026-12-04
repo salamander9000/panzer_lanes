@@ -7,7 +7,7 @@ and in [APPROVALS](APPROVALS.md).
 
 **Running (started 2026-12-03, David: "go"):** two features in parallel, no new models for either.
 - **Artillery mode** ([ADR 0051](decisions/0051-artillery-mode-on-howitzer-tanks.md), [spec](specs/artillery.md)): `arty-core` done (A40), `arty-match` done 2026-12-04 (A46: Deploy on all five howitzer tanks, bots leave shelled ground and hunt a revealed gun, [as built](specs/artillery.md#step-2-arty-match-2026-12-04)).
-- **Progression overhaul** ([ADR 0050](decisions/0050-progression-overhaul.md), [spec](specs/progression_overhaul.md#build-order)): `batch-tools` done (step 0 tools; Germany never wins = numbers, [report](reviews/germany_never_wins_2026-12-03/README.md)); `pin-tests` done (rule tests run on the frozen `tests/fixtures/data_snapshot/`, retiring tests tagged `retires with`, [as built](specs/progression_overhaul.md#step-10-pin-tests-2026-12-03)).
+- **Progression overhaul** ([ADR 0050](decisions/0050-progression-overhaul.md), [spec](specs/progression_overhaul.md#build-order)): `batch-tools` done (step 0 tools; Germany never wins = numbers, [report](reviews/germany_never_wins_2026-12-03/README.md)); `pin-tests` done (rule tests run on the frozen `tests/fixtures/data_snapshot/`, since `cleanup-old-paths` a copy of the new-format data at 62d5982, [as built](specs/progression_overhaul.md#step-10-pin-tests-2026-12-03)).
 
 | Wave | Tasks | David plays after it |
 |---|---|---|

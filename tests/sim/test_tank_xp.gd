@@ -39,26 +39,43 @@ func test_the_switch_is_on_when_a_tank_file_carries_an_xp_cost() -> void:
 	assert_true(_match().state.economy.tank_xp_on, "pz2 has XP entries")
 
 
+## The snapshot without any tank XP cost (no hull steps, no rounds, no `xp` / `fee`: the gun lines keep their gold `price`), so that
+## `EconomyRules.tank_xp_on` is false until a test puts an XP cost back in exactly one place.
+func _no_xp(files: Dictionary) -> void:
+	for rel: String in files:
+		if not rel.begins_with("tanks/"):
+			continue
+		var tank: Dictionary = files[rel]
+		tank.erase("hulls")
+		for c: Dictionary in tank.get("configurations", []):
+			c.erase("xp")
+			c.erase("fee")
+			for e: Dictionary in c.get("guns", []):
+				e.erase("xp")
+				e.erase("fee")
+				e.erase("ammo")
+
+
 func test_each_xp_place_switches_it_on() -> void:
-	# a stand-in db with one tank that has an XP cost in exactly one place (the switch reads every tank file)
-	var tank_with := func(place: String) -> Dictionary:
-		var entry := {"gun": "g", "price": 0}
-		var cfg := {"id": "a", "stock": true, "guns": [entry]}
-		var tank := {"configurations": [cfg]}
-		match place:
-			"hull":
-				tank["hulls"] = [{"id": "h1"}, {"id": "h2", "xp": 10, "fee": 5}]
-			"config":
-				cfg["xp"] = 10
-			"gun":
-				entry["xp"] = 10
-			"round":
-				entry["ammo"] = [{"id": "apcr", "xp": 10, "fee": 5}]
-		return tank
-	for place in ["none", "hull", "config", "gun", "round"]:
-		var db := DataDB.new()
-		db._tanks = {"x": tank_with.call(place)}
-		assert_eq(EconomyRules._any_tank_xp(db), place != "none", place)
+	var rules := func(place: String) -> EconomyRules:
+		var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
+			_no_xp(files)
+			var d: Dictionary = files["tanks/allies/stuart.json"]
+			match place:
+				"hull":
+					d["hulls"] = [{"id": "h1", "name": "H1", "tag": "real"}, {"id": "h2", "name": "H2", "tag": "real", "xp": 10, "fee": 5}]
+					(d["configurations"][1] as Dictionary).merge({"xp": 10, "fee": 5})   # a tree tank needs XP on every non-stock entry
+				"config":
+					(d["configurations"][1] as Dictionary).merge({"xp": 10, "fee": 5})
+				"gun":
+					(d["configurations"][0]["guns"] as Array).append({"gun": "m2hb_twin", "price": 10, "xp": 10, "fee": 5})
+				"round":
+					(d["configurations"][0]["guns"][0] as Dictionary)["ammo"] = [{"id": "apc", "xp": 10, "fee": 5}]
+		)
+		return EconomyRules.from_db(db, 30)
+	assert_false(rules.call("none").tank_xp_on, "no XP cost anywhere")
+	for place in ["hull", "config", "gun", "round"]:
+		assert_true(rules.call(place).tank_xp_on, place)
 
 
 # --- awards ------------------------------------------------------------------------------------------------------

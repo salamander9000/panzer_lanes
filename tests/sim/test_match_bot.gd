@@ -715,7 +715,7 @@ func test_a_team_that_holds_the_enemy_depot_with_the_enemy_gone_destroys_the_hq(
 
 func test_bots_beside_an_idle_human_seat_still_go_shopping_when_their_team_pushes_and_holds_a_depot() -> void:
 	# playtest: the player stood idle at the HQ, his team counted him alive, kept "pushing" and holding the enemy depot, and the bots of that team
-	# (no shop trips then) sat on 2000+ gold at tier 0; now a trip only needs its own window and no enemy close
+	# (no shop trips then) sat on 2000+ gold; now a trip only needs its own window and no enemy close
 	var snap := EconomyTestUtil.snapshot_db()
 	var setup := MatchSeats.make_setup(snap, "lanes_01", 3, ["allies", "germany"])
 	var m := Match.new(snap, setup, 1, false)
@@ -723,22 +723,27 @@ func test_bots_beside_an_idle_human_seat_still_go_shopping_when_their_team_pushe
 	var bots: Array[MatchBot] = []
 	for seat in range(1, m.state.tanks.size()):   # seat 0 = the human: no bot, an idle tank
 		bots.append(MatchBot.new(snap, m, seat, "normal"))
-	var window := 230 * m.rules.tick_hz
-	for t in m.state.tanks:
-		t.econ.gold = 1500
+	for t in m.state.tanks:   # broke at spawn: no buy at the HQ on the first tick, the gold comes once the bots have left it
+		t.econ.gold = 0
 	m.state.depots[1].owner = 0   # depot_e is held by the human's team
 	for id in [1, 3, 5]:   # team 1's tanks gone for good: the human's team is far ahead, its push is open and nobody respawns the bots
 		m.state.tanks[id].alive = false
 		m.state.tanks[id].hp = 0
 		m.state.tanks[id].respawn_tick = 1000000000
 	var bought_at: Dictionary = {}
-	for i in window:
+	var gold_at := 60 * m.rules.tick_hz   # 60 s: the bots are out on their lanes
+	var window := 230 * m.rules.tick_hz
+	for i in gold_at + window:
+		if i == gold_at:
+			for t in m.state.tanks:
+				t.econ.gold = 1500
 		for e in _tick(m, bots):
 			if e.type == &"bought" and e.data["action"] == "buy_tank" and not bought_at.has(int(e.data["tank"])):
 				bought_at[int(e.data["tank"])] = m.state.tick
 	for seat in [2, 4]:   # the human's team: heavy (matilda2) and TD (crusader)
-		assert_true(bought_at.has(seat), "seat %d (beside the idle human) bought its tier 1 tank" % seat)
-		assert_lt(int(bought_at.get(seat, 1 << 30)), window)
+		assert_true(bought_at.has(seat), "seat %d (beside the idle human) drove back and bought its next tank" % seat)
+		assert_gt(int(bought_at.get(seat, 0)), gold_at, "not before it had the gold")
+		assert_lt(int(bought_at.get(seat, 1 << 30)), gold_at + window)
 	assert_false(bought_at.has(0), "the human's tank bought nothing")
 
 

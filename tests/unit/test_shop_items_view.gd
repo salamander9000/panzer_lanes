@@ -1,7 +1,7 @@
 extends GutTest
 ## The Items tab of the HQ shop and its pure helpers (game/ui/shop_model.gd items section, game/ui/shop_panel.gd): effect words from `stats`, the
 ## summed bonus, the groups (recipe rows, parts, chains, consumables), the state and footer of each offer, and the panel built over a real match
-## (stat items of the first-guess table, [method EconomyTestUtil.items_db]). Rules are tested in tests/sim/test_stat_items.gd.
+## (the snapshot's stat items, [method EconomyTestUtil.snapshot_db]). Rules are tested in tests/sim/test_stat_items.gd.
 
 var _db: DataDB
 var _cfg: Dictionary   # hud.json shop.items
@@ -10,7 +10,7 @@ var _hud: Dictionary   # hud.json (the live view data: the snapshot db is for th
 
 
 func before_all() -> void:
-	_db = EconomyTestUtil.items_db()
+	_db = EconomyTestUtil.snapshot_db()
 	var real := DataDB.new()
 	assert_eq(real.load_dir("res://data"), PackedStringArray())
 	_hud = real.view("hud")
