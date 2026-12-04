@@ -366,22 +366,21 @@ func _hit_tank1(m: Match, prep: String = "") -> Array[SimEvent]:
 	return _run(m, 4)   # the shell flies 10 m a tick and reaches the hull in the second
 
 
-func test_brace_scales_partial_hits_only() -> void:
-	var results: Dictionary = {}
+func test_brace_does_not_scale_the_damage_of_any_result() -> void:
+	# Brace is ricochet points now (ADR 0050); the old `partial_damage_mult` scaling is gone: pen, partial and chip hits deal the same damage braced or not
 	for k: Array in [["pen", 1.0], ["partial", 0.6], ["chip", 0.25]]:
+		var damage: Array = []
 		for braced in [false, true]:
 			var m := _m()
 			m.state.tanks[0].def.gun.pen_mult = k[1]
 			if braced:
 				_use(m, 1, "Q")
+				assert_eq(m.state.tanks[1].mods.ricochet_add, 0.25, "Brace's effect is the ricochet points")
 			var hit := SimTestUtil.of_type(_hit_tank1(m), &"shell_hit")
 			assert_eq(hit.size(), 1)
-			assert_eq(hit[0].data["result"], k[0])
-			results["%s_%s" % [k[0], braced]] = hit[0].data["damage"]
-	assert_eq(results["pen_true"], results["pen_false"], "pens unchanged")
-	assert_eq(results["chip_true"], results["chip_false"], "chips unchanged")
-	assert_eq(results["partial_true"], roundi(results["partial_false"] * 0.75), "partials x0.75")
-	assert_lt(results["partial_true"], results["partial_false"])
+			assert_eq(hit[0].data["result"], k[0], "%s braced %s" % [k[0], braced])
+			damage.append(hit[0].data["damage"])
+		assert_eq(damage[1], damage[0], "%s: the same damage braced" % k[0])
 
 
 func test_brace_ends_and_partials_hurt_fully_again() -> void:
@@ -732,20 +731,6 @@ func test_hvap_charges_also_expire_with_the_window() -> void:
 	_use(m, 0, "E")
 	var ev := _run(m, 299)   # window 10 s = 300 ticks
 	assert_eq(SimTestUtil.of_type(ev, &"status_ended")[0].data["reason"], "expired")
-
-
-func test_demolition_shot_is_consumed_and_does_nothing_to_tanks() -> void:
-	var plain := _m({"t_med": ["medium", ""]})
-	var dem := _m({"t_med": ["medium", "demolition_shot"]})
-	_level(dem, 0, 3)
-	_use(dem, 0, "E")
-	var a := _run(dem, 30, {0: _cmd("", 0.0, 0.0, _aim(dem), true)})
-	var b := _run(plain, 31, {0: _cmd("", 0.0, 0.0, _aim(plain), true)})
-	assert_eq(SimTestUtil.of_type(a, &"status_ended")[0].data["reason"], "consumed")
-	var da := SimTestUtil.of_type(a, &"shell_hit")
-	var db_ := SimTestUtil.of_type(b, &"shell_hit")
-	assert_gt(da.size(), 0)
-	assert_eq(da[0].data["damage"], db_[0].data["damage"], "no extra damage to a tank")
 
 
 # --- determinism -----------------------------------------------------------------------------------------------

@@ -196,7 +196,7 @@ a positive number). Brummbär `howitzer_150` E = `deploy` (the other four got it
 `status_phase` (`deployed` / `packing`), `status_ended` (`packed` / `death`). The per-ability unlock is
 `AbilityRules.unlock_of(id, slot)`. **HQ changes while not mobile are refused** (`deployed`) in `Match.step` before
 `Shop.execute` (`Abilities.shop_refusal`; the shop's own `not_match` / `dead` / `out_of_range` come first): `buy_tank`, `switch_tank`, `equip_config`, `equip_gun` and buying a
-configuration or gun; kits, engines and items stay allowed. The shop panel greys those buttons ("pack up first"). Splash belongs to **HE-kind rounds** only (`Shells._splashes`, progression overhaul `tu-sim` part B): a deployed gun with a HEAT / AP round loaded makes its direct hit and no blast.
+configuration or gun; items stay allowed. The shop panel greys those buttons ("pack up first"). Splash belongs to **HE-kind rounds** only (`Shells._splashes`, progression overhaul `tu-sim` part B): a deployed gun with a HEAT / AP round loaded makes its direct hit and no blast.
 
 **Deployed gun:** `TankDef.compose(..., deployed)` / `GunDef.from_dict_deployed` build the second definition;
 `Match._sync_deploy_defs()` swaps it after the ability requests and the status step (reload carried as a fraction). `GunDef` fields `deployed`, `min_range_m`, `high_arc`, `splash_radius_m`,

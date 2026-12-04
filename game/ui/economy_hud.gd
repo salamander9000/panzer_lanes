@@ -79,7 +79,7 @@ func on_step(events: Array[SimEvent]) -> void:
 
 ## Tells the player, once per upgrade, that an upgrade of the tank they drive can be fitted now (its XP and its gold are both there; the sim's own
 ## [method Shop.check] with `remote` is "" for it: the range does not count, the toast says to go to the HQ). Checked every `upgrade_notice.check_ticks` ticks; one message per check: the upgrade itself, or "N upgrades ready (A, B, ...)" when
-## several became ready in the same check. Only upgrades with an XP cost count (the tree); the old gold-only path never announces.
+## several became ready in the same check. Only upgrades with an XP cost count (the tree: every non-stock entry has one).
 func _announce_upgrades() -> void:
 	var state := _match.state
 	var own := state.tanks[_own_id]

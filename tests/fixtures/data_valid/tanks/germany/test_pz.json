@@ -55,29 +55,34 @@
   "source": "estimated",
   "note": "Test fixture, not game data.",
   "price": 1000,
-  "upgrades": {
-    "guns": [
-      {
-        "gun": "test_gun_a",
-        "price": 0,
-        "stock": true,
-        "requires": null
+  "configurations": [
+    {
+      "id": "stock",
+      "name": "Test tank test_pz",
+      "role": "medium",
+      "stock": true,
+      "abilities": {
+        "E": "stabilizer"
       },
-      {
-        "gun": "test_gun_b",
-        "price": 300,
-        "stock": false,
-        "requires": "test_gun_a"
-      },
-      {
-        "gun": "test_gun_heat",
-        "price": 500,
-        "stock": false,
-        "requires": "test_gun_b"
-      }
-    ]
-  },
-  "abilities": {
-    "E": "stabilizer"
-  }
+      "guns": [
+        {
+          "gun": "test_gun_a",
+          "stock": true,
+          "requires": null
+        },
+        {
+          "gun": "test_gun_b",
+          "xp": 30,
+          "fee": 300,
+          "requires": "test_gun_a"
+        },
+        {
+          "gun": "test_gun_heat",
+          "xp": 50,
+          "fee": 500,
+          "requires": "test_gun_b"
+        }
+      ]
+    }
+  ]
 }

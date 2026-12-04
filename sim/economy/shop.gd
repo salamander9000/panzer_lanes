@@ -33,8 +33,8 @@ extends RefCounted
 ## same tick do not always favour the lower id).
 ## Every action needs match mode, a living tank within `shop_radius_m` of its own team's HQ objective point.
 ## **XP path** (progression overhaul): a configuration or gun-line entry with `xp` (and `fee`) costs `xp` tank XP of the active family
-## ([member OwnedFamily.xp]) **and** `fee` gold, its `price` is ignored ([method xp_cost], [method price] = the fee); the fee is
-## added to [member OwnedFamily.fees_paid]. Entries without `xp` cost their gold `price` as before.
+## ([member OwnedFamily.xp]) **and** `fee` gold ([method xp_cost], [method price] = the fee); the fee is added to
+## [member OwnedFamily.fees_paid]. A stock entry has neither and is always owned; a `price` key on an entry is ignored.
 ##
 ## **Reasons** ([method check], `shop_refused`; "" = allowed), in the order they are tested: `not_match`, `dead`, `out_of_range`,
 ## `unknown` (no such action / kind / thing / slot, which includes the retired `equip_kit` / `equip_engine` actions and `buy_upgrade` kinds `kit` / `engine`; `sell_tank`: no `tank_sell_frac` in the
@@ -59,22 +59,7 @@ extends RefCounted
 const ROLES: Array[String] = ["light", "medium", "heavy", "td", "support"]
 
 
-# --- prices (pure lookups in a tank file) ---------------------------------------------------------------------
-
-## Price of the configuration [param config_id] in tank data [param data] (0 when unknown).
-static func config_price(data: Dictionary, config_id: String) -> int:
-	return int(TankConfigs.get_config(data, config_id).get("price", 0))
-
-
-## Price of gun [param gun_id] in configuration [param config_id] (0 when unknown or stock).
-static func gun_price(data: Dictionary, config_id: String, gun_id: String) -> int:
-	return int(_gun_entry(data, config_id, gun_id).get("price", 0))
-
-
-## The gun-line entry of gun [param gun_id] in configuration [param config_id] ({} when unknown).
-static func gun_entry(data: Dictionary, config_id: String, gun_id: String) -> Dictionary:
-	return _gun_entry(data, config_id, gun_id)
-
+# --- lookups in a tank file -------------------------------------------------------------------------------------
 
 static func _gun_entry(data: Dictionary, config_id: String, gun_id: String) -> Dictionary:
 	var cfg := TankConfigs.get_config(data, config_id)
@@ -230,11 +215,9 @@ static func price(state: MatchState, db: DataDB, t: TankState, action: String, k
 			var data := db.tank(t.tank_id)
 			match kind:
 				"configuration":
-					var cfg := TankConfigs.get_config(data, id)
-					return int(cfg.get("fee", 0)) if cfg.has("xp") else config_price(data, id)
+					return int(TankConfigs.get_config(data, id).get("fee", 0))
 				"gun":
-					var entry := _gun_entry(data, str(t.def.loadout["configuration"]), id)
-					return int(entry.get("fee", 0)) if entry.has("xp") else int(entry.get("price", 0))
+					return int(_gun_entry(data, str(t.def.loadout["configuration"]), id).get("fee", 0))
 				"hull":
 					return int(_hull_step(data, id).get("fee", 0))
 				"ammo":
@@ -253,7 +236,7 @@ static func price(state: MatchState, db: DataDB, t: TankState, action: String, k
 	return 0
 
 
-## Tank XP the action costs: the `xp` of the configuration / gun-line entry / hull step / round of a `buy_upgrade` (0 for an entry without `xp`, for
+## Tank XP the action costs: the `xp` of the configuration / gun-line entry / hull step / round of a `buy_upgrade` (0 for a stock entry, for
 ## anything else and for an unknown thing). Pure lookup; the gold side is [method price].
 static func xp_cost(state: MatchState, db: DataDB, t: TankState, action: String, kind: String, id: String) -> int:
 	if state.economy == null or action != "buy_upgrade" or not db.has_tank(t.tank_id):
@@ -272,7 +255,7 @@ static func xp_cost(state: MatchState, db: DataDB, t: TankState, action: String,
 
 
 ## What family [param family] of [param t] sells for: `floor(tank_sell_frac * worth)` with [method Economy.family_sale_worth] (the real
-## `price`, **0 for a free starter, not** `free_tank_price`, + fees paid + old-path upgrade prices), in integers (per-mille of the
+## `price`, **0 for a free starter, not** `free_tank_price`, + fees paid), in integers (per-mille of the
 ## fraction). 0 without `tank_sell_frac`.
 @warning_ignore("integer_division")
 static func tank_sale_value(state: MatchState, t: TankState, family: String) -> int:
@@ -341,12 +324,9 @@ static func _check_buy_upgrade(state: MatchState, db: DataDB, t: TankState, kind
 				return "planned"
 			if fam.has_config(id):
 				return "owned"
-			if cfg.has("xp"):
-				if not fam.has_xp(int(cfg["xp"])):
-					return "xp"
-				if gold < int(cfg.get("fee", 0)):
-					return "gold"
-			elif gold < int(cfg.get("price", 0)):
+			if not fam.has_xp(int(cfg.get("xp", 0))):
+				return "xp"
+			if gold < int(cfg.get("fee", 0)):
 				return "gold"
 			if not cap_ok(state, t, str(cfg.get("role", "")), int(data["tier"])):
 				return "cap"
@@ -360,12 +340,9 @@ static func _check_buy_upgrade(state: MatchState, db: DataDB, t: TankState, kind
 				return "owned"
 			if entry.get("requires") is String and not fam.has_gun(cfg_id, str(entry["requires"])):
 				return "requires"
-			if entry.has("xp"):
-				if not fam.has_xp(int(entry["xp"])):
-					return "xp"
-				if gold < int(entry.get("fee", 0)):
-					return "gold"
-			elif gold < int(entry.get("price", 0)):
+			if not fam.has_xp(int(entry.get("xp", 0))):
+				return "xp"
+			if gold < int(entry.get("fee", 0)):
 				return "gold"
 			return ""
 		"hull":
@@ -607,7 +584,6 @@ static func execute(state: MatchState, db: DataDB, t: TankState, action: String,
 	var e := t.econ
 	var cost := price(state, db, t, action, kind, id, slot)
 	var xp_spent := 0
-	var xp_entry := false
 	var bought := {"tank": t.id, "action": action, "kind": kind, "id": id}
 	var out: Dictionary = {}
 	var sold_binoculars := false
@@ -631,11 +607,9 @@ static func execute(state: MatchState, db: DataDB, t: TankState, action: String,
 			fam.last = cur.duplicate()
 			out = {"tank_id": id, "loadout": (e.family(id).last as Dictionary).duplicate(), "full_hp": false}
 		"buy_upgrade":
-			xp_entry = _has_xp_entry(db, t, kind, id)
-			if xp_entry:   # XP path: tank XP + the gold fee (the fee counts for the family's worth)
-				xp_spent = xp_cost(state, db, t, action, kind, id)
-				fam.xp = maxf(fam.xp - float(xp_spent), 0.0)   # the check allowed a float shortfall of XP_EPS: never below 0
-				fam.fees_paid += cost
+			xp_spent = xp_cost(state, db, t, action, kind, id)   # tank XP + the gold fee (the fee counts for the family's worth)
+			fam.xp = maxf(fam.xp - float(xp_spent), 0.0)   # the check allowed a float shortfall of XP_EPS: never below 0
+			fam.fees_paid += cost
 			match kind:
 				"configuration":
 					fam.add_config(id)
@@ -700,7 +674,7 @@ static func execute(state: MatchState, db: DataDB, t: TankState, action: String,
 	bought["gold"] = e.gold
 	if action != "buy_item" and action != "sell_item":
 		bought["xp"] = xp_spent
-		bought["fee"] = cost if xp_entry else 0
+		bought["fee"] = cost if action == "buy_upgrade" else 0
 		bought["family"] = id if action == "buy_tank" or action == "switch_tank" else t.tank_id
 	events.append(SimEvent.new(state.tick, &"bought", bought))
 	if not out.is_empty() and action != "buy_tank" and action != "switch_tank":
@@ -709,21 +683,6 @@ static func execute(state: MatchState, db: DataDB, t: TankState, action: String,
 	if sold_binoculars:
 		Items.on_binoculars_removed(state, t, events)
 	return out
-
-
-## True when the configuration / gun-line entry / hull step / round [param id] of a `buy_upgrade` of [param kind] carries an `xp` cost (the XP path).
-static func _has_xp_entry(db: DataDB, t: TankState, kind: String, id: String) -> bool:
-	var data := db.tank(t.tank_id)
-	match kind:
-		"configuration":
-			return TankConfigs.get_config(data, id).has("xp")
-		"gun":
-			return _gun_entry(data, str(t.def.loadout["configuration"]), id).has("xp")
-		"hull":
-			return _hull_step(data, id).has("xp")
-		"ammo":
-			return (_ammo_target(db, t, id)["entry"] as Dictionary).has("xp")
-	return false
 
 
 ## `sell_tank` of family [param family] ([method check] allowed it): gold back, the family is erased (XP, upgrades and fees are
@@ -855,7 +814,7 @@ static func upgrade_offers(state: MatchState, db: DataDB, t: TankState) -> Dicti
 	for c: Dictionary in TankConfigs.list(data):
 		var id := str(c["id"])
 		var owned := fam.has_config(id)
-		var entry := _offer("configuration", id, str(c.get("name", id)), _gold_of(c), owned, id == cfg_id,
+		var entry := _offer("configuration", id, str(c.get("name", id)), int(c.get("fee", 0)), owned, id == cfg_id,
 				TankConfigs.is_planned(c), "", "equip_config" if owned else "buy_upgrade")
 		_tree_fields(entry, c)
 		entry["role"] = EconomyRules.norm_role(str(c.get("role", "")))
@@ -865,7 +824,7 @@ static func upgrade_offers(state: MatchState, db: DataDB, t: TankState) -> Dicti
 		var id := str(e["gun"])
 		var owned := fam.has_gun(cfg_id, id)
 		var gun_name := str(db.gun(id).get("name", id))
-		var entry := _offer("gun", id, gun_name, _gold_of(e), owned, id == str(lo["gun"]), false,
+		var entry := _offer("gun", id, gun_name, int(e.get("fee", 0)), owned, id == str(lo["gun"]), false,
 				str(e["requires"]) if e.get("requires") is String else "", "equip_gun" if owned else "buy_upgrade")
 		_tree_fields(entry, e)
 		entry["reason"] = check(state, db, t, str(entry["action"]), "gun", id, -1)
@@ -916,11 +875,6 @@ static func _offer(kind: String, id: String, name: String, price: int, owned: bo
 		requires: String, action: String) -> Dictionary:
 	return {"kind": kind, "id": id, "name": name, "price": price, "owned": owned, "equipped": equipped, "planned": planned,
 			"requires": requires, "action": action, "reason": "", "xp": 0, "fee": 0, "slot": "option", "tag": ""}
-
-
-## The gold an entry costs: its `fee` when it has an `xp` cost, else its `price`.
-static func _gold_of(entry: Dictionary) -> int:
-	return int(entry.get("fee", 0)) if entry.has("xp") else int(entry.get("price", 0))
 
 
 ## Fills `xp`, `fee`, `slot`, `tag` of an offer from the configuration / gun-line entry [param entry].

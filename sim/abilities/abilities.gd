@@ -316,13 +316,6 @@ static func on_shot(state: MatchState, t: TankState, shell: ShellState, events: 
 		end_status(state, t, STATUS_AMBUSH, "fired", events)
 
 
-## Damage of a hit after the target's statuses: Brace scales `partial` results ([param result] = [method Armour.resolve] result).
-static func modify_damage(target: TankState, result: String, damage: int) -> int:
-	if result == "partial" and target.mods.partial_damage_mult != 1.0:
-		return roundi(float(damage) * target.mods.partial_damage_mult)
-	return damage
-
-
 ## After a hit was applied ([param damage] taken by [param target], which is alive when [param survived]): combat timers
 ## of both tanks, ambush breaks on damage, and the blinding of a Vision Port Shot (a `pen` / `partial` hit on a front face,
 ## unless blinded already or immune: `status_resisted`).

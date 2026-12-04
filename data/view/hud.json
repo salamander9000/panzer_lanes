@@ -593,7 +593,7 @@
     "width_px": 1300, "height_px": 760, "y_frac": 0.46, "pad_px": 18,
     "title": "HQ SHOP", "title_size": 28, "gold_text": "Gold %d", "gold_size": 26, "gold_color": [1.0, 0.85, 0.3, 1.0],
     "font_size": 17, "small_size": 14, "tier_size": 16, "tab_height_px": 40, "tab_names": ["Tanks", "Upgrades", "Items"],
-    "cell_w_px": 214, "cell_h_px": 54, "cell_gap_px": 6, "tier_col_px": 120, "row_gap_px": 8, "button_h_px": 52, "button_w_px": 300,
+    "cell_w_px": 214, "cell_h_px": 54, "cell_gap_px": 6, "tier_col_px": 120, "row_gap_px": 8,
     "role_names": {"light": "Light", "medium": "Medium", "heavy": "Heavy", "td": "Tank destroyer", "support": "Support"},
     "hint": "Click to buy or switch. Esc or B closes. You can still drive; shooting is off while the shop is open.",
     "colors": {

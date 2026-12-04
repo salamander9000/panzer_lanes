@@ -49,8 +49,8 @@ extends RefCounted
 ## credit (`tank_destroyed.by`) goes to the owner of the first shell, in id order, that takes hp to 0; wrecks of the
 ## tanks killed this tick appear after the phase, then kill and assist XP is paid (every enemy that damaged the victim,
 ## also with a later shell of the same tick, gets its assist, so the result does not depend on the shell order; damage XP
-## is for the HP actually removed). Abilities hook into each hit ([Abilities]): Brace scales the damage of
-## `partial` hits, ambush breaks on damage, a prepared Vision Port Shot blinds on a pen / partial front hit, a kill clears the
+## is for the HP actually removed). Abilities hook into each hit ([Abilities]): Brace adds ricochet points
+## (before the armour result), ambush breaks on damage, a prepared Vision Port Shot blinds on a pen / partial front hit, a kill clears the
 ## target's statuses.
 ##
 ## **Spawn protection** (B193, [SpawnProtection]): a shell that reaches a spawn protected tank (a hit result of the sweep) is absorbed:
@@ -391,7 +391,7 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 
 
 ## **The one damage path onto a tank** (a direct hit and a splash share it, so no gate exists twice): spawn protection, the armour
-## resolution, Brace ([method Abilities.modify_damage]), hit points, the event, [method Economy.on_hit] (assists, a running repair kit),
+## resolution, hit points, the event, [method Economy.on_hit] (assists, a running repair kit),
 ## ambush break / combat timers ([method Abilities.after_hit]), crew damage XP, and on the killing hit the kill credit, `tank_destroyed` and
 ## [method Abilities.on_death]. Returns the target when this hit took it from alive to 0 hp, else null.
 ## - **Direct** ([param splash_scale] < 0): `shell_hit`; the pen and damage spread draws of the match rng (when the knobs are on);
@@ -401,7 +401,7 @@ static func _apply_hit(shell: ShellState, state: MatchState, rules: SimRules, ev
 ##   applied, 0.0 when none) and, on a ricochet, `cause`: `geometric` (the impact angle, decided by [method Armour.resolve] first) or `chance` (the draw).
 ## - **Splash** ([param splash_scale] >= 0, the share of the shell's base damage, see [method _splash]): `splash_hit` instead, **no rng draw**,
 ##   the plate and angle given by the caller (roof, 0); a protected target takes nothing and nothing is sent; a splash that does 0 damage
-##   (rounded, after Brace) is dropped without event or bookkeeping.
+##   (rounded, after the damage_taken stat item) is dropped without event or bookkeeping.
 ## [param point] = impact point (x, height, z); [param distance] = flight distance (direct) or distance from the impact to the target (splash).
 static func _hit_tank(shell: ShellState, state: MatchState, rules: SimRules, events: Array[SimEvent], target: TankState,
 		part: String, face: String, h_rad: float, point: Vector3, distance: float, splash_scale: float = -1.0) -> TankState:
@@ -439,8 +439,8 @@ static func _hit_tank(shell: ShellState, state: MatchState, rules: SimRules, eve
 			res["result"] = "ricochet"
 			res["damage"] = roundi(base_damage * ar.ricochet_damage_mult * float(res["face_mult"]))
 			ricochet_cause = "chance"
-	var damage: int = Abilities.modify_damage(target, str(res["result"]), int(res["damage"]))   # Brace scales partials
-	if target.def.damage_taken_mult != 1.0:   # stat item `damage_taken` (ADR 0040): after the armour result and the face multiplier, same rounding as Brace
+	var damage: int = int(res["damage"])
+	if target.def.damage_taken_mult != 1.0:   # stat item `damage_taken` (ADR 0040): after the armour result and the face multiplier
 		damage = roundi(float(damage) * target.def.damage_taken_mult)
 	if splash and damage <= 0:
 		return null

@@ -80,7 +80,7 @@ func _setup(l0: Dictionary, l1: Dictionary = {}) -> MatchSetup:
 
 func test_no_loadout_is_the_stock_gun_and_nothing_else() -> void:
 	var d := TankDef.compose(_db, "test_pz", {}, _rules)
-	assert_eq(d.gun.id, "test_gun_a", "upgrades.guns stock: true")
+	assert_eq(d.gun.id, "test_gun_a", "the stock gun of the stock configuration")
 	assert_eq(d.loadout, {"configuration": "stock", "gun": "test_gun_a", "hull": "", "ammo": ""})
 	assert_eq(d.plate("front"), Vector2(80.0, deg_to_rad(15.0)))
 	assert_eq(d.plate("side"), Vector2(30.0, 0.0))
@@ -192,7 +192,7 @@ func test_a_turret_override_on_a_casemate_is_ignored() -> void:
 
 func test_invalid_loadouts_reject_the_setup_with_a_clear_error() -> void:
 	var cases := [
-		[{"gun": "nope"}, "gun 'nope' is not in its upgrades.guns"],
+		[{"gun": "nope"}, "gun 'nope' is not in the guns of configuration 'stock'"],
 		[{"gun": "test_gun_b", "kit": "ghost"}, "loadout key 'kit' is retired (kits and engines were removed by the progression overhaul, ADR 0050"],
 		[{"engine": "test_engine_x"}, "loadout key 'engine' is retired"],
 		[{"turbo": "yes"}, "unknown loadout key 'turbo'"],
@@ -359,19 +359,23 @@ func test_no_configuration_is_the_stock_one_and_its_stock_gun() -> void:
 
 
 func test_a_tank_without_configurations_has_the_implicit_stock_configuration() -> void:
-	var d := TankDef.compose(_db, "test_pz", {}, _rules)
+	# test_jagd has no `configurations`; the implicit `stock` one is its top-level role, abilities and gun (given an E here)
+	var db := _db_with("tanks/germany/test_jagd.json", func(t: Dictionary) -> void: t["abilities"] = {"E": "stabilizer"})
+	var d := TankDef.compose(db, "test_jagd", {}, _rules)
 	assert_eq(d.loadout["configuration"], "stock")
 	assert_eq(d.role, "medium")
 	assert_eq(d.ability_e, "stabilizer", "the tank's top-level abilities.E")
+	assert_eq(d.gun.id, "test_gun_a", "its own gun")
 	assert_eq(TankDef.compose(_db, "test_sherman", {}, _rules).ability_e, "", "no abilities: none")
-	var list := TankConfigs.list(_db.tank("test_pz"))
+	var list := TankConfigs.list(db.tank("test_jagd"))
 	assert_eq(list.size(), 1)
 	assert_eq(list[0]["id"], "stock")
-	assert_eq(TankConfigs.gun_ids(list[0]), PackedStringArray(["test_gun_a", "test_gun_b", "test_gun_heat"]))
-	assert_eq(TankConfigs.list(_db.tank("test_sherman"))[0]["guns"][0]["gun"], "test_gun_b", "no upgrades: just its gun")
-	assert_true(TankConfigs.get_config(_db.tank("test_pz"), "base").is_empty())
-	assert_eq(TankDef.compose(_db, "test_pz", {"configuration": "stock"}, _rules).loadout["configuration"], "stock")
-	# a configuration named "stock" is the same def as no configuration
+	assert_eq(TankConfigs.gun_ids(list[0]), PackedStringArray(["test_gun_a"]))
+	assert_false(list[0].has("price") or (list[0]["guns"][0] as Dictionary).has("price"), "the implicit configuration has no gold price any more")
+	assert_eq(TankConfigs.list(_db.tank("test_sherman"))[0]["guns"][0]["gun"], "test_gun_b", "just its gun")
+	assert_true(TankConfigs.get_config(db.tank("test_jagd"), "base").is_empty())
+	assert_eq(TankDef.compose(db, "test_jagd", {"configuration": "stock"}, _rules).loadout["configuration"], "stock")
+	# test_pz names its one configuration `stock` too: the same def as no configuration
 	var m := Match.new(_db, _setup({"configuration": "stock"}), 1)
 	assert_eq(m.errors, PackedStringArray())
 

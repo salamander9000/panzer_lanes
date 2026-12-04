@@ -2,7 +2,7 @@ class_name TankConfigs
 extends RefCounted
 ## Chassis families and their configurations (ADR 0026, 0028). A tank file is a family; its `configurations` array (see
 ## `data/README.md`) lists the ways to field it. A tank file **without** `configurations` has one implicit
-## configuration, `stock`, built from its top-level `role`, `abilities`, `upgrades.guns` (or just its `gun`) at price 0.
+## configuration, `stock`, built from its top-level `role`, `abilities` and just its `gun` (the stock gun).
 ## Pure static helpers over raw tank dictionaries: the validator ([DataDB]) and [TankDef] share these, so the rules
 ## (what a loadout may name) live in one place.
 
@@ -11,6 +11,8 @@ const IMPLICIT_ID: String = "stock"
 ## Keys of a loadout. `hull` (a hull step id of the family's `hulls`) and `ammo` (a round id of the fitted gun) belong to the upgrade tree
 ## (progression overhaul); "" or absent = hull step 1 / the gun's default round.
 const LOADOUT_KEYS: Array[String] = ["configuration", "gun", "hull", "ammo"]
+## Why a kit / engine key, folder or plan kind is an error (kits and engines are gone; hull steps replaced them): the one text every check uses.
+const RETIRED_KITS_ENGINES: String = "kits and engines were removed by the progression overhaul, ADR 0050; their contents are hull steps"
 ## Loadout keys of the removed kits and engines: reported as retired, not as unknown.
 const RETIRED_KEYS: Array[String] = ["kit", "engine"]
 ## The loadout keys that may be "" (= the default: step 1 / the default round).
@@ -31,15 +33,10 @@ static func list(t: Dictionary) -> Array:
 			if c is Dictionary:
 				out.append(c)
 		return out
-	var guns: Array = []
-	var up: Variant = t.get("upgrades")
-	if up is Dictionary and (up as Dictionary).get("guns") is Array:
-		guns = (up as Dictionary)["guns"]
-	else:
-		guns = [{"gun": str(t.get("gun", "")), "price": 0, "stock": true, "requires": null}]
+	var guns: Array = [{"gun": str(t.get("gun", "")), "stock": true, "requires": null}]
 	var abilities: Variant = t.get("abilities")
 	out.append({
-		"id": IMPLICIT_ID, "name": str(t.get("name", "")), "role": str(t.get("role", "")), "price": 0, "stock": true,
+		"id": IMPLICIT_ID, "name": str(t.get("name", "")), "role": str(t.get("role", "")), "stock": true,
 		"abilities": abilities if abilities is Dictionary else {}, "guns": guns,
 	})
 	return out
@@ -197,8 +194,7 @@ static func family_ids(t: Dictionary, key: String) -> PackedStringArray:
 ## Problems with [param loadout] (`{configuration?, gun?, hull?, ammo?}` ids) for tank data [param t] (empty = fine):
 ## - unknown keys, ids that are not non-empty strings (`hull` and `ammo` may be "" = the default);
 ## - `configuration` must be a built configuration of the tank (absent = the stock one);
-## - `gun` must be in that configuration's `guns` (absent = its stock gun; a tank without `configurations`: its
-##   `upgrades.guns`, else its own `gun`);
+## - `gun` must be in that configuration's `guns` (absent = its stock gun; a tank without `configurations`: its own `gun`);
 ## - `hull` must be a hull step id of the tank's `hulls` (a tank without `hulls` has none to name);
 ## - `ammo` must be a round of the fitted gun: its default round (`default_ammo` of the gun file, from [param guns]: gun id -> gun data; without
 ##   the gun's data only the rounds listed in the entry's `ammo` pass) or one listed in that gun-line entry's `ammo`.
@@ -211,7 +207,7 @@ static func loadout_problems(t: Dictionary, loadout: Dictionary, tank_ids: Packe
 	var out := PackedStringArray()
 	for key: Variant in loadout:
 		if key is String and RETIRED_KEYS.has(key):
-			out.append("loadout key '%s' is retired (kits and engines were removed by the progression overhaul, ADR 0050; their contents are hull steps: use hull=)" % key)
+			out.append("loadout key '%s' is retired (%s: use hull=)" % [key, RETIRED_KITS_ENGINES])
 		elif not (key is String) or not LOADOUT_KEYS.has(key):
 			out.append("unknown loadout key '%s' (only %s)" % [str(key), ", ".join(LOADOUT_KEYS)])
 	var ids_ok: Dictionary = {}
@@ -251,7 +247,7 @@ static func loadout_problems(t: Dictionary, loadout: Dictionary, tank_ids: Packe
 			if explicit:
 				out.append("gun '%s' is not in the guns of configuration '%s'" % [gun, config_id])
 			else:
-				out.append("gun '%s' is not in its upgrades.guns" % gun)
+				out.append("gun '%s' is not the tank's gun (a tank without configurations has only its own gun)" % gun)
 	if ids_ok.has("hull"):
 		var hull_id := str(loadout["hull"])
 		if hulls(t).is_empty():

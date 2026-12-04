@@ -39,8 +39,9 @@ func test_the_switch_is_on_when_a_tank_file_carries_an_xp_cost() -> void:
 	assert_true(_match().state.economy.tank_xp_on, "pz2 has XP entries")
 
 
-## The snapshot without any tank XP cost (no hull steps, no rounds, no `xp` / `fee`: the gun lines keep their gold `price`), so that
-## `EconomyRules.tank_xp_on` is false until a test puts an XP cost back in exactly one place.
+## The snapshot without any tank XP cost (no hull steps, no rounds, no `xp` / `fee`), so that `EconomyRules.tank_xp_on` is false until a test puts
+## an XP cost back in exactly one place. The validator rejects such data (every non-stock entry needs `xp` + `fee`): the test loads it with
+## `snapshot_edited_load` and does not look at the errors, because it only tests the compat gate `EconomyRules.tank_xp_on` (data without any XP).
 func _no_xp(files: Dictionary) -> void:
 	for rel: String in files:
 		if not rel.begins_with("tanks/"):
@@ -58,20 +59,19 @@ func _no_xp(files: Dictionary) -> void:
 
 func test_each_xp_place_switches_it_on() -> void:
 	var rules := func(place: String) -> EconomyRules:
-		var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
+		var db: DataDB = EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
 			_no_xp(files)
 			var d: Dictionary = files["tanks/allies/stuart.json"]
 			match place:
 				"hull":
 					d["hulls"] = [{"id": "h1", "name": "H1", "tag": "real"}, {"id": "h2", "name": "H2", "tag": "real", "xp": 10, "fee": 5}]
-					(d["configurations"][1] as Dictionary).merge({"xp": 10, "fee": 5})   # a tree tank needs XP on every non-stock entry
 				"config":
 					(d["configurations"][1] as Dictionary).merge({"xp": 10, "fee": 5})
 				"gun":
-					(d["configurations"][0]["guns"] as Array).append({"gun": "m2hb_twin", "price": 10, "xp": 10, "fee": 5})
+					(d["configurations"][0]["guns"] as Array).append({"gun": "m2hb_twin", "xp": 10, "fee": 5})
 				"round":
 					(d["configurations"][0]["guns"][0] as Dictionary)["ammo"] = [{"id": "apc", "xp": 10, "fee": 5}]
-		)
+		)["db"]
 		return EconomyRules.from_db(db, 30)
 	assert_false(rules.call("none").tank_xp_on, "no XP cost anywhere")
 	for place in ["hull", "config", "gun", "round"]:

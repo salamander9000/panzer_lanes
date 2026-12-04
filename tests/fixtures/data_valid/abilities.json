@@ -20,8 +20,8 @@
     },
     "brace": {
       "name": "Brace", "slot": "Q", "effect": "buff", "implemented": true, "cooldown_s": 25,
-      "params": {"duration_s": 4, "partial_damage_mult": 0.75},
-      "note": "Heavy Q. Partial penetrations deal less damage; full pens, chips and ricochets are unchanged."
+      "params": {"duration_s": 4, "ricochet_add": 0.25},
+      "note": "Heavy Q. Adds ricochet points on the hits taken while it runs."
     },
     "ambush": {
       "name": "Ambush", "slot": "Q", "effect": "ambush", "implemented": true, "cooldown_s": 28,
@@ -67,11 +67,6 @@
       "name": "HVAP", "slot": "E", "effect": "prepared_shot", "implemented": true, "cooldown_s": 40,
       "params": {"window_s": 10, "charges": 2, "ammo": "apcr"},
       "note": "The next two shells are the gun's apcr ammo; refused 'no_ammo' when the gun has no apcr table (old id apcr_burst)."
-    },
-    "demolition_shot": {
-      "name": "Demolition Shot", "slot": "E", "effect": "prepared_shot", "implemented": true, "cooldown_s": 28,
-      "params": {"window_s": 8, "emplacement_damage_mult": 1.5},
-      "note": "Prepared shot that hits emplacements harder. No emplacements exist yet: the preparation is consumed and does nothing to tanks."
     },
     "smoke_dischargers": {
       "name": "Smoke Dischargers", "slot": "E", "effect": "smoke", "implemented": true, "cooldown_s": 28, "lock_group": "smoke",

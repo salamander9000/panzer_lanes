@@ -57,13 +57,3 @@ static func on_kill(state: MatchState, killer: TankState, target: TankState, eve
 		if id == killer.id or state.tick - int(target.econ.damagers[id]) > window:
 			continue
 		award(state, state.tanks[id], Crew.KIND_ASSIST, events)   # the record holds enemies of the victim only
-
-
-## True when configuration [param config_id] of tank data [param data] has an `xp` cost (an XP entry: its `price` is not gold).
-static func config_has_xp(data: Dictionary, config_id: String) -> bool:
-	return TankConfigs.get_config(data, config_id).has("xp")
-
-
-## True when the gun-line entry of gun [param gun_id] in configuration [param config_id] has an `xp` cost.
-static func gun_has_xp(data: Dictionary, config_id: String, gun_id: String) -> bool:
-	return Shop.gun_entry(data, config_id, gun_id).has("xp")

@@ -159,7 +159,7 @@ func _equip(t: TankState, tank_id: String, loadout: Dictionary, full_hp: bool, e
 	elif t.def.gun != null:
 		t.mag_left = mini(t.mag_left, t.def.gun.mag_rounds)
 	var lo: Dictionary = t.def.loadout.duplicate()
-	for key: String in TankConfigs.OPTIONAL_KEYS:   # hull / ammo only when set: the event of a tank without them reads as it always did
+	for key: String in TankConfigs.OPTIONAL_KEYS:   # hull / ammo only when set: a loadout without them has just `configuration` and `gun`
 		if str(lo.get(key, "")) == "":
 			lo.erase(key)
 	events.append(SimEvent.new(state.tick, &"equipped", {"tank": t.id, "tank_id": tank_id, "loadout": lo, "hp": t.hp, "max_hp": t.max_hp}))
@@ -415,7 +415,7 @@ static func _nth_start(entries: Array, team: int, k: int) -> Dictionary:
 ##    at the muzzle, elevated through the aimed point of [ShellAim], see [Gun.update]); Sprint stops the shot, a prepared
 ##    shot / ambush are consumed / broken after it ([method Abilities.on_shot]);
 ## 5b. (match mode) weapons of wave units and structures fire ([UnitFire]);
-## 6. every shell in id order (new ones too) sweeps its 3D tick segment: hits, damage at once (Brace scales partials; plus
+## 6. every shell in id order (new ones too) sweeps its 3D tick segment: hits, damage at once (plus
 ##    the spread draws of the armour rules, when on), blinding by a Vision Port Shot, kills clear statuses and create wrecks;
 ## 6b. statuses ([method Abilities.step_statuses]): Observe / Ambush break on movement, healing (Repair Aura, Field Repairs),
 ##    expiry and Ambush arming -> active, smoke expiry; then the crew step ([method Crew.step]: XP -> levels, offers; no

@@ -324,7 +324,7 @@ func test_class_by_role_in_a_hit() -> void:
 
 
 func test_a_bounced_hit_deals_no_damage_and_no_kill() -> void:
-	# the result string handed on to Abilities.modify_damage / after_hit is the final one (`ricochet`): nothing is taken, nobody dies
+	# the result string handed on to Abilities.after_hit is the final one (`ricochet`): nothing is taken, nobody dies
 	var m := _match({"medium": 1.0}, 1.0)
 	m.state.tanks[1].hp = 1
 	var s := ShellState.make(0, m.state.tanks[1].pos, 1.0, Vector2(0, -1), 100.0)

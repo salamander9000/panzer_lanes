@@ -1,11 +1,12 @@
 class_name GunDef
 extends RefCounted
-## Typed `data/guns/<id>.json` (degrees -> radians). A gun fires its `default_ammo`, a **round id** (the key of `ammo`; progression
-## overhaul): `ap`, `heat` (the short 75) or `he` (the 105 mm howitzers, ADR 0020 amendment: the damage of a non-pen, see
-## [method Armour.resolve]) today, or a special round such as `ap_tungsten`; **splash** is only for the deployed gun (ADR 0051, [member splash_radius_m]; the damage rules are [method Shells._splash]), a mobile howitzer's shell has none;
-## `apcr` is the round the HVAP E ability reads. Every round has a **kind** (`ap` / `he` / `heat`, [method kind_of]): the armour rules key on the
-## kind, never on the id. Penetration is flat (ADR 0045): one `pen_mm` number per round,
-## the same at every distance (the old distance tables stay in the data as `pen_mm_table_ref`, unused here).
+## Typed `data/guns/<id>.json` (degrees -> radians). A gun fires its loaded round, a **round id** (the key of `ammo`; the `default_ammo` unless the
+## loadout names another): `ap` (most guns) or `he` (the howitzers, ADR 0020 amendment: the damage of a non-pen, see [method Armour.resolve])
+## by default, and extra rounds such as `apcr`, `apds`, `ap_hv` or `heat` that the upgrade tree sells ([member ammo]). Every round has a **kind**
+## (`ap` / `he` / `heat`, [method kind_of]): the armour rules key on the kind, never on the id. `apcr` (kind `ap`) is also the round the HVAP E
+## ability reads. Penetration is flat (ADR 0045): one `pen_mm` number per round, the same at every distance (the old distance tables stay in the
+## data as `pen_mm_table_ref`, unused here). **Splash** exists only for a **deployed** gun (ADR 0051, [member splash_radius_m] from the file's
+## `deployed` block) firing a round of kind `he` ([method Shells._splash]); a mobile gun's shell never splashes (radius 0).
 
 ## The kinds a round can have (what [method Armour.resolve] keys on).
 const KINDS: Array[String] = ["ap", "he", "heat"]

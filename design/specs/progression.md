@@ -60,7 +60,7 @@ family does not own it.
 - Everyone starts in a **tier 0 light tank** (pick one of the side's tier 0 tanks).
 - At the HQ shop you can buy **any tank of an unlocked tier, in any role**. Skipping tiers is allowed.
 - A new tank starts **stock**:
-  - its own default gun, no kit, standard engine;
+  - its own default gun, hull step 1, the default round;
   - full HP, at the HQ.
 - Earlier tanks and their upgrades stay owned; you switch back at the HQ for free, so there is no refund (the old 60 %
   `upgrade_refund` was dropped, [ADR 0036](../decisions/0036-match-economy-and-shop.md)). The crew carries over ([crew_abilities](crew_abilities.md)).
@@ -70,7 +70,7 @@ family does not own it.
 
 ## Upgrades inside a tank
 
-> Replaced: hull steps, XP + fee gun lines and rounds ([progression_overhaul](progression_overhaul.md#steps-1e-1h-tu-flip-data-flip-shop-tree-bots-loadouts-2026-12-03)). The text below is the old path.
+> Replaced: hull steps, XP + fee gun lines and rounds ([progression_overhaul](progression_overhaul.md#steps-1e-1h-tu-flip-data-flip-shop-tree-bots-loadouts-2026-12-03)). The text below is history: kits, engines and gold gun lines were removed from code and data by `cleanup-old-paths`.
 
 Each tank's data lists its upgrade options (`upgrades` in `data/tanks/...`). Their items live in `data/guns/` (guns),
 `data/kits/` (armour kits) and `data/engines/` (engines). All are bought with gold at the HQ.
@@ -294,6 +294,8 @@ Tank price 1500 both. Abilities E (2.1, now per configuration, see 2.1b): pz4g `
 `historical.abilities_note`. Open points: [BUGS](../BUGS.md) B042-B045.
 
 ### Loadouts and tank composition (2.2, ballistics)
+
+> History: the `upgrades.guns` form, kits and engines below were removed by `cleanup-old-paths`; today's composition order and loadout keys are in [progression_overhaul part B](progression_overhaul.md#part-b-composition-and-tree-shop) and [data/README](../../data/README.md).
 
 Code: `sim/core/match_setup.gd`, `match.gd`, `sim/tank/tank_def.gd`; tests `tests/sim/test_loadouts.gd`.
 

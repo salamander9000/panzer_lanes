@@ -27,8 +27,6 @@ var steady_speed_frac: float = 0.0
 var recovery_mult: float = 1.0
 ## True when one of them shortens the recovery (the floor then applies).
 var recovery_boosted: bool = false
-## Legacy Brace (old data with `partial_damage_mult`, the snapshot fixture; the live data no longer has the key): multiplier on the damage of `partial` hits taken.
-var partial_damage_mult: float = 1.0
 ## Own ricochet points from running statuses (fraction, 0.25 = 25 points; Brace: `ricochet_add`); added to the tank's own chance
 ## in [method Armour.own_ricochet] (strongest-of when several statuses set it). 0 = none.
 var ricochet_add: float = 0.0
@@ -63,8 +61,6 @@ static func compute(t: TankState, ar: AbilityRules) -> AbilityMods:
 				m.rev_accel_mult = maxf(m.rev_accel_mult, float(p["rev_accel_mult"]))
 			"brace":
 				m.ricochet_add = maxf(m.ricochet_add, float(p.get("ricochet_add", 0.0)))
-				if p.has("partial_damage_mult"):   # legacy (snapshot data): cleanup with the old paths
-					m.partial_damage_mult = minf(m.partial_damage_mult, float(p["partial_damage_mult"]))
 			"stabilizer", "moving_fire":
 				m.moving_disp_mult = minf(m.moving_disp_mult, float(p["moving_disp_mult"]))
 				m.recovery_mult *= float(p["recovery_mult"])

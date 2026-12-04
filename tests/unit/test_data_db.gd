@@ -123,7 +123,7 @@ func test_accessors_return_the_data() -> void:
 	assert_true(db.has_tank("test_pz") and db.has_gun("test_gun_b") and db.has_map("test_arena"))
 	assert_true(db.has_rules("sim"))
 	assert_eq(db.gun("test_gun_heat")["ammo"]["heat"]["pen_mm"], 110.0)
-	assert_eq(db.tank("test_pz")["upgrades"]["guns"][0]["gun"], "test_gun_a")
+	assert_eq(db.tank("test_pz")["configurations"][0]["guns"][0]["gun"], "test_gun_a")
 	assert_eq(db.roster("germany")["tiers"][2]["families"], [{"id": "test_pz"}, {"id": "test_jagd"}])
 	assert_true(db.has_roster("germany") and db.has_roster("allies"))
 
@@ -149,7 +149,7 @@ func test_dictionaries_are_read_only_recursively() -> void:
 	assert_true(db.map("test_arena")["obstacles"].is_read_only(), "nested array")
 	assert_true(db.map("test_arena")["obstacles"][0].is_read_only(), "dictionary inside an array")
 	assert_true(db.rules("sim").is_read_only())
-	assert_true(db.tank("test_pz")["upgrades"]["guns"][0].is_read_only(), "upgrade entries")
+	assert_true(db.tank("test_pz")["configurations"][0]["guns"][0].is_read_only(), "gun line entries")
 	assert_true(db.roster("germany")["tiers"][2]["families"].is_read_only())
 
 
@@ -308,9 +308,9 @@ func test_nation_must_fit_side() -> void:
 
 
 func test_broken_gun_reference() -> void:
-	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["gun"] = "no_such_gun")
+	var errors := _load_mutated(JAGD, func(d: Dictionary) -> void: d["gun"] = "no_such_gun")
 	assert_eq(errors.size(), 1, str(errors))
-	_assert_error(errors, [PZ + ": gun: unknown gun id 'no_such_gun'"])
+	_assert_error(errors, [JAGD + ": gun: unknown gun id 'no_such_gun'"])
 
 
 func test_casemate_without_gun_arc_is_an_error() -> void:
@@ -852,64 +852,103 @@ func test_ai_difficulty_cross_checks() -> void:
 	_assert_error(errors, ["ai/difficulty.json: brain.idle_aim_m: missing required key"])
 
 
-# --- tier data: tank upgrades ----------------------------------------------------------------------------------
+# --- tier data: the gun line of a configuration (test_pz: one stock configuration, three guns) --------------------------------
+
+const PZ_GUNS := "configurations[0].guns"
+
+
+func _pz_guns(d: Dictionary) -> Array:
+	return d["configurations"][0]["guns"]
+
 
 func test_unknown_upgrade_references() -> void:
-	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][1]["gun"] = "no_such_gun")
-	_assert_error(errors, [PZ + ": upgrades.guns[1].gun: unknown gun id 'no_such_gun'"])
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: _pz_guns(d)[1]["gun"] = "no_such_gun")
+	_assert_error(errors, [PZ + ": %s[1].gun: unknown gun id 'no_such_gun'" % PZ_GUNS])
 
 
 func test_duplicate_upgrade_ids() -> void:
-	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][2]["gun"] = "test_gun_b")
-	_assert_error(errors, [PZ + ": upgrades.guns[2].gun: duplicate gun 'test_gun_b'"])
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: _pz_guns(d)[2]["gun"] = "test_gun_b")
+	_assert_error(errors, [PZ + ": %s[2].gun: duplicate gun 'test_gun_b'" % PZ_GUNS])
 
 
 func test_exactly_one_stock_gun() -> void:
-	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][0]["stock"] = false)
-	_assert_error(errors, [PZ + ": upgrades.guns: needs exactly one entry with stock true, found 0"])
-	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][1]["stock"] = true)
-	_assert_error(errors, [PZ + ": upgrades.guns: needs exactly one entry with stock true, found 2"])
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: _pz_guns(d)[0]["stock"] = false)
+	_assert_error(errors, [PZ + ": %s: needs exactly one entry with stock true, found 0" % PZ_GUNS])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: _pz_guns(d)[1]["stock"] = true)
+	_assert_error(errors, [PZ + ": %s: needs exactly one entry with stock true, found 2" % PZ_GUNS])
 
 
 func test_stock_gun_is_free_and_has_no_requires() -> void:
-	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][0]["price"] = 50)
-	_assert_error(errors, [PZ + ": upgrades.guns[0].price: the stock entry must cost 0"])
-	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][0]["requires"] = "test_gun_b")
-	_assert_error(errors, [PZ + ": upgrades.guns[0].requires: the stock entry must have requires null"])
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: _pz_guns(d)[0]["price"] = 50)
+	_assert_error(errors, [PZ + ": %s[0].price: the stock entry must cost 0" % PZ_GUNS])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: _pz_guns(d)[0]["price"] = 0)
+	assert_eq(errors, PackedStringArray(), "a price of 0 on the stock entry is still allowed (ignored)")
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: _pz_guns(d)[0]["requires"] = "test_gun_b")
+	_assert_error(errors, [PZ + ": %s[0].requires: the stock entry must have requires null" % PZ_GUNS])
 
 
 func test_requires_must_name_an_entry_of_the_same_list() -> void:
-	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][1]["requires"] = "test_gun_zzz")
-	_assert_error(errors, [PZ + ": upgrades.guns[1].requires: 'test_gun_zzz' is not in upgrades.guns"])
-	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][1]["requires"] = 7)
-	_assert_error(errors, [PZ + ": upgrades.guns[1].requires: expected an id or null"])
-	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][1].erase("requires"))
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: _pz_guns(d)[1]["requires"] = "test_gun_zzz")
+	_assert_error(errors, [PZ + ": %s[1].requires: 'test_gun_zzz' is not in %s" % [PZ_GUNS, PZ_GUNS]])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: _pz_guns(d)[1]["requires"] = 7)
+	_assert_error(errors, [PZ + ": %s[1].requires: expected an id or null" % PZ_GUNS])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: _pz_guns(d)[1].erase("requires"))
 	assert_eq(errors, PackedStringArray(), "absent requires means null")
 
 
 func test_requires_cycles_are_errors() -> void:
 	# gun_a is the stock gun (requires must stay null), so the loop is gun_b <-> gun_heat
-	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][1]["requires"] = "test_gun_heat")
-	_assert_error(errors, [PZ + ": upgrades.guns", "requires loop: test_gun_b -> test_gun_heat -> test_gun_b"])
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: _pz_guns(d)[1]["requires"] = "test_gun_heat")
+	_assert_error(errors, [PZ + ": " + PZ_GUNS, "requires loop: test_gun_b -> test_gun_heat -> test_gun_b"])
 	assert_eq(errors.size(), 1, "one error per loop: " + str(errors))
-	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][2]["requires"] = "test_gun_heat")
-	_assert_error(errors, ["upgrades.guns[2].requires", "requires loop: test_gun_heat -> test_gun_heat"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: _pz_guns(d)[2]["requires"] = "test_gun_heat")
+	_assert_error(errors, ["%s[2].requires" % PZ_GUNS, "requires loop: test_gun_heat -> test_gun_heat"])
 
 
-func test_tank_gun_must_be_the_stock_gun_of_its_upgrades() -> void:
+func test_tank_gun_must_be_the_stock_gun_of_its_stock_configuration() -> void:
 	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["gun"] = "test_gun_heat")
-	_assert_error(errors, [PZ + ": gun: 'test_gun_heat' must be the stock gun of upgrades.guns ('test_gun_a')"])
-	errors = _load_mutated(PZ, func(d: Dictionary) -> void:
-		d["upgrades"]["guns"].remove_at(2)
-		d["gun"] = "test_gun_heat")
-	_assert_error(errors, [PZ + ": gun: 'test_gun_heat' is not in upgrades.guns"])
+	_assert_error(errors, [PZ + ": gun: 'test_gun_heat' must be the stock gun of the stock configuration 'stock' ('test_gun_a')"])
 
 
-func test_upgrades_guns_is_required_inside_upgrades() -> void:
-	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"].erase("guns"))
-	_assert_error(errors, [PZ + ": upgrades.guns: missing required key"])
-	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][1]["price"] = -5)
-	_assert_error(errors, [PZ + ": upgrades.guns[1].price: must be >= 0"])
+func test_a_configuration_needs_its_gun_line_and_a_whole_price_if_any() -> void:
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["configurations"][0].erase("guns"))
+	_assert_error(errors, [PZ + ": configurations[0].guns: missing required key"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: _pz_guns(d)[1]["price"] = -5)
+	_assert_error(errors, [PZ + ": %s[1].price: must be >= 0" % PZ_GUNS])
+
+
+func test_the_price_of_a_configuration_or_gun_entry_is_optional_and_ignored() -> void:
+	var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void:
+		_cfg(d, 1)["price"] = 9999
+		_cfg(d, 1)["guns"][1]["price"] = 7777)
+	assert_eq(errors, PackedStringArray(), "a price key on a non-stock entry is accepted and unused")
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 0).erase("price"))
+	assert_eq(errors, PackedStringArray(), "and it need not be there")
+
+
+func test_upgrades_in_a_tank_file_is_retired() -> void:
+	var msg := ": upgrades: retired (gold gun lines were removed by the progression overhaul, ADR 0050; use configurations with xp + fee)"
+	var errors := _load_mutated(JAGD, func(d: Dictionary) -> void:
+		d["upgrades"] = {"guns": [{"gun": "test_gun_a", "price": 0, "stock": true, "requires": null}]})
+	_assert_error(errors, [JAGD + msg])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"] = {})
+	_assert_error(errors, [PZ + msg])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: d["upgrades"] = {"guns": []})
+	_assert_error(errors, [FAMILY + msg])
+
+
+func test_a_non_stock_entry_without_xp_and_fee_is_an_error_for_every_tank() -> void:
+	# test_pz and test_family have no hulls: the rule is not only for tree tanks
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void:
+		_pz_guns(d)[1].erase("xp")
+		_pz_guns(d)[1].erase("fee"))
+	_assert_error(errors, [PZ + ": %s[1]: needs xp and fee (every non-stock entry is unlocked with both)" % PZ_GUNS])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void:
+		_cfg(d, 1).erase("xp")
+		_cfg(d, 1).erase("fee"))
+	_assert_error(errors, [FAMILY + ": configurations[1]: needs xp and fee (every non-stock entry is unlocked with both)"])
+	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["price"] = 300 if _cfg(d, 1).erase("xp") and _cfg(d, 1).erase("fee") else 0)
+	_assert_error(errors, ["configurations[1]: needs xp and fee"])
 
 
 func test_tank_price_is_a_nonnegative_whole_number() -> void:
@@ -922,13 +961,14 @@ func test_tank_price_is_a_nonnegative_whole_number() -> void:
 
 
 func test_abilities_only_know_the_e_slot() -> void:
-	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["abilities"]["Q"] = "something")
-	_assert_error(errors, [PZ + ": abilities.Q: unknown ability slot"])
-	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["abilities"]["E"] = "")
-	_assert_error(errors, [PZ + ": abilities.E: expected a non-empty string"])
-	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["abilities"]["E"] = 3)
-	_assert_error(errors, [PZ + ": abilities.E: expected a non-empty string"])
-	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d.erase("abilities"))
+	# a tank without configurations (the implicit stock one) has its own `abilities`
+	var errors := _load_mutated(JAGD, func(d: Dictionary) -> void: d["abilities"] = {"Q": "something"})
+	_assert_error(errors, [JAGD + ": abilities.Q: unknown ability slot"])
+	errors = _load_mutated(JAGD, func(d: Dictionary) -> void: d["abilities"] = {"E": ""})
+	_assert_error(errors, [JAGD + ": abilities.E: expected a non-empty string"])
+	errors = _load_mutated(JAGD, func(d: Dictionary) -> void: d["abilities"] = {"E": 3})
+	_assert_error(errors, [JAGD + ": abilities.E: expected a non-empty string"])
+	errors = _load_mutated(JAGD, func(d: Dictionary) -> void: d.erase("abilities"))
 	assert_eq(errors, PackedStringArray(), "abilities are optional")
 
 
@@ -966,12 +1006,8 @@ func test_family_fixture_has_every_configuration_key() -> void:
 func test_configurations_move_abilities_and_guns_out_of_the_tank() -> void:
 	var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void: d["abilities"] = {"E": "x"})
 	_assert_error(errors, [FAMILY + ": abilities: moved into configurations", "ADR 0026"])
-	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void:
-		d["upgrades"] = {"guns": [{"gun": "test_gun_a", "price": 0, "stock": true, "requires": null}]})
-	_assert_error(errors, [FAMILY + ": upgrades.guns: moved into configurations", "ADR 0026"])
-	# a tank without configurations still needs upgrades.guns inside upgrades (old rule)
-	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"].erase("guns"))
-	_assert_error(errors, [PZ + ": upgrades.guns: missing required key"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["abilities"] = {"E": "x"})
+	_assert_error(errors, [PZ + ": abilities: moved into configurations", "ADR 0026"])
 
 
 func test_configurations_must_be_an_array_of_objects() -> void:
@@ -1037,7 +1073,7 @@ func test_configuration_gun_line_follows_the_upgrade_list_rules() -> void:
 
 
 func test_configuration_required_keys_and_types() -> void:
-	for key in ["id", "name", "role", "price", "abilities", "guns"]:
+	for key in ["id", "name", "role", "abilities", "guns"]:
 		var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1).erase(key))
 		_assert_error(errors, [FAMILY + ": configurations[1].%s: missing required key" % key])
 	var errors := _load_mutated(FAMILY, func(d: Dictionary) -> void: _cfg(d, 1)["role"] = "scout")
@@ -1140,11 +1176,11 @@ const RETIRED := "retired (kits and engines were removed by the progression over
 
 func test_retired_kit_and_engine_keys_in_a_tank_file_are_errors() -> void:
 	# `upgrades.kits` / `upgrades.engines` (a tank without configurations, and the family-wide form of a configurations tank)
-	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["kits"] = [])
-	_assert_error(errors, [PZ + ": upgrades.kits: " + RETIRED])
-	assert_eq(errors.size(), 1, "one error, not ignored and not doubled: " + str(errors))
-	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["engines"] = [{"engine": "x", "price": 1}])
-	_assert_error(errors, [PZ + ": upgrades.engines: " + RETIRED])
+	var errors := _load_mutated(JAGD, func(d: Dictionary) -> void: d["upgrades"] = {"kits": []})
+	_assert_error(errors, [JAGD + ": upgrades.kits: " + RETIRED])
+	assert_eq(errors.size(), 2, "the kits error and the retired `upgrades` block, nothing else: " + str(errors))
+	errors = _load_mutated(JAGD, func(d: Dictionary) -> void: d["upgrades"] = {"engines": [{"engine": "x", "price": 1}]})
+	_assert_error(errors, [JAGD + ": upgrades.engines: " + RETIRED])
 	errors = _load_mutated(FAMILY, func(d: Dictionary) -> void: d["upgrades"] = {"kits": [], "engines": []})
 	_assert_error(errors, [FAMILY + ": upgrades.kits: " + RETIRED])
 	_assert_error(errors, [FAMILY + ": upgrades.engines: " + RETIRED])
@@ -1882,7 +1918,7 @@ func test_duel_default_loadouts_are_checked_against_the_tank_upgrades() -> void:
 	_assert_error(_load_with_view("duel", d), ["default_loadouts.ghost", "unknown tank id"])
 	d = _fixture_duel()
 	d["default_loadouts"] = {"test_pz": {"gun": "g_nonexistent"}}
-	_assert_error(_load_with_view("duel", d), ["default_loadouts.test_pz", "gun 'g_nonexistent' is not in its upgrades.guns"])
+	_assert_error(_load_with_view("duel", d), ["default_loadouts.test_pz", "gun 'g_nonexistent' is not in the guns of configuration 'stock'"])
 	d["default_loadouts"] = {"test_pz": {"wheels": "x"}}
 	_assert_error(_load_with_view("duel", d), ["unknown loadout key 'wheels'"])
 	d["default_loadouts"] = {"test_sherman": {"gun": "test_gun_b"}}

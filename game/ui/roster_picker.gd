@@ -17,7 +17,7 @@ const _SIDE_ORDER: Array[String] = ["allies", "germany"]
 
 ## Every family of [param side]'s roster in tier then roster order, then the side's tank files the roster does not list (by
 ## tier, id). Entry: `{id, side, tier, name, nation, built, selectable, in_roster, note, configurations}`; `configurations` is
-## `[{id, name, role, price, planned, selectable, e}]` (the shape of [method SandboxSettings.configurations]; for a planned
+## `[{id, name, role, planned, selectable, e}]` (the shape of [method SandboxSettings.configurations]; for a planned
 ## family `e` is the raw E ability id of the roster entry and everything is `planned` / not selectable). A side without a roster
 ## lists just its tank files.
 static func families(db: DataDB, side: String) -> Array[Dictionary]:
@@ -119,7 +119,7 @@ static func _planned_family(db: DataDB, side: String, tier: int, fam: Dictionary
 		var e := str(ab.get("E", ""))
 		configs.append({
 			"id": str((c as Dictionary).get("id", "")), "name": str((c as Dictionary).get("name", (c as Dictionary).get("id", ""))),
-			"role": str((c as Dictionary).get("role", "")), "price": 0, "planned": true, "selectable": false,
+			"role": str((c as Dictionary).get("role", "")), "planned": true, "selectable": false,
 			"e": str(legacy.get(e, e)),
 		})
 	return {

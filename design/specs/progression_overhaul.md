@@ -283,6 +283,8 @@ configuration uses them).
 
 ### Gun line (`configurations[].guns[]`, and the legacy `upgrades.guns[]`) and configurations
 
+(The legacy `upgrades.guns[]` form and gold-priced entries were removed by `cleanup-old-paths`: every non-stock entry needs `xp` + `fee`, `price` is optional and ignored.)
+
 New optional keys on a **gun-line entry** `{gun, price, stock?, requires?}` and on a **built configuration** (a gun
 that changes E, ADR 0026):
 
@@ -997,7 +999,7 @@ Sim only again (`sim/tank`, `sim/combat`, `sim/ai`, `sim/economy`, `sim/core/mat
   `GunDef.round_name(loadout ammo or default)`; bot plans `hull` / `gun` / `ammo` use the same actions (`Shop.check(..., remote: true)` answers `xp` / `gold` / `requires`); sandbox / batch loadouts may
   now carry `hull=` and `ammo=` (`TankConfigs.LOADOUT_KEYS`). **For `tu-content`**: a converted tank keeps `loadout.ammo` ids from its gun file; the E ability HVAP still needs a round with id `apcr` on the
   fitted gun (it is a paid unlock on the 76 / 90 mm: the ability does not check ownership); re-pin `PINNED_HASH` when the data flips.
-- **Still the old path**: kits and engines (their shop kinds, `upgrades.kits` / `engines`, their offers), gold gun lines and gold-priced configurations (entries without `xp`).
+- **Still the old path** (all removed since by [`cleanup-old-paths`](#cleanup-of-the-old-paths-cleanup-old-paths-2026-12-04)): kits and engines (their shop kinds, `upgrades.kits` / `engines`, their offers), gold gun lines and gold-priced configurations (entries without `xp`).
 - **Where a per-seat stat modifier layer (items) fits**: in `compose` right after the hull step and the kit / engine, before `apply_crew`, as a pure function of `(def, modifiers)` applied to the
   freshly composed copy; the modifiers come from the seat (`Match._seats[i]`, like `crew_ranks`) and enter `def_key` only when non-empty (as hull / ammo do), so seats without items still share defs
   and an upgrade makes a new def (`_recompose`) instead of mutating a shared one. Flat then percent then caps are applied to the numbers of the copy (`max_hp`, `plates`, `roof_mm`, `gun.pen_mult` /
@@ -1284,3 +1286,18 @@ A refactor: the code and tests of what the overhaul replaced are removed; live d
   always-empty `kit` / `engine` keys. The `pz4h` sandbox readout no longer prints "Kit: no kit" / "Engine: no engine upgrade".
   `TankConfigs.family_ids` stays: the modeller scripts in `assets/source/tanks/` (`look_shots.gd`, `check_variants.gd`, `check_textures.gd`)
   still call it for kit loops on the removed `data/kits/` (BUGS row).
+- **Gold gun lines** (step 4): `Shop.config_price` / `gun_price` / `gun_entry` / `_gold_of` / `_has_xp_entry`, the gold branches for entries
+  without `xp`, `TankXp.config_has_xp` / `gun_has_xp`, the old-path sums of `Economy` worth (worth = base + `fees_paid` + items), and the
+  `upgrades.guns` form (`TankConfigs.list`, validator) are gone. Every non-stock built configuration / gun-line entry needs `xp` + `fee` on
+  every tank; `upgrades` in a tank file is an error ("retired (gold gun lines were removed ..., use configurations with xp + fee)"). The
+  `price` key on configurations and gun-line entries is optional and never read (live tank files still carry it: B316). `pz4h`, the
+  duel-only tank without configurations, keeps the implicit configuration. **Stays** (not old paths): `EconomyRules.tank_xp_on` and
+  `OwnedFamily.has_tree_state`, so data without any `xp` still plays and hashes as before tank XP.
+- **Old Brace and leftovers** (step 5): `AbilityMods.partial_damage_mult` and `Abilities.modify_damage` (a validator error now:
+  "retired (Brace adds ricochet points since ADR 0050; use ricochet_add)"; `ricochet_add` required), the `demolition_shot` params line,
+  the dead `legacy_ids` entry `apcr_burst` (the `legacy_ids` mechanism stays for the E-ability redesign), the obsolete
+  `--spread-preview=` argument, the stale `GunDef` header and the shop's `button_w_px` / `button_h_px` texts. `Shop.ACTIONS` / `KINDS` went
+  with step 3. **Stays:** the `hvap` E ability and its `apcr` plumbing (abilities are redesigned later), `data/guns/kwk40_l43.json`
+  (research notes, named by the art spec), the one-off converter `tools/progression_convert.py`, the round-level `splash_radius_m` key
+  (validated, not read by the sim: B317).
+

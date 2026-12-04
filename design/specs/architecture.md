@@ -276,7 +276,7 @@ Details and numbers: [tank_combat as built 2.2](tank_combat.md#ballistics-heat-o
   `heat_ricochet_rad`, `face_damage_mult`, `pen_spread_frac`, `damage_spread_frac`. `MapDef.from_dict(id, dict, rules)` now needs the
   rules (default obstacle heights); `ObstacleDef.height_m`.
 - **`MatchSetup.add_seat(team, tank_id, loadout := {})`**, `set_seat_pen_mult(i, f)`; `Match.defs[i]` is the composed `TankDef` of
-  seat i (`TankDef.compose`); `TankDef.plate(face)` (one set, roof included), `roof_mm: float`, `loadout` (`configuration`, `gun`, `kit`, `engine`, plus the upgrade tree's `hull` and `ammo`, "" = default;
+  seat i (`TankDef.compose`); `TankDef.plate(face)` (one set, roof included), `roof_mm: float`, `loadout` (`configuration`, `gun`, and the upgrade tree's `hull` and `ammo`, "" = default; `kit` / `engine` were retired by `cleanup-old-paths`;
   [progression overhaul "As built"](progression_overhaul.md#part-b-composition-and-tree-shop)).
 - **Armour API**: `Armour.resolve(pen, mm, slope, h, base_damage, rules, face, ammo_kind := "ap")`,
   `Armour.expected(gun, distance, tank, face, h, rules, ammo := "")` (no `part` argument any more; "" = the gun's `default_ammo`),

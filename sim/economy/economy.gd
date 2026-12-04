@@ -79,8 +79,7 @@ static func worth_of(state: MatchState, t: TankState) -> int:
 
 
 ## What family [param family_id] owned by [param t] is worth for the **bounty**: the base (the tank's `price`, or `free_tank_price`
-## for a price-0 tier 0 starter) + the gold fees paid on its XP upgrades ([member OwnedFamily.fees_paid]) + the prices of every
-## old-path upgrade owned in it (configurations, guns **without** `xp`; the stock configuration and gun cost 0).
+## for a price-0 tier 0 starter) + the gold fees paid on its XP upgrades ([member OwnedFamily.fees_paid]).
 ## 0 without an economy; just the base when the family is not owned. The tank sale uses [method family_sale_worth] instead.
 static func family_worth(state: MatchState, t: TankState, family_id: String) -> int:
 	return _worth(state, t, family_id, true)
@@ -103,15 +102,7 @@ static func _worth(state: MatchState, t: TankState, family_id: String, free_base
 	var fam := t.econ.family(family_id)
 	if fam == null:
 		return worth
-	worth += fam.fees_paid
-	for id in fam.configs:
-		if not TankXp.config_has_xp(data, id):
-			worth += Shop.config_price(data, id)
-	for key in fam.guns:
-		var parts := key.split("/")
-		if not TankXp.gun_has_xp(data, parts[0], parts[1]):
-			worth += Shop.gun_price(data, parts[0], parts[1])
-	return worth
+	return worth + fam.fees_paid
 
 
 ## The bounty of tank [param t] if it were destroyed now: `bounty_base + bounty_worth_mult * worth` ([method worth_of]), rounded to

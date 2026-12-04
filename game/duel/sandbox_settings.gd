@@ -295,7 +295,7 @@ static func tank_ids(db: DataDB) -> PackedStringArray:
 	return out
 
 
-## The configurations of [param tank_id] in file order: `{id, name, role, price, planned, selectable, e}` (`e` = the E
+## The configurations of [param tank_id] in file order: `{id, name, role, planned, selectable, e}` (`e` = the E
 ## ability id after the `legacy_ids` mapping, "" for none).
 static func configurations(db: DataDB, tank_id: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -308,7 +308,7 @@ static func configurations(db: DataDB, tank_id: String) -> Array[Dictionary]:
 		var planned := TankConfigs.is_planned(c)
 		out.append({
 			"id": str(c.get("id", "")), "name": str(c.get("name", c.get("id", ""))), "role": str(c.get("role", "")),
-			"price": int(c.get("price", 0)), "planned": planned, "selectable": not planned, "e": e,
+			"planned": planned, "selectable": not planned, "e": e,
 		})
 	return out
 

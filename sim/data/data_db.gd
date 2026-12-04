@@ -147,7 +147,7 @@ const _TANK_SCHEMA: Dictionary = {
 	"armour": _ARMOUR_BLOCK,   # one set for hull and turret (ADR 0023); the old hull / turret form is rejected
 	"vision_m?": "pos",
 	"price?": "int0",
-	"upgrades?": {"guns?": "arr"},   # elements: _check_tank_upgrades; guns: required without configurations (retired keys: _check_retired_kit_keys)
+	"upgrades?": "obj",   # retired (gold gun lines, ADR 0050): _check_tank_upgrades reports it
 	"abilities?": "obj",   # keys: _check_tank_upgrades
 	"configurations?": "arr",   # ADR 0026: elements: _check_tank_configurations
 	"hulls?": "arr",   # ADR 0053 hull steps (a "tree tank"): elements: _check_hull_steps
@@ -167,7 +167,11 @@ const _SHAPE_OVERRIDE: Dictionary = {
 ## Configuration keys of the removed kits and engines.
 const _RETIRED_CONFIG_KEYS: Array[String] = ["exclude_kits", "exclude_engines"]
 ## Why a kit / engine key or folder is an error (kits and engines are gone; hull steps replaced them).
-const _RETIRED_KITS_ENGINES: String = "kits and engines were removed by the progression overhaul, ADR 0050; their contents are hull steps"
+const _RETIRED_KITS_ENGINES: String = TankConfigs.RETIRED_KITS_ENGINES
+## Why `partial_damage_mult` in the Brace params is an error.
+const _RETIRED_BRACE: String = "Brace adds ricochet points since ADR 0050; use ricochet_add (fraction, 0.25 = 25 points)"
+## Why `upgrades` / `upgrades.guns` in a tank file is an error (the gun line lives in the configurations, unlocked with xp + fee).
+const _RETIRED_GUN_LINES: String = "gold gun lines were removed by the progression overhaul, ADR 0050; use configurations with xp + fee"
 
 ## A round of a gun's `ammo` (id -> round; ADR 0053): see _check_gun_ammo. ADR 0045: pen_mm = ONE flat number (required
 ## unless the kind is `he`); pen_mm_table_ref = the old distance table (reference only): _check_pen_table.
@@ -224,7 +228,7 @@ const _CONFIG_SCHEMA: Dictionary = {
 	"id": "str",
 	"name": "str",
 	"role": "enum:light|medium|heavy|td|support",
-	"price": "int0",
+	"price?": "int0",   # ignored (the cost is xp + fee); the stock configuration must have 0 if it has one
 	"stock?": "bool",
 	"xp?": "int+",   # ADR 0053 unlock cost (with fee; never on the stock configuration): _check_unlock_keys
 	"fee?": "int0",
@@ -232,7 +236,7 @@ const _CONFIG_SCHEMA: Dictionary = {
 	"tag?": _TAG_SPEC,
 	"reload_mult?": "pos",
 	"abilities": {"E": "str"},
-	"guns": "arr",   # elements: _check_upgrade_list
+	"guns": "arr",   # elements: _check_gun_line
 	"labels?": "strs",   # values: CONFIG_LABELS
 	"model?": "obj",   # _check_model_block
 	"shape?": {
@@ -2505,7 +2509,6 @@ func _check_references() -> void:
 		var gun_id: Variant = _tanks[id].get("gun")
 		if gun_id is String and not _guns.has(gun_id):
 			_err(_tank_files[id], "gun", "unknown gun id '%s' (no guns/%s.json)" % [gun_id, gun_id])
-	_check_upgrade_references()
 	_check_configuration_references()
 	_check_view_references()
 	_check_ability_references()
@@ -3228,10 +3231,12 @@ func _check_sim_rules(d: Dictionary, rel: String) -> void:
 		_err(rel, "ballistics.default_min_elevation_deg", "must be below default_max_elevation_deg")
 
 
-## `upgrades` (the guns list) and `abilities` of a tank; the structure only, references to other files
-## are checked by [method _check_upgrade_references].
+## `abilities` of a tank without `configurations`, and the retired `upgrades` block; the structure only, references to other files
+## are checked by [method _check_configuration_references].
 func _check_tank_upgrades(d: Dictionary, rel: String) -> void:
 	_check_retired_kit_keys(d, rel)
+	if d.has("upgrades"):
+		_err(rel, "upgrades", "retired (%s)" % _RETIRED_GUN_LINES)
 	_check_hull_steps(d, rel)
 	_check_one_upgrade_slot(d, rel)
 	if d.get("configurations") != null:
@@ -3244,20 +3249,6 @@ func _check_tank_upgrades(d: Dictionary, rel: String) -> void:
 				_err(rel, "abilities." + key, "unknown ability slot (only %s)" % ", ".join(ABILITY_KEYS))
 			else:
 				_check_value(abilities[key], "str", rel, "abilities." + key)
-	var upgrades: Variant = d.get("upgrades")
-	if not (upgrades is Dictionary):
-		return
-	var u: Dictionary = upgrades
-	if not u.has("guns"):
-		_err(rel, "upgrades.guns", "missing required key")
-	var gun_ids := _check_upgrade_list(u, "guns", "gun", true, true, rel, "", d.has("hulls"))
-	var gun_id: Variant = d.get("gun")
-	if gun_id is String and _guns.has(gun_id) and u.get("guns") is Array and not gun_ids.has(gun_id):
-		_err(rel, "gun", "'%s' is not in upgrades.guns" % gun_id)
-	elif gun_id is String and _guns.has(gun_id) and u.get("guns") is Array:
-		for e: Variant in u["guns"]:
-			if e is Dictionary and e.get("stock") is bool and e["stock"] and e.get("gun") != gun_id:
-				_err(rel, "gun", "'%s' must be the stock gun of upgrades.guns ('%s'): loadouts start from it (B044)" % [gun_id, e.get("gun")])
 
 
 ## Kits and engines were removed by the progression overhaul (ADR 0050): `upgrades.kits` / `upgrades.engines` and a configuration's
@@ -3277,21 +3268,15 @@ func _check_retired_kit_keys(d: Dictionary, rel: String) -> void:
 						_err(rel, "configurations[%d].%s" % [i, key], "retired (%s)" % _RETIRED_KITS_ENGINES)
 
 
-## One `upgrades.<list_key>` list. Elements: `{<id_key>, price (int >= 0)}`, plus `stock` (bool, guns) and `requires`
-## (id of another entry of the same list, or null / absent). Returns the valid ids. A gun entry may also carry the ADR 0053 keys
-## (`xp`, `fee`, `slot`, `tag`, `ammo`: [method _check_unlock_keys], [method _check_entry_ammo_list]); [param tree] = the tank has hulls.
-func _check_upgrade_list(u: Dictionary, list_key: String, id_key: String, with_stock: bool, with_requires: bool,
-		rel: String, base_path: String = "", tree: bool = false) -> PackedStringArray:
-	var ids := PackedStringArray()
-	var list: Variant = u.get(list_key)
+## The gun line of a built configuration [param c] (`c.guns`, paths `<path>[j]`): each entry `{gun, stock?, requires, xp?, fee?, slot?, tag?, ammo?}` (`price`
+## is ignored; the stock entry must have 0 if it has one), `requires` = the gun of another entry of the line, or null / absent. Cost keys:
+## [method _check_unlock_keys]; `ammo`: [method _check_entry_ammo_list]. Exactly one stock entry, no gun twice, no `requires` loop.
+func _check_gun_line(c: Dictionary, rel: String, base: String) -> void:
+	var list: Variant = c.get("guns")
 	if not (list is Array):
-		return ids   # absent (optional list) or reported by the schema check
-	var base := base_path if base_path != "" else "upgrades." + list_key
-	var schema: Dictionary = {id_key: "str", "price": "int0"}
-	if with_stock:
-		schema["stock?"] = "bool"
-	if id_key == "gun":
-		schema.merge(_GUN_LINE_EXTRA)
+		return   # reported by the schema check
+	var schema: Dictionary = {"gun": "str", "price?": "int0", "stock?": "bool"}
+	schema.merge(_GUN_LINE_EXTRA)
 	var requires: Dictionary = {}   # id -> required id
 	var paths: Dictionary = {}      # id -> element path
 	var stock_count := 0
@@ -3303,37 +3288,35 @@ func _check_upgrade_list(u: Dictionary, list_key: String, id_key: String, with_s
 			continue
 		var e: Dictionary = items[i]
 		_check_obj(e, schema, rel, path)
-		if id_key == "gun":
-			_check_unlock_keys(e, rel, path, with_stock and e.get("stock") is bool and bool(e["stock"]), tree)
-			_check_entry_ammo_list(e, rel, path)
-		var id: Variant = e.get(id_key)
+		var is_stock: bool = e.get("stock") is bool and bool(e["stock"])
+		_check_unlock_keys(e, rel, path, is_stock)
+		_check_entry_ammo_list(e, rel, path)
+		var id: Variant = e.get("gun")
 		var has_id: bool = id is String and id != ""
 		if has_id:
 			if paths.has(id):
-				_err(rel, "%s.%s" % [path, id_key], "duplicate %s '%s' in %s" % [id_key, id, base])
+				_err(rel, path + ".gun", "duplicate gun '%s' in %s" % [id, base])
 			else:
 				paths[id] = path
-				ids.append(id)
 		var req: Variant = e.get("requires")
-		if with_requires and req != null:
+		if req != null:
 			if req is String and req != "":
 				if has_id and not requires.has(id):
 					requires[id] = req
 			else:
 				_err(rel, path + ".requires", "expected an id or null, got %s" % _describe(req))
-		if with_stock and e.get("stock") is bool and e["stock"]:
+		if is_stock:
 			stock_count += 1
 			if _is_num(e.get("price")) and float(e["price"]) != 0.0:
 				_err(rel, path + ".price", "the stock entry must cost 0, got %s" % str(e["price"]))
 			if req != null:
 				_err(rel, path + ".requires", "the stock entry must have requires null")
-	if with_stock and stock_count != 1:
+	if stock_count != 1:
 		_err(rel, base, "needs exactly one entry with stock true, found %d" % stock_count)
 	for id: String in requires:
 		if not paths.has(requires[id]):
 			_err(rel, paths[id] + ".requires", "'%s' is not in %s" % [requires[id], base])
 	_check_requires_cycles(requires, paths, rel)
-	return ids
 
 
 ## `requires` chains (id -> required id, only ids that exist in the list) must not loop; one error per loop.
@@ -3364,15 +3347,12 @@ func _check_requires_cycles(requires: Dictionary, paths: Dictionary, rel: String
 		_err(rel, paths[chain[first]] + ".requires", "requires loop: %s" % " -> ".join(ring))
 
 
-## A tank file with `configurations` (ADR 0026, 0028): `abilities` and `upgrades.guns` live in the configurations. Checks every configuration ([method _check_configuration]), exactly one
+## A tank file with `configurations` (ADR 0026, 0028): `abilities` and the gun line live in the configurations. Checks every configuration ([method _check_configuration]), exactly one
 ## built stock configuration, and that the top-level `role` / `gun` are the stock configuration's (every reader of a tank
 ## file keeps working). Gun ids that exist are checked by the reference pass.
 func _check_tank_configurations(d: Dictionary, rel: String) -> void:
 	if d.has("abilities"):
 		_err(rel, "abilities", "moved into configurations[].abilities (ADR 0026)")
-	var upgrades: Variant = d.get("upgrades")
-	if upgrades is Dictionary and (upgrades as Dictionary).has("guns"):
-		_err(rel, "upgrades.guns", "moved into configurations[].guns (ADR 0026)")
 	var configs: Variant = d["configurations"]
 	if not (configs is Array):
 		return   # reported by the schema check
@@ -3420,7 +3400,7 @@ func _check_tank_configurations(d: Dictionary, rel: String) -> void:
 
 
 ## One built configuration: types and value rules of [constant _CONFIG_SCHEMA], unknown keys, the stock entry costs 0,
-## ability keys, labels, model, the gun line (as the old `upgrades.guns`, paths `configurations[i].guns[j]`), the casemate
+## ability keys, labels, model, the gun line ([method _check_gun_line], paths `configurations[i].guns[j]`), the casemate
 ## arc.
 func _check_configuration(c: Dictionary, rel: String, path: String, tree: bool = false) -> void:
 	_check_obj(c, _CONFIG_SCHEMA, rel, path)
@@ -3449,7 +3429,7 @@ func _check_configuration(c: Dictionary, rel: String, path: String, tree: bool =
 	_check_known_keys(c.get("mobility"), ["speed_mult", "accel_mult", "turn_mult", "traverse_mult"], rel, path + ".mobility")
 	if c.get("casemate") is bool and bool(c["casemate"]) and not c.has("gun_arc_deg"):
 		_err(rel, path + ".gun_arc_deg", "required when casemate is true")
-	_check_upgrade_list(c, "guns", "gun", true, true, rel, path + ".guns", tree)
+	_check_gun_line(c, rel, path + ".guns")
 
 
 # --- tank upgrade trees (ADR 0053, progression_overhaul "Data schema"): hull steps, unlock costs, rounds ----------------
@@ -3565,8 +3545,8 @@ func _check_hull_steps(d: Dictionary, rel: String) -> void:
 		_check_model_block(s.get("model"), rel, path + ".model")
 
 
-## A tank has at most one `slot: "upgrade"`, counted over its built configurations and the gun-line entries of all of them (and the
-## legacy `upgrades.guns`); the error names the first.
+## A tank has at most one `slot: "upgrade"`, counted over its built configurations and the gun-line entries of all of them; the error
+## names the first.
 func _check_one_upgrade_slot(d: Dictionary, rel: String) -> void:
 	var paths: Array[String] = []
 	var configs: Variant = d.get("configurations")
@@ -3579,8 +3559,6 @@ func _check_one_upgrade_slot(d: Dictionary, rel: String) -> void:
 			if c.get("slot") == "upgrade":
 				paths.append(path)
 			paths.append_array(_upgrade_slot_paths(c.get("guns"), path + ".guns"))
-	elif d.get("upgrades") is Dictionary:
-		paths.append_array(_upgrade_slot_paths((d["upgrades"] as Dictionary).get("guns"), "upgrades.guns"))
 	for k in range(1, paths.size()):
 		_err(rel, paths[k] + ".slot", "a tank has at most one 'upgrade' slot (the first is %s.slot)" % paths[0])
 
@@ -3596,9 +3574,9 @@ func _upgrade_slot_paths(list: Variant, base: String) -> Array[String]:
 
 
 ## The cost keys of a gun-line entry or built configuration [param e] (types: the schemas): `xp` and `fee` come together; the
-## stock one has neither (it is fitted on purchase) and its `slot`, if any, is `stock`; any other has a `slot` that is not `stock`,
-## and in a tree tank ([param tree]) both costs.
-func _check_unlock_keys(e: Dictionary, rel: String, path: String, is_stock: bool, tree: bool) -> void:
+## stock one has neither (it is fitted on purchase) and its `slot`, if any, is `stock`; any other has a `slot` that is not `stock`
+## and both costs (every tank, tree or not).
+func _check_unlock_keys(e: Dictionary, rel: String, path: String, is_stock: bool) -> void:
 	var has_xp := e.has("xp")
 	var has_fee := e.has("fee")
 	if has_xp and not has_fee:
@@ -3614,14 +3592,14 @@ func _check_unlock_keys(e: Dictionary, rel: String, path: String, is_stock: bool
 		return
 	if slot is String and slot == "stock":
 		_err(rel, path + ".slot", "'stock' is the slot of the stock entry only (upgrade or option here)")
-	if tree and not has_xp and not has_fee:
-		_err(rel, path, "needs xp and fee (every non-stock entry of a tree tank, a tank with hulls, is unlocked with both)")
+	if not has_xp and not has_fee:
+		_err(rel, path, "needs xp and fee (every non-stock entry is unlocked with both)")
 
 
 ## A configuration's cost keys ([method _check_unlock_keys]) and, in a tree tank, no `armour` / `hp` / `armour_add` / `mobility`
 ## of its own (the hull steps set them: two layers would fight over the plates).
 func _check_tree_config(c: Dictionary, rel: String, path: String, tree: bool) -> void:
-	_check_unlock_keys(c, rel, path, c.get("stock") is bool and bool(c["stock"]), tree)
+	_check_unlock_keys(c, rel, path, c.get("stock") is bool and bool(c["stock"]))
 	if tree:
 		for key: String in ["armour", "hp", "armour_add", "mobility"]:
 			if c.has(key):
@@ -3759,23 +3737,6 @@ func _check_configuration_references() -> void:
 					_err(_tank_files[id], "configurations[%d].guns[%d].gun" % [i, j],
 							"unknown gun id '%s' (no guns/%s.json)" % [ref, ref])
 				_check_entry_ammo_refs(e, _tank_files[id], "configurations[%d].guns[%d]" % [i, j])
-
-
-## The gun ids named by a tank's `upgrades.guns` exist.
-func _check_upgrade_references() -> void:
-	for id: String in _tanks:
-		var upgrades: Variant = _tanks[id].get("upgrades")
-		if not (upgrades is Dictionary):
-			continue
-		var list: Variant = (upgrades as Dictionary).get("guns")
-		if not (list is Array):
-			continue
-		for i in (list as Array).size():
-			var e: Variant = list[i]
-			var ref: Variant = e.get("gun") if e is Dictionary else null
-			if ref is String and not _guns.has(ref):
-				_err(_tank_files[id], "upgrades.guns[%d].gun" % i, "unknown gun id '%s' (no guns/%s.json)" % [ref, ref])
-			_check_entry_ammo_refs(e, _tank_files[id], "upgrades.guns[%d]" % i)
 
 
 ## A roster file (ADR 0026): `tiers` = `{tier, families: [...]}`, tiers 0..5 once each. A family is built
@@ -3942,8 +3903,7 @@ const ABILITY_EFFECTS: Array[String] = ["buff", "smoke", "ambush", "aura", "prep
 const _ABILITY_PARAMS: Dictionary = {
 	"sprint": {"duration_s": "pos", "fwd_rev_speed_mult": "pos", "accel_mult": "pos", "no_fire?": "bool"},
 	"smoke_screen": {"radius_m": "pos", "form_s": "nonneg", "duration_s": "pos", "offset_m?": "float"},
-	"demolition_shot": {"window_s": "pos", "emplacement_damage_mult": "pos"},   # legacy: only the frozen snapshot (tests/fixtures/data_snapshot) still has it (removed from data/ by arty-match)
-	"brace": {"duration_s": "pos", "partial_damage_mult?": "frac", "ricochet_add?": "frac"},   # either or both (ricochet_add: the live effect; partial_damage_mult: legacy, snapshot data); cross-check in _check_abilities_file
+	"brace": {"duration_s": "pos", "ricochet_add": "frac"},   # `partial_damage_mult` is retired (reported in _check_abilities_file)
 	"ambush": {"arm_s": "nonneg", "duration_s": "pos", "first_shot_disp_mult": "pos", "needs_stationary?": "bool"},
 	"repair_aura": {"duration_s": "pos", "radius_m": "pos", "heal_frac_s": "pos", "needs_los?": "bool"},
 	"observe": {"duration_s": "pos", "sight_add_m": "pos", "needs_stationary?": "bool"},
@@ -4054,9 +4014,10 @@ func _check_abilities_file(d: Dictionary, rel: String) -> void:
 				_err(rel, path, "marked implemented but the sim has no implementation for '%s'" % id)
 			elif a.get("params") is Dictionary:
 				var schema: Dictionary = _ABILITY_PARAMS[id]
-				_check_obj(a["params"], schema, rel, path + ".params")
-				if id == "brace" and not (a["params"] as Dictionary).has("ricochet_add") and not (a["params"] as Dictionary).has("partial_damage_mult"):
-					_err(rel, path + ".params", "brace needs ricochet_add (or the legacy partial_damage_mult)")
+				var params: Dictionary = (a["params"] as Dictionary).duplicate()
+				if id == "brace" and params.erase("partial_damage_mult"):
+					_err(rel, path + ".params.partial_damage_mult", "retired (%s)" % _RETIRED_BRACE)
+				_check_obj(params, schema, rel, path + ".params")
 	var role_q: Variant = d.get("role_q")
 	if role_q is Dictionary:
 		for role: String in role_q:

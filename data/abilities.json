@@ -3,7 +3,7 @@
   "source": "estimated",
   "note": "Roadmap 2.4 first guesses (design/proposals/abilities_upgrades.md sections 2-4 and 8, ADR 0021 + 0026), every number to be tuned by batches and play. Q = role ability (role_q), E = the active configuration's (configurations[].abilities.E of the tank file, other spellings mapped through legacy_ids). Cooldowns start at activation; abilities sharing a lock_group share one cooldown. Abilities with implemented false are refused 'not_implemented' until their system exists.",
   "role_q": {"light": "sprint", "medium": "smoke_screen", "heavy": "brace", "td": "ambush", "support": "repair_aura"},
-  "legacy_ids": {"apcr_burst": "hvap"},
+  "legacy_ids": {},
   "unlock_level": {"Q": 1, "E": 3},
   "stationary": {"max_speed_mps": 0.2, "max_turn_dps": 1.0},
   "recovery_mult_floor": 0.40,

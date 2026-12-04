@@ -27,7 +27,7 @@ extends Node3D
 ## pz4g), so `gun=kwk37_l24` alone gives the stock configuration with it; a hull- or ammo-only arg is merged over the entry
 ## ([method SandboxSettings.set_loadout_arg]); the match composes the tank from it ([TankDef.compose]),
 ## so reticle, aim line, outline and range all use the equipped gun (muzzle = the composed barrel length).
-## `--spread-preview=` is obsolete and ignored (the spread band is always drawn, the percent readout shows on Alt; ADR 0048 amendment 2026-12-03); `--aim-at=x,z` fixes the aim point (and the HUD cursor) on a map point in follow camera, `--bloom-deg=N` gives the
+## `--aim-at=x,z` fixes the aim point (and the HUD cursor) on a map point in follow camera, `--bloom-deg=N` gives the
 ## player's gun that much dispersion bloom after the start (screenshots; it decays as usual).
 ## `--player-at=x,z[,heading_deg]` / `--target-at=...` put a tank somewhere else after the start (playtests and screenshots,
 ## e.g. a target behind a low wall; the turret follows the heading; not a rule, a placement like `--ff`). `--demo` drives toward the target (until `demo_gap_m`),
@@ -383,8 +383,6 @@ func _parse_args() -> bool:
 			_place_arg[0] = _parse_place(arg.substr(12))
 		elif arg.begins_with("--target-at="):
 			_place_arg[1] = _parse_place(arg.substr(12))
-		elif arg.begins_with("--spread-preview="):
-			print("--spread-preview is obsolete: the spread band is always drawn (ADR 0048 amendment 2026-12-03); ignored")
 		elif arg.begins_with("--hp-bars="):
 			_set_hp_bars(parse_on_off(arg.substr(10), _hp_bars_on), false)
 		elif arg.begins_with("--threat-cue="):

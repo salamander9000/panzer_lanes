@@ -148,22 +148,23 @@ func test_hulls_are_allowed_on_a_tank_without_configurations() -> void:
 		d["hulls"] = [{"id": "a", "name": "A", "tag": "real"}, {"id": "b", "name": "B", "tag": "invented", "xp": 10, "fee": 0}]))
 
 
-func test_a_tank_without_hulls_may_carry_costs_and_skip_them() -> void:
+func test_a_tank_without_hulls_carries_costs_like_any_other() -> void:
 	_assert_clean(_load_mutated(PZ, func(d: Dictionary) -> void:
-		var line: Array = d["upgrades"]["guns"]
+		var line: Array = d["configurations"][0]["guns"]
 		line[1]["xp"] = 50
 		line[1]["fee"] = 300
 		line[1]["slot"] = "upgrade"
 		line[1]["tag"] = "real"
-		line[0]["slot"] = "stock"), "a non-tree tank may use the keys (checked) but is not forced to")
+		line[0]["slot"] = "stock"), "xp, fee, slot and tag on a tank without hulls")
 
 
-func test_legacy_upgrades_guns_entries_are_checked_too() -> void:
-	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][1]["xp"] = 50)
-	_assert_error(errors, [PZ + ": upgrades.guns[1].fee", "xp and fee come together"])
+func test_gun_line_cost_keys_are_checked_on_a_tank_without_hulls() -> void:
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["configurations"][0]["guns"][1].erase("fee"))
+	_assert_error(errors, [PZ + ": configurations[0].guns[1].fee", "xp and fee come together"])
 	errors = _load_mutated(PZ, func(d: Dictionary) -> void:
-		d["hulls"] = [{"id": "a", "name": "A", "tag": "real"}, {"id": "b", "name": "B", "tag": "real", "xp": 1, "fee": 0}])
-	_assert_error(errors, [PZ + ": upgrades.guns[1]", "needs xp and fee"])
+		d["configurations"][0]["guns"][1].erase("xp")
+		d["configurations"][0]["guns"][1].erase("fee"))
+	_assert_error(errors, [PZ + ": configurations[0].guns[1]", "needs xp and fee"])
 
 
 # --- hull steps ------------------------------------------------------------------------------------------------
@@ -279,19 +280,16 @@ func test_a_gun_entry_tag_is_checked() -> void:
 	_assert_error(_tree(func(d: Dictionary) -> void: _gun_line(d)[1]["tag"] = "legend"), [TREE + ": configurations[0].guns[1].tag", "is not one of real, prototype"])
 
 
-func test_a_tree_tank_non_stock_gun_entry_needs_a_cost() -> void:
+func test_a_non_stock_gun_entry_needs_a_cost() -> void:
 	_assert_error(_tree(func(d: Dictionary) -> void:
 		_gun_line(d)[1].erase("xp")
-		_gun_line(d)[1].erase("fee")), [TREE + ": configurations[0].guns[1]: needs xp and fee", "tree tank"])
-	_assert_clean(_load_mutated(SHERMAN, func(d: Dictionary) -> void:
-		d["upgrades"] = {"guns": [{"gun": "test_gun_b", "price": 0, "stock": true}, {"gun": "test_gun_a", "price": 90}]}),
-		"without hulls a plain entry is fine")
+		_gun_line(d)[1].erase("fee")), [TREE + ": configurations[0].guns[1]: needs xp and fee"])
 
 
-func test_a_tree_tank_non_stock_configuration_needs_a_cost() -> void:
+func test_a_non_stock_configuration_needs_a_cost() -> void:
 	_assert_error(_tree(func(d: Dictionary) -> void:
 		d["configurations"][1].erase("xp")
-		d["configurations"][1].erase("fee")), [TREE + ": configurations[1]: needs xp and fee", "tree tank"])
+		d["configurations"][1].erase("fee")), [TREE + ": configurations[1]: needs xp and fee"])
 
 
 func test_configuration_cost_keys() -> void:
@@ -350,10 +348,10 @@ func test_an_ammo_round_is_listed_once() -> void:
 		[TREE + ": configurations[0].guns[0].ammo[1].id", "duplicate round 'ap_tungsten'"])
 
 
-func test_the_ammo_list_works_on_legacy_upgrades_guns() -> void:
-	_assert_clean(_load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][0]["ammo"] = [{"id": "ap_tungsten", "xp": 5, "fee": 5}]), "a real round of the stock gun")
-	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["upgrades"]["guns"][0]["ammo"] = [{"id": "nope", "xp": 5, "fee": 5}])
-	_assert_error(errors, [PZ + ": upgrades.guns[0].ammo[0].id", "'nope' is not a round of gun 'test_gun_a'"])
+func test_the_ammo_list_works_on_a_tank_without_hulls() -> void:
+	_assert_clean(_load_mutated(PZ, func(d: Dictionary) -> void: d["configurations"][0]["guns"][0]["ammo"] = [{"id": "ap_tungsten", "xp": 5, "fee": 5}]), "a real round of the stock gun")
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["configurations"][0]["guns"][0]["ammo"] = [{"id": "nope", "xp": 5, "fee": 5}])
+	_assert_error(errors, [PZ + ": configurations[0].guns[0].ammo[0].id", "'nope' is not a round of gun 'test_gun_a'"])
 
 
 # --- rounds in a gun file ---------------------------------------------------------------------------------------
@@ -542,9 +540,9 @@ func test_a_tank_has_at_most_one_upgrade_slot() -> void:
 		d["configurations"][1]["guns"].append({"gun": "test_gun_b", "price": 10, "xp": 1, "fee": 1, "slot": "upgrade"}))
 	_assert_error(errors, [TREE + ": configurations[1].guns[1].slot", "at most one 'upgrade' slot", "configurations[0].guns[1].slot"])
 	errors = _load_mutated(PZ, func(d: Dictionary) -> void:
-		d["upgrades"]["guns"][1]["slot"] = "upgrade"
-		d["upgrades"]["guns"][2]["slot"] = "upgrade")
-	_assert_error(errors, [PZ + ": upgrades.guns[2].slot", "at most one 'upgrade' slot", "upgrades.guns[1].slot"])
+		d["configurations"][0]["guns"][1]["slot"] = "upgrade"
+		d["configurations"][0]["guns"][2]["slot"] = "upgrade")
+	_assert_error(errors, [PZ + ": configurations[0].guns[2].slot", "at most one 'upgrade' slot", "configurations[0].guns[1].slot"])
 
 
 func test_an_ammo_unlock_must_name_a_firable_round() -> void:

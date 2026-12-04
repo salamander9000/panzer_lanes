@@ -15,7 +15,6 @@
     "vision_port_shot": {"when": "front_shot", "reload_left_s": 0.5, "front_arc_deg": 40},
     "precision_shot": {"when": "shot_ready", "reload_left_s": 0.5},
     "hvap": {"when": "shot_ready", "reload_left_s": 0.5},
-    "demolition_shot": {"when": "never"},
     "smoke_dischargers": {"when": "retreating", "hp_frac": 0.4},
     "fighting_withdrawal": {"when": "retreating", "hp_frac": 0.5},
     "steady_advance": {"when": "moving_shot", "reload_left_s": 0.5}

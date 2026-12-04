@@ -109,7 +109,7 @@ static func from_db(p_db: DataDB, p_tick_hz: int, sight_scale: float = 1.0) -> E
 
 
 ## True when any tank of [param db] (sorted id order) has an `xp` cost: a hull step, a configuration, a gun-line entry or a round
-## of a gun-line entry's `ammo` list (also the legacy `upgrades.guns` line).
+## of a gun-line entry's `ammo` list.
 static func _any_tank_xp(db: DataDB) -> bool:
 	for id in db.tank_ids():
 		var data := db.tank(id)

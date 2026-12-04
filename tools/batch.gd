@@ -575,7 +575,7 @@ static func _loadout_error(text: String) -> String:
 		if kv.size() != 2 or kv[1].is_empty():
 			return "expected key=id pairs like configuration=long_75,gun=kwk40_l48,hull=ID,ammo=ID, or full / fresh, got '%s'" % part
 		if TankConfigs.RETIRED_KEYS.has(kv[0]):
-			return "key '%s' is retired (kits and engines were removed by the progression overhaul, ADR 0050; their contents are hull steps: use hull=)" % kv[0]
+			return "key '%s' is retired (%s: use hull=)" % [kv[0], TankConfigs.RETIRED_KITS_ENGINES]
 		if not TankConfigs.LOADOUT_KEYS.has(kv[0]):
 			return "unknown key '%s' (%s)" % [kv[0], ", ".join(TankConfigs.LOADOUT_KEYS)]
 		if seen.has(kv[0]):

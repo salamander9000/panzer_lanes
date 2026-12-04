@@ -343,7 +343,11 @@ func test_the_brace_params_need_ricochet_add_and_a_duration() -> void:
 	var brace := func(params: Dictionary) -> Callable:
 		return func(files: Dictionary) -> void: ((files["abilities.json"]["abilities"] as Dictionary)["brace"] as Dictionary)["params"] = params
 	assert_eq(_load(brace.call({"duration_s": 4, "ricochet_add": 0.25})), PackedStringArray(), "the new form")
-	assert_true(_has(_load(brace.call({"duration_s": 4})), "brace needs ricochet_add"))
+	assert_true(_has(_load(brace.call({"duration_s": 4})), "ricochet_add: missing required key"), "ricochet_add is required now")
+	var old := _load(brace.call({"duration_s": 4, "partial_damage_mult": 0.75, "ricochet_add": 0.25}))
+	assert_true(_has(old, "partial_damage_mult: retired (Brace adds ricochet points since ADR 0050; use ricochet_add"), "the old key is retired: " + str(old))
+	assert_eq(old.size(), 1, "one clear error, not also an unknown key: " + str(old))
+	assert_true(_has(_load(brace.call({"duration_s": 4, "partial_damage_mult": 0.75})), "ricochet_add: missing required key"), "the old form alone has no ricochet_add")
 	assert_true(_has(_load(brace.call({"ricochet_add": 0.25})), "duration_s"))
 	assert_true(_has(_load(brace.call({"duration_s": 4, "ricochet_add": 1.5})), "ricochet_add"), "a fraction")
 

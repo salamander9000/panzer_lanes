@@ -150,7 +150,7 @@ static func from_dicts(tank_id: String, t: Dictionary, g: GunDef, rules: SimRule
 
 
 ## The id of the stock gun of tank data [param t]: the stock gun of its stock configuration ([TankConfigs]; for a tank
-## without `configurations` the `upgrades.guns` entry with `stock: true`, else its `gun`).
+## without `configurations` its `gun`).
 static func stock_gun_id(t: Dictionary) -> String:
 	return TankConfigs.stock_gun_id(t, TankConfigs.stock_id(t))
 

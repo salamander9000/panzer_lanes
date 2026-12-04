@@ -78,7 +78,8 @@
       "id": "heavy_turret",
       "name": "Heavy turret",
       "role": "heavy",
-      "price": 300,
+      "xp": 60,
+      "fee": 300,
       "stock": false,
       "abilities": {
         "E": "test_e_heavy"
@@ -92,7 +93,8 @@
         },
         {
           "gun": "test_gun_heat",
-          "price": 100,
+          "xp": 40,
+          "fee": 100,
           "stock": false,
           "requires": "test_gun_b"
         }
@@ -133,7 +135,8 @@
       "id": "casemate",
       "name": "Casemate conversion",
       "role": "td",
-      "price": 400,
+      "xp": 80,
+      "fee": 400,
       "stock": false,
       "abilities": {
         "E": "test_e_td"

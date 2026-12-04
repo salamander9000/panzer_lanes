@@ -414,14 +414,13 @@ the pause menu (second column to the right, "Apply loadouts and restart") share 
 two [`LoadoutPanel`](../../game/ui/loadout_panel.gd) columns (player, opponent) and three switches (abilities on, bot uses abilities,
 pen spread +-N %). Each column: tank (every tank with a data file, allies then germany; `pz4h` / `tiger1` have the implicit `stock`
 configuration), configuration (name, role, E ability; `planned` ones greyed and not selectable), gun (the configuration's `guns`
-line, each option shows the **flat pen** of its default ammo (ADR 0045: one number, no distance; B190 closed: the readout takes the Range option's preset, so a long gun's `range` line and the Eagle Eye `sight +n m` tooltip show the preset's values; the start panel's Range pick and the pause menu's match preset reach the columns through `SandboxPanel.set_range_preset`), damage, reload, shell speed, flat / arcs x gravity), kit (none or
-the family's, minus the configuration's exclusions; option shows armour added and speed / accel mult), engine (speed / accel / turn
-mult), crew level (SpinBox 1..`crew.json max_level`) and a rank SpinBox per implemented skill (max rank 3, the maximum shrinks
-with the points left; the tooltip is the skill's data line), and a readout of the composed tank (role, HP, speed, face armour with the
-kit, gun / kit / engine lines, Q and E with their descriptions and unlock levels from `abilities.json`, the picked skills). The choices
+line, each option shows the **flat pen** of its default ammo (ADR 0045: one number, no distance; B190 closed: the readout takes the Range option's preset, so a long gun's `range` line and the Eagle Eye `sight +n m` tooltip show the preset's values; the start panel's Range pick and the pause menu's match preset reach the columns through `SandboxPanel.set_range_preset`), damage, reload, shell speed, flat / arcs x gravity), (later hull step and round; the kit and engine
+columns were removed by `cleanup-old-paths`), crew level (SpinBox 1..`crew.json max_level`) and a rank SpinBox per implemented skill (max rank 3, the maximum shrinks
+with the points left; the tooltip is the skill's data line), and a readout of the composed tank (role, HP, speed, face armour,
+gun line, Q and E with their descriptions and unlock levels from `abilities.json`, the picked skills). The choices
 live in one [`SandboxSettings`](../../game/duel/sandbox_settings.gd) (pure, no nodes): `defaults(db)` (duel.json tanks and
-`default_loadouts`, `view/sandbox.json`), setters (`set_tank`, `set_configuration` -> stock gun and drops excluded kit / engine,
-`set_gun`, `set_kit`, `set_engine`, `set_level` -> trims ranks, `set_rank` -> capped by level - 1 minus the other ranks;
+`default_loadouts`, `view/sandbox.json`), setters (`set_tank`, `set_configuration` -> stock gun,
+`set_gun`, `set_level` -> trims ranks, `set_rank` -> capped by level - 1 minus the other ranks;
 `set_loadout_arg` = the `--loadout-*` rule) that refuse invalid picks, so a combination the panel can reach always passes
 `TankConfigs.loadout_problems` and `Match.check_setup`; `apply_to_setup(setup, player_team, bot_team)` adds the two seats with
 loadouts and `set_seat_crew`, sets `abilities_enabled` and `crew_xp` (false in the sandbox); `apply_to_match(match)` sets
@@ -496,7 +495,7 @@ Shots: `review/2026-11-30_feedback_view/` (numbered). Tests: `tests/unit/test_fe
   2; cursor dot 2 px), at the 1080p base: readable at 1920x1080 and 3440x1440 (`04a`, `04b`).
 - **Spread preview** (`SpreadPreview`, `hud.json spread_preview`; **band only** since 2026-12-03, [ADR 0048 amendment](../decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md):
   the "Line + %" variant, the pause menu switch "Spread preview: Line + % / Band" and `Hud.spread_mode` are gone; the CLI
-  `--spread-preview=` is still accepted and ignored, so an old `line` gives the band; David 2026-11-30: the earlier A-D variants
+  `--spread-preview=` was removed (cleanup-old-paths, 2026-12-04); David 2026-11-30: the earlier A-D variants
   were dropped). The ground ellipse is drawn with it. **The readout** (three short rows at the cursor,
   ADR 0048 amendment 2026-12-04, David: the one line was too long: pen `PEN 118 %` / damage `DMG 96` / bounce `BOUNCE 12 %`; a partial `74 %` /
   `DMG 31`, `CHIP` / `DMG 6`, `RICOCHET` with nothing below; an empty slot (no bounce chance) keeps its row so the text does not jump;

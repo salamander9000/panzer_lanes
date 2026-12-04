@@ -110,10 +110,18 @@ func test_the_live_data_loads_and_every_tank_e_resolves() -> void:
 			"the Pz IV howitzer deploys (ADR 0051; demo_shot is gone)")
 	assert_false(db.abilities()["legacy_ids"].has("demo_shot"), "the demo_shot spelling is removed with the ability")
 	assert_false(db.abilities()["abilities"].has("demolition_shot"))
+	assert_eq(db.abilities()["legacy_ids"], {}, "no legacy spelling is used any more (apcr_burst is gone); the mechanism stays")
 	assert_eq(TankDef.compose(db, "tiger1", {}, rules).ability_q, "brace")
 
 
 # --- abilities.json --------------------------------------------------------------------------------------------
+
+func test_the_demolition_shot_has_no_implementation_any_more() -> void:
+	var errors := _load_mutated("abilities.json", func(d: Dictionary) -> void:
+		d["abilities"]["demolition_shot"] = {"name": "Demolition Shot", "slot": "E", "effect": "prepared_shot", "implemented": true,
+			"cooldown_s": 28, "params": {"window_s": 8, "emplacement_damage_mult": 1.5}})
+	_assert_error(errors, ["abilities.json", "abilities.demolition_shot", "marked implemented but the sim has no implementation for 'demolition_shot'"])
+
 
 func test_abilities_file_checks() -> void:
 	var errors := _load_mutated("abilities.json", func(d: Dictionary) -> void: d.erase("stationary"))
@@ -142,12 +150,15 @@ func test_abilities_file_checks() -> void:
 
 
 func test_a_tanks_e_must_be_a_known_e_ability() -> void:
-	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["abilities"]["E"] = "test_ability")
-	_assert_error(errors, [PZ, "abilities.E", "unknown ability 'test_ability'"])
-	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["abilities"]["E"] = "sprint")
-	_assert_error(errors, [PZ, "abilities.E", "not an E ability"])
-	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["abilities"]["E"] = "apcr_burst")
-	assert_eq(errors, PackedStringArray(), "a legacy id maps to hvap")
+	var errors := _load_mutated(PZ, func(d: Dictionary) -> void: d["configurations"][0]["abilities"]["E"] = "test_ability")
+	_assert_error(errors, [PZ, "configurations[0].abilities.E", "unknown ability 'test_ability'"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["configurations"][0]["abilities"]["E"] = "sprint")
+	_assert_error(errors, [PZ, "configurations[0].abilities.E", "not an E ability"])
+	errors = _load_mutated(PZ, func(d: Dictionary) -> void: d["configurations"][0]["abilities"]["E"] = "apcr_burst")
+	assert_eq(errors, PackedStringArray(), "a legacy id of the fixture's legacy_ids maps to hvap")
+	# a tank without configurations (the implicit stock one) keeps its own `abilities`
+	errors = _load_mutated("tanks/germany/test_jagd.json", func(d: Dictionary) -> void: d["abilities"] = {"E": "test_ability"})
+	_assert_error(errors, ["test_jagd.json", "abilities.E", "unknown ability 'test_ability'"])
 
 
 func test_every_configurations_e_must_be_a_known_e_ability() -> void:

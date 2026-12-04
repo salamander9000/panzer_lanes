@@ -105,7 +105,7 @@ static func ray(view: MatchState, shooter: TankState, pv: Dictionary, rules: Sim
 ## would fire (a prepared shot's, else the gun's loaded round `default_ammo`, a round id, as [method Gun.update]; the armour rule gets its kind), the target's plate for that face, and
 ## [method Armour.resolve]. [param pv] is [method preview] of [param view] (normally a [method view_state]: an enemy the team
 ## does not see is absent and cannot be hit, ADR 0016). Applied: the target's stat item `damage_taken` ([member TankDef.damage_taken_mult], `damage` is
-## rounded after it). Not applied: Brace and the other ability damage changes ([method Abilities.modify_damage]).
+## rounded after it). Not applied: the ability effects on the hit (Brace's ricochet points are not part of the preview).
 ## Returns `{hit: false}` when the path ends on no tank of the other team (ground, obstacle, nothing), else `{hit: true,
 ## target (tank id), part, face, h, distance, ammo, pen, plate_mm, effective_mm, theta, r, result, damage, face_mult}` ([method
 ## Armour.resolve]'s `result` / `effective_mm` / `theta` / `r` / `damage` / `face_mult`, and `ricochet_chance`: the chance that the shell bounces off a
