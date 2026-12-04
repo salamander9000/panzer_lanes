@@ -1268,7 +1268,7 @@ A refactor: the code and tests of what the overhaul replaced are removed; live d
   retuned data. Every rule test that ran on the old copy runs on it with its declared numbers updated; the snapshot's
   `STAGGER_ON_HASH` / `STAGGER_OFF_HASH` were re-pinned once (code unchanged, data changed). `PINNED_HASH` and `GOLDEN_SPREAD_ZERO_HASH`
   did not move. The `retires with` tags are gone: the rules they named that still exist were moved onto the new path (hull steps, XP + fee
-  gun upgrades, rounds) before the old tests were deleted (2475 -> 2447 test functions, net -28). `tools/progression_convert_test.py` reads its
+  gun upgrades, rounds) before the old tests were deleted (net -28 test functions in this step). `tools/progression_convert_test.py` reads its
   old-format input from `git archive 80c16f0 data`.
 - **Tier timers:** `EconomyRules.tier_unlock_ticks` / `tier_timers`, `Economy.tier_unlocked` / `tier_unlock_in_s`, the `tier_locked` reason,
   `unlock_in_s` in `tank_offers`, the timer branch of `BotShopper.reserve_gold` (the no-timer rule of `timers-off` is now the only rule), the
@@ -1300,4 +1300,11 @@ A refactor: the code and tests of what the overhaul replaced are removed; live d
   with step 3. **Stays:** the `hvap` E ability and its `apcr` plumbing (abilities are redesigned later), `data/guns/kwk40_l43.json`
   (research notes, named by the art spec), the one-off converter `tools/progression_convert.py`, the round-level `splash_radius_m` key
   (validated, not read by the sim: B317).
+- **Proof and counts:** before any change, fixed-seed runs on 62d5982 were recorded (`tools/batch.sh duel` pz4g-m4_75, pz4h-m4_75 with
+  `--jitter on --pairs on`, panther-pershing with `--loadout-a full`, 20 runs each, seed 1; a 2-run 8-minute 3v3 `lanes_02` match;
+  `validate_data.sh`). After each step the same commands ran on the step's code with the start commit's data held fixed (a scratch
+  worktree: the task's code, every data file not changed by the task restored to 62d5982): every match line byte-identical, every duel
+  line identical except the always-empty `loadout_a/b.kit` / `engine` keys, the validator summary without "0 kits, 0 engines";
+  `PINNED_HASH` and `GOLDEN_SPREAD_ZERO_HASH` unchanged throughout. Suite 2460 -> 2440 tests; code lines sim -723 / +240,
+  game -259 / +45.
 

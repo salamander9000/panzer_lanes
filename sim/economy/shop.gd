@@ -40,7 +40,7 @@ extends RefCounted
 ## `unknown` (no such action / kind / thing / slot, which includes the retired `equip_kit` / `equip_engine` actions and `buy_upgrade` kinds `kit` / `engine`; `sell_tank`: no `tank_sell_frac` in the
 ## data or no such family; `hull`: no such step or a tank without hulls; `ammo`: not in the gun's `ammo` list), `wrong_side` (a family of the other side), `planned` (not built yet), `owned` (already owned, already the
 ## equipped one, or a passive item already carried), `not_owned`, `active` (`sell_tank`: the tank you are in), `last` (`sell_tank`: the
-## only owned family; a guard only: unreachable in play, the active family is always owned so `active` answers first), `xp` (an XP entry without enough tank XP; tested right before `gold`), `gold`, `cap` (team
+## only owned family; a guard only: unreachable in play, the active family is always owned so `active` answers first), `xp` (an upgrade without enough tank XP; tested right before `gold`), `gold`, `cap` (team
 ## composition), `requires` (the gun it builds on is not owned; a hull step that is not the next one; a round of a gun that is not owned), `deployed` (artillery mode:
 ## a hull / ammo change of the fitted gun while the tank is deploying, deployed or packing; the tank / gun / configuration changes are refused the same way by
 ## [method Abilities.shop_refusal] in [method Match.step], before everything but `not_match`, `dead` and `out_of_range`), `slots_full`, `empty_slot`. Per action: `buy_upgrade`
@@ -49,7 +49,7 @@ extends RefCounted
 ## not_owned, owned, deployed`.
 ## **Events**: `bought {tank, action, kind, id, price, gold}` (`price` is the gold spent, negative for a sale; `slot` and `count` too then)
 ## on every success, with `{xp, fee, family}` on the tank / upgrade actions (`xp` = tank XP spent, 0 for a gold buy; `fee` = the
-## gold fee of an XP entry, 0 otherwise), then `equipped {tank, tank_id, loadout, hp, max_hp}` when the tank's def changed (sent by
+## gold fee of a `buy_upgrade`, 0 otherwise), then `equipped {tank, tank_id, loadout, hp, max_hp}` when the tank's def changed (sent by
 ## [Match]); `sold {tank, action: "sell_tank", kind: "tank", id, family, gold_gained, gold, xp_lost}` for a tank sale (no `bought`);
 ## `shop_refused {tank, action, kind, id, reason}`.
 ## **Team caps**: the table of `economy.json` for the map's `team_size`; the buyer's own current tank is not counted (it is being
@@ -202,7 +202,7 @@ static func check(state: MatchState, db: DataDB, t: TankState, action: String, k
 	return "unknown"
 
 
-## Gold the action costs: the price for a buy (the **fee** of an XP entry, see [method xp_cost]), 0 for a switch / equip, **minus** the
+## Gold the action costs: the price for a buy (the **fee** of an upgrade, see [method xp_cost]), 0 for a switch / equip, **minus** the
 ## refund for `sell_item` / `sell_tank`, 0 when it is not valid.
 static func price(state: MatchState, db: DataDB, t: TankState, action: String, kind: String, id: String, slot: int = -1) -> int:
 	var r := state.economy
@@ -776,7 +776,7 @@ static func tank_grid(state: MatchState, db: DataDB, t: TankState) -> Array[Dict
 
 ## The upgrades of [param t]'s active family: `{family, name, configuration, configurations, guns, hulls, hull, ammo, tank_xp}`. Every entry is
 ## `{kind, id, name, price, owned, equipped, planned, requires, action, reason, xp, fee, slot, tag}`: `price` is the gold it costs
-## now (the `fee` of an XP entry), `xp` its tank XP cost (0 = a gold entry), `slot` `stock` / `upgrade` / `option` (data, else `stock` for
+## now (the `fee` of an upgrade), `xp` its tank XP cost (0 for a stock entry or a planned configuration), `slot` `stock` / `upgrade` / `option` (data, else `stock` for
 ## a stock entry and `option` for the rest), `tag` the provenance tag ("" if none); the dictionary also has `tank_xp` (the active
 ## family's XP). `action` is what a click sends (`buy_upgrade`, or
 ## the free `equip_*` for an owned one), `reason` its [method check] result (an equipped one says `owned`). `guns` are those of the

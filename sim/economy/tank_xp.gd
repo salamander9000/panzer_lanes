@@ -5,7 +5,7 @@ extends RefCounted
 ## the same events and with the same amounts as crew XP (`data/crew.json xp`: damage per 100 HP removed, kill, assist, wave kill,
 ## depot capture) but is a separate pool: it does not depend on `crew_xp` or the crew level cap and never touches crew XP.
 ##
-## **Only when the data has XP costs** ([member EconomyRules.tank_xp_on]): live data without `xp` keys earns nothing, sends no event
+## **Only when the data has XP costs** ([member EconomyRules.tank_xp_on]): a data dir with no `xp` key anywhere (no non-stock entry; live data always has them) earns nothing, sends no event
 ## and hashes no XP. Every award sends `tank_xp {tank, family, amount, reason, xp}` (`xp` = the family's total after the award).
 ## Needs `crew.json` (its `xp` amounts): no crew rules, no tank XP. Called from [Crew] (damage, kill / assist), [Units] (wave kill) and
 ## [Depots] (capture), next to the crew XP award. Stateless.
