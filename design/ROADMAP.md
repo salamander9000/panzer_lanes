@@ -83,7 +83,7 @@ play check.
 
 **Exit**: David wants to replay a 3v3 skirmish; he knows what to shoot and what to angle.
 
-## Phase 3: match loop vs AI (parked 2026-12-01 as a 5v5; back in play as a 3v3 at the short scale, see Phase 2b and [STATUS](STATUS.md#what-is-left-backlog-suggested-order))
+## Phase 3: match loop vs AI (parked 2026-12-01 as a 5v5; back in play as a 3v3 at the short scale, see Phase 2b and [STATUS](STATUS.md#backlog-suggested-order-after-his-answers))
 
 Spec: [progression](specs/progression.md), [ai_and_balance](specs/ai_and_balance.md).
 

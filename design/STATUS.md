@@ -1,60 +1,49 @@
 # Status
 
-Where the project stands (updated 2026-12-03, wave 1 of arty + progression started). New architect session: read this, then
+Where the project stands (updated 2026-12-04, **architect handover**). New agent: read this, then
 [AGENTS.md](../AGENTS.md), [ROADMAP.md](ROADMAP.md), [WORKFLOW](process/WORKFLOW.md), [GDD](GDD.md) and the
 [ADR index](decisions/README.md). The history of each task is in git (`git log`), in the specs' "As built" sections
 and in [APPROVALS](APPROVALS.md).
 
-**Running (started 2026-12-03, David: "go"):** two features in parallel, no new models for either.
-- **Artillery mode** ([ADR 0051](decisions/0051-artillery-mode-on-howitzer-tanks.md), [spec](specs/artillery.md)): `arty-core` done (A40), `arty-match` done 2026-12-04 (A46: Deploy on all five howitzer tanks, bots leave shelled ground and hunt a revealed gun, [as built](specs/artillery.md#step-2-arty-match-2026-12-04)).
-- **Progression overhaul** ([ADR 0050](decisions/0050-progression-overhaul.md), [spec](specs/progression_overhaul.md#build-order)): `batch-tools` done (step 0 tools; Germany never wins = numbers, [report](reviews/germany_never_wins_2026-12-03/README.md)); `pin-tests` done (rule tests run on the frozen `tests/fixtures/data_snapshot/`, since `cleanup-old-paths` a copy of the new-format data at 62d5982, [as built](specs/progression_overhaul.md#step-10-pin-tests-2026-12-03)).
+**Nothing of this session is running.** Everything below is on `main` (`dafc400` + this handover); no task worktree
+of this session is open, no Godot process is left.
 
-| Wave | Tasks | David plays after it |
+## Handover in short
+
+In two days (2026-12-03 / 04) this session built, on David's "go" and his play feedback, without any new model:
+the **progression overhaul** (ADR 0050: upgrade trees with tank XP, selling, gun power by tier, farm income, stat
+items, ricochet chance), **artillery mode** (ADR 0051), the map **`lanes_03`** (ADR 0055 / 0056) and a row of feedback
+fixes. All features are in; **the numbers are first guesses and visibly off** (see "Balance").
+
+David split the next work (2026-12-04):
+
+| Work | Who | Start here |
 |---|---|---|
-| 1 (running) | `arty-core` (done, A40), `batch-tools` (done: Germany never wins = numbers, B274), `pin-tests` (done); `feedback-1203` (done, A39) (David's play feedback, [ADR 0052](decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md): gold popup outline bug, damage by face 100 / 120 / 150 %, depots do not heal, super waves by paint) | arty mode on the Brummbär in the sandbox; the feedback fixes in a match |
-| 1b (running) | `timers-off` (tier timers out of live data now), `hit-kick` (done: camera kick only from enemy tanks), `lanes-rework` proposal (done, A42: three layouts, [proposal](proposals/map_lanes_rework.md), [ADR 0055](decisions/0055-heal-point-behind-hq-kick-from-tanks-lanes-rework.md)) | no tank timers; then picks a map layout from `review/lanes_rework_2026-12-03/` |
-| 2 | `tu-schema` (done, [Data schema](specs/progression_overhaul.md#data-schema), converter `tools/progression_convert.py`), `timers-off` (done, A41: no tier timers in live data, [as built](specs/progression_overhaul.md#tier-timers-off-in-live-data-timers-off-2026-12-03)) , `tu-sim` (done, sim only: tank XP, hull steps, rounds, XP + fee upgrades, sell tank, [as built](specs/progression_overhaul.md#steps-1b-1d-tu-sim-2026-12-03)) -> `tu-flip` (done, = `tu-view-bots` + `tu-content`) | a 3v3 match with the new shop tree |
-| 2b (running since 2026-12-03 evening) | `tu-flip` (done 2026-12-03, A44: the planned `tu-view-bots` + `tu-content` in one landing: live data on the upgrade trees and draft numbers, shop Upgrades tree, sell, bots buy upgrades, [as built](specs/progression_overhaul.md#steps-1e-1h-tu-flip-data-flip-shop-tree-bots-loadouts-2026-12-03)) and `match-items` (done 2026-12-03, A43: stat items, 6 slots, recipes, the three-level damage-reduction item, shop Items tab, HUD, bots; moved forward for David), side by side; `spread-band` (band-only spread preview) | a 3v3 match with the shop tree and items |
-| 3 | `ricochet-chance` (done 2026-12-04, A45: front bounce chance by class, readouts, bots, Brace +25 points, Deflector plates / Better gunsight optics / Hardened steel / Gun crew drill, [as built](specs/progression_overhaul.md#step-2-ricochet-chance-2026-12-03)), then `arty-match` (done 2026-12-04, A46: the other four howitzer tanks, bot reactions, a camera kick for splash hits) | each |
-| 4 | `cleanup-old-paths` (done 2026-12-04: kits, engines, gold gun lines, tier timer code, old Brace and the `retires with` tests removed, rule-test snapshot renewed at 62d5982, live data plays byte-identical, [as built](specs/progression_overhaul.md#cleanup-of-the-old-paths-cleanup-old-paths-2026-12-04)); `lanes03` (done 2026-12-04, A47: option A built as `lanes_03`) | the new map |
-| 5 | `balance-overhaul` (incl. the arty numbers; vision is a lever too) | when he asks |
-
-Worktrees: `/data/worktrees/pl-<task>/`. Shared files to watch: `sim/data/data_db.gd` (`tu-schema` owns all step 1
-edits), `sim/combat/shells.gd` and `sim/ai/duel_bot.gd` (`ricochet-chance` and `arty-match` land one after the other),
-the gun and tank files (`arty-match` after `tu-content`).
-
-**2026-12-04, David's split of the work:**
-- **Balance: another agent, with David** (not this session). What it needs: targets in
-  [progression_overhaul "Balance targets"](specs/progression_overhaul.md#balance-targets-step-4-the-batch-tool-of-step-0-first);
-  tools `tools/batch.sh duel --jitter on --pairs on [--loadout-a full]` and `match` (XP per tank, gold by source, unspent
-  gold); findings so far: [Germany never wins](reviews/germany_never_wins_2026-12-03/README.md) (B274: wave armoured
-  car, Pz II vs Stuart, German TDs), first numbers after the data flip (B290 stock Pz IV G cannot hurt a Sherman, B291
-  tier 2 at ~12 min, tank XP of the Pz II), B286 (bots barely buy stat items), B280 (artillery siege numbers); vision is
-  a lever too. Live-data hashes (`PINNED_HASH`) are re-pinned by whoever changes the data.
-- **`lanes_03` feedback and the maps: another agent** (A47; open rows B301, B307-B311; proposal
-  [map_lanes_rework](proposals/map_lanes_rework.md), ADR 0055 / 0056).
-- **This session:** `feedback-1204` and `cleanup-old-paths` (ROADMAP 3.18); both leave live numbers and maps alone. `feedback-1204` piece B is in: own shot cues `fire_20` / `fire_37` for the 12.7-40 mm guns (A48 pending, nobody here could listen); piece A is in too: the cursor readout is three rows pen / damage / bounce (notes on A14 / A36, `review/readout_rows_2026-12-04/`). `feedback-1204` done. `cleanup-old-paths` done (refactor, nothing for David to see; live-file note leftovers for the balance task: B315, B316).
+| **Balance** | another agent, with David | section "Balance" below |
+| **`lanes_03` feedback, maps** | another agent | section "Maps" below |
+| Everything else (his answers to the open questions, the backlog) | whoever David asks | "Waiting on David", "Backlog" |
 
 ## Direction (David)
 
 - **Game:** an arcade WW2 tank MOBA. WASD drives the hull, the mouse aims the turret, **manual aiming stays**
   ([ADR 0043](decisions/0043-small-fights-first-fight-fits-the-screen.md)). Germany vs US / UK, tiers 0-5.
 - **Scale:** short range is the game's scale: sight ~50 m, gun ranges 35-50 m by class, **flat penetration**, the
-  default camera fits the sight, so nothing shoots you from off screen
-  ([ADR 0045](decisions/0045-short-range-is-the-game-scale-flat-penetration.md), [0047](decisions/0047-data-at-game-scale-presets-as-multipliers.md)).
-- **Small fights first:** grow one gameplay layer per play check. David rejected the first 5v5 ("whole gameplay is
-  bad"), then liked the 2v2 / 3v3 skirmish and the 3v3 match with light waves ("overall it feels good again").
-- **Screen:** less by default, detail on request ([ADR 0048](decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md));
-  Faction HUD theme is the default ([ADR 0044](decisions/0044-hud-themes-map-table-and-faction.md)).
-- **Look:** painted, weathered, realistic colours at about Steel Division level
-  ([ADR 0010 amendment](decisions/0010-stylised-low-poly-own-builder.md), [0039](decisions/0039-baked-tank-textures.md),
-  [0049](decisions/0049-world-kit-blocking-look-and-fair-view.md)).
-- **Roster:** chassis families per tier; every own-role conversion (StuG, Jagdpanzer IV, Brummbär, M10, M36,
-  Jagdpanther, ...) is its own tank ([ADR 0026](decisions/0026-roster-families-configurations.md) + amendments).
+  default camera fits the sight ([ADR 0045](decisions/0045-short-range-is-the-game-scale-flat-penetration.md),
+  [0047](decisions/0047-data-at-game-scale-presets-as-multipliers.md)). Only a deployed howitzer reaches past sight
+  ([ADR 0016 amendment](decisions/0016-fair-view-vision-range.md)).
+- **Small fights first:** one gameplay layer per play check; 3v3 with light waves is what he plays.
+- **Screen:** less by default, detail on Alt ([ADR 0048](decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md));
+  Faction HUD theme is the default.
+- **Look:** painted, weathered, realistic colours at about Steel Division level. **No new models for now**
+  (2026-12-03): new guns and hulls use stand-ins (B292).
+- **Roster:** chassis families per tier; own-role conversions are their own tanks ([ADR 0026](decisions/0026-roster-families-configurations.md)).
 - **Working rules David set:**
-  - **No balancing while features are being built**; balance is its own task, when he asks.
-  - **Build what he asked for.** Extras the architect adds must be named as extras so he can veto them (a new map
-    he had not asked for was withdrawn).
+  - **No balancing while features are being built**; balance is its own task (now: the other agent).
+  - **Build what he asked for, and read him literally.** Extras must be named as extras so he can veto them. This
+    session hid the cursor readout behind Alt after "spread preview make only band, drop %" and he was angry; when a
+    short instruction can mean two things, ask one question first.
+  - **He wants to see things in the game fast.** Land visible pieces first, groundwork behind them ("why is that not
+    in main"). When he says "I need to see it first", build the first guess and let him play.
   - **Everything he looks at goes in** `/data/panzer_lanes/review/` ([ASSETS](process/ASSETS.md#where-things-go)); tell
     him the exact file to open first.
   - **GPU, CPU, Blender and real-desktop runs at full power any time**; MCPs without confirmation prompts.
@@ -62,145 +51,168 @@ the gun and tank files (`arty-match` after `tu-content`).
   - He plays over **Steam Remote Play** on a 3440x1440 virtual monitor and says what he thinks bluntly; ask before
     redesigning, he wants to "refine ideas first".
 
-## Where we are
-
-**Phase 2b / 3** ([ROADMAP](ROADMAP.md) 3.10-3.12). David played the build below on 2026-12-03 ("I played it") and
-gave no comments on it yet: the approval rows stay pending until he says something. What that build added:
-
-1. HUD round 2 (A36): HP bars only, stats on Alt, bottom cluster with own stats and gold, own damage only, red
-   contour on the aimed target, thin green reload ring, polished Faction theme, a first "you got hit" cue.
-2. Aim leash, wave units passing a blocking tank, crew picks on **C** without timeout (A34). **The leash is not
-   verified over Steam streaming (B213): ask him to check it first; Esc -> "Aim leash" turns it off.**
-3. Baked texture look on every tier 0-2 tank, Pz II turret bin removed (A35).
-4. Six tier 3 tanks with data, models and textures (A37): Tiger I, Panther, Jagdpanther, Comet, Pershing, M36.
-5. World asset kit on every map, baked wave units and structures (A38).
-6. Model guides in `design/process/` (MODEL_GUIDE, TEXTURE_GUIDE, CRITIC_GUIDE, MODEL_BRIEF_TEMPLATE).
-
-How he starts it: `tools/play.sh` or the Steam entry "Panzer Lanes (dev)"; Mode **Match** (defaults 3v3, Lanes 02
-(parallel lanes; Lanes 01 stays selectable), Range Short, Waves Light) or Mode **Skirmish** (2v2 / 3v3, Tier 0-3). **F5** shows fps. Errors show on screen.
-
 ## What exists (on main)
+
+How he starts it: `tools/play.sh` or the Steam entry "Panzer Lanes (dev)"; Mode **Match** (defaults 3v3, **Lanes 02**,
+Range Short, Waves Light; Lanes 03 and Lanes 01 selectable) or Mode **Skirmish** / Sandbox. **F5** shows fps.
 
 | Area | State | Where |
 |------|-------|-------|
-| Design | GDD, 49 ADRs, 8 specs, model / texture / critic guides, proposals | `design/` |
-| Sim | deterministic 30 Hz command sim: ballistic shells, one armour set per tank, sloped hull hit volume, damage curve 100 / 90 / 80 / 70 % + chip, HE floor, flat pen per gun with +-10 % spread, sight 50 m + fog, abilities / statuses / crew (picks wait for the player), magazine guns, families and configurations, no friendly fire, wrecks block movement only, spawn protection | `sim/`, [tank_combat](specs/tank_combat.md#as-built), [architecture](specs/architecture.md#as-built) |
-| Modes | duel / sandbox; **skirmish** NvN without waves (kill score); **match** on lane maps: waves (off / light / normal), depots, bunkers, HQ, respawn growing with time, super waves, HQ fountain, gold, bounty, HQ shop with caps, 2 items | [progression](specs/progression.md#as-built) |
-| Bots | duel brain (cover, arcs, abilities), wave brain (steers round tanks), match brain (lanes, depots, shop plans), skirmish team behaviour; think stagger built but off ([ADR 0046](decisions/0046-bot-think-phase-stagger-and-frame-budget.md)) | `sim/ai/`, [ai_and_balance](specs/ai_and_balance.md#as-built) |
-| Game | start panel (Mode, Map, Teams, Tier, Range, Waves), fair-view camera whose default zoom fits the sight, third-person camera (F2), leashed aim cursor, HUD with themes (Faction default, Map table), spread band + always-on reticle readout (3.16), HP bars + Alt plates, bottom cluster, minimap, shop (B), crew menu (C), F5 fps overlay, textured world | `game/`, [controls_camera](specs/controls_camera.md#as-built) |
-| Data | tiers 0-3, 20 tank families, first-guess numbers, **not balanced**; maps duel_arena, skirmish_01, lanes_01, lanes_02, front_01 (1v1 only) | `data/`, [data/README](../data/README.md) |
-| Art | own Blender builders, reference-driven; every tank has a model with variants and baked textures; 8 wave vehicles, 4 structures and 28 world props baked; CC0 ground textures | `assets/`, [art_style](specs/art_style.md#as-built), [MODEL_GUIDE](process/MODEL_GUIDE.md) |
-| Tools | validate_data, test (~1790 GUT tests), check_doc_links, worktree, shot, play, batch (duel / match / skirmish, `--jobs`), perf_match (headless ticks/s, `--desktop` fps), perf_tanks, texture bake, map generator | `tools/` |
+| Design | GDD, 56 ADRs, 9 specs, model / texture / critic guides, proposals | `design/` |
+| Sim | deterministic 30 Hz command sim: ballistic shells, one armour set per tank, damage curve, **damage by face 100 / 120 / 150 % (roof 115 %)**, HE floor, flat pen with +-10 % spread, **front bounce chance by class**, sight 50 m + fog, abilities / statuses / crew, magazine guns, **artillery mode** (Deploy: high arc to ~100 m, splash, reveal), spawn protection | `sim/`, [tank_combat](specs/tank_combat.md#as-built), [artillery](specs/artillery.md) |
+| Progression | **tiers by gold, no timers**; per tank a tree of hull steps, guns and rounds bought with **tank XP + a gold fee**; sell a tank for 60 %; **stat items** (6 slots, recipes, levels, caps); bounty from worth; depots give income and super waves but **do not heal** | [progression_overhaul](specs/progression_overhaul.md) (rules + "As built" per step), [ADR 0050](decisions/0050-progression-overhaul.md), 0052-0054 |
+| Modes | duel / sandbox; skirmish NvN; match on lane maps: waves, depots, bunkers, HQ (shop, respawn, heal; on `lanes_03` a heal point behind the HQ), super waves in their own paint | [progression](specs/progression.md#as-built) |
+| Bots | duel, wave, match and skirmish brains; buy tanks, upgrades (hull / gun / round policy per role) and items; weigh the bounce chance; never deploy but leave shelled ground and hunt a revealed gun; 3v3 teams split 2 + 1 over the lanes | `sim/ai/`, [ai_and_balance](specs/ai_and_balance.md#as-built) |
+| Game | start panel, fair-view camera (widens for a deployed gun), leashed aim, spread **band** + cursor readout in **three rows (pen / damage / bounce)**, HP bars + Alt plates, shop (Tanks with sell, Upgrades tree, Items), six item slots, tank XP readout, minimap, crew menu (C); camera kick only from tank hits | `game/`, [controls_camera](specs/controls_camera.md#as-built) |
+| Data | tiers 0-3, 20 tank families with trees, 28 guns, stat items; **draft numbers, not balanced**; maps duel_arena, skirmish_01, lanes_01, lanes_02, **lanes_03**, front_01 (1v1 only) | `data/`, [data/README](../data/README.md) |
+| Art / audio | own Blender builders; every tank baked; wave vehicles with a second "super" paint; world kit; shot sounds: `fire_20`, `fire_37` (new), `fire_75`, `fire_88` | `assets/`, [art_style](specs/art_style.md#as-built) |
+| Tools | validate_data, test (2440 GUT tests), check_doc_links, worktree, shot, play, batch (duel with `--jitter` / `--pairs` / `--loadout-a full`; match with XP, gold by source, unspent gold; skirmish), perf_match, map generator (fair skeleton + per-side detail), `progression_convert.py` (history) | `tools/` |
 
-Performance (quiet machine, 3440x1440, before the world kit): 3v3 skirmish 117 fps / 1 % low 91; 3v3 match 89-114 /
-44-81; 5v5 88-111 / 45-69 ([results](reviews/perf_60fps_2026-12-02/README.md)). The world kit adds ~10 % GPU time;
-uncapped fps with it on a quiet machine is not measured.
+Old paths are gone (kits, engines, gold-priced gun lines, tier timers, old Brace): the validator rejects their keys
+with a "retired" message ([as built](specs/progression_overhaul.md#cleanup-of-the-old-paths-cleanup-old-paths-2026-12-04)).
+Rule tests run on the frozen copy `tests/fixtures/data_snapshot/` (data at `62d5982`; **never refresh it from retuned
+data**), so rebalancing live data breaks only `PINNED_HASH` in `tests/sim/test_match_bot.gd`: re-pin it in the same
+commit as the data change, with the reason.
 
 ## Waiting on David
 
-Each row in [APPROVALS](APPROVALS.md) has the first file to open and the questions.
+He has played builds up to the evening of 2026-12-03 and commented in the conversation; **no approval row was signed
+off**. Each row in [APPROVALS](APPROVALS.md) has the first file to open and the questions.
 
-| Row | What | Ask him first |
-|-----|------|---------------|
-| A44 | Progression overhaul in the game: tank XP, Upgrades tree at the HQ, sell tank, bots upgrade (`review/progression_overhaul_2026-12-03/README.md`) | is the tree readable and buying clear; does earning XP in a tank feel right; every number is a first guess (balance waits for him) |
-| A47 | Play `lanes_03` (island chain, option A built; heal point behind the HQ, bots split 2 + 1) | the island web: fun or empty; size and heal trips; denser / more open islands; the global cliff variety (B308); crushable small obstacles, a side objective (A42 questions 5-7) |
-| A46 | Artillery step 2: Deploy on StuG / Pz IV / Sherman / Churchill howitzers, bots leave and hunt (`review/arty_mode_2026-12-03/README.md`) | do the four new carriers feel distinct; is a bot hunting the gun a fair answer; should the tier 3 howitzer options (Panther 105, Pershing 105, Comet 95) deploy too |
-| A40 | Artillery mode on the Brummbär (deploy, shell, reveal, camera at 100 m) | is the 100 m view readable; do the deploy / reload / flight times feel right; does the reveal give the victim a fair answer |
-| A39 | Play feedback fixes (popup, face damage, no depot heal, super paint) | do super units read in play without the ring (US M3 / T48 quietest) |
-| A34 | Aim leash, creeps pass tanks, crew menu on C | does the leash work over the stream; is +10 % right |
-| A36 | HUD round 2 | hit cue (flash, kick, sound levels: nobody has heard them), Alt plate, bounty only on Alt |
-| A35 | Textures on all tier 0-2 tanks | early German tanks panzer grey or Dunkelgelb; British SCC 2; camo on / off; weathering strength |
-| A37 | Tier 3 tanks | Comet colour, M36 muzzle brake, Tiger camo, the data notes (Comet front, PaK 43) |
-| A38 | World kit, baked creeps and bunkers | fog darker over the textured ground, roof colours, the fade around tanks, slab cliffs |
-| A21-A23 | Tier 0-2 model looks (shapes) | mostly covered by A35; their listed look questions are still open |
-| A30 | `lanes_02` map (built by the other session) | not ours |
+| Row | What | First file in `review/` |
+|-----|------|------|
+| A48 | Small-gun shot sounds (nobody here could listen): level, 37 mm pitch, the tail cut to 1.2 s, MG half-track too? | `small_gun_sounds_2026-12-04/01_listen.html` |
+| A47 | Play `lanes_03` | `lanes03_2026-12-03/README.md` |
+| A46 / A40 | Artillery mode, five carriers, bot reactions | `arty_mode_2026-12-03/README.md` |
+| A45 | Ricochet chance, Brace, ricochet items | `ricochet_2026-12-03/README.md` |
+| A44 | Upgrade tree, tank XP, selling | `progression_overhaul_2026-12-03/README.md` |
+| A43 | Stat items | `items_2026-12-03/README.md` |
+| A41 | No tier timers | `timers_off_2026-12-03/` |
+| A39 | Feedback fixes of 2026-12-03 (popup, face damage, depots, super paint) | `feedback_2026-12-03/README.md` |
+| A14 / A36 | Readout rows (2026-12-04), spread band, hit kick only from tanks: dated notes on the rows | `readout_rows_2026-12-04/`, `spread_band_2026-12-03/` |
+| A34-A38, A21-A23 | Older: aim leash over the stream (B213), HUD round 2, textures, tier 3 looks, world kit | see the rows |
 
-**Open decisions:**
-- **Items:** decided as part of the progression overhaul ([ADR 0050](decisions/0050-progression-overhaul.md); 0040 accepted with changes).
-- [QUESTIONS](QUESTIONS.md): Q1 asymmetry model, Q3 fog / spotting, Q4 tank XP for upgrades (parked until he has played more).
-- Kept "for testing" by David: the Waves option, spawn protection. Left as they are for now: bot matches not ending
-  (B202), the lanes_01 drive time ("maybe we will do the map even bigger").
-- Third-person camera (F2): works, he has not said whether to keep it.
-- **Sight by role** ([IDEAS](IDEAS.md)): parked by David 2026-12-03 ("later"); he keeps vision as a balance lever
-  instead of only penetration / armour numbers.
-- **Order changed for David (2026-12-03, "why is that not in main"):** visible pieces first: tier timers off now;
-  `match-items` starts when `tu-sim` is done (beside the shop tree), the two ricochet items follow with
-  `ricochet-chance`.
-- **`lanes_02` is ours now:** David asked this session to rework the parallel-lanes map (ADR 0055).
-- **E abilities:** the Stabilizer "is weak" and is to be replaced by an immobilising / blinding / slowing shot (David
-  2026-12-03); E per role is open ([progression_overhaul §7](specs/progression_overhaul.md#7-abilities)).
+**Questions he has not answered** (asked in the conversation; ask again when the topic comes up, do not decide):
+1. **Tier 3 howitzer options** (Panther 105, Pershing 105, Comet 95): should they deploy too? Today mobile only.
+2. **Bots vs artillery:** a light / medium bot hunts instead of leaving (hunt comes first). The order he wants?
+3. **Enemy Alt plate** shows *your* bounce chance against its front, not its class number. Right one?
+4. **Brace** no longer reduces splash, so it does nothing against artillery. Fine?
+5. **Bounce chance** is not shown in the armour outline / threat cue (B296); an enemy's Brace has no cue on the tank
+   (B297). Wanted?
+6. **Items:** each item held once; a combined item stacks with its own components bought again; Spall liner prices
+   (400 / +700 / +1000) are the architect's.
+7. **US super wave paint:** keep darker olive with brown / black, or earth yellow + black
+   (`feedback_2026-12-03/04_super_paint_candidates.jpg` row B)? A half-track MG now chips 1 HP on a tank's rear.
+8. **Cursor readout:** the grey `clear N %` line is a small fourth line: keep or drop?
+9. **Artillery feel** (A40): the 100 m view, deploy / reload / flight times, is the reveal a fair answer.
+10. **Shop panel** fills ~55 % of the ultrawide (B295): bigger?
+11. [QUESTIONS](QUESTIONS.md): Q1 asymmetry model, Q3 fog / spotting. Third-person camera (F2): keep?
 
-## What is left (backlog, suggested order)
+**Decided, to build later:** sight by role is parked, vision stays a balance lever ([IDEAS](IDEAS.md)); the Stabilizer
+"is weak" and E abilities are to be redone as immobilising / blinding / slowing shots
+([progression_overhaul §7](specs/progression_overhaul.md#7-abilities)); dedicated SPG tanks (Wespe, Hummel, Priest,
+Sexton) when models are built again (ADR 0051).
 
-1. **His feedback on the build he played 2026-12-03** (list above), when he gives it: one fix round, as before.
-1a. **Artillery mode**: `arty-core` done (A40), `arty-match` done (A46); next only the balance pass and his answers.
-1b. **Progression overhaul** (running, see the top) (David 2026-12-03, [ADR 0050](decisions/0050-progression-overhaul.md), ready to build:
-   [progression_overhaul](specs/progression_overhaul.md) with draft numbers, build order steps 0-4 and tests; David's
-   page `review/progression_overhaul_2026-12-03/01_techtree.html`; baseline in
-   [progression_baseline_2026-12-03](reviews/progression_baseline_2026-12-03/README.md)). Step 0 absorbs item 2 below,
-   step 3 is item 6, step 4 is item 3. Every number in it is a first guess for balancing.
-2. **Why Germany never wins:** answered 2026-12-03 (`batch-tools`, [report](reviews/germany_never_wins_2026-12-03/README.md)): numbers, not a bug. No seat,
-   team-index, tick-order or map-side bias; the gap comes from the wave armoured car (Sd.Kfz. 222 vs M8), tier 0
-   Pz II vs Stuart and the tier 3 / German TD trades (B274, for step 4 `balance-overhaul`). Bot findings: 3v3 teams
-   use one lane (B275, options there), lanes_02 stuck spot (B277).
-3. **Balance pass** (ROADMAP 3.8), when David asks: duels inside each tier, upgraded tier N vs stock N+1, B103
-   (Churchill front), Comet front, Jagdpanther gun, gold pacing (B123), early snowball (B172), B058 / B100.
-4. **Match loop at the short scale:** bot matches do not end with light waves (B202; options listed there); recheck
-   respawn growth, super waves and the fountain at this scale; `front_01` seats one tank per team (B262).
-5. **Maps** (David: "need a lot of work", later): layout, size, cliffs that read as slabs (B259), house heights.
-6. **Items** after his ADR 0040 review: 6 slots (the HUD has 4), stat modifiers, recipes, bots buying.
-7. **HQ shop layout** in the new HUD (it only got the skin; B126).
-8. **Effects and sound pass** (David: hits and kills need satisfaction, explosions, better sounds). Audio is being
-   worked on by the other session (see below): coordinate before touching it.
-9. **Performance:** late-match 1 % low (B208, ~0.5-1 day), fps with the world kit on a quiet machine, sim on a
-   worker thread only if needed (B209), fog colour (B260).
-10. **Controls:** leash over the stream (B213), leash after F2 (B214), wave / leash follow-ups (B215), third-person
-    camera clipping (B182).
-11. **Art leftovers:** Balkenkreuz with closed arm ends on the German tank textures (B227, needs a re-bake), British
-    track ends and near-black wrecks, camo patterns on small tanks, gun variants hard to tell apart at the game
-    camera, the Pz IV 10.5 cm turret model (B065), atlas space (B171), HUD polish rows (B228-B231, B194-B199).
-12. **Model tooling** proposals P1-P7 in [MODEL_GUIDE §8](process/MODEL_GUIDE.md) (one-command round, measurement
-    export, scaffold, shared builder module).
-13. **Content:** tier 3 leftovers (Panther 105, Bergepanther, Pershing engineer, Avenger, Tiger preset); support
-    builds (ROADMAP 3.5) with the engineer / M32 / Scorpion configurations; tiers 4-5 (4.1); call-ins (4.3);
-    LAN (Phase 6).
-14. **Housekeeping:** [BUGS](BUGS.md) has ~200 open rows, almost all S4 (art, UI, tools): a triage pass would help.
-    Open S2: B103, B193 (spawn camping, check after spawn protection), B202, B213.
+## Balance (the other agent)
+
+- **Targets:** [progression_overhaul "Balance targets"](specs/progression_overhaul.md#balance-targets-step-4-the-batch-tool-of-step-0-first)
+  (all first guesses). Draft numbers and where they came from: the spec's "Draft numbers"; the live data is the truth.
+- **Tools:** `tools/batch.sh duel --a X --b Y --jitter on --pairs on --runs 100 [--loadout-a full]` (win share with a
+  95 % interval, result by face, ricochet by cause); `tools/batch.sh match --map lanes_03 --bots 3v3 --waves light
+  --range short --minutes 20 --runs 12 --jobs 2` (tier times, XP per tank, gold by source, unspent gold, splash
+  counted). Use `lanes_03` for match batches: bot matches end there (9 of 12), on `lanes_01` / `lanes_02` mostly not
+  (B202).
+- **What the first batches showed** (nothing was tuned):
+  - **Germany never wins** = numbers, not a bug ([report](reviews/germany_never_wins_2026-12-03/README.md), B274): the
+    wave armoured car (Sd.Kfz. 222 pen 26 / damage 20 vs M8 48 / 40), Pz II vs Stuart at tier 0 (0 of 100), German
+    TDs and tier 3 trades. Allies won all 9 decided bot matches on `lanes_03`.
+  - **After the data flip** (B290, B291): the stock Pz IV G (short 7.5 cm HE) wins 0 % against a fresh Sherman; tier 2
+    at ~12.4 min (target 8-9), tier 3 reached by 5 of 36 seats; the Pz II earns 5.4 tank XP / min vs the Stuart's 22;
+    gold is 51 % waves + kills, a third depots, 16 % passive; ~970 gold unspent at minute 20; fresh Panther beats
+    fresh Pershing 100 %, full Panther loses 88 %; Tiger vs Churchill stalls; full vs fresh of one tank is 100 %.
+  - **Ricochet chance** met its target (heavies ~19 % of front hits, no fight more than 1.14x longer).
+  - **Bots and items** (B286): with the reserve rule on, bots buy almost no stat items; without it 6 of 24 never
+    reach tier 2. **Artillery siege numbers** B280. **B103** Churchill front. Bot item plans lack the ricochet items
+    (B298).
+- **Levers David named:** penetration / armour, and **vision** ("when we do not want to play with penetration / armour
+  numbers, we can adjust vision").
+- **Data rules now:** never re-add `tier_unlock_min`, kits / engines, `upgrades` or gold-only gun entries (validator
+  errors). Leftovers in live files for whoever edits them: stale notes (B315), the unread `price` keys (B316),
+  muzzle lengths the schema cannot express per gun (B293).
+
+## Maps (the other agent)
+
+- **`lanes_03`** = option A of [map_lanes_rework](proposals/map_lanes_rework.md) (island chain, 770 x 380 m, heal
+  point 50 m behind the HQ, fair mirrored skeleton with per-side detail: [ADR 0055](decisions/0055-heal-point-behind-hq-kick-from-tanks-lanes-rework.md),
+  [0056](decisions/0056-fair-mirrored-skeleton-per-side-map-detail.md)). Built from `tools/maps/` with a fairness check.
+  `lanes_02` is still the Match default; David has not said to switch.
+- **His open questions after playing** (A47, A42 questions 2-8): islands denser or more open, size and heal trips,
+  crushable small obstacles, a side objective, default map.
+- **Open rows:** B301 bots stuck at the HQ stems (~5 per match), B307 stutter when a wave spawns, B308 every island has
+  the same rock look (the fix is a global cliff setting: his call), B309 dark void past the map edge, B310 heal ring
+  looks like the HQ ring, B311 own tanks wedge each other in a lane, B304 bot artillery reactions leftovers.
+- Options B and C of the proposal are kept as candidates in `design/proposals/`.
+
+## Backlog (suggested order, after his answers)
+
+1. **Fix round on what he says after playing** the overhaul, items, artillery and `lanes_03`.
+2. **UI leftovers of the new features:** shop panel size and polish (B295), item slots while dead / refusal toast /
+   clipped labels (B287-B289), the DEPLOYED tag over a depot label (B305), a deployed casemate fires while still
+   pivoting (B303), `--loadout-player` in a match only works for the Pz IV (B302), the readout's last fix round was
+   not looked at on screen (B313).
+3. **E abilities redesign** (David: Stabilizer weak; crippling / blinding / slowing shots; E per role).
+4. **Model stand-ins** (B292: 15 guns, 5 hull steps, the Luchs tungsten 2 cm; B065 Pz IV 105 turret) when models are
+   allowed again; modeller scripts still loop over kits (B314).
+5. **Match loop:** B202 on the older maps, respawn growth / super waves / fountain at this scale, `front_01` seats
+   (B262), spawn camping (B193).
+6. **Effects and sound pass** (David: hits and kills need satisfaction). The audio session's research is in its
+   worktrees; no voice cap on shot cues (B312); the splash camera kick was never seen in play (B306).
+7. **Performance:** late-match 1 % low (B208), wave-spawn stutter on `lanes_03` (B307), fps on a quiet machine.
+8. **Controls:** leash over the stream (B213), leash after F2 (B214), third-person camera (B182).
+9. **Art leftovers:** Balkenkreuz arm ends (B227), super paint rows B270-B272, HUD polish rows.
+10. **Content:** support builds (ROADMAP 3.5), tier 3 extras, tiers 4-5 (four planned tanks lost their E with
+    Demolition shot), call-ins (4.3; reuse the splash path), SPG tanks, LAN (Phase 6).
+11. **Housekeeping:** [BUGS](BUGS.md) has ~240 open rows, almost all S3 / S4: a triage pass would help. Open S2: B103,
+    B193, B202, B213. The duel scene loads `res://data` itself (B268).
 
 ## Not ours / leave alone
 
-**Another session** (David with a different agent) works in parallel on **audio** and on the **`lanes_02`** map:
-- Its worktrees: `pl-ai-sounds`, `pl-audio-page-fix-gpt`, `pl-audio-research-gpt`, `pl-audio-trial-gpt`,
-  `pl-autocannon-trial-gpt`, `pl-gun-audio-pass-gpt`, `pl-roster-proposal`.
-- Its uncommitted rows in `review/README.md` of `/data/panzer_lanes` (audio and lanes_02 folders): do not commit or
-  revert them; pull with `git pull --ff-only --autostash`.
-- A30 and the `lanes_02_*` review folders. David once asked to stop its runs; its processes were killed, the work
-  was left.
+Other sessions of David work in parallel:
+- **Audio research** (and earlier `lanes_02`): worktrees `pl-ai-sounds`, `pl-audio-page-fix-gpt`,
+  `pl-audio-research-gpt`, `pl-audio-trial-gpt`, `pl-autocannon-trial-gpt`, `pl-gun-audio-pass-gpt`,
+  `pl-roster-proposal`, all with uncommitted work. This session copied one approved sound out of
+  `pl-autocannon-trial-gpt` (the OGsoundFX autocannon shot, CC BY 4.0) onto main as `fire_20` / `fire_37`; the
+  worktree itself was not touched.
+- **`pl-qwen-fun`** (a Qwen experiment, `review/qwen_experiment_2026-12-04/`): not this session's.
+- **`/data/panzer_lanes/review/README.md` is never committed with other sessions' rows:** several sessions add
+  uncommitted rows; pull with `git pull --ff-only --autostash`, add only your own row, restore the others by hand if a
+  pull conflicts.
 
-## Process notes for the next architect
+## Process notes for the next agent
 
-- **One task = one orchestrator brief** ([BRIEF_TEMPLATE](process/BRIEF_TEMPLATE.md), models:
-  [MODEL_BRIEF_TEMPLATE](process/MODEL_BRIEF_TEMPLATE.md)) in its own worktree; split parallel tasks by folder and tell
-  each one which files the others own. `game/duel/duel.gd`, `game/ui/hud.gd`, `sim/data/data_db.gd` and
-  `data/README.md` are touched by almost every task: expect rebases.
-- **One gameplay layer between two of David's play checks.** The match loop, economy, bots and pacing were stacked
-  overnight and the result had to be parked.
-- **Ask tasks to land in small pushes** and to say what was not verified (software rendering, no audio, scripted
-  input, numbers taken under load).
-- **Machine load:** 8 threads. Four or five art / test tasks at once drove the load to 30+, which broke timing tests
-  and made software-rendered captures crawl. Cap heavy processes per task (about 3), render previews on the GPU,
-  one Cycles bake at a time (`flock /tmp/opencode/pl-bake.lock ...`), one desktop Godot at a time, full test suite
-  only before a push. Compare performance back to back at the same load or on a quiet machine; never loosen a
-  timing test because of load.
-- **Stale class cache after a rebase** (2026-12-03): `arty-core`'s suite ran 2 hours at 100 % CPU and wrote ~750 MB of
-  errors to Godot's user log on the system disk, because the rebase brought a new `class_name` and the worktree was
-  not re-imported. Tell every task: `godot --headless --path <wt> --import` after each rebase, and a `timeout` plus a
-  log file on full suite runs ([WORKFLOW](process/WORKFLOW.md#worktree-per-task)).
-- **Stray processes:** playtests and batches sometimes leave a Godot running in a deleted worktree. Check with
-  `pgrep -af Godot` when a task closes.
-- **Numbering:** BUGS ids, ADR numbers and APPROVALS ids collide when tasks run in parallel; tell orchestrators to
-  take the next free number on `origin/main` at rebase and to commit only their own `review/README.md` row.
-- **Rate limits** happen; a stopped orchestrator keeps its worktree and children, resume it through its session.
+- **One task = one orchestrator brief** ([BRIEF_TEMPLATE](process/BRIEF_TEMPLATE.md)) in its own worktree; split
+  parallel tasks by folder and tell each one which files the others own. `game/duel/duel.gd`, `game/ui/hud.gd`,
+  `game/ui/shop_panel.gd`, `sim/data/data_db.gd`, `sim/ai/match_bot.gd`, `data/view/hud.json` and `data/README.md` are
+  touched by almost every task: expect rebases.
+- **Land in small pushes, visible pieces first**, and have every report say what was not verified (software
+  rendering at ~1 fps on Xvfb, no audio, scripted input, numbers under load).
+- **Re-import after every rebase** (`godot --headless --path <wt> --import`) and run the full suite only as
+  `timeout 1500 tools/test.sh > out/full.log 2>&1`: a stale class cache once made a suite crawl two hours at 100 % CPU
+  and write ~750 MB of errors to Godot's user log on the system disk (`~/.local/share/godot/app_userdata/Panzer
+  Lanes/logs/`; the system disk is 88 % full). If an orchestrator reports "waiting for the suite" for more than ~20
+  minutes, look (`pgrep -af gut_cmdln`, the log) instead of relaying it.
+- **A session can go idle without a report** (it happened once): check its worktree and resume it through its
+  session id.
+- **Prove refactors with an invariant:** the cleanup recorded seeded duel / match batches and the pinned hashes
+  first and compared after every step; data held fixed in a scratch worktree while another agent edits live data.
+- **Hashes:** `GOLDEN_SPREAD_ZERO_HASH` (fixture) and the two stagger hashes (snapshot) move only with code;
+  `PINNED_HASH` (live data) moves with data or bot changes: re-pin once per landing, with the reason in the message.
+  New sim state is hashed only when set, so old seeds stay valid.
+- **Machine load:** 8 threads. About 3 heavy processes per task, batches `--jobs 2`, one desktop Godot, one Cycles
+  bake at a time (`flock /tmp/opencode/pl-bake.lock ...`); never loosen a timing test because of load.
+- **Stray processes and scratch worktrees:** check `pgrep -af Godot` and `git worktree list` when a task closes.
+- **Numbering:** BUGS ids, ADR numbers and APPROVALS ids collide when tasks run in parallel; take the next free
+  number on `origin/main` at rebase. Next free now: ADR 0057, A49, B318.
 - **Check the critics on history** (one wanted a flared Balkenkreuz; the WW2 vehicle cross has straight arms).
-- **Architect's own commits:** doc-only commits in `/data/panzer_lanes` on `main` with explicit paths; David's
+- **Doc-only commits** by the lead agent happen in `/data/panzer_lanes` on `main` with explicit paths; David's
   decisions go into an ADR or amendment at once.
