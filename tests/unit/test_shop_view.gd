@@ -401,23 +401,6 @@ func test_gold_events_make_popups_and_a_refusal_a_toast() -> void:
 	assert_eq(toasts, ["That tier is still locked"], "an empty slot makes no toast")
 
 
-# retires with tier timers (progression overhaul 1): the tier notice follows the unlock clock; re-home: a tier unlocking is a message
-func test_tier_unlock_notice_comes_with_the_clock() -> void:
-	var duel := _fresh_duel()
-	_start_match(duel)
-	var hud: EconomyHud = duel._econ_hud
-	var toasts: Array[String] = []
-	hud.toast_requested.connect(func(t: String) -> void: toasts.append(t))
-	var m: Match = duel._match
-	m.state.economy.tier_timers = true   # the live data has no timers since task timers-off: the test brings its own clock
-	m.state.economy.tier_unlock_ticks[1] = 1800   # the test's own clock: tier 1 opens at tick 1800 whatever data/rules/economy.json says
-	hud.on_step([] as Array[SimEvent])
-	assert_eq(toasts, [] as Array[String], "tier 0 is open from the start: no notice")
-	m.state.tick = m.state.economy.tier_unlock_ticks[1]
-	hud.on_step([] as Array[SimEvent])
-	assert_eq(toasts, ["Tier 1 unlocked"] as Array[String], "a tier unlocking is a message (the one message slot)")
-
-
 func test_without_tier_timers_no_tier_notice_and_no_tier_countdown() -> void:
 	var duel := _fresh_duel()
 	_start_match(duel)

@@ -440,7 +440,7 @@ func test_smoke_view_follows_the_sim_clouds() -> void:
 
 # --- HUD fixes -----------------------------------------------------------------------------------------------------------------------
 
-## Rule: the label shows the round the tank's gun fires from the first tick, by its name (B283); on the frozen snapshot (L/24 = HEAT only, the M4's 75 = AP).
+## Rule: the label shows the round the tank's gun fires from the first tick, by its name (B283); on the frozen snapshot (L/24 loads HE, the M4's 75 = AP).
 func test_ammo_label_is_right_from_the_start_b059() -> void:
 	var db := EconomyTestUtil.snapshot_db()
 	var s := MatchSetup.new()
@@ -452,7 +452,7 @@ func test_ammo_label_is_right_from_the_start_b059() -> void:
 	assert_eq(m.errors.size(), 0, str(m.errors))
 	var hud := Hud.new()
 	hud.setup(db, db.view("hud"), db.view("world")["tank"])
-	assert_eq(hud.ammo_label(m.state.tanks[0]), "HEAT", "the L/24 fires HEAT only")
+	assert_eq(hud.ammo_label(m.state.tanks[0]), "HE", "the L/24 loads HE")
 	assert_eq(hud.ammo_label(m.state.tanks[1]), "AP")
 	var m3 := _match(3, true, false, "pz4g", db)
 	_use(m3, "E")   # Vision Port Shot: still the gun's ammo
@@ -460,7 +460,7 @@ func test_ammo_label_is_right_from_the_start_b059() -> void:
 	var hv := _match(3, true, false, "pz4g", db)
 	hv.state.tanks[0].statuses.append(StatusState.make("hvap", hv.state.tick, hv.state.tick + 300, 0, "hvap", 2))
 	Abilities.refresh_mods(hv.state)
-	assert_eq(hud.ammo_label(hv.state.tanks[0]), "APCR", "a prepared HVAP shot: the label follows (no round name in the frozen data: the id)")
+	assert_eq(hud.ammo_label(hv.state.tanks[0]), "Tungsten-core shot", "a prepared HVAP shot: the label follows, by the round's data name")
 	hud.free()
 
 

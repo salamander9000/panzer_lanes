@@ -8,13 +8,13 @@ extends GutTest
 ## guns b and heat, kits test_skirt side +5 and test_plate front +20, engines a x1.1 / b x1.2), `test_jagd` (casemate,
 ## no upgrades), `test_sherman`, `test_family` (configurations base, heavy_turret, casemate, planned_support).
 ##
-## Which data (progression overhaul 1.0, see [EconomyTestUtil]): the composition tests run on the fixture; the "real data" tests that pin
-## tank, gun, kit, engine or price numbers run on the frozen snapshot `EconomyTestUtil.snapshot_db()` (tuning `data/` must not break them);
-## the ones that pin the shipped content on purpose (every configuration composes, the roster lists the built families) run on the
-## live `res://data` and assert structure only (`# live data on purpose`). Kit / engine tests carry `# retires with kits / engines
-## (progression overhaul 1)` when the whole function is about them; these mixed tests only use a kit or an engine in some lines and stay
-## untagged (the step that removes kits / engines edits those lines): the shape-override, hull-inset, invalid-loadout, state-hash,
-## shared-def, order and configuration-loadout-error tests.
+## Which data (see [EconomyTestUtil]): the composition tests run on the fixture; the "real data" tests that pin tank, gun, hull step or
+## price numbers run on the frozen snapshot `EconomyTestUtil.snapshot_db()` (tuning `data/` must not break them); the ones that pin the
+## shipped content on purpose (every configuration composes, the roster lists the built families) run on the live `res://data` and assert
+## structure only (`# live data on purpose`). The kit / engine tests run on the fixture only (the snapshot has no kits or engines) and are
+## marked `# kit / engine path on the fixture`: they go with the kit / engine code (cleanup-old-paths step 3); the mixed tests (shape
+## overrides, hull insets, invalid loadouts, state hash, shared defs, order, configuration loadout errors) use a kit or an engine in some
+## lines and stay as they are until then.
 
 const FIXTURE := "res://tests/fixtures/data_valid"
 
@@ -125,7 +125,7 @@ func test_gun_swap_changes_gun_and_barrel_length() -> void:
 
 # --- kit and engine ------------------------------------------------------------------------------------------------
 
-# retires with kits (progression overhaul 1)
+# kit / engine path on the fixture (cleanup-old-paths step 3)
 func test_kit_adds_armour_to_the_whole_tank_and_scales_speed() -> void:
 	var plate := TankDef.compose(_db, "test_pz", {"kit": "test_plate"}, _rules)
 	assert_eq(plate.plate("front").x, 100.0, "80 + 20 front")
@@ -143,7 +143,7 @@ func test_kit_adds_armour_to_the_whole_tank_and_scales_speed() -> void:
 	assert_eq(skirt.loadout["kit"], "test_skirt")
 
 
-# retires with kits (progression overhaul 1)
+# kit / engine path on the fixture (cleanup-old-paths step 3)
 func test_kit_leaves_the_roof_and_the_data_untouched() -> void:
 	# ADR 0023: kits add to front or side only (the validator refuses rear / roof)
 	var d := TankDef.compose(_db, "test_pz", {"kit": "test_plate"}, _rules)
@@ -152,7 +152,7 @@ func test_kit_leaves_the_roof_and_the_data_untouched() -> void:
 	assert_eq(TankDef.compose(_db, "test_pz", {}, _rules).plate("front").x, 80.0)
 
 
-# retires with engines (progression overhaul 1)
+# kit / engine path on the fixture (cleanup-old-paths step 3)
 func test_engine_scales_speed_acceleration_and_turning() -> void:
 	var a := TankDef.compose(_db, "test_pz", {"engine": "test_engine_a"}, _rules)
 	assert_almost_eq(a.max_fwd_mps, 9.0 * 1.1, 1e-9)
@@ -166,8 +166,7 @@ func test_engine_scales_speed_acceleration_and_turning() -> void:
 	assert_almost_eq(b.brake_mps2, 6.0, 1e-9, "braking is not an engine matter")
 
 
-# retires with kits (progression overhaul 1): gun + configuration composition stays, the kit x engine product goes
-# retires with engines (progression overhaul 1)
+# kit / engine path on the fixture (cleanup-old-paths step 3): gun + configuration composition stays, the kit x engine product goes
 func test_all_three_together_are_deterministic() -> void:
 	var l := {"gun": "test_gun_heat", "kit": "test_plate", "engine": "test_engine_b"}
 	var a := TankDef.compose(_db, "test_pz", l, _rules)
@@ -360,24 +359,14 @@ func test_real_tanks_gun_is_their_stock_gun_and_pz4g_defaults_to_the_l24() -> vo
 	assert_eq(d.loadout["configuration"], "short_75")
 	var l48 := TankDef.compose(real, "pz4g", {"configuration": "long_75", "gun": "kwk40_l48"}, rules)
 	assert_eq(l48.barrel_length_m, 4.12)
-	assert_eq(l48.plate("front").x, 80.0, "one armour set, blend: front 80")
+	assert_eq(l48.plate("front").x, 54.0, "one armour set (hull step 1): front 54")
 	var duel: Dictionary = real.view("duel")["default_loadouts"]
 	assert_eq(duel["pz4g"], {"configuration": "long_75", "gun": "kwk40_l48"})
 	assert_eq(duel["m4_75"], {"configuration": "gun_75"})
-	var armour := {"pz4g": [80, 30, 20, 11], "pz4h": [80, 30, 20, 12], "m4_75": [51, 40, 40, 20], "tiger1": [100, 80, 80, 25]}
+	var armour := {"pz4g": [54, 30, 20, 12], "pz4h": [80, 30, 20, 12], "m4_75": [34, 38, 38, 20], "tiger1": [109, 60, 80, 25]}
 	for id: String in armour:
 		var def := TankDef.compose(real, id, {}, rules)
 		assert_eq([def.plate("front").x, def.plate("side").x, def.plate("rear").x, def.roof_mm], armour[id].map(func(v: int) -> float: return float(v)), id)
-
-
-# retires with kits (progression overhaul 1)
-# retires with engines (progression overhaul 1)
-func test_real_kits_and_engines_compose_on_their_tanks() -> void:
-	var real := EconomyTestUtil.snapshot_db()
-	var rules := SimRules.from_dicts(real.rules("sim"), real.rules("armour"))
-	assert_eq(TankDef.compose(real, "pz4g", {"kit": "pz4_schuerzen"}, rules).plate("side").x, 40.0, "30 + 10")
-	assert_eq(TankDef.compose(real, "m4_75", {"kit": "m4_front_applique"}, rules).plate("front").x, 56.0, "51 + 5")
-	assert_almost_eq(TankDef.compose(real, "pz4g", {"engine": "pz4_hl120_tune"}, rules).max_fwd_mps, 10.5 * 1.05, 1e-9)
 
 
 # --- configurations (ADR 0026, 0028) ------------------------------------------------------------------------------------
@@ -668,7 +657,7 @@ func test_real_tier_2_configurations_and_b057_boxes() -> void:
 	var howitzer := TankDef.compose(real, "pz4g", {"configuration": "howitzer_105"}, rules)
 	assert_eq(howitzer.gun.id, "kwk_105_pz4")
 	assert_eq(howitzer.model_turret, "pz4_105")
-	assert_eq(howitzer.ability_e, "demolition_shot", "the data says demo_shot; legacy_ids maps it")
+	assert_eq(howitzer.ability_e, "deploy", "the artillery mode")
 	assert_eq(howitzer.barrel_length_m, 2.85)
 	var long := TankDef.compose(real, "pz4g", {"configuration": "long_75"}, rules)
 	assert_eq(long.gun.id, "kwk40_l48", "long_75's stock (and only) gun is the L/48")
@@ -682,7 +671,7 @@ func test_real_tier_2_configurations_and_b057_boxes() -> void:
 		var g := GunDef.from_dict(gun_id, real.gun(gun_id), rules)
 		assert_eq(g.default_ammo, "he", gun_id)
 		assert_eq(g.pen_of("he"), 50.0, "flat HE pen")
-		assert_false(g.ammo.has("heat"), "no HEAT any more")
+		assert_true(g.ammo.has("heat"), "HEAT is a round a hull / gun upgrade line can sell")
 		assert_eq(g.base_damage("he"), 200.0)
 	assert_true(real.has_gun("kwk40_l43"), "unused but valid data (the art spec references it)")
 	var long_guns: Array = TankConfigs.get_config(real.tank("pz4g"), "long_75")["guns"]
@@ -704,40 +693,37 @@ func test_real_tier_2_configurations_and_b057_boxes() -> void:
 	assert_eq(tiger, ["gun_88", "breakthrough"], "the Tiger family: the stock gun_88 and the planned breakthrough preset")
 
 
-# retires with kits (progression overhaul 1)
-func test_real_kits_widen_the_hulls_and_turret_boxes() -> void:
+func test_real_hull_steps_set_plates_and_widen_the_hulls_and_turret_boxes() -> void:
 	var real := EconomyTestUtil.snapshot_db()
 	var rules := SimRules.from_dicts(real.rules("sim"), real.rules("armour"))
-	# the side kit widens the hull on both
-	assert_eq(TankDef.compose(real, "m4_75", {"kit": "m4_side_applique"}, rules).hull_width_m, 2.82)
-	assert_eq(TankDef.compose(real, "m4_75", {"configuration": "gun_76", "kit": "m4_side_applique"}, rules).hull_width_m, 2.82)
-	assert_eq(real.kit("m4_front_applique")["model"], {"hull": "m4a2"})
-	assert_eq(real.kit("m4_front_applique")["model_parts"], ["track_links"])
-	# Pz IV: Schuerzen widen the hull and the turret box
-	var sk := TankDef.compose(real, "pz4g", {"kit": "pz4_schuerzen"}, rules)
-	assert_eq(sk.hull_width_m, 3.33)
-	assert_eq([sk.turret_length_m, sk.turret_width_m, sk.turret_box_offset_m], [3.05, 2.55, -0.37])
-	assert_eq(sk.turret_height_m, 0.62, "heights unchanged")
-	assert_eq(sk.plate("side").x, 40.0)
-	assert_eq(TankDef.check_loadout(real, "pz4g", {"configuration": "long_75", "gun": "kwk40_l48", "kit": "pz4_schuerzen"}), PackedStringArray())
+	# Pz IV: hull 3 (Schuerzen) replaces the plates, widens the hull and the turret box
+	var hull_3 := TankDef.compose(real, "pz4g", {"hull": "hull_3"}, rules)
+	assert_eq(hull_3.hull_width_m, 3.33)
+	assert_eq([hull_3.turret_length_m, hull_3.turret_width_m, hull_3.turret_box_offset_m], [3.05, 2.55, -0.37])
+	assert_eq(hull_3.turret_height_m, 0.62, "heights unchanged")
+	assert_eq([hull_3.plate("front").x, hull_3.plate("side").x], [87.0, 38.0])
+	assert_eq(hull_3.max_hp, 660)
+	var hull_1 := TankDef.compose(real, "pz4g", {}, rules)
+	assert_eq([hull_1.plate("front").x, hull_1.plate("side").x, hull_1.max_hp], [54.0, 30.0, 540])
+	assert_eq(TankDef.check_loadout(real, "pz4g", {"configuration": "long_75", "gun": "kwk40_l48", "hull": "hull_3"}), PackedStringArray())
 
 
-# The Sherman 76's HVAP is an ability reading an `apcr` table of the gun, and the short 7.5 cm default round is HEAT. Note: both change
-# in the progression overhaul (HVAP becomes a round, kwk37_l24 defaults to HE): re-pin these lines there.
-func test_real_hvap_ability_and_the_short_75_pin_todays_ammunition() -> void:
+# The Sherman 76 carries E `stabilizer`; HVAP is the round `apcr` of its gun; the short 7.5 cm's default round is HE.
+func test_real_hvap_round_and_the_short_75_default_round() -> void:
 	var real := EconomyTestUtil.snapshot_db()
 	var rules := SimRules.from_dicts(real.rules("sim"), real.rules("armour"))
-	assert_eq(TankDef.compose(real, "m4_75", {"configuration": "gun_76"}, rules).ability_e, "hvap")
-	assert_false(real.gun("m1a1_76")["ammo"]["apcr"].is_empty(), "hvap has its M93 table")
-	assert_eq(GunDef.from_dict("kwk37_l24", real.gun("kwk37_l24"), rules).default_ammo, "heat", "the short 75 keeps HEAT")
+	assert_eq(TankDef.compose(real, "m4_75", {"configuration": "gun_76"}, rules).ability_e, "stabilizer")
+	assert_false(real.gun("m1a1_76")["ammo"]["apcr"].is_empty(), "the 76 mm has its HVAP round")
+	assert_eq(GunDef.from_dict("kwk37_l24", real.gun("kwk37_l24"), rules).default_ammo, "he", "the short 75 loads HE")
 
 
-# retires with gold gun lines (progression overhaul 1): the stock gun inside a configuration is free, the configuration has a gold price
-func test_real_long_75_gun_line_and_configuration_prices() -> void:
+func test_real_long_75_gun_line_and_configuration_costs() -> void:
 	var real := EconomyTestUtil.snapshot_db()
-	var long_guns: Array = TankConfigs.get_config(real.tank("pz4g"), "long_75")["guns"]
+	var long_cfg := TankConfigs.get_config(real.tank("pz4g"), "long_75")
+	var long_guns: Array = long_cfg["guns"]
 	assert_eq(float(long_guns[0]["price"]), 0.0, "stock inside the configuration")
-	assert_eq(float(TankConfigs.get_config(real.tank("pz4g"), "long_75")["price"]), 400.0, "the configuration price is unchanged")
+	assert_false(long_guns[0].has("xp"), "the stock entry costs nothing")
+	assert_eq([int(long_cfg["xp"]), int(long_cfg["fee"])], [30, 120], "the configuration is an XP + fee upgrade")
 
 
 func test_tank_family_split_conversions_compose_with_their_pinned_numbers() -> void:
@@ -747,51 +733,34 @@ func test_tank_family_split_conversions_compose_with_their_pinned_numbers() -> v
 	var rules := SimRules.from_dicts(real.rules("sim"), real.rules("armour"))
 	var jagd := TankDef.compose(real, "jagdpanzer_iv", {}, rules)
 	assert_eq(jagd.loadout["configuration"], "long_75", "the one configuration is the stock one")
-	assert_eq([jagd.role, jagd.tier, jagd.max_hp, jagd.gun.id, jagd.ability_e, jagd.ability_q], ["td", 2, 600, "kwk40_l48", "smoke_dischargers", "ambush"])
+	assert_eq([jagd.role, jagd.tier, jagd.max_hp, jagd.gun.id, jagd.ability_e, jagd.ability_q], ["td", 2, 540, "kwk40_l48", "smoke_dischargers", "ambush"])
 	assert_true(jagd.casemate)
 	assert_false(jagd.has_turret)
 	assert_almost_eq(rad_to_deg(jagd.gun_arc_rad), 12.0, 1e-9)
-	assert_eq(jagd.plates["front"], Vector2(60.0, deg_to_rad(50.0)))
+	assert_eq(jagd.plates["front"], Vector2(48.0, deg_to_rad(50.0)))
 	assert_eq(jagd.max_fwd_mps, 10.5, "the Pz IV G's mobility")
 	assert_eq([jagd.model_hull, jagd.model_turret], ["jagdpanzer_iv", "jagdpanzer_iv"])
 	var brum := TankDef.compose(real, "brummbaer", {}, rules)
 	assert_eq(brum.loadout["configuration"], "howitzer_150")
-	assert_eq([brum.role, brum.tier, brum.max_hp, brum.gun.id, brum.ability_e, brum.ability_q], ["heavy", 2, 750, "stuh43_150", "demolition_shot", "brace"])
+	assert_eq([brum.role, brum.tier, brum.max_hp, brum.gun.id, brum.ability_e, brum.ability_q], ["heavy", 2, 680, "stuh43_150", "deploy", "brace"])
 	assert_true(brum.casemate)
 	assert_almost_eq(rad_to_deg(brum.gun_arc_rad), 10.0, 1e-9)
-	assert_eq(brum.plates["front"], Vector2(100.0, deg_to_rad(40.0)))
+	assert_eq(brum.plates["front"], Vector2(77.0, deg_to_rad(40.0)))
 	assert_almost_eq(brum.max_fwd_mps, 10.5 * 0.9, 1e-9, "x0.9 speed baked into the data")
 	assert_almost_eq(brum.max_rev_mps, 4.2 * 0.9, 1e-9)
 	assert_almost_eq(brum.accel_mps2, 4.5 * 0.85, 1e-9, "x0.85 accel")
 	assert_almost_eq(rad_to_deg(brum.turn_rad_s), 55.0 * 0.9, 1e-9, "x0.9 turn")
 	var m10 := TankDef.compose(real, "m10", {}, rules)
 	assert_eq(m10.loadout["configuration"], "gun_3in")
-	assert_eq([m10.role, m10.tier, m10.max_hp, m10.gun.id, m10.ability_e, m10.ability_q], ["td", 2, 600, "m7_3in", "fighting_withdrawal", "ambush"])
+	assert_eq([m10.role, m10.tier, m10.max_hp, m10.gun.id, m10.ability_e, m10.ability_q], ["td", 2, 540, "m7_3in", "fighting_withdrawal", "ambush"])
 	assert_false(m10.casemate, "an open turret, not a casemate")
 	assert_true(m10.has_turret)
-	assert_eq(m10.plates["front"], Vector2(40.0, deg_to_rad(55.0)))
+	assert_eq(m10.plates["front"], Vector2(38.0, deg_to_rad(55.0)))
 	assert_almost_eq(m10.max_fwd_mps, 11.5 * 1.1, 1e-9, "x1.1 speed baked into the data")
 	assert_almost_eq(rad_to_deg(m10.traverse_rad_s), 20.0, 1e-9, "x0.4 traverse baked into the data")
 	assert_eq(m10.hull_width_m, 2.96)
-	# prices: the old parent price + the old conversion price
-	assert_eq([int(real.tank("jagdpanzer_iv")["price"]), int(real.tank("brummbaer")["price"]), int(real.tank("m10")["price"])], [2200, 2300, 2200])
-
-
-# retires with kits (progression overhaul 1)
-# retires with engines (progression overhaul 1)
-func test_tank_family_split_conversions_keep_their_kit_and_engine_lists() -> void:
-	# kits / engine: the two Pz IV conversions keep the Pz IV G's list, the M10 has none (the Sherman's did not apply)
-	var real := EconomyTestUtil.snapshot_db()
-	for id in ["jagdpanzer_iv", "brummbaer"]:
-		assert_eq(TankConfigs.family_ids(real.tank(id), "kit"), PackedStringArray(["pz4_front_plates", "pz4_schuerzen"]), id)
-		assert_eq(TankConfigs.family_ids(real.tank(id), "engine"), PackedStringArray(["pz4_hl120_tune"]), id)
-		assert_eq(Shop.kit_price(real.tank(id), "pz4_front_plates"), 250)
-		assert_eq(Shop.kit_price(real.tank(id), "pz4_schuerzen"), 300)
-		assert_eq(Shop.engine_price(real.tank(id), "pz4_hl120_tune"), 250)
-	assert_true(TankConfigs.family_ids(real.tank("m10"), "kit").is_empty())
-	assert_true(TankConfigs.family_ids(real.tank("m10"), "engine").is_empty())
-	assert_false(TankDef.check_loadout(real, "m10", {"kit": "m4_front_applique"}).is_empty(), "no Sherman kit on the M10")
-	assert_eq(TankDef.check_loadout(real, "jagdpanzer_iv", {"kit": "pz4_schuerzen", "engine": "pz4_hl120_tune"}), PackedStringArray())
+	# prices
+	assert_eq([int(real.tank("jagdpanzer_iv")["price"]), int(real.tank("brummbaer")["price"]), int(real.tank("m10")["price"])], [1700, 1800, 1700])
 
 
 func test_parent_families_keep_only_their_own_configurations() -> void:

@@ -828,7 +828,7 @@ Tools and an investigation; no numbers changed.
 Test-only: no data, sim or game change. Tests that pinned live tank, gun, price and economy numbers no longer read
 them from `res://data`:
 
-- **Frozen data:** `tests/fixtures/data_snapshot/` is a copy of `data/` at 80c16f0 (before the overhaul), kept in step
+- **Frozen data:** `tests/fixtures/data_snapshot/` was a copy of `data/` at 80c16f0 (before the overhaul; since `cleanup-old-paths` a copy at 62d5982, [below](#cleanup-of-the-old-paths-cleanup-old-paths-2026-12-04)), kept in step
   with the schema, never with the tuning ([its README](../../tests/fixtures/data_snapshot/README.md)). `tu-schema`
   updates it by hand when a key becomes required or is renamed, like `data_valid/`.
 - **Helpers** (`tests/sim/economy_test_util.gd`): `EconomyTestUtil.snapshot_db()`, `snapshot_edited_db(mutate)`,
@@ -1253,3 +1253,16 @@ Tiger -> M4 5.04 % at the 5 % floor). Reviewer: no must-fix (doc fixes and the v
 as described. Batches (100 runs, head-on, jittered, paired, before = 1b0c040): front hits bounced Tiger 19.2 %, Churchill 19.4 % (23.5 % with Brace), casemate Jagdpanzer IV 15.1 %, M4 4.9 %,
 Stuart / Luchs 3.7 / 2.7 %; median time to kill x1.01 / x1.14 / x1.01 (target: 5-20 % for heavies, fewer for others, never above x1.5: met). Evidence: `review/ricochet_2026-12-03/`, A45.
 Leftovers: B296-B299.
+
+### Cleanup of the old paths (`cleanup-old-paths`, 2026-12-04)
+
+A refactor: the code and tests of what the overhaul replaced are removed; live data plays, hashes and logs as before.
+
+- **New frozen snapshot:** `tests/fixtures/data_snapshot/` is now a copy of `data/` at **62d5982** (the new format: hull steps, XP + fee
+  gun lines, rounds; no kits, engines, tier timers; Brace `ricochet_add`), replacing the pre-overhaul copy of 80c16f0 ([its
+  README](../../tests/fixtures/data_snapshot/README.md)). Same rules as before: kept in step with the schema by hand, never refreshed from
+  retuned data. Every rule test that ran on the old copy runs on it with its declared numbers updated; the snapshot's
+  `STAGGER_ON_HASH` / `STAGGER_OFF_HASH` were re-pinned once (code unchanged, data changed). `PINNED_HASH` and `GOLDEN_SPREAD_ZERO_HASH`
+  did not move. The `retires with` tags are gone: the rules they named that still exist were moved onto the new path (hull steps, XP + fee
+  gun upgrades, rounds) before the old tests were deleted (2460 -> 2432 test functions). `tools/progression_convert_test.py` reads its
+  old-format input from `git archive 80c16f0 data`.

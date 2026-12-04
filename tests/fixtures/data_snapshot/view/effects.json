@@ -1,7 +1,7 @@
 {
   "id": "effects",
   "source": "estimated",
-  "note": "Greybox effects. Sizes in metres, times in seconds, counts are particles. shake: trauma (0..1) added per event, decays per second; offset = max_offset_m * trauma^2 * random. own_hit_min: the least trauma when the OWN tank is hit, by result (the caliber scaled hit_taken shake is the other candidate, the larger of the two counts; pen > partial > bounce so a hit is felt even from a small gun, HUD round 2 / ADR 0048). Shake and flash size scale with gun calibre: trauma = per_100mm * calibre_mm / 100. particles: shared shaping of every burst (min fractions of the speed / size range, extra seconds before a burst node is freed, flash shrink).",
+  "note": "Greybox effects. Sizes in metres, times in seconds, counts are particles. shake: trauma (0..1) added per event, decays per second; offset = max_offset_m * trauma^2 * random. own_hit_source_mult: the own-hit kick times this by who fired, `tank` (an enemy tank) or `unit` (a wave unit or structure, `owner_unit`), or `splash` (a `splash_hit` of an enemy tank's deployed gun: a lighter, farther blast; 0.6 is an ESTIMATE, David has not tuned it); 0 = no kick, the flash, sound, hit direction and HP bar stay (David 2026-12-03, ADR 0055). own_hit_min: the least trauma when the OWN tank is hit, by result (the caliber scaled hit_taken shake is the other candidate, the larger of the two counts; pen > partial > bounce so a hit is felt even from a small gun, HUD round 2 / ADR 0048). Shake and flash size scale with gun calibre: trauma = per_100mm * calibre_mm / 100. particles: shared shaping of every burst (min fractions of the speed / size range, extra seconds before a burst node is freed, flash shrink).",
   "muzzle_flash": {
     "duration_s": 0.09,
     "radius_per_100mm_m": 0.7,
@@ -213,6 +213,11 @@
       "partial": 0.4,
       "chip": 0.15,
       "ricochet": 0.25
+    },
+    "own_hit_source_mult": {
+      "tank": 1.0,
+      "unit": 0.0,
+      "splash": 0.6
     },
     "destroyed": 0.7,
     "decay_per_s": 2.4,

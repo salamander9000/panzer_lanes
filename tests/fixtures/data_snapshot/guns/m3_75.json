@@ -2,7 +2,7 @@
   "id": "m3_75",
   "name": "75 mm Gun M3",
   "caliber_mm": 75,
-  "reload_s": 3.5,
+  "reload_s": 2.9,
   "shell_speed_mps": 200,
   "max_range_m": 45,
   "damage": 100,
@@ -16,7 +16,7 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": 88,
+      "pen_mm": 80,
       "pen_mm_table_ref": {
         "0": 92,
         "50": 84,
@@ -24,7 +24,15 @@
         "150": 69,
         "200": 62
       },
-      "damage_mult": 1.0
+      "damage_mult": 1.0,
+      "note": "pen_mm_table_ref is the pre-overhaul reference table (about 88 at 25 m); the game pen_mm 80 is the progression overhaul draft's value, flat (ADR 0045)."
+    },
+    "apcr": {
+      "kind": "ap",
+      "name": "HVAP T45",
+      "tag": "prototype",
+      "pen_mm": 112,
+      "damage_mult": 0.9
     }
   },
   "historical": {
@@ -60,9 +68,11 @@
     "ammo.ap.damage_mult",
     "ammo.ap.pen_mm",
     "historical.reload_s",
-    "historical.pen_mm_by_m"
+    "historical.pen_mm_by_m",
+    "ammo.apcr.pen_mm",
+    "ammo.apcr.damage_mult"
   ],
-  "note": "Gun of the M4 / M4A1 Sherman (75). Ammo: APC M61 (APCBC, 6.79 kg, MV 618-619 m/s) only (Phase 1; AP M72, HVAP T45, HE M48 not modelled). The real table is in yards; metric values are linear interpolation / extrapolation of the FM 17-12 figures (66/60/55/50 mm at 457/914/1371/1829 m) and the 0-yd value of panzer-war.com (71), so historical.pen_mm_by_m is marked estimated. US figures are for the US 'complete penetration' criterion vs homogeneous plate; they are not directly comparable to the German Krupp-type tables of the KwK 40 / KwK 36 (British/US criteria are usually somewhat harsher; German tables flatter their guns by several mm). Real max rate of fire 20 rpm (3.0 s); sustained aimed fire is slower. Game values are first guesses (estimated). max_range_m 110 (was 200): about the sight range (ADR 0016; vision_m default 100 m); the pen table still lists values to 200 m, unused beyond max_range_m. ADR 0016 rebalance (balancer batch 2026-11-29): ammo.ap.pen_mm is now a gameplay value, +12 % over the 82/75/68/62/55 conversion of historical.pen_mm_by_m (92/84/76/69/62), the only step that brought Pz IV vs M4 to head-on 42 % and flank 55 %; historical.* is untouched, so pen_mm no longer derives from it. B057 (2026-11-30): barrel_length_m 2.95 -> 2.80, the approved model and m4_75 shape.muzzle (2.95 put the sim muzzle 15 cm ahead of the model's). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim).",
+  "note": "Gun of the M4 / M4A1 Sherman (75). Ammo: APC M61 (APCBC, 6.79 kg, MV 618-619 m/s) only (Phase 1; AP M72, HVAP T45, HE M48 not modelled). The real table is in yards; metric values are linear interpolation / extrapolation of the FM 17-12 figures (66/60/55/50 mm at 457/914/1371/1829 m) and the 0-yd value of panzer-war.com (71), so historical.pen_mm_by_m is marked estimated. US figures are for the US 'complete penetration' criterion vs homogeneous plate; they are not directly comparable to the German Krupp-type tables of the KwK 40 / KwK 36 (British/US criteria are usually somewhat harsher; German tables flatter their guns by several mm). Real max rate of fire 20 rpm (3.0 s); sustained aimed fire is slower. Game values are first guesses (estimated). max_range_m 110 (was 200): about the sight range (ADR 0016; vision_m default 100 m); the pen table still lists values to 200 m, unused beyond max_range_m. ADR 0016 rebalance (balancer batch 2026-11-29): ammo.ap.pen_mm is now a gameplay value, +12 % over the 82/75/68/62/55 conversion of historical.pen_mm_by_m (92/84/76/69/62), the only step that brought Pz IV vs M4 to head-on 42 % and flank 55 %; historical.* is untouched, so pen_mm no longer derives from it. B057 (2026-11-30): barrel_length_m 2.95 -> 2.80, the approved model and m4_75 shape.muzzle (2.95 put the sim muzzle 15 cm ahead of the model's). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 100, reload 2.9 s, default round ap; rounds: ap pen 80, apcr pen 112 x0.9. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history).",
   "arcing": false,
   "min_elevation_deg": -10,
   "max_elevation_deg": 25

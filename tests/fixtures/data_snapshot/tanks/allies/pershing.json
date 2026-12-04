@@ -5,7 +5,7 @@
   "nation": "usa",
   "role": "heavy",
   "tier": 3,
-  "hp": 900,
+  "hp": 810,
   "mobility": {
     "max_fwd_mps": 8.5,
     "max_rev_mps": 3.4,
@@ -42,32 +42,70 @@
     "traverse_dps": 40,
     "casemate": false
   },
-  "gun": "m3_90",
+  "gun": "m1a1_76",
   "price": 3200,
   "configurations": [
     {
       "id": "gun_90",
-      "name": "90 mm M3",
+      "name": "76 mm -> 90 mm M3",
       "role": "heavy",
       "price": 0,
       "stock": true,
       "abilities": {
-        "E": "hvap"
+        "E": "stabilizer"
       },
       "guns": [
         {
-          "gun": "m3_90",
+          "gun": "m1a1_76",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "slot": "stock",
+          "tag": "prototype",
+          "ammo": [
+            {
+              "id": "apcr",
+              "xp": 50,
+              "fee": 260
+            }
+          ]
+        },
+        {
+          "gun": "m3_90",
+          "price": 260,
+          "stock": false,
+          "requires": null,
+          "xp": 50,
+          "fee": 260,
+          "slot": "upgrade",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "apcr",
+              "xp": 50,
+              "fee": 260
+            }
+          ]
+        },
+        {
+          "gun": "m4_105",
+          "price": 380,
+          "requires": null,
+          "xp": 90,
+          "fee": 380,
+          "slot": "option",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "heat",
+              "xp": 50,
+              "fee": 260
+            }
+          ]
         }
       ],
-      "shape": {
-        "muzzle": {
-          "barrel_length_m": 5.09
-        }
-      },
-      "note": "The one built fit: the 90 mm Gun M3 (data/guns/m3_90.json, mount M67). E hvap as proposed: the gun file has an apcr ammo = the T30E16 HVAP (the ability's `ammo` key reads it; the M26 got the HVAP in small numbers, the hvap round is the historical answer to the Panther's glacis)."
+      "note": "The one built fit: starts on the 76 mm M1A1 (the T25 / early T26 gun), unlocks the 90 mm Gun M3 (data/guns/m3_90.json, mount M67) and the 105 mm howitzer as an option. E stabilizer is a placeholder (David: weak; replaced when the E abilities are redone, progression_overhaul spec 7); HVAP (the T30E16 / M93 round, id `apcr`) is an unlockable round of the 76 and the 90 mm, no longer an ability here. Each gun fires from its own barrel length: the 90 mm from the tank's 5.09 m, the 76 from its file's 4.2 (the 90 minus the tube difference would be about 4.55), the 105 from 2.85.",
+      "slot": "stock"
     },
     {
       "id": "engineer",
@@ -85,15 +123,15 @@
   ],
   "armour": {
     "front": {
-      "mm": 102,
+      "mm": 76,
       "slope_deg": 46
     },
     "side": {
-      "mm": 65,
+      "mm": 60,
       "slope_deg": 0
     },
     "rear": {
-      "mm": 51,
+      "mm": 44,
       "slope_deg": 10
     },
     "roof_mm": 25
@@ -196,7 +234,66 @@
     "mobility",
     "turret.traverse_dps",
     "armour",
-    "historical.dimensions_m.hull_roof_height"
+    "historical.dimensions_m.hull_roof_height",
+    "hulls",
+    "reload_mult"
   ],
-  "note": "Tier 3 first round 2026-12-02. Tier 3 heavy (family pershing), USA. One built configuration gun_90 (stock, E hvap); left planned: Pershing engineer (fictional conversion, support, recovery_assist, planned inside this file). No kits, engines or upgrades were added this round. Game values (estimated): hp 900 (tier 3 heavy range 900-950; the Tiger is 950: 41.9 t against 57 t), price 3200, mobility 8.5 m/s (40 km/h sustained x 0.76: the Tiger's mapping 38 km/h -> 8.0; the Pershing is underpowered at 11.9 hp/t and the game mapping of heavies stays below the real speed), turn 40 / 32, accel 3.0, turret traverse 40 (real 24 deg/s hydraulic). Armour: the upper glacis 102 @ 46 (147 mm line of sight) is stronger than the Tiger's 100 @ 9 (101 mm): history; in the game only the Panther's L/70 (151) and the PaK 43 (224) penetrate it frontally, the KwK 36's 133 does not. Hit boxes are first estimates from the published dimensions (the modeller replaces them): hull 6.3 x 3.51 x 1.75 m (the published 6.33 m includes the sandshields and the pintle, 3.51 m is over the sandshields), glacis 44 deg from horizontal from a prow at 0.85 m, so the front leans back from 0.85 m and sits 0.93 m behind the nose at the roof, the rear left vertical; turret box 3.4 x 2.7 x 0.8 on a 1.75 m ring (pivot +0.25 m: the ring is slightly forward of the hull centre, box 0.15 m behind the pivot), muzzle 5.22 m from the pivot (hull nose 3.15 + 2.32 m overhang - 0.25) at 2.0 m. Researched: armour (Hunnicutt data via afvdatabase, cross-checked with three sites), weight, engine, speed, traverse, elevation, ammo, dimensions, gun and HVAP. Shape measured from the model 2026-12-03 (design/models/pershing/README.md); gun length from the published 2.32 m overhang / 8.65 m overall (the drawing has the brake 0.24 m further out): the hull, turret and muzzle numbers above (first estimates in this note) are replaced by the measured ones, with the configuration gun_90 carrying the 5.09 m barrel (precedence over the shared m3_90 file)."
+  "note": "Tier 3 first round 2026-12-02. Tier 3 heavy (family pershing), USA. One built configuration gun_90 (stock, E stabilizer since the progression overhaul; HVAP is the unlockable round apcr); left planned: Pershing engineer (fictional conversion, support, recovery_assist, planned inside this file). No kits, engines or upgrades were added this round. Game values (estimated): hp 900 (tier 3 heavy range 900-950; the Tiger is 950: 41.9 t against 57 t), price 3200, mobility 8.5 m/s (40 km/h sustained x 0.76: the Tiger's mapping 38 km/h -> 8.0; the Pershing is underpowered at 11.9 hp/t and the game mapping of heavies stays below the real speed), turn 40 / 32, accel 3.0, turret traverse 40 (real 24 deg/s hydraulic). Armour: the upper glacis 102 @ 46 (147 mm line of sight) is stronger than the Tiger's 100 @ 9 (101 mm): history; in the game only the Panther's L/70 (151) and the PaK 43 (224) penetrate it frontally, the KwK 36's 133 does not. Hit boxes are first estimates from the published dimensions (the modeller replaces them): hull 6.3 x 3.51 x 1.75 m (the published 6.33 m includes the sandshields and the pintle, 3.51 m is over the sandshields), glacis 44 deg from horizontal from a prow at 0.85 m, so the front leans back from 0.85 m and sits 0.93 m behind the nose at the roof, the rear left vertical; turret box 3.4 x 2.7 x 0.8 on a 1.75 m ring (pivot +0.25 m: the ring is slightly forward of the hull centre, box 0.15 m behind the pivot), muzzle 5.22 m from the pivot (hull nose 3.15 + 2.32 m overhang - 0.25) at 2.0 m. Researched: armour (Hunnicutt data via afvdatabase, cross-checked with three sites), weight, engine, speed, traverse, elevation, ammo, dimensions, gun and HVAP. Shape measured from the model 2026-12-03 (design/models/pershing/README.md); gun length from the published 2.32 m overhang / 8.65 m overall (the drawing has the brake 0.24 m further out): the hull, turret and muzzle numbers above (first estimates in this note) are replaced by the measured ones, with the configuration gun_90 carrying the 5.09 m barrel (precedence over the shared m3_90 file).",
+  "hulls": [
+    {
+      "id": "hull_1",
+      "name": "T25 hull",
+      "tag": "prototype",
+      "note": "76 mm sloped, 40 built"
+    },
+    {
+      "id": "hull_2",
+      "name": "T26 / M26 hull",
+      "tag": "real",
+      "xp": 90,
+      "fee": 380,
+      "armour": {
+        "front": {
+          "mm": 102,
+          "slope_deg": 46
+        },
+        "side": {
+          "mm": 70,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 50,
+          "slope_deg": 10
+        },
+        "roof_mm": 25
+      },
+      "hp": 900,
+      "note": "102 mm sloped"
+    },
+    {
+      "id": "hull_3",
+      "name": "Field armour (Super Pershing)",
+      "tag": "field_mod",
+      "xp": 140,
+      "fee": 480,
+      "armour": {
+        "front": {
+          "mm": 111,
+          "slope_deg": 46
+        },
+        "side": {
+          "mm": 70,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 50,
+          "slope_deg": 10
+        },
+        "roof_mm": 25
+      },
+      "hp": 990,
+      "note": "Welded boiler plates, 1945"
+    }
+  ],
+  "reload_mult": 1.15
 }

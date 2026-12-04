@@ -740,9 +740,15 @@ func test_the_tracker_keeps_only_the_newest_impacts_and_only_enemy_ground_aimed_
 # --- the validator ----------------------------------------------------------------------------------------------------
 
 func test_the_validator_checks_the_arty_keys() -> void:
-	var none := EconomyTestUtil.snapshot_edited_load(func(_files: Dictionary) -> void: pass)
-	assert_eq(none["errors"], PackedStringArray(), "the frozen snapshot has no arty keys and validates (they are optional)")
+	var bare := func(files: Dictionary) -> void:   # the snapshot's brain without any arty key
+		var br: Dictionary = files["ai/match.json"]["brain"]
+		for k: String in br.keys():
+			if k.begins_with("arty_"):
+				br.erase(k)
+	var none := EconomyTestUtil.snapshot_edited_load(bare)
+	assert_eq(none["errors"], PackedStringArray(), "without the arty keys the data validates (they are optional)")
 	var partial := EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
+		bare.call(files)
 		files["ai/match.json"]["brain"]["arty_near_m"] = 12)
 	assert_true(_has(partial["errors"], "come all together"), str(partial["errors"]))
 	var all := func(files: Dictionary) -> void:

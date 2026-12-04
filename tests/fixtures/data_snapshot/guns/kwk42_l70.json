@@ -2,10 +2,10 @@
   "id": "kwk42_l70",
   "name": "7.5 cm KwK 42 L/70",
   "caliber_mm": 75,
-  "reload_s": 4.2,
+  "reload_s": 3.5,
   "shell_speed_mps": 295,
   "max_range_m": 50,
-  "damage": 100,
+  "damage": 150,
   "arcing": false,
   "min_elevation_deg": -8,
   "max_elevation_deg": 18,
@@ -18,7 +18,7 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": 151,
+      "pen_mm": 150,
       "pen_mm_table_ref": {
         "0": 159,
         "50": 143,
@@ -27,6 +27,13 @@
         "200": 103
       },
       "damage_mult": 1.0
+    },
+    "apcr": {
+      "kind": "ap",
+      "name": "Tungsten-core shot",
+      "tag": "real",
+      "pen_mm": 185,
+      "damage_mult": 0.867
     }
   },
   "historical": {
@@ -86,7 +93,11 @@
     "dispersion.recovery_s",
     "ammo.ap.damage_mult",
     "ammo.ap.pen_mm",
-    "historical.reload_s"
+    "historical.reload_s",
+    "ammo.apcr.pen_mm",
+    "ammo.apcr.damage_mult",
+    "barrel_length_m"
   ],
-  "note": "Gun of the Panther (tier 3 first round, 2026-12-02). Ammo: Pzgr. 39/42 APCBC-HE only; Pzgr. 40/42 APCR (rare) and Sprgr. 42 HE are not modelled. Pen table = Jentz vs homogeneous plate at 30 deg from vertical; pen_mm 151 = mean of the converted 0 / 50 m rows (159 / 143). Game shell speed 295 = 935 m/s x 0.316 (the mapping of the other guns: 790 -> 250, 773 -> 240). Reload 4.2 s: the L/48's 3.8 s plus a little for the heavier 14.3 kg round (estimated). Damage 100 like every 75 / 76 mm gun (ADR 0032: calibre decides the damage, the L/70 buys penetration and shell speed). Dispersion a little tighter than the L/48 (0.30 vs 0.35: the L/70 is known for flat, accurate shooting; estimated). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+  "note": "Gun of the Panther (tier 3 first round, 2026-12-02), the Tiger I / Jagdpanzer IV upgrade and the Jagdpanther's stock gun. barrel_length_m 5.26 (estimated) is the Jagdpanther's: its 8.8 cm PaK 43/3 muzzle (6.26) minus the tube difference (L/71 x 88 mm = 6.25 m against L/70 x 75 mm = 5.25 m); the Panther (5.6), Tiger I (5.13) and Jagdpanzer IV (4.36) configurations set their own length and win (B105). Ammo: Pzgr. 39/42 APCBC-HE only; Pzgr. 40/42 APCR (rare) and Sprgr. 42 HE are not modelled. Pen table = Jentz vs homogeneous plate at 30 deg from vertical; pen_mm 151 = mean of the converted 0 / 50 m rows (159 / 143). Game shell speed 295 = 935 m/s x 0.316 (the mapping of the other guns: 790 -> 250, 773 -> 240). Reload 4.2 s: the L/48's 3.8 s plus a little for the heavier 14.3 kg round (estimated). Damage 100 like every 75 / 76 mm gun (ADR 0032: calibre decides the damage, the L/70 buys penetration and shell speed). Dispersion a little tighter than the L/48 (0.30 vs 0.35: the L/70 is known for flat, accurate shooting; estimated). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 150, reload 3.5 s, default round ap; rounds: ap pen 150, apcr pen 185 x0.867. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history).",
+  "barrel_length_m": 5.26
 }

@@ -2,10 +2,10 @@
   "id": "qf2_40",
   "name": "Ordnance QF 2-pdr (40 mm) Mk X",
   "caliber_mm": 40,
-  "reload_s": 2.8,
+  "reload_s": 2.4,
   "shell_speed_mps": 240,
   "max_range_m": 45,
-  "damage": 60,
+  "damage": 52,
   "arcing": false,
   "max_elevation_deg": 20,
   "min_elevation_deg": -15,
@@ -18,7 +18,7 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": 58,
+      "pen_mm": 45,
       "pen_mm_table_ref": {
         "0": 61,
         "50": 54,
@@ -26,7 +26,15 @@
         "150": 39,
         "200": 34
       },
-      "damage_mult": 1.0
+      "damage_mult": 1.0,
+      "note": "pen_mm_table_ref is the pre-overhaul reference table (about 58 at 25 m); the game pen_mm 45 is the progression overhaul draft's value, flat (ADR 0045)."
+    },
+    "ap_hv": {
+      "kind": "ap",
+      "name": "High-velocity shot",
+      "tag": "real",
+      "pen_mm": 62,
+      "damage_mult": 0.923
     }
   },
   "historical": {
@@ -73,7 +81,9 @@
     "ammo.ap.damage_mult",
     "historical.reload_s",
     "historical.pen_mm_by_m.2000",
-    "ammo.ap.pen_mm"
+    "ammo.ap.pen_mm",
+    "ammo.ap_hv.pen_mm",
+    "ammo.ap_hv.damage_mult"
   ],
-  "note": "Stock gun of the Matilda II (family matilda2, configuration gun_40); the same gun is not offered on the Crusader (the Crusader III has the 6-pdr, the CS the 3-inch). Solid AP only. Plain 30 deg conversion (x1.155) of the British table, no balancing: 61 mm at game 0 m, 54 at 50 m, 46 at 100 m. It is a notch below the 37 mm M6 table (67/61/53 vs 61/54/46: the 2-pdr's AP is uncapped solid shot with the lower real figures) and cannot hurt a 60+ mm front. Game damage 60 and 2.8 s reload (small gun, faster than a 75). barrel_length_m 2.7 = ring-to-muzzle on the Matilda II (hull nose 2.8 m ahead of the hull centre, turret pivot +0.2). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+  "note": "Stock gun of the Matilda II (family matilda2, configuration gun_40) and, since the progression overhaul, of the Crusader (configuration gun_57: the Mk I / II gun, the 6-pdr is its upgrade). Solid AP only. The old reference table (plain 30 deg conversion x1.155 of the British table: 61 mm at game 0 m, 54 at 50 m, 46 at 100 m) is kept as pen_mm_table_ref; the game pen_mm is the draft's flat 45. It is a notch below the 37 mm M6 table (67/61/53 vs 61/54/46: the 2-pdr's AP is uncapped solid shot with the lower real figures) and cannot hurt a 60+ mm front. Game damage 52 and 2.4 s reload (the progression overhaul draft, they were 60 / 2.8; small gun, faster than a 75). The high-velocity shot is the unlockable round `ap_hv`. barrel_length_m 2.7 = ring-to-muzzle on the Matilda II (hull nose 2.8 m ahead of the hull centre, turret pivot +0.2). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 52, reload 2.4 s, default round ap; rounds: ap pen 45, ap_hv pen 62 x0.923. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history)."
 }

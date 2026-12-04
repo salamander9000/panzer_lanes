@@ -1,6 +1,6 @@
 extends GutTest
-## Flat penetration and the game-scale ranges (ADR 0045): one `pen_mm` per gun and ammo, the same at every distance; the old table is only
-## reference data (`pen_mm_table_ref`); gun ranges by class, never past the tank sight (50 m); wave units and structures at the same scale.
+## Flat penetration and the game-scale ranges (ADR 0045): one `pen_mm` per gun and ammo, the same at every distance; gun ranges by class,
+## never past the tank sight (50 m); wave units and structures at the same scale.
 
 const CLASS_RANGE_M: Dictionary = {
 	"kwk40_l43": 50.0, "kwk40_l48": 50.0, "m1a1_76": 50.0, "m7_3in": 50.0, "qf6_57": 50.0, "kwk39_l60": 50.0, "kwk36_l56": 50.0,
@@ -26,20 +26,9 @@ func _rules() -> SimRules:
 	return SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"))
 
 
-## The old table at 25 m (linear between its keys), what the flat value was derived from.
-func _table_at_25(table: Dictionary) -> float:
-	var keys: Array = table.keys()
-	keys.sort_custom(func(a: Variant, b: Variant) -> bool: return float(a) < float(b))
-	var a: float = float(keys[0])
-	var b: float = float(keys[1])
-	return lerpf(float(table[keys[0]]), float(table[keys[1]]), (25.0 - a) / (b - a))
-
-
-## Every gun of [param db]: each ammo has one numeric pen_mm > 0 that GunDef serves unchanged; returns how many ammo entries had an old
-## table (`pen_mm_table_ref`) and, when [param check_tables], checks them against the flat value (the old table at 25 m, rounded).
-func _check_flat_pens(db: DataDB, check_tables: bool) -> int:
+## Every gun of [param db]: each ammo has one numeric pen_mm > 0 that GunDef serves unchanged.
+func _check_flat_pens(db: DataDB) -> void:
 	var rules := SimRules.from_dicts(db.rules("sim"), db.rules("armour"))
-	var tables := 0
 	for id in db.gun_ids():
 		var d := db.gun(id)
 		var g := GunDef.from_dict(id, d, rules)
@@ -49,22 +38,12 @@ func _check_flat_pens(db: DataDB, check_tables: bool) -> int:
 			var pen := g.pen_of(kind)
 			assert_eq(pen, float(src["pen_mm"]), "%s %s: the data's number" % [id, kind])
 			assert_gt(pen, 0.0)
-			if src.has("pen_mm_table_ref"):
-				tables += 1
-				if check_tables:
-					assert_almost_eq(pen, _table_at_25(src["pen_mm_table_ref"]), 0.5 + 1e-9, "%s %s: the old table at 25 m, rounded" % [id, kind])
-	return tables
 
 
 # live data on purpose: every shipped gun has one flat pen_mm per ammo that the sim serves as written
 func test_every_gun_has_one_flat_pen_per_ammo() -> void:
 	assert_gt(_db.gun_ids().size(), 0)
-	_check_flat_pens(_db, false)
-
-
-# retires with the old pen tables (progression overhaul 1): flat pen = the old table at 25 m; the snapshot keeps today's numbers
-func test_every_gun_of_the_snapshot_has_its_flat_pen_from_the_old_table_at_25_m() -> void:
-	assert_gt(_check_flat_pens(EconomyTestUtil.snapshot_db(), true), 0, "the snapshot's guns carry their old tables")
+	_check_flat_pens(_db)
 
 
 func test_the_shot_result_does_not_depend_on_the_distance() -> void:

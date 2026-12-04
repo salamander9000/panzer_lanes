@@ -5,8 +5,8 @@ extends GutTest
 ## tank 1 = Allies `stuart`.
 ##
 ## Data: [method EconomyTestUtil.hull_db] (the frozen snapshot as a tree data set: `pz2` has hulls `hull_1` free, `hull_2` 30 XP + 50 gold (HP 440, front 45),
-## `hull_3` 60 XP + 90 gold (HP 480, front 55); the stock 20 mm gun `kwk38_l55_20` (magazine gun, pen 35) lists `ap_tungsten` (20 XP + 40 gold; pen 52, x0.9); the
-## 37 mm `kwk36_l45_37` (40 XP + 60 gold) lists `ap_tungsten` (25 XP + 50) and the HE-kind `he_big` (10 XP + 10). Start gold 250. pz2 hp 400.
+## `hull_3` 60 XP + 90 gold (HP 480, front 55); the stock 20 mm gun `kwk38_l55_20` (magazine gun, pen 38) lists `ap_tungsten` (20 XP + 40 gold; pen 52, x0.9); the
+## 37 mm `kwk36_l45_37` (40 XP + 60 gold) lists `ap_tungsten` (25 XP + 50) and the HE-kind `he_big` (10 XP + 10). Start gold 250. pz2 hp 360, front 25; the `pz4h` (Phase 1 tank) has no hulls.
 
 var _db: DataDB
 
@@ -72,8 +72,8 @@ func test_hull_reasons_in_order() -> void:
 
 
 func test_a_tank_without_hulls_knows_no_hull_step() -> void:
-	var m := _match()
-	assert_eq(_check(m, "buy_upgrade", "hull", "hull_2", 1), "unknown", "stuart has no hulls")
+	var m := _match([[0, "pz2"], [1, "pz4h"]])
+	assert_eq(_check(m, "buy_upgrade", "hull", "hull_2", 1), "unknown", "the Phase 1 tank has no hulls")
 	assert_eq(_check(m, "buy_upgrade", "hull", "", 1), "unknown")
 
 
@@ -81,7 +81,7 @@ func test_buying_a_hull_spends_xp_and_gold_fits_it_and_keeps_the_hp_fraction() -
 	var m := _match()
 	var t := m.state.tanks[0]
 	var fam := _fund(m, 100.0, 300)
-	t.hp = 200   # half of 400
+	t.hp = 180   # half of 360
 	var ev := _do(m, "buy_upgrade", "hull", "hull_2")
 	assert_eq(_reason(ev), "")
 	assert_eq(fam.xp, 70.0)
@@ -129,7 +129,7 @@ func test_a_refused_hull_costs_nothing() -> void:
 	assert_eq(fam.xp, 10.0)
 	assert_eq(m.state.tanks[0].econ.gold, 1000)
 	assert_eq(fam.hull_step, 0)
-	assert_eq(m.state.tanks[0].def.max_hp, 400)
+	assert_eq(m.state.tanks[0].def.max_hp, 360)
 
 
 # --- ammunition ---------------------------------------------------------------------------------------------------
@@ -164,7 +164,7 @@ func test_buying_a_round_of_the_fitted_gun_spends_loads_and_changes_the_readouts
 	var fam := _fund(m, 50.0, 100)
 	var before := t.def.gun
 	assert_eq(before.default_ammo, "ap")
-	assert_eq(before.pen_of(), 35.0)
+	assert_eq(before.pen_of(), 38.0)
 	var ev := _do(m, "buy_upgrade", "ammo", "ap_tungsten")
 	assert_eq(_reason(ev), "")
 	assert_eq(fam.xp, 30.0)
@@ -402,7 +402,7 @@ func test_two_seats_share_a_def_until_one_upgrades_and_the_other_is_untouched() 
 	assert_same(m.state.tanks[1].def, shared, "seat 1 still has its def")
 	assert_eq(shared.max_hp, hp_before)
 	assert_eq(shared.gun.default_ammo, "ap")
-	assert_eq(shared.plate("front").x, 35.0)
+	assert_eq(shared.plate("front").x, 25.0)
 	assert_eq(m.state.tanks[1].def.loadout["hull"], "")
 	assert_eq(m.state.tanks[1].max_hp, hp_before)
 
@@ -450,7 +450,7 @@ func test_upgrade_offers_have_the_hull_line_and_the_rounds() -> void:
 	assert_eq(rounds.size(), 2)
 	var r0: Dictionary = rounds[0]
 	assert_eq([r0["kind"], r0["id"], r0["shop_id"], r0["round_kind"], r0["pen"], r0["damage"], r0["xp"], r0["fee"], r0["owned"], r0["loaded"], r0["default"], r0["action"], r0["reason"]],
-			["ammo", "ap", "ap", "ap", 35.0, 18.0, 0, 0, true, true, true, "equip_ammo", "owned"])
+			["ammo", "ap", "ap", "ap", 38.0, 18.0, 0, 0, true, true, true, "equip_ammo", "owned"])
 	var r1: Dictionary = rounds[1]
 	assert_eq([r1["id"], r1["shop_id"], r1["name"], r1["round_kind"], r1["pen"], r1["damage"], r1["xp"], r1["fee"], r1["owned"], r1["loaded"], r1["default"], r1["action"], r1["reason"]],
 			["ap_tungsten", "ap_tungsten", "Tungsten core", "ap", 52.0, 18.0 * 0.9, 20, 40, false, false, false, "buy_upgrade", ""])
@@ -486,7 +486,7 @@ func test_upgrade_offers_have_the_hull_line_and_the_rounds() -> void:
 
 
 func test_the_offers_of_a_tank_without_a_tree_have_empty_hulls_and_the_default_round() -> void:
-	var m := _match()
+	var m := _match([[0, "pz2"], [1, "pz4h"]])
 	var o := Shop.upgrade_offers(m.state, _db, m.state.tanks[1])
 	assert_eq((o["hulls"] as Array).size(), 0)
 	assert_eq(o["hull"], "")

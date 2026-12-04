@@ -2,8 +2,8 @@ extends GutTest
 ## Stat items in a match (ADR 0040; sim/economy/shop.gd `item_plan` / `buy_item` / `sell_item`, core/match.gd `_sync_items`, def_key, sim/combat/shells.gd
 ## `damage_taken`, economy.gd `worth_of`): buying components, combined items and levels (recipe cost, consumed parts, slots), the per-seat def, the hp fraction,
 ## death / tank change, damage taken on every face, worth and bounty, offers, determinism. The layer itself is in test_stat_mods.gd.
-## Data: the snapshot with the first-guess stat items ([method EconomyTestUtil.items_db]); lanes_01, tank 0 = `pz2` (hp 400) at its HQ, tank 1 = `stuart`
-## (gun `m6_37`: damage 55, pen 64). Start gold 250; `_rich` gives a tank plenty.
+## Data: the snapshot with the first-guess stat items ([method EconomyTestUtil.items_db]); lanes_01, tank 0 = `pz2` (hp 360, front 25, side 15) at its HQ, tank 1 = `stuart`
+## (gun `m6_37`: damage 52, pen 40, reload 2.4 x 1.1 = 2.64). Start gold 250; `_rich` gives a tank plenty.
 
 var _db: DataDB
 
@@ -66,12 +66,12 @@ func test_a_component_costs_its_price_and_changes_the_def_of_that_seat_only() ->
 	var t := m.state.tanks[0]
 	assert_eq(_slots(m)[0], "sandbags")
 	assert_eq(t.econ.gold, 650)
-	assert_eq(t.def.max_hp, 460)
-	assert_eq(t.max_hp, 460)
-	assert_eq(t.hp, 460, "a full tank stays full")
+	assert_eq(t.def.max_hp, 420)
+	assert_eq(t.max_hp, 420)
+	assert_eq(t.hp, 420, "a full tank stays full")
 	assert_eq(m.state.tanks[1].def, other_def, "the other seat's def is the same object, unchanged")
-	assert_eq(m.state.tanks[1].def.max_hp, 400)
-	assert_eq(m.state.tanks[1].max_hp, 400)
+	assert_eq(m.state.tanks[1].def.max_hp, 360)
+	assert_eq(m.state.tanks[1].max_hp, 360)
 	assert_ne(t.def, other_def)
 	var b := EconomyTestUtil.of(ev, &"bought")[0]
 	assert_eq([b.data["id"], b.data["price"], b.data["slot"]], ["sandbags", 350, 0])
@@ -95,7 +95,7 @@ func test_the_boosted_values_reach_the_sim() -> void:
 	var base := TankDef.compose(_db, "pz2", {}, m.rules, 1.0, {}, null, false)
 	_buy_all(m, ["extra_plating", "hardened_cores", "engine_tune"])
 	var d := m.state.tanks[0].def
-	assert_almost_eq((d.plates["front"] as Vector2).x, 35.0 * 1.08, 0.0001)
+	assert_almost_eq((d.plates["front"] as Vector2).x, 25.0 * 1.08, 0.0001)
 	assert_almost_eq(d.gun.pen_of(), base.gun.pen_of() * 1.08, 0.0001)
 	assert_almost_eq(d.max_fwd_mps, 12.0 * 1.06, 0.0001)
 	assert_almost_eq(Armour.expected(m.state.tanks[1].def.gun, 0.0, d, "front", 0.0, m.rules.armour)["effective_mm"] as float,
@@ -121,8 +121,8 @@ func test_a_stat_item_is_carried_at_most_once_but_a_combined_item_stacks_with_it
 	assert_eq(_check(m, "sandbags"), "", "its component can be bought again: they stack")
 	_buy(m, "sandbags")
 	var t := m.state.tanks[0]
-	assert_eq(t.def.max_hp, 515, "(400 + 60) x (1 + 0.12) = 515.2, under the cap 520")
-	assert_almost_eq((t.def.plates["front"] as Vector2).x, 35.0 * 1.12, 0.0001)
+	assert_eq(t.def.max_hp, 468, "(360 + 60) x (1 + 0.12) = 470.4, limited by the cap 360 x 1.30 = 468")
+	assert_almost_eq((t.def.plates["front"] as Vector2).x, 25.0 * 1.12, 0.0001)
 
 
 func test_a_lower_level_is_refused_while_a_higher_one_is_carried() -> void:
@@ -159,8 +159,8 @@ func test_combining_eats_the_components_pays_the_recipe_and_frees_a_slot() -> vo
 	var b := EconomyTestUtil.of(ev, &"bought")[0]
 	assert_eq([b.data["price"], b.data["slot"], b.data["consumed"]], [300, 0, [0, 1]])
 	var t := m.state.tanks[0]
-	assert_eq(t.def.max_hp, 448, "400 x 1.12: the components' own bonuses are gone")
-	assert_almost_eq((t.def.plates["front"] as Vector2).x, 39.2, 0.0001)
+	assert_eq(t.def.max_hp, 403, "360 x 1.12 = 403.2: the components' own bonuses are gone")
+	assert_almost_eq((t.def.plates["front"] as Vector2).x, 28.0, 0.0001)
 	assert_almost_eq((t.def.plates["side"] as Vector2).x, 16.8, 0.0001)
 
 
@@ -171,7 +171,7 @@ func test_buying_a_combined_item_with_no_parts_pays_everything_and_takes_one_slo
 	_buy(m, "assault_kit")
 	assert_eq(e.gold, 1000)
 	assert_eq(_slots(m), ["assault_kit", "", "", "", "", ""] as Array[String])
-	assert_eq(m.state.tanks[0].def.max_hp, 448)
+	assert_eq(m.state.tanks[0].def.max_hp, 403)
 
 
 func test_buying_a_combined_item_with_one_part_pays_the_missing_part() -> void:
@@ -215,7 +215,7 @@ func test_a_level_of_a_combined_item_with_nothing_held_buys_the_whole_chain() ->
 	assert_eq(e.gold, 10000 - 350 - 1550)
 	assert_eq(_slots(m), ["assault_kit_2", "", "", "", "", ""] as Array[String])
 	assert_eq(EconomyTestUtil.of(ev, &"bought")[0].data["consumed"], [0])
-	assert_eq(t.def.max_hp, roundi(400.0 * 1.19))
+	assert_eq(t.def.max_hp, roundi(360.0 * 1.19))
 
 
 func test_a_combine_is_refused_for_gold_by_what_it_would_pay() -> void:
@@ -263,15 +263,15 @@ func test_selling_returns_half_the_full_price_and_drops_the_stat() -> void:
 	assert_eq(e.gold, 5000 - 1900)
 	var inv := Shop.inventory(m.state, t)[0]
 	assert_eq([inv["item"], inv["level"], inv["sell_value"]], ["assault_kit_2", 2, 950])
-	assert_eq(t.def.max_hp, 476)
+	assert_eq(t.def.max_hp, 428)
 	var ev := _do(m, "sell_item", "", 0)
 	assert_eq(e.gold, 5000 - 1900 + 950)
 	assert_eq(EconomyTestUtil.of(ev, &"bought")[0].data["price"], -950)
-	assert_eq(t.def.max_hp, 400)
-	assert_eq(t.max_hp, 400)
+	assert_eq(t.def.max_hp, 360)
+	assert_eq(t.max_hp, 360)
 	assert_eq(_slots(m)[0], "")
 	assert_false(m._seats[0].has("items"), "the seat is back to the plain key")
-	assert_eq((t.def.plates["front"] as Vector2).x, 35.0)
+	assert_eq((t.def.plates["front"] as Vector2).x, 25.0)
 
 
 func test_the_sale_value_is_floored() -> void:
@@ -287,21 +287,21 @@ func test_the_hp_fraction_is_kept_on_a_buy_and_a_sell_and_never_kills_or_overhea
 	var m := _match()
 	_rich(m)
 	var t := m.state.tanks[0]
-	t.hp = 200   # half
-	_buy(m, "sandbags")   # 460
-	assert_eq([t.max_hp, t.hp], [460, 230])
+	t.hp = 180   # half
+	_buy(m, "sandbags")   # 420
+	assert_eq([t.max_hp, t.hp], [420, 210])
 	_do(m, "sell_item", "", 0)
-	assert_eq([t.max_hp, t.hp], [400, 200], "back to half")
+	assert_eq([t.max_hp, t.hp], [360, 180], "back to half")
 	t.hp = 1
 	_buy(m, "sandbags")
 	assert_eq(t.hp, 1, "never killed: at least 1")
 	_do(m, "sell_item", "", 0)
 	assert_eq(t.hp, 1)
-	t.hp = 400
+	t.hp = 360
 	_buy(m, "reinforced_hull")
-	assert_eq([t.max_hp, t.hp], [440, 440], "full stays full")
+	assert_eq([t.max_hp, t.hp], [396, 396], "full stays full")
 	_do(m, "sell_item", "", 0)
-	assert_eq([t.max_hp, t.hp], [400, 400], "and never above the new max")
+	assert_eq([t.max_hp, t.hp], [360, 360], "and never above the new max")
 
 
 func test_a_new_max_hp_cancels_a_running_repair_kit() -> void:
@@ -326,12 +326,12 @@ func test_a_reload_in_progress_keeps_its_fraction_of_the_new_reload_time() -> vo
 	_rich(m, 100000, 1)
 	var t := m.state.tanks[1]
 	var old_reload := t.def.gun.reload_s
-	assert_eq(old_reload, 2.5, "stuart m6_37")
+	assert_eq(old_reload, 2.64, "stuart m6_37: 2.4 x the configuration's reload share 1.1")
 	t.reload_left_s = 0.5 * old_reload
 	_buy(m, "ready_rack", 1)
-	assert_almost_eq(t.def.gun.reload_s, 2.5 * 0.94, 0.0001)
+	assert_almost_eq(t.def.gun.reload_s, 2.64 * 0.94, 0.0001)
 	var dt := 1.0 / float(m.rules.tick_hz)   # the gun counts down once in the tick of the buy, after the shop
-	assert_almost_eq(t.reload_left_s + dt, 0.5 * 2.5 * 0.94, 0.0001, "half way stays half way")
+	assert_almost_eq(t.reload_left_s + dt, 0.5 * 2.64 * 0.94, 0.0001, "half way stays half way")
 	t.reload_left_s = 0.0
 	_buy(m, "sandbags", 1)
 	assert_eq(t.reload_left_s, 0.0, "a loaded gun stays loaded")
@@ -371,8 +371,8 @@ func test_items_survive_death_and_respawn() -> void:
 	t.respawn_tick = m.state.tick + 1
 	EconomyTestUtil.run(m, 3)
 	assert_true(t.alive)
-	assert_eq(t.hp, 460, "back at the boosted max")
-	assert_eq(t.def.max_hp, 460)
+	assert_eq(t.hp, 420, "back at the boosted max")
+	assert_eq(t.def.max_hp, 420)
 	assert_almost_eq(t.def.damage_taken_mult, 0.80, 0.0001)
 	assert_eq(_slots(m)[0], "sandbags")
 
@@ -380,7 +380,6 @@ func test_items_survive_death_and_respawn() -> void:
 func test_items_apply_to_the_next_tank_after_a_tank_change() -> void:
 	var m := _match()
 	_rich(m)
-	EconomyTestUtil.unlock_all(m)
 	_buy_all(m, ["sandbags", "extra_plating"])
 	_do(m, "buy_tank", "pz3")
 	var t := m.state.tanks[0]
@@ -393,7 +392,7 @@ func test_items_apply_to_the_next_tank_after_a_tank_change() -> void:
 	assert_almost_eq((t.def.plates["front"] as Vector2).x, (boosted.plates["front"] as Vector2).x, 0.0001)
 	assert_eq(_slots(m)[0], "sandbags")
 	_do(m, "switch_tank", "pz2")
-	assert_eq(t.def.max_hp, 460, "and back to the first one with the same items")
+	assert_eq(t.def.max_hp, 420, "and back to the first one with the same items")
 
 
 func test_the_deployed_def_of_a_seat_carries_the_items_too() -> void:
@@ -427,7 +426,7 @@ func test_the_deployed_def_of_a_seat_carries_the_items_too() -> void:
 
 # --- damage taken ---------------------------------------------------------------------------------------------------------
 
-## One hit of tank 1's gun (stuart, damage 55, pen 64) on [param target] (a pz2) at [param face], square on; returns the damage dealt.
+## One hit of tank 1's gun (stuart, damage 52, pen 40) on [param target] (a pz2) at [param face], square on; returns the damage dealt.
 func _hit(m: Match, target: TankState, face: String, splash: float = -1.0, fresh_hp: int = -1) -> int:
 	if fresh_hp > 0:
 		target.hp = fresh_hp
@@ -447,16 +446,16 @@ func test_damage_taken_scales_the_damage_of_a_direct_hit_on_every_face() -> void
 	m.state.tanks[0].econ.gold = 100000
 	var base := {}
 	for face: String in ["front", "side", "rear", "roof"]:
-		base[face] = _hit(m, plain, face, -1.0, 400)
-	assert_eq(base, {"front": 44, "side": 63, "rear": 63, "roof": 63}, "the unmodified hits: 55 x the face multiplier (0.8, 1.15, 1.15, 1.15)")
+		base[face] = _hit(m, plain, face, -1.0, 360)
+	assert_eq(base, {"front": 52, "side": 62, "rear": 78, "roof": 60}, "the unmodified hits: 52 x the face multiplier (1.0, 1.2, 1.5, 1.15)")
 	for item: Array in [["spall_liners", 0.9], ["spall_liners_2", 0.8], ["spall_liners_3", 0.7]]:
 		_buy(m, str(item[0]))
 		var t := m.state.tanks[0]
 		assert_almost_eq(t.def.damage_taken_mult, float(item[1]), 0.0001)
 		for face: String in ["front", "side", "rear", "roof"]:
-			var got := _hit(m, t, face, -1.0, 400)
+			var got := _hit(m, t, face, -1.0, 360)
 			assert_eq(got, roundi(float(base[face]) * float(item[1])), "%s with %s" % [face, item[0]])
-	assert_eq(_hit(m, m.state.tanks[0], "front", -1.0, 400), 31, "level 3 front: 44 x 0.7 = 30.8 -> 31")
+	assert_eq(_hit(m, m.state.tanks[0], "front", -1.0, 360), 36, "level 3 front: 52 x 0.7 = 36.4 -> 36")
 
 
 func test_damage_taken_scales_splash_damage_too() -> void:
@@ -464,9 +463,9 @@ func test_damage_taken_scales_splash_damage_too() -> void:
 	var plain := EconomyTestUtil.add_tank(m, 0, "pz2", Vector2(100, 100))
 	_rich(m)
 	_buy(m, "spall_liners_3")
-	var base := _hit(m, plain, "roof", 0.5, 400)
-	var got := _hit(m, m.state.tanks[0], "roof", 0.5, 400)
-	assert_eq(base, roundi(63.0 * 0.5), "splash: half of the 63")
+	var base := _hit(m, plain, "roof", 0.5, 360)
+	var got := _hit(m, m.state.tanks[0], "roof", 0.5, 360)
+	assert_eq(base, roundi(60.0 * 0.5), "splash: half of the 60")
 	assert_eq(got, roundi(float(base) * 0.7))
 
 
@@ -476,10 +475,10 @@ func test_damage_taken_can_turn_a_kill_into_a_survival() -> void:
 	_buy(m, "spall_liners_3")
 	var t := m.state.tanks[0]
 	t.hp = 40
-	var got := _hit(m, t, "front")   # 44 x 0.7 = 31
-	assert_eq(got, 31)
+	var got := _hit(m, t, "front")   # 52 x 0.7 = 36
+	assert_eq(got, 36)
 	assert_true(t.alive)
-	assert_eq(t.hp, 9)
+	assert_eq(t.hp, 4)
 	var plain := EconomyTestUtil.add_tank(m, 0, "pz2", Vector2(100, 100))
 	plain.hp = 40
 	_hit(m, plain, "front")
@@ -489,7 +488,7 @@ func test_damage_taken_can_turn_a_kill_into_a_survival() -> void:
 func test_without_the_item_a_hit_is_exactly_as_before() -> void:
 	var m := _match()
 	assert_eq(m.state.tanks[0].def.damage_taken_mult, 1.0)
-	assert_eq(_hit(m, m.state.tanks[0], "front"), 44)
+	assert_eq(_hit(m, m.state.tanks[0], "front"), 52)
 
 
 func test_the_damage_prediction_includes_damage_taken() -> void:
@@ -497,10 +496,10 @@ func test_the_damage_prediction_includes_damage_taken() -> void:
 	_rich(m)
 	var gun := m.state.tanks[1].def.gun
 	var before := Armour.expected(gun, 0.0, m.state.tanks[0].def, "front", 0.0, m.rules.armour)
-	assert_eq(before["damage"], 44)
+	assert_eq(before["damage"], 52)
 	_buy(m, "spall_liners_2")
 	var after := Armour.expected(gun, 0.0, m.state.tanks[0].def, "front", 0.0, m.rules.armour)
-	assert_eq(after["damage"], 35, "44 x 0.8 = 35.2")
+	assert_eq(after["damage"], 42, "52 x 0.8 = 41.6")
 	assert_eq(after["result"], before["result"])
 
 
@@ -509,10 +508,10 @@ func test_the_shot_preview_includes_damage_taken() -> void:
 	_rich(m)
 	var pv := {"end_kind": "tank", "end_id": 0, "hit_face": "front", "hit_distance_m": 10.0, "hit_h": 0.0, "hit_part": "hull"}
 	var before := ShotPreview.predict_hit(m.state, m.state.tanks[1], pv, m.rules)
-	assert_eq([before["hit"], before["damage"]], [true, 44])
+	assert_eq([before["hit"], before["damage"]], [true, 52])
 	_buy(m, "spall_liners_3")
 	var after := ShotPreview.predict_hit(m.state, m.state.tanks[1], pv, m.rules)
-	assert_eq(after["damage"], 31, "44 x 0.7 = 30.8")
+	assert_eq(after["damage"], 36, "52 x 0.7 = 36.4")
 	assert_eq(after["result"], before["result"])
 	assert_eq(after["pen"], before["pen"])
 

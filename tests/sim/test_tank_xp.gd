@@ -6,12 +6,10 @@ extends GutTest
 ## Runs on the frozen data SNAPSHOT edited to a "tree" data set: `pz2` gets XP entries (so `tank_xp_on` is true), no tier timers.
 ## Crew amounts of the snapshot: damage 10 per 100 HP, kill 50, assist 25 (window 10 s = 300 ticks), wave kill 5, depot capture 40.
 
-var _plain_db: DataDB
 var _db: DataDB
 
 
 func before_all() -> void:
-	_plain_db = EconomyTestUtil.snapshot_db()
 	_db = EconomyTestUtil.tree_db()
 
 
@@ -37,30 +35,30 @@ func _kill_unit(m: Match, u: UnitState, killer: int) -> Array[SimEvent]:
 
 # --- the switch --------------------------------------------------------------------------------------------------
 
-func test_the_switch_is_on_only_when_a_tank_file_carries_an_xp_cost() -> void:
+func test_the_switch_is_on_when_a_tank_file_carries_an_xp_cost() -> void:
 	assert_true(_match().state.economy.tank_xp_on, "pz2 has XP entries")
-	assert_false(_match(_plain_db).state.economy.tank_xp_on, "the snapshot has none")
 
 
 func test_each_xp_place_switches_it_on() -> void:
-	for place in ["hull", "config", "gun", "round"]:
-		var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
-			var d: Dictionary = files["tanks/allies/stuart.json"]
-			match place:
-				"hull":
-					(d["configurations"][1] as Dictionary).merge({"xp": 10, "fee": 5})   # a tree tank needs XP on every non-stock entry
-					d["hulls"] = [{"id": "h1", "name": "H1", "tag": "real"}, {"id": "h2", "name": "H2", "tag": "real", "xp": 10, "fee": 5}]
-				"config":
-					(d["configurations"][1] as Dictionary).merge({"xp": 10, "fee": 5})
-				"gun":
-					(d["configurations"][0]["guns"] as Array).append({"gun": "m2hb_twin", "price": 10, "xp": 10, "fee": 5})
-				"round":
-					var m4: Dictionary = files["tanks/allies/m4_75.json"]   # the 76 mm has an `apcr` round
-					for c: Dictionary in m4["configurations"]:
-						if c["id"] == "gun_76":
-							(c["guns"][0] as Dictionary)["ammo"] = [{"id": "apcr", "xp": 10, "fee": 5}]
-		)
-		assert_true(_match(db).state.economy.tank_xp_on, place)
+	# a stand-in db with one tank that has an XP cost in exactly one place (the switch reads every tank file)
+	var tank_with := func(place: String) -> Dictionary:
+		var entry := {"gun": "g", "price": 0}
+		var cfg := {"id": "a", "stock": true, "guns": [entry]}
+		var tank := {"configurations": [cfg]}
+		match place:
+			"hull":
+				tank["hulls"] = [{"id": "h1"}, {"id": "h2", "xp": 10, "fee": 5}]
+			"config":
+				cfg["xp"] = 10
+			"gun":
+				entry["xp"] = 10
+			"round":
+				entry["ammo"] = [{"id": "apcr", "xp": 10, "fee": 5}]
+		return tank
+	for place in ["none", "hull", "config", "gun", "round"]:
+		var db := DataDB.new()
+		db._tanks = {"x": tank_with.call(place)}
+		assert_eq(EconomyRules._any_tank_xp(db), place != "none", place)
 
 
 # --- awards ------------------------------------------------------------------------------------------------------
@@ -207,8 +205,9 @@ func test_tank_xp_is_earned_at_the_crew_level_cap_and_never_touches_crew_xp() ->
 	assert_eq(shooter.crew.xp, before + 5.0, "the crew pool did not move")
 
 
-func test_old_data_without_xp_costs_earns_no_tank_xp_and_sends_no_event() -> void:
-	var m := _match(_plain_db)
+func test_with_the_switch_off_no_tank_xp_is_earned_and_no_event_sent() -> void:
+	var m := _match()
+	m.state.economy.tank_xp_on = false   # data without any XP cost (tests/unit/test_economy_rules_tree: the derived switch)
 	var shooter := m.state.tanks[0]
 	var events: Array[SimEvent] = []
 	Crew.on_damage(m.state, shooter, m.state.tanks[1], 100, 100, events)
@@ -231,7 +230,6 @@ func test_no_award_without_an_economy() -> void:
 
 func test_xp_belongs_to_the_family_kept_when_switching_and_lost_on_a_sale() -> void:
 	var m := _match()
-	EconomyTestUtil.unlock_all(m)
 	var t := m.state.tanks[0]
 	t.econ.gold = 5000
 	var events: Array[SimEvent] = []

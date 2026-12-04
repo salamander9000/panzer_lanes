@@ -3,7 +3,7 @@
   "source": "estimated",
   "note": "Roadmap 2.4 first guesses (design/proposals/abilities_upgrades.md sections 2-4 and 8, ADR 0021 + 0026), every number to be tuned by batches and play. Q = role ability (role_q), E = the active configuration's (configurations[].abilities.E of the tank file, other spellings mapped through legacy_ids). Cooldowns start at activation; abilities sharing a lock_group share one cooldown. Abilities with implemented false are refused 'not_implemented' until their system exists.",
   "role_q": {"light": "sprint", "medium": "smoke_screen", "heavy": "brace", "td": "ambush", "support": "repair_aura"},
-  "legacy_ids": {"apcr_burst": "hvap", "demo_shot": "demolition_shot"},
+  "legacy_ids": {"apcr_burst": "hvap"},
   "unlock_level": {"Q": 1, "E": 3},
   "stationary": {"max_speed_mps": 0.2, "max_turn_dps": 1.0},
   "recovery_mult_floor": 0.40,
@@ -20,8 +20,8 @@
     },
     "brace": {
       "name": "Brace", "slot": "Q", "effect": "buff", "implemented": true, "cooldown_s": 25,
-      "params": {"duration_s": 4, "partial_damage_mult": 0.75},
-      "note": "Heavy Q. Partial penetrations deal less damage; full pens, chips and ricochets are unchanged."
+      "params": {"duration_s": 4, "ricochet_add": 0.25},
+      "note": "Heavy Q. +25 % ricochet chance on front hits for 4 s (added to the tank's own chance, the overall cap in rules/armour.json still applies); damage results are not scaled."
     },
     "ambush": {
       "name": "Ambush", "slot": "Q", "effect": "ambush", "implemented": true, "cooldown_s": 28,
@@ -68,11 +68,6 @@
       "params": {"window_s": 10, "charges": 2, "ammo": "apcr"},
       "note": "The next two shells are the gun's apcr ammo; refused 'no_ammo' when the gun has no apcr table (old id apcr_burst)."
     },
-    "demolition_shot": {
-      "name": "Demolition Shot", "slot": "E", "effect": "prepared_shot", "implemented": true, "cooldown_s": 28,
-      "params": {"window_s": 8, "emplacement_damage_mult": 1.5},
-      "note": "Prepared shot that hits emplacements harder. No emplacements exist yet: the preparation is consumed and does nothing to tanks."
-    },
     "smoke_dischargers": {
       "name": "Smoke Dischargers", "slot": "E", "effect": "smoke", "implemented": true, "cooldown_s": 28, "lock_group": "smoke",
       "params": {"radius_m": 9, "form_s": 0.3, "duration_s": 5, "offset_m": 0},
@@ -92,6 +87,11 @@
       "name": "Smoke Shell", "slot": "E", "effect": "smoke_shell", "implemented": true, "cooldown_s": 32,
       "params": {"range_m": 32, "radius_m": 10, "form_s": 0.5, "duration_s": 6},
       "note": "Aimed: a smoke round leaves the muzzle along the turret and comes down on the ground at the aim point (at most range_m away, along the gun's normal ballistic arc); where it lands (ground, obstacle, tank) it forms a cloud that blocks sight like Smoke Screen's. No damage, and the gun's reload is untouched. form_s is an estimate (as Smoke Screen's)."
+    },
+    "deploy": {
+      "name": "Deploy", "slot": "E", "effect": "deploy", "implemented": true, "cooldown_s": 0.1, "unlock_level": 1,
+      "params": {"deploy_s": 3, "pack_s": 2, "deployed_turn_mult": 0.35, "needs_stationary": true},
+      "note": "Artillery mode (ADR 0051, design/specs/artillery.md; ALL NUMBERS ESTIMATED first guesses). E while standing still (the stationary rule) deploys in deploy_s, E again while deployed packs up in pack_s; no other cooldown (cooldown_s is only the schema's required positive number: 3 ticks, shorter than any phase). Deploying, deployed and packing: no driving (throttle ignored, speed 0), the gun can't fire while deploying / packing, and a deployed hull pivots at deployed_turn_mult of its turn rate (not while deploying / packing). While deployed the tank uses the gun's `deployed` block (data/guns/*.json); a gun without one can't deploy. unlock_level 1: usable from crew level 1 (instead of the E slot's 3). Damage does not break it; death ends it; no tank or gun change at the HQ while not mobile (reason deployed)."
     },
     "rapid_construction": {
       "name": "Rapid Construction", "slot": "E", "effect": "construction", "implemented": false, "cooldown_s": 40,

@@ -81,19 +81,18 @@ func test_apply_to_setup_maps_seats_loadouts_and_crews() -> void:
 	assert_eq(m.state.tanks[0].crew.level, 6)
 
 
-# retires with kits (progression overhaul 1)
-# retires with engines (progression overhaul 1)
-func test_apply_to_setup_carries_the_kit_and_engine() -> void:
+func test_apply_to_setup_carries_the_hull_step_and_the_round() -> void:
 	var s := SandboxSettings.defaults(_snap)
-	SandboxSettings.set_kit(_snap, s.player, "pz4_schuerzen")
-	SandboxSettings.set_engine(_snap, s.player, "pz4_hl120_tune")
+	assert_true(SandboxSettings.set_hull(_snap, s.player, "hull_3"))
+	assert_true(SandboxSettings.set_ammo(_snap, s.player, "apcr"))
 	var setup := _setup_for(s)
-	assert_eq(setup.seats[0]["loadout"], {"configuration": "long_75", "gun": "kwk40_l48", "kit": "pz4_schuerzen",
-		"engine": "pz4_hl120_tune"})
+	assert_eq(setup.seats[0]["loadout"], {"configuration": "long_75", "gun": "kwk40_l48", "hull": "hull_3", "ammo": "apcr"})
 	assert_eq(Match.check_setup(_snap, setup), PackedStringArray())
 	var m := Match.new(_snap, setup, 1)
 	assert_eq(m.errors, PackedStringArray())
-	assert_eq(m.state.tanks[0].def.loadout["kit"], "pz4_schuerzen")
+	assert_eq(m.state.tanks[0].def.loadout["hull"], "hull_3")
+	assert_eq(m.state.tanks[0].def.loadout["ammo"], "apcr")
+	assert_eq(m.state.tanks[0].max_hp, 660, "hull step 3's HP")
 
 
 func test_pen_spread_on_applies_the_sandbox_value_and_off_writes_zero() -> void:
@@ -183,16 +182,49 @@ func test_every_m4_75_combination_is_valid() -> void:
 	assert_eq(_walk_all_combos(_db, "m4_75"), expected, "every configuration x gun x kit x engine of the file")
 
 
-# retires with kits (progression overhaul 1): the kit loop
-# retires with engines (progression overhaul 1): the engine loop
-func test_every_pz4g_combination_with_kits_and_engines_is_valid_on_the_snapshot() -> void:
-	assert_gt(_walk_all_combos(_snap, "pz4g"), 10, "short 1 + long 2 + howitzer 1 guns x kits x engines")
+## Walks the hull steps and rounds the panel offers for [param tank_id] on [param db]: every selectable configuration x gun x hull step x (default round +
+## the gun line entry's rounds) is a valid seat. Returns the count.
+func _walk_hulls_and_rounds(db: DataDB, tank_id: String) -> int:
+	var count := 0
+	var seat := SandboxSettings.Seat.new()
+	SandboxSettings.set_tank(db, seat, tank_id)
+	for cfg: Dictionary in SandboxSettings.configurations(db, tank_id):
+		if not cfg["selectable"]:
+			continue
+		assert_true(SandboxSettings.set_configuration(db, seat, cfg["id"]))
+		for gun: String in SandboxSettings.choices(db, tank_id, cfg["id"])["guns"]:
+			assert_true(SandboxSettings.set_gun(db, seat, gun))
+			var rounds: PackedStringArray = [""]
+			rounds.append_array(SandboxSettings.round_ids(db, tank_id, cfg["id"], gun))
+			for step: Dictionary in SandboxSettings.hull_steps(db, tank_id):
+				for round_id in rounds:
+					assert_true(SandboxSettings.set_hull(db, seat, str(step["id"])))
+					assert_true(SandboxSettings.set_ammo(db, seat, round_id))
+					var problems := TankConfigs.loadout_problems(db.tank(tank_id), seat.loadout(), PackedStringArray(), _guns(db))
+					assert_eq(problems, PackedStringArray(), "%s %s" % [tank_id, str(seat.loadout())])
+					var setup := MatchSetup.new()
+					setup.map_id = "duel_arena"
+					setup.start = "headon"
+					setup.add_seat(0, tank_id, seat.loadout())
+					setup.add_seat(1, tank_id, {})
+					assert_eq(Match.check_setup(db, setup), PackedStringArray(), "%s %s" % [tank_id, str(seat.loadout())])
+					count += 1
+	return count
 
 
-# retires with kits (progression overhaul 1): the kit loop
-# retires with engines (progression overhaul 1): the engine loop
-func test_every_m4_75_combination_with_kits_and_engines_is_valid_on_the_snapshot() -> void:
-	assert_gt(_walk_all_combos(_snap, "m4_75"), 10)
+func _guns(db: DataDB) -> Dictionary:
+	var out: Dictionary = {}
+	for id in db.gun_ids():
+		out[id] = db.gun(id)
+	return out
+
+
+func test_every_pz4g_hull_and_round_combination_is_valid_on_the_snapshot() -> void:
+	assert_gt(_walk_hulls_and_rounds(_snap, "pz4g"), 10, "three hull steps x (short 1 + long 1 + howitzer 1 guns) x their rounds")
+
+
+func test_every_m4_75_hull_and_round_combination_is_valid_on_the_snapshot() -> void:
+	assert_gt(_walk_hulls_and_rounds(_snap, "m4_75"), 10)
 
 
 func test_other_duel_tanks_have_the_implicit_stock_configuration() -> void:
@@ -258,16 +290,6 @@ func test_a_gun_of_another_configuration_is_refused() -> void:
 	assert_eq(seat.gun, "kwk37_l24")
 
 
-# retires with kits (progression overhaul 1)
-# retires with engines (progression overhaul 1)
-func test_a_kit_or_engine_of_another_family_is_refused() -> void:
-	var seat := _seat("pz4g", _snap)
-	assert_true(SandboxSettings.set_configuration(_snap, seat, "short_75"))
-	assert_false(SandboxSettings.set_kit(_snap, seat, "m4_front_applique"), "another family's kit")
-	assert_false(SandboxSettings.set_engine(_snap, seat, "m4_r975_tune"))
-	assert_eq(seat.kit, "")
-
-
 func test_changing_the_tank_resets_the_loadout_but_keeps_the_crew() -> void:
 	var seat := _seat("pz4g", _snap)
 	SandboxSettings.set_configuration(_snap, seat, "howitzer_105")
@@ -281,16 +303,16 @@ func test_changing_the_tank_resets_the_loadout_but_keeps_the_crew() -> void:
 	assert_eq(seat.tank_id, "m4_75", "an unknown tank is ignored")
 
 
-# retires with kits (progression overhaul 1)
-func test_changing_the_tank_drops_the_kit() -> void:
+func test_changing_the_tank_drops_the_hull_step_and_the_round() -> void:
 	var seat := _seat("pz4g", _snap)
-	SandboxSettings.set_kit(_snap, seat, "pz4_schuerzen")
+	SandboxSettings.set_hull(_snap, seat, "hull_2")
+	SandboxSettings.set_ammo(_snap, seat, "apcr")
+	assert_eq(seat.loadout(), {"configuration": "long_75", "gun": "kwk40_l48", "hull": "hull_2", "ammo": "apcr"})
 	SandboxSettings.set_tank(_snap, seat, "m4_75")
 	assert_eq(seat.loadout(), {"configuration": "gun_75", "gun": "m3_75"})
 
 
-# retires with kits (progression overhaul 1): fixture data
-# retires with engines (progression overhaul 1): fixture data
+# kit / engine path on the fixture (cleanup-old-paths step 3)
 func test_excluded_kits_and_engines_are_not_offered_and_are_dropped() -> void:
 	# fixture family: heavy_turret excludes kit test_plate, casemate excludes engine test_engine_b
 	var seat := SandboxSettings.Seat.new()
@@ -331,11 +353,10 @@ func test_loadout_arg_follows_the_command_line_rule() -> void:
 	assert_eq(seat.configuration, "gun_3in", "picking the tank gives its stock configuration")
 
 
-# retires with kits (progression overhaul 1): a kit-only arg is merged over the default loadout
-func test_loadout_arg_with_a_kit_merges_over_the_default_loadout() -> void:
+func test_loadout_arg_with_a_hull_merges_over_the_default_loadout() -> void:
 	var seat := _seat("pz4g", _snap)
-	assert_eq(SandboxSettings.set_loadout_arg(_snap, seat, {"kit": "pz4_schuerzen"}), PackedStringArray())
-	assert_eq(seat.loadout(), {"configuration": "long_75", "gun": "kwk40_l48", "kit": "pz4_schuerzen"})
+	assert_eq(SandboxSettings.set_loadout_arg(_snap, seat, {"hull": "hull_2"}), PackedStringArray())
+	assert_eq(seat.loadout(), {"configuration": "long_75", "gun": "kwk40_l48", "hull": "hull_2"})
 
 
 # --- crew -----------------------------------------------------------------------------------------------------------
@@ -445,22 +466,7 @@ func test_arcing_gun_line_shows_the_arc_and_the_he_pen() -> void:
 func test_apcr_pen_is_listed_for_guns_with_the_table() -> void:
 	var d := _snap.gun("m1a1_76")
 	assert_string_contains(SandboxSettings.gun_line(_snap, "m1a1_76"), "APCR %d mm" % int(d["ammo"]["apcr"]["pen_mm"]))
-	assert_false(SandboxSettings.gun_line(_snap, "m3_75").contains("APCR"))
-
-
-# retires with kits (progression overhaul 1)
-# retires with engines (progression overhaul 1)
-func test_kit_and_engine_lines_carry_their_numbers() -> void:
-	var k := _snap.kit("pz4_schuerzen")
-	var kl := SandboxSettings.kit_line(_snap, "pz4_schuerzen")
-	assert_string_contains(kl, "+%d mm side" % int(k["armour_add"]["side"]))
-	assert_string_contains(kl, "speed x%s" % SandboxSettings.num(float(k["speed_mult"])))
-	assert_string_contains(kl, "accel x%s" % SandboxSettings.num(float(k["accel_mult"])))
-	var e := _snap.engine("pz4_hl120_tune")
-	var el := SandboxSettings.engine_line(_snap, "pz4_hl120_tune")
-	assert_string_contains(el, "speed x%s" % SandboxSettings.num(float(e["speed_mult"])))
-	assert_string_contains(el, "accel x%s" % SandboxSettings.num(float(e["accel_mult"])))
-	assert_eq(SandboxSettings.kit_line(_snap, ""), "no kit")
+	assert_false(SandboxSettings.gun_line(_snap, "m6_37").contains("APCR"), "the 37 mm has no apcr round")
 
 
 func test_ability_and_skill_lines_come_from_the_data_files() -> void:
@@ -506,14 +512,14 @@ func test_tank_readout_shows_the_composed_tank() -> void:
 	assert_string_contains(text, "from crew level %d" % int(_snap.abilities()["unlock_level"]["E"]))
 
 
-# retires with kits (progression overhaul 1)
-func test_tank_readout_shows_the_kit_in_the_composed_tank() -> void:
+func test_tank_readout_shows_the_hull_step_in_the_composed_tank() -> void:
 	var seat := _seat("pz4g", _snap)
-	SandboxSettings.set_kit(_snap, seat, "pz4_schuerzen")
+	SandboxSettings.set_hull(_snap, seat, "hull_3")
 	var def := TankDef.compose(_snap, "pz4g", seat.loadout(), SimRules.from_dicts(_snap.rules("sim"), _snap.rules("armour")), 1.0, seat.ranks)
 	var text := SandboxSettings.tank_readout(_snap, seat)
-	assert_string_contains(text, "side %s" % SandboxSettings.num((def.plates["side"] as Vector2).x), "the kit's side armour is in the composed number")
-	assert_string_contains(text, str(_snap.kit("pz4_schuerzen")["name"]))
+	assert_string_contains(text, "side %s" % SandboxSettings.num((def.plates["side"] as Vector2).x), "the step's side armour is in the composed number")
+	assert_string_contains(text, "HP 660")
+	assert_string_contains(text, "Hull: step 3 of 3")
 
 
 func test_readouts_show_the_ranges_and_sights_of_the_preset() -> void:
@@ -613,8 +619,8 @@ func _duel_on_snapshot() -> Node:
 		seat.tank_id = want.tank_id
 		seat.configuration = want.configuration
 		seat.gun = want.gun
-		seat.kit = want.kit
-		seat.engine = want.engine
+		seat.hull = want.hull
+		seat.ammo = want.ammo
 		seat.level = want.level
 		seat.ranks = want.ranks.duplicate()
 	return duel
@@ -650,15 +656,14 @@ func test_pause_menu_apply_restarts_the_duel_with_the_new_loadout() -> void:
 	assert_false(duel._pause_menu.visible, "the duel runs again")
 
 
-# retires with kits (progression overhaul 1): the pause menu's Apply carries a kit into the match
-func test_pause_menu_apply_carries_a_kit() -> void:
+func test_pause_menu_apply_carries_a_hull_step() -> void:
 	var duel: Node = await _duel_on_snapshot()
 	duel._on_start_requested("pz4g", "m4_75", "headon", "still")
 	duel._pause()
 	var st: SandboxSettings = duel.settings
-	assert_true(SandboxSettings.set_kit(_snap, st.player, "pz4_schuerzen"))
+	assert_true(SandboxSettings.set_hull(_snap, st.player, "hull_2"))
 	duel._pause_menu.apply_requested.emit()
-	assert_eq(duel._match.state.tanks[0].def.loadout["kit"], "pz4_schuerzen")
+	assert_eq(duel._match.state.tanks[0].def.loadout["hull"], "hull_2")
 
 
 func test_start_panel_edits_reach_the_match() -> void:
@@ -673,13 +678,12 @@ func test_start_panel_edits_reach_the_match() -> void:
 	assert_eq(duel._match.rules.armour.pen_spread_frac, 0.0, "pen spread off: 0, not the data value")
 
 
-# retires with kits (progression overhaul 1): the start panel's kit pick reaches the match
-func test_start_panel_kit_reaches_the_match() -> void:
+func test_start_panel_hull_step_reaches_the_match() -> void:
 	var duel: Node = await _duel_on_snapshot()
 	var st: SandboxSettings = duel.settings
-	SandboxSettings.set_kit(_snap, st.bot, "m4_side_applique")
+	SandboxSettings.set_hull(_snap, st.bot, "hull_2")
 	duel._on_start_requested(st.player.tank_id, st.bot.tank_id, "headon", "still")
-	assert_eq(duel._match.state.tanks[1].def.loadout["kit"], "m4_side_applique")
+	assert_eq(duel._match.state.tanks[1].def.loadout["hull"], "hull_2")
 
 
 func test_bot_abilities_switch_reaches_the_controller_and_the_hud_shows_abilities_off() -> void:

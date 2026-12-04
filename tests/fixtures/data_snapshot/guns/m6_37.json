@@ -2,10 +2,10 @@
   "id": "m6_37",
   "name": "37 mm Gun M6",
   "caliber_mm": 37,
-  "reload_s": 2.5,
+  "reload_s": 2.4,
   "shell_speed_mps": 270,
   "max_range_m": 45,
-  "damage": 55,
+  "damage": 52,
   "arcing": false,
   "max_elevation_deg": 20,
   "min_elevation_deg": -10,
@@ -18,7 +18,7 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": 64,
+      "pen_mm": 40,
       "pen_mm_table_ref": {
         "0": 67,
         "50": 61,
@@ -26,7 +26,15 @@
         "150": 46,
         "200": 40
       },
-      "damage_mult": 1.0
+      "damage_mult": 1.0,
+      "note": "pen_mm_table_ref is the pre-overhaul reference table (about 64 at 25 m); the game pen_mm 40 is the progression overhaul draft's value, flat (ADR 0045)."
+    },
+    "apc": {
+      "kind": "ap",
+      "name": "Capped AP (M51)",
+      "tag": "real",
+      "pen_mm": 54,
+      "damage_mult": 0.962
     }
   },
   "historical": {
@@ -72,7 +80,9 @@
     "ammo.ap.damage_mult",
     "historical.reload_s",
     "historical.pen_mm_by_m.100",
-    "ammo.ap.pen_mm"
+    "ammo.ap.pen_mm",
+    "ammo.apc.pen_mm",
+    "ammo.apc.damage_mult"
   ],
-  "note": "Gun of the M5A1 Stuart (family stuart, configuration gun_37). Ammo: APC M51 only. The pen table is the plain 30 deg conversion (x1.155) of the US table, no balancing boost (the m3_75 +12 % was a balancer step on one gun, not applied here; the 37 mm stays the weakest gun: 67 at game 0 m, 53 at 100 m). Game values are first guesses: 2.5 s reload (real up to 25 rpm), damage 55 (7-8 hits for a 400 hp tank), shell speed 270 m/s (real 884), a tighter moving-fire spread than the 75s (the Stuart had a gyro stabilizer, E stabilizer). barrel_length_m 2.2 = ring-to-muzzle on the M5A1 (hull front 2.25 m ahead of the hull centre, 0.1 m forward pivot, about 0.05 m overhang). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+  "note": "Gun of the M5A1 Stuart (family stuart, configuration gun_37). Ammo: the default `ap` is the plain AP shot (pen 40); the APC M51 is the unlockable round `apc` (Capped AP, pen 54) on the Stuart. The pen table is the plain 30 deg conversion (x1.155) of the US table, no balancing boost (the m3_75 +12 % was a balancer step on one gun, not applied here; the 37 mm stays the weakest gun: that table is the old reference, the game pen_mm is the draft's flat 40). Game values are first guesses: 2.4 s reload (real up to 25 rpm), damage 52 (8 hits for a 400 hp tank; the progression overhaul draft, they were 2.5 s / 55), shell speed 270 m/s (real 884), a tighter moving-fire spread than the 75s (the Stuart had a gyro stabilizer, E stabilizer). barrel_length_m 2.2 = ring-to-muzzle on the M5A1 (hull front 2.25 m ahead of the hull centre, 0.1 m forward pivot, about 0.05 m overhang). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 52, reload 2.4 s, default round ap; rounds: ap pen 40, apc pen 54 x0.962. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history)."
 }

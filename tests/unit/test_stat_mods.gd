@@ -1,8 +1,8 @@
 extends GutTest
 ## The stat modifier layer of the stat items (ADR 0040; sim/tank/stat_mods.gd, `TankDef.compose` `items`, `GunDef.pen_of`) and the validator of the stat
-## item forms in `items.json` (sim/data/data_db.gd). Data: the frozen snapshot with the first-guess stat items ([method EconomyTestUtil.items_db]):
-## `pz2` (hp 400, front 35 / side 15 / rear 15 / roof 10, speed 12 / 5 / accel 5.5, turn 75 / 62 deg/s, traverse 45, gun `kwk38_l55_20`: reload 5.5 x the
-## tank's share, shell 330, damage 18, pen 35) and `stuart` (gun `m6_37`: reload 2.5, shell 270, damage 55, pen 64).
+## item forms in `items.json` (sim/data/data_db.gd). Data: the frozen snapshot, whose `items.json` has the stat items ([method EconomyTestUtil.items_db]):
+## `pz2` (hp 360, front 25 / side 15 / rear 15 / roof 10, speed 12 / 5 / accel 5.5, turn 75 / 62 deg/s, traverse 45, gun `kwk38_l55_20`: reload 5.9 x the
+## tank's share, shell 330, damage 18, pen 38) and `stuart` (gun `m6_37`: reload 2.4 x the share, shell 270, damage 52, pen 40).
 
 var _db: DataDB
 var _rules: SimRules
@@ -44,8 +44,8 @@ func test_no_items_changes_nothing() -> void:
 
 
 func test_flat_bonuses_add_first_then_the_percentages_multiply() -> void:
-	var d := _def("pz2", ["reinforced_hull", "sandbags"])   # hp 400: (400 + 60) x 1.10 = 506 (percent first would give 500)
-	assert_eq(d.max_hp, 506)
+	var d := _def("pz2", ["reinforced_hull", "sandbags"])   # hp 360: (360 + 60) x 1.10 = 462 (percent first would give 456)
+	assert_eq(d.max_hp, 462)
 
 
 func test_percentages_of_one_stat_are_summed_not_compounded() -> void:
@@ -53,7 +53,7 @@ func test_percentages_of_one_stat_are_summed_not_compounded() -> void:
 		var items: Dictionary = files["items.json"]["items"]
 		items["hp_a"] = {"kind": "stat", "name": "a", "line": "a", "price": 1, "max_stack": 1, "passive": true, "stats": {"hp": {"pct": 0.10}}}
 		items["hp_b"] = {"kind": "stat", "name": "b", "line": "b", "price": 1, "max_stack": 1, "passive": true, "stats": {"hp": {"pct": 0.15}}})
-	assert_eq(_def("pz2", ["hp_a", "hp_b"], db).max_hp, 500, "400 x (1 + 0.10 + 0.15), not 400 x 1.1 x 1.15 = 506")
+	assert_eq(_def("pz2", ["hp_a", "hp_b"], db).max_hp, 450, "360 x (1 + 0.10 + 0.15), not 360 x 1.1 x 1.15 = 455")
 
 
 func test_armour_flat_and_percent_apply_to_every_face_and_the_roof_and_keep_the_slope() -> void:
@@ -64,14 +64,14 @@ func test_armour_flat_and_percent_apply_to_every_face_and_the_roof_and_keep_the_
 		assert_eq((d.plates[face] as Vector2).y, (base.plates[face] as Vector2).y, "the slope stays")
 	assert_almost_eq(d.roof_mm, base.roof_mm * 1.08, 0.0001, "roof")
 	var f := _def("pz2", ["track_links"])
-	assert_almost_eq((f.plates["front"] as Vector2).x, 43.0, 0.0001, "+8 mm flat on the 35 mm front")
+	assert_almost_eq((f.plates["front"] as Vector2).x, 32.5, 0.0001, "+8 mm flat on the 25 mm front: 33 is limited by the cap to 32.5")
 	assert_almost_eq(f.roof_mm, 13.0, 0.0001, "the 10 mm roof: +8 = 18 is limited by the cap to 13")
 
 
 func test_the_cap_limits_the_result_against_the_tanks_own_value() -> void:
 	var d := _def("pz2", ["track_links", "extra_plating"])   # side 15: (15 + 8) x 1.08 = 24.84 > the cap 15 x 1.30 = 19.5
 	assert_almost_eq((d.plates["side"] as Vector2).x, 19.5, 0.0001)
-	assert_almost_eq((d.plates["front"] as Vector2).x, 45.5, 0.0001, "front: (35 + 8) x 1.08 = 46.44 > 45.5")
+	assert_almost_eq((d.plates["front"] as Vector2).x, 32.5, 0.0001, "front: (25 + 8) x 1.08 = 35.64 > 32.5")
 	assert_almost_eq(d.roof_mm, 13.0, 0.0001)
 
 
@@ -94,30 +94,30 @@ func test_every_positive_cap_and_both_negative_caps() -> void:
 	assert_almost_eq(d.gun.shell_speed_mps, base.gun.shell_speed_mps * 1.25, 0.0001, "shell speed")
 	assert_almost_eq(d.gun.reload_s, base.gun.reload_s * 0.80, 0.0001, "reload: at most 20 % less (-0.9 asked)")
 	assert_almost_eq(d.damage_taken_mult, 0.70, 0.0001, "damage taken: at most 30 % less")
-	assert_eq(caps.size(), 10, "the fixture caps every stat")
+	assert_eq(caps.size(), 12, "every stat has a cap: ten relative ones and the two absolute ricochet caps")
 
 
 func test_a_value_just_inside_the_cap_is_not_limited() -> void:
-	var d := _def("stuart", ["capped_shot", "hardened_cores"])   # pen 64: (64 + 8) x 1.08 = 77.76 < 80
-	assert_almost_eq(d.gun.pen_of(), 77.76, 0.0001)
-	var e := _def("stuart", ["capped_shot", "hardened_cores", "tank_hunter_rounds_2"])   # pct 0.24: (64 + 8) x 1.24 = 89.28 -> 80
-	assert_almost_eq(e.gun.pen_of(), 80.0, 0.0001)
+	var d := _def("stuart", ["capped_shot"])   # pen 40: 40 + 8 = 48 < the cap 40 x 1.25 = 50
+	assert_almost_eq(d.gun.pen_of(), 48.0, 0.0001)
+	var e := _def("stuart", ["capped_shot", "hardened_cores"])   # pct 0.08: (40 + 8) x 1.08 = 51.84 -> 50
+	assert_almost_eq(e.gun.pen_of(), 50.0, 0.0001)
 
 
 func test_damage_reload_and_shell_speed() -> void:
 	var base := _def("stuart")
 	var d := _def("stuart", ["bursting_charge", "hot_loads", "ready_rack"])
-	assert_almost_eq(d.gun.damage, (55.0 + 8.0) * 1.08, 0.0001, "damage: flat, then percent (68.04 < the cap 68.75)")
+	assert_almost_eq(d.gun.damage, (52.0 + 8.0) * 1.08, 0.0001, "damage: flat, then percent (64.8 < the cap 65)")
 	assert_almost_eq(d.gun.reload_s, base.gun.reload_s * 0.94, 0.0001, "ready rack -6 %")
-	var e := _def("stuart", ["bursting_charge", "hot_loads", "tank_hunter_rounds"])   # (55 + 8) x 1.18 = 74.34 -> the cap 55 x 1.25
-	assert_almost_eq(e.gun.damage, 68.75, 0.0001)
+	var e := _def("stuart", ["bursting_charge", "hot_loads", "tank_hunter_rounds"])   # (52 + 8) x 1.18 = 70.8 -> the cap 52 x 1.25
+	assert_almost_eq(e.gun.damage, 65.0, 0.0001)
 	assert_almost_eq(e.gun.shell_speed_mps, base.gun.shell_speed_mps * 1.10, 0.0001)
-	assert_almost_eq(e.gun.base_damage(), 68.75, 0.0001, "the round's multiplier comes after (1.0 here)")
+	assert_almost_eq(e.gun.base_damage(), 65.0, 0.0001, "the round's multiplier comes after (1.0 here)")
 
 
 func test_hp_is_rounded_to_a_whole_number_and_never_below_1() -> void:
-	var db := _boost_db({"hp": {"pct": 0.00382}})   # 400 x 1.00382 = 401.528
-	assert_eq(_def("pz2", ["boost"], db).max_hp, 402)
+	var db := _boost_db({"hp": {"pct": 0.00382}})   # 360 x 1.00382 = 361.375
+	assert_eq(_def("pz2", ["boost"], db).max_hp, 361)
 	var low := _boost_db({"hp": {"flat": -5000.0}})
 	assert_eq(_def("pz2", ["boost"], low).max_hp, 1, "never below 1 hp")
 
@@ -155,10 +155,10 @@ func test_the_boosted_pen_reaches_every_round_and_the_cap_is_per_round() -> void
 		(g["ammo"] as Dictionary)["ap_tungsten"] = {"kind": "ap", "name": "Tungsten", "pen_mm": 100, "damage_mult": 0.9})
 	var base := _def("stuart", [], db)
 	var d := _def("stuart", ["capped_shot", "hardened_cores"], db)
-	assert_almost_eq(d.gun.pen_of("ap"), (64.0 + 8.0) * 1.08, 0.0001)
+	assert_almost_eq(d.gun.pen_of("ap"), 50.0, 0.0001, "(40 + 8) x 1.08 = 51.84, limited by the cap 40 x 1.25")
 	assert_almost_eq(d.gun.pen_of("ap_tungsten"), (100.0 + 8.0) * 1.08, 0.0001, "every round of the gun")
 	var e := _def("stuart", ["capped_shot", "hardened_cores", "tank_hunter_rounds_2"], db)
-	assert_almost_eq(e.gun.pen_of("ap"), 64.0 * 1.25, 0.0001, "capped against that round's own pen")
+	assert_almost_eq(e.gun.pen_of("ap"), 40.0 * 1.25, 0.0001, "capped against that round's own pen")
 	assert_almost_eq(e.gun.pen_of("ap_tungsten"), 125.0, 0.0001)
 	assert_eq(base.gun.pen_of("ap_tungsten"), 100.0)
 
@@ -177,7 +177,7 @@ func test_composing_with_items_leaves_the_data_and_other_defs_alone() -> void:
 	assert_eq(after.gun.pen_of(), before.gun.pen_of())
 	assert_eq(after.gun.damage, before.gun.damage)
 	assert_eq(_db.gun("kwk38_l55_20"), gun_dict, "the DataDB gun is unchanged")
-	assert_eq((_db.tank("pz2")["armour"] as Dictionary)["front"]["mm"], 35.0, "and the DataDB tank")
+	assert_eq((_db.tank("pz2")["armour"] as Dictionary)["front"]["mm"], 25.0, "and the DataDB tank")
 
 
 func test_the_deployed_def_gets_the_layer_too() -> void:

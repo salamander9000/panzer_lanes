@@ -345,15 +345,15 @@ func _real(a: String, la: Dictionary, b: String, lb: Dictionary, db: DataDB = nu
 	return m
 
 
-## Rule: the preview names the ammo the gun fires (the frozen snapshot: the L/24 fires HEAT, the 105 howitzer HE).
+## Rule: the preview names the ammo the gun fires (the frozen snapshot: the L/24 and the 105 howitzer load HE).
 func test_shipped_guns_name_their_ammo() -> void:
 	var snap := EconomyTestUtil.snapshot_db()
-	var heat := _real("pz4g", {"configuration": "short_75", "gun": "kwk37_l24"}, "m4_75", {"configuration": "gun_75"}, snap)
-	var p := _predict(heat)
+	var short := _real("pz4g", {"configuration": "short_75", "gun": "kwk37_l24"}, "m4_75", {"configuration": "gun_75"}, snap)
+	var p := _predict(short)
 	assert_true(p["hit"])
-	assert_eq(p["ammo"], "heat", "the L/24 fires HEAT")
-	assert_eq(p["result"], Armour.expected(heat.defs[0].gun, float(p["distance"]), heat.defs[1], p["face"], float(p["h"]),
-			heat.rules.armour, "heat")["result"], "the same as the HUD / bot helper")
+	assert_eq(p["ammo"], "he", "the L/24 loads HE")
+	assert_eq(p["result"], Armour.expected(short.defs[0].gun, float(p["distance"]), short.defs[1], p["face"], float(p["h"]),
+			short.rules.armour, "he")["result"], "the same as the HUD / bot helper")
 	var he := _real("m4_75", {"configuration": "howitzer_105"}, "pz4g", {"configuration": "long_75", "gun": "kwk40_l48"}, snap)
 	var q := _predict(he)
 	assert_true(q["hit"])

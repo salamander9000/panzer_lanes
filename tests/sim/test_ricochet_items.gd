@@ -1,9 +1,9 @@
 extends GutTest
 ## The ricochet items and the reworked Brace (ADR 0050, progression overhaul section 4 / 5 / 7, "Step 2 ricochet-chance"): the stat layer's `ricochet_own` /
 ## `ricochet_target` (flat only, absolute caps), the items that use them (`deflector_plates`, `gunsight_optics`, `hardened_steel`, `gun_crew_drill` and their
-## level II), Brace = +25 ricochet points for 4 s (`AbilityMods.ricochet_add`), the legacy `partial_damage_mult` path, and the validator.
-## Data: the snapshot with the first-guess stat items plus code-built copies of the ricochet items and caps ([method _db]: rule tests do not move with a retune
-## of `data/items.json`); Brace is `{duration_s 4, ricochet_add 0.25}` there. Where a test says "live data on purpose" it pins the shipped files.
+## level II), Brace = +25 ricochet points for 4 s (`AbilityMods.ricochet_add`), and the validator.
+## Data: the frozen snapshot ([method _db]: rule tests do not move with a retune of `data/items.json`), whose items already have the ricochet items and caps;
+## Brace is `{duration_s 4, ricochet_add 0.25}` there. Where a test says "live data on purpose" it pins the shipped files.
 ## Match: lanes_01, tank 0 = `churchill` (heavy, front 152 mm) at its HQ, tank 1 = `stuart` (gun `m6_37`, pen 64, below the front plate: no overmatch), pen / damage spread off.
 
 const TABLE: Dictionary = {"heavy": 0.10, "td_casemate": 0.10, "medium": 0.10, "light": 0.10, "td": 0.10, "support": 0.10}
@@ -22,30 +22,9 @@ func after_each() -> void:
 
 # --- data and helpers ---------------------------------------------------------------------------------------------------
 
-## The ricochet items and caps of the first-guess table (copies of `data/items.json`), on top of [method EconomyTestUtil.items_db]; `extra` may edit the files.
+## The snapshot ([method EconomyTestUtil.items_db]); `extra` may edit the files.
 func _db(extra: Callable = Callable()) -> DataDB:
-	return EconomyTestUtil.items_db(func(files: Dictionary) -> void:
-		var f: Dictionary = files["items.json"]
-		(f["caps"] as Dictionary)["ricochet_own"] = 0.15
-		(f["caps"] as Dictionary)["ricochet_target"] = 0.10
-		var items: Dictionary = f["items"]
-		var comp := func(id: String, stats: Dictionary) -> void:
-			items[id] = {"kind": "stat", "name": id, "line": id, "price": 350, "max_stack": 1, "passive": true, "stats": stats}
-		var comb := func(id: String, parts: Array, stats: Dictionary, next: String) -> void:
-			items[id] = {"kind": "stat", "name": id, "line": id, "components": parts, "recipe_price": 300, "level": 1, "max_stack": 1, "passive": true,
-					"stats": stats, "next": next}
-		var lvl := func(id: String, from: String, price: int, stats: Dictionary) -> void:
-			items[id] = {"kind": "stat", "name": id, "line": id, "from": from, "level": 2, "level_price": price, "max_stack": 1, "passive": true, "stats": stats}
-		comp.call("deflector_plates", {"ricochet_own": {"flat": 0.04}})
-		comp.call("gunsight_optics", {"ricochet_target": {"flat": 0.04}})
-		comb.call("hardened_steel", ["extra_plating", "deflector_plates"], {"armour": {"pct": 0.10}, "ricochet_own": {"flat": 0.06}}, "hardened_steel_2")
-		lvl.call("hardened_steel_2", "hardened_steel", 900, {"armour": {"pct": 0.16}, "ricochet_own": {"flat": 0.10}})
-		comb.call("gun_crew_drill", ["ready_rack", "gunsight_optics"], {"reload": {"pct": -0.08}, "ricochet_target": {"flat": 0.06}}, "gun_crew_drill_2")
-		lvl.call("gun_crew_drill_2", "gun_crew_drill", 900, {"reload": {"pct": -0.13}, "ricochet_target": {"flat": 0.10}})
-		var brace: Dictionary = (files["abilities.json"]["abilities"] as Dictionary)["brace"]
-		brace["params"] = {"duration_s": 4, "ricochet_add": 0.25}
-		if extra.is_valid():
-			extra.call(files))
+	return EconomyTestUtil.items_db(extra)
 
 
 func _match(db: DataDB = null, table: Dictionary = TABLE, cap: float = 0.45) -> Match:
@@ -261,7 +240,6 @@ func test_brace_adds_25_points_for_4_seconds() -> void:
 	assert_eq(t.mods.ricochet_add, 0.0)
 	_brace(m)
 	assert_almost_eq(t.mods.ricochet_add, 0.25, 1e-9)
-	assert_eq(t.mods.partial_damage_mult, 1.0, "no partial scaling any more")
 	assert_almost_eq(_chance(m), 0.35, 1e-9, "10 % + 25 points")
 	assert_eq(Abilities.status(t, "brace").end_tick - Abilities.status(t, "brace").start_tick, 120, "4 s at 30 Hz")
 	for i in 118:
@@ -322,35 +300,10 @@ func test_the_live_brace_is_25_ricochet_points() -> void:
 	assert_almost_eq(m.state.tanks[0].mods.ricochet_add, 0.25, 1e-9)
 
 
-func test_the_legacy_partial_path_still_works_on_old_data() -> void:
-	# the snapshot (old data) has `partial_damage_mult` 0.75 and no `ricochet_add`
-	var old := EconomyTestUtil.snapshot_db()
-	var p: Dictionary = old.abilities()["abilities"]["brace"]["params"]
-	assert_true(p.has("partial_damage_mult") and not p.has("ricochet_add"))
-	var m := EconomyTestUtil.new_match(old, [[0, "churchill"], [1, "stuart"]], 1)
-	_brace(m)
-	var mods := m.state.tanks[0].mods
-	assert_almost_eq(mods.partial_damage_mult, 0.75, 1e-9, "legacy: partials x0.75")
-	assert_eq(mods.ricochet_add, 0.0, "and no ricochet points")
-	assert_eq(Abilities.modify_damage(m.state.tanks[0], "partial", 100), 75)
-	assert_eq(Abilities.modify_damage(m.state.tanks[0], "pen", 100), 100)
-	var both := _db(func(files: Dictionary) -> void:
-		((files["abilities.json"]["abilities"] as Dictionary)["brace"]["params"] as Dictionary)["partial_damage_mult"] = 0.5)
-	var m2 := _match(both)
-	_brace(m2)
-	assert_almost_eq(m2.state.tanks[0].mods.partial_damage_mult, 0.5, 1e-9, "both keys: both effects")
-	assert_almost_eq(m2.state.tanks[0].mods.ricochet_add, 0.25, 1e-9)
-
-
 # --- validator -------------------------------------------------------------------------------------------------------
 
 func _load(mutate: Callable) -> PackedStringArray:
 	return EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
-		var f: Dictionary = files["items.json"]
-		f["caps"] = EconomyTestUtil.stat_item_caps()
-		(f["caps"] as Dictionary)["ricochet_own"] = 0.15
-		(f["caps"] as Dictionary)["ricochet_target"] = 0.10
-		(f["items"] as Dictionary).merge(EconomyTestUtil.stat_items(), true)
 		mutate.call(files))["errors"]
 
 
@@ -384,12 +337,10 @@ func test_the_ricochet_stats_need_a_positive_cap() -> void:
 	assert_true(_has(_load(neg), "positive"))
 
 
-func test_the_brace_params_take_either_key_and_need_one() -> void:
+func test_the_brace_params_need_ricochet_add_and_a_duration() -> void:
 	var brace := func(params: Dictionary) -> Callable:
 		return func(files: Dictionary) -> void: ((files["abilities.json"]["abilities"] as Dictionary)["brace"] as Dictionary)["params"] = params
 	assert_eq(_load(brace.call({"duration_s": 4, "ricochet_add": 0.25})), PackedStringArray(), "the new form")
-	assert_eq(_load(brace.call({"duration_s": 4, "partial_damage_mult": 0.75})), PackedStringArray(), "the legacy form")
-	assert_eq(_load(brace.call({"duration_s": 4, "partial_damage_mult": 0.75, "ricochet_add": 0.25})), PackedStringArray(), "both")
 	assert_true(_has(_load(brace.call({"duration_s": 4})), "brace needs ricochet_add"))
 	assert_true(_has(_load(brace.call({"ricochet_add": 0.25})), "duration_s"))
 	assert_true(_has(_load(brace.call({"duration_s": 4, "ricochet_add": 1.5})), "ricochet_add"), "a fraction")

@@ -1,10 +1,29 @@
 {
   "id": "items",
   "source": "estimated",
-  "estimated": ["slots", "sell_frac", "items"],
-  "note": "Inventory items of match mode (ADR 0036, design/specs/progression.md 'Inventory items'; sim/economy/items.gd). slots: inventory slots per tank (keys 1-4). sell_frac: an item sells at the HQ for floor(price * sell_frac) each. items: id -> item; kind picks the behaviour (repair_kit, binoculars); name and line (one-line description) are for the UI; price in gold; max_stack: how many of the item fit in one slot; passive: works while carried and cannot be used (the slot refuses it). repair_kit: consumable (one is used up per use), heals heal_frac of the tank's max hp evenly over duration_s, ends early when the tank takes damage, and cooldown_s must pass after a use before the next one. binoculars: after the tank has stood still (speed below still_speed_mps, the turret may turn) for still_delay_s seconds its sight grows by sight_add_m until it moves.",
-  "slots": 4,
+  "estimated": [
+    "slots",
+    "sell_frac",
+    "items",
+    "caps"
+  ],
+  "note": "Inventory items of match mode (ADR 0036, ADR 0040, design/specs/progression.md 'Inventory items' and progression_overhaul.md section 5; sim/economy/items.gd, sim/tank/stat_mods.gd). slots: inventory slots per tank (keys 1-6). sell_frac: an item sells at the HQ for floor(full price * sell_frac) each. items: id -> item; kind picks the behaviour (repair_kit, binoculars, stat); name and line (one-line description) are for the UI; price in gold; max_stack: how many of the item fit in one slot; passive: works while carried and cannot be used (the slot refuses it). repair_kit: consumable (one is used up per use), heals heal_frac of the tank's max hp evenly over duration_s, ends early when the tank takes damage, and cooldown_s must pass after a use before the next one. binoculars: after the tank has stood still (speed below still_speed_mps, the turret may turn) for still_delay_s seconds its sight grows by sight_add_m until it moves. stat (passive): changes numbers of the carried tank, stats = {stat: {flat?, pct?}}, stat one of armour (every face plate and the roof, mm), hp (max hp), pen (penetration of every round of the gun, mm), damage (gun damage per hit, before the round's multiplier), speed (top speed forwards / backwards and acceleration, m/s), traverse (turret traverse, deg/s), hull_turn (hull turn rate, deg/s), reload (reload seconds; pct negative = faster), shell_speed (m/s), damage_taken (multiplier on the damage the tank takes, pct only, negative = less). Flat bonuses add first, then the percentages (summed per stat) multiply, then the cap limits the result: caps = {stat: number}, the largest relative change against the tank's own value (+0.30 = at most 30 % more, reload and damage_taken negative: -0.20 = at most 20 % less). Three forms of a stat item: a component has price; a combined item has components (two item ids) and recipe_price, its full price is recipe_price + the full prices of its components; a level item has from (the lower level), level (2 or 3) and level_price, its full price is level_price + the full price of the lower level (the lower level may name next). Buying a combined or level item consumes the parts the tank holds and pays only the missing ones. A stat item is carried at most once. Ricochet stats (ricochet_own: points added to the tank's own ricochet chance on front hits; ricochet_target: points removed from the chance of the tank this gun hits; fractions, 0.04 = 4 points) are flat only (a pct is refused) and their cap is the one exception: an **absolute** number of points (caps.ricochet_own 0.15 = at most 15 points in total), not a change relative to the tank's own value, which is 0; the overall maximum chance stays in rules/armour.json.",
+  "slots": 6,
   "sell_frac": 0.5,
+  "caps": {
+    "armour": 0.3,
+    "hp": 0.3,
+    "pen": 0.25,
+    "damage": 0.25,
+    "speed": 0.15,
+    "traverse": 0.4,
+    "hull_turn": 0.25,
+    "shell_speed": 0.25,
+    "reload": -0.2,
+    "damage_taken": -0.3,
+    "ricochet_own": 0.15,
+    "ricochet_target": 0.1
+  },
   "items": {
     "repair_kit": {
       "kind": "repair_kit",
@@ -27,6 +46,433 @@
       "still_delay_s": 3,
       "sight_add_m": 15,
       "still_speed_mps": 0.1
+    },
+    "track_links": {
+      "kind": "stat",
+      "name": "Spare track links",
+      "line": "+8 mm armour on every face.",
+      "price": 350,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "armour": {
+          "flat": 8
+        }
+      }
+    },
+    "extra_plating": {
+      "kind": "stat",
+      "name": "Extra plating",
+      "line": "+8% armour on every face.",
+      "price": 350,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "armour": {
+          "pct": 0.08
+        }
+      }
+    },
+    "sandbags": {
+      "kind": "stat",
+      "name": "Sandbags",
+      "line": "+60 hull HP.",
+      "price": 350,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "hp": {
+          "flat": 60
+        }
+      }
+    },
+    "reinforced_hull": {
+      "kind": "stat",
+      "name": "Reinforced hull",
+      "line": "+10% hull HP.",
+      "price": 350,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "hp": {
+          "pct": 0.1
+        }
+      }
+    },
+    "capped_shot": {
+      "kind": "stat",
+      "name": "Capped shot",
+      "line": "+8 mm penetration.",
+      "price": 350,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "pen": {
+          "flat": 8
+        }
+      }
+    },
+    "hardened_cores": {
+      "kind": "stat",
+      "name": "Hardened cores",
+      "line": "+8% penetration.",
+      "price": 350,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "pen": {
+          "pct": 0.08
+        }
+      }
+    },
+    "bursting_charge": {
+      "kind": "stat",
+      "name": "Larger bursting charge",
+      "line": "+8 damage per hit.",
+      "price": 350,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "damage": {
+          "flat": 8
+        }
+      }
+    },
+    "hot_loads": {
+      "kind": "stat",
+      "name": "Hot loads",
+      "line": "+8% damage per hit.",
+      "price": 350,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "damage": {
+          "pct": 0.08
+        }
+      }
+    },
+    "engine_tune": {
+      "kind": "stat",
+      "name": "Engine tune",
+      "line": "+6% speed.",
+      "price": 350,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "speed": {
+          "pct": 0.06
+        }
+      }
+    },
+    "turret_drive": {
+      "kind": "stat",
+      "name": "Turret drive",
+      "line": "+15% turret traverse.",
+      "price": 350,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "traverse": {
+          "pct": 0.15
+        }
+      }
+    },
+    "ready_rack": {
+      "kind": "stat",
+      "name": "Ready rack",
+      "line": "6% faster reload.",
+      "price": 350,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "reload": {
+          "pct": -0.06
+        }
+      }
+    },
+    "spall_liners": {
+      "kind": "stat",
+      "name": "Spall liners",
+      "line": "10% less damage taken.",
+      "price": 400,
+      "max_stack": 1,
+      "passive": true,
+      "level": 1,
+      "next": "spall_liners_2",
+      "stats": {
+        "damage_taken": {
+          "pct": -0.1
+        }
+      }
+    },
+    "spall_liners_2": {
+      "kind": "stat",
+      "name": "Spall liners II",
+      "line": "20% less damage taken.",
+      "from": "spall_liners",
+      "level": 2,
+      "level_price": 700,
+      "max_stack": 1,
+      "passive": true,
+      "next": "spall_liners_3",
+      "stats": {
+        "damage_taken": {
+          "pct": -0.2
+        }
+      }
+    },
+    "spall_liners_3": {
+      "kind": "stat",
+      "name": "Spall liners III",
+      "line": "30% less damage taken.",
+      "from": "spall_liners_2",
+      "level": 3,
+      "level_price": 1000,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "damage_taken": {
+          "pct": -0.3
+        }
+      }
+    },
+    "assault_kit": {
+      "kind": "stat",
+      "name": "Assault kit",
+      "line": "+12% hull HP and +12% armour.",
+      "components": [
+        "sandbags",
+        "track_links"
+      ],
+      "recipe_price": 300,
+      "max_stack": 1,
+      "passive": true,
+      "level": 1,
+      "next": "assault_kit_2",
+      "stats": {
+        "hp": {
+          "pct": 0.12
+        },
+        "armour": {
+          "pct": 0.12
+        }
+      }
+    },
+    "assault_kit_2": {
+      "kind": "stat",
+      "name": "Assault kit II",
+      "line": "+19% hull HP and +19% armour.",
+      "from": "assault_kit",
+      "level": 2,
+      "level_price": 900,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "hp": {
+          "pct": 0.19
+        },
+        "armour": {
+          "pct": 0.19
+        }
+      }
+    },
+    "tank_hunter_rounds": {
+      "kind": "stat",
+      "name": "Tank hunter's rounds",
+      "line": "+10% penetration, damage and shell speed.",
+      "components": [
+        "hardened_cores",
+        "hot_loads"
+      ],
+      "recipe_price": 300,
+      "max_stack": 1,
+      "passive": true,
+      "level": 1,
+      "next": "tank_hunter_rounds_2",
+      "stats": {
+        "pen": {
+          "pct": 0.1
+        },
+        "damage": {
+          "pct": 0.1
+        },
+        "shell_speed": {
+          "pct": 0.1
+        }
+      }
+    },
+    "tank_hunter_rounds_2": {
+      "kind": "stat",
+      "name": "Tank hunter's rounds II",
+      "line": "+16% penetration, damage and shell speed.",
+      "from": "tank_hunter_rounds",
+      "level": 2,
+      "level_price": 900,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "pen": {
+          "pct": 0.16
+        },
+        "damage": {
+          "pct": 0.16
+        },
+        "shell_speed": {
+          "pct": 0.16
+        }
+      }
+    },
+    "tuned_running_gear": {
+      "kind": "stat",
+      "name": "Tuned running gear",
+      "line": "+8% speed, +20% turret traverse, +10% hull turn.",
+      "components": [
+        "engine_tune",
+        "turret_drive"
+      ],
+      "recipe_price": 300,
+      "max_stack": 1,
+      "passive": true,
+      "level": 1,
+      "next": "tuned_running_gear_2",
+      "stats": {
+        "speed": {
+          "pct": 0.08
+        },
+        "traverse": {
+          "pct": 0.2
+        },
+        "hull_turn": {
+          "pct": 0.1
+        }
+      }
+    },
+    "tuned_running_gear_2": {
+      "kind": "stat",
+      "name": "Tuned running gear II",
+      "line": "+13% speed, +32% turret traverse, +16% hull turn.",
+      "from": "tuned_running_gear",
+      "level": 2,
+      "level_price": 900,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "speed": {
+          "pct": 0.13
+        },
+        "traverse": {
+          "pct": 0.32
+        },
+        "hull_turn": {
+          "pct": 0.16
+        }
+      }
+    },
+    "deflector_plates": {
+      "kind": "stat",
+      "name": "Deflector plates",
+      "line": "+4% ricochet chance on front hits.",
+      "price": 350,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "ricochet_own": {
+          "flat": 0.04
+        }
+      }
+    },
+    "gunsight_optics": {
+      "kind": "stat",
+      "name": "Better gunsight optics",
+      "line": "-4% ricochet chance for the tanks you hit.",
+      "price": 350,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "ricochet_target": {
+          "flat": 0.04
+        }
+      }
+    },
+    "hardened_steel": {
+      "kind": "stat",
+      "name": "Hardened steel",
+      "line": "+10% armour and +6% ricochet chance on front hits.",
+      "components": [
+        "extra_plating",
+        "deflector_plates"
+      ],
+      "recipe_price": 300,
+      "max_stack": 1,
+      "passive": true,
+      "level": 1,
+      "next": "hardened_steel_2",
+      "stats": {
+        "armour": {
+          "pct": 0.1
+        },
+        "ricochet_own": {
+          "flat": 0.06
+        }
+      }
+    },
+    "hardened_steel_2": {
+      "kind": "stat",
+      "name": "Hardened steel II",
+      "line": "+16% armour and +10% ricochet chance on front hits.",
+      "from": "hardened_steel",
+      "level": 2,
+      "level_price": 900,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "armour": {
+          "pct": 0.16
+        },
+        "ricochet_own": {
+          "flat": 0.1
+        }
+      }
+    },
+    "gun_crew_drill": {
+      "kind": "stat",
+      "name": "Gun crew drill",
+      "line": "8% faster reload and -6% ricochet chance for the tanks you hit.",
+      "components": [
+        "ready_rack",
+        "gunsight_optics"
+      ],
+      "recipe_price": 300,
+      "max_stack": 1,
+      "passive": true,
+      "level": 1,
+      "next": "gun_crew_drill_2",
+      "stats": {
+        "reload": {
+          "pct": -0.08
+        },
+        "ricochet_target": {
+          "flat": 0.06
+        }
+      }
+    },
+    "gun_crew_drill_2": {
+      "kind": "stat",
+      "name": "Gun crew drill II",
+      "line": "13% faster reload and -10% ricochet chance for the tanks you hit.",
+      "from": "gun_crew_drill",
+      "level": 2,
+      "level_price": 900,
+      "max_stack": 1,
+      "passive": true,
+      "stats": {
+        "reload": {
+          "pct": -0.13
+        },
+        "ricochet_target": {
+          "flat": 0.1
+        }
+      }
     }
   }
 }

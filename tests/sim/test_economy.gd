@@ -1,8 +1,8 @@
 extends GutTest
 ## Match economy, the gold half (ADR 0036; sim/economy/economy.gd): start state, wave gold split, bounty and assists, depot pay,
 ## passive growth, survival over respawn, crew XP hooks, determinism. Rule tests on the frozen data snapshot (EconomyTestUtil.SNAPSHOT:
-## its gold numbers are the literals below; `data/` can be retuned without touching this file), map lanes_01; team 0 = Germany (pz2),
-## team 1 = Allies (stuart). Tests of features the progression overhaul removes carry a `# retires with <feature>` line.
+## its gold numbers are the literals below, e.g. start gold 250, armoured car 105, bunker 525, bounty 220 + 0.22 x worth, free tank worth 600;
+## `data/` can be retuned without touching this file), map lanes_01; team 0 = Germany (pz2), team 1 = Allies (stuart).
 
 var _db: DataDB
 
@@ -54,7 +54,7 @@ func test_start_gold_and_the_seat_tank_is_owned() -> void:
 	for t in m.state.tanks:
 		assert_not_null(t.econ)
 		assert_eq(t.econ.gold, 250)
-		assert_eq(t.econ.slot_item.size(), 4)
+		assert_eq(t.econ.slot_item.size(), 6)
 		assert_true(t.econ.owns_family(t.tank_id))
 	var fam := m.state.tanks[0].econ.family("pz2")
 	assert_true(fam.has_config("gun_20"))
@@ -62,14 +62,14 @@ func test_start_gold_and_the_seat_tank_is_owned() -> void:
 	assert_eq(fam.last["configuration"], "gun_20")
 
 
-# retires with kits (progression overhaul 1)
-# retires with engines (progression overhaul 1)
 func test_a_setup_loadout_is_owned_at_tick_0() -> void:
-	var m := _match([[0, "pz4g", {"configuration": "long_75", "kit": "pz4_schuerzen", "engine": "pz4_hl120_tune"}], [1, "stuart"]])
+	var m := _match([[0, "pz4g", {"configuration": "long_75", "hull": "hull_2", "ammo": "apcr"}], [1, "stuart"]])
 	var fam := m.state.tanks[0].econ.family("pz4g")
 	assert_true(fam.has_config("short_75") and fam.has_config("long_75"), "the stock configuration comes with the family")
-	assert_true(fam.has_kit("pz4_schuerzen") and fam.has_engine("pz4_hl120_tune"))
 	assert_true(fam.has_gun("long_75", "kwk40_l48"))
+	assert_eq(fam.hull_step, 1, "hull_2 is set up: steps 1 and 2 are owned")
+	assert_true(fam.has_round("long_75", "kwk40_l48", "apcr"), "the set-up round is owned")
+	assert_eq(fam.fees_paid, 0, "set up, not bought: no fees")
 
 
 func test_duel_mode_has_no_economy() -> void:
@@ -84,7 +84,8 @@ func test_duel_mode_has_no_economy() -> void:
 func test_a_match_without_economy_files_runs_with_none() -> void:
 	var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
 		files.erase("economy.json")
-		files.erase("items.json"))
+		files.erase("items.json")
+		(files["ai/builds.json"]["shop"] as Dictionary).erase("stat_items"))   # the bots' item lists name items
 	var m := EconomyTestUtil.new_match(db)
 	assert_null(m.state.economy)
 	assert_null(m.state.tanks[0].econ)
@@ -99,12 +100,12 @@ func test_wave_gold_is_split_among_the_living_allied_tanks_in_range_rounded_down
 	EconomyTestUtil.add_tank(m, 0, "pz2", Vector2(0, 20))
 	for t in m.state.tanks:
 		t.pos = Vector2(0, 0) if t.team == 0 else Vector2(200, 0)
-	var u := EconomyTestUtil.add_unit(m, "m8_greyhound", 1, Vector2(10, 0))   # armoured car: 30
+	var u := EconomyTestUtil.add_unit(m, "m8_greyhound", 1, Vector2(10, 0))   # armoured car: 105
 	var events := _kill_unit(m, u, 0)
-	assert_eq(_golds(events, "wave"), {0: 10, 2: 10, 3: 10})
-	assert_eq(m.state.tanks[0].econ.gold, 260)
-	var ht := EconomyTestUtil.add_unit(m, "m3_halftrack", 1, Vector2(10, 0))   # half-track: 20 / 3 = 6
-	assert_eq(_golds(_kill_unit(m, ht, 0), "wave"), {0: 6, 2: 6, 3: 6}, "rounded down")
+	assert_eq(_golds(events, "wave"), {0: 35, 2: 35, 3: 35})
+	assert_eq(m.state.tanks[0].econ.gold, 285)
+	var ht := EconomyTestUtil.add_unit(m, "m3_halftrack", 1, Vector2(10, 0))   # half-track: 70 / 3 = 23
+	assert_eq(_golds(_kill_unit(m, ht, 0), "wave"), {0: 23, 2: 23, 3: 23}, "rounded down")
 	assert_eq(m.state.tanks[1].econ.gold, 250, "the enemy tank is not paid")
 
 
@@ -114,11 +115,11 @@ func test_wave_gold_radius_edge_and_nobody_near() -> void:
 	m.state.tanks[1].pos = Vector2(250, 100)
 	var radius := float(_db.economy()["wave_share_radius_m"])   # 60 m (ADR 0045)
 	var u := EconomyTestUtil.add_unit(m, "m8_greyhound", 1, Vector2(radius, 0))   # exactly at the radius
-	assert_eq(_golds(_kill_unit(m, u, 0), "wave"), {0: 30}, "exactly at the radius is in")
+	assert_eq(_golds(_kill_unit(m, u, 0), "wave"), {0: 105}, "exactly at the radius is in")
 	var far := EconomyTestUtil.add_unit(m, "m8_greyhound", 1, Vector2(radius + 0.01, 0))
 	var events := _kill_unit(m, far, -1)
 	assert_eq(_golds(events, "wave"), {}, "just outside: nobody paid")
-	assert_eq(m.state.tanks[0].econ.gold, 280)
+	assert_eq(m.state.tanks[0].econ.gold, 355)
 
 
 func test_wave_gold_skips_dead_tanks_and_pays_without_a_last_hit() -> void:
@@ -129,9 +130,9 @@ func test_wave_gold_skips_dead_tanks_and_pays_without_a_last_hit() -> void:
 	buddy.alive = false
 	var u := EconomyTestUtil.add_unit(m, "sdkfz222", 0, Vector2(0, 0))   # a German unit: the allied tank is paid
 	var events := _kill_unit(m, u, 1)
-	assert_eq(_golds(events, "wave"), {1: 30}, "the killer is the only one near")
+	assert_eq(_golds(events, "wave"), {1: 105}, "the killer is the only one near")
 	var u2 := EconomyTestUtil.add_unit(m, "m3_halftrack", 1, Vector2(10, 0))
-	assert_eq(_golds(_kill_unit(m, u2, -1), "wave"), {0: 20}, "killed by a unit, still paid to whoever is near; the dead buddy is not")
+	assert_eq(_golds(_kill_unit(m, u2, -1), "wave"), {0: 70}, "killed by a unit, still paid to whoever is near; the dead buddy is not")
 
 
 func test_wave_gold_by_kind_hq_pays_nothing_and_a_structure_pays() -> void:
@@ -144,11 +145,11 @@ func test_wave_gold_by_kind_hq_pays_nothing_and_a_structure_pays() -> void:
 			bunker = u
 			break
 	m.state.tanks[0].pos = bunker.pos
-	assert_eq(_golds(_kill_unit(m, bunker, 0), "wave"), {0: 150}, "a bunker pays 150")
+	assert_eq(_golds(_kill_unit(m, bunker, 0), "wave"), {0: 525}, "a bunker pays 525")
 	m.state.tanks[0].pos = hq.pos
 	assert_eq(_golds(_kill_unit(m, hq, 0), "wave"), {}, "the HQ pays 0")
 	var truck := EconomyTestUtil.add_unit(m, "gmc_cckw", 1, hq.pos)
-	assert_eq(_golds(_kill_unit(m, truck, 0), "wave"), {0: 40})
+	assert_eq(_golds(_kill_unit(m, truck, 0), "wave"), {0: 140})
 
 
 func test_wave_gold_through_a_real_kill() -> void:
@@ -164,39 +165,44 @@ func test_wave_gold_through_a_real_kill() -> void:
 		if not truck.alive:
 			break
 	assert_false(truck.alive, "the truck was shot")
-	assert_eq(_golds(events, "wave"), {0: 40})
-	assert_true(m.state.tanks[0].econ.gold >= 290, "start 250 + the truck's 40 (+ passive)")
+	assert_eq(_golds(events, "wave"), {0: 140})
+	assert_true(m.state.tanks[0].econ.gold >= 390, "start 250 + the truck's 140 (+ passive)")
 
 
 # --- bounty and assists --------------------------------------------------------------------------------------------
 
-# retires with kits (progression overhaul 1)
-# retires with gold gun lines (progression overhaul 1)
-func test_bounty_formula_is_base_plus_a_tenth_of_worth() -> void:
-	var m := _match([[0, "pz4g", {"configuration": "long_75", "kit": "pz4_schuerzen"}], [1, "stuart"]])
+func test_bounty_formula_is_base_plus_a_share_of_worth() -> void:
+	var m := _match([[0, "pz4g"], [1, "stuart"]])
 	var t := m.state.tanks[0]
-	# worth = family 1500 + configuration long_75 400 + kit 300 (the stock configuration and gun cost 0)
-	assert_eq(Economy.worth_of(m.state, t), 2200)
-	assert_eq(Economy.bounty_of(m.state, t), 100 + 220)
-	assert_eq(Economy.bounty_of(m.state, m.state.tanks[1]), 100, "a free starter tank: the base only")
+	assert_eq(Economy.worth_of(m.state, t), 1500, "the tank price; a set-up loadout has no fees")
+	assert_eq(Economy.bounty_of(m.state, t), 220 + 330, "base 220 + 0.22 x 1500")
+	# worth = the price + the fees paid on the family: a long_75 gun line (fee 120) and hull_2 (fee 180) bought with tank XP
+	t.econ.gold = 5000
+	t.econ.family("pz4g").xp = 500.0
+	m.step({0: EconomyTestUtil.shop_cmd("buy_upgrade", "configuration", "long_75")})
+	m.step({0: EconomyTestUtil.shop_cmd("buy_upgrade", "hull", "hull_2")})
+	assert_eq(t.econ.family("pz4g").fees_paid, 300)
+	assert_eq(Economy.worth_of(m.state, t), 1800)
+	assert_eq(Economy.bounty_of(m.state, t), 220 + 396)
+	assert_eq(Economy.bounty_of(m.state, m.state.tanks[1]), 220 + 132, "a free starter counts free_tank_price 600")
 	assert_eq(Economy.bounty_of(SimTestUtil.new_match().state, SimTestUtil.new_match().state.tanks[0]), 0, "no economy: 0")
 
 
 func test_the_killer_gets_the_bounty_and_assists_split_half_of_it_within_the_window() -> void:
-	var m := _match([[0, "pz2"], [1, "pz4g"]])   # victim worth 1500 -> bounty 250
+	var m := _match([[0, "pz2"], [1, "pz4g"]])   # victim worth 1500 -> bounty 550
 	EconomyTestUtil.add_tank(m, 0, "pz2", Vector2(0, 0))   # tank 2
 	EconomyTestUtil.add_tank(m, 0, "pz2", Vector2(0, 0))   # tank 3
 	m.state.tick = 2000
 	var victim := m.state.tanks[1]
 	victim.econ.damagers = {0: 1990, 2: 2000 - 450, 3: 2000 - 451}   # tank 2 exactly at the window (15 s = 450 ticks), tank 3 one tick late
 	var events := _kill_tank(m, 1, 0)
-	assert_eq(_golds(events, "bounty"), {0: 250})
-	assert_eq(_golds(events, "assist"), {2: 125}, "half of 250 for the one assistant inside the window; the killer is no assistant")
+	assert_eq(_golds(events, "bounty"), {0: 550})
+	assert_eq(_golds(events, "assist"), {2: 275}, "half of 550 for the one assistant inside the window; the killer is no assistant")
 	var b := EconomyTestUtil.of(events, &"bounty")
 	assert_eq(b.size(), 1)
 	assert_eq(b[0].data["killer"], 0)
 	assert_eq(b[0].data["victim"], 1)
-	assert_eq(b[0].data["amount"], 250)
+	assert_eq(b[0].data["amount"], 550)
 	assert_eq(b[0].data["assists"], [2])
 	assert_true(victim.econ.damagers.is_empty(), "the record is cleared on the kill")
 
@@ -208,7 +214,7 @@ func test_two_assists_split_the_pool_rounded_down() -> void:
 	m.state.tick = 1000
 	m.state.tanks[1].econ.damagers = {2: 990, 3: 995}
 	var events := _kill_tank(m, 1, 0)
-	assert_eq(_golds(events, "assist"), {2: 62, 3: 62}, "floor(250 / 2 = 125) / 2")
+	assert_eq(_golds(events, "assist"), {2: 137, 3: 137}, "floor(550 / 2 = 275) / 2")
 
 
 func test_a_unit_kill_pays_only_the_assists() -> void:
@@ -217,10 +223,10 @@ func test_a_unit_kill_pays_only_the_assists() -> void:
 	m.state.tanks[1].econ.damagers = {0: 990}
 	var events := _kill_tank(m, 1, -1, 7)
 	assert_eq(_golds(events, "bounty"), {}, "nobody gets the bounty")
-	assert_eq(_golds(events, "assist"), {0: 125})
+	assert_eq(_golds(events, "assist"), {0: 275})
 	var b := EconomyTestUtil.of(events, &"bounty")
 	assert_eq(b[0].data["killer"], -1)
-	assert_eq(b[0].data["amount"], 250)
+	assert_eq(b[0].data["amount"], 550)
 
 
 func test_a_team_kill_pays_nothing() -> void:
@@ -265,8 +271,8 @@ func test_a_real_kill_pays_the_bounty_and_assist_end_to_end() -> void:
 		if not m.state.tanks[1].alive:
 			break
 	assert_false(m.state.tanks[1].alive, "the stuart was destroyed")
-	assert_eq(_golds(events, "bounty"), {0: 100})
-	assert_eq(_golds(events, "assist"), {buddy.id: 50})
+	assert_eq(_golds(events, "bounty"), {0: 352})
+	assert_eq(_golds(events, "assist"), {buddy.id: 176})
 	assert_eq(EconomyTestUtil.of(events, &"bounty").size(), 1)
 
 
@@ -307,12 +313,12 @@ func test_a_same_tick_mutual_kill_pays_both_bounties_and_assists_whatever_the_sh
 	assert_eq(EconomyTestUtil.of(events, &"tank_destroyed").size(), 2, "both tanks died")
 	var bounty := EconomyTestUtil.of(events, &"bounty")
 	assert_eq(bounty.size(), 2)
-	assert_eq(_golds(events, "bounty"), {0: 100, 1: 100}, "each killer gets the other's bounty (a free pz2: the base only)")
-	assert_eq(_golds(events, "assist"), {2: 50, 3: 50}, "and each victim's assistant half of it")
+	assert_eq(_golds(events, "bounty"), {0: 352, 1: 352}, "each killer gets the other's bounty (a free pz2: 220 + 0.22 x 600)")
+	assert_eq(_golds(events, "assist"), {2: 176, 3: 176}, "and each victim's assistant half of it")
 	var swapped := _mutual_kill(true)
 	var events_b: Array[SimEvent] = swapped["events"]
-	assert_eq(_golds(events_b, "bounty"), {0: 100, 1: 100})
-	assert_eq(_golds(events_b, "assist"), {2: 50, 3: 50})
+	assert_eq(_golds(events_b, "bounty"), {0: 352, 1: 352})
+	assert_eq(_golds(events_b, "assist"), {2: 176, 3: 176})
 	assert_eq(a["gold"], swapped["gold"], "the payout does not depend on which shell was applied first")
 	assert_eq(a["gold"][0], a["gold"][1], "the two sides end equal")
 
@@ -337,8 +343,8 @@ func test_the_bounties_of_two_kills_in_one_phase_do_not_depend_on_the_event_orde
 	var one := _mutual_events([0, 1])
 	var two := _mutual_events([1, 0])
 	assert_eq(one, two)
-	# tank 1 (pz2, free): bounty 100 to tank 0, assist 50 to tank 2; tank 0 (pz4g, 1500): 250 to tank 1, 125 to tank 3
-	assert_eq(one, [250 + 100, 250 + 250, 250 + 50, 250 + 125])
+	# tank 1 (pz2, free): bounty 352 to tank 0, assist 176 to tank 2; tank 0 (pz4g, 1500): 550 to tank 1, 275 to tank 3
+	assert_eq(one, [250 + 352, 250 + 550, 250 + 176, 250 + 275])
 
 
 # --- depots and passive income -------------------------------------------------------------------------------------
@@ -365,7 +371,10 @@ func test_depots_pay_every_depot_tick_to_every_tank_of_the_owner_dead_ones_too()
 
 
 func test_passive_income_grows_in_steps_and_is_capped() -> void:
-	var m := _match()
+	# the snapshot's passive income is flat (1 per second); the growth rule is pinned with its own numbers
+	var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
+		(files["economy.json"] as Dictionary)["passive"] = {"tick_s": 1, "base": 2, "add": 1, "add_every_s": 300, "max": 4})
+	var m := EconomyTestUtil.new_match(db)
 	var r := m.state.economy
 	assert_eq(r.passive_amount(0), 2)
 	assert_eq(r.passive_amount(300 * 30 - 1), 2)
@@ -389,15 +398,18 @@ func test_passive_income_grows_in_steps_and_is_capped() -> void:
 	assert_eq(t0.econ.gold, 254 + 3 + 10, "3 from minute 5 (+ the depot pay that lands on the same tick)")
 
 
-# retires with gold gun lines (progression overhaul 1)
-func test_gold_owned_items_and_upgrades_survive_death_and_respawn() -> void:
+func test_owned_items_and_upgrades_survive_death_and_respawn() -> void:
 	var m := _match()
 	var t := m.state.tanks[0]
 	t.econ.gold = 1000
+	t.econ.family("pz2").xp = 100.0
 	EconomyTestUtil.step_cmd(m, 0, EconomyTestUtil.shop_cmd("buy_item", "", "repair_kit"))
 	EconomyTestUtil.step_cmd(m, 0, EconomyTestUtil.shop_cmd("buy_upgrade", "configuration", "gun_37"))
+	EconomyTestUtil.step_cmd(m, 0, EconomyTestUtil.shop_cmd("buy_upgrade", "hull", "hull_2"))
 	var gold := t.econ.gold
+	var xp := t.econ.family("pz2").xp
 	assert_eq(t.econ.slot_item[0], "repair_kit")
+	assert_eq(t.def.loadout["hull"], "hull_2")
 	t.hp = 0
 	t.alive = false
 	t.respawn_tick = m.state.tick + 5
@@ -407,27 +419,13 @@ func test_gold_owned_items_and_upgrades_survive_death_and_respawn() -> void:
 	assert_true(t.econ.gold >= gold, "gold kept (and only grows)")
 	assert_eq(t.econ.slot_item[0], "repair_kit")
 	assert_true(t.econ.family("pz2").has_config("gun_37"))
+	assert_eq(t.econ.family("pz2").hull_step, 1, "the hull step is kept")
+	assert_true(t.econ.family("pz2").xp >= xp, "tank XP kept")
 	assert_eq(t.def.loadout["configuration"], "gun_37", "the loadout stays too")
+	assert_eq(t.def.loadout["hull"], "hull_2")
 
 
 # --- clock queries -------------------------------------------------------------------------------------------------
-
-# retires with tier timers (progression overhaul 1)
-func test_tier_unlocks_follow_the_match_clock() -> void:
-	var m := _match()
-	assert_true(Economy.tier_unlocked(m.state, 0))
-	assert_false(Economy.tier_unlocked(m.state, 1))
-	assert_almost_eq(Economy.tier_unlock_in_s(m.state, 1), 180.0, 0.001)
-	assert_almost_eq(Economy.tier_unlock_in_s(m.state, 0), 0.0, 0.001)
-	EconomyTestUtil.set_minute(m, 3.0)
-	assert_true(Economy.tier_unlocked(m.state, 1), "exactly at minute 3")
-	assert_false(Economy.tier_unlocked(m.state, 2))
-	EconomyTestUtil.set_minute(m, 6.999)
-	assert_false(Economy.tier_unlocked(m.state, 2))
-	EconomyTestUtil.set_minute(m, 7.0)
-	assert_true(Economy.tier_unlocked(m.state, 2))
-	assert_eq(Economy.tier_unlock_in_s(m.state, 9), -1.0, "no such tier")
-	assert_false(Economy.tier_unlocked(m.state, -1))
 
 
 # --- crew XP -------------------------------------------------------------------------------------------------------
@@ -484,6 +482,7 @@ func test_a_match_always_earns_crew_xp_and_a_duel_keeps_its_setup_flag() -> void
 
 func _scripted(seed: int) -> Dictionary:
 	var m := EconomyTestUtil.new_match(_db, [[0, "pz2"], [1, "stuart"]], seed, true)
+	m.state.tanks[1].econ.family("stuart").xp = 100.0   # the twin_50 upgrade at tick 40 is bought with XP
 	var script: Dictionary = {
 		10: [0, EconomyTestUtil.shop_cmd("buy_item", "", "repair_kit")],
 		40: [1, EconomyTestUtil.shop_cmd("buy_upgrade", "configuration", "twin_50")],

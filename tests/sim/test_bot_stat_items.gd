@@ -136,7 +136,6 @@ func test_goals_met_by_a_higher_level_are_skipped() -> void:
 func test_the_reserve_of_the_tank_it_saves_for_is_kept() -> void:
 	var s := _setup("light", ["engine_tune"])
 	var shopper: BotShopper = s["shopper"]
-	EconomyTestUtil.unlock_all(s["m"])
 	shopper._save_tier = 1
 	shopper._save_cost = 1500
 	var me: TankState = s["me"]
@@ -151,7 +150,6 @@ func test_the_reserve_of_the_tank_it_saves_for_is_kept() -> void:
 func test_the_reserve_holds_back_a_part_too() -> void:
 	var s := _setup("medium", ["tank_hunter_rounds"])
 	var shopper: BotShopper = s["shopper"]
-	EconomyTestUtil.unlock_all(s["m"])
 	shopper._save_tier = 1
 	shopper._save_cost = 1000
 	var me: TankState = s["me"]
@@ -163,7 +161,7 @@ func test_the_reserve_holds_back_a_part_too() -> void:
 
 func test_with_the_switch_a_stat_item_uses_only_gold_above_the_plan_tank_from_the_first_tick() -> void:
 	# far from the tier unlock: reserve_gold is 0 (the saving window has not started), the plan tank costs 1500
-	var off := _setup("light", ["engine_tune"], ["repair_kit"])
+	var off := _setup("light", ["engine_tune"], ["repair_kit"], false)
 	var on := _setup("light", ["engine_tune"], ["repair_kit"], true)
 	for s: Dictionary in [off, on]:
 		var shopper: BotShopper = s["shopper"]
@@ -189,12 +187,12 @@ func test_with_the_switch_a_stat_item_uses_only_gold_above_the_plan_tank_from_th
 	shopper_on._save_cost = 0
 	me.econ.gold = 400
 	assert_eq(shopper_on._item_action(state, me).get("id", ""), "engine_tune")
-	# the same bot without the switch (the old rule): the item is bought at once
+	# the same bot with the switch off: the item is bought at once
 	var shopper_off: BotShopper = off["shopper"]
 	me_off.econ.gold = 400
 	me_off.econ.slot_item[0] = "repair_kit"
 	me_off.econ.slot_count[0] = 1
-	assert_eq(shopper_off._item_action((off["m"] as Match).state, me_off).get("id", ""), "engine_tune", "absent = today's behaviour")
+	assert_eq(shopper_off._item_action((off["m"] as Match).state, me_off).get("id", ""), "engine_tune", "switch off = the old behaviour")
 
 
 func test_the_switch_is_read_from_the_live_data() -> void:
@@ -224,13 +222,13 @@ func test_the_repair_kit_comes_first_and_is_bought_again_after_use() -> void:
 
 
 func test_without_stat_items_in_the_data_nothing_changes() -> void:
-	var db := EconomyTestUtil.snapshot_db()
+	var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
+		(files["ai/builds.json"]["shop"] as Dictionary).erase("stat_items"))
 	var m := EconomyTestUtil.new_match(db, [[0, "pz3"], [1, "stuart"]], 1)
 	var profile := MatchProfile.from_dict(db.ai("match"), "normal", m.rules.tick_hz)
 	var shopper := BotShopper.new(db, profile, "germany", "heavy")
 	var me := m.state.tanks[0]
 	me.econ.gold = 100000
-	EconomyTestUtil.unlock_all(m)
 	assert_eq(shopper._stat_item_action(m.state, me, 0), {})
 
 
@@ -238,10 +236,6 @@ func test_without_stat_items_in_the_data_nothing_changes() -> void:
 
 func _with_stat_items(table: Variant) -> Dictionary:
 	return EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void:
-		var f: Dictionary = files["items.json"]
-		f["slots"] = 6
-		f["caps"] = EconomyTestUtil.stat_item_caps()
-		(f["items"] as Dictionary).merge(EconomyTestUtil.stat_items(), true)
 		files["ai/builds.json"]["shop"]["stat_items"] = table)
 
 

@@ -6,13 +6,11 @@ extends RefCounted
 ## Which data a test runs on (progression overhaul 1.0; the numbers in `data/` get retuned, a rule test must not notice):
 ## - **Rule tests** (bounty formula, wave gold split, price checks, passive steps, ...) use the **snapshot**:
 ##   [method snapshot_db] / [method snapshot_edited_db] / [method snapshot_edited_load]. `tests/fixtures/data_snapshot/` is a frozen
-##   copy of `data/` ("kept in step with the schema, not with the tuning", see its README). A rule test that wants other numbers
+##   copy of `data/` at 62d5982 (the new format: hull steps, XP + fee gun lines, rounds, no kits, engines or tier timers; "kept in step
+##   with the schema, not with the tuning", see its README). A rule test that wants other numbers
 ##   sets them itself through the `mutate` callable, so the number it asserts is visible in the test.
 ## - **Content tests** that pin the live files on purpose (structure, ids, relations, "every price > 0") use [method load_db] /
 ##   [method edited_db] / [method edited_load] = LIVE `res://data`, and say why in a `# live data on purpose: <why>` comment.
-## - **Retiring tests** (a feature the progression overhaul removes: `kits`, `engines`, `tier timers`, `gold gun lines`) keep running
-##   on the snapshot and carry the comment `# retires with <feature> (progression overhaul 1)` directly above the func; the step
-##   that removes the feature deletes them with it (grep `retires with`).
 ##
 ## lanes_01: 600 x 300 m, lane_main along z = 0 (team 0 walks east), HQ objectives at (-+260, 0), the `hq` start (-245, 0) / (245, 0).
 ## Heading 0 faces -z (north), 90 faces +x.
@@ -61,16 +59,12 @@ static func snapshot_edited_db(mutate: Callable) -> DataDB:
 	return _edited_db(mutate, SNAPSHOT)
 
 
-## The snapshot edited into a "tree" data set (progression overhaul 1b-1d part A rule tests): no `tier_unlock_min`, `tank_sell_frac`
-## 0.6, `free_tank_price` 600, and XP entries on `pz2` (tier 0, price 0): configuration `gun_37` (price 300) costs 50 XP + 100 gold; in
-## `gun_20` the gun `kwk36_l45_37` costs 40 XP + 60 gold (price 200, ignored) and `kwk39_l60` 80 XP + 120 gold, requires the 37 mm.
-## `stuart` keeps its gold prices (the old path: `twin_50` 250). Start gold 250. [param extra] may edit the files further.
+## The snapshot with the XP entries of `pz2` set to the numbers the tree rule tests declare (tier 0, price 0): configuration `gun_37` (price 70 in
+## the data, ignored) costs 50 XP + 100 gold; in `gun_20` the gun `kwk36_l45_37` costs 40 XP + 60 gold (price 200, ignored) and `kwk39_l60` 80 XP +
+## 120 gold, requires the 37 mm. The snapshot's own `tank_sell_frac` 0.6, `free_tank_price` 600, no tier timers, start gold 250 and
+## the `stuart` / other tanks stay as frozen. [param extra] may edit the files further.
 static func tree_db(extra: Callable = Callable()) -> DataDB:
 	return snapshot_edited_db(func(files: Dictionary) -> void:
-		var eco: Dictionary = files["economy.json"]
-		eco.erase("tier_unlock_min")
-		eco["tank_sell_frac"] = 0.6
-		eco["free_tank_price"] = 600
 		var pz2: Dictionary = files["tanks/germany/pz2.json"]
 		var cfgs: Array = pz2["configurations"]
 		for c: Dictionary in cfgs:
@@ -118,29 +112,23 @@ static func hull_db(extra: Callable = Callable()) -> DataDB:
 			extra.call(files))
 
 
-## The snapshot with the stat items of ADR 0040 (items.json: 6 slots, the `caps` and the items below, copies of the first-guess table so a later retune of
-## `data/items.json` does not move the rule tests): components of price 350 (`track_links` armour +8, `extra_plating` armour +8 %, `sandbags` hp +60,
-## `reinforced_hull` hp +10 %, `capped_shot` pen +8, `hardened_cores` pen +8 %, `bursting_charge` damage +8, `hot_loads` damage +8 %, `engine_tune` speed
-## +6 %, `turret_drive` traverse +15 %, `ready_rack` reload -6 %), `spall_liners` (damage taken -10 %, price 400) with levels II (-20 %, level price 700)
-## and III (-30 %, 1000), the combined `assault_kit` (sandbags + track_links, recipe 300; hp / armour +12 %) with level II (900; +19 %),
-## `tank_hunter_rounds` (hardened_cores + hot_loads, 300; pen / damage / shell speed +10 %) with II (900; +16 %) and `tuned_running_gear` (engine_tune
-## + turret_drive, 300; speed +8 %, traverse +20 %, hull turn +10 %) with II (900; +13 / +32 / +16 %). Caps: armour 0.30, hp 0.30, pen 0.25, damage
-## 0.25, speed 0.15, traverse 0.40, hull_turn 0.25, shell_speed 0.25, reload -0.20, damage_taken -0.30. [param extra] may edit the files further.
+## The snapshot edited by [param extra]: its `items.json` already has 6 slots, the stat items of ADR 0040 (components of price 350, `spall_liners`
+## I-III, `assault_kit`, `tank_hunter_rounds`, `tuned_running_gear` with their levels) and the ricochet items with their caps, frozen with
+## the rest of the snapshot so a later retune of `data/items.json` does not move the rule tests. [method stat_items] and [method stat_item_caps]
+## return a copy of the stat part of that table for tests that put it onto other data. [param extra] may edit the files further.
 static func items_db(extra: Callable = Callable()) -> DataDB:
 	return snapshot_edited_db(func(files: Dictionary) -> void:
-		var f: Dictionary = files["items.json"]
-		f["slots"] = 6
-		f["caps"] = stat_item_caps()
-		(f["items"] as Dictionary).merge(stat_items(), true)
 		if extra.is_valid():
 			extra.call(files))
 
 
+## The `caps` of the stat items (and the two absolute ricochet caps) of the first-guess table.
 static func stat_item_caps() -> Dictionary:
 	return {"armour": 0.30, "hp": 0.30, "pen": 0.25, "damage": 0.25, "speed": 0.15, "traverse": 0.40, "hull_turn": 0.25,
-			"shell_speed": 0.25, "reload": -0.20, "damage_taken": -0.30}
+			"shell_speed": 0.25, "reload": -0.20, "damage_taken": -0.30, "ricochet_own": 0.15, "ricochet_target": 0.10}
 
 
+## The stat items of the first-guess table (no ricochet items): id -> item dictionary.
 static func stat_items() -> Dictionary:
 	var out: Dictionary = {}
 	var comp := func(id: String, stats: Dictionary, price: int = 350) -> void:
@@ -301,17 +289,6 @@ static func item_cmd(slot: int) -> TankCommand:
 	var c := TankCommand.new()
 	c.use_item = slot
 	return c
-
-
-## Sets the match clock to [param minutes] without stepping (for queries; stepping from there would spawn the missed waves).
-static func set_minute(m: Match, minutes: float) -> void:
-	m.state.tick = int(minutes * 60.0 * float(m.rules.tick_hz))
-
-
-## Opens every tier now (the unlock times are tested on their own).
-static func unlock_all(m: Match) -> void:
-	for i in m.state.economy.tier_unlock_ticks.size():
-		m.state.economy.tier_unlock_ticks[i] = 0
 
 
 static func of(events: Array[SimEvent], type: StringName) -> Array[SimEvent]:

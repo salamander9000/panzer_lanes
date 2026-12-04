@@ -1,11 +1,10 @@
 extends GutTest
 ## The six tier 3 families (2026-12-02, data only): built, tier 3, pickable, one stock configuration with the expected gun, the Pershing's
-## apcr ammo for `hvap`, the shop opening them at minute 12, the skirmish tier pick and the bots' plan ends.
+## apcr round, the shop offering them from the start, the skirmish tier pick and the bots' plan ends.
 ##
-## Which data (progression overhaul 1.0, see [EconomyTestUtil]): the tests of the shipped content (the six families are built, pickable,
-## have one stock configuration with their gun; the skirmish pool) run on the LIVE `res://data` and assert structure
-## (`# live data on purpose`); the ones that pin prices, hp, the unlock minute, kits or the apcr ammo run on the frozen snapshot `_snap`
-## (tuning `data/` must not break them), the retiring ones tagged `# retires with <feature> (progression overhaul 1)`.
+## Which data (see [EconomyTestUtil]): the tests of the shipped content (the six families are built, pickable, have one stock
+## configuration with their gun; the skirmish pool) run on the LIVE `res://data` and assert structure (`# live data on purpose`); the ones
+## that pin prices, hp or the apcr round run on the frozen snapshot `_snap` (tuning `data/` must not break them).
 
 const SIDES: Dictionary = {"germany": ["panther", "tiger1", "jagdpanther"], "allies": ["comet", "pershing", "m36"]}
 const GUNS: Dictionary = {
@@ -56,7 +55,7 @@ func test_the_six_families_are_built_tier_3_and_pickable() -> void:
 
 func test_tier_3_hp_stays_in_the_designed_band() -> void:
 	for id in _all_ids():
-		assert_false(_snap.tank(id)["hp"] < 750 or _snap.tank(id)["hp"] > 950, "%s hp in 750..950" % id)
+		assert_false(_snap.tank(id)["hp"] < 650 or _snap.tank(id)["hp"] > 950, "%s hp in 650..950" % id)
 
 
 # live data on purpose: each shipped tier 3 family has one free stock configuration and composes with its gun (the ids are the content)
@@ -83,49 +82,35 @@ func test_each_family_has_exactly_one_stock_configuration_with_its_gun() -> void
 		assert_eq(TankDef.check_loadout(_db, id, {}), PackedStringArray(), "%s default loadout is valid" % id)
 
 
-func test_prices_follow_the_role() -> void:
+func test_prices_of_the_tier_3_tanks() -> void:
+	var prices := {"panther": 2800, "tiger1": 3400, "jagdpanther": 3200, "comet": 2600, "pershing": 3200, "m36": 3000}
 	for id in _all_ids():
-		assert_eq(int(_snap.tank(id)["price"]), 2400 if ROLES[id] == "medium" else 3200, id)
+		assert_eq(int(_snap.tank(id)["price"]), int(prices[id]), id)
 
 
-# Note: pins apcr as the ability `hvap`'s ammo; HVAP becomes a round in the progression overhaul: re-pin there.
-func test_pershing_gun_has_the_apcr_ammo_the_hvap_ability_reads() -> void:
-	var ability: Dictionary = _snap.abilities()["abilities"]["hvap"]
-	var ammo := str(ability["params"]["ammo"])
-	assert_eq(ammo, "apcr")
-	assert_true((_snap.gun("m3_90")["ammo"] as Dictionary).has(ammo), "m3_90 has apcr")
+func test_pershing_gun_has_the_apcr_round_and_the_stabilizer() -> void:
+	# HVAP is the round `apcr` of the 76 / 90 mm guns (a round of the gun line); the Pershing's E is the stabilizer
+	assert_true((_snap.gun("m3_90")["ammo"] as Dictionary).has("apcr"), "m3_90 has apcr")
+	assert_true((_snap.gun("m1a1_76")["ammo"] as Dictionary).has("apcr"), "m1a1_76 has apcr")
 	var rules := SimRules.from_dicts(_snap.rules("sim"), _snap.rules("armour"))
 	var def := TankDef.compose(_snap, "pershing", {}, rules)
-	assert_eq(def.ability_e, "hvap", "the Pershing's E is hvap")
-	assert_true(def.gun.ammo.has(ammo), "the composed gun has the apcr ammo")
+	assert_eq(def.ability_e, "stabilizer", "the Pershing's E is the stabilizer")
+	assert_true(def.gun.ammo.has("apcr"), "the composed stock gun has the apcr round")
+	var fitted := TankDef.compose(_snap, "pershing", {"configuration": "gun_90", "gun": "m3_90"}, rules)
+	assert_true(fitted.gun.ammo.has("apcr"), "so has the 90 mm")
 
 
-# retires with kits (progression overhaul 1)
-func test_panther_schuerzen_is_the_only_tier_3_kit() -> void:
-	var kits: Array[String] = []
-	for id in _all_ids():
-		var up: Dictionary = _snap.tank(id).get("upgrades", {}) if _snap.tank(id).get("upgrades") is Dictionary else {}
-		for k: Dictionary in up.get("kits", []):
-			kits.append("%s:%s" % [id, k["kit"]])
-	assert_eq(kits, ["panther:panther_schuerzen"])
-
-
-# retires with tier timers (progression overhaul 1): the shop opens tier 3 at minute 12
-func test_the_shop_offers_the_families_from_minute_12_and_not_before() -> void:
+func test_the_shop_offers_the_families_from_the_start() -> void:
 	for side: String in SIDES:
 		var seats: Array = [[0, "pz2"], [1, "stuart"]] if side == "germany" else [[0, "stuart"], [1, "pz2"]]
 		var m := EconomyTestUtil.new_match(_snap, seats)
 		var t := m.state.tanks[0]
 		t.econ.gold = 9999
-		EconomyTestUtil.set_minute(m, 11.9)
-		for id: String in SIDES[side]:
-			assert_eq(Shop.check(m.state, _snap, t, "buy_tank", "", id, -1), "tier_locked", "%s locked before minute 12" % id)
-		EconomyTestUtil.set_minute(m, 12.0)
 		var offers: Dictionary = {}
 		for o in Shop.tank_offers(m.state, _snap, t):
 			offers[o["family"]] = o
 		for id: String in SIDES[side]:
-			assert_ne(Shop.check(m.state, _snap, t, "buy_tank", "", id, -1), "tier_locked", "%s open at minute 12" % id)
+			assert_eq(Shop.check(m.state, _snap, t, "buy_tank", "", id, -1), "", "%s is open at tick 0" % id)
 			assert_true(offers[id]["built"] and not offers[id]["planned"], "%s is offered as built" % id)
 			assert_eq(offers[id]["tier"], 3)
 		# the medium has no team cap at this size: bought outright

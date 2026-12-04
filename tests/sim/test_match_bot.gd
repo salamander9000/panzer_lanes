@@ -142,10 +142,12 @@ func test_pinned_match_hash() -> void:
 ## The same match with `brain.think_stagger` on, **on the frozen data snapshot** (a data retune must not move it; a sim / bot code change that
 ## changes how the bots play does, like [constant PINNED_HASH]).
 ## Re-pinned 2026-12-02 (ADR 0048: wave units steer round / pass through tanks; crew changes of the same task): was 888667602893829077.
-const STAGGER_ON_HASH: int = 6627891626692320157
-## The same match with the stagger off on the snapshot (equal to PINNED_HASH on 2026-12-03, when the snapshot was taken; PINNED_HASH follows
-## the live data from now on, this one only the sim / bot code).
-const STAGGER_OFF_HASH: int = -8807847427141650324
+## Re-pinned 2026-12-04 (task cleanup-old-paths: the snapshot is now a copy of `data/` at 62d5982, the new format with hull steps, XP gun lines and
+## rounds; the code is unchanged): was 6627891626692320157 (on the pre-overhaul copy of 80c16f0).
+const STAGGER_ON_HASH: int = 2121832333605759101
+## The same match with the stagger off on the snapshot (PINNED_HASH follows the live data, this one only the sim / bot code).
+## Re-pinned 2026-12-04 (task cleanup-old-paths, as above): was -8807847427141650324.
+const STAGGER_OFF_HASH: int = 3484419293910717575
 
 
 func _stagger_db(on: bool) -> DataDB:
@@ -424,7 +426,6 @@ func test_shop_buys_the_planned_tank_with_gold_and_tier() -> void:
 	var m: Match = r["m"]
 	var bots: Array[MatchBot] = []
 	bots.assign(r["bots"])
-	EconomyTestUtil.unlock_all(m)
 	m.state.tanks[0].econ.gold = 1000
 	bots[0]._visit_on = true   # the spawn visit
 	var events := _run_ticks(m, bots, 60, [0])
@@ -456,7 +457,6 @@ func test_the_plans_reach_a_conversion_by_buying_the_tank() -> void:
 	var bots: Array[MatchBot] = []
 	bots.assign(r["bots"])
 	_quiet(m)
-	EconomyTestUtil.unlock_all(m)
 	m.state.tanks[0].econ.gold = 3000   # germany, slot 0: heavy: the Brummbär (2300) is the furthest step it can afford, not the Tiger I (3200)
 	var bought: Array[String] = []
 	var refused := 0
@@ -478,7 +478,6 @@ func test_no_gold_buys_nothing_and_raises_no_error() -> void:
 	var m: Match = r["m"]
 	var bots: Array[MatchBot] = []
 	bots.assign(r["bots"])
-	EconomyTestUtil.unlock_all(m)
 	for t in m.state.tanks:
 		t.econ.gold = 0
 	var events := _run_ticks(m, bots, 90, [0, 2])
@@ -493,7 +492,6 @@ func test_a_whole_rich_match_start_has_no_refused_shop_requests_and_keeps_the_ca
 	var bots: Array[MatchBot] = []
 	bots.assign(r["bots"])
 	_quiet(m)
-	EconomyTestUtil.unlock_all(m)
 	for t in m.state.tanks:
 		t.econ.gold = 6000
 	var refused := 0
@@ -525,7 +523,6 @@ func test_two_bots_wanting_the_one_heavy_slot_one_falls_back() -> void:
 	var bots: Array[MatchBot] = []
 	bots.assign(r["bots"])
 	_quiet(m)
-	EconomyTestUtil.unlock_all(m)
 	m.state.tanks[0].econ.gold = 9000
 	m.state.tanks[2].econ.gold = 9000
 	var refused := 0
@@ -550,7 +547,6 @@ func test_shop_trip_when_gold_reaches_the_next_tank() -> void:
 	_run_ticks(m, bots, 5, [0])
 	var t := m.state.tanks[0]
 	SimTestUtil.place(m, 0, Vector2(-100, 0), 90.0)
-	EconomyTestUtil.unlock_all(m)
 	t.econ.gold = 1200
 	bots[0]._visit_on = false
 	_run_ticks(m, bots, 30, [0])
@@ -717,7 +713,6 @@ func test_a_team_that_holds_the_enemy_depot_with_the_enemy_gone_destroys_the_hq(
 	assert_eq(m.state.winner, 1, "the Allies won")
 
 
-# retires with tier timers (progression overhaul 1): the idle-human shop trip is gated by the tier 1 unlock timer here; the rule to re-home is "a bot beside an idle human still goes shopping"
 func test_bots_beside_an_idle_human_seat_still_go_shopping_when_their_team_pushes_and_holds_a_depot() -> void:
 	# playtest: the player stood idle at the HQ, his team counted him alive, kept "pushing" and holding the enemy depot, and the bots of that team
 	# (no shop trips then) sat on 2000+ gold at tier 0; now a trip only needs its own window and no enemy close
@@ -728,8 +723,7 @@ func test_bots_beside_an_idle_human_seat_still_go_shopping_when_their_team_pushe
 	var bots: Array[MatchBot] = []
 	for seat in range(1, m.state.tanks.size()):   # seat 0 = the human: no bot, an idle tank
 		bots.append(MatchBot.new(snap, m, seat, "normal"))
-	var unlock := 60 * m.rules.tick_hz
-	m.state.economy.tier_unlock_ticks[1] = unlock
+	var window := 230 * m.rules.tick_hz
 	for t in m.state.tanks:
 		t.econ.gold = 1500
 	m.state.depots[1].owner = 0   # depot_e is held by the human's team
@@ -738,15 +732,13 @@ func test_bots_beside_an_idle_human_seat_still_go_shopping_when_their_team_pushe
 		m.state.tanks[id].hp = 0
 		m.state.tanks[id].respawn_tick = 1000000000
 	var bought_at: Dictionary = {}
-	for i in unlock + 230 * m.rules.tick_hz:
-		if i % 600 == 0:
-			print("DBG ", i / 30, " ", bots.map(func(b: MatchBot) -> String: return "%d:%s%s %s hp%d g%d" % [b.seat_id, str(b.mode), "" if m.state.tanks[b.seat_id].alive else "x", m.state.tanks[b.seat_id].pos.snapped(Vector2(1,1)), m.state.tanks[b.seat_id].hp, m.state.tanks[b.seat_id].econ.gold]))
+	for i in window:
 		for e in _tick(m, bots):
 			if e.type == &"bought" and e.data["action"] == "buy_tank" and not bought_at.has(int(e.data["tank"])):
 				bought_at[int(e.data["tank"])] = m.state.tick
 	for seat in [2, 4]:   # the human's team: heavy (matilda2) and TD (crusader)
 		assert_true(bought_at.has(seat), "seat %d (beside the idle human) bought its tier 1 tank" % seat)
-		assert_lt(int(bought_at.get(seat, 1 << 30)), unlock + 230 * m.rules.tick_hz)
+		assert_lt(int(bought_at.get(seat, 1 << 30)), window)
 	assert_false(bought_at.has(0), "the human's tank bought nothing")
 
 

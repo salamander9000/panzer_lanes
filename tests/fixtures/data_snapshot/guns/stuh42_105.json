@@ -2,7 +2,7 @@
   "id": "stuh42_105",
   "name": "10.5 cm StuH 42 L/28",
   "caliber_mm": 105,
-  "reload_s": 7.0,
+  "reload_s": 6.9,
   "shell_speed_mps": 95,
   "max_range_m": 40,
   "damage": 200,
@@ -21,7 +21,26 @@
     "he": {
       "pen_mm": 50,
       "damage_mult": 1.0
+    },
+    "heat": {
+      "name": "HEAT",
+      "tag": "real",
+      "pen_mm": 100,
+      "damage_mult": 0.75
     }
+  },
+  "deployed": {
+    "max_range_m": 100,
+    "min_range_m": 25,
+    "gravity_mult": 3.4,
+    "max_elevation_deg": 85,
+    "high_arc": true,
+    "damage_mult": 0.6,
+    "reload_mult": 1.5,
+    "splash_radius_m": 5,
+    "splash_damage_frac": 0.5,
+    "dispersion_m_per_100m": 4,
+    "reveal_s": 5
   },
   "historical": {
     "muzzle_velocity_mps": 470,
@@ -64,7 +83,10 @@
     "dispersion.moving_add_deg",
     "dispersion.turret_turn_add_deg",
     "dispersion.recovery_s",
-    "historical.reload_s"
+    "historical.reload_s",
+    "ammo.heat.pen_mm",
+    "ammo.heat.damage_mult",
+    "deployed"
   ],
-  "note": "Gun of the StuG III Ausf. G assault-howitzer configuration stuh_42 (historical, the StuH 42 was built on the G chassis from March 1943). HE-only howitzer in the game, the same pattern as kwk_105_pz4 / m4_105 (damage 200, reload 7.0, dispersion, HE flat 50 estimated; ADR 0032 HE floor): the real HEAT round is not modelled. Differences from the 105 mm gun fits: shell_speed 95 and gravity_mult 2.5 (the real elevation limit is +20 deg, not the game fits' 35: a 90 m/s, gravity_mult 3.0 lob only reaches 87 m at 20 deg; 95 / 2.5 reaches ~116 m at +20, still arcs ~6 m over a 90 m shot, estimated), max_elevation +20 and min -6 are the real limits. barrel_length_m 3.1 from the hull centre (casemate): the L/48's 4.07 m minus the 0.9 m the 2.94 m howitzer tube is shorter by, estimated. Researched: caliber, elevation, traverse, rounds, muzzle velocity, HEAT range of values. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). gravity_mult baked: the old short-preset lob (x110/45)."
+  "note": "Gun of the StuG III Ausf. G assault-howitzer configuration stuh_42 (historical, the StuH 42 was built on the G chassis from March 1943). HE-only howitzer in the game, the same pattern as kwk_105_pz4 / m4_105 (damage 200, reload 6.9 (the progression overhaul draft; it was 7.0), dispersion, HE flat 50 estimated; ADR 0032 HE floor): the HEAT round (pen 100, damage 150) is the unlockable round `heat`. Differences from the 105 mm gun fits: shell_speed 95 and gravity_mult 2.5 (the real elevation limit is +20 deg, not the game fits' 35: a 90 m/s, gravity_mult 3.0 lob only reaches 87 m at 20 deg; 95 / 2.5 reaches ~116 m at +20, still arcs ~6 m over a 90 m shot, estimated), max_elevation +20 and min -6 are the real limits. barrel_length_m 3.1 from the hull centre (casemate): the L/48's 4.07 m minus the 0.9 m the 2.94 m howitzer tube is shorter by, estimated. Researched: caliber, elevation, traverse, rounds, muzzle velocity, HEAT range of values. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). gravity_mult baked: the old short-preset lob (x110/45). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 200, reload 6.9 s, default round he; rounds: he pen 50, heat pen 100 x0.75. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history). Artillery mode (ADR 0051, design/specs/artillery.md, ALL ESTIMATED first guesses; derived from stuh43_150's block): the `deployed` block is the gun while the tank is deployed (the E ability Deploy): reach 25-100 m, a HIGH arc (85 deg limit), damage x0.6, reload x1.5, HE splash 5 m (the 150 mm has 6: smaller shells splash a little less) / 50 % at the centre, landing scatter 4 m per 100 m, shooter revealed 5 s per shot. gravity_mult 3.4 (arcade gravity 20 m/s^2 x this, shell speed 95 m/s): the steep solution is 84.6 deg at 25 m (2.78 s) ... 65.6 deg at 100 m (2.54 s)."
 }

@@ -2,7 +2,7 @@
   "id": "kwk_105_pz4",
   "name": "10.5 cm KwK L/28 (Pz IV game fit)",
   "caliber_mm": 105,
-  "reload_s": 7.0,
+  "reload_s": 6.9,
   "shell_speed_mps": 90,
   "max_range_m": 40,
   "damage": 200,
@@ -22,7 +22,26 @@
     "he": {
       "pen_mm": 50,
       "damage_mult": 1.0
+    },
+    "heat": {
+      "name": "HEAT",
+      "tag": "real",
+      "pen_mm": 100,
+      "damage_mult": 0.75
     }
+  },
+  "deployed": {
+    "max_range_m": 100,
+    "min_range_m": 25,
+    "gravity_mult": 3.2,
+    "max_elevation_deg": 85,
+    "high_arc": true,
+    "damage_mult": 0.6,
+    "reload_mult": 1.5,
+    "splash_radius_m": 5,
+    "splash_damage_frac": 0.5,
+    "dispersion_m_per_100m": 4,
+    "reveal_s": 5
   },
   "historical": {
     "pointer": "No production Pz IV carried a 10.5 cm gun; see data/guns/m4_105.json historical for the howitzer the values mirror."
@@ -32,7 +51,13 @@
     "barrel_length_m",
     "ammo.he.pen_mm",
     "max_range_m",
-    "gravity_mult"
+    "gravity_mult",
+    "damage",
+    "reload_s",
+    "ammo.he.damage_mult",
+    "ammo.heat.pen_mm",
+    "ammo.heat.damage_mult",
+    "deployed"
   ],
-  "note": "Game fit for the Pz IV 10.5 cm howitzer configuration (ADR 0026, design/ROSTER_PROPOSAL.md): no production Pz IV carried a 10.5 cm gun. All values mirror m4_105 for now (no balancing: reload, speed, range, damage, arcing, gravity_mult, elevation, dispersion, HE flat 50, default_ammo he: the howitzers fire HE, ADR 0020 amendment). barrel_length_m 2.85 is estimated for the art (a short howitzer tube, same as m4_105). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). gravity_mult baked: the old short-preset lob (x110/45)."
+  "note": "Game fit for the Pz IV 10.5 cm howitzer configuration (ADR 0026, design/ROSTER_PROPOSAL.md): no production Pz IV carried a 10.5 cm gun. All values mirror m4_105 for now (no balancing: reload, speed, range, damage, arcing, gravity_mult, elevation, dispersion, HE flat 50, default_ammo he: the howitzers fire HE, ADR 0020 amendment). barrel_length_m 2.85 is estimated for the art (a short howitzer tube, same as m4_105). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). gravity_mult baked: the old short-preset lob (x110/45). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 200, reload 6.9 s, default round he; rounds: he pen 50, heat pen 100 x0.75. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history). Artillery mode (ADR 0051, design/specs/artillery.md, ALL ESTIMATED first guesses; derived from stuh43_150's block): the `deployed` block is the gun while the tank is deployed (the E ability Deploy): reach 25-100 m, a HIGH arc (85 deg limit), damage x0.6, reload x1.5, HE splash 5 m (the 150 mm has 6: smaller shells splash a little less) / 50 % at the centre, landing scatter 4 m per 100 m, shooter revealed 5 s per shot. gravity_mult 3.2 (arcade gravity 20 m/s^2 x this, shell speed 90 m/s): the steep solution is 84.3 deg at 25 m (2.80 s) ... 63.9 deg at 100 m (2.53 s)."
 }

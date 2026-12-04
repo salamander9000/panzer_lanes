@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Tests of tools/progression_convert.py (run: python3 tools/progression_convert_test.py). Reads the frozen pre-overhaul data
-(tests/fixtures/data_snapshot/: `data/` was converted in place by tu-content, so the live data is no longer a converter input), writes only to a temp dir."""
+"""Tests of tools/progression_convert.py (run: python3 tools/progression_convert_test.py). Reads the pre-overhaul data
+(`data/` at commit 80c16f0, extracted from git history into a temp dir: `data/` was converted in place by tu-content, so the live data
+is no longer a converter input), writes only to a temp dir."""
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -11,11 +13,20 @@ import progression_convert as pc  # noqa: E402
 
 
 class ConvertTest(unittest.TestCase):
+	OLD_DATA_COMMIT = "80c16f0"
+
 	@classmethod
 	def setUpClass(cls):
 		cls.draft = pc.load_draft(pc.DRAFT_PATH)
-		cls.src = os.path.join(pc.ROOT, "tests", "fixtures", "data_snapshot")
+		cls._tmp = tempfile.TemporaryDirectory()
+		archive = subprocess.run(["git", "-C", pc.ROOT, "archive", cls.OLD_DATA_COMMIT, "data"], check=True, capture_output=True).stdout
+		subprocess.run(["tar", "-x", "-C", cls._tmp.name], input=archive, check=True)
+		cls.src = os.path.join(cls._tmp.name, "data")
 		cls.c = pc.convert(cls.draft, cls.src)
+
+	@classmethod
+	def tearDownClass(cls):
+		cls._tmp.cleanup()
 
 	def test_idempotent_and_input_untouched(self):
 		self.assertEqual(pc.self_test(self.draft, self.src, False, ""), 0)

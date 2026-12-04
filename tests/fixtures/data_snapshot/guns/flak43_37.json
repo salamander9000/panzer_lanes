@@ -1,0 +1,90 @@
+{
+  "id": "flak43_37",
+  "name": "3.7 cm FlaK 43 L/89",
+  "caliber_mm": 37,
+  "reload_s": 7.7,
+  "shell_speed_mps": 250,
+  "max_range_m": 35,
+  "damage": 40,
+  "arcing": false,
+  "barrel_length_m": 2.7,
+  "min_elevation_deg": -10,
+  "max_elevation_deg": 20,
+  "default_ammo": "ap",
+  "magazine": {
+    "rounds": 8,
+    "interval_s": 0.25
+  },
+  "dispersion": {
+    "base_deg": 0.5,
+    "moving_add_deg": 2.5,
+    "turret_turn_add_deg": 1.2,
+    "recovery_s": 1.5
+  },
+  "ammo": {
+    "ap": {
+      "pen_mm": 55,
+      "damage_mult": 1.0
+    },
+    "apcr": {
+      "kind": "ap",
+      "pen_mm": 72,
+      "damage_mult": 0.9,
+      "name": "Tungsten-core rounds",
+      "tag": "real"
+    }
+  },
+  "historical": {
+    "muzzle_velocity_mps": 790,
+    "muzzle_velocity_note": "PzGr 18 AP tracer 790 m/s (0.700 kg; NavWeaps); HE 820 m/s (0.644 kg).",
+    "barrel_length_calibres": 57,
+    "barrel_length_m": 2.106,
+    "overall_length_m": 3.3,
+    "barrel_note": "Bore L/57 (2.106 m); 'L/89' is the overall gun length (3.3 m).",
+    "pen_mm_by_m": {
+      "100": 36,
+      "800": 24
+    },
+    "plate": "30 deg from vertical (German '60 deg Auftreffwinkel'; reading, not stated)",
+    "pen_mm_by_m_note": "Flak 18/36/37 PzGr 18 AP (same cartridge). x1.155 = 42 / 28 mm vertical; game 55 is ~+30 %. No Flak PzGr 40 figure found; the KwK 36 PzGr 40 gives 64 mm @30 = 74 vertical, which the game 72 matches.",
+    "rate_of_fire_rpm": "250 cyclic, 150-180 practical",
+    "magazine": "8-round clips from a fixed tray (Lone Sentry)",
+    "reload_s": 2.5,
+    "reload_note": "real clip change ~2-3 s (est.); game 7.7 s from the DPS band.",
+    "elevation_deg": [
+      -10,
+      90
+    ],
+    "elevation_note": "Ostwind -10 / +90; game max 20 as other light-turret autocannons.",
+    "ammo_stowage": "Ostwind 1,000 (or 400-1000); Mobelwagen 416"
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia '3.7 cm Flak 43' (en): 37x263B, 250 / 180 rpm, 790-820 m/s, 8-round clips, -10 / +90 deg, 2.106 m barrel",
+    "Lone Sentry 'German 3.7 cm Flak 43' (U.S. Ordnance Catalog, via web.archive.org): 8-round clips, 250 / 150 rpm",
+    "NavWeaps 'Germany 3.7 cm/57 (1.5\") Flak M43': 2.106 m barrel, overall 3.3 m, PzGr 18 0.700 kg 790 m/s",
+    "Wikipedia '3.7 cm Flak 18/36/37' (en) and 'Flak 18' (de): AP 36 mm at 100 m, 24 mm at 800 m",
+    "Tank Encyclopedia 'Flakpanzer IV (3.7 cm Flak 43) Ostwind' (Pz Tracts 12-1)"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "barrel_length_m",
+    "min_elevation_deg",
+    "max_elevation_deg",
+    "magazine.rounds",
+    "magazine.interval_s",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.ap.pen_mm",
+    "ammo.apcr.pen_mm",
+    "ammo.apcr.damage_mult",
+    "historical.reload_s",
+    "ammo.ap.damage_mult"
+  ],
+  "note": "Invented fit in the Luchs turret; real on the Ostwind and Mobelwagen. 8-round clips 0.25 s apart, then the 7.7 s magazine reload (draft). Default PzGr 18 AP; the apcr unlock stands in for a PzGr 40. Game speed 250 = 790 m/s x0.316. barrel_length_m 2.7 from the pivot (est.). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py."
+}

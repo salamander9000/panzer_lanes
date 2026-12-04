@@ -2,11 +2,11 @@
   "id": "kwk39_l60",
   "name": "5 cm KwK 39 L/60",
   "caliber_mm": 50,
-  "reload_s": 3.0,
+  "reload_s": 2.8,
   "shell_speed_mps": 265,
   "max_range_m": 50,
-  "damage": 78,
-  "barrel_length_m": 3.6,
+  "damage": 75,
+  "barrel_length_m": 3.2,
   "min_elevation_deg": -10,
   "max_elevation_deg": 20,
   "default_ammo": "ap",
@@ -18,14 +18,22 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": 74,
+      "pen_mm": 70,
       "pen_mm_table_ref": {
         "0": 80,
         "50": 68,
         "100": 55,
         "150": 43
       },
-      "damage_mult": 1.0
+      "damage_mult": 1.0,
+      "note": "pen_mm_table_ref is the pre-overhaul reference table (about 74 at 25 m); the game pen_mm 70 is the progression overhaul draft's value, flat (ADR 0045)."
+    },
+    "apcr": {
+      "kind": "ap",
+      "name": "Tungsten-core shot",
+      "tag": "real",
+      "pen_mm": 95,
+      "damage_mult": 0.867
     }
   },
   "historical": {
@@ -96,7 +104,9 @@
     "ammo.ap.damage_mult",
     "historical.reload_s",
     "historical.elevation_deg",
-    "ammo.ap.pen_mm"
+    "ammo.ap.pen_mm",
+    "ammo.apcr.pen_mm",
+    "ammo.apcr.damage_mult"
   ],
-  "note": "Gun of the Panzer III Ausf. J/L (gun_50, historical) and the Luchs (gun_50, proposed fit, label game_fit: a 5 cm KwK 39 L/60 in a new Daimler-Benz turret was ordered from April 1943 for Luchs number 101 on, no vehicle was built). Same gun file for both: barrel_length_m 3.6 from the pivot is the Pz III L value (pivot 0.0, nose at 2.78, real overhang 0.85 m past the nose: 2.78 + 0.85 = 3.63); on the Luchs the tip then reaches ~1.3 m past the nose (an oversized fit, fine for a game fit). Ammo: PzGr 39 APCBC as the one game round (69 / 59 / 48 / 37 mm @30 deg x1.155 -> 80 / 68 / 55 / 43 mm vertical at 0 / 50 / 100 / 150 game m); the tungsten PzGr 40 stays in historical. Game values (reload 3.0, damage 78, shell speed 265 = 835 m/s x0.317, range, dispersion) are first guesses. Researched: caliber, pen tables for all four rounds, muzzle velocities, Pz III ammunition. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+  "note": "The Panzer III's upgrade gun (Ausf. J/L, configuration gun_50, historical; its stock is the 3.7 cm) and the Luchs (gun_50, proposed fit, label game_fit: a 5 cm KwK 39 L/60 in a new Daimler-Benz turret was ordered from April 1943 for Luchs number 101 on, no vehicle was built). Same gun file for both: barrel_length_m 3.2 from the pivot is the Pz III model's measured muzzle (the real tube reaches 3.63: pivot 0.0, nose at 2.78, overhang 0.85 m; the model and the sim use 3.2); the Luchs configuration sets its own 3.35 (an oversized fit, fine for a game fit). Since the progression overhaul the Pz III configuration has no muzzle length of its own: its stock 3.7 cm fires from kwk36_l45_37's file value and this gun from this one. Ammo: PzGr 39 APCBC as the one game round (69 / 59 / 48 / 37 mm @30 deg x1.155 -> 80 / 68 / 55 / 43 mm vertical at 0 / 50 / 100 / 150 game m); the tungsten PzGr 40 stays in historical. Game values (reload 2.8 and damage 75 from the progression overhaul draft, they were 3.0 / 78; shell speed 265 = 835 m/s x0.317, range, dispersion) are first guesses. Researched: caliber, pen tables for all four rounds, muzzle velocities, Pz III ammunition. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 75, reload 2.8 s, default round ap; rounds: ap pen 70, apcr pen 95 x0.867. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history)."
 }

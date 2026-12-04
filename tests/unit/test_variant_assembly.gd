@@ -19,9 +19,8 @@ func before_all() -> void:
 	_rules = SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"))
 
 
-## [param db] = another data set (the frozen snapshot of a rule test), null = the live data of this file.
-func _def(tank_id: String, loadout: Dictionary, db: DataDB = null) -> TankDef:
-	return TankDef.compose(db if db != null else _db, tank_id, loadout, _rules)
+func _def(tank_id: String, loadout: Dictionary) -> TankDef:
+	return TankDef.compose(_db, tank_id, loadout, _rules)
 
 
 ## A TankView for [param def] in the tree, placed at [param pos] with the hull heading [param heading] and the turret
@@ -188,7 +187,7 @@ func test_no_kit_parts_of_the_base_variant_count() -> void:
 
 # --- the muzzle ------------------------------------------------------------------------------------------------
 
-## Every built family x configuration x gun x kit: the drawn Muzzle node is where the sim starts the shell (turret
+## Every built family x configuration x gun: the drawn Muzzle node is where the sim starts the shell (turret
 ## straight ahead, then 90 degrees off on a turned hull). The forward / height error is within 3 cm; the sideways one
 ## may additionally show the model's own ring offset (pz4g).
 ## Walks every built loadout of [param db] and checks the muzzle; returns the labels of the loadouts drawn with a fallback part (the count
@@ -199,54 +198,47 @@ func _check_every_muzzle(db: DataDB) -> Array[String]:
 	var fallbacks: Array[String] = []
 	for tank_id in ["pz4g", "jagdpanzer_iv", "brummbaer", "m4_75", "m10"]:
 		var fam: Dictionary = db.tank(tank_id)
-		var kits: Array[String] = [""]
-		for k in TankConfigs.family_ids(fam, "kit"):
-			kits.append(k)
 		for cfg: Dictionary in TankConfigs.list(fam):
 			if TankConfigs.is_planned(cfg):
 				continue
 			if TankView.config_needs_greybox(cfg):   # casemate / other hull without a model part of its own: the greybox, no glb
 				continue
 			for gun in TankConfigs.gun_ids(cfg):
-				for kit in kits:
-					var lo := {"configuration": str(cfg["id"]), "gun": gun}
-					if kit != "":
-						lo["kit"] = kit
-					var def := _def(tank_id, lo, db)
-					var label := "%s %s" % [tank_id, JSON.stringify(lo)]
-					var r := _view_of(def)
-					var v: TankView = r[0]
-					assert_true(v.has_model(), label)
-					var e := _muzzle_error(v, r[1])
-					var ring_x := absf(v._mdl_turret.position.x)
-					assert_lt(absf(e.z), TOL_M, "%s: forward error %.3f" % [label, e.z])
-					assert_lt(absf(e.y), TOL_M, "%s: height error %.3f" % [label, e.y])
-					assert_lt(absf(e.x), TOL_M + ring_x, "%s: sideways error %.3f (ring offset %.3f)" % [label, e.x, ring_x])
-					# turned hull, turret across it: the same, rotated (a casemate's gun stays on the hull axis: its mount
-					# yaws about its own pivot while the sim swings the muzzle about the hull centre, ADR 0037)
-					var r2 := _view_of(def, Vector2(7.0, -11.0), 0.7, 0.0 if def.casemate else PI * 0.5)
-					var e2 := _muzzle_error(r2[0], r2[1])
-					assert_lt(Vector2(e2.x, e2.z).length(), TOL_M + ring_x * 1.01 + 0.005, "%s turned: error %s" % [label, str(e2)])
-					assert_lt(absf(e2.y), TOL_M, "%s turned: height" % label)
-					_max_err = maxf(_max_err, maxf(absf(e.z), maxf(absf(e.y), absf(absf(e.x) - ring_x))))
-					_combos += 1
-					if not (v.assembly()["gun_exact"] and v.assembly()["turret_exact"]):
-						fallbacks.append(label)
+				var lo := {"configuration": str(cfg["id"]), "gun": gun}
+				var def := _def(tank_id, lo)
+				var label := "%s %s" % [tank_id, JSON.stringify(lo)]
+				var r := _view_of(def)
+				var v: TankView = r[0]
+				assert_true(v.has_model(), label)
+				var e := _muzzle_error(v, r[1])
+				var ring_x := absf(v._mdl_turret.position.x)
+				assert_lt(absf(e.z), TOL_M, "%s: forward error %.3f" % [label, e.z])
+				assert_lt(absf(e.y), TOL_M, "%s: height error %.3f" % [label, e.y])
+				assert_lt(absf(e.x), TOL_M + ring_x, "%s: sideways error %.3f (ring offset %.3f)" % [label, e.x, ring_x])
+				# turned hull, turret across it: the same, rotated (a casemate's gun stays on the hull axis: its mount
+				# yaws about its own pivot while the sim swings the muzzle about the hull centre, ADR 0037)
+				var r2 := _view_of(def, Vector2(7.0, -11.0), 0.7, 0.0 if def.casemate else PI * 0.5)
+				var e2 := _muzzle_error(r2[0], r2[1])
+				assert_lt(Vector2(e2.x, e2.z).length(), TOL_M + ring_x * 1.01 + 0.005, "%s turned: error %s" % [label, str(e2)])
+				assert_lt(absf(e2.y), TOL_M, "%s turned: height" % label)
+				_max_err = maxf(_max_err, maxf(absf(e.z), maxf(absf(e.y), absf(absf(e.x) - ring_x))))
+				_combos += 1
+				if not (v.assembly()["gun_exact"] and v.assembly()["turret_exact"]):
+					fallbacks.append(label)
 	gut.p("muzzle: %d loadouts, largest error beyond the ring offset %.1f mm; parts missing (fallback, muzzle on the sim point): %s" % [
 		_combos, _max_err * 1000.0, str(fallbacks)])
 	return fallbacks
 
 
 ## How many loadouts [method _check_every_muzzle] has to walk on [param db], counted from the tank files: the built (not planned, not
-## greybox) configurations x guns x (kits + none).
+## greybox) configurations x guns.
 func _expected_muzzle_loadouts(db: DataDB) -> int:
 	var n := 0
 	for tank_id in ["pz4g", "jagdpanzer_iv", "brummbaer", "m4_75", "m10"]:
 		var fam: Dictionary = db.tank(tank_id)
-		var kits := 1 + TankConfigs.family_ids(fam, "kit").size()
 		for cfg: Dictionary in TankConfigs.list(fam):
 			if not TankConfigs.is_planned(cfg) and not TankView.config_needs_greybox(cfg):
-				n += TankConfigs.gun_ids(cfg).size() * kits
+				n += TankConfigs.gun_ids(cfg).size()
 	return n
 
 
@@ -255,16 +247,8 @@ func test_drawn_muzzle_is_the_sim_muzzle_for_every_loadout() -> void:
 	var fallbacks := _check_every_muzzle(_db)
 	var expected := _expected_muzzle_loadouts(_db)
 	assert_gt(expected, 0)
-	assert_eq(_combos, expected, "every built configuration x gun x kit of the files")
+	assert_eq(_combos, expected, "every built configuration x gun of the files")
 	assert_lt(fallbacks.size(), _combos, "most loadouts have their own gun / turret model")
-
-
-# retires with kits (progression overhaul 1): the kit loop and the pinned counts
-func test_drawn_muzzle_is_the_sim_muzzle_for_every_loadout_on_the_snapshot() -> void:
-	var db := EconomyTestUtil.snapshot_db()
-	var fallbacks := _check_every_muzzle(db)
-	assert_eq(_combos, 25, "pz4g 3 configurations (L/24, L/48, 105), Jagdpanzer IV, Brummbaer, m4_75 3 (75, 76, 105), each with no kit and 2 kits; the M10 has no kits")
-	assert_eq(fallbacks.size(), 3, "only the pz4g howitzer has no gun / turret model (x3 kits)")
 
 
 func test_a_gun_without_a_model_keeps_the_nearest_barrel_and_the_sim_muzzle() -> void:
@@ -285,40 +269,13 @@ func test_a_gun_without_a_model_keeps_the_nearest_barrel_and_the_sim_muzzle() ->
 
 # --- what gets swapped ---------------------------------------------------------------------------------------
 
-# retires with kits (progression overhaul 1): the kit loadout key; the live equivalent is the hull step test below
-func test_pz4g_skirts_add_a_hull_and_a_turret_piece_and_the_short_gun_is_drawn() -> void:
-	var r := _view_of(_def("pz4g", {"configuration": "short_75", "kit": "pz4_schuerzen"}, EconomyTestUtil.snapshot_db()))
-	var v: TankView = r[0]
-	var kits: Array = v.assembly()["kits"]
-	assert_eq(kits.size(), 2)
-	var by_name: Dictionary = {}
-	for k: Node in kits:
-		by_name[String(k.name)] = k
-	assert_eq((by_name["Kit_schuerzen_hull"] as Node).get_parent().name, &"Hull")
-	assert_eq((by_name["Kit_schuerzen_turret"] as Node).get_parent().name, &"Turret")
-	assert_true(v._meshes.has(by_name["Kit_schuerzen_hull"]), "kit meshes take part in outline, wreck tint, shimmer")
-	var short_barrel := -(v._mdl_gun.transform * v._mdl_muzzle.position).z
-	assert_almost_eq(short_barrel, 2.05, 0.01, "kwk37_l24: 2.05 m from the ring")
-
-
-# retires with kits (progression overhaul 1): the kit loadout key; the live equivalent is the hull step test below
-func test_sherman_t23_and_front_kit_swap_the_turret_and_the_hull() -> void:
-	var snap := EconomyTestUtil.snapshot_db()
+func test_sherman_t23_swaps_the_turret() -> void:
 	var t23: TankView = _view_of(_def("m4_75", {"configuration": "gun_76"}))[0]
 	assert_eq(t23.assembly()["turret"], "t23")
 	assert_eq(t23.assembly()["hull"], "m4a1")
 	var tur_mesh: Mesh = (t23._mdl_turret as MeshInstance3D).mesh
 	var parts := VariantAssembly.load_parts("res://assets/models/tanks/m4_75_variants.glb")
 	assert_same(tur_mesh, parts["Turret_t23"]["mesh"])
-	var front: TankView = _view_of(_def("m4_75", {"configuration": "gun_76", "kit": "m4_front_applique"}, snap))[0]
-	assert_eq(front.assembly()["hull"], "m4a2", "the kit selects its hull variant (def.model_hull)")
-	var hull := front.body.find_child("Hull", true, false) as MeshInstance3D
-	assert_same(hull.mesh, parts["Hull_m4a2"]["mesh"])
-	assert_eq((front.assembly()["kits"] as Array).size(), 1, "track_links for the m4a2 hull")
-	var side: TankView = _view_of(_def("m4_75", {"kit": "m4_side_applique"}, snap))[0]
-	assert_eq(String((side.assembly()["kits"][0] as Node).name), "Kit_side_plates", "the plates for the m4a1 hull")
-	var both: TankView = _view_of(_def("m4_75", {"kit": "m4_front_applique"}, snap))[0]
-	assert_eq(String((both.assembly()["kits"][0] as Node).name), "Kit_track_links_m4a2")
 
 
 func test_the_base_combination_is_the_base_model() -> void:
@@ -343,21 +300,7 @@ func test_sherman_is_listed_with_the_other_tank_models() -> void:
 	assert_true(TankView.model_listed(_db.view("models"), "m4_75"))
 
 
-# --- def: what the kit adds ----------------------------------------------------------------------------------
-
-# retires with kits (progression overhaul 1)
-func test_def_carries_the_kit_model_parts_and_hull() -> void:
-	var snap := EconomyTestUtil.snapshot_db()
-	var d := _def("m4_75", {"configuration": "gun_76", "kit": "m4_front_applique"}, snap)
-	assert_eq(d.model_hull, "m4a2")
-	assert_eq(d.model_turret, "t23", "the configuration's turret stays")
-	assert_eq(d.model_parts, PackedStringArray(["track_links"]))
-	var sk := _def("pz4g", {"kit": "pz4_schuerzen"}, snap)
-	assert_eq(sk.model_parts, PackedStringArray(["schuerzen_hull", "schuerzen_turret"]))
-	assert_eq(sk.model_hull, "")
-	var none := _def("pz4g", {})
-	assert_true(none.model_parts.is_empty())
-
+# --- def: what a hull step adds ------------------------------------------------------------------------------
 
 # live data on purpose: the hull steps the old kits became (structure: which hull variant and parts, not numbers)
 func test_hull_steps_swap_the_hull_and_add_the_parts_of_the_old_kits() -> void:

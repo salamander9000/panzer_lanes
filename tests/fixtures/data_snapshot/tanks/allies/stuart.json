@@ -5,7 +5,7 @@
   "nation": "usa",
   "role": "light",
   "tier": 0,
-  "hp": 400,
+  "hp": 360,
   "mobility": {
     "max_fwd_mps": 14.0,
     "max_rev_mps": 5.6,
@@ -57,16 +57,26 @@
           "gun": "m6_37",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "slot": "stock",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "apc",
+              "xp": 15,
+              "fee": 50
+            }
+          ]
         }
       ],
-      "note": "Stock Stuart. E stabilizer has a real basis: the M5A1 turret had the Westinghouse gyro-stabilizer (elevation only) and the Stuart was meant to fire on the move."
+      "note": "Stock Stuart. E stabilizer has a real basis: the M5A1 turret had the Westinghouse gyro-stabilizer (elevation only) and the Stuart was meant to fire on the move.",
+      "slot": "stock"
     },
     {
       "id": "twin_50",
       "name": "Turreted twin .50 Browning M2HB",
       "role": "light",
-      "price": 250,
+      "price": 70,
       "stock": false,
       "abilities": {
         "E": "stabilizer"
@@ -88,20 +98,24 @@
           "height_m": 1.966
         }
       },
-      "note": "FICTIONAL fit (no Stuart had a turret with two .50 M2HB). Magazine gun: 14 rounds at 0.13 s, 11 damage and 24 / 19 / 13 mm pen per round (m2hb_twin), reload 4.5 s. Against the other starters' game armour it beats thin side / rear plates (Panzer II 15-20 mm, the Stuart's own 25 mm side only on partial damage) and not 30+ mm fronts: the side-and-rear flanker the proposal asks for. Same hull, armour and turret box as the 37 mm Stuart; price 250 (cheap T0 option, estimated)."
+      "note": "FICTIONAL fit (no Stuart had a turret with two .50 M2HB). Magazine gun: 14 rounds at 0.13 s, 11 damage and 24 / 19 / 13 mm pen per round (m2hb_twin), reload 4.5 s. Against the other starters' game armour it beats thin side / rear plates (Panzer II 15-20 mm, the Stuart's own 25 mm side only on partial damage) and not 30+ mm fronts: the side-and-rear flanker the proposal asks for. Same hull, armour and turret box as the 37 mm Stuart; price 250 (cheap T0 option, estimated).",
+      "xp": 25,
+      "fee": 70,
+      "slot": "option",
+      "tag": "invented"
     }
   ],
   "armour": {
     "front": {
-      "mm": 32,
+      "mm": 18,
       "slope_deg": 45
     },
     "side": {
-      "mm": 25,
+      "mm": 20,
       "slope_deg": 0
     },
     "rear": {
-      "mm": 25,
+      "mm": 19,
       "slope_deg": 20
     },
     "roof_mm": 13
@@ -223,7 +237,66 @@
     "configurations[1].price",
     "historical.hull_roof_height",
     "historical.model_dims_m",
-    "armour"
+    "armour",
+    "hulls",
+    "reload_mult"
   ],
-  "note": "Tier 0 light starter, Allies (usa). M5A1 chosen over the M3A1 (see historical.variant_choice). Family (ADR 0026, 0028): configurations gun_37 (37 mm M6, stock, E stabilizer) and the fictional twin_50 (turreted twin .50 M2HB, magazine gun, E stabilizer). No kits / engines: nothing with a real basis on a T0 starter. Researched: armour, weight, engine, speeds, traverse, elevation, dimensions, guns' real data (data/guns/m6_37.json, m2hb_twin.json). Game values (hp 400, mobility, traverse 55 vs real 24, price, armour blend, hit boxes) are first guesses, estimated, no balancing: 14.0 m/s = 50 km/h vs 58 real (the cap for lights is about 14.5). Hit boxes (estimated from the published length / width / height; no drawing measured): hull 4.5 x 2.24 x 1.52 m, front leans back from 0.75 m, top 0.85 m behind the nose (42 deg glacis); turret 2.4 x 1.9 x 0.8 m on a 1.52 m ring, pivot +0.1 m, box -0.25 m (rear bustle); muzzle 2.2 m ring-to-muzzle at 1.97 m (fire height 77.4 in). Shape fit 2026-12-01 (B108 / B129 / B134): hull, turret box, ring and muzzle measured on the drawing-built model (design/models/stuart/README.md); the hull's sloped-end insets are carried over (estimated). Barrel lengths (ring to muzzle) are per configuration where the gun file is shared, else in shape.muzzle."
+  "note": "Tier 0 light starter, Allies (usa). M5A1 chosen over the M3A1 (see historical.variant_choice). Family (ADR 0026, 0028): configurations gun_37 (37 mm M6, stock, E stabilizer) and the fictional twin_50 (turreted twin .50 M2HB, magazine gun, E stabilizer). No kits / engines: nothing with a real basis on a T0 starter. Researched: armour, weight, engine, speeds, traverse, elevation, dimensions, guns' real data (data/guns/m6_37.json, m2hb_twin.json). Game values (hp 400, mobility, traverse 55 vs real 24, price, armour blend, hit boxes) are first guesses, estimated, no balancing: 14.0 m/s = 50 km/h vs 58 real (the cap for lights is about 14.5). Hit boxes (estimated from the published length / width / height; no drawing measured): hull 4.5 x 2.24 x 1.52 m, front leans back from 0.75 m, top 0.85 m behind the nose (42 deg glacis); turret 2.4 x 1.9 x 0.8 m on a 1.52 m ring, pivot +0.1 m, box -0.25 m (rear bustle); muzzle 2.2 m ring-to-muzzle at 1.97 m (fire height 77.4 in). Shape fit 2026-12-01 (B108 / B129 / B134): hull, turret box, ring and muzzle measured on the drawing-built model (design/models/stuart/README.md); the hull's sloped-end insets are carried over (estimated). Barrel lengths (ring to muzzle) are per configuration where the gun file is shared, else in shape.muzzle.",
+  "hulls": [
+    {
+      "id": "hull_1",
+      "name": "M2A4 hull",
+      "tag": "real",
+      "note": "1940 light tank, 25 mm plates"
+    },
+    {
+      "id": "hull_2",
+      "name": "M3 hull",
+      "tag": "real",
+      "xp": 15,
+      "fee": 50,
+      "armour": {
+        "front": {
+          "mm": 25,
+          "slope_deg": 45
+        },
+        "side": {
+          "mm": 25,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 23,
+          "slope_deg": 20
+        },
+        "roof_mm": 13
+      },
+      "hp": 400,
+      "note": "38 mm front"
+    },
+    {
+      "id": "hull_3",
+      "name": "M5A1 sloped hull",
+      "tag": "real",
+      "xp": 25,
+      "fee": 70,
+      "armour": {
+        "front": {
+          "mm": 32,
+          "slope_deg": 45
+        },
+        "side": {
+          "mm": 25,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 23,
+          "slope_deg": 20
+        },
+        "roof_mm": 13
+      },
+      "hp": 440,
+      "note": "The model the game has now"
+    }
+  ],
+  "reload_mult": 1.1
 }

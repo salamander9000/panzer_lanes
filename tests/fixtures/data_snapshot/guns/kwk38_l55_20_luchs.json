@@ -1,0 +1,98 @@
+{
+  "id": "kwk38_l55_20_luchs",
+  "name": "2 cm KwK 38 L/55 (Luchs, Pzgr 40 tungsten rounds)",
+  "caliber_mm": 20,
+  "reload_s": 3.7,
+  "shell_speed_mps": 330,
+  "max_range_m": 35,
+  "damage": 16,
+  "barrel_length_m": 2.2,
+  "min_elevation_deg": -9.5,
+  "max_elevation_deg": 20,
+  "default_ammo": "ap",
+  "magazine": {
+    "rounds": 10,
+    "interval_s": 0.25
+  },
+  "dispersion": {
+    "base_deg": 0.45,
+    "moving_add_deg": 2.5,
+    "turret_turn_add_deg": 1.2,
+    "recovery_s": 1.5
+  },
+  "ammo": {
+    "ap": {
+      "name": "Tungsten-core rounds (PzGr 40)",
+      "pen_mm": 52,
+      "pen_mm_table_ref": {
+        "0": 46,
+        "50": 23,
+        "100": 12
+      },
+      "damage_mult": 1.0,
+      "note": "pen_mm_table_ref is the pre-overhaul reference table (about 34 at 25 m); the game pen_mm 52 is the progression overhaul draft's value, flat (ADR 0045)."
+    }
+  },
+  "historical": {
+    "muzzle_velocity_mps": 1050,
+    "muzzle_velocity_note": "PzGr 40 tungsten-core (100 g) 1,050 m/s; PzGr 39 (148 g) 780 m/s",
+    "plate": "30 deg from vertical",
+    "pen_mm_by_m": {
+      "100": 40,
+      "500": 20
+    },
+    "pen_mm_by_m_note": "PzGr 40 (Wikipedia '2 cm KwK 30' via panzerworld.com Armor Penetration Table: 40 mm at 100 m, 20 mm at 500 m). The 1000 m value is not in the sources checked: game key '100' (= real 1000 m) uses ~10 mm @30 deg, estimated.",
+    "other_ammo": {
+      "PzGr 39 AP": {
+        "mass_kg": 0.148,
+        "muzzle_velocity_mps": 780,
+        "pen_mm_by_m": {
+          "100": 23,
+          "500": 14,
+          "1000": 9
+        },
+        "plate": "30 deg from vertical",
+        "note": "100 / 500 m Wikipedia '2 cm KwK 30'; 1000 m = 9 mm from the Wikipedia 'Luchs (tank)' table (20 / 14 / 9, 148 g, 780 m/s)"
+      },
+      "Sprgr 39 HE": {
+        "mass_kg": 0.132,
+        "muzzle_velocity_mps": 995
+      }
+    },
+    "rate_of_fire_rpm": "KwK 30: ~280 rpm practical, 600 rpm cyclic (Wikipedia 'Panzer II', FlaK 30 basis; the KwK 30 infobox says 260 rpm); KwK 38 (Luchs, L/55 receiver with a longer Flak barrel) is quoted faster, ~450 rpm cyclic: not verified",
+    "magazine": "10-round box magazine (KwK 38); 180 rounds carried on the Pz II F, 320-330 on the Luchs",
+    "elevation_deg": [
+      -9.5,
+      20
+    ],
+    "vertical_conversion": "game_mm = round(pen_vs_30deg / cos(30 deg)) = x1.155: the game's effective armour is pure line of sight (mm / cos(slope)), so a gun that defeats t mm at 30 deg from vertical defeats t / cos(30) mm of vertical plate. Game distance d (m) takes the real value at d * range_scale (0 m uses the 100 m value).",
+    "range_scale": 10,
+    "reload_s": 3.0,
+    "reload_note": "real: time to change a 10-round box, about 3 s (estimated); sustained rate ~220-280 rpm",
+    "ammo_stowage": "Luchs 320-330 rounds (mostly PzGr 39; the PzGr 40 was scarce)"
+  },
+  "source": "historical",
+  "refs": [
+    "Wikipedia '2 cm KwK 30' (en): 20x138B, 260 rpm, 10-round box (KwK 38), elevation -9.5 / +20, PzGr 39 23 / 14 mm and PzGr 40 40 / 20 mm at 100 / 500 m at 30 deg, ammunition table (PzGr 39 148 g 780 m/s; PzGr 40 100 g 1050 m/s)",
+    "Wikipedia 'Luchs (tank)' (en): 2 cm KwK 38 (L/65 Flak barrel), 320 rounds, PzGr 20 / 14 / 9 mm at 100 / 500 / 1000 m, PzGr 40 40 / 20 mm",
+    "Wikipedia 'Panzer II' (en): 600 rpm cyclic, 280 rpm sustained, 10-round magazines, 180 rounds carried (via militaryfactory.com)",
+    "panzerworld.com 'Armor Penetration Table' (via Wikipedia): average pen vs RHA 30 deg from vertical"
+  ],
+  "estimated": [
+    "reload_s",
+    "shell_speed_mps",
+    "max_range_m",
+    "damage",
+    "barrel_length_m",
+    "magazine.rounds",
+    "magazine.interval_s",
+    "dispersion.base_deg",
+    "dispersion.moving_add_deg",
+    "dispersion.turret_turn_add_deg",
+    "dispersion.recovery_s",
+    "ammo.ap.damage_mult",
+    "historical.reload_s",
+    "ammo.ap.pen_mm"
+  ],
+  "note": "The Luchs' 2 cm gun with the PzGr 40 tungsten round as its default (the Pz II's kwk38_l55_20 starts on AP and unlocks tungsten). The real Luchs carried mostly PzGr 39: a game-first choice. Pen 52 ~+13 % over the PzGr 40 conversion at 100 m (46). Shell speed 330 as kwk38_l55_20. Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py."
+}

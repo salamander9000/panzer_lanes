@@ -2,10 +2,10 @@
   "id": "m7_3in",
   "name": "3-inch Gun M7 (M10 GMC)",
   "caliber_mm": 76,
-  "reload_s": 4.0,
+  "reload_s": 4.1,
   "shell_speed_mps": 250,
   "max_range_m": 50,
-  "damage": 100,
+  "damage": 140,
   "arcing": false,
   "max_elevation_deg": 30,
   "min_elevation_deg": -10,
@@ -28,6 +28,13 @@
         "200": 85
       },
       "damage_mult": 1.0
+    },
+    "apcr": {
+      "kind": "ap",
+      "name": "HVAP M93",
+      "tag": "real",
+      "pen_mm": 135,
+      "damage_mult": 0.893
     }
   },
   "historical": {
@@ -88,7 +95,9 @@
     "ammo.ap.damage_mult",
     "ammo.ap.pen_mm",
     "historical.reload_s",
-    "historical.pen_mm_by_m"
+    "historical.pen_mm_by_m",
+    "ammo.apcr.pen_mm",
+    "ammo.apcr.damage_mult"
   ],
-  "note": "Gun of the M10 tank destroyer (tank family m10, data/tanks/allies/m10.json). Ammo: APC M62 as one 'ap' row (M93 HVAP, M79 AP and HE not modelled; E fighting_withdrawal needs no APCR). Game table copied from m1a1_76 (same ammunition): 110 / 105 / 100 / 90 / 85, damage 100, 4.0 s, 250 m/s. Elevation +30 / -10 real. barrel_length_m 3.84 = ring-to-muzzle on the M10: the hull front is 2.985 m ahead of the hull centre (5.97 m hull) plus the 0.856 m gun overhang, ring at the hull centre: estimated. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+  "note": "Gun of the M10 tank destroyer (tank family m10, data/tanks/allies/m10.json). Ammo: APC M62 as the 'ap' row (M79 AP and HE not modelled); the M93 HVAP is the unlockable round `apcr` (progression overhaul; E fighting_withdrawal needs no APCR). Game values copied from m1a1_76 (same ammunition): 250 m/s; the progression overhaul draft sets damage 140 and reload 4.1 s (they were 100 / 4.0) and the old table 110 / 105 / 100 / 90 / 85 stays as pen_mm_table_ref. Elevation +30 / -10 real. barrel_length_m 3.84 = ring-to-muzzle on the M10: the hull front is 2.985 m ahead of the hull centre (5.97 m hull) plus the 0.856 m gun overhang, ring at the hull centre: estimated. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 140, reload 4.1 s, default round ap; rounds: ap pen 108, apcr pen 135 x0.893. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history)."
 }

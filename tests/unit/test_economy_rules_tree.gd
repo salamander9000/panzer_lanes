@@ -1,6 +1,6 @@
 extends GutTest
-## EconomyRules / OwnedFamily keys of the upgrade tree, part A (progression overhaul 1b-1d): optional `tier_unlock_min`,
-## `tank_sell_frac`, `free_tank_price`, the derived `tank_xp_on`, the conditional hash of the tree fields of [OwnedFamily].
+## EconomyRules / OwnedFamily keys of the upgrade tree, part A (progression overhaul 1b-1d): optional `tank_sell_frac`,
+## `free_tank_price`, the derived `tank_xp_on`, the conditional hash of the tree fields of [OwnedFamily]. Frozen snapshot data.
 
 
 func after_each() -> void:
@@ -15,41 +15,17 @@ func _rules(mutate: Callable = Callable()) -> EconomyRules:
 	return EconomyRules.from_db(db, 30)
 
 
-# --- tier timers -------------------------------------------------------------------------------------------------
-
-func test_the_snapshot_has_timers() -> void:
-	var r := _rules()
-	assert_true(r.tier_timers)
-	assert_eq(r.tier_unlock_ticks, [0, 5400, 12600, 21600, 28800, 36000] as Array[int])
-
-
-func test_an_absent_tier_unlock_min_means_no_timers() -> void:
-	var r := _rules(func(files: Dictionary) -> void: (files["economy.json"] as Dictionary).erase("tier_unlock_min"))
-	assert_not_null(r, "from_db no longer needs the key")
-	assert_false(r.tier_timers)
-	assert_eq(r.tier_unlock_ticks.size(), EconomyRules.TIERS, "one entry per tier, all 0")
-	for ticks in r.tier_unlock_ticks:
-		assert_eq(ticks, 0)
-
-
-func test_all_zero_tier_unlock_min_means_no_timers() -> void:
-	var r := _rules(func(files: Dictionary) -> void: (files["economy.json"] as Dictionary)["tier_unlock_min"] = [0, 0, 0, 0, 0, 0])
-	assert_false(r.tier_timers)
-
-
-func test_one_non_zero_timer_is_enough_for_timers() -> void:
-	var r := _rules(func(files: Dictionary) -> void: (files["economy.json"] as Dictionary)["tier_unlock_min"] = [0, 0, 0, 0, 0, 0.5])
-	assert_true(r.tier_timers)
-	assert_eq(r.tier_unlock_ticks[5], 900)
-
-
 # --- sale fraction and free tank price ------------------------------------------------------------------------------------
 
 func test_sell_frac_and_free_tank_price_defaults() -> void:
-	var r := _rules()
+	var r := _rules(func(files: Dictionary) -> void:
+		(files["economy.json"] as Dictionary).erase("tank_sell_frac")
+		(files["economy.json"] as Dictionary).erase("free_tank_price"))
 	assert_eq(r.tank_sell_frac, -1.0, "absent: tanks cannot be sold")
 	assert_eq(r.tank_sell_permille, 0)
 	assert_eq(r.free_tank_price, 0)
+	var snap := _rules()
+	assert_eq([snap.tank_sell_frac, snap.free_tank_price], [0.6, 600], "the snapshot's own values")
 
 
 func test_sell_frac_and_free_tank_price_are_read() -> void:
@@ -66,8 +42,8 @@ func test_sell_frac_and_free_tank_price_are_read() -> void:
 
 # --- tank_xp_on ---------------------------------------------------------------------------------------------------------
 
-func test_tank_xp_is_off_for_data_without_xp_keys() -> void:
-	assert_false(_rules().tank_xp_on)
+func test_tank_xp_is_on_for_the_snapshot() -> void:
+	assert_true(_rules().tank_xp_on, "the snapshot has XP entries")
 
 
 func test_tank_xp_is_on_for_the_valid_fixture_tree_tank() -> void:

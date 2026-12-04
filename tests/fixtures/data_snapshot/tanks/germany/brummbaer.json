@@ -5,7 +5,7 @@
   "nation": "germany",
   "role": "heavy",
   "tier": 2,
-  "hp": 750,
+  "hp": 680,
   "mobility": {
     "max_fwd_mps": 9.45,
     "max_rev_mps": 3.78,
@@ -36,26 +36,7 @@
     "gun_arc_deg": 10
   },
   "gun": "stuh43_150",
-  "price": 2300,
-  "upgrades": {
-    "kits": [
-      {
-        "kit": "pz4_front_plates",
-        "price": 250
-      },
-      {
-        "kit": "pz4_schuerzen",
-        "price": 300
-      }
-    ],
-    "engines": [
-      {
-        "engine": "pz4_hl120_tune",
-        "price": 250,
-        "requires": null
-      }
-    ]
-  },
+  "price": 1800,
   "configurations": [
     {
       "id": "howitzer_150",
@@ -64,35 +45,45 @@
       "price": 0,
       "stock": true,
       "abilities": {
-        "E": "demo_shot"
+        "E": "deploy"
       },
       "guns": [
         {
           "gun": "stuh43_150",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "slot": "stock",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "heat",
+              "xp": 30,
+              "fee": 140
+            }
+          ]
         }
       ],
       "model": {
         "hull": "brummbaer",
         "turret": "brummbaer"
       },
-      "note": "The one built fit: the 15 cm StuH 43 L/12 in the casemate (data/guns/stuh43_150.json). E demo_shot: the proposal's suggestion. The mount's own barrel, 2.42 m from the hull centre, is the configuration's shape.muzzle.barrel_length_m (it beats the gun file's, B105).",
+      "note": "The one built fit: the 15 cm StuH 43 L/12 in the casemate (data/guns/stuh43_150.json). E deploy (artillery mode, ADR 0051; it was demo_shot, the proposal's suggestion): deployed, the gun's `deployed` block applies. The mount's own barrel, 2.42 m from the hull centre, is the configuration's shape.muzzle.barrel_length_m (it beats the gun file's, B105).",
       "shape": {
         "muzzle": {
           "barrel_length_m": 2.42
         }
-      }
+      },
+      "slot": "stock"
     }
   ],
   "armour": {
     "front": {
-      "mm": 100,
+      "mm": 77,
       "slope_deg": 40
     },
     "side": {
-      "mm": 40,
+      "mm": 44,
       "slope_deg": 10
     },
     "rear": {
@@ -166,7 +157,77 @@
     "mobility",
     "gun_arc_deg",
     "armour (blend)",
-    "abilities.E"
+    "abilities.E",
+    "hulls",
+    "reload_mult"
   ],
-  "note": "Historical vehicle: Sturmpanzer IV Brummbär (Sd.Kfz. 166, 306 built Apr 1943 - Mar 1945), 15 cm StuH 43 L/12 in a casemate on the Pz IV G/H chassis; heavy is a game role (ADR 0026). hp 750 = +25 % on the Pz IV G's 600; mobility = the Pz IV G's x0.9 speed (9.45 / 3.78 m/s), x0.85 accel (3.825), x0.9 turn (49.5 / 40.5 deg/s) (28.2 t on the 23.6-25 t chassis, 'overloaded, prone to breakdowns', Wikipedia; real road speed 35-40 km/h). Armour: casemate front 100 mm @ 40 deg (Tank Encyclopedia; hull front 80 mm or 50+30, 40 mm @ 12 for the hull plate in another source), casemate sides 50 mm @ 15, hull sides 30, casemate rear 30, hull rear 20, roof 20 (+10 engine deck 10): game set 100 @ 40 front, side 40 @ 10 (casemate 50 / hull 30 blend), rear 25 @ 10, roof 20. Hit box (estimated, no drawing measured): hull 5.93 x 2.88 (Schürzen not included: use the pz4_schuerzen kit), superstructure roof 2.35 (the 2.52 m overall includes the commander's cupola / hatch), front leans from 1.05 m up to 1.7 m behind the nose at the roof (the driver's block juts out ahead of the steep 100 mm plate), gun axis 1.8 m, tip ~2.6 m from the hull centre (a 1.8 m tube in a ball mount). Gun arc 10 each side: not found, estimated. Model (models-t2, ADR 0038): Hull_brummbaer / Turret_brummbaer (ball mount 0.18 m right of the centre line) / Gun_stuh43_150 in pz4g_variants.glb; shape measured on the drawing-built model (design/models/brummbaer/README.md): hull 6.0 x 2.88, casemate roof 2.58 m (drawing; replaces the 2.35 estimate), single 39 deg front plate, muzzle 2.42 m ahead of the hull centre at 2.03 m. Own tank family since the split (ADR 0026 amendment 2026-12-01; it was a configuration of pz4g): tier 2 heavy, price 2300 = the Pz IV G's 1500 + the old conversion price 800 (estimated, no balancing), one configuration howitzer_150 (stock, price 0); the Pz IV G's kits (front plates 250, Schürzen 300) and engine tune (250) stay buyable here at the same prices (the engine's multipliers apply on top of the baked mobility). The model stays in the Pz IV variants glb (models.json brummbaer -> pz4g.glb)."
+  "note": "Historical vehicle: Sturmpanzer IV Brummbär (Sd.Kfz. 166, 306 built Apr 1943 - Mar 1945), 15 cm StuH 43 L/12 in a casemate on the Pz IV G/H chassis; heavy is a game role (ADR 0026). hp 750 = +25 % on the Pz IV G's 600; mobility = the Pz IV G's x0.9 speed (9.45 / 3.78 m/s), x0.85 accel (3.825), x0.9 turn (49.5 / 40.5 deg/s) (28.2 t on the 23.6-25 t chassis, 'overloaded, prone to breakdowns', Wikipedia; real road speed 35-40 km/h). Armour: casemate front 100 mm @ 40 deg (Tank Encyclopedia; hull front 80 mm or 50+30, 40 mm @ 12 for the hull plate in another source), casemate sides 50 mm @ 15, hull sides 30, casemate rear 30, hull rear 20, roof 20 (+10 engine deck 10): game set 100 @ 40 front, side 40 @ 10 (casemate 50 / hull 30 blend), rear 25 @ 10, roof 20. Hit box (estimated, no drawing measured): hull 5.93 x 2.88 (Schürzen not included: use the pz4_schuerzen kit), superstructure roof 2.35 (the 2.52 m overall includes the commander's cupola / hatch), front leans from 1.05 m up to 1.7 m behind the nose at the roof (the driver's block juts out ahead of the steep 100 mm plate), gun axis 1.8 m, tip ~2.6 m from the hull centre (a 1.8 m tube in a ball mount). Gun arc 10 each side: not found, estimated. Model (models-t2, ADR 0038): Hull_brummbaer / Turret_brummbaer (ball mount 0.18 m right of the centre line) / Gun_stuh43_150 in pz4g_variants.glb; shape measured on the drawing-built model (design/models/brummbaer/README.md): hull 6.0 x 2.88, casemate roof 2.58 m (drawing; replaces the 2.35 estimate), single 39 deg front plate, muzzle 2.42 m ahead of the hull centre at 2.03 m. Own tank family since the split (ADR 0026 amendment 2026-12-01; it was a configuration of pz4g): tier 2 heavy, price 2300 = the Pz IV G's 1500 + the old conversion price 800 (estimated, no balancing), one configuration howitzer_150 (stock, price 0); the Pz IV G's kits (front plates 250, Schürzen 300) and engine tune (250) stay buyable here at the same prices (the engine's multipliers apply on top of the baked mobility). The model stays in the Pz IV variants glb (models.json brummbaer -> pz4g.glb). Progression overhaul (2026-12-03): kits are hull steps now (`hulls`) and engines are gone as upgrades; kit and engine mentions above are history.",
+  "hulls": [
+    {
+      "id": "hull_1",
+      "name": "Light nose (later series)",
+      "tag": "real"
+    },
+    {
+      "id": "hull_2",
+      "name": "Heavy bolted nose (first series)",
+      "tag": "real",
+      "xp": 60,
+      "fee": 220,
+      "armour": {
+        "front": {
+          "mm": 88,
+          "slope_deg": 40
+        },
+        "side": {
+          "mm": 44,
+          "slope_deg": 10
+        },
+        "rear": {
+          "mm": 25,
+          "slope_deg": 10
+        },
+        "roof_mm": 20
+      },
+      "hp": 750,
+      "mobility": {
+        "speed_mult": 0.95
+      },
+      "estimated": [
+        "mobility.speed_mult"
+      ],
+      "note": "Costs speed"
+    },
+    {
+      "id": "hull_3",
+      "name": "Extra casemate plates",
+      "tag": "invented",
+      "xp": 60,
+      "fee": 220,
+      "armour": {
+        "front": {
+          "mm": 96,
+          "slope_deg": 40
+        },
+        "side": {
+          "mm": 49,
+          "slope_deg": 10
+        },
+        "rear": {
+          "mm": 25,
+          "slope_deg": 10
+        },
+        "roof_mm": 20
+      },
+      "hp": 830,
+      "mobility": {
+        "speed_mult": 0.9
+      },
+      "estimated": [
+        "mobility.speed_mult"
+      ],
+      "note": "Invented; costs more speed"
+    }
+  ],
+  "reload_mult": 1.15
 }

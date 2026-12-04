@@ -5,7 +5,7 @@
   "nation": "germany",
   "role": "medium",
   "tier": 2,
-  "hp": 600,
+  "hp": 540,
   "mobility": {
     "max_fwd_mps": 10.5,
     "max_rev_mps": 4.2,
@@ -42,25 +42,6 @@
   },
   "gun": "kwk37_l24",
   "price": 1500,
-  "upgrades": {
-    "kits": [
-      {
-        "kit": "pz4_front_plates",
-        "price": 250
-      },
-      {
-        "kit": "pz4_schuerzen",
-        "price": 300
-      }
-    ],
-    "engines": [
-      {
-        "engine": "pz4_hl120_tune",
-        "price": 250,
-        "requires": null
-      }
-    ]
-  },
   "configurations": [
     {
       "id": "short_75",
@@ -76,19 +57,29 @@
           "gun": "kwk37_l24",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "slot": "stock",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "heat",
+              "xp": 30,
+              "fee": 120
+            }
+          ]
         }
       ],
       "labels": [
         "game_fit"
       ],
-      "note": "The short 75 is historical on the Ausf. F / F1; on the late G chassis it is a game fit. E quick_lay: the proposal's suggestion."
+      "note": "The short 75 is historical on the Ausf. F / F1; on the late G chassis it is a game fit. E quick_lay: the proposal's suggestion.",
+      "slot": "stock"
     },
     {
       "id": "long_75",
       "name": "Long 75 mm (L/48)",
       "role": "medium",
-      "price": 400,
+      "price": 120,
       "stock": false,
       "abilities": {
         "E": "vision_port_shot"
@@ -98,26 +89,44 @@
           "gun": "kwk40_l48",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "ammo": [
+            {
+              "id": "apcr",
+              "xp": 30,
+              "fee": 120
+            }
+          ]
         }
       ],
-      "note": "David 2026-11-30 (sandbox feedback): the long 75 is the L/48 only; the L/43 is out of the configuration (data/guns/kwk40_l43.json stays as an unused data file, the art spec still lists its variant). The configuration keeps its price 400 (no balancing): the L/48 is now reached for 400 instead of 400 + 600. E vision_port_shot: E = vision_port_shot: Zeiss TZF 5b/5f sights are the textbook 'good optics' case; the NbK 39 turret smoke dischargers of early G were dropped in 1943 (and smoke_screen is already the medium role's Q)."
+      "note": "David 2026-11-30 (sandbox feedback): the long 75 is the L/48 only; the L/43 is out of the configuration (data/guns/kwk40_l43.json stays as an unused data file, the art spec still lists its variant). The configuration keeps its price 400 (no balancing): the L/48 is now reached for 400 instead of 400 + 600. E vision_port_shot: E = vision_port_shot: Zeiss TZF 5b/5f sights are the textbook 'good optics' case; the NbK 39 turret smoke dischargers of early G were dropped in 1943 (and smoke_screen is already the medium role's Q).",
+      "xp": 30,
+      "fee": 120,
+      "slot": "upgrade",
+      "tag": "real"
     },
     {
       "id": "howitzer_105",
       "name": "10.5 cm howitzer (game fit)",
       "role": "medium",
-      "price": 500,
+      "price": 180,
       "stock": false,
       "abilities": {
-        "E": "demo_shot"
+        "E": "deploy"
       },
       "guns": [
         {
           "gun": "kwk_105_pz4",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "ammo": [
+            {
+              "id": "heat",
+              "xp": 30,
+              "fee": 120
+            }
+          ]
         }
       ],
       "model": {
@@ -126,7 +135,11 @@
       "labels": [
         "game_fit"
       ],
-      "note": "Game fit (no production Pz IV carried a 10.5 cm gun). art: no pz4_105 turret model yet, the view keeps the base turret."
+      "note": "Game fit (no production Pz IV carried a 10.5 cm gun). art: no pz4_105 turret model yet, the view keeps the base turret. E deploy (artillery mode, ADR 0051; it was demo_shot): deployed, the gun's `deployed` block applies (data/guns/kwk_105_pz4.json).",
+      "xp": 60,
+      "fee": 180,
+      "slot": "option",
+      "tag": "invented"
     },
     {
       "id": "engineer",
@@ -144,7 +157,7 @@
   ],
   "armour": {
     "front": {
-      "mm": 80,
+      "mm": 54,
       "slope_deg": 9
     },
     "side": {
@@ -155,7 +168,7 @@
       "mm": 20,
       "slope_deg": 10
     },
-    "roof_mm": 11
+    "roof_mm": 12
   },
   "historical": {
     "variant": "Ausf. G (Sd.Kfz. 161/1, later 161/2), late production with 7.5 cm KwK 40 L/48 (about Apr - Jun 1943); no Schuerzen",
@@ -304,7 +317,93 @@
     "historical.turret_geometry_m.shell_extent_from_ring_centre",
     "historical.turret_geometry_m.shell_width",
     "historical.model_dims_m",
-    "armour"
+    "armour",
+    "hulls",
+    "price"
   ],
-  "note": "Panzer IV Ausf. G, late production (1943, L/48 gun), without Schuerzen. Same chassis, hp and mobility as pz4h (game values are the tuned ones, not history; real G is 1.4 t lighter than the H but at the same 38 km/h, so no change). Front armour: the historical G has a 50 mm plate plus a 30 mm face-hardened appliqué (bolted, later welded) on both the superstructure front and the nose; the single 80 mm plate is the Ausf. H (some very late G also had it). The appliqué version was chosen because it is what the Ausf. G is (Jentz: G = 30+50, H = 80), which keeps G and H distinct historically; the game counts it as one 80 mm plate @ 9 deg (same as pz4h), since an appliqué spaced by bolts is roughly worth a single plate of the total thickness. Differences from pz4h in the data: turret roof 10 mm (H has 16/25), no skirts either way, historical block (weight 23.6 t, SSG 76). Researched (Jentz): all armour thicknesses and slopes, hull length / width / height overall, gun forward length, track gauge and contact, ring diameter, weight, speeds, elevation, ammo. Measured off the Pz.IV Ausf.G 4-view drawing (drawingdatabase, 1:35; model build tank-model-g, design/models/pz4g/README.md): hull roof 1.74 m, ring 0.10 m behind the hull centre at 1.74 m, turret 0.62 m high, gun axis 2.06 m, ring-to-muzzle 4.12 m with the L/48 (muzzle 4.02 m ahead of the hull centre). Still estimated: turret box width, model_dims_m entries tagged est. Turret box (B018): measured off the drawing the shell runs 1.0 m ahead of the ring (mantlet face) and 0.83 m behind it (rear plate), the stowage bin to 1.69 m behind; the box covers shell + bin: length 2.7 m, centre 0.35 m behind the ring (box_offset_m -0.35). The 66.5 mm lateral ring offset is not represented. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 80 mm @ 9, side 30 @ 5, rear 20 @ 10, roof 11 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour. Family (ADR 0026, 0028): this file is the Pz IV family at tier 2; its configurations (short 75 stock, long 75, 10.5 cm howitzer, planned engineer) hold the gun lines (the old upgrades.guns, prices carried over unchanged: no balancing) and E abilities; kits and engines stay family-wide. The top-level role and gun are the stock configuration's (short_75, kwk37_l24); the duel scene asks for configuration long_75 + kwk40_l48 through view/duel.json default_loadouts. B057: the Schürzen kit overrides the hit boxes (shape_override), the howitzer's turret variant pz4_105 does not exist yet. Hull front hit shape (sandbox feedback 2026-11-30, measured off the builder spec, estimated): pz4g (lower_hull and superstructure profile_yz, builder spec): the nose plate rises from (y 2.78, z 1.0) to the driver plate top corner (1.82, 1.66); the line through them reaches the box front (2.96 m, fender tip) at z = 0.88 m and the 1.74 m roof at y = 1.70 m, so the front leans back from 0.88 m and sits 1.26 m behind the front end at the roof; every hull point of the spec lies inside it (max overshoot 3 mm). The rear is left vertical (the engine deck falls 0.12 m over 1.4 m). The Jagdpanzer IV and the Brummbär were configurations of this family; since the split (ADR 0026 amendment 2026-12-01) they are their own tank families, data/tanks/germany/jagdpanzer_iv.json and brummbaer.json (own price, own configuration; they buy this family's kits and engine tune at the same prices)."
+  "note": "Panzer IV Ausf. G, late production (1943, L/48 gun), without Schuerzen. Same chassis, hp and mobility as pz4h (game values are the tuned ones, not history; real G is 1.4 t lighter than the H but at the same 38 km/h, so no change). Front armour: the historical G has a 50 mm plate plus a 30 mm face-hardened appliqué (bolted, later welded) on both the superstructure front and the nose; the single 80 mm plate is the Ausf. H (some very late G also had it). The appliqué version was chosen because it is what the Ausf. G is (Jentz: G = 30+50, H = 80), which keeps G and H distinct historically; the game counts it as one 80 mm plate @ 9 deg (same as pz4h), since an appliqué spaced by bolts is roughly worth a single plate of the total thickness. Differences from pz4h in the data: turret roof 10 mm (H has 16/25), no skirts either way, historical block (weight 23.6 t, SSG 76). Researched (Jentz): all armour thicknesses and slopes, hull length / width / height overall, gun forward length, track gauge and contact, ring diameter, weight, speeds, elevation, ammo. Measured off the Pz.IV Ausf.G 4-view drawing (drawingdatabase, 1:35; model build tank-model-g, design/models/pz4g/README.md): hull roof 1.74 m, ring 0.10 m behind the hull centre at 1.74 m, turret 0.62 m high, gun axis 2.06 m, ring-to-muzzle 4.12 m with the L/48 (muzzle 4.02 m ahead of the hull centre). Still estimated: turret box width, model_dims_m entries tagged est. Turret box (B018): measured off the drawing the shell runs 1.0 m ahead of the ring (mantlet face) and 0.83 m behind it (rear plate), the stowage bin to 1.69 m behind; the box covers shell + bin: length 2.7 m, centre 0.35 m behind the ring (box_offset_m -0.35). The 66.5 mm lateral ring offset is not represented. Armour (ADR 0023): one set for hull and turret, a game blend (estimated): front 80 mm @ 9, side 30 @ 5, rear 20 @ 10, roof 11 mm; hull dominates because the hull is the main target (ADR 0015). The real hull and turret plates are kept under historical.armour. Family (ADR 0026, 0028): this file is the Pz IV family at tier 2; its configurations (short 75 stock, long 75, 10.5 cm howitzer, planned engineer) hold the gun lines (the old upgrades.guns, prices carried over unchanged: no balancing) and E abilities; kits and engines stay family-wide. The top-level role and gun are the stock configuration's (short_75, kwk37_l24); the duel scene asks for configuration long_75 + kwk40_l48 through view/duel.json default_loadouts. B057: the Schürzen kit overrides the hit boxes (shape_override), the howitzer's turret variant pz4_105 does not exist yet. Hull front hit shape (sandbox feedback 2026-11-30, measured off the builder spec, estimated): pz4g (lower_hull and superstructure profile_yz, builder spec): the nose plate rises from (y 2.78, z 1.0) to the driver plate top corner (1.82, 1.66); the line through them reaches the box front (2.96 m, fender tip) at z = 0.88 m and the 1.74 m roof at y = 1.70 m, so the front leans back from 0.88 m and sits 1.26 m behind the front end at the roof; every hull point of the spec lies inside it (max overshoot 3 mm). The rear is left vertical (the engine deck falls 0.12 m over 1.4 m). The Jagdpanzer IV and the Brummbär were configurations of this family; since the split (ADR 0026 amendment 2026-12-01) they are their own tank families, data/tanks/germany/jagdpanzer_iv.json and brummbaer.json (own price, own configuration; they buy this family's kits and engine tune at the same prices). Progression overhaul (2026-12-03): kits are hull steps now (`hulls`) and engines are gone as upgrades; kit and engine mentions above are history.",
+  "hulls": [
+    {
+      "id": "hull_1",
+      "name": "Ausf. F hull",
+      "tag": "real",
+      "note": "50 mm front"
+    },
+    {
+      "id": "hull_2",
+      "name": "Ausf. G, bolted 30 mm",
+      "tag": "real",
+      "xp": 60,
+      "fee": 180,
+      "armour": {
+        "front": {
+          "mm": 79,
+          "slope_deg": 9
+        },
+        "side": {
+          "mm": 30,
+          "slope_deg": 5
+        },
+        "rear": {
+          "mm": 20,
+          "slope_deg": 10
+        },
+        "roof_mm": 12
+      },
+      "hp": 600,
+      "mobility": {
+        "speed_mult": 0.97,
+        "accel_mult": 0.95
+      },
+      "model_parts": [
+        "track_links",
+        "front_plates"
+      ],
+      "note": "50 + 30"
+    },
+    {
+      "id": "hull_3",
+      "name": "Ausf. H, track links + Schürzen",
+      "tag": "real",
+      "xp": 60,
+      "fee": 180,
+      "armour": {
+        "front": {
+          "mm": 87,
+          "slope_deg": 9
+        },
+        "side": {
+          "mm": 38,
+          "slope_deg": 5
+        },
+        "rear": {
+          "mm": 20,
+          "slope_deg": 10
+        },
+        "roof_mm": 12
+      },
+      "hp": 660,
+      "mobility": {
+        "speed_mult": 0.9215,
+        "accel_mult": 0.855
+      },
+      "shape": {
+        "hull": {
+          "width_m": 3.33
+        },
+        "turret": {
+          "width_m": 2.55,
+          "length_m": 3.05,
+          "box_offset_m": -0.37
+        }
+      },
+      "model_parts": [
+        "track_links",
+        "front_plates",
+        "schuerzen_hull",
+        "schuerzen_turret"
+      ],
+      "note": "80 mm single plate; skirts shown"
+    }
+  ]
 }

@@ -18,6 +18,7 @@ func _db_with(order: Array, plan: Array = [{"family": "pz2"}]) -> DataDB:
 		var shop: Dictionary = files["ai/builds.json"]["shop"]
 		shop["upgrades"]["light"] = order
 		shop["items"] = []   # these tests are about upgrades
+		shop["stat_items"] = {}
 		shop["plans"]["germany"]["light"] = plan)
 
 
@@ -152,23 +153,23 @@ func test_the_next_plan_tank_comes_before_an_upgrade() -> void:
 	var r := _setup(_db_with(["hull"], [{"family": "pz2"}, {"family": "luchs"}]), 5000, 100.0)
 	assert_eq(_buy(r)["act"], {"action": "buy_tank", "kind": "", "id": "luchs"}, "the tank first")
 	assert_eq((r["t"] as TankState).tank_id, "luchs")
-	assert_eq(_next(r), {}, "luchs has no XP of its own and no hull steps in this data")
+	assert_eq(_next(r), {}, "luchs has no XP of its own: its hull step waits")
 	assert_eq((r["t"] as TankState).econ.family("pz2").xp, 100.0, "the pz2's XP stays with the pz2")
 
 
 func test_the_reserve_keeps_the_gold_of_the_next_plan_tank_once_it_is_in_reach() -> void:
 	var plan := [{"family": "pz2"}, {"family": "luchs"}]
 	var db := _db_with(["hull"], plan)
-	var r := _setup(db, 1400, 100.0)   # luchs costs 1500: gold + 90 s of passive income is far over it: reserve
+	var r := _setup(db, 1290, 100.0)   # luchs costs 1300: gold + 90 s of passive income is over it: reserve
 	var shopper: BotShopper = r["shopper"]
 	var t: TankState = r["t"]
 	var m: Match = r["m"]
-	assert_eq(_next(r), {}, "the hull step (50) would leave 1350 of 1500: the reserve holds it back")
-	assert_eq(shopper.reserve_gold(m.state, t.econ.gold), 1500)
+	assert_eq(_next(r), {}, "the hull step (50) would leave 1240 of 1300: the reserve holds it back")
+	assert_eq(shopper.reserve_gold(m.state, t.econ.gold), 1300)
 	t.econ.gold = 600   # far from the tank: upgrades first
 	assert_eq(shopper.reserve_gold(m.state, t.econ.gold), 0)
 	assert_eq(_buy(r)["act"], {"action": "buy_upgrade", "kind": "hull", "id": "hull_2"})
-	t.econ.gold = 1500   # affordable: the tank is bought, the upgrade waits
+	t.econ.gold = 1300   # affordable: the tank is bought, the upgrade waits
 	assert_eq(_next(r), {"action": "buy_tank", "kind": "", "id": "luchs"})
 
 
@@ -196,19 +197,6 @@ func test_a_deployed_tank_buys_nothing_and_the_bots_have_no_deploy_rule() -> voi
 	for i in 150:
 		refused += EconomyTestUtil.of(m.step({0: TankCommand.new()}), &"shop_refused").size()
 	assert_eq(refused, 0)
-
-
-func test_the_old_kinds_still_buy_on_the_snapshot() -> void:
-	# retires with kits and engines (progression overhaul 1): the snapshot's plans are `engine` / `kit_front`
-	var db := EconomyTestUtil.snapshot_db()
-	var m := EconomyTestUtil.new_match(db, [[0, "pz3"], [1, "stuart"]], 1, true)
-	var t := m.state.tanks[0]
-	t.econ.gold = 400
-	var profile := MatchProfile.from_dict(db.ai("match"), "normal", m.rules.tick_hz)
-	var shopper := BotShopper.new(db, profile, "germany", "medium")
-	var act := shopper.next_action(m.state, t)
-	assert_eq(str(act.get("kind", "")), "engine", "the snapshot policy of the medium role starts with the engine")
-	assert_false(shopper.trip_ready(m.state, t), "an old kind never makes a trip")
 
 
 func test_an_upgrade_that_could_be_bought_makes_a_trip_and_not_without_xp() -> void:

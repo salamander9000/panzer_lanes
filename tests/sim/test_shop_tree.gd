@@ -3,17 +3,15 @@ extends GutTest
 ## entry (tank XP + gold fee, reason `xp`), `sell_tank`, no tier timers, worth and bounty with fees and `free_tank_price`, the new offer
 ## fields. Lanes_01; tank 0 = Germany (`pz2`, tier 0, at its HQ), tank 1 = Allies (`stuart`).
 ##
-## Data: [method EconomyTestUtil.tree_db] (the frozen snapshot with XP entries on `pz2`, no tier timers, `tank_sell_frac` 0.6,
-## `free_tank_price` 600): pz2 `gun_37` configuration 50 XP + 100 gold; in `gun_20` the gun `kwk36_l45_37` 40 XP + 60 gold, `kwk39_l60`
-## 80 XP + 120 gold (requires the 37). `stuart` keeps the old gold path (`twin_50` 250). Start gold 250.
+## Data: [method EconomyTestUtil.tree_db] (the frozen snapshot with XP entries on `pz2`; it has no tier timers, `tank_sell_frac` 0.6,
+## `free_tank_price` 600, bounty base 220 + 0.22 x worth): pz2 `gun_37` configuration 50 XP + 100 gold; in `gun_20` the gun `kwk36_l45_37`
+## 40 XP + 60 gold, `kwk39_l60` 80 XP + 120 gold (requires the 37). Start gold 250.
 
 var _db: DataDB
-var _plain: DataDB
 
 
 func before_all() -> void:
 	_db = EconomyTestUtil.tree_db()
-	_plain = EconomyTestUtil.snapshot_db()
 
 
 func after_each() -> void:
@@ -165,27 +163,6 @@ func test_buying_a_gun_entry_spends_xp_and_the_fee_and_the_second_needs_the_firs
 	assert_eq(fam.fees_paid, 180)
 
 
-func test_an_old_path_entry_still_costs_its_gold_price_and_no_xp() -> void:
-	var m := _match()
-	var t := m.state.tanks[1]   # stuart: no xp keys on its entries
-	t.econ.gold = 300
-	assert_eq(Shop.xp_cost(m.state, _db, t, "buy_upgrade", "configuration", "twin_50"), 0)
-	assert_eq(Shop.price(m.state, _db, t, "buy_upgrade", "configuration", "twin_50"), 250)
-	var events := _shop(m, 1, "buy_upgrade", "configuration", "twin_50")
-	assert_eq(_reason(events), "")
-	assert_eq(t.econ.gold, 50)
-	assert_eq(t.econ.family("stuart").fees_paid, 0, "a gold buy is no fee")
-	assert_eq(t.econ.family("stuart").xp, 0.0)
-	var b := EconomyTestUtil.of(events, &"bought")[0]
-	assert_eq(b.data["xp"], 0)
-	assert_eq(b.data["fee"], 0)
-	assert_eq(b.data["price"], 250)
-	t.econ.gold = 100
-	var m2 := _match()
-	m2.state.tanks[1].econ.gold = 249
-	assert_eq(_check(m2, "buy_upgrade", "configuration", "twin_50", 1), "gold", "exactly one short")
-
-
 func test_free_equip_and_switch_back_cost_nothing_after_an_xp_buy() -> void:
 	var m := _match()
 	var t := m.state.tanks[0]
@@ -204,7 +181,6 @@ func test_free_equip_and_switch_back_cost_nothing_after_an_xp_buy() -> void:
 ## Tank 0 owns pz2 (active, with [param fees] fees paid on it) and pz3 (bought with gold); it stands in [param active].
 func _two_tanks(db: DataDB, active: String, fees: int = 0) -> Match:
 	var m := _match(db)
-	EconomyTestUtil.unlock_all(m)
 	var t := m.state.tanks[0]
 	t.econ.gold = 5000
 	t.econ.family("pz2").fees_paid = fees
@@ -248,7 +224,7 @@ func test_a_free_starter_without_fees_sells_for_nothing_and_selling_it_never_pri
 	assert_eq(t.econ.gold, before + 60, "floor(0.6 x 100)")
 	assert_eq(t.tank_id, "pz2")
 	assert_eq(Economy.worth_of(m.state, t), 600, "the bounty of a fresh starter still uses free_tank_price")
-	assert_eq(Economy.bounty_of(m.state, t), 100 + 60)
+	assert_eq(Economy.bounty_of(m.state, t), 220 + 132)
 	_shop(m, 0, "switch_tank", "", "pz3")
 	before = t.econ.gold
 	_shop(m, 0, "sell_tank", "", "pz2")
@@ -318,14 +294,14 @@ func test_the_last_family_cannot_be_sold() -> void:
 
 
 func test_tanks_cannot_be_sold_without_tank_sell_frac() -> void:
-	var m := _match(_plain)
-	EconomyTestUtil.unlock_all(m)
+	var plain := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void: (files["economy.json"] as Dictionary).erase("tank_sell_frac"))
+	var m := _match(plain)
 	var t := m.state.tanks[0]
 	t.econ.gold = 5000
 	_shop(m, 0, "buy_tank", "", "pz3")
 	assert_eq(m.state.economy.tank_sell_frac, -1.0)
 	assert_eq(_check(m, "sell_tank", "", "pz2"), "unknown")
-	assert_eq(Shop.price(m.state, _plain, t, "sell_tank", "", "pz2"), 0)
+	assert_eq(Shop.price(m.state, plain, t, "sell_tank", "", "pz2"), 0)
 	assert_eq(Shop.tank_sale_value(m.state, t, "pz2"), 0)
 	assert_eq(_reason(_shop(m, 0, "sell_tank", "", "pz2")), "unknown")
 	assert_true(t.econ.owns_family("pz2"))
@@ -333,42 +309,16 @@ func test_tanks_cannot_be_sold_without_tank_sell_frac() -> void:
 
 # --- no tier timers -----------------------------------------------------------------------------------------------
 
-func test_without_timers_every_tier_is_buyable_with_gold_at_tick_zero() -> void:
+func test_every_tier_is_buyable_with_gold_at_tick_zero() -> void:
 	var m := _match()
-	assert_false(m.state.economy.tier_timers)
-	for tier in 6:
-		assert_true(Economy.tier_unlocked(m.state, tier), "tier %d" % tier)
-		assert_eq(Economy.tier_unlock_in_s(m.state, tier), 0.0)
-	assert_false(Economy.tier_unlocked(m.state, 6))
-	assert_eq(Economy.tier_unlock_in_s(m.state, 6), -1.0)
 	var t := m.state.tanks[0]
-	t.econ.gold = 3200
+	t.econ.gold = 3400
 	assert_eq(m.state.tick, 0)
 	assert_eq(_check(m, "buy_tank", "", "tiger1"), "", "tier 3 at tick 0")
-	t.econ.gold = 3199
+	t.econ.gold = 3399
 	assert_eq(_check(m, "buy_tank", "", "tiger1"), "gold", "only gold gates it")
 	for o in Shop.tank_offers(m.state, _db, t):
-		assert_eq(o["unlock_in_s"], 0.0)
 		assert_ne(o["reason"], "tier_locked")
-
-
-func test_all_zero_timers_mean_no_timers() -> void:
-	var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
-		(files["economy.json"] as Dictionary)["tier_unlock_min"] = [0, 0, 0, 0, 0, 0])
-	var m := _match(db)
-	assert_false(m.state.economy.tier_timers)
-	assert_true(Economy.tier_unlocked(m.state, 4))
-	assert_eq(Economy.tier_unlock_in_s(m.state, 4), 0.0)
-
-
-func test_with_timers_nothing_changes() -> void:
-	var m := _match(_plain)
-	assert_true(m.state.economy.tier_timers)
-	assert_true(Economy.tier_unlocked(m.state, 0))
-	assert_false(Economy.tier_unlocked(m.state, 1))
-	assert_almost_eq(Economy.tier_unlock_in_s(m.state, 1), 180.0, 0.001)
-	m.state.tanks[0].econ.gold = 5000
-	assert_eq(_check(m, "buy_tank", "", "pz3"), "tier_locked")
 
 
 # --- worth and bounty ------------------------------------------------------------------------------------------------
@@ -377,38 +327,25 @@ func test_worth_is_the_free_tank_price_plus_fees_and_bounty_follows() -> void:
 	var m := _match()
 	var t := m.state.tanks[0]
 	assert_eq(Economy.worth_of(m.state, t), 600, "price 0 counts as free_tank_price")
-	assert_eq(Economy.bounty_of(m.state, t), 100 + 60, "base 100 + 0.1 x 600")
+	assert_eq(Economy.bounty_of(m.state, t), 220 + 132, "base 220 + 0.22 x 600")
 	var fam := _fund(m, 130.0, 250)
 	_shop(m, 0, "buy_upgrade", "configuration", "gun_37")
 	assert_eq(fam.fees_paid, 100)
 	assert_eq(Economy.worth_of(m.state, t), 700, "the configuration's old price 300 is not counted: 600 + the fee 100")
-	assert_eq(Economy.bounty_of(m.state, t), 100 + 70)
+	assert_eq(Economy.bounty_of(m.state, t), 220 + 154)
 	_shop(m, 0, "equip_config", "", "gun_20")
 	_fund(m, 130.0, 250)
 	_shop(m, 0, "buy_upgrade", "gun", "kwk36_l45_37")
 	assert_eq(Economy.worth_of(m.state, t), 760)
 
 
-func test_worth_of_a_priced_tank_and_old_path_upgrades() -> void:
+func test_worth_of_a_priced_tank_and_any_owned_family() -> void:
 	var m := _match()
-	var s := m.state.tanks[1]
-	assert_eq(Economy.worth_of(m.state, s), 600)
-	s.econ.gold = 300
-	_shop(m, 1, "buy_upgrade", "configuration", "twin_50")
-	assert_eq(Economy.worth_of(m.state, s), 850, "600 + the old price 250 (no fee, no XP)")
-	assert_eq(Economy.family_worth(m.state, s, "stuart"), 850)
+	assert_eq(Economy.worth_of(m.state, m.state.tanks[1]), 600, "the free stuart: free_tank_price")
 	var m2 := _two_tanks(_db, "pz3")
 	assert_eq(Economy.worth_of(m2.state, m2.state.tanks[0]), 900)
 	assert_eq(Economy.family_worth(m2.state, m2.state.tanks[0], "pz2"), 600, "any owned family, not just the active one")
 	assert_eq(Economy.family_worth(m2.state, m2.state.tanks[0], "pz4g"), 1500, "not owned: the base")
-
-
-func test_old_data_worth_and_bounty_are_unchanged() -> void:
-	var m := _match(_plain, [[0, "pz4g", {"configuration": "long_75"}], [1, "stuart"]])
-	assert_false(m.state.economy.tank_xp_on)
-	assert_eq(Economy.worth_of(m.state, m.state.tanks[0]), 1900, "1500 + long_75 400")
-	assert_eq(Economy.worth_of(m.state, m.state.tanks[1]), 0, "free starter, no free_tank_price")
-	assert_eq(Economy.bounty_of(m.state, m.state.tanks[1]), 100)
 
 
 # --- offers ------------------------------------------------------------------------------------------------------------
@@ -436,14 +373,6 @@ func test_upgrade_offers_carry_xp_fee_slot_tag_and_the_tank_xp() -> void:
 		assert_true(stock.has(key), "old key %s kept" % key)
 
 
-func test_upgrade_offers_of_old_data_have_zero_xp_and_the_old_price() -> void:
-	var m := _match(_plain)
-	var o := Shop.upgrade_offers(m.state, _plain, m.state.tanks[0])
-	assert_eq(o["tank_xp"], 0.0)
-	var g37: Dictionary = o["configurations"][1]
-	assert_eq([g37["price"], g37["xp"], g37["fee"], g37["slot"]], [300, 0, 0, "option"])
-
-
 func test_tank_offers_carry_sell_value_and_reason() -> void:
 	var m := _two_tanks(_db, "pz3", 100)
 	var t := m.state.tanks[0]
@@ -456,7 +385,7 @@ func test_tank_offers_carry_sell_value_and_reason() -> void:
 	assert_eq(by_id["pz3"]["sell_reason"], "active")
 	assert_eq(by_id["pz4g"]["sell_value"], 0)
 	assert_eq(by_id["pz4g"]["sell_reason"], "not_owned")
-	assert_eq(by_id["pz2"]["unlock_in_s"], 0.0)
-	var plain := _match(_plain)
-	for o in Shop.tank_offers(plain.state, _plain, plain.state.tanks[0]):
+	var plain := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void: (files["economy.json"] as Dictionary).erase("tank_sell_frac"))
+	var m2 := _match(plain)
+	for o in Shop.tank_offers(m2.state, plain, m2.state.tanks[0]):
 		assert_eq(o["sell_value"], 0, "no tank_sell_frac: nothing sells")

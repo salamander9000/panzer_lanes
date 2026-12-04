@@ -98,13 +98,13 @@ func test_a_tank_with_one_gun_has_a_short_tree() -> void:
 
 
 func test_a_tank_without_hulls_has_no_hull_section_and_no_xp_header() -> void:
-	var m := _match()
-	var own := m.state.tanks[1]   # stuart: gold prices only (the old path)
+	var m := _match([[0, "pz4h"], [1, "stuart"]])   # the Phase 1 tank: no hulls, no XP entries
+	var own := m.state.tanks[0]
 	var offers := Shop.upgrade_offers(m.state, _db, own)
 	var rows := UpgradeTree.rows(offers, _db, _hud["shop"], m.rules, 250)
 	for r in rows:
 		assert_ne(r["kind"], "hull")
-		assert_ne(r["kind"], "xp", "no XP cost anywhere: no tank XP header")
+		assert_ne(r["kind"], "xp", "no XP cost anywhere on this tank: no tank XP header")
 
 
 func test_hull_states_follow_the_sims_reason_xp_gold_and_order() -> void:
@@ -345,7 +345,7 @@ func test_panel_shows_the_tree_and_xp_of_the_tank_you_switch_to() -> void:
 	p.select_tab(1)
 	p._refresh_now()
 	assert_true(p._up_key.begins_with(germany + "|"), "the tree of the tank you drive")
-	assert_false(p._tree_rows.has("hull|hull_2"), "not the pz2 tree")
+	assert_false(p._tree_rows.has("gun|kwk38_l55_20"), "not the pz2 tree")
 	assert_eq((p._tree_xp as Label).text if p._tree_xp != null else "Tank XP 0", "Tank XP 0", "its own XP (pz2's 30 stay with pz2)")
 	_do(m, "switch_tank", "", "pz2")
 	p._refresh_now()
@@ -359,24 +359,6 @@ func _headings(p: ShopPanel) -> Array[String]:
 		if c is Label:
 			out.append((c as Label).text)
 	return out
-
-
-func test_a_tank_without_kits_has_no_kit_or_engine_section() -> void:
-	var m := _match()   # pz2: no kits, no engines
-	var p := _panel(m)
-	p.open()
-	p.select_tab(1)
-	p._refresh_now()
-	var heads := _headings(p)
-	assert_false(heads.has("Kit") or heads.has("Engine"), str(heads))
-	assert_true(p._up_buttons.is_empty(), "no lone \"No kit\" button")
-	var m4 := _match([[0, "m4_75"], [1, "pz2"]])   # the frozen data still has Sherman kits (the old path): the section stays there
-	var p4 := _panel(m4)
-	p4.open()
-	p4.select_tab(1)
-	p4._refresh_now()
-	assert_true(_headings(p4).has("Kit"), str(_headings(p4)))
-	assert_true(p4._up_buttons.has("kit|"), "with its No kit button")
 
 
 func test_the_default_round_of_a_gun_that_is_not_fitted_is_not_loaded() -> void:
@@ -637,7 +619,7 @@ func test_the_hud_names_the_loaded_round() -> void:
 	assert_eq(TankStats.round_label(own.def.gun, "he_big"), "HE_BIG", "a round this gun has no name for, with its own id: the id")
 	_do(m, "equip_ammo", "ammo", "ap")
 	assert_eq(hud.ammo_label(own), "AP", "back on the standard round")
-	assert_eq(TankStats.round_label(own.def.gun, "apcr"), "APCR", "no name, an id that is no kind: the id in capitals")
+	assert_eq(TankStats.round_label(own.def.gun, "apcr"), "Tungsten-core rounds", "a round the gun names: its data name")
 	hud.free()
 
 
@@ -684,9 +666,9 @@ func test_the_cluster_shows_the_tank_xp_and_the_round_name() -> void:
 	assert_true(str(long_fit[0]).ends_with("."), "cut with the ellipsis")
 
 
-func test_no_tank_xp_readout_without_tank_xp_in_the_data() -> void:
-	var db := EconomyTestUtil.snapshot_db()   # no xp anywhere: tank_xp_on is false
-	var m := _match([[0, "pz2"], [1, "stuart"]], db)
+func test_no_tank_xp_readout_when_the_data_has_no_xp_costs() -> void:
+	var m := _match([[0, "pz2"], [1, "stuart"]], EconomyTestUtil.snapshot_db())
+	m.state.economy.tank_xp_on = false   # data without any XP cost
 	var parent := Control.new()
 	parent.size = Vector2(1920, 1080)
 	add_child_autofree(parent)
@@ -776,5 +758,5 @@ func test_a_long_round_name_falls_back_to_a_shorter_form_by_the_rule() -> void:
 	assert_eq(c._fit_candidates(cands, 30.0, 15)[0], "AP", "then the kind, never a cut word")
 	var heat := EconomyTestUtil.snapshot_db()
 	var m2 := _match([[0, "pz4g", {"gun": "kwk37_l24"}], [1, "m4_75"]], heat)
-	assert_eq(TankCluster.ammo_candidates(m2.state.tanks[0], rule)[0], "HEAT", "a plain name has one form")
+	assert_eq(TankCluster.ammo_candidates(m2.state.tanks[0], rule)[0], "HE", "a plain name has one form")
 	assert_eq(TankCluster.ammo_candidates(m2.state.tanks[0], rule).size(), 1)

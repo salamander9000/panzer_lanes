@@ -2,10 +2,10 @@
   "id": "m1a1_76",
   "name": "76 mm Gun M1A1",
   "caliber_mm": 76,
-  "reload_s": 4.0,
+  "reload_s": 4.1,
   "shell_speed_mps": 250,
   "max_range_m": 50,
-  "damage": 100,
+  "damage": 140,
   "arcing": false,
   "max_elevation_deg": 25,
   "min_elevation_deg": -12,
@@ -30,7 +30,7 @@
       "damage_mult": 1.0
     },
     "apcr": {
-      "pen_mm": 190,
+      "pen_mm": 135,
       "pen_mm_table_ref": {
         "0": 200,
         "50": 180,
@@ -38,7 +38,11 @@
         "150": 130,
         "200": 105
       },
-      "damage_mult": 1.0
+      "damage_mult": 0.893,
+      "kind": "ap",
+      "name": "HVAP M93",
+      "tag": "real",
+      "note": "pen_mm_table_ref is the pre-overhaul reference table (about 190 at 25 m); the game pen_mm 135 is the progression overhaul draft's value, flat (ADR 0045)."
     }
   },
   "historical": {
@@ -101,5 +105,5 @@
     "historical.pen_mm_by_m",
     "historical.apcr_pen_mm_by_m"
   ],
-  "note": "Sidegrade / upgrade of the Sherman (M4A1(76)W, from Jan 1944). More pen than the M3 (110/105/100/90/85 against 92/84/76/69/62) at the same damage; a touch more accurate (Wikipedia: '76 mm was more accurate') and slower to load. Close in it is a little below the L/48 (112 vs 122 conversion) and better at range. Game values are clean 5 mm roundings of the conversion (see historical). The ammo.apcr table is the M93 HVAP (real: 1036 m/s, scarce, from late 1944) and is only meant for the apcr_burst ability; default_ammo is ap. barrel_length_m 4.2 = M3 muzzle 2.95 m (from the pivot) + (3.96 - 3.0) m longer tube + ~0.3 m brake, consistent with the 1.3 m overhang of afvdatabase. Researched: caliber, historical.*, elevation, ammo.ap.pen_mm / ammo.apcr.pen_mm (derived). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+  "note": "Sidegrade / upgrade of the Sherman (M4A1(76)W, from Jan 1944). More pen than the M3 (110/105/100/90/85 against 92/84/76/69/62) at the same damage; a touch more accurate (Wikipedia: '76 mm was more accurate') and slower to load. Close in it is a little below the L/48 (112 vs 122 conversion) and better at range. Game values are clean 5 mm roundings of the conversion (see historical). The `apcr` round is the M93 HVAP (real: 1036 m/s, scarce, from late 1944): since the progression overhaul an unlockable round of the 76 mm gun line (HVAP is no longer an ability on the Sherman 76); default_ammo is ap. barrel_length_m 4.2 = M3 muzzle 2.95 m (from the pivot) + (3.96 - 3.0) m longer tube + ~0.3 m brake, consistent with the 1.3 m overhang of afvdatabase. Researched: caliber, historical.*, elevation, ammo.ap.pen_mm / ammo.apcr.pen_mm (derived). ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 140, reload 4.1 s, default round ap; rounds: ap pen 108, apcr pen 135 x0.893. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history)."
 }

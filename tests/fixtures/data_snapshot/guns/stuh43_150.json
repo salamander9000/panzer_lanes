@@ -2,7 +2,7 @@
   "id": "stuh43_150",
   "name": "15 cm StuH 43 L/12",
   "caliber_mm": 150,
-  "reload_s": 7.0,
+  "reload_s": 9.7,
   "shell_speed_mps": 80,
   "max_range_m": 40,
   "damage": 280,
@@ -20,9 +20,28 @@
   },
   "ammo": {
     "he": {
-      "pen_mm": 60,
+      "pen_mm": 50,
       "damage_mult": 1.0
+    },
+    "heat": {
+      "name": "HEAT (hollow charge)",
+      "tag": "real",
+      "pen_mm": 120,
+      "damage_mult": 0.714
     }
+  },
+  "deployed": {
+    "max_range_m": 100,
+    "min_range_m": 25,
+    "gravity_mult": 2.8,
+    "max_elevation_deg": 85,
+    "high_arc": true,
+    "damage_mult": 0.6,
+    "reload_mult": 1.5,
+    "splash_radius_m": 6,
+    "splash_damage_frac": 0.5,
+    "dispersion_m_per_100m": 4,
+    "reveal_s": 5
   },
   "historical": {
     "muzzle_velocity_mps": 240,
@@ -61,7 +80,10 @@
     "dispersion.moving_add_deg",
     "dispersion.turret_turn_add_deg",
     "dispersion.recovery_s",
-    "historical.reload_s"
+    "historical.reload_s",
+    "deployed",
+    "ammo.heat.pen_mm",
+    "ammo.heat.damage_mult"
   ],
-  "note": "Gun of the Brummbär (tank family brummbaer, historical vehicle, game role heavy). HE-only, the pattern of the 105 mm howitzers with bigger numbers: damage 280 (a healthy 400 hp T0 survives one direct hit: 280 x 1.15 side/rear/roof = 322), reload 7.0 (top of the band, real ~20-30 s), shell speed 80 (below the 105's 90, real 240 vs 470 m/s), gravity_mult 2.4 (a 90 m shot at 80 m/s arcs ~9 m high; max range at +30 deg ~115 m), HE flat pen 60 (estimated, the 105s have 50). The real HEAT round is not modelled. barrel_length_m 2.6 from the hull centre (casemate): the tube is only 1.8 m (12 x 150 mm) and sits in the casemate ball mount, tip about 0.4 m short of the nose; estimated. Researched: caliber, ammunition, shell weight and filling, muzzle velocity (sIG 33 value), rounds carried. Not found: the gun's elevation / traverse limits in a source I could cite. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). gravity_mult baked: the old short-preset lob (x110/45)."
+  "note": "Gun of the Brummbär (tank family brummbaer, historical vehicle, game role heavy). HE-only, the pattern of the 105 mm howitzers with bigger numbers: damage 280 (a healthy 400 hp T0 survives one direct hit: 280 x 1.15 side/rear/roof = 322), reload 9.7 (the progression overhaul draft, it was 7.0; the Brummbär's reload share x1.15 on top; real ~20-30 s), shell speed 80 (below the 105's 90, real 240 vs 470 m/s), gravity_mult 2.4 (a 90 m shot at 80 m/s arcs ~9 m high; max range at +30 deg ~115 m), HE flat pen 60 (estimated, the 105s have 50). The HEAT round (pen 120, damage 200) is the unlockable round `heat`. barrel_length_m 2.6 from the hull centre (casemate): the tube is only 1.8 m (12 x 150 mm) and sits in the casemate ball mount, tip about 0.4 m short of the nose; estimated. Researched: caliber, ammunition, shell weight and filling, muzzle velocity (sIG 33 value), rounds carried. Not found: the gun's elevation / traverse limits in a source I could cite. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). gravity_mult baked: the old short-preset lob (x110/45). Artillery mode (ADR 0051, design/specs/artillery.md, ALL ESTIMATED first guesses): the `deployed` block is the gun while the tank is deployed (the E ability Deploy), laid over the mobile one: reach 25-100 m (min / max range, scaled by the range preset like every range; it may exceed the sight), a HIGH arc (the steep root, 85 deg limit), damage x0.6 (168 per shell), reload x1.5 (14.6 s with the 9.7 s gun reload; the deployed block holds multipliers, so it follows the gun's numbers), HE splash 6 m / 50 % of the damage at the centre falling to 0 at the edge, landing scatter 4 m of radius per 100 m of range, the shooter revealed to the enemy for 5 s per shot. gravity_mult 2.8 (not the mobile 5.9) because the arcade gravity is 20 m/s^2 x the multiplier and the shell speed stays 80 m/s: 5.9 gives only 54 m of reach; 2.8 gives v^2/g = 114 m, the steep solution at 100 m is 60 deg with a 2.5 s flight, at 50 m 77 deg 2.8 s, at 25 m 84 deg 2.9 s (the validator checks that the high root at min_range_m is within max_elevation_deg). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 280, reload 9.7 s, default round he; rounds: he pen 50, heat pen 120 x0.714. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history)."
 }

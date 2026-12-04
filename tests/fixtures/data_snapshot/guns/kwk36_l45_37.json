@@ -1,11 +1,11 @@
 {
   "id": "kwk36_l45_37",
-  "name": "3.7 cm KwK 36 L/45 (Pz II game fit)",
+  "name": "3.7 cm KwK 36 L/45 (Pz III; game fit on the Pz II)",
   "caliber_mm": 37,
-  "reload_s": 3.0,
+  "reload_s": 2.0,
   "shell_speed_mps": 235,
   "max_range_m": 45,
-  "damage": 58,
+  "damage": 45,
   "min_elevation_deg": -10,
   "max_elevation_deg": 25,
   "default_ammo": "ap",
@@ -17,14 +17,22 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": 36,
+      "pen_mm": 42,
       "pen_mm_table_ref": {
         "0": 39,
         "50": 33,
         "100": 27,
         "150": 22
       },
-      "damage_mult": 1.0
+      "damage_mult": 1.0,
+      "note": "pen_mm_table_ref is the pre-overhaul reference table (about 36 at 25 m); the game pen_mm 42 is the progression overhaul draft's value, flat (ADR 0045)."
+    },
+    "apcr": {
+      "kind": "ap",
+      "name": "Tungsten-core shot",
+      "tag": "real",
+      "pen_mm": 58,
+      "damage_mult": 0.889
     }
   },
   "historical": {
@@ -75,7 +83,11 @@
     "dispersion.recovery_s",
     "ammo.ap.damage_mult",
     "historical.reload_s",
-    "ammo.ap.pen_mm"
+    "ammo.ap.pen_mm",
+    "ammo.apcr.pen_mm",
+    "ammo.apcr.damage_mult",
+    "barrel_length_m"
   ],
-  "note": "Fictional fit for the Panzer II (config gun_37, label fictional): no Panzer II carried it (the 37 mm needs the Pz III's larger ring; the nearest real thing is the 5 cm PaK 38 on the Pz II chassis, Pz.Sfl 1c). The gun itself is real (Pz III Ausf. A-G; the towed twin is the 3.7 cm PaK 36). Game ap = PzGr 18/39 AP 34 / 29 / 23 / 19 mm @30 deg x1.155 -> 39 / 33 / 27 / 22 mm vertical at 0 / 50 / 100 / 150 game m. Game values (reload 3.0 vs real ~4, damage 58, shell speed 235 = 745 m/s x0.316, range, dispersion) are first guesses; range 110 like the main guns. barrel_length_m 2.3 from the pivot, estimated (about 0.1 longer than the 20 mm). Researched: caliber, elevation, PzGr 18 and PzGr 40 pen tables, muzzle velocities. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+  "note": "Fictional fit for the Panzer II (config gun_37, label fictional; since the progression overhaul also the stock gun of the Panzer III, which really carried it in the Ausf. A-G): no Panzer II carried it (the 37 mm needs the Pz III's larger ring; the nearest real thing is the 5 cm PaK 38 on the Pz II chassis, Pz.Sfl 1c). The gun itself is real (Pz III Ausf. A-G; the towed twin is the 3.7 cm PaK 36). The PzGr 18/39 AP is 34 / 29 / 23 / 19 mm @30 deg x1.155 -> 39 / 33 / 27 / 22 mm vertical at 0 / 50 / 100 / 150 game m (the old reference table; the game ap pen_mm is the draft's flat 42). Game values (reload 2.0 vs real ~4 and damage 45 from the progression overhaul draft, they were 3.0 / 58; shell speed 235 = 745 m/s x0.316, range, dispersion) are first guesses; range 110 like the main guns. barrel_length_m 1.87 from the pivot (estimated): the Pz III's measured 5 cm L/60 muzzle (3.2 m, kwk39_l60) minus the difference of the tubes (L/60 x 50 mm = 3.0 m against L/45 x 37 mm = 1.67 m); the Panzer II's own configuration sets 2.08 and wins there (B105). Researched: caliber, elevation, PzGr 18 and PzGr 40 pen tables, muzzle velocities. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 45, reload 2.0 s, default round ap; rounds: ap pen 42, apcr pen 58 x0.889. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history).",
+  "barrel_length_m": 1.87
 }

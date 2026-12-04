@@ -5,7 +5,7 @@
   "nation": "usa",
   "role": "td",
   "tier": 3,
-  "hp": 750,
+  "hp": 680,
   "mobility": {
     "max_fwd_mps": 12.4,
     "max_rev_mps": 4.96,
@@ -42,12 +42,12 @@
     "traverse_dps": 35,
     "casemate": false
   },
-  "gun": "m3_90",
-  "price": 3200,
+  "gun": "m7_3in",
+  "price": 3000,
   "configurations": [
     {
       "id": "gun_90",
-      "name": "M36 Jackson (90 mm M3)",
+      "name": "M36 Jackson (3-inch -> 90 mm M3)",
       "role": "td",
       "price": 0,
       "stock": true,
@@ -56,35 +56,57 @@
       },
       "guns": [
         {
-          "gun": "m3_90",
+          "gun": "m7_3in",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "slot": "stock",
+          "tag": "prototype",
+          "ammo": [
+            {
+              "id": "apcr",
+              "xp": 50,
+              "fee": 240
+            }
+          ]
+        },
+        {
+          "gun": "m3_90",
+          "price": 240,
+          "stock": false,
+          "requires": null,
+          "xp": 50,
+          "fee": 240,
+          "slot": "upgrade",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "apcr",
+              "xp": 50,
+              "fee": 240
+            }
+          ]
         }
       ],
-      "note": "The one built fit: the 90 mm Gun M3 (data/guns/m3_90.json, mount M4). E precision_shot (the roster draft left E open; the brief picks precision_shot, the TD's long-range tool; the gun's apcr ammo is not used by it). The tank's shape.muzzle carries the M36's barrel (with muzzle brake).",
+      "note": "The one built fit: the 90 mm Gun M3 (data/guns/m3_90.json, mount M4). The game starts the tank on the M10's 3-inch M7 and unlocks the 90 mm with XP and a fee. E precision_shot (the roster draft left E open; the brief picks precision_shot, the TD's long-range tool). The tank's shape.muzzle carries the M36's 90 mm barrel (with muzzle brake); the 3-inch fires from its file's 3.84 (the M10 value; the 90 minus the tube difference would be about 4.4).",
       "model": {
         "hull": "m36",
         "turret": "m36"
       },
-      "shape": {
-        "muzzle": {
-          "barrel_length_m": 5.1
-        }
-      }
+      "slot": "stock"
     }
   ],
   "armour": {
     "front": {
-      "mm": 40,
+      "mm": 38,
       "slope_deg": 55
     },
     "side": {
-      "mm": 22,
+      "mm": 20,
       "slope_deg": 25
     },
     "rear": {
-      "mm": 22,
+      "mm": 21,
       "slope_deg": 20
     },
     "roof_mm": 8
@@ -184,7 +206,71 @@
     "mobility.turn_dps_moving",
     "turret.traverse_dps",
     "armour",
-    "abilities.E"
+    "abilities.E",
+    "hulls",
+    "reload_mult"
   ],
-  "note": "Tier 3 first round 2026-12-02. Tier 3 TD (family m36), USA; the roster's planned M36 Jackson, now built. One built configuration gun_90 (stock, E precision_shot); nothing planned. No kits, engines or upgrades were added this round. Own tank file with its own turret and gun on the M10 hull data (an own family, as the M10 itself is a family of its own; the hull shape and armour are copied from m10.json: same M10A1 hull). Game values (estimated): hp 750 (T3 TD; the open top and the thin hull are the cost, as the M10's 600), price 3200, mobility 12.4 m/s (42 km/h x 1.06 as the Sherman's 39 -> 11.5; a little below the M10's 12.65, which carries the 48 km/h dash figure), the M10's accel / turn, turret traverse 35 (real 24 deg/s hydraulic; the M10 is 20 on its hand traverse). Hit boxes (estimated): hull = the M10's measured box (5.95 x 2.96 x 1.79, slopes as m10.json); open turret box first estimate 3.9 x 2.5 x 0.95 on the 1.8 m ring, 0.35 m behind the ring centre (large bustle; over-AA-MG height 3.28 m against the M10's 2.9 m), muzzle 4.9 m from the pivot (hull nose 2.98 + 1.49 m without the brake + about 0.4 m brake) at 2.2 m (fire height); the modeller measures all of it. The Pershing uses the same gun file with its own barrel length (5.22 m). Researched: armour (afvdatabase / Hunnicutt), weight, engine, speed, traverse, elevation, ammo, dimensions. Shape measured from the model 2026-12-03 (design/models/m36/README.md): turret 3.21 x 2.13 x 0.77, box_offset -0.33, muzzle 5.10 m at 2.17 m (configuration gun_90 shape.muzzle.barrel_length_m 5.10 takes precedence); historical fire height corrected to 2.16 m (85 in; 2.20 was a conversion slip)."
+  "note": "Tier 3 first round 2026-12-02. Tier 3 TD (family m36), USA; the roster's planned M36 Jackson, now built. One built configuration gun_90 (stock, E precision_shot); nothing planned. No kits, engines or upgrades were added this round. Own tank file with its own turret and gun on the M10 hull data (an own family, as the M10 itself is a family of its own; the hull shape and armour are copied from m10.json: same M10A1 hull). Game values (estimated): hp 750 (T3 TD; the open top and the thin hull are the cost, as the M10's 600), price 3200, mobility 12.4 m/s (42 km/h x 1.06 as the Sherman's 39 -> 11.5; a little below the M10's 12.65, which carries the 48 km/h dash figure), the M10's accel / turn, turret traverse 35 (real 24 deg/s hydraulic; the M10 is 20 on its hand traverse). Hit boxes (estimated): hull = the M10's measured box (5.95 x 2.96 x 1.79, slopes as m10.json); open turret box first estimate 3.9 x 2.5 x 0.95 on the 1.8 m ring, 0.35 m behind the ring centre (large bustle; over-AA-MG height 3.28 m against the M10's 2.9 m), muzzle 4.9 m from the pivot (hull nose 2.98 + 1.49 m without the brake + about 0.4 m brake) at 2.2 m (fire height); the modeller measures all of it. The Pershing uses the same gun file with its own barrel length (5.22 m). Researched: armour (afvdatabase / Hunnicutt), weight, engine, speed, traverse, elevation, ammo, dimensions. Shape measured from the model 2026-12-03 (design/models/m36/README.md): turret 3.21 x 2.13 x 0.77, box_offset -0.33, muzzle 5.10 m at 2.17 m (configuration gun_90 shape.muzzle.barrel_length_m 5.10 takes precedence); historical fire height corrected to 2.16 m (85 in; 2.20 was a conversion slip).",
+  "hulls": [
+    {
+      "id": "hull_1",
+      "name": "M10 hull",
+      "tag": "real"
+    },
+    {
+      "id": "hull_2",
+      "name": "Sherman hull (M36B1)",
+      "tag": "real",
+      "xp": 90,
+      "fee": 360,
+      "armour": {
+        "front": {
+          "mm": 54,
+          "slope_deg": 55
+        },
+        "side": {
+          "mm": 34,
+          "slope_deg": 25
+        },
+        "rear": {
+          "mm": 36,
+          "slope_deg": 20
+        },
+        "roof_mm": 8
+      },
+      "hp": 750,
+      "model": {
+        "hull": "m4a1"
+      },
+      "note": "187 built"
+    },
+    {
+      "id": "hull_3",
+      "name": "Turret roof kit",
+      "tag": "real",
+      "xp": 50,
+      "fee": 240,
+      "armour": {
+        "front": {
+          "mm": 54,
+          "slope_deg": 55
+        },
+        "side": {
+          "mm": 34,
+          "slope_deg": 25
+        },
+        "rear": {
+          "mm": 36,
+          "slope_deg": 20
+        },
+        "roof_mm": 20
+      },
+      "hp": 830,
+      "model": {
+        "hull": "m4a1"
+      },
+      "note": "Roof 8 -> 20 mm against arcing shells"
+    }
+  ],
+  "reload_mult": 0.9
 }

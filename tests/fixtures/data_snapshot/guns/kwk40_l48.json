@@ -2,10 +2,10 @@
   "id": "kwk40_l48",
   "name": "7.5 cm KwK 40 L/48",
   "caliber_mm": 75,
-  "reload_s": 3.8,
+  "reload_s": 3.5,
   "shell_speed_mps": 250,
   "max_range_m": 50,
-  "damage": 100,
+  "damage": 120,
   "barrel_length_m": 4.12,
   "default_ammo": "ap",
   "dispersion": {
@@ -16,7 +16,7 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": 117,
+      "pen_mm": 105,
       "pen_mm_table_ref": {
         "0": 122,
         "50": 111,
@@ -24,7 +24,15 @@
         "150": 85,
         "200": 74
       },
-      "damage_mult": 1.0
+      "damage_mult": 1.0,
+      "note": "pen_mm_table_ref is the pre-overhaul reference table (about 116 at 25 m); the game pen_mm 105 is the progression overhaul draft's value, flat (ADR 0045)."
+    },
+    "apcr": {
+      "kind": "ap",
+      "name": "Tungsten-core shot",
+      "tag": "real",
+      "pen_mm": 130,
+      "damage_mult": 0.875
     }
   },
   "historical": {
@@ -60,9 +68,11 @@
     "dispersion.recovery_s",
     "ammo.ap.damage_mult",
     "historical.reload_s",
-    "ammo.ap.pen_mm"
+    "ammo.ap.pen_mm",
+    "ammo.apcr.pen_mm",
+    "ammo.apcr.damage_mult"
   ],
-  "note": "Gun of the Panzer IV Ausf. H (also StuG III G, StuG IV). Ammo: PzGr. 39 APCBC-HE 6.8 kg only (Phase 1). Historical pen table is German Krupp-type, vs homogeneous plate at 30 deg from vertical. Muzzle velocity: 790 m/s is the usual value for PzGr. 39 from the L/48 (Wikipedia de, wwiitanks 792); some sources quote 750 m/s (Jentz via Panzer IV Universe, en-Wikipedia) and the 750 m/s source gives slightly different pen (110/97/86/75/64); the 106/96/85/74/64 row is used. Real rate of fire quoted 10-15 rpm (historical.reload_s 5.0 = mid, 4-6 s). Researched: caliber, historical.* and ammo.ap.pen_mm (derived from them). Game values (reload, shell speed, range, damage, dispersion) are first guesses (estimated); max_range_m 110 (was 200) = about the sight range (ADR 0016; vision_m default 100 m), real effective range ~2000 m; the pen table still lists values to 200 m, unused beyond max_range_m. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim).",
+  "note": "Gun of the Panzer IV Ausf. H (also StuG III G, StuG IV). Ammo: PzGr. 39 APCBC-HE 6.8 kg only (Phase 1). Historical pen table is German Krupp-type, vs homogeneous plate at 30 deg from vertical. Muzzle velocity: 790 m/s is the usual value for PzGr. 39 from the L/48 (Wikipedia de, wwiitanks 792); some sources quote 750 m/s (Jentz via Panzer IV Universe, en-Wikipedia) and the 750 m/s source gives slightly different pen (110/97/86/75/64); the 106/96/85/74/64 row is used. Real rate of fire quoted 10-15 rpm (historical.reload_s 5.0 = mid, 4-6 s). Researched: caliber, historical.* and ammo.ap.pen_mm (derived from them). Game values (reload, shell speed, range, damage, dispersion) are first guesses (estimated); max_range_m 110 (was 200) = about the sight range (ADR 0016; vision_m default 100 m), real effective range ~2000 m; the pen table still lists values to 200 m, unused beyond max_range_m. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 120, reload 3.5 s, default round ap; rounds: ap pen 105, apcr pen 130 x0.875. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history).",
   "arcing": false,
   "min_elevation_deg": -10,
   "max_elevation_deg": 20

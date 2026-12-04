@@ -5,7 +5,7 @@
   "nation": "uk",
   "role": "heavy",
   "tier": 1,
-  "hp": 650,
+  "hp": 580,
   "mobility": {
     "max_fwd_mps": 7.5,
     "max_rev_mps": 3.0,
@@ -57,16 +57,42 @@
           "gun": "qf2_40",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "slot": "stock",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "ap_hv",
+              "xp": 25,
+              "fee": 80
+            }
+          ]
+        },
+        {
+          "gun": "qf6_57",
+          "price": 120,
+          "requires": null,
+          "xp": 45,
+          "fee": 120,
+          "slot": "upgrade",
+          "tag": "prototype",
+          "ammo": [
+            {
+              "id": "apds",
+              "xp": 25,
+              "fee": 80
+            }
+          ]
         }
       ],
-      "note": "Historical: the Matilda II's only anti-tank gun (93 AP rounds; HE was not issued in numbers)."
+      "note": "Historical: the Matilda II's only anti-tank gun (93 AP rounds; HE was not issued in numbers).",
+      "slot": "stock"
     },
     {
       "id": "cs_3in",
       "name": "3-inch CS howitzer",
       "role": "heavy",
-      "price": 500,
+      "price": 120,
       "stock": false,
       "abilities": {
         "E": "smoke_shell"
@@ -85,7 +111,11 @@
           "height_m": 1.88
         }
       },
-      "note": "Historical: Matilda II Mk IV CS (HQ-level close-support tanks, Australians in the Pacific), 3-inch howitzer instead of the 2-pdr; its main round was smoke (E smoke_shell). Hull, armour and turret box are the family's; only the muzzle (short howitzer tube) is overridden."
+      "note": "Historical: Matilda II Mk IV CS (HQ-level close-support tanks, Australians in the Pacific), 3-inch howitzer instead of the 2-pdr; its main round was smoke (E smoke_shell). Hull, armour and turret box are the family's; only the muzzle (short howitzer tube) is overridden.",
+      "xp": 45,
+      "fee": 120,
+      "slot": "option",
+      "tag": "real"
     },
     {
       "id": "scorpion",
@@ -100,15 +130,15 @@
   ],
   "armour": {
     "front": {
-      "mm": 75,
+      "mm": 54,
       "slope_deg": 10
     },
     "side": {
-      "mm": 65,
+      "mm": 50,
       "slope_deg": 0
     },
     "rear": {
-      "mm": 55,
+      "mm": 43,
       "slope_deg": 15
     },
     "roof_mm": 20
@@ -216,7 +246,66 @@
     "configurations[1].price",
     "historical.hull_roof_height",
     "historical.model_dims_m",
-    "armour"
+    "armour",
+    "hulls",
+    "reload_mult"
   ],
-  "note": "Tier 1 heavy (family matilda2), UK. 2-pdr (stock, E steady_advance) and the 3-inch CS (E smoke_shell, whose ability data come later), Scorpion stays planned. Early heavy asymmetry (no German heavy at T1) is intentional (proposal). No kits / engines (the side skirt is part of the real hull sides). Researched: armour, weight, engine, speeds, elevation, dimensions, guns. Game values are first guesses: 7.5 m/s = 27 km/h vs 24 real, hp 650 (heavy +30 % of the T1 500), traverse 35, hit boxes estimated from the published length / width / height (no drawing measured): hull 5.61 x 2.59 x 1.85 m, front leans back from 1.2 m (0.25 m at the top: the vertical 78 mm front plate), dome turret 1.95 x 1.85 x 0.66 m on a 1.85 m ring, pivot +0.2 m, box +0.1 m, muzzle 2.7 m at 2.1 m (2.0 m for the CS howitzer). Shape fit 2026-12-01 (B108 / B129 / B134): hull, turret box, ring and muzzle measured on the drawing-built model (design/models/matilda2/README.md); the hull's sloped-end insets are carried over (estimated). Barrel lengths (ring to muzzle) are per configuration where the gun file is shared, else in shape.muzzle."
+  "note": "Tier 1 heavy (family matilda2), UK. 2-pdr (stock, E steady_advance) and the 3-inch CS (E smoke_shell, whose ability data come later), Scorpion stays planned. Early heavy asymmetry (no German heavy at T1) is intentional (proposal). No kits / engines (the side skirt is part of the real hull sides). Researched: armour, weight, engine, speeds, elevation, dimensions, guns. Game values are first guesses: 7.5 m/s = 27 km/h vs 24 real, hp 650 (heavy +30 % of the T1 500), traverse 35, hit boxes estimated from the published length / width / height (no drawing measured): hull 5.61 x 2.59 x 1.85 m, front leans back from 1.2 m (0.25 m at the top: the vertical 78 mm front plate), dome turret 1.95 x 1.85 x 0.66 m on a 1.85 m ring, pivot +0.2 m, box +0.1 m, muzzle 2.7 m at 2.1 m (2.0 m for the CS howitzer). Shape fit 2026-12-01 (B108 / B129 / B134): hull, turret box, ring and muzzle measured on the drawing-built model (design/models/matilda2/README.md); the hull's sloped-end insets are carried over (estimated). Barrel lengths (ring to muzzle) are per configuration where the gun file is shared, else in shape.muzzle.",
+  "hulls": [
+    {
+      "id": "hull_1",
+      "name": "Soft-steel pilot hull",
+      "tag": "invented",
+      "note": "The A12 pilots were mild steel; the lower value is invented"
+    },
+    {
+      "id": "hull_2",
+      "name": "Production hull",
+      "tag": "real",
+      "xp": 45,
+      "fee": 120,
+      "armour": {
+        "front": {
+          "mm": 77,
+          "slope_deg": 10
+        },
+        "side": {
+          "mm": 65,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 53,
+          "slope_deg": 15
+        },
+        "roof_mm": 20
+      },
+      "hp": 650,
+      "note": "78 mm, every mark"
+    },
+    {
+      "id": "hull_3",
+      "name": "Field plates and track links",
+      "tag": "field_mod",
+      "xp": 25,
+      "fee": 80,
+      "armour": {
+        "front": {
+          "mm": 84,
+          "slope_deg": 10
+        },
+        "side": {
+          "mm": 65,
+          "slope_deg": 0
+        },
+        "rear": {
+          "mm": 53,
+          "slope_deg": 15
+        },
+        "roof_mm": 20
+      },
+      "hp": 720,
+      "note": "Real practice, thickness invented"
+    }
+  ],
+  "reload_mult": 1.15
 }

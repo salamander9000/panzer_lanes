@@ -31,7 +31,7 @@ func test_hull_steps_and_rounds_come_from_the_tank_data() -> void:
 	assert_eq(steps.size(), 3)
 	assert_eq(steps[0], {"id": "hull_1", "name": "Early hull", "step": 1})
 	assert_eq(steps[2]["id"], "hull_3")
-	assert_eq(SandboxSettings.hull_steps(_tree, "stuart").size(), 0, "a tank without hulls has none")
+	assert_eq(SandboxSettings.hull_steps(_tree, "pz4h").size(), 0, "a tank without hulls (the Phase 1 tank) has none")
 	assert_eq(SandboxSettings.round_ids(_tree, "pz2", "gun_20", "kwk38_l55_20"), PackedStringArray(["ap_tungsten"]))
 	assert_eq(SandboxSettings.round_ids(_tree, "pz2", "gun_20", "kwk36_l45_37"), PackedStringArray(["ap_tungsten", "he_big"]))
 	assert_eq(SandboxSettings.round_name(_tree, "kwk38_l55_20", "ap_tungsten"), "Tungsten core", "the data name, not the upper-cased id")
@@ -143,8 +143,6 @@ func test_readout_shows_the_round_name_and_the_hull() -> void:
 	assert_false(text.contains("AP_TUNGSTEN"), "no upper-cased id")
 	assert_true(text.contains("HP 440"), "the readout composes the hull step")
 	assert_true(SandboxSettings.round_line(_tree, "kwk38_l55_20", "ap_tungsten").begins_with("Tungsten core: pen 52"))
-	var old := _seat(EconomyTestUtil.snapshot_db(), "pz4g")
-	assert_true(SandboxSettings.tank_readout(EconomyTestUtil.snapshot_db(), old).contains("Kit: "), "a tank without hulls keeps the kit / engine lines")
 
 
 # --- the panel -----------------------------------------------------------------------------------------------------------
@@ -192,12 +190,11 @@ func test_panel_lists_hulls_and_rounds_for_a_tree_tank_and_hides_kit_and_engine(
 	assert_eq(p._round.selected, 0, "the round went back to the default with the gun")
 
 
-func test_panel_keeps_kit_and_engine_for_a_tank_with_them() -> void:
+func test_panel_hides_hull_and_round_for_a_tank_without_a_tree() -> void:
 	var snap := EconomyTestUtil.snapshot_db()
-	var seat := _seat(snap, "pz4g")
+	var seat := _seat(snap, "pz4h")
 	var p := _panel(snap, seat)
-	assert_true(p._kit.visible and p._engine.visible, "the snapshot family has kits and engines")
-	assert_false(p._hull.visible, "no hull steps on snapshot data")
+	assert_false(p._hull.visible, "no hull steps on the Phase 1 tank")
 	assert_false(p._round.visible, "no unlockable rounds either")
 
 

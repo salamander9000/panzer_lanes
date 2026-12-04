@@ -5,7 +5,7 @@
   "nation": "usa",
   "role": "light",
   "tier": 2,
-  "hp": 480,
+  "hp": 430,
   "mobility": {
     "max_fwd_mps": 13.5,
     "max_rev_mps": 5.4,
@@ -43,7 +43,7 @@
     "casemate": false
   },
   "gun": "m3_75",
-  "price": 1500,
+  "price": 1300,
   "configurations": [
     {
       "id": "gun_75",
@@ -59,7 +59,16 @@
           "gun": "m3_75",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "slot": "stock",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "apcr",
+              "xp": 30,
+              "fee": 100
+            }
+          ]
         }
       ],
       "note": "Uses the existing data/guns/m3_75.json: the 75 mm Gun M6 (M64 mount) has the same ballistics as the Sherman's M3 (same L/40 tube, lighter recoil system; M61 APC, 619 m/s, FM 17-12 table), so no new gun file. Muzzle: 2.85 m ring to muzzle on this configuration (the drawing-built model, design/models/m24/README.md: 3.05 m ahead of the hull centre = Hunnicutt's 2.515 + 0.533), over the shared gun file's 2.80 (the Sherman's). The gun's elevation limits are the file's (-10 / +25); the real M64 mount is +15 / -10.",
@@ -67,12 +76,13 @@
         "muzzle": {
           "barrel_length_m": 2.85
         }
-      }
+      },
+      "slot": "stock"
     }
   ],
   "armour": {
     "front": {
-      "mm": 25,
+      "mm": 18,
       "slope_deg": 60
     },
     "side": {
@@ -80,7 +90,7 @@
       "slope_deg": 12
     },
     "rear": {
-      "mm": 19,
+      "mm": 18,
       "slope_deg": 20
     },
     "roof_mm": 13
@@ -189,7 +199,66 @@
     "turret.traverse_dps",
     "historical.hull_roof_height",
     "historical.model_dims_m",
-    "armour"
+    "armour",
+    "hulls",
+    "reload_mult"
   ],
-  "note": "Tier 2 light (family m24), USA: takes the Allied scout slot. One configuration, gun_75, with the existing m3_75 (same ballistics as the M6; see the configuration note). E stabilizer. No kits / engines (nothing with a real basis in the sources checked). Researched: armour, weight, engine, speed, traverse, elevation, dimensions. Game values are first guesses: 13.5 m/s = 48.6 km/h vs 56 real (lights cap near 14.5), hp 480 (T2 light), traverse 50 vs 24 real, hit boxes estimated from the published numbers (no drawing measured): hull 5.03 x 2.9 x 1.45 m, front leans back from 0.65 m, top 1.2 m behind the nose (the 60 deg glacis is a long low slope), turret 2.7 x 2.1 x 0.98 m on a 1.45 m ring, pivot +0.2 m, box -0.1 m, muzzle 2.8 m at 1.85 m (fire height). Shape measured on the drawing-built model (models-t2, design/models/m24/README.md): hull 5.08 x 3.02 x 1.52, glacis from 0.99 m to 0.95 m in at the top, rear without a slope (the mufflers fill the deck corners), ring 1.52 at +0.20, turret 2.66 x 1.97 x 0.755."
+  "note": "Tier 2 light (family m24), USA: takes the Allied scout slot. One configuration, gun_75, with the existing m3_75 (same ballistics as the M6; see the configuration note). E stabilizer. No kits / engines (nothing with a real basis in the sources checked). Researched: armour, weight, engine, speed, traverse, elevation, dimensions. Game values are first guesses: 13.5 m/s = 48.6 km/h vs 56 real (lights cap near 14.5), hp 480 (T2 light), traverse 50 vs 24 real, hit boxes estimated from the published numbers (no drawing measured): hull 5.03 x 2.9 x 1.45 m, front leans back from 0.65 m, top 1.2 m behind the nose (the 60 deg glacis is a long low slope), turret 2.7 x 2.1 x 0.98 m on a 1.45 m ring, pivot +0.2 m, box -0.1 m, muzzle 2.8 m at 1.85 m (fire height). Shape measured on the drawing-built model (models-t2, design/models/m24/README.md): hull 5.08 x 3.02 x 1.52, glacis from 0.99 m to 0.95 m in at the top, rear without a slope (the mufflers fill the deck corners), ring 1.52 at +0.20, turret 2.66 x 1.97 x 0.755.",
+  "hulls": [
+    {
+      "id": "hull_1",
+      "name": "Lightened hull",
+      "tag": "invented",
+      "note": "Invented: the real M24 never changed"
+    },
+    {
+      "id": "hull_2",
+      "name": "Standard hull",
+      "tag": "invented",
+      "xp": 30,
+      "fee": 100,
+      "armour": {
+        "front": {
+          "mm": 21,
+          "slope_deg": 60
+        },
+        "side": {
+          "mm": 22,
+          "slope_deg": 12
+        },
+        "rear": {
+          "mm": 18,
+          "slope_deg": 20
+        },
+        "roof_mm": 13
+      },
+      "hp": 480,
+      "note": "Invented middle step"
+    },
+    {
+      "id": "hull_3",
+      "name": "Front add-on plates",
+      "tag": "invented",
+      "xp": 60,
+      "fee": 160,
+      "armour": {
+        "front": {
+          "mm": 25,
+          "slope_deg": 60
+        },
+        "side": {
+          "mm": 24,
+          "slope_deg": 12
+        },
+        "rear": {
+          "mm": 18,
+          "slope_deg": 20
+        },
+        "roof_mm": 13
+      },
+      "hp": 530,
+      "note": "The real hull's effective value"
+    }
+  ],
+  "reload_mult": 1.1
 }

@@ -5,7 +5,7 @@
   "nation": "germany",
   "role": "light",
   "tier": 0,
-  "hp": 400,
+  "hp": 360,
   "mobility": {
     "max_fwd_mps": 12.0,
     "max_rev_mps": 5.0,
@@ -57,7 +57,16 @@
           "gun": "kwk38_l55_20",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "slot": "stock",
+          "tag": "real",
+          "ammo": [
+            {
+              "id": "apcr",
+              "xp": 15,
+              "fee": 50
+            }
+          ]
         }
       ],
       "note": "Historical: the Pz II's own 2 cm KwK 30 L/55 (the game gun file also stands for the KwK 38, see data/guns/kwk38_l55_20.json). 10-round magazine, magazine gun in the game. E observe: the proposal's suggestion (a recon tank sees further while it stands still).",
@@ -65,13 +74,14 @@
         "muzzle": {
           "barrel_length_m": 1.58
         }
-      }
+      },
+      "slot": "stock"
     },
     {
       "id": "gun_37",
       "name": "37 mm cannon (fictional fit)",
       "role": "light",
-      "price": 300,
+      "price": 70,
       "stock": false,
       "abilities": {
         "E": "observe"
@@ -81,7 +91,14 @@
           "gun": "kwk36_l45_37",
           "price": 0,
           "stock": true,
-          "requires": null
+          "requires": null,
+          "ammo": [
+            {
+              "id": "apcr",
+              "xp": 15,
+              "fee": 50
+            }
+          ]
         }
       ],
       "labels": [
@@ -95,12 +112,16 @@
       },
       "model": {
         "turret": "f_37"
-      }
+      },
+      "xp": 25,
+      "fee": 70,
+      "slot": "option",
+      "tag": "invented"
     }
   ],
   "armour": {
     "front": {
-      "mm": 35,
+      "mm": 25,
       "slope_deg": 10
     },
     "side": {
@@ -235,7 +256,66 @@
     "historical.model_dims_m",
     "armour",
     "configurations[gun_37].price",
-    "configurations[gun_20].abilities.E"
+    "configurations[gun_20].abilities.E",
+    "hulls",
+    "reload_mult"
   ],
-  "note": "Panzer II Ausf. F, the tier 0 starter light of Germany (ADR 0026 tiers 0-2 round; Q Sprint by role). Researched (Jentz via secondary sources): armour thicknesses, weight, hull length / width / overall height, engine, speed, ammunition, track. Estimated: hull and turret box heights (the overall 2.15 m includes the cupola; hull roof 1.30, turret box 0.62 above the ring), turret box, front lean (the nose plate rises vertically to ~0.8 m, the glacis then leans back to the superstructure front ~0.55 m behind the nose at roof level), gun height, wheel dimensions, turret ring. No scale drawing was measured for this tank (the Ausf. c/A/B/C wardrawings.be sheets are the nearest, angles only). Game values (hp 400 = T0, speed 12.0 m/s for 40 km/h with the light-class boost, accel, turn, traverse x3 real, price 0 = the starter) are first guesses, no balancing. Armour (ADR 0023): one set; front 35 @ 10 = the hull nose, side 15 @ 5, rear 15 @ 10, roof 10. No kits or engines: no historical basis worth a shop line (the Ausf. F had no appliqué or Schürzen programme; the HL 62 TRM was never up-rated). Config gun_37 is fictional (see its note). magazine: the 20 mm autocannon uses the new gun key (data/guns/kwk38_l55_20.json). Shape fit 2026-12-01 (B108 / B129 / B134): hull, turret box, ring and muzzle measured on the drawing-built model (design/models/pz2/README.md); the hull's sloped-end insets are carried over (estimated). Barrel lengths (ring to muzzle) are per configuration where the gun file is shared, else in shape.muzzle."
+  "note": "Panzer II Ausf. F, the tier 0 starter light of Germany (ADR 0026 tiers 0-2 round; Q Sprint by role). Researched (Jentz via secondary sources): armour thicknesses, weight, hull length / width / overall height, engine, speed, ammunition, track. Estimated: hull and turret box heights (the overall 2.15 m includes the cupola; hull roof 1.30, turret box 0.62 above the ring), turret box, front lean (the nose plate rises vertically to ~0.8 m, the glacis then leans back to the superstructure front ~0.55 m behind the nose at roof level), gun height, wheel dimensions, turret ring. No scale drawing was measured for this tank (the Ausf. c/A/B/C wardrawings.be sheets are the nearest, angles only). Game values (hp 400 = T0, speed 12.0 m/s for 40 km/h with the light-class boost, accel, turn, traverse x3 real, price 0 = the starter) are first guesses, no balancing. Armour (ADR 0023): one set; front 35 @ 10 = the hull nose, side 15 @ 5, rear 15 @ 10, roof 10. No kits or engines: no historical basis worth a shop line (the Ausf. F had no appliqué or Schürzen programme; the HL 62 TRM was never up-rated). Config gun_37 is fictional (see its note). magazine: the 20 mm autocannon uses the new gun key (data/guns/kwk38_l55_20.json). Shape fit 2026-12-01 (B108 / B129 / B134): hull, turret box, ring and muzzle measured on the drawing-built model (design/models/pz2/README.md); the hull's sloped-end insets are carried over (estimated). Barrel lengths (ring to muzzle) are per configuration where the gun file is shared, else in shape.muzzle.",
+  "hulls": [
+    {
+      "id": "hull_1",
+      "name": "Early hull (Ausf. C)",
+      "tag": "real",
+      "note": "Rounded nose, 15 mm plates; game value above the real plate"
+    },
+    {
+      "id": "hull_2",
+      "name": "Bolted 20 mm plates",
+      "tag": "real",
+      "xp": 15,
+      "fee": 50,
+      "armour": {
+        "front": {
+          "mm": 34,
+          "slope_deg": 10
+        },
+        "side": {
+          "mm": 15,
+          "slope_deg": 5
+        },
+        "rear": {
+          "mm": 15,
+          "slope_deg": 10
+        },
+        "roof_mm": 10
+      },
+      "hp": 400,
+      "note": "The 1940 retrofit; about the same front as the Ausf. F"
+    },
+    {
+      "id": "hull_3",
+      "name": "Extra plates on the Ausf. F",
+      "tag": "invented",
+      "xp": 25,
+      "fee": 70,
+      "armour": {
+        "front": {
+          "mm": 44,
+          "slope_deg": 10
+        },
+        "side": {
+          "mm": 20,
+          "slope_deg": 5
+        },
+        "rear": {
+          "mm": 15,
+          "slope_deg": 10
+        },
+        "roof_mm": 10
+      },
+      "hp": 440,
+      "note": "Invented, modelled on the 1940 retrofit"
+    }
+  ],
+  "reload_mult": 1.1
 }

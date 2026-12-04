@@ -125,9 +125,9 @@ func test_footer_says_the_price_this_tank_pays_and_what_it_uses() -> void:
 	inv = Shop.inventory(m.state, t)
 	assert_eq(ShopModel.item_line(_offer(m, "sandbags"), 2000, texts, reasons, inv), "in slot 1", "a held part says where it is")
 	var kit := _offer(m, "assault_kit")
-	assert_eq(ShopModel.item_line(kit, 2000, texts, reasons, inv), "650 gold, uses sandbags", "recipe 300 + the missing 350")
+	assert_eq(ShopModel.item_line(kit, 2000, texts, reasons, inv), "650 gold, uses Sandbags", "recipe 300 + the missing 350")
 	assert_eq(kit["full_price"], 1000)
-	assert_true(ShopModel.item_tip(kit, texts, inv).contains("Uses sandbags"), ShopModel.item_tip(kit, texts, inv))
+	assert_true(ShopModel.item_tip(kit, texts, inv).contains("Uses Sandbags"), ShopModel.item_tip(kit, texts, inv))
 	assert_true(ShopModel.item_tip(kit, texts, inv).contains("1000"), "the tip names the full price")
 	_buy(m, "track_links")
 	t.econ.gold = 2000
@@ -149,7 +149,7 @@ func test_footer_for_levels_a_higher_level_and_a_full_inventory() -> void:
 	assert_eq(ShopModel.item_line(_offer(m, "spall_liners"), 5000, texts, reasons, inv), "higher level owned")
 	assert_eq(ShopModel.item_state(_offer(m, "spall_liners")), ShopModel.HIGHER)
 	assert_eq(ShopModel.item_line(_offer(m, "spall_liners_2"), 5000, texts, reasons, inv), "in slot 1", "level 2 took the slot of level 1")
-	assert_eq(ShopModel.item_line(_offer(m, "spall_liners_3"), 5000, texts, reasons, inv), "1000 gold, uses spall_liners_2")
+	assert_eq(ShopModel.item_line(_offer(m, "spall_liners_3"), 5000, texts, reasons, inv), "1000 gold, uses Spall liners II")
 	var full := ["sandbags", "extra_plating", "capped_shot", "bursting_charge", "ready_rack"]
 	for id in full:
 		_buy(m, id)
@@ -180,11 +180,14 @@ func test_sections_group_recipes_parts_chain_and_consumables() -> void:
 	var secs := ShopModel.item_sections(Shop.item_offers(m.state, _db, m.state.tanks[0]), _cfg)
 	assert_eq(secs.map(func(s: Dictionary) -> String: return s["id"]), ["recipes", "parts", "chains", "consumables"])
 	var recipes: Array = secs[0]["rows"]
-	assert_eq(recipes.size(), 3, "one row per combined item")
-	assert_eq(_ids(recipes[0]), ["sandbags", "<plus>", "track_links", "<to>", "assault_kit", "<to>", "assault_kit_2"])
-	assert_eq(_ids(recipes[1]), ["hardened_cores", "<plus>", "hot_loads", "<to>", "tank_hunter_rounds", "<to>", "tank_hunter_rounds_2"])
-	assert_eq(_ids(recipes[2])[4], "tuned_running_gear")
-	assert_eq(_ids((secs[1]["rows"] as Array)[0]), ["extra_plating", "reinforced_hull", "capped_shot", "bursting_charge", "ready_rack"],
+	assert_eq(recipes.size(), 5, "one row per combined item")
+	var by_result: Dictionary = {}
+	for row: Array in recipes:
+		by_result[_ids(row)[4]] = _ids(row)
+	assert_eq(by_result["assault_kit"], ["sandbags", "<plus>", "track_links", "<to>", "assault_kit", "<to>", "assault_kit_2"])
+	assert_eq(by_result["tank_hunter_rounds"], ["hardened_cores", "<plus>", "hot_loads", "<to>", "tank_hunter_rounds", "<to>", "tank_hunter_rounds_2"])
+	assert_true(by_result.has("tuned_running_gear") and by_result.has("hardened_steel") and by_result.has("gun_crew_drill"))
+	assert_eq(_ids((secs[1]["rows"] as Array)[0]), ["reinforced_hull", "capped_shot", "bursting_charge"],
 			"the parts that belong to no recipe, by stat order")
 	assert_eq(_ids((secs[2]["rows"] as Array)[0]), ["spall_liners", "<to>", "spall_liners_2", "<to>", "spall_liners_3"])
 	assert_eq(_ids((secs[3]["rows"] as Array)[0]), ["binoculars", "repair_kit"], "in the order of the offers (by id)")
@@ -238,7 +241,7 @@ func test_panel_shows_each_item_once_with_effect_price_and_state() -> void:
 	var cells: Array = p._item_rows["sandbags"]
 	assert_eq(cells.size(), 1, "a part of one recipe shows once")
 	var c: Dictionary = cells[0]
-	assert_eq((c["name"] as Label).text, "sandbags")
+	assert_eq((c["name"] as Label).text, "Sandbags")
 	assert_eq((c["effect"] as Label).text, "+60 HP")
 	assert_eq((c["foot"] as Label).text, "350 gold")
 	assert_false((c["button"] as Button).disabled)
@@ -258,7 +261,7 @@ func test_panel_marks_the_parts_you_hold_and_prices_the_recipe_by_them() -> void
 	assert_eq((held["foot"] as Label).text, "in slot 1")
 	assert_true((held["button"] as Button).disabled, "a carried passive item cannot be bought twice")
 	var kit: Dictionary = (p._item_rows["assault_kit"] as Array)[0]
-	assert_eq((kit["foot"] as Label).text, "650 gold, uses sandbags")
+	assert_eq((kit["foot"] as Label).text, "650 gold, uses Sandbags")
 	assert_false((kit["button"] as Button).disabled, "700 gold pays the 650")
 	var lvl: Dictionary = (p._item_rows["assault_kit_2"] as Array)[0]
 	assert_true((lvl["button"] as Button).disabled, "level 2 needs the kit and 900 more")
@@ -275,7 +278,7 @@ func test_panel_clicks_buy_and_sell_through_one_action() -> void:
 	((p._inv_rows[0])["button"] as Button).pressed.emit()
 	assert_eq(got, [["buy_item", "", "sandbags", -1], ["sell_item", "", "", 0]])
 	var inv: Dictionary = p._inv_rows[0]
-	assert_eq((inv["name"] as Label).text, "[1] capped_shot")
+	assert_eq((inv["name"] as Label).text, "[1] Capped shot")
 	assert_eq((inv["effect"] as Label).text, "+8 mm pen")
 	assert_eq((inv["foot"] as Label).text, "Sell 175 gold", "half of 350")
 	assert_false((inv["button"] as Button).disabled)
@@ -294,7 +297,7 @@ func test_panel_follows_a_purchase_in_place() -> void:
 	p._refresh_now()
 	assert_eq((p._item_rows["track_links"] as Array)[0]["button"], before, "the controls are kept (a rebuild would lose a click)")
 	assert_eq(((p._item_rows["track_links"] as Array)[0]["foot"] as Label).text, "in slot 1")
-	assert_eq((p._inv_rows[0]["name"] as Label).text, "[1] track_links")
+	assert_eq((p._inv_rows[0]["name"] as Label).text, "[1] Spare track links")
 
 
 func test_panel_shows_a_level_chain_after_buying_the_lower_level() -> void:
@@ -304,7 +307,7 @@ func test_panel_shows_a_level_chain_after_buying_the_lower_level() -> void:
 	assert_eq(((p._item_rows["spall_liners"] as Array)[0]["foot"] as Label).text, "in slot 1")
 	var two: Dictionary = (p._item_rows["spall_liners_2"] as Array)[0]
 	assert_eq((two["effect"] as Label).text, "-20 % damage taken")
-	assert_eq((two["foot"] as Label).text, "700 gold, uses spall_liners", "the level price, the lower level is eaten")
+	assert_eq((two["foot"] as Label).text, "700 gold, uses Spall liners", "the level price, the lower level is eaten")
 
 
 # --- the numbers the HUD shows ------------------------------------------------------------------------------------------------------

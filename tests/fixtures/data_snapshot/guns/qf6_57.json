@@ -2,10 +2,10 @@
   "id": "qf6_57",
   "name": "Ordnance QF 6-pdr (57 mm) Mk III tank gun",
   "caliber_mm": 57,
-  "reload_s": 3.6,
+  "reload_s": 3.3,
   "shell_speed_mps": 250,
   "max_range_m": 50,
-  "damage": 85,
+  "damage": 90,
   "arcing": false,
   "max_elevation_deg": 20,
   "min_elevation_deg": -10,
@@ -18,7 +18,7 @@
   },
   "ammo": {
     "ap": {
-      "pen_mm": 100,
+      "pen_mm": 75,
       "pen_mm_table_ref": {
         "0": 105,
         "50": 94,
@@ -26,7 +26,15 @@
         "150": 70,
         "200": 61
       },
-      "damage_mult": 1.0
+      "damage_mult": 1.0,
+      "note": "pen_mm_table_ref is the pre-overhaul reference table (about 100 at 25 m); the game pen_mm 75 is the progression overhaul draft's value, flat (ADR 0045)."
+    },
+    "apds": {
+      "kind": "ap",
+      "name": "Discarding sabot",
+      "tag": "real",
+      "pen_mm": 120,
+      "damage_mult": 0.833
     }
   },
   "historical": {
@@ -99,7 +107,9 @@
     "ammo.ap.damage_mult",
     "historical.reload_s",
     "historical.pen_mm_by_m",
-    "ammo.ap.pen_mm"
+    "ammo.ap.pen_mm",
+    "ammo.apds.pen_mm",
+    "ammo.apds.damage_mult"
   ],
-  "note": "Stock gun of the Crusader III (family crusader, configuration gun_57). The brief named the Mk V; the Crusader III really carried the Mk III (L/43), so the historical block is the Mk III (792-853 m/s) and the Mk V figures are in the muzzle_velocity_note. One game ammo: the uncapped / capped AP as a single 'ap' row (APDS, APCR and HE not modelled). The game table is the plain 30 deg conversion (x1.155) of the interpolated row, rounded: 105 / 94 / 82 / 70 / 61 at game 0 / 50 / 100 / 150 / 200 m; no balancing boost. The 75 mm M3 table (92 / 84 / 76 / 69 / 62) carries the balancer's +12 % so the 6-pdr is stronger up close and equal at 150-200 m. Damage 85, reload 3.6 s (real 10-12 rpm, loaded by the commander), a tighter moving spread (British tanks fired on the move with a shoulder-controlled gun; E quick_lay is the Crusader's trait). barrel_length_m 2.9 = ring-to-muzzle on the Crusader III (hull nose 2.99 m ahead of the hull centre, turret pivot +0.25, muzzle about 0.15 m past the nose): estimated. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim)."
+  "note": "Upgrade gun of the Crusader (configuration gun_57; the Mk III, its stock is the 2-pdr) and of the Matilda II (the trial turret), an option on the Churchill. The brief named the Mk V; the Crusader III really carried the Mk III (L/43), so the historical block is the Mk III (792-853 m/s) and the Mk V figures are in the muzzle_velocity_note. Default round: the uncapped / capped AP as the 'ap' row; the discarding sabot is the unlockable round `apds` (HE not modelled). The old reference table is the plain 30 deg conversion (x1.155) of the interpolated row, rounded: 105 / 94 / 82 / 70 / 61 at game 0 / 50 / 100 / 150 / 200 m (the game pen_mm is the draft's flat 75). The 75 mm M3 table (92 / 84 / 76 / 69 / 62) carries the balancer's +12 % so the 6-pdr is stronger up close and equal at 150-200 m. Damage 90, reload 3.3 s (the progression overhaul draft, they were 85 / 3.6; real 10-12 rpm, loaded by the commander), a tighter moving spread (British tanks fired on the move with a shoulder-controlled gun; E quick_lay is the Crusader's trait). barrel_length_m 2.9 = ring-to-muzzle on the Crusader III (hull nose 2.99 m ahead of the hull centre, turret pivot +0.25, muzzle about 0.15 m past the nose): estimated. ADR 0045 (2026-12-01, game scale): max_range_m is by class (long guns 50, standard 45, short / howitzers 40, autocannons and MGs 35 m, estimated); ammo.*.pen_mm is ONE number per ammo, flat over distance (the old table at 25 m, rounded), the old distance table is kept as ammo.*.pen_mm_table_ref (reference, unused by the sim). Progression overhaul draft numbers (design/specs/progression_overhaul.md), converted by tools/progression_convert.py. Current values (progression overhaul draft, 2026-12-03): damage 90, reload 3.3 s, default round ap; rounds: ap pen 75, apds pen 120 x0.833. Damage, reload and pen quoted earlier in this note are the pre-overhaul values (history)."
 }
