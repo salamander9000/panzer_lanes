@@ -609,13 +609,13 @@ Decisions: [ADR 0036](../decisions/0036-match-economy-and-shop.md). Code `sim/ec
 - **Ownership**: `econ.owned[family]` (`OwnedFamily`: `configs`, `guns`, `kits`, `engines`, `last` loadout); the setup tank and loadout
   are owned at tick 0. No refunds.
 - **Shop commands** (`TankCommand.shop_action` / `shop_kind` / `shop_id` / `shop_slot`, one per tick): `buy_tank` (side roster, built,
-  tier unlocked by `tier_unlock_min`, gold, cap; stock, full hp), `switch_tank` (owned family, its last loadout), `buy_upgrade` kind
+  gold, cap; stock, full hp; tier timers were removed by `cleanup-old-paths`), `switch_tank` (owned family, its last loadout), `buy_upgrade` kind
   `configuration` / `gun` / `kit` / `engine` (buying equips it), `equip_config` / `equip_gun` / `equip_kit` (`""` = none) /
   `equip_engine` (free, owned), `buy_item` (free slot or stack below `max_stack`), `sell_item` (the whole stack, floor(price x `sell_frac`) each).
   Progression overhaul (part A): `buy_upgrade` of an entry with `xp` costs tank XP + a gold fee (reason `xp`), `sell_tank` sells an owned,
   not active family; see [progression_overhaul](progression_overhaul.md#steps-1b-1d-tu-sim-2026-12-03).
   All need match mode, a living tank, within `shop_radius_m` of the own HQ objective. Refusal reasons, checked in this order: `not_match`, `dead`,
-  `out_of_range`, `unknown`, `wrong_side`, `planned`, `owned` (also already equipped), `not_owned`, `tier_locked`, `gold`, `cap`, `requires`,
+  `out_of_range`, `unknown`, `wrong_side`, `planned`, `owned` (also already equipped), `not_owned`, `gold`, `cap`, `requires`,
   `slots_full`, `empty_slot`. Swaps keep the hp fraction (at least 1 hp); the new def has a loaded gun and full magazine; cooldowns and
   statuses carry over; the gun is reloaded / the magazine refilled only when the family or gun changes (no free reload by
   toggling a kit), `equip_config` restores the configuration's last owned gun (`OwnedFamily.config_gun`), a swap that changes max hp
@@ -625,7 +625,7 @@ Decisions: [ADR 0036](../decisions/0036-match-economy-and-shop.md). Code `sim/ec
   configuration role of the other tanks of the team (dead too); light / medium below `free_below_tier` are neither counted nor checked.
 - **Queries** (pure, for the panel and match bots): `Shop.check` (the same reason), `Shop.price`, `Shop.tank_offers` / `tank_grid`,
   `Shop.upgrade_offers`, `Shop.item_offers`, `Shop.inventory`, `Shop.cap_ok` / `cap_status`, `Shop.in_range`; `Economy.bounty_of`,
-  `worth_of`, `tier_unlocked`, `tier_unlock_in_s`; `Items.check`, `Items.cooldown_left_s`, `Items.sight_bonus`.
+  `worth_of`; `Items.check`, `Items.cooldown_left_s`, `Items.sight_bonus`.
 - **Items** (`use_item` = slot): repair kit heals `heal_frac` of max hp in whole hp spread over `duration_s` (`tank_healed` source
   `repair_kit`), refused at full hp, on cooldown or while running; damage or death ends it (`item_ended` reason `hit`). Binoculars are
   passive: below `still_speed_mps` for `still_delay_s` (turning on the spot counts as still) the tank's own sight gets `sight_add_m` until it

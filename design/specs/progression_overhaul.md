@@ -322,7 +322,7 @@ keeps that id for tungsten / HVAP rounds, so the HVAP ability works on every gun
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `tier_unlock_min` | as today | absent or all zeros = no tier timers | optional in the validator; **the sim still needs it until `tu-sim`** (`EconomyRules.from_db` reads it, an empty list locks every tier) |
+| `tier_unlock_min` | as today | absent or all zeros = no tier timers | retired: a validator error since `cleanup-old-paths` (the timer code is gone) |
 | `tank_sell_frac` | 0..1 | absent = tanks cannot be sold | sell an owned, not active, not last tank for `floor(frac x (price + fees paid on it))` |
 | `free_tank_price` | int >= 0 | 0 | the price a tier 0 starter (price 0) counts as for the bounty worth (600); **not** for the sale (a free starter sells for its fees only); fees are already in the data |
 
@@ -1009,6 +1009,8 @@ Sim only again (`sim/tank`, `sim/combat`, `sim/ai`, `sim/economy`, `sim/core/mat
 - **Open**: (1) `Abilities.shop_refusal` does not list hull / ammo (the shop answers them), so a panel must use the offer's `reason`. (2) A tank change keeps nothing but `last` per family: the remembered round of a gun lives in `gun_ammo`.
 
 ### Tier timers off in live data (`timers-off`, 2026-12-03)
+
+(History: the timer code this section describes was removed by `cleanup-old-paths`, [below](#cleanup-of-the-old-paths-cleanup-old-paths-2026-12-04).)
 
 An early piece of `tu-content`, after David's play ("timer for buying tank is still there"). No price, income or other number changed.
 
