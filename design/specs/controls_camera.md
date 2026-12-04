@@ -391,7 +391,11 @@ result wins. No living enemy: all neutral; own tank dead: hidden. The colours ch
 
 **Audio** (`DuelAudio`, `audio.json`): `AudioStreamPlayer3D`s with the listener (`AudioListener3D`) on the own tank, so
 distance falloff is from the player's tank, not the high camera. `shot_fired` -> `fire_<n>` cue by the nearest key of
-`fire_by_caliber_mm` to the gun's `caliber_mm` (75 -> `fire_75` for kwk40 and m3, 88 -> `fire_88`); `shell_hit` -> the result's cue;
+`fire_by_caliber_mm` to the gun's `caliber_mm` (feedback-1204, gun sounds by calibre class: 12.7-20 mm -> `fire_20`, 37-40 mm ->
+`fire_37` (same OGsoundFX clip, 0.9 pitch, its own cue so it can change), 50-81 mm -> `fire_75` (kwk40, m3, 6-pounder, 5 cm), 88 mm and up ->
+`fire_88`; the 8 mm halftrack MG still `fire_75`; wave units and structures use the same map via their weapon calibre). Every shot is its
+own player (no voice cap, no cut-off), so the small-gun clip has a 1.2 s tail and `fire_20` sits at -7 dB for the 0.13 s twin .50; a cue's
+optional `pitch` is honoured by world cues too; `shell_hit` -> the result's cue;
 `shell_expired` reason `obstacle` / `low_cover` -> `wall`, `range` / `bounds` -> `ground`; `tank_destroyed` -> `tank_destroyed`;
 `reload_done` when the own `reload_left_s` crosses to 0 (view-side check each step). Takes picked with a view RNG. Idle and
 drive loops per tank run all the time: equal-power crossfade by speed (`drive_full_speed_frac`), drive pitch

@@ -1308,6 +1308,16 @@ const _VIEW_AUDIO_SCHEMA: Dictionary = {
 	"max_distance_m": "pos",
 	"listener_height_m": "nonneg",
 	"cues": {
+		"fire_20": {
+			"files": "strs",
+			"volume_db": "float",
+			"pitch": "pos",
+		},
+		"fire_37": {
+			"files": "strs",
+			"volume_db": "float",
+			"pitch": "pos",
+		},
 		"fire_75": {
 			"files": "strs",
 			"volume_db": "float",

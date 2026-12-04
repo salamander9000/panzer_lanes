@@ -1,6 +1,6 @@
 # Phase 1 greybox duel audio
 
-30 mono, 48 kHz clips (2.51 MB of audio). One-shots are 16-bit PCM WAV for clean transients and cheap repeat
+31 mono, 48 kHz clips (2.62 MB of audio). One-shots are 16-bit PCM WAV for clean transients and cheap repeat
 playback; the longer engine beds are Vorbis OGG to keep the bank small. Godot import loops only the two engine
 clips, from sample zero; shots import without compression, trim or normalization. These are sound-design
 proxies, not historical recordings of the Sherman, Pz IV or Tiger. No optional loops in this pass.
@@ -16,6 +16,7 @@ Descriptions are inferred from waveforms/spectra and construction, not a listeni
 |---|---|---:|---|---|
 | `gun/fire_75{,_02,_03}.wav` | M3 75 / KwK 40 fire, shot | -4 | Sharp attack and short outdoor echo; three separate reports. | YleArkisto 76 mm field gun, CC BY 4.0 |
 | `gun/fire_88{,_02,_03}.wav` | KwK 36 fire, shot | -4 | Slower, deeper report with a low pulse and longer tail. | YleArkisto 76 mm field gun, CC BY 4.0; synthesized accents |
+| `gun/fire_20.wav` | 12.7-40 mm fire (cues `fire_20`, `fire_37`), shot | -7 (`fire_20`), -5 and pitch 0.9 (`fire_37`) | Hard, dense autocannon report, loud for the first 0.4 s, then a decaying tail; a magazine gun stacks one voice per round. | OGsoundFX Autocannon Shot 1, CC BY 4.0 |
 | `gun/reload_done{,_02}.wav` | Reload completes, shot | -5 | Two close clacks with a firmer second latch. | Nox_Sound metal, CC0 1.0 |
 | `impact/pen{,_02,_03}.wav` | Armour penetration, shot | -5 | Weighty clang with a separate crunch and low thump. | Nox_Sound metal and stone, CC0 1.0; synthesized low accent |
 | `impact/partial{,_02,_03}.wav` | Partial penetration, shot | -6 | Damped metal strike; shorter and less bright than pen. | Nox_Sound metal, CC0 1.0 |
@@ -67,11 +68,35 @@ boundary levels; neither seam stands out by those measures. The 88 has 81–82% 
 partial also has less high-end energy than pen. These are engineering checks, not proof of how the cues read
 on speakers or in the game mix.
 
+## Small guns: fire_20 / fire_37 (2026-12-04)
+
+[OGsoundFX "Autocannon - Shot 1"](https://freesound.org/people/OGsoundFX/sounds/423108/) (Olivier Girardot, CC BY 4.0; credit in
+[CREDITS.md](../../CREDITS.md)) is the sound of the small automatic guns. David's trial picks (2026-12-02): good for 20 mm,
+maybe 37 mm, not 75 mm and up. One file, two cues in `data/view/audio.json`: `fire_20` (12.7 and 20 mm, -7 dB) and `fire_37` (37 and 40 mm, -5 dB, pitch 0.9 so it reads a size bigger; its own cue so the 37 mm can get another sound
+later). 50 mm and up keep `fire_75` / `fire_88` exactly (keys `50`, `75`, `88`; the 8 mm halftrack MG keeps `fire_75`, key `8`).
+Source: the public HQ MP3 preview (51,624 bytes, SHA-256 `85864f1faf289f1a68a83fc8d595af230ac2f01bd33c35074921057391c626fe`),
+cached outside git in `/data/art/cache/cannon_sources/ogsoundfx/`; the lossless original needs a login and was not used.
+
+Processing (`assets/source/audio/build_fire_20.py`): full decode, equal-weight mono mix, constant -2 dB, 48 kHz PCM16, then the
+tail is cut to **1.2 s** with a linear fade over the last 0.4 s (the original is 2.25 s; past 1.2 s it is below -27 dBFS). Why:
+the game starts a new player for every shot (no voice cap, no cut-off), and the Luchs / Pz II / FlaK 43 fire a round every 0.25 s
+and the twin .50 every 0.13 s; the long tail only piled up. No EQ, compression, pitch shift or layers. Output SHA-256
+`668c3e9a317118d9f65552acc7d7de13816b605be090e4150442bfdb1fdb54b7` (57,600 frames, peak -2.2 dBFS), two builds identical.
+
+```bash
+python3 assets/source/audio/build_fire_20.py /data/art/cache/cannon_sources/ogsoundfx/423108_3325582-hq.mp3
+godot --headless --path "$PWD" --import   # the .import sidecar keeps compress/mode=0 like the other shots
+```
+
+Overlap, by simulation (`assets/source/audio/render_small_gun_listen.py`, all voices summed): a 12-round twin .50 burst at 0.13 s
+peaks at -1.9 dBFS at -7 dB cue gain (it would reach +1.1 dBFS, clipping, at -4 dB); a 10-round clip at 0.25 s peaks at -5.6 dBFS.
+Not heard by an agent.
+
 ## Sound picks (David, 2026-12-02)
 
 What David kept from the listening rounds in `/data/panzer_lanes/review/` (`cannon_sources_2026-12-02`,
-`autocannon_trial`, `tank_sounds_2026-12-02`). Not in the game yet; each needs the original file (Freesound login),
-a `CREDITS.md` row and an in-game check before it replaces a cue.
+`autocannon_trial`, `tank_sounds_2026-12-02`). Only the autocannon shot is in the game (fire_20 / fire_37, see above); each other pick needs the original file
+(Freesound login), a `CREDITS.md` row and an in-game check before it replaces a cue.
 
 | Sound | Licence | Use |
 |---|---|---|

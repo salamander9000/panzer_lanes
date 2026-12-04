@@ -6,6 +6,20 @@
   "max_distance_m": 450,
   "listener_height_m": 1.0,
   "cues": {
+    "fire_20": {
+      "files": [
+        "res://assets/audio/gun/fire_20.wav"
+      ],
+      "volume_db": -7,
+      "pitch": 1.0
+    },
+    "fire_37": {
+      "files": [
+        "res://assets/audio/gun/fire_20.wav"
+      ],
+      "volume_db": -5,
+      "pitch": 0.9
+    },
     "fire_75": {
       "files": [
         "res://assets/audio/gun/fire_75.wav",
@@ -126,6 +140,11 @@
     "confirm": {"pen": "hit_confirm_pen", "partial": "hit_confirm_pen", "chip": "hit_confirm", "ricochet": "hit_confirm"}
   },
   "fire_by_caliber_mm": {
+    "8": "fire_75",
+    "12": "fire_20",
+    "20": "fire_20",
+    "37": "fire_37",
+    "50": "fire_75",
     "75": "fire_75",
     "88": "fire_88"
   },
