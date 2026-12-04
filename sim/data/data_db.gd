@@ -723,6 +723,7 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"in_range_color": "color",
 		"out_range_color": "color",
 		"range_text_size": "nonneg",
+		"range_text_size_deployed?": "nonneg",   # B279: the ground-aimed (deployed) reticle text; optional (the frozen snapshot lacks it)
 		"text_dx_px": "float",
 		"text_dy_px": "float",
 		"text_gap_px": "nonneg",
@@ -1215,6 +1216,7 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 			"chip": "nonneg",
 			"ricochet": "nonneg",
 		},
+		"own_hit_source_mult?": {"tank": "nonneg", "unit": "nonneg", "splash?": "nonneg"},
 		"destroyed": "nonneg",
 		"decay_per_s": "pos",
 		"max_offset_m": "nonneg",
@@ -1576,7 +1578,19 @@ const _AI_MATCH_BRAIN: Dictionary = {
 	"view_unit_ticks": "int+",
 	"view_jump_m": "pos",
 	"home_via_m?": "nonneg",
+	# artillery reactions (artillery-match): all optional, a missing arty_near_m / empty arty_hunt_roles = that reaction off; all-or-none, `_check_ai_match`
+	"arty_near_m?": "nonneg",
+	"arty_leave_m?": "pos",
+	"arty_avoid_radius_m?": "pos",
+	"arty_leave_max_s?": "pos",
+	"arty_avoid_s?": "nonneg",
+	"arty_keep_n?": "int+",
+	"arty_hunt_roles?": "strs",
+	"arty_hunt_max_s?": "pos",
+	"arty_hunt_arrive_m?": "pos",
 }
+const _AI_MATCH_ARTY_KEYS: Array[String] = ["arty_near_m", "arty_leave_m", "arty_avoid_radius_m", "arty_leave_max_s", "arty_avoid_s", "arty_keep_n",
+		"arty_hunt_roles", "arty_hunt_max_s", "arty_hunt_arrive_m"]
 const _AI_MATCH_SCHEMA: Dictionary = {
 	"roles_by_slot": "strs",
 	"lane_by_role": "obj",
@@ -4012,6 +4026,7 @@ const ABILITY_EFFECTS: Array[String] = ["buff", "smoke", "ambush", "aura", "prep
 const _ABILITY_PARAMS: Dictionary = {
 	"sprint": {"duration_s": "pos", "fwd_rev_speed_mult": "pos", "accel_mult": "pos", "no_fire?": "bool"},
 	"smoke_screen": {"radius_m": "pos", "form_s": "nonneg", "duration_s": "pos", "offset_m?": "float"},
+	"demolition_shot": {"window_s": "pos", "emplacement_damage_mult": "pos"},   # legacy: only the frozen snapshot (tests/fixtures/data_snapshot) still has it (removed from data/ by arty-match)
 	"brace": {"duration_s": "pos", "partial_damage_mult?": "frac", "ricochet_add?": "frac"},   # either or both (ricochet_add: the live effect; partial_damage_mult: legacy, snapshot data); cross-check in _check_abilities_file
 	"ambush": {"arm_s": "nonneg", "duration_s": "pos", "first_shot_disp_mult": "pos", "needs_stationary?": "bool"},
 	"repair_aura": {"duration_s": "pos", "radius_m": "pos", "heal_frac_s": "pos", "needs_los?": "bool"},
@@ -4023,7 +4038,6 @@ const _ABILITY_PARAMS: Dictionary = {
 	"precision_shot": {"window_s": "pos", "disp_mult": "pos"},
 	"hvap": {"window_s": "pos", "charges": "int+", "ammo": "str"},
 	"smoke_shell": {"range_m": "pos", "radius_m": "pos", "form_s": "nonneg", "duration_s": "pos"},
-	"demolition_shot": {"window_s": "pos", "emplacement_damage_mult": "pos"},
 	"smoke_dischargers": {"radius_m": "pos", "form_s": "nonneg", "duration_s": "pos", "offset_m?": "float"},
 	"fighting_withdrawal": {"duration_s": "pos", "rev_speed_mult": "pos", "rev_accel_mult": "pos"},
 	"steady_advance": {"duration_s": "pos", "moving_disp_mult": "frac", "max_speed_frac": "frac"},
@@ -4459,6 +4473,22 @@ func _check_ai_match(d: Dictionary, rel: String) -> void:
 		for i in (kinds as Array).size():
 			if not valid.has(kinds[i]):
 				_err(rel, "unit_priority[%d]" % i, "unknown unit kind %s (one of %s)" % [_describe(kinds[i]), ", ".join(valid)])
+	var brain: Variant = d.get("brain")
+	if brain is Dictionary:
+		var arty_keys := 0
+		for k in _AI_MATCH_ARTY_KEYS:
+			if (brain as Dictionary).has(k):
+				arty_keys += 1
+		if arty_keys > 0 and arty_keys < _AI_MATCH_ARTY_KEYS.size():
+			_err(rel, "brain", "the arty_* keys come all together (%s): %d of %d present" % [", ".join(_AI_MATCH_ARTY_KEYS), arty_keys, _AI_MATCH_ARTY_KEYS.size()])
+		var hunt_roles: Variant = (brain as Dictionary).get("arty_hunt_roles")
+		if hunt_roles is Array:
+			for i in (hunt_roles as Array).size():
+				if not ROSTER_ROLES.has(hunt_roles[i]):
+					_err(rel, "brain.arty_hunt_roles[%d]" % i, "unknown role %s (one of %s)" % [_describe(hunt_roles[i]), ", ".join(ROSTER_ROLES)])
+		if _is_num((brain as Dictionary).get("arty_near_m")) and _is_num((brain as Dictionary).get("arty_avoid_radius_m")) \
+				and float(brain["arty_avoid_radius_m"]) <= float(brain["arty_near_m"]):
+			_err(rel, "brain.arty_avoid_radius_m", "must be above arty_near_m (a bot that left the spot would still count as shelled)")
 	var levels: Variant = d.get("levels")
 	if levels is Dictionary:
 		for lv: String in levels:

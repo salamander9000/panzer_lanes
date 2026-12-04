@@ -22,7 +22,9 @@ extends RefCounted
 ## `units` (the same, with a wave vehicle or structure in fire range), `fight` (an enemy tank in sight within `fight_m`: the duel brain
 ## drives), `capture` (take the enemy depot), `assault` (kill the enemy bunkers and the HQ once it can be damaged), `defend` (an own depot
 ## is being taken, or the own HQ lost hp), `recall` (going back to heal: to the fountain, at the HQ or the heal point behind it (ADR 0055); to an own depot only while depots heal, ADR 0052), `heal` (holding at the heal
-## spot), `shop` (at the HQ buying), `trip` (on the way to the HQ for a planned purchase), `dead`. Numbers: `data/ai/match.json`; the shop plan:
+## spot), `shop` (at the HQ buying), `trip` (on the way to the HQ for a planned purchase), `hunt` (driving to a revealed deployed enemy gun: the nearest light /
+## medium bot, [ArtyHunts]), `evade` (leaving the spot an enemy artillery shell just hit, [BotArty]; the defend / objective / lane goals then keep out of
+## the circle round it for a while), `dead`. Numbers: `data/ai/match.json`; the shop plan:
 ## `data/ai/builds.json` "shop" ([BotShopper]).
 ##
 ## Deterministic: no random draw of its own beyond the unit gunnery's aim error ([BotUnitGun], a stream seeded from the match seed and
@@ -39,6 +41,10 @@ const HEAL := &"heal"
 const SHOP := &"shop"
 ## On the way to the HQ for a planned purchase (a deliberate shop trip, or a spawn visit before it arrived); `shop` is only at the HQ.
 const TRIP := &"trip"
+## Driving to a revealed deployed enemy gun (artillery, design/specs/artillery.md "Bots").
+const HUNT := &"hunt"
+## Leaving the spot an enemy artillery shell ended near the bot.
+const EVADE := &"evade"
 const DEAD := &"dead"
 ## `DuelBot.RETREAT`: the behaviour label a recall reports to the abilities.
 const RETREAT := &"retreat"
@@ -55,7 +61,7 @@ var seat_id: int = 0
 var role: String = ""
 ## The lane index it plays on (`MatchState.lane_paths[team][lane]`); fixed at the start by its target role.
 var lane: int = 0
-## What the match brain does now: `advance` | `fight` | `units` | `capture` | `assault` | `defend` | `recall` | `heal` | `shop` | `trip` | `dead`.
+## What the match brain does now: `advance` | `fight` | `units` | `capture` | `assault` | `defend` | `recall` | `heal` | `shop` | `trip` | `hunt` | `evade` | `dead`.
 var mode: StringName = ADVANCE
 ## Ticks spent per mode (metrics).
 var mode_ticks: Dictionary = {}
@@ -83,6 +89,9 @@ var goal: Vector2 = Vector2.ZERO
 var items_used: int = 0
 ## Times the stall rule sent it round via the lane path.
 var stalls: int = 0
+## Artillery reactions started: leaves (mode `evade`) and hunts (metrics).
+var arty_leaves: int = 0
+var arty_hunts: int = 0
 ## Optional timing hook for the perf tools (see [member Match.profiler]): `profiler.mark(&"b.<part>")` after each part of the think / post
 ## step. Null = off, no effect on the behaviour.
 var profiler: Object = null:
@@ -134,6 +143,16 @@ var _hq_pos: Vector2 = Vector2.ZERO
 var _enemy_hq_pos: Vector2 = Vector2.ZERO
 var _spawn_pos: Vector2 = Vector2.ZERO
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Artillery (null when `arty_near_m` is off): the shell tracker / keep-out, the shared hunt choice, the leave and the hunt in progress.
+var _arty: BotArty = null
+var _hunts: ArtyHunts = null
+var _leave_on: bool = false
+var _leave_until: int = -1
+var _leave_from: Vector2 = Vector2.ZERO
+var _leave_goal: Vector2 = Vector2.ZERO
+var _hunt_gun: int = -1
+var _hunt_start: int = 0
+var _hunt_pos: Vector2 = Vector2.ZERO
 
 
 func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String, p_use_abilities: bool = true) -> void:
@@ -176,8 +195,12 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String, p_use_abilitie
 	duel.view_cache = _cache
 	_path = state.lane_paths[_team][lane]
 	_last_front = _p.rally_s_m + _p.hold_back_m
-	for k: StringName in [ADVANCE, FIGHT, UNITS, CAPTURE, ASSAULT, DEFEND, RECALL, HEAL, SHOP, TRIP, DEAD]:
+	for k: StringName in [ADVANCE, FIGHT, UNITS, CAPTURE, ASSAULT, DEFEND, RECALL, HEAL, SHOP, TRIP, HUNT, EVADE, DEAD]:
 		mode_ticks[k] = 0
+	_hunts = ArtyHunts.of(state)
+	_hunts.register(p_seat_id)
+	if _p.arty_near_m > 0.0:
+		_arty = BotArty.new(_p, _team)
 	_find_places(state, me)
 	goal = me.pos
 	_next_think = state.tick + (p_seat_id % _p.think_ticks)
@@ -207,6 +230,8 @@ func command_for_tick(m: Match) -> TankCommand:
 	_cache.sync(state)
 	if profiler != null:
 		profiler.mark(&"b.view_sync")
+	if _arty != null and _arty.scan(state, me.pos, tick) > 0:
+		_arm_leave(state, me, tick)
 	if tick >= _next_think:
 		_next_think = tick + _p.think_ticks
 		_think(m, me, tick)
@@ -316,6 +341,7 @@ func _find_places(state: MatchState, me: TankState) -> void:
 func _on_dead() -> void:
 	if not _was_dead:
 		_was_dead = true
+		_arty_reset()
 		_recall_on = false
 		_trip_on = false
 		_visit_on = false
@@ -324,6 +350,7 @@ func _on_dead() -> void:
 
 func _on_spawn(state: MatchState, me: TankState) -> void:
 	_was_dead = false
+	_arty_reset()
 	_recall_on = false
 	_trip_on = false
 	_visit_on = true   # a spawn is an HQ visit: look at the shop first
@@ -346,11 +373,13 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	var visible := _cache.enemies_for(state, seat_id)
 	var near_d := INF
 	var near_pos := Vector2.ZERO
+	var near_id := -1
 	for id in visible:
 		var d := me.pos.distance_to(state.tanks[id].pos)
 		if d < near_d:
 			near_d = d
 			near_pos = state.tanks[id].pos
+			near_id = id
 	if profiler != null:
 		profiler.mark(&"b.think_vision")
 	_update_push(state, tick)
@@ -366,6 +395,8 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	var fighting := tick - _last_fight_tick <= _p.fight_linger_ticks
 	var in_shop := Shop.in_range(state, me)
 	_now = tick
+	if not _p.arty_hunt_roles.is_empty():   # a recall, a shop visit / trip or a fight with another tank than the hunted gun keeps it from being the hunter
+		_hunts.set_busy(seat_id, _recall_on or _visit_on or (fighting and near_id != _hunts.chosen_gun(state, seat_id)))
 	_check_stall(state, me, tick)
 	if profiler != null:
 		profiler.mark(&"b.think_stall")
@@ -398,6 +429,13 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 		mode = FIGHT
 		duel.clear_override()
 		return
+	# 3b. a revealed deployed enemy gun this bot is chosen to hunt (not on a shop trip, like the fight)
+	if not _trip_on:
+		var hunt := _hunt_goal(state, me, tick, hpf)
+		if not hunt.is_empty():
+			mode = HUNT
+			_drive_to(me, hunt["pos"], _p.arty_hunt_arrive_m, float(hunt["face"]), false)
+			return
 	# 4. a planned purchase: go to the HQ (a trip is dropped when the purchase is no longer possible)
 	if _visit_on and _trip_on and not in_shop and not shopper.trip_ready(state, me):
 		_visit_on = false
@@ -408,17 +446,27 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 		_drive_to(me, _spawn_pos, _p.shop_arrive_m, SimMath.heading_of(near_pos - me.pos) if enemy_close else SimMath.heading_of(_path.dir_at(0.0)),
 				enemy_close)
 		return
-	# 5. defend the own depot / HQ
+	# 4b. an enemy artillery shell ended near: leave the spot (after the trip drive: that one moves away from the front anyway)
+	if _leave_on:
+		if tick >= _leave_until or me.pos.distance_to(_leave_from) > _p.arty_avoid_radius_m:
+			_leave_on = false
+		else:
+			if mode != EVADE:
+				arty_leaves += 1
+			mode = EVADE
+			_drive_to(me, _leave_goal, _p.goal_arrive_m, SimMath.heading_of(_leave_goal - me.pos), false)
+			return
+	# 5. defend the own depot / HQ (the goals of 5-7 keep out of the circle round a recent artillery impact)
 	var defend := _defend_goal(state, me, tick)
 	if not defend.is_empty():
 		mode = DEFEND
-		_drive_to(me, defend["pos"], _p.goal_arrive_m, float(defend["face"]), false)
+		_drive_to(me, _avoid(me, defend["pos"]), _p.goal_arrive_m, float(defend["face"]), false)
 		return
 	# 6. objectives: the enemy depot, then its bunkers and HQ
 	var obj := _objective_goal(state, me)
 	if not obj.is_empty():
 		mode = obj["mode"]
-		_drive_to(me, obj["pos"], _p.goal_arrive_m, float(obj["face"]), false)
+		_drive_to(me, _avoid(me, obj["pos"]), _p.goal_arrive_m, float(obj["face"]), false)
 		return
 	# 7. follow the waves on the lane
 	var lane_goal := _lane_goal(state, me, tick)
@@ -433,7 +481,74 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 			pos = me.pos + (me.pos - ut.pos).normalized() * _p.unit_backoff_m
 			keep_front = true
 		face = SimMath.heading_of(ut.pos - me.pos)
-	_drive_to(me, pos, _p.goal_arrive_m, face, keep_front)
+	_drive_to(me, _avoid(me, pos), _p.goal_arrive_m, face, keep_front)
+
+
+# --- artillery -------------------------------------------------------------------------------------------------------
+
+## A shell of the enemy artillery ended within `arty_near_m`: leave the spot (the think starts it unless the bot is fighting / recalling / shopping; a
+## leave not started within `arty_leave_max_s` lapses).
+func _arm_leave(state: MatchState, me: TankState, tick: int) -> void:
+	_leave_from = _arty.last_impact
+	var g := _arty.leave_goal(me.pos, _leave_from, _path, _lateral, _p.stall_sample_m)
+	_leave_goal = g.clamp(state.map.bounds_min + Vector2.ONE * _p.goal_arrive_m, state.map.bounds_max - Vector2.ONE * _p.goal_arrive_m)
+	_leave_on = true
+	_leave_until = tick + _p.arty_leave_max_ticks
+
+
+## [param pos] with the keep-out of the recent artillery impacts applied (the goal of defend, objectives and the lane; never of recall, heal or shop).
+func _avoid(me: TankState, pos: Vector2) -> Vector2:
+	return _arty.avoid(me.pos, _now, pos, _p.goal_arrive_m) if _arty != null else pos
+
+
+func _arty_reset() -> void:
+	if _hunts != null:
+		_hunts.set_busy(seat_id, false)
+	if _arty != null:
+		_arty.clear()
+	_leave_on = false
+	_hunt_gun = -1
+
+
+## `{pos, face}` while this bot hunts a revealed deployed enemy gun, `{}` otherwise. The choice is [ArtyHunts]'s; the hunt starts when the gun is
+## in the team's view (revealed) and ends on the gun's death or a seen un-deploy, `arty_hunt_max_s`, arriving within `arty_hunt_arrive_m` of the last
+## position without seeing the gun, a hp fraction under the recall fraction, or another bot being chosen after a new reveal.
+func _hunt_goal(state: MatchState, me: TankState, tick: int, hpf: float) -> Dictionary:
+	if _p.arty_hunt_roles.is_empty():
+		return {}
+	var view := _cache.team_enemies(state, _team)
+	var revealed := false
+	for id in view:
+		var g := state.tanks[id]
+		if Vision.is_revealed(state, g) and Abilities.is_deployed(g):
+			revealed = true
+			break
+	if not revealed and _hunt_gun < 0:
+		return {}
+	if revealed:
+		_hunts.refresh(state, _cache, _team, _p.arty_hunt_roles, _p.recall_hp_frac)
+	var chosen := _hunts.chosen_gun(state, seat_id)
+	if _hunt_gun >= 0 and chosen != _hunt_gun:
+		_hunt_gun = -1   # another bot was chosen (a new reveal), or this one was released
+	if _hunt_gun < 0:
+		if chosen < 0 or not view.has(chosen) or not Vision.is_revealed(state, state.tanks[chosen]) or not Abilities.is_deployed(state.tanks[chosen]):
+			return {}
+		_hunt_gun = chosen
+		_hunt_start = tick
+		_hunt_pos = state.tanks[chosen].pos
+		arty_hunts += 1
+	var gun := state.tanks[_hunt_gun]
+	var seen := view.has(_hunt_gun)
+	if seen:
+		_hunt_pos = gun.pos
+	var over := not gun.alive or (seen and not Abilities.is_deployed(gun)) or hpf < _p.recall_hp_frac
+	var gave_up := tick - _hunt_start >= _p.arty_hunt_max_ticks or (not seen and me.pos.distance_to(_hunt_pos) <= _p.arty_hunt_arrive_m)
+	if over or gave_up:
+		if gave_up and not over:
+			_hunts.give_up(gun, seat_id)
+		_hunt_gun = -1
+		return {}
+	return {"pos": _hunt_pos, "face": SimMath.heading_of(_hunt_pos - me.pos)}
 
 
 ## The recall step of a think: returns true when it set the mode and the movement this think.

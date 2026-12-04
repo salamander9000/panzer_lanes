@@ -68,7 +68,9 @@ var hq_points: Array[Vector2] = [Vector2.INF, Vector2.INF]
 ## fountain is at the HQ with `fountain.radius_m`). Same kind of cache as `hq_points`: setup, not state, not hashed.
 var fountain_points: Array[Vector2] = [Vector2.INF, Vector2.INF]
 var heal_point_radii: Array[float] = [0.0, 0.0]
-## Scratch of the bots (not state, not hashed, read by no rule): the per-tick team-view cache of the match bots ([BotViewCache]).
+## Scratch of the bots (not state, not hashed, read by no rule, one per match): the per-tick team-view cache of the match bots ([BotViewCache]) and
+## the bots' shared artillery decisions ([ArtyHunts]: which seats are bots, who hunts which gun). The latter is decision state the bots read from each
+## other, still deterministic (written in the fixed bot call order); a rule never reads it.
 var bot_scratch: Dictionary = {}
 
 

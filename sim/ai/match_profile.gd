@@ -90,6 +90,20 @@ var stall_spawn_m: float = 0.0
 var view_enemy_ticks: int = 1
 var view_unit_ticks: int = 1
 var view_jump_m: float = 0.0
+# artillery reactions (optional keys: absent = inert; the defaults below are the "off" values, not tuning)
+## An enemy ground-aimed shell ending within this (m) of the bot makes it leave; 0 = no leave / keep-out reaction.
+var arty_near_m: float = 0.0
+var arty_leave_m: float = 0.0
+## The keep-out circle (m) round an impact and the distance from it at which a leave ends.
+var arty_avoid_radius_m: float = 0.0
+var arty_leave_max_ticks: int = 0
+var arty_avoid_ticks: int = 0
+## How many of the newest impacts are remembered.
+var arty_keep_n: int = 1
+## Tank roles that hunt a revealed deployed gun; empty = no hunting.
+var arty_hunt_roles: PackedStringArray = PackedStringArray()
+var arty_hunt_max_ticks: int = 0
+var arty_hunt_arrive_m: float = 0.0
 
 
 ## The profile of [param level] from [param d] (`db.ai("match")`), [param tick_hz] turns seconds into ticks. Invalid (with `errors`) when
@@ -190,6 +204,16 @@ static func from_dict(d: Dictionary, p_level: String, tick_hz: int) -> MatchProf
 	p.view_enemy_ticks = maxi(int(b["view_enemy_ticks"]), 1)
 	p.view_unit_ticks = maxi(int(b["view_unit_ticks"]), 1)
 	p.view_jump_m = float(b["view_jump_m"])
+	p.arty_near_m = float(b.get("arty_near_m", 0.0))
+	p.arty_leave_m = float(b.get("arty_leave_m", 0.0))
+	p.arty_avoid_radius_m = float(b.get("arty_avoid_radius_m", 0.0))
+	p.arty_leave_max_ticks = roundi(float(b.get("arty_leave_max_s", 0.0)) * hz)
+	p.arty_avoid_ticks = roundi(float(b.get("arty_avoid_s", 0.0)) * hz)
+	p.arty_keep_n = maxi(int(b.get("arty_keep_n", 1)), 1)
+	for r: Variant in b.get("arty_hunt_roles", []):
+		p.arty_hunt_roles.append(str(r))
+	p.arty_hunt_max_ticks = roundi(float(b.get("arty_hunt_max_s", 0.0)) * hz)
+	p.arty_hunt_arrive_m = float(b.get("arty_hunt_arrive_m", 0.0))
 	p.valid = true
 	return p
 

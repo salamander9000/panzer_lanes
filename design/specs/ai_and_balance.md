@@ -605,6 +605,15 @@ var cmd: TankCommand = bot.command_for_tick(match)          # once per tick befo
   fewer / weaker HQ bunkers or a smaller HQ (hp 3000 is about 40 hits while a bunker kills a tank in 5), the HQ in range of a shell from the depot ring, an HQ gate that
   does not need the depot to be held for minutes (the depot flips back in 20-120 s). The 5v2 controlled push still ends the match (HQ down at 14:25).
 
+### Match bots and artillery (`arty-match`, 2026-12-04)
+
+Two match-brain modes react to deployed guns (they still never deploy): **`evade`** (an enemy ground-aimed shell landed
+within `brain.arty_near_m` and the bot is not fighting: it leaves `arty_leave_m` along its lane toward home and keeps its
+goals out of the impact circle for `arty_avoid_s`) and **`hunt`** (the nearest light or medium bot of the team drives to a
+revealed deployed gun, one hunter per gun). Order: recall > shop visit > trip start > FIGHT > hunt > trip drive > evade >
+defend > objectives > advance. Rules, keys and limits: [artillery As built step 2](artillery.md#step-2-arty-match-2026-12-04).
+The keys are absent from the frozen snapshot, so its hashes do not move.
+
 ### Skirmish bots (ADR 0043, `sim/ai/skirmish_bot.gd`, `data/ai/skirmish.json`)
 
 [`SkirmishBot`](../../sim/ai/skirmish_bot.gd) is the duel brain plus the minimum team behaviour, no lanes, waves or shop. `MatchBot` hands a seat to it when the
