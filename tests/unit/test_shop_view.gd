@@ -56,8 +56,6 @@ func test_reason_texts_come_from_the_data_and_fill_their_numbers() -> void:
 	assert_eq(ShopModel.reason_text("", r), "")
 	assert_eq(ShopModel.reason_text("cap", r), "role full")
 	assert_eq(ShopModel.reason_text("planned", r), "later")
-	assert_eq(ShopModel.reason_text("tier_locked", r, {"unlock_in_s": 125.2}), "unlocks in 2:06", "rounded up like a countdown")
-	assert_eq(ShopModel.reason_text("tier_locked", r, {"unlock_in_s": 0.0}), "unlocks in 0:00")
 	assert_eq(ShopModel.reason_text("gold", r, {"need_gold": 120}), "need 120 more")
 	assert_eq(ShopModel.reason_text("gold", r, {"need_gold": -5}), "need 0 more", "never negative")
 	assert_eq(ShopModel.reason_text("requires", r, {"requires_name": "L/43"}), "needs L/43")
@@ -73,7 +71,6 @@ func test_button_lines_for_each_state() -> void:
 	assert_eq(ShopModel.line_for({"owned": true, "reason": "", "price": 0, "equipped": false}, 0, lines, r), "owned")
 	assert_eq(ShopModel.line_for({"owned": false, "reason": "", "price": 300}, 500, lines, r), "300 gold")
 	assert_eq(ShopModel.line_for({"owned": false, "reason": "gold", "price": 300}, 180, lines, r), "need 120 more")
-	assert_eq(ShopModel.line_for({"owned": false, "reason": "tier_locked", "price": 800, "unlock_in_s": 60.0}, 900, lines, r), "800 - unlocks in 1:00")
 	assert_eq(ShopModel.line_for({"owned": false, "reason": "cap", "price": 800}, 900, lines, r), "800 - role full")
 	assert_eq(ShopModel.line_for({"planned": true, "reason": "planned", "price": -1}, 900, lines, r), "later")
 	assert_eq(ShopModel.line_for({"owned": false, "reason": "requires", "price": 100, "equipped": false}, 900, lines, r, {"requires_name": "Gun A"}), "needs Gun A")
@@ -93,7 +90,7 @@ func test_grid_rows_have_six_tiers_and_every_role_column() -> void:
 				assert_eq(c["role"], o["role"], "the family sits in the column of its role")
 	assert_true(found, "the tier 0 family of the own side is in row 0")
 	# an offer whose role has no column is kept in the first column
-	var odd: Array[Dictionary] = [{"light": [], "medium": [], "heavy": [], "td": [], "support": [], "": [{"family": "x", "unlock_in_s": 0.0}]}]
+	var odd: Array[Dictionary] = [{"light": [], "medium": [], "heavy": [], "td": [], "support": [], "": [{"family": "x"}]}]
 	var r2 := ShopModel.grid_rows(odd, Shop.ROLES)
 	assert_eq(((r2[0]["cells"] as Array)[0]["offers"] as Array).size(), 1)
 
@@ -150,13 +147,6 @@ func test_popups_age_out_by_their_kind() -> void:
 	assert_eq(list[0]["reason"], "depot")
 	ShopModel.age_popups(list, float(cfg["line_s"]), cfg)
 	assert_true(list.is_empty())
-
-
-func test_newly_unlocked_tiers() -> void:
-	assert_eq(ShopModel.newly_unlocked([true, false, false], [true, true, false]), [1])
-	assert_eq(ShopModel.newly_unlocked([true, false, false], [true, false, false]), [])
-	assert_eq(ShopModel.newly_unlocked([], [true, true]), [0, 1], "no earlier state: every unlocked tier is new")
-	assert_eq(ShopModel.newly_unlocked([true, true, false], [true, true, true, true]), [2, 3])
 
 
 # --- the start pick ----------------------------------------------------------------------------------------------------
@@ -390,7 +380,7 @@ func test_gold_events_make_popups_and_a_refusal_a_toast() -> void:
 		SimEvent.new(5, &"gold", {"tank": 0, "amount": 10, "reason": "depot", "gold": 300, "pos": [1.0, 2.0]}),
 		SimEvent.new(5, &"gold", {"tank": 1, "amount": 99, "reason": "depot", "gold": 300, "pos": [1.0, 2.0]}),
 		SimEvent.new(5, &"gold", {"tank": 0, "amount": 30, "reason": "wave", "gold": 330, "pos": [3.0, 4.0]}),
-		SimEvent.new(5, &"shop_refused", {"tank": 0, "action": "buy_tank", "kind": "", "id": "pz3", "reason": "tier_locked"}),
+		SimEvent.new(5, &"shop_refused", {"tank": 0, "action": "buy_tank", "kind": "", "id": "pz3", "reason": "cap"}),
 		SimEvent.new(5, &"item_refused", {"tank": 0, "slot": 3, "reason": "empty_slot"}),
 	]
 	hud.on_step(ev)
@@ -398,27 +388,24 @@ func test_gold_events_make_popups_and_a_refusal_a_toast() -> void:
 	cluster.on_step(ev)   # the Hud hands the same events to the cluster: its gold line takes the non-wave gold
 	assert_eq(cluster._lines.size(), 1, "only the own tank's gold, and not the wave gold (that floats in the world)")
 	assert_eq(hud._world.size(), 1)
-	assert_eq(toasts, ["That tier is still locked"], "an empty slot makes no toast")
+	assert_eq(toasts, ["Team is full in that role"], "an empty slot makes no toast")
 
 
-func test_without_tier_timers_no_tier_notice_and_no_tier_countdown() -> void:
+func test_tier_rows_show_only_the_tier() -> void:
 	var duel := _fresh_duel()
 	_start_match(duel)
 	var hud: EconomyHud = duel._econ_hud
 	var toasts: Array[String] = []
 	hud.toast_requested.connect(func(t: String) -> void: toasts.append(t))
 	var m: Match = duel._match
-	assert_false(m.state.economy.tier_timers, "live data: no tier_unlock_min (ADR 0050, task timers-off)")
 	hud.on_step([] as Array[SimEvent])
 	m.state.tick = 30 * 60 * 20
 	hud.on_step([] as Array[SimEvent])
-	assert_eq(toasts, [] as Array[String], "every tier is open from the start: no 'Tier N unlocked'")
-	for tier in 6:
-		assert_true(Economy.tier_unlocked(m.state, tier), "tier %d open at once" % tier)
+	assert_eq(toasts, [] as Array[String], "every tier is open from the start: no tier toast")
 	assert_true(duel._open_shop())
 	assert_eq(duel._shop._tier_labels.size(), 6)
 	for tier in duel._shop._tier_labels.size():
-		assert_eq(duel._shop._tier_labels[tier].text, "Tier %d" % tier, "no 'open' / 'unlocks in' line")
+		assert_eq(duel._shop._tier_labels[tier].text, "Tier %d" % tier, "the tier row names only the tier")
 
 
 func test_bounty_is_added_to_the_kill_feed_line() -> void:

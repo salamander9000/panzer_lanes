@@ -441,10 +441,11 @@ func _economy(mutate: Callable) -> PackedStringArray:
 	return EconomyTestUtil.snapshot_edited_load(func(files: Dictionary) -> void: mutate.call(files["economy.json"]))["errors"]
 
 
-func test_tier_unlock_min_is_optional() -> void:
-	_assert_clean(_economy(func(e: Dictionary) -> void: e.erase("tier_unlock_min")))
-	_assert_error(_economy(func(e: Dictionary) -> void: e["tier_unlock_min"] = [0, 5]), ["economy.json: tier_unlock_min: needs one entry per tier"])
-	_assert_error(_economy(func(e: Dictionary) -> void: e["tier_unlock_min"] = [1, 2, 3, 4, 5, 6]), ["economy.json: tier_unlock_min[0]: tier 0 must be available from minute 0"])
+func test_tier_unlock_min_is_retired() -> void:
+	_assert_clean(_economy(func(e: Dictionary) -> void: pass))
+	var msg := "economy.json: tier_unlock_min: retired (tier timers were removed by the progression overhaul, ADR 0050)"
+	_assert_error(_economy(func(e: Dictionary) -> void: e["tier_unlock_min"] = [0, 0, 0, 0, 0, 0]), [msg])
+	_assert_error(_economy(func(e: Dictionary) -> void: e["tier_unlock_min"] = [0, 5]), [msg])
 
 
 func test_tank_sell_frac_and_free_tank_price() -> void:

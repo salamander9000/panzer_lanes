@@ -4,16 +4,8 @@ extends RefCounted
 ## not hashed. See the files' `note` for every key. [member MatchState.economy] holds it; null = no economy (duel, sandbox, or
 ## a data dir without the two files).
 
-## Number of tiers (0..5) of the tank grid.
-const TIERS: int = 6
-
 var start_gold: int = 0
 var shop_radius_m: float = 0.0
-## Tick at which tier 0..5 can be bought (`tier_unlock_min` x 60 x tick rate). Absent key: [constant TIERS] zeros.
-var tier_unlock_ticks: Array[int] = []
-## True when the data has tier timers: `tier_unlock_min` present with any value above 0. False = every tier can be bought from the
-## start (progression overhaul: the pacing comes from prices and income); [member tier_unlock_ticks] is then not read.
-var tier_timers: bool = false
 ## Fraction of its worth a tank sells for; negative (the key is absent) = tanks cannot be sold.
 var tank_sell_frac: float = -1.0
 ## [member tank_sell_frac] in whole per-mille (the sale value is computed in integers); 0 when tanks cannot be sold.
@@ -70,16 +62,6 @@ static func from_db(p_db: DataDB, p_tick_hz: int, sight_scale: float = 1.0) -> E
 	r.tick_hz = p_tick_hz
 	r.start_gold = int(d["start_gold"])
 	r.shop_radius_m = float(d["shop_radius_m"])
-	if d.get("tier_unlock_min") is Array:
-		for minutes: Variant in d["tier_unlock_min"]:
-			var ticks := roundi(float(minutes) * 60.0 * hz)
-			r.tier_unlock_ticks.append(ticks)
-			if ticks > 0:
-				r.tier_timers = true
-	if not r.tier_timers:
-		r.tier_unlock_ticks.clear()
-		for i in TIERS:
-			r.tier_unlock_ticks.append(0)
 	r.tank_sell_frac = float(d.get("tank_sell_frac", -1.0))
 	r.tank_sell_permille = roundi(r.tank_sell_frac * 1000.0) if r.tank_sell_frac >= 0.0 else 0
 	r.free_tank_price = int(d.get("free_tank_price", 0))

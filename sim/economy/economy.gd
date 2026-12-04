@@ -69,28 +69,6 @@ static func time_s(state: MatchState) -> float:
 	return float(state.tick) / float(state.economy.tick_hz) if state.economy != null else 0.0
 
 
-## True when tier [param tier] (0..5) can be bought now: `tier_unlock_min` on the match clock, or always when the data has no tier
-## timers ([member EconomyRules.tier_timers]).
-static func tier_unlocked(state: MatchState, tier: int) -> bool:
-	var r := state.economy
-	if r == null or tier < 0 or tier >= r.tier_unlock_ticks.size():
-		return false
-	if not r.tier_timers:
-		return true
-	return state.tick >= r.tier_unlock_ticks[tier]
-
-
-## Seconds until tier [param tier] unlocks (0 when it is unlocked, always without tier timers; -1 for a tier outside 0..5 or
-## without an economy).
-static func tier_unlock_in_s(state: MatchState, tier: int) -> float:
-	var r := state.economy
-	if r == null or tier < 0 or tier >= r.tier_unlock_ticks.size():
-		return -1.0
-	if not r.tier_timers:
-		return 0.0
-	return maxf(float(r.tier_unlock_ticks[tier] - state.tick) / float(r.tick_hz), 0.0)
-
-
 ## What the active tank of [param t] is worth for its bounty ([method family_worth] of its active family + the **full price** of every stat item it
 ## carries, [member ItemDef.price]; repair kits and binoculars do not count, as before). 0 without an economy.
 static func worth_of(state: MatchState, t: TankState) -> int:

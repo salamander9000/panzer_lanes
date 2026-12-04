@@ -80,7 +80,7 @@ func test_the_xp_boundary_exact_allowed_a_bit_less_refused_and_float_noise_forgi
 func test_an_xp_entry_is_refused_gold_with_the_xp_but_not_the_fee() -> void:
 	var m := _match()
 	_fund(m, 500.0, 99)
-	assert_eq(_check(m, "buy_upgrade", "configuration", "gun_37"), "gold", "fee 100; the old price 300 is not the gate")
+	assert_eq(_check(m, "buy_upgrade", "configuration", "gun_37"), "gold", "fee 100; the entry price 70 is not the gate")
 	_fund(m, 500.0, 100)
 	assert_eq(_check(m, "buy_upgrade", "configuration", "gun_37"), "", "exactly the fee")
 	_fund(m, 500.0, 60)
@@ -317,8 +317,6 @@ func test_every_tier_is_buyable_with_gold_at_tick_zero() -> void:
 	assert_eq(_check(m, "buy_tank", "", "tiger1"), "", "tier 3 at tick 0")
 	t.econ.gold = 3399
 	assert_eq(_check(m, "buy_tank", "", "tiger1"), "gold", "only gold gates it")
-	for o in Shop.tank_offers(m.state, _db, t):
-		assert_ne(o["reason"], "tier_locked")
 
 
 # --- worth and bounty ------------------------------------------------------------------------------------------------
@@ -331,7 +329,7 @@ func test_worth_is_the_free_tank_price_plus_fees_and_bounty_follows() -> void:
 	var fam := _fund(m, 130.0, 250)
 	_shop(m, 0, "buy_upgrade", "configuration", "gun_37")
 	assert_eq(fam.fees_paid, 100)
-	assert_eq(Economy.worth_of(m.state, t), 700, "the configuration's old price 300 is not counted: 600 + the fee 100")
+	assert_eq(Economy.worth_of(m.state, t), 700, "the configuration's entry price 70 is not counted: 600 + the fee 100")
 	assert_eq(Economy.bounty_of(m.state, t), 220 + 154)
 	_shop(m, 0, "equip_config", "", "gun_20")
 	_fund(m, 130.0, 250)

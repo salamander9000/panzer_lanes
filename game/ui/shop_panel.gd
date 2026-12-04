@@ -3,7 +3,7 @@ extends PanelContainer
 ## The HQ shop of match mode (`hud.json` `shop`; B opens it inside the shop radius, the duel closes it on Esc / B / leaving the radius /
 ## death). Three tabs, all read from the sim's own offer lists, so a greyed button always says the sim's reason in words:
 ## - **Tanks**: the tier (rows 0-5) x role (columns) grid of [Shop.tank_grid]; the active tank is marked, owned ones switch for free,
-##   buyable ones are gold, the others grey with "unlocks in m:ss", "role full", "need N more", "later" ...; an owned tank you do not sit in
+##   buyable ones are gold, the others grey with "role full", "need N more", "later" ...; an owned tank you do not sit in
 ##   has a small sell button under it (its `sell_value`; a second click within `sell.confirm_s` confirms).
 ## - **Upgrades**: the active tank's tree ([Shop.upgrade_offers] through [UpgradeTree]): hull steps, configurations, the guns of the active
 ##   configuration with their rounds, each with what it changes, its tag, its XP and gold cost and its state; then kits (incl. "No kit") and
@@ -495,7 +495,6 @@ func _update_tanks(state: MatchState, own: TankState) -> void:
 	var gold := own.econ.gold
 	var lines: Dictionary = _cfg["lines"]
 	var reasons: Dictionary = _cfg["reasons"]
-	var first_unlock: Dictionary = {}
 	for offer in Shop.tank_offers(state, _db, own):
 		var o := ShopModel.with_refusal(offer, Abilities.shop_refusal(own, str(offer["action"])))   # a deployed gun can't change tank
 		var b: Button = _tank_buttons.get(str(o["family"]))
@@ -506,14 +505,8 @@ func _update_tanks(state: MatchState, own: TankState) -> void:
 		var tip := "%s - tier %d, %s" % [o["name"], int(o["tier"]), o["role"]]
 		_apply(b, st, "%s\n%s" % [o["name"], line], tip, st == ShopModel.OWNED or st == ShopModel.BUYABLE)
 		_update_sell(o)
-		if not first_unlock.has(int(o["tier"])):
-			first_unlock[int(o["tier"])] = float(o["unlock_in_s"])
 	for tier in _tier_labels.size():
-		if not state.economy.tier_timers:
-			_tier_labels[tier].text = "Tier %d" % tier   # no tier timers (ADR 0050): no "open" / countdown line
-			continue
-		var left := float(first_unlock.get(tier, Economy.tier_unlock_in_s(state, tier)))
-		_tier_labels[tier].text = "Tier %d\n%s" % [tier, ("open" if left <= 0.0 else str(reasons["tier_locked"]) % ShopModel.mmss(left))]
+		_tier_labels[tier].text = "Tier %d" % tier
 
 
 ## The Upgrades tab goes into a scroll box (a tree can be taller than the panel): [member _up_page] moves into it and the box takes its

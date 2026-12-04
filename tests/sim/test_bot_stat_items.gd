@@ -2,8 +2,8 @@ extends GutTest
 ## The bots' stat item buying (match-items; [method BotShopper._stat_item_action], `ai/builds.json` `shop.stat_items`): the goals of the role in
 ## order, the whole item when it is affordable, else the cheapest affordable missing part (a component, the lower level), a goal done when the
 ## tank carries it / a higher level / an item built from it, waiting for an unaffordable goal (later goals do not jump the queue), the reserve of
-## the tank the bot saves for, slots_full skipped, the repair kit first. Data: [method EconomyTestUtil.items_db] (the snapshot with the first-guess
-## stat items: component 350, recipe 300, spall_liners 400 / 700 / 1000, levels 900) with the goals each test names; lanes_01, a `pz3` at its HQ
+## the tank the bot saves for, slots_full skipped, the repair kit first. Data: the snapshot ([method EconomyTestUtil.snapshot_edited_db]; its stat items: component 350,
+## recipe 300, spall_liners 400 / 700 / 1000, levels 900) with the goals each test names; lanes_01, a `pz3` at its HQ
 ## (tier 1: the repair kit / item gate `shop_kit_min_tier` 1 is open).
 
 const PINNED_GOALS := {
@@ -21,7 +21,7 @@ func after_each() -> void:
 
 ## A match, its bot shopper and the tank. [param goals]: `role` -> ids; [param items]: the consumables list.
 func _setup(role: String, goals: Array, items: Array = [], reserve_plan_tank: Variant = null) -> Dictionary:
-	var db := EconomyTestUtil.items_db(func(files: Dictionary) -> void:
+	var db := EconomyTestUtil.snapshot_edited_db(func(files: Dictionary) -> void:
 		var shop: Dictionary = files["ai/builds.json"]["shop"]
 		shop["items"] = items
 		shop["stat_items"] = {role: goals}
@@ -160,7 +160,7 @@ func test_the_reserve_holds_back_a_part_too() -> void:
 
 
 func test_with_the_switch_a_stat_item_uses_only_gold_above_the_plan_tank_from_the_first_tick() -> void:
-	# far from the tier unlock: reserve_gold is 0 (the saving window has not started), the plan tank costs 1500
+	# far from the plan tank's price: reserve_gold is 0 (the saving window has not started), the plan tank costs 1500
 	var off := _setup("light", ["engine_tune"], ["repair_kit"], false)
 	var on := _setup("light", ["engine_tune"], ["repair_kit"], true)
 	for s: Dictionary in [off, on]:

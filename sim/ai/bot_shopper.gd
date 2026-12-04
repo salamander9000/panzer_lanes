@@ -14,8 +14,8 @@ extends RefCounted
 ## [method _stat_item_action]). With `shop.stat_items_reserve_plan_tank` the stat items are stricter than the rest: only gold above the
 ## price of the plan tank the bot waits for is spent on them, from the first tick (the tanks come before the items). **Saving rule**:
 ## upgrades and items are only bought while the gold
-## stays at or above the price of the tank it waits for, from `shop_save_window_s` before that tank's tier unlocks on (without tier
-## timers: once that price is within `shop_save_window_s` of passive income, [method reserve_gold]).
+## stays at or above the price of the tank it waits for, once that price is within `shop_save_window_s` of passive income
+## ([method reserve_gold]).
 ## **Caps**: when the next step of the role is refused for `cap`, the roles of `fallback_roles` are tried in order; the role that gets an
 ## action (or has to wait) is remembered in [member role].
 
@@ -103,19 +103,17 @@ func trip_started(tick: int) -> void:
 	_last_trip_tick = tick
 
 
-## Gold the bot keeps for the tank it saves for (0 outside the saving window or when it saves for nothing). With tier timers the
-## window is the last `shop_save_window_s` before that tank's tier unlocks. Without them (ADR 0050) it is the gold itself: the bot
-## reserves once [param gold] plus the passive income of the next `shop_save_window_s` reaches the price, so a far-off tank does not
-## stop every upgrade and item buy.
+## Gold the bot keeps for the tank it saves for (0 outside the saving window or when it saves for nothing). The window is the gold
+## itself (ADR 0050): the bot reserves once [param gold] plus the passive income of the next `shop_save_window_s` reaches the price,
+## so a far-off tank does not stop every upgrade and item buy.
 func reserve_gold(state: MatchState, gold: int) -> int:
 	if _save_tier < 0 or _save_cost <= 0:
 		return 0
 	var r := state.economy
-	if r != null and not r.tier_timers:
-		var pays := floori(_p.shop_save_window_s * float(r.tick_hz) / float(r.passive_tick_ticks))
-		return _save_cost if gold + Economy.passive_amount(state) * pays >= _save_cost else 0
-	var in_s := Economy.tier_unlock_in_s(state, _save_tier)
-	return _save_cost if in_s >= 0.0 and in_s <= _p.shop_save_window_s else 0
+	if r == null:
+		return 0
+	var pays := floori(_p.shop_save_window_s * float(r.tick_hz) / float(r.passive_tick_ticks))
+	return _save_cost if gold + Economy.passive_amount(state) * pays >= _save_cost else 0
 
 
 ## The plan steps of [param r] on this side (`[]` when there is none).
@@ -179,7 +177,7 @@ func _next_for_role(state: MatchState, me: TankState, plan: Array, remote: bool)
 	if not first_wait.is_empty():
 		if first_reason == "cap":
 			return {"status": "cap"}
-		if not remote and (first_reason == "gold" or first_reason == "tier_locked"):
+		if not remote and first_reason == "gold":
 			var a: Dictionary = first_wait["action"]
 			var info := Shop.roster_find(_db, _side, str((first_wait["step"] as Dictionary)["family"]))
 			_save_cost = Shop.price(state, _db, me, a["action"], a["kind"], a["id"])

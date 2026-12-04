@@ -4930,7 +4930,6 @@ const ITEM_KINDS: String = "repair_kit|binoculars|stat"
 const _ECONOMY_SCHEMA: Dictionary = {
 	"start_gold": "int0",
 	"shop_radius_m": "pos",
-	"tier_unlock_min?": "arr",   # optional since the progression overhaul (absent = no tier timers); checked when present
 	"tank_sell_frac?": "frac",   # absent = tanks cannot be sold
 	"free_tank_price?": "int0",   # what a price 0 starter counts as for selling and bounty worth
 	"wave_share_radius_m": "pos",
@@ -4986,24 +4985,11 @@ func _load_economy_files(root: String) -> void:
 			_items = _freeze(d)
 
 
-## Cross-key checks of `economy.json`: the unlock list (6 tiers, non-decreasing from 0), `wave_gold` (every unit kind, whole gold),
+## Cross-key checks of `economy.json`: the retired `tier_unlock_min` key, `wave_gold` (every unit kind, whole gold),
 ## `free_below_tier` (known roles, tiers 0..6), and the caps tables (ascending unique `max_team_size`, known roles, limits >= 1).
 func _check_economy_file(d: Dictionary, rel: String) -> void:
-	var unlock: Variant = d.get("tier_unlock_min")
-	if unlock is Array:
-		if (unlock as Array).size() != ROSTER_TIER_MAX - ROSTER_TIER_MIN + 1:
-			_err(rel, "tier_unlock_min", "needs one entry per tier 0..%d" % ROSTER_TIER_MAX)
-		var prev := 0.0
-		for i in (unlock as Array).size():
-			var v: Variant = unlock[i]
-			if not _is_num(v) or float(v) < 0.0:
-				_err(rel, "tier_unlock_min[%d]" % i, "must be a number >= 0, got %s" % _describe(v))
-			elif float(v) < prev:
-				_err(rel, "tier_unlock_min[%d]" % i, "must not be below the previous tier")
-			else:
-				prev = float(v)
-		if (unlock as Array).size() > 0 and _is_num(unlock[0]) and float(unlock[0]) != 0.0:
-			_err(rel, "tier_unlock_min[0]", "tier 0 must be available from minute 0")
+	if d.has("tier_unlock_min"):
+		_err(rel, "tier_unlock_min", "retired (tier timers were removed by the progression overhaul, ADR 0050)")
 	var gold: Variant = d.get("wave_gold")
 	if gold is Dictionary:
 		var kinds := UNIT_KINDS.split("|")

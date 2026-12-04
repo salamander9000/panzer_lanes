@@ -575,22 +575,21 @@
     "draw_text": "DRAW"
   },
   "economy": {
-    "note": "Match economy HUD texts and popup rules (game/ui/economy_hud.gd; sizes and place: data/view/hud_layout.json economy). gold: the bounty and tank line formats. popup: wave gold floats up from where the unit died (world_*), bounty / assist / depot gold is a short line next to the gold counter (line_s); popups of one reason within merge_radius_m and merge_ticks are summed (depots paying the same tick, a wave kill shared). tier_notice: the message when a tier unlocks. shop_hint: the 'B: Shop' line while the own living tank is inside the shop radius. texts: sim shop / item refusal reasons -> words (an empty text shows no message).",
+    "note": "Match economy HUD texts and popup rules (game/ui/economy_hud.gd; sizes and place: data/view/hud_layout.json economy). gold: the bounty and tank line formats. popup: wave gold floats up from where the unit died (world_*), bounty / assist / depot gold is a short line next to the gold counter (line_s); popups of one reason within merge_radius_m and merge_ticks are summed (depots paying the same tick, a wave kill shared). shop_hint: the 'B: Shop' line while the own living tank is inside the shop radius. texts: sim shop / item refusal reasons -> words (an empty text shows no message).",
     "gold": {"bounty_text": "Bounty on you: %d", "tank_text": "%s \u00b7 Tier %d \u00b7 %s", "strip_prefixes": ["Light Tank ", "Medium Tank ", "Heavy Tank ", "Cruiser Tank ", "Infantry Tank ", "Tank Destroyer "]},
     "popup": {"world_size": 17, "world_rise_px": 38, "world_s": 1.5, "world_above_m": 2.0, "line_s": 2.6, "merge_radius_m": 8, "merge_ticks": 3, "world_reasons": ["wave"], "texts": {"wave": "+%d", "bounty": "+%d bounty", "assist": "+%d assist", "depot": "+%d depot"}},
-    "tier_notice": {"text": "Tier %d unlocked"},
     "shop_hint": {"text": "%s: Shop"},
     "upgrade_notice": {"check_ticks": 30, "text": "Upgrade ready: %s (%d XP + %d gold). Fit it at your HQ (%s)", "text_free": "Upgrade ready: %s (%d XP). Fit it at your HQ (%s)", "text_many": "%d upgrades ready: %s. Fit them at your HQ (%s)", "max_names": 2, "more": ", ..."},
     "texts": {
       "shop_out_of_range": "Shop: go back to your HQ",
-      "shop_refused": {"not_match": "No shop here", "dead": "Shop: you are dead", "out_of_range": "Shop: go back to your HQ", "unknown": "Not available", "wrong_side": "Not your side's tank", "planned": "Not built yet", "owned": "Already owned", "not_owned": "You do not own that yet", "tier_locked": "That tier is still locked", "gold": "Not enough gold", "cap": "Team is full in that role", "requires": "Buy the earlier upgrade first", "slots_full": "Inventory is full", "empty_slot": "That slot is empty", "deployed": "Pack up the gun first", "xp": "Not enough tank XP", "active": "You are driving that tank", "last": "You cannot sell your last tank"},
+      "shop_refused": {"not_match": "No shop here", "dead": "Shop: you are dead", "out_of_range": "Shop: go back to your HQ", "unknown": "Not available", "wrong_side": "Not your side's tank", "planned": "Not built yet", "owned": "Already owned", "not_owned": "You do not own that yet", "gold": "Not enough gold", "cap": "Team is full in that role", "requires": "Buy the earlier upgrade first", "slots_full": "Inventory is full", "empty_slot": "That slot is empty", "deployed": "Pack up the gun first", "xp": "Not enough tank XP", "active": "You are driving that tank", "last": "You cannot sell your last tank"},
       "sold": "Sold %s for %d gold",
       "item_refused": {"not_match": "", "dead": "", "unknown": "", "empty_slot": "", "passive": "", "full_hp": "Hull is already at full health", "cooldown": "Item is on cooldown", "running": "Already repairing"},
       "item_ended": {"hit": "Repair interrupted", "swap": "Repair interrupted"}
     }
   },
   "shop": {
-    "note": "HQ shop panel (game/ui/shop_panel.gd; B opens it inside the shop radius, Esc / B / leaving the radius closes it). Pixels at 1920x1080; the panel is centred, so a wider window only adds margin. Tabs: Tanks (tier x role grid), Upgrades (the active family), Items. State colours: active = the tank you drive / the equipped upgrade, owned = yours and free to switch to, buyable = affordable and allowed, locked = the sim's reason (greyed, in words), planned = not built. reasons: sim reason -> text; gold / tier_locked / requires have a placeholder.",
+    "note": "HQ shop panel (game/ui/shop_panel.gd; B opens it inside the shop radius, Esc / B / leaving the radius closes it). Pixels at 1920x1080; the panel is centred, so a wider window only adds margin. Tabs: Tanks (tier x role grid), Upgrades (the active family), Items. State colours: active = the tank you drive / the equipped upgrade, owned = yours and free to switch to, buyable = affordable and allowed, locked = the sim's reason (greyed, in words), planned = not built. reasons: sim reason -> text; gold / requires have a placeholder.",
     "width_px": 1300, "height_px": 760, "y_frac": 0.46, "pad_px": 18,
     "title": "HQ SHOP", "title_size": 28, "gold_text": "Gold %d", "gold_size": 26, "gold_color": [1.0, 0.85, 0.3, 1.0],
     "font_size": 17, "small_size": 14, "tier_size": 16, "tab_height_px": 40, "tab_names": ["Tanks", "Upgrades", "Items"],
@@ -608,7 +607,7 @@
     "lines": {"active": "driving", "owned": "owned - switch", "price": "%d gold", "equipped": "equipped", "owned_short": "owned", "free": "free", "none": "-"},
     "reasons": {
       "not_match": "n/a", "dead": "you are dead", "out_of_range": "go back to your HQ", "unknown": "n/a", "wrong_side": "other side", "planned": "later",
-      "owned": "owned", "not_owned": "not owned", "tier_locked": "unlocks in %s", "gold": "need %d more", "cap": "role full", "requires": "needs %s",
+      "owned": "owned", "not_owned": "not owned", "gold": "need %d more", "cap": "role full", "requires": "needs %s",
       "slots_full": "slots full", "empty_slot": "empty", "deployed": "pack up first", "xp": "need %d more XP", "active": "driving", "last": "your last tank"
     },
     "sections": {"hull": "Hull line", "configuration": "Configuration (role)", "gun": "Guns and rounds of this configuration", "kit": "Kit", "engine": "Engine", "items": "Items for sale", "inventory": "Your inventory (sell at half price)"},

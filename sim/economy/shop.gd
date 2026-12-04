@@ -41,7 +41,7 @@ extends RefCounted
 ## `unknown` (no such action / kind / thing / slot, a kit or engine the configuration excludes; `sell_tank`: no `tank_sell_frac` in the
 ## data or no such family; `hull`: no such step or a tank without hulls; `ammo`: not in the gun's `ammo` list), `wrong_side` (a family of the other side), `planned` (not built yet), `owned` (already owned, already the
 ## equipped one, or a passive item already carried), `not_owned`, `active` (`sell_tank`: the tank you are in), `last` (`sell_tank`: the
-## only owned family; a guard only: unreachable in play, the active family is always owned so `active` answers first), `tier_locked`, `xp` (an XP entry without enough tank XP; tested right before `gold`), `gold`, `cap` (team
+## only owned family; a guard only: unreachable in play, the active family is always owned so `active` answers first), `xp` (an XP entry without enough tank XP; tested right before `gold`), `gold`, `cap` (team
 ## composition), `requires` (the gun / engine it builds on is not owned; a hull step that is not the next one; a round of a gun that is not owned), `deployed` (artillery mode:
 ## a hull / ammo change of the fitted gun while the tank is deploying, deployed or packing; the tank / gun / configuration changes are refused the same way by
 ## [method Abilities.shop_refusal] in [method Match.step], before everything but `not_match`, `dead` and `out_of_range`), `slots_full`, `empty_slot`. Per action: `buy_upgrade`
@@ -339,8 +339,6 @@ static func _check_buy_tank(state: MatchState, db: DataDB, t: TankState, family:
 		return "owned"
 	var data := db.tank(family)
 	var tier := int(info["tier"])   # the roster's tier (the validator makes it equal the tank file's)
-	if not Economy.tier_unlocked(state, tier):
-		return "tier_locked"
 	if t.econ.gold < int(data.get("price", 0)):
 		return "gold"
 	if not cap_ok(state, t, stock_role(data), tier):
@@ -842,11 +840,10 @@ static func _with_config(data: Dictionary, cur: Dictionary, config_id: String, g
 # --- offers for the panel ---------------------------------------------------------------------------------------
 
 ## The tank offers of [param t]'s side, every roster family in tier then roster order: `{family, name, tier, role, roles, price,
-## built, planned, owned, active, action, reason, unlock_in_s}`. `role` is the stock configuration's (planned: its first configuration's),
+## built, planned, owned, active, action, reason}`. `role` is the stock configuration's (planned: its first configuration's),
 ## `roles` every configuration's (built ones only for a built family, planned entries too as `planned_roles`); `price` -1 for a planned
 ## family; `action` is what a click sends (`buy_tank`, or `switch_tank` for an owned family) and `reason` its [method check]
-## result; `unlock_in_s` seconds until its tier unlocks (0 = open, always 0 without tier timers); `sell_value` the gold [method
-## tank_sale_value] gives for it (0 unless it is owned, not the active one and the data has `tank_sell_frac`), `sell_reason` the
+## result; `sell_value` the gold [method tank_sale_value] gives for it (0 unless it is owned, not the active one and the data has `tank_sell_frac`), `sell_reason` the
 ## [method check] of `sell_tank` for it ("" = can be sold now, `active` / `not_owned` / `unknown` / ... otherwise).
 static func tank_offers(state: MatchState, db: DataDB, t: TankState) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -885,7 +882,6 @@ static func tank_offers(state: MatchState, db: DataDB, t: TankState) -> Array[Di
 			out.append({"family": id, "name": name, "tier": tier, "role": role, "roles": roles, "planned_roles": planned_roles,
 					"price": price, "built": not planned, "planned": planned, "owned": owned, "active": id == t.tank_id,
 					"action": action, "reason": check(state, db, t, action, "", id, -1),
-					"unlock_in_s": Economy.tier_unlock_in_s(state, tier),
 					"sell_value": tank_sale_value(state, t, id) if owned and id != t.tank_id else 0,
 					"sell_reason": check(state, db, t, "sell_tank", "", id, -1)})
 	return out

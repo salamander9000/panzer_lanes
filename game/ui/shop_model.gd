@@ -30,12 +30,6 @@ static func offer_state(o: Dictionary) -> String:
 	return BUYABLE if ok else LOCKED
 
 
-## Seconds as "m:ss" (rounded up, never negative).
-static func mmss(seconds: float) -> String:
-	var s := maxi(int(ceil(seconds)), 0)
-	return "%d:%02d" % [s / 60, s % 60]
-
-
 ## [param o] with the artillery refusal ([method Abilities.shop_refusal]: `deployed` while the tank is deploying, deployed or packing) as its
 ## `reason`, so the button greys out and says why; [param o] itself when it has no refusal, already has a reason, is the active / equipped
 ## one or is not built. The sim refuses the action all the same (`shop_refused`): this only shows it.
@@ -48,15 +42,13 @@ static func with_refusal(o: Dictionary, refusal: String) -> Dictionary:
 	return out
 
 
-## The words of a sim reason ([param texts] = `hud.json` `shop.reasons`). [param ctx]: `unlock_in_s` (tier_locked), `need_gold`
+## The words of a sim reason ([param texts] = `hud.json` `shop.reasons`). [param ctx]: `need_gold`
 ## (gold: price minus the gold you have), `need_xp` (xp: the XP cost minus the tank's XP), `requires_name` (requires). "" for no reason; an unknown reason shows itself.
 static func reason_text(reason: String, texts: Dictionary, ctx: Dictionary = {}) -> String:
 	if reason == "":
 		return ""
 	var t := str(texts.get(reason, reason))
 	match reason:
-		"tier_locked":
-			return t % mmss(float(ctx.get("unlock_in_s", 0.0)))
 		"gold":
 			return t % maxi(int(ctx.get("need_gold", 0)), 0)
 		"xp":
@@ -84,15 +76,13 @@ static func line_for(o: Dictionary, gold: int, lines: Dictionary, reasons: Dicti
 	var c := ctx.duplicate()
 	if not c.has("need_gold"):
 		c["need_gold"] = price - gold
-	if not c.has("unlock_in_s"):
-		c["unlock_in_s"] = float(o.get("unlock_in_s", 0.0))
 	var why := reason_text(str(o.get("reason", "")), reasons, c)
 	if bool(o.get("owned", false)) or price <= 0 or str(o.get("reason", "")) in ["gold", "requires"]:
 		return why   # the reason says it all ("need 120 more"); an owned one has no price to show
 	return "%d - %s" % [price, why]
 
 
-## The grid for the panel: 6 tier rows, each `{tier, unlock_in_s, cells}` with one cell `{role, offers}` per role of [param roles]
+## The grid for the panel: 6 tier rows, each `{tier, cells}` with one cell `{role, offers}` per role of [param roles]
 ## (an offer with a role the grid has no column for, e.g. "", goes to the first column). [param grid] = `Shop.tank_grid`.
 static func grid_rows(grid: Array[Dictionary], roles: Array[String]) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
@@ -101,14 +91,10 @@ static func grid_rows(grid: Array[Dictionary], roles: Array[String]) -> Array[Di
 		var cells: Array[Dictionary] = []
 		for role in roles:
 			cells.append({"role": role, "offers": (by_role.get(role, []) as Array).duplicate()})
-		var unlock := 0.0
 		for key: String in by_role:
 			if not roles.has(key) and not (by_role[key] as Array).is_empty():
 				(cells[0]["offers"] as Array).append_array(by_role[key])
-		for c in cells:
-			for o: Dictionary in c["offers"]:
-				unlock = float(o.get("unlock_in_s", 0.0))
-		rows.append({"tier": tier, "unlock_in_s": unlock, "cells": cells})
+		rows.append({"tier": tier, "cells": cells})
 	return rows
 
 
@@ -372,14 +358,3 @@ static func age_popups(list: Array[Dictionary], delta: float, cfg: Dictionary) -
 			keep.append(p)
 	list.clear()
 	list.append_array(keep)
-
-
-# --- tier notice ----------------------------------------------------------------------------------------------------------
-
-## Tiers that are unlocked in [param now] but were not in [param prev] (both indexed by tier), ascending.
-static func newly_unlocked(prev: Array[bool], now: Array[bool]) -> Array[int]:
-	var out: Array[int] = []
-	for i in now.size():
-		if now[i] and not (i < prev.size() and prev[i]):
-			out.append(i)
-	return out

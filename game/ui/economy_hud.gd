@@ -3,7 +3,7 @@ extends HudPart
 ## The gold side of the match HUD that is not the cluster's (ADR 0048: the gold counter, its gain line and the bounty moved into the
 ## [TankCluster]; the top-left panel is gone): "+N" popups for wave gold floating up from where the unit died, the "B: Shop" hint while
 ## your living tank is inside the shop radius, and the toasts of the sim's refusals (`shop_refused`, `item_refused`, `item_ended`) and of
-## a tier unlocking, a sold tank and an upgrade of your tank becoming affordable ([signal toast_requested]; step 2b sends them to the [MessageSlot]). Reads the sim state and events only ([Economy],
+## a sold tank and an upgrade of your tank becoming affordable ([signal toast_requested]; step 2b sends them to the [MessageSlot]). Reads the sim state and events only ([Economy],
 ## [Shop]); the texts and popup rules are `hud.json` `economy`, the hint's place `hud_layout.json` `economy`. Redraws when the hint
 ## shows or hides, and every frame only while a world popup floats.
 
@@ -17,7 +17,6 @@ var _match: Match = null
 var _own_id: int = 0
 var _cam: CameraRig = null
 var _world: Array[Dictionary] = []   # popups at world positions (wave gold); the other gold lines are the cluster's
-var _tiers: Array[bool] = []         # which tiers were unlocked at the last step
 var _hint_on: bool = false
 var _db: DataDB = null
 var _announced: Dictionary = {}      # "family|kind|id" of an upgrade the player was told is ready (once each, never again)
@@ -40,7 +39,6 @@ func bind(p_match: Match, own_id: int, cam: CameraRig) -> void:
 	_cam = cam
 	_world.clear()
 	_announced.clear()
-	_tiers = _tier_flags()
 	visible = p_match.state.tanks[own_id].econ != null
 	_relayout_all()
 	_poll()
@@ -51,18 +49,7 @@ func unbind() -> void:
 	visible = false
 
 
-## The unlocked flag of every tier now (`Economy.tier_unlocked`); empty without an economy.
-func _tier_flags() -> Array[bool]:
-	var out: Array[bool] = []
-	var r := _match.state.economy
-	if r == null:
-		return out
-	for tier in r.tier_unlock_ticks.size():
-		out.append(Economy.tier_unlocked(_match.state, tier))
-	return out
-
-
-## World popups, toasts and the tier notice from this step's events.
+## World popups and toasts from this step's events.
 func on_step(events: Array[SimEvent]) -> void:
 	if _match == null or not visible:
 		return
@@ -88,12 +75,6 @@ func on_step(events: Array[SimEvent]) -> void:
 				var fam := str(e.data["family"])
 				_toast(str(texts["sold"]) % [str(_db.tank(fam).get("name", fam)) if _db != null and _db.has_tank(fam) else fam, int(e.data["gold_gained"])])
 	_announce_upgrades()
-	if not _match.state.economy.tier_timers:
-		return   # no tier timers (ADR 0050): every tier is open from the start, nothing to announce
-	var now := _tier_flags()
-	for tier in ShopModel.newly_unlocked(_tiers, now):
-		_toast(str((_cfg["tier_notice"] as Dictionary)["text"]) % tier)
-	_tiers = now
 
 
 ## Tells the player, once per upgrade, that an upgrade of the tank they drive can be fitted now (its XP and its gold are both there; the sim's own

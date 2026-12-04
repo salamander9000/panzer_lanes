@@ -836,7 +836,7 @@ them from `res://data`:
   content tests only, which carry a `# live data on purpose: <why>` comment and assert structure (ids, relations,
   values > 0, counts derived from the data). Scratch copies go to a per-process `user://pl_tests_<pid>/` folder
   (`SimTestUtil.tmp_path`), so parallel suites in different worktrees no longer delete each other's copies (B266).
-- **Retiring tests** keep passing on the snapshot and carry `# retires with <feature> (progression overhaul 1)`, feature
+- **Retiring tests** (history: removed by `cleanup-old-paths`, [below](#cleanup-of-the-old-paths-cleanup-old-paths-2026-12-04)) kept passing on the snapshot and carried `# retires with <feature> (progression overhaul 1)`, feature
   one of `kits`, `engines`, `tier timers`, `gold gun lines`, `the old pen tables` (`grep -rn "retires with" tests`);
   some add `: <rule to re-home>`. The step that removes a feature deletes or rewrites those tests knowingly.
 - **Moved:** `test_economy`, `test_data_economy`, `test_shop`, `test_tier3_tanks` (numbers), the real-tank parts of
@@ -1014,9 +1014,9 @@ An early piece of `tu-content`, after David's play ("timer for buying tank is st
 
 - **Data:** `data/economy.json` no longer has `tier_unlock_min` (key removed rather than zeroed: the sim already reads absent as no
   timers, the tree fixture `EconomyTestUtil.tree_db` does the same, and nothing is left to tune; it is also dropped from `estimated`).
-  Every tier can be bought from the start when gold and the team caps allow it. The frozen `tests/fixtures/data_snapshot/` keeps its timers.
+  Every tier can be bought from the start when gold and the team caps allow it. (The frozen snapshot of the time kept its timers.)
 - **UI** (`game/ui`): with `EconomyRules.tier_timers` false the shop's tier row labels read just "Tier N" (no "open", no "unlocks in
-  m:ss") and the economy HUD sends no "Tier N unlocked" toast. The timer code paths stay for data with timers (the snapshot tests).
+  m:ss") and the economy HUD sends no "Tier N unlocked" toast. The timer code paths stayed for data with timers (the snapshot tests) until `cleanup-old-paths` removed them.
 - **Bots** (`BotShopper.reserve_gold(state, gold)`): reserving the plan tank's price at all times stopped every item buy and halved the
   upgrades (3-run 3v3 lanes_02 light/short 12 min: items 24 -> 0, upgrades 21 -> 9). Without timers the bot now reserves only once its
   gold plus the passive income of `shop_save_window_s` reaches that price; with timers nothing changes. After the fix: items 38,
@@ -1264,5 +1264,10 @@ A refactor: the code and tests of what the overhaul replaced are removed; live d
   retuned data. Every rule test that ran on the old copy runs on it with its declared numbers updated; the snapshot's
   `STAGGER_ON_HASH` / `STAGGER_OFF_HASH` were re-pinned once (code unchanged, data changed). `PINNED_HASH` and `GOLDEN_SPREAD_ZERO_HASH`
   did not move. The `retires with` tags are gone: the rules they named that still exist were moved onto the new path (hull steps, XP + fee
-  gun upgrades, rounds) before the old tests were deleted (2460 -> 2432 test functions). `tools/progression_convert_test.py` reads its
+  gun upgrades, rounds) before the old tests were deleted (2475 -> 2447 test functions, net -28). `tools/progression_convert_test.py` reads its
   old-format input from `git archive 80c16f0 data`.
+- **Tier timers:** `EconomyRules.tier_unlock_ticks` / `tier_timers`, `Economy.tier_unlocked` / `tier_unlock_in_s`, the `tier_locked` reason,
+  `unlock_in_s` in `tank_offers`, the timer branch of `BotShopper.reserve_gold` (the no-timer rule of `timers-off` is now the only rule), the
+  shop panel's "open / unlocks in" labels, `ShopModel.newly_unlocked` / `mmss`, the economy HUD's tier toast and the `hud.json` texts
+  `tier_notice` / `tier_locked` are gone. `tier_unlock_min` in an economy file is a validator error ("retired (tier timers were removed by
+  the progression overhaul, ADR 0050)"). The sentence about the key in `data/economy.json`'s `note` is left for the balance task (live file).

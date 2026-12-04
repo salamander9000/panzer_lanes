@@ -1,8 +1,7 @@
 extends GutTest
-## The match bots on data without tier timers (progression overhaul 1b-1d part A): `Economy.tier_unlock_in_s` is 0.0 everywhere, so
-## [method BotShopper.reserve_gold] keeps the price of the tank the bot saves for once that price is within `shop_save_window_s` of
+## The match bots' saving rule (progression overhaul 1b-1d part A, ADR 0050): [method BotShopper.reserve_gold] keeps the price of the tank the bot saves for once that price is within `shop_save_window_s` of
 ## passive income (task timers-off: reserving at all times stopped every item and most upgrade buys), and the bots still send only
-## what `Shop.check` accepts. Data: [method EconomyTestUtil.tree_db] (XP entries on `pz2`, no timers).
+## what `Shop.check` accepts. Data: [method EconomyTestUtil.tree_db] (XP entries on `pz2`).
 
 
 func after_each() -> void:
@@ -10,7 +9,7 @@ func after_each() -> void:
 	SimTestUtil.cleanup()
 
 
-func test_without_timers_the_reserve_starts_when_the_next_tank_is_in_reach_and_nothing_is_refused() -> void:
+func test_the_reserve_starts_when_the_next_tank_is_in_reach_and_nothing_is_refused() -> void:
 	var db := EconomyTestUtil.tree_db()
 	var setup := MatchSeats.make_setup(db, "lanes_01", 1, ["germany", "allies"])
 	var m := Match.new(db, setup, 1, true)
@@ -20,7 +19,6 @@ func test_without_timers_the_reserve_starts_when_the_next_tank_is_in_reach_and_n
 	for u in m.state.units:
 		u.reload_left_s = 1.0e9
 	var shopper: BotShopper = bots[0].shopper
-	assert_false(m.state.economy.tier_timers)
 	m.state.tanks[0].econ.gold = 500   # a tier 1 tank (>= 800) is the next plan step and out of reach: it saves for it
 	var refused := 0
 	var reserved := false
