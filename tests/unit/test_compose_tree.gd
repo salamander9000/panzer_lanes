@@ -324,14 +324,14 @@ func test_ammo_must_be_the_default_or_listed_for_the_fitted_gun() -> void:
 # --- def_key ---------------------------------------------------------------------------------------------------------
 
 func test_the_def_key_of_a_seat_without_hull_or_ammo_is_the_old_one() -> void:
-	var seat := {"tank_id": "t", "loadout": {"configuration": "c", "gun": "g", "kit": "k", "engine": "e"}, "pen_mult": 1.0}
-	assert_eq(Match.def_key(seat), "t|c|g|k|e|1.0|", "exactly the key it always had")
+	var seat := {"tank_id": "t", "loadout": {"configuration": "c", "gun": "g"}, "pen_mult": 1.0}
+	assert_eq(Match.def_key(seat), "t|c|g|1.0|", "exactly the key it always had")
 	seat["loadout"]["hull"] = ""
 	seat["loadout"]["ammo"] = ""
-	assert_eq(Match.def_key(seat), "t|c|g|k|e|1.0|", "empty hull / ammo add nothing")
+	assert_eq(Match.def_key(seat), "t|c|g|1.0|", "empty hull / ammo add nothing")
 	seat["loadout"]["hull"] = "late"
-	assert_eq(Match.def_key(seat), "t|c|g|k|e|1.0||hull=late")
+	assert_eq(Match.def_key(seat), "t|c|g|1.0||hull=late")
 	seat["loadout"]["ammo"] = "ap_tungsten"
-	assert_eq(Match.def_key(seat), "t|c|g|k|e|1.0||hull=late|ammo=ap_tungsten")
-	var other := {"tank_id": "t", "loadout": {"configuration": "c", "gun": "g", "kit": "k", "engine": "e", "hull": "late", "ammo": "ap_tungsten"}, "pen_mult": 1.0}
+	assert_eq(Match.def_key(seat), "t|c|g|1.0||hull=late|ammo=ap_tungsten")
+	var other := {"tank_id": "t", "loadout": {"configuration": "c", "gun": "g", "hull": "late", "ammo": "ap_tungsten"}, "pen_mult": 1.0}
 	assert_eq(Match.def_key(other), Match.def_key(seat), "two seats with the same hull and round share a def")

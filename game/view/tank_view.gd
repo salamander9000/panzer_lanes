@@ -7,7 +7,7 @@ extends Node3D
 ## `tank`: the greybox is the hit box picture. Both have a team marker plate on the ground. [method update] places it from
 ## the interpolated sim state; a model also moves (track scroll, gun recoil, hull pitch and bob, wreck pose, see
 ## [TankMotion]). The model is the base glb plus the parts of the loadout in `<id>_variants.glb` ([VariantAssembly]: gun,
-## turret, hull, kit meshes from the [TankDef]). A tank with baked textures has `<id>_body` materials (tank_baked.gdshader); its
+## turret, hull, hull-step kit parts from the [TankDef]). A tank with baked textures has `<id>_body` materials (tank_baked.gdshader); its
 ## `models.json` entry may set `"camo": true` for the camouflage twin (`<id>_body_camo.tres`, [method ViewUtil.camo_variant]).
 ## No rules: it only draws.
 

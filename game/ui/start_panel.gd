@@ -1,6 +1,6 @@
 class_name StartPanel
 extends PanelContainer
-## Start screen of the duel: the tank sandbox ([SandboxPanel]: tank, configuration, gun, kit, engine, crew and the switches
+## Start screen of the duel: the tank sandbox ([SandboxPanel]: tank, configuration, gun, round, hull, crew and the switches
 ## of your tank and of the opponent's), the map, its start and the opponent (nobody, still target or a bot level), then Start.
 ## Choosing a map refills the Start list with that map's scenarios ([method selected_map] tells the duel which map).
 ## The choices live in [member settings] (edited in place); [signal start_requested] carries the tanks, start and opponent as
@@ -431,8 +431,6 @@ func _sync_match_pick(on: bool) -> void:
 			s.tank_id = _saved_player.tank_id
 			s.configuration = _saved_player.configuration
 			s.gun = _saved_player.gun
-			s.kit = _saved_player.kit
-			s.engine = _saved_player.engine
 			s.hull = _saved_player.hull
 			s.ammo = _saved_player.ammo
 			_saved_player = null

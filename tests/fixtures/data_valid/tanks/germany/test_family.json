@@ -55,30 +55,6 @@
   "source": "estimated",
   "note": "Test fixture, not game data.",
   "price": 1000,
-  "upgrades": {
-    "kits": [
-      {
-        "kit": "test_skirt",
-        "price": 100
-      },
-      {
-        "kit": "test_plate",
-        "price": 150
-      }
-    ],
-    "engines": [
-      {
-        "engine": "test_engine_a",
-        "price": 200,
-        "requires": null
-      },
-      {
-        "engine": "test_engine_b",
-        "price": 400,
-        "requires": "test_engine_a"
-      }
-    ]
-  },
   "configurations": [
     {
       "id": "base",
@@ -151,9 +127,6 @@
         "turn_mult": 0.9,
         "traverse_mult": 0.5
       },
-      "exclude_kits": [
-        "test_plate"
-      ],
       "note": "Fixture: every optional key."
     },
     {
@@ -174,10 +147,7 @@
         }
       ],
       "casemate": true,
-      "gun_arc_deg": 12,
-      "exclude_engines": [
-        "test_engine_b"
-      ]
+      "gun_arc_deg": 12
     },
     {
       "id": "planned_support",

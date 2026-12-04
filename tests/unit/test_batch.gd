@@ -187,7 +187,7 @@ func test_loadouts_are_applied_checked_and_recorded() -> void:
 	var planned := DuelBatch.check(_db, _opts({"a": "pz4g", "loadout_a": {"configuration": "engineer"}}))
 	assert_true(planned[0].contains("planned"), planned[0])
 	var other := DuelBatch.run_one(_db, _opts({"a": "pz4g", "loadout_a": {"configuration": "howitzer_105"}}), 0)
-	assert_eq(other["loadout_a"], {"configuration": "howitzer_105", "gun": "kwk_105_pz4", "kit": "", "engine": "", "hull": "", "ammo": ""})
+	assert_eq(other["loadout_a"], {"configuration": "howitzer_105", "gun": "kwk_105_pz4", "hull": "", "ammo": ""})
 
 
 func test_pen_mult_b_and_the_spread_knobs_change_the_runs_and_stay_deterministic() -> void:
@@ -296,9 +296,12 @@ func test_run_line_has_zero_splash_keys_and_no_splash_summary_line() -> void:
 
 func test_batch_option_parsing() -> void:
 	var batch: GDScript = load("res://tools/batch.gd")
-	assert_eq(batch.parse_loadout("gun=kwk40_l48,kit=pz4_schuerzen"), {"gun": "kwk40_l48", "kit": "pz4_schuerzen"})
+	assert_eq(batch.parse_loadout("gun=kwk40_l48,hull=hull_2"), {"gun": "kwk40_l48", "hull": "hull_2"})
 	assert_eq(batch.parse_loadout(""), {})
-	assert_eq(batch._loadout_error("gun=a,engine=b"), "")
+	assert_eq(batch._loadout_error("gun=a,hull=b,ammo=c"), "")
+	for key: String in ["kit", "engine"]:
+		var err: String = batch._loadout_error("gun=a,%s=b" % key)
+		assert_true(err.contains("key '%s' is retired" % key) and err.contains("ADR 0050"), err)
 	assert_eq(batch._loadout_error("configuration=long_75,gun=kwk40_l48"), "")
 	assert_eq(batch.parse_loadout("configuration=long_75,gun=kwk40_l48"), {"configuration": "long_75", "gun": "kwk40_l48"})
 	assert_ne(batch._loadout_error("gun"), "")

@@ -9,7 +9,7 @@ extends RefCounted
 ## takes the highest of them that it can buy now (a T2 tank it can afford beats the interim T1 one), else it waits for the lowest. One
 ## action at a time: `buy_tank`, `switch_tank` (the family is owned, not fielded), `buy_upgrade configuration`, `equip_config`. When the
 ## plan is done it fields its best reached tank, then buys upgrades by the role's policy `shop.upgrades.<role>` ([method _upgrade_action]:
-## `hull`, `gun`, `ammo`; old data: `engine`, `kit_front` / `kit_side`; a step that lacks tank XP is waited out, later kinds go first)
+## `hull`, `gun`, `ammo`; a step that lacks tank XP is waited out, later kinds go first)
 ## and a repair kit once it owns a tank of `shop_kit_min_tier`, then the stat item goals of its role (`shop.stat_items`,
 ## [method _stat_item_action]). With `shop.stat_items_reserve_plan_tank` the stat items are stricter than the rest: only gold above the
 ## price of the plan tank the bot waits for is spent on them, from the first tick (the tanks come before the items). **Saving rule**:
@@ -84,13 +84,12 @@ func trip_wanted(state: MatchState, me: TankState) -> bool:
 	return trip_ready(state, me)
 
 
-## True when something worth a trip could be bought at the HQ right now: [method plan_ready], or an upgrade of the tree kinds (`hull`,
-## `gun`, `ammo`; the old `engine` / `kit_*` never made a trip).
+## True when something worth a trip could be bought at the HQ right now: [method plan_ready], or an upgrade of the policy (`hull`, `gun`, `ammo`).
 func trip_ready(state: MatchState, me: TankState) -> bool:
 	if plan_ready(state, me):
 		return true
 	var up := _upgrade_action(state, me, true)
-	return not up.is_empty() and str(up["kind"]) != "engine" and str(up["kind"]) != "kit"
+	return not up.is_empty()
 
 
 ## True when the plan's next tank action could be done at the HQ right now (the range is not tested).
@@ -242,8 +241,7 @@ func _upgrade_action(state: MatchState, me: TankState, remote: bool = false) -> 
 
 ## The next `buy_upgrade` / `equip_*` of upgrade kind [param kind] of the active family, `{}` when there is none (done, no such step):
 ## `hull` = the next hull step (due while fewer than [param nth] are bought), `gun` = [method _gun_candidate], `ammo` = the next round
-## of the fitted gun's `ammo` list (due while fewer than [param nth] of them are owned), first loading the best one owned; `engine`,
-## `kit_front`, `kit_side` = the old kit / engine path (snapshot data; one kit slot, the first kind in the order wins).
+## of the fitted gun's `ammo` list (due while fewer than [param nth] of them are owned), first loading the best one owned.
 func _upgrade_candidate(me: TankState, data: Dictionary, kind: String, nth: int) -> Dictionary:
 	var fam := me.econ.family(me.tank_id)
 	match kind:
@@ -256,7 +254,7 @@ func _upgrade_candidate(me: TankState, data: Dictionary, kind: String, nth: int)
 			return _gun_candidate(me, data, fam)
 		"ammo":
 			return _ammo_candidate(me, data, fam, nth)
-	return _legacy_candidate(me, data, kind)
+	return {}
 
 
 ## The step to the tank's upgrade gun: the gun (and configuration) the plan pins for the active family, else the line's `slot: "upgrade"`
@@ -321,34 +319,6 @@ func _ammo_candidate(me: TankState, data: Dictionary, fam: OwnedFamily, nth: int
 	if owned >= nth or next == "":
 		return {}
 	return {"action": "buy_upgrade", "kind": "ammo", "id": next}
-
-
-## The old path (snapshot data, retires with the kits and engines): `engine` = the next engine (equip it when owned), `kit_front` /
-## `kit_side` = the first kit of that slot (one kit slot: `{}` once a kit is fitted).
-func _legacy_candidate(me: TankState, data: Dictionary, kind: String) -> Dictionary:
-	if not (data.get("upgrades") is Dictionary):
-		return {}
-	var fam := me.econ.family(me.tank_id)
-	var up: Dictionary = data["upgrades"]
-	if kind == "engine":
-		for e: Dictionary in up.get("engines", []):
-			var id := str(e["engine"])
-			if fam.has_engine(id):
-				if str(me.def.loadout["engine"]) != id:
-					return {"action": "equip_engine", "kind": "engine", "id": id}
-				continue
-			return {"action": "buy_upgrade", "kind": "engine", "id": id}
-		return {}
-	if str(me.def.loadout["kit"]) != "":
-		return {}   # one kit slot: the first kind in the order wins
-	var slot := "front" if kind == "kit_front" else "side"
-	for e: Dictionary in up.get("kits", []):
-		var id := str(e["kit"])
-		if str(_db.kit(id).get("slot", "")) != slot:
-			continue
-		return {"action": "equip_kit", "kind": "kit", "id": id} if fam.has_kit(id) \
-				else {"action": "buy_upgrade", "kind": "kit", "id": id}
-	return {}
 
 
 func _item_action(state: MatchState, me: TankState) -> Dictionary:

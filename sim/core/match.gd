@@ -7,7 +7,7 @@ extends RefCounted
 ## setup.map_id = "duel_arena"
 ## setup.start = "headon"
 ## setup.add_seat(0, "pz4h")
-## setup.add_seat(1, "m4_75", {"gun": "m3_75"})   # optional loadout: configuration, gun, kit, engine ids
+## setup.add_seat(1, "m4_75", {"gun": "m3_75"})   # optional loadout: configuration, gun, hull, ammo ids
 ## var m := Match.new(db, setup, 1234)
 ## var events: Array[SimEvent] = m.step({0: TankCommand.make(1.0), 1: cmd1})
 ## [/codeblock]
@@ -88,14 +88,13 @@ func _init(db: DataDB, setup: MatchSetup, p_seed: int, p_keep_log: bool = true) 
 			Economy.setup_tanks(state, economy)
 
 
-## The def cache key of a seat: tank, loadout (configuration, gun, kit, engine), penetration multiplier and crew ranks (seats that match share one def).
+## The def cache key of a seat: tank, loadout (configuration, gun), penetration multiplier and crew ranks (seats that match share one def).
 ## A seat with a `hull` or `ammo` in its loadout gets them appended (`|hull=<id>`, `|ammo=<id>`) **only when set**: seats without them keep the key they
 ## always had, and two seats with the same hull and round share a def. The same for the seat's `items` (the sorted ids of the stat items it carries): `|items=<ids>`. (A shared def is never mutated: a per-seat change makes another def.)
 static func def_key(seat: Dictionary) -> String:
 	var loadout: Dictionary = seat.get("loadout", {})
-	var key := "%s|%s|%s|%s|%s|%s|%s" % [seat["tank_id"], loadout.get("configuration", ""), loadout.get("gun", ""),
-			loadout.get("kit", ""), loadout.get("engine", ""), str(float(seat.get("pen_mult", 1.0))),
-			Crew.ranks_key(seat.get("crew_ranks", {}))]
+	var key := "%s|%s|%s|%s|%s" % [seat["tank_id"], loadout.get("configuration", ""), loadout.get("gun", ""),
+			str(float(seat.get("pen_mult", 1.0))), Crew.ranks_key(seat.get("crew_ranks", {}))]
 	if str(loadout.get("hull", "")) != "":
 		key += "|hull=" + str(loadout["hull"])
 	if str(loadout.get("ammo", "")) != "":
@@ -138,7 +137,7 @@ func _swap_deploy_def(t: TankState) -> void:
 
 ## The shop changed tank [param t]: its seat gets the family [param tank_id] with [param loadout], the def is composed again (crew
 ## ranks kept), hp: full when [param full_hp], else the same fraction of the new max hp (at least 1). Sends `equipped {tank, tank_id,
-## loadout, hp, max_hp}` (the loadout has `hull` / `ammo` only when set). The gun comes loaded (full magazine) only when the family or the gun changed; any other swap (kit, engine,
+## loadout, hp, max_hp}` (the loadout has `hull` / `ammo` only when set). The gun comes loaded (full magazine) only when the family or the gun changed; any other swap (a hull step,
 ## a configuration with the same gun) keeps the reload state (a magazine is clamped to the new size), so swapping is no free reload.
 ## A swap that changes the max hp cancels a running repair kit (`item_ended` reason `swap`).
 func _equip(t: TankState, tank_id: String, loadout: Dictionary, full_hp: bool, events: Array[SimEvent]) -> void:

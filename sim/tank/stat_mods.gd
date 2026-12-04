@@ -2,7 +2,7 @@ class_name StatMods
 extends RefCounted
 ## The per-seat stat modifier layer of the stat items (ADR 0040, `data/items.json`, design/specs/progression_overhaul.md section 5): one pure,
 ## generic module. Built from the ids of the stat items a seat carries ([method from_ids]), applied by [method TankDef.compose] to the freshly
-## composed def **after the hull step, kit and engine and before the crew skills** ([method apply]); a def a seat shares with others is never
+## composed def **after the hull step and before the crew skills** ([method apply]); a def a seat shares with others is never
 ## changed (compose builds a new copy of the tank data and a new [GunDef] each time).
 ##
 ## **Order and caps**, per stat and per value: all flat bonuses of the carried items add, then the percentages (summed) multiply, then the cap

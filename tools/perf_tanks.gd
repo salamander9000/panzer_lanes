@@ -1,5 +1,5 @@
 extends Node3D
-## Frame-rate test of the tank look: ~10 model tanks (every listed tank id, configurations / guns / kits mixed, drawn by the
+## Frame-rate test of the tank look: ~10 model tanks (every listed tank id, configurations / guns mixed, drawn by the
 ## real [TankView] with its variant assembly) driving small circles, plus a few wave vehicles ([UnitView]), under the game's
 ## light and Environment (`world.json` light, the sky of game/duel/duel.tscn) at the game camera ([CameraRig], default and far
 ## zoom). V-Sync and the fps cap are off. Prints, per zoom, average fps, 1 % low fps (the 99th percentile frame time), frame
@@ -129,17 +129,12 @@ func _spawn_tanks(count: int, ids: PackedStringArray, spread: float, camo: bool)
 	var combos: Array[Array] = []   # [tank id, loadout]
 	for id in ids:
 		var t := _db.tank(id)
-		var kits: Array = [""]
-		kits.append_array(Array(TankConfigs.family_ids(t, "kit")))
-		for k: String in kits:
-			for cfg: Dictionary in TankConfigs.list(t):
-				if TankConfigs.is_planned(cfg) or not TankView.model_listed(models, id):
-					continue
-				var loadout := {"configuration": str(cfg["id"]), "gun": TankConfigs.gun_ids(cfg)[0]}
-				if k != "":
-					loadout["kit"] = k
-				if TankConfigs.loadout_problems(t, loadout).is_empty() and not TankView.config_needs_greybox(cfg):
-					combos.append([id, loadout])
+		for cfg: Dictionary in TankConfigs.list(t):
+			if TankConfigs.is_planned(cfg) or not TankView.model_listed(models, id):
+				continue
+			var loadout := {"configuration": str(cfg["id"]), "gun": TankConfigs.gun_ids(cfg)[0]}
+			if TankConfigs.loadout_problems(t, loadout).is_empty() and not TankView.config_needs_greybox(cfg):
+				combos.append([id, loadout])
 	# interleave the tank ids (pz4g, m4_75, pz4g, ...) so the mix is the same whatever the count
 	var by_id: Dictionary = {}
 	for c in combos:

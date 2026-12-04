@@ -10,7 +10,9 @@ extends RefCounted
 const IMPLICIT_ID: String = "stock"
 ## Keys of a loadout. `hull` (a hull step id of the family's `hulls`) and `ammo` (a round id of the fitted gun) belong to the upgrade tree
 ## (progression overhaul); "" or absent = hull step 1 / the gun's default round.
-const LOADOUT_KEYS: Array[String] = ["configuration", "gun", "kit", "engine", "hull", "ammo"]
+const LOADOUT_KEYS: Array[String] = ["configuration", "gun", "hull", "ammo"]
+## Loadout keys of the removed kits and engines: reported as retired, not as unknown.
+const RETIRED_KEYS: Array[String] = ["kit", "engine"]
 ## The loadout keys that may be "" (= the default: step 1 / the default round).
 const OPTIONAL_KEYS: Array[String] = ["hull", "ammo"]
 
@@ -180,7 +182,8 @@ static func _first_gun_id(c: Dictionary) -> String:
 
 
 ## Ids of the family-wide upgrade list [param key] (`kit` or `engine`) of tank data [param t] (`upgrades.kits` /
-## `upgrades.engines`).
+## `upgrades.engines`; always empty on current data: kits and engines are retired). Kept only for the modeller scripts in
+## `assets/source/tanks/` that still loop over kits.
 static func family_ids(t: Dictionary, key: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	var up: Variant = t.get("upgrades")
@@ -191,13 +194,11 @@ static func family_ids(t: Dictionary, key: String) -> PackedStringArray:
 	return out
 
 
-## Problems with [param loadout] (`{configuration?, gun?, kit?, engine?, hull?, ammo?}` ids) for tank data [param t] (empty = fine):
+## Problems with [param loadout] (`{configuration?, gun?, hull?, ammo?}` ids) for tank data [param t] (empty = fine):
 ## - unknown keys, ids that are not non-empty strings (`hull` and `ammo` may be "" = the default);
 ## - `configuration` must be a built configuration of the tank (absent = the stock one);
 ## - `gun` must be in that configuration's `guns` (absent = its stock gun; a tank without `configurations`: its
 ##   `upgrades.guns`, else its own `gun`);
-## - `kit` / `engine` must be in the family's `upgrades` lists and not in the configuration's `exclude_kits` /
-##   `exclude_engines`.
 ## - `hull` must be a hull step id of the tank's `hulls` (a tank without `hulls` has none to name);
 ## - `ammo` must be a round of the fitted gun: its default round (`default_ammo` of the gun file, from [param guns]: gun id -> gun data; without
 ##   the gun's data only the rounds listed in the entry's `ammo` pass) or one listed in that gun-line entry's `ammo`.
@@ -209,7 +210,9 @@ static func loadout_problems(t: Dictionary, loadout: Dictionary, tank_ids: Packe
 		guns: Dictionary = {}) -> PackedStringArray:
 	var out := PackedStringArray()
 	for key: Variant in loadout:
-		if not (key is String) or not LOADOUT_KEYS.has(key):
+		if key is String and RETIRED_KEYS.has(key):
+			out.append("loadout key '%s' is retired (kits and engines were removed by the progression overhaul, ADR 0050; their contents are hull steps: use hull=)" % key)
+		elif not (key is String) or not LOADOUT_KEYS.has(key):
 			out.append("unknown loadout key '%s' (only %s)" % [str(key), ", ".join(LOADOUT_KEYS)])
 	var ids_ok: Dictionary = {}
 	for key: String in LOADOUT_KEYS:
@@ -249,14 +252,6 @@ static func loadout_problems(t: Dictionary, loadout: Dictionary, tank_ids: Packe
 				out.append("gun '%s' is not in the guns of configuration '%s'" % [gun, config_id])
 			else:
 				out.append("gun '%s' is not in its upgrades.guns" % gun)
-	for key: String in ["kit", "engine"]:
-		if not ids_ok.has(key):
-			continue
-		var id := str(loadout[key])
-		if not family_ids(t, key).has(id):
-			out.append("%s '%s' is not in its upgrades.%ss" % [key, id, key])
-		elif not cfg.is_empty() and cfg.get("exclude_%ss" % key) is Array and (cfg["exclude_%ss" % key] as Array).has(id):
-			out.append("%s '%s' is excluded by configuration '%s'" % [key, id, config_id])
 	if ids_ok.has("hull"):
 		var hull_id := str(loadout["hull"])
 		if hulls(t).is_empty():

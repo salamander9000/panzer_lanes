@@ -1,7 +1,7 @@
 class_name LoadoutPanel
 extends VBoxContainer
 ## The loadout of one seat in the tank sandbox (start panel and pause menu, one for the player and one for the bot): tank,
-## configuration, gun, round, hull step (kit and engine instead for a tank without upgrade tree), crew level and skill ranks, and a
+## configuration, gun, round, hull step, crew level and skill ranks, and a
 ## readout of the composed tank. It edits a
 ## [SandboxSettings.Seat] only through the `SandboxSettings.set_*` statics, so every state it can reach is valid; the tank list
 ## is every family of the rosters by tier and side ([RosterPicker]: planned ones greyed "later"); it holds
@@ -17,9 +17,7 @@ var _seat: SandboxSettings.Seat = null
 var _tank: OptionButton = OptionButton.new()
 var _config: OptionButton = OptionButton.new()
 var _gun: OptionButton = OptionButton.new()
-var _kit: OptionButton = OptionButton.new()
-var _engine: OptionButton = OptionButton.new()
-var _hull: OptionButton = OptionButton.new()   # tree tanks: the hull step (instead of kit / engine)
+var _hull: OptionButton = OptionButton.new()   # tree tanks: the hull step
 var _round: OptionButton = OptionButton.new()   # the round of the fitted gun
 var _rows: Dictionary = {}   # OptionButton -> its row label (hidden together with the selector)
 var _level: SpinBox = SpinBox.new()
@@ -50,7 +48,7 @@ func setup(db: DataDB, title: String, seat: SandboxSettings.Seat, width: float, 
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 4)
 	add_child(grid)
-	for pair: Array in [["Tank", _tank], ["Configuration", _config], ["Gun", _gun], ["Round", _round], ["Hull", _hull], ["Kit", _kit], ["Engine", _engine]]:
+	for pair: Array in [["Tank", _tank], ["Configuration", _config], ["Gun", _gun], ["Round", _round], ["Hull", _hull]]:
 		var l := Label.new()
 		l.text = pair[0]
 		l.add_theme_font_size_override("font_size", font_size)
@@ -74,10 +72,6 @@ func setup(db: DataDB, title: String, seat: SandboxSettings.Seat, width: float, 
 		SandboxSettings.set_ammo(_db, _seat, String(_round.get_item_metadata(i)))))
 	_hull.item_selected.connect(func(i: int) -> void: _pick(func() -> void:
 		SandboxSettings.set_hull(_db, _seat, String(_hull.get_item_metadata(i)))))
-	_kit.item_selected.connect(func(i: int) -> void: _pick(func() -> void:
-		SandboxSettings.set_kit(_db, _seat, String(_kit.get_item_metadata(i)))))
-	_engine.item_selected.connect(func(i: int) -> void: _pick(func() -> void:
-		SandboxSettings.set_engine(_db, _seat, String(_engine.get_item_metadata(i)))))
 	var crew_row := HBoxContainer.new()
 	crew_row.add_theme_constant_override("separation", 10)
 	var cl := Label.new()
@@ -123,7 +117,7 @@ func setup(db: DataDB, title: String, seat: SandboxSettings.Seat, width: float, 
 	refresh()
 
 
-## Mode Match: the tank list offers only [param tank_ids] (the tier 0 families, [MatchPick]) and the configuration, gun, kit and engine
+## Mode Match: the tank list offers only [param tank_ids] (the tier 0 families, [MatchPick]) and the configuration, gun, round and hull
 ## lists are greyed (a match starts in the stock configuration and the shop buys the rest); an empty list lifts the restriction. Call
 ## [method refresh] afterwards.
 func set_only_tanks(tank_ids: PackedStringArray) -> void:
@@ -144,7 +138,7 @@ func refresh() -> void:
 			continue
 		fam_ids.append(f["id"])
 		fam_by_id[f["id"]] = f
-	for o: OptionButton in [_config, _gun, _round, _hull, _kit, _engine]:
+	for o: OptionButton in [_config, _gun, _round, _hull]:
 		o.disabled = not _only_tanks.is_empty()
 	_fill(_tank, fam_ids, _seat.tank_id, func(id: String) -> Array:
 		var f: Dictionary = fam_by_id[id]
@@ -174,19 +168,9 @@ func refresh() -> void:
 	var hull_selected := "" if hull_ids.is_empty() else hull_ids[maxi(TankConfigs.hull_index(_db.tank(_seat.tank_id), _seat.hull), 0)]
 	_fill(_hull, hull_ids, hull_selected, func(id: String) -> Array:
 		return [hull_names[id], "", false])
-	var kit_ids := PackedStringArray([""])
-	kit_ids.append_array(ch["kits"])
-	_fill(_kit, kit_ids, _seat.kit, func(id: String) -> Array:
-		return [SandboxSettings.kit_line(_db, id), "", false])
-	var engine_ids := PackedStringArray([""])
-	engine_ids.append_array(ch["engines"])
-	_fill(_engine, engine_ids, _seat.engine, func(id: String) -> Array:
-		return [SandboxSettings.engine_line(_db, id), "", false])
-	# a tank shows only the selectors it has something to choose in: the hull steps and rounds of an upgrade tree, kits and engines of an old family
+	# a tank shows only the selectors it has something to choose in: the hull steps and rounds of an upgrade tree
 	_show_row(_hull, not hull_ids.is_empty())
 	_show_row(_round, not hull_ids.is_empty() or round_ids.size() > 1)
-	_show_row(_kit, kit_ids.size() > 1)
-	_show_row(_engine, engine_ids.size() > 1)
 	_level.set_value_no_signal(_seat.level)
 	for id: String in _skills:
 		var sp: SpinBox = _skills[id]

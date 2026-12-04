@@ -243,7 +243,7 @@ func test_the_real_shop_refusal_greys_tank_and_gun_changes_only() -> void:
 	_press_e(m)
 	assert_eq(Abilities.shop_refusal(t, "switch_tank"), "deployed", "deploying already counts")
 	assert_eq(Abilities.shop_refusal(t, "equip_gun", "gun"), "deployed")
-	assert_eq(Abilities.shop_refusal(t, "equip_kit", "kit"), "", "kit changes stay")
+	assert_eq(Abilities.shop_refusal(t, "buy_upgrade", "hull"), "", "hull step changes stay")
 
 
 # --- shells in the air ------------------------------------------------------------------------------------------------

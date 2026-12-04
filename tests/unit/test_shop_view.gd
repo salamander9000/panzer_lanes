@@ -182,7 +182,6 @@ func test_set_stock_tank_drops_the_duel_loadout() -> void:
 	MatchPick.set_stock_tank(_db, s.player, "pz4g")
 	assert_eq(s.player.configuration, TankConfigs.stock_id(_db.tank("pz4g")))
 	assert_eq(s.player.gun, TankConfigs.stock_gun_id(_db.tank("pz4g"), s.player.configuration))
-	assert_eq(s.player.kit + s.player.engine, "")
 
 
 func test_start_panel_match_mode_shows_only_tier_0_for_the_player() -> void:

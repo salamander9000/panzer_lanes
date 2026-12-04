@@ -1,8 +1,8 @@
 extends SceneTree
-## Hit boxes vs the model, as numbers (B067). Prints, headless, for pz4g and m4_75 in every configuration with and
-## without each kit: the composed hull and turret boxes (hull frame, -Z forward: centre x / z, extents, y range) and
+## Hit boxes vs the model, as numbers (B067). Prints, headless, for pz4g and m4_75 in every configuration:
+## the composed hull and turret boxes (hull frame, -Z forward: centre x / z, extents, y range) and
 ## the pivot; then the measured extents of the pz4g glb (Hull, Turret, Gun subtrees, Muzzle, Turret origin, tracks,
-## whole model, top-level nodes) and what the view does with the configuration / kit model keys. Nothing is changed.
+## whole model, top-level nodes) and what the view does with the configuration model keys. Nothing is changed.
 ## Run: godot --headless --path . --script res://tools/hitbox_compare.gd
 
 const MODEL_PATHS: Array[String] = [
@@ -15,10 +15,6 @@ const MODEL_PATHS: Array[String] = [
 const SETUPS: Dictionary = {
 	"pz4g": [["short_75", "kwk37_l24"], ["long_75", "kwk40_l48"], ["howitzer_105", "kwk_105_pz4"]],
 	"m4_75": [["gun_75", "m3_75"], ["gun_76", "m1a1_76"], ["howitzer_105", "m4_105"]],
-}
-const KITS: Dictionary = {
-	"pz4g": ["", "pz4_front_plates", "pz4_schuerzen"],
-	"m4_75": ["", "m4_front_applique", "m4_side_applique"],
 }
 
 
@@ -33,8 +29,7 @@ func _init() -> void:
 	print("== sim boxes (hull frame, -Z forward; centre x,z; size w x l; y range) ==")
 	for tank_id: String in SETUPS:
 		for cg: Array in SETUPS[tank_id]:
-			for kit: String in KITS[tank_id]:
-				_print_sim(db, rules, tank_id, {"configuration": cg[0], "gun": cg[1], "kit": kit})
+			_print_sim(db, rules, tank_id, {"configuration": cg[0], "gun": cg[1]})
 	print("")
 	for path in MODEL_PATHS:
 		_print_model(path)
@@ -45,8 +40,8 @@ func _print_sim(db: DataDB, rules: SimRules, tank_id: String, loadout: Dictionar
 	var def := TankDef.compose(db, tank_id, loadout, rules)
 	var t := TankState.spawn(0, 0, def, Vector2.ZERO, 0.0)   # heading 0 = north = -Z: sim y is world z
 	var h := t.hull_obb()
-	var line := "%s %s/%s kit=%s: hull c(%.2f,%.2f) %.2f x %.2f y0..%.2f" % [tank_id, loadout["configuration"], loadout["gun"],
-		loadout["kit"] if loadout["kit"] != "" else "-", h.center.x, h.center.y, 2.0 * h.half_wid, 2.0 * h.half_len, def.hull_height_m]
+	var line := "%s %s/%s: hull c(%.2f,%.2f) %.2f x %.2f y0..%.2f" % [tank_id, loadout["configuration"], loadout["gun"],
+		h.center.x, h.center.y, 2.0 * h.half_wid, 2.0 * h.half_len, def.hull_height_m]
 	var tb := t.turret_obb()
 	if tb != null:
 		line += " | turret c(%.2f,%.2f) %.2f x %.2f y%.2f..%.2f | pivot z %.2f (offset %.2f, box_offset %.2f)" % [tb.center.x, tb.center.y,

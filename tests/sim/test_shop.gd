@@ -70,6 +70,9 @@ func test_refusal_reasons() -> void:
 	_refused(m, "switch_tank", "", "pz3", "not_owned")
 	_refused(m, "teleport", "", "pz3", "unknown")
 	_refused(m, "buy_upgrade", "wheel", "x", "unknown")
+	for retired: Array in [["buy_upgrade", "kit", "pz2_schuerzen"], ["buy_upgrade", "engine", "pz2_engine"], ["equip_kit", "", ""],
+			["equip_kit", "", "pz2_schuerzen"], ["equip_engine", "", ""], ["equip_engine", "", "pz2_engine"]]:   # kits and engines are gone (ADR 0050)
+		_refused(m, retired[0], retired[1], retired[2], "unknown")
 	_refused(m, "buy_upgrade", "configuration", "nope", "unknown")
 	_refused(m, "buy_upgrade", "configuration", "gun_20", "owned")   # the stock configuration
 	_refused(m, "equip_config", "", "gun_37", "not_owned")
@@ -529,6 +532,7 @@ func test_upgrade_item_and_inventory_offers() -> void:
 	var up := Shop.upgrade_offers(m.state, _db, t)
 	assert_eq(up["family"], "pz4g")
 	assert_eq(up["configuration"], "long_75")
+	assert_false(up.has("kits") or up.has("engines"), "no kit / engine offers any more")
 	var cfgs: Array = up["configurations"]
 	var by_cfg: Dictionary = {}
 	for c: Dictionary in cfgs:

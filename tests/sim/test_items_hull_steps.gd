@@ -1,5 +1,5 @@
 extends GutTest
-## Stat items (ADR 0040, `TankDef.compose`: hull step, kit, engine, then the item layer, then the crew) together with the hull steps of the upgrade tree
+## Stat items (ADR 0040, `TankDef.compose`: hull step, then the item layer, then the crew) together with the hull steps of the upgrade tree
 ## (progression overhaul 1b-1d part B), through the real shop and match: a seat that carries an HP or armour item and then buys hull step 2 gets the step's
 ## HP / plates **with the item applied**, keeps its HP fraction across the recompose, and the Alt plate (`InfoPlates.content` / [TankStats]) reads the same
 ## composed numbers. Relations to the data, not pinned numbers: the item is found in `items.json` by what it changes, the step in the tank's `hulls`.

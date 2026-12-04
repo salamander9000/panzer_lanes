@@ -132,8 +132,8 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_string(tank_id)
 	ctx.put_string(def.loadout["configuration"])
 	ctx.put_string(def.loadout["gun"])
-	ctx.put_string(def.loadout["kit"])
-	ctx.put_string(def.loadout["engine"])
+	ctx.put_string("")   # retired kit / engine slots: constant so state hashes stay comparable
+	ctx.put_string("")
 	if str(def.loadout.get("hull", "")) != "":   # the upgrade tree's keys: only when set, so a tank without them hashes as before
 		ctx.put_string("hull")
 		ctx.put_string(str(def.loadout["hull"]))

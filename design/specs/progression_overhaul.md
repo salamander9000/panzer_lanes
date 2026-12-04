@@ -1273,3 +1273,14 @@ A refactor: the code and tests of what the overhaul replaced are removed; live d
   shop panel's "open / unlocks in" labels, `ShopModel.newly_unlocked` / `mmss`, the economy HUD's tier toast and the `hud.json` texts
   `tier_notice` / `tier_locked` are gone. `tier_unlock_min` in an economy file is a validator error ("retired (tier timers were removed by
   the progression overhaul, ADR 0050)"). The sentence about the key in `data/economy.json`'s `note` is left for the balance task (live file).
+- **Kits and engines:** the `DataDB` loaders, schemas and checks, the kit and engine layers of `TankDef.compose`, the loadout keys `kit` /
+  `engine` (`LOADOUT_KEYS`, `def_key`, the `equipped` event's `loadout`), the shop actions `equip_kit` / `equip_engine` and `buy_upgrade` kinds
+  kit / engine (now `unknown`), their offers, worth and `OwnedFamily` lists, the bot kinds `engine` / `kit_front` / `kit_side`, the sandbox /
+  loadout panel / shop panel rows and `hud.json` texts, and the tools' kit loops and `--keep-kits` are gone. Retired with a clear validator
+  error ("retired (kits and engines were removed by the progression overhaul, ADR 0050; their contents are hull steps)"): a `kits/` or
+  `engines/` folder, `upgrades.kits` / `engines`, `exclude_kits` / `exclude_engines`, the three bot kinds and the loadout keys `kit=` / `engine=`
+  (also in `tools/batch.sh`). **State hash:** `TankState.hash_into` and `OwnedFamily.hash_into` still feed the constant empty values the
+  retired slots always had, so every state hash stays comparable; the `equipped` event's `loadout` and the duel batch lines lost the
+  always-empty `kit` / `engine` keys. The `pz4h` sandbox readout no longer prints "Kit: no kit" / "Engine: no engine upgrade".
+  `TankConfigs.family_ids` stays: the modeller scripts in `assets/source/tanks/` (`look_shots.gd`, `check_variants.gd`, `check_textures.gd`)
+  still call it for kit loops on the removed `data/kits/` (BUGS row).

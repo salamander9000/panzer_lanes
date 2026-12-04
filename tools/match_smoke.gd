@@ -277,7 +277,7 @@ func _run_bots(db: DataDB, map_id: String, bots: String, level: String, sides: A
 					refused[int(e.data["tank"])] += 1
 					print("  [%s] shop_refused %s" % [_clock(e.tick, hz), JSON.stringify(e.to_dict())])
 				&"bought":
-					if str(e.data["action"]) in ["buy_tank", "buy_upgrade"] and str(e.data["kind"]) != "engine":
+					if str(e.data["action"]) in ["buy_tank", "buy_upgrade"]:
 						bought[int(e.data["tank"])].append("%s %s%s" % [_clock(e.tick, hz), str(e.data["id"]), "" if str(e.data["action"]) == "buy_tank" else "*"])
 						if timeline:
 							print("  [%s] seat %d bought %s %s" % [_clock(e.tick, hz), int(e.data["tank"]), e.data["action"], e.data["id"]])

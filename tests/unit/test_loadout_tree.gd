@@ -161,11 +161,10 @@ func _metas(o: OptionButton) -> PackedStringArray:
 	return out
 
 
-func test_panel_lists_hulls_and_rounds_for_a_tree_tank_and_hides_kit_and_engine() -> void:
+func test_panel_lists_hulls_and_rounds_for_a_tree_tank() -> void:
 	var seat := _seat(_tree, "pz2")
 	var p := _panel(_tree, seat)
 	assert_true(p._hull.visible and p._round.visible)
-	assert_false(p._kit.visible or p._engine.visible, "kit / engine are gone for a tree tank")
 	assert_eq(_metas(p._hull), PackedStringArray(["hull_1", "hull_2", "hull_3"]))
 	assert_eq(p._hull.get_item_text(1), "2. Bolted plates", "the hull option shows the step name")
 	assert_eq(_metas(p._round), PackedStringArray(["", "ap_tungsten"]), "the default round + the unlockable one")

@@ -14,7 +14,7 @@ extends Node3D
 ## due tick always, the rest of the owed time is dropped ([StepBudget]): overload gives slow motion, not a frozen spiral.
 ##
 ## Command line (after `--`): `--autostart [--player=pz4g] [--tank=FAMILY (stock configuration; also in a match autostart)] [--target=tiger1] [--start=headon|flank] [--seed=N]
-## [--map=duel_arena|front_01|lanes_01|lanes_02|lanes_03|skirmish_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,hull=ID][,ammo=ID][,kit=ID][,engine=ID] | full[,key=ID...]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
+## [--map=duel_arena|front_01|lanes_01|lanes_02|lanes_03|skirmish_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,hull=ID][,ammo=ID] | full[,key=ID...]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
 ## [--mode=duel|match|skirmish] [--teams=1v1|2v2|3v3|5v5] [--waves=off|light|normal] [--tier=0|1|2] [--range=short|medium|long] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
 ## [--hp-bars=on|off] [--threat-cue=on|off] [--armour-outline=on|off] [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
 ## **The sandbox (roadmap 2.5):** one [SandboxSettings] ([member settings]) per session holds both seats' tank, loadout and crew and the
@@ -24,7 +24,7 @@ extends Node3D
 ## both seats. `--use-ability=Q@60` sends the player's Q at tick 60 (`b:` =
 ## the opponent's seat; a debug aid for screenshots and playtests, repeatable). `--loadout-*` with a `configuration` or
 ## `gun` replaces the tank's `data/view/duel.json` `default_loadouts` entry (configuration long_75 with the L/48 for the
-## pz4g), so `gun=kwk37_l24` alone gives the stock configuration with it; a kit / engine-only arg is merged over the entry
+## pz4g), so `gun=kwk37_l24` alone gives the stock configuration with it; a hull- or ammo-only arg is merged over the entry
 ## ([method SandboxSettings.set_loadout_arg]); the match composes the tank from it ([TankDef.compose]),
 ## so reticle, aim line, outline and range all use the equipped gun (muzzle = the composed barrel length).
 ## `--spread-preview=` is obsolete and ignored (the spread band is always drawn, the percent readout shows on Alt; ADR 0048 amendment 2026-12-03); `--aim-at=x,z` fixes the aim point (and the HUD cursor) on a map point in follow camera, `--bloom-deg=N` gives the

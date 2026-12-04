@@ -9,7 +9,7 @@ const USAGE := """usage:
         [--loadout-a configuration=ID,gun=ID,hull=ID,ammo=ID | full[,key=ID...] | fresh] [--loadout-b ...] [--pen-mult-b F] [--pen-spread F] [--damage-spread F]
         [--abilities on|off=off] [--crew-level N=1] [--crew-xp on|off=off] [--range short|medium|long=short]
         [--jitter off|on|M,DEG=off] [--pairs on|off=off] [--out path] [--print-lines]
-        (--loadout-a / -b: keys configuration, gun, hull (a hull step id: the tank owns the steps up to it), ammo (a round of the fitted gun), kit, engine.
+        (--loadout-a / -b: keys configuration, gun, hull (a hull step id: the tank owns the steps up to it), ammo (a round of the fitted gun).
          `full` = the tank fully upgraded: last hull step + the line's upgrade gun (configuration or gun entry with slot "upgrade", else the stock gun)
          + the gun's default round; `full,ammo=apcr` lets explicit keys win over it. `fresh` = no loadout (as bought). The lines show the resolved loadout.)
         (--jitter: every start place moves by a seeded offset of up to M metres (x and z) and DEG degrees of heading, one offset per place of the
@@ -556,7 +556,7 @@ static func parse_loadout(text: String) -> Dictionary:
 	return out
 
 
-## "" when [param text] looks like `configuration=id,gun=id,hull=id,ammo=id,kit=id,engine=id` (any subset), `full` or `fresh` (alone or, `full`,
+## "" when [param text] looks like `configuration=id,gun=id,hull=id,ammo=id` (any subset), `full` or `fresh` (alone or, `full`,
 ## in front of explicit keys), else what is wrong. Whether the ids exist and belong to the tank is checked against the data by
 ## [method DuelBatch.check] ([method TankDef.check_loadout]).
 static func _loadout_error(text: String) -> String:
@@ -574,6 +574,8 @@ static func _loadout_error(text: String) -> String:
 		var kv := part.split("=")
 		if kv.size() != 2 or kv[1].is_empty():
 			return "expected key=id pairs like configuration=long_75,gun=kwk40_l48,hull=ID,ammo=ID, or full / fresh, got '%s'" % part
+		if TankConfigs.RETIRED_KEYS.has(kv[0]):
+			return "key '%s' is retired (kits and engines were removed by the progression overhaul, ADR 0050; their contents are hull steps: use hull=)" % kv[0]
 		if not TankConfigs.LOADOUT_KEYS.has(kv[0]):
 			return "unknown key '%s' (%s)" % [kv[0], ", ".join(TankConfigs.LOADOUT_KEYS)]
 		if seen.has(kv[0]):

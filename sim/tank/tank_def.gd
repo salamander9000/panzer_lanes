@@ -1,7 +1,7 @@
 class_name TankDef
 extends RefCounted
 ## Typed `data/tanks/<side>/<id>.json` plus its gun (degrees -> radians), built once per match. [method compose] builds
-## the def of one seat from the base tank and its loadout (configuration, gun, hull step, ammunition, kit, engine; ADR 0019).
+## the def of one seat from the base tank and its loadout (configuration, gun, hull step, ammunition; ADR 0019).
 
 var id: String = ""
 var side: String = ""
@@ -60,7 +60,7 @@ var gun: GunDef = null
 ## Radius around the hull centre that contains hull and turret box (cheap shell broad phase).
 var bound_radius_m: float = 1.0
 ## face ("front" / "side" / "rear") -> Vector2(mm, slope in rad): the one armour set of the tank, for hull and turret
-## alike (ADR 0023). Kit `armour_add` is already included.
+## alike (ADR 0023).
 var plates: Dictionary = {}
 ## Roof armour (mm): hits that enter through the top of a box.
 var roof_mm: float = 0.0
@@ -72,13 +72,12 @@ var ability_e: String = ""
 ## Model variant names of the configuration (`model.hull` / `model.turret`); "" = the base part. View only.
 var model_hull: String = ""
 var model_turret: String = ""
-## Model parts of the fitted kit (`model_parts` of its data; empty = none or no kit). View only; the kit's `model.hull` /
-## `model.turret` replace [member model_hull] / [member model_turret] (a kit selects its hull variant, ADR 0025).
+## Model parts of the fitted hull step (`model_parts` of its data; empty = none). View only.
 var model_parts: PackedStringArray = PackedStringArray()
 ## The loadout this def was composed with (ids; `""` = none): `configuration` (the used one, the stock one when none was
 ## asked for; `stock` for a tank without `configurations`), `gun` (the fitted gun, the configuration's stock one when
-## none was asked for), `kit`, `engine`.
-var loadout: Dictionary = {"configuration": "", "gun": "", "kit": "", "engine": ""}
+## none was asked for), and `hull` / `ammo` (the upgrade tree's keys, "" = the default).
+var loadout: Dictionary = {"configuration": "", "gun": ""}
 ## Id of the configuration's Q ability (`data/abilities.json` `role_q` of [member role]); `""` = none. Set by [method compose].
 var ability_q: String = ""
 ## Crew modifiers the ability rules need *separately* from the baked gun / speed numbers (the strongest-of rules, ADR 0021):
@@ -156,9 +155,9 @@ static func stock_gun_id(t: Dictionary) -> String:
 	return TankConfigs.stock_gun_id(t, TankConfigs.stock_id(t))
 
 
-## Problems with [param loadout] (`{configuration?, gun?, kit?, engine?, hull?, ammo?}` ids) for tank [param tank_id] (empty = fine):
+## Problems with [param loadout] (`{configuration?, gun?, hull?, ammo?}` ids) for tank [param tank_id] (empty = fine):
 ## see [method TankConfigs.loadout_problems] (unknown keys, an unknown or planned configuration, a gun outside the
-## configuration, a kit / engine that is not in the family's `upgrades` or is excluded by the configuration, a hull step the family
+## configuration, a retired `kit` / `engine` key, a hull step the family
 ## does not have, a round the fitted gun cannot load). The
 ## shop rules (`requires`, price) are not checked: they are the shop's, not the setup's.
 static func check_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> PackedStringArray:
@@ -175,40 +174,37 @@ static func check_loadout(db: DataDB, tank_id: String, loadout: Dictionary) -> P
 	return out
 
 
-## Builds the def of tank [param tank_id] with [param loadout] (`{configuration?, gun?, kit?, engine?, hull?, ammo?}` ids, see
+## Builds the def of tank [param tank_id] with [param loadout] (`{configuration?, gun?, hull?, ammo?}` ids, see
 ## [method check_loadout]; the caller validates) from [param db]; pure, numbers only from data. Order: family data ->
-## configuration -> gun -> hull step -> kit -> engine -> crew:
+## configuration -> gun -> hull step -> stat items -> crew:
 ## - configuration (`configuration`, else the stock one; ADR 0026): `shape` replaces keys of `shape.hull` /
 ##   `shape.turret` / `shape.muzzle`; `casemate` true makes the tank a casemate (no turret box) with `gun_arc_deg`;
 ##   `hp` replaces the tank's hp; `armour` (same form as the tank's `armour`) replaces the whole armour set (a conversion
 ##   has its own plates), applied before `armour_add` (`front` / `side` / `rear` / `roof` mm), which is added to the plates /
 ##   roof; `mobility` multiplies the top speeds (`speed_mult`, forward and reverse), `accel_mult`, both turn rates (`turn_mult`) and the turret traverse
 ##   (`traverse_mult`); `role`, `abilities.E` and `model` are carried as [member role], [member ability_e],
-##   [member model_hull], [member model_turret] (the kit's `model` and `model_parts` follow below);
+##   [member model_hull], [member model_turret];
 ## - gun: the loadout gun, else the configuration's stock gun; its `barrel_length_m` replaces the tank's muzzle barrel
 ##   length, **unless the configuration sets `shape.muzzle.barrel_length_m`**, which wins (B105: one gun file serves
 ##   several mounts; precedence configuration > gun file > tank `shape.muzzle`);
-## - **hull step** (`hull`, else step 1 of the tank's `hulls`; progression overhaul, takes the kit's place in a tree tank): a step **replaces** the family's
+## - **hull step** (`hull`, else step 1 of the tank's `hulls`; progression overhaul, a tree tank): a step **replaces** the family's
 ##   values for the keys it sets and **falls back to the family (step 1), never to the step before** (steps are absolute): `armour` (the whole block),
 ##   `hp`, `mobility` (multipliers on the family's mobility, as a configuration's), `shape` (partial overrides of `shape.hull` / `turret` / `muzzle`, as
-##   a configuration's), `model.hull` / `model.turret` and `model_parts` (like a kit's; a kit still fitted comes after). A tank without `hulls` skips this layer;
+##   a configuration's), `model.hull` / `model.turret` and `model_parts`. A tank without `hulls` skips this layer;
 ## - **reload share**: the configuration's `reload_mult`, else the family's, else 1, multiplies the gun's `reload_s` (the magazine reload of a magazine gun);
 ## - **ammunition** (`ammo`, a round id of the fitted gun): becomes the gun's `default_ammo`, the loaded round (the deployed gun takes it only when it has the round);
-## - kit: `armour_add` (`front` / `side` mm; the validator refuses other faces, ADR 0023) is added to the tank's plates, `speed_mult` scales the top
-##   speeds (forward and reverse), `accel_mult` the acceleration;
-## - engine: `speed_mult` (top speeds), `accel_mult`, `turn_mult` (both turn rates);
-## - `shape_override` (ADR 0024, optional on the gun and the kit data): `{hull?: {...}, turret?: {...}}` keys (the hull's
+## - `shape_override` (ADR 0024, optional on the gun data): `{hull?: {...}, turret?: {...}}` keys (the hull's
 ##   sloped-end keys included, [member hull_front_top_inset_m]) replace the
-##   same keys of `shape.hull` / `shape.turret` (the gun's first, then the kit's, so the kit wins); a turret override on
+##   same keys of `shape.hull` / `shape.turret` (the gun's first, then the hull step's `shape`, so the step wins); a turret override on
 ##   a casemate is ignored. [param pen_mult] scales the gun's penetration (a balance-batch knob, [member GunDef.pen_mult]).
 ## - stat items: [param items] (ids of the stat items the seat carries, sorted; [StatMods]) change armour, hp, the gun's pen / damage / reload /
-##   shell speed, speeds, traverse, hull turn and [member damage_taken_mult] on the finished copy: flat, then percent, then the cap; after kit and engine,
+##   shell speed, speeds, traverse, hull turn and [member damage_taken_mult] on the finished copy: flat, then percent, then the cap; after the hull step,
 ##   before the crew skills;
 ## - crew: [param crew_ranks] (skill id -> rank) are applied next, see [method apply_crew].
 ## - [param ability_rules]: the match's rules for the Q / E ability ids (built from [param db] when null).
 ## - [param deployed] (artillery mode, ADR 0051): the gun is built from the gun file's `deployed` block ([method GunDef.from_dict_deployed]; a gun
 ##   without the block stays the mobile one) - the second composed definition a deployed tank uses; everything else is the same, so the crew
-##   skills (reload) and the kit / engine apply on top as for the mobile def.
+##   skills (reload) apply on top as for the mobile def.
 static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: SimRules, pen_mult: float = 1.0,
 		crew_ranks: Dictionary = {}, ability_rules: AbilityRules = null, deployed: bool = false, items: Array = []) -> TankDef:
 	var t: Dictionary = db.tank(tank_id).duplicate(true)
@@ -216,8 +212,6 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 	var cfg: Dictionary = TankConfigs.get_config(t, config_id)
 	_apply_configuration(t, cfg)
 	var gun_id: String = str(loadout.get("gun", TankConfigs.stock_gun_id(t, config_id)))
-	var kit_id: String = str(loadout.get("kit", ""))
-	var engine_id: String = str(loadout.get("engine", ""))
 	var gun_data := db.gun(gun_id)
 	var hull_id: String = str(loadout.get("hull", ""))
 	var ammo_id: String = str(loadout.get("ammo", ""))
@@ -229,12 +223,11 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 		g.reload_s *= reload_share
 	if ammo_id != "" and g.ammo.has(ammo_id):
 		g.default_ammo = ammo_id
-	var kit: Dictionary = db.kit(kit_id) if kit_id != "" else {}
 	var hull := _hull_step(t, hull_id)
 	if not hull.is_empty():
 		_apply_hull_step(t, hull)
 	var shape: Dictionary = t["shape"]
-	var overrides: Array = [gun_data.get("shape_override", {}), hull.get("shape", {}), kit.get("shape_override", {})]   # gun, hull step, kit: the later one wins
+	var overrides: Array = [gun_data.get("shape_override", {}), hull.get("shape", {})]   # gun, hull step: the later one wins
 	for ov: Dictionary in overrides:
 		for block: String in ov:
 			if shape.has(block):
@@ -245,7 +238,7 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 		var src_muzzle: Variant = (src.get("shape", {}) as Dictionary).get("muzzle")
 		if src_muzzle is Dictionary and (src_muzzle as Dictionary).has("barrel_length_m"):
 			d.barrel_length_m = float(src_muzzle["barrel_length_m"])
-	d.loadout = {"configuration": config_id, "gun": gun_id, "kit": kit_id, "engine": engine_id, "hull": hull_id, "ammo": ammo_id}
+	d.loadout = {"configuration": config_id, "gun": gun_id, "hull": hull_id, "ammo": ammo_id}
 	d.role = str(cfg.get("role", t.get("role", "")))
 	var ar := ability_rules if ability_rules != null else AbilityRules.from_db(db, rules.tick_hz, rules.range_scale, rules.sight_scale)
 	d.ability_q = ar.q_for_role(d.role)
@@ -257,7 +250,7 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 		d.model_hull = str(mh) if mh is String else ""
 		d.model_turret = str(mt) if mt is String else ""
 	var hull_model: Variant = hull.get("model")
-	if hull_model is Dictionary:   # the hull step's variant replaces the configuration's (a kit still fitted comes after)
+	if hull_model is Dictionary:   # the hull step's variant replaces the configuration's
 		if (hull_model as Dictionary).get("hull") is String:
 			d.model_hull = str(hull_model["hull"])
 		if (hull_model as Dictionary).get("turret") is String:
@@ -265,34 +258,6 @@ static func compose(db: DataDB, tank_id: String, loadout: Dictionary, rules: Sim
 	if hull.get("model_parts") is Array:
 		for part: Variant in hull["model_parts"]:
 			d.model_parts.append(str(part))
-	if kit_id != "":
-		var kit_model: Variant = kit.get("model")
-		if kit_model is Dictionary:
-			if (kit_model as Dictionary).get("hull") is String:
-				d.model_hull = str(kit_model["hull"])
-			if (kit_model as Dictionary).get("turret") is String:
-				d.model_turret = str(kit_model["turret"])
-		if kit.get("model_parts") is Array:
-			for part: Variant in kit["model_parts"]:
-				d.model_parts.append(str(part))
-		var add: Dictionary = kit["armour_add"]
-		for face: String in add:
-			if face == "roof":
-				d.roof_mm += float(add[face])
-			else:
-				var p: Vector2 = d.plates[face]
-				d.plates[face] = Vector2(p.x + float(add[face]), p.y)
-		var sm := float(kit.get("speed_mult", 1.0))
-		d.max_fwd_mps *= sm
-		d.max_rev_mps *= sm
-		d.accel_mps2 *= float(kit.get("accel_mult", 1.0))
-	if engine_id != "":
-		var eng := db.engine(engine_id)
-		d.max_fwd_mps *= float(eng["speed_mult"])
-		d.max_rev_mps *= float(eng["speed_mult"])
-		d.accel_mps2 *= float(eng["accel_mult"])
-		d.turn_rad_s *= float(eng["turn_mult"])
-		d.turn_moving_rad_s *= float(eng["turn_mult"])
 	if not items.is_empty():
 		StatMods.from_ids(db, items).apply(d)
 	apply_crew(d, db, crew_ranks, rules.sight_scale)

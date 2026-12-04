@@ -6,8 +6,7 @@ extends PanelContainer
 ##   buyable ones are gold, the others grey with "role full", "need N more", "later" ...; an owned tank you do not sit in
 ##   has a small sell button under it (its `sell_value`; a second click within `sell.confirm_s` confirms).
 ## - **Upgrades**: the active tank's tree ([Shop.upgrade_offers] through [UpgradeTree]): hull steps, configurations, the guns of the active
-##   configuration with their rounds, each with what it changes, its tag, its XP and gold cost and its state; then kits (incl. "No kit") and
-##   engines of the old path. A click buys, an owned one is fitted / loaded for free.
+##   configuration with their rounds, each with what it changes, its tag, its XP and gold cost and its state. A click buys, an owned one is fitted / loaded for free.
 ## - **Items**: the items for sale in groups ([ShopModel.item_sections]: one row per recipe `part + part -> kit -> II`, the plain parts, upgrade chains,
 ##   consumables; every cell shows name, effect in numbers, the price this tank pays now and the state) and the inventory of six slots with
 ##   sell buttons ([Shop.item_offers], [Shop.inventory]). A click buys / sells.
@@ -34,7 +33,6 @@ var _tier_labels: Array[Label] = []
 var _tank_buttons: Dictionary = {}   # family id -> Button
 var _up_page: VBoxContainer = VBoxContainer.new()
 var _up_key: String = ""             # what the Upgrades tab was built for
-var _up_buttons: Dictionary = {}     # "kind|id" -> Button (kits and engines of the old path)
 var _tree_rows: Dictionary = {}      # row key -> {button, name, numbers, tag, xp, gold, state} (the tree rows of the Upgrades tab)
 var _tree_send: Dictionary = {}      # row key -> {action, kind, id}: what a click sends NOW (read at the click, an owned gun changes its action)
 var _tree_xp: Label = null           # the "Tank XP 45" header of the Upgrades tab
@@ -48,7 +46,7 @@ var _acc: float = 0.0
 var _dirty: bool = true
 
 
-## [param db] gives gun / kit / engine names; [param hud_cfg] = `hud.json` (`shop`, `menu`).
+## [param db] gives gun names; [param hud_cfg] = `hud.json` (`shop`, `menu`).
 func setup(db: DataDB, hud_cfg: Dictionary) -> void:
 	_db = db
 	_cfg = hud_cfg["shop"]
@@ -523,14 +521,11 @@ func _wrap_upgrades_scroll(pages: Control) -> void:
 	_tab_pages[1] = scroll
 
 
-## What the Upgrades tab was built for: the tank, its tree rows and the kits / engines of the old path (a rebuild only when this changes).
+## What the Upgrades tab was built for: the tank, its tree rows (a rebuild only when this changes).
 func _upgrade_key(offers: Dictionary, tree: Array[Dictionary]) -> String:
 	var parts := PackedStringArray([str(offers["family"]), str(offers["configuration"])])
 	for r in tree:
 		parts.append(str(r["key"]))
-	for kind in ["kits", "engines"]:
-		for o: Dictionary in offers[kind]:
-			parts.append("%s:%s" % [o["kind"], o["id"]])
 	return "|".join(parts)
 
 
@@ -538,7 +533,7 @@ func _update_upgrades(state: MatchState, own: TankState) -> void:
 	var offers := Shop.upgrade_offers(state, _db, own)
 	var gold := own.econ.gold
 	# a deployed gun can't change guns or configurations: the artillery refusal shows as the reason (the sim refuses it all the same)
-	for kind in ["configurations", "guns", "kits", "engines"]:
+	for kind in ["configurations", "guns"]:
 		var shown: Array = []
 		for offer: Dictionary in offers[kind]:
 			shown.append(ShopModel.with_refusal(offer, Abilities.shop_refusal(own, str(offer["action"]), str(offer["kind"]))))
@@ -547,53 +542,18 @@ func _update_upgrades(state: MatchState, own: TankState) -> void:
 	var key := _upgrade_key(offers, tree)
 	if key != _up_key:
 		_up_key = key
-		_build_upgrades(offers, tree)
+		_build_upgrades(tree)
 	for row in tree:
 		_update_tree_row(row)
-	for kind in ["kits", "engines"]:
-		for o: Dictionary in offers[kind]:
-			var b: Button = _up_buttons.get("%s|%s" % [o["kind"], o["id"]])
-			if b == null:
-				continue
-			var st := ShopModel.offer_state(o)
-			var ctx := {"requires_name": _requires_name(str(o["requires"]))}
-			var line := ShopModel.line_for(o, gold, _cfg["lines"], _cfg["reasons"], ctx)
-			_apply(b, st, "%s\n%s" % [o["name"], line], _upgrade_tip(o), st == ShopModel.OWNED or st == ShopModel.BUYABLE)
 
 
-## Name of the gun or engine an upgrade `requires` (the id when unknown).
-func _requires_name(id: String) -> String:
-	if id == "":
-		return str((_cfg["texts"] as Dictionary)["requires_fallback"])
-	if _db.has_gun(id):
-		return str(_db.gun(id).get("name", id))
-	if _db.has_engine(id):
-		return str(_db.engine(id).get("name", id))
-	return id
-
-
-## The one-line description of an upgrade for its tooltip (the sandbox's readout texts, all numbers from data).
-func _upgrade_tip(o: Dictionary) -> String:
-	match str(o["kind"]):
-		"gun":
-			return SandboxSettings.gun_line(_db, str(o["id"]))
-		"kit":
-			return SandboxSettings.kit_line(_db, str(o["id"]))
-		"engine":
-			return SandboxSettings.engine_line(_db, str(o["id"]))
-	return "%s (%s)" % [o["name"], o.get("role", "")]
-
-
-func _build_upgrades(offers: Dictionary, tree: Array[Dictionary]) -> void:
+func _build_upgrades(tree: Array[Dictionary]) -> void:
 	for c in _up_page.get_children():
 		_up_page.remove_child(c)
 		c.queue_free()
-	_up_buttons.clear()
 	_tree_rows.clear()
 	_tree_send.clear()
 	_tree_xp = null
-	var sec: Dictionary = _cfg["sections"]
-	var size := Vector2(float(_cfg["button_w_px"]), float(_cfg["button_h_px"]))
 	var t: Dictionary = _cfg["tree"]
 	_up_page.add_theme_constant_override("separation", int(t["row_gap_px"]))
 	for row in tree:
@@ -615,31 +575,6 @@ func _build_upgrades(offers: Dictionary, tree: Array[Dictionary]) -> void:
 				_up_page.add_child(_heading(str(row["text"])))
 			_:
 				_build_tree_row(row)
-	for pair: Array in [["kits", "kit"], ["engines", "engine"]]:
-		var list: Array = offers[pair[0]]
-		if not _has_choices(list):
-			continue   # a family without kits (or engines): no "Kit" heading and no lone "No kit" button
-		_up_page.add_child(_heading(str(sec[pair[1]])))
-		var flow := HFlowContainer.new()
-		flow.add_theme_constant_override("h_separation", int(_cfg["cell_gap_px"]))
-		flow.add_theme_constant_override("v_separation", int(_cfg["cell_gap_px"]))
-		_up_page.add_child(flow)
-		for o: Dictionary in list:
-			var b := _button("", size)
-			var action := str(o["action"])
-			var kind := str(o["kind"])
-			var id := str(o["id"])
-			b.pressed.connect(func() -> void: action_requested.emit(action, kind, id, -1))
-			flow.add_child(b)
-			_up_buttons["%s|%s" % [kind, id]] = b
-
-
-## True when [param list] (kit / engine offers) has an entry besides the "no kit" one (`id` "").
-static func _has_choices(list: Array) -> bool:
-	for o: Dictionary in list:
-		if str(o["id"]) != "":
-			return true
-	return false
 
 
 ## One tree row: a button over the whole row (its look is the state colour) with the labels laid out in columns on it.

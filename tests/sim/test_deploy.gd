@@ -310,8 +310,8 @@ func test_the_hq_refuses_a_tank_change_while_not_mobile() -> void:
 		assert_eq(r2[0].data["reason"], "deployed", str(action))
 	assert_eq(t.tank_id, "brummbaer")
 	assert_true(Abilities.is_deployed(t))
-	# a kit action is not a tank / gun change: not refused for being deployed
-	var ev3 := EconomyTestUtil.step_cmd(m, 0, EconomyTestUtil.shop_cmd("equip_kit", "", "pz4_schuerzen"))
+	# an item purchase is not a tank / gun change: not refused for being deployed
+	var ev3 := EconomyTestUtil.step_cmd(m, 0, EconomyTestUtil.shop_cmd("buy_item", "", "repair_kit"))
 	for e in SimTestUtil.of_type(ev3, &"shop_refused"):
 		assert_ne(e.data["reason"], "deployed")
 	# packed up: the same request is judged by the shop (it buys it: gold 5000)
@@ -338,18 +338,6 @@ func test_away_from_the_hq_the_shop_says_out_of_range_before_deployed() -> void:
 	assert_eq(refused.size(), 1)
 	assert_eq(refused[0].data["reason"], "out_of_range", "the shop's own range check comes first")
 	assert_true(Abilities.is_deployed(t))
-
-
-func test_a_kit_change_keeps_the_deployed_def() -> void:
-	var m := EconomyTestUtil.new_match(_db, [[0, "brummbaer"], [1, "m4_75"]])
-	var t := m.state.tanks[0]
-	t.econ.gold = 5000
-	_step(m, _cmd("E"))
-	EconomyTestUtil.run(m, DEPLOY_TICKS, {0: _cmd()})
-	assert_true(Abilities.is_deployed(t))
-	EconomyTestUtil.step_cmd(m, 0, EconomyTestUtil.shop_cmd("buy_upgrade", "kit", "pz4_schuerzen"))
-	if t.def.loadout["kit"] == "pz4_schuerzen":
-		assert_true(t.def.gun.deployed, "a kit swap recomposes the deployed def, not the mobile one")
 
 
 func test_a_deployed_tank_can_be_pushed() -> void:

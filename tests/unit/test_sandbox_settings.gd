@@ -112,7 +112,7 @@ func test_pen_spread_on_applies_the_sandbox_value_and_off_writes_zero() -> void:
 
 # --- every reachable combination is valid ---------------------------------------------------------------------------
 
-## Walks the panel's choices for [param tank_id] through the setters (configuration, then gun, kit, engine) and checks each
+## Walks the panel's choices for [param tank_id] through the setters (configuration, then gun) and checks each
 ## seat with [method TankConfigs.loadout_problems] and a whole setup with [method Match.check_setup]. Returns the count.
 func _walk_all_combos(db: DataDB, tank_id: String) -> int:
 	var count := 0
@@ -124,47 +124,30 @@ func _walk_all_combos(db: DataDB, tank_id: String) -> int:
 			continue
 		assert_true(SandboxSettings.set_configuration(db, seat, cfg["id"]))
 		var ch := SandboxSettings.choices(db, tank_id, cfg["id"])
-		var kits: PackedStringArray = [""]
-		kits.append_array(ch["kits"])
-		var engines: PackedStringArray = [""]
-		engines.append_array(ch["engines"])
 		for gun: String in ch["guns"]:
-			for kit in kits:
-				for engine in engines:
-					assert_true(SandboxSettings.set_configuration(db, seat, cfg["id"]))
-					assert_true(SandboxSettings.set_gun(db, seat, gun))
-					assert_true(SandboxSettings.set_kit(db, seat, kit))
-					assert_true(SandboxSettings.set_engine(db, seat, engine))
-					var problems := TankConfigs.loadout_problems(db.tank(tank_id), seat.loadout())
-					assert_eq(problems, PackedStringArray(), "%s %s" % [tank_id, str(seat.loadout())])
-					var setup := MatchSetup.new()
-					setup.map_id = "duel_arena"
-					setup.start = "headon"
-					setup.add_seat(0, tank_id, seat.loadout())
-					setup.set_seat_crew(0, seat.level, seat.ranks)
-					setup.add_seat(1, tank_id, {})
-					assert_eq(Match.check_setup(db, setup), PackedStringArray(), "%s %s" % [tank_id, str(seat.loadout())])
-					count += 1
+			assert_true(SandboxSettings.set_configuration(db, seat, cfg["id"]))
+			assert_true(SandboxSettings.set_gun(db, seat, gun))
+			var problems := TankConfigs.loadout_problems(db.tank(tank_id), seat.loadout())
+			assert_eq(problems, PackedStringArray(), "%s %s" % [tank_id, str(seat.loadout())])
+			var setup := MatchSetup.new()
+			setup.map_id = "duel_arena"
+			setup.start = "headon"
+			setup.add_seat(0, tank_id, seat.loadout())
+			setup.set_seat_crew(0, seat.level, seat.ranks)
+			setup.add_seat(1, tank_id, {})
+			assert_eq(Match.check_setup(db, setup), PackedStringArray(), "%s %s" % [tank_id, str(seat.loadout())])
+			count += 1
 	return count
 
 
-## How many seats [method _walk_all_combos] has to visit on [param db]: the selectable configurations' guns x (kits + none) x (engines +
-## none), counted from the tank file itself.
+## How many seats [method _walk_all_combos] has to visit on [param db]: the selectable configurations' guns, counted from the tank file itself.
 func _expected_combos(db: DataDB, tank_id: String) -> int:
 	var t := db.tank(tank_id)
 	var n := 0
 	for c: Dictionary in TankConfigs.list(t):
 		if TankConfigs.is_planned(c):
 			continue
-		var kits := 1
-		var engines := 1
-		for id in TankConfigs.family_ids(t, "kit"):
-			if not (c.get("exclude_kits", []) as Array).has(id):
-				kits += 1
-		for id in TankConfigs.family_ids(t, "engine"):
-			if not (c.get("exclude_engines", []) as Array).has(id):
-				engines += 1
-		n += TankConfigs.gun_ids(c).size() * kits * engines
+		n += TankConfigs.gun_ids(c).size()
 	return n
 
 
@@ -172,14 +155,14 @@ func _expected_combos(db: DataDB, tank_id: String) -> int:
 func test_every_pz4g_combination_is_valid() -> void:
 	var expected := _expected_combos(_db, "pz4g")
 	assert_gt(expected, 0)
-	assert_eq(_walk_all_combos(_db, "pz4g"), expected, "every configuration x gun x kit x engine of the file")
+	assert_eq(_walk_all_combos(_db, "pz4g"), expected, "every configuration x gun of the file")
 
 
 # live data on purpose: the same for the shipped m4_75 file
 func test_every_m4_75_combination_is_valid() -> void:
 	var expected := _expected_combos(_db, "m4_75")
 	assert_gt(expected, 0)
-	assert_eq(_walk_all_combos(_db, "m4_75"), expected, "every configuration x gun x kit x engine of the file")
+	assert_eq(_walk_all_combos(_db, "m4_75"), expected, "every configuration x gun of the file")
 
 
 ## Walks the hull steps and rounds the panel offers for [param tank_id] on [param db]: every selectable configuration x gun x hull step x (default round +
@@ -310,26 +293,6 @@ func test_changing_the_tank_drops_the_hull_step_and_the_round() -> void:
 	assert_eq(seat.loadout(), {"configuration": "long_75", "gun": "kwk40_l48", "hull": "hull_2", "ammo": "apcr"})
 	SandboxSettings.set_tank(_snap, seat, "m4_75")
 	assert_eq(seat.loadout(), {"configuration": "gun_75", "gun": "m3_75"})
-
-
-# kit / engine path on the fixture (cleanup-old-paths step 3)
-func test_excluded_kits_and_engines_are_not_offered_and_are_dropped() -> void:
-	# fixture family: heavy_turret excludes kit test_plate, casemate excludes engine test_engine_b
-	var seat := SandboxSettings.Seat.new()
-	seat.tank_id = "test_family"
-	assert_true(SandboxSettings.set_configuration(_fx, seat, "base"))
-	assert_true(SandboxSettings.set_kit(_fx, seat, "test_plate"))
-	assert_false(SandboxSettings.kits(_fx, "test_family", "heavy_turret").has("test_plate"))
-	assert_true(SandboxSettings.kits(_fx, "test_family", "base").has("test_plate"))
-	assert_true(SandboxSettings.set_configuration(_fx, seat, "heavy_turret"))
-	assert_eq(seat.kit, "", "the excluded kit was dropped with the configuration change")
-	assert_false(SandboxSettings.set_kit(_fx, seat, "test_plate"))
-	assert_eq(TankConfigs.loadout_problems(_fx.tank("test_family"), seat.loadout()), PackedStringArray())
-	assert_true(SandboxSettings.set_configuration(_fx, seat, "base"))
-	assert_true(SandboxSettings.set_engine(_fx, seat, "test_engine_b"))
-	assert_true(SandboxSettings.set_configuration(_fx, seat, "casemate"))
-	assert_eq(seat.engine, "")
-	assert_false(SandboxSettings.engines(_fx, "test_family", "casemate").has("test_engine_b"))
 
 
 func test_loadout_arg_follows_the_command_line_rule() -> void:
@@ -522,6 +485,15 @@ func test_tank_readout_shows_the_hull_step_in_the_composed_tank() -> void:
 	assert_string_contains(text, "Hull: step 3 of 3")
 
 
+func test_tank_readout_of_a_tank_without_hull_steps_has_no_hull_kit_or_engine_line() -> void:
+	var seat := SandboxSettings.Seat.new()
+	SandboxSettings.set_tank(_fx, seat, "test_family")
+	assert_true(SandboxSettings.hull_steps(_fx, "test_family").is_empty(), "the fixture family has no hull steps")
+	var text := SandboxSettings.tank_readout(_fx, seat)
+	assert_string_contains(text, "Gun: ")
+	assert_false(text.contains("Hull:") or text.contains("Kit:") or text.contains("Engine:"), text)
+
+
 func test_readouts_show_the_ranges_and_sights_of_the_preset() -> void:
 	var d := _snap.gun("kwk40_l43")
 	var short := SandboxSettings.gun_line(_snap, "kwk40_l43")
@@ -560,7 +532,7 @@ func test_panel_builds_and_edits_through_the_setters() -> void:
 	var changed_count := [0]
 	panel.changed.connect(func() -> void: changed_count[0] += 1)
 	var opts := lp.find_children("*", "OptionButton", true, false)
-	assert_eq(opts.size(), 7, "tank, configuration, gun, round, hull, kit, engine")
+	assert_eq(opts.size(), 5, "tank, configuration, gun, round, hull")
 	var config_o: OptionButton = opts[1]
 	var short_index := -1
 	for i in config_o.item_count:
@@ -578,7 +550,7 @@ func test_panel_builds_and_edits_through_the_setters() -> void:
 	assert_eq(gun_o.get_item_metadata(gun_o.selected), "kwk37_l24")
 	# a planned configuration is listed greyed
 	var planned_disabled := 0
-	var bot_cfg: OptionButton = panel.find_children("*", "OptionButton", true, false)[8]
+	var bot_cfg: OptionButton = panel.find_children("*", "OptionButton", true, false)[6]
 	for i in bot_cfg.item_count:
 		if bot_cfg.is_item_disabled(i):
 			planned_disabled += 1

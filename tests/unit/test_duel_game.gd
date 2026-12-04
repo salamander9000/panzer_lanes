@@ -341,7 +341,7 @@ func test_outline_neutral_without_a_living_enemy_and_hidden_when_dead() -> void:
 # --- loadouts in the duel ---------------------------------------------------------------------------------------
 
 func test_loadout_args_compose_the_tank_and_the_view_uses_the_sim_muzzle() -> void:
-	assert_eq(Duel_parse("gun=kwk37_l24, kit=x"), {"gun": "kwk37_l24", "kit": "x"})
+	assert_eq(Duel_parse("gun=kwk37_l24, hull=hull_2"), {"gun": "kwk37_l24", "hull": "hull_2"})
 	var duel: Node = autofree(load("res://game/duel/duel.tscn").instantiate())
 	add_child(duel)
 	await get_tree().process_frame

@@ -48,8 +48,8 @@ var start_jitter_seed: int = 0
 
 
 ## Adds a seat; its tank id in the match is the number of seats added before it. [param loadout] = `{configuration?, gun?,
-## kit?, engine?}` ids (ADR 0019, 0026): the configuration of the tank's family, a gun of that configuration, a kit /
-## engine of the family's `upgrades`; no `configuration` = the stock one, no `gun` = its stock gun, no kit / engine = none. An invalid loadout makes
+## hull?, ammo?}` ids (ADR 0019, 0026): the configuration of the tank's family, a gun of that configuration, a hull step, a round;
+## no `configuration` = the stock one, no `gun` = its stock gun, no hull / ammo = step 1 / the default round. An invalid loadout makes
 ## [method Match.check_setup] report an error and the match is not built (the shop rules `requires` and price are not
 ## checked here). The loadout is part of the setup, so the same setup gives the same match.
 func add_seat(team: int, tank_id: String, loadout: Dictionary = {}) -> void:

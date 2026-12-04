@@ -468,7 +468,16 @@ func _shop(mutate: Callable) -> PackedStringArray:
 
 
 func test_bot_upgrade_kinds_hull_gun_and_ammo_are_valid_and_repeat() -> void:
-	_assert_clean(_shop(func(s: Dictionary) -> void: s["upgrades"]["medium"] = ["hull", "gun", "ammo", "hull", "ammo", "engine", "kit_front", "kit_side"]))
+	_assert_clean(_shop(func(s: Dictionary) -> void: s["upgrades"]["medium"] = ["hull", "gun", "ammo", "hull", "ammo"]))
+
+
+func test_the_retired_bot_upgrade_kinds_are_errors() -> void:
+	for kind: String in ["engine", "kit_front", "kit_side"]:
+		var errors := _shop(func(s: Dictionary) -> void: s["upgrades"]["medium"] = ["hull", kind])
+		_assert_error(errors, ["ai/builds.json: shop.upgrades.medium[1]: retired plan kind '%s' (kits and engines were removed by the progression overhaul, ADR 0050; their contents are hull steps)" % kind])
+		assert_eq(errors.size(), 1, "one error: " + str(errors))
+	# in `fallback_roles` the words are not upgrade kinds at all: the plain unknown-role error
+	_assert_error(_shop(func(s: Dictionary) -> void: s["fallback_roles"]["medium"] = ["engine"]), ["shop.fallback_roles.medium[0]: unknown role"])
 
 
 func test_a_bot_upgrade_kind_must_be_known() -> void:

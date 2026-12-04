@@ -24,13 +24,12 @@ var ability_target: Vector2 = Vector2.ZERO
 ## Crew skill id picked from the tank's open level-up offer (`""` = none).
 var crew_pick: String = ""
 ## Shop request (match mode, at the own HQ; [Shop]): `""` = none, else one of `buy_tank`, `switch_tank`, `buy_upgrade`, `equip_config`,
-## `equip_gun`, `equip_kit`, `equip_engine`, `buy_item`, `sell_item`. Handled once per command in tick order; the sim answers
+## `equip_gun`, `equip_ammo`, `sell_tank`, `buy_item`, `sell_item`. Handled once per command in tick order; the sim answers
 ## with `bought` / `equipped` or `shop_refused {reason}`.
 var shop_action: String = ""
-## `buy_upgrade` only: `configuration`, `gun`, `kit` or `engine`.
+## `buy_upgrade` only: `configuration`, `gun`, `hull` or `ammo`.
 var shop_kind: String = ""
-## What the action names: the family (`buy_tank`, `switch_tank`), the configuration / gun / kit / engine id, or the item id; `""` = no kit
-## for `equip_kit`.
+## What the action names: the family (`buy_tank`, `switch_tank`), the configuration / gun / hull step / round id, or the item id.
 var shop_id: String = ""
 ## `sell_item`: the inventory slot (0..3) to sell; -1 = none.
 var shop_slot: int = -1

@@ -11,7 +11,7 @@ extends RefCounted
 ## - every `model_parts` entry: the `Kit_*` node with `variant` = the part and `for` = the hull (attach `Hull`) or turret
 ##   (attach `Turret`) variant in use, added as a mesh under its attach node. A `Hull_<v>` / `Turret_<v>` part with extras
 ##   `no_kit_parts: [<part>, ...]` deliberately has no model for those parts (a casemate has no turret skirt): nothing is
-##   added and no note is logged; the data (the kit stays buyable, its armour counts) is not touched.
+##   added and no note is logged; the data (the hull step stays buyable, its armour counts) is not touched.
 ## - a gun part's muzzle is its child `Muzzle_<extras variant>`, else its only child named `Muzzle_*` (the glTF importer
 ##   makes node names unique, so a second gun of the same id gets `Muzzle_<gun id>2`).
 ## A loadout whose gun has no model (a Pz IV with the 105): the closest barrel of the tank's guns is drawn and the

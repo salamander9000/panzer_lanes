@@ -1,20 +1,17 @@
 extends GutTest
-## Loadouts (ADR 0019) and the composition of a tank from its data, gun, kit and engine ([method TankDef.compose]):
-## default = the stock gun, gun swap (barrel length), kit armour_add and multipliers, engine multipliers, ADR 0024 shape
-## overrides, invalid loadouts rejected by the setup check, the loadout in the state hash.
+## Loadouts (ADR 0019) and the composition of a tank from its data and gun ([method TankDef.compose]):
+## default = the stock gun, gun swap (barrel length), ADR 0024 shape overrides, invalid loadouts rejected by the setup check
+## (the retired `kit` / `engine` keys among them), the loadout in the state hash.
 ## Configurations (ADR 0026, 0028): the stock configuration by default, shape / armour_add / mobility / casemate deltas,
-## the order configuration -> gun -> kit -> engine, role / E / model fields, the configuration in the state hash.
+## the order configuration -> gun, role / E / model fields, the configuration in the state hash.
 ## Fixture data (tests/fixtures/data_valid): `test_pz` (no `configurations`: the implicit `stock`; stock gun test_gun_a,
-## guns b and heat, kits test_skirt side +5 and test_plate front +20, engines a x1.1 / b x1.2), `test_jagd` (casemate,
+## guns b and heat), `test_jagd` (casemate,
 ## no upgrades), `test_sherman`, `test_family` (configurations base, heavy_turret, casemate, planned_support).
 ##
 ## Which data (see [EconomyTestUtil]): the composition tests run on the fixture; the "real data" tests that pin tank, gun, hull step or
 ## price numbers run on the frozen snapshot `EconomyTestUtil.snapshot_db()` (tuning `data/` must not break them); the ones that pin the
 ## shipped content on purpose (every configuration composes, the roster lists the built families) run on the live `res://data` and assert
-## structure only (`# live data on purpose`). The kit / engine tests run on the fixture only (the snapshot has no kits or engines) and are
-## marked `# kit / engine path on the fixture`: they go with the kit / engine code (cleanup-old-paths step 3); the mixed tests (shape
-## overrides, hull insets, invalid loadouts, state hash, shared defs, order, configuration loadout errors) use a kit or an engine in some
-## lines and stay as they are until then.
+## structure only (`# live data on purpose`).
 
 const FIXTURE := "res://tests/fixtures/data_valid"
 
@@ -84,7 +81,7 @@ func _setup(l0: Dictionary, l1: Dictionary = {}) -> MatchSetup:
 func test_no_loadout_is_the_stock_gun_and_nothing_else() -> void:
 	var d := TankDef.compose(_db, "test_pz", {}, _rules)
 	assert_eq(d.gun.id, "test_gun_a", "upgrades.guns stock: true")
-	assert_eq(d.loadout, {"configuration": "stock", "gun": "test_gun_a", "kit": "", "engine": "", "hull": "", "ammo": ""})
+	assert_eq(d.loadout, {"configuration": "stock", "gun": "test_gun_a", "hull": "", "ammo": ""})
 	assert_eq(d.plate("front"), Vector2(80.0, deg_to_rad(15.0)))
 	assert_eq(d.plate("side"), Vector2(30.0, 0.0))
 	assert_eq(d.roof_mm, 12.0)
@@ -123,64 +120,23 @@ func test_gun_swap_changes_gun_and_barrel_length() -> void:
 	assert_almost_eq(t.muzzle().distance_to(t.pivot()), 1.8, 1e-5)
 
 
-# --- kit and engine ------------------------------------------------------------------------------------------------
+# --- composing is pure ----------------------------------------------------------------------------------------------
 
-# kit / engine path on the fixture (cleanup-old-paths step 3)
-func test_kit_adds_armour_to_the_whole_tank_and_scales_speed() -> void:
-	var plate := TankDef.compose(_db, "test_pz", {"kit": "test_plate"}, _rules)
-	assert_eq(plate.plate("front").x, 100.0, "80 + 20 front")
-	assert_almost_eq(plate.plate("front").y, deg_to_rad(15.0), 1e-6, "the slope stays")
-	assert_eq(plate.plate("side").x, 30.0, "other faces unchanged")
-	assert_almost_eq(plate.max_fwd_mps, 9.0 * 0.95, 1e-9)
-	assert_almost_eq(plate.max_rev_mps, 3.0 * 0.95, 1e-9)
-	assert_almost_eq(plate.accel_mps2, 2.0 * 0.95, 1e-9)
-	assert_almost_eq(plate.turn_rad_s, deg_to_rad(35.0), 1e-9, "a kit does not turn the tank slower")
-	var skirt := TankDef.compose(_db, "test_pz", {"kit": "test_skirt"}, _rules)
-	assert_eq(skirt.plate("side").x, 35.0)
-	assert_eq(skirt.plate("front").x, 80.0)
-	assert_almost_eq(skirt.max_fwd_mps, 9.0 * 0.97, 1e-9)
-	assert_almost_eq(skirt.accel_mps2, 2.0, 1e-9, "test_skirt has no accel_mult: 1")
-	assert_eq(skirt.loadout["kit"], "test_skirt")
-
-
-# kit / engine path on the fixture (cleanup-old-paths step 3)
-func test_kit_leaves_the_roof_and_the_data_untouched() -> void:
-	# ADR 0023: kits add to front or side only (the validator refuses rear / roof)
-	var d := TankDef.compose(_db, "test_pz", {"kit": "test_plate"}, _rules)
-	assert_eq(d.roof_mm, 12.0)
+func test_composing_is_deterministic_and_never_changes_the_data() -> void:
+	var l := {"gun": "test_gun_heat"}
+	var a := TankDef.compose(_db, "test_pz", l, _rules)
+	var b := TankDef.compose(_db, "test_pz", l, _rules)
+	assert_eq(a.max_fwd_mps, b.max_fwd_mps)
+	assert_eq(a.plate("front"), b.plate("front"))
+	assert_eq(a.loadout, {"configuration": "stock", "gun": "test_gun_heat", "hull": "", "ammo": ""})
+	assert_eq(a.roof_mm, 12.0)
 	assert_eq(_db.tank("test_pz")["armour"]["roof_mm"], 12.0, "composing never changes the data")
 	assert_eq(TankDef.compose(_db, "test_pz", {}, _rules).plate("front").x, 80.0)
 
 
-# kit / engine path on the fixture (cleanup-old-paths step 3)
-func test_engine_scales_speed_acceleration_and_turning() -> void:
-	var a := TankDef.compose(_db, "test_pz", {"engine": "test_engine_a"}, _rules)
-	assert_almost_eq(a.max_fwd_mps, 9.0 * 1.1, 1e-9)
-	assert_almost_eq(a.max_rev_mps, 3.0 * 1.1, 1e-9)
-	assert_almost_eq(a.accel_mps2, 2.0 * 1.2, 1e-9)
-	assert_almost_eq(a.turn_rad_s, deg_to_rad(35.0), 1e-9, "turn_mult 1.0")
-	var b := TankDef.compose(_db, "test_pz", {"engine": "test_engine_b"}, _rules)
-	assert_almost_eq(b.max_fwd_mps, 9.0 * 1.2, 1e-9)
-	assert_almost_eq(b.turn_rad_s, deg_to_rad(35.0) * 1.1, 1e-9)
-	assert_almost_eq(b.turn_moving_rad_s, deg_to_rad(25.0) * 1.1, 1e-9)
-	assert_almost_eq(b.brake_mps2, 6.0, 1e-9, "braking is not an engine matter")
-
-
-# kit / engine path on the fixture (cleanup-old-paths step 3): gun + configuration composition stays, the kit x engine product goes
-func test_all_three_together_are_deterministic() -> void:
-	var l := {"gun": "test_gun_heat", "kit": "test_plate", "engine": "test_engine_b"}
-	var a := TankDef.compose(_db, "test_pz", l, _rules)
-	var b := TankDef.compose(_db, "test_pz", l, _rules)
-	assert_eq(a.max_fwd_mps, b.max_fwd_mps)
-	assert_almost_eq(a.max_fwd_mps, 9.0 * 0.95 * 1.2, 1e-9, "kit x engine")
-	assert_almost_eq(a.accel_mps2, 2.0 * 0.95 * 1.3, 1e-9)
-	assert_eq(a.plate("front"), b.plate("front"))
-	assert_eq(a.loadout, {"configuration": "stock", "gun": "test_gun_heat", "kit": "test_plate", "engine": "test_engine_b", "hull": "", "ammo": ""})
-
-
 # --- ADR 0024: shape overrides ----------------------------------------------------------------------------------------
 
-func test_a_gun_may_override_the_turret_box_and_a_kit_the_hull_box() -> void:
+func test_a_gun_may_override_the_turret_box_and_the_hull_box() -> void:
 	var db := _db_with("guns/test_gun_heat.json", func(d: Dictionary) -> void:
 		d["shape_override"] = {"turret": {"length_m": 3.2, "height_m": 1.1, "box_offset_m": -0.4}})
 	var base := TankDef.compose(db, "test_pz", {}, _rules)
@@ -191,42 +147,29 @@ func test_a_gun_may_override_the_turret_box_and_a_kit_the_hull_box() -> void:
 	assert_eq(d.turret_box_offset_m, -0.4)
 	assert_eq(d.turret_width_m, 2.2, "keys not overridden keep the tank's value")
 	assert_almost_eq(d.turret_top_m(), 1.5 + 1.1, 1e-9, "the turret box top follows")
-	var db2 := _db_with("kits/test_plate.json", func(k: Dictionary) -> void: k["shape_override"] = {"hull": {"height_m": 1.8, "length_m": 6.4}})
-	var h := TankDef.compose(db2, "test_pz", {"kit": "test_plate"}, _rules)
+	var db2 := _db_with("guns/test_gun_heat.json", func(g: Dictionary) -> void: g["shape_override"] = {"hull": {"height_m": 1.8, "length_m": 6.4}})
+	var h := TankDef.compose(db2, "test_pz", {"gun": "test_gun_heat"}, _rules)
 	assert_eq(h.hull_height_m, 1.8)
 	assert_eq(h.hull_length_m, 6.4)
 	assert_almost_eq(h.bound_radius_m, maxf(0.5 * Vector2(6.4, 2.9).length(), 0.2 + 0.5 * Vector2(2.5, 2.2).length()), 1e-9, "bound radius recomputed")
+	assert_eq(TankDef.compose(db2, "test_pz", {}, _rules).hull_height_m, 1.5, "without that gun: the tank's own")
 	# the hit boxes follow: a tank built from the override has the taller box
-	var s := _setup({"kit": "test_plate"})
-	var m := Match.new(db2, s, 1)
+	var m := Match.new(db2, _setup({"gun": "test_gun_heat"}), 1)
 	assert_eq(m.defs[0].hull_height_m, 1.8)
-	# both: the kit's applies after the gun's when they name the same key
-	var db3 := _db_with("guns/test_gun_heat.json", func(g: Dictionary) -> void: g["shape_override"] = {"hull": {"height_m": 1.7}})
-	var dir3: String = _tmp[_tmp.size() - 1]
-	var kit: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir3 + "/kits/test_plate.json"))
-	kit["shape_override"] = {"hull": {"height_m": 1.9}}
-	var f := FileAccess.open(dir3 + "/kits/test_plate.json", FileAccess.WRITE)
-	f.store_string(JSON.stringify(kit, "  ", false))
-	f.close()
-	var db4 := DataDB.new()
-	assert_eq(db4.load_dir(dir3), PackedStringArray())
-	assert_eq(TankDef.compose(db4, "test_pz", {"gun": "test_gun_heat"}, _rules).hull_height_m, 1.7)
-	assert_eq(TankDef.compose(db4, "test_pz", {"gun": "test_gun_heat", "kit": "test_plate"}, _rules).hull_height_m, 1.9)
-	assert_not_null(db3)
 
 
-func test_hull_insets_come_from_the_tank_and_a_kit_or_configuration_may_override_them() -> void:
+func test_hull_insets_come_from_the_tank_and_a_gun_or_configuration_may_override_them() -> void:
 	assert_eq(TankDef.compose(_db, "test_pz", {}, _rules).hull_front_top_inset_m, 0.0, "no keys: the plain box")
 	var db := _db_with("tanks/germany/test_pz.json", func(t: Dictionary) -> void:
 		t["shape"]["hull"].merge({"front_inset_from_m": 0.6, "front_top_inset_m": 0.9, "rear_inset_from_m": 1.0, "rear_top_inset_m": 0.3}))
 	var d := TankDef.compose(db, "test_pz", {}, _rules)
 	assert_eq([d.hull_front_inset_from_m, d.hull_front_top_inset_m, d.hull_rear_inset_from_m, d.hull_rear_top_inset_m], [0.6, 0.9, 1.0, 0.3])
-	# a kit's shape_override.hull carries them (B057: a hull variant)
-	var db2 := _db_with("kits/test_plate.json", func(k: Dictionary) -> void:
-		k["shape_override"] = {"hull": {"front_top_inset_m": 0.5, "front_inset_from_m": 0.4}})
-	var k := TankDef.compose(db2, "test_pz", {"kit": "test_plate"}, _rules)
+	# a gun's shape_override.hull carries them (B057: a hull variant)
+	var db2 := _db_with("guns/test_gun_heat.json", func(g: Dictionary) -> void:
+		g["shape_override"] = {"hull": {"front_top_inset_m": 0.5, "front_inset_from_m": 0.4}})
+	var k := TankDef.compose(db2, "test_pz", {"gun": "test_gun_heat"}, _rules)
 	assert_eq([k.hull_front_inset_from_m, k.hull_front_top_inset_m], [0.4, 0.5])
-	assert_eq(TankDef.compose(db2, "test_pz", {}, _rules).hull_front_top_inset_m, 0.0, "without the kit: the tank's own")
+	assert_eq(TankDef.compose(db2, "test_pz", {}, _rules).hull_front_top_inset_m, 0.0, "without that gun: the tank's own")
 	# a configuration's shape.hull too
 	var db3 := _db_with("tanks/germany/test_family.json", func(t: Dictionary) -> void:
 		for c: Dictionary in t["configurations"]:
@@ -250,8 +193,8 @@ func test_a_turret_override_on_a_casemate_is_ignored() -> void:
 func test_invalid_loadouts_reject_the_setup_with_a_clear_error() -> void:
 	var cases := [
 		[{"gun": "nope"}, "gun 'nope' is not in its upgrades.guns"],
-		[{"gun": "test_gun_b", "kit": "ghost"}, "kit 'ghost' is not in its upgrades.kits"],
-		[{"engine": "test_engine_x"}, "engine 'test_engine_x' is not in its upgrades.engines"],
+		[{"gun": "test_gun_b", "kit": "ghost"}, "loadout key 'kit' is retired (kits and engines were removed by the progression overhaul, ADR 0050"],
+		[{"engine": "test_engine_x"}, "loadout key 'engine' is retired"],
 		[{"turbo": "yes"}, "unknown loadout key 'turbo'"],
 		[{"gun": ""}, "loadout gun must be an id string"],
 	]
@@ -266,12 +209,12 @@ func test_invalid_loadouts_reject_the_setup_with_a_clear_error() -> void:
 		var m := Match.new(_db, s, 1)
 		assert_false(m.errors.is_empty(), "no match with a bad loadout")
 		assert_eq(m.state.tanks.size(), 0)
-	# a tank without upgrades takes only its own gun, no kit
+	# a tank without upgrades takes only its own gun
 	assert_eq(Match.check_setup(_db, _setup({}, {"gun": "test_gun_b"})), PackedStringArray(), "its own gun is fine")
 	assert_false(Match.check_setup(_db, _setup({}, {"gun": "test_gun_a"})).is_empty())
-	assert_false(Match.check_setup(_db, _setup({}, {"kit": "test_skirt"})).is_empty())
+	assert_false(Match.check_setup(_db, _setup({}, {"kit": "test_skirt"})).is_empty(), "a retired key stays an error")
 	# the shop rules are not the setup's business: an end-of-line gun without owning the earlier ones is fine
-	assert_eq(Match.check_setup(_db, _setup({"gun": "test_gun_heat", "kit": "test_skirt", "engine": "test_engine_b"})), PackedStringArray())
+	assert_eq(Match.check_setup(_db, _setup({"gun": "test_gun_heat"})), PackedStringArray())
 
 
 func test_a_bad_pen_mult_is_rejected() -> void:
@@ -286,10 +229,8 @@ func test_the_loadout_is_in_the_state_hash_and_the_same_setup_gives_the_same_mat
 	var a := Match.new(_db, _setup({"gun": "test_gun_b"}), 5)
 	var b := Match.new(_db, _setup({"gun": "test_gun_b"}), 5)
 	var c := Match.new(_db, _setup({"gun": "test_gun_a"}), 5)
-	var d := Match.new(_db, _setup({"gun": "test_gun_a", "kit": "test_skirt"}), 5)
 	assert_eq(a.state_hash(), b.state_hash())
 	assert_ne(a.state_hash(), c.state_hash(), "another gun, another match")
-	assert_ne(c.state_hash(), d.state_hash(), "a kit changes the hash")
 	for i in 90:
 		a.step({0: TankCommand.make(1.0, 0.3, Vector2(0, -40), true)})
 		b.step({0: TankCommand.make(1.0, 0.3, Vector2(0, -40), true)})
@@ -301,11 +242,11 @@ func test_seats_share_a_def_only_when_tank_and_loadout_match() -> void:
 	s.map_id = "test_arena"
 	s.start = "headon"
 	s.add_seat(0, "test_pz")
-	s.add_seat(1, "test_pz", {"engine": "test_engine_a"})
+	s.add_seat(1, "test_pz", {"gun": "test_gun_b"})
 	var m := Match.new(_db, s, 1)
 	assert_ne(m.defs[0], m.defs[1])
-	assert_almost_eq(m.defs[1].max_fwd_mps, 9.9, 1e-9)
-	assert_eq(m.defs[0].max_fwd_mps, 9.0)
+	assert_eq(m.defs[1].gun.id, "test_gun_b")
+	assert_eq(m.defs[0].gun.id, "test_gun_a")
 	var mirror := MatchSetup.new()
 	mirror.map_id = "test_arena"
 	mirror.start = "headon"
@@ -399,7 +340,7 @@ func _db_with_many(muts: Dictionary) -> DataDB:
 
 func test_no_configuration_is_the_stock_one_and_its_stock_gun() -> void:
 	var d := TankDef.compose(_db, "test_family", {}, _rules)
-	assert_eq(d.loadout, {"configuration": "base", "gun": "test_gun_a", "kit": "", "engine": "", "hull": "", "ammo": ""})
+	assert_eq(d.loadout, {"configuration": "base", "gun": "test_gun_a", "hull": "", "ammo": ""})
 	assert_eq(d.role, "medium")
 	assert_eq(d.ability_e, "test_e_base")
 	assert_eq(d.model_hull, "")
@@ -516,13 +457,9 @@ func test_configuration_fields_role_ability_and_model() -> void:
 	assert_eq(c.model_turret, "")
 
 
-func test_order_is_configuration_then_gun_then_kit() -> void:
-	var db := _db_with_many({
-		"guns/test_gun_heat.json": func(g: Dictionary) -> void:
-			g["shape_override"] = {"turret": {"length_m": 3.5, "height_m": 1.2}, "hull": {"height_m": 1.7}},
-		"kits/test_skirt.json": func(k: Dictionary) -> void:
-			k["shape_override"] = {"turret": {"length_m": 4.0}},
-	})
+func test_order_is_configuration_then_gun() -> void:
+	var db := _db_with("guns/test_gun_heat.json", func(g: Dictionary) -> void:
+		g["shape_override"] = {"turret": {"length_m": 3.5, "height_m": 1.2}, "hull": {"height_m": 1.7}})
 	var cfg_only := TankDef.compose(db, "test_family", {"configuration": "heavy_turret"}, _rules)
 	assert_eq(cfg_only.turret_length_m, 3.0, "the configuration's turret length")
 	var with_gun := TankDef.compose(db, "test_family", {"configuration": "heavy_turret", "gun": "test_gun_heat"}, _rules)
@@ -530,16 +467,8 @@ func test_order_is_configuration_then_gun_then_kit() -> void:
 	assert_eq(with_gun.turret_height_m, 1.2)
 	assert_eq(with_gun.turret_box_offset_m, -0.2, "keys only the configuration set stay")
 	assert_eq(with_gun.hull_height_m, 1.7, "the gun's hull key wins over the configuration's 1.6")
-	var with_kit := TankDef.compose(db, "test_family", {"configuration": "heavy_turret", "gun": "test_gun_heat", "kit": "test_skirt"}, _rules)
-	assert_eq(with_kit.turret_length_m, 4.0, "the kit wins over the gun")
-	assert_eq(with_kit.turret_height_m, 1.2)
-	# armour: configuration add and kit add stack; speed: configuration x kit x engine
-	assert_eq(with_kit.plate("side").x, 35.0, "30 + the kit's 5 (the configuration adds nothing to the side)")
-	assert_eq(with_kit.plate("front").x, 100.0)
-	var all := TankDef.compose(db, "test_family", {"configuration": "heavy_turret", "kit": "test_skirt", "engine": "test_engine_b"}, _rules)
-	assert_almost_eq(all.max_fwd_mps, 9.0 * 0.9 * 0.97 * 1.2, 1e-9, "configuration x kit x engine")
-	assert_almost_eq(all.turn_rad_s, deg_to_rad(35.0) * 0.9 * 1.1, 1e-9)
-	assert_almost_eq(all.accel_mps2, 2.0 * 0.8 * 1.3, 1e-9)
+	assert_eq(with_gun.plate("front").x, 100.0, "the configuration's armour_add (+20) stays with the gun swap")
+	assert_almost_eq(with_gun.max_fwd_mps, 9.0 * 0.9, 1e-9, "the configuration's mobility")
 
 
 func test_configuration_loadout_errors() -> void:
@@ -549,10 +478,9 @@ func test_configuration_loadout_errors() -> void:
 		[{"configuration": ""}, "loadout configuration must be an id string"],
 		[{"gun": "test_gun_b"}, "gun 'test_gun_b' is not in the guns of configuration 'base'"],
 		[{"configuration": "heavy_turret", "gun": "test_gun_a"}, "gun 'test_gun_a' is not in the guns of configuration 'heavy_turret'"],
-		[{"configuration": "heavy_turret", "kit": "test_plate"}, "kit 'test_plate' is excluded by configuration 'heavy_turret'"],
-		[{"configuration": "casemate", "engine": "test_engine_b"}, "engine 'test_engine_b' is excluded by configuration 'casemate'"],
-		[{"kit": "ghost"}, "kit 'ghost' is not in its upgrades.kits"],
-		[{"turbo": 1}, "unknown loadout key 'turbo' (only configuration, gun, kit, engine, hull, ammo)"],
+		[{"configuration": "heavy_turret", "kit": "test_plate"}, "loadout key 'kit' is retired"],
+		[{"configuration": "casemate", "engine": "test_engine_b"}, "loadout key 'engine' is retired"],
+		[{"turbo": 1}, "unknown loadout key 'turbo' (only configuration, gun, hull, ammo)"],
 	]
 	for c: Array in cases:
 		var errs := Match.check_setup(_db, _family_setup(c[0]))
@@ -563,8 +491,7 @@ func test_configuration_loadout_errors() -> void:
 		assert_eq(Match.new(_db, _family_setup(c[0]), 1).state.tanks.size(), 0, "no match with %s" % str(c[0]))
 	# valid ones
 	for ok: Dictionary in [{}, {"configuration": "base"}, {"configuration": "heavy_turret", "gun": "test_gun_heat"},
-			{"configuration": "heavy_turret", "kit": "test_skirt", "engine": "test_engine_b"},
-			{"configuration": "casemate", "kit": "test_plate", "engine": "test_engine_a"}, {"kit": "test_plate"}]:
+			{"configuration": "casemate"}]:
 		assert_eq(Match.check_setup(_db, _family_setup(ok)), PackedStringArray(), str(ok))
 	# the shop rules are not checked: the end of a gun line without owning the first
 	assert_eq(Match.check_setup(_db, _family_setup({"configuration": "heavy_turret", "gun": "test_gun_heat"})), PackedStringArray())
@@ -858,7 +785,7 @@ func test_crew_ranks_and_a_skill_pick_keep_the_configuration_loadout_and_e() -> 
 	cmd.crew_pick = "fast_loader"
 	m.step({0: cmd})
 	assert_ne(m.defs[0], before, "recomposed after the pick")
-	assert_eq(m.defs[0].loadout, before.loadout, "same configuration / gun / kit / engine")
+	assert_eq(m.defs[0].loadout, before.loadout, "same configuration / gun")
 	assert_eq(m.defs[0].ability_e, "test_e_heavy")
 	assert_eq(m.defs[0].role, before.role)
 	assert_almost_eq(m.defs[0].gun.reload_s, before.gun.reload_s * 0.96, 0.0001)

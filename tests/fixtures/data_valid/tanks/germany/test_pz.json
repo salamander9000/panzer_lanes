@@ -75,28 +75,6 @@
         "stock": false,
         "requires": "test_gun_b"
       }
-    ],
-    "kits": [
-      {
-        "kit": "test_skirt",
-        "price": 100
-      },
-      {
-        "kit": "test_plate",
-        "price": 150
-      }
-    ],
-    "engines": [
-      {
-        "engine": "test_engine_a",
-        "price": 200,
-        "requires": null
-      },
-      {
-        "engine": "test_engine_b",
-        "price": 400,
-        "requires": "test_engine_a"
-      }
     ]
   },
   "abilities": {

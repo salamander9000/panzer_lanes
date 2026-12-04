@@ -49,7 +49,7 @@ static func fix_opponent(db: DataDB, settings: SandboxSettings) -> String:
 	return other
 
 
-## Puts the seat into [param tank_id] in its stock configuration and stock gun, no kit or engine (the match start; the crew stays).
+## Puts the seat into [param tank_id] in its stock configuration and stock gun (the match start; the crew stays).
 ## False when the tank is unknown.
 static func set_stock_tank(db: DataDB, seat: SandboxSettings.Seat, tank_id: String) -> bool:
 	if not db.has_tank(tank_id):

@@ -44,10 +44,6 @@ static func setup_tank(state: MatchState, t: TankState) -> void:
 	var lo: Dictionary = t.def.loadout
 	fam.add_config(str(lo["configuration"]))
 	fam.add_gun(str(lo["configuration"]), str(lo["gun"]))
-	if str(lo["kit"]) != "":
-		fam.add_kit(str(lo["kit"]))
-	if str(lo["engine"]) != "":
-		fam.add_engine(str(lo["engine"]))
 	var hull_idx := TankConfigs.hull_index(data, str(lo.get("hull", "")))
 	if hull_idx > 0:
 		fam.hull_step = hull_idx   # owning step k means owning 1..k
@@ -84,7 +80,7 @@ static func worth_of(state: MatchState, t: TankState) -> int:
 
 ## What family [param family_id] owned by [param t] is worth for the **bounty**: the base (the tank's `price`, or `free_tank_price`
 ## for a price-0 tier 0 starter) + the gold fees paid on its XP upgrades ([member OwnedFamily.fees_paid]) + the prices of every
-## old-path upgrade owned in it (configurations, guns, kits, engines **without** `xp`; the stock configuration and gun cost 0).
+## old-path upgrade owned in it (configurations, guns **without** `xp`; the stock configuration and gun cost 0).
 ## 0 without an economy; just the base when the family is not owned. The tank sale uses [method family_sale_worth] instead.
 static func family_worth(state: MatchState, t: TankState, family_id: String) -> int:
 	return _worth(state, t, family_id, true)
@@ -115,10 +111,6 @@ static func _worth(state: MatchState, t: TankState, family_id: String, free_base
 		var parts := key.split("/")
 		if not TankXp.gun_has_xp(data, parts[0], parts[1]):
 			worth += Shop.gun_price(data, parts[0], parts[1])
-	for id in fam.kits:
-		worth += Shop.kit_price(data, id)
-	for id in fam.engines:
-		worth += Shop.engine_price(data, id)
 	return worth
 
 

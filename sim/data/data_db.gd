@@ -29,7 +29,6 @@ const MASS_CLASSES: Array[String] = ["light", "medium", "heavy"]
 const ROSTER_ROLES: Array[String] = ["light", "medium", "heavy", "td", "support"]
 const ROSTER_TIER_MIN: int = 0   # every roster lists each tier MIN..MAX exactly once
 const ROSTER_TIER_MAX: int = 5
-const KIT_SLOTS: Array[String] = ["front", "side"]
 ## Kinds of a round (the ammo kinds with behaviour; `Armour.resolve` keys on them): `he` has behaviour since the ADR 0020
 ## amendment (the howitzers). A gun's `default_ammo` names a round of one of these kinds (progression_overhaul "Data schema").
 const DEFAULT_AMMO_KINDS: Array[String] = ["ap", "heat", "he"]
@@ -41,7 +40,6 @@ const HULL_STEPS_MIN: int = 2
 const HULL_STEPS_MAX: int = 3
 ## Slots of a gun-line entry / configuration in the shop's tree.
 const UNLOCK_SLOTS: Array[String] = ["stock", "upgrade", "option"]
-const KIT_FACES: Array[String] = ["front", "side"]
 const ABILITY_KEYS: Array[String] = ["E"]
 ## Labels of a configuration (ADR 0026): what kind of fit it is.
 const CONFIG_LABELS: Array[String] = ["fictional", "game_fit", "prototype", "postwar", "candidate"]
@@ -149,14 +147,14 @@ const _TANK_SCHEMA: Dictionary = {
 	"armour": _ARMOUR_BLOCK,   # one set for hull and turret (ADR 0023); the old hull / turret form is rejected
 	"vision_m?": "pos",
 	"price?": "int0",
-	"upgrades?": {"guns?": "arr", "kits?": "arr", "engines?": "arr"},   # elements: _check_tank_upgrades; guns: required without configurations
+	"upgrades?": {"guns?": "arr"},   # elements: _check_tank_upgrades; guns: required without configurations (retired keys: _check_retired_kit_keys)
 	"abilities?": "obj",   # keys: _check_tank_upgrades
 	"configurations?": "arr",   # ADR 0026: elements: _check_tank_configurations
 	"hulls?": "arr",   # ADR 0053 hull steps (a "tree tank"): elements: _check_hull_steps
 	"reload_mult?": "pos",   # the tank's share of the gun's reload
 }
 
-## ADR 0024: a gun or kit may replace keys of the tank's `shape.hull` / `shape.turret` (the sim's hit boxes).
+## ADR 0024: a gun may replace keys of the tank's `shape.hull` / `shape.turret` (the sim's hit boxes).
 const _SHAPE_OVERRIDE: Dictionary = {
 	"hull?": {"length_m?": "pos", "width_m?": "pos", "height_m?": "pos", "front_inset_from_m?": "nonneg",
 		"front_top_inset_m?": "nonneg", "rear_inset_from_m?": "nonneg", "rear_top_inset_m?": "nonneg"},
@@ -165,6 +163,11 @@ const _SHAPE_OVERRIDE: Dictionary = {
 		"ring_height_m?": "pos", "box_offset_m?": "float",
 	},
 }
+
+## Configuration keys of the removed kits and engines.
+const _RETIRED_CONFIG_KEYS: Array[String] = ["exclude_kits", "exclude_engines"]
+## Why a kit / engine key or folder is an error (kits and engines are gone; hull steps replaced them).
+const _RETIRED_KITS_ENGINES: String = "kits and engines were removed by the progression overhaul, ADR 0050; their contents are hull steps"
 
 ## A round of a gun's `ammo` (id -> round; ADR 0053): see _check_gun_ammo. ADR 0045: pen_mm = ONE flat number (required
 ## unless the kind is `he`); pen_mm_table_ref = the old distance table (reference only): _check_pen_table.
@@ -216,24 +219,6 @@ const _DEPLOYED_BLOCK: Dictionary = {
 	"reveal_s": "nonneg",
 }
 
-const _KIT_SCHEMA: Dictionary = {
-	"name": "str",
-	"slot": "enum:front|side",
-	"armour_add": "obj",   # faces: _check_kit_rules
-	"shape_override?": _SHAPE_OVERRIDE,
-	"speed_mult?": "pos",
-	"accel_mult?": "pos",
-	"model_parts?": "strs",
-	"model?": "obj",   # {hull?, turret?}: _check_model_block
-}
-
-const _ENGINE_SCHEMA: Dictionary = {
-	"name": "str",
-	"speed_mult": "pos",
-	"accel_mult": "pos",
-	"turn_mult": "pos",
-}
-
 ## A built configuration of a tank file (ADR 0026, 0028); unknown keys are checked by _check_configuration.
 const _CONFIG_SCHEMA: Dictionary = {
 	"id": "str",
@@ -265,8 +250,6 @@ const _CONFIG_SCHEMA: Dictionary = {
 	"mobility?": {"speed_mult?": "pos", "accel_mult?": "pos", "turn_mult?": "pos", "traverse_mult?": "pos"},
 	"casemate?": "bool",
 	"gun_arc_deg?": "pos",
-	"exclude_kits?": "strs",
-	"exclude_engines?": "strs",
 }
 ## Keys a built configuration may have besides _CONFIG_SCHEMA's (unchecked).
 const _CONFIG_FREE_KEYS: Array[String] = ["note", "refs", "source", "estimated", "historical"]
@@ -321,7 +304,7 @@ const _VIEW_DUEL_SCHEMA: Dictionary = {
 	"demo_gap_m": "pos",
 	"max_fps": "int",
 	"max_sim_ms_per_frame": "nonneg",   # StepBudget: time budget of the catch-up ticks of a frame (0 = no time limit)
-	"default_loadouts?": "obj",   # tank id -> {gun?, kit?, engine?}: checked in _check_view_references
+	"default_loadouts?": "obj",   # tank id -> {configuration?, gun?}: checked in _check_view_references
 	"sandbox_pen_spread_frac?": "frac",   # the sandbox pen spread switch's value (SandboxSettings)
 	"maps?": "arr",   # start panel map choices {id, label, default_start, camera_margin_m?}: _check_view_references
 	"default_mode": "enum:duel|match|skirmish",   # start panel Mode / --mode= default
@@ -1628,8 +1611,6 @@ var _rules: Dictionary = {}
 var _tanks: Dictionary = {}
 var _tank_files: Dictionary = {}   # tank id -> relative file path (duplicate detection)
 var _guns: Dictionary = {}
-var _kits: Dictionary = {}
-var _engines: Dictionary = {}
 var _rosters: Dictionary = {}   # side -> roster
 var _maps: Dictionary = {}
 var _ai: Dictionary = {}
@@ -1642,9 +1623,9 @@ var _items: Dictionary = {}   # items.json
 
 
 ## Loads and validates everything under [param path] (e.g. "res://data"): `rules/*.json`, `tanks/<side>/*.json`,
-## `guns/*.json`, `kits/*.json`, `engines/*.json`, `units/*.json`, `rosters/<side>.json`, `maps/*.json`, `ai/*.json`, `view/*.json`. Replaces what was loaded before. Returns the errors, each formatted
+## `guns/*.json`, `units/*.json`, `rosters/<side>.json`, `maps/*.json`, `ai/*.json`, `view/*.json`. Replaces what was loaded before. Returns the errors, each formatted
 ## "<file relative to path>: <key path>: <problem>"; an empty array means the data is valid. Missing or empty
-## tanks / guns / kits / engines / rosters / maps / ai / view folders are valid; `rules/sim.json` and `rules/armour.json` are required.
+## tanks / guns / rosters / maps / ai / view folders are valid; `rules/sim.json` and `rules/armour.json` are required.
 func load_dir(path: String) -> PackedStringArray:
 	_clear()
 	var root := path.trim_suffix("/")
@@ -1653,8 +1634,7 @@ func load_dir(path: String) -> PackedStringArray:
 		return _errors
 	_load_rules(root)
 	_load_guns(root)
-	_load_kits(root)
-	_load_engines(root)
+	_check_retired_folders(root)
 	_load_tanks(root)
 	_load_rosters(root)
 	_load_maps(root)
@@ -1687,16 +1667,6 @@ func tank(id: String) -> Dictionary:
 ## Gun definition `guns/<id>.json` (read-only), or an empty dictionary.
 func gun(id: String) -> Dictionary:
 	return _guns.get(id, {})
-
-
-## Kit definition `kits/<id>.json` (read-only), or an empty dictionary.
-func kit(id: String) -> Dictionary:
-	return _kits.get(id, {})
-
-
-## Engine definition `engines/<id>.json` (read-only), or an empty dictionary.
-func engine(id: String) -> Dictionary:
-	return _engines.get(id, {})
 
 
 ## Roster `rosters/<side>.json` (read-only; `side` = "germany" / "allies"), or an empty dictionary.
@@ -1787,14 +1757,6 @@ func has_gun(id: String) -> bool:
 	return _guns.has(id)
 
 
-func has_kit(id: String) -> bool:
-	return _kits.has(id)
-
-
-func has_engine(id: String) -> bool:
-	return _engines.has(id)
-
-
 func has_roster(side: String) -> bool:
 	return _rosters.has(side)
 
@@ -1820,16 +1782,6 @@ func tank_ids(side: String = "") -> PackedStringArray:
 ## Gun ids, sorted.
 func gun_ids() -> PackedStringArray:
 	return _sorted_keys(_guns)
-
-
-## Kit ids, sorted.
-func kit_ids() -> PackedStringArray:
-	return _sorted_keys(_kits)
-
-
-## Engine ids, sorted.
-func engine_ids() -> PackedStringArray:
-	return _sorted_keys(_engines)
 
 
 ## Map ids, sorted.
@@ -1861,8 +1813,6 @@ func _clear() -> void:
 	_tanks = {}
 	_tank_files = {}
 	_guns = {}
-	_kits = {}
-	_engines = {}
 	_rosters = {}
 	_maps = {}
 	_ai = {}
@@ -1918,30 +1868,11 @@ func _load_guns(root: String) -> void:
 		_guns[id] = _freeze(d)
 
 
-func _load_kits(root: String) -> void:
-	for file in _json_files(root + "/kits"):
-		var rel := "kits/" + file
-		var d := _read_file(root, rel)
-		if d.is_empty():
-			continue
-		var id := file.get_basename()
-		_check_header(d, rel, id)
-		_check_obj(d, _KIT_SCHEMA, rel, "")
-		_check_kit_rules(d, rel)
-		_check_model_block(d.get("model"), rel, "model")
-		_kits[id] = _freeze(d)
-
-
-func _load_engines(root: String) -> void:
-	for file in _json_files(root + "/engines"):
-		var rel := "engines/" + file
-		var d := _read_file(root, rel)
-		if d.is_empty():
-			continue
-		var id := file.get_basename()
-		_check_header(d, rel, id)
-		_check_obj(d, _ENGINE_SCHEMA, rel, "")
-		_engines[id] = _freeze(d)
+## Kits and engines were removed by the progression overhaul (ADR 0050): a `kits/` or `engines/` folder is an error.
+func _check_retired_folders(root: String) -> void:
+	for folder: String in ["kits", "engines"]:
+		if DirAccess.dir_exists_absolute(root + "/" + folder):
+			_errors.append("%s/: retired (%s)" % [folder, _RETIRED_KITS_ENGINES])
 
 
 ## `rosters/<side>.json`: the file name is the side; a name that is not a side is an error (and the file is not stored).
@@ -2634,7 +2565,7 @@ func _check_view_references() -> void:
 				if not _tanks.has(tank_id):
 					_err("view/duel.json", path, "unknown tank id '%s'" % tank_id)
 				elif not (loadouts[tank_id] is Dictionary):
-					_err("view/duel.json", path, "expected an object {configuration, gun, kit, engine}, got %s" % _describe(loadouts[tank_id]))
+					_err("view/duel.json", path, "expected an object {configuration, gun}, got %s" % _describe(loadouts[tank_id]))
 				else:
 					for problem in _loadout_problems(tank_id, loadouts[tank_id]):
 						_err("view/duel.json", path, problem)
@@ -2707,7 +2638,7 @@ func _check_view_references() -> void:
 					_err("view/audio.json", "fire_by_caliber_mm.%s" % mm, "unknown cue %s (not in cues)" % str(cue))
 
 
-## Problems of a loadout `{configuration?, gun?, kit?, engine?}` of tank [param tank_id] (a loaded tank): see
+## Problems of a loadout `{configuration?, gun?}` of tank [param tank_id] (a loaded tank): see
 ## [method TankConfigs.loadout_problems].
 func _loadout_problems(tank_id: String, loadout: Dictionary) -> PackedStringArray:
 	return TankConfigs.loadout_problems(_tanks[tank_id], loadout, PackedStringArray(_tanks.keys()), _guns)
@@ -3103,7 +3034,7 @@ func _is_convex(points: Array) -> bool:
 	return true
 
 
-# --- tier data checks: gun extras, tank upgrades, kits, rosters ---------------------------------------------------
+# --- tier data checks: gun extras, tank upgrades, rosters ---------------------------------------------------
 
 ## Cross-key checks of a gun: at least one firable round (kind `ap` / `heat`, or `he` with its flat `pen_mm`, ADR 0045),
 ## `default_ammo` (absent = `ap`; required without an `ap` round) is the id of a round of kind ap / heat / he that can be
@@ -3266,7 +3197,7 @@ func _check_armour_rules(d: Dictionary, rel: String) -> void:
 
 
 ## Sloped hull ends of a tank file's `shape.hull`: each `from` height is below the hull height, and the two top insets
-## together are shorter than the hull (the ends must not cross). Overrides by configurations, guns and kits are only
+## together are shorter than the hull (the ends must not cross). Overrides by configurations and guns are only
 ## range-checked per key.
 func _check_hull_insets(hull: Dictionary, rel: String) -> void:
 	var height: Variant = hull.get("height_m")
@@ -3297,9 +3228,10 @@ func _check_sim_rules(d: Dictionary, rel: String) -> void:
 		_err(rel, "ballistics.default_min_elevation_deg", "must be below default_max_elevation_deg")
 
 
-## `upgrades` (guns / kits / engines lists) and `abilities` of a tank; the structure only, references to other files
+## `upgrades` (the guns list) and `abilities` of a tank; the structure only, references to other files
 ## are checked by [method _check_upgrade_references].
 func _check_tank_upgrades(d: Dictionary, rel: String) -> void:
+	_check_retired_kit_keys(d, rel)
 	_check_hull_steps(d, rel)
 	_check_one_upgrade_slot(d, rel)
 	if d.get("configurations") != null:
@@ -3319,8 +3251,6 @@ func _check_tank_upgrades(d: Dictionary, rel: String) -> void:
 	if not u.has("guns"):
 		_err(rel, "upgrades.guns", "missing required key")
 	var gun_ids := _check_upgrade_list(u, "guns", "gun", true, true, rel, "", d.has("hulls"))
-	_check_upgrade_list(u, "kits", "kit", false, false, rel)
-	_check_upgrade_list(u, "engines", "engine", false, true, rel)
 	var gun_id: Variant = d.get("gun")
 	if gun_id is String and _guns.has(gun_id) and u.get("guns") is Array and not gun_ids.has(gun_id):
 		_err(rel, "gun", "'%s' is not in upgrades.guns" % gun_id)
@@ -3328,6 +3258,23 @@ func _check_tank_upgrades(d: Dictionary, rel: String) -> void:
 		for e: Variant in u["guns"]:
 			if e is Dictionary and e.get("stock") is bool and e["stock"] and e.get("gun") != gun_id:
 				_err(rel, "gun", "'%s' must be the stock gun of upgrades.guns ('%s'): loadouts start from it (B044)" % [gun_id, e.get("gun")])
+
+
+## Kits and engines were removed by the progression overhaul (ADR 0050): `upgrades.kits` / `upgrades.engines` and a configuration's
+## `exclude_kits` / `exclude_engines` are errors, not ignored keys.
+func _check_retired_kit_keys(d: Dictionary, rel: String) -> void:
+	var u: Variant = d.get("upgrades")
+	if u is Dictionary:
+		for key: String in ["kits", "engines"]:
+			if (u as Dictionary).has(key):
+				_err(rel, "upgrades." + key, "retired (%s)" % _RETIRED_KITS_ENGINES)
+	var configs: Variant = d.get("configurations")
+	if configs is Array:
+		for i in (configs as Array).size():
+			if configs[i] is Dictionary:
+				for key: String in _RETIRED_CONFIG_KEYS:
+					if (configs[i] as Dictionary).has(key):
+						_err(rel, "configurations[%d].%s" % [i, key], "retired (%s)" % _RETIRED_KITS_ENGINES)
 
 
 ## One `upgrades.<list_key>` list. Elements: `{<id_key>, price (int >= 0)}`, plus `stock` (bool, guns) and `requires`
@@ -3417,22 +3364,15 @@ func _check_requires_cycles(requires: Dictionary, paths: Dictionary, rel: String
 		_err(rel, paths[chain[first]] + ".requires", "requires loop: %s" % " -> ".join(ring))
 
 
-## A tank file with `configurations` (ADR 0026, 0028): the family keeps `upgrades.kits` / `engines`; `abilities` and
-## `upgrades.guns` live in the configurations. Checks every configuration ([method _check_configuration]), exactly one
+## A tank file with `configurations` (ADR 0026, 0028): `abilities` and `upgrades.guns` live in the configurations. Checks every configuration ([method _check_configuration]), exactly one
 ## built stock configuration, and that the top-level `role` / `gun` are the stock configuration's (every reader of a tank
-## file keeps working). Gun / kit / engine ids that exist are checked by the reference pass.
+## file keeps working). Gun ids that exist are checked by the reference pass.
 func _check_tank_configurations(d: Dictionary, rel: String) -> void:
 	if d.has("abilities"):
 		_err(rel, "abilities", "moved into configurations[].abilities (ADR 0026)")
-	var kit_ids := PackedStringArray()
-	var engine_ids := PackedStringArray()
 	var upgrades: Variant = d.get("upgrades")
-	if upgrades is Dictionary:
-		var u: Dictionary = upgrades
-		if u.has("guns"):
-			_err(rel, "upgrades.guns", "moved into configurations[].guns (ADR 0026)")
-		kit_ids = _check_upgrade_list(u, "kits", "kit", false, false, rel)
-		engine_ids = _check_upgrade_list(u, "engines", "engine", false, true, rel)
+	if upgrades is Dictionary and (upgrades as Dictionary).has("guns"):
+		_err(rel, "upgrades.guns", "moved into configurations[].guns (ADR 0026)")
 	var configs: Variant = d["configurations"]
 	if not (configs is Array):
 		return   # reported by the schema check
@@ -3459,7 +3399,7 @@ func _check_tank_configurations(d: Dictionary, rel: String) -> void:
 			if c.get("stock") is bool and bool(c["stock"]):
 				_err(rel, path + ".stock", "a planned configuration cannot be the stock one")
 			continue
-		_check_configuration(c, rel, path, kit_ids, engine_ids, d.has("hulls"))
+		_check_configuration(c, rel, path, d.has("hulls"))
 		if c.get("stock") is bool and bool(c["stock"]):
 			stock_count += 1
 			stock_index = i
@@ -3481,14 +3421,14 @@ func _check_tank_configurations(d: Dictionary, rel: String) -> void:
 
 ## One built configuration: types and value rules of [constant _CONFIG_SCHEMA], unknown keys, the stock entry costs 0,
 ## ability keys, labels, model, the gun line (as the old `upgrades.guns`, paths `configurations[i].guns[j]`), the casemate
-## arc and the kit / engine exclusions (ids of the family's `upgrades`).
-func _check_configuration(c: Dictionary, rel: String, path: String, kit_ids: PackedStringArray,
-		engine_ids: PackedStringArray, tree: bool = false) -> void:
+## arc.
+func _check_configuration(c: Dictionary, rel: String, path: String, tree: bool = false) -> void:
 	_check_obj(c, _CONFIG_SCHEMA, rel, path)
 	_check_tree_config(c, rel, path, tree)
 	for key: Variant in c:
 		var k := str(key)
-		if not _CONFIG_SCHEMA.has(k) and not _CONFIG_SCHEMA.has(k + "?") and k != "planned" and not _CONFIG_FREE_KEYS.has(k):
+		if not _CONFIG_SCHEMA.has(k) and not _CONFIG_SCHEMA.has(k + "?") and k != "planned" and not _CONFIG_FREE_KEYS.has(k) \
+				and not _RETIRED_CONFIG_KEYS.has(k):   # retired keys: _check_retired_kit_keys
 			_err(rel, _join(path, k), "unknown configuration key")
 	if c.get("planned") != null and not (c["planned"] is bool):
 		_err(rel, path + ".planned", "expected true or false, got %s" % _describe(c["planned"]))
@@ -3510,13 +3450,6 @@ func _check_configuration(c: Dictionary, rel: String, path: String, kit_ids: Pac
 	if c.get("casemate") is bool and bool(c["casemate"]) and not c.has("gun_arc_deg"):
 		_err(rel, path + ".gun_arc_deg", "required when casemate is true")
 	_check_upgrade_list(c, "guns", "gun", true, true, rel, path + ".guns", tree)
-	for spec: Array in [["exclude_kits", kit_ids, "upgrades.kits"], ["exclude_engines", engine_ids, "upgrades.engines"]]:
-		var excl: Variant = c.get(spec[0])
-		if excl is Array:
-			for j in (excl as Array).size():
-				var ex: Variant = excl[j]
-				if ex is String and not (spec[1] as PackedStringArray).has(ex):
-					_err(rel, "%s.%s[%d]" % [path, spec[0], j], "'%s' is not in the family's %s" % [ex, spec[2]])
 
 
 # --- tank upgrade trees (ADR 0053, progression_overhaul "Data schema"): hull steps, unlock costs, rounds ----------------
@@ -3776,7 +3709,7 @@ func _check_labels(labels: Variant, rel: String, path: String) -> void:
 			_err(rel, "%s[%d]" % [path, j], "'%s' is not one of %s" % [label, ", ".join(CONFIG_LABELS)])
 
 
-## `model` of a configuration or a kit: `{hull?: str|null, turret?: str|null}`, model variant names (null / absent = the
+## `model` of a configuration: `{hull?: str|null, turret?: str|null}`, model variant names (null / absent = the
 ## base part). Absent [param model] is fine.
 func _check_model_block(model: Variant, rel: String, path: String) -> void:
 	if model == null:
@@ -3828,53 +3761,21 @@ func _check_configuration_references() -> void:
 				_check_entry_ammo_refs(e, _tank_files[id], "configurations[%d].guns[%d]" % [i, j])
 
 
-## The ids named by a tank's `upgrades` exist (guns, kits, engines).
+## The gun ids named by a tank's `upgrades.guns` exist.
 func _check_upgrade_references() -> void:
 	for id: String in _tanks:
 		var upgrades: Variant = _tanks[id].get("upgrades")
 		if not (upgrades is Dictionary):
 			continue
-		var lists: Array[Array] = [["guns", "gun", _guns], ["kits", "kit", _kits], ["engines", "engine", _engines]]
-		for spec in lists:
-			var list: Variant = (upgrades as Dictionary).get(spec[0])
-			if not (list is Array):
-				continue
-			for i in (list as Array).size():
-				var e: Variant = list[i]
-				var ref: Variant = e.get(spec[1]) if e is Dictionary else null
-				if ref is String and not (spec[2] as Dictionary).has(ref):
-					_err(_tank_files[id], "upgrades.%s[%d].%s" % [spec[0], i, spec[1]],
-							"unknown %s id '%s' (no %ss/%s.json)" % [spec[1], ref, spec[1], ref])
-				if spec[0] == "guns":
-					_check_entry_ammo_refs(e, _tank_files[id], "upgrades.guns[%d]" % i)
-
-
-## `armour_add` (ADR 0023): one flat set for the whole tank, `front` / `side` = mm added (>= 0; unknown keys, `rear` / `roof`
-## included, are errors, the old `hull` / `turret` blocks too); something must be added, and a front (side) kit must add to
-## `front` (`side`).
-func _check_kit_rules(d: Dictionary, rel: String) -> void:
-	var add: Variant = d.get("armour_add")
-	if not (add is Dictionary):
-		return
-	var total := 0.0
-	var added: Dictionary = {}   # face -> mm
-	for face: String in add:
-		var path := "armour_add." + face
-		if face == "hull" or face == "turret":
-			_err(rel, path, "old per-part form: armour_add is one flat set of faces for the whole tank (ADR 0023)")
+		var list: Variant = (upgrades as Dictionary).get("guns")
+		if not (list is Array):
 			continue
-		if not KIT_FACES.has(face):
-			_err(rel, path, "unknown face (only %s)" % ", ".join(KIT_FACES))
-			continue
-		_check_value(add[face], "nonneg", rel, path)
-		if _is_num(add[face]) and float(add[face]) > 0.0:
-			total += float(add[face])
-			added[face] = float(add[face])
-	if total <= 0.0:
-		_err(rel, "armour_add", "must add armour to at least one face (all values are 0 or missing)")
-	var slot: Variant = d.get("slot")
-	if slot is String and KIT_SLOTS.has(slot) and not added.has(slot) and total > 0.0:
-		_err(rel, "armour_add", "a %s kit must add armour to the %s face" % [slot, slot])
+		for i in (list as Array).size():
+			var e: Variant = list[i]
+			var ref: Variant = e.get("gun") if e is Dictionary else null
+			if ref is String and not _guns.has(ref):
+				_err(_tank_files[id], "upgrades.guns[%d].gun" % i, "unknown gun id '%s' (no guns/%s.json)" % [ref, ref])
+			_check_entry_ammo_refs(e, _tank_files[id], "upgrades.guns[%d]" % i)
 
 
 ## A roster file (ADR 0026): `tiers` = `{tier, families: [...]}`, tiers 0..5 once each. A family is built
@@ -4316,7 +4217,7 @@ func _check_ai_builds(d: Dictionary, rel: String, skills: Dictionary) -> void:
 
 ## `ai/builds.json` `shop` (the match bots' buying plan): `plans.<side>.<role>` = steps `{family, config?, gun?}` naming built, non-planned
 ## families of that side's roster, built configurations and a gun on that configuration's line; `fallback_roles` / `upgrades` keyed by
-## roles; `upgrades` kinds `engine`, `kit_front`, `kit_side`, `hull`, `gun`, `ammo` (repeats allowed: each is one purchase); `items` = item
+## roles; `upgrades` kinds `hull`, `gun`, `ammo` (repeats allowed: each is one purchase); `items` = item
 ## ids of `items.json`; `stat_items` (optional) = role -> stat item goals ([method _check_ai_stat_items]); `stat_items_reserve_plan_tank` (optional bool).
 func _check_ai_shop(shop: Variant, rel: String) -> void:
 	if not (shop is Dictionary):
@@ -4355,9 +4256,11 @@ func _check_ai_shop(shop: Variant, rel: String) -> void:
 				if key == "fallback_roles":
 					ok = ROSTER_ROLES.has(list[i]) and list[i] != role
 				else:
-					ok = ["engine", "kit_front", "kit_side", "hull", "gun", "ammo"].has(list[i])
-				if not ok:
-					_err(rel, "%s[%d]" % [path, i], "unknown %s %s" % ["role (not itself)" if key == "fallback_roles" else "upgrade kind (engine, kit_front, kit_side, hull, gun, ammo)", _describe(list[i])])
+					ok = ["hull", "gun", "ammo"].has(list[i])
+				if not ok and key == "upgrades" and ["engine", "kit_front", "kit_side"].has(list[i]):
+					_err(rel, "%s[%d]" % [path, i], "retired plan kind '%s' (%s)" % [list[i], _RETIRED_KITS_ENGINES])
+				elif not ok:
+					_err(rel, "%s[%d]" % [path, i], "unknown %s %s" % ["role (not itself)" if key == "fallback_roles" else "upgrade kind (hull, gun, ammo)", _describe(list[i])])
 	var items: Variant = s.get("items")
 	if not (items is Array):
 		_err(rel, "shop.items", "missing or not an array of item ids")

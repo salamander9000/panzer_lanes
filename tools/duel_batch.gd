@@ -4,7 +4,7 @@ extends RefCounted
 ## on `duel_arena`, turns it into a JSON-able result dictionary, and builds the summary table from many results.
 ## No clock, no output: `tools/batch.gd` does the printing, the file and the wall-time perf numbers.
 ##
-## Options (dictionary, all keys optional except a / b): `a`, `b` tank ids; `loadout_a`, `loadout_b` (`{configuration?, gun?, kit?, engine?, hull?, ammo?}`,
+## Options (dictionary, all keys optional except a / b): `a`, `b` tank ids; `loadout_a`, `loadout_b` (`{configuration?, gun?, hull?, ammo?}`,
 ## ADR 0019; none = the stock gun, hull step 1, the default round; the marker `full: true` = the tank fully upgraded, [method resolve_loadout]); `pen_mult_b` (scales the penetration of tank b's gun, the B027 cliff
 ## test); `pen_spread`, `damage_spread` (override `rules/armour.json pen_spread_frac` / `damage_spread_frac` for the
 ## batch); `seed` (run i uses `seed + i`); `start`

@@ -29,7 +29,7 @@ class ConvertTest(unittest.TestCase):
 		cls._tmp.cleanup()
 
 	def test_idempotent_and_input_untouched(self):
-		self.assertEqual(pc.self_test(self.draft, self.src, False, ""), 0)
+		self.assertEqual(pc.self_test(self.draft, self.src, ""), 0)
 
 	def test_second_run_changes_nothing(self):
 		with tempfile.TemporaryDirectory() as tmp:

@@ -6,7 +6,7 @@
 - Crew and abilities in detail: [crew_abilities](crew_abilities.md).
 - **Replaced in live data since 2026-12-03** by the progression overhaul ([progression_overhaul](progression_overhaul.md#steps-1e-1h-tu-flip-data-flip-shop-tree-bots-loadouts-2026-12-03)): tier timers, kits, engines,
   gold-priced gun lines and refunds (sections "Tiers" (the timers), "Buying tanks" (no timers; selling), "Upgrades inside a tank", the
-  income values of "Gold"). Those sections describe the old path, which still runs on the frozen test snapshot.
+  income values of "Gold"). Those sections are history: the old code paths were removed by `cleanup-old-paths` ([cleanup](progression_overhaul.md#cleanup-of-the-old-paths-cleanup-old-paths-2026-12-04)).
 
 ## Goal
 
@@ -606,12 +606,12 @@ Decisions: [ADR 0036](../decisions/0036-match-economy-and-shop.md). Code `sim/ec
   damaged the victim within `assist_window_s` split floor(bounty x `assist_share`) (floor each); a wave unit's kill pays only the assists
   (`bounty.killer` -1); team kills pay nothing. Passive and depot income tick on the global clock (passive every `passive.tick_s`,
   depots every `depot_tick_s`) to every tank of the team, dead ones too.
-- **Ownership**: `econ.owned[family]` (`OwnedFamily`: `configs`, `guns`, `kits`, `engines`, `last` loadout); the setup tank and loadout
+- **Ownership**: `econ.owned[family]` (`OwnedFamily`: `configs`, `guns`, `last` loadout; plus tank XP, fees, hull step and rounds since the overhaul); the setup tank and loadout
   are owned at tick 0. No refunds.
 - **Shop commands** (`TankCommand.shop_action` / `shop_kind` / `shop_id` / `shop_slot`, one per tick): `buy_tank` (side roster, built,
   gold, cap; stock, full hp; tier timers were removed by `cleanup-old-paths`), `switch_tank` (owned family, its last loadout), `buy_upgrade` kind
-  `configuration` / `gun` / `kit` / `engine` (buying equips it), `equip_config` / `equip_gun` / `equip_kit` (`""` = none) /
-  `equip_engine` (free, owned), `buy_item` (free slot or stack below `max_stack`), `sell_item` (the whole stack, floor(price x `sell_frac`) each).
+  `configuration` / `gun` / `hull` / `ammo` (buying equips it), `equip_config` / `equip_gun` / `equip_ammo` (free, owned; the kit / engine
+  kinds and actions were removed by `cleanup-old-paths`), `buy_item` (free slot or stack below `max_stack`), `sell_item` (the whole stack, floor(price x `sell_frac`) each).
   Progression overhaul (part A): `buy_upgrade` of an entry with `xp` costs tank XP + a gold fee (reason `xp`), `sell_tank` sells an owned,
   not active family; see [progression_overhaul](progression_overhaul.md#steps-1b-1d-tu-sim-2026-12-03).
   All need match mode, a living tank, within `shop_radius_m` of the own HQ objective. Refusal reasons, checked in this order: `not_match`, `dead`,
