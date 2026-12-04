@@ -23,6 +23,18 @@ Worktrees: `/data/worktrees/pl-<task>/`. Shared files to watch: `sim/data/data_d
 edits), `sim/combat/shells.gd` and `sim/ai/duel_bot.gd` (`ricochet-chance` and `arty-match` land one after the other),
 the gun and tank files (`arty-match` after `tu-content`).
 
+**2026-12-04, David's split of the work:**
+- **Balance: another agent, with David** (not this session). What it needs: targets in
+  [progression_overhaul "Balance targets"](specs/progression_overhaul.md#balance-targets-step-4-the-batch-tool-of-step-0-first);
+  tools `tools/batch.sh duel --jitter on --pairs on [--loadout-a full]` and `match` (XP per tank, gold by source, unspent
+  gold); findings so far: [Germany never wins](reviews/germany_never_wins_2026-12-03/README.md) (B274: wave armoured
+  car, Pz II vs Stuart, German TDs), first numbers after the data flip (B290 stock Pz IV G cannot hurt a Sherman, B291
+  tier 2 at ~12 min, tank XP of the Pz II), B286 (bots barely buy stat items), B280 (artillery siege numbers); vision is
+  a lever too. Live-data hashes (`PINNED_HASH`) are re-pinned by whoever changes the data.
+- **`lanes_03` feedback and the maps: another agent** (A47; open rows B301, B307-B311; proposal
+  [map_lanes_rework](proposals/map_lanes_rework.md), ADR 0055 / 0056).
+- **This session:** `feedback-1204` and `cleanup-old-paths` (ROADMAP 3.18); both leave live numbers and maps alone.
+
 ## Direction (David)
 
 - **Game:** an arcade WW2 tank MOBA. WASD drives the hull, the mouse aims the turret, **manual aiming stays**

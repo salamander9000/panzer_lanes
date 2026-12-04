@@ -52,3 +52,7 @@ Corrected 2026-12-03 (David): the readout at the cursor stays always on; only th
 reticle readout (penetration % and damage, coloured by the result) is shown without Alt again (`hud.json`
 `spread_preview.readout` = `always`, the default; `alt` and `off` remain as options). The band stays the only spread
 preview, the Line + % variant and its menu switch stay removed.
+
+## Amendment (2026-12-04, David): the cursor readout is three short rows
+The one-line readout (`PEN 103 % · 120 · 19 % bounce`) "is too long": it becomes three rows at the cursor,
+**penetration, damage, bounce**, in that order. Always shown, coloured by the predicted result as before.
