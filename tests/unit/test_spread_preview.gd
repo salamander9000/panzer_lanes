@@ -224,13 +224,83 @@ func test_result_colors_by_result() -> void:
 	assert_eq(he, lo, "an HE partial below the last curve point clamps to the low colour")
 
 
-func test_result_text_formats() -> void:
-	var t: Dictionary = _colors()["texts"]
-	assert_eq(SpreadPreview.result_text({"hit": true, "result": "pen", "r": 1.18, "damage": 96}, t), "PEN 118 % · 96")
-	assert_eq(SpreadPreview.result_text({"hit": true, "result": "partial", "r": 0.74, "damage": 31}, t), "74 % · 31")
-	assert_eq(SpreadPreview.result_text({"hit": true, "result": "chip", "r": 0.2, "damage": 6}, t), "CHIP · 6")
-	assert_eq(SpreadPreview.result_text({"hit": true, "result": "ricochet", "r": 1.2, "damage": 0}, t), "RICOCHET")
-	assert_eq(SpreadPreview.result_text({"hit": false}, t), "", "no visible enemy hit: no number")
+func _rows(pred: Dictionary) -> Array:
+	return Array(SpreadPreview.result_rows(pred, _colors()["texts"]))
+
+
+func test_readout_rows_full_pen_with_a_bounce_chance_are_pen_damage_bounce() -> void:
+	assert_eq(_rows({"hit": true, "result": "pen", "r": 1.03, "damage": 120, "ricochet_chance": 0.19}), ["PEN 103 %", "DMG 120", "BOUNCE 19 %"])
+	assert_eq(_rows({"hit": true, "result": "pen", "r": 1.18, "damage": 96, "ricochet_chance": 0.1249}), ["PEN 118 %", "DMG 96", "BOUNCE 12 %"], "whole percent")
+
+
+func test_readout_rows_side_hit_without_a_bounce_keeps_an_empty_third_slot() -> void:
+	var rows := SpreadPreview.result_rows({"hit": true, "result": "pen", "r": 1.18, "damage": 96, "ricochet_chance": 0.0}, _colors()["texts"])
+	assert_eq(rows.size(), 3, "the slot stays")
+	assert_eq(Array(rows), ["PEN 118 %", "DMG 96", ""])
+	assert_eq(_rows({"hit": true, "result": "pen", "r": 1.18, "damage": 96}), ["PEN 118 %", "DMG 96", ""], "no chance key (unit / structure)")
+	assert_eq(_rows({"hit": true, "result": "pen", "r": 1.18, "damage": 96, "ricochet_chance": 0.004}), ["PEN 118 %", "DMG 96", ""], "rounds to 0")
+
+
+func test_readout_rows_he_has_no_bounce_row() -> void:
+	# HE has no ricochet chance (0); a pen and a partial HE hit read like a shell's, with the third row empty
+	assert_eq(_rows({"hit": true, "result": "pen", "r": 1.4, "damage": 150, "ricochet_chance": 0.0}), ["PEN 140 %", "DMG 150", ""])
+	assert_eq(_rows({"hit": true, "result": "partial", "r": 0.8, "damage": 70, "ricochet_chance": 0.0}), ["PEN 80 %", "DMG 70", ""])
+
+
+func test_readout_rows_partial_shows_its_percent_and_damage() -> void:
+	assert_eq(_rows({"hit": true, "result": "partial", "r": 0.74, "damage": 31}), ["PEN 74 %", "DMG 31", ""])
+	assert_eq(_rows({"hit": true, "result": "partial", "r": 0.74, "damage": 31, "ricochet_chance": 0.1}), ["PEN 74 %", "DMG 31", "BOUNCE 10 %"])
+
+
+func test_readout_rows_chip_is_the_word_and_the_chip_damage() -> void:
+	assert_eq(_rows({"hit": true, "result": "chip", "r": 0.2, "damage": 6}), ["CHIP", "DMG 6", ""])
+	assert_eq(_rows({"hit": true, "result": "chip", "r": 0.2, "damage": 6, "ricochet_chance": 0.45}), ["CHIP", "DMG 6", "BOUNCE 45 %"])
+
+
+func test_readout_rows_ricochet_is_the_word_with_nothing_below() -> void:
+	assert_eq(_rows({"hit": true, "result": "ricochet", "r": 1.2, "damage": 0}), ["RICOCHET", "", ""])
+	assert_eq(_rows({"hit": true, "result": "ricochet", "r": 1.2, "damage": 0, "ricochet_chance": 0.12}), ["RICOCHET", "", ""], "the angle ricochet has no chance row")
+
+
+func test_readout_rows_no_target_is_three_empty_rows() -> void:
+	var rows := SpreadPreview.result_rows({"hit": false}, _colors()["texts"])
+	assert_eq(rows.size(), 3)
+	assert_eq(Array(rows), ["", "", ""], "no visible enemy hit: nothing")
+	assert_eq(_rows({"hit": true, "result": "unknown", "r": 1.0, "damage": 1}), ["", "", ""], "an unknown result: nothing")
+
+
+func test_readout_row_texts_and_spacing_are_data() -> void:
+	var c := _colors()
+	assert_gt(float(c["row_dy_px"]), float(c["text_size"]) * 0.8, "the line spacing leaves the rows apart")
+	var t := {"pen": "P%d", "damage": "D%d", "bounce": "B%d"}
+	assert_eq(Array(SpreadPreview.result_rows({"hit": true, "result": "pen", "r": 1.2, "damage": 5, "ricochet_chance": 0.3}, t)), ["P120", "D5", "B30"])
+
+
+func test_rows_width_is_fixed_and_covers_every_row_the_formats_can_make() -> void:
+	var c := _colors()
+	var font := ThemeDB.fallback_font
+	var size := int(c["text_size"])
+	var w := SpreadPreview.rows_width(c["texts"], c["row_max"], font, size)
+	assert_gt(w, 0.0)
+	assert_eq(SpreadPreview.rows_width(c["texts"], c["row_max"], font, size), w, "the same data: the same width, whatever the rows are")
+	var preds: Array[Dictionary] = [
+		{"hit": true, "result": "pen", "r": 0.95, "damage": 7, "ricochet_chance": 0.0},
+		{"hit": true, "result": "pen", "r": 1.75, "damage": 120, "ricochet_chance": 0.19},
+		{"hit": true, "result": "partial", "r": 0.74, "damage": 31},
+		{"hit": true, "result": "chip", "r": 0.2, "damage": 6, "ricochet_chance": 1.0},
+		{"hit": true, "result": "ricochet", "r": 1.2, "damage": 0},
+	]
+	for pred in preds:
+		for row in SpreadPreview.result_rows(pred, c["texts"]):
+			assert_lte(font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x, w, row)
+	var wide: Dictionary = (c["row_max"] as Dictionary).duplicate()
+	wide["damage"] = 99999999
+	assert_gt(SpreadPreview.rows_width(c["texts"], wide, font, size), w, "the worst-case numbers are data")
+
+
+func test_the_clear_line_is_brighter_than_the_dim_text() -> void:
+	var clear := ViewUtil.color(_colors()["clear_color"])
+	assert_gt(clear.get_luminance(), HudSkin.shared().color("text_dim").get_luminance(), "readable over grass")
 
 
 func test_dash_segments_stay_on_the_path() -> void:

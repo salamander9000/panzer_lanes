@@ -300,6 +300,23 @@ func test_faction_body_lines_are_trimmed_so_menus_are_not_taller_than_the_map_ta
 	assert_lt(skin.font("body").spacing_top, 0, "Oswald's tall lines are trimmed")
 
 
+func test_the_range_text_x_does_not_depend_on_the_readout_rows() -> void:
+	var duel := await _duel()
+	var hud: Hud = duel._hud
+	var sc: Dictionary = _db.view("hud")["spread_preview"]
+	var texts: Dictionary = sc["texts"]
+	var widths: Array[float] = []
+	for pred: Dictionary in [{"hit": true, "result": "pen", "r": 0.95, "damage": 90}, {"hit": true, "result": "pen", "r": 1.75, "damage": 120, "ricochet_chance": 0.2},
+			{"hit": true, "result": "ricochet", "r": 1.2, "damage": 0}]:
+		hud._update_aim_rows(pred, texts, sc)
+		widths.append(hud._aim_text_w)
+	assert_eq(widths[0], widths[1], "the block width (where the range text starts) is the same for narrow and wide rows")
+	assert_eq(widths[0], widths[2])
+	assert_gt(widths[0], 0.0)
+	hud._update_aim_rows({"hit": false}, texts, sc)
+	assert_eq(hud._aim_text_w, 0.0, "no target: no block")
+
+
 func test_the_reticle_keepout_covers_the_ring_and_the_prediction_text_and_is_empty_without_a_reticle() -> void:
 	var duel := await _duel()
 	var hud: Hud = duel._hud
@@ -311,6 +328,9 @@ func test_the_reticle_keepout_covers_the_ring_and_the_prediction_text_and_is_emp
 	assert_true(keep.has_point(hud._reticle_screen), "the cross")
 	var in_text := hud._reticle_screen + Vector2(float(_db.view("hud")["reticle"]["text_dx_px"]) + 100.0, 0.0)
 	assert_true(keep.has_point(in_text), "the result text (readout always, the default)")
+	var sp: Dictionary = _db.view("hud")["spread_preview"]
+	var third_row := hud._reticle_screen + Vector2(float(_db.view("hud")["reticle"]["text_dx_px"]) + 20.0, float(_db.view("hud")["reticle"]["text_dy_px"]) + 2.0 * float(sp["row_dy_px"]))
+	assert_true(keep.has_point(third_row), "the third readout row (bounce) is inside the keep-out too")
 	hud._cfg = hud._cfg.duplicate(true)   # the loaded view data is read-only
 	hud._cfg["spread_preview"]["readout"] = "alt"
 	assert_false(hud.reticle_keepout().has_point(in_text), "readout alt, no Alt held: the keep-out is only the ring and the range")

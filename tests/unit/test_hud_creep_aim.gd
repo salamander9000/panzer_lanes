@@ -76,7 +76,7 @@ func test_aiming_along_a_clear_line_at_a_visible_pillbox_predicts_a_structure_hi
 	assert_eq(hud._pv_pred["kind"], "structure")
 	assert_eq(hud.aimed_target(), {"kind": "structure", "id": pill.id})
 	assert_eq(got, [["structure", pill.id]], "aimed_target_changed fired once")
-	assert_ne(hud._aim_text, "", "the reticle readout is there")
+	assert_ne(hud._aim_rows[0], "", "the reticle readout is there (the pen row)")
 
 
 func test_aiming_at_a_visible_wave_vehicle_predicts_a_unit_hit() -> void:

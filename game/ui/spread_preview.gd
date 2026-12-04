@@ -9,7 +9,7 @@ extends RefCounted
 ##
 ## **Display** (ADR 0048 amendment 2026-12-03): the aim line in the predicted result's colour with a translucent **band** along the path,
 ## as wide as the yaw cone at each point, always drawn; a partly obstructed cone adds a warning mark and a dashed segment on the line. The
-## percent readout ([method result_text], the clear share) sits at the reticle: always (`spread_preview.readout` = `always`, the default;
+## percent readout ([method result_rows], the clear share) sits at the reticle: always (`spread_preview.readout` = `always`, the default;
 ## corrected 2026-12-03, David), only while Alt is held (`alt`) or never (`off`).
 ##
 ## **Sampling**: `yaw_rays` x `vertical_rays` rays on an even grid over the cone (both ends included: `-1 .. +1` times the cone;
@@ -21,6 +21,8 @@ extends RefCounted
 const READOUTS: Array[String] = ["always", "alt", "off"]
 ## The readout setting an unknown value falls back to.
 const READOUT_DEFAULT: String = "always"
+## The number of rows of the readout at the cursor: penetration, damage, bounce ([method result_rows]).
+const ROWS: int = 3
 
 
 ## True when the percent readout is drawn: [param readout] is `always`, or `alt` and [param alt_held]. An unknown value counts as
@@ -121,26 +123,51 @@ static func result_color(pred: Dictionary, curve_r_min: float, colors: Dictionar
 	return ViewUtil.color(colors["none"])
 
 
-## The number text for a predicted hit: [param texts] = `spread_preview.texts` (`pen` "PEN %d %% · %d" = round(r x 100) and the
-## damage, `partial` the same without the word, `chip` "CHIP · %d" = the damage, `ricochet` "RICOCHET"). `""` when [param pred] is
-## no hit. A pen / partial / chip result whose [method bounce_percent] is above 0 gets the `texts.bounce` suffix (" · %d %% bounce",
-## ricochet chance, ADR 0050) appended: "PEN 118 % · 96 · 12 % bounce"; a geometric ricochet keeps "RICOCHET", and no chance (0) leaves the text as it was.
-static func result_text(pred: Dictionary, texts: Dictionary) -> String:
+## The rows of the readout at the cursor (ADR 0048 amendment 2026-12-04): always exactly [constant ROWS] entries, in the order penetration,
+## damage, bounce; [param texts] = `spread_preview.texts`. Row 1 is `pen` / `partial` (printf: round(r x 100)), `chip` or `ricochet` (the word);
+## row 2 is `damage` (printf the damage), empty for a ricochet; row 3 is `bounce` (printf the [method bounce_percent]), empty at chance 0 (side / rear hit,
+## HE, a geometric ricochet). An empty row keeps its slot so the text does not jump. All three are `""` when [param pred] is no hit.
+static func result_rows(pred: Dictionary, texts: Dictionary) -> PackedStringArray:
+	var rows := PackedStringArray()
+	rows.resize(ROWS)
 	if not bool(pred.get("hit", false)):
-		return ""
+		return rows
 	var result := str(pred["result"])
 	if not texts.has(result):
-		return ""
-	var pct := roundi(float(pred["r"]) * 100.0)
+		return rows
 	var dmg := int(pred["damage"])
-	var bounce := bounce_percent(pred)
-	var suffix := str(texts["bounce"]) % [bounce] if bounce > 0 and texts.has("bounce") else ""
 	match result:
 		"pen", "partial":
-			return str(texts[result]) % [pct, dmg] + suffix
-		"chip":
-			return str(texts[result]) % [dmg] + suffix
-	return str(texts[result])
+			rows[0] = str(texts[result]) % [roundi(float(pred["r"]) * 100.0)]
+		_:
+			rows[0] = str(texts[result])
+	if result != "ricochet" and texts.has("damage"):
+		rows[1] = str(texts["damage"]) % [dmg]
+	var bounce := bounce_percent(pred)
+	if bounce > 0 and texts.has("bounce"):
+		rows[2] = str(texts["bounce"]) % [bounce]
+	return rows
+
+
+## The width in px of the widest row the readout can show at [param font_size]: every format of [param texts] filled with the worst-case
+## numbers [param row_max] (`spread_preview.row_max`: `percent`, `damage`, `bounce`) and the words, measured with [param font]. The range text is
+## anchored at this width so it does not move when the rows change.
+static func rows_width(texts: Dictionary, row_max: Dictionary, font: Font, font_size: int) -> float:
+	var worst: Array[String] = []
+	for key: String in ["pen", "partial"]:
+		if texts.has(key):
+			worst.append(str(texts[key]) % [int(row_max["percent"])])
+	for key: String in ["chip", "ricochet"]:
+		if texts.has(key):
+			worst.append(str(texts[key]))
+	if texts.has("damage"):
+		worst.append(str(texts["damage"]) % [int(row_max["damage"])])
+	if texts.has("bounce"):
+		worst.append(str(texts["bounce"]) % [int(row_max["bounce"])])
+	var w := 0.0
+	for t in worst:
+		w = maxf(w, font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
+	return w
 
 
 ## The ricochet chance of a predicted hit ([member ShotPreview.predict_any]'s `ricochet_chance`, 0..1) in whole percent; 0 when it is

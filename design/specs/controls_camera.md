@@ -497,8 +497,11 @@ Shots: `review/2026-11-30_feedback_view/` (numbered). Tests: `tests/unit/test_fe
 - **Spread preview** (`SpreadPreview`, `hud.json spread_preview`; **band only** since 2026-12-03, [ADR 0048 amendment](../decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md):
   the "Line + %" variant, the pause menu switch "Spread preview: Line + % / Band" and `Hud.spread_mode` are gone; the CLI
   `--spread-preview=` is still accepted and ignored, so an old `line` gives the band; David 2026-11-30: the earlier A-D variants
-  were dropped). The ground ellipse is drawn with it. **The percent readout** (`PEN 118 % · 96`, `74 % · 31`, `CHIP · 6`,
-  `RICOCHET`, `clear 80 %`) is shown at the reticle **always**, as before the band-only change (corrected 2026-12-03, David: only
+  were dropped). The ground ellipse is drawn with it. **The readout** (three short rows at the cursor,
+  ADR 0048 amendment 2026-12-04, David: the one line was too long: pen `PEN 118 %` / damage `DMG 96` / bounce `BOUNCE 12 %`; a partial `74 %` /
+  `DMG 31`, `CHIP` / `DMG 6`, `RICOCHET` with nothing below; an empty slot (no bounce chance) keeps its row so the text does not jump;
+  `SpreadPreview.result_rows`, `texts` + `row_dy_px`; the small grey `clear 80 %` goes as a 4th line under the rows only while the cone is partly
+  blocked) is shown at the reticle **always**, as before the band-only change (corrected 2026-12-03, David: only
   the Line + % variant was meant to go): `spread_preview.readout` = `always` (default) | `alt` (only while Alt is held) |
   `off` (never). The band no longer carries a number at its far end. The artillery reticle's range and flight-time text are not the readout and stay.
   **The colour is the predicted armour result on the target**
@@ -507,8 +510,10 @@ Shots: `review/2026-11-30_feedback_view/` (numbered). Tests: `tests/unit/test_fe
   luck and no Brace; an unseen enemy is absent from the view, ADR 0016):
   - legend (`result_colors`): `pen` (r >= 1) green; `partial` yellow at r = 1 blending to orange at r = `partial_r_min` (HE partials
     the same, clamped); `chip` grey; `ricochet` blue-white; no hit on a visible enemy (ground, wall, ally, nothing) neutral white;
-  - **readout** (always by default, see above): next to the reticle, `PEN 118 % · 96` (round(r x 100), expected damage), `74 % · 31`
-    (partial), `CHIP · 6`, `RICOCHET`; HE non-pen as partial / chip; nothing without a visible enemy hit. Texts in `texts`;
+  - **readout** (always by default, see above): three rows to the right of the reticle, from the range line's height down (the range text
+    stays right of the first row): 1 `PEN 118 %` (round(r x 100); a partial `PEN 74 %`; `CHIP`; `RICOCHET`), 2 `DMG 96` (expected damage; empty for
+    a ricochet), 3 `BOUNCE 12 %` (ricochet chance, empty at 0: side / rear, HE); HE non-pen as partial / chip; nothing without a visible
+    enemy hit. Texts in `texts`, spacing `row_dy_px`;
   - **band**: a translucent band along the path (half-width = horizontal distance x tan(yaw cone), at least `band_min_half_m`) in
     the result colour at `band_alpha`, the line in the same colour;
   - **obstruction is not the line colour**: a blocked centre path ends in the red X (`aim_line.blocked_color`) at the blocker, the
@@ -626,7 +631,7 @@ layout from [round 1](../concepts/hud_redesign_2026-12-01/README.md#2-layout-pro
   - Bottom right: minimap in the skin's frame on the cluster baseline, ONE [`EventFeed`](../../game/ui/event_feed.gd) above it
     (kills in team ink, own kills with gold, 4 lines).
   - Reticle: the reload as an arc around the reticle, one pip per round for magazine guns; the predicted result
-    (`PEN 118 % · 96`) is the only coloured text there, range beside it in neutral. Hit markers: 18 px condensed caps in
+    (three rows `PEN 118 %` / `DMG 96` / `BOUNCE 12 %`) is the only coloured text there, range beside it in neutral. Hit markers: 18 px condensed caps in
     neutral with a result-coloured tick, shorter.
   - Alt only: [`AltPanel`](../../game/ui/alt_panel.gd) (hit log + crew skills) beside the feed, kept left of the widest feed
     line; the ALT stat cards as before. The developer controls line is gone; the keys are listed in the pause menu

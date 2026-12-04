@@ -71,9 +71,14 @@
       "partial": "%d %% · %d",
       "chip": "CHIP · %d",
       "ricochet": "RICOCHET",
+      "damage": "DMG %d",
+      "bounce": "BOUNCE %d %%",
       "clear": "clear %d %%"
     },
     "text_size": 15,
+    "row_dy_px": 16,
+    "row_max": {"percent": 999, "damage": 9999, "bounce": 100},
+    "clear_color": [0.9, 0.88, 0.8, 1],
     "text_w_px": 160,
     "clear_text_size": 12
   },

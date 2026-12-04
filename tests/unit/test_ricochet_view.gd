@@ -42,26 +42,25 @@ func _plate(m: Match, id: int) -> Dictionary:
 
 # --- the reticle readout ---------------------------------------------------------------------------------------------------
 
-func test_result_text_without_a_chance_is_unchanged() -> void:
+func test_result_rows_without_a_chance_leave_the_bounce_row_empty() -> void:
 	var t: Dictionary = _hud["spread_preview"]["texts"]
-	assert_eq(SpreadPreview.result_text({"hit": true, "result": "pen", "r": 1.18, "damage": 96, "ricochet_chance": 0.0}, t), "PEN 118 % · 96")
-	assert_eq(SpreadPreview.result_text({"hit": true, "result": "pen", "r": 1.18, "damage": 96}, t), "PEN 118 % · 96", "a prediction without the key (unit / structure)")
-	assert_eq(SpreadPreview.result_text({"hit": true, "result": "pen", "r": 1.18, "damage": 96, "ricochet_chance": 0.004}, t), "PEN 118 % · 96", "rounds to 0: nothing")
+	assert_eq(Array(SpreadPreview.result_rows({"hit": true, "result": "pen", "r": 1.18, "damage": 96, "ricochet_chance": 0.0}, t)), ["PEN 118 %", "DMG 96", ""])
+	assert_eq(Array(SpreadPreview.result_rows({"hit": true, "result": "pen", "r": 1.18, "damage": 96}, t)), ["PEN 118 %", "DMG 96", ""], "a prediction without the key (unit / structure)")
+	assert_eq(Array(SpreadPreview.result_rows({"hit": true, "result": "pen", "r": 1.18, "damage": 96, "ricochet_chance": 0.004}, t)), ["PEN 118 %", "DMG 96", ""], "rounds to 0: nothing")
 
 
-func test_result_text_appends_the_bounce_chance() -> void:
+func test_result_rows_show_the_bounce_chance_in_the_third_row() -> void:
 	var t: Dictionary = _hud["spread_preview"]["texts"]
-	assert_eq(SpreadPreview.result_text({"hit": true, "result": "pen", "r": 1.18, "damage": 96, "ricochet_chance": 0.12}, t), "PEN 118 % · 96 · 12 % bounce")
-	assert_eq(SpreadPreview.result_text({"hit": true, "result": "partial", "r": 0.74, "damage": 31, "ricochet_chance": 0.1}, t), "74 % · 31 · 10 % bounce")
-	assert_eq(SpreadPreview.result_text({"hit": true, "result": "chip", "r": 0.2, "damage": 6, "ricochet_chance": 0.45}, t), "CHIP · 6 · 45 % bounce")
-	assert_eq(SpreadPreview.result_text({"hit": true, "result": "pen", "r": 1.18, "damage": 96, "ricochet_chance": 0.1249}, t), "PEN 118 % · 96 · 12 % bounce", "whole percent")
+	assert_eq(SpreadPreview.result_rows({"hit": true, "result": "pen", "r": 1.18, "damage": 96, "ricochet_chance": 0.12}, t)[2], "BOUNCE 12 %")
+	assert_eq(SpreadPreview.result_rows({"hit": true, "result": "partial", "r": 0.74, "damage": 31, "ricochet_chance": 0.1}, t)[2], "BOUNCE 10 %")
+	assert_eq(SpreadPreview.result_rows({"hit": true, "result": "chip", "r": 0.2, "damage": 6, "ricochet_chance": 0.45}, t)[2], "BOUNCE 45 %")
 
 
 func test_a_geometric_ricochet_keeps_its_own_text() -> void:
 	var t: Dictionary = _hud["spread_preview"]["texts"]
-	assert_eq(SpreadPreview.result_text({"hit": true, "result": "ricochet", "r": 1.2, "damage": 0, "ricochet_chance": 0.12}, t), "RICOCHET")
+	assert_eq(Array(SpreadPreview.result_rows({"hit": true, "result": "ricochet", "r": 1.2, "damage": 0, "ricochet_chance": 0.12}, t)), ["RICOCHET", "", ""])
 	assert_eq(SpreadPreview.bounce_percent({"hit": true, "result": "ricochet", "ricochet_chance": 0.12}), 0)
-	assert_eq(SpreadPreview.result_text({"hit": false}, t), "")
+	assert_eq(Array(SpreadPreview.result_rows({"hit": false}, t)), ["", "", ""])
 
 
 func test_the_prediction_of_the_sim_feeds_the_text() -> void:
@@ -71,13 +70,13 @@ func test_the_prediction_of_the_sim_feeds_the_text() -> void:
 	var pred := ShotPreview.predict_any(view, m.state.tanks[0], pv, m.rules, m.state)
 	assert_true(pred["hit"])
 	assert_gt(float(pred["ricochet_chance"]), 0.0)
-	var text := SpreadPreview.result_text(pred, _hud["spread_preview"]["texts"])
-	assert_true(text.ends_with(" % bounce"), text)
+	var rows := SpreadPreview.result_rows(pred, _hud["spread_preview"]["texts"])
+	assert_true(rows[2].begins_with("BOUNCE "), str(rows))
 	var off := _match({})
 	var view2 := ShotPreview.view_state(off.state, 0, [1])
 	var pv2 := ShotPreview.preview(view2, off.state.tanks[0], Vector2(0, 0), off.rules)
 	var pred2 := ShotPreview.predict_any(view2, off.state.tanks[0], pv2, off.rules, off.state)
-	assert_false(SpreadPreview.result_text(pred2, _hud["spread_preview"]["texts"]).contains("bounce"), "data without the table: no suffix")
+	assert_eq(SpreadPreview.result_rows(pred2, _hud["spread_preview"]["texts"])[2], "", "data without the table: no bounce row")
 
 
 # --- Alt plate and own stats -----------------------------------------------------------------------------------------------

@@ -50,10 +50,11 @@ var band_quads_drawn: int = 0
 var _spread: Dictionary = {}       # the last SpreadPreview.sample of the frame ({} while there is no aim line)
 var _spread_at_ms: int = 0         # ... and when (wall clock; view only)
 var _spread_key: Array = []        # what _spread was sampled for: tick, aim point, turret, bloom
-var _aim_text: String = ""         # the number of the predicted result at the reticle (shown on Alt only), "" = none
+var _aim_rows: PackedStringArray = PackedStringArray()   # the readout rows at the reticle (pen, damage, bounce; "" = an empty slot); all "" = no target
 var _aim_text_color: Color = Color.WHITE
-var _aim_key: Vector4i = Vector4i(-1, 0, 0, 0)   # what _aim_text was built for (result index, percent, damage, bounce percent): rebuilt only on a change
-var _aim_text_w: float = 0.0
+var _aim_key: Vector4i = Vector4i(-1, 0, 0, 0)   # what _aim_rows was built for (result index, percent, damage, bounce percent): rebuilt only on a change
+var _aim_text_w: float = 0.0       # the width of the readout block (the worst-case row width while rows show, 0 = none): the range text sits right of it
+var _rows_w: float = -1.0          # SpreadPreview.rows_width of the data (measured once, -1 = not yet)
 var _range_m: int = -1             # the range shown at the reticle, rounded, and its text and width (rebuilt on a change)
 var _range_text_size: int = 0         # the font size the cached range text width was measured at
 var _range_text: String = ""
@@ -210,7 +211,9 @@ func _reset_spread_cache() -> void:
 	_spread = {}
 	_spread_key = []
 	_spread_at_ms = 0
-	_aim_text = ""
+	_aim_rows = PackedStringArray()
+	_aim_text_w = 0.0
+	_rows_w = -1.0
 	_aim_key = Vector4i(-1, 0, 0, 0)
 	_clear_text = ""
 
@@ -475,7 +478,7 @@ func stats_wanted() -> bool:
 	return active and _match != null and not menu_open and (stats_forced or Input.is_action_pressed(&"show_stats"))
 
 
-## True while the predicted-result readout ("PEN 118 % · 96", "clear 80 %") is drawn at the reticle: `hud.json` `spread_preview.readout`
+## True while the predicted-result readout (three rows "PEN 118 %" / "DMG 96" / "BOUNCE 12 %", "clear 80 %") is drawn at the reticle: `hud.json` `spread_preview.readout`
 ## `always` (the default), or `alt` and the Alt key held ([method stats_wanted]); never with `off` (ADR 0048 amendment 2026-12-03, corrected). The band itself is always drawn.
 func readout_wanted() -> bool:
 	return SpreadPreview.readout_shown(str((_cfg["spread_preview"] as Dictionary).get("readout", SpreadPreview.READOUT_DEFAULT)), stats_wanted())
@@ -644,11 +647,7 @@ func _draw_aim_line(own: TankState) -> void:
 		_aimed_next_id = int(pred["unit"]) if _aimed_next_kind != "tank" else int(pred["target"])
 	var col := SpreadPreview.result_color(pred, _match.rules.armour.curve_r_min(), sc["result_colors"])
 	var texts: Dictionary = sc["texts"]
-	var key := _aim_key_of(pred)
-	if key != _aim_key:   # the text is rebuilt only when the result, the percent, the damage or the bounce chance changed
-		_aim_key = key
-		_aim_text = SpreadPreview.result_text(pred, texts)
-		_aim_text_w = _font.get_string_size(_aim_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(sc["text_size"])).x
+	_update_aim_rows(pred, texts, sc)
 	_aim_text_color = col
 	var partial: bool = String(_spread["status"]) == "partial"
 	_clear_text = str(texts["clear"]) % SpreadPreview.percent(float(_spread["clear_share"])) if partial else ""
@@ -741,6 +740,23 @@ static func line_blocked(pv: Dictionary, pred: Dictionary) -> bool:
 const _RESULTS: Array[String] = ["pen", "partial", "chip", "ricochet"]
 ## The skin colour of a shell result: the pen scale (green pen, yellow partial, grey chip, pale blue ricochet).
 const _RESULT_COLOR: Dictionary = {"pen": "pen", "partial": "partial_high", "chip": "chip", "ricochet": "ricochet"}
+
+
+## Rebuilds the readout rows ([member _aim_rows]) and the block width ([member _aim_text_w]) when the result, the percent, the damage or the bounce
+## chance of [param pred] changed. The width is the worst-case row width ([method SpreadPreview.rows_width], measured once) while any row shows, so
+## the range text right of the block keeps its x whatever the rows say; 0 while there is nothing to show.
+func _update_aim_rows(pred: Dictionary, texts: Dictionary, sc: Dictionary) -> void:
+	var key := _aim_key_of(pred)
+	if key == _aim_key:
+		return
+	_aim_key = key
+	_aim_rows = SpreadPreview.result_rows(pred, texts)
+	var any := false
+	for row in _aim_rows:
+		any = any or row != ""
+	if any and _rows_w < 0.0:
+		_rows_w = SpreadPreview.rows_width(texts, sc["row_max"], _font, int(sc["text_size"]))
+	_aim_text_w = _rows_w if any else 0.0
 
 
 ## What the number text of [param pred] depends on: (result index or -1 without a hit, percent, damage, bounce percent).
@@ -890,8 +906,12 @@ func _draw_reticle(own: TankState) -> void:
 	var x := reticle_at.x + float(r["text_dx_px"])
 	var y := reticle_at.y + float(r["text_dy_px"])
 	var readout := readout_wanted()
-	if readout and _aim_text != "":
-		_text(Vector2(x, y), _aim_text, int(sc["text_size"]), _aim_text_color)
+	var rows_shown := readout and _aim_text_w > 0.0
+	if rows_shown:   # three short rows (pen, damage, bounce) from the first line down; an empty row keeps its slot
+		var row_dy := float(sc["row_dy_px"])
+		for i in _aim_rows.size():
+			if _aim_rows[i] != "":
+				_text(Vector2(x, y + row_dy * float(i)), _aim_rows[i], int(sc["text_size"]), _aim_text_color)
 		x += _aim_text_w + float(r["text_gap_px"])
 	if not third_person:
 		var m := roundi(clampf(dist, gun.min_range_m, gun.max_range_m) if ground_aimed else dist)   # a ground-aimed shell flies the clamped distance (the colour still shows the clamp)
@@ -906,9 +926,10 @@ func _draw_reticle(own: TankState) -> void:
 			var flight := ArtyView.flight_text(float(_pv.get("time_of_flight_s", 0.0)), str((_cfg["artillery"] as Dictionary)["flight_format"]))
 			if flight != "":
 				_text(Vector2(x + _range_w + float(r["text_gap_px"]), y), flight, rt_size, skin.color("text_dim"))
-	if readout and _clear_text != "":
-		_text(Vector2(reticle_at.x + float(r["text_dx_px"]), y + float(sc["clear_text_size"]) + 4.0), _clear_text, int(sc["clear_text_size"]),
-				skin.color("text_dim"))
+	if readout and _clear_text != "":   # the small line under the rows (under the range line while there is no readout)
+		var below := float(SpreadPreview.ROWS - 1) * float(sc["row_dy_px"]) + 4.0 if rows_shown else 0.0
+		_text(Vector2(reticle_at.x + float(r["text_dx_px"]), y + below + float(sc["clear_text_size"]) + 4.0), _clear_text, int(sc["clear_text_size"]),
+				ViewUtil.color(sc["clear_color"]))
 	_draw_reload(own, reticle_at, skin)
 
 
@@ -1281,7 +1302,11 @@ func reticle_keepout() -> Rect2:
 	var rr: float = float((_cfg["reload_ring"] as Dictionary)["radius_px"]) + 8.0
 	var left := rr + (_mag_w + float((_cfg["reload_ring"] as Dictionary)["mag_dx_px"]) if _mag_w > 0.0 else 0.0)
 	var right := 6.0 + float(r["text_dx_px"]) + (_aim_text_w if readout_wanted() else 0.0) + _range_w + float(r["text_gap_px"])
-	return Rect2(_reticle_screen - Vector2(left, rr), Vector2(left + right, rr * 2.0))
+	var sc: Dictionary = _cfg["spread_preview"]
+	var rows_h := float(r["text_dy_px"]) + float(SpreadPreview.ROWS - 1) * float(sc["row_dy_px"]) + float(sc["text_size"]) * 0.4 if readout_wanted() and _aim_text_w > 0.0 else 0.0
+	if readout_wanted() and _clear_text != "":
+		rows_h += float(sc["clear_text_size"]) + 4.0
+	return Rect2(_reticle_screen - Vector2(left, rr), Vector2(left + right, maxf(rr * 2.0, rr + rows_h)))
 
 
 ## Fills [param ring] (resized to [param n] + 1, closed) with the screen points of a ground circle round [param g]; false while a point is

@@ -33,7 +33,7 @@ the gun and tank files (`arty-match` after `tu-content`).
   a lever too. Live-data hashes (`PINNED_HASH`) are re-pinned by whoever changes the data.
 - **`lanes_03` feedback and the maps: another agent** (A47; open rows B301, B307-B311; proposal
   [map_lanes_rework](proposals/map_lanes_rework.md), ADR 0055 / 0056).
-- **This session:** `feedback-1204` and `cleanup-old-paths` (ROADMAP 3.18); both leave live numbers and maps alone. `feedback-1204` piece B is in: own shot cues `fire_20` / `fire_37` for the 12.7-40 mm guns (A48 pending, nobody here could listen); piece A (readout rows) follows.
+- **This session:** `feedback-1204` and `cleanup-old-paths` (ROADMAP 3.18); both leave live numbers and maps alone. `feedback-1204` piece B is in: own shot cues `fire_20` / `fire_37` for the 12.7-40 mm guns (A48 pending, nobody here could listen); piece A is in too: the cursor readout is three rows pen / damage / bounce (notes on A14 / A36, `review/readout_rows_2026-12-04/`). `feedback-1204` done.
 
 ## Direction (David)
 
