@@ -3,7 +3,7 @@ extends RefCounted
 ## The few settings that persist between runs, in a [ConfigFile] (`user://settings.cfg`): the HUD skin ([HudSkin]) `hud/theme`
 ## ("map_table" | "faction"; Faction is the default, ADR 0048) and `hud/width` ("frame" | "edges"), and the view switches of
 ## the Esc menu's Settings page (ADR 0048): `view/threat_cue` (the arrowheads round the own hull), `view/armour_outline` (the coloured hull outline)
-## `view/hp_bars` (the HP bars over the tanks) and `view/hit_log` (the hit log of the Alt panel, debug); threat cue, outline and hit log default to off, the HP bars to on. The aim leash switch lives in `controls/aim_leash` ([method read_bool] / [method write_bool]). Nothing else of the Esc menu is
+## `view/hp_bars` (the HP bars over the tanks) and `view/hit_log` (the hit log of the Alt panel, debug); threat cue, outline and hit log default to off, the HP bars to on. The aim leash switch lives in `controls/aim_leash` ([method read_bool] / [method write_bool]). The sound set lives in `audio/profile` ([method read_string] / [method write_string]; default "original"). Nothing else of the Esc menu is
 ## stored (controls scheme, camera, opponent, sandbox values reset every run). Values are not validated here; [HudSkin] ignores ids it does
 ## not know. A command-line flag (`--threat-cue=`) overrides the saved value for that run only: the duel never saves it.
 
@@ -68,6 +68,22 @@ static func read_bool(section: String, key: String, default: bool, path: String 
 
 ## Stores one bool, keeping every other key of the file; returns the [enum Error].
 static func write_bool(section: String, key: String, value: bool, path: String = PATH) -> int:
+	var cf := ConfigFile.new()
+	cf.load(path)   # a missing file is fine: start empty
+	cf.set_value(section, key, value)
+	return cf.save(path)
+
+
+## A string of another settings section, e.g. `audio` / `profile` (the sound set); [param default] when absent.
+static func read_string(section: String, key: String, default: String, path: String = PATH) -> String:
+	var cf := ConfigFile.new()
+	if cf.load(path) != OK:
+		return default
+	return str(cf.get_value(section, key, default))
+
+
+## Stores one string, keeping every other key of the file; returns the [enum Error].
+static func write_string(section: String, key: String, value: String, path: String = PATH) -> int:
 	var cf := ConfigFile.new()
 	cf.load(path)   # a missing file is fine: start empty
 	cf.set_value(section, key, value)

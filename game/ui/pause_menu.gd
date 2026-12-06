@@ -3,7 +3,7 @@ extends PanelContainer
 ## Esc menu of the duel, two pages. **Main:** Resume, Restart, Settings, opponent (still target or a bot level; changing it restarts), back to
 ## the start panel, quit, the key help and the seed; with sandbox settings ([method setup]) the tank sandbox ([SandboxPanel]) sits to the right and
 ## "Apply" restarts with the chosen loadouts, crews and switches. **Settings** (the button; Back or Esc returns, [method close_settings]): control
-## scheme, camera, reverse steering, the display switches (HP bars, threat cue, armour outline, hit log (debug), aim leash) and the HUD theme / width.
+## scheme, camera, reverse steering, the display switches (HP bars, threat cue, armour outline, hit log (debug), aim leash), the sound set (only when `audio.json` has profiles) and the HUD theme / width.
 ## Emits signals; the duel applies them. The HUD theme and width are the exception: they act on the shared [HudSkin] directly
 ## (live, no restart) and are saved ([UserSettings]); the view switches are signals the duel applies and saves.
 
@@ -23,6 +23,8 @@ signal hit_log_changed(on: bool)
 ## The aim leash switch changed (ADR 0048; the duel applies and stores it).
 signal aim_leash_changed(on: bool)
 signal opponent_changed(opponent: String)
+## The sound set (an `audio.json` profile id or "original") picked on the Settings page; the duel applies it live and saves it.
+signal audio_profile_changed(profile: String)
 ## "Apply": restart with the (already updated) sandbox settings.
 signal apply_requested
 signal back_requested
@@ -42,6 +44,9 @@ var _hud_theme: OptionButton = OptionButton.new()
 var _hud_theme_ids: Array[String] = []
 var _hud_width: OptionButton = OptionButton.new()
 var _hud_width_ids: Array[String] = []
+var _audio_profile: OptionButton = OptionButton.new()
+var _audio_profile_ids: Array[String] = []
+var _audio_choices: Array[Dictionary] = []   # {id, label} of the sound sets, from `audio.json` (empty without data)
 var _seed_label: Label = Label.new()
 var _help: Array[Label] = []   # the wrapped key-help lines at the foot (their height is measured, see [method _measure_help])
 var _row: HBoxContainer = HBoxContainer.new()   # the columns: the menu and the sandbox
@@ -113,6 +118,8 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	_section(box, "")
 	box.add_child(_button("Back to start panel", func() -> void: back_requested.emit()))
 	box.add_child(_button("Quit", func() -> void: quit_requested.emit()))
+	if db != null and db.has_view("audio"):
+		_audio_choices = AudioProfiles.choices(db.view("audio"))
 	_build_settings_page(root)
 	for line: String in menu_cfg["help_lines"]:   # the keys the old bottom-left controls line used to show
 		var help := Label.new()
@@ -172,6 +179,10 @@ func _build_settings_page(root: VBoxContainer) -> void:
 	_leash.text = "Aim leash: the cursor stays within the gun's range"
 	_leash.toggled.connect(func(on: bool) -> void: aim_leash_changed.emit(on))
 	page.add_child(_leash)
+	if _audio_choices.size() > 1:   # only when `audio.json` defines at least one profile besides the original bank
+		_section(page, "Sound")
+		_fill_audio_options()
+		page.add_child(_audio_profile)
 	_section(page, "HUD")
 	_fill_hud_options()
 	page.add_child(_hud_theme)
@@ -307,6 +318,26 @@ func sync(scheme_index: int, camera_index: int, reverse_inverted: bool, match_se
 	_hud_width.select(maxi(_hud_width_ids.find(HudSkin.shared().width), 0))
 	if _sandbox != null:
 		_sandbox.refresh()
+
+
+## The sound set list: "original" and the profiles of `audio.json`, in file order.
+func _fill_audio_options() -> void:
+	for c in _audio_choices:
+		_audio_profile.add_item("Sound set: %s" % c["label"])
+		_audio_profile_ids.append(str(c["id"]))
+	_audio_profile.item_selected.connect(func(i: int) -> void: audio_profile_changed.emit(_audio_profile_ids[i]))
+
+
+## Shows the active sound set in its control (no signal); an unknown id shows the first entry (original).
+func sync_audio_profile(profile: String) -> void:
+	if _audio_profile_ids.is_empty():   # no profiles in the data: the control is not built
+		return
+	_audio_profile.select(maxi(_audio_profile_ids.find(profile), 0))
+
+
+## The sound set ids the Settings page offers, in order (empty when `audio.json` has no profile).
+func audio_profile_ids() -> Array[String]:
+	return _audio_profile_ids
 
 
 ## The two HUD skin choices (theme, width); picking one switches the shared skin live and saves it.

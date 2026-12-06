@@ -400,6 +400,16 @@ optional `pitch` is honoured by world cues too; `shell_hit` -> the result's cue;
 `reload_done` when the own `reload_left_s` crosses to 0 (view-side check each step). Takes picked with a view RNG. Idle and
 drive loops per tank run all the time: equal-power crossfade by speed (`drive_full_speed_frac`), drive pitch
 `pitch_min..pitch_max` by speed, enemies `enemy_offset_db` quieter. Gains from `audio.json` (= assets/audio/README).
+**Sound sets** (opt-in audio profiles, [ADR 0059](../decisions/0059-opt-in-audio-profiles.md); `AudioProfiles`, `audio.json` `profiles`, as built; first set `ai` / `ai_alt`, [assets/audio](../../assets/audio/README.md#ai-sound-set-2026-12-06)): the original bank is the default and what runs
+unless a set is chosen. A profile is an independent overlay on the base (no inheritance) of `cues` (change `files` / `volume_db` / `pitch`
+of a cue or add a new one with `files` + `volume_db`), `fire_by_caliber_mm` (replaced wholesale) and `engine`; `resolve` deep-copies, so the
+base data is never mutated. Unknown name, bad overlay or ANY unloadable stream -> the complete original bank plus a `push_warning`, never
+half a profile. Choose it with `--audio-profile=<name>` (user args after `--`, e.g. `tools/play.sh -- --audio-profile=ai`; the flag
+wins over the saved choice for that run and is never saved) or in the Esc menu Settings page "Sound set: Original / AI ..." (options =
+`original` + the profile names in `audio.json`, hidden without profiles; applies at once: `Duel._on_audio_profile_changed` rebuilds
+`DuelAudio` with the new bank and engines for the live tanks; saved in `user://settings.cfg` `audio/profile`). The effective profile is
+printed (`duel: Audio profile: <name>`); restarts and new matches keep it for the session. `tools/validate_data.sh` validates every profile
+(`AudioProfiles.validate`). Tests: `tests/unit/test_audio_profiles.gd`.
 
 **Pause menu** (Esc, the sim stops stepping): Resume, Restart, control scheme A/B, camera follow / third person, "Reverse steering
 inverted (restarts)" (sets `MatchSetup.reverse_steer_inverted_override` to 1 / 0 and restarts at once; it shows the

@@ -17,6 +17,8 @@ extends Node3D
 ## [--map=duel_arena|front_01|lanes_01|lanes_02|lanes_03|skirmish_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,hull=ID][,ammo=ID] | full[,key=ID...]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
 ## [--mode=duel|match|skirmish] [--teams=1v1|2v2|3v3|5v5] [--waves=off|light|normal] [--tier=0|1|2] [--range=short|medium|long] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
 ## [--hp-bars=on|off] [--threat-cue=on|off] [--armour-outline=on|off] [--hit-log=on|off] [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
+## `--audio-profile=original|<profile of audio.json>` picks the sound set for this run (over the one saved by the Esc menu; an unknown or
+## broken profile falls back to the whole original bank with a warning; see [AudioProfiles]).
 ## **The sandbox (roadmap 2.5):** one [SandboxSettings] ([member settings]) per session holds both seats' tank, loadout and crew and the
 ## switches (abilities, bot abilities, XP, pen spread). It starts from `duel.json` / `sandbox.json` ([method SandboxSettings.defaults]), the
 ## command line below edits it, the start panel and the pause menu edit it through the [SandboxPanel], and every match start turns it into
@@ -109,6 +111,10 @@ var _bloom_arg_deg: float = 0.0   # --bloom-deg=N: the player's dispersion bloom
 var _aim_at_arg: Vector2 = Vector2.INF   # --aim-at=x,z: the aim point (and the HUD cursor) fixed there, for screenshots
 var _scripted_abilities: Array[Dictionary] = []   # --use-ability: {seat, slot, tick}
 var _cli_problems: PackedStringArray = PackedStringArray()   # bad command-line values, shown by _ready
+var _audio_profile_arg: String = ""        # --audio-profile=<name>; only meaningful when _audio_profile_arg_given
+var _audio_profile_arg_given: bool = false
+var _audio_profile: String = AudioProfiles.ORIGINAL   # the sound set in effect (after a fallback: "original")
+var _view_seed: int = 0   # the seed of the view-side RNGs of this match (effects, audio)
 
 var _match: Match = null
 var _player_id: int = 0
@@ -250,7 +256,8 @@ func _ready() -> void:
 	var skirmish_cfg: Dictionary = duel_cfg.get("skirmish", {})
 	_tier = int(skirmish_cfg.get("default_tier", _tier))
 	_load_view_settings()   # the saved switches first: the command line (below) overrides them for this run
-	var autostart := _parse_args()
+	var autostart := _parse_args(OS.get_cmdline_user_args())
+	_select_audio_profile()
 	if _range_arg == "":   # the preset follows the final mode (--mode= came with the other arguments); `--range=` wins in every mode (ADR 0045)
 		_range = RangePresets.default_for(_db, "skirmish" if _skirmish else ("match" if _match_mode else "duel"))
 	if _skirmish and not skirmish_cfg.is_empty():   # the Mode picks its map and Teams default unless the command line named them
@@ -291,6 +298,7 @@ func _ready() -> void:
 	_pause_menu.armour_outline_changed.connect(func(on: bool) -> void: _set_armour_outline(on, true))
 	_pause_menu.hit_log_changed.connect(func(on: bool) -> void: _set_hit_log(on, true))
 	_pause_menu.aim_leash_changed.connect(_on_aim_leash_changed)
+	_pause_menu.audio_profile_changed.connect(_on_audio_profile_changed)
 	_pause_menu.opponent_changed.connect(_on_opponent_changed)
 	_pause_menu.back_requested.connect(_back_to_start)
 	_pause_menu.quit_requested.connect(func() -> void: get_tree().quit())
@@ -331,14 +339,20 @@ func _apply_light() -> void:
 	WorldLight.apply($Sun, ($WorldEnvironment as WorldEnvironment).environment, _cfg["world"]["light"])
 
 
-## Reads `OS.get_cmdline_user_args()`; returns true for `--autostart`.
-func _parse_args() -> bool:
+## Reads the user arguments [param args] (`OS.get_cmdline_user_args()`); returns true for `--autostart`.
+func _parse_args(args: PackedStringArray) -> bool:
 	var autostart := false
 	var loadout_player_arg: Dictionary = {}   # --loadout-*: applied after the loop, once the tanks are known
 	var loadout_target_arg: Dictionary = {}
-	for arg in OS.get_cmdline_user_args():
+	for arg in args:
 		if arg == "--autostart":
 			autostart = true
+		elif arg.begins_with("--audio-profile="):
+			_audio_profile_arg = arg.substr(16)
+			_audio_profile_arg_given = true
+		elif arg == "--audio-profile":   # no value: an empty name, a warning and the original bank
+			_audio_profile_arg = ""
+			_audio_profile_arg_given = true
 		elif arg == "--demo":
 			_demo = true
 		elif arg == "--botdebug":
@@ -456,6 +470,42 @@ func _parse_args() -> bool:
 		for problem in SandboxSettings.set_loadout_arg(_db, settings.bot, loadout_target_arg):
 			_cli_problems.append("--loadout-target: %s" % problem)
 	return autostart
+
+
+## Picks the sound set once at start: `--audio-profile=` wins, else the one saved by the Esc menu, else the original bank. Never fatal:
+## an unknown or broken profile warns and gives the whole original bank ([AudioProfiles]).
+func _select_audio_profile() -> void:
+	var requested := _audio_profile_arg if _audio_profile_arg_given else \
+		UserSettings.read_string("audio", "profile", AudioProfiles.ORIGINAL, user_settings_path)
+	_apply_audio_profile(requested)
+
+
+## Resolves [param requested] into `_cfg["audio"]` and the effective `_audio_profile`; prints the result.
+func _apply_audio_profile(requested: String) -> void:
+	var selected := AudioProfiles.resolve(_db.view("audio"), requested)
+	_cfg["audio"] = selected["config"]
+	_audio_profile = selected["name"]
+	if selected["warning"] != "":
+		push_warning(String(selected["warning"]))
+	print("duel: Audio profile: %s (requested '%s')" % [_audio_profile, requested])
+
+
+## The Esc menu's sound set: applied at once (the audio of the running match is rebuilt with the new bank) and saved.
+func _on_audio_profile_changed(requested: String) -> void:
+	_apply_audio_profile(requested)
+	UserSettings.write_string("audio", "profile", requested, user_settings_path)
+	if _audio != null and _match != null:
+		_audio.clear()
+		_audio.queue_free()
+		_make_audio()
+	_pause_menu.sync_audio_profile(_audio_profile)
+
+
+## A fresh [DuelAudio] for the running match from `_cfg["audio"]`.
+func _make_audio() -> void:
+	_audio = DuelAudio.new()
+	_world_root.add_child(_audio)
+	_audio.setup(_match, _db, _cfg["audio"], _player_id, _view_seed)
 
 
 ## `--player` / `--target`: picks the tank of [param seat] (an unknown id is a command-line problem, shown at start).
@@ -724,6 +774,7 @@ func _build_world() -> void:
 		_units.update(0.0, 0.0)
 		_init_structure_colours()
 	var view_seed := _match.seed_value ^ 0x5bd1e995
+	_view_seed = view_seed
 	_fx = FxView.new()
 	_world_root.add_child(_fx)
 	_fx.setup(_match, _db, _cfg["effects"], _cfg["world"]["tank"], _player_id, view_seed, _sight)
@@ -740,9 +791,7 @@ func _build_world() -> void:
 	_world_root.add_child(_smoke)
 	_smoke.setup(_match, _cfg["effects"]["smoke_cloud"])
 	_shimmer_on = false
-	_audio = DuelAudio.new()
-	_world_root.add_child(_audio)
-	_audio.setup(_match, _db, _cfg["audio"], _player_id, view_seed)
+	_make_audio()
 	_outline = ArmourOutline.new()
 	_world_root.add_child(_outline)
 	_outline.setup(_match.state.tanks[_player_id].def, _cfg["hud"]["outline"], _views[_player_id])
@@ -839,6 +888,7 @@ func _pause() -> void:
 	_pause_menu.set_range_preset(_range)
 	_pause_menu.sync_readability(_hp_bars_on, _hud.threat_cue_on, _armour_outline_on, _hit_log_on)
 	_pause_menu.sync_aim_leash(_leash_on)
+	_pause_menu.sync_audio_profile(_audio_profile)
 	_pause_menu.visible = true
 	_player.enabled = false
 	_apply_mouse_mode()
