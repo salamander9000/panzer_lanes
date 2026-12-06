@@ -108,3 +108,53 @@ What David kept from the listening rounds in `/data/panzer_lanes/review/` (`cann
 Rejected: the Prunus Productions tank pack, our own processed field-recording shots (Yle 76 mm, Yle 155 mm,
 Tankfest 6-pdr), the mvehicles mortar cuts ("subpar"), and every other cannon, ricochet and explosion clip offered
 on 2026-12-02. Still needed: a 75/76 mm shot, an 88 mm+ shot, a ricochet off armour and a tank-destroyed explosion.
+
+### Picks from the AI model comparison (David, 2026-12-06)
+
+From `/data/panzer_lanes/review/ai_models_2026-12-06/01_listen.html` (labels as on the page:
+`model#rank · prompt variant · seed · steps, cfg`). They became the opt-in [AI sound set](#ai-sound-set-2026-12-06).
+
+| Use | Take | David |
+|---|---|---|
+| 37 mm (maybe) | sa3m#2 · tank destroyed · p0 · 4102 · 8, cfg 1 | "smaller gun, maybe 37mm" |
+| 50 mm | moss#2 · 88 mm section · p0 · 8801 · 30, cfg 4 | "usable, probably not 88mm but 50mm" |
+| 50 / 75 mm | sa3m#1 · tank destroyed · p0 · 4100 · 8, cfg 1 | "fine for 50mm/75mm" (used as 75 mm) |
+| 75 mm | moss#4 · tank destroyed · p0 · 4102 · 30 | "usable for a gun" |
+| 88-90 mm | moss#3 · tank destroyed · p1 · 4201 · 30 | "some 88-90mm gun?" |
+| 128-150 mm | moss#2 · tank destroyed · p2 · 4301 · 30 | "for some big gun 128/150mm" |
+| Tank destroyed | small_sfx#1 · L1 · 7302 · 50, cfg 7; small_sfx#2 · L2 · 4214 · 8, cfg 1; small_sfx#3 · L1 · 4901 · 8, cfg 2 | all "probably" |
+| Engine idle | moss#2 · p0 · 6100 ("usable"); moss#4 · p2 · 6301 ("probably usable"); sa3m#4 · p1 · 6201 ("maybe usable") | |
+| Engine driving | sa3m#1 · p0 · 6501 ("quite usable"); sa3m#3 · p2 · 6702 ("quite usable"); moss#1 · p2 · 6702 ("probably usable"); moss#4 · p0 · 6501 ("maybe usable") | |
+| Ricochet | small_sfx#4 · L1 · 7210 · 50, cfg 7 | "horrible, but maybe?????" |
+| 20 mm | OGsoundFX Autocannon Shot 1 (above) | "good for 20 mm, maybe 37 mm" |
+
+Everything else on that page was rejected. No penetration-hit pick: pen / partial / chip stay the current sounds.
+
+## AI sound set (2026-12-06)
+
+An **opt-in** sound set ([ADR 0059](../../design/decisions/0059-opt-in-audio-profiles.md)): profile `ai` in
+`data/view/audio.json`; the original bank stays the default. Play it with `tools/play.sh -- --audio-profile=ai` or
+Esc -> Settings -> Sound set (Original / AI / AI Alt, applies live, remembered). Files: [`ai/`](ai/README.md) (every
+file's model, prompt, seed, steps, cfg and level gain; full prompts in `ai/sources.json`). Built by
+`assets/source/audio/build_ai_set.py` from the picks in `ai_set_picks.json` (raw takes outside git in
+`/data/art/work/panzer_lanes/ai_sound_set/raw/`, generators `ai_gen_moss.py`, `ai_gen_sa3.py`, selection
+`ai_set_select.py`, audit `check_ai_set.py`; two builds byte-identical). **Chosen by measurement; no agent heard them.**
+
+- **Guns, 3 takes per calibre**, David's take(s) first, then the nearest new seeds of the same model + prompt, or his
+  seed re-rendered at 100 steps (MOSS). Calibre -> cue: 8 (MG) / 12.7 / 20 mm `fire_20` (OGsoundFX, unchanged), 37 / 40
+  `fire_37`, 50 / 57 `fire_50`, 75-77 `fire_75`, 88-95 `fire_88`, 105 / 150 `fire_128`. Length 1.1 / 1.5 / 2.0 / 2.5 /
+  3.0 s from 37 to 128; first-second RMS -20.5 / -19 / -17 / -16 / -14.5 dBFS, so weight grows with calibre
+  (`volume_db` -4 for all, estimated). The 37 mm sits well below the hot `fire_20` (-14 dB RMS); raise `fire_37` if it
+  sounds weak.
+- **Tank destroyed:** David's three Small SFX picks. **Ricochet:** his small_sfx#4 pick (for now; a new attempt is on
+  `review/ricochet_ai_2026-12-06/01_listen.html`).
+- **Engines:** `ai` = his first choices, MOSS idle 6100 + SA3 Medium drive 6501, seamless 4.5 / 4.6 s loops, RMS
+  matched (-21 dB), but different in character (idle centroid 148 Hz, almost all sub-bass; drive 305 Hz; the
+  originals are ~900-1200 Hz), so on small speakers the idle may vanish. `ai_alt` = the same set with his backups
+  MOSS idle 6301 + SA3 Medium drive 6702 (830 / 911 Hz, much closer); the agents' recommendation.
+- **Licences:** MOSS-SoundEffect v2.0 (OpenMOSS) outputs, Apache 2.0: `fire_50*`, `fire_75.wav`, `fire_75_03.wav`,
+  `fire_88*`, `fire_128*`, `idle_loop*.ogg`. **Stability AI Community License** (Stable Audio 3 Medium / Small SFX):
+  `fire_37*`, `fire_75_02.wav`, `drive_loop*.ogg`, `tank_destroyed*`, `ricochet.wav`. David (2026-12-06): not for
+  commercial release, just him and friends. **If that ever changes:** a commercial release needs the free Stability AI
+  Community registration (<https://stability.ai/community-license>, under USD 1M annual revenue) and the "Powered by
+  Stability AI" credit for those SA3 files. Credits: [CREDITS.md](../../CREDITS.md).

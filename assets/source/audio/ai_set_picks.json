@@ -1,0 +1,237 @@
+{
+ "_note": "Picks table for build_ai_set.py. src = <dir under <work>/raw>/<take id>; kind = David's pick or variation; targets = level (dBFS) of the first second RMS (one-shots) / whole-file RMS (engines) after peak -1 dBFS.",
+ "oneshots": {
+  "gun_37": {
+   "cap_s": 1.1,
+   "min_fade_ms": 250,
+   "target_rms1s_db": -20.5,
+   "files": [
+    "gun/fire_37.wav",
+    "gun/fire_37_02.wav",
+    "gun/fire_37_03.wav"
+   ],
+   "takes": [
+    {
+     "src": "orig/sa3m_explosion_p0_s4102",
+     "kind": "David's pick",
+     "why": ""
+    },
+    {
+     "src": "sa3m/explosion_p0_s4114",
+     "kind": "variation",
+     "why": "nearest new seed to the pick (distance 1.07: same decay, centroid 311 vs 247 Hz)"
+    },
+    {
+     "src": "sa3m/explosion_p0_s4118",
+     "kind": "variation",
+     "why": "2nd nearest (1.78; <200 Hz 80% vs 78%)"
+    }
+   ]
+  },
+  "gun_50": {
+   "cap_s": 1.5,
+   "min_fade_ms": 300,
+   "target_rms1s_db": -19.0,
+   "files": [
+    "gun/fire_50.wav",
+    "gun/fire_50_02.wav",
+    "gun/fire_50_03.wav"
+   ],
+   "takes": [
+    {
+     "src": "orig/moss_cannon_88_p0_s8801",
+     "kind": "David's pick",
+     "why": ""
+    },
+    {
+     "src": "moss/cannon_88_p0_s8812",
+     "kind": "variation",
+     "why": "nearest new 30-step seed (4.3; centroid 278 vs 259 Hz; <200 Hz 81% vs 72%)"
+    },
+    {
+     "src": "moss/cannon_88_p0_s8801_st100",
+     "kind": "variation",
+     "why": "David's seed re-rendered at 100 steps (5.2; lower centroid 213 Hz, less top)"
+    }
+   ]
+  },
+  "gun_75": {
+   "cap_s": 2.0,
+   "min_fade_ms": 400,
+   "target_rms1s_db": -17.0,
+   "files": [
+    "gun/fire_75.wav",
+    "gun/fire_75_02.wav",
+    "gun/fire_75_03.wav"
+   ],
+   "takes": [
+    {
+     "src": "orig/moss_explosion_p0_s4102",
+     "kind": "David's pick",
+     "why": ""
+    },
+    {
+     "src": "orig/sa3m_explosion_p0_s4100",
+     "kind": "David's pick",
+     "why": "David: sa3m 4100 fine for 50/75 mm; placed here, 50 mm already has three MOSS takes"
+    },
+    {
+     "src": "moss/explosion_p0_s4110",
+     "kind": "variation",
+     "why": "closest new 30-step seed that keeps the deep boom (4.7; centroid 187 Hz, sub-80 74%); 4102 at 100 steps is a near duplicate (0.9)"
+    }
+   ]
+  },
+  "gun_88": {
+   "cap_s": 2.5,
+   "min_fade_ms": 500,
+   "target_rms1s_db": -16.0,
+   "files": [
+    "gun/fire_88.wav",
+    "gun/fire_88_02.wav",
+    "gun/fire_88_03.wav"
+   ],
+   "takes": [
+    {
+     "src": "orig/moss_explosion_p1_s4201",
+     "kind": "David's pick",
+     "why": ""
+    },
+    {
+     "src": "moss/explosion_p1_s4212",
+     "kind": "variation",
+     "why": "nearest new seed (1.7; centroid 193 vs 192 Hz, same decay)"
+    },
+    {
+     "src": "moss/explosion_p1_s4201_st100",
+     "kind": "variation",
+     "why": "David's seed at 100 steps (0.6; centroid 177 Hz)"
+    }
+   ]
+  },
+  "gun_128": {
+   "cap_s": 3.0,
+   "min_fade_ms": 600,
+   "target_rms1s_db": -14.5,
+   "files": [
+    "gun/fire_128.wav",
+    "gun/fire_128_02.wav",
+    "gun/fire_128_03.wav"
+   ],
+   "takes": [
+    {
+     "src": "orig/moss_explosion_p2_s4301",
+     "kind": "David's pick",
+     "why": ""
+    },
+    {
+     "src": "moss/explosion_p2_s4312",
+     "kind": "variation",
+     "why": "nearest new seed (3.5; centroid 91 vs 79 Hz, sub-80 78% vs 81%)"
+    },
+    {
+     "src": "moss/explosion_p2_s4301_st100",
+     "kind": "variation",
+     "why": "David's seed at 100 steps (0.6; centroid 78 Hz)"
+    }
+   ]
+  },
+  "explosion": {
+   "cap_s": 3.2,
+   "min_fade_ms": 500,
+   "target_rms1s_db": -14.0,
+   "files": [
+    "explosion/tank_destroyed.wav",
+    "explosion/tank_destroyed_02.wav",
+    "explosion/tank_destroyed_03.wav"
+   ],
+   "takes": [
+    {
+     "src": "orig/small_sfx_explosion_L1_s7302",
+     "kind": "David's pick (small_sfx#1)",
+     "why": ""
+    },
+    {
+     "src": "orig/small_sfx_explosion_L2_s4214",
+     "kind": "David's pick (small_sfx#2)",
+     "why": ""
+    },
+    {
+     "src": "orig/small_sfx_explosion_L1b_s4901",
+     "kind": "David's pick (small_sfx#3)",
+     "why": ""
+    }
+   ]
+  },
+  "ricochet": {
+   "cap_s": 1.5,
+   "min_fade_ms": 150,
+   "target_rms1s_db": -20.0,
+   "files": [
+    "impact/ricochet.wav"
+   ],
+   "takes": [
+    {
+     "src": "orig/small_sfx_ricochet_L1_s7210",
+     "kind": "David's pick (small_sfx#4)",
+     "why": ""
+    }
+   ]
+  }
+ },
+ "engines": {
+  "main": {
+   "target_rms_db": -21.0,
+   "min_s": 4.0,
+   "max_s": 6.0,
+   "xfade_s": 0.5,
+   "idle": {
+    "src": "orig/moss_engine_idle_p0_s6100",
+    "kind": "David's pick",
+    "file": "engine/idle_loop.ogg",
+    "loop": [
+     2.2,
+     4.500020833333333,
+     0.5
+    ]
+   },
+   "drive": {
+    "src": "orig/sa3m_engine_drive_p0_s6501",
+    "kind": "David's pick",
+    "file": "engine/drive_loop.ogg",
+    "loop": [
+     4.6,
+     4.598770833333333,
+     0.5
+    ]
+   }
+  },
+  "alt": {
+   "target_rms_db": -21.0,
+   "min_s": 4.0,
+   "max_s": 6.0,
+   "xfade_s": 0.5,
+   "idle": {
+    "src": "orig/moss_engine_idle_p2_s6301",
+    "kind": "David's pick (moss#4 idle, 'probably usable')",
+    "file": "engine/idle_loop_alt.ogg",
+    "why": "best measured match for the main drive-style pair",
+    "loop": [
+     4.5,
+     4.700145833333333,
+     0.5
+    ]
+   },
+   "drive": {
+    "src": "orig/sa3m_engine_drive_p2_s6702",
+    "kind": "David's pick (sa3m#3 drive, 'quite usable')",
+    "file": "engine/drive_loop_alt.ogg",
+    "loop": [
+     0.4,
+     4.7997708333333335,
+     0.5
+    ]
+   }
+  }
+ }
+}
