@@ -141,7 +141,7 @@ Sexton) when models are built again (ADR 0051).
     fresh Pershing 100 %, full Panther loses 88 %; Tiger vs Churchill stalls; full vs fresh of one tank is 100 %.
   - **Ricochet chance** met its target (heavies ~19 % of front hits, no fight more than 1.14x longer).
   - **Bots and items** (B286): with the reserve rule on, bots buy almost no stat items; without it 6 of 24 never
-    reach tier 2. **Artillery siege numbers** B280. **B103** Churchill front. Bot item plans lack the ricochet items
+    reach tier 2. **Artillery siege numbers** B280. Bot item plans lack the ricochet items
     (B298).
 - **Levers David named:** penetration / armour, and **vision** ("when we do not want to play with penetration / armour
   numbers, we can adjust vision").
