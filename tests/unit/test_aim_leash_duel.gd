@@ -105,3 +105,69 @@ func test_motion_and_clicks_go_through_input_not_the_gui() -> void:
 	click.pressed = false
 	duel._input(click)
 	assert_false(duel._player.fire_held)
+
+
+# --- the reload ring follows the dot smoothly at the leash edge (David 2026-12-06) ---------------------------------------------------
+
+## Drives the render side by hand for [param frames] frames at 60 fps with the own tank moving [param speed] m/s east on 30 Hz sim ticks (`prev_pos` -> `pos`,
+## the frame's alpha between them) while the leashed cursor slides [param sweep_px] px per frame along the circle's edge. Returns the per-frame
+## `{ring, dot}` screen positions: the ring is where the HUD puts the reticle and the reload ring ([member Hud._reticle_screen]), the dot the leashed cursor.
+func _sweep(duel: Node, frames: int, speed: float, sweep_px: float) -> Array[Dictionary]:
+	var own: TankState = duel._match.state.tanks[0]
+	var hud: Hud = duel._hud
+	var out: Array[Dictionary] = []
+	var tick_dt := 1.0 / 30.0
+	var dt := 1.0 / 60.0
+	var t := 0.0
+	var start := own.pos
+	own.pos = start
+	own.prev_pos = start
+	var cursor := Vector2.ZERO
+	for f in frames:
+		t += dt
+		var tick := floorf(t / tick_dt)
+		var alpha := (t - tick * tick_dt) / tick_dt
+		own.prev_pos = start + Vector2(speed * tick_dt * tick, 0.0)
+		own.pos = start + Vector2(speed * tick_dt * (tick + 1.0), 0.0)
+		var out_dir: Vector2 = (duel._aim_leash.pos - duel._cam.screen_of(ViewUtil.v3(hud._tank_ground(0), 0.0))).normalized()   # away from the tank on the screen
+		cursor = duel._aim_leash.pos + out_dir.orthogonal() * sweep_px + out_dir * 40.0   # slides along the circle, pushing out; the leash pulls it back every frame
+		duel._aim_leash.pos = AimLeash.clamp_to_view(cursor, duel._aim_leash.view)
+		duel._render(alpha, dt)
+		hud._locate_cursor(own)
+		out.append({"ring": hud._reticle_screen, "dot": hud._cursor_screen})
+	return out
+
+
+## Frame-to-frame smoothness of a [method _sweep] run: the largest second difference ("jerk", px) of the dot, of the ring and of (ring - dot). A cursor
+## sliding along the edge at a steady speed has none; a 30 Hz step of the tank against the 60 Hz frames shows as a jerk of about a pixel (the tank moves a
+## whole tick between two sim positions while the camera is smooth).
+func _jerks(run: Array[Dictionary]) -> Dictionary:
+	var out := {"dot": 0.0, "ring": 0.0, "gap": 0.0}
+	for i in range(2, run.size()):
+		for key: String in ["dot", "ring"]:
+			var a: Vector2 = run[i][key]
+			var b: Vector2 = run[i - 1][key]
+			var c: Vector2 = run[i - 2][key]
+			out[key] = maxf(float(out[key]), (a - b * 2.0 + c).length())
+		var g0: Vector2 = (run[i]["ring"] as Vector2) - (run[i]["dot"] as Vector2)
+		var g1: Vector2 = (run[i - 1]["ring"] as Vector2) - (run[i - 1]["dot"] as Vector2)
+		var g2: Vector2 = (run[i - 2]["ring"] as Vector2) - (run[i - 2]["dot"] as Vector2)
+		out["gap"] = maxf(float(out["gap"]), (g0 - g1 * 2.0 + g2).length())
+	return out
+
+
+func test_the_reload_ring_and_the_dot_move_smoothly_at_the_leash_edge_while_the_tank_drives() -> void:
+	var duel: Node = await _duel()
+	duel._aim_leash.pos = Vector2(1500.0, 300.0)
+	for i in 90:
+		duel._render(0.0, 1.0 / 60.0)   # the camera's look-ahead settles on the cursor first
+	var ppm: float = duel._cam.px_per_m(duel._match.state.tanks[0].pos)
+	for case: Array in [[0.0, 0.0], [14.0, 0.0], [14.0, 3.0], [14.0, -3.0]]:   # tank speed m/s, px the cursor slides along the circle per frame
+		var run := _sweep(duel, 120, float(case[0]), float(case[1]))
+		var j := _jerks(run)
+		var gap: Vector2 = (run[60]["ring"] as Vector2) - (run[60]["dot"] as Vector2)
+		assert_gt(gap.length(), 20.0, "sanity: the dot is at the +10 %% edge, the ring at the range (%.0f px apart)" % gap.length())
+		gut.p("speed %.0f m/s, slide %.0f px/frame (%.1f px per m): jerk dot %.2f ring %.2f ring-dot %.2f px" % [case[0], case[1], ppm, j["dot"], j["ring"], j["gap"]])
+		assert_lt(float(j["ring"]), 0.1, "the ring has no 30 Hz steps (speed %s slide %s)" % [case[0], case[1]])
+		assert_lt(float(j["gap"]), 0.1, "the ring keeps its place against the dot (speed %s slide %s)" % [case[0], case[1]])
+		assert_lt(float(j["dot"]), 0.1, "and the leashed dot is smooth too (speed %s slide %s)" % [case[0], case[1]])

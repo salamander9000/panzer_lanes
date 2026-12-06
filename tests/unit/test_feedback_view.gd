@@ -34,6 +34,31 @@ func test_marker_text_per_result() -> void:
 	assert_eq(HitFeedback.marker_text(_hit("ricochet", 0, 0.9), _hm()), "RICOCHET", "a ricochet shows no numbers")
 
 
+func test_the_floating_marker_is_the_damage_number_only_and_the_log_keeps_the_words() -> void:   # David 2026-12-06
+	assert_eq(HitFeedback.floating_text(_hit("pen", 120, 1.3), _hm()), "120")
+	assert_eq(HitFeedback.floating_text(_hit("partial", 54, 0.62), _hm()), "54")
+	assert_eq(HitFeedback.floating_text(_hit("chip", 6, 0.3), _hm()), "6")
+	assert_eq(HitFeedback.floating_text(_hit("ricochet", 0, 0.9), _hm()), "RICOCHET", "a ricochet keeps its word")
+	assert_eq(HitFeedback.floating_text({"target_kind": "tank", "damage": 24, "result": "pen"}, _hm()), "SPLASH 24", "and a blast its text")
+	assert_eq(HitFeedback.marker_text(_hit("pen", 120, 1.3), _hm()), "PEN 120", "the hit log text is as before")
+	assert_true(HitFeedback.log_line(_hit("partial", 54, 0.62), "You", "Tiger I", _hm(), _db.view("hud")["hit_log"]).contains("PARTIAL 62 % · 54"))
+
+
+func test_number_colours_by_result_and_side() -> void:
+	var skin := HudSkin.new()
+	skin.load_data(HudSkin.read_data())
+	for theme_id in ["faction_german", "faction_allied", "map_table"]:
+		skin.force_theme(theme_id)
+		var cfg := _hm()
+		assert_eq(HitFeedback.number_color("pen", false, cfg, skin), skin.color("pen"), "%s: dealt pen is the green" % theme_id)
+		assert_eq(HitFeedback.number_color("pen", true, cfg, skin), ViewUtil.color(cfg["taken_pen_color"]), "taken pen is red")
+		assert_gt(ViewUtil.color(cfg["taken_pen_color"]).r, ViewUtil.color(cfg["taken_pen_color"]).g * 2.0, "and it is red")
+		for taken in [false, true]:
+			assert_eq(HitFeedback.number_color("partial", taken, cfg, skin), skin.color("partial_high"), "partial is yellow either way")
+			assert_eq(HitFeedback.number_color("chip", taken, cfg, skin), skin.color("chip"), "chip is grey either way")
+		assert_ne(HitFeedback.number_color("pen", false, cfg, skin), HitFeedback.number_color("pen", true, cfg, skin))
+
+
 func test_marker_text_without_numbers_is_just_the_word() -> void:
 	var cfg := (_hm() as Dictionary).duplicate(true)
 	cfg["show_numbers"] = false
@@ -112,7 +137,9 @@ func test_hud_marker_and_log_for_a_seen_hit_and_a_blind_hit() -> void:
 	duel._sight.refresh(duel._match.state)
 	hud._markers.clear()
 	hud.on_step([ev] as Array[SimEvent])
-	assert_eq(hud._markers[0]["text"], "PARTIAL 62 % · 54")
+	assert_eq(hud._markers[0]["text"], "54", "the floating marker: the damage number only")
+	var skin := HudSkin.shared()
+	assert_eq(hud._markers[0]["text_color"], skin.color("partial_high"), "yellow for a partial you deal")
 	var lines: Array[Dictionary] = hud._alt.hit_log().lines()
 	assert_eq(lines.size(), 2)
 	assert_true(String(lines[1]["text"]).begins_with("You -> "), "own hit")
@@ -436,3 +463,34 @@ func test_hud_drops_the_spread_sample_cache_on_bind_and_unbind() -> void:
 	duel._start_panel._range.select(2)   # the long preset: the 100 m sight these view tests were written for (the default is 50 m, ADR 0045)
 	duel._on_start_requested("pz4h", "m4_75", "headon", "still")   # a new match binds again
 	assert_true(hud._spread.is_empty() and hud._spread_key.is_empty(), "bind starts clean")
+
+
+func test_the_floating_number_is_green_when_dealt_and_red_when_taken_and_grey_for_a_chip() -> void:
+	var duel := await _duel()
+	var hud: Hud = duel._hud
+	duel._match.state.tanks[1].pos = Vector2(0, 40)   # in sight, so the hit shows
+	duel._match.state.tanks[1].prev_pos = Vector2(0, 40)
+	duel._sight.refresh(duel._match.state)
+	var skin := HudSkin.shared()
+	var dealt := _hit("pen", 96, 1.3)   # owner 0 (you) -> target 1
+	hud.on_step([SimEvent.new(1, &"shell_hit", dealt)] as Array[SimEvent])
+	assert_eq(hud._markers[0]["text"], "96")
+	assert_eq(hud._markers[0]["text_color"], skin.color("pen"), "dealt pen: green")
+	hud._markers.clear()
+	var taken := _hit("pen", 40, 1.3)
+	taken["owner"] = 1
+	taken["target"] = 0
+	hud.on_step([SimEvent.new(2, &"shell_hit", taken)] as Array[SimEvent])
+	assert_eq(hud._markers[0]["text"], "40")
+	assert_eq(hud._markers[0]["text_color"], ViewUtil.color(_hm()["taken_pen_color"]), "taken pen: red")
+	hud._markers.clear()
+	taken["result"] = "chip"
+	taken["damage"] = 6
+	hud.on_step([SimEvent.new(3, &"shell_hit", taken)] as Array[SimEvent])
+	assert_eq(hud._markers[0]["text"], "6")
+	assert_eq(hud._markers[0]["text_color"], skin.color("chip"), "taken chip: grey")
+	hud._markers.clear()
+	var bounce := _hit("ricochet", 0, 0.9)
+	hud.on_step([SimEvent.new(4, &"shell_hit", bounce)] as Array[SimEvent])
+	assert_eq(hud._markers[0]["text"], "RICOCHET", "a ricochet is unchanged")
+	assert_eq(hud._markers[0]["text_color"], skin.color("text"))

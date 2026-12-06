@@ -908,6 +908,7 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"show_numbers": "bool",
 		"splash_text": "str",   # artillery mode: the blast of a deployed shell, {damage}
 		"splash_color": "color",
+		"number_text?": "str", "taken_pen_color?": "color",   # the floating damage number and the red of a pen you take (optional: the frozen snapshot has none)
 		"templates": {
 			"pen": "str",
 			"partial": "str",
@@ -1015,6 +1016,7 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 	},
 	"edge_arrow": {
 		"margin_px": "nonneg",
+		"place_step_px?": "pos", "keepout_pad_px?": "nonneg",   # EdgeArrowPlace (optional: the frozen snapshot has none)
 		"size_px": "pos",
 		"color": "color",
 		"outline_color": "color",

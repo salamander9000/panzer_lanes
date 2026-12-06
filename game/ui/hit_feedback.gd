@@ -42,6 +42,29 @@ static func marker_text(data: Dictionary, cfg: Dictionary, by_cause: bool = fals
 	return fill(str((cfg["templates"] as Dictionary)[result]), data, word)
 
 
+## The text of the FLOATING marker of a hit (David 2026-12-06: "hits are too chaotic"): the damage number only (`hit_marker.number_text`, "{damage}") for a
+## pen, a partial and a chip hit, the colour saying which; a ricochet keeps its word, and a splash its "SPLASH 24" ([method marker_text]). The hit log still
+## prints the full [method marker_text].
+static func floating_text(data: Dictionary, cfg: Dictionary) -> String:
+	if is_splash(data) or str(data["result"]) == "ricochet":
+		return marker_text(data, cfg)
+	return str(cfg["number_text"]).replace("{damage}", str(int(data["damage"])))
+
+
+## The colour of a floating damage number: a hit you DEAL is green for a pen, yellow for a partial and grey for a chip (the skin's pen scale); a hit you TAKE is red
+## for a pen (`hit_marker.taken_pen_color`), yellow for a partial and grey for a chip. [param result] is `pen` / `partial` / `chip` / `ricochet` (a ricochet
+## keeps the pen scale's pale blue). [param skin] gives the theme's colours.
+static func number_color(result: String, taken: bool, cfg: Dictionary, skin: HudSkin) -> Color:
+	match result:
+		"pen":
+			return ViewUtil.color(cfg["taken_pen_color"]) if taken else skin.color("pen")
+		"partial":
+			return skin.color("partial_high")
+		"chip":
+			return skin.color("chip")
+	return skin.color("ricochet")
+
+
 ## The same for the hit log: "<from> -> <to>  <part> <face>  <marker text>". [param log_cfg] = `hud.json` `hit_log`;
 ## [param from_name] / [param to_name] are the display names (`log_cfg.you_text` for the own tank). A generic hit (an own hit on an
 ## enemy the team does not see) tells nothing but `hit_marker.generic_text`: no part, face or numbers.

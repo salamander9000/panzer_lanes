@@ -62,6 +62,7 @@ var _range_text: String = ""
 var _range_w: float = 0.0
 var _respawn_secs: int = -1       # the respawn seconds the slot's status line shows (-1 = none, [constant PROTECTED_STATUS] = spawn protected)
 var _shield_ring: PackedVector2Array = PackedVector2Array()   # B193: reused ring of a spawn protected tank
+var _minimap_rect: Rect2 = Rect2()   # the minimap's box in canvas px (an edge arrow keeps off it)
 var _drawn: Array[Rect2] = []      # the marker boxes placed this frame (a later marker stacks above an earlier one)
 var _avoid: Array[Rect2] = []      # the boxes the hit markers keep off this frame
 var _edge_labels: Dictionary = {}  # enemy id -> {m: int, text: String}: the edge arrow distance texts
@@ -252,8 +253,15 @@ func alt_panel() -> AltPanel:
 
 ## Puts the event feed and the Alt panel above the minimap's box ([param minimap_rect] in canvas px; [method Minimap.canvas_rect]).
 func place_above_minimap(minimap_rect: Rect2) -> void:
+	_minimap_rect = minimap_rect
 	_feed.set_bottom_y(minimap_rect.position.y - float(HudFrame.layout()["feed"]["gap_px"]))
 	_alt.set_bottom_y(_feed.bottom_y())
+
+
+## The "Hit log (debug)" setting: [param on] shows the hit log section in the Alt panel (default off).
+func set_hit_log(on: bool) -> void:
+	_alt.hit_log_on = on
+	_alt.invalidate()
 
 
 ## The "HP bars" setting: [param on] shows the fixed-size HP bar over every visible tank (the Esc menu and the saved settings call this).
@@ -373,10 +381,13 @@ func _on_shell_hit(d: Dictionary) -> void:
 				near[i]["slot"] = int(near[i]["slot"]) - 1
 	var mcolor := ViewUtil.color(hm["generic_color"]) if generic else (ViewUtil.color(hm["splash_color"]) if splash \
 			else HudSkin.shared().color(_RESULT_COLOR[result]))   # the pen scale, never amber; a blast has its own colour
-	var mtext: String = hm["generic_text"] if generic else HitFeedback.marker_text(d, hm)
+	var mtext: String = hm["generic_text"] if generic else HitFeedback.floating_text(d, hm)
+	var number := not generic and not splash and result != "ricochet"   # a damage number: its colour says the result and the side (dealt / taken)
+	var taken := target_id == _own_id and owner_id != _own_id
+	var ncolor := HitFeedback.number_color(result, taken, hm, HudSkin.shared()) if number else mcolor
 	_markers.append({
 		"world": at, "text": mtext, "tw": _font.get_string_size(mtext, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(hm["font_size"])).x,
-		"color": mcolor, "tank": target_id,
+		"color": ncolor, "text_color": ncolor if number else HudSkin.shared().color("text"), "tank": target_id,
 		"ttl": float(hm["duration_s"]), "damage": 0 if generic else int(d["damage"]), "slot": slot,
 	})
 
@@ -900,10 +911,13 @@ func _locate_cursor(own: TankState) -> void:
 	_cursor_screen = size * 0.5 if third_person else mouse
 	_reticle_screen = _cursor_screen
 	if not third_person:
-		var pivot := own.pivot()
+		# the circle of the range is centred where the tank is DRAWN (interpolated between ticks, like the camera): with the tick's position the clamped
+		# reticle and the reload ring stepped at 30 Hz while the tank drove and the aim point lay beyond the range (the leash edge)
+		var shift := _tank_ground(own.id) - own.pos
+		var pivot := own.pivot() + shift
 		var clamped := pivot + (_ctrl.aim_point - pivot).limit_length(own.def.gun.max_range_m)
 		if own.def.gun.is_ground_aimed():   # a deployed howitzer: the aim point is kept between its minimum and maximum range (from the muzzle, as the sim does)
-			clamped = ArtyView.clamp_aim(own.muzzle(), _ctrl.aim_point, own.def.gun.min_range_m, own.def.gun.max_range_m, SimMath.dir(own.turret_yaw))
+			clamped = ArtyView.clamp_aim(own.muzzle() + shift, _ctrl.aim_point, own.def.gun.min_range_m, own.def.gun.max_range_m, SimMath.dir(own.turret_yaw))
 		var s := _cam.screen_of(ViewUtil.v3(clamped, 0.0))
 		if s != Vector2.INF:
 			_reticle_screen = s
@@ -1229,6 +1243,18 @@ func _draw_tank_markers() -> void:
 		draw_rect(rect, m["color"])
 
 
+## The HUD panels an edge arrow keeps clear of (canvas px): the tank cluster, the minimap and the top strip. Empty rects (a part not laid out yet) are left out.
+func hud_keepouts() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	out.append(_cluster.panel_rect())
+	out.append(_minimap_rect)
+	if _match != null:
+		var layout := HudFrame.layout()
+		var frame := HudFrame.rect_for(_view_size(), HudSkin.shared().width, HudFrame.aspect_of(layout))
+		out.append(TopStrip.compute_layout(layout["strip"], frame, float(layout["frame"]["margin_px"]), _match.state.match_mode)["panel"])
+	return out
+
+
 ## Edge arrows for enemies the team sees whose screen position is outside the viewport (ADR 0016, B066: every enemy in sight
 ## that is on screen is drawn instead): `[{id, pos, dir, dist, flash}]` (`pos` on the inset screen edge, `dir` the unit screen
 ## direction from the screen centre to the enemy, `dist` metres from the own tank, `flash` true while a shot of that enemy
@@ -1242,6 +1268,8 @@ func edge_arrows() -> Array[Dictionary]:
 	var own := _match.state.tanks[_own_id]
 	var centre := vp * 0.5
 	var half := centre - Vector2(margin, margin)
+	var keepouts := hud_keepouts()
+	var clear := float((_cfg["edge_arrow"] as Dictionary)["size_px"]) * 0.6 + float((_cfg["edge_arrow"] as Dictionary)["keepout_pad_px"])
 	for id in _sight.seen:
 		var t := _match.state.tanks[id]
 		if not t.alive:
@@ -1252,8 +1280,7 @@ func edge_arrows() -> Array[Dictionary]:
 		var v := s - centre
 		if s == Vector2.INF:   # behind the third-person camera: the arrow points the way it is on the camera's axes
 			v = Vector2.from_angle(_cam.screen_angle(ViewUtil.v3(_tank_ground(_own_id), 0.0), ViewUtil.v3(_tank_ground(id), 0.0)))
-		var k := minf(half.x / maxf(absf(v.x), 1.0e-6), half.y / maxf(absf(v.y), 1.0e-6))
-		out.append({"id": id, "pos": centre + v * k, "dir": v.normalized(),
+		out.append({"id": id, "pos": EdgeArrowPlace.place(centre, v, half, keepouts, clear, float((_cfg["edge_arrow"] as Dictionary)["place_step_px"])), "dir": v.normalized(),
 			"dist": own.pos.distance_to(t.pos), "flash": _edge_flash.has(id)})
 	return out
 
@@ -1439,7 +1466,7 @@ func _draw_hit_markers() -> void:
 		var tick_col: Color = m["color"]
 		tick_col.a = a
 		draw_rect(Rect2(pos.x, pos.y - float(fs) * 0.82, tick_w, float(fs) * 0.9), tick_col)
-		_text(Vector2(pos.x + tick_w + tick_gap, pos.y), String(m["text"]), fs, faded_color(text_col, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 2,
+		_text(Vector2(pos.x + tick_w + tick_gap, pos.y), String(m["text"]), fs, faded_color(m.get("text_color", text_col) as Color, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 2,
 				Color(0, 0, 0, 0.8 * a))
 
 

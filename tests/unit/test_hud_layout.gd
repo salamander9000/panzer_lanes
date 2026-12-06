@@ -671,3 +671,36 @@ func test_both_ability_names_use_one_size_and_one_font() -> void:
 	assert_eq(c._name_role[0], c._name_role[1], "one font")
 	assert_gte(c._name_size[0], int(_layout["cluster"]["ability"]["name_min_size"]), "never below the readable floor")
 	c.free()
+
+
+# --- the hit log is a debug switch (David 2026-12-06) -------------------------------------------------------------------------------
+
+func test_the_alt_panel_shows_the_hit_log_only_with_the_debug_switch() -> void:
+	var m := _match()
+	var alt := AltPanel.new()
+	alt.setup(_db.view("hud"), _layout, _skin())
+	alt.bind(m, 0)
+	assert_false(alt.hit_log_on, "off by default")
+	alt.set_shown(true)
+	alt.tick(0.2)
+	var s0 := alt._signature()
+	alt.add_hit("You hit Tiger I: PEN 96", Color.GREEN)
+	alt.tick(0.2)
+	assert_eq(alt._signature(), s0, "off: a new hit changes nothing the panel shows")
+	alt.hit_log_on = true
+	assert_ne(alt._signature(), s0, "on: the log is part of the panel")
+	assert_eq(alt.hit_log().lines().size(), 1, "the log kept collecting while it was hidden")
+	alt.free()
+
+
+func test_the_hit_log_setting_defaults_off_and_round_trips() -> void:
+	assert_false(UserSettings.DEFAULT_HIT_LOG)
+	var path := "user://test_hit_log_settings.cfg"
+	DirAccess.remove_absolute(path)
+	assert_false(UserSettings.load_from("faction", "frame", path).hit_log, "no file: off")
+	UserSettings.save_view("hit_log", true, "faction", "frame", path)
+	var s := UserSettings.load_from("faction", "frame", path)
+	assert_true(s.hit_log)
+	assert_eq(s.theme, "faction", "the other keys are kept")
+	assert_eq(s.hp_bars, UserSettings.DEFAULT_HP_BARS)
+	DirAccess.remove_absolute(path)

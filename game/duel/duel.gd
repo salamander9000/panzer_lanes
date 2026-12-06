@@ -16,7 +16,7 @@ extends Node3D
 ## Command line (after `--`): `--autostart [--player=pz4g] [--tank=FAMILY (stock configuration; also in a match autostart)] [--target=tiger1] [--start=headon|flank] [--seed=N]
 ## [--map=duel_arena|front_01|lanes_01|lanes_02|lanes_03|skirmish_01] [--opponent=none|still|easy|normal|hard] [--loadout-player=configuration=ID[,gun=ID][,hull=ID][,ammo=ID] | full[,key=ID...]] [--loadout-target=...] [--botdebug] [--hitboxes] [--show-stats]
 ## [--mode=duel|match|skirmish] [--teams=1v1|2v2|3v3|5v5] [--waves=off|light|normal] [--tier=0|1|2] [--range=short|medium|long] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
-## [--hp-bars=on|off] [--threat-cue=on|off] [--armour-outline=on|off] [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
+## [--hp-bars=on|off] [--threat-cue=on|off] [--armour-outline=on|off] [--hit-log=on|off] [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
 ## **The sandbox (roadmap 2.5):** one [SandboxSettings] ([member settings]) per session holds both seats' tank, loadout and crew and the
 ## switches (abilities, bot abilities, XP, pen spread). It starts from `duel.json` / `sandbox.json` ([method SandboxSettings.defaults]), the
 ## command line below edits it, the start panel and the pause menu edit it through the [SandboxPanel], and every match start turns it into
@@ -150,6 +150,7 @@ var _outline_mat: StandardMaterial3D = null   # the optional far-zoom model outl
 var _outline_on: bool = false
 ## Where the view switches of the Esc menu are saved (a seam for tests; [member UserSettings.PATH] in the game).
 var user_settings_path: String = UserSettings.PATH
+var _hit_log_on: bool = UserSettings.DEFAULT_HIT_LOG   # the hit log in the Alt panel (debug; Settings page, saved; --hit-log= for one run)
 var _armour_outline_on: bool = UserSettings.DEFAULT_ARMOUR_OUTLINE   # the coloured hull outline (Esc menu, saved; --armour-outline= for one run)
 var _hp_bars_on: bool = UserSettings.DEFAULT_HP_BARS                 # the HP bars over the tanks (Esc menu, saved; --hp-bars= for one run)
 
@@ -284,6 +285,7 @@ func _ready() -> void:
 	_pause_menu.hp_bars_changed.connect(func(on: bool) -> void: _set_hp_bars(on, true))
 	_pause_menu.threat_cue_changed.connect(func(on: bool) -> void: _set_threat_cue(on, true))
 	_pause_menu.armour_outline_changed.connect(func(on: bool) -> void: _set_armour_outline(on, true))
+	_pause_menu.hit_log_changed.connect(func(on: bool) -> void: _set_hit_log(on, true))
 	_pause_menu.aim_leash_changed.connect(_on_aim_leash_changed)
 	_pause_menu.opponent_changed.connect(_on_opponent_changed)
 	_pause_menu.back_requested.connect(_back_to_start)
@@ -388,6 +390,8 @@ func _parse_args() -> bool:
 			_set_hp_bars(parse_on_off(arg.substr(10), _hp_bars_on), false)
 		elif arg.begins_with("--threat-cue="):
 			_set_threat_cue(parse_on_off(arg.substr(13), _hud.threat_cue_on), false)
+		elif arg.begins_with("--hit-log="):
+			_set_hit_log(parse_on_off(arg.substr(10), _hit_log_on), false)
 		elif arg.begins_with("--armour-outline="):
 			_set_armour_outline(parse_on_off(arg.substr(17), _armour_outline_on), false)
 		elif arg.begins_with("--bloom-deg="):
@@ -829,7 +833,7 @@ func _pause() -> void:
 	_pause_menu.sync(int(_player.scheme), int(_cam.mode), _match.defs[_player_id].reverse_steer_inverted,
 		_match.seed_value, _opponent)
 	_pause_menu.set_range_preset(_range)
-	_pause_menu.sync_readability(_hp_bars_on, _hud.threat_cue_on, _armour_outline_on)
+	_pause_menu.sync_readability(_hp_bars_on, _hud.threat_cue_on, _armour_outline_on, _hit_log_on)
 	_pause_menu.sync_aim_leash(_leash_on)
 	_pause_menu.visible = true
 	_player.enabled = false
@@ -938,6 +942,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_shop()   # then the shop
 		elif _phase == Phase.PLAYING:
 			_pause()
+		elif _pause_menu.is_settings_open():
+			_pause_menu.close_settings()   # Esc on the Settings page goes back to the pause menu
 		else:
 			_resume()
 		get_viewport().set_input_as_handled()
@@ -1047,7 +1053,9 @@ func _refresh_cam_reach(own: TankState) -> void:
 
 ## Pulls the aim cursor back inside the leash circle (the own tank's pivot, the gun's max range x `aim_leash.range_factor`): the virtual
 ## cursor is clamped in place, the `warp` method warps the visible OS cursor onto the circle. [member _leashed] = the cursor to use this frame.
-func _leash_cursor(own: TankState) -> void:
+## [param centre] is the circle's centre: the own pivot **as drawn** (the interpolated tank position), not the tick's: the circle then moves with the tank
+## on the screen, and the cursor at the edge does not step at the sim's 30 Hz (the reload ring stuttered there, David 2026-12-06).
+func _leash_cursor(own: TankState, centre: Vector2) -> void:
 	_leashed = Vector2.INF
 	if _cam.mode != CameraRig.Mode.FOLLOW or cursor_override != Vector2.INF or not _leash_allowed() or _phase != Phase.PLAYING:
 		return
@@ -1059,7 +1067,7 @@ func _leash_cursor(own: TankState) -> void:
 			return
 		_aim_leash.pos = get_viewport().get_mouse_position()
 	var radius := AimLeash.radius_of(own.def.gun.max_range_m, float(_leash_cfg["range_factor"]))
-	if _aim_leash.leash(_cam.ground_under, func(g: Vector2) -> Vector2: return _cam.screen_of(ViewUtil.v3(g, 0.0)), own.pivot(), radius) and warp:
+	if _aim_leash.leash(_cam.ground_under, func(g: Vector2) -> Vector2: return _cam.screen_of(ViewUtil.v3(g, 0.0)), centre, radius) and warp:
 		get_viewport().warp_mouse(_aim_leash.pos)
 	_leashed = _aim_leash.pos
 
@@ -1313,6 +1321,7 @@ func _load_view_settings() -> void:
 	var us := UserSettings.load_from(skin.choice, skin.width, user_settings_path)
 	_set_threat_cue(us.threat_cue, false)
 	_set_armour_outline(us.armour_outline, false)
+	_set_hit_log(us.hit_log, false)
 	_set_hp_bars(us.hp_bars, false)
 
 
@@ -1330,6 +1339,14 @@ func _set_armour_outline(on: bool, save: bool) -> void:
 		_refresh_outline(_match.state.tanks[_player_id])
 	if save:
 		_save_view("armour_outline", on)
+
+
+## The hit log of the Alt panel on / off (debug, default off); [param save] as above.
+func _set_hit_log(on: bool, save: bool) -> void:
+	_hit_log_on = on
+	_hud.set_hit_log(on)
+	if save:
+		_save_view("hit_log", on)
 
 
 ## The HP bars over the tanks on / off (the HUD's `set_hp_bars`); [param save] as above.
@@ -1417,7 +1434,8 @@ func _render(alpha: float, delta: float) -> void:
 	var own_pos := _views[_player_id].render_pos(own, alpha)
 	var vp_size := get_viewport().get_visible_rect().size
 	_refresh_cam_reach(own)
-	_leash_cursor(own)   # with the camera of the last frame: the look-ahead below follows the leashed cursor
+	var drawn_pivot := own.pivot() + (own_pos - own.pos)   # the pivot where the tank is drawn this frame (own_pos is interpolated)
+	_leash_cursor(own, drawn_pivot)   # with the camera of the last frame: the look-ahead below follows the leashed cursor
 	var mouse := _frame_cursor()
 	var cursor_ndc := Vector2.INF
 	if _cam.mode == CameraRig.Mode.FOLLOW:
@@ -1442,7 +1460,7 @@ func _render(alpha: float, delta: float) -> void:
 	_pm(&"r.visibility")
 	# the cursor ray with the camera as it is now: the aim point for the next ticks
 	if _cam.mode == CameraRig.Mode.FOLLOW:
-		_leash_cursor(own)   # again with the camera as it is now, so the aim point never lies beyond the circle
+		_leash_cursor(own, drawn_pivot)   # again with the camera as it is now, so the aim point never lies beyond the circle
 		mouse = _frame_cursor()
 		if _aim_at_arg == Vector2.INF:
 			_hud.cursor_override = _leashed   # the HUD reticle / reload ring follow the same cursor (INF = the real mouse)
@@ -1450,7 +1468,7 @@ func _render(alpha: float, delta: float) -> void:
 		if _leash_debug and mouse != _leash_debug_last:
 			_leash_debug_last = mouse
 			print("leash-debug: cursor %s virtual %s aim %s dist %.2f radius %.2f mode %d dropped %d" % [mouse, _virtual_on, _cursor_ground,
-				own.pivot().distance_to(_cursor_ground) if _cursor_ground != Vector2.INF else -1.0,
+				drawn_pivot.distance_to(_cursor_ground) if _cursor_ground != Vector2.INF else -1.0,
 				AimLeash.radius_of(own.def.gun.max_range_m, float(_leash_cfg["range_factor"])), Input.mouse_mode, _aim_leash.dropped_events])
 		if _aim_at_arg != Vector2.INF:   # screenshots: the aim point and the HUD cursor are fixed on the map point
 			_player.aim_point = _aim_at_arg

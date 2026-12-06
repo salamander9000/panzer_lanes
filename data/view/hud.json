@@ -122,7 +122,7 @@
   "hit_marker": {
     "duration_s": 0.9,
     "rise_px": 28,
-    "note": "Marker at the impact: the result word (texts) plus, with show_numbers, the number line of the result's template: {name} the word, {damage} the damage dealt, {pct} the sim's r in percent (r = penetration / effective armour of the plate hit at that angle; a partial is 'pct' % of the penetration needed), {pen} penetration mm, {eff} effective armour mm. Own hits on an unseen enemy stay the generic text without numbers. texts.bounce = the hit LOG's word for a ricochet the sim drew by chance (event cause 'chance', ADR 0050); the marker, effects and sounds keep 'RICOCHET'. splash_text / splash_color = the blast of a deployed shell on an enemy ({damage} only; the own shots only, floating over the tank it hurt; also the hit log's {result}).",
+    "note": "Floating marker at the impact (2026-12-06): a pen / partial / chip hit floats the damage number only (number_text), coloured by the result: hits you deal green pen / yellow partial / grey chip (the skin's pen scale), hits you take taken_pen_color (red) pen / yellow partial / grey chip; a ricochet keeps its word, a splash its SPLASH text, an unseen target HIT. The hit LOG still prints the full text below. The text of a result (texts, templates) for the log: the result word (texts) plus, with show_numbers, the number line of the result's template: {name} the word, {damage} the damage dealt, {pct} the sim's r in percent (r = penetration / effective armour of the plate hit at that angle; a partial is 'pct' % of the penetration needed), {pen} penetration mm, {eff} effective armour mm. Own hits on an unseen enemy stay the generic text without numbers. texts.bounce = the hit LOG's word for a ricochet the sim drew by chance (event cause 'chance', ADR 0050); the marker, effects and sounds keep 'RICOCHET'. splash_text / splash_color = the blast of a deployed shell on an enemy ({damage} only; the own shots only, floating over the tank it hurt; also the hit log's {result}).",
     "font_size": 18,
     "show_numbers": true,
     "templates": {
@@ -138,6 +138,8 @@
       "ricochet": "RICOCHET",
       "bounce": "BOUNCE"
     },
+    "number_text": "{damage}",
+    "taken_pen_color": [1, 0.25, 0.2, 1],
     "generic_text": "HIT",
     "splash_text": "SPLASH {damage}",
     "splash_color": [1.0, 0.72, 0.25, 1.0],
@@ -316,8 +318,10 @@
     "segments": 160
   },
   "edge_arrow": {
-    "note": "Enemies the team sees but whose screen position is outside the viewport get an arrow at the screen edge (inset margin_px) pointing at them, with the distance in metres; an enemy shot fired off-screen flashes it (flash_color, flash_scale x size) for flash_s.",
+    "note": "Enemies the team sees but whose screen position is outside the viewport get an arrow at the screen edge (inset margin_px) pointing at them, with the distance in metres; an enemy shot fired off-screen flashes it (flash_color, flash_scale x size) for flash_s. place_step_px / keepout_pad_px: an arrow that would stand under the tank cluster, the minimap or the top strip slides back along its own ray (EdgeArrowPlace) until it clears them by keepout_pad_px + 0.6 x size_px.",
     "margin_px": 44,
+    "place_step_px": 4,
+    "keepout_pad_px": 6,
     "size_px": 44,
     "color": [1, 0.25, 0.2, 0.9],
     "outline_color": [0, 0, 0, 0.9],

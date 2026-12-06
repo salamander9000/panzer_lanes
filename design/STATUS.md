@@ -166,7 +166,8 @@ Sexton) when models are built again (ADR 0051).
 
 1. **Fix round on what he says after playing** the overhaul, items, artillery and `lanes_03`.
 2. **UI leftovers of the new features:** round 1 landed 2026-12-06 (`ui-leftovers`, A49: B287, B289, B296, B297,
-   B302, B303, B305, B313); round 2 (David's play feedback of 2026-12-06) in progress; shop panel (B295) and the
+   B302, B303, B305, B313); round 2 (David's play feedback of 2026-12-06: arrow under the HUD, hit log debug-only, Settings page,
+   leash ring stutter, coloured damage numbers) landed the same day; shop panel (B295) and the
    refusal toast (B288) in `shop-redesign`.
 3. **E abilities redesign** (David: Stabilizer weak; crippling / blinding / slowing shots; E per role).
 4. **Model stand-ins** (B292: 15 guns, 5 hull steps, the Luchs tungsten 2 cm; B065 Pz IV 105 turret) when models are

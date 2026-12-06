@@ -197,7 +197,7 @@ func test_the_theme_decor_blocks_exist_where_the_texture_lost_them() -> void:
 	assert_gt(skin.cap_ratio("numbers"), 0.5)
 
 
-func _pause_in_1080p(theme_id: String) -> Array:
+func _pause_in_1080p(theme_id: String, settings_page: bool = false) -> Array:
 	var sv := SubViewport.new()
 	sv.size = Vector2i(1920, 1080)
 	add_child_autofree(sv)
@@ -213,6 +213,8 @@ func _pause_in_1080p(theme_id: String) -> Array:
 	layer.add_child(menu)
 	menu.setup(db.view("hud")["menu"], db, SandboxSettings.defaults(db))
 	menu.visible = true
+	if settings_page:
+		menu.open_settings()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -231,6 +233,18 @@ func test_the_full_pause_menu_fits_its_band_at_1080p_without_scrolling_in_both_s
 		var pos: Vector2 = r[2]
 		var size: Vector2 = r[3]
 		assert_lte(need.y, (r[1] as Vector2).y + 1.0, "%s: the content (%d px) fits the scroll area (%d px): nothing is cut" % [theme_id, need.y, (r[1] as Vector2).y])
+		assert_gte(pos.y, float(safe["safe_px"]) - 1.0, theme_id)
+		assert_lte(pos.y + size.y, 1080.0 - float(safe["safe_bottom_px"]) + 1.0, "%s: above the cluster" % theme_id)
+
+
+func test_the_settings_page_fits_its_band_at_1080p_without_scrolling_in_both_skins() -> void:
+	var safe: Dictionary = _layout["pause"]
+	for theme_id in ["faction_german", "faction_allied", "map_table"]:
+		var r: Array = await _pause_in_1080p(theme_id, true)
+		var need: Vector2 = r[0]
+		var pos: Vector2 = r[2]
+		var size: Vector2 = r[3]
+		assert_lte(need.y, (r[1] as Vector2).y + 1.0, "%s: the Settings content (%d px) fits the scroll area (%d px): nothing is cut" % [theme_id, need.y, (r[1] as Vector2).y])
 		assert_gte(pos.y, float(safe["safe_px"]) - 1.0, theme_id)
 		assert_lte(pos.y + size.y, 1080.0 - float(safe["safe_bottom_px"]) + 1.0, "%s: above the cluster" % theme_id)
 

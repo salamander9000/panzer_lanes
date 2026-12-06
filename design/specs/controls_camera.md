@@ -730,3 +730,25 @@ View only, apart from the read-only query `Turret.bears_on` in `sim/tank/turret.
 - **Readout widths (B313)**: the readout's cached row widths reset on a skin change (`Hud`, `skin.changed`).
 - **`--loadout-player` with `--tank=` (B302)**: `MatchPick.apply_cli_player` applies the tank first, then the loadout, also on
   the match autostart re-apply, so `--tank=stug3 --loadout-player=configuration=stuh_42` works.
+
+### UI leftovers round 2: David's play feedback (2026-12-06)
+
+[ADR 0057 amendment](../decisions/0057-david-answers-2026-12-06.md#amendment-2026-12-06-david-after-playing-the-builds-of-the-day);
+view only. Evidence: `review/ui_leftovers_2026-12-06/` (round 2 shots numbered from 11).
+
+- **Edge arrows (B318)**: an off-screen enemy's arrow stands where its ray from the screen centre meets the inset screen
+  edge, or further in along the same ray when a HUD panel (tank cluster, minimap, top strip; `Hud.hud_keepouts`) would
+  cover it ([`EdgeArrowPlace`](../../game/ui/edge_arrow_place.gd), `hud.json edge_arrow.place_step_px` /
+  `keepout_pad_px`). The direction stays true. The threat chevrons (a ring of at most ~220 px round the hull) are not moved.
+- **Hit log**: the Alt panel shows it only with the "Hit log (debug)" setting on (`view/hit_log` in
+  `user://settings.cfg`, default off; `--hit-log=on|off` for one run). The log keeps collecting either way.
+- **Pause menu, two pages**: main = Resume, Restart, Settings, opponent, back to the start panel, quit, the sandbox tank
+  column and the key help; **Settings** = control scheme, camera, reverse steering, HP bars, threat cue, armour outline,
+  hit log (debug), aim leash, HUD theme and width, Back. Back or Esc returns; the menu always reopens on the main page.
+  Same settings keys as before. Both pages fit 1080p without scrolling (`test_ui_pixels`).
+- **Aim leash smoothness (B319)**: the leash circle and the reticle's range clamp are centred on the pivot as drawn
+  (interpolated between 30 Hz ticks), not the tick's pivot, so the dot and the reload ring move smoothly at the +10 % edge
+  while the tank drives (frame-to-frame jerk of ring-minus-dot 0.40 -> 0.00 px, `test_aim_leash_duel.gd`).
+- **Floating hit numbers**: the damage number only, coloured by result (`HitFeedback.number_color`): dealt green pen /
+  yellow partial / grey chip (theme colours), taken red pen (`hit_marker.taken_pen_color`) / yellow / grey. Ricochet,
+  splash and generic markers keep their words; the hit log and the cursor readout are unchanged.

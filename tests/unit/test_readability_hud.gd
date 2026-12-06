@@ -210,3 +210,67 @@ func test_the_bar_is_drawn_in_whole_device_pixels_with_dividers_across_the_whole
 	assert_gt(layer._col["bar_div_empty"].a, 0.0, "a divider colour for the empty part of the track")
 	assert_ne(layer._col["bar_div_empty"], layer._col["bar_div"], "light on the empty part, dark on the filled part")
 	assert_ne(layer._col["bar_div_empty"], layer._col["bar_track"])
+
+
+# --- the edge arrow keeps off the HUD panels (David, 2026-12-06) -------------------------------------------------------------
+
+func test_edge_arrow_place_slides_back_along_its_ray_out_of_a_panel() -> void:
+	var centre := Vector2(960, 540)
+	var half := Vector2(960 - 44, 540 - 44)
+	var cluster := Rect2(484, 915, 953, 140)
+	var none: Array[Rect2] = []
+	assert_eq(EdgeArrowPlace.place(centre, Vector2(0, 1), half, none, 31.0), Vector2(960, 1036), "no panel: the edge point as before")
+	var below := EdgeArrowPlace.place(centre, Vector2(0, 1), half, [cluster] as Array[Rect2], 31.0)
+	assert_eq(below.x, 960.0, "straight down: the same ray")
+	assert_lte(below.y + 31.0, cluster.position.y, "clear above the cluster")
+	assert_gt(below.y, 540.0, "still pointing down from the centre")
+	var left := EdgeArrowPlace.place(centre, Vector2(-2, 1), half, [cluster] as Array[Rect2], 31.0)
+	assert_eq(left, centre + Vector2(-2, 1) * (half.x / 2.0), "a ray that ends beside the cluster is not moved")
+	assert_eq(EdgeArrowPlace.place(centre, Vector2(0, 1), half, [Rect2()] as Array[Rect2], 31.0), Vector2(960, 1036), "an empty rect counts for nothing")
+
+
+func test_edge_arrow_place_at_the_exact_border_and_a_blocked_centre() -> void:
+	var centre := Vector2(960, 540)
+	var half := Vector2(916, 496)
+	var wall := Rect2(0, 1000, 1920, 80)   # the edge point (y 1036) is inside; the box top 1036 - 31 = 1005
+	var p := EdgeArrowPlace.place(centre, Vector2(0, 1), half, [wall] as Array[Rect2], 30.0, 1.0)
+	assert_lte(p.y + 30.0, 1000.0, "stops at the first free step")
+	assert_gt(p.y + 30.0, 998.9, "and no further back than that step")
+	var everything := Rect2(0, 0, 1920, 1080)
+	assert_eq(EdgeArrowPlace.place(centre, Vector2(0, 1), half, [everything] as Array[Rect2], 30.0), Vector2(960, 1036), "nothing free: the edge point")
+
+
+func test_an_enemy_below_you_gets_an_arrow_above_the_cluster_at_both_layouts() -> void:
+	var layout := HudFrame.layout()
+	var cfg: Dictionary = layout["cluster"]
+	var edge: Dictionary = _db.view("hud")["edge_arrow"]
+	var clear := float(edge["size_px"]) * 0.6 + float(edge["keepout_pad_px"])
+	for canvas: Vector2 in [Vector2(1920, 1080), Vector2(2580, 1080)]:   # 1920x1080 and a 3440x1440 screen (a 1920 wide frame in the middle)
+		var frame := HudFrame.rect_for(canvas, "frame", HudFrame.aspect_of(layout))
+		var size: Vector2 = TankCluster.compute_layout(cfg, 6, true, true)["size"]
+		var cluster := Rect2(Vector2(frame.position.x + (frame.size.x - size.x) * 0.5, frame.end.y - float(cfg["baseline_px"]) - size.y), size)
+		var strip: Rect2 = TopStrip.compute_layout(layout["strip"], frame, float(layout["frame"]["margin_px"]), true)["panel"]
+		var keep: Array[Rect2] = [cluster, strip]
+		var centre := canvas * 0.5
+		var half := centre - Vector2(float(edge["margin_px"]), float(edge["margin_px"]))
+		for dir: Vector2 in [Vector2(0, 1), Vector2(0.2, 1), Vector2(-0.3, 1), Vector2(0, -1), Vector2(0.1, -1)]:   # below (the cluster) and above (the strip)
+			var pos := EdgeArrowPlace.place(centre, dir, half, keep, clear)
+			var box := Rect2(pos - Vector2(clear, clear), Vector2(clear, clear) * 2.0)
+			assert_false(cluster.intersects(box) or strip.intersects(box), "%s %s: the arrow at %s is clear of the cluster %s and the strip %s" % [canvas, dir, pos, cluster, strip])
+			assert_almost_eq((pos - centre).normalized().dot(dir.normalized()), 1.0, 1e-4, "still on its own ray")
+
+
+func test_the_arrow_of_an_enemy_south_of_you_in_the_duel_avoids_the_hud_panels() -> void:
+	var duel := await _duel()
+	var hud: Hud = duel._hud
+	_place(duel, 0, Vector2(0, 0))
+	_place(duel, 1, Vector2(0, 90))   # south, in sight (100 m), off screen
+	_refresh(duel)
+	var arrows := hud.edge_arrows()
+	assert_eq(arrows.size(), 1)
+	var clear := float(_db.view("hud")["edge_arrow"]["size_px"]) * 0.6
+	var box := Rect2((arrows[0]["pos"] as Vector2) - Vector2(clear, clear), Vector2(clear, clear) * 2.0)
+	assert_gt(hud.hud_keepouts().size(), 0)
+	assert_gt(hud.cluster().panel_rect().size.x, 0.0, "the cluster is laid out")
+	for r in hud.hud_keepouts():
+		assert_false(r.has_area() and r.intersects(box), "the arrow %s is not under %s" % [box, r])

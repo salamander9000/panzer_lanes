@@ -504,7 +504,7 @@ func test_own_blind_hit_on_an_unseen_enemy_is_a_generic_hit() -> void:
 	before = fx._timed.size()
 	hud.on_step([ev] as Array[SimEvent])
 	fx.on_step([ev] as Array[SimEvent])
-	assert_eq(hud._markers[0]["text"], "%s %d" % [cfg["texts"]["pen"], 40], "seen: the real result and the damage")
+	assert_eq(hud._markers[0]["text"], "40", "seen: the damage number (the colour says the result)")
 	assert_eq(hud._markers[0]["damage"], 40)
 	assert_gt(fx._timed.size(), before + 1, "flash and burst")
 

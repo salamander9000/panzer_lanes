@@ -1,11 +1,11 @@
 class_name PauseMenu
 extends PanelContainer
-## Esc menu of the duel: Resume, Restart, control scheme, camera, reverse steering, opponent (still target or a bot
-## level; changing it restarts), back to the start panel, quit. With sandbox settings ([method setup]) the tank
-## sandbox ([SandboxPanel]) sits to the right and "Apply" restarts with the chosen loadouts, crews and switches.
+## Esc menu of the duel, two pages. **Main:** Resume, Restart, Settings, opponent (still target or a bot level; changing it restarts), back to
+## the start panel, quit, the key help and the seed; with sandbox settings ([method setup]) the tank sandbox ([SandboxPanel]) sits to the right and
+## "Apply" restarts with the chosen loadouts, crews and switches. **Settings** (the button; Back or Esc returns, [method close_settings]): control
+## scheme, camera, reverse steering, the display switches (HP bars, threat cue, armour outline, hit log (debug), aim leash) and the HUD theme / width.
 ## Emits signals; the duel applies them. The HUD theme and width are the exception: they act on the shared [HudSkin] directly
-## (live, no restart) and are saved ([UserSettings]); the three view switches (HP bars, threat cue, armour outline) are signals the duel
-## applies and saves.
+## (live, no restart) and are saved ([UserSettings]); the view switches are signals the duel applies and saves.
 
 signal resume_requested
 signal restart_requested
@@ -18,6 +18,8 @@ signal hp_bars_changed(on: bool)
 signal threat_cue_changed(on: bool)
 ## The coloured armour outline on the own hull switched (view only, default off). Saved by the duel.
 signal armour_outline_changed(on: bool)
+## The hit log (debug) switch changed (view only, default off; the Alt panel shows the log only when on). Saved by the duel.
+signal hit_log_changed(on: bool)
 ## The aim leash switch changed (ADR 0048; the duel applies and stores it).
 signal aim_leash_changed(on: bool)
 signal opponent_changed(opponent: String)
@@ -33,6 +35,8 @@ var _hp_bars: CheckButton = CheckButton.new()
 var _threat: CheckButton = CheckButton.new()
 var _outline: CheckButton = CheckButton.new()
 var _leash: CheckButton = CheckButton.new()
+var _hit_log: CheckButton = CheckButton.new()
+var _settings_page: VBoxContainer = VBoxContainer.new()   # the Settings page (hidden while the main page shows)
 var _opponent: OptionButton = OptionButton.new()
 var _hud_theme: OptionButton = OptionButton.new()
 var _hud_theme_ids: Array[String] = []
@@ -99,44 +103,17 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	box.add_child(title)
 	box.add_child(_button("Resume", func() -> void: resume_requested.emit()))
 	box.add_child(_button("Restart (R)", func() -> void: restart_requested.emit()))
-	_section(box, "Controls and camera")
-	_scheme.add_item("Controls A: W/S drive, A/D turn")
-	_scheme.add_item("Controls B: screen-relative WASD")
-	_scheme.item_selected.connect(func(i: int) -> void: scheme_changed.emit(i))
-	box.add_child(_scheme)
-	_camera.add_item("Camera: follow (north-up)")
-	_camera.add_item("Camera: third person")
-	_camera.item_selected.connect(func(i: int) -> void: camera_changed.emit(i))
-	box.add_child(_camera)
-	_reverse.text = "Reverse steering inverted (restarts)"
-	_reverse.toggled.connect(func(on: bool) -> void: reverse_inverted_changed.emit(on))
-	box.add_child(_reverse)
-	_section(box, "Aim and readability")
-	_hp_bars.text = "HP bars over tanks"
-	_hp_bars.toggled.connect(func(on: bool) -> void: hp_bars_changed.emit(on))
-	box.add_child(_hp_bars)
-	_threat.text = "Threat cue on the own tank"
-	_threat.toggled.connect(func(on: bool) -> void: threat_cue_changed.emit(on))
-	box.add_child(_threat)
-	_outline.text = "Armour outline on the own tank"
-	_outline.toggled.connect(func(on: bool) -> void: armour_outline_changed.emit(on))
-	box.add_child(_outline)
-	_leash.text = "Aim leash: the cursor stays within the gun's range"
-	_leash.toggled.connect(func(on: bool) -> void: aim_leash_changed.emit(on))
-	box.add_child(_leash)
+	box.add_child(_button("Settings", open_settings))
 	_section(box, "Opponent")
 	Opponent.fill(_opponent, Opponent.STILL)
 	for i in Opponent.IDS.size():
 		_opponent.set_item_text(i, "Opponent: %s (restarts)" % Opponent.LABELS[i])
 	_opponent.item_selected.connect(func(i: int) -> void: opponent_changed.emit(Opponent.IDS[i]))
 	box.add_child(_opponent)
-	_section(box, "HUD")
-	_fill_hud_options()
-	box.add_child(_hud_theme)
-	box.add_child(_hud_width)
 	_section(box, "")
 	box.add_child(_button("Back to start panel", func() -> void: back_requested.emit()))
 	box.add_child(_button("Quit", func() -> void: quit_requested.emit()))
+	_build_settings_page(root)
 	for line: String in menu_cfg["help_lines"]:   # the keys the old bottom-left controls line used to show
 		var help := Label.new()
 		help.text = keep_items_whole(line)
@@ -152,6 +129,77 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	_seed_label.add_theme_color_override("font_color", ViewUtil.color(menu_cfg["seed_color"]))
 	_seed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_footer.add_child(_seed_label)
+
+
+## The Settings page (a sibling of the main columns in [param root]): controls and camera, the display switches, the HUD skin, and Back.
+func _build_settings_page(root: VBoxContainer) -> void:
+	var page := _settings_page
+	page.add_theme_constant_override("separation", 2)
+	page.custom_minimum_size = Vector2(380, 0)
+	page.visible = false
+	root.add_child(page)
+	var title := Label.new()
+	title.text = "SETTINGS"
+	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_font_override("font", HudSkin.shared().font("label"))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page.add_child(title)
+	_section(page, "Controls and camera")
+	_scheme.add_item("Controls A: W/S drive, A/D turn")
+	_scheme.add_item("Controls B: screen-relative WASD")
+	_scheme.item_selected.connect(func(i: int) -> void: scheme_changed.emit(i))
+	page.add_child(_scheme)
+	_camera.add_item("Camera: follow (north-up)")
+	_camera.add_item("Camera: third person")
+	_camera.item_selected.connect(func(i: int) -> void: camera_changed.emit(i))
+	page.add_child(_camera)
+	_reverse.text = "Reverse steering inverted (restarts)"
+	_reverse.toggled.connect(func(on: bool) -> void: reverse_inverted_changed.emit(on))
+	page.add_child(_reverse)
+	_section(page, "Aim and readability")
+	_hp_bars.text = "HP bars over tanks"
+	_hp_bars.toggled.connect(func(on: bool) -> void: hp_bars_changed.emit(on))
+	page.add_child(_hp_bars)
+	_threat.text = "Threat cue on the own tank"
+	_threat.toggled.connect(func(on: bool) -> void: threat_cue_changed.emit(on))
+	page.add_child(_threat)
+	_outline.text = "Armour outline on the own tank"
+	_outline.toggled.connect(func(on: bool) -> void: armour_outline_changed.emit(on))
+	page.add_child(_outline)
+	_hit_log.text = "Hit log (debug)"
+	_hit_log.toggled.connect(func(on: bool) -> void: hit_log_changed.emit(on))
+	page.add_child(_hit_log)
+	_leash.text = "Aim leash: the cursor stays within the gun's range"
+	_leash.toggled.connect(func(on: bool) -> void: aim_leash_changed.emit(on))
+	page.add_child(_leash)
+	_section(page, "HUD")
+	_fill_hud_options()
+	page.add_child(_hud_theme)
+	page.add_child(_hud_width)
+	_section(page, "")
+	page.add_child(_button("Back", close_settings))
+
+
+## Shows the Settings page instead of the main page.
+func open_settings() -> void:
+	_show_page(true)
+
+
+## Back to the main page (the Back button and Esc on the Settings page).
+func close_settings() -> void:
+	_show_page(false)
+
+
+## True while the Settings page is up (Esc then goes back to the main page instead of resuming).
+func is_settings_open() -> bool:
+	return _settings_page.visible
+
+
+func _show_page(settings_on: bool) -> void:
+	_settings_page.visible = settings_on
+	_row.visible = not settings_on
+	_footer.visible = not settings_on
+	_fit_deferred()
 
 
 func _enter_tree() -> void:
@@ -177,6 +225,8 @@ func _exit_tree() -> void:
 
 func _on_visibility() -> void:
 	_dim.visible = visible
+	if not visible and _settings_page.visible:
+		_show_page(false)   # the menu opens on the main page every time
 	if visible:
 		_fit_deferred()
 
@@ -233,8 +283,9 @@ func set_range_preset(preset: String) -> void:
 		_sandbox.set_range_preset(preset)
 
 
-## Shows the HP bars, threat cue and armour outline switches in their controls (no signal).
-func sync_readability(hp_bars_on: bool, threat_cue_on: bool, armour_outline_on: bool) -> void:
+## Shows the HP bars, threat cue, armour outline and hit log (debug) switches in their controls (no signal).
+func sync_readability(hp_bars_on: bool, threat_cue_on: bool, armour_outline_on: bool, hit_log_on: bool = false) -> void:
+	_hit_log.set_pressed_no_signal(hit_log_on)
 	_hp_bars.set_pressed_no_signal(hp_bars_on)
 	_threat.set_pressed_no_signal(threat_cue_on)
 	_outline.set_pressed_no_signal(armour_outline_on)

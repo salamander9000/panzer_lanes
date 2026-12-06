@@ -1,9 +1,9 @@
 class_name UserSettings
 extends RefCounted
 ## The few settings that persist between runs, in a [ConfigFile] (`user://settings.cfg`): the HUD skin ([HudSkin]) `hud/theme`
-## ("map_table" | "faction"; Faction is the default, ADR 0048) and `hud/width` ("frame" | "edges"), and the three view switches of
-## the Esc menu (ADR 0048): `view/threat_cue` (the arrowheads round the own hull), `view/armour_outline` (the coloured hull outline)
-## and `view/hp_bars` (the HP bars over the tanks); the first two default to off, the last to on. The aim leash switch lives in `controls/aim_leash` ([method read_bool] / [method write_bool]). Nothing else of the Esc menu is
+## ("map_table" | "faction"; Faction is the default, ADR 0048) and `hud/width` ("frame" | "edges"), and the view switches of
+## the Esc menu's Settings page (ADR 0048): `view/threat_cue` (the arrowheads round the own hull), `view/armour_outline` (the coloured hull outline)
+## `view/hp_bars` (the HP bars over the tanks) and `view/hit_log` (the hit log of the Alt panel, debug); threat cue, outline and hit log default to off, the HP bars to on. The aim leash switch lives in `controls/aim_leash` ([method read_bool] / [method write_bool]). Nothing else of the Esc menu is
 ## stored (controls scheme, camera, opponent, sandbox values reset every run). Values are not validated here; [HudSkin] ignores ids it does
 ## not know. A command-line flag (`--threat-cue=`) overrides the saved value for that run only: the duel never saves it.
 
@@ -12,6 +12,8 @@ const PATH: String = "user://settings.cfg"
 const DEFAULT_THREAT_CUE: bool = false
 const DEFAULT_ARMOUR_OUTLINE: bool = false
 const DEFAULT_HP_BARS: bool = true
+## The hit log (debug) of the Alt panel: off unless switched on (David 2026-12-06; it takes a lot of screen near the middle).
+const DEFAULT_HIT_LOG: bool = false
 
 ## HUD theme choice id (an option of `hud_themes.json`).
 var theme: String = ""
@@ -23,6 +25,8 @@ var threat_cue: bool = DEFAULT_THREAT_CUE
 var armour_outline: bool = DEFAULT_ARMOUR_OUTLINE
 ## The HP bars over the tanks (default on).
 var hp_bars: bool = DEFAULT_HP_BARS
+## The hit log in the Alt panel (debug, default off).
+var hit_log: bool = DEFAULT_HIT_LOG
 
 
 ## Reads [param path]; a missing or unreadable file gives the given defaults (and the view switches' defaults).
@@ -37,6 +41,7 @@ static func load_from(default_theme: String, default_width: String, path: String
 		s.threat_cue = bool(cf.get_value("view", "threat_cue", DEFAULT_THREAT_CUE))
 		s.armour_outline = bool(cf.get_value("view", "armour_outline", DEFAULT_ARMOUR_OUTLINE))
 		s.hp_bars = bool(cf.get_value("view", "hp_bars", DEFAULT_HP_BARS))
+		s.hit_log = bool(cf.get_value("view", "hit_log", DEFAULT_HIT_LOG))
 	return s
 
 
@@ -49,6 +54,7 @@ func save_to(path: String = PATH) -> int:
 	cf.set_value("view", "threat_cue", threat_cue)
 	cf.set_value("view", "armour_outline", armour_outline)
 	cf.set_value("view", "hp_bars", hp_bars)
+	cf.set_value("view", "hit_log", hit_log)
 	return cf.save(path)
 
 
@@ -79,4 +85,6 @@ static func save_view(key: String, on: bool, default_theme: String = "faction", 
 			s.armour_outline = on
 		"hp_bars":
 			s.hp_bars = on
+		"hit_log":
+			s.hit_log = on
 	return s.save_to(path)

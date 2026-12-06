@@ -307,6 +307,29 @@ func test_the_duel_applies_the_saved_switches_and_the_pause_menu_saves_a_change(
 	assert_false(duel2._hp_bars_on)
 
 
+func test_the_hit_log_debug_switch_is_off_saved_and_esc_on_the_settings_page_goes_back() -> void:
+	var path := _tmp_path("hitlog")
+	var duel := await _duel_with_settings(path)
+	assert_false(duel._hit_log_on, "off by default")
+	assert_false(duel._hud.alt_panel().hit_log_on)
+	duel._on_start_requested("pz4h", "m4_75", "headon", "still")
+	duel._pause_menu.hit_log_changed.emit(true)
+	assert_true(duel._hud.alt_panel().hit_log_on)
+	assert_true(UserSettings.load_from("faction", "frame", path).hit_log, "saved")
+	var duel2 := await _duel_with_settings(path)
+	assert_true(duel2._hud.alt_panel().hit_log_on, "the next run starts from the saved value")
+	duel._pause()
+	duel._pause_menu.open_settings()
+	var esc := InputEventAction.new()
+	esc.action = &"pause"
+	esc.pressed = true
+	duel._unhandled_input(esc)
+	assert_false(duel._pause_menu.is_settings_open(), "Esc closes the Settings page")
+	assert_eq(duel._phase, duel.Phase.PAUSED, "and stays on the pause menu")
+	duel._unhandled_input(esc)
+	assert_eq(duel._phase, duel.Phase.PLAYING, "the next Esc resumes")
+
+
 func test_the_command_line_overrides_the_saved_threat_cue_for_one_run_without_saving() -> void:
 	var path := _tmp_path("cli")
 	UserSettings.save_view("threat_cue", true, "faction", "frame", path)
