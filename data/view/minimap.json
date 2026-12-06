@@ -4,7 +4,7 @@
   "note": "Minimap (game/ui/minimap.gd, toggled with controls.json minimap_key, shown by default). Pixels at the 1920x1080 canvas, colours r,g,b,a 0..1. corner = top_left | top_right | bottom_left | bottom_right of the screen, margin_px from the edges; the map is drawn north up inside a box whose longer side is max_px (the other side follows the map's aspect), pad_px of background around it. Static layer (bounds, water, cliffs, woods, buildings, lanes, objective icons) is drawn once per match; the dynamic layer (the own tank as an arrow, allies, enemies only while the player's team sees them) every frame. building = houses, barns, depots, HQ and the like; wood = one dot per tree (wood_px wide); bunker_px = side of a bunker / pillbox square, ring_px = objective ring line width, ring_segments / spawn_segments = arc smoothness; lane_px = the lane line width (the lane's real width is far too thin to show). Match mode: unit_px = wave vehicle dot size (own side blue, enemies only while seen); depot_arc_px = width of the capture progress arc around a depot icon (the capturing team's colour); destroyed_color = a destroyed bunker / HQ icon. ADR 0042: super_lane_px = width of the highlight on a lane whose next wave of a team is super (team colour, alpha pulsing between super_lane_alpha over super_pulse_s) with a super_text tag; super_unit_px / super_unit_outline(_px) = bigger dot with a gold outline for super wave units; fountain_alpha / fountain_px = the HQ heal circle.",
   "corner": "bottom_right",
   "margin_px": 16,
-  "max_px": 300,
+  "max_px": 280,
   "pad_px": 6,
   "background": [0.05, 0.07, 0.05, 0.72],
   "border": [0.8, 0.8, 0.75, 0.6],

@@ -468,10 +468,9 @@
       "max_text": "MAX",
       "level_format": "Crew Lv %d",
       "xp_format": "%d / %d XP",
-      "pending_format": "+%d [%s]",
-      "tank_xp_formats": ["TANK XP %d", "TANK %d", "XP %d", "%d"]
+      "pending_format": "+%d [%s]"
     },
-    "round_label": {"min_size": 11, "ellipsis": ".", "short_rule": ["full", "before_paren", "kind"]},
+    "round_label": {"min_size": 14, "ellipsis": ".", "short_rule": ["full", "before_paren", "kind"]},
     "ambush_label": {
       "arming_format": "AMBUSH (arming %s s)",
       "active_format": "AMBUSH %s s"
@@ -603,7 +602,7 @@
   },
   "shop": {
     "note": "The match shop: a drawer on the right edge (ADR 0058; game/ui/shop_panel.gd). B opens / closes it anywhere (Esc too); at the HQ (inside the shop radius, Shop.in_range) it buys, anywhere else it is view only: every action greyed, the rows coloured by what the sim would answer at the HQ (Shop.check with remote), a click or hover on a refused row says why in the footer (B288). Pixels at 1920x1080 (the UI scales with the height); on an ultrawide window (aspect >= drawer.wide_aspect) the drawer widens by the detail column (the selected row, the fitted build). The world to the left of the drawer stays live: WASD, aiming, firing, item keys. Tabs: Tanks (ledger by tier), Upgrades (hull steps, configurations, guns with their rounds; the numbers of a row are its change against what is fitted / loaded now), Items. State colours: active = the tank you drive / the equipped upgrade, owned = yours and free to switch to, buyable = affordable and allowed (gold frame), locked = the sim's reason (greyed, in words), planned = not built, refused = the row you clicked that the sim refuses. reasons: sim reason -> text; gold / xp / requires have a placeholder.",
-    "drawer": {"note": "top_px = under the top strip and its depot icons; bottom_px = above the tank cluster (the bottom HUD stays visible until the HUD dock, ADR 0058 piece b, moves it).", "width_px": 700, "wide_width_px": 1190, "detail_w_px": 470, "wide_aspect": 2.0, "top_px": 124, "bottom_px": 178, "right_px": 12, "pad_px": 12, "gap_px": 8},
+    "drawer": {"note": "top_px = under the top strip and its depot icons; bottom_px = the screen bottom less a margin (the dock HUD of ADR 0058 piece b is at the left, so the drawer runs down to the bottom; it may cover the minimap while open).", "width_px": 700, "wide_width_px": 1190, "detail_w_px": 470, "wide_aspect": 2.0, "top_px": 124, "bottom_px": 12, "right_px": 12, "pad_px": 12, "gap_px": 8},
     "font_size": 15, "small_size": 14, "chip_size": 13, "head_size": 14, "title_size": 20, "gold_size": 22, "tab_height_px": 38, "tab_w_px": 122, "tab_names": ["Tanks", "Upgrades", "Items"],
     "gold_text": "%d gold", "xp_text": "%d XP", "xp_tip": "Tank XP of the tank you drive: earned in it, spent on its upgrades.",
     "close_text": "X",

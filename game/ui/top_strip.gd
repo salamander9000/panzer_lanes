@@ -1,9 +1,9 @@
 class_name TopStrip
 extends HudPart
-## The one strip at the top centre of the HUD frame (ADR 0044): `own HQ bar | clock + next wave | enemy HQ bar` on one panel
-## (the radio set of the map-table theme; a grey / drab plate with a black number block in the faction themes), the depot markers
-## in a row under it (team colour, capture arc, letter). Without a match (a duel) only a score dial shows, and only when a score
-## was set: [method set_score] / [method clear_score] (the skirmish score of ADR 0043: your team first). Layout: `hud_layout.json`
+## The top of the HUD frame as three pieces (ADR 0058, direction B): the own HQ plate in the top left corner, the enemy HQ plate in the top right
+## corner and the clock plate alone at the top centre (clock + next wave in a dial window; the radio set of the map-table theme, a grey / drab plate with
+## a black number block in the faction themes), the depot markers in a row under the clock (team colour, capture arc, letter). Without a match (a duel) only
+## the clock plate's score dial shows, and only when a score was set: [method set_score] / [method clear_score] (the skirmish score of ADR 0043: your team first). Layout: `hud_layout.json`
 ## `strip`. Reads the sim at `refresh_hz` ([MatchHud] helpers for the clock texts); redraws when a shown value changed.
 
 var _cfg: Dictionary = {}
@@ -81,34 +81,59 @@ func _refresh_visible() -> void:
 		_relayout_all()
 
 
-## The strip's rectangles in canvas px for a frame: `{panel, dial, left, right, depot_y}` (`left` / `right` = the HQ blocks). Without a
-## match (`match_mode` false) the panel is just the dial window. Pure.
-static func compute_layout(cfg: Dictionary, frame: Rect2, margin: float, match_mode: bool, knobs: bool = false) -> Dictionary:
+## The strip's rectangles in canvas px for a frame: `{panel, dial, left, right, left_panel, right_panel, depot_y, knobs, knob_l, knob_r}`. `panel` = the clock plate
+## alone at the top centre (it holds the `dial` window); with [param hq_mode] (a lane match) the two HQ plates `left_panel` / `right_panel` sit in the frame's top corners
+## ([param margin] in) and `left` / `right` are the HQ blocks inside them (empty rects without it). Pure.
+static func compute_layout(cfg: Dictionary, frame: Rect2, margin: float, hq_mode: bool, knobs: bool = false) -> Dictionary:
 	var pad := float(cfg["pad_px"])
 	var h := float(cfg["height_px"])
 	var dial_w := float(cfg["dial_w_px"])
 	var side_w := float(cfg["side_w_px"])
-	var gap := float(cfg["gap_px"])
 	var top := frame.position.y + margin
 	var cx := frame.position.x + frame.size.x * 0.5
-	var inner_h := h - pad * 2.0
-	var knob_w := (float(cfg["knob_r_px"]) * 2.0 + float(cfg["knob_gap_px"])) if knobs and match_mode else 0.0   # a radio knob at each end
-	var total_w := (dial_w + (side_w + gap) * 2.0 if match_mode else dial_w) + pad * 2.0 + knob_w * 2.0
-	var panel := Rect2(cx - total_w * 0.5, top, total_w, h)
+	var panel := Rect2(cx - dial_w * 0.5 - pad, top, dial_w + pad * 2.0, h)
 	var dial_top := float(cfg["dial_top_px"])   # the dial window starts below the panel's top decoration (the German stencil bar)
 	var dial := Rect2(cx - dial_w * 0.5, top + dial_top, dial_w, h - 2.0 * dial_top)   # the same margin above (clear of the decoration) and below
-	var left := Rect2(dial.position.x - gap - side_w, top + pad, side_w, inner_h)
-	var right := Rect2(dial.end.x + gap, top + pad, side_w, inner_h)
-	return {"panel": panel, "dial": dial, "left": left, "right": right, "knob_l": Vector2(panel.position.x + knob_w * 0.5 + pad * 0.5, top + h * 0.5),
-			"knob_r": Vector2(panel.end.x - knob_w * 0.5 - pad * 0.5, top + h * 0.5), "knobs": knob_w > 0.0, "depot_y": top + h + float((cfg["depot"] as Dictionary)["gap_px"])}
+	var left := Rect2()
+	var right := Rect2()
+	var left_panel := Rect2()
+	var right_panel := Rect2()
+	var knob_w := (float(cfg["knob_r_px"]) * 2.0 + float(cfg["knob_gap_px"])) if knobs and hq_mode else 0.0   # a radio knob at each plate's outer end
+	var knob_l := Vector2.ZERO
+	var knob_r := Vector2.ZERO
+	if hq_mode:
+		var hq_h := float(cfg["hq_h_px"])
+		var plate_w := side_w + pad * 2.0 + knob_w
+		left_panel = Rect2(frame.position.x + margin, top, plate_w, hq_h)
+		right_panel = Rect2(frame.end.x - margin - plate_w, top, plate_w, hq_h)
+		left = Rect2(left_panel.position.x + pad + knob_w, top + pad, side_w, hq_h - pad * 2.0)
+		right = Rect2(right_panel.position.x + pad, top + pad, side_w, hq_h - pad * 2.0)
+		knob_l = Vector2(left_panel.position.x + knob_w * 0.5 + pad * 0.5, top + hq_h * 0.5)
+		knob_r = Vector2(right_panel.end.x - knob_w * 0.5 - pad * 0.5, top + hq_h * 0.5)
+	return {"panel": panel, "dial": dial, "left": left, "right": right, "left_panel": left_panel, "right_panel": right_panel, "knob_l": knob_l, "knob_r": knob_r,
+			"knobs": knob_w > 0.0, "depot_y": top + h + float((cfg["depot"] as Dictionary)["gap_px"])}
+
+
+## The plates of a laid-out strip an edge arrow keeps clear of: the clock plate, with [param hq_mode] the two HQ plates and the row of [param depot_count] depot markers
+## under the clock ([param lay] = [method compute_layout]).
+static func keepouts(cfg: Dictionary, lay: Dictionary, hq_mode: bool, depot_count: int) -> Array[Rect2]:
+	var out: Array[Rect2] = [lay["panel"]]
+	if hq_mode:
+		out.append(lay["left_panel"])
+		out.append(lay["right_panel"])
+		if depot_count > 0:
+			var d: Dictionary = cfg["depot"]
+			var w := float(d["spacing_px"]) * float(depot_count - 1) + float(d["size_px"]) + 4.0
+			var cx := (lay["panel"] as Rect2).get_center().x
+			out.append(Rect2(cx - w * 0.5, float(lay["depot_y"]) - 2.0, w, float(d["size_px"]) + 4.0))
+	return out
 
 
 func _relayout() -> void:
 	if _cfg.is_empty():
 		return
-	var match_mode := _hq_mode()
-	_lay = compute_layout(_cfg, frame, float(layout_data["frame"]["margin_px"]), match_mode, bool(skin.decor("knobs")))
-	for key: String in ["panel", "dial", "left", "right"]:   # every plate and bar on whole screen pixels
+	_lay = compute_layout(_cfg, frame, float(layout_data["frame"]["margin_px"]), _hq_mode(), bool(skin.decor("knobs")))
+	for key: String in ["panel", "dial", "left", "right", "left_panel", "right_panel"]:   # every plate and bar on whole screen pixels
 		_lay[key] = UiPixels.snap_rect(_lay[key], px_scale)
 	_lay["depot_y"] = UiPixels.snap(float(_lay["depot_y"]), px_scale)
 
@@ -154,6 +179,9 @@ func _draw_static(c: CanvasItem) -> void:
 	if _lay.is_empty() or not visible:
 		return
 	box(c, "panel", _lay["panel"])
+	if _hq_mode():
+		box(c, "panel", _lay["left_panel"])
+		box(c, "panel", _lay["right_panel"])
 	box(c, "dial", _lay["dial"])
 	if bool(skin.decor("dial_scale")):   # a real dial face: a scale of ticks along the top of the window and a needle
 		var d: Rect2 = _lay["dial"]

@@ -144,7 +144,7 @@ func test_the_balkenkreuz_arm_ends_are_black_between_white_side_bars_and_mirror_
 
 
 func test_the_emblem_plate_is_an_odd_square_on_whole_pixels_at_every_scale() -> void:
-	var lay := TankCluster.compute_layout(_layout["cluster"], 4, true, true)
+	var lay := TankCluster.compute_layout(_layout["cluster"], Rect2(0, 0, 1920, 1080), 24.0, 4, true, true)
 	var em: Rect2 = lay["emblem"]
 	assert_almost_eq(em.size.x, em.size.y, 1e-6, "a square plate in the layout")
 	for s in SCALES:

@@ -79,15 +79,15 @@ func test_the_stats_line_shows_the_numbers_of_tank_stats() -> void:
 	assert_eq(c._mag_text, "", "a one-shot gun shows no magazine count")
 
 
-func test_the_stats_line_sits_under_the_hp_bar_inside_the_panel() -> void:
+func test_the_stats_line_sits_under_the_hp_bar_inside_the_dock() -> void:
 	for n in [0, 4, 6]:
-		var lay := TankCluster.compute_layout(_layout["cluster"], n, true, n > 0)
-		var panel := Rect2(Vector2.ZERO, lay["size"])
+		var lay := TankCluster.compute_layout(_layout["cluster"], Rect2(0, 0, 1920, 1080), 24.0, n, true, n > 0)
 		var stats: Rect2 = lay["stats"]
 		var hp: Rect2 = lay["hp"]
-		assert_true(panel.encloses(stats), "%d slots: the stats row is inside the panel" % n)
+		assert_true((lay["dock"] as Rect2).encloses(stats), "%d slots: the stats row is inside the dock" % n)
 		assert_gte(stats.position.y, hp.end.y, "%d slots: under the HP bar" % n)
 		assert_eq(stats.position.x, hp.position.x, "%d slots: starts at the HP bar's left edge" % n)
+		assert_gte(stats.position.y, (lay["info"] as Rect2).end.y, "%d slots: under the info row" % n)
 		for r: Rect2 in [lay["q"], lay["e"]] + lay["items"]:
 			assert_false(stats.intersects(r), "%d slots: clear of the tiles" % n)
 
@@ -134,25 +134,26 @@ func test_the_stats_line_fits_under_the_hp_bar_in_every_theme_and_never_below_th
 		assert_gte(c._stat_size, int(_layout["cluster"]["stats"]["min_size"]), theme_id)
 
 
-# --- gold in the cluster ---------------------------------------------------------------------------------------------------
+# --- gold in the tab ---------------------------------------------------------------------------------------------------------
 
-func test_gold_sits_under_the_items_and_clear_of_everything_at_the_three_resolutions() -> void:
+func test_gold_and_tank_xp_sit_in_the_tab_on_the_dock_and_clear_of_everything_at_the_three_resolutions() -> void:
 	for canvas in [Vector2(1920, 1080), Vector2(2560, 1440), Vector2(2580, 1080)]:   # 1080p, 1440p, 3440x1440 (a 2580x1080 canvas)
 		for theme_id in ["map_table", "faction_german", "faction_allied"]:
 			var c := _cluster(_match(), _skin(theme_id), canvas)
 			var lay: Dictionary = c._lay
 			var gold: Rect2 = lay["gold"]
-			var panel := Rect2(Vector2.ZERO, lay["size"])
+			var xp: Rect2 = lay["xp"]
 			var where := "%s %s" % [canvas, theme_id]
-			assert_true(gold.has_area(), where + ": a match has a gold slot")
-			assert_true(panel.encloses(gold), where + ": inside the panel")
-			assert_false(gold.intersects(lay["stats"]), where + ": clear of the stats")
+			assert_true(gold.has_area() and xp.has_area(), where + ": a match has a gold cell and an XP cell")
+			assert_false(gold.intersects(xp), where + ": two cells")
+			assert_eq(gold.end.y, (lay["dock"] as Rect2).position.y - float(_layout["cluster"]["tab"]["gap_px"]), where + ": the tab stands on the dock's top edge")
+			assert_false((lay["tab"] as Rect2).intersects(lay["dock"]), where + ": clear of the dock")
 			for r: Rect2 in [lay["q"], lay["e"]] + lay["items"]:
-				assert_false(gold.intersects(r), where + ": clear of the tiles")
-			assert_gte(gold.position.x, (lay["e"] as Rect2).end.x, where + ": right of Q / E")
+				assert_false((lay["tab"] as Rect2).intersects(r), where + ": clear of the tiles")
 			var frame := HudFrame.rect_for(canvas, "frame", HudFrame.aspect_of(_layout))
-			assert_true(frame.encloses(c.panel_rect()), where + ": the panel is inside the HUD frame")
-	assert_false((TankCluster.compute_layout(_layout["cluster"], 4, false, false)["gold"] as Rect2).has_area(), "no gold slot without gold (duel)")
+			for r: Rect2 in c.keepout_rects():
+				assert_true(frame.encloses(r), where + ": every plate is inside the HUD frame")
+	assert_false((TankCluster.compute_layout(_layout["cluster"], Rect2(0, 0, 1920, 1080), 24.0, 4, false, false)["gold"] as Rect2).has_area(), "no gold cell without gold (duel)")
 
 
 func test_the_gold_line_follows_the_gold_and_the_gain_lines_and_the_bounty_is_alt_only() -> void:
@@ -189,17 +190,17 @@ func test_no_gold_slot_and_no_gain_lines_without_an_economy() -> void:
 	assert_true(c._lines.is_empty())
 
 
-func test_the_pick_slot_is_reserved_in_the_header_clear_of_the_crew_text_and_the_shell_kind() -> void:
+func test_the_pick_slot_is_reserved_in_the_info_row_clear_of_the_crew_text_and_the_shell_kind() -> void:
 	for n in [0, 4, 6]:
-		var lay := TankCluster.compute_layout(_layout["cluster"], n, true, true)
+		var lay := TankCluster.compute_layout(_layout["cluster"], Rect2(0, 0, 1920, 1080), 24.0, n, true, true)
 		var pick: Rect2 = lay["pick"]
 		assert_true(pick.has_area())
 		assert_false(pick.intersects(lay["ammo"]), "%d slots: clear of the shell kind" % n)
 		assert_false(pick.intersects(lay["crew"]), "%d slots: clear of the crew text" % n)
-		assert_lt(pick.end.y, (lay["hp"] as Rect2).position.y, "%d slots: in the header, over the HP bar" % n)
-		assert_gt((lay["crew"] as Rect2).size.x, 100.0, "the crew text keeps a usable width")
+		assert_true((lay["info"] as Rect2).encloses(pick), "%d slots: in the info row under the HP bar" % n)
+		assert_gt((lay["crew"] as Rect2).size.x, 90.0, "the crew text keeps a usable width")
 	var c := _cluster(_match(), _skin())
-	assert_eq(c.pick_slot_rect().position, c.panel_rect().position + (c._lay["pick"] as Rect2).position, "canvas coordinates")
+	assert_eq(c.pick_slot_rect(), c._lay["pick"], "canvas coordinates")
 
 
 # --- B201: the ability names ---------------------------------------------------------------------------------------------
@@ -207,7 +208,7 @@ func test_the_pick_slot_is_reserved_in_the_header_clear_of_the_crew_text_and_the
 func test_every_ability_name_fits_its_tile_at_a_readable_size_in_every_theme() -> void:
 	var ab: Dictionary = _layout["cluster"]["ability"]
 	var floor_px := int(ab["name_min_size"])
-	var room := float(ab["slot_px"]) - 2.0
+	var room := float(ab["cell_w_px"]) - 4.0
 	var q: Array[String] = []
 	var e: Array[String] = []
 	var abilities: Dictionary = _db.abilities()["abilities"]

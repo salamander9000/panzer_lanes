@@ -240,23 +240,25 @@ func test_edge_arrow_place_at_the_exact_border_and_a_blocked_centre() -> void:
 	assert_eq(EdgeArrowPlace.place(centre, Vector2(0, 1), half, [everything] as Array[Rect2], 30.0), Vector2(960, 1036), "nothing free: the edge point")
 
 
-func test_an_enemy_below_you_gets_an_arrow_above_the_cluster_at_both_layouts() -> void:
+func test_an_enemy_below_you_gets_an_arrow_clear_of_the_dock_and_the_strip_at_both_layouts() -> void:
 	var layout := HudFrame.layout()
 	var cfg: Dictionary = layout["cluster"]
 	var edge: Dictionary = _db.view("hud")["edge_arrow"]
 	var clear := float(edge["size_px"]) * 0.6 + float(edge["keepout_pad_px"])
 	for canvas: Vector2 in [Vector2(1920, 1080), Vector2(2580, 1080)]:   # 1920x1080 and a 3440x1440 screen (a 1920 wide frame in the middle)
 		var frame := HudFrame.rect_for(canvas, "frame", HudFrame.aspect_of(layout))
-		var size: Vector2 = TankCluster.compute_layout(cfg, 6, true, true)["size"]
-		var cluster := Rect2(Vector2(frame.position.x + (frame.size.x - size.x) * 0.5, frame.end.y - float(cfg["baseline_px"]) - size.y), size)
-		var strip: Rect2 = TopStrip.compute_layout(layout["strip"], frame, float(layout["frame"]["margin_px"]), true)["panel"]
-		var keep: Array[Rect2] = [cluster, strip]
+		var margin := float(layout["frame"]["margin_px"])
+		var keep: Array[Rect2] = []
+		keep.append_array(TankCluster.compute_layout(cfg, frame, margin, 6, true, true)["rects"])
+		var strip := TopStrip.compute_layout(layout["strip"], frame, margin, true)
+		keep.append_array(TopStrip.keepouts(layout["strip"], strip, true, 4))
 		var centre := canvas * 0.5
 		var half := centre - Vector2(float(edge["margin_px"]), float(edge["margin_px"]))
-		for dir: Vector2 in [Vector2(0, 1), Vector2(0.2, 1), Vector2(-0.3, 1), Vector2(0, -1), Vector2(0.1, -1)]:   # below (the cluster) and above (the strip)
+		for dir: Vector2 in [Vector2(0, 1), Vector2(0.2, 1), Vector2(-0.3, 1), Vector2(-1, 0.6), Vector2(-1, 0.3), Vector2(0, -1), Vector2(0.1, -1), Vector2(-1, -0.4), Vector2(1, -0.3)]:   # below (the dock), left (the rail), above (the strip)
 			var pos := EdgeArrowPlace.place(centre, dir, half, keep, clear)
 			var box := Rect2(pos - Vector2(clear, clear), Vector2(clear, clear) * 2.0)
-			assert_false(cluster.intersects(box) or strip.intersects(box), "%s %s: the arrow at %s is clear of the cluster %s and the strip %s" % [canvas, dir, pos, cluster, strip])
+			for r in keep:
+				assert_false(r.intersects(box), "%s %s: the arrow at %s is clear of %s" % [canvas, dir, pos, r])
 			assert_almost_eq((pos - centre).normalized().dot(dir.normalized()), 1.0, 1e-4, "still on its own ray")
 
 

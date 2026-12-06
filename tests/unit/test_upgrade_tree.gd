@@ -656,13 +656,12 @@ func test_the_cluster_shows_the_tank_xp_and_the_round_name() -> void:
 	parent.add_child(c)
 	c.bind(m, 0)
 	c.tick(0.1)
-	assert_true(c._tank_xp_text.begins_with("TANK") and c._tank_xp_text.contains("45"), "floored, never more than the tank has: %s" % c._tank_xp_text)
-	var pick: Rect2 = c._lay["pick"]
-	assert_lte(c.text_w("label", c._tank_xp_text, int(_hud["ability_ui"]["round_label"]["min_size"])), pick.size.x, "fits the pick slot at its smallest size")
+	assert_eq(c._tank_xp, 45, "floored, never more than the tank has")
+	assert_true((c._lay["xp"] as Rect2).has_area(), "in the tab's XP cell")
 	var redraws := c.redraws
 	_fund(m, 46.0, 1000)
 	c.tick(0.1)
-	assert_true(c._tank_xp_text.contains("46"))
+	assert_eq(c._tank_xp, 46)
 	assert_eq(c.redraws, redraws + 1, "a change of the XP is one redraw")
 	_do(m, "buy_upgrade", "ammo", "ap_tungsten")
 	c.tick(0.1)
@@ -686,7 +685,7 @@ func test_no_tank_xp_readout_when_the_data_has_no_xp_costs() -> void:
 	parent.add_child(c)
 	c.bind(m, 0)
 	c.tick(0.1)
-	assert_eq(c._tank_xp_text, "")
+	assert_eq(c._tank_xp, -1, "no XP cost in the data: no readout")
 
 
 # --- the live data -------------------------------------------------------------------------------------------------------------------
@@ -731,15 +730,14 @@ func test_the_tank_xp_readout_shows_four_digits() -> void:
 	c.setup(_hud, {"Q": "Q", "E": "E"}, ["1", "2", "3", "4"], _layout, _skin())
 	parent.add_child(c)
 	c.bind(m, 0)
-	var min_px := int(_hud["ability_ui"]["round_label"]["min_size"])
-	var pick: Rect2 = c._lay["pick"]
+	var cell: Rect2 = c._lay["xp"]
+	var tb: Dictionary = c._cfg["tab"]
 	for xp in [7.0, 150.0, 1500.0, 9999.0]:
 		_fund(m, xp, 100)
 		c.tick(0.1)
-		assert_true(c._tank_xp_text.contains(str(int(xp))), "%s shows its whole number: %s" % [xp, c._tank_xp_text])
-		assert_lte(c.text_w("label", c._tank_xp_text, min_px), pick.size.x, "%s fits the slot at the smallest size" % xp)
-		var fit: Array = c._fit_round(c._tank_xp_text, pick.size.x, int(c._cfg["label_size"]))
-		assert_eq(str(fit[0]), c._tank_xp_text, "%s is drawn whole, not cut" % xp)
+		assert_eq(c._tank_xp, int(xp), "%s shows its whole number" % xp)
+		var w := c.text_w("numbers", str(c._tank_xp), int(tb["num_size"])) + 6.0 + c.text_w("label", str(tb["xp_label"]), int(tb["xp_label_size"]))
+		assert_lte(w, cell.size.x - 8.0, "%s and its XP label fit the cell with a margin" % xp)
 
 
 func test_a_long_round_name_falls_back_to_a_shorter_form_by_the_rule() -> void:
@@ -762,7 +760,7 @@ func test_a_long_round_name_falls_back_to_a_shorter_form_by_the_rule() -> void:
 	c.tick(0.1)
 	var cands: Array[String] = c._ammo_cands
 	assert_eq(c._fit_candidates(cands, 1000.0, 15)[0], "TUNGSTEN ROUNDS (HOLLOW CORE)", "a wide box: the whole name")
-	var mid := c.text_w("label", "TUNGSTEN ROUNDS", 11) + 2.0
+	var mid := c.text_w("label", "TUNGSTEN ROUNDS", int(_hud["ability_ui"]["round_label"]["min_size"])) + 2.0
 	assert_eq(c._fit_candidates(cands, mid, 15)[0], "TUNGSTEN ROUNDS", "the name up to the bracket")
 	assert_eq(c._fit_candidates(cands, 30.0, 15)[0], "AP", "then the kind, never a cut word")
 	var heat := EconomyTestUtil.snapshot_db()

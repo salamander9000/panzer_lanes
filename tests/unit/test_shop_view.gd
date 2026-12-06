@@ -283,10 +283,10 @@ func test_a_click_on_a_cluster_item_slot_queues_that_item_use() -> void:
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
-	click.position = cluster.panel_rect().position + slots[2].get_center()
+	click.position = slots[2].get_center()
 	cluster._gui_input(click)
 	assert_eq(duel._player._item_queue, [2], "slot 3 was queued for the next command")
-	click.position = cluster.panel_rect().position + (cluster._lay["q"] as Rect2).get_center()
+	click.position = (cluster._lay["q"] as Rect2).get_center()
 	cluster._gui_input(click)
 	assert_eq(duel._player._item_queue, [2], "a click on a Q / E tile uses no item")
 

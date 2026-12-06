@@ -14,7 +14,7 @@
       "label": "Map table / radio",
       "fonts": {
         "body": {"cap": 0.7, "file": "res://assets/fonts/specialelite/SpecialElite-Regular.ttf"},
-        "numbers": {"cap": 0.81, "file": "res://assets/fonts/oswald/Oswald-Variable.ttf", "weight": 500},
+        "numbers": {"cap": 0.81, "file": "res://assets/fonts/oswald/Oswald-Variable.ttf", "weight": 500, "line_trim_px": 2},
         "label": {"cap": 0.81, "file": "res://assets/fonts/oswald/Oswald-Variable.ttf", "weight": 500, "spacing_px": 2},
         "accent": {"cap": 0.7, "file": "res://assets/fonts/specialelite/SpecialElite-Regular.ttf"},
         "marker": {"cap": 0.7, "file": "res://assets/fonts/permanentmarker/PermanentMarker-Regular.ttf"}
@@ -89,7 +89,7 @@
       "label": "German: panzer grey",
       "fonts": {
         "body": {"cap": 0.81, "file": "res://assets/fonts/oswald/Oswald-Variable.ttf", "weight": 400, "line_trim_px": 3},
-        "numbers": {"cap": 0.81, "file": "res://assets/fonts/oswald/Oswald-Variable.ttf", "weight": 500},
+        "numbers": {"cap": 0.81, "file": "res://assets/fonts/oswald/Oswald-Variable.ttf", "weight": 500, "line_trim_px": 2},
         "label": {"cap": 0.72, "file": "res://assets/fonts/allertastencil/AllertaStencil-Regular.ttf", "spacing_px": 2},
         "accent": {"cap": 0.72, "file": "res://assets/fonts/allertastencil/AllertaStencil-Regular.ttf", "spacing_px": 2},
         "marker": {"cap": 0.72, "file": "res://assets/fonts/allertastencil/AllertaStencil-Regular.ttf", "spacing_px": 2}
@@ -165,7 +165,7 @@
       "label": "Allied: olive drab",
       "fonts": {
         "body": {"cap": 0.81, "file": "res://assets/fonts/oswald/Oswald-Variable.ttf", "weight": 400, "line_trim_px": 3},
-        "numbers": {"cap": 0.81, "file": "res://assets/fonts/oswald/Oswald-Variable.ttf", "weight": 500},
+        "numbers": {"cap": 0.81, "file": "res://assets/fonts/oswald/Oswald-Variable.ttf", "weight": 500, "line_trim_px": 2},
         "label": {"cap": 0.7, "file": "res://assets/fonts/stardosstencil/StardosStencil-Bold.ttf", "spacing_px": 2},
         "accent": {"cap": 0.7, "file": "res://assets/fonts/stardosstencil/StardosStencil-Bold.ttf", "spacing_px": 2},
         "marker": {"cap": 0.7, "file": "res://assets/fonts/stardosstencil/StardosStencil-Bold.ttf", "spacing_px": 2}

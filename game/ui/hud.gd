@@ -135,6 +135,7 @@ func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary, ability_keys: 
 	_blind.setup(hud_cfg)
 	add_child(_blind)   # behind this control's own drawing (show_behind_parent)
 	_cluster.setup(hud_cfg, ability_keys, item_keys)
+	_cluster.db = db
 	_cluster.slot_clicked.connect(func(i: int) -> void: item_slot_clicked.emit(i))
 	add_child(_cluster)
 	_cluster.crew_key = crew_menu_key
@@ -508,7 +509,7 @@ func readout_wanted() -> bool:
 func _process(delta: float) -> void:
 	_blind.visible = active and _match != null
 	crew_menu.visible = active and not menu_open and _match != null
-	crew_menu.place_above(_cluster.panel_rect())
+	crew_menu.place_above(_cluster.crew_anchor(float((_cfg["crew_menu"] as Dictionary)["width_px"])))
 	_slot.visible = active
 	_update_respawn()
 	_feed.visible = active and _match != null and not menu_open   # the Esc panel would cut its left part (the Alt panel is already off while a menu is open)
@@ -1243,15 +1244,18 @@ func _draw_tank_markers() -> void:
 		draw_rect(rect, m["color"])
 
 
-## The HUD panels an edge arrow keeps clear of (canvas px): the tank cluster, the minimap and the top strip. Empty rects (a part not laid out yet) are left out.
+## The HUD panels an edge arrow keeps clear of (canvas px): the own-tank plates (dock, tab, Q / E, item rail), the minimap and the top strip's plates (the two HQ
+## plates, the clock plate and the depot row). Empty rects (a part not laid out yet) are left out.
 func hud_keepouts() -> Array[Rect2]:
-	var out: Array[Rect2] = []
-	out.append(_cluster.panel_rect())
-	out.append(_minimap_rect)
+	var out: Array[Rect2] = _cluster.keepout_rects()
+	if _minimap_rect.has_area():
+		out.append(_minimap_rect)
 	if _match != null:
 		var layout := HudFrame.layout()
 		var frame := HudFrame.rect_for(_view_size(), HudSkin.shared().width, HudFrame.aspect_of(layout))
-		out.append(TopStrip.compute_layout(layout["strip"], frame, float(layout["frame"]["margin_px"]), _match.state.match_mode)["panel"])
+		var hq := _match.state.match_mode and not (_match.state.match_rules != null and _match.state.match_rules.skirmish)
+		var lay := TopStrip.compute_layout(layout["strip"], frame, float(layout["frame"]["margin_px"]), hq)
+		out.append_array(TopStrip.keepouts(layout["strip"], lay, hq, _match.state.depots.size()))
 	return out
 
 

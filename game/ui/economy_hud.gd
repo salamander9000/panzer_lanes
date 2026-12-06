@@ -1,7 +1,7 @@
 class_name EconomyHud
 extends HudPart
 ## The gold side of the match HUD that is not the cluster's (ADR 0048: the gold counter, its gain line and the bounty moved into the
-## [TankCluster]; the top-left panel is gone): "+N" popups for wave gold floating up from where the unit died, the "B: Shop" hint while
+## [TankCluster]; the top-left panel is gone): "+N" popups for wave gold floating up from where the unit died, the "B: Shop" hint (a slip right of the dock's tab) while
 ## your living tank is inside the shop radius, and the toasts of the sim's refusals (`shop_refused`, `item_refused`, `item_ended`) and of
 ## a sold tank, "Now driving ..." after a bought / switched tank and an upgrade of your tank becoming affordable ([signal toast_requested]; step 2b sends them to the [MessageSlot]). Reads the sim state and events only ([Economy],
 ## [Shop]); the texts and popup rules are `hud.json` `economy`, the hint's place `hud_layout.json` `economy`. Redraws when the hint
@@ -160,7 +160,8 @@ func _draw() -> void:
 		var text := (str(h["text"]) % _shop_key).to_upper()
 		var fs := int(_lcfg["hint_size"])
 		var w := text_w("accent", text, fs) + 32.0
-		var r := Rect2(frame.position.x + (frame.size.x - w) * 0.5, frame.end.y - float(_lcfg["hint_from_bottom_px"]), w, float(fs) + 12.0)
+		var hint := (TankCluster.compute_layout(layout_data["cluster"], frame, float(layout_data["frame"]["margin_px"]), 0, false, true)["hint"] as Rect2)
+		var r := Rect2(hint.position.x, hint.get_center().y - (float(fs) + 12.0) * 0.5, w, float(fs) + 12.0)   # right of the dock's tab, on its row
 		box(self, "slip", r)
 		put(self, "accent", Vector2(r.position.x, r.position.y + 6.0 + float(fs) * 0.82), text, fs, skin.color("slip_text"),
 				HORIZONTAL_ALIGNMENT_CENTER, w)

@@ -798,3 +798,42 @@ ADR 0058: the shop is a drawer on the right edge ([progression as built](progres
   released over the drawer still releases the trigger. The wheel over the drawer scrolls it (no zoom).
 - Opening the shop with the virtual cursor warps the OS pointer to where the reticle was (as every menu did); closing it captures again from the pointer's position and the leash pulls the cursor back
   inside the circle. In the **third-person camera (F2)** the pointer is free and visible (the arrow) while the drawer is open, a click on the world fires along the view, and the pointer does not turn the view.
+
+### Dock HUD (shop-redesign, 2026-12-06)
+
+[ADR 0058](../decisions/0058-match-ui-side-drawer-shop-dock-hud.md) (David's pick: direction B of the [step 1 mockups](../concepts/shop_redesign_2026-12-06/README.md)): the match HUD is a **corner dock**.
+The bottom centre is free; the own-tank plates sit at the bottom left of the HUD frame (`hud/width`: the 16:9 band by default, the screen edges as an option, unchanged), the minimap at the
+bottom right where it was. Code: [`TankCluster`](../../game/ui/tank_cluster.gd) (pure geometry `compute_layout`, canvas px), [`TopStrip`](../../game/ui/top_strip.gd), numbers in
+`data/view/hud_layout.json` (`cluster`, `strip`, `economy`, `message`, `pause`), `hud.json` (`ability_ui.round_label`, `shop.drawer.bottom_px`), `minimap.json` (`max_px`). Tests: `test_dock_hud`,
+`test_hud_layout`, `test_hud_round2_cluster`, `test_readability_hud`.
+
+**Layout at 1920x1080** (margin 24 from the frame, the same 24 above the bottom):
+
+| Plate | Where | What |
+|---|---|---|
+| Dock | bottom left, 440 x 102 | faction emblem (40 px) with the tank's short name under it; right of it the HP bar (30 px high, the number inside, a divider every 100 HP like the bars over the tanks), an info row (crew level and XP, the crew-pick marker "+2 [C]", shell kind and magazine "7/10"), the own stats row (F S R PEN DMG BNC km/h); the crew XP is the 2 px line on the dock's top edge |
+| Tab | on the dock's top edge, 252 x 34 | gold (coin, number, newest gain "+10 depot") and tank XP ("45 XP") as two number cells; the "B: Shop" hint slip stands right of it on the same row; the Alt-only bounty slip above that |
+| Q / E | right of the dock, 172 x 80 | two 60 px tiles with the key badge, each ability's name (14 px) under its tile; the status icons, the DEPLOY / AMBUSH tag and the refusal flash stand above this block |
+| Item rail | left edge, above the tab, 60 x 368 | six slots top down (60 x 58): key badge top left, short name (up to two lines, 14 px), the count "x2" as its own badge top right, level pips bottom right, cooldown drain with seconds, ON / PASSIVE tags as before |
+| HQ plates | the two top corners, 286 x 56 | own HQ left, enemy HQ right: label, HP number, the HP bar (as the old strip's side blocks) |
+| Clock plate | top centre, 200 x 76 | clock and "Next wave m:ss" (kills target in a skirmish); the depot markers in a row under it; the message slot under that (`message.top_px` 146) |
+| Minimap, feed | bottom right | the minimap box at `max_px` 280 (was 300); the event feed and the Alt panel stand above it as before |
+
+**Area** (plates, % of a 1080p screen): dock 2.16, tab 0.41, Q / E 0.66, item rail 1.06 = **4.31 %** against today's bottom cluster 5.70 % (76 %); the mockup's B was 3.04 % with 11-12 px
+text, the 14 px floor costs the difference. A duel without an economy has the dock and Q / E only (2.8 %).
+
+**What moved**: the cluster's single bottom-centre plate is split into dock / tab / Q-E / rail; the items left the plate for a column on the left edge; gold left the strip under the items for the
+tab; **tank XP** left the header pick slot for the tab (formats "TANK XP 45" -> "45 XP"); the **top strip** (one 743 px plate) is three plates: HQ plates in the corners and the clock alone
+(`wave_text` stays "Next wave"); the "B: Shop" hint left the bottom centre for the tab's row; the crew menu (C) opens above the tab row, right of the rail; the shop drawer now runs down to
+`bottom_px` 12; the pause menu's bottom safe band shrank (`pause.safe_bottom_px` 205 -> 60: the bottom centre is free).
+**What was dropped**: the header texts "HP" (on the bar) and "ITEMS"; the full-width header row (its content moved into the info row); the emblem gap data; **item names were not shortened**
+to four letters (the existing `short_names` stay, wrapped to two lines in the narrower Oswald numbers font so the 14 px floor holds). The B mockup's thin reload bar under the HP bar was **not added** (the ring at the reticle stays the one reload cue).
+**Unchanged on purpose**: aim, reticle, reload ring, cursor readout, aim dot, leash ring; **Alt** (the plates over the tanks, the readout at the reticle and the Alt panel with its crew list and item bonuses,
+the compact item-bonus block is piece (c)); the Q / E ability names stay on screen (the mockup hid them behind Alt).
+
+**Text floor**: nothing a player must read is under **14 px at the 1080 base** (`test_every_text_of_the_hud_is_at_least_14_px_at_the_1080_base` reads every size from the data): stats row 15 -> 14,
+ability names 14 (label font, then the condensed numbers font), item names 14, key badges 15 (was 13), count badge 15, strip sub line 14 (was 11), `round_label.min_size` 14 (was 11). The stat labels
+(F S R PEN ...) and the item names are drawn in the condensed Oswald numbers font (faction themes' stencil label font is ~35 % wider); the numbers font got `line_trim_px` 2 so two-line item names fit.
+
+**Edge arrows** keep clear of every plate: `Hud.hud_keepouts` = the dock, tab, Q / E, rail (`TankCluster.keepout_rects`), the minimap, the clock plate, both HQ plates and the depot row
+(`TopStrip.keepouts`); tested at 1920x1080 and a 3440x1440 frame, arrows from the left edge included (the rail).

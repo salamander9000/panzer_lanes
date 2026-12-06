@@ -141,7 +141,7 @@ func test_minimap_draws_the_match_and_hides_unseen_enemies() -> void:
 	var sight := SightView.new(0, 0)
 	sight.refresh(m.state)
 	mm.bind(m, 0, sight)
-	assert_eq(mm.custom_minimum_size, MapMath.minimap_size(Vector2(900, 600), float(_db.view("minimap")["max_px"])) + Vector2(1, 1) * maxf(float(_db.view("minimap")["pad_px"]), HudSkin.shared().panel("map_frame").content_margin_left) * 2.0)
+	assert_eq(mm.custom_minimum_size, (MapMath.minimap_size(Vector2(900, 600), float(_db.view("minimap")["max_px"])) + Vector2(1, 1) * maxf(float(_db.view("minimap")["pad_px"]), HudSkin.shared().panel("map_frame").content_margin_left) * 2.0).ceil(), "a whole number of pixels each way")
 	var own_px := mm.to_px(m.state.tanks[0].pos)
 	assert_gt(own_px.x, 0.0)
 	assert_lt(own_px.x, mm.size.x)

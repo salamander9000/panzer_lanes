@@ -76,36 +76,41 @@ func test_a_part_follows_the_width_setting_without_a_redraw_per_frame() -> void:
 
 # --- the cluster layout ----------------------------------------------------------------------------------------------------
 
+const _FRAME := Rect2(0, 0, 1920, 1080)
+
+
 func test_cluster_fits_zero_to_six_item_slots_without_overlapping_q_and_e() -> void:
 	var cfg: Dictionary = _layout["cluster"]
 	for n in range(0, int(cfg["items"]["max_slots"]) + 1):
-		var lay := TankCluster.compute_layout(cfg, n)
-		var size: Vector2 = lay["size"]
-		var panel := Rect2(Vector2.ZERO, size)
-		var rects: Array[Rect2] = [lay["hp"], lay["q"], lay["e"]]
-		rects.append_array(lay["items"])
+		var lay := TankCluster.compute_layout(cfg, _FRAME, 24.0, n, true, n > 0)
+		var rects: Array[Rect2] = [lay["dock"], lay["qe"]]
+		if n > 0:
+			rects.append(lay["tab"])
+			rects.append(lay["rail"])
 		for i in rects.size():
-			assert_true(panel.encloses(rects[i]), "%d slots: rect %d inside the panel" % [n, i])
+			assert_true(_FRAME.encloses(rects[i]), "%d slots: plate %d inside the frame" % [n, i])
 			for j in range(i + 1, rects.size()):
-				assert_false(rects[i].intersects(rects[j]), "%d slots: rect %d and %d do not overlap" % [n, i, j])
+				assert_false(rects[i].intersects(rects[j]), "%d slots: plate %d and %d do not overlap" % [n, i, j])
 		var items: Array[Rect2] = lay["items"]
 		assert_eq(items.size(), n)
-		if n > 0:
-			assert_true(items[0].position.x > (lay["e"] as Rect2).end.x, "items start right of E")
-			assert_true(items[n - 1].end.x < size.x, "the last slot is inside the right padding")
+		for k in n:
+			assert_true((lay["rail"] as Rect2).encloses(items[k]), "slot %d is on the rail" % k)
+			if k > 0:
+				assert_true(items[k].position.y > items[k - 1].end.y, "the rail runs top down, no overlap")
 		assert_true((lay["q"] as Rect2).end.x < (lay["e"] as Rect2).position.x, "Q left of E")
-		assert_true((lay["hp"] as Rect2).end.x < (lay["q"] as Rect2).position.x, "HP bar left of Q")
+		assert_true((lay["dock"] as Rect2).end.x < (lay["q"] as Rect2).position.x, "the dock is left of Q")
+		assert_true((lay["hp"] as Rect2).intersects(lay["stats"]) == false and (lay["hp"] as Rect2).intersects(lay["info"]) == false, "HP bar, info row and stats row stack")
 
 
-func test_cluster_with_six_slots_fits_the_16_9_frame_with_room_to_spare() -> void:
-	var lay := TankCluster.compute_layout(_layout["cluster"], 6)
-	var size: Vector2 = lay["size"]
-	assert_true(size.x < 1920.0 * 0.6, "the cluster stays under 60 %% of the frame width (is %d px)" % size.x)
-	assert_true(size.y < 160.0, "the stats strip adds one row to the panel (is %d px)" % size.y)
+func test_cluster_with_six_slots_stays_a_corner_dock() -> void:
+	var lay := TankCluster.compute_layout(_layout["cluster"], _FRAME, 24.0, 6, true, true)
+	var all := (lay["dock"] as Rect2).merge(lay["qe"]).merge(lay["tab"]).merge(lay["rail"])
+	assert_true(all.end.x < 1920.0 * 0.4, "the whole own-tank HUD stays in the left 40 %% of the frame (ends at %d)" % all.end.x)
+	assert_true(all.position.x >= 24.0, "inside the frame margin")
 
 
 func test_cluster_slot_at_hits_only_slots() -> void:
-	var lay := TankCluster.compute_layout(_layout["cluster"], 4)
+	var lay := TankCluster.compute_layout(_layout["cluster"], _FRAME, 24.0, 4, false, true)
 	var items: Array[Rect2] = lay["items"]
 	assert_eq(TankCluster.slot_at(items[2].get_center(), items), 2)
 	assert_eq(TankCluster.slot_at((lay["q"] as Rect2).get_center(), items), -1)
@@ -325,7 +330,7 @@ func test_cluster_slot_count_follows_the_inventory() -> void:
 	var c := _cluster(_match())
 	var own_slots: int = _match().state.tanks[0].econ.slot_item.size()
 	assert_eq((c._lay["items"] as Array).size(), own_slots)
-	assert_true(c.panel_rect().size.x > 300.0)
+	assert_true(c.panel_rect().size.x > 300.0, "the dock")
 	c.free()
 	var duel := _cluster(_match(false))
 	assert_eq((duel._lay["items"] as Array).size(), 0, "no economy, no item section")
@@ -377,10 +382,9 @@ func test_item_slot_label_uses_the_short_name_of_the_base_item() -> void:
 func test_item_slot_labels_fit_two_lines_below_the_key_badge_in_every_skin() -> void:   # B289
 	var it: Dictionary = _layout["cluster"]["items"]
 	var short: Dictionary = it["short_names"]
-	var room := float(it["slot_px"]) - 4.0   # the width the label is wrapped to (TankCluster._draw_item)
-	var line_h := float(it["name_size"]) + 2.0
+	var room := float(it["w_px"]) - 4.0   # the width the label is wrapped to (TankCluster._draw_item)
 	var badge_bottom := float(_layout["cluster"]["badge"]["size_px"]) + float(_layout["cluster"]["badge"]["dy_px"])
-	var first_top := float(it["slot_px"]) * float(it["name_y_frac"]) - float(it["name_size"])
+	var first_top := float(it["h_px"]) * float(it["name_y_frac"]) - float(it["name_size"]) * 0.75   # the first line's cap top
 	assert_gte(first_top, badge_bottom, "the first line starts under the key badge (the S of Sandbags was hidden by it)")
 	var items: Dictionary = _db.items()["items"]
 	var names: Array = []
@@ -390,11 +394,13 @@ func test_item_slot_labels_fit_two_lines_below_the_key_badge_in_every_skin() -> 
 	for theme_id in ["faction_german", "faction_allied", "map_table"]:
 		var skin := _skin()
 		skin.force_theme(theme_id)
-		var font := skin.font("body")
+		var font := skin.font("numbers")   # the slot names are drawn in the numbers font (the typewriter body font of the map table is too wide for 14 px)
 		for text: String in names:
 			var size := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, room, int(it["name_size"]))
 			assert_lte(size.x, room, "%s: '%s' is not wider than the slot" % [theme_id, text])
-			assert_lte(size.y, line_h * 2.0, "%s: '%s' wraps to at most two lines" % [theme_id, text])
+			var lh := font.get_height(int(it["name_size"]))
+			assert_lte(size.y, lh * 2.0 + 0.5, "%s: '%s' wraps to at most two lines" % [theme_id, text])
+			assert_lte(float(it["h_px"]) * float(it["name_y_frac"]) + lh + 3.0, float(it["h_px"]), "%s: the second line stays on the slot" % theme_id)
 			for word: String in text.split(" "):
 				assert_lte(font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(it["name_size"])).x, room, "%s: the word '%s' fits" % [theme_id, word])
 	assert_eq(short["reinforced_hull"], "Hull HP", "says which stat it is")
@@ -425,10 +431,10 @@ func test_the_dead_tank_keeps_its_items_and_abilities_dimmed() -> void:   # B287
 
 
 func test_the_state_tag_sits_on_the_cluster_panel_not_over_the_world() -> void:   # B305
-	var panel := Rect2(700, 900, 520, 140)
+	var panel := Rect2(454, 975, 180, 80)   # the Q / E block
 	var tag := TankCluster.tag_rect(panel, Vector2(160, 26), 2.0)
 	assert_eq(tag.end.y, panel.position.y - 2.0, "stands on the panel's top edge, nothing between")
-	assert_almost_eq(tag.get_center().x, panel.get_center().x, 0.001, "centred on the panel")
+	assert_almost_eq(tag.get_center().x, panel.get_center().x, 0.001, "centred on the block")
 	assert_false(tag.intersects(panel), "does not cover the panel")
 	assert_true(_layout["cluster"]["ambush"].has("pad_x_px"), "its padding is data")
 
@@ -503,7 +509,9 @@ func test_top_strip_without_a_match_shows_only_a_score() -> void:
 	assert_true(strip.visible, "a score alone shows the dial")
 	var lay := TopStrip.compute_layout(_layout["strip"], Rect2(0, 0, 1920, 1080), 24.0, false)
 	var full := TopStrip.compute_layout(_layout["strip"], Rect2(0, 0, 1920, 1080), 24.0, true)
-	assert_true((lay["panel"] as Rect2).size.x < (full["panel"] as Rect2).size.x, "the dial-only panel is narrower")
+	assert_false((lay["left_panel"] as Rect2).has_area() or (lay["right_panel"] as Rect2).has_area(), "no HQ plates without a lane match")
+	assert_true((full["left_panel"] as Rect2).has_area() and (full["right_panel"] as Rect2).has_area(), "a lane match: both HQ plates")
+	assert_eq((lay["panel"] as Rect2), (full["panel"] as Rect2), "the clock plate is the same alone and with the HQ plates")
 	assert_eq((full["panel"] as Rect2).get_center().x, 960.0, "centred on the frame")
 	strip.free()
 
@@ -512,9 +520,13 @@ func test_strip_layout_sits_inside_the_frame_in_every_mode() -> void:
 	for canvas: Vector2 in [Vector2(1920, 1080), Vector2(2580, 1080)]:
 		var fr := HudFrame.rect_for(canvas, "frame", HudFrame.aspect_of(_layout))
 		var lay := TopStrip.compute_layout(_layout["strip"], fr, float(_layout["frame"]["margin_px"]), true)
-		assert_true(fr.encloses(lay["panel"]), "the strip is inside the frame on %s" % canvas)
-		assert_false((lay["left"] as Rect2).intersects(lay["dial"]))
-		assert_false((lay["right"] as Rect2).intersects(lay["dial"]))
+		for key: String in ["panel", "left_panel", "right_panel"]:
+			assert_true(fr.encloses(lay[key]), "%s is inside the frame on %s" % [key, canvas])
+		assert_true((lay["left_panel"] as Rect2).encloses(lay["left"]) and (lay["right_panel"] as Rect2).encloses(lay["right"]), "the HQ blocks sit on their plates")
+		assert_false((lay["left_panel"] as Rect2).intersects(lay["panel"]), "the left HQ plate clears the clock plate")
+		assert_false((lay["right_panel"] as Rect2).intersects(lay["panel"]), "the right HQ plate clears the clock plate")
+		assert_eq((lay["left_panel"] as Rect2).position.x, fr.position.x + float(_layout["frame"]["margin_px"]), "in the top left corner")
+		assert_eq((lay["right_panel"] as Rect2).end.x, fr.end.x - float(_layout["frame"]["margin_px"]), "in the top right corner")
 
 
 func test_minimap_redraws_only_when_the_sim_tick_moved() -> void:
@@ -624,12 +636,12 @@ func test_the_dial_window_starts_below_the_panel_decoration_in_every_theme() -> 
 	assert_true(panel.encloses(lay["dial"]))
 
 
-func test_radio_knobs_widen_the_strip_panel_and_stay_inside_it() -> void:
+func test_radio_knobs_widen_the_hq_plates_and_stay_inside_them() -> void:
 	var plain := TopStrip.compute_layout(_layout["strip"], Rect2(0, 0, 1920, 1080), 24.0, true, false)
 	var knobs := TopStrip.compute_layout(_layout["strip"], Rect2(0, 0, 1920, 1080), 24.0, true, true)
-	assert_gt((knobs["panel"] as Rect2).size.x, (plain["panel"] as Rect2).size.x)
-	assert_true((knobs["panel"] as Rect2).has_point(knobs["knob_l"]))
-	assert_true((knobs["panel"] as Rect2).has_point(knobs["knob_r"]))
+	assert_gt((knobs["left_panel"] as Rect2).size.x, (plain["left_panel"] as Rect2).size.x)
+	assert_true((knobs["left_panel"] as Rect2).has_point(knobs["knob_l"]))
+	assert_true((knobs["right_panel"] as Rect2).has_point(knobs["knob_r"]))
 	assert_false((knobs["left"] as Rect2).has_point(knobs["knob_l"]), "a knob does not sit on the HQ block")
 
 
@@ -648,15 +660,17 @@ func test_only_the_themes_that_want_them_have_knobs_a_dial_scale_and_an_emblem()
 
 # --- touch-up after the final re-shoot ------------------------------------------------------------------------------------------------
 
-func test_the_emblem_sits_inside_the_cluster_panel_and_never_overlaps_the_hp_bar() -> void:
+func test_the_emblem_sits_inside_the_dock_and_never_overlaps_the_hp_bar_or_the_name() -> void:
 	for n in [0, 4, 6]:
-		var lay := TankCluster.compute_layout(_layout["cluster"], n, true)
-		var panel := Rect2(Vector2.ZERO, lay["size"])
+		var lay := TankCluster.compute_layout(_layout["cluster"], _FRAME, 24.0, n, true, n > 0)
 		var emblem: Rect2 = lay["emblem"]
-		assert_true(panel.encloses(emblem), "%d slots: the emblem is inside the panel" % n)
+		assert_true((lay["dock"] as Rect2).encloses(emblem), "%d slots: the emblem is inside the dock" % n)
 		assert_false(emblem.intersects(lay["hp"]), "%d slots: clear of the HP bar" % n)
-	assert_false((TankCluster.compute_layout(_layout["cluster"], 4)["emblem"] as Rect2).has_area(), "no emblem plate without an emblem")
-	assert_gt((TankCluster.compute_layout(_layout["cluster"], 4, true)["size"] as Vector2).x, (TankCluster.compute_layout(_layout["cluster"], 4)["size"] as Vector2).x)
+		assert_false(emblem.intersects(lay["name"]), "%d slots: the name is under it" % n)
+		assert_true((lay["dock"] as Rect2).encloses(lay["name"]), "%d slots: the name is inside the dock" % n)
+	var plain := TankCluster.compute_layout(_layout["cluster"], _FRAME, 24.0, 4)
+	assert_false((plain["emblem"] as Rect2).has_area(), "no emblem plate without an emblem")
+	assert_true((plain["dock"] as Rect2).encloses(plain["name"]), "the name stays")
 
 
 func test_both_ability_names_use_one_size_and_one_font() -> void:
