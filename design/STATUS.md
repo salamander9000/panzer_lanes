@@ -226,7 +226,7 @@ Other sessions of David work in parallel:
   bake at a time (`flock /tmp/opencode/pl-bake.lock ...`); never loosen a timing test because of load.
 - **Stray processes and scratch worktrees:** check `pgrep -af Godot` and `git worktree list` when a task closes.
 - **Numbering:** BUGS ids, ADR numbers and APPROVALS ids collide when tasks run in parallel; take the next free
-  number on `origin/main` at rebase. Next free now: ADR 0058, A49, B318.
+  number on `origin/main` at rebase. Next free now: ADR 0059, A49, B318.
 - **Check the critics on history** (one wanted a flared Balkenkreuz; the WW2 vehicle cross has straight arms).
 - **Doc-only commits** by the lead agent happen in `/data/panzer_lanes` on `main` with explicit paths; David's
   decisions go into an ADR or amendment at once.
