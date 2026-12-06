@@ -139,6 +139,7 @@ var _depot_seen: Dictionary = {}      # depot id -> [owner, progress] last given
 var _econ_hud: EconomyHud = EconomyHud.new()   # match mode: wave-gold popups, shop hint, tier notice, shop toasts (the gold counter is in the cluster)
 var _shop: ShopPanel = ShopPanel.new()         # match mode: the HQ shop (B)
 var _tank_arg: String = ""                     # --tank=: the player's family in stock configuration
+var _loadout_player_arg: Dictionary = {}       # --loadout-player=, applied after --tank= ([method MatchPick.apply_cli_player])
 var _open_shop_arg: int = -1                   # --open-shop[=tab]: open the shop after the start (screenshots)
 var _open_crew_arg: int = 0                    # --open-crew-menu[=levels]: grant XP and open the crew menu after the start (screenshots)
 var _forward: ForwardMarker = null   # the chevron ahead of the own tank's nose, a child of its hull_root
@@ -292,8 +293,8 @@ func _ready() -> void:
 	if "--fps-overlay" in OS.get_cmdline_user_args():
 		_fps_overlay.set_on(true)
 	if autostart:
-		if _tank_arg != "" and _match_mode:   # the start panel's setup puts a match back on a tier 0 tank: `--tank=` (a higher tier, e.g. brummbaer) wins for this run
-			MatchPick.set_stock_tank(_db, settings.player, _tank_arg)
+		if _tank_arg != "" and _match_mode:   # the start panel's setup puts a match back on a tier 0 tank: `--tank=` (a higher tier, e.g. brummbaer) wins for this run, with its `--loadout-player=` (B302)
+			MatchPick.apply_cli_player(_db, settings.player, _tank_arg, _loadout_player_arg)
 		_start_match()
 	else:
 		_show_start_panel()
@@ -441,14 +442,11 @@ func _parse_args() -> bool:
 			_cam.zoom = clampf(float(arg.substr(7)), 0.0, 1.0)
 		elif arg.begins_with("--camera="):
 			_cam.mode = CameraRig.Mode.THIRD_PERSON if arg.substr(9).begins_with("t") else CameraRig.Mode.FOLLOW
-	for pair: Array in [[settings.player, loadout_player_arg, "--loadout-player"], [settings.bot, loadout_target_arg, "--loadout-target"]]:
-		var arg_loadout: Dictionary = pair[1]
-		if not arg_loadout.is_empty():
-			for problem in SandboxSettings.set_loadout_arg(_db, pair[0], arg_loadout):
-				_cli_problems.append("%s: %s" % [pair[2], problem])
-	if _tank_arg != "":
-		if not MatchPick.set_stock_tank(_db, settings.player, _tank_arg):
-			_cli_problems.append("unknown tank '%s'" % _tank_arg)
+	_loadout_player_arg = loadout_player_arg
+	_cli_problems.append_array(MatchPick.apply_cli_player(_db, settings.player, _tank_arg, loadout_player_arg))   # `--tank=` first, then the loadout over it (B302)
+	if not loadout_target_arg.is_empty():
+		for problem in SandboxSettings.set_loadout_arg(_db, settings.bot, loadout_target_arg):
+			_cli_problems.append("--loadout-target: %s" % problem)
 	return autostart
 
 

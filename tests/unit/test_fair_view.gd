@@ -65,6 +65,60 @@ func test_enemy_out_of_sight_is_not_drawn_in_sight_is_and_a_wreck_always_is() ->
 	assert_false(duel._views[1].visible, "a wreck that expired is gone")
 
 
+func _brace(duel: Node, t: TankState, ticks: int) -> void:
+	var st: MatchState = duel._match.state
+	t.statuses.append(StatusState.make("brace", st.tick, st.tick + ticks, t.id, "brace"))
+	Abilities.refresh_mods(st)
+
+
+func test_a_braced_enemy_shows_a_tag_only_while_seen_and_braced_b297() -> void:
+	var duel := await _duel()
+	var st: MatchState = duel._match.state
+	var enemy: TankState = st.tanks[1]
+	_move_enemy(duel, Vector2(0, 0))   # in sight, on screen
+	assert_eq(duel._hud.braced_tags().size(), 0, "not braced: no tag")
+	_brace(duel, enemy, 120)   # 4 s
+	assert_gt(enemy.mods.ricochet_add, 0.0, "the status gives the points the bots read")
+	var tags: Array[Dictionary] = duel._hud.braced_tags()
+	assert_eq(tags.size(), 1)
+	assert_eq(tags[0]["id"], 1)
+	assert_almost_eq(float(tags[0]["left_s"]), 4.0, 0.05, "the status time left")
+	var bar: Vector2 = duel._cam.screen_of(duel._hud._tank_top(enemy, float(_db.view("hud")["hp_bar"]["above_m"])))
+	assert_lt(float((tags[0]["screen"] as Vector2).y), bar.y, "above the HP bar")
+	var blind := AbilityInfo.blind_info(st, enemy)
+	assert_false(blind["on"])
+	enemy.statuses.append(StatusState.make("blinded", st.tick, st.tick + 90, 0, "blind"))
+	var lifted: Array[Dictionary] = duel._hud.braced_tags()
+	assert_lt(float((lifted[0]["screen"] as Vector2).y), float((tags[0]["screen"] as Vector2).y), "one line higher while the BLINDED tag stands under it")
+	enemy.statuses.pop_back()
+	_move_enemy(duel, Vector2(0, -60))   # out of sight: braced all the same, but the player sees nothing
+	assert_eq(duel._hud.braced_tags().size(), 0, "an unseen enemy shows nothing")
+	_move_enemy(duel, Vector2(0, 0))
+	assert_eq(duel._hud.braced_tags().size(), 1)
+	enemy.statuses.clear()
+	Abilities.refresh_mods(st)
+	assert_eq(duel._hud.braced_tags().size(), 0, "gone with the status")
+	enemy.alive = false
+	_brace(duel, enemy, 120)
+	assert_eq(duel._hud.braced_tags().size(), 0, "a wreck is not braced")
+
+
+func test_brace_info_reads_the_tanks_own_state() -> void:
+	var duel := await _duel()
+	var st: MatchState = duel._match.state
+	var t: TankState = st.tanks[1]
+	assert_false(AbilityInfo.brace_info(st, t)["on"])
+	_brace(duel, t, 60)
+	var info := AbilityInfo.brace_info(st, t)
+	assert_true(info["on"])
+	assert_almost_eq(float(info["left_s"]), 2.0, 0.05)
+	t.statuses.clear()
+	t.mods.ricochet_add = 0.1   # points from no brace status: shown, without a time
+	assert_eq(AbilityInfo.brace_info(st, t)["left_s"], -1.0)
+	t.alive = false
+	assert_false(AbilityInfo.brace_info(st, t)["on"])
+
+
 func test_armour_outline_ignores_enemies_out_of_sight() -> void:
 	var duel := await _duel()
 	var hidden := ViewUtil.color(_db.view("hud")["outline"]["hidden_color"])

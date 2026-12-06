@@ -319,9 +319,8 @@ func _poll() -> void:
 	_pending_text = (str(_ui["crew"]["pending_format"]) % [waiting, crew_key]).to_upper() if waiting > 0 else ""
 	_tank_xp_text = _tank_xp_label(state, own)
 	_poll_gold(state, own)
-	if not _alive:
-		return
-	_poll_stats(own)
+	if _alive:
+		_poll_stats(own)   # the stats row and the HP bar are not drawn while dead; the abilities and the items stay (dimmed, B287)
 	var slots: Array[String] = ["Q", "E"]
 	for i in 2:
 		var info := AbilityInfo.slot_info(state, own, slots[i])
@@ -558,11 +557,15 @@ func _draw() -> void:
 	if _alive:
 		_draw_stats()
 		_draw_hp()
-		for i in 2:
-			_draw_ability(i, _lay["q" if i == 0 else "e"])
-		var items: Array[Rect2] = _lay["items"]
-		for k in _inv.size():
-			_draw_item(k, items[k])
+	for i in 2:
+		_draw_ability(i, _lay["q" if i == 0 else "e"])
+	var items: Array[Rect2] = _lay["items"]
+	for k in _inv.size():
+		_draw_item(k, items[k])
+	if not _alive:   # B287: what the tank carries stays visible during the respawn countdown, under a dark veil
+		var veil := faded(skin.color("ink"), float(_cfg["dead_alpha"]))
+		for r: Rect2 in [_lay["q"], _lay["e"]] + items:
+			draw_rect(r.grow(-1.0), veil)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _alive:
 		_draw_status_row()
@@ -661,14 +664,13 @@ func _draw_header() -> void:
 		put(self, "label", Vector2(ammo_r.position.x, hy), str(fit[0]), int(fit[1]), skin.color("text_dim"), HORIZONTAL_ALIGNMENT_RIGHT, mag_room)
 	else:
 		put(self, "label", Vector2(ammo_r.position.x, hy), str(fit[0]), int(fit[1]), skin.color("text"), HORIZONTAL_ALIGNMENT_RIGHT, ammo_r.size.x)
-	if _alive:
-		for i in 2:
-			var r: Rect2 = _lay["q" if i == 0 else "e"]
-			var nw := text_w(_name_role[i], _names[i], _name_size[i])   # (fitted to the tile's width: never wider than the tile)
-			put(self, _name_role[i], Vector2(UiPixels.centred_x(r.get_center().x, nw, px_scale), hy), _names[i], _name_size[i], skin.color("text_dim"))
-		if _slots > 0:
-			var items: Array[Rect2] = _lay["items"]
-			put(self, "label", Vector2(items[0].position.x, hy), str(_cfg["items_label"]), ls, skin.color("text_dim"))
+	for i in 2:   # the ability names and the ITEMS label stay while dead too (B287)
+		var r: Rect2 = _lay["q" if i == 0 else "e"]
+		var nw := text_w(_name_role[i], _names[i], _name_size[i])   # (fitted to the tile's width: never wider than the tile)
+		put(self, _name_role[i], Vector2(UiPixels.centred_x(r.get_center().x, nw, px_scale), hy), _names[i], _name_size[i], skin.color("text_dim"))
+	if _slots > 0:
+		var items: Array[Rect2] = _lay["items"]
+		put(self, "label", Vector2(items[0].position.x, hy), str(_cfg["items_label"]), ls, skin.color("text_dim"))
 
 
 ## The first of [param cands] (longest first) that fits [param room] px at some size down to `round_label.min_size`, drawn as large as it goes; when none
@@ -827,7 +829,8 @@ func _draw_item(k: int, r: Rect2) -> void:
 	var empty := str(e["item"]) == ""
 	if not empty:
 		var name_s := int(it["name_size"])
-		draw_multiline_string(skin.font("body"), Vector2(r.position.x + 2.0, r.position.y + r.size.y * 0.42), slot_label(e, it["short_names"]),
+		# the label starts below the key badge (a baseline at `name_y_frac` of the slot): up to two lines, wrapped at the spaces
+		draw_multiline_string(skin.font("body"), Vector2(r.position.x + 2.0, r.position.y + r.size.y * float(it["name_y_frac"])), slot_label(e, it["short_names"]),
 				HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 4.0, name_s, 2, skin.color("text"))
 		for n in int(e["level"]) - 1:   # a level 2 / 3 stat item: one pip per level above the first, in the slot's top right corner
 			var pip := float(it["pip_px"])
@@ -858,13 +861,34 @@ func _draw_item(k: int, r: Rect2) -> void:
 	_badge(r, str(_item_keys[k]) if k < _item_keys.size() else "")
 
 
-## Status icons centred above the panel (circle, glyph, a ring for the time left, seconds under), the ambush label above them, the refusal flash above its slot.
+## Where the state tag of [param size] stands: centred on the top edge of [param panel], [param gap] above it (B305: on the cluster, not over the world).
+static func tag_rect(panel: Rect2, size: Vector2, gap: float) -> Rect2:
+	return Rect2(panel.position.x + (panel.size.x - size.x) * 0.5, panel.position.y - size.y - gap, size.x, size.y)
+
+
+## The state tag of the tank (DEPLOYING / DEPLOYED / PACKING UP, AMBUSH, B305): a small slip plate on the panel's top edge, centred (the hint's style: accent
+## font on the slip), so it reads as part of the cluster and never as a label of the world under it (a depot ring's name). Returns its height (0 = none).
+func _draw_tag() -> float:
+	if _ambush_text == "":
+		return 0.0
+	var amb: Dictionary = _cfg["ambush"]
+	var fs := int(amb["size"])
+	var w := text_w("accent", _ambush_text, fs) + 2.0 * float(amb["pad_x_px"])
+	var h := float(fs) + 2.0 * float(amb["pad_y_px"])
+	var r := tag_rect(Rect2(_panel_pos, _lay["size"]), Vector2(w, h), float(amb["gap_px"]))
+	box(self, "slip", r)
+	put_centred(self, "accent", r, _ambush_text, fs, skin.color("slip_text"))
+	return h + float(amb["gap_px"])
+
+
+## Status icons centred above the panel (circle, glyph, a ring for the time left, seconds under), the state tag between them and the panel ([method _draw_tag]), the refusal flash above its slot.
 func _draw_status_row() -> void:
 	var row: Dictionary = _cfg["status_row"]
 	var sz: Vector2 = _lay["size"]
 	var d := float(row["icon_px"])
 	var gap := float(row["gap_px"])
-	var top := _panel_pos.y - float(row["above_px"])
+	var tag_h := _draw_tag()   # the DEPLOYED / AMBUSH tab sits on the panel's top edge; the icons stand above it
+	var top := _panel_pos.y - float(row["above_px"]) - (tag_h + float(row["font_size"]) if tag_h > 0.0 else 0.0)   # (the seconds under an icon clear the tag)
 	var n := _status.size()
 	var cy := top - d * 0.5
 	if n > 0:
@@ -888,11 +912,6 @@ func _draw_status_row() -> void:
 				put_halo(self, "numbers", Vector2(c.x + d * 0.3, c.y - d * 0.3), "x%d" % int(ic["charges"]), fs, skin.color("text"),
 						HORIZONTAL_ALIGNMENT_LEFT, -1.0, 3)
 			x += d + gap
-		cy -= d * 0.5 + float(fs) + 4.0
-	if _ambush_text != "":
-		var amb: Dictionary = _cfg["ambush"]
-		put_halo(self, "label", Vector2(_panel_pos.x, cy - float(amb["above_px"])), _ambush_text, int(amb["size"]), skin.color("text"),
-				HORIZONTAL_ALIGNMENT_CENTER, sz.x, 3)
 	for slot: String in _flash:
 		var f: Dictionary = _flash[slot]
 		var r: Rect2 = _lay["q" if slot == "Q" else "e"]

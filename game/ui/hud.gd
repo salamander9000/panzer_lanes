@@ -52,6 +52,7 @@ var _spread_at_ms: int = 0         # ... and when (wall clock; view only)
 var _spread_key: Array = []        # what _spread was sampled for: tick, aim point, turret, bloom
 var _aim_rows: PackedStringArray = PackedStringArray()   # the readout rows at the reticle (pen, damage, bounce; "" = an empty slot); all "" = no target
 var _aim_text_color: Color = Color.WHITE
+var _off_bearing: bool = false     # B303: a ground-aimed gun (deployed) whose barrel does not point at the aim point yet: reticle and landing mark are grey
 var _aim_key: Vector4i = Vector4i(-1, 0, 0, 0)   # what _aim_rows was built for (result index, percent, damage, bounce percent): rebuilt only on a change
 var _aim_text_w: float = 0.0       # the width of the readout block (the worst-case row width while rows show, 0 = none): the range text sits right of it
 var _rows_w: float = -1.0          # SpreadPreview.rows_width of the data (measured once, -1 = not yet)
@@ -127,6 +128,7 @@ func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary, ability_keys: 
 	_cfg = hud_cfg
 	_tank_cfg = tank_cfg
 	threat_cue_on = bool((hud_cfg["threat_cue"] as Dictionary)["default_on"])
+	HudSkin.shared().changed.connect(_on_skin_changed)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_blind.setup(hud_cfg)
@@ -152,6 +154,14 @@ func setup(db: DataDB, hud_cfg: Dictionary, tank_cfg: Dictionary, ability_keys: 
 	_threat.setup(hud_cfg)
 	_threat.show_behind_parent = true
 	add_child(_threat)
+
+
+## A theme or width switch changes the shared fonts in place: the cached text widths (the readout block, the range text, the magazine count) are measured again.
+func _on_skin_changed() -> void:
+	_rows_w = -1.0
+	_aim_key = Vector4i(-2, 0, 0, 0)   # no real key: the rows and their width are rebuilt on the next frame
+	_range_text_size = 0
+	_mag_key = -1
 
 
 ## Binds the HUD to a new match.
@@ -549,12 +559,14 @@ func _draw() -> void:
 	if bot_debug:   # the bot's seat and role over its tank (the F3 overlay); the HP bars and Alt plates carry no name tags
 		_draw_name_tags()
 	_draw_blinded_tags()
+	_draw_braced_tags()
 	_draw_edge_arrows()
 	_draw_hit_directions()
 	_draw_hit_markers()
 	_aim_target = -1
 	_aimed_next_kind = ""
 	_aimed_next_id = -1
+	_off_bearing = own.alive and not gun_bears(own)
 	if own.alive and not menu_open:
 		_draw_aim_line(own)
 		_draw_reticle(own)
@@ -571,6 +583,23 @@ func _draw() -> void:
 ## shot", B283), else the kind in capitals ([method TankStats.round_label]). Reads the sim only.
 func ammo_label(own: TankState) -> String:
 	return TankStats.round_label(own.def.gun, own.mods.prep_ammo)
+
+
+## False while the gun of [param own] is ground-aimed (deployed) and its barrel does not point at the player's aim point yet ([method Turret.bears_on]
+## within `hud.json` `artillery.bear_tol_deg`): the shell flies along the barrel, so a casemate still pivoting its hull would miss (B303). True for every
+## other gun (a normal gun's shot goes where the turret points and the band shows it). View only: the answer is the sim's.
+func gun_bears(own: TankState) -> bool:
+	if _ctrl == null or not own.def.gun.is_ground_aimed():
+		return true
+	return Turret.bears_on(own, _ctrl.aim_point, deg_to_rad(float((_cfg["artillery"] as Dictionary)["bear_tol_deg"])))
+
+
+## [param c] in the off-bearing grey (`artillery.off_bearing_color`; its alpha scales the colour's own) while [member _off_bearing], else unchanged.
+func _bearing_tint(c: Color) -> Color:
+	if not _off_bearing:
+		return c
+	var g := ViewUtil.color((_cfg["artillery"] as Dictionary)["off_bearing_color"])
+	return Color(g.r, g.g, g.b, c.a * g.a)
 
 
 # --- aim line and spread circle (ADR 0020) ---------------------------------------------------------------------
@@ -681,8 +710,9 @@ func _draw_aim_line(own: TankState) -> void:
 			draw_line(end + Vector2(-m, -m), end + Vector2(m, m), bc, lw)
 			draw_line(end + Vector2(-m, m), end + Vector2(m, -m), bc, lw)
 		else:
-			draw_arc(end, float(c["landing_radius_px"]), 0.0, TAU, 24, col, float(c["landing_line_px"]), true)
-			draw_circle(end, float(c["landing_line_px"]), col)
+			var land_col := _bearing_tint(col)
+			draw_arc(end, float(c["landing_radius_px"]), 0.0, TAU, 24, land_col, float(c["landing_line_px"]), true)
+			draw_circle(end, float(c["landing_line_px"]), land_col)
 	if partial:
 		_draw_obstruction(own, path, shift)
 	if own.def.gun.is_ground_aimed():
@@ -705,11 +735,12 @@ func _draw_artillery(own: TankState, pv: Dictionary, shift: Vector3) -> void:
 	var sp: Dictionary = _cfg["spread_circle"]
 	var scatter := gun.landing_radius_m(float(pv["aim_distance_m"]))
 	if scatter > 0.0:
-		_draw_ground_ring(land, scatter, int(sp["segments"]), ViewUtil.color(sp["color"]), float(sp["width_px"]), ViewUtil.color(sp["fill_color"]), false)
+		_draw_ground_ring(land, scatter, int(sp["segments"]), _bearing_tint(ViewUtil.color(sp["color"])), float(sp["width_px"]),
+				_bearing_tint(ViewUtil.color(sp["fill_color"])), false)
 	if gun.splash_radius_m > 0.0:
 		var sr: Dictionary = a["splash"]
-		_draw_ground_ring(land, gun.splash_radius_m, int(sr["segments"]), ViewUtil.color(sr["color"]), float(sr["width_px"]),
-				ViewUtil.color(sr["fill_color"]), false)
+		_draw_ground_ring(land, gun.splash_radius_m, int(sr["segments"]), _bearing_tint(ViewUtil.color(sr["color"])), float(sr["width_px"]),
+				_bearing_tint(ViewUtil.color(sr["fill_color"])), false)
 
 
 ## A circle of [param radius] m on the ground round [param centre] (sim plane): outline [param col], filled with [param fill] when that is not
@@ -891,7 +922,7 @@ func _draw_reticle(own: TankState) -> void:
 	if not third_person:
 		dist = (own.muzzle() if ground_aimed else own.pivot()).distance_to(_ctrl.aim_point)
 		in_range = ArtyView.in_reach(dist, gun.min_range_m, gun.max_range_m)   # display only: the range comes from the GunDef
-	var col := ViewUtil.color(r["in_range_color"] if in_range else r["out_range_color"])
+	var col := _bearing_tint(ViewUtil.color(r["in_range_color"] if in_range else r["out_range_color"]))
 	var ring := float(r["ring_radius_px"])
 	var lw := float(r["line_px"])
 	draw_arc(reticle_at, ring, 0.0, TAU, 40, col, lw, true)
@@ -1107,6 +1138,41 @@ func _draw_blinded_tags() -> void:
 	for b in blinded_tags():
 		var text := str(tag["text"])
 		if bool(tag["show_time"]):
+			text += " %.1f" % float(b["left_s"])
+		_text(b["screen"], text, int(tag["font_size"]), ViewUtil.color(tag["color"]), HORIZONTAL_ALIGNMENT_CENTER, 200.0, -1,
+			Color(0, 0, 0, -1), -100.0)
+
+
+## "BRACED" tags `[{id, screen, left_s}]` over the drawn enemies that are braced (B297: Brace gives them a ricochet chance for a few seconds; the Alt plate only
+## shows it as a higher BNC). Same rule as the blinded tags: only enemies that are drawn (seen, on screen); `screen` is the tag anchor (centred baseline) above the
+## HP bar (above the Alt plate while it shows, one line higher while the tank is blinded too). The state is the tank's own ([method AbilityInfo.brace_info]).
+func braced_tags() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _match == null or _cam == null or _sight == null or not _cfg.has("braced_tag"):
+		return out
+	var tag: Dictionary = _cfg["braced_tag"]
+	var bar: Dictionary = _cfg["hp_bar"]
+	for id in enemy_bar_ids():
+		var t := _match.state.tanks[id]
+		var info := AbilityInfo.brace_info(_match.state, t)
+		if not info["on"]:
+			continue
+		var s := _cam.screen_of(_tank_top(t, float(bar["above_m"])))
+		if s != Vector2.INF:
+			var lift := float((_cfg["info_plates"] as Dictionary)["blinded_lift_px"]) if stats_wanted() else float(bar["gap_px"]) + float(bar["height_px"])
+			if AbilityInfo.blind_info(_match.state, t)["on"]:
+				lift += float((_cfg["blinded_tag"] as Dictionary)["font_size"]) + float(tag["stack_gap_px"])
+			out.append({"id": id, "screen": s + Vector2(0.0, -float(tag["offset_px"]) - lift), "left_s": info["left_s"]})
+	return out
+
+
+func _draw_braced_tags() -> void:
+	if not _cfg.has("braced_tag"):
+		return
+	var tag: Dictionary = _cfg["braced_tag"]
+	for b in braced_tags():
+		var text := str(tag["text"])
+		if bool(tag["show_time"]) and float(b["left_s"]) >= 0.0:
 			text += " %.1f" % float(b["left_s"])
 		_text(b["screen"], text, int(tag["font_size"]), ViewUtil.color(tag["color"]), HORIZONTAL_ALIGNMENT_CENTER, 200.0, -1,
 			Color(0, 0, 0, -1), -100.0)

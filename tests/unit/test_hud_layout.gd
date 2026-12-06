@@ -362,8 +362,8 @@ func test_cluster_shows_six_slots_with_stat_items_and_redraws_when_one_changes()
 func test_item_slot_label_uses_the_short_name_of_the_base_item() -> void:
 	var short: Dictionary = _layout["cluster"]["items"]["short_names"]
 	assert_eq(TankCluster.slot_label({"item": "sandbags", "level": 1, "name": "Sandbags"}, short), "Sandbags")
-	assert_eq(TankCluster.slot_label({"item": "spall_liners_3", "level": 3, "name": "Spall liners III"}, short), "Spall", "a level item: the base id's label")
-	assert_eq(TankCluster.slot_label({"item": "tank_hunter_rounds", "level": 1, "name": "Tank hunter's rounds"}, short), "Hunter")
+	assert_eq(TankCluster.slot_label({"item": "spall_liners_3", "level": 3, "name": "Spall liners III"}, short), "Spall liner", "a level item: the base id's label")
+	assert_eq(TankCluster.slot_label({"item": "tank_hunter_rounds", "level": 1, "name": "Tank hunter's rounds"}, short), "Hunter rounds")
 	assert_eq(TankCluster.slot_label({"item": "repair_kit", "level": 0, "name": "Repair kit"}, short), "Repair kit", "no short name: the item's name")
 	var items: Dictionary = _db.items()["items"]
 	for id: String in short:
@@ -372,6 +372,65 @@ func test_item_slot_label_uses_the_short_name_of_the_base_item() -> void:
 		if str(items[id].get("kind", "")) == "stat" and not items[id].has("from"):
 			assert_true(short.has(id), "%s has a short label for its slot" % id)
 	assert_true(int(_layout["cluster"]["items"]["max_slots"]) >= int(_db.items()["slots"]), "the cluster has room for every slot the data gives")
+
+
+func test_item_slot_labels_fit_two_lines_below_the_key_badge_in_every_skin() -> void:   # B289
+	var it: Dictionary = _layout["cluster"]["items"]
+	var short: Dictionary = it["short_names"]
+	var room := float(it["slot_px"]) - 4.0   # the width the label is wrapped to (TankCluster._draw_item)
+	var line_h := float(it["name_size"]) + 2.0
+	var badge_bottom := float(_layout["cluster"]["badge"]["size_px"]) + float(_layout["cluster"]["badge"]["dy_px"])
+	var first_top := float(it["slot_px"]) * float(it["name_y_frac"]) - float(it["name_size"])
+	assert_gte(first_top, badge_bottom, "the first line starts under the key badge (the S of Sandbags was hidden by it)")
+	var items: Dictionary = _db.items()["items"]
+	var names: Array = []
+	for id: String in items:
+		if not items[id].has("from"):   # a level 2 / 3 item shows its base item's label
+			names.append(TankCluster.slot_label({"item": id, "level": 0, "name": str(items[id]["name"])}, short))   # a missing short name = the item's own name
+	for theme_id in ["faction_german", "faction_allied", "map_table"]:
+		var skin := _skin()
+		skin.force_theme(theme_id)
+		var font := skin.font("body")
+		for text: String in names:
+			var size := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, room, int(it["name_size"]))
+			assert_lte(size.x, room, "%s: '%s' is not wider than the slot" % [theme_id, text])
+			assert_lte(size.y, line_h * 2.0, "%s: '%s' wraps to at most two lines" % [theme_id, text])
+			for word: String in text.split(" "):
+				assert_lte(font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(it["name_size"])).x, room, "%s: the word '%s' fits" % [theme_id, word])
+	assert_eq(short["reinforced_hull"], "Hull HP", "says which stat it is")
+
+
+func test_the_dead_tank_keeps_its_items_and_abilities_dimmed() -> void:   # B287
+	var m := _match()
+	_carry(m, 0, "sandbags")
+	_carry(m, 1, "repair_kit")
+	var c := _cluster(m)
+	autofree(c)
+	add_child(c)
+	c.tick(0.1)
+	assert_true(c._alive)
+	var q_id := str(c._info[0]["id"])
+	m.state.tanks[0].alive = false
+	m.state.tanks[0].hp = 0
+	c.tick(0.1)
+	assert_false(c._alive)
+	assert_eq(c._inv[0]["item"], "sandbags", "the items stay shown while dead")
+	assert_eq(c._inv[1]["item"], "repair_kit")
+	assert_eq(str(c._info[0]["id"]), q_id, "and the abilities")
+	assert_ne(q_id, "", "this tank has a Q ability")
+	assert_eq(str(c._info[0]["state"]), AbilityInfo.S_BLOCKED, "refused for being dead: a dimmed tile with no text")
+	assert_gt(float(_layout["cluster"]["dead_alpha"]), 0.0, "the veil has a strength in the data")
+	await get_tree().process_frame   # the draw with a dead tank runs without an error
+	await get_tree().process_frame
+
+
+func test_the_state_tag_sits_on_the_cluster_panel_not_over_the_world() -> void:   # B305
+	var panel := Rect2(700, 900, 520, 140)
+	var tag := TankCluster.tag_rect(panel, Vector2(160, 26), 2.0)
+	assert_eq(tag.end.y, panel.position.y - 2.0, "stands on the panel's top edge, nothing between")
+	assert_almost_eq(tag.get_center().x, panel.get_center().x, 0.001, "centred on the panel")
+	assert_false(tag.intersects(panel), "does not cover the panel")
+	assert_true(_layout["cluster"]["ambush"].has("pad_x_px"), "its padding is data")
 
 
 func test_cluster_hp_and_stats_read_the_modified_tank() -> void:

@@ -28,3 +28,13 @@ static func step(t: TankState, rules: SimRules) -> float:
 	else:
 		t.turret_yaw = SimMath.wrap_angle(before + clampf(SimMath.angle_diff(before, bearing), -max_step, max_step))
 	return absf(SimMath.angle_diff(before, t.turret_yaw))
+
+
+## True when the gun of [param t] points at [param aim_point] within [param tol_rad]: the angle between the turret yaw and the bearing from the
+## pivot to the point (the line [method step] turns towards). A casemate whose hull is still pivoting, or a point beyond its arc, does not bear;
+## the shell flies along the turret yaw, so this is what a ground-aimed shot needs to land at the aim point (B303). Pure; a point on the pivot bears.
+static func bears_on(t: TankState, aim_point: Vector2, tol_rad: float) -> bool:
+	var to_aim := aim_point - t.pivot()
+	if to_aim.length_squared() <= AIM_EPS:
+		return true
+	return absf(SimMath.angle_diff(t.turret_yaw, SimMath.heading_of(to_aim))) <= tol_rad

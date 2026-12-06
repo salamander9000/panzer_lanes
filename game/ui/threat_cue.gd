@@ -28,8 +28,9 @@ static func bears_on(shooter: TankState, target: TankState, tol_rad: float) -> b
 	return absf(SimMath.dir(shooter.turret_yaw).angle_to(to)) <= tol_rad + half
 
 
-## `{face, verdict}` what the gun of [param shooter] would do to the face of [param target]'s hull it would hit from where it stands now:
-## [constant PEN] / [constant PARTIAL] / [constant NONE]; `face` front / side / rear.
+## `{face, verdict, bounce}` what the gun of [param shooter] would do to the face of [param target]'s hull it would hit from where it stands now:
+## [constant PEN] / [constant PARTIAL] / [constant NONE]; `face` front / side / rear; `bounce` the chance (0..1, [method Armour.expected_per_face]'s
+## `ricochet_chance` of that face: the target's class, items and Brace) that the shell bounces off it (B296).
 static func verdict_for(shooter: TankState, target: TankState, rules: ArmourRules) -> Dictionary:
 	var per_face: Dictionary = Armour.expected_per_face(shooter.def.gun, shooter.pivot(), target, rules)["hull"]
 	var face := "front"
@@ -40,10 +41,16 @@ static func verdict_for(shooter: TankState, target: TankState, rules: ArmourRule
 			best = float(e["h"])
 			face = f
 	var result: String = per_face[face]["result"]
-	return {"face": face, "verdict": PEN if result == "pen" else (PARTIAL if result == "partial" else NONE)}
+	return {"face": face, "verdict": PEN if result == "pen" else (PARTIAL if result == "partial" else NONE),
+			"bounce": float(per_face[face].get("ricochet_chance", 0.0))}
 
 
-## The threats on [param own] now: `[{id, verdict, face, dist}]` for every enemy in [param seen] (ids from [SightView]; any other enemy is
+## The `N %` text beside a chevron: [param chance] (0..1) in whole percent by [param format] (`threat_cue.bounce_format`), "" when it rounds to 0 (nothing is shown).
+static func bounce_text(chance: float, format: String) -> String:
+	var pct := clampi(roundi(chance * 100.0), 0, 100)
+	return format % pct if pct > 0 else ""
+
+## The threats on [param own] now: `[{id, verdict, face, dist, bounce}]` for every enemy in [param seen] (ids from [SightView]; any other enemy is
 ## never read) that bears on it (see the class doc), in id order. Empty while [param own] is dead. [param cull] (the HUD's
 ## [PreviewCull]) cuts the map down to the obstacles near each ray; null = the full map. [param cfg] = `hud.json` `threat_cue`.
 static func evaluate(match: Match, own: TankState, seen: Array[int], cull: PreviewCull, cfg: Dictionary) -> Array[Dictionary]:
@@ -66,7 +73,7 @@ static func evaluate(match: Match, own: TankState, seen: Array[int], cull: Previ
 		if bool(ShotPreview.preview(v, e, own.pos, match.rules)["path_blocked"]):
 			continue
 		var vd := verdict_for(e, own, match.rules.armour)
-		out.append({"id": id, "verdict": vd["verdict"], "face": vd["face"], "dist": dist})
+		out.append({"id": id, "verdict": vd["verdict"], "face": vd["face"], "dist": dist, "bounce": vd["bounce"]})
 	return out
 
 

@@ -126,6 +126,99 @@ func test_the_plate_key_changes_with_the_chance() -> void:
 	assert_ne(str(_plate(m, 1)["key"]), k1)
 
 
+# --- armour outline, threat cue, sandbox readout (B296) -------------------------------------------------------------------
+
+func _outline(m: Match) -> ArmourOutline:
+	var view: TankView = autofree(TankView.new())
+	add_child(view)
+	var own := m.state.tanks[0]
+	view.setup(own.def, _real.view("world")["tank"], own.def.side, true, 75.0)
+	var o: ArmourOutline = autofree(ArmourOutline.new())
+	add_child(o)
+	o.setup(own.def, _hud["outline"], view)
+	return o
+
+
+func test_the_outline_label_shows_the_chance_of_the_enemy_that_sets_the_front_colour() -> void:
+	var m := _match({"medium": 0.2})
+	var o := _outline(m)
+	var label: Label3D = o._bounce_label
+	assert_false(label.visible, "nothing before the first refresh")
+	o.refresh(m, m.state.tanks[0], [1] as Array[int])
+	var per: Dictionary = Armour.expected_per_face(m.state.tanks[1].def.gun, m.state.tanks[1].pivot(), m.state.tanks[0], m.rules.armour)["hull"]["front"]
+	var want := roundi(float(per["ricochet_chance"]) * 100.0)
+	assert_eq(want, 14, "pen 140 against the 100 mm front: 0.20 x 100 / 140")
+	assert_eq(o.bounce_percent, 14)
+	assert_true(label.visible)
+	assert_eq(label.text, "14 %")
+	m.state.tanks[0].mods.ricochet_add = 0.1   # Brace: the label follows the sim's number
+	o.refresh(m, m.state.tanks[0], [1] as Array[int])
+	assert_eq(label.text, "21 %", "0.30 x 100 / 140")
+
+
+func test_the_outline_label_is_absent_without_a_chance_an_enemy_or_a_live_tank() -> void:
+	var off := _match({})
+	var o := _outline(off)
+	o.refresh(off, off.state.tanks[0], [1] as Array[int])
+	assert_false(o._bounce_label.visible, "data without the chance: the outline looks as before")
+	assert_eq(o.bounce_percent, 0)
+	var m := _match({"medium": 0.2})
+	var o2 := _outline(m)
+	o2.refresh(m, m.state.tanks[0], [] as Array[int])
+	assert_false(o2._bounce_label.visible, "no enemy in sight: no prediction")
+	o2.refresh(m, m.state.tanks[0], [1] as Array[int])
+	assert_true(o2._bounce_label.visible)
+	m.state.tanks[0].alive = false
+	o2.refresh(m, m.state.tanks[0], [1] as Array[int])
+	assert_false(o2._bounce_label.visible, "dead: all hidden")
+	m.state.tanks[0].alive = true
+	m.state.tanks[0].heading = deg_to_rad(90.0)   # side on: a side hit has no chance
+	o2.refresh(m, m.state.tanks[0], [1] as Array[int])
+	assert_false(o2._bounce_label.visible, "only the front has a chance")
+
+
+func test_bounce_text_rounds_and_hides_zero() -> void:
+	assert_eq(ArmourOutline.bounce_text(0.14, "%d %%"), "14 %")
+	assert_eq(ArmourOutline.bounce_text(0.004, "%d %%"), "", "rounds to 0: nothing")
+	assert_eq(ArmourOutline.bounce_text(0.005, "%d %%"), "1 %")
+	assert_eq(ThreatCue.bounce_text(0.45, "%d %%"), "45 %")
+	assert_eq(ThreatCue.bounce_text(0.0, "%d %%"), "")
+	assert_eq(ThreatCue.bounce_text(1.4, "%d %%"), "100 %", "never above 100")
+
+
+func test_the_threat_cue_carries_the_chance_of_the_face_it_hits() -> void:
+	var m := _match({"medium": 0.2})
+	var own := m.state.tanks[0]
+	var enemy := m.state.tanks[1]
+	var vd := ThreatCue.verdict_for(enemy, own, m.rules.armour)
+	assert_eq(vd["face"], "front")
+	assert_almost_eq(float(vd["bounce"]), 0.2 * 100.0 / 140.0, 1e-9)
+	var threats := ThreatCue.evaluate(m, own, [1] as Array[int], null, _hud["threat_cue"])
+	assert_eq(threats.size(), 1, "the enemy's gun bears on us")
+	assert_almost_eq(float(threats[0]["bounce"]), float(vd["bounce"]), 1e-9)
+	own.mods.ricochet_add = 0.1   # Brace
+	assert_almost_eq(float(ThreatCue.verdict_for(enemy, own, m.rules.armour)["bounce"]), 0.3 * 100.0 / 140.0, 1e-9)
+	own.heading = deg_to_rad(90.0)
+	assert_eq(float(ThreatCue.verdict_for(enemy, own, m.rules.armour)["bounce"]), 0.0, "the side: no chance")
+	var off := _match({})
+	assert_eq(float(ThreatCue.verdict_for(off.state.tanks[1], off.state.tanks[0], off.rules.armour)["bounce"]), 0.0, "data without the table")
+
+
+func test_the_sandbox_readout_names_the_own_chance_on_its_first_line_only_above_zero() -> void:
+	var db := EconomyTestUtil.load_db()
+	var seat := SandboxSettings.defaults(db).player
+	SandboxSettings.set_tank(db, seat, "brummbaer")
+	var lines := SandboxSettings.tank_readout(db, seat).split("\n")
+	assert_true(lines[0].ends_with(", bounce 20 %"), lines[0])
+	var rules := SandboxSettings.readout_rules(db)
+	var def := TankDef.compose(db, "brummbaer", seat.loadout(), rules, 1.0, seat.ranks)
+	assert_eq(roundi(Armour.own_ricochet(def, rules.armour) * 100.0), 20, "the sim's own chance, not a number of the view")
+	SandboxSettings.set_tank(db, seat, "stuart")
+	assert_true(SandboxSettings.tank_readout(db, seat).split("\n")[0].ends_with(", bounce 5 %"), "a light tank has its own class chance")
+	assert_eq(SandboxSettings.bounce_part(0), "", "no chance: nothing is added")
+	assert_eq(SandboxSettings.bounce_part(20), ", bounce 20 %")
+
+
 # --- shop texts ------------------------------------------------------------------------------------------------------------
 
 func test_the_shop_texts_of_the_ricochet_stats() -> void:
@@ -151,7 +244,7 @@ func test_the_new_items_have_slot_names() -> void:
 	var names: Dictionary = _real.view("hud_layout")["cluster"]["items"]["short_names"]
 	for id in ["deflector_plates", "gunsight_optics", "hardened_steel", "gun_crew_drill"]:
 		assert_true(names.has(id), id)
-		assert_lte(str(names[id]).length(), 8, id)
+		assert_lte(str(names[id]).length(), 12, id)   # two short words: they wrap to two lines in the slot (test_hud_layout checks the width)
 
 
 # --- hit log ---------------------------------------------------------------------------------------------------------------

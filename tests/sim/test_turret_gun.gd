@@ -240,3 +240,40 @@ func test_dead_tank_does_not_fire_or_reload() -> void:
 	m.state.tanks[0].alive = false
 	m.step({0: TankCommand.make(0.0, 0.0, _aim(0.0), true)})
 	assert_eq(m.state.shells.size(), 0)
+
+
+# --- does the gun bear (B303) ---------------------------------------------------------------------------------
+
+func test_bears_on_follows_the_turret_yaw() -> void:
+	var m := _m()
+	var t := m.state.tanks[0]
+	var tol := deg_to_rad(1.0)
+	assert_true(Turret.bears_on(t, _aim(0.0), tol), "straight ahead at the start")
+	assert_false(Turret.bears_on(t, _aim(5.0), tol), "5 deg off")
+	for i in 4:
+		m.step({0: TankCommand.make(0.0, 0.0, _aim(5.0))})
+	assert_true(Turret.bears_on(t, _aim(5.0), tol), "the turret turned 1.5 deg a tick and now bears")
+	assert_true(Turret.bears_on(t, t.pivot(), tol), "a point on the pivot has no bearing: it bears")
+
+
+func test_bears_on_edge_at_exactly_the_tolerance() -> void:
+	var t := _m().state.tanks[0]
+	assert_true(Turret.bears_on(t, _aim(1.0), deg_to_rad(1.0) + 1.0e-6), "just inside")
+	assert_false(Turret.bears_on(t, _aim(1.0), deg_to_rad(1.0) - 1.0e-6), "just outside")
+	assert_false(Turret.bears_on(t, _aim(-179.0), deg_to_rad(1.0)), "behind: across the +-180 seam it is far")
+	t.turret_yaw = deg_to_rad(179.5)
+	assert_true(Turret.bears_on(t, _aim(-179.5), deg_to_rad(1.5)), "1 deg apart across the seam")
+
+
+func test_a_casemate_bears_only_after_the_hull_pivots() -> void:
+	var m := _m({}, [[0, "t_case"], [1, "t_med"]])
+	var t := m.state.tanks[0]
+	var tol := deg_to_rad(1.0)
+	for i in 15:
+		m.step({0: TankCommand.make(0.0, 0.0, _aim(90.0))})
+	assert_false(Turret.bears_on(t, _aim(90.0), tol), "stopped at the arc limit: 80 deg off")
+	assert_true(Turret.bears_on(t, _aim(10.0), tol), "its own arc edge is where it points")
+	t.heading = deg_to_rad(85.0)   # the hull has pivoted: the gun can swing onto the point
+	for i in 60:
+		m.step({0: TankCommand.make(0.0, 0.0, _aim(90.0))})
+	assert_true(Turret.bears_on(t, _aim(90.0), tol), "bears once the hull is round")

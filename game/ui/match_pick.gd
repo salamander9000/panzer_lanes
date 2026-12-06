@@ -57,3 +57,17 @@ static func set_stock_tank(db: DataDB, seat: SandboxSettings.Seat, tank_id: Stri
 	seat.tank_id = tank_id
 	SandboxSettings.set_loadout(db, seat, {})
 	return true
+
+
+## The command line's choice for the player's seat, in the one order that works (B302): `--tank=` first (the family in its stock configuration), then
+## `--loadout-player=` over that tank (checked against it, not against the tank that was picked before). Either may be empty. Returns the problems as
+## texts for the start error line (`unknown tank 'x'`, `--loadout-player: ...`); the loadout is left alone when the tank is unknown.
+static func apply_cli_player(db: DataDB, seat: SandboxSettings.Seat, tank_arg: String, loadout_arg: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	if tank_arg != "" and not set_stock_tank(db, seat, tank_arg):
+		out.append("unknown tank '%s'" % tank_arg)
+		return out
+	if not loadout_arg.is_empty():
+		for problem in SandboxSettings.set_loadout_arg(db, seat, loadout_arg):
+			out.append("--loadout-player: %s" % problem)
+	return out

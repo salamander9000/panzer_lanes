@@ -708,3 +708,25 @@ Direction (David): less on screen by default, detail only on request. Tests: `te
   the strip and the cluster / minimap and fits 1080 without scrolling (help lines wrap only at `|`). The HP bar works in device pixels
   (84 x 8 at 1080, 112 x 11 at 1440; segments within 1 px; dividers dark on the fill, light on the empty track). The aimed contour
   hides the target's ground plate while aimed (scarlet ring, 2 px at 1080 / 3 at 1440, `depth_bias`). The hit flash is one smooth ramp.
+
+### UI leftovers of 2026-12-03 / 04 and ADR 0057 cues (task `ui-leftovers`, 2026-12-06)
+
+View only, apart from the read-only query `Turret.bears_on` in `sim/tank/turret.gd`; numbers and texts in `hud.json`,
+`hud_layout.json` (new keys optional in `DataDB`). Evidence: `review/ui_leftovers_2026-12-06/`.
+
+- **Dead tank (B287)**: the cluster keeps its Q / E tiles, ability names and item slots while dead, under a dark veil
+  (`cluster.dead_alpha`).
+- **Item slot labels (B289)**: two lines below the key badge (`cluster.items.name_y_frac`); clearer short names
+  (`cluster.items.short_names`: "Hull HP", "Capped shot", "Track links", ...), measured in all three skins.
+- **State tag (B305)**: DEPLOYING / DEPLOYED / PACKING UP / AMBUSH is a slip plate on the top edge of the cluster panel
+  (`TankCluster.tag_rect`, `cluster.ambush`), the status icons above it; it no longer floats over world labels.
+- **Off-bearing aim (B303)**: while a ground-aimed gun does not point at the aim point (`Turret.bears_on` within
+  `artillery.bear_tol_deg`), the reticle, landing mark and scatter / splash rings are grey (`artillery.off_bearing_color`).
+  The rule is unchanged: the shell still flies along the barrel (a deployed casemate pivots its hull first).
+- **Enemy Brace (B297, ADR 0057)**: a pale-blue `BRACED 3.2` tag (time left) above the HP bar of every drawn enemy whose
+  `mods.ricochet_add > 0` (`hud.json braced_tag`); one line higher when BLINDED is also up.
+- **Bounce chance in the outline / threat cue / sandbox (B296, ADR 0057)**: see
+  [prediction sites](progression_overhaul.md#prediction-sites-hud).
+- **Readout widths (B313)**: the readout's cached row widths reset on a skin change (`Hud`, `skin.changed`).
+- **`--loadout-player` with `--tank=` (B302)**: `MatchPick.apply_cli_player` applies the tank first, then the loadout, also on
+  the match autostart re-apply, so `--tank=stug3 --loadout-player=configuration=stuh_42` works.

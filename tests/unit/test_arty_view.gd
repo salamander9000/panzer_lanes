@@ -305,3 +305,50 @@ func test_a_splash_marker_shows_the_blast_damage_not_an_armour_result() -> void:
 	assert_eq(HitFeedback.marker_text(direct, cfg), "PEN 120", "a direct hit is as before")
 	var log_cfg: Dictionary = _db.view("hud")["hit_log"]
 	assert_string_contains(HitFeedback.log_line(splash, "You", "M4", cfg, log_cfg), "SPLASH 24")
+
+
+# --- B303: the reticle greys while the deployed gun does not bear on the aim point ------------------------------------------
+
+func _aim_cmd(aim: Vector2, steer: float = 0.0) -> TankCommand:
+	return TankCommand.make(0.0, steer, aim)
+
+
+func test_a_deployed_casemate_does_not_bear_until_its_hull_has_pivoted() -> void:
+	var m := _m()
+	_press_e(m)
+	_run(m, DEPLOY_TICKS)
+	var t := m.state.tanks[0]
+	assert_true(t.def.casemate, "the Brummbär pivots its hull")
+	var hud := Hud.new()
+	hud.setup(_db, _db.view("hud"), _db.view("world")["tank"])
+	hud._ctrl = PlayerController.new()
+	var side := t.pivot() + SimMath.dir(t.heading + deg_to_rad(90.0)) * 58.0   # 58 m off the hull axis
+	hud._ctrl.aim_point = t.pivot() + SimMath.dir(t.heading) * 58.0
+	m.step({0: _aim_cmd(hud._ctrl.aim_point)})
+	assert_true(hud.gun_bears(t), "straight ahead: the gun bears")
+	hud._ctrl.aim_point = side
+	for i in 5:
+		m.step({0: _aim_cmd(side, 1.0)})   # steering: the hull pivots slowly while deployed
+	assert_false(hud.gun_bears(t), "the hull is still pivoting: the shell would fly along the old line")
+	hud._off_bearing = true
+	var grey := ViewUtil.color((_db.view("hud")["artillery"] as Dictionary)["off_bearing_color"])
+	assert_eq(hud._bearing_tint(Color(1, 0.5, 0.2, 0.5)), Color(grey.r, grey.g, grey.b, 0.5 * grey.a), "grey, the colour's own alpha scaled")
+	hud._off_bearing = false
+	assert_eq(hud._bearing_tint(Color(1, 0.5, 0.2, 0.5)), Color(1, 0.5, 0.2, 0.5), "unchanged while it bears")
+	for i in 400:
+		m.step({0: _aim_cmd(side, 1.0 if SimMath.angle_diff(t.heading, SimMath.heading_of(side - t.pivot())) > 0.02 else 0.0)})
+		if hud.gun_bears(t):
+			break
+	assert_true(hud.gun_bears(t), "once the hull is round it bears again")
+	hud.free()
+
+
+func test_a_mobile_gun_always_bears_for_the_cue() -> void:
+	var m := _m()
+	var hud := Hud.new()
+	hud.setup(_db, _db.view("hud"), _db.view("world")["tank"])
+	hud._ctrl = PlayerController.new()
+	hud._ctrl.aim_point = Vector2(500, 500)   # far off the barrel
+	assert_false(m.state.tanks[0].def.gun.is_ground_aimed(), "not deployed")
+	assert_true(hud.gun_bears(m.state.tanks[0]), "no cue for a normal gun")
+	hud.free()

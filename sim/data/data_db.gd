@@ -434,7 +434,7 @@ const _VIEW_HUD_LAYOUT_SCHEMA: Dictionary = {
 				"ring_segments": "int+"},
 		"badge": {"size_px": "pos", "text_size": "int+", "dx_px": "float", "dy_px": "float"},
 		"status_row": {"icon_px": "pos", "gap_px": "nonneg", "above_px": "nonneg", "font_size": "int+", "ring_px": "pos", "glyph_frac": "pos"},
-		"ambush": {"size": "int+", "above_px": "nonneg"},
+		"ambush": {"size": "int+", "pad_x_px?": "nonneg", "pad_y_px?": "nonneg", "gap_px?": "nonneg"},
 		"flash": {"size": "int+", "above_px": "nonneg", "rise_px": "nonneg"},
 	},
 	"strip": {
@@ -878,6 +878,7 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"forward_push_px": "nonneg",
 		"stack_deg": "nonneg",
 		"stack_step_px": "nonneg",
+		"bounce_format?": "str", "bounce_size?": "int+", "bounce_gap_px?": "nonneg", "bounce_outline_px?": "nonneg",   # B296: `N %` beside a chevron (optional: the frozen snapshot has none)
 		"colors": {
 			"pen": "color",
 			"partial": "color",
@@ -983,6 +984,8 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"hull_thickness_m": "nonneg",
 		"height_m": "nonneg",
 		"update_hz": "pos",
+		"bounce_format?": "str",   # B296: the `N %` label at the front strip (ricochet chance; optional: the frozen snapshot has none)
+		"bounce_label?": {"font_size": "int+", "pixel_size": "pos", "outline_px": "nonneg", "lift_m": "float", "ahead_m": "float", "side_m": "float"},
 	},
 	"menu": {
 		"border_px": "nonneg",
@@ -1042,8 +1045,10 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"splash": {"color": "color", "fill_color": "color", "width_px": "pos", "segments": "int+"},
 		"min_ring": {"color": "color", "width_px": "pos", "segments": "int+"},
 		"flight_format": "str",
+		"bear_tol_deg?": "pos", "off_bearing_color?": "color",   # B303: grey while the gun does not bear on the aim point (optional: the frozen snapshot has none)
 	},
 	"blinded_tag": {"text": "str", "font_size": "pos", "color": "color", "offset_px": "float", "show_time": "bool"},
+	"braced_tag?": {"text": "str", "font_size": "pos", "color": "color", "offset_px": "float", "show_time": "bool", "stack_gap_px": "nonneg"},
 	"blind_overlay": {
 		"dim_color": "color", "vignette_color": "color", "vignette_inner": "frac", "vignette_outer": "pos",
 		"vignette_segments": "int+", "crack_color": "color", "crack_dark_color": "color", "crack_width_px": "pos",

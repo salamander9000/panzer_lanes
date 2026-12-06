@@ -15,10 +15,12 @@
     "ability": {"slot_px": 64, "gap_px": 10, "name_size": 12, "name_min_size": 11, "glyph_dy": {"chevron": 0.075, "back": -0.075, "cloud": -0.07, "shield": 0.085}, "label_icon_y_frac": 0.36, "label_icon_scale": 0.85, "label_foot_px": 6, "short_names": {"smoke_screen": "SMOKE", "repair_aura": "REPAIR", "moving_fire": "MOV FIRE", "vision_port_shot": "VP SHOT", "precision_shot": "PREC SHOT", "smoke_dischargers": "SMOKE", "fighting_withdrawal": "WITHDRAW", "steady_advance": "ADVANCE", "rapid_construction": "BUILD", "recovery_assist": "RECOVER", "secondary_gun": "2ND GUN", "stabilizer": "STABIL", "quick_lay": "QUICK LAY"}, "time_size": 26, "lock_size": 15, "glyph_frac": 0.3, "glyph_line_px": 2.5, "shade_alpha": 0.62, "dim_alpha": 0.5, "ready_line_px": 2, "active_line_px": 3},
     "items": {"slot_px": 56, "gap_px": 6, "max_slots": 6, "name_size": 11, "count_size": 15, "time_size": 20, "tag_size": 11, "shade_alpha": 0.62, "ready_line_px": 1.5, "active_line_px": 3, "ring_px": 3, "ring_segments": 32,
       "pip_px": 4, "pip_gap_px": 3, "pip_inset_px": 5,
-      "short_names": {"track_links": "Tracks", "extra_plating": "Plating", "sandbags": "Sandbags", "reinforced_hull": "Hull", "capped_shot": "Capped", "hardened_cores": "Cores", "bursting_charge": "Charge", "hot_loads": "Hot load", "engine_tune": "Engine", "turret_drive": "Turret", "ready_rack": "Rack", "spall_liners": "Spall", "assault_kit": "Assault", "tank_hunter_rounds": "Hunter", "tuned_running_gear": "Gear", "deflector_plates": "Deflect", "gunsight_optics": "Optics", "hardened_steel": "Steel", "gun_crew_drill": "Drill"}},
+      "name_y_frac": 0.54,
+      "short_names": {"track_links": "Track links", "extra_plating": "Plating", "sandbags": "Sandbags", "reinforced_hull": "Hull HP", "capped_shot": "Capped shot", "hardened_cores": "Hard cores", "bursting_charge": "Burst charge", "hot_loads": "Hot loads", "engine_tune": "Engine", "turret_drive": "Turret drive", "ready_rack": "Ready rack", "spall_liners": "Spall liner", "assault_kit": "Assault kit", "tank_hunter_rounds": "Hunter rounds", "tuned_running_gear": "Run gear", "deflector_plates": "Deflect", "gunsight_optics": "Gun optics", "hardened_steel": "Hard steel", "gun_crew_drill": "Crew drill", "binoculars": "Binocs"}},
+    "dead_alpha": 0.55,
     "badge": {"size_px": 20, "text_size": 13, "dx_px": -4, "dy_px": -4},
     "status_row": {"icon_px": 34, "gap_px": 8, "above_px": 10, "font_size": 13, "ring_px": 3, "glyph_frac": 0.55},
-    "ambush": {"size": 16, "above_px": 8},
+    "ambush": {"size": 16, "pad_x_px": 12, "pad_y_px": 5, "gap_px": 2},
     "flash": {"size": 16, "above_px": 78, "rise_px": 14}
   },
   "strip": {

@@ -18,6 +18,7 @@ var _acc: float = 0.0
 var _skin: HudSkin = null
 var _col: Dictionary = {}
 var _angles: Array[float] = []
+var _bounce_texts: Array[String] = []   # per threat: the `N %` text beside its chevron ("" = none), rebuilt with the threats
 
 
 ## [param hud_cfg] = the whole `hud.json`.
@@ -60,6 +61,7 @@ func bind(match: Match, own_id: int, cam: CameraRig, views: Array[TankView], sig
 	_sight = sight
 	_cull = cull
 	_threats = []
+	_bounce_texts.clear()
 	_acc = 1.0e9
 
 
@@ -72,7 +74,7 @@ func unbind() -> void:
 	visible = false
 
 
-## The threats of the last evaluation (`[{id, verdict, face, dist}]`).
+## The threats of the last evaluation (`[{id, verdict, face, dist, bounce}]`).
 func threats() -> Array[Dictionary]:
 	return _threats
 
@@ -84,6 +86,9 @@ func _process(delta: float) -> void:
 	if _acc >= 1.0 / float(_cfg["update_hz"]):
 		_acc = 0.0
 		_threats = ThreatCue.evaluate(_match, _match.state.tanks[_own_id], _sight.seen, _cull, _cfg)
+		_bounce_texts.clear()
+		for th in _threats:
+			_bounce_texts.append(ThreatCue.bounce_text(float(th["bounce"]), str(_cfg["bounce_format"])))
 	queue_redraw()
 
 
@@ -121,3 +126,10 @@ func _draw() -> void:
 		draw_colored_polygon(pts, _col[verdict])
 		pts.append(pts[0])
 		draw_polyline(pts, _col["none_outline"] if verdict == ThreatCue.NONE else _col["outline"], outline_w, true)
+		if i < _bounce_texts.size() and _bounce_texts[i] != "":   # B296: the chance that this gun's shell bounces off the face it hits, beside the chevron's tip
+			var font := _skin.font("numbers")
+			var fs := int(_cfg["bounce_size"])
+			var w := font.get_string_size(_bounce_texts[i], HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs).x
+			var at := base + dir * (size_px + float(_cfg["bounce_gap_px"])) + Vector2(-w * 0.5, float(fs) * 0.35)
+			draw_string_outline(font, at, _bounce_texts[i], HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs, int(_cfg["bounce_outline_px"]), _skin.halo_color)
+			draw_string(font, at, _bounce_texts[i], HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs, _skin.color("text"))

@@ -184,6 +184,30 @@ func test_set_stock_tank_drops_the_duel_loadout() -> void:
 	assert_eq(s.player.gun, TankConfigs.stock_gun_id(_db.tank("pz4g"), s.player.configuration))
 
 
+func test_cli_tank_applies_before_the_loadout() -> void:   # B302: `--tank=stug3 --loadout-player=configuration=stuh_42`
+	var s := SandboxSettings.defaults(_db)   # the default player is pz4g: stuh_42 does not exist on it
+	assert_eq(MatchPick.apply_cli_player(_db, s.player, "stug3", {"configuration": "stuh_42"}), PackedStringArray())
+	assert_eq(s.player.tank_id, "stug3")
+	assert_eq(s.player.configuration, "stuh_42")
+	assert_eq(s.player.gun, SandboxSettings.config_gun(_db, "stug3", "stuh_42"), "the configuration's gun")
+
+
+func test_cli_loadout_alone_and_tank_alone_and_bad_values() -> void:
+	var s := SandboxSettings.defaults(_db)
+	assert_eq(MatchPick.apply_cli_player(_db, s.player, "stug3", {}), PackedStringArray())
+	assert_eq(s.player.configuration, TankConfigs.stock_id(_db.tank("stug3")), "the tank alone is stock")
+	assert_eq(MatchPick.apply_cli_player(_db, s.player, "", {"configuration": "stuh_42"}), PackedStringArray(), "no --tank=: over the seat's tank")
+	assert_eq(s.player.configuration, "stuh_42")
+	var bad := MatchPick.apply_cli_player(_db, s.player, "no_such_tank", {"configuration": "stuh_42"})
+	assert_eq(bad.size(), 1)
+	assert_true(bad[0].contains("unknown tank"), bad[0])
+	assert_eq(s.player.tank_id, "stug3", "an unknown tank leaves the seat alone")
+	var wrong := MatchPick.apply_cli_player(_db, s.player, "pz4g", {"configuration": "stuh_42"})
+	assert_eq(wrong.size(), 1, "a configuration of another tank is still refused")
+	assert_true(wrong[0].begins_with("--loadout-player: "), wrong[0])
+	assert_eq(s.player.tank_id, "pz4g")
+
+
 func test_start_panel_match_mode_shows_only_tier_0_for_the_player() -> void:
 	var duel := _fresh_duel()
 	var panel: StartPanel = duel._start_panel

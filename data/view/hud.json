@@ -292,7 +292,9 @@
     "hull_pad_m": 0.22,
     "hull_thickness_m": 0.3,
     "height_m": 0.06,
-    "update_hz": 10
+    "update_hz": 10,
+    "bounce_format": "%d %%",
+    "bounce_label": {"font_size": 26, "pixel_size": 0.0004, "outline_px": 8, "lift_m": 0.1, "ahead_m": 0.1, "side_m": 1.6}
   },
   "tank_marker": {
     "note": "Far-zoom readability: when a tank's hull is shorter than min_px on screen (1080p base units), a team-coloured square of size_px is drawn on it, fading in over fade_px below min_px. Allies blue, visible enemies red; the own tank has none (ADR 0048).",
@@ -415,6 +417,10 @@
     "forward_push_px": 60,
     "stack_deg": 14,
     "stack_step_px": 22,
+    "bounce_format": "%d %%",
+    "bounce_size": 15,
+    "bounce_gap_px": 12,
+    "bounce_outline_px": 4,
     "colors": {
       "pen": [1, 0.2, 0.15, 0.95],
       "partial": [1, 0.88, 0.15, 0.95]
@@ -508,12 +514,15 @@
     }
   },
   "artillery": {
-    "note": "The own reticle of a ground-aimed gun (a deployed howitzer, ADR 0051, design/specs/artillery.md; game/ui/hud.gd, game/view/arty_view.gd): the landing point is where the aim line ends, splash = a circle of the gun's splash_radius_m there (fill + line), min_ring = a dashed ring of the gun's min_range_m round the muzzle (the aim point is pushed out to it), flight_format = the flight time right of the range text. The landing scatter circle is spread_circle's colours at the gun's landing_radius_m. No marker is drawn for anyone else (David: no ground marker).",
+    "note": "The own reticle of a ground-aimed gun (a deployed howitzer, ADR 0051, design/specs/artillery.md; game/ui/hud.gd, game/view/arty_view.gd): the landing point is where the aim line ends, splash = a circle of the gun's splash_radius_m there (fill + line), min_ring = a dashed ring of the gun's min_range_m round the muzzle (the aim point is pushed out to it), flight_format = the flight time right of the range text. The landing scatter circle is spread_circle's colours at the gun's landing_radius_m. No marker is drawn for anyone else (David: no ground marker). B303: while the gun does not bear on the aim point yet (a casemate still pivoting its hull, a turret still traversing: Turret.bears_on within bear_tol_deg) the reticle, the landing mark and the scatter / splash rings are drawn in off_bearing_color (grey; its alpha scales theirs): the shell flies along the barrel, wait for the colour to come back.",
     "splash": {"color": [1.0, 0.72, 0.25, 0.95], "fill_color": [1.0, 0.72, 0.25, 0.12], "width_px": 2, "segments": 48},
     "min_ring": {"color": [1.0, 0.55, 0.3, 0.6], "width_px": 2, "segments": 96},
-    "flight_format": "%.1f s"
+    "flight_format": "%.1f s",
+    "bear_tol_deg": 1.5,
+    "off_bearing_color": [0.62, 0.64, 0.62, 0.7]
   },
   "blinded_tag": {"text": "BLINDED", "font_size": 20, "color": [1, 0.6, 0.25, 1], "offset_px": 10, "show_time": true},
+  "braced_tag": {"note": "B297: the tag over a BRACED enemy tank (Brace, the heavy's Q: ricochet points for 4 s), the blinded tag's style and place; stack_gap_px = the gap above the BLINDED tag when it shows too. Only enemies that are drawn (seen, on screen). The pale blue is the pen scale's ricochet colour.", "text": "BRACED", "font_size": 20, "color": [0.72, 0.88, 1, 1], "offset_px": 10, "show_time": true, "stack_gap_px": 4},
   "blind_overlay": {
     "dim_color": [0, 0, 0, 0.38],
     "vignette_color": [0.02, 0.02, 0.04, 0.92],

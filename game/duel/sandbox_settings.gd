@@ -490,7 +490,12 @@ static func _effect_text(key: String, values: String) -> String:
 	return "%s %s" % [key.replace("_", " "), values]
 
 
-## Composed-tank readout of [param seat]: role, HP, speed, face armour, the gun line, the sight, Q and E with their
+## The ", bounce N %" end of the readout's first line for the own front ricochet chance [param percent] (whole percent); "" at 0 (no table, no chance).
+static func bounce_part(percent: int) -> String:
+	return ", bounce %d %%" % percent if percent > 0 else ""
+
+
+## Composed-tank readout of [param seat]: role, HP, speed, the own front ricochet chance ("bounce N %", folded into the first line, only above 0), face armour, the gun line, the sight, Q and E with their
 ## unlock levels, the crew's picks. Composed by [method TankDef.compose] with the crew ranks under the range preset [param preset], so it
 ## shows exactly what the match builds (gun range and sight included).
 static func tank_readout(db: DataDB, seat: Seat, preset: String = RangePresets.DEFAULT) -> String:
@@ -498,8 +503,9 @@ static func tank_readout(db: DataDB, seat: Seat, preset: String = RangePresets.D
 	var def := TankDef.compose(db, seat.tank_id, seat.loadout(), rules, 1.0, seat.ranks)
 	var unlock: Dictionary = db.abilities().get("unlock_level", {})
 	var lines := PackedStringArray()
-	lines.append("%s, HP %d, %s m/s (reverse %s), turn %s deg/s" % [def.role, def.max_hp, num(def.max_fwd_mps),
-		num(def.max_rev_mps), num(rad_to_deg(def.turn_rad_s))])
+	var bounce := clampi(roundi(Armour.own_ricochet(def, rules.armour) * 100.0), 0, 100)   # the own chance, the number the cluster stats show (B296); nothing at 0
+	lines.append("%s, HP %d, %s m/s (reverse %s), turn %s deg/s%s" % [def.role, def.max_hp, num(def.max_fwd_mps),
+		num(def.max_rev_mps), num(rad_to_deg(def.turn_rad_s)), bounce_part(bounce)])
 	var faces := PackedStringArray()
 	for face: String in ["front", "side", "rear"]:   # effective mm square-on (the plate's slope counted): the numbers of the Alt plate and the cluster
 		if def.plates.has(face):

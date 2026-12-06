@@ -140,6 +140,15 @@ static func blind_info(state: MatchState, t: TankState) -> Dictionary:
 	return {"on": true, "left_s": p["left_s"], "frac": p["frac"], "elapsed_s": float(maxi(state.tick - s.start_tick, 0)) / hz}
 
 
+## The Brace state of [param t] as `{on, left_s}` (B297): `on` while a running status gives it ricochet points ([member AbilityMods.ricochet_add], Brace, the points the
+## bots also read off a visible enemy); `left_s` the seconds the status has left, -1 when the points come from no `brace` status. Off while dead.
+static func brace_info(state: MatchState, t: TankState) -> Dictionary:
+	if not t.alive or t.mods.ricochet_add <= 0.0:
+		return {"on": false, "left_s": 0.0}
+	var s := Abilities.status(t, "brace")
+	return {"on": true, "left_s": float(status_progress(state, s)["left_s"]) if s != null else -1.0}
+
+
 ## "12" for 12 s or more (rounded up), "4.3" below ten seconds: the number on a cooldown ring.
 static func seconds_text(seconds: float) -> String:
 	if seconds >= 10.0:
