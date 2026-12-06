@@ -292,13 +292,13 @@ func test_panel_builds_the_tree_and_a_click_sends_the_buy_action() -> void:
 		assert_true(p._tree_rows.has(key), key)
 	assert_eq((p._tree_xp as Label).text, "Tank XP 45", "the header shows the tank's XP")
 	var b: Button = p._tree_rows["hull|hull_2"]["button"]
-	assert_false(b.disabled)
+	assert_true(ShopPanel.is_actionable(b))
 	assert_eq((p._tree_rows["hull|hull_2"]["state"] as Label).text, "Buy")
 	assert_eq((p._tree_rows["hull|hull_2"]["xp"] as Label).text, "XP 45 / 30")
 	b.pressed.emit()
 	assert_eq(sent, [["buy_upgrade", "hull", "hull_2", -1]])
 	var locked: Button = p._tree_rows["hull|hull_3"]["button"]
-	assert_true(locked.disabled, "locked by order: greyed")
+	assert_false(ShopPanel.is_actionable(locked), "locked by order: greyed")
 	locked.pressed.emit()
 	assert_eq(sent.size(), 1, "a locked row sends nothing")
 	(p._tree_rows["ammo|kwk38_l55_20/ap_tungsten"]["button"] as Button).pressed.emit()
@@ -478,18 +478,27 @@ func test_a_free_starter_without_fees_shows_a_sale_value_of_zero_plainly() -> vo
 	var sb: Button = p._sell_buttons["pz2"]
 	assert_true(sb.visible)
 	assert_eq(sb.text, "Sell: 0 gold", "the sim's sell_value is 0: shown as it is")
-	assert_false(sb.disabled, "the sim's sell_reason is empty: still allowed")
+	assert_true(ShopPanel.is_actionable(sb), "the sim's sell_reason is empty: still allowed")
 
 
-func test_a_refused_sale_is_greyed_with_the_reason() -> void:
+func test_a_sale_away_from_the_hq_is_greyed_and_its_click_says_why() -> void:
 	var m := _match_with_a_spare_tank()
 	var p := _panel(m)
 	p.open()
 	m.state.tanks[0].pos = m.state.tanks[0].pos + Vector2(2000.0, 0.0)   # out of the HQ's reach: the sim says out_of_range
 	p._refresh_now()
 	var sb: Button = p._sell_buttons["pz2"]
-	assert_true(sb.disabled)
-	assert_true(sb.text.contains("go back to your HQ"), sb.text)
+	assert_true(p.view_only())
+	assert_false(ShopPanel.is_actionable(sb), "view only: greyed")
+	assert_eq(sb.text, "Sell: 30 gold", "the sale itself is fine (the sim's remote answer), only the HQ is far")
+	var sent: Array = []
+	p.action_requested.connect(func(a: String, k: String, i: String, s: int) -> void: sent.append([a, k, i, s]))
+	sb.pressed.emit()
+	sb.pressed.emit()
+	assert_eq(sent, [], "a greyed sell button sends nothing, not even on the second click")
+	assert_true(p.footer()["shown"])
+	assert_eq(p.footer()["reason"], "go back to your HQ", "the sim's own check without the remote flag")
+	assert_string_contains(p.footer()["detail"], "m away")
 
 
 # --- the HUD ------------------------------------------------------------------------------------------------------------------------

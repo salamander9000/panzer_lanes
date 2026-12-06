@@ -714,7 +714,9 @@ static func _with_config(data: Dictionary, cur: Dictionary, config_id: String, g
 ## family; `action` is what a click sends (`buy_tank`, or `switch_tank` for an owned family) and `reason` its [method check]
 ## result; `sell_value` the gold [method tank_sale_value] gives for it (0 unless it is owned, not the active one and the data has `tank_sell_frac`), `sell_reason` the
 ## [method check] of `sell_tank` for it ("" = can be sold now, `active` / `not_owned` / `unknown` / ... otherwise).
-static func tank_offers(state: MatchState, db: DataDB, t: TankState) -> Array[Dictionary]:
+## With [param remote] the reasons are answered "as if at the HQ" ([method check] without the range test): the match shop shows them away from the
+## HQ (view only) as "you could buy this there"; the default is the real answer. The same flag on [method tank_grid], [method upgrade_offers] and [method item_offers].
+static func tank_offers(state: MatchState, db: DataDB, t: TankState, remote: bool = false) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if state.economy == null or t.econ == null:
 		return out
@@ -750,22 +752,22 @@ static func tank_offers(state: MatchState, db: DataDB, t: TankState) -> Array[Di
 						roles.append(cr)
 			out.append({"family": id, "name": name, "tier": tier, "role": role, "roles": roles, "planned_roles": planned_roles,
 					"price": price, "built": not planned, "planned": planned, "owned": owned, "active": id == t.tank_id,
-					"action": action, "reason": check(state, db, t, action, "", id, -1),
+					"action": action, "reason": check(state, db, t, action, "", id, -1, remote),
 					"sell_value": tank_sale_value(state, t, id) if owned and id != t.tank_id else 0,
-					"sell_reason": check(state, db, t, "sell_tank", "", id, -1)})
+					"sell_reason": check(state, db, t, "sell_tank", "", id, -1, remote)})
 	return out
 
 
 ## The tank grid: 6 rows (tier 0..5), each a dictionary role -> `Array` of [method tank_offers] entries (every role of [constant ROLES]
 ## is a key; a planned family with no role sits under "").
-static func tank_grid(state: MatchState, db: DataDB, t: TankState) -> Array[Dictionary]:
+static func tank_grid(state: MatchState, db: DataDB, t: TankState, remote: bool = false) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	for tier in 6:
 		var row: Dictionary = {}
 		for role in ROLES:
 			row[role] = []
 		rows.append(row)
-	for o in tank_offers(state, db, t):
+	for o in tank_offers(state, db, t, remote):
 		var row := rows[int(o["tier"])]
 		var key := str(o["role"])
 		if not row.has(key):
@@ -788,7 +790,7 @@ static func tank_grid(state: MatchState, db: DataDB, t: TankState) -> Array[Dict
 ##   multiplier), xp, fee, owned, loaded (this round is in the gun now: the fitted gun's loaded round, else the round last loaded in it),
 ##   default (the gun's default round: first in the list, free, always owned), action ("buy_upgrade", "equip_ammo" for the fitted gun's owned rounds, ""
 ##   for an owned round of a gun that is not fitted), reason}]`; top-level `ammo` = the round id loaded in the fitted gun.
-static func upgrade_offers(state: MatchState, db: DataDB, t: TankState) -> Dictionary:
+static func upgrade_offers(state: MatchState, db: DataDB, t: TankState, remote: bool = false) -> Dictionary:
 	var out := {"family": t.tank_id, "name": "", "configuration": "", "configurations": [], "guns": [],
 			"tank_xp": 0.0, "hulls": [], "hull": "", "ammo": ""}
 	if state.economy == null or t.econ == null or not db.has_tank(t.tank_id):
@@ -809,7 +811,7 @@ static func upgrade_offers(state: MatchState, db: DataDB, t: TankState) -> Dicti
 		(out["hulls"] as Array).append({"kind": "hull", "id": str(h["id"]), "name": str(h.get("name", h["id"])), "tag": str(h.get("tag", "")),
 				"step": i + 1, "xp": int(h.get("xp", 0)), "fee": int(h.get("fee", 0)), "owned": owned_h, "fitted": i == fam.hull_step,
 				"next": i == fam.hull_step + 1, "action": "" if owned_h else "buy_upgrade",
-				"reason": check(state, db, t, "buy_upgrade", "hull", str(h["id"]), -1)})
+				"reason": check(state, db, t, "buy_upgrade", "hull", str(h["id"]), -1, remote)})
 	out["ammo"] = loaded_round(db, t)
 	for c: Dictionary in TankConfigs.list(data):
 		var id := str(c["id"])
@@ -818,7 +820,7 @@ static func upgrade_offers(state: MatchState, db: DataDB, t: TankState) -> Dicti
 				TankConfigs.is_planned(c), "", "equip_config" if owned else "buy_upgrade")
 		_tree_fields(entry, c)
 		entry["role"] = EconomyRules.norm_role(str(c.get("role", "")))
-		entry["reason"] = check(state, db, t, str(entry["action"]), "configuration", id, -1)
+		entry["reason"] = check(state, db, t, str(entry["action"]), "configuration", id, -1, remote)
 		(out["configurations"] as Array).append(entry)
 	for e: Dictionary in active.get("guns", []):
 		var id := str(e["gun"])
@@ -827,14 +829,14 @@ static func upgrade_offers(state: MatchState, db: DataDB, t: TankState) -> Dicti
 		var entry := _offer("gun", id, gun_name, int(e.get("fee", 0)), owned, id == str(lo["gun"]), false,
 				str(e["requires"]) if e.get("requires") is String else "", "equip_gun" if owned else "buy_upgrade")
 		_tree_fields(entry, e)
-		entry["reason"] = check(state, db, t, str(entry["action"]), "gun", id, -1)
-		entry["rounds"] = _round_offers(state, db, t, fam, cfg_id, e)
+		entry["reason"] = check(state, db, t, str(entry["action"]), "gun", id, -1, remote)
+		entry["rounds"] = _round_offers(state, db, t, fam, cfg_id, e, remote)
 		(out["guns"] as Array).append(entry)
 	return out
 
 
 ## The `rounds` of one gun-line entry [param e] of the active configuration [param cfg_id] (see [method upgrade_offers]).
-static func _round_offers(state: MatchState, db: DataDB, t: TankState, fam: OwnedFamily, cfg_id: String, e: Dictionary) -> Array:
+static func _round_offers(state: MatchState, db: DataDB, t: TankState, fam: OwnedFamily, cfg_id: String, e: Dictionary, remote: bool = false) -> Array:
 	var out: Array = []
 	var gun_id := str(e["gun"])
 	if not db.has_gun(gun_id):
@@ -861,9 +863,9 @@ static func _round_offers(state: MatchState, db: DataDB, t: TankState, fam: Owne
 		var reason := ""
 		if owned:
 			action = "equip_ammo" if fitted else ""
-			reason = check(state, db, t, "equip_ammo", "ammo", rid, -1) if fitted else ""
+			reason = check(state, db, t, "equip_ammo", "ammo", rid, -1, remote) if fitted else ""
 		else:
-			reason = check(state, db, t, "buy_upgrade", "ammo", shop_id, -1)
+			reason = check(state, db, t, "buy_upgrade", "ammo", shop_id, -1, remote)
 		out.append({"kind": "ammo", "id": rid, "shop_id": shop_id, "name": str(src.get("name", kind.to_upper())), "round_kind": kind,
 				"pen": float(src["pen_mm"]), "damage": float(gun["damage"]) * float(src["damage_mult"]), "xp": int(r.get("xp", 0)),
 				"fee": int(r.get("fee", 0)), "owned": owned, "loaded": rid == loaded_here, "default": is_default, "action": action,
@@ -891,7 +893,7 @@ static func _tree_fields(offer: Dictionary, entry: Dictionary) -> void:
 ## the item's worth from scratch (worth, bounty and the sale value use it); `cost` = what this tank pays **now** ([method item_plan], the same as
 ## [method price]); `consumes` = the slot indices a purchase would eat (stat items), `stats` = stat -> `{flat, pct}` (empty for a non-stat item),
 ## `components` = ids of the two parts of a combined item, `from` = the lower level, `next` = the next level ("" = none), `level` 1..3 (0 for a non-stat item).
-static func item_offers(state: MatchState, db: DataDB, t: TankState) -> Array[Dictionary]:
+static func item_offers(state: MatchState, db: DataDB, t: TankState, remote: bool = false) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var r := state.economy
 	if r == null or t.econ == null:
@@ -904,7 +906,7 @@ static func item_offers(state: MatchState, db: DataDB, t: TankState) -> Array[Di
 				carried += t.econ.slot_count[i]
 		var plan := item_plan(r, t.econ, id)
 		out.append({"id": id, "name": it.name, "line": it.line, "kind": it.kind, "price": it.price, "max_stack": it.max_stack,
-				"passive": it.passive, "carried": carried, "reason": check(state, db, t, "buy_item", "", id, -1),
+				"passive": it.passive, "carried": carried, "reason": check(state, db, t, "buy_item", "", id, -1, remote),
 				"full_price": it.price, "cost": int(plan["cost"]), "consumes": plan["consumes"], "stats": it.stats.duplicate(true),
 				"components": it.components.duplicate(), "from": it.from_id, "next": it.next_id,
 				"level": it.level if it.kind == ItemDef.KIND_STAT else 0})

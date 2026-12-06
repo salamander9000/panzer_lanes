@@ -529,6 +529,11 @@ with a dark halo or plate.
 - **Colour rule**: team blue / red only for teams (darker `*_ink` on paper), gold only for gold, the pen result scale only
   for armour results, amber only for warnings; ready / cooldown neutral.
 
+**Shop drawer (2026-12-06, ADR 0058):** the match shop is a right-hand drawer in the same skin as the HUD: the faction theme's `menu_bg` nine-patch (German grey / Allied olive, `assets/ui/faction_*`),
+its fonts (label font for tabs and headings, body for rows, the number field for gold and XP) and the colour meanings (gold = gold, blue = fitted, green = owned, grey = refused, salmon = what is missing).
+Rows are dense two-line ledger rows with small bordered chips (role, provenance tag) and a state chip on the right; compare deltas are green (better) / red (worse); a view-only drawer gets an orange
+"VIEW ONLY" strip and greyed chips; a refused row you click gets a red-orange outline and its reason in the footer. 14 px is the text floor (chips 13 px). All sizes and colours are in `hud.json` `shop`.
+
 ## Reuse from hotf
 
 Allowed: hotf's CC0 Poly Haven textures and CC0 / CC BY sounds with their credit lines (copy them into

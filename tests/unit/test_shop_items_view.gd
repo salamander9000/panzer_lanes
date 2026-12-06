@@ -244,10 +244,10 @@ func test_panel_shows_each_item_once_with_effect_price_and_state() -> void:
 	assert_eq((c["name"] as Label).text, "Sandbags")
 	assert_eq((c["effect"] as Label).text, "+60 HP")
 	assert_eq((c["foot"] as Label).text, "350 gold")
-	assert_false((c["button"] as Button).disabled)
+	assert_true(ShopPanel.is_actionable(c["button"]))
 	var kit: Dictionary = (p._item_rows["assault_kit"] as Array)[0]
 	assert_eq((kit["foot"] as Label).text, "need 500 more", "1000 gold from scratch; you hold 500")
-	assert_true((kit["button"] as Button).disabled)
+	assert_false(ShopPanel.is_actionable(kit["button"]), "refused: a click only explains")
 	assert_eq((kit["effect"] as Label).text, "+12 % armour, +12 % HP")
 	assert_eq(p._inv_rows.size(), 6, "six inventory slots")
 
@@ -259,12 +259,12 @@ func test_panel_marks_the_parts_you_hold_and_prices_the_recipe_by_them() -> void
 	var p := _panel(m)
 	var held: Dictionary = (p._item_rows["sandbags"] as Array)[0]
 	assert_eq((held["foot"] as Label).text, "in slot 1")
-	assert_true((held["button"] as Button).disabled, "a carried passive item cannot be bought twice")
+	assert_false(ShopPanel.is_actionable(held["button"]), "a carried passive item cannot be bought twice")
 	var kit: Dictionary = (p._item_rows["assault_kit"] as Array)[0]
 	assert_eq((kit["foot"] as Label).text, "650 gold, uses Sandbags")
-	assert_false((kit["button"] as Button).disabled, "700 gold pays the 650")
+	assert_true(ShopPanel.is_actionable(kit["button"]), "700 gold pays the 650")
 	var lvl: Dictionary = (p._item_rows["assault_kit_2"] as Array)[0]
-	assert_true((lvl["button"] as Button).disabled, "level 2 needs the kit and 900 more")
+	assert_false(ShopPanel.is_actionable(lvl["button"]), "level 2 needs the kit and 900 more")
 
 
 func test_panel_clicks_buy_and_sell_through_one_action() -> void:
@@ -281,10 +281,10 @@ func test_panel_clicks_buy_and_sell_through_one_action() -> void:
 	assert_eq((inv["name"] as Label).text, "[1] Capped shot")
 	assert_eq((inv["effect"] as Label).text, "+8 mm pen")
 	assert_eq((inv["foot"] as Label).text, "Sell 175 gold", "half of 350")
-	assert_false((inv["button"] as Button).disabled)
+	assert_true(ShopPanel.is_actionable(inv["button"]))
 	var empty: Dictionary = p._inv_rows[5]
 	assert_eq((empty["foot"] as Label).text, "-")
-	assert_true((empty["button"] as Button).disabled, "nothing to sell")
+	assert_false(ShopPanel.is_actionable(empty["button"]), "nothing to sell")
 
 
 func test_panel_follows_a_purchase_in_place() -> void:

@@ -293,7 +293,7 @@ func test_a_click_on_a_cluster_item_slot_queues_that_item_use() -> void:
 
 # --- the duel scene --------------------------------------------------------------------------------------------------------
 
-func test_shop_opens_only_in_range_and_closes_when_leaving_or_dying() -> void:
+func test_shop_opens_anywhere_follows_the_radius_and_closes_when_dying() -> void:
 	var duel := _fresh_duel()
 	_start_match(duel)
 	var m: Match = duel._match
@@ -301,13 +301,22 @@ func test_shop_opens_only_in_range_and_closes_when_leaving_or_dying() -> void:
 	assert_true(Shop.in_range(m.state, own), "a match starts at the HQ")
 	assert_true(duel._open_shop())
 	assert_true(duel._shop.is_open())
+	assert_false(duel._shop.view_only(), "at the HQ it buys")
 	assert_false(duel._player.fire_held)
 	duel._step_once()
 	assert_true(duel._shop.is_open(), "still in range: stays open")
 	own.pos = own.pos + Vector2(500, 0)   # a debug placement far from the HQ
 	duel._step_once()
-	assert_false(duel._shop.is_open(), "leaving the radius closes it")
-	assert_false(duel._open_shop(), "outside the radius it does not open")
+	assert_true(duel._shop.is_open(), "leaving the radius no longer closes it")
+	duel._shop._refresh_now()
+	assert_true(duel._shop.view_only(), "it is view only now")
+	duel._close_shop()
+	assert_true(duel._open_shop(), "it opens away from the HQ too")
+	assert_true(duel._shop.view_only())
+	own.alive = false
+	duel._shop_events([] as Array[SimEvent])
+	assert_false(duel._shop.is_open(), "a dead tank closes it")
+	assert_false(duel._open_shop(), "and has no shop")
 	own.pos = m.state.map.objectives_of_kind(&"hq")[0].pos
 	assert_true(duel._open_shop() or not own.alive)
 	duel._close_shop()
@@ -414,6 +423,56 @@ func test_gold_events_make_popups_and_a_refusal_a_toast() -> void:
 	assert_eq(toasts, ["Team is full in that role"], "an empty slot makes no toast")
 
 
+func test_the_fight_stays_playable_while_the_drawer_is_open() -> void:
+	var duel := _fresh_duel()
+	_start_match(duel)
+	assert_true(duel._open_shop())
+	assert_false(duel._virtual_on, "the mouse is free (no captured virtual cursor) while the drawer is open")
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	duel._unhandled_input(press)
+	assert_true(duel._player.fire_held, "a click on the world (the drawer swallows its own) fires")
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	duel._input(release)   # released over the drawer, which swallows the event: the trigger is let go all the same
+	assert_false(duel._player.fire_held)
+	assert_true(duel._handle_ability_key(_key(KEY_1)), "the item keys still work")
+	assert_true(duel._handle_ability_key(_key(KEY_E)), "and the abilities")
+	assert_true(duel._handle_ability_key(_key(KEY_B)), "B closes it")
+	assert_false(duel._shop.is_open())
+
+
+func test_over_the_drawer_the_turret_keeps_its_last_aim() -> void:
+	var duel := _fresh_duel()
+	_start_match(duel)
+	assert_true(duel._open_shop())
+	duel._shop_held_cursor = Vector2(300.0, 200.0)
+	duel._shop_pointer_over = true
+	assert_eq(duel._frame_cursor(), Vector2(300.0, 200.0), "over the drawer: the cursor of the world side")
+	duel._shop_pointer_over = false
+	assert_ne(duel._frame_cursor(), Vector2(300.0, 200.0), "beside it: the pointer aims again")
+	duel._shop_pointer_over = true
+	duel._close_shop()
+	assert_false(duel._shop_pointer_over, "closing the drawer forgets the pointer being over it")
+
+
+func test_the_pointer_does_not_turn_the_third_person_view_while_the_drawer_is_open() -> void:
+	var duel := _fresh_duel()
+	_start_match(duel)
+	duel._set_camera_mode(CameraRig.Mode.THIRD_PERSON)
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(80.0, 0.0)
+	var yaw: float = duel._tp_yaw
+	assert_true(duel._open_shop())
+	duel._unhandled_input(motion)
+	assert_eq(duel._tp_yaw, yaw, "the free pointer of the drawer leaves the view alone")
+	duel._close_shop()
+	duel._unhandled_input(motion)
+	assert_ne(duel._tp_yaw, yaw, "without the drawer it turns it")
+
+
 func test_tier_rows_show_only_the_tier() -> void:
 	var duel := _fresh_duel()
 	_start_match(duel)
@@ -426,9 +485,18 @@ func test_tier_rows_show_only_the_tier() -> void:
 	hud.on_step([] as Array[SimEvent])
 	assert_eq(toasts, [] as Array[String], "every tier is open from the start: no tier toast")
 	assert_true(duel._open_shop())
-	assert_eq(duel._shop._tier_labels.size(), 6)
-	for tier in duel._shop._tier_labels.size():
-		assert_eq(duel._shop._tier_labels[tier].text, "Tier %d" % tier, "the tier row names only the tier")
+	var built := 0
+	for o in Shop.tank_offers(duel._match.state, _db, duel._match.state.tanks[0]):
+		if not o["planned"]:
+			built += 1
+	assert_eq(duel._shop._tier_labels.size(), built, "one row per built tank")
+	var tiers: Array[int] = []
+	for l: Label in duel._shop._tier_labels:
+		assert_true(l.text.begins_with("T") and l.text.length() == 2, "the tier column names only the tier: %s" % l.text)
+		tiers.append(int(l.text.substr(1)))
+	var sorted := tiers.duplicate()
+	sorted.sort()
+	assert_eq(tiers, sorted, "tier order")
 
 
 func test_bounty_is_added_to_the_kill_feed_line() -> void:

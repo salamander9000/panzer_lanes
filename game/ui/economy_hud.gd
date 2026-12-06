@@ -3,7 +3,7 @@ extends HudPart
 ## The gold side of the match HUD that is not the cluster's (ADR 0048: the gold counter, its gain line and the bounty moved into the
 ## [TankCluster]; the top-left panel is gone): "+N" popups for wave gold floating up from where the unit died, the "B: Shop" hint while
 ## your living tank is inside the shop radius, and the toasts of the sim's refusals (`shop_refused`, `item_refused`, `item_ended`) and of
-## a sold tank and an upgrade of your tank becoming affordable ([signal toast_requested]; step 2b sends them to the [MessageSlot]). Reads the sim state and events only ([Economy],
+## a sold tank, "Now driving ..." after a bought / switched tank and an upgrade of your tank becoming affordable ([signal toast_requested]; step 2b sends them to the [MessageSlot]). Reads the sim state and events only ([Economy],
 ## [Shop]); the texts and popup rules are `hud.json` `economy`, the hint's place `hud_layout.json` `economy`. Redraws when the hint
 ## shows or hides, and every frame only while a world popup floats.
 
@@ -71,6 +71,11 @@ func on_step(events: Array[SimEvent]) -> void:
 				_toast(str((texts["item_refused"] as Dictionary).get(str(e.data["reason"]), "")))
 			&"item_ended":
 				_toast(str((texts["item_ended"] as Dictionary).get(str(e.data["reason"]), "")))
+			&"bought":   # a tank bought or switched to: the sim swaps the tank at once, say so (B295)
+				var act := str(e.data.get("action", ""))
+				if act == "buy_tank" or act == "switch_tank":
+					var tank := str(e.data["family"])
+					_toast(str(texts["now_driving"]) % (str(_db.tank(tank).get("name", tank)) if _db != null and _db.has_tank(tank) else tank))
 			&"sold":
 				var fam := str(e.data["family"])
 				_toast(str(texts["sold"]) % [str(_db.tank(fam).get("name", fam)) if _db != null and _db.has_tank(fam) else fam, int(e.data["gold_gained"])])

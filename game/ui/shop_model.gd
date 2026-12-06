@@ -98,6 +98,77 @@ static func grid_rows(grid: Array[Dictionary], roles: Array[String]) -> Array[Di
 	return rows
 
 
+# --- refusals, names, compare deltas (shop drawer) -------------------------------------------------------------------------
+
+## What a refused row says in the drawer's footer (B288), from the sim's [param reason] code only: `{reason, text, detail}`. `text` = the words of
+## `hud.json` `shop.reasons` ([method reason_text]), `detail` = what is missing in numbers (`shop.footer`: "gold 1250 / 1300", "Tank XP 45 / 60",
+## "HQ 212 m away"), "" for a reason that has none. [param ctx]: `need_gold`, `need_xp`, `requires_name` (as [method reason_text]), `gold` / `price`
+## (gold you have / the price), `xp` / `xp_cost` (the tank's XP / the cost), `hq_m` (distance to the HQ, INF = unknown). Pure; no rule of its own.
+static func refusal(reason: String, ctx: Dictionary, reasons: Dictionary, footer: Dictionary) -> Dictionary:
+	var detail := ""
+	match reason:
+		"gold":
+			detail = str(footer["gold"]) % [int(ctx.get("gold", 0)), int(ctx.get("price", 0))]
+		"xp":
+			detail = str(footer["xp"]) % [int(ctx.get("xp", 0)), int(ctx.get("xp_cost", 0))]
+		"out_of_range":
+			var d := float(ctx.get("hq_m", INF))
+			if d != INF:
+				detail = str(footer["out_of_range"]) % roundi(d)
+	return {"reason": reason, "text": reason_text(reason, reasons, ctx), "detail": detail}
+
+
+## A configuration name split at its arrows (B295): `{title, guns}`. "3.7 cm KwK 36 -> 5 cm KwK 39 L/60" gives the title "3.7 cm KwK 36" and the guns
+## `["3.7 cm KwK 36", "5 cm KwK 39 L/60"]`; "M36 Jackson (3-inch -> 90 mm M3)" the title "M36 Jackson" and the guns inside the brackets. A name without an
+## arrow is its own title and has no guns. Display only; the data names stay as they are.
+static func split_arrow(name: String) -> Dictionary:
+	if not name.contains(" -> "):
+		return {"title": name, "guns": [] as Array[String]}
+	var inner := name
+	var title := ""
+	var open := name.find("(")
+	var close := name.rfind(")")
+	if open >= 0 and close > open and name.substr(open, close - open).contains(" -> "):
+		title = name.substr(0, open).strip_edges()
+		inner = name.substr(open + 1, close - open - 1)
+	var guns: Array[String] = []
+	for g in inner.split(" -> "):
+		guns.append(g.strip_edges())
+	return {"title": title if title != "" else guns[0], "guns": guns}
+
+
+## One compare part `{text, good}`: [param text] and the verdict of the change [param delta]: +1 better, -1 worse, 0 none (a lower value is better when
+## [param lower_is_better], e.g. reload).
+static func delta_part(text: String, delta: float, lower_is_better: bool = false) -> Dictionary:
+	var good := 0
+	if not is_zero_approx(snappedf(delta, 0.1)):
+		good = 1 if (delta < 0.0) == lower_is_better else -1
+	return {"text": text, "good": good}
+
+
+## [param parts] ([method delta_part]s) as BBCode for a RichTextLabel: better in [param up], worse in [param down] (colours), the rest as it is.
+static func parts_bbcode(parts: Array[Dictionary], up: Color, down: Color, gap: String = "  ") -> String:
+	var out := PackedStringArray()
+	for p in parts:
+		var t := str(p["text"]).replace("[", "[lb]")
+		match int(p["good"]):
+			1:
+				out.append("[color=#%s]%s[/color]" % [up.to_html(false), t])
+			-1:
+				out.append("[color=#%s]%s[/color]" % [down.to_html(false), t])
+			_:
+				out.append(t)
+	return gap.join(out)
+
+
+## The plain text of [param parts] (what the BBCode of [method parts_bbcode] shows).
+static func parts_text(parts: Array[Dictionary], gap: String = "  ") -> String:
+	var out := PackedStringArray()
+	for p in parts:
+		out.append(str(p["text"]))
+	return gap.join(out)
+
+
 # --- items ---------------------------------------------------------------------------------------------------------------
 
 ## The look state of an item offer ([Shop.item_offers]): `held` (a passive item you carry), `higher` (a higher level is carried), `buyable`

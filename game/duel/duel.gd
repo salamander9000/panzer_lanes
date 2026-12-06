@@ -55,10 +55,12 @@ extends Node3D
 ## the opponent pick on the other side, the other seats take their side's tier 0 tanks ([MatchTeams], [MatchSeats]); every seat but the player's is a
 ## [MatchBotController] at the Opponent's level (`still`: idle tanks; `none`: a one-seat match, Teams ignored). 1v1 uses a match bot too.
 ## **Economy (ADR 0036):** in match mode the HUD adds the gold counter (in the tank cluster, ADR 0048; [EconomyHud] keeps the wave-gold popups, the shop hint and the toasts), the item slots of the tank cluster ([TankCluster], keys 1-6) and the HQ shop ([ShopPanel],
-## B inside the shop radius; Esc or B or leaving the radius or dying closes it; the mouse does not fire while it is open, WASD still drives). Clicks
+## B anywhere: at the HQ it buys, away from it the drawer is view only (the panel follows the tank live); Esc or B or dying closes it. **The fight stays playable:** WASD drives,
+## the item keys and Q / E work, the mouse is free (the system pointer) and while it is over the world (left of the drawer) it aims and a click fires
+## as usual, over the drawer it clicks the drawer and the turret keeps its last aim ([member _shop_held_cursor]); the aim leash is off while the drawer is open). Clicks
 ## and keys become one shop action / item use in the next tick's [TankCommand] ([PlayerController.queue_shop], `queue_item`). `equipped` (a bought
 ## tank or gun) sets the tank's [TankView] up again. `--tank=<family>` starts the player in that family's stock configuration (match autostart),
-## `--open-shop[=0|1|2]` opens the shop (and its tab) after the start (screenshots). `--open-crew-menu[=N]` turns crew XP on, gives the player's
+## `--open-shop[=0|1|2]` opens the shop (and its tab) after the start (screenshots; with `--player-at=` away from the HQ it opens view only). `--open-crew-menu[=N]` turns crew XP on, gives the player's
 ## crew N levels' worth of XP (default 1), steps once and opens the crew menu (screenshots).
 ## **Perf tool hooks (task perf-60fps, `tools/perf_match.sh --desktop`):** `--perf-autoplay` gives seat 0 a [MatchBotController] too (match mode only: the
 ## match plays itself, the camera and HUD still follow seat 0); [member perf_probe] (set by `tools/perf_match_game.gd` before the scene enters the tree)
@@ -141,6 +143,8 @@ var _shop: ShopPanel = ShopPanel.new()         # match mode: the HQ shop (B)
 var _tank_arg: String = ""                     # --tank=: the player's family in stock configuration
 var _loadout_player_arg: Dictionary = {}       # --loadout-player=, applied after --tank= ([method MatchPick.apply_cli_player])
 var _open_shop_arg: int = -1                   # --open-shop[=tab]: open the shop after the start (screenshots)
+var _shop_pointer_over: bool = false           # the free pointer is over the open shop drawer (not the world beside it)
+var _shop_held_cursor: Vector2 = Vector2.INF   # the aim cursor of the world side, kept while the pointer is over the drawer
 var _open_crew_arg: int = 0                    # --open-crew-menu[=levels]: grant XP and open the crew menu after the start (screenshots)
 var _forward: ForwardMarker = null   # the chevron ahead of the own tank's nose, a child of its hull_root
 var _hitboxes: HitboxOverlay = null   # F4: the sim's hit boxes over the drawn tanks (B067)
@@ -887,8 +891,12 @@ func _toggle_hitboxes() -> void:
 func _apply_mouse_mode() -> void:
 	_hud.menu_open = _phase != Phase.PLAYING
 	var third_person := _cam.mode == CameraRig.Mode.THIRD_PERSON
-	# the shop and the crew menu (C) need a free mouse (third person captures it)
-	var playing := _phase == Phase.PLAYING and not _shop.is_open() and not _hud.crew_menu.is_open()
+	# the crew menu (C) needs a free mouse (third person captures it); so does the shop drawer, but the fight goes on beside it (ADR 0058)
+	var shop_open := _shop.is_open()
+	var fight := _phase == Phase.PLAYING and not _hud.crew_menu.is_open()
+	var playing := fight and not shop_open
+	# the drawer is open: the pointer over the world is the aim dot (a free pointer, no leash), over the drawer the system arrow
+	var aim_dot := playing or (fight and shop_open and not third_person and not _shop_pointer_over and CursorMode.mode_of(_cfg["hud"]["cursor"]) == CursorMode.CUSTOM_VISIBLE)
 	if _cursor_dot == null:
 		_cursor_dot = CursorMode.make_image(_cfg["hud"]["cursor"])
 	# the virtual aim cursor (ADR 0048): entering captures the mouse from where the OS cursor is, leaving puts the OS cursor where the reticle was
@@ -900,8 +908,8 @@ func _apply_mouse_mode() -> void:
 		back_to = _aim_leash.pos
 		_aim_leash.end()
 	_virtual_on = want_virtual
-	CursorMode.apply(_cfg["hud"]["cursor"], playing, third_person, _cursor_dot, want_virtual)
-	_hud.os_cursor_dot = CursorMode.uses_custom_image(CursorMode.mode_of(_cfg["hud"]["cursor"]), playing, third_person, want_virtual)
+	CursorMode.apply(_cfg["hud"]["cursor"], aim_dot, third_person, _cursor_dot, want_virtual)
+	_hud.os_cursor_dot = CursorMode.uses_custom_image(CursorMode.mode_of(_cfg["hud"]["cursor"]), aim_dot, third_person, want_virtual)
 	if back_to != Vector2.INF:
 		get_viewport().warp_mouse(back_to)
 	if _leash_debug and (back_to != Vector2.INF or want_virtual != _virtual_was):
@@ -919,6 +927,8 @@ func _apply_mouse_mode() -> void:
 ## The virtual aim cursor ([AimLeash]) is moved here, before the GUI sees the event: the captured pointer's own position is frozen, so
 ## the controls under it must not swallow the motion or the clicks (a click goes on to [method _unhandled_input] at once).
 func _input(event: InputEvent) -> void:
+	if event.is_action_released(&"fire") and _shop.is_open():
+		_player.release_fire()   # pressed in the world, released over the drawer (it swallows the event): the gun must not keep firing
 	if not _virtual_on:
 		return
 	if event is InputEventMouseMotion:
@@ -972,13 +982,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cam.add_zoom_steps(-1)
 	elif event.is_action(&"fire"):
 		if event.is_pressed():
-			if not _shop.is_open():   # a click in the world while the shop is open does not shoot
-				_player.press_fire()
+			_player.press_fire()   # (a click on the shop drawer never gets here: the drawer swallows it)
 		else:
 			_player.release_fire()
 	elif event.is_action(&"aim_precise"):
 		_precise_held = event.is_pressed()
-	elif event is InputEventMouseMotion and _cam.mode == CameraRig.Mode.THIRD_PERSON:
+	elif event is InputEventMouseMotion and _cam.mode == CameraRig.Mode.THIRD_PERSON and not _shop.is_open():   # (the free pointer of the drawer does not turn the view)
 		var motion := event as InputEventMouseMotion
 		_tp_yaw = SimMath.wrap_angle(_tp_yaw + deg_to_rad(motion.relative.x * float(_cfg["camera"]["third_person"]["mouse_deg_per_px"])))
 
@@ -1072,21 +1081,23 @@ func _leash_cursor(own: TankState, centre: Vector2) -> void:
 	_leashed = _aim_leash.pos
 
 
-## B: closes the open shop, opens it inside the shop radius of the living own tank, else says where to go.
+## B: closes the open shop, else opens it (anywhere: view only away from the HQ); a dead tank has no shop.
 func _toggle_shop() -> void:
 	if _shop.is_open():
 		_close_shop()
 	elif not _open_shop():
-		_hud.show_toast(str(_cfg["hud"]["economy"]["texts"]["shop_out_of_range"]))
+		_hud.show_toast(str(_cfg["hud"]["economy"]["texts"]["shop_refused"]["dead"]))
 
 
-## Opens the shop when the own living tank is in range of its HQ ([Shop.in_range]); false otherwise.
+## Opens the shop for the own living tank; false when it is dead. Whether it can buy is the panel's and the sim's business ([Shop.in_range]).
 func _open_shop() -> bool:
 	var own := _match.state.tanks[_player_id]
-	if own.econ == null or not own.alive or not Shop.in_range(_match.state, own):
+	if own.econ == null or not own.alive:
 		return false
 	_close_crew_menu()
 	_player.release_fire()
+	_shop_held_cursor = _frame_cursor()
+	_shop_pointer_over = false
 	_shop.open()
 	_apply_mouse_mode()
 	return true
@@ -1095,7 +1106,22 @@ func _open_shop() -> bool:
 func _close_shop() -> void:
 	if _shop.is_open():
 		_shop.close()
+		_shop_pointer_over = false
 		_apply_mouse_mode()
+
+
+## While the shop drawer is open: tells when the free pointer crosses the drawer's edge (the cursor look and the aim follow, [method _apply_mouse_mode]) and
+## keeps the world-side cursor for the time it is over the drawer.
+func _update_shop_pointer() -> void:
+	if not _shop.is_open():
+		return
+	var at := get_viewport().get_mouse_position()
+	var over := _shop.covers(at)
+	if over != _shop_pointer_over:
+		_shop_pointer_over = over
+		_apply_mouse_mode()
+	if not over:
+		_shop_held_cursor = at
 
 
 # --- frame ------------------------------------------------------------------------------------------------------
@@ -1196,15 +1222,13 @@ func _pm(phase: StringName) -> void:
 		perf_probe.mark(phase)
 
 
-## The shop panel follows the own tank's purchases and refusals, and closes when the tank left the shop radius or died.
+## The shop panel follows the own tank's purchases and refusals, and closes when the tank died (away from the HQ it only turns view only).
 func _shop_events(events: Array[SimEvent]) -> void:
 	for e in events:
 		if (e.type == &"bought" or e.type == &"equipped" or e.type == &"shop_refused") and int(e.data["tank"]) == _player_id:
 			_shop.mark_dirty()
-	if _shop.is_open():
-		var own := _match.state.tanks[_player_id]
-		if not own.alive or not Shop.in_range(_match.state, own):
-			_close_shop()
+	if _shop.is_open() and not _match.state.tanks[_player_id].alive:
+		_close_shop()
 
 
 ## The wreck of tank [param id] is gone: the oldest wreck left standing (a tank that stood up again leaves its old wrecks parked, oldest
@@ -1414,6 +1438,8 @@ func _apply_scripted_abilities(commands: Dictionary) -> void:
 func _frame_cursor() -> Vector2:
 	if cursor_override != Vector2.INF:
 		return cursor_override
+	if _shop_pointer_over and _shop_held_cursor != Vector2.INF and _cam.mode == CameraRig.Mode.FOLLOW:
+		return _shop_held_cursor   # over the shop drawer: the turret keeps its last aim
 	return _leashed if _leashed != Vector2.INF else get_viewport().get_mouse_position()
 
 
@@ -1433,6 +1459,7 @@ func _render(alpha: float, delta: float) -> void:
 	_pm(&"r.smoke_units")
 	var own_pos := _views[_player_id].render_pos(own, alpha)
 	var vp_size := get_viewport().get_visible_rect().size
+	_update_shop_pointer()
 	_refresh_cam_reach(own)
 	var drawn_pivot := own.pivot() + (own_pos - own.pos)   # the pivot where the tank is drawn this frame (own_pos is interpolated)
 	_leash_cursor(own, drawn_pivot)   # with the camera of the last frame: the look-ahead below follows the leashed cursor
@@ -1463,7 +1490,7 @@ func _render(alpha: float, delta: float) -> void:
 		_leash_cursor(own, drawn_pivot)   # again with the camera as it is now, so the aim point never lies beyond the circle
 		mouse = _frame_cursor()
 		if _aim_at_arg == Vector2.INF:
-			_hud.cursor_override = _leashed   # the HUD reticle / reload ring follow the same cursor (INF = the real mouse)
+			_hud.cursor_override = mouse if _shop_pointer_over else _leashed   # the HUD reticle / reload ring follow the same cursor (INF = the real mouse; over the shop drawer the held aim)
 		_cursor_ground = _cam.ground_under(mouse)
 		if _leash_debug and mouse != _leash_debug_last:
 			_leash_debug_last = mouse

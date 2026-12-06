@@ -594,7 +594,7 @@
     "shop_hint": {"text": "%s: Shop"},
     "upgrade_notice": {"check_ticks": 30, "text": "Upgrade ready: %s (%d XP + %d gold). Fit it at your HQ (%s)", "text_free": "Upgrade ready: %s (%d XP). Fit it at your HQ (%s)", "text_many": "%d upgrades ready: %s. Fit them at your HQ (%s)", "max_names": 2, "more": ", ..."},
     "texts": {
-      "shop_out_of_range": "Shop: go back to your HQ",
+      "now_driving": "Now driving %s",
       "shop_refused": {"not_match": "No shop here", "dead": "Shop: you are dead", "out_of_range": "Shop: go back to your HQ", "unknown": "Not available", "wrong_side": "Not your side's tank", "planned": "Not built yet", "owned": "Already owned", "not_owned": "You do not own that yet", "gold": "Not enough gold", "cap": "Team is full in that role", "requires": "Buy the earlier upgrade first", "slots_full": "Inventory is full", "empty_slot": "That slot is empty", "deployed": "Pack up the gun first", "xp": "Not enough tank XP", "active": "You are driving that tank", "last": "You cannot sell your last tank"},
       "sold": "Sold %s for %d gold",
       "item_refused": {"not_match": "", "dead": "", "unknown": "", "empty_slot": "", "passive": "", "full_hp": "Hull is already at full health", "cooldown": "Item is on cooldown", "running": "Already repairing"},
@@ -602,20 +602,25 @@
     }
   },
   "shop": {
-    "note": "HQ shop panel (game/ui/shop_panel.gd; B opens it inside the shop radius, Esc / B / leaving the radius closes it). Pixels at 1920x1080; the panel is centred, so a wider window only adds margin. Tabs: Tanks (tier x role grid), Upgrades (the active family), Items. State colours: active = the tank you drive / the equipped upgrade, owned = yours and free to switch to, buyable = affordable and allowed, locked = the sim's reason (greyed, in words), planned = not built. reasons: sim reason -> text; gold / requires have a placeholder.",
-    "width_px": 1300, "height_px": 760, "y_frac": 0.46, "pad_px": 18,
-    "title": "HQ SHOP", "title_size": 28, "gold_text": "Gold %d", "gold_size": 26, "gold_color": [1.0, 0.85, 0.3, 1.0],
-    "font_size": 17, "small_size": 14, "tier_size": 16, "tab_height_px": 40, "tab_names": ["Tanks", "Upgrades", "Items"],
-    "cell_w_px": 214, "cell_h_px": 54, "cell_gap_px": 6, "tier_col_px": 120, "row_gap_px": 8,
+    "note": "The match shop: a drawer on the right edge (ADR 0058; game/ui/shop_panel.gd). B opens / closes it anywhere (Esc too); at the HQ (inside the shop radius, Shop.in_range) it buys, anywhere else it is view only: every action greyed, the rows coloured by what the sim would answer at the HQ (Shop.check with remote), a click or hover on a refused row says why in the footer (B288). Pixels at 1920x1080 (the UI scales with the height); on an ultrawide window (aspect >= drawer.wide_aspect) the drawer widens by the detail column (the selected row, the fitted build). The world to the left of the drawer stays live: WASD, aiming, firing, item keys. Tabs: Tanks (ledger by tier), Upgrades (hull steps, configurations, guns with their rounds; the numbers of a row are its change against what is fitted / loaded now), Items. State colours: active = the tank you drive / the equipped upgrade, owned = yours and free to switch to, buyable = affordable and allowed (gold frame), locked = the sim's reason (greyed, in words), planned = not built, refused = the row you clicked that the sim refuses. reasons: sim reason -> text; gold / xp / requires have a placeholder.",
+    "drawer": {"note": "top_px = under the top strip and its depot icons; bottom_px = above the tank cluster (the bottom HUD stays visible until the HUD dock, ADR 0058 piece b, moves it).", "width_px": 700, "wide_width_px": 1190, "detail_w_px": 470, "wide_aspect": 2.0, "top_px": 124, "bottom_px": 178, "right_px": 12, "pad_px": 12, "gap_px": 8},
+    "font_size": 15, "small_size": 14, "chip_size": 13, "head_size": 14, "title_size": 20, "gold_size": 22, "tab_height_px": 38, "tab_w_px": 122, "tab_names": ["Tanks", "Upgrades", "Items"],
+    "gold_text": "%d gold", "xp_text": "%d XP", "xp_tip": "Tank XP of the tank you drive: earned in it, spent on its upgrades.",
+    "close_text": "X",
     "role_names": {"light": "Light", "medium": "Medium", "heavy": "Heavy", "td": "Tank destroyer", "support": "Support"},
-    "hint": "Click to buy or switch. Esc or B closes. You can still drive; shooting is off while the shop is open.",
+    "view_only": {"stamp": "VIEW ONLY", "text": "go back to your HQ to buy", "distance": "HQ %d m away", "at_hq": "AT THE HQ", "in_field": "IN THE FIELD", "stamp_size": 18, "text_size": 15,
+        "color": [1.0, 0.72, 0.28, 1.0], "bg": [0.2, 0.12, 0.04, 0.9], "act_off_color": [0.5, 0.5, 0.46, 1.0]},
+    "footer": {"label": "CAN'T BUY", "gold": "gold %d / %d", "xp": "Tank XP %d / %d", "out_of_range": "HQ %d m away",
+        "hint": "Click a row to buy or switch. B or Esc closes. You can still drive, aim and fire.", "hint_view": "View only: hover or click a row to see what the HQ would let you buy.",
+        "size": 15, "label_color": [1.0, 0.55, 0.42, 1.0], "reason_color": [1.0, 0.62, 0.5, 1.0], "detail_color": [0.62, 0.62, 0.58, 1.0], "h_px": 30},
     "colors": {
-      "panel_bg": [0.08, 0.09, 0.08, 0.96], "tier_color": [0.8, 0.85, 0.7, 1.0], "head_color": [0.7, 0.8, 0.95, 1.0], "dim_color": [0.6, 0.6, 0.55, 1.0],
+      "panel_bg": [0.08, 0.09, 0.08, 0.96], "tier_color": [0.8, 0.85, 0.7, 1.0], "head_color": [0.7, 0.8, 0.95, 1.0], "dim_color": [0.62, 0.62, 0.58, 1.0], "chip_border": [0.5, 0.5, 0.46, 0.8],
       "active": {"bg": [0.2, 0.3, 0.45, 1.0], "hover": [0.2, 0.3, 0.45, 1.0], "border": [0.5, 0.75, 1.0, 1.0], "font": [1, 1, 1, 1]},
       "owned": {"bg": [0.2, 0.26, 0.2, 1.0], "hover": [0.28, 0.38, 0.28, 1.0], "border": [0.5, 0.7, 0.5, 1.0], "font": [0.95, 0.98, 0.9, 1]},
       "buyable": {"bg": [0.3, 0.27, 0.12, 1.0], "hover": [0.42, 0.37, 0.14, 1.0], "border": [1.0, 0.85, 0.3, 1.0], "font": [1, 0.97, 0.8, 1]},
-      "locked": {"bg": [0.13, 0.13, 0.13, 1.0], "hover": [0.13, 0.13, 0.13, 1.0], "border": [0.33, 0.33, 0.3, 1.0], "font": [0.58, 0.58, 0.54, 1]},
-      "planned": {"bg": [0.1, 0.1, 0.1, 0.8], "hover": [0.1, 0.1, 0.1, 0.8], "border": [0.25, 0.25, 0.23, 1.0], "font": [0.45, 0.45, 0.42, 1]}
+      "locked": {"bg": [0.13, 0.13, 0.13, 1.0], "hover": [0.17, 0.16, 0.16, 1.0], "border": [0.33, 0.33, 0.3, 1.0], "font": [0.62, 0.62, 0.58, 1]},
+      "planned": {"bg": [0.1, 0.1, 0.1, 0.8], "hover": [0.1, 0.1, 0.1, 0.8], "border": [0.25, 0.25, 0.23, 1.0], "font": [0.45, 0.45, 0.42, 1]},
+      "refused": {"bg": [0.18, 0.1, 0.09, 1.0], "hover": [0.22, 0.12, 0.1, 1.0], "border": [1.0, 0.42, 0.32, 1.0], "font": [0.9, 0.78, 0.74, 1]}
     },
     "lines": {"active": "driving", "owned": "owned - switch", "price": "%d gold", "equipped": "equipped", "owned_short": "owned", "free": "free", "none": "-"},
     "reasons": {
@@ -623,12 +628,16 @@
       "owned": "owned", "not_owned": "not owned", "gold": "need %d more", "cap": "role full", "requires": "needs %s",
       "slots_full": "slots full", "empty_slot": "empty", "deployed": "pack up first", "xp": "need %d more XP", "active": "driving", "last": "your last tank"
     },
-    "sections": {"hull": "Hull line", "configuration": "Configuration (role)", "gun": "Guns and rounds of this configuration", "items": "Items for sale", "inventory": "Your inventory (sell at half price)"},
+    "sections": {"hull": "Hull line", "configuration": "Configuration", "gun": "Guns and rounds", "items": "Items for sale", "inventory": "Your inventory (sell at half price)",
+        "hull_sub": "against what is fitted: green better, red worse", "configuration_sub": "against the fitted gun, its loaded round", "gun_sub": "of the fitted configuration; rounds against the loaded one"},
+    "row": {"h_px": 50, "sub_h_px": 16, "pad_px": 8, "gap_px": 6, "list_gap_px": 4, "indent_px": 26, "name_size": 16, "numbers_size": 14, "cost_size": 14, "state_size": 14,
+        "name_max_px": 360, "right_w_px": 200, "act_w_px": 78, "act_h_px": 22, "tier_w_px": 30, "tier_size": 14, "sell_h_px": 26, "sell_size": 14, "scroll_gap_px": 6, "bar_w_px": 10},
+    "tanks": {"tier": "T%d", "later": "later: %s", "roles": "%s", "xp": "Tank XP %d", "join": " \u00b7 ", "act": {"switch": "Switch", "buy": "Buy", "driving": "Driving", "none": ""}},
+    "detail": {"selected": "SELECTED", "none": "Hover or click a row to see its details here.", "xp": "TANK XP", "xp_value": "%d / %d", "fee": "GOLD FEE", "fee_value": "%d / have %d",
+        "could_buy": "You could buy this at the HQ now.", "buy_now": "You can buy this now.", "fitted_now": "FITTED NOW", "hull": "Hull: %s", "config": "Configuration: %s", "gun": "Gun: %s",
+        "round": "Round: %s", "items": "Items: %s", "item_count": "%s x%d", "bonuses": "Item bonuses: %s", "no_items": "none", "title_size": 18, "line_size": 14, "gap_px": 6},
     "tree": {
-      "note": "The Upgrades tab as the tank's tree (game/ui/upgrade_tree.gd rows, shop_panel.gd controls; progression overhaul). One row per hull step, configuration, gun (its rounds indented under it): name | what it changes (formats: F S R = effective mm square-on, HP, speed; guns: damage, reload (tank share included), penetration) | provenance tag | XP (have / cost) | gold fee | state button. xp_have = the next step shows how much tank XP you have; xp_cost = a step that is not next yet. The row's look follows the sim's reason: fitted / loaded = active, owned = owned, affordable = buyable, everything else locked.",
-      "row_h_px": 36, "row_gap_px": 4, "indent_px": 30, "pad_px": 10, "col_gap_px": 8, "scroll_gap_px": 6,
-      "name_w_px": 330, "numbers_w_px": 370, "tag_w_px": 90, "xp_w_px": 108, "gold_w_px": 84, "state_w_px": 190,
-      "xp_head_size": 22, "xp_head_gap_px": 16, "name_size": 16, "numbers_size": 15, "tag_size": 13, "cost_size": 14, "state_size": 14,
+      "note": "The Upgrades tab as the tank's list (game/ui/upgrade_tree.gd rows, shop_panel.gd controls; progression overhaul). One two-line row per hull step, configuration, gun (its rounds indented under it): name + chips (role, provenance tag) | the second line = what the node changes AGAINST WHAT IS FITTED / LOADED NOW (cmp_ formats; green better, red worse; the fitted / loaded node shows its own numbers: formats hull / gun / round, F S R = effective mm square-on, HP, speed, guns: damage, reload (tank share included), penetration) | XP (have / cost) | gold fee | state. xp_have = the next step shows how much tank XP you have; xp_cost = a step that is not next yet. The row's look follows the sim's reason: fitted / loaded = active, owned = owned, affordable = buyable, everything else locked. guns = the second line of a configuration whose data name has arrows (B295); loaded_suffix = what the fitted gun adds when a round other than the standard one is loaded.",
       "xp_ok_color": [0.55, 0.95, 0.55, 1.0], "xp_short_color": [1.0, 0.55, 0.45, 1.0], "gold_ok_color": [1.0, 0.85, 0.3, 1.0], "gold_short_color": [1.0, 0.55, 0.45, 1.0],
       "dim_color": [0.62, 0.62, 0.58, 1.0], "up_color": [0.55, 0.95, 0.55, 1.0], "down_color": [1.0, 0.6, 0.5, 1.0],
       "tank_xp": "Tank XP %d", "tank_xp_hint": "XP is earned in this tank and spent on its upgrades.",
@@ -636,19 +645,20 @@
       "formats": {
         "hull": "F %d%s  S %d%s  R %d%s  HP %d%s", "delta": " (%+d)", "speed": "  speed %+d%%",
         "gun": "dmg %s  reload %s s  pen %s", "gun_mag": "dmg %s x%d  clip %s s  pen %s", "round": "pen %s  dmg %s",
-        "configuration": "%s", "none": "-",
+        "configuration": "%s", "none": "-", "guns": "guns: %s", "loaded_suffix": " \u00b7 %s loaded",
+        "cmp_front": "F %s", "cmp_side": "S %s", "cmp_rear": "R %s", "cmp_hp": "HP %s", "cmp_speed": "speed %s%%", "cmp_dmg": "dmg %s", "cmp_reload": "reload %s s", "cmp_pen": "pen %s mm", "same": "same as fitted",
         "xp_have": "XP %d / %d", "xp_cost": "%d XP", "gold": "%d g", "free": "free"
       },
       "states": {"fitted": "Fitted", "loaded": "Loaded", "equip": "Equip", "load": "Load", "buy": "Buy", "owned": "Owned"},
       "round_default_tag": "standard"
     },
-    "sell": {"button": "Sell: %d gold", "confirm": "Confirm: +%d gold", "tip": "Sells this tank for %d gold. Its XP and upgrades are lost.", "confirm_tip": "Click again to sell. Its XP and upgrades are lost.", "confirm_s": 4.0, "h_px": 28, "size": 13, "refused": "can't sell: %s"},
-    "texts": {"empty_slot": "slot %d: empty", "slot_line": "[%d] %s x%d", "sell": "Sell %d gold", "buy": "Buy", "no_upgrades": "Nothing to upgrade", "role_format": "%s"},
+    "sell": {"button": "Sell: %d gold", "confirm": "Confirm: +%d gold", "tip": "Sells this tank for %d gold. Its XP and upgrades are lost.", "confirm_tip": "Click again to sell. Its XP and upgrades are lost.", "confirm_s": 4.0, "refused": "can't sell: %s"},
+    "texts": {"empty_slot": "slot %d: empty", "slot_line": "[%d] %s x%d", "sell": "Sell %d gold", "buy": "Buy", "no_upgrades": "Nothing to upgrade", "role_format": "%s", "act_sell": "Sell"},
     "items": {
-      "note": "The Items tab (ShopModel.item_sections / effect_text / item_line; game/ui/shop_panel.gd). sections = the headings of the four groups: recipes (one row per combined item: its two parts + the combined item + its levels), parts (components that belong to no recipe, ordered by stat_order), chains (level chains of a plain item, e.g. Spall liners I -> II -> III) and consumables (every non-stat item); inline = groups drawn side by side in one row. ops = the signs between the cells of a row. effects = per stat the text of a flat and of a pct bonus, {v} = the signed number (a pct is shown x100; flat_scale, default 1, multiplies a flat number: the ricochet stats are fractions, x100 = percent points, ricochet_target negative because it takes points off the tanks you hit); stat_order = the order of stats in a text and in the parts group; join = between the effects of one item. texts: held = the footer of a carried passive item ('in slot N'), higher = a higher level is carried, price = a plain price, uses = the price when the purchase eats parts you hold (one part: its name; more: the count), have = a stackable item you already carry, gold = missing gold, tip_uses / tip_full = tooltip lines. Sizes are pixels at 1920x1080.",
-      "sections": {"recipes": "Recipes: two parts make a kit (a held part is used up, you pay only the rest), then upgrade it", "parts": "Parts", "chains": "Upgrade chain", "consumables": "Consumables"},
-      "inline": ["chains", "consumables"],
-      "ops": {"plus": "+", "to": "\u2192"},
+      "note": "The Items tab (ShopModel.item_sections / effect_text / item_line; game/ui/shop_panel.gd): ledger cells, a recipe is the kit, its two parts side by side (half cells), then the upgraded kit indented. sections = the headings of the four groups: recipes (one block per combined item), parts (components that belong to no recipe, ordered by stat_order), chains (level chains of a plain item, e.g. Spall liners I -> II -> III) and consumables (every non-stat item). from = the label of the parts line of a recipe. effects = per stat the text of a flat and of a pct bonus, {v} = the signed number (a pct is shown x100; flat_scale, default 1, multiplies a flat number: the ricochet stats are fractions, x100 = percent points, ricochet_target negative because it takes points off the tanks you hit); stat_order = the order of stats in a text and in the parts group; join = between the effects of one item. texts: held = the footer of a carried passive item ('in slot N'), higher = a higher level is carried, price = a plain price, uses = the price when the purchase eats parts you hold (one part: its name; more: the count), have = a stackable item you already carry, gold = missing gold, tip_uses / tip_full = tooltip lines. Sizes are pixels at 1920x1080.",
+      "sections": {"recipes": "Recipes", "recipes_sub": "two parts make a kit (a held part is used up), then upgrade it", "parts": "Parts", "chains": "Upgrade chain", "consumables": "Consumables"},
+      "from": "from", "act": {"buy": "Buy", "sell": "Sell"},
+      "cell_h_px": 48, "inv_h_px": 50, "name_size": 15, "text_size": 14, "pad_px": 8, "gap_px": 6, "row_gap_px": 4, "section_gap_px": 10, "indent_px": 26, "inv_columns": 3,
       "stat_order": ["armour", "hp", "damage_taken", "ricochet_own", "ricochet_target", "pen", "damage", "reload", "shell_speed", "speed", "hull_turn", "traverse"],
       "join": ", ",
       "effects": {
@@ -665,17 +675,7 @@
         "ricochet_own": {"flat": "{v} % own bounce", "flat_scale": 100},
         "ricochet_target": {"flat": "{v} % target bounce", "flat_scale": -100}
       },
-      "texts": {"held": "in slot %d", "held_unknown": "owned", "higher": "higher level owned", "price": "%d gold", "uses": "%d gold, uses %s", "uses_n": "%d gold, uses %d parts", "have": "%d gold, have %d", "gold": "need %d more", "tip_uses": "Uses %s from your slots.", "tip_full": "From scratch: %d gold."},
-      "cell_w_px": 200,
-      "cell_h_px": 72,
-      "wide_w_px": 262,
-      "name_size": 14,
-      "text_size": 12,
-      "pad_px": 6,
-      "op_w_px": 24,
-      "gap_px": 6,
-      "row_gap_px": 5,
-      "section_gap_px": 24
+      "texts": {"held": "in slot %d", "held_unknown": "owned", "higher": "higher level owned", "price": "%d gold", "uses": "%d gold, uses %s", "uses_n": "%d gold, uses %d parts", "have": "%d gold, have %d", "gold": "need %d more", "tip_uses": "Uses %s from your slots.", "tip_full": "From scratch: %d gold."}
     }
   }
 }

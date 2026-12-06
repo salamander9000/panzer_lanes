@@ -112,7 +112,7 @@ All values in `data/economy.json`.
 
 ## Shop
 
-At your HQ (inside `shop_radius_m`); depot shops come later. B opens it, only in range. Shop actions are discrete sim
+You buy at your HQ (inside `shop_radius_m`); depot shops come later. B opens the drawer anywhere, but away from the HQ it is view only ([as built](#match-shop-drawer-shop-redesign-2026-12-06)). Shop actions are discrete sim
 commands, validated by the sim (range, gold, gates, caps) and logged:
 - `buy_tank`
 - `buy_upgrade`
@@ -790,11 +790,41 @@ the bounty on your tank, the tank line, "+N" popups (wave gold at the unit's pos
 counter, merged by `ShopModel.add_popup`), "B: Shop" while `Shop.in_range`, a "Tier N unlocked" banner and toasts for `shop_refused`,
 `item_refused` and `item_ended`; the kill feed line gets the bounty. The item slots sit in the tank cluster (`TankCluster`, ADR 0044; 6 slots since ADR 0040, keys `controls.json` `item_keys`, click to use)
 with count, cooldown, repair ring and a binoculars passive / ON tag; while a crew level-up offer is open, 1-3 pick cards and 4 still uses item 4.
-The `ShopPanel` (B in range; Esc, B or X close it; it closes on leaving the range, death or pause) has Tanks (tier x role grid), Upgrades and
-Items tabs, all built from `Shop.tank_grid`, `upgrade_offers`, `item_offers` and `inventory`; the sim's `reason` becomes the greyed button's
-words (`hud.json` `shop.reasons`), no rule lives in the view. While it is open the mouse does not fire, WASD still drives. Requests go through
+The `ShopPanel` (the side drawer, see [Match shop drawer](#match-shop-drawer-shop-redesign-2026-12-06)) has Tanks, Upgrades and
+Items tabs, all built from `Shop.tank_offers`, `upgrade_offers`, `item_offers` and `inventory`; the sim's `reason` becomes the greyed row's
+words (`hud.json` `shop.reasons`), no rule lives in the view. Requests go through
 `PlayerController.queue_shop` / `queue_item` into the next `TankCommand`, one per tick, FIFO up to 4. On `equipped` the tank's `TankView` is set
 up again (`duel.gd _setup_tank_view`, shared with build and respawn), for the own tank also the outline, forward marker and sight ring; fx /
 audio calibre follow. CLI: `--tank=<family>` (stock configuration), `--open-shop[=tab]`. Numbers and texts: `hud.json` `economy` / `hud_layout.json` `cluster` /
 `shop`, `controls.json` `shop_key` / `item_keys`. Tests `tests/unit/test_shop_view.gd` (23). Gaps: the new view keys are not in the view schema
 validator; the pause menu's loadout panel stays free in match mode ([BUGS](../BUGS.md)).
+
+### Match shop drawer (shop-redesign, 2026-12-06)
+
+[ADR 0058](../decisions/0058-match-ui-side-drawer-shop-dock-hud.md) (direction C of the [mockups](../concepts/shop_redesign_2026-12-06/README.md)); game/ and `hud.json` `shop` only, the one sim
+change is the `remote` flag below. Piece (a) of the match UI redesign; the HUD is untouched (piece (b), the corner dock).
+- **What opens where**: B (or `--open-shop[=tab]`) opens the drawer **anywhere** for a living tank; B, Esc or its X close it; a dead tank closes it (death is the only auto-close; leaving
+  the radius no longer closes it). It hugs the right edge under the top strip, 700 px wide at the 1080 base (`shop.drawer`; it scales with the height like the rest of the UI),
+  and ends above the tank cluster (`bottom_px`), so the bottom HUD stays visible until the dock moves it. On an ultrawide window (aspect >= `drawer.wide_aspect`) it widens to 1190 px and
+  gets a **detail column** (the hovered / clicked row: chips, numbers, XP and gold fee against what you have, the verdict) with a "fitted now" block (hull, configuration, gun, loaded
+  round, the carried items by name, and their summed stat bonuses on a line of their own).
+- **Look**: the faction skin's menu panel and fonts ([`HudSkin`](../../game/ui/hud_skin.gd)), gold / XP in the skin's number field, state colours as before (blue fitted, green owned, gold
+  buyable, grey locked, dark outlined `refused`). Tabs Tanks / Upgrades / Items; every row is a **dense two-line ledger row**: name + chips (role, provenance tag) over the numbers,
+  state, XP / gold cost and a state chip (Buy / Equip / Load / Switch / Sell) on the right. Tanks: by tier (`T0`..), role chip, price or state, "later: ..." lines for unbuilt families, the
+  two-click Sell under an owned tank you do not drive (same rule and texts as before). Upgrades: hull steps, configurations, the guns of the active configuration with their rounds
+  indented. Items: recipes as kit + its two parts (half cells) + the upgraded kit, plain parts, upgrade chains, consumables, then the six inventory slots with sell; the lists scroll.
+- **View only (away from the HQ)**: `ShopPanel` asks `Shop.in_range` each refresh and the mode follows the tank live. A stamp "VIEW ONLY - go back to your HQ to buy" with
+  `Shop.hq_distance` ("HQ 212 m away") shows under the header, every state chip is greyed and **no row sends anything** (`ShopPanel.is_actionable`). The row colours are the sim's answer **as if
+  at the HQ**: `Shop.tank_offers / tank_grid / upgrade_offers / item_offers(..., remote := false)` take a `remote` flag (default false = the real answer; true = `Shop.check` without the range test).
+  The panel always asks with `remote = true`, so a gold frame = "you could buy this at the HQ now", grey with "need N more" otherwise; the real check still refuses the command.
+- **Refusal footer (B288)**: hovering a refused row, or clicking it (the click outlines the row and keeps the footer until another click or tab), writes "CAN'T BUY  <name>: <reason> . <what is missing>" in the
+  drawer's footer: the reason is the sim's (`hud.json` `shop.reasons`), the detail is "gold 1250 / 1300", "Tank XP 45 / 60" or "HQ 212 m away" (`shop.footer`; [`ShopModel.refusal`](../../game/ui/shop_model.gd)).
+  An action the sim would allow at the HQ gets the real check's `out_of_range`. Nothing is invented: no reason without a sim answer.
+- **Compare deltas (B321)**: each Upgrades row shows what it changes **against what is fitted / loaded now** (hull steps against the fitted step, configurations / guns against the fitted gun with its
+  **loaded round**, rounds against the loaded round; green better, red worse, "same as fitted"); the fitted / loaded node shows its own numbers (and "- <round> loaded" when not the standard round).
+  `UpgradeTree` rows carry `parts` for it (`numbers` stays the absolute text). The gun name "10.5 cm howitzer (game fit)" stays whole on one line (the role is a chip).
+- **B295 shop part**: a configuration name with arrows ("3.7 cm KwK 36 -> 5 cm KwK 39 L/60", "M36 Jackson (3-inch -> 90 mm M3)") shows as its title plus a "guns: a, b" line
+  ([`ShopModel.split_arrow`](../../game/ui/shop_model.gd); the data names are unchanged); buying or switching a tank toasts "Now driving <tank>" (`EconomyHud`, `hud.json` `economy.texts.now_driving`).
+- **Input while it is open** is in [controls_camera](controls_camera.md#shop-drawer-input-shop-redesign-2026-12-06). Screenshots: `--open-shop=1` at the HQ; with `--player-at=-200,0,0` (lanes_03, 100 m from the HQ) it opens view only.
+- **Not done**: keyboard navigation of the rows (no free keys: 1-6 are the item keys, Tab is taken), the XP bars of the A mockup, a tank thumbnail per row.
+- Tests: `tests/unit/test_shop_drawer.gd` (names, refusal words, deltas, view only, footer, live mode switch, toast), `tests/sim/test_shop.gd` (`remote` flag), `test_upgrade_tree.gd`, `test_shop_view.gd`, `test_shop_items_view.gd`.

@@ -792,3 +792,68 @@ func test_match_does_not_mutate_the_setup_seats() -> void:
 	assert_eq(m.state.tanks[0].tank_id, "pz4g")
 	assert_eq(s.seats, before, "the shop changed the match's own copy of the seats, not the setup")
 	assert_eq(s.seats[0]["tank_id"], "pz2")
+
+
+# --- remote offers (the match shop drawer is view only away from the HQ) ---------------------------------------------------------
+
+func _far_from_hq(m: Match) -> TankState:
+	var t := m.state.tanks[0]
+	t.pos = t.pos + Vector2(2000.0, 0.0)
+	assert_false(Shop.in_range(m.state, t))
+	return t
+
+
+func test_offers_say_out_of_range_away_from_the_hq_and_the_remote_flag_answers_as_if_at_the_hq() -> void:
+	var m := _match()
+	var t := m.state.tanks[0]
+	t.econ.gold = 5000
+	var at_hq_tanks := Shop.tank_offers(m.state, _db, t)
+	var at_hq_items := Shop.item_offers(m.state, _db, t)
+	var at_hq_up := Shop.upgrade_offers(m.state, _db, t)
+	_far_from_hq(m)
+	var away := Shop.tank_offers(m.state, _db, t)
+	for o in away:
+		if bool(o["built"]):
+			assert_eq(o["reason"], "out_of_range", "default: the real answer away from the HQ (%s)" % o["family"])
+	var remote := Shop.tank_offers(m.state, _db, t, true)
+	assert_eq(remote.size(), at_hq_tanks.size())
+	for i in remote.size():
+		assert_eq(remote[i]["reason"], at_hq_tanks[i]["reason"], "remote = what it says at the HQ: %s" % remote[i]["family"])
+		assert_eq(remote[i]["sell_reason"], at_hq_tanks[i]["sell_reason"])
+	assert_eq(Shop.item_offers(m.state, _db, t, true), at_hq_items, "items: the same as at the HQ")
+	for o in Shop.item_offers(m.state, _db, t):
+		assert_eq(o["reason"], "out_of_range")
+	var up := Shop.upgrade_offers(m.state, _db, t, true)
+	assert_eq(up["hulls"], at_hq_up["hulls"])
+	assert_eq(up["configurations"], at_hq_up["configurations"])
+	assert_eq(up["guns"], at_hq_up["guns"], "guns and their rounds too")
+	assert_eq(Shop.upgrade_offers(m.state, _db, t)["configurations"][0]["reason"], "out_of_range")
+	assert_eq(Shop.tank_grid(m.state, _db, t, true).size(), 6, "the grid takes the flag too")
+
+
+func test_remote_offers_still_refuse_for_gold_and_for_a_dead_tank() -> void:
+	var m := _match()
+	var t := m.state.tanks[0]
+	t.econ.gold = 0
+	_far_from_hq(m)
+	var by_family: Dictionary = {}
+	for o in Shop.tank_offers(m.state, _db, t, true):
+		by_family[o["family"]] = o
+	assert_eq(by_family["pz3"]["reason"], "gold", "remote still counts the gold: grey with 'need N more'")
+	t.alive = false
+	for o in Shop.tank_offers(m.state, _db, t, true):
+		if bool(o["built"]):
+			assert_eq(o["reason"], "dead", "a dead tank buys nothing, remote or not")
+			break
+
+
+func test_remote_offers_do_not_change_the_command() -> void:
+	var m := _match()
+	var t := _far_from_hq(m)
+	t.econ.gold = 5000
+	var offer := {}
+	for o in Shop.tank_offers(m.state, _db, t, true):
+		if o["family"] == "pz3":
+			offer = o
+	assert_eq(offer["reason"], "", "buyable at the HQ")
+	_refused(m, "buy_tank", "", "pz3", "out_of_range")   # the command is still refused here: remote only describes

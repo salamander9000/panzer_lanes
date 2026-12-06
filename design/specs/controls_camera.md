@@ -16,7 +16,7 @@
 | Q / E | role ability / tank ability (`TankCommand.ability`, target = the cursor's ground point; keys in `controls.json`) |
 | C | open / close the crew menu (a pick waits; ADR 0048); with it open: 1-3 (or a click) pick its entry, C or Esc closes it |
 | 1-6 | use inventory item (Phase 2+; stat items are passive and refuse use); while the crew menu is open 1-3 pick skills instead |
-| B | shop (at the HQ, Phase 2) |
+| B | shop drawer (anywhere; buys at the HQ, view only away from it; see [Shop drawer input](#shop-drawer-input-shop-redesign-2026-12-06)) |
 | Tab | scoreboard (Phase 2) |
 | Esc | pause menu (vs AI only) |
 | F1 | toggle control scheme (Phase 1 test only) |
@@ -213,7 +213,7 @@ test).
   in `_input` and handed to the fire / zoom actions, because the captured pointer's own position is frozen and a HUD control under it would
   swallow them.
 - **Entering / leaving** (`Duel._apply_mouse_mode`): the cursor starts from the OS pointer (the screen centre at a match start); any menu (Esc,
-  the shop B, the crew menu C, the start panel) sets `MOUSE_MODE_VISIBLE` and warps the OS pointer to the virtual cursor once, so it appears where
+  the shop drawer B (it keeps the fight playable, see below), the crew menu C, the start panel) sets `MOUSE_MODE_VISIBLE` and warps the OS pointer to the virtual cursor once, so it appears where
   the reticle was; closing the menu captures again from the pointer's position. F2 third person keeps its own capture (no virtual cursor).
 - **Method `warp`**: the OS pointer stays visible (the dot image); each frame, when it is beyond the circle, `warp_mouse` puts it on the circle.
   Works the same on the desktop, but over an absolute-pointer stream it fights the client's pointer; the switch is data only.
@@ -752,3 +752,15 @@ view only. Evidence: `review/ui_leftovers_2026-12-06/` (round 2 shots numbered f
 - **Floating hit numbers**: the damage number only, coloured by result (`HitFeedback.number_color`): dealt green pen /
   yellow partial / grey chip (theme colours), taken red pen (`hit_marker.taken_pen_color`) / yellow / grey. Ricochet,
   splash and generic markers keep their words; the hit log and the cursor readout are unchanged.
+
+### Shop drawer input (shop-redesign, 2026-12-06)
+
+ADR 0058: the shop is a drawer on the right edge ([progression as built](progression.md#match-shop-drawer-shop-redesign-2026-12-06)) and **the fight stays playable while it is open**.
+- **B** opens / closes it anywhere (not only in the shop radius); Esc closes it before the pause menu; the crew menu (C) and the shop close each other.
+- **WASD drives, Q / E and the item keys 1-6 work** as always (the drawer has no row hotkeys and no keyboard navigation: those keys are taken).
+- **The mouse is free** (the system pointer; no capture, no aim leash while the drawer is open, with both leash methods): while the pointer is over the **world** (left of the drawer) the
+  turret aims at it, the aim dot shows (the custom cursor image, as in the fight) and a click **fires** as usual; over the **drawer** the pointer is the system arrow, a click goes to the drawer
+  (it swallows the click, no shot) and the turret **keeps its last aim** (the camera look-ahead and the HUD reticle too: `Duel._shop_held_cursor`). A button pressed in the world and
+  released over the drawer still releases the trigger. The wheel over the drawer scrolls it (no zoom).
+- Opening the shop with the virtual cursor warps the OS pointer to where the reticle was (as every menu did); closing it captures again from the pointer's position and the leash pulls the cursor back
+  inside the circle. In the **third-person camera (F2)** the pointer is free and visible (the arrow) while the drawer is open, a click on the world fires along the view, and the pointer does not turn the view.
