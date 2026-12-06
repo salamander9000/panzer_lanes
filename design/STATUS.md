@@ -181,8 +181,10 @@ Sexton) when models are built again (ADR 0051).
 9. **Art leftovers:** Balkenkreuz arm ends (B227), super paint rows B270-B272, HUD polish rows.
 10. **Content:** support builds (ROADMAP 3.5), tier 3 extras, tiers 4-5 (four planned tanks lost their E with
     Demolition shot), call-ins (4.3; reuse the splash path), SPG tanks, LAN (Phase 6).
-11. **Housekeeping:** [BUGS](BUGS.md) has ~240 open rows, almost all S3 / S4: a triage pass would help. Open S2: B103,
-    B193, B202, B213. The duel scene loads `res://data` itself (B268).
+11. **Housekeeping:** [BUGS](BUGS.md) triaged 2026-12-06 (bug-triage): 69 rows closed (12 fixed, 30 obsolete or by
+    design, 24 duplicates, 3 moved to [IDEAS](IDEAS.md)), 191 open (2 S2, 26 S3, 163 S4; 69 of them art polish
+    waiting on "no new models"). Open S2: B202, B213 (B103 obsolete, B193 down to S3). Cheap ones: B229, B210, B013,
+    B230, B314, B315-B317, B227. The duel scene loads `res://data` itself (B268).
 
 ## Not ours / leave alone
 
