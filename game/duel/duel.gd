@@ -124,6 +124,7 @@ var _views: Array[TankView] = []
 var _world_root: Node3D = null
 var _fx: FxView = null
 var _audio: DuelAudio = null
+var _audio_levels: Dictionary = {}   # bus id -> dB of the Settings sliders (AudioMix); loaded at start, saved on every change
 var _outline: ArmourOutline = null
 var _sight: SightView = null
 var _smoke: SmokeView = null
@@ -299,6 +300,10 @@ func _ready() -> void:
 	_pause_menu.hit_log_changed.connect(func(on: bool) -> void: _set_hit_log(on, true))
 	_pause_menu.aim_leash_changed.connect(_on_aim_leash_changed)
 	_pause_menu.audio_profile_changed.connect(_on_audio_profile_changed)
+	_pause_menu.audio_level_changed.connect(_on_audio_level_changed)
+	_pause_menu.audio_level_preview_requested.connect(func(id: String) -> void:
+		if _audio != null:
+			_audio.preview(id))
 	_pause_menu.opponent_changed.connect(_on_opponent_changed)
 	_pause_menu.back_requested.connect(_back_to_start)
 	_pause_menu.quit_requested.connect(func() -> void: get_tree().quit())
@@ -478,6 +483,9 @@ func _select_audio_profile() -> void:
 	var requested := _audio_profile_arg if _audio_profile_arg_given else \
 		UserSettings.read_string("audio", "profile", AudioProfiles.ORIGINAL, user_settings_path)
 	_apply_audio_profile(requested)
+	var mix: Dictionary = _cfg["audio"].get("mix", {})
+	if not mix.is_empty():   # the saved slider levels (clamped and snapped to the data range)
+		_audio_levels = AudioMix.load_levels(mix, user_settings_path)
 
 
 ## Resolves [param requested] into `_cfg["audio"]` and the effective `_audio_profile`; prints the result.
@@ -501,8 +509,22 @@ func _on_audio_profile_changed(requested: String) -> void:
 	_pause_menu.sync_audio_profile(_audio_profile)
 
 
-## A fresh [DuelAudio] for the running match from `_cfg["audio"]`.
+## A volume slider of the Esc menu moved: applied to its bus at once and saved (`audio/<id>_db`).
+func _on_audio_level_changed(id: String, db: float) -> void:
+	var mix: Dictionary = _cfg["audio"].get("mix", {})
+	if mix.is_empty():
+		return
+	_audio_levels[id] = AudioMix.snap_db(mix, db)
+	AudioMix.apply_levels(mix, _audio_levels)
+	UserSettings.write_float("audio", AudioMix.level_key(id), float(_audio_levels[id]), user_settings_path)
+
+
+## A fresh [DuelAudio] for the running match from `_cfg["audio"]`; the buses and the saved slider levels are in place first.
 func _make_audio() -> void:
+	var mix: Dictionary = _cfg["audio"].get("mix", {})
+	if not mix.is_empty():
+		AudioMix.setup_buses(mix)
+		AudioMix.apply_levels(mix, _audio_levels)
 	_audio = DuelAudio.new()
 	_world_root.add_child(_audio)
 	_audio.setup(_match, _db, _cfg["audio"], _player_id, _view_seed)
@@ -889,6 +911,7 @@ func _pause() -> void:
 	_pause_menu.sync_readability(_hp_bars_on, _hud.threat_cue_on, _armour_outline_on, _hit_log_on)
 	_pause_menu.sync_aim_leash(_leash_on)
 	_pause_menu.sync_audio_profile(_audio_profile)
+	_pause_menu.sync_audio_levels(_audio_levels)
 	_pause_menu.visible = true
 	_player.enabled = false
 	_apply_mouse_mode()
@@ -1567,7 +1590,7 @@ func _render(alpha: float, delta: float) -> void:
 	_fog.update(delta)
 	_pm(&"r.ring_fog")
 	_forward.update(own.alive, ppm)
-	_audio.update(_views, _sight)
+	_audio.update(_views, _sight, delta)
 	_pm(&"r.audio")
 	_outline_acc += delta
 	if _armour_outline_on and _outline_acc >= 1.0 / float(_cfg["hud"]["outline"]["update_hz"]):   # off: no work at all

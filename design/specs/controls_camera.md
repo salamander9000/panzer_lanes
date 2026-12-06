@@ -398,8 +398,32 @@ own player (no voice cap, no cut-off), so the small-gun clip has a 1.2 s tail an
 optional `pitch` is honoured by world cues too; `shell_hit` -> the result's cue;
 `shell_expired` reason `obstacle` / `low_cover` -> `wall`, `range` / `bounds` -> `ground`; `tank_destroyed` -> `tank_destroyed`;
 `reload_done` when the own `reload_left_s` crosses to 0 (view-side check each step). Takes picked with a view RNG. Idle and
-drive loops per tank run all the time: equal-power crossfade by speed (`drive_full_speed_frac`), drive pitch
-`pitch_min..pitch_max` by speed, enemies `enemy_offset_db` quieter. Gains from `audio.json` (= assets/audio/README).
+drive loops per tank run all the time: equal-power crossfade by the engine **load** (`drive_full_speed_frac`), drive pitch
+`pitch_min..pitch_max` by the load, enemies `enemy_offset_db` quieter. Gains from `audio.json` (= assets/audio/README).
+**Engine load** (audio-levels, 2026-12-06; `AudioMath.engine_load`): 0..1 = max(`|speed| / max_fwd` (`max_rev` when reversing), yaw rate
+fraction x `engine.turn_load` (0.45), `max(|throttle|, |steer|)` x `engine.command_load` (0.4)); the yaw fraction is `|angle between
+prev_heading and heading|` (shortest way round, so +-PI wraps) per tick over `turn_rad_s` x the match's tick dt (read from the sim rules, not
+hard-coded). A tank turning on the spot at full rate is past `drive_full_speed_frac` (0.35): the drive loop is fully in, pitch about 1.14,
+not idle. The command part is only looked at for tanks whose engine is audible anyway (an unseen enemy stays silent, fair view). `DuelAudio`
+smooths the load per tank with `AudioMath.smooth_load` (`engine.load_smooth_s` 0.15 s, exponential, frame-rate independent) so steer taps do
+not flutter. Profiles may overlay the three keys (validated: `turn_load` / `command_load` 0..1, `load_smooth_s` >= 0).
+**Mix and volume sliders** (audio-levels, 2026-12-06; [ADR 0059 amendment](../decisions/0059-opt-in-audio-profiles.md#amendment-2026-12-06-audio-levels); `AudioMix`,
+`audio.json` `mix`, global: a profile cannot overlay it): the buses **Guns**, **Engines**, **Effects**, each sending to Master, are created at runtime
+(idempotently; no `default_bus_layout.tres`) with one `AudioEffectHardLimiter` on Master at `limiter_ceiling_db` (-0.3). `DuelAudio` sets the bus of
+every player: cues by `cue_bus_by_prefix` (`fire_` -> Guns, so a sound set's own `fire_50` / `fire_128` too) else `default_cue_bus` (Effects: pen / partial /
+chip / ricochet / ground / wall / tank_destroyed / reload_done / own-hit cues); the idle and drive loops -> `engine_bus` (Engines). Esc -> Settings -> **Sound**
+(built whenever `audio.json` has `mix`, also without profiles) has, below the sound set option, one compact row per `mix.buses` entry (Master, Guns,
+Engines, Impacts & explosions): a label "Guns  +6 dB" (sign always, "0 dB" at zero) and an HSlider (`slider_min_db` -24 .. `slider_max_db` 18, step
+`slider_step_db` 1; the wheel scrolls the page, it does not move a slider), plus **Reset levels** (every bus back to `default_db`, 0). The value is the bus volume in
+dB, an offset on top of each cue's own `volume_db`, so it acts live (also on sounds already playing) and for every sound set; **Master** is applied as the
+limiter's `pre_gain_db` (the Master bus volume comes after the bus effects and would bypass the limiter, so the loudest setting still cannot clip).
+`PauseMenu` emits `audio_level_changed(id, db)` (the duel applies via `AudioMix.apply_levels` and saves) and `audio_level_preview_requested(id)` on
+drag release or a keyboard step (not while dragging, not on Reset); `DuelAudio.preview` plays a flat `PROCESS_MODE_ALWAYS` sound through that bus so
+it is audible while paused: Guns / Master the own tank's fire cue, Effects `mix.preview_cue_by_bus` ("pen"), Engines the drive loop for
+`mix.preview_engine_s` (1.5 s). Saved in `user://settings.cfg` section `audio`, key `<id>_db` (`UserSettings.read_float` / `write_float`); loaded,
+clamped and snapped to the data range (`AudioMix.snap_db`) at duel start and re-applied whenever the audio is rebuilt (sound-set switch, restart).
+Validated by `AudioMix.validate` through `AudioProfiles.validate` (min < max, step > 0, defaults in range, unique ids, one `master` on "Master", every routed id
+exists). `DataDB` does not know the new keys (view-only change, no sim edit). Tests: `test_audio_mix.gd`, `test_audio_math.gd`.
 **Sound sets** (opt-in audio profiles, [ADR 0059](../decisions/0059-opt-in-audio-profiles.md); `AudioProfiles`, `audio.json` `profiles`, as built; first set `ai` / `ai_alt`, [assets/audio](../../assets/audio/README.md#ai-sound-set-2026-12-06)): the original bank is the default and what runs
 unless a set is chosen. A profile is an independent overlay on the base (no inheritance) of `cues` (change `files` / `volume_db` / `pitch`
 of a cue or add a new one with `files` + `volume_db`), `fire_by_caliber_mm` (replaced wholesale) and `engine`; `resolve` deep-copies, so the

@@ -85,6 +85,8 @@ def build_engines(work, out, picks, sources, search):
             g = min(target - db(rms(y)), -1 - db(np.abs(y).max()))
             xs[role] = y * 10 ** (g / 20)
             t = spec[role]
+            if t.get("dropped"):   # kept in the picks as history (it still matches the pair's RMS above), not written any more
+                continue
             write_ogg(out / t["file"], xs[role])
             sources[t["file"]] = dict(family="engine " + pair, src=t["src"], kind=t["kind"], why=t.get("why", ""), loop_s=t["loop"],
                                       level_gain_db=round(g, 2), target_rms_db=target, **manifest_record(work, t["src"]))

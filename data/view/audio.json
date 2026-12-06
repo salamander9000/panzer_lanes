@@ -1,7 +1,7 @@
 {
   "id": "audio",
   "source": "estimated",
-  "note": "Small-gun cues (feedback-1204): fire_20 (12.7-20 mm: twin .50, 2 cm KwK 38) and fire_37 (37-40 mm: 3.7 cm KwK 36 / M6 / FlaK 43, 2-pounder) play ONE clip, assets/audio/gun/fire_20.wav (OGsoundFX Autocannon Shot 1, CC BY 4.0, tail cut to 1.2 s); fire_37 is its own cue so it can be swapped later (David: 20 mm approved, 37 mm tentative, not 75 mm and up) and is pitched down (0.9) a bit; volume_db / pitch estimated, not heard by an agent. fire_20 sits at -7 dB so a 0.13 s twin-MG magazine does not clip the master. Key '50' keeps 50 / 57 mm on fire_75 and key '8' keeps the 8 mm MG on fire_75 (as before the change); key '12' sends 12.7 mm to fire_20 (nearest key wins). Cue files and gains (volume_db from assets/audio/README.md). fire_by_caliber_mm maps a gun's caliber_mm to the fire cue of the nearest key. engine: idle and drive loops are both played, drive fades in with speed (full at drive_full_speed_frac of max forward speed) and its pitch rises from pitch_min to pitch_max; enemy tanks are enemy_offset_db quieter. 3D sound: unit_size_m / max_distance_m of AudioStreamPlayer3D; the listener sits on the own tank. own_hit (HUD round 2, ADR 0048): hits that concern the OWN tank play a flat (not positional) cue instead of / on top of the world sound: `taken` = a shell hit your tank (replaces the positional hit cue; a pen / partial thump, a bounce / chip ting), `confirm` = your shell hit an enemy (a light tick on top of the positional cue), by result; a cue's optional `pitch` shifts its files (own_hit: the same CC0 clips as the world cues, no new sound; estimated, not yet heard in game). profiles (ADR 0059, opt-in, default original): `ai` = David's AI-generated picks 2026-12-06 (per-calibre fire cues 37/50/75/88/128 + fire_20 kept, AI tank destroyed, ricochet, engines moss idle 6100 + SA3M drive 6501); `ai_alt` = the same with the closer-matched alternative engine pair (moss idle 6301 + SA3M drive 6702); key 8 (MG) and 12 go to fire_20 in these profiles, 105 and 150 to fire_128; levels are baked into the files (RMS grows with calibre), volume_db estimated, not heard by an agent.",
+  "note": "Small-gun cues (feedback-1204): fire_20 (12.7-20 mm: twin .50, 2 cm KwK 38) and fire_37 (37-40 mm: 3.7 cm KwK 36 / M6 / FlaK 43, 2-pounder) play ONE clip, assets/audio/gun/fire_20.wav (OGsoundFX Autocannon Shot 1, CC BY 4.0, tail cut to 1.2 s); fire_37 is its own cue so it can be swapped later (David: 20 mm approved, 37 mm tentative, not 75 mm and up) and is pitched down (0.9) a bit; volume_db / pitch estimated, not heard by an agent. fire_20 sits at -7 dB so a 0.13 s twin-MG magazine does not clip the master. Key '50' keeps 50 / 57 mm on fire_75 and key '8' keeps the 8 mm MG on fire_75 (as before the change); key '12' sends 12.7 mm to fire_20 (nearest key wins). Cue files and gains (volume_db from assets/audio/README.md). fire_by_caliber_mm maps a gun's caliber_mm to the fire cue of the nearest key. engine: idle and drive loops are both played, drive fades in with speed (full at drive_full_speed_frac of max forward speed) and its pitch rises from pitch_min to pitch_max; enemy tanks are enemy_offset_db quieter. 3D sound: unit_size_m / max_distance_m of AudioStreamPlayer3D; the listener sits on the own tank. own_hit (HUD round 2, ADR 0048): hits that concern the OWN tank play a flat (not positional) cue instead of / on top of the world sound: `taken` = a shell hit your tank (replaces the positional hit cue; a pen / partial thump, a bounce / chip ting), `confirm` = your shell hit an enemy (a light tick on top of the positional cue), by result; a cue's optional `pitch` shifts its files (own_hit: the same CC0 clips as the world cues, no new sound; estimated, not yet heard in game). profiles (ADR 0059, opt-in, default original): `ai` = David's AI-generated picks 2026-12-06 (per-calibre fire cues 37/50/75/88/128 + fire_20 kept, AI tank destroyed, ricochet, engines moss idle 6100 + SA3M drive 6501); `ai_alt` = the same with the alternative drive loop (SA3M 6702) under the same moss idle 6100 (the 6301 idle was dropped, David 2026-12-06: 'horrible when idle, just noise'); key 8 (MG) and 12 go to fire_20 in these profiles, 105 and 150 to fire_128; levels are baked into the files (RMS grows with calibre); after David's listen 2026-12-06 (guns quiet, engines loud) the AI fire cues sit at +5 dB (peaks only -8..-9.5 dBFS, bass-heavy; the master limiter catches the rest) and the AI engines at idle -14 / drive -15 (ai) and -14 / -16 (ai_alt, 6702 is 2 LU louder); estimated, tune with the Esc -> Settings -> Sound sliders. mix (global, not overlayable): the audio buses Guns / Engines / Effects under Master (every cue is routed by cue_bus_by_prefix / default_cue_bus, the engine loops by engine_bus), a hard limiter on Master at limiter_ceiling_db, and the Settings sliders (slider_* in dB = bus volume on top of every cue's own volume_db, buses[].default_db, preview_engine_s = length of the engine preview, preview_cue_by_bus: the cue a slider preview plays, 'fire' = the own tank's fire cue). engine load: turn_load / command_load / load_smooth_s, the engine sound follows a load (speed fraction, pivot turn rate x turn_load, throttle / steer command x command_load), smoothed per tank.",
   "unit_size_m": 70,
   "max_distance_m": 450,
   "listener_height_m": 1.0,
@@ -168,9 +168,55 @@
     "drive_full_speed_frac": 0.35,
     "pitch_min": 0.85,
     "pitch_max": 1.5,
-    "idle_pitch": 1.0
+    "idle_pitch": 1.0,
+    "turn_load": 0.45,
+    "command_load": 0.4,
+    "load_smooth_s": 0.15
   },
   "sound_height_m": 1.5,
+  "mix": {
+    "limiter_ceiling_db": -0.3,
+    "slider_min_db": -24,
+    "slider_max_db": 18,
+    "slider_step_db": 1,
+    "preview_engine_s": 1.5,
+    "buses": [
+      {
+        "id": "master",
+        "bus": "Master",
+        "label": "Master",
+        "default_db": 0
+      },
+      {
+        "id": "guns",
+        "bus": "Guns",
+        "label": "Guns",
+        "default_db": 0
+      },
+      {
+        "id": "engines",
+        "bus": "Engines",
+        "label": "Engines",
+        "default_db": 0
+      },
+      {
+        "id": "effects",
+        "bus": "Effects",
+        "label": "Impacts & explosions",
+        "default_db": 0
+      }
+    ],
+    "cue_bus_by_prefix": {
+      "fire_": "guns"
+    },
+    "default_cue_bus": "effects",
+    "engine_bus": "engines",
+    "preview_cue_by_bus": {
+      "master": "fire",
+      "guns": "fire",
+      "effects": "pen"
+    }
+  },
   "profiles": {
     "ai": {
       "cues": {
@@ -180,7 +226,7 @@
             "res://assets/audio/ai/gun/fire_37_02.wav",
             "res://assets/audio/ai/gun/fire_37_03.wav"
           ],
-          "volume_db": -4,
+          "volume_db": 5,
           "pitch": 1.0
         },
         "fire_50": {
@@ -189,7 +235,7 @@
             "res://assets/audio/ai/gun/fire_50_02.wav",
             "res://assets/audio/ai/gun/fire_50_03.wav"
           ],
-          "volume_db": -4
+          "volume_db": 5
         },
         "fire_75": {
           "files": [
@@ -197,7 +243,7 @@
             "res://assets/audio/ai/gun/fire_75_02.wav",
             "res://assets/audio/ai/gun/fire_75_03.wav"
           ],
-          "volume_db": -4
+          "volume_db": 5
         },
         "fire_88": {
           "files": [
@@ -205,7 +251,7 @@
             "res://assets/audio/ai/gun/fire_88_02.wav",
             "res://assets/audio/ai/gun/fire_88_03.wav"
           ],
-          "volume_db": -4
+          "volume_db": 5
         },
         "fire_128": {
           "files": [
@@ -213,7 +259,7 @@
             "res://assets/audio/ai/gun/fire_128_02.wav",
             "res://assets/audio/ai/gun/fire_128_03.wav"
           ],
-          "volume_db": -4
+          "volume_db": 5
         },
         "tank_destroyed": {
           "files": [
@@ -244,8 +290,8 @@
       "engine": {
         "idle_file": "res://assets/audio/ai/engine/idle_loop.ogg",
         "drive_file": "res://assets/audio/ai/engine/drive_loop.ogg",
-        "idle_db": -8,
-        "drive_db": -8
+        "idle_db": -14,
+        "drive_db": -15
       }
     },
     "ai_alt": {
@@ -256,7 +302,7 @@
             "res://assets/audio/ai/gun/fire_37_02.wav",
             "res://assets/audio/ai/gun/fire_37_03.wav"
           ],
-          "volume_db": -4,
+          "volume_db": 5,
           "pitch": 1.0
         },
         "fire_50": {
@@ -265,7 +311,7 @@
             "res://assets/audio/ai/gun/fire_50_02.wav",
             "res://assets/audio/ai/gun/fire_50_03.wav"
           ],
-          "volume_db": -4
+          "volume_db": 5
         },
         "fire_75": {
           "files": [
@@ -273,7 +319,7 @@
             "res://assets/audio/ai/gun/fire_75_02.wav",
             "res://assets/audio/ai/gun/fire_75_03.wav"
           ],
-          "volume_db": -4
+          "volume_db": 5
         },
         "fire_88": {
           "files": [
@@ -281,7 +327,7 @@
             "res://assets/audio/ai/gun/fire_88_02.wav",
             "res://assets/audio/ai/gun/fire_88_03.wav"
           ],
-          "volume_db": -4
+          "volume_db": 5
         },
         "fire_128": {
           "files": [
@@ -289,7 +335,7 @@
             "res://assets/audio/ai/gun/fire_128_02.wav",
             "res://assets/audio/ai/gun/fire_128_03.wav"
           ],
-          "volume_db": -4
+          "volume_db": 5
         },
         "tank_destroyed": {
           "files": [
@@ -318,10 +364,10 @@
         "150": "fire_128"
       },
       "engine": {
-        "idle_file": "res://assets/audio/ai/engine/idle_loop_alt.ogg",
+        "idle_file": "res://assets/audio/ai/engine/idle_loop.ogg",
         "drive_file": "res://assets/audio/ai/engine/drive_loop_alt.ogg",
-        "idle_db": -8,
-        "drive_db": -8
+        "idle_db": -14,
+        "drive_db": -16
       }
     }
   }

@@ -7,7 +7,6 @@ Generated, picked and processed by `assets/source/audio/build_ai_set.py` from `a
 | `engine/drive_loop.ogg` | Stable Audio 3 Medium (Stability AI Community License) | orig/sa3m_engine_drive_p0_s6501: engine_drive p0, seed 6501, 8 steps, cfg 1 | David's pick | -7.6 |
 | `engine/drive_loop_alt.ogg` | Stable Audio 3 Medium (Stability AI Community License) | orig/sa3m_engine_drive_p2_s6702: engine_drive p2, seed 6702, 8 steps, cfg 1 | David's pick (sa3m#3 drive, 'quite usable') | -6.8 |
 | `engine/idle_loop.ogg` | MOSS-SoundEffect v2.0 (Apache 2.0) | orig/moss_engine_idle_p0_s6100: engine_idle p0, seed 6100, 30 steps, cfg 4 | David's pick | -10.0 |
-| `engine/idle_loop_alt.ogg` | MOSS-SoundEffect v2.0 (Apache 2.0) | orig/moss_engine_idle_p2_s6301: engine_idle p2, seed 6301, 30 steps, cfg 4 | David's pick (moss#4 idle, 'probably usable') | -7.9 |
 | `explosion/tank_destroyed.wav` | Stable Audio 3 Small SFX Base (Stability AI Community License) | orig/small_sfx_explosion_L1_s7302: Explosion L, seed 7302, 50 steps, cfg 7 | David's pick (small_sfx#1) | -0.4 |
 | `explosion/tank_destroyed_02.wav` | Stable Audio 3 Small SFX (Stability AI Community License) | orig/small_sfx_explosion_L2_s4214: Explosion L, seed 4214, 8 steps, cfg 1 | David's pick (small_sfx#2) | -0.3 |
 | `explosion/tank_destroyed_03.wav` | Stable Audio 3 Small SFX (Stability AI Community License) | orig/small_sfx_explosion_L1b_s4901: Explosion L, seed 4901, 8 steps, cfg 2 | David's pick (small_sfx#3) | -0.3 |

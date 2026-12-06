@@ -2,7 +2,8 @@ extends GutTest
 ## AudioMath: cue choice by calibre, engine crossfade and pitch.
 
 var _engine: Dictionary = {"idle_db": -8.0, "drive_db": -8.0, "silent_db": -60.0, "drive_full_speed_frac": 0.35,
-	"pitch_min": 0.85, "pitch_max": 1.5}
+	"pitch_min": 0.85, "pitch_max": 1.5, "turn_load": 0.45, "command_load": 0.4, "load_smooth_s": 0.15}
+const _DT: float = 1.0 / 30.0
 
 
 func test_cue_for_caliber_picks_the_nearest_key() -> void:
@@ -117,28 +118,98 @@ func test_small_gun_cues_have_files_and_a_cut_tail() -> void:
 
 
 func test_standing_engine_is_all_idle() -> void:
-	var m := AudioMath.engine_mix(0.0, 10.0, _engine)
+	var m := AudioMath.engine_mix(0.0, _engine)
 	assert_almost_eq(float(m["idle_db"]), -8.0, 1e-4)
 	assert_eq(m["drive_db"], -60.0, "drive silent")
 	assert_eq(m["pitch"], 0.85)
 
 
-func test_full_speed_is_all_drive_at_top_pitch() -> void:
-	var m := AudioMath.engine_mix(10.0, 10.0, _engine)
+func test_full_load_is_all_drive_at_top_pitch() -> void:
+	var m := AudioMath.engine_mix(1.0, _engine)
 	assert_eq(m["idle_db"], -60.0, "idle silent once past the crossfade")
 	assert_almost_eq(float(m["drive_db"]), -8.0, 1e-4)
 	assert_almost_eq(float(m["pitch"]), 1.5, 1e-6)
 
 
-func test_crossfade_midpoint_is_equal_power_and_reverse_counts() -> void:
-	var m := AudioMath.engine_mix(1.75, 10.0, _engine)   # half of 0.35
+func test_crossfade_midpoint_is_equal_power() -> void:
+	var m := AudioMath.engine_mix(0.175, _engine)   # half of 0.35
 	assert_almost_eq(float(m["idle_db"]), float(m["drive_db"]), 1e-4, "equal at the midpoint")
 	assert_almost_eq(float(m["idle_db"]), -8.0 - 3.01, 0.02, "-3 dB each")
-	var rev := AudioMath.engine_mix(-1.75, 10.0, _engine)
-	assert_eq(rev["pitch"], m["pitch"], "reversing sounds like driving")
 
 
 func test_offset_and_floor() -> void:
-	var m := AudioMath.engine_mix(0.0, 10.0, _engine, -10.0)
+	var m := AudioMath.engine_mix(0.0, _engine, -10.0)
 	assert_almost_eq(float(m["idle_db"]), -18.0, 1e-4)
-	assert_eq(AudioMath.engine_mix(0.0, 10.0, _engine, -80.0)["idle_db"], -60.0, "never below the silent floor")
+	assert_eq(AudioMath.engine_mix(0.0, _engine, -80.0)["idle_db"], -60.0, "never below the silent floor")
+	assert_eq(AudioMath.engine_mix(5.0, _engine)["pitch"], 1.5, "a load above 1 is clamped")
+
+
+## engine_load(speed, max_fwd, max_rev, heading, prev_heading, turn_rad_s, throttle, steer, tick_dt, engine)
+func _load(speed: float, heading: float = 0.0, prev_heading: float = 0.0, throttle: float = 0.0, steer: float = 0.0) -> float:
+	return AudioMath.engine_load(speed, 10.0, 5.0, heading, prev_heading, 1.0, throttle, steer, _DT, _engine)
+
+
+func test_standing_still_is_idle_load_zero() -> void:
+	assert_eq(_load(0.0), 0.0)
+	assert_eq(AudioMath.engine_mix(_load(0.0), _engine)["drive_db"], -60.0)
+
+
+func test_forward_speed_is_the_load() -> void:
+	assert_almost_eq(_load(3.5), 0.35, 1e-6)
+	assert_eq(_load(10.0), 1.0)
+
+
+func test_reverse_uses_the_reverse_top_speed() -> void:
+	assert_almost_eq(_load(-2.5), 0.5, 1e-6, "2.5 of max_rev 5, not of max_fwd 10")
+	assert_almost_eq(_load(2.5), 0.25, 1e-6, "forward at the same speed is less")
+	assert_eq(_load(-9.0), 1.0, "clamped")
+
+
+func test_a_full_rate_pivot_gives_drive_not_idle() -> void:
+	var load_frac := _load(0.0, 1.0 * _DT, 0.0)   # turn_rad_s 1.0: a full-rate turn on the spot
+	assert_almost_eq(load_frac, 0.45, 1e-6, "turn_load")
+	assert_gt(load_frac, float(_engine["drive_full_speed_frac"]), "past the crossfade: the drive loop is fully in")
+	var m := AudioMath.engine_mix(load_frac, _engine)
+	assert_gt(float(m["drive_db"]), float(m["idle_db"]), "drive above idle")
+	assert_almost_eq(float(m["pitch"]), 0.85 + 0.65 * 0.45, 1e-5, "pitch about 1.14")
+	assert_almost_eq(_load(0.0, -1.0 * _DT, 0.0), 0.45, 1e-6, "either direction")
+
+
+func test_a_half_rate_pivot_is_half_the_turn_load_and_a_faster_yaw_clamps() -> void:
+	assert_almost_eq(_load(0.0, 0.5 * _DT, 0.0), 0.225, 1e-6)
+	assert_almost_eq(_load(0.0, 3.0 * _DT, 0.0), 0.45, 1e-6, "yaw above the tank's rate counts as full")
+
+
+func test_yaw_wraps_across_pi() -> void:
+	var step := 1.0 * _DT
+	assert_almost_eq(_load(0.0, -PI + step * 0.5, PI - step * 0.5), 0.45, 1e-5, "a full-rate step across +-PI is not a 2 PI jump")
+	assert_almost_eq(_load(0.0, PI - step * 0.5, -PI + step * 0.5), 0.45, 1e-5, "and the other way")
+	assert_almost_eq(_load(0.0, PI, -PI), 0.0, 1e-5, "the same heading either side of the wrap")
+
+
+func test_held_keys_rev_the_engine() -> void:
+	assert_almost_eq(_load(0.0, 0.0, 0.0, 1.0, 0.0), 0.4, 1e-6, "full throttle against a wall")
+	assert_almost_eq(_load(0.0, 0.0, 0.0, 0.0, -1.0), 0.4, 1e-6, "steer alone")
+	assert_almost_eq(_load(0.0, 0.0, 0.0, 0.25, 0.5), 0.2, 1e-6, "the larger of throttle and steer")
+	assert_almost_eq(_load(6.0, 0.0, 0.0, 1.0, 0.0), 0.6, 1e-6, "speed wins when it is the larger")
+
+
+func test_smoothing_is_exponential_and_frame_rate_independent() -> void:
+	assert_almost_eq(AudioMath.smooth_load(0.0, 1.0, 0.15, 0.15), 1.0 - exp(-1.0), 1e-6, "one time constant: 63 %")
+	assert_eq(AudioMath.smooth_load(0.3, 0.3, 0.1, 0.15), 0.3, "at the target stays")
+	assert_eq(AudioMath.smooth_load(0.2, 0.9, 0.1, 0.0), 0.9, "no time constant: jump")
+	assert_eq(AudioMath.smooth_load(0.2, 0.9, 0.0, 0.15), 0.2, "no time passed: no step")
+	var one := AudioMath.smooth_load(0.0, 1.0, 0.1, 0.15)
+	var two := AudioMath.smooth_load(AudioMath.smooth_load(0.0, 1.0, 0.05, 0.15), 1.0, 0.05, 0.15)
+	assert_almost_eq(one, two, 1e-6, "two half steps = one full step")
+	assert_lt(AudioMath.smooth_load(1.0, 0.0, 0.016, 0.15), 1.0, "falling too")
+
+
+func test_real_engine_data_has_the_load_keys() -> void:
+	var db := DataDB.new()
+	db.load_dir("res://data")
+	var eng: Dictionary = db.view("audio")["engine"]
+	assert_almost_eq(float(eng["turn_load"]), 0.45, 1e-6)
+	assert_almost_eq(float(eng["command_load"]), 0.4, 1e-6)
+	assert_almost_eq(float(eng["load_smooth_s"]), 0.15, 1e-6)
+	assert_gt(float(eng["turn_load"]), float(eng["drive_full_speed_frac"]), "a full-rate pivot is past the crossfade")

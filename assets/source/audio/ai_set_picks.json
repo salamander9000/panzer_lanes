@@ -215,6 +215,7 @@
     "src": "orig/moss_engine_idle_p2_s6301",
     "kind": "David's pick (moss#4 idle, 'probably usable')",
     "file": "engine/idle_loop_alt.ogg",
+    "dropped": "David 2026-12-06: 'horrible when idle, just noise'; the file is gone, ai_alt uses engine/idle_loop.ogg (6100) with this pair's drive",
     "why": "best measured match for the main drive-style pair",
     "loop": [
      4.5,

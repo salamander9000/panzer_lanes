@@ -1,13 +1,17 @@
 class_name DuelAudio
 extends Node3D
 ## Sound of one duel from sim events and state: gun fire by calibre, reload done (own gun), hit results, shell
-## ground / wall impacts, tank destroyed, and engine idle / drive loops per tank (drive pitched by speed). World
+## ground / wall impacts, tank destroyed, and engine idle / drive loops per tank (the mix and the drive pitch follow the engine load: speed,
+## turning on the spot, the held keys; see [method AudioMath.engine_load]). World
 ## sounds are [AudioStreamPlayer3D]s; the listener sits on the own tank. Cue files, gains and the mix:
 ## `data/view/audio.json` (volumes from assets/audio/README.md). Take choice uses a view-side RNG.
 ##
 ## **Fair view (ADR 0016):** the engine loops of an enemy tank the team does not see are silent (an idle or drive loop
 ## would give its position and speed away at any distance). Gunfire, hits and explosions stay positional and audible:
 ## gunfire carries (a decision, not an oversight).
+##
+## Every player is routed to a bus of [AudioMix] (`audio.json` `mix`: `fire_*` cues -> Guns, the other cues -> Effects, the engine loops ->
+## Engines), so the Settings sliders act on all of them live.
 
 var _cfg: Dictionary
 var _match: Match
@@ -21,6 +25,9 @@ var _idle_stream: AudioStream
 var _drive_stream: AudioStream
 var _prev_reload: float = 0.0
 var _caliber: Dictionary = {}
+var _mix: Dictionary = {}              # audio.json `mix` ({} = no buses: everything on Master)
+var _loads: Dictionary = {}            # tank id -> smoothed engine load 0..1
+var _tick_dt: float = 1.0 / 30.0       # seconds per sim tick (set from the match rules in setup)
 
 
 func setup(match: Match, db: DataDB, audio_cfg: Dictionary, own_id: int, view_seed: int) -> void:
@@ -29,6 +36,10 @@ func setup(match: Match, db: DataDB, audio_cfg: Dictionary, own_id: int, view_se
 	_cfg = audio_cfg
 	_own_id = own_id
 	_rng.seed = view_seed
+	_tick_dt = match.rules.dt
+	_mix = _cfg.get("mix", {})
+	if not _mix.is_empty():
+		AudioMix.setup_buses(_mix)
 	if _streams.is_empty():
 		_load_streams()
 	add_child(_listener)
@@ -52,6 +63,7 @@ func clear() -> void:
 				p.stop()
 				p.queue_free()
 	_engines.clear()
+	_loads.clear()
 	_listener.queue_free()
 
 
@@ -84,9 +96,10 @@ func on_step(events: Array[SimEvent]) -> void:
 	_prev_reload = own.reload_left_s
 
 
-## Per frame: listener on the own tank, engine loops from speed. [param sight]: enemy tanks it does not list as seen
-## have silent engines (null = everything is heard).
-func update(views: Array[TankView], sight: SightView = null) -> void:
+## Per frame: listener on the own tank, engine loops from the engine load (smoothed over [param delta_s] with `engine.load_smooth_s`;
+## a negative delta jumps to the target). [param sight]: enemy tanks it does not list as seen have silent engines (null = everything is
+## heard), and their command load is not even looked at.
+func update(views: Array[TankView], sight: SightView = null, delta_s: float = -1.0) -> void:
 	var eng: Dictionary = _cfg["engine"]
 	for t in _match.state.tanks:
 		var pos := views[t.id].hull_root.global_position
@@ -98,9 +111,14 @@ func update(views: Array[TankView], sight: SightView = null) -> void:
 		if not t.alive or (sight != null and not sight.tank_shown(t)):
 			idle.volume_db = float(eng["silent_db"])
 			drive.volume_db = float(eng["silent_db"])
+			_loads[t.id] = 0.0
 			continue
-		var mix := AudioMath.engine_mix(t.speed, t.def.max_fwd_mps, eng,
-			0.0 if t.id == _own_id else float(eng["enemy_offset_db"]))
+		var target := AudioMath.engine_load(t.speed, t.def.max_fwd_mps, t.def.max_rev_mps, t.heading, t.prev_heading,
+			t.def.turn_rad_s, t.throttle, t.steer, _tick_dt, eng)
+		var load_frac := AudioMath.smooth_load(float(_loads.get(t.id, target)), target, delta_s,
+			float(eng["load_smooth_s"]) if delta_s >= 0.0 else 0.0)
+		_loads[t.id] = load_frac
+		var mix := AudioMath.engine_mix(load_frac, eng, 0.0 if t.id == _own_id else float(eng["enemy_offset_db"]))
 		idle.volume_db = mix["idle_db"]
 		drive.volume_db = mix["drive_db"]
 		drive.pitch_scale = mix["pitch"]
@@ -157,8 +175,9 @@ func _load_streams() -> void:
 		_drive_stream = load(eng["drive_file"]) as AudioStream
 
 
-func _player(db: float, pos: Vector3) -> AudioStreamPlayer3D:
+func _player(db: float, pos: Vector3, bus: String) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
+	p.bus = bus
 	p.unit_size = float(_cfg["unit_size_m"])
 	p.max_distance = float(_cfg["max_distance_m"])
 	p.volume_db = db
@@ -172,7 +191,7 @@ func _play(cue: String, at: Vector2) -> void:
 	if list.is_empty():
 		return
 	var spec: Dictionary = _cfg["cues"][cue]
-	var p := _player(float(spec["volume_db"]), ViewUtil.v3(at, float(_cfg["sound_height_m"])))
+	var p := _player(float(spec["volume_db"]), ViewUtil.v3(at, float(_cfg["sound_height_m"])), AudioMix.cue_bus(_mix, cue))
 	p.pitch_scale = float(spec.get("pitch", 1.0))
 	p.stream = list[_rng.randi_range(0, list.size() - 1)]
 	add_child(p)
@@ -182,24 +201,62 @@ func _play(cue: String, at: Vector2) -> void:
 
 ## One-shot cue heard the same everywhere (not positional): the own tank's hit cues. The cue's optional `pitch` shifts its clip.
 func _play_flat(cue: String) -> void:
+	_flat_player(cue, false)
+
+
+## A flat (not positional) player of [param cue] on its bus, started; null without streams. With [param always] it keeps playing while the
+## tree is paused (the slider previews).
+func _flat_player(cue: String, always: bool) -> AudioStreamPlayer:
 	var list: Array = _streams.get(cue, [])
 	if list.is_empty():
-		return
+		return null
 	var spec: Dictionary = _cfg["cues"][cue]
 	var p := AudioStreamPlayer.new()
+	p.bus = AudioMix.cue_bus(_mix, cue)
 	p.volume_db = float(spec["volume_db"])
 	p.pitch_scale = float(spec.get("pitch", 1.0))
 	p.stream = list[_rng.randi_range(0, list.size() - 1)]
+	if always:
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(p)
 	p.finished.connect(p.queue_free)
 	p.play()
+	return p
+
+
+## A short preview for the volume slider of bus [param bus_id] (a `mix.buses` id): flat, also while the game is paused, through the bus
+## the slider controls. Guns and Master: the own tank's fire cue; Effects: `mix.preview_cue_by_bus` (a pen thump); Engines: the drive
+## loop for `mix.preview_engine_s` seconds. Nothing without `mix`.
+func preview(bus_id: String) -> void:
+	if _mix.is_empty():
+		return
+	if bus_id == String(_mix["engine_bus"]):
+		if _drive_stream == null:
+			return
+		var p := AudioStreamPlayer.new()
+		p.bus = AudioMix.engine_bus(_mix)
+		p.volume_db = float(_cfg["engine"]["drive_db"])
+		p.stream = _drive_stream
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(p)
+		p.play()
+		var stop := func() -> void:
+			if is_instance_valid(p):
+				p.stop()
+				p.queue_free()
+		get_tree().create_timer(float(_mix["preview_engine_s"]), true).timeout.connect(stop)
+		return
+	var cue := AudioMix.preview_cue(_mix, bus_id)
+	if cue == AudioMix.PREVIEW_FIRE:
+		cue = AudioMath.cue_for_caliber(_cfg["fire_by_caliber_mm"], float(_caliber[_own_id]))
+	_flat_player(cue, true)
 
 
 func _make_engine(t: TankState) -> void:
 	var eng: Dictionary = _cfg["engine"]
 	var pair: Dictionary = {}
 	for k: String in ["idle", "drive"]:
-		var p := _player(float(eng["silent_db"]), Vector3.ZERO)
+		var p := _player(float(eng["silent_db"]), Vector3.ZERO, AudioMix.engine_bus(_mix))
 		p.stream = _idle_stream if k == "idle" else _drive_stream
 		add_child(p)
 		if p.stream != null:

@@ -18,11 +18,36 @@ static func cue_for_caliber(by_caliber: Dictionary, caliber_mm: float) -> String
 	return best
 
 
-## Engine loop mix at [param speed] (m/s) for a tank with [param max_fwd] m/s: `{idle_db, drive_db, pitch}`. Equal-power
-## crossfade from idle to drive, complete at `drive_full_speed_frac` of the top speed; the drive pitch rises linearly
-## with speed from `pitch_min` to `pitch_max`. [param engine] = `audio.json` `engine`; [param offset_db] is added to both.
-static func engine_mix(speed: float, max_fwd: float, engine: Dictionary, offset_db: float = 0.0) -> Dictionary:
-	var frac := clampf(absf(speed) / maxf(max_fwd, 0.001), 0.0, 1.0)
+## Engine load 0..1 of a tank (the engine sound follows this, not the speed alone): the largest of
+## - the speed fraction `|speed| / max_fwd` (forward) or `|speed| / max_rev` (reverse),
+## - the yaw rate fraction (`|angle between prev_heading and heading|` per tick / (`turn_rad_s` * [param tick_dt])) times `engine.turn_load`
+##   (a tank turning on the spot strains the engine without moving),
+## - the command `max(|throttle|, |steer|)` times `engine.command_load` (a held key revs the engine even against a wall).
+## [param heading] and [param prev_heading] are the hull yaw after and before the last sim tick (the shortest way round, so +-PI wraps
+## cleanly). The caller only asks for tanks whose engine is audible anyway (the fair-view rule of [DuelAudio]). [param engine] = `audio.json` `engine`.
+static func engine_load(speed: float, max_fwd: float, max_rev: float, heading: float, prev_heading: float, turn_rad_s: float,
+		throttle: float, steer: float, tick_dt: float, engine: Dictionary) -> float:
+	var top := max_fwd if speed >= 0.0 else max_rev
+	var speed_frac := absf(speed) / maxf(top, 0.001)
+	var yaw_frac := absf(angle_difference(prev_heading, heading)) / maxf(turn_rad_s * tick_dt, 1.0e-6)
+	var turn := clampf(yaw_frac, 0.0, 1.0) * float(engine["turn_load"])
+	var command := clampf(maxf(absf(throttle), absf(steer)), 0.0, 1.0) * float(engine["command_load"])
+	return clampf(maxf(speed_frac, maxf(turn, command)), 0.0, 1.0)
+
+
+## One exponential smoothing step of an engine [param current] load towards [param target] over [param dt] seconds with time constant
+## [param tau_s] (`engine.load_smooth_s`): frame-rate independent (`1 - exp(-dt / tau)`); `tau_s <= 0` jumps to the target.
+static func smooth_load(current: float, target: float, dt: float, tau_s: float) -> float:
+	if tau_s <= 0.0:
+		return target
+	return current + (target - current) * (1.0 - exp(-maxf(dt, 0.0) / tau_s))
+
+
+## Engine loop mix at engine [param load_frac] (0..1, see [method engine_load]): `{idle_db, drive_db, pitch}`. Equal-power crossfade from
+## idle to drive, complete at `drive_full_speed_frac` of the load; the drive pitch rises linearly with the load from `pitch_min` to
+## `pitch_max`. [param engine] = `audio.json` `engine`; [param offset_db] is added to both.
+static func engine_mix(load_frac: float, engine: Dictionary, offset_db: float = 0.0) -> Dictionary:
+	var frac := clampf(load_frac, 0.0, 1.0)
 	var t := clampf(frac / float(engine["drive_full_speed_frac"]), 0.0, 1.0)
 	var silent := float(engine["silent_db"])
 	var idle_amp := cos(t * PI * 0.5)

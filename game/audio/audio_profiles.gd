@@ -79,9 +79,12 @@ static func label(profile: String) -> String:
 
 
 ## Validates every profile of [param base] for the data check tool (runtime selection falls back instead of stopping the game).
-## Also checks the profile names and that every stream resolves.
+## Also checks the profile names and that every stream resolves, the base engine load keys and the global `mix` section ([method AudioMix.validate]).
 static func validate(base: Dictionary) -> PackedStringArray:
 	var errors := PackedStringArray()
+	errors.append_array(_validate_engine_load(base.get("engine", {})))
+	if base.has("mix"):
+		errors.append_array(AudioMix.validate(base["mix"], (base.get("cues", {}) as Dictionary).keys()))
 	var profiles: Variant = base.get("profiles", {})
 	if not profiles is Dictionary:
 		errors.append("view/audio.json profiles: expected an object")
@@ -94,6 +97,25 @@ static func validate(base: Dictionary) -> PackedStringArray:
 		if result["warning"] != "":
 			errors.append("view/audio.json profiles: " + String(result["warning"]))
 	return errors
+
+
+## The engine load keys of the base bank (`turn_load` and `command_load` in 0..1, `load_smooth_s` >= 0), required by [method AudioMath.engine_load].
+static func _validate_engine_load(engine: Variant) -> PackedStringArray:
+	var errors := PackedStringArray()
+	if not engine is Dictionary:
+		errors.append("view/audio.json engine: expected an object")
+		return errors
+	for key: String in ["turn_load", "command_load", "load_smooth_s"]:
+		if not (engine as Dictionary).has(key) or not _finite_number(engine[key]):
+			errors.append("view/audio.json engine.%s: missing or not a finite number" % key)
+	if errors.is_empty() and not _engine_load_ok(engine):
+		errors.append("view/audio.json engine: turn_load and command_load must be in 0..1 and load_smooth_s >= 0")
+	return errors
+
+
+static func _engine_load_ok(engine: Dictionary) -> bool:
+	return float(engine["turn_load"]) >= 0.0 and float(engine["turn_load"]) <= 1.0 \
+		and float(engine["command_load"]) >= 0.0 and float(engine["command_load"]) <= 1.0 and float(engine["load_smooth_s"]) >= 0.0
 
 
 static func _copy(value: Variant) -> Variant:
@@ -169,6 +191,8 @@ static func _check_engine(base: Dictionary, engine: Dictionary) -> String:
 	if frac <= 0.0 or frac > 1.0 or float(merged["pitch_min"]) <= 0.0 or float(merged["idle_pitch"]) <= 0.0 \
 			or float(merged["pitch_max"]) < float(merged["pitch_min"]):
 		return "invalid engine crossfade fraction or pitch range"
+	if merged.has("turn_load") and merged.has("command_load") and merged.has("load_smooth_s") and not _engine_load_ok(merged):
+		return "invalid engine load (turn_load / command_load in 0..1, load_smooth_s >= 0)"
 	return ""
 
 

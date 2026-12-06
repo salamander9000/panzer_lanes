@@ -3,7 +3,7 @@ extends PanelContainer
 ## Esc menu of the duel, two pages. **Main:** Resume, Restart, Settings, opponent (still target or a bot level; changing it restarts), back to
 ## the start panel, quit, the key help and the seed; with sandbox settings ([method setup]) the tank sandbox ([SandboxPanel]) sits to the right and
 ## "Apply" restarts with the chosen loadouts, crews and switches. **Settings** (the button; Back or Esc returns, [method close_settings]): control
-## scheme, camera, reverse steering, the display switches (HP bars, threat cue, armour outline, hit log (debug), aim leash), the sound set (only when `audio.json` has profiles) and the HUD theme / width.
+## scheme, camera, reverse steering, the display switches (HP bars, threat cue, armour outline, hit log (debug), aim leash), the sound section (the sound set, only when `audio.json` has profiles, and a volume slider per bus of `audio.json` `mix` with "Reset levels") and the HUD theme / width.
 ## Emits signals; the duel applies them. The HUD theme and width are the exception: they act on the shared [HudSkin] directly
 ## (live, no restart) and are saved ([UserSettings]); the view switches are signals the duel applies and saves.
 
@@ -25,6 +25,10 @@ signal aim_leash_changed(on: bool)
 signal opponent_changed(opponent: String)
 ## The sound set (an `audio.json` profile id or "original") picked on the Settings page; the duel applies it live and saves it.
 signal audio_profile_changed(profile: String)
+## A volume slider of the Sound section moved (live): bus id of `audio.json` `mix.buses` and its level in dB. The duel applies it ([AudioMix]) and saves it.
+signal audio_level_changed(id: String, db: float)
+## A volume slider was released (or changed by keyboard): the duel plays a short preview through that bus, also while paused.
+signal audio_level_preview_requested(id: String)
 ## "Apply": restart with the (already updated) sandbox settings.
 signal apply_requested
 signal back_requested
@@ -47,6 +51,11 @@ var _hud_width_ids: Array[String] = []
 var _audio_profile: OptionButton = OptionButton.new()
 var _audio_profile_ids: Array[String] = []
 var _audio_choices: Array[Dictionary] = []   # {id, label} of the sound sets, from `audio.json` (empty without data)
+var _mix: Dictionary = {}                    # `audio.json` `mix` (empty without data: no sliders)
+var _level_sliders: Dictionary = {}          # bus id -> HSlider
+var _level_labels: Dictionary = {}           # bus id -> Label ("Guns  +6 dB")
+var _resetting_levels: bool = false
+var _level_dragging: Dictionary = {}         # bus id -> true while the mouse holds the slider
 var _seed_label: Label = Label.new()
 var _help: Array[Label] = []   # the wrapped key-help lines at the foot (their height is measured, see [method _measure_help])
 var _row: HBoxContainer = HBoxContainer.new()   # the columns: the menu and the sandbox
@@ -120,6 +129,7 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	box.add_child(_button("Quit", func() -> void: quit_requested.emit()))
 	if db != null and db.has_view("audio"):
 		_audio_choices = AudioProfiles.choices(db.view("audio"))
+		_mix = (db.view("audio") as Dictionary).get("mix", {})
 	_build_settings_page(root)
 	for line: String in menu_cfg["help_lines"]:   # the keys the old bottom-left controls line used to show
 		var help := Label.new()
@@ -179,10 +189,13 @@ func _build_settings_page(root: VBoxContainer) -> void:
 	_leash.text = "Aim leash: the cursor stays within the gun's range"
 	_leash.toggled.connect(func(on: bool) -> void: aim_leash_changed.emit(on))
 	page.add_child(_leash)
-	if _audio_choices.size() > 1:   # only when `audio.json` defines at least one profile besides the original bank
+	if _audio_choices.size() > 1 or not _mix.is_empty():   # the sound set needs a profile besides the original bank; the sliders need `mix`
 		_section(page, "Sound")
-		_fill_audio_options()
-		page.add_child(_audio_profile)
+		if _audio_choices.size() > 1:
+			_fill_audio_options()
+			page.add_child(_audio_profile)
+		if not _mix.is_empty():
+			_build_level_rows(page)
 	_section(page, "HUD")
 	_fill_hud_options()
 	page.add_child(_hud_theme)
@@ -338,6 +351,83 @@ func sync_audio_profile(profile: String) -> void:
 ## The sound set ids the Settings page offers, in order (empty when `audio.json` has no profile).
 func audio_profile_ids() -> Array[String]:
 	return _audio_profile_ids
+
+
+## One compact row per bus of `mix.buses` (label with the level, slider) and a "Reset levels" button. A change is live ([signal audio_level_changed]);
+## releasing the mouse or a keyboard step asks for a preview ([signal audio_level_preview_requested]).
+func _build_level_rows(page: VBoxContainer) -> void:
+	var lo := float(_mix["slider_min_db"])
+	var hi := float(_mix["slider_max_db"])
+	var step := float(_mix["slider_step_db"])
+	for entry: Dictionary in _mix["buses"]:
+		var id := String(entry["id"])
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var label := Label.new()
+		label.custom_minimum_size = Vector2(190, 0)
+		label.text = AudioMix.row_text(String(entry["label"]), float(entry["default_db"]))
+		row.add_child(label)
+		var slider := HSlider.new()
+		slider.min_value = lo
+		slider.max_value = hi
+		slider.step = step
+		slider.value = float(entry["default_db"])
+		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		slider.custom_minimum_size = Vector2(140, 0)
+		slider.scrollable = false   # the mouse wheel scrolls the page, it does not change a level
+		slider.value_changed.connect(func(v: float) -> void: _on_level_slider(id, v))
+		slider.drag_started.connect(func() -> void: _level_dragging[id] = true)
+		slider.drag_ended.connect(func(_changed: bool) -> void:
+			_level_dragging[id] = false
+			audio_level_preview_requested.emit(id))
+		row.add_child(slider)
+		page.add_child(row)
+		_level_sliders[id] = slider
+		_level_labels[id] = label
+	page.add_child(_button("Reset levels", reset_audio_levels))
+
+
+func _on_level_slider(id: String, db: float) -> void:
+	_show_level(id, db)
+	audio_level_changed.emit(id, db)
+	if not _level_dragging.get(id, false) and not _resetting_levels:   # a keyboard step (a drag previews on release)
+		audio_level_preview_requested.emit(id)
+
+
+func _show_level(id: String, db: float) -> void:
+	for entry: Dictionary in _mix["buses"]:
+		if String(entry["id"]) == id:
+			(_level_labels[id] as Label).text = AudioMix.row_text(String(entry["label"]), db)
+
+
+## "Reset levels": every slider back to its `default_db` (each change is emitted, so the duel applies and saves it).
+func reset_audio_levels() -> void:
+	_resetting_levels = true   # no preview burst: four sounds at once are no use
+	for entry: Dictionary in _mix.get("buses", []):
+		var slider: HSlider = _level_sliders[String(entry["id"])]
+		var db := float(entry["default_db"])
+		if not is_equal_approx(slider.value, db):
+			slider.value = db   # value_changed -> audio_level_changed
+		else:
+			audio_level_changed.emit(String(entry["id"]), db)
+	_resetting_levels = false
+
+
+## Shows the volume levels (`{bus id: dB}`) in their sliders and labels (no signal); an id missing from [param levels] keeps its slider.
+func sync_audio_levels(levels: Dictionary) -> void:
+	for id: String in _level_sliders:
+		if levels.has(id):
+			(_level_sliders[id] as HSlider).set_value_no_signal(float(levels[id]))
+			_show_level(id, float(levels[id]))
+
+
+## The bus ids of the volume sliders in order (empty without `audio.json` `mix`).
+func audio_level_ids() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in _level_sliders:
+		out.append(id)
+	return out
 
 
 ## The two HUD skin choices (theme, width); picking one switches the shared skin live and saves it.

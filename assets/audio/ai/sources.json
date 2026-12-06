@@ -59,26 +59,6 @@
   "target_rms_db": -21.0,
   "why": ""
  },
- "engine/idle_loop_alt.ogg": {
-  "cfg": 4.0,
-  "family": "engine alt",
-  "kind": "David's pick (moss#4 idle, 'probably usable')",
-  "level_gain_db": -7.87,
-  "loop_s": [
-   4.5,
-   4.700145833333333,
-   0.5
-  ],
-  "model": "moss",
-  "prompt": "Large old military vehicle engine ticking over at idle, deep rumble and exhaust burble, constant loop, outdoor.",
-  "prompt_idx": 2,
-  "seed": 6301,
-  "sound_id": "engine_idle",
-  "src": "orig/moss_engine_idle_p2_s6301",
-  "steps": 30,
-  "target_rms_db": -21.0,
-  "why": "best measured match for the main drive-style pair"
- },
  "explosion/tank_destroyed.wav": {
   "cfg": 7.0,
   "family": "explosion",

@@ -21,7 +21,7 @@ GUNS = ["37", "50", "75", "88", "128"]
 FILES = ([f"gun/fire_{c}{s}.wav" for c in GUNS for s in ("", "_02", "_03")] +
          ["explosion/tank_destroyed.wav", "explosion/tank_destroyed_02.wav", "explosion/tank_destroyed_03.wav", "impact/ricochet.wav",
           "engine/idle_loop.ogg", "engine/drive_loop.ogg"])
-OPTIONAL = ["engine/idle_loop_alt.ogg", "engine/drive_loop_alt.ogg"]
+OPTIONAL = ["engine/drive_loop_alt.ogg"]   # ai_alt = the AI idle (6100) + this drive (6702); the 6301 idle was dropped (David 2026-12-06)
 
 
 def probe(path):
@@ -74,7 +74,7 @@ def main():
     for lo, hi in zip(GUNS, GUNS[1:]):
         assert avg[lo] < avg[hi], (lo, hi, "RMS does not grow with calibre")
         assert avl[lo] < avl[hi] + 0.5, (lo, hi, "LUFS does not grow with calibre")
-    for pair in (("idle_loop", "drive_loop"), ("idle_loop_alt", "drive_loop_alt")):
+    for pair in (("idle_loop", "drive_loop"), ("idle_loop", "drive_loop_alt")):
         i, d = (f"engine/{k}.ogg" for k in pair)
         if i in rows and d in rows:
             gap = abs(rows[i]["rms_db"] - rows[d]["rms_db"])
