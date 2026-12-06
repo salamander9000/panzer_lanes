@@ -74,7 +74,16 @@ Rule tests run on the frozen copy `tests/fixtures/data_snapshot/` (data at `62d5
 data**), so rebalancing live data breaks only `PINNED_HASH` in `tests/sim/test_match_bot.gd`: re-pin it in the same
 commit as the data change, with the reason.
 
-## Waiting on David
+## David's answers 2026-12-06
+
+He answered the open questions below and approved A36, A39, A40 / A46 (for now), A41, A43-A45, A47, A48 "in
+principle" (costs and balance still change): [ADR 0057](decisions/0057-david-answers-2026-12-06.md). Questions 1-5,
+8, 9 and 11 are settled there; 6 (items) goes to a separate items agent of David's; 7 (super paint) became a wave
+make-up idea ([IDEAS](IDEAS.md)); 10 became a shop redesign. Tasks started the same day: `ui-leftovers` (backlog 2
+without the shop, plus B296 / B297), `shop-redesign` (mockups first, then a nicer shop viewable in the field),
+`bug-triage` (BUGS.md only).
+
+## Waiting on David (as of 2026-12-04; see above)
 
 He has played builds up to the evening of 2026-12-03 and commented in the conversation; **no approval row was signed
 off**. Each row in [APPROVALS](APPROVALS.md) has the first file to open and the questions.
@@ -212,7 +221,7 @@ Other sessions of David work in parallel:
   bake at a time (`flock /tmp/opencode/pl-bake.lock ...`); never loosen a timing test because of load.
 - **Stray processes and scratch worktrees:** check `pgrep -af Godot` and `git worktree list` when a task closes.
 - **Numbering:** BUGS ids, ADR numbers and APPROVALS ids collide when tasks run in parallel; take the next free
-  number on `origin/main` at rebase. Next free now: ADR 0057, A49, B318.
+  number on `origin/main` at rebase. Next free now: ADR 0058, A49, B318.
 - **Check the critics on history** (one wanted a flared Balkenkreuz; the WW2 vehicle cross has straight arms).
 - **Doc-only commits** by the lead agent happen in `/data/panzer_lanes` on `main` with explicit paths; David's
   decisions go into an ADR or amendment at once.
