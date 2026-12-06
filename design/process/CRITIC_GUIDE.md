@@ -144,12 +144,13 @@ Examples:
 ## 4. `critic` or `critic-expert`
 
 Both use the same rubric and the same report ([agents](../../.opencode/agents/)); `critic-expert` is the generated twin
-of `critic` on another Claude model, so it does not share blind spots with the Claude modeller. Always a **new session every round**.
+of `critic` on another, much more expensive Claude model, which does not share blind spots with the Opus modeller and
+critic (David, 2026-12-06). Always a **new session every round**.
 
 | Use | When |
 |---|---|
-| `critic-expert` | a tank or tank variant David will approve; the first asset of a new kind (first half-track, first casemate, first structure type, first texture bake); the **final round** before `ready for David`; a verdict that reverses a `critic` |
-| `critic` | wave vehicles, structures, props, in-game look evidence, intermediate rounds (check that last round's fix-now items landed, no new scope) |
+| `critic` | every round: tanks and variants, wave vehicles, structures, props, first-of-a-kind assets, in-game look evidence, checking that fix-now items landed |
+| `critic-expert` | **once per model** (a batch of variants counts as one): the final gate for a tank or tank variant David will approve, after `critic` says `ready for David`. Its fix-now findings go to the modeller and a `critic` round checks them; no second `critic-expert` run unless the fix reshapes the model |
 
 A model built by a GPT twin is better judged by a Claude critic ([ADR 0017](../decisions/0017-reference-driven-tank-models.md) amendment).
 Do not use the modeller session as critic, and do not give a critic another critic's verdict as "the answer".

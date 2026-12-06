@@ -53,3 +53,11 @@ The method gets its own agents ([WORKFLOW, Team](../process/WORKFLOW.md#team)):
   model README. The critic judges such a part on plausibility and fit, not on a missing drawing.
 - Not tested yet: whether a newer model builds better tanks than the current one. Before changing the modeller's
   model, give both the same brief and tank and let a critic judge blind.
+
+## Amendment (2026-12-06, David): critic models and cost
+- `critic` moves from Sonnet to Opus: judging images against drawings is where the stronger model pays, and the
+  expert kept reversing round 1 (Jagdpanzer IV brake and Saukopf, Matilda flanks). It runs every round.
+- `critic-expert` (Fable) is expensive: **once per tank model**, as the final gate after `critic` says ready; its
+  fixes are checked by `critic`. It stays on a different model than the Opus modeller and critic, so the final gate
+  keeps an independent eye ([CRITIC_GUIDE](../process/CRITIC_GUIDE.md#4-critic-or-critic-expert)).
+- `artist` moves from Opus to Sonnet (mostly tool work: imagegen, Poly Haven, renders, sheets); `modeller` stays Opus.

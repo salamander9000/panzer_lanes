@@ -104,9 +104,10 @@ ADRs and GDD sections your brief names.
   1. brief the `modeller` (templates: `design/process/MODEL_BRIEF_TEMPLATE.md`; critic rounds:
      `design/process/CRITIC_GUIDE.md`); tell it which parts are real (from drawings) and which the game designs (a fit or
      conversion that never existed), and how many fix rounds it has (one unless your brief says more);
-  2. give its critic pack (render paths, reference paths, round number, earlier findings) to a **new** critic
-     session every round: `critic-expert` for a tank or tank variant David will approve and for the first asset of a
-     new kind, `critic` for wave vehicles, structures, props and in-game look evidence;
+  2. give its critic pack (render paths, reference paths, round number, earlier findings) to a **new** `critic`
+     session every round; `critic-expert` is expensive: at most **one** run per model (a batch of variants counts as
+     one), only as the final gate for a tank or tank variant David will approve, after `critic` says ready; its
+     fix-now findings are checked by `critic`, not by another `critic-expert` run;
   3. send the critic's fix-now findings back to the same `modeller` session; findings it marks as taste, and any
      that reverse an earlier critic, go to David with the renders, not into another round;
   4. stop at `ready for David` or when the rounds are used up; the backlog becomes `design/BUGS.md` rows.

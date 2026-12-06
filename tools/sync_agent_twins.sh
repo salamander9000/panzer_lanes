@@ -46,8 +46,8 @@ def fix_front(line: str) -> str:
 	if line.startswith("description:"):
 		desc = line[len("description:"):].strip()
 		if kind == "expert":
-			return ("description: Expert twin of `%s` (%s): for tank models before David's approval and "
-				"first-of-a-kind looks; use `%s` for routine checks. Same job as `%s`: %s"
+			return ("description: Expert twin of `%s` (%s, EXPENSIVE): only once per model, as the final gate for a tank "
+				"or tank variant David will approve, after `%s` says ready; never for intermediate rounds. Same job as `%s`: %s"
 				% (name, model, name, name, desc))
 		desc = re.sub(r"^Opus ", "", desc)
 		return ("description: GPT twin of `%s` (%s, for saving Claude tokens): use ONLY when the brief explicitly "

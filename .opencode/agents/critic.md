@@ -1,7 +1,7 @@
 ---
-description: Read-only look critic for panzer_lanes. Judges renders and in-game shots of a model or a look against the drawings, photos, David's style reference and the approved tanks with a fixed rubric (identity, proportions, designed parts, style, game-camera read, variants, build faults) and returns a verdict (ready for David / fix round / not ready) with ranked findings, separating faults from taste. Always a fresh session per round; never edits project files. For routine checks (wave units, structures, props, in-game look evidence); for tank models before David's approval and first-of-a-kind looks use `critic-expert`. Brief it with the asset ids, the folder of renders to judge, the reference paths, the round number and the earlier rounds' findings.
+description: Read-only look critic for panzer_lanes. Judges renders and in-game shots of a model or a look against the drawings, photos, David's style reference and the approved tanks with a fixed rubric (identity, proportions, designed parts, style, game-camera read, variants, build faults) and returns a verdict (ready for David / fix round / not ready) with ranked findings, separating faults from taste. Always a fresh session per round; never edits project files. Use it for every critic round; `critic-expert` (expensive) runs only once, as the final gate for a tank model David will approve, after this critic says ready. Brief it with the asset ids, the folder of renders to judge, the reference paths, the round number and the earlier rounds' findings.
 mode: subagent
-model: anthropic/claude-sonnet-5-5
+model: anthropic/claude-opus-5-5
 color: "#56b6c2"
 permissions:
   - action: subagent

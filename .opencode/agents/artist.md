@@ -1,7 +1,7 @@
 ---
 description: Art worker for panzer_lanes, for everything except building 3D models (those are the `modeller`'s). Owns imagegen (concepts, mockups, textures), the shared palette, Poly Haven CC0 browsing with Playwright, Blender for renders, look and lighting studies and comparison sheets, plus in-game shots through the Godot MCP; produces the review folders (design/reviews, design/concepts). Returns file paths and short written observations, not images. Never commits. Give it a complete brief - what to make, source/licence rules, where results go, what to report.
 mode: subagent
-model: anthropic/claude-opus-5-5
+model: anthropic/claude-sonnet-5-5
 color: "#e06c75"
 permissions:
   - action: subagent

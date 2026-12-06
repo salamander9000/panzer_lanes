@@ -47,7 +47,8 @@ tools/worktree.sh new model-<id>. All children work there.
 - Busy elsewhere: <parallel tasks and their files>. Blender / GPU: one modeller or artist at a time (shared with hotf).
 
 ## Rounds
-- Modeller round 1 + <1> fix round. Critic: a NEW `critic-expert` session per round (CRITIC_GUIDE.md brief).
+- Modeller round 1 + <1> fix round. Critic: a NEW `critic` session per round; once `critic` says ready,
+  ONE `critic-expert` run as the final gate (CRITIC_GUIDE.md section 4).
 - Fix-now findings go back to the same modeller session; taste findings and reversals of an earlier critic go to David.
 - Stop at "ready for David" or when the rounds are used up; the rest becomes design/BUGS.md rows.
 
@@ -103,7 +104,7 @@ tools/worktree.sh new <look>-rollout. All children work there.
 ## Verification
 - Per tank: the checks in MODEL_GUIDE.md / TEXTURE_GUIDE.md, one lineup sheet of all <ids> at one scale and one
   game-camera sheet (default + far).
-- One `critic` session for the whole batch (critic-expert only if a tank is first of its kind); one fix round.
+- One `critic` session for the whole batch (no critic-expert: the look is already approved); one fix round.
 - Budget ~<2-4> h.
 
 ## Commit / Docs / Return

@@ -40,8 +40,8 @@ commits small doc changes itself in `/data/panzer_lanes`. Subagents (`.opencode/
 | `historian` | `data/` | Real tank figures with sources (armour, slopes, guns, penetration, speeds) |
 | `balancer` | nothing | AI-vs-AI batches (`tools/batch.sh`), stats, proposed data changes |
 | `modeller` | `assets/`, `design/models|reviews|concepts/`, `CREDITS.md` | Every 3D model (tanks and variants, wave vehicles, structures): references, blueprint planes, builder specs, overlay checks, renders, glb export ([ADR 0017](../decisions/0017-reference-driven-tank-models.md)) |
-| `critic` | scratch only | Fresh-session look review of a model or a look with a fixed rubric; verdict and ranked findings. Routine checks: wave units, structures, props, in-game look evidence |
-| `critic-expert` | scratch only | The same critic for tank models before David's approval and first-of-a-kind looks |
+| `critic` | scratch only | Fresh-session look review of a model or a look with a fixed rubric; verdict and ranked findings. Every critic round |
+| `critic-expert` | scratch only | The same critic on an expensive model: once per tank model, as the final gate before David ([CRITIC_GUIDE](CRITIC_GUIDE.md#4-critic-or-critic-expert)) |
 | `artist` | `assets/`, `design/models|reviews|concepts/`, `CREDITS.md` | Concepts, textures, palette, Poly Haven assets, in-game shots; not models |
 
 - **Models**: `modeller` builds, a critic judges, never the same session. The orchestrator runs the rounds: modeller
