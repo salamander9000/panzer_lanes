@@ -82,6 +82,9 @@ principle" (costs and balance still change): [ADR 0057](decisions/0057-david-ans
 make-up idea ([IDEAS](IDEAS.md)); 10 became a shop redesign. Tasks started the same day: `ui-leftovers` (backlog 2
 without the shop, plus B296 / B297), `shop-redesign` (mockups first, then a nicer shop viewable in the field),
 `bug-triage` (BUGS.md only).
+`shop-redesign` step 1 is done: three directions for the shop **and** the combat HUD as one look (scope grown the same day:
+"the bottom HUD is taking a lot of space", "HUD + map do not belong together"), waiting on David's pick (A50,
+[design note](concepts/shop_redesign_2026-12-06/README.md)); step 2 builds it in the kept worktree `pl-shop-redesign`.
 
 ## Waiting on David (as of 2026-12-04; see above)
 
