@@ -165,10 +165,9 @@ Sexton) when models are built again (ADR 0051).
 ## Backlog (suggested order, after his answers)
 
 1. **Fix round on what he says after playing** the overhaul, items, artillery and `lanes_03`.
-2. **UI leftovers of the new features:** shop panel size and polish (B295), item slots while dead / refusal toast /
-   clipped labels (B287-B289), the DEPLOYED tag over a depot label (B305), a deployed casemate fires while still
-   pivoting (B303), `--loadout-player` in a match only works for the Pz IV (B302), the readout's last fix round was
-   not looked at on screen (B313).
+2. **UI leftovers of the new features:** round 1 landed 2026-12-06 (`ui-leftovers`, A49: B287, B289, B296, B297,
+   B302, B303, B305, B313); round 2 (David's play feedback of 2026-12-06) in progress; shop panel (B295) and the
+   refusal toast (B288) in `shop-redesign`.
 3. **E abilities redesign** (David: Stabilizer weak; crippling / blinding / slowing shots; E per role).
 4. **Model stand-ins** (B292: 15 guns, 5 hull steps, the Luchs tungsten 2 cm; B065 Pz IV 105 turret) when models are
    allowed again; modeller scripts still loop over kits (B314).
