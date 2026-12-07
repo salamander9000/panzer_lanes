@@ -219,6 +219,7 @@ Other sessions of David work in parallel:
   and write ~750 MB of errors to Godot's user log on the system disk (`~/.local/share/godot/app_userdata/Panzer
   Lanes/logs/`; the system disk is 88 % full). If an orchestrator reports "waiting for the suite" for more than ~20
   minutes, look (`pgrep -af gut_cmdln`, the log) instead of relaying it.
+- **Blender MCP: keep the Python `blender` server.** Rust Blender MCP trial (2026-12-07, 20 modeller runs): rust-blender-mcp 0.5.0 was a tie on tokens (+2 %) and wall time (-12 %), with quality no worse and no blockers, so **don't adopt** under the 25 % rule. It stays installed as the trial entry `blender_rs` (art agents only) until David and the architect decide; undo steps and numbers: [report](reviews/blender_rs_trial_2026-12-07/README.md).
 - **A session can go idle without a report** (it happened once): check its worktree and resume it through its
   session id.
 - **Prove refactors with an invariant:** the cleanup recorded seeded duel / match batches and the pinned hashes
