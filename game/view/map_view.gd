@@ -309,8 +309,8 @@ static func cliff_material(map_cfg: Dictionary) -> ShaderMaterial:
 	var grass: Dictionary = layers["grass"]
 	var m := ShaderMaterial.new()
 	m.shader = load("res://game/view/shaders/cliff.gdshader") as Shader
-	m.set_shader_parameter("rock_albedo", TerrainView.texture_or(String(rock["albedo"]), "grey"))
-	m.set_shader_parameter("rock_normal", TerrainView.texture_or(String(rock["normal"]), "flat_normal"))
+	m.set_shader_parameter("rock_albedo", TerrainView.texture_or(String(c.get("rock_albedo", "")) if String(c.get("rock_albedo", "")) != "" else String(rock["albedo"]), "grey"))   # optional own rock files
+	m.set_shader_parameter("rock_normal", TerrainView.texture_or(String(c.get("rock_normal", "")) if String(c.get("rock_normal", "")) != "" else String(rock["normal"]), "flat_normal"))
 	m.set_shader_parameter("grass_albedo", TerrainView.texture_or(String(grass["albedo"]), "grey"))
 	m.set_shader_parameter("macro_tex", TerrainView.texture_or(String((map_cfg["terrain"] as Dictionary)["macro"]["texture"]), "grey_half"))
 	m.set_shader_parameter("macro_gain", float((map_cfg["terrain"] as Dictionary)["macro"]["gain"]))
@@ -322,6 +322,19 @@ static func cliff_material(map_cfg: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("rock_detail", Vector2(float(c["rock_detail_ratio"]), float(c["rock_detail_mix"])))
 	m.set_shader_parameter("grass_scale_m", float(grass["scale_m"]))
 	m.set_shader_parameter("roughness", float(rock["roughness"]))
+	# look-study switches (`map.cliff`, all optional: absent = off, the plain look)
+	var r2_mix := float(c.get("rock2_mix", 0.0))
+	if r2_mix > 0.0:
+		m.set_shader_parameter("rock2_albedo", TerrainView.texture_or(String(c["rock2_albedo"]), "grey"))
+		m.set_shader_parameter("rock2_normal", TerrainView.texture_or(String(c["rock2_normal"]), "flat_normal"))
+		m.set_shader_parameter("rock2_misc", Vector4(r2_mix, float(c["rock2_scale_m"]), float(c["rock2_macro_m"]), float(c["rock2_threshold"])))
+	m.set_shader_parameter("grass_tint", ViewUtil.color(c.get("grass_tint", [1.0, 1.0, 1.0])))
+	m.set_shader_parameter("island", Vector4(float(c.get("hue_var", 0.0)), float(c.get("tex_offset_var_m", 0.0)), float(c.get("top_flat", 0.0)), 0.0))
+	m.set_shader_parameter("spill", Vector4(float(c.get("spill", 0.0)), float(c.get("spill_m", 1.8)), float(c.get("spill_ragged_m", 1.2)), 0.0))
+	m.set_shader_parameter("face_patch", Vector4(float(c.get("face_grass", 0.0)), float(c.get("face_grass_scale_m", 9.0)),
+		float(c.get("face_grass_threshold", 0.6)), float(c.get("face_grass_reach_m", 5.0))))
+	var fdc: Color = ViewUtil.color(c.get("foot_dirt_color", [0.3, 0.24, 0.17]))
+	m.set_shader_parameter("foot_dirt", Vector4(fdc.r, fdc.g, fdc.b, float(c.get("foot_dirt", 0.0))))
 	return m
 
 

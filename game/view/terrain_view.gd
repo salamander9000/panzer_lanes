@@ -47,6 +47,9 @@ static func make_material(splat: TerrainSplat, cfg: Dictionary, water: Dictionar
 	m.shader = load(SHADER_PATH) as Shader
 	m.set_shader_parameter("splat_a", ImageTexture.create_from_image(splat.image_a()))
 	m.set_shader_parameter("splat_b", ImageTexture.create_from_image(splat.image_b()))
+	var img_c := splat.image_c()
+	if img_c != null:
+		m.set_shader_parameter("splat_c", ImageTexture.create_from_image(img_c))
 	m.set_shader_parameter("splat_rect", Vector4(splat.origin.x, splat.origin.y, splat.extent.x, splat.extent.y))
 	var sc: Dictionary = cfg["splat"]["water"]
 	var shore := float(sc["shore_m"]) / float(sc["deep_m"])   # the water depth value at the edge of a water obstacle
@@ -81,6 +84,21 @@ static func make_material(splat: TerrainSplat, cfg: Dictionary, water: Dictionar
 	m.set_shader_parameter("macro_strength", float(mac["strength"]))
 	m.set_shader_parameter("macro_detail_scale_m", float(mac["detail_scale_m"]))
 	m.set_shader_parameter("macro_detail_strength", float(mac["detail_strength"]))
+	m.set_shader_parameter("macro_mid", Vector2(float(mac["mid_scale_m"]), float(mac["mid_strength"])))
+	_set_road(m, cfg, img_c != null)
+	var hb: Dictionary = cfg["hblend"]
+	m.set_shader_parameter("hblend", Vector4(float(hb["strength"]), float(hb["gain"]), float(hb["noise"]), float(hb["noise_scale_m"])))
+	var hg := PackedFloat32Array()
+	for i in TerrainSplat.LAYERS.size():
+		hg.append(float((hb["layer_gain"] as Dictionary)[TerrainSplat.LAYERS[i]]))
+	m.set_shader_parameter("layer_hgain", hg)
+	var md: Dictionary = cfg["meadow"]
+	m.set_shader_parameter("meadow", Vector4(float(md["strength"]), float(md["scale_m"]), float(md["strength2"]), float(md["scale2_m"])))
+	m.set_shader_parameter("meadow_dry", _v3(md["dry_tint"]))
+	m.set_shader_parameter("meadow_lush", _v3(md["lush_tint"]))
+	var dt: Dictionary = cfg["detail"]
+	m.set_shader_parameter("detail_tex", texture_or(String(dt["texture"]), "flat_normal"))
+	m.set_shader_parameter("detail_cfg", Vector4(float(dt["scale_m"]), float(dt["strength"]), float(dt["fade_near_m"]), float(dt["fade_far_m"])))
 	var e: Dictionary = cfg["edge"]
 	m.set_shader_parameter("edge_scale_m", float(e["scale_m"]))
 	m.set_shader_parameter("edge_distort_m", float(e["distort_m"]))
@@ -103,6 +121,22 @@ static func make_material(splat: TerrainSplat, cfg: Dictionary, water: Dictionar
 	var sp: Array = water["speed_mps"]
 	m.set_shader_parameter("water_speed", Vector2(float(sp[0]), float(sp[1])))
 	return m
+
+
+## The road structure uniforms (`map.terrain.road`); [param has_track] = the splat has picture C, otherwise the shader keeps it off.
+static func _set_road(m: ShaderMaterial, cfg: Dictionary, has_track: bool) -> void:
+	var r: Dictionary = cfg["road"]
+	var on := 1.0 if (bool(r["enabled"]) and has_track) else 0.0
+	m.set_shader_parameter("road_a", Vector4(on, float(cfg["splat"]["track"]["max_lat_m"]), float(r["rut_pos_m"]), float(r["rut_width_m"])))
+	m.set_shader_parameter("road_b", Vector4(float(r["wander_m"]), float(r["wander_scale_m"]), float(r["break"]), float(r["rut_depth_m"])))
+	m.set_shader_parameter("road_c", Vector4(float(r["centre_width_m"]), float(r["centre_strength"]), float(r["outer_pos_m"]), float(r["outer_strength"])))
+	m.set_shader_parameter("road_d", Vector4(float(r["rut_darken"]), float(r["dust"]), float(r["dust_scale_m"]), 0.0))
+	m.set_shader_parameter("rut_tint", _v3(r["rut_tint"]))
+	m.set_shader_parameter("centre_tint", _v3(r["centre_tint"]))
+
+
+static func _v3(a: Array) -> Vector3:
+	return Vector3(float(a[0]), float(a[1]), float(a[2]))
 
 
 ## The texture at [param path], or the placeholder [param kind] when the file is not there.

@@ -13,12 +13,21 @@ render_mode diffuse_burley, specular_schlick_ggx, cull_back, depth_draw_opaque;
 // Water is drawn here too (no second mesh, no z-fight, soft shore for free): from the depth channel, a shallow / deep colour, two
 // scrolled ripple normals, foam along the shore; shallow water (a ford) is partly see-through so the road bed shows.
 //
+// Look-study options (all off by default = the shader as it was; data: map.terrain.road / hblend / meadow / detail / macro.mid_*):
+//  - road structure from splat_c (TerrainSplat picture C: distance and direction from the road's centre line): two wheel ruts (colour +
+//    bump), a worn centre strip with grass tufts, a second, fainter rut pair on wide lane roads, dust variation along the road;
+//  - height blend: layer weights are scaled by exp(k * h) with h = the layer texel's relative luminance + noise, so a border follows the
+//    texture (stones poke out of grass, grass tufts into the road) instead of a smooth fade;
+//  - meadow: the grass drifts between a dry and a lush tint at two scales; a third macro brightness scale;
+//  - detail normal: a fine tiling bump normal added on top, faded out with the camera distance.
+//
 // Cost: the layer reads sit in `if (weight > eps)` branches (textureGrad, so the derivatives stay valid), a pixel usually blends 1-3.
 
 uniform sampler2D splat_a : filter_linear, repeat_disable;
 uniform sampler2D splat_b : filter_linear, repeat_disable;
 uniform vec4 splat_rect = vec4(-100.0, -100.0, 200.0, 200.0);   // origin x, z and size x, z (metres) of the splat
 uniform vec2 water_shore = vec2(0.07, 0.2);                       // water depth where the shore starts / is fully water
+uniform sampler2D splat_c : filter_linear, repeat_disable;       // road centre line: R = 1 - distance / max (0 = none), GB = away direction, A = lane
 
 uniform sampler2D alb_0 : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D alb_1 : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -55,6 +64,21 @@ uniform vec4 patches = vec4(60.0, 0.56, 0.08, 0.65);   // scale_m, threshold, so
 uniform vec4 grade = vec4(0.95, 1.0, 1.0, 0.0);        // global saturation, brightness, contrast
 uniform vec3 outer_tint : source_color = vec3(0.5);     // multiplies the ground outside the map bounds
 
+uniform vec4 road_a = vec4(0.0, 10.0, 1.15, 0.32);      // enabled, picture C max distance (m), rut position (m from the centre line), rut width (m)
+uniform vec4 road_b = vec4(0.15, 9.0, 0.35, 0.07);      // rut wander (m), wander scale (m), rut break-up by noise, rut depth for the bump (m)
+uniform vec4 road_c = vec4(0.55, 0.5, 3.0, 0.5);        // centre strip width (m), its strength, second rut pair position (m, lane roads only), its strength
+uniform vec4 road_d = vec4(0.45, 0.0, 6.0, 0.0);        // rut darkening, dust variation of the road, its scale (m), wide-road edge wear
+uniform vec3 rut_tint = vec3(0.62, 0.55, 0.47);         // rut colour multiplier (linear)
+uniform vec3 centre_tint = vec3(0.86, 1.0, 0.7);        // the worn centre strip's grass tuft tint (linear)
+uniform vec4 hblend = vec4(0.0, 6.0, 0.0, 2.0);         // strength k (0 = smooth blend), relative-luminance gain, noise amplitude, noise scale (m)
+uniform float layer_hgain[8];                           // per layer multiplier of the height-blend luminance gain
+uniform vec4 meadow = vec4(0.0, 40.0, 0.0, 9.0);        // strength 1, scale 1 (m), strength 2, scale 2 (m): dry / lush drift of the grass
+uniform vec3 meadow_dry = vec3(1.1, 1.0, 0.8);          // grass tint where it is dry (linear multiplier)
+uniform vec3 meadow_lush = vec3(0.92, 1.05, 0.96);      // grass tint where it is lush
+uniform vec2 macro_mid = vec2(13.0, 0.0);               // a third macro brightness scale (m) and its strength
+uniform sampler2D detail_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 detail_cfg = vec4(2.4, 0.0, 70.0, 180.0);  // scale (m per tile), strength (0 = off), fade starts (m from the camera), fully faded
+
 uniform sampler2D water_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D water_noise : filter_linear_mipmap, repeat_enable;
 uniform vec4 water_shallow : source_color = vec4(0.2, 0.34, 0.33, 1.0);
@@ -77,8 +101,8 @@ vec3 grade_layer(vec3 c, vec4 la, vec4 lb) {
 	return max(mix(vec3(0.18), c, lb.y) * lb.x, vec3(0.0));
 }
 
-void add_layer(float w, sampler2D alb, sampler2D nrm, vec4 la, vec4 lb, float rough_i, float detail, vec2 p, vec2 dpx, vec2 dpy,
-		inout vec3 col, inout vec2 nxy, inout float rough, inout float wsum) {
+void add_layer(float w, float idx, sampler2D alb, sampler2D nrm, vec4 la, vec4 lb, float rough_i, float detail, float hgain, vec2 p, vec2 dpx,
+		vec2 dpy, inout vec3 col, inout vec2 nxy, inout float rough, inout float wsum) {
 	if (w > 0.004) {
 		vec2 q = p / lb.z;
 		vec2 gx = dpx / lb.z;
@@ -86,6 +110,11 @@ void add_layer(float w, sampler2D alb, sampler2D nrm, vec4 la, vec4 lb, float ro
 		vec3 c = textureGrad(alb, q, gx, gy).rgb;
 		vec3 m = textureLod(alb, vec2(0.0), 9.0).rgb;   // the layer's mean colour (the 2x2 mip)
 		c = max(m + (c - m) * detail, vec3(0.0));
+		if (hblend.x > 0.0) {   // height blend: the texel's luminance (and noise) decides who wins where two layers meet
+			float rel = dot(c, vec3(0.2126, 0.7152, 0.0722)) / max(dot(m, vec3(0.2126, 0.7152, 0.0722)), 0.01) - 1.0;
+			float nz = texture(macro_tex, p / hblend.w + vec2(idx * 0.173, idx * 0.311)).r - 0.5;
+			w *= exp(hblend.x * (rel * hblend.y * hgain + nz * macro_gain * hblend.z));
+		}
 		col += w * grade_layer(c, la, lb);
 		vec2 n = textureGrad(nrm, q, gx, gy).rg;
 		nxy += w * (vec2(0.5) + (n - vec2(0.5)) * lb.w);
@@ -131,20 +160,65 @@ void fragment() {
 	vec2 nxy = vec2(0.0);
 	float rough = 0.0;
 	float wsum = 0.0;
-	add_layer(grass - patch_w, alb_0, nrm_0, layer_a[0], layer_b[0], layer_rough[0], layer_detail[0], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wa.x * norm, alb_1, nrm_1, layer_a[1], layer_b[1], layer_rough[1], layer_detail[1], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wa.y * norm + patch_w, alb_2, nrm_2, layer_a[2], layer_b[2], layer_rough[2], layer_detail[2], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wa.z * norm, alb_3, nrm_3, layer_a[3], layer_b[3], layer_rough[3], layer_detail[3], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wa.w * norm, alb_4, nrm_4, layer_a[4], layer_b[4], layer_rough[4], layer_detail[4], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wb.x * norm, alb_5, nrm_5, layer_a[5], layer_b[5], layer_rough[5], layer_detail[5], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wb.y * norm, alb_6, nrm_6, layer_a[6], layer_b[6], layer_rough[6], layer_detail[6], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wb.z * norm, alb_7, nrm_7, layer_a[7], layer_b[7], layer_rough[7], layer_detail[7], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(grass - patch_w, float(0), alb_0, nrm_0, layer_a[0], layer_b[0], layer_rough[0], layer_detail[0], layer_hgain[0], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wa.x * norm, float(1), alb_1, nrm_1, layer_a[1], layer_b[1], layer_rough[1], layer_detail[1], layer_hgain[1], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wa.y * norm + patch_w, float(2), alb_2, nrm_2, layer_a[2], layer_b[2], layer_rough[2], layer_detail[2], layer_hgain[2], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wa.z * norm, float(3), alb_3, nrm_3, layer_a[3], layer_b[3], layer_rough[3], layer_detail[3], layer_hgain[3], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wa.w * norm, float(4), alb_4, nrm_4, layer_a[4], layer_b[4], layer_rough[4], layer_detail[4], layer_hgain[4], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wb.x * norm, float(5), alb_5, nrm_5, layer_a[5], layer_b[5], layer_rough[5], layer_detail[5], layer_hgain[5], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wb.y * norm, float(6), alb_6, nrm_6, layer_a[6], layer_b[6], layer_rough[6], layer_detail[6], layer_hgain[6], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wb.z * norm, float(7), alb_7, nrm_7, layer_a[7], layer_b[7], layer_rough[7], layer_detail[7], layer_hgain[7], p, dpx, dpy, col, nxy, rough, wsum);
 	float inv = 1.0 / max(wsum, 0.001);
 	col *= inv;
 	nxy *= inv;
 	rough *= inv;
 
 	col *= 1.0 + macro_strength * mn_big + macro_detail_strength * mn_det;
+	if (macro_mid.y > 0.0) {
+		col *= 1.0 + macro_mid.y * (texture(macro_tex, p / macro_mid.x + vec2(0.61, 0.17)).r - 0.5) * macro_gain;
+	}
+	if (meadow.x + meadow.z > 0.0 && grass > 0.0) {   // dry / lush drift of the meadow
+		float m1 = clamp((texture(macro_tex, p / meadow.y + vec2(0.27, 0.93)).r - 0.5) * macro_gain, -1.0, 1.0);
+		float m2 = clamp((texture(macro_tex, p / meadow.w + vec2(0.74, 0.41)).r - 0.5) * macro_gain, -1.0, 1.0);
+		float md = clamp(m1 * meadow.x + m2 * meadow.z, -1.0, 1.0);
+		col *= mix(vec3(1.0), md > 0.0 ? meadow_dry : meadow_lush, abs(md) * grass);
+	}
+	if (road_a.x > 0.5 && inside && wa.w > 0.03) {   // road structure from the centre line picture
+		vec4 tc = texture(splat_c, uv0);   // undistorted: the border noise would turn the rut lines into contour blobs
+		if (tc.r > 0.02) {
+			float lat = (1.0 - tc.r) * (255.0 / 254.0) * road_a.y;
+			vec2 away = tc.gb * (255.0 / 127.0) - vec2(128.0 / 127.0);
+			float lane = tc.a;
+			float nbk = clamp((texture(macro_tex, p / (road_b.y * 0.43) + vec2(0.52, 0.08)).r - 0.5) * macro_gain, -1.0, 1.0);
+			float wander = clamp((texture(macro_tex, p / road_b.y + vec2(0.19, 0.66)).r - 0.5) * macro_gain, -1.0, 1.0) * road_b.x;
+			float l = lat + wander;
+			float in_road = smoothstep(0.45, 0.9, wa.w);
+			float brk = clamp(1.0 + nbk * road_b.z * 3.0, 0.15, 1.15);
+			float rw = road_a.w;
+			float u1 = (l - road_a.z) / rw;
+			float u2 = (l - road_c.z) / (rw * 1.3);
+			float g1 = exp(-u1 * u1) * brk;
+			float g2 = exp(-u2 * u2) * road_c.w * lane * brk;
+			float rut = clamp(g1 + g2, 0.0, 1.0) * in_road;
+			col = mix(col, col * rut_tint, rut * road_d.x);
+			// worn centre strip: grass tufts between the ruts (patchy)
+			float tuft = clamp(0.5 + nbk * 1.2, 0.0, 1.0) * (1.0 - smoothstep(road_c.x * 0.5, road_c.x * 1.6, lat)) * in_road;
+			col = mix(col, col * centre_tint, tuft * road_c.y);
+			// dust: lighter or darker road along its length
+			float dv = clamp((texture(macro_tex, p / road_d.z + vec2(0.88, 0.34)).r - 0.5) * macro_gain, -1.0, 1.0);
+			col *= 1.0 + road_d.y * dv * in_road;
+			// bump of the ruts: height H = -depth * g, gradient along "away" (the +y of the tangent frame points to world -z)
+			float dh = road_b.w * (g1 * 2.0 * (l - road_a.z) / (rw * rw) + g2 * 2.0 * (l - road_c.z) / (rw * rw * 1.69)) * in_road;
+			nxy += 0.5 * vec2(-away.x, away.y) * dh;
+		}
+	}
+	if (detail_cfg.y > 0.0) {   // fine bump normal on top, fading out with the distance
+		float fd = 1.0 - smoothstep(detail_cfg.z, detail_cfg.w, -VERTEX.z);
+		if (fd > 0.01) {
+			vec2 dn = textureGrad(detail_tex, p / detail_cfg.x, dpx / detail_cfg.x, dpy / detail_cfg.x).rg - vec2(0.5);
+			nxy += dn * detail_cfg.y * fd;
+		}
+	}
 	float l = dot(col, vec3(0.2126, 0.7152, 0.0722));   // global grade
 	col = mix(vec3(l), col, grade.x);
 	col = max(mix(vec3(0.18), col, grade.z) * grade.y, vec3(0.0));

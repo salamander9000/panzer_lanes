@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cif2xh0nhdaie"
-path="res://.godot/imported/yard_hd_albedo.png-9b5a9b326caa3f778370be8963f9ad6c.ctex"
+path.bptc="res://.godot/imported/yard_hd_albedo.png-9b5a9b326caa3f778370be8963f9ad6c.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/world/ground/yard_hd_albedo.png"
-dest_files=["res://.godot/imported/yard_hd_albedo.png-9b5a9b326caa3f778370be8963f9ad6c.ctex"]
+dest_files=["res://.godot/imported/yard_hd_albedo.png-9b5a9b326caa3f778370be8963f9ad6c.bptc.ctex"]
 
 [params]
 

@@ -55,6 +55,7 @@ static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides:
 		for ob in map.obstacles:
 			if ob.terrain == &"cliff":
 				out.append_array(cliff_rocks(ob, kit, map_cfg["cliff"], props))
+				out.append_array(cliff_dressing(ob, kit, map_cfg["cliff"], props))
 	if bool((kit["clutter"] as Dictionary)["enabled"]):
 		out.append_array(clutter(map, kit, props))
 	return out
@@ -274,6 +275,90 @@ static func cliff_rocks(ob: ObstacleDef, kit: Dictionary, cliff_cfg: Dictionary,
 				break
 			if found:
 				break
+	return out
+
+
+## Look-study dressing of the cliff [param ob]: `kit.cliff_rocks.groups` (absent / empty = none), each group `{mode, props, ...}`:
+## `foot` = small rocks hugging the wall at the foot, sunk (`per_100m` of the outline), `rim` = props standing a little inside the rim of the top
+## (`per_100m`, `inward_m`), `clump` = clusters on the top (`per_1000m2`, `clump_min` .. `clump_max` members within `clump_r_m`). Common keys:
+## `scale_min` / `scale_max` (by hash), `squash` (height factor: a flat bush from a tree), `sink_frac`, `spacing_m`, `reach_frac` (foot: how far
+## inside the polygon edge the centre sits, as a share of the prop's reach). Seeded by the cliff id; props never leave the footprint.
+static func cliff_dressing(ob: ObstacleDef, kit: Dictionary, cliff_cfg: Dictionary, props: Dictionary) -> Array[Item]:
+	var out: Array[Item] = []
+	var groups: Array = (kit["cliff_rocks"] as Dictionary).get("groups", [])
+	if groups.is_empty():
+		return out
+	var noise := CliffMesh._noise_for(ob)
+	var poly := ob.poly
+	var n := poly.points.size()
+	var perim := 0.0
+	for e in n:
+		perim += poly.points[e].distance_to(poly.points[(e + 1) % n])
+	var cap := minf(float(cliff_cfg["inset_max_m"]), float(cliff_cfg["inset_inner_frac"]) * CliffMesh._inner_radius(poly))
+	for gi in groups.size():
+		var g: Dictionary = groups[gi]
+		var list: Array = g["props"]
+		var mode := String(g["mode"])
+		var sink := float(g.get("sink_frac", 0.3))
+		var squash := float(g.get("squash", 1.0))
+		var spacing := float(g.get("spacing_m", 1.0))
+		var count := 0
+		if mode == "clump":
+			count = int(round(polygon_area(poly) / 1000.0 * float(g["per_1000m2"])))
+		else:
+			count = int(round(perim / 100.0 * float(g["per_100m"])))
+		for k in count:
+			var key := "%s_g%d_%d" % [ob.id, gi, k]
+			var members := 1
+			var centre := Vector2.ZERO
+			var clump_r := float(g.get("clump_r_m", 0.0))
+			var dir_in := Vector2.ZERO
+			var inset := 0.0
+			if mode == "clump":
+				members = int(g["clump_min"]) + int(CliffMesh.mix01(key + "n") * float(int(g["clump_max"]) - int(g["clump_min"]) + 1))
+				centre = Vector2(lerpf(poly.min_pt.x, poly.max_pt.x, CliffMesh.mix01(key + "x")), lerpf(poly.min_pt.y, poly.max_pt.y, CliffMesh.mix01(key + "z")))
+			else:
+				var at := CliffMesh.mix01(key + "e") * perim
+				var e := 0
+				while e < n - 1 and at > poly.points[e].distance_to(poly.points[(e + 1) % n]):
+					at -= poly.points[e].distance_to(poly.points[(e + 1) % n])
+					e += 1
+				var t := clampf(at / maxf(poly.points[e].distance_to(poly.points[(e + 1) % n]), 0.001), 0.08, 0.92)
+				centre = poly.points[e].lerp(poly.points[(e + 1) % n], t)
+				dir_in = -poly.normals[e]
+				if mode == "rim":
+					inset = CliffMesh.rim_inset_at(ob, cliff_cfg, noise, centre, e) + float(g.get("inward_m", 1.0))
+			for m in members:
+				var mkey := "%s_%d" % [key, m]
+				var prop: KitProp = props.get(String(list[int(CliffMesh.mix01(mkey + "p") * float(list.size())) % list.size()]))
+				if prop == null:
+					continue
+				var s := lerpf(float(g["scale_min"]), float(g["scale_max"]), CliffMesh.mix01(mkey + "s"))
+				var reach := 0.5 * prop.footprint.length() * s
+				var p := centre
+				if mode == "clump":
+					var a := CliffMesh.mix01(mkey + "a") * TAU
+					var r := clump_r * sqrt(CliffMesh.mix01(mkey + "r"))
+					p = centre + Vector2(cos(a), sin(a)) * r
+					if _inside_by(poly, p, reach + cap + float(g.get("edge_margin_m", 0.5))) < 0.0:
+						continue
+				elif mode == "rim":
+					p = centre + dir_in * (inset + reach * float(g.get("reach_frac", 0.3)))
+					if _inside_by(poly, p, reach * 0.5) < 0.0:
+						continue
+				else:
+					p = centre + dir_in * (reach * float(g.get("reach_frac", 0.8)))
+				if _crowded(out, p, reach, spacing):
+					continue
+				var ground := 0.0 if mode == "foot" else CliffMesh.top_y(ob, cliff_cfg, p, noise)
+				var it := Item.new()
+				it.prop = prop.id
+				it.source = ob.id
+				it.role = "rock"
+				it.radius = reach
+				var yaw := CliffMesh.mix01(mkey + "y") * TAU
+				it.xf = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s * squash, s)), Vector3(p.x, ground - sink * prop.height * s * squash, p.y))
+				out.append(it)
 	return out
 
 

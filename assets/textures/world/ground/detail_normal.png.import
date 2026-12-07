@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://tv57cm3symcu"
-path="res://.godot/imported/detail_normal.png-e32a17a67ee2f8e4a4f8fba4e1e5fb60.ctex"
+path.s3tc="res://.godot/imported/detail_normal.png-e32a17a67ee2f8e4a4f8fba4e1e5fb60.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/world/ground/detail_normal.png"
-dest_files=["res://.godot/imported/detail_normal.png-e32a17a67ee2f8e4a4f8fba4e1e5fb60.ctex"]
+dest_files=["res://.godot/imported/detail_normal.png-e32a17a67ee2f8e4a4f8fba4e1e5fb60.s3tc.ctex"]
 
 [params]
 

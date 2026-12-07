@@ -1,0 +1,114 @@
+{
+	"id": "cliffs_c",
+	"source": "estimated",
+	"note": "Cliff look C 'overgrown' (B308 study): like A but softer and greener: lower visual height, a big rounded rim, grass spilling far down the faces and in patches on them, a greener grass tint, bushes (squashed small oaks) along the rim, clumps of bushes and small trees on the top, fewer bare walls.",
+	"world": {
+		"map": {
+			"cliff": {
+				"segment_m": 2.2,
+				"top_rings": 8,
+				"top_bump_m": 1.1,
+				"tint_var": 0.2,
+				"hue_var": 0.7,
+				"tex_offset_var_m": 1.0,
+				"top_flat": 0.7,
+				"height_k_min": 0.65,
+				"height_k_max": 1.1,
+				"rim_notch_m": 1.0,
+				"rim_notch_scale_m": 10.0,
+				"rim_erode_m": 2.0,
+				"rim_erode_scale_m": 30.0,
+				"rim_fall_m": 10.0,
+				"rim_round_m": 2.6,
+				"rock_albedo": "res://assets/textures/world/ground/rock_hd_albedo.png",
+				"rock_normal": "res://assets/textures/world/ground/rock_hd_normal.png",
+				"rock_scale_m": 10.0,
+				"rock_detail_mix": 0.3,
+				"rock2_mix": 0.5,
+				"rock2_threshold": 0.5,
+				"spill": 1.0,
+				"spill_m": 4.2,
+				"spill_ragged_m": 3.0,
+				"top_rock_max": 0.12,
+				"foot_dark": 0.3,
+				"foot_dirt": 0.35,
+				"top_grass": 0.95,
+				"face_grass": 0.8,
+				"face_grass_scale_m": 8.0,
+				"face_grass_threshold": 0.5,
+				"face_grass_reach_m": 10.0,
+				"grass_tint": [
+					0.84,
+					0.93,
+					0.78
+				]
+			},
+			"terrain": {
+				"splat": {
+					"scree": {
+						"width_m": 3.2,
+						"layer": "dirt",
+						"strength": 0.55
+					}
+				}
+			},
+			"kit": {
+				"cliff_rocks": {
+					"groups": [
+						{
+							"mode": "foot",
+							"props": [
+								"rock_outcrop_s",
+								"rock_outcrop_s",
+								"rock_outcrop_m"
+							],
+							"per_100m": 2.5,
+							"scale_min": 1.0,
+							"scale_max": 1.8,
+							"squash": 0.8,
+							"sink_frac": 0.4,
+							"spacing_m": 1.0,
+							"reach_frac": 0.6
+						},
+						{
+							"mode": "rim",
+							"props": [
+								"tree_oak",
+								"tree_oak",
+								"tree_poplar"
+							],
+							"per_100m": 9.0,
+							"scale_min": 0.28,
+							"scale_max": 0.5,
+							"squash": 0.7,
+							"sink_frac": 0.05,
+							"spacing_m": 0.4,
+							"inward_m": 1.2,
+							"reach_frac": 0.2
+						},
+						{
+							"mode": "clump",
+							"props": [
+								"tree_oak",
+								"tree_oak",
+								"tree_pine",
+								"tree_poplar"
+							],
+							"per_1000m2": 3.0,
+							"clump_min": 3,
+							"clump_max": 6,
+							"clump_r_m": 4.5,
+							"scale_min": 0.3,
+							"scale_max": 0.7,
+							"squash": 0.75,
+							"sink_frac": 0.05,
+							"spacing_m": 0.3,
+							"edge_margin_m": 1.0
+						}
+					],
+					"area_per_rock_m2": 380
+				}
+			}
+		}
+	}
+}

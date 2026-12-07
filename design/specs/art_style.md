@@ -623,6 +623,20 @@ change (match hashes equal to main). Kit contract (footprints, fit modes, nodes)
   `assets/source/world/ground/grade_ground.py`; tile 3-10 m) with a 200 m macro noise, noisy borders, grass / dirt
   patches, per-layer and global grade (data). Constant roughness per layer (the `_rough` maps cost 8 reads for no
   visible gain). `map.terrain.enabled: false` brings back the greybox decals.
+  **Look-study options (2026-12-07, off by default, switched by presets `ground_a` / `ground_b` / `ground_c`; keys all in `map.terrain`):**
+  `splat.px_per_m` / `max_px` / `edge_soft_m` / `lane.soft_m` (sharper splat); `splat.track` {enabled, max_lat_m, reach_m, decal_looks}
+  = a third splat picture C (`TerrainSplat.image_c`): per pixel the distance to the road's centre line, the direction away from it and
+  lane / street, for lanes and the `road` decals; `road` {rut_pos_m, rut_width_m, rut_darken, rut_depth_m (bump), rut_tint, wander_m,
+  wander_scale_m, break, outer_pos_m / outer_strength (second, fainter pair on lane roads), centre_width_m / centre_strength /
+  centre_tint (worn centre with grass tufts), dust, dust_scale_m} = wheel ruts, worn centre and dust cut in the shader from C (it
+  samples C undistorted: the border noise `edge` would turn the lines into blobs, so the presets lower `edge.distort_m`);
+  `hblend` {strength, gain, noise, noise_scale_m, layer_gain} = height blend: a layer's weight is multiplied by
+  exp(strength x (relative luminance x gain + noise)), so borders follow the texture (ragged road / scree edges) instead of fading;
+  `meadow` {strength, scale_m, strength2, scale2_m, dry_tint, lush_tint} = dry / lush drift of the grass at two scales;
+  `macro.mid_scale_m` / `mid_strength` = a third brightness scale; `detail` {texture, scale_m, strength, fade_near_m, fade_far_m} = a
+  fine tiling bump normal on top of everything, faded with camera distance. The hd set is just other `layers.*.albedo / normal / scale_m`
+  paths (the shader binds one sampler per layer, so sizes may differ). Cost at 0.38 m / px: splat build ~4 s instead of ~0.6 s, +20 MB VRAM
+  (+64 MB with the hd set); GPU cost under the noise of a 3v3 match.
 - **Water**: in the same shader from the depth channel: muddy blue-green, soft shore, two scrolling ripple normals
   (own `water_normal.png`, 10 m), light foam; fords are see-through to the road bed.
 - **Cliffs** (`cliff_mesh.gd`, `shaders/cliff.gdshader`, `map.cliff`): one mesh for all `terrain: cliff` obstacles,

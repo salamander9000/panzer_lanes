@@ -3,11 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ds5jkyx5p4plo"
-valid=false
+path.s3tc="res://.godot/imported/rock2_hd_normal.png-85d345900d004e0cd04710eada426e05.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/textures/world/ground/rock2_hd_normal.png"
+dest_files=["res://.godot/imported/rock2_hd_normal.png-85d345900d004e0cd04710eada426e05.s3tc.ctex"]
 
 [params]
 

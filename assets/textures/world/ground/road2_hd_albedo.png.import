@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dspo73tjawt8d"
-path="res://.godot/imported/road2_hd_albedo.png-d1528c28e013d8d9a4b7b2ecb100bade.ctex"
+path.bptc="res://.godot/imported/road2_hd_albedo.png-d1528c28e013d8d9a4b7b2ecb100bade.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/world/ground/road2_hd_albedo.png"
-dest_files=["res://.godot/imported/road2_hd_albedo.png-d1528c28e013d8d9a4b7b2ecb100bade.ctex"]
+dest_files=["res://.godot/imported/road2_hd_albedo.png-d1528c28e013d8d9a4b7b2ecb100bade.bptc.ctex"]
 
 [params]
 

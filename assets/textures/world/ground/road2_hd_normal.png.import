@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rtye4yvec3th"
-path="res://.godot/imported/road2_hd_normal.png-aa73acf101274feabea285ebcb30e55d.ctex"
+path.s3tc="res://.godot/imported/road2_hd_normal.png-aa73acf101274feabea285ebcb30e55d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/world/ground/road2_hd_normal.png"
-dest_files=["res://.godot/imported/road2_hd_normal.png-aa73acf101274feabea285ebcb30e55d.ctex"]
+dest_files=["res://.godot/imported/road2_hd_normal.png-aa73acf101274feabea285ebcb30e55d.s3tc.ctex"]
 
 [params]
 

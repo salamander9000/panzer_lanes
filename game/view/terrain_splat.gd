@@ -12,6 +12,11 @@ extends RefCounted
 ##  2. a muddy bank around every `terrain: water` obstacle (`bank`) and scree at the foot of every `terrain: cliff` (`scree`),
 ##  3. each lane (`lanes[].points`, `width_m` x `road_frac`) as road with a soft dirt margin (`lane`: `soft_m` = the road's own edge softness),
 ##  4. the water depth (`water`).
+## With `splat.track.enabled` a third picture **C** says where the road runs (look study "sharp roads", [method image_c]): per pixel the
+## distance from the road's centre line in metres (R = 255 - 254 x d / `max_lat_m`, 0 = no road near), the unit vector pointing away from the
+## centre line (G, B = 128 + 127 x), and A = 255 on a lane / 0 on a `track.decal_looks` decal (a street). Lanes: the nearest segment of the
+## lane polyline; decals: the lateral axis of the box (its short edge) from its centroid; where two overlap the nearer centre line wins. The terrain
+## shader cuts wheel ruts, a worn centre and ragged edges from it. Off (the default): no picture, no cost.
 ## Every edge is soft (`edge_soft_m`); the shader distorts the borders with noise so they stop looking like polygons.
 
 ## Layer ids in shader order (index 0 = grass, the remainder). Splat channel k of the seven painted ones is `LAYERS[k + 1]`.
@@ -29,7 +34,11 @@ var extent: Vector2 = Vector2.ONE
 var a: PackedByteArray = PackedByteArray()
 ## RGBA8 bytes of picture B (forest, village, rock, water).
 var b: PackedByteArray = PackedByteArray()
+## RGBA8 bytes of picture C (road centre-line distance and direction), empty unless `splat.track.enabled`.
+var c: PackedByteArray = PackedByteArray()
 
+var _track_on: bool = false
+var _track_max: float = 10.0   # metres that byte 254 of the lateral distance stands for
 var _ppx: float = 1.0   # pixels per metre along x / z
 var _ppz: float = 1.0
 
@@ -51,6 +60,12 @@ static func rasterise(map: MapDef, terrain_cfg: Dictionary) -> TerrainSplat:
 	s._ppz = float(s.size.y) / s.extent.y
 	s.a.resize(s.size.x * s.size.y * 4)
 	s.b.resize(s.size.x * s.size.y * 4)
+	var track: Dictionary = cfg.get("track", {})
+	s._track_on = bool(track.get("enabled", false))
+	if s._track_on:
+		s._track_max = float(track["max_lat_m"])
+		s.c.resize(s.size.x * s.size.y * 4)
+		s.c.fill(0)   # R = 0: no road near
 	var soft := float(cfg["edge_soft_m"])
 	var decals: Dictionary = cfg["decals"]
 	var look_order: Array = decals.keys()
@@ -60,6 +75,11 @@ static func rasterise(map: MapDef, terrain_cfg: Dictionary) -> TerrainSplat:
 		if decals.has(g.look):
 			var d: Dictionary = decals[g.look]
 			s._fill_poly(g.poly, LAYERS.find(String(d["layer"])) - 1, float(d["strength"]), soft)
+	if s._track_on:   # 1b. the centre lines of the road decals
+		var looks: Array = track["decal_looks"]
+		for g in ground:
+			if looks.has(g.look):
+				s._track_poly(g.poly, float(track["reach_m"]))
 	var bank: Dictionary = cfg["bank"]   # 2.
 	var scree: Dictionary = cfg["scree"]
 	for w in map.water:
@@ -98,6 +118,26 @@ func weight_at(layer: String, p: Vector2) -> float:
 	return float(a[i4 + ch] if ch < 4 else b[i4 + ch - 4]) / 255.0
 
 
+## The distance in metres of the world point [param p] from the road's centre line (picture C; INF = no road near or tracks off).
+func lateral_at(p: Vector2) -> float:
+	if not _track_on:
+		return INF
+	var ix := clampi(int(floor((p.x - origin.x) * _ppx)), 0, size.x - 1)
+	var iz := clampi(int(floor((p.y - origin.y) * _ppz)), 0, size.y - 1)
+	var r := c[(iz * size.x + ix) * 4]
+	return INF if r == 0 else float(255 - r) / 254.0 * _track_max
+
+
+## The unit vector pointing away from the road's centre line at [param p] (picture C; zero where there is none).
+func away_at(p: Vector2) -> Vector2:
+	if not _track_on:
+		return Vector2.ZERO
+	var ix := clampi(int(floor((p.x - origin.x) * _ppx)), 0, size.x - 1)
+	var iz := clampi(int(floor((p.y - origin.y) * _ppz)), 0, size.y - 1)
+	var i4 := (iz * size.x + ix) * 4
+	return Vector2(float(c[i4 + 1]) - 128.0, float(c[i4 + 2]) - 128.0) / 127.0
+
+
 ## Picture A as an RGBA8 [Image] (no mipmaps).
 func image_a() -> Image:
 	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, a)
@@ -106,6 +146,13 @@ func image_a() -> Image:
 ## Picture B as an RGBA8 [Image] (no mipmaps).
 func image_b() -> Image:
 	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, b)
+
+
+## Picture C (road centre-line distance and direction) as an RGBA8 [Image] (no mipmaps); null when tracks are off.
+func image_c() -> Image:
+	if not _track_on:
+		return null
+	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, c)
 
 
 # --- painting ------------------------------------------------------------------------------------------------------
@@ -289,10 +336,13 @@ func _paint_lanes(map: MapDef, lane_cfg: Dictionary, soft: float) -> void:
 					var t := clampf(((x - p0.x) * vx + (z - p0.y) * vz) / l2, 0.0, 1.0)
 					var dx := x - (p0.x + t * vx)
 					var dz := z - (p0.y + t * vz)
-					var e := sqrt(dx * dx + dz * dz) - half
+					var dist := sqrt(dx * dx + dz * dz)
+					var e := dist - half
 					if e >= reach:
 						continue
 					var i := iz * size.x + ix
+					if _track_on:
+						_track_pixel(i * 4, dist, dx, dz, dist, 255)
 					if edge[i] > 1.0e8:
 						touched.append(i)
 					if e < edge[i]:
@@ -304,6 +354,56 @@ func _paint_lanes(map: MapDef, lane_cfg: Dictionary, soft: float) -> void:
 	for i in touched:
 		var e := edge[i]
 		_paint2(i * 4, road_ch, smoothstep(soft, -soft, e) * road_k, margin_ch, smoothstep(margin, 0.0, e) * margin_k)
+
+
+## Writes picture C at byte index [param i4] when the point is nearer to a centre line than what is there: [param lat] = the distance (m),
+## ([param ox], [param oz]) / [param len] the direction away from the centre line, [param kind] 255 lane / 0 decal.
+func _track_pixel(i4: int, lat: float, ox: float, oz: float, len: float, kind: int) -> void:
+	var r := 255 - mini(int(lat / _track_max * 254.0 + 0.5), 254)   # 1 (far) .. 255 (on the line)
+	if r <= c[i4]:
+		return
+	c[i4] = r
+	var inv := 1.0 / maxf(len, 1.0e-6)
+	c[i4 + 1] = clampi(int(round(128.0 + ox * inv * 127.0)), 1, 255) if len > 1.0e-6 else 128
+	c[i4 + 2] = clampi(int(round(128.0 + oz * inv * 127.0)), 1, 255) if len > 1.0e-6 else 128
+	c[i4 + 3] = kind
+
+
+## The centre line of a road decal (a convex polygon, normally a box) into picture C: lateral axis = the direction of its shortest edge, centre =
+## its centroid, painted over the polygon grown by [param reach] m (the row spans come from the edge half-planes, like [method _scan_poly]).
+func _track_poly(poly: ConvexPoly, reach: float) -> void:
+	var n := poly.points.size()
+	var short_len := INF
+	var lat_axis := Vector2.RIGHT
+	for e in n:
+		var d := poly.points[(e + 1) % n] - poly.points[e]
+		if d.length() < short_len:
+			short_len = d.length()
+			lat_axis = d.normalized()
+	var r := _range(poly.min_pt - Vector2(reach, reach), poly.max_pt + Vector2(reach, reach))
+	for iz in range(r[1], r[3] + 1):
+		var z := origin.y + (float(iz) + 0.5) / _ppz
+		var lo := -INF
+		var hi := INF
+		for e in n:
+			var nrm := poly.normals[e]
+			var cc := reach + poly.points[e].x * nrm.x + poly.points[e].y * nrm.y - z * nrm.y   # x * nx <= cc
+			if nrm.x > 1.0e-6:
+				hi = minf(hi, cc / nrm.x)
+			elif nrm.x < -1.0e-6:
+				lo = maxf(lo, cc / nrm.x)
+			elif cc < 0.0:
+				lo = INF
+				hi = -INF
+		if lo > hi:
+			continue
+		var ix0 := maxi(int(ceil((lo - origin.x) * _ppx - 0.5)), r[0]) if lo > -INF else r[0]
+		var ix1 := mini(int(floor((hi - origin.x) * _ppx - 0.5)), r[2]) if hi < INF else r[2]
+		for ix in range(ix0, ix1 + 1):
+			var x := origin.x + (float(ix) + 0.5) / _ppx
+			var lat := (x - poly.centroid.x) * lat_axis.x + (z - poly.centroid.y) * lat_axis.y
+			var away := lat_axis if lat >= 0.0 else -lat_axis
+			_track_pixel((iz * size.x + ix) * 4, absf(lat), away.x, away.y, 1.0, 0)
 
 
 ## The x range `(min, max)` of the points within [param rad] of the segment [param p0]-[param p1] on the row z; min > max = none.

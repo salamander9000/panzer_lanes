@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfs4v7rsldh4r"
-path="res://.godot/imported/grass_hd_albedo.png-106ea45e0c67a41985c9fd261d9d5e82.ctex"
+path.bptc="res://.godot/imported/grass_hd_albedo.png-106ea45e0c67a41985c9fd261d9d5e82.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/world/ground/grass_hd_albedo.png"
-dest_files=["res://.godot/imported/grass_hd_albedo.png-106ea45e0c67a41985c9fd261d9d5e82.ctex"]
+dest_files=["res://.godot/imported/grass_hd_albedo.png-106ea45e0c67a41985c9fd261d9d5e82.bptc.ctex"]
 
 [params]
 

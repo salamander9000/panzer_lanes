@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckvj7wmj3of74"
-path="res://.godot/imported/yard_hd_normal.png-55f6bd10ad6085c753cac890e7c9a70a.ctex"
+path.s3tc="res://.godot/imported/yard_hd_normal.png-55f6bd10ad6085c753cac890e7c9a70a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/world/ground/yard_hd_normal.png"
-dest_files=["res://.godot/imported/yard_hd_normal.png-55f6bd10ad6085c753cac890e7c9a70a.ctex"]
+dest_files=["res://.godot/imported/yard_hd_normal.png-55f6bd10ad6085c753cac890e7c9a70a.s3tc.ctex"]
 
 [params]
 

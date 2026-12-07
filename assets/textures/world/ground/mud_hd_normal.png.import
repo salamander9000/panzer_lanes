@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://qb78v7o2eh4g"
-path="res://.godot/imported/mud_hd_normal.png-d50f27074e1b05515e37dc18d4e77513.ctex"
+path.s3tc="res://.godot/imported/mud_hd_normal.png-d50f27074e1b05515e37dc18d4e77513.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/world/ground/mud_hd_normal.png"
-dest_files=["res://.godot/imported/mud_hd_normal.png-d50f27074e1b05515e37dc18d4e77513.ctex"]
+dest_files=["res://.godot/imported/mud_hd_normal.png-d50f27074e1b05515e37dc18d4e77513.s3tc.ctex"]
 
 [params]
 

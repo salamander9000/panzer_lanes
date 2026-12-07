@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhdqw8t2n3hwb"
-path="res://.godot/imported/dirt_hd_albedo.png-0b675e1729ad78dbb8f3ca247c032190.ctex"
+path.bptc="res://.godot/imported/dirt_hd_albedo.png-0b675e1729ad78dbb8f3ca247c032190.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/world/ground/dirt_hd_albedo.png"
-dest_files=["res://.godot/imported/dirt_hd_albedo.png-0b675e1729ad78dbb8f3ca247c032190.ctex"]
+dest_files=["res://.godot/imported/dirt_hd_albedo.png-0b675e1729ad78dbb8f3ca247c032190.bptc.ctex"]
 
 [params]
 

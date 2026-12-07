@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dtx8qfyrel3sw"
-path="res://.godot/imported/field_hd_albedo.png-a6d95ee55a84706aa4e6c4a78a1feec9.ctex"
+path.bptc="res://.godot/imported/field_hd_albedo.png-a6d95ee55a84706aa4e6c4a78a1feec9.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/world/ground/field_hd_albedo.png"
-dest_files=["res://.godot/imported/field_hd_albedo.png-a6d95ee55a84706aa4e6c4a78a1feec9.ctex"]
+dest_files=["res://.godot/imported/field_hd_albedo.png-a6d95ee55a84706aa4e6c4a78a1feec9.bptc.ctex"]
 
 [params]
 
