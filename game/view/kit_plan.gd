@@ -325,9 +325,9 @@ static func cliff_dressing(ob: ObstacleDef, kit: Dictionary, cliff_cfg: Dictiona
 					e += 1
 				var t := clampf(at / maxf(poly.points[e].distance_to(poly.points[(e + 1) % n]), 0.001), 0.08, 0.92)
 				centre = poly.points[e].lerp(poly.points[(e + 1) % n], t)
-				dir_in = -poly.normals[e]
+				dir_in = CliffMesh.column_dir(poly, cliff_cfg, e, t)
 				if mode == "rim":
-					inset = CliffMesh.rim_inset_at(ob, cliff_cfg, noise, centre, e) + float(g.get("inward_m", 1.0))
+					inset = CliffMesh.rim_inset_at(ob, cliff_cfg, noise, centre, e, t) + float(g.get("inward_m", 1.0))
 			for m in members:
 				var mkey := "%s_%d" % [key, m]
 				var prop: KitProp = props.get(String(list[int(CliffMesh.mix01(mkey + "p") * float(list.size())) % list.size()]))

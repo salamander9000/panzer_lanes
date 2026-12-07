@@ -87,7 +87,7 @@ func test_crossing_streets_take_the_nearer_centre_line() -> void:
 func test_distance_saturates_at_max_lat_and_ends_beyond_the_reach() -> void:
 	var s := TerrainSplat.rasterise(_map(), _cfg(true))
 	var max_lat := float(_terrain["splat"]["track"]["max_lat_m"])
-	var lane_reach := maxf(float(_terrain["splat"]["lane"]["margin_m"]), float(_terrain["splat"]["lane"]["soft_m"]))
+	var lane_reach := float(_terrain["splat"]["track"]["reach_m"])
 	var d := 6.0 * float(_terrain["splat"]["lane"]["road_frac"]) + lane_reach - 0.3   # just inside the lane's painted reach
 	assert_lt(d, max_lat, "the test point is within the range of the byte")
 	assert_lt(s.lateral_at(Vector2(0, 30 + d)), max_lat + 0.1, "still a value at the edge of the reach")
@@ -108,3 +108,73 @@ func test_resolution_for_the_sharp_road_presets() -> void:
 	assert_eq(TerrainSplat.resolution(Vector2(770, 380), cfg), Vector2i(1925, 950), "lanes_03 at 0.4 m / px")
 	var capped := TerrainSplat.resolution(Vector2(1000, 500), cfg)
 	assert_eq(capped.x, 2048, "a bigger map is capped at max_px")
+
+
+# --- fix round: fillet, chains, rounded decal corners ----------------------------------------------------------------
+
+func test_fillet_rounds_a_corner_and_leaves_straight_runs_and_radius_zero_alone() -> void:
+	var corner := PackedVector2Array([Vector2(0, 0), Vector2(40, 0), Vector2(40, 40)])
+	assert_eq(TerrainSplat.fillet(corner, 0.0), corner, "radius 0: unchanged")
+	var r := TerrainSplat.fillet(corner, 6.0)
+	assert_gt(r.size(), 4, "the corner became an arc")
+	assert_eq(r[0], corner[0], "ends stay")
+	assert_eq(r[r.size() - 1], corner[2], "")
+	var nearest := INF
+	for p in r:
+		nearest = minf(nearest, p.distance_to(Vector2(40, 0)))
+	assert_almost_eq(nearest, 6.0 * (sqrt(2.0) - 1.0), 0.15, "a 90 degree corner is cut by r (sqrt 2 - 1)")
+	var straight := PackedVector2Array([Vector2(0, 0), Vector2(20, 0), Vector2(40, 0)])
+	assert_eq(TerrainSplat.fillet(straight, 6.0).size(), 3, "a straight run keeps its vertex")
+	var tight := TerrainSplat.fillet(PackedVector2Array([Vector2(0, 0), Vector2(4, 0), Vector2(4, 4)]), 6.0)
+	for p in tight:
+		assert_lt(p.distance_to(Vector2(4, 0)), 4.5, "a short segment limits the radius (tangent <= 45 % of it)")
+
+
+func _chain_map() -> MapDef:
+	var d := {
+		"bounds": {"min": [-100, -50], "max": [100, 50]},
+		"obstacles": [],
+		"ground": [
+			{"id": "road_x_01", "look": "road", "kind": "box", "center": [-30, 0], "size": [6, 20], "heading_deg": 90},
+			{"id": "road_x_02", "look": "road", "kind": "box", "center": [-12, 0], "size": [6, 20], "heading_deg": 90},
+			{"id": "road_x_03", "look": "road", "kind": "box", "center": [-12, 18], "size": [6, 20], "heading_deg": 0},
+		],
+		"lanes": [],
+		"starts": {},
+	}
+	return MapDef.from_dict("chain", d, _rules())
+
+
+func test_chained_road_decals_become_one_centre_line_with_a_rounded_corner() -> void:
+	var cfg := _cfg(true)
+	cfg["splat"]["track"]["chain_decals"] = true
+	cfg["splat"]["track"]["fillet_m"] = 0.0
+	var sharp := TerrainSplat.rasterise(_chain_map(), cfg)
+	cfg["splat"]["track"]["fillet_m"] = 6.0
+	var round_ := TerrainSplat.rasterise(_chain_map(), cfg)
+	var corner := Vector2(0, 0)   # the polyline (-30,0) -> (-12,0) -> (-12,18): the bend is at (-12, 0)
+	var at_bend := Vector2(-12, 0)
+	assert_lt(sharp.lateral_at(at_bend), 0.5, "on the centre line at the vertex without a fillet")
+	assert_gt(round_.lateral_at(at_bend), 0.5, "the fillet moves the centre line off the vertex")
+	assert_lt(round_.lateral_at(Vector2(-22, 0)), 0.5, "straight parts are still on it")
+	assert_ne(corner, at_bend, "")
+	var again := TerrainSplat.rasterise(_chain_map(), cfg)
+	assert_eq(round_.c, again.c, "deterministic")
+
+
+func test_rounded_decal_corners_and_per_decal_softness() -> void:
+	var sharp_cfg := _terrain.duplicate(true)
+	var round_cfg := _terrain.duplicate(true)
+	round_cfg["splat"]["euclid"] = true
+	round_cfg["splat"]["decals"]["field"]["round_m"] = 4.0
+	round_cfg["splat"]["decals"]["field"]["soft_m"] = 1.0
+	var a := TerrainSplat.rasterise(_map(), sharp_cfg)
+	var b := TerrainSplat.rasterise(_map(), round_cfg)
+	var edge_mid := Vector2(50 + 10, 0)   # the east border of the 20 x 20 field at (50, 0), half way along
+	var corner := Vector2(50 + 10 - 0.6, 10 - 0.6)   # just inside the north-east corner
+	assert_between(b.weight_at("field", edge_mid), 0.25, 0.75, "half at the border of a straight side, rounded or not")
+	assert_lt(b.weight_at("field", corner), a.weight_at("field", corner), "the corner is cut away with a rounded corner")
+	assert_lt(b.weight_at("field", corner), 0.35, "a corner pixel is mostly outside")
+	assert_almost_eq(b.weight_at("field", Vector2(50, 0)), 1.0, 0.01, "the middle stays full")
+	var again := TerrainSplat.rasterise(_map(), round_cfg)
+	assert_eq(b.a, again.a, "deterministic")

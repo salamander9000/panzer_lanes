@@ -311,7 +311,8 @@ static func cliff_material(map_cfg: Dictionary) -> ShaderMaterial:
 	m.shader = load("res://game/view/shaders/cliff.gdshader") as Shader
 	m.set_shader_parameter("rock_albedo", TerrainView.texture_or(String(c.get("rock_albedo", "")) if String(c.get("rock_albedo", "")) != "" else String(rock["albedo"]), "grey"))   # optional own rock files
 	m.set_shader_parameter("rock_normal", TerrainView.texture_or(String(c.get("rock_normal", "")) if String(c.get("rock_normal", "")) != "" else String(rock["normal"]), "flat_normal"))
-	m.set_shader_parameter("grass_albedo", TerrainView.texture_or(String(grass["albedo"]), "grey"))
+	var own_grass := String(c.get("grass_albedo", ""))   # optional own grass file / tile: a ground look that swaps the layer's texture does not change the tops
+	m.set_shader_parameter("grass_albedo", TerrainView.texture_or(own_grass if own_grass != "" else String(grass["albedo"]), "grey"))
 	m.set_shader_parameter("macro_tex", TerrainView.texture_or(String((map_cfg["terrain"] as Dictionary)["macro"]["texture"]), "grey_half"))
 	m.set_shader_parameter("macro_gain", float((map_cfg["terrain"] as Dictionary)["macro"]["gain"]))
 	m.set_shader_parameter("rock_misc", Vector4(float(c["rock_scale_m"]), float(c["normal_strength"]), float(c["triplanar_sharpness"]),
@@ -320,7 +321,7 @@ static func cliff_material(map_cfg: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("tint", ViewUtil.color(c["tint"]))
 	m.set_shader_parameter("top_rock_max", float(c["top_rock_max"]))
 	m.set_shader_parameter("rock_detail", Vector2(float(c["rock_detail_ratio"]), float(c["rock_detail_mix"])))
-	m.set_shader_parameter("grass_scale_m", float(grass["scale_m"]))
+	m.set_shader_parameter("grass_scale_m", float(c.get("grass_scale_m", 0.0)) if float(c.get("grass_scale_m", 0.0)) > 0.0 else float(grass["scale_m"]))
 	m.set_shader_parameter("roughness", float(rock["roughness"]))
 	# look-study switches (`map.cliff`, all optional: absent = off, the plain look)
 	var r2_mix := float(c.get("rock2_mix", 0.0))

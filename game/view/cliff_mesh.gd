@@ -60,13 +60,24 @@ static func _inset_core(p: Vector2, y: float, y_loc: float, h_tier: float, ob: O
 	var h := maxf(h_tier, 0.001)
 	var cap := minf(float(cfg["inset_max_m"]), float(cfg["inset_inner_frac"]) * _inner_radius(ob.poly))
 	var ns := float(cfg["noise_scale_m"])
-	var n := 0.55 * noise.get_noise_3d(p.x / ns, y / ns, p.y / ns) + 0.45 * noise.get_noise_3d(p.x * 2.3 / ns, y * 2.3 / ns, p.y * 2.3 / ns)
+	var hi := _f(cfg, "noise_hi_mult", 2.3)   # the second octave: at the default 2.3 its wavelength (~2.6 m) is about the column spacing (aliasing = a sawtooth outline)
+	var wh := _f(cfg, "noise_hi_weight", 0.45)
+	var n := (1.0 - wh) * noise.get_noise_3d(p.x / ns, y / ns, p.y / ns) + wh * noise.get_noise_3d(p.x * hi / ns, y * hi / ns, p.y * hi / ns)
 	var foot := float(cfg["foot_inset_frac"])
 	var k := foot + (1.0 - foot) * clampf(y_loc / h, 0.0, 1.0)   # the batter: the wall leans inwards towards the top
 	# strata: a sawtooth in height (phase wandering along the wall) steps the face inwards, then back out: ledges
 	var saw := fposmod(y / float(cfg["ledge_h_m"]) + 0.5 * noise.get_noise_3d(p.x / ns * 0.5, 0.0, p.y / ns * 0.5), 1.0)
-	var v := k * (0.15 + 0.85 * clampf(0.5 + 0.7 * n, 0.0, 1.0)) + float(cfg["ledge_frac"]) * saw * k
-	return cap * clampf(v, 0.0, 1.0)
+	var ledge := float(cfg["ledge_frac"])
+	var fade := _f(cfg, "rim_ledge_fade_m", 0.0)
+	if fade > 0.0:   # the sawtooth of the strata wraps from 1 to 0 at one height: fade it out under the rim so the outline gets no teeth
+		ledge *= smoothstep(0.0, 1.0, (h - y_loc) / fade)
+	var v := k * (0.15 + 0.85 * clampf(0.5 + 0.7 * n, 0.0, 1.0)) + ledge * saw * k
+	var out := cap * clampf(v, 0.0, 1.0)
+	var wob := _f(cfg, "rim_wobble_m", 0.0)
+	if wob > 0.0:   # a slow in-and-out of the whole outline (wavelength ~ rim_wobble_scale_m), strongest at the top
+		var ws := maxf(_f(cfg, "rim_wobble_scale_m", 12.0), 0.1)
+		out += wob * k * k * (0.5 + 0.5 * noise.get_noise_2d(p.x / ws + 57.0, p.y / ws))
+	return out
 
 
 ## The visual height of the cliff [param ob]: its `height_m` times a per-island factor between `height_k_min` and `height_k_max`
@@ -104,7 +115,23 @@ static func tier_tops(ob: ObstacleDef, cfg: Dictionary) -> PackedFloat32Array:
 
 ## Height of the top of the cliff [param ob] at the ground point [param p] (the uneven top: visual height + up to `top_bump_m`, minus the rim erosion).
 static func top_y(ob: ObstacleDef, cfg: Dictionary, p: Vector2, noise: FastNoiseLite) -> float:
-	return visual_height(ob, cfg) + float(cfg["top_bump_m"]) * top_noise(noise, p) - rim_drop(ob, cfg, noise, p, _depth(ob.poly, p))
+	return visual_height(ob, cfg) + float(cfg["top_bump_m"]) * top_noise(noise, p) - rim_drop(ob, cfg, noise, p, _depth(ob.poly, p)) + top_shape(ob, cfg, p)
+
+
+## The dome / tilt of the whole top at [param xz] (m): `top_dome_m` (the middle higher than the rim, 0.5-1.5x by island) plus a `top_tilt_m`
+## slope towards a side picked by the island's hash. 0 when both keys are 0.
+static func top_shape(ob: ObstacleDef, cfg: Dictionary, xz: Vector2) -> float:
+	var dome := _f(cfg, "top_dome_m", 0.0)
+	var tilt := _f(cfg, "top_tilt_m", 0.0)
+	if dome == 0.0 and tilt == 0.0:
+		return 0.0
+	var r := 0.0
+	for pt in ob.poly.points:
+		r = maxf(r, pt.distance_to(ob.poly.centroid))
+	var d := (xz - ob.poly.centroid) / maxf(r, 0.001)
+	var amp := 0.5 + mix01(ob.id + "_dome")
+	var a := mix01(ob.id + "_tilt") * TAU
+	return amp * (dome * (1.0 - clampf(d.length_squared(), 0.0, 1.0)) + tilt * d.dot(Vector2(cos(a), sin(a))))
 
 
 ## The top's unevenness at [param p], -1..1: knobbly (3 m) plus a slow swell (11 m).
@@ -131,12 +158,12 @@ static func rim_drop(ob: ObstacleDef, cfg: Dictionary, noise: FastNoiseLite, xz:
 
 ## The final inset of the top outline (m) at the point [param p] of the polygon edge [param edge] (moved along -normal): where the rim of
 ## the cliff stands, for props placed along it.
-static func rim_inset_at(ob: ObstacleDef, cfg: Dictionary, noise: FastNoiseLite, p: Vector2, edge: int) -> float:
+static func rim_inset_at(ob: ObstacleDef, cfg: Dictionary, noise: FastNoiseLite, p: Vector2, edge: int, t: float = 0.5) -> float:
 	var tops := tier_tops(ob, cfg)
 	var nt := tops.size()
 	var h_tier := tops[nt - 1] - (tops[nt - 2] if nt > 1 else 0.0)
 	var rho := _f(cfg, "rim_round_m", 0.0)
-	return _clip_inset(ob.poly, edge, p, -ob.poly.normals[edge], _total_inset(p, tops[nt - 1], h_tier, h_tier, nt - 1, 1.3 * rho, ob, cfg, noise))
+	return _clip_inset(ob.poly, edge, p, column_dir(ob.poly, cfg, edge, t), _total_inset(p, tops[nt - 1], h_tier, h_tier, nt - 1, 1.3 * rho, ob, cfg, noise, tops), cfg)
 
 
 static func _noise_for(ob: ObstacleDef) -> FastNoiseLite:
@@ -162,30 +189,77 @@ static func _depth(poly: ConvexPoly, p: Vector2) -> float:
 	return d
 
 
-## The width of the shelf above tier [param u] at [param p] (m): `terrace_shelf_m` +- `terrace_shelf_var` of it by noise.
-static func _shelf_w(p: Vector2, u: int, cfg: Dictionary, noise: FastNoiseLite) -> float:
+## The width of the shelf above tier [param u] at [param p] (m): `terrace_shelf_m` +- `terrace_shelf_var` of it by noise; with
+## `terrace_one_sided` it only runs along one side of the island (a direction by hash, per tier) and pinches out to 0 towards the others.
+static func _shelf_w(p: Vector2, u: int, cfg: Dictionary, noise: FastNoiseLite, ob: ObstacleDef) -> float:
 	var ns := float(cfg["noise_scale_m"])
 	var v := clampf(0.5 + 0.7 * noise.get_noise_3d(p.x / ns * 0.7, 17.0 * float(u + 1), p.y / ns * 0.7), 0.0, 1.0)
 	var sv := _f(cfg, "terrace_shelf_var", 0.5)
-	return _f(cfg, "terrace_shelf_m", 0.0) * (1.0 - sv + 2.0 * sv * v)
+	var w := _f(cfg, "terrace_shelf_m", 0.0) * (1.0 - sv + 2.0 * sv * v)
+	if _f(cfg, "terrace_one_sided", 0.0) > 0.0:
+		var to := p - ob.poly.centroid
+		var a := mix01("%s_side%d" % [ob.id, u]) * TAU
+		var cs := to.normalized().dot(Vector2(cos(a), sin(a))) if to.length() > 0.001 else 0.0
+		w *= smoothstep(-0.1, 0.55, cs)
+	return w
 
 
-## The whole inset of a vertex in tier [param tier] (the wall's own inset scaled by `terrace_wall_k` when there are tiers, plus the shelves
-## below it, plus [param extra] of the rounded rim), never more than 0.75 of the polygon's inner radius (inward only, never through the island).
+## The whole inset of a vertex in tier [param tier]: the wall's own inset (scaled by `terrace_wall_k` when there are tiers), on top of what the
+## tiers below ended with (their top inset plus the shelf: a tier never starts further out than the one under it ended, so a shelf
+## is never negative and pinches out to a plain taller wall), plus [param extra] of the rounded rim, never more than 0.75 of the polygon's inner
+## radius (inward only, never through the island). [param tops] = [method tier_tops] (needed for tier > 0).
 static func _total_inset(p: Vector2, y: float, y_loc: float, h_tier: float, tier: int, extra: float, ob: ObstacleDef, cfg: Dictionary,
-		noise: FastNoiseLite) -> float:
+		noise: FastNoiseLite, tops: PackedFloat32Array = PackedFloat32Array()) -> float:
 	var d := _inset_core(p, y, y_loc, h_tier, ob, cfg, noise)
+	var wk := 1.0
 	if tier > 0 or _f(cfg, "terrace_tiers_max", 1.0) > 1.0:
-		d *= _f(cfg, "terrace_wall_k", 1.0)
+		wk = _f(cfg, "terrace_wall_k", 1.0)
+	d *= wk
 	for u in tier:
-		d += _shelf_w(p, u, cfg, noise)
-	return minf(d + extra, 0.75 * _inner_radius(ob.poly))
+		var hu := tops[u] - (tops[u - 1] if u > 0 else 0.0)
+		d += _inset_core(p, tops[u], hu, hu, ob, cfg, noise) * wk + _shelf_w(p, u, cfg, noise, ob)
+	return _soft_cap(d + extra, _inner_radius(ob.poly))
+
+
+## [param d] limited to 0.75 of the inner radius [param inner]: unchanged up to 0.4 of it, then eased in (no kink, so a stack of shelves does
+## not flatten into a hard line along the outline).
+static func _soft_cap(d: float, inner: float) -> float:
+	var k0 := 0.4 * inner
+	var top := 0.75 * inner
+	if d <= k0:
+		return d
+	return k0 + (top - k0) * (1.0 - exp(-(d - k0) / (top - k0)))
+
+
+## The inward direction of the column at [param t] (0..1) along polygon edge [param edge]: with `inset_dir_smooth` the bisectors of the two corners
+## blended along the edge (a smooth offset curve), else the plain -normal (an inward offset of the polygon by more than a few metres then folds
+## into a sawtooth with one tooth per polygon edge).
+static func column_dir(poly: ConvexPoly, cfg: Dictionary, edge: int, t: float) -> Vector2:
+	var n := poly.points.size()
+	if _f(cfg, "inset_dir_smooth", 0.0) <= 0.0:
+		return -poly.normals[edge]
+	var a := _corner_dir(poly, edge)
+	var b := _corner_dir(poly, (edge + 1) % n)
+	var d := a.lerp(b, t)
+	return d.normalized() if d.length() > 0.0001 else -poly.normals[edge]
+
+
+static func _corner_dir(poly: ConvexPoly, i: int) -> Vector2:
+	var n := poly.points.size()
+	var d := -(poly.normals[(i + n - 1) % n] + poly.normals[i])
+	return d.normalized() if d.length() > 0.0001 else -poly.normals[i]
 
 
 ## [param d] shortened so that the point p + dir * d stays inside the polygon: a point near a sharp corner moved straight inwards from its edge
 ## could leave through the neighbouring edges (checked against the 3 edges on each side).
-static func _clip_inset(poly: ConvexPoly, edge: int, p: Vector2, dir: Vector2, d: float) -> float:
+static func _clip_inset(poly: ConvexPoly, edge: int, p: Vector2, dir: Vector2, d: float, cfg: Dictionary = {}, thick: float = -1.0) -> float:
 	var n := poly.points.size()
+	if _f(cfg, "inset_local_cap", 0.0) > 0.0:
+		# the inset stays within 0.375 of the local thickness of the island, so the two sides of a narrow end (a tip) never cross
+		# each other and the top never folds into a spike
+		if thick < 0.0:
+			thick = local_thickness(poly, p, dir)
+		return _soft_cap(d, 0.5 * thick)
 	for k in range(-3, 4):
 		if k == 0:
 			continue
@@ -195,6 +269,23 @@ static func _clip_inset(poly: ConvexPoly, edge: int, p: Vector2, dir: Vector2, d
 			var room := -(p - poly.points[e]).dot(poly.normals[e]) / dn   # distance along dir to that edge's line
 			d = minf(d, maxf(room * 0.97, 0.0))
 	return d
+
+
+## The local thickness (m) of the convex polygon [param poly] at its edge point [param p] looking along [param dir]: the smallest of the chords
+## along dir and along dir turned by +-30 degrees (each times the cosine of the turn): large on a long straight side, small near a tip.
+static func local_thickness(poly: ConvexPoly, p: Vector2, dir: Vector2) -> float:
+	var best := INF
+	for deg in [0.0, 30.0, -30.0]:
+		var ang := deg_to_rad(deg)
+		var rd := dir.rotated(ang)
+		var chord := INF
+		for e in poly.points.size():
+			var dn := rd.dot(poly.normals[e])
+			if dn > 0.0001:
+				chord = minf(chord, -(p - poly.points[e]).dot(poly.normals[e]) / dn)
+		if chord < INF:
+			best = minf(best, chord * cos(ang))
+	return maxf(best, 0.0) if best < INF else 1.0e6
 
 
 static func _add_cliff(ob: ObstacleDef, cfg: Dictionary, verts: PackedVector3Array, normals: PackedVector3Array,
@@ -238,6 +329,8 @@ static func _add_cliff(ob: ObstacleDef, cfg: Dictionary, verts: PackedVector3Arr
 		corner_dir.append(d.normalized() if d.length() > 0.0001 else -poly.normals[i])
 	var ring := PackedVector3Array()   # the top outline (one point per grid column, corners once), for the top surface
 	var rim_idx := PackedInt32Array()   # the wall vertex of each ring point (rounded rim: the normals are shared)
+	var firsts: Array[PackedInt32Array] = []   # per edge: the first / last column vertex of every row of every strip (corner welding)
+	var lasts: Array[PackedInt32Array] = []
 	var rim_end := PackedInt32Array()   # the last column of each edge (the corner again), blended too
 	for i in n:
 		var a := poly.points[i]
@@ -245,11 +338,12 @@ static func _add_cliff(ob: ObstacleDef, cfg: Dictionary, verts: PackedVector3Arr
 		var cols := maxi(int(ceil(a.distance_to(b) / float(cfg["segment_m"]))), 1)
 		var pts: Array[Vector2] = []
 		var dirs: Array[Vector2] = []
-		var drops := PackedFloat32Array()   # the rim erosion of each column (at the final top position)
+		var drops := PackedFloat32Array()   # the rim erosion minus the dome of each column (at the final top position)
 		var tys := PackedFloat32Array()   # the height of the top of the wall of each column, before the shoulder
+		var thicks := PackedFloat32Array()   # the local thickness of the island at each column (inset_local_cap)
 		for c in cols + 1:
 			var p := a.lerp(b, float(c) / float(cols))
-			var dir := -poly.normals[i]
+			var dir := column_dir(poly, cfg, i, float(c) / float(cols))
 			if c == 0:
 				dir = corner_dir[i]
 			elif c == cols:
@@ -257,21 +351,28 @@ static func _add_cliff(ob: ObstacleDef, cfg: Dictionary, verts: PackedVector3Arr
 			pts.append(p)
 			dirs.append(dir)
 			var h_top := h - (tops[nt - 2] if nt > 1 else 0.0)
-			var q_top := p + dir * _clip_inset(poly, i, p, dir, _total_inset(p, h, h_top, h_top, nt - 1, 1.3 * rho, ob, cfg, noise))
-			drops.append(rim_drop(ob, cfg, noise, q_top, _depth(poly, q_top)))
+			var thick := local_thickness(poly, p, dir) if _f(cfg, "inset_local_cap", 0.0) > 0.0 else -1.0
+			thicks.append(thick)
+			var q_top := p + dir * _clip_inset(poly, i, p, dir, _total_inset(p, h, h_top, h_top, nt - 1, 1.3 * rho, ob, cfg, noise, tops), cfg, thick)
+			drops.append(rim_drop(ob, cfg, noise, q_top, _depth(poly, q_top)) - top_shape(ob, cfg, q_top))
 			tys.append(h + bump * top_noise(noise, p) - drops[c])
 		var outward := Vector3(poly.normals[i].x, 0.0, poly.normals[i].y)
+		var f_i := PackedInt32Array()
+		var l_i := PackedInt32Array()
 		for st in strips:
 			var rows: Array = st["rows"]
 			var base := verts.size()
 			var nrow := rows.size()
+			for r in nrow:
+				f_i.append(base + r * (cols + 1))
+				l_i.append(base + r * (cols + 1) + cols)
 			var tier_n := int(st["tier"])
 			for r in nrow:
 				var rd: Dictionary = rows[r]
 				for c in cols + 1:
 					var p := pts[c]
 					var q := p + dirs[c] * _clip_inset(poly, i, p, dirs[c], _total_inset(p, float(rd["nom"]), float(rd["loc"]), float(rd["hh"]),
-						int(rd["tier"]), float(rd["extra"]), ob, cfg, noise))
+						int(rd["tier"]), float(rd["extra"]), ob, cfg, noise, tops), cfg, thicks[c])
 					var yy: float
 					var top_here: float
 					if int(rd["tier"]) == nt - 1:   # the top tier: eroded rim, uneven top, rounded shoulder
@@ -301,6 +402,18 @@ static func _add_cliff(ob: ObstacleDef, cfg: Dictionary, verts: PackedVector3Arr
 					_quad(verts, normals, indices, v00, v00 + 1, v00 + cols + 2, v00 + cols + 1, facing)
 			for k in range(base, verts.size()):
 				normals[k] = normals[k].normalized() if normals[k].length() > 0.0 else Vector3.UP
+		firsts.append(f_i)
+		lasts.append(l_i)
+	var smooth_cos := cos(deg_to_rad(_f(cfg, "corner_smooth_deg", 0.0)))
+	if _f(cfg, "corner_smooth_deg", 0.0) > 0.0:   # the polygon corners are separate vertices: weld the normals where the wall bends only a little
+		for i in n:
+			var j := (i + 1) % n
+			if poly.normals[i].dot(poly.normals[j]) < smooth_cos:
+				continue
+			for k in lasts[i].size():
+				var nn := (normals[lasts[i][k]] + normals[firsts[j][k]]).normalized()
+				normals[lasts[i][k]] = nn
+				normals[firsts[j][k]] = nn
 	var top_base := verts.size()
 	_add_top(ob, cfg, ring, verts, normals, colors, uvs, indices, col, noise, seed01)
 	if rho > 0.0:   # a rounded rim: the top outline and the last wall row share one normal (no knife edge in the light)
@@ -329,13 +442,13 @@ static func _add_top(ob: ObstacleDef, cfg: Dictionary, ring: PackedVector3Array,
 		var k := float(r) / float(rings)
 		for i in m:
 			var xz := Vector2(ring[i].x, ring[i].z).lerp(c, k)
-			var y := ring[i].y if r == 0 else h + bump * top_noise(noise, xz) - rim_drop(ob, cfg, noise, xz, _depth(ob.poly, xz))
+			var y := ring[i].y if r == 0 else h + bump * top_noise(noise, xz) - rim_drop(ob, cfg, noise, xz, _depth(ob.poly, xz)) + top_shape(ob, cfg, xz)
 			verts.append(Vector3(xz.x, y, xz.y))
 			normals.append(Vector3.ZERO)
 			colors.append(col)
 			uvs.append(Vector2(0.0, seed01))
 	var centre := verts.size()
-	verts.append(Vector3(c.x, h + bump * top_noise(noise, c) - rim_drop(ob, cfg, noise, c, _depth(ob.poly, c)), c.y))
+	verts.append(Vector3(c.x, h + bump * top_noise(noise, c) - rim_drop(ob, cfg, noise, c, _depth(ob.poly, c)) + top_shape(ob, cfg, c), c.y))
 	normals.append(Vector3.ZERO)
 	colors.append(col)
 	uvs.append(Vector2(0.0, seed01))

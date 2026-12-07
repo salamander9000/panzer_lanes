@@ -60,6 +60,7 @@ uniform float macro_detail_strength = 0.15;
 uniform float edge_scale_m = 13.0;
 uniform float edge_distort_m = 3.0;
 uniform float edge_breakup = 0.7;
+uniform vec4 mask_warp = vec4(0.0, 1.6, 23.0, 5.0);    // field / mud / forest / village masks: noise amplitude (0 = off), sharpening of the ramp, two noise scales (m)
 uniform vec4 patches = vec4(60.0, 0.56, 0.08, 0.65);   // scale_m, threshold, softness, strength of the dirt patches on grass
 uniform vec4 grade = vec4(0.95, 1.0, 1.0, 0.0);        // global saturation, brightness, contrast
 uniform vec3 outer_tint : source_color = vec3(0.5);     // multiplies the ground outside the map bounds
@@ -68,9 +69,13 @@ uniform vec4 road_a = vec4(0.0, 10.0, 1.15, 0.32);      // enabled, picture C ma
 uniform vec4 road_b = vec4(0.15, 9.0, 0.35, 0.07);      // rut wander (m), wander scale (m), rut break-up by noise, rut depth for the bump (m)
 uniform vec4 road_c = vec4(0.55, 0.5, 3.0, 0.5);        // centre strip width (m), its strength, second rut pair position (m, lane roads only), its strength
 uniform vec4 road_d = vec4(0.45, 0.0, 6.0, 0.0);        // rut darkening, dust variation of the road, its scale (m), wide-road edge wear
+uniform vec4 road_e = vec4(1000.0, 2000.0, 1.0, 0.0);   // ruts fade from camera distance near to far (m) down to this share, rut width variation (fraction)
+uniform vec4 road_f = vec4(0.0, 11.0, 0.15, 0.0);       // rut gauge variation (m), its scale (m), the least rut strength where the noise breaks them up
 uniform vec3 rut_tint = vec3(0.62, 0.55, 0.47);         // rut colour multiplier (linear)
 uniform vec3 centre_tint = vec3(0.86, 1.0, 0.7);        // the worn centre strip's grass tuft tint (linear)
 uniform vec4 hblend = vec4(0.0, 6.0, 0.0, 2.0);         // strength k (0 = smooth blend), relative-luminance gain, noise amplitude, noise scale (m)
+uniform float layer_anti[8];                            // 1 = this layer gets the anti-tiling second sample
+uniform vec4 antitile = vec4(0.0, 31.0, 0.78, 0.0);     // strength (0 = off), noise scale (m) of where the second sample shows, its tile size ratio
 uniform float layer_hgain[8];                           // per layer multiplier of the height-blend luminance gain
 uniform vec4 meadow = vec4(0.0, 40.0, 0.0, 9.0);        // strength 1, scale 1 (m), strength 2, scale 2 (m): dry / lush drift of the grass
 uniform vec3 meadow_dry = vec3(1.1, 1.0, 0.8);          // grass tint where it is dry (linear multiplier)
@@ -101,13 +106,25 @@ vec3 grade_layer(vec3 c, vec4 la, vec4 lb) {
 	return max(mix(vec3(0.18), c, lb.y) * lb.x, vec3(0.0));
 }
 
-void add_layer(float w, float idx, sampler2D alb, sampler2D nrm, vec4 la, vec4 lb, float rough_i, float detail, float hgain, vec2 p, vec2 dpx,
+void add_layer(float w, float idx, sampler2D alb, sampler2D nrm, vec4 la, vec4 lb, float rough_i, float detail, float hgain, float anti, vec2 p, vec2 dpx,
 		vec2 dpy, inout vec3 col, inout vec2 nxy, inout float rough, inout float wsum) {
 	if (w > 0.004) {
 		vec2 q = p / lb.z;
 		vec2 gx = dpx / lb.z;
 		vec2 gy = dpy / lb.z;
 		vec3 c = textureGrad(alb, q, gx, gy).rgb;
+		vec2 n = textureGrad(nrm, q, gx, gy).rg;
+		if (antitile.x > 0.0 && anti > 0.5) {   // a second sample, turned 90 degrees and a bit smaller, shows where a noise says so: the repeat breaks up
+			float am = smoothstep(0.42, 0.58, texture(macro_tex, p / antitile.y + vec2(0.37 * idx, 0.11 * idx + 0.2)).r) * antitile.x;
+			if (am > 0.01) {
+				vec2 q2 = vec2(-q.y, q.x) * antitile.z + vec2(0.31, 0.57);
+				vec2 g2x = vec2(-gx.y, gx.x) * antitile.z;
+				vec2 g2y = vec2(-gy.y, gy.x) * antitile.z;
+				c = mix(c, textureGrad(alb, q2, g2x, g2y).rgb, am);
+				vec2 n2 = textureGrad(nrm, q2, g2x, g2y).rg - vec2(0.5);
+				n = mix(n, vec2(0.5) + vec2(n2.y, -n2.x), am);   // the normal turned back
+			}
+		}
 		vec3 m = textureLod(alb, vec2(0.0), 9.0).rgb;   // the layer's mean colour (the 2x2 mip)
 		c = max(m + (c - m) * detail, vec3(0.0));
 		if (hblend.x > 0.0) {   // height blend: the texel's luminance (and noise) decides who wins where two layers meet
@@ -116,7 +133,6 @@ void add_layer(float w, float idx, sampler2D alb, sampler2D nrm, vec4 la, vec4 l
 			w *= exp(hblend.x * (rel * hblend.y * hgain + nz * macro_gain * hblend.z));
 		}
 		col += w * grade_layer(c, la, lb);
-		vec2 n = textureGrad(nrm, q, gx, gy).rg;
 		nxy += w * (vec2(0.5) + (n - vec2(0.5)) * lb.w);
 		rough += w * rough_i;
 		wsum += w;
@@ -145,6 +161,17 @@ void fragment() {
 	vec4 k = vec4(4.0 * edge_breakup * nb);
 	wa = clamp(wa + wa * (vec4(1.0) - wa) * k, 0.0, 1.0);   // noise only moves the soft part of a border, never the pure areas
 	wb = clamp(wb + wb * (vec4(1.0) - wb) * k, 0.0, 1.0);
+	if (mask_warp.x > 0.0) {   // the area masks (not the roads) get a noisy, sharper ramp: ragged patches instead of straight painted edges
+		float nm = clamp((texture(macro_tex, p / mask_warp.z + vec2(0.4, 0.8)).r - 0.5) * macro_gain, -1.0, 1.0) * 0.6
+				+ clamp((texture(macro_tex, p / mask_warp.w + vec2(0.9, 0.3)).r - 0.5) * macro_gain, -1.0, 1.0) * 0.4;
+		vec4 m4 = vec4(wa.x, wa.z, wb.x, wb.y);
+		vec4 w4 = clamp(vec4(0.5) + (m4 - vec4(0.5)) * mask_warp.y + vec4(nm * mask_warp.x), 0.0, 1.0);
+		m4 = mix(vec4(0.0), w4, step(vec4(0.003), m4));
+		wa.x = m4.x;
+		wa.z = m4.y;
+		wb.x = m4.z;
+		wb.y = m4.w;
+	}
 	if (!inside) {
 		wa = vec4(0.0);
 		wb = vec4(0.0);
@@ -160,14 +187,14 @@ void fragment() {
 	vec2 nxy = vec2(0.0);
 	float rough = 0.0;
 	float wsum = 0.0;
-	add_layer(grass - patch_w, float(0), alb_0, nrm_0, layer_a[0], layer_b[0], layer_rough[0], layer_detail[0], layer_hgain[0], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wa.x * norm, float(1), alb_1, nrm_1, layer_a[1], layer_b[1], layer_rough[1], layer_detail[1], layer_hgain[1], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wa.y * norm + patch_w, float(2), alb_2, nrm_2, layer_a[2], layer_b[2], layer_rough[2], layer_detail[2], layer_hgain[2], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wa.z * norm, float(3), alb_3, nrm_3, layer_a[3], layer_b[3], layer_rough[3], layer_detail[3], layer_hgain[3], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wa.w * norm, float(4), alb_4, nrm_4, layer_a[4], layer_b[4], layer_rough[4], layer_detail[4], layer_hgain[4], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wb.x * norm, float(5), alb_5, nrm_5, layer_a[5], layer_b[5], layer_rough[5], layer_detail[5], layer_hgain[5], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wb.y * norm, float(6), alb_6, nrm_6, layer_a[6], layer_b[6], layer_rough[6], layer_detail[6], layer_hgain[6], p, dpx, dpy, col, nxy, rough, wsum);
-	add_layer(wb.z * norm, float(7), alb_7, nrm_7, layer_a[7], layer_b[7], layer_rough[7], layer_detail[7], layer_hgain[7], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(grass - patch_w, float(0), alb_0, nrm_0, layer_a[0], layer_b[0], layer_rough[0], layer_detail[0], layer_hgain[0], layer_anti[0], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wa.x * norm, float(1), alb_1, nrm_1, layer_a[1], layer_b[1], layer_rough[1], layer_detail[1], layer_hgain[1], layer_anti[1], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wa.y * norm + patch_w, float(2), alb_2, nrm_2, layer_a[2], layer_b[2], layer_rough[2], layer_detail[2], layer_hgain[2], layer_anti[2], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wa.z * norm, float(3), alb_3, nrm_3, layer_a[3], layer_b[3], layer_rough[3], layer_detail[3], layer_hgain[3], layer_anti[3], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wa.w * norm, float(4), alb_4, nrm_4, layer_a[4], layer_b[4], layer_rough[4], layer_detail[4], layer_hgain[4], layer_anti[4], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wb.x * norm, float(5), alb_5, nrm_5, layer_a[5], layer_b[5], layer_rough[5], layer_detail[5], layer_hgain[5], layer_anti[5], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wb.y * norm, float(6), alb_6, nrm_6, layer_a[6], layer_b[6], layer_rough[6], layer_detail[6], layer_hgain[6], layer_anti[6], p, dpx, dpy, col, nxy, rough, wsum);
+	add_layer(wb.z * norm, float(7), alb_7, nrm_7, layer_a[7], layer_b[7], layer_rough[7], layer_detail[7], layer_hgain[7], layer_anti[7], p, dpx, dpy, col, nxy, rough, wsum);
 	float inv = 1.0 / max(wsum, 0.001);
 	col *= inv;
 	nxy *= inv;
@@ -191,15 +218,19 @@ void fragment() {
 			float lane = tc.a;
 			float nbk = clamp((texture(macro_tex, p / (road_b.y * 0.43) + vec2(0.52, 0.08)).r - 0.5) * macro_gain, -1.0, 1.0);
 			float wander = clamp((texture(macro_tex, p / road_b.y + vec2(0.19, 0.66)).r - 0.5) * macro_gain, -1.0, 1.0) * road_b.x;
+			float gauge = clamp((texture(macro_tex, p / road_f.y + vec2(0.71, 0.13)).r - 0.5) * macro_gain, -1.0, 1.0) * road_f.x;
+			float wvar = 1.0 + road_e.w * clamp((texture(macro_tex, p / (road_f.y * 0.6) + vec2(0.05, 0.9)).r - 0.5) * macro_gain, -1.0, 1.0);
+			float cam_fade = mix(1.0, road_e.z, smoothstep(road_e.x, road_e.y, -VERTEX.z));
 			float l = lat + wander;
 			float in_road = smoothstep(0.45, 0.9, wa.w);
-			float brk = clamp(1.0 + nbk * road_b.z * 3.0, 0.15, 1.15);
-			float rw = road_a.w;
-			float u1 = (l - road_a.z) / rw;
-			float u2 = (l - road_c.z) / (rw * 1.3);
+			float brk = clamp(1.0 + nbk * road_b.z * 3.0, road_f.z, 1.15);
+			float rw = road_a.w * wvar;
+			float pos1 = road_a.z + gauge;
+			float u1 = (l - pos1) / rw;
+			float u2 = (l - road_c.z - gauge * 1.7) / (rw * 1.3);
 			float g1 = exp(-u1 * u1) * brk;
 			float g2 = exp(-u2 * u2) * road_c.w * lane * brk;
-			float rut = clamp(g1 + g2, 0.0, 1.0) * in_road;
+			float rut = clamp(g1 + g2, 0.0, 1.0) * in_road * cam_fade;
 			col = mix(col, col * rut_tint, rut * road_d.x);
 			// worn centre strip: grass tufts between the ruts (patchy)
 			float tuft = clamp(0.5 + nbk * 1.2, 0.0, 1.0) * (1.0 - smoothstep(road_c.x * 0.5, road_c.x * 1.6, lat)) * in_road;
@@ -208,7 +239,7 @@ void fragment() {
 			float dv = clamp((texture(macro_tex, p / road_d.z + vec2(0.88, 0.34)).r - 0.5) * macro_gain, -1.0, 1.0);
 			col *= 1.0 + road_d.y * dv * in_road;
 			// bump of the ruts: height H = -depth * g, gradient along "away" (the +y of the tangent frame points to world -z)
-			float dh = road_b.w * (g1 * 2.0 * (l - road_a.z) / (rw * rw) + g2 * 2.0 * (l - road_c.z) / (rw * rw * 1.69)) * in_road;
+			float dh = road_b.w * (g1 * 2.0 * (l - pos1) / (rw * rw) + g2 * 2.0 * (l - road_c.z - gauge * 1.7) / (rw * rw * 1.69)) * in_road * cam_fade;
 			nxy += 0.5 * vec2(-away.x, away.y) * dh;
 		}
 	}

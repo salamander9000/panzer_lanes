@@ -637,6 +637,13 @@ change (match hashes equal to main). Kit contract (footprints, fit modes, nodes)
   fine tiling bump normal on top of everything, faded with camera distance. The hd set is just other `layers.*.albedo / normal / scale_m`
   paths (the shader binds one sampler per layer, so sizes may differ). Cost at 0.38 m / px: splat build ~4 s instead of ~0.6 s, +20 MB VRAM
   (+64 MB with the hd set); GPU cost under the noise of a 3v3 match.
+  Fix round (critic): `splat.euclid` + per-decal `decals.<look>.soft_m` / `round_m` (decal and scree borders measured as the true distance to the
+  polygon shrunk by `round_m`: round corners, per-look softness), `edge.mask_amp / mask_sharp / mask_scale_m / mask_scale2_m` (field / mud / forest /
+  village masks get a noisy, sharper ramp: ragged patches), `splat.track.chain_decals` (decals named `<stem>_<n>` are one road: centres in order,
+  U-turns split) + `fillet_m` (corners of lane and chain centre lines become arcs, so ruts curve), `road.fade_near_m / fade_far_m / fade_min`
+  (ruts fade with the camera distance), `width_var`, `gauge_var_m / gauge_scale_m`, `break_floor` (rut width, spacing and gaps vary),
+  `antitile` {strength, scale_m, ratio, layers} (a second texture sample turned 90 degrees shows where a noise says so: breaks the repeat of
+  yard / grass / field / road). Splat build with all of it: ~5.8 s on lanes_03 (headless, load ~8).
 - **Water**: in the same shader from the depth channel: muddy blue-green, soft shore, two scrolling ripple normals
   (own `water_normal.png`, 10 m), light foam; fords are see-through to the road bed.
 - **Cliffs** (`cliff_mesh.gd`, `shaders/cliff.gdshader`, `map.cliff`): one mesh for all `terrain: cliff` obstacles,

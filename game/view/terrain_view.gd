@@ -92,6 +92,12 @@ static func make_material(splat: TerrainSplat, cfg: Dictionary, water: Dictionar
 	for i in TerrainSplat.LAYERS.size():
 		hg.append(float((hb["layer_gain"] as Dictionary)[TerrainSplat.LAYERS[i]]))
 	m.set_shader_parameter("layer_hgain", hg)
+	var at: Dictionary = cfg["antitile"]
+	m.set_shader_parameter("antitile", Vector4(float(at["strength"]), float(at["scale_m"]), float(at["ratio"]), 0.0))
+	var la_flags := PackedFloat32Array()
+	for i in TerrainSplat.LAYERS.size():
+		la_flags.append(float((at["layers"] as Dictionary)[TerrainSplat.LAYERS[i]]))
+	m.set_shader_parameter("layer_anti", la_flags)
 	var md: Dictionary = cfg["meadow"]
 	m.set_shader_parameter("meadow", Vector4(float(md["strength"]), float(md["scale_m"]), float(md["strength2"]), float(md["scale2_m"])))
 	m.set_shader_parameter("meadow_dry", _v3(md["dry_tint"]))
@@ -103,6 +109,7 @@ static func make_material(splat: TerrainSplat, cfg: Dictionary, water: Dictionar
 	m.set_shader_parameter("edge_scale_m", float(e["scale_m"]))
 	m.set_shader_parameter("edge_distort_m", float(e["distort_m"]))
 	m.set_shader_parameter("edge_breakup", float(e["breakup"]))
+	m.set_shader_parameter("mask_warp", Vector4(float(e["mask_amp"]), float(e["mask_sharp"]), float(e["mask_scale_m"]), float(e["mask_scale2_m"])))
 	var p: Dictionary = cfg["patches"]
 	m.set_shader_parameter("patches", Vector4(float(p["scale_m"]), float(p["threshold"]), float(p["softness"]), float(p["strength"])))
 	var g: Dictionary = cfg["grade"]
@@ -131,6 +138,8 @@ static func _set_road(m: ShaderMaterial, cfg: Dictionary, has_track: bool) -> vo
 	m.set_shader_parameter("road_b", Vector4(float(r["wander_m"]), float(r["wander_scale_m"]), float(r["break"]), float(r["rut_depth_m"])))
 	m.set_shader_parameter("road_c", Vector4(float(r["centre_width_m"]), float(r["centre_strength"]), float(r["outer_pos_m"]), float(r["outer_strength"])))
 	m.set_shader_parameter("road_d", Vector4(float(r["rut_darken"]), float(r["dust"]), float(r["dust_scale_m"]), 0.0))
+	m.set_shader_parameter("road_e", Vector4(float(r["fade_near_m"]), float(r["fade_far_m"]), float(r["fade_min"]), float(r["width_var"])))
+	m.set_shader_parameter("road_f", Vector4(float(r["gauge_var_m"]), float(r["gauge_scale_m"]), float(r["break_floor"]), 0.0))
 	m.set_shader_parameter("rut_tint", _v3(r["rut_tint"]))
 	m.set_shader_parameter("centre_tint", _v3(r["centre_tint"]))
 

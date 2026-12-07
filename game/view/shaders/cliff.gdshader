@@ -98,7 +98,7 @@ void fragment() {
 	float top = smoothstep(top_misc.z, min(top_misc.z + 0.25, 1.0), n.y);
 	float gn = (texture(macro_tex, w_pos.xz / top_misc.y).r - 0.5) * macro_gain + 0.5;
 	float grass_k = top * (1.0 - top_rock_max * (1.0 - smoothstep(1.0 - top_misc.x - 0.3, 1.0 - top_misc.x + 0.3, gn)));
-	vec3 grass = texture(grass_albedo, w_pos.xz / grass_scale_m).rgb * grass_tint;
+	vec3 grass = texture(grass_albedo, pp.xz / grass_scale_m).rgb * grass_tint;
 	if (spill.x > 0.0 || face_patch.x > 0.0) {
 		// grass on the walls: a ragged lip down from the rim, patches below it
 		float fn = face_noise(w_pos, face_patch.y);

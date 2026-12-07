@@ -37,7 +37,11 @@ var b: PackedByteArray = PackedByteArray()
 ## RGBA8 bytes of picture C (road centre-line distance and direction), empty unless `splat.track.enabled`.
 var c: PackedByteArray = PackedByteArray()
 
+var _euclid: bool = false   # fill / fringe borders measured as the true distance (round corners) instead of the max over the edges
+var _rr: float = 0.0        # corner rounding radius (m) of the polygon being painted
 var _track_on: bool = false
+var _track_reach: float = 3.0
+var _track_fillet: float = 0.0
 var _track_max: float = 10.0   # metres that byte 254 of the lateral distance stands for
 var _ppx: float = 1.0   # pixels per metre along x / z
 var _ppz: float = 1.0
@@ -60,10 +64,13 @@ static func rasterise(map: MapDef, terrain_cfg: Dictionary) -> TerrainSplat:
 	s._ppz = float(s.size.y) / s.extent.y
 	s.a.resize(s.size.x * s.size.y * 4)
 	s.b.resize(s.size.x * s.size.y * 4)
+	s._euclid = bool(cfg.get("euclid", false))
 	var track: Dictionary = cfg.get("track", {})
 	s._track_on = bool(track.get("enabled", false))
 	if s._track_on:
 		s._track_max = float(track["max_lat_m"])
+		s._track_reach = float(track["reach_m"])
+		s._track_fillet = float(track.get("fillet_m", 0.0))
 		s.c.resize(s.size.x * s.size.y * 4)
 		s.c.fill(0)   # R = 0: no road near
 	var soft := float(cfg["edge_soft_m"])
@@ -74,12 +81,10 @@ static func rasterise(map: MapDef, terrain_cfg: Dictionary) -> TerrainSplat:
 	for g in ground:   # 1. the decals, in the order of the `decals` table (stable for equal looks)
 		if decals.has(g.look):
 			var d: Dictionary = decals[g.look]
-			s._fill_poly(g.poly, LAYERS.find(String(d["layer"])) - 1, float(d["strength"]), soft)
+			var d_soft := float(d.get("soft_m", -1.0))   # per look: its own softness (< 0 = edge_soft_m) and corner rounding
+			s._fill_poly(g.poly, LAYERS.find(String(d["layer"])) - 1, float(d["strength"]), d_soft if d_soft >= 0.0 else soft, float(d.get("round_m", 0.0)))
 	if s._track_on:   # 1b. the centre lines of the road decals
-		var looks: Array = track["decal_looks"]
-		for g in ground:
-			if looks.has(g.look):
-				s._track_poly(g.poly, float(track["reach_m"]))
+		s._track_decals(ground, decals, track)
 	var bank: Dictionary = cfg["bank"]   # 2.
 	var scree: Dictionary = cfg["scree"]
 	for w in map.water:
@@ -206,8 +211,10 @@ enum Kind { FILL, FRINGE, WATER }
 
 
 ## Layer [param ch] under the convex [param poly], soft over [param soft] m either side of the border, scaled by [param strength].
-func _fill_poly(poly: ConvexPoly, ch: int, strength: float, soft: float) -> void:
-	_scan_poly(poly, Kind.FILL, ch, strength, soft, soft, 1.0)
+func _fill_poly(poly: ConvexPoly, ch: int, strength: float, soft: float, round_m: float = 0.0) -> void:
+	_rr = round_m
+	_scan_poly(poly, Kind.FILL, ch, strength, soft, maxf(soft, round_m), 1.0)
+	_rr = 0.0
 
 
 ## Layer [param ch] inside [param poly] and fading out over [param width] m outside it (banks of water, scree of a cliff).
@@ -286,8 +293,17 @@ func _scan_poly(poly: ConvexPoly, kind: int, ch: int, strength: float, reach: fl
 func _edge_pixel(i: int, x: float, z: float, n: int, px: PackedFloat32Array, pz: PackedFloat32Array, nx: PackedFloat32Array,
 		nz: PackedFloat32Array, kind: int, ch: int, strength: float, reach: float, deep: float) -> void:
 	var out_d := -INF   # signed distance to the border, positive outside (a lower bound near corners)
-	for e in n:
-		out_d = maxf(out_d, (x - px[e]) * nx[e] + (z - pz[e]) * nz[e])
+	if (_euclid or _rr > 0.0) and kind != Kind.WATER:   # the true distance to the polygon shrunk by _rr, minus _rr: round outer corners
+		var pos2 := 0.0
+		for e in n:
+			var t := (x - px[e]) * nx[e] + (z - pz[e]) * nz[e] + _rr
+			out_d = maxf(out_d, t)
+			if t > 0.0:
+				pos2 += t * t
+		out_d = (sqrt(pos2) if out_d > 0.0 else out_d) - _rr
+	else:
+		for e in n:
+			out_d = maxf(out_d, (x - px[e]) * nx[e] + (z - pz[e]) * nz[e])
 	if out_d >= reach:
 		return
 	match kind:
@@ -341,12 +357,13 @@ func _paint_lanes(map: MapDef, lane_cfg: Dictionary, soft: float) -> void:
 					if e >= reach:
 						continue
 					var i := iz * size.x + ix
-					if _track_on:
-						_track_pixel(i * 4, dist, dx, dz, dist, 255)
 					if edge[i] > 1.0e8:
 						touched.append(i)
 					if e < edge[i]:
 						edge[i] = e
+	if _track_on:   # the rut centre lines: the lane's polyline with its corners rounded
+		for lane in map.lanes:
+			_track_path(fillet(lane.points, _track_fillet), lane.width_m * 0.5 * road_frac + _track_reach, 255)
 	var margin_ch := LAYERS.find(String(lane_cfg["margin_layer"])) - 1
 	var road_ch := LAYERS.find(String(lane_cfg["road_layer"])) - 1
 	var margin_k := float(lane_cfg["margin_strength"])
@@ -367,6 +384,132 @@ func _track_pixel(i4: int, lat: float, ox: float, oz: float, len: float, kind: i
 	c[i4 + 1] = clampi(int(round(128.0 + ox * inv * 127.0)), 1, 255) if len > 1.0e-6 else 128
 	c[i4 + 2] = clampi(int(round(128.0 + oz * inv * 127.0)), 1, 255) if len > 1.0e-6 else 128
 	c[i4 + 3] = kind
+
+
+## Road decals into picture C. A chain of decals named `<stem>_<n>` (`track.chain_decals`) is one road: its centres in order of n form a polyline
+## (split where it turns by more than 100 degrees, a U-turn, and stretched half a box at both ends), whose corners are rounded by
+## `track.fillet_m` like a lane's, so the ruts curve through the bends. Any other road decal is a single box ([method _track_poly]).
+func _track_decals(ground: Array[ObstacleDef], decals: Dictionary, track: Dictionary) -> void:
+	var looks: Array = track["decal_looks"]
+	var chains: Dictionary = {}
+	var singles: Array[ObstacleDef] = []
+	for g in ground:
+		if not looks.has(g.look):
+			continue
+		var parts := String(g.id).rsplit("_", true, 1)
+		if bool(track.get("chain_decals", false)) and parts.size() == 2 and parts[1].is_valid_int():
+			if not chains.has(parts[0]):
+				chains[parts[0]] = []
+			(chains[parts[0]] as Array).append([int(parts[1]), g])
+		else:
+			singles.append(g)
+	for stem in chains.keys():   # a dictionary keeps its insertion order: deterministic
+		var items: Array = chains[stem]
+		items.sort_custom(func(p: Array, q: Array) -> bool: return int(p[0]) < int(q[0]))
+		if items.size() < 2:
+			singles.append(items[0][1])
+			continue
+		var pts := PackedVector2Array()
+		for it in items:
+			pts.append((it[1] as ObstacleDef).poly.centroid)
+		var first: ConvexPoly = (items[0][1] as ObstacleDef).poly
+		var last: ConvexPoly = (items[items.size() - 1][1] as ObstacleDef).poly
+		var half_w := _short_edge(first) * 0.5
+		var piece := PackedVector2Array([pts[0]])
+		for k in range(1, pts.size()):
+			if k >= 2 and (pts[k - 1] - pts[k - 2]).normalized().dot((pts[k] - pts[k - 1]).normalized()) < -0.17:   # turns by more than 100 degrees
+				_track_path(fillet(_stretch(piece, _long_edge(first) * 0.5, _long_edge(last) * 0.5), _track_fillet), half_w + _track_reach, 0)
+				piece = PackedVector2Array([pts[k - 1]])
+			piece.append(pts[k])
+		_track_path(fillet(_stretch(piece, _long_edge(first) * 0.5, _long_edge(last) * 0.5), _track_fillet), half_w + _track_reach, 0)
+	for g in singles:
+		_track_poly(g.poly, _track_reach)
+
+
+static func _short_edge(poly: ConvexPoly) -> float:
+	var m := INF
+	for e in poly.points.size():
+		m = minf(m, (poly.points[(e + 1) % poly.points.size()] - poly.points[e]).length())
+	return m
+
+
+static func _long_edge(poly: ConvexPoly) -> float:
+	var m := 0.0
+	for e in poly.points.size():
+		m = maxf(m, (poly.points[(e + 1) % poly.points.size()] - poly.points[e]).length())
+	return m
+
+
+## [param pts] with its first point moved [param a] m back along the first segment and its last [param b] m on along the last one.
+static func _stretch(pts: PackedVector2Array, a: float, b: float) -> PackedVector2Array:
+	var out := pts.duplicate()
+	var n := out.size()
+	if n >= 2:
+		out[0] = pts[0] + (pts[0] - pts[1]).normalized() * a
+		out[n - 1] = pts[n - 1] + (pts[n - 1] - pts[n - 2]).normalized() * b
+	return out
+
+
+## [param points] with every inner corner replaced by a circular arc of [param radius] m (tangent lengths are limited to 45 % of the shorter
+## neighbouring segment, so a tight corner gets a smaller radius; nearly straight ones stay). radius <= 0: unchanged.
+static func fillet(points: PackedVector2Array, radius: float) -> PackedVector2Array:
+	if radius <= 0.0 or points.size() < 3:
+		return points
+	var out := PackedVector2Array([points[0]])
+	for k in range(1, points.size() - 1):
+		var pv := points[k]
+		var to_a := points[k - 1] - pv
+		var to_b := points[k + 1] - pv
+		var la := to_a.length()
+		var lb := to_b.length()
+		if la < 1.0e-6 or lb < 1.0e-6:
+			continue
+		var u1 := to_a / la
+		var u2 := to_b / lb
+		var phi := acos(clampf(u1.dot(u2), -1.0, 1.0))   # the angle between the segments (PI = straight)
+		if phi > PI - 0.05 or phi < 0.05:
+			out.append(pv)
+			continue
+		var t := tan(phi * 0.5)
+		var d := minf(radius / t, 0.45 * minf(la, lb))
+		var r := d * t
+		var ctr := pv + (u1 + u2).normalized() * (r / sin(phi * 0.5))
+		var t1 := pv + u1 * d
+		var t2 := pv + u2 * d
+		var a1 := (t1 - ctr).angle()
+		var sweep := wrapf((t2 - ctr).angle() - a1, -PI, PI)
+		var steps := maxi(int(ceil(absf(sweep) / 0.26)), 2)
+		for i in range(steps + 1):
+			out.append(ctr + Vector2.from_angle(a1 + sweep * float(i) / float(steps)) * r)
+	out.append(points[points.size() - 1])
+	return out
+
+
+## A centre line into picture C: every pixel within [param big_r] m of the polyline, nearer than what is there ([method _track_pixel]).
+func _track_path(pts: PackedVector2Array, big_r: float, kind: int) -> void:
+	for k in range(1, pts.size()):
+		var p0 := pts[k - 1]
+		var p1 := pts[k]
+		var r := _range(Vector2(minf(p0.x, p1.x), minf(p0.y, p1.y)) - Vector2(big_r, big_r),
+			Vector2(maxf(p0.x, p1.x), maxf(p0.y, p1.y)) + Vector2(big_r, big_r))
+		var vx := p1.x - p0.x
+		var vz := p1.y - p0.y
+		var l2 := maxf(vx * vx + vz * vz, 1.0e-9)
+		for iz in range(r[1], r[3] + 1):
+			var z := origin.y + (float(iz) + 0.5) / _ppz
+			var span := _capsule_row(p0, p1, big_r, z)
+			if span.x > span.y:
+				continue
+			var ix0 := maxi(int(floor((span.x - origin.x) * _ppx - 0.5)), r[0])
+			var ix1 := mini(int(ceil((span.y - origin.x) * _ppx - 0.5)), r[2])
+			for ix in range(ix0, ix1 + 1):
+				var x := origin.x + (float(ix) + 0.5) / _ppx
+				var t := clampf(((x - p0.x) * vx + (z - p0.y) * vz) / l2, 0.0, 1.0)
+				var dx := x - (p0.x + t * vx)
+				var dz := z - (p0.y + t * vz)
+				var dist := sqrt(dx * dx + dz * dz)
+				if dist < big_r:
+					_track_pixel((iz * size.x + ix) * 4, dist, dx, dz, dist, kind)
 
 
 ## The centre line of a road decal (a convex polygon, normally a box) into picture C: lateral axis = the direction of its shortest edge, centre =

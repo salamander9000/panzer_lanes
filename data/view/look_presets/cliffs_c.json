@@ -5,21 +5,21 @@
 	"world": {
 		"map": {
 			"cliff": {
-				"segment_m": 2.2,
+				"segment_m": 1.8,
 				"top_rings": 8,
-				"top_bump_m": 1.1,
+				"top_bump_m": 0.4,
 				"tint_var": 0.2,
 				"hue_var": 0.7,
 				"tex_offset_var_m": 1.0,
 				"top_flat": 0.7,
-				"height_k_min": 0.65,
-				"height_k_max": 1.1,
+				"height_k_min": 0.6,
+				"height_k_max": 0.9,
 				"rim_notch_m": 1.0,
 				"rim_notch_scale_m": 10.0,
-				"rim_erode_m": 2.0,
+				"rim_erode_m": 1.5,
 				"rim_erode_scale_m": 30.0,
 				"rim_fall_m": 10.0,
-				"rim_round_m": 2.6,
+				"rim_round_m": 4.0,
 				"rock_albedo": "res://assets/textures/world/ground/rock_hd_albedo.png",
 				"rock_normal": "res://assets/textures/world/ground/rock_hd_normal.png",
 				"rock_scale_m": 10.0,
@@ -29,7 +29,7 @@
 				"spill": 1.0,
 				"spill_m": 4.2,
 				"spill_ragged_m": 3.0,
-				"top_rock_max": 0.12,
+				"top_rock_max": 0.1,
 				"foot_dark": 0.3,
 				"foot_dirt": 0.35,
 				"top_grass": 0.95,
@@ -38,10 +38,20 @@
 				"face_grass_threshold": 0.5,
 				"face_grass_reach_m": 10.0,
 				"grass_tint": [
-					0.84,
-					0.93,
-					0.78
-				]
+					1.0,
+					0.97,
+					0.94
+				],
+				"inset_dir_smooth": 1.0,
+				"noise_scale_m": 9.0,
+				"noise_hi_mult": 1.5,
+				"noise_hi_weight": 0.3,
+				"inset_local_cap": 1.0,
+				"inset_max_m": 8.5,
+				"inset_inner_frac": 0.5,
+				"foot_inset_frac": 0.22,
+				"top_dome_m": 1.0,
+				"top_tilt_m": 0.5
 			},
 			"terrain": {
 				"splat": {
@@ -77,14 +87,14 @@
 								"tree_oak",
 								"tree_poplar"
 							],
-							"per_100m": 9.0,
-							"scale_min": 0.28,
-							"scale_max": 0.5,
-							"squash": 0.7,
+							"per_100m": 2.2,
+							"scale_min": 0.6,
+							"scale_max": 0.9,
+							"squash": 1.0,
 							"sink_frac": 0.05,
-							"spacing_m": 0.4,
-							"inward_m": 1.2,
-							"reach_frac": 0.2
+							"spacing_m": 1.5,
+							"inward_m": 2.0,
+							"reach_frac": 0.3
 						},
 						{
 							"mode": "clump",
@@ -94,16 +104,16 @@
 								"tree_pine",
 								"tree_poplar"
 							],
-							"per_1000m2": 3.0,
-							"clump_min": 3,
-							"clump_max": 6,
-							"clump_r_m": 4.5,
-							"scale_min": 0.3,
-							"scale_max": 0.7,
-							"squash": 0.75,
+							"per_1000m2": 0.9,
+							"clump_min": 2,
+							"clump_max": 4,
+							"clump_r_m": 4.0,
+							"scale_min": 0.6,
+							"scale_max": 0.95,
+							"squash": 1.0,
 							"sink_frac": 0.05,
-							"spacing_m": 0.3,
-							"edge_margin_m": 1.0
+							"spacing_m": 1.0,
+							"edge_margin_m": 2.0
 						}
 					],
 					"area_per_rock_m2": 380

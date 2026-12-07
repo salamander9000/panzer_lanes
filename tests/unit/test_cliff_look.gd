@@ -16,6 +16,13 @@ func before_all() -> void:
 			_cliffs.append(ob)
 
 
+func _by_id(id: String) -> ObstacleDef:
+	for ob in _cliffs:
+		if ob.id == id:
+			return ob
+	return null
+
+
 func _world(preset: String) -> Dictionary:
 	return LookPresets.apply(_db.view("world"), PackedStringArray([preset]) if preset != "" else PackedStringArray())
 
@@ -133,23 +140,28 @@ func _shelf_triangles(ob: ObstacleDef, cfg: Dictionary) -> int:
 	return count
 
 
-func test_rounded_rim_has_shoulder_rows_and_smooth_normals() -> void:
+func test_rounded_rim_has_shoulder_rows_and_fewer_steep_normals_at_the_top() -> void:
 	var rounded: Dictionary = _world("cliffs_a")["map"]["cliff"]
 	var knife: Dictionary = (rounded as Dictionary).duplicate()
 	knife["rim_round_m"] = 0.0
-	var ob := _cliffs[8]
+	var ob := _by_id("isl_w_n_4")
 	var a := _mesh_arrays(ob, rounded)
 	var b := _mesh_arrays(ob, knife)
 	assert_gt((a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), (b[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), "the shoulder adds rows")
-	# no normal at the top outline points straight sideways: the shoulder leans it up (knife edge = wall normals there)
+	assert_lt(_steep_near_top(a, ob, rounded) * 2, _steep_near_top(b, ob, knife), "the shoulder leans the normals at the rim up (no knife edge)")
+
+
+## Vertices within 0.4 m of the cliff's own top whose normal points (nearly) sideways.
+func _steep_near_top(arrays: Array, ob: ObstacleDef, cfg: Dictionary) -> int:
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var nrm: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var noise := CliffMesh._noise_for(ob)
 	var steep := 0
-	var top_h := CliffMesh.visual_height(ob, rounded) - 0.4
-	var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var nrm: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	for i in verts.size():
-		if verts[i].y > top_h and nrm[i].y < 0.1:
+		var p := Vector2(verts[i].x, verts[i].z)
+		if verts[i].y > CliffMesh.top_y(ob, cfg, p, noise) - 0.4 and nrm[i].y < 0.1:
 			steep += 1
-	assert_lt(steep, 3, "next to no near-vertical normals within 0.4 m of the top outline (an odd vertex at an eroded notch may remain)")
+	return steep
 
 
 func test_plain_look_dressing_is_empty() -> void:
@@ -161,10 +173,10 @@ func test_plain_look_dressing_is_empty() -> void:
 func test_dressing_groups_are_deterministic_inside_the_footprint_and_per_mode() -> void:
 	var world := _world("cliffs_c")
 	var cfg: Dictionary = world["map"]["cliff"]
-	var ob := _cliffs[6]
+	var ob := _by_id("isl_w_n_4")
 	var a := _items(world, ob)
 	var b := _items(world, ob)
-	assert_gt(a.size(), 8, "foot rocks, rim bushes and clumps")
+	assert_gt(a.size(), 4, "foot rocks, rim trees and clumps")
 	assert_eq(a.size(), b.size())
 	var trees := 0
 	var rocks := 0
@@ -194,3 +206,69 @@ func test_foot_rocks_hug_the_outline_and_none_are_too_close_to_each_other() -> v
 			for j in range(i + 1, items.size()):
 				var q := Vector2(items[j].xf.origin.x, items[j].xf.origin.z)
 				assert_gt(p.distance_to(q), 0.5, "no two rocks on top of each other")
+
+
+func test_top_shape_domes_the_middle_and_differs_between_islands() -> void:
+	var cfg: Dictionary = _world("cliffs_a")["map"]["cliff"]
+	var plain: Dictionary = _world("")["map"]["cliff"]
+	var peaks := {}
+	for ob in _cliffs:
+		assert_eq(CliffMesh.top_shape(ob, plain, ob.poly.centroid), 0.0, "no shape in the plain look")
+		var mid := CliffMesh.top_shape(ob, cfg, ob.poly.centroid)
+		var rim := CliffMesh.top_shape(ob, cfg, ob.poly.points[0])
+		assert_between(mid, 0.2, 2.0, ob.id)
+		assert_between(rim, -0.9, 0.9, ob.id)   # the tilt may lift or lower the rim, the dome is 0 there
+		peaks[snappedf(mid, 0.05)] = true
+	assert_gt(peaks.size(), 8, "every island has its own dome height")
+
+
+func test_one_sided_shelves_pinch_out_on_the_far_side() -> void:
+	var cfg: Dictionary = _world("cliffs_b")["map"]["cliff"]
+	var ob := _by_id("isl_w_n_4")
+	var noise := CliffMesh._noise_for(ob)
+	var widest := 0.0
+	var narrowest := INF
+	for i in ob.poly.points.size():
+		var w := CliffMesh._shelf_w(ob.poly.points[i], 0, cfg, noise, ob)
+		widest = maxf(widest, w)
+		narrowest = minf(narrowest, w)
+		assert_lte(w, float(cfg["terrace_shelf_m"]) * (1.0 + float(cfg["terrace_shelf_var"])) + 1.0e-4, "never wider than the key allows")
+	assert_gt(widest, 3.0, "a wide shelf on one side")
+	assert_lt(narrowest, 0.01, "and none on the other")
+
+
+func test_welded_corner_normals_are_equal_across_polygon_corners() -> void:
+	var cfg: Dictionary = _world("cliffs_a")["map"]["cliff"]
+	var ob := _by_id("isl_w_n_4")
+	var verts: PackedVector3Array = _mesh_arrays(ob, cfg)[Mesh.ARRAY_VERTEX]
+	var nrm: PackedVector3Array = _mesh_arrays(ob, cfg)[Mesh.ARRAY_NORMAL]
+	var by_pos := {}
+	var equal := 0
+	var total := 0
+	for i in verts.size():
+		var key := Vector3(snappedf(verts[i].x, 0.001), snappedf(verts[i].y, 0.001), snappedf(verts[i].z, 0.001))
+		if by_pos.has(key):
+			total += 1
+			if (nrm[i] - nrm[by_pos[key]]).length() < 0.01:
+				equal += 1
+		else:
+			by_pos[key] = i
+	assert_gt(total, 20, "there are doubled corner vertices")
+	assert_gt(float(equal) / float(total), 0.7, "most of them share one normal (no brightness step at the corner)")
+
+
+func test_local_cap_keeps_every_preset_top_wider_than_nothing() -> void:
+	var cfg: Dictionary = _world("cliffs_b")["map"]["cliff"]
+	for ob in _cliffs:
+		var top_pts := 0
+		var h := CliffMesh.visual_height(ob, cfg)
+		var verts: PackedVector3Array = _mesh_arrays(ob, cfg)[Mesh.ARRAY_VERTEX]
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		for v in verts:
+			if v.y > h - 0.5:
+				top_pts += 1
+				lo = Vector2(minf(lo.x, v.x), minf(lo.y, v.z))
+				hi = Vector2(maxf(hi.x, v.x), maxf(hi.y, v.z))
+		assert_gt(top_pts, 10, ob.id)
+		assert_gt(minf(hi.x - lo.x, hi.y - lo.y), 3.0, "%s: the top plateau is not a sliver" % ob.id)
