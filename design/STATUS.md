@@ -169,6 +169,8 @@ Sexton) when models are built again (ADR 0051).
   the same rock look (the fix is a global cliff setting: his call), B309 dark void past the map edge, B310 heal ring
   looks like the HQ ring, B311 own tanks wedge each other in a lane, B304 bot artillery reactions leftovers.
 - Options B and C of the proposal are kept as candidates in `design/proposals/`.
+- **lanes_03 v2 proposal** (2026-12-07, branch `task/lanes03-v2-proposal`, not merged; [proposal](proposals/map_lanes_03_v2.md), A53):
+  front-line pillboxes gating the depots, forest blocks, true tree hit boxes, 900 x 460 m. Waits on David's answers.
 
 ## Backlog (suggested order, after his answers)
 

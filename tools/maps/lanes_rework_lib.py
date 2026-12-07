@@ -1056,8 +1056,9 @@ def longest_open_lane(m, lane, bunker_x, trees=True, reach=25.0):
 	return best, best_at
 
 
-def team_numbers(m, plan, grid, team, bunker_dx_x):
-	"""Numbers of one team (0 = west, 1 = east), all computed on the team's own side (the east by point mirror)."""
+def team_numbers(m, plan, grid, team, bunker_dx_x, cross_range=None):
+	"""Numbers of one team (0 = west, 1 = east), all computed on the team's own side (the east by point mirror).
+	`cross_range` = (xa, xb) of the west half for the crossing times (default (-214, -6), lanes_03)."""
 	lanes = {ln["id"]: [tuple(p) for p in ln["points"]] for ln in m["lanes"]}
 	ln = lanes["lane_north"]
 	sgn = -1.0 if team == 0 else 1.0
@@ -1096,6 +1097,8 @@ def team_numbers(m, plan, grid, team, bunker_dx_x):
 	out["heal_from_depot"] = drive(2.0 * (dmin["spawn_to_depot_m"] + leg))
 	# crossing times through the inner area in this half
 	xa, xb = (-214.0, -6.0) if team == 0 else (6.0, 214.0)
+	if cross_range:
+		xa, xb = (cross_range if team == 0 else (-cross_range[1], -cross_range[0]))
 	samples = grid.crossing_samples(xa, xb)
 	times = [d / MEDIUM_MS for _, d in samples]
 	out["crossing_best_s"] = round(min(times), 1) if times else None
@@ -1157,8 +1160,8 @@ def fairness(w, e):
 	return table, errs
 
 
-def compute_numbers(m, plan, cfg_bunker_x, today=False, grid=None, with_teams=True):
-	"""Geometry numbers of one map from its JSON and plan."""
+def compute_numbers(m, plan, cfg_bunker_x, today=False, grid=None, with_teams=True, cross_range=None):
+	"""Geometry numbers of one map from its JSON and plan (`cross_range`: see team_numbers)."""
 	lanes = {ln["id"]: [tuple(p) for p in ln["points"]] for ln in m["lanes"]}
 	ln, ls = lanes["lane_north"], lanes["lane_south"]
 	b0, b1 = m["bounds"]["min"], m["bounds"]["max"]
@@ -1205,8 +1208,8 @@ def compute_numbers(m, plan, cfg_bunker_x, today=False, grid=None, with_teams=Tr
 	num["routes"] = rt_
 	if with_teams:
 		grid = grid or Grid(m)
-		w = team_numbers(m, plan, grid, 0, cfg_bunker_x)
-		e = team_numbers(m, plan, grid, 1, -cfg_bunker_x)
+		w = team_numbers(m, plan, grid, 0, cfg_bunker_x, cross_range)
+		e = team_numbers(m, plan, grid, 1, -cfg_bunker_x, cross_range)
 		table, errs = fairness(w, e)
 		num["west"], num["east"] = w, e
 		num["fairness"] = table
