@@ -96,6 +96,7 @@ off**. Each row in [APPROVALS](APPROVALS.md) has the first file to open and the 
 
 | Row | What | First file in `review/` |
 |-----|------|------|
+| A53 | Look study, pick cliffs (A / B / C) and ground (A / B / C); branch `task/look-cliffs-ground`, not merged | `look_cliffs_ground_2026-12-07/README.md` |
 | A52 | AI sound set: play with `tools/play.sh -- --audio-profile=ai` (or Esc -> Settings -> Sound set), compare with Original; pick a ricochet; new: volume sliders in Esc -> Settings -> Sound, tell us the dB values you like | `ai_sound_set_2026-12-06/`, `ricochet_ai_2026-12-06/01_listen.html`, `audio_levels_2026-12-06/` |
 | A48 | Small-gun shot sounds (nobody here could listen): level, 37 mm pitch, the tail cut to 1.2 s, MG half-track too? | `small_gun_sounds_2026-12-04/01_listen.html` |
 | A47 | Play `lanes_03` | `lanes03_2026-12-03/README.md` |
