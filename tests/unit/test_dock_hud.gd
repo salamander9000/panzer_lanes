@@ -150,7 +150,8 @@ func test_every_text_of_the_hud_is_at_least_14_px_at_the_1080_base() -> void:
 		"ambush.size": cl["ambush"]["size"], "flash.size": cl["flash"]["size"],
 		"strip.label_size": _layout["strip"]["label_size"], "strip.hp_size": _layout["strip"]["hp_size"], "strip.clock_size": _layout["strip"]["clock_size"],
 		"strip.sub_size": _layout["strip"]["sub_size"], "strip.depot.label_size": _layout["strip"]["depot"]["label_size"], "message.size": _layout["message"]["size"],
-		"feed.size": _layout["feed"]["size"], "economy.hint_size": _layout["economy"]["hint_size"],
+		"feed.size": _layout["feed"]["size"], "alt.bonus.size": _layout["alt"]["bonus"]["size"], "alt.bonus.title_size": _layout["alt"]["bonus"]["title_size"],
+		"economy.hint_size": _layout["economy"]["hint_size"],
 		"ability_ui.round_label.min_size": _hud["ability_ui"]["round_label"]["min_size"],
 	}
 	for key: String in sizes:
@@ -227,3 +228,109 @@ func test_the_hp_bar_has_a_divider_every_100_hp() -> void:
 	assert_eq(d.size(), 5, "540 HP: dividers at 100 .. 500")
 	assert_almost_eq(d[0].x, 100.0 / 540.0, 1e-6)
 	assert_eq(InfoPlates.dividers(600, _hud["hp_bar"]).size(), 5, "exactly 600 HP: none at the end")
+
+
+# --- the Alt item-bonus block (piece c) -----------------------------------------------------------------------------------------
+
+func _carry(m: Match, slot: int, id: String, count: int = 1) -> void:
+	var e := m.state.tanks[0].econ
+	e.slot_item[slot] = id
+	e.slot_count[slot] = count
+
+
+func _alt(m: Match, theme_id: String = "faction_german") -> AltPanel:
+	var alt := AltPanel.new()
+	alt.setup(_hud, _layout, _skin(theme_id))
+	alt.bind(m, 0)
+	return alt
+
+
+func test_the_item_bonus_block_is_empty_without_stat_items_and_without_an_economy() -> void:
+	var m := _match()
+	var alt := _alt(m)
+	autofree(alt)
+	alt.set_shown(true)
+	assert_false(alt.bonus_rect().has_area(), "no stat item carried: nothing is drawn, not an empty box")
+	_carry(m, 0, "sandbags")
+	alt._poll()
+	assert_true(alt.bonus_rect().has_area(), "a stat item gives the block")
+	alt.set_shown(false)
+	assert_false(alt.bonus_rect().has_area(), "Alt released: gone")
+	var duel := _alt(_match(false))
+	autofree(duel)
+	duel.set_shown(true)
+	assert_false(duel.bonus_rect().has_area(), "a duel has no items")
+
+
+func test_the_item_bonus_block_stands_at_the_left_edge_above_the_rail_clear_of_every_plate_at_every_resolution() -> void:
+	var cfg: Dictionary = _layout["alt"]["bonus"]
+	for c: Dictionary in _cases():
+		var canvas: Vector2 = c["canvas"]
+		var frame := HudFrame.rect_for(canvas, str(c["mode"]), HudFrame.aspect_of(_layout))
+		var margin := float(_layout["frame"]["margin_px"])
+		var lay := TankCluster.compute_layout(_layout["cluster"], frame, margin, 6, true, true)
+		var plates := _plates(frame)
+		plates.erase("minimap")
+		var hint: Rect2 = lay["hint"]
+		var bounty: Rect2 = lay["bounty"]
+		var slips: Array[Rect2] = [Rect2(hint.position, Vector2(160.0, hint.size.y)), Rect2(bounty.position, Vector2(180.0, bounty.size.y))]   # their widest (hint ~120, bounty ~110 px)
+		var m := _match()
+		var anchor := TankCluster.new()
+		anchor.setup(_hud, {"Q": "Q", "E": "E"}, ["1", "2", "3", "4", "5", "6"], _layout, _skin_w(str(c["mode"])))
+		var parent := Control.new()
+		parent.size = canvas
+		add_child_autofree(parent)
+		parent.add_child(anchor)
+		anchor.bind(m, 0)
+		var crew := CrewMenu.compute_layout(_hud["crew_menu"], 3, anchor.crew_anchor(float(_hud["crew_menu"]["width_px"])), canvas)["panel"] as Rect2
+		for n in [1, 3, 7, 12]:   # from one line to more than the cap
+			var r := AltPanel.bonus_layout(cfg, lay, n)
+			var where := "%s, %d lines" % [c["name"], n]
+			assert_true(r.has_area(), where)
+			assert_true(frame.encloses(r), where + ": inside the frame")
+			assert_lte(r.end.x, frame.position.x + frame.size.x * 0.15, where + ": in the left-edge zone (the left 15 % of the frame)")
+			assert_lte(r.size.x, 220.0, where + ": at most 220 px wide")
+			assert_lte(r.size.y, 160.0, where + ": at most 160 px high")
+			assert_lt(r.end.y, (lay["rail"] as Rect2).position.y, where + ": above the item rail")
+			assert_gte(r.position.y, frame.position.y + 120.0, where + ": below the top plates and the depot row")
+			for key: String in plates:
+				assert_false(r.intersects(plates[key]), "%s: clear of %s" % [where, key])
+			for slip in slips:
+				assert_false(r.intersects(slip), where + ": clear of the hint / bounty slips")
+			assert_false(r.intersects(crew), where + ": clear of the open crew menu")
+
+
+func _skin_w(width: String) -> HudSkin:
+	var s := _skin()
+	s.set_width(width)
+	return s
+
+
+func test_the_item_bonus_lines_fit_the_block_in_both_faction_skins() -> void:
+	var cfg: Dictionary = _layout["alt"]["bonus"]
+	var effects: Dictionary = _hud["shop"]["items"]["effects"]
+	for theme_id in ["faction_german", "faction_allied"]:
+		var skin := _skin(theme_id)
+		var room := float(cfg["w_px"]) - 2.0 * float(cfg["pad_px"])
+		for stat: String in effects:
+			for kind: String in (effects[stat] as Dictionary):
+				if kind == "flat_scale":
+					continue
+				var text := str(effects[stat][kind]).replace("{v}", "+99.9")
+				var w := skin.font("numbers").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(cfg["size"])).x
+				assert_lte(w, room, "%s: '%s' fits the block's width" % [theme_id, text])
+		var title_w := skin.font("label").get_string_size(str(cfg["title"]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(cfg["title_size"])).x
+		assert_lte(title_w, room, "%s: the title fits" % theme_id)
+		assert_gte(float(cfg["line_px"]), float(cfg["size"]), "%s: a line is as high as its text" % theme_id)
+
+
+func test_a_long_bonus_list_is_cut_to_the_line_cap_with_a_more_line() -> void:
+	var cfg: Dictionary = _layout["alt"]["bonus"]
+	var lines: Array[String] = []
+	for i in 10:
+		lines.append("+%d HP" % i)
+	var cut := AltPanel.bonus_visible_lines(lines, cfg)
+	assert_eq(cut.size(), int(cfg["max_lines"]), "at the cap")
+	assert_eq(cut[cut.size() - 1], str(cfg["more_text"]) % 4, "the last line counts the rest")
+	assert_eq(AltPanel.bonus_visible_lines(lines.slice(0, int(cfg["max_lines"])), cfg).size(), int(cfg["max_lines"]), "exactly at the cap: nothing is cut")
+	assert_eq(AltPanel.bonus_visible_lines([] as Array[String], cfg).size(), 0)

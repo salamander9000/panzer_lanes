@@ -1250,6 +1250,8 @@ func hud_keepouts() -> Array[Rect2]:
 	var out: Array[Rect2] = _cluster.keepout_rects()
 	if _minimap_rect.has_area():
 		out.append(_minimap_rect)
+	if _alt.bonus_rect().has_area():   # the compact item-bonus block while Alt is held
+		out.append(_alt.bonus_rect())
 	if _match != null:
 		var layout := HudFrame.layout()
 		var frame := HudFrame.rect_for(_view_size(), HudSkin.shared().width, HudFrame.aspect_of(layout))

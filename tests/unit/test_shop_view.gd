@@ -291,6 +291,23 @@ func test_a_click_on_a_cluster_item_slot_queues_that_item_use() -> void:
 	assert_eq(duel._player._item_queue, [2], "a click on a Q / E tile uses no item")
 
 
+func test_the_alt_item_bonus_block_is_a_keepout_for_the_edge_arrows_only_while_it_is_up() -> void:
+	var duel := _fresh_duel()
+	_start_match(duel)
+	var hud: Hud = duel._hud
+	var m: Match = duel._match
+	var e := m.state.tanks[duel._player_id].econ
+	e.slot_item[0] = "sandbags"
+	e.slot_count[0] = 1
+	var alt := hud.alt_panel()
+	alt.set_shown(true)
+	var rect := alt.bonus_rect()
+	assert_true(rect.has_area(), "Alt held with a stat item: the block is up")
+	assert_true(hud.hud_keepouts().has(rect), "and an edge arrow keeps off it")
+	alt.set_shown(false)
+	assert_false(hud.hud_keepouts().has(rect), "Alt released: not a keepout any more")
+
+
 # --- the duel scene --------------------------------------------------------------------------------------------------------
 
 func test_shop_opens_anywhere_follows_the_radius_and_closes_when_dying() -> void:

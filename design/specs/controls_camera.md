@@ -666,7 +666,7 @@ layout from [round 1](../concepts/hud_redesign_2026-12-01/README.md#2-layout-pro
   - Reticle: the reload as an arc around the reticle, one pip per round for magazine guns; the predicted result
     (three rows `PEN 118 %` / `DMG 96` / `BOUNCE 12 %`) is the only coloured text there, range beside it in neutral. Hit markers: 18 px condensed caps in
     neutral with a result-coloured tick, shorter.
-  - Alt only: [`AltPanel`](../../game/ui/alt_panel.gd) (hit log + crew skills) beside the feed, kept left of the widest feed
+  - Alt only: [`AltPanel`](../../game/ui/alt_panel.gd) (hit log + crew skills; the item-bonus list moved to its own block at the left edge, [Dock HUD](#dock-hud-shop-redesign-2026-12-06)) beside the feed, kept left of the widest feed
     line; the ALT stat cards as before. The developer controls line is gone; the keys are listed in the pause menu
     (`hud.json` `menu.help_lines`).
   - Info plates and threat cue (ADR 0043 rules unchanged) in the skin: number-field plate, 2 px team line, label font, neutral HP
@@ -829,7 +829,7 @@ tab; **tank XP** left the header pick slot for the tab (formats "TANK XP 45" -> 
 **What was dropped**: the header texts "HP" (on the bar) and "ITEMS"; the full-width header row (its content moved into the info row); the emblem gap data; **item names were not shortened**
 to four letters (the existing `short_names` stay, wrapped to two lines in the narrower Oswald numbers font so the 14 px floor holds). The B mockup's thin reload bar under the HP bar was **not added** (the ring at the reticle stays the one reload cue).
 **Unchanged on purpose**: aim, reticle, reload ring, cursor readout, aim dot, leash ring; **Alt** (the plates over the tanks, the readout at the reticle and the Alt panel with its crew list and item bonuses,
-the compact item-bonus block is piece (c)); the Q / E ability names stay on screen (the mockup hid them behind Alt).
+the compact item-bonus block is piece (c), below)); the Q / E ability names stay on screen (the mockup hid them behind Alt).
 
 **Text floor**: nothing a player must read is under **14 px at the 1080 base** (`test_every_text_of_the_hud_is_at_least_14_px_at_the_1080_base` reads every size from the data): stats row 15 -> 14,
 ability names 14 (label font, then the condensed numbers font), item names 14, key badges 15 (was 13), count badge 15, strip sub line 14 (was 11), `round_label.min_size` 14 (was 11). The stat labels
@@ -837,3 +837,13 @@ ability names 14 (label font, then the condensed numbers font), item names 14, k
 
 **Edge arrows** keep clear of every plate: `Hud.hud_keepouts` = the dock, tab, Q / E, rail (`TankCluster.keepout_rects`), the minimap, the clock plate, both HQ plates and the depot row
 (`TopStrip.keepouts`); tested at 1920x1080 and a 3440x1440 frame, arrows from the left edge included (the rail).
+
+**Alt item bonuses (piece c, 2026-12-07).** The summed bonus of the stat items you carry (the old "ITEM BONUSES" section of the Alt panel) is now a **compact block at the left screen edge**,
+standing above the item rail (12 px over its top edge, the rail's left edge) and growing upward, so it sits by the dock and never mid-screen or over the minimap
+([`AltPanel.bonus_layout`](../../game/ui/alt_panel.gd), numbers in `hud_layout.json` `alt.bonus`). At 1920x1080 it is 200 px wide (24..224) and 34 + 18 per line high: one to seven lines, at most 160 px;
+more than seven lines become six and a "+N more" line. Content: the short title "ITEMS" and one line per stat in the condensed numbers font at 14 px, the same texts as the shop's Items tab
+("+60 HP", "+10 % HP", "reload -6 %"; `ShopModel.bonus_lines`). Nothing is drawn (no empty box) without stat items, in a duel, or with Alt released. It is a keepout of the edge arrows while it is up
+(`Hud.hud_keepouts`). It clears the dock, tab, rail, the hint and bounty slips (right of the tab) and the open crew menu (above the tab, right of the rail; the crew menu starts 588 px down, the block ends at 528 px).
+Not done: marking which slot gives each bonus. Everything else Alt shows is unchanged: the plates over the tanks, the readout at the reticle, the bounty slip, the crew skills list
+(right, above the event feed, left of it; its `alt.title_size` 13 is below the 14 px floor, left as is) and the debug-only hit log in that panel.
+Tests: `test_dock_hud` (left-edge zone, no overlap at 1920x1080 and 3440x1440 frame / edges, empty without items, 14 px floor, line cap), `test_shop_view` (the keepout).

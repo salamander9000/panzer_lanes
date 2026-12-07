@@ -86,8 +86,8 @@ without the shop, plus B296 / B297), `shop-redesign` (mockups first, then a nice
 "the bottom HUD is taking a lot of space", "HUD + map do not belong together"), waiting on David's pick (A50,
 [design note](concepts/shop_redesign_2026-12-06/README.md)); step 2 builds it in the kept worktree `pl-shop-redesign`.
 David picked on 2026-12-06 ([ADR 0058](decisions/0058-match-ui-side-drawer-shop-dock-hud.md)): C's drawer shop, B's dock HUD.
-Step 2 lands in three pieces (ROADMAP 3.19, A51): (a) the drawer shop, view-only in the field, and (b) the dock HUD landed; (c) the compact Alt item-bonus
-block follows.
+Step 2 lands in three pieces (ROADMAP 3.19, A51): (a) the drawer shop, view-only in the field, (b) the dock HUD and (c) the compact Alt item-bonus block
+landed 2026-12-07; waiting on David's play (A51).
 
 ## Waiting on David (as of 2026-12-04; see above)
 
