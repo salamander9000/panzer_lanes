@@ -1,0 +1,6 @@
+{
+  "id": "today",
+  "source": "estimated",
+  "note": "The current look: nothing merged over data/view/world.json. The baseline of the cliff / ground look study (tools/look_shots.sh today out/look/today). Presets: data/README.md 'Look presets'.",
+  "world": {}
+}

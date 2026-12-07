@@ -41,6 +41,7 @@ func _ready() -> void:
 		return
 	for n in ["camera", "world", "models", "effects"]:
 		_cfg[n] = _db.view(n)
+	_cfg["world"] = LookPresets.apply(_cfg["world"])   # --look= / PL_LOOK (view only)
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_seconds = float(args.get("seconds", 10.0))

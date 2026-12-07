@@ -1,0 +1,12 @@
+{
+	"id": "look_spots",
+	"source": "estimated",
+	"note": "Camera spots of the look studies (tools/look_shots.sh): map lanes_03 (770 x 380 m, point-symmetric; the west half is used), the follow camera's focus on a sim-plane point [x, z], the wheel zoom 0..1 (0 = closest, 0.5 = the game's default, 1 = farthest), an optional camera distance override in metres (cam_dist, overview only).",
+	"map": "lanes_03",
+	"spots": {
+		"island_street": {"focus": [-165, -55], "zoom": 0.5, "note": "street (road decal) between the cliff islands isl_w_n_1 and isl_w_n_4, default game zoom"},
+		"lane_depot": {"focus": [-140, -110], "zoom": 0.5, "note": "lane_north road at the west north depot (depot_w_n), default game zoom"},
+		"cliff_close": {"focus": [-160, -64], "zoom": 0.0, "note": "closest zoom on the south rim of island isl_w_n_1 (z grows southwards, the camera looks north from the south): the cliff face and its foot"},
+		"overview": {"focus": [-115, -12], "zoom": 1.0, "cam_dist": 330, "note": "wide overview of the island field of the west half"}
+	}
+}

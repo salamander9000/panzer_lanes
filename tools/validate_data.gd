@@ -10,6 +10,10 @@ func _init() -> void:
 	var errors := db.load_dir(dir)
 	if errors.is_empty() and db.has_view("audio"):
 		errors.append_array(AudioProfiles.validate(db.view("audio")))
+	var looks := LookPresets.validate_dir(dir + "/view/look_presets", db.view("world"))   # view-only look presets (data/README.md); unknown paths only warn
+	errors.append_array(looks["errors"])
+	for w in looks["warnings"]:
+		print("warning: " + w)
 	for e in errors:
 		printerr("PROBLEM: " + e)
 	if errors.is_empty():

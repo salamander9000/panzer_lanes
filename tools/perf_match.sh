@@ -14,7 +14,7 @@
 #       to out/perf/ (git-ignored). Details: tools/perf_match.gd header.
 #
 #   tools/perf_match.sh --desktop [--minutes 15] [--seed 1] [--bots 5v5] [--map lanes_01] [--mode match|skirmish] [--range R] [--tier N] [--endless] [--res 2560x1440] [--no-vsync] [--fullscreen]
-#                       [--no-autoplay] [--ff TICKS] [--warmup S] [--screenshot] [--ab [--ab-s 10]] [--csv res://out/perf/x.csv] [--label TEXT]
+#                       [--no-autoplay] [--ff TICKS] [--look NAME[+NAME2]] [--warmup S] [--screenshot] [--ab [--ab-s 10]] [--csv res://out/perf/x.csv] [--label TEXT]
 #       The real game on the real desktop / GPU (PL_DISPLAY=desktop is set for you; X11 through Xwayland like tools/play.sh): duel scene in
 #       match mode, seat 0 driven by a match bot (`--perf-autoplay` of duel.gd) so the match plays itself, runs N sim minutes at 1x speed
 #       (15 min = 15 real minutes or more when slow) and quits. Prints per sim minute: fps (avg, 1 % low), sim ticks per frame, ms per frame of
@@ -55,6 +55,7 @@ while [[ $# -gt 0 ]]; do
 		--fullscreen) mode_arg="--fullscreen"; shift ;;
 		--no-autoplay) duel=(); shift ;;
 		--ff) duel+=("--ff=$2"); shift 2 ;;
+		--look) duel+=("--look=$2"); shift 2 ;;
 		*) echo "perf_match.sh --desktop: unknown option $1" >&2; exit 2 ;;
 	esac
 done

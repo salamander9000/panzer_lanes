@@ -20,6 +20,12 @@ var bounds_min: Vector2 = Vector2.ZERO
 var bounds_max: Vector2 = Vector2.ZERO
 var bounds_margin_m: float = -1.0
 
+## View-only shot aids (the duel's `--cam-focus=x,z` / `--cam-dist=m`, look studies): a sim-plane point the follow camera looks at instead of
+## the own tank (no look-ahead, same pitch / fov / zoom rectangles); `Vector2.INF` = off. [member distance_override_m] > 0 replaces the fitted
+## camera distance of the follow camera (a wider overview than the far zoom rectangle).
+var focus_override: Vector2 = Vector2.INF
+var distance_override_m: float = 0.0
+
 var _cfg: Dictionary
 var _rects: Dictionary = {}   # {close, default, far} derived from the sight ([method set_sight]); empty = the data rectangles
 var _sight_fit: bool = false   # the rectangles follow the sight ([method set_sight])
@@ -145,6 +151,9 @@ static func _vec(a: Array) -> Vector2:
 func update(delta: float, own_pos: Vector2, cursor_ndc: Vector2, precise: bool, tp_yaw: float,
 		viewport_size: Vector2) -> void:
 	var aspect := viewport_size.x / maxf(viewport_size.y, 1.0)
+	if focus_override != Vector2.INF:
+		own_pos = focus_override
+		cursor_ndc = Vector2.INF
 	var pos3: Vector3
 	var look3: Vector3
 	if mode == Mode.FOLLOW:
@@ -163,6 +172,8 @@ func update(delta: float, own_pos: Vector2, cursor_ndc: Vector2, precise: bool, 
 		_zoom_vel = z.y
 		var dist := CameraMath.fit_distance(rect_at(), float(f["focus_height_m"]), float(f["pitch_deg"]),
 			float(f["fov_deg"]), aspect)
+		if distance_override_m > 0.0:
+			dist = distance_override_m
 		distance = dist
 		var la_scale := lookahead_scale_at()
 		var x_m := lerpf(float(f["lookahead_x_m"]), float(f["precise_lookahead_x_m"]), _precise_t) * la_scale

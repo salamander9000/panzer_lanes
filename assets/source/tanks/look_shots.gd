@@ -34,6 +34,7 @@ func _ready() -> void:
 		return
 	for n in ["camera", "world", "models", "effects"]:
 		_cfg[n] = _db.view(n)
+	_cfg["world"] = LookPresets.apply(_cfg["world"])   # --look= / PL_LOOK (view only)
 	_build_environment()
 	_build_ground()
 	if _args.has("list"):

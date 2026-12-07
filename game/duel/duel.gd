@@ -31,6 +31,9 @@ extends Node3D
 ## so reticle, aim line, outline and range all use the equipped gun (muzzle = the composed barrel length).
 ## `--aim-at=x,z` fixes the aim point (and the HUD cursor) on a map point in follow camera, `--bloom-deg=N` gives the
 ## player's gun that much dispersion bloom after the start (screenshots; it decays as usual).
+## **Look-study shots (view only, `tools/look_shots.sh`):** `--cam-focus=x,z` puts the follow camera on that sim-plane point instead of the own tank (no look-ahead; the
+## game pitch / fov and the `--zoom=0..1` rectangles stay), `--cam-dist=M` replaces the fitted camera distance (a wider overview than zoom 1), `--no-hud` hides the whole UI layer,
+## `--fog=off` (above) shows the whole map, `--look=NAME[+NAME2]` / env `PL_LOOK` merges look presets over `world.json` ([LookPresets], `data/view/look_presets/`).
 ## `--player-at=x,z[,heading_deg]` / `--target-at=...` put a tank somewhere else after the start (playtests and screenshots,
 ## e.g. a target behind a low wall; the turret follows the heading; not a rule, a placement like `--ff`). `--demo` drives toward the target (until `demo_gap_m`),
 ## aims at it and fires continuously; `--fog=on|off` forces the fog of war ([FogView], `data/view/fog.json`); `--fps-log` prints the frame rate
@@ -108,6 +111,7 @@ var _demo: bool = false
 var _fast_forward: int = 0
 var _open_pause: bool = false
 var _bloom_arg_deg: float = 0.0   # --bloom-deg=N: the player's dispersion bloom after the start, for screenshots
+var _no_hud: bool = false                # --no-hud: the whole UI layer (HUD, minimap, readouts, panels) hidden, for clean look shots
 var _aim_at_arg: Vector2 = Vector2.INF   # --aim-at=x,z: the aim point (and the HUD cursor) fixed there, for screenshots
 var _scripted_abilities: Array[Dictionary] = []   # --use-ability: {seat, slot, tick}
 var _cli_problems: PackedStringArray = PackedStringArray()   # bad command-line values, shown by _ready
@@ -210,6 +214,7 @@ func _ready() -> void:
 			_show_error("data/view/%s.json is missing" % n)
 			return
 		_cfg[n] = _db.view(n)
+	_cfg["world"] = LookPresets.apply(_cfg["world"])   # `--look=` / `PL_LOOK`: a look preset merged over world.json (view only)
 	Engine.max_fps = int(_cfg["duel"]["max_fps"])   # 0 = uncapped; V-Sync (project default) follows the display
 	_tick_hz = float(_db.rules("sim")["tick_hz"])
 	_tick_dt = 1.0 / _tick_hz
@@ -311,6 +316,7 @@ func _ready() -> void:
 	_ui.add_child(_fps_overlay)   # last: over the start panel and the menus
 	if "--fps-overlay" in OS.get_cmdline_user_args():
 		_fps_overlay.set_on(true)
+	_ui.visible = not _no_hud   # `--no-hud`: no HUD, minimap, readouts or panels in the picture
 	if autostart:
 		if _tank_arg != "" and _match_mode:   # the start panel's setup puts a match back on a tier 0 tank: `--tank=` (a higher tier, e.g. brummbaer) wins for this run, with its `--loadout-player=` (B302)
 			MatchPick.apply_cli_player(_db, settings.player, _tank_arg, _loadout_player_arg)
@@ -467,6 +473,16 @@ func _parse_args(args: PackedStringArray) -> bool:
 			_player.scheme = PlayerController.Scheme.B if arg.substr(9).to_lower() == "b" else PlayerController.Scheme.A
 		elif arg.begins_with("--zoom="):
 			_cam.zoom = clampf(float(arg.substr(7)), 0.0, 1.0)
+		elif arg.begins_with("--cam-focus="):
+			var cf := arg.substr(12).split(",")
+			if cf.size() == 2 and cf[0].is_valid_float() and cf[1].is_valid_float():
+				_cam.focus_override = Vector2(float(cf[0]), float(cf[1]))
+			else:
+				_cli_problems.append("--cam-focus needs X,Z")
+		elif arg.begins_with("--cam-dist="):
+			_cam.distance_override_m = maxf(float(arg.substr(11)), 0.0)
+		elif arg == "--no-hud":
+			_no_hud = true
 		elif arg.begins_with("--camera="):
 			_cam.mode = CameraRig.Mode.THIRD_PERSON if arg.substr(9).begins_with("t") else CameraRig.Mode.FOLLOW
 	_loadout_player_arg = loadout_player_arg

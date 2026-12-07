@@ -34,6 +34,7 @@ func _ready() -> void:
 	_db.load_dir("res://data")
 	for n in ["camera", "world", "models", "effects"]:
 		_cfg[n] = _db.view(n)
+	_cfg["world"] = LookPresets.apply(_cfg["world"])   # --look= / PL_LOOK (view only)
 	var duel := (load("res://game/duel/duel.tscn") as PackedScene).instantiate()
 	var we := duel.get_node("WorldEnvironment")
 	duel.remove_child(we)
