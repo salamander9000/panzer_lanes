@@ -419,7 +419,7 @@ static func _hit_tank(shell: ShellState, state: MatchState, rules: SimRules, eve
 		return null
 	var gun := shooter_gun(shell, state)   # the gun it was fired with (a shell fired deployed keeps its numbers)
 	var ar := rules.armour
-	var pen := gun.pen_of(shell.ammo)
+	var pen := gun.pen_of(shell.ammo) * shell.pen_mult   # a stepped structure's shell penetrates more (1.0 otherwise)
 	if not splash and ar.pen_spread_frac > 0.0:
 		pen *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.pen_spread_frac
 	var base_damage := gun.base_damage(shell.ammo) * shell.damage_mult   # a super wave vehicle hits harder (1.0 otherwise)
@@ -522,10 +522,12 @@ static func _damage_unit(shell: ShellState, u: UnitState, state: MatchState, rul
 	var splash := splash_scale >= 0.0
 	var ar := rules.armour
 	var gun := shooter_gun(shell, state)
-	var pen := gun.pen_of(shell.ammo)
+	var pen := gun.pen_of(shell.ammo) * shell.pen_mult
 	if not splash and ar.pen_spread_frac > 0.0:
 		pen *= 1.0 + state.rng.randf_range(-1.0, 1.0) * ar.pen_spread_frac
 	var base_damage := gun.base_damage(shell.ammo) * shell.damage_mult   # a super wave vehicle hits harder (1.0 otherwise)
+	if shell.owner >= 0 and u.def.tank_damage_mult != 1.0:   # a tank's shell (direct or howitzer splash) on a structure with `tank_damage_mult`
+		base_damage *= u.def.tank_damage_mult
 	if splash:
 		base_damage *= splash_scale
 	elif ar.damage_spread_frac > 0.0:

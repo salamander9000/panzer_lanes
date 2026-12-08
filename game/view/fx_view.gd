@@ -145,6 +145,8 @@ func on_step(events: Array[SimEvent]) -> void:
 				_remove_wreck_fx(int(e.data["tank"]))
 			&"unit_destroyed":
 				_on_unit_destroyed(e.data)
+			&"structure_stepped":
+				_on_structure_stepped(e.data)
 			&"unit_removed":
 				_remove_unit_fx(int(e.data["unit"]))
 
@@ -409,6 +411,15 @@ func _on_unit_hit(d: Dictionary) -> void:
 	_flash(at, float(h["flash_radius_m"]), float(h["flash_duration_s"]), ViewUtil.color(h["color"]))
 	_burst(at, Vector3.UP, int(h["count"]), float(h["lifetime_s"]), float(h["size_m"]), float(h["speed_mps"]),
 		ViewUtil.color(h["color"]), float(shape["spread_deg"]), float(shape["gravity_mps2"]))
+
+
+## A structure stepped up (ADR 0062): a short warm flash over it where the team sees it (`effects.json` `structure_step`).
+func _on_structure_stepped(d: Dictionary) -> void:
+	var u := _match.state.unit(int(d["unit"]))
+	if u == null or not (_sight == null or u.team == _sight.team or _sight.unit_shown(u)):
+		return
+	var x: Dictionary = _fx["structure_step"]
+	_flash(ViewUtil.v3(u.pos, u.def.height_m * 0.5), float(x["flash_radius_m"]), float(x["flash_duration_s"]), ViewUtil.color(x["color"]))
 
 
 ## A wave unit or structure was destroyed: an explosion where the team sees it and smoke and fire over the wreck until it is removed.

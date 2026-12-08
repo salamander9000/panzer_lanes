@@ -20,7 +20,7 @@ extends RefCounted
 ##
 ## **Modes** (what it does now; `mode`, the ticks per mode in `mode_ticks`): `advance` (follow its lane behind its own wave front),
 ## `units` (the same, with a wave vehicle or structure in fire range), `fight` (an enemy tank in sight within `fight_m`: the duel brain
-## drives), `capture` (take the enemy depot), `assault` (kill the enemy bunkers and the HQ once it can be damaged), `defend` (an own depot
+## drives), `capture` (take the enemy depot), `assault` (kill the enemy bunkers and the HQ once it can be damaged; also the siege order: a front pillbox that locks an enemy depot, lanes_03 v2), `gather` (a group siege on a front pillbox is forming: driving to / waiting at its staging point, [GateSiege]), `defend` (an own depot
 ## is being taken, or the own HQ lost hp), `recall` (going back to heal: to the fountain, at the HQ or the heal point behind it (ADR 0055); to an own depot only while depots heal, ADR 0052), `heal` (holding at the heal
 ## spot), `shop` (at the HQ buying), `trip` (on the way to the HQ for a planned purchase), `hunt` (driving to a revealed deployed enemy gun: the nearest light /
 ## medium bot, [ArtyHunts]), `evade` (leaving the spot an enemy artillery shell just hit, [BotArty]; the defend / objective / lane goals then keep out of
@@ -35,6 +35,8 @@ const FIGHT := &"fight"
 const UNITS := &"units"
 const CAPTURE := &"capture"
 const ASSAULT := &"assault"
+## Gathering at the staging point of a group siege on a front pillbox ([GateSiege], lanes_03 v2).
+const GATHER := &"gather"
 const DEFEND := &"defend"
 const RECALL := &"recall"
 const HEAL := &"heal"
@@ -61,7 +63,7 @@ var seat_id: int = 0
 var role: String = ""
 ## The lane index it plays on (`MatchState.lane_paths[team][lane]`); fixed at the start by its target role.
 var lane: int = 0
-## What the match brain does now: `advance` | `fight` | `units` | `capture` | `assault` | `defend` | `recall` | `heal` | `shop` | `trip` | `hunt` | `evade` | `dead`.
+## What the match brain does now: `advance` | `fight` | `units` | `capture` | `assault` | `gather` | `defend` | `recall` | `heal` | `shop` | `trip` | `hunt` | `evade` | `dead`.
 var mode: StringName = ADVANCE
 ## Ticks spent per mode (metrics).
 var mode_ticks: Dictionary = {}
@@ -139,12 +141,21 @@ var _enemy_alive: int = 0
 var _clear_ticks: int = 0
 var _siege_on: bool = false
 var _depot_info: Dictionary = {}
+## Front pillboxes (map objectives with `gates`, lanes_03 v2): unit id -> {lane, s, dist} (the lane path of this bot's team nearest it, the path
+## distance of that point, how far the pillbox stands from it); `_own_gates` = the ids of this team's, `_gate_hp` / `_gate_alarm_until` the last hp
+## seen of each and the tick until which it counts as under attack.
+var _gate_info: Dictionary = {}
+var _own_gates: Array[int] = []
+var _gate_hp: Dictionary = {}
+var _gate_alarm_until: Dictionary = {}
 var _hq_pos: Vector2 = Vector2.ZERO
 var _enemy_hq_pos: Vector2 = Vector2.ZERO
 var _spawn_pos: Vector2 = Vector2.ZERO
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Artillery (null when `arty_near_m` is off): the shell tracker / keep-out, the shared hunt choice, the leave and the hunt in progress.
 var _arty: BotArty = null
+## The team's group siege of the front pillboxes (shared by the bots of the match).
+var _siege: GateSiege = null
 var _hunts: ArtyHunts = null
 var _leave_on: bool = false
 var _leave_until: int = -1
@@ -195,10 +206,12 @@ func _init(db: DataDB, m: Match, p_seat_id: int, p_level: String, p_use_abilitie
 	duel.view_cache = _cache
 	_path = state.lane_paths[_team][lane]
 	_last_front = _p.rally_s_m + _p.hold_back_m
-	for k: StringName in [ADVANCE, FIGHT, UNITS, CAPTURE, ASSAULT, DEFEND, RECALL, HEAL, SHOP, TRIP, HUNT, EVADE, DEAD]:
+	for k: StringName in [ADVANCE, FIGHT, UNITS, CAPTURE, ASSAULT, GATHER, DEFEND, RECALL, HEAL, SHOP, TRIP, HUNT, EVADE, DEAD]:
 		mode_ticks[k] = 0
 	_hunts = ArtyHunts.of(state)
 	_hunts.register(p_seat_id)
+	_siege = GateSiege.of(state)
+	_siege.register(p_seat_id)
 	if _p.arty_near_m > 0.0:
 		_arty = BotArty.new(_p, _team)
 	_find_places(state, me)
@@ -334,6 +347,14 @@ func _find_places(state: MatchState, me: TankState) -> void:
 					best_s = s
 				s += _p.stall_sample_m
 		_depot_info[d.id] = {"lane": best_lane, "s": best_s, "dist": best_d}
+		for gate_id in d.gate_units:
+			var g := state.unit(gate_id)
+			if g == null:
+				continue
+			_gate_info[gate_id] = GateSiege.locate(state, _team, g.pos, _p.stall_sample_m)
+			if g.team == _team:
+				_own_gates.append(gate_id)
+				_gate_hp[gate_id] = g.hp
 	_front.resize(state.lane_paths[_team].size())
 	_front.fill(-1.0)
 
@@ -400,7 +421,10 @@ func _think(m: Match, me: TankState, tick: int) -> void:
 	_check_stall(state, me, tick)
 	if profiler != null:
 		profiler.mark(&"b.think_stall")
-	unit_gun.pick(state, me, _cache, duel.fire_range(), m.rules)
+	_siege.set_busy(seat_id, _recall_on or _visit_on)
+	_siege.update(state, _team, _p, m.rules)
+	var siege_target: UnitState = _siege.target(state, _team) if _siege.phase(_team) == GateSiege.ATTACK and _siege.is_member(_team, seat_id) else null
+	unit_gun.pick(state, me, _cache, duel.fire_range(), m.rules, siege_target)
 	if profiler != null:
 		profiler.mark(&"b.think_unit_pick")
 	# 1. recall: hurt, go back to heal (it ends by itself; the duel's own retreat is below this fraction)
@@ -853,6 +877,13 @@ func _trip_allowed(tick: int) -> bool:
 
 
 func _update_hq_alarm(state: MatchState, tick: int) -> void:
+	for id in _own_gates:   # an own front pillbox that lost hp (structure hp is public) is under attack for a while
+		var g := state.unit(id)
+		if g == null:
+			continue
+		if g.hp < int(_gate_hp.get(id, g.hp)):
+			_gate_alarm_until[id] = tick + _p.gate_defend_window_ticks
+		_gate_hp[id] = g.hp
 	var hq := state.hq_of(_team)
 	if hq == null:
 		return
@@ -875,7 +906,40 @@ func _defend_goal(state: MatchState, me: TankState, tick: int) -> Dictionary:
 			var info: Dictionary = _depot_info[d.id]
 			var dpath: LanePath = state.lane_paths[_team][int(info["lane"])]
 			return {"pos": _ring_spot(d, dpath, float(info["s"])), "face": SimMath.heading_of(_enemy_hq_pos - d.pos)}
-	return {}
+	return _gate_defend_goal(state, me, tick)
+
+
+## `{pos, face}` of a stand `gate_defend_back_m` behind an own front pillbox that lost hp within `gate_defend_window_s` while an enemy tank
+## (in the team's view) is within `gate_defend_enemy_m` of it, when the bot is within `gate_defend_range_m` of it; `{}` otherwise (also with the
+## keys absent: window 0). The nearest such pillbox to the bot.
+func _gate_defend_goal(state: MatchState, me: TankState, tick: int) -> Dictionary:
+	if _p.gate_defend_window_ticks <= 0:
+		return {}
+	var best: UnitState = null
+	var best_d := INF
+	var enemies: Array[int] = []
+	for id in _own_gates:
+		var g := state.unit(id)
+		if g == null or not g.alive or tick >= int(_gate_alarm_until.get(id, -1)):
+			continue
+		var d := me.pos.distance_to(g.pos)
+		if d > _p.gate_defend_range_m or d >= best_d:
+			continue
+		if enemies.is_empty():
+			enemies = _cache.team_enemies(state, _team)
+		var threatened := false
+		for e in enemies:
+			if state.tanks[e].pos.distance_to(g.pos) <= _p.gate_defend_enemy_m:
+				threatened = true
+				break
+		if threatened:
+			best = g
+			best_d = d
+	if best == null:
+		return {}
+	var back := (_hq_pos - best.pos).normalized()
+	var stand := best.pos + back * _p.gate_defend_back_m + Vector2(-back.y, back.x) * _lateral
+	return {"pos": stand, "face": SimMath.heading_of(-back)}
 
 
 ## A place inside the ring of [param d], spread across the lane by this bot's lateral offset.
@@ -891,12 +955,20 @@ func _objective_goal(state: MatchState, me: TankState) -> Dictionary:
 	var push := _push_open or _siege_on
 	var no_waves := not state.match_rules.waves_on   # ADR 0045: no wave front to wait for: the team goes for the depot at once, whatever its size (strong or not)
 	var best: DepotState = null
+	var best_gate: UnitState = null
 	var best_d := INF
 	for d in state.depots:
 		if d.owner == _team:
 			continue
 		var info: Dictionary = _depot_info[d.id]
 		var inside := me.pos.distance_to(d.pos) <= d.radius_m
+		if d.locked:   # a living front pillbox of the owner gates it: no capture; the siege order goes for the pillbox (and out of the ring)
+			var gate_unit := _gate_target(state, me, d, push or no_waves or inside)
+			if gate_unit != null and me.pos.distance_to(gate_unit.pos) < best_d:
+				best_d = me.pos.distance_to(gate_unit.pos)
+				best = d
+				best_gate = gate_unit
+			continue
 		var front := _front[int(info["lane"])]
 		var gate := push or no_waves or (strong and front >= float(info["s"]) - _p.capture_gate_m)
 		if not gate:
@@ -908,10 +980,16 @@ func _objective_goal(state: MatchState, me: TankState) -> Dictionary:
 		if dd < best_d:
 			best_d = dd
 			best = d
-	if best != null:
+			best_gate = null
+	if best != null and best_gate == null:
 		var info: Dictionary = _depot_info[best.id]
 		var dpath: LanePath = state.lane_paths[_team][int(info["lane"])]
 		return {"mode": CAPTURE, "pos": _ring_spot(best, dpath, float(info["s"])), "face": SimMath.heading_of(_enemy_hq_pos - best.pos)}
+	var plan_goal := _plan_goal(state)   # the group siege (a member gathers, then attacks), before a lone bot's own siege
+	if not plan_goal.is_empty():
+		return plan_goal
+	if best_gate != null:
+		return _stand_goal(state, best_gate, true)
 	if _p.depot_keeper_slots.has(slot):   # a keeper stays in the ring of the enemy-side depot the team holds: the enemy cannot retake it
 		for d in state.depots:
 			if d.owner == _team and d.map_team != _team:
@@ -923,12 +1001,73 @@ func _objective_goal(state: MatchState, me: TankState) -> Dictionary:
 	var target := _assault_target(state, me)
 	if target == null:
 		return {}
-	# stand off on the centre side of the target (not on the bot's own side: a bot circling a structure would drift round it)
+	return _stand_goal(state, target)
+
+
+## `{mode: assault, pos, face}`: stand `struct_stand_m` off the structure [param target] on the centre side (not on the bot's own side: a bot
+## circling a structure would drift round it), spread across by the bot's lateral offset, facing it.
+##
+## With [param tight] (a front pillbox) the distance is also kept within the bot's own gun range: `struct_stand_m` is set for the longer guns, a tank whose
+## range is 33 m would stand where its shots fall short (and the unit gunnery would shoot the wave vehicles it can reach instead).
+func _stand_goal(state: MatchState, target: UnitState, tight: bool = false) -> Dictionary:
 	var centre := (state.map.bounds_min + state.map.bounds_max) * 0.5
 	var away := (centre - target.pos).normalized()
 	var side := Vector2(-away.y, away.x) * _lateral
-	var stand := target.pos + away * _p.struct_stand_m + side
+	var dist := _p.struct_stand_m
+	if tight:
+		dist = minf(dist, maxf(duel.fire_range() - 0.5 * minf(target.def.length_m, target.def.width_m) - _p.goal_arrive_m, 10.0))
+	var stand := target.pos + away * dist + side
 	return {"mode": ASSAULT, "pos": stand, "face": SimMath.heading_of(target.pos - stand)}
+
+
+## The group siege goal ([GateSiege]) of a member: in the gather phase `{mode: gather, pos, face}` at the staging point (spread across the lane by the
+## lateral offset, staggered back), in the attack phase the stand-off place of the pillbox (mode `assault`); `{}` for a bot that is no member.
+func _plan_goal(state: MatchState) -> Dictionary:
+	if not _siege.is_member(_team, seat_id):
+		return {}
+	var g := _siege.target(state, _team)
+	if g == null:
+		return {}
+	if _siege.phase(_team) == GateSiege.ATTACK:
+		return _stand_goal(state, g, true)
+	var path: LanePath = state.lane_paths[_team][_siege.stage_lane(_team)]
+	var s := maxf(_siege.stage_s(_team) - _stagger, 0.0)
+	return {"mode": GATHER, "pos": path.pos_offset(s, _lateral), "face": SimMath.heading_of(g.pos - path.pos_at(s))}
+
+
+## The siege order (lanes_03 v2): the front pillbox of the locked depot [param d] this bot attacks now, or null. Only a living pillbox of the
+## depot's owner that the bot's gun hurts ([method BotUnitGun.hurts]; a gun that only chips it escorts the wave and fights tanks instead). The
+## lane pillboxes (within `gate_lane_m` of a lane path) come first, the ones on the bot's own lane before the others, then the nearer; the inner
+## ones only when no lane pillbox of the depot is left that the bot can hurt. With [param open] (a push, no waves, or the bot stands in the
+## locked ring: it leaves for the pillbox) it goes at once, else once the team's wave front on the pillbox's lane is within `capture_gate_m` of
+## it and the team is strong: the wave is the shield, the bots do not lead it into the pillboxes.
+func _gate_target(state: MatchState, me: TankState, d: DepotState, open: bool) -> UnitState:
+	var lane_pick: UnitState = null
+	var lane_rank := INF
+	var inner_pick: UnitState = null
+	var inner_d := INF
+	for id in d.gate_units:
+		var g := state.unit(id)
+		if g == null or not g.alive or g.team != d.owner or not unit_gun.hurts(me, g, _p.struct_stand_m, _rules):
+			continue
+		var info: Dictionary = _gate_info.get(id, {"lane": 0, "s": 0.0, "dist": INF})
+		var dist := me.pos.distance_to(g.pos)
+		if float(info["dist"]) <= _p.gate_lane_m:
+			var rank := dist + (0.0 if int(info["lane"]) == lane else 1.0e6)
+			if rank < lane_rank:
+				lane_rank = rank
+				lane_pick = g
+		elif dist < inner_d:
+			inner_d = dist
+			inner_pick = g
+	var pick := lane_pick if lane_pick != null else inner_pick
+	if pick == null:
+		return null
+	if open:
+		return pick
+	var pinfo: Dictionary = _gate_info[pick.id]
+	var front := _front[int(pinfo["lane"])]
+	return pick if _strong and front >= float(pinfo["s"]) - _p.capture_gate_m else null
 
 
 ## The enemy structure to attack: a living bunker near the enemy HQ first (nearest to the bot) when the bot's gun can hurt it, else the HQ.

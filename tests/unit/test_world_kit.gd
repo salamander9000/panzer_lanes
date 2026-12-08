@@ -153,8 +153,9 @@ func test_blocking_props_never_leave_their_obstacle() -> void:
 			for q in ob.poly.points:
 				circ = maxf(circ, q.distance_to(ob.poly.centroid))
 			for c in _corners(it):
-				if tree:   # the canopy stays inside the circle round the box
-					assert_lte(Vector2(c.x, c.z).distance_to(ob.poly.centroid), circ * 1.0 + 0.9, "%s %s radius" % [id, it.source])
+				if tree:   # a tree has its own size (ADR 0062: `looks.tree.scale_from` fixed): the canopy stays inside its own box round the trunk
+					var reach := (_props[it.prop] as KitProp).canopy_radius_m * it.xf.basis.get_scale().x * 1.45 + TOL
+					assert_lte(Vector2(c.x, c.z).distance_to(ob.poly.centroid), reach, "%s %s radius" % [id, it.source])
 				else:
 					assert_lte(_out(ob.poly, Vector2(c.x, c.z)), TOL, "%s %s (%s) inside its box" % [id, it.source, it.prop])
 				assert_lte(c.y, ob.height_m + TOL, "%s %s (%s) below height_m" % [id, it.source, it.prop])
@@ -163,24 +164,27 @@ func test_blocking_props_never_leave_their_obstacle() -> void:
 		assert_gt(checked, 10 if id != "duel_arena" else -1, id)
 
 
-func test_tree_canopy_stays_inside_the_circle_of_its_box() -> void:
-	var map := _map("front_01")
-	var by_id: Dictionary = {}
-	for ob in map.obstacles:
-		by_id[ob.id] = ob
-	var n := 0
-	for it in _plan("front_01"):
-		if it.role != "scatter":
-			continue
-		var ob: ObstacleDef = by_id[it.source]
-		var prop: KitProp = _props[it.prop]
-		var s := it.xf.basis.get_scale().x
-		assert_lte(s, 1.0 + 1e-6, "never grown")
-		var circ := ob.poly.points[0].distance_to(ob.poly.centroid)
-		assert_lte(prop.canopy_radius_m * s, circ + TOL, "%s canopy inside the circumscribed circle" % it.source)
-		assert_lte(prop.height * s, ob.height_m + TOL, "%s not above the obstacle" % it.source)
-		n += 1
-	assert_gt(n, 60)
+func test_trees_are_drawn_at_the_kits_own_scale_and_never_above_their_obstacle() -> void:
+	var rule: Dictionary = _cfg["kit"]["looks"]["tree"]
+	assert_eq(rule["scale_from"], "fixed", "ADR 0062: a lone tree is a real tree whatever its box (the hit box is the trunk)")
+	for id in ["front_01", "lanes_03", "lanes_02"]:
+		var map := _map(id)
+		var by_id: Dictionary = {}
+		for ob in map.obstacles:
+			by_id[ob.id] = ob
+		var n := 0
+		for it in _plan(id):
+			if it.role != "scatter":
+				continue
+			var ob: ObstacleDef = by_id[it.source]
+			var prop: KitProp = _props[it.prop]
+			var s := it.xf.basis.get_scale().x
+			assert_between(s, float(rule["scale_min"]) - 1e-4, float(rule["scale_max"]) + 1e-4, "%s scale" % it.source)
+			assert_lte(prop.height * s, ob.height_m + TOL, "%s not above the obstacle" % it.source)
+			assert_almost_eq(it.xf.origin.x, ob.poly.centroid.x, 0.01)
+			assert_almost_eq(it.xf.origin.z, ob.poly.centroid.y, 0.01)
+			n += 1
+		assert_gt(n, 5, id)
 
 
 func test_tiles_are_whole_segments_that_add_up_to_the_obstacle() -> void:

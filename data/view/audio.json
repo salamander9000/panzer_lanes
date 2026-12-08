@@ -135,6 +135,7 @@
       "volume_db": -4
     }
   },
+  "structure_step_cue": "reload_done",
   "own_hit": {
     "taken": {
       "pen": "hit_taken_pen",

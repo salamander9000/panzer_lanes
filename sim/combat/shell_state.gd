@@ -60,6 +60,8 @@ var gun: GunDef = null
 var ignore_obstacle: String = ""
 ## Unit shooters only: the damage multiplier of the shooter at the shot (a super wave vehicle, ADR 0042); 1.0 otherwise.
 var damage_mult: float = 1.0
+## Unit shooters only: the penetration multiplier of the shooter at the shot (a scaled structure, [member UnitState.pen_mult]); 1.0 otherwise.
+var pen_mult: float = 1.0
 
 
 ## A shell made by hand (tests, tools): horizontal speed [param p_speed], launch speed [param p_vz] up, gravity
@@ -116,3 +118,6 @@ func hash_into(ctx: HashCtx) -> void:
 		ctx.put_int(owner_team)
 		ctx.put_string(ignore_obstacle)
 		ctx.put_float(damage_mult)
+		if pen_mult != 1.0:   # only a stepped structure's shell
+			ctx.put_string("pen")
+			ctx.put_float(pen_mult)

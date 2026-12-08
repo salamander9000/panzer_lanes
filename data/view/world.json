@@ -84,6 +84,9 @@
           "bridge": {"layer": "road", "strength": 1.0, "round_m": 0.0, "soft_m": -1.0},
           "ford": {"layer": "dirt", "strength": 0.7, "water_depth": 0.4, "round_m": 0.0, "soft_m": -1.0}
         },
+        "obstacle_decals": {
+          "forest": {"layer": "forest", "strength": 1.0, "grow_m": 1.0, "soft_m": 2.0}
+        },
         "lane": {"margin_m": 4.5, "margin_layer": "dirt", "margin_strength": 0.5, "road_layer": "road", "road_strength": 1.0, "road_frac": 0.72, "soft_m": 1.0},
         "bank": {"width_m": 6.0, "layer": "mud", "strength": 1.0},
         "scree": {"width_m": 3.2, "layer": "dirt", "strength": 0.55},
@@ -197,6 +200,8 @@
       "top_tilt_m": 0.4,
       "terrace_one_sided": 0.0,
       "corner_smooth_deg": 45.0,
+      "corner_round_m": 4.0,
+      "corner_round_min_turn_deg": 40.0,
       "inset_dir_smooth": 1.0,
       "inset_local_cap": 1.0,
       "noise_hi_mult": 1.5,
@@ -245,7 +250,9 @@
         "wall": {"rule": "wall", "low": "wall_stone_low", "low_alt": "fence_wood_low", "alt_share": 0.3, "high": "wall_stone_high"},
         "hedge": {"rule": "tile", "prop": "hedge_bocage"},
         "bridge_rail": {"rule": "tile", "prop": "bridge_rail_stone"},
-        "tree": {"rule": "tree", "props": ["tree_oak", "tree_poplar", "tree_pine"], "scale_min": 0.9},
+        "tree": {"rule": "tree", "props": ["tree_oak", "tree_poplar", "tree_pine"], "scale_from": "fixed", "scale_min": 0.9, "scale_max": 1.0},
+        "forest": {"rule": "forest", "props": ["tree_oak", "tree_poplar", "tree_pine"], "spacing_m": 5.0, "jitter_m": 1.3, "edge_spacing_m": 3.4,
+          "edge_inset_m": 1.2, "canopy_reach_m": {"tree_oak": 2.4, "tree_poplar": 1.5, "tree_pine": 2.1}, "edge_reach_frac": 1.0, "edge_band_m": 3.4, "min_gap_m": 1.8, "scale_min": 0.8, "scale_max": 1.0},
         "hq": {"rule": "stretch", "prop": "hq", "structure": true},
         "depot": {"rule": "stretch", "prop": "depot", "structure": true},
         "supply": {"rule": "stretch", "prop": "supply"},
@@ -313,7 +320,8 @@
       "canopy_radius_mult": 1.3,
       "size_var": 0.12,
       "trunk_segments": 6,
-      "canopy_segments": 8
+      "canopy_segments": 8,
+      "fixed": {"height_m": 9.0, "trunk_radius_m": 0.5, "canopy_radius_m": 2.4}
     },
     "objective": {
       "team_colors": {"0": [0.25, 0.55, 1.0, 1.0], "1": [0.95, 0.25, 0.2, 1.0], "neutral": [0.95, 0.78, 0.25, 1.0]},
@@ -324,6 +332,7 @@
       "segments": 64,
       "roof_team_mix": 0.65,
       "label_north_frac": 1.0,
+      "lock": {"color": [0.93, 0.9, 0.78, 1.0], "outline_color": [0.08, 0.08, 0.08, 0.85], "width_m": 0.8, "dashes": 40, "dash_frac": 0.6, "icon_m": 6.0, "icon_dy_frac": 0.0, "label": "LOCKED (%d)", "label_size": 30, "label_dy_frac": 0.35, "label_height_m": 0.5},
       "fountain": {"ring_width_m": 0.5, "ring_alpha": 0.5, "fill_alpha": 0.05, "dashes": 60, "dash_frac": 0.55, "y_m": 0.07},
       "label": {"pixel_size": 0.0004, "outline_px": 8, "outline_color": [0.05, 0.05, 0.05, 0.9], "white_mix": 0.45},
       "kinds": {
@@ -332,7 +341,7 @@
         "supply": {"prefix": "", "font_size": 30, "label_height_m": 5, "label_alpha": 1.0, "alpha_mul": 1.0},
         "repair": {"prefix": "", "font_size": 30, "label_height_m": 6, "label_alpha": 1.0, "alpha_mul": 1.0},
         "observation": {"prefix": "(o) ", "font_size": 30, "label_height_m": 12, "label_alpha": 1.0, "alpha_mul": 1.0},
-        "bunker": {"prefix": "", "font_size": 22, "label_height_m": 4, "label_alpha": 0.8, "alpha_mul": 0.6},
+        "bunker": {"prefix": "", "font_size": 34, "label_height_m": 4, "label_alpha": 1.0, "alpha_mul": 0.6},
         "spawn": {"prefix": "", "font_size": 22, "label_height_m": 2, "label_alpha": 0.6, "alpha_mul": 0.4}
       }
     }

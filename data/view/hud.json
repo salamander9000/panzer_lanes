@@ -77,6 +77,8 @@
       "clear": "clear %d %%"
     },
     "text_size": 15,
+    "title_size": 14,
+    "title_color": [1.0, 0.92, 0.55, 1],
     "row_dy_px": 16,
     "row_max": {"percent": 999, "damage": 9999, "bounce": 100},
     "clear_color": [0.9, 0.88, 0.8, 1],
@@ -578,7 +580,8 @@
     "note": "Match mode HUD (game/ui/match_hud.gd; the top strip itself is game/ui/top_strip.gd, data/view/hud_layout.json): the respawn countdown, small HP bars over damaged wave units and structures, far-zoom unit squares, a toast when the own side's super wave starts / ends on a lane (super.*; ADR 0042; super wave units wear the second paint, no ring: ADR 0052, models.json super_paint). Pixels at 1920x1080.",
     "respawn": {"text": "Respawn in %d s"},
     "spawn_protected": {"text": "Spawn protected"},
-    "unit_bar": {"width_px": 46, "height_px": 5, "structure_width_px": 90, "structure_height_px": 8, "above_m": 0.8, "bg": [0, 0, 0, 0.6], "fill_friendly": [0.3, 0.65, 1.0, 1.0], "fill_enemy": [0.95, 0.3, 0.22, 1.0]},
+    "unit_bar": {"width_px": 46, "height_px": 5, "structure_width_px": 90, "structure_height_px": 8, "above_m": 0.8, "bg": [0, 0, 0, 0.6], "fill_friendly": [0.3, 0.65, 1.0, 1.0], "fill_enemy": [0.95, 0.3, 0.22, 1.0], "step_text_size": 15, "step_gap_px": 4, "step_pad_px": 5, "step_frame_px": 1.5, "step_plate_bg": [0.04, 0.04, 0.04, 0.88], "step_color": [1.0, 0.92, 0.55, 1.0], "step_min_px_per_m": 1.0},
+    "lock": {"text": "Depot locked: destroy the front pillboxes (%d left)", "open_text": "Depot %s is open: capture it", "repeat_s": 5},
     "unit_marker": {"min_px": 34, "size_px": 9, "outline_px": 2, "outline_color": [0, 0, 0, 0.85], "friendly_color": [0.3, 0.6, 1.0, 1.0], "enemy_color": [1, 0.25, 0.2, 1.0]},
     "super": {"text": "Super wave on %s", "end_text": "Super wave over on %s"},
     "hq_immune_text": "HQ immune: an enemy depot must fall first",

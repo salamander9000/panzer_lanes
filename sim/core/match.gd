@@ -539,8 +539,9 @@ func step(commands: Dictionary = {}) -> Array[SimEvent]:
 			SpawnProtection.on_shot(state, t, events)
 	if pf != null:
 		pf.mark(&"m.turret_gun")
-	# 5b (match mode): weapons of wave units and structures
+	# 5b (match mode): structures step up with match time, then the weapons of wave units and structures
 	if state.match_mode:
+		Structures.step(state, events)
 		UnitFire.step(state, rules, events)
 	if pf != null:
 		pf.mark(&"m.unit_fire")

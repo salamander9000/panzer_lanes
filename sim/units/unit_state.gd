@@ -35,6 +35,11 @@ var slot: int = 0
 var super_wave: bool = false
 ## Factor on the damage this unit's weapon deals (`super_waves.damage_mult` for a super wave vehicle, else 1.0); copied to its shells.
 var damage_mult: float = 1.0
+## Structures with `scaling` ([method Structures.step]): how many steps it has taken (0..`def.scale_max_steps`), and the factor on the penetration of its shells
+## (`1 + pen_pct / 100 * step`, copied to them like `damage_mult`). `step` and `pen_mult` are hashed only while `step` > 0, so a match that never reaches
+## the first step hashes as before. A flipped depot pillbox keeps its step; rubble never steps.
+var step: int = 0
+var pen_mult: float = 1.0
 ## Distance walked along the lane path (from the team's spawn end).
 var path_s: float = 0.0
 ## True while a tank pushed this vehicle off its path position (ADR 0043, [method Collision._units_yield]): it stays where it was put and
@@ -151,6 +156,11 @@ func hash_into(ctx: HashCtx) -> void:
 	ctx.put_bool(super_wave)
 	ctx.put_float(damage_mult)
 	ctx.put_float(path_s)
+	if step > 0:
+		ctx.put_string("step")
+		ctx.put_int(step)
+		ctx.put_int(max_hp)
+		ctx.put_float(pen_mult)
 	if displaced:
 		ctx.put_bool(true)
 	if lateral_m != 0.0:

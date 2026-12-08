@@ -33,7 +33,7 @@
   "structures": {
     "hq": "hq",
     "bunker": "at_bunker",
-    "labels": {"Pillbox": "pillbox"}
+    "labels": {"Pillbox": "pillbox", "Front pillbox": "front_pillbox"}
   },
   "capture_s": 10,
   "capture_decay_per_s": 0.05,

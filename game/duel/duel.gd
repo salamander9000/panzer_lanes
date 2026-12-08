@@ -40,7 +40,7 @@ extends Node3D
 ## e.g. a target behind a low wall; the turret follows the heading; not a rule, a placement like `--ff`). `--demo` drives toward the target (until `demo_gap_m`),
 ## aims at it and fires continuously; `--fog=on|off` forces the fog of war ([FogView], `data/view/fog.json`); `--fps-log` prints the frame rate
 ## and the fog's update cost once a second; `--ff=N` steps N ticks before the first frame (screenshots, playtests); `--pause` opens the pause menu at once.
-## **Match mode (Phase 3 match core):** the start panel's Mode option (`Match`, offered for maps with lanes, HQs and depots: `lanes_02` (the default, first in `duel.json` `maps`), `lanes_03` (the island chain, picked by hand), `lanes_01`,
+## **Match mode (Phase 3 match core):** the start panel's Mode option (`Match`, offered for maps with lanes, HQs and depots: `lanes_03` (the default, first in `duel.json` `maps`: forest blocks, rock outcrops, front-line pillboxes), `lanes_02`, `lanes_01`,
 ## `front_01`) or `--mode=match` sets `MatchSetup.match_rules`: waves, structures, depots, the HQ gate, respawn and the match end run in the
 ## sim; the scene adds the [UnitViews] (wave vehicles), the [MatchHud] (clock, wave countdown, depots, HQ bars, respawn), the destroyed look of
 ## structures and depot colours ([MapView], [ObjectiveView]). A match starts at the HQs (`duel.json` `match_start`; `--start=` wins) with the
@@ -57,7 +57,7 @@ extends Node3D
 ## the presets with `camera_fit` ([method CameraRig.set_sight]). A restart (R, the pause menu's Apply) keeps the preset.
 ## **Waves (ADR 0045):** Mode Match has a Waves option (`duel.json` `waves`, default `light`; `--waves=off|light|normal`, [member _waves]) = `MatchSetup.waves`: `off` = no waves
 ## (tanks, depots, bunkers and the HQ only), `light` = a few vehicles per lane every 50 s, `normal` = the full stream (`rules/match.json` `wave_profiles`). `--waves=` only applies to Mode Match (the duel and a skirmish have no waves option and ignore it). The match defaults
-## are Teams 3v3, Map lanes_02, Waves light, Range short.
+## are Teams 3v3, Map lanes_03, Waves light, Range short.
 ## **Teams (B127):** Mode Match has a Teams option (`duel.json` `teams`, default `3v3`; `--teams=1v1|3v3|5v5`): the player is seat 0 on team 0, seat 1 is
 ## the opponent pick on the other side, the other seats take their side's tier 0 tanks ([MatchTeams], [MatchSeats]); every seat but the player's is a
 ## [MatchBotController] at the Opponent's level (`still`: idle tanks; `none`: a one-seat match, Teams ignored). 1v1 uses a match bot too.
@@ -155,7 +155,7 @@ var _units: UnitViews = null          # match mode: the wave vehicles
 var _map_view: MapView = null         # match mode: structures (destroyed look, team colour) and depot rings
 var _wrecks_root: Node3D = null       # match mode: the wrecks of tanks that stood up again (their old hull frames)
 var _parked: Dictionary = {}          # tank id -> Array[Node3D]: those wrecks, oldest first (each expires on its own)
-var _depot_seen: Dictionary = {}      # depot id -> [owner, progress] last given to the ObjectiveView
+var _depot_seen: Dictionary = {}      # depot id -> [owner, progress, locked, gates_alive] last given to the ObjectiveView
 var _econ_hud: EconomyHud = EconomyHud.new()   # match mode: wave-gold popups, shop hint, tier notice, shop toasts (the gold counter is in the cluster)
 var _shop: ShopPanel = ShopPanel.new()         # match mode: the HQ shop (B)
 var _tank_arg: String = ""                     # --tank=: the player's family in stock configuration
@@ -1670,8 +1670,8 @@ func _render(alpha: float, delta: float) -> void:
 	_pm(&"r.armour_outline")
 
 
-## Match mode: each depot ring in the colour of its owner, with the capture progress arc of the capturing team (only redrawn when the owner
-## or the progress moved by 2 % or more).
+## Match mode: each depot ring in the colour of its owner, with the capture progress arc of the capturing team and the chain ring + padlock while
+## the depot is locked (only redrawn when the owner, the lock, the gates left or the progress moved by 2 % or more).
 func _update_depot_view() -> void:
 	if _map_view == null or _map_view.objectives == null:
 		return
@@ -1682,12 +1682,17 @@ func _update_depot_view() -> void:
 			_depot_seen[key] = centre
 			_map_view.objectives.set_fountain(team, centre, Depots.fountain_radius(_match.state, team), _team_colour(team))
 	for d in _match.state.depots:
-		var seen: Array = _depot_seen.get(d.id, [-2, -1.0])
-		if int(seen[0]) == d.owner and absf(float(seen[1]) - d.progress) < 0.02 and not (d.progress == 0.0 and float(seen[1]) != 0.0):
+		var seen: Array = _depot_seen.get(d.id, [-2, -1.0, false, -1])
+		if int(seen[0]) == d.owner and absf(float(seen[1]) - d.progress) < 0.02 and not (d.progress == 0.0 and float(seen[1]) != 0.0) \
+				and bool(seen[2]) == d.locked and int(seen[3]) == d.gates_alive:
 			continue
-		_depot_seen[d.id] = [d.owner, d.progress]
-		_map_view.objectives.set_depot(d.id, _team_colour(d.owner), _team_colour(1 - d.owner), d.progress)
+		_depot_seen[d.id] = [d.owner, d.progress, d.locked, d.gates_alive]
+		_map_view.objectives.set_depot_lock(d.id, d.locked, d.gates_alive, _team_colour(d.owner), _team_colour(1 - d.owner), d.progress)   # = set_depot + ADR 0062: a locked depot wears the chain ring and the padlock
 		_map_view.set_depot_team(d.id, _team_colour(d.owner))   # B113: the depot prop's team marker takes the owner's colour too
+	for u in _match.state.units:   # ADR 0062: a structure that stepped up wears its numeral in its world label ("Front pillbox II")
+		if u.is_structure() and u.step != int(_depot_seen.get("step_" + u.objective_id, 0)):
+			_depot_seen["step_" + u.objective_id] = u.step
+			_map_view.objectives.set_step(u.objective_id, u.step)
 
 
 ## The optional model outline (`models.json` `outline`, off by default): an inverted-hull overlay on every model mesh while the

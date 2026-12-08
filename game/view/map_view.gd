@@ -19,12 +19,12 @@ var _team_mats: Dictionary = {}        # obstacle id -> Array of the copied Team
 var _prop_mat: ShaderMaterial = null   # the shared prop material (vertex colours + the fair-view fade)
 
 
-## True when [param look] is drawn here (a look with an entry in `map.looks`, `map.structures`, or `tree`); an obstacle with
+## True when [param look] is drawn here (a look with an entry in `map.looks`, `map.structures`, or `tree` / `forest`); an obstacle with
 ## another look (or none) stays with the plain [WorldView] prism.
 static func handles(look: String, map_cfg: Dictionary) -> bool:
 	if look == "":
 		return false
-	return look == "tree" or (map_cfg["looks"] as Dictionary).has(look) or (map_cfg["structures"] as Dictionary).has(look)
+	return look == "tree" or look == "forest" or (map_cfg["looks"] as Dictionary).has(look) or (map_cfg["structures"] as Dictionary).has(look)
 
 
 ## The world kit of the map ([WorldKitView]); null when `map.kit.enabled` is false (the prisms and cones are drawn then).
@@ -54,6 +54,7 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Dictionary = {}) -> void
 		_build_water(flat)
 	_build_lanes(flat, not terrain)
 	var trees: Array[ObstacleDef] = []
+	var forests: Array[ObstacleDef] = []
 	var cliffs: Array[ObstacleDef] = []
 	var cliff_on := bool((_cfg["cliff"] as Dictionary)["enabled"])
 	if bool((_cfg["kit"] as Dictionary)["enabled"]):
@@ -71,6 +72,8 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Dictionary = {}) -> void
 			cliffs.append(ob)
 		elif ob.look == "tree":
 			trees.append(ob)
+		elif ob.look == "forest":
+			forests.append(ob)
 		elif (_cfg["structures"] as Dictionary).has(ob.look):
 			_place_structure(ob, solid)
 		else:
@@ -79,6 +82,7 @@ func build(map: MapDef, map_cfg: Dictionary, overrides: Dictionary = {}) -> void
 	_add_mesh(solid, true, "Solid", _prop_mat)
 	_build_cliffs(cliffs)
 	_build_trees(trees)
+	_build_forest(forests)
 	objectives = ObjectiveView.new()
 	objectives.name = "Objectives"
 	add_child(objectives)
@@ -341,9 +345,75 @@ static func cliff_material(map_cfg: Dictionary) -> ShaderMaterial:
 
 # --- trees ---------------------------------------------------------------------------------------------------------
 
-## One trunk cylinder and one cone canopy per tree obstacle, as two MultiMeshes (position / size from the footprint).
+## One greybox tree: [param c] the foot, [param total_h] / [param canopy_r] / [param trunk_r] its size, [param h01] picks the canopy colour.
+class GreyTree:
+	extends RefCounted
+	var c: Vector2 = Vector2.ZERO
+	var total_h: float = 0.0
+	var canopy_r: float = 0.0
+	var trunk_r: float = 0.0
+	var h01: float = 0.0
+
+
+## One trunk cylinder and one cone canopy per tree obstacle, as two MultiMeshes. With `kit.looks.tree.scale_from` `fixed` a tree has the size of
+## `map.tree.fixed` (x a hash factor `scale_min` .. `scale_max`), whatever its box: the hit box is the trunk. Otherwise position / size come from the footprint.
 func _build_trees(trees: Array[ObstacleDef]) -> void:
 	if trees.is_empty():
+		return
+	var t: Dictionary = _cfg["tree"]
+	var rule: Dictionary = (_cfg["kit"] as Dictionary)["looks"].get("tree", {})
+	var fixed: bool = String(rule.get("scale_from", "obstacle")) == "fixed"
+	var list: Array[GreyTree] = []
+	for ob in trees:
+		var fc := MapMath.footprint_circle(ob.poly)
+		var g := GreyTree.new()
+		g.c = fc["centre"]
+		g.h01 = MapMath.hash01(ob.id)
+		if fixed:
+			var k := lerpf(float(rule["scale_min"]), float(rule.get("scale_max", 1.0)), MapMath.hash01(ob.id + "_size"))
+			var f: Dictionary = t["fixed"]
+			g.total_h = float(f["height_m"]) * k
+			g.trunk_r = float(f["trunk_radius_m"]) * k
+			g.canopy_r = float(f["canopy_radius_m"]) * k
+		else:
+			var size_k := 1.0 + (g.h01 - 0.5) * 2.0 * float(t["size_var"])
+			g.total_h = ob.height_m * size_k
+			g.trunk_r = float(t["trunk_radius_m"])
+			g.canopy_r = float(fc["radius"]) * float(t["canopy_radius_mult"]) * size_k
+		list.append(g)
+	_add_cone_trees(list, "")
+
+
+## The greybox of the `forest` obstacles (the kit is off, or a part got no kit tree): cones of `map.tree.fixed` at the places of [ForestPlan], the
+## trunk and canopy as the lone greybox trees.
+func _build_forest(forests: Array[ObstacleDef]) -> void:
+	if forests.is_empty():
+		return
+	var rule: Dictionary = (_cfg["kit"] as Dictionary)["looks"].get("forest", {})
+	if rule.is_empty():
+		return
+	var ids: Dictionary = {}
+	for ob in forests:
+		ids[ob.id] = true
+	var f: Dictionary = _cfg["tree"]["fixed"]
+	var list: Array[GreyTree] = []
+	for ft in ForestPlan.plan(_map.id, _map.obstacles, rule):
+		if not ids.has(ft.source):
+			continue
+		var k := ForestPlan.scale_of(ft, rule)
+		var g := GreyTree.new()
+		g.c = ft.pos
+		g.h01 = ft.pick
+		g.total_h = float(f["height_m"]) * k
+		g.trunk_r = float(f["trunk_radius_m"]) * k
+		g.canopy_r = float(f["canopy_radius_m"]) * k
+		list.append(g)
+	_add_cone_trees(list, "Forest")
+
+
+## Two MultiMeshes (trunks, canopies) for [param list]; node names get [param prefix].
+func _add_cone_trees(list: Array[GreyTree], prefix: String) -> void:
+	if list.is_empty():
 		return
 	var t: Dictionary = _cfg["tree"]
 	var trunk_mesh := CylinderMesh.new()
@@ -358,29 +428,22 @@ func _build_trees(trees: Array[ObstacleDef]) -> void:
 	canopy_mesh.height = 1.0
 	canopy_mesh.radial_segments = int(t["canopy_segments"])
 	canopy_mesh.rings = 1
-	var trunk_mm := _tree_multimesh(trunk_mesh, trees.size())
-	var canopy_mm := _tree_multimesh(canopy_mesh, trees.size())
+	var trunk_mm := _tree_multimesh(trunk_mesh, list.size())
+	var canopy_mm := _tree_multimesh(canopy_mesh, list.size())
 	var canopy_colors: Array = t["canopy_colors"]
-	for i in trees.size():
-		var ob := trees[i]
-		var fc := MapMath.footprint_circle(ob.poly)
-		var c: Vector2 = fc["centre"]
-		var h01 := MapMath.hash01(ob.id)
-		var size_k := 1.0 + (h01 - 0.5) * 2.0 * float(t["size_var"])
-		var total_h := ob.height_m * size_k
-		var trunk_h := total_h * float(t["trunk_frac"])
-		var trunk_r := float(t["trunk_radius_m"])
-		var canopy_h := total_h - trunk_h * 0.5
-		var canopy_r := float(fc["radius"]) * float(t["canopy_radius_mult"]) * size_k
-		trunk_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(trunk_r, trunk_h, trunk_r)),
-			Vector3(c.x, trunk_h * 0.5, c.y)))
+	for i in list.size():
+		var g := list[i]
+		var trunk_h := g.total_h * float(t["trunk_frac"])
+		var canopy_h := g.total_h - trunk_h * 0.5
+		trunk_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(g.trunk_r, trunk_h, g.trunk_r)),
+			Vector3(g.c.x, trunk_h * 0.5, g.c.y)))
 		trunk_mm.set_instance_color(i, ViewUtil.color(t["trunk_color"]))
-		canopy_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(canopy_r, canopy_h, canopy_r)),
-			Vector3(c.x, trunk_h * 0.5 + canopy_h * 0.5, c.y)))
-		canopy_mm.set_instance_color(i, ViewUtil.color(canopy_colors[int(h01 * 1000.0) % canopy_colors.size()]))
+		canopy_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(g.canopy_r, canopy_h, g.canopy_r)),
+			Vector3(g.c.x, trunk_h * 0.5 + canopy_h * 0.5, g.c.y)))
+		canopy_mm.set_instance_color(i, ViewUtil.color(canopy_colors[int(g.h01 * 1000.0) % canopy_colors.size()]))
 	for pair: Array in [["Trunks", trunk_mm], ["Canopies", canopy_mm]]:
 		var mmi := MultiMeshInstance3D.new()
-		mmi.name = pair[0]
+		mmi.name = prefix + String(pair[0])
 		mmi.multimesh = pair[1]
 		mmi.material_override = _prop_mat
 		add_child(mmi)

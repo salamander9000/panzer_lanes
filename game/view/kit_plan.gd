@@ -33,7 +33,7 @@ static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides:
 	var centre := (map.bounds_min + map.bounds_max) * 0.5
 	var looks: Dictionary = kit["looks"]
 	for ob in map.obstacles:
-		if ob.terrain == &"cliff":
+		if ob.terrain == &"cliff" or ob.look == "forest":   # forest parts get their trees below
 			continue
 		var rule: Dictionary = looks.get(ob.look, {})
 		var prop_id := String(overrides.get(ob.id, ""))
@@ -47,6 +47,8 @@ static func plan(map: MapDef, map_cfg: Dictionary, props: Dictionary, overrides:
 		var it := place_obstacle(ob, props[prop_id], centre, kit)
 		if it != null:
 			out.append(it)
+	if looks.has("forest"):
+		out.append_array(forest_items(map, looks["forest"], props))
 	var deck: Dictionary = kit["deck"]
 	for g in map.ground:
 		if g.look == String(deck["look"]) and props.has(String(deck["prop"])) and g.poly.points.size() == 4:
@@ -195,10 +197,36 @@ static func stretch_xf(centre: Vector2, xdir: Vector2, front: Vector2, sx: float
 		Vector3(centre.x, y0, centre.y))
 
 
-## A `scatter` prop (a tree) on the obstacle: at the centre, a seeded yaw, uniform scale <= 1 so it never stands above the obstacle and
-## its canopy stays inside the circle round the box.
+## The kit trees of every `forest` obstacle of [param map] ([ForestPlan] decides where): [param rule] = `kit.looks.forest` (`props` = the
+## prop ids a tree is picked from by its hash). Role `forest`, source = the part's obstacle id; a prop the kit does not have is skipped.
+static func forest_items(map: MapDef, rule: Dictionary, props: Dictionary) -> Array[Item]:
+	var out: Array[Item] = []
+	var list: Array = rule["props"]
+	for t in ForestPlan.plan(map.id, map.obstacles, rule):
+		var prop: KitProp = props.get(String(list[int(t.pick * float(list.size())) % list.size()]))
+		if prop == null:
+			continue
+		var s := ForestPlan.scale_of(t, rule)
+		var it := Item.new()
+		it.prop = prop.id
+		it.source = t.source
+		it.role = "forest"
+		it.radius = prop.canopy_radius_m * s
+		it.xf = Transform3D(Basis(Vector3.UP, t.yaw).scaled(Vector3(s, s, s)), Vector3(t.pos.x, 0.0, t.pos.y))
+		out.append(it)
+	return out
+
+
+## A `scatter` prop (a tree) on the obstacle: at the centre, a seeded yaw. With `kit.looks.tree.scale_from` `fixed` the scale is the kit's own
+## (`scale_min` .. `scale_max` by hash: a tree is drawn at its real size, whatever the box: the 2 x 2 m hit box of a lone tree is the trunk,
+## the canopy overhangs); without it uniform scale <= 1 so it never stands above the obstacle and its canopy stays inside the circle round the box.
 static func scatter_xf(ob: ObstacleDef, prop: KitProp, kit: Dictionary) -> Transform3D:
 	var fc := MapMath.footprint_circle(ob.poly)
+	var tree_rule: Dictionary = kit["looks"].get("tree", {})
+	if String(tree_rule.get("scale_from", "obstacle")) == "fixed":
+		var k := lerpf(float(tree_rule["scale_min"]), float(tree_rule.get("scale_max", 1.0)), MapMath.hash01(ob.id + "_size"))
+		var c0: Vector2 = fc["centre"]
+		return Transform3D(Basis(Vector3.UP, MapMath.hash01(ob.id + "_yaw") * TAU).scaled(Vector3(k, k, k)), Vector3(c0.x, 0.0, c0.y))
 	var circ := 0.0
 	for p in ob.poly.points:
 		circ = maxf(circ, p.distance_to(ob.poly.centroid))

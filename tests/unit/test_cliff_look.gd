@@ -16,11 +16,17 @@ func before_all() -> void:
 			_cliffs.append(ob)
 
 
-func _by_id(id: String) -> ObstacleDef:
+## A large island of the map (the biggest `isl_*` footprint): the tests that look at one piece in detail need a piece big enough to have terraces, a rim,
+## dressing and a dome whatever the map generator names its islands (lanes_03 v2 renamed them).
+func _large_island() -> ObstacleDef:
+	var best: ObstacleDef = null
+	var best_area := 0.0
 	for ob in _cliffs:
-		if ob.id == id:
-			return ob
-	return null
+		var a := KitPlan.polygon_area(ob.poly)
+		if ob.id.begins_with("isl_") and a > best_area:
+			best = ob
+			best_area = a
+	return best
 
 
 ## The world data with [param preset] on top of the default look (cliffs_a + ground_c since 2026-12-08); "" = the plain look from before (preset `today`).
@@ -113,7 +119,8 @@ func test_every_preset_mesh_stays_inside_the_footprint() -> void:
 			for v in _mesh_arrays(ob, cfg)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
 				for e in ob.poly.points.size():
 					worst = maxf(worst, (Vector2(v.x, v.z) - ob.poly.points[e]).dot(ob.poly.normals[e]))
-			assert_lt(worst, 0.0, "%s %s: no vertex outside" % [preset, ob.id])
+			# a corner whose noise inset is 0 stands ON the outline at the foot (inset-only noise): that is the hit box edge, not outside (1 mm: float32 verts)
+			assert_lt(worst, 0.001, "%s %s: no vertex outside" % [preset, ob.id])
 
 
 func test_terraces_make_horizontal_shelves_between_the_foot_and_the_top() -> void:
@@ -145,7 +152,7 @@ func test_rounded_rim_has_shoulder_rows_and_fewer_steep_normals_at_the_top() -> 
 	var rounded: Dictionary = _world("cliffs_a")["map"]["cliff"]
 	var knife: Dictionary = (rounded as Dictionary).duplicate()
 	knife["rim_round_m"] = 0.0
-	var ob := _by_id("isl_w_n_4")
+	var ob := _large_island()
 	var a := _mesh_arrays(ob, rounded)
 	var b := _mesh_arrays(ob, knife)
 	assert_gt((a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), (b[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), "the shoulder adds rows")
@@ -174,10 +181,10 @@ func test_plain_look_dressing_is_empty() -> void:
 func test_dressing_groups_are_deterministic_inside_the_footprint_and_per_mode() -> void:
 	var world := _world("cliffs_c")
 	var cfg: Dictionary = world["map"]["cliff"]
-	var ob := _by_id("isl_w_n_4")
+	var ob := _large_island()
 	var a := _items(world, ob)
 	var b := _items(world, ob)
-	assert_gt(a.size(), 4, "foot rocks, rim trees and clumps")
+	assert_gt(a.size(), 2, "foot rocks, rim trees and clumps (a large island of lanes_03 v2 gets about 4)")
 	assert_eq(a.size(), b.size())
 	var trees := 0
 	var rocks := 0
@@ -216,7 +223,11 @@ func test_top_shape_domes_the_middle_and_differs_between_islands() -> void:
 	for ob in _cliffs:
 		assert_eq(CliffMesh.top_shape(ob, plain, ob.poly.centroid), 0.0, "no shape in the plain look")
 		var mid := CliffMesh.top_shape(ob, cfg, ob.poly.centroid)
-		var rim := CliffMesh.top_shape(ob, cfg, ob.poly.points[0])
+		var far := ob.poly.points[0]   # the rim = the corner farthest from the centre (the dome is 0 only there: a nearer corner of an elongated piece is on the dome's slope)
+		for pt in ob.poly.points:
+			if pt.distance_to(ob.poly.centroid) > far.distance_to(ob.poly.centroid):
+				far = pt
+		var rim := CliffMesh.top_shape(ob, cfg, far)
 		assert_between(mid, 0.2, 2.0, ob.id)
 		assert_between(rim, -0.9, 0.9, ob.id)   # the tilt may lift or lower the rim, the dome is 0 there
 		peaks[snappedf(mid, 0.05)] = true
@@ -225,7 +236,7 @@ func test_top_shape_domes_the_middle_and_differs_between_islands() -> void:
 
 func test_one_sided_shelves_pinch_out_on_the_far_side() -> void:
 	var cfg: Dictionary = _world("cliffs_b")["map"]["cliff"]
-	var ob := _by_id("isl_w_n_4")
+	var ob := _large_island()
 	var noise := CliffMesh._noise_for(ob)
 	var widest := 0.0
 	var narrowest := INF
@@ -240,7 +251,7 @@ func test_one_sided_shelves_pinch_out_on_the_far_side() -> void:
 
 func test_welded_corner_normals_are_equal_across_polygon_corners() -> void:
 	var cfg: Dictionary = _world("cliffs_a")["map"]["cliff"]
-	var ob := _by_id("isl_w_n_4")
+	var ob := _large_island()
 	var verts: PackedVector3Array = _mesh_arrays(ob, cfg)[Mesh.ARRAY_VERTEX]
 	var nrm: PackedVector3Array = _mesh_arrays(ob, cfg)[Mesh.ARRAY_NORMAL]
 	var by_pos := {}
@@ -272,4 +283,6 @@ func test_local_cap_keeps_every_preset_top_wider_than_nothing() -> void:
 				lo = Vector2(minf(lo.x, v.x), minf(lo.y, v.z))
 				hi = Vector2(maxf(hi.x, v.x), maxf(hi.y, v.z))
 		assert_gt(top_pts, 10, ob.id)
-		assert_gt(minf(hi.x - lo.x, hi.y - lo.y), 3.0, "%s: the top plateau is not a sliver" % ob.id)
+		# a rock under 6.7 m across (pocket and cover rocks, inner diameter x 0.45 < 3 m) cannot have a 3 m plateau: it must keep 45 % of its inner diameter
+		var want := minf(3.0, 0.45 * 2.0 * CliffMesh._inner_radius(ob.poly))
+		assert_gt(minf(hi.x - lo.x, hi.y - lo.y), want, "%s: the top plateau is not a sliver" % ob.id)

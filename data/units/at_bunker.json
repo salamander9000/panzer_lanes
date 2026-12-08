@@ -57,7 +57,17 @@
     "armour",
     "sight_m",
     "shape",
-    "weapon"
+    "weapon",
+    "scaling",
+    "tank_damage_mult"
   ],
-  "note": "One flat armour value (no slope): a tank gun with pen 92 deals 80 per hit, so about 9 hits. Same def for both teams (the owner is the objective's team). ADR 0045 (2026-12-01, game scale): sight_m and the weapon's max_range_m at the tank scale (never beyond a tank's sight, 50 m), ammo.*.pen_mm flat (the old table at 25 m; the table stays as pen_mm_table_ref), all estimated."
+  "note": "One flat armour value (no slope): a tank gun with pen 92 deals 80 per hit, so about 9 hits at hp 700 (lanes_03 v2: tank_damage_mult 0.75 makes it about 60 per hit, so about 12 hits at step 0; wave shells keep the full damage). Same def for both teams (the owner is the objective's team). ADR 0045 (2026-12-01, game scale): sight_m and the weapon's max_range_m at the tank scale (never beyond a tank's sight, 50 m), ammo.*.pen_mm flat (the old table at 25 m; the table stays as pen_mm_table_ref), all estimated. lanes_03 v2 (2026-12-08): tank_damage_mult 0.75 (tank shells do 75 % to it, wave shells full) and time scaling every 300 s, 4 steps: hp +25 %, damage +15 %, pen +10 % per step; estimated.",
+  "tank_damage_mult": 0.75,
+  "scaling": {
+    "step_s": 300,
+    "max_steps": 4,
+    "hp_pct": 25,
+    "damage_pct": 15,
+    "pen_pct": 10
+  }
 }

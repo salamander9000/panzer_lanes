@@ -614,6 +614,46 @@ revealed deployed gun, one hunter per gun). Order: recall > shop visit > trip st
 defend > objectives > advance. Rules, keys and limits: [artillery As built step 2](artillery.md#step-2-arty-match-2026-12-04).
 The keys are absent from the frozen snapshot, so its hashes do not move.
 
+### Match bots on the front line (lanes_03 v2, ADR 0062, 2026-12-08)
+
+A depot whose front pillboxes (`bunker` objectives with `gates`, [progression As built](progression.md#lanes_03-v2-front-line-and-structure-scaling-2026-12-08))
+live is `locked` (public: `DepotState.locked`, `depot_lock` events). A lone tank loses to a front pillbox (it out-ranges the tanks, 50 m, and out-damages one), so
+the bots take it down **as a group** ([`GateSiege`](../../sim/ai/gate_siege.gd), one plan per team, shared through `MatchState.bot_scratch` like the view cache; not
+state, not hashed; everything it reads is public: the team's tanks and the structures):
+
+- **Decision** (every `think` interval, first bot to ask does it): the candidates are the living front pillboxes of the locked enemy depots that at least
+  `gate_group_min` bots can hurt (`BotUnitGun.hurts_at`: alive, a bot seat (a human is never a member), not busy (recall, shop visit or trip), a gun that gets through
+  the plate, within `gate_group_range_m` of the pillbox's staging point). **Lane pillboxes** (within `gate_lane_m` of a lane path) first, inner ones only when no lane
+  pillbox qualifies; among them the one whose lane has **the own wave front furthest forward relative to the pillbox** (`front - s_pillbox` on the lane path; the front is
+  the `front_rank`-th most advanced armed wave vehicle; a lane with no wave scores lowest but is **not excluded**: a wave nearby is a bonus, not a gate), then the lower unit id.
+- **Gather**: the members drive to the staging point: on the pillbox's lane path, backwards from the pillbox's nearest path point until it is at least `gate_stage_m`
+  (70) from the pillbox (out of its 50 m range), spread across the lane by the lateral offset (mode `gather`). It ends when every member is within
+  `gate_gather_arrive_m` of the point, or after `gate_gather_s` (20 s) when at least `gate_group_min` are there; with fewer it waits up to twice that and gives the plan up (`gather_aborts`).
+- **Attack**: the members go to their stand-off places (`struct_stand_m` on the centre side, at most the bot's own fire range minus the pillbox's half size and `goal_arrive_m`, so a 33 m gun does not stand where its shots fall short; spread by the lateral offset; mode `assault`) and shoot the pillbox: the unit
+  gunnery is told the siege target (`BotUnitGun.pick(..., siege)`): the pillbox is the target as soon as it is in range, whatever `unit_priority` says, except that an
+  armed enemy wave vehicle within `gate_threat_m` is shot first (it threatens or blocks). Enemy tanks are still the duel brain's (mode `fight` when one is in range).
+- **End**: the pillbox dies (the next target is chosen at once and, within `gate_gather_s` of the kill, attacked **without a new gather**), the depot unlocks or flips,
+  or fewer than `gate_group_min` eligible bots are left. A bot below its recall hp (or on a trip) is not eligible: the normal hp rules take it out and it is back in when fit.
+  A bot that is no member (a lone bot, no group) follows the older single-bot rule: it only sieges a pillbox it hurts when the team pushes / waves are off / it stands in the
+  locked ring (it then leaves for the pillbox), or when the wave front on the pillbox's lane is within `capture_gate_m` of it; else it follows the lane behind the wave.
+- A bot **never captures a locked depot**; once the half's pillboxes are dead the depot is the objective again (capture goals come before the plan's goal in `_objective_goal`).
+- **Defence** (`_gate_defend_goal`, after the HQ and own-depot defence): an own front pillbox that lost hp within `gate_defend_window_s` while an enemy tank (the team's
+  view) is within `gate_defend_enemy_m` calls the bots within `gate_defend_range_m`: they stand `gate_defend_back_m` behind it on the HQ side (mode `defend`).
+- Keys (`brain.*`, all optional, all-or-none, estimated; [data README](../../data/README.md#aimatchjson)): `gate_lane_m`, `gate_defend_*`, `gate_group_min`
+  (live 2), `gate_stage_m` (70), `gate_gather_s` (20), `gate_group_range_m` (130), `gate_gather_arrive_m` (24, above the largest lateral offset), `gate_threat_m` (14).
+  `siege_after_s` (the older wave-free "siege", off at 100000) is separate and stays neutral: the group siege replaces what it was meant for at the pillboxes.
+- **`BotUnitGun.hurts` ignores `tank_damage_mult` on purpose**: it asks whether the shell gets through the plate, not how long the kill takes (the front
+  pillbox takes half from tank shells; the sim scales that after `Armour.resolve`). A gun that cannot get through armour 60 never sieges.
+- **Flank tracks**: the match brain has **no flank / sneak behaviour** (the duel brain's `flank_*` keys are in-fight positioning only) and the bots read the
+  map's `lanes` and objectives only, not the plan sidecar's `flank` routes (not game data), so they never drive the flank tracks on purpose. A sensible
+  small use later: map data carrying the route as an extra `lanes`-like path plus one slot (e.g. the light) on a `sneak` role that follows it at a data chance; not built.
+- Metrics (`tools/batch.sh match`): per run `gate_kills` `[[s, pillbox, depot, team, killer], ...]`, `first_gate_kill_s`, `unlocks`, `locked_ring_s`, `siege` (per team
+  plans started / gathers that ran into the limit / attacks); the summary has a "front line" line.
+- **Measured (2026-12-08, lanes_03 v2, normal, seed 1, 30 min)**: 3v3 x4: groups form (50 plans, 13 attacks), 0 pillbox kills; 5v5 x2: 70 plans, 23 attacks, 1 kill (t 1476 s), no depot unlocked, all time-outs. Without the group siege: 0 kills. An attack of two tier 1-2 tanks takes about 40 hp/s off a pillbox (a 2538-hp one fell to 1633 in one episode) while it deals ~25 hp/s to them, so the groups retreat on the hp rules before it falls; the pillbox's time scaling (+15 % hp per 300 s, hp keeps its fraction) hands back what is lost between attacks. Levers left: pillbox hp / damage / scaling (balancer), `gate_group_min`, group size per team size.
+- Tests: `tests/sim/test_bot_front_line.gd` (target choice, no loitering in a locked ring, back to the depot, chip-only gun, defence; the group: forms, gathers, early end on arrival,
+  time limit, lane with the wave ahead, no wave needed, moves on without a new gather, ends when the group drops below the minimum or the depot unlocks, busy / human seats,
+  the pillbox is the target unless a wave vehicle is close; determinism of a short match).
+
 ### Skirmish bots (ADR 0043, `sim/ai/skirmish_bot.gd`, `data/ai/skirmish.json`)
 
 [`SkirmishBot`](../../sim/ai/skirmish_bot.gd) is the duel brain plus the minimum team behaviour, no lanes, waves or shop. `MatchBot` hands a seat to it when the

@@ -710,6 +710,52 @@ clearing (west) and a pond with mud banks (east), copses of 3-9 jittered trees a
 behind each HQ, a 3-segment cliff horseshoe round the heal point. The global cliff settings (`world.json map.cliff`) are unchanged; the artist's
 proposal to vary them for every map is open ([BUGS](../BUGS.md)).
 
+### Forest blocks and trees at real size (2026-12-08)
+
+View half of [ADR 0062](../decisions/0062-front-line-pillboxes-structure-scaling-lanes03-v2.md) (lanes_03 v2; sim half: [progression as built](progression.md#lanes_03-v2-front-line-and-structure-scaling-2026-12-08)).
+Data keys: [data/README](../../data/README.md) (`world.json`, `minimap.json`, `hud.json`, `effects.json`, `audio.json`). Tests: `tests/unit/test_forest_view.gd`,
+`test_front_line_view.gd`.
+
+- **`forest` look.** A forest block is a few convex `high` polygons (10 m) that share edges. `ForestPlan` (pure, hash-seeded by the map id and the lattice cell,
+  no runtime rng) puts the trees: a **global** jittered lattice (`spacing_m` 5, jitter 1.3) inside every part, so two parts that share an edge are one wood (a tree is
+  placed by whichever part contains it, nothing twice); a **wall row** (`edge_spacing_m` 3.4) along every edge that borders open
+  ground, each tree **a canopy half-width inside the edge** (`canopy_reach_m.<prop>` x its scale, [method ForestPlan.wall_depth]: oak 2.4, pine 2.1, poplar 1.5 m, +- 0.25
+  m) so the canopy ends at the polygon (the hit box) and the trunk stands inside it (critic round 1: with the trunk 1.2 m in, the canopy reached 3-8 m over the grass), none where another forest part lies against the edge (a probe 0.6 m outside the edge lies in another part); the lattice keeps `edge_band_m` 3.4 from the
+  wall row; trees at least `min_gap_m` 1.8 apart across the whole map. `KitPlan.forest_items` turns them into kit items (`tree_oak` / `tree_poplar` / `tree_pine` by
+  hash, scale 0.8-1.0, so never above the 10 m obstacle), role `forest`; `WorldKitView` draws them like every kit tree (MultiMesh per prop part and 120 m cell,
+  shadows on, fair-view fade). A part without a kit tree (kit off) gets greybox cones of `map.tree.fixed` (`MapView._build_forest`). Under every forest part the splat
+  paints the **forest floor** (`splat.obstacle_decals.forest`, the polygon grown 1 m so the parts leave no seam, soft rim 2 m; `TerrainSplat.BAKE_VERSION` 2: every
+  shipped bake is stale until `tools/bake_splat.sh` is run). The minimap draws a forest part as a polygon in the wood colour.
+- **Trees at real size.** `kit.looks.tree.scale_from: "fixed"`: a lone tree takes the kit's own scale (0.9-1.0 by hash), whatever the box, so the 2 x 2 m hit box is
+  the trunk and the canopy (r 2.75 m) overhangs; the greybox draws the cones of `map.tree.fixed` (9 m, trunk 0.5, canopy 2.4). The old rule (scale to the footprint)
+  stays selectable (`scale_from` absent).
+- **Rock outcrops** are `terrain: cliff` and use the cliff mesh; the inset limit (`inset_inner_frac` 0.4 of the inner radius) keeps a 4.5 m wide capsule from
+  folding. Round 2 (critic): `map.cliff.corner_round_m` (4) rounds every polygon
+  corner that turns more than `corner_round_min_turn_deg` (40): a fillet of that radius (tangent T = R tan(turn / 2), at most 0.45 of the edge) as extra inset on
+  the columns near the corner, with five columns over the rounded part (`CliffMesh.column_ts`) and the corner normals welded. Inward only, so the mesh stays inside the
+  hit box (`tests/unit/test_cliff_corner_round.gd`); not part of the look presets. **Limit:** the inset cap (0.75 of the inner radius) keeps the effect small on a 4.5 m
+  wide rock, and the flat end the critic pointed at is by design the *base* of a `rock_street_*` finger, which stands 0.3 m off the island wall it grows from
+  (`lanes_03.py` `place_outcrops`): rounding that corner only opens a notch against the wall. Open (BUGS): let the base overlap into the wall, or emit the base with a
+  fillet and a wall-flush plug, so no sliced face shows; and the faint streaks on a grass cap's rim (the cliff shader's top projection on the shoulder) are not fixed.
+- **Locked depot.** `ObjectiveView.set_depot_lock` (the duel passes `DepotState.locked` / `gates_alive` every frame it changes): a dashed chain ring just outside the depot
+  ring in a light, team-neutral colour over a dark underlay, a flat padlock on the ring centre (the depot prop of lanes_03 stands off it) and **under the padlock, inside the ring,
+  the label "LOCKED (2)"** (round 2: it sat between the pillbox ring and the depot ring and read as the pillbox's caption; the depot keeps its name on the ring's north edge). The minimap draws a small padlock
+  above the depot icon, the front pillboxes as bigger squares with a light outline, and a thin line from each living gate to the depot while it is locked.
+  `MatchHud` toasts "Depot locked: destroy the front pillboxes (2 left)" (the `capture_progress` event with state `locked` names the own tank among the blockers; at
+  most every 5 s) and "Depot E is open: capture it" (`depot_lock` unlocked, only for the team that attacks it).
+- **Structure steps.** A structure that stepped up (`UnitState.step` > 0) shows its roman numeral on a small framed dark plate (15 px, `unit_bar.step_*`) right of its HP
+  bar (the bar is the new max hp; an undamaged one only while the camera is at least `step_min_px_per_m` 1.0 close) and in the world label of its ring ("Front pillbox II",
+  `ObjectiveView.set_step`). The aim readout puts the same title above its rows, but only when the aim line ends on an *enemy* structure, so an own pillbox shows its step in
+  the world label and on the plate. Pillbox and bunker names are 34 px (`objective.kinds.bunker.font_size`), opaque, with the dark label outline. On
+  `structure_stepped` a warm flash shows over the structure where the team sees it and the shipped `reload_done` cue plays once at the nearest one (no new asset).
+- **Perf (2026-12-08, GTX 1080 Ti, 3440x1440, no vsync, 3v3 bots, seed 1, 1 sim minute, machine load about 1-2), live v2 lanes_03 (540 obstacles, 6551 forest view trees at
+  5 m spacing + 61 lone trees, 85 cliffs) vs the proposal's old lanes_03 (350 obstacles, 295 lone trees):** old 66.4 fps (1 % low 21.9), 11.7 ms GPU, 614 draw calls,
+  1212 objects; new 50.2 fps (15.8), 13.95 ms GPU (+20 %), 1077 draw calls, 1602 objects. The loss was CPU, not the trees: `WaveBrain._move_all` 5.4 vs 3.4 ms per call
+  (`Collision.unit_hull_clear` ran a SAT call and a Dictionary per obstacle, 540 times per look-ahead sample). With the box test inlined (same answers, same state hash)
+  the new map runs at 53.3 fps (16.5), `m.wave_brain` 6.5 -> 1.5 ms per tick (headless 3v3: 12.6 -> 7.2 ms per tick, old map 8.1). What is left over the old map: the duel
+  bots' `d.think` (3.5 vs 2.2 ms per tick: `BotNav.point_free` / `first_block` / `probe3` and `_cover_spots` scan every obstacle) and `r.ring_fog` (2.2 vs 1.4 ms per frame:
+  more fog rays round the many forest corners).
+
 ## UI polish rules (HUD round 2, 2026-12-02)
 
 Learned in the pixel-polish round of the Faction skins ([ADR 0048](../decisions/0048-hud-round-2-minimal-plates-alt-overlay-leashed-aim.md),

@@ -54,6 +54,7 @@ var _aim_rows: PackedStringArray = PackedStringArray()   # the readout rows at t
 var _aim_text_color: Color = Color.WHITE
 var _off_bearing: bool = false     # B303: a ground-aimed gun (deployed) whose barrel does not point at the aim point yet: reticle and landing mark are grey
 var _aim_key: Vector4i = Vector4i(-1, 0, 0, 0)   # what _aim_rows was built for (result index, percent, damage, bounce percent): rebuilt only on a change
+var _aim_title: String = ""        # the structure the aim line ends on and its step ("Front pillbox II", ADR 0062): a small line above the rows; "" = none
 var _aim_text_w: float = 0.0       # the width of the readout block (the worst-case row width while rows show, 0 = none): the range text sits right of it
 var _rows_w: float = -1.0          # SpreadPreview.rows_width of the data (measured once, -1 = not yet)
 var _range_m: int = -1             # the range shown at the reticle, rounded, and its text and width (rebuilt on a change)
@@ -224,6 +225,7 @@ func _reset_spread_cache() -> void:
 	_spread_key = []
 	_spread_at_ms = 0
 	_aim_rows = PackedStringArray()
+	_aim_title = ""
 	_aim_text_w = 0.0
 	_rows_w = -1.0
 	_aim_key = Vector4i(-1, 0, 0, 0)
@@ -689,6 +691,7 @@ func _draw_aim_line(own: TankState) -> void:
 	var col := SpreadPreview.result_color(pred, _match.rules.armour.curve_r_min(), sc["result_colors"])
 	var texts: Dictionary = sc["texts"]
 	_update_aim_rows(pred, texts, sc)
+	_aim_title = _structure_title_of(pred)
 	_aim_text_color = col
 	var partial: bool = String(_spread["status"]) == "partial"
 	_clear_text = str(texts["clear"]) % SpreadPreview.percent(float(_spread["clear_share"])) if partial else ""
@@ -783,6 +786,14 @@ static func line_blocked(pv: Dictionary, pred: Dictionary) -> bool:
 const _RESULTS: Array[String] = ["pen", "partial", "chip", "ricochet"]
 ## The skin colour of a shell result: the pen scale (green pen, yellow partial, grey chip, pale blue ricochet).
 const _RESULT_COLOR: Dictionary = {"pen": "pen", "partial": "partial_high", "chip": "chip", "ricochet": "ricochet"}
+
+
+## The title of the structure [param pred] hits ("Front pillbox II": its name and its step numeral, [method MatchHud.structure_title]), "" for anything else.
+func _structure_title_of(pred: Dictionary) -> String:
+	if not bool(pred.get("hit", false)) or str(pred.get("kind", "")) != "structure":
+		return ""
+	var u := _match.state.unit(int(pred["unit"]))
+	return "" if u == null else MatchHud.structure_title(u.def.name, u.step)
 
 
 ## Rebuilds the readout rows ([member _aim_rows]) and the block width ([member _aim_text_w]) when the result, the percent, the damage or the bounce
@@ -958,6 +969,8 @@ func _draw_reticle(own: TankState) -> void:
 		for i in _aim_rows.size():
 			if _aim_rows[i] != "":
 				_text(Vector2(x, y + row_dy * float(i)), _aim_rows[i], int(sc["text_size"]), _aim_text_color)
+		if _aim_title != "":   # what the shot is on: the structure's name and its step, above the rows
+			_text(Vector2(x, y - row_dy), _aim_title, int(sc["title_size"]), ViewUtil.color(sc["title_color"]))
 		x += _aim_text_w + float(r["text_gap_px"])
 	if not third_person:
 		var m := roundi(clampf(dist, gun.min_range_m, gun.max_range_m) if ground_aimed else dist)   # a ground-aimed shell flies the clamped distance (the colour still shows the clamp)

@@ -57,7 +57,15 @@
     "armour",
     "sight_m",
     "shape",
-    "weapon"
+    "weapon",
+    "scaling"
   ],
-  "note": "Weaker than the HQ AT bunker: hp 500, armour 60, gun pen 55. Guards a depot and switches team with it. ADR 0045 (2026-12-01, game scale): sight_m and the weapon's max_range_m at the tank scale (never beyond a tank's sight, 50 m), ammo.*.pen_mm flat (the old table at 25 m; the table stays as pen_mm_table_ref), all estimated."
+  "note": "Weaker than the HQ AT bunker: hp 500, armour 60, gun pen 55. Guards a depot and switches team with it. ADR 0045 (2026-12-01, game scale): sight_m and the weapon's max_range_m at the tank scale (never beyond a tank's sight, 50 m), ammo.*.pen_mm flat (the old table at 25 m; the table stays as pen_mm_table_ref), all estimated. lanes_03 v2 (2026-12-08): time scaling every 300 s, 4 steps: hp +60 %, damage +30 %, pen +30 % of the base per step (min 20: hp 1700, damage 132, pen 114); see design/proposals/maps/lanes_03v2_pillbox_stats.md.",
+  "scaling": {
+    "step_s": 300,
+    "max_steps": 4,
+    "hp_pct": 60,
+    "damage_pct": 30,
+    "pen_pct": 30
+  }
 }

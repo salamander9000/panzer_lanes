@@ -9,6 +9,7 @@ extends RefCounted
 ## depth 0..1 (0 = dry land, ~0.1 = the shore at the edge of the water obstacle, 1 = deep): the terrain shader draws water from it.
 ## What is painted, in order (`world.json` `map.terrain.splat`):
 ##  1. the `ground` decals by look (`decals`: layer, strength; a `water_depth` marks a ford: shallow water),
+##  1c. (`obstacle_decals`) the obstacles of a look paint a layer under themselves, grown by `grow_m`: the forest floor under a `forest` part,
 ##  2. a muddy bank around every `terrain: water` obstacle (`bank`) and scree at the foot of every `terrain: cliff` (`scree`),
 ##  3. each lane (`lanes[].points`, `width_m` x `road_frac`) as road with a soft dirt margin (`lane`: `soft_m` = the road's own edge softness),
 ##  4. the water depth (`water`).
@@ -23,7 +24,7 @@ extends RefCounted
 ## [method rasterise] changes for the same map and config** (a painting rule, a constant, the pixel layout): every shipped bake is then stale
 ## until `tools/bake_splat.sh` is run (the test `test_every_shipped_bake_is_fresh` says so). `test_baked_splat_equals_a_fresh_rasterise`
 ## compares a bake of a small map with a fresh run and catches a change that forgot the bump.
-const BAKE_VERSION: int = 1
+const BAKE_VERSION: int = 2
 
 ## Layer ids in shader order (index 0 = grass, the remainder). Splat channel k of the seven painted ones is `LAYERS[k + 1]`.
 const LAYERS: PackedStringArray = ["grass", "field", "dirt", "mud", "road", "forest", "village", "rock"]
@@ -91,6 +92,13 @@ static func rasterise(map: MapDef, terrain_cfg: Dictionary) -> TerrainSplat:
 			s._fill_poly(g.poly, LAYERS.find(String(d["layer"])) - 1, float(d["strength"]), d_soft if d_soft >= 0.0 else soft, float(d.get("round_m", 0.0)))
 	if s._track_on:   # 1b. the centre lines of the road decals
 		s._track_decals(ground, decals, track)
+	var odecals: Dictionary = cfg.get("obstacle_decals", {})   # 1c. obstacle looks that paint a layer under themselves (a forest part: the forest floor)
+	if not odecals.is_empty():
+		for ob in map.obstacles:
+			if odecals.has(ob.look):
+				var od: Dictionary = odecals[ob.look]
+				s._fill_poly(grown(ob.poly, float(od.get("grow_m", 0.0))), LAYERS.find(String(od["layer"])) - 1, float(od["strength"]),
+					float(od.get("soft_m", soft)), float(od.get("round_m", 0.0)))
 	var bank: Dictionary = cfg["bank"]   # 2.
 	var scree: Dictionary = cfg["scree"]
 	for w in map.water:
@@ -106,6 +114,20 @@ static func rasterise(map: MapDef, terrain_cfg: Dictionary) -> TerrainSplat:
 		if decals.has(g.look) and (decals[g.look] as Dictionary).has("water_depth"):
 			s._water_poly(g.poly, float(decals[g.look]["water_depth"]), float(water["deep_m"]), float(water["shore_m"]))
 	return s
+
+
+## [param poly] grown by [param g] m on every side (the offset of a convex polygon: every corner moves along its bisector, at most 1 / 0.35 of
+## [param g]). Parts of a forest block that share an edge are grown so their soft rims overlap: no seam of bare grass inside the wood.
+static func grown(poly: ConvexPoly, g: float) -> ConvexPoly:
+	if g <= 0.0:
+		return poly
+	var n := poly.points.size()
+	var pts := PackedVector2Array()
+	for i in n:
+		var n_prev := poly.normals[(i - 1 + n) % n]
+		var n_next := poly.normals[i]
+		pts.append(poly.points[i] + (n_prev + n_next) * (g / maxf(1.0 + n_prev.dot(n_next), 0.35)))
+	return ConvexPoly.from_points(pts)
 
 
 ## This splat as a [TerrainSplatBake] (the key is set by [method TerrainSplatBake.save]).

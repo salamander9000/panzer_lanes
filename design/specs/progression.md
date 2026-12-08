@@ -828,3 +828,39 @@ change is the `remote` flag below. Piece (a) of the match UI redesign; the HUD i
 - **Input while it is open** is in [controls_camera](controls_camera.md#shop-drawer-input-shop-redesign-2026-12-06). Screenshots: `--open-shop=1` at the HQ; with `--player-at=-200,0,0` (lanes_03, 100 m from the HQ) it opens view only.
 - **Not done**: keyboard navigation of the rows (no free keys: 1-6 are the item keys, Tab is taken), the XP bars of the A mockup, a tank thumbnail per row.
 - Tests: `tests/unit/test_shop_drawer.gd` (names, refusal words, deltas, view only, footer, live mode switch, toast), `tests/sim/test_shop.gd` (`remote` flag), `test_upgrade_tree.gd`, `test_shop_view.gd`, `test_shop_items_view.gd`.
+
+### lanes_03 v2 front line and structure scaling (2026-12-08)
+
+Built for the [lanes_03 v2 proposal](../proposals/map_lanes_03_v2.md) (David approved 2026-12-08); numbers are `estimated`
+([stats](../proposals/maps/lanes_03v2_pillbox_stats.md)). Code: [`Depots`](../../sim/units/depots.gd), [`MatchWorld`](../../sim/units/match_world.gd),
+[`Structures`](../../sim/units/structures.gd), [`Shells`](../../sim/combat/shells.gd) `_damage_unit`, [`ShotPreview`](../../sim/combat/shot_preview.gd); data keys in
+[data/README](../../data/README.md#unitsidjson-and-rulesmatchjson-match-core). Tests: `tests/sim/test_front_line.gd`, `tests/sim/test_structure_scaling.gd`,
+`tests/sim/test_unit_hull_clear.gd` (wave vehicles and the 540-obstacle map: the box prefilter of `Collision.unit_hull_clear` equals the SAT, edge and corner cases), `tests/sim/test_bot_front_line.gd` (the bots'
+group siege), `tests/unit/test_forest_view.gd`, `tests/unit/test_front_line_view.gd` (view), `tests/unit/test_match_batch.gd` (the front-line batch metrics: gate kills, unlocks, `locked_ring_s`).
+
+- **Front pillbox** = a map `bunker` objective with `gates: ["<depot id>", ...]` (depots of the **same team**; validator checks the ids, no duplicates, and that `gates` and the label go together on a map). Label `Front pillbox` maps to the unit
+  `front_pillbox` through `rules/match.json structures.labels`; gold is that of a `bunker` (`wave_gold.bunker`).
+- **Depot lock.** `MatchWorld.setup` gives each depot `DepotState.gate_units` (the unit ids of the front pillboxes naming it). Every tick `Depots.step` sets `DepotState.locked` =
+  at least one of them is alive **and belongs to the depot's owner** (`gates_alive` counts them; a depot without gates is never locked; a team that holds the depot again never
+  meets its own gates). While locked the enemy tanks in the ring count as nobody: no capture progress, existing progress decays at `capture_decay_per_s`, the owner's presence changes
+  nothing. A depot unlocks the tick its last gate dies (the shell phase comes first) and then captures as usual (`capture_s` of presence).
+- **Events.** `depot_lock {depot, owner, locked, gates_alive}` at the first tick for a locked depot (none for an unlocked one) and whenever `locked` or `gates_alive` changes.
+  The "capture refused" message is **folded into `capture_progress`**: while an enemy tank stands in a locked ring its `state` is `locked` (sent on the change and every
+  `progress_event_s`, like `capturing`; `tanks` = the blocked tanks) and every `capture_progress` carries `locked` and `gates_alive`. (One throttled stream, no extra event type.)
+  `locked`, `gates_alive`, `lock_reported` and `gate_units` are in the state hash only for a depot that has gates.
+- **Never flips.** `MatchWorld` leaves bunkers with `gates` out of the depot pairing (nearest free same-team bunker within `bunker_max_m`); a capture flips only the paired depot pillbox.
+- **`tank_damage_mult`** (structure unit files, (0, 1], default 1): `Shells._damage_unit` multiplies the base damage by it when `shell.owner >= 0` (a tank's shell: direct hit,
+  deployed howitzer splash), before spread and `Armour.resolve`; wave unit shells (`owner` -1) are unchanged. `ShotPreview._unit_result` mirrors it for a structure target.
+  `BotUnitGun.structure_hit_damage` / `hurts` compare the tank's gun with the plate **without** it (a bot judges whether its gun pens, not how much the structure absorbs; with it the bots
+  would stop firing). Live values: `front_pillbox` 0.5, `at_bunker` 0.75, `pillbox` and `hq` none.
+- **Time scaling** (`scaling {step_s, max_steps, hp_pct, damage_pct, pen_pct}` on a structure unit): `Structures.step` runs in `Match.step` just before `UnitFire`. At every match tick
+  `t > 0` with `t % roundi(step_s x tick_hz) == 0` each **living** structure with scaling and `step < max_steps` takes a step: `step += 1`; `max_hp = roundi(base_hp x (1 + hp_pct/100 x step))`;
+  `hp = roundi(hp x new_max / old_max)` (at least 1); `UnitState.damage_mult = 1 + damage_pct/100 x step`; `UnitState.pen_mult = 1 + pen_pct/100 x step`. Both factors are copied to the
+  structure's shells by `UnitFire` (`ShellState.damage_mult`, new `ShellState.pen_mult`; `Shells._hit_tank` / `_damage_unit` use `gun.pen_of(ammo) x shell.pen_mult`). No rng, no clock; rubble never
+  steps; a flipped depot pillbox keeps its step (it steps on). Event `structure_stepped {unit, objective, team, step, max_hp, hp, damage_mult, pen_mult}`. Hash: `step`, `max_hp`,
+  `pen_mult` of a unit only while `step > 0`, `pen_mult` of a unit shell only while not 1, so a match that never reaches the first step (300 s) hashes as before.
+  Live: `pillbox` 300 s / 4 steps / hp 60 / damage 30 / pen 30 %, `at_bunker` 25 / 15 / 10, `front_pillbox` 15 / 10 / 0, `hq` none (stats table in the proposal).
+- **Map schema**: obstacle `look` `forest` (a `high` convex poly, drawn as woods; the sim treats it as any high obstacle) and the objective key `gates`.
+- **Built on top**: the bots' group siege of the front pillboxes ([ai_and_balance](ai_and_balance.md#match-bots-on-the-front-line-lanes_03-v2-adr-0062-2026-12-08));
+  the HUD / minimap lock display, the structure step numeral and cue, and the forest view ([art_style](art_style.md#forest-blocks-and-trees-at-real-size-2026-12-08)).
+- **Not built**: the first-fall-time balance batch (a `balancer` job; the batch tool reports the front-line metrics).

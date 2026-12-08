@@ -8,6 +8,13 @@ extends RefCounted
 ## paused; with none it falls by `capture_decay_per_s * dt` (to 0). At 1.0 the depot changes owner (`captured`), progress back to 0,
 ## and its bunker, if still alive, joins the new owner. `capture_progress` is sent when the state changes (capturing /
 ## contested / decaying / idle) and every `progress_event_s` while it is capturing or decaying.
+##
+## **Front pillboxes** (lanes_03 v2): a depot with `gate_units` ([member DepotState.gate_units], from the map's `bunker` objectives with `gates`) is
+## **locked** ([member DepotState.locked]) while any of those structures lives and belongs to the depot's owner: the enemy tanks in the ring then count
+## as nobody (no progress; existing progress decays as with no capturer; the owner's tanks change nothing). `depot_lock {depot, owner, locked,
+## gates_alive}` is sent at the first tick for a locked depot and whenever `locked` or `gates_alive` changes. While an enemy tank stands in a locked ring
+## `capture_progress` carries `state: "locked"` (sent on the change and every `progress_event_s`, like a moving state); every `capture_progress` has
+## `locked` and `gates_alive` fields.
 
 ## Progress at or above this counts as complete (float noise from adding `dt / capture_s` 300 times).
 const DONE_EPS: float = 1.0e-9
@@ -17,6 +24,8 @@ const DONE_EPS: float = 1.0e-9
 static func step(state: MatchState, rules: SimRules, events: Array[SimEvent]) -> void:
 	var mr := state.match_rules
 	for d in state.depots:
+		if not d.gate_units.is_empty():
+			_update_lock(state, d, events)
 		var capturers: Array[int] = []
 		var owner_present := false
 		for t in state.tanks:
@@ -27,6 +36,11 @@ static func step(state: MatchState, rules: SimRules, events: Array[SimEvent]) ->
 			else:
 				capturers.append(t.id)
 		var st := DepotState.STATE_IDLE
+		var blocked := d.locked and not capturers.is_empty()
+		var blockers: Array[int] = []
+		if blocked:   # a locked depot: the enemy in the ring counts as nobody (progress decays), reported as "locked"
+			blockers = capturers
+			capturers = []
 		if not capturers.is_empty() and not owner_present:
 			d.progress = minf(d.progress + rules.dt / mr.capture_s, 1.0)
 			st = DepotState.STATE_CAPTURING
@@ -35,15 +49,36 @@ static func step(state: MatchState, rules: SimRules, events: Array[SimEvent]) ->
 		elif d.progress > 0.0:
 			d.progress = maxf(d.progress - mr.capture_decay_per_s * rules.dt, 0.0)
 			st = DepotState.STATE_DECAYING if d.progress > 0.0 else DepotState.STATE_IDLE
+		if blocked:
+			st = DepotState.STATE_LOCKED
 		if d.progress >= 1.0 - DONE_EPS:
 			_flip(state, d, capturers, events)
 			continue
-		var moving := st == DepotState.STATE_CAPTURING or st == DepotState.STATE_DECAYING
+		var moving := st == DepotState.STATE_CAPTURING or st == DepotState.STATE_DECAYING or blocked
 		if st != d.report_state or (moving and state.tick - d.report_tick >= mr.progress_event_ticks):
 			d.report_state = st
 			d.report_tick = state.tick
 			events.append(SimEvent.new(state.tick, &"capture_progress", {"depot": d.id, "owner": d.owner,
-					"team": 1 - d.owner, "progress": d.progress, "state": st, "tanks": capturers}))
+					"team": 1 - d.owner, "progress": d.progress, "state": st, "tanks": blockers if blocked else capturers,
+					"locked": d.locked, "gates_alive": d.gates_alive}))
+
+
+## Recomputes [member DepotState.locked] / [member DepotState.gates_alive] of [param d] and sends `depot_lock` on a change (and once at the first tick).
+static func _update_lock(state: MatchState, d: DepotState, events: Array[SimEvent]) -> void:
+	var alive := 0
+	for id in d.gate_units:
+		var g := state.unit(id)
+		if g != null and g.alive and g.team == d.owner:
+			alive += 1
+	var now := alive > 0
+	if d.lock_reported and now == d.locked and alive == d.gates_alive:
+		return
+	var announce := d.lock_reported or now   # the start: only a locked depot says so
+	d.locked = now
+	d.gates_alive = alive
+	d.lock_reported = true
+	if announce:
+		events.append(SimEvent.new(state.tick, &"depot_lock", {"depot": d.id, "owner": d.owner, "locked": now, "gates_alive": alive}))
 
 
 static func _flip(state: MatchState, d: DepotState, by: Array[int], events: Array[SimEvent]) -> void:

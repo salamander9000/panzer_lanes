@@ -132,7 +132,8 @@ static func setup(state: MatchState, db: DataDB, rules: SimRules, skirmish: bool
 		if obj.kind == &"repair" and obj.team >= 0 and obj.team < 2 and state.heal_point_radii[obj.team] <= 0.0:
 			state.fountain_points[obj.team] = obj.pos
 			state.heal_point_radii[obj.team] = obj.radius_m
-	var bunkers: Array[UnitState] = []
+	var bunkers: Array[UnitState] = []   # the bunkers a depot may take (a front pillbox, `gates`, is never one: it never flips)
+	var gate_units: Dictionary = {}   # depot objective id -> ids of the front pillbox units gating it
 	for obj in state.map.objectives:
 		if obj.kind != &"hq" and obj.kind != &"bunker":
 			continue
@@ -144,7 +145,12 @@ static func setup(state: MatchState, db: DataDB, rules: SimRules, skirmish: bool
 		state.next_unit_id += 1
 		state.units.append(u)
 		state.register_structure(u)
-		if obj.kind == &"bunker":
+		if obj.is_gate():
+			for depot_id in obj.gates:
+				var ids: PackedInt32Array = gate_units.get(depot_id, PackedInt32Array())
+				ids.append(u.id)   # (a packed array is a value: put it back)
+				gate_units[depot_id] = ids
+		elif obj.kind == &"bunker":
 			bunkers.append(u)
 	var taken: Dictionary = {}
 	for obj in state.map.objectives:
@@ -156,6 +162,8 @@ static func setup(state: MatchState, db: DataDB, rules: SimRules, skirmish: bool
 		d.radius_m = obj.radius_m
 		d.map_team = obj.team
 		d.owner = obj.team if depot_start < 0 else depot_start   # depot_start: a test / review aid (MatchSetup)
+		if gate_units.has(obj.id):
+			d.gate_units = gate_units[obj.id]
 		# its bunker: the nearest free bunker of the same team within bunker_max_m (HQ bunkers are too far away)
 		var best: UnitState = null
 		var best_d := mr.bunker_max_m

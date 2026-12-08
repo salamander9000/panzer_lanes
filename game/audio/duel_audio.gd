@@ -69,6 +69,7 @@ func clear() -> void:
 
 ## Cues of this step's events.
 func on_step(events: Array[SimEvent]) -> void:
+	var step_at := Vector2.INF   # structures that stepped up this tick (ADR 0062): one cue, at the one nearest to the own tank
 	for e in events:
 		match e.type:
 			&"shot_fired":
@@ -88,6 +89,12 @@ func on_step(events: Array[SimEvent]) -> void:
 				_play("wall" if reason == "obstacle" else "ground", _pt(e.data))
 			&"tank_destroyed":
 				_play("tank_destroyed", _pt(e.data))
+			&"structure_stepped":
+				var su := _match.state.unit(int(e.data["unit"]))
+				if su != null and (step_at == Vector2.INF or su.pos.distance_to(_match.state.tanks[_own_id].pos) < step_at.distance_to(_match.state.tanks[_own_id].pos)):
+					step_at = su.pos
+	if step_at != Vector2.INF and str(_cfg.get("structure_step_cue", "")) != "":
+		_play(str(_cfg["structure_step_cue"]), step_at)
 	var own := _match.state.tanks[_own_id]
 	# a magazine gun clicks only at a full clip (the magazine reload is over), not between the rounds of a burst
 	var clip_ready := not own.def.gun.is_magazine() or own.mag_left == own.def.gun.mag_rounds

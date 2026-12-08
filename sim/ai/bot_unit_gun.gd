@@ -36,27 +36,54 @@ func _init(profile: BotProfile, match_profile: MatchProfile, rng: RandomNumberGe
 ## Damage one hit of [param me]'s gun would do to the structure [param u] from [param dist] m (the front plate, a square impact: how the sim
 ## resolves a structure hit, [method Shells._structure_hit]); the same `Armour.resolve` the shell uses, no spread.
 func structure_hit_damage(me: TankState, u: UnitState, dist: float, rules: SimRules) -> float:
+	return hit_damage(me, u, rules)
+
+
+## [method structure_hit_damage] without an instance (the team-level [GateSiege] asks it for every tank of the team).
+static func hit_damage(me: TankState, u: UnitState, rules: SimRules) -> float:
 	var gun := me.def.gun
 	var ammo := gun.default_ammo
 	var res := Armour.resolve(gun.pen_of(ammo), u.def.plate_mm("front"), 0.0, 0.0, gun.base_damage(ammo), rules.armour, "front", gun.kind_of(ammo))
 	return float(res["damage"])
 
 
+## [method hurts] without an instance: [param min_frac] = `struct_min_dmg_frac`.
+static func hurts_at(me: TankState, u: UnitState, rules: SimRules, min_frac: float) -> bool:
+	return hit_damage(me, u, rules) >= min_frac * me.def.gun.base_damage(me.def.gun.default_ammo)
+
+
 ## True when a hit of [param me]'s gun on the structure [param u] does at least `struct_min_dmg_frac` of the gun's base damage: a gun that only
-## chips a bunker's plate leaves it alone (and goes for the HQ, which has a thinner one).
+## chips a bunker's plate leaves it alone (and goes for the HQ, which has a thinner one). A structure's `tank_damage_mult` (the front pillbox
+## takes half from tank shells, lanes_03 v2) is **not** applied here on purpose: the question is whether the shell gets through the plate, not
+## how long the kill takes (the sim scales the damage after `Armour.resolve`).
 func hurts(me: TankState, u: UnitState, dist: float, rules: SimRules) -> bool:
-	return structure_hit_damage(me, u, dist, rules) >= _mp.struct_min_dmg_frac * me.def.gun.base_damage(me.def.gun.default_ammo)
+	return hurts_at(me, u, rules, _mp.struct_min_dmg_frac)
 
 
 ## Picks the target (call on think ticks): the best candidate of the team's picture within [param fire_range] m, or none. A bunker or
 ## pillbox the bot's gun cannot hurt ([method hurts]) is no candidate.
-func pick(state: MatchState, me: TankState, cache: BotViewCache, fire_range: float, rules: SimRules) -> void:
+##
+## [param siege] (a [GateSiege] attack, null = none): when that structure is a candidate (in range, in the team's view) it is the target whatever the
+## priority table says, except while an armed enemy wave vehicle is within `gate_threat_m` of the bot (then the nearest such one is: it threatens
+## the bot or blocks the way). Without it the siege would be a shooting match with every wave vehicle that passes.
+func pick(state: MatchState, me: TankState, cache: BotViewCache, fire_range: float, rules: SimRules, siege: UnitState = null) -> void:
 	var best: UnitState = null
 	var best_rank := 1000
 	var best_d := INF
+	var siege_seen := false
+	var threat: UnitState = null
+	var threat_d := INF
 	for u in cache.unit_objects(state, me.team):
 		if not u.is_active():
 			continue
+		if siege != null:
+			if u.id == siege.id:
+				siege_seen = d_in_range(me, u, fire_range)
+			elif not u.is_structure() and u.def.gun != null:
+				var dt := me.pos.distance_to(u.pos)
+				if dt <= _mp.gate_threat_m and dt < threat_d:
+					threat = u
+					threat_d = dt
 		if u.def.kind == UnitDef.KIND_HQ and not Depots.hq_damageable(state, u.team):
 			continue
 		var d := me.pos.distance_to(u.pos)
@@ -71,8 +98,15 @@ func pick(state: MatchState, me: TankState, cache: BotViewCache, fire_range: flo
 			best = u
 			best_rank = rank
 			best_d = d
+	if siege != null and siege_seen:
+		best = threat if threat != null else siege
 	target = best
 	target_id = best.id if best != null else -1
+
+
+## True when the near side of [param u] is within [param fire_range] of [param me].
+static func d_in_range(me: TankState, u: UnitState, fire_range: float) -> bool:
+	return me.pos.distance_to(u.pos) - 0.5 * minf(u.def.length_m, u.def.width_m) <= fire_range
 
 
 ## Aims and (when it may) fires at the target on the command [param cmd]; returns true when the target decided `aim_point`. Call every

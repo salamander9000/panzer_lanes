@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the greybox maps front_01, lanes_01, lanes_02 and skirmish_01 (data/maps/*.json).
+"""Generate the greybox maps front_01, lanes_01, lanes_02, lanes_03 (hosted from lanes_03.py) and skirmish_01 (data/maps/*.json).
 
 Own work, Python 3 stdlib only. The JSONs are GENERATED: edit this file, not them.
 
@@ -11,7 +11,7 @@ Then a set of checks runs and the script exits 1 with every problem listed when 
 After writing into data/maps it bakes the terrain splat of the written maps (tools/bake_splat.sh -> assets/maps/splat/<id>.res; the game
 loads these instead of rasterising at map load): commit them with the maps. `--no-bake` skips it (then run tools/bake_splat.sh yourself).
 
-Usage: python3 tools/maps/gen_maps.py [--out DIR] [--only front_01|lanes_01|lanes_02|skirmish_01] [--no-bake]
+Usage: python3 tools/maps/gen_maps.py [--out DIR] [--only front_01|lanes_01|lanes_02|lanes_03|skirmish_01] [--no-bake]
 """
 
 import argparse
@@ -249,6 +249,7 @@ def mirror_shape(d):
 
 
 class MapBuilder:
+	tree_box = 2.0  # a tree's hit box: a 2 x 2 m axis-aligned square (David 2026-12-08: the 4 x 4 m rotated boxes blocked more than the trunk)
 	tree_gap = 9.0  # least distance (m) between two tree centres; a builder may set a smaller one (lanes_03 copses: 6 m)
 
 	def __init__(self, map_id, name, bmin, bmax, note, team_size=5):
@@ -337,7 +338,7 @@ class MapBuilder:
 		return [i for i in self.items if i.cat == cat]
 
 	def tree_ok(self, x, z, h):
-		poly = box_poly((x, z), (4.0, 4.0), h)
+		poly = box_poly((x, z), (self.tree_box, self.tree_box), 0.0)
 		b0, b1 = self.bounds
 		for px, pz in poly:
 			if px < b0[0] + 4 or px > b1[0] - 4 or pz < b0[1] + 4 or pz > b1[1] - 4:
@@ -362,7 +363,7 @@ class MapBuilder:
 		if not self.tree_ok(x, z, h):
 			self.culled += 1
 			return False
-		self.box(tid, "tree", x, z, 4.0, 4.0, h, height="high", height_m=10.0, tree=True)
+		self.box(tid, "tree", x, z, self.tree_box, self.tree_box, 0.0, height="high", height_m=10.0, tree=True)
 		return True
 
 	def wood(self, prefix, x0, x1, z0, z1, blobs, blob_r, spacing=11.0):
@@ -1047,11 +1048,12 @@ def build_lanes_02():
 
 
 def build_lanes_03():
-	"""lanes_03 (island chain, ADR 0055) is authored in lanes_03.py: a symmetric skeleton plus per-half detail
-	(asymmetric ids), checked by run_checks, the plan checks and the fairness check (b.post_checks)."""
+	"""lanes_03 (ADR 0055 amendment 2026-12-03, v2 layout approved 2026-12-08) is authored in lanes_03.py: a symmetric skeleton (lanes, HQs,
+	bunkers, depots, heal points, front pillboxes) plus per-half detail (asymmetric ids), checked by run_checks, the plan checks, the sight-line
+	checks and the fairness check; it runs them itself (own_checks) and returns problems from post_checks."""
 	sys.modules.setdefault("gen_maps", sys.modules[__name__])  # lanes_03 imports this file: no second copy when run as a script
 	import lanes_03
-	return lanes_03.build()
+	return lanes_03.build_live()
 
 
 BUILDERS = {"front_01": build_front_01, "lanes_01": build_lanes_01, "lanes_02": build_lanes_02,
@@ -1074,7 +1076,7 @@ def main():
 		if args.only and args.only != mid:
 			continue
 		bld, corridors = fn()
-		errs = run_checks(bld, corridors, **CHECK_ARGS.get(mid, {}))
+		errs = [] if getattr(bld, "own_checks", False) else run_checks(bld, corridors, **CHECK_ARGS.get(mid, {}))  # lanes_03 runs them itself (forest parts share edges)
 		if hasattr(bld, "post_checks"):
 			errs += bld.post_checks()
 		m = bld.result()

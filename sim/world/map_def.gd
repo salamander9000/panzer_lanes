@@ -77,6 +77,8 @@ static func from_dict(map_id: String, d: Dictionary, rules: SimRules) -> MapDef:
 		obj.radius_m = float(e["radius_m"])
 		obj.label = e["label"]
 		obj.heal_frac_s = float(e.get("heal_frac_s", 0.0))
+		for g: Variant in e.get("gates", []):
+			obj.gates.append(str(g))
 		m.objectives.append(obj)
 	var names: Array = (d["starts"] as Dictionary).keys()
 	names.sort()

@@ -291,7 +291,7 @@ const _MAP_SCHEMA: Dictionary = {
 }
 
 const _TERRAINS: Array[String] = ["obstacle", "water", "cliff"]
-const _OBSTACLE_LOOKS: String = "house|barn|ruin|wall|hedge|tree|rock|river|bridge_rail|hq|depot|bunker|pillbox|sandbags|tank_traps|supply|repair|observation"
+const _OBSTACLE_LOOKS: String = "house|barn|ruin|wall|hedge|tree|forest|rock|river|bridge_rail|hq|depot|bunker|pillbox|sandbags|tank_traps|supply|repair|observation"
 const _GROUND_LOOKS: String = "road|ford|bridge|field|mud|woods_floor|village"
 const _OBJECTIVE_KINDS: String = "hq|depot|supply|repair|observation|bunker|spawn"
 
@@ -352,6 +352,14 @@ const _VIEW_MINIMAP_SCHEMA: Dictionary = {
 	"unit_px": "pos",   # match mode view keys (progression.md "Match core view")
 	"depot_arc_px": "pos",
 	"destroyed_color": "color",
+	"gate_px?": "pos",   # lanes_03 v2 front line (ADR 0062): the front pillbox marker, its line to the depot, the padlock of a locked depot
+	"gate_outline?": "color",
+	"gate_outline_px?": "nonneg",
+	"gate_line_alpha?": "frac",
+	"gate_line_px?": "pos",
+	"lock_px?": "pos",
+	"lock_color?": "color",
+	"lock_outline?": "color",
 }
 
 const _VIEW_FOG_SCHEMA: Dictionary = {
@@ -542,6 +550,7 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 			"splat": {
 				"px_per_m": "pos", "max_px": "int+", "edge_soft_m": "pos",
 				"decals": "obj",
+				"obstacle_decals?": "obj",   # obstacle look -> the layer painted under it (ADR 0062: the forest floor): _check_world_terrain
 				"lane": {"margin_m": "nonneg", "margin_layer": "str", "margin_strength": "frac", "road_layer": "str", "road_strength": "frac",
 					"road_frac": "pos", "soft_m": "pos"},
 				"bank": {"width_m": "pos", "layer": "str", "strength": "frac"},
@@ -603,6 +612,7 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 			"size_var": "frac",
 			"trunk_segments": "int+",
 			"canopy_segments": "int+",
+			"fixed?": {"height_m": "pos", "trunk_radius_m": "pos", "canopy_radius_m": "pos"},   # greybox size of a tree drawn at a fixed scale (a lone tree, a forest tree)
 		},
 		"objective": {
 			"team_colors": {"0": "color", "1": "color", "neutral": "color"},
@@ -614,6 +624,8 @@ const _VIEW_WORLD_SCHEMA: Dictionary = {
 			"roof_team_mix": "frac",
 			"label_north_frac": "nonneg",
 			"label": {"pixel_size": "pos", "outline_px": "nonneg", "outline_color": "color", "white_mix": "frac"},
+			"lock?": {"color": "color", "outline_color": "color", "width_m": "pos", "dashes": "int+", "dash_frac": "frac", "icon_m": "pos",
+				"icon_dy_frac": "nonneg", "label": "str"},   # a locked depot (ADR 0062): chain ring, padlock, "%s ... %d" label
 		},
 	},
 	"ground": {
@@ -771,6 +783,8 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"clear_color": "color",
 		"text_w_px": "pos",
 		"clear_text_size": "pos",
+		"title_size?": "pos",   # the structure's name and step above the rows (ADR 0062)
+		"title_color?": "color",
 	},
 	"cursor": {
 		"mode": "enum:custom_visible|confined_hidden",
@@ -963,7 +977,9 @@ const _VIEW_HUD_SCHEMA: Dictionary = {
 		"respawn": {"text": "str"},
 		"spawn_protected": {"text": "str"},
 		"unit_bar": {"width_px": "pos", "height_px": "pos", "structure_width_px": "pos", "structure_height_px": "pos", "above_m": "nonneg",
-			"bg": "color", "fill_friendly": "color", "fill_enemy": "color"},
+			"bg": "color", "fill_friendly": "color", "fill_enemy": "color",
+			"step_text_size?": "int+", "step_gap_px?": "nonneg", "step_color?": "color", "step_min_px_per_m?": "nonneg"},
+		"lock?": {"text": "str", "open_text": "str", "repeat_s": "nonneg"},
 		"unit_marker": {"min_px": "pos", "size_px": "pos", "outline_px": "nonneg", "outline_color": "color", "friendly_color": "color",
 			"enemy_color": "color"},
 	},
@@ -1173,6 +1189,7 @@ const _VIEW_EFFECTS_SCHEMA: Dictionary = {
 		"streak_frac": "nonneg",
 		"rise": "nonneg",
 	},
+	"structure_step?": {"flash_radius_m": "pos", "flash_duration_s": "pos", "color": "color"},   # a structure stepped up (ADR 0062)
 	"destroyed": {
 		"explosion_count": "int",
 		"explosion_size_m": "nonneg",
@@ -1379,6 +1396,7 @@ const _VIEW_AUDIO_SCHEMA: Dictionary = {
 			"pitch": "pos",
 		},
 	},
+	"structure_step_cue?": "str",   # a structure stepped up (ADR 0062): this cue, once, at the structure nearest to the own tank
 	"own_hit": {
 		"taken": {
 			"pen": "str",
@@ -1598,9 +1616,23 @@ const _AI_MATCH_BRAIN: Dictionary = {
 	"arty_hunt_roles?": "strs",
 	"arty_hunt_max_s?": "pos",
 	"arty_hunt_arrive_m?": "pos",
+	# the front line (lanes_03 v2, ADR 0062): all optional, all-or-none, `_check_ai_match`; absent = every front pillbox counts as an inner one and the defence of one is off
+	"gate_lane_m?": "nonneg",
+	"gate_defend_window_s?": "nonneg",
+	"gate_defend_range_m?": "pos",
+	"gate_defend_enemy_m?": "pos",
+	"gate_defend_back_m?": "nonneg",
+	"gate_group_min?": "int+",
+	"gate_stage_m?": "pos",
+	"gate_gather_s?": "nonneg",
+	"gate_group_range_m?": "pos",
+	"gate_gather_arrive_m?": "pos",
+	"gate_threat_m?": "nonneg",
 }
 const _AI_MATCH_ARTY_KEYS: Array[String] = ["arty_near_m", "arty_leave_m", "arty_avoid_radius_m", "arty_leave_max_s", "arty_avoid_s", "arty_keep_n",
 		"arty_hunt_roles", "arty_hunt_max_s", "arty_hunt_arrive_m"]
+const _AI_MATCH_GATE_KEYS: Array[String] = ["gate_lane_m", "gate_defend_window_s", "gate_defend_range_m", "gate_defend_enemy_m", "gate_defend_back_m",
+		"gate_group_min", "gate_stage_m", "gate_gather_s", "gate_group_range_m", "gate_gather_arrive_m", "gate_threat_m"]
 const _AI_MATCH_SCHEMA: Dictionary = {
 	"roles_by_slot": "strs",
 	"lane_by_role": "obj",
@@ -2224,6 +2256,17 @@ func _check_world_terrain(m: Dictionary, rel: String) -> void:
 				_err(rel, "map.terrain.splat.decals." + look, "unknown ground look (one of %s)" % _GROUND_LOOKS.replace("|", ", "))
 	else:
 		_err(rel, "map.terrain.splat.decals", "missing required object (one entry per ground look)")
+	var odecals: Variant = (splat as Dictionary).get("obstacle_decals")
+	if odecals is Dictionary:
+		for look: String in odecals:
+			var op := "map.terrain.splat.obstacle_decals." + look
+			if not _OBSTACLE_LOOKS.split("|").has(look):
+				_err(rel, op, "unknown obstacle look (one of %s)" % _OBSTACLE_LOOKS.replace("|", ", "))
+			if not (odecals[look] is Dictionary):
+				_err(rel, op, "expected an object {layer, strength, grow_m?, soft_m?, round_m?}, got %s" % _describe(odecals[look]))
+				continue
+			_check_obj(odecals[look], {"layer": "str", "strength": "frac", "grow_m?": "nonneg", "soft_m?": "nonneg", "round_m?": "nonneg"}, rel, op)
+			_check_painted_layer((odecals[look] as Dictionary).get("layer"), rel, op + ".layer")
 	for key: String in ["lane.margin_layer", "lane.road_layer", "bank.layer", "scree.layer"]:
 		var parts := key.split(".")
 		var node: Variant = (splat as Dictionary).get(parts[0])
@@ -2240,7 +2283,9 @@ const _KIT_RULES: Dictionary = {
 	"house": {"variants": "strs", "ruin": "str", "ruin_share": "frac", "slack": "nonneg"},
 	"barn": {"prop": "str", "narrow": "str", "narrow_aspect": "pos"},
 	"wall": {"low": "str", "low_alt": "str", "alt_share": "frac", "high": "str"},
-	"tree": {"props": "strs", "scale_min": "frac"},
+	"tree": {"props": "strs", "scale_min": "frac", "scale_from?": "enum:obstacle|fixed", "scale_max?": "pos"},
+	"forest": {"props": "strs", "spacing_m": "pos", "jitter_m": "nonneg", "edge_spacing_m": "pos", "edge_inset_m": "nonneg", "edge_band_m": "nonneg",
+			"min_gap_m": "pos", "scale_min": "pos", "scale_max": "pos"},
 	"stretch": {"prop": "str"},
 	"tile": {"prop": "str"},
 }
@@ -2286,6 +2331,7 @@ func _check_world_kit(m: Dictionary, rel: String) -> void:
 				for id: Variant in (rule.get(key) if rule.get(key) is Array else []):
 					if not prop_ids.has(id):
 						_err(rel, "%s.%s" % [lp, key], "unknown kit prop '%s'" % str(id))
+	_check_forest_rule(m, (kit as Dictionary).get("looks"), rel)
 	var deck: Variant = (kit as Dictionary).get("deck")
 	if deck is Dictionary and deck.get("prop") is String and not prop_ids.has(deck["prop"]):
 		_err(rel, "map.kit.deck.prop", "unknown kit prop '%s'" % deck["prop"])
@@ -2308,6 +2354,37 @@ func _check_world_kit(m: Dictionary, rel: String) -> void:
 				for id: Variant in l:
 					if not prop_ids.has(id):
 						_err(rel, "map.kit.clutter.props." + kind, "unknown kit prop '%s'" % str(id))
+
+
+## The tree looks of `map.kit.looks` that draw at the kit's own size (`tree` with `scale_from` `fixed`, `forest`): `scale_min` <= `scale_max`, the forest lattice
+## jitter below half the spacing (so a tree stays in its cell), `min_gap_m` at most 2 m (the view's gap check looks one 2 m cell round the tree), and
+## `map.tree.fixed` (the greybox size) present.
+func _check_forest_rule(m: Dictionary, looks: Variant, rel: String) -> void:
+	if not (looks is Dictionary):
+		return
+	var needs_fixed := false
+	var tree: Variant = (looks as Dictionary).get("tree")
+	if tree is Dictionary and (tree as Dictionary).get("scale_from") == "fixed":
+		needs_fixed = true
+		if not _is_num(tree.get("scale_max")):
+			_err(rel, "map.kit.looks.tree.scale_max", "needed with scale_from fixed")
+		elif _is_num(tree.get("scale_min")) and float(tree["scale_min"]) > float(tree["scale_max"]):
+			_err(rel, "map.kit.looks.tree.scale_max", "must be at least scale_min")
+	var forest: Variant = (looks as Dictionary).get("forest")
+	if forest is Dictionary:
+		needs_fixed = true
+		var f: Dictionary = forest
+		if _is_num(f.get("scale_min")) and _is_num(f.get("scale_max")) and float(f["scale_min"]) > float(f["scale_max"]):
+			_err(rel, "map.kit.looks.forest.scale_max", "must be at least scale_min")
+		if _is_num(f.get("jitter_m")) and _is_num(f.get("spacing_m")) and float(f["jitter_m"]) * 2.0 >= float(f["spacing_m"]):
+			_err(rel, "map.kit.looks.forest.jitter_m", "must be below half of spacing_m")
+		if _is_num(f.get("min_gap_m")) and float(f["min_gap_m"]) > 2.0:
+			_err(rel, "map.kit.looks.forest.min_gap_m", "at most 2 m (the view's gap check looks one 2 m cell round a tree)")
+		if f.get("props") is Array and (f["props"] as Array).is_empty():
+			_err(rel, "map.kit.looks.forest.props", "needs at least one kit prop")
+	var t: Variant = m.get("tree")
+	if needs_fixed and not (t is Dictionary and (t as Dictionary).get("fixed") is Dictionary):
+		_err(rel, "map.tree.fixed", "needed: a tree drawn at a fixed scale has a greybox size (height_m, trunk_radius_m, canopy_radius_m)")
 
 
 func _check_painted_layer(v: Variant, rel: String, path: String) -> void:
@@ -2637,6 +2714,8 @@ func _check_view_references() -> void:
 					for result: Variant in by_result:
 						if not (audio["cues"] as Dictionary).has(by_result[result]):
 							_err("view/audio.json", "own_hit.%s.%s" % [group, result], "unknown cue %s (not in cues)" % str(by_result[result]))
+		if audio.get("structure_step_cue") is String and cues is Dictionary and not (cues as Dictionary).has(audio["structure_step_cue"]):
+			_err("view/audio.json", "structure_step_cue", "unknown cue %s (not in cues)" % str(audio["structure_step_cue"]))
 		var by_caliber: Variant = audio.get("fire_by_caliber_mm")
 		if by_caliber is Dictionary:
 			if (by_caliber as Dictionary).is_empty():
@@ -2902,6 +2981,7 @@ func _check_map(d: Dictionary, rel: String) -> void:
 				if heal_points.has(heal_key):
 					_err(rel, path + ".team", "team %s already has a heal point (objectives[%d]): one team-owned repair objective per team" % [str(int(ob["team"])), int(heal_points[heal_key])])
 				heal_points[heal_key] = i
+		_check_gates(objectives as Array, rel)
 	var starts: Variant = d.get("starts")
 	if starts is Dictionary:
 		if (starts as Dictionary).is_empty():
@@ -3006,7 +3086,7 @@ func _check_lane(l: Dictionary, rel: String, path: String, seen: Dictionary) -> 
 func _check_objective(ob: Dictionary, rel: String, path: String, seen: Dictionary, has_bounds: bool, lo: Vector2,
 		hi: Vector2) -> void:
 	_check_obj(ob, {"id": "str", "kind": "enum:" + _OBJECTIVE_KINDS, "pos": "vec2", "radius_m": "pos", "label": "str",
-			"heal_frac_s?": "nonneg"}, rel, path)
+			"heal_frac_s?": "nonneg", "gates?": "strs"}, rel, path)
 	if ob.get("id") is String:
 		if seen.has(ob["id"]):
 			_err(rel, path + ".id", "duplicate objective id '%s'" % ob["id"])
@@ -3019,8 +3099,42 @@ func _check_objective(ob: Dictionary, rel: String, path: String, seen: Dictionar
 		_err(rel, path + ".heal_frac_s", "only a repair objective heals (kind is '%s')" % str(ob.get("kind")))
 	elif ob.has("heal_frac_s") and ob.get("team") != null:
 		_err(rel, path + ".heal_frac_s", "a team-owned repair objective is a heal point (the fountain rule, ADR 0055): no heal_frac_s; only a neutral yard has one")
+	if ob.has("gates"):
+		if ob.get("kind") != "bunker":
+			_err(rel, path + ".gates", "only a bunker objective can gate depots (kind is '%s')" % str(ob.get("kind")))
+		elif ob.get("team") == null:
+			_err(rel, path + ".gates", "a front pillbox (gates) belongs to a team: team must be 0 or 1")
+		elif ob["gates"] is Array and (ob["gates"] as Array).is_empty():
+			_err(rel, path + ".gates", "needs at least one depot id (or remove the key)")
 	if has_bounds and _is_vec2(ob.get("pos")) and not _in_bounds(ob["pos"], lo, hi):
 		_err(rel, path + ".pos", "objective is outside the map bounds")
+
+
+## `gates` of the bunker objectives (the front pillboxes): every id is a `depot` objective of the same team as the bunker.
+func _check_gates(objectives: Array, rel: String) -> void:
+	var by_id: Dictionary = {}
+	for ob: Variant in objectives:
+		if ob is Dictionary and (ob as Dictionary).get("id") is String:
+			by_id[ob["id"]] = ob
+	for i in objectives.size():
+		var ob: Variant = objectives[i]
+		if not (ob is Dictionary) or not ((ob as Dictionary).get("gates") is Array) or (ob as Dictionary).get("kind") != "bunker" \
+				or (ob as Dictionary).get("team") == null:
+			continue
+		var listed: Dictionary = {}
+		for g: Variant in ob["gates"]:
+			var path := "objectives[%d].gates" % i
+			if g is String and listed.has(g):
+				_err(rel, path, "depot '%s' is listed twice" % g)
+				continue
+			listed[g] = true
+			if not (g is String) or not by_id.has(g):
+				_err(rel, path, "unknown objective id %s" % _describe(g))
+			elif (by_id[g] as Dictionary).get("kind") != "depot":
+				_err(rel, path, "'%s' is a %s, not a depot" % [g, str((by_id[g] as Dictionary).get("kind"))])
+			elif (by_id[g] as Dictionary).get("team") != ob["team"]:
+				_err(rel, path, "depot '%s' belongs to team %s, the front pillbox to team %s: it only gates depots of its own team" % [
+						g, str((by_id[g] as Dictionary).get("team")), str(ob["team"])])
 
 
 func _is_vec2(v: Variant) -> bool:
@@ -4368,6 +4482,12 @@ func _check_ai_match(d: Dictionary, rel: String) -> void:
 				arty_keys += 1
 		if arty_keys > 0 and arty_keys < _AI_MATCH_ARTY_KEYS.size():
 			_err(rel, "brain", "the arty_* keys come all together (%s): %d of %d present" % [", ".join(_AI_MATCH_ARTY_KEYS), arty_keys, _AI_MATCH_ARTY_KEYS.size()])
+		var gate_keys := 0
+		for k in _AI_MATCH_GATE_KEYS:
+			if (brain as Dictionary).has(k):
+				gate_keys += 1
+		if gate_keys > 0 and gate_keys < _AI_MATCH_GATE_KEYS.size():
+			_err(rel, "brain", "the front-line keys come all together (%s): %d of %d present" % [", ".join(_AI_MATCH_GATE_KEYS), gate_keys, _AI_MATCH_GATE_KEYS.size()])
 		var hunt_roles: Variant = (brain as Dictionary).get("arty_hunt_roles")
 		if hunt_roles is Array:
 			for i in (hunt_roles as Array).size():
@@ -4436,6 +4556,10 @@ const _UNIT_SCHEMA: Dictionary = {
 		"deploy_s?": "nonneg",
 	},
 	"historical?": {},
+	"tank_damage_mult?": "pos",   # structures only, <= 1: what a tank's shell does to it (checked in _check_unit)
+	# structures only (lanes_03 v2): every step_s of match time a living structure steps up (max_steps times); per step max hp / damage / pen grow by
+	# that percent of the base value (additive)
+	"scaling?": {"step_s": "pos", "max_steps": "int+", "hp_pct?": "nonneg", "damage_pct?": "nonneg", "pen_pct?": "nonneg"},
 }
 const _MATCH_RULES_SCHEMA: Dictionary = {
 	"first_wave_s": "nonneg",
@@ -4514,6 +4638,15 @@ func _check_unit(d: Dictionary, rel: String) -> void:
 			_err(rel, key, "missing required key (a wave vehicle needs it)")
 	if structure and d.get("weapon") is Dictionary and float((d["weapon"] as Dictionary).get("arc_deg", 360.0)) != 360.0:
 		_err(rel, "weapon.arc_deg", "a structure fires all round (arc_deg 360): its heading is not used")
+	for key in ["tank_damage_mult", "scaling"]:
+		if d.has(key) and not structure:
+			_err(rel, key, "only a structure (bunker / hq) has %s" % key)
+	if _is_num(d.get("tank_damage_mult")) and float(d["tank_damage_mult"]) > 1.0:
+		_err(rel, "tank_damage_mult", "must be in (0, 1] (it only protects a structure), got %s" % str(d["tank_damage_mult"]))
+	if d.get("scaling") is Dictionary and not d.has("weapon"):
+		for key in ["damage_pct", "pen_pct"]:
+			if float((d["scaling"] as Dictionary).get(key, 0.0)) > 0.0:
+				_err(rel, "scaling." + key, "needs a weapon (this structure has none)")
 	if kind == "truck" and d.has("weapon"):
 		_err(rel, "weapon", "a truck is unarmed")
 	if kind == "at_halftrack" and not (d.get("weapon") is Dictionary and float((d["weapon"] as Dictionary).get("deploy_s", 0.0)) > 0.0):
@@ -4782,6 +4915,7 @@ func _check_match_references() -> void:
 			elif str((_units[uid] as Dictionary).get("kind", "")) != str(entry[2]):
 				_err(rel, str(entry[0]), "unit '%s' has kind '%s', needs '%s'" % [uid, str((_units[uid] as Dictionary).get("kind", "")), entry[2]])
 		for map_id: String in _maps:
+			_check_gate_labels((_maps[map_id] as Dictionary).get("objectives", []), (st as Dictionary).get("labels", {}), "maps/%s.json" % map_id)
 			var obstacle_ids: Dictionary = {}
 			for o: Variant in (_maps[map_id] as Dictionary).get("obstacles", []):
 				if o is Dictionary and (o as Dictionary).get("id") is String:
@@ -4794,6 +4928,29 @@ func _check_match_references() -> void:
 				var mapped := (kind == "hq" or kind == "bunker") and (st as Dictionary).has(kind) or labels.has(str(e.get("label", "")))
 				if mapped and e.get("team") != null and not obstacle_ids.has(e["id"]):
 					_err("maps/%s.json" % map_id, "objectives." + str(e["id"]), "structure objective has no obstacle with the same id (its hit box in match mode)")
+
+
+## A front pillbox is a `bunker` objective with `gates` **and** the label of a unit of `rules/match.json structures.labels` (that unit is its def). The two
+## go together on a map: an objective with `gates` needs a label that maps to a unit, and when a label is used with `gates` anywhere on the map, every
+## objective with that label has `gates` (no front pillbox without its gate, no ordinary pillbox wearing the front label).
+func _check_gate_labels(objectives: Variant, labels: Variant, rel: String) -> void:
+	if not (objectives is Array) or not (labels is Dictionary):
+		return
+	var gate_labels: Dictionary = {}
+	for i in (objectives as Array).size():
+		var ob: Variant = objectives[i]
+		if not (ob is Dictionary) or not ((ob as Dictionary).get("gates") is Array):
+			continue
+		var label := str(ob.get("label", ""))
+		if not (labels as Dictionary).has(label):
+			_err(rel, "objectives[%d].gates" % i, "label '%s' maps to no unit (rules/match.json structures.labels): a front pillbox needs its label (%s)" % [
+					label, ", ".join((labels as Dictionary).keys())])
+		else:
+			gate_labels[label] = true
+	for i in (objectives as Array).size():
+		var ob: Variant = objectives[i]
+		if ob is Dictionary and gate_labels.has(str((ob as Dictionary).get("label", ""))) and not ((ob as Dictionary).get("gates") is Array):
+			_err(rel, "objectives[%d]" % i, "label '%s' is a front pillbox label (used with `gates` on this map), but this objective has no `gates`" % ob["label"])
 
 
 # --- match economy: economy.json and items.json (ADR 0036) ----------------------------------------------------------------

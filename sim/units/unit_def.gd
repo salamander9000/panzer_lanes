@@ -39,6 +39,17 @@ var arc_rad: float = TAU
 var traverse_rad_s: float = 0.0
 ## Seconds the unit must stand still before it may fire (AT half-tracks), 0 = none.
 var deploy_s: float = 0.0
+## Structures only: factor on the damage a **tank's** shell does to this structure (`tank_damage_mult` of the unit file, in (0, 1]; 1.0 = none). A
+## unit's shell (a wave vehicle, `owner` -1) is not scaled. Applied in [method Shells._damage_unit] and mirrored in [method ShotPreview._unit_result].
+var tank_damage_mult: float = 1.0
+## Structures only: time scaling (the unit file's `scaling`). Every `scale_every_ticks` ticks of the match (0 = no scaling) a living structure steps up,
+## at most `scale_max_steps` times; per step `max_hp` grows by `scale_hp_pct`, the damage of its shells by `scale_damage_pct` and their penetration by
+## `scale_pen_pct` percent of the **base** value (additive). See [method Structures.step].
+var scale_every_ticks: int = 0
+var scale_max_steps: int = 0
+var scale_hp_pct: float = 0.0
+var scale_damage_pct: float = 0.0
+var scale_pen_pct: float = 0.0
 
 
 static func from_dict(unit_id: String, d: Dictionary, rules: SimRules) -> UnitDef:
@@ -68,12 +79,25 @@ static func from_dict(unit_id: String, d: Dictionary, rules: SimRules) -> UnitDe
 		u.arc_rad = minf(deg_to_rad(float(w["arc_deg"])), TAU)
 		u.traverse_rad_s = deg_to_rad(float(w["traverse_dps"]))
 		u.deploy_s = float(w.get("deploy_s", 0.0))
+	u.tank_damage_mult = float(d.get("tank_damage_mult", 1.0))
+	if d.has("scaling"):
+		var sc: Dictionary = d["scaling"]
+		u.scale_every_ticks = maxi(roundi(float(sc["step_s"]) * float(rules.tick_hz)), 1)
+		u.scale_max_steps = int(sc["max_steps"])
+		u.scale_hp_pct = float(sc.get("hp_pct", 0.0))
+		u.scale_damage_pct = float(sc.get("damage_pct", 0.0))
+		u.scale_pen_pct = float(sc.get("pen_pct", 0.0))
 	return u
 
 
 ## True for a bunker or the HQ (a structure: fixed, hit through the map obstacle of the same id).
 func is_structure() -> bool:
 	return kind == KIND_BUNKER or kind == KIND_HQ
+
+
+## True when the structure scales with match time (`scaling` in its file).
+func has_scaling() -> bool:
+	return scale_every_ticks > 0 and scale_max_steps > 0
 
 
 ## The plate mm of [param face] (`front` / `side` / `rear` / `roof`).

@@ -104,6 +104,29 @@ var arty_keep_n: int = 1
 var arty_hunt_roles: PackedStringArray = PackedStringArray()
 var arty_hunt_max_ticks: int = 0
 var arty_hunt_arrive_m: float = 0.0
+# the front line (lanes_03 v2, optional keys, absent = the "off" values below: every front pillbox counts as inner, no defence of one)
+## A front pillbox within this distance (m) of a lane path is a lane gate (taken first, on the bot's own lane first); farther = an inner gate.
+var gate_lane_m: float = 0.0
+## An own front pillbox that lost hp within this many ticks calls defenders (0 = no defence of front pillboxes).
+var gate_defend_window_ticks: int = 0
+## Bots within this distance (m) of the pillbox defend it, while an enemy tank is within `gate_defend_enemy_m` of it.
+var gate_defend_range_m: float = 0.0
+var gate_defend_enemy_m: float = 0.0
+## Defenders stand this far (m) behind the pillbox, on the side of the own HQ.
+var gate_defend_back_m: float = 0.0
+## The group siege ([GateSiege]); `gate_group_min` 0 = off (no group siege, bots siege alone by the wave rule).
+## Bots whose guns hurt the pillbox needed to start one.
+var gate_group_min: int = 0
+## The staging point lies on the lane at least this far (m) from the pillbox (out of its range).
+var gate_stage_m: float = 0.0
+## The gather lasts at most this many ticks (it ends earlier when every member stands at the staging point).
+var gate_gather_ticks: int = 0
+## Only bots within this distance (m) of the staging point join.
+var gate_group_range_m: float = 0.0
+## A member counts as arrived within this distance (m) of the staging point.
+var gate_gather_arrive_m: float = 0.0
+## While sieging, an armed enemy wave vehicle within this distance (m) is shot before the pillbox.
+var gate_threat_m: float = 0.0
 
 
 ## The profile of [param level] from [param d] (`db.ai("match")`), [param tick_hz] turns seconds into ticks. Invalid (with `errors`) when
@@ -214,6 +237,17 @@ static func from_dict(d: Dictionary, p_level: String, tick_hz: int) -> MatchProf
 		p.arty_hunt_roles.append(str(r))
 	p.arty_hunt_max_ticks = roundi(float(b.get("arty_hunt_max_s", 0.0)) * hz)
 	p.arty_hunt_arrive_m = float(b.get("arty_hunt_arrive_m", 0.0))
+	p.gate_lane_m = float(b.get("gate_lane_m", 0.0))
+	p.gate_defend_window_ticks = roundi(float(b.get("gate_defend_window_s", 0.0)) * hz)
+	p.gate_defend_range_m = float(b.get("gate_defend_range_m", 0.0))
+	p.gate_defend_enemy_m = float(b.get("gate_defend_enemy_m", 0.0))
+	p.gate_defend_back_m = float(b.get("gate_defend_back_m", 0.0))
+	p.gate_group_min = int(b.get("gate_group_min", 0))
+	p.gate_stage_m = float(b.get("gate_stage_m", 0.0))
+	p.gate_gather_ticks = roundi(float(b.get("gate_gather_s", 0.0)) * hz)
+	p.gate_group_range_m = float(b.get("gate_group_range_m", 0.0))
+	p.gate_gather_arrive_m = float(b.get("gate_gather_arrive_m", 0.0))
+	p.gate_threat_m = float(b.get("gate_threat_m", 0.0))
 	p.valid = true
 	return p
 

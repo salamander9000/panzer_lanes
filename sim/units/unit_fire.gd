@@ -65,6 +65,7 @@ static func _fire(state: MatchState, rules: SimRules, events: Array[SimEvent], u
 	shell.gun = gun
 	shell.ignore_obstacle = u.objective_id
 	shell.damage_mult = u.damage_mult
+	shell.pen_mult = u.pen_mult
 	shell.pos = muzzle
 	shell.prev_pos = muzzle
 	shell.origin = muzzle

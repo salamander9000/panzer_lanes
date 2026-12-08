@@ -19,6 +19,7 @@ var _units: UnitViews = null
 var _font: Font = ThemeDB.fallback_font
 var _hud_cfg: Dictionary = {}
 var _last_immune_tick: int = -1000000
+var _last_lock_tick: int = -1000000
 var _strip: TopStrip = TopStrip.new()
 var _super_lanes: Dictionary = {}   # lane -> whether the own side's last wave there was a super wave (toast on a change)
 
@@ -59,6 +60,7 @@ func bind(p_match: Match, own_id: int, cam: CameraRig, sight: SightView, units: 
 	_sight = sight
 	_units = units
 	_last_immune_tick = -1000000
+	_last_lock_tick = -1000000
 	_super_lanes.clear()
 	_strip.bind(p_match, own_id)
 	visible = p_match.state.match_mode
@@ -72,7 +74,9 @@ func unbind() -> void:
 	visible = false
 
 
-## The `hq_immune` hint: a shell of the player's own tank hit an HQ that cannot be damaged yet.
+## The `hq_immune` hint: a shell of the player's own tank hit an HQ that cannot be damaged yet. The lock hints (ADR 0062, `match.lock`): the own tank
+## stands in the ring of a locked enemy depot (`capture_progress` state `locked` names it among the blockers: "Depot locked: destroy the front
+## pillboxes (2 left)", at most every `repeat_s`), and the last gate of a depot the own side attacks fell (`depot_lock` unlocked).
 func on_step(events: Array[SimEvent]) -> void:
 	if _match == null:
 		return
@@ -84,6 +88,13 @@ func on_step(events: Array[SimEvent]) -> void:
 				_super_lanes[lane] = sup
 				var key := "text" if sup else "end_text"
 				toast_requested.emit(str(_cfg["super"][key]) % str(_match.state.map.lanes[lane].name))
+		if e.type == &"capture_progress" and str(e.data["state"]) == "locked" and (e.data["tanks"] as Array).has(_own_id):
+			var lock: Dictionary = _cfg["lock"]
+			if _match.state.tick - _last_lock_tick >= roundi(float(lock["repeat_s"]) * float(_match.rules.tick_hz)):
+				_last_lock_tick = _match.state.tick
+				toast_requested.emit(lock_text(str(lock["text"]), int(e.data["gates_alive"])))
+		elif e.type == &"depot_lock" and not bool(e.data["locked"]) and int(e.data["owner"]) != _match.state.tanks[_own_id].team:
+			toast_requested.emit(str((_cfg["lock"] as Dictionary)["open_text"]) % depot_label(str(e.data["depot"])))
 		if e.type == &"hq_immune" and int(e.data["owner"]) == _own_id and _match.state.tick - _last_immune_tick >= 60:
 			_last_immune_tick = _match.state.tick
 			toast_requested.emit(str(_cfg["hq_immune_text"]))
@@ -128,6 +139,27 @@ static func depot_label(depot_id: String) -> String:
 	return depot_id.trim_prefix("depot_").to_upper()
 
 
+## The "depot locked" hint with [param gates_alive] front pillboxes left (`match.lock.text`, one `%d`).
+static func lock_text(fmt: String, gates_alive: int) -> String:
+	return fmt % maxi(gates_alive, 0)
+
+
+## The roman numeral of structure step [param step] (1..): "I", "II", "III", "IV", ... ("" for 0: the structure has not stepped up yet).
+static func step_numeral(step: int) -> String:
+	var out := ""
+	var rest := maxi(step, 0)
+	for pair: Array in [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]:
+		while rest >= int(pair[0]):
+			out += str(pair[1])
+			rest -= int(pair[0])
+	return out
+
+
+## The title of a structure for the plate and the aim readout: its name and its step numeral ("Front pillbox II"); the plain name while step 0.
+static func structure_title(u_name: String, step: int) -> String:
+	return u_name if step <= 0 else "%s %s" % [u_name, step_numeral(step)]
+
+
 # --- drawing ----------------------------------------------------------------------------------------------------------
 
 func _team_color(team: int) -> Color:
@@ -157,14 +189,24 @@ func _ground_of(u: UnitState) -> Vector2:
 	return u.pos
 
 
-## HP bars over the damaged, living wave vehicles and structures the team sees (an own unit always).
+## True when the plate of [param u] is drawn: it is damaged, or it is a structure that stepped up (`unit_bar.step_min_px_per_m`: only while the
+## camera is close enough, so a far zoom is not covered in numerals) and [param px_per_m] is at least that.
+static func plate_wanted(u: UnitState, step_min_px_per_m: float, px_per_m: float) -> bool:
+	return u.hp < u.max_hp or (u.is_structure() and u.step > 0 and px_per_m >= step_min_px_per_m)
+
+
+## HP bars over the damaged, living wave vehicles and structures the team sees (an own unit always); a structure that stepped up (ADR 0062) wears its
+## step as a roman numeral right of the bar (the bar is the new, bigger max hp).
 func _draw_unit_bars() -> void:
 	var c: Dictionary = _cfg["unit_bar"]
 	var own_team := _match.state.tanks[_own_id].team
 	for u in _match.state.units:
-		if not u.is_active() or u.hp >= u.max_hp or not _sight.unit_shown(u):
+		if not u.is_active() or not _sight.unit_shown(u):
 			continue
 		var g := _ground_of(u)
+		var px := _cam.px_per_m(g) if u.is_structure() and u.step > 0 and u.hp >= u.max_hp else 0.0   # only an undamaged stepped structure needs the zoom
+		if not plate_wanted(u, float(c["step_min_px_per_m"]), px):
+			continue
 		var s := _cam.screen_of(ViewUtil.v3(g, u.def.height_m + float(c["above_m"])))
 		if s == Vector2.INF:
 			continue
@@ -174,6 +216,23 @@ func _draw_unit_bars() -> void:
 		draw_rect(Rect2(s.x - w * 0.5 - 1.0, s.y - 1.0, w + 2.0, h + 2.0), ViewUtil.color(c["bg"]))
 		var col := ViewUtil.color(c["fill_friendly" if u.team == own_team else "fill_enemy"])
 		draw_rect(Rect2(s.x - w * 0.5, s.y, w * clampf(float(u.hp) / float(u.max_hp), 0.0, 1.0), h), col)
+		if structure and u.step > 0:
+			_draw_step_plate(Vector2(s.x + w * 0.5 + float(c["step_gap_px"]), s.y + h * 0.5), step_numeral(u.step), c)
+
+
+## The step numeral of a structure on a small framed dark plate whose left edge middle is [param at] (`unit_bar.step_*`): a plate (at least as wide as it is
+## tall) so an "I" cannot pass for a tick or an end cap of the bar.
+func _draw_step_plate(at: Vector2, numeral: String, c: Dictionary) -> void:
+	var fs := int(c["step_text_size"])
+	var pad := float(c.get("step_pad_px", 5.0))
+	var tw := _font.get_string_size(numeral, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs).x
+	var ph := float(fs) + pad
+	var pw := maxf(tw + 2.0 * pad, ph + 4.0)
+	var rect := Rect2(at.x, at.y - ph * 0.5, pw, ph)
+	var col := ViewUtil.color(c["step_color"])
+	draw_rect(rect, ViewUtil.color(c.get("step_plate_bg", [0.04, 0.04, 0.04, 0.88])))
+	draw_rect(rect, col, false, float(c.get("step_frame_px", 1.5)))
+	_text(Vector2(rect.position.x, rect.position.y + ph * 0.5 + float(fs) * 0.36), numeral, fs, col, HORIZONTAL_ALIGNMENT_CENTER, pw)
 
 
 ## Team squares over wave vehicles whose hull is shorter than `unit_marker.min_px` on screen (zoomed out).

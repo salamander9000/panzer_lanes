@@ -135,11 +135,33 @@ func test_tally_splash_credits_the_owner_seat() -> void:
 	assert_eq(seats[1]["damage_dealt"], 0)
 
 
+func test_front_line_metrics_summarise() -> void:
+	var r := MatchBatch.run_one(_db, _opts(), 0)   # lanes_01: no front pillboxes
+	assert_eq(r["gate_kills"], [])
+	assert_eq(r["first_gate_kill_s"], null)
+	assert_eq(r["locked_ring_s"], 0.0)
+	var a := r.duplicate(true)
+	a["gate_kills"] = [[300.0, "pillbox_front_e_n_lane", "depot_e_n", 1, 4], [340.5, "pillbox_front_e_n_inner", "depot_e_n", 1, -1]]
+	a["first_gate_kill_s"] = 300.0
+	a["unlocks"] = [[340.5, "depot_e_n"]]
+	a["locked_ring_s"] = 8.0
+	a["siege"] = [{"started": 2, "gather_timeouts": 1, "attacks": 2}, {"started": 0, "gather_timeouts": 0, "attacks": 0}]
+	var b := r.duplicate(true)   # a run without any gate kill
+	var s := MatchBatch.summarise([a, b] as Array[Dictionary])
+	assert_eq(s["gate_kills_per_run"], 1.0)
+	assert_eq(s["unlocks_per_run"], 0.5)
+	assert_eq(s["locked_ring_s_per_run"], 4.0)
+	assert_eq(s["first_gate_kill_s"]["n"], 1, "only the run with a kill counts")
+	assert_eq(s["siege_counts"]["started"], 2)
+	var text := "\n".join(MatchBatch.summary_lines(s))
+	assert_true(text.contains("front line (lanes_03 v2): first front pillbox kill s"), text)
+
+
 func test_run_line_has_the_keys_and_is_consistent() -> void:
 	var r := MatchBatch.run_one(_db, _opts(), 0)
 	for key: String in ["run", "seed", "map", "bots", "roster", "swapped", "a_team", "sides", "levels", "abilities", "minutes", "outcome",
 			"winner_team", "winner_side", "end_reason", "length_s", "ticks", "hq_hp_by_min", "hq_destroyed_s", "captures", "first_capture_s",
-			"depot_hold_s", "gold_lead_8min", "seats", "teams"]:
+			"depot_hold_s", "gold_lead_8min", "seats", "teams", "gate_kills", "first_gate_kill_s", "unlocks", "locked_ring_s", "siege"]:
 		assert_true(r.has(key), "key %s" % key)
 	assert_eq(r["bots"], "2v2")
 	assert_eq(r["seed"], 3)

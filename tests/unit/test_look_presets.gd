@@ -185,8 +185,22 @@ func _old_world() -> Dictionary:
 	return _json(OLD_WORLD)
 
 
+## The live world.json without what the lanes_03 v2 view added (ADR 0062: forest woods, trees at a fixed scale, the forest floor, the lock look): it is
+## not part of the cliffs / ground looks these checks are about, so it is cut out like the fix-round tweaks.
 func _new_world() -> Dictionary:
-	return _json("res://data/view/world.json")
+	var w := _json("res://data/view/world.json")
+	var m := w["map"] as Dictionary
+	(m["kit"]["looks"] as Dictionary).erase("forest")
+	(m["kit"]["looks"]["tree"] as Dictionary).erase("scale_from")
+	(m["kit"]["looks"]["tree"] as Dictionary).erase("scale_max")
+	(m["cliff"] as Dictionary).erase("corner_round_m")   # ADR 0062 round 2: the sharp ends of the outcrops are rounded (not a look preset)
+	(m["cliff"] as Dictionary).erase("corner_round_min_turn_deg")
+	(m["tree"] as Dictionary).erase("fixed")
+	(m["terrain"]["splat"] as Dictionary).erase("obstacle_decals")
+	(m["objective"] as Dictionary).erase("lock")
+	m["objective"]["kinds"]["bunker"]["font_size"] = 22.0   # round 2: the pillbox names are bigger (34) and fully opaque
+	m["objective"]["kinds"]["bunker"]["label_alpha"] = 0.8
+	return w
 
 
 ## [param world] without the `cliff_note` documentation string.

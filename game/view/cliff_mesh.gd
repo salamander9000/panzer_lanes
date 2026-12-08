@@ -335,15 +335,18 @@ static func _add_cliff(ob: ObstacleDef, cfg: Dictionary, verts: PackedVector3Arr
 	for i in n:
 		var a := poly.points[i]
 		var b := poly.points[(i + 1) % n]
-		var cols := maxi(int(ceil(a.distance_to(b) / float(cfg["segment_m"]))), 1)
+		var elen := a.distance_to(b)
+		var ts := column_ts(poly, i, cfg)   # the column positions along the edge, 0..1 (finer at a rounded corner)
+		var cols := ts.size() - 1
 		var pts: Array[Vector2] = []
 		var dirs: Array[Vector2] = []
 		var drops := PackedFloat32Array()   # the rim erosion minus the dome of each column (at the final top position)
 		var tys := PackedFloat32Array()   # the height of the top of the wall of each column, before the shoulder
 		var thicks := PackedFloat32Array()   # the local thickness of the island at each column (inset_local_cap)
+		var rounds := PackedFloat32Array()   # the extra inset of the rounded corners at each column
 		for c in cols + 1:
-			var p := a.lerp(b, float(c) / float(cols))
-			var dir := column_dir(poly, cfg, i, float(c) / float(cols))
+			var p := a.lerp(b, ts[c])
+			var dir := column_dir(poly, cfg, i, ts[c])
 			if c == 0:
 				dir = corner_dir[i]
 			elif c == cols:
@@ -353,7 +356,9 @@ static func _add_cliff(ob: ObstacleDef, cfg: Dictionary, verts: PackedVector3Arr
 			var h_top := h - (tops[nt - 2] if nt > 1 else 0.0)
 			var thick := local_thickness(poly, p, dir) if _f(cfg, "inset_local_cap", 0.0) > 0.0 else -1.0
 			thicks.append(thick)
-			var q_top := p + dir * _clip_inset(poly, i, p, dir, _total_inset(p, h, h_top, h_top, nt - 1, 1.3 * rho, ob, cfg, noise, tops), cfg, thick)
+			var rnd := corner_round(poly, i, ts[c] * elen, elen, cfg)   # the rounded corner: extra inset on the columns near a sharp corner
+			rounds.append(rnd)
+			var q_top := p + dir * _clip_inset(poly, i, p, dir, _total_inset(p, h, h_top, h_top, nt - 1, 1.3 * rho + rnd, ob, cfg, noise, tops), cfg, thick)
 			drops.append(rim_drop(ob, cfg, noise, q_top, _depth(poly, q_top)) - top_shape(ob, cfg, q_top))
 			tys.append(h + bump * top_noise(noise, p) - drops[c])
 		var outward := Vector3(poly.normals[i].x, 0.0, poly.normals[i].y)
@@ -372,7 +377,7 @@ static func _add_cliff(ob: ObstacleDef, cfg: Dictionary, verts: PackedVector3Arr
 				for c in cols + 1:
 					var p := pts[c]
 					var q := p + dirs[c] * _clip_inset(poly, i, p, dirs[c], _total_inset(p, float(rd["nom"]), float(rd["loc"]), float(rd["hh"]),
-						int(rd["tier"]), float(rd["extra"]), ob, cfg, noise, tops), cfg, thicks[c])
+						int(rd["tier"]), float(rd["extra"]) + rounds[c], ob, cfg, noise, tops), cfg, thicks[c])
 					var yy: float
 					var top_here: float
 					if int(rd["tier"]) == nt - 1:   # the top tier: eroded rim, uneven top, rounded shoulder
@@ -408,7 +413,7 @@ static func _add_cliff(ob: ObstacleDef, cfg: Dictionary, verts: PackedVector3Arr
 	if _f(cfg, "corner_smooth_deg", 0.0) > 0.0:   # the polygon corners are separate vertices: weld the normals where the wall bends only a little
 		for i in n:
 			var j := (i + 1) % n
-			if poly.normals[i].dot(poly.normals[j]) < smooth_cos:
+			if poly.normals[i].dot(poly.normals[j]) < smooth_cos and corner_round(poly, i, elen_of(poly, i), elen_of(poly, i), cfg) <= 0.0:
 				continue
 			for k in lasts[i].size():
 				var nn := (normals[lasts[i][k]] + normals[firsts[j][k]]).normalized()
@@ -423,6 +428,68 @@ static func _add_cliff(ob: ObstacleDef, cfg: Dictionary, verts: PackedVector3Arr
 			normals[top_base + j] = nn
 		for k in rim_end:
 			normals[k] = (normals[k] + Vector3.UP).normalized()
+
+
+static func elen_of(poly: ConvexPoly, edge: int) -> float:
+	return poly.points[edge].distance_to(poly.points[(edge + 1) % poly.points.size()])
+
+
+## The columns along polygon edge [param edge] as fractions 0..1: every `segment_m` (as ever), and at a sharp corner (`corner_round_m` > 0, a turn of more than
+## `corner_round_min_turn_deg`) five columns over the rounded part so the round has a shape.
+static func column_ts(poly: ConvexPoly, edge: int, cfg: Dictionary) -> PackedFloat32Array:
+	var len := elen_of(poly, edge)
+	var uni := maxi(int(ceil(len / float(cfg["segment_m"]))), 1)
+	var t0 := corner_tangent(poly, edge, true, cfg)
+	var t1 := corner_tangent(poly, edge, false, cfg)
+	var out := PackedFloat32Array()
+	out.append(0.0)
+	if t0 > 0.0:
+		for k in range(1, 5):
+			out.append(t0 * float(k) / 4.0 / len)
+	for c in range(1, uni):
+		var f := float(c) / float(uni)
+		if (t0 > 0.0 and f * len < t0 + 0.4) or (t1 > 0.0 and (1.0 - f) * len < t1 + 0.4):
+			continue
+		out.append(f)
+	if t1 > 0.0:
+		for k in range(4, 0, -1):
+			out.append(1.0 - t1 * float(k) / 4.0 / len)
+	out.append(1.0)
+	return out
+
+
+## The tangent length (m) of the rounding of the corner at the start ([param start]) or the end of polygon edge [param edge]: `corner_round_m` x tan(turn / 2),
+## at most 0.45 of the edge; 0 when the corner turns less than `corner_round_min_turn_deg` or the key is 0.
+static func corner_tangent(poly: ConvexPoly, edge: int, start: bool, cfg: Dictionary) -> float:
+	var rf := _f(cfg, "corner_round_m", 0.0)
+	if rf <= 0.0:
+		return 0.0
+	var n := poly.points.size()
+	var next := (edge + 1) % n
+	var turn := acos(clampf(poly.normals[(edge + n - 1) % n if start else edge].dot(poly.normals[edge if start else next]), -1.0, 1.0))
+	if turn < deg_to_rad(_f(cfg, "corner_round_min_turn_deg", 40.0)) or turn > deg_to_rad(170.0):
+		return 0.0
+	return minf(rf * tan(turn * 0.5), 0.45 * elen_of(poly, edge))
+
+
+## The extra inset (m) of the column [param s] m along polygon edge [param edge] (of length [param len]) from the rounding of its two corners: the fillet curve
+## `R - sqrt(R^2 - (T - d)^2)` d m from a corner (tangent length T, radius R = T / tan(turn / 2)); at the corner vertex itself (d = 0) the bisector offset
+## `R / cos(turn / 2) - R`. Inward only. 0 without `corner_round_m`.
+static func corner_round(poly: ConvexPoly, edge: int, s: float, len: float, cfg: Dictionary) -> float:
+	var best := 0.0
+	for start in [true, false]:
+		var t := corner_tangent(poly, edge, start, cfg)
+		if t <= 0.0:
+			continue
+		var n := poly.points.size()
+		var turn := acos(clampf(poly.normals[(edge + n - 1) % n if start else edge].dot(poly.normals[edge if start else (edge + 1) % n]), -1.0, 1.0))
+		var r := t / tan(turn * 0.5)
+		var d := s if start else len - s
+		if d <= 1.0e-4:
+			best = maxf(best, r / cos(turn * 0.5) - r)
+		elif d < t:
+			best = maxf(best, r - sqrt(maxf(r * r - (t - d) * (t - d), 0.0)))
+	return best
 
 
 const _SHOULDER_ANGLES: Array[float] = [0.5236, 1.0472, 1.5708]

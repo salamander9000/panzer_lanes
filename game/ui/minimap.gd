@@ -177,6 +177,8 @@ func _draw_static() -> void:
 		if ob.look == "tree":
 			var at := to_px(ob.poly.centroid)
 			c.draw_rect(Rect2(at - Vector2(wood_px, wood_px) * 0.5, Vector2(wood_px, wood_px)), _col("wood"))
+		elif ob.look == "forest":   # a part of a forest block: its polygon in the wood colour (the parts of a block share edges)
+			c.draw_colored_polygon(_poly_px(ob.poly), _col("wood"))
 		elif ob.terrain == &"cliff":
 			c.draw_colored_polygon(_poly_px(ob.poly), _col("cliff"))
 		elif ob.high:
@@ -263,12 +265,21 @@ func _draw_match() -> void:
 			var fc := _team_color(team)
 			_dynamic.draw_arc(to_px(centre), Depots.fountain_radius(state, team) * px_per_m, 0.0, TAU, int(_cfg["ring_segments"]) * 2,
 				Color(fc.r, fc.g, fc.b, float(_cfg["fountain_alpha"])), float(_cfg["fountain_px"]), true)
+	var gates: Dictionary = {}   # unit id of a front pillbox -> true (ADR 0062: it gates a depot)
 	for d in state.depots:
 		var at := to_px(d.pos)
 		_dynamic.draw_circle(at, r, _team_color(d.owner))
 		if d.progress > 0.0:
 			_dynamic.draw_arc(at, r + float(_cfg["depot_arc_px"]), -PI * 0.5, -PI * 0.5 + TAU * d.progress, 24, _team_color(1 - d.owner),
 				float(_cfg["depot_arc_px"]), true)
+		for g in d.gate_units:
+			gates[g] = true
+			var gu := state.unit(g)
+			if d.locked and gu != null and gu.alive:   # a thin line from the gate to the depot it holds shut
+				var lc := _team_color(d.owner)
+				_dynamic.draw_line(to_px(gu.pos), at, Color(lc.r, lc.g, lc.b, float(_cfg["gate_line_alpha"])), float(_cfg["gate_line_px"]), true)
+		if d.locked:
+			_draw_padlock(at + Vector2(0.0, -r - float(_cfg["lock_px"]) * 1.4))
 	var unit_px := float(_cfg["unit_px"])
 	for u in state.units:
 		if u.is_structure():
@@ -276,6 +287,9 @@ func _draw_match() -> void:
 				var at := to_px(u.pos)
 				var b := float(_cfg["bunker_px"]) if u.def.kind != UnitDef.KIND_HQ else r
 				var col := _team_color(u.team) if u.alive else ViewUtil.color(_cfg["destroyed_color"])
+				if gates.has(u.id) and u.alive:   # a front pillbox: bigger, with a light outline
+					b = float(_cfg["gate_px"])
+					_dynamic.draw_rect(Rect2(at - Vector2(b, b) * 0.5, Vector2(b, b)).grow(float(_cfg["gate_outline_px"])), ViewUtil.color(_cfg["gate_outline"]))
 				_dynamic.draw_rect(Rect2(at - Vector2(b, b) * 0.5, Vector2(b, b)), col)
 			continue
 		if not u.is_active() or not _sight.unit_shown(u):
@@ -288,6 +302,18 @@ func _draw_match() -> void:
 			_dynamic.draw_rect(rect, col)
 			continue
 		_dynamic.draw_rect(Rect2(to_px(u.pos) - Vector2(unit_px, unit_px) * 0.5, Vector2(unit_px, unit_px)), col)
+
+
+## A small padlock (a light body and a shackle arc over it, dark outline) centred on [param at]: the depot is locked (its front pillboxes stand).
+func _draw_padlock(at: Vector2) -> void:
+	var k := float(_cfg["lock_px"])
+	var body := Rect2(at + Vector2(-k, -k * 0.2), Vector2(k * 2.0, k * 1.4))
+	var col := ViewUtil.color(_cfg["lock_color"])
+	var dark := ViewUtil.color(_cfg["lock_outline"])
+	_dynamic.draw_arc(at + Vector2(0.0, -k * 0.2), k * 0.6, PI, TAU, 10, dark, 3.0, true)
+	_dynamic.draw_rect(body.grow(1.0), dark)
+	_dynamic.draw_arc(at + Vector2(0.0, -k * 0.2), k * 0.6, PI, TAU, 10, col, 1.5, true)
+	_dynamic.draw_rect(body, col)
 
 
 ## Lanes whose next wave of a team would be a super wave ([method Waves.super_lane]): the lane line over-drawn in that team's colour,

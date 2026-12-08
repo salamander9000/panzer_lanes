@@ -61,12 +61,12 @@ func test_the_real_files_validate_and_load_typed() -> void:
 	assert_eq(_check(), PackedStringArray())
 	var db := DataDB.new()
 	assert_eq(db.load_dir("res://data"), PackedStringArray())
-	assert_eq(db.unit_ids().size(), 11)
+	assert_eq(db.unit_ids().size(), 12)
 	assert_true(db.has_unit("sdkfz251_22"))
 	assert_eq(db.unit("nope"), {})
 	var rules := SimRules.from_dicts(db.rules("sim"), db.rules("armour"))
 	var mr := MatchRules.from_dict(db.rules("match"), rules.tick_hz)
-	assert_eq(mr.unit_ids().size(), 11)
+	assert_eq(mr.unit_ids().size(), 12)
 	for id in mr.unit_ids():
 		var def := UnitDef.from_dict(id, db.unit(id), rules)
 		assert_eq(def.id, id)
@@ -83,6 +83,21 @@ func test_the_real_files_validate_and_load_typed() -> void:
 	assert_eq(mr.structure_def_id("bunker", "Pillbox"), "pillbox")
 	assert_eq(mr.structure_def_id("bunker", "AT bunker"), "at_bunker")
 	assert_eq(mr.structure_def_id("depot", "Depot"), "")
+	# lanes_03 v2: the front pillbox, tank_damage_mult and scaling are read from the unit files
+	assert_eq(mr.structure_def_id("bunker", "Front pillbox"), "front_pillbox")
+	var fp := UnitDef.from_dict("front_pillbox", db.unit("front_pillbox"), rules)
+	assert_eq(fp.kind, UnitDef.KIND_BUNKER)
+	assert_eq(fp.max_hp, 600)
+	assert_almost_eq(fp.tank_damage_mult, 0.5, 0.0001)
+	assert_eq(fp.scale_every_ticks, roundi(300.0 * float(rules.tick_hz)))
+	assert_eq(fp.scale_max_steps, 4)
+	assert_true(fp.has_scaling())
+	assert_almost_eq(fp.scale_hp_pct, 15.0, 0.0001)
+	assert_almost_eq(fp.scale_pen_pct, 0.0, 0.0001)
+	assert_almost_eq(UnitDef.from_dict("at_bunker", db.unit("at_bunker"), rules).tank_damage_mult, 0.75, 0.0001)
+	assert_almost_eq(UnitDef.from_dict("pillbox", db.unit("pillbox"), rules).scale_hp_pct, 60.0, 0.0001)
+	assert_false(UnitDef.from_dict("hq", db.unit("hq"), rules).has_scaling(), "the HQ does not scale")
+	assert_almost_eq(UnitDef.from_dict("hq", db.unit("hq"), rules).tank_damage_mult, 1.0, 0.0)
 
 
 func test_a_wave_vehicle_needs_side_speed_and_turn() -> void:

@@ -15,7 +15,7 @@ extends RefCounted
 ## levels [level of team 0, 1], abilities, minutes, outcome` (`win` / `draw` = both HQs fell in the same tick / `timeout`), `winner_team`
 ## (-1 none), `winner_side`, `end_reason` (`hq_destroyed` / `timeout`), `length_s`, `ticks`, `hq_hp_by_min` (per team, HP at every whole minute),
 ## `waves` / `range` (the options, ADR 0045), `first_shot_s` (the first shot of any tank), `first_tank_hit_s` (the first hit of a tank on an enemy tank), `first_unit_hit_s`
-## (the first hit of a tank on a wave vehicle; all null = none), `hq_destroyed_s` (per team, null = stood), `captures` (`[[s, depot, team], ...]`), `first_capture_s`, `depot_hold_s` (per team, summed over depots),
+## (the first hit of a tank on a wave vehicle; all null = none), `hq_destroyed_s` (per team, null = stood), `captures` (`[[s, depot, team], ...]`), `first_capture_s`, `gate_kills` (`[[s, pillbox objective id, depot id, team of the pillbox, killer tank or -1], ...]`, the front pillboxes of lanes_03 v2), `first_gate_kill_s`, `unlocks` (`[[s, depot id], ...]`: the depot's last front pillbox fell), `locked_ring_s` (enemy tank-seconds inside the ring of a locked depot), `siege` (per team `{started, gather_timeouts, attacks}` of the group siege, [GateSiege]), `depot_hold_s` (per team, summed over depots),
 ## `gold_lead_8min` (team 0's gold earned minus team 1's at minute 8, null when the match ended before), `seats` and `teams` (see below).
 ## Per seat (index = seat = tank id): `team, side, role, lane, tank_start, tank_end, tier_end, crew_level, earned_by_min` (gold earned so far at every
 ## whole minute: gold now + gold spent so far - start gold; passive income is silent, so earned = total beyond the `gold` events), `earned_end,
@@ -48,7 +48,7 @@ const EARNED_MINUTES: Array[int] = [5, 10, 15]
 ## Lead buckets of the snowball table (lead in % of what the trailing team earned): lower edges.
 const LEAD_EDGES: Array[float] = [0.0, 5.0, 10.0, 20.0]
 ## Every mode a [MatchBot] reports (`mode_shares` sum to 1 over them).
-const MODES: Array[String] = ["advance", "fight", "units", "capture", "assault", "defend", "recall", "heal", "shop", "trip", "hunt", "evade", "dead"]
+const MODES: Array[String] = ["advance", "fight", "units", "capture", "assault", "gather", "defend", "recall", "heal", "shop", "trip", "hunt", "evade", "dead"]
 ## Match length cap (minutes) when `--minutes` is not given: the one source (`tools/batch.gd` reads it too).
 const DEFAULT_MINUTES := 30.0
 
@@ -129,6 +129,13 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 	for d in state.depots:
 		depot_owner[d.id] = [d.owner, 0]
 	var hold_ticks: Array[int] = [0, 0]
+	var gate_ids: Dictionary = {}   # unit id -> depot id: the front pillboxes of the map (lanes_03 v2, `gates`)
+	for d in state.depots:
+		for gid in d.gate_units:
+			gate_ids[gid] = d.id
+	var gate_kills: Array = []   # [[s, pillbox objective id, depot id, team of the pillbox, killer tank (-1 = a unit / none)], ...]
+	var unlocks: Array = []   # [[s, depot id], ...]: a depot's last front pillbox fell
+	var locked_ring_ticks := 0   # tank-ticks an enemy tank stood in the ring of a locked depot
 	var first_shot_tick := -1        # first contact (ADR 0045): the first shot of any tank, the first hit of a tank on an enemy tank, on a wave vehicle
 	var first_tank_hit_tick := -1
 	var first_unit_hit_tick := -1
@@ -233,6 +240,8 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 				&"unit_destroyed":
 					var ut := int(d["team"])
 					var killer := int(d["killer_tank"])
+					if gate_ids.has(int(d["unit"])):
+						gate_kills.append([t_s, state.unit(int(d["unit"])).objective_id, str(gate_ids[int(d["unit"])]), ut, killer])
 					if bool(d["structure"]):
 						teams[ut]["structures_lost"] = int(teams[ut]["structures_lost"]) + 1
 						if killer >= 0:
@@ -242,6 +251,9 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 						teams[1 - ut]["wave_units_destroyed"] = int(teams[1 - ut]["wave_units_destroyed"]) + 1
 						if killer >= 0:
 							_bump(seats[killer], "unit_kills")
+				&"depot_lock":
+					if not bool(d["locked"]):
+						unlocks.append([t_s, str(d["depot"])])
 				&"hq_destroyed":
 					hq_destroyed_s[int(d["team"])] = t_s
 				&"captured":
@@ -253,6 +265,13 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 				&"match_ended":
 					end_reason = str(d["reason"])
 					outcome = "draw" if bool(d["draw"]) else "win"
+		if not gate_ids.is_empty():
+			for dep in state.depots:
+				if not dep.locked:
+					continue
+				for tk in state.tanks:
+					if tk.alive and tk.team != dep.owner and tk.pos.distance_to(dep.pos) <= dep.radius_m:
+						locked_ring_ticks += 1
 		for seat in n:
 			var tbt: Dictionary = seats[seat]["ticks_by_tier"]
 			tbt[str(tier_of[seat])] = int(tbt.get(str(tier_of[seat]), 0)) + 1
@@ -293,6 +312,9 @@ static func run_one(db: DataDB, opts: Dictionary, run_index: int) -> Dictionary:
 		"end_reason": end_reason, "length_s": _r3(float(state.tick) / float(tick_hz)), "ticks": state.tick,
 		"hq_hp_by_min": hq_hp_by_min, "hq_destroyed_s": hq_destroyed_s, "captures": captures,
 		"first_capture_s": captures[0][0] if not captures.is_empty() else null,
+		"gate_kills": gate_kills, "first_gate_kill_s": gate_kills[0][0] if not gate_kills.is_empty() else null, "unlocks": unlocks,
+		"locked_ring_s": _r3(float(locked_ring_ticks) / float(tick_hz)),
+		"siege": [GateSiege.of(state).counts(0), GateSiege.of(state).counts(1)],
 		"waves": str(opts.get("waves", "normal")), "range": str(opts.get("range", RangePresets.DEFAULT)),
 		"first_shot_s": _r3(float(first_shot_tick) / float(tick_hz)) if first_shot_tick >= 0 else null,
 		"first_tank_hit_s": _r3(float(first_tank_hit_tick) / float(tick_hz)) if first_tank_hit_tick >= 0 else null,
@@ -526,6 +548,11 @@ static func summarise(runs: Array[Dictionary]) -> Dictionary:
 	var reasons := {}
 	var lengths: Array[float] = []
 	var first_caps: Array[float] = []
+	var first_gate_kills: Array[float] = []
+	var gate_kill_total := 0
+	var unlock_total := 0
+	var locked_ring_s := 0.0
+	var siege_counts: Dictionary = {}
 	var first_shots: Array[float] = []
 	var first_tank_hits: Array[float] = []
 	var first_unit_hits: Array[float] = []
@@ -587,6 +614,15 @@ static func summarise(runs: Array[Dictionary]) -> Dictionary:
 		lengths.append(float(r.get("length_s", 0.0)))
 		if r.get("first_capture_s") != null:
 			first_caps.append(float(r["first_capture_s"]))
+		if r.get("first_gate_kill_s") != null:
+			first_gate_kills.append(float(r["first_gate_kill_s"]))
+		gate_kill_total += (r.get("gate_kills", []) as Array).size()
+		unlock_total += (r.get("unlocks", []) as Array).size()
+		locked_ring_s += float(r.get("locked_ring_s", 0.0))
+		for tm in 2:
+			var sc: Dictionary = (r.get("siege", [{}, {}]) as Array)[tm]
+			for k: String in sc:
+				siege_counts[k] = int(siege_counts.get(k, 0)) + int(sc[k])
 		if r.get("first_shot_s") != null:
 			first_shots.append(float(r["first_shot_s"]))
 		if r.get("first_tank_hit_s") != null:
@@ -744,6 +780,11 @@ static func summarise(runs: Array[Dictionary]) -> Dictionary:
 	out["end_reasons"] = reasons
 	out["length_s"] = stats(lengths)
 	out["first_capture_s"] = stats(first_caps)
+	out["first_gate_kill_s"] = stats(first_gate_kills)
+	out["gate_kills_per_run"] = _r3(float(gate_kill_total) / float(n))
+	out["unlocks_per_run"] = _r3(float(unlock_total) / float(n))
+	out["locked_ring_s_per_run"] = _r3(locked_ring_s / float(n))
+	out["siege_counts"] = siege_counts
 	out["first_shot_s"] = stats(first_shots)
 	out["first_tank_hit_s"] = stats(first_tank_hits)
 	out["first_unit_hit_s"] = stats(first_unit_hits)
@@ -931,6 +972,8 @@ static func summary_lines(s: Dictionary) -> PackedStringArray:
 		str(s.get("waves", "normal")), str(s.get("range", "short")), _stat_text(s["first_shot_s"]), _stat_text(s["first_tank_hit_s"]), _stat_text(s["first_unit_hit_s"])])
 	out.append("first depot capture s: " + _stat_text(s["first_capture_s"]) + "; HQ kill s: " + _stat_text(s["hq_kill_s"])
 		+ "; depot holding s per run: team 0 %.0f, team 1 %.0f" % [float(s["depot_hold_s_mean"][0]), float(s["depot_hold_s_mean"][1])])
+	out.append("front line (lanes_03 v2): first front pillbox kill s: %s; pillbox kills per run %.2f, depots unlocked per run %.2f; enemy tank-seconds in locked rings per run %.1f; group sieges (both teams, all runs): %s" % [
+		_stat_text(s["first_gate_kill_s"]), float(s["gate_kills_per_run"]), float(s["unlocks_per_run"]), float(s["locked_ring_s_per_run"]), _kv(s["siege_counts"])])
 	out.append("")
 	out.append("gold earned (since the start, median per seat) by role:")
 	for minute: String in s["earned_at_min"]:

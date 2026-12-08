@@ -311,18 +311,18 @@ func test_choosing_match_on_the_duel_arena_moves_to_a_map_that_seats_5v5() -> vo
 	panel._mode.select(1)
 	panel._mode.item_selected.emit(1)
 	assert_eq(panel.selected_mode(), "match")
-	assert_eq(panel.selected_map(), "lanes_02", "front_01 seats only 1v1: the first map for 5v5 is lanes_02 (the match map, listed first, ADR 0029 amendment 2026-12-03)")
+	assert_eq(panel.selected_map(), "lanes_03", "front_01 seats only 1v1: the first map for 5v5 is lanes_03 (the match map, listed first, David 2026-12-08)")
 	assert_true(panel.map_supports_match("lanes_01"), "lanes_01 stays selectable for a match")
 	assert_eq(panel.selected_teams(), "5v5")
 	assert_eq(panel._start.get_item_text(panel._start.selected), "hq")
 
 
-func test_lanes_03_is_offered_in_match_mode_right_after_lanes_02() -> void:
+func test_lanes_03_is_the_first_map_of_match_mode_and_lanes_02_stays_selectable() -> void:
 	var maps := MapMath.map_choices(_db.view("duel"), "duel_arena", "headon")
 	var ids: Array[String] = []
 	for c in maps:
 		ids.append(str(c["id"]))
-	assert_eq(ids.find("lanes_03"), ids.find("lanes_02") + 1, "lanes_03 is listed right after lanes_02 (the Match default)")
+	assert_eq(ids.find("lanes_02"), ids.find("lanes_03") + 1, "lanes_02 is listed right after lanes_03 (the Match default)")
 	var panel: StartPanel = autofree(StartPanel.new())
 	panel.match_start = String(_db.view("duel")["match_start"])
 	panel.setup(_db, PackedStringArray(["headon"]), "pz2", "stuart", "headon", "normal", _db.view("hud")["menu"], null, {}, maps,

@@ -45,7 +45,7 @@ progression.
 | 23 | One armour set per tank (front / side / rear / roof) for hull and turret | [0023](decisions/0023-one-armour-set-per-tank.md) |
 | 24 | Upgrades can change the model (hull variants from kits, turret variants from guns) | [0024](decisions/0024-upgrades-change-the-model.md) |
 | 32 | Readable damage curve (100/90/80/70 %, chip 10 %), HE always >= 30 %, no hull-down | [0032](decisions/0032-readable-damage-curve-no-hull-down.md) |
-| 29 | Maps by team size: lanes_02 (5v5, two parallel lanes split by two cliff walls hiding an inner route; the match default) and lanes_01 (5v5, kept to compare), front_01 (8v8-10v10, 3 lanes + supply / repair / observation objectives) | [0029](decisions/0029-maps-by-team-size.md) |
+| 29 | Maps by team size: lanes_02 (5v5, two parallel lanes split by two cliff walls hiding an inner route; the match default until lanes_03 v2, ADR 0062) and lanes_01 (5v5, kept to compare), front_01 (8v8-10v10, 3 lanes + supply / repair / observation objectives) | [0029](decisions/0029-maps-by-team-size.md) |
 | 31 | Map file carries terrain (water blocks tanks only, cliffs block everything), lanes and objectives; repair yards heal; maps are generated with a point-symmetric skeleton, per-side detail allowed under a fairness check ([0056](decisions/0056-fair-mirrored-skeleton-per-side-map-detail.md), `tools/maps/`) | [0031](decisions/0031-map-terrain-objectives-schema.md) |
 | 34 | Match units in the sim: waves (kinematic, team-sight brain), bunkers / HQ as their map obstacle, HQ gated by its depot, respawn at the HQ | [0034](decisions/0034-match-units-in-the-sim.md) |
 | 26 | Roster: chassis families per tier with configurations; Germany vs US/UK; prototypes to ~1955 at tiers 4-5 | [0026](decisions/0026-roster-families-configurations.md) |
@@ -61,6 +61,7 @@ progression.
 | 51 | Artillery mode (to build): the howitzer versions of the StuG, Pz IV, Brummbär, Sherman and Churchill deploy with E, cannot drive, shell a point up to ~100 m away in a high arc with HE splash; every shot reveals them; no impact marker | [0051](decisions/0051-artillery-mode-on-howitzer-tanks.md) |
 | 52 | Damage by face: front 100 %, side 120 %, rear 150 % (roof 115 %); a three-level item lowers all damage taken by 10 / 20 / 30 %; depots do not heal, only the HQ; super wave units differ by paint, not a ring | [0052](decisions/0052-face-damage-reduction-item-depots-super-wave-paint.md) |
 | 55 | Healing at a heal point a little behind the HQ (not at the HQ); the camera kick only for hits from enemy tanks; no purposeless low obstacles; the parallel-lanes map is reworked from a proposal (bigger, bending lanes, more routes) | [0055](decisions/0055-heal-point-behind-hq-kick-from-tanks-lanes-rework.md) |
+| 62 | lanes_03 v2 is the Match default (900 x 460 m, forest blocks, winding flank tracks, 2 x 2 m tree hit box): a front line of 4 pillboxes per team gates the depots of its half (a depot cannot be captured while they live; they never flip); tank shells deal less to some structures (`tank_damage_mult`); pillboxes and HQ AT bunkers scale every 5 min | [0062](decisions/0062-front-line-pillboxes-structure-scaling-lanes03-v2.md) |
 
 ## The player's tank
 
@@ -125,7 +126,12 @@ Artillery barrage, airstrike run, AT-plane overwatch. Allies have more and bette
 
 ## The map and match
 
-- Small team map (5v5): **two parallel lanes** that fork out of each HQ, split by two cliff walls that hide a third, inner route
+- **Match default: `lanes_03`** (v2, [ADR 0062](decisions/0062-front-line-pillboxes-structure-scaling-lanes03-v2.md)): two bending wave lanes, an island chain of cliffs, forest blocks and
+  clearings between them, winding forest flank tracks with loops along the edges, a heal point behind each HQ. Each team has a
+  **front line** of 4 pillboxes forward of its depots (one by each lane, one in each inner gate): a depot cannot be captured while
+  the front pillboxes of its half live; they never flip. Front pillboxes take half damage from tank shells (waves deal full), HQ AT
+  bunkers 0.75; pillboxes and HQ AT bunkers grow every 5 min (4 steps). `lanes_02` and `lanes_01` stay selectable.
+- Small team map (5v5, `lanes_02`): **two parallel lanes** that fork out of each HQ, split by two cliff walls that hide a third, inner route
   (a sneak / flank route, no waves; openings to both lanes at mid and at each HQ end, David 2026-12-02) to
   switch lanes (`lanes_02`, like the WC3 mod *Battleships*; [ADR 0029](decisions/0029-maps-by-team-size.md) amendment
   2026-12-01; `lanes_01` with its crossing road and field route is kept to compare), a capturable **depot** per lane

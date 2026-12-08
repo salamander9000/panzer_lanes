@@ -205,11 +205,25 @@ static func unit_hull_clear(state: MatchState, poly: ConvexPoly) -> bool:
 	var map := state.map
 	if poly.min_pt.x < map.bounds_min.x or poly.min_pt.y < map.bounds_min.y or poly.max_pt.x > map.bounds_max.x or poly.max_pt.y > map.bounds_max.y:
 		return false
-	for ob in map.obstacles:
-		if sat(poly, ob.poly)["hit"]:
+	# the box test of `sat` inline over the map's cached packed boxes: the wave brain asks this dozens of times a tick (corridor look-ahead) and a lane map
+	# has hundreds of obstacles, almost all far from the hull (same answer as `sat` on every polygon: it starts with the same box test)
+	var lo_x := poly.min_pt.x
+	var lo_y := poly.min_pt.y
+	var hi_x := poly.max_pt.x
+	var hi_y := poly.max_pt.y
+	var bounds := map.obstacle_bounds()
+	for i in bounds.size() >> 2:
+		var o := i * 4
+		if bounds[o + 2] < lo_x or bounds[o] > hi_x or bounds[o + 3] < lo_y or bounds[o + 1] > hi_y:
+			continue
+		if sat(poly, map.obstacles[i].poly)["hit"]:
 			return false
-	for wa in map.water:
-		if sat(poly, wa.poly)["hit"]:
+	var water := map.water_bounds()
+	for i in water.size() >> 2:
+		var o := i * 4
+		if water[o + 2] < lo_x or water[o] > hi_x or water[o + 3] < lo_y or water[o + 1] > hi_y:
+			continue
+		if sat(poly, map.water[i].poly)["hit"]:
 			return false
 	return true
 

@@ -195,7 +195,10 @@ static func _unit_result(u: UnitState, kind: String, face: String, h: float, par
 	var ammo := mods.prep_ammo if mods.prep_ammo != "" else gun.default_ammo
 	var pen := gun.pen_of(ammo)
 	var plate := u.def.plate_mm(face)
-	var res := Armour.resolve(pen, plate, 0.0, h, gun.base_damage(ammo), rules.armour, face, gun.kind_of(ammo))
+	var damage := gun.base_damage(ammo)
+	if u.is_structure():   # a tank's shell on a structure with `tank_damage_mult` (as Shells._damage_unit)
+		damage *= u.def.tank_damage_mult
+	var res := Armour.resolve(pen, plate, 0.0, h, damage, rules.armour, face, gun.kind_of(ammo))
 	return {"hit": true, "kind": kind, "unit": u.id, "target": u.id, "part": part, "face": face, "h": h, "distance": distance,
 		"ammo": ammo, "pen": pen, "plate_mm": plate, "effective_mm": res["effective_mm"], "theta": res["theta"],
 		"r": res["r"], "result": res["result"], "damage": res["damage"], "face_mult": res["face_mult"], "ricochet_chance": 0.0}

@@ -3,7 +3,7 @@
 
     python3 tools/maps/render_v2.py [--maps DIR] [--out DIR]
 
-Reads design/proposals/maps/lanes_03v2.json + lanes_03v2.plan.json + numbers.json and the live data/maps/lanes_03.json with
+Reads the live data/maps/lanes_03.json + design/proposals/maps/lanes_03.plan.json + numbers_lanes_03.json and, as "today", the old lanes_03 from git (TODAY_REV) with
 design/proposals/maps/lanes_03.plan.json + numbers_lanes_03.json. Writes 01_compare.png (today vs v2 at one scale, callouts, numbers
 strip), 02_plan_v2.png (the v2 plan: legend, front line, gated depots, ghosts, clearings, numbers west / east) and 03_tree_hitbox.png
 (tree hitbox before / after on the same 120 x 80 m area of today's map).
@@ -33,8 +33,20 @@ OPT_COL = (110, 110, 110)
 CLEAR_COL = (176, 96, 0)
 
 
+TODAY_REV = "59bef53"  # the commit that still has the old live lanes_03 (the "today" side of the comparison)
+
+
 def load_map(path):
-	return json.loads(Path(path).read_text())
+	m = json.loads(Path(path).read_text())
+	for o in m["obstacles"]:
+		if o.get("look") == "forest":  # the live dialect; the renderer's own name for a forest polygon is "tree"
+			o["look"] = "tree"
+	return m
+
+
+def git_json(path, rev=TODAY_REV):
+	import subprocess
+	return json.loads(subprocess.check_output(["git", "-C", str(REPO), "show", "%s:%s" % (rev, path)], text=True))
 
 
 def load_plan(path):
@@ -287,8 +299,8 @@ def render_plan_v2(m, side, numbers, out):
 		cv.text(px, py, "exit: " + e["purpose"], size=14, fill=(150, 80, 0), bold=True)
 	for gx in range(-400, 401, 100):
 		cv.text(*v.px(gx, v.z1), "%d" % gx, size=14, plate=False, fill=(90, 100, 80), anchor="mt")
-	cv.d.text((left * SS, 14 * SS), "lanes_03 v2 (proposal, replaces lanes_03): front line, forest blocks, closed corners, winding flank tracks", font=rp.fnt(26, True), fill=rp.INK)
-	cv.d.text((left * SS, 52 * SS), "900 x 460 m | 3v3-5v5 | two wave lanes | north up (-z) | point-symmetric skeleton incl. the 4 front pillboxes per team, per-half detail asymmetric | proposal, not live | tools/maps/lanes_03v2.py", font=rp.fnt(15), fill=(90, 100, 80))
+	cv.d.text((left * SS, 14 * SS), "lanes_03 (v2 layout, live): front line, forest blocks, closed corners, winding flank tracks", font=rp.fnt(26, True), fill=rp.INK)
+	cv.d.text((left * SS, 52 * SS), "900 x 460 m | 3v3-5v5 | two wave lanes | north up (-z) | point-symmetric skeleton incl. the 4 front pillboxes per team, per-half detail asymmetric | live map | tools/maps/lanes_03.py", font=rp.fnt(15), fill=(90, 100, 80))
 	cv.d.text((left * SS, 78 * SS), "Front line: a depot can only be captured after its half's front pillboxes are dead (they never flip team). The flank tracks have no front pillbox.", font=rp.fnt(15), fill=(90, 100, 80))
 	rp.scale_bar(cv, left, top + maph + 112, sc)
 	col_x = left + 2300 + 36
@@ -328,7 +340,7 @@ def render_compare(m1, side1, num1, m2, side2, num2, out):
 	draw_v2(cv, v2v, m2, side2, routes=False, clearings=True, front=True, detail=0.7)
 	cv.d.rectangle((v2v.P(v2v.x0, v2v.z0), v2v.P(v2v.x1, v2v.z1)), outline=(90, 100, 80, 255), width=2 * SS)
 	cv.d.text((x1 * SS, 16 * SS), "TODAY: lanes_03 (live), 770 x 380 m", font=rp.fnt(24, True), fill=rp.INK)
-	cv.d.text((x2 * SS, 16 * SS), "PROPOSAL: lanes_03 v2 (replaces lanes_03), 900 x 460 m", font=rp.fnt(24, True), fill=rp.INK)
+	cv.d.text((x2 * SS, 16 * SS), "NEW: lanes_03 (v2 layout), 900 x 460 m", font=rp.fnt(24, True), fill=rp.INK)
 	cv.d.text((x1 * SS, 52 * SS), "Same scale (%.2f px/m), same orientation. North up." % sc, font=rp.fnt(15), fill=(90, 100, 80))
 	# size marks
 	cv.d.line([(v2v.P(v2v.x0, v2v.z1 + 4)[0] / SS * SS, v2v.P(v2v.x0, v2v.z1 + 4)[1]), (v2v.P(v2v.x1, v2v.z1 + 4)[0], v2v.P(v2v.x1, v2v.z1 + 4)[1])], fill=(40, 40, 40, 255), width=2 * SS)
@@ -764,7 +776,7 @@ def render_flank(m, side, num, out):
 	y_end = top + (z1 - z0) * sc
 	cv.d.rectangle([0, 0, W * SS, (top - 3) * SS], fill=bg)
 	cv.d.rectangle([0, (y_end + 3) * SS, W * SS, H * SS], fill=bg)
-	cv.d.text((left * SS, 14 * SS), "Flank track (north), lanes_03 v2 round 2: bends, loops, pockets with cover, side exits, varying width", font=rp.fnt(26, True), fill=rp.INK)
+	cv.d.text((left * SS, 14 * SS), "Flank track (north), lanes_03: bends, loops, pockets with cover, side exits, varying width", font=rp.fnt(26, True), fill=rp.INK)
 	cv.d.text((left * SS, 52 * SS), "West lane mouth to east lane mouth, north up. Orange = route, magenta = the other branch of a loop, dashed circle = clearing. Widths are wall to wall (tank 3.7 m).", font=rp.fnt(15), fill=(90, 100, 80))
 	lines = ["Route length %d m (round 1: %s), drive time %d s at 10 m/s. Limit for the longest straight, unobstructed line along a track route or island street: 70 m (a line between two points of the route, >= 1.5 m clear of every obstacle, inside 12 m of the route; lanes, i.e. route stretches within 20 m of a lane, are exempt)." % (
 			num["v2"]["flank_track_m"], ("%d m" % round(r1[0])) if r1 else "873 m", round(num["v2"]["flank_track_m"] / 10.0)),
@@ -789,12 +801,16 @@ def main():
 	maps = Path(a.maps)
 	out = Path(a.out)
 	out.mkdir(parents=True, exist_ok=True)
-	m2 = load_map(maps / "lanes_03v2.json")
-	side2 = load_plan(maps / "lanes_03v2.plan.json")
-	num2 = json.loads((maps / "numbers.json").read_text())["lanes_03v2"]
-	m1 = load_map(REPO / "data" / "maps" / "lanes_03.json")
-	side1 = load_plan(maps / "lanes_03.plan.json")
-	num1 = json.loads((maps / "numbers_lanes_03.json").read_text())
+	m2 = load_map(REPO / "data" / "maps" / "lanes_03.json")
+	side2 = load_plan(maps / "lanes_03.plan.json")
+	num2 = json.loads((maps / "numbers_lanes_03.json").read_text())
+	import tempfile
+	tmp = Path(tempfile.mkdtemp(prefix="render_v2_"))
+	for name, rel in (("m1.json", "data/maps/lanes_03.json"), ("p1.json", "design/proposals/maps/lanes_03.plan.json")):
+		(tmp / name).write_text(json.dumps(git_json(rel)))
+	m1 = load_map(tmp / "m1.json")
+	side1 = load_plan(tmp / "p1.json")
+	num1 = git_json("design/proposals/maps/numbers_lanes_03.json")
 	only = [s for s in a.only.split(",") if s]
 	if not only or "02" in only:
 		render_plan_v2(m2, side2, num2, str(out / "02_plan_v2.png"))
