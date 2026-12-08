@@ -113,7 +113,7 @@ in a small start panel), restart key R. Launch: `tools/play.sh res://game/duel/d
   `close_max_frac` (0.5) of the default. **Long keeps the fixed `zoom_rects_m`** (130 x 88 default, 310 x 210 far; the 200 m sight circle does not fit the default zoom:
   look-ahead and the wheel show it). Wheel, look-ahead and map clamp work as before.
 - **Hull size** (6 m hull along east-west at the screen centre, 2560 x 1440, default zoom, from the camera math, `tests/unit/test_camera_sight.gd`): Long 94 px (130 x 88 m),
-  **Short 88 px** (138.9 x 94.0 m), Medium 58 px (212.7 x 144.0 m) (`margin_m` 2, sight = gun reach). The goal of ~130 px does not hold with the whole sight circle on screen: it needs `fit_frac` 0.66 on Short
+  **Short ~80 px** (153.6 x 104.0 m for the 50 m sight of the game scale, ADR 0045; it was 88 px at 138.9 x 94.0 m with a 45 m reach; B330), Medium 58 px (212.7 x 144.0 m) (`margin_m` 2, sight = gun reach). The goal of ~130 px does not hold with the whole sight circle on screen: it needs `fit_frac` 0.66 on Short
   (a view of ~62 m north-south: the enemies at the far side of the sight circle are then off screen at the default zoom), or a short reach of ~30 m (sight 27 m) with
   `fit_frac` 1. ADR 0043 (everything that can shoot you is on screen) wins; the numbers are data for the play check.
 

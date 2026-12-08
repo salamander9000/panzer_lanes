@@ -8,7 +8,10 @@ extends Node3D
 ## --tanks: tank id : combo index (the loadouts in the order perf_tanks.gd enumerates them; `--list` prints them), laid out
 ## in a row along x, `--spread` m apart. --view: close = 3/4 front close-up of the first tank (or --eye / --target);
 ## game / far = the game camera ([CameraRig], zoom_default / far) on the row's centre. --clean hides the team plates.
-## --zoom=0..1 overrides the game camera zoom (0 = close). --wreck=0,2: those row indices are drawn as wrecks (wreck tint and pose).
+## --zoom=0..1 overrides the game camera zoom (0 = close). --range=short|medium|long (default: the duel's default preset,
+## RangePresets.default_for): the engagement-range preset the game camera frames like the duel and match (B329): the sight
+## of the first tank under that preset fits the default zoom ([method CameraRig.set_sight]); `long` keeps the fixed
+## `zoom_rects_m` of camera.json (no camera_fit). --wreck=0,2: those row indices are drawn as wrecks (wreck tint and pose).
 ## Camo: env PL_TANK_CAMO=1. Writes the frame after `--frames` frames and quits.
 
 var _db := DataDB.new()
@@ -20,6 +23,8 @@ var _sun := DirectionalLight3D.new()
 var _views: Array[TankView] = []
 var _frame := 0
 var _centre := Vector2.ZERO
+var _range: String = ""   # engagement-range preset (--range=), set in _ready
+var _sight_m: float = 0.0   # the first tank's sight under _range (TankDef.vision_m), what the duel's camera fits
 
 
 func _ready() -> void:
@@ -47,11 +52,18 @@ func _ready() -> void:
 				print("COMBO %s:%d %s" % [id, i, combos[i]])
 		get_tree().quit(0)
 		return
+	_range = String(_args.get("range", RangePresets.default_for(_db, "duel")))
+	if not RangePresets.has(_db, _range):
+		push_error("unknown --range=%s (%s)" % [_range, ", ".join(RangePresets.ids(_db))])
+		get_tree().quit(2)
+		return
 	_spawn()
 	var view := String(_args.get("view", "close"))
 	if view == "game" or view == "far":
 		add_child(_rig)
 		_rig.setup(_cfg["camera"], _cfg["effects"]["shake"])
+		_rig.set_sight(_sight_m, RangePresets.camera_fit(_db, _range))   # the default zoom follows the sight, as game/duel/duel.gd (B329)
+		print("CAMERA range %s sight %.1f m" % [_range, _sight_m])
 		_rig.zoom = 1.0 if view == "far" else float((_cfg["camera"]["follow"] as Dictionary)["zoom_default"])
 		if _args.has("zoom"):  # 0 = the game's close zoom, zoom_default, 1 = far
 			_rig.zoom = float(_args["zoom"])
@@ -141,7 +153,8 @@ func _combos(id: String) -> Array:
 
 
 func _spawn() -> void:
-	var rules := SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"))
+	var rules := SimRules.from_dicts(_db.rules("sim"), _db.rules("armour"), RangePresets.scale_of(_db, _range),
+		RangePresets.arc_gravity_mult_of(_db, _range), RangePresets.sight_scale_of(_db, _range))   # as sim/core/match.gd
 	var specs := String(_args.get("tanks", "pz4g:0")).split(",", false)
 	var spread := float(_args.get("spread", 9.0))
 	var yaw := deg_to_rad(float(_args.get("yaw", -35.0)))
@@ -172,4 +185,6 @@ func _spawn() -> void:
 				tv._top_plate.visible = false
 		print("TANK %s %s at %s" % [id, loadout, pos])
 		_views.append(tv)
+		if i == 0:
+			_sight_m = def.vision_m
 	_centre = Vector2.ZERO

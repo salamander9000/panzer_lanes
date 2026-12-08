@@ -196,9 +196,11 @@ Faults critics found again and again, most costly first, with the rule and the n
 3. **The gun reads at the game camera**: >= 2 px wide at default zoom and a value step against the hull it lies over at
    heading 150 (gun toward the camera). Failed in R1 on pz2, matilda2, churchill, jagdpanzer_iv; open on m4_75 / stuart
    (B049, B132). **Formula**: px/m = hull px / hull m from the game-view printout (~16 px/m at default zoom, 2560x1440:
-   95 px for a 6 m hull at the old fixed 103 m render camera; the fitted game distance gives ~12 px/m since B328, and
-   whether the thresholds below move with it is open, B331; recompute if the camera preset changes, ADR 0043), so 2 px needs a tube diameter >= 2 / 16 =
-   0.125 m, radius >= ~0.06 m. Check the muzzle half of long guns at heading 150 (the taper loses it first). Thickening
+   95 px for a 6 m hull at the old fixed 103 m render camera; the fitted game distance of the default `short` preset gives
+   ~13 px/m, ~80 px, since B328; recompute if the camera preset changes, ADR 0043), so 2 px needs a tube diameter >= 2 / 16 =
+   0.125 m, radius >= ~0.06 m. The 2 px rule is a **guideline**: David (2026-12-08, B331) looked at the real default zoom
+   and accepted the current radii below as they are (barrels read fine in play), so no gun is thickened for the smaller
+   px/m; keep the radii that passed as the reference for new guns. Check the muzzle half of long guns at heading 150 (the taper loses it first). Thickening
    over the real tube is a `_doc`ed exception; radii that passed (m): pz2 20 mm 0.056 + flash hider 0.07 (real
    0.0225); Churchill 95 mm 0.109 / collar 0.137; Luchs 5 cm 0.058 + brake 0.092 (real 0.045); Jagdpanzer IV L/48 +12 %.
    For the 88 L/56: start from the real taper, thicken only below the minimum, double-baffle brake as on pz4g so it
