@@ -1,0 +1,97 @@
+{
+	"id": "cliffs_b",
+	"source": "estimated",
+	"note": "Cliff look B 'terraced' (B308 study): like A, plus 2-3 stepped tiers per island (heights by id hash) with a grassy shelf between them (the shelf is a near-horizontal face, so the grass shows on it at any height); a lower rim erosion, a rounder rim.",
+	"world": {
+		"map": {
+			"cliff": {
+				"segment_m": 1.8,
+				"top_rings": 8,
+				"top_bump_m": 0.4,
+				"tint_var": 0.2,
+				"hue_var": 1.0,
+				"tex_offset_var_m": 1.0,
+				"top_flat": 0.6,
+				"height_k_min": 0.9,
+				"height_k_max": 1.35,
+				"rim_notch_m": 0.8,
+				"rim_notch_scale_m": 9.0,
+				"rim_erode_m": 2.0,
+				"rim_erode_scale_m": 30.0,
+				"rim_fall_m": 10.0,
+				"rim_round_m": 1.0,
+				"rock_albedo": "res://assets/textures/world/ground/rock_hd_albedo.png",
+				"rock_normal": "res://assets/textures/world/ground/rock_hd_normal.png",
+				"rock_scale_m": 11.0,
+				"rock_detail_mix": 0.3,
+				"rock2_mix": 0.7,
+				"rock2_threshold": 0.5,
+				"spill": 0.5,
+				"spill_m": 2.0,
+				"spill_ragged_m": 2.0,
+				"top_rock_max": 0.15,
+				"foot_dark": 0.3,
+				"foot_dirt": 0.55,
+				"top_grass": 0.9,
+				"terrace_tiers_min": 2,
+				"terrace_tiers_max": 3,
+				"terrace_shelf_m": 6.0,
+				"terrace_shelf_var": 0.35,
+				"terrace_wall_k": 0.6,
+				"terrace_bump_m": 0.35,
+				"ledge_frac": 0.2,
+				"top_dome_m": 0.8,
+				"top_tilt_m": 0.4,
+				"rim_ledge_fade_m": 3.0,
+				"rim_wobble_m": 3.0,
+				"rim_wobble_scale_m": 11.0,
+				"corner_smooth_deg": 45.0,
+				"grass_albedo": "res://assets/textures/world/ground/grass_albedo.png",
+				"grass_scale_m": 6.0,
+				"terrace_one_sided": 1.0,
+				"inset_dir_smooth": 1.0,
+				"noise_scale_m": 9.0,
+				"noise_hi_mult": 1.5,
+				"noise_hi_weight": 0.3,
+				"inset_local_cap": 1.0,
+				"grass_tint": [
+					1.0,
+					0.98,
+					0.95
+				]
+			},
+			"terrain": {
+				"splat": {
+					"scree": {
+						"width_m": 3.2,
+						"layer": "dirt",
+						"strength": 0.55
+					}
+				}
+			},
+			"kit": {
+				"cliff_rocks": {
+					"groups": [
+						{
+							"mode": "foot",
+							"props": [
+								"rock_outcrop_s",
+								"rock_outcrop_s",
+								"rock_outcrop_s",
+								"rock_outcrop_m"
+							],
+							"per_100m": 5.0,
+							"scale_min": 1.1,
+							"scale_max": 2.3,
+							"squash": 0.8,
+							"sink_frac": 0.4,
+							"spacing_m": 1.0,
+							"reach_frac": 0.6
+						}
+					],
+					"area_per_rock_m2": 380
+				}
+			}
+		}
+	}
+}

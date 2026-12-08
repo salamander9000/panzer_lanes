@@ -8,7 +8,10 @@ twin of every item at (-x, -z) (heading + 180, polys negated, team 0 <-> 1, id t
 Items that map onto themselves (lanes, the bridge deck) are authored once (mirror=False).
 Then a set of checks runs and the script exits 1 with every problem listed when one fails.
 
-Usage: python3 tools/maps/gen_maps.py [--out DIR] [--only front_01|lanes_01|lanes_02|skirmish_01]
+After writing into data/maps it bakes the terrain splat of the written maps (tools/bake_splat.sh -> assets/maps/splat/<id>.res; the game
+loads these instead of rasterising at map load): commit them with the maps. `--no-bake` skips it (then run tools/bake_splat.sh yourself).
+
+Usage: python3 tools/maps/gen_maps.py [--out DIR] [--only front_01|lanes_01|lanes_02|skirmish_01] [--no-bake]
 """
 
 import argparse
@@ -16,6 +19,7 @@ import json
 import math
 import random
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -1059,11 +1063,13 @@ def main():
 	ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 	ap.add_argument("--out", default=str(REPO / "data" / "maps"), help="output directory (default data/maps)")
 	ap.add_argument("--only", choices=sorted(BUILDERS), help="generate just one map")
+	ap.add_argument("--no-bake", action="store_true", help="do not bake the terrain splat of the written maps (tools/bake_splat.sh)")
 	args = ap.parse_args()
 	out = Path(args.out)
 	# plan sidecars and numbers (not map data: the validator reads data/maps/*.json) go to the proposals folder
 	extras_dir = REPO / "design" / "proposals" / "maps" if args.out == ap.get_default("out") else out
 	failed = False
+	written = []
 	for mid, fn in BUILDERS.items():
 		if args.only and args.only != mid:
 			continue
@@ -1084,9 +1090,29 @@ def main():
 		out.mkdir(parents=True, exist_ok=True)
 		(out / (mid + ".json")).write_text(serialise(m), encoding="utf-8")
 		print("  checks passed, wrote %s" % (out / (mid + ".json")))
+		written.append(mid)
 		if hasattr(bld, "write_extras"):
 			bld.write_extras(extras_dir)
+	if written and args.out == ap.get_default("out"):
+		bake_splats(written, skip=args.no_bake)
 	if failed:
+		sys.exit(1)
+
+
+def bake_splats(ids, skip=False):
+	"""Bakes the terrain splat of the maps just written (a map change makes the old bake stale: the game would rasterise at load)."""
+	cmd = ["tools/bake_splat.sh"] + list(ids)
+	if skip:
+		print("splat bake skipped; run: " + " ".join(cmd))
+		return
+	print("baking the terrain splat: " + " ".join(cmd))
+	try:
+		res = subprocess.run(cmd, cwd=str(REPO))
+	except OSError as e:
+		print("could not run %s (%s); run it yourself" % (cmd[0], e))
+		sys.exit(1)
+	if res.returncode != 0:
+		print("splat bake FAILED; run: " + " ".join(cmd))
 		sys.exit(1)
 
 

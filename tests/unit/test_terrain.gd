@@ -10,7 +10,8 @@ var _terrain: Dictionary
 func before_all() -> void:
 	_db = DataDB.new()
 	assert_eq(_db.load_dir("res://data"), PackedStringArray())
-	_cfg = _db.view("world")
+	# the numbers of these tests (soft edges, scree width, cliff heights) are those of the look before 2026-12-08: preset `today`
+	_cfg = LookPresets.apply(_db.view("world"), PackedStringArray(["today"]))
 	_terrain = _cfg["map"]["terrain"]
 
 

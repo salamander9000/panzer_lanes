@@ -13,7 +13,9 @@ edit the JSON by hand (`duel_arena.json` is hand-written and stays that way). Sc
 | `render_proposal.py` | Pillow. Renders the proposal plans (`01_options.png`: lanes_02 + the three options at one scale; `02`-`04`: one plan each, captions in the margins, legend built from what is drawn, numbers box with west / east columns), at most 3440 x 1440 px; imports `render_map.py`. `--live lanes_03 --out DIR` renders the plan of the live map as built (`01_plan.png`, from `data/maps/lanes_03.json`, `design/proposals/maps/lanes_03.plan.json` and `numbers_lanes_03.json`). |
 
 ```bash
-python3 tools/maps/gen_maps.py                      # writes data/maps/*.json (the generated maps); lanes_03 also writes design/proposals/maps/lanes_03.plan.json and numbers_lanes_03.json
+python3 tools/maps/gen_maps.py                      # writes data/maps/*.json (the generated maps); lanes_03 also writes design/proposals/maps/lanes_03.plan.json and numbers_lanes_03.json; then bakes their terrain splats
+python3 tools/maps/gen_maps.py --no-bake            # same without the bake (then run tools/bake_splat.sh [map_id ...] yourself)
+tools/bake_splat.sh [map_id ...]                    # assets/maps/splat/<id>.res for every data/maps/*.json (also duel_arena, the hand-written one)
 python3 tools/maps/gen_maps.py --out /tmp/x --only front_01
 python3 tools/maps/render_map.py data/maps/front_01.json /tmp/front_01.png   # 2 px/m (lanes_01: 3 px/m)
 python3 tools/maps/gen_lanes_rework.py              # lanes_03b/c proposal maps + numbers (--only lanes_03b, --out DIR)
@@ -42,5 +44,10 @@ objective-ring clearances; the count is printed.
 **Island density** (lanes_03): the share of the island field (everything within 12 m of an island) that the islands cover, 31 % for the proposal's lanes_03a, 40 % for lanes_03. `ISLAND_GAP` (20 m, never below 18) and `LANE_OFF` (15 m) in `lanes_03.py` set the streets and the distance to the lanes.
 
 `skirmish_01` (180 x 120 m, no lanes / objectives, [ADR 0043](../../design/decisions/0043-small-fights-first-fight-fits-the-screen.md)) has three extra checks (`CHECK_ARGS` in `gen_maps.py`): every gap between two obstacles is at least 10 m, the start places of a scenario are at least 8 m apart, and from every start place a straight drive along its heading is free of any obstacle (low walls too) for 25 m, in a corridor 4 m wide (`min_drive`: the barn stands 28 m from the place, nose 25 m; playtest 2026-12-01: a house in front of the spawn jammed a tank holding W).
+
+**Splat bake.** The game loads the terrain splat of a map from `assets/maps/splat/<id>.res` (Git LFS; [art_style](../../design/specs/art_style.md): "Splat bake") instead of rasterising it for seconds at
+map load. The file carries a staleness key (map JSON bytes + `map.terrain.splat` + `TerrainSplat.BAKE_VERSION`), so **any change of a map JSON makes its bake stale**: `gen_maps.py` (which hosts
+`lanes_03.py`) runs `tools/bake_splat.sh` for the maps it wrote and exits 1 if that fails; commit the `.res` files with the JSONs. A hand edit of `duel_arena.json` needs `tools/bake_splat.sh duel_arena`.
+`tests/unit/test_terrain_bake.gd` fails (naming the command) when a shipped bake is stale. `gen_lanes_rework.py` writes proposals, not live maps: no bake.
 
 All values in the maps are `estimated` ([layout rationale](../../design/specs/README.md)).

@@ -9,7 +9,8 @@ var _terrain: Dictionary
 func before_all() -> void:
 	_db = DataDB.new()
 	assert_eq(_db.load_dir("res://data"), PackedStringArray())
-	_terrain = (_db.view("world")["map"]["terrain"] as Dictionary).duplicate(true)
+	# tracks are off in the look before 2026-12-08 (preset `today`; the default look has them on): the tests switch them on per case
+	_terrain = (LookPresets.apply(_db.view("world"), PackedStringArray(["today"]))["map"]["terrain"] as Dictionary).duplicate(true)
 
 
 func _cfg(track_on: bool) -> Dictionary:
@@ -39,7 +40,7 @@ func _map(with_lane: bool = true) -> MapDef:
 	return MapDef.from_dict("test", d, _rules())
 
 
-func test_off_by_default_has_no_picture_and_no_cost() -> void:
+func test_off_in_the_old_look_has_no_picture_and_no_cost() -> void:
 	var s := TerrainSplat.rasterise(_map(), _terrain)
 	assert_null(s.image_c(), "no picture C unless splat.track.enabled")
 	assert_eq(s.c.size(), 0, "no bytes either")

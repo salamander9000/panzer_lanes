@@ -5,7 +5,8 @@ extends Node3D
 ## a texture file that is missing falls back to a generated placeholder, so swapping art is a data / file edit. View only.
 ##
 ## One draw call, no shadow casting (the ground only receives), the textures filter with mipmaps + anisotropy (shader hints, the
-## import settings: `tools/ground_texture_imports.sh`). The only CPU work is the splat at load ([member build_ms]).
+## import settings: `tools/ground_texture_imports.sh`). The only CPU work is the splat at load ([member build_ms]): read from the map's bake
+## (`assets/maps/splat/<id>.res`, [TerrainSplatBake]) when it is fresh, else rasterised on the spot (seconds on a big map with a fine splat).
 
 const SHADER_PATH: String = "res://game/view/shaders/terrain.gdshader"
 ## Mean (linear) brightness of the generated grey placeholder (sRGB 0.5).
@@ -13,19 +14,30 @@ const PLACEHOLDER_LINEAR: float = 0.214
 
 ## The splat map of the map drawn (null before [method build]).
 var splat: TerrainSplat = null
-## Milliseconds the splat rasterisation took.
+## Milliseconds getting the splat took (loading the bake or rasterising it).
 var build_ms: float = 0.0
+## Where the splat came from: `baked` (fresh bake file), or `runtime` (rasterised: no bake, a stale one, or a map without a data file).
+var splat_source: String = ""
 ## The ground / water material.
 var material: ShaderMaterial = null
 
 static var _placeholders: Dictionary = {}
+static var _warned: Dictionary = {}
 
 
 ## Draws [param map] with [param world_cfg] (= `world.json`; reads `map.terrain`, `map.water_shader`, `ground.outer_margin_m`).
 func build(map: MapDef, world_cfg: Dictionary) -> void:
 	var cfg: Dictionary = world_cfg["map"]["terrain"]
 	var t0 := Time.get_ticks_usec()
-	splat = TerrainSplat.rasterise(map, cfg)
+	var loaded := TerrainSplatBake.load_for(map.id, cfg["splat"])
+	if loaded.splat != null:
+		splat = loaded.splat
+		splat_source = "baked"
+	else:
+		splat = TerrainSplat.rasterise(map, cfg)
+		splat_source = "runtime"
+		if loaded.state != "unkeyed":
+			_warn_bake_missing(map.id, loaded.state)
 	build_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 	material = make_material(splat, cfg, world_cfg["map"]["water_shader"])
 	var size := map.bounds_max - map.bounds_min
@@ -39,6 +51,14 @@ func build(map: MapDef, world_cfg: Dictionary) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = ViewUtil.v3((map.bounds_min + map.bounds_max) * 0.5)
 	add_child(mi)
+
+
+## Once per map: the splat bake is missing or stale. With a look preset asked for (`--look`, a study) the config differs on purpose: no warning.
+static func _warn_bake_missing(map_id: String, state: String) -> void:
+	if _warned.has(map_id) or not LookPresets.requested().is_empty():
+		return
+	_warned[map_id] = true
+	push_warning("splat bake %s for %s: rasterising at load (slow); run tools/bake_splat.sh" % [state, map_id])
 
 
 ## The terrain material for [param splat] with the data [param cfg] (`map.terrain`) and [param water] (`map.water_shader`).

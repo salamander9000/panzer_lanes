@@ -277,12 +277,15 @@ func test_clutter_is_sparse() -> void:
 
 func test_cliff_rocks_sit_inside_the_cliff_footprint_and_not_far_above() -> void:
 	var rocks := 0
+	# the top rocks only: the default look's `groups` dress the foot on purpose (outside the footprint; tests/unit/test_cliff_look.gd)
+	var cfg: Dictionary = (_cfg as Dictionary).duplicate(true)
+	cfg["kit"]["cliff_rocks"]["groups"] = []
 	for id in ["lanes_01", "lanes_02", "lanes_03", "front_01"]:
 		var map := _map(id)
 		var by_id: Dictionary = {}
 		for ob in map.obstacles:
 			by_id[ob.id] = ob
-		for it in _plan(id):
+		for it in KitPlan.plan(map, cfg, _props, KitPlan.overrides(_db.map(id))):
 			if it.role != "rock":
 				continue
 			rocks += 1
@@ -290,7 +293,10 @@ func test_cliff_rocks_sit_inside_the_cliff_footprint_and_not_far_above() -> void
 			assert_eq(ob.terrain, &"cliff")
 			for c in _corners(it):
 				assert_lte(_out(ob.poly, Vector2(c.x, c.z)), -minf(float(_cfg["cliff"]["inset_max_m"]), float(_cfg["cliff"]["inset_inner_frac"]) * CliffMesh._inner_radius(ob.poly)) + TOL, "%s %s inside the cliff, clear of its worn edge" % [id, it.source])
-				assert_lte(c.y, ob.height_m + float(_cfg["cliff"]["top_bump_m"]) + float(_cfg["kit"]["cliff_rocks"]["max_above_m"]) + TOL, "%s rock height" % id)
+				# the island's visual height (the default look varies it per island) plus the top's bump, dome and tilt
+				var top: float = CliffMesh.visual_height(ob, _cfg["cliff"]) + float(_cfg["cliff"]["top_bump_m"]) + float(_cfg["cliff"].get("top_dome_m", 0.0)) \
+						+ float(_cfg["cliff"].get("top_tilt_m", 0.0))
+				assert_lte(c.y, top + float(_cfg["kit"]["cliff_rocks"]["max_above_m"]) + TOL, "%s rock height" % id)
 	assert_gt(rocks, 10)
 
 

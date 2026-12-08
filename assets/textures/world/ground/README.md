@@ -33,7 +33,9 @@ with wrap-around):
 Tile = suggested metres per texture repeat. At the default zoom (2560x1440) the ground is ~16 px/m, at the close zoom
 ~44 px/m, so 1k is ample (64-340 texels/m); 2k is not needed.
 
-## hd set (look study, not shipped yet)
+## hd set (the default ground since 2026-12-08)
+
+Approved by David 2026-12-08 (cliffs A + ground C, A53): `data/view/world.json` uses this set; the 1K set above stays for the `today` look preset.
 
 David's feedback: roads / ground "really low texture", cliffs not natural enough. A second, switchable set of the same
 materials, `<name>_hd_albedo.png` / `<name>_hd_normal.png` (2048², same conventions as above, no `_rough.png`:

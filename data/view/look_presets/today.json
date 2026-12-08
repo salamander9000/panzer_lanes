@@ -1,6 +1,215 @@
 {
   "id": "today",
   "source": "estimated",
-  "note": "The current look: nothing merged over data/view/world.json. The baseline of the cliff / ground look study (tools/look_shots.sh today out/look/today). Presets: data/README.md 'Look presets'.",
-  "world": {}
+  "note": "The look before 2026-12-08 (old textures, old cliffs): the old value of every key that the default look (cliffs_a + ground_c, merged into world.json) changed. Use it ALONE (a cliff or ground preset after it only resets its own part). Baseline of the cliff / ground look study: tools/look_shots.sh today out/look/today. Presets: data/README.md 'Look presets'.",
+  "world": {
+    "map": {
+      "terrain": {
+        "splat": {
+          "px_per_m": 2.0,
+          "max_px": 640,
+          "edge_soft_m": 2.5,
+          "euclid": false,
+          "decals": {
+            "field": {
+              "round_m": 0.0,
+              "soft_m": -1.0
+            },
+            "village": {
+              "round_m": 0.0,
+              "soft_m": -1.0
+            },
+            "woods_floor": {
+              "round_m": 0.0,
+              "soft_m": -1.0
+            },
+            "mud": {
+              "strength": 1.0,
+              "round_m": 0.0,
+              "soft_m": -1.0
+            }
+          },
+          "lane": {
+            "soft_m": 3.5
+          },
+          "scree": {
+            "width_m": 5.0,
+            "layer": "rock",
+            "strength": 1.0
+          },
+          "track": {
+            "enabled": false,
+            "chain_decals": false,
+            "fillet_m": 0.0
+          }
+        },
+        "layers": {
+          "grass": {
+            "albedo": "res://assets/textures/world/ground/grass_albedo.png",
+            "normal": "res://assets/textures/world/ground/grass_normal.png",
+            "scale_m": 4.0,
+            "detail": 3.2,
+            "normal_strength": 1.8
+          },
+          "field": {
+            "albedo": "res://assets/textures/world/ground/field_albedo.png",
+            "normal": "res://assets/textures/world/ground/field_normal.png",
+            "detail": 1.6
+          },
+          "dirt": {
+            "albedo": "res://assets/textures/world/ground/dirt_albedo.png",
+            "normal": "res://assets/textures/world/ground/dirt_normal.png",
+            "detail": 1.2
+          },
+          "mud": {
+            "albedo": "res://assets/textures/world/ground/mud_albedo.png",
+            "normal": "res://assets/textures/world/ground/mud_normal.png",
+            "detail": 1.2
+          },
+          "road": {
+            "albedo": "res://assets/textures/world/ground/road_albedo.png",
+            "normal": "res://assets/textures/world/ground/road_normal.png",
+            "scale_m": 4.0,
+            "detail": 0.7
+          },
+          "forest": {
+            "albedo": "res://assets/textures/world/ground/forest_floor_albedo.png",
+            "normal": "res://assets/textures/world/ground/forest_floor_normal.png",
+            "detail": 1.3,
+            "brightness": 1.0
+          },
+          "village": {
+            "albedo": "res://assets/textures/world/ground/yard_albedo.png",
+            "normal": "res://assets/textures/world/ground/yard_normal.png",
+            "detail": 1.1,
+            "tint": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "brightness": 0.85
+          },
+          "rock": {
+            "albedo": "res://assets/textures/world/ground/rock_albedo.png",
+            "normal": "res://assets/textures/world/ground/rock_normal.png"
+          }
+        },
+        "macro": {
+          "mid_strength": 0.0
+        },
+        "road": {
+          "enabled": false,
+          "rut_width_m": 0.32,
+          "rut_darken": 0.45,
+          "rut_depth_m": 0.07,
+          "rut_tint": [
+            0.62,
+            0.55,
+            0.47
+          ],
+          "wander_m": 0.15,
+          "wander_scale_m": 9.0,
+          "break": 0.35,
+          "outer_strength": 0.5,
+          "centre_strength": 0.5,
+          "centre_tint": [
+            0.86,
+            1.0,
+            0.7
+          ],
+          "dust": 0.0,
+          "fade_near_m": 1000.0,
+          "fade_far_m": 2000.0,
+          "fade_min": 1.0,
+          "width_var": 0.0,
+          "gauge_var_m": 0.0,
+          "break_floor": 0.15
+        },
+        "antitile": {
+          "strength": 0.0,
+          "layers": {
+            "grass": 0,
+            "field": 0,
+            "dirt": 0,
+            "road": 0,
+            "forest": 0,
+            "village": 0
+          }
+        },
+        "hblend": {
+          "strength": 0.0,
+          "gain": 6.0,
+          "noise": 0.0,
+          "noise_scale_m": 2.0
+        },
+        "meadow": {
+          "strength": 0.0,
+          "strength2": 0.0
+        },
+        "detail": {
+          "scale_m": 2.4,
+          "strength": 0.0
+        },
+        "edge": {
+          "distort_m": 2.2,
+          "breakup": 0.12,
+          "mask_amp": 0.0,
+          "mask_sharp": 1.6
+        }
+      },
+      "cliff": {
+        "segment_m": 2.5,
+        "noise_scale_m": 6.0,
+        "top_bump_m": 1.0,
+        "top_rings": 6,
+        "rock_scale_m": 9.0,
+        "tint_var": 0.12,
+        "foot_dark": 0.25,
+        "top_grass": 0.8,
+        "top_rock_max": 0.4,
+        "rock_detail_mix": 0.6,
+        "height_k_min": 1.0,
+        "height_k_max": 1.0,
+        "rim_notch_m": 0.0,
+        "rim_notch_scale_m": 7.0,
+        "rim_erode_m": 0.0,
+        "rim_erode_scale_m": 28.0,
+        "rim_fall_m": 7.0,
+        "rim_round_m": 0.0,
+        "hue_var": 0.0,
+        "tex_offset_var_m": 0.0,
+        "top_flat": 0.0,
+        "rock_albedo": "",
+        "rock_normal": "",
+        "rock2_mix": 0.0,
+        "spill": 0.0,
+        "spill_m": 1.8,
+        "spill_ragged_m": 1.2,
+        "foot_dirt": 0.0,
+        "grass_tint": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "grass_albedo": "",
+        "grass_scale_m": 0.0,
+        "rim_ledge_fade_m": 0.0,
+        "rim_wobble_m": 0.0,
+        "rim_wobble_scale_m": 12.0,
+        "top_dome_m": 0.0,
+        "top_tilt_m": 0.0,
+        "corner_smooth_deg": 0.0,
+        "inset_dir_smooth": 0.0,
+        "inset_local_cap": 0.0,
+        "noise_hi_mult": 2.3,
+        "noise_hi_weight": 0.45
+      },
+      "kit": {
+        "cliff_rocks": {
+          "area_per_rock_m2": 500,
+          "groups": []
+        }
+      }
+    }
+  }
 }

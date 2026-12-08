@@ -1,0 +1,176 @@
+{
+  "id": "ground_c",
+  "source": "estimated",
+  "note": "Ground look option C, 'hd calm roads': option B with road2_hd (calmer packed earth with fine speckle, 3 m) for the roads, softer, wider ruts with a weaker second pair and centre strip, less ragged road edges, milder grass / detail contrast. For when B reads too busy.",
+  "world": {
+    "map": {
+      "terrain": {
+        "splat": {
+          "px_per_m": 2.5,
+          "max_px": 2048,
+          "edge_soft_m": 1.0,
+          "lane": {
+            "soft_m": 1.0
+          },
+          "track": {
+            "enabled": true,
+            "chain_decals": true,
+            "fillet_m": 7.0
+          },
+          "euclid": true,
+          "decals": {
+            "field": {
+              "soft_m": 3.0,
+              "round_m": 4.0
+            },
+            "village": {
+              "soft_m": 2.5,
+              "round_m": 3.5
+            },
+            "woods_floor": {
+              "soft_m": 4.5,
+              "round_m": 4.5
+            },
+            "mud": {
+              "soft_m": 2.5,
+              "round_m": 3.0
+            }
+          },
+          "scree": {
+            "width_m": 3.2,
+            "layer": "dirt",
+            "strength": 0.55
+          }
+        },
+        "edge": {
+          "distort_m": 0.9,
+          "breakup": 0.35,
+          "mask_amp": 0.55,
+          "mask_sharp": 1.5
+        },
+        "road": {
+          "enabled": true,
+          "rut_darken": 0.62,
+          "rut_tint": [
+            0.66,
+            0.58,
+            0.5
+          ],
+          "rut_width_m": 0.5,
+          "rut_depth_m": 0.05,
+          "centre_strength": 0.3,
+          "centre_tint": [
+            0.8,
+            1.0,
+            0.6
+          ],
+          "dust": 0.08,
+          "outer_strength": 0.25,
+          "break": 0.6,
+          "fade_near_m": 150.0,
+          "fade_far_m": 330.0,
+          "fade_min": 0.3,
+          "width_var": 0.3,
+          "gauge_var_m": 0.3,
+          "gauge_scale_m": 11.0,
+          "break_floor": 0.0,
+          "wander_m": 0.3,
+          "wander_scale_m": 14.0
+        },
+        "hblend": {
+          "strength": 1.0,
+          "gain": 8.0,
+          "noise": 3.0,
+          "noise_scale_m": 1.6
+        },
+        "meadow": {
+          "strength": 0.8,
+          "strength2": 0.5
+        },
+        "macro": {
+          "mid_strength": 0.08
+        },
+        "layers": {
+          "grass": {
+            "albedo": "res://assets/textures/world/ground/grass_hd_albedo.png",
+            "normal": "res://assets/textures/world/ground/grass_hd_normal.png",
+            "scale_m": 3.0,
+            "detail": 1.4,
+            "normal_strength": 1.2
+          },
+          "field": {
+            "albedo": "res://assets/textures/world/ground/field_hd_albedo.png",
+            "normal": "res://assets/textures/world/ground/field_hd_normal.png",
+            "scale_m": 4.0,
+            "detail": 1.15,
+            "normal_strength": 1.0
+          },
+          "dirt": {
+            "albedo": "res://assets/textures/world/ground/dirt_hd_albedo.png",
+            "normal": "res://assets/textures/world/ground/dirt_hd_normal.png",
+            "scale_m": 3.0,
+            "detail": 1.1,
+            "normal_strength": 1.0
+          },
+          "mud": {
+            "albedo": "res://assets/textures/world/ground/mud_hd_albedo.png",
+            "normal": "res://assets/textures/world/ground/mud_hd_normal.png",
+            "scale_m": 3.0,
+            "detail": 1.0,
+            "normal_strength": 1.0
+          },
+          "road": {
+            "albedo": "res://assets/textures/world/ground/road2_hd_albedo.png",
+            "normal": "res://assets/textures/world/ground/road2_hd_normal.png",
+            "scale_m": 3.0,
+            "detail": 1.0,
+            "normal_strength": 1.0
+          },
+          "forest": {
+            "albedo": "res://assets/textures/world/ground/forest_floor_hd_albedo.png",
+            "normal": "res://assets/textures/world/ground/forest_floor_hd_normal.png",
+            "scale_m": 4.0,
+            "detail": 1.2,
+            "normal_strength": 1.0,
+            "brightness": 1.5
+          },
+          "village": {
+            "albedo": "res://assets/textures/world/ground/yard_hd_albedo.png",
+            "normal": "res://assets/textures/world/ground/yard_hd_normal.png",
+            "scale_m": 5.0,
+            "detail": 0.7,
+            "normal_strength": 1.0,
+            "brightness": 0.72,
+            "tint": [
+              1.0,
+              0.96,
+              0.9
+            ]
+          },
+          "rock": {
+            "albedo": "res://assets/textures/world/ground/rock_hd_albedo.png",
+            "normal": "res://assets/textures/world/ground/rock_hd_normal.png",
+            "scale_m": 10.0,
+            "detail": 1.0,
+            "normal_strength": 1.0
+          }
+        },
+        "detail": {
+          "strength": 0.7,
+          "scale_m": 2.0
+        },
+        "antitile": {
+          "strength": 1.0,
+          "layers": {
+            "grass": 1,
+            "field": 1,
+            "dirt": 1,
+            "road": 1,
+            "forest": 1,
+            "village": 1
+          }
+        }
+      }
+    }
+  }
+}

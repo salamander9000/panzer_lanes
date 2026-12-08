@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Render a scene off-screen (Xvfb :99, software Vulkan) and save its last frame as a PNG you can look at.
 # Usage: tools/shot.sh [res://scene.tscn] [frames] [out.png] [-- scene args...]
-#   defaults: the main scene, 30 frames, /tmp/opencode/pl-shot.png; PL_SHOT_RES=3440x1440 sets the window size (default 1280x720)
+#   defaults: the main scene, 30 frames, /tmp/opencode/pl-shot.png. PL_SHOT_RES (default 1280x720) only sizes the window: Godot's movie
+#   writer always saves the project's 1920x1080 whatever it says (checked 2026-12-08: 800x600 and 1280x720 both give 1920x1080; B088).
+#   For pictures of an exact size (2560x1440, 3440x1440) use tools/look_shots.sh / tools/look_shot.gd (an off-screen viewport of that size).
 #   Everything after "--" goes to the scene as user args, e.g. the duel:
 #   tools/shot.sh res://game/duel/duel.tscn 40 /tmp/opencode/duel.png -- --autostart --player=pz4h --target=tiger1 --demo
 # Rendering on lavapipe is slow (1-2 s per 3D frame); 10-30 frames are plenty for a still.

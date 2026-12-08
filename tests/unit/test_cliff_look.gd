@@ -23,8 +23,9 @@ func _by_id(id: String) -> ObstacleDef:
 	return null
 
 
+## The world data with [param preset] on top of the default look (cliffs_a + ground_c since 2026-12-08); "" = the plain look from before (preset `today`).
 func _world(preset: String) -> Dictionary:
-	return LookPresets.apply(_db.view("world"), PackedStringArray([preset]) if preset != "" else PackedStringArray())
+	return LookPresets.apply(_db.view("world"), PackedStringArray([preset if preset != "" else "today"]))
 
 
 func _mesh_arrays(ob: ObstacleDef, cfg: Dictionary) -> Array:

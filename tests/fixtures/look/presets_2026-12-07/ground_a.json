@@ -1,0 +1,109 @@
+{
+  "id": "ground_a",
+  "source": "estimated",
+  "note": "Ground look option A, 'sharp roads' (cheap): today's 1K textures; the splat at ~0.38 m/px (max_px 2048), road edges 1 m soft instead of 2.5-3.5; roads get structure from splat picture C (wheel ruts at +-1.15 m from the centre line that wander and break up, a worn centre strip with grass tufts, a fainter second rut pair on lane roads, dust variation) and ragged edges (height blend: the texture's luminance and a 1.8 m noise decide who wins where road meets grass); more macro variation of the ground (dry / lush meadow at 40 and 9 m, a 13 m brightness scale).",
+  "world": {
+    "map": {
+      "terrain": {
+        "splat": {
+          "px_per_m": 2.5,
+          "max_px": 2048,
+          "edge_soft_m": 1.0,
+          "lane": {
+            "soft_m": 1.0
+          },
+          "track": {
+            "enabled": true,
+            "chain_decals": true,
+            "fillet_m": 7.0
+          },
+          "euclid": true,
+          "decals": {
+            "field": {
+              "soft_m": 3.0,
+              "round_m": 4.0
+            },
+            "village": {
+              "soft_m": 2.5,
+              "round_m": 3.5
+            },
+            "woods_floor": {
+              "soft_m": 4.5,
+              "round_m": 4.5
+            },
+            "mud": {
+              "soft_m": 2.5,
+              "round_m": 3.0
+            }
+          },
+          "scree": {
+            "width_m": 3.2,
+            "layer": "dirt",
+            "strength": 0.55
+          }
+        },
+        "edge": {
+          "distort_m": 0.9,
+          "breakup": 0.35,
+          "mask_amp": 0.55,
+          "mask_sharp": 1.5
+        },
+        "road": {
+          "enabled": true,
+          "rut_darken": 0.7,
+          "rut_tint": [
+            0.58,
+            0.5,
+            0.42
+          ],
+          "rut_width_m": 0.38,
+          "rut_depth_m": 0.1,
+          "centre_strength": 0.65,
+          "centre_tint": [
+            0.8,
+            1.0,
+            0.6
+          ],
+          "dust": 0.12,
+          "fade_near_m": 150.0,
+          "fade_far_m": 330.0,
+          "fade_min": 0.3,
+          "width_var": 0.3,
+          "gauge_var_m": 0.3,
+          "gauge_scale_m": 11.0,
+          "break_floor": 0.0,
+          "wander_m": 0.3,
+          "wander_scale_m": 14.0,
+          "break": 0.7,
+          "outer_strength": 0.4
+        },
+        "hblend": {
+          "strength": 1.0,
+          "gain": 8.0,
+          "noise": 5.0,
+          "noise_scale_m": 1.6
+        },
+        "meadow": {
+          "strength": 0.8,
+          "strength2": 0.5
+        },
+        "macro": {
+          "mid_strength": 0.06
+        },
+        "layers": {
+          "village": {
+            "brightness": 0.72,
+            "tint": [
+              1.0,
+              0.96,
+              0.9
+            ]
+          },
+          "forest": {
+            "brightness": 1.25
+          }
+        }
+      }
+    }
+  }
+}

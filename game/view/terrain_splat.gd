@@ -19,6 +19,12 @@ extends RefCounted
 ## shader cuts wheel ruts, a worn centre and ragged edges from it. Off (the default): no picture, no cost.
 ## Every edge is soft (`edge_soft_m`); the shader distorts the borders with noise so they stop looking like polygons.
 
+## Version of the rasteriser, part of the staleness key of a baked splat ([TerrainSplatBake]). **Bump it whenever the output of
+## [method rasterise] changes for the same map and config** (a painting rule, a constant, the pixel layout): every shipped bake is then stale
+## until `tools/bake_splat.sh` is run (the test `test_every_shipped_bake_is_fresh` says so). `test_baked_splat_equals_a_fresh_rasterise`
+## compares a bake of a small map with a fresh run and catches a change that forgot the bump.
+const BAKE_VERSION: int = 1
+
 ## Layer ids in shader order (index 0 = grass, the remainder). Splat channel k of the seven painted ones is `LAYERS[k + 1]`.
 const LAYERS: PackedStringArray = ["grass", "field", "dirt", "mud", "road", "forest", "village", "rock"]
 ## The pseudo layer name of the water channel in [method weight_at].
@@ -99,6 +105,37 @@ static func rasterise(map: MapDef, terrain_cfg: Dictionary) -> TerrainSplat:
 	for g in ground:
 		if decals.has(g.look) and (decals[g.look] as Dictionary).has("water_depth"):
 			s._water_poly(g.poly, float(decals[g.look]["water_depth"]), float(water["deep_m"]), float(water["shore_m"]))
+	return s
+
+
+## This splat as a [TerrainSplatBake] (the key is set by [method TerrainSplatBake.save]).
+func to_bake() -> TerrainSplatBake:
+	var bk := TerrainSplatBake.new()
+	bk.size = size
+	bk.origin = origin
+	bk.extent = extent
+	bk.a = a
+	bk.b = b
+	bk.c = c
+	bk.track_on = _track_on
+	bk.track_max = _track_max
+	return bk
+
+
+## The splat stored in [param bake] (the same bytes and the same query answers as the rasterised one; the rasterising-only parameters stay at
+## their defaults).
+static func from_bake(bake: TerrainSplatBake) -> TerrainSplat:
+	var s := TerrainSplat.new()
+	s.size = bake.size
+	s.origin = bake.origin
+	s.extent = bake.extent
+	s.a = bake.a
+	s.b = bake.b
+	s.c = bake.c
+	s._track_on = bake.track_on
+	s._track_max = bake.track_max
+	s._ppx = float(s.size.x) / s.extent.x
+	s._ppz = float(s.size.y) / s.extent.y
 	return s
 
 

@@ -615,15 +615,16 @@ change (match hashes equal to main). Kit contract (footprints, fit modes, nodes)
 
 - **Ground** (`game/view/terrain_view.gd`, `terrain_splat.gd`, `shaders/terrain.gdshader`; keys `world.json`
   `map.terrain`): one ground mesh over the bounds + margin, receives shadows only. At map load `TerrainSplat`
-  rasterises two RGBA8 splats (2 px/m, long side capped at 640 px; A = field / dirt / mud / road, B = forest /
+  rasterises the RGBA8 splats (as first built 2 px/m, long side capped at 640 px; the default look since 2026-12-08: 2.5 px/m, cap 2048, plus picture C, see
+  below; A = field / dirt / mud / road, B = forest /
   village / rock / water depth; grass = the rest) from the map data, no hand painting: `ground` decals by look, mud
   banks round `terrain: water`, scree round `terrain: cliff`, lanes as road with a dirt margin, water depth (a ford
-  is a shallow 0.4 cap). Build time under load: front_01 ~170 ms CPU, lanes_01 ~65 ms. The shader blends 8 tiled CC0
+  is a shallow 0.4 cap). Build time of the first look under load: front_01 ~170 ms CPU, lanes_01 ~65 ms. The shader blends 8 tiled CC0
   layers (`assets/textures/world/ground/`, 1k, graded muted and low contrast by
   `assets/source/world/ground/grade_ground.py`; tile 3-10 m) with a 200 m macro noise, noisy borders, grass / dirt
   patches, per-layer and global grade (data). Constant roughness per layer (the `_rough` maps cost 8 reads for no
   visible gain). `map.terrain.enabled: false` brings back the greybox decals.
-  **Look-study options (2026-12-07, off by default, switched by presets `ground_a` / `ground_b` / `ground_c`; keys all in `map.terrain`):**
+  **Look-study options (2026-12-07; default since 2026-12-08 = `ground_c` merged into `world.json`, with the cliffs below; the old look = preset `today`, the options `ground_a` / `ground_b` stay as presets; keys all in `map.terrain`):**
   `splat.px_per_m` / `max_px` / `edge_soft_m` / `lane.soft_m` (sharper splat); `splat.track` {enabled, max_lat_m, reach_m, decal_looks}
   = a third splat picture C (`TerrainSplat.image_c`): per pixel the distance to the road's centre line, the direction away from it and
   lane / street, for lanes and the `road` decals; `road` {rut_pos_m, rut_width_m, rut_darken, rut_depth_m (bump), rut_tint, wander_m,
@@ -635,7 +636,7 @@ change (match hashes equal to main). Kit contract (footprints, fit modes, nodes)
   `meadow` {strength, scale_m, strength2, scale2_m, dry_tint, lush_tint} = dry / lush drift of the grass at two scales;
   `macro.mid_scale_m` / `mid_strength` = a third brightness scale; `detail` {texture, scale_m, strength, fade_near_m, fade_far_m} = a
   fine tiling bump normal on top of everything, faded with camera distance. The hd set is just other `layers.*.albedo / normal / scale_m`
-  paths (the shader binds one sampler per layer, so sizes may differ). Cost at 0.38 m / px: splat build ~4 s instead of ~0.6 s, +20 MB VRAM
+  paths (the shader binds one sampler per layer, so sizes may differ). Cost at 0.4 m / px: splat build ~3-4 s instead of ~0.3-0.6 s on lanes_03 (gone with the bake, below), +20 MB VRAM
   (+64 MB with the hd set); GPU cost under the noise of a 3v3 match.
   Fix round (critic): `splat.euclid` + per-decal `decals.<look>.soft_m` / `round_m` (decal and scree borders measured as the true distance to the
   polygon shrunk by `round_m`: round corners, per-look softness), `edge.mask_amp / mask_sharp / mask_scale_m / mask_scale2_m` (field / mud / forest /
@@ -643,7 +644,30 @@ change (match hashes equal to main). Kit contract (footprints, fit modes, nodes)
   U-turns split) + `fillet_m` (corners of lane and chain centre lines become arcs, so ruts curve), `road.fade_near_m / fade_far_m / fade_min`
   (ruts fade with the camera distance), `width_var`, `gauge_var_m / gauge_scale_m`, `break_floor` (rut width, spacing and gaps vary),
   `antitile` {strength, scale_m, ratio, layers} (a second texture sample turned 90 degrees shows where a noise says so: breaks the repeat of
-  yard / grass / field / road). Splat build with all of it: ~5.8 s on lanes_03 (headless, load ~8).
+  yard / grass / field / road). Splat build with all of it: ~5.8 s on lanes_03 (headless, load ~8; ~3.2 s on a quiet machine).
+  **Cliffs** (look study B308, default since 2026-12-08 = `cliffs_a` "weathered", merged into `world.json` `map.cliff`, `map.kit.cliff_rocks` and the splat `scree`; documented key by key in
+  `map.cliff.cliff_note`): per-island visual height 0.75-1.35x (the sim keeps `height_m`), a notched and eroded rim that rounds over into a domed, tilted top, grass spilling
+  down the face as a ragged lip, per-island rock tint / hue / texture offset, `rock2_hd` layered limestone blended with `rock_hd` by macro noise, a dirt foot (scree `dirt`, 3.2 m) and small boulders at the foot
+  (`kit.cliff_rocks.groups`). The old cliffs = preset `today`, the options `cliffs_b` (terraced) and `cliffs_c` (overgrown) stay as presets.
+  **Game-camera fix round (2026-12-08, B329-B331, on top of the look above):** the pale "scree" patches beside the cliff feet were the `village` yard decals at the street
+  crossings (`village_w_x1/x2`), not the scree: the village layer is warmer and darker (`tint` [1, 0.9, 0.76], brightness 0.7); the `mud` decals (road verges, the blocky dark patch at the
+  depot) are rounder, softer and lighter (`round_m` 3.4, `soft_m` 5, strength 0.8; the woods-floor road-edge border is untouched); the foot rocks stand against the wall (`reach_frac` 0.15, scale 1.1-1.8) instead
+  of being sunk into it, where the wall's lower half showed them as dark flat shards; the cliff shader's dirt foot is a soft gradient (noise 9 m, `mix(0.45, 1, ...)`) instead of a mottle. `tests/unit/test_look_presets.gd`
+  `TWEAKS` lists these keys; `today` puts the old values back. Not fixed: the pale end faces at grazing angles (no UV stretch: triplanar, the same with sharpness 8; it is pale `rock2` in full sun seen edge-on).
+  **Presets** ([data README](../../data/README.md)): `--look=NAME[+NAME2]` / `PL_LOOK` merges a preset over `world.json`; the presets are diffs of the new base and
+  `tests/unit/test_look_presets.gd` pins them against frozen copies of the old files.
+  **Splat bake (2026-12-08, B333):** the fine splat (and picture C) takes 3-6 s to rasterise on lanes_03, so each map's splat is baked: `tools/bake_splat.sh [map_id ...]`
+  (headless, default look, no presets) writes `assets/maps/splat/<map_id>.res` (`TerrainSplatBake`, a binary zstd-compressed resource, lossless: size, origin, extent, the A / B / C bytes,
+  `track_on` / `track_max`; Git LFS; lanes_03 2.1 MB, all six maps 3.8 MB). `TerrainView.build` loads it when its **staleness key** matches: SHA-256 over
+  `TerrainSplat.BAKE_VERSION`, the bytes of `data/maps/<id>.json` and the canonical JSON (sorted keys) of the `map.terrain.splat` config in use. A missing or stale bake (a map edit, a splat
+  config change, a look preset that changes the splat, a rasteriser change) is rasterised at load as before, with one `push_warning` per map ("run tools/bake_splat.sh"; no warning when a
+  `--look` preset was asked for) and `TerrainView.splat_source` = `runtime` (`baked` otherwise; `build_ms` = the time either way). A map without `data/maps/<id>.json` (a test map) has no key and is
+  always rasterised. `tools/maps/gen_maps.py` bakes the maps it writes (`--no-bake` skips); **bump `TerrainSplat.BAKE_VERSION` when the rasteriser's output changes** and re-bake. Tests
+  (`tests/unit/test_terrain_bake.gd`): every shipped bake is fresh; a bake of skirmish_01 / lanes_01 equals a fresh rasterise byte for byte and in `weight_at` / `lateral_at` / `away_at`; a stale key
+  falls back. Exports: the `.res` files are ordinary resources; `data/maps/*.json` must be in the export (the key reads the file).
+  **Measured** (2026-12-08, GTX 1080 Ti, 2560x1440, lanes_03, 3v3 bots, 2 sim minutes, `tools/perf_match.sh --desktop`, two runs each, same state hash): old look (`--look today`) 11.4 ms / 87.7 fps average,
+  GPU 8.2-8.3 ms, 728 MB video memory, map load 3.8 s to the first frame (splat 0.32 s); default look 11.6-11.8 ms / 84.6-85.9 fps, GPU 8.5-8.9 ms (+0.3-0.6), 826 MB (+98 MB), map load 4.0-4.1 s
+  (splat loaded from the bake 27 ms); the same default look with the bake missing: splat 3.2 s, first frame 7.1 s. The 1 % low is ~23-26 fps in both (the wave-spawn stutter B307, not the look).
 - **Water**: in the same shader from the depth channel: muddy blue-green, soft shore, two scrolling ripple normals
   (own `water_normal.png`, 10 m), light foam; fords are see-through to the road bed.
 - **Cliffs** (`cliff_mesh.gd`, `shaders/cliff.gdshader`, `map.cliff`): one mesh for all `terrain: cliff` obstacles,

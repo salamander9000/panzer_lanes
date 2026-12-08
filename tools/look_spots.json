@@ -1,13 +1,105 @@
 {
 	"id": "look_spots",
 	"source": "estimated",
-	"note": "Camera spots of the look studies (tools/look_shots.sh): map lanes_03 (770 x 380 m, point-symmetric; the west half is used), the follow camera's focus on a sim-plane point [x, z], the wheel zoom 0..1 (0 = closest, 0.5 = the game's default, 1 = farthest), an optional camera distance override in metres (cam_dist, overview only).",
+	"note": "Camera spots of the look studies (tools/look_shots.sh): map lanes_03 (770 x 380 m, point-symmetric; the west half is used), the follow camera's focus on a sim-plane point [x, z], the wheel zoom 0..1 (0 = closest, 0.5 = the game's default, 1 = farthest), an optional camera distance override in metres (cam_dist, overview only). Spots may carry their own `map` and `mode` (duel / skirmish for maps without lanes); the `ship_*` spots are the one-shot-per-shipping-map set at the game camera (zoom 0.5).",
 	"map": "lanes_03",
 	"spots": {
-		"island_street": {"focus": [-165, -55], "zoom": 0.5, "note": "street (road decal) between the cliff islands isl_w_n_1 and isl_w_n_4, default game zoom"},
-		"lane_depot": {"focus": [-140, -110], "zoom": 0.5, "note": "lane_north road at the west north depot (depot_w_n), default game zoom"},
-		"cliff_close": {"focus": [-160, -64], "zoom": 0.0, "note": "closest zoom on the south rim of island isl_w_n_1 (z grows southwards, the camera looks north from the south): the cliff face and its foot"},
-		"road_close": {"focus": [-190, -55], "zoom": 0.0, "note": "the street (road decal) west of island isl_w_n_1, closest zoom: ruts, edge, ground texture"},
-		"overview": {"focus": [-115, -12], "zoom": 1.0, "cam_dist": 330, "note": "wide overview of the island field of the west half"}
+		"island_street": {
+			"focus": [
+				-165,
+				-55
+			],
+			"zoom": 0.5,
+			"note": "street (road decal) between the cliff islands isl_w_n_1 and isl_w_n_4, default game zoom"
+		},
+		"lane_depot": {
+			"focus": [
+				-140,
+				-110
+			],
+			"zoom": 0.5,
+			"note": "lane_north road at the west north depot (depot_w_n), default game zoom"
+		},
+		"cliff_close": {
+			"focus": [
+				-160,
+				-64
+			],
+			"zoom": 0.0,
+			"note": "closest zoom on the south rim of island isl_w_n_1 (z grows southwards, the camera looks north from the south): the cliff face and its foot"
+		},
+		"road_close": {
+			"focus": [
+				-190,
+				-55
+			],
+			"zoom": 0.0,
+			"note": "the street (road decal) west of island isl_w_n_1, closest zoom: ruts, edge, ground texture"
+		},
+		"overview": {
+			"focus": [
+				-115,
+				-12
+			],
+			"zoom": 1.0,
+			"cam_dist": 330,
+			"note": "wide overview of the island field of the west half"
+		},
+		"ship_lanes_01": {
+			"map": "lanes_01",
+			"focus": [
+				-110,
+				-60
+			],
+			"zoom": 0.5,
+			"note": "ridge_w, lane_field north of it, open ground"
+		},
+		"ship_lanes_02": {
+			"map": "lanes_02",
+			"focus": [
+				-165,
+				-50
+			],
+			"zoom": 0.5,
+			"note": "cliff block cliff_w_n south of the focus, lane_north to the north"
+		},
+		"ship_lanes_03": {
+			"map": "lanes_03",
+			"focus": [
+				-165,
+				-55
+			],
+			"zoom": 0.5,
+			"note": "= island_street"
+		},
+		"ship_skirmish_01": {
+			"map": "skirmish_01",
+			"focus": [
+				5,
+				5
+			],
+			"zoom": 0.5,
+			"note": "houses, walls (no cliffs, no lanes)",
+			"mode": "skirmish"
+		},
+		"ship_front_01": {
+			"map": "front_01",
+			"focus": [
+				-215,
+				-45
+			],
+			"zoom": 0.5,
+			"note": "canyon_w_a / b walls to the north-west, the centre lane and depot_w_c to the south"
+		},
+		"ship_duel_arena": {
+			"map": "duel_arena",
+			"focus": [
+				0,
+				5
+			],
+			"zoom": 0.5,
+			"note": "houses, hedges (no cliffs, no lanes)",
+			"mode": "duel"
+		}
 	}
 }

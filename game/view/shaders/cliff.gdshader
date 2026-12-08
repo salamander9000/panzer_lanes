@@ -120,7 +120,7 @@ void fragment() {
 	col *= mix(1.0 - rock_misc.w, 1.0, smoothstep(0.0, top_misc.w, w_pos.y));   // dark foot, a cheap contact shadow
 	if (foot_dirt.a > 0.0) {
 		float fd = foot_dirt.a * (1.0 - smoothstep(0.0, top_misc.w * 0.9, w_pos.y))
-				* smoothstep(0.25, 0.65, face_noise(w_pos + vec3(3.0, 0.0, 11.0), 4.0));
+				* mix(0.45, 1.0, smoothstep(0.1, 0.9, face_noise(w_pos + vec3(3.0, 0.0, 11.0), 9.0)));   // a soft band, no mottle
 		col = mix(col, foot_dirt.rgb, fd * (1.0 - top));
 	}
 

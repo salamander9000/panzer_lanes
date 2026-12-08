@@ -73,9 +73,12 @@ var _draw_frames: int = 0
 var _ab_s: float = 10.0
 var _ab_state: int = 0
 var _ab_rows: Array[Dictionary] = [{}, {}, {}, {}]   # state -> col -> Array of floats
+var _ready_us: int = 0                      # this node's _ready (just before the duel scene is built)
+var _first_frame_seen: bool = false
 
 
 func _ready() -> void:
+	_ready_us = Time.get_ticks_usec()
 	var a := _args()
 	_minutes = float(a.get("minutes", 15.0))
 	_warmup_s = float(a.get("warmup", 3.0))
@@ -111,6 +114,18 @@ func _ready() -> void:
 			get_window().size, RenderingServer.get_video_adapter_name(), "%s / %s" % [RenderingServer.get_current_rendering_method(),
 			RenderingServer.get_current_rendering_driver_name()], DisplayServer.window_get_vsync_mode(), Engine.max_fps,
 			DisplayServer.get_name(), DisplayServer.screen_get_refresh_rate(), str(_minutes), _warmup_s])
+
+
+## `PERF load:` (map load, look task B333): ms from this node's `_ready` (the duel scene is built and the map drawn inside it) to the first drawn
+## frame, ms since the process started, where the terrain's splat came from (`baked` / `runtime`) and how long it took. (The video memory is printed at the end: the monitor reads 0 on the first frame.)
+func _print_load(post_us: int) -> void:
+	var tv: Node = _duel.find_child("TerrainView", true, false)
+	var splat_txt := "no terrain view"
+	if tv is TerrainView:
+		splat_txt = "splat %s %.0f ms (%d x %d px)" % [(tv as TerrainView).splat_source, (tv as TerrainView).build_ms, (tv as TerrainView).splat.size.x,
+			(tv as TerrainView).splat.size.y]
+	print("PERF load: first frame %.0f ms after the duel was added (%.0f ms after process start); %s" % [
+			float(post_us - _ready_us) / 1000.0, float(Time.get_ticks_msec()), splat_txt])
 
 
 ## "1.2 3.4 5.6" (1 / 5 / 15 min load average of the machine).
@@ -174,6 +189,9 @@ func _on_post_draw() -> void:
 	if _done:
 		return
 	var post_us := Time.get_ticks_usec()
+	if not _first_frame_seen:
+		_first_frame_seen = true
+		_print_load(post_us)
 	if not _hooked:   # old build: no duel hooks, the frame is what the process_frame / pre_draw / post_draw signals show
 		var dm: Variant = _duel.get("_match")
 		if dm == null:
@@ -341,6 +359,8 @@ func _finish() -> void:
 	print("   load average at start %s, at end %s (other agents' tests share the 4 cores: noisy)" % [_load_start, _loadavg()])
 	print("== perf_match --desktop %s: stop: %s; %.0f s wall, %d frames counted, worst frame in the first %.0f s: %.1f ms" % [_label, _stop_reason, wall_s, n_frames,
 			_warmup_s, _warm_worst_ms])
+	print("   video mem at the end %.0f MB (textures %.0f, buffers %.0f)" % [Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+			Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0])
 	var duel_match: Variant = _duel.get("_match")
 	if duel_match != null:
 		var m := duel_match as Match
