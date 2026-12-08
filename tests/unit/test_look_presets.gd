@@ -102,7 +102,7 @@ const OLD_WORLD := "res://tests/fixtures/look/world_2026-12-07.json"
 const OLD_PRESETS := "res://tests/fixtures/look/presets_2026-12-07"
 
 
-## What the "game camera" fix round (2026-12-08, B329-B331) changed on top of cliffs_a + ground_c in `world.json`: the mud decals are rounder and softer
+## What the "game camera" fix round (2026-12-08, B332-B334) changed on top of cliffs_a + ground_c in `world.json`: the mud decals are rounder and softer
 ## and lighter, the village ground is warmer and a little darker (it read as pale scree beside the cliffs), the foot rocks stand against the wall
 ## instead of sunk into it (smaller). `today` puts the old values back; the options ignore these keys (`_without_tweaks`).
 const TWEAKS := {"map": {"terrain": {"splat": {"decals": {"mud": {"strength": 0.8, "round_m": 3.4, "soft_m": 5.0}}},

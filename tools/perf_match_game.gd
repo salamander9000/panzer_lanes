@@ -116,7 +116,7 @@ func _ready() -> void:
 			DisplayServer.get_name(), DisplayServer.screen_get_refresh_rate(), str(_minutes), _warmup_s])
 
 
-## `PERF load:` (map load, look task B333): ms from this node's `_ready` (the duel scene is built and the map drawn inside it) to the first drawn
+## `PERF load:` (map load, look task B336): ms from this node's `_ready` (the duel scene is built and the map drawn inside it) to the first drawn
 ## frame, ms since the process started, where the terrain's splat came from (`baked` / `runtime`) and how long it took. (The video memory is printed at the end: the monitor reads 0 on the first frame.)
 func _print_load(post_us: int) -> void:
 	var tv: Node = _duel.find_child("TerrainView", true, false)

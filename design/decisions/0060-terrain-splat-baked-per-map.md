@@ -9,7 +9,7 @@
 
 The approved ground look (former preset `ground_c`) rasterises the terrain splat at 0.4 m/px plus a road
 centre-line picture (C). On lanes_03 that took ~3-6 s at map load in GDScript, against ~0.3-0.6 s for the old
-1.2 m/px splat (B333, was B330 on the branch). The brief's target: map load no worse than ~1 s over before.
+1.2 m/px splat (B336). The brief's target: map load no worse than ~1 s over before.
 
 Options:
 

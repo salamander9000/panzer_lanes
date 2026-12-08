@@ -649,14 +649,14 @@ change (match hashes equal to main). Kit contract (footprints, fit modes, nodes)
   `map.cliff.cliff_note`): per-island visual height 0.75-1.35x (the sim keeps `height_m`), a notched and eroded rim that rounds over into a domed, tilted top, grass spilling
   down the face as a ragged lip, per-island rock tint / hue / texture offset, `rock2_hd` layered limestone blended with `rock_hd` by macro noise, a dirt foot (scree `dirt`, 3.2 m) and small boulders at the foot
   (`kit.cliff_rocks.groups`). The old cliffs = preset `today`, the options `cliffs_b` (terraced) and `cliffs_c` (overgrown) stay as presets.
-  **Game-camera fix round (2026-12-08, B329-B331, on top of the look above):** the pale "scree" patches beside the cliff feet were the `village` yard decals at the street
+  **Game-camera fix round (2026-12-08, B332-B334, on top of the look above):** the pale "scree" patches beside the cliff feet were the `village` yard decals at the street
   crossings (`village_w_x1/x2`), not the scree: the village layer is warmer and darker (`tint` [1, 0.9, 0.76], brightness 0.7); the `mud` decals (road verges, the blocky dark patch at the
   depot) are rounder, softer and lighter (`round_m` 3.4, `soft_m` 5, strength 0.8; the woods-floor road-edge border is untouched); the foot rocks stand against the wall (`reach_frac` 0.15, scale 1.1-1.8) instead
   of being sunk into it, where the wall's lower half showed them as dark flat shards; the cliff shader's dirt foot is a soft gradient (noise 9 m, `mix(0.45, 1, ...)`) instead of a mottle. `tests/unit/test_look_presets.gd`
   `TWEAKS` lists these keys; `today` puts the old values back. Not fixed: the pale end faces at grazing angles (no UV stretch: triplanar, the same with sharpness 8; it is pale `rock2` in full sun seen edge-on).
   **Presets** ([data README](../../data/README.md)): `--look=NAME[+NAME2]` / `PL_LOOK` merges a preset over `world.json`; the presets are diffs of the new base and
   `tests/unit/test_look_presets.gd` pins them against frozen copies of the old files.
-  **Splat bake (2026-12-08, B333):** the fine splat (and picture C) takes 3-6 s to rasterise on lanes_03, so each map's splat is baked: `tools/bake_splat.sh [map_id ...]`
+  **Splat bake (2026-12-08, B336):** the fine splat (and picture C) takes 3-6 s to rasterise on lanes_03, so each map's splat is baked: `tools/bake_splat.sh [map_id ...]`
   (headless, default look, no presets) writes `assets/maps/splat/<map_id>.res` (`TerrainSplatBake`, a binary zstd-compressed resource, lossless: size, origin, extent, the A / B / C bytes,
   `track_on` / `track_max`; Git LFS; lanes_03 2.1 MB, all six maps 3.8 MB). `TerrainView.build` loads it when its **staleness key** matches: SHA-256 over
   `TerrainSplat.BAKE_VERSION`, the bytes of `data/maps/<id>.json` and the canonical JSON (sorted keys) of the `map.terrain.splat` config in use. A missing or stale bake (a map edit, a splat
