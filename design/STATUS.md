@@ -170,7 +170,7 @@ Sexton) when models are built again (ADR 0051).
   looks like the HQ ring, B311 own tanks wedge each other in a lane, B304 bot artillery reactions leftovers.
 - Options B and C of the proposal are kept as candidates in `design/proposals/`.
 - **lanes_03 v2 proposal** (2026-12-07, branch `task/lanes03-v2-proposal`, not merged; [proposal](proposals/map_lanes_03_v2.md), A53):
-  front-line pillboxes gating the depots, forest blocks, true tree hit boxes, 900 x 460 m. Waits on David's answers.
+  round 2 (2026-12-08): front-line pillboxes gating the depots, structure scaling, closed HQ corners, winding flank tracks, forest blocks, true tree hit boxes, 900 x 460 m; replaces lanes_03 when built. Waits on David's round-2 answers.
 
 ## Backlog (suggested order, after his answers)
 

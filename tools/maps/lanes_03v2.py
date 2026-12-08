@@ -18,6 +18,7 @@ largest open circle is <= OPEN_TARGET m. Trees: a lone tree is a 2 x 2 m axis-al
 import argparse
 import json
 import math
+import os
 import random
 import sys
 from pathlib import Path
@@ -26,8 +27,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gen_maps as gm  # noqa: E402
 import lanes_03 as l3  # noqa: E402
 import lanes_v2_lib as v2  # noqa: E402
+import lanes_v2_track as T  # noqa: E402
 from lanes_rework_lib import (RBuilder, Cfg, add_lanes, add_hq_heal, add_depot, house, lane_of, noisy_blob, cell_islands, strictify,  # noqa: E402
-	tidy_poly, clip_halfplane, closest_pair, Streets, Grid, sample, dist_to_pts, z_at, off, tangent_heading, fl, zflip, pmirror, extra_checks,
+	tidy_poly, clip_halfplane, closest_pair, Streets, Grid, sample, dist_to_pts, STRUCT_LOOKS, cover_near, z_at, off, tangent_heading, fl, zflip, pmirror, extra_checks,
 	compute_numbers, finish_plan, plan_json, format_numbers, plen, obstacle_polys, fairness, rel_diff, run_all_checks)
 
 REPO = Path(__file__).resolve().parents[2]
@@ -43,12 +45,17 @@ LANE_OFF = 14.5  # cells keep this far from a lane centre line
 OPEN_TARGET = 25.0
 FILL_TARGET = 21.5  # the fill closes circles above this; the check wants <= OPEN_TARGET
 OPEN_FAIL = 30.0
+BREAKERS = True
+LANE_EXEMPT = 20.0  # route stretches this close to a lane centre line belong to the lane (exempt); a sight line ends there
+SIGHT_MAX = 70.0  # longest straight unobstructed line along a flank track / island street (m)
 BASE_R = 60.0  # base zone round the HQ and the heal point (exempt from the open-circle rule)
 BAND_X = 103.0  # centre line of the front band (|x|)
 GATE_Z = 43.0  # |z| of the inner gates
 PITCH = {"w": 47.0, "e": 45.0}
 CROSS_RANGE = (-244.0, -6.0)  # crossing times between the lane strips, west half (depot x -170 minus 74 m)
-FRONT_PB = {"lane": (-108.0, -143.0), "inner": (-125.0, -GATE_Z)}  # west, north; the others are the z-flip and the mirror
+FRONT_PB = {"lane": (-108.0, -143.0), "inner": (-120.0, -GATE_Z)}  # west, north; the others are the z-flip and the mirror
+CORNER_Z = 70.0  # |z| where the corner blocks behind the HQs end (toward the axis)
+TRACK_SEED = "r2"
 CLEARING_KINDS = ("ruin", "farm", "wreck", "cover")
 
 NOTE = (
@@ -60,7 +67,7 @@ NOTE = (
 )
 
 
-VARIANT = {"w": "", "e": ""}  # seed suffix per half (the fairness search picks the layout that passes the 10 % checks)
+VARIANT = {"w": "a", "e": "d"}  # seed suffix per half (the fairness search picks the layout that passes the 10 % checks)
 
 
 def rng_of(*keys):
@@ -152,44 +159,6 @@ class V2Builder(RBuilder):
 # --------------------------------------------------------------------------------------------------------------
 # site lattice
 # --------------------------------------------------------------------------------------------------------------
-def flank_tracks():
-	"""North flank track: west part (from the west lane mouth) + east part, each authored for its own half."""
-	lane_n = LANE_A + [(-x, z) for x, z in reversed(LANE_A)]
-	west = [(-283.0, z_at(lane_n, -283.0)), (-300, -70), (-308, -108), (-299, -144), (-276, -176), (-244, -198), (-206, -207), (-168, -204),
-		(-132, -210), (-103, -199), (-70, -205), (-36, -198), (0, -198)]
-	east = [(0, -198), (36, -198), (70, -206), (104, -196), (136, -208), (170, -203), (206, -209), (240, -197), (270, -172), (293, -144),
-		(308, -108), (300, -70), (283.0, z_at(lane_n, 283.0))]
-	return west, east
-
-
-def resample(track, step=13.0):
-	"""Polyline with nodes about every `step` m (keeps the authored corners)."""
-	out = [track[0]]
-	for a, c in zip(track, track[1:]):
-		ln = math.hypot(c[0] - a[0], c[1] - a[1])
-		k = max(1, int(round(ln / step)))
-		for j in range(1, k + 1):
-			out.append((a[0] + (c[0] - a[0]) * j / k, a[1] + (c[1] - a[1]) * j / k))
-	return out
-
-
-def strip_depths(track, half):
-	"""Inner (toward the lane) strip depth per node: 13-18 m, at the front band (|x| = BAND_X, flat +-12 m, ramps 16 m) deep enough that
-	the strip's inner edge stands at |z| = 158 (12 m behind the lane pillbox)."""
-	rr = rng_of("strip", half)
-	out = []
-	for p in track:
-		d = 13.0 + rr.uniform(0.0, 5.0)
-		if abs(p[0]) < 1.0:
-			d = 15.0
-		dx = abs(abs(p[0]) - BAND_X)
-		if dx < 28.0 and abs(p[1]) > 150.0:
-			t = max(0.0, min(1.0, (dx - 12.0) / 16.0))
-			d = (abs(p[1]) - 158.0) * (1.0 - t) + d * t
-		out.append(d)
-	return out
-
-
 def lattice_sites(half, lane_n, avoid):
 	"""Cell seeds of one half, authored on the north side (z <= 0, row 0 on the axis): list of (id_stem, x, z, rx, rz, rot, zone, row).
 	`avoid(x, z)` -> True drops a seed."""
@@ -258,21 +227,22 @@ def build():
 			b.objective(pid, "bunker", 0, x, z, 6, "Pillbox")
 			front.append({"id": pid, "x": x, "z": z, "gate": gate, "kind": kind, "tag": tag})
 
-	# --- tracks and strips (plan geometry first: the cells keep clear of them) ----------------------------------------------------------
-	west_t, east_t = flank_tracks()
-	track_n = west_t + east_t
-	rot180 = lambda pts: [(-x, -z) for x, z in pts]  # 180 degree rotation (keeps left / right of the traversal)
-	tracks = {"n_w": west_t, "n_e": east_t, "s_w": rot180(east_t), "s_e": rot180(west_t)}
-	strips = {}
-	for key, tr0 in tracks.items():
-		tr = resample(tr0)
-		din = strip_depths(tr, key)
-		rr = rng_of("strip_out", key)
-		dout = []
-		for p in tr:
-			db = min(228.0 - abs(p[1]), 448.0 - abs(p[0]))
-			dout.append(14.0 if abs(p[0]) < 1.0 and db > 40.0 else (db + 6.0 if db < 40.0 else 11.0 + rr.uniform(0.0, 6.0)))
-		strips[key] = (v2.strip_quads(tr, 8.5, din, +1), v2.strip_quads(tr, 8.5, dout, -1), din, dout)
+	# --- flank tracks (round 2: bends, loops, pockets, exits) and the corner blocks behind the HQs; plan geometry first: the cells keep clear ---
+	spec = T.pieces_spec(lambda x: z_at(lane_n, x))
+	pieces = {"n_w": T.make_piece("n_w", spec["w"], TRACK_SEED), "n_e": T.make_piece("n_e", spec["e"], TRACK_SEED),
+		"s_w": T.make_piece("s_w", T.rotate_spec(spec["e"]), TRACK_SEED, seed_key="n_e"), "s_e": T.make_piece("s_e", T.rotate_spec(spec["w"]), TRACK_SEED, seed_key="n_w")}
+	rect = (-448.0, -228.0, 448.0, 228.0)
+	corners = {}
+	for key, pc in pieces.items():
+		poly = T.corner_polygon(pc, CORNER_Z, rect)
+		parts = []
+		if poly:
+			for part in T.merge_convex(T.triangulate(poly)):
+				part = strictify([(gm.r1(p[0]), gm.r1(p[1])) for p in part])
+				if len(part) >= 3 and v2.area(part) > 8.0:
+					parts.append(part)
+		corners[key] = parts
+	mains = [pc["main"] for pc in pieces.values()]
 
 	# --- cells ---------------------------------------------------------------------------------------------------------------------------
 	depots = [(DEPOT_X, z_at(lane_n, DEPOT_X)), (DEPOT_X, -z_at(lane_n, DEPOT_X)), (-DEPOT_X, z_at(lane_n, DEPOT_X)), (-DEPOT_X, -z_at(lane_n, DEPOT_X))]
@@ -300,7 +270,9 @@ def build():
 			return True
 		if math.hypot(x, z) < 12.0 and abs(z) < 1.0 and False:
 			return True
-		if dist_to_pts((x, z), track_n) < 24.0 or dist_to_pts((x, z), rot180(track_n)) < 24.0:
+		if any(dist_to_pts((x, z), mn) < 34.0 for mn in mains):
+			return True
+		if any(gm.pt_poly_dist((x, z), part) < 26.0 for parts in corners.values() for part in parts):
 			return True
 		return False
 
@@ -326,15 +298,52 @@ def build():
 					cid = "cell_%s_%s_%d" % (half, tag, k + 1)
 					sites.append((cid, x, fl(s, z), rx, rz, rot if s < 0 else -rot))
 					meta[cid] = {"half": half, "zone": zone, "row": row, "x": x, "z": fl(s, z), "tag": tag}
+		# an island in the fork between the two lanes behind the HQ (breaks the long street across it)
+		sites.append(("isl_%s_m_f" % half, sgn * 258.0, 0.0, 12.0, 34.0, 0.0))
+		meta["isl_%s_m_f" % half] = {"half": half, "zone": "band", "row": 0, "x": sgn * 258.0, "z": 0.0, "band": True, "tag": "m"}
 		# the front band by hand (cliff): 2 cells per side of the axis + the long one on the axis
 		bx = sgn * BAND_X
-		sites.append(("isl_%s_n_b1" % half, bx, -86.0, 13.0, 36.0, 0.0))
+		sites.append(("isl_%s_n_b1" % half, bx, -86.0, 13.0, 36.0, 0.0))  # the band is staggered by 12 m: no straight street along it
 		sites.append(("isl_%s_s_b1" % half, bx, 86.0, 13.0, 36.0, 0.0))
-		sites.append(("isl_%s_m_b" % half, bx, 0.0, 13.0, 64.0, 0.0))
+		sites.append(("isl_%s_m_b" % half, bx - sgn * 12.0, 0.0, 13.0, 64.0, 0.0))
 		for cid, tg in (("isl_%s_n_b1" % half, "n"), ("isl_%s_s_b1" % half, "s"), ("isl_%s_m_b" % half, "m")):
 			meta[cid] = {"half": half, "zone": "band", "row": 0, "x": bx, "z": 0.0, "band": True, "tag": tg}
 
-	blockers = []
+	# side exits of the tracks: a clearing (round, 29 m across) 47 m from the route, behind the gap in the wall
+	explicit, blockers_pre = {}, []
+	def wall_quads(skip_key, skip_idx):
+		out = []
+		for k_, pc_ in pieces.items():
+			for qi_, q_ in enumerate(pc_["quads_in"]):
+				if not (k_ == skip_key and qi_ in skip_idx):
+					out.append(q_)
+			out += pc_["quads_out"]
+		return out
+
+	for key, pc in pieces.items():
+		for k, ex in enumerate(pc["exits"]):
+			R, nrm = pc["R"][ex["i"]], pc["normals"][ex["i"]]
+			pos = None
+			wq = wall_quads(key, set(pc["exit_quads"]))
+			for D in (47.0, 50.0, 53.0, 56.0, 44.0, 60.0, 64.0):
+				x, z = R[0] + nrm[0] * D, R[1] + nrm[1] * D
+				if min(dist_to_pts((x, z), lane_n), dist_to_pts((x, z), lane_s)) < 38.0:
+					continue
+				if any(gm.pt_poly_dist((x, z), q) < 31.0 for q in wq):
+					continue
+				pos = (x, z)
+				break
+			if pos is None:
+				pos = (R[0] + nrm[0] * 47.0, R[1] + nrm[1] * 47.0)
+			x, z = pos
+			half, tag = ("w" if x < 0 else "e"), ("n" if z < 0 else "s")
+			cid = "cell_%s_%s_x%s%d" % (half, tag, key[0], k + 1)
+			sites.append((cid, x + 0.5, z, 17.0, 17.0, 0.0))
+			meta[cid] = {"half": half, "zone": "out", "row": 1, "x": x, "z": z, "tag": tag, "force": "clearing", "exit_of": key}
+			explicit[cid] = [(x + 14.5 * math.cos(2.0 * math.pi * j / 16.0 + 0.3), z + 14.5 * math.sin(2.0 * math.pi * j / 16.0 + 0.3)) for j in range(16)]
+			blockers_pre.append((x, z, 14.5, STREET_GAP + 0.3))
+
+	blockers = list(blockers_pre)
 	for dx, dz in depots:
 		blockers.append((dx, dz, 22.0, 9.0))
 	for px, pz in pill_depot:
@@ -352,16 +361,26 @@ def build():
 	for hx, hz in heal:
 		blockers.append((hx, hz, 34.0, 14.0))
 	blockers.append((0.0, 0.0, 8.0, 19.0))
-	# the strips: small discs along their inner / outer boundaries keep the cells STREET_GAP away
-	for key in tracks:
-		qi, qo, din, dout = strips[key]
-		for q in qi + qo:
-			for i_ in range(len(q)):
-				p0, p1 = q[i_], q[(i_ + 1) % len(q)]
-				for t_ in (0.0, 0.34, 0.67):
-					blockers.append((p0[0] + (p1[0] - p0[0]) * t_, p0[1] + (p1[1] - p0[1]) * t_, 0.5, STREET_GAP + 0.2))
+	# the strips and corner blocks: small discs along their boundaries keep the cells STREET_GAP away
+	def edge_discs(q, step=7.0):
+		for i_ in range(len(q)):
+			p0, p1 = q[i_], q[(i_ + 1) % len(q)]
+			k = max(1, int(math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / step))
+			for j_ in range(k):
+				t_ = j_ / float(k)
+				blockers.append((p0[0] + (p1[0] - p0[0]) * t_, p0[1] + (p1[1] - p0[1]) * t_, 0.5, STREET_GAP + 0.2))
+
+	for key, pc in pieces.items():
+		for qi, q in enumerate(pc["quads_in"]):
+			if qi not in pc["exit_quads"]:
+				edge_discs(q)
+		for q in pc["quads_out"]:
+			edge_discs(q)
+		for part in corners[key]:
+			edge_discs(part, 9.0)
 	polys = cell_islands(sites, blockers, [lane_n, lane_s], STREET_GAP, LANE_OFF, n=48, noise=0.2)
-	return b, cfg, lane_n, lane_s, front, tracks, strips, sites, meta, polys, blockers
+	polys.update({k: strictify([(gm.r1(p[0]), gm.r1(p[1])) for p in v]) for k, v in explicit.items()})
+	return b, cfg, lane_n, lane_s, front, pieces, corners, sites, meta, polys, blockers
 
 
 
@@ -389,11 +408,12 @@ def classify(sites, meta, polys, lane_n):
 		rr = rng_of("types", half, VARIANT[half])
 		ids = sorted([sid for sid, mt in meta.items() if mt["half"] == half and not mt.get("band") and mt.get("tag", "n") in ("n", "m")])
 		# clearings first: 7 cells of 20-40 m across, 58 m apart at least (zone-independent), then cliff / forest by the zone shares
+		forced = [sid for sid in ids if meta[sid].get("force") == "clearing"]
 		cand = [sid for sid in ids if not meta[sid].get("force") and info[sid].get("type") != "drop" and 20.0 <= 2.0 * info[sid]["inc"][2] <= 40.0 and not meta[sid]["zone"].startswith("band")]
 		rr.shuffle(cand)
-		chosen = []
+		chosen = list(forced)
 		for sid in cand:
-			if len(chosen) >= 7:
+			if len(chosen) >= 5:
 				break
 			if all(math.hypot(meta[sid]["x"] - meta[o]["x"], meta[sid]["z"] - meta[o]["z"]) >= 58.0 for o in chosen):
 				chosen.append(sid)
@@ -463,11 +483,13 @@ def clearing_contents(b, sid, inf, rr):
 	tid = sid.replace("cell_", "")
 
 	def fits(poly):
-		return poly_inside(poly, cell, 3.0)
+		return poly_inside(poly, cell, 3.0) and item_ok(b, [poly])
 
 	if purpose == "farm" and r < 13.5:
 		purpose = "ruin"
-	for attempt in range(30):
+	for attempt in range(90):
+		if attempt in (30, 60):  # nothing of this kind fits: a smaller one
+			purpose = {"farm": "ruin", "ruin": "cover", "cover": "wreck", "wreck": "wreck"}[purpose]
 		ang = rr.uniform(0.0, 180.0)
 		ca, sa = math.cos(math.radians(ang)), math.sin(math.radians(ang))
 		if purpose == "farm":
@@ -636,7 +658,7 @@ def lane_adjacent(info, meta, half, lane_n):
 		if abs(cx) < BAND_X - 8.0 or abs(cx) > 290.0:
 			continue
 		d = min(gm.polyline_poly_dist(lane_n, poly), 99.0)
-		if d <= 30.0 and cz > z_at(lane_n, cx) + 5.0:
+		if d <= 36.0 and cz > z_at(lane_n, cx) + 5.0:
 			out.append((abs(cx), sid))
 	out.sort(reverse=True)
 	return [sid for _, sid in out]
@@ -659,10 +681,39 @@ def add_forest_group(b, gid, polys_pts, prefix=None):
 		b.forest_part(gid, oid, pts)
 
 
+def clear_of_all(b, polys_i, objectives=(), rings=6.0):
+	"""True when no polygon overlaps any obstacle (not even a cliff) and none stands within `rings` m of an objective ring."""
+	for (ox0, oz0, ox1, oz1), po, is_tree, look in b.obstacle_cache():
+		for ip in polys_i:
+			if gm.bbox_gap(ip, po) > 0.2:
+				continue
+			if gm.poly_overlap(ip, po):
+				return False
+	for ob in objectives:
+		for ip in polys_i:
+			if gm.pt_poly_dist(tuple(ob["pos"]), ip) < ob["radius_m"] + rings:
+				return False
+	return True
+
+
+def item_ok(b, polys_i):
+	"""True when none of the polygons overlaps a tree-class obstacle (forest piece, lone tree) or stands 2-6.2 m from it."""
+	for (ox0, oz0, ox1, oz1), po, is_tree, look in b.obstacle_cache():
+		if look != "tree":
+			continue
+		for ip in polys_i:
+			if gm.bbox_gap(ip, po) > v2.PASS_GAP + 0.1:
+				continue
+			g = gm.poly_dist(ip, po)
+			if g <= 0.05 or v2.CLOSED_GAP < g < v2.PASS_GAP + 0.05:
+				return False
+	return True
+
+
 def assemble():
-	b, cfg, lane_n, lane_s, front, tracks, strips, sites, meta, polys, blockers = build()
+	b, cfg, lane_n, lane_s, front, pieces, corners, sites, meta, polys, blockers = build()
 	info = classify(sites, meta, polys, lane_n)
-	W = {"front": front, "tracks": tracks, "strips": strips, "info": info, "meta": meta, "lane_n": lane_n, "lane_s": lane_s, "cfg": cfg}
+	W = {"front": front, "pieces": pieces, "corners": corners, "info": info, "meta": meta, "lane_n": lane_n, "lane_s": lane_s, "cfg": cfg}
 	clearings, notes = [], []
 	bx_ = cfg.bunker_x
 	bunkers = [(bx_, -18), (bx_, 18), (-bx_, -18), (-bx_, 18)]
@@ -697,12 +748,16 @@ def assemble():
 				gid = "forest_" + name
 				add_forest_group(b, gid, [poly])
 				inf["oid"] = gid
-		# --- strips (flank track walls): one compound forest per side of the track chain (north / south, inner / outer) ----------------
+		# --- flank-track walls: one compound forest per side of the track chain (north / south, inner / outer) -------------------------
 		chains = {}
-		for key in sorted(strips):
-			qi, qo, din, dout = strips[key]
-			for side, quads in (("in", qi), ("out", qo)):
-				for q in quads:
+		for key in sorted(pieces):
+			pc = pieces[key]
+			mouth = pc["R"][0] if abs(pc["R"][0][1]) < abs(pc["R"][-1][1]) else pc["R"][-1]
+			near_mouth = {qi for qi, q in enumerate(pc["quads_in"]) if math.hypot(v2.centroid(q)[0] - mouth[0], v2.centroid(q)[1] - mouth[1]) < 14.0}
+			for side, quads, skip in (("in", pc["quads_in"], set(pc["exit_quads"]) | near_mouth), ("out", pc["quads_out"], set())):
+				for qi, q in enumerate(quads):
+					if qi in skip:
+						continue
 					q = v2.clip_rect(q, -448.0, -228.0, 448.0, 228.0)
 					q = strictify(q) if q else q
 					if len(q) < 3:
@@ -735,10 +790,78 @@ def assemble():
 						continue
 					chains.setdefault("forest_flank_%s_%s" % (key[0], side), []).append((key, q))
 		for gid in sorted(chains):
-			for k, (key, q) in enumerate(chains[gid]):
-				chain, side_ = gid.rsplit("_", 1)
-				oid = "%s_%s_%s_%02d" % (chain, key[2:], side_, k + 1)  # forest_flank_n_w_in_01
-				b.forest_part(gid, oid, q)
+			chain, side_ = gid.rsplit("_", 1)
+			count = {}
+			for key, q in chains[gid]:
+				count[key] = count.get(key, 0) + 1
+				b.forest_part(gid, "%s_%s_%s_%02d" % (chain, key[2:], side_, count[key]), q)
+		# --- loops (rock outcrop or forest block the path splits round), pockets with their cover, corner blocks --------------------------
+		track_info = []
+		for key in sorted(pieces):
+			pc = pieces[key]
+			for k, isl in enumerate(T.island_polys(pc)):
+				poly = strictify([(gm.r1(p[0]), gm.r1(p[1])) for p in isl["poly"]])
+				if isl["kind"] == "rock":
+					oid = "rock_flank_%s_%d" % (key, k + 1)
+					b.poly(oid, "rock", poly, "high", 3.5, terrain="cliff")
+				else:
+					oid = "forest_loop_%s_%d" % (key, k + 1)
+					add_forest_group(b, oid, [poly])
+				track_info.append({"key": key, "feature": "loop", "kind": isl["kind"], "id": oid, "pos": [gm.r1(isl["at"][0]), gm.r1(isl["at"][1])]})
+			track_info.append({"key": key, "feature": "teeth", "count": len(pc["butts"])})
+			for k, sp in enumerate(T.pocket_spots(pc)):
+				t = sp["tangent"]
+				hd = gm.r1(math.degrees(math.atan2(t[1], t[0])))
+				i_, side = sp["i"], sp["side"]
+				nrm = pc["normals"][i_]
+				h_ = pc["h_in"][i_] if side > 0 else pc["h_out"][i_]
+				ids_ = []
+				placed_c = None
+				for dd in (0.0, 0.8, 1.6, 2.4, 3.2, 4.0):  # slide the item toward the route until it keeps the tree gap rule to the walls
+					u = side * (h_ - 7.0 - dd)
+					c = (pc["R"][i_][0] + nrm[0] * u, pc["R"][i_][1] + nrm[1] * u)
+					if sp["kind"] == "wall":
+						polys_i = [gm.box_poly(c, (9.0, 1.6), hd)]
+					elif sp["kind"] == "rocks":
+						polys_i = [strictify([(gm.r1(p[0]), gm.r1(p[1])) for p in T.lens(c, t, 3.5, 2.0, 8)])]
+					elif sp["kind"] == "wreck":
+						polys_i = [gm.box_poly((c[0] + t[0] * 4.0 * sg, c[1] + t[1] * 4.0 * sg), (6.2, 2.1), hd) for sg in (-1.0, 1.0)]
+					else:
+						polys_i = []
+						break
+					if item_ok(b, polys_i):
+						placed_c = c
+						break
+				if sp["kind"] != "trees" and placed_c is None:
+					continue
+				c = placed_c or sp["pos"]
+				if sp["kind"] == "wall":
+					b.box("wall_flank_%s_%d" % (key, k + 1), "wall", c[0], c[1], 9.0, 1.6, hd, "high", 2.5)
+					ids_.append("wall_flank_%s_%d" % (key, k + 1))
+				elif sp["kind"] == "rocks":
+					oid = "rock_flank_pk_%s_%d" % (key, k + 1)
+					b.poly(oid, "rock", polys_i[0], "high", 3.5, terrain="cliff")
+					ids_.append(oid)
+				elif sp["kind"] == "wreck":
+					for j, sgn_ in enumerate((-1.0, 1.0)):
+						oid = "hulk_flank_%s_%d_%d" % (key, k + 1, j + 1)
+						b.box(oid, "tank_traps", c[0] + t[0] * 4.0 * sgn_, c[1] + t[1] * 4.0 * sgn_, 6.2, 2.1, hd, "low", 1.0)
+						ids_.append(oid)
+				else:  # tree clump tucked against the back wall (closed gap to the forest)
+					n_ok = 0
+					for j, off_ in enumerate((-5.0, -1.5, 2.0, 5.5)):
+						u = side * (h_ - 2.4)
+						if b.tree("tree_flank_%s_%d_%d" % (key, k + 1, j + 1), pc["R"][i_][0] + nrm[0] * u + t[0] * off_, pc["R"][i_][1] + nrm[1] * u + t[1] * off_):
+							n_ok += 1
+					if n_ok:
+						ids_.append("tree_flank_%s_%d" % (key, k + 1))
+				track_info.append({"key": key, "feature": "pocket", "kind": sp["kind"], "ids": ids_, "pos": [gm.r1(c[0]), gm.r1(c[1])], "side": "inner" if sp["side"] > 0 else "outer"})
+			for ex in pc["exits"]:
+				track_info.append({"key": key, "feature": "exit", "pos": [gm.r1(ex["at"][0]), gm.r1(ex["at"][1])]})
+		for key in sorted(corners):
+			if corners[key]:
+				add_forest_group(b, "forest_corner_%s" % key, corners[key])
+	W["track_info"] = track_info
 	return b, W, clearings
 
 
@@ -944,6 +1067,43 @@ def fill_content(b, lines, max_circles=14):
 # --------------------------------------------------------------------------------------------------------------
 # finishing: lone trees, plan routes, fill, roads, visual trees
 # --------------------------------------------------------------------------------------------------------------
+def balance_cover(b, lines):
+	"""Fairness by design: the high cover within 40 m of the depots must not differ by more than 1 between the halves. A depot with fewer than
+	(most - 1) pieces / tree clusters gets a ruin (12 x 10 m, high 4 m) in the best free spot 18-34 m from the depot. Returns the ruins placed."""
+	m0 = b.result()
+	objs = {o["id"]: o for o in m0["objectives"]}
+	depots = sorted(i for i, o in objs.items() if o["kind"] == "depot")
+	mv0 = numbers_view(m0)
+	cnt = {d: sum(cover_near(mv0, objs[d]["pos"])) for d in depots}
+	target = max(cnt.values()) - 1
+	out = []
+	for d in depots:
+		need = target - cnt[d]
+		for k in range(max(0, need)):
+			m1 = b.result()
+			polys0 = [(gm.bbox(po), po) for po in (gm.poly_of(o) for o in m1["obstacles"])]
+			dx0, dz0 = objs[d]["pos"]
+			best, bp = -1e9, None
+			for rad in (20, 24, 28, 32):
+				for ang in range(0, 360, 15):
+					x, z = dx0 + rad * math.cos(math.radians(ang)), dz0 + rad * math.sin(math.radians(ang))
+					lane_d = min(dist_to_pts((x, z), [tuple(p) for p in ln["points"]]) for ln in m1["lanes"])
+					line_d = min(dist_to_pts((x, z), ln) for ln in lines)
+					ring = min(math.hypot(x - o["pos"][0], z - o["pos"][1]) - o["radius_m"] - 9.0 for o in m1["objectives"])
+					sc = min(v2.exact_clear((x, z), polys0, BOUNDS) - 14.0, lane_d - 18.0, line_d - 14.5, ring)
+					if sc > best:
+						best, bp = sc, (x, z)
+			if bp is None or best < 0.0:
+				continue
+			x, z = bp
+			hd = gm.r1(rng_of("balance", d, k).uniform(-30.0, 30.0))
+			oid = "ruin_bal_%s_%d" % (d[6:], k + 1)
+			with b.asym():
+				b.box(oid, "ruin", x, z, 12.0, 10.0, hd, "high", 4.0)
+			out.append({"id": oid, "pos": [gm.r1(x), gm.r1(z)], "depot": d})
+	return out
+
+
 def scatter_lone(b, lines, W):
 	"""Lone trees (2 x 2 m boxes) in the open pockets: hedgerows (closed rows with one passable gap), copses (closed clusters) and
 	single edge trees 1-2 m off a forest or cliff (closed gap). Every tree stands >= 9.5 m from the plan routes. Returns counts."""
@@ -1011,11 +1171,17 @@ def build_plan(b, W):
 	info, meta, lane_n, lane_s, cfg = W["info"], W["meta"], W["lane_n"], W["lane_s"], W["cfg"]
 	m = b.result()
 	polys = obstacle_polys(m)
-	west_t, east_t = flank_tracks()
-	flank_n = west_t + east_t[1:]
+	pcs = W["pieces"]
+	flank_n = [tuple(p) for p in pcs["n_w"]["main"]] + [tuple(p) for p in pcs["n_e"]["main"][1:]]
+	flank_s = [tuple(p) for p in pcs["s_e"]["main"]] + [tuple(p) for p in pcs["s_w"]["main"][1:]]
 	plan = {"routes": [], "crossings": [], "openings": [], "notes": []}
-	plan["routes"].append({"id": "flank_n", "name": "Flank track (sneak leg)", "kind": "flank", "pts": flank_n, "group": "flank", "clear": 7.0})
-	plan["routes"].append({"id": "flank_s", "name": "Flank track (sneak leg)", "kind": "flank", "pts": pmirror(flank_n), "group": "flank", "clear": 7.0})
+	plan["routes"].append({"id": "flank_n", "name": "Flank track (sneak leg)", "kind": "flank", "pts": flank_n, "group": "flank", "clear": 2.2})
+	plan["routes"].append({"id": "flank_s", "name": "Flank track (sneak leg)", "kind": "flank", "pts": flank_s, "group": "flank", "clear": 2.2})
+	for key in sorted(pcs):
+		for k, alt in enumerate(pcs[key]["alts"]):
+			plan["routes"].append({"id": "flank_loop_%s_%d" % (key, k + 1), "name": "Flank track loop branch", "kind": "loop", "pts": [tuple(p) for p in alt],
+				"group": "flank_loop", "clear": 2.2})
+	W["corridors"] = [d for pc in pcs.values() for d in pc["corridor"]]
 	grid = Grid(m)
 	streets = Streets(grid)
 	streets.WIDE = 26.0
@@ -1046,19 +1212,19 @@ def build_plan(b, W):
 				length -= 3.0
 				end = (v[0] - ux * length, v[1] - uz * length)
 			path = polish_route([mouth, v, end], polys, move_last=True)
-			plan["openings"].append({"id": "o_%s_n%d" % (half, k + 1), "lane": "n", "half": half, "pos": v, "path": path, "clear": 5.5, "gap_m": round(dist_, 1)})
-			plan["openings"].append({"id": "o_%s_s%d" % (half, k + 1), "lane": "s", "half": half, "pos": (v[0], -v[1]), "path": zflip(path), "clear": 5.5, "gap_m": round(dist_, 1)})
+			plan["openings"].append({"id": "o_%s_n%d" % (half, k + 1), "lane": "n", "half": half, "pos": v, "path": path, "clear": 2.5, "gap_m": round(dist_, 1)})
+			plan["openings"].append({"id": "o_%s_s%d" % (half, k + 1), "lane": "s", "half": half, "pos": (v[0], -v[1]), "path": zflip(path), "clear": 2.5, "gap_m": round(dist_, 1)})
 			end = path[-1]
 			inner = streets.route(end, (end[0], -end[1]))
 			if inner is None:
 				problems.append("no street route for opening o_%s_n%d" % (half, k + 1))
 				continue
 			cross = polish2(path[:-1] + inner + zflip(list(reversed(path)))[1:], polys)
-			plan["routes"].append({"id": "street_%s_%d" % (half, k + 1), "name": "Island street", "kind": "inner", "pts": cross, "group": "street", "clear": 5.5})
+			plan["routes"].append({"id": "street_%s_%d" % (half, k + 1), "name": "Island street", "kind": "inner", "pts": cross, "group": "street", "clear": 2.5})
 	c0 = (0.0, z_at(lane_n, 0.0))
 	centre = streets.route(c0, (0.0, -c0[1]))
 	centre = polish_route(centre, polys)
-	plan["routes"].append({"id": "centre_x", "name": "Centre crossing", "kind": "crossing", "pts": centre, "group": "centre", "clear": 5.5})
+	plan["routes"].append({"id": "centre_x", "name": "Centre crossing", "kind": "crossing", "pts": centre, "group": "centre", "clear": 2.5})
 	# gate routes: through each inner gate of the front band, from the no-man's land to the own side
 	gates = band_gates(info)
 	gate_routes = {}
@@ -1084,8 +1250,8 @@ def build_plan(b, W):
 			continue
 		pts = polish_route(r1_ + r2_[1:], polys)
 		gate_routes[half] = pts
-		plan["routes"].append({"id": "gate_%s_n" % half, "name": "Front gate (inner)", "kind": "inner", "pts": pts, "group": "gate", "clear": 5.5})
-		plan["routes"].append({"id": "gate_%s_s" % half, "name": "Front gate (inner)", "kind": "inner", "pts": zflip(pts), "group": "gate", "clear": 5.5})
+		plan["routes"].append({"id": "gate_%s_n" % half, "name": "Front gate (inner)", "kind": "inner", "pts": pts, "group": "gate", "clear": 2.5})
+		plan["routes"].append({"id": "gate_%s_s" % half, "name": "Front gate (inner)", "kind": "inner", "pts": zflip(pts), "group": "gate", "clear": 2.5})
 	return plan, grid, streets, gate_routes, problems
 
 
@@ -1097,6 +1263,11 @@ def is_treeclass(o):
 
 
 def group_of(oid, b):
+	"""Forest group of an obstacle id; the outer wall pieces of a track piece and its corner block count as one forest (they share edges)."""
+	if oid.startswith("forest_corner_"):
+		return "family_outer_" + oid[len("forest_corner_")]
+	if oid.startswith("forest_flank_") and "_out_" in oid:
+		return "family_outer_" + oid.split("_")[2]
 	for gid, g in b.forests.items():
 		if oid in g["parts"]:
 			return gid
@@ -1243,13 +1414,7 @@ def gate_coverage(b, m, grid, W, entries, plan):
 	"""On the 3 m drive grid, with the 40 m discs round a team's front pillboxes blocked, which of the team's depots can the centre
 	still reach? Run once with the flank corridors open (report) and once with them blocked too (must reach none)."""
 	out = {"errors": [], "teams": {}, "bypass_routes": []}
-	flank_pts = [r["pts"] for r in plan["routes"] if r["kind"] == "flank"]
-	corridor = bytearray(grid.nx * grid.nz)
-	for pts in flank_pts:
-		lc = v2.line_cells(grid, pts, 12.0)
-		for k in range(len(corridor)):
-			if lc[k]:
-				corridor[k] = 1
+	corridor = v2.mark_discs(grid, W["corridors"], bytearray(grid.nx * grid.nz))
 	centre_src = [(0.0, z_at(W["lane_n"], 0.0)), (0.0, -z_at(W["lane_n"], 0.0)), (0.0, 0.0)]
 	centre_src = [p for p in centre_src if not grid.blocked[grid.idx_of(p)]] or [(0.0, 20.0)]
 	objs = {o["id"]: o for o in m["objectives"]}
@@ -1284,7 +1449,7 @@ def gate_coverage(b, m, grid, W, entries, plan):
 			if deep and mid and not any(math.hypot(p[0] - q[0], p[1] - q[1]) <= 40.0 for p in pts for q in pills):
 				out["bypass_routes"].append({"route": r["id"], "kind": r["kind"], "team": 0 if tag == "w" else 1})
 	for r in out["bypass_routes"]:
-		if r["kind"] != "flank":
+		if r["kind"] not in ("flank", "loop"):
 			out["errors"].append("gate coverage: plan route %s gets into team %d's side without passing a front pillbox's disc" % (r["route"], r["team"]))
 	return out
 
@@ -1305,7 +1470,7 @@ def numbers_view(m):
 	return out
 
 
-def v2_numbers(b, m, plan, cfg, grid, entries, mgaps, open_res, cov, clearings, problems_gap):
+def v2_numbers(b, m, plan, cfg, grid, entries, mgaps, open_res, cov, clearings, problems_gap, W_sights, W_info):
 	mv = numbers_view(m)
 	num = compute_numbers(mv, plan, cfg.bunker_x, grid=grid, cross_range=CROSS_RANGE)
 	objs = {o["id"]: o for o in m["objectives"]}
@@ -1358,6 +1523,13 @@ def v2_numbers(b, m, plan, cfg, grid, entries, mgaps, open_res, cov, clearings, 
 	v["gate_coverage"] = cov["teams"]
 	v["gate_bypass_routes"] = cov["bypass_routes"]
 	v["tree_gap_violations"] = len(problems_gap)
+	v["sight_lines_m"] = {k: x["len_m"] for k, x in W_sights.items()}
+	v["sight_flank_max_m"] = max(x["len_m"] for x in W_sights.values() if x["kind"] in ("flank", "loop"))
+	v["sight_streets_max_m"] = max(x["len_m"] for x in W_sights.values() if x["kind"] in ("inner", "crossing"))
+	v["flank_track_m"] = round(plen([r for r in plan["routes"] if r["id"] == "flank_n"][0]["pts"]))
+	v["flank_loops"] = sum(1 for t in W_info if t["feature"] == "loop") // 2
+	v["flank_pockets"] = sum(1 for t in W_info if t["feature"] == "pocket") // 2
+	v["flank_exits"] = sum(1 for t in W_info if t["feature"] == "exit") // 2
 	num["v2"] = v
 	num["trees"] = len(lone)  # the lone trees (the numbers box reads this)
 	return num
@@ -1377,38 +1549,279 @@ def woods_decals(b):
 	return n
 
 
-def option_markers(plan, lane_n, lane_s):
-	"""Plan-only ghost pillboxes: one per flank track where it crosses each half's front band (optional 5th / 6th per side)."""
-	out = []
-	for rid, pts in (("flank_n", [r for r in plan["routes"] if r["id"] == "flank_n"][0]["pts"]), ("flank_s", [r for r in plan["routes"] if r["id"] == "flank_s"][0]["pts"])):
-		for half, sgn in (("w", -1.0), ("e", 1.0)):
-			best = min(sample(pts, 1.0), key=lambda p: abs(p[0] - sgn * BAND_X))
-			lane = lane_n if rid == "flank_n" else lane_s
-			q = min(sample(lane, 1.0), key=lambda p: math.hypot(p[0] - best[0], p[1] - best[1]))
-			dx, dz = q[0] - best[0], q[1] - best[1]
-			ln = math.hypot(dx, dz)
-			pos = (gm.r1(best[0] + dx / ln * 6.5), gm.r1(best[1] + dz / ln * 6.5))
-			out.append({"id": "pillbox_option_%s_%s" % (half, "n" if rid == "flank_n" else "s"), "team": 0 if half == "w" else 1, "half": "north" if rid == "flank_n" else "south",
-				"track": rid, "pos": list(pos), "track_point": [gm.r1(best[0]), gm.r1(best[1])],
-				"note": "optional: sits in a 7 m niche of the forest wall; the free track stays 12 m wide"})
-	return out
+def route_sight(field, pts, W):
+	"""Longest sight line of a route outside the lanes: the route is cut where it comes within LANE_EXEMPT m of a lane centre line and
+	every piece is measured by `lanes_v2_lib.longest_sight`. Returns (length, a, b)."""
+	smp = sample(pts, 2.0)
+	lanes = (W["lane_n"], W["lane_s"])
+	pieces, cur = [], []
+	for q in smp:
+		if min(dist_to_pts(q, ln) for ln in lanes) < LANE_EXEMPT:
+			if len(cur) >= 2:
+				pieces.append(cur)
+			cur = []
+		else:
+			cur.append(q)
+	if len(cur) >= 2:
+		pieces.append(cur)
+	best = (0.0, smp[0], smp[0])
+	for pc in pieces:
+		r_ = v2.longest_sight(field, pc)
+		if r_[0] > best[0]:
+			best = r_
+	return best
+
+
+def ray_dist(field, p, d, limit=46.0, margin=0.8):
+	"""Distance from p along the unit vector d to the first obstacle (clear field below `margin`), up to `limit`."""
+	t = 0.0
+	while t < limit:
+		if field.at(p[0] + d[0] * t, p[1] + d[1] * t) < margin:
+			return t
+		t += 0.5
+	return limit
+
+
+def break_sights(b, W, plan, rounds=8):
+	"""Island streets with a straight line of sight of SIGHT_MAX or more: rock outcrops (3.5 m high, 9 m long) that jut out of the walls of the
+	street every 24 m along the longest line, alternately from the two sides; each tip stands 1 m past the middle of the street, so the passage
+	(>= 8 m) weaves from side to side and no straight line passes three of them (the same teeth as in the flank tracks). Streets narrower than
+	18 m are left alone. Plan routes are rebuilt after every round (build_plan). Returns the outcrops placed."""
+	placed = []
+	bk = [(W["cfg"].bunker_x * sx_, 18.0 * sz_) for sx_ in (-1, 1) for sz_ in (-1, 1)]
+	for rd in range(rounds):
+		m = b.result()
+		field = v2.ClearField(m["obstacles"], BOUNDS)
+		fails = []
+		protect = [(r["pts"], 12.0) for r in plan["routes"] if r["id"].startswith("gate")] + [(o["path"], 9.0) for o in plan["openings"]] + [(r["pts"], 3.2) for r in plan["routes"] if r["kind"] == "loop"]
+		for r in plan["routes"]:
+			if r["kind"] in ("inner", "crossing", "flank"):
+				L, pa, pb = route_sight(field, r["pts"], W)
+				if L >= SIGHT_MAX:
+					fails.append((L, pa, pb, r["id"]))
+		if not fails:
+			break
+		added = 0
+		for L, pa, pb, rid in sorted(fails, reverse=True):
+			if rid == "flank_s":  # the twin of flank_n: it gets the 180 degree rotated rocks of flank_n
+				continue
+			ang = math.atan2(pb[1] - pa[1], pb[0] - pa[0])
+			t = (math.cos(ang), math.sin(ang))
+			n = (-t[1], t[0])
+			side_ = 1.0 if (len(placed) % 2 == 0) else -1.0
+
+			def try_tooth(s_k, side_):
+				p = (pa[0] + t[0] * s_k, pa[1] + t[1] * s_k)
+				dbg = os.environ.get("PL_DBG") and rid.startswith("flank")
+				if dbg:
+					print("tooth", rid, round(s_k), [round(v) for v in p], round(field.at(p[0], p[1]), 1), round(min(dist_to_pts(p, ln) for ln in (W["lane_n"], W["lane_s"]))), round(ray_dist(field, p, n)), round(ray_dist(field, p, (-n[0], -n[1]))))
+				if field.at(p[0], p[1]) < 1.4 or min(dist_to_pts(p, ln) for ln in (W["lane_n"], W["lane_s"])) < LANE_EXEMPT + 4.0 or any(math.hypot(p[0] - bx_, p[1] - bz_) < 48.0 for bx_, bz_ in bk) or any(o["id"].startswith("pillbox") and math.hypot(p[0] - o["pos"][0], p[1] - o["pos"][1]) < (32.0 if "front" in o["id"] else 46.0) for o in m["objectives"]):
+					return False
+				dl, dr = ray_dist(field, p, n), ray_dist(field, p, (-n[0], -n[1]))
+				if dl + dr < 20.0:
+					return False
+				if dl + dr > 90.0:  # open ground: a free-standing wedge, 10 m deep
+					dl = dr = 10.0
+				c = (dl - dr) / 2.0
+				for scale, hl in ((1.0, 4.5),):
+					if side_ > 0:
+						base_, tip_ = dl - 0.3, c - 1.0
+						rows = ((-hl, base_), (hl, base_), (hl / 3.0, base_ - (base_ - tip_) * scale), (-hl / 3.0, base_ - (base_ - tip_) * scale))
+					else:
+						base_, tip_ = -dr + 0.3, c + 1.0
+						rows = ((-hl, base_), (hl, base_), (hl / 3.0, base_ + (tip_ - base_) * scale), (-hl / 3.0, base_ + (tip_ - base_) * scale))
+					pts = [(p[0] + t[0] * tt + n[0] * uu, p[1] + t[1] * tt + n[1] * uu) for tt, uu in rows]
+					poly = strictify([(gm.r1(q[0]), gm.r1(q[1])) for q in pts])
+					if rid.startswith("flank") and min(field.at(q[0], q[1]) for q in pts[2:]) < 6.5:
+						continue
+					if len(poly) >= 3 and item_ok(b, [poly]) and clear_of_all(b, [poly], m["objectives"], 16.0) and all(gm.polyline_poly_dist(ln, poly) >= 12.0 for ln in (W["lane_n"], W["lane_s"])) and all(gm.polyline_poly_dist(pp, poly) >= need_ for pp, need_ in protect):
+						oid = "rock_street_%d" % (len(placed) + 1)
+						with b.asym():
+							b.poly(oid, "rock", poly, "high", 3.5, terrain="cliff")
+						placed.append({"id": oid, "pos": [gm.r1(p[0]), gm.r1(p[1])], "route": rid})
+						if rid == "flank_n":
+							twin = [(-q[0], -q[1]) for q in poly]
+							if item_ok(b, [twin]):
+								with b.asym():
+									b.poly("rock_street_%dt" % (len(placed)), "rock", twin, "high", 3.5, terrain="cliff")
+						return True
+				return False
+
+			for s_nom in range(12, int(L) - 8, 24):
+				for off in (0, -6, 6, -12, 12, -18, 18):
+					s_k = s_nom + off
+					if s_k < 4 or s_k > L - 4:
+						continue
+					if try_tooth(s_k, side_):
+						added += 1
+						side_ = -side_
+						break
+		if not added:
+			break
+		plan, _, _, _, _ = build_plan(b, W)
+	return placed
+
+
+def mouth_cover(b, W, plan):
+	"""Where a flank route is within 50 m of a lane, more than 40 m of track from its mouth, with nothing high (>= 4 m) on the line to the lane
+	(the flank check of `lanes_rework_lib.flank_checks`): one 4.5 m rock outcrop in the middle of that line. Returns the rocks placed."""
+	placed = []
+	m = b.result()
+	cover = [gm.poly_of(o) for o in m["obstacles"] if o.get("height") == "high" and o.get("height_m", 0) >= 4.0 and o.get("look") not in STRUCT_LOOKS]
+	lane_pts = []
+	for ln in (W["lane_n"], W["lane_s"]):
+		lane_pts += sample([tuple(q) for q in ln], 1.0)
+	for r in plan["routes"]:
+		if r["kind"] != "flank":
+			continue
+		pts = sample(r["pts"], 2.0)
+		total = v2.plen(pts)
+		run = 0.0
+		for i, q_ in enumerate(pts):
+			if i:
+				run += math.hypot(q_[0] - pts[i - 1][0], q_[1] - pts[i - 1][1])
+			if run < 40.0 or total - run < 40.0:
+				continue
+			q = min(lane_pts, key=lambda t: (t[0] - q_[0]) ** 2 + (t[1] - q_[1]) ** 2)
+			dq = math.hypot(q_[0] - q[0], q_[1] - q[1])
+			if not 12.0 < dq <= 50.0:
+				continue
+			if any(gm.polyline_poly_dist([q_, q], po) <= 3.5 for po in cover):
+				continue
+			ux, uz = (q[0] - q_[0]) / dq, (q[1] - q_[1]) / dq
+			done = False
+			for fr in (0.5, 0.4, 0.6, 0.3, 0.7, 0.25, 0.75):
+				for a_, b_ in ((5.0, 3.0), (3.5, 2.5)):
+					mid = (q_[0] + (q[0] - q_[0]) * fr, q_[1] + (q[1] - q_[1]) * fr)
+					poly = strictify([(gm.r1(c[0]), gm.r1(c[1])) for c in T.lens(mid, (-uz, ux), a_, b_)])
+					if len(poly) >= 3 and item_ok(b, [poly]) and clear_of_all(b, [poly], m["objectives"], 16.0) and all(gm.polyline_poly_dist(rr["pts"], poly) >= 5.0 for rr in plan["routes"] if rr["kind"] in ("flank", "loop")):
+						oid = "rock_cover_%d" % (len(placed) + 1)
+						with b.asym():
+							b.poly(oid, "rock", poly, "high", 4.5, terrain="cliff")
+						cover.append(poly)
+						placed.append({"id": oid, "pos": [gm.r1(mid[0]), gm.r1(mid[1])], "route": r["id"]})
+						done = True
+						break
+				if done:
+					break
+	return placed
+
+
+def detour(field, a, c, need, box):
+	"""Cheapest path from a to c over a 1 m grid inside `box` (x0, z0, x1, z1) that keeps clear of obstacles (spots under 1.6 m clear are closed,
+	spots under `need` cost extra). Returns a point list or None."""
+	import heapq
+	x0, z0, x1, z1 = box
+	nx, nz = int(x1 - x0) + 1, int(z1 - z0) + 1
+
+	def cell(p):
+		return (min(nx - 1, max(0, int(round(p[0] - x0)))), min(nz - 1, max(0, int(round(p[1] - z0)))))
+	src, dst = cell(a), cell(c)
+	dist = {src: 0.0}
+	prev = {}
+	pq = [(0.0, src)]
+	while pq:
+		d, u = heapq.heappop(pq)
+		if u == dst:
+			break
+		if d > dist.get(u, 1e18):
+			continue
+		for dx in (-1, 0, 1):
+			for dz in (-1, 0, 1):
+				if not dx and not dz:
+					continue
+				v = (u[0] + dx, u[1] + dz)
+				if not (0 <= v[0] < nx and 0 <= v[1] < nz):
+					continue
+				f_ = field.at(x0 + v[0], z0 + v[1])
+				if f_ < 1.6 and v != dst:
+					continue
+				w = math.hypot(dx, dz) * (1.0 + (max(0.0, need - f_) * 1.5))
+				nd = d + w
+				if nd < dist.get(v, 1e18):
+					dist[v] = nd
+					prev[v] = u
+					heapq.heappush(pq, (nd, v))
+	if dst not in prev and dst != src:
+		return None
+	path = [dst]
+	while path[-1] != src:
+		path.append(prev[path[-1]])
+	path.reverse()
+	return [(x0 + q[0], z0 + q[1]) for q in path]
+
+
+def nudge_routes(plan, field, need=3.4):
+	"""The flank / loop routes are fixed polylines of the track pieces; the rock outcrops placed later (sight breakers, mouth cover) can stand
+	close to them. Every stretch of a route that comes nearer than `need` m to an obstacle is replaced by the cheapest detour over a 1 m grid
+	(`detour`) between the last good point before it and the first good point after it, then smoothed where that keeps the clearance."""
+	for r in plan["routes"]:
+		if r["kind"] not in ("flank", "loop"):
+			continue
+		pts = [tuple(q) for q in sample(r["pts"], 1.0)]
+		bad = [i for i, q in enumerate(pts) if field.at(q[0], q[1]) < need]
+		if not bad:
+			continue
+		out, i = [], 0
+		while i < len(pts):
+			if field.at(pts[i][0], pts[i][1]) >= need:
+				out.append(pts[i])
+				i += 1
+				continue
+			j = i
+			while j < len(pts) and field.at(pts[j][0], pts[j][1]) < need:
+				j += 1
+			a0 = max(0, i - 6)
+			c0 = min(len(pts) - 1, j + 5)
+			while a0 > 0 and field.at(pts[a0][0], pts[a0][1]) < need:
+				a0 -= 1
+			while c0 < len(pts) - 1 and field.at(pts[c0][0], pts[c0][1]) < need:
+				c0 += 1
+			xs = [q[0] for q in pts[a0:c0 + 1]]
+			zs = [q[1] for q in pts[a0:c0 + 1]]
+			box = (min(xs) - 14.0, min(zs) - 14.0, max(xs) + 14.0, max(zs) + 14.0)
+			path = detour(field, pts[a0], pts[c0], need, box)
+			back = min(len(out), i - a0)
+			if back > 0:
+				del out[len(out) - back:]
+			if path:
+				out.extend(path)
+			else:
+				out.extend(pts[a0:c0 + 1])
+			i = c0 + 1
+		# smooth where the clearance does not suffer
+		for _ in range(3):
+			sm = list(out)
+			for k in range(1, len(out) - 1):
+				cand = (0.25 * out[k - 1][0] + 0.5 * out[k][0] + 0.25 * out[k + 1][0], 0.25 * out[k - 1][1] + 0.5 * out[k][1] + 0.25 * out[k + 1][1])
+				if field.at(cand[0], cand[1]) >= min(need, field.at(out[k][0], out[k][1])):
+					sm[k] = cand
+			out = sm
+		r["pts"] = [(gm.r1(q[0]), gm.r1(q[1])) for q in sample(out, 2.0)]
 
 
 def generate(force=False, verbose=True):
 	"""Build the whole map. Returns (builder, map dict, plan dict, sidecar dict, numbers dict, errors)."""
 	b, W, clearings = assemble()
 	plan, grid0, streets, gate_routes, problems = build_plan(b, W)
+	covers = mouth_cover(b, W, plan)
+	breakers = break_sights(b, W, plan) if BREAKERS else []
+	if breakers or covers:
+		plan, grid0, streets, gate_routes, problems = build_plan(b, W)
+	W["breakers"] = breakers
+	nudge_routes(plan, v2.ClearField(b.result()["obstacles"], BOUNDS))
 	lines = [r["pts"] for r in plan["routes"]] + [o["path"] for o in plan["openings"]]
 	with b.asym():
 		lone = scatter_lone(b, lines, W)
 	placed = fill_open(b, W["cfg"], lines)
 	ruins = fill_content(b, lines)
+	ruins += balance_cover(b, lines)
 	if verbose:
 		print("lone trees:", lone, " fill: %d forest blobs, %d filler ruins" % (placed, len(ruins)))
 	# roads: ground boxes along every plan route
 	with b.asym():
 		for r in plan["routes"]:
-			if r["kind"] == "flank":
+			if r["kind"] in ("flank", "loop"):
 				l3.road_chain(b, "road_" + r["id"], r["pts"], rng_of("road", r["id"]), (6.0, 7.0), wobble=0.7)
 			else:
 				l3.road_chain(b, "road_" + r["id"], r["pts"], rng_of("road", r["id"]))
@@ -1459,11 +1872,46 @@ def generate(force=False, verbose=True):
 			if grid.blocked[grid.idx_of(o["pos"])]:
 				continue
 			errs.append("objective %s is not reachable from the west spawn on the drive grid" % o["id"])
-	num = v2_numbers(b, m, plan, W["cfg"], grid, entries, mg, open_res, cov, clearings, gv)
+	# sight lines: the longest straight, unobstructed line between two points of a route (>= 1.5 m from every obstacle along it)
+	field = v2.ClearField(m["obstacles"], BOUNDS)
+	sights = {}
+	for r in plan["routes"]:
+		if r["kind"] in ("flank", "loop", "inner", "crossing"):
+			L, pa, pb = route_sight(field, r["pts"], W)
+			sights[r["id"]] = {"len_m": round(L, 1), "from": [gm.r1(pa[0]), gm.r1(pa[1])], "to": [gm.r1(pb[0]), gm.r1(pb[1])], "kind": r["kind"]}
+			if L >= SIGHT_MAX:
+				errs.append("sight line along %s is %.0f m (limit %.0f) from (%.0f, %.0f) to (%.0f, %.0f)" % (r["id"], L, SIGHT_MAX, pa[0], pa[1], pb[0], pb[1]))
+	W["sights"] = sights
+	# every side exit leads into a clearing that exists and is reachable from the track
+	cl_ids = {c["id"] for c in clearings}
+	seen_t = v2.flood(grid, [tuple(W["pieces"]["n_w"]["main"][0])])
+	exits_ok = []
+	for sid, mt in W["meta"].items():
+		if not mt.get("exit_of"):
+			continue
+		tid = sid[5:]
+		cl = next((c for c in clearings if c["id"] == tid), None)
+		if cl is None:
+			errs.append("exit clearing %s did not become a clearing (type %s)" % (tid, W["info"][sid].get("type")))
+			continue
+		pc = W["pieces"][mt["exit_of"]]
+		start = pc["main"][pc["exits"][0]["i"]]
+		reach = v2.flood(grid, [tuple(start)])
+		okc = False
+		for dxx in range(-14, 15, 3):
+			for dzz in range(-14, 15, 3):
+				p_ = (cl["pos"][0] + dxx, cl["pos"][1] + dzz)
+				if dxx * dxx + dzz * dzz <= 196 and reach[grid.idx_of(p_)] and not grid.blocked[grid.idx_of(p_)]:
+					okc = True
+		if not okc:
+			errs.append("exit clearing %s is not reachable from the track" % tid)
+		exits_ok.append({"clearing": tid, "track": mt["exit_of"], "pos": cl["pos"], "purpose": cl["label"]})
+	W["exits"] = exits_ok
+	num = v2_numbers(b, m, plan, W["cfg"], grid, entries, mg, open_res, cov, clearings, gv, sights, W["track_info"])
 	errs += num["fairness_errors"]
 	if min(num["west"]["nearest_enemy_m"], num["east"]["nearest_enemy_m"]) < l3.HEAL_MIN_ENEMY_M:
 		errs.append("an enemy-reachable point is closer than %.0f m to a heal point" % l3.HEAL_MIN_ENEMY_M)
-	side = sidecar(b, plan, W, clearings, entries, gates, cov, num, option_markers(plan, W["lane_n"], W["lane_s"]))
+	side = sidecar(b, plan, W, clearings, entries, gates, cov, num)
 	return b, m, plan, side, num, errs
 
 
@@ -1476,20 +1924,23 @@ def _same_forest(b, e):
 	return group_of(a, b) == group_of(c, b) and a in sum((g["parts"] for g in b.forests.values()), [])
 
 
-def sidecar(b, plan, W, clearings, entries, gates, cov, num, options):
+def sidecar(b, plan, W, clearings, entries, gates, cov, num):
 	out = json.loads(json.dumps(plan_json(plan)))
 	out["forest_blocks"] = [{"id": gid, "parts": g["parts"], "trees": [[p[0], p[1]] for p in g["trees"]], "look_proposed": "forest"}
 		for gid, g in sorted(b.forests.items())]
 	out["front_line"] = entries
-	out["front_line_option"] = options
 	out["clearings"] = sorted(clearings, key=lambda c: c["id"])
 	out["openings_gap_m"] = {o["id"]: o["gap_m"] for o in plan["openings"] if "gap_m" in o}
 	out["gate_coverage"] = {"teams": cov["teams"], "bypass_routes": cov["bypass_routes"]}
 	out["gates"] = {h: {"center": [gm.r1(g["center"][0]), gm.r1(g["center"][1])], "width_m": gm.r1(g["width_m"])} for h, g in gates.items()}
+	out["flank_track"] = {"features": W["track_info"], "exits": W["exits"], "sight_lines": W["sights"],
+		"stations": {k: [[gm.r1(pc["R"][i][0]), gm.r1(pc["R"][i][1]), gm.r1(pc["h_in"][i] + pc["h_out"][i])] for i in range(0, len(pc["R"]), 2)] for k, pc in W["pieces"].items()},
+		"corridor": {k: [[gm.r1(x), gm.r1(z), gm.r1(r)] for x, z, r in pc["corridor"]] for k, pc in W["pieces"].items()}}
+	out["corner_blocks"] = {k: [gid for gid in sorted(b.forests) if gid == "forest_corner_" + k] for k in sorted(W["pieces"])}
 	out["notes"] = [{"pos": c["pos"], "text": c["label"]} for c in sorted(clearings, key=lambda c: c["id"])]
 	out["box_notes"] = [
 		"Front line: 4 pillboxes per team (lane + inner gate, north and south) at |x| 108-125, > 60 m from every own depot. A depot can only be captured after its half's front pillboxes are dead (live rule); they never flip team.",
-		"Flank tracks stay ungated: 17 m forest paths from lane mouth to lane mouth; dashed ghosts mark the optional front pillbox per track (5th / 6th per side).",
+		"Flank tracks stay ungated: winding forest paths 14-30 m wide (loops round an outcrop or a forest block, pockets with cover, side exits into clearings) from lane mouth to lane mouth.",
 		"Lone tree = 2 x 2 m axis-aligned box (trunk + lower canopy); gaps either closed (< 2 m) or passable (>= %.1f m = widest hull %.1f m + 2.5 m)." % (v2.PASS_GAP, v2.TANK_W)]
 	return out
 
@@ -1498,8 +1949,12 @@ def main():
 	ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 	ap.add_argument("--out", default=str(OUT_DEFAULT), help="output directory (default design/proposals/maps)")
 	ap.add_argument("--force", action="store_true", help="write the files even when a check fails (to look at them)")
+	ap.add_argument("--track-seed", default=None, help="seed of the flank-track widths (default: the built-in one)")
 	ap.add_argument("--variant", default=",".join("%s=%s" % kv for kv in VARIANT.items()), help="seed suffix per half, e.g. w=,e=b (default: the built-in layout)")
 	a = ap.parse_args()
+	global TRACK_SEED
+	if a.track_seed:
+		TRACK_SEED = a.track_seed
 	for kv in a.variant.split(","):
 		h, _, v_ = kv.partition("=")
 		VARIANT[h.strip()] = v_.strip()

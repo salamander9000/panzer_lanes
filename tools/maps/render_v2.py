@@ -149,11 +149,6 @@ def draw_front(cv, v, m, side, size=11):
 	for e in side["front_line"]:
 		px, py = v.px(*e["pos"])
 		draw_diamond(cv, px, py, size, FRONT_COL[e["team"]] + (255,))
-	for o in side["front_line_option"]:
-		px, py = v.px(*o["pos"])
-		r = 3.0 * v.sc
-		pts = [(px - r, py - r), (px + r, py - r), (px + r, py + r), (px - r, py + r), (px - r, py - r)]
-		rp.dashed(cv, pts, OPT_COL, 2.5, dash=6, gap=4, halo=False)
 
 
 def rows_v2(n):
@@ -173,6 +168,9 @@ def rows_v2(n):
 	rows = [("Map size", "%d x %d m" % tuple(n["size_m"]), None),
 		("Lane, spawn to enemy spawn", "%d m" % n["lane_total_m"], None),
 		("Lanes apart: at depots / centre", "%d / %d m" % (n["lane_to_lane_at_depots_m"], n["lane_to_lane_at_centre_m"]), None),
+		("Flank track length / drive time (medium)", "%d m / %d s" % (x["flank_track_m"], round(x["flank_track_m"] / 10.0)), None),
+		("Longest straight sight line: flank track / island street", "%d / %d m (limit 70)" % (x["sight_flank_max_m"], x["sight_streets_max_m"]), None),
+		("Flank track: loops / pockets / side exits (per track)", "%d / %d / %d" % (x["flank_loops"], x["flank_pockets"], x["flank_exits"]), None),
 		("Street width min / mean (gaps 14-24 m)", "%.1f / %.1f m" % (x["street_width_m"]["min"], x["street_width_m"]["mean"]), None),
 		("Largest open circle (outside lanes, rings, bases)", "%.1f m (target 25)" % x["largest_open_circle_m"], None),
 		("Cliff islands / forest blocks (pieces)", "%d / %d (%d)" % (x["islands"], x["forest_blocks"], x["forest_parts"]), None),
@@ -216,13 +214,14 @@ def present_v2(m, side):
 	items.append(("sq", rm.LOOK_COL["bunker"], "AT bunker / depot pillbox"))
 	items.append(("front", None, "FRONT PILLBOX (4 per team; line = the depot it gates)"))
 	items.append(("gate", None, "gate (lane gate / inner gate)"))
-	items.append(("optdash", None, "option: pillbox where a flank track crosses the front"))
 	items.append(("clear", None, "clearing 20-40 m, label = what it holds"))
 	items.append(("ring", rp.TEAL, "heal point (ring r20)"))
 	for g, name in (("field", "field"), ("village", "village"), ("mud", "mud")):
 		if any(x["look"] == g for x in m["ground"]):
 			items.append(("flat", rm.GROUND_COL[g], name))
-	items.append(("dash", rp.KIND_COL["flank"], "flank track (17 m forest path, ungated)"))
+	items.append(("sq", (FOREST, FOREST_LINE), "corner block behind each HQ (closed, impassable)"))
+	items.append(("dash", rp.KIND_COL["flank"], "flank track route (14-30 m wide: teeth, loops, pockets, exits)"))
+	items.append(("dash", rp.KIND_COL["loop"], "flank track loop branch"))
 	items.append(("dash", rp.KIND_COL["inner"], "street / gate route (plan)"))
 	items.append(("dash", rp.KIND_COL["crossing"], "lane opening / centre crossing"))
 	return items
@@ -273,17 +272,24 @@ def render_plan_v2(m, side, numbers, out):
 		("Depot (north)", objs["depot_w_n"]["pos"], rm.BLUE), ("Depot pillbox", objs["pillbox_w_n"]["pos"], (30, 30, 36)),
 		("Front pillbox: lane", objs["pillbox_front_w_n_lane"]["pos"], FRONT_COL[0]), ("Front pillbox: inner gate", objs["pillbox_front_w_n_inner"]["pos"], FRONT_COL[0]),
 		("Front pillbox (team 1)", objs["pillbox_front_e_s_inner"]["pos"], FRONT_COL[1]),
-		("Flank mouth", [-283, -35], rp.KIND_COL["flank"]), ("Option: pillbox on the flank track", side["front_line_option"][0]["pos"], (80, 80, 80))]
+		("Flank mouth", [-283, -35], rp.KIND_COL["flank"])]
 	placed = rp.place_captions(cv, v, items, top_y=top - 34, bot_y=top + maph + 34)
 	rp.draw_caption_text(cv, placed)
 	for c in side["clearings"]:
 		cx, cy = v.px(*c["pos"])
 		cv.text(cx, cy + c["diameter_m"] / 2.0 * sc + 9, c["label"], size=14, fill=CLEAR_COL, bold=True)
+	for t in side["flank_track"]["features"]:
+		if t["feature"] == "loop":
+			px, py = v.px(*t["pos"])
+			cv.text(px, py + (-24 if t["pos"][1] > 0 else 24) * 0.0 + 4, "loop", size=14, fill=(120, 40, 140), bold=True)
+	for e in side["flank_track"]["exits"]:
+		px, py = v.px(*e["pos"])
+		cv.text(px, py, "exit: " + e["purpose"], size=14, fill=(150, 80, 0), bold=True)
 	for gx in range(-400, 401, 100):
 		cv.text(*v.px(gx, v.z1), "%d" % gx, size=14, plate=False, fill=(90, 100, 80), anchor="mt")
-	cv.d.text((left * SS, 14 * SS), "lanes_03v2 (PROPOSAL): denser island chain, front line, forest blocks, clearings", font=rp.fnt(26, True), fill=rp.INK)
-	cv.d.text((left * SS, 52 * SS), "900 x 460 m | 3v3-5v5 | two wave lanes | north up (-z) | point-symmetric skeleton incl. the 4 front pillboxes per team, per-half detail asymmetric | not a live map | tools/maps/lanes_03v2.py", font=rp.fnt(15), fill=(90, 100, 80))
-	cv.d.text((left * SS, 78 * SS), "Front line: in the live game a depot can only be captured after its half's front pillboxes are dead (they never flip team). The flank tracks stay ungated (sneak routes).", font=rp.fnt(15), fill=(90, 100, 80))
+	cv.d.text((left * SS, 14 * SS), "lanes_03 v2 (proposal, replaces lanes_03): front line, forest blocks, closed corners, winding flank tracks", font=rp.fnt(26, True), fill=rp.INK)
+	cv.d.text((left * SS, 52 * SS), "900 x 460 m | 3v3-5v5 | two wave lanes | north up (-z) | point-symmetric skeleton incl. the 4 front pillboxes per team, per-half detail asymmetric | proposal, not live | tools/maps/lanes_03v2.py", font=rp.fnt(15), fill=(90, 100, 80))
+	cv.d.text((left * SS, 78 * SS), "Front line: a depot can only be captured after its half's front pillboxes are dead (they never flip team). The flank tracks have no front pillbox.", font=rp.fnt(15), fill=(90, 100, 80))
 	rp.scale_bar(cv, left, top + maph + 112, sc)
 	col_x = left + 2300 + 36
 	cw = W - col_x - 24
@@ -322,7 +328,7 @@ def render_compare(m1, side1, num1, m2, side2, num2, out):
 	draw_v2(cv, v2v, m2, side2, routes=False, clearings=True, front=True, detail=0.7)
 	cv.d.rectangle((v2v.P(v2v.x0, v2v.z0), v2v.P(v2v.x1, v2v.z1)), outline=(90, 100, 80, 255), width=2 * SS)
 	cv.d.text((x1 * SS, 16 * SS), "TODAY: lanes_03 (live), 770 x 380 m", font=rp.fnt(24, True), fill=rp.INK)
-	cv.d.text((x2 * SS, 16 * SS), "PROPOSAL: lanes_03v2, 900 x 460 m", font=rp.fnt(24, True), fill=rp.INK)
+	cv.d.text((x2 * SS, 16 * SS), "PROPOSAL: lanes_03 v2 (replaces lanes_03), 900 x 460 m", font=rp.fnt(24, True), fill=rp.INK)
 	cv.d.text((x1 * SS, 52 * SS), "Same scale (%.2f px/m), same orientation. North up." % sc, font=rp.fnt(15), fill=(90, 100, 80))
 	# size marks
 	cv.d.line([(v2v.P(v2v.x0, v2v.z1 + 4)[0] / SS * SS, v2v.P(v2v.x0, v2v.z1 + 4)[1]), (v2v.P(v2v.x1, v2v.z1 + 4)[0], v2v.P(v2v.x1, v2v.z1 + 4)[1])], fill=(40, 40, 40, 255), width=2 * SS)
@@ -340,7 +346,8 @@ def render_compare(m1, side1, num1, m2, side2, num2, out):
 		("Gated depot", objs["depot_w_n"]["pos"], FRONT_COL[0]),
 		("Front gate %d m" % round(side2["gates"]["w"]["width_m"]), g_n, FRONT_COL[0]),
 		("Forest blocks", (-352, 150), FOREST),
-		("Flank track 17 m (forest path)", (-30, -198), rp.KIND_COL["flank"]),
+		("Flank track 14-35 m, 3 loops", (-30, -198), rp.KIND_COL["flank"]),
+		("Closed forest corner", (-400, -170), FOREST),
 		("Clearings 20-40 m", side2["clearings"][0]["pos"], CLEAR_COL),
 		("Streets %.0f-%.0f m (today %.0f-%.0f)" % (sw2["min"], sw2["mean"] + 0.5, sw1[0], sw1[1]), (-215, 20), (90, 40, 150)),
 	]
@@ -379,11 +386,13 @@ def render_compare(m1, side1, num1, m2, side2, num2, out):
 	# small legend right of the strip
 	lx = 1800
 	cv.d.text((lx * SS, ty * SS), "What changed", font=rp.fnt(16, True), fill=rp.INK, anchor="la")
-	notes = ["Front line: 4 pillboxes per team (lane + inner gate, north and south), > 60 m from every own depot, flank tracks ungated.",
+	notes = ["Front line: 4 pillboxes per team (lane + inner gate, north and south), > 60 m from every own depot, no pillbox on the flank tracks.",
 		"Trees: lone tree = 2 x 2 m box; woods = forest blocks (one polygon + visual trees); gaps either closed (< 2 m) or passable (>= 6.2 m).",
 		"Streets %.0f-%.0f m (today %.0f-%.0f m); islands + forest blocks + %d clearings; largest open circle %.0f m (rule: fail above 30, target 25)." % (
 			sw2["min"], sw2["mean"], sw1[0], sw1[1], num2["v2"]["clearings"], num2["v2"]["largest_open_circle_m"]),
-		"Dark diamonds = front pillboxes (blue team 0, red team 1); dashed line = the depot each gates; dashed squares = optional flank-track pillbox."]
+		"Flank tracks: %d m (round 1: 881 m), bends every ~50 m, %d loops, pockets with cover, side exits into clearings; longest straight sight line %d m (round 1: 343 m; limit 70)." % (
+			num2["v2"]["flank_track_m"], num2["v2"]["flank_loops"], round(num2["v2"]["sight_flank_max_m"])),
+		"Dark diamonds = front pillboxes (blue team 0, red team 1); dashed line = the depot each gates. The four HQ corners are closed forest blocks."]
 	yy = ty + 30
 	for note in notes:
 		yy = rp.draw_notes(cv, lx, yy, 1560, [note], size=15)
@@ -660,6 +669,117 @@ def render_tree_hitbox(m1, out):
 	print("wrote", out, "narrow gaps today:", n_narrow, "hedges", len(hedges), "forests", len(forests), "lone", len(lone))
 
 
+# --------------------------------------------------------------------------------------------------------------
+# 05 flank track close-up
+# --------------------------------------------------------------------------------------------------------------
+def round1_flank(rev="8b56d01"):
+	"""Round 1's flank track as committed: (length m, longest straight sight line m, from, to). None when git cannot show it."""
+	import subprocess
+	try:
+		mp = "design/proposals/maps/lanes_03v2.json"
+		m1 = json.loads(subprocess.check_output(["git", "-C", str(REPO), "show", "%s:%s" % (rev, mp)], text=True))
+		p1 = json.loads(subprocess.check_output(["git", "-C", str(REPO), "show", "%s:%s" % (rev, mp.replace(".json", ".plan.json"))], text=True))
+	except Exception:
+		return None
+	pts = [tuple(p) for p in [r for r in p1["routes"] if r["id"] == "flank_n"][0]["pts"]]
+	field = v2lib.ClearField(m1["obstacles"], ((-450, -230), (450, 230)))
+	L, a, b = v2lib.longest_sight(field, pts, max_len=700.0)
+	return (v2lib.plen(pts), L, a, b)
+
+
+def render_flank(m, side, num, out):
+	W, H = 3440, 1440
+	x0, x1, z0, z1 = -342.0, 342.0, -233.0, -28.0
+	sc = (W - 100) / (x1 - x0)
+	left, top = 50, 110
+	cv = rp.Canvas(W, H)
+	v = rp.View(m, left - (x0 - m["bounds"]["min"][0]) * sc, top - (z0 - m["bounds"]["min"][1]) * sc, sc)
+	draw_v2(cv, v, m, side, routes=False, clearings=False, front=False, trees=True)
+	P = v.px
+	ft = side["flank_track"]
+	main = [r for r in side["routes"] if r["id"] == "flank_n"][0]["pts"]
+	cv.line([P(*p) for p in main], (232, 108, 20, 255), 5)
+	for r in side["routes"]:
+		if r["kind"] == "loop" and r["id"].startswith("flank_loop_n"):
+			cv.line([P(*p) for p in r["pts"]], (206, 36, 150, 255), 4)
+	# clearings (exits lead to them)
+	for c in side["clearings"]:
+		if c["pos"][1] < -25 and abs(c["pos"][0]) < 345:
+			cx, cy = P(*c["pos"])
+			rp.dashed_arc(cv, cx, cy, c["diameter_m"] / 2.0 * sc, CLEAR_COL, 0, 360, width=3, n=90)
+	# widths at stations: a tick across the corridor and the width in m
+	stations = []
+	for k in ("n_w", "n_e"):
+		stations += ft["stations"][k]
+	stations.sort(key=lambda t: t[0])
+	picks = []
+	for st in stations:
+		if picks and abs(st[0] - picks[-1][0]) < 44.0:
+			continue
+		picks.append(st)
+	for st in picks:
+		i = min(range(len(main)), key=lambda j: (main[j][0] - st[0]) ** 2 + (main[j][1] - st[1]) ** 2)
+		a, c = main[max(0, i - 1)], main[min(len(main) - 1, i + 1)]
+		tx, tz = c[0] - a[0], c[1] - a[1]
+		ln = math.hypot(tx, tz) or 1.0
+		nx, nz = -tz / ln, tx / ln
+		w = st[2]
+		p1_, p2_ = P(st[0] - nx * w / 2.0, st[1] - nz * w / 2.0), P(st[0] + nx * w / 2.0, st[1] + nz * w / 2.0)
+		cv.line([p1_, p2_], (20, 20, 20, 255), 2)
+		cv.text(P(st[0], st[1])[0], P(st[0], st[1])[1] - 22, "%d m" % round(w), size=14, bold=True, fill=(20, 20, 20))
+	# loops, pockets, exits
+	n_loop = 0
+	for t in ft["features"]:
+		if not t["key"].startswith("n_") or "pos" not in t:
+			continue
+		px, py = P(*t["pos"])
+		if t["feature"] == "loop":
+			n_loop += 1
+			cv.text(px, py - 42 * sc / 4.9 * 0.9, "loop %d: %s" % (n_loop, "rock outcrop" if t["kind"] == "rock" else "forest block"), size=14, bold=True, fill=(120, 40, 140))
+		elif t["feature"] == "pocket":
+			lab = {"wall": "ruin wall", "rocks": "rocks", "wreck": "wreck", "trees": "tree clump"}[t["kind"]]
+			cv.text(px, py + (30 if t["side"] == "inner" else -30), "pocket: " + lab, size=14, bold=True, fill=(30, 70, 30))
+	for e in ft["exits"]:
+		if e["track"].startswith("n_"):
+			i = min(range(len(main)), key=lambda j: (main[j][0] - e["pos"][0]) ** 2 + (main[j][1] - e["pos"][1]) ** 2)
+			ax, ay = P(*main[i])
+			bx, by = P(*e["pos"])
+			cv.line([(ax, ay), (bx, by)], (150, 80, 0, 255), 4)
+			ang = math.atan2(by - ay, bx - ax)
+			cv.d.polygon([(bx * SS, by * SS), ((bx - 18 * math.cos(ang - 0.4)) * SS, (by - 18 * math.sin(ang - 0.4)) * SS), ((bx - 18 * math.cos(ang + 0.4)) * SS, (by - 18 * math.sin(ang + 0.4)) * SS)], fill=(150, 80, 0, 255))
+			cv.text(bx, by - 16, "side exit -> %s" % e["purpose"], size=14, bold=True, fill=(150, 80, 0))
+	# the longest sight line of this track
+	sl = [(v_["len_m"], v_) for k, v_ in ft["sight_lines"].items() if k in ("flank_n",) or k.startswith("flank_loop_n")]
+	L, sv = max(sl, key=lambda t: t[0])
+	cv.line([P(*sv["from"]), P(*sv["to"])], (230, 0, 0, 255), 6)
+	mx, my = (P(*sv["from"])[0] + P(*sv["to"])[0]) / 2, (P(*sv["from"])[1] + P(*sv["to"])[1]) / 2
+	cv.text(mx, my + 26, "longest straight sight line: %d m" % round(L), size=16, bold=True, fill=(200, 0, 0))
+	# lane mouths
+	for mx_, mz_ in (main[0], main[-1]):
+		cv.text(P(mx_, mz_)[0], P(mx_, mz_)[1] + 22, "lane mouth", size=14, bold=True, fill=(60, 60, 60))
+	for gx in range(-300, 301, 100):
+		cv.text(P(gx, z1)[0], P(gx, z1)[1] + 10, "%d" % gx, size=14, plate=False, fill=(90, 100, 80), anchor="mt")
+	r1 = round1_flank()
+	bg = (236, 238, 224, 255)
+	y_end = top + (z1 - z0) * sc
+	cv.d.rectangle([0, 0, W * SS, (top - 3) * SS], fill=bg)
+	cv.d.rectangle([0, (y_end + 3) * SS, W * SS, H * SS], fill=bg)
+	cv.d.text((left * SS, 14 * SS), "Flank track (north), lanes_03 v2 round 2: bends, loops, pockets with cover, side exits, varying width", font=rp.fnt(26, True), fill=rp.INK)
+	cv.d.text((left * SS, 52 * SS), "West lane mouth to east lane mouth, north up. Orange = route, magenta = the other branch of a loop, dashed circle = clearing. Widths are wall to wall (tank 3.7 m).", font=rp.fnt(15), fill=(90, 100, 80))
+	lines = ["Route length %d m (round 1: %s), drive time %d s at 10 m/s. Limit for the longest straight, unobstructed line along a track route or island street: 70 m (a line between two points of the route, >= 1.5 m clear of every obstacle, inside 12 m of the route; lanes, i.e. route stretches within 20 m of a lane, are exempt)." % (
+			num["v2"]["flank_track_m"], ("%d m" % round(r1[0])) if r1 else "873 m", round(num["v2"]["flank_track_m"] / 10.0)),
+		"Longest sight line on this track: %d m (red). Round 1: %s (a straight tube along the top of the map)." % (round(L), ("%d m" % round(r1[1])) if r1 else ">= 250 m"),
+		"Per track: %d loops (both branches >= 14 m clear), %d pockets with cover, %d side exits into a clearing; the track is the only way past the front line (no front pillbox on it)." % (
+			num["v2"]["flank_loops"], num["v2"]["flank_pockets"], num["v2"]["flank_exits"])]
+	y = top + (z1 - z0) * sc + 34
+	for ln_ in lines:
+		cv.d.text((left * SS, y * SS), ln_, font=rp.fnt(16), fill=rp.INK)
+		y += 28
+	rp.scale_bar(cv, left, y + 22, sc, 50)
+	cv.save(out)
+	print("wrote", out)
+
+
 def main():
 	ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 	ap.add_argument("--maps", default=str(REPO / "design" / "proposals" / "maps"))
@@ -680,8 +800,10 @@ def main():
 		render_plan_v2(m2, side2, num2, str(out / "02_plan_v2.png"))
 	if not only or "01" in only:
 		render_compare(m1, side1, num1, m2, side2, num2, str(out / "01_compare.png"))
-	if not only or "03" in only:
+	if "03" in only:
 		render_tree_hitbox(m1, str(out / "03_tree_hitbox.png"))
+	if not only or "05" in only:
+		render_flank(m2, side2, num2, str(out / "05_flank_track.png"))
 
 
 if __name__ == "__main__":

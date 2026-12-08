@@ -266,7 +266,8 @@ def strip_quads(pts, d0, d1s, side=1):
 	"""Convex quads (shared edges at the nodes) between the offsets d0 and d1s[i] of the polyline on its left (side=+1, the
 	(-tz, tx) normal) or right (-1) side. Quads that turn out not to be convex are split into two triangles."""
 	nm = miter_normals(pts)
-	inner = [(p[0] + side * n[0] * d0, p[1] + side * n[1] * d0) for p, n in zip(pts, nm)]
+	d0s = d0 if isinstance(d0, (list, tuple)) else [d0] * len(pts)
+	inner = [(p[0] + side * n[0] * d, p[1] + side * n[1] * d) for p, n, d in zip(pts, nm, d0s)]
 	outer = [(p[0] + side * n[0] * d, p[1] + side * n[1] * d) for p, n, d in zip(pts, nm, d1s)]
 	out = []
 	for i in range(len(pts) - 1):
@@ -425,5 +426,88 @@ def line_cells(grid, pts, r):
 			for i in range(max(0, grid.ix(p[0] - r)), min(grid.nx - 1, grid.ix(p[0] + r)) + 1):
 				q = grid.cxy(i, j)
 				if (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 <= r * r:
+					out[j * grid.nx + i] = 1
+	return out
+
+
+# --------------------------------------------------------------------------------------------------------------
+# sight lines
+# --------------------------------------------------------------------------------------------------------------
+class ClearField:
+	"""Distance (m) from every cell centre to the nearest obstacle (or the map edge) on a raster of `cell` m: used to ask whether a
+	straight line is unobstructed (every sample of it at least `margin` m from every obstacle: a tank could drive it)."""
+
+	def __init__(self, obstacles, bounds, cell=1.5):
+		self.r = Raster(bounds, cell)
+		for o in obstacles:
+			if o.get("terrain") == "water":
+				continue
+			po = gm.poly_of(o)
+			self.r.mark_poly(po, grow=0.5 * cell)
+			for i in range(len(po)):  # thin tips: the edges themselves are obstacle too
+				self.r.mark_line([po[i], po[(i + 1) % len(po)]], 0.4)
+		self.r.mark_border()
+		self.d = self.r.dist()
+
+	def at(self, x, z):
+		r = self.r
+		i, j = int((x - r.x0) / r.cell), int((z - r.z0) / r.cell)
+		if i < 0 or j < 0 or i >= r.nx or j >= r.nz:
+			return 0.0
+		return self.d[j * r.nx + i] - 0.5 * r.cell
+
+	def clear_line(self, a, b, margin, step=1.2):
+		n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / step))
+		for k in range(n + 1):
+			t = k / float(n)
+			if self.at(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) < margin:
+				return False
+		return True
+
+
+def longest_sight(field, pts, margin=1.5, step=2.0, max_len=260.0, band=12.0):
+	"""Longest straight line between two points of the route `pts` (sampled every `step` m) that is unobstructed (>= `margin` m from every
+	obstacle along its whole length) and stays within `band` m of the route (inside the corridor, not across open ground beside it).
+	Returns (length_m, a, b)."""
+	smp = sample(pts, step)
+	mask = Raster(((field.r.x0, field.r.z0), (field.r.x1, field.r.z1)), field.r.cell)
+	for p in smp:
+		mask.mark_disc(p[0], p[1], band)
+	best = (0.0, smp[0], smp[0])
+	n = len(smp)
+
+	def inside(a, b):
+		k = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5))
+		for q in range(k + 1):
+			t = q / float(k)
+			x, z = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+			i, j = int((x - mask.x0) / mask.cell), int((z - mask.z0) / mask.cell)
+			if not (0 <= i < mask.nx and 0 <= j < mask.nz) or not mask.a[j * mask.nx + i]:
+				return False
+		return True
+
+	for i in range(n):
+		a = smp[i]
+		j = min(n - 1, i + int(max_len / step))
+		while j > i:
+			b = smp[j]
+			d = math.hypot(b[0] - a[0], b[1] - a[1])
+			if d <= best[0]:
+				j -= 1
+				continue
+			if field.clear_line(a, b, margin) and inside(a, b):
+				best = (d, a, b)
+				break
+			j -= 1
+	return best
+
+
+def mark_discs(grid, discs, out):
+	"""Mark (1) in the bytearray `out` every drive-grid cell within r of any (x, z, r) of `discs`."""
+	for cx, cz, r in discs:
+		for j in range(max(0, grid.iz(cz - r)), min(grid.nz - 1, grid.iz(cz + r)) + 1):
+			for i in range(max(0, grid.ix(cx - r)), min(grid.nx - 1, grid.ix(cx + r)) + 1):
+				q = grid.cxy(i, j)
+				if (q[0] - cx) ** 2 + (q[1] - cz) ** 2 <= r * r:
 					out[j * grid.nx + i] = 1
 	return out
