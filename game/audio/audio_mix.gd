@@ -13,6 +13,8 @@ const MASTER_BUS: String = "Master"
 const MASTER_ID: String = "master"
 ## `audio.json` `mix.preview_cue_by_bus` value that means "the own tank's fire cue".
 const PREVIEW_FIRE: String = "fire"
+## `audio.json` `mix.preview_cue_by_bus` value that means "a crew voice line" (the Voice bus; played by [CrewVoice], not by [DuelAudio]).
+const PREVIEW_VOICE: String = "voice"
 const _BUS_FIELDS: Array[String] = ["id", "bus", "label", "default_db"]
 
 
@@ -145,8 +147,8 @@ static func engine_bus(mix: Dictionary) -> String:
 	return MASTER_BUS if mix.is_empty() else bus_name(mix, String(mix["engine_bus"]))
 
 
-## The cue a slider preview of bus [param id] plays: `mix.preview_cue_by_bus[id]` ([constant PREVIEW_FIRE] = the own tank's fire cue),
-## empty for the engines (their preview is the drive loop).
+## The cue a slider preview of bus [param id] plays: `mix.preview_cue_by_bus[id]` ([constant PREVIEW_FIRE] = the own tank's fire cue,
+## [constant PREVIEW_VOICE] = a crew voice line), empty for the engines (their preview is the drive loop).
 static func preview_cue(mix: Dictionary, id: String) -> String:
 	if id == String(mix["engine_bus"]):
 		return ""
@@ -237,8 +239,8 @@ static func validate(mix: Variant, cue_names: Array = []) -> PackedStringArray:
 			var cue: Variant = m["preview_cue_by_bus"][id]
 			if not id is String or not ids.has(id):
 				errors.append("%s.preview_cue_by_bus: unknown bus id '%s'" % [where, str(id)])
-			if not cue is String or (cue != PREVIEW_FIRE and not cue_names.is_empty() and cue not in cue_names):
-				errors.append("%s.preview_cue_by_bus.%s: must be 'fire' or a cue of the bank" % [where, str(id)])
+			if not cue is String or (cue != PREVIEW_FIRE and cue != PREVIEW_VOICE and not cue_names.is_empty() and cue not in cue_names):
+				errors.append("%s.preview_cue_by_bus.%s: must be 'fire', 'voice' or a cue of the bank" % [where, str(id)])
 	else:
 		errors.append("%s.preview_cue_by_bus: expected an object" % where)
 	return errors

@@ -166,3 +166,52 @@ file's model, prompt, seed, steps, cfg and level gain; full prompts in `ai/sourc
   commercial release, just him and friends. **If that ever changes:** a commercial release needs the free Stability AI
   Community registration (<https://stability.ai/community-license>, under USD 1M annual revenue) and the "Powered by
   Stability AI" credit for those SA3 files. Credits: [CREDITS.md](../../CREDITS.md).
+
+## Crew voices (2026-12-08)
+
+Callout lines of the tank crew ("Fire!", "Loaded!", "We're hit!", ...), switchable in Settings between **our** generated
+set and **local-only reference sets**. A bank is one directory = one language of one set, flat, with a `manifest.json`
+(`bank_id`, `language`, `label`, `callouts` {16 ids: spotted, target, fire, loaded, hit_dealt, miss, ricochet, hit_taken,
+engine_hit, on_fire, bailout, reloading, kill, move_out, halt, reverse -> list of file names, empty list = no equivalent},
+`clips` {file: source, text, note}, `notes`). Clips are `<callout>_<NN>.ogg`: mono, 48 kHz Ogg Vorbis (q3), silence-trimmed
+with a 30 ms pad, **-20 LUFS integrated per clip** (BS.1770, measured on the decoded file; 1 clip = 1 measurement, median of
+our banks -20.2, range -20.6 .. -19.6), decoded true peak <= -1 dBTP. Callout texts and roles: `lines` in the picks file.
+
+**Banks in git** (`assets/audio/voice/`, 2.6 MB total, own work): `ours_ic_de`, `ours_ic_en` (intercom chain),
+`ours_radio_de`, `ours_radio_en` (radio chain). 16/16 callouts, 3 takes each (48 clips per bank). Voice only: **no engine
+bed** (the game has its own engines).
+- Voices: synthetic, written by [Qwen3-TTS-12Hz-1.7B-VoiceDesign](https://github.com/QwenLM/Qwen3-TTS) (Apache-2.0) and
+  [Fun-CosyVoice3-0.5B-2512](https://github.com/FunAudioLLM/CosyVoice) (Apache-2.0), German voices for `_de`, English for `_en`.
+  Three designed voices per language (commander, gunner, driver; the loader's lines use the gunner voice).
+- Intercom chain (round 3, `ic` recipe): no pitch downshift (+0.5 st), 280 Hz high-pass, nasal / presence lift, steel box
+  10 % wet, light hiss, band 250-3900 Hz, brightness guard (the processed voice keeps >= 95 % of the dry spectral centroid).
+- Radio chain (round 3, `radio_clean` recipe): key-up and key-down squelch with click, band-pass (AM for German, FM for
+  English), carrier hiss. `--radio-quality noisy` adds crackle / fades / drop-outs (they cost intelligibility: whisper-small
+  ASR on `ours_radio_de` has median match 60 % with `noisy`, 86 % with `clean`).
+- **Picks are provisional**: David has not listened to round 3 and will re-pick. Per callout: 1) Qwen3-TTS, the role's voice;
+  2) CosyVoice3 commander (if its ASR match was >= 88 %); 3) Qwen3-TTS, another voice. Nothing was auditioned by ear
+  (only ASR checks on the finished clips; some takes are mis-spoken, e.g. `ours_ic_de` `reverse_03`).
+
+**Banks not in git** (local only, David's own copies of games, **never committed, never in CREDITS**): `ref_ro2` (de),
+`ref_ro2_ru` (ru), `ref_wt_de` (de), `ref_wt_en` (en) live in `/data/art/cache/reference/crew_voices_game/<bank_id>/`
+(README there). The game finds them by that path outside the repo; nothing under the repo's `assets/audio/voice/` may
+carry a `ref_*` name.
+
+### Regenerate
+
+```bash
+python=/data/art/tools/moss-sfx-venv/bin/python        # numpy, scipy, soundfile, pyloudnorm; ffmpeg with libvorbis on PATH
+$python assets/source/audio/crew_voice_build.py                       # all four banks from crew_voice_picks.json
+$python assets/source/audio/crew_voice_build.py --banks ours_ic_de    # one bank
+$python assets/source/audio/crew_voice_build.py --generate            # also make dry takes that are missing (GPU, one job at a time)
+$python assets/source/audio/crew_voice_build.py --make-default-picks  # rewrite the picks from the round-3 curation (selection.json)
+godot --headless --path "$PWD" --import                                # new .ogg need their .import sidecars
+```
+
+`crew_voice_picks.json`: `lines` (callout -> de / en text, role, stress) and, per language, `callout -> [[engine, voice, take], ...]`
+(engine `qwen` | `cosy`; take = `<voice>__<line>__<style>__s<seed>`, the dry file `raw/<engine dir>/<lang>/<take>.wav`).
+The order is the `NN` in the file name; edit the list, rerun. A radio and an intercom clip with the same name use the same take.
+The dry takes and the chain code are **not in git**: they live in `/data/art/work/panzer_lanes/crew_voices/` (audition pipeline
+of 2026-12-06 .. 12-07, its `NOTES.md`; `raw/` takes from `gen_qwen.py` / `gen_cosy.py` in their venvs under `/data/art/tools/`,
+`comms.py`, `comms3.py`, `mix_r3.py`). The script imports the chain from there; the review page of round 3 is
+`review/crew_voices_2026-12-06/03_listen_round3.html`.

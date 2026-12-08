@@ -58,6 +58,10 @@ some CC0 / CC BY assets, not its code.
 - **The GitHub repo is public.** Only CC0 / CC BY assets and our own work go in, with a line in `CREDITS.md`.
   Never commit hotf's WW2 audio archive (`/data/art/archive/ww2-audio`, unlicensed) or anything from
   `/data/art/archive/`.
+- **Local-only reference audio** (crew voice banks `ref_*` from games David owns, in `/data/art/cache/reference/crew_voices_game/`,
+  override `PL_LOCAL_AUDIO_DIR`) is copyrighted: it is loaded at runtime from absolute paths, never put under the repo, `res://`,
+  LFS, CREDITS or a commit, and the game and every check must pass without it. `tools/check_local_only.sh` (run by
+  `tools/validate_data.sh`) fails when it is tracked ([ASSETS](design/process/ASSETS.md#local-only-reference-audio)).
 - Fun first: each phase ends with David playing it ([ROADMAP](design/ROADMAP.md)). Greybox before art.
 - David sets direction (features, phases, feel and look); agents work autonomously within it and ask only when the
   brief is unclear in a way that matters or a choice would change how the game plays or looks

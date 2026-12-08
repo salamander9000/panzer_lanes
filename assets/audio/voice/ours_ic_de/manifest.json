@@ -1,0 +1,330 @@
+{
+ "bank_id": "ours_ic_de",
+ "language": "de",
+ "label": "Panzer Lanes crew, intercom (German)",
+ "callouts": {
+  "spotted": [
+   "spotted_01.ogg",
+   "spotted_02.ogg",
+   "spotted_03.ogg"
+  ],
+  "target": [
+   "target_01.ogg",
+   "target_02.ogg",
+   "target_03.ogg"
+  ],
+  "fire": [
+   "fire_01.ogg",
+   "fire_02.ogg",
+   "fire_03.ogg"
+  ],
+  "loaded": [
+   "loaded_01.ogg",
+   "loaded_02.ogg",
+   "loaded_03.ogg"
+  ],
+  "hit_dealt": [
+   "hit_dealt_01.ogg",
+   "hit_dealt_02.ogg",
+   "hit_dealt_03.ogg"
+  ],
+  "miss": [
+   "miss_01.ogg",
+   "miss_02.ogg",
+   "miss_03.ogg"
+  ],
+  "ricochet": [
+   "ricochet_01.ogg",
+   "ricochet_02.ogg",
+   "ricochet_03.ogg"
+  ],
+  "hit_taken": [
+   "hit_taken_01.ogg",
+   "hit_taken_02.ogg",
+   "hit_taken_03.ogg"
+  ],
+  "engine_hit": [
+   "engine_hit_01.ogg",
+   "engine_hit_02.ogg",
+   "engine_hit_03.ogg"
+  ],
+  "on_fire": [
+   "on_fire_01.ogg",
+   "on_fire_02.ogg",
+   "on_fire_03.ogg"
+  ],
+  "bailout": [
+   "bailout_01.ogg",
+   "bailout_02.ogg",
+   "bailout_03.ogg"
+  ],
+  "reloading": [
+   "reloading_01.ogg",
+   "reloading_02.ogg",
+   "reloading_03.ogg"
+  ],
+  "kill": [
+   "kill_01.ogg",
+   "kill_02.ogg",
+   "kill_03.ogg"
+  ],
+  "move_out": [
+   "move_out_01.ogg",
+   "move_out_02.ogg",
+   "move_out_03.ogg"
+  ],
+  "halt": [
+   "halt_01.ogg",
+   "halt_02.ogg",
+   "halt_03.ogg"
+  ],
+  "reverse": [
+   "reverse_01.ogg",
+   "reverse_02.ogg",
+   "reverse_03.ogg"
+  ]
+ },
+ "clips": {
+  "spotted_01.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_cmdr / de_cmdr__spotted__shout__s3",
+   "text": "Panzer! Zwölf Uhr!",
+   "note": "commander's line; chain ic; -20.3 LUFS, -2.63 dBTP, 2.4 s"
+  },
+  "spotted_02.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_driver / de_driver__spotted__shout__s3",
+   "text": "Panzer! Zwölf Uhr!",
+   "note": "commander's line; chain ic; -20.29 LUFS, -4.26 dBTP, 1.34 s"
+  },
+  "spotted_03.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_gunner / de_gunner__spotted__shout__s4",
+   "text": "Panzer! Zwölf Uhr!",
+   "note": "commander's line; chain ic; -20.2 LUFS, -2.84 dBTP, 1.43 s"
+  },
+  "target_01.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_gunner / de_gunner__target__shout__s4",
+   "text": "Ziel erfasst!",
+   "note": "gunner's line; chain ic; -20.08 LUFS, -5.83 dBTP, 1.18 s"
+  },
+  "target_02.ogg": {
+   "source": "Fun-CosyVoice3-0.5B-2512 / de_cmdr / de_cmdr__target__shout__s2",
+   "text": "Ziel erfasst!",
+   "note": "gunner's line; chain ic; -20.25 LUFS, -4.01 dBTP, 1.55 s"
+  },
+  "target_03.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_cmdr / de_cmdr__target__shout__s4",
+   "text": "Ziel erfasst!",
+   "note": "gunner's line; chain ic; -20.11 LUFS, -5.17 dBTP, 1.065 s"
+  },
+  "fire_01.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_cmdr / de_cmdr__fire__panic__s1",
+   "text": "Feuer!",
+   "note": "commander's line; chain ic; -20.37 LUFS, -1.39 dBTP, 0.715 s"
+  },
+  "fire_02.ogg": {
+   "source": "Fun-CosyVoice3-0.5B-2512 / de_cmdr / de_cmdr__fire__panic__s1",
+   "text": "Feuer!",
+   "note": "commander's line; chain ic; -20.21 LUFS, -1.89 dBTP, 0.97 s"
+  },
+  "fire_03.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_gunner / de_gunner__fire__shout__s4",
+   "text": "Feuer!",
+   "note": "commander's line; chain ic; -20.11 LUFS, -3.44 dBTP, 0.65 s"
+  },
+  "loaded_01.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_gunner / de_gunner__loaded__shout__s4",
+   "text": "Geladen!",
+   "note": "loader's line; chain ic; -20.21 LUFS, -2.45 dBTP, 0.61 s"
+  },
+  "loaded_02.ogg": {
+   "source": "Fun-CosyVoice3-0.5B-2512 / de_cmdr / de_cmdr__loaded__shout__s3",
+   "text": "Geladen!",
+   "note": "loader's line; chain ic; -20.34 LUFS, -6.28 dBTP, 1.0 s"
+  },
+  "loaded_03.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_cmdr / de_cmdr__loaded__shout__s3",
+   "text": "Geladen!",
+   "note": "loader's line; chain ic; -20.26 LUFS, -3.18 dBTP, 1.49 s"
+  },
+  "hit_dealt_01.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_gunner / de_gunner__hit_dealt__shout__s3",
+   "text": "Treffer!",
+   "note": "gunner's line; chain ic; -20.38 LUFS, -7.78 dBTP, 0.61 s"
+  },
+  "hit_dealt_02.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_cmdr / de_cmdr__hit_dealt__shout__s2",
+   "text": "Treffer!",
+   "note": "gunner's line; chain ic; -20.35 LUFS, -7.62 dBTP, 0.54 s"
+  },
+  "hit_dealt_03.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_driver / de_driver__hit_dealt__shout__s3",
+   "text": "Treffer!",
+   "note": "gunner's line; chain ic; -20.24 LUFS, -6.65 dBTP, 0.73 s"
+  },
+  "miss_01.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_gunner / de_gunner__miss__shout__s2",
+   "text": "Daneben!",
+   "note": "gunner's line; chain ic; -20.25 LUFS, -2.49 dBTP, 0.65 s"
+  },
+  "miss_02.ogg": {
+   "source": "Fun-CosyVoice3-0.5B-2512 / de_cmdr / de_cmdr__miss__shout__s3",
+   "text": "Daneben!",
+   "note": "gunner's line; chain ic; -20.3 LUFS, -4.06 dBTP, 1.08 s"
+  },
+  "miss_03.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_cmdr / de_cmdr__miss__shout__s2",
+   "text": "Daneben!",
+   "note": "gunner's line; chain ic; -20.18 LUFS, -1.49 dBTP, 0.825 s"
+  },
+  "ricochet_01.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_gunner / de_gunner__ricochet__shout__s1",
+   "text": "Abgeprallt!",
+   "note": "gunner's line; chain ic; -20.42 LUFS, -1.04 dBTP, 0.875 s"
+  },
+  "ricochet_02.ogg": {
+   "source": "Fun-CosyVoice3-0.5B-2512 / de_cmdr / de_cmdr__ricochet__shout__s1",
+   "text": "Abgeprallt!",
+   "note": "gunner's line; chain ic; -20.22 LUFS, -1.47 dBTP, 1.32 s"
+  },
+  "ricochet_03.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_cmdr / de_cmdr__ricochet__shout__s2",
+   "text": "Abgeprallt!",
+   "note": "gunner's line; chain ic; -20.43 LUFS, -2.63 dBTP, 0.805 s"
+  },
+  "hit_taken_01.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_cmdr / de_cmdr__hit_taken__panic__s3",
+   "text": "Wir sind getroffen!",
+   "note": "commander's line; chain ic; -20.19 LUFS, -6.6 dBTP, 1.22 s"
+  },
+  "hit_taken_02.ogg": {
+   "source": "Fun-CosyVoice3-0.5B-2512 / de_cmdr / de_cmdr__hit_taken__shout__s1",
+   "text": "Wir sind getroffen!",
+   "note": "commander's line; chain ic; -20.29 LUFS, -1.94 dBTP, 1.72 s"
+  },
+  "hit_taken_03.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_gunner / de_gunner__hit_taken__shout__s2",
+   "text": "Wir sind getroffen!",
+   "note": "commander's line; chain ic; -20.35 LUFS, -1.74 dBTP, 0.99 s"
+  },
+  "engine_hit_01.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_driver / de_driver__engine_hit__panic__s2",
+   "text": "Motor getroffen!",
+   "note": "driver's line; chain ic; -20.07 LUFS, -6.24 dBTP, 1.035 s"
+  },
+  "engine_hit_02.ogg": {
+   "source": "Fun-CosyVoice3-0.5B-2512 / de_cmdr / de_cmdr__engine_hit__panic__s1",
+   "text": "Motor getroffen!",
+   "note": "driver's line; chain ic; -20.16 LUFS, -4.2 dBTP, 1.335 s"
+  },
+  "engine_hit_03.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_cmdr / de_cmdr__engine_hit__panic__s4",
+   "text": "Motor getroffen!",
+   "note": "driver's line; chain ic; -20.15 LUFS, -4.61 dBTP, 1.355 s"
+  },
+  "on_fire_01.ogg": {
+   "source": "Fun-CosyVoice3-0.5B-2512 / de_cmdr / de_cmdr__on_fire__panic__s3",
+   "text": "Wir brennen!",
+   "note": "driver's line; chain ic; -20.11 LUFS, -5.64 dBTP, 1.175 s"
+  },
+  "on_fire_02.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_cmdr / de_cmdr__on_fire__panic__s2",
+   "text": "Wir brennen!",
+   "note": "driver's line; chain ic; -20.31 LUFS, -2.36 dBTP, 1.33 s"
+  },
+  "on_fire_03.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_gunner / de_gunner__on_fire__panic__s3",
+   "text": "Wir brennen!",
+   "note": "driver's line; chain ic; -20.21 LUFS, -4.71 dBTP, 0.89 s"
+  },
+  "bailout_01.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_cmdr / de_cmdr__bailout__panic__s4",
+   "text": "Raus, raus!",
+   "note": "commander's line; chain ic; -20.21 LUFS, -2.86 dBTP, 1.345 s"
+  },
+  "bailout_02.ogg": {
+   "source": "Fun-CosyVoice3-0.5B-2512 / de_cmdr / de_cmdr__bailout__panic__s2",
+   "text": "Raus, raus!",
+   "note": "commander's line; chain ic; -20.24 LUFS, -2.88 dBTP, 1.38 s"
+  },
+  "bailout_03.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_gunner / de_gunner__bailout__panic__s2",
+   "text": "Raus, raus!",
+   "note": "commander's line; chain ic; -20.56 LUFS, -2.88 dBTP, 1.155 s"
+  },
+  "reloading_01.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_gunner / de_gunner__reloading__shout__s3",
+   "text": "Ich lade!",
+   "note": "loader's line; chain ic; -20.16 LUFS, -4.81 dBTP, 0.725 s"
+  },
+  "reloading_02.ogg": {
+   "source": "Fun-CosyVoice3-0.5B-2512 / de_cmdr / de_cmdr__reloading__shout__s2",
+   "text": "Ich lade!",
+   "note": "loader's line; chain ic; -20.24 LUFS, -2.78 dBTP, 1.135 s"
+  },
+  "reloading_03.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_cmdr / de_cmdr__reloading__shout__s1",
+   "text": "Ich lade!",
+   "note": "loader's line; chain ic; -20.2 LUFS, -2.2 dBTP, 1.005 s"
+  },
+  "kill_01.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_cmdr / de_cmdr__kill__shout__s3",
+   "text": "Abschuss! Der brennt!",
+   "note": "commander's line; chain ic; -20.36 LUFS, -1.51 dBTP, 1.65 s"
+  },
+  "kill_02.ogg": {
+   "source": "Fun-CosyVoice3-0.5B-2512 / de_cmdr / de_cmdr__kill__shout__s3",
+   "text": "Abschuss! Der brennt!",
+   "note": "commander's line; chain ic; -20.23 LUFS, -1.62 dBTP, 1.695 s"
+  },
+  "kill_03.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_gunner / de_gunner__kill__shout__s2",
+   "text": "Abschuss! Der brennt!",
+   "note": "commander's line; chain ic; -20.28 LUFS, -2.2 dBTP, 1.67 s"
+  },
+  "move_out_01.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_cmdr / de_cmdr__move_out__shout__s2",
+   "text": "Fahrer, vorwärts!",
+   "note": "commander's line; chain ic; -20.16 LUFS, -2.26 dBTP, 1.465 s"
+  },
+  "move_out_02.ogg": {
+   "source": "Fun-CosyVoice3-0.5B-2512 / de_cmdr / de_cmdr__move_out__shout__s3",
+   "text": "Fahrer, vorwärts!",
+   "note": "commander's line; chain ic; -20.24 LUFS, -1.51 dBTP, 1.77 s"
+  },
+  "move_out_03.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_gunner / de_gunner__move_out__shout__s2",
+   "text": "Fahrer, vorwärts!",
+   "note": "commander's line; chain ic; -20.26 LUFS, -2.41 dBTP, 1.24 s"
+  },
+  "halt_01.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_cmdr / de_cmdr__halt__shout__s2",
+   "text": "Fahrer, halt!",
+   "note": "commander's line; chain ic; -20.18 LUFS, -1.98 dBTP, 1.575 s"
+  },
+  "halt_02.ogg": {
+   "source": "Fun-CosyVoice3-0.5B-2512 / de_cmdr / de_cmdr__halt__shout__s2",
+   "text": "Fahrer, halt!",
+   "note": "commander's line; chain ic; -20.27 LUFS, -2.4 dBTP, 1.7 s"
+  },
+  "halt_03.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_gunner / de_gunner__halt__shout__s4",
+   "text": "Fahrer, halt!",
+   "note": "commander's line; chain ic; -20.31 LUFS, -2.24 dBTP, 1.26 s"
+  },
+  "reverse_01.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_cmdr / de_cmdr__reverse__panic__s2",
+   "text": "Zurück, zurück!",
+   "note": "commander's line; chain ic; -20.3 LUFS, -4.14 dBTP, 1.025 s"
+  },
+  "reverse_02.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_gunner / de_gunner__reverse__panic__s4",
+   "text": "Zurück, zurück!",
+   "note": "commander's line; chain ic; -20.22 LUFS, -4.2 dBTP, 0.95 s"
+  },
+  "reverse_03.ogg": {
+   "source": "Qwen3-TTS-12Hz-1.7B-VoiceDesign / de_driver / de_driver__reverse__panic__s1",
+   "text": "Zurück, zurück!",
+   "note": "commander's line; chain ic; -20.32 LUFS, -2.97 dBTP, 2.295 s"
+  }
+ },
+ "notes": "Generated by assets/source/audio/crew_voice_build.py from crew_voice_picks.json (provisional picks, not yet listened to). Own work: synthetic voices (Fun-CosyVoice3-0.5B-2512, Qwen3-TTS-12Hz-1.7B-VoiceDesign, Apache-2.0). Chain: round-3 intercom (no pitch shift, 280 Hz high-pass, steel box 10 % wet, light hiss), voice only, no engine bed. Trimmed, 30 ms pad, -20.0 LUFS integrated per clip, peak <= -1 dBTP, Ogg Vorbis q3."
+}

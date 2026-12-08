@@ -3,7 +3,7 @@ extends PanelContainer
 ## Esc menu of the duel, two pages. **Main:** Resume, Restart, Settings, opponent (still target or a bot level; changing it restarts), back to
 ## the start panel, quit, the key help and the seed; with sandbox settings ([method setup]) the tank sandbox ([SandboxPanel]) sits to the right and
 ## "Apply" restarts with the chosen loadouts, crews and switches. **Settings** (the button; Back or Esc returns, [method close_settings]): control
-## scheme, camera, reverse steering, the display switches (HP bars, threat cue, armour outline, hit log (debug), aim leash), the sound section (the sound set, only when `audio.json` has profiles, and a volume slider per bus of `audio.json` `mix` with "Reset levels") and the HUD theme / width.
+## scheme, camera, reverse steering, the display switches (HP bars, threat cue, armour outline, hit log (debug), aim leash), the sound section (the sound set, only when `audio.json` has profiles, the crew voices, only when a voice set has clips on this machine, and a volume slider per bus of `audio.json` `mix` with "Reset levels") and the HUD theme / width.
 ## Emits signals; the duel applies them. The HUD theme and width are the exception: they act on the shared [HudSkin] directly
 ## (live, no restart) and are saved ([UserSettings]); the view switches are signals the duel applies and saves.
 
@@ -25,6 +25,8 @@ signal aim_leash_changed(on: bool)
 signal opponent_changed(opponent: String)
 ## The sound set (an `audio.json` profile id or "original") picked on the Settings page; the duel applies it live and saves it.
 signal audio_profile_changed(profile: String)
+## The crew voice set (an id of `crew_voice.json` `voice_sets` that is on this machine, or "off") picked on the Settings page; the duel applies it live and saves it.
+signal crew_voice_changed(set_id: String)
 ## A volume slider of the Sound section moved (live): bus id of `audio.json` `mix.buses` and its level in dB. The duel applies it ([AudioMix]) and saves it.
 signal audio_level_changed(id: String, db: float)
 ## A volume slider was released (or changed by keyboard): the duel plays a short preview through that bus, also while paused.
@@ -50,6 +52,9 @@ var _hud_width: OptionButton = OptionButton.new()
 var _hud_width_ids: Array[String] = []
 var _audio_profile: OptionButton = OptionButton.new()
 var _audio_profile_ids: Array[String] = []
+var _crew_voice: OptionButton = OptionButton.new()
+var _crew_voice_ids: Array[String] = []
+var _voice_sets: Array[Dictionary] = []   # the crew voice sets found on this machine ([method CrewVoiceBanks.discover]; "off" first; empty without data)
 var _audio_choices: Array[Dictionary] = []   # {id, label} of the sound sets, from `audio.json` (empty without data)
 var _mix: Dictionary = {}                    # `audio.json` `mix` (empty without data: no sliders)
 var _level_sliders: Dictionary = {}          # bus id -> HSlider
@@ -130,6 +135,8 @@ func setup(menu_cfg: Dictionary, db: DataDB = null, settings: SandboxSettings = 
 	if db != null and db.has_view("audio"):
 		_audio_choices = AudioProfiles.choices(db.view("audio"))
 		_mix = (db.view("audio") as Dictionary).get("mix", {})
+	if db != null and db.has_view("crew_voice"):
+		_voice_sets = CrewVoiceBanks.discover(db.view("crew_voice"))
 	_build_settings_page(root)
 	for line: String in menu_cfg["help_lines"]:   # the keys the old bottom-left controls line used to show
 		var help := Label.new()
@@ -189,11 +196,14 @@ func _build_settings_page(root: VBoxContainer) -> void:
 	_leash.text = "Aim leash: the cursor stays within the gun's range"
 	_leash.toggled.connect(func(on: bool) -> void: aim_leash_changed.emit(on))
 	page.add_child(_leash)
-	if _audio_choices.size() > 1 or not _mix.is_empty():   # the sound set needs a profile besides the original bank; the sliders need `mix`
+	if _audio_choices.size() > 1 or _voice_sets.size() > 1 or not _mix.is_empty():   # the sound set needs a profile besides the original bank; the sliders need `mix`
 		_section(page, "Sound")
 		if _audio_choices.size() > 1:
 			_fill_audio_options()
 			page.add_child(_audio_profile)
+		if _voice_sets.size() > 1:   # a voice set besides "Off" has clips on this machine
+			_fill_crew_voice_options()
+			page.add_child(_crew_voice)
 		if not _mix.is_empty():
 			_build_level_rows(page)
 	_section(page, "HUD")
@@ -351,6 +361,26 @@ func sync_audio_profile(profile: String) -> void:
 	if _audio_profile_ids.is_empty():   # no profiles in the data: the control is not built
 		return
 	_audio_profile.select(maxi(_audio_profile_ids.find(profile), 0))
+
+
+## The crew voice list: "Off" and the voice sets that have clips on this machine, in data order.
+func _fill_crew_voice_options() -> void:
+	for vs in _voice_sets:
+		_crew_voice.add_item("Crew voices: %s" % vs["label"])
+		_crew_voice_ids.append(str(vs["id"]))
+	_crew_voice.item_selected.connect(func(i: int) -> void: crew_voice_changed.emit(_crew_voice_ids[i]))
+
+
+## Shows the active crew voice set in its control (no signal); an id that is not offered shows the first entry (off).
+func sync_crew_voice(set_id: String) -> void:
+	if _crew_voice_ids.is_empty():
+		return
+	_crew_voice.select(maxi(_crew_voice_ids.find(set_id), 0))
+
+
+## The crew voice set ids the Settings page offers, in order (empty when no voice set but "off" exists on this machine).
+func crew_voice_ids() -> Array[String]:
+	return _crew_voice_ids
 
 
 ## The sound set ids the Settings page offers, in order (empty when `audio.json` has no profile).

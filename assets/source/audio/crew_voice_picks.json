@@ -1,0 +1,649 @@
+{
+ "_comment": "Provisional (nobody has listened to round 3). Entry = [engine, voice, take]; take = <voice>__<line>__<style>__s<seed>, the dry file under WORK/raw/<engine dir>/<lang>/. Order = NN in <callout>_NN.ogg; the first entry is the role's own voice. Edit and rerun crew_voice_build.py.",
+ "lines": {
+  "spotted": {
+   "de": "Panzer! Zwölf Uhr!",
+   "en": "Tank! Twelve o'clock!",
+   "role": "commander",
+   "stress": "shout"
+  },
+  "target": {
+   "de": "Ziel erfasst!",
+   "en": "On target!",
+   "role": "gunner",
+   "stress": "shout"
+  },
+  "fire": {
+   "de": "Feuer!",
+   "en": "Fire!",
+   "role": "commander",
+   "stress": "shout"
+  },
+  "loaded": {
+   "de": "Geladen!",
+   "en": "Loaded!",
+   "role": "loader",
+   "stress": "shout"
+  },
+  "hit_dealt": {
+   "de": "Treffer!",
+   "en": "Hit!",
+   "role": "gunner",
+   "stress": "shout"
+  },
+  "miss": {
+   "de": "Daneben!",
+   "en": "Missed!",
+   "role": "gunner",
+   "stress": "shout"
+  },
+  "ricochet": {
+   "de": "Abgeprallt!",
+   "en": "It bounced off!",
+   "role": "gunner",
+   "stress": "shout"
+  },
+  "hit_taken": {
+   "de": "Wir sind getroffen!",
+   "en": "We're hit!",
+   "role": "commander",
+   "stress": "panic"
+  },
+  "engine_hit": {
+   "de": "Motor getroffen!",
+   "en": "Engine's hit!",
+   "role": "driver",
+   "stress": "panic"
+  },
+  "on_fire": {
+   "de": "Wir brennen!",
+   "en": "We're on fire!",
+   "role": "driver",
+   "stress": "panic"
+  },
+  "bailout": {
+   "de": "Raus, raus!",
+   "en": "Bail out! Bail out!",
+   "role": "commander",
+   "stress": "panic"
+  },
+  "reloading": {
+   "de": "Ich lade!",
+   "en": "Reloading!",
+   "role": "loader",
+   "stress": "shout"
+  },
+  "kill": {
+   "de": "Abschuss! Der brennt!",
+   "en": "Got him! He's burning!",
+   "role": "commander",
+   "stress": "shout"
+  },
+  "move_out": {
+   "de": "Fahrer, vorwärts!",
+   "en": "Driver, move out!",
+   "role": "commander",
+   "stress": "shout"
+  },
+  "halt": {
+   "de": "Fahrer, halt!",
+   "en": "Driver, halt!",
+   "role": "commander",
+   "stress": "shout"
+  },
+  "reverse": {
+   "de": "Zurück, zurück!",
+   "en": "Back up! Back up!",
+   "role": "commander",
+   "stress": "panic"
+  }
+ },
+ "de": {
+  "spotted": [
+   [
+    "qwen",
+    "de_cmdr",
+    "de_cmdr__spotted__shout__s3"
+   ],
+   [
+    "qwen",
+    "de_driver",
+    "de_driver__spotted__shout__s3"
+   ],
+   [
+    "qwen",
+    "de_gunner",
+    "de_gunner__spotted__shout__s4"
+   ]
+  ],
+  "target": [
+   [
+    "qwen",
+    "de_gunner",
+    "de_gunner__target__shout__s4"
+   ],
+   [
+    "cosy",
+    "de_cmdr",
+    "de_cmdr__target__shout__s2"
+   ],
+   [
+    "qwen",
+    "de_cmdr",
+    "de_cmdr__target__shout__s4"
+   ]
+  ],
+  "fire": [
+   [
+    "qwen",
+    "de_cmdr",
+    "de_cmdr__fire__panic__s1"
+   ],
+   [
+    "cosy",
+    "de_cmdr",
+    "de_cmdr__fire__panic__s1"
+   ],
+   [
+    "qwen",
+    "de_gunner",
+    "de_gunner__fire__shout__s4"
+   ]
+  ],
+  "loaded": [
+   [
+    "qwen",
+    "de_gunner",
+    "de_gunner__loaded__shout__s4"
+   ],
+   [
+    "cosy",
+    "de_cmdr",
+    "de_cmdr__loaded__shout__s3"
+   ],
+   [
+    "qwen",
+    "de_cmdr",
+    "de_cmdr__loaded__shout__s3"
+   ]
+  ],
+  "hit_dealt": [
+   [
+    "qwen",
+    "de_gunner",
+    "de_gunner__hit_dealt__shout__s3"
+   ],
+   [
+    "qwen",
+    "de_cmdr",
+    "de_cmdr__hit_dealt__shout__s2"
+   ],
+   [
+    "qwen",
+    "de_driver",
+    "de_driver__hit_dealt__shout__s3"
+   ]
+  ],
+  "miss": [
+   [
+    "qwen",
+    "de_gunner",
+    "de_gunner__miss__shout__s2"
+   ],
+   [
+    "cosy",
+    "de_cmdr",
+    "de_cmdr__miss__shout__s3"
+   ],
+   [
+    "qwen",
+    "de_cmdr",
+    "de_cmdr__miss__shout__s2"
+   ]
+  ],
+  "ricochet": [
+   [
+    "qwen",
+    "de_gunner",
+    "de_gunner__ricochet__shout__s1"
+   ],
+   [
+    "cosy",
+    "de_cmdr",
+    "de_cmdr__ricochet__shout__s1"
+   ],
+   [
+    "qwen",
+    "de_cmdr",
+    "de_cmdr__ricochet__shout__s2"
+   ]
+  ],
+  "hit_taken": [
+   [
+    "qwen",
+    "de_cmdr",
+    "de_cmdr__hit_taken__panic__s3"
+   ],
+   [
+    "cosy",
+    "de_cmdr",
+    "de_cmdr__hit_taken__shout__s1"
+   ],
+   [
+    "qwen",
+    "de_gunner",
+    "de_gunner__hit_taken__shout__s2"
+   ]
+  ],
+  "engine_hit": [
+   [
+    "qwen",
+    "de_driver",
+    "de_driver__engine_hit__panic__s2"
+   ],
+   [
+    "cosy",
+    "de_cmdr",
+    "de_cmdr__engine_hit__panic__s1"
+   ],
+   [
+    "qwen",
+    "de_cmdr",
+    "de_cmdr__engine_hit__panic__s4"
+   ]
+  ],
+  "on_fire": [
+   [
+    "cosy",
+    "de_cmdr",
+    "de_cmdr__on_fire__panic__s3"
+   ],
+   [
+    "qwen",
+    "de_cmdr",
+    "de_cmdr__on_fire__panic__s2"
+   ],
+   [
+    "qwen",
+    "de_gunner",
+    "de_gunner__on_fire__panic__s3"
+   ]
+  ],
+  "bailout": [
+   [
+    "qwen",
+    "de_cmdr",
+    "de_cmdr__bailout__panic__s4"
+   ],
+   [
+    "cosy",
+    "de_cmdr",
+    "de_cmdr__bailout__panic__s2"
+   ],
+   [
+    "qwen",
+    "de_gunner",
+    "de_gunner__bailout__panic__s2"
+   ]
+  ],
+  "reloading": [
+   [
+    "qwen",
+    "de_gunner",
+    "de_gunner__reloading__shout__s3"
+   ],
+   [
+    "cosy",
+    "de_cmdr",
+    "de_cmdr__reloading__shout__s2"
+   ],
+   [
+    "qwen",
+    "de_cmdr",
+    "de_cmdr__reloading__shout__s1"
+   ]
+  ],
+  "kill": [
+   [
+    "qwen",
+    "de_cmdr",
+    "de_cmdr__kill__shout__s3"
+   ],
+   [
+    "cosy",
+    "de_cmdr",
+    "de_cmdr__kill__shout__s3"
+   ],
+   [
+    "qwen",
+    "de_gunner",
+    "de_gunner__kill__shout__s2"
+   ]
+  ],
+  "move_out": [
+   [
+    "qwen",
+    "de_cmdr",
+    "de_cmdr__move_out__shout__s2"
+   ],
+   [
+    "cosy",
+    "de_cmdr",
+    "de_cmdr__move_out__shout__s3"
+   ],
+   [
+    "qwen",
+    "de_gunner",
+    "de_gunner__move_out__shout__s2"
+   ]
+  ],
+  "halt": [
+   [
+    "qwen",
+    "de_cmdr",
+    "de_cmdr__halt__shout__s2"
+   ],
+   [
+    "cosy",
+    "de_cmdr",
+    "de_cmdr__halt__shout__s2"
+   ],
+   [
+    "qwen",
+    "de_gunner",
+    "de_gunner__halt__shout__s4"
+   ]
+  ],
+  "reverse": [
+   [
+    "qwen",
+    "de_cmdr",
+    "de_cmdr__reverse__panic__s2"
+   ],
+   [
+    "qwen",
+    "de_gunner",
+    "de_gunner__reverse__panic__s4"
+   ],
+   [
+    "qwen",
+    "de_driver",
+    "de_driver__reverse__panic__s1"
+   ]
+  ]
+ },
+ "en": {
+  "spotted": [
+   [
+    "qwen",
+    "en_cmdr",
+    "en_cmdr__spotted__shout__s2"
+   ],
+   [
+    "cosy",
+    "en_cmdr",
+    "en_cmdr__spotted__shout__s1"
+   ],
+   [
+    "qwen",
+    "en_gunner",
+    "en_gunner__spotted__shout__s3"
+   ]
+  ],
+  "target": [
+   [
+    "qwen",
+    "en_gunner",
+    "en_gunner__target__shout__s4"
+   ],
+   [
+    "cosy",
+    "en_cmdr",
+    "en_cmdr__target__shout__s3"
+   ],
+   [
+    "qwen",
+    "en_cmdr",
+    "en_cmdr__target__shout__s1"
+   ]
+  ],
+  "fire": [
+   [
+    "qwen",
+    "en_cmdr",
+    "en_cmdr__fire__shout__s2"
+   ],
+   [
+    "cosy",
+    "en_cmdr",
+    "en_cmdr__fire__shout__s3"
+   ],
+   [
+    "qwen",
+    "en_gunner",
+    "en_gunner__fire__shout__s2"
+   ]
+  ],
+  "loaded": [
+   [
+    "qwen",
+    "en_gunner",
+    "en_gunner__loaded__shout__s4"
+   ],
+   [
+    "cosy",
+    "en_cmdr",
+    "en_cmdr__loaded__shout__s1"
+   ],
+   [
+    "qwen",
+    "en_cmdr",
+    "en_cmdr__loaded__shout__s1"
+   ]
+  ],
+  "hit_dealt": [
+   [
+    "qwen",
+    "en_gunner",
+    "en_gunner__hit_dealt__shout__s3"
+   ],
+   [
+    "cosy",
+    "en_cmdr",
+    "en_cmdr__hit_dealt__shout__s3"
+   ],
+   [
+    "qwen",
+    "en_cmdr",
+    "en_cmdr__hit_dealt__shout__s1"
+   ]
+  ],
+  "miss": [
+   [
+    "qwen",
+    "en_gunner",
+    "en_gunner__miss__shout__s3"
+   ],
+   [
+    "cosy",
+    "en_cmdr",
+    "en_cmdr__miss__shout__s1"
+   ],
+   [
+    "qwen",
+    "en_cmdr",
+    "en_cmdr__miss__shout__s4"
+   ]
+  ],
+  "ricochet": [
+   [
+    "qwen",
+    "en_gunner",
+    "en_gunner__ricochet__shout__s3"
+   ],
+   [
+    "cosy",
+    "en_cmdr",
+    "en_cmdr__ricochet__shout__s2"
+   ],
+   [
+    "qwen",
+    "en_cmdr",
+    "en_cmdr__ricochet__shout__s2"
+   ]
+  ],
+  "hit_taken": [
+   [
+    "qwen",
+    "en_cmdr",
+    "en_cmdr__hit_taken__panic__s4"
+   ],
+   [
+    "cosy",
+    "en_cmdr",
+    "en_cmdr__hit_taken__shout__s1"
+   ],
+   [
+    "qwen",
+    "en_gunner",
+    "en_gunner__hit_taken__panic__s4"
+   ]
+  ],
+  "engine_hit": [
+   [
+    "qwen",
+    "en_driver",
+    "en_driver__engine_hit__panic__s2"
+   ],
+   [
+    "cosy",
+    "en_cmdr",
+    "en_cmdr__engine_hit__panic__s3"
+   ],
+   [
+    "qwen",
+    "en_cmdr",
+    "en_cmdr__engine_hit__panic__s4"
+   ]
+  ],
+  "on_fire": [
+   [
+    "qwen",
+    "en_driver",
+    "en_driver__on_fire__panic__s2"
+   ],
+   [
+    "cosy",
+    "en_cmdr",
+    "en_cmdr__on_fire__panic__s3"
+   ],
+   [
+    "qwen",
+    "en_cmdr",
+    "en_cmdr__on_fire__panic__s2"
+   ]
+  ],
+  "bailout": [
+   [
+    "qwen",
+    "en_cmdr",
+    "en_cmdr__bailout__panic__s1"
+   ],
+   [
+    "cosy",
+    "en_cmdr",
+    "en_cmdr__bailout__panic__s2"
+   ],
+   [
+    "qwen",
+    "en_driver",
+    "en_driver__bailout__panic__s4"
+   ]
+  ],
+  "reloading": [
+   [
+    "qwen",
+    "en_gunner",
+    "en_gunner__reloading__shout__s1"
+   ],
+   [
+    "cosy",
+    "en_cmdr",
+    "en_cmdr__reloading__shout__s2"
+   ],
+   [
+    "qwen",
+    "en_cmdr",
+    "en_cmdr__reloading__shout__s2"
+   ]
+  ],
+  "kill": [
+   [
+    "qwen",
+    "en_cmdr",
+    "en_cmdr__kill__shout__s1"
+   ],
+   [
+    "cosy",
+    "en_cmdr",
+    "en_cmdr__kill__shout__s3"
+   ],
+   [
+    "qwen",
+    "en_gunner",
+    "en_gunner__kill__shout__s2"
+   ]
+  ],
+  "move_out": [
+   [
+    "qwen",
+    "en_cmdr",
+    "en_cmdr__move_out__shout__s2"
+   ],
+   [
+    "cosy",
+    "en_cmdr",
+    "en_cmdr__move_out__shout__s2"
+   ],
+   [
+    "qwen",
+    "en_gunner",
+    "en_gunner__move_out__shout__s2"
+   ]
+  ],
+  "halt": [
+   [
+    "qwen",
+    "en_cmdr",
+    "en_cmdr__halt__shout__s2"
+   ],
+   [
+    "cosy",
+    "en_cmdr",
+    "en_cmdr__halt__shout__s2"
+   ],
+   [
+    "qwen",
+    "en_gunner",
+    "en_gunner__halt__shout__s4"
+   ]
+  ],
+  "reverse": [
+   [
+    "qwen",
+    "en_cmdr",
+    "en_cmdr__reverse__panic__s2"
+   ],
+   [
+    "cosy",
+    "en_cmdr",
+    "en_cmdr__reverse__panic__s3"
+   ],
+   [
+    "qwen",
+    "en_gunner",
+    "en_gunner__reverse__panic__s4"
+   ]
+  ]
+ }
+}

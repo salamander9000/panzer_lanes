@@ -1,5 +1,5 @@
 extends SceneTree
-## Validates the game data with DataDB (the only validator; the optional `view/audio.json` profiles also through AudioProfiles). Run: tools/validate_data.sh [data_dir]
+## Validates the game data with DataDB (the only validator; the optional `view/audio.json` profiles also through AudioProfiles, `view/crew_voice.json` through CrewVoiceBanks). Run: tools/validate_data.sh [data_dir]
 ## Prints every problem, then a summary; exit code 1 on problems, 0 when clean.
 
 
@@ -10,6 +10,9 @@ func _init() -> void:
 	var errors := db.load_dir(dir)
 	if errors.is_empty() and db.has_view("audio"):
 		errors.append_array(AudioProfiles.validate(db.view("audio")))
+	if errors.is_empty() and db.has_view("crew_voice"):   # files of the banks are NOT checked: the local-only ones may be absent
+		var mix: Dictionary = (db.view("audio") as Dictionary).get("mix", {}) if db.has_view("audio") else {}
+		errors.append_array(CrewVoiceBanks.validate(db.view("crew_voice"), mix))
 	var looks := LookPresets.validate_dir(dir + "/view/look_presets", db.view("world"))   # view-only look presets (data/README.md); unknown paths only warn
 	errors.append_array(looks["errors"])
 	for w in looks["warnings"]:

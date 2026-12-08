@@ -1,0 +1,60 @@
+{
+  "id": "crew_voice",
+  "source": "estimated",
+  "note": "Crew voice lines of the OWN tank's crew (view only, first person: flat, not positional; design/specs/crew_voice.md). voice_sets = the options of Esc -> Settings -> Sound -> Crew voices, in order; a set is listed only if one of its banks has a readable manifest with at least one existing clip ('off' always). 'res' banks sit in the repo under res_dir (our own generated lines); 'local' banks are local-only reference audio (copyrighted games the owner has) read from the local dir at runtime and NEVER committed (AGENTS.md, tools/check_local_only.sh): local_dir_default, overridden by the environment variable PL_LOCAL_AUDIO_DIR. default_set is used when nothing is saved. language_by_nation: the languages a nation's tank prefers, in order; a set with none of them plays any language it has (so every set can be compared on every tank). Per callout: cooldown_s (the same line again no sooner), priority (higher interrupts lower), chance (0..1 roll once the other rules allow it). Global cap: at most max_concurrent lines at once and min_gap_s between line starts; a line whose priority is at least interrupt_min_priority_delta above the playing (or last started) one cuts it. volume_db per set is the player gain before the Voice bus slider. hit_results: which shell results give which callout (taken = a shell hit the own tank, dealt = the own shell hit another team's tank or unit). miss_reasons: the shell_expired reasons of an own shell that count as a miss. hp_thresholds: view-only stand-ins for the engine / fire calls (the sim has no module damage or fire): the own hp fraction falling below below_frac calls the callout (once per crossing, the lowest crossed wins). drive: halt / reverse calls from the throttle command (reverse_throttle: throttle at or below it starts a reverse; halt: the throttle drops to ~0 from forward drive at least halt_min_speed_mps fast). Every number here is a first guess (estimated), not heard in play yet.",
+  "res_dir": "res://assets/audio/voice",
+  "local_dir_default": "/data/art/cache/reference/crew_voices_game",
+  "bus": "voice",
+  "default_set": "ours_ic",
+  "voice_sets": [
+    {"id": "off", "label": "Off", "where": "none", "banks": []},
+    {"id": "ours_ic", "label": "Ours (intercom)", "where": "res", "banks": ["ours_ic_de", "ours_ic_en"], "volume_db": 0},
+    {"id": "ours_radio", "label": "Ours (radio)", "where": "res", "banks": ["ours_radio_de", "ours_radio_en"], "volume_db": 0},
+    {"id": "ref_ro2", "label": "Reference: Red Orchestra 2 (local only)", "where": "local", "banks": ["ref_ro2", "ref_ro2_ru"], "volume_db": 0},
+    {"id": "ref_wt", "label": "Reference: War Thunder (local only)", "where": "local", "banks": ["ref_wt_de", "ref_wt_en"], "volume_db": 0}
+  ],
+  "language_by_nation": {
+    "germany": ["de"],
+    "usa": ["en"],
+    "uk": ["en"],
+    "ussr": ["ru", "en"]
+  },
+  "cap": {
+    "max_concurrent": 1,
+    "min_gap_s": 1.5,
+    "interrupt_min_priority_delta": 30
+  },
+  "callouts": {
+    "spotted": {"cooldown_s": 8, "priority": 50, "chance": 1.0},
+    "target": {"cooldown_s": 10, "priority": 30, "chance": 1.0},
+    "fire": {"cooldown_s": 12, "priority": 20, "chance": 0.25},
+    "loaded": {"cooldown_s": 15, "priority": 20, "chance": 0.3},
+    "hit_dealt": {"cooldown_s": 4, "priority": 40, "chance": 0.8},
+    "miss": {"cooldown_s": 6, "priority": 30, "chance": 0.5},
+    "ricochet": {"cooldown_s": 5, "priority": 40, "chance": 0.7},
+    "hit_taken": {"cooldown_s": 5, "priority": 60, "chance": 0.8},
+    "engine_hit": {"cooldown_s": 20, "priority": 80, "chance": 1.0},
+    "on_fire": {"cooldown_s": 20, "priority": 90, "chance": 1.0},
+    "bailout": {"cooldown_s": 0, "priority": 100, "chance": 1.0, "plays_when_dead": true},
+    "reloading": {"cooldown_s": 10, "priority": 20, "chance": 1.0},
+    "kill": {"cooldown_s": 5, "priority": 70, "chance": 1.0},
+    "move_out": {"cooldown_s": 60, "priority": 30, "chance": 1.0},
+    "halt": {"cooldown_s": 25, "priority": 10, "chance": 0.35},
+    "reverse": {"cooldown_s": 25, "priority": 10, "chance": 0.35}
+  },
+  "hit_results": {
+    "taken": {"pen": "hit_taken", "partial": "hit_taken"},
+    "dealt": {"pen": "hit_dealt", "partial": "hit_dealt", "chip": "ricochet", "ricochet": "ricochet"}
+  },
+  "miss_reasons": ["obstacle", "ground", "range"],
+  "hp_thresholds": [
+    {"below_frac": 0.5, "callout": "engine_hit"},
+    {"below_frac": 0.2, "callout": "on_fire"}
+  ],
+  "drive": {
+    "reverse_throttle": -0.5,
+    "forward_throttle": 0.5,
+    "halt_throttle": 0.05,
+    "halt_min_speed_mps": 3.0
+  }
+}

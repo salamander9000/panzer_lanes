@@ -247,6 +247,8 @@ func preview(bus_id: String) -> void:
 		get_tree().create_timer(float(_mix["preview_engine_s"]), true).timeout.connect(stop)
 		return
 	var cue := AudioMix.preview_cue(_mix, bus_id)
+	if cue == AudioMix.PREVIEW_VOICE:   # the Voice bus: the crew voice node previews it ([CrewVoice.preview])
+		return
 	if cue == AudioMix.PREVIEW_FIRE:
 		cue = AudioMath.cue_for_caliber(_cfg["fire_by_caliber_mm"], float(_caliber[_own_id]))
 	_flat_player(cue, true)

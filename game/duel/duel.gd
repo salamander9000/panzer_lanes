@@ -18,7 +18,9 @@ extends Node3D
 ## [--mode=duel|match|skirmish] [--teams=1v1|2v2|3v3|5v5] [--waves=off|light|normal] [--tier=0|1|2] [--range=short|medium|long] [--scheme=a|b] [--camera=follow|third] [--zoom=0..1] [--demo] [--ff=N] [--pause]
 ## [--hp-bars=on|off] [--threat-cue=on|off] [--armour-outline=on|off] [--hit-log=on|off] [--abilities=on|off] [--bot-abilities=on|off] [--crew-level=N] [--crew-xp=on|off] [--pen-spread=on|off] [--use-ability=[b:]Q|E@tick]`.
 ## `--audio-profile=original|<profile of audio.json>` picks the sound set for this run (over the one saved by the Esc menu; an unknown or
-## broken profile falls back to the whole original bank with a warning; see [AudioProfiles]).
+## broken profile falls back to the whole original bank with a warning; see [AudioProfiles]). `--crew-voice=off|<voice set of crew_voice.json>` picks the
+## crew voice set for this run (over the one saved by the Esc menu, never saved; a set that is not on this machine falls back to the default set or off; see
+## [CrewVoice]); `--crew-voice-verbose` also logs the lines the cap held back.
 ## **The sandbox (roadmap 2.5):** one [SandboxSettings] ([member settings]) per session holds both seats' tank, loadout and crew and the
 ## switches (abilities, bot abilities, XP, pen spread). It starts from `duel.json` / `sandbox.json` ([method SandboxSettings.defaults]), the
 ## command line below edits it, the start panel and the pause menu edit it through the [SandboxPanel], and every match start turns it into
@@ -118,6 +120,10 @@ var _cli_problems: PackedStringArray = PackedStringArray()   # bad command-line 
 var _audio_profile_arg: String = ""        # --audio-profile=<name>; only meaningful when _audio_profile_arg_given
 var _audio_profile_arg_given: bool = false
 var _audio_profile: String = AudioProfiles.ORIGINAL   # the sound set in effect (after a fallback: "original")
+var _crew_voice_arg: String = ""           # --crew-voice=<set id>; only meaningful when _crew_voice_arg_given
+var _crew_voice_arg_given: bool = false
+var _voice_sets: Array[Dictionary] = []    # the crew voice sets on this machine (CrewVoiceBanks.discover); "off" first
+var _crew_voice_id: String = CrewVoiceBanks.OFF   # the voice set in effect
 var _view_seed: int = 0   # the seed of the view-side RNGs of this match (effects, audio)
 
 var _match: Match = null
@@ -128,6 +134,7 @@ var _views: Array[TankView] = []
 var _world_root: Node3D = null
 var _fx: FxView = null
 var _audio: DuelAudio = null
+var _crew_voice: CrewVoice = null
 var _audio_levels: Dictionary = {}   # bus id -> dB of the Settings sliders (AudioMix); loaded at start, saved on every change
 var _outline: ArmourOutline = null
 var _sight: SightView = null
@@ -264,6 +271,7 @@ func _ready() -> void:
 	_load_view_settings()   # the saved switches first: the command line (below) overrides them for this run
 	var autostart := _parse_args(OS.get_cmdline_user_args())
 	_select_audio_profile()
+	_select_crew_voice()
 	if _range_arg == "":   # the preset follows the final mode (--mode= came with the other arguments); `--range=` wins in every mode (ADR 0045)
 		_range = RangePresets.default_for(_db, "skirmish" if _skirmish else ("match" if _match_mode else "duel"))
 	if _skirmish and not skirmish_cfg.is_empty():   # the Mode picks its map and Teams default unless the command line named them
@@ -305,9 +313,14 @@ func _ready() -> void:
 	_pause_menu.hit_log_changed.connect(func(on: bool) -> void: _set_hit_log(on, true))
 	_pause_menu.aim_leash_changed.connect(_on_aim_leash_changed)
 	_pause_menu.audio_profile_changed.connect(_on_audio_profile_changed)
+	_pause_menu.crew_voice_changed.connect(_on_crew_voice_changed)
 	_pause_menu.audio_level_changed.connect(_on_audio_level_changed)
 	_pause_menu.audio_level_preview_requested.connect(func(id: String) -> void:
-		if _audio != null:
+		var mix: Dictionary = _cfg["audio"].get("mix", {})
+		if not mix.is_empty() and AudioMix.preview_cue(mix, id) == AudioMix.PREVIEW_VOICE:
+			if _crew_voice != null:
+				_crew_voice.preview()
+		elif _audio != null:
 			_audio.preview(id))
 	_pause_menu.opponent_changed.connect(_on_opponent_changed)
 	_pause_menu.back_requested.connect(_back_to_start)
@@ -364,6 +377,9 @@ func _parse_args(args: PackedStringArray) -> bool:
 		elif arg == "--audio-profile":   # no value: an empty name, a warning and the original bank
 			_audio_profile_arg = ""
 			_audio_profile_arg_given = true
+		elif arg.begins_with("--crew-voice="):
+			_crew_voice_arg = arg.substr(13)
+			_crew_voice_arg_given = true
 		elif arg == "--demo":
 			_demo = true
 		elif arg == "--botdebug":
@@ -502,6 +518,40 @@ func _select_audio_profile() -> void:
 	var mix: Dictionary = _cfg["audio"].get("mix", {})
 	if not mix.is_empty():   # the saved slider levels (clamped and snapped to the data range)
 		_audio_levels = AudioMix.load_levels(mix, user_settings_path)
+
+
+## Picks the crew voice set once at start: `--crew-voice=` wins (not saved), else the one saved by the Esc menu, else `crew_voice.json`'s
+## `default_set`; a set that is not on this machine (no readable bank) falls back to the default set, then to off.
+func _select_crew_voice() -> void:
+	if not _db.has_view("crew_voice"):
+		return
+	var voice_cfg: Dictionary = _db.view("crew_voice")
+	_voice_sets = CrewVoiceBanks.discover(voice_cfg)
+	var default_id := String(voice_cfg["default_set"])
+	var requested := _crew_voice_arg if _crew_voice_arg_given else \
+		UserSettings.read_string("audio", "crew_voice", default_id, user_settings_path)
+	_crew_voice_id = CrewVoiceBanks.resolve_set(_voice_sets, requested, default_id)
+	print("duel: Crew voice set: %s (requested '%s', on this machine: %s)" % [_crew_voice_id, requested, ", ".join(CrewVoiceBanks.set_ids(_voice_sets))])
+
+
+## The Esc menu's crew voices: applied at once and saved.
+func _on_crew_voice_changed(requested: String) -> void:
+	_crew_voice_id = CrewVoiceBanks.resolve_set(_voice_sets, requested, String(_db.view("crew_voice")["default_set"]))
+	UserSettings.write_string("audio", "crew_voice", requested, user_settings_path)
+	if _crew_voice != null:
+		_crew_voice.set_voice_set(_crew_voice_id)
+	_pause_menu.sync_crew_voice(_crew_voice_id)
+
+
+## The crew voice node of the running match (view only; none without `view/crew_voice.json`). Lives in the world root, so a new match drops it.
+func _make_crew_voice() -> void:
+	_crew_voice = null
+	if not _db.has_view("crew_voice"):
+		return
+	_crew_voice = CrewVoice.new()
+	_crew_voice.verbose = "--crew-voice-verbose" in OS.get_cmdline_user_args()
+	_world_root.add_child(_crew_voice)
+	_crew_voice.setup(_match, _db, _db.view("crew_voice"), _voice_sets, _crew_voice_id, _cfg["audio"].get("mix", {}), _player_id, _view_seed)
 
 
 ## Resolves [param requested] into `_cfg["audio"]` and the effective `_audio_profile`; prints the result.
@@ -830,6 +880,7 @@ func _build_world() -> void:
 	_smoke.setup(_match, _cfg["effects"]["smoke_cloud"])
 	_shimmer_on = false
 	_make_audio()
+	_make_crew_voice()
 	_outline = ArmourOutline.new()
 	_world_root.add_child(_outline)
 	_outline.setup(_match.state.tanks[_player_id].def, _cfg["hud"]["outline"], _views[_player_id])
@@ -872,6 +923,7 @@ func _teardown_match() -> void:
 	_aim_outline = null   # its shells go with the world
 	_smoke = null
 	_audio = null
+	_crew_voice = null
 	_outline = null
 	_ring = null
 	_fog = null
@@ -927,6 +979,7 @@ func _pause() -> void:
 	_pause_menu.sync_readability(_hp_bars_on, _hud.threat_cue_on, _armour_outline_on, _hit_log_on)
 	_pause_menu.sync_aim_leash(_leash_on)
 	_pause_menu.sync_audio_profile(_audio_profile)
+	_pause_menu.sync_crew_voice(_crew_voice_id)
 	_pause_menu.sync_audio_levels(_audio_levels)
 	_pause_menu.visible = true
 	_player.enabled = false
@@ -1294,6 +1347,8 @@ func _step_once() -> void:
 	_fx.on_step(events)
 	_pm(&"s.fx_on_step")
 	_audio.on_step(events)
+	if _crew_voice != null:
+		_crew_voice.on_step(events, _sight.seen)
 	_pm(&"s.audio_on_step")
 	_hud.on_step(events)
 	_pm(&"s.hud_on_step")

@@ -171,7 +171,7 @@ func test_the_real_mix_data_is_valid_and_has_the_agreed_values() -> void:
 	var ids: Array = []
 	for b: Dictionary in _mix["buses"]:
 		ids.append(b["id"])
-	assert_eq(ids, ["master", "guns", "engines", "effects"])
+	assert_eq(ids, ["master", "guns", "engines", "effects", "voice"])
 
 
 func test_validation_rejects_bad_mix_sections() -> void:
@@ -295,7 +295,7 @@ func _menu(audio: Dictionary = _base) -> PauseMenu:
 
 func test_settings_page_has_a_slider_row_per_bus_with_data_range() -> void:
 	var menu := _menu()
-	assert_eq(menu.audio_level_ids(), ["master", "guns", "engines", "effects"] as Array[String])
+	assert_eq(menu.audio_level_ids(), ["master", "guns", "engines", "effects", "voice"] as Array[String])
 	var slider: HSlider = menu._level_sliders["guns"]
 	assert_eq(slider.min_value, -24.0)
 	assert_eq(slider.max_value, 18.0)
@@ -310,7 +310,7 @@ func test_the_sound_section_is_built_without_profiles_when_mix_exists() -> void:
 	_base.erase("profiles")
 	var menu := _menu()
 	assert_eq(menu.audio_profile_ids(), [] as Array[String])
-	assert_eq(menu.audio_level_ids().size(), 4)
+	assert_eq(menu.audio_level_ids().size(), 5)
 	_base.erase("mix")
 	var bare := _menu()
 	assert_eq(bare.audio_level_ids(), [] as Array[String], "no mix data: no sliders")
@@ -359,7 +359,7 @@ func test_reset_levels_restores_every_default_and_syncing_does_not_emit() -> voi
 	reset.pressed.emit()
 	for id: String in menu._level_sliders:
 		assert_eq((menu._level_sliders[id] as HSlider).value, 0.0, id)
-	assert_signal_emit_count(menu, "audio_level_changed", 4, "every bus reports its default (the duel saves each)")
+	assert_signal_emit_count(menu, "audio_level_changed", 5, "every bus reports its default (the duel saves each)")
 	assert_signal_not_emitted(menu, "audio_level_preview_requested", "a reset is silent")
 
 

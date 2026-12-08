@@ -13,6 +13,18 @@ How to build, texture and judge a model: [MODEL_GUIDE](MODEL_GUIDE.md), [TEXTURE
 - From hotf we may copy its CC0 / CC BY files (Poly Haven textures, freesound CC0 / CC BY sounds) with their credit
   lines from `/data/hotf/CREDITS.md`. Not its Sketchfab tank models (different style).
 
+## Local-only reference audio
+
+Sounds of games David owns (crew voice banks `ref_ro2`, `ref_ro2_ru`, `ref_wt_de`, `ref_wt_en`, for comparing feel in play) are
+**copyrighted and never enter the repo**: not git, not LFS, not `res://` (so no import), not `CREDITS.md`, not review
+folders that are committed. They live only on the machine, in `/data/art/cache/reference/crew_voices_game/<bank_id>/`
+(override the dir with the environment variable `PL_LOCAL_AUDIO_DIR`), and the game reads them at runtime from absolute
+paths ([crew voice spec](../specs/crew_voice.md#local-only-rule)). A machine without them just does not list those sets;
+the game, `tools/test.sh` and `tools/validate_data.sh` pass without them. Tests use fixtures made of our own tone, never
+real reference files. `tools/check_local_only.sh` (called by `tools/validate_data.sh`, so before every commit) fails when
+git tracks a `ref_*` folder under `assets/audio/voice/`, a path component equal to a local-only bank id or
+`crew_voices_game`, or any file whose content equals a file of the local dir. Our own banks (`ours_*`) are normal assets.
+
 ## Where things go
 
 **Rule (David, 2026-11-30): everything David looks at is in ONE folder, `/data/panzer_lanes/review/`**
